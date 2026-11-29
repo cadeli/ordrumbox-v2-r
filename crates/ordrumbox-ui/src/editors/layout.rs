@@ -5,8 +5,10 @@ use super::tables::DEFAULT_DECAY;
 use super::tables::{KNOB_BAR, Prop};
 use super::tabs::{fx_tab, generation_tab, lfo_tab, loop_tab, sound_tab, tallest_tab_bottom};
 use super::values::{EditorState, has_lfo, number};
+use crate::canvas::fit;
 use crate::control::{Format, Spec};
 use crate::font;
+use crate::panel::hardware::CARD_HEAD;
 use crate::panel::{EditorTab, Id, Item, KNOB_SIZE, Kind, Rect, Step, dim, label_width};
 use crate::scale::Scale;
 use crate::theme;
@@ -27,12 +29,18 @@ pub(super) fn knob_row_h(scale: Scale) -> i32 {
 pub(super) const TAB_H: i32 = 14;
 
 /// Height of the track editor's main tab bar: taller than a row of sub-tabs,
-/// so it reads as the head of its card.
+/// so it reads as the row of buttons that picks what its second card shows.
 pub(super) const MAIN_TAB_H: i32 = 18;
 
-/// The gap between the track editor's two cards: its sound (the sample bar
-/// and the knob bar), then its tabs.
-pub(super) const CARD_GAP: i32 = 10;
+/// The gap between the sound card and the main tab bar, on the metal (at scale 1).
+const TAB_BAR_GAP: i32 = 6;
+
+/// How far a card reaches out of the column on each side, and above its
+/// first row (at scale 1).
+const CARD_PAD: i32 = 6;
+const CARD_TOP_PAD: i32 = 3;
+/// The space under a card's title band, over its first row (at scale 1).
+const HEAD_GAP: i32 = 4;
 
 /// Width of a cartridge's LED, and of a screen's arrow (at scale 1).
 const LED_W: i32 = 10;
@@ -63,7 +71,7 @@ impl Rows {
             self.items.push(Item::new(None, Rect::new(r.x - 2 * s, r.y, r.w + 4 * s, r.h), Kind::Highlight));
         }
         let rect = Rect::new(r.x, r.y + (r.h - 8 * s) / 2, label_width(s) - 4 * s, 8 * s);
-        self.items.push(Item::new(None, rect, Kind::Text { text: text.to_owned(), color: dim() }));
+        self.items.push(Item::new(None, rect, Kind::Text { text: text.to_owned(), color: theme::text() }));
         if let Some(key) = key {
             self.items.push(Item::new(Some(Id::Row(key)), Rect::new(r.x, r.y, label_width(s), r.h), Kind::Highlight));
             // The row id goes under the label only: drop its highlight look.
@@ -77,7 +85,7 @@ impl Rows {
     /// when `on`) and its name, dimmed when it is off.
     pub(super) fn cartridge_head(&mut self, frame: Rect, line: Rect, (led, on): (Id, bool), name: &str) {
         let s = self.scale;
-        self.items.push(Item::new(None, frame, Kind::Card));
+        self.items.push(Item::new(None, frame, Kind::Cartridge { on }));
         self.items.push(Item::new(Some(led), Rect::new(line.x, line.y, LED_W * s, line.h), Kind::Led { on }));
         let color = if on { theme::text() } else { dim() };
         self.items.push(Item::text(line.x + (LED_W + 2) * s, line.y + (line.h - 8 * s) / 2, name, color, s));
@@ -172,7 +180,8 @@ impl Rows {
         self.items.push(Item::new(id, field, kind));
         let width = crate::canvas::text_width(label, s).min(slot.w);
         let text = Rect::new(slot.x + (slot.w - width) / 2, slot.y + (KNOB_SIZE + 3) * s, width, 8 * s);
-        self.items.push(Item::new(key.map(Id::Row), text, Kind::Text { text: label.to_owned(), color: dim() }));
+        let kind = Kind::Text { text: label.to_owned(), color: theme::text() };
+        self.items.push(Item::new(key.map(Id::Row), text, kind));
     }
 
     pub(super) fn text(&mut self, text: &str, color: u32) {
@@ -180,14 +189,6 @@ impl Rows {
         let fitted: String = text.chars().take(crate::canvas::chars_in(self.w, s)).collect();
         self.items.push(Item::text(self.x, self.y, fitted, color, s));
         self.y += 12 * s;
-    }
-
-    /// A panel's title: [`Scale::title`] in the same row.
-    pub(super) fn title(&mut self, text: &str) {
-        let s = self.scale.title();
-        let fitted: String = text.chars().take(crate::canvas::chars_in(self.w, s)).collect();
-        self.items.push(Item::title(self.x, self.y, fitted, self.scale));
-        self.y += 12 * self.scale;
     }
 }
 
@@ -209,28 +210,38 @@ pub(super) fn default_of(key: &str, min: f64) -> f64 {
     Track::default().field(key).and_then(|v| v.as_f64()).unwrap_or(min)
 }
 
-/// The track editor's widgets, and where its two cards go: the sound card
-/// (title, sample bar, knob bar), then the tab card, which starts with the
-/// main tab bar.
+/// The track editor's widgets, on two cards in the hardware look: the sound
+/// card (its title band names the track; the sample bar, the knob bar), then
+/// the main tab bar on the metal, then the tab card (its band names the tab).
 #[derive(Debug)]
 pub struct TrackEditor {
     pub items: Vec<Item>,
-    /// The y under the knob bar: the sound card's bottom.
-    pub sound_bottom: i32,
-    /// The y of the main tab bar: the tab card's top.
-    pub tabs_top: i32,
     /// The y under the tallest tab, the same whatever the tab shown (the
     /// tab card runs down to the editor's bottom instead).
     #[cfg_attr(not(test), expect(dead_code, reason = "the tests check that nothing under it moves"))]
     pub bottom: i32,
 }
 
+/// A card of the track editor from `top` to `bottom` across the column
+/// `area`, `title` in its band; where its rows start.
+fn card(items: &mut Vec<Item>, area: Rect, (top, bottom): (i32, i32), title: &str, s: Scale) -> i32 {
+    let rect = Rect::new(area.x - CARD_PAD * s, top, area.w + 2 * CARD_PAD * s, bottom - top);
+    items.push(Item::new(None, rect, Kind::Card));
+    let title_y = top + (CARD_HEAD * s - 8 * s) / 2 + s.px();
+    items.push(Item::text(area.x, title_y, fit(title, area.w, s), theme::text(), s));
+    top + (CARD_HEAD + HEAD_GAP) * s
+}
+
 /// The track editor in `area`.
 pub fn track_editor(view: &TrackView, state: &EditorState, area: Rect, scale: Scale) -> TrackEditor {
     let s = scale;
     let track = view.track;
-    let mut rows = Rows { x: area.x, w: area.w, y: area.y, scale: s, items: Vec::new() };
-    rows.title(&view.title);
+    let sound_top = area.y - CARD_TOP_PAD * s;
+    // The cards go first, under their rows: the sound card's bottom is known
+    // once its rows are placed.
+    let mut cards = Vec::new();
+    let mut rows =
+        Rows { x: area.x, w: area.w, y: sound_top + (CARD_HEAD + HEAD_GAP) * s, scale: s, items: Vec::new() };
 
     // Sample bar: analysis, envelope with the decay end. Its place is kept
     // without a sample (a synth track), so the rows under it stay put when
@@ -261,14 +272,19 @@ pub fn track_editor(view: &TrackView, state: &EditorState, area: Rect, scale: Sc
         })
         .collect();
     rows.knob_bar(knobs, 4);
-    let sound_bottom = rows.y;
+    card(&mut cards, area, (sound_top, rows.y + 2 * s), &view.title, s);
 
-    rows.y += CARD_GAP * s;
-    let tabs_top = rows.y;
+    // The main tabs on the metal, as wide as the cards.
+    rows.y += TAB_BAR_GAP * s;
     let tabs: Vec<_> =
         EditorTab::ALL.iter().map(|&tab| Some((Id::Tab(tab), None, tab.label(), state.tab == tab, false))).collect();
+    let (x, w) = (rows.x, rows.w);
+    (rows.x, rows.w) = (area.x - CARD_PAD * s, area.w + 2 * CARD_PAD * s);
     rows.main_tabs(&tabs);
+    (rows.x, rows.w) = (x, w);
 
+    let tab_bottom = area.y + area.h + 2 * s;
+    rows.y = card(&mut cards, area, (rows.y, tab_bottom), state.tab.title(), s);
     let bottom = tallest_tab_bottom(rows.y, s);
     match state.tab {
         EditorTab::Fx => fx_tab(&mut rows, view, state),
@@ -277,5 +293,13 @@ pub fn track_editor(view: &TrackView, state: &EditorState, area: Rect, scale: Sc
         EditorTab::Loop => loop_tab(&mut rows, track, &view.lfo, state),
         EditorTab::Generate => generation_tab(&mut rows, (track, &view.lfo), view.compose.as_ref(), state),
     }
-    TrackEditor { items: rows.items, sound_bottom, tabs_top, bottom }
+    cards.append(&mut rows.items);
+    TrackEditor { items: cards, bottom }
+}
+
+/// The track editor in `area` without a track: one card that says so.
+pub fn empty_track_editor(area: Rect, scale: Scale) -> Vec<Item> {
+    let mut items = Vec::new();
+    card(&mut items, area, (area.y - CARD_TOP_PAD * scale, area.y + area.h + 2 * scale), "No track", scale);
+    items
 }

@@ -403,10 +403,6 @@ pub enum Kind {
         text: String,
         color: Rgb,
     },
-    /// A panel's title, at [`Scale::title`].
-    Title {
-        text: String,
-    },
     /// A sample's waveform (peaks 0–1) and how it plays over it.
     Envelope {
         points: Vec<f64>,
@@ -419,6 +415,11 @@ pub enum Kind {
     /// A card: a raised block with a border that groups one editor (the
     /// track's, the note's) apart from its neighbour.
     Card,
+    /// A cartridge: a framed group of a card's controls (an effect, an LFO,
+    /// the synth), darker when it is off.
+    Cartridge {
+        on: bool,
+    },
     /// A small square over a control's corner: a state of the control (taken
     /// back from its automation lane), in `color`.
     Mark {
@@ -484,13 +485,6 @@ impl Item {
         Self::new(None, rect, Kind::Text { text, color })
     }
 
-    /// A panel's title at `(x, y)`, in a row of text at `scale`.
-    pub fn title(x: i32, y: i32, text: impl Into<String>, scale: Scale) -> Self {
-        let text = text.into();
-        let rect = Rect::new(x, y, text_width(&text, scale.title()), 8 * scale.title());
-        Self::new(None, rect, Kind::Title { text })
-    }
-
     /// The item drawn in `skin`.
     #[must_use]
     pub fn skinned(self, skin: Skin) -> Self {
@@ -503,12 +497,12 @@ impl Item {
             && !matches!(
                 self.kind,
                 Kind::Text { .. }
-                    | Kind::Title { .. }
                     | Kind::Disabled { .. }
                     | Kind::Envelope { .. }
                     | Kind::Highlight
                     | Kind::Panel
                     | Kind::Card
+                    | Kind::Cartridge { .. }
                     | Kind::Mark { .. }
             )
             && !matches!(self.id, Some(Id::Row(_)))
@@ -759,6 +753,23 @@ mod tests {
             Item::new(None, Rect::new(0, 120, 300, 40), Kind::Envelope { points: vec![0.0, 1.0], overlay: None }),
         ];
         draw(&mut canvas, &items, Some(Id::Sample), Scale::ONE);
+        // The same in the hardware look, with the kinds only the track editor's rows have.
+        let rows = [
+            Kind::Cartridge { on: false },
+            Kind::Value {
+                spec: Spec::stepper(1.0, 8.0, 1.0, 4.0),
+                value: 8.0,
+                label: Some("Steps".into()),
+                text: "8".into(),
+                lfo: false,
+            },
+            Kind::TwoState { values: ["12".into(), "24".into()], labels: ["12".into(), "24".into()], selected: 1 },
+            Kind::MainTab { label: "FX".into(), active: true },
+            Kind::Tab { label: "Engine".into(), active: false },
+        ];
+        let rows = (0..).zip(rows).map(|(i, kind)| Item::new(None, Rect::new(0, 170 + 20 * i, 300, 16), kind));
+        let skinned: Vec<Item> = items.into_iter().chain(rows).map(|item| item.skinned(Skin::Card)).collect();
+        draw(&mut canvas, &skinned, None, Scale::ONE);
         Dropdown::new(Id::Sample, Rect::new(390, 290, 20, 12), vec!["x".into(); 3], vec!["x".into(); 3], 0)
             .draw(&mut canvas, Scale::ONE);
         let spec = Spec::knob(20.0, 5000.0, 10.0, 500.0);

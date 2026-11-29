@@ -13,6 +13,7 @@ use crate::control::{Format, Spec, Style};
 use crate::font;
 use crate::panel::{GenerationTab, Id, Item, Kind, LfoParam, Rect, dim, label_width};
 use crate::scale::Scale;
+use crate::theme;
 use ordrumbox_core::drum_taxonomy::{InstrumentFamily, instrument_family};
 use ordrumbox_core::{DelayType, Track, num};
 use ordrumbox_engine::strip_settings::delay_beats_used;
@@ -159,7 +160,7 @@ pub(super) fn sound_tab(rows: &mut Rows, view: &TrackView) {
         Rect::new(r.x, r.y, 12 * s, r.h),
         Kind::Led { on: track.auto_assign },
     ));
-    rows.items.push(Item::text(r.x + 14 * s, r.y + (r.h - 8 * s) / 2, "auto", dim(), s));
+    rows.items.push(Item::text(r.x + 14 * s, r.y + (r.h - 8 * s) / 2, "auto", theme::text(), s));
     let r = rows.row();
     rows.label(r, "Instrument", None, false);
     rows.items.push(Item::new(Some(Id::Instrument), rows.field(r, r.w), view.instruments.kind()));

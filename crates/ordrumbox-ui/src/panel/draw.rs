@@ -65,14 +65,11 @@ fn draw_item(canvas: &mut Canvas, item: &Item, scale: Scale) {
             canvas.fill_rect(r.x, r.y, r.w, r.h, theme::bg());
             canvas.fill_rect(r.x, r.y, 2 * t, r.h, theme::ACCENT);
         }
-        Kind::Card => {
+        Kind::Card | Kind::Cartridge { .. } => {
             canvas.fill_rect(r.x, r.y, r.w, r.h, border_color());
             canvas.fill_rect(r.x + t, r.y + t, r.w - 2 * t, r.h - 2 * t, background_color());
         }
         Kind::Mark { color } => canvas.fill_rect(r.x, r.y, r.w, r.h, *color),
-        Kind::Title { text } => {
-            canvas.text(r.x, r.y, text, scale.title(), TITLE);
-        }
         Kind::Text { text, color } => {
             canvas.text(r.x, r.y, &fit(text, r.w.max(text_width(text, scale)), scale), scale, *color);
         }

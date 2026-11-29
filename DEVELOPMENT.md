@@ -896,3 +896,16 @@ was 90) and inset 4 px on every side (`SPECTRUM_MARGIN`); `mixer::fader_height` 
 what the strips and the inset graph leave, so the master's grows from 80 px and the others' shrink. The master's
 fader starts at the graph's top and its value stays inside the margin. Controls, ids and sound are unchanged.
 No snapshot changed.
+
+The track editor is drawn in the header's hardware look (`panel/hardware.rs`, its row controls in
+`panel/hardware/rows.rs`): brushed metal down the column, and two cards with a title band. The sound card's band holds
+the track's name (it was a title in the accent colour: `Kind::Title` and `Item::title` are gone); the sample bar's
+waveform is on a screen. The main tabs are dark buttons on the metal, the one shown yellow, as wide as the cards; under
+them, the tab's card, its name in its band (`EditorTab::title`). An effect, an LFO and the synth are each a
+`Kind::Cartridge`, a frame without a band, darker while off. The controls take the header's skin: black knobs, ON/OFF
+and the two-state buttons dark (yellow when on), lists, one-line screens and the steppers' values green on black,
+sliders a dark slot with a light cap (the synth editor's matrix amount too), the sub-tabs dark buttons. The rows'
+labels are in the cards' text colour, no longer dimmed (the kit editor's too). `editors::track_editor` places the cards
+itself (`empty_track_editor` without a track), so `TrackEditor` lost `sound_bottom` and `tabs_top`. The bands take room:
+`TRACK_EDITOR_HEIGHT` is 521 (was 503), still under the synth editor's `MIN_HEIGHT`: the smallest window is the same. Controls, ids and sound are unchanged.
+No snapshot changed. `docs/images/track-editor.png` and `track-editor-gen.png` still show the flat look.

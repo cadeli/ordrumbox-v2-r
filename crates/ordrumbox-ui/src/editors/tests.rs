@@ -477,8 +477,11 @@ fn no_control_moves_whatever_the_tab_and_the_settings() {
                 let TrackEditor { items, bottom, .. } = track_editor(&view, &state, area, Scale::ONE);
                 let shown = format!("{name} auto {auto} slap {slap} lfo {with_lfo} compose {compose} {state:?}");
                 assert_put(&mut places, &items, &shown);
-                // Nothing under the track editor's tab moves either.
-                let content = items.iter().filter(|i| i.rect.y > area.y + 120).map(|i| i.rect.y + i.rect.h);
+                // Nothing under the track editor's tab moves either (its
+                // card runs down to the editor's bottom).
+                let content = (items.iter())
+                    .filter(|i| i.rect.y > area.y + 120 && !matches!(i.kind, Kind::Card))
+                    .map(|i| i.rect.y + i.rect.h);
                 assert!(content.max().is_some_and(|y| y <= bottom), "{shown}");
                 bottoms.push(bottom);
             }

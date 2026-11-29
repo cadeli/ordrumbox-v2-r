@@ -18,8 +18,8 @@ use crate::editors::{
     GenerationRow, KIT_KNOBS, KNOB_BAR, LOOP_PROPS, NOTE_GROUPS, NOTE_KNOBS, NoteRow,
 };
 use crate::frame;
-use crate::panel::{self, Item, Kind, Rect, Skin};
 use crate::panel::{EditorTab, Id};
+use crate::panel::{Item, Kind, Rect, Skin};
 use crate::view;
 use crate::view::Layout;
 use ordrumbox_core::{FilterType, Pattern, Track};
@@ -125,27 +125,18 @@ impl Session {
         let s = scale;
         let top = frame::body_top(scale);
         let back = Rect::new(width - right, top - 4 * s, right, bottom - top + 8 * s);
-        layout.items.push(Item::new(None, back, Kind::Panel));
+        layout.items.push(Item::new(None, back, Kind::Panel).skinned(Skin::Metal));
         let area = Rect::new(back.x + 10 * s, top, back.w - 20 * s, bottom - top);
-        // Each editor in a card of its own, from `from` to `to`, a few
-        // pixels around its rows.
-        let card = |from: i32, to: i32| {
-            let (x, w) = (back.x + 4 * s, back.w - 8 * s);
-            Item::new(None, Rect::new(x, from - 3 * s, w, to - from + 5 * s), Kind::Card)
+        let items = match self.editor_track().and_then(|t| self.track_view(t)) {
+            Some(view) => editors::track_editor(&view, &self.editors, area, scale).items,
+            None => editors::empty_track_editor(area, scale),
         };
-        match self.editor_track().and_then(|t| self.track_view(t)) {
-            // Two cards: the sound (sample bar, knobs), then the tabs.
-            Some(view) => {
-                let editor = editors::track_editor(&view, &self.editors, area, scale);
-                layout.items.push(card(top, editor.sound_bottom));
-                layout.items.push(card(editor.tabs_top, bottom));
-                layout.items.extend(editor.items);
-            }
-            None => {
-                layout.items.push(card(top, bottom));
-                layout.items.push(Item::text(area.x, area.y, "No track", panel::dim(), s));
-            }
-        }
+        // The controls in the cards' look, as the header's; the texts keep
+        // their own colours.
+        layout.items.extend(items.into_iter().map(|item| match item.kind {
+            Kind::Text { .. } | Kind::Mark { .. } | Kind::Highlight => item,
+            _ => item.skinned(Skin::Card),
+        }));
     }
 
     /// The note editor in `r`, its cards on the metal of the hardware look.
@@ -333,7 +324,7 @@ mod tests {
     use crate::canvas::Canvas;
     use crate::kits::KitSet;
     use crate::menu::Command;
-    use crate::panel::{GenerationTab, ViewButton};
+    use crate::panel::{self, GenerationTab, ViewButton};
     use crate::ui_input::Button;
     use ordrumbox_core::style;
     use ordrumbox_core::{Library, Styles};

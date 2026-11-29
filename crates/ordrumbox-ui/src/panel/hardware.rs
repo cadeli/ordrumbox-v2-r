@@ -8,6 +8,9 @@
 use super::*;
 use crate::control::Style;
 
+#[path = "hardware/rows.rs"]
+mod rows;
+
 /// The metal around the cards, top to bottom.
 const METAL: (Rgb, Rgb) = (0x00C6_CCCF, 0x009C_A4A8);
 /// Text on the metal.
@@ -145,17 +148,23 @@ pub(super) fn draw_item(canvas: &mut Canvas, item: &Item, s: Scale) -> bool {
     let r = item.rect;
     match &item.kind {
         Kind::Panel if item.skin == Skin::Metal => draw_metal(canvas, r),
-        Kind::Card if item.skin == Skin::Card => draw_card(canvas, r, Some(CARD_HEAD * s), false, s),
         Kind::Text { text, .. } => {
             let color = if item.skin == Skin::Metal { METAL_TEXT } else { Cards::current().label };
             canvas.text(r.x, r.y, &fit(text, r.w.max(text_width(text, s)), s), s, color);
         }
-        Kind::Value { spec, value, label, text, lfo } if r.h >= 40 * s => {
-            let fraction = spec.fraction(*value);
+        Kind::Card if item.skin == Skin::Card => draw_card(canvas, r, Some(CARD_HEAD * s), false, s),
+        Kind::Cartridge { on } => draw_card(canvas, r, None, !on, s),
+        Kind::Value { spec, value, label, text, lfo } => {
+            let (fraction, label) = (spec.fraction(*value), label.as_deref());
             match spec.style {
-                Style::Knob => draw_knob(canvas, r, (fraction, *lfo), (label.as_deref(), text), s),
-                Style::Fader => draw_fader(canvas, r, (fraction, *lfo), label.as_deref(), s),
-                Style::Slider | Style::Stepper => return false,
+                // A row knob or fader keeps the flat look.
+                Style::Knob | Style::Fader if r.h < 40 * s => return false,
+                Style::Knob => draw_knob(canvas, r, (fraction, *lfo), (label, text), s),
+                Style::Fader => draw_fader(canvas, r, (fraction, *lfo), label, s),
+                Style::Slider => rows::draw_slider(canvas, r, (fraction, *lfo), (label, text), s),
+                Style::Stepper => {
+                    rows::draw_stepper(canvas, r, (*value > spec.min, *value < spec.max), (label, text), s);
+                }
             }
         }
         Kind::Disabled { label, style } if r.h >= 40 * s => match style {
@@ -163,6 +172,10 @@ pub(super) fn draw_item(canvas: &mut Canvas, item: &Item, s: Scale) -> bool {
             _ => draw_knob_off(canvas, r, label, s),
         },
         Kind::Spin { labels, selected, curve, .. } => draw_spin(canvas, r, (labels, *selected), curve, s),
+        Kind::TwoState { labels, selected, .. } => rows::draw_two_state(canvas, r, labels, *selected, s),
+        Kind::Screen { labels, selected, lit, .. } => rows::draw_line_screen(canvas, r, (labels, *selected), *lit, s),
+        Kind::Envelope { points, overlay } => rows::draw_waveform(canvas, r, points, overlay.as_ref(), s),
+        Kind::Tab { label, active } | Kind::MainTab { label, active } => draw_button(canvas, r, label, *active, s),
         Kind::Toggle { on } => draw_button(canvas, r, if *on { "ON" } else { "OFF" }, *on, s),
         Kind::Button { label, on } => draw_button(canvas, r, label, *on, s),
         Kind::Transport { playing } => {
