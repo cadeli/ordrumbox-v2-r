@@ -1,27 +1,33 @@
-//! File > Demos: the demo styles as coloured tiles, then the songs and
-//! patterns of the style opened, each with its description. The browser
-//! only chooses: `session_demo_browser.rs` loads what is chosen.
+//! File > Demos: the demo styles as one row of coloured tiles, scrolled by
+//! the arrows at its sides and the bar under it, the chosen one summed up
+//! below; then the songs and patterns of the style opened, each with its
+//! description. The browser only chooses: `session_demo_browser.rs` loads
+//! what is chosen.
 //!
-//! The panel keeps one size and one place whatever it shows: the tiles and
-//! the list share the same area, the description its fixed lines.
+//! The panel keeps one size and one place whatever it shows: the row and
+//! the list share the same area, the summary its fixed lines.
 
 use ordrumbox_logic::demo_catalog::{DemoItem, DemoStyle};
 
-use crate::canvas::{Canvas, fit};
+use crate::canvas::{self, Canvas, fit};
 use crate::panel::{Rect, Step};
 use crate::scale::Scale;
 use crate::session::OverlayKey;
 use crate::song_view::wrap;
 use crate::theme::{self, ACCENT, FOCUS};
 
-/// Tiles in a row of the grid.
-const COLUMNS: usize = 4;
-/// Rows of tiles the area shows (more scroll).
-const TILE_ROWS: usize = 3;
-/// Lines of a description under the area.
+/// Tiles the row shows at once (more scroll).
+const VISIBLE_TILES: usize = 4;
+/// Lines of a description in the summary, under its two heading lines.
 const DESCRIPTION_LINES: usize = 3;
 /// The widest and tallest the panel gets, in scale units.
-const MAX_SIZE: (i32, i32) = (720, 380);
+const MAX_SIZE: (i32, i32) = (720, 400);
+/// The width of an arrow button at a side of the row, in scale units.
+const ARROW_WIDTH: i32 = 30;
+/// The height of the scroll bar under the row, in scale units.
+const BAR_HEIGHT: i32 = 8;
+/// The shortest the scroll bar's thumb gets, in scale units.
+const MIN_THUMB: i32 = 16;
 
 /// What a key or a click asks of the session.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -42,7 +48,7 @@ pub struct DemoBrowser {
     style: Option<usize>,
     tile: usize,
     row: usize,
-    first_tile_row: usize,
+    first_tile: usize,
     first_row: usize,
 }
 
@@ -65,6 +71,15 @@ impl DemoBrowser {
         self.style = None;
     }
 
+    /// The row scrolled by `pages` of tiles (negative: to the left), as
+    /// far as it goes; the tile chosen stays among those shown.
+    fn page(&mut self, pages: isize, count: usize) {
+        let last_first = count.saturating_sub(VISIBLE_TILES);
+        self.first_tile = self.first_tile.saturating_add_signed(pages * VISIBLE_TILES as isize).min(last_first);
+        let last_shown = (self.first_tile + VISIBLE_TILES).min(count).saturating_sub(1);
+        self.tile = self.tile.clamp(self.first_tile, last_shown.max(self.first_tile));
+    }
+
     /// A key: arrows move, Enter opens or loads, Backspace goes back, Esc closes.
     pub fn key(&mut self, key: &OverlayKey, styles: &[DemoStyle]) -> Outcome {
         match (self.style, key) {
@@ -77,13 +92,8 @@ impl DemoBrowser {
                 };
                 self.tile = moved(self.tile, delta, styles.len());
             }
-            (None, OverlayKey::Move(delta)) => {
-                let delta = delta.signum() * COLUMNS as isize;
-                let to = self.tile.saturating_add_signed(delta);
-                if to < styles.len() {
-                    self.tile = to;
-                }
-            }
+            // Up and down, and the wheel: one row of tiles, so along it.
+            (None, OverlayKey::Move(delta)) => self.tile = moved(self.tile, delta.signum(), styles.len()),
             (None, OverlayKey::Edge(end)) => self.tile = if *end { styles.len().saturating_sub(1) } else { 0 },
             (Some(s), OverlayKey::Enter) => {
                 let item = styles.get(s).and_then(|style| style.item(self.row));
@@ -104,17 +114,14 @@ impl DemoBrowser {
     }
 
     /// A click at `(x, y)`: outside the panel closes, on a tile opens it, on
-    /// the back line goes back, on an item loads it.
+    /// an arrow or the bar beside its thumb scrolls a page, on the back line
+    /// goes back, on an item loads it.
     pub fn click(&mut self, layout: &DemoLayout, styles: &[DemoStyle], x: i32, y: i32) -> Outcome {
         if !layout.panel.contains(x, y) {
             return Outcome::Close;
         }
         match self.style {
-            None => {
-                if let Some(tile) = layout.tile_at(self.first_tile_row, x, y).filter(|&t| t < styles.len()) {
-                    self.open(tile);
-                }
-            }
+            None => self.tiles_click(layout, styles.len(), x, y),
             Some(s) => {
                 if layout.back_line().contains(x, y) {
                     self.back();
@@ -130,11 +137,28 @@ impl DemoBrowser {
         Outcome::Browsing
     }
 
-    /// The first tile row and list row shown, so that the chosen ones are:
+    /// A click on the row of `count` tiles, its arrows or its bar.
+    fn tiles_click(&mut self, layout: &DemoLayout, count: usize, x: i32, y: i32) {
+        if layout.previous.contains(x, y) {
+            self.page(-1, count);
+        } else if layout.next.contains(x, y) {
+            self.page(1, count);
+        } else if layout.bar.contains(x, y) {
+            let thumb = layout.thumb(self.first_tile, count);
+            if x < thumb.x {
+                self.page(-1, count);
+            } else if x >= thumb.x + thumb.w {
+                self.page(1, count);
+            }
+        } else if let Some(tile) = layout.tile_at(self.first_tile, x, y).filter(|&t| t < count) {
+            self.open(tile);
+        }
+    }
+
+    /// The first tile and list row shown, so that the chosen ones are:
     /// after a key or a click, before the panel is drawn.
     pub fn follow(&mut self, layout: &DemoLayout) {
-        let tile_row = self.tile / COLUMNS;
-        self.first_tile_row = scrolled_to(self.first_tile_row, tile_row, TILE_ROWS);
+        self.first_tile = scrolled_to(self.first_tile, self.tile, VISIBLE_TILES);
         self.first_row = scrolled_to(self.first_row, self.row, layout.list_rows);
     }
 }
@@ -158,10 +182,16 @@ fn item_count(styles: &[DemoStyle], s: usize) -> usize {
 #[derive(Debug, Clone, Copy)]
 pub struct DemoLayout {
     panel: Rect,
-    /// The tiles or the list.
+    /// The list of a style; on the tiles, the arrows, the row and the bar.
     area: Rect,
-    /// The description, under the area.
-    description: Rect,
+    /// The tiles shown, between the arrows.
+    row: Rect,
+    previous: Rect,
+    next: Rect,
+    /// The scroll bar, under the row.
+    bar: Rect,
+    /// The summary of the tile or the item chosen, under the area.
+    summary: Rect,
     list_rows: usize,
     line: i32,
     scale: Scale,
@@ -171,36 +201,54 @@ impl DemoLayout {
     #[must_use]
     pub fn new(width: i32, height: i32, scale: Scale) -> Self {
         let margin = 24 * scale;
-        let w = (width - 2 * margin).clamp(120 * scale, MAX_SIZE.0 * scale);
-        let h = (height - 2 * margin).clamp(120 * scale, MAX_SIZE.1 * scale);
+        let w = (width - 2 * margin).clamp(160 * scale, MAX_SIZE.0 * scale);
+        let h = (height - 2 * margin).clamp(160 * scale, MAX_SIZE.1 * scale);
         let panel = Rect::new((width - w) / 2, (height - h) / 2, w, h);
         let line = 12 * scale;
         let pad = 12 * scale;
+        let gap = 6 * scale;
         // Title, then the back line (its place kept on the tiles), then the area.
         let area_top = panel.y + pad + 2 * line;
         let bottom = panel.y + h - pad - line - 4 * scale;
-        let description_h = DESCRIPTION_LINES as i32 * line;
-        let area_h = (bottom - description_h - 6 * scale - area_top).max(line);
+        let summary_h = (2 + DESCRIPTION_LINES as i32) * line;
+        let area_h = (bottom - summary_h - 2 * gap - area_top).max(line);
         let area = Rect::new(panel.x + pad, area_top, w - 2 * pad, area_h);
-        let description = Rect::new(area.x, area.y + area.h + 6 * scale, area.w, description_h);
+        let summary = Rect::new(area.x, area.y + area.h + 2 * gap, area.w, summary_h);
+        let (arrow_w, bar_h) = (ARROW_WIDTH * scale, BAR_HEIGHT * scale);
+        let row_h = (area.h - bar_h - gap).max(line);
+        let row = Rect::new(area.x + arrow_w + gap, area.y, area.w - 2 * (arrow_w + gap), row_h);
+        let previous = Rect::new(area.x, row.y, arrow_w, row.h);
+        let next = Rect::new(area.x + area.w - arrow_w, row.y, arrow_w, row.h);
+        let bar = Rect::new(row.x, row.y + row.h + gap, row.w, bar_h);
         let list_rows = usize::try_from(area_h / line).unwrap_or(1).max(1);
-        Self { panel, area, description, list_rows, line, scale }
+        Self { panel, area, row, previous, next, bar, summary, list_rows, line, scale }
     }
 
-    /// The rectangle of the tile at `slot` of the grid shown (from 0, row by row).
+    /// The rectangle of the tile at `slot` of the row shown (from 0, left to right).
     fn tile_rect(&self, slot: usize) -> Rect {
-        let gap = 6 * self.scale;
-        let w = (self.area.w - gap * (COLUMNS as i32 - 1)) / COLUMNS as i32;
-        let h = (self.area.h - gap * (TILE_ROWS as i32 - 1)) / TILE_ROWS as i32;
-        let (column, row) = ((slot % COLUMNS) as i32, (slot / COLUMNS) as i32);
-        Rect::new(self.area.x + column * (w + gap), self.area.y + row * (h + gap), w, h)
+        let gap = 8 * self.scale;
+        let columns = VISIBLE_TILES as i32;
+        let w = (self.row.w - gap * (columns - 1)) / columns;
+        Rect::new(self.row.x + slot as i32 * (w + gap), self.row.y, w, self.row.h)
     }
 
-    /// The tile under `(x, y)`, the grid scrolled to tile row `first_row`.
-    fn tile_at(&self, first_row: usize, x: i32, y: i32) -> Option<usize> {
-        (0..COLUMNS * TILE_ROWS)
-            .find(|&slot| self.tile_rect(slot).contains(x, y))
-            .map(|slot| first_row * COLUMNS + slot)
+    /// The tile under `(x, y)`, the row scrolled to tile `first`.
+    fn tile_at(&self, first: usize, x: i32, y: i32) -> Option<usize> {
+        (0..VISIBLE_TILES).find(|&slot| self.tile_rect(slot).contains(x, y)).map(|slot| first + slot)
+    }
+
+    /// The thumb of the bar, the row scrolled to tile `first` of `count`:
+    /// as long as the share of the tiles shown, the whole bar when all are.
+    fn thumb(&self, first: usize, count: usize) -> Rect {
+        let bar = self.bar;
+        let hidden = count.saturating_sub(VISIBLE_TILES);
+        if hidden == 0 {
+            return bar;
+        }
+        let count = i32::try_from(count).unwrap_or(i32::MAX);
+        let length = (bar.w * VISIBLE_TILES as i32 / count).max(MIN_THUMB * self.scale).min(bar.w);
+        let (first, hidden) = (i32::try_from(first.min(hidden)).unwrap_or(0), i32::try_from(hidden).unwrap_or(1));
+        Rect::new(bar.x + (bar.w - length) * first / hidden, bar.y, length, bar.h)
     }
 
     /// The line above the list that goes back to the tiles.
@@ -218,7 +266,8 @@ impl DemoLayout {
     }
 }
 
-/// The panel drawn: the tiles or the list of the style open.
+/// The panel drawn: the row of tiles or the list of the style open, and
+/// the summary of the one chosen.
 pub fn draw(canvas: &mut Canvas, browser: &DemoBrowser, styles: &[DemoStyle], layout: &DemoLayout) {
     let s = layout.scale;
     let p = layout.panel;
@@ -226,76 +275,147 @@ pub fn draw(canvas: &mut Canvas, browser: &DemoBrowser, styles: &[DemoStyle], la
     canvas.fill_rect(p.x, p.y, p.w, p.h, theme::line());
     canvas.fill_rect(p.x + s.px(), p.y + s.px(), p.w - 2 * s, p.h - 2 * s, theme::panel());
     let x = layout.area.x;
-    let title = browser.style.and_then(|i| styles.get(i)).map_or("Demos", DemoStyle::name);
-    canvas.text(x, p.y + 10 * s, &fit(title, layout.area.w, s.title()), s.title(), ACCENT);
-    let description = match browser.style.and_then(|i| styles.get(i)) {
+    let open = browser.style.and_then(|i| styles.get(i));
+    let title = open.map_or("Demos", DemoStyle::name);
+    let (chosen, count) = match open {
+        None => (browser.tile, styles.len()),
+        Some(style) => (browser.row, style.item_count()),
+    };
+    // The place of the chosen one, right-aligned in a width that fits the longest.
+    let position = format!("{:>9}", format!("{} / {count}", (chosen + 1).min(count)));
+    let position_w = canvas::text_width(&position, s);
+    let title_w = layout.area.w - position_w - 8 * s;
+    canvas.text(x, p.y + 10 * s, &fit(title, title_w, s.title()), s.title(), ACCENT);
+    canvas.text(x + layout.area.w - position_w, p.y + 10 * s, &position, s, theme::muted());
+    let summary = match open {
         None => {
             draw_tiles(canvas, browser, styles, layout);
-            styles.get(browser.tile).map_or("", DemoStyle::description)
+            styles.get(browser.tile).map(|style| (style.name(), counts(style), style.description()))
         }
         Some(style) => {
             canvas.text(x, layout.back_line().y, "< all styles", s, theme::muted());
             draw_items(canvas, browser, style, layout);
-            style.item(browser.row).map_or("", |item| style.item_description(item))
+            style.item(browser.row).map(|item| {
+                let (kind, length) = item_kind_and_length(style, item);
+                (style.item_name(item), format!("{kind}, {length}"), style.item_description(item))
+            })
         }
     };
-    draw_description(canvas, description, layout);
-    let hint = if browser.style.is_some() {
-        "Arrows: choose   ENTER or click: load into your library   BACKSPACE: styles   ESC: close"
+    let (name, detail, description) = summary.unwrap_or(("", String::new(), ""));
+    draw_summary(canvas, (name, &detail, description), layout);
+    let hint = if open.is_some() {
+        "Up/Down: choose   ENTER or click: load into your library   BACKSPACE: styles   ESC: close"
     } else {
-        "Arrows: choose   ENTER or click: open the style   ESC: close"
+        "Left/Right: choose   ENTER or click: open   arrows, bar: scroll   ESC: close"
     };
     canvas.text(x, p.y + p.h - 12 * s - layout.line / 2, &fit(hint, layout.area.w, s), s, theme::muted());
 }
 
-fn draw_tiles(canvas: &mut Canvas, browser: &DemoBrowser, styles: &[DemoStyle], layout: &DemoLayout) {
-    let s = layout.scale;
-    let first = browser.first_tile_row * COLUMNS;
-    for (slot, (index, style)) in styles.iter().enumerate().skip(first).take(COLUMNS * TILE_ROWS).enumerate() {
-        let r = layout.tile_rect(slot);
-        let color = theme::track(index);
-        let chosen = index == browser.tile;
-        if chosen {
-            canvas.fill_rect(r.x - 2 * s, r.y - 2 * s, r.w + 4 * s, r.h + 4 * s, FOCUS);
-        }
-        let fill = theme::mix(theme::panel(), color, if chosen { 0.55 } else { 0.3 });
-        canvas.fill_rounded_gradient(r.x, r.y, r.w, r.h, (fill, theme::mix(fill, theme::panel(), 0.4)), 4 * s);
-        canvas.fill_rect(r.x, r.y, 4 * s, r.h, color);
-        let room = r.w - 14 * s;
-        canvas.text(r.x + 10 * s, r.y + 6 * s, &fit(style.name(), room, s), s, theme::text());
-        let library = style.library();
-        let counts = match library.songs.len() {
-            0 => format!("{} patterns", library.patterns.len()),
-            n => format!("{n} song{}, {} patterns", if n == 1 { "" } else { "s" }, library.patterns.len()),
-        };
-        if r.h >= 2 * layout.line + 4 * s {
-            canvas.text(r.x + 10 * s, r.y + 6 * s + layout.line, &fit(&counts, room, s), s, theme::muted());
-        }
+/// How many songs and patterns `style` holds.
+fn counts(style: &DemoStyle) -> String {
+    let library = style.library();
+    let patterns = library.patterns.len();
+    match library.songs.len() {
+        0 => format!("{patterns} patterns"),
+        n => format!("{n} song{}, {patterns} patterns", if n == 1 { "" } else { "s" }),
     }
 }
 
-/// An item's line: what it is, its name, and its length.
-fn item_line(style: &DemoStyle, item: DemoItem, chars: usize) -> String {
+/// The arrows, the tiles shown and the bar under them.
+fn draw_tiles(canvas: &mut Canvas, browser: &DemoBrowser, styles: &[DemoStyle], layout: &DemoLayout) {
+    let s = layout.scale;
+    let count = styles.len();
+    let can_go_back = browser.first_tile > 0;
+    let can_go_on = browser.first_tile + VISIBLE_TILES < count;
+    draw_side_arrow(canvas, layout.previous, Step::Previous, can_go_back, s);
+    draw_side_arrow(canvas, layout.next, Step::Next, can_go_on, s);
+    let shown = styles.iter().enumerate().skip(browser.first_tile).take(VISIBLE_TILES);
+    for (slot, (index, style)) in shown.enumerate() {
+        draw_tile(canvas, layout.tile_rect(slot), (index, style), index == browser.tile, layout);
+    }
+    let bar = layout.bar;
+    canvas.fill_rounded_gradient(bar.x, bar.y, bar.w, bar.h, (theme::cell(), theme::cell()), bar.h / 2);
+    let thumb = layout.thumb(browser.first_tile, count);
+    let color = if count > VISIBLE_TILES { theme::text() } else { theme::disabled() };
+    canvas.fill_rounded_gradient(thumb.x, thumb.y, thumb.w, thumb.h, (color, theme::muted()), bar.h / 2);
+}
+
+/// A button at a side of the row: a big triangle pointing that way, dimmed
+/// when the row goes no further.
+fn draw_side_arrow(canvas: &mut Canvas, r: Rect, toward: Step, is_live: bool, s: Scale) {
+    let fill = theme::mix(theme::panel(), theme::text(), if is_live { 0.16 } else { 0.06 });
+    canvas.fill_rounded_gradient(r.x, r.y, r.w, r.h, (fill, theme::mix(fill, theme::panel(), 0.5)), 4 * s);
+    let color = if is_live { theme::text() } else { theme::disabled() };
+    // From the tip, one column wider on each side per column across.
+    let depth = (r.w / 2).max(1);
+    let (left, cy) = (r.x + (r.w - depth) / 2, r.y + r.h / 2);
+    for column in 0..depth {
+        let half = match toward {
+            Step::Previous => column,
+            Step::Next => depth - 1 - column,
+        };
+        canvas.fill_rect(left + column, cy - half, 1, 2 * half + 1, color);
+    }
+}
+
+/// The tile of style `index`: its colour, its name, its songs and patterns.
+fn draw_tile(canvas: &mut Canvas, r: Rect, (index, style): (usize, &DemoStyle), chosen: bool, layout: &DemoLayout) {
+    let s = layout.scale;
+    let color = theme::track(index);
+    if chosen {
+        canvas.fill_rounded_gradient(r.x - 3 * s, r.y - 3 * s, r.w + 6 * s, r.h + 6 * s, (FOCUS, FOCUS), 6 * s);
+    }
+    let fill = theme::mix(theme::panel(), color, if chosen { 0.6 } else { 0.32 });
+    canvas.fill_rounded_gradient(r.x, r.y, r.w, r.h, (fill, theme::mix(fill, theme::panel(), 0.55)), 5 * s);
+    canvas.fill_rect(r.x + 4 * s, r.y + 4 * s, r.w - 8 * s, 4 * s, color);
+    let (left, room) = (r.x + 8 * s, r.w - 16 * s);
+    let name_color = if chosen { theme::WHITE } else { theme::text() };
+    canvas.text(left, r.y + 14 * s, &fit(style.name(), room, s.title()), s.title(), name_color);
+    // What it holds, as many names as fit above its counts.
+    let small_line = canvas::small_cell(s) + 2 * s;
+    let counts_y = r.y + r.h - layout.line - 2 * s;
+    let small_chars = usize::try_from(room / canvas::small_char_width(s).max(1)).unwrap_or(0);
+    let names = (0..style.item_count()).filter_map(|i| style.item(i)).map(|item| style.item_name(item));
+    let mut y = r.y + 14 * s + layout.line + 4 * s;
+    for name in names {
+        if y + small_line > counts_y {
+            break;
+        }
+        let name: String = name.chars().take(small_chars).collect();
+        canvas.small_text(left, y, &name, s, if chosen { theme::text() } else { theme::muted() });
+        y += small_line;
+    }
+    canvas.text(left, counts_y, &fit(&counts(style), room, s), s, theme::muted());
+}
+
+/// What an item is and its length: ("song", "32 measures"), ("pattern", "8 beats").
+fn item_kind_and_length(style: &DemoStyle, item: DemoItem) -> (&'static str, String) {
     let library = style.library();
-    let (kind, detail) = match item {
+    match item {
         DemoItem::Song(i) => {
             let measures = library.songs.get(i).map_or(0.0, |song| song.length_measures());
             ("song", format!("{measures} measures"))
         }
         DemoItem::Pattern(i) => {
             let beats = library.patterns.get(i).map_or(0, |pattern| pattern.beat_count);
-            ("", format!("{beats} beats"))
+            ("pattern", format!("{beats} beats"))
         }
-    };
-    let detail = format!("{detail:>12}");
-    let name_chars = chars.saturating_sub(6 + detail.chars().count() + 1);
+    }
+}
+
+/// An item's line: "song" for a song, its name, and its length.
+fn item_line(style: &DemoStyle, item: DemoItem, chars: usize) -> String {
+    let (kind, length) = item_kind_and_length(style, item);
+    let kind = if matches!(item, DemoItem::Song(_)) { kind } else { "" };
+    let length = format!("{length:>12}");
+    let name_chars = chars.saturating_sub(6 + length.chars().count() + 1);
     let name: String = style.item_name(item).chars().take(name_chars).collect();
-    format!("{kind:<6}{name:<name_chars$} {detail}")
+    format!("{kind:<6}{name:<name_chars$} {length}")
 }
 
 fn draw_items(canvas: &mut Canvas, browser: &DemoBrowser, style: &DemoStyle, layout: &DemoLayout) {
     let s = layout.scale;
-    let chars = crate::canvas::chars_in(layout.area.w - 8 * s, s);
+    let chars = canvas::chars_in(layout.area.w - 8 * s, s);
     let shown = (browser.first_row..style.item_count()).take(layout.list_rows);
     for (row, (index, item)) in shown.filter_map(|index| style.item(index).map(|item| (index, item))).enumerate() {
         let y = layout.area.y + row as i32 * layout.line;
@@ -308,9 +428,24 @@ fn draw_items(canvas: &mut Canvas, browser: &DemoBrowser, style: &DemoStyle, lay
     }
 }
 
-fn draw_description(canvas: &mut Canvas, text: &str, layout: &DemoLayout) {
+/// The summary of the one chosen: its name, what it holds or is, and its
+/// description on its fixed lines, under a rule.
+fn draw_summary(canvas: &mut Canvas, (name, detail, description): (&str, &str, &str), layout: &DemoLayout) {
     let s = layout.scale;
-    let chars = crate::canvas::chars_in(layout.description.w, s);
+    let r = layout.summary;
+    canvas.fill_rect(r.x, r.y - 6 * s, r.w, s.px(), theme::line());
+    canvas.text(r.x, r.y, &fit(name, r.w, s.title()), s.title(), theme::text());
+    canvas.text(r.x, r.y + layout.line, &fit(detail, r.w, s), s, ACCENT);
+    let lines = description_lines(description, canvas::chars_in(r.w, s));
+    for (i, line) in lines.iter().enumerate() {
+        let y = r.y + (2 + i as i32) * layout.line;
+        canvas.text(r.x, y, line, s, theme::muted());
+    }
+}
+
+/// `text` wrapped to `chars`, cut to the summary's lines, the last ending
+/// in "..." when some is left out.
+fn description_lines(text: &str, chars: usize) -> Vec<String> {
     let mut lines = wrap(text, chars.max(1));
     if lines.len() > DESCRIPTION_LINES {
         lines.truncate(DESCRIPTION_LINES);
@@ -319,114 +454,8 @@ fn draw_description(canvas: &mut Canvas, text: &str, layout: &DemoLayout) {
             *last = format!("{kept}...");
         }
     }
-    for (i, line) in lines.iter().enumerate() {
-        canvas.text(layout.description.x, layout.description.y + i as i32 * layout.line, line, s, theme::muted());
-    }
+    lines
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use ordrumbox_core::Library;
-
-    fn style(name: &str, patterns: usize, songs: bool) -> DemoStyle {
-        let pattern_list: Vec<String> =
-            (0..patterns).map(|i| format!(r#"{{"id":"{name}{i}","name":"P{i}"}}"#)).collect();
-        let song = if songs {
-            format!(
-                r#","songs":[{{"id":"{name}s","name":"Song","clips":[{{"patternId":"{name}0","startMeasure":0,"measureCount":4}}]}}]"#
-            )
-        } else {
-            String::new()
-        };
-        let text = format!(
-            r#"{{"info":{{"name":"{name}","description":"About {name}."}},"patterns":[{}]{song}}}"#,
-            pattern_list.join(",")
-        );
-        DemoStyle::new(Library::parse(&text).unwrap().0, name)
-    }
-
-    fn styles() -> Vec<DemoStyle> {
-        (0..14).map(|i| style(&format!("s{i}"), 3, i == 1)).collect()
-    }
-
-    #[test]
-    fn the_keys_open_a_style_and_load_an_item() {
-        let styles = styles();
-        let mut b = DemoBrowser::new();
-        assert_eq!(b.key(&OverlayKey::Side(Step::Next), &styles), Outcome::Browsing);
-        assert_eq!(b.key(&OverlayKey::Enter, &styles), Outcome::Browsing);
-        assert_eq!(b.style, Some(1));
-        assert_eq!(b.key(&OverlayKey::Enter, &styles), Outcome::Load { style: 1, item: DemoItem::Song(0) });
-        b.key(&OverlayKey::Move(1), &styles);
-        assert_eq!(b.key(&OverlayKey::Enter, &styles), Outcome::Load { style: 1, item: DemoItem::Pattern(0) });
-        b.key(&OverlayKey::Edge(true), &styles);
-        assert_eq!(b.key(&OverlayKey::Enter, &styles), Outcome::Load { style: 1, item: DemoItem::Pattern(2) });
-        b.key(&OverlayKey::Back, &styles);
-        assert_eq!((b.style, b.tile), (None, 1), "back on the style that was open");
-        assert_eq!(b.key(&OverlayKey::Escape, &styles), Outcome::Close);
-    }
-
-    #[test]
-    fn up_and_down_move_a_row_of_tiles_and_stay_in_the_grid() {
-        let styles = styles();
-        let mut b = DemoBrowser::new();
-        b.key(&OverlayKey::Move(1), &styles);
-        assert_eq!(b.tile, COLUMNS);
-        b.key(&OverlayKey::Move(-1), &styles);
-        b.key(&OverlayKey::Move(-1), &styles);
-        assert_eq!(b.tile, 0);
-        b.key(&OverlayKey::Edge(true), &styles);
-        b.key(&OverlayKey::Move(1), &styles);
-        assert_eq!(b.tile, 13, "no row under the last");
-    }
-
-    #[test]
-    fn a_click_opens_a_tile_goes_back_and_loads_a_row() {
-        let styles = styles();
-        let layout = DemoLayout::new(1000, 700, Scale::ONE);
-        let mut b = DemoBrowser::new();
-        let tile = layout.tile_rect(5);
-        assert_eq!(b.click(&layout, &styles, tile.x + 2, tile.y + 2), Outcome::Browsing);
-        assert_eq!(b.style, Some(5));
-        let row = (layout.area.x + 2, layout.area.y + layout.line + 2);
-        assert_eq!(b.click(&layout, &styles, row.0, row.1), Outcome::Load { style: 5, item: DemoItem::Pattern(1) });
-        let back = layout.back_line();
-        b.click(&layout, &styles, back.x + 2, back.y + 2);
-        assert_eq!(b.style, None);
-        assert_eq!(b.click(&layout, &styles, 1, 1), Outcome::Close);
-    }
-
-    #[test]
-    fn the_panel_keeps_its_place_and_scrolls_to_the_choice() {
-        let styles = styles();
-        let layout = DemoLayout::new(1000, 700, Scale::ONE);
-        let mut pixels = vec![0; 1000 * 700];
-        let mut b = DemoBrowser::new();
-        b.key(&OverlayKey::Edge(true), &styles);
-        b.follow(&layout);
-        draw(&mut Canvas::new(&mut pixels, 1000, 700), &b, &styles, &layout);
-        assert_eq!(b.first_tile_row, 1, "the last tile shown");
-        b.key(&OverlayKey::Enter, &styles);
-        b.follow(&layout);
-        draw(&mut Canvas::new(&mut pixels, 1000, 700), &b, &styles, &layout);
-        assert_eq!(DemoLayout::new(1000, 700, Scale::ONE).panel, layout.panel, "one place for both");
-        assert!(pixels.iter().any(|&p| p != pixels[0]));
-    }
-
-    #[test]
-    fn an_item_line_keeps_its_width() {
-        let style = style("x", 2, true);
-        let chars = 60;
-        for item in (0..style.item_count()).filter_map(|i| style.item(i)) {
-            assert_eq!(item_line(&style, item, chars).chars().count(), chars, "{item:?}");
-        }
-    }
-
-    #[test]
-    fn scrolling_moves_as_little_as_it_can() {
-        assert_eq!(scrolled_to(0, 2, 3), 0);
-        assert_eq!(scrolled_to(0, 5, 3), 3);
-        assert_eq!(scrolled_to(4, 1, 3), 1);
-    }
-}
+mod tests;

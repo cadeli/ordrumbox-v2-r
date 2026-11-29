@@ -45,8 +45,9 @@ On Windows, a release holds a setup and a zip:
 
 Your library starts with the starter library: a funk song and a few beats. The other demos
 are in **File > Demos...**, by style (house, techno, funk and disco, latin and afro…), shown
-at the first start: a style's tile lists its songs and patterns with their descriptions,
-and Enter or a click copies the one chosen into your library and plays it (a song brings
+at the first start as one row of tiles: Left and Right choose (the arrows at the sides of
+the row and the bar under it scroll a page), and the style chosen is summed up below. Enter
+or a click on a tile lists its songs and patterns with their descriptions, and Enter or a click copies the one chosen into your library and plays it (a song brings
 the patterns it plays). Edit > Undo takes it out again. What your library already holds
 under the same name is kept, never replaced. File > Load the starter library... puts the
 starter library in the place of yours (one undo step).
