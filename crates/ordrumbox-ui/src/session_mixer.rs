@@ -7,11 +7,11 @@ use super::Switch;
 use super::session_automation_live::MixerMove;
 use super::session_panel::{PanelLayout, number};
 use super::session_types::Workspace;
-use crate::canvas::{Canvas, fit};
+use crate::canvas::{Canvas, fit, text_width};
 use crate::control::{Format, Spec};
 use crate::mixer::{self, MixerLayout, MixerView, TRACK_KNOBS};
 use crate::output::{self, Param};
-use crate::panel::{self, Id, Item, Kind, Rect, Step};
+use crate::panel::{self, Id, Item, Kind, Rect, Skin, Step};
 use crate::scale::Scale;
 use crate::view::{MuteSolo, Spot};
 use crate::{frame, master, returns, theme};
@@ -88,20 +88,18 @@ impl Session {
                 // While the song plays, the knob shows what its lane sets.
                 let lane = AutomationTarget::from_track_key(key).and_then(|target| self.automated_now(t, target));
                 let value = lane.unwrap_or(own);
-                items.push(Item::new(
-                    Some(Id::MixerKnob(t, key)),
-                    rect,
-                    knob(spec, value, label, Format::Fixed2.value(value, "")),
-                ));
+                let kind = knob(spec, value, label, Format::Fixed2.value(value, ""));
+                items.push(Item::new(Some(Id::MixerKnob(t, key)), rect, kind).skinned(Skin::Card));
             }
             let MuteSolo { mute, solo } = self.shown_switch(t);
             for (key, label, on, rect) in [("mute", "M", mute, strip.mute), ("solo", "S", solo, strip.solo)] {
-                items.push(Item::new(Some(Id::MixerToggle(t, key)), rect, Kind::Button { label: label.into(), on }));
+                let kind = Kind::Button { label: label.into(), on };
+                items.push(Item::new(Some(Id::MixerToggle(t, key)), rect, kind).skinned(Skin::Card));
             }
             let (value, lfo) = self.shown_track_volume(t, track.volume, TRACK_FADER);
-            let kind =
-                Kind::Value { spec: TRACK_FADER, value, label: None, text: Format::Fixed2.value(value, ""), lfo };
-            items.push(Item::new(Some(Id::TrackVolume(t)), strip.fader, kind));
+            let text = Format::Fixed2.value(value, "");
+            let kind = Kind::Value { spec: TRACK_FADER, value, label: None, text: text.clone(), lfo };
+            fader(items, Item::new(Some(Id::TrackVolume(t)), strip.fader, kind), &text, scale);
         }
     }
 
@@ -111,16 +109,19 @@ impl Session {
             items.push(Item::text(strip.name.x, strip.name.y, name, theme::ACCENT, scale));
             let Some((level, knobs)) = params.split_last() else { continue };
             for (param, &rect) in knobs.iter().zip(&strip.knobs) {
-                items.push(self.return_item(param, rect));
+                items.push(self.return_item(param, rect).0);
             }
-            items.push(self.return_item(level, strip.fader));
+            let (item, text) = self.return_item(level, strip.fader);
+            fader(items, item, &text, scale);
         }
     }
 
-    fn return_item(&self, param: &Param, rect: Rect) -> Item {
+    /// The control of a return's `param` in `rect`, and the value it shows.
+    fn return_item(&self, param: &Param, rect: Rect) -> (Item, String) {
         let value = returns::SECTION.get(&self.output_panel.returns(), param.key);
-        let kind = knob(param.spec, value, param.label, self.return_text(param, value));
-        Item::new(Some(Id::Returns(param.key)), rect, kind)
+        let text = self.return_text(param, value);
+        let kind = knob(param.spec, value, param.label, text.clone());
+        (Item::new(Some(Id::Returns(param.key)), rect, kind).skinned(Skin::Card), text)
     }
 
     /// What a return's knob shows: its value, and for the echo's time the
@@ -279,25 +280,34 @@ fn knob(spec: Spec, value: f64, label: &str, text: String) -> Kind {
     Kind::Value { spec, value, label: Some(label.into()), text, lfo: false }
 }
 
+/// A fader on its card, and `text`, its value, on the line under it.
+fn fader(items: &mut Vec<Item>, item: Item, text: &str, scale: Scale) {
+    let line = mixer::value_line(item.rect, scale);
+    let text = fit(text, line.w, scale);
+    let x = line.x + (line.w - text_width(&text, scale)) / 2;
+    items.push(item.skinned(Skin::Card));
+    items.push(Item::text(x, line.y + scale.px(), text, theme::text(), scale));
+}
+
 /// The master strip's items, its knobs set as `settings`.
 fn master_items(settings: &MasterSettings, mixer: &MixerLayout, scale: Scale, items: &mut Vec<Item>) {
     let strip = &mixer.master;
     items.push(Item::text(strip.name.x, strip.name.y, "MASTER", theme::ACCENT, scale));
     let item = |param: &Param, rect: Rect| {
         let value = master::SECTION.get(settings, param.key);
-        Item::new(
-            Some(Id::Master(param.key)),
-            rect,
-            knob(param.spec, value, param.label, param.format.value(value, param.unit)),
-        )
+        let text = param.format.value(value, param.unit);
+        let kind = knob(param.spec, value, param.label, text.clone());
+        (Item::new(Some(Id::Master(param.key)), rect, kind).skinned(Skin::Card), text)
     };
     let knobs = [&output::PRE_GAIN].into_iter().chain(&output::COMPRESSOR).chain(&output::FILTERS);
-    items.extend(knobs.zip(strip.knobs).map(|(param, rect)| item(param, rect)));
-    items.push(item(&output::VOLUME, strip.fader));
+    items.extend(knobs.zip(strip.knobs).map(|(param, rect)| item(param, rect).0));
+    let (volume, text) = item(&output::VOLUME, strip.fader);
+    fader(items, volume, &text, scale);
     // The compressor's on/off button (lit: on), named above it.
-    items.push(Item::text(strip.bypass.x, strip.bypass.y - 11 * scale, "Comp", panel::dim(), scale));
+    let comp = Item::text(strip.bypass.x, strip.bypass.y - 11 * scale, "Comp", panel::dim(), scale);
+    items.push(comp.skinned(Skin::Card));
     let kind = Kind::Toggle { on: settings.bypass < 0.5 };
-    items.push(Item::new(Some(Id::Master("compBypass")), strip.bypass, kind));
+    items.push(Item::new(Some(Id::Master("compBypass")), strip.bypass, kind).skinned(Skin::Card));
 }
 
 #[cfg(test)]
@@ -356,6 +366,14 @@ mod tests {
         let name = rect_of(&s, Id::MixerName(2));
         click(&mut s, name.x + 2, name.y + 2);
         assert_eq!(s.editor_track(), Some(2));
+    }
+
+    #[test]
+    fn every_fader_has_the_same_height() {
+        let s = mixer_session(3);
+        let ids = [Id::TrackVolume(0), Id::Returns("echoLevel"), Id::Returns("reverbLevel"), Id::Master("volume")];
+        let heights: Vec<i32> = ids.iter().map(|id| rect_of(&s, *id).h).collect();
+        assert!(heights.iter().all(|&h| h == heights[0]), "one height for every fader: {heights:?}");
     }
 
     #[test]

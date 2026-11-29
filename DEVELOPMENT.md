@@ -885,3 +885,14 @@ allocating. No strip above the bars holds it: the bars take all the height under
 automatic maximum is 480 px (`MAX_LANE`) and a drag can set it to 960 px (`MAX_LANE_SET`), three times the old 160
 and 320. `Layout::lane_logo_rect` keeps the logo left of the bars, in the lane's smallest height, so it never moves.
 No snapshot changed. `docs/images/grid.png` still shows the tabs.
+
+The mixer wears the synth editor's hardware look, as the note editor does (`mixer.rs`, `session_mixer.rs`): the
+whole region is metal, each strip (tracks, echo, reverb, master, the master's fader) a card with its name in the
+title band, the edited track's band marked with a line in the accent colour. Knobs, faders, the mute and solo
+buttons and the compressor's switch are drawn as the cards'. The dividers between the sections are gone: the metal
+between the cards marks them. Each fader is shorter by the line of its value, now written under it
+(`mixer::value_line`); the meters follow their fader. The spectrum is 110 px tall at scale 1 (`SPECTRUM_HEIGHT`,
+was 90) and inset 4 px on every side (`SPECTRUM_MARGIN`); `mixer::fader_height` gives all faders one height from
+what the strips and the inset graph leave, so the master's grows from 80 px and the others' shrink. The master's
+fader starts at the graph's top and its value stays inside the margin. Controls, ids and sound are unchanged.
+No snapshot changed.

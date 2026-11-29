@@ -468,7 +468,7 @@ impl Session {
             Id::Transport => self.toggle_play(),
             Id::RecordAutomation => self.toggle_automation_recording(),
             Id::View(i) => self.show_view(i),
-            Id::Mode(i) => self.show_mode(if i == 1 { PlayMode::Song } else { PlayMode::Pattern }),
+            Id::Mode(i) => self.switch_mode(if i == 1 { PlayMode::Song } else { PlayMode::Pattern }),
             Id::Master(_) | Id::MixerName(_) | Id::MixerToggle(..) => self.mixer_activate(id),
             Id::SynthButton(_) | Id::SynthPower(_) | Id::SynthField(_) => {
                 self.synth_activate(id);

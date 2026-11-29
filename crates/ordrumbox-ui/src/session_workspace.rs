@@ -72,6 +72,18 @@ impl Session {
         }
     }
 
+    /// The mode switch: `mode` and its view. From the song to the pattern
+    /// while the song plays, the pattern it plays now is shown and played.
+    pub(super) fn switch_mode(&mut self, mode: PlayMode) {
+        if mode == PlayMode::Pattern
+            && self.mode == PlayMode::Song
+            && let Some(clip) = self.song_clip_playing()
+        {
+            self.show_pattern(clip.pattern);
+        }
+        self.show_mode(mode);
+    }
+
     /// The play mode is `mode`. From the song to the pattern, the pattern
     /// plays on at the song's tempo. While playing, a change of mode plays
     /// the new one from its start.

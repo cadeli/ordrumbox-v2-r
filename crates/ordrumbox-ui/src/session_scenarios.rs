@@ -174,14 +174,15 @@ fn the_tempo_and_what_plays_follow_the_mode_not_the_view() {
     s.toggle_play();
 }
 
+/// A song of two clips, a then b, one measure each.
+const SONG_OF_A_AND_B: &str = r#"{"songs":[{"name":"s","bpm":120,"clips":[{"pattern":"a","startMeasure":0,"measureCount":1},
+                                                   {"pattern":"b","startMeasure":1,"measureCount":1}]}],
+    "patterns":[{"name":"a","tracks":[{"name":"KICK","notes":[{}]}]},
+                {"name":"b","tracks":[{"name":"KICK","notes":[{"beat":1}]}]}]}"#;
+
 #[test]
 fn in_song_mode_the_grid_and_the_roll_show_the_pattern_playing() {
-    let (mut s, mut audio) = session(
-        r#"{"songs":[{"name":"s","bpm":120,"clips":[{"pattern":"a","startMeasure":0,"measureCount":1},
-                                                    {"pattern":"b","startMeasure":1,"measureCount":1}]}],
-            "patterns":[{"name":"a","tracks":[{"name":"KICK","notes":[{}]}]},
-                        {"name":"b","tracks":[{"name":"KICK","notes":[{"beat":1}]}]}]}"#,
-    );
+    let (mut s, mut audio) = session(SONG_OF_A_AND_B);
     let measure = pass_frames(4.0, 120.0) as usize;
     s.show_mode(PlayMode::Song);
     s.show_view(ViewButton::Grid);
@@ -200,6 +201,24 @@ fn in_song_mode_the_grid_and_the_roll_show_the_pattern_playing() {
     run(&mut s, &mut audio, measure);
     assert_eq!(s.pattern_index, 0);
     s.toggle_play();
+}
+
+#[test]
+fn from_the_song_to_the_pattern_mode_the_pattern_playing_is_shown_and_played() {
+    let (mut s, mut audio) = session(SONG_OF_A_AND_B);
+    let measure = pass_frames(4.0, 120.0) as usize;
+    s.switch_mode(PlayMode::Song);
+    s.toggle_play();
+    run(&mut s, &mut audio, measure + measure / 2);
+    assert_eq!((mode(&s), s.pattern_index), (Mode::Song(0), 0), "the song panel keeps its pattern");
+    s.switch_mode(PlayMode::Pattern);
+    run(&mut s, &mut audio, CALLBACK);
+    assert_eq!((mode(&s), s.pattern_index, s.workspace), (Mode::Pattern(1), 1, Workspace::Grid));
+    s.toggle_play();
+    // Stopped, the pattern shown stays.
+    s.switch_mode(PlayMode::Song);
+    s.switch_mode(PlayMode::Pattern);
+    assert_eq!(s.pattern_index, 1);
 }
 
 #[test]
