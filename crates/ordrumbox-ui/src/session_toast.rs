@@ -1,4 +1,4 @@
-//! The message line and the toasts that pop up over the window.
+//! The footer's message and the toasts that pop up over the window.
 
 use super::Session;
 use crate::panel::Rect;
@@ -13,6 +13,9 @@ pub(super) fn toast_bottom(height: i32, scale: Scale) -> i32 {
 
 /// How long a new message is shown as a toast.
 pub(super) const FLASH: Duration = Duration::from_secs(1);
+
+/// How long the footer keeps a new message before the help comes back.
+pub(super) const MESSAGE_SHOWN: Duration = Duration::from_secs(4);
 
 /// How many toasts are on screen at most; a new one beyond pushes out the oldest.
 pub(super) const TOAST_LIMIT: usize = 5;
@@ -61,6 +64,8 @@ pub(super) struct Flash {
     pub(super) toasts: Vec<Toast>,
     /// No toast is shown (View > Toasts unchecked); messages still go on the status line.
     pub(super) hidden: bool,
+    /// When the footer stops showing the message, and the help comes back.
+    message_until: Option<Instant>,
 }
 
 impl Flash {
@@ -71,6 +76,7 @@ impl Flash {
     pub(super) fn shown(&mut self, text: &str, now: Instant) {
         self.repeat_count = if text == self.text { self.repeat_count.saturating_add(1) } else { 1 };
         self.text = text.to_owned();
+        self.message_until = (!text.is_empty()).then(|| now + MESSAGE_SHOWN);
         if text.is_empty() || self.hidden {
             return;
         }
@@ -143,6 +149,16 @@ impl Session {
         self.flash.toasts.iter().map(|toast| toast.until).min()
     }
 
+    /// When the footer stops showing the message; `None` when it shows none.
+    pub(crate) fn message_until(&self) -> Option<Instant> {
+        self.flash.message_until
+    }
+
+    /// The message the footer shows now: the last one while it is news, else none.
+    pub(crate) fn message_shown(&self) -> &str {
+        if self.flash.message_until.is_some() { &self.message } else { "" }
+    }
+
     /// The toasts on screen, the oldest first.
     #[cfg(test)]
     pub(crate) fn toast_texts(&self) -> Vec<&str> {
@@ -164,6 +180,10 @@ impl Session {
     pub(crate) fn end_flash(&mut self, now: Instant) -> bool {
         let count = self.flash.toasts.len();
         self.flash.toasts.retain(|toast| toast.until > now);
-        self.flash.toasts.len() != count
+        let message_over = self.flash.message_until.is_some_and(|until| until <= now);
+        if message_over {
+            self.flash.message_until = None;
+        }
+        message_over || self.flash.toasts.len() != count
     }
 }

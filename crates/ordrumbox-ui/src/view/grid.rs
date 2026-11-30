@@ -6,7 +6,7 @@ use super::{
     ACCENT, AUTO, CURSOR, LABEL_CHARS, LOOP_MARK, MUTE_ON, MuteSolo, PAGE_STEPS_PER_BEAT, PLAYHEAD, PLAYING, SELECTED,
     SOLO_ON, View, background_color, box_off_color, cell_beat_color, cell_color, focus_row_color, mute_live_color,
 };
-use crate::canvas::{Canvas, Rgb, small_cell, small_char_width, text_width};
+use crate::canvas::{Canvas, Rgb, char_width, text_width};
 use crate::image;
 use crate::panel::{MENU_MARK, Rect, stroke};
 use crate::scale::Scale;
@@ -161,23 +161,23 @@ fn draw_mute_solo(canvas: &mut Canvas, track: &Track, i: usize, y: i32, view: &V
     mute
 }
 
-/// The name of row `i` in `color`, and under it, in the small font, what the
+/// The name of row `i` in `color`, and under it, in the regular font, what the
 /// track plays: its kit, then its sample, as many lines as the row has room
 /// for, the sample's first (all of it in the name's tooltip). The room alone
 /// sets the lines, so the name never moves with the sound.
 fn draw_track_name(canvas: &mut Canvas, track: &Track, i: usize, y: i32, color: Rgb, view: &View, layout: &Layout) {
     let scale = layout.scale;
-    let sound_h = small_cell(scale) + 2 * scale;
+    let sound_h = 8 * scale + 2 * scale;
     let lines = usize::try_from((layout.row - 8 * layout.scale) / sound_h.max(1)).unwrap_or(0).min(2);
     let label_y = y + (layout.row - 8 * layout.scale - lines as i32 * sound_h) / 2;
     if let Some(sound) = view.sounds.get(i) {
         let width = layout.volume_x - layout.name_x - 4 * scale;
-        let chars = usize::try_from(width / small_char_width(scale).max(1)).unwrap_or(0);
+        let chars = usize::try_from(width / char_width(scale).max(1)).unwrap_or(0);
         let shown = [(&sound.source, theme::disabled()), (&sound.name, theme::muted())];
         for (line, (text, color)) in shown[2 - lines..].iter().enumerate() {
             let text: String = text.chars().take(chars).collect();
             let line_y = label_y + 8 * layout.scale + 2 * scale + line as i32 * sound_h;
-            canvas.small_text(layout.name_x, line_y, &text, scale, *color);
+            canvas.text(layout.name_x, line_y, &text, scale, *color);
         }
     }
     let label: String = track.name.chars().take(LABEL_CHARS).collect();

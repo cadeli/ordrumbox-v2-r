@@ -1,7 +1,7 @@
 use super::grid::draw_note_cell;
 use super::*;
 use crate::canvas::Canvas;
-use crate::frame::{body_top, footer_top, margin, status_line};
+use crate::frame::{body_top, footer_top, margin};
 use crate::menu;
 use crate::panel::Rect;
 use crate::sample_overlay::{Overlay, Shape};
@@ -59,7 +59,7 @@ fn the_header_cards_are_apart_on_the_metal_and_hold_their_controls() {
         assert!(c.metal.x >= margin(scale), "scale {scale}: the margin");
         assert!(c.metal.x + c.metal.w <= width, "scale {scale}: the window's edge");
         assert!(c.metal.y >= menu::bar_height(scale), "scale {scale}: the menu bar");
-        assert!(c.metal.y + c.metal.h <= status_line(scale), "scale {scale}: the status line");
+        assert!(c.metal.y + c.metal.h <= body_top(scale), "scale {scale}: the body");
         for pair in c.cards.windows(2) {
             assert!(pair[0].x + pair[0].w < pair[1].x, "scale {scale}: {pair:?}");
         }
@@ -141,8 +141,6 @@ fn draws_without_panicking_at_any_size() {
             cursor: Some(Cursor { track: 0, beat: 1, step: 2 }),
             selected: Some((0, 0)),
             zone: None,
-            undo: Some("Add note"),
-            redo: None,
             message: "hello",
             status: &["warning".into()],
         };

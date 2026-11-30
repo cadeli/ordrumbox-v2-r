@@ -23,22 +23,22 @@ fn controls_height(scale: Scale) -> i32 {
     HEADER_CONTROLS_HEIGHT * scale
 }
 
-/// Top of the header's second line (the last action, undo, the song).
-pub fn status_line(scale: Scale) -> i32 {
-    content_top(scale) + controls_height(scale) + 4 * scale
-}
-
-/// `y` is on the header's second line.
-pub fn on_status_line(y: i32, scale: Scale) -> bool {
-    (status_line(scale)..status_line(scale) + 10 * scale).contains(&y)
-}
-
 /// Top of what is under the header (the grid, the kit editor, the song panel).
 pub fn body_top(scale: Scale) -> i32 {
-    status_line(scale) + 10 * scale + margin(scale) / 2
+    content_top(scale) + controls_height(scale) + 4 * scale + margin(scale) / 2
 }
 
-/// Top of the footer (status lines then help).
+/// Top of the footer's single line (the message or the help, and the song), always at the window's bottom.
+pub fn info_line(height: i32, scale: Scale) -> i32 {
+    height - margin(scale) - 10 * scale
+}
+
+/// `y` is on the footer's line, in a window `height` high.
+pub fn on_info_line(y: i32, height: i32, scale: Scale) -> bool {
+    (info_line(height, scale)..info_line(height, scale) + 10 * scale).contains(&y)
+}
+
+/// Top of the footer: the problems at start, each a band, then the info line.
 pub fn footer_top(height: i32, scale: Scale, status_lines: usize) -> i32 {
     height - margin(scale) - 10 * scale - status_lines as i32 * 10 * scale - 4 * scale
 }

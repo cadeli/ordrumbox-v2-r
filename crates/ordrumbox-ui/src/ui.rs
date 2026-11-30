@@ -166,7 +166,7 @@ impl Ui {
         let wake_at = if animating {
             Some(now + FRAME)
         } else {
-            [save_at, self.session.flash_until()].into_iter().flatten().min()
+            [save_at, self.session.flash_until(), self.session.message_until()].into_iter().flatten().min()
         };
         Idle { redraw, wake_at }
     }
@@ -222,7 +222,7 @@ impl Ui {
             None if s.open_menu().is_some() => s.set_menu(None),
             None if s.overlay_open() => s.overlay_click(width, height, scale, x, y),
             // Before the panel's: with the track editor open, its side claims the whole column.
-            None if frame::on_status_line(y, scale) => s.open_history(),
+            None if frame::on_info_line(y, height, scale) => s.open_history(),
             None if s.mouse_down(size, x, y, Button::Left, shift) => {}
             None => return self.click_content(x, y, shift, self.modifiers.command()),
         }

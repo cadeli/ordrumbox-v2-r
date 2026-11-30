@@ -71,7 +71,6 @@ impl Session {
         if self.piano_roll_open() {
             self.roll_follow_playhead();
         }
-        let history = self.editor.history();
         let library = self.editor.library();
         let song = song_text(library, self.playing_song(library), position, self.editor.selected_song());
         // Smoothed per-track levels for the VU meter stripe (peak-hold + decay).
@@ -109,9 +108,7 @@ impl Session {
             cursor: self.selection.cursor,
             selected: self.selection.selected,
             zone: self.selection.zone,
-            undo: history.next_undo(),
-            redo: history.next_redo(),
-            message: &self.message,
+            message: self.message_shown(),
             status: &self.status,
         };
         view::draw(canvas, &view, scale);

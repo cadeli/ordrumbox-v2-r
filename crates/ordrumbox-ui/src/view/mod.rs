@@ -131,9 +131,7 @@ pub struct View<'a> {
     pub selected: Option<(usize, usize)>,
     /// The zone drawn over the grid (Shift+drag).
     pub zone: Option<Zone>,
-    pub undo: Option<&'a str>,
-    pub redo: Option<&'a str>,
-    /// Outcome of the last action.
+    /// Outcome of the last action while it is news; empty after: the help takes its place.
     pub message: &'a str,
     /// Problems to show above the key help, most important first.
     pub status: &'a [String],

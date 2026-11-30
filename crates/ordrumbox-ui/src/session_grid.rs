@@ -451,13 +451,13 @@ mod tests {
     }
 
     #[test]
-    fn no_control_is_on_the_status_line() {
+    fn no_control_is_on_the_info_line() {
         let s = session();
         let (width, height, scale) = SIZE;
         let layout = s.panel_layout(width, height, scale);
-        let y = crate::frame::status_line(scale);
+        let y = crate::frame::info_line(height, scale);
         for y in y..y + 10 * scale {
-            assert!(crate::frame::on_status_line(y, scale));
+            assert!(crate::frame::on_info_line(y, height, scale));
             for x in 0..width {
                 assert!(crate::panel::item_at(&layout.items, x, y).is_none(), "a control at {x}, {y}");
             }
