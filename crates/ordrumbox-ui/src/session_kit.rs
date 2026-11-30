@@ -63,11 +63,19 @@ impl Session {
         self.kit().map_or(0, |k| k.samples.len())
     }
 
-    /// Ctrl+K: the kit editor (the drumkit manager), open or closed.
+    /// Ctrl+K: the kit editor (the drumkit manager), open or closed. On open,
+    /// the sample the editor track plays in the kit in use is selected, if it
+    /// has one; no sample in that kit (synth, another kit) leaves the first
+    /// selected.
     pub fn toggle_kit_editor(&mut self) {
         self.kit_editor.sample = match self.kit_editor.sample {
             Some(_) => None,
-            None => Some(0),
+            None => Some(
+                self.editor_track()
+                    .and_then(|t| self.track_sample_path(t))
+                    .and_then(|path| self.kit()?.samples.iter().position(|s| s.path == path))
+                    .unwrap_or(0),
+            ),
         };
         self.chrome.widgets.focus = None;
         self.chrome.widgets.close_dropdown();
@@ -463,7 +471,12 @@ mod tests {
 
     /// A session of a KICK track on kit `real`, of `samples` (instrument, path).
     fn session_of(samples: &[(&str, &str)]) -> Session {
-        let (library, _) = Library::parse(r#"{"patterns":[{"name":"p","tracks":[{"name":"KICK"}]}]}"#).unwrap();
+        session_with_tracks(r#"{"patterns":[{"name":"p","tracks":[{"name":"KICK"}]}]}"#, samples)
+    }
+
+    /// `session_of` with the tracks of `library` instead of a single KICK.
+    fn session_with_tracks(library: &str, samples: &[(&str, &str)]) -> Session {
+        let (library, _) = Library::parse(library).unwrap();
         let sample =
             |key: &str, path: &str| KitSample { key: Some(key.into()), path: path.into(), ..Default::default() };
         let samples: Vec<_> = samples.iter().map(|&(key, path)| sample(key, path)).collect();
@@ -520,6 +533,37 @@ mod tests {
             let room = s.kit_layout((w, h, scale)).envelope_rect().h;
             assert!(room >= 8 * scale, "scale {scale}: {room} px left for the envelope");
         }
+    }
+
+    #[test]
+    fn opening_the_kit_editor_selects_the_current_track_sound() {
+        let library = r#"{"patterns":[{"name":"p","tracks":[{"name":"KICK"},{"name":"WEIRD"},
+            {"name":"X","autoAssign":false,"samplePath":"real/x.wav"},
+            {"name":"BASS","useSynth":true},
+            {"name":"OTHER","autoAssign":false,"samplePath":"other/x.wav"}]}]}"#;
+        let mut s = session_with_tracks(library, &[("KICK", "real/kick.wav"), ("WEIRD", "real/x.wav")]);
+        let cursor = |track| view::Cursor { track, beat: 0, step: 0 };
+        // The sound of the cursor's track, not the first row of the table.
+        s.selection.cursor = Some(cursor(1));
+        s.toggle_kit_editor();
+        let shown = s.kit_view(0).unwrap();
+        assert_eq!(s.kit_list(), Some((1, 2)));
+        assert_eq!(shown.selected, 1);
+        assert_eq!(shown.facts.iter().find(|(label, _)| *label == "File").unwrap().1, "x.wav");
+        // A sample set by hand on the track selects the same row.
+        s.toggle_kit_editor();
+        s.selection.cursor = Some(cursor(2));
+        s.toggle_kit_editor();
+        assert_eq!(s.kit_list(), Some((1, 2)));
+        // No sample of the kit (a synth, a sample of another kit): the first row.
+        s.toggle_kit_editor();
+        s.selection.cursor = Some(cursor(3));
+        s.toggle_kit_editor();
+        assert_eq!(s.kit_list(), Some((0, 2)));
+        s.toggle_kit_editor();
+        s.selection.cursor = Some(cursor(4));
+        s.toggle_kit_editor();
+        assert_eq!(s.kit_list(), Some((0, 2)));
     }
 
     #[test]
