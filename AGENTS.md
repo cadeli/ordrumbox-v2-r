@@ -206,8 +206,9 @@ assets/           data/*.json and kits/**.wav, read at runtime; fonts/, built in
   gives the user data folder.
 - A record's keys are declared once, in its `json_record!` table
   (`track.rs`, `note.rs`): field, default, key. Alternative spellings after
-  `|` are read, never written; files from the web version use them. Add no new
-  ones.
+  `|` are read, never written; files from the web version use them, and
+  files of an earlier release the old name of a key renamed since
+  (`swingAmount`). Add no new ones but for such a rename.
 - Writes go through `store::write_atomic`. A file that cannot be read or parsed
   is reported, never replaced by defaults and saved over.
 

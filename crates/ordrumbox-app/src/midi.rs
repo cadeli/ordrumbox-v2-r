@@ -50,18 +50,25 @@ pub struct Ring {
     head: AtomicUsize,
     /// Next slot to write (the producer's).
     tail: AtomicUsize,
+    /// Notes lost to a full ring since [`Self::take_lost`].
+    lost: AtomicUsize,
 }
 
 impl Ring {
     const fn new() -> Self {
-        Self { slots: [const { AtomicU32::new(0) }; RING], head: AtomicUsize::new(0), tail: AtomicUsize::new(0) }
+        Self {
+            slots: [const { AtomicU32::new(0) }; RING],
+            head: AtomicUsize::new(0),
+            tail: AtomicUsize::new(0),
+            lost: AtomicUsize::new(0),
+        }
     }
 
-    /// Queue `note`; false when the ring is full and it is lost.
-    #[must_use]
+    /// Queue `note`; false when the ring is full and it is lost (counted).
     pub fn push(&self, note: NoteOn) -> bool {
         let tail = self.tail.load(Ordering::Relaxed);
         if tail.wrapping_sub(self.head.load(Ordering::Acquire)) >= RING {
+            self.lost.fetch_add(1, Ordering::Relaxed);
             return false;
         }
         // 0–127 and 0–15 fit their fields; the velocity is rounded to 7 bits.
@@ -86,20 +93,15 @@ impl Ring {
             velocity: (word & 127) as f32 / 127.0,
         })
     }
+
+    /// The notes lost to a full ring since the last call.
+    pub fn take_lost(&self) -> usize {
+        self.lost.swap(0, Ordering::Relaxed)
+    }
 }
 
 /// What the MIDI thread feeds and the audio callback reads.
 pub static NOTES: Ring = Ring::new();
-/// Notes lost to a full ring since the UI last asked.
-static LOST: AtomicUsize = AtomicUsize::new(0);
-
-/// Queue `note` for the audio callback, counting it in [`LOST`] when the ring is full.
-fn queue(note: NoteOn) {
-    if !NOTES.push(note) {
-        LOST.fetch_add(1, Ordering::Relaxed);
-    }
-}
-
 /// The note on a MIDI message is, if it is one (a note on at velocity 0 is a note off).
 pub fn note_on(message: &[u8]) -> Option<NoteOn> {
     let [status, key, velocity, ..] = *message else { return None };
@@ -142,7 +144,7 @@ pub struct Input {
 impl Input {
     /// The notes lost to a full ring since the last call, if any.
     pub fn take_error(&self) -> Option<String> {
-        let lost = LOST.swap(0, Ordering::Relaxed);
+        let lost = NOTES.take_lost();
         (lost > 0).then(|| format!("MIDI in: {lost} notes lost, too many at once"))
     }
 }
@@ -182,7 +184,8 @@ pub fn open(choice: &MidiPort, ui: Sender<Event>, waker: Waker) -> Result<Option
                     None => note_on(message).map(|note| match ordrumbox_engine::pattern_key(note.channel, note.key) {
                         Some(pattern) => Event::Pattern(pattern),
                         None => {
-                            queue(note);
+                            // A note lost to a full ring is counted there, and told by `take_error`.
+                            NOTES.push(note);
                             Event::Note(note)
                         }
                     }),
@@ -230,6 +233,7 @@ mod tests {
             assert!(ring.push(NoteOn { channel: 9, key: (n % 128) as u8, velocity: 0.5 }));
         }
         assert!(!ring.push(NoteOn { channel: 0, key: 1, velocity: 1.0 }), "full");
+        assert_eq!((ring.take_lost(), ring.take_lost()), (1, 0), "counted once");
         let first = ring.pop().unwrap();
         assert_eq!((first.channel, first.key), (9, 0));
         assert!((first.velocity - 0.5).abs() < 0.01);

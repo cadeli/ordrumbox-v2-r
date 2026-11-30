@@ -267,7 +267,9 @@ impl Engine {
     /// The voice a note of `patch` on `track` plays over at `now` (seconds),
     /// when the patch is mono or legato: the track's synth voice started last,
     /// if one still sounds, and how it takes the note on (a legato note
-    /// after a release starts again, without gliding).
+    /// after a release starts again, without gliding). A note released less
+    /// than a frame ago is still held: notes that touch end and start on
+    /// frames rounded each its own way, and no sample has released it yet.
     fn mono_voice(&self, track: usize, patch: &SynthPatch, now: f64) -> Option<(usize, Retrigger)> {
         let how = match patch.voice_mode {
             VoiceMode::Poly => return None,
@@ -280,7 +282,8 @@ impl Engine {
             .enumerate()
             .filter(|(_, v)| v.is_active() && v.track() == track)
             .max_by_key(|(_, v)| v.serial())?;
-        let how = if how == Retrigger::Legato && !voice.is_held(now) { Retrigger::Restart } else { how };
+        let last_frame = now - 1.0 / f64::from(self.sample_rate);
+        let how = if how == Retrigger::Legato && !voice.is_held(last_frame) { Retrigger::Restart } else { how };
         Some((slot, how))
     }
 

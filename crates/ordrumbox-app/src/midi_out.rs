@@ -41,18 +41,25 @@ struct Ring {
     slots: [AtomicU64; RING],
     head: AtomicUsize,
     tail: AtomicUsize,
+    /// Messages lost to a full ring since [`Self::take_lost`].
+    lost: AtomicUsize,
 }
 
 impl Ring {
     const fn new() -> Self {
-        Self { slots: [const { AtomicU64::new(0) }; RING], head: AtomicUsize::new(0), tail: AtomicUsize::new(0) }
+        Self {
+            slots: [const { AtomicU64::new(0) }; RING],
+            head: AtomicUsize::new(0),
+            tail: AtomicUsize::new(0),
+            lost: AtomicUsize::new(0),
+        }
     }
 
-    /// Queue `message`; false when the ring is full and it is lost.
-    #[must_use]
+    /// Queue `message`; false when the ring is full and it is lost (counted).
     fn push(&self, message: Timed) -> bool {
         let tail = self.tail.load(Ordering::Relaxed);
         if tail.wrapping_sub(self.head.load(Ordering::Acquire)) >= RING {
+            self.lost.fetch_add(1, Ordering::Relaxed);
             return false;
         }
         let [status, first, second] = message.bytes;
@@ -75,6 +82,11 @@ impl Ring {
             len: ((word >> 24) & 3) as usize,
         })
     }
+
+    /// The messages lost to a full ring since the last call.
+    fn take_lost(&self) -> usize {
+        self.lost.swap(0, Ordering::Relaxed)
+    }
 }
 
 /// What the audio callback feeds and the output thread reads.
@@ -83,16 +95,6 @@ static MESSAGES: Ring = Ring::new();
 static OPEN: AtomicBool = AtomicBool::new(false);
 /// The clock goes to it too.
 static CLOCK: AtomicBool = AtomicBool::new(false);
-/// Messages lost to a full ring since the UI last asked.
-static LOST: AtomicUsize = AtomicUsize::new(0);
-
-/// Queue `message` (audio callback), counting it in [`LOST`] when the ring is full.
-fn queue(message: Timed) {
-    if !MESSAGES.push(message) {
-        LOST.fetch_add(1, Ordering::Relaxed);
-    }
-}
-
 /// Send the clock through the output, or not.
 pub fn set_clock(on: bool) {
     CLOCK.store(on, Ordering::Relaxed);
@@ -126,7 +128,7 @@ impl Output {
         if let Some(error) = self.error.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).take() {
             return Some(error);
         }
-        let lost = LOST.swap(0, Ordering::Relaxed);
+        let lost = MESSAGES.take_lost();
         (lost > 0).then(|| format!("MIDI out: {lost} messages lost, too many at once"))
     }
 }
@@ -216,12 +218,13 @@ pub fn send_block(audio: &mut AudioSide, offset: usize, rate: u32) {
             None => (0x80, 0),
         };
         let bytes = [status | (note.channel & 0x0F), note.key & 0x7F, velocity];
-        queue(Timed { micros: micros(note.timing), bytes, len: 3 });
+        // A message lost to a full ring is counted there, and told by `Output::take_error`.
+        MESSAGES.push(Timed { micros: micros(note.timing), bytes, len: 3 });
     });
     audio.take_clock(|event| {
         if open && clock {
             let (bytes, len) = event.message.bytes();
-            queue(Timed { micros: micros(event.timing), bytes, len });
+            MESSAGES.push(Timed { micros: micros(event.timing), bytes, len });
         }
     });
     audio.set_clock_out(open && clock);
@@ -246,6 +249,7 @@ mod tests {
             assert!(ring.push(note));
         }
         assert!(!ring.push(note), "full");
+        assert_eq!((ring.take_lost(), ring.take_lost()), (1, 0), "counted once");
         assert!(ring.pop().is_some());
         assert!(ring.push(pulse), "room again");
     }

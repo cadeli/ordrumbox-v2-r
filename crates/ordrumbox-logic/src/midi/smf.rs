@@ -39,8 +39,10 @@ pub struct Event {
 /// The events a lenient reading did not read whole, over all tracks.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Faults {
-    /// Events with a byte past the end of the file (read as 0, or as
-    /// missing), the events of a track declared longer than the file included.
+    /// Events that start in the file and end past it (their missing bytes
+    /// read as 0, or as missing). The events of a track declared longer than
+    /// the file that start past its end are read too, but not counted: no
+    /// byte of theirs is in the file.
     pub truncated_count: usize,
     /// Data bytes with no running status to read them by, skipped as
     /// two-byte events.
@@ -114,6 +116,7 @@ fn parse_track(bytes: &[u8], start: usize, length: usize, faults: &mut Faults) -
     let mut events = Vec::new();
     let (mut pos, mut tick, mut running) = (start, 0i64, None);
     while pos < end {
+        let is_in_file = pos < bytes.len();
         let (delta, read) = decode_vlq(bytes, pos);
         pos += read;
         tick += i64::from(delta);
@@ -128,10 +131,10 @@ fn parse_track(bytes: &[u8], start: usize, length: usize, faults: &mut Faults) -
                 None => {
                     // A data byte with no status to read it by.
                     pos += 2;
-                    if pos > bytes.len() {
-                        faults.truncated_count += 1;
-                    } else {
+                    if pos <= bytes.len() {
                         faults.ignored_count += 1;
+                    } else if is_in_file {
+                        faults.truncated_count += 1;
                     }
                     continue;
                 }
@@ -144,7 +147,7 @@ fn parse_track(bytes: &[u8], start: usize, length: usize, faults: &mut Faults) -
         }
         events.extend(kind.map(|kind| Event { tick, kind }));
         pos = next;
-        if pos > bytes.len() {
+        if is_in_file && pos > bytes.len() {
             faults.truncated_count += 1;
         }
     }
@@ -340,6 +343,11 @@ mod tests {
         assert_eq!(midi.faults, Faults { truncated_count: 1, ignored_count: 0 });
         let notes: Vec<_> = midi.note_ons().iter().map(|n| (n.note, n.duration)).collect();
         assert_eq!(notes, [(36, None)]);
+        // The track declared 2000 bytes longer than the file: what is read
+        // past its end is not counted.
+        let mut bytes = file(0, &[0x00, 0x99, 36, 100, 0x00, 0x99, 38]);
+        bytes[18..22].copy_from_slice(&2007_u32.to_be_bytes());
+        assert_eq!(parse(&bytes).faults, Faults { truncated_count: 1, ignored_count: 0 });
     }
 
     #[test]

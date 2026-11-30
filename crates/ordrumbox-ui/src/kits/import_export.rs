@@ -42,16 +42,17 @@ fn unread_values(issues: &[Issue]) -> String {
 }
 
 /// A file name for the sample of `url` in a kit folder, not one of `taken`
-/// (two samples of one name from two folders), then taken.
+/// (two samples of one name from two folders), then taken. `taken` holds
+/// the names in lower case: on the file systems of macOS and Windows,
+/// `Kick.wav` and `kick.wav` are one file.
 fn folder_file_name(url: &str, taken: &mut HashSet<String>) -> String {
     let name = Path::new(url).file_name().map_or_else(|| "sample.wav".to_owned(), |n| n.to_string_lossy().into_owned());
     let mut unique = name.clone();
     let mut n = 2;
-    while taken.contains(&unique) {
+    while !taken.insert(unique.to_lowercase()) {
         unique = format!("{n}-{name}");
         n += 1;
     }
-    taken.insert(unique.clone());
     unique
 }
 
@@ -77,7 +78,7 @@ impl KitSet {
         files.sort();
         let kit_name = file_name(dir);
         let mut instruments = Vec::new();
-        let mut failed = 0;
+        let mut failed = Vec::new();
         for path in &files {
             let name = file_name(path);
             match Self::decode(path) {
@@ -87,21 +88,26 @@ impl KitSet {
                     self.buffers.insert(url.clone(), Arc::new(buffer));
                     instruments.push(KitSample::from_file(&url));
                 }
-                Err(_) => failed += 1,
+                Err(e) => failed.push(e),
             }
         }
         set_instruments_from_names(&mut instruments);
         let count = instruments.len();
         let index = put_kit(&mut self.kits, Kit { name: kit_name.clone(), samples: instruments, ..Kit::default() });
-        let skipped = if failed > 0 { format!(" ({failed} not decoded)") } else { String::new() };
+        let skipped = match failed.as_slice() {
+            [] => String::new(),
+            [only] => format!(" (1 not decoded, {only})"),
+            [first, ..] => format!(" ({} not decoded, first {first})", failed.len()),
+        };
         Ok((index, format!("Imported {count} files into kit \"{kit_name}\"{skipped}")))
     }
 
     /// A kit mapping file, replacing the kit of its name; its index.
     pub fn load_mapping(&mut self, path: &Path) -> Result<(usize, String), String> {
         let text = fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
-        let value = ordrumbox_core::json::parse(&text).map_err(|_| "Invalid drumkit JSON".to_owned())?;
-        let (kit, issues) = Kit::from_mapping_json(&value).map_err(|_| "Invalid drumkit JSON".to_owned())?;
+        let invalid = |why: String| format!("Invalid drumkit JSON: {}: {why}", path.display());
+        let value = ordrumbox_core::json::parse(&text).map_err(|e| invalid(e.to_string()))?;
+        let (kit, issues) = Kit::from_mapping_json(&value).map_err(invalid)?;
         let name = kit.name.clone();
         let index = put_kit(&mut self.kits, kit);
         Ok((index, format!("Loaded drumkit \"{name}\"{}", unread_values(&issues))))
@@ -132,8 +138,8 @@ impl KitSet {
                         self.buffers.insert(url.clone(), Arc::new(buffer));
                         stored.insert(url.clone());
                     }
-                    Err(_) => {
-                        left_out.push(sample.path);
+                    Err(e) => {
+                        left_out.push(e);
                         continue;
                     }
                 }
@@ -218,5 +224,19 @@ impl KitSet {
         store::write_atomic(path, kit.to_mapping_json().to_json_pretty(2))
             .map_err(|e| format!("{}: {e}", path.display()))?;
         Ok(format!("Saved drumkit \"{}\" to {}", kit.name, path.display()))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn two_samples_named_alike_but_for_case_get_two_files() {
+        let mut taken = HashSet::new();
+        let names: Vec<_> = ["factory/Kick.wav", "user/kick.wav", "other/KICK.wav", "snare.wav"]
+            .map(|url| folder_file_name(url, &mut taken))
+            .into();
+        assert_eq!(names, ["Kick.wav", "2-kick.wav", "3-KICK.wav", "snare.wav"]);
     }
 }

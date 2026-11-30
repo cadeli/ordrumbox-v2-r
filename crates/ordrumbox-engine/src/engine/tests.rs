@@ -391,14 +391,13 @@ fn synth_notes_play_for_their_length() {
     assert!(engine.synths.iter().all(|s| !s.is_active()));
 }
 
-/// Active synth voices after two notes of `voice_mode` on one track, the
-/// second at frame 4800, while the first is held.
-fn voices_after_two_notes(voice_mode: ordrumbox_dsp::synth::patch::VoiceMode) -> usize {
+/// Two notes of `patch` on one track, at frames 64 and 4800, the first
+/// `first_seconds` long: the engine after 9600 frames, and the signal.
+fn two_notes(patch: SynthPatch, first_seconds: f64) -> (Engine, Vec<f32>) {
     let mut engine = engine();
-    let patch = SynthPatch { velocity: 0.5, volume: 1.0, voice_mode, glide_seconds: 0.05, ..SynthPatch::default() };
-    let note = |frame| Event {
+    let note = |frame, length| Event {
         frame,
-        sound: Sound::Synth(SynthStart { track: 0, patch: 0, length: 1.0, sample: None }),
+        sound: Sound::Synth(SynthStart { track: 0, patch: 0, length, sample: None }),
         mono: false,
         choke_group: None,
         velocity: 1.0,
@@ -409,15 +408,39 @@ fn voices_after_two_notes(voice_mode: ordrumbox_dsp::synth::patch::VoiceMode) ->
     let pass = Pass {
         frames: 48_000,
         ticks: 128,
-        events: vec![note(64), note(4_800)],
+        events: vec![note(64, first_seconds), note(4_800, 1.0)],
         strips: vec![StripSettings::default()],
         patches: vec![patch],
         ..Pass::default()
     };
     engine.play(Arc::new(pass));
     let signal = render(&mut engine, 9_600);
+    (engine, signal)
+}
+
+/// Active synth voices after two notes of `voice_mode` on one track, the
+/// second at frame 4800, while the first is held.
+fn voices_after_two_notes(voice_mode: ordrumbox_dsp::synth::patch::VoiceMode) -> usize {
+    let patch = SynthPatch { velocity: 0.5, volume: 1.0, voice_mode, glide_seconds: 0.05, ..SynthPatch::default() };
+    let (engine, signal) = two_notes(patch, 1.0);
     assert!(signal[4_800..].iter().any(|s| s.abs() > 0.01), "the second note sounds");
     engine.synths.iter().filter(|s| s.is_active()).count()
+}
+
+#[test]
+fn a_legato_note_touching_the_one_before_does_not_attack_again() {
+    use ordrumbox_dsp::synth::patch::{Adsr, VoiceMode};
+    let envelope = Adsr { attack: 0.0, decay: 0.01, sustain: 0.2, release: 0.05 };
+    let patch =
+        SynthPatch { velocity: 0.5, volume: 1.0, voice_mode: VoiceMode::Legato, envelope, ..SynthPatch::default() };
+    let peak = |signal: &[f32]| signal.iter().fold(0.0_f32, |peak, s| peak.max(s.abs()));
+    // The first note ends a fraction of a frame before or after the second starts.
+    for off_frames in [-0.4, 0.0, 0.4] {
+        let first_seconds = (4_800.0 - 64.0 + off_frames) / f64::from(RATE);
+        let (_, signal) = two_notes(patch, first_seconds);
+        let (held, after) = (peak(&signal[4_300..4_800]), peak(&signal[4_800..5_300]));
+        assert!(after < held * 1.5, "{off_frames}: {held} then {after}");
+    }
 }
 
 #[test]

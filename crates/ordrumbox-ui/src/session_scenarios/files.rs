@@ -44,7 +44,10 @@ fn a_folder_dropped_becomes_a_kit_and_a_wav_dropped_with_shift_replaces_a_sample
     std::fs::write(folder.join("broken.wav"), b"not a wav").unwrap();
     std::fs::write(folder.join("notes.txt"), b"not audio").unwrap();
     s.drop_path(&folder, false);
-    assert_eq!(s.message, "Imported 2 files into kit \"my kit\" (1 not decoded)");
+    assert_eq!(
+        s.message,
+        "Imported 2 files into kit \"my kit\" (1 not decoded, broken.wav: Failed to decode WAV: not a RIFF/WAVE file)"
+    );
     assert_eq!(s.kits.kits().len(), kit_count + 1);
     assert_eq!(s.kit_index, kit_count);
     let keys: Vec<Option<&str>> = s.kits.kits()[kit_count].samples.iter().map(|i| i.key.as_deref()).collect();
@@ -75,7 +78,7 @@ fn a_folder_dropped_becomes_a_kit_and_a_wav_dropped_with_shift_replaces_a_sample
 
     // A file that does not decode replaces nothing.
     s.drop_path(&folder.join("broken.wav"), true);
-    assert!(s.message.starts_with("Failed to decode WAV"), "{}", s.message);
+    assert!(s.message.contains(": Failed to decode WAV"), "{}", s.message);
     assert_eq!(s.kits.kits()[kit_count].samples[0].display_name, "quiet.wav");
 
     // The folder again: the kit of that name is replaced, not doubled.

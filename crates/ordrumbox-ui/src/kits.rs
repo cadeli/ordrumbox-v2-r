@@ -161,9 +161,11 @@ impl KitSet {
 
     // ─── Files ───────────────────────────────────────────────────────────────
 
+    /// The bytes and the audio of WAV file `path`; an error names the file.
     fn decode(path: &Path) -> Result<(Vec<u8>, SampleBuffer), String> {
-        let bytes = fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
-        let buffer = wav::decode(&bytes).map_err(|e| format!("Failed to decode WAV: {e}"))?;
+        let name = file_name(path);
+        let bytes = fs::read(path).map_err(|e| format!("{name}: {e}"))?;
+        let buffer = wav::decode(&bytes).map_err(|e| format!("{name}: Failed to decode WAV: {e}"))?;
         Ok((bytes, buffer))
     }
 
@@ -350,7 +352,11 @@ mod tests {
         };
         kit_file(&["../k.wav", "none.wav", "k.wav"]);
         let (_, message) = kits.import_folder(&bad).unwrap();
-        assert_eq!(message, "Imported kit \"bad\" with 1 sample(s) (not read: ../k.wav, none.wav)");
+        // The missing file with the system's own words for it.
+        assert!(
+            message.starts_with("Imported kit \"bad\" with 1 sample(s) (not read: ../k.wav, none.wav: "),
+            "{message}"
+        );
         kit_file(&["../k.wav"]);
         assert!(kits.import_folder(&bad).unwrap_err().ends_with("no sample could be read"));
 
