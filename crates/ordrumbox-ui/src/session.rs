@@ -161,6 +161,8 @@ mod session_pattern_info;
 mod session_pattern_loop;
 #[path = "session_pattern_tags.rs"]
 mod session_pattern_tags;
+#[path = "session_piano.rs"]
+mod session_piano;
 #[path = "session_playback.rs"]
 mod session_playback;
 #[path = "session_pointer.rs"]
@@ -231,6 +233,8 @@ pub struct Session {
     kit_revision: Option<u64>,
     /// The kit editor (`session_kit.rs`).
     kit_editor: session_kit::KitEditor,
+    /// The octave the keyboard plays in the kit and synth editors (`session_piano.rs`).
+    piano_octave: i8,
     /// The synth presets: those played, the assets' (`session_synth.rs`).
     synths: session_synth::Synths,
     pattern_index: usize,

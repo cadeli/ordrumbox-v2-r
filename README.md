@@ -234,6 +234,8 @@ that play: 1–9 (mute, Shift: solo) and Q–P (hear a track) are read by their 
   bus. **Left**/**Right** go from track to track; when the strips do not all fit, a scroll
   bar under them scrolls them (the wheel on a strip too). The master's fader is as tall as a track's, beside the
   spectrum, which keeps a margin on all four sides. **Esc** goes back to the grid
+- **Piano keyboard**: in the synth and kit editors the keys play the preset or sample selected (two
+  rows, same place on every layout: **Z..M** and **Q..P**); **Left**/**Right**: octave down/up
 - **Ctrl K**: kit editor, **Ctrl M** (macOS: **Cmd Shift M**): export MIDI (**Ctrl E**: export WAV)
 - **File > Export pattern as WAV** (**Ctrl E**) and **as MIDI** (**Ctrl M**) first ask how
   many loops of the pattern the file holds (1 to 64, **Left**/**Right**); the count is kept for

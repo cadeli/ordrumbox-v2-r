@@ -123,8 +123,18 @@ fn a_session_through_the_menus_draws_every_step() {
     assert_eq!(s.kit_list(), Some((KIT_KEYS.len() - 1, KIT_KEYS.len())));
     s.kit_click(0);
     assert!(run(&mut s, &mut audio, 512) > 0.0, "the sample clicked is heard");
-    s.kit_audition();
+    s.kit_audition(0.0);
     draw(&mut s);
+    // The keyboard plays the sample at a pitch of its own, an octave higher or lower.
+    assert!(s.piano_open());
+    s.piano_key(7);
+    assert!(run(&mut s, &mut audio, 512) > 0.0, "a piano key plays the sample");
+    s.piano_octave_step(1);
+    assert_eq!(s.message, "Piano octave +1");
+    s.piano_octave_step(10);
+    assert_eq!(s.message, "Piano octave +3", "the octave stays within reach");
+    s.piano_octave_step(-10);
+    s.piano_octave_step(3);
     s.run(Command::NormalizeKit);
     assert_eq!(s.message, format!("Normalized {} sample(s)", KIT_KEYS.len()));
     s.kit_remove();

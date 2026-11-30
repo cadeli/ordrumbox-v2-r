@@ -167,6 +167,15 @@ impl Session {
         keys
     }
 
+    /// Hear the preset edited, as the draft is now, `semitones` above C3.
+    pub(super) fn synth_audition(&mut self, semitones: f64) {
+        let Some(edit) = &self.synth_editor.edit else { return };
+        let preset = Value::Object(edit.draft.clone());
+        if let Some(controller) = self.playback.controller_mut() {
+            controller.audition_synth(&preset, semitones);
+        }
+    }
+
     /// Edit preset `key`.
     pub(super) fn load_synth(&mut self, key: &str) {
         let Some(preset) = self.synths.presets.get(key).cloned() else { return };

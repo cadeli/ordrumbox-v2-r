@@ -2,6 +2,7 @@
 //! key, the focused widget, the track rows, the shortcuts and the open view.
 
 use super::keys::*;
+use super::piano::piano_key;
 use super::{PAGE, ROW_DIGITS, ROW_LETTERS, Ui};
 use crate::menu::{self, Command};
 use crate::panel::Step;
@@ -74,10 +75,11 @@ impl Ui {
         }
         // The keys of the rows (1-9 mute, Q-P hear) are read by their place, a
         // keyboard of its own on every layout; every other key is the one the
-        // layout marks. The kit editor keeps its own letters (N, R, E).
+        // layout marks. The kit and synth editors have no rows: their keys
+        // play the sound selected (`piano.rs`).
         let layout = event.layout_key();
-        let kit_letter = self.session.kit_editor_open() && matches!(layout, Key::Letter('N' | 'R' | 'E'));
-        let row_key = !control && !kit_letter && (ROW_DIGITS.contains(&code) || ROW_LETTERS.contains(&code));
+        let row_key =
+            !control && !self.session.piano_open() && (ROW_DIGITS.contains(&code) || ROW_LETTERS.contains(&code));
         let key = if row_key { code } else { layout };
         if self.widget_key(event, key, shift || alt, control) {
             return true;
@@ -183,6 +185,13 @@ fn session_key(
     modifiers: Modifiers,
 ) -> bool {
     let (shift, control, alt) = (modifiers.shift, modifiers.command(), modifiers.alt);
+    let piano = piano_key(code).filter(|_| s.piano_open() && !s.entry_open() && !(shift || control || alt));
+    if let Some(piano) = piano {
+        if !event.repeat {
+            s.piano_key(piano);
+        }
+        return true;
+    }
     if let Some(row) = ROW_DIGITS.iter().position(|&k| k == code).filter(|_| row_key) {
         s.switch_track(row, if shift { Switch::Solo } else { Switch::Mute });
         return true;
@@ -221,7 +230,7 @@ fn session_key(
 /// mixer, the piano roll, the song view, else the grid): whether it was one of its keys.
 fn view_key(s: &mut Session, key: Key, shift: bool, alt: bool) -> bool {
     if s.kit_editor_open() {
-        kit_editor_key(s, key)
+        kit_editor_key(s, key, shift)
     } else if s.synth_open() {
         synth_key(s, key)
     } else if s.mixer_open() {
@@ -235,25 +244,29 @@ fn view_key(s: &mut Session, key: Key, shift: bool, alt: bool) -> bool {
     }
 }
 
-fn kit_editor_key(s: &mut Session, key: Key) -> bool {
+fn kit_editor_key(s: &mut Session, key: Key, shift: bool) -> bool {
     match key {
+        Key::ArrowLeft => s.piano_octave_step(-1),
+        Key::ArrowRight => s.piano_octave_step(1),
         Key::Escape => s.toggle_kit_editor(),
         Key::ArrowUp => s.kit_select(-1),
         Key::ArrowDown => s.kit_select(1),
-        Key::Enter | Key::NumpadEnter => s.kit_audition(),
+        Key::Enter | Key::NumpadEnter => s.kit_audition(0.0),
         Key::Delete | Key::Backspace => s.kit_remove(),
-        Key::Letter('N') => s.kit_normalize(),
-        Key::Letter('E') => s.run(Command::ExportMapping),
+        Key::Letter('N') if shift => s.kit_normalize(),
+        Key::Letter('E') if shift => s.run(Command::ExportMapping),
         _ => return false,
     }
     true
 }
 
 fn synth_key(s: &mut Session, key: Key) -> bool {
-    if key != Key::Escape {
-        return false;
+    match key {
+        Key::Escape => s.toggle_synth(),
+        Key::ArrowLeft => s.piano_octave_step(-1),
+        Key::ArrowRight => s.piano_octave_step(1),
+        _ => return false,
     }
-    s.toggle_synth();
     true
 }
 

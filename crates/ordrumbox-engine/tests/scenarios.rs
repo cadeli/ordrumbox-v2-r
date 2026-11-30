@@ -359,8 +359,8 @@ fn a_live_session_from_audition_to_stop() {
     assert_eq!(controller.bank().samples.len(), 2 * KEYS.len());
 
     // Stopped: a sample of the kit browser sounds, the transport does not move.
-    controller.audition_sample(0);
-    controller.audition_sample(999); // no such sample: nothing
+    controller.audition_sample(0, 0.0);
+    controller.audition_sample(999, 0.0); // no such sample: nothing
     assert!(peak(&run(&mut controller, &mut audio, &library, 2048)) > 0.05);
     assert_eq!(controller.position(), None);
     assert_eq!(controller.tick(), None);

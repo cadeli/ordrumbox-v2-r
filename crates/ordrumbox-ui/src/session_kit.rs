@@ -141,17 +141,18 @@ impl Session {
         }
         self.kit_editor.sample = Some(sample);
         self.update_analysis();
-        self.kit_audition();
+        self.kit_audition(0.0);
     }
 
-    /// Enter: the selected sample, as it is.
-    pub fn kit_audition(&mut self) {
+    /// Enter: the selected sample, as it is; a key of the keyboard plays it
+    /// `semitones` above its own pitch.
+    pub fn kit_audition(&mut self, semitones: f64) {
         let Some(sample) = self.kit_editor.sample else { return };
         let Some(url) = self.kits.sample(self.kit_index, sample).map(|i| i.path.clone()) else { return };
         if let Some(controller) = self.playback.controller_mut()
             && let Some(index) = controller.bank().find_path(&url)
         {
-            controller.audition_sample(index);
+            controller.audition_sample(index, semitones);
         }
     }
 

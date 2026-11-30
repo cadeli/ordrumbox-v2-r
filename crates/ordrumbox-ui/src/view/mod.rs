@@ -68,13 +68,12 @@ const SONG_HELP: &str = "SONG   click: act   right-click: menu   SPACE: play   A
 const ROLL_HELP: &str =
     "PIANO ROLL   click: add / select   double-click: delete   drag: move   right-click: menu   F4 or ESC: grid";
 /// The same in the synth editor.
-const SYNTH_HELP: &str = "SYNTH   TAB: controls   drag, wheel: knobs   click: waves, lists, power   F6 or ESC: grid";
+const SYNTH_HELP: &str = "SYNTH   KEYBOARD: play   LEFT RIGHT: octave   TAB: controls   drag, wheel: knobs   click: waves, lists, power   ESC: grid";
 /// The same in the mixer.
 const MIXER_HELP: &str =
     "MIXER   drag, wheel: knobs and faders   wheel on a strip: scroll   click a name: track editor   F12 or ESC: grid";
 /// The same in the kit editor.
-const KIT_HELP: &str =
-    "KIT EDITOR   UP DOWN: sample   TAB: controls   ENTER: hear   DEL: remove   N: normalize   ESC: close";
+const KIT_HELP: &str = "KIT EDITOR   UP DOWN: sample   KEYBOARD: play   LEFT RIGHT: octave   ENTER: hear   DEL: remove   SHIFT+N: normalize   ESC: close";
 
 /// Characters of a track name shown.
 const LABEL_CHARS: usize = 10;

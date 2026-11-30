@@ -10,7 +10,6 @@
 //! The controller keeps a reference to every pass and bank it posted until it
 //! holds the only one left, so the audio thread never drops a last reference.
 
-use ordrumbox_core::steps::semitone_ratio;
 use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex};
 
@@ -31,6 +30,8 @@ use ordrumbox_core::track::MAX_TRACKS;
 
 #[path = "controller/audio.rs"]
 mod audio;
+#[path = "controller/audition.rs"]
+mod audition;
 #[path = "controller/host.rs"]
 mod host;
 #[path = "controller/link.rs"]
@@ -597,41 +598,6 @@ impl Controller {
         release(&mut self.previews, false);
         self.previews.push_back(pass.clone());
         lock(&self.link.inbox).preview = Some(pass);
-    }
-
-    /// Audition sample `index` of the bank as it is (`DrumkitManager.audition`):
-    /// whole, at its tune and gain trim, centred, through a neutral strip
-    /// (the first track's while playing).
-    pub fn audition_sample(&mut self, index: usize) {
-        let Some(sample) = self.bank.get(index) else { return };
-        let voice = ordrumbox_dsp::VoiceStart {
-            sample: index,
-            track: 0,
-            ratio: semitone_ratio(sample.sample.transpose),
-            peak: sample.sample.gain() as f32,
-            // No decay envelope: one that outlasts any sample, but a loop, which only the decay ends.
-            decay: if sample.sample.looping { (sample.sample.decay_ms() / 1000.0) as f32 } else { 600.0 },
-            pan: 0.0,
-            delay: 0,
-            length: 0.0,
-            shape: sample.sample.shape(),
-        };
-        self.post_preview(Pass {
-            frames: 1,
-            ticks: 1,
-            events: vec![crate::pass::Event {
-                frame: 0,
-                sound: crate::pass::Sound::Sample(voice),
-                mono: false,
-                choke_group: None,
-                velocity: 1.0,
-                note: None,
-                note_frames: 0,
-                lock: None,
-            }],
-            strips: vec![ordrumbox_dsp::StripSettings::default()],
-            ..Pass::default()
-        });
     }
 
     /// Start `mode` from its beginning; sounds are assigned afresh.

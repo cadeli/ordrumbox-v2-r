@@ -243,6 +243,7 @@ impl Session {
             kit_index: 0,
             kit_revision: None,
             kit_editor: KitEditor::default(),
+            piano_octave: 0,
             synths: session_synth::Synths::default(),
             pattern_index: 0,
             workspace: Workspace::Grid,

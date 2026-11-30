@@ -402,6 +402,8 @@ impl Ui {
 mod key_input;
 #[path = "ui/keys.rs"]
 mod keys;
+#[path = "ui/piano.rs"]
+mod piano;
 
 #[cfg(test)]
 #[path = "ui/tests.rs"]

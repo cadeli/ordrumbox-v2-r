@@ -959,6 +959,14 @@ and M S boxes, and the track editor's knobs that have a lane (Volume, Pan, Cutof
 <p><kbd>F6</kbd>. Edits the synth preset of the track editor's track (else the first preset). Every change plays
 at once. The presets you add, change or delete are part of the library: saved with it, exported with File › Export library, and each change is an undo step (a knob turned is one).
 A built-in preset you have not changed plays as the assets hold it.</p>
+<p><strong>Keyboard as a piano.</strong> In the synth editor and the kit editor the computer keyboard plays the
+preset being edited (or the sample selected). The keys are read by their place, not by the letter they print, so the
+layout is the same on QWERTY, AZERTY, QWERTZ and the rest: the bottom row <kbd>Z</kbd> <kbd>X</kbd> <kbd>C</kbd>
+<kbd>V</kbd> <kbd>B</kbd> <kbd>N</kbd> <kbd>M</kbd> are the white keys with the black ones on the row above
+(<kbd>S</kbd> <kbd>D</kbd> <kbd>G</kbd> <kbd>H</kbd> <kbd>J</kbd>), and the row <kbd>Q</kbd> <kbd>W</kbd>
+<kbd>E</kbd> <kbd>R</kbd> <kbd>T</kbd> <kbd>Y</kbd> <kbd>U</kbd> <kbd>I</kbd> <kbd>O</kbd> <kbd>P</kbd> (black keys
+on the digits) is an octave higher. <kbd>←</kbd> and <kbd>→</kbd> move the keyboard an octave down or up (three
+octaves each way); the status line shows it.</p>
 <figure>
   <img src="images/synth-editor.png" alt="The synth editor: scope, VCO1 to VCO3 and FM cards">
   <figcaption>The synth editor (preset BASS_ACID, while the KICK track plays a sample: <strong>USE ON KICK</strong> would put the preset on it).</figcaption>
@@ -1091,8 +1099,10 @@ Kits are saved to <code>kits.json</code>; new sample audio to <code>samples/</co
 <tr><th>Key / action</th><th>What it does</th></tr>
 <tr><td><kbd>Enter</kbd></td><td>Hear the sample.</td></tr>
 <tr><td><kbd>Delete</kbd></td><td>Remove it from the kit (confirmed).</td></tr>
-<tr><td><kbd>N</kbd></td><td>Normalize the kit to 0 dB.</td></tr>
-<tr><td><kbd>E</kbd></td><td>Export the kit mapping (<code>.json</code>).</td></tr>
+<tr><td><kbd>Shift</kbd>+<kbd>N</kbd></td><td>Normalize the kit to 0 dB.</td></tr>
+<tr><td><kbd>Shift</kbd>+<kbd>E</kbd></td><td>Export the kit mapping (<code>.json</code>).</td></tr>
+<tr><td>Piano keys</td><td>Play the selected sample at the pitch of the key (see <a href="#synth">Synth editor</a> for the layout).</td></tr>
+<tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>Octave down, up.</td></tr>
 <tr><td>Drop a <code>.wav</code></td><td>It joins the kit (<kbd>Shift</kbd>: replaces the selected sample).</td></tr>
 <tr><td>Drop a folder</td><td>It becomes a kit (see <a href="#files">Files</a>).</td></tr>
 <tr><td>Drop a <code>.json</code> mapping</td><td>The kit is loaded.</td></tr>
