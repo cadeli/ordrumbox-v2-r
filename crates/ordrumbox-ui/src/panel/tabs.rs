@@ -27,18 +27,6 @@ impl EditorTab {
             Self::Generate => "Generate",
         }
     }
-
-    /// The title of the card that shows the tab.
-    #[must_use]
-    pub const fn title(self) -> &'static str {
-        match self {
-            Self::Fx => "EFFECTS",
-            Self::Sound => "SOUND",
-            Self::Lfo => "LFO",
-            Self::Loop => "LOOP",
-            Self::Generate => "GENERATION",
-        }
-    }
 }
 
 /// A sub-tab of the Generate tab's Advanced settings. Out of auto mode,

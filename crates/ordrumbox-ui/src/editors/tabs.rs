@@ -146,13 +146,23 @@ fn strip_cartridge(rows: &mut Rows, (led, on): (Id, bool), name: &str, knob_rows
 pub(super) fn sound_tab(rows: &mut Rows, view: &TrackView) {
     let s = rows.scale;
     let track = view.track;
-    for (key, label, on) in [("mono", "Mono", track.mono), ("legato", "Legato", track.legato)] {
-        let r = rows.row();
-        rows.label(r, label, None, false);
-        let field = rows.field(r, 36 * s);
-        rows.items.push(Item::new(Some(Id::Toggle(key)), field, Kind::Toggle { on }));
-    }
-    choke_select(rows, track);
+    rows.group("VOICE", |rows| {
+        for (key, label, on) in [("mono", "Mono", track.mono), ("legato", "Legato", track.legato)] {
+            let r = rows.row();
+            rows.label(r, label, None, false);
+            let field = rows.field(r, 36 * s);
+            rows.items.push(Item::new(Some(Id::Toggle(key)), field, Kind::Toggle { on }));
+        }
+        choke_select(rows, track);
+    });
+    rows.group("SAMPLE", |rows| sample_group(rows, view));
+    synth_cartridge(rows, view);
+}
+
+/// The Sound tab's sample card: its shape, the auto assignment, the instrument and the sample.
+fn sample_group(rows: &mut Rows, view: &TrackView) {
+    let s = rows.scale;
+    let track = view.track;
     shape_controls(rows, &view.shape, (Id::SampleKnob, Id::SampleToggle));
     let r = rows.row();
     rows.items.push(Item::new(
@@ -173,7 +183,6 @@ pub(super) fn sound_tab(rows: &mut Rows, view: &TrackView) {
     rows.items.push(Item::new(Some(Id::Sample), choice_field, view.samples.kind()));
     let button = Kind::Button { label: "File...".into(), on: false };
     rows.items.push(Item::new(Some(Id::LoadSample), load, button));
-    synth_cartridge(rows, view);
 }
 
 /// The Sound tab's choke group: off, or the group whose tracks cut each other.
@@ -259,9 +268,17 @@ pub(super) fn lfo_strip(rows: &mut Rows, track: &Track, i: u8, target: &LfoTarge
 /// The loop tab of `track`, its groove amount at the value `moved` gives it
 /// (a song lane's, while it plays) when it gives one.
 pub(super) fn loop_tab(rows: &mut Rows, track: &Track, moved: &[(&'static str, f64)], state: &EditorState) {
+    let (timing, groove) = LOOP_PROPS.split_at(2);
+    for (title, props) in [("TIMING", timing), ("GROOVE", groove)] {
+        rows.group(title, |rows| loop_rows(rows, track, props, moved, state));
+    }
+}
+
+/// The rows of the loop tab's props `props`.
+fn loop_rows(rows: &mut Rows, track: &Track, props: &[Prop], moved: &[(&'static str, f64)], state: &EditorState) {
     let spb = track.steps_per_beat;
     let max_steps = f64::from(track.beat_count * spb);
-    for p in &LOOP_PROPS {
+    for p in props {
         let default = default_of(p.key, p.min);
         let (value, spec, format) = match p.key {
             "stepsPerBeat" => (f64::from(spb), value_spec(p, default, false), p.format),
@@ -288,8 +305,32 @@ pub(super) fn generation_tab(
     compose: Option<&ComposeView>,
     state: &EditorState,
 ) {
+    rows.group("GENERATE", |rows| simple_generation(rows, (track, moved), compose, state));
+    rows.group("ADVANCED", |rows| {
+        let s = rows.scale;
+        // Everything else, folded.
+        let r = rows.row();
+        let label = format!("Advanced {}", if state.generation_advanced { font::UNFOLDED } else { font::NEXT });
+        let button = Kind::Button { label, on: state.generation_advanced };
+        rows.items.push(Item::new(
+            Some(Id::GenerationAdvanced),
+            Rect::new(r.x, r.y + 2 * s, 120 * s, r.h - 4 * s),
+            button,
+        ));
+        if state.generation_advanced {
+            advanced_generation(rows, (track, moved), compose, state);
+        }
+    });
+}
+
+/// The Generate tab's simple view: auto, lock, a new line, a few settings.
+fn simple_generation(
+    rows: &mut Rows,
+    (track, moved): (&Track, &[(&'static str, f64)]),
+    compose: Option<&ComposeView>,
+    state: &EditorState,
+) {
     let s = rows.scale;
-    // The simple view: auto, lock, a new line, three settings.
     generation_toggle(rows, ("autoMode", "Auto"), track.auto_mode, state);
     generation_toggle(rows, ("composeLock", "Lock"), track.compose_lock, state);
     let r = rows.row();
@@ -314,14 +355,6 @@ pub(super) fn generation_tab(
         None => rows.text("no part for this track in the pattern's style", dim()),
     }
     rows.y = rows.y.max(simple_bottom);
-    // Everything else, folded.
-    let r = rows.row();
-    let label = format!("Advanced {}", if state.generation_advanced { font::UNFOLDED } else { font::NEXT });
-    let button = Kind::Button { label, on: state.generation_advanced };
-    rows.items.push(Item::new(Some(Id::GenerationAdvanced), Rect::new(r.x, r.y + 2 * s, 120 * s, r.h - 4 * s), button));
-    if state.generation_advanced {
-        advanced_generation(rows, (track, moved), compose, state);
-    }
 }
 
 /// A yes/no setting `key` of the generation tab, shown as `label`.
@@ -429,16 +462,20 @@ pub(super) const fn max_len(lens: &[usize]) -> usize {
 /// there whatever the tab, so it never moves.
 pub(super) fn tallest_tab_bottom(top: i32, scale: Scale) -> i32 {
     let mut rows = Rows { x: 0, w: 0, y: top, scale, items: Vec::new() };
-    // Auto, Lock, New line.
-    for _ in 0..3 {
-        rows.row();
-    }
-    rows.y = simple_part_bottom(rows.y, scale);
-    rows.row(); // Advanced
-    rows.tabs(&[]);
-    for _ in 0..GENERATION_ROWS {
-        rows.row();
-    }
+    // The Generate tab: the simple card (Auto, Lock, New line, the part), then Advanced.
+    rows.group("", |rows| {
+        for _ in 0..3 {
+            rows.row();
+        }
+        rows.y = simple_part_bottom(rows.y, scale);
+    });
+    rows.group("", |rows| {
+        rows.row(); // Advanced
+        rows.tabs(&[]);
+        for _ in 0..GENERATION_ROWS {
+            rows.row();
+        }
+    });
     let fx_bottom = FX_DEFS.iter().fold(top, |y, fx| fx_strip_bottom(y, fx, scale));
     rows.y.max(fx_bottom)
 }

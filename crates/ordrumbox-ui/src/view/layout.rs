@@ -104,7 +104,7 @@ pub const TRACK_EDITOR_WIDTH: i32 = 310;
 /// effects, one strip each (the compressor's on two rows of knobs), under the sample bar (kept even without a
 /// sample), with the title bands of its two cards. The note editor is under the grid and the piano roll, not
 /// here. A test checks that every tab fits in it.
-pub const TRACK_EDITOR_HEIGHT: i32 = 521;
+pub const TRACK_EDITOR_HEIGHT: i32 = 513;
 
 /// The pixels the track editor's rows add up to beyond `TRACK_EDITOR_HEIGHT *
 /// scale` at a scale of an odd number of quarters (×1.25, ×1.75…): each row

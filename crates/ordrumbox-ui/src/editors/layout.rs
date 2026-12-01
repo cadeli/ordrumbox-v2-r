@@ -39,6 +39,8 @@ const TAB_BAR_GAP: i32 = 6;
 /// first row (at scale 1).
 const CARD_PAD: i32 = 6;
 const CARD_TOP_PAD: i32 = 3;
+/// The gap under a group's card, before the next (at scale 1).
+const GROUP_GAP: i32 = 6;
 /// The space under a card's title band, over its first row (at scale 1).
 const HEAD_GAP: i32 = 4;
 
@@ -184,6 +186,20 @@ impl Rows {
         self.items.push(Item::new(key.map(Id::Row), text, kind));
     }
 
+    /// A card named `title` round the rows `body` places: its band, then the
+    /// rows, then a gap to what follows. The card goes under its rows.
+    pub(super) fn group(&mut self, title: &str, body: impl FnOnce(&mut Self)) {
+        let s = self.scale;
+        let (first, top) = (self.items.len(), self.y);
+        self.y += (CARD_HEAD + HEAD_GAP) * s;
+        body(self);
+        let area = Rect::new(self.x, top, self.w, 0);
+        let mut head = Vec::new();
+        card(&mut head, area, (top, self.y + 2 * s), title, s);
+        self.items.splice(first..first, head);
+        self.y += GROUP_GAP * s;
+    }
+
     pub(super) fn text(&mut self, text: &str, color: u32) {
         let s = self.scale;
         let fitted: String = text.chars().take(crate::canvas::chars_in(self.w, s)).collect();
@@ -210,9 +226,9 @@ pub(super) fn default_of(key: &str, min: f64) -> f64 {
     Track::default().field(key).and_then(|v| v.as_f64()).unwrap_or(min)
 }
 
-/// The track editor's widgets, on two cards in the hardware look: the sound
+/// The track editor's widgets, on a card in the hardware look: the sound
 /// card (its title band names the track; the sample bar, the knob bar), then
-/// the main tab bar on the metal, then the tab card (its band names the tab).
+/// the main tab bar on the metal, and the tab's rows straight on the metal.
 #[derive(Debug)]
 pub struct TrackEditor {
     pub items: Vec<Item>,
@@ -283,8 +299,8 @@ pub fn track_editor(view: &TrackView, state: &EditorState, area: Rect, scale: Sc
     rows.main_tabs(&tabs);
     (rows.x, rows.w) = (x, w);
 
-    let tab_bottom = area.y + area.h + 2 * s;
-    rows.y = card(&mut cards, area, (rows.y, tab_bottom), state.tab.title(), s);
+    // No card under the tabs: the tab bar already names the tab, and the metal shows.
+    rows.y += (TAB_BAR_GAP + HEAD_GAP) * s;
     let bottom = tallest_tab_bottom(rows.y, s);
     match state.tab {
         EditorTab::Fx => fx_tab(&mut rows, view, state),
