@@ -3,6 +3,7 @@
 //! note chooses.
 
 use super::Session;
+use ordrumbox_core::Pattern;
 use ordrumbox_core::automation::STEPS_PER_MEASURE;
 use ordrumbox_core::num::step_index;
 
@@ -360,7 +361,7 @@ impl Session {
                 .playing_pattern()
                 .filter(|&p| p != index)
                 .and_then(|p| library.patterns.get(p))
-                .map(|p| p.name.as_deref().unwrap_or_default())
+                .map(Pattern::display_name)
             {
                 self.message = format!("{} - next, after {name}", self.message);
             }

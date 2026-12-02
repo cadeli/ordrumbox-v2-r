@@ -2,7 +2,7 @@
 
 use ordrumbox_core::steps::MAX_BEATS;
 
-use super::{Editor, pattern_name};
+use super::Editor;
 use crate::history::Change;
 use ordrumbox_core::Pattern;
 use ordrumbox_core::ids::{slugify, unique_id};
@@ -11,37 +11,44 @@ use ordrumbox_core::song::{DEFAULT_BPM, clamp_bpm};
 use std::collections::HashSet;
 
 impl Editor {
-    /// A new empty pattern (default name `NewPat_<count>`)
-    /// with an id no pattern of the library has.
+    /// A new empty pattern named `name` (a name taken gets a number:
+    /// `Verse 2`; none: [`Editor::new_pattern_name`]), with an id no pattern
+    /// of the library has.
     pub(super) fn blank_pattern(&self, name: Option<&str>) -> Pattern {
-        let name = name.map_or_else(|| format!("NewPat_{}", self.library.patterns.len()), str::to_owned);
+        let name = match name.map(str::trim).filter(|name| !name.is_empty()) {
+            Some(name) => self.free_pattern_name_from(name),
+            None => self.new_pattern_name(),
+        };
         let mut taken: HashSet<String> = self.library.patterns.iter().map(|p| p.id.clone()).collect();
         Pattern {
-            id: unique_id(&slugify(&name), &mut taken),
+            id: unique_id(&slugify(&name), Pattern::ID_FALLBACK, &mut taken),
             name: Some(name),
             beat_count: DEFAULT_BEAT_COUNT,
             ..Pattern::default()
         }
     }
 
-    /// Append an empty pattern (default name `NewPat_<count>`)
-    /// with a unique id; its index.
+    /// Append an empty pattern ([`Editor::blank_pattern`]); its index.
     pub fn add_pattern(&mut self, name: Option<&str>) -> usize {
         let pattern = self.blank_pattern(name);
-        let desc = format!("Add pattern \"{}\"", pattern_name(&pattern));
+        let desc = format!("Add pattern \"{}\"", pattern.display_name());
         self.edit_patterns(desc, |patterns| {
             patterns.push(pattern);
             patterns.len() - 1
         })
     }
 
-    /// Append a copy of pattern `p` named "`<name>` copy", with an id made
-    /// from that name; its index.
+    /// Append a copy of pattern `p` named "`<name>` copy" (then "copy 2"…),
+    /// with an id made from that name; its index.
     pub fn duplicate_pattern(&mut self, p: usize) -> Option<usize> {
         let source = self.library.patterns.get(p)?;
-        let name = format!("{} copy", source.name.as_deref().unwrap_or("Pattern"));
+        let name = self.free_pattern_name_from(&format!("{} copy", source.display_name()));
         let mut taken: HashSet<String> = self.library.patterns.iter().map(|p| p.id.clone()).collect();
-        let copy = Pattern { id: unique_id(&slugify(&name), &mut taken), name: Some(name.clone()), ..source.clone() };
+        let copy = Pattern {
+            id: unique_id(&slugify(&name), Pattern::ID_FALLBACK, &mut taken),
+            name: Some(name.clone()),
+            ..source.clone()
+        };
         Some(self.edit_patterns(format!("Duplicate pattern → \"{name}\""), |patterns| {
             patterns.push(copy);
             patterns.len() - 1
@@ -53,7 +60,7 @@ impl Editor {
         if self.library.patterns.len() <= 1 || index >= self.library.patterns.len() {
             return false;
         }
-        let name = pattern_name(&self.library.patterns[index]).to_owned();
+        let name = self.library.patterns[index].display_name().to_owned();
         self.edit_patterns(format!("Remove pattern \"{name}\""), |patterns| patterns.remove(index));
         true
     }
@@ -67,7 +74,7 @@ impl Editor {
         if to == from {
             return false;
         }
-        let desc = format!("Move pattern \"{}\"", pattern_name(pattern));
+        let desc = format!("Move pattern \"{}\"", pattern.display_name());
         self.edit_patterns(desc, |patterns| {
             let pattern = patterns.remove(from);
             patterns.insert(to, pattern);
@@ -75,20 +82,21 @@ impl Editor {
         true
     }
 
-    /// Rename (trimmed; an empty name keeps the old one). The id stays.
-    pub fn rename_pattern(&mut self, p: usize, name: &str) -> bool {
-        let name = name.trim();
-        self.edit(
+    /// Rename pattern `p`, the name trimmed, refused when empty or another
+    /// pattern's ([`Editor::free_pattern_name`]); whether it changed. The id stays.
+    pub fn rename_pattern(&mut self, p: usize, name: &str) -> Result<bool, String> {
+        let name = self.free_pattern_name(name, Some(p))?;
+        let pattern = self.library.patterns.get(p).ok_or("No such pattern")?;
+        if pattern.name.as_deref() == Some(name) {
+            return Ok(false);
+        }
+        let renamed = self.edit(
             p,
-            |pattern| format!("Rename pattern → \"{}\"", pattern_name(pattern)),
+            |pattern| format!("Rename pattern → \"{}\"", pattern.display_name()),
             None,
-            |pattern| {
-                if !name.is_empty() {
-                    pattern.name = Some(name.to_owned());
-                }
-            },
-        )
-        .is_some()
+            |pattern| pattern.name = Some(name.to_owned()),
+        );
+        Ok(renamed.is_some())
     }
 
     /// The library's tempo, every pattern's (inside the tempo bounds; 0 or
@@ -151,7 +159,7 @@ impl Editor {
         let tags = ordrumbox_core::tags::normalize(tags);
         self.edit(
             p,
-            |pattern| format!("Set tags on \"{}\"", pattern_name(pattern)),
+            |pattern| format!("Set tags on \"{}\"", pattern.display_name()),
             None,
             |pattern| pattern.tags = tags,
         )
@@ -161,7 +169,7 @@ impl Editor {
     pub fn set_pattern_description(&mut self, p: usize, description: &str) -> bool {
         self.edit(
             p,
-            |pattern| format!("Set description on \"{}\"", pattern_name(pattern)),
+            |pattern| format!("Set description on \"{}\"", pattern.display_name()),
             None,
             |pattern| pattern.description = description.to_owned(),
         )

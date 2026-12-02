@@ -247,7 +247,7 @@ impl Fuzz {
             }
             9 => {
                 let (name, steps_per_beat) = (self.pick(&TRACK_NAMES), 1 + self.below(4) as i32);
-                self.editor.add_track(p, name, steps_per_beat);
+                self.editor.add_track(p, name, steps_per_beat).ok();
                 Outcome::new("add_track", false)
             }
             10 => {
@@ -264,7 +264,7 @@ impl Fuzz {
                 let source = self.library().patterns[source_pattern].tracks.first().cloned();
                 let index = self.track(p);
                 if let Some(source) = source {
-                    self.editor.paste_track(p, index, &source);
+                    self.editor.paste_track(p, index, &source).ok();
                 }
                 Outcome::new("paste_track", false)
             }
@@ -325,7 +325,7 @@ impl Fuzz {
             }
             23 => {
                 let name = self.pick(&TRACK_NAMES);
-                self.editor.change_track_name(p, t, name);
+                self.editor.change_track_name(p, t, name).ok();
                 Outcome::new("change_track_name", false)
             }
             24 => {
@@ -348,7 +348,7 @@ impl Fuzz {
             }
             28 => {
                 let name = self.pick(&NAMES);
-                self.editor.rename_pattern(p, name);
+                self.editor.rename_pattern(p, name).ok();
                 Outcome::new("rename_pattern", false)
             }
             29 => {

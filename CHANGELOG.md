@@ -38,6 +38,13 @@
 - An MCP call whose answer is late (a long export) is no longer run a second time; the client is told it may
   still be running. A batch of MCP requests (a JSON array) is answered instead of left waiting.
 - The update check opens only a release page of the orDrumbox repository.
+- Renaming a track to a name another track of the pattern has, or a pattern to another pattern's name, is
+  refused with a message, as through MCP; a track name is kept in capitals. A track added with a name the
+  pattern has already gets a number (`KICK 2`), as a new pattern (`NewPat_3`) or a pattern copied twice
+  (`rock copy 2`) does, so that MCP clients reach each of them by its name.
+- MCP calls no longer add a track with an empty name.
+- A pattern without a name shows its id everywhere (undo, lists, song), not "Pattern 3" in some places.
+- A track named in lower case, or with spaces around, gets the pan of its instrument (`snare` as `SNARE`).
 - Moving the user files aside (reset, restore) puts them back if it stops half way, or says where they are.
 - A song that ends on a short clip (3 beats, say) plays it, in the app and in the WAV export, and the playhead
   loops with the sound.

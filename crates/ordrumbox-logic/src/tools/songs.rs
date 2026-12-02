@@ -5,6 +5,7 @@ use super::Tools;
 use super::answers::*;
 use super::arguments::*;
 use ordrumbox_core::json::Value;
+use ordrumbox_core::names::same_name;
 use ordrumbox_core::song::{MAX_BPM, MIN_BPM};
 
 impl Tools<'_> {

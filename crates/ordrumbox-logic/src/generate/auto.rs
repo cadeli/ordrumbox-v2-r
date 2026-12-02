@@ -9,6 +9,7 @@
 
 use ordrumbox_core::drum_taxonomy::{InstrumentFamily, instrument_family};
 use ordrumbox_core::json::Value;
+use ordrumbox_core::names::same_name;
 use ordrumbox_core::num::{clamp, round2};
 use ordrumbox_core::{Groove, Macros, Pattern, Scales, Style, Styles, Track};
 
@@ -395,7 +396,7 @@ pub fn restyle_pattern(g: &mut AutoGenerator<'_>, pattern: &mut Pattern, options
         if chance < 1.0 && g.random() >= chance {
             continue;
         }
-        let track = match old.iter().position(|t| t.name.eq_ignore_ascii_case(name)) {
+        let track = match old.iter().position(|t| same_name(&t.name, name)) {
             Some(i) => {
                 let mut track = old.remove(i);
                 if !track.compose_lock {

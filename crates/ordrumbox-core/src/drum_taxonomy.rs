@@ -1,6 +1,8 @@
 //! The drum taxonomy: where a canonical drum
 //! name sits in the stereo field, and which coarse type a track name belongs to.
 
+use crate::names::{normalize_name, same_name};
+
 /// Coarse instrument type of a track.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum InstrumentFamily {
@@ -54,10 +56,10 @@ const TRACK_KINDS: [(&str, f64, InstrumentFamily); 8] = [
     ("CRASH", 1.0, InstrumentFamily::Perc),
 ];
 
-/// Default pan of a track from its exact name (`"KICK"`, `"OHH"`…), 0 for any
-/// other name. Case-sensitive.
+/// Default pan of a track from its name (`"KICK"`, `"OHH"`…, trimmed, in
+/// any case), 0 for any other name.
 pub fn pan_from_track_name(name: &str) -> f64 {
-    TRACK_KINDS.iter().find(|(kind, _, _)| *kind == name).map_or(0.0, |&(_, pan, _)| pan)
+    TRACK_KINDS.iter().find(|(kind, _, _)| same_name(kind, name)).map_or(0.0, |&(_, pan, _)| pan)
 }
 
 /// Whether a track named `name` starts mono: a bass line plays one note at a time.
@@ -77,7 +79,7 @@ pub fn choke_group_from_track_name(name: &str) -> Option<i32> {
 /// Coarse type of a track: the canonical names first, then substring rules for
 /// names like `"808 KICK"` or `"SYNTH BASS"`.
 pub fn instrument_family(name: &str) -> InstrumentFamily {
-    let name = name.to_uppercase();
+    let name = normalize_name(name);
     if let Some(&(_, _, kind)) = TRACK_KINDS.iter().find(|(kind, _, _)| *kind == name) {
         return kind;
     }
@@ -110,10 +112,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn pan_follows_the_exact_name() {
+    fn pan_follows_the_name() {
         assert_eq!(pan_from_track_name("SNARE"), 0.3);
         assert_eq!(pan_from_track_name("CRASH"), 1.0);
-        assert_eq!(pan_from_track_name("snare"), 0.0);
+        assert_eq!(pan_from_track_name(" snare "), 0.3, "the name as the other rules read it");
         assert_eq!(pan_from_track_name("KICK_01"), 0.0);
     }
 

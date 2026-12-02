@@ -11,6 +11,7 @@ use super::Editor;
 use crate::history::Change;
 use ordrumbox_core::ids::{slugify, unique_id};
 use ordrumbox_core::json::Value;
+use ordrumbox_core::names::same_name;
 use ordrumbox_core::{Library, Pattern};
 use std::collections::HashSet;
 
@@ -75,10 +76,10 @@ impl Editor {
             return None;
         }
         let patterns = &self.library.patterns;
-        patterns.iter().find(|p| p.id == needle).or_else(|| {
-            let upper = needle.to_uppercase();
-            patterns.iter().find(|p| p.name.as_deref().unwrap_or_default().trim().to_uppercase() == upper)
-        })
+        patterns
+            .iter()
+            .find(|p| p.id == needle)
+            .or_else(|| patterns.iter().find(|p| p.name.as_deref().is_some_and(|name| same_name(name, needle))))
     }
 
     /// Run `edit` on the songs and record it when it changed
@@ -240,9 +241,8 @@ impl Editor {
             name => name,
         };
         let mut taken: HashSet<String> = self.library.songs.iter().map(|s| s.id.clone()).collect();
-        let slug = slugify(name);
         let song = Song {
-            id: unique_id(if slug.is_empty() { "song" } else { &slug }, &mut taken),
+            id: unique_id(&slugify(name), Song::ID_FALLBACK, &mut taken),
             name: name.to_owned(),
             description: String::new(),
             bpm: DEFAULT_BPM,

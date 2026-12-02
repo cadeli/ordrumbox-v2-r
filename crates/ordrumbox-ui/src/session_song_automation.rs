@@ -356,7 +356,7 @@ mod tests {
     /// A session whose song has a lane of KICK's `target`.
     fn with_lane(target: AutomationTarget) -> Session {
         let mut s = session();
-        s.editor.add_track(1, "KICK", 4);
+        s.editor.add_track(1, "KICK", 4).expect("a track");
         s.editor.add_automation_lane(None, "KICK", target).unwrap();
         s.set_size(SIZE);
         s
@@ -365,9 +365,11 @@ mod tests {
     #[test]
     fn the_button_adds_a_lane_whose_steps_switch_on_and_off() {
         let mut s = session();
-        for name in ["SNARE", "KICK", "SNARE"] {
-            s.editor.add_track(1, name, 4);
+        for (p, name) in [(1, "SNARE"), (1, "KICK"), (0, "SNARE")] {
+            s.editor.add_track(p, name, 4).expect("a track");
         }
+        let clip = ordrumbox_core::SongClip { pattern_id: "a".into(), start_measure: 2, length_measures: 1.0 };
+        assert!(s.editor.add_song_clip(None, clip));
         s.set_size(SIZE);
         let (x, y) = find_spot(&s, |spot| spot == SongSpot::AddAutomation);
         assert!(s.song_click(SIZE, x, y, Button::Left));

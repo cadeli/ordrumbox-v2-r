@@ -3,9 +3,10 @@
 //! `ordrumbox_logic::tools` answers what no group takes.
 
 use ordrumbox_core::json::Value;
+use ordrumbox_core::names::same_name;
 use ordrumbox_engine::synth_model as model;
 use ordrumbox_engine::synth_preset::tags::Facet;
-use ordrumbox_logic::tools::{count, find_song, find_track, object, optional_whole, same_name, song_json, text};
+use ordrumbox_logic::tools::{count, find_song, find_track, object, optional_whole, song_json, text};
 
 use super::Session;
 use super::session_files::WavSource;

@@ -1,6 +1,6 @@
 //! Generating notes and importing MIDI (only when asked for).
 
-use super::{Editor, pattern_name};
+use super::Editor;
 use crate::generate::{AutoGenerator, MelodicKind, Options};
 use crate::{generate, midi};
 use ordrumbox_core::drum_taxonomy::{InstrumentFamily, instrument_family};
@@ -26,7 +26,7 @@ impl Editor {
         let mut g = AutoGenerator::new(scales, styles, rnd);
         generate::restyle_pattern(&mut g, &mut pattern, &options);
         let tempo = g.tempo;
-        let desc = format!("Generate pattern \"{}\"", pattern_name(&pattern));
+        let desc = format!("Generate pattern \"{}\"", pattern.display_name());
         self.batch(&desc.clone(), |e| {
             e.set_style_tempo(tempo);
             e.edit_patterns(desc, |patterns| {
@@ -56,12 +56,12 @@ impl Editor {
     ) -> bool {
         let options = Options { style: style.map(str::to_owned), ..Options::default() };
         let Some(pattern) = self.library.patterns.get(p) else { return false };
-        let desc = format!("Generate \"{}\"", pattern_name(pattern));
+        let desc = format!("Generate \"{}\"", pattern.display_name());
         self.batch(&desc, |e| {
             let mut g = AutoGenerator::new(scales, styles, rnd);
             e.edit(
                 p,
-                |pattern| format!("Generate \"{}\"", pattern_name(pattern)),
+                |pattern| format!("Generate \"{}\"", pattern.display_name()),
                 None,
                 |pattern| {
                     generate::restyle_pattern(&mut g, pattern, &options);
@@ -224,7 +224,7 @@ impl Editor {
         let index = self.edit_patterns("Import MIDI file".to_owned(), |patterns| {
             let mut taken: HashSet<String> = patterns.iter().map(|p| p.id.clone()).collect();
             for mut pattern in imported.patterns {
-                pattern.id = unique_id(&slugify(pattern_name(&pattern)), &mut taken);
+                pattern.id = unique_id(&slugify(pattern.display_name()), Pattern::ID_FALLBACK, &mut taken);
                 patterns.push(pattern);
             }
             patterns.len() - 1

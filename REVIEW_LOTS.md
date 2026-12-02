@@ -18,7 +18,7 @@ Doublons repérés dans la revue (un seul correctif) : **145 = 223** (répéter 
 | 4 | MIDI : import, export, ports ✅ | P2 haute | 9 | oui (MIDI) |
 | 5 | Transport et morceau : UI ↔ moteur | P2 haute | 8 | possible |
 | 6 | Une commande = une étape d'annulation | P2 haute | 6 | non |
-| 7 | Noms uniques et désignation par MCP | P2 haute | 11 | non |
+| 7 | Noms uniques et désignation par MCP ✅ | P2 haute | 11 | non |
 | 8 | Erreurs avalées au chargement | P2 haute | 25 | possible (Issue) |
 | 9 | Génération et composition | P3 moyenne | 18 | **oui** |
 | 10 | Interaction UI | P3 moyenne | 11 | tables de test |
@@ -125,7 +125,7 @@ Le moteur et l'écran ne parlent plus du même motif ou de la même mesure.
 - **166** automation sur une piste sans couloir : deux étapes.
 - **222** `roll_delete_note` peut supprimer une autre note que `n`.
 
-### Lot 7 — Noms uniques et désignation par MCP
+### Lot 7 — Noms uniques et désignation par MCP ✅
 
 La règle d'un nom (normalisation, unicité) dans `Editor`/`core`, partagée par l'UI et les outils.
 

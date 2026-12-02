@@ -134,7 +134,7 @@ impl Session {
         if let Some(pattern) = self.pattern() {
             let style = pattern.extra.get(generate::STYLE_KEY).and_then(|g| g.as_str()).unwrap_or_default();
             let label = styles.get(style).map_or_else(|| style.to_owned(), style_label);
-            self.message = format!("generated {} ({label})", pattern.name.as_deref().unwrap_or_default());
+            self.message = format!("generated {} ({label})", pattern.display_name());
         }
     }
 

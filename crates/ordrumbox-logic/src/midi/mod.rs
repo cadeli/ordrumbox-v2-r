@@ -1,6 +1,8 @@
 //! Standard MIDI Files:
 //! reading them, patterns from them, a pattern to one.
 
+use ordrumbox_core::names::normalize_name;
+
 mod export;
 mod import;
 pub mod smf;
@@ -19,6 +21,6 @@ pub fn is_midi_extension(extension: &str) -> bool {
 
 /// Root note of the first sample whose key the track name contains.
 fn root_note(roots: &[(String, f64)], name: &str) -> Option<f64> {
-    let upper = name.trim().to_uppercase();
+    let upper = normalize_name(name);
     roots.iter().find(|(key, _)| upper.contains(&key.to_uppercase())).map(|(_, root)| *root)
 }

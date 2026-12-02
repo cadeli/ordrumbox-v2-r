@@ -280,7 +280,7 @@ fn strict_tracks(bytes: &[u8]) -> Result<Vec<Vec<RawEvent>>, String> {
 /// the sample's root note, else its mapping's key, else C3; an unknown name a
 /// bass drum. Channel (0-based), base note.
 fn target(name: &str, roots: &[(String, f64)], melodic_count: &mut u8) -> (u8, f64) {
-    let upper = name.trim().to_uppercase();
+    let upper = ordrumbox_core::names::normalize_name(name);
     match catalog().by_name(&upper).filter(|i| !i.midi.is_empty()) {
         Some(instrument) if instrument.drum => (9, instrument.midi[0].key.map_or(C3_KEY, |k| k as f64)),
         Some(instrument) => {

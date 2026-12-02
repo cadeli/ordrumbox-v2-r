@@ -21,7 +21,6 @@ use crate::menu_action::{GridAction, InstrumentAction, StepAction, TrackAction};
 use crate::panel::{Dropdown, Id};
 use crate::view::{Cursor, Spot};
 use crate::{menu, view};
-use ordrumbox_core::track::MAX_TRACKS;
 use ordrumbox_logic::block::step_start_units;
 use std::time::Instant;
 
@@ -134,8 +133,10 @@ impl Session {
         if self.pattern().is_none() {
             return;
         }
-        if target.is_none() && !self.editor.has_track_room(self.pattern_index) {
-            self.message = format!("a pattern holds at most {MAX_TRACKS} tracks");
+        if target.is_none()
+            && let Err(e) = self.editor.room_for_tracks(self.pattern_index, 1)
+        {
+            self.message = e;
             return;
         }
         let mut lines = category_lines();
@@ -376,16 +377,15 @@ impl Session {
     /// A copy of track `t` right after it.
     fn duplicate_track(&mut self, t: usize) {
         let p = self.pattern_index;
-        if !self.editor.has_track_room(p) {
-            self.message = format!("a pattern holds at most {MAX_TRACKS} tracks");
-            return;
-        }
         let Some(source) = self.track(t).cloned() else { return };
-        if let Some(copy) = self.editor.paste_track(p, t + 1, &source) {
-            self.selection.put_cursor(Cursor { track: copy, beat: 0, step: 0 });
-            self.edited();
-            let name = self.track(copy).map(|track| track.name.clone()).unwrap_or_default();
-            self.message = format!("Duplicated track as \"{name}\"");
+        match self.editor.paste_track(p, t + 1, &source) {
+            Ok(copy) => {
+                self.selection.put_cursor(Cursor { track: copy, beat: 0, step: 0 });
+                self.edited();
+                let name = self.track(copy).map(|track| track.name.clone()).unwrap_or_default();
+                self.message = format!("Duplicated track as \"{name}\"");
+            }
+            Err(e) => self.message = e,
         }
     }
 
@@ -551,7 +551,7 @@ mod tests {
         pick(&mut s, "PIANO");
         s.run(Command::AddTrack);
         assert!(s.chrome.widgets.dropdown().is_none(), "the shortcut asks nothing");
-        assert_eq!(track_names(&s)[before..], ["LO_TOM", "PIANO", "KICK"]);
+        assert_eq!(track_names(&s)[before..], ["LO_TOM", "PIANO", "KICK 2"], "a name taken gets a number");
     }
 
     #[test]

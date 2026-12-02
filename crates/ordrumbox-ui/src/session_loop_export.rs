@@ -69,7 +69,7 @@ impl Session {
             self.message = "nothing to export".into();
             return;
         };
-        let pattern_name = pattern.name.clone().unwrap_or_else(|| pattern.id.clone());
+        let pattern_name = pattern.display_name().to_owned();
         let loop_count = self.chrome.export_loop_count;
         self.chrome.overlay = Some(Overlay::LoopExport(Draft { export, pattern_name, loop_count, row: 0 }));
     }

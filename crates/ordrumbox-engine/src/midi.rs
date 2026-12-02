@@ -11,6 +11,7 @@
 
 use ordrumbox_core::instruments::catalog;
 use ordrumbox_core::midi_keys::DRUM_CHANNEL;
+use ordrumbox_core::names::normalize_name;
 use ordrumbox_core::steps::semitone_ratio;
 
 use crate::pass::Pass;
@@ -73,7 +74,7 @@ fn nearest_key(key: f64) -> u8 {
 
 /// The GM drum key of a track named `name`, if its instrument is a drum.
 fn drum_key(name: &str) -> Option<u8> {
-    let instrument = catalog().by_name(&name.trim().to_uppercase()).filter(|i| i.drum)?;
+    let instrument = catalog().by_name(&normalize_name(name)).filter(|i| i.drum)?;
     instrument.midi.iter().find_map(|m| u8::try_from(m.key?).ok()).filter(|&k| usize::from(k) < KEY_COUNT)
 }
 

@@ -83,6 +83,9 @@ pub fn measures_for_pattern(beat_count: i32) -> f64 {
 }
 
 impl Song {
+    /// The id of a song whose name gives no slug.
+    pub const ID_FALLBACK: &str = "song";
+
     /// End of the furthest clip, in measures (0 without clips).
     pub fn content_measures(&self) -> f64 {
         self.clips.iter().map(|clip| f64::from(clip.start_measure) + clip.length_measures).fold(0.0, f64::max)
@@ -347,7 +350,7 @@ pub fn songs_from_json(
             }
         };
         if taken.contains(&song.id) {
-            song.id = unique_id(&format!("{}-alt", song.id), &mut taken);
+            song.id = unique_id(&format!("{}-alt", song.id), Song::ID_FALLBACK, &mut taken);
         } else {
             taken.insert(song.id.clone());
         }

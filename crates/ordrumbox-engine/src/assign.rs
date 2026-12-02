@@ -12,6 +12,7 @@
 
 use ordrumbox_core::drum_taxonomy::instrument_family;
 use ordrumbox_core::instruments::{self, Catalog};
+use ordrumbox_core::names::normalize_name;
 use ordrumbox_core::{Pattern, Track};
 
 use crate::kit::{BankSample, SampleBank};
@@ -28,10 +29,6 @@ pub enum TrackSound {
     /// A synth preset, by key, and the track's sample, by index: what the
     /// random wave of its oscillators reads ([`track_sample`]).
     Synth { key: String, sample: Option<usize> },
-}
-
-fn normalize(name: &str) -> String {
-    name.trim().to_uppercase()
 }
 
 /// What the matching sees of a sound: the kit it belongs to and its key.
@@ -121,7 +118,7 @@ impl<'a> AutoAssign<'a> {
     fn exact(&self, names: &[String], kit: Option<&str>, exclude: Option<&str>) -> Vec<usize> {
         self.in_scope(kit, exclude)
             .iter()
-            .filter(|(_, c)| c.key.is_some_and(|key| names.contains(&normalize(key))))
+            .filter(|(_, c)| c.key.is_some_and(|key| names.contains(&normalize_name(key))))
             .map(|(i, _)| *i)
             .collect()
     }
@@ -142,9 +139,9 @@ impl<'a> AutoAssign<'a> {
     /// The names a track named `name` is matched by: its own, and its catalog id when it differs.
     fn names_for(&self, name: &str) -> (Vec<String>, String) {
         let match_name = resolve_instrument_id(self.catalog, name);
-        let mut names = vec![normalize(name)];
-        if normalize(&match_name) != names[0] {
-            names.push(normalize(&match_name));
+        let mut names = vec![normalize_name(name)];
+        if normalize_name(&match_name) != names[0] {
+            names.push(normalize_name(&match_name));
         }
         (names, match_name)
     }
@@ -177,7 +174,7 @@ impl<'a> AutoAssign<'a> {
         let kit = self.kit;
         for target in &replacements {
             for scope in [Some(kit), None] {
-                let ids = self.exact(&[normalize(target)], scope, None);
+                let ids = self.exact(&[normalize_name(target)], scope, None);
                 if let Some(found) = self.pick_from(&ids) {
                     return Some(found);
                 }
@@ -201,7 +198,7 @@ impl<'a> AutoAssign<'a> {
 
     /// A sample whose key contains `search` (any case), drawn among those in scope of `kit`.
     fn by_key_containing(&mut self, kit: Option<&str>, search: &str) -> Option<usize> {
-        let search = search.trim().to_uppercase();
+        let search = normalize_name(search);
         if search.is_empty() {
             return None;
         }
@@ -219,18 +216,18 @@ impl<'a> AutoAssign<'a> {
     /// category of a catalog id (a conga does not take a ride), else the coarse type.
     fn by_track_name(&mut self, name: &str, kit: Option<&str>) -> Option<usize> {
         let kind = instrument_family(name);
-        let category = self.catalog.category_of(&normalize(name));
+        let category = self.catalog.category_of(&normalize_name(name));
         let same_kind = |key: &str| match category {
-            Some(category) => self.catalog.category_of(&normalize(key)) == Some(category),
+            Some(category) => self.catalog.category_of(&normalize_name(key)) == Some(category),
             None => instrument_family(key) == kind,
         };
-        let wanted = normalize(name);
+        let wanted = normalize_name(name);
         let drums_only = self.catalog.by_id(name).is_some_and(|i| i.drum);
         let is_drum_sound = |key: &str| self.catalog.by_id(key).is_none_or(|i| i.drum);
         let (mut exact, mut same_type) = (Vec::new(), Vec::new());
         for (i, candidate) in self.in_scope(kit, None) {
             let Some(key) = candidate.key else { continue };
-            if normalize(key) == wanted {
+            if normalize_name(key) == wanted {
                 exact.push(i);
             } else if same_kind(key) && (!drums_only || is_drum_sound(key)) {
                 same_type.push(i);
@@ -259,12 +256,13 @@ fn resolve_instrument_id(catalog: &Catalog, name: &str) -> String {
 /// known instrument (`sample_key` `None`) always stands in.
 pub fn substitute_for(track_name: &str, sample_key: Option<&str>) -> Option<String> {
     let wanted = resolve_instrument_id(instruments::catalog(), track_name);
-    let Some(key) = sample_key.map(normalize) else { return Some(normalize(&wanted)) };
+    let Some(key) = sample_key.map(normalize_name) else { return Some(normalize_name(&wanted)) };
     // A variant of the instrument is not a stand-in: a high conga plays a conga track.
     let catalog = instruments::catalog();
     let group = |id: &str| catalog.by_exact_id(id).map(|i| i.variant_of.clone().unwrap_or_else(|| i.id.clone()));
-    let same_group = group(&key).is_some() && group(&key) == group(&normalize(&wanted));
-    (key != normalize(track_name) && key != normalize(&wanted) && !same_group).then(|| normalize(&wanted))
+    let same_group = group(&key).is_some() && group(&key) == group(&normalize_name(&wanted));
+    (key != normalize_name(track_name) && key != normalize_name(&wanted) && !same_group)
+        .then(|| normalize_name(&wanted))
 }
 
 /// The synth preset whose name matches a track named `name`, by the rules of

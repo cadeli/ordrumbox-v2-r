@@ -29,13 +29,17 @@ pub fn slugify(value: &str) -> String {
         }
     }
     slug.truncate(MAX_SLUG_LEN);
+    // The cut can fall just after a dash.
+    if slug.ends_with('-') {
+        slug.pop();
+    }
     slug
 }
 
 /// `candidate`, or the first free `candidate-2`, `candidate-3`…; the result is
-/// added to `taken`. An empty candidate becomes `pattern`.
-pub fn unique_id(candidate: &str, taken: &mut HashSet<String>) -> String {
-    let base = if candidate.is_empty() { "pattern" } else { candidate };
+/// added to `taken`. An empty candidate becomes `fallback` (`pattern`, `song`).
+pub fn unique_id(candidate: &str, fallback: &str, taken: &mut HashSet<String>) -> String {
+    let base = if candidate.is_empty() { fallback } else { candidate };
     let id = if taken.contains(base) {
         (2..).map(|n| format!("{base}-{n}")).find(|id| !taken.contains(id)).unwrap_or_default()
     } else {
@@ -108,7 +112,7 @@ mod tests {
     /// Names and their slugs: ASCII, every accented Latin letter folded,
     /// letters with no ASCII form, combining accents, look-alike signs, other
     /// scripts and emoji, separators only, the 48-character cut.
-    const SLUGS: [(&str, &str); 18] = [
+    const SLUGS: [(&str, &str); 19] = [
         ("Rock 8a", "rock-8a"),
         ("  Bossa Nova  ", "bossa-nova"),
         ("Ébauche n°1", "ebauche-n-1"),
@@ -139,6 +143,7 @@ mod tests {
             "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
         ),
         ("TR-808 / TR-909 (2026)", "tr-808-tr-909-2026"),
+        ("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa b", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"),
     ];
 
     #[test]
@@ -157,10 +162,11 @@ mod tests {
     #[test]
     fn unique_id_appends_the_first_free_suffix() {
         let mut taken = HashSet::new();
-        assert_eq!(unique_id("rock", &mut taken), "rock");
-        assert_eq!(unique_id("rock", &mut taken), "rock-2");
-        assert_eq!(unique_id("rock", &mut taken), "rock-3");
-        assert_eq!(unique_id("", &mut taken), "pattern");
-        assert_eq!(unique_id("", &mut taken), "pattern-2");
+        assert_eq!(unique_id("rock", "pattern", &mut taken), "rock");
+        assert_eq!(unique_id("rock", "pattern", &mut taken), "rock-2");
+        assert_eq!(unique_id("rock", "pattern", &mut taken), "rock-3");
+        assert_eq!(unique_id("", "pattern", &mut taken), "pattern");
+        assert_eq!(unique_id("", "pattern", &mut taken), "pattern-2");
+        assert_eq!(unique_id("", "song", &mut taken), "song");
     }
 }

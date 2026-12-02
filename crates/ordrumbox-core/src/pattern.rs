@@ -49,11 +49,21 @@ impl Default for Pattern {
 }
 
 impl Pattern {
+    /// The id of a pattern whose name gives no slug.
+    pub const ID_FALLBACK: &str = "pattern";
+
     /// Beats in the pattern, at least one: a damaged file's 0 or less plays,
     /// draws and loops as one beat.
     #[must_use]
     pub fn beat_count(&self) -> i32 {
         self.beat_count.max(1)
+    }
+
+    /// The name it is shown and found by: its name, its id when it has none
+    /// (or an empty one).
+    #[must_use]
+    pub fn display_name(&self) -> &str {
+        self.name.as_deref().filter(|name| !name.trim().is_empty()).unwrap_or(&self.id)
     }
 
     /// Its style tag: its first tag that is not a feature ([`crate::tags`]),

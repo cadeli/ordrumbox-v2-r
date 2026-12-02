@@ -7,8 +7,9 @@
 //! app, and use the lookups and the views of this module.
 
 use ordrumbox_core::json::{Object, Value};
+use ordrumbox_core::names::normalize_name;
 use ordrumbox_core::song::{MAX_BPM, MIN_BPM, clamp_bpm};
-use ordrumbox_core::track::{DEFAULT_STEPS_PER_BEAT, MAX_TRACKS};
+use ordrumbox_core::track::DEFAULT_STEPS_PER_BEAT;
 use ordrumbox_core::{Library, Note, Rng, ScaleList, Scales, SetField, Styles, Track};
 
 use crate::compose;
@@ -113,17 +114,10 @@ impl Tools<'_> {
         Ok(json)
     }
 
-    /// Argument `key`, trimmed, as the name of pattern `p` (else of a new
-    /// one): not empty, no other pattern's.
+    /// Argument `key` as the name of pattern `p` (else of a new one):
+    /// [`Editor::free_pattern_name`].
     fn new_name<'a>(&self, args: &'a Value, key: &str, p: Option<usize>) -> Result<&'a str, String> {
-        let name = text(args, key)?.trim();
-        if name.is_empty() {
-            return Err(format!("{key} is empty"));
-        }
-        match self.pattern(name) {
-            Ok(other) if Some(other) != p => Err(format!("The library has a pattern named \"{name}\" already")),
-            _ => Ok(name),
-        }
+        self.editor.free_pattern_name(text(args, key)?, p).map_err(|e| format!("{key}: {e}"))
     }
 
     fn create_pattern(&mut self, args: &Value) -> Result<Value, String> {
@@ -135,7 +129,7 @@ impl Tools<'_> {
     fn rename_pattern(&mut self, args: &Value) -> Result<Value, String> {
         let p = self.pattern_arg(args)?;
         let name = self.new_name(args, "newName", Some(p))?;
-        self.editor.rename_pattern(p, name);
+        self.editor.rename_pattern(p, name)?;
         Ok(pattern_summary(p, &self.library().patterns[p]))
     }
 
@@ -145,11 +139,11 @@ impl Tools<'_> {
             Some(_) => Some(self.new_name(args, "newName", None)?),
             None => None,
         };
-        let desc = format!("Duplicate pattern \"{}\"", pattern_name(&self.library().patterns[p]));
+        let desc = format!("Duplicate pattern \"{}\"", self.library().patterns[p].display_name());
         let copy = self.editor.batch(&desc, |editor| {
             let copy = editor.duplicate_pattern(p).ok_or("the pattern was not copied")?;
             if let Some(name) = name {
-                editor.rename_pattern(copy, name);
+                editor.rename_pattern(copy, name)?;
             }
             Ok::<_, String>(copy)
         })?;
@@ -185,7 +179,10 @@ impl Tools<'_> {
         for (i, item) in list(args, "notes")?.iter().enumerate() {
             let at = format!("notes[{i}]");
             let fields = item.as_object().ok_or_else(|| format!("{at}: not an object"))?;
-            let track = text(item, "trackName").map_err(|e| format!("{at}.{e}"))?.trim().to_uppercase();
+            let track = normalize_name(text(item, "trackName").map_err(|e| format!("{at}.{e}"))?);
+            if track.is_empty() {
+                return Err(format!("{at}.trackName: a track name cannot be empty"));
+            }
             let step = optional_whole(item, "step").map_err(|e| format!("{at}.{e}"))?;
             let step = step.ok_or_else(|| format!("{at}.step is required"))?;
             let existing = track_index(pattern, &track).map(|t| &pattern.tracks[t]);
@@ -200,16 +197,14 @@ impl Tools<'_> {
             }
             planned.push((track, step, self.note_fields(fields, &["trackName", "step"], &at)?));
         }
-        if pattern.tracks.len() + new_tracks.len() > MAX_TRACKS {
-            return Err(format!("a pattern holds at most {MAX_TRACKS} tracks"));
-        }
-        let desc = format!("Add {} notes to \"{}\"", planned.len(), pattern_name(pattern));
+        self.editor.room_for_tracks(p, new_tracks.len())?;
+        let desc = format!("Add {} notes to \"{}\"", planned.len(), pattern.display_name());
         let (mut created, mut updated) = (0, 0);
         self.editor.batch(&desc, |editor| {
             for (track, step, fields) in &planned {
                 let t = match track_index(&editor.library().patterns[p], track) {
                     Some(t) => t,
-                    None => editor.add_track(p, track, DEFAULT_STEPS_PER_BEAT).ok_or("no room for a track")?,
+                    None => editor.add_track(p, track, DEFAULT_STEPS_PER_BEAT)?,
                 };
                 let (beat, beat_step) = beat_and_step(*step, editor.library().patterns[p].tracks[t].steps_per_beat)
                     .ok_or("the step is past the pattern")?;
@@ -262,7 +257,7 @@ impl Tools<'_> {
         if deleted == 0 {
             return Err("No note at those steps".into());
         }
-        let desc = format!("Delete {deleted} notes in \"{}\"", pattern_name(pattern));
+        let desc = format!("Delete {deleted} notes in \"{}\"", pattern.display_name());
         self.editor.batch(&desc, |editor| {
             for &(t, beat, beat_step) in &planned {
                 editor.delete_step(p, t, beat, beat_step);
@@ -294,19 +289,17 @@ impl Tools<'_> {
         };
         let library = self.library();
         let source = library.patterns[p].tracks[t].clone();
-        let new_name = optional_text(args, "newName")?.map(str::trim).filter(|n| !n.is_empty());
-        let new_name = new_name.map_or_else(|| source.name.clone(), str::to_uppercase);
-        let destination = pattern_name(&library.patterns[to]);
-        if track_index(&library.patterns[to], &new_name).is_some() {
-            return Err(format!("\"{destination}\" has a track named {new_name} already: give newName"));
-        }
-        if !self.editor.has_track_room(to) {
-            return Err(format!("a pattern holds at most {MAX_TRACKS} tracks"));
-        }
+        let new_name = optional_text(args, "newName")?.filter(|n| !n.trim().is_empty());
+        let new_name = self
+            .editor
+            .free_track_name(to, new_name.unwrap_or(&source.name), None)
+            .map_err(|e| if new_name.is_none() { format!("{e}: give newName") } else { format!("newName: {e}") })?;
+        let destination = library.patterns[to].display_name().to_owned();
+        self.editor.room_for_tracks(to, 1)?;
         let desc = format!("Copy track {} to \"{destination}\"", source.name);
         let copy = self.editor.batch(&desc, |editor| {
-            let copy = editor.paste_track(to, usize::MAX, &source).ok_or("no room for a track")?;
-            editor.change_track_name(to, copy, &new_name);
+            let copy = editor.paste_track(to, usize::MAX, &source)?;
+            editor.change_track_name(to, copy, &new_name)?;
             Ok::<_, String>(copy)
         })?;
         let track = &self.library().patterns[to].tracks[copy];
@@ -319,7 +312,7 @@ impl Tools<'_> {
 
     fn update_track(&mut self, args: &Value) -> Result<Value, String> {
         let p = self.pattern_arg(args)?;
-        let name = text(args, "trackName")?.trim().to_uppercase();
+        let name = normalize_name(text(args, "trackName")?);
         let updates = args.get("updates").and_then(Value::as_object).ok_or("updates: not an object")?;
         let updates = track_fields(updates, "updates")?;
         let preset = updates.iter().find(|(key, _)| *key == "synthPreset").and_then(|(_, v)| v.as_str());
@@ -333,14 +326,15 @@ impl Tools<'_> {
         };
         let pattern = &self.library().patterns[p];
         let existing = track_index(pattern, &name);
-        if existing.is_none() && !self.editor.has_track_room(p) {
-            return Err(format!("a pattern holds at most {MAX_TRACKS} tracks"));
+        if existing.is_none() {
+            self.editor.free_track_name(p, &name, None).map_err(|e| format!("trackName: {e}"))?;
+            self.editor.room_for_tracks(p, 1)?;
         }
-        let desc = format!("Update {name} in \"{}\"", pattern_name(pattern));
+        let desc = format!("Update {name} in \"{}\"", pattern.display_name());
         let (t, notes) = self.editor.batch(&desc, |editor| {
             let t = match existing {
                 Some(t) => t,
-                None => editor.add_track(p, &name, DEFAULT_STEPS_PER_BEAT).ok_or("no room for a track")?,
+                None => editor.add_track(p, &name, DEFAULT_STEPS_PER_BEAT)?,
             };
             editor.update_track(p, t, &updates, None, false);
             let notes = if note_updates.is_empty() { 0 } else { editor.library().patterns[p].tracks[t].notes.len() };
@@ -361,15 +355,9 @@ impl Tools<'_> {
 
     fn rename_track(&mut self, args: &Value) -> Result<Value, String> {
         let (p, t) = find_track(self.library(), args)?;
-        let name = text(args, "newName")?.trim().to_uppercase();
-        if name.is_empty() {
-            return Err("newName is empty".into());
-        }
-        let pattern = &self.library().patterns[p];
-        if track_index(pattern, &name).is_some_and(|other| other != t) {
-            return Err(format!("\"{}\" has a track named {name} already", pattern_name(pattern)));
-        }
-        self.editor.change_track_name(p, t, &name);
+        let name =
+            self.editor.free_track_name(p, text(args, "newName")?, Some(t)).map_err(|e| format!("newName: {e}"))?;
+        self.editor.change_track_name(p, t, &name)?;
         Ok(object([("trackName", Value::from(name)), ("tracks", self.track_names(p))]))
     }
 
@@ -416,7 +404,7 @@ impl Tools<'_> {
 
     fn compact_pattern(&mut self, args: &Value) -> Result<Value, String> {
         let p = self.pattern_arg(args)?;
-        let desc = format!("Compact the tracks of \"{}\"", pattern_name(&self.library().patterns[p]));
+        let desc = format!("Compact the tracks of \"{}\"", self.library().patterns[p].display_name());
         let compacted = self.editor.batch(&desc, |editor| editor.compact_pattern(p));
         Ok(object([("tracksCompacted", count(compacted))]))
     }

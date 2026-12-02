@@ -1,8 +1,8 @@
 //! The demo catalog: the factory's demos, one library per style, browsed by
 //! style and copied into the user's library one song or one pattern at a time.
 
-use ordrumbox_core::Library;
 use ordrumbox_core::json::Value;
+use ordrumbox_core::{Library, Pattern};
 
 /// The demos of one style: its name and description (the library's `info`),
 /// and its songs and patterns.
@@ -93,7 +93,7 @@ impl DemoStyle {
     }
 
     fn pattern_name(&self, p: usize) -> &str {
-        self.library.patterns.get(p).map_or("", |pattern| pattern.name.as_deref().unwrap_or(&pattern.id))
+        self.library.patterns.get(p).map_or("", Pattern::display_name)
     }
 }
 

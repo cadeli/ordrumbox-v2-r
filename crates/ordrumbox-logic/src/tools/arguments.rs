@@ -2,6 +2,7 @@
 //! songs they name.
 
 use super::NOT_EDITED;
+use ordrumbox_core::names::same_name;
 
 use crate::editor::Editor;
 use ordrumbox_core::json::{Object, Value};
@@ -52,11 +53,6 @@ pub fn list<'a>(args: &'a Value, key: &str) -> Result<&'a [Value], String> {
         None | Some(Value::Null) => Err(format!("{key} is required")),
         Some(other) => Err(format!("{key}: not an array ({other})")),
     }
-}
-
-/// Two names the same once trimmed, in any case.
-pub fn same_name(a: &str, b: &str) -> bool {
-    a.trim().to_uppercase() == b.trim().to_uppercase()
 }
 
 /// The track settings of `fields`, by their current key, checked: known
@@ -122,9 +118,4 @@ pub fn find_song(editor: &Editor, args: &Value) -> Result<usize, String> {
 /// The track of `pattern` named `name` (trimmed, any case).
 pub(super) fn track_index(pattern: &Pattern, name: &str) -> Option<usize> {
     pattern.tracks.iter().position(|t| same_name(&t.name, name))
-}
-
-/// A pattern's name, its id when it has none.
-pub fn pattern_name(pattern: &Pattern) -> String {
-    pattern.name.clone().unwrap_or_else(|| pattern.id.clone())
 }

@@ -125,12 +125,7 @@ impl Session {
         if self.workspace == Workspace::Song {
             self.song_select(layout, c.song());
         } else if !library.patterns.is_empty() {
-            let labels = library
-                .patterns
-                .iter()
-                .enumerate()
-                .map(|(i, p)| p.name.clone().unwrap_or_else(|| format!("Pattern {i}")))
-                .collect();
+            let labels = library.patterns.iter().map(|p| p.display_name().to_owned()).collect();
             let values = (0..library.patterns.len()).map(|i| i.to_string()).collect();
             let selected = self.pattern_index.min(library.patterns.len() - 1);
             layout.items.push(Item::new(Some(Id::PatternList), c.pattern, Kind::Select { values, labels, selected }));

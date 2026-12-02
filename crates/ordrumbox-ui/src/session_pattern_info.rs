@@ -16,7 +16,7 @@ impl Session {
             self.message = "No pattern selected".into();
             return;
         };
-        let name = pattern.name.clone().unwrap_or_else(|| format!("Pattern {}", self.pattern_index));
+        let name = pattern.display_name().to_owned();
         let texts = [name, pattern.description.clone(), tags::to_text(&pattern.tags)];
         let fields = LABELS.iter().zip(texts).map(|(label, text)| Field { label: (*label).into(), text }).collect();
         let at = self.chrome.widgets.pointer;
@@ -43,11 +43,11 @@ impl Session {
         if !(rename || describe || retag) {
             return;
         }
-        let shown = if rename { name.to_owned() } else { pattern.name.clone().unwrap_or_default() };
+        let shown = if rename { name.to_owned() } else { pattern.display_name().to_owned() };
         let revision = self.editor.revision();
-        self.editor.batch(&format!("Edit pattern info \"{shown}\""), |editor| {
+        let done = self.editor.batch(&format!("Edit pattern info \"{shown}\""), |editor| {
             if rename {
-                editor.rename_pattern(p, name);
+                editor.rename_pattern(p, name)?;
             }
             if describe {
                 editor.set_pattern_description(p, description);
@@ -55,7 +55,11 @@ impl Session {
             if retag {
                 editor.set_pattern_tags(p, &wanted);
             }
+            Ok::<_, String>(())
         });
+        if let Err(e) = done {
+            self.message = e;
+        }
         if self.editor.revision() != revision {
             self.edited();
         }

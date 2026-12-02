@@ -56,9 +56,7 @@ impl Session {
         let groups = tags::by_style(patterns);
         let Some((style, indices)) = groups.get(group) else { return };
         let title = style.unwrap_or(NO_STYLE).to_owned();
-        let lines = indices
-            .iter()
-            .map(|&i| (PatternAction::Pattern(i), patterns[i].name.clone().unwrap_or_else(|| format!("Pattern {i}"))));
+        let lines = indices.iter().map(|&i| (PatternAction::Pattern(i), patterns[i].display_name().to_owned()));
         let at = indices.iter().position(|&i| i == self.pattern_index);
         let mut submenu = Dropdown::submenu(menu, self.chrome.panel_size, Id::PatternMenu, title, lines);
         if let Some(at) = at {

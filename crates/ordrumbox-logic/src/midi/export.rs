@@ -18,6 +18,7 @@
 //! loop, as when it plays or is exported as WAV: the caller's `before_pass`.
 
 use ordrumbox_core::instruments::catalog;
+use ordrumbox_core::names::normalize_name;
 use ordrumbox_core::pattern_engine::{Hit, expand_hits};
 use ordrumbox_core::steps::TICK;
 use ordrumbox_core::{Pattern, Rng, Scales, Track, lfo};
@@ -89,7 +90,7 @@ fn assign(names: &[&str], roots: &[(String, f64)]) -> Vec<(String, Target)> {
         if targets.iter().any(|(n, _)| n == name) {
             continue;
         }
-        let instrument = c.by_name(&name.trim().to_uppercase()).filter(|i| !i.midi.is_empty());
+        let instrument = c.by_name(&normalize_name(name)).filter(|i| !i.midi.is_empty());
         let target = match instrument {
             Some(instrument) => {
                 let mapping = &instrument.midi[0];

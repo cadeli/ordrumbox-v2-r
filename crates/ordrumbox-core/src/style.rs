@@ -11,6 +11,7 @@
 
 use crate::drum_taxonomy::instrument_family;
 use crate::json::{Object, Value};
+use crate::names::normalize_name;
 use crate::pattern::Pattern;
 use crate::record::Issue;
 
@@ -213,7 +214,7 @@ impl Style {
     /// The part track `name` plays: the part of that name, else the first of
     /// the same instrument family (`OPEN HAT` plays `OHH`, `808 KICK` `KICK`).
     pub fn part_for(&self, name: &str) -> Option<(&str, &StylePart)> {
-        let upper = name.trim().to_uppercase();
+        let upper = normalize_name(name);
         let exact = self.parts.iter().find(|(n, _)| *n == upper);
         let family = instrument_family(&upper);
         let same_family = || self.parts.iter().find(|(n, _)| instrument_family(n) == family);
@@ -222,7 +223,7 @@ impl Style {
 
     /// The melodic variants of track `name` (empty when the style names none).
     pub fn melodic_variants(&self, name: &str) -> &[String] {
-        let upper = name.to_uppercase();
+        let upper = normalize_name(name);
         self.melodic.iter().find(|(n, _)| *n == upper).map_or(&[], |(_, v)| v.as_slice())
     }
 }

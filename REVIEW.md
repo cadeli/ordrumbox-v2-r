@@ -67,7 +67,7 @@ Sans constat : `strict_smf/mod.rs`, `damaged_files.rs`, `instruments.rs`, `prese
 
 ### Bugs
 
-1. **`core/src/ids.rs:31` — `slugify` peut finir par un tiret.** La doc promet « no dash at either end »,
+1. [corrigé, lot de correction 7] **`core/src/ids.rs:31` — `slugify` peut finir par un tiret.** La doc promet « no dash at either end »,
    mais `truncate(MAX_SLUG_LEN)` coupe après coup. Exemple : 47 × `a` puis ` b` donne `aaa…a-b`
    (49 caractères), tronqué en `aaa…a-` (48). Il faut tronquer puis retirer un tiret final, ou cesser
    d'ajouter des caractères à 48.
@@ -145,9 +145,9 @@ Sans constat : `strict_smf/mod.rs`, `damaged_files.rs`, `instruments.rs`, `prese
     nommée.
 19. **`core/src/style.rs:411` — message codé en dur.** Le message dit « 100–130 used » en dur, en
     recopiant le tempo de `Style::neutral` : si celui-ci change, le message ment.
-20. **`core/src/style.rs:216` / `:225` — deux normalisations du nom.** `part_for` fait
+20. [corrigé, lot de correction 7] **`core/src/style.rs:216` / `:225` — deux normalisations du nom.** `part_for` fait
     `trim().to_uppercase()`, mais `melodic_variants` seulement `to_uppercase()`.
-21. **`core/src/ids.rs:38` — défaut propre aux patterns dans une fonction générique.** `unique_id`
+21. [corrigé, lot de correction 7] **`core/src/ids.rs:38` — défaut propre aux patterns dans une fonction générique.** `unique_id`
     remplace un candidat vide par `"pattern"`. Les chansons contournent ce défaut
     (`editor/songs.rs:245`) ; c'est à l'appelant de le choisir.
 
@@ -413,7 +413,7 @@ Vérifié sans suite : `DelayLine::read` (`strip/lines.rs:80`) ne peut pas lire 
     - La règle admet une copie dans `core` et une dans `dsp`, mais « under the same name ».
     - En plus, la version de `core` choisit la forme par un code `f64` (`wave < 0.5`, `< 1.5`…) : le
       « magic integer » que la règle exclut. `dsp` a l'`enum Wave`.
-63. **Le nom d'une piste est normalisé de quatre façons.**
+63. [corrigé, lot de correction 7] **Le nom d'une piste est normalisé de quatre façons.**
     - `trim().to_uppercase()` est écrit environ 10 fois : `logic/src/tools.rs:191`, `:325`, `:367`,
       `midi/import.rs:50`, `midi/export.rs:72` et `:91`, `compose/learn.rs:81`, `editor/songs.rs:80`,
       `core/src/style.rs:216`, `engine/src/midi.rs:79`.
@@ -572,7 +572,7 @@ impaire / `fence(Release)` / écriture paire `Release`, lecture `Acquire` / `fen
 
 **Réutilisation**
 
-87. **Le nom montré d'un pattern est écrit de trois façons, en six endroits.**
+87. [corrigé, lot de correction 7] **Le nom montré d'un pattern est écrit de trois façons, en six endroits.**
     - « Le nom, sinon l'id » : `session_loop_export.rs:71`, `session_song_mouse.rs:236`, `song_view.rs:85`,
       `tools/arguments.rs:129`, `demo_catalog.rs:96`.
     - « Le nom, sinon rien » : `editor::pattern_name` (`logic/src/editor.rs:68`), utilisé dans les
@@ -860,7 +860,7 @@ Sans constat : `editor/songs/automation.rs`, `core/src/json/parse.rs`, `editor/n
        ne fait rien défiler, un geste rapide perd une partie de sa course. Même chose pour une souris à
        molette libre (`LineDelta` de 0,1 ligne).
      - Il faut cumuler le reste entre deux évènements, dans `Ui`.
-128. **Renommer une piste dans l'UI accepte un nom déjà pris ; l'outil MCP le refuse.**
+128. [corrigé, lot de correction 7] **Renommer une piste dans l'UI accepte un nom déjà pris ; l'outil MCP le refuse.**
      - `renameTrack` (`logic/src/tools.rs:365-376`) met le nom en capitales, le refuse vide ou pris par une
        autre piste. L'UI (`ui/src/session_song.rs:405-411`) ne refuse que le nom vide ou inchangé, et appelle
        directement `Editor::change_track_name`, qui ne vérifie rien.
@@ -1286,7 +1286,7 @@ Sans constat : `session_menu_pick.rs`.
      d'évènements sans `save_if_changed` ni `save_resume`, contrairement à `quit` (ligne 195). Or la bibliothèque est
      enregistrée « a moment later » (doc du module) : si `redraw` échoue (surface perdue, ligne 245), les dernières
      éditions sont perdues. Il faudrait enregistrer avant de sortir, comme `quit` le fait.
-186. **L'UI crée des motifs de même nom ; les outils MCP n'en atteignent alors que le premier.** C'est le même cas
+186. [corrigé, lot de correction 7] **L'UI crée des motifs de même nom ; les outils MCP n'en atteignent alors que le premier.** C'est le même cas
      que le constat 128, pour les motifs.
      - `new_pattern` (`ui/src/session_edit.rs:359-360`) nomme le motif `NewPat_<nombre de motifs>`. Après une
        suppression, ce nom existe déjà : avec 3 motifs, Ctrl+N donne `NewPat_3` ; supprimer un motif puis refaire
@@ -1296,7 +1296,7 @@ Sans constat : `session_menu_pick.rs`.
      - `find_pattern` (`logic/src/tools/arguments.rs:92-97`) cherche d'abord un id, puis le premier nom égal. Les
        outils refusent pourtant un nom déjà pris (`Tools::new_name`, `tools.rs:121-130`). La règle d'un nom de motif
        unique est à mettre dans `Editor`, comme le constat 128 le propose pour les pistes.
-187. **`addNotesToPattern` et `updateTrack` créent une piste sans nom.** Les deux outils prennent `trackName` tel quel
+187. [corrigé, lot de correction 7] **`addNotesToPattern` et `updateTrack` créent une piste sans nom.** Les deux outils prennent `trackName` tel quel
      après `trim().to_uppercase()` (`logic/src/tools.rs:191` et `:325`), sans le refuser vide. `"trackName": " "`
      ajoute donc une piste nommée `""` (`Editor::add_track` ne vérifie rien), que les autres outils ne savent plus
      désigner. `renameTrack` refuse pourtant le nom vide (ligne 368).
@@ -1464,7 +1464,7 @@ Sans constat propre : `strip.rs` (sa boucle relève du constat 92, voir 213).
      `logic/src/block.rs:14`. `session_zone.rs` convertit l'un en l'autre à la main quatre fois (lignes 93, 99, 110,
      173). Le repli `Cursor { track: 0, beat: 0, step: 0 }` est écrit trois fois (`session_zone.rs:126`, `:172`,
      `session_edit.rs:431`). Un seul type dans `logic`, ou au moins un `From`.
-210. [corrigé, lot de correction 12 ; `normalize` reste au lot 7, avec le constat 187] **Recopies.**
+210. [corrigé, lots de correction 12 et 7 (`normalize`)] **Recopies.**
      - `substitute_for` et `is_melodic` (`engine/src/assign.rs:261-269`, `:395-403`) montent chacune un `AutoAssign`
        factice (sans candidat, avec un `pick` bidon) rien que pour appeler `resolve_instrument_id`, qui ne lit que le
        catalogue. Ce serait une fonction libre sur `&Catalog`.
@@ -2012,7 +2012,7 @@ Sans constat : `symbols.rs`, `build.rs`, `lib.rs`, `editors/mod.rs`, `panel/entr
        (`generation.rs:88-92`, `ui/src/session_header.rs:219-223`) ; sa plage 0–100 deux fois (`generation.rs:86`,
        `session_header.rs:224`) ; les 12 tonalités deux fois (`generation.rs:114`, `session_header.rs:53`).
      - « select a track first » deux fois (`session_generate.rs:116`, `:195`).
-274. **Une quatrième façon de nommer un pattern sans nom.** `format!("Pattern {i}")`, en cinq endroits
+274. [corrigé, lot de correction 7] **Une quatrième façon de nommer un pattern sans nom.** `format!("Pattern {i}")`, en cinq endroits
      (`session_pattern_info.rs:19`, `session_pattern_tags.rs:61`, `session_header.rs:132`, `session_song.rs:247`, `:361`) :
      la liste de l'en-tête dit « Pattern 3 » là où la vue du morceau donne l'id. Prolonge le constat 87.
 275. **Le « look matériel » recopié entre l'éditeur de note et l'en-tête.** `KNOB_W = 46` (`ui/src/editors/note.rs:29`,
@@ -2193,7 +2193,7 @@ Sans constat : `image.rs`, `panel/hardware/rows.rs` (à une copie près, constat
 
 ### Règles
 
-293. **Le nom par défaut d'un pattern est écrit cinq fois.** `p.name.clone().unwrap_or_else(|| format!("Pattern {i}"))`
+293. [corrigé, lot de correction 7] **Le nom par défaut d'un pattern est écrit cinq fois.** `p.name.clone().unwrap_or_else(|| format!("Pattern {i}"))`
      dans `session_song.rs:247` et `:361`, `session_header.rs:132`, `session_pattern_info.rs:19`,
      `session_pattern_tags.rs:61` : une règle qui doit rester la même partout (« Reuse »), sans fonction à elle.
 294. **Les aspects plat et matériel recopient leurs dessins.**
@@ -2437,7 +2437,7 @@ relâchées par `old_banks`, instantané unique de la position).
 
 ### Règles
 
-324. **Le message « a pattern holds at most {MAX_TRACKS} tracks » est écrit sept fois** : `session_edit.rs:315`, `:412`,
+324. [corrigé, lot de correction 7] **Le message « a pattern holds at most {MAX_TRACKS} tracks » est écrit sept fois** : `session_edit.rs:315`, `:412`,
      `session_grid.rs:138`, `:380`, `logic/src/tools.rs:207`, `:307`, `:340`. Une règle qui doit rester la même
      partout (« Reuse ») : une fonction ou une erreur de `Editor::has_track_room`, dans `logic`.
 325. **`PassContext` est construit trois fois à l'identique dans `controller.rs`** (lignes 478-485, 556-563, 578-585 ;

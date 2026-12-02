@@ -82,7 +82,7 @@ pub fn rows(song: &Song, patterns: &[Pattern]) -> Vec<Row> {
     let mut rows: Vec<Row> = patterns
         .iter()
         .filter(|p| !p.id.is_empty() && used(&p.id))
-        .map(|p| Row { id: p.id.clone(), name: p.name.clone().unwrap_or_else(|| p.id.clone()), orphan: false })
+        .map(|p| Row { id: p.id.clone(), name: p.display_name().to_owned(), orphan: false })
         .collect();
     for clip in &song.clips {
         if !rows.iter().any(|r| r.id == clip.pattern_id) {

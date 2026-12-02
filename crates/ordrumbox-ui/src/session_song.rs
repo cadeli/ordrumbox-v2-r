@@ -241,12 +241,7 @@ impl Session {
     pub(super) fn song_view_data<'a>(&'a self, rows: &'a [Row], layout: &SongLayout) -> SongView<'a> {
         let library = self.editor.library();
         SongView {
-            patterns: library
-                .patterns
-                .iter()
-                .enumerate()
-                .map(|(i, p)| p.name.clone().unwrap_or_else(|| format!("Pattern {i}")))
-                .collect(),
+            patterns: library.patterns.iter().map(|p| p.display_name().to_owned()).collect(),
             selected_pattern: self.pattern_index,
             list_scroll: self.list_scroll(layout),
             song: self.song(),
@@ -359,7 +354,7 @@ impl Session {
             Id::ProjectDescription => ("Project description:", self.info("description")),
             Id::SongPattern(p) => {
                 let Some(pattern) = self.editor.library().patterns.get(p) else { return };
-                ("Pattern name:", pattern.name.clone().unwrap_or_else(|| format!("Pattern {p}")))
+                ("Pattern name:", pattern.display_name().to_owned())
             }
             Id::PatternDescription => {
                 let Some(pattern) = self.pattern() else { return };
@@ -389,12 +384,11 @@ impl Session {
                     self.edited();
                 }
             }
-            Id::SongPattern(p) => {
-                let before = self.editor.library().patterns.get(p).and_then(|p| p.name.clone());
-                if !text.is_empty() && before.as_deref() != Some(text) && self.editor.rename_pattern(p, text) {
-                    self.edited();
-                }
-            }
+            Id::SongPattern(p) => match self.editor.rename_pattern(p, text) {
+                Ok(true) => self.edited(),
+                Ok(false) => {}
+                Err(e) => self.message = e,
+            },
             Id::PatternTags => self.commit_pattern_tags(text),
             Id::SynthTags => self.commit_synth_tags(text),
             Id::PatternDescription => {
@@ -403,14 +397,15 @@ impl Session {
                     self.edited();
                 }
             }
-            // An empty or unchanged name would only add an undo step.
-            Id::TrackName(t) => {
-                let changed = self.track(t).is_some_and(|track| !text.is_empty() && track.name != text);
-                if changed && self.editor.change_track_name(self.pattern_index, t, text) {
+            Id::TrackName(t) => match self.editor.change_track_name(self.pattern_index, t, text) {
+                Ok(true) => {
                     self.edited();
-                    self.message = format!("Renamed track to \"{text}\"");
+                    let name = self.track(t).map(|track| track.name.clone()).unwrap_or_default();
+                    self.message = format!("Renamed track to \"{name}\"");
                 }
-            }
+                Ok(false) => {}
+                Err(e) => self.message = e,
+            },
             Id::SongButton("new") => self.add_song(text),
             Id::KitText(key) => self.commit_kit_text(key, text),
             _ => {}

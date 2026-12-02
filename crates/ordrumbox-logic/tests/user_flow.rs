@@ -59,8 +59,8 @@ fn build_beat(editor: &mut Editor) -> usize {
 fn a_note_plays_every_second_pass_and_a_retrigger_repeats() {
     let mut editor = Editor::new(Library::default());
     let p = editor.add_pattern(Some("Triggers"));
-    editor.add_track(p, "KICK", 4);
-    editor.add_track(p, "SNARE", 4);
+    editor.add_track(p, "KICK", 4).expect("a track");
+    editor.add_track(p, "SNARE", 4).expect("a track");
     editor.add_note(p, 0, 0, 0, 0.0);
     editor.add_note(p, 1, 1, 0, 0.0);
     // The kick every second pass, the snare repeated 4 times.
@@ -80,7 +80,7 @@ fn track_settings_are_set_clamped_and_undone() {
     assert!(editor.toggle_track(p, 0, "mute"));
     editor.update_track(p, 1, &[("velocity", Value::from(1.7)), ("pan", Value::from(-0.4))], None, false);
     assert!(editor.change_track_sound(p, 2, "kits/chh.wav"));
-    assert!(editor.change_track_name(p, 3, "BASS2"));
+    assert_eq!(editor.change_track_name(p, 3, "BASS2"), Ok(true));
     let tracks = &editor.library().patterns[p].tracks;
     assert!(tracks[0].mute);
     assert_eq!((tracks[1].volume, tracks[1].pan), (1.0, -0.4), "the velocity clamped to 1");
@@ -109,8 +109,8 @@ fn track_settings_are_set_clamped_and_undone() {
 fn the_midi_file_of_a_beat_has_its_ticks_velocities_and_loops() {
     let mut editor = Editor::new(Library::default());
     let p = editor.add_pattern(Some("MIDI"));
-    editor.add_track(p, "KICK", 4);
-    editor.add_track(p, "SNARE", 4);
+    editor.add_track(p, "KICK", 4).expect("a track");
+    editor.add_track(p, "SNARE", 4).expect("a track");
     for (t, beat) in [(0, 0), (0, 2), (1, 1), (1, 3)] {
         editor.add_note(p, t, beat, 0, 0.0);
     }

@@ -54,10 +54,6 @@ pub fn nudge_pitch(pitch: f64, up: bool, track_pitch: f64) -> f64 {
     if next < min || next > max { current } else { next }
 }
 
-fn pattern_name(pattern: &Pattern) -> &str {
-    pattern.name.as_deref().unwrap_or_default()
-}
-
 /// Set track settings by JSON key: only track settings, numbers clamped to
 /// their range, non-finite numbers and wrong types ignored.
 fn apply_updates(track: &mut Track, updates: &[(&str, Value)]) {
@@ -244,6 +240,7 @@ fn clean(track: &mut Track) {
 }
 
 mod generation;
+mod names;
 mod notes;
 mod patterns;
 mod songs;

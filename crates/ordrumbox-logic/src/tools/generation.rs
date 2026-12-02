@@ -7,6 +7,7 @@ use super::arguments::*;
 use super::{Tools, learned_styles};
 use crate::generate::{self, MelodicKind};
 use ordrumbox_core::json::Value;
+use ordrumbox_core::names::same_name;
 use ordrumbox_core::{Styles, style};
 
 impl Tools<'_> {

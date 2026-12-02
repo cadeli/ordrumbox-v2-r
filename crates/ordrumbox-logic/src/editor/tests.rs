@@ -25,9 +25,9 @@ fn a_track_added_or_renamed_as_a_bass_is_mono() {
     let t = e.add_track(0, "BASS", 4).unwrap();
     assert!(pattern(&e).tracks[t].mono);
     assert!(!pattern(&e).tracks[1].mono);
-    assert!(e.change_track_name(0, 1, "SUB BASS"));
+    assert_eq!(e.change_track_name(0, 1, "SUB BASS"), Ok(true));
     assert!(pattern(&e).tracks[1].mono);
-    assert!(e.change_track_name(0, 1, "SNARE"));
+    assert_eq!(e.change_track_name(0, 1, "SNARE"), Ok(true));
     assert!(pattern(&e).tracks[1].mono, "renaming away from a bass keeps mono");
     e.undo();
     e.undo();
@@ -40,10 +40,10 @@ fn a_track_added_or_renamed_as_a_hat_joins_the_hats_choke_group() {
     let t = e.add_track(0, "OHH", 4).unwrap();
     assert_eq!(pattern(&e).tracks[t].choke_group, Some(HAT_CHOKE_GROUP));
     assert_eq!(pattern(&e).tracks[1].choke_group, None);
-    assert!(e.change_track_name(0, 1, "CHH"));
+    assert_eq!(e.change_track_name(0, 1, "CHH"), Ok(true));
     assert_eq!(pattern(&e).tracks[1].choke_group, Some(HAT_CHOKE_GROUP));
     assert!(e.update_track(0, 0, &[("chokeGroup", Value::Number(3.0))], None, false));
-    assert!(e.change_track_name(0, 0, "PEDAL HAT"));
+    assert_eq!(e.change_track_name(0, 0, "PEDAL HAT"), Ok(true));
     assert_eq!(pattern(&e).tracks[0].choke_group, Some(3), "a track in a group keeps it");
     assert!(e.update_track(0, 0, &[("chokeGroup", Value::Number(12.0))], None, false));
     assert_eq!(pattern(&e).tracks[0].choke_group, Some(8), "an edit stays within the groups");
@@ -213,25 +213,26 @@ fn loop_point_and_clean() {
 #[test]
 fn a_full_pattern_takes_no_more_tracks() {
     let mut e = editor();
-    while e.has_track_room(0) {
+    while e.room_for_tracks(0, 1).is_ok() {
         e.add_track(0, "T", 4).expect("room");
     }
     assert_eq!(pattern(&e).tracks.len(), MAX_TRACKS);
     let kick = pattern(&e).tracks[0].clone();
-    assert_eq!(e.add_track(0, "T", 4), None);
-    assert_eq!(e.paste_track(0, 0, &kick), None);
+    let full = Err(format!("a pattern holds at most {MAX_TRACKS} tracks"));
+    assert_eq!(e.add_track(0, "T", 4), full);
+    assert_eq!(e.paste_track(0, 0, &kick), full);
 }
 
 #[test]
 fn tracks_paste_and_remove() {
     let mut e = editor();
     let kick = pattern(&e).tracks[0].clone();
-    assert_eq!(e.paste_track(0, 1, &kick), Some(1));
-    assert_eq!(e.paste_track(0, 99, &kick), Some(3));
+    assert_eq!(e.paste_track(0, 1, &kick), Ok(1));
+    assert_eq!(e.paste_track(0, 99, &kick), Ok(3));
     let names: Vec<_> = pattern(&e).tracks.iter().map(|t| t.name.as_str()).collect();
     assert_eq!(names, ["KICK", "KICK copy", "SNARE", "KICK copy 2"]);
     assert!(e.remove_track(0, 0));
-    assert_eq!(e.add_track(0, "CHH", 4), Some(3));
+    assert_eq!(e.add_track(0, "CHH", 4), Ok(3));
     let chh = &pattern(&e).tracks[3];
     assert_eq!(
         (chh.beat_count, chh.loop_steps, chh.pan),
@@ -288,9 +289,9 @@ fn patterns() {
     assert!(e.set_bpm(f64::NAN, false));
     assert_eq!(e.library().bpm, 120.0);
     assert!(!e.set_bpm(400.0, false) || e.library().bpm == 300.0);
-    assert!(e.rename_pattern(0, "  "));
+    assert_eq!(e.rename_pattern(0, "  "), Err("a pattern name cannot be empty".into()));
     assert_eq!(pattern(&e).name.as_deref(), Some("rock"));
-    assert!(e.rename_pattern(0, "  Rock II "));
+    assert_eq!(e.rename_pattern(0, "  Rock II "), Ok(true));
     assert_eq!((pattern(&e).id.as_str(), pattern(&e).name.as_deref()), ("rock", Some("Rock II")));
     assert_eq!(e.history().next_undo(), Some("Rename pattern → \"Rock II\""));
     e.undo();
@@ -603,4 +604,36 @@ fn synth_preset_edits_are_undone_and_a_knob_turned_is_one_step() {
     assert_eq!(e.library().synths, Some(Object::new()));
     e.undo();
     assert!(e.library().synths.as_ref().is_some_and(|s| s.get("a").is_some()));
+}
+
+#[test]
+fn a_track_name_is_its_own_in_its_pattern() {
+    let mut e = editor();
+    assert_eq!(e.change_track_name(0, 1, " kick "), Err("\"rock\" has a track named KICK already".into()));
+    assert_eq!(e.change_track_name(0, 1, ""), Err("a track name cannot be empty".into()));
+    assert_eq!(e.change_track_name(0, 1, "snare"), Ok(false), "its own name, normalized");
+    assert_eq!(e.change_track_name(0, 1, "clap"), Ok(true));
+    assert_eq!(pattern(&e).tracks[1].name, "CLAP");
+    assert_eq!(e.add_track(0, " ", 4), Err("a track name cannot be empty".into()));
+    assert_eq!(e.add_track(0, "kick", 4), Ok(2));
+    assert_eq!(e.add_track(0, "KICK", 4), Ok(3));
+    let names: Vec<_> = pattern(&e).tracks.iter().map(|t| t.name.as_str()).collect();
+    assert_eq!(names, ["KICK", "CLAP", "KICK 2", "KICK 3"]);
+}
+
+#[test]
+fn a_pattern_name_is_its_own_in_the_library() {
+    let mut e = editor();
+    assert_eq!(e.add_pattern(None), 1);
+    assert_eq!(e.add_pattern(None), 2);
+    assert!(e.remove_pattern(1));
+    assert_eq!(e.new_pattern_name(), "NewPat_3", "NewPat_2 is taken");
+    assert_eq!(e.duplicate_pattern(0), Some(2));
+    assert_eq!(e.duplicate_pattern(0), Some(3));
+    let names: Vec<_> = e.library().patterns.iter().map(Pattern::display_name).collect();
+    assert_eq!(names, ["rock", "NewPat_2", "rock copy", "rock copy 2"]);
+    assert_eq!(e.rename_pattern(1, " ROCK "), Err("The library has a pattern named \"ROCK\" already".into()));
+    assert_eq!(e.rename_pattern(1, "rock-copy"), Err("The library has a pattern named \"rock-copy\" already".into()));
+    assert_eq!(e.add_pattern(Some("Rock")), 4);
+    assert_eq!(e.library().patterns[4].display_name(), "Rock 2");
 }

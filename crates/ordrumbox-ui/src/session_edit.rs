@@ -8,7 +8,7 @@ use super::session_types::Move;
 use super::{Session, Switch};
 use crate::view::{Cursor, Spot};
 use ordrumbox_core::steps::MAX_BEATS;
-use ordrumbox_core::track::{DEFAULT_STEPS_PER_BEAT, MAX_TRACKS};
+use ordrumbox_core::track::DEFAULT_STEPS_PER_BEAT;
 use ordrumbox_core::{Note, Track};
 use ordrumbox_engine::kit::Kit;
 use ordrumbox_logic::Nudge;
@@ -312,13 +312,12 @@ impl Session {
         if self.pattern().is_none() {
             return;
         }
-        if !self.editor.has_track_room(self.pattern_index) {
-            self.message = format!("a pattern holds at most {MAX_TRACKS} tracks");
-            return;
-        }
-        if let Some(t) = self.editor.add_track(self.pattern_index, name, DEFAULT_STEPS_PER_BEAT) {
-            self.selection.put_cursor(Cursor { track: t, beat: 0, step: 0 });
-            self.edited();
+        match self.editor.add_track(self.pattern_index, name, DEFAULT_STEPS_PER_BEAT) {
+            Ok(t) => {
+                self.selection.put_cursor(Cursor { track: t, beat: 0, step: 0 });
+                self.edited();
+            }
+            Err(e) => self.message = e,
         }
     }
 
@@ -357,15 +356,18 @@ impl Session {
             Some(names) if !names.is_empty() => names.into_iter().map(str::to_owned).collect(),
             _ => DEFAULT_TRACK_NAMES.map(str::to_owned).to_vec(),
         };
-        let next = self.editor.library().patterns.len();
-        let name = format!("NewPat_{next}");
-        self.pattern_index = self.editor.batch(&format!("Add pattern \"{}\"", name), |editor| {
+        let name = self.editor.new_pattern_name();
+        let added = self.editor.batch(&format!("Add pattern \"{name}\""), |editor| {
             let p = editor.add_pattern(Some(&name));
             for track in &names {
-                editor.add_track(p, track, DEFAULT_STEPS_PER_BEAT);
+                editor.add_track(p, track, DEFAULT_STEPS_PER_BEAT)?;
             }
-            p
+            Ok::<_, String>(p)
         });
+        match added {
+            Ok(p) => self.pattern_index = p,
+            Err(e) => self.message = e,
+        }
         self.deselect();
         self.edited();
         self.chrome.beat_window.rewind();
@@ -409,14 +411,14 @@ impl Session {
         let p = self.pattern_index;
         match self.selection.clipboard.clone() {
             None => self.message = "clipboard is empty".into(),
-            Some(Clipboard::Track(_)) if !self.editor.has_track_room(p) => {
-                self.message = format!("a pattern holds at most {MAX_TRACKS} tracks");
-            }
             Some(Clipboard::Track(track)) => {
                 let after = self.focus_track().map_or_else(|| self.pattern().map_or(0, |p| p.tracks.len()), |t| t + 1);
-                if let Some(t) = self.editor.paste_track(p, after, &track) {
-                    self.selection.put_cursor(Cursor { track: t, beat: 0, step: 0 });
-                    self.edited();
+                match self.editor.paste_track(p, after, &track) {
+                    Ok(t) => {
+                        self.selection.put_cursor(Cursor { track: t, beat: 0, step: 0 });
+                        self.edited();
+                    }
+                    Err(e) => self.message = e,
                 }
             }
             Some(Clipboard::Step(_) | Clipboard::Block(_) | Clipboard::Roll(_)) if track_only => {

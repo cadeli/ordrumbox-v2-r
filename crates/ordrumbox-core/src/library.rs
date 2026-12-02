@@ -286,9 +286,9 @@ fn assign_pattern_ids(patterns: &mut [(usize, Pattern)], issues: &mut Vec<Issue>
     let repeated: Vec<bool> = patterns.iter().map(|(_, p)| !p.id.is_empty() && !taken.insert(p.id.clone())).collect();
     for ((i, pattern), repeated) in patterns.iter_mut().zip(repeated) {
         if pattern.id.is_empty() {
-            pattern.id = unique_id(&slugify(pattern.name.as_deref().unwrap_or_default()), &mut taken);
+            pattern.id = unique_id(&slugify(pattern.display_name()), Pattern::ID_FALLBACK, &mut taken);
         } else if repeated {
-            let id = unique_id(&pattern.id, &mut taken);
+            let id = unique_id(&pattern.id, Pattern::ID_FALLBACK, &mut taken);
             let message = format!("\"{}\" is the id of an earlier pattern: \"{id}\" used", pattern.id);
             issues.push(Issue::new(format!("patterns[{i}].id"), message));
             pattern.id = id;

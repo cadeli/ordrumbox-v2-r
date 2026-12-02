@@ -1,35 +1,36 @@
 //! Editing tracks: add, move, paste, settings, loop, sound, name.
 
-use super::{Editor, apply_updates, clean, pattern_name};
+use super::names::free_track_name_from;
+use super::{Editor, apply_updates, clean};
 use ordrumbox_core::Track;
 use ordrumbox_core::drum_taxonomy::{choke_group_from_track_name, mono_from_track_name};
 use ordrumbox_core::json::Value;
-use ordrumbox_core::track::{MAX_STEPS_PER_BEAT, MAX_TRACKS};
-use std::collections::HashSet;
+use ordrumbox_core::names::normalize_name;
+use ordrumbox_core::track::MAX_STEPS_PER_BEAT;
 
 impl Editor {
-    /// Whether pattern `p` can take one more track ([`MAX_TRACKS`]).
-    pub fn has_track_room(&self, p: usize) -> bool {
-        self.library.patterns.get(p).is_some_and(|pattern| pattern.tracks.len() < MAX_TRACKS)
-    }
-
-    /// Append a new track, a hi-hat in the hats' choke group; its index.
-    /// `None` when the pattern is full.
-    pub fn add_track(&mut self, p: usize, name: &str, steps_per_beat: i32) -> Option<usize> {
-        if !self.has_track_room(p) {
-            return None;
+    /// Append a new track named `name` (normalized; a name taken gets a
+    /// number: `KICK 2`), a hi-hat in the hats' choke group; its index.
+    /// Refused when the pattern is full or the name empty.
+    pub fn add_track(&mut self, p: usize, name: &str, steps_per_beat: i32) -> Result<usize, String> {
+        self.room_for_tracks(p, 1)?;
+        let name = normalize_name(name);
+        if name.is_empty() {
+            return Err("a track name cannot be empty".into());
         }
+        let name = free_track_name_from(&self.library.patterns[p].tracks, &name);
         let desc = format!("Add track {name}");
         self.edit(
             p,
             |_| desc,
             None,
             |pattern| {
-                let track = Track::new(name, pattern.beat_count, steps_per_beat);
-                pattern.tracks.push(Track { choke_group: choke_group_from_track_name(name), ..track });
+                let track = Track::new(&name, pattern.beat_count, steps_per_beat);
+                pattern.tracks.push(Track { choke_group: choke_group_from_track_name(&name), ..track });
                 pattern.tracks.len() - 1
             },
         )
+        .ok_or_else(|| "No such pattern".into())
     }
 
     pub fn remove_track(&mut self, p: usize, t: usize) -> bool {
@@ -61,18 +62,10 @@ impl Editor {
     }
 
     /// Insert a copy of `source` at `index` (clamped), named "`<name>` copy"
-    /// (then "copy 2"…); its index. `None` when the pattern is full.
-    pub fn paste_track(&mut self, p: usize, index: usize, source: &Track) -> Option<usize> {
-        if !self.has_track_room(p) {
-            return None;
-        }
-        let taken: HashSet<&str> = self.library.patterns.get(p)?.tracks.iter().map(|t| t.name.as_str()).collect();
-        let mut name = format!("{} copy", source.name);
-        let mut n = 2;
-        while taken.contains(name.as_str()) {
-            name = format!("{} copy {n}", source.name);
-            n += 1;
-        }
+    /// (then "copy 2"…); its index. Refused when the pattern is full.
+    pub fn paste_track(&mut self, p: usize, index: usize, source: &Track) -> Result<usize, String> {
+        self.room_for_tracks(p, 1)?;
+        let name = free_track_name_from(&self.library.patterns[p].tracks, &format!("{} copy", source.name));
         let desc = format!("Paste track {name}");
         self.edit(
             p,
@@ -84,6 +77,7 @@ impl Editor {
                 index
             },
         )
+        .ok_or_else(|| "No such pattern".into())
     }
 
     /// Set track settings by JSON key: only track settings,
@@ -216,7 +210,7 @@ impl Editor {
     pub fn clean_pattern(&mut self, p: usize) -> bool {
         self.edit(
             p,
-            |pattern| format!("Clean \"{}\"", pattern_name(pattern)),
+            |pattern| format!("Clean \"{}\"", pattern.display_name()),
             None,
             |pattern| pattern.tracks.iter_mut().for_each(clean),
         )
@@ -242,10 +236,16 @@ impl Editor {
     /// Rename track `t`; a track renamed to a bass becomes mono, one renamed
     /// to a hi-hat joins the hats' choke group unless it is in one. The tracks
     /// of the pattern that took it as their sidechain key follow its name, in
-    /// the same undo step.
-    pub fn change_track_name(&mut self, p: usize, t: usize, name: &str) -> bool {
-        let Some(pattern) = self.library().patterns.get(p) else { return false };
-        let Some(old) = pattern.tracks.get(t).map(|track| track.name.clone()) else { return false };
+    /// the same undo step. The name is normalized, and refused when empty
+    /// or another track's ([`Editor::free_track_name`]); whether it changed.
+    pub fn change_track_name(&mut self, p: usize, t: usize, name: &str) -> Result<bool, String> {
+        let name = self.free_track_name(p, name, Some(t))?;
+        let name = name.as_str();
+        let pattern = &self.library().patterns[p];
+        let old = pattern.tracks.get(t).map(|track| track.name.clone()).ok_or("No such track")?;
+        if old == name {
+            return Ok(false);
+        }
         let keyed: Vec<usize> = pattern
             .tracks
             .iter()
@@ -253,7 +253,7 @@ impl Editor {
             .filter(|(i, track)| *i != t && track.sidechain_source == old)
             .map(|(i, _)| i)
             .collect();
-        self.batch(&format!("Rename track → {name}"), |editor| {
+        Ok(self.batch(&format!("Rename track → {name}"), |editor| {
             let renamed = editor
                 .edit_track(
                     p,
@@ -271,6 +271,6 @@ impl Editor {
                 editor.edit_track(p, other, |_| String::new(), None, |track| track.sidechain_source = name.to_owned());
             }
             renamed
-        })
+        }))
     }
 }

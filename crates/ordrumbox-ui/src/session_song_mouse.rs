@@ -233,7 +233,7 @@ impl Session {
         }
         let pattern = self.editor.library().patterns.get(p)?;
         Some(SongGhost {
-            name: pattern.name.clone().unwrap_or_else(|| pattern.id.clone()),
+            name: pattern.display_name().to_owned(),
             row: rows.iter().position(|r| r.id == pattern.id).unwrap_or(rows.len()),
             measure,
             length_measures: measures_for_pattern(pattern.beat_count),

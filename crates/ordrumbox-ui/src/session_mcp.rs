@@ -6,11 +6,12 @@
 //! saved like any edit; its arguments are checked before anything changes.
 
 use ordrumbox_core::json::{Object, Value};
+use ordrumbox_core::names::same_name;
 use ordrumbox_engine::synth_model as model;
 use ordrumbox_engine::synth_preset::tags::Facet;
 use ordrumbox_logic::tools::{
-    Tools, count, find_pattern, find_song, list, object, optional_bool, optional_text, optional_whole, pattern_name,
-    pattern_summary, same_name, strings, text,
+    Tools, count, find_pattern, find_song, list, object, optional_bool, optional_text, optional_whole, pattern_summary,
+    strings, text,
 };
 
 use super::Session;
@@ -249,7 +250,7 @@ impl Session {
         let library = self.editor.library();
         let using = library.patterns.iter().flat_map(|p| {
             let playing = p.tracks.iter().filter(|t| t.use_synth && t.synth_preset.as_deref() == Some(key.as_str()));
-            playing.map(move |t| format!("{}/{}", pattern_name(p), t.name))
+            playing.map(move |t| format!("{}/{}", p.display_name(), t.name))
         });
         let using: Vec<String> = using.collect();
         if self.synth_editor.edits(&key) {
@@ -307,7 +308,7 @@ impl Session {
         let library = self.editor.library();
         let playing = match song {
             true => library.songs.get(self.editor.selected_song()).map(|s| s.name.clone()),
-            false => self.pattern().map(pattern_name),
+            false => self.pattern().map(|p| p.display_name().to_owned()),
         };
         self.message = format!("playing {}", playing.as_deref().unwrap_or_default());
         Ok(object([("playing", playing.map_or(Value::Null, Value::from))]))
@@ -351,7 +352,7 @@ impl Session {
                     .map(|(at, pattern)| (at.frame * pattern.beat_count() as u64 / at.frames.max(1)) as f64);
                 object([
                     ("playing", Value::Bool(true)),
-                    ("patternName", pattern.map_or(Value::Null, |p| Value::from(pattern_name(p)))),
+                    ("patternName", pattern.map_or(Value::Null, |p| Value::from(p.display_name()))),
                     ("loop", position.map_or(Value::Null, |at| Value::from(at.pass as f64))),
                     ("beat", beat.map_or(Value::Null, Value::from)),
                 ])

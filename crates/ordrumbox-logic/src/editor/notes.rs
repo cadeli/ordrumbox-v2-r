@@ -1,6 +1,6 @@
 //! Editing notes: add, delete, nudge, paste, zones.
 
-use super::{Editor, Nudge, Played, nudge_pitch, nudge_velocity, pattern_name};
+use super::{Editor, Nudge, Played, nudge_pitch, nudge_velocity};
 use crate::block::{Block, Pasted, StepAt, Zone};
 use crate::humanize::{self, Humanize};
 use crate::quantize::{self, Quantize, Scope};
@@ -23,7 +23,7 @@ impl Editor {
     /// index in the track.
     pub fn add_note_played(&mut self, p: usize, t: usize, beat: i32, beat_step: i32, played: Played) -> Option<usize> {
         let Played { pitch, velocity, shift_steps } = played;
-        let pattern = pattern_name(self.library.patterns.get(p)?).to_owned();
+        let pattern = self.library.patterns.get(p)?.display_name().to_owned();
         self.edit_track(
             p,
             t,
@@ -45,7 +45,7 @@ impl Editor {
 
     /// Delete the last note at `beat`/`beat_step` with that pitch.
     pub fn delete_note(&mut self, p: usize, t: usize, beat: i32, beat_step: i32, pitch: f64) -> bool {
-        let Some(pattern) = self.library.patterns.get(p).map(|p| pattern_name(p).to_owned()) else { return false };
+        let Some(pattern) = self.library.patterns.get(p).map(|p| p.display_name().to_owned()) else { return false };
         self.edit_track(
             p,
             t,
@@ -61,7 +61,7 @@ impl Editor {
 
     /// Delete every note at `beat`/`beat_step` (one undo step).
     pub fn delete_step(&mut self, p: usize, t: usize, beat: i32, beat_step: i32) -> bool {
-        let Some(pattern) = self.library.patterns.get(p).map(|p| pattern_name(p).to_owned()) else { return false };
+        let Some(pattern) = self.library.patterns.get(p).map(|p| p.display_name().to_owned()) else { return false };
         self.edit_track(
             p,
             t,
@@ -202,7 +202,7 @@ impl Editor {
 
     /// Replace the notes at a step by copies of `notes`.
     pub fn paste_step_notes(&mut self, p: usize, t: usize, beat: i32, beat_step: i32, notes: &[Note]) -> bool {
-        let Some(pattern) = self.library.patterns.get(p).map(|p| pattern_name(p).to_owned()) else { return false };
+        let Some(pattern) = self.library.patterns.get(p).map(|p| p.display_name().to_owned()) else { return false };
         self.edit_track(
             p,
             t,
@@ -279,6 +279,6 @@ impl Editor {
     /// Edit the notes of pattern `p` as one step, described as "`verb` notes
     /// in" the pattern; `None` when there is no such pattern.
     fn edit_notes<R>(&mut self, p: usize, verb: &str, edit: impl FnOnce(&mut Pattern) -> R) -> Option<R> {
-        self.edit(p, |pattern| format!("{verb} notes in \"{}\"", pattern_name(pattern)), None, edit)
+        self.edit(p, |pattern| format!("{verb} notes in \"{}\"", pattern.display_name()), None, edit)
     }
 }

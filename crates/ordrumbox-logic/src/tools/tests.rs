@@ -142,6 +142,10 @@ fn wrong_arguments_change_nothing() {
         ("createNewPattern", r#"{"patternName":" Jazz "}"#),
         ("createSong", r#"{"name":"song","clips":[{"patternName":"pop"}]}"#),
         ("addPatternToSong", r#"{"patternName":"rock"}"#),
+        ("addNotesToPattern", r#"{"patternName":"rock","notes":[{"trackName":" ","step":0}]}"#),
+        ("updateTrack", r#"{"patternName":"rock","trackName":" ","updates":{"mute":true}}"#),
+        ("renameTrack", r#"{"patternName":"rock","trackName":"KICK","newName":" "}"#),
+        ("renamePattern", r#"{"patternName":"jazz","newName":"ROCK"}"#),
     ];
     for (tool, args) in refused {
         assert!(call(&mut b, tool, args).is_err(), "{tool} {args}");

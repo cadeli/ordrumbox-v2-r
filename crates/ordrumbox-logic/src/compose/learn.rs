@@ -8,6 +8,7 @@
 //! measures teach nothing.
 
 use ordrumbox_core::drum_taxonomy::{InstrumentFamily, instrument_family};
+use ordrumbox_core::names::normalize_name;
 use ordrumbox_core::tags;
 use ordrumbox_core::track::{DEFAULT_STEPS_PER_BEAT, MAX_STEPS_PER_BEAT};
 use ordrumbox_core::{Pattern, Style, StylePart, Styles, Track};
@@ -79,7 +80,7 @@ fn stats(patterns: &[&Pattern], steps_per_beat: usize, beat_count: usize) -> Vec
         if measures == 0 {
             continue;
         }
-        let name = track.name.trim().to_uppercase();
+        let name = normalize_name(&track.name);
         let slot = match parts.iter().position(|(n, _)| *n == name) {
             Some(i) => i,
             None => {
