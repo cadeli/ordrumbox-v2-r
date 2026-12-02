@@ -20,24 +20,44 @@ pub struct Knob {
     pub controller: u8,
 }
 
+/// A track a knob can move: one of the first [`HOST_TRACKS`], which the
+/// live mix has. Built only through [`ControlTrack::new`], so a control
+/// never names a track the mix lacks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ControlTrack(usize);
+
+impl ControlTrack {
+    /// Track `index`, if the live mix has it.
+    #[must_use]
+    pub const fn new(index: usize) -> Option<Self> {
+        if index < HOST_TRACKS { Some(Self(index)) } else { None }
+    }
+
+    /// Its index among the pattern's tracks.
+    #[must_use]
+    pub const fn index(self) -> usize {
+        self.0
+    }
+}
+
 /// What a knob moves.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Control {
     /// The master volume, from silence (knob down) to the one set (knob up).
     Master,
     /// A track's volume, from silence to the one set.
-    Volume(usize),
+    Volume(ControlTrack),
     /// A track's pan, moved from the one set (the middle of the knob: none).
-    Pan(usize),
+    Pan(ControlTrack),
     /// A track's filter cutoff, moved up or down from the one set (the middle: none).
-    Cutoff(usize),
+    Cutoff(ControlTrack),
     /// A track muted from the middle of the knob up.
-    Mute(usize),
+    Mute(ControlTrack),
     /// A track's send to the shared echo, raised from the one set (knob
     /// down) to full (knob up): a knob to throw a sound into the echo.
-    EchoSend(usize),
+    EchoSend(ControlTrack),
     /// A track's send to the shared reverb, the same way.
-    ReverbSend(usize),
+    ReverbSend(ControlTrack),
     /// The echo's feedback, raised from the one set to the top.
     EchoFeedback,
 }
@@ -47,7 +67,7 @@ impl Control {
     /// first [`HOST_TRACKS`] have none), the master and the echo first.
     #[must_use]
     pub fn all(track_count: usize) -> Vec<Self> {
-        let tracks = (0..track_count.min(HOST_TRACKS)).flat_map(|t| {
+        let tracks = (0..track_count).map_while(ControlTrack::new).flat_map(|t| {
             [Self::Volume(t), Self::Pan(t), Self::Cutoff(t), Self::Mute(t), Self::EchoSend(t), Self::ReverbSend(t)]
         });
         [Self::Master, Self::EchoFeedback].into_iter().chain(tracks).collect()
@@ -78,12 +98,12 @@ impl Control {
             | Self::Cutoff(t)
             | Self::Mute(t)
             | Self::EchoSend(t)
-            | Self::ReverbSend(t) => Some(t),
+            | Self::ReverbSend(t) => Some(t.index()),
         }
     }
 
     fn from_parts(what: &str, track: Option<usize>) -> Option<Self> {
-        let track = track.filter(|&t| t < HOST_TRACKS);
+        let track = track.and_then(ControlTrack::new);
         match (what, track) {
             ("master", _) => Some(Self::Master),
             ("echoFeedback", _) => Some(Self::EchoFeedback),
@@ -166,15 +186,17 @@ impl ControlMap {
         let mix = &mut self.mix;
         match control {
             Control::Master => mix.gain = unit,
-            Control::Volume(t) => mix.tracks[t].gain = unit,
-            Control::Pan(t) => mix.tracks[t].pan = centered.clamp(-1.0, 1.0),
-            Control::Cutoff(t) => mix.tracks[t].cutoff_octaves = centered.clamp(-1.0, 1.0) * CUTOFF_OCTAVES,
+            Control::Volume(t) => mix.tracks[t.index()].gain = unit,
+            Control::Pan(t) => mix.tracks[t.index()].pan = centered.clamp(-1.0, 1.0),
+            Control::Cutoff(t) => {
+                mix.tracks[t.index()].cutoff_octaves = centered.clamp(-1.0, 1.0) * CUTOFF_OCTAVES;
+            }
             Control::Mute(t) => {
-                let bit = 1u64 << t;
+                let bit = 1u64 << t.index();
                 mix.muted = if value >= MIDDLE { mix.muted | bit } else { mix.muted & !bit };
             }
-            Control::EchoSend(t) => mix.tracks[t].echo_send = unit,
-            Control::ReverbSend(t) => mix.tracks[t].reverb_send = unit,
+            Control::EchoSend(t) => mix.tracks[t.index()].echo_send = unit,
+            Control::ReverbSend(t) => mix.tracks[t.index()].reverb_send = unit,
             Control::EchoFeedback => mix.echo_feedback = unit,
         }
     }
@@ -184,12 +206,14 @@ impl ControlMap {
         let none = ControlMap::default().mix;
         match control {
             Control::Master => self.mix.gain = none.gain,
-            Control::Volume(t) => self.mix.tracks[t].gain = none.tracks[t].gain,
-            Control::Pan(t) => self.mix.tracks[t].pan = none.tracks[t].pan,
-            Control::Cutoff(t) => self.mix.tracks[t].cutoff_octaves = none.tracks[t].cutoff_octaves,
-            Control::Mute(t) => self.mix.muted &= !(1u64 << t),
-            Control::EchoSend(t) => self.mix.tracks[t].echo_send = none.tracks[t].echo_send,
-            Control::ReverbSend(t) => self.mix.tracks[t].reverb_send = none.tracks[t].reverb_send,
+            Control::Volume(t) => self.mix.tracks[t.index()].gain = none.tracks[t.index()].gain,
+            Control::Pan(t) => self.mix.tracks[t.index()].pan = none.tracks[t.index()].pan,
+            Control::Cutoff(t) => {
+                self.mix.tracks[t.index()].cutoff_octaves = none.tracks[t.index()].cutoff_octaves;
+            }
+            Control::Mute(t) => self.mix.muted &= !(1u64 << t.index()),
+            Control::EchoSend(t) => self.mix.tracks[t.index()].echo_send = none.tracks[t.index()].echo_send,
+            Control::ReverbSend(t) => self.mix.tracks[t.index()].reverb_send = none.tracks[t.index()].reverb_send,
             Control::EchoFeedback => self.mix.echo_feedback = none.echo_feedback,
         }
     }
@@ -250,12 +274,16 @@ mod tests {
 
     const KNOB: Knob = Knob { channel: 0, controller: 21 };
 
+    fn track(index: usize) -> ControlTrack {
+        ControlTrack::new(index).unwrap()
+    }
+
     #[test]
     fn a_knob_moves_the_control_it_is_bound_to() {
         let mut map = ControlMap::new();
         assert_eq!(map.turn(KNOB, 100), None, "bound to nothing");
-        map.bind(KNOB, Control::Volume(2));
-        assert_eq!(map.turn(KNOB, 127), Some(Control::Volume(2)));
+        map.bind(KNOB, Control::Volume(track(2)));
+        assert_eq!(map.turn(KNOB, 127), Some(Control::Volume(track(2))));
         assert_eq!(map.mix().tracks[2].gain, 1.0);
         map.turn(KNOB, 0);
         assert_eq!(map.mix().tracks[2].gain, 0.0);
@@ -265,9 +293,9 @@ mod tests {
     #[test]
     fn pan_and_cutoff_are_centred_and_a_mute_flips_at_the_middle() {
         let mut map = ControlMap::new();
-        map.bind(Knob { controller: 1, ..KNOB }, Control::Pan(0));
-        map.bind(Knob { controller: 2, ..KNOB }, Control::Cutoff(0));
-        map.bind(Knob { controller: 3, ..KNOB }, Control::Mute(1));
+        map.bind(Knob { controller: 1, ..KNOB }, Control::Pan(track(0)));
+        map.bind(Knob { controller: 2, ..KNOB }, Control::Cutoff(track(0)));
+        map.bind(Knob { controller: 3, ..KNOB }, Control::Mute(track(1)));
         map.turn(Knob { controller: 1, ..KNOB }, 64);
         map.turn(Knob { controller: 2, ..KNOB }, 64);
         assert_eq!((map.mix().tracks[0].pan, map.mix().tracks[0].cutoff_octaves), (0.0, 0.0));
@@ -286,13 +314,13 @@ mod tests {
     #[test]
     fn binding_again_lets_go_of_what_either_side_had() {
         let mut map = ControlMap::new();
-        map.bind(KNOB, Control::Mute(0));
+        map.bind(KNOB, Control::Mute(track(0)));
         map.turn(KNOB, 127);
         assert_eq!(map.mix().muted, 1);
         // The same knob for another control: the mute is let go, and unmuted.
         map.bind(KNOB, Control::Master);
         assert_eq!(map.mix().muted, 0);
-        assert_eq!(map.knob_of(Control::Mute(0)), None);
+        assert_eq!(map.knob_of(Control::Mute(track(0))), None);
         // The same control for another knob.
         let other = Knob { controller: 22, ..KNOB };
         map.bind(other, Control::Master);
@@ -305,11 +333,11 @@ mod tests {
     #[test]
     fn the_bindings_survive_the_settings_file_and_a_bad_one_is_reported() {
         let mut map = ControlMap::new();
-        map.bind(KNOB, Control::Cutoff(3));
+        map.bind(KNOB, Control::Cutoff(track(3)));
         map.bind(Knob { channel: 9, controller: 7 }, Control::Master);
         let (back, issues) = ControlMap::from_json(&map.to_json());
         assert!(issues.is_empty(), "{issues:?}");
-        assert_eq!(back.knob_of(Control::Cutoff(3)), Some(KNOB));
+        assert_eq!(back.knob_of(Control::Cutoff(track(3))), Some(KNOB));
         assert_eq!(back.knob_of(Control::Master), Some(Knob { channel: 9, controller: 7 }));
         let bad = ordrumbox_core::json::parse(
             r#"[{"channel":16,"controller":1,"control":"master"},{"channel":0,"controller":1,"control":"volume"}]"#,
@@ -318,6 +346,16 @@ mod tests {
         let (none, issues) = ControlMap::from_json(&bad);
         assert_eq!(issues.len(), 2);
         assert_eq!(none.knob_of(Control::Master), None);
+    }
+
+    #[test]
+    fn a_track_past_the_live_mix_names_no_control() {
+        assert_eq!(ControlTrack::new(HOST_TRACKS - 1).map(ControlTrack::index), Some(HOST_TRACKS - 1));
+        assert_eq!(ControlTrack::new(HOST_TRACKS), None);
+        let past =
+            ordrumbox_core::json::parse(r#"[{"channel":0,"controller":1,"control":"mute","track":64}]"#).unwrap();
+        let (map, issues) = ControlMap::from_json(&past);
+        assert_eq!((map.knob_of(Control::Mute(track(0))), issues.len()), (None, 1));
     }
 
     #[test]
@@ -330,8 +368,8 @@ mod tests {
     #[test]
     fn a_send_knob_raises_the_send_and_the_feedback_knob_the_echo() {
         let mut map = ControlMap::new();
-        map.bind(Knob { controller: 1, ..KNOB }, Control::EchoSend(2));
-        map.bind(Knob { controller: 2, ..KNOB }, Control::ReverbSend(2));
+        map.bind(Knob { controller: 1, ..KNOB }, Control::EchoSend(track(2)));
+        map.bind(Knob { controller: 2, ..KNOB }, Control::ReverbSend(track(2)));
         map.bind(Knob { controller: 3, ..KNOB }, Control::EchoFeedback);
         map.turn(Knob { controller: 1, ..KNOB }, 127);
         map.turn(Knob { controller: 2, ..KNOB }, 0);
@@ -340,7 +378,7 @@ mod tests {
         assert_eq!((mix.tracks[2].echo_send, mix.tracks[2].reverb_send, mix.echo_feedback), (1.0, 0.0, 1.0));
         let (back, issues) = ControlMap::from_json(&map.to_json());
         assert!(issues.is_empty(), "{issues:?}");
-        for control in [Control::EchoSend(2), Control::ReverbSend(2), Control::EchoFeedback] {
+        for control in [Control::EchoSend(track(2)), Control::ReverbSend(track(2)), Control::EchoFeedback] {
             assert_eq!(back.knob_of(control), map.knob_of(control), "{control:?}");
         }
         map.unbind(Control::EchoFeedback);

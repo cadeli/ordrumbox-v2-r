@@ -4,7 +4,12 @@
 //! pattern per style (`tests/fixtures/compose_rust.txt`, written from this
 //! code: `DEVELOPMENT.md`, "Snapshots").
 
-#![allow(clippy::unwrap_used, clippy::expect_used, reason = "a test: a failed expectation fails the test")]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    reason = "a test: a failed expectation fails the test"
+)]
 
 use ordrumbox_core::drum_taxonomy::instrument_family;
 use ordrumbox_core::json;

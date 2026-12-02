@@ -4,7 +4,12 @@
 //! was loaded plays, is saved, and its save loads again, however large the
 //! number it holds (a track of a billion beats).
 
-#![allow(clippy::unwrap_used, clippy::expect_used, reason = "a test: a failed expectation fails the test")]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    reason = "a test: a failed expectation fails the test"
+)]
 
 use std::fs;
 use std::panic::catch_unwind;

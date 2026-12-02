@@ -25,6 +25,9 @@ pub const CURRENT: &str = env!("CARGO_PKG_VERSION");
 pub const BUILD: &str = concat!(env!("CARGO_PKG_VERSION"), env!("ORDRUMBOX_BUILD"));
 /// The latest release, as JSON (`tag_name`, `html_url`).
 const API_URL: &str = "https://api.github.com/repos/cadeli/ordrumbox-v2-r/releases/latest";
+/// Where every release page of this repository starts: a page given
+/// elsewhere (another site, a local file, another scheme) is not opened.
+const RELEASES_URL: &str = "https://github.com/cadeli/ordrumbox-v2-r/releases/";
 /// Seconds between two checks at start.
 const CHECK_INTERVAL_SECS: u64 = 24 * 60 * 60;
 /// Seconds `curl` may take in all.
@@ -130,7 +133,11 @@ fn release_from_json(text: &str) -> Result<Release, String> {
     let field = |key: &str| {
         value.get(key).and_then(Value::as_str).map(str::to_owned).ok_or_else(|| format!("answer has no {key}"))
     };
-    Ok(Release { version: field("tag_name")?, url: field("html_url")? })
+    let (version, url) = (field("tag_name")?, field("html_url")?);
+    if !url.starts_with(RELEASES_URL) {
+        return Err(format!("answer gives a page outside {RELEASES_URL}: {url}"));
+    }
+    Ok(Release { version, url })
 }
 
 /// GitHub's answer to the request.
@@ -298,10 +305,15 @@ mod tests {
 
     #[test]
     fn the_answer_gives_the_outcome() {
-        let answer =
-            |tag: &str| Ok(Answer::Release(format!(r#"{{"tag_name":"{tag}","html_url":"https://x/r","assets":[]}}"#)));
-        let newer = Release { version: "v999.0.0".into(), url: "https://x/r".into() };
+        let page = format!("{RELEASES_URL}tag/v999.0.0");
+        let release = |tag: &str, url: &str| format!(r#"{{"tag_name":"{tag}","html_url":"{url}","assets":[]}}"#);
+        let answer = |tag: &str| Ok(Answer::Release(release(tag, &page)));
+        let newer = Release { version: "v999.0.0".into(), url: page.clone() };
         assert_eq!(outcome(answer("v999.0.0")), Outcome::Newer(newer));
+        for elsewhere in ["file:///etc/passwd", "https://example.com/r", "https://github.com/someone/else/releases/"] {
+            let outside = outcome(Ok(Answer::Release(release("v999.0.0", elsewhere))));
+            assert!(matches!(outside, Outcome::Failed(ref e) if e.contains("outside")), "{elsewhere}: {outside:?}");
+        }
         assert_eq!(outcome(answer(&format!("v{CURRENT}"))), Outcome::UpToDate);
         assert_eq!(outcome(Ok(Answer::Release("{}".into()))), Outcome::Failed("answer has no tag_name".into()));
         assert_eq!(outcome(Ok(Answer::NotFound)), Outcome::NoRelease);

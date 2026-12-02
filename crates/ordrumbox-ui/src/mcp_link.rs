@@ -262,10 +262,15 @@ impl Link {
         let message = object([("name", Value::from(name)), ("arguments", arguments.clone())]);
         // A connection kept from an earlier call may lead to an app since
         // quit or restarted: the call never reached it, so it is made once
-        // more on a new connection.
+        // more on a new connection. A call the app may have taken (its
+        // answer late or garbled) is not: it would run twice.
         if let Some(connection) = &mut self.connection {
             match connection.exchange(&message) {
                 Ok(outcome) => return outcome,
+                Err(e) if may_have_run(&e) => {
+                    self.connection = None;
+                    return Err(format!("orDrumbox did not answer: {e}; the call may still be running"));
+                }
                 Err(_stale) => self.connection = None,
             }
         }
@@ -275,6 +280,13 @@ impl Link {
         self.connection = Some(connection);
         outcome
     }
+}
+
+/// Whether a call whose exchange failed with `error` may have been run by
+/// the app: its answer came too late or could not be read. A connection
+/// refused, reset or closed before any answer lost the call.
+fn may_have_run(error: &io::Error) -> bool {
+    matches!(error.kind(), io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut | io::ErrorKind::InvalidData)
 }
 
 /// `ordrumbox --mcp`: answer the client on the standard input and output
@@ -339,5 +351,38 @@ mod tests {
         let mut link = Link { endpoint, connection: None };
         let error = link.call("listPatterns", &Value::Null).unwrap_err();
         assert!(error.starts_with("orDrumbox is not running"), "{error}");
+    }
+
+    #[test]
+    fn a_call_the_app_may_have_taken_is_not_made_again() {
+        use std::sync::Arc;
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
+        // An app that answers the first call and garbles the answer of the next.
+        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let endpoint = std::env::temp_dir().join(format!("ordrumbox_mcp_twice_{}.json", std::process::id()));
+        std::fs::write(&endpoint, format!(r#"{{"port": {port}, "token": "t"}}"#)).unwrap();
+        let calls = Arc::new(AtomicUsize::new(0));
+        let taken = Arc::clone(&calls);
+        thread::spawn(move || {
+            for stream in listener.incoming() {
+                let mut writer = stream.unwrap();
+                let mut reader = BufReader::new(writer.try_clone().unwrap());
+                read_line(&mut reader).unwrap();
+                write_line(&mut writer, &outcome_json(Ok(Value::Null))).unwrap();
+                while read_line(&mut reader).unwrap().is_some() {
+                    let answer = if taken.fetch_add(1, Ordering::SeqCst) == 0 { "{\"result\":1}" } else { "garbled" };
+                    writeln!(writer, "{answer}").unwrap();
+                }
+            }
+        });
+        let mut link = Link { endpoint: endpoint.clone(), connection: None };
+        assert_eq!(link.call("play", &Value::Null), Ok(Value::from(1.0)));
+        let error = link.call("exportSongWav", &Value::Null).unwrap_err();
+        assert!(error.contains("may still be running"), "{error}");
+        thread::sleep(Duration::from_millis(50));
+        assert_eq!(calls.load(Ordering::SeqCst), 2, "the second call is not sent again");
+        std::fs::remove_file(&endpoint).unwrap();
     }
 }

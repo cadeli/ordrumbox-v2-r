@@ -269,7 +269,7 @@ Pas de bug trouvé dans ce lot. Le point le plus sérieux touche le chemin audio
 41. **`engine/src/controls.rs:101-108` : la clé de fichier dépend du libellé affiché.** Pour
     volume/pan/cutoff/mute, `Control::key()` (la clé dans `settings.json`) retombe sur `what()`, le
     libellé de la liste. Renommer ce libellé changerait le format du fichier. Il faut deux noms distincts.
-42. **`engine/src/controls.rs` : le type admet des valeurs invalides.** `Control::Volume(usize)` et les
+42. [corrigé, lot de correction 2] **`engine/src/controls.rs` : le type admet des valeurs invalides.** `Control::Volume(usize)` et les
     autres variantes sont publics. `ControlMap::bind(knob, Control::Volume(40))` panique sur
     `mix.tracks[t]`, et `Mute(64)` déborde `1u64 << t`. L'invariant `t < HOST_TRACKS` est tenu par les
     appelants (`Control::all`, `from_parts`), pas par le type.
@@ -324,7 +324,7 @@ Pas de bug trouvé dans ce lot. Le point le plus sérieux touche le chemin audio
 51. **Des champs sont `pub` par habitude** : `SampleBuffer` (`dsp/src/sample.rs`), `RollZone` et
     `RollBlock` (`logic/src/roll_block.rs`), `Section` (`ui/src/settings_section.rs`). Il manque aussi
     `#[must_use]` sur `SampleBuffer::{mono, frames, is_stereo}`.
-52. **`ui/src/master.rs:30` et `ui/src/returns.rs:39` : un `panic!` d'invariant n'est pas marqué.**
+52. [corrigé, lot de correction 2] **`ui/src/master.rs:30` et `ui/src/returns.rs:39` : un `panic!` d'invariant n'est pas marqué.**
     - Le `panic!` porte sur une clé inconnue, et il n'est pas marqué comme invariant.
     - La liste `KEYS` et le `match` de `field` sont tenus d'accord à la main. `returns.rs` a un test qui
       vérifie chaque clé, `master.rs` non.
@@ -708,7 +708,7 @@ instrument absent fait taire les autres, comme le dit `core/src/automation.rs:33
        MCP `openProject` (`session_mcp.rs:415`) non.
      - Les clips perdus vont dans `self.status`, la liste du démarrage, alors qu'il s'agit d'une action
        (« an action: `Session::message` »). Pour `openProject`, le client MCP n'en sait rien non plus.
-106. **`ui/src/mcp.rs:94-104` — un lot JSON-RPC reste sans réponse.**
+106. [corrigé, lot de correction 2] **`ui/src/mcp.rs:94-104` — un lot JSON-RPC reste sans réponse.**
      - Le serveur annonce `2025-03-26`, une version du protocole où le client peut envoyer un tableau de
        requêtes. `message.get("id")` sur un tableau rend `None` (`Value::get` ne lit que les objets) :
        le lot est pris pour une notification, rien ne répond, le client attend.
@@ -980,7 +980,7 @@ Sans constat : `controller/tests.rs`, `track_effects.rs`.
 
 ### Bugs
 
-144. **Le pont MCP peut faire exécuter deux fois le même appel.**
+144. [corrigé, lot de correction 2] **Le pont MCP peut faire exécuter deux fois le même appel.**
      - `Link::call` (`ui/src/mcp_link.rs:263-271`) renvoie l'appel sur une nouvelle connexion dès que `exchange`
        échoue, au motif que « the call never reached it ». C'est vrai pour une connexion morte, pas pour une
        réponse qui tarde : `exchange` échoue aussi quand la lecture dépasse `REPLY_TIMEOUT` (60 s, ligne 30,
@@ -1009,7 +1009,7 @@ Sans constat : `controller/tests.rs`, `track_effects.rs`.
 148. **L'export MIDI écrit toujours une mesure 4/4** (`logic/src/midi/export.rs:250`, `0x58` avec `0x04, 0x02`).
      Un motif de 3 ou 5 temps (`beat_count`, choisi par l'utilisateur) tombe à cheval sur les mesures du
      séquenceur qui ouvre le fichier. Le chiffrage doit venir de `pattern.beat_count`.
-149. **L'URL de la release, lue dans la réponse de GitHub, est ouverte sans contrôle.**
+149. [corrigé, lot de correction 2] **L'URL de la release, lue dans la réponse de GitHub, est ouverte sans contrôle.**
      `release_from_json` (`ui/src/update.rs:128-134`) prend `html_url` tel quel, et `open_download_page`
      (`session_update.rs:128`) le passe à `open_with_system` : `rundll32 url.dll,FileProtocolHandler`, `open`
      ou `xdg-open` ouvrent aussi un chemin local ou un autre schéma. Le risque est faible (HTTPS), mais une
@@ -1977,7 +1977,7 @@ Sans constat : `symbols.rs`, `build.rs`, `lib.rs`, `editors/mod.rs`, `panel/entr
 
 ### Bugs
 
-269. **Un nom de carte non ASCII fait paniquer l'éditeur de synthé.** `group_label` (`engine/src/synth_model.rs:270`)
+269. [corrigé, lot de correction 2] **Un nom de carte non ASCII fait paniquer l'éditeur de synthé.** `group_label` (`engine/src/synth_model.rs:270`)
      coupe `g[..3]` en octets : pour une clé dont le troisième octet tombe au milieu d'un caractère (`"ééé"`), le
      découpage panique. Or toute clé objet d'un preset devient une carte (`groups`, lignes 358-364 ; le test
      `the_sub_and_the_filter_env_amount_show_in_other_cards` le vérifie avec `"extra"`), et le preset vient tel quel d'un

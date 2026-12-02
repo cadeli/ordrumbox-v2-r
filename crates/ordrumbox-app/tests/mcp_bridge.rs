@@ -3,7 +3,12 @@
 //! input and output, and a session in this process listening as the
 //! window does, answering between its "frames".
 
-#![allow(clippy::unwrap_used, clippy::expect_used, reason = "a test: a failed expectation fails the test")]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    reason = "a test: a failed expectation fails the test"
+)]
 
 mod common;
 

@@ -7,7 +7,12 @@
 //! Nothing here is a snapshot: the demos and the kits change without
 //! the code changing.
 
-#![allow(clippy::unwrap_used, clippy::expect_used, reason = "a test: a failed expectation fails the test")]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    reason = "a test: a failed expectation fails the test"
+)]
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;

@@ -39,8 +39,9 @@ float_cmp = "allow"
 # AGENTS.md, "Errors": `expect` and `unwrap` only for invariants (allowed
 # where they are, with the reason; tests are free: clippy.toml); no report
 # on stderr, which the Windows build has no console for; no `let _ =` on a
-# value that must be used.
+# value that must be used; a `panic!` only for an invariant, marked as one.
 unwrap_used = "warn"
+panic = "warn"
 expect_used = "warn"
 print_stderr = "warn"
 let_underscore_must_use = "warn"

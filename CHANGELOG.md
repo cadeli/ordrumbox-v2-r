@@ -28,6 +28,10 @@
 - Two patterns of one id in a file get two ids (the second renamed, and said).
 - A damaged `demos` setting no longer brings back the demos you deleted.
 - A WAV export too long for the format (over 4 GiB) is refused with a message instead of written broken.
+- A synth preset with a non-ASCII section name no longer crashes the synth editor.
+- An MCP call whose answer is late (a long export) is no longer run a second time; the client is told it may
+  still be running. A batch of MCP requests (a JSON array) is answered instead of left waiting.
+- The update check opens only a release page of the orDrumbox repository.
 - Moving the user files aside (reset, restore) puts them back if it stops half way, or says where they are.
 
 ## 0.1.3

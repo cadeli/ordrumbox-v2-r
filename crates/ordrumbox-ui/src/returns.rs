@@ -24,6 +24,7 @@ pub const SECTION: Section<ReturnSettings> =
     Section { name: "returns", numbers: &KEYS, switches: &[], field, clamped: ReturnSettings::clamped };
 
 /// The field holding setting `key`, one of [`KEYS`].
+#[expect(clippy::panic, reason = "an invariant: `SECTION` asks only for its own keys, each tested")]
 fn field<'a>(returns: &'a mut ReturnSettings, key: &str) -> &'a mut f32 {
     match key {
         "echoBeats" => &mut returns.echo_beats,
@@ -47,12 +48,7 @@ mod tests {
 
     #[test]
     fn every_key_has_its_own_field_and_the_settings_round_trip() {
-        let mut settings = ReturnSettings::default();
-        for (i, key) in KEYS.iter().enumerate() {
-            settings = SECTION.set(settings, key, (ReturnSettings::MIN.echo_tone + 0.01 * i as f32).into());
-        }
-        let values: Vec<f64> = KEYS.iter().map(|key| SECTION.get(&settings, key)).collect();
-        assert!(values.windows(2).all(|w| w[0] != w[1]), "{values:?}");
+        SECTION.assert_every_key_has_its_own_field(ReturnSettings::default());
         let (read, issues) = SECTION.read_json(&json::parse(r#"{"echoFeedback":2,"echoBeats":1.5}"#).unwrap());
         assert_eq!((read.echo_feedback, read.echo_beats), (0.99, 1.5));
         assert_eq!(issues, ["returns.echoFeedback: 2 out of range, 0.99 used"]);

@@ -6,7 +6,12 @@
 //! answer before its next call, as a client does. The request does not ask
 //! for orDrumbox's automatic generation, so the client writes every note.
 
-#![allow(clippy::unwrap_used, clippy::expect_used, reason = "a test: a failed expectation fails the test")]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    reason = "a test: a failed expectation fails the test"
+)]
 
 mod common;
 

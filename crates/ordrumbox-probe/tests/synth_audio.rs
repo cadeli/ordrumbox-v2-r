@@ -3,7 +3,12 @@
 //! what the settings say they must be. No snapshot: a snapshot only says that
 //! nothing changed, these say the sound is right.
 
-#![allow(clippy::unwrap_used, clippy::expect_used, reason = "a test: a failed expectation fails the test")]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    reason = "a test: a failed expectation fails the test"
+)]
 
 use std::f64::consts::PI;
 use std::path::Path;

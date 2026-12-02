@@ -81,4 +81,17 @@ impl<T: Copy + Default> Section<T> {
         }
         Value::Object(object)
     }
+
+    /// Checks that each key reaches a field of its own: setting them one
+    /// after the other to different values, each reads back its own.
+    #[cfg(test)]
+    pub fn assert_every_key_has_its_own_field(&self, mut settings: T) {
+        let keys: Vec<&str> = self.numbers.iter().chain(self.switches).copied().collect();
+        for (i, key) in keys.iter().enumerate() {
+            settings = self.set(settings, key, 0.25 * (i + 1) as f64);
+        }
+        for (i, key) in keys.iter().enumerate() {
+            assert_eq!(self.get(&settings, key), 0.25 * (i + 1) as f64, "{}.{key}", self.name);
+        }
+    }
 }

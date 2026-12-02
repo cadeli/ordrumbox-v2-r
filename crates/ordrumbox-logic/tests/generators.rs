@@ -4,7 +4,12 @@
 //! loops and the ♫ buttons, checked against `generators_rust.txt`; the drum
 //! lines come from the styles (`tests/compose.rs`). Properties follow.
 
-#![allow(clippy::unwrap_used, clippy::expect_used, reason = "a test: a failed expectation fails the test")]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    reason = "a test: a failed expectation fails the test"
+)]
 
 use ordrumbox_core::drum_taxonomy::{InstrumentFamily, instrument_family};
 use ordrumbox_core::json::{self, Object, Value};

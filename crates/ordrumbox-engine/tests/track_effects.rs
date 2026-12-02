@@ -9,7 +9,12 @@
 //! the master only adds its make-up gain and its gentle filters, the same to
 //! every render; and a loud sine (TOM), for the saturation to bend.
 
-#![allow(clippy::unwrap_used, clippy::expect_used, reason = "a test: a failed expectation fails the test")]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    reason = "a test: a failed expectation fails the test"
+)]
 
 use std::sync::Arc;
 

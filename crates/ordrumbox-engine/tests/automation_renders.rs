@@ -10,7 +10,12 @@
 //! 1.5 s (SNARE), a noise of 1.5 s (HAT), and a loud sine for the
 //! saturation to bend (TOM).
 
-#![allow(clippy::unwrap_used, clippy::expect_used, reason = "a test: a failed expectation fails the test")]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    reason = "a test: a failed expectation fails the test"
+)]
 
 use std::sync::Arc;
 

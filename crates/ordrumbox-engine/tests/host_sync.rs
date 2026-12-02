@@ -2,7 +2,12 @@
 //! audio side driven block by block with a transport that starts, plays at its own tempo,
 //! jumps, changes tempo and stops.
 
-#![allow(clippy::unwrap_used, clippy::expect_used, reason = "a test: a failed expectation fails the test")]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    reason = "a test: a failed expectation fails the test"
+)]
 
 use std::sync::Arc;
 

@@ -1,7 +1,12 @@
 //! The demo library through the whole chain: a real kit sample (kick.wav,
 //! 24-bit mono 44.1 kHz), passes at 48 kHz, offline render.
 
-#![allow(clippy::unwrap_used, clippy::expect_used, reason = "a test: a failed expectation fails the test")]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    reason = "a test: a failed expectation fails the test"
+)]
 
 use std::path::Path;
 use std::sync::Arc;

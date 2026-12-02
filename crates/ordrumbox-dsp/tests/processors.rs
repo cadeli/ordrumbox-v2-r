@@ -1,7 +1,12 @@
 //! The processors (strip, master bus, synth voice) on the cases of
 //! `render_cases`, quantum by quantum, against Rust snapshots of their output.
 
-#![allow(clippy::unwrap_used, clippy::expect_used, reason = "a test: a failed expectation fails the test")]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    reason = "a test: a failed expectation fails the test"
+)]
 
 mod render_cases;
 

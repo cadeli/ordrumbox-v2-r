@@ -13,6 +13,7 @@ pub const SECTION: Section<MasterSettings> =
     Section { name: "master", numbers: &KEYS, switches: &["compBypass"], field, clamped: MasterSettings::clamped };
 
 /// The field holding setting `key`; `key` is one of [`KEYS`] or `compBypass`.
+#[expect(clippy::panic, reason = "an invariant: `SECTION` asks only for its own keys, each tested")]
 fn field<'a>(master: &'a mut MasterSettings, key: &str) -> &'a mut f32 {
     match key {
         "volume" => &mut master.master,
@@ -34,6 +35,11 @@ fn field<'a>(master: &'a mut MasterSettings, key: &str) -> &'a mut f32 {
 mod tests {
     use super::*;
     use ordrumbox_core::json::{self, Value};
+
+    #[test]
+    fn every_key_has_its_own_field() {
+        SECTION.assert_every_key_has_its_own_field(MasterSettings::default());
+    }
 
     #[test]
     fn settings_round_trip_over_the_defaults() {

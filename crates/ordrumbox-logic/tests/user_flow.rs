@@ -2,7 +2,12 @@
 //! its triggers, its track settings and their undo, its MIDI file; and a
 //! pattern exported to MIDI and imported back, which plays the same notes.
 
-#![allow(clippy::unwrap_used, clippy::expect_used, reason = "a test: a failed expectation fails the test")]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    reason = "a test: a failed expectation fails the test"
+)]
 
 use ordrumbox_core::json::Value;
 use ordrumbox_core::steps::{TICK, absolute_step, step_to_tick};

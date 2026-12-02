@@ -267,7 +267,10 @@ pub fn group_label(group: &str) -> String {
         "envelope" => "Envelope".into(),
         "modEnvelope" => "Mod Env".into(),
         "pitchEnv" => "Pitch Env".into(),
-        g if g.len() > 3 && g[..3].eq_ignore_ascii_case("vco") && g[3..].chars().all(|c| c.is_ascii_digit()) => {
+        g if g.get(..3).is_some_and(|vco| vco.eq_ignore_ascii_case("vco"))
+            && g.len() > 3
+            && g[3..].chars().all(|c| c.is_ascii_digit()) =>
+        {
             g.to_uppercase()
         }
         g => g.to_owned(),
@@ -547,6 +550,15 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn a_card_of_any_name_has_a_label() {
+        assert_eq!(group_label("vco12"), "VCO12");
+        assert_eq!(group_label("vcox"), "vcox");
+        // A key read from a file, whose third byte falls inside a character.
+        assert_eq!(group_label("ééé"), "ééé");
+        assert_eq!(group_label("vé"), "vé");
+    }
 
     #[test]
     fn implicit_enable_and_cards() {

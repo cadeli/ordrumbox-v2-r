@@ -8,7 +8,12 @@
 //! notes. The others (`drawn`) depend on chance; besides their seed-7 line,
 //! they are checked by properties.
 
-#![allow(clippy::unwrap_used, clippy::expect_used, reason = "a test: a failed expectation fails the test")]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    reason = "a test: a failed expectation fails the test"
+)]
 
 use std::fmt::Write as _;
 use std::fs;

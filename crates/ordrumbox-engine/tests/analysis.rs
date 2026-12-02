@@ -5,7 +5,12 @@
 //! snapshot `analysis_rust.txt`, which `write_the_snapshot` rewrites when the
 //! analysis changes on purpose.
 
-#![allow(clippy::unwrap_used, clippy::expect_used, reason = "a test: a failed expectation fails the test")]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    reason = "a test: a failed expectation fails the test"
+)]
 
 use std::f64::consts::{PI, TAU};
 use std::fs;

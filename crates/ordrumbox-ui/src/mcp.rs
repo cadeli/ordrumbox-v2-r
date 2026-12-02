@@ -53,7 +53,7 @@ asks for it, in words such as \"generate\", \"auto mode\" or \"random\": a reque
 groove or a song is not such a request.";
 
 /// A JSON-RPC answer to request `id`.
-fn reply(id: &Value, outcome: Result<Value, (ErrorCode, String)>) -> String {
+fn reply(id: &Value, outcome: Result<Value, (ErrorCode, String)>) -> Value {
     let mut message = Object::new();
     message.insert("jsonrpc", Value::from("2.0"));
     message.insert("id", id.clone());
@@ -63,7 +63,7 @@ fn reply(id: &Value, outcome: Result<Value, (ErrorCode, String)>) -> String {
             _ = message.insert("error", object([("code", Value::from(code.code())), ("message", Value::from(text))]));
         }
     }
-    Value::Object(message).to_json()
+    Value::Object(message)
 }
 
 /// The result of a tool call: what the tool returned, or why it failed, as text.
@@ -89,13 +89,32 @@ fn initialize(params: Option<&Value>) -> Value {
     ])
 }
 
-/// The answer to one message (`None` for a notification, which gets
-/// none); `call` runs a tool, by name, on its arguments.
+/// The answer to one line (`None` for a notification, which gets none):
+/// to one message, or to a batch of them (JSON-RPC 2.0), one answer for each
+/// request of it; `call` runs a tool, by name, on its arguments.
 pub fn answer(line: &str, call: &mut dyn FnMut(&str, &Value) -> Result<Value, String>) -> Option<String> {
     let message = match json::parse(line) {
         Ok(message) => message,
-        Err(e) => return Some(reply(&Value::Null, Err((ErrorCode::ParseError, format!("not JSON: {e}"))))),
+        Err(e) => return Some(reply(&Value::Null, Err((ErrorCode::ParseError, format!("not JSON: {e}")))).to_json()),
     };
+    let answer = match &message {
+        Value::Array(batch) if batch.is_empty() => {
+            Some(reply(&Value::Null, Err((ErrorCode::InvalidRequest, "an empty batch".into()))))
+        }
+        Value::Array(batch) => {
+            let answers: Vec<Value> = batch.iter().filter_map(|message| answer_message(message, call)).collect();
+            (!answers.is_empty()).then_some(Value::Array(answers))
+        }
+        message => answer_message(message, call),
+    };
+    answer.map(|answer| answer.to_json())
+}
+
+/// The answer to one message, as [`answer`].
+fn answer_message(message: &Value, call: &mut dyn FnMut(&str, &Value) -> Result<Value, String>) -> Option<Value> {
+    if message.as_object().is_none() {
+        return Some(reply(&Value::Null, Err((ErrorCode::InvalidRequest, "not an object".into()))));
+    }
     let method = message.get("method").and_then(Value::as_str);
     let Some(id) = message.get("id") else {
         // A notification (`notifications/initialized`, a cancellation) or a
@@ -192,5 +211,23 @@ mod tests {
             answer(r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#, &mut |_, _| Ok(Value::Null)),
             None
         );
+    }
+
+    #[test]
+    fn a_batch_gets_one_answer_per_request() {
+        let batch = r#"[{"jsonrpc":"2.0","id":1,"method":"ping"},
+            {"jsonrpc":"2.0","method":"notifications/initialized"},
+            {"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"echo","arguments":{"a":1}}}]"#;
+        let answers = run(&batch.replace('\n', ""));
+        let ids: Vec<Option<f64>> =
+            answers.as_array().unwrap().iter().map(|a| a.get("id").and_then(Value::as_f64)).collect();
+        assert_eq!(ids, [Some(1.0), Some(2.0)]);
+        let code = |v: &Value| v.get("error").unwrap().get("code").unwrap().as_f64();
+        let invalid = Some(f64::from(ErrorCode::InvalidRequest.code()));
+        assert_eq!(code(&run("[]")), invalid);
+        assert_eq!(code(&run("[1]").as_array().unwrap()[0]), invalid);
+        assert_eq!(code(&run("42")), invalid);
+        let notifications = r#"[{"jsonrpc":"2.0","method":"notifications/initialized"}]"#;
+        assert_eq!(answer(notifications, &mut |_, _| Ok(Value::Null)), None, "nothing to answer");
     }
 }

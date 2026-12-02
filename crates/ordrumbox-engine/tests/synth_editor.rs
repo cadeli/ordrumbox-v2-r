@@ -6,7 +6,12 @@
 //! several times. `write_the_snapshot` rewrites it when one of these changes
 //! on purpose.
 
-#![allow(clippy::unwrap_used, clippy::expect_used, reason = "a test: a failed expectation fails the test")]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    reason = "a test: a failed expectation fails the test"
+)]
 
 use std::fmt::Write as _;
 use std::fs;

@@ -6,7 +6,12 @@
 //!
 //! The renders are deterministic, so most comparisons are exact.
 
-#![allow(clippy::unwrap_used, clippy::expect_used, reason = "a test: a failed expectation fails the test")]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    reason = "a test: a failed expectation fails the test"
+)]
 
 use std::path::Path;
 use std::sync::Arc;

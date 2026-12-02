@@ -3,7 +3,12 @@
 //! and a preset that was read plays samples that are numbers, however large
 //! the number it holds.
 
-#![allow(clippy::unwrap_used, clippy::expect_used, reason = "a test: a failed expectation fails the test")]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    reason = "a test: a failed expectation fails the test"
+)]
 
 use std::panic::catch_unwind;
 use std::path::Path;

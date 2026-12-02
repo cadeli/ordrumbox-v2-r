@@ -5,7 +5,12 @@
 //! of them; `write_the_snapshots` rewrites them when a load or a save changes
 //! on purpose.
 
-#![allow(clippy::unwrap_used, clippy::expect_used, reason = "a test: a failed expectation fails the test")]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    reason = "a test: a failed expectation fails the test"
+)]
 
 use std::fs;
 use std::path::{Path, PathBuf};

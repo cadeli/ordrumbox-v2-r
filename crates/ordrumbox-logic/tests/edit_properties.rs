@@ -4,7 +4,12 @@
 //! as it was after it; undoing everything gives back the start, redoing
 //! everything the end. Compacting tracks keeps what plays.
 
-#![allow(clippy::unwrap_used, clippy::expect_used, reason = "a test: a failed expectation fails the test")]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    reason = "a test: a failed expectation fails the test"
+)]
 
 use std::collections::BTreeSet;
 

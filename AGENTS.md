@@ -72,7 +72,7 @@ assets/           data/*.json and kits/**.wav, read at runtime; fonts/, built in
 - Dependencies only point down the table. Nothing depends on `ordrumbox-app`.
 - Workspace lints (`Cargo.toml`): `unsafe_code = "forbid"`,
   `missing_debug_implementations = "warn"`, clippy `all` (`float_cmp`
-  allowed) and the four lints of "Errors"; CI turns every warning into an
+  allowed) and the five lints of "Errors"; CI turns every warning into an
   error (`-D warnings`), so `warn` there means "never merged".
 
 ## Kits and samples
@@ -161,10 +161,10 @@ assets/           data/*.json and kits/**.wav, read at runtime; fonts/, built in
 - A clamp or a fallback that changes what the user asked for (tempo range,
   track count, steps per beat) is visible: the UI shows the value used, or the
   input is refused with a message.
-- `expect`/`unwrap` only for invariants (a built-in constant that must parse,
-  covered by a test), never on files or user input.
-- Clippy checks these rules (`unwrap_used`, `expect_used`, `print_stderr`,
-  `let_underscore_must_use` in `Cargo.toml`). An invariant is marked where it
+- `expect`/`unwrap`/`panic!` only for invariants (a built-in constant that
+  must parse, covered by a test), never on files or user input.
+- Clippy checks these rules (`unwrap_used`, `expect_used`, `panic`,
+  `print_stderr`, `let_underscore_must_use` in `Cargo.toml`). An invariant is marked where it
   is, `#[expect(clippy::expect_used, reason = "…")]` on its function. Tests are
   exempt: `clippy.toml` for `#[test]` and `#[cfg(test)]` code, a
   `#![allow(…)]` at the top of each file in `tests/`.

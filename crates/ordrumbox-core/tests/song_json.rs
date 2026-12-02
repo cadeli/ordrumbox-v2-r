@@ -1,7 +1,12 @@
 //! The JSON layer on the library files: reading then writing gives the input
 //! back, and writing what was read from a write gives the same text.
 
-#![allow(clippy::unwrap_used, clippy::expect_used, reason = "a test: a failed expectation fails the test")]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    reason = "a test: a failed expectation fails the test"
+)]
 
 use std::fs;
 use std::path::{Path, PathBuf};

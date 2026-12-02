@@ -13,7 +13,7 @@ Doublons repérés dans la revue (un seul correctif) : **145 = 223** (répéter 
 | # | Lot | Priorité | Constats | Snapshots |
 |---|-----|----------|---------:|-----------|
 | 1 | Données perdues ou écrasées ✅ | P1 critique | 11 | non |
-| 2 | Plantages, robustesse MCP, sécurité | P1 critique | 6 | non |
+| 2 | Plantages, robustesse MCP, sécurité ✅ | P1 critique | 6 | non |
 | 3 | Son faux en lecture et à l'export | P1 critique | 14 | **oui, audio** |
 | 4 | MIDI : import, export, ports | P2 haute | 9 | oui (MIDI) |
 | 5 | Transport et morceau : UI ↔ moteur | P2 haute | 8 | possible |
@@ -61,7 +61,7 @@ L'utilisateur perd du travail ou un fichier, souvent sans message.
 Approche : commencer par `write_atomic` (169, 312), dont tout le reste dépend. Chaque correctif
 avec son test (dossier `scratch_dir`).
 
-### Lot 2 — Plantages, robustesse MCP, sécurité
+### Lot 2 — Plantages, robustesse MCP, sécurité ✅
 
 - **269** panique sur un nom de carte non ASCII dans l'éditeur de synthé (`g[..3]`).
 - **42** `Control::Volume(40)` / `Mute(64)` paniquent : l'invariant n'est pas tenu par le type.
