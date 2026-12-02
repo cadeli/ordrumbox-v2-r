@@ -75,8 +75,8 @@ In a partial scope (by commit or by crate):
 
 Leads, not findings. The inventory is split into parts, one Explore
 subagent per part, all started in the same message so they run in
-parallel. For the whole workspace, these parts (at `940a706`,
-`ordrumbox-ui` alone is about 46 000 lines, too much for one):
+parallel. For the whole workspace, these parts (`ordrumbox-ui` alone is
+too large for one):
 
 | Part | Files |
 |---|---|
