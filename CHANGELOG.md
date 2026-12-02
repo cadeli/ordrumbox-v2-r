@@ -19,6 +19,12 @@
   setup installs the app only.
 
 ### Fixed
+- The MIDI export of a pattern in auto mode holds its changing lines, as the WAV export does, and writes the
+  pattern's own measures (3/4 for 3 beats) instead of always 4/4.
+- The MIDI import keeps the notes on the first track of a multitrack file, and drum notes of a key no
+  instrument is known for (they get a track of their own) instead of dropping them unsaid.
+- Choosing another MIDI output, or quitting, no longer leaves notes held on the external instrument.
+- Without a sound output, the notes of a MIDI keyboard no longer pile up and all play at once when one starts.
 - A save that fails as the app quits, or closes on an error, is told (in `startup-error.txt` and, on Windows,
   a message box) instead of lost; the app now saves before closing on an error.
 - Saved files are flushed to the disk before they replace the old ones, and no `.tmp` file is left behind.

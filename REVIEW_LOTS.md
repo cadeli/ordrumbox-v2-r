@@ -15,7 +15,7 @@ Doublons repérés dans la revue (un seul correctif) : **145 = 223** (répéter 
 | 1 | Données perdues ou écrasées ✅ | P1 critique | 11 | non |
 | 2 | Plantages, robustesse MCP, sécurité ✅ | P1 critique | 6 | non |
 | 3 | Son faux en lecture et à l'export ✅ | P1 critique | 14 | **oui, audio** |
-| 4 | MIDI : import, export, ports | P2 haute | 9 | oui (MIDI) |
+| 4 | MIDI : import, export, ports ✅ | P2 haute | 9 | oui (MIDI) |
 | 5 | Transport et morceau : UI ↔ moteur | P2 haute | 8 | possible |
 | 6 | Une commande = une étape d'annulation | P2 haute | 6 | non |
 | 7 | Noms uniques et désignation par MCP | P2 haute | 11 | non |
@@ -93,7 +93,7 @@ par constat dans `DEVELOPMENT.md`, « Changes of behaviour ».
 
 ## P2 — Haute
 
-### Lot 4 — MIDI : import, export, ports
+### Lot 4 — MIDI : import, export, ports ✅
 
 - **147** l'export MIDI ignore le mode auto (le WAV le suit).
 - **148** l'export MIDI écrit toujours 4/4 ; le chiffrage doit venir de `beat_count`.

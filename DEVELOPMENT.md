@@ -254,6 +254,22 @@ Single sources in `core` (lot 12, `REVIEW_LOTS.md`); no snapshot changed:
 - The MCP answer of a clip (`addPatternToSong`, `repeatClip`) gives `patternName`, as the song's clips do.
 - The modals' help ends with "Esc: leave" (Preferences said "leave as it was", the controls "close").
 
+MIDI fixes of the review (lot 4, `REVIEW_LOTS.md`):
+
+- A pattern's MIDI export writes its time signature from its beats (`beat_count`): a measure of 3/4 for 3 beats,
+  5/4 for 5, 4/4 for a multiple of 4; it always wrote 4/4. This rewrote four lines of `midi_rust.txt`, by its
+  `--ignored` test: one byte of the signature event of `case-grid3` (3/4) and of `midi-solo` (2/4).
+- The MIDI export gives the tracks in auto mode their new lines loop after loop, as the WAV export does
+  (`midi::export` takes the same `before_pass` hook), and draws with the seed of the exports. No snapshot changed.
+- The MIDI import reads the notes and programs of track 0 of a format 1 file, the tempo track by custom only. No
+  snapshot changed.
+- The MIDI import gives a drum key no instrument is found for, beside keys that have one, the first catalog
+  instrument not used yet, at pitch 0, as it does a whole channel with no instrument; it dropped those notes
+  unsaid. No snapshot changed.
+- Closing the MIDI output (another port, the app leaving) sends the note-offs still waiting, then "All Notes Off"
+  on the 16 channels. Without a sound output running, the MIDI notes received are not queued for it: they no
+  longer play all at once when one starts, nor are reported as lost. No snapshot changed.
+
 A track's swing is a groove (`ordrumbox-core/src/groove.rs`): a table, repeated over the steps of each beat, of a delay
 in beats and a velocity for each step, scaled by `grooveAmount`; the swing is its table `[0, 1, 0…]`. The track keys
 `swingAmount` and `swingResolution` are read (the first as an alias of `grooveAmount`, the second as `Groove::swing`)

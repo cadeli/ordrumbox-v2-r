@@ -2,7 +2,7 @@
 //! own, in a folder made for them.
 
 use super::Session;
-use super::session_files::NOTHING_TO_RENDER;
+use super::session_files::{NOTHING_TO_RENDER, on_pattern};
 use super::session_types::PlayMode;
 use crate::store;
 use ordrumbox_core::Library;
@@ -58,9 +58,9 @@ impl Session {
                 }
                 offline::render_song_stems(library, index, setup)
             }
-            Mode::Pattern(p) => {
-                self.with_auto_loops(setup.seed, |hook| offline::render_pattern_stems(library, p, setup, Some(hook)))
-            }
+            Mode::Pattern(p) => self.with_auto_loops(setup.seed, |next_lines| {
+                offline::render_pattern_stems(library, p, setup, Some(&mut on_pattern(next_lines)))
+            }),
         };
         let stems = stems.ok_or("nothing to export (no playable clip)")?;
         let names = track_names(library, mode);

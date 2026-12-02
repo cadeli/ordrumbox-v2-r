@@ -227,18 +227,14 @@ fn text(data: &[u8]) -> String {
 }
 
 impl Midi {
-    /// The tracks that hold the music: all of them, but track 0 in a format 1
-    /// file (its tempo track).
-    fn music_tracks(&self) -> impl Iterator<Item = (usize, &Vec<Event>)> {
-        self.tracks.iter().enumerate().skip(usize::from(self.header.format == 1))
-    }
-
-    /// The note-ons with a velocity, of the music tracks, each with the
+    /// The note-ons with a velocity, of every track (track 0 of a format 1
+    /// file too: it is the tempo track by custom only, and some sequencers
+    /// write notes there), each with the
     /// duration its matching note-off gives (first in first out on its key:
     /// an off ends the note struck longest ago; no off, no duration).
     pub fn note_ons(&self) -> Vec<NoteOn> {
         let mut notes = Vec::new();
-        for (track, events) in self.music_tracks() {
+        for (track, events) in self.tracks.iter().enumerate() {
             // The note-ons of each key still waiting for their note-off.
             let mut open: Vec<Vec<(usize, i64)>> = vec![Vec::new(); 16 * 128];
             for event in events {
@@ -259,10 +255,10 @@ impl Midi {
     }
 
     /// The last program of each channel, in the order channels first got
-    /// one, read from the music tracks.
+    /// one, read from every track.
     pub fn program_changes(&self) -> Vec<(u8, Option<u8>)> {
         let mut programs: Vec<(u8, Option<u8>)> = Vec::new();
-        for (_, events) in self.music_tracks() {
+        for events in &self.tracks {
             for event in events {
                 let EventKind::Program { status: 0xc0, channel, program } = event.kind else { continue };
                 match programs.iter_mut().find(|(c, _)| *c == channel) {
@@ -321,6 +317,15 @@ mod tests {
         );
         let notes: Vec<_> = parse(&bytes).note_ons().iter().map(|n| (n.tick, n.note)).collect();
         assert_eq!(notes, [(0, 36), (96, 38)]);
+    }
+
+    #[test]
+    fn the_notes_and_programs_of_track_0_of_a_format_1_file_are_read() {
+        // Its first track holds the music: no tempo track before it.
+        let events = [0x00, 0xc1, 33, 0x00, 0x91, 40, 100, 0x00, 0xff, 0x2f, 0x00];
+        let midi = parse(&file(1, &events));
+        assert_eq!(midi.note_ons().iter().map(|n| n.note).collect::<Vec<_>>(), [40]);
+        assert_eq!(midi.program_changes(), [(1, Some(33))]);
     }
 
     #[test]

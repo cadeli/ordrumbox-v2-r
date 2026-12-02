@@ -33,7 +33,7 @@ fn under_a_host_midi_keys_play_the_tracks_and_the_notes_go_out() {
     assert_eq!(controller.keymaps.len(), 1, "posted again only when it changes");
 
     // Key 36 (Bass Drum 1) plays the KICK track, stopped or not.
-    audio.trigger(crate::DRUM_CHANNEL, 36, 1.0, 0);
+    audio.trigger(ordrumbox_core::midi_keys::DRUM_CHANNEL, 36, 1.0, 0);
     audio.render_synced(&mut l, &mut r, stopped);
     assert!(l.iter().any(|&s| s != 0.0));
 

@@ -4,6 +4,7 @@
 
 use super::Session;
 use super::session_confirm::Pending;
+use super::session_output::EXPORT_SEED;
 use super::session_overlay::Overlay;
 use super::session_types::PlayMode;
 use super::session_user_data;
@@ -20,6 +21,16 @@ use std::time::Instant;
 
 /// Why a WAV export is refused.
 pub(super) const NOTHING_TO_RENDER: &str = "nothing to render with (no samples loaded)";
+
+/// `next_lines` (see `Session::with_auto_loops`) as the hook of an offline
+/// render, on the pattern it plays.
+pub(super) fn on_pattern(next_lines: &mut dyn FnMut(&mut Pattern, u64)) -> impl FnMut(&mut Library, usize, u64) + '_ {
+    move |library, p, number| {
+        if let Some(pattern) = library.patterns.get_mut(p) {
+            next_lines(pattern, number);
+        }
+    }
+}
 
 /// Why the synth sounds cannot be exported.
 pub(super) const NO_SYNTHS: &str = "No synth sounds loaded";
@@ -79,6 +90,17 @@ impl Session {
     pub fn import_midi(&mut self, path: &Path) {
         if let Err(e) = self.import_midi_file(path) {
             self.message = e;
+        }
+    }
+
+    /// A file given on the command line ("open with"): a MIDI file is
+    /// imported, anything else is said, not ignored.
+    pub fn open_argument(&mut self, path: &Path) {
+        if path.extension().is_some_and(|e| midi::is_midi_extension(&e.to_string_lossy())) {
+            self.import_midi(path);
+        } else {
+            let extensions: Vec<String> = midi::EXTENSIONS.iter().map(|e| format!(".{e}")).collect();
+            self.say(&format!("{}: not a MIDI file ({}), not opened", path.display(), extensions.join(", ")));
         }
     }
 
@@ -192,7 +214,7 @@ impl Session {
             self.kits.import_folder(path).map(|(kit, message)| (kit, 0, message))
         } else {
             match ext.as_str() {
-                "mid" | "midi" => return self.import_midi(path),
+                ext if midi::is_midi_extension(ext) => return self.import_midi(path),
                 "odbox" => return self.import_project(path),
                 "json" => self.kits.load_mapping(path).map(|(kit, message)| (kit, 0, message)),
                 "wav" => match self.kit_editor.sample {
@@ -233,8 +255,8 @@ impl Session {
                 }
                 offline::render_song(library, index, setup)
             }
-            WavSource::Pattern { index, loop_count } => self.with_auto_loops(setup.seed, |hook| {
-                offline::render_pattern(library, index, loop_count, setup, Some(hook))
+            WavSource::Pattern { index, loop_count } => self.with_auto_loops(setup.seed, |next_lines| {
+                offline::render_pattern(library, index, loop_count, setup, Some(&mut on_pattern(next_lines)))
             }),
         };
         let (left, right) = rendered.ok_or("nothing to export (no playable clip)")?;
@@ -255,25 +277,41 @@ impl Session {
     }
 
     /// Run `render` with the hook that gives the tracks in auto mode their new
-    /// lines loop after loop, on the render's copy of the library.
-    pub(super) fn with_auto_loops<T>(&self, seed: u64, render: impl FnOnce(offline::BeforePass<'_>) -> T) -> T {
+    /// lines loop after loop, on the export's copy of the pattern, with the
+    /// number of the loop.
+    pub(super) fn with_auto_loops<T>(
+        &self,
+        seed: u64,
+        render: impl FnOnce(&mut dyn FnMut(&mut Pattern, u64)) -> T,
+    ) -> T {
         let (scales, mut rng) = (&self.generators.scales, Rng::new(seed));
         let styles = compose::learn(&self.generators.styles, &self.editor.library().patterns);
-        let mut loop_start = |library: &mut Library, p: usize, number: u64| {
-            if let Some(pattern) = library.patterns.get_mut(p).filter(|p| generate::plays_auto(p)) {
+        let mut next_lines = |pattern: &mut Pattern, number: u64| {
+            if generate::plays_auto(pattern) {
                 let mut rnd = || rng.next_f64();
                 generate::run_loop(&mut AutoGenerator::new(scales, &styles, &mut rnd), pattern, number);
             }
         };
-        render(&mut loop_start)
+        render(&mut next_lines)
     }
 
-    /// Pattern `p`, `loop_count` times, as a MIDI file at `path`; what was written.
+    /// Pattern `p`, `loop_count` times, as a MIDI file at `path`; what was
+    /// written. Its tracks in auto mode change loop after loop, as in a WAV export.
     pub(super) fn write_midi(&self, p: usize, loop_count: u32, path: &Path) -> Result<String, String> {
         let pattern = self.editor.library().patterns.get(p).ok_or("No pattern selected")?;
-        let mut rng = Rng::new(1);
+        let seed = self.render.as_ref().map_or(EXPORT_SEED, |setup| setup.seed);
         let bpm = self.editor.library().bpm;
-        let bytes = midi::export(pattern, bpm, loop_count, &self.roots, &mut rng, &self.generators.scales);
+        let bytes = self.with_auto_loops(seed, |next_lines| {
+            midi::export(
+                pattern,
+                bpm,
+                loop_count,
+                &self.roots,
+                &mut Rng::new(seed),
+                &self.generators.scales,
+                next_lines,
+            )
+        });
         store::write_atomic(path, &bytes).map_err(|e| format!("not exported: {}: {e}", path.display()))?;
         Ok(format!("exported {} ({} bytes)", path.display(), bytes.len()))
     }

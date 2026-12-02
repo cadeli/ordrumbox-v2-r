@@ -165,7 +165,7 @@ fn rust_snapshot() -> Vec<String> {
         lines.push(format!("import {name} {}", imported(name, bytes, &roots).to_json()));
     }
     for (pattern, bpm, loops) in export_cases(&exports) {
-        let bytes = midi::export(&pattern, bpm, loops, &roots, &mut Rng::new(1), &Scales::default());
+        let bytes = midi::export(&pattern, bpm, loops, &roots, &mut Rng::new(1), &Scales::default(), |_, _| {});
         lines.push(format!("export {} x{loops} {}", pattern.id, hex(&bytes)));
     }
     lines
@@ -197,7 +197,7 @@ fn the_notes_of_one_tick_are_written_offs_first_then_by_key() {
     let exports = exports();
     let roots = roots(&exports);
     for (pattern, bpm, _) in export_cases(&exports) {
-        let bytes = midi::export(&pattern, bpm, 3, &roots, &mut Rng::new(1), &Scales::default());
+        let bytes = midi::export(&pattern, bpm, 3, &roots, &mut Rng::new(1), &Scales::default(), |_, _| {});
         for events in smf::parse(&bytes).tracks {
             // (tick, on, key) of each note event, in file order.
             let notes: Vec<(u64, bool, u8)> = events
@@ -374,7 +374,7 @@ fn every_export_is_a_strict_file_of_the_notes_the_engine_plays() {
     let mut failures = Vec::new();
     for (pattern, bpm, loops) in &cases {
         let at = format!("{} × {loops}", pattern.id);
-        let bytes = midi::export(pattern, *bpm, *loops, &roots, &mut Rng::new(1), &Scales::default());
+        let bytes = midi::export(pattern, *bpm, *loops, &roots, &mut Rng::new(1), &Scales::default(), |_, _| {});
         let tracks = match strict_tracks(&bytes) {
             Ok(tracks) => tracks,
             Err(e) => {
@@ -444,7 +444,8 @@ fn every_export_is_a_strict_file_of_the_notes_the_engine_plays() {
 fn track_names_are_written_in_utf8_and_read_in_utf8_or_latin1() {
     let (library, _) =
         Library::parse(r#"{"patterns":[{"tracks":[{"name":"Caisse claire é ☃","notes":[{}]}]}]}"#).unwrap();
-    let bytes = midi::export(&library.patterns[0], library.bpm, 1, &[], &mut Rng::new(1), &Scales::default());
+    let bytes =
+        midi::export(&library.patterns[0], library.bpm, 1, &[], &mut Rng::new(1), &Scales::default(), |_, _| {});
     assert_eq!(smf::parse(&bytes).track_names[1].as_deref(), Some("Caisse claire é ☃"));
     // An older file's Latin-1 name: 0xe9 alone is not UTF-8.
     let mut latin1 = b"MThd\0\0\0\x06\0\0\0\x01\0\x60MTrk\0\0\0\x0b\0\xff\x03\x03\x63\x61\xe9\0\xff\x2f\0".to_vec();
@@ -550,7 +551,7 @@ fn an_imported_file_exported_and_imported_again_strikes_the_same_keys() {
                 continue;
             }
             let at = format!("{name}, pattern {p}");
-            let exported = midi::export(pattern, 120.0, 1, &roots, &mut Rng::new(1), &Scales::default());
+            let exported = midi::export(pattern, 120.0, 1, &roots, &mut Rng::new(1), &Scales::default(), |_, _| {});
             let again = midi::import(&name, &exported, &roots).unwrap_or_else(|e| panic!("{at}: {e}"));
             assert_eq!(again.patterns.len(), 1, "{at}: one pattern out, one pattern in");
             // The tracks may differ: several instruments share a key, and a

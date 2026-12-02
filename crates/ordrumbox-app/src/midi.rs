@@ -42,10 +42,14 @@ const RING: usize = 256;
 const FULL: u32 = 1 << 31;
 
 /// A single-producer, single-consumer queue of notes on: the MIDI thread
-/// writes, the audio callback reads. No lock, no allocation.
+/// writes, the audio callback reads. No lock, no allocation. Without a
+/// sound output to read it, it takes no note: nothing would play it, and the
+/// notes kept would all play at once when one starts.
 #[derive(Debug)]
 pub struct Ring {
     slots: [AtomicU32; RING],
+    /// The sound outputs running (more than one while one replaces another).
+    reader_count: AtomicUsize,
     /// Next slot to read (the consumer's).
     head: AtomicUsize,
     /// Next slot to write (the producer's).
@@ -58,14 +62,19 @@ impl Ring {
     const fn new() -> Self {
         Self {
             slots: [const { AtomicU32::new(0) }; RING],
+            reader_count: AtomicUsize::new(0),
             head: AtomicUsize::new(0),
             tail: AtomicUsize::new(0),
             lost: AtomicUsize::new(0),
         }
     }
 
-    /// Queue `note`; false when the ring is full and it is lost (counted).
+    /// Queue `note`; false when no sound output reads the ring, or when it
+    /// is full and the note is lost (counted).
     pub fn push(&self, note: NoteOn) -> bool {
+        if self.reader_count.load(Ordering::Acquire) == 0 {
+            return false;
+        }
         let tail = self.tail.load(Ordering::Relaxed);
         if tail.wrapping_sub(self.head.load(Ordering::Acquire)) >= RING {
             self.lost.fetch_add(1, Ordering::Relaxed);
@@ -92,6 +101,23 @@ impl Ring {
             key: ((word >> 8) & 127) as u8,
             velocity: (word & 127) as f32 / 127.0,
         })
+    }
+
+    /// A sound output starts reading the ring (UI thread, as it is built).
+    pub fn add_reader(&self) {
+        self.reader_count.fetch_add(1, Ordering::AcqRel);
+    }
+
+    /// A sound output stops reading the ring (as it is dropped).
+    pub fn remove_reader(&self) {
+        // Err when already 0: a removal without its addition, which changes nothing.
+        self.reader_count.try_update(Ordering::AcqRel, Ordering::Acquire, |count| count.checked_sub(1)).ok();
+    }
+
+    /// Forget the notes queued (audio callback, before its first block):
+    /// they were played while no output read them, or for another one.
+    pub fn clear(&self) {
+        while self.pop().is_some() {}
     }
 
     /// The notes lost to a full ring since the last call.
@@ -184,7 +210,8 @@ pub fn open(choice: &MidiPort, ui: Sender<Event>, waker: Waker) -> Result<Option
                     None => note_on(message).map(|note| match ordrumbox_engine::pattern_key(note.channel, note.key) {
                         Some(pattern) => Event::Pattern(pattern),
                         None => {
-                            // A note lost to a full ring is counted there, and told by `take_error`.
+                            // A note lost to a full ring is counted there, and told by
+                            // `take_error`; without a sound output, it is only recorded.
                             NOTES.push(note);
                             Event::Note(note)
                         }
@@ -226,8 +253,26 @@ mod tests {
     }
 
     #[test]
+    fn without_a_sound_output_the_ring_takes_no_note() {
+        let ring = Ring::new();
+        let note = NoteOn { channel: 9, key: 36, velocity: 1.0 };
+        assert!(!ring.push(note), "no output reads it");
+        assert_eq!((ring.pop(), ring.take_lost()), (None, 0), "neither kept nor counted as lost");
+        ring.add_reader();
+        assert!(ring.push(note));
+        ring.clear();
+        assert_eq!(ring.pop(), None, "a new output forgets what came before it");
+        ring.remove_reader();
+        ring.remove_reader();
+        assert!(!ring.push(note));
+        ring.add_reader();
+        assert!(ring.push(note), "a removal too many leaves the count at 0");
+    }
+
+    #[test]
     fn the_ring_gives_notes_back_in_order_and_refuses_past_its_size() {
         let ring = Ring::new();
+        ring.add_reader();
         assert_eq!(ring.pop(), None);
         for n in 0..RING {
             assert!(ring.push(NoteOn { channel: 9, key: (n % 128) as u8, velocity: 0.5 }));

@@ -8,6 +8,9 @@ pub const NOTE_NAMES: [&str; 12] = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "
 /// written and as a sample or a synth plays it at its own rate.
 pub const C3_KEY: f64 = 48.0;
 
+/// The General MIDI drum channel (channel 10, 9 from 0).
+pub const DRUM_CHANNEL: u8 = 9;
+
 /// Middle C (C4): the key the piano roll shows pitch 0 at.
 pub const MIDDLE_C: f64 = 60.0;
 /// Lowest key of the piano roll (C0).

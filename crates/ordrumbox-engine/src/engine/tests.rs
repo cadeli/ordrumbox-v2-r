@@ -1,6 +1,7 @@
 use super::*;
-use crate::midi::{ClockMessage, DRUM_CHANNEL, Target};
+use crate::midi::{ClockMessage, Target};
 use crate::pass::SynthStart;
+use ordrumbox_core::midi_keys::DRUM_CHANNEL;
 use ordrumbox_core::steps::TICK;
 use ordrumbox_dsp::{SampleBuffer, SynthPatch, VoiceStart};
 

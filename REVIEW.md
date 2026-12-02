@@ -1001,12 +1001,12 @@ Sans constat : `controller/tests.rs`, `track_effects.rs`.
        celle qui joue. Le `Controller` garde `Mode::Song(i)` : l'indice désigne désormais la chanson suivante,
        qui sera jouée aux passes suivantes. Les motifs ont `Controller::remove_pattern` pour ce cas
        (`controller.rs:263`), les chansons n'ont rien.
-147. **L'export MIDI ignore le mode auto ; l'export WAV le suit.**
+147. [corrigé, lot de correction 4] **L'export MIDI ignore le mode auto ; l'export WAV le suit.**
      - `write_wav` et les stems passent par `with_auto_loops` (`ui/src/session_files.rs:236`,
        `session_stems.rs:62`) : les pistes en mode auto changent de ligne à chaque boucle.
      - `write_midi` (lignes 271-278) appelle `midi::export` sans ce crochet : un motif en mode auto exporté sur
        8 boucles répète 8 fois la première. Les deux exports du même motif diffèrent.
-148. **L'export MIDI écrit toujours une mesure 4/4** (`logic/src/midi/export.rs:250`, `0x58` avec `0x04, 0x02`).
+148. [corrigé, lot de correction 4] **L'export MIDI écrit toujours une mesure 4/4** (`logic/src/midi/export.rs:250`, `0x58` avec `0x04, 0x02`).
      Un motif de 3 ou 5 temps (`beat_count`, choisi par l'utilisateur) tombe à cheval sur les mesures du
      séquenceur qui ouvre le fichier. Le chiffrage doit venir de `pattern.beat_count`.
 149. [corrigé, lot de correction 2] **L'URL de la release, lue dans la réponse de GitHub, est ouverte sans contrôle.**
@@ -1041,7 +1041,7 @@ Sans constat : `controller/tests.rs`, `track_effects.rs`.
      - `Prefs` garde `clock_in`/`clock_in_was` et `clock_out`/`clock_out_was` (lignes 81-85), ce que `Choice` fait
        déjà avec `at`/`was` : un petit type « interrupteur et valeur d'ouverture » éviterait les deux paires
        comparées à la main dans `apply_midi_preferences` (lignes 287, 290).
-154. **Le canal de batterie et la cible par défaut de l'export MIDI.**
+154. [corrigé, lot de correction 4] **Le canal de batterie et la cible par défaut de l'export MIDI.**
      - `DRUM_CHANNEL = 9` existe deux fois : `engine/src/midi.rs:22` (`pub`) et `logic/src/midi/export.rs:26`.
        La logique ne dépend pas de l'engine : la constante va dans `core` (suite du constat 138).
      - `export.rs` écrit deux fois la cible d'un nom inconnu (lignes 109 et 217). La seconde ne sert jamais :
@@ -1137,7 +1137,7 @@ Aucun fichier sans constat.
      promet « A gesture is one undo step ». `automate_from_mixer` (`ui/src/session_automation_live.rs:269`) crée
      le couloir par `add_automation_lane`, étape « Add … automation » à elle seule, puis le geste peint sous une
      autre clé (`write_level`, ligne 360). Le premier Ctrl+Z laisse un couloir vide.
-167. **L'import MIDI perd en silence les notes de batterie sans instrument.** Dans `drum_tracks`
+167. [corrigé, lot de correction 4] **L'import MIDI perd en silence les notes de batterie sans instrument.** Dans `drum_tracks`
      (`logic/src/midi/import.rs:83-92`), un groupe dont la touche n'a ni correspondance dans le catalogue ni nom
      GM est écarté par `filter_map`. Le message ne compte que les canaux entiers laissés de côté (`unplaced`).
      Les touches hors 35–81 (GM2, batteries non GM) disparaissent donc dès qu'une autre touche du canal a un
@@ -1159,7 +1159,7 @@ Aucun fichier sans constat.
 
 **Réutilisation**
 
-170. **`root_note` existe deux fois à l'identique** : `logic/src/midi/import.rs:49` et `midi/export.rs:71`, même
+170. [corrigé, lot de correction 4] **`root_note` existe deux fois à l'identique** : `logic/src/midi/import.rs:49` et `midi/export.rs:71`, même
      doc, même corps. S'y ajoutent dans `import.rs` le `*channel != 9` (ligne 131, constat 154 : `DRUM_CHANNEL`) et
      une 5e copie du calcul de `step_percent` (ligne 263, constat 3).
 171. **`store.rs` écrit six fois la même lecture.**
@@ -1331,7 +1331,7 @@ Sans constat : `session_menu_pick.rs`.
      - `set_bpm` (`tools.rs:388`) écrit « whole, 20 to 300 » au lieu de `MIN_BPM` et `MAX_BPM`.
      - `set_length` (`session_edit.rs:442-444`) documente « 1–64 » et écrit `ordrumbox_core::steps::MAX_BEATS` en
        chemin complet.
-193. **Les extensions MIDI sont en deux copies** : `Purpose::ImportMidi` (`ui/src/picker.rs:107`, `["mid", "midi"]`)
+193. [corrigé, lot de correction 4] **Les extensions MIDI sont en deux copies** : `Purpose::ImportMidi` (`ui/src/picker.rs:107`, `["mid", "midi"]`)
      et `open_arguments` (`app/src/main.rs:408`), qui réécrit le test et le message.
 194. **Des fonctions qui ne font que transmettre l'appel.** `shade_color()`, `panel_color()`, `border_color()`,
      `highlight_color()` (`ui/src/picker.rs:314-325`) et les onze fonctions de couleur de `ui/src/piano_roll.rs:47-77`
@@ -2302,11 +2302,11 @@ une boucle d'index, constats 315 et 318).
      alors que `import_kit_folder` (ligne 150) refuse ce cas ; `put_kit` (`engine/src/kit/edit.rs:196`) remplace le kit
      existant de ce nom, y compris un kit d'usine. Dans les deux imports, un `store_bytes` qui échoue au milieu
      (`?`, lignes 87 et 137) laisse les fichiers déjà copiés et leurs `buffers` sans kit qui les tienne.
-306. **Plausible : des notes restent tenues sur l'instrument externe quand la sortie MIDI se ferme.** `Output::drop`
+306. [corrigé, lot de correction 4] **Plausible : des notes restent tenues sur l'instrument externe quand la sortie MIDI se ferme.** `Output::drop`
      (`app/src/midi_out.rs:136-145`) arrête le fil, qui abandonne `waiting` (`run`, lignes 181-200) : les note off encore
      en attente (jusqu'à un bloc) ne partent pas, et rien n'envoie « All Notes Off ». Changer de port ou rouvrir les
      ports pendant la lecture (`open_midi`, `main.rs:66-82`) laisse des notes tenues ; de même quand `send` échoue.
-307. **Plausible : sans sortie audio, les notes MIDI reçues s'empilent puis partent d'un coup.** `NOTES`
+307. [corrigé, lot de correction 4] **Plausible : sans sortie audio, les notes MIDI reçues s'empilent puis partent d'un coup.** `NOTES`
      (`app/src/midi.rs:104`) n'est vidé que par le rappel audio (`audio.rs:114`). Sans périphérique (ou flux arrêté), les
      256 premières notes attendent et chacune des suivantes est « perdue », avec un message « MIDI in: N notes lost »
      à chaque passage de `midi_idle` (`main.rs:125-131`) ; quand un flux démarre ensuite, les 256 notes anciennes jouent
@@ -2414,7 +2414,7 @@ relâchées par `old_banks`, instantané unique de la position).
 
 ### Bugs
 
-320. **Les notes de la piste 0 d'un fichier MIDI de format 1 sont perdues sans un mot.** `music_tracks`
+320. [corrigé, lot de correction 4] **Les notes de la piste 0 d'un fichier MIDI de format 1 sont perdues sans un mot.** `music_tracks`
      (`logic/src/midi/smf.rs:229-231`) saute toujours la piste 0 en format 1, en la tenant pour la piste de tempo. C'est
      l'usage, pas la norme : des séquenceurs y mettent des notes. Elles ne sont comptées ni dans `Faults` ni dans le
      message d'`import_message` ; un fichier dont toutes les notes sont là est refusé par « No MIDI notes found in

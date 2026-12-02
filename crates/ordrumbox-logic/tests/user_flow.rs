@@ -87,8 +87,15 @@ fn track_settings_are_set_clamped_and_undone() {
     assert_eq!((tracks[2].sample_path.as_deref(), tracks[2].auto_assign), (Some("kits/chh.wav"), false));
     assert_eq!(tracks[3].name, "BASS2");
     // The muted track is left out of what plays (here, its MIDI file).
-    let bytes =
-        midi::export(&editor.library().patterns[p], editor.library().bpm, 1, &[], &mut Rng::new(1), &Scales::default());
+    let bytes = midi::export(
+        &editor.library().patterns[p],
+        editor.library().bpm,
+        1,
+        &[],
+        &mut Rng::new(1),
+        &Scales::default(),
+        |_, _| {},
+    );
     let file = smf::parse(&bytes);
     let names: Vec<Option<&str>> = file.track_names.iter().map(Option::as_deref).collect();
     assert_eq!(names[1..], [Some("SNARE"), Some("HIHAT"), Some("BASS2")]);
@@ -109,7 +116,9 @@ fn the_midi_file_of_a_beat_has_its_ticks_velocities_and_loops() {
     }
     editor.update_note(p, 0, 0, &[("velocity", Value::from(0.5))], None, false);
     let pattern = &editor.library().patterns[p];
-    let export = |loops| midi::export(pattern, editor.library().bpm, loops, &[], &mut Rng::new(1), &Scales::default());
+    let export = |loops| {
+        midi::export(pattern, editor.library().bpm, loops, &[], &mut Rng::new(1), &Scales::default(), |_, _| {})
+    };
 
     let bytes = export(1);
     let file = smf::parse(&bytes);
@@ -136,7 +145,7 @@ fn a_pattern_exported_to_midi_and_imported_back_plays_the_same_notes() {
     )
     .unwrap();
     let pattern = &library.patterns[0];
-    let bytes = midi::export(pattern, library.bpm, 1, &[], &mut Rng::new(1), &Scales::default());
+    let bytes = midi::export(pattern, library.bpm, 1, &[], &mut Rng::new(1), &Scales::default(), |_, _| {});
     let imported = midi::import("rt.mid", &bytes, &[]).expect("imports");
     let back = &imported.patterns[0];
     let expected = flat(pattern, 0);

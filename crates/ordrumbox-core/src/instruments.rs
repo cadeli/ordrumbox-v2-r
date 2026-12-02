@@ -160,7 +160,10 @@ impl Catalog {
                         .unwrap_or_default()
                         .iter()
                         .map(|m| MidiMapping {
-                            channel: m.get("channel").and_then(Value::as_f64).map_or(9, |c| c as i64),
+                            channel: m
+                                .get("channel")
+                                .and_then(Value::as_f64)
+                                .map_or(i64::from(crate::midi_keys::DRUM_CHANNEL), |c| c as i64),
                             name: str_of(m, "name").unwrap_or_default(),
                             key: m.get("key").and_then(Value::as_f64).map(|k| k as i64),
                             program: m.get("program").and_then(Value::as_f64).map(|p| p as i64),

@@ -10,20 +10,27 @@
 //! scales the velocity, the pitch LFO adds semitones; notes last their length
 //! (a step of their track by default), or
 //! end where their key is struck again on their track, so that no key is
-//! struck while it sounds. The tempo track carries a signature, a text event.
+//! struck while it sounds. The tempo track carries the time signature (a
+//! pattern of 3 or 5 beats is a measure of 3/4 or 5/4; of a multiple of 4,
+//! measures of 4/4) and a text event that says which program wrote it.
+//!
+//! A pattern whose tracks play in auto mode gets its new lines loop after
+//! loop, as when it plays or is exported as WAV: the caller's `before_pass`.
 
 use ordrumbox_core::instruments::catalog;
 use ordrumbox_core::pattern_engine::{Hit, expand_hits};
 use ordrumbox_core::steps::TICK;
 use ordrumbox_core::{Pattern, Rng, Scales, Track, lfo};
 
+use ordrumbox_core::midi_keys::{C3_KEY, DRUM_CHANNEL};
+use ordrumbox_core::song::BEATS_PER_MEASURE;
+
+use super::root_note;
 use super::smf::encode_vlq;
-use ordrumbox_core::midi_keys::C3_KEY;
 
 /// Ticks per quarter note.
 pub const PPQN: u32 = 96;
 const MIDI_RATIO: f64 = PPQN as f64 / TICK as f64;
-const DRUM_CHANNEL: u8 = 9;
 /// The channels left to melodic instruments: all 16 but the drums'.
 const MELODIC_CHANNELS: [u8; 15] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15];
 /// Bass Drum 1.
@@ -67,19 +74,13 @@ struct Target {
     program: Option<i64>,
 }
 
-/// Root note of the first sample whose key the track name contains.
-fn root_note(roots: &[(String, f64)], name: &str) -> Option<f64> {
-    let upper = name.trim().to_uppercase();
-    roots.iter().find(|(key, _)| upper.contains(&key.to_uppercase())).map(|(_, root)| *root)
-}
-
 /// The channel of the `index`th melodic instrument (0-based): the melodic
 /// channels in order, then again from the first.
 fn melodic_channel(index: usize) -> u8 {
     MELODIC_CHANNELS[index % MELODIC_CHANNELS.len()]
 }
 
-/// Each name once, in the order the names first come.
+/// Each name once, in the order the names first come, with where it plays.
 fn assign(names: &[&str], roots: &[(String, f64)]) -> Vec<(String, Target)> {
     let c = catalog();
     let mut targets: Vec<(String, Target)> = Vec::new();
@@ -192,10 +193,19 @@ fn note_event(hit: &Hit, track: &Track, target: &Target, tick: u32, midi_tick: f
     })
 }
 
-/// `MidiExporter.export`: pattern `pattern` played `loops` times at `bpm`
-/// (the library's tempo). `roots`
-/// are the samples' root notes (key, MIDI note); `rng` and `scales` feed
-/// the pattern engine as when it plays.
+/// The numerator of the time signature of a pattern of `beat_count` beats
+/// (quarter notes): 4 for a multiple of 4, else the pattern is one measure.
+fn signature_beats(beat_count: i32) -> u8 {
+    let beats = u32::try_from(beat_count.max(1)).unwrap_or(1);
+    let measure = if beats % BEATS_PER_MEASURE == 0 { BEATS_PER_MEASURE } else { beats };
+    u8::try_from(measure).unwrap_or(u8::MAX)
+}
+
+/// Pattern `pattern` played `loops` times at `bpm` (the library's tempo).
+/// `roots` are the samples' root notes (key, MIDI note); `rng` and `scales`
+/// feed the pattern engine as when it plays. `before_pass` is called on the
+/// export's own copy of the pattern before each loop, with its number from
+/// 0: where the tracks in auto mode get their new lines.
 pub fn export(
     pattern: &Pattern,
     bpm: f64,
@@ -203,29 +213,24 @@ pub fn export(
     roots: &[(String, f64)],
     rng: &mut Rng,
     scales: &Scales,
+    mut before_pass: impl FnMut(&mut Pattern, u64),
 ) -> Vec<u8> {
     let pattern_ticks = f64::from(TICK) * f64::from(pattern.beat_count);
     let any_solo = pattern.tracks.iter().any(|t| t.solo);
     let plays = |t: &ordrumbox_core::Track| if any_solo { t.solo } else { !t.mute };
     let names: Vec<&str> = pattern.tracks.iter().filter(|t| plays(t)).map(|t| t.name.as_str()).collect();
-    let targets = assign(&names, roots);
-    // One entry per name, in the order the names first come.
-    let mut tracks: Vec<(String, Target, Vec<NoteEvent>)> = Vec::new();
-    for name in &names {
-        if !tracks.iter().any(|(n, _, _)| n == name) {
-            let target = targets.iter().find(|(n, _)| n == name).map(|(_, t)| *t);
-            let target = target.unwrap_or(Target { note: DEFAULT_NOTE, channel: DRUM_CHANNEL, program: None });
-            tracks.push(((*name).to_owned(), target, Vec::new()));
-        }
-    }
+    let mut tracks: Vec<(String, Target, Vec<NoteEvent>)> =
+        assign(&names, roots).into_iter().map(|(name, target)| (name, target, Vec::new())).collect();
 
+    let mut played = pattern.clone();
     for pass in 0..loops {
-        let flat = expand_hits(pattern, pass, rng, scales);
+        before_pass(&mut played, u64::from(pass));
+        let flat = expand_hits(&played, pass, rng, scales);
         let offset = f64::from(pass) * pattern_ticks * MIDI_RATIO;
         for (&tick, notes) in &flat {
             let midi_tick = f64::from(tick) * MIDI_RATIO + offset;
             for note in notes {
-                let track = &pattern.tracks[note.track];
+                let track = &played.tracks[note.track];
                 let Some((_, target, events)) = tracks.iter_mut().find(|(n, _, _)| *n == track.name) else {
                     continue;
                 };
@@ -247,7 +252,8 @@ pub fn export(
     let mut bytes = chunk(b"MThd", &header);
     // Microseconds per beat, on the 24 bits of the tempo event (NaN is 0).
     let us = (60_000_000.0 / bpm).round().clamp(0.0, MAX_TEMPO_US) as u32;
-    let mut tempo = meta(0, 0x58, &[0x04, 0x02, 0x18, 0x08]);
+    // The signature: beats a measure, a quarter note a beat, 24 clocks a beat, 8 32nds a quarter.
+    let mut tempo = meta(0, 0x58, &[signature_beats(pattern.beat_count), 0x02, 0x18, 0x08]);
     tempo.extend(meta(0, 0x51, &[(us >> 16) as u8, (us >> 8) as u8, us as u8]));
     tempo.extend(meta(0, 0x03, b"orDrumbox Pattern"));
     tempo.extend(meta(0, 0x01, SIGNATURE.as_bytes()));
@@ -303,7 +309,7 @@ mod tests {
             .find(|id| c.by_name(id).is_some_and(|i| !i.drum && !i.midi.is_empty()))
             .unwrap();
         let pattern = pattern(name, &[1.0, 2.5]);
-        let bytes = export(&pattern, 120.0, 1, &[], &mut Rng::new(1), &Scales::default());
+        let bytes = export(&pattern, 120.0, 1, &[], &mut Rng::new(1), &Scales::default(), |_, _| {});
         // 2.5 steps at 4 a beat are 2.5 * 24 = 60 ticks.
         let events = note_events(&bytes);
         let ons: Vec<i64> = events.iter().filter(|(.., on)| *on).map(|(t, ..)| *t).collect();
@@ -336,5 +342,41 @@ mod tests {
         let targets = assign(&names, &[]);
         let channels: Vec<u8> = targets.iter().map(|(_, t)| t.channel).collect();
         assert_eq!(channels, [0, 1]);
+    }
+
+    /// The data of the time signature event of `bytes`.
+    fn signature(bytes: &[u8]) -> Vec<u8> {
+        let midi = crate::midi::smf::parse(bytes);
+        midi.tracks[0]
+            .iter()
+            .find_map(|e| match &e.kind {
+                crate::midi::smf::EventKind::Meta { meta_type: Some(0x58), data } => Some(data.clone()),
+                _ => None,
+            })
+            .unwrap()
+    }
+
+    #[test]
+    fn the_time_signature_follows_the_beats_of_the_pattern() {
+        for (beat_count, numerator) in [(3, 3), (4, 4), (5, 5), (7, 7), (8, 4), (16, 4)] {
+            let pattern = Pattern { beat_count, ..pattern("KICK", &[1.0]) };
+            let bytes = export(&pattern, 120.0, 1, &[], &mut Rng::new(1), &Scales::default(), |_, _| {});
+            assert_eq!(signature(&bytes), [numerator, 2, 24, 8], "{beat_count} beats");
+        }
+    }
+
+    #[test]
+    fn each_loop_plays_the_pattern_as_before_pass_leaves_it() {
+        // The hook moves the note one step further each loop, as auto mode changes a line.
+        let mut numbers = Vec::new();
+        let bytes =
+            export(&pattern("KICK", &[1.0]), 120.0, 3, &[], &mut Rng::new(1), &Scales::default(), |p, number| {
+                numbers.push(number);
+                p.tracks[0].notes[0].step = i32::try_from(number).unwrap();
+            });
+        assert_eq!(numbers, [0, 1, 2]);
+        let ons: Vec<i64> = note_events(&bytes).iter().filter(|(.., on)| *on).map(|(t, ..)| *t).collect();
+        // A loop is 2 beats (192 ticks), a step 24 ticks.
+        assert_eq!(ons, [0, 192 + 24, 384 + 48]);
     }
 }

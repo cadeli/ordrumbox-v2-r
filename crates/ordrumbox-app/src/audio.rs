@@ -23,6 +23,13 @@ struct Output {
     error: Arc<Mutex<Option<String>>>,
 }
 
+impl Drop for Output {
+    /// Its stream reads the MIDI notes no more.
+    fn drop(&mut self) {
+        crate::midi::NOTES.remove_reader();
+    }
+}
+
 impl AudioOutput for Output {
     fn device(&self) -> &str {
         &self.device
@@ -89,6 +96,8 @@ pub fn start(bank: Arc<SampleBank>, scales: Scales, synths: SynthPresets) -> Sta
     }
     .map_err(|e| format!("{name}: {e}"))?;
     stream.play().map_err(|e| format!("{name}: {e}"))?;
+    // Removed when the output is dropped: the stream reads the MIDI notes from now on.
+    crate::midi::NOTES.add_reader();
     Ok((Box::new(Output { _stream: stream, device: name, sample_rate: config.sample_rate, error }), controller))
 }
 
@@ -108,9 +117,15 @@ where
     // Allocated here, before the stream starts: the callback never allocates.
     let mut left = vec![0.0f32; SCRATCH_FRAMES];
     let mut right = vec![0.0f32; SCRATCH_FRAMES];
+    let mut is_first_block = true;
     device.build_output_stream(
         *config,
         move |data: &mut [T], _| {
+            if is_first_block {
+                // Notes played before this stream started are not for it.
+                crate::midi::NOTES.clear();
+                is_first_block = false;
+            }
             // The notes played on the MIDI keyboard since the last callback.
             while let Some(note) = crate::midi::NOTES.pop() {
                 audio.trigger(note.channel, note.key, note.velocity, 0);

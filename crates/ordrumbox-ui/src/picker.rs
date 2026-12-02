@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 use crate::canvas::{Canvas, Rgb, text_width};
 use crate::panel::{Rect, next_matching, row_at};
 use crate::theme;
+use ordrumbox_logic::midi;
 
 /// What the picked file is for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -104,7 +105,7 @@ impl Purpose {
     /// File extensions shown (lowercase); none for a folder.
     pub(crate) fn extensions(self) -> &'static [&'static str] {
         match self {
-            Self::ImportMidi => &["mid", "midi"],
+            Self::ImportMidi => &midi::EXTENSIONS,
             Self::AddSample | Self::ReplaceSample | Self::ReplaceTrackSample => &["wav"],
             Self::LoadMapping => &["json"],
             Self::ImportFolder | Self::RestoreUserData | Self::UserFolder | Self::Export(_) => &[],

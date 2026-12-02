@@ -74,7 +74,11 @@ impl App {
         // Following the clock needs the clock's input: not before the input is open.
         midi_sync::set_following(false);
         self.midi = None;
-        self.midi_out = None;
+        if let Some(output) = self.midi_out.take()
+            && let Err(e) = output.close()
+        {
+            self.ui.session.say(&e);
+        }
         let opened = ordrumbox_ui::chosen_midi_input()
             .and_then(|choice| midi::open(&choice, self.events_sender.clone(), self.waker.clone()));
         match opened {
@@ -409,17 +413,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     open_window().map_err(|e| ordrumbox_ui::report_startup_error(&e.to_string()).into())
 }
 
-/// The MIDI files given on the command line ("open with"), imported;
-/// anything else is said, not ignored.
+/// The files given on the command line ("open with").
 fn open_arguments(session: &mut Session) {
     for arg in std::env::args_os().skip(1) {
-        let path = std::path::PathBuf::from(arg);
-        let is_midi = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("mid") || e.eq_ignore_ascii_case("midi"));
-        if is_midi {
-            session.import_midi(&path);
-        } else {
-            session.say(&format!("{}: not a MIDI file (.mid, .midi), not opened", path.display()));
-        }
+        session.open_argument(std::path::Path::new(&arg));
     }
 }
 

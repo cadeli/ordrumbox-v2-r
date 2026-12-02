@@ -8,10 +8,12 @@
 //! 3. otherwise the melodic instrument the track name names;
 //! 4. otherwise the first catalog instrument not used yet.
 //!
+//! A key of a drum channel that resolves to no instrument, beside keys that
+//! do, gets the first catalog instrument not used yet too, at pitch 0.
 //! An instrument that already has a track gets another one, numbered
-//! (`KICK 2`, `BASS 2`): no note is dropped for sharing an instrument. A
-//! channel left with no instrument at all is left out, and the message says
-//! so, as it says when notes fall past the 16th pattern. A note lasts until
+//! (`KICK 2`, `BASS 2`): no note is dropped for sharing an instrument. Notes
+//! left with no instrument at all (the catalog used up) are left out, and the
+//! message says so, as it says when notes fall past the 16th pattern. A note lasts until
 //! the note-off its file pairs it with (2 decimals of a step); a note with
 //! no note-off plays one step. A channel with no program change plays
 //! program 0, as General MIDI has it. The message counts the events the
@@ -21,10 +23,11 @@
 //! refused.
 
 use ordrumbox_core::instruments::{Catalog, Instrument, catalog};
-use ordrumbox_core::midi_keys::C3_KEY;
+use ordrumbox_core::midi_keys::{C3_KEY, DRUM_CHANNEL};
 use ordrumbox_core::{Note, Pattern, Track};
 
 use super::smf::{self, Faults, NoteOn};
+use super::{is_midi_extension, root_note};
 
 /// `MIDI_MAX_BEATS`, `MIDI_MAX_PATTERNS`.
 const PATTERN_BEATS: i32 = 32;
@@ -42,12 +45,6 @@ pub struct Imported {
     pub track_count: usize,
     /// "MIDI imported: …".
     pub message: String,
-}
-
-/// Root note of the first sample whose key the track name contains.
-fn root_note(roots: &[(String, f64)], name: &str) -> Option<f64> {
-    let upper = name.trim().to_uppercase();
-    roots.iter().find(|(key, _)| upper.contains(&key.to_uppercase())).map(|(_, root)| *root)
 }
 
 #[derive(Debug, Clone)]
@@ -68,9 +65,23 @@ fn has_track(defs: &[TrackDef], name: &str) -> bool {
     defs.iter().any(|d| d.name == name)
 }
 
+/// Notes no instrument was found for: a whole channel (`key` `None`), or one
+/// key of a drum channel.
+#[derive(Debug, Clone)]
+struct Unplaced {
+    notes: Vec<NoteOn>,
+    key: Option<u8>,
+}
+
 /// One track per drum key the notes of `channel` resolve to an instrument,
-/// named apart from the tracks of `before`.
-fn drum_tracks(c: &Catalog, notes: &[NoteOn], channel: u8, before: &[TrackDef]) -> Option<Vec<TrackDef>> {
+/// named apart from the tracks of `before`, and the keys that resolve to none;
+/// `None` when no key does.
+fn drum_tracks(
+    c: &Catalog,
+    notes: &[NoteOn],
+    channel: u8,
+    before: &[TrackDef],
+) -> Option<(Vec<TrackDef>, Vec<Unplaced>)> {
     let mut groups: Vec<(u8, Vec<NoteOn>)> = Vec::new();
     for note in notes {
         match groups.iter_mut().find(|(n, _)| *n == note.note) {
@@ -79,16 +90,21 @@ fn drum_tracks(c: &Catalog, notes: &[NoteOn], channel: u8, before: &[TrackDef]) 
         }
     }
     // The catalog's mapping first: a key it maps claims its instrument's name.
-    let resolved: Vec<(u8, Vec<NoteOn>, &Instrument, bool)> = groups
-        .into_iter()
-        .filter_map(|(key, group)| {
-            if let Some(mapped) = c.from_midi(i64::from(channel), i64::from(key)) {
-                return Some((key, group, mapped, true));
-            }
-            let (_, gm) = c.drum_names.iter().find(|(k, _)| *k == i64::from(key))?;
-            Some((key, group, c.from_file_name(gm)?, false))
-        })
-        .collect();
+    let instrument_of = |key: u8| -> Option<(&Instrument, bool)> {
+        if let Some(mapped) = c.from_midi(i64::from(channel), i64::from(key)) {
+            return Some((mapped, true));
+        }
+        let (_, gm) = c.drum_names.iter().find(|(k, _)| *k == i64::from(key))?;
+        Some((c.from_file_name(gm)?, false))
+    };
+    let mut resolved: Vec<(u8, Vec<NoteOn>, &Instrument, bool)> = Vec::new();
+    let mut unplaced: Vec<Unplaced> = Vec::new();
+    for (key, group) in groups {
+        match instrument_of(key) {
+            Some((instrument, mapped)) => resolved.push((key, group, instrument, mapped)),
+            None => unplaced.push(Unplaced { notes: group, key: Some(key) }),
+        }
+    }
     let mut defs: Vec<TrackDef> = Vec::new();
     for (key, group, instrument, mapped) in &resolved {
         // A key the mapping names claims its instrument's plain name; a key
@@ -101,7 +117,7 @@ fn drum_tracks(c: &Catalog, notes: &[NoteOn], channel: u8, before: &[TrackDef]) 
         });
         defs.push(TrackDef { name, notes: group.clone(), base_note: f64::from(*key) });
     }
-    (!defs.is_empty()).then_some(defs)
+    (!defs.is_empty()).then_some((defs, unplaced))
 }
 
 /// The patterns of `bytes`, a MIDI file named `file_name`;
@@ -124,18 +140,19 @@ pub fn import(file_name: &str, bytes: &[u8], roots: &[(String, f64)]) -> Result<
 
     let root_or_c3 = |name: &str| root_note(roots, name).unwrap_or(C3_KEY);
     let mut defs: Vec<TrackDef> = Vec::new();
-    let mut skipped: Vec<u8> = Vec::new();
+    let mut unplaced: Vec<Unplaced> = Vec::new();
     for (channel, list, track_name) in &channels {
         let program = programs.iter().find(|(ch, _)| ch == channel).and_then(|(_, p)| *p).unwrap_or(DEFAULT_PROGRAM);
-        if *channel != 9
+        if *channel != DRUM_CHANNEL
             && let Some(instrument) = c.from_midi_program(i64::from(program)).filter(|i| !i.drum)
         {
             let name = free_name(&instrument.id, |name| has_track(&defs, name));
             defs.push(TrackDef { name, notes: list.clone(), base_note: root_or_c3(&instrument.id) });
             continue;
         }
-        if let Some(drums) = drum_tracks(c, list, *channel, &defs) {
+        if let Some((drums, keys)) = drum_tracks(c, list, *channel, &defs) {
             defs.extend(drums);
+            unplaced.extend(keys);
             continue;
         }
         if let Some(track_name) = track_name
@@ -145,19 +162,19 @@ pub fn import(file_name: &str, bytes: &[u8], roots: &[(String, f64)]) -> Result<
             defs.push(TrackDef { name, notes: list.clone(), base_note: root_or_c3(&instrument.id) });
             continue;
         }
-        skipped.push(*channel);
+        unplaced.push(Unplaced { notes: list.clone(), key: None });
     }
     let mut ids: Vec<&str> = c.instruments.iter().map(|i| i.id.as_str()).collect();
     ids.sort_unstable();
-    // Notes of the channels no instrument was left for.
-    let mut unplaced = 0;
-    for channel in skipped {
-        let list = channels.iter().find(|(ch, _, _)| *ch == channel).map(|(_, l, _)| l.clone()).unwrap_or_default();
+    // The notes no instrument was found for, each group on the first instrument left.
+    let mut left_out = 0;
+    for Unplaced { notes, key } in unplaced {
         let Some(id) = ids.iter().find(|id| !has_track(&defs, id)) else {
-            unplaced += list.len();
+            left_out += notes.len();
             continue;
         };
-        defs.push(TrackDef { name: (*id).to_owned(), notes: list, base_note: root_or_c3(id) });
+        let base_note = key.map_or_else(|| root_or_c3(id), f64::from);
+        defs.push(TrackDef { name: (*id).to_owned(), notes, base_note });
     }
     if defs.is_empty() {
         return Err("No matching instruments found in MIDI file".into());
@@ -165,7 +182,7 @@ pub fn import(file_name: &str, bytes: &[u8], roots: &[(String, f64)]) -> Result<
 
     let base_name = strip_midi_extension(file_name);
     let (patterns, cut) = patterns_from(&defs, base_name, f64::from(division));
-    let message = import_message(defs.len(), patterns.len(), cut, unplaced, midi.faults);
+    let message = import_message(defs.len(), patterns.len(), cut, left_out, midi.faults);
     Ok(Imported { patterns, track_count: defs.len(), message })
 }
 
@@ -187,7 +204,7 @@ fn channel_notes(notes: &[NoteOn], track_names: &[Option<String>]) -> Vec<(u8, V
 
 /// What an import says: how many tracks into how many patterns, the notes
 /// left out (past the last pattern when `cut`, `unplaced` without an
-/// instrument), and the events the file did not hold whole (`faults`).
+/// instrument left for them), and the events the file did not hold whole (`faults`).
 fn import_message(track_count: usize, pattern_count: usize, cut: bool, unplaced: usize, faults: Faults) -> String {
     let mut message = if pattern_count > 1 {
         format!("MIDI imported: {track_count} track(s) into {pattern_count} patterns")
@@ -198,7 +215,7 @@ fn import_message(track_count: usize, pattern_count: usize, cut: bool, unplaced:
         message.push_str(&format!(", notes past beat {} left out", MAX_PATTERNS * i64::from(PATTERN_BEATS)));
     }
     if unplaced > 0 {
-        message.push_str(&format!(", {unplaced} note(s) left out: no instrument left for their channel"));
+        message.push_str(&format!(", {unplaced} note(s) left out: no instrument left for them"));
     }
     if faults.truncated_count > 0 {
         message.push_str(&format!(", {} event(s) cut short by the end of the file", faults.truncated_count));
@@ -209,15 +226,9 @@ fn import_message(track_count: usize, pattern_count: usize, cut: bool, unplaced:
     message
 }
 
-/// `file.name.replace(/\.midi?$/i, '')`.
+/// `name` without its MIDI extension, if it has one.
 fn strip_midi_extension(name: &str) -> &str {
-    let lower = name.to_ascii_lowercase();
-    for ext in [".midi", ".mid"] {
-        if lower.ends_with(ext) && name.is_char_boundary(name.len() - ext.len()) {
-            return &name[..name.len() - ext.len()];
-        }
-    }
-    name
+    name.rsplit_once('.').filter(|(_, extension)| is_midi_extension(extension)).map_or(name, |(base, _)| base)
 }
 
 /// The steps a note held `ticks` lasts, at the file's `division`, as the
@@ -399,5 +410,27 @@ mod tests {
         let imported = import("off.mid", &file, &[]).unwrap();
         let lengths: Vec<f64> = imported.patterns[0].tracks[0].notes.iter().map(|n| n.length_steps).collect();
         assert_eq!(lengths, [4.0]);
+    }
+
+    /// A format 0 file of one track of `events`, 96 ticks a beat.
+    fn file(events: &[u8]) -> Vec<u8> {
+        let mut bytes = b"MThd\0\0\0\x06\0\0\0\x01\0\x60MTrk".to_vec();
+        bytes.extend(u32::try_from(events.len()).unwrap().to_be_bytes());
+        bytes.extend(events);
+        bytes
+    }
+
+    #[test]
+    fn a_drum_key_without_an_instrument_gets_a_track_beside_the_others() {
+        // A kick (36) and a key no catalog nor GM name knows (127), on the drum channel.
+        let unknown = 127;
+        assert!(catalog().from_midi(9, i64::from(unknown)).is_none());
+        let events = [0x00, 0x99, 36, 100, 0x00, 0x99, unknown, 90, 0x00, 0xff, 0x2f, 0x00];
+        let imported = import("drums.mid", &file(&events), &[]).unwrap();
+        let tracks = &imported.patterns[0].tracks;
+        assert_eq!(tracks.len(), 2, "{:?}", tracks.iter().map(|t| &t.name).collect::<Vec<_>>());
+        assert_eq!(tracks[1].notes.len(), 1);
+        assert_eq!(tracks[1].notes[0].pitch, 0.0, "the key itself, at pitch 0");
+        assert!(!imported.message.contains("left out"), "{}", imported.message);
     }
 }

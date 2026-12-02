@@ -10,6 +10,7 @@
 //! Built on the UI side (it allocates); the audio thread only reads it.
 
 use ordrumbox_core::instruments::catalog;
+use ordrumbox_core::midi_keys::DRUM_CHANNEL;
 use ordrumbox_core::steps::semitone_ratio;
 
 use crate::pass::Pass;
@@ -18,8 +19,6 @@ use crate::pass::Pass;
 pub const KEY_COUNT: usize = 128;
 /// Channels a MIDI note can be on.
 pub const CHANNEL_COUNT: usize = 16;
-/// The GM drum channel (channel 10).
-pub const DRUM_CHANNEL: u8 = 9;
 /// The channel whose notes choose the pattern (channel 16): key 0 is the
 /// first pattern, key 1 the second... No track is on it.
 pub const PATTERN_CHANNEL: u8 = 15;

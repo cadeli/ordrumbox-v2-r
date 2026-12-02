@@ -243,7 +243,9 @@ that play: 1–9 (mute, Shift: solo) and Q–P (hear a track) are read by their 
 - **Ctrl K**: kit editor, **Ctrl M** (macOS: **Cmd Shift M**): export MIDI (**Ctrl E**: export WAV)
 - **File > Export pattern as WAV** (**Ctrl E**) and **as MIDI** (**Ctrl M**) first ask how
   many loops of the pattern the file holds (1 to 64, **Left**/**Right**); the count is kept for
-  the next export, of either
+  the next export, of either. Tracks in auto mode change their line loop after loop in both
+  files alike. The MIDI file's measures are the pattern's: 3/4 for a pattern of 3 beats, 5/4
+  for 5, 4/4 for 4, 8 or 16
 - **File > Export pattern stems / Export song stems**: one WAV per track in a folder of its own,
   taken before the master bus; tracks with no sound are left out
 - **Ctrl -** / **Ctrl =**: zoom out / in a quarter at a time (×1, ×1.25, ×1.5… up to ×4,
@@ -301,7 +303,8 @@ that play: 1–9 (mute, Shift: solo) and Q–P (hear a track) are read by their 
   Preferences ("MIDI"): drums on channel 10 at their GM key, any other track
   on a channel of its own at its pitch, as long as the note. They leave when the block that
   plays them is rendered, so a sound device with a long buffer plays a few milliseconds after
-  them.
+  them. Choosing another port, or leaving the app, ends the notes still held on the
+  instrument ("All Notes Off" on every channel).
 - **MIDI clock out** (with a MIDI output): the app sends 24 pulses a beat while it
   plays, **Start** from the first beat, and **Song position** then **Continue** when a song
   plays from a later measure, and **Stop**: a drum machine or a synth set to an external clock

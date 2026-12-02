@@ -7,6 +7,9 @@ use ordrumbox_engine::offline::{self, RenderSetup};
 use ordrumbox_engine::{MasterSettings, ReturnSettings, SampleBank};
 use std::sync::Arc;
 
+/// The seed of the exports' random draws: the same library exports the same file.
+pub(super) const EXPORT_SEED: u64 = 1;
+
 use super::Session;
 use crate::store;
 use crate::{master, returns};
@@ -94,7 +97,7 @@ impl Session {
             synths: self.synths.presets.clone(),
             kit,
             sample_rate: offline::EXPORT_RATE,
-            seed: 1,
+            seed: EXPORT_SEED,
             returns: self.output_panel.returns,
         })
     }

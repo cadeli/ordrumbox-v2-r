@@ -9,6 +9,10 @@
 //! note lands where the block put it, not where the callback ran. The
 //! messages are not delayed by the sound device's latency: a device that
 //! plays late by a few milliseconds hears them a few milliseconds early.
+//!
+//! Closing the port (another port chosen, the app leaving) first sends the
+//! note-offs still waiting and "All Notes Off" on every channel: no note is
+//! left held on the instrument.
 
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -26,6 +30,11 @@ const RING: usize = 1024;
 const FULL: u64 = 1 << 63;
 /// How often the thread looks for messages and for those due.
 const POLL: Duration = Duration::from_micros(500);
+/// Channels a MIDI message can be on.
+const CHANNEL_COUNT: u8 = 16;
+/// The status of a control change, and the controller that ends every note of a channel.
+const CONTROL_CHANGE: u8 = 0xB0;
+const ALL_NOTES_OFF: u8 = 123;
 
 /// A message and when it is due, from the start of the callback that wrote it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -134,14 +143,30 @@ impl Output {
     }
 }
 
-impl Drop for Output {
-    fn drop(&mut self) {
+impl Output {
+    /// Close the port, its held notes released; what went wrong since the
+    /// last [`Self::take_error`], releasing them included.
+    pub fn close(mut self) -> Result<(), String> {
+        self.stop_thread();
+        self.take_error().map_or(Ok(()), Err)
+    }
+
+    /// Stop the thread, which releases the held notes before it ends.
+    fn stop_thread(&mut self) {
         OPEN.store(false, Ordering::Relaxed);
         self.stop.store(true, Ordering::Relaxed);
         if let Some(thread) = self.thread.take() {
             // A thread that panicked has nothing left to say: its port is closed all the same.
             thread.join().ok();
         }
+    }
+}
+
+impl Drop for Output {
+    /// When the app leaves: the error of releasing the notes, if any, has no
+    /// one left to be told to (`close` tells it).
+    fn drop(&mut self) {
+        self.stop_thread();
     }
 }
 
@@ -178,8 +203,34 @@ pub fn open(choice: &MidiPort) -> Result<Option<Output>, String> {
     Ok(Some(Output { stop, thread: Some(thread), error, name }))
 }
 
-/// The thread: messages from the ring, each sent when its time comes.
+/// The thread: messages from the ring, each sent when its time comes; when
+/// stopped, the held notes released.
 fn run(mut connection: MidiOutputConnection, stop: &AtomicBool, error: &Mutex<Option<String>>) {
+    let result = send_until_stopped(&mut connection, stop).and_then(|waiting| {
+        let queued = std::iter::from_fn(|| MESSAGES.pop());
+        release(&waiting, queued).iter().try_for_each(|bytes| connection.send(bytes))
+    });
+    if let Err(e) = result {
+        *error.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(format!("MIDI out: {e}"));
+        OPEN.store(false, Ordering::Relaxed);
+    }
+}
+
+/// The messages that release the notes held when the port closes: the
+/// note-offs of `waiting` and of `queued` (what the ring still holds), then
+/// "All Notes Off" on every channel.
+fn release(waiting: &[(Instant, Timed)], queued: impl Iterator<Item = Timed>) -> Vec<[u8; 3]> {
+    let note_offs = waiting.iter().map(|(_, message)| *message).chain(queued).filter(|m| m.bytes[0] & 0xF0 == 0x80);
+    let all_off = (0..CHANNEL_COUNT).map(|channel| [CONTROL_CHANGE | channel, ALL_NOTES_OFF, 0]);
+    note_offs.map(|m| m.bytes).chain(all_off).collect()
+}
+
+/// Send each message of the ring when its time comes, until `stop`; the
+/// messages not yet due then.
+fn send_until_stopped(
+    connection: &mut MidiOutputConnection,
+    stop: &AtomicBool,
+) -> Result<Vec<(Instant, Timed)>, midir::SendError> {
     let mut waiting: Vec<(Instant, Timed)> = Vec::with_capacity(RING);
     while !stop.load(Ordering::Relaxed) {
         let now = Instant::now();
@@ -190,14 +241,11 @@ fn run(mut connection: MidiOutputConnection, stop: &AtomicBool, error: &Mutex<Op
         waiting.sort_by_key(|(due, _)| *due);
         let due = waiting.partition_point(|(due, _)| *due <= now);
         for (_, message) in waiting.drain(..due) {
-            if let Err(e) = connection.send(&message.bytes[..message.len]) {
-                *error.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(format!("MIDI out: {e}"));
-                OPEN.store(false, Ordering::Relaxed);
-                return;
-            }
+            connection.send(&message.bytes[..message.len])?;
         }
         std::thread::sleep(POLL);
     }
+    Ok(waiting)
 }
 
 /// The MIDI the block `audio` just rendered sent (audio callback): its notes,
@@ -236,6 +284,19 @@ mod tests {
     use ordrumbox_engine::ClockMessage;
 
     use super::*;
+
+    #[test]
+    fn closing_sends_the_note_offs_waiting_then_all_notes_off_on_every_channel() {
+        let now = Instant::now();
+        let on = Timed { micros: 0, bytes: [0x92, 60, 100], len: 3 };
+        let off = Timed { micros: 0, bytes: [0x82, 60, 0], len: 3 };
+        let pulse = Timed { micros: 0, bytes: [0xF8, 0, 0], len: 1 };
+        let queued_off = Timed { micros: 0, bytes: [0x89, 36, 0], len: 3 };
+        let sent = release(&[(now, on), (now, off), (now, pulse)], [on, queued_off].into_iter());
+        assert_eq!(&sent[..2], [[0x82, 60, 0], [0x89, 36, 0]], "the note-offs only");
+        let all_off: Vec<[u8; 3]> = (0..16).map(|channel| [0xB0 | channel, 123, 0]).collect();
+        assert_eq!(&sent[2..], all_off);
+    }
 
     #[test]
     fn the_ring_gives_messages_back_in_order_with_their_time_and_refuses_past_its_size() {
