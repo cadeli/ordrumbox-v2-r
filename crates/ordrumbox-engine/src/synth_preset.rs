@@ -433,6 +433,7 @@ fn bypass_flags(preset: &Value) -> SynthBypass {
         fm: flag("bypassFm"),
         mod_env: flag("bypassModEnv"),
         filter_env: flag("bypassFilterEnv"),
+        pitch_env: flag("bypassPitchEnv"),
         osc: OSC_BYPASS_FLAGS.map(flag),
     }
 }
@@ -484,8 +485,6 @@ pub fn synth_patch(preset: &Value, note: SynthNote) -> SynthPatch {
     let mod_env = at("modEnvelope");
     let fm = at("fm");
     let unison = at("unison");
-    // Bypassed, the pitch envelope moves nothing.
-    let is_pitch_bypassed = at("bypassPitchEnv").is_some_and(Value::is_true);
     let envelope = amp_adsr(env);
     let filter_env = or_else(at("filterEnv"), filter);
     let filter_env_amount = clamp(finite(get(filter_env, "filterEnvelopeAmount"), 0.0), 0.0, 1.0);
@@ -509,7 +508,7 @@ pub fn synth_patch(preset: &Value, note: SynthNote) -> SynthPatch {
         filter_q: finite(get(filter, "Q"), 0.7),
         filter_slope: finite(get(filter, "slope"), 12.0),
         drive: finite(get(filter, "drive"), 0.0),
-        pitch_env: if is_pitch_bypassed {
+        pitch_env: if bypass.pitch_env {
             PitchEnv { amount: 0.0, ..pitch_env(at("pitchEnv")) }
         } else {
             pitch_env(at("pitchEnv"))
@@ -620,6 +619,7 @@ mod tests {
         let preset = r#"{"pitchEnv":{"amount":12,"decay":0.2},"bypassPitchEnv":true}"#;
         let bypassed = synth_patch(&json::parse(preset).unwrap(), note);
         assert_eq!(bypassed.pitch_env, PitchEnv { amount: 0.0, decay: 0.2 });
+        assert!(bypassed.bypass.pitch_env, "nor the matrix's routes to its amount");
     }
 
     #[test]

@@ -297,6 +297,8 @@ pub struct SynthBypass {
     pub fm: bool,
     pub mod_env: bool,
     pub filter_env: bool,
+    /// The pitch envelope: no swing, whatever the matrix does to its amount.
+    pub pitch_env: bool,
     /// Each oscillator switched off: not heard, and modulating nothing (FM,
     /// ring; oscillator 1 its sub-oscillator too), whatever the matrix does.
     pub osc: [bool; 3],

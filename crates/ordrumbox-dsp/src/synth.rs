@@ -160,7 +160,8 @@ impl<'a> Block<'a> {
             g: cutoff_coefficient(p.filter_freq, sample_rate),
             k: 1.0 / q,
             widths: p.osc_width.map(|width| clamp(width, WIDTH_MIN, WIDTH_MAX)),
-            has_pitch_env: p.pitch_env.amount != 0.0 || is_targeted(p, LfoTarget::PitchEnvAmount),
+            has_pitch_env: !p.bypass.pitch_env
+                && (p.pitch_env.amount != 0.0 || is_targeted(p, LfoTarget::PitchEnvAmount)),
             pitch_fall: fall_per_sample(p.pitch_env.decay, sample_rate),
             has_ring: !p.bypass.osc[0] && (p.ring > 0.0 || is_targeted(p, LfoTarget::Osc2Ring)),
             is_synced: p.is_osc2_synced,
@@ -660,6 +661,17 @@ mod tests {
         assert!(up_end < 200 && down_end > 600 && first_cycle(&plain) == Some(479), "{up_end} {down_end}");
         // Back on the note: 20 cycles in the last 0.2 s, one more or less by where its phase stands.
         assert!(cycles(&up[14_400..]).abs_diff(cycles(&plain[14_400..])) <= 1);
+    }
+
+    #[test]
+    fn a_bypassed_pitch_envelope_ignores_the_matrix() {
+        let route = MatrixRoute { source: MatrixSource::Velocity, target: LfoTarget::PitchEnvAmount, amount: 1.0 };
+        let pitch_env = super::patch::PitchEnv { amount: 0.0, decay: 0.05 };
+        let patch = SynthPatch { note_velocity: 1.0, pitch_env, ..routed(route) };
+        let plain = held(SynthPatch { matrix: [MatrixRoute::default(); MATRIX_SIZE], ..patch }, 4_800);
+        assert_ne!(held(patch, 4_800), plain, "the route sweeps the pitch");
+        let bypass = SynthBypass { pitch_env: true, ..SynthBypass::default() };
+        assert_eq!(held(SynthPatch { bypass, ..patch }, 4_800), plain);
     }
 
     /// Oscillator 2 alone, a sawtooth 17 semitones above oscillator 1 (100 Hz).

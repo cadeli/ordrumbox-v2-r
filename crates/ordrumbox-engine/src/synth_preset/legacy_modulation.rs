@@ -114,27 +114,39 @@ pub fn upgrade(preset: &mut Object) {
 }
 
 /// The pitch punch of `preset`, taken out, as its pitch envelope when that
-/// one has no offset.
+/// one has no offset. A punch that only routes reach (the matrix, an LFO)
+/// gives the envelope its decay too, so that the routes sweep it as they did the punch.
 fn upgrade_punch(preset: &mut Object) {
-    let Some(punch) = preset.remove(PUNCH).and_then(|v| v.to_number()).filter(|p| p.is_finite() && *p > 0.0) else {
+    let punch = preset.remove(PUNCH).and_then(|v| v.to_number()).filter(|p| p.is_finite() && *p > 0.0);
+    if punch.is_none() && !is_punch_routed(preset) {
+        return;
+    }
+    if preset.get("pitchEnv").and_then(Value::as_object).is_none() {
+        preset.insert("pitchEnv", Value::Object(Object::default()));
+    }
+    let Some(Value::Object(env)) = preset.get_mut("pitchEnv") else {
         return;
     };
-    // To a hundredth of a semitone: 0.15 of 24 is 3.6, not 3.5999999999999996.
-    let semitones = (punch.min(1.0) * PUNCH_SEMITONES * 100.0).round() / 100.0;
-    match preset.get_mut("pitchEnv") {
-        Some(Value::Object(env)) => {
-            if env.get("amount").and_then(Value::to_number).is_none_or(|amount| amount == 0.0) {
-                env.insert("amount", Value::from(semitones));
-                env.insert("decay", Value::from(PUNCH_DECAY_SECONDS));
-            }
-        }
-        _ => {
-            let mut env = Object::default();
-            env.insert("amount", Value::from(semitones));
-            env.insert("decay", Value::from(PUNCH_DECAY_SECONDS));
-            preset.insert("pitchEnv", Value::Object(env));
-        }
+    if env.get("amount").and_then(Value::to_number).is_some_and(|amount| amount != 0.0) {
+        return;
     }
+    if let Some(punch) = punch {
+        // To a hundredth of a semitone: 0.15 of 24 is 3.6, not 3.5999999999999996.
+        env.insert("amount", Value::from((punch.min(1.0) * PUNCH_SEMITONES * 100.0).round() / 100.0));
+    }
+    env.insert("decay", Value::from(PUNCH_DECAY_SECONDS));
+}
+
+/// Whether a line of the matrix of `preset`, or an LFO with depth, aims at the pitch punch.
+fn is_punch_routed(preset: &Object) -> bool {
+    let group = |key: &str| preset.get(key).and_then(Value::as_object);
+    let aims = |group: &Object, target_key: &str, amount_key: &str| {
+        group.get(target_key).and_then(Value::as_str) == Some(PUNCH)
+            && group.get(amount_key).and_then(Value::to_number).is_some_and(|amount| amount != 0.0)
+    };
+    let in_matrix = group("matrix")
+        .is_some_and(|matrix| (1..=MATRIX_SIZE).any(|n| aims(matrix, &format!("target{n}"), &format!("amount{n}"))));
+    in_matrix || LFO_SOURCES.iter().any(|(key, _)| group(key).is_some_and(|lfo| aims(lfo, "target", "depth")))
 }
 
 /// Move the modulation envelope's target of `preset` to a line `modEnv` at 1.
@@ -239,6 +251,15 @@ mod tests {
         let mut routed = object(r#"{"matrix":{"source1":"lfo1","target1":"pitchPunch","amount1":0.3}}"#);
         upgrade(&mut routed);
         assert_eq!(at(&routed, "matrix", "target1"), Some(Value::from("pitchEnv.amount")));
+        // Reached by routes only, the punch still falls as it did.
+        assert_eq!(at(&routed, "pitchEnv", "decay"), Some(Value::from(PUNCH_DECAY_SECONDS)));
+        assert_eq!(at(&routed, "pitchEnv", "amount"), None);
+        let mut by_lfo = object(r#"{"lfo":{"target":"pitchPunch","depth":0.4},"pitchEnv":{"decay":0.3}}"#);
+        upgrade(&mut by_lfo);
+        assert_eq!(at(&by_lfo, "pitchEnv", "decay"), Some(Value::from(PUNCH_DECAY_SECONDS)));
+        let mut idle = object(r#"{"lfo":{"target":"pitchPunch","depth":0}}"#);
+        upgrade(&mut idle);
+        assert_eq!(idle.get("pitchEnv"), None, "a route without depth reached nothing");
     }
 
     #[test]
