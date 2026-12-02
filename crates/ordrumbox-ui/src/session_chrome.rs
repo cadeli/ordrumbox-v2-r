@@ -7,7 +7,7 @@ use crate::scale::Scale;
 use std::path::PathBuf;
 
 use super::session_overlay::Overlay;
-use super::{menu, session_grid, session_lane, session_zone, session_zoom};
+use super::{menu, session_grid, session_lane, session_roll_lane, session_zone, session_zoom};
 use crate::panel::{Dropdown, Entry, Id};
 use std::time::Instant;
 
@@ -157,6 +157,8 @@ pub(super) enum GridHold {
     Zone(session_zone::ZoneDrag),
     /// The lane under the grid, pressed and painted.
     Lane(session_lane::LaneDrag),
+    /// The lane under the piano roll, pressed and painted.
+    RollLane(session_roll_lane::RollLaneDrag),
     /// The lane's top edge: where, and how tall the lane was.
     LaneResize(session_lane::LaneResize),
     /// The grid's scroll bar.

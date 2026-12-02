@@ -183,6 +183,7 @@ mod draw;
 mod grid;
 mod header;
 mod kit;
+mod lane;
 mod layout;
 mod notice;
 #[cfg(test)]
@@ -192,5 +193,6 @@ pub use beat_window::{BarHold, BeatWindow};
 pub use draw::*;
 pub use header::*;
 pub use kit::*;
+pub(crate) use lane::{LaneBars, LaneGeometry, draw_lane, notes_at};
 pub use layout::*;
 pub use notice::*;

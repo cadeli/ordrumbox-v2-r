@@ -208,6 +208,12 @@ Each change of behaviour, with the snapshots it rewrote, or "No snapshot changed
 says what was true when it was written; when a later change undoes part of it, that part is taken out of it, so that
 no two entries contradict each other.
 
+The piano roll has a lane under its scroll bar, the same setting and height as the grid's lane (`editors.lane`,
+`chrome.lane_height`): a bar per note of its track, side by side when several notes share a step. A press or a drag
+sets the note of the bar under the pointer (the grid's lane sets every note of the step), as one undo step, and the
+right button opens the lane's menu. A drag of the strip above it sets the lane's height, shared with the grid. The
+grid's lane also splits a step's bar per note. No snapshot changed.
+
 A MIDI file's import counts as cut short only the events that start in the file and end past it: the events read
 past the end of a track declared longer than the file (no byte of theirs is in it) are no longer counted. The events
 read are the same. This rewrote one line of `midi_rust.txt`, by its `--ignored` test: `truncated.mid` says "1

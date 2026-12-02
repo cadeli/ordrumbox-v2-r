@@ -252,6 +252,7 @@ impl Session {
                 GridHold::Track(_) => self.track_drag_move(x, y),
                 GridHold::Zone(_) => self.zone_drag_move(size, x, y),
                 GridHold::Lane(_) => self.lane_drag_move(size, x, y),
+                GridHold::RollLane(_) => self.roll_lane_drag_move(size, x, y),
                 GridHold::LaneResize(_) => self.grid_lane_resize_move(y),
                 GridHold::Bar(_) => self.grid_bar_held(size, x),
             };

@@ -3,8 +3,9 @@
 
 use super::layout::{ADD_TRACK_LABEL, Layout, RULER_HEIGHT, steps_per_beat};
 use super::{
-    ACCENT, AUTO, CURSOR, LABEL_CHARS, LOOP_MARK, MUTE_ON, MuteSolo, PAGE_STEPS_PER_BEAT, PLAYHEAD, PLAYING, SELECTED,
-    SOLO_ON, View, background_color, box_off_color, cell_beat_color, cell_color, focus_row_color, mute_live_color,
+    ACCENT, AUTO, CURSOR, LABEL_CHARS, LOOP_MARK, LaneBars, MUTE_ON, MuteSolo, PAGE_STEPS_PER_BEAT, PLAYHEAD, PLAYING,
+    SELECTED, SOLO_ON, View, background_color, box_off_color, cell_beat_color, cell_color, focus_row_color,
+    mute_live_color,
 };
 use crate::canvas::{Canvas, Rgb, char_width, text_width};
 use crate::image;
@@ -214,58 +215,19 @@ fn draw_lane_logo(canvas: &mut Canvas, layout: &Layout) {
     canvas.draw_image_fit(r.x, r.y, r.w, r.h, &image::LOGO, layout.scale);
 }
 
-/// The lane under the rows: a cell per step of the lane's track on the
-/// page, and in it a bar as high as the lane's setting of the step's notes,
-/// from the bottom, or from the middle for a setting either side of 0 (pan).
-/// Without a track, the lane is drawn empty.
+/// The lane under the rows: the lane's setting of each note of the page, a
+/// bar per note, side by side when several notes share a step. Without a
+/// track, the lane is drawn empty.
 pub(super) fn draw_lane(canvas: &mut Canvas, pattern: &Pattern, view: &View, layout: &Layout) {
-    let scale = layout.scale;
-    let gap = scale.px();
-    let r = layout.lane_rect();
-    canvas.fill_rect(r.x - gap, r.y - gap, r.w + gap, r.h + 2 * gap, theme::panel());
     let (lane_track, lane) = view.lane;
-    let track = lane_track.and_then(|t| Some((t, pattern.tracks.get(t)?)));
+    let track = lane_track.and_then(|t| pattern.tracks.get(t).map(|track| (t, track)));
     let spb = track.map_or(PAGE_STEPS_PER_BEAT, |(_, track)| steps_per_beat(track));
-    let steps = i64::from(layout.beats) * i64::from(spb);
-    let cell = |step: i64| {
-        let x = layout.step_x(step, spb);
-        (x, (layout.step_x(step + 1, spb) - x - gap).max(1))
-    };
-    for step in 0..steps {
-        let (x, w) = cell(step);
-        let color = if step % i64::from(spb) == 0 { cell_beat_color() } else { cell_color() };
-        canvas.fill_rect(x, r.y, w, r.h, color);
-    }
-    let Some((t, track)) = track else { return };
-    let Some(prop) = editors::LANES.get(lane).and_then(|(key, _)| editors::note_prop(key)) else { return };
-    let span = prop.max - prop.min;
-    if span <= 0.0 {
-        return;
-    }
-    let y_of = |v: f64| r.y + r.h - ((v.clamp(prop.min, prop.max) - prop.min) / span * f64::from(r.h)).round() as i32;
-    let base_y = y_of(if prop.min < 0.0 && prop.max > 0.0 { 0.0 } else { prop.min });
-    if base_y < r.y + r.h {
-        canvas.fill_rect(r.x, base_y, r.w, gap, theme::muted());
-    }
-    let start = i64::from(layout.start_beat) * i64::from(spb);
-    for (n, note) in track.notes.iter().enumerate() {
-        let local = absolute_step(note.beat, note.step, spb) - start;
-        if !(0..steps).contains(&local) {
-            continue;
-        }
-        let Some(value) = editors::note_lane_value(note, prop) else { continue };
-        let (x, w) = cell(local);
-        let y = y_of(value);
-        let (top, h) = if y < base_y { (y, base_y - y) } else { (base_y, y - base_y) };
-        let bar = Rect::new(x + gap, top.min(r.y + r.h - 2 * gap), (w - 2 * gap).max(1), h.max(2 * gap));
-        // A selected note's bar is ringed in white, like the note in the grid.
-        if view.selected == Some((t, n)) {
-            let top = (bar.y - gap).max(r.y);
-            let bottom = (bar.y + bar.h + gap).min(r.y + r.h);
-            canvas.fill_rect(bar.x - gap, top, bar.w + 2 * gap, bottom - top, SELECTED);
-        }
-        canvas.fill_rect(bar.x, bar.y, bar.w, bar.h, theme::track(t));
-    }
+    let bars = track.and_then(|(t, track)| {
+        let prop = editors::LANES.get(lane).and_then(|(key, _)| editors::note_prop(key))?;
+        let selected = view.selected.filter(|&(st, _)| st == t).map(|(_, n)| n);
+        Some(LaneBars { track, prop, selected, color: theme::track(t) })
+    });
+    crate::view::draw_lane(canvas, &layout.lane_geometry(spb), bars);
 }
 
 /// The smallest share of a cell a note fills, so the softest stays visible.

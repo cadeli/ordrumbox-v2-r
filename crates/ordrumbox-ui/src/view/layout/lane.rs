@@ -3,10 +3,11 @@
 
 use super::{Layout, VOLUME_WIDTH};
 use crate::panel::Rect;
+use crate::view::LaneGeometry;
 
 /// Height of the lane's list box, per scale unit: the list keeps the bottom
 /// of the grid, whatever the bars' height.
-pub(super) const LANE_LIST_HEIGHT: i32 = 14;
+pub const LANE_LIST_HEIGHT: i32 = 14;
 /// Height of the logo above the lane's list, per scale unit: `logo2.png` at
 /// half its natural size, fitted to the list's width.
 pub(super) const LANE_LOGO_HEIGHT: i32 = 32;
@@ -63,29 +64,17 @@ impl Layout {
         self.volume_x + VOLUME_WIDTH * self.scale - self.left
     }
 
-    /// The step of the page (0: its first) of a track of `spb` steps per
-    /// beat whose bar is at `(x, y)`, if any.
-    #[must_use]
-    pub fn lane_step(&self, x: i32, y: i32, spb: i32) -> Option<i64> {
-        if !self.lane_rect().contains(x, y) {
-            return None;
-        }
-        let step = ((f64::from(x - self.grid_left) * f64::from(spb)) / self.beat_width()) as i64;
-        (step < i64::from(self.beats) * i64::from(spb)).then_some(step)
-    }
-
-    /// The step under `x` of a track of `spb` steps per beat, kept to the
-    /// page: where a drag along the lane is.
-    #[must_use]
-    pub fn lane_step_clamped(&self, x: i32, spb: i32) -> i64 {
-        let step = ((f64::from(x - self.grid_left) * f64::from(spb)) / self.beat_width()).floor() as i64;
-        step.clamp(0, (i64::from(self.beats) * i64::from(spb) - 1).max(0))
-    }
-
-    /// The fraction of the lane's height at `y`: 0 on its lowest pixel row, 1 on its top one.
-    #[must_use]
-    pub fn lane_fraction(&self, y: i32) -> f64 {
-        let h = (self.bottom - self.lane_top - 1).max(1);
-        (f64::from(self.bottom - 1 - y) / f64::from(h)).clamp(0.0, 1.0)
+    /// The lane's geometry: a bar per step of a track of `spb` steps per beat.
+    pub(crate) fn lane_geometry(&self, spb: i32) -> LaneGeometry {
+        let spb = spb.max(1);
+        LaneGeometry::new(
+            self.lane_rect(),
+            self.lane_edge_rect(),
+            i64::from(self.start_beat) * i64::from(spb),
+            i64::from(self.beats) * i64::from(spb),
+            self.beat_width() / f64::from(spb),
+            spb,
+            self.scale,
+        )
     }
 }

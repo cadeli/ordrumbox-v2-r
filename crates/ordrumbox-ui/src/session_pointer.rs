@@ -79,6 +79,7 @@ impl Session {
         match layout.spot_at(&view, x, y) {
             Some(RollSpot::ScrollBar(Some(_))) => PointerShape::ResizeHorizontal,
             Some(RollSpot::ScrollBar(None)) => scroll_thumb::hover_shape(layout.bar_thumb(&view), x),
+            Some(RollSpot::LaneEdge) => PointerShape::ResizeVertical,
             Some(RollSpot::Cell { .. }) => match layout.note_at(&view, x, y) {
                 Some((_, true)) => PointerShape::ResizeHorizontal,
                 Some((_, false)) => PointerShape::Move,

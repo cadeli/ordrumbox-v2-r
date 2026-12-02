@@ -95,6 +95,8 @@ mod session_record;
 mod session_resume;
 #[path = "session_roll_bar.rs"]
 mod session_roll_bar;
+#[path = "session_roll_lane.rs"]
+mod session_roll_lane;
 #[path = "session_roll_length.rs"]
 mod session_roll_length;
 #[path = "session_roll_move.rs"]

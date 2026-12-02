@@ -21,6 +21,7 @@ use crate::panel::{Rect, stroke};
 use crate::pattern_ruler::{PatternRuler, RulerMarks};
 use crate::theme;
 use crate::theme::{ZONE, ZONE_OPACITY};
+use crate::view::LaneGeometry;
 
 /// Height of a key row, px per scale unit (`NOTE_HEIGHT`).
 const NOTE_HEIGHT: i32 = 14;
@@ -31,6 +32,8 @@ const RULER_HEIGHT: i32 = 12;
 /// Height of the scroll bar under the grid, and the gap above it, per scale unit.
 const BAR_HEIGHT: i32 = 12;
 const BAR_GAP: i32 = 4;
+/// The gap between the scroll bar and the lane under it, per scale unit.
+const LANE_GAP: i32 = 4;
 /// The shortest thumb of the scroll bar, per scale unit: room for its two handles and a grip.
 const BAR_MIN_THUMB: i32 = 3 * scroll_thumb::ZOOM_HANDLE;
 /// The narrowest a note is drawn, and the width of its right edge, which a
@@ -153,6 +156,9 @@ pub struct RollView<'a> {
     pub zone: Option<RollSpan>,
     /// The loop and the play cursor on the ruler.
     pub ruler_marks: RulerMarks,
+    /// The note setting the lane under the roll shows (an index in
+    /// `editors::LANES`).
+    pub lane: usize,
 }
 
 /// A zone of the roll: steps `start_step..end_step`, rows `low_row..=high_row`.
@@ -205,6 +211,10 @@ pub enum RollSpot {
     ScrollBar(Option<Edge>),
     /// The ruler above the grid: it sets the loop and the play cursor.
     Ruler,
+    /// The lane's bars: the absolute step of the cell.
+    Lane(i64),
+    /// The strip above the lane's bars, which a drag takes to set its height.
+    LaneEdge,
 }
 
 /// Where the piano roll's parts are.
@@ -219,6 +229,10 @@ pub struct RollLayout {
     pub grid: Rect,
     /// The beats' scroll bar, under the grid, whose ends zoom.
     pub bar: Rect,
+    /// The lane's bars, under the scroll bar.
+    pub lane: Rect,
+    /// The strip above the lane whose drag sets its height.
+    pub lane_edge: Rect,
     /// Width of a step.
     pub cell: i32,
     pub row: i32,
@@ -226,8 +240,17 @@ pub struct RollLayout {
 
 impl RollLayout {
     /// The piano roll on a `width` × `height` window (`width` without the
-    /// track editor), for a track of `spb` steps per beat, `shown_beats` across.
-    pub fn new(width: i32, height: i32, scale: Scale, status_lines: usize, (spb, shown_beats): (i32, i32)) -> Self {
+    /// track editor), for a track of `spb` steps per beat, `shown_beats` across,
+    /// with the lane under the scroll bar as tall as `lane` (scale units; `None`:
+    /// its default height).
+    pub fn new(
+        width: i32,
+        height: i32,
+        scale: Scale,
+        status_lines: usize,
+        (spb, shown_beats): (i32, i32),
+        lane: Option<i32>,
+    ) -> Self {
         let s = scale;
         let margin = 16 * s;
         let top = frame::body_top(scale);
@@ -236,7 +259,14 @@ impl RollLayout {
         let ruler_top = top + 18 * s;
         let grid_top = ruler_top + RULER_HEIGHT * s;
         let bar_h = BAR_HEIGHT * s;
-        let h = (bottom - grid_top - bar_h - BAR_GAP * s).max(0);
+        let gap = BAR_GAP * s;
+        let lane_gap = LANE_GAP * s;
+        let wanted = lane
+            .map_or_else(crate::view::lane_height, |h| h.clamp(crate::view::lane_height(), crate::view::MAX_LANE_SET));
+        let lane_h = (wanted * s).min((bottom - grid_top - bar_h - gap - lane_gap).max(0));
+        let lane_top = bottom - lane_h;
+        let bar_top = (lane_top - lane_gap - bar_h).max(grid_top);
+        let h = (bar_top - grid_top - gap).max(0);
         let keys = Rect::new(margin, grid_top, KEYS_WIDTH * s, h);
         let grid_x = keys.x + keys.w;
         let grid_w = (width - margin - grid_x).max(0);
@@ -247,10 +277,48 @@ impl RollLayout {
             ruler: Rect::new(grid_x, ruler_top, grid_w, RULER_HEIGHT * s),
             keys,
             grid: Rect::new(grid_x, grid_top, grid_w, h),
-            bar: Rect::new(grid_x, grid_top + h + BAR_GAP * s, grid_w, bar_h),
+            bar: Rect::new(grid_x, bar_top, grid_w, bar_h),
+            lane: Rect::new(grid_x, lane_top, grid_w, lane_h),
+            lane_edge: Rect::new(grid_x, lane_top - lane_gap, grid_w, lane_gap),
             cell,
             row: NOTE_HEIGHT * s,
         }
+    }
+
+    /// The lane's geometry: a bar per step of the page.
+    pub(crate) fn lane_geometry(&self, view: &RollView) -> LaneGeometry {
+        self.lane_geometry_at(steps_per_beat(view.track), view.first_beat, view.shown_beats, view.beat_count)
+    }
+
+    /// The lane's geometry for a track of `spb` steps per beat, the
+    /// `shown_beats` of the `beat_count`-beat pattern from `first_beat`.
+    pub(crate) fn lane_geometry_at(
+        &self,
+        spb: i32,
+        first_beat: i32,
+        shown_beats: i32,
+        beat_count: i32,
+    ) -> LaneGeometry {
+        let spb = spb.max(1);
+        let beat_count = beat_count.max(1);
+        let start = i64::from(first_beat.clamp(0, beat_count - 1)) * i64::from(spb);
+        let end = (start + i64::from(shown_beats) * i64::from(spb)).min(i64::from(beat_count) * i64::from(spb));
+        LaneGeometry::new(
+            self.lane,
+            self.lane_edge,
+            start,
+            (end - start).max(0),
+            f64::from(self.cell.max(1)),
+            spb,
+            self.scale,
+        )
+    }
+
+    /// The list that picks the lane's setting, left of the bars over the
+    /// keyboard column: as tall as a row, the lane's top.
+    pub fn lane_select_rect(&self) -> Rect {
+        let h = (crate::view::LANE_LIST_HEIGHT * self.scale).min(self.lane.h);
+        Rect::new(self.keys.x, self.lane.y, self.keys.w, h)
     }
 
     /// Rows that fit.
@@ -376,6 +444,12 @@ impl RollLayout {
         if self.ruler.contains(x, y) {
             return Some(RollSpot::Ruler);
         }
+        if self.lane_edge.contains(x, y) {
+            return Some(RollSpot::LaneEdge);
+        }
+        if let Some(step) = self.lane_geometry(view).step_at(x, y) {
+            return Some(RollSpot::Lane(step));
+        }
         if self.bar.contains(x, y) {
             let handle = scroll_thumb::ZOOM_HANDLE * self.scale;
             return Some(RollSpot::ScrollBar(scroll_thumb::handle_at(x, self.bar_thumb(view), handle)));
@@ -432,6 +506,7 @@ mod tests {
             ruler_marks: RulerMarks::default(),
             subs: vec![Vec::new(); 3],
             zone: Some(RollSpan { start_step: 2, end_step: 20, low_row: 30, high_row: 44 }),
+            lane: 0,
         }
     }
 
@@ -439,7 +514,7 @@ mod tests {
     fn spots_match_the_drawing() {
         let library = library();
         let track = &library.patterns[0].tracks[0];
-        let layout = RollLayout::new(1100, 680, Scale::ONE, 0, (4, 4));
+        let layout = RollLayout::new(1100, 680, Scale::ONE, 0, (4, 4), None);
         // Track BASS is an octave down: its C is MIDI 48, row 36.
         let row = note_row(&track.notes[0], track);
         assert_eq!(row, 36);
@@ -473,7 +548,7 @@ mod tests {
 
     #[test]
     fn scroll_stays_on_the_keyboard() {
-        let layout = RollLayout::new(1100, 680, Scale::ONE, 0, (4, 4));
+        let layout = RollLayout::new(1100, 680, Scale::ONE, 0, (4, 4), None);
         let rows = layout.visible_rows();
         assert!(rows < TOTAL_KEYS);
         assert_eq!(layout.centered_top(0), rows - 1);
@@ -497,7 +572,7 @@ mod tests {
         for (w, h) in [(1, 1), (40, 30), (1100, 680)] {
             let mut pixels = vec![0; w * h];
             let mut canvas = Canvas::new(&mut pixels, w, h);
-            let layout = RollLayout::new(w as i32, h as i32, Scale::ONE, 1, (4, 4));
+            let layout = RollLayout::new(w as i32, h as i32, Scale::ONE, 1, (4, 4), None);
             for first_beat in [0, 4] {
                 draw(&mut canvas, &view(track, first_beat, layout.centered_top(40)), &layout, "Piano Roll - BASS");
             }

@@ -47,9 +47,13 @@ impl Session {
             return false;
         }
         let scale = size.2;
-        let height = scale.units(layout.lane_rect().h);
-        self.chrome.grid_hold = Some(GridHold::LaneResize(LaneResize { y, height, scale }));
+        self.lane_resize_hold(y, scale.units(layout.lane_rect().h), scale);
         true
+    }
+
+    /// The lane's top edge pressed at `y`, with `height` its bars' height now.
+    pub(super) fn lane_resize_hold(&mut self, y: i32, height: i32, scale: Scale) {
+        self.chrome.grid_hold = Some(GridHold::LaneResize(LaneResize { y, height, scale }));
     }
 
     /// The mouse moved to `y` with the lane's top edge held: the lane as
@@ -66,7 +70,7 @@ impl Session {
     }
 
     /// The lane's setting (velocity, chance...).
-    fn lane_prop(&self) -> Option<&'static Prop> {
+    pub(super) fn lane_prop(&self) -> Option<&'static Prop> {
         LANES.get(usize::from(self.editors.lane)).and_then(|(key, _)| editors::note_prop(key))
     }
 
@@ -85,10 +89,12 @@ impl Session {
         let Some(layout) = self.grid_layout(size) else { return false };
         let (Some(t), Some(prop)) = (self.editor_track(), self.lane_prop()) else { return false };
         let Some(track) = self.track(t) else { return false };
-        let Some(step) = layout.lane_step(x, y, view::steps_per_beat(track)) else { return false };
-        let value = lane_value(prop, layout.lane_fraction(y));
+        let spb = view::steps_per_beat(track);
+        let geometry = layout.lane_geometry(spb);
+        let Some(step) = geometry.step_at(x, y) else { return false };
+        let value = lane_value(prop, geometry.fraction(y));
         self.chrome.grid_hold = Some(GridHold::Lane(LaneDrag { track: t, prop, step, value }));
-        self.lane_paint(&layout, t, prop, [(step, value), (step, value)]);
+        self.lane_paint(t, prop, spb, [(step, value), (step, value)]);
         true
     }
 
@@ -98,13 +104,15 @@ impl Session {
         let Some(GridHold::Lane(drag)) = self.chrome.grid_hold else { return false };
         let Some(layout) = self.grid_layout(size) else { return false };
         let Some(track) = self.track(drag.track) else { return false };
-        let step = layout.lane_step_clamped(x, view::steps_per_beat(track));
-        let value = lane_value(drag.prop, layout.lane_fraction(y));
+        let spb = view::steps_per_beat(track);
+        let geometry = layout.lane_geometry(spb);
+        let step = geometry.step_clamped(x);
+        let value = lane_value(drag.prop, geometry.fraction(y));
         if (step, value) == (drag.step, drag.value) {
             return false;
         }
         self.chrome.grid_hold = Some(GridHold::Lane(LaneDrag { step, value, ..drag }));
-        self.lane_paint(&layout, drag.track, drag.prop, [(drag.step, drag.value), (step, value)]);
+        self.lane_paint(drag.track, drag.prop, spb, [(drag.step, drag.value), (step, value)]);
         true
     }
 
@@ -114,6 +122,9 @@ impl Session {
         if self.chrome.covered() {
             return false;
         }
+        if self.piano_roll_open() {
+            return self.draw_roll_lane_tooltip(canvas, scale);
+        }
         let Some(layout) = self.grid_layout((canvas.width(), canvas.height(), scale)) else { return false };
         let (Some(t), Some(prop)) = (self.editor_track(), self.lane_prop()) else { return false };
         let Some(track) = self.track(t) else { return false };
@@ -122,18 +133,13 @@ impl Session {
         let value = if let Some(GridHold::Lane(drag)) = self.chrome.grid_hold {
             lane_setting(prop, drag.value)
         } else {
-            let Some(step) = layout.lane_step(x, y, spb) else { return false };
-            let at = i64::from(layout.start_beat()) * i64::from(spb) + step;
-            let note = track.notes.iter().find(|n| absolute_step(n.beat, n.step, spb) == at);
+            let geometry = layout.lane_geometry(spb);
+            let Some(step) = geometry.step_at(x, y) else { return false };
+            let note = track.notes.iter().find(|n| absolute_step(n.beat, n.step, spb) == step);
             let Some(note) = note else { return false };
             editors::note_lane_value(note, prop)
         };
-        let text = match value {
-            Some(value) => format!("{} {}", prop.label, prop.format.value(value, "")),
-            None => format!("{} off", prop.label),
-        };
-        let lane = layout.lane_rect();
-        view::draw_tooltip(canvas, &text, Rect::new(x, lane.y, 0, lane.h), scale);
+        draw_lane_value_tooltip(canvas, x, layout.lane_rect(), scale, prop, value);
         true
     }
 
@@ -144,8 +150,14 @@ impl Session {
         let (Some(t), Some(prop)) = (self.editor_track(), self.lane_prop()) else { return false };
         let Some(track) = self.track(t) else { return false };
         let spb = view::steps_per_beat(track);
-        let Some(step) = layout.lane_step(x, y, spb) else { return false };
-        let at = i64::from(layout.start_beat()) * i64::from(spb) + step;
+        let Some(step) = layout.lane_geometry(spb).step_at(x, y) else { return false };
+        self.open_lane_menu(t, prop, step, x, y);
+        true
+    }
+
+    /// Open the lane's menu at `(x, y)`, for the notes of step `at` of track `t`.
+    pub(super) fn open_lane_menu(&mut self, t: usize, prop: &'static Prop, at: i64, x: i32, y: i32) {
+        let Some(track) = self.track(t) else { return };
         let title = format!("{} - {}", track.name, prop.label);
         let lines = [
             (LaneAction::ResetStep(at), "Reset this step".to_owned()),
@@ -153,7 +165,6 @@ impl Session {
             (LaneAction::AutoHeight, "Automatic height".to_owned()),
         ];
         self.chrome.widgets.open_dropdown(Dropdown::menu(Id::LaneMenu, x, y, title, lines));
-        true
     }
 
     /// An action of the lane's menu: the notes of a step, or every note of
@@ -185,20 +196,17 @@ impl Session {
         self.message = format!("{} reset on {}", prop.label.to_lowercase(), notes_count(values.len()));
     }
 
-    /// The notes of track `t` on the page's steps from `from` to `to` (each
-    /// a step of the page and a value) take the values between, each its
-    /// step's.
-    fn lane_paint(&mut self, layout: &view::Layout, t: usize, prop: &'static Prop, [from, to]: [(i64, f64); 2]) {
+    /// The notes of track `t` from absolute step `from` to `to` (each a step
+    /// and a value) take the values between, each its step's.
+    fn lane_paint(&mut self, t: usize, prop: &'static Prop, spb: i32, [from, to]: [(i64, f64); 2]) {
         let Some(track) = self.track(t) else { return };
-        let spb = view::steps_per_beat(track);
-        let start = i64::from(layout.start_beat()) * i64::from(spb);
         let (low, high) = (from.0.min(to.0), from.0.max(to.0));
         let values: Vec<(usize, Option<f64>)> = track
             .notes
             .iter()
             .enumerate()
             .filter_map(|(n, note)| {
-                let step = absolute_step(note.beat, note.step, spb) - start;
+                let step = absolute_step(note.beat, note.step, spb);
                 (low..=high).contains(&step).then(|| (n, lane_setting(prop, between(from, to, step, prop))))
             })
             .collect();
@@ -228,13 +236,30 @@ fn notes_count(count: usize) -> String {
 
 /// What a note's `prop` is set to by a painted `value`: a parameter lock at
 /// the bottom of the lane is cleared (`None`).
-fn lane_setting(prop: &Prop, value: f64) -> Option<f64> {
+pub(super) fn lane_setting(prop: &Prop, value: f64) -> Option<f64> {
     (!(editors::is_lock(prop) && value <= prop.min)).then_some(value)
 }
 
 /// The value of setting `prop` at `fraction` of the lane's height, on its steps.
-fn lane_value(prop: &Prop, fraction: f64) -> f64 {
+pub(super) fn lane_value(prop: &Prop, fraction: f64) -> f64 {
     snap(prop, prop.min + fraction * (prop.max - prop.min))
+}
+
+/// The bubble over the lane's `lane` rect at `x`: `value` of `prop`, or that
+/// the note's lock is off (`None`).
+pub(super) fn draw_lane_value_tooltip(
+    canvas: &mut Canvas,
+    x: i32,
+    lane: Rect,
+    scale: Scale,
+    prop: &Prop,
+    value: Option<f64>,
+) {
+    let text = match value {
+        Some(value) => format!("{} {}", prop.label, prop.format.value(value, "")),
+        None => format!("{} off", prop.label),
+    };
+    view::draw_tooltip(canvas, &text, Rect::new(x, lane.y, 0, lane.h), scale);
 }
 
 /// `value` on the steps of `prop`, in its range.

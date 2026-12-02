@@ -14,7 +14,7 @@ use ordrumbox_logic::block::BEAT_UNITS;
 
 mod lane;
 use lane::{LANE_GAP, MAX_LANE};
-pub use lane::{MAX_LANE_SET, lane_height};
+pub use lane::{LANE_LIST_HEIGHT, MAX_LANE_SET, lane_height};
 
 /// What is under the mouse.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

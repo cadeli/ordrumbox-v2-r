@@ -180,17 +180,21 @@ impl Session {
             self.chrome.beat_window,
             self.chrome.lane_height,
         );
-        let (values, labels): (Vec<_>, Vec<_>) =
-            editors::LANES.iter().enumerate().map(|(i, (_, label))| (i.to_string(), (*label).to_owned())).unzip();
-        let selected = usize::from(self.editors.lane).min(labels.len().saturating_sub(1));
-        let kind = Kind::Select { values, labels, selected };
-        layout.items.push(Item::new(Some(Id::LaneList), grid.lane_list_rect(), kind));
+        layout.items.push(Item::new(Some(Id::LaneList), grid.lane_list_rect(), self.lane_kind()));
         let spec = Spec::slider(0.0, 1.0, 0.01, 1.0);
         for (t, track) in pattern.tracks.iter().enumerate().take(grid.tracks()) {
             let (value, lfo) = self.shown_track_volume(t, track.volume, spec);
             let kind = Kind::Value { spec, value, label: None, text: String::new(), lfo };
             layout.items.push(Item::new(Some(Id::TrackVolume(t)), grid.volume_rect(t), kind));
         }
+    }
+
+    /// The list that picks the lane's setting (the grid's, the piano roll's).
+    pub(super) fn lane_kind(&self) -> Kind {
+        let (values, labels): (Vec<_>, Vec<_>) =
+            editors::LANES.iter().enumerate().map(|(i, (_, label))| (i.to_string(), (*label).to_owned())).unzip();
+        let selected = usize::from(self.editors.lane).min(labels.len().saturating_sub(1));
+        Kind::Select { values, labels, selected }
     }
 
     /// The volume a slider or a fader of track `t` shows, and whether

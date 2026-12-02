@@ -12,6 +12,9 @@ use crate::view::Spot;
 /// What the mouse does on a beat scroll bar (the grid's, the piano roll's): its handles, the rest.
 const ZOOM_HINT: &str = "ZOOM   drag: show more or fewer beats   Ctrl+wheel: zoom around the pointer";
 const BEATS_HINT: &str = "BEATS   drag: scroll   Shift+wheel: scroll   drag an end of the thumb: zoom";
+/// What the mouse does on the bars of the lane under the grid or the piano roll.
+const LANE_HINT: &str = "LANE   click or drag: set the note's setting (its height)   right-click: reset, height";
+const LANE_EDGE_HINT: &str = "LANE   drag: taller or shorter   right-click a bar: reset, height";
 
 /// What the mouse does on `spot`, in the song panel.
 const fn song_hint(spot: SongSpot) -> &'static str {
@@ -92,6 +95,8 @@ impl Session {
             return match layout.spot_at(&self.roll_view(&layout)?, x, y)? {
                 RollSpot::ScrollBar(Some(_)) => Some(ZOOM_HINT),
                 RollSpot::ScrollBar(None) => Some(BEATS_HINT),
+                RollSpot::LaneEdge => Some(LANE_EDGE_HINT),
+                RollSpot::Lane(_) => Some(LANE_HINT),
                 _ => None,
             };
         }

@@ -22,7 +22,7 @@ pub fn help(id: Id) -> Option<Help> {
         },
         Id::GenerationAdvanced => ["Advanced settings", "the manual, Groovy, Engine and Compose settings"],
         Id::Regenerate => ["New line", "write this track's line again, in its style"],
-        Id::LaneList => ["Lane list", "which note setting the bars under the grid show"],
+        Id::LaneList => ["Lane list", "which note setting the bars under the grid or the piano roll show"],
         Id::LfoPower(_) => ["LFO on / off", "lit: this setting moves with its LFO"],
         Id::LfoType(_) => ["LFO wave", "the shape the setting follows"],
         Id::LfoTypeStep(_, Step::Previous) => ["Previous wave", "the LFO's wave before the one shown"],

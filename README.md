@@ -89,8 +89,9 @@ channels, the tracks left take keys of channel 10 from 84 up.
 One row per track, a page of beats across: 4 beats, or 8 or 16 when the window is wide
 enough for steps of a usable size. The bar beside **+ NEW TRACK** scrolls
 the beats: drag its thumb, or the wheel with Shift held. The two ends of the thumb zoom (drag
-one: the other stays), as does Ctrl+wheel around the pointer; down to one beat across. Under the rows, the **lane** shows one setting of the
-track editor's track, a bar per note: **VELOCITY**, **CHANCE** (its probability), **RETRIG**
+one: the other stays), as does Ctrl+wheel around the pointer; down to one beat across. Under the
+rows, the **lane** shows one setting of the track editor's track, a bar per note (side by side
+when several notes share a step): **VELOCITY**, **CHANCE** (its probability), **RETRIG**
 (how many times it plays), **PAN**, **PITCH** (whole semitones, the middle is no change), **LENGTH** (how long it is held, in steps) or **SHIFT**
 (how early or late it plays, off the grid), picked by the list on its left. Click a bar to set
 its value at that height, or drag across the bars to draw them; a drag is one undo step. A bubble gives the
@@ -114,7 +115,10 @@ A note's **Length** (a knob beside Velocity, Pitch and Pan, 1 step by default, a
 long a synth note is held before its release, and how long the MIDI note sent or exported
 lasts; a sample plays to its own end whatever the length. In the piano roll a note is as wide
 as it is long: drag its right edge to draw it out. The bar under the piano roll scrolls and
-zooms its beats like the grid's. Its **Shift** moves it off the grid, up
+zooms its beats like the grid's. Under that bar, the same **lane** as the grid's (the setting picked
+by its list, at the left, and the same height) shows one bar per note of the roll's track, side by
+side when several notes share a step: click or drag a bar to set that note's setting, right-click
+for the reset menu, and drag the strip above it to set its height. Its **Shift** moves it off the grid, up
 to half a step early or late, with its retriggers.
 
 ## Keys

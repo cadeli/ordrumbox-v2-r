@@ -106,7 +106,14 @@ impl Session {
     pub(super) fn roll_layout(&self, size: (i32, i32, Scale)) -> RollLayout {
         let body = self.body(size);
         let spb = self.roll_track().and_then(|t| self.track(t)).map_or(4, steps_per_beat);
-        RollLayout::new(body.main_w, body.editor_h, size.2, self.status.len(), (spb, self.roll_shown_beats()))
+        RollLayout::new(
+            body.main_w,
+            body.editor_h,
+            size.2,
+            self.status.len(),
+            (spb, self.roll_shown_beats()),
+            self.chrome.lane_height,
+        )
     }
 
     /// The beats across the grid: four, or as many as the scroll bar zoomed to.
@@ -149,6 +156,7 @@ impl Session {
             subs: Vec::new(),
             zone: self.roll_zone().map(|zone| self.roll_span(&zone, track)),
             ruler_marks: self.ruler_marks(),
+            lane: usize::from(self.editors.lane),
         };
         let span = SpanResolver::new(track);
         let mut rng = Rng::new(1);
@@ -175,6 +183,9 @@ impl Session {
         let values = (0..pattern.tracks.len()).map(|i| i.to_string()).collect();
         let selected = self.roll_track().unwrap_or(0);
         layout.items.push(Item::new(Some(Id::RollTrack), rect, Kind::Select { values, labels, selected }));
+        if roll.lane.h > 0 {
+            layout.items.push(Item::new(Some(Id::LaneList), roll.lane_select_rect(), self.lane_kind()));
+        }
     }
 
     /// The header's track list: show track `t`.
@@ -322,6 +333,9 @@ impl Session {
                 }
             }
             (RollSpot::Cell { step, row }, Button::Right) => self.roll_grid_menu(t, step, row, x, y),
+            (RollSpot::LaneEdge, Button::Left) => return self.roll_lane_resize_press(size, x, y),
+            (RollSpot::Lane(_), Button::Left) => return self.roll_lane_press(size, x, y),
+            (RollSpot::Lane(_), Button::Right) => return self.roll_lane_menu(size, x, y),
             _ => return false,
         }
         true

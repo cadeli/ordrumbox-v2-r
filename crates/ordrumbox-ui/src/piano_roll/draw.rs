@@ -2,6 +2,7 @@
 //! and their ghosts, the zone, the cursor and the playhead.
 
 use super::*;
+use crate::view::LaneBars;
 
 /// Draw the piano roll; `title` names the track.
 pub fn draw(canvas: &mut Canvas, view: &RollView, layout: &RollLayout, title: &str) {
@@ -40,6 +41,7 @@ pub fn draw(canvas: &mut Canvas, view: &RollView, layout: &RollLayout, title: &s
     if let Some(step) = view.playhead.filter(|&p| p >= start && p < end) {
         canvas.fill_rect(layout.step_x(view, step), layout.grid.y, 2 * s, grid_h, PLAYHEAD);
     }
+    draw_lane(canvas, view, layout);
     if first_row > 0 || view.top_row < TOTAL_KEYS - 1 {
         let hint = format!("{} - {}", midi_name(row_midi(view.top_row)), midi_name(row_midi(first_row)));
         canvas.text(layout.keys.x, layout.grid.y + grid_h + 4 * s, &hint, s, theme::muted());
@@ -222,6 +224,16 @@ fn draw_zone(canvas: &mut Canvas, view: &RollView, layout: &RollLayout, zone: &R
     let r = Rect::new(left, top, right - left, bottom - top);
     canvas.shade_rect(r.x, r.y, r.w, r.h, ZONE, ZONE_OPACITY);
     stroke(canvas, r, layout.scale.px(), ZONE);
+}
+
+/// The lane under the grid: one setting of each note of the page, a bar per
+/// note, side by side when several notes share a step.
+fn draw_lane(canvas: &mut Canvas, view: &RollView, layout: &RollLayout) {
+    let Some(prop) = crate::editors::LANES.get(view.lane).and_then(|(key, _)| crate::editors::note_prop(key)) else {
+        return;
+    };
+    let bars = LaneBars { track: view.track, prop, selected: view.selected, color: view.color };
+    crate::view::draw_lane(canvas, &layout.lane_geometry(view), Some(bars));
 }
 
 /// A diamond filling the `size` square at `(x, y)`.
