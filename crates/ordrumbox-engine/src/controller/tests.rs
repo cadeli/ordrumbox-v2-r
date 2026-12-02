@@ -123,6 +123,22 @@ fn plays_pass_after_pass_like_an_audio_callback() {
 }
 
 #[test]
+fn an_edit_before_the_engine_takes_a_play_is_heard_in_the_first_pass() {
+    let parse = |text: &str| Library::parse(text).unwrap().0;
+    let library = parse(r#"{"patterns":[{"name":"p","bpm":120,"tracks":[{"name":"KICK","notes":[{}]}]}]}"#);
+    let silent = parse(r#"{"patterns":[{"name":"p","bpm":120,"tracks":[{"name":"KICK","notes":[]}]}]}"#);
+    let (mut controller, mut audio) = Controller::new(8000.0, bank(), Scales::default(), SynthPresets::default());
+    controller.play(&library, Mode::Pattern(0));
+    // The note is taken out before the first callback.
+    controller.refresh(&silent);
+    let (mut l, mut r) = (vec![0.0; 256], vec![0.0; 256]);
+    controller.update(&silent);
+    audio.render(&mut l, &mut r);
+    assert_eq!(controller.position().map(|p| p.pass), Some(0));
+    assert!(l.iter().all(|s| *s == 0.0), "the first pass is the edited one");
+}
+
+#[test]
 fn a_pattern_selected_while_playing_waits_for_the_end_of_the_pass() {
     let (library, _) = Library::parse(
         r#"{"patterns":[{"name":"a","bpm":120,"tracks":[{"name":"KICK","notes":[{}]}]},

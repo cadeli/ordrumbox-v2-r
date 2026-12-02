@@ -164,6 +164,7 @@ impl Engine {
         };
         lock.apply(base, &mut channel.target);
         lock.apply(base, &mut channel.current);
+        channel.lock = *lock;
     }
 
     /// Start the live notes due at `offset` in the quantum; frames until
@@ -186,12 +187,15 @@ impl Engine {
         usize::try_from(next.clock.saturating_sub(now)).ok()
     }
 
-    /// Set the strip targets from the LFO values of the tick playing.
+    /// Set the strip targets from the LFO values of the tick playing; a
+    /// note's lock wins over them until the next note.
     fn apply_lfos(&mut self) {
         let Some(pass) = &self.current else { return };
         let tick = pass.tick_at(self.frame);
         for lfo in pass.lfos.iter().filter(|l| l.track < MAX_TRACKS) {
-            lfo.apply(tick, &mut self.channels[lfo.track].target);
+            let channel = &mut self.channels[lfo.track];
+            lfo.apply(tick, &mut channel.target);
+            channel.lock.hold(&mut channel.target);
         }
     }
 

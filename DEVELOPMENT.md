@@ -208,6 +208,31 @@ Each change of behaviour, with the snapshots it rewrote, or "No snapshot changed
 says what was true when it was written; when a later change undoes part of it, that part is taken out of it, so that
 no two entries contradict each other.
 
+Sound fixes of the review (lot 3, `REVIEW_LOTS.md`):
+
+- A song loops on its loop length as it is, fractional (`Song::length_measures` no longer floors it), for the sound,
+  the screen and the exports alike, and a fractional `loopMeasures` loads as it was saved: a song ending on a clip of
+  3 beats plays it. This rewrote `edge_library_rust.json`, by its `--ignored` test (`loopMeasures` 7.9 where it
+  said 7).
+- Two clips of one pattern draw their notes apart: the song's cache of drawn hits is keyed by clip, not by pattern.
+  No snapshot changed.
+- A track delay of less than a frame reads the last frame written, not the oldest of the line (an echo of 2 s).
+  No snapshot changed.
+- A note without lock puts back the filter and the reverb the lock of the note before switched on, and a note's lock
+  holds over the track's LFOs and the song's lanes until the next note. No snapshot changed.
+- The synth's filter envelope starts its decay in the step that ends its attack: no one-sample peak with a decay
+  of 0. This rewrote `synth_renders.bin`, by its `--ignored` test (`CHH_SYNTH` within 6e-5, `busy_18` and
+  `busy_25` more).
+- A synth note released at time 0 is released (`release_time` is an `Option`).
+- A synth note's velocity is clamped to 0–1 for its level as it was for its filter.
+- The synth's filter Q goes to 24 in the sound as on its knobs (`SYNTH_MAX_Q`); it stopped at 20. No snapshot
+  changed.
+- The Groove lane's value is a groove amount on every track, shown as the track's Amount knob shows it ("0.33",
+  not "0.33 beat"); on a straight track it plays the swing of `Groove::swing(2)`, as before.
+- The exports keep the returns set in the mixer after a kit changes.
+- An edit made before the engine takes a Play is heard in the first pass: the waiting Play is built again.
+- `normalizeKit` (and Normalize kit) brings the samples to −3 dB, the kits' peak (`KIT_PEAK_DB`), not 0 dB.
+
 The piano roll has a lane under its scroll bar, the same setting and height as the grid's lane (`editors.lane`,
 `chrome.lane_height`): a bar per note of its track, side by side when several notes share a step. A press or a drag
 sets the note of the bar under the pointer (the grid's lane sets every note of the step), as one undo step, and the

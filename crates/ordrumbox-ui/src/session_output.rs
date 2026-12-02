@@ -1,9 +1,11 @@
 //! The master bus and the shared returns' settings (the mixer shows them):
-//! sent to the player as they change and saved to `settings.json` half a
-//! second after the last change.
+//! sent to the player and to the offline renders as they change, and saved
+//! to `settings.json` half a second after the last change.
 
 use ordrumbox_core::num;
-use ordrumbox_engine::{MasterSettings, ReturnSettings};
+use ordrumbox_engine::offline::{self, RenderSetup};
+use ordrumbox_engine::{MasterSettings, ReturnSettings, SampleBank};
+use std::sync::Arc;
 
 use super::Session;
 use crate::store;
@@ -81,6 +83,20 @@ impl Session {
         if save {
             self.saving.master.touch();
         }
+    }
+
+    /// The offline renders' setup on `bank` and `kit`, with the returns the
+    /// player has; none without a sample.
+    pub(super) fn render_setup(&self, bank: &Arc<SampleBank>, kit: String) -> Option<RenderSetup> {
+        (!bank.samples.is_empty()).then(|| RenderSetup {
+            bank: bank.clone(),
+            scales: self.generators.scales.clone(),
+            synths: self.synths.presets.clone(),
+            kit,
+            sample_rate: offline::EXPORT_RATE,
+            seed: 1,
+            returns: self.output_panel.returns,
+        })
     }
 
     /// Setting `key` of the returns at `value`.

@@ -407,6 +407,48 @@ mod tests {
     use ordrumbox_core::Library;
     use ordrumbox_dsp::SampleBuffer;
 
+    /// A bank of one sample `X` of one frame, decaying over `decay_ms`.
+    fn one_sample_bank(decay_ms: Option<f64>) -> SampleBank {
+        let sample = KitSample {
+            key: Some("X".into()),
+            display_name: "x".into(),
+            path: "x".into(),
+            decay_ms,
+            ..Default::default()
+        };
+        let buffer = SampleBuffer::mono(vec![1.0], 48_000).into();
+        SampleBank { samples: vec![BankSample { kit: "k".into(), sample, buffer }] }
+    }
+
+    #[test]
+    fn two_clips_of_one_pattern_draw_their_notes_apart() {
+        // 16 notes at a chance of one half, a measure; clips at measures 0 and 1.
+        let notes: Vec<String> = (0..16).map(|n| format!(r#"{{"beat":{},"probability":0.5}}"#, n / 4)).collect();
+        let text = format!(
+            r#"{{"patterns":[{{"id":"a","name":"a","tracks":[{{"name":"HAT","notes":[{}]}}]}}],
+              "songs":[{{"id":"s","name":"s","clips":[{{"pattern":"a","startMeasure":0}},{{"pattern":"a","startMeasure":1}}]}}]}}"#,
+            notes.join(",")
+        );
+        let (library, _) = Library::parse(&text).unwrap();
+        let bank = one_sample_bank(None);
+        let sounds = vec![vec![TrackSound::Sample(0)]];
+        let (scales, synths) = (Scales::default(), SynthPresets::default());
+        let context = SongContext {
+            bank: &bank,
+            patterns: &library.patterns,
+            sounds: &sounds,
+            scales: &scales,
+            synths: &synths,
+            sample_rate: 48_000.0,
+        };
+        let (mut rng, mut cache) = (Rng::new(1), HitsCache::new());
+        let mut frames = |measure| -> Vec<u64> {
+            let pass = build_song_pass(&library.songs[0], measure, &mut rng, &mut cache, context);
+            pass.events.iter().map(|e| e.frame).collect()
+        };
+        assert_ne!(frames(0), frames(1), "the second clip draws again");
+    }
+
     #[test]
     fn song_pass_layers_the_clips_of_each_measure() {
         let (library, _) = Library::parse(
@@ -417,20 +459,7 @@ mod tests {
                 {"pattern":"a","startMeasure":0,"measureCount":2},{"pattern":"b","startMeasure":1,"measureCount":2}]}]}"#,
         )
         .unwrap();
-        let instrument = KitSample {
-            key: Some("X".into()),
-            display_name: "x".into(),
-            path: "x".into(),
-            decay_ms: Some(100.0),
-            ..Default::default()
-        };
-        let bank = SampleBank {
-            samples: vec![BankSample {
-                kit: "k".into(),
-                sample: instrument,
-                buffer: SampleBuffer::mono(vec![1.0], 48_000).into(),
-            }],
-        };
+        let bank = one_sample_bank(Some(100.0));
         let sounds = vec![vec![TrackSound::Sample(0); 2]; 2];
         let (scales, synths) = (Scales::default(), SynthPresets::default());
         let context = SongContext {
@@ -472,15 +501,7 @@ mod tests {
                 "notes":[{{"beat":0}},{{"beat":2}}]}}]}}]}}"#
         );
         let (library, _) = Library::parse(&text).unwrap();
-        let instrument =
-            KitSample { key: Some("X".into()), display_name: "x".into(), path: "x".into(), ..Default::default() };
-        let bank = SampleBank {
-            samples: vec![BankSample {
-                kit: "k".into(),
-                sample: instrument,
-                buffer: SampleBuffer::mono(vec![1.0], 48_000).into(),
-            }],
-        };
+        let bank = one_sample_bank(None);
         let mut synths = SynthPresets::default();
         synths.set("S", ordrumbox_core::json::parse(r#"{"vco1":{"gain":1,"octave":0}}"#).unwrap());
         let sounds = [sound];

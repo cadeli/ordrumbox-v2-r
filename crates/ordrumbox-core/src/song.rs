@@ -60,8 +60,8 @@ pub struct Song {
     /// One tempo for the whole song.
     pub bpm: f64,
     /// Explicit loop length in measures; `None` loops at the end of the last
-    /// clip. Whole on load; a song edit sets it to the end of the
-    /// last clip, which may be fractional.
+    /// clip. A song edit sets it to the end of the last clip, which may be
+    /// fractional (0.75 for a clip of 3 beats).
     pub loop_measures: Option<f64>,
     pub clips: Vec<SongClip>,
     /// Lanes that switch controls of its instruments along it (`automation.rs`).
@@ -88,11 +88,11 @@ impl Song {
         self.clips.iter().map(|clip| f64::from(clip.start_measure) + clip.length_measures).fold(0.0, f64::max)
     }
 
-    /// Loop length: `loop_measures` floored (at
-    /// least 1) when set, else [`Song::content_measures`].
+    /// Loop length, the one the sound, the screen and the exports use:
+    /// `loop_measures` as it is when set, else [`Song::content_measures`].
     pub fn length_measures(&self) -> f64 {
         match self.loop_measures {
-            Some(count) if count > 0.0 => count.floor().max(1.0),
+            Some(count) if count > 0.0 => count,
             _ => self.content_measures(),
         }
     }
@@ -103,11 +103,11 @@ impl Song {
         self.length_measures().max(1.0).ceil() as u32 * STEPS_PER_MEASURE
     }
 
-    /// Where transport `tick` is in the song, in measures, fractional: wrapped on `loop_measures` as it is (not
-    /// floored), else on [`Song::length_measures`]; 0 before the start.
+    /// Where transport `tick` is in the song, in measures, fractional:
+    /// wrapped on [`Song::length_measures`]; 0 before the start.
     pub fn measure_at_tick(&self, tick: f64, ticks_per_beat: f64) -> f64 {
         let measure = tick / (ticks_per_beat * f64::from(BEATS_PER_MEASURE));
-        let total = self.loop_measures.unwrap_or_else(|| self.length_measures());
+        let total = self.length_measures();
         if total <= 0.0 || measure <= 0.0 {
             return measure.max(0.0);
         }
@@ -191,8 +191,8 @@ impl Song {
             name: text("name"),
             description: text("description"),
             bpm,
-            // Whole measures; under one, no loop (not a loop of 0 measures).
-            loop_measures: loop_count.map(f64::floor).filter(|count| *count > 0.0 && *count <= MAX_LOADED_MEASURES),
+            // As a song edit leaves it, fractional; 0 or less is no loop.
+            loop_measures: loop_count.filter(|count| *count > 0.0 && *count <= MAX_LOADED_MEASURES),
             clips,
             automations: automations_from_json(field("automations"), &format!("{at}.automations"), issues),
         };
@@ -403,11 +403,13 @@ mod tests {
         let (song, dropped) = Song::from_json(&raw, &ids(&["a"]), "s", &mut Vec::new()).unwrap();
         assert_eq!(song.id, "ebauche");
         assert_eq!(song.bpm, 140.0);
-        assert_eq!(song.loop_measures, Some(7.0));
+        assert_eq!(song.loop_measures, Some(7.9));
         assert_eq!(song.clips, [SongClip { pattern_id: "a".into(), start_measure: 2, length_measures: 1.0 }]);
-        // Under a measure there is no loop, rather than one of 0 measures that a save would not keep.
+        // A loop under a measure is kept (a song of one 2-beat clip); one of 0 is no loop.
         let short = json::parse(r#"{"name":"s","loopMeasures":0.5}"#).unwrap();
-        assert_eq!(Song::from_json(&short, &ids(&[]), "s", &mut Vec::new()).unwrap().0.loop_measures, None);
+        assert_eq!(Song::from_json(&short, &ids(&[]), "s", &mut Vec::new()).unwrap().0.loop_measures, Some(0.5));
+        let none = json::parse(r#"{"name":"s","loopMeasures":0}"#).unwrap();
+        assert_eq!(Song::from_json(&none, &ids(&[]), "s", &mut Vec::new()).unwrap().0.loop_measures, None);
         assert_eq!(
             dropped,
             [
@@ -426,8 +428,8 @@ mod tests {
         assert_eq!(song.content_measures(), 12.0);
         song.loop_measures = Some(16.0);
         assert_eq!(song.length_measures(), 16.0);
-        song.loop_measures = Some(0.75);
-        assert_eq!(song.length_measures(), 1.0);
+        song.loop_measures = Some(2.75);
+        assert_eq!(song.length_measures(), 2.75, "a clip that ends the song inside a measure is played");
         assert_eq!(measures_for_pattern(3), 0.75);
     }
 
@@ -451,7 +453,7 @@ mod tests {
         assert_eq!(at(&song, 4.0), 1.25);
         assert_eq!(at(&song, -1.0), 0.0);
 
-        // A loop length is taken as it is, not floored like `length_measures`.
+        // A loop length is taken as it is, not floored.
         song.loop_measures = Some(1.5);
         assert_eq!(at(&song, 1.5), 0.0);
         assert_eq!(at(&song, 2.0), 0.5);
@@ -467,6 +469,28 @@ mod tests {
         assert_eq!(ids, ["x", "x-alt", "x-alt-2"]);
         let at: Vec<_> = issues.iter().map(|i| i.at.as_str()).collect();
         assert_eq!(at, ["songs[3]", "songs[4]"]);
+    }
+
+    #[test]
+    fn a_song_ending_on_a_short_clip_plays_it_before_looping() {
+        // A 4-beat clip, then a 3-beat one at measure 1: the song is 1.75 measures.
+        let patterns = [
+            crate::Pattern { id: "a".into(), beat_count: 4, ..Default::default() },
+            crate::Pattern { id: "b".into(), beat_count: 3, ..Default::default() },
+        ];
+        let clip = |id: &str, start| SongClip {
+            pattern_id: id.into(),
+            start_measure: start,
+            length_measures: measures_for_pattern(patterns.iter().find(|p| p.id == id).unwrap().beat_count),
+        };
+        let mut song = Song::from_json(&json::parse("{}").unwrap(), &HashSet::new(), "s", &mut Vec::new()).unwrap().0;
+        song.clips = vec![clip("a", 0), clip("b", 1)];
+        song.loop_measures = Some(song.content_measures());
+        let at_beat = |beat: u64| song.active_clips_at(&patterns, beat, 1).iter().map(|c| c.clip).collect::<Vec<_>>();
+        assert_eq!(at_beat(4), [1], "the short clip sounds");
+        assert_eq!(at_beat(6), [1]);
+        assert_eq!(at_beat(7), [0], "then the song loops");
+        assert_eq!(song.measure_at_tick(7.0, 1.0), 0.0, "and the screen with it");
     }
 
     #[test]

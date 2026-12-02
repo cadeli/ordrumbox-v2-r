@@ -4,12 +4,11 @@
 
 use ordrumbox_core::num::db_to_gain;
 use ordrumbox_dsp::SampleBuffer;
+use ordrumbox_engine::kit::KIT_PEAK_DB;
 
 use crate::kit::{DC_LIMIT, END_LEVEL_LIMIT_DB, LEAD_IN_LIMIT_MS};
 use crate::measure::{END_WINDOW_MS, LEAD_IN_LEVEL, amplitude_db, rms};
 
-/// The peak level of the kits' samples.
-pub const DEFAULT_PEAK_DB: f64 = -3.0;
 /// Long enough to sound like the sample's own decay, short enough for a short sample.
 pub const DEFAULT_FADE_OUT_MS: f64 = 130.0;
 /// What a trimmed sample keeps before its start, faded in.
@@ -35,7 +34,7 @@ pub struct FixSettings {
 
 impl Default for FixSettings {
     fn default() -> Self {
-        Self { peak_db: Some(DEFAULT_PEAK_DB), fade_out_ms: DEFAULT_FADE_OUT_MS, highpass_hz: None, length_ms: None }
+        Self { peak_db: Some(KIT_PEAK_DB), fade_out_ms: DEFAULT_FADE_OUT_MS, highpass_hz: None, length_ms: None }
     }
 }
 
@@ -246,7 +245,7 @@ mod tests {
 
     #[test]
     fn a_clean_sample_is_left_as_it_is() {
-        let samples = hit(0.0, 300.0, 10f64.powf(DEFAULT_PEAK_DB / 20.0), 40.0);
+        let samples = hit(0.0, 300.0, 10f64.powf(KIT_PEAK_DB / 20.0), 40.0);
         let peak = samples.iter().fold(0.0f32, |m, s| m.max(s.abs()));
         let samples: Vec<f32> = samples.iter().map(|s| s * 10f32.powf(-3.0 / 20.0) / peak).collect();
         let (result, _) = fixed(samples.clone(), &FixSettings::default());
@@ -276,7 +275,7 @@ mod tests {
         let (result, m) = fixed(samples, &FixSettings { fade_out_ms: 50.0, ..FixSettings::default() });
         assert!(result.changes.iter().any(|change| change.starts_with("DC 0.0")), "{:?}", result.changes);
         assert!(result.changes.last().unwrap().ends_with("set to -3.0 dB"), "{:?}", result.changes);
-        assert!((amplitude_db(m.peak) - DEFAULT_PEAK_DB).abs() < 0.01, "{}", m.peak);
+        assert!((amplitude_db(m.peak) - KIT_PEAK_DB).abs() < 0.01, "{}", m.peak);
         assert!(m.dc.abs() < DC_LIMIT);
     }
 

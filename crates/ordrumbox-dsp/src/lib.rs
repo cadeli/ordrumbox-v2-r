@@ -90,6 +90,10 @@ pub use voice::{SampleShape, SampleVoice, VoiceStart};
 pub const MIN_FILTER_FREQ: f64 = 20.0;
 /// Highest frequency a filter cutoff can take, in Hz.
 pub const MAX_FILTER_FREQ: f64 = 20_000.0;
+/// Lowest and highest Q (resonance) of a synth's filters: the knob's range,
+/// and what the sound uses.
+pub const SYNTH_MIN_Q: f64 = 0.1;
+pub const SYNTH_MAX_Q: f64 = 24.0;
 /// Lowest Q (resonance) a filter can take.
 pub const MIN_FILTER_Q: f64 = 0.707;
 /// Highest Q (resonance) a filter can take.

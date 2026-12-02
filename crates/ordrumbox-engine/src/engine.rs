@@ -18,6 +18,7 @@ use ordrumbox_dsp::{
 use crate::kit::SampleBank;
 use crate::midi::{BlockClock, BlockNote, CHANNEL_COUNT, KEY_COUNT, KeyMap, MidiNote, NoteOut};
 use crate::pass::{Event, Pass, Sound};
+use crate::strip_settings::StripLock;
 
 use clock_out::ClockSender;
 use returns::Returns;
@@ -98,6 +99,9 @@ struct Channel {
     idle: u32,
     /// The track whose sound is this strip's sidechain key.
     key: Option<usize>,
+    /// The locks of the last note of the pass: held over the LFOs and the
+    /// lanes until the next note.
+    lock: StripLock,
 }
 
 impl Channel {
@@ -185,6 +189,7 @@ impl Engine {
             lfo: [false; 4],
             idle: 0,
             key: None,
+            lock: StripLock::default(),
         };
         let quantum_seconds = QUANTUM as f32 / sample_rate;
         Self {
@@ -504,6 +509,7 @@ impl Engine {
             channel.target = *settings;
             channel.key = pass.keys.get(track).copied().flatten();
             channel.lfo = [false; 4];
+            channel.lock = StripLock::default();
         }
     }
 

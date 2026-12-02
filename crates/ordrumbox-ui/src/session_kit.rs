@@ -10,10 +10,9 @@ use crate::scale::Scale;
 use crate::view::KitView;
 use crate::{theme, view};
 use ordrumbox_core::instruments::catalog;
+use ordrumbox_engine::analysis;
 use ordrumbox_engine::analysis::Analysis;
 use ordrumbox_engine::kit::KitSample;
-use ordrumbox_engine::offline::RenderSetup;
-use ordrumbox_engine::{analysis, offline};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -113,15 +112,7 @@ impl Session {
             controller.refresh(self.editor.library());
         }
         let kit = self.kit().map(|k| k.name.clone()).unwrap_or_default();
-        self.render = (!bank.samples.is_empty()).then(|| RenderSetup {
-            bank: bank.clone(),
-            scales: self.generators.scales.clone(),
-            synths: self.synths.presets.clone(),
-            kit,
-            sample_rate: offline::EXPORT_RATE,
-            seed: 1,
-            returns: Default::default(),
-        });
+        self.render = self.render_setup(&bank, kit);
         match (self.kits.save(), errors.first()) {
             (Err(e), _) => self.save_failed(e),
             (Ok(()), Some(first)) => {

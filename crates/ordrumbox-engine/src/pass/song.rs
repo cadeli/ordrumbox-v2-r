@@ -20,8 +20,9 @@ use crate::kit::SampleBank;
 use crate::midi::{Target, track_targets};
 use crate::synth_preset::SynthPresets;
 
-/// Hits of a pattern repetition, kept between song passes so a
-/// pattern longer than a measure is drawn once per repetition.
+/// Hits of a repetition of a clip's pattern, by clip index and repetition,
+/// kept between song passes so a pattern longer than a measure is drawn
+/// once per repetition, and each clip draws its own.
 pub type HitsCache = HashMap<(usize, u64), Hits>;
 
 /// What a song pass is built from.
@@ -97,7 +98,7 @@ pub fn build_song_pass_at(
         for source in song.active_clips_at(context.patterns, tick, TICK) {
             let p = source.pattern;
             let pattern = &context.patterns[p];
-            let flat = cache.entry((p, source.loop_index)).or_insert_with(|| {
+            let flat = cache.entry((source.clip, source.loop_index)).or_insert_with(|| {
                 let pattern = song_notes::lane_pattern(&song.automations, pattern);
                 expand_hits(&pattern, u32::try_from(source.loop_index).unwrap_or(u32::MAX), rng, context.scales)
             });
@@ -107,11 +108,8 @@ pub fn build_song_pass_at(
     }
     events.sort_by_key(|e| e.frame);
     // Repetitions this pass is past are not needed again.
-    cache.retain(|&(p, loop_index), _| {
-        song.active_clips_at(context.patterns, first_tick + u64::from(ticks), TICK)
-            .iter()
-            .any(|s| s.pattern == p && s.loop_index <= loop_index)
-    });
+    let next = song.active_clips_at(context.patterns, first_tick + u64::from(ticks), TICK);
+    cache.retain(|&(clip, loop_index), _| next.iter().any(|s| s.clip == clip && s.loop_index <= loop_index));
 
     let span = super::song_strips::Span { first_tick, ticks, bpm };
     let (strip_settings, lfos) = super::song_strips::settings_and_lfos(song, context.patterns, &strips, span);

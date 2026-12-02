@@ -5,6 +5,8 @@
 use ordrumbox_core::num::{db_to_gain, gain_to_db, round_to};
 use ordrumbox_dsp::SampleBuffer;
 
+use crate::kit::KIT_PEAK_DB;
+
 /// Points of the envelope.
 const ENVELOPE_POINTS: usize = 128;
 /// Samples of the frame the pitch is estimated on.
@@ -200,13 +202,15 @@ pub fn analyze(buffer: &SampleBuffer) -> Analysis {
     }
 }
 
-/// The sample scaled to a 0 dB peak; `None` when silent.
+/// The sample scaled to the peak of a kit's samples ([`KIT_PEAK_DB`]);
+/// `None` when silent.
 pub fn normalized(buffer: &SampleBuffer) -> Option<SampleBuffer> {
     let analysis = analyze(buffer);
     if analysis.peak_linear <= 0.0 {
         return None;
     }
-    let gain = db_to_gain(-analysis.peak_db);
+    // From the exact peak, not the rounded `peak_db`: the peak lands on the target.
+    let gain = db_to_gain(KIT_PEAK_DB) / analysis.peak_linear;
     let scale = |channel: &[f32]| channel.iter().map(|&s| (f64::from(s) * gain) as f32).collect::<Vec<f32>>();
     Some(SampleBuffer {
         left: scale(&buffer.left),
@@ -238,7 +242,7 @@ mod tests {
         assert!((analysis.peak_db + 6.02).abs() < 0.01);
         assert_eq!(analysis.envelope.len(), 128);
         let louder = normalized(&SampleBuffer::mono(vec![0.25, -0.5], 8000)).unwrap();
-        // The gain is computed from the peak in dB to 3 decimals.
-        assert!((louder.left[1] + 1.0).abs() < 1e-4 && (louder.left[0] - 0.5).abs() < 1e-4);
+        let peak = db_to_gain(KIT_PEAK_DB) as f32;
+        assert!((louder.left[1] + peak).abs() < 1e-6 && (louder.left[0] - peak / 2.0).abs() < 1e-6);
     }
 }

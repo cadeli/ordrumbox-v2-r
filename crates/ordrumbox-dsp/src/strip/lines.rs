@@ -64,6 +64,9 @@ impl Allpass {
     }
 }
 
+/// The shortest delay a line reads, frames: the sample written last.
+const MIN_DELAY_FRAMES: f64 = 1.0;
+
 #[derive(Debug, Clone)]
 pub(super) struct DelayLine {
     buf: Vec<f32>,
@@ -75,11 +78,13 @@ impl DelayLine {
         Self { buf: vec![0.0; len], index: 0 }
     }
 
-    /// The sample `delay` frames ago, linearly interpolated.
+    /// The sample `delay` frames ago, linearly interpolated. A delay under
+    /// one frame reads the last sample written: the slot at `index` is the
+    /// oldest of the line, not the newest.
     #[inline]
     pub(super) fn read(&self, delay: f64) -> f64 {
         let len = self.buf.len() as f64;
-        let position = crate::wrap(self.index as f64 - delay, len);
+        let position = crate::wrap(self.index as f64 - delay.max(MIN_DELAY_FRAMES), len);
         let i = position as usize;
         let fraction = position - i as f64;
         let next = if i + 1 >= self.buf.len() { 0 } else { i + 1 };

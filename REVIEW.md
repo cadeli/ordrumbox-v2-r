@@ -550,7 +550,7 @@ impaire / `fence(Release)` / écriture paire `Release`, lecture `Acquire` / `fen
 
 ### Bugs
 
-85. **`dsp/src/strip/stages.rs:101-102` — un retard de moins d'une trame lit l'échantillon le plus ancien
+85. [corrigé, lot de correction 3] **`dsp/src/strip/stages.rs:101-102` — un retard de moins d'une trame lit l'échantillon le plus ancien
     de la ligne.**
     - `DelayLine::read` part de `index`, la case qu'on va écrire : `read(0.0)` rend `buf[index]`, écrit il
       y a toute la longueur de la ligne (plus de 2 s). Entre 0 et 1 trame, il mélange l'échantillon
@@ -713,7 +713,7 @@ instrument absent fait taire les autres, comme le dit `core/src/automation.rs:33
        requêtes. `message.get("id")` sur un tableau rend `None` (`Value::get` ne lit que les objets) :
        le lot est pris pour une notification, rien ne répond, le client attend.
      - Il faut soit répondre au lot, soit au moins `InvalidRequest`, soit ne plus annoncer cette version.
-107. **`normalizeKit` porte les échantillons à 0 dB, pas à −3 dB.**
+107. [corrigé, lot de correction 3] **`normalizeKit` porte les échantillons à 0 dB, pas à −3 dB.**
      - `KitSet::normalize` (`ui/src/kits.rs:147`) appelle `analysis::normalized` (`engine/src/analysis.rs:204`),
        « scaled to a 0 dB peak ».
      - Le contrat d'un échantillon de kit est « peak at −3 dB » (AGENTS.md, « Kits and samples »), et
@@ -1264,7 +1264,7 @@ Sans constat : `session_menu_pick.rs`.
 
 ### Bugs
 
-183. **La fin d'un morceau terminé par un clip fractionnaire n'est jamais jouée.**
+183. [corrigé, lot de correction 3] **La fin d'un morceau terminé par un clip fractionnaire n'est jamais jouée.**
      - Après chaque édition de clip, `follow_content` (`logic/src/editor/songs.rs:24-27`) met `loop_measures` à la fin
        du dernier clip, fractionnaire : 2,75 pour un clip de 3 temps posé à la mesure 2. `Song::loop_measures` le
        documente (`core/src/song.rs:62-65`).
@@ -1417,14 +1417,14 @@ Sans constat propre : `strip.rs` (sa boucle relève du constat 92, voir 213).
 
 ### Bugs
 
-203. **Un verrou de note laisse le filtre allumé jusqu'à la fin de la passe.** `StripLock::apply`
+203. [corrigé, lot de correction 3] **Un verrou de note laisse le filtre allumé jusqu'à la fin de la passe.** `StripLock::apply`
      (`engine/src/strip_settings.rs:298-324`) met `filter_on = 1` quand la note verrouille la coupure, mais quand la
      note suivante n'a pas de verrou, il ne remet que `cutoff` à la valeur de la piste, pas `filter_on`. Sur une piste
      au filtre `allpass` (`filter_on = 0`, coupure à 20 kHz), le passe-bas reste branché à 20 kHz (environ −3 dB à
      20 kHz pour 12 dB/oct) jusqu'à ce que `take_strips` recharge la passe suivante. De même `reverb_on` et le preset
      `room` restent posés (mix à 0, donc muet, mais la réverbération tourne). La doc promet « either its lock or […] the
      strip's own value ». Il faut remettre aussi `filter_on`, `reverb_on` et les réglages du preset depuis `base`.
-204. **Une LFO ou un couloir d'automation efface le verrou au tick suivant.** `apply_lfos`
+204. [corrigé, lot de correction 3] **Une LFO ou un couloir d'automation efface le verrou au tick suivant.** `apply_lfos`
      (`engine/src/engine/render.rs:187-193`) réécrit à chaque tick `target.cutoff` (LFO de coupure), et
      `reverb_mix` / `delay_mix` (couloirs `ReverbMix`, `DelayMix`, via `set_strip_control`). Sur une telle piste, le
      verrou de la note ne dure donc qu'un tick, alors que la doc dit « a lock lasts until the next note ». Il faut
@@ -1586,7 +1586,7 @@ Sans constat : `midi_sync.rs` (ses `static` sont justifiés : le callback audio 
      fois) ; négatif, les répétitions tombent **avant** la note (jouées plus tôt, ou jetées par `push_at` avant le début
      du motif). Aucune `Issue` au chargement, alors que « a value that cannot be read takes its default and the issue
      is shown ».
-225. **Le couloir Groove a deux unités sous une seule étiquette.** `NoteLanes::groove_beats`
+225. [corrigé, lot de correction 3] **Le couloir Groove a deux unités sous une seule étiquette.** `NoteLanes::groove_beats`
      (`engine/src/pass/song_notes.rs:72-84`) prend la valeur du couloir comme un retard **en temps** sur une piste
      droite, mais comme un **multiplicateur** du groove (`timing_beats` = `timing * amount`) sur une piste swinguée.
      `AutomationTarget::value_label` (`core/src/automation/target.rs:132`) affiche toujours « 0.33 beat ». Et sur une
@@ -1688,7 +1688,7 @@ constat.
 
 ### Bugs
 
-239. **Deux clips voisins du même motif rejouent le même tirage.** `HitsCache` (`engine/src/pass/song.rs:25`) est indexé
+239. [corrigé, lot de correction 3] **Deux clips voisins du même motif rejouent le même tirage.** `HitsCache` (`engine/src/pass/song.rs:25`) est indexé
      par `(motif, loop_index)`, pas par clip, et `loop_index` se compte depuis le début de **chaque** clip
      (`core/src/song.rs:308-313`). Clip A (motif d'une mesure) à la mesure 0, clip B du même motif à la mesure 1 : à la
      fin de la passe 0, `retain` (lignes 110-114) garde `(p, 0)` parce que B est actif avec `loop_index` 0, et B relit
@@ -1700,7 +1700,7 @@ constat.
      `forbidden` (et `accents`) du style écrit. Un pas interdit par le style écrit et joué dans 90 % des mesures tagguées
      devient requis **et** interdit ; `compose/mod.rs:125-129` fait gagner l'interdit (poids 0, `required` faux). La leçon
      est jetée sans rien dire alors que la doc promet « moved toward the library's ».
-241. **L'enveloppe de filtre à déclin nul donne une pointe d'un échantillon.** `FilterEnvelope::step`
+241. [corrigé, lot de correction 3] **L'enveloppe de filtre à déclin nul donne une pointe d'un échantillon.** `FilterEnvelope::step`
      (`dsp/src/synth/envelope.rs:141-156`) passe en `Decay` en rendant 1,0, et ne traite le déclin qu'au pas suivant :
      avec `decay <= INSTANT`, le premier échantillon ouvre le filtre à fond (`filter_env_amount`), le second le referme.
      `Envelope::step` enchaîne au contraire les segments instantanés dans le même appel (lignes 68-97).
@@ -1791,7 +1791,7 @@ audio de `pitch_env.rs` n'appellent pas de remarque (la chute est par échantill
      clé (seul le test `synth_model.rs:589` la voit). La doc (« the envelope, turned on, is reset ») promet une remise à
      zéro qui n'a pas lieu, et la clé est enregistrée dans le preset (`put_synth`) pour de bon : un reste de la version
      JS.
-251. **Un relâchement à l'instant 0 n'est jamais pris.** `SynthVoice::is_released` (`dsp/src/synth.rs:392`) teste
+251. [corrigé, lot de correction 3] **Un relâchement à l'instant 0 n'est jamais pris.** `SynthVoice::is_released` (`dsp/src/synth.rs:392`) teste
      `release_time > 0.0` parce que « pas de relâchement » s'écrit `-1.0` (lignes 241, `retrigger.rs:31`). Or l'horloge
      du moteur part de 0 (`engine.rs:198`, `seconds` ligne 496) : à l'export, deux notes de synthé au pas 0 de deux
      pistes d'un même groupe de choke (ou d'une piste mono) font `release_at(0.0)` sur la première
@@ -1894,7 +1894,7 @@ Sans constat : `assign_tests/data.rs` (table littérale, cohérente avec `assets
      drive borné à 0–1 : l'écran montre une autre distorsion que celle qu'on entend. L'algorithme FM est tronqué
      (`fm_algo as i64`, ligne 179) là où la voix l'arrondit (`synth/sources.rs:29`) : un algorithme 2,6 est le 2 à
      l'écran, le 3 au son. Ce sont deux copies de la voix (constat 264) qui ont divergé.
-262. **Les Q de 20 à 24 ne changent que la courbe.** Les boutons `filter.Q`, `noise.filterQ` (`synth_model.rs:96`,
+262. [corrigé, lot de correction 3] **Les Q de 20 à 24 ne changent que la courbe.** Les boutons `filter.Q`, `noise.filterQ` (`synth_model.rs:96`,
      `:106`), `filter2.Q` (`synth_model/extras.rs:74`), la courbe (`Q_RANGE`, `filter_curve.rs:18`) et l'excursion de la
      matrice (`modulation.rs:279`, `:284`) vont à 24 ; le DSP borne à 20, en littéral, à cinq endroits (`synth.rs:133`,
      `:172`, `:561`, `synth/filter2.rs:29`, `synth/sources.rs:235`). Le dernier sixième de la course du bouton change le
@@ -2291,7 +2291,7 @@ une boucle d'index, constats 315 et 318).
      `first..end`. Région sur les mesures 5–6 d'un morceau de 16 : la passe 6 rejoue la mesure 5, le pied affiche
      « measure 7/16 », puis 8, 9… alors que la lecture tourne sur 5–6. Le `%` sur une longueur fractionnaire (2,5) ne
      tombe pas non plus sur le tour de passes (3).
-304. **Les exports perdent les retours (écho, réverb) réglés dès qu'un kit change.** `kits_changed`
+304. [corrigé, lot de correction 3] **Les exports perdent les retours (écho, réverb) réglés dès qu'un kit change.** `kits_changed`
      (`ui/src/session_kit.rs:116-124`) refait le `RenderSetup` avec `returns: Default::default()`, alors que seul
      `set_returns` (`session_output.rs:78-80`) y écrit les retours de l'utilisateur. Après un dossier importé, un
      échantillon remplacé ou supprimé, une normalisation…, un export WAV ou stems sonne avec les retours par défaut,
@@ -2425,7 +2425,7 @@ relâchées par `old_banks`, instantané unique de la position).
      remplace son entrée (instrument, gain, réglages remis à ceux de `from_file`), tandis que le message dit « Added ».
      Le test `imported_files_of_the_same_name_stay_apart` ne couvre que deux kits différents. Même collision entre
      deux kits dont `store::safe_name` donne le même nom (« My Kit » et « My_Kit ») : ils partagent un dossier.
-322. **Une édition faite avant que le moteur prenne un `Play` n'est pas entendue dans la première passe.** `refresh`
+322. [corrigé, lot de correction 3] **Une édition faite avant que le moteur prenne un `Play` n'est pas entendue dans la première passe.** `refresh`
      (`engine/src/controller.rs:639-661`) ne reconstruit rien quand `position()` est `None` ou qu'un `Play` attend dans
      la boîte. Le `Play` posté garde la bibliothèque, le kit, les synthés, le métronome ou les boucles d'avant l'édition
      jusqu'à la fin de sa passe (une mesure, un motif entier). La fenêtre est d'un rappel audio d'ordinaire, plus
@@ -2534,11 +2534,11 @@ Constat 16 revérifié : toujours vrai, et plus large qu'écrit (constat 335).
      (`ui/src/session_synth.rs:466-472`) nomme la copie `<clé>_copy` sans regarder si elle existe, et `put_synth` la
      remplace. Dupliquer deux fois `bass`, ou dupliquer `bass` quand `bass_copy` a été retouché, perd l'ancienne copie ;
      seul Annuler la rend. « new » passe, lui, par `model::new_preset_name`, qui cherche un nom libre.
-333. **`synth_patch` borne la vélocité puis se sert de la valeur brute.** `engine/src/synth_preset.rs:477` borne
+333. [corrigé, lot de correction 3] **`synth_patch` borne la vélocité puis se sert de la valeur brute.** `engine/src/synth_preset.rs:477` borne
      `note.velocity` à 0–1 dans `velocity`, qui sert à `note_velocity` et à l'ouverture du filtre par l'accent
      (ligne 524) ; mais la ligne 478 passe `note.velocity` non bornée à `peak_velocity`, qui en tire le niveau et
      l'accent. Une vélocité hors plage donne deux lectures différentes de la même note.
-334. **Un relâchement à l'instant 0 n'est jamais vu.** `SynthVoice::is_released` (`dsp/src/synth.rs:392`) teste
+334. [corrigé, lot de correction 3] **Un relâchement à l'instant 0 n'est jamais vu.** `SynthVoice::is_released` (`dsp/src/synth.rs:392`) teste
      `release_time > 0.0`, car −1 veut dire « aucun » (ligne 189). `release_at(0.0)` est donc ignoré : la note tient
      au palier tant qu'un autre relâchement ne vient pas. C'est le « nombre magique pour l'absence » des règles ; un
      `Option<f64>` (de même pour `start_time` et `note_start`) le dirait sans ce trou.

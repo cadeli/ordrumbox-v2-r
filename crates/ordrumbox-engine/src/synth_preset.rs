@@ -475,7 +475,7 @@ pub fn synth_patch(preset: &Value, note: SynthNote) -> SynthPatch {
     let voice = at("voice");
     let accent = level(get(voice, "accent"), 0.0);
     let velocity = clamp(finite(Some(&Value::Number(note.velocity)), 0.0), 0.0, 1.0);
-    let peak = peak_velocity(preset, gains, note.velocity, accent);
+    let peak = peak_velocity(preset, gains, velocity, accent);
 
     let osc_freq = osc_frequencies(vcos, note_ratio);
 
@@ -707,6 +707,15 @@ mod tests {
         assert!((at(1.0, 1.0).filter_env_amount - 1.0).abs() < 1e-12);
         assert!((at(1.0, 0.5).filter_env_amount - 0.6).abs() < 1e-12);
         assert!((at(1.0, 1.0).velocity / at(0.0, 1.0).velocity - 1.5).abs() < 1e-12);
+    }
+
+    #[test]
+    fn a_velocity_out_of_range_is_read_as_its_bound_everywhere() {
+        let preset = json::parse(r#"{"voice":{"accent":1}}"#).unwrap();
+        let at = |velocity: f64| synth_patch(&preset, SynthNote { ratio: 1.0, velocity, pan: 0.0, bpm: 120.0 });
+        let (over, full) = (at(1.5), at(1.0));
+        assert_eq!((over.velocity, over.note_velocity), (full.velocity, full.note_velocity));
+        assert_eq!(at(-0.5).velocity, at(0.0).velocity);
     }
 
     #[test]

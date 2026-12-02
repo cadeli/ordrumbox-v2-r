@@ -14,8 +14,6 @@ use crate::synth_preset::{
 /// The lowest and highest gain the curve shows, dB.
 const FLOOR_DB: f64 = -30.0;
 const CEILING_DB: f64 = 12.0;
-/// The resonance range of the curve.
-const Q_RANGE: (f64, f64) = (0.1, 24.0);
 
 /// A complex gain: a filter's response at one frequency, its phase included,
 /// so that two filters in parallel add up as they sound.
@@ -71,7 +69,12 @@ impl Stage {
             "notch" => slope::FilterMode::Notch,
             _ => slope::FilterMode::Lowpass,
         };
-        Self { mode, fc, k: 1.0 / q.clamp(Q_RANGE.0, Q_RANGE.1), is_steep: slope::is_steep(slope_db) }
+        Self {
+            mode,
+            fc,
+            k: 1.0 / q.clamp(ordrumbox_dsp::SYNTH_MIN_Q, ordrumbox_dsp::SYNTH_MAX_Q),
+            is_steep: slope::is_steep(slope_db),
+        }
     }
 
     /// Its gain at `f` Hz, as the synth plays it: a state-variable stage (a
@@ -161,10 +164,11 @@ pub fn filter_now(draft: &Object, time: f64, bpm: f64) -> (String, f64, f64, f64
     let fc = number(draft, "filter.freq")
         .unwrap_or(400.0)
         .clamp(ordrumbox_dsp::MIN_FILTER_FREQ, ordrumbox_dsp::MAX_FILTER_FREQ);
-    let q = number(draft, "filter.Q").unwrap_or(1.0).clamp(Q_RANGE.0, Q_RANGE.1);
+    let q = number(draft, "filter.Q").unwrap_or(1.0).clamp(ordrumbox_dsp::SYNTH_MIN_Q, ordrumbox_dsp::SYNTH_MAX_Q);
     let fc = (fc + lfo_mod_on(draft, "filter.freq", time, bpm))
         .clamp(ordrumbox_dsp::MIN_FILTER_FREQ, ordrumbox_dsp::MAX_FILTER_FREQ);
-    let q = (q + lfo_mod_on(draft, "filter.Q", time, bpm)).clamp(Q_RANGE.0, Q_RANGE.1);
+    let q =
+        (q + lfo_mod_on(draft, "filter.Q", time, bpm)).clamp(ordrumbox_dsp::SYNTH_MIN_Q, ordrumbox_dsp::SYNTH_MAX_Q);
     let depth = playing_lfos(draft)
         .flat_map(|(_, source)| routes_of(draft, source))
         .filter(|(target, _)| *target == "filter.freq")

@@ -14,7 +14,7 @@ Doublons repérés dans la revue (un seul correctif) : **145 = 223** (répéter 
 |---|-----|----------|---------:|-----------|
 | 1 | Données perdues ou écrasées ✅ | P1 critique | 11 | non |
 | 2 | Plantages, robustesse MCP, sécurité ✅ | P1 critique | 6 | non |
-| 3 | Son faux en lecture et à l'export | P1 critique | 14 | **oui, audio** |
+| 3 | Son faux en lecture et à l'export ✅ | P1 critique | 14 | **oui, audio** |
 | 4 | MIDI : import, export, ports | P2 haute | 9 | oui (MIDI) |
 | 5 | Transport et morceau : UI ↔ moteur | P2 haute | 8 | possible |
 | 6 | Une commande = une étape d'annulation | P2 haute | 6 | non |
@@ -70,7 +70,7 @@ avec son test (dossier `scratch_dir`).
 - **106** un lot JSON-RPC (tableau) reste sans réponse ; le client attend.
 - **149** l'URL de release lue chez GitHub est ouverte sans contrôle de préfixe.
 
-### Lot 3 — Son faux en lecture et à l'export
+### Lot 3 — Son faux en lecture et à l'export ✅
 
 Changements de son voulus : snapshots audio à réécrire par leur test `--ignored`, et une ligne
 par constat dans `DEVELOPMENT.md`, « Changes of behaviour ».

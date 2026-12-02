@@ -599,4 +599,16 @@ mod tests {
         let echo = loudest(&l[..600], 400);
         assert!((479..=482).contains(&echo), "echo at {echo}");
     }
+
+    #[test]
+    fn a_delay_of_zero_repeats_at_once_not_after_the_whole_line() {
+        let mut input = vec![0.0; 2000];
+        input[0] = 1.0;
+        let dry = StripSettings { delay_time_l: 0.0, delay_time_r: 0.0, ..StripSettings::default() };
+        let wet = StripSettings { delay_mix: 1.0, ..dry };
+        let (dry, wet) = (run(&dry, &input).0, run(&wet, &input).0);
+        let echo: Vec<f32> = wet.iter().zip(&dry).map(|(w, d)| w - d).collect();
+        assert!(echo[1..4].iter().any(|x| x.abs() > 0.1), "the echo follows the hit by one frame");
+        assert!(echo[100..].iter().all(|x| x.abs() < 1e-6), "and nothing comes back later");
+    }
 }

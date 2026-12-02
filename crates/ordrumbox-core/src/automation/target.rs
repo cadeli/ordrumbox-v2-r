@@ -129,7 +129,8 @@ impl AutomationTarget {
             Self::Cutoff => format!("{control:.0} Hz"),
             Self::Q => format!("{control:.2}"),
             Self::Transpose => format!("{control:+} st"),
-            Self::Groove => format!("{control:.2} beat"),
+            // A groove amount, shown as the track's own (`grooveAmount`).
+            Self::Groove => format!("{control:.2}"),
             _ => format!("{:.0}%", control * 100.0),
         }
     }
@@ -235,7 +236,7 @@ mod tests {
         let transpose = AutomationTarget::Transpose;
         assert_eq!([0.0, 0.51, 0.5, 1.0].map(|v| transpose.to_control(v)), [-24.0, 0.0, 0.0, 24.0], "whole semitones");
         assert_eq!([transpose.value_label(0.75), transpose.value_label(0.0)], ["+12 st", "-24 st"]);
-        assert_eq!(AutomationTarget::Groove.value_label(0.33), "0.33 beat");
+        assert_eq!(AutomationTarget::Groove.value_label(0.33), "0.33", "an amount, as the track's knob");
         assert_eq!(AutomationTarget::Probability.value_label(0.5), "50%");
         // A probability has no range of its own to clamp to: 0 to 1.
         let without_range = [AutomationTarget::Mute, AutomationTarget::Solo, AutomationTarget::Probability];

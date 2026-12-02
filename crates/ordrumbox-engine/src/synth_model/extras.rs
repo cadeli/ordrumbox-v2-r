@@ -71,7 +71,10 @@ pub const EXTRA_METAS: [Meta; 16] = [
         default: FILTER2_FREQ_DEFAULT,
         ..meta("filter2.freq", ordrumbox_dsp::MIN_FILTER_FREQ, ordrumbox_dsp::MAX_FILTER_FREQ, 1.0, "Hz")
     },
-    Meta { default: FILTER2_Q_DEFAULT, ..meta("filter2.Q", 0.1, 24.0, 0.1, "") },
+    Meta {
+        default: FILTER2_Q_DEFAULT,
+        ..meta("filter2.Q", ordrumbox_dsp::SYNTH_MIN_Q, ordrumbox_dsp::SYNTH_MAX_Q, 0.1, "")
+    },
     Meta { default: FILTER2_BALANCE_DEFAULT, ..meta("filter2.balance", 0.0, 1.0, 0.01, "") },
     Meta { label: Some("Delay"), ..meta("lfo.delay", 0.0, LFO_DELAY_MAX, 0.01, "s") },
     Meta { label: Some("Delay"), ..meta("lfo2.delay", 0.0, LFO_DELAY_MAX, 0.01, "s") },

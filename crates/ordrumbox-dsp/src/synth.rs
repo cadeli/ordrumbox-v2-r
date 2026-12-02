@@ -130,7 +130,7 @@ struct Block<'a> {
 impl<'a> Block<'a> {
     fn new(p: &SynthPatch, sample_rate: f64, source: &'a [f32]) -> Self {
         let pan = clamp(p.pan, -1.0, 1.0);
-        let q = clamp(p.filter_q, 0.1, 20.0);
+        let q = clamp(p.filter_q, crate::SYNTH_MIN_Q, crate::SYNTH_MAX_Q);
         let layer_count = p.unison_count.clamp(1, MAX_UNISON);
         let matrix = Matrix::new(&p.matrix);
         let lfo_wave = |lfo: &SynthLfo, is_bypassed: bool, source| {
@@ -169,7 +169,7 @@ impl<'a> Block<'a> {
             noise_step: clamp(p.noise_rate / sample_rate, 0.0, 1.0),
             noise_weights: tap_weights(p.noise_filter_type),
             noise_g: cutoff_coefficient(p.noise_filter_freq, sample_rate),
-            noise_k: 1.0 / clamp(p.noise_filter_q, 0.1, 20.0),
+            noise_k: 1.0 / clamp(p.noise_filter_q, crate::SYNTH_MIN_Q, crate::SYNTH_MAX_Q),
             pan_left: ((pan + 1.0) * PI / 4.0).cos(),
             pan_right: ((pan + 1.0) * PI / 4.0).sin(),
             layers: layers(layer_count, p.unison_detune, p.unison_spread),
@@ -186,9 +186,12 @@ pub struct SynthVoice {
     track: usize,
     serial: u64,
     patch: SynthPatch,
-    /// Trigger and release times, seconds on the engine clock (-1: none).
+    /// When the note was triggered, seconds on the engine clock (read only
+    /// while the voice is active).
     start_time: f64,
-    release_time: f64,
+    /// When the note is released, seconds on the same clock; `None` until
+    /// a release is set.
+    release_time: Option<f64>,
     /// When the note playing started, seconds on the engine clock: the
     /// voice's start, or a later note played over it (mono).
     note_start: f64,
@@ -237,9 +240,9 @@ impl Default for SynthVoice {
             track: 0,
             serial: 0,
             patch: SynthPatch::default(),
-            start_time: -1.0,
-            release_time: -1.0,
-            note_start: -1.0,
+            start_time: 0.0,
+            release_time: None,
+            note_start: 0.0,
             glide: PitchFall::START,
             glide_semitones: 0.0,
             phase: [[0.0; MAX_UNISON]; 3],
@@ -317,7 +320,7 @@ impl SynthVoice {
     /// already set.
     pub fn release_at(&mut self, time: f64) {
         if self.active {
-            self.release_time = time;
+            self.release_time = Some(time);
         }
     }
 
@@ -389,7 +392,7 @@ impl SynthVoice {
     /// Whether the note's release has come at `time`.
     #[inline]
     fn is_released(&self, time: f64) -> bool {
-        self.release_time > 0.0 && time >= self.release_time
+        self.release_time.is_some_and(|release| time >= release)
     }
 
     /// The left and right samples at `time`, `t` seconds into the note, before the pan.
@@ -558,7 +561,7 @@ impl SynthVoice {
     fn filter(&mut self, b: &Block, mods: &Mods, x: [f64; 2], cutoff: f64, is_swept: bool) -> [f64; 2] {
         let is_modulated = is_swept || is_moved(mods, Slot::Filter) || is_moved(mods, Slot::FilterQ);
         let (g, k) = if is_modulated {
-            let q = clamp(modulated(mods, b.q, Slot::FilterQ), 0.1, 20.0);
+            let q = clamp(modulated(mods, b.q, Slot::FilterQ), crate::SYNTH_MIN_Q, crate::SYNTH_MAX_Q);
             (cutoff_coefficient(cutoff, b.sample_rate), 1.0 / q)
         } else {
             (b.g, b.k)
@@ -619,6 +622,19 @@ mod tests {
         assert!(out[100..2400].iter().any(|s| s.abs() > 0.01));
         // Release 0.1 s from 0.05 s: silent from 0.15 s.
         assert!(out[7300..].iter().all(|&s| s == 0.0));
+        assert!(!voice.is_active());
+    }
+
+    #[test]
+    fn a_release_at_time_zero_is_taken() {
+        let mut voice = SynthVoice::default();
+        let patch = SynthPatch { volume: 1.0, ..SynthPatch::default() };
+        voice.start(&patch, 0, 0.0, 1);
+        voice.release_at(0.0);
+        assert!(!voice.is_held(0.0));
+        // Released at once: silent once the release (0.1 s) is over.
+        let out = render(&mut voice, 48_000 / 4);
+        assert!(out[5_000..].iter().all(|&s| s == 0.0));
         assert!(!voice.is_active());
     }
 

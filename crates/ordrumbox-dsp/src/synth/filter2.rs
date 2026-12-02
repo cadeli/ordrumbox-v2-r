@@ -26,7 +26,7 @@ impl Filter2Stage {
             weights: tap_weights(filter.mode),
             freq: filter.freq,
             g: cutoff_coefficient(filter.freq, sample_rate),
-            k: 1.0 / clamp(filter.q, 0.1, 20.0),
+            k: 1.0 / clamp(filter.q, crate::SYNTH_MIN_Q, crate::SYNTH_MAX_Q),
             routing: filter.routing,
             balance: filter.balance,
             gains: balance_gains(filter.balance),

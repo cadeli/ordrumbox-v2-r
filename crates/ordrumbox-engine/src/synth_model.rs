@@ -93,7 +93,7 @@ pub const METAS: [Meta; 32] = [
         log: true,
         ..meta("filter.freq", ordrumbox_dsp::MIN_FILTER_FREQ, ordrumbox_dsp::MAX_FILTER_FREQ, 1.0, "Hz")
     },
-    meta("filter.Q", 0.1, 24.0, 0.1, ""),
+    meta("filter.Q", ordrumbox_dsp::SYNTH_MIN_Q, ordrumbox_dsp::SYNTH_MAX_Q, 0.1, ""),
     meta("filter.drive", 0.0, 1.0, 0.01, ""),
     Meta { label: Some("Env"), ..meta("filterEnv.filterEnvelopeAmount", 0.0, 1.0, 0.01, "") },
     Meta { log: true, ..meta("lfo.freq", LFO_FREQ_MIN, LFO_FREQ_MAX, 0.01, "Hz") },
@@ -103,7 +103,7 @@ pub const METAS: [Meta; 32] = [
         log: true,
         ..meta("noise.filterFreq", ordrumbox_dsp::MIN_FILTER_FREQ, ordrumbox_dsp::MAX_FILTER_FREQ, 1.0, "Hz")
     },
-    meta("noise.filterQ", 0.1, 24.0, 0.1, ""),
+    meta("noise.filterQ", ordrumbox_dsp::SYNTH_MIN_Q, ordrumbox_dsp::SYNTH_MAX_Q, 0.1, ""),
     Meta { label: Some("FM"), ..meta("fm.amount", 0.0, 1.0, 0.01, "") },
     Meta { label: Some("Algo"), ..meta("fm.algo", 0.0, 4.0, 1.0, "") },
     Meta { label: Some("Layers"), ..meta("unison.count", 1.0, ordrumbox_dsp::synth::MAX_UNISON as f64, 1.0, "") },

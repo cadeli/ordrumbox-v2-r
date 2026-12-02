@@ -635,19 +635,19 @@ impl Controller {
     }
 
     /// The library was edited: rebuild the pass playing now (it goes on from
-    /// the same place), and the next ones follow the edit.
+    /// the same place), or the one a Play the engine has not taken yet
+    /// starts, and the next ones follow the edit.
     pub fn refresh(&mut self, library: &Library) {
         // A cue posted is built again from the edit.
         self.cue = None;
         if !self.playing {
             return;
         }
-        let Some(Position { pass: number, .. }) = self.position() else { return };
-        // A Play still waiting must not be replaced by a rebuild: none is
-        // built. Only this thread posts a Play, so none appears meanwhile.
-        if matches!(lock(&self.link.inbox).command, Some(Command::Play(_))) {
+        if let Some(first) = self.waiting_play() {
+            self.rebuild_waiting_play(library, first);
             return;
         }
+        let Some(Position { pass: number, .. }) = self.position() else { return };
         self.song_notes.clear();
         // The pass playing keeps its pattern: a pattern selected meanwhile waits for the next.
         let mode = match self.mode {
@@ -657,6 +657,27 @@ impl Controller {
         let Some(pass) = self.build_of(library, number, mode) else { return };
         let mut inbox = lock(&self.link.inbox);
         inbox.command = Some(Command::Replace(pass));
+        inbox.next = None;
+    }
+
+    /// The pass a Play posted and not yet taken by the engine starts with.
+    fn waiting_play(&self) -> Option<u64> {
+        match &lock(&self.link.inbox).command {
+            Some(Command::Play(pass)) => Some(pass.number),
+            _ => None,
+        }
+    }
+
+    /// Build pass `first` of a waiting Play again from the edit. Should the
+    /// engine take the Play meanwhile, the rebuild replaces the pass it
+    /// plays (only this thread posts, so no other Play appears).
+    fn rebuild_waiting_play(&mut self, library: &Library, first: u64) {
+        self.song_notes.clear();
+        self.pass_patterns.clear();
+        let Some(pass) = self.build(library, first) else { return };
+        let mut inbox = lock(&self.link.inbox);
+        let still_waiting = matches!(inbox.command, Some(Command::Play(_)));
+        inbox.command = Some(if still_waiting { Command::Play(pass) } else { Command::Replace(pass) });
         inbox.next = None;
     }
 
@@ -685,8 +706,8 @@ impl Controller {
         let Mode::Pattern(selected) = self.mode else { return None };
         let next = self.sent.back()?.number;
         let playing = self.position()?.pass;
-        let waiting_play = matches!(lock(&self.link.inbox).command, Some(Command::Play(_)));
-        (self.playing && next > playing && !waiting_play && self.pattern_of(next) != Some(selected)).then_some(next)
+        let is_play_waiting = self.waiting_play().is_some();
+        (self.playing && next > playing && !is_play_waiting && self.pattern_of(next) != Some(selected)).then_some(next)
     }
 
     /// Call regularly (every UI frame) while playing: posts the next pass

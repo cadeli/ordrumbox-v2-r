@@ -19,8 +19,6 @@ use crate::editors::EditorState;
 use crate::kits::KitSet;
 use crate::{assets, store};
 use ordrumbox_core::{Library, Scales};
-use ordrumbox_engine::offline;
-use ordrumbox_engine::offline::RenderSetup;
 use ordrumbox_engine::{SampleBank, SynthPresets};
 use ordrumbox_logic::Editor;
 use std::path::PathBuf;
@@ -162,17 +160,8 @@ impl Session {
     /// without a sample); a failure to start is a status line.
     fn attach_sound(&mut self, bank: SampleBank, scales: Scales, synths: SynthPresets, mut start_output: StartOutput) {
         let bank = Arc::new(bank);
-        if !bank.samples.is_empty() {
-            self.render = Some(RenderSetup {
-                bank: bank.clone(),
-                scales: scales.clone(),
-                synths: synths.clone(),
-                kit: self.kits.kits().first().map(|k| k.name.clone()).unwrap_or_default(),
-                sample_rate: offline::EXPORT_RATE,
-                seed: 1,
-                returns: Default::default(),
-            });
-        }
+        let kit = self.kits.kits().first().map(|k| k.name.clone()).unwrap_or_default();
+        self.render = self.render_setup(&bank, kit);
         match start_output(bank, scales, synths) {
             Ok((output, controller)) => self.playback = Playback::new(output, controller),
             Err(e) => self.status.push(format!("no sound: {e}")),

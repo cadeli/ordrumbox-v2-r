@@ -33,6 +33,16 @@
   still be running. A batch of MCP requests (a JSON array) is answered instead of left waiting.
 - The update check opens only a release page of the orDrumbox repository.
 - Moving the user files aside (reset, restore) puts them back if it stops half way, or says where they are.
+- A song that ends on a short clip (3 beats, say) plays it, in the app and in the WAV export, and the playhead
+  loops with the sound.
+- Two clips of one pattern side by side each draw their own notes (probabilities, generation).
+- A track delay set to 0 no longer gives a 2-second echo.
+- A note's lock on the filter or the reverb ends with the note; an LFO or a song lane no longer cancels it.
+- A synth filter envelope with no decay no longer clicks; a synth note cut at the very start of an export stops.
+- The synth's filter resonance (Q) sounds up to 24, the end of its knob.
+- WAV and stem exports keep the mixer's echo and reverb after a kit change.
+- An edit made right as playback starts is heard from the first measure.
+- Normalize kit brings the samples to −3 dB, the level of the other kits, not 0 dB.
 
 ## 0.1.3
 

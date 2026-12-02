@@ -232,7 +232,7 @@ impl SynthVoice {
         let level = clamp(modulated(mods, p.noise_mix, Slot::NoiseMix), 0.0, 1.0);
         let raw = self.noise_source(p, b, mods) * level;
         let freq = modulated(mods, p.noise_filter_freq, Slot::NoiseFreq);
-        let q = clamp(modulated(mods, p.noise_filter_q, Slot::NoiseQ), 0.1, 20.0);
+        let q = clamp(modulated(mods, p.noise_filter_q, Slot::NoiseQ), crate::SYNTH_MIN_Q, crate::SYNTH_MAX_Q);
         let (g, k) = if freq != p.noise_filter_freq || q != p.noise_filter_q {
             (cutoff_coefficient(freq, b.sample_rate), 1.0 / q)
         } else {

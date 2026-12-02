@@ -174,7 +174,7 @@ impl KitSet {
         self.kits.get_mut(kit)?.samples.get_mut(sample)
     }
 
-    /// The samples of kit `kit` scaled to a 0 dB peak; how many.
+    /// The samples of kit `kit` scaled to the kits' peak (−3 dB); how many.
     pub fn normalize(&mut self, kit: usize) -> Result<usize, String> {
         let urls: Vec<String> =
             self.kits.get(kit).ok_or("no such kit")?.samples.iter().map(|i| i.path.clone()).collect();
@@ -280,9 +280,10 @@ mod tests {
         assert!(kits.kit_mut(0).unwrap().set_text("desc", "dry, close-miked").is_some());
 
         assert_eq!(kits.normalize(0), Ok(1));
-        // The gain comes from the peak in dB to 3 decimals: about 0 dB.
+        // At the kits' peak, -3 dB.
         let louder = kits.buffer("k.wav").unwrap().left.clone();
-        assert!((louder[1] + 1.0).abs() < 1e-4, "{louder:?}");
+        let peak = ordrumbox_core::num::db_to_gain(ordrumbox_engine::kit::KIT_PEAK_DB) as f32;
+        assert!((louder[1] + peak).abs() < 1e-6, "{louder:?}");
         let saved = wav::decode(&fs::read(dir.join("samples").join("k.wav")).unwrap()).unwrap();
         assert_eq!(saved.left, louder);
 

@@ -271,7 +271,8 @@ fn finite_or(x: f64, fallback: f64) -> f64 {
 
 /// What a note's parameter locks set on its track's strip while it plays: a
 /// note of a track with locks gives all three, each either its lock or, with
-/// `None`, the strip's own value, so a lock lasts until the next note.
+/// `None`, the strip's own value, so a lock lasts until the next note. A
+/// lock wins over the track's LFOs and the song's lanes ([`Self::hold`]).
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct StripLock {
     /// Filter cutoff, Hz.
@@ -296,31 +297,44 @@ impl StripLock {
     /// the filter (a lowpass) and the reverb (a room); a delay of type
     /// `none` stays off.
     pub fn apply(&self, base: &StripSettings, target: &mut StripSettings) {
-        match self.cutoff {
-            Some(hz) => {
-                target.filter_on = 1.0;
-                target.cutoff = hz;
-            }
-            None => target.cutoff = base.cutoff,
+        // What the lock of the note before switched on goes back as the track has it.
+        target.filter_on = base.filter_on;
+        target.cutoff = base.cutoff;
+        target.reverb_on = base.reverb_on;
+        target.reverb_room = base.reverb_room;
+        target.reverb_damping = base.reverb_damping;
+        target.reverb_width = base.reverb_width;
+        target.reverb_mix = base.reverb_mix;
+        target.delay_mix = base.delay_mix;
+        if self.cutoff.is_some() {
+            target.filter_on = 1.0;
         }
-        match self.reverb_mix {
-            Some(mix) => {
-                if base.reverb_on < 0.5
-                    && let Some(room) = reverb_preset("room")
-                {
-                    target.reverb_on = 1.0;
-                    target.reverb_room = room.room;
-                    target.reverb_damping = room.damping;
-                    target.reverb_width = room.width;
-                }
-                target.reverb_mix = mix;
-            }
-            None => target.reverb_mix = base.reverb_mix,
+        if self.reverb_mix.is_some()
+            && base.reverb_on < 0.5
+            && let Some(room) = reverb_preset("room")
+        {
+            target.reverb_on = 1.0;
+            target.reverb_room = room.room;
+            target.reverb_damping = room.damping;
+            target.reverb_width = room.width;
         }
-        target.delay_mix = match self.delay_mix {
-            Some(mix) if base.delay_on >= 0.5 => mix,
-            _ => base.delay_mix,
-        };
+        self.hold(target);
+    }
+
+    /// Set the locked values on `target` again, over what an LFO or a lane
+    /// set on it; what is not locked is left.
+    pub fn hold(&self, target: &mut StripSettings) {
+        if let Some(hz) = self.cutoff {
+            target.cutoff = hz;
+        }
+        if let Some(mix) = self.reverb_mix {
+            target.reverb_mix = mix;
+        }
+        if let Some(mix) = self.delay_mix
+            && target.delay_on >= 0.5
+        {
+            target.delay_mix = mix;
+        }
     }
 }
 
@@ -399,6 +413,29 @@ pub fn strip_lfo(index: usize, track: &Track, silent: bool, first_tick: u64, tic
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_note_without_lock_puts_back_what_the_lock_before_switched_on() {
+        let base = StripSettings { filter_on: 0.0, reverb_on: 0.0, ..StripSettings::default() };
+        let mut target = base;
+        let lock = StripLock { cutoff: Some(500.0), reverb_mix: Some(0.5), delay_mix: None };
+        lock.apply(&base, &mut target);
+        assert_eq!((target.filter_on, target.cutoff, target.reverb_on), (1.0, 500.0, 1.0));
+        StripLock::default().apply(&base, &mut target);
+        assert_eq!(target, base);
+    }
+
+    #[test]
+    fn a_lock_holds_over_an_lfo_and_leaves_what_it_does_not_lock() {
+        let lock = StripLock { cutoff: Some(500.0), reverb_mix: None, delay_mix: Some(0.7) };
+        let mut target = StripSettings { cutoff: 3_000.0, reverb_mix: 0.4, delay_mix: 0.1, ..StripSettings::default() };
+        lock.hold(&mut target);
+        assert_eq!((target.cutoff, target.reverb_mix, target.delay_mix), (500.0, 0.4, 0.7));
+        // A delay that is off stays off.
+        let mut off = StripSettings { delay_on: 0.0, delay_mix: 0.1, ..StripSettings::default() };
+        lock.hold(&mut off);
+        assert_eq!(off.delay_mix, 0.1);
+    }
 
     #[test]
     fn defaults_are_a_clean_strip() {

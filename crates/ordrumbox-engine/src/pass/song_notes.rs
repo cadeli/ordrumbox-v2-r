@@ -6,7 +6,7 @@
 use std::borrow::Cow;
 
 use ordrumbox_core::automation::{AutomationLane, AutomationTarget, lanes_value_at};
-use ordrumbox_core::{Hit, Pattern, Rng, Track};
+use ordrumbox_core::{Groove, Hit, Pattern, Rng, Track};
 
 /// The steps of a swing pair: the grid a groove lane swings a straight track on.
 const SWING_PAIR: i32 = 2;
@@ -67,17 +67,13 @@ impl NoteLanes {
         note
     }
 
-    /// How late `note` of `track` plays, in beats: at the lane's amount
-    /// (swung in pairs of steps when the track is straight), else the track's.
+    /// How late `note` of `track` plays, in beats. The lane's value is a
+    /// groove amount, as the track's own: the track's groove at that amount,
+    /// or a swing in pairs of steps when the track is straight; without a
+    /// lane, the track's amount.
     pub(super) fn groove_beats(&self, note: &Hit, track: &Track) -> f64 {
         match self.groove {
-            Some(amount) if track.groove.is_straight() => {
-                if note.step.rem_euclid(SWING_PAIR) == 1 {
-                    amount
-                } else {
-                    0.0
-                }
-            }
+            Some(amount) if track.groove.is_straight() => Groove::swing(SWING_PAIR).timing_beats(note.step, amount),
             Some(amount) => track.groove.timing_beats(note.step, amount),
             None => note.groove_beats(track),
         }

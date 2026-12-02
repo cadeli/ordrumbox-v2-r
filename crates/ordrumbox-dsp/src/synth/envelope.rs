@@ -141,18 +141,18 @@ impl FilterEnvelope {
         if self.segment == Segment::Attack {
             if attack > INSTANT && t < attack {
                 self.level = t / attack;
-            } else {
-                self.level = 1.0;
-                self.segment = Segment::Decay;
+                return self.level;
             }
+            // The attack is over: the decay starts in this same step, so
+            // an instant decay never shows its peak.
+            self.segment = Segment::Decay;
+        }
+        let dt = (t - attack).max(0.0);
+        if decay > INSTANT && dt < decay {
+            self.level = 1.0 - dt / decay;
         } else {
-            let dt = t - attack;
-            if decay > INSTANT && dt < decay {
-                self.level = 1.0 - dt / decay;
-            } else {
-                self.level = 0.0;
-                self.segment = Segment::Idle;
-            }
+            self.level = 0.0;
+            self.segment = Segment::Idle;
         }
         self.level
     }
@@ -202,6 +202,13 @@ mod tests {
         assert!((envelope.step(0.2, 0.1, 0.2) - 0.5).abs() < 1e-12);
         assert!(!envelope.is_idle());
         assert_eq!(envelope.step(0.35, 0.1, 0.2), 0.0);
+        assert!(envelope.is_idle());
+    }
+
+    #[test]
+    fn a_filter_envelope_without_decay_never_opens() {
+        let mut envelope = FilterEnvelope::new(Segment::Attack);
+        assert_eq!(envelope.step(0.0, 0.0, 0.0), 0.0);
         assert!(envelope.is_idle());
     }
 }

@@ -28,7 +28,7 @@ impl SynthVoice {
             ..self.sources
         };
         self.serial = serial;
-        self.release_time = -1.0;
+        self.release_time = None;
         self.glide = PitchFall::START;
         self.glide_semitones = if patch.glide_seconds > 0.0 { offset } else { 0.0 };
         if how == Retrigger::Legato {

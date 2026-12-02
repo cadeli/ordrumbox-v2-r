@@ -181,7 +181,8 @@ impl Session {
             Some(tick) if self.song_playing() => song.measure_at_tick(tick as f64, f64::from(TICK)),
             _ => f64::from(self.transport.song_cursor),
         };
-        measure.min((song.length_measures() - 1.0).max(0.0))
+        // The last measure starts inside a song that ends inside a measure.
+        measure.min((song.length_measures().ceil() - 1.0).max(0.0))
     }
 
     /// The measure the playhead is on: where the song

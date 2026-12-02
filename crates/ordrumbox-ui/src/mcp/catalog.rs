@@ -255,7 +255,7 @@ const TOOLS: &str = r#"[
    "inputSchema": {"type": "object", "properties": {}}},
   {"name": "openProject", "description": "Puts a project file in the place of the library, one undo step: a saved project by name (listSavedProjects), or an .odbox file by path.",
    "inputSchema": {"type": "object", "properties": {"name": {"type": "string"}, "filePath": {"type": "string"}}}},
-  {"name": "normalizeKit", "description": "Brings every sample of a kit to a 0 dB peak, on disk. Not an undo step.",
+  {"name": "normalizeKit", "description": "Brings every sample of a kit to a -3 dB peak, the level of the kits, on disk. Not an undo step.",
    "inputSchema": {"type": "object", "properties": {"kit": {"type": "string", "description": "Kit name (default: the kit in use)"}}}},
   {"name": "addSampleToKit", "description": "Adds a WAV file to a kit, its instrument guessed from its file name. Not an undo step.",
    "inputSchema": {"type": "object", "properties": {

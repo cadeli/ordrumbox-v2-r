@@ -306,6 +306,16 @@ fn session_with_kits(dir: &Path) -> Session {
 }
 
 #[test]
+fn a_kit_change_keeps_the_returns_of_the_renders() {
+    let dir = scratch_dir("kit-returns");
+    let mut s = session_with_kits(&dir);
+    let returns = ordrumbox_engine::ReturnSettings { echo_beats: 2.0, ..Default::default() };
+    s.set_returns(returns, false);
+    s.kits_changed("kits changed".into());
+    assert_eq!(s.render.as_ref().map(|r| r.returns.echo_beats), Some(2.0));
+}
+
+#[test]
 fn kits_are_listed_chosen_and_changed() {
     let dir = scratch_dir("kits");
     let mut s = session_with_kits(&dir);
