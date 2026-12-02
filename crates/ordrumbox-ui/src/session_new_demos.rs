@@ -15,13 +15,14 @@ const DEMOS_KEY: &str = "demos";
 const PATTERNS_KEY: &str = "patterns";
 const SONGS_KEY: &str = "songs";
 
-/// The ids `value` holds, those of the wrong type left out and reported.
-fn ids(value: Option<&Value>, key: &str, issues: &mut Vec<String>) -> Vec<String> {
+/// The ids `value` holds, those of the wrong type left out and reported;
+/// `None` (reported) when it is not a list.
+fn ids(value: Option<&Value>, key: &str, issues: &mut Vec<String>) -> Option<Vec<String>> {
     let Some(items) = value.and_then(Value::as_array) else {
-        issues.push(format!("settings.json: {DEMOS_KEY}.{key}: not a list, none known"));
-        return Vec::new();
+        issues.push(format!("settings.json: {DEMOS_KEY}.{key}: not a list, no new demo added"));
+        return None;
     };
-    items
+    let ids = items
         .iter()
         .filter_map(|item| {
             let id = item.as_str().map(str::to_owned);
@@ -30,14 +31,16 @@ fn ids(value: Option<&Value>, key: &str, issues: &mut Vec<String>) -> Vec<String
             }
             id
         })
-        .collect()
+        .collect();
+    Some(ids)
 }
 
-fn known_from_json(value: &Value, issues: &mut Vec<String>) -> KnownDemos {
-    KnownDemos {
-        pattern_ids: ids(value.get(PATTERNS_KEY), PATTERNS_KEY, issues),
-        song_ids: ids(value.get(SONGS_KEY), SONGS_KEY, issues),
-    }
+/// The demos offered so far; `None` (reported) when the setting cannot
+/// tell, so that no demo the user deleted comes back.
+fn known_from_json(value: &Value, issues: &mut Vec<String>) -> Option<KnownDemos> {
+    let pattern_ids = ids(value.get(PATTERNS_KEY), PATTERNS_KEY, issues);
+    let song_ids = ids(value.get(SONGS_KEY), SONGS_KEY, issues);
+    Some(KnownDemos { pattern_ids: pattern_ids?, song_ids: song_ids? })
 }
 
 fn known_to_json(known: &KnownDemos) -> Value {
@@ -75,12 +78,13 @@ impl Session {
         // An unreadable file has been reported by `load_master`.
         let Ok(saved) = store::load_setting(&settings, DEMOS_KEY) else { return };
         let all = KnownDemos::of(&starter);
-        if let Some(saved) = &saved {
-            let mut issues = Vec::new();
-            let known = known_from_json(saved, &mut issues);
-            self.status.extend(issues);
+        // None saved (the first start) or a setting that cannot tell: only recorded.
+        let mut issues = Vec::new();
+        let known = saved.as_ref().and_then(|saved| known_from_json(saved, &mut issues));
+        self.status.extend(issues);
+        if let Some(known) = &known {
             let mut library = self.editor.library().clone();
-            let added = new_demos::add_new_demos(&mut library, &starter, &known);
+            let added = new_demos::add_new_demos(&mut library, &starter, known);
             if !added.is_empty() {
                 self.put_library(library, "Add the new demos");
                 let line = added_line(&added);
@@ -88,7 +92,7 @@ impl Session {
                 self.message = line;
             }
         }
-        if saved.as_ref().map(|saved| known_from_json(saved, &mut Vec::new())) != Some(all.clone())
+        if known.as_ref() != Some(&all)
             && let Err(e) = store::save_setting(&settings, DEMOS_KEY, known_to_json(&all))
         {
             self.status.push(format!("settings not saved: {}: {e}", settings.display()));
@@ -104,16 +108,20 @@ mod tests {
     fn the_known_ids_survive_the_json() {
         let known = KnownDemos { pattern_ids: vec!["a".into(), "b".into()], song_ids: vec!["s".into()] };
         let mut issues = Vec::new();
-        assert_eq!(known_from_json(&known_to_json(&known), &mut issues), known);
+        assert_eq!(known_from_json(&known_to_json(&known), &mut issues), Some(known));
         assert!(issues.is_empty(), "{issues:?}");
     }
 
     #[test]
-    fn a_wrong_setting_is_reported_and_nothing_is_known() {
+    fn a_wrong_setting_is_reported_and_tells_nothing() {
         let mut issues = Vec::new();
-        let known = known_from_json(&Value::from("x"), &mut issues);
-        assert_eq!(known, KnownDemos::default());
+        assert_eq!(known_from_json(&Value::from("x"), &mut issues), None);
         assert_eq!(issues.len(), 2);
+        // One list of the two wrong: nothing known either, so that no deleted demo comes back.
+        let mut issues = Vec::new();
+        let half = ordrumbox_core::json::parse(r#"{"patterns":["a"],"songs":3}"#).unwrap();
+        assert_eq!(known_from_json(&half, &mut issues), None);
+        assert_eq!(issues, ["settings.json: demos.songs: not a list, no new demo added"]);
     }
 
     #[test]

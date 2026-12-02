@@ -18,7 +18,7 @@ use std::path::Path;
 /// A WAV file of `frames` frames of a sine at `level`.
 fn write_wav(path: &Path, level: f32, frames: usize) -> Vec<u8> {
     let buffer = SampleBuffer::mono((0..frames).map(|i| level * (i as f32 * 0.3).sin()).collect(), RATE as u32);
-    let bytes = wav::encode_float(&buffer);
+    let bytes = wav::encode_float(&buffer).unwrap();
     std::fs::write(path, &bytes).unwrap();
     bytes
 }
@@ -46,7 +46,7 @@ fn a_folder_dropped_becomes_a_kit_and_a_wav_dropped_with_shift_replaces_a_sample
     s.drop_path(&folder, false);
     assert_eq!(
         s.message,
-        "Imported 2 files into kit \"my kit\" (1 not decoded, broken.wav: Failed to decode WAV: not a RIFF/WAVE file)"
+        "Imported 2 files into kit \"my kit\" (1 not imported, broken.wav: Failed to decode WAV: not a RIFF/WAVE file)"
     );
     assert_eq!(s.kits.kits().len(), kit_count + 1);
     assert_eq!(s.kit_index, kit_count);

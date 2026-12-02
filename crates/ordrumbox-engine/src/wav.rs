@@ -10,6 +10,8 @@ pub enum WavError {
     NotWave,
     MissingChunk(&'static str),
     Unsupported(String),
+    /// More samples than the 4 GiB a WAV file can hold.
+    TooLong,
 }
 
 impl fmt::Display for WavError {
@@ -18,6 +20,7 @@ impl fmt::Display for WavError {
             Self::NotWave => f.write_str("not a RIFF/WAVE file"),
             Self::MissingChunk(chunk) => write!(f, "no \"{chunk}\" chunk"),
             Self::Unsupported(what) => write!(f, "unsupported WAV: {what}"),
+            Self::TooLong => f.write_str("too long for a WAV file (over 4 GiB)"),
         }
     }
 }
@@ -136,36 +139,36 @@ fn signature_chunk() -> Vec<u8> {
 /// negative ones scaled by 32768 and positive ones by 32767, truncated.
 /// It is signed by orDrumbox in a `LIST`/`INFO` chunk after the samples,
 /// so the 44-byte header stays where readers expect it.
-pub fn encode(left: &[f32], right: &[f32], sample_rate: u32) -> Vec<u8> {
+pub fn encode(left: &[f32], right: &[f32], sample_rate: u32) -> Result<Vec<u8>, WavError> {
     let frames = left.len().min(right.len());
     let signature = signature_chunk();
-    let mut out = pcm16_header(2, sample_rate, frames, signature.len());
+    let mut out = pcm16_header(2, sample_rate, frames, signature.len())?;
     for (&l, &r) in left[..frames].iter().zip(&right[..frames]) {
         out.extend_from_slice(&pcm16(l));
         out.extend_from_slice(&pcm16(r));
     }
     out.extend_from_slice(&signature);
-    out
+    Ok(out)
 }
 
 /// A 16-bit PCM WAV file of `buffer`, mono or stereo as it is, at its sample
 /// rate, unsigned: what a kit sample is saved as. Samples are converted as by
 /// `encode`.
-pub fn encode_pcm16(buffer: &SampleBuffer) -> Vec<u8> {
+pub fn encode_pcm16(buffer: &SampleBuffer) -> Result<Vec<u8>, WavError> {
     let Some(right) = &buffer.right else {
-        let mut out = pcm16_header(1, buffer.sample_rate, buffer.left.len(), 0);
+        let mut out = pcm16_header(1, buffer.sample_rate, buffer.left.len(), 0)?;
         for &sample in &buffer.left {
             out.extend_from_slice(&pcm16(sample));
         }
-        return out;
+        return Ok(out);
     };
     let frames = buffer.left.len().min(right.len());
-    let mut out = pcm16_header(2, buffer.sample_rate, frames, 0);
+    let mut out = pcm16_header(2, buffer.sample_rate, frames, 0)?;
     for (&l, &r) in buffer.left[..frames].iter().zip(&right[..frames]) {
         out.extend_from_slice(&pcm16(l));
         out.extend_from_slice(&pcm16(r));
     }
-    out
+    Ok(out)
 }
 
 /// One 16-bit PCM sample: clamped to ±1, negative values scaled by 32768 and
@@ -176,14 +179,23 @@ fn pcm16(sample: f32) -> [u8; 2] {
     (value.trunc() as i16).to_le_bytes()
 }
 
+/// The sizes of the `RIFF` and `data` chunks of a WAV file of `frames`
+/// frames of `block` bytes, followed by `trailer_len` bytes of other chunks.
+fn chunk_sizes(frames: usize, block: usize, trailer_len: usize) -> Result<(u32, u32), WavError> {
+    let data_len = frames.checked_mul(block).ok_or(WavError::TooLong)?;
+    let riff_len = data_len.checked_add(36 + trailer_len).ok_or(WavError::TooLong)?;
+    let too_long = |_| WavError::TooLong;
+    Ok((u32::try_from(riff_len).map_err(too_long)?, u32::try_from(data_len).map_err(too_long)?))
+}
+
 /// The 44-byte header of a 16-bit PCM WAV file of `frames` frames, followed
 /// by `trailer_len` bytes of other chunks; the samples come next.
-fn pcm16_header(channels: u16, sample_rate: u32, frames: usize, trailer_len: usize) -> Vec<u8> {
+fn pcm16_header(channels: u16, sample_rate: u32, frames: usize, trailer_len: usize) -> Result<Vec<u8>, WavError> {
     let block = channels * 2;
-    let data_len = (frames * usize::from(block)) as u32;
-    let mut out = Vec::with_capacity(44 + data_len as usize + trailer_len);
+    let (riff_len, data_len) = chunk_sizes(frames, usize::from(block), trailer_len)?;
+    let mut out = Vec::with_capacity(44 + frames * usize::from(block) + trailer_len);
     out.extend_from_slice(b"RIFF");
-    out.extend_from_slice(&(36 + data_len + trailer_len as u32).to_le_bytes());
+    out.extend_from_slice(&riff_len.to_le_bytes());
     out.extend_from_slice(b"WAVEfmt ");
     out.extend_from_slice(&16u32.to_le_bytes());
     out.extend_from_slice(&FORMAT_PCM.to_le_bytes());
@@ -194,26 +206,26 @@ fn pcm16_header(channels: u16, sample_rate: u32, frames: usize, trailer_len: usi
     out.extend_from_slice(&16u16.to_le_bytes());
     out.extend_from_slice(b"data");
     out.extend_from_slice(&data_len.to_le_bytes());
-    out
+    Ok(out)
 }
 
 /// A 32-bit float WAV of `buffer` (mono or stereo, its sample rate): what a
 /// processed sample is saved as, without losing precision.
-pub fn encode_float(buffer: &SampleBuffer) -> Vec<u8> {
+pub fn encode_float(buffer: &SampleBuffer) -> Result<Vec<u8>, WavError> {
     let channels: u16 = if buffer.right.is_some() { 2 } else { 1 };
     let frames = buffer.right.as_ref().map_or(buffer.left.len(), |r| r.len().min(buffer.left.len()));
-    let block = u32::from(channels) * 4;
-    let data_len = frames as u32 * block;
-    let mut out = Vec::with_capacity(44 + data_len as usize);
+    let block = channels * 4;
+    let (riff_len, data_len) = chunk_sizes(frames, usize::from(block), 0)?;
+    let mut out = Vec::with_capacity(44 + frames * usize::from(block));
     out.extend_from_slice(b"RIFF");
-    out.extend_from_slice(&(36 + data_len).to_le_bytes());
+    out.extend_from_slice(&riff_len.to_le_bytes());
     out.extend_from_slice(b"WAVEfmt ");
     out.extend_from_slice(&16u32.to_le_bytes());
     out.extend_from_slice(&FORMAT_FLOAT.to_le_bytes());
     out.extend_from_slice(&channels.to_le_bytes());
     out.extend_from_slice(&buffer.sample_rate.to_le_bytes());
-    out.extend_from_slice(&(buffer.sample_rate * block).to_le_bytes());
-    out.extend_from_slice(&(block as u16).to_le_bytes());
+    out.extend_from_slice(&(buffer.sample_rate * u32::from(block)).to_le_bytes());
+    out.extend_from_slice(&block.to_le_bytes());
     out.extend_from_slice(&32u16.to_le_bytes());
     out.extend_from_slice(b"data");
     out.extend_from_slice(&data_len.to_le_bytes());
@@ -223,7 +235,7 @@ pub fn encode_float(buffer: &SampleBuffer) -> Vec<u8> {
             out.extend_from_slice(&right[i].to_le_bytes());
         }
     }
-    out
+    Ok(out)
 }
 
 #[cfg(test)]
@@ -255,6 +267,16 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn a_file_past_4_gib_is_refused_not_wrapped() {
+        // The largest data a header holds, with the 36 bytes before it.
+        let most = (u32::MAX as usize - 36) / 4;
+        assert_eq!(chunk_sizes(most, 4, 0), Ok((u32::MAX - 3, (most * 4) as u32)));
+        assert_eq!(chunk_sizes(most + 1, 4, 0), Err(WavError::TooLong));
+        assert_eq!(chunk_sizes(most, 4, 8), Err(WavError::TooLong));
+        assert_eq!(chunk_sizes(usize::MAX, 4, 0), Err(WavError::TooLong));
+    }
+
+    #[test]
     fn pcm_24_mono() {
         let data = [0x00, 0x00, 0x40, 0x00, 0x00, 0xC0, 0xFF, 0xFF, 0x7F];
         let buffer = decode(&wav(1, 1, 44_100, 24, &data)).unwrap();
@@ -283,7 +305,7 @@ pub(crate) mod tests {
 
     #[test]
     fn pcm_16_header_and_samples() {
-        let bytes = encode(&[0.0, 1.0, -1.0], &[0.5, -0.5, 2.0], 44_100);
+        let bytes = encode(&[0.0, 1.0, -1.0], &[0.5, -0.5, 2.0], 44_100).unwrap();
         let signature_len = signature_chunk().len() as u8;
         #[rustfmt::skip]
         let header: [u8; 44] = [
@@ -302,7 +324,7 @@ pub(crate) mod tests {
         // Interleaved left, right; truncated toward zero, 2.0 clamped.
         assert_eq!(samples, [0, 16_383, 32_767, -16_384, -32_768, 32_767]);
         assert_eq!(
-            encode(&[0.1, 0.2], &[0.3], 8_000).len(),
+            encode(&[0.1, 0.2], &[0.3], 8_000).unwrap().len(),
             44 + 4 + usize::from(signature_len),
             "the shorter channel sets the length"
         );
@@ -310,7 +332,7 @@ pub(crate) mod tests {
 
     #[test]
     fn pcm_16_is_signed_by_ordrumbox() {
-        let bytes = encode(&[0.0], &[0.0], 8_000);
+        let bytes = encode(&[0.0], &[0.0], 8_000).unwrap();
         let chunk = &bytes[48..];
         assert_eq!(&chunk[..4], b"LIST");
         assert_eq!(u32::from_le_bytes(chunk[4..8].try_into().unwrap()) as usize, chunk.len() - 8);
@@ -325,7 +347,7 @@ pub(crate) mod tests {
     fn pcm_16_round_trip() {
         let left: Vec<f32> = (0..40).map(|i| (i as f32 * 0.7).sin() * 1.3).collect();
         let right: Vec<f32> = (0..40).map(|i| (i % 7) as f32 / 3.5 - 1.0).collect();
-        let decoded = decode(&encode(&left, &right, 48_000)).unwrap();
+        let decoded = decode(&encode(&left, &right, 48_000).unwrap()).unwrap();
         let quantized = |channel: &[f32]| -> Vec<f32> {
             let level = |s: f32| {
                 let s = s.clamp(-1.0, 1.0);
@@ -344,11 +366,11 @@ pub(crate) mod tests {
     #[test]
     fn unsigned_pcm_16_keeps_its_channels() {
         let mono = SampleBuffer::mono(vec![0.5, -0.25, 0.0, -1.0], 44_100);
-        let bytes = encode_pcm16(&mono);
+        let bytes = encode_pcm16(&mono).unwrap();
         assert_eq!(bytes.len(), 44 + 4 * 2);
         assert_eq!(decode(&bytes).unwrap(), SampleBuffer::mono(vec![16_383.0 / 32_768.0, -0.25, 0.0, -1.0], 44_100));
         let stereo = SampleBuffer { left: vec![0.25, -0.5], right: Some(vec![-0.25, 0.0]), sample_rate: 48_000 };
-        let decoded = decode(&encode_pcm16(&stereo)).unwrap();
+        let decoded = decode(&encode_pcm16(&stereo).unwrap()).unwrap();
         assert_eq!(decoded.right, Some(vec![-0.25, 0.0]));
         assert_eq!(decoded.sample_rate, 48_000);
     }
@@ -356,8 +378,8 @@ pub(crate) mod tests {
     #[test]
     fn float_files_round_trip() {
         let mono = SampleBuffer::mono(vec![0.5, -0.25, 1.5e-7], 22_050);
-        assert_eq!(decode(&encode_float(&mono)).unwrap(), mono);
+        assert_eq!(decode(&encode_float(&mono).unwrap()).unwrap(), mono);
         let stereo = SampleBuffer { left: vec![0.1, 0.2], right: Some(vec![-0.3, 0.4]), sample_rate: 48_000 };
-        assert_eq!(decode(&encode_float(&stereo)).unwrap(), stereo);
+        assert_eq!(decode(&encode_float(&stereo).unwrap()).unwrap(), stereo);
     }
 }

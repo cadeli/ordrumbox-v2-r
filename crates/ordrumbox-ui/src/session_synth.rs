@@ -457,15 +457,15 @@ impl Session {
                 self.undoable(|s| s.remove_synth(&key));
             }
             "new" => {
-                let keys = self.synth_keys();
-                let name = model::new_preset_name(&keys.iter().map(String::as_str).collect::<Vec<_>>());
+                let name = model::free_preset_name(model::NEW_PRESET, &self.synths.presets.keys());
                 let desc = format!("New synth preset \"{name}\"");
                 self.put_synth(&name, Some(Value::Object(model::defaults())), desc, None);
                 self.load_synth(&name);
             }
             "duplicate" => {
+                let Some(copy_of) = self.synth_editor.edit.as_ref().map(|e| format!("{}_copy", e.key)) else { return };
+                let key = model::free_preset_name(&copy_of, &self.synths.presets.keys());
                 let Some(edit) = &mut self.synth_editor.edit else { return };
-                let key = format!("{}_copy", edit.key);
                 edit.key = key.clone();
                 edit.original = Value::Object(edit.draft.clone());
                 let preset = edit.original.clone();
@@ -761,6 +761,10 @@ mod tests {
         assert_eq!(s.synth_editor.edit.as_ref().unwrap().key, "new_preset");
         s.undo();
         assert_eq!(s.synth_keys(), ["a", "b", "new_preset", "new_preset_copy"]);
+        // A second copy beside the first, never over it.
+        s.load_synth("new_preset");
+        s.synth_button("duplicate");
+        assert_eq!(s.synth_keys(), ["a", "b", "new_preset", "new_preset_copy", "new_preset_copy_1"]);
         // The power button of the envelope.
         let groups = model::groups(&s.synth_editor.edit.as_ref().unwrap().draft);
         let env = groups.iter().position(|g| g == "envelope").unwrap() as u8;

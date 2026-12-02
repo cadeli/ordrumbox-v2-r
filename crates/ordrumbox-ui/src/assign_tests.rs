@@ -69,7 +69,7 @@ fn import(dir: &Path, pack: &str, files: &[&str]) -> KitSet {
     let source = dir.join("sources").join(pack);
     fs::create_dir_all(&source).unwrap();
     for file in files {
-        fs::write(source.join(file), wav::encode_float(&SampleBuffer::mono(vec![0.25; 4], 8000))).unwrap();
+        fs::write(source.join(file), wav::encode_float(&SampleBuffer::mono(vec![0.25; 4], 8000)).unwrap()).unwrap();
     }
     let mut kits = KitSet::new(Vec::new(), &SampleBank::default(), None, None, Some(dir.join("samples")));
     kits.import_folder(&source).unwrap();

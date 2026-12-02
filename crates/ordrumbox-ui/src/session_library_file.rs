@@ -157,6 +157,21 @@ fn a_save_that_fails_is_reported_and_done_later() {
 }
 
 #[test]
+fn a_save_at_exit_that_fails_is_returned() {
+    let path = library_file("exit");
+    let mut s = start(&path);
+    add_note(&mut s, 1);
+    // A folder where the file goes: the save cannot replace it.
+    fs::create_dir(&path).unwrap();
+    let error = s.save_at_exit().unwrap_err();
+    assert!(error.starts_with("library not saved: "), "{error}");
+    fs::remove_dir(&path).unwrap();
+    assert_eq!(s.save_at_exit(), Ok(()));
+    assert_eq!(fs::read_to_string(&path).unwrap(), s.editor.library().to_file_text());
+    fs::remove_dir_all(path.parent().unwrap()).unwrap();
+}
+
+#[test]
 fn the_values_repaired_in_the_library_are_shown() {
     let path = library_file("repaired");
     fs::write(&path, r#"{"bpm":"fast","patterns":[{"name":"p"}]}"#).unwrap();

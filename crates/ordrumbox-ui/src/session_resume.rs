@@ -187,7 +187,8 @@ impl Session {
     pub fn save_resume(&mut self) {
         let Some(path) = &self.saving.settings_file else { return };
         if let Err(e) = store::save_setting(path, KEY, self.resume_record()) {
-            self.message = format!("place not kept for next time: {}: {e}", path.display());
+            let message = format!("place not kept for next time: {}: {e}", path.display());
+            self.save_failed(message);
         }
     }
 }

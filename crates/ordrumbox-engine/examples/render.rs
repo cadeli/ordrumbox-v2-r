@@ -71,7 +71,8 @@ fn main() {
     let peak = left.iter().chain(&right).fold(0.0_f32, |m, s| m.max(s.abs()));
     println!("{what}: {seconds:.2} s rendered in {elapsed:.3} s ({:.0}x real time), peak {peak:.3}", seconds / elapsed);
     if let Some(out) = out {
-        std::fs::write(out, wav::encode(&left, &right, EXPORT_RATE)).unwrap_or_else(|e| panic!("{out}: {e}"));
+        let bytes = wav::encode(&left, &right, EXPORT_RATE).unwrap_or_else(|e| panic!("{out}: {e}"));
+        std::fs::write(out, bytes).unwrap_or_else(|e| panic!("{out}: {e}"));
         println!("wrote {out}");
     }
 }

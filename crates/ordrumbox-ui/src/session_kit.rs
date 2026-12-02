@@ -122,11 +122,13 @@ impl Session {
             seed: 1,
             returns: Default::default(),
         });
-        self.message = match (self.kits.save(), errors.first()) {
-            (Err(e), _) => e,
-            (Ok(()), Some(first)) => format!("{message} ({} sample(s) not loaded, first: {first})", errors.len()),
-            (Ok(()), None) => message,
-        };
+        match (self.kits.save(), errors.first()) {
+            (Err(e), _) => self.save_failed(e),
+            (Ok(()), Some(first)) => {
+                self.message = format!("{message} ({} sample(s) not loaded, first: {first})", errors.len());
+            }
+            (Ok(()), None) => self.message = message,
+        }
         self.kit_index = self.kit_index.min(self.kits.kits().len().saturating_sub(1));
         self.kit_editor.analysis = None;
         self.select_kit(self.kit_index);

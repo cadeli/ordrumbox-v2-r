@@ -86,6 +86,10 @@ pub(super) struct Saving {
     pub(super) first_start: bool,
     /// Where projects are saved (`songs/`); `None`: no user data folder.
     pub(super) projects_dir: Option<PathBuf>,
+    /// The writes of the library, kits, master and place that failed since
+    /// the last [`Session::save_at_exit`](super::Session::save_at_exit): at
+    /// exit no message is read.
+    pub(super) failures: Vec<String>,
 }
 
 impl Default for Saving {
@@ -101,6 +105,7 @@ impl Default for Saving {
             settings_file: None,
             first_start: false,
             projects_dir: None,
+            failures: Vec::new(),
         }
     }
 }

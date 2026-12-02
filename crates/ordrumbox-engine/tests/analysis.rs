@@ -97,7 +97,7 @@ fn sines_give_their_frequency_peak_and_rms() {
 fn a_sine_read_from_a_16_bit_file_gives_the_same_analysis() {
     let sine = &SINES[0];
     let samples = as_f32(&tone(sine.hz, sine.rate, sine.frames, sine.amp, 0.0));
-    let decoded = wav::decode(&wav::encode(&samples, &samples, sine.rate)).unwrap();
+    let decoded = wav::decode(&wav::encode(&samples, &samples, sine.rate).unwrap()).unwrap();
     let a = analyze(&decoded);
     check_sine("16-bit", &a, sine);
     let exact = analyze(&SampleBuffer::mono(samples, sine.rate));

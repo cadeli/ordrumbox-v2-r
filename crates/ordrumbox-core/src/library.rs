@@ -106,12 +106,13 @@ impl Library {
             (None, Some(raw)) => bpm_from_json(raw, "patterns[0].bpm", &mut report.issues),
             (None, None) => DEFAULT_BPM,
         };
-        let mut patterns: Vec<Pattern> = raw_patterns
+        let mut read: Vec<(usize, Pattern)> = raw_patterns
             .iter()
             .enumerate()
-            .filter_map(|(i, raw)| Pattern::from_json(raw, &format!("patterns[{i}]"), &mut report.issues))
+            .filter_map(|(i, raw)| Some((i, Pattern::from_json(raw, &format!("patterns[{i}]"), &mut report.issues)?)))
             .collect();
-        assign_pattern_ids(&mut patterns);
+        assign_pattern_ids(&mut read, &mut report.issues);
+        let patterns: Vec<Pattern> = read.into_iter().map(|(_, p)| p).collect();
 
         let known_ids = patterns.iter().map(|p| p.id.clone()).collect();
         let (songs, dropped) =
@@ -276,16 +277,21 @@ fn synths_from_json(raw: &Value, issues: &mut Vec<Issue>) -> Object {
     synths
 }
 
-/// Give every pattern an id, in file order: an existing
-/// id is kept, a missing one is the slug of the name made unique against the
-/// ids met so far.
-fn assign_pattern_ids(patterns: &mut [Pattern]) {
+/// Give every pattern (with its index in the file) a unique id: an id
+/// written is kept, the first time it is met; a missing one is the slug of
+/// the name, and an id met before is renamed (an issue), each made unique
+/// against all the ids written. A clip naming a repeated id plays the first.
+fn assign_pattern_ids(patterns: &mut [(usize, Pattern)], issues: &mut Vec<Issue>) {
     let mut taken = HashSet::new();
-    for pattern in patterns {
+    let repeated: Vec<bool> = patterns.iter().map(|(_, p)| !p.id.is_empty() && !taken.insert(p.id.clone())).collect();
+    for ((i, pattern), repeated) in patterns.iter_mut().zip(repeated) {
         if pattern.id.is_empty() {
             pattern.id = unique_id(&slugify(pattern.name.as_deref().unwrap_or_default()), &mut taken);
-        } else {
-            taken.insert(pattern.id.clone());
+        } else if repeated {
+            let id = unique_id(&pattern.id, &mut taken);
+            let message = format!("\"{}\" is the id of an earlier pattern: \"{id}\" used", pattern.id);
+            issues.push(Issue::new(format!("patterns[{i}].id"), message));
+            pattern.id = id;
         }
     }
 }
@@ -325,6 +331,19 @@ mod tests {
         let ids: Vec<_> = library.patterns.iter().map(|p| p.id.as_str()).collect();
         assert_eq!(ids, ["rock", "rock-2", "x", "pattern", "pattern-2"]);
         assert!(report.issues.is_empty());
+    }
+
+    #[test]
+    fn an_id_written_twice_is_made_unique_and_said() {
+        // A slug never takes an id written further on; a repeated id is renamed.
+        let text = r#"{"patterns":[{"name":"Rock"},{"id":"rock"},{"id":"x"},{"id":"x"}],
+            "songs":[{"name":"s","clips":[{"pattern":"x"}]}]}"#;
+        let (library, report) = Library::parse(text).unwrap();
+        let ids: Vec<_> = library.patterns.iter().map(|p| p.id.as_str()).collect();
+        assert_eq!(ids, ["rock-2", "rock", "x", "x-2"]);
+        assert_eq!(issue_paths(&report), ["patterns[3].id"]);
+        assert_eq!(report.issues[0].message, r#""x" is the id of an earlier pattern: "x-2" used"#);
+        assert_eq!(library.songs[0].clips[0].pattern_id, "x");
     }
 
     #[test]

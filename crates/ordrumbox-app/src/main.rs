@@ -56,8 +56,15 @@ struct App {
 }
 
 impl App {
+    /// Leave on `error`, saving first: the edits made since the last save
+    /// are not lost with the window.
     fn fail(&mut self, event_loop: &ActiveEventLoop, context: &str, error: impl std::fmt::Display) {
-        self.error = Some(format!("{context}: {error}"));
+        let mut told = format!("{context}: {error}");
+        if let Err(unsaved) = self.ui.session.save_at_exit() {
+            told.push('\n');
+            told.push_str(&unsaved);
+        }
+        self.error = Some(told);
         event_loop.exit();
     }
 
@@ -191,10 +198,12 @@ impl App {
         buffer.present().map_err(|e| format!("present frame: {e}"))
     }
 
-    /// Finish: save, then leave.
+    /// Finish: save, then leave. A write that fails is told as the program
+    /// ends (`report_startup_error`), the window gone with its status line.
     fn quit(&mut self, event_loop: &ActiveEventLoop) {
-        self.ui.session.save_if_changed();
-        self.ui.session.save_resume();
+        if let Err(unsaved) = self.ui.session.save_at_exit() {
+            self.error = Some(unsaved);
+        }
         event_loop.exit();
     }
 }

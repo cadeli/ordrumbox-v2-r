@@ -140,7 +140,7 @@ fn damaged_kits_are_read_or_refused_never_a_panic() {
             {"name":"web","instruments":[{"key":"CHH","url":"b/chh.wav","display_name":"hat","tune":2}]}]"#,
     )
     .unwrap();
-    let silence = wav::encode(&[0.0; 8], &[0.0; 8], 8000);
+    let silence = wav::encode(&[0.0; 8], &[0.0; 8], 8000).unwrap();
     for (what, damaged) in damages(&kits) {
         let outcome = catch_unwind(|| {
             if let Ok((kits, _)) = kits_from_json(&damaged) {

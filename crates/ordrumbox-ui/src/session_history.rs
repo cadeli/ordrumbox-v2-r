@@ -76,7 +76,7 @@ impl Session {
             }
             Err(e) => {
                 self.saving.failed = true;
-                self.message = format!("library not saved: {}: {e}", path.display());
+                self.save_failed(format!("library not saved: {}: {e}", path.display()));
                 false
             }
         }
@@ -91,6 +91,21 @@ impl Session {
         if self.saving.library_unsaved(self.library_revision()) {
             self.write_library();
         }
+    }
+
+    /// A write that failed: shown, and kept for [`Self::save_at_exit`].
+    pub(super) fn save_failed(&mut self, message: String) {
+        self.saving.failures.push(message.clone());
+        self.message = message;
+    }
+
+    /// Write what waits to be written and where the user is, before the
+    /// program ends; the writes that failed, which no message would show then.
+    pub fn save_at_exit(&mut self) -> Result<(), String> {
+        self.saving.failures.clear();
+        self.write_pending();
+        let failures = std::mem::take(&mut self.saving.failures);
+        if failures.is_empty() { Ok(()) } else { Err(failures.join("\n")) }
     }
 
     /// Show an audio output error reported since the last call; whether there was one.

@@ -4,6 +4,7 @@
 //! (`kits.json`, `drumkits.json` format) and the samples added or changed
 //! (`samples/`). The assets are only the starting point, never written.
 
+use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::{env, fs, io};
 
@@ -290,17 +291,30 @@ pub fn save_kits(path: &Path, kits: &[Kit]) -> io::Result<()> {
     write_atomic(path, &(kits_to_json(kits).to_json_pretty(2) + "\n"))
 }
 
-/// Write `path` through a temporary file next to it (`<name>.tmp`), renamed
-/// over it once complete: a crash never leaves it half written. The folder
-/// is made if needed.
+/// Write `path` through a temporary file next to it (`<name>.tmp`), flushed
+/// to the disk and then renamed over it: a crash never leaves it half
+/// written. The folder is made if needed. On a failure the temporary file is
+/// removed, and the error says if it could not be.
 pub fn write_atomic(path: &Path, contents: impl AsRef<[u8]>) -> io::Result<()> {
     if let Some(dir) = path.parent() {
         fs::create_dir_all(dir)?;
     }
     let mut temporary = path.as_os_str().to_owned();
     temporary.push(".tmp");
-    fs::write(&temporary, contents)?;
-    fs::rename(&temporary, path)
+    let temporary = PathBuf::from(temporary);
+    let written = write_synced(&temporary, contents.as_ref()).and_then(|()| fs::rename(&temporary, path));
+    written.map_err(|error| match fs::remove_file(&temporary) {
+        Ok(()) => error,
+        Err(cleanup) if cleanup.kind() == io::ErrorKind::NotFound => error,
+        Err(cleanup) => io::Error::new(error.kind(), format!("{error} ({} left: {cleanup})", temporary.display())),
+    })
+}
+
+/// Write `bytes` to a new file at `path`, and wait until they are on the disk.
+fn write_synced(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    let mut file = fs::File::create(path)?;
+    file.write_all(bytes)?;
+    file.sync_all()
 }
 
 /// The saved library, if there is one, with what loading it repaired (to be
@@ -334,6 +348,21 @@ mod tests {
         assert_eq!(load(&path).unwrap().unwrap().0.bpm, 99.0);
         fs::write(&path, "{").unwrap();
         assert!(load(&path).is_err());
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_write_that_fails_leaves_no_temporary_file() {
+        let dir = crate::test_support::scratch_dir("write-atomic");
+        let path = dir.join("library.json");
+        // A folder in the way: the rename fails, the file written is cleaned up.
+        fs::create_dir_all(&path).unwrap();
+        assert!(write_atomic(&path, "{}").is_err());
+        assert!(!dir.join("library.json.tmp").exists());
+        fs::remove_dir(&path).unwrap();
+        write_atomic(&path, "{}").unwrap();
+        assert_eq!(fs::read_to_string(&path).unwrap(), "{}");
+        assert!(!dir.join("library.json.tmp").exists());
         fs::remove_dir_all(dir).unwrap();
     }
 

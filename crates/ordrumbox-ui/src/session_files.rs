@@ -238,7 +238,8 @@ impl Session {
             }),
         };
         let (left, right) = rendered.ok_or("nothing to export (no playable clip)")?;
-        let bytes = wav::encode(&left, &right, setup.sample_rate);
+        let bytes = wav::encode(&left, &right, setup.sample_rate)
+            .map_err(|e| format!("not exported: {}: {e}", path.display()))?;
         store::write_atomic(path, bytes).map_err(|e| format!("not exported: {}: {e}", path.display()))?;
         let loops = match source {
             WavSource::Pattern { loop_count: 1, .. } => "1 loop, ".to_owned(),

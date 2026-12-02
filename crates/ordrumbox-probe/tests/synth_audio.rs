@@ -544,7 +544,7 @@ fn an_exported_pattern_plays_its_notes_at_their_pitch_and_time() {
     let (left, right) = render_pattern(&library, 0, 1, &setup, None).unwrap();
     assert_eq!(left.len(), 88_200, "4 beats at 120 bpm");
 
-    let file = wav::encode(&left, &right, 44_100);
+    let file = wav::encode(&left, &right, 44_100).unwrap();
     let back = wav::decode(&file).unwrap();
     assert_eq!((back.sample_rate, back.frames()), (44_100, left.len()));
     let worst = left.iter().zip(&back.left).fold(0.0f32, |m, (a, b)| m.max((a - b).abs()));

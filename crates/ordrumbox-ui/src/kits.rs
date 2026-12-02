@@ -6,7 +6,7 @@
 //! audio of added, replaced or normalized samples to the user's `samples/`
 //! folder, which wins over the assets' `kits/`.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -45,6 +45,36 @@ pub struct KitSet {
 /// user's `samples/` would otherwise shadow.
 fn imported_url(kit_name: &str, file_name: &str) -> String {
     format!("{IMPORTED_DIR}/{}/{file_name}", store::safe_name(kit_name))
+}
+
+/// The first of `name`, `2-name`, `3-name`… whose `key` is not in `taken`,
+/// then taken. `taken` holds the keys in lower case: on the file systems of
+/// macOS and Windows, `Kick.wav` and `kick.wav` are one file.
+fn free_name(taken: &mut HashSet<String>, name: &str, key: impl Fn(&str) -> String) -> String {
+    let mut unique = name.to_owned();
+    let mut n = 2;
+    while !taken.insert(key(&unique).to_lowercase()) {
+        unique = format!("{n}-{name}");
+        n += 1;
+    }
+    unique
+}
+
+/// The urls the samples of `kits` play or were removed from, in lower case
+/// ([`free_name`]).
+fn taken_urls<'a>(kits: impl IntoIterator<Item = &'a Kit>) -> HashSet<String> {
+    kits.into_iter()
+        .flat_map(|k| k.samples.iter().map(|s| &s.path).chain(&k.removed))
+        .map(|url| url.to_lowercase())
+        .collect()
+}
+
+/// A url for file `file_name` copied into kit `kit_name`, not one of
+/// `taken`, then taken: a second `kick.wav`, or a kit whose folder name
+/// another kit's shares ("My Kit", "My_Kit"), gets a file of its own
+/// (`2-kick.wav`) instead of writing over the first.
+fn free_imported_url(taken: &mut HashSet<String>, kit_name: &str, file_name: &str) -> String {
+    imported_url(kit_name, &free_name(taken, file_name, |name| imported_url(kit_name, name)))
 }
 
 /// The folder of `samples/` that the imported files are copied to.
@@ -120,7 +150,7 @@ impl KitSet {
 
     /// Keep the audio of `url` in the user's samples folder (as 32-bit float).
     fn store_audio(&self, url: &str, buffer: &SampleBuffer) -> Result<(), String> {
-        self.store_bytes(url, &wav::encode_float(buffer))
+        self.store_bytes(url, &wav::encode_float(buffer).map_err(|e| format!("{url}: {e}"))?)
     }
 
     fn store_bytes(&self, url: &str, bytes: &[u8]) -> Result<(), String> {
@@ -169,15 +199,22 @@ impl KitSet {
         Ok((bytes, buffer))
     }
 
-    /// A WAV file into kit `kit`, its instrument guessed from
-    /// its name; the index of the sample.
-    pub fn add_sample(&mut self, kit: usize, path: &Path) -> Result<(usize, String), String> {
+    /// WAV file `path` copied to the user's samples as `url`, its audio kept.
+    fn import_file(&mut self, path: &Path, url: &str) -> Result<(), String> {
         let (bytes, buffer) = Self::decode(path)?;
+        self.store_bytes(url, &bytes)?;
+        self.buffers.insert(url.to_owned(), Arc::new(buffer));
+        Ok(())
+    }
+
+    /// A WAV file into kit `kit`, its instrument guessed from
+    /// its name; the index of the sample. A file of the name of one already
+    /// there is a new sample, beside it.
+    pub fn add_sample(&mut self, kit: usize, path: &Path) -> Result<(usize, String), String> {
         let name = file_name(path);
         let kit_name = self.kits.get(kit).map_or_else(|| "imported".to_owned(), |k| k.name.clone());
-        let url = imported_url(&kit_name, &name);
-        self.store_bytes(&url, &bytes)?;
-        self.buffers.insert(url.clone(), Arc::new(buffer));
+        let url = free_imported_url(&mut taken_urls(&self.kits), &kit_name, &name);
+        self.import_file(path, &url)?;
         if self.kits.get(kit).is_none() {
             self.kits.push(Kit { name: kit_name.clone(), ..Kit::default() });
         }
@@ -250,7 +287,7 @@ mod tests {
         assert_eq!(saved.left, louder);
 
         let file = dir.join("SnareDrum.wav");
-        fs::write(&file, wav::encode_float(&SampleBuffer::mono(vec![0.3; 10], 8000))).unwrap();
+        fs::write(&file, wav::encode_float(&SampleBuffer::mono(vec![0.3; 10], 8000)).unwrap()).unwrap();
         assert_eq!(kits.add_sample(0, &file).unwrap().0, 1);
         assert_eq!(kits.kits[0].samples[1].key.as_deref(), Some("SNARE"));
         let (bank, errors) = kits.bank();
@@ -283,7 +320,8 @@ mod tests {
         for (folder, level) in [("808", 0.25), ("909", -0.5)] {
             let source = dir.join("sources").join(folder);
             fs::create_dir_all(&source).unwrap();
-            fs::write(source.join("kick.wav"), wav::encode_float(&SampleBuffer::mono(vec![level; 4], 8000))).unwrap();
+            fs::write(source.join("kick.wav"), wav::encode_float(&SampleBuffer::mono(vec![level; 4], 8000)).unwrap())
+                .unwrap();
             kits.import_folder(&source).unwrap();
         }
         let file = dir.join("sources").join("808").join("kick.wav");
@@ -296,6 +334,52 @@ mod tests {
             let saved = wav::decode(&fs::read(dir.join("samples").join(url)).unwrap()).unwrap();
             assert_eq!(saved.left[0], level, "{url}");
         }
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_second_file_of_the_same_name_does_not_write_over_the_first() {
+        let dir = crate::test_support::scratch_dir("kitset-same-name");
+        let mut kits = set(&dir);
+        let wav_file = |folder: &str, level: f32| {
+            let source = dir.join("sources").join(folder);
+            fs::create_dir_all(&source).unwrap();
+            let file = source.join("kick.wav");
+            fs::write(&file, wav::encode_float(&SampleBuffer::mono(vec![level; 4], 8000)).unwrap()).unwrap();
+            file
+        };
+        let (first, second) = (wav_file("808", 0.25), wav_file("909", -0.5));
+        assert_eq!(kits.add_sample(0, &first).unwrap().0, 1);
+        assert_eq!(kits.add_sample(0, &second).unwrap().0, 2);
+        let urls: Vec<&str> = kits.kits[0].samples.iter().map(|s| s.path.as_str()).collect();
+        assert_eq!(urls, ["k.wav", "imported/a/kick.wav", "imported/a/2-kick.wav"]);
+        assert_eq!(kits.buffer("imported/a/kick.wav").unwrap().left[0], 0.25);
+
+        // Two kits whose folder names are one ("My Kit", "My_Kit").
+        for name in ["My Kit", "My_Kit"] {
+            let folder = dir.join("sources").join(name);
+            fs::create_dir_all(&folder).unwrap();
+            fs::copy(&first, folder.join("kick.wav")).unwrap();
+            kits.import_folder(&folder).unwrap();
+        }
+        let urls: Vec<&str> = kits.kits[2..].iter().map(|k| k.samples[0].path.as_str()).collect();
+        assert_eq!(urls, ["imported/My_Kit/kick.wav", "imported/My_Kit/2-kick.wav"]);
+        // The same folder again replaces its own kit, over its own files.
+        kits.import_folder(&dir.join("sources").join("My Kit")).unwrap();
+        assert_eq!(kits.kits[2].samples[0].path, "imported/My_Kit/kick.wav");
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_folder_with_nothing_readable_leaves_the_kit_of_its_name() {
+        let dir = crate::test_support::scratch_dir("kitset-unreadable");
+        let mut kits = set(&dir);
+        let folder = dir.join("a");
+        fs::create_dir_all(&folder).unwrap();
+        fs::write(folder.join("kick.wav"), b"not a wav").unwrap();
+        let error = kits.import_folder(&folder).unwrap_err();
+        assert!(error.contains("no sample could be read (1 not imported, kick.wav: "), "{error}");
+        assert_eq!(kits.kits[0].samples.len(), 1, "kit \"a\" kept");
         fs::remove_dir_all(dir).unwrap();
     }
 

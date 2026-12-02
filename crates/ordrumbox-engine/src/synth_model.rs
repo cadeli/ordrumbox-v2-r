@@ -510,12 +510,17 @@ fn add_route(draft: &mut Object, source: &str, target: &str, amount: f64) -> Vec
     ["source", "target", "amount"].map(|name| format!("matrix.{name}{n}")).into()
 }
 
-/// The name of the first free `new_preset`, `new_preset_1`….
-pub fn new_preset_name(keys: &[&str]) -> String {
-    let mut name = "new_preset".to_owned();
+/// The name of a new preset: `new_preset`.
+pub const NEW_PRESET: &str = "new_preset";
+
+/// The first of `base`, `base_1`, `base_2`… that is not one of `keys`: a new
+/// preset ([`NEW_PRESET`]) or a copy (`bass_copy`) never replaces one.
+#[must_use]
+pub fn free_preset_name(base: &str, keys: &[&str]) -> String {
+    let mut name = base.to_owned();
     let mut n = 1;
     while keys.contains(&name.as_str()) {
-        name = format!("new_preset_{n}");
+        name = format!("{base}_{n}");
         n += 1;
     }
     name
@@ -625,8 +630,9 @@ mod tests {
 
     #[test]
     fn preset_names() {
-        assert_eq!(new_preset_name(&["a"]), "new_preset");
-        assert_eq!(new_preset_name(&["new_preset", "new_preset_1"]), "new_preset_2");
+        assert_eq!(free_preset_name(NEW_PRESET, &["a"]), "new_preset");
+        assert_eq!(free_preset_name(NEW_PRESET, &["new_preset", "new_preset_1"]), "new_preset_2");
+        assert_eq!(free_preset_name("bass_copy", &["bass", "bass_copy"]), "bass_copy_1");
         let keys = ["a", "b", "c"];
         assert_eq!(after_delete(&keys, "b"), Some("c"));
         assert_eq!(after_delete(&keys, "c"), Some("b"));

@@ -1,5 +1,6 @@
-//! A failure that keeps the window from opening, told where the user sees
-//! it: the Windows release build has no console, so stderr reaches no one.
+//! A failure that keeps the window from opening, or that the window took
+//! with it as it closed (a save at exit), told where the user sees it: the
+//! Windows release build has no console, so stderr reaches no one.
 
 use std::path::PathBuf;
 

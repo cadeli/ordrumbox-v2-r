@@ -284,7 +284,7 @@ const RATE: f32 = 8000.0;
 
 fn write_wav(path: &Path, level: f32) {
     let buffer = SampleBuffer::mono((0..400).map(|i| level * (i as f32 * 0.3).sin()).collect(), RATE as u32);
-    std::fs::write(path, wav::encode_float(&buffer)).unwrap();
+    std::fs::write(path, wav::encode_float(&buffer).unwrap()).unwrap();
 }
 
 /// The session of `session()` with kit `a` (a KICK at `k.wav`) and an

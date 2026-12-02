@@ -267,7 +267,8 @@ fn run_presets(arguments: &[String]) -> Result<(), String> {
         let repeat = repeat_difference_db(preset, &settings, &buffer).map_err(|e| format!("{name}: {e}"))?;
         if let Some(folder) = &options.wav {
             let path = folder.join(format!("{}.{WAV_EXTENSION}", name.to_lowercase()));
-            fs::write(&path, wav::encode_pcm16(&mono(&buffer))).map_err(|e| format!("{}: {e}", path.display()))?;
+            let bytes = wav::encode_pcm16(&mono(&buffer)).map_err(|e| format!("{}: {e}", path.display()))?;
+            fs::write(&path, bytes).map_err(|e| format!("{}: {e}", path.display()))?;
         }
         outputs.add(name, &measure(&buffer), Some(repeat), &options)?;
     }
@@ -406,7 +407,8 @@ fn run_fix(arguments: &[String]) -> Result<(), String> {
         }
         fixed_count += 1;
         if options.write {
-            fs::write(file, wav::encode_pcm16(&fixed.buffer)).map_err(|e| format!("{}: {e}", file.display()))?;
+            let bytes = wav::encode_pcm16(&fixed.buffer).map_err(|e| format!("{}: {e}", file.display()))?;
+            fs::write(file, bytes).map_err(|e| format!("{}: {e}", file.display()))?;
         }
     }
     let outcome = if options.write || fixed_count == 0 { "" } else { ": give --write to save them" };
@@ -462,8 +464,9 @@ fn run_choke(arguments: &[String]) -> Result<(), String> {
         fs::create_dir_all(folder).map_err(|e| format!("{}: {e}", folder.display()))?;
         for (render, state) in [(&on, "on"), (&off, "off")] {
             let path = folder.join(format!("choke-{name}-{state}.{WAV_EXTENSION}"));
-            fs::write(&path, wav::encode(&render.mix.0, &render.mix.1, EXPORT_RATE))
+            let bytes = wav::encode(&render.mix.0, &render.mix.1, EXPORT_RATE)
                 .map_err(|e| format!("{}: {e}", path.display()))?;
+            fs::write(&path, bytes).map_err(|e| format!("{}: {e}", path.display()))?;
         }
     }
     Ok(())

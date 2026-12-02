@@ -93,12 +93,32 @@ pub fn move_aside(dir: &Path, stamp: &str, why: &str) -> io::Result<Option<Moved
         n += 1;
     }
     fs::create_dir_all(&folder)?;
-    for name in &names {
+    for (moved, name) in names.iter().enumerate() {
         let name = name.trim_end_matches('/');
         // Inside the same folder: a rename, never a copy.
-        fs::rename(dir.join(name), folder.join(name))?;
+        if let Err(e) = fs::rename(dir.join(name), folder.join(name)) {
+            let undone = move_back(dir, &folder, &names[..moved]);
+            return Err(io::Error::new(e.kind(), format!("{}: {e}{undone}", dir.join(name).display())));
+        }
     }
     Ok(Some(MovedAside { folder, names }))
+}
+
+/// Files `names` moved from `dir` to `folder` put back, after a move that
+/// failed half way; what a message adds for where the files are.
+fn move_back(dir: &Path, folder: &Path, names: &[String]) -> String {
+    let left: Vec<String> = names
+        .iter()
+        .map(|name| name.trim_end_matches('/'))
+        .filter_map(|name| fs::rename(folder.join(name), dir.join(name)).err().map(|e| format!("{name}: {e}")))
+        .collect();
+    if !left.is_empty() {
+        return format!(" (still in {}: {})", folder.display(), left.join(", "));
+    }
+    match fs::remove_dir(folder) {
+        Ok(()) => " (nothing moved)".to_owned(),
+        Err(e) => format!(" (nothing moved; empty folder {} left: {e})", folder.display()),
+    }
 }
 
 /// What a restore did: the files that were there, moved aside, and the names restored.
@@ -232,6 +252,28 @@ mod tests {
         fs::write(dir.join("kits.json"), "[]").unwrap();
         let again = move_aside(&dir, "20261105-115505", "reset").unwrap().unwrap();
         assert_eq!(again.folder, dir.join("backups").join("20261105-115505-reset-2"));
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_move_aside_stopped_half_way_puts_back_what_it_moved_or_says_where() {
+        let dir = user_folder("aside-half");
+        let folder = dir.join("backups").join("x");
+        fs::create_dir_all(&folder).unwrap();
+        for name in ["library.json", "kits.json"] {
+            fs::rename(dir.join(name), folder.join(name)).unwrap();
+        }
+        let moved = ["library.json".to_owned(), "kits.json".to_owned()];
+        assert_eq!(move_back(&dir, &folder, &moved), " (nothing moved)");
+        assert!(dir.join("library.json").is_file() && !folder.exists());
+
+        // One that cannot go back (a folder in its place): where it is is said.
+        fs::create_dir_all(&folder).unwrap();
+        fs::rename(dir.join("kits.json"), folder.join("kits.json")).unwrap();
+        fs::create_dir_all(dir.join("kits.json").join("in the way")).unwrap();
+        let message = move_back(&dir, &folder, &moved[1..]);
+        assert!(message.starts_with(&format!(" (still in {}: kits.json: ", folder.display())), "{message}");
+        assert!(folder.join("kits.json").is_file());
         fs::remove_dir_all(dir).unwrap();
     }
 

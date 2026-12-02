@@ -18,6 +18,18 @@
 - The CLAP and VST3 plugins are discontinued: they are no longer built or released. The Windows
   setup installs the app only.
 
+### Fixed
+- A save that fails as the app quits, or closes on an error, is told (in `startup-error.txt` and, on Windows,
+  a message box) instead of lost; the app now saves before closing on an error.
+- Saved files are flushed to the disk before they replace the old ones, and no `.tmp` file is left behind.
+- Adding a second `kick.wav` to a kit, or importing kits "My Kit" and "My_Kit", no longer overwrites the first
+  sample. A folder with no readable WAV file no longer empties the kit of its name.
+- Duplicating a synth preset twice keeps both copies (`bass_copy`, `bass_copy_1`).
+- Two patterns of one id in a file get two ids (the second renamed, and said).
+- A damaged `demos` setting no longer brings back the demos you deleted.
+- A WAV export too long for the format (over 4 GiB) is refused with a message instead of written broken.
+- Moving the user files aside (reset, restore) puts them back if it stops half way, or says where they are.
+
 ## 0.1.3
 
 ### New

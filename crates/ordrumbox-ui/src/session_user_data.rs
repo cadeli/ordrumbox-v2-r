@@ -96,7 +96,7 @@ impl Session {
 
     /// Write now what waits to be written (library, kits, synth presets,
     /// master) and where the user is, before the user's files are copied or
-    /// moved, or the session loaded again.
+    /// moved, the session loaded again, or the program ends.
     pub(super) fn write_pending(&mut self) {
         self.saving.expire_all();
         self.autosave();

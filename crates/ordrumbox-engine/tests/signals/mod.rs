@@ -27,7 +27,7 @@ pub struct Wav {
 
 /// `left` and `right` written to a 16-bit WAV file and read back, unclipped.
 pub fn through_wav(left: &[f32], right: &[f32]) -> Wav {
-    let file = wav::decode(&wav::encode(left, right, EXPORT_RATE)).expect("reads back");
+    let file = wav::decode(&wav::encode(left, right, EXPORT_RATE).unwrap()).expect("reads back");
     assert_eq!(file.sample_rate, EXPORT_RATE);
     let right = file.right.expect("a stereo file");
     assert!(file.left.iter().chain(&right).all(|s| s.abs() < 1.0), "no clipping");
