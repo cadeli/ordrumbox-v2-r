@@ -207,8 +207,8 @@ fn push_strip(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::panel::{Id, Kind};
-    use crate::synth_view::{Built, SynthLayout, all_fields, build};
+    use crate::panel::Kind;
+    use crate::synth_view::{Built, SynthLayout, all_fields, build, field_item};
     use ordrumbox_core::json::Object;
     use ordrumbox_engine::synth_model as model;
 
@@ -224,10 +224,7 @@ mod tests {
     fn the_envelopes_share_one_band_titles_over_faders_the_curve_beside_the_main() {
         let (d, built) = built();
         let fields = all_fields(&d);
-        let rect = |path: &str| {
-            let fi = fields.iter().position(|f| f == path).unwrap_or_else(|| panic!("{path}"));
-            crate::panel::find(&built.items, Id::SynthField(fi as u16)).unwrap_or_else(|| panic!("{path}")).rect
-        };
+        let rect = |path: &str| field_item(&built.items, &fields, path).rect;
         let card = |group: &str| built.cards.iter().find(|c| c.group == group).unwrap_or_else(|| panic!("{group}"));
         let frame = card(Family::Envelopes.name()).rect;
         let curves: Vec<_> = built.cards.iter().filter_map(|c| c.plot).filter(|(p, _)| *p == Plot::Envelope).collect();
@@ -272,10 +269,7 @@ mod tests {
     fn the_lfos_share_a_card_their_controls_in_columns() {
         let (d, built) = built();
         let fields = all_fields(&d);
-        let x = |path: &str| {
-            let fi = fields.iter().position(|f| f == path).unwrap_or_else(|| panic!("{path}"));
-            crate::panel::find(&built.items, Id::SynthField(fi as u16)).unwrap_or_else(|| panic!("{path}")).rect.x
-        };
+        let x = |path: &str| field_item(&built.items, &fields, path).rect.x;
         for key in ["wave", "freq", "sync", "delay", "retrigger"] {
             assert_eq!(x(&format!("lfo.{key}")), x(&format!("lfo2.{key}")), "{key}");
         }

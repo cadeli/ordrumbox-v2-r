@@ -48,7 +48,7 @@ impl Session {
             return None;
         }
         let at = self.playback.position()?;
-        let beat_count = self.editor.library().patterns.get(playing).map_or(1, |p| p.beat_count.max(1));
+        let beat_count = self.editor.library().patterns.get(playing).map_or(1, |p| p.beat_count());
         let beat = at.frame as f64 / at.frames.max(1) as f64 * beat_count as f64;
         Some(beat.fract() < 0.5)
     }
@@ -134,7 +134,7 @@ impl Session {
     /// Where the playhead is in the beats shown (`shown_beats` from the
     /// window's first), the pattern `played` that far.
     fn playhead(&self, played: f64, shown_beats: i32) -> f64 {
-        let total_beats = self.pattern().map_or(1, |pat| pat.beat_count.max(1));
+        let total_beats = self.pattern().map_or(1, |pat| pat.beat_count());
         let first = self.chrome.beat_window.first().clamp(0, total_beats - 1);
         playhead_in_window(played, total_beats, first, shown_beats)
     }
@@ -175,7 +175,7 @@ impl Session {
                 .filter(|clip| clip.pattern == self.pattern_index)
                 .map(|clip| clip.local_tick as f64 / clip.pattern_ticks.max(1) as f64),
             _ => {
-                let beats = self.pattern().map_or(1, |p| p.beat_count.max(1));
+                let beats = self.pattern().map_or(1, |p| p.beat_count());
                 let ticks = f64::from(beats) * f64::from(ordrumbox_core::steps::TICK);
                 self.playback.pattern_tick().map(|tick| f64::from(tick) / ticks)
             }
@@ -185,7 +185,7 @@ impl Session {
     /// Bring the playhead, else the cursor, in sight of the grid; the beats
     /// a full window of it shows.
     fn follow_beats(&mut self, size: (i32, i32, Scale), played: Option<f64>) -> i32 {
-        let total = self.pattern().map_or(1, |p| p.beat_count.max(1));
+        let total = self.pattern().map_or(1, |p| p.beat_count());
         let shown = self.chrome.beat_window.shown(view::page_beats(self.body(size).main_w, size.2), total);
         let playhead = played.map(|played| (played * f64::from(total)).floor() as i32);
         self.chrome.beat_window.follow(shown, playhead, self.selection.cursor.map(|c| c.beat));

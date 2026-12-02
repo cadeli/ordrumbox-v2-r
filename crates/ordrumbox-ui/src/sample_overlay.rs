@@ -3,14 +3,13 @@
 //! decay) the voice follows. Shared by the kit editor and the track editor.
 
 use ordrumbox_core::steps::semitone_ratio;
+use ordrumbox_engine::envelope_level;
 use ordrumbox_engine::kit::KitSample;
 
 use crate::canvas::Canvas;
 use crate::scale::Scale;
 use crate::theme;
 
-/// Level the decay ends at (-60 dB), as in the voice.
-const FLOOR: f64 = 0.001;
 /// Darkness of the parts of the sample that are not played, out of 255.
 const OUTSIDE_SHADE: u8 = 150;
 
@@ -168,11 +167,7 @@ impl Overlay {
 
     /// The level (0 to 1) after the voice has read `distance` of the sample.
     fn level(&self, distance: f64) -> f64 {
-        if distance < self.attack {
-            return distance / self.attack;
-        }
-        let into_decay = distance - self.attack - self.hold;
-        if into_decay <= 0.0 { 1.0 } else { FLOOR.powf(into_decay / self.decay.max(f64::EPSILON)) }
+        envelope_level(distance, self.attack, self.hold, self.decay)
     }
 
     /// Draw it over the waveform in the `w` by `h` box at `x`, `y`.
@@ -310,6 +305,6 @@ mod tests {
         assert_eq!(overlay.level(0.0), 0.0);
         assert!((overlay.level(0.05) - 0.5).abs() < 1e-9);
         assert_eq!(overlay.level(0.15), 1.0);
-        assert!((overlay.level(0.6) - FLOOR).abs() < 1e-9);
+        assert!((overlay.level(0.6) - 0.001).abs() < 1e-9, "-60 dB at the end of the decay");
     }
 }

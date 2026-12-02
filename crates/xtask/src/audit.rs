@@ -64,13 +64,16 @@ pub fn run(args: &[String]) -> io::Result<()> {
     if failed { Err(io::Error::other("the audit found problems")) } else { Ok(()) }
 }
 
-/// Whether the file of `finding` carries an `audit: allow(<rule>)` line.
+/// Whether the file of `finding` carries an `audit: allow(<rule>)` line; for
+/// a finding across files (`a.rs + b.rs`, a duplicate), each of them.
 fn exempt(files: &[sources::Source], finding: &Finding) -> bool {
-    let path = finding.place.split(':').next().unwrap_or_default();
     let marker = format!("audit: allow({})", finding.rule);
-    files
-        .iter()
-        .any(|f| f.path == path && f.lines.iter().any(|l| l.trim_start().starts_with("//") && l.contains(&marker)))
+    let allows = |path: &str| {
+        files
+            .iter()
+            .any(|f| f.path == path && f.lines.iter().any(|l| l.trim_start().starts_with("//") && l.contains(&marker)))
+    };
+    finding.place.split(" + ").all(|place| allows(place.split(':').next().unwrap_or_default()))
 }
 
 /// The folder that holds the workspace's `Cargo.toml`, from the current one up.

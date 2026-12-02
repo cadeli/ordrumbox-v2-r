@@ -3,6 +3,7 @@
 use ordrumbox_core::instruments::catalog;
 use ordrumbox_core::json::{Object, Value};
 use ordrumbox_core::song::SongClip;
+use ordrumbox_core::steps::absolute_step;
 use ordrumbox_core::{Library, Note, Pattern, Track};
 
 /// `{key: value, ...}`.
@@ -27,7 +28,9 @@ pub fn strings(values: &[String]) -> Value {
 pub(super) fn note_json(note: &Note, steps_per_beat: i32) -> Value {
     let defaults = Note::default();
     let mut object = Object::new();
-    object.insert("step", Value::from(note.beat * steps_per_beat + note.step));
+    let step = absolute_step(note.beat, note.step, steps_per_beat);
+    // A track holds far fewer than 2^53 steps: the number is exact.
+    object.insert("step", Value::Number(step as f64));
     for &key in Note::KEYS {
         let value = note.field(key).unwrap_or_default();
         if value != defaults.field(key).unwrap_or_default() {
@@ -63,15 +66,7 @@ pub fn pattern_summary(index: usize, pattern: &Pattern) -> Value {
 /// Song `s` as a tool shows it: its settings and its clips.
 pub fn song_json(library: &Library, s: usize) -> Value {
     let song = &library.songs[s];
-    let clips = song.clips.iter().map(|clip| {
-        let name = library.pattern(&clip.pattern_id).and_then(|p| p.name.as_deref());
-        object([
-            ("patternId", Value::from(clip.pattern_id.as_str())),
-            ("patternName", name.map_or(Value::Null, Value::from)),
-            ("startMeasure", Value::from(clip.start_measure)),
-            ("measureCount", Value::from(clip.length_measures)),
-        ])
-    });
+    let clips = song.clips.iter().map(|clip| clip_json(library, clip));
     object([
         ("index", count(s)),
         ("id", Value::from(song.id.as_str())),
@@ -83,10 +78,12 @@ pub fn song_json(library: &Library, s: usize) -> Value {
     ])
 }
 
-/// A clip as a tool shows it.
-pub(super) fn clip_json(clip: &SongClip) -> Value {
+/// A clip as a tool shows it, with the name of its pattern.
+pub(super) fn clip_json(library: &Library, clip: &SongClip) -> Value {
+    let name = library.pattern(&clip.pattern_id).and_then(|p| p.name.as_deref());
     object([
         ("patternId", Value::from(clip.pattern_id.as_str())),
+        ("patternName", name.map_or(Value::Null, Value::from)),
         ("startMeasure", Value::from(clip.start_measure)),
         ("measureCount", Value::from(clip.length_measures)),
     ])

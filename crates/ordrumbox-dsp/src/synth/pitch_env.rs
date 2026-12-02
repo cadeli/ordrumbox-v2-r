@@ -1,7 +1,7 @@
 //! The pitch envelope of a note: how much of its offset is left, sample by
 //! sample, as it falls back to the note's pitch.
 
-use super::{cents_ratio, clamp};
+use super::{cents_ratio, within};
 
 /// The share of the offset left once the decay time has passed.
 const LEFT_AFTER_DECAY: f64 = 0.01;
@@ -31,7 +31,7 @@ impl PitchFall {
     /// moved on by a sample, each of which keeps `fall` of what is left.
     #[inline]
     pub(super) fn step(&mut self, semitones: f64, fall: f64) -> f64 {
-        let cents = clamp(semitones, -MAX_PITCH_ENV_SEMITONES, MAX_PITCH_ENV_SEMITONES) * 100.0 * self.left;
+        let cents = within(semitones, -MAX_PITCH_ENV_SEMITONES, MAX_PITCH_ENV_SEMITONES) * 100.0 * self.left;
         let next = self.left * fall;
         self.left = if next > FLOOR { next } else { 0.0 };
         cents_ratio(cents)

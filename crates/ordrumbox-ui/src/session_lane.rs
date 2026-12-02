@@ -89,7 +89,7 @@ impl Session {
         let Some(layout) = self.grid_layout(size) else { return false };
         let (Some(t), Some(prop)) = (self.editor_track(), self.lane_prop()) else { return false };
         let Some(track) = self.track(t) else { return false };
-        let spb = view::steps_per_beat(track);
+        let spb = track.steps_per_beat();
         let geometry = layout.lane_geometry(spb);
         let Some(step) = geometry.step_at(x, y) else { return false };
         let value = lane_value(prop, geometry.fraction(y));
@@ -104,7 +104,7 @@ impl Session {
         let Some(GridHold::Lane(drag)) = self.chrome.grid_hold else { return false };
         let Some(layout) = self.grid_layout(size) else { return false };
         let Some(track) = self.track(drag.track) else { return false };
-        let spb = view::steps_per_beat(track);
+        let spb = track.steps_per_beat();
         let geometry = layout.lane_geometry(spb);
         let step = geometry.step_clamped(x);
         let value = lane_value(drag.prop, geometry.fraction(y));
@@ -129,7 +129,7 @@ impl Session {
         let (Some(t), Some(prop)) = (self.editor_track(), self.lane_prop()) else { return false };
         let Some(track) = self.track(t) else { return false };
         let (x, y) = self.chrome.widgets.pointer;
-        let spb = view::steps_per_beat(track);
+        let spb = track.steps_per_beat();
         let value = if let Some(GridHold::Lane(drag)) = self.chrome.grid_hold {
             lane_setting(prop, drag.value)
         } else {
@@ -149,7 +149,7 @@ impl Session {
         let Some(layout) = self.grid_layout(size) else { return false };
         let (Some(t), Some(prop)) = (self.editor_track(), self.lane_prop()) else { return false };
         let Some(track) = self.track(t) else { return false };
-        let spb = view::steps_per_beat(track);
+        let spb = track.steps_per_beat();
         let Some(step) = layout.lane_geometry(spb).step_at(x, y) else { return false };
         self.open_lane_menu(t, prop, step, x, y);
         true
@@ -180,7 +180,7 @@ impl Session {
         };
         let (Some(t), Some(prop)) = (self.editor_track(), self.lane_prop()) else { return };
         let Some(track) = self.track(t) else { return };
-        let spb = view::steps_per_beat(track);
+        let spb = track.steps_per_beat();
         let default = lane_default(prop);
         let values: Vec<(usize, Option<f64>)> = track
             .notes

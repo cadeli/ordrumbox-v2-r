@@ -7,7 +7,7 @@
 
 use crate::canvas::Canvas;
 use crate::editors::{self, Prop};
-use crate::piano_roll::{RollLayout, steps_per_beat};
+use crate::piano_roll::RollLayout;
 use crate::scale::Scale;
 use crate::view::{LaneGeometry, notes_at};
 
@@ -30,9 +30,9 @@ impl Session {
     fn roll_lane(&self, layout: &RollLayout) -> Option<(LaneGeometry, usize)> {
         let t = self.roll_track()?;
         let track = self.track(t)?;
-        let beat_count = self.pattern()?.beat_count.max(1);
+        let beat_count = self.pattern()?.beat_count();
         let geometry = layout.lane_geometry_at(
-            steps_per_beat(track),
+            track.steps_per_beat(),
             self.roll.window.first(),
             self.roll_shown_beats(),
             beat_count,
@@ -43,7 +43,7 @@ impl Session {
     /// The note whose bar is at `(x, step)` of the lane.
     fn roll_lane_note(&self, t: usize, prop: &Prop, step: i64, geometry: &LaneGeometry, x: i32) -> Option<usize> {
         let track = self.track(t)?;
-        let notes = notes_at(track, prop, step, steps_per_beat(track));
+        let notes = notes_at(track, prop, step, track.steps_per_beat());
         let index = geometry.bar_at(x, notes.len());
         notes.get(index).map(|&(n, _)| n)
     }

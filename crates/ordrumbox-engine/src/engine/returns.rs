@@ -8,9 +8,10 @@ use ordrumbox_dsp::{ReturnSettings, Strip, StripSettings};
 
 use super::{IDLE_LEVEL, QUANTUM};
 use crate::strip_settings::delay_beats_used;
+use ordrumbox_core::song::DEFAULT_BPM;
 
-/// A beat's length until a pass gives the tempo: 120 BPM.
-const DEFAULT_BEAT_SECONDS: f64 = 0.5;
+/// A beat's length until a pass gives the tempo: the default tempo's.
+const DEFAULT_BEAT_SECONDS: f64 = 60.0 / DEFAULT_BPM;
 
 /// The echo and the reverb, with what the tracks sent them.
 #[derive(Debug, Clone)]

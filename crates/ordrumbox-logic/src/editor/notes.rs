@@ -1,6 +1,6 @@
 //! Editing notes: add, delete, nudge, paste, zones.
 
-use super::{Editor, Nudge, Played, nudge_pitch, nudge_velocity, pattern_name, step_percent};
+use super::{Editor, Nudge, Played, nudge_pitch, nudge_velocity, pattern_name};
 use crate::block::{Block, Pasted, StepAt, Zone};
 use crate::humanize::{self, Humanize};
 use crate::quantize::{self, Quantize, Scope};
@@ -9,6 +9,7 @@ use crate::{block, roll_block};
 use ordrumbox_core::json::Value;
 use ordrumbox_core::note::{ACCENT_VELOCITY, ACCENTED_VELOCITY, MAX_SHIFT_STEPS};
 use ordrumbox_core::num::round2;
+use ordrumbox_core::steps::step_percent;
 use ordrumbox_core::{Note, Pattern, Rng, Track};
 use std::ops::RangeInclusive;
 
@@ -183,8 +184,8 @@ impl Editor {
             return self.update_note(p, t, n, &[(key, Value::Number(value))], Some(&desc), true);
         }
         // One step in the pattern's time, wrapping at its length, the cursor's way.
-        let spb = i64::from(track.steps_per_beat.max(1));
-        let total = i64::from(self.library.patterns.get(p).map_or(1, |p| p.beat_count.max(1))) * spb;
+        let spb = i64::from(track.steps_per_beat());
+        let total = i64::from(self.library.patterns.get(p).map_or(1, |p| p.beat_count())) * spb;
         let position = i64::from(note.beat) * spb + i64::from(note.step);
         let next = (position + if nudge == Nudge::Later { 1 } else { -1 }).rem_euclid(total);
         let (beat, step) = ((next / spb) as i32, (next % spb) as i32);

@@ -137,12 +137,12 @@ pub(crate) fn steps(style: &Style, part: &StylePart, settings: Settings, steps_p
 /// Whether `partner` plays at step `a` of a track of `steps_per_beat`
 /// (the partner's own grid and length, looping).
 fn partner_plays(partner: &Track, a: usize, steps_per_beat: usize) -> bool {
-    let pspb = partner.steps_per_beat.max(1) as usize;
+    let pspb = partner.steps_per_beat() as usize;
     let numerator = a * pspb;
     if !numerator.is_multiple_of(steps_per_beat) {
         return false;
     }
-    let total = (partner.beat_count.max(1) as usize) * pspb;
+    let total = (partner.beat_count() as usize) * pspb;
     let k = (numerator / steps_per_beat) % total;
     partner.notes.iter().any(|n| (n.beat.max(0) as usize) * pspb + n.step.max(0) as usize == k)
 }
@@ -182,7 +182,7 @@ fn line_weights(
 
 /// The track's length in steps.
 pub(crate) fn track_steps(track: &Track) -> usize {
-    (track.beat_count.max(1) * track.steps_per_beat.max(1)) as usize
+    (track.beat_count() * track.steps_per_beat()) as usize
 }
 
 /// One candidate line: per measure, the required steps then `hits` drawn.
@@ -229,7 +229,7 @@ pub(crate) fn velocity(step: &Step, part: &StylePart, rng: &mut Rng) -> f64 {
 
 /// Add a hit at step `a` of `track`, a roll at the part's roll rate.
 pub(crate) fn add_hit(track: &mut Track, a: usize, step: &Step, part: &StylePart, rng: &mut Rng) {
-    let spb = track.steps_per_beat.max(1) as usize;
+    let spb = track.steps_per_beat() as usize;
     let velocity = velocity(step, part, rng);
     let roll = rng.next_f64() < part.rolls;
     let note = add_note(track, (a / spb) as i32, (a % spb) as i32, 0.0, velocity);
@@ -267,7 +267,7 @@ pub fn drum_line(
     let Some((_, part)) = style.part_for(&track.name) else { return };
     let part = part.clone();
     set_meter(track, style);
-    let spb = track.steps_per_beat.max(1) as usize;
+    let spb = track.steps_per_beat() as usize;
     let probe = Settings::of(track, &part, usize::MAX, macros);
     let steps = steps(style, &part, probe, track.steps_per_beat);
     let settings = Settings::of(track, &part, steps.len(), macros);

@@ -10,6 +10,7 @@ use crate::groove::Groove;
 use crate::json::{Object, Value};
 use crate::note::{Note, decode_notes, encode_notes};
 use crate::num::round2;
+use crate::pattern::DEFAULT_BEAT_COUNT;
 use crate::record::{Issue, JsonField, SetField, check_duplicate, json_record, past_max};
 use crate::steps::{MAX_BEATS, MAX_LOADED_BEATS, MAX_LOADED_STEPS, MAX_LOADED_STEPS_PER_BEAT};
 
@@ -26,9 +27,10 @@ json_record! {
         /// path in the kits (`real/kick.wav`); `None` for none.
         sample_path: Option<String> = None => "samplePath" | "sampleId",
         /// Beats in the track (independent of the pattern's).
-        beat_count: i32 = 4 => "beatCount",
-        /// Grid subdivision: steps per beat, 1–8.
-        steps_per_beat: i32 = 4 => "stepsPerBeat",
+        beat_count: i32 = DEFAULT_BEAT_COUNT => "beatCount",
+        /// Grid subdivision: steps per beat, 1–8 for an edit, up to
+        /// [`MAX_LOADED_STEPS_PER_BEAT`] from a file ([`Track::steps_per_beat`]).
+        steps_per_beat: i32 = DEFAULT_STEPS_PER_BEAT => "stepsPerBeat",
         /// Loop point in steps; `None` loops over the track length.
         loop_steps: Option<i32> = None => "loopLength" | "loopAtStep",
         /// Timing and velocity of each step of a beat; straight time when empty.
@@ -269,6 +271,8 @@ const LOADED_MAX: [(&str, i32); 4] = [
 pub const MAX_CHOKE_GROUPS: i32 = 8;
 /// Steps a beat can be divided into.
 pub const MAX_STEPS_PER_BEAT: i32 = 8;
+/// Steps per beat of a new track: the usual sixteenth-note grid.
+pub const DEFAULT_STEPS_PER_BEAT: i32 = 4;
 /// Lowest frequency a filter cutoff can take, in Hz.
 pub const MIN_FILTER_FREQ: f64 = 20.0;
 /// Highest frequency a filter cutoff can take, in Hz.
@@ -295,8 +299,19 @@ impl Track {
         }
     }
 
-    /// Whether `key` is a track setting an edit may change (a key of `TRACK_DEFAULTS`).
-    /// A web-version key (`prob_pitch`, `velocity`…) counts as its current one.
+    /// Steps per beat, at least one: what a damaged file gives below it
+    /// counts as one, as everything that plays or draws the track reads it.
+    #[must_use]
+    pub fn steps_per_beat(&self) -> i32 {
+        self.steps_per_beat.max(1)
+    }
+
+    /// Beats in the track, at least one (as [`Track::steps_per_beat`]).
+    #[must_use]
+    pub fn beat_count(&self) -> i32 {
+        self.beat_count.max(1)
+    }
+
     /// The hit variation amount (0–100) of a track in auto mode: its own, else the fallback.
     pub fn auto_hit_amount(&self) -> f64 {
         self.auto_hit_variation.unwrap_or(AUTO_HIT_VARIATION_FALLBACK)
@@ -313,6 +328,8 @@ impl Track {
         self.choke_group.filter(|g| (1..=MAX_CHOKE_GROUPS).contains(g)).and_then(|g| u8::try_from(g).ok())
     }
 
+    /// Whether `key` is a track setting an edit may change (a key of `TRACK_DEFAULTS`).
+    /// A web-version key (`prob_pitch`, `velocity`…) counts as its current one.
     pub fn is_setting(key: &str) -> bool {
         Self::canonical_key(key).is_some_and(|key| !NOT_SETTINGS.contains(&key))
     }

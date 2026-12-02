@@ -8,7 +8,7 @@ use ordrumbox_logic::humanize::Humanize;
 use ordrumbox_logic::quantize::{Quantize, Scope};
 
 use super::Session;
-use super::session_labels::notes_label;
+use super::session_labels::{modal_help, notes_label};
 use super::session_overlay::Overlay;
 use super::session_types::{OverlayKey, RowClick, RowKey};
 use super::session_zone::zone_label;
@@ -103,7 +103,7 @@ impl Draft {
             format!("{} {second}", mark(1)),
             format!("{} [ {} ]", mark(APPLY_ROW), self.tool.title()),
             String::new(),
-            "Up Down: line   Left Right: change   Enter: run   Esc: leave".into(),
+            modal_help(&[("Left Right", "change"), ("Enter", "run")]),
         ]
     }
 

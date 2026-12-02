@@ -4,6 +4,7 @@
 //!
 //! Built on the UI side (it allocates); the audio thread only reads it.
 
+use ordrumbox_core::midi_keys::C3_KEY;
 use ordrumbox_core::steps::{TICK, semitone_ratio};
 
 use ordrumbox_core::{Hit, Note, Pattern, Rng, Scales, Track, expand_hits, lfo};
@@ -11,7 +12,7 @@ use ordrumbox_dsp::{StripSettings, SynthPatch, VoiceStart};
 
 use crate::assign::TrackSound;
 use crate::kit::SampleBank;
-use crate::midi::{C3_KEY, MidiNote, Target, track_targets};
+use crate::midi::{MidiNote, Target, track_targets};
 use crate::strip_settings::{StripLfo, StripLock, strip_lfo, strip_settings};
 use crate::synth_preset::{SynthNote, SynthPresets, note_seconds, synth_patch};
 
@@ -134,7 +135,7 @@ pub fn frames_per_tick(bpm: f64, sample_rate: f64) -> f64 {
 /// Frames the MIDI note of `note` of `track` lasts at `per_tick` frames per
 /// tick: the steps it is held, at least one frame.
 fn note_frames(note: &Hit, track: &Track, per_tick: f64) -> u64 {
-    let step_ticks = f64::from(TICK) / f64::from(track.steps_per_beat.max(1));
+    let step_ticks = f64::from(TICK) / f64::from(track.steps_per_beat());
     (note.length_steps * step_ticks * per_tick).round().max(1.0) as u64
 }
 
@@ -239,7 +240,7 @@ pub fn build_pass(pattern: &Pattern, number: u64, rng: &mut Rng, context: PassCo
                 continue;
             }
             let track = &pattern.tracks[note.track];
-            let frame = note_frame(tick, groove_ticks(note.groove_beats(track)), per_tick, frames);
+            let frame = note_frame(tick, groove_ticks(note.groove_beats(track, track.groove_amount)), per_tick, frames);
             let note = &note.grooved(track, track.groove_amount);
             let lfo_tick = context.first_tick + u64::from(tick);
             let Some(assigned) = context.sounds.get(note.track) else { continue };

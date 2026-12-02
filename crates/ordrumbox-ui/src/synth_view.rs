@@ -565,15 +565,22 @@ pub(crate) fn field_cells(
             Field::Led => Kind::Led { on: model::is_osc2_synced(draft) },
             Field::None => continue,
         };
-        let id = Id::SynthField(fi as u16);
+        let id = Id::synth_field(fi);
         let above = STACKED.iter().find(|(field, _)| *field == path).map(|(_, above)| *above);
         let above = above.and_then(|above| fields.iter().position(|f| f == above));
-        match above.and_then(|fa| cells.iter().position(|c: &Cell| c.id == Id::SynthField(fa as u16))) {
+        match above.and_then(|fa| cells.iter().position(|c: &Cell| c.id == Id::synth_field(fa))) {
             Some(at) => cells.insert(at + 1, Cell { id, kind, label, place: Place::Under }),
             None => cells.push(Cell { id, kind, label, place: Place::Beside }),
         }
     }
     cells
+}
+
+/// The item of control `path` in `items`, built from `fields` (`all_fields`).
+#[cfg(test)]
+pub(crate) fn field_item<'a>(items: &'a [crate::panel::Item], fields: &[String], path: &str) -> &'a crate::panel::Item {
+    let fi = fields.iter().position(|f| f == path).unwrap_or_else(|| panic!("{path}"));
+    crate::panel::find(items, Id::synth_field(fi)).unwrap_or_else(|| panic!("{path}"))
 }
 
 #[cfg(test)]
@@ -713,10 +720,7 @@ mod tests {
         assert_eq!((emblem.y, emblem.h), (master.y, master.h), "the emblem ends the master's row");
         assert_eq!(master.x + master.w + CARD_GAP, emblem.x, "the master left of it");
         let fields = all_fields(&d);
-        let height = |path: &str| {
-            let fi = fields.iter().position(|f| f == path).unwrap_or_else(|| panic!("{path}"));
-            crate::panel::find(&built.items, Id::SynthField(fi as u16)).unwrap_or_else(|| panic!("{path}")).rect.h
-        };
+        let height = |path: &str| field_item(&built.items, &fields, path).rect.h;
         for path in ["envelope.attack", "filterEnv.release", "filter.freq", "filter2.Q"] {
             assert_eq!(height(path), crate::synth_cells::ENVELOPE_H, "{path}");
         }
@@ -733,10 +737,7 @@ mod tests {
         let layout = SynthLayout::new(740, 680, Scale::ONE, 0);
         let built = build(&d, (&[], ""), &layout, 0, &|_| None);
         let fields = all_fields(&d);
-        let rect = |path: &str| {
-            let fi = fields.iter().position(|f| f == path).unwrap() as u16;
-            built.items.iter().find(|i| i.id == Some(Id::SynthField(fi))).unwrap()
-        };
+        let rect = |path: &str| field_item(&built.items, &fields, path);
         let (kind, slope) = (rect("filter.type").rect, rect("filter.slope").rect);
         assert_eq!(kind.x, slope.x, "one column");
         assert!(slope.y >= kind.y + kind.h, "the slope under the type");
@@ -811,10 +812,7 @@ mod tests {
         let layout = SynthLayout::new(912, 680, Scale::ONE, 0);
         let built = build(&d, (&["p".to_owned()], "p"), &layout, 0, &|_| None);
         let fields = all_fields(&d);
-        let item = |path: &str| {
-            let fi = fields.iter().position(|f| f == path).unwrap_or_else(|| panic!("{path}"));
-            crate::panel::find(&built.items, Id::SynthField(fi as u16)).unwrap_or_else(|| panic!("{path}"))
-        };
+        let item = |path: &str| field_item(&built.items, &fields, path);
         let text = |path: &str| match &item(path).kind {
             Kind::Value { text, .. } => text.clone(),
             other => panic!("{path}: {other:?}"),

@@ -81,9 +81,7 @@ fn draw_ticks(canvas: &mut Canvas, layout: &SongLayout, page: &Page, detail: Rul
     }
     let s = layout.scale;
     let bottom = layout.ruler_top() + HEADER_HEIGHT * s - s.px();
-    let first = page.first_measure * STEPS_PER_MEASURE;
-    let end = (page.first_measure + page.shown_measures) * STEPS_PER_MEASURE;
-    for step in (first..end).filter(|step| step % STEPS_PER_MEASURE != 0) {
+    for step in page.shown_steps().filter(|step| step % STEPS_PER_MEASURE != 0) {
         let height = match (step % STEPS_PER_BEAT == 0, detail >= RulerDetail::StepTicks) {
             (true, _) => BEAT_TICK_HEIGHT,
             (false, true) => STEP_TICK_HEIGHT,
@@ -103,9 +101,7 @@ fn draw_numbers(canvas: &mut Canvas, layout: &SongLayout, page: &Page, detail: R
     let end = layout.body_left() + page.body_w;
     let label_step = layout.label_step(page.grid_total);
     let mut free_from = i32::MIN;
-    let first = page.first_measure * STEPS_PER_MEASURE;
-    let last = (page.first_measure + page.shown_measures) * STEPS_PER_MEASURE;
-    for step in (first..last).step_by(STEPS_PER_BEAT as usize) {
+    for step in page.shown_steps().step_by(STEPS_PER_BEAT as usize) {
         let (m, in_measure) = (step / STEPS_PER_MEASURE, step % STEPS_PER_MEASURE);
         let beat = in_measure / STEPS_PER_BEAT;
         let x = layout.step_x(step, page.first_measure);

@@ -1,9 +1,9 @@
 //! The second filter as a block of a note runs it: its coefficients while
 //! nothing moves them, its routing, and how the two filters are mixed in parallel.
 
-use super::clamp;
 use super::filter::cutoff_coefficient;
 use super::patch::{Filter2, Filter2Routing};
+use super::within;
 use crate::svf::tap_weights;
 
 /// The second filter of a block: its taps, its cutoff, the coefficient and
@@ -26,7 +26,7 @@ impl Filter2Stage {
             weights: tap_weights(filter.mode),
             freq: filter.freq,
             g: cutoff_coefficient(filter.freq, sample_rate),
-            k: 1.0 / clamp(filter.q, crate::SYNTH_MIN_Q, crate::SYNTH_MAX_Q),
+            k: 1.0 / within(filter.q, crate::SYNTH_MIN_Q, crate::SYNTH_MAX_Q),
             routing: filter.routing,
             balance: filter.balance,
             gains: balance_gains(filter.balance),
@@ -40,7 +40,7 @@ impl Filter2Stage {
 #[inline]
 #[must_use]
 pub fn balance_gains(balance: f64) -> [f64; 2] {
-    let balance = clamp(balance, 0.0, 1.0);
+    let balance = within(balance, 0.0, 1.0);
     [(2.0 * (1.0 - balance)).min(1.0), (2.0 * balance).min(1.0)]
 }
 

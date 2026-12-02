@@ -31,6 +31,18 @@ pub fn wrap(x: f64, period: f64) -> f64 {
     if r == period { 0.0 } else { r }
 }
 
+/// The place `delta` items from `index` in a list of `count` read in a loop
+/// (the item after the last is the first); 0 for an empty list.
+#[must_use]
+pub fn step_index(index: usize, delta: isize, count: usize) -> usize {
+    if count == 0 {
+        return 0;
+    }
+    let back = delta.unsigned_abs() % count;
+    let forward = if delta < 0 { count - back } else { back };
+    (index % count + forward) % count
+}
+
 /// Largest whole number an `f64` holds exactly (2^53 − 1).
 const MAX_EXACT_WHOLE: f64 = 9_007_199_254_740_991.0;
 
@@ -109,6 +121,18 @@ mod tests {
         assert_eq!(wrap(-1e-20, 12.0), 0.0);
         assert_eq!(wrap(0.5, 12.0), 0.5);
         assert!(wrap(f64::NAN, 12.0).is_nan());
+    }
+
+    #[test]
+    fn a_step_in_a_list_loops_around_it() {
+        assert_eq!(step_index(0, 1, 3), 1);
+        assert_eq!(step_index(2, 1, 3), 0);
+        assert_eq!(step_index(0, -1, 3), 2);
+        assert_eq!(step_index(1, -7, 3), 0);
+        assert_eq!(step_index(1, 3, 3), 1);
+        assert_eq!(step_index(5, 0, 3), 2);
+        assert_eq!(step_index(0, isize::MIN, 4), 0);
+        assert_eq!(step_index(4, 1, 0), 0);
     }
 
     #[test]

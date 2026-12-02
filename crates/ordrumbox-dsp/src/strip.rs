@@ -54,8 +54,9 @@ const CLIP_DRIVE_DB: f64 = 18.0;
 /// The hard clipper's ceiling: −3 dBFS, the peak of a kit sample, so the
 /// clipper adds density, not peak level.
 const CLIP_CEILING: f64 = 0.707_945_784_384_137_9;
-/// Longest delay, seconds (the `dlyTime*` parameters stop at 2).
-const DELAY_SECONDS: f64 = 2.1;
+/// Longest delay the line holds, seconds: the `delay_time_*` range and a
+/// tenth of a second more (`as` widens an `f32`: exact).
+const DELAY_SECONDS: f64 = StripSettings::MAX.delay_time_l as f64 + 0.1;
 /// The delay line is sized for 2.1 s at 48 kHz at least, whatever the rate.
 const DELAY_MIN_RATE: f64 = 48_000.0;
 

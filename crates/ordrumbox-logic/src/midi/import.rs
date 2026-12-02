@@ -21,12 +21,11 @@
 //! refused.
 
 use ordrumbox_core::instruments::{Catalog, Instrument, catalog};
+use ordrumbox_core::midi_keys::C3_KEY;
 use ordrumbox_core::{Note, Pattern, Track};
 
 use super::smf::{self, Faults, NoteOn};
 
-/// `C3_MIDI_NOTE`: the MIDI note of pitch 0.
-pub const C3_MIDI_NOTE: f64 = 48.0;
 /// `MIDI_MAX_BEATS`, `MIDI_MAX_PATTERNS`.
 const PATTERN_BEATS: i32 = 32;
 const MAX_PATTERNS: i64 = 16;
@@ -123,7 +122,7 @@ pub fn import(file_name: &str, bytes: &[u8], roots: &[(String, f64)]) -> Result<
 
     let channels = channel_notes(&notes, &midi.track_names);
 
-    let root_or_c3 = |name: &str| root_note(roots, name).unwrap_or(C3_MIDI_NOTE);
+    let root_or_c3 = |name: &str| root_note(roots, name).unwrap_or(C3_KEY);
     let mut defs: Vec<TrackDef> = Vec::new();
     let mut skipped: Vec<u8> = Vec::new();
     for (channel, list, track_name) in &channels {
@@ -260,7 +259,7 @@ fn patterns_from(defs: &[TrackDef], base_name: &str, division: f64) -> (Vec<Patt
                         let spb = i64::from(STEPS_PER_BEAT);
                         let (beat, beat_step) = ((step / spb) as i32, (step % spb) as i32);
                         let pitch = f64::from(note.note) - def.base_note;
-                        let step_percent = (f64::from(beat_step) * 100.0 / f64::from(STEPS_PER_BEAT)).round();
+                        let step_percent = ordrumbox_core::steps::step_percent(beat_step, STEPS_PER_BEAT);
                         track.notes.push(Note {
                             velocity: smf::velocity_to_unit(note.velocity),
                             beat,

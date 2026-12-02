@@ -195,6 +195,34 @@ fn power_db(power: f64, reference: f64) -> f64 {
     if power > 0.0 && reference > 0.0 { (10.0 * (power / reference).log10()).max(FLOOR_DB) } else { FLOOR_DB }
 }
 
+/// Largest absolute value of `samples`, 0 when there are none.
+#[must_use]
+pub fn peak<T: Copy + Into<f64>>(samples: &[T]) -> f64 {
+    samples.iter().fold(0.0, |m, &s| m.max(s.into().abs()))
+}
+
+/// The parabola through `(-1, a)`, `(0, b)` and `(1, c)`: three bins or
+/// lags around a peak or a dip, read between them.
+#[derive(Debug, Clone, Copy)]
+struct Parabola {
+    /// Its curvature: below 0 a peak, above 0 a dip, 0 a line.
+    bend: f64,
+    /// Where its vertex is, from the middle point (0 for a line).
+    offset: f64,
+    /// Its value at the vertex (`b` for a line).
+    top: f64,
+}
+
+impl Parabola {
+    fn through(a: f64, b: f64, c: f64) -> Self {
+        let bend = a - 2.0 * b + c;
+        if bend == 0.0 {
+            return Self { bend, offset: 0.0, top: b };
+        }
+        Self { bend, offset: 0.5 * (a - c) / bend, top: b - (a - c) * (a - c) / (8.0 * bend) }
+    }
+}
+
 /// Root mean square of `samples`, 0 when there are none.
 pub fn rms(samples: &[f64]) -> f64 {
     if samples.is_empty() {
@@ -250,9 +278,7 @@ fn spectral_peaks(db: &[f64], bin_hz: f64, first_bin: usize) -> Vec<SpectralPeak
     chosen
         .into_iter()
         .map(|(i, level)| {
-            let (a, b, c) = (db[i - 1], db[i], db[i + 1]);
-            let bend = a - 2.0 * b + c;
-            let offset = if bend != 0.0 { 0.5 * (a - c) / bend } else { 0.0 };
+            let offset = Parabola::through(db[i - 1], db[i], db[i + 1]).offset;
             SpectralPeak { hz: (i as f64 + offset) * bin_hz, db: level }
         })
         .collect()
@@ -271,9 +297,9 @@ fn level_at(db: &[f64], bin_hz: f64, hz: f64) -> Option<f64> {
     }
     // A frequency between two bins reads low: the top of the parabola through
     // the three bins around it is its level.
-    let (a, b, c) = (db[strongest - 1], db[strongest], db[strongest + 1]);
-    let bend = a - 2.0 * b + c;
-    let gain = if bend < 0.0 { -(a - c) * (a - c) / (8.0 * bend) } else { 0.0 };
+    let b = db[strongest];
+    let parabola = Parabola::through(db[strongest - 1], b, db[strongest + 1]);
+    let gain = if parabola.bend < 0.0 { parabola.top - b } else { 0.0 };
     Some(b + gain.min(MAX_BIN_LOSS_DB))
 }
 
@@ -310,9 +336,8 @@ fn detect_pitch(frame: &[f64], rate: f64) -> (Option<f64>, f64) {
     if confidence < MIN_PITCH_CONFIDENCE {
         return (None, confidence);
     }
-    let (a, b, c) = (normalized[best - 1], normalized[best], normalized[best + 1]);
-    let bend = a - 2.0 * b + c;
-    let offset = if bend > 0.0 { (0.5 * (a - c) / bend).clamp(-1.0, 1.0) } else { 0.0 };
+    let parabola = Parabola::through(normalized[best - 1], normalized[best], normalized[best + 1]);
+    let offset = if parabola.bend > 0.0 { parabola.offset.clamp(-1.0, 1.0) } else { 0.0 };
     (Some(rate / (best as f64 + offset)), confidence)
 }
 
@@ -340,9 +365,9 @@ fn frame_starts(length: usize, frame: usize, count: usize) -> Vec<usize> {
 /// Pitch and centroid over time, on the frames loud enough to have them.
 fn tracks(samples: &[f64], rate: u32) -> (Vec<TimePoint>, Vec<TimePoint>) {
     let rate_f = f64::from(rate);
-    let loudest = samples.iter().fold(0.0f64, |m, s| m.max(s.abs()));
+    let loudest = peak(samples);
     let time_of = |start: usize, frame: usize| (start as f64 + frame as f64 / 2.0) * 1000.0 / rate_f;
-    let loud = |frame: &[f64]| frame.iter().fold(0.0f64, |m, s| m.max(s.abs())) >= loudest * TRACK_FLOOR;
+    let loud = |frame: &[f64]| peak(frame) >= loudest * TRACK_FLOOR;
 
     let mut pitch = Vec::new();
     for start in frame_starts(samples.len(), PITCH_FRAME, PITCH_TRACK_POINTS) {
@@ -457,7 +482,7 @@ pub fn measure(buffer: &SampleBuffer) -> Measures {
         Measures { sample_rate: buffer.sample_rate, duration_ms: frames as f64 * 1000.0 / rate, ..Measures::default() };
     let wide = |channel: &[f32]| channel[..frames].iter().map(|&s| f64::from(s)).collect::<Vec<f64>>();
     let (left_wide, right_wide) = (wide(left), wide(right));
-    result.peak = left_wide.iter().chain(&right_wide).fold(0.0, |m: f64, s| m.max(s.abs()));
+    result.peak = peak(&left_wide).max(peak(&right_wide));
     result.clipped_frames = (0..frames).filter(|&i| left_wide[i].abs() >= 1.0 || right_wide[i].abs() >= 1.0).count();
     let total_rms = rms(&samples);
     result.rms_db = amplitude_db(total_rms);
@@ -466,7 +491,7 @@ pub fn measure(buffer: &SampleBuffer) -> Measures {
         return result;
     }
     result.dc = samples.iter().sum::<f64>() / frames as f64;
-    let mono_peak = samples.iter().fold(0.0f64, |m, s| m.max(s.abs()));
+    let mono_peak = peak(&samples);
     result.crest_db = if total_rms > 0.0 { amplitude_db(mono_peak / total_rms) } else { 0.0 };
     let (left_rms, right_rms) = (rms(&left_wide), rms(&right_wide));
     result.balance_db = if left_rms > 0.0 && right_rms > 0.0 { amplitude_db(left_rms / right_rms) } else { 0.0 };

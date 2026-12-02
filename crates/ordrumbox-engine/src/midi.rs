@@ -28,8 +28,6 @@ const MELODIC_CHANNELS: [u8; 14] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 1
 /// The first drum-channel key given to a track with no GM drum key and no
 /// channel left: above the GM drum keys (35–81), so that none takes the place of a drum.
 pub const FIRST_SPARE_KEY: u8 = 84;
-/// The key of pitch 0 without a root note: C3, as MIDI files are read and written.
-pub const C3_KEY: f64 = 48.0;
 
 /// Where a track's notes go out, and come in from.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -174,6 +172,16 @@ pub struct BlockNote {
     pub velocity: Option<f32>,
 }
 
+/// The MIDI velocity (1–127) of a note-on at `velocity` (0–1); `None` when
+/// it rounds to 0, which MIDI reads as a note-off: such a note is not sent.
+#[inline]
+#[must_use]
+pub fn midi_velocity(velocity: f32) -> Option<u8> {
+    let scaled = (velocity.clamp(0.0, 1.0) * 127.0).round();
+    // Whole and in 1–127: the conversion loses nothing.
+    (scaled >= 1.0).then_some(scaled as u8)
+}
+
 /// A MIDI timing message: the clock and the transport, sent out with the
 /// notes or followed from a device.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -239,6 +247,7 @@ pub struct BlockClock {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use ordrumbox_core::midi_keys::C3_KEY;
 
     fn named(names: &[&'static str]) -> Vec<Option<Target>> {
         track_targets(names.iter().map(|&n| (n, C3_KEY)))

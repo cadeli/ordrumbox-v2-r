@@ -17,6 +17,7 @@ use std::time::{Duration, Instant};
 
 use midir::{MidiOutput, MidiOutputConnection};
 use ordrumbox_engine::AudioSide;
+use ordrumbox_engine::midi::midi_velocity;
 use ordrumbox_ui::MidiPort;
 
 /// Messages the ring holds; past them the newest are lost.
@@ -212,9 +213,9 @@ pub fn send_block(audio: &mut AudioSide, offset: usize, rate: u32) {
         if !open {
             return;
         }
-        // A note on at the lowest velocity the engine sends is 1: 0 would be a note off.
+        // The engine sends no note-on that rounds to 0, which would be a note off.
         let (status, velocity) = match note.velocity {
-            Some(velocity) => (0x90, (velocity.clamp(0.0, 1.0) * 127.0).round().max(1.0) as u8),
+            Some(velocity) => (0x90, midi_velocity(velocity).unwrap_or(1)),
             None => (0x80, 0),
         };
         let bytes = [status | (note.channel & 0x0F), note.key & 0x7F, velocity];

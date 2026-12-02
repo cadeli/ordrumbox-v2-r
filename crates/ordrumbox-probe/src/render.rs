@@ -1,11 +1,12 @@
 //! One note of a synth preset, rendered by the voice the app plays it with.
 
 use ordrumbox_core::json::Value;
+use ordrumbox_core::note::DEFAULT_VELOCITY;
+use ordrumbox_core::song::DEFAULT_BPM;
 use ordrumbox_dsp::{SampleBuffer, SynthVoice};
+use ordrumbox_engine::engine::QUANTUM;
 use ordrumbox_engine::synth_preset::{SynthNote, note_seconds, synth_patch};
 
-/// Frames rendered at a time, the engine's block size.
-const BLOCK_FRAMES: usize = 128;
 /// Longest tail after the release, seconds; every preset ends well before it.
 const MAX_TAIL_SECONDS: f64 = 10.0;
 /// Clock position of the second note of [`repeat_difference_db`]: a time that
@@ -30,9 +31,9 @@ impl Default for NoteSettings {
     fn default() -> Self {
         Self {
             ratio: 1.0,
-            velocity: 0.8,
+            velocity: DEFAULT_VELOCITY,
             pan: 0.0,
-            bpm: 120.0,
+            bpm: DEFAULT_BPM,
             steps_per_beat: 4,
             gate_seconds: None,
             sample_rate: 48_000,
@@ -65,8 +66,8 @@ fn render_from(preset: &Value, settings: &NoteSettings, start_frame: u64) -> Res
             return Err(format!("the note still plays {MAX_TAIL_SECONDS} s after its release"));
         }
         let done = left.len();
-        left.resize(done + BLOCK_FRAMES, 0.0);
-        right.resize(done + BLOCK_FRAMES, 0.0);
+        left.resize(done + QUANTUM, 0.0);
+        right.resize(done + QUANTUM, 0.0);
         voice.render(
             settings.sample_rate as f32,
             start_frame + done as u64,

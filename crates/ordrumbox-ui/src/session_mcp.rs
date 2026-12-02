@@ -348,7 +348,7 @@ impl Session {
                 let pattern = library.patterns.get(p);
                 let beat = position
                     .zip(pattern)
-                    .map(|(at, pattern)| (at.frame * pattern.beat_count.max(1) as u64 / at.frames.max(1)) as f64);
+                    .map(|(at, pattern)| (at.frame * pattern.beat_count() as u64 / at.frames.max(1)) as f64);
                 object([
                     ("playing", Value::Bool(true)),
                     ("patternName", pattern.map_or(Value::Null, |p| Value::from(pattern_name(p)))),

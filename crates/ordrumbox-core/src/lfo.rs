@@ -1,6 +1,8 @@
 //! Track LFOs: an object
 //! `{freq, min, max, phase, type}` read leniently (numbers or numeric strings,
 //! defaults), evaluated on the transport tick. The engine samples it once per tick.
+// audit: allow(duplicates): `Wave` and `wave` are also in `ordrumbox_dsp::lfo`, under the same
+// names: `core` and `dsp` share no crate (AGENTS.md, "Reuse").
 
 use crate::json::{Object, Value};
 use crate::steps::TICK;
@@ -9,8 +11,39 @@ use crate::steps::TICK;
 const BEATS_PER_CYCLE: f64 = 4.0;
 /// Highest frequency, cycles per 4 beats.
 const MAX_FREQ: f64 = 2.0;
-/// Waveform names, by code.
-pub const WAVE_TYPES: [&str; 5] = ["sine", "triangle", "sawtooth", "square", "random"];
+/// The names of the waveforms, in the order of [`Wave::ALL`].
+pub const WAVE_NAMES: [&str; 5] = ["sine", "triangle", "sawtooth", "square", "random"];
+
+/// A waveform of a track LFO (`ordrumbox_dsp::lfo::Wave` for the synth's:
+/// the same shapes, under the same names).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Wave {
+    #[default]
+    Sine,
+    Triangle,
+    Sawtooth,
+    Square,
+    /// One random value per cycle.
+    Random,
+}
+
+impl Wave {
+    /// Every waveform, each at its code.
+    pub const ALL: [Self; 5] = [Self::Sine, Self::Triangle, Self::Sawtooth, Self::Square, Self::Random];
+
+    /// The waveform named `name` ([`WAVE_NAMES`]).
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<Self> {
+        WAVE_NAMES.iter().zip(Self::ALL).find_map(|(n, wave)| (*n == name).then_some(wave))
+    }
+
+    /// The waveform of the code nearest `code` (a file may write it as a
+    /// number); past the last, and NaN, the last.
+    #[must_use]
+    pub fn from_code(code: f64) -> Self {
+        Self::ALL.into_iter().zip(0..).find(|&(_, at)| code < f64::from(at) + 0.5).map_or(Self::Random, |(w, _)| w)
+    }
+}
 
 /// The number `value` holds (a number or a numeric string), `fallback` without one.
 fn lenient(value: Option<&Value>, fallback: f64) -> f64 {
@@ -33,42 +66,48 @@ pub fn value(lfo: &Object, tick: f64) -> f64 {
     let max = setting(lfo, "max");
     let phase = setting(lfo, "phase");
     let present = |key: &str| lfo.get(key).filter(|v| !v.is_null());
-    let wave = match present("type").or_else(|| present("waveform")) {
-        None => 0.0,
-        Some(Value::String(name)) if WAVE_TYPES.contains(&name.as_str()) => {
-            WAVE_TYPES.iter().position(|w| w == name).unwrap_or(0) as f64
-        }
-        Some(other) => lenient(Some(other), 0.0),
+    let shape = match present("type").or_else(|| present("waveform")) {
+        None => Wave::Sine,
+        Some(Value::String(name)) if let Some(shape) = Wave::from_name(name) => shape,
+        Some(other) => Wave::from_code(lenient(Some(other), 0.0)),
     };
     let current = tick / (f64::from(TICK) * BEATS_PER_CYCLE) * freq.min(MAX_FREQ) + phase;
-    let unit = (waveform(current, wave) + 1.0) / 2.0;
+    let unit = (wave(current, shape) + 1.0) / 2.0;
     crate::num::round2(min + unit * (max - min))
 }
 
-/// Value at `phase` cycles for waveform code `wave`
-/// (0 sine, 1 triangle, 2 sawtooth, 3 square, 4 random), in [-1, 1].
-pub fn waveform(phase: f64, wave: f64) -> f64 {
+/// Value at `phase` (in cycles, not wrapped), in [-1, 1]. Every shape is
+/// read a quarter cycle late, so the sine, the triangle and the square start
+/// at -1; `random` holds one value per cycle.
+#[must_use]
+pub fn wave(phase: f64, wave: Wave) -> f64 {
     let p = (phase - 0.25) - (phase - 0.25).floor();
-    if wave < 0.5 {
-        (std::f64::consts::TAU * p).sin()
-    } else if wave < 1.5 {
-        if p < 0.25 {
-            p * 4.0
-        } else if p < 0.75 {
-            2.0 - p * 4.0
-        } else {
-            p * 4.0 - 4.0
+    match wave {
+        Wave::Sine => (std::f64::consts::TAU * p).sin(),
+        Wave::Triangle => {
+            if p < 0.25 {
+                p * 4.0
+            } else if p < 0.75 {
+                2.0 - p * 4.0
+            } else {
+                p * 4.0 - 4.0
+            }
         }
-    } else if wave < 2.5 {
-        p * 2.0 - 1.0
-    } else if wave < 3.5 {
-        if p < 0.5 { 1.0 } else { -1.0 }
-    } else {
-        // Sample and hold: the splitmix64 finalizer of the cycle index
-        // (`as` saturates, NaN is cycle 0), its top 32 bits scaled to [-1, 1).
-        let mut state = phase.floor() as i64 as u64;
-        let x = crate::rng::splitmix64(&mut state);
-        f64::from((x >> 32) as u32) / 2_147_483_648.0 - 1.0
+        Wave::Sawtooth => p * 2.0 - 1.0,
+        Wave::Square => {
+            if p < 0.5 {
+                1.0
+            } else {
+                -1.0
+            }
+        }
+        Wave::Random => {
+            // Sample and hold: the splitmix64 finalizer of the cycle index
+            // (`as` saturates, NaN is cycle 0), its top 32 bits scaled to [-1, 1).
+            let mut state = phase.floor() as i64 as u64;
+            let x = crate::rng::splitmix64(&mut state);
+            f64::from((x >> 32) as u32) / 2_147_483_648.0 - 1.0
+        }
     }
 }
 
@@ -101,5 +140,18 @@ mod tests {
         assert_eq!(value(&l, 4.0 * f64::from(TICK)), 2.0); // half a cycle at freq 0.5
         assert_eq!(value(&lfo("{}"), 0.0), 0.0);
         assert_eq!(value(&lfo(r#"{"type":"2"}"#), 2.0 * f64::from(TICK)), 0.25); // sawtooth by code
+    }
+
+    #[test]
+    fn a_code_is_its_nearest_waveform() {
+        assert_eq!(Wave::from_code(-3.0), Wave::Sine);
+        assert_eq!(Wave::from_code(0.49), Wave::Sine);
+        assert_eq!(Wave::from_code(0.5), Wave::Triangle);
+        assert_eq!(Wave::from_code(3.4), Wave::Square);
+        assert_eq!(Wave::from_code(9.0), Wave::Random);
+        assert_eq!(Wave::from_code(f64::NAN), Wave::Random);
+        for (name, shape) in WAVE_NAMES.iter().zip(Wave::ALL) {
+            assert_eq!(Wave::from_name(name), Some(shape));
+        }
     }
 }

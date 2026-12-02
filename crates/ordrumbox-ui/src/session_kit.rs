@@ -10,6 +10,7 @@ use crate::scale::Scale;
 use crate::view::KitView;
 use crate::{theme, view};
 use ordrumbox_core::instruments::catalog;
+use ordrumbox_core::num::step_index;
 use ordrumbox_engine::analysis;
 use ordrumbox_engine::analysis::Analysis;
 use ordrumbox_engine::kit::KitSample;
@@ -130,7 +131,7 @@ impl Session {
         let Some(sample) = self.kit_editor.sample else { return };
         let count = self.kit_sample_count();
         if count > 0 {
-            self.kit_editor.sample = Some((sample as isize + delta).rem_euclid(count as isize) as usize);
+            self.kit_editor.sample = Some(step_index(sample, delta, count));
             self.update_analysis();
         }
     }

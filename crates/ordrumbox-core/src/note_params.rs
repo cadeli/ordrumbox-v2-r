@@ -19,10 +19,10 @@ impl Hit {
         semitone_ratio(self.pitch + track.transpose)
     }
 
-    /// How late the track's groove plays the hit, in beats, at the track's amount.
+    /// How late the track's groove plays the hit at `amount`, in beats.
     #[must_use]
-    pub fn groove_beats(&self, track: &Track) -> f64 {
-        track.groove.timing_beats(self.step, track.groove_amount)
+    pub fn groove_beats(&self, track: &Track, amount: f64) -> f64 {
+        track.groove.timing_beats(self.step, amount)
     }
 
     /// The hit with the velocity the track's groove gives its step at `amount`, kept within 0–1.
@@ -60,11 +60,11 @@ mod tests {
     #[test]
     fn the_groove_pushes_and_accents_its_steps() {
         let swung = Track { groove: Groove::swing(2), groove_amount: 0.33, ..Track::default() };
-        assert_eq!(note(1, 0.0, 0.0).groove_beats(&swung), 0.33);
-        assert_eq!(note(3, 0.0, 0.0).groove_beats(&swung), 0.33);
-        assert_eq!(note(2, 0.0, 0.0).groove_beats(&swung), 0.0);
+        assert_eq!(note(1, 0.0, 0.0).groove_beats(&swung, swung.groove_amount), 0.33);
+        assert_eq!(note(3, 0.0, 0.0).groove_beats(&swung, swung.groove_amount), 0.33);
+        assert_eq!(note(2, 0.0, 0.0).groove_beats(&swung, swung.groove_amount), 0.0);
         let straight = Track { groove_amount: 0.5, ..Track::default() };
-        assert_eq!(note(1, 0.0, 0.0).groove_beats(&straight), 0.0);
+        assert_eq!(note(1, 0.0, 0.0).groove_beats(&straight, straight.groove_amount), 0.0);
         let accent = Track { groove: Groove::preset("Accent").unwrap(), ..Track::default() };
         assert_eq!(note(0, 0.0, 0.0).grooved(&accent, 1.0).velocity, 1.0, "0.8 + 0.5, kept to 1");
         assert!((note(1, 0.0, 0.0).grooved(&accent, 0.5).velocity - 0.65).abs() < 1e-12);

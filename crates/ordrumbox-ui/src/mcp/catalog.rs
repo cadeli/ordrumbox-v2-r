@@ -397,13 +397,14 @@ fn synth_properties() -> Value {
 }
 
 /// Merge `properties` into the object at `path` of `value`.
+#[expect(clippy::expect_used, reason = "paths of the tool list of this file, which a test builds")]
 fn add_properties(value: &mut Value, path: &[&str], properties: &Value) {
     let mut at = value;
     for key in path {
-        let Some(next) = at.as_object_mut().and_then(|o| o.get_mut(key)) else { return };
-        at = next;
+        at = at.as_object_mut().and_then(|o| o.get_mut(key)).expect("the tool list has the path of its settings");
     }
-    let (Some(target), Some(source)) = (at.as_object_mut(), properties.as_object()) else { return };
+    let target = at.as_object_mut().expect("the settings of a tool are an object");
+    let source = properties.as_object().expect("the settings added are an object");
     for (key, value) in source.iter() {
         target.insert(key, value.clone());
     }
@@ -486,6 +487,24 @@ mod tests {
         let max_loops = f64::from(ordrumbox_core::steps::MAX_LOOP_COUNT);
         assert_eq!(maximum("exportPatternWav", "loopCount"), max_loops);
         assert_eq!(maximum("exportPatternMidi", "loopCount"), max_loops);
+    }
+
+    #[test]
+    fn the_tempo_limits_and_the_matrix_size_are_the_program_s() {
+        use ordrumbox_core::song::{MAX_BPM, MIN_BPM};
+        let tools = tools();
+        let tools = tools.as_array().unwrap();
+        let tool = |name: &str| tools.iter().find(|t| t.get("name").and_then(Value::as_str) == Some(name)).unwrap();
+        let description = |name: &str| tool(name).get("description").and_then(Value::as_str).unwrap().to_owned();
+        for name in ["setBpm", "createSong", "updateSong"] {
+            let bpm = tool(name).get("inputSchema").unwrap().get("properties").unwrap().get("bpm").unwrap();
+            let bound = |key: &str| bpm.get(key).and_then(Value::as_f64).unwrap();
+            assert_eq!((bound("minimum"), bound("maximum")), (MIN_BPM, MAX_BPM), "{name}");
+        }
+        assert!(description("setBpm").contains(&format!("whole, {MIN_BPM} to {MAX_BPM}")));
+        // The text spells the size out: a new size rewrites it.
+        assert_eq!(ordrumbox_engine::MATRIX_SIZE, 11);
+        assert!(description("updateSynthPreset").contains("matrix is eleven lines"));
     }
 
     #[test]

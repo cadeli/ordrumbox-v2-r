@@ -1,8 +1,8 @@
 //! The ADSR of a synth voice: one state for the amplitude envelope and one
 //! for the modulation envelope, which differ by their peak and attack curve.
 
-use super::clamp;
 use super::patch::Adsr;
+use super::within;
 
 /// A time (seconds) at or below this is no time at all: the segment is skipped.
 const INSTANT: f64 = 0.0001;
@@ -87,7 +87,7 @@ impl Envelope {
                 self.level = peak * sustain;
                 self.segment = Segment::Sustain;
             } else {
-                let norm = clamp(1.0 - dt / decay, 0.0, 1.0);
+                let norm = within(1.0 - dt / decay, 0.0, 1.0);
                 let curve = norm * norm * norm;
                 self.level = peak * (sustain + (1.0 - sustain) * curve);
             }
@@ -101,7 +101,7 @@ impl Envelope {
                 self.level = 0.0;
                 self.segment = Segment::Idle;
             } else {
-                let norm = clamp(1.0 - dt / release, 0.0, 1.0);
+                let norm = within(1.0 - dt / release, 0.0, 1.0);
                 self.level = self.release_start_level * (norm * norm * norm);
             }
         }

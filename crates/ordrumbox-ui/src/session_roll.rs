@@ -21,14 +21,16 @@ use super::session_types::{Move, WheelMode, Workspace};
 use super::{Session, session_panel};
 use crate::canvas::Canvas;
 use crate::editors;
-use crate::note_drag::{MIDDLE_C, MIDI_MIN, midi_name};
 use crate::panel::Id;
 use crate::panel::{Item, Kind, Rect};
-use crate::piano_roll::{self, BEATS_PER_PAGE, RollLayout, RollSpot, RollView, TOTAL_KEYS, note_row, steps_per_beat};
+use crate::piano_roll::{self, BEATS_PER_PAGE, RollLayout, RollSpot, RollView, note_row};
 use crate::ui_input::Button;
 use crate::view;
 use crate::view::Cursor;
-use ordrumbox_core::{Note, Rng};
+use ordrumbox_core::midi_keys::{MIDDLE_C, ROLL_KEY_COUNT, key_name};
+use ordrumbox_core::pattern::DEFAULT_BEAT_COUNT;
+use ordrumbox_core::track::DEFAULT_STEPS_PER_BEAT;
+use ordrumbox_core::{Note, Pattern, Rng, Track};
 use ordrumbox_engine::Mode;
 
 /// The piano roll's view and what the mouse holds in it.
@@ -105,7 +107,7 @@ impl Session {
 
     pub(super) fn roll_layout(&self, size: (i32, i32, Scale)) -> RollLayout {
         let body = self.body(size);
-        let spb = self.roll_track().and_then(|t| self.track(t)).map_or(4, steps_per_beat);
+        let spb = self.roll_track().and_then(|t| self.track(t)).map_or(DEFAULT_STEPS_PER_BEAT, Track::steps_per_beat);
         RollLayout::new(
             body.main_w,
             body.editor_h,
@@ -118,7 +120,7 @@ impl Session {
 
     /// The beats across the grid: four, or as many as the scroll bar zoomed to.
     pub(super) fn roll_shown_beats(&self) -> i32 {
-        self.roll.window.shown(BEATS_PER_PAGE, self.pattern().map_or(1, |p| p.beat_count.max(1)))
+        self.roll.window.shown(BEATS_PER_PAGE, self.pattern().map_or(1, |p| p.beat_count()))
     }
 
     /// The step playing on the roll's track, while the pattern plays (alone
@@ -130,7 +132,7 @@ impl Session {
         } else {
             self.song_clip_playing().filter(|clip| clip.pattern == self.pattern_index)?.local_tick
         };
-        let spb = steps_per_beat(track);
+        let spb = track.steps_per_beat();
         let in_beat = (tick % u64::from(TICK)) as f64 / (f64::from(TICK) / f64::from(spb));
         Some((tick / u64::from(TICK)) as i64 * i64::from(spb) + in_beat.floor() as i64)
     }
@@ -143,11 +145,11 @@ impl Session {
         let mut view = RollView {
             track,
             color: crate::theme::track(t),
-            beat_count: pattern.beat_count.max(1),
+            beat_count: pattern.beat_count(),
             first_beat: self.roll.window.first(),
             shown_beats: self.roll_shown_beats(),
             top_row: self.roll.top.map_or_else(
-                || layout.centered_top((MIDDLE_C + track.transpose - MIDI_MIN).round() as i32),
+                || layout.centered_top(piano_roll::pitch_row(track.transpose)),
                 |top| layout.clamp_top(top),
             ),
             selected: self.selection.selected.filter(|&(st, _)| st == t).map(|(_, n)| n),
@@ -205,7 +207,7 @@ impl Session {
     /// The note of track `t` at `step` on `row`.
     pub(super) fn roll_note_at(&self, t: usize, step: i64, row: i32) -> Option<usize> {
         let track = self.track(t)?;
-        let spb = steps_per_beat(track);
+        let spb = track.steps_per_beat();
         let midi = f64::from(piano_roll::row_midi(row));
         track
             .notes
@@ -215,11 +217,16 @@ impl Session {
 
     /// The pitch a row has on track `t`, relative to the track.
     pub(super) fn roll_pitch(&self, t: usize, row: i32) -> f64 {
-        f64::from(piano_roll::row_midi(row)) - MIDDLE_C - self.track(t).map_or(0.0, |track| track.transpose)
+        f64::from(piano_roll::row_midi(row)) - MIDDLE_C - self.track_transpose(t)
+    }
+
+    /// The transposition of track `t`, in semitones (0 without the track).
+    pub(super) fn track_transpose(&self, t: usize) -> f64 {
+        self.track(t).map_or(0.0, |track| track.transpose)
     }
 
     pub(super) fn roll_beat(&self, t: usize, step: i64) -> (i32, i32) {
-        let spb = i64::from(self.track(t).map_or(4, steps_per_beat));
+        let spb = i64::from(self.track(t).map_or(DEFAULT_STEPS_PER_BEAT, Track::steps_per_beat));
         ((step / spb) as i32, (step % spb) as i32)
     }
 
@@ -231,7 +238,7 @@ impl Session {
 
     /// The steps of the pattern, on a track of `spb` steps per beat.
     pub(super) fn roll_step_count(&self, spb: i32) -> i64 {
-        i64::from(self.pattern().map_or(4, |p| p.beat_count.max(1))) * i64::from(spb)
+        i64::from(self.pattern().map_or(DEFAULT_BEAT_COUNT, Pattern::beat_count)) * i64::from(spb)
     }
 
     /// The cursor and the page on the selected note (it follows its
@@ -240,7 +247,7 @@ impl Session {
         let Some((t, n)) = self.selection.selected else { return };
         let Some(track) = self.track(t) else { return };
         let Some(note) = track.notes.get(n) else { return };
-        let spb = steps_per_beat(track);
+        let spb = track.steps_per_beat();
         let step = absolute_step(note.beat, note.step, spb);
         let row = note_row(note, track);
         self.roll.cursor = Some((step, row));
@@ -426,19 +433,16 @@ impl Session {
         let Some(track) = self.track(t) else { return String::new() };
         let Some(note) = track.notes.get(n) else { return String::new() };
         let midi = (MIDDLE_C + track.transpose + note.pitch).round() as i32;
-        format!("pitch {}", midi_name(midi))
+        format!("pitch {}", key_name(midi))
     }
 
     /// A key clicked: play that pitch on the track.
     fn roll_play_key(&mut self, t: usize, midi: i32) {
-        let note = Note {
-            pitch: f64::from(midi) - MIDDLE_C - self.track(t).map_or(0.0, |track| track.transpose),
-            ..Note::default()
-        };
+        let note = Note { pitch: f64::from(midi) - MIDDLE_C - self.track_transpose(t), ..Note::default() };
         if let Some(controller) = self.playback.controller_mut() {
             controller.preview_note(self.editor.library(), self.pattern_index, t, Some(&note));
         }
-        self.message = midi_name(midi);
+        self.message = key_name(midi);
     }
 
     // ─── The keyboard ────────────────────────────────────────────────────────
@@ -457,19 +461,19 @@ impl Session {
             return;
         }
         self.roll.gauge = None;
-        let Some(spb) = self.track(t).map(steps_per_beat) else { return };
+        let Some(spb) = self.track(t).map(Track::steps_per_beat) else { return };
         let total = self.roll_step_count(spb);
         let page_start = i64::from(self.roll.window.first() * spb);
-        let middle = TOTAL_KEYS - 1 - TOTAL_KEYS / 2;
+        let middle = ROLL_KEY_COUNT - 1 - ROLL_KEY_COUNT / 2;
         let (step, row) = match (direction, self.roll.cursor) {
             (Move::Left, None) => ((page_start - 1).rem_euclid(total), middle),
             (Move::Right, None) => ((page_start + 1).rem_euclid(total), middle),
             (Move::Up, None) => (page_start, 0),
-            (Move::Down, None) => (page_start, TOTAL_KEYS - 1),
+            (Move::Down, None) => (page_start, ROLL_KEY_COUNT - 1),
             (Move::Left, Some((s, r))) => ((s - 1).rem_euclid(total), r),
             (Move::Right, Some((s, r))) => ((s + 1).rem_euclid(total), r),
-            (Move::Up, Some((s, r))) => (s, (r + 1).rem_euclid(TOTAL_KEYS)),
-            (Move::Down, Some((s, r))) => (s, (r - 1).rem_euclid(TOTAL_KEYS)),
+            (Move::Up, Some((s, r))) => (s, (r + 1).rem_euclid(ROLL_KEY_COUNT)),
+            (Move::Down, Some((s, r))) => (s, (r - 1).rem_euclid(ROLL_KEY_COUNT)),
         };
         self.roll.cursor = Some((step, row));
         // The page follows, the note there is selected.
@@ -477,7 +481,7 @@ impl Session {
         self.selection.selected = self.roll_note_at(t, step, row).map(|n| (t, n));
         self.roll_show_row(row);
         let (beat, beat_step) = self.roll_beat(t, step);
-        self.message = format!("{} {}", beat_label(beat, beat_step), midi_name(piano_roll::row_midi(row)));
+        self.message = format!("{} {}", beat_label(beat, beat_step), key_name(piano_roll::row_midi(row)));
     }
 
     /// Scroll so that `row` is on screen.
@@ -601,7 +605,7 @@ mod tests {
     fn keys_move_the_cursor_and_edit() {
         let mut s = session();
         s.roll_arrow(Move::Right, false);
-        assert_eq!(s.roll.cursor, Some((1, TOTAL_KEYS - 1 - TOTAL_KEYS / 2)));
+        assert_eq!(s.roll.cursor, Some((1, ROLL_KEY_COUNT - 1 - ROLL_KEY_COUNT / 2)));
         s.roll_enter();
         assert_eq!(notes(&s).len(), 2);
         s.roll_arrow(Move::Up, true);

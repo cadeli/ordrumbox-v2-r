@@ -4,6 +4,7 @@
 
 use super::Session;
 use ordrumbox_core::automation::STEPS_PER_MEASURE;
+use ordrumbox_core::num::step_index;
 
 /// What a loop command says without a loop.
 pub(super) const NO_LOOP: &str = "no loop: a drag on the ruler sets one";
@@ -184,14 +185,14 @@ impl Session {
             self.message = "no song in the library".into();
             return;
         }
-        let index = (self.editor.selected_song() as isize + delta).rem_euclid(count as isize) as usize;
+        let index = step_index(self.editor.selected_song(), delta, count);
         self.select_song(index);
     }
 
     pub fn step_pattern(&mut self, delta: isize) {
         let count = self.editor.library().patterns.len();
         if count > 0 {
-            self.show_pattern((self.pattern_index as isize + delta).rem_euclid(count as isize) as usize);
+            self.show_pattern(step_index(self.pattern_index, delta, count));
         }
     }
 
@@ -200,7 +201,7 @@ impl Session {
         if count == 0 {
             return;
         }
-        self.use_kit((self.kit_index as isize + delta).rem_euclid(count as isize) as usize);
+        self.use_kit(step_index(self.kit_index, delta, count));
     }
 
     /// The pattern shown, from 0.

@@ -3,7 +3,7 @@
 //! which measures the ruler numbers at that width.
 
 use super::{Axis, SongLayout};
-use crate::canvas::text_width;
+use crate::canvas::label_every;
 use ordrumbox_core::automation::STEPS_PER_MEASURE;
 
 /// How wide a measure is drawn, in scale units: the song's zoom. It
@@ -93,13 +93,9 @@ impl SongLayout {
     /// number fits, else every 2, 4, 8… so that the numbers do not overlap.
     #[must_use]
     pub(super) fn label_step(&self, last_measure: u32) -> u32 {
-        let s = self.scale;
-        let room = text_width(&(last_measure + 1).to_string(), s) + 4 * s;
-        let mut step = 1;
-        while step * self.measure_width().max(1) < room && step < 1 << 16 {
-            step *= 2;
-        }
-        u32::try_from(step).unwrap_or(1)
+        let widest = (last_measure + 1).to_string();
+        let every = label_every(f64::from(self.measure_width().max(1)), &widest, self.scale, 1 << 16);
+        u32::try_from(every).unwrap_or(1)
     }
 }
 

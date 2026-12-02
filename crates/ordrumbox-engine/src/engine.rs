@@ -16,6 +16,7 @@ use ordrumbox_dsp::{
 };
 
 use crate::kit::SampleBank;
+use crate::midi::midi_velocity;
 use crate::midi::{BlockClock, BlockNote, CHANNEL_COUNT, KEY_COUNT, KeyMap, MidiNote, NoteOut};
 use crate::pass::{Event, Pass, Sound};
 use crate::strip_settings::StripLock;
@@ -383,7 +384,7 @@ impl Engine {
     fn send_note(&mut self, event: &Event, now: u64) {
         let Some(note) = event.note else { return };
         let velocity = event.velocity.clamp(0.0, 1.0);
-        if host_muted(self.host.muted, event.sound.track()) || (velocity * 127.0).round() < 1.0 {
+        if host_muted(self.host.muted, event.sound.track()) || midi_velocity(velocity).is_none() {
             return;
         }
         let Some(index) = held_index(note) else { return };

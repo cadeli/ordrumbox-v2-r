@@ -4,6 +4,7 @@
 //!
 //! Patterns, tracks and notes are addressed by index. An edit that changes nothing records nothing.
 
+use ordrumbox_core::midi_keys::{MIDDLE_C, MIDI_MAX, MIDI_MIN};
 use std::time::Instant;
 
 use ordrumbox_core::json::{Object, Value};
@@ -12,14 +13,8 @@ use ordrumbox_core::{Library, Pattern, SetField, Track};
 
 use crate::history::{Change, History, Target};
 
-/// Default length of a pattern (`PATTERN_DEFAULTS`).
-const DEFAULT_BEAT_COUNT: i32 = 4;
 /// Step of a velocity nudge (`VELOCITY_STEP`).
 pub const VELOCITY_STEP: f64 = 0.05;
-/// Lowest and highest MIDI note of the piano roll, and middle C: the pitch nudge stays in that range.
-const MIDI_MIN: f64 = 12.0;
-const MIDI_MAX: f64 = 108.0;
-const MIDDLE_C: f64 = 60.0;
 
 /// How a note was played: its pitch, its velocity (0–1; `None`: the default
 /// one), and how far off its step, in steps (0: on it).
@@ -46,9 +41,8 @@ pub enum Nudge {
 
 /// A velocity nudged: ±0.05, rounded to 2 decimals, unchanged past 0–1.
 pub fn nudge_velocity(velocity: f64, up: bool) -> f64 {
-    let current = if velocity.is_finite() { velocity } else { 0.8 };
-    let next = round2(current + if up { VELOCITY_STEP } else { -VELOCITY_STEP });
-    if (0.0..=1.0).contains(&next) { next } else { current }
+    let next = round2(velocity + if up { VELOCITY_STEP } else { -VELOCITY_STEP });
+    if (0.0..=1.0).contains(&next) { next } else { velocity }
 }
 
 /// A pitch nudged: ±1 semitone (rounded first), unchanged past the piano
@@ -58,11 +52,6 @@ pub fn nudge_pitch(pitch: f64, up: bool, track_pitch: f64) -> f64 {
     let next = current + if up { 1.0 } else { -1.0 };
     let (min, max) = (MIDI_MIN - MIDDLE_C - track_pitch, MIDI_MAX - MIDDLE_C - track_pitch);
     if next < min || next > max { current } else { next }
-}
-
-/// Step position in percent of the beat.
-pub(crate) fn step_percent(beat_step: i32, steps_per_beat: i32) -> f64 {
-    (f64::from(beat_step) * 100.0 / f64::from(steps_per_beat.max(1))).round()
 }
 
 fn pattern_name(pattern: &Pattern) -> &str {

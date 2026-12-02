@@ -42,8 +42,8 @@ pub fn draw(canvas: &mut Canvas, view: &RollView, layout: &RollLayout, title: &s
         canvas.fill_rect(layout.step_x(view, step), layout.grid.y, 2 * s, grid_h, PLAYHEAD);
     }
     draw_lane(canvas, view, layout);
-    if first_row > 0 || view.top_row < TOTAL_KEYS - 1 {
-        let hint = format!("{} - {}", midi_name(row_midi(view.top_row)), midi_name(row_midi(first_row)));
+    if first_row > 0 || view.top_row < ROLL_KEY_COUNT - 1 {
+        let hint = format!("{} - {}", key_name(row_midi(view.top_row)), key_name(row_midi(first_row)));
         canvas.text(layout.keys.x, layout.grid.y + grid_h + 4 * s, &hint, s, theme::muted());
     }
 }
@@ -59,7 +59,7 @@ fn draw_scroll_bar(canvas: &mut Canvas, view: &RollView, layout: &RollLayout) {
     canvas.fill_rect(thumb.0, bar.y + s.px(), thumb.1, bar.h - 2 * s.px(), color);
     scroll_thumb::draw_handles(canvas, bar, thumb, s);
     if shown < view.beat_count {
-        let first = view.page_steps().0 / i64::from(steps_per_beat(view.track)) + 1;
+        let first = view.page_steps().0 / i64::from(view.track.steps_per_beat()) + 1;
         let info = format!("{first}-{}/{}", first - 1 + i64::from(shown), view.beat_count);
         let x = layout.title.x + layout.title.w - text_width(&info, s);
         canvas.text(x, layout.title.y, &info, s, theme::text());
@@ -70,7 +70,7 @@ fn draw_scroll_bar(canvas: &mut Canvas, view: &RollView, layout: &RollLayout) {
 fn draw_ruler(canvas: &mut Canvas, view: &RollView, layout: &RollLayout) {
     let ruler = layout.pattern_ruler(view);
     ruler.draw_marks(canvas, &view.ruler_marks);
-    let spb = i64::from(steps_per_beat(view.track));
+    let spb = i64::from(view.track.steps_per_beat());
     let (start, end) = view.page_steps();
     let beats = (start / spb) as i32..((end + spb - 1) / spb) as i32;
     let playing = view.playhead.map(|p| (p / spb) as i32);
@@ -96,10 +96,11 @@ fn draw_rows(canvas: &mut Canvas, view: &RollView, layout: &RollLayout) {
             if black { key_black_color() } else { key_white_color() },
         );
         if c {
+            let name = key_name(midi);
             canvas.text(
-                k.x + k.w - 8 * s - text_width(&midi_name(midi), s),
+                k.x + k.w - 8 * s - text_width(&name, s),
                 y + (layout.row - 8 * s) / 2,
-                &midi_name(midi),
+                &name,
                 s,
                 background_color(),
             );
@@ -125,7 +126,7 @@ fn draw_rows(canvas: &mut Canvas, view: &RollView, layout: &RollLayout) {
 
 /// The step columns: beats, half beats, steps.
 fn draw_columns(canvas: &mut Canvas, view: &RollView, layout: &RollLayout, grid_h: i32) {
-    let spb = steps_per_beat(view.track);
+    let spb = view.track.steps_per_beat();
     let (start, end) = view.page_steps();
     for step in start..end {
         let in_beat = (step % i64::from(spb)) as i32;

@@ -10,7 +10,9 @@ use super::session_song::DRAG_START_PX;
 use crate::pattern_ruler::{LoopMarks, PatternRuler, RulerMarks, step_tick};
 use crate::scale::Scale;
 use crate::scroll_thumb::Edge;
+use ordrumbox_core::Track;
 use ordrumbox_core::steps::TICK;
+use ordrumbox_core::track::DEFAULT_STEPS_PER_BEAT;
 use ordrumbox_engine::{Mode, PatternLoop};
 
 /// A press on a pattern's ruler, held.
@@ -69,12 +71,12 @@ impl Session {
         }
         let layout = self.grid_layout(size)?;
         let spb = self.selection.cursor.and_then(|c| self.track(c.track)).or(self.pattern()?.tracks.first());
-        Some(layout.ruler(spb.map_or(4, crate::view::steps_per_beat)))
+        Some(layout.ruler(spb.map_or(DEFAULT_STEPS_PER_BEAT, Track::steps_per_beat)))
     }
 
     /// The steps of the pattern shown, counted by the ruler's lines.
     fn pattern_step_count(&self, ruler: &PatternRuler) -> u32 {
-        let beats = self.pattern().map_or(1, |p| p.beat_count.max(1));
+        let beats = self.pattern().map_or(1, |p| p.beat_count());
         u32::try_from(beats).unwrap_or(1) * u32::try_from(ruler.steps_per_beat).unwrap_or(1)
     }
 
@@ -97,7 +99,7 @@ impl Session {
         let (Some(drag), Some(ruler)) = (self.transport.loop_drag, self.pattern_ruler(size)) else { return false };
         let step_count = self.pattern_step_count(&ruler);
         let spb = ruler.steps_per_beat;
-        let total = self.pattern().map_or(1, |p| p.beat_count.max(1)).unsigned_abs() * TICK;
+        let total = self.pattern().map_or(1, |p| p.beat_count()).unsigned_abs() * TICK;
         let before = self.pattern_loop_marks().map(|m| (m.first, m.end));
         let region = match drag {
             PatternLoopDrag::New { anchor, press_x, started } => {

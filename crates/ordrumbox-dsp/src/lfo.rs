@@ -1,4 +1,6 @@
 //! LFO and oscillator waveforms.
+// audit: allow(duplicates): `Wave` and `wave` are also in `ordrumbox_core::lfo`, under the same
+// names: `core` and `dsp` share no crate (AGENTS.md, "Reuse").
 
 use std::f64::consts::TAU;
 

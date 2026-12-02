@@ -2,6 +2,7 @@
 //! song.
 
 use super::*;
+use ordrumbox_core::automation::STEPS_PER_MEASURE;
 
 /// Draw the list and the song (the column is panel items).
 pub fn draw(canvas: &mut Canvas, view: &SongView, layout: &SongLayout) {
@@ -133,6 +134,11 @@ pub(super) struct Page {
 }
 
 impl Page {
+    /// The steps of the measures shown, the first included, the end not.
+    pub(super) fn shown_steps(&self) -> std::ops::Range<u32> {
+        self.first_measure * STEPS_PER_MEASURE..(self.first_measure + self.shown_measures) * STEPS_PER_MEASURE
+    }
+
     fn new(view: &SongView, layout: &SongLayout, total: u32) -> Self {
         let (first_measure, first_row) = view.scroll;
         let grid_total = total + view.room;

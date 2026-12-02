@@ -244,6 +244,16 @@ past the end of a track declared longer than the file (no byte of theirs is in i
 read are the same. This rewrote one line of `midi_rust.txt`, by its `--ignored` test: `truncated.mid` says "1
 event(s) cut short" where it said 4.
 
+Single sources in `core` (lot 12, `REVIEW_LOTS.md`); no snapshot changed:
+
+- The grid, the piano roll and their lanes count a track's steps per beat as it plays (`Track::steps_per_beat`, at
+  least 1): a track of a file at 12 steps per beat is drawn at 12, where the views stopped at 8.
+- `step_to_beat` gives a step before the first beat back as beat and step (`-1` at 4 steps a beat is beat −1,
+  step 3, tick −24), `rem_euclid` where it was `%`.
+- A strip switch (filter, reverb, echo, echo mono in) is on from 0.5, as the UI and the lanes say; it was on above it.
+- The MCP answer of a clip (`addPatternToSong`, `repeatClip`) gives `patternName`, as the song's clips do.
+- The modals' help ends with "Esc: leave" (Preferences said "leave as it was", the controls "close").
+
 A track's swing is a groove (`ordrumbox-core/src/groove.rs`): a table, repeated over the steps of each beat, of a delay
 in beats and a velocity for each step, scaled by `grooveAmount`; the swing is its table `[0, 1, 0…]`. The track keys
 `swingAmount` and `swingResolution` are read (the first as an alias of `grooveAmount`, the second as `Groove::swing`)

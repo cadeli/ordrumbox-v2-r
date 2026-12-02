@@ -6,4 +6,4 @@ mod import;
 pub mod smf;
 
 pub use export::{PPQN, SIGNATURE, export};
-pub use import::{C3_MIDI_NOTE, Imported, import};
+pub use import::{Imported, import};

@@ -11,17 +11,16 @@ use crate::scale::Scale;
 use crate::scroll_thumb::{self, Edge};
 use ordrumbox_core::note_positions::{SubKind, SubPosition};
 use ordrumbox_core::steps::absolute_step;
-use ordrumbox_core::track::MAX_STEPS_PER_BEAT;
 use ordrumbox_core::{Note, Track};
 
 use crate::canvas::{Canvas, Rgb, text_width};
 use crate::frame;
-use crate::note_drag::{MIDDLE_C, MIDI_MIN, midi_name};
 use crate::panel::{Rect, stroke};
 use crate::pattern_ruler::{PatternRuler, RulerMarks};
 use crate::theme;
 use crate::theme::{ZONE, ZONE_OPACITY};
 use crate::view::LaneGeometry;
+use ordrumbox_core::midi_keys::{MIDDLE_C, MIDI_MIN, ROLL_KEY_COUNT, key_name};
 
 /// Height of a key row, px per scale unit (`NOTE_HEIGHT`).
 const NOTE_HEIGHT: i32 = 14;
@@ -42,8 +41,6 @@ const MIN_NOTE_WIDTH: i32 = 3;
 const NOTE_EDGE: i32 = 5;
 /// Beats the grid shows across until the scroll bar zooms (`BEATS_PER_PAGE`).
 pub const BEATS_PER_PAGE: i32 = 4;
-/// Keys, MIDI 12 to 108 (`TOTAL_KEYS`).
-pub const TOTAL_KEYS: i32 = 97;
 /// The black keys, by pitch class.
 const BLACK_KEYS: [i32; 5] = [1, 3, 6, 8, 10];
 
@@ -118,12 +115,15 @@ pub fn key_row(key: i32) -> i32 {
 
 /// The row a note of `track` is on (may be off the keyboard).
 pub fn note_row(note: &Note, track: &Track) -> i32 {
-    (MIDDLE_C + track.transpose + note.pitch - MIDI_MIN).round() as i32
+    pitch_row(track.transpose + note.pitch)
 }
 
-/// Steps per beat of `track`, as the roll counts them.
-pub fn steps_per_beat(track: &Track) -> i32 {
-    track.steps_per_beat.clamp(1, MAX_STEPS_PER_BEAT)
+/// The row of `pitch` semitones from middle C, the track's transposition
+/// included (may be off the keyboard).
+#[must_use]
+pub fn pitch_row(pitch: f64) -> i32 {
+    // Saturating: a pitch off the keyboard stays off it.
+    (MIDDLE_C + pitch - MIDI_MIN).round() as i32
 }
 
 /// Opacity a note is drawn at: 0.5 to 1 (the velocity bar tells the rest).
@@ -173,12 +173,12 @@ pub struct RollSpan {
 impl RollView<'_> {
     /// Steps in the track.
     pub fn total_steps(&self) -> i64 {
-        i64::from(self.beat_count) * i64::from(steps_per_beat(self.track))
+        i64::from(self.beat_count) * i64::from(self.track.steps_per_beat())
     }
 
     /// First step shown, and the step after the last.
     pub fn page_steps(&self) -> (i64, i64) {
-        let spb = i64::from(steps_per_beat(self.track));
+        let spb = i64::from(self.track.steps_per_beat());
         let start = i64::from(self.first_beat.clamp(0, self.beat_count - 1)) * spb;
         (start, (start + i64::from(self.shown_beats) * spb).min(self.total_steps()))
     }
@@ -192,7 +192,7 @@ impl RollView<'_> {
     fn sounding(&self, n: usize, step: i64) -> bool {
         let note = &self.track.notes[n];
         let loop_steps = self.loop_steps();
-        let base = absolute_step(note.beat, note.step, steps_per_beat(self.track));
+        let base = absolute_step(note.beat, note.step, self.track.steps_per_beat());
         if base >= loop_steps {
             return false;
         }
@@ -287,7 +287,7 @@ impl RollLayout {
 
     /// The lane's geometry: a bar per step of the page.
     pub(crate) fn lane_geometry(&self, view: &RollView) -> LaneGeometry {
-        self.lane_geometry_at(steps_per_beat(view.track), view.first_beat, view.shown_beats, view.beat_count)
+        self.lane_geometry_at(view.track.steps_per_beat(), view.first_beat, view.shown_beats, view.beat_count)
     }
 
     /// The lane's geometry for a track of `spb` steps per beat, the
@@ -323,7 +323,7 @@ impl RollLayout {
 
     /// Rows that fit.
     pub fn visible_rows(&self) -> i32 {
-        (self.grid.h / self.row).clamp(1, TOTAL_KEYS)
+        (self.grid.h / self.row).clamp(1, ROLL_KEY_COUNT)
     }
 
     /// The highest row shown so that `row` is in the middle.
@@ -333,13 +333,13 @@ impl RollLayout {
 
     /// `top` kept so that the keyboard fills the view.
     pub fn clamp_top(&self, top: i32) -> i32 {
-        top.clamp((self.visible_rows() - 1).min(TOTAL_KEYS - 1), TOTAL_KEYS - 1)
+        top.clamp((self.visible_rows() - 1).min(ROLL_KEY_COUNT - 1), ROLL_KEY_COUNT - 1)
     }
 
     /// The bar's thumb `(start, len)`: the beats shown, of the pattern's.
     #[must_use]
     pub fn bar_thumb(&self, view: &RollView) -> (i32, i32) {
-        let first = view.page_steps().0 / i64::from(steps_per_beat(view.track));
+        let first = view.page_steps().0 / i64::from(view.track.steps_per_beat());
         let min = BAR_MIN_THUMB * self.scale;
         let track = (self.bar.x, self.bar.w);
         scroll_thumb::thumb(track, first as usize, self.shown(view), view.beat_count as usize, min)
@@ -349,7 +349,7 @@ impl RollLayout {
     #[must_use]
     pub fn shown(&self, view: &RollView) -> usize {
         let (start, end) = view.page_steps();
-        let spb = i64::from(steps_per_beat(view.track));
+        let spb = i64::from(view.track.steps_per_beat());
         ((end - start + spb - 1) / spb).max(1) as usize
     }
 
@@ -369,7 +369,7 @@ impl RollLayout {
     /// The beat (fractional) the grid puts at `x`.
     #[must_use]
     pub fn beat_under(&self, view: &RollView, x: i32) -> f64 {
-        let spb = f64::from(steps_per_beat(view.track));
+        let spb = f64::from(view.track.steps_per_beat());
         view.page_steps().0 as f64 / spb + f64::from(x - self.grid.x) / (f64::from(self.cell) * spb)
     }
 
@@ -399,7 +399,7 @@ impl RollLayout {
     }
 
     fn shown_row(&self, view: &RollView, row: i32) -> bool {
-        row <= view.top_row && row > view.top_row - self.visible_rows() && (0..TOTAL_KEYS).contains(&row)
+        row <= view.top_row && row > view.top_row - self.visible_rows() && (0..ROLL_KEY_COUNT).contains(&row)
     }
 
     /// Where note `n` of the view's track is drawn, if it is on the page:
@@ -407,7 +407,7 @@ impl RollLayout {
     /// end of the page).
     pub fn note_rect(&self, view: &RollView, n: usize) -> Option<Rect> {
         let note = view.track.notes.get(n)?;
-        let step = absolute_step(note.beat, note.step, steps_per_beat(view.track));
+        let step = absolute_step(note.beat, note.step, view.track.steps_per_beat());
         let (start, end) = view.page_steps();
         let row = note_row(note, view.track);
         if step < start || step >= end || !self.shown_row(view, row) {
@@ -434,7 +434,7 @@ impl RollLayout {
     /// The ruler's beats and steps: where the grid puts them.
     #[must_use]
     pub fn pattern_ruler(&self, view: &RollView) -> PatternRuler {
-        let spb = steps_per_beat(view.track);
+        let spb = view.track.steps_per_beat();
         let first_beat = view.page_steps().0 as f64 / f64::from(spb);
         PatternRuler::new(self.ruler, (first_beat, f64::from(self.cell * spb)), spb, self.scale)
     }
@@ -458,7 +458,7 @@ impl RollLayout {
             return None;
         }
         let row = view.top_row - (y - self.grid.y) / self.row;
-        if !(0..TOTAL_KEYS).contains(&row) {
+        if !(0..ROLL_KEY_COUNT).contains(&row) {
             return None;
         }
         if self.keys.contains(x, y) {
@@ -550,7 +550,7 @@ mod tests {
     fn scroll_stays_on_the_keyboard() {
         let layout = RollLayout::new(1100, 680, Scale::ONE, 0, (4, 4), None);
         let rows = layout.visible_rows();
-        assert!(rows < TOTAL_KEYS);
+        assert!(rows < ROLL_KEY_COUNT);
         assert_eq!(layout.centered_top(0), rows - 1);
         assert_eq!(layout.centered_top(96), 96);
         assert_eq!(layout.centered_top(48), 48 + rows / 2);

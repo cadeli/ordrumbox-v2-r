@@ -25,11 +25,20 @@ pub fn absolute_step(beat: i32, beat_step: i32, steps_per_beat: i32) -> i64 {
     i64::from(beat) * i64::from(steps_per_beat) + i64::from(beat_step)
 }
 
-/// `(beat, beatStep)` of an absolute step: the beat is
-/// floored, the step is `%` (it keeps the sign of `step`). `steps_per_beat > 0`.
+/// `(beat, beatStep)` of an absolute step: the beat is floored and the step
+/// is in `0..steps_per_beat`, so `beat * steps_per_beat + beatStep` gives
+/// `step` back, before the first beat too. `steps_per_beat > 0`.
+#[must_use]
 pub fn step_to_beat(step: i64, steps_per_beat: i32) -> (i64, i64) {
     let spb = i64::from(steps_per_beat);
-    (step.div_euclid(spb), step % spb)
+    (step.div_euclid(spb), step.rem_euclid(spb))
+}
+
+/// Place of `beat_step` in its beat, in percent, rounded: the `stepPercent`
+/// of a note. A grid below one step per beat (a damaged file) counts as one.
+#[must_use]
+pub fn step_percent(beat_step: i32, steps_per_beat: i32) -> f64 {
+    (f64::from(beat_step) * 100.0 / f64::from(steps_per_beat.max(1))).round()
 }
 
 /// Tick of an absolute step: `beat * TICK + round(beatStep * TICK / stepsPerBeat)`.
@@ -61,6 +70,24 @@ mod tests {
         assert_eq!(step_to_tick(1, 5), 19); // 19.2
         assert_eq!(step_to_tick(3, 5), 58); // 57.6
         assert_eq!(step_to_tick(7, 5), 134); // 96 + 38.4
+    }
+
+    #[test]
+    fn a_step_before_the_first_beat_gives_its_beat_and_step_back() {
+        assert_eq!(step_to_beat(-1, 4), (-1, 3));
+        assert_eq!(step_to_beat(-4, 4), (-1, 0));
+        assert_eq!(step_to_tick(-1, 4), -24);
+        for step in -9..9 {
+            let (beat, beat_step) = step_to_beat(step, 4);
+            assert_eq!(beat * 4 + beat_step, step);
+        }
+    }
+
+    #[test]
+    fn step_percent_rounds_and_floors_the_grid() {
+        assert_eq!(step_percent(1, 3), 33.0);
+        assert_eq!(step_percent(2, 4), 50.0);
+        assert_eq!(step_percent(2, 0), 200.0);
     }
 
     #[test]

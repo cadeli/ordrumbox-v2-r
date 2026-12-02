@@ -29,7 +29,7 @@ pub(crate) fn filter_block(source: &Source, (fi, f2i): (usize, usize)) -> Block 
         push_row(&mut items, field_cells(source.draft, "filter", source.fields, source.lfo), (left, top), KNOB_H, s);
     let beside = first_right.max(head_right) + BESIDE_GAP * s;
     let mut second_head = push_head(&mut items, source.draft, (MERGED_GROUP, f2i), (beside, y), s);
-    let head_id = source.fields.iter().position(|f| f == HEAD_FIELD).map(|fi| Id::SynthField(fi as u16));
+    let head_id = source.fields.iter().position(|f| f == HEAD_FIELD).map(Id::synth_field);
     let (in_head, row): (Vec<_>, Vec<_>) = field_cells(source.draft, MERGED_GROUP, source.fields, source.lfo)
         .into_iter()
         .partition(|c| Some(c.id) == head_id);
@@ -63,6 +63,7 @@ pub(crate) fn filter_block(source: &Source, (fi, f2i): (usize, usize)) -> Block 
 mod tests {
     use super::*;
     use crate::scale::Scale;
+    use crate::synth_view::field_item;
     use crate::synth_view::{SynthLayout, all_fields, build};
     use ordrumbox_engine::synth_model as model;
 
@@ -73,10 +74,7 @@ mod tests {
         let layout = SynthLayout::new(912, 680, Scale::ONE, 0);
         let built = build(&d, (&[], ""), &layout, 0, &|_| None);
         let fields = all_fields(&d);
-        let rect = |path: &str| {
-            let fi = fields.iter().position(|f| f == path).unwrap_or_else(|| panic!("{path}"));
-            crate::panel::find(&built.items, Id::SynthField(fi as u16)).unwrap_or_else(|| panic!("{path}")).rect
-        };
+        let rect = |path: &str| field_item(&built.items, &fields, path).rect;
         let frame = built.cards.iter().find(|c| c.group == "filter" && c.framed).expect("the filter card").rect;
         let merged = built.cards.iter().find(|c| c.group == MERGED_GROUP).expect("Filter 2's strip").rect;
         let (_, curve) =
@@ -106,8 +104,7 @@ mod tests {
         let (_, curve) =
             narrow.cards.iter().find_map(|c| c.plot.filter(|(plot, _)| *plot == Plot::Filter)).expect("curve");
         assert_eq!(curve.h, KNOB_H);
-        let type_fi = fields.iter().position(|f| f == "filter.type").expect("filter.type") as u16;
-        let narrow_type = crate::panel::find(&narrow.items, Id::SynthField(type_fi)).expect("filter.type").rect;
+        let narrow_type = field_item(&narrow.items, &fields, "filter.type").rect;
         assert_eq!(rect("filter.type").h, narrow_type.h, "a spin keeps its height");
     }
 }

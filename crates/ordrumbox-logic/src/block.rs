@@ -179,7 +179,7 @@ pub(crate) fn place_note(note: &Note, units: i64, steps_per_beat: i32, beat_coun
     }
     let beat = i32::try_from(step.div_euclid(spb)).ok()?;
     let beat_step = i32::try_from(step.rem_euclid(spb)).ok()?;
-    let percent = crate::editor::step_percent(beat_step, steps_per_beat);
+    let percent = ordrumbox_core::steps::step_percent(beat_step, steps_per_beat);
     Some(Note { beat, step: beat_step, step_percent: Some(percent), ..note.clone() })
 }
 

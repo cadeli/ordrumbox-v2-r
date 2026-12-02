@@ -276,7 +276,10 @@ fn songs_are_made_and_edited() {
     assert_eq!(get(&made, &["lengthMeasures"]).as_f64(), Some(3.0));
     assert_eq!(undo_len(&b), 1);
     let added = call(&mut b, "addPatternToSong", r#"{"patternName":"ROCK","startMeasure":3,"song":"song"}"#);
-    assert_eq!(get(&added.unwrap(), &["clip"]).to_json(), r#"{"patternId":"rock","startMeasure":3,"measureCount":1}"#);
+    assert_eq!(
+        get(&added.unwrap(), &["clip"]).to_json(),
+        r#"{"patternId":"rock","patternName":"rock","startMeasure":3,"measureCount":1}"#
+    );
     let removed = call(&mut b, "removePatternFromSong", r#"{"patternName":"rock","song":0}"#).unwrap();
     assert_eq!(get(&removed, &["removed"]).as_f64(), Some(2.0));
     assert!(call(&mut b, "removePatternFromSong", r#"{"startMeasure":9}"#).is_err());
@@ -305,7 +308,10 @@ fn clips_are_moved_and_repeated() {
     );
     assert!(call(&mut b, "moveClip", r#"{"startMeasure":2,"toMeasure":4}"#).is_err());
     let repeated = call(&mut b, "repeatClip", r#"{"startMeasure":0}"#).unwrap();
-    assert_eq!(get(&repeated, &["clip"]).to_json(), r#"{"patternId":"rock","startMeasure":2,"measureCount":2}"#);
+    assert_eq!(
+        get(&repeated, &["clip"]).to_json(),
+        r#"{"patternId":"rock","patternName":"rock","startMeasure":2,"measureCount":2}"#
+    );
     assert!(call(&mut b, "repeatClip", r#"{"startMeasure":1}"#).is_err());
     call(&mut b, "createSong", r#"{"name":"Other"}"#).unwrap();
     assert!(call(&mut b, "renameSong", r#"{"song":"other","newName":"song"}"#).is_err());

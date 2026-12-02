@@ -10,7 +10,8 @@ use ordrumbox_logic::roll_block::{RollZone, note_key};
 use super::Session;
 use super::session_labels::moved_message;
 use super::session_song::is_drag_start;
-use crate::piano_roll::{TOTAL_KEYS, row_key, steps_per_beat};
+use crate::piano_roll::row_key;
+use ordrumbox_core::midi_keys::ROLL_KEY_COUNT;
 
 /// A press on a note inside the roll's zone, which may drag the zone.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -32,7 +33,7 @@ impl Session {
     pub(super) fn roll_zone_holds_note(&self, zone: &RollZone, n: usize) -> bool {
         let Some(track) = self.track(zone.track) else { return false };
         let Some(note) = track.notes.get(n) else { return false };
-        let units = absolute_step(note.beat, note.step, steps_per_beat(track)) * step_units(track.steps_per_beat);
+        let units = absolute_step(note.beat, note.step, track.steps_per_beat()) * step_units(track.steps_per_beat);
         zone.holds(units, note_key(note, track))
     }
 
@@ -88,7 +89,7 @@ impl Session {
             self.selection.roll_zone = Some(drag.zone);
             return;
         }
-        let keys = row_key(0)..=row_key(TOTAL_KEYS - 1);
+        let keys = row_key(0)..=row_key(ROLL_KEY_COUNT - 1);
         let moved = self.editor.move_roll_zone(self.pattern_index, &drag.zone, drag.delta, keys);
         if moved.placed > 0 || moved.zone.is_some() {
             self.edited();

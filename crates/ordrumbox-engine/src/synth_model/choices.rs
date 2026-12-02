@@ -106,3 +106,16 @@ pub fn choice_value(path: &str, value: &str) -> Value {
         Value::from(value)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_matrix_paths_are_its_lines_in_order() {
+        let lines = (1..=MATRIX_SIZE).flat_map(|n| [format!("matrix.source{n}"), format!("matrix.target{n}")]);
+        let written = &CHOICE_PATHS[CHOICE_PATHS.len() - 2 * MATRIX_SIZE..];
+        assert!(written.iter().copied().eq(lines.collect::<Vec<_>>().iter().map(String::as_str)));
+        assert!(CHOICE_PATHS.iter().all(|path| choices(path).is_some()), "every path has its list");
+    }
+}

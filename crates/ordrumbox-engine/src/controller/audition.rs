@@ -8,6 +8,9 @@ use super::Controller;
 use crate::pass::{Event, Pass, Sound, SynthStart};
 use crate::synth_preset::{SynthNote, synth_patch};
 
+/// A decay that outlasts any sample: it plays whole, at its level.
+const NO_DECAY_SECONDS: f32 = 600.0;
+
 /// How long an auditioned synth note is held, in seconds.
 const SYNTH_HOLD_SECONDS: f64 = 1.0;
 /// The velocity of an auditioned synth note.
@@ -26,8 +29,8 @@ impl Controller {
             track: 0,
             ratio: semitone_ratio(sample.sample.transpose + semitones),
             peak: sample.sample.gain() as f32,
-            // No decay envelope: one that outlasts any sample, but a loop, which only the decay ends.
-            decay: if sample.sample.looping { (sample.sample.decay_ms() / 1000.0) as f32 } else { 600.0 },
+            // No decay envelope, but for a loop, which only the decay ends.
+            decay: if sample.sample.looping { (sample.sample.decay_ms() / 1000.0) as f32 } else { NO_DECAY_SECONDS },
             pan: 0.0,
             delay: 0,
             length: 0.0,

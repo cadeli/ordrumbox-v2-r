@@ -25,8 +25,8 @@ impl SynthVoice {
             detuned = detuned.map(|frequency| frequency * pitch_env);
         }
 
-        let fm_amount = clamp(modulated(mods, p.fm_amount, Slot::FmAmount), 0.0, 1.0);
-        let algorithm = clamp(modulated(mods, p.fm_algorithm.round(), Slot::FmAlgorithm).round(), 0.0, 4.0);
+        let fm_amount = within(modulated(mods, p.fm_amount, Slot::FmAmount), 0.0, 1.0);
+        let algorithm = within(modulated(mods, p.fm_algorithm.round(), Slot::FmAlgorithm).round(), 0.0, 4.0);
         let carriers = (detuned[0], detuned[1]);
         let [mut f1, mut f2, mut f3] = detuned;
         if !p.bypass.fm && fm_amount > SILENT {
@@ -45,7 +45,7 @@ impl SynthVoice {
         }
         let shape = late[Late::Shape];
         if shape.abs() > SILENT {
-            *gains = gains.map(|gain| clamp(gain + shape * (1.0 - gain), 0.0, 1.0));
+            *gains = gains.map(|gain| within(gain + shape * (1.0 - gain), 0.0, 1.0));
         }
         [f1, f2, f3]
     }
@@ -70,7 +70,7 @@ impl SynthVoice {
             if p.bypass.osc[n] {
                 continue;
             }
-            let dt = (frequencies[n] / b.sample_rate).min(0.49);
+            let dt = phase_step(frequencies[n], b.sample_rate).abs();
             *value = oscillator(b.tables, p.osc_wave[n], self.phase[n][0], dt, self.osc_cycle[n][0], self.width[n]);
         }
         raw
@@ -89,8 +89,8 @@ impl SynthVoice {
         frequencies: [f64; 3],
         gains: [f64; 3],
     ) -> [f64; 2] {
-        let sub_gain = if p.bypass.osc[0] { 0.0 } else { clamp(modulated(mods, p.sub_gain, Slot::SubGain), 0.0, 1.0) };
-        let ring_amount = if b.has_ring { clamp(modulated(mods, p.ring, Slot::Ring), 0.0, 1.0) } else { 0.0 };
+        let sub_gain = if p.bypass.osc[0] { 0.0 } else { within(modulated(mods, p.sub_gain, Slot::SubGain), 0.0, 1.0) };
+        let ring_amount = if b.has_ring { within(modulated(mods, p.ring, Slot::Ring), 0.0, 1.0) } else { 0.0 };
         let mut sum = if b.layer_count > 1 {
             self.layered_oscillators(p, b, frequencies, gains, ring_amount)
         } else {
@@ -100,7 +100,7 @@ impl SynthVoice {
         // One cycle over two of oscillator 1: an octave below it.
         if sub_gain > SILENT {
             let sub =
-                sin_lookup(b.tables.sine, (self.osc_cycle[0][0].rem_euclid(2.0) + self.phase[0][0]) * 0.5) * sub_gain;
+                sin_lookup(b.tables.sine, (crate::wrap(self.osc_cycle[0][0], 2.0) + self.phase[0][0]) * 0.5) * sub_gain;
             sum = sum.map(|side| side + sub);
         }
         sum
@@ -181,7 +181,7 @@ impl SynthVoice {
         let dt = phase_step(frequency, b.sample_rate);
         let advanced = self.phase[n][0] + dt;
         self.osc_cycle[n][0] += advanced.floor();
-        self.phase[n][0] = advanced.rem_euclid(1.0);
+        self.phase[n][0] = crate::wrap(advanced, 1.0);
         oscillator(b.tables, p.osc_wave[n], self.phase[n][0], dt.abs(), self.osc_cycle[n][0], self.width[n])
     }
 
@@ -210,7 +210,7 @@ impl SynthVoice {
             return noise_sample(self.rng);
         }
         self.lfsr_phase += if is_moved(mods, Slot::NoiseRate) {
-            clamp(modulated(mods, p.noise_rate, Slot::NoiseRate) / b.sample_rate, 0.0, 1.0)
+            within(modulated(mods, p.noise_rate, Slot::NoiseRate) / b.sample_rate, 0.0, 1.0)
         } else {
             b.noise_step
         };
@@ -229,10 +229,10 @@ impl SynthVoice {
         if p.bypass.noise {
             return 0.0;
         }
-        let level = clamp(modulated(mods, p.noise_mix, Slot::NoiseMix), 0.0, 1.0);
+        let level = within(modulated(mods, p.noise_mix, Slot::NoiseMix), 0.0, 1.0);
         let raw = self.noise_source(p, b, mods) * level;
         let freq = modulated(mods, p.noise_filter_freq, Slot::NoiseFreq);
-        let q = clamp(modulated(mods, p.noise_filter_q, Slot::NoiseQ), crate::SYNTH_MIN_Q, crate::SYNTH_MAX_Q);
+        let q = within(modulated(mods, p.noise_filter_q, Slot::NoiseQ), crate::SYNTH_MIN_Q, crate::SYNTH_MAX_Q);
         let (g, k) = if freq != p.noise_filter_freq || q != p.noise_filter_q {
             (cutoff_coefficient(freq, b.sample_rate), 1.0 / q)
         } else {

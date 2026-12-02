@@ -35,7 +35,8 @@ impl SongLayout {
 /// The view's loop over the ruler of `page`.
 pub(super) fn draw(canvas: &mut Canvas, view: &SongView, layout: &SongLayout, page: &Page) {
     let Some((first, end)) = view.loop_region else { return };
-    let shown = page.first_measure * STEPS_PER_MEASURE..=(page.first_measure + page.shown_measures) * STEPS_PER_MEASURE;
+    let steps = page.shown_steps();
+    let shown = steps.start..=steps.end;
     let x_of = |step: u32| layout.step_x(step, page.first_measure);
     let (left, right) = (x_of(*shown.start()), x_of(*shown.end()));
     let ruler = Rect::new(left, layout.ruler_top(), right - left, HEADER_HEIGHT * layout.scale - layout.scale.px());

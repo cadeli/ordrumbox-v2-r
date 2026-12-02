@@ -279,8 +279,8 @@ impl Picker {
 
     /// Move the selection by `delta` entries (clamped).
     pub fn step(&mut self, delta: isize) {
-        let last = self.entries.len().saturating_sub(1) as isize;
-        self.selected = (self.selected as isize + delta).clamp(0, last) as usize;
+        let last = self.entries.len().saturating_sub(1);
+        self.selected = self.selected.saturating_add_signed(delta).min(last);
     }
 
     pub fn home_end(&mut self, end: bool) {

@@ -5,6 +5,7 @@
 //! tracks' settings. The bindings are a setting
 //! (`midiControls`); the knobs' places are not saved, nor an undo step.
 
+use super::session_labels::modal_help;
 use ordrumbox_engine::{Control, ControlMap, Knob};
 
 use super::Session;
@@ -81,7 +82,7 @@ impl Draft {
             .collect();
         lines.insert(1, format!("  Knob    {knob:<width$}", width = width + 8));
         lines.push(String::new());
-        lines.push("Up Down: line   Left Right: control   Enter: run   Esc: close".into());
+        lines.push(modal_help(&[("Left Right", "control"), ("Enter", "run")]));
         lines
     }
 

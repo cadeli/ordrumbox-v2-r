@@ -2,6 +2,7 @@
 //! peak and RMS levels, and the note it sounds (autocorrelation over its
 //! loudest frame).
 
+use ordrumbox_core::midi_keys::{octave, pitch_class_name};
 use ordrumbox_core::num::{db_to_gain, gain_to_db, round_to};
 use ordrumbox_dsp::SampleBuffer;
 
@@ -13,8 +14,6 @@ const ENVELOPE_POINTS: usize = 128;
 const PITCH_FRAME: usize = 4096;
 const MIN_FUNDAMENTAL_HZ: f64 = 40.0;
 const MAX_FUNDAMENTAL_HZ: f64 = 2000.0;
-
-const NOTE_NAMES: [&str; 12] = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 
 /// The nearest note of a frequency.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -48,7 +47,7 @@ pub fn hz_to_note(hz: f64) -> Option<NoteInfo> {
     let midi = midi_float.round();
     let cents = ((midi_float - midi) * 100.0).round() as i32;
     let midi = midi as i32;
-    Some(NoteInfo { name: NOTE_NAMES[midi.rem_euclid(12) as usize], octave: midi.div_euclid(12) - 1, cents, midi })
+    Some(NoteInfo { name: pitch_class_name(midi), octave: octave(midi), cents, midi })
 }
 
 /// A sample's analysis.
@@ -83,19 +82,10 @@ fn to_db(value: f64) -> f64 {
     if !value.is_finite() || value <= 0.0 { f64::NEG_INFINITY } else { round_to(gain_to_db(value), 3) }
 }
 
-/// The smallest power of two at least `value`.
-fn next_power_of_two(value: usize) -> usize {
-    let mut power = 1;
-    while power < value {
-        power <<= 1;
-    }
-    power
-}
-
 /// The loudest `target`-sample frame (zero-padded
 /// when the sample is shorter).
 fn analysis_frame(samples: &[f32], target: usize) -> Vec<f32> {
-    let size = next_power_of_two(target.min(samples.len())).max(32);
+    let size = target.min(samples.len()).next_power_of_two().max(32);
     if samples.len() <= size {
         let mut frame = vec![0.0; size];
         frame[..samples.len()].copy_from_slice(samples);

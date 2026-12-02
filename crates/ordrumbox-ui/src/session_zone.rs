@@ -70,7 +70,7 @@ impl Session {
         };
         let last_step = |t: usize| {
             let track = &pattern.tracks[t];
-            StepAt { track: t, beat: pattern.beat_count.max(1) - 1, step: track.steps_per_beat.max(1) - 1 }
+            StepAt { track: t, beat: pattern.beat_count() - 1, step: track.steps_per_beat() - 1 }
         };
         let first = StepAt { track: 0, beat: 0, step: 0 };
         // The zone is the rectangle: the latest end of any track bounds it.

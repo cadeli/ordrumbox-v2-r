@@ -3,12 +3,10 @@
 //! high cut, the master gain, then a soft limit to ±1:
 //! untouched under 0.9, rounded above.
 
-use std::f64::consts::{LN_10, PI};
+use std::f64::consts::PI;
 
 use crate::denormal::FLUSH;
-
-/// Decibels to a natural-log ratio.
-const LOG10_OVER_20: f64 = LN_10 / 20.0;
+use crate::{db_to_gain, gain_to_db};
 /// Level from which the output limit bends toward ±1.
 const LIMIT_KNEE: f64 = 0.9;
 
@@ -51,6 +49,15 @@ audio_params! {
     }
 }
 
+impl MasterSettings {
+    /// Whether the bus skips pre-gain, compressor and filters.
+    #[inline]
+    #[must_use]
+    pub fn is_bypassed(&self) -> bool {
+        crate::is_on(self.bypass)
+    }
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct MasterBus {
     sample_rate: f64,
@@ -90,7 +97,7 @@ impl MasterBus {
         let master = f64::from(s.master);
         let frames = left.iter_mut().zip(right.iter_mut());
         // Bypassed or not, decided once for the block: one loop per case.
-        if s.bypass < 0.5 {
+        if !s.is_bypassed() {
             let chain = Chain::new(&s, self.sample_rate);
             for (l, r) in frames {
                 let (x_l, x_r) = self.chain(&chain, f64::from(*l), f64::from(*r));
@@ -109,12 +116,12 @@ impl MasterBus {
         x_l *= c.pre_gain;
         x_r *= c.pre_gain;
 
-        let peak = if x_l.abs() > x_r.abs() { x_l.abs() } else { x_r.abs() };
-        let peak_db = if peak > 1e-10 { 20.0 * (peak.ln() / LN_10) } else { -100.0 };
+        let peak = x_l.abs().max(x_r.abs());
+        let peak_db = if peak > 1e-10 { gain_to_db(peak) } else { -100.0 };
         let target = -gain_reduction(peak_db, c.threshold, c.ratio, c.knee);
         let coeff = if target < self.env_db { c.att_coeff } else { c.rel_coeff };
         self.env_db = coeff * self.env_db + (1.0 - coeff) * target;
-        let comp = (self.env_db * LOG10_OVER_20).exp();
+        let comp = db_to_gain(self.env_db);
         x_l *= comp * c.makeup;
         x_r *= comp * c.makeup;
 
@@ -176,8 +183,8 @@ impl Chain {
             threshold: f64::from(s.threshold),
             ratio: f64::from(s.ratio).max(1.0),
             knee: f64::from(s.knee).max(0.0),
-            makeup: (f64::from(s.makeup) * LOG10_OVER_20).exp(),
-            pre_gain: (f64::from(s.pre_gain) * LOG10_OVER_20).exp(),
+            makeup: db_to_gain(f64::from(s.makeup)),
+            pre_gain: db_to_gain(f64::from(s.pre_gain)),
             hp_a: hp_rc / (hp_rc + 1.0 / sr),
             lp_a: (1.0 / sr) / (lp_rc + 1.0 / sr),
             att_coeff: (-1.0 / (attack * sr)).exp(),

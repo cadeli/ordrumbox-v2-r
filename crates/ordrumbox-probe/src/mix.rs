@@ -7,7 +7,7 @@ use ordrumbox_core::num::db_to_gain;
 use ordrumbox_dsp::SampleBuffer;
 
 use crate::fft::power_spectrum;
-use crate::measure::{BANDS, amplitude_db, band_levels, median};
+use crate::measure::{self, BANDS, amplitude_db, band_levels, median};
 
 const MOMENTARY_SECONDS: f64 = 0.4;
 const SHORT_TERM_SECONDS: f64 = 3.0;
@@ -189,7 +189,7 @@ fn true_peak(channel: &[f64]) -> f64 {
             raw.iter().map(|h| h / sum).collect()
         })
         .collect();
-    let mut peak = channel.iter().fold(0.0f64, |m, s| m.max(s.abs()));
+    let mut peak = measure::peak(channel);
     for window in channel.windows(taps) {
         for phase in &phases {
             let value: f64 = phase.iter().zip(window).map(|(h, s)| h * s).sum();
@@ -264,7 +264,7 @@ fn find_hits(samples: &[f64], rate: f64) -> Vec<Hit> {
             let levels = band_levels(&power_spectrum(segment, size), bin_hz);
             let band =
                 levels.iter().max_by(|a, b| a.share.total_cmp(&b.share)).map_or(BANDS[0].name, |level| level.name);
-            let peak = segment.iter().fold(0.0f64, |m, s| m.max(s.abs()));
+            let peak = measure::peak(segment);
             Hit { ms: onset as f64 * 1000.0 / rate, peak, band }
         })
         .collect()

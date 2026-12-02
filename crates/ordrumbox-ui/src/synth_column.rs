@@ -89,6 +89,7 @@ fn push_column<'a>(rows: impl Iterator<Item = &'a Vec<Cell>>, (x, top): (i32, i3
 mod tests {
     use super::*;
     use crate::synth_family::Family;
+    use crate::synth_view::field_item;
     use crate::synth_view::{SynthLayout, all_fields, build};
     use ordrumbox_engine::synth_model as model;
 
@@ -109,13 +110,8 @@ mod tests {
             assert_eq!((r.y, r.h), (oscillators.y, oscillators.h), "{group}: in the oscillators' row");
             assert!(r.x > left, "{group}: right of the card before");
             left = r.x + r.w;
-            let controls: Vec<Rect> = model::fields(&d, group)
-                .iter()
-                .map(|path| {
-                    let fi = fields.iter().position(|f| f == path).unwrap_or_else(|| panic!("{path}"));
-                    crate::panel::find(&built.items, Id::SynthField(fi as u16)).unwrap_or_else(|| panic!("{path}")).rect
-                })
-                .collect();
+            let controls: Vec<Rect> =
+                model::fields(&d, group).iter().map(|path| field_item(&built.items, &fields, path).rect).collect();
             assert_eq!(controls.len(), 3, "{group}");
             for pair in controls.windows(2) {
                 assert!(pair[1].y >= pair[0].y + pair[0].h, "{group}: one under the other");
@@ -135,10 +131,7 @@ mod tests {
         let fields = all_fields(&d);
         let card = built.cards.iter().find(|c| c.group == "noise").expect("the noise card").rect;
         assert!(card.w < 250, "narrower than the filter's row, {card:?}");
-        let rect = |path: &str| {
-            let fi = fields.iter().position(|f| f == path).unwrap_or_else(|| panic!("{path}"));
-            crate::panel::find(&built.items, Id::SynthField(fi as u16)).unwrap_or_else(|| panic!("{path}")).rect
-        };
+        let rect = |path: &str| field_item(&built.items, &fields, path).rect;
         let (mix, freq, q) = (rect("noise.mix"), rect("noise.filterFreq"), rect("noise.filterQ"));
         assert_eq!((freq.y, q.y), (mix.y, mix.y), "one line: the level, the frequency, the resonance");
         assert!(mix.x + mix.w < freq.x && freq.x + freq.w < q.x, "in this order");

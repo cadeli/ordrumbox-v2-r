@@ -126,17 +126,6 @@ impl<'a> AutoAssign<'a> {
             .collect()
     }
 
-    /// A catalog id for the track name, else the name.
-    fn resolve_instrument_id(&self, name: &str) -> String {
-        if self.catalog.by_exact_id(name).is_some() {
-            return name.to_owned();
-        }
-        match self.catalog.from_file_name(name) {
-            Some(found) if self.catalog.by_exact_id(&found.id).is_some() => found.id.clone(),
-            _ => name.to_owned(),
-        }
-    }
-
     /// The candidate for a track named `name`; `None`
     /// when there is no candidate or the selected kit does not exist.
     pub fn sample_for(&mut self, name: &str) -> Option<usize> {
@@ -152,7 +141,7 @@ impl<'a> AutoAssign<'a> {
 
     /// The names a track named `name` is matched by: its own, and its catalog id when it differs.
     fn names_for(&self, name: &str) -> (Vec<String>, String) {
-        let match_name = self.resolve_instrument_id(name);
+        let match_name = resolve_instrument_id(self.catalog, name);
         let mut names = vec![normalize(name)];
         if normalize(&match_name) != names[0] {
             names.push(normalize(&match_name));
@@ -252,21 +241,24 @@ impl<'a> AutoAssign<'a> {
     }
 }
 
+/// A catalog id for the track name, else the name.
+fn resolve_instrument_id(catalog: &Catalog, name: &str) -> String {
+    if catalog.by_exact_id(name).is_some() {
+        return name.to_owned();
+    }
+    match catalog.from_file_name(name) {
+        Some(found) if catalog.by_exact_id(&found.id).is_some() => found.id.clone(),
+        _ => name.to_owned(),
+    }
+}
+
 /// The instrument a sample stands in for, when the auto-assignment gave a track
 /// named `track_name` a sample of key `sample_key` for want of its own: a tom
 /// for a conga track is `Some("CONGAS")`; `None` when the key is what the name
 /// asks, or a variant of it (`HI_CONGAS` for a conga track). A sample of no
 /// known instrument (`sample_key` `None`) always stands in.
 pub fn substitute_for(track_name: &str, sample_key: Option<&str>) -> Option<String> {
-    let mut pick = |_: usize| 0;
-    let wanted = AutoAssign {
-        candidates: Vec::new(),
-        kit: "",
-        kit_only: false,
-        catalog: instruments::catalog(),
-        pick: &mut pick,
-    }
-    .resolve_instrument_id(track_name);
+    let wanted = resolve_instrument_id(instruments::catalog(), track_name);
     let Some(key) = sample_key.map(normalize) else { return Some(normalize(&wanted)) };
     // A variant of the instrument is not a stand-in: a high conga plays a conga track.
     let catalog = instruments::catalog();
@@ -392,15 +384,7 @@ fn synth(key: String) -> TrackSound {
 
 /// Whether a track named `name` plays a melodic instrument of the catalog (a lead, a pad, a piano).
 fn is_melodic(name: &str) -> bool {
-    let mut pick = |_: usize| 0;
-    let id = AutoAssign {
-        candidates: Vec::new(),
-        kit: "",
-        kit_only: false,
-        catalog: instruments::catalog(),
-        pick: &mut pick,
-    }
-    .resolve_instrument_id(name);
+    let id = resolve_instrument_id(instruments::catalog(), name);
     instruments::catalog().by_exact_id(&id).is_some_and(|i| i.melodic)
 }
 

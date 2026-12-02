@@ -5,13 +5,15 @@
 
 use std::time::Instant;
 
+use ordrumbox_core::Track;
 use ordrumbox_core::json::Value;
 use ordrumbox_core::steps::absolute_step;
 
 use super::Session;
 use super::session_panel::DOUBLE_CLICK;
 use crate::note_drag::NoteMove;
-use crate::piano_roll::{TOTAL_KEYS, note_row, steps_per_beat};
+use crate::piano_roll::note_row;
+use ordrumbox_core::midi_keys::ROLL_KEY_COUNT;
 
 /// A note being pressed in the piano roll.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -27,7 +29,7 @@ impl Session {
     pub(super) fn roll_note_press(&mut self, t: usize, n: usize, (x, y): (i32, i32), cell: (i32, i32)) {
         let Some(track) = self.track(t) else { return };
         let Some(note) = track.notes.get(n) else { return };
-        let from = (absolute_step(note.beat, note.step, steps_per_beat(track)), note_row(note, track));
+        let from = (absolute_step(note.beat, note.step, track.steps_per_beat()), note_row(note, track));
         self.roll.drag = Some(RollDrag { track: t, note: n, motion: NoteMove::new((x, y), from, cell) });
     }
 
@@ -36,9 +38,9 @@ impl Session {
     /// note is there; whether to redraw.
     pub(super) fn roll_note_move(&mut self, x: i32, y: i32) -> bool {
         let Some(RollDrag { track: t, note: n, mut motion }) = self.roll.drag else { return false };
-        let Some(spb) = self.track(t).map(steps_per_beat) else { return false };
+        let Some(spb) = self.track(t).map(Track::steps_per_beat) else { return false };
         let was_moved = motion.has_moved();
-        let (step, row) = motion.target((x, y), (self.roll_step_count(spb), TOTAL_KEYS));
+        let (step, row) = motion.target((x, y), (self.roll_step_count(spb), ROLL_KEY_COUNT));
         self.roll.drag = Some(RollDrag { track: t, note: n, motion });
         if motion.has_moved() && !was_moved {
             // A drag makes no click: the note is selected as it leaves its cell.

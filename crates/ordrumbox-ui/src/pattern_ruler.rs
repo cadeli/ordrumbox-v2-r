@@ -2,7 +2,7 @@
 //! and steps are, and the loop and the play cursor drawn on it, as the
 //! song's ruler shows the song's.
 
-use crate::canvas::{Canvas, Rgb, text_width};
+use crate::canvas::{Canvas, Rgb, label_every};
 use crate::loop_marks;
 use crate::panel::Rect;
 use crate::scale::Scale;
@@ -99,11 +99,7 @@ impl PatternRuler {
     pub fn draw_beats(&self, canvas: &mut Canvas, beats: Range<i32>, total_beats: i32, playing: (Option<i32>, Rgb)) {
         let (r, s) = (self.rect, self.scale);
         let right = r.x + r.w;
-        let widest = text_width(&total_beats.to_string(), s) + 4 * s;
-        let mut every = 1;
-        while self.beat_px * f64::from(every) < f64::from(widest) && every < total_beats {
-            every *= 2;
-        }
+        let every = label_every(self.beat_px, &total_beats.to_string(), s, total_beats);
         for beat in beats {
             let x = self.x_of(u32::try_from(beat).unwrap_or(0) * TICK);
             canvas.fill_rect(x, r.y, s.px(), r.h - 2 * s, theme::muted());

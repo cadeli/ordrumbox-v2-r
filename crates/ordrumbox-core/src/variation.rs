@@ -223,10 +223,10 @@ pub(crate) fn apply(
         let tick_of = |step: i64| step_to_tick(lp * steps_in_loop + step, spb);
         let target = |step: i64| {
             let (beat, beat_step) = step_to_beat(step, spb);
-            u32::try_from(tick_of(step)).ok().map(|tick| Target {
-                tick,
-                beat: beat as i32,
-                beat_step: beat_step as i32,
+            Some(Target {
+                tick: u32::try_from(tick_of(step)).ok()?,
+                beat: i32::try_from(beat).ok()?,
+                beat_step: i32::try_from(beat_step).ok()?,
             })
         };
         let played = played_steps(flat, track_index, steps_in_loop, pattern_ticks, tick_of);

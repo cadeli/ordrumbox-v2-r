@@ -2,6 +2,7 @@
 //! bus's, the returns'): one key per setting, read over the defaults with
 //! what was not taken as it is reported, and written whole.
 
+use ordrumbox_core::automation::is_on;
 use ordrumbox_core::json::{Object, Value};
 
 /// A section: its key in `settings.json`, the keys of its numbers and of
@@ -77,7 +78,7 @@ impl<T: Copy + Default> Section<T> {
             object.insert(key, Value::from(self.get(settings, key)));
         }
         for &key in self.switches {
-            object.insert(key, Value::Bool(self.get(settings, key) >= 0.5));
+            object.insert(key, Value::Bool(is_on(self.get(settings, key))));
         }
         Value::Object(object)
     }

@@ -7,13 +7,14 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use ordrumbox_core::json::{self, Object, Value};
+use ordrumbox_core::midi_keys::{C3_KEY, parse_key_name};
 use ordrumbox_engine::SynthPresets;
 use ordrumbox_engine::offline::{EXPORT_RATE, RenderSetup};
 use ordrumbox_engine::synth_preset::note_seconds;
 use ordrumbox_engine::{SampleBank, SampleBuffer, kits_from_json, wav};
 use ordrumbox_probe::choke::{HAT_GROUP, left_to_text, render_choke};
 use ordrumbox_probe::fix::{FixSettings, fix};
-use ordrumbox_probe::kit::{parse_note, sample_flags, summarize};
+use ordrumbox_probe::kit::{sample_flags, summarize};
 use ordrumbox_probe::kit_files::read_kits;
 use ordrumbox_probe::measure::{Measures, amplitude_db, measure};
 use ordrumbox_probe::mix::measure_mix;
@@ -63,8 +64,6 @@ const PRESETS_FILE: &str = "assets/data/synth_presets.json";
 const KITS_FOLDER: &str = "assets/kits";
 const KITS_FILE: &str = "assets/data/kits.json";
 const WAV_EXTENSION: &str = "wav";
-/// MIDI note of ratio 1 (`synth_preset::C3_FREQ`).
-const C3_MIDI: i32 = 48;
 const MAX_INDENT: usize = 2;
 
 /// The options after a command's positional arguments.
@@ -98,8 +97,8 @@ fn number_in(key: &str, text: &str, range: std::ops::RangeInclusive<f64>) -> Res
 
 /// Pitch ratio of a note name such as `C3` or `F#2`.
 fn note_ratio(text: &str) -> Result<f64, String> {
-    let midi = parse_note(text).map_err(|e| format!("--note: {e}"))?;
-    Ok(semitone_ratio(f64::from(midi - C3_MIDI)))
+    let midi = parse_key_name(text).map_err(|e| format!("--note: {e}"))?;
+    Ok(semitone_ratio(f64::from(midi) - C3_KEY))
 }
 
 fn parse_options(arguments: &[String]) -> Result<Options, String> {

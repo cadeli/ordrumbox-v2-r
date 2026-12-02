@@ -7,7 +7,8 @@ use super::session_selection::{Clipboard, NoteFocus};
 use super::session_types::Move;
 use super::{Session, Switch};
 use crate::view::{Cursor, Spot};
-use ordrumbox_core::track::MAX_TRACKS;
+use ordrumbox_core::steps::MAX_BEATS;
+use ordrumbox_core::track::{DEFAULT_STEPS_PER_BEAT, MAX_TRACKS};
 use ordrumbox_core::{Note, Track};
 use ordrumbox_engine::kit::Kit;
 use ordrumbox_logic::Nudge;
@@ -104,12 +105,12 @@ impl Session {
         if tracks == 0 {
             return;
         }
-        let beats = pattern.beat_count.max(1);
+        let beats = pattern.beat_count();
         let Some(mut c) = self.selection.cursor else {
             self.selection.cursor = Some(Cursor { track: 0, beat: 0, step: 0 });
             return;
         };
-        let spb = pattern.tracks[c.track.min(tracks - 1)].steps_per_beat.max(1);
+        let spb = pattern.tracks[c.track.min(tracks - 1)].steps_per_beat();
         match direction {
             Move::Right => {
                 c.step += 1;
@@ -128,7 +129,7 @@ impl Session {
             Move::Up => c.track = c.track.saturating_sub(1),
             Move::Down => c.track = (c.track + 1).min(tracks - 1),
         }
-        let spb = pattern.tracks[c.track].steps_per_beat.max(1);
+        let spb = pattern.tracks[c.track].steps_per_beat();
         c.step = c.step.min(spb - 1);
         self.selection.cursor = Some(c);
         self.selection.zone_anchor = None;
@@ -276,10 +277,10 @@ impl Session {
 
     pub(super) fn clamp_cursor_to_grid(&mut self) {
         let Some(pattern) = self.editor.library().patterns.get(self.pattern_index) else { return };
-        let beats = pattern.beat_count.max(1);
+        let beats = pattern.beat_count();
         if let Some(c) = &mut self.selection.cursor {
             c.beat = c.beat.min(beats - 1);
-            let spb = pattern.tracks.get(c.track).map_or(1, |t| t.steps_per_beat.max(1));
+            let spb = pattern.tracks.get(c.track).map_or(1, |t| t.steps_per_beat());
             c.step = c.step.min(spb - 1);
         }
         self.clamp_selection();
@@ -315,7 +316,7 @@ impl Session {
             self.message = format!("a pattern holds at most {MAX_TRACKS} tracks");
             return;
         }
-        if let Some(t) = self.editor.add_track(self.pattern_index, name, 4) {
+        if let Some(t) = self.editor.add_track(self.pattern_index, name, DEFAULT_STEPS_PER_BEAT) {
             self.selection.put_cursor(Cursor { track: t, beat: 0, step: 0 });
             self.edited();
         }
@@ -361,7 +362,7 @@ impl Session {
         self.pattern_index = self.editor.batch(&format!("Add pattern \"{}\"", name), |editor| {
             let p = editor.add_pattern(Some(&name));
             for track in &names {
-                editor.add_track(p, track, 4);
+                editor.add_track(p, track, DEFAULT_STEPS_PER_BEAT);
             }
             p
         });
@@ -392,12 +393,12 @@ impl Session {
         let Some(source) = self.track(t).cloned() else { return };
         let name = source.name.clone();
         if track || self.selection.cursor.is_none() {
-            self.message = format!("copied track \"{name}\" ({} notes)", source.notes.len());
+            self.message = format!("copied track \"{name}\" ({})", notes_label(source.notes.len()));
             self.selection.clipboard = Some(Clipboard::Track(Box::new(source)));
         } else if let Some(c) = self.selection.cursor {
             let notes: Vec<Note> =
                 source.notes.iter().filter(|n| n.beat == c.beat && n.step == c.step).cloned().collect();
-            self.message = format!("copied {} note(s) — {name} @ {}.{}", notes.len(), c.beat + 1, c.step + 1);
+            self.message = format!("copied {} - {name} @ {}", notes_label(notes.len()), beat_label(c.beat, c.step));
             self.selection.clipboard = Some(Clipboard::Step(notes));
         }
     }
@@ -439,9 +440,9 @@ impl Session {
 }
 
 impl Session {
-    /// The pattern `beats` long (1–64).
+    /// The pattern `beats` long (1 to [`MAX_BEATS`]).
     pub(super) fn set_length(&mut self, beats: i32) {
-        let beats = beats.clamp(1, ordrumbox_core::steps::MAX_BEATS);
+        let beats = beats.clamp(1, MAX_BEATS);
         if self.editor.set_pattern_beat_count(self.pattern_index, f64::from(beats)) {
             self.edited();
             self.clamp_cursor_to_grid();

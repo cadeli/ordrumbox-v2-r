@@ -44,10 +44,10 @@ pub struct Quantize {
 pub fn quantize(pattern: &mut Pattern, scope: Scope, how: Quantize) -> usize {
     let strength = how.strength.clamp(0.0, 1.0);
     let lines = how.lines_per_beat.max(1);
-    let beat_count = pattern.beat_count.max(1);
+    let beat_count = pattern.beat_count();
     let mut moved = 0;
     for (t, track) in pattern.tracks.iter_mut().enumerate() {
-        let spb = track.steps_per_beat.max(1);
+        let spb = track.steps_per_beat();
         let (spb_f, total) = (f64::from(spb), i64::from(beat_count) * i64::from(spb));
         // A line is at least a quarter of a step: closer, a shift cannot tell them apart.
         let grid = (spb_f / f64::from(lines)).max(0.25);
@@ -64,7 +64,7 @@ pub fn quantize(pattern: &mut Pattern, scope: Scope, how: Quantize) -> usize {
                 note.beat = beat;
                 note.step = step;
                 note.shift_steps = shift;
-                note.step_percent = Some((f64::from(step) * 100.0 / spb_f).round());
+                note.step_percent = Some(ordrumbox_core::steps::step_percent(step, spb));
                 moved += 1;
             }
         }

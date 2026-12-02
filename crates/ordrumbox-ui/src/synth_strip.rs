@@ -57,7 +57,7 @@ pub(crate) fn push_strip(
     let cells = CELLS.iter().filter_map(|(key, label, _)| {
         let path = format!("{group}.{key}");
         let fi = fields.iter().position(|f| *f == path)?;
-        let id = Id::SynthField(fi as u16);
+        let id = Id::synth_field(fi);
         let kind = match *key {
             "wave" => wave_spin(draft, &path),
             "octave" => {
@@ -74,7 +74,7 @@ pub(crate) fn push_strip(
     let borrowed = model::borrowed_fields(group).filter_map(|path| {
         let fi = fields.iter().position(|f| f == path)?;
         let label = model::field_label(path).to_owned();
-        Some(Cell { id: Id::SynthField(fi as u16), kind: knob_kind(draft, path, lfo), label, place: Place::Beside })
+        Some(Cell { id: Id::synth_field(fi), kind: knob_kind(draft, path, lfo), label, place: Place::Beside })
     });
     push_row(items, cells.chain(borrowed), (x + TITLE_W * s, top), QUIET_H, s)
 }

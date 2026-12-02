@@ -17,8 +17,8 @@ use ordrumbox_core::pattern_engine::{Hit, expand_hits};
 use ordrumbox_core::steps::TICK;
 use ordrumbox_core::{Pattern, Rng, Scales, Track, lfo};
 
-use super::import::C3_MIDI_NOTE;
 use super::smf::encode_vlq;
+use ordrumbox_core::midi_keys::C3_KEY;
 
 /// Ticks per quarter note.
 pub const PPQN: u32 = 96;
@@ -98,7 +98,7 @@ fn assign(names: &[&str], roots: &[(String, f64)]) -> Vec<(String, Target)> {
                     melodic_count += 1;
                     melodic_channel(melodic_count - 1)
                 };
-                let mut note = mapping.key.map_or(C3_MIDI_NOTE, |k| k as f64);
+                let mut note = mapping.key.map_or(C3_KEY, |k| k as f64);
                 if !instrument.drum
                     && let Some(root) = root_note(roots, name)
                 {
@@ -183,7 +183,7 @@ fn note_event(hit: &Hit, track: &Track, target: &Target, tick: u32, midi_tick: f
     if velocity.is_nan() || velocity < 1.0 {
         return None;
     }
-    let step_ticks = f64::from(PPQN) / f64::from(track.steps_per_beat.max(1));
+    let step_ticks = f64::from(PPQN) / f64::from(track.steps_per_beat());
     Some(NoteEvent {
         tick: midi_tick,
         length_ticks: hit.length_steps * step_ticks,

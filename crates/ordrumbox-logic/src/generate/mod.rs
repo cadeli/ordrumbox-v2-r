@@ -87,7 +87,7 @@ pub(crate) fn pick<'a, T>(rnd: &mut dyn FnMut() -> f64, items: &'a [T]) -> Optio
 /// `NoteCommands.addNote` then the generator's velocity: a default note at
 /// `beat`/`beat_step` with its `stepPercent` on the track's current grid.
 pub(crate) fn add_note(track: &mut Track, beat: i32, beat_step: i32, pitch: f64, velocity: f64) -> &mut Note {
-    let step_percent = (f64::from(beat_step) * 100.0 / f64::from(track.steps_per_beat)).round();
+    let step_percent = ordrumbox_core::steps::step_percent(beat_step, track.steps_per_beat);
     track.notes.push(Note {
         velocity,
         beat,

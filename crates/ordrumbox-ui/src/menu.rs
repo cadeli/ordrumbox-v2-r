@@ -301,7 +301,7 @@ impl Open {
 
     /// The menu `delta` to the right (wrapping).
     pub fn switch(self, menus: &[Menu], delta: isize) -> Self {
-        let menu = (self.menu as isize + delta).rem_euclid(menus.len() as isize) as usize;
+        let menu = ordrumbox_core::num::step_index(self.menu, delta, menus.len());
         Self::new(menus, menu, true)
     }
 

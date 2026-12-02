@@ -7,9 +7,9 @@
 //! app, and use the lookups and the views of this module.
 
 use ordrumbox_core::json::{Object, Value};
-use ordrumbox_core::song::clamp_bpm;
-use ordrumbox_core::track::MAX_TRACKS;
-use ordrumbox_core::{Library, Note, Rng, ScaleList, Scales, SetField, Styles};
+use ordrumbox_core::song::{MAX_BPM, MIN_BPM, clamp_bpm};
+use ordrumbox_core::track::{DEFAULT_STEPS_PER_BEAT, MAX_TRACKS};
+use ordrumbox_core::{Library, Note, Rng, ScaleList, Scales, SetField, Styles, Track};
 
 use crate::compose;
 use ordrumbox_core::steps::MAX_BEATS;
@@ -18,9 +18,6 @@ use crate::editor::Editor;
 
 /// Track settings a tool does not set (`mcp.rs` does not offer them).
 const NOT_EDITED: [&str; 1] = ["name"];
-
-/// Steps a beat of a track added by a tool (as the grid's).
-const DEFAULT_STEPS_PER_BEAT: i32 = 4;
 
 /// What the library tools work on: the editor, and what the generators read.
 #[derive(Debug)]
@@ -191,11 +188,11 @@ impl Tools<'_> {
             let track = text(item, "trackName").map_err(|e| format!("{at}.{e}"))?.trim().to_uppercase();
             let step = optional_whole(item, "step").map_err(|e| format!("{at}.{e}"))?;
             let step = step.ok_or_else(|| format!("{at}.step is required"))?;
-            let existing = pattern.tracks.iter().find(|t| same_name(&t.name, &track));
+            let existing = track_index(pattern, &track).map(|t| &pattern.tracks[t]);
             if existing.is_none() && !new_tracks.contains(&track) {
                 new_tracks.push(track.clone());
             }
-            let steps_per_beat = existing.map_or(DEFAULT_STEPS_PER_BEAT, |t| t.steps_per_beat).max(1);
+            let steps_per_beat = existing.map_or(DEFAULT_STEPS_PER_BEAT, Track::steps_per_beat);
             if beat_and_step(step, steps_per_beat).is_none_or(|(beat, _)| beat >= MAX_BEATS) {
                 return Err(format!(
                     "{at}.step: {step} is past the {MAX_BEATS} beats of a pattern ({steps_per_beat} steps a beat)"
@@ -210,7 +207,7 @@ impl Tools<'_> {
         let (mut created, mut updated) = (0, 0);
         self.editor.batch(&desc, |editor| {
             for (track, step, fields) in &planned {
-                let t = match editor.library().patterns[p].tracks.iter().position(|t| same_name(&t.name, track)) {
+                let t = match track_index(&editor.library().patterns[p], track) {
                     Some(t) => t,
                     None => editor.add_track(p, track, DEFAULT_STEPS_PER_BEAT).ok_or("no room for a track")?,
                 };
@@ -385,7 +382,7 @@ impl Tools<'_> {
         if bpm != asked
             && let Some(object) = answer.as_object_mut()
         {
-            object.insert("note", Value::from(format!("{asked} asked, {bpm} used (whole, 20 to 300)")));
+            object.insert("note", Value::from(format!("{asked} asked, {bpm} used (whole, {MIN_BPM} to {MAX_BPM})")));
         }
         Ok(answer)
     }
@@ -393,7 +390,7 @@ impl Tools<'_> {
     fn set_beat_count(&mut self, args: &Value) -> Result<Value, String> {
         let p = self.pattern_arg(args)?;
         let beats = optional_whole(args, "beatCount")?.ok_or("beatCount is required")?;
-        if !(1..=MAX_BEATS as u32).contains(&beats) {
+        if !u32::try_from(MAX_BEATS).is_ok_and(|max| (1..=max).contains(&beats)) {
             return Err(format!("beatCount: {beats} is outside 1 to {MAX_BEATS}"));
         }
         self.editor.set_pattern_beat_count(p, f64::from(beats));

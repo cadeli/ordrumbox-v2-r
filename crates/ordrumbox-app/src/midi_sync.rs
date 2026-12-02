@@ -8,15 +8,13 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard, OnceLock, TryLockError};
 use std::time::Instant;
 
+use ordrumbox_core::song::DEFAULT_BPM;
 use ordrumbox_engine::{ClockFollower, ClockMessage, HostTransport};
 
 /// The transport follows the clock of the input.
 static FOLLOW: AtomicBool = AtomicBool::new(false);
 static FOLLOWER: Mutex<ClockFollower> = Mutex::new(ClockFollower::new());
 static EPOCH: OnceLock<Instant> = OnceLock::new();
-
-/// The tempo until two pulses have given one.
-const FALLBACK_BPM: f64 = 120.0;
 
 /// Seconds on the clock both threads time the pulses by (started on its first call).
 pub fn seconds() -> f64 {
@@ -64,5 +62,8 @@ pub fn transport(ahead: f64) -> Option<HostTransport> {
         Err(TryLockError::WouldBlock) => return None,
         Err(TryLockError::Poisoned(poisoned)) => poisoned.into_inner(),
     };
-    Some(follower.transport(seconds() + ahead, FALLBACK_BPM))
+    Some(
+        // The tempo until two pulses have given one.
+        follower.transport(seconds() + ahead, DEFAULT_BPM),
+    )
 }

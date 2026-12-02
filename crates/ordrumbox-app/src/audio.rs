@@ -7,6 +7,7 @@ use std::sync::{Arc, Mutex};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{FromSample, SampleFormat, SizedSample, StreamConfig};
 use ordrumbox_core::Scales;
+use ordrumbox_core::song::DEFAULT_BPM;
 use ordrumbox_engine::{AudioSide, Controller, HostTransport, SampleBank, SynthPresets};
 use ordrumbox_ui::{AudioOutput, StartedOutput};
 
@@ -103,7 +104,7 @@ where
     let channels = usize::from(config.channels);
     let rate = config.sample_rate;
     // The transport the last block followed, kept when the MIDI thread holds the clock.
-    let mut followed = HostTransport { playing: false, bpm: 120.0, beat: 0.0 };
+    let mut followed = HostTransport { playing: false, bpm: DEFAULT_BPM, beat: 0.0 };
     // Allocated here, before the stream starts: the callback never allocates.
     let mut left = vec![0.0f32; SCRATCH_FRAMES];
     let mut right = vec![0.0f32; SCRATCH_FRAMES];

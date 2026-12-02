@@ -115,9 +115,14 @@ impl Ui {
         (width, height, self.session.wanted_scale())
     }
 
+    /// The pointer in the window's pixels.
+    fn window_pointer(&self) -> (i32, i32) {
+        window_pixels(self.pointer.0, self.pointer.1)
+    }
+
     /// The pointer in the UI's pixels.
     fn at(&self) -> (i32, i32) {
-        self.scroll.to_content((self.pointer.0 as i32, self.pointer.1 as i32))
+        self.scroll.to_content(self.window_pointer())
     }
 
     pub fn set_modifiers(&mut self, modifiers: Modifiers) {
@@ -179,7 +184,7 @@ impl Ui {
     fn pressed(&mut self, button: Button) -> bool {
         // Alt+click or Alt+drag: releasing Alt then leaves the menus closed.
         self.alt_alone = false;
-        let window = (self.pointer.0 as i32, self.pointer.1 as i32);
+        let window = self.window_pointer();
         if button == Button::Left && self.scroll.press(&self.viewport(self.window), window) {
             return true;
         }
@@ -300,7 +305,7 @@ impl Ui {
     pub fn pointer_moved(&mut self, x: f64, y: f64) -> bool {
         self.pointer = (x, y);
         if self.scroll.dragging() {
-            return self.scroll.drag_to(&self.viewport(self.window), (x as i32, y as i32));
+            return self.scroll.drag_to(&self.viewport(self.window), window_pixels(x, y));
         }
         let hovered_menu = self.hover();
         let size = self.size();
@@ -318,7 +323,7 @@ impl Ui {
     /// window's scrollbars first, then the views under them.
     #[must_use]
     pub fn pointer_shape(&self) -> PointerShape {
-        let window = (self.pointer.0 as i32, self.pointer.1 as i32);
+        let window = self.window_pointer();
         if let Some(shape) = self.scroll.pointer_shape(&self.viewport(self.window), window) {
             return shape;
         }
@@ -404,6 +409,12 @@ mod key_input;
 mod keys;
 #[path = "ui/piano.rs"]
 mod piano;
+
+/// A point the window gives in fractional pixels, in whole ones: the pixel
+/// it falls in (saturating far outside the window).
+fn window_pixels(x: f64, y: f64) -> (i32, i32) {
+    (x as i32, y as i32)
+}
 
 #[cfg(test)]
 #[path = "ui/tests.rs"]

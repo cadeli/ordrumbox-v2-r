@@ -12,6 +12,7 @@ use super::{
 use crate::denormal::flush;
 use crate::slope::{self, FilterMode};
 use crate::svf::SvfCoeffs;
+use crate::{db_to_gain, gain_to_db, is_on};
 
 /// The filter's stages: one, or two in series for 24 dB/oct.
 #[derive(Debug, Clone, Copy)]
@@ -34,7 +35,7 @@ impl FilterBlock {
         } else {
             (SvfCoeffs::new(g, 1.0 / q), None, 1.0)
         };
-        Self { on: s.filter_on > 0.5, mode, stage_1, stage_2, gain_2 }
+        Self { on: is_on(s.filter_on), mode, stage_1, stage_2, gain_2 }
     }
 }
 
@@ -87,7 +88,7 @@ pub(super) struct ClipBlock {
 
 impl ClipBlock {
     pub fn new(s: &StripSettings) -> Option<Self> {
-        (s.clip > 0.0).then(|| Self { gain: 10_f64.powf(f64::from(s.clip) * CLIP_DRIVE_DB / 20.0) / CLIP_CEILING })
+        (s.clip > 0.0).then(|| Self { gain: db_to_gain(f64::from(s.clip) * CLIP_DRIVE_DB) / CLIP_CEILING })
     }
 }
 
@@ -97,8 +98,8 @@ pub(super) struct ReverbBlock {
     pub predelay_frames: f64,
     pub dispersion: f64,
     pub room: f64,
-    pub damp1: f64,
-    pub damp2: f64,
+    pub damping: f64,
+    pub undamped: f64,
     pub width1: f64,
     pub width2: f64,
     pub mix: f64,
@@ -110,17 +111,17 @@ pub(super) struct ReverbBlock {
 impl ReverbBlock {
     pub fn new(s: &StripSettings, sample_rate: f64) -> Option<Self> {
         let mix = f64::from(s.reverb_mix);
-        if s.reverb_on <= 0.5 || mix <= 0.001 {
+        if !is_on(s.reverb_on) || mix <= 0.001 {
             return None;
         }
-        let damp1 = f64::from(s.reverb_damping) * 0.4;
+        let damping = f64::from(s.reverb_damping) * 0.4;
         let width = f64::from(s.reverb_width);
         Some(Self {
             predelay_frames: f64::from(s.reverb_predelay) * sample_rate,
             dispersion: f64::from(s.reverb_dispersion),
             room: f64::from(s.reverb_room) * 0.28 + 0.7,
-            damp1,
-            damp2: 1.0 - damp1,
+            damping,
+            undamped: 1.0 - damping,
             width1: width * 0.5 + 0.5,
             width2: (1.0 - width) * 0.5,
             mix,
@@ -152,8 +153,8 @@ impl DelayBlock {
     pub fn new(s: &StripSettings, sample_rate: f64) -> Self {
         let mix = f64::from(s.delay_mix);
         Self {
-            on: s.delay_on > 0.5 && mix > 0.001,
-            mono_in: s.delay_mono_in > 0.5,
+            on: is_on(s.delay_on) && mix > 0.001,
+            mono_in: is_on(s.delay_mono_in),
             ping_pong: f64::from(s.delay_mode) > 1.5,
             sample_rate,
             mix,
@@ -193,8 +194,6 @@ const COMP_FLOOR_DB: f64 = -120.0;
 const DUCK_ATTACK_SECONDS: f64 = 0.002;
 /// Level of the key, linear, at which the ducking is at its full amount.
 const DUCK_FULL_LEVEL: f64 = 0.5;
-/// dB per neper: `20 / ln 10`.
-const DB_PER_NEPER: f64 = 8.685_889_638_065_037;
 
 /// The compressor's settings for one block: a feed-forward, stereo-linked
 /// peak compressor with a soft knee, an automatic make-up gain and a dry/wet
@@ -227,7 +226,7 @@ impl Compressor {
             slope,
             attack: coefficient(s.comp_attack_seconds),
             release: coefficient(s.comp_release_seconds),
-            makeup: (makeup_db / DB_PER_NEPER).exp(),
+            makeup: db_to_gain(makeup_db),
             mix,
         })
     }
@@ -250,13 +249,13 @@ impl Compressor {
     /// what the level `peak` asks for: the frame's own, or a sidechain key's.
     #[inline]
     pub(super) fn process(&self, reduction_db: &mut f64, peak: f64, l: f64, r: f64) -> (f64, f64) {
-        let level_db = if peak > 0.0 { (peak.ln() * DB_PER_NEPER).max(COMP_FLOOR_DB) } else { COMP_FLOOR_DB };
+        let level_db = if peak > 0.0 { gain_to_db(peak).max(COMP_FLOOR_DB) } else { COMP_FLOOR_DB };
         let target = self.target_db(level_db);
         // Deeper reduction is the attack, less is the release.
         let speed = if target < *reduction_db { self.attack } else { self.release };
         *reduction_db += speed * (target - *reduction_db);
         flush(reduction_db);
-        let gain = (*reduction_db / DB_PER_NEPER).exp() * self.makeup;
+        let gain = db_to_gain(*reduction_db) * self.makeup;
         let wet = self.mix * gain + (1.0 - self.mix);
         (l * wet, r * wet)
     }

@@ -27,7 +27,7 @@ pub fn vary_line(track: &mut Track, style: &Style, macros: Macros, partner: Opti
     if moves == 0 || steps.is_empty() {
         return false;
     }
-    let (spb, total, n) = (track.steps_per_beat.max(1) as usize, track_steps(track), steps.len());
+    let (spb, total, n) = (track.steps_per_beat() as usize, track_steps(track), steps.len());
     let (weights, _) = super::line_weights(&steps, total, spb, settings.coupling, partner);
     let mut moved = false;
     for _ in 0..moves {
@@ -51,10 +51,11 @@ pub fn vary_line(track: &mut Track, style: &Style, macros: Macros, partner: Opti
             })
             .collect();
         let Some(to) = sample::pick(&choices, rng) else { continue };
+        let grid = track.steps_per_beat();
         let note = &mut track.notes[i];
         note.beat = (to / spb) as i32;
         note.step = (to % spb) as i32;
-        note.step_percent = Some((note.step as f64 * 100.0 / spb as f64).round());
+        note.step_percent = Some(ordrumbox_core::steps::step_percent(note.step, grid));
         note.velocity = velocity(&steps[to % n], &part, rng);
         moved = true;
     }
@@ -73,7 +74,7 @@ pub fn fill(track: &mut Track, style: &Style, macros: Macros, rng: &mut Rng) -> 
     let probe = Settings::of(track, &part, usize::MAX, macros);
     let steps = steps(style, &part, probe, track.steps_per_beat);
     let settings = Settings::of(track, &part, steps.len(), macros);
-    let (spb, total, n) = (track.steps_per_beat.max(1) as usize, track_steps(track), steps.len());
+    let (spb, total, n) = (track.steps_per_beat() as usize, track_steps(track), steps.len());
     let len = ((style.fill.beats * spb as f64).round() as usize).min(total);
     let start = total - len;
     let taken: Vec<usize> = track.notes.iter().map(|n| onset(track, n.beat, n.step)).collect();

@@ -113,7 +113,7 @@ fn render(
 /// Frames a pattern played `loops` times lasts.
 fn pattern_length(library: &Library, index: usize, loops: u32, rate: u32) -> Option<usize> {
     let pattern = library.patterns.get(index)?;
-    let ticks = f64::from(pattern.beat_count.max(1)) * f64::from(TICK) * f64::from(loops.max(1));
+    let ticks = f64::from(pattern.beat_count()) * f64::from(TICK) * f64::from(loops.max(1));
     Some(frames(ticks, clamp_bpm(library.bpm), rate, false))
 }
 

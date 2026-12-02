@@ -43,6 +43,7 @@
 - WAV and stem exports keep the mixer's echo and reverb after a kit change.
 - An edit made right as playback starts is heard from the first measure.
 - Normalize kit brings the samples to −3 dB, the level of the other kits, not 0 dB.
+- A track of more than 8 steps per beat (from a file) is drawn on its own grid, as it plays.
 
 ## 0.1.3
 

@@ -22,6 +22,18 @@ const LOOP_CROSSFADE_SECONDS: f64 = 0.01;
 /// Shortest decay a sample may have.
 const MIN_DECAY_SECONDS: f32 = 0.02;
 
+/// The level of a voice, 0 to 1 of its peak, `elapsed` into its note: a
+/// linear `attack`, the peak held for `hold`, then a fall to −60 dB over
+/// `decay` (all in one unit). The curve the voice plays, for a picture of it.
+#[must_use]
+pub fn envelope_level(elapsed: f64, attack: f64, hold: f64, decay: f64) -> f64 {
+    if elapsed < attack {
+        return elapsed / attack;
+    }
+    let into_decay = elapsed - attack - hold;
+    if into_decay <= 0.0 { 1.0 } else { f64::from(MIN_GAIN).powf(into_decay / decay.max(f64::EPSILON)) }
+}
+
 /// How a sample is read and shaped, besides its pitch and decay. The default
 /// plays the whole sample forward, once, with the 5 ms attack.
 #[derive(Debug, Clone, Copy, PartialEq)]

@@ -5,6 +5,7 @@ use super::Tools;
 use super::answers::*;
 use super::arguments::*;
 use ordrumbox_core::json::Value;
+use ordrumbox_core::song::{MAX_BPM, MIN_BPM};
 
 impl Tools<'_> {
     pub(super) fn list_songs(&self) -> Value {
@@ -48,12 +49,18 @@ impl Tools<'_> {
         Ok(self.song_json_with_bpm(s, bpm))
     }
 
+    /// The id of the pattern named `name`, if one is given.
+    fn optional_pattern_id(&self, name: Option<&str>) -> Result<Option<String>, String> {
+        let p = name.map(|name| self.pattern(name)).transpose()?;
+        Ok(p.map(|p| self.library().patterns[p].id.clone()))
+    }
+
     /// [`song_json`], with a note when the tempo used is not `asked`.
     pub(super) fn song_json_with_bpm(&self, s: usize, asked: Option<f64>) -> Value {
         let mut answer = song_json(self.library(), s);
         let used = self.library().songs[s].bpm;
         if let (Some(asked), Some(object)) = (asked.filter(|&b| b != used), answer.as_object_mut()) {
-            object.insert("note", Value::from(format!("bpm {asked} asked, {used} used (20 to 300)")));
+            object.insert("note", Value::from(format!("bpm {asked} asked, {used} used ({MIN_BPM} to {MAX_BPM})")));
         }
         answer
     }
@@ -62,7 +69,7 @@ impl Tools<'_> {
         let s = find_song(self.editor, args)?;
         let (id, start, length) = self.clip(args, "arguments")?;
         let clip = self.editor.add_pattern_at_measure(&id, start, length, Some(s))?;
-        Ok(object([("clip", clip_json(&clip)), ("song", song_json(self.library(), s))]))
+        Ok(object([("clip", clip_json(self.library(), &clip)), ("song", song_json(self.library(), s))]))
     }
 
     pub(super) fn remove_clips(&mut self, args: &Value) -> Result<Value, String> {
@@ -72,8 +79,7 @@ impl Tools<'_> {
         if start.is_none() && pattern.is_none() {
             return Err("Give startMeasure, patternName, or both".into());
         }
-        let id = pattern.map(|name| self.pattern(name)).transpose()?;
-        let id = id.map(|p| self.library().patterns[p].id.clone());
+        let id = self.optional_pattern_id(pattern)?;
         let removed = self.editor.batch("Remove clips", |editor| {
             let at = editor.library().songs[s].clips.iter().filter(|c| Some(c.start_measure) == start).count();
             let mut removed = 0;
@@ -120,8 +126,7 @@ impl Tools<'_> {
         let start = optional_whole(args, "startMeasure")?.ok_or("startMeasure is required")?;
         let to = optional_whole(args, "toMeasure")?.ok_or("toMeasure is required")?;
         let pattern = optional_text(args, "patternName")?.filter(|n| !n.trim().is_empty());
-        let id = pattern.map(|name| self.pattern(name)).transpose()?;
-        let id = id.map(|p| self.library().patterns[p].id.clone());
+        let id = self.optional_pattern_id(pattern)?;
         let clips = &self.library().songs[s].clips;
         let found: Vec<usize> = (0..clips.len())
             .filter(|&i| clips[i].start_measure == start && id.as_ref().is_none_or(|id| clips[i].pattern_id == *id))
@@ -139,6 +144,6 @@ impl Tools<'_> {
         let s = find_song(self.editor, args)?;
         let start = optional_whole(args, "startMeasure")?.ok_or("startMeasure is required")?;
         let clip = self.editor.repeat_pattern_at_measure(start, Some(s))?;
-        Ok(object([("clip", clip_json(&clip)), ("song", song_json(self.library(), s))]))
+        Ok(object([("clip", clip_json(self.library(), &clip)), ("song", song_json(self.library(), s))]))
     }
 }

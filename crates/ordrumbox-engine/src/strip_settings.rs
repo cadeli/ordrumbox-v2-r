@@ -11,8 +11,8 @@
 use ordrumbox_core::json::Object;
 use ordrumbox_core::lfo;
 use ordrumbox_core::{AutomationTarget, DelayType, FilterType, Note, Track};
-use ordrumbox_dsp::StripSettings;
 use ordrumbox_dsp::slope::FilterMode;
+use ordrumbox_dsp::{StripSettings, is_on};
 
 /// A reverb type's settings: room, damp and width (`REVERB_PRESETS`), then
 /// pre-delay (seconds), dispersion and gate (seconds).
@@ -52,8 +52,6 @@ const SATURATION_DRIVE_RANGE: f64 = 6.0;
 /// The output level taken off at full amount, to make up for the drive.
 const SATURATION_OUTPUT_DROP: f64 = 0.15;
 
-/// Longest delay the strip holds, seconds (its `delay_time_*` range).
-const MAX_DELAY_SECONDS: f64 = 2.0;
 /// Wow depth (seconds) and feedback tone of the `tape` delay.
 const TAPE_WOW_SECONDS: f32 = 0.0015;
 const TAPE_TONE: f32 = 0.3;
@@ -61,8 +59,10 @@ const TAPE_TONE: f32 = 0.3;
 /// The beats a delay of `beats` plays at `bpm`: halved until it fits the
 /// delay line (the editor shows the value used).
 pub fn delay_beats_used(beats: f64, bpm: f64) -> f64 {
+    // The longest delay the strip holds, seconds: its `delay_time_*` range.
+    let max_seconds = f64::from(StripSettings::MAX.delay_time_l);
     let mut used = beats;
-    while used > 0.0 && 60.0 / bpm * used > MAX_DELAY_SECONDS {
+    while used > 0.0 && 60.0 / bpm * used > max_seconds {
         used /= 2.0;
     }
     used
@@ -121,15 +121,16 @@ pub fn strip_settings(track: &Track, bpm: f64) -> StripSettings {
     }
 
     // Compressor: its mix is its amount, 0 skips it.
+    let defaults = Track::default();
     s.comp_mix = finite_or(track.comp_mix, 0.0).clamp(0.0, 1.0) as f32;
-    s.comp_threshold_db = finite_or(track.comp_threshold_db, -18.0) as f32;
-    s.comp_ratio = finite_or(track.comp_ratio, 4.0) as f32;
-    s.comp_attack_seconds = (finite_or(track.comp_attack_ms, 10.0) / 1000.0) as f32;
-    s.comp_release_seconds = (finite_or(track.comp_release_ms, 100.0) / 1000.0) as f32;
+    s.comp_threshold_db = finite_or(track.comp_threshold_db, defaults.comp_threshold_db) as f32;
+    s.comp_ratio = finite_or(track.comp_ratio, defaults.comp_ratio) as f32;
+    s.comp_attack_seconds = (finite_or(track.comp_attack_ms, defaults.comp_attack_ms) / 1000.0) as f32;
+    s.comp_release_seconds = (finite_or(track.comp_release_ms, defaults.comp_release_ms) / 1000.0) as f32;
 
     // Sidechain ducking (the engine gives the strip its key).
     s.duck_amount = finite_or(track.duck_amount, 0.0).clamp(0.0, 1.0) as f32;
-    s.duck_release_seconds = (finite_or(track.duck_release_ms, 150.0) / 1000.0) as f32;
+    s.duck_release_seconds = (finite_or(track.duck_release_ms, defaults.duck_release_ms) / 1000.0) as f32;
 
     // Saturation.
     let amount = if track.saturation_on { finite_or(track.saturation_mix, 0.0).clamp(0.0, 1.0) } else { 0.0 };
@@ -203,13 +204,14 @@ pub fn strip_settings(track: &Track, bpm: f64) -> StripSettings {
 
 /// The delay time, `amount`, feedback and `mode` of `track`'s delay at `bpm`.
 fn set_delay(s: &mut StripSettings, track: &Track, bpm: f64, amount: f64, mode: f32) {
-    let beats = if track.delay_beats.is_finite() { track.delay_beats } else { 1.0 };
+    let defaults = Track::default();
+    let beats = finite_or(track.delay_beats, defaults.delay_beats);
     let seconds = (60.0 / bpm * delay_beats_used(beats, bpm)) as f32;
     s.delay_time_l = seconds;
     s.delay_time_r = seconds;
     s.delay_mode = mode;
     s.delay_mix = amount as f32;
-    s.delay_feedback = finite_or(track.delay_feedback, 0.4).clamp(0.0, 0.95) as f32;
+    s.delay_feedback = finite_or(track.delay_feedback, defaults.delay_feedback).clamp(0.0, 0.95) as f32;
 }
 
 /// The saturation `amount` (0 to 1) as the strip's drive, output and mix.
@@ -265,6 +267,9 @@ pub fn set_strip_control(s: &mut StripSettings, target: AutomationTarget, value:
     }
 }
 
+/// `x`, or `fallback` (the track's default) for NaN or an infinity. A file
+/// holds none and an edit refuses them, but a track built in code may not:
+/// a strip never takes one, which would silence it for good.
 fn finite_or(x: f64, fallback: f64) -> f64 {
     if x.is_finite() { x } else { fallback }
 }
@@ -310,7 +315,7 @@ impl StripLock {
             target.filter_on = 1.0;
         }
         if self.reverb_mix.is_some()
-            && base.reverb_on < 0.5
+            && !is_on(base.reverb_on)
             && let Some(room) = reverb_preset("room")
         {
             target.reverb_on = 1.0;
@@ -331,7 +336,7 @@ impl StripLock {
             target.reverb_mix = mix;
         }
         if let Some(mix) = self.delay_mix
-            && target.delay_on >= 0.5
+            && is_on(target.delay_on)
         {
             target.delay_mix = mix;
         }

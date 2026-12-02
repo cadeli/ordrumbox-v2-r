@@ -290,6 +290,19 @@ fn lerp(from: Rgb, to: Rgb, index: i32, last: i32) -> Rgb {
     channel(16) | channel(8) | channel(0)
 }
 
+/// Every how many cells `cell_px` wide a ruler is numbered so that its
+/// numbers, the widest being `widest`, do not overlap: each cell while they
+/// fit, else every 2, 4, 8… up to `limit`.
+#[must_use]
+pub fn label_every(cell_px: f64, widest: &str, scale: Scale, limit: i32) -> i32 {
+    let room = f64::from(text_width(widest, scale) + 4 * scale);
+    let mut every = 1;
+    while cell_px * f64::from(every) < room && every < limit {
+        every *= 2;
+    }
+    every
+}
+
 /// Width of `text` drawn at `scale`.
 pub fn text_width(text: &str, scale: Scale) -> i32 {
     text.chars().count() as i32 * char_width(scale)

@@ -4,7 +4,7 @@
 use std::f64::consts::{PI, SQRT_2};
 
 use super::oscillator::{WaveTables, held_value, phase_step, pulse, sawtooth, sin_lookup, triangle};
-use super::{cents_ratio, clamp};
+use super::{cents_ratio, within};
 use crate::lfo::Wave;
 
 /// The most layers one oscillator sounds as.
@@ -46,7 +46,7 @@ pub(super) fn layers(count: usize, detune: f64, spread: f64) -> [Layer; MAX_UNIS
     for (index, layer) in layers.iter_mut().enumerate().take(count).skip(1) {
         let rank = index.div_ceil(2) as f64;
         let position = (if index % 2 == 1 { rank } else { -rank }) / outermost;
-        let angle = (position * clamp(spread, 0.0, 1.0) + 1.0) * PI / 4.0;
+        let angle = (position * within(spread, 0.0, 1.0) + 1.0) * PI / 4.0;
         *layer = Layer {
             ratio: cents_ratio(position * detune),
             left: angle.cos() * SQRT_2 * level,

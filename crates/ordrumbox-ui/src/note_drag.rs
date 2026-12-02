@@ -2,10 +2,6 @@
 //! steps the pointer crossed since the press, up and down in pitch, by the
 //! rows. A press that never takes the note off its cell is a click.
 
-/// The piano roll's range and middle C.
-pub const MIDI_MIN: f64 = 12.0;
-pub const MIDDLE_C: f64 = 60.0;
-
 /// A note pressed in the piano roll, which a drag moves.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct NoteMove {
@@ -47,12 +43,6 @@ impl NoteMove {
     }
 }
 
-/// The name of MIDI note `midi`, C4 = 60.
-pub fn midi_name(midi: i32) -> String {
-    const NAMES: [&str; 12] = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
-    format!("{}{}", NAMES[midi.rem_euclid(12) as usize], midi.div_euclid(12) - 1)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -70,26 +60,5 @@ mod tests {
         assert_eq!(drag.target((900, -2000), bounds), (15, 96), "kept within the roll");
         assert_eq!(drag.target((100, 100), bounds), (4, 30), "back where it was");
         assert!(drag.has_moved(), "it moved on the way: no click");
-    }
-
-    #[test]
-    fn midi_names() {
-        let names = [
-            (-2, "A#-2"),
-            (0, "C-1"),
-            (1, "C#-1"),
-            (11, "B-1"),
-            (12, "C0"),
-            (21, "A0"),
-            (59, "B3"),
-            (60, "C4"),
-            (61, "C#4"),
-            (69, "A4"),
-            (108, "C8"),
-            (127, "G9"),
-        ];
-        for (midi, name) in names {
-            assert_eq!(midi_name(midi), name);
-        }
     }
 }

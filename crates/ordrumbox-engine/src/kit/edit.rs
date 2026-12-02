@@ -1,6 +1,7 @@
 //! The edits of the kit editor on kits and their samples, each with the
 //! message that says what changed; the UI keeps the audio and the files.
 
+use ordrumbox_core::automation::is_on;
 use ordrumbox_core::instruments::catalog;
 use ordrumbox_core::json::Value;
 
@@ -25,11 +26,6 @@ pub enum SampleField {
     Reverse,
     Loop,
     Gate,
-}
-
-/// A switch value: on from 0.5.
-fn is_on(value: f64) -> bool {
-    value >= 0.5
 }
 
 fn on_off(on: bool) -> &'static str {

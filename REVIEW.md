@@ -80,14 +80,14 @@ Sans constat : `strict_smf/mod.rs`, `damaged_files.rs`, `instruments.rs`, `prese
 
 **Réutilisation**
 
-3. **Le calcul de `step_percent` est recopié.** `editor::step_percent` existe (`logic/src/editor.rs:64`,
+3. [corrigé, lot de correction 12] **Le calcul de `step_percent` est recopié.** `editor::step_percent` existe (`logic/src/editor.rs:64`,
    utilisé par `block.rs:182`), mais la même formule est réécrite dans `compose/mutate.rs:57` et
    `quantize.rs:67`. Une 4e version vit dans le core, `Note::derived_step_percent` (`core/src/note.rs:210`),
    avec un repli différent (0 → 4 au lieu de `max(1)`). Une règle qui doit rester la même partout :
    une seule fonction, dans `core`.
-4. **`NOTE_NAMES` en 4 copies** : `engine/src/analysis.rs:15`, `probe/src/kit.rs:7`,
+4. [corrigé, lot de correction 12] **`NOTE_NAMES` en 4 copies** : `engine/src/analysis.rs:15`, `probe/src/kit.rs:7`,
    `ui/src/note_drag.rs:52`, `ui/src/editors/values.rs:197`. À mettre dans `core`.
-5. **La même valeur sous deux noms** : `C3_KEY` (`engine/src/midi.rs:32`) et `C3_MIDI_NOTE`
+5. [corrigé, lot de correction 12] **La même valeur sous deux noms** : `C3_KEY` (`engine/src/midi.rs:32`) et `C3_MIDI_NOTE`
    (`logic/src/midi/import.rs:29`), toutes deux 48.0. Une constante, un nom, dans `core`.
 6. **`compose/mutate.rs:40`** tire un indice à la main (`(rng.next_f64() * len) as usize`) alors que
    `Rng::pick` / `Rng::below` existent.
@@ -194,7 +194,7 @@ Pas de bug trouvé dans ce lot. Le point le plus sérieux touche le chemin audio
 
 **Réutilisation**
 
-30. **Le plancher des pas par temps est écrit de deux façons.**
+30. [corrigé, lot de correction 12] **Le plancher des pas par temps est écrit de deux façons.**
     - `track.steps_per_beat.max(1)` est répété 26 fois.
     - `piano_roll::steps_per_beat` (`ui/src/piano_roll.rs:122`) et `view/layout::steps_per_beat`
       (`ui/src/view/layout.rs:491`) sont deux fonctions identiques, qui bornent en plus à
@@ -203,13 +203,13 @@ Pas de bug trouvé dans ce lot. Le point le plus sérieux touche le chemin audio
     - `pattern.beat_count.max(1)` est recopié de la même façon (`quantize.rs:47`, `session_record.rs:76`,
       `session_pattern_loop.rs:77` et `:100`).
     - Mieux : des accesseurs `Track::steps_per_beat()` et `Pattern::beat_count()` dans `core`.
-31. **Le tempo par défaut est réécrit ailleurs.** `core::song::DEFAULT_BPM` (120) existe, mais on le
+31. [corrigé, lot de correction 12] **Le tempo par défaut est réécrit ailleurs.** `core::song::DEFAULT_BPM` (120) existe, mais on le
     retrouve sous d'autres formes :
     - `bpm: 120.0` dans `app/src/audio.rs:106` ;
     - `FALLBACK_BPM` dans `app/src/midi_sync.rs:19` ;
     - `DEFAULT_BEAT_SECONDS = 0.5` (« 120 BPM ») dans `engine/src/engine/returns.rs:13` ;
     - `bpm: 120.0` dans `probe/src/render.rs:35`.
-32. **La vélocité de repli 0,8 est copiée, et un NaN y sert de « manquant ».** Le même repli est écrit
+32. [corrigé, lot de correction 12] **La vélocité de repli 0,8 est copiée, et un NaN y sert de « manquant ».** Le même repli est écrit
     dans `logic/src/humanize.rs:32` et `logic/src/editor.rs:49` :
     `if velocity.is_finite() { velocity } else { 0.8 }`. C'est le « NaN as missing » que la règle exclut.
     Le test `core/tests/damaged_files.rs:92` montre qu'une note chargée a toujours une vélocité finie :
@@ -222,10 +222,10 @@ Pas de bug trouvé dans ce lot. Le point le plus sérieux touche le chemin audio
     - Le `f32` vient sans doute de la rampe d'`audio_params!`. Les constantes de mode devraient au
       moins exister une seule fois, dans `dsp` à côté de `StripSettings`, ou être un `enum` converti
       au bord.
-34. **`logic/src/roll_block.rs:95`, `:142`, `:147` : la touche d'une note est réécrite trois fois**
+34. [corrigé, lot de correction 12] **`logic/src/roll_block.rs:95`, `:142`, `:147` : la touche d'une note est réécrite trois fois**
     (`(transpose + n.pitch).round() as i32`), juste à côté de `note_key` (ligne 15), qui fait
     exactement ce calcul.
-35. **La taille de bloc 128 a trois noms** : `engine::QUANTUM`, `BLOCK_FRAMES` dans
+35. [corrigé, lot de correction 12 ; la copie de `dsp/tests/processors.rs` reste : `dsp` ne dépend pas d'`engine`] **La taille de bloc 128 a trois noms** : `engine::QUANTUM`, `BLOCK_FRAMES` dans
     `probe/src/render.rs:8` (« the engine's block size ») et `QUANTUM` dans
     `dsp/tests/processors.rs:13`. La sonde dépend d'`engine`, elle peut donc utiliser la constante.
 36. **`ui/src/session_labels.rs` contient des quasi-doublons.**
@@ -339,7 +339,7 @@ Pas de bug trouvé dans ce lot. Le point le plus sérieux touche le chemin audio
       est sauté sans le dire.
 54. `ui/src/session_color.rs:18` : `load_color_scheme` décide aussi où les réglages seront enregistrés
     (`saving.settings_file`). C'est un second rôle, caché dans une fonction de chargement.
-55. `ui/src/session_kit_list.rs:89` : la combinaison `as isize` / `as usize` serait plus claire avec
+55. [corrigé, lot de correction 12] `ui/src/session_kit_list.rs:89` : la combinaison `as isize` / `as usize` serait plus claire avec
     `saturating_add_signed`.
     - Dans `view/beat_window.rs`, la formule de page (`beat / shown * shown`) est écrite 3 fois.
 56. `probe/src/render.rs:58` : la numérotation `1 + u64::from(start_frame > 0)` mérite une constante ou
@@ -407,7 +407,7 @@ Vérifié sans suite : `DelayLine::read` (`strip/lines.rs:80`) ne peut pas lire 
 
 **Réutilisation**
 
-62. **`core/src/lfo.rs:50` recopie `dsp/src/lfo.rs:36` sous un autre nom.**
+62. [corrigé, lot de correction 12] **`core/src/lfo.rs:50` recopie `dsp/src/lfo.rs:36` sous un autre nom.**
     - `waveform` (core) et `wave` (dsp) calculent les mêmes cinq formes, avec le même quart de cycle de
       retard. `WAVE_TYPES` et `WAVE_NAMES` sont la même liste.
     - La règle admet une copie dans `core` et une dans `dsp`, mais « under the same name ».
@@ -423,7 +423,7 @@ Vérifié sans suite : `DelayLine::read` (`strip/lines.rs:80`) ne peut pas lire 
       sans `trim`.
     - Ainsi « KICK » suivi d'une espace a la famille Kick mais un pan de 0. Une seule fonction, dans
       `core` (suite du constat 20).
-64. **`ui/src/session_roll_menu.rs:50`, `:93`, `:123` : la rangée du piano roll est recalculée trois fois.**
+64. [corrigé, lot de correction 12] **`ui/src/session_roll_menu.rs:50`, `:93`, `:123` : la rangée du piano roll est recalculée trois fois.**
     La formule est `(MIDDLE_C + transpose + pitch - MIDI_MIN).round() as i32`, l'inverse de `roll_pitch`.
     Même famille que le constat 34.
 65. **`ui/src/control.rs:44-96` : quatre constructeurs identiques.** `knob`, `slider`, `fader` et `stepper`
@@ -431,7 +431,7 @@ Vérifié sans suite : `DelayLine::read` (`strip/lines.rs:80`) ne peut pas lire 
     - Lignes 161 et 210 : la règle d'arrondi au pas est écrite deux fois, et différemment. `clamp_step`
       arrondit depuis 0 (molette, glissé fin), `slider_at` depuis `min`. Pour `Q` (min 0.707, pas 0.01),
       un clic donne 0.717 et un glissé fin 0.72 : le même contrôle a deux grilles.
-66. **`logic/src/tools/answers.rs`.**
+66. [corrigé, lot de correction 12] **`logic/src/tools/answers.rs`.**
     - `note_json` (ligne 30) recalcule `beat * steps_per_beat + step` au lieu d'appeler
       `core::steps::absolute_step`, déjà utilisé par `session_roll_zone_move.rs:35` et `note_positions.rs:40`.
     - `song_json` (lignes 66-74) reconstruit l'objet d'un clip que `clip_json` (ligne 87) construit déjà,
@@ -441,7 +441,7 @@ Vérifié sans suite : `DelayLine::read` (`strip/lines.rs:80`) ne peut pas lire 
     - `shift_hint` (lignes 7-19) recopie la liste des lettres avec Shift de `plain_shortcut` (95-106). Une
       commande ajoutée sans son indice (ou l'inverse) passe inaperçue.
     - Le commentaire « Solo and mute… » (ligne 102) est au-dessus de `GenerateBass`, pas de `Solo`.
-68. **`dsp/src/strip/lines.rs:33-36`, `:59-62`, `:95-98` : l'avance circulaire de l'indice est écrite trois
+68. [corrigé, lot de correction 12] **`dsp/src/strip/lines.rs:33-36`, `:59-62`, `:95-98` : l'avance circulaire de l'indice est écrite trois
     fois** (`Comb`, `Allpass`, `DelayLine`). C'est la 3e copie. De plus, `d1` / `d2` ne disent pas ce qu'ils
     sont (amortissement), et le 0.5 de l'allpass de Freeverb n'est pas une constante nommée.
 69. **Helpers de test** (suite des constats 7 et 39).
@@ -496,7 +496,7 @@ Vérifié sans suite : `DelayLine::read` (`strip/lines.rs:80`) ne peut pas lire 
     - Même famille que le constat 49.
 77. **`ui/src/control.rs:297-301` (`LoopLength`) mélange `div_euclid` et `%`.** Pour v < 1, on obtient
     « 0.0 ». Il faut `rem_euclid`, ou refuser la valeur.
-78. **`ui/src/session_roll_zone_move.rs:35` mélange les deux pas par temps** (suite du constat 30), dans la
+78. [corrigé, lot de correction 12] **`ui/src/session_roll_zone_move.rs:35` mélange les deux pas par temps** (suite du constat 30), dans la
     même expression : `steps_per_beat(track)` (la version bornée du piano roll) et
     `step_units(track.steps_per_beat)` (la valeur brute).
 
@@ -583,7 +583,7 @@ impaire / `fence(Release)` / écriture paire `Release`, lecture `Acquire` / `fen
     autrement.** `step_tick` tronque (`step * TICK / spb`), `step_to_tick` arrondit. Pour 5 ou 7 pas par
     temps (96 n'est pas divisible), les points de la règle tombent un tick avant les notes qu'ils
     marquent.
-89. **La plage de tempo est écrite en dur dans deux messages, sous deux formes.**
+89. [corrigé, lot de correction 12] **La plage de tempo est écrite en dur dans deux messages, sous deux formes.**
     - `tools/songs.rs:56` : « bpm 500 asked, 300 used (20 to 300) ».
     - `tools.rs:388` : « 128.4 asked, 128 used (whole, 20 to 300) ».
     - `MIN_BPM` et `MAX_BPM` existent (`core/src/song.rs:19`). Même famille que le constat 19.
@@ -595,7 +595,7 @@ impaire / `fence(Release)` / écriture paire `Release`, lecture `Acquire` / `fen
     - `dyn` hors d'un ensemble ouvert de types va contre « Modern Rust », et les générateurs n'ont plus
       que `next_f64` : c'est ce qui les pousse à tirer un indice à la main (constat 6) au lieu de
       `below`, `pick` ou `chance`.
-91. **Petites copies.**
+91. [corrigé, lot de correction 12] **Petites copies.**
     - `ui/src/spectrum.rs:56` : la FFT radix 2 recopie `probe/src/fft.rs:6` (`transform`). Deux copies
       seulement, mais le même algorithme : `engine`, dont dépendent `ui` et `probe`, pourrait la porter.
     - `engine/src/clock_in.rs:86` : `(raw * 10.0).round() / 10.0` est `num::round_to(raw, 1)`.
@@ -726,11 +726,11 @@ instrument absent fait taire les autres, comme le dit `core/src/automation.rs:33
 
 **Réutilisation**
 
-108. **La plage du piano roll est écrite deux fois.** `MIDI_MIN` (12) et `MIDDLE_C` (60) existent dans
+108. [corrigé, lot de correction 12] **La plage du piano roll est écrite deux fois.** `MIDI_MIN` (12) et `MIDDLE_C` (60) existent dans
      `logic/src/editor.rs:20-22` (privés, avec `MIDI_MAX` 108) et dans `ui/src/note_drag.rs:6-7` (publics) ;
      `TOTAL_KEYS = 97` (`piano_roll.rs:43`) est `MIDI_MAX - MIDI_MIN + 1` écrit en dur. À rapprocher du
      constat 5 (`C3_KEY` / `C3_MIDI_NOTE`) : ces repères MIDI ont leur place dans `core`.
-109. **`logic/src/editor.rs:16` : `DEFAULT_BEAT_COUNT = 4` recopie `Pattern::default().beat_count`**
+109. [corrigé, lot de correction 12] **`logic/src/editor.rs:16` : `DEFAULT_BEAT_COUNT = 4` recopie `Pattern::default().beat_count`**
      (`core/src/pattern.rs:39`). Le commentaire cite `PATTERN_DEFAULTS`, un nom de l'app JS (constat 79).
 110. **`ui/src/menu/draw.rs` : la géométrie du menu ouvert est recalculée deux fois.**
      - La hauteur d'un élément (séparateur ou commande) est choisie ligne 76 (`panel`) et ligne 107
@@ -750,7 +750,7 @@ instrument absent fait taire les autres, comme le dit `core/src/automation.rs:33
        (« opened » / « imported »).
      - `read_project_file` (lignes 144-147) refait la fin de `put_library` (index à 0 ou choisi, défilement
        remis, `after_history`).
-113. **Petites copies.**
+113. [corrigé, lot de correction 12 ; `piano_roll/draw.rs:73` garde `(end + spb - 1) / spb` : `div_ceil` n'est pas stable sur un entier signé] **Petites copies.**
      - `engine/src/analysis.rs:85` : `next_power_of_two` recopie `usize::next_power_of_two`.
      - `dsp/src/master_bus.rs:113` : `20.0 * (peak.ln() / LN_10)` alors que `LOG10_OVER_20` est là ; et
        ligne 112, `if a > b { a } else { b }` est `f64::max`.
@@ -873,18 +873,18 @@ Sans constat : `editor/songs/automation.rs`, `core/src/json/parse.rs`, `editor/n
 
 **Réutilisation**
 
-129. **Le seuil d'un interrupteur flottant est écrit sept fois, et pas toujours pareil.**
+129. [corrigé, lot de correction 12] **Le seuil d'un interrupteur flottant est écrit sept fois, et pas toujours pareil.**
      - `core::automation::is_on` (`core/src/automation.rs:117`) : `value >= 0.5`. `engine/src/kit/edit.rs:31`
        en a une copie sous le même nom (l'engine dépend pourtant de core). `ui/src/output.rs:85` et `:146`,
        `session_mixer.rs:148`, `settings_section.rs:80` écrivent `>= 0.5` à la main.
      - `dsp/src/strip/blocks.rs:37`, `:113`, `:155`, `:156` écrivent `> 0.5` (ou `<= 0.5`) : à 0,5 tout juste,
        la tranche est éteinte quand l'UI et l'automation la disent allumée.
      - Une fonction par crate (dsp et core ne partagent rien, comme `wrap`), avec la même règle.
-130. **dB → gain, trois écritures dans `dsp`.** `strip/blocks.rs:90` (`10_f64.powf(x / 20.0)`),
+130. [corrigé, lot de correction 12] **dB → gain, trois écritures dans `dsp`.** `strip/blocks.rs:90` (`10_f64.powf(x / 20.0)`),
      `blocks.rs:197` (`DB_PER_NEPER`, puis `(x / DB_PER_NEPER).exp()` lignes 230 et 259), `master_bus.rs:11`
      (`LOG10_OVER_20`). `core::num::db_to_gain` existe côté core (`probe/src/fix.rs:5` s'en sert, mais ses
      tests réécrivent `10f64.powf(… / 20.0)`, lignes 249-251). « extract at the second copy of a unit conversion ».
-131. **`ui/src/sample_overlay.rs` refait l'enveloppe de la voix.** `FLOOR = 0.001` recopie `MIN_GAIN`
+131. [corrigé, lot de correction 12] **`ui/src/sample_overlay.rs` refait l'enveloppe de la voix.** `FLOOR = 0.001` recopie `MIN_GAIN`
      (`dsp/src/voice.rs:18`), et `Overlay::level` (ligne 170) réécrit attaque linéaire, maintien, chute
      exponentielle jusqu'à −60 dB. Si la voix change sa courbe, le dessin ment. « The UI calls it; it does not
      re-implement it » : une fonction de niveau dans `dsp`, exposée par l'engine.
@@ -1187,7 +1187,7 @@ Aucun fichier sans constat.
      - `user_folder_origin` (ligne 349) compare des chemins avec `!=`, alors que `store::same_folder` existe
        (et sert à `session_user_data.rs:217`) : un même dossier écrit autrement affiche « (chosen in the app) ».
      - La fermeture `Option<PathBuf>` → `"-"` est écrite deux fois (lignes 333 et 366).
-175. **`ui/src/session_transport.rs` : `(i as isize + delta).rem_euclid(count as isize) as usize` trois fois**
+175. [corrigé, lot de correction 12] **`ui/src/session_transport.rs` : `(i as isize + delta).rem_euclid(count as isize) as usize` trois fois**
      (lignes 187, 194, 203). AGENTS.md fait passer `rem_euclid` par `wrap` : un « indice suivant dans une liste,
      en boucle » partagé.
 
@@ -1325,7 +1325,7 @@ Sans constat : `session_menu_pick.rs`.
 
 **Réutilisation**
 
-192. **Le pas par temps d'une nouvelle piste et les bornes du tempo sont écrits en dur.**
+192. [corrigé, lot de correction 12] **Le pas par temps d'une nouvelle piste et les bornes du tempo sont écrits en dur.**
      - `DEFAULT_STEPS_PER_BEAT` (4) est privé à `logic/src/tools.rs:23`. `session_edit.rs:318` et `:364` réécrivent
        `4`. C'est une même règle (« as the grid's »), à mettre dans `core` à côté de `MAX_STEPS_PER_BEAT`.
      - `set_bpm` (`tools.rs:388`) écrit « whole, 20 to 300 » au lieu de `MIN_BPM` et `MAX_BPM`.
@@ -1338,7 +1338,7 @@ Sans constat : `session_menu_pick.rs`.
      ne font que rendre `theme::…()`. AGENTS.md dit « Do not write a wrapper that only forwards a call ». Les
      constantes `WARNING = theme::ALERT` (`picker.rs:327`), `PLAYHEAD` et `PLAYING` (toutes deux `theme::LIVE`,
      `piano_roll.rs:79-83`) donnent deux noms à une même couleur.
-195. **Recopies.**
+195. [corrigé, lot de correction 12] **Recopies.**
      - `tools.rs:194` refait `track_index` (`tools/arguments.rs:123`) avec `find`. La ligne 213 le refait encore,
        avec `position`.
      - `Song::active_clips_at` (`core/src/song.rs:307`) refait la règle de `measures_for_pattern` (un `beat_count`
@@ -1352,7 +1352,7 @@ Sans constat : `session_menu_pick.rs`.
 
 **Rust moderne**
 
-196. **Conversions et calculs à la main.**
+196. [corrigé, lot de correction 12 ; `grow_pattern` et `RollLayout::shown` restent : `next_multiple_of` et `div_ceil` ne sont stables que sur les entiers non signés] **Conversions et calculs à la main.**
      - `MAX_BEATS as u32` (`tools.rs:396`).
      - `variation.rs:228-229` : `beat as i32`, une troncature `i64` → `i32` muette (`try_from` comme le tick deux lignes
        plus haut).
@@ -1464,7 +1464,7 @@ Sans constat propre : `strip.rs` (sa boucle relève du constat 92, voir 213).
      `logic/src/block.rs:14`. `session_zone.rs` convertit l'un en l'autre à la main quatre fois (lignes 93, 99, 110,
      173). Le repli `Cursor { track: 0, beat: 0, step: 0 }` est écrit trois fois (`session_zone.rs:126`, `:172`,
      `session_edit.rs:431`). Un seul type dans `logic`, ou au moins un `From`.
-210. **Recopies.**
+210. [corrigé, lot de correction 12 ; `normalize` reste au lot 7, avec le constat 187] **Recopies.**
      - `substitute_for` et `is_melodic` (`engine/src/assign.rs:261-269`, `:395-403`) montent chacune un `AutoAssign`
        factice (sans candidat, avec un `pick` bidon) rien que pour appeler `resolve_instrument_id`, qui ne lit que le
        catalogue. Ce serait une fonction libre sur `&Catalog`.
@@ -1623,14 +1623,14 @@ Sans constat : `midi_sync.rs` (ses `static` sont justifiés : le callback audio 
 
 **Rust moderne**
 
-231. **`step_to_beat` mélange division plancher et `%` à la JS.** `core/src/steps.rs:30-33` : `div_euclid` pour le
+231. [corrigé, lot de correction 12] **`step_to_beat` mélange division plancher et `%` à la JS.** `core/src/steps.rs:30-33` : `div_euclid` pour le
      temps, `%` (signe du dividende) pour le pas. Pour un pas négatif la paire ne se recompose pas : `(-1, 4)` donne
      `(-1, -1)`, soit −5, et `step_to_tick(-1, 4)` vaut −120 au lieu de −24. La doc l'avoue (« it keeps the sign of
      `step` ») ; c'est « No emulation of another language's numbers ». `rem_euclid` donnerait `(-1, 3)`.
 
 **Réutilisation**
 
-232. **Copies.**
+232. [corrigé, lot de correction 12 ; le pic de `engine/examples/render.rs` reste : un exemple de l'engine n'atteint pas la sonde] **Copies.**
      - `NOTE_NAMES` a une 5e copie, locale à `midi_name` (`ui/src/note_drag.rs:52`), qui refait aussi la formule nom +
        octave de `hz_to_note` (`engine/src/analysis.rs:48`). Voir le constat 4.
      - Le pic absolu `fold(0.0, |m, s| m.max(s.abs()))` : `probe/src/measure.rs:343`, `:345`, `:460`, `:469`,
@@ -1718,7 +1718,7 @@ constat.
 
 **Réutilisation**
 
-243. **Règles en double.**
+243. [corrigé, lot de correction 12 ; `core/src/groove.rs:104` garde `rem_euclid` sur un indice entier (`wrap` est pour les `f64`)] **Règles en double.**
      - Le pas de phase d'un oscillateur : `raw_oscillators` (`sources.rs:73`) fait `(f / rate).min(0.49)`, `phase_step`
        (`oscillator.rs:190-192`) borne des deux côtés. Les deux divergent pour une fréquence négative.
      - `rem_euclid` en direct au lieu de `wrap` (AGENTS.md, « Modern Rust ») : `sources.rs:103`, `:184`,
@@ -1832,7 +1832,7 @@ audio de `pitch_env.rs` n'appellent pas de remarque (la chute est par échantill
      - `"off"` et `"NOT"`, la source et la cible d'une ligne de matrice vide : `synth_model.rs:53-54`, `:447`, `:485`,
        `:504`, `matrix_lines.rs:12-14` (et `"off"` pour la synchro d'un LFO, `power.rs:45`, `choices.rs:14`). C'est
        cette dispersion qui laisse diverger les deux règles du constat 249.
-257. **Règles en double.**
+257. [corrigé, lot de correction 12 ; `CHOICE_PATHS` reste écrit à la main, vérifié ligne à ligne contre `MATRIX_SIZE` par un test] **Règles en double.**
      - `C3_MIDI` (`probe/src/main.rs:67`) : troisième copie de « C3 = 48 » (constat 5).
      - `Id::SynthField(fi as u16)` : `synth_filters.rs:32`, `synth_matrix.rs:100`, `synth_view.rs:568`, `:571` ; une
        conversion qui se répète passe par une fonction nommée (AGENTS.md, « Modern Rust »). Le `as u16` tronque sans
@@ -1920,7 +1920,7 @@ Sans constat : `assign_tests/data.rs` (table littérale, cohérente avec `assets
      - `implicit_enable_extra` écrit `"bypassFilterEnv"` et `"bypassFilter2"` en littéral (`extras.rs:155`, `:163`),
        alors que `implicit_enable` passe par `BYPASS_FLAGS` (`synth_model.rs:423` ; `power.rs:18`, `:25`) ; la liste
        `["type", "freq", "Q"]` (`extras.rs:161`) redit les clés de `filter2_defaults` (lignes 126-128).
-265. **Catalogue MCP : des limites écrites à la main.** Le texte `TOOLS` donne le tempo 20–300 trois fois
+265. [corrigé, lot de correction 12] **Catalogue MCP : des limites écrites à la main.** Le texte `TOOLS` donne le tempo 20–300 trois fois
      (`ui/src/mcp/catalog.rs:78`, `:136`, `:160`) sans lien avec `MIN_BPM` / `MAX_BPM` (`core/src/song.rs:19-20`) ni test,
      alors que les mesures et les boucles en ont un (`the_length_limits_are_the_program_s`) ; « eleven lines » (ligne 121)
      est `MATRIX_SIZE`. `add_properties` (lignes 400-410) rend la main sans rien dire quand le chemin manque : un
@@ -2450,7 +2450,7 @@ relâchées par `old_banks`, instantané unique de la position).
      `1..=MAX_STEPS_PER_BEAT` (`layout.rs:491`) : pour une valeur hors bornes, la fin et la position ne sont pas dans la
      même unité. Une méthode de `Track` dans `core`. `draw_ruler` (ligne 27) écrit `map_or(4, …)` là où `draw_lane`
      emploie `PAGE_STEPS_PER_BEAT`.
-327. **Conversions et nombres.**
+327. [corrigé, lot de correction 12] **Conversions et nombres.**
      - `kit_select` (`session_kit.rs:140`) : `(sample as isize + delta).rem_euclid(count as isize) as usize`, quatrième
        copie du constat 175 (`wrap`).
      - `smf.rs:193` et `:164`, `:172` : `read_u32(…) as usize` et `len as usize` sur des valeurs lues dans le fichier,
@@ -2556,7 +2556,7 @@ Constat 16 revérifié : toujours vrai, et plus large qu'écrit (constat 335).
        (ligne 507) à chaque échantillon, matrice vide comprise ; `render` divise par la fréquence d'échantillonnage à
        chaque échantillon (ligne 338).
      - Le `tan` de `cutoff_coefficient` quand la coupure bouge (déjà au constat 16).
-336. **Deux `clamp` de même nom qui ne font pas la même chose.** `core::num::clamp` (`core/src/num.rs:17`) rend NaN
+336. [corrigé, lot de correction 12] **Deux `clamp` de même nom qui ne font pas la même chose.** `core::num::clamp` (`core/src/num.rs:17`) rend NaN
      tel quel ; celui de `dsp/src/synth.rs:66` rend la borne basse. La règle « Reuse » admet une fonction dans chacune
      des deux caisses sous le même nom (`wrap`), pas deux comportements. `synth_patch` borne avec l'un, la voix
      reborne avec l'autre.

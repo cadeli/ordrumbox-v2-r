@@ -15,9 +15,10 @@ use std::path::{Path, PathBuf};
 
 use ordrumbox_core::instruments::catalog;
 use ordrumbox_core::json::{self, Object, Value};
+use ordrumbox_core::midi_keys::C3_KEY;
 use ordrumbox_core::steps::TICK;
 use ordrumbox_core::{Library, Pattern, Rng, Scales, expand_hits, lfo};
-use ordrumbox_logic::midi::{self, C3_MIDI_NOTE, PPQN, smf};
+use ordrumbox_logic::midi::{self, PPQN, smf};
 
 mod strict_smf;
 
@@ -163,13 +164,8 @@ fn rust_snapshot() -> Vec<String> {
     for (name, bytes) in &files {
         lines.push(format!("import {name} {}", imported(name, bytes, &roots).to_json()));
     }
-    for case in items(&exports, "exports") {
-        let mut wrapper = Object::new();
-        wrapper.insert("patterns", Value::Array(vec![case.get("source").unwrap().clone()]));
-        let (library, _) = Library::from_json(&Value::Object(wrapper));
-        let pattern = &library.patterns[0];
-        let loops = case.get("loops").and_then(Value::as_f64).unwrap() as u32;
-        let bytes = midi::export(pattern, library.bpm, loops, &roots, &mut Rng::new(1), &Scales::default());
+    for (pattern, bpm, loops) in export_cases(&exports) {
+        let bytes = midi::export(&pattern, bpm, loops, &roots, &mut Rng::new(1), &Scales::default());
         lines.push(format!("export {} x{loops} {}", pattern.id, hex(&bytes)));
     }
     lines
@@ -200,12 +196,8 @@ fn parser_import_and_export_match_the_snapshot() {
 fn the_notes_of_one_tick_are_written_offs_first_then_by_key() {
     let exports = exports();
     let roots = roots(&exports);
-    for case in items(&exports, "exports") {
-        let mut wrapper = Object::new();
-        wrapper.insert("patterns", Value::Array(vec![case.get("source").unwrap().clone()]));
-        let (library, _) = Library::from_json(&Value::Object(wrapper));
-        let pattern = &library.patterns[0];
-        let bytes = midi::export(pattern, library.bpm, 3, &roots, &mut Rng::new(1), &Scales::default());
+    for (pattern, bpm, _) in export_cases(&exports) {
+        let bytes = midi::export(&pattern, bpm, 3, &roots, &mut Rng::new(1), &Scales::default());
         for events in smf::parse(&bytes).tracks {
             // (tick, on, key) of each note event, in file order.
             let notes: Vec<(u64, bool, u8)> = events
@@ -290,12 +282,12 @@ fn strict_tracks(bytes: &[u8]) -> Result<Vec<Vec<RawEvent>>, String> {
 fn target(name: &str, roots: &[(String, f64)], melodic_count: &mut u8) -> (u8, f64) {
     let upper = name.trim().to_uppercase();
     match catalog().by_name(&upper).filter(|i| !i.midi.is_empty()) {
-        Some(instrument) if instrument.drum => (9, instrument.midi[0].key.map_or(C3_MIDI_NOTE, |k| k as f64)),
+        Some(instrument) if instrument.drum => (9, instrument.midi[0].key.map_or(C3_KEY, |k| k as f64)),
         Some(instrument) => {
             let channel = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15][usize::from(*melodic_count) % 15];
             *melodic_count += 1;
             let root = roots.iter().find(|(key, _)| upper.contains(&key.to_uppercase())).map(|r| r.1);
-            (channel, root.or(instrument.midi[0].key.map(|k| k as f64)).unwrap_or(C3_MIDI_NOTE))
+            (channel, root.or(instrument.midi[0].key.map(|k| k as f64)).unwrap_or(C3_KEY))
         }
         None => (9, 36.0),
     }
@@ -348,7 +340,7 @@ fn expected_tracks(pattern: &Pattern, loops: u32, roots: &[(String, f64)]) -> Ve
                 // A silent note is not written: a note-on at velocity 0 would be a note-off.
                 let velocity = (velocity * 127.0).round() as u8;
                 if velocity > 0 {
-                    let step_ticks = f64::from(PPQN) / f64::from(track.steps_per_beat.max(1));
+                    let step_ticks = f64::from(PPQN) / f64::from(track.steps_per_beat());
                     let length = (hit.length_steps * step_ticks).round().max(1.0) as u64;
                     entry.3.push(((u64::from(tick) * midi_ratio + offset, key, velocity), length));
                 }
@@ -488,7 +480,6 @@ fn a_file_not_timed_in_ticks_per_beat_is_refused() {
 
 #[test]
 fn notes_past_the_last_pattern_are_announced() {
-    const PPQN: u32 = 96;
     let last_beat = |imported: &midi::Imported| {
         let kicks = imported.patterns.iter().enumerate().flat_map(|(p, pattern)| {
             pattern.tracks[0].notes.iter().map(move |n| p as i32 * pattern.beat_count + n.beat)

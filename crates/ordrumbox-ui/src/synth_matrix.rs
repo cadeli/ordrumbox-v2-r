@@ -97,7 +97,7 @@ pub(super) fn push_lines(
     let targets = model::lfo_targets();
     let field_id = |name: &str, n: usize| {
         let path = format!("matrix.{name}{n}");
-        fields.iter().position(|f| *f == path).map(|fi| Id::SynthField(fi as u16))
+        fields.iter().position(|f| *f == path).map(Id::synth_field)
     };
     let listed = model::matrix_lines_listed(draft);
     let first = first.min(listed.len().saturating_sub(LINES_SHOWN));

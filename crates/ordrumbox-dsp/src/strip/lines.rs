@@ -4,62 +4,87 @@
 
 use crate::denormal::flush;
 
+/// A circular buffer of samples: the slot at `index` holds the oldest, and
+/// is the one written next.
 #[derive(Debug, Clone)]
-pub(super) struct Comb {
+struct Ring {
     buf: Vec<f32>,
     index: usize,
+}
+
+impl Ring {
+    fn new(len: usize) -> Self {
+        Self { buf: vec![0.0; len], index: 0 }
+    }
+
+    /// The oldest sample, the one [`Ring::push`] writes over.
+    #[inline]
+    fn oldest(&self) -> f64 {
+        f64::from(self.buf[self.index])
+    }
+
+    /// Write `value` over the oldest sample, and move on to the next slot.
+    #[inline]
+    fn push(&mut self, value: f64) {
+        self.buf[self.index] = value as f32;
+        self.index += 1;
+        if self.index >= self.buf.len() {
+            self.index = 0;
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub(super) struct Comb {
+    ring: Ring,
     store: f64,
 }
 
 impl Comb {
     pub(super) fn new(len: usize) -> Self {
-        Self { buf: vec![0.0; len], index: 0, store: 0.0 }
+        Self { ring: Ring::new(len), store: 0.0 }
     }
 
     /// Frames the comb holds.
     #[cfg(test)]
     pub(super) fn len(&self) -> usize {
-        self.buf.len()
+        self.ring.buf.len()
     }
 
+    /// One sample through the comb: its feedback low-passed, `damping` of
+    /// the stored value kept and `undamped` (`1 - damping`) of the new one taken.
     #[inline]
-    pub(super) fn process(&mut self, input: f64, d1: f64, d2: f64, feedback: f64) -> f64 {
-        let out = f64::from(self.buf[self.index]);
-        self.store = out * d2 + self.store * d1;
+    pub(super) fn process(&mut self, input: f64, damping: f64, undamped: f64, feedback: f64) -> f64 {
+        let out = self.ring.oldest();
+        self.store = out * undamped + self.store * damping;
         flush(&mut self.store);
         let mut write = input + self.store * feedback;
         flush(&mut write);
-        self.buf[self.index] = write as f32;
-        self.index += 1;
-        if self.index >= self.buf.len() {
-            self.index = 0;
-        }
+        self.ring.push(write);
         out
     }
 }
 
+/// Feedback of Freeverb's allpass filters.
+const ALLPASS_FEEDBACK: f64 = 0.5;
+
 #[derive(Debug, Clone)]
 pub(super) struct Allpass {
-    buf: Vec<f32>,
-    index: usize,
+    ring: Ring,
 }
 
 impl Allpass {
     pub(super) fn new(len: usize) -> Self {
-        Self { buf: vec![0.0; len], index: 0 }
+        Self { ring: Ring::new(len) }
     }
 
     #[inline]
     pub(super) fn process(&mut self, input: f64) -> f64 {
-        let bout = f64::from(self.buf[self.index]);
+        let bout = self.ring.oldest();
         let out = -input + bout;
-        let mut write = input + bout * 0.5;
+        let mut write = input + bout * ALLPASS_FEEDBACK;
         flush(&mut write);
-        self.buf[self.index] = write as f32;
-        self.index += 1;
-        if self.index >= self.buf.len() {
-            self.index = 0;
-        }
+        self.ring.push(write);
         out
     }
 }
@@ -69,13 +94,12 @@ const MIN_DELAY_FRAMES: f64 = 1.0;
 
 #[derive(Debug, Clone)]
 pub(super) struct DelayLine {
-    buf: Vec<f32>,
-    index: usize,
+    ring: Ring,
 }
 
 impl DelayLine {
     pub(super) fn new(len: usize) -> Self {
-        Self { buf: vec![0.0; len], index: 0 }
+        Self { ring: Ring::new(len) }
     }
 
     /// The sample `delay` frames ago, linearly interpolated. A delay under
@@ -83,12 +107,13 @@ impl DelayLine {
     /// oldest of the line, not the newest.
     #[inline]
     pub(super) fn read(&self, delay: f64) -> f64 {
-        let len = self.buf.len() as f64;
-        let position = crate::wrap(self.index as f64 - delay.max(MIN_DELAY_FRAMES), len);
+        let Ring { buf, index } = &self.ring;
+        let len = buf.len() as f64;
+        let position = crate::wrap(*index as f64 - delay.max(MIN_DELAY_FRAMES), len);
         let i = position as usize;
         let fraction = position - i as f64;
-        let next = if i + 1 >= self.buf.len() { 0 } else { i + 1 };
-        f64::from(self.buf[i]) * (1.0 - fraction) + f64::from(self.buf[next]) * fraction
+        let next = if i + 1 >= buf.len() { 0 } else { i + 1 };
+        f64::from(buf[i]) * (1.0 - fraction) + f64::from(buf[next]) * fraction
     }
 
     /// Push `value`, flushed to 0 when it is tiny: a line that feeds back
@@ -96,11 +121,7 @@ impl DelayLine {
     #[inline]
     pub(super) fn write(&mut self, mut value: f64) {
         flush(&mut value);
-        self.buf[self.index] = value as f32;
-        self.index += 1;
-        if self.index >= self.buf.len() {
-            self.index = 0;
-        }
+        self.ring.push(value);
     }
 }
 

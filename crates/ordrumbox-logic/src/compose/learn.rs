@@ -9,6 +9,7 @@
 
 use ordrumbox_core::drum_taxonomy::{InstrumentFamily, instrument_family};
 use ordrumbox_core::tags;
+use ordrumbox_core::track::{DEFAULT_STEPS_PER_BEAT, MAX_STEPS_PER_BEAT};
 use ordrumbox_core::{Pattern, Style, StylePart, Styles, Track};
 
 /// Measures a learned style needs at least.
@@ -72,8 +73,8 @@ fn steps_where(weights: &[f64], test: impl Fn(f64) -> bool) -> Vec<usize> {
 fn stats(patterns: &[&Pattern], steps_per_beat: usize, beat_count: usize) -> Vec<(String, PartStats)> {
     let measure = steps_per_beat * beat_count;
     let mut parts: Vec<(String, PartStats)> = Vec::new();
-    for track in patterns.iter().flat_map(|p| &p.tracks).filter(|t| instrument_family(&t.name).is_drum()) {
-        let tspb = track.steps_per_beat.max(1) as usize;
+    for track in drum_tracks(patterns) {
+        let tspb = track.steps_per_beat() as usize;
         let measures = track.beat_count.max(0) as usize / beat_count;
         if measures == 0 {
             continue;
@@ -114,11 +115,13 @@ fn stats(patterns: &[&Pattern], steps_per_beat: usize, beat_count: usize) -> Vec
 
 /// The usual value: the most frequent grid of the drum tracks.
 fn usual_steps_per_beat(patterns: &[&Pattern]) -> i32 {
-    let mut counts = [0usize; 9];
-    for track in patterns.iter().flat_map(|p| &p.tracks).filter(|t| instrument_family(&t.name).is_drum()) {
-        counts[track.steps_per_beat.clamp(1, 8) as usize] += 1;
+    let mut counts = [0usize; MAX_STEPS_PER_BEAT as usize + 1];
+    for track in drum_tracks(patterns) {
+        counts[track.steps_per_beat.clamp(1, MAX_STEPS_PER_BEAT) as usize] += 1;
     }
-    (1..=8).max_by_key(|&s| (counts[s], s == 4)).unwrap_or(4) as i32
+    (1..=MAX_STEPS_PER_BEAT)
+        .max_by_key(|&s| (counts[s as usize], s == DEFAULT_STEPS_PER_BEAT))
+        .unwrap_or(DEFAULT_STEPS_PER_BEAT)
 }
 
 fn drum_tracks<'a>(patterns: &'a [&Pattern]) -> impl Iterator<Item = &'a Track> {

@@ -8,7 +8,6 @@ use crate::panel::{Rect, row_at};
 use crate::pattern_ruler::PatternRuler;
 use crate::scale::Scale;
 use crate::scroll_thumb::{self, Edge};
-use ordrumbox_core::track::MAX_STEPS_PER_BEAT;
 use ordrumbox_core::{Pattern, Track};
 use ordrumbox_logic::block::BEAT_UNITS;
 
@@ -250,7 +249,7 @@ impl Layout {
         let box_size = (row - 4 * scale).clamp(6 * scale, MAX_BOX * scale);
         let left = margin;
         let (name_x, volume_x, grid_left) = grid_columns(left, box_size, scale);
-        let total_beats = pattern.beat_count.max(1);
+        let total_beats = pattern.beat_count();
         let page_beats = window.shown(page_beats(width, scale), total_beats);
         let start_beat = window.first().clamp(0, total_beats - 1);
         let beats = (total_beats - start_beat).clamp(1, page_beats);
@@ -374,7 +373,7 @@ impl Layout {
 
     /// The cell of a step of track `track` (`track_data` gives its steps per beat).
     pub fn cell_rect(&self, track: usize, beat: i32, step: i32, track_data: &Track) -> Rect {
-        let spb = steps_per_beat(track_data);
+        let spb = track_data.steps_per_beat();
         let local_beat = beat - self.start_beat;
         if local_beat < 0 || local_beat >= self.beats {
             return Rect::new(0, 0, 0, 0);
@@ -476,7 +475,7 @@ impl Layout {
         if x < self.grid_left {
             return (x >= self.name_x && x < self.volume_x).then_some(Spot::Name(track));
         }
-        let spb = steps_per_beat(&pattern.tracks[track]);
+        let spb = pattern.tracks[track].steps_per_beat();
         let step = ((f64::from(x - self.grid_left) * f64::from(spb)) / self.beat_width()) as i64;
         let steps = i64::from(self.beats) * i64::from(spb);
         (step < steps).then(|| Spot::Cell {
@@ -485,9 +484,4 @@ impl Layout {
             step: (step % i64::from(spb)) as i32,
         })
     }
-}
-
-/// The steps per beat the grid shows of `track`.
-pub(crate) fn steps_per_beat(track: &Track) -> i32 {
-    track.steps_per_beat.clamp(1, MAX_STEPS_PER_BEAT)
 }

@@ -61,9 +61,11 @@ const LN2_OVER_1200: f64 = std::f64::consts::LN_2 / 1200.0;
 /// A level, an amount or a depth at or below this does nothing: its stage is skipped.
 const SILENT: f64 = 0.001;
 
-/// `x` inside `lo`–`hi`; `lo > hi` gives `lo` instead of a panic.
+/// `x` inside `lo`–`hi`, NaN and `lo > hi` giving `lo` (no panic, and no
+/// NaN into a voice). Not `ordrumbox_core::num::clamp`, which keeps NaN for
+/// the edits to refuse it.
 #[inline]
-fn clamp(x: f64, lo: f64, hi: f64) -> f64 {
+fn within(x: f64, lo: f64, hi: f64) -> f64 {
     x.min(hi).max(lo)
 }
 
@@ -129,8 +131,8 @@ struct Block<'a> {
 
 impl<'a> Block<'a> {
     fn new(p: &SynthPatch, sample_rate: f64, source: &'a [f32]) -> Self {
-        let pan = clamp(p.pan, -1.0, 1.0);
-        let q = clamp(p.filter_q, crate::SYNTH_MIN_Q, crate::SYNTH_MAX_Q);
+        let pan = within(p.pan, -1.0, 1.0);
+        let q = within(p.filter_q, crate::SYNTH_MIN_Q, crate::SYNTH_MAX_Q);
         let layer_count = p.unison_count.clamp(1, MAX_UNISON);
         let matrix = Matrix::new(&p.matrix);
         let lfo_wave = |lfo: &SynthLfo, is_bypassed: bool, source| {
@@ -159,17 +161,17 @@ impl<'a> Block<'a> {
             q,
             g: cutoff_coefficient(p.filter_freq, sample_rate),
             k: 1.0 / q,
-            widths: p.osc_width.map(|width| clamp(width, WIDTH_MIN, WIDTH_MAX)),
+            widths: p.osc_width.map(|width| within(width, WIDTH_MIN, WIDTH_MAX)),
             has_pitch_env: !p.bypass.pitch_env
                 && (p.pitch_env.amount != 0.0 || is_targeted(p, LfoTarget::PitchEnvAmount)),
             pitch_fall: fall_per_sample(p.pitch_env.decay, sample_rate),
             has_ring: !p.bypass.osc[0] && (p.ring > 0.0 || is_targeted(p, LfoTarget::Osc2Ring)),
             is_synced: p.is_osc2_synced,
             noise_mode: p.noise_mode,
-            noise_step: clamp(p.noise_rate / sample_rate, 0.0, 1.0),
+            noise_step: within(p.noise_rate / sample_rate, 0.0, 1.0),
             noise_weights: tap_weights(p.noise_filter_type),
             noise_g: cutoff_coefficient(p.noise_filter_freq, sample_rate),
-            noise_k: 1.0 / clamp(p.noise_filter_q, crate::SYNTH_MIN_Q, crate::SYNTH_MAX_Q),
+            noise_k: 1.0 / within(p.noise_filter_q, crate::SYNTH_MIN_Q, crate::SYNTH_MAX_Q),
             pan_left: ((pan + 1.0) * PI / 4.0).cos(),
             pan_right: ((pan + 1.0) * PI / 4.0).sin(),
             layers: layers(layer_count, p.unison_detune, p.unison_spread),
@@ -296,8 +298,8 @@ impl SynthVoice {
             note_start: start_time,
             rng: noise_seed(serial),
             sources: SourceValues {
-                velocity: clamp(patch.note_velocity, 0.0, 1.0),
-                key: clamp(patch.note_key, -1.0, 1.0),
+                velocity: within(patch.note_velocity, 0.0, 1.0),
+                key: within(patch.note_key, -1.0, 1.0),
                 random: noise_sample(xorshift32(noise_seed(serial))),
                 ..SourceValues::default()
             },
@@ -377,7 +379,7 @@ impl SynthVoice {
             let since_note = time - self.note_start;
             for (value, delay) in self.sources.lfo.iter_mut().zip(b.lfo_delays) {
                 if delay > 0.0 {
-                    *value *= clamp(since_note / delay, 0.0, 1.0);
+                    *value *= within(since_note / delay, 0.0, 1.0);
                 }
             }
         }
@@ -408,7 +410,7 @@ impl SynthVoice {
 
         let mut gains = [0.0; 3];
         for ((gain, base), slot) in gains.iter_mut().zip(p.osc_gain).zip(GAIN_SLOTS) {
-            *gain = clamp(modulated(mods, base, slot), 0.0, 1.0);
+            *gain = within(modulated(mods, base, slot), 0.0, 1.0);
         }
         self.width = pulse_widths(b, mods, p.osc_width);
         let mut bend = if b.has_pitch_env { self.pitch_env_ratio(p, b, mods) } else { 1.0 };
@@ -429,7 +431,7 @@ impl SynthVoice {
         let noise = self.noise(p, b, mods);
         let mut dry = [oscillators[0] * (1.0 - p.noise_mix) + noise, oscillators[1] * (1.0 - p.noise_mix) + noise];
 
-        let drive = clamp(modulated(mods, p.drive, Slot::Drive), 0.0, 1.0);
+        let drive = within(modulated(mods, p.drive, Slot::Drive), 0.0, 1.0);
         if drive > SILENT {
             let saturate = |x: f64| {
                 let driven = x * (1.0 + drive * 3.5);
@@ -561,7 +563,7 @@ impl SynthVoice {
     fn filter(&mut self, b: &Block, mods: &Mods, x: [f64; 2], cutoff: f64, is_swept: bool) -> [f64; 2] {
         let is_modulated = is_swept || is_moved(mods, Slot::Filter) || is_moved(mods, Slot::FilterQ);
         let (g, k) = if is_modulated {
-            let q = clamp(modulated(mods, b.q, Slot::FilterQ), crate::SYNTH_MIN_Q, crate::SYNTH_MAX_Q);
+            let q = within(modulated(mods, b.q, Slot::FilterQ), crate::SYNTH_MIN_Q, crate::SYNTH_MAX_Q);
             (cutoff_coefficient(cutoff, b.sample_rate), 1.0 / q)
         } else {
             (b.g, b.k)
@@ -582,7 +584,7 @@ fn pulse_widths(b: &Block, mods: &Mods, base: [f64; 3]) -> [f64; 3] {
     if !WIDTH_SLOTS.iter().any(|&slot| is_moved(mods, slot)) {
         return b.widths;
     }
-    std::array::from_fn(|n| clamp(modulated(mods, base[n], WIDTH_SLOTS[n]), WIDTH_MIN, WIDTH_MAX))
+    std::array::from_fn(|n| within(modulated(mods, base[n], WIDTH_SLOTS[n]), WIDTH_MIN, WIDTH_MAX))
 }
 
 /// `x` through the filter stages `first` and `second` (24 dB/oct only), at

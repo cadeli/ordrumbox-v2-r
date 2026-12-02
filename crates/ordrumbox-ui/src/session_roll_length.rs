@@ -9,7 +9,6 @@ use ordrumbox_core::steps::absolute_step;
 use super::Session;
 use crate::control::fmt;
 use crate::editors::MIN_LENGTH_SLIDER;
-use crate::piano_roll::steps_per_beat;
 
 /// The steps a drag changes a length by: a quarter of a step.
 const LENGTH_SNAP_STEPS: f64 = 0.25;
@@ -45,8 +44,8 @@ impl Session {
         };
         let Some(track) = self.track(t) else { return false };
         let Some(note) = track.notes.get(n) else { return false };
-        let spb = steps_per_beat(track);
-        let pattern_steps = self.pattern().map_or(1, |p| i64::from(p.beat_count.max(1))) * i64::from(spb);
+        let spb = track.steps_per_beat();
+        let pattern_steps = self.pattern().map_or(1, |p| i64::from(p.beat_count())) * i64::from(spb);
         // To the end of the pattern at most: a note does not outlast the loop it is in.
         let room = (pattern_steps - absolute_step(note.beat, note.step, spb)) as f64;
         let dragged = f64::from(x - press_x) / f64::from(cell.max(1));

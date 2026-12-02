@@ -145,7 +145,7 @@ impl Session {
                 }
             }
             Id::Master("compBypass") => {
-                let bypass = if self.output_panel.master().bypass >= 0.5 { 0.0 } else { 1.0 };
+                let bypass = if self.output_panel.master().is_bypassed() { 0.0 } else { 1.0 };
                 self.set_master_value("compBypass", bypass);
             }
             _ => {}
@@ -306,7 +306,7 @@ fn master_items(settings: &MasterSettings, mixer: &MixerLayout, scale: Scale, it
     // The compressor's on/off button (lit: on), named above it.
     let comp = Item::text(strip.bypass.x, strip.bypass.y - 11 * scale, "Comp", panel::dim(), scale);
     items.push(comp.skinned(Skin::Card));
-    let kind = Kind::Toggle { on: settings.bypass < 0.5 };
+    let kind = Kind::Toggle { on: !settings.is_bypassed() };
     items.push(Item::new(Some(Id::Master("compBypass")), strip.bypass, kind).skinned(Skin::Card));
 }
 

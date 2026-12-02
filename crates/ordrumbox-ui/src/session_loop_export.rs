@@ -4,6 +4,7 @@
 
 use super::Session;
 use super::session_files::NOTHING_TO_RENDER;
+use super::session_labels::modal_help;
 use super::session_overlay::Overlay;
 use super::session_types::{OverlayKey, RowClick, RowKey};
 use crate::panel::Step;
@@ -39,7 +40,7 @@ impl Draft {
             format!("{} Length    {:>2} {loops}", mark(0), self.loop_count),
             format!("{} [ Export... ]", mark(EXPORT_ROW)),
             String::new(),
-            "Up Down: line   Left Right: change   Enter: run   Esc: leave".into(),
+            modal_help(&[("Left Right", "change"), ("Enter", "run")]),
         ]
     }
 

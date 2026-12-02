@@ -26,11 +26,10 @@ pub fn humanize(pattern: &mut Pattern, scope: Scope, how: Humanize, rng: &mut Rn
     let velocity = how.velocity.clamp(0.0, 1.0);
     let mut changed = 0;
     for (t, track) in pattern.tracks.iter_mut().enumerate() {
-        let spb = track.steps_per_beat.max(1);
+        let spb = track.steps_per_beat();
         for note in track.notes.iter_mut().filter(|n| scope.holds(t, n, spb)) {
             let shift = round2((note.late_steps() + timing * spread(rng)).clamp(-MAX_SHIFT_STEPS, MAX_SHIFT_STEPS));
-            let played = if note.velocity.is_finite() { note.velocity } else { 0.8 };
-            let gain = round2((played * (1.0 + velocity * spread(rng))).clamp(0.0, 1.0));
+            let gain = round2((note.velocity * (1.0 + velocity * spread(rng))).clamp(0.0, 1.0));
             if shift != note.shift_steps || gain != note.velocity {
                 note.shift_steps = shift;
                 note.velocity = gain;

@@ -2,9 +2,9 @@
 //! start late, stray from the kit's level or from the note in their name.
 
 use crate::measure::{Measures, amplitude_db, median};
+use ordrumbox_core::midi_keys::parse_key_name;
 use ordrumbox_engine::analysis::hz_to_midi_float;
 
-const NOTE_NAMES: [&str; 12] = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 pub const DC_LIMIT: f64 = 0.02;
 /// Last 5 ms over the peak: louder than this, the sample is cut or fades very
 /// fast, which can click.
@@ -13,22 +13,10 @@ pub const LEAD_IN_LIMIT_MS: f64 = 5.0;
 const LEVEL_OUTLIER_DB: f64 = 6.0;
 const DETUNE_LIMIT_CENTS: f64 = 25.0;
 
-/// MIDI number of a note name such as `C3` or `F#2`.
-pub fn parse_note(text: &str) -> Result<i32, String> {
-    let split = text.find(|c: char| c.is_ascii_digit() || c == '-').ok_or_else(|| format!("{text} has no octave"))?;
-    let (name, octave) = text.split_at(split);
-    let semitone = NOTE_NAMES
-        .iter()
-        .position(|n| n.eq_ignore_ascii_case(name))
-        .ok_or_else(|| format!("{name} is not a note name"))?;
-    let octave: i32 = octave.parse().map_err(|_| format!("{octave} is not an octave"))?;
-    Ok((octave + 1) * 12 + semitone as i32)
-}
-
 /// The note a sample's name declares: `piano-c4` is C4.
 pub fn declared_note(name: &str) -> Option<i32> {
     let (_, last) = name.rsplit_once('-')?;
-    parse_note(last).ok()
+    parse_key_name(last).ok()
 }
 
 /// Cents from the pitch class of `midi` to `hz`, -600 to 600: the detector can
@@ -126,9 +114,6 @@ mod tests {
 
     #[test]
     fn notes_are_read_from_names() {
-        assert_eq!(parse_note("C3"), Ok(48));
-        assert_eq!(parse_note("f#2"), Ok(42));
-        assert!(parse_note("H3").is_err() && parse_note("C").is_err());
         assert_eq!(declared_note("acid-synth-c4"), Some(60));
         assert_eq!(declared_note("kick"), None);
         assert_eq!(declared_note("kick-deep"), None);

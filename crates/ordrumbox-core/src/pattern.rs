@@ -31,12 +31,15 @@ pub struct Pattern {
     pub extra: Object,
 }
 
+/// Beats of a new pattern or track: one measure of 4/4.
+pub const DEFAULT_BEAT_COUNT: i32 = 4;
+
 impl Default for Pattern {
     fn default() -> Self {
         Self {
             id: String::new(),
             name: None,
-            beat_count: 4,
+            beat_count: DEFAULT_BEAT_COUNT,
             description: String::new(),
             tags: Vec::new(),
             tracks: Vec::new(),
@@ -46,6 +49,13 @@ impl Default for Pattern {
 }
 
 impl Pattern {
+    /// Beats in the pattern, at least one: a damaged file's 0 or less plays,
+    /// draws and loops as one beat.
+    #[must_use]
+    pub fn beat_count(&self) -> i32 {
+        self.beat_count.max(1)
+    }
+
     /// Its style tag: its first tag that is not a feature ([`crate::tags`]),
     /// which groups it with the patterns of that style and teaches the style.
     #[must_use]

@@ -257,9 +257,8 @@ fn draw_lane(canvas: &mut Rows, shown: &LaneShown, layout: &SongLayout, (y, rows
     let (band_y, band_h) = layout.band(y, rows);
     canvas.fill_rect(left, band_y, page.body_w, band_h, theme::panel());
     draw_values(canvas, shown, layout, (band_y, band_h), page);
-    let first_step = page.first_measure * STEPS_PER_MEASURE;
-    let end_step = (page.first_measure + page.shown_measures) * STEPS_PER_MEASURE;
-    let x_of = |step: u32| layout.step_x(step.clamp(first_step, end_step), page.first_measure);
+    let std::ops::Range { start: first_step, end: end_step } = page.shown_steps();
+    let x_of = |step: u32| shown_x(layout, page, step);
     if layout.measure_width() >= MeasureZoom::STEPS * s {
         let tick_h = band_h / 4;
         for step in (first_step..end_step).filter(|s| s % STEPS_PER_BEAT != 0) {
@@ -271,6 +270,12 @@ fn draw_lane(canvas: &mut Rows, shown: &LaneShown, layout: &SongLayout, (y, rows
             canvas.fill_rect(x_of(step) - s.px(), band_y, s.px(), band_h, cell_color());
         }
     }
+}
+
+/// The x of `step`, held to the measures `page` shows.
+fn shown_x(layout: &SongLayout, page: &Page, step: u32) -> i32 {
+    let shown = page.shown_steps();
+    layout.step_x(step.clamp(shown.start, shown.end), page.first_measure)
 }
 
 /// A lane's values over its band `(top, height)`. A switch: each from its
@@ -287,9 +292,8 @@ fn draw_values(canvas: &mut Rows, shown: &LaneShown, layout: &SongLayout, band: 
 fn draw_switch(canvas: &mut Rows, shown: &LaneShown, layout: &SongLayout, (top, height): (i32, i32), page: &Page) {
     let s = layout.scale;
     let (lane, color) = (shown.lane, shown.color());
-    let first_step = page.first_measure * STEPS_PER_MEASURE;
-    let end_step = (page.first_measure + page.shown_measures) * STEPS_PER_MEASURE;
-    let x_of = |step: u32| layout.step_x(step.clamp(first_step, end_step), page.first_measure);
+    let std::ops::Range { start: first_step, end: end_step } = page.shown_steps();
+    let x_of = |step: u32| shown_x(layout, page, step);
     let points = lane.points();
     for (i, point) in points.iter().enumerate() {
         let end = points.get(i + 1).map_or(end_step, |next| next.step);

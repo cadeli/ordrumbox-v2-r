@@ -2,7 +2,7 @@
 //! and the envelope (the filter curve: `filter_curve.rs`).
 
 use ordrumbox_core::json::{Object, Value};
-use ordrumbox_core::lfo;
+use ordrumbox_dsp::lfo::{self, Wave};
 use ordrumbox_dsp::synth::ring;
 
 use super::{
@@ -27,9 +27,9 @@ pub fn lfo_value(lfo: &Object, time: f64, bpm: f64) -> f64 {
     if freq <= 0.0 {
         return 0.0;
     }
-    let wave = lfo.get("wave").and_then(Value::as_str).unwrap_or("sine");
-    let code = WAVES.iter().position(|w| *w == wave).unwrap_or(0) as f64;
-    lfo::waveform(time * freq, code)
+    let name = lfo.get("wave").and_then(Value::as_str).unwrap_or("sine");
+    let shape = WAVES.iter().zip(Wave::ALL).find_map(|(w, shape)| (*w == name).then_some(shape)).unwrap_or_default();
+    lfo::wave(time * freq, shape)
 }
 
 /// The modulation the playing LFOs add to `path` at `time`, through the
@@ -86,7 +86,7 @@ fn wave_at(wave: &str, p: f64, cycle: f64, width: f64) -> f64 {
         }
         "sawtooth" => 2.0 * p - 1.0,
         "triangle" => 4.0 * (p - 0.5).abs() - 1.0,
-        "random" => lfo::waveform(cycle + p, 4.0),
+        "random" => lfo::sample_and_hold((cycle + p).floor()),
         _ => (2.0 * PI * p).sin(),
     }
 }

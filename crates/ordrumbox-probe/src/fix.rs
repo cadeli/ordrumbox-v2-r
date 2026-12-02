@@ -7,7 +7,7 @@ use ordrumbox_dsp::SampleBuffer;
 use ordrumbox_engine::kit::KIT_PEAK_DB;
 
 use crate::kit::{DC_LIMIT, END_LEVEL_LIMIT_DB, LEAD_IN_LIMIT_MS};
-use crate::measure::{END_WINDOW_MS, LEAD_IN_LEVEL, amplitude_db, rms};
+use crate::measure::{END_WINDOW_MS, LEAD_IN_LEVEL, amplitude_db, peak, rms};
 
 /// Long enough to sound like the sample's own decay, short enough for a short sample.
 pub const DEFAULT_FADE_OUT_MS: f64 = 130.0;
@@ -53,10 +53,6 @@ fn frames_of(ms: f64, rate: f64) -> usize {
 fn mono(channels: &[Vec<f64>]) -> Vec<f64> {
     let count = channels.len() as f64;
     (0..channels[0].len()).map(|i| channels.iter().map(|c| c[i]).sum::<f64>() / count).collect()
-}
-
-fn peak(samples: &[f64]) -> f64 {
-    samples.iter().fold(0.0, |m, s| m.max(s.abs()))
 }
 
 /// A 2nd-order Butterworth high-pass filter, run over `samples`.

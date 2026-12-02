@@ -126,7 +126,7 @@ pub(super) fn modulated_adsr(mods: &Mods, adsr: Adsr, slots: [Slot; 4]) -> Adsr 
     Adsr {
         attack: modulated(mods, adsr.attack, attack).max(0.0),
         decay: modulated(mods, adsr.decay, decay).max(0.0),
-        sustain: super::clamp(modulated(mods, adsr.sustain, sustain), 0.0, 1.0),
+        sustain: super::within(modulated(mods, adsr.sustain, sustain), 0.0, 1.0),
         release: modulated(mods, adsr.release, release).max(0.0),
     }
 }

@@ -1,7 +1,7 @@
 //! Drawing the pattern grid: the ruler, the rows and their steps, the
 //! lane under them and the zone.
 
-use super::layout::{ADD_TRACK_LABEL, Layout, RULER_HEIGHT, steps_per_beat};
+use super::layout::{ADD_TRACK_LABEL, Layout, RULER_HEIGHT};
 use super::{
     ACCENT, AUTO, CURSOR, LABEL_CHARS, LOOP_MARK, LaneBars, MUTE_ON, MuteSolo, PAGE_STEPS_PER_BEAT, PLAYHEAD, PLAYING,
     SELECTED, SOLO_ON, View, background_color, box_off_color, cell_beat_color, cell_color, focus_row_color,
@@ -16,6 +16,7 @@ use crate::theme::{ZONE, ZONE_OPACITY};
 use crate::{editors, piano_roll, theme};
 use ordrumbox_core::note_positions::SubKind;
 use ordrumbox_core::steps::absolute_step;
+use ordrumbox_core::track::DEFAULT_STEPS_PER_BEAT;
 use ordrumbox_core::{Note, Pattern, RetriggerSpacing, Track};
 use ordrumbox_logic::block::Zone;
 
@@ -24,8 +25,11 @@ use ordrumbox_logic::block::Zone;
 pub(super) fn draw_ruler(canvas: &mut Canvas, pattern: &Pattern, view: &View, layout: &Layout) {
     let scale = layout.scale;
     let y = layout.top - RULER_HEIGHT * scale;
-    let spb =
-        view.cursor.and_then(|c| pattern.tracks.get(c.track)).or(pattern.tracks.first()).map_or(4, steps_per_beat);
+    let spb = view
+        .cursor
+        .and_then(|c| pattern.tracks.get(c.track))
+        .or(pattern.tracks.first())
+        .map_or(DEFAULT_STEPS_PER_BEAT, Track::steps_per_beat);
     let ruler = layout.ruler(spb);
     ruler.draw_marks(canvas, &view.ruler_marks);
     let playing =
@@ -221,7 +225,7 @@ fn draw_lane_logo(canvas: &mut Canvas, layout: &Layout) {
 pub(super) fn draw_lane(canvas: &mut Canvas, pattern: &Pattern, view: &View, layout: &Layout) {
     let (lane_track, lane) = view.lane;
     let track = lane_track.and_then(|t| pattern.tracks.get(t).map(|track| (t, track)));
-    let spb = track.map_or(PAGE_STEPS_PER_BEAT, |(_, track)| steps_per_beat(track));
+    let spb = track.map_or(PAGE_STEPS_PER_BEAT, |(_, track)| track.steps_per_beat());
     let bars = track.and_then(|(t, track)| {
         let prop = editors::LANES.get(lane).and_then(|(key, _)| editors::note_prop(key))?;
         let selected = view.selected.filter(|&(st, _)| st == t).map(|(_, n)| n);
@@ -280,7 +284,7 @@ struct TrackSteps<'a> {
 
 impl<'a> TrackSteps<'a> {
     fn new(track: &Track, index: usize, layout: &'a Layout) -> Self {
-        let steps_per_beat = steps_per_beat(track);
+        let steps_per_beat = track.steps_per_beat();
         Self {
             layout,
             steps_per_beat,

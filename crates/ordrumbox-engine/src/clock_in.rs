@@ -6,6 +6,7 @@
 
 use crate::engine::HostTransport;
 use crate::midi::ClockMessage;
+use ordrumbox_core::num::round_to;
 
 /// Pulses in a beat.
 const PULSES_PER_BEAT: f64 = 24.0;
@@ -83,7 +84,7 @@ impl ClockFollower {
         let raw = self.interval.map_or(fallback_bpm, |interval| 60.0 / (interval * PULSES_PER_BEAT));
         let bpm = match self.reported_bpm {
             Some(reported) if (reported - raw).abs() <= TEMPO_STEP => reported,
-            _ => (raw * 10.0).round() / 10.0,
+            _ => round_to(raw, 1),
         };
         self.reported_bpm = Some(bpm);
         let live = self.last_pulse.filter(|&last| now - last <= STALE_SECONDS);

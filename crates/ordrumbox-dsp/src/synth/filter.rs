@@ -3,7 +3,7 @@
 
 use std::f64::consts::PI;
 
-use super::clamp;
+use super::within;
 use crate::svf::SvfCoeffs;
 
 /// Highest filter cutoff, as a fraction of the sample rate.
@@ -12,7 +12,7 @@ pub(super) const MAX_CUTOFF_RATIO: f64 = 0.45;
 /// Filter coefficient `g` of a cutoff of `freq` Hz, kept in the audible
 /// range and under [`MAX_CUTOFF_RATIO`].
 pub(super) fn cutoff_coefficient(freq: f64, sample_rate: f64) -> f64 {
-    let freq = clamp(freq, crate::MIN_FILTER_FREQ, crate::MAX_FILTER_FREQ).min(sample_rate * MAX_CUTOFF_RATIO);
+    let freq = within(freq, crate::MIN_FILTER_FREQ, crate::MAX_FILTER_FREQ).min(sample_rate * MAX_CUTOFF_RATIO);
     (PI * freq / sample_rate).tan()
 }
 
@@ -20,7 +20,7 @@ pub(super) fn cutoff_coefficient(freq: f64, sample_rate: f64) -> f64 {
 /// modulation may have pushed out of range.
 #[inline]
 pub(super) fn coefficients(g: f64, k: f64) -> SvfCoeffs {
-    SvfCoeffs::new(clamp(g, 0.0001, 10.0), clamp(k, 0.05, 10.0))
+    SvfCoeffs::new(within(g, 0.0001, 10.0), within(k, 0.05, 10.0))
 }
 
 #[cfg(test)]

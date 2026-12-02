@@ -5,7 +5,7 @@
 use ordrumbox_core::Library;
 use ordrumbox_engine::offline::{self, RenderSetup, Stereo};
 
-use crate::measure::amplitude_db;
+use crate::measure::{amplitude_db, peak};
 
 /// The choke group both hi-hats are in, when they are in one.
 pub const HAT_GROUP: i32 = 1;
@@ -53,18 +53,14 @@ fn library(group: Option<i32>) -> Result<Library, String> {
     Ok(library)
 }
 
-fn peak(signal: &[f32]) -> f32 {
-    signal.iter().fold(0.0_f32, |peak, s| peak.max(s.abs()))
-}
-
 /// The open hi-hat's level before each closed one, and what is left of it
 /// after, over every beat of its stem.
-fn open_levels(open: &[f32], sample_rate: u32) -> (f32, f32) {
+fn open_levels(open: &[f32], sample_rate: u32) -> (f64, f64) {
     let rate = f64::from(sample_rate);
     let beat_frames = (rate * 60.0 / BPM) as usize;
     let closed_frames = beat_frames * CLOSED_STEP / STEPS_PER_BEAT;
     let settle_frames = (rate * SETTLE_SECONDS) as usize;
-    let (mut before, mut after) = (0.0_f32, 0.0_f32);
+    let (mut before, mut after) = (0.0_f64, 0.0_f64);
     for beat in open.chunks(beat_frames) {
         let (head, tail) = beat.split_at(closed_frames.min(beat.len()));
         before = before.max(peak(head));
@@ -84,8 +80,8 @@ pub fn render_choke(setup: &RenderSetup, group: Option<i32>) -> Result<ChokeRend
     }
     let mix =
         offline::render_pattern(&library, 0, LISTEN_LOOPS, setup, None).ok_or("the choke pattern renders nothing")?;
-    let open_db = amplitude_db(f64::from(before));
-    let left_db = (after > 0.0).then(|| amplitude_db(f64::from(after)) - open_db);
+    let open_db = amplitude_db(before);
+    let left_db = (after > 0.0).then(|| amplitude_db(after) - open_db);
     Ok(ChokeRender { mix, open_db, left_db })
 }
 

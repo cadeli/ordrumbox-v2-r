@@ -118,7 +118,7 @@ impl BeatWindow {
     pub fn reveal(&mut self, shown: i32, beat: i32) {
         let shown = shown.max(1);
         if !(self.first..self.first + shown).contains(&beat) {
-            self.first = beat.max(0) / shown * shown;
+            self.first = page_start(beat.max(0), shown);
         }
     }
 
@@ -137,7 +137,7 @@ impl BeatWindow {
         if let Some(beat) = playhead {
             let page = beat / shown;
             if self.seen_page != Some(page) && !visible(self.first, beat) {
-                self.first = page * shown;
+                self.first = page_start(beat, shown);
             }
             self.seen_page = Some(page);
             self.seen_cursor = None;
@@ -145,12 +145,17 @@ impl BeatWindow {
             self.seen_page = None;
             if let Some(beat) = cursor.filter(|&beat| self.seen_cursor != Some(beat)) {
                 if !visible(self.first, beat) {
-                    self.first = beat / shown * shown;
+                    self.first = page_start(beat, shown);
                 }
                 self.seen_cursor = Some(beat);
             }
         }
     }
+}
+
+/// The first beat of the page of `shown` beats (`shown > 0`) that holds `beat`.
+fn page_start(beat: i32, shown: i32) -> i32 {
+    beat / shown * shown
 }
 
 #[cfg(test)]

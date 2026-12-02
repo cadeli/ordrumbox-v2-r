@@ -5,6 +5,7 @@
 //! a new sound output starts the sound again, which reloads the session as
 //! File > Change user data folder does; a new MIDI input is opened by the program.
 
+use super::session_labels::modal_help;
 use ordrumbox_core::json::Value;
 
 use super::Session;
@@ -123,7 +124,7 @@ impl Prefs {
             })
             .collect();
         lines.push(String::new());
-        lines.push("Up Down: line   Enter, Left Right: change   Esc: leave as it was".into());
+        lines.push(modal_help(&[("Enter, Left Right", "change")]));
         lines
     }
 

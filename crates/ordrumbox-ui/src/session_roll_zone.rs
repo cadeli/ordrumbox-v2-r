@@ -15,9 +15,10 @@ use super::session_labels::{copied_message, deleted_message, pasted_message};
 use super::session_selection::Clipboard;
 use super::session_song::is_drag_start;
 use super::session_zone::beats_label;
-use crate::note_drag::{MIDDLE_C, midi_name};
-use crate::piano_roll::{RollSpan, RollSpot, TOTAL_KEYS, key_row, row_key, steps_per_beat};
+use crate::piano_roll::{RollSpan, RollSpot, key_row, row_key};
 use crate::ui_input::Button;
+use ordrumbox_core::midi_keys::ROLL_KEY_COUNT;
+use ordrumbox_core::midi_keys::{MIDDLE_C, key_name};
 
 /// A Shift+press on a cell of the piano roll that may become a zone.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -120,7 +121,7 @@ impl Session {
         let (st, n) = self.selection.selected.filter(|&(st, _)| st == t)?;
         let track = self.track(st)?;
         let note = track.notes.get(n)?;
-        let cell = (absolute_step(note.beat, note.step, steps_per_beat(track)), note_key(note, track));
+        let cell = (absolute_step(note.beat, note.step, track.steps_per_beat()), note_key(note, track));
         RollZone::between(self.pattern()?, t, cell, cell)
     }
 
@@ -171,7 +172,7 @@ impl Session {
             self.message = "put the cursor (arrows) or select a note where to paste".into();
             return;
         };
-        let keys = row_key(0)..=row_key(TOTAL_KEYS - 1);
+        let keys = row_key(0)..=row_key(ROLL_KEY_COUNT - 1);
         let pasted = self.editor.paste_roll_block(self.pattern_index, t, (step, row_key(row)), block, keys);
         if pasted.placed > 0 || pasted.zone.is_some() {
             self.edited();
@@ -184,7 +185,7 @@ impl Session {
     /// `BASS, beats 1-2, C2-G2`: the track, the time and the keys of a zone.
     fn roll_zone_label(&self, zone: &RollZone) -> String {
         let name = self.track(zone.track).map(|t| t.name.as_str()).unwrap_or_default();
-        let key = |key: i32| midi_name(key + MIDDLE_C as i32);
+        let key = |key: i32| key_name(key + MIDDLE_C as i32);
         let keys = if zone.low_key == zone.high_key {
             key(zone.low_key)
         } else {

@@ -7,6 +7,7 @@ use crate::piano_roll::{RollLayout, RollView};
 use crate::scale::Scale;
 use crate::scroll_thumb::Edge;
 use crate::view::BarHold;
+use ordrumbox_core::Track;
 
 /// What the pointer at `x` puts on the bar: the first beat that centres the
 /// thumb on it, the beat of the track under it, and the pattern's beats.
@@ -19,7 +20,7 @@ pub(super) fn bar_at(layout: &RollLayout, view: &RollView, x: i32) -> BarAt {
 
 /// The hold a press on the bar takes: of a handle (`Some`) or the rest.
 pub(super) fn bar_hold(layout: &RollLayout, view: &RollView, edge: Option<Edge>) -> BarHold {
-    let first = view.page_steps().0 / i64::from(crate::piano_roll::steps_per_beat(view.track));
+    let first = view.page_steps().0 / i64::from(view.track.steps_per_beat());
     edge.map_or(BarHold::Scroll, |edge| BarHold::zoom(edge, first as i32, layout.shown(view) as i32))
 }
 
@@ -27,7 +28,7 @@ impl Session {
     /// Bring the playhead in sight of the roll when it moves on to another
     /// page of the beats shown.
     pub(super) fn roll_follow_playhead(&mut self) {
-        let Some(spb) = self.roll_track().and_then(|t| self.track(t)).map(crate::piano_roll::steps_per_beat) else {
+        let Some(spb) = self.roll_track().and_then(|t| self.track(t)).map(Track::steps_per_beat) else {
             return;
         };
         let beat = self.roll_playhead().map(|step| (step / i64::from(spb)) as i32);

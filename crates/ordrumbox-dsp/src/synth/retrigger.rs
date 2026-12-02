@@ -22,8 +22,8 @@ impl SynthVoice {
     pub fn retrigger(&mut self, patch: &SynthPatch, time: f64, serial: u64, how: Retrigger) {
         let offset = if how == Retrigger::Restart { 0.0 } else { self.pitch_offset_to(patch) };
         let sources = SourceValues {
-            velocity: clamp(patch.note_velocity, 0.0, 1.0),
-            key: clamp(patch.note_key, -1.0, 1.0),
+            velocity: within(patch.note_velocity, 0.0, 1.0),
+            key: within(patch.note_key, -1.0, 1.0),
             random: noise_sample(xorshift32(noise_seed(serial))),
             ..self.sources
         };

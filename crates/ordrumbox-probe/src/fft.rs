@@ -1,39 +1,8 @@
-//! A radix-2 FFT and the windowed power spectrum made from it.
+//! The windowed power spectrum of a segment, through the engine's FFT.
 
-use std::f64::consts::{PI, TAU};
+use std::f64::consts::PI;
 
-/// In-place forward FFT; the length of `re` and `im` is a power of two.
-fn transform(re: &mut [f64], im: &mut [f64]) {
-    let size = re.len();
-    let mut j = 0;
-    for i in 1..size {
-        let mut bit = size >> 1;
-        while j & bit != 0 {
-            j ^= bit;
-            bit >>= 1;
-        }
-        j |= bit;
-        if i < j {
-            re.swap(i, j);
-            im.swap(i, j);
-        }
-    }
-    let mut length = 2;
-    while length <= size {
-        for start in (0..size).step_by(length) {
-            for k in 0..length / 2 {
-                let angle = -TAU * k as f64 / length as f64;
-                let (w_im, w_re) = angle.sin_cos();
-                let (a, b) = (start + k, start + k + length / 2);
-                let t_re = re[b] * w_re - im[b] * w_im;
-                let t_im = re[b] * w_im + im[b] * w_re;
-                (re[b], im[b]) = (re[a] - t_re, im[a] - t_im);
-                (re[a], im[a]) = (re[a] + t_re, im[a] + t_im);
-            }
-        }
-        length <<= 1;
-    }
-}
+use ordrumbox_engine::fft::fft;
 
 /// Power per bin (`size / 2 + 1` bins) of `segment` under a Hann window as
 /// long as the segment, zero-padded to `size`, a power of two. A sine of
@@ -47,7 +16,7 @@ pub fn power_spectrum(segment: &[f64], size: usize) -> Vec<f64> {
         re[i] = sample * window;
         window_sum += window;
     }
-    transform(&mut re, &mut im);
+    fft(&mut re, &mut im);
     let scale = if window_sum > 0.0 { 2.0 / window_sum } else { 0.0 };
     (0..=size / 2).map(|i| (re[i] * re[i] + im[i] * im[i]) * scale * scale).collect()
 }
@@ -55,6 +24,7 @@ pub fn power_spectrum(segment: &[f64], size: usize) -> Vec<f64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::f64::consts::TAU;
 
     #[test]
     fn a_sine_reads_its_amplitude_in_its_bin() {

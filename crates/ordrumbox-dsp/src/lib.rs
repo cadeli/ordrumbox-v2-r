@@ -58,6 +58,33 @@ macro_rules! audio_params {
     };
 }
 
+/// Decibels per neper: `20 / ln 10`.
+const DB_PER_NEPER: f64 = 20.0 / std::f64::consts::LN_10;
+
+/// The linear gain of `db` decibels: 0 dB is 1. The same rule as
+/// `ordrumbox_core::num::db_to_gain`, through `exp`, the faster.
+#[inline]
+#[must_use]
+pub(crate) fn db_to_gain(db: f64) -> f64 {
+    (db / DB_PER_NEPER).exp()
+}
+
+/// The decibels of the linear gain `gain`: 1 is 0 dB, 0 minus infinity. The
+/// same rule as `ordrumbox_core::num::gain_to_db`.
+#[inline]
+#[must_use]
+pub(crate) fn gain_to_db(gain: f64) -> f64 {
+    gain.ln() * DB_PER_NEPER
+}
+
+/// Whether a switch setting is on: from 0.5, its nearest code. The same rule
+/// as `ordrumbox_core::automation::is_on`, which writes the switches.
+#[inline]
+#[must_use]
+pub fn is_on(value: f32) -> bool {
+    value >= 0.5
+}
+
 /// `x` wrapped into `[0, period)` ([`f64::rem_euclid`]); a tiny negative `x`,
 /// which `rem_euclid` rounds up to `period`, is `0`, so the result can index
 /// a buffer of `period` frames. NaN stays NaN.

@@ -82,7 +82,7 @@ pub fn find_return(key: &str) -> Option<&'static Param> {
 /// uses (clamped): the input when bypassed.
 pub fn transfer(master: &MasterSettings, input: f64) -> f64 {
     let master = master.clamped();
-    if master.bypass >= 0.5 {
+    if master.is_bypassed() {
         return input;
     }
     let (threshold, ratio, knee) =
@@ -143,7 +143,7 @@ pub fn draw_curve(canvas: &mut Canvas, master: &MasterSettings, r: Rect, s: Scal
     }
     let (from, to) = (CURVE_X.0.max(CURVE_Y.0), CURVE_X.1.min(CURVE_Y.1));
     line(canvas, (x_px(from), y_px(from)), (x_px(to), y_px(to)), s.px(), muted_color(), Some((6 * s, 6 * s)));
-    let bypass = master.bypass >= 0.5;
+    let bypass = master.is_bypassed();
     let threshold = f64::from(master.threshold);
     if !bypass && (CURVE_X.0..=CURVE_X.1).contains(&threshold) {
         let x = x_px(threshold).min(r.x + r.w - 1);

@@ -325,6 +325,15 @@ pub enum Id {
     ControlMenu,
 }
 
+impl Id {
+    /// The control at `index` of `synth_view::all_fields`, a list far
+    /// shorter than `u16::MAX` (past it, saturated).
+    #[must_use]
+    pub fn synth_field(index: usize) -> Self {
+        Self::SynthField(u16::try_from(index).unwrap_or(u16::MAX))
+    }
+}
+
 /// What a widget shows.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Kind {

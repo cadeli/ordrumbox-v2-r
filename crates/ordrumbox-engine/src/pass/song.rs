@@ -38,6 +38,11 @@ pub struct SongContext<'a> {
     pub sample_rate: f64,
 }
 
+/// The first strip of `strips` (pattern, track) that plays a track named `name`.
+fn strip_named(strips: &[(usize, usize)], patterns: &[Pattern], name: &str) -> Option<usize> {
+    strips.iter().position(|&(p, t)| patterns[p].tracks[t].name == name)
+}
+
 /// One strip per track name over the song's patterns, in song order (the
 /// mixer's strips are keyed by track name): `(pattern, track)` of the first
 /// track with each name.
@@ -51,7 +56,7 @@ pub fn song_strips(song: &Song, patterns: &[Pattern]) -> Vec<(usize, usize)> {
         }
         seen.push(p);
         for (t, track) in patterns[p].tracks.iter().enumerate() {
-            if !strips.iter().any(|&(sp, st)| patterns[sp].tracks[st].name == track.name) {
+            if strip_named(&strips, patterns, &track.name).is_none() {
                 strips.push((p, t));
             }
         }
@@ -144,8 +149,7 @@ struct SongPassParts<'a> {
 impl SongPassParts<'_> {
     /// The strip that track `t` of pattern `p` plays on: the first one with its name.
     fn strip_of(&self, p: usize, t: usize) -> Option<usize> {
-        let name = &self.context.patterns[p].tracks[t].name;
-        self.strips.iter().position(|&(sp, st)| self.context.patterns[sp].tracks[st].name == *name)
+        strip_named(self.strips, self.context.patterns, &self.context.patterns[p].tracks[t].name)
     }
 
     /// The events of `notes`, which pattern `p` plays on tick `t` of the

@@ -23,7 +23,7 @@ Doublons repérés dans la revue (un seul correctif) : **145 = 223** (répéter 
 | 9 | Génération et composition | P3 moyenne | 18 | **oui** |
 | 10 | Interaction UI | P3 moyenne | 11 | tables de test |
 | 11 | Éditeur de synthé et préréglages | P3 moyenne | 16 | possible |
-| 12 | Une source unique dans `core` | P4 dette | 33 | non (sauf écart) |
+| 12 | Une source unique dans `core` ✅ | P4 dette | 33 | non (sauf écart) |
 | 13 | Types : `enum`, `Option`, structs | P4 dette | 20 | non |
 | 14 | Performance du chemin audio | P4 dette | 13 | **≤ 2e-5** |
 | 15 | Globales et logique dans l'app | P4 dette | 5 | non |
@@ -203,7 +203,7 @@ L'éditeur recopie la voix et le modèle ; les copies ont divergé.
 
 ## P4 — Dette qui prépare les bugs
 
-### Lot 12 — Une source unique dans `core`
+### Lot 12 — Une source unique dans `core` ✅
 
 Une règle qui doit rester la même partout : une fonction ou une constante, dans la caisse la plus
 basse. À faire tôt : les lots 7–11 s'en servent.

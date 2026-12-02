@@ -77,6 +77,7 @@ fn byte(bytes: &[u8], at: usize) -> Option<u8> {
 }
 
 /// Value and bytes read (a missing byte reads as 0 and ends it).
+#[must_use]
 pub fn decode_vlq(bytes: &[u8], offset: usize) -> (u32, usize) {
     let (mut value, mut read) = (0u32, 0usize);
     loop {
@@ -91,6 +92,7 @@ pub fn decode_vlq(bytes: &[u8], offset: usize) -> (u32, usize) {
 }
 
 /// `value` as a MIDI variable-length quantity.
+#[must_use]
 pub fn encode_vlq(mut value: u32) -> Vec<u8> {
     let mut bytes = vec![(value & 0x7f) as u8];
     value >>= 7;
@@ -161,7 +163,7 @@ fn event_body(bytes: &[u8], pos: usize, status: u8) -> (Option<EventKind>, usize
         let meta_type = byte(bytes, pos);
         let (len, read) = decode_vlq(bytes, pos + 1);
         let from = pos + 1 + read;
-        let to = from.saturating_add(len as usize);
+        let to = from.saturating_add(usize::try_from(len).unwrap_or(usize::MAX));
         let data = bytes.get(from.min(bytes.len())..to.min(bytes.len())).unwrap_or_default().to_vec();
         return (Some(EventKind::Meta { meta_type, data }), to);
     }
@@ -169,7 +171,7 @@ fn event_body(bytes: &[u8], pos: usize, status: u8) -> (Option<EventKind>, usize
         // A sysex: `F0 length data` (or `F7 length data`, a continued or
         // escaped packet).
         let (len, read) = decode_vlq(bytes, pos);
-        return (None, (pos + read).saturating_add(len as usize));
+        return (None, (pos + read).saturating_add(usize::try_from(len).unwrap_or(usize::MAX)));
     }
     let (hi, channel) = (status & 0xf0, status & 0x0f);
     if hi == 0xc0 || hi == 0xd0 {
@@ -183,6 +185,7 @@ fn event_body(bytes: &[u8], pos: usize, status: u8) -> (Option<EventKind>, usize
 }
 
 /// The header and the tracks, chunk by chunk.
+#[must_use]
 pub fn parse(bytes: &[u8]) -> Midi {
     let mut header = Header { format: 0, track_count: 0, division: 96 };
     let mut tracks = Vec::new();
@@ -190,7 +193,7 @@ pub fn parse(bytes: &[u8]) -> Midi {
     let mut i = 0usize;
     while i + 8 <= bytes.len() {
         let tag = &bytes[i..i + 4];
-        let length = read_u32(bytes, i + 4) as usize;
+        let length = usize::try_from(read_u32(bytes, i + 4)).unwrap_or(usize::MAX);
         if tag == b"MThd" {
             header = Header {
                 format: read_u16(bytes, i + 8),
@@ -273,6 +276,7 @@ impl Midi {
 }
 
 /// 0–127 to 0–1, 2 decimals.
+#[must_use]
 pub fn velocity_to_unit(velocity: u8) -> f64 {
     ordrumbox_core::num::round2(f64::from(velocity) / 127.0)
 }

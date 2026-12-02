@@ -57,8 +57,8 @@ impl Strip {
         }
         let (mut comb_l, mut comb_r) = (0.0, 0.0);
         for (left, right) in self.combs_l.iter_mut().zip(&mut self.combs_r) {
-            comb_l += left.process(input, v.damp1, v.damp2, v.room);
-            comb_r += right.process(input, v.damp1, v.damp2, v.room);
+            comb_l += left.process(input, v.damping, v.undamped, v.room);
+            comb_r += right.process(input, v.damping, v.undamped, v.room);
         }
         for (left, right) in self.allpass_l.iter_mut().zip(&mut self.allpass_r) {
             comb_l = left.process(comb_l);

@@ -33,7 +33,7 @@ pub fn draw(canvas: &mut Canvas, view: &View, scale: Scale) {
     } else if view.synth || view.mixer {
         // Painted by the session (`draw_synth`, `draw_mixer`).
     } else if let Some((roll, title)) = &view.piano_roll {
-        let spb = piano_roll::steps_per_beat(roll.track);
+        let spb = roll.track.steps_per_beat();
         let layout = RollLayout::new(
             body.main_w,
             body.editor_h,

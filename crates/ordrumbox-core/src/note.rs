@@ -19,6 +19,8 @@ pub const MAX_LOADED_RETRIGGER_COUNT: i32 = 64;
 const LOADED_MAX: [(&str, i32); 3] =
     [("beat", MAX_LOADED_BEATS), ("step", MAX_LOADED_STEPS), ("retriggerCount", MAX_LOADED_RETRIGGER_COUNT)];
 
+/// The velocity of a new note.
+pub const DEFAULT_VELOCITY: f64 = 0.8;
 /// The velocity from which a note is an accent: the generators accent at
 /// 0.95 give or take 0.05.
 pub const ACCENT_VELOCITY: f64 = 0.9;
@@ -29,8 +31,9 @@ json_record! {
     /// One note. The field order is the compact-format key order
     /// (`NOTE_KEY_ORDER`): a `noteKeys` header lists its keys in this order.
     pub struct Note {
-        /// Playback volume, 0–1.
-        velocity: f64 = 0.8 => "velocity",
+        /// Playback volume, 0–1; always finite: a file holds no NaN or
+        /// infinity, and an edit refuses one.
+        velocity: f64 = DEFAULT_VELOCITY => "velocity",
         /// Beat index within the track, 0-based (a measure is 4 beats).
         beat: i32 = 0 => "beat",
         /// Step within the beat, `0..stepsPerBeat`.
@@ -208,8 +211,7 @@ impl Note {
 
     /// `stepPercent` as `step` gives it at `steps_per_beat` steps per beat.
     fn derived_step_percent(&self, steps_per_beat: i32) -> f64 {
-        let steps_per_beat = if steps_per_beat == 0 { 4 } else { steps_per_beat };
-        (f64::from(self.step) * 100.0 / f64::from(steps_per_beat)).round()
+        crate::steps::step_percent(self.step, steps_per_beat)
     }
 
     /// The `stepPercent` a file must hold: the kept one when `step` does not

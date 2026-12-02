@@ -13,7 +13,14 @@ use crate::block::{Pasted, note_units, place_note, step_units};
 /// transposition included.
 #[must_use]
 pub fn note_key(note: &Note, track: &Track) -> i32 {
-    (track.transpose + note.pitch).round() as i32
+    pitch_key(track.transpose + note.pitch)
+}
+
+/// The key a pitch shows on, semitones from middle C: the nearest whole one.
+#[must_use]
+pub fn pitch_key(pitch: f64) -> i32 {
+    // Saturating: a pitch off the keyboard stays off it.
+    pitch.round() as i32
 }
 
 /// A rectangle of a track's piano roll: the time from `start_units`
@@ -92,7 +99,7 @@ pub fn delete_roll_zone(pattern: &mut Pattern, zone: &RollZone) -> usize {
     let Some(track) = pattern.tracks.get_mut(zone.track) else { return 0 };
     let (spb, transpose) = (track.steps_per_beat, track.transpose);
     let count = track.notes.len();
-    track.notes.retain(|n| !zone.holds(note_units(n, spb), (transpose + n.pitch).round() as i32));
+    track.notes.retain(|n| !zone.holds(note_units(n, spb), pitch_key(transpose + n.pitch)));
     count - track.notes.len()
 }
 
@@ -139,12 +146,12 @@ pub fn paste_roll_block(
         low_key: top_key - block.key_count + 1,
         high_key: top_key,
     };
-    track.notes.retain(|n| !zone.holds(note_units(n, spb), (transpose + n.pitch).round() as i32));
+    track.notes.retain(|n| !zone.holds(note_units(n, spb), pitch_key(transpose + n.pitch)));
     let mut pasted = Pasted::default();
     for (offset, note) in &block.notes {
         let moved = Note { pitch: f64::from(top_key) + note.pitch - transpose, ..note.clone() };
         let placed = place_note(&moved, start + offset, spb, track.beat_count)
-            .filter(|n| keys.contains(&((transpose + n.pitch).round() as i32)));
+            .filter(|n| keys.contains(&(pitch_key(transpose + n.pitch))));
         let Some(placed) = placed else {
             pasted.dropped += 1;
             continue;

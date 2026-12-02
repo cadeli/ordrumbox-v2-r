@@ -86,7 +86,7 @@ impl Session {
         if !layout.table_contains(x, y) || count <= layout.shown() {
             return false;
         }
-        let first = (self.kit_first(&layout) as isize - lines).clamp(0, layout.last_first(count) as isize) as usize;
+        let first = self.kit_first(&layout).saturating_add_signed(lines.saturating_neg()).min(layout.last_first(count));
         self.kit_editor.list.scroll = (self.kit_editor.sample.unwrap_or(0), first);
         true
     }

@@ -2,10 +2,11 @@
 
 use ordrumbox_core::steps::MAX_BEATS;
 
-use super::{DEFAULT_BEAT_COUNT, Editor, pattern_name};
+use super::{Editor, pattern_name};
 use crate::history::Change;
 use ordrumbox_core::Pattern;
 use ordrumbox_core::ids::{slugify, unique_id};
+use ordrumbox_core::pattern::DEFAULT_BEAT_COUNT;
 use ordrumbox_core::song::{DEFAULT_BPM, clamp_bpm};
 use std::collections::HashSet;
 

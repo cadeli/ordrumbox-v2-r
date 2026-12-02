@@ -5,7 +5,9 @@ use super::tables::{ARP_DIRECTIONS, FxDef, LfoTarget, fx_of_type, lfo_key, track
 use crate::panel::{EditorTab, GenerationTab};
 use ordrumbox_core::arp::MAX_OCTAVES;
 use ordrumbox_core::json::Value;
-use ordrumbox_core::lfo::WAVE_TYPES;
+use ordrumbox_core::lfo::WAVE_NAMES;
+use ordrumbox_core::midi_keys::{MIDDLE_C, pitch_class_name};
+use ordrumbox_core::note::DEFAULT_VELOCITY;
 use ordrumbox_core::{FilterType, Note, RetriggerSpacing, ScaleList, Track, num};
 
 // ─── State ───────────────────────────────────────────────────────────────────
@@ -70,7 +72,7 @@ pub fn lfo_wave(track: &Track, target: &LfoTarget) -> String {
 /// The waves of `target`'s LFO on `track`, the one it plays (or its LED turns on) shown.
 #[must_use]
 pub fn lfo_wave_choice(track: &Track, target: &LfoTarget) -> Choice {
-    let values: Vec<String> = WAVE_TYPES.iter().map(|w| (*w).to_owned()).collect();
+    let values: Vec<String> = WAVE_NAMES.iter().map(|w| (*w).to_owned()).collect();
     let selected = index_of(&values, &lfo_wave(track, target));
     Choice { values, labels: Vec::new(), selected }
 }
@@ -194,23 +196,20 @@ pub fn arp_value(
 
 // ─── Note tooltip ────────────────────────────────────────────────────────────
 
-pub(super) const NOTE_NAMES: [&str; 12] = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
-
 /// The note at `pitch` semitones from C4 (plus the track's pitch).
 pub(super) fn pitch_to_note_name(pitch: f64, track_pitch: f64) -> String {
-    let midi = 60.0 + track_pitch + pitch;
-    let index = num::wrap(midi, 12.0);
-    // A fractional pitch has no name.
-    let name = if index.fract() == 0.0 { NOTE_NAMES[index as usize] } else { "?" };
+    let midi = MIDDLE_C + track_pitch + pitch;
+    // A fractional pitch has no name; a whole one converts exactly.
+    let name = if midi.fract() == 0.0 { pitch_class_name(midi as i32) } else { "?" };
     format!("{name}{}", num::text((midi / 12.0).floor() - 1.0))
 }
 
 /// A note's pitch and MIDI number, then what differs from the defaults.
 pub fn note_tooltip(note: &Note, track_pitch: f64) -> String {
     let fmt = crate::control::fmt;
-    let midi = 60.0 + track_pitch + note.pitch;
+    let midi = MIDDLE_C + track_pitch + note.pitch;
     let mut parts = vec![format!("{}  MIDI {}", pitch_to_note_name(note.pitch, track_pitch), num::text(midi))];
-    if note.velocity != 0.8 {
+    if note.velocity != DEFAULT_VELOCITY {
         parts.push(format!("vel:{}", fmt(note.velocity)));
     }
     if note.probability != 1.0 {

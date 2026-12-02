@@ -19,6 +19,7 @@ use crate::menu_action::AutomationAction;
 use crate::panel::{Dropdown, Id, SUBMENU_MARK};
 use crate::song_view::SongSpot;
 use crate::ui_input::Button;
+use ordrumbox_logic::Editor;
 
 /// A press on a lane's step, which a drag turns into a painted zone.
 #[derive(Debug, Clone, PartialEq)]
@@ -88,7 +89,7 @@ impl Session {
             }
             (SongSpot::LaneStep { lane, step }, _) => self.press_lane(size, lane, (step, y), button, false),
             (SongSpot::LaneEdge(lane), _) => {
-                self.song_panel.lane_resize = Some((lane, format!("lane-rows:{lane}:{}", self.editor.revision())));
+                self.song_panel.lane_resize = Some((lane, self.lane_rows_key(lane)));
             }
             _ => {}
         }
@@ -261,24 +262,27 @@ impl Session {
             }
             AutomationAction::AddLane { target, instrument } => self.add_lane(target, &instrument),
             AutomationAction::Reenable(lane) => self.reenable_lane(lane),
-            AutomationAction::Remove(lane) => self.undoable(|s| {
-                if s.editor.remove_automation_lane(None, lane) {
-                    s.edited();
-                }
-            }),
-            AutomationAction::Clear(lane) => self.undoable(|s| {
-                if s.editor.clear_automation_lane(None, lane) {
-                    s.edited();
-                }
-            }),
+            AutomationAction::Remove(lane) => self.edit_lanes(|editor| editor.remove_automation_lane(None, lane)),
+            AutomationAction::Clear(lane) => self.edit_lanes(|editor| editor.clear_automation_lane(None, lane)),
             AutomationAction::Taller(lane) => self.resize_lane(lane, 1),
             AutomationAction::Shorter(lane) => self.resize_lane(lane, -1),
-            AutomationAction::RemoveAll => self.undoable(|s| {
-                if s.editor.remove_automation_lanes(None) {
-                    s.edited();
-                }
-            }),
+            AutomationAction::RemoveAll => self.edit_lanes(|editor| editor.remove_automation_lanes(None)),
         }
+    }
+
+    /// `edit` as one undo step, told to the user; it says whether it changed anything.
+    fn edit_lanes(&mut self, edit: impl FnOnce(&mut Editor) -> bool) {
+        self.undoable(|s| {
+            if edit(&mut s.editor) {
+                s.edited();
+            }
+        });
+    }
+
+    /// The undo key of a resize of lane `lane`: the steps of one drag or of
+    /// one revision merge into one undo step.
+    fn lane_rows_key(&self, lane: usize) -> String {
+        format!("lane-rows:{lane}:{}", self.editor.revision())
     }
 
     /// A lane of `target` for `instrument` added to the song.
@@ -301,7 +305,7 @@ impl Session {
         let Some(rows) = self.song().and_then(|song| song.automations.get(lane)).map(|l| l.row_count()) else {
             return;
         };
-        let key = format!("lane-rows:{lane}:{}", self.editor.revision());
+        let key = self.lane_rows_key(lane);
         if self.editor.set_automation_lane_rows(None, lane, rows.saturating_add_signed(delta), &key) {
             self.edited();
         }
