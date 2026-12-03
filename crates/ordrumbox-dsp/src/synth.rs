@@ -60,8 +60,8 @@ use pitch_env::{PitchFall, fall_per_sample};
 pub use retrigger::Retrigger;
 pub use unison::MAX_UNISON;
 use unison::{Layer, layers, start_phases, unison_oscillator};
-pub use wavetable::table_value;
 use wavetable::wavetables;
+pub use wavetable::{SAMPLED_LEVEL_STEP_DB, SampledFrames, SampledLevels, table_value};
 
 /// Cents to a natural-log ratio.
 const LN2_OVER_1200: f64 = std::f64::consts::LN_2 / 1200.0;

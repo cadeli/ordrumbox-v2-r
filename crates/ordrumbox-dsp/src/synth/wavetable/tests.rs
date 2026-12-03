@@ -23,7 +23,7 @@ fn every_table_wave_has_its_recipe() {
     assert_eq!(table_waves().count(), RECIPES.len());
     assert_eq!(
         &WAVE_NAMES[usize::from(Wave::Vowel.code())..],
-        ["vowel", "organ", "resonant", "metal", "digital", "hardsync"]
+        ["vowel", "organ", "resonant", "metal", "digital", "hardsync", "crash", "cowbell", "tom", "hitom", "ride"]
     );
     for (index, wave) in table_waves().enumerate() {
         assert_eq!(table_index(wave), index);

@@ -9,7 +9,8 @@ use crate::lfo::Wave;
 
 mod recipes;
 
-use recipes::{RECIPES, Recipe};
+use recipes::{RECIPES, Recipe, sampled};
+pub use recipes::{SAMPLED_LEVEL_STEP_DB, SampledFrames, SampledLevels};
 
 /// Samples in a cycle: a power of two, eight a cycle of the highest harmonic.
 const CYCLE_SIZE: usize = 2048;
@@ -124,6 +125,9 @@ fn harmonics(recipe: &Recipe, at: f64, sine: &[f64; CYCLE_SIZE]) -> Vec<(f64, f6
     match recipe {
         Recipe::Spectrum(amplitude) => {
             (0..=MAX_HARMONICS).map(|k| (0.0, if k == 0 { 0.0 } else { amplitude(at, k) })).collect()
+        }
+        Recipe::Sampled(frames) => {
+            (0..=MAX_HARMONICS).map(|k| if k == 0 { (0.0, 0.0) } else { sampled(frames, at, k) }).collect()
         }
         Recipe::Shape(shape) => {
             let values: Vec<f64> = (0..CYCLE_SIZE).map(|i| shape(at, i as f64 / CYCLE_SIZE as f64)).collect();

@@ -148,6 +148,18 @@ default pan. It is edited by hand; `ordrumbox-core/src/instruments.rs` only read
 
   `8bits` and `electro` were rendered from presets that were not kept: they still sound as the synth of release
   0.1.4 did. Every other kit of the table is rendered from the presets as they are now.
+- **Wavetables made from samples.** The synth's `crash`, `cowbell`, `tom`, `hitom` and `ride` waves are spectra
+  measured on recorded kit samples (`SOURCES` of `ordrumbox-probe/src/sample_tables.rs`), never on kits rendered by
+  the synth, which would only freeze sounds it already makes: eight frames from the attack to where the sound falls
+  40 dB under its peak, each the energy around every harmonic of C3, in half-dB steps. They are written to
+  `ordrumbox-dsp/src/synth/wavetable/recipes/data.rs`, never edited by hand:
+
+  ```sh
+  cargo run -p ordrumbox-probe -- tables           # is data.rs up to date with the samples
+  cargo run -p ordrumbox-probe -- tables --write   # write it again
+  ```
+
+  Replacing one of these samples changes its wave: write the tables again, and say so in "Changes of behaviour".
 
 ## Demos
 

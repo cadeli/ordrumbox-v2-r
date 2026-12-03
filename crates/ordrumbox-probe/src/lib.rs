@@ -13,3 +13,4 @@ pub mod mix;
 pub mod plot;
 pub mod render;
 pub mod report;
+pub mod sample_tables;

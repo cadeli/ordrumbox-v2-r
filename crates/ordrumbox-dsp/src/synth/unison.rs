@@ -108,7 +108,17 @@ pub(super) fn unison_oscillator(
         Wave::Fold => sum_layers(phases, cycles, layers, frequency, sample_rate, |p, _, _| fold(tables.sine, p, width)),
         Wave::Warp => sum_layers(phases, cycles, layers, frequency, sample_rate, |p, _, _| warp(tables.sine, p, width)),
         Wave::Skew => sum_layers(phases, cycles, layers, frequency, sample_rate, |p, _, _| lfo::skew(p, width)),
-        Wave::Vowel | Wave::Organ | Wave::Resonant | Wave::Metal | Wave::Digital | Wave::HardSync => {
+        Wave::Vowel
+        | Wave::Organ
+        | Wave::Resonant
+        | Wave::Metal
+        | Wave::Digital
+        | Wave::HardSync
+        | Wave::Crash
+        | Wave::Cowbell
+        | Wave::Tom
+        | Wave::HiTom
+        | Wave::Ride => {
             let table = table_index(wave);
             sum_layers(phases, cycles, layers, frequency, sample_rate, |p, dt, _| tables.bank.read(table, p, dt, width))
         }

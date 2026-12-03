@@ -1,9 +1,20 @@
 //! The recipes of the factory wavetables, in the order of their waves
-//! (`Wave::Vowel` on): each frame's spectrum, or its shape over a cycle.
+//! (`Wave::Vowel` on): each frame's spectrum, its shape over a cycle, or the
+//! spectra measured on a kit sample.
 
-use std::f64::consts::TAU;
+use std::f64::consts::{PI, TAU};
 
-use super::FRAME_COUNT;
+use super::{FRAME_COUNT, MAX_HARMONICS};
+
+mod data;
+
+/// The levels of a frame of a table made from a sample: by harmonic (from 1),
+/// in steps of [`SAMPLED_LEVEL_STEP_DB`] under its loudest one.
+pub type SampledLevels = [u8; MAX_HARMONICS];
+/// The frames of a table made from a sample, the first at its attack.
+pub type SampledFrames = [SampledLevels; FRAME_COUNT];
+/// What a step of a [`SampledLevels`] is worth, dB.
+pub const SAMPLED_LEVEL_STEP_DB: f64 = 0.5;
 
 /// How a table's frame at position `at` (0 the first frame, 1 the last) is made.
 #[derive(Debug, Clone, Copy)]
@@ -12,16 +23,24 @@ pub(super) enum Recipe {
     Spectrum(fn(f64, usize) -> f64),
     /// The value at a phase (0–1) of the cycle, band-limited afterwards.
     Shape(fn(f64, f64) -> f64),
+    /// The levels measured on a sample (`ordrumbox-probe tables`).
+    Sampled(&'static SampledFrames),
 }
 
-/// The tables: vowel, organ, resonant, metal, digital, hardsync.
-pub(super) const RECIPES: [Recipe; 6] = [
+/// The tables: vowel, organ, resonant, metal, digital, hardsync, then those
+/// made from samples: crash, cowbell, tom, hitom, ride.
+pub(super) const RECIPES: [Recipe; 11] = [
     Recipe::Spectrum(vowel),
     Recipe::Spectrum(organ),
     Recipe::Spectrum(resonant),
     Recipe::Spectrum(metal),
     Recipe::Shape(digital),
     Recipe::Shape(hard_sync),
+    Recipe::Sampled(&data::CRASH),
+    Recipe::Sampled(&data::COWBELL),
+    Recipe::Sampled(&data::TOM),
+    Recipe::Sampled(&data::HI_TOM),
+    Recipe::Sampled(&data::RIDE),
 ];
 
 /// The pitch the vowels' formants are placed for, Hz: C3. A note played
@@ -141,4 +160,19 @@ const SYNC_RATIO_MAX: f64 = 7.5;
 fn hard_sync(at: f64, phase: f64) -> f64 {
     let ratio = 1.0 + (SYNC_RATIO_MAX - 1.0) * at;
     2.0 * (phase * ratio).fract() - 1.0
+}
+
+/// The cosine and sine amounts of harmonic `k` (from 1) of the frame of
+/// `frames` at position `at`: its measured level, at the phase of a Schroeder
+/// sweep, so that the many harmonics of a cymbal add up to a steady wave and
+/// not to one spike that the peak scaling would make quiet.
+pub(super) fn sampled(frames: &SampledFrames, at: f64, k: usize) -> (f64, f64) {
+    // Frames sit at whole sevenths: rounding finds the frame.
+    let frame = (at * (FRAME_COUNT - 1) as f64).round() as usize;
+    let Some(step) = frames.get(frame).and_then(|levels| levels.get(k.wrapping_sub(1))) else {
+        return (0.0, 0.0);
+    };
+    let amplitude = 10f64.powf(-f64::from(*step) * SAMPLED_LEVEL_STEP_DB / 20.0);
+    let phase = PI * (k * k) as f64 / MAX_HARMONICS as f64;
+    (amplitude * phase.sin(), amplitude * phase.cos())
 }

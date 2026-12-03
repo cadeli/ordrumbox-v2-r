@@ -234,9 +234,17 @@ pub(super) fn oscillator(tables: WaveTables, wave: Wave, phase: f64, dt: f64, cy
         Wave::Fold => fold(tables.sine, phase, width),
         Wave::Warp => warp(tables.sine, phase, width),
         Wave::Skew => lfo::skew(phase, width),
-        Wave::Vowel | Wave::Organ | Wave::Resonant | Wave::Metal | Wave::Digital | Wave::HardSync => {
-            tables.bank.read(table_index(wave), phase, dt, width)
-        }
+        Wave::Vowel
+        | Wave::Organ
+        | Wave::Resonant
+        | Wave::Metal
+        | Wave::Digital
+        | Wave::HardSync
+        | Wave::Crash
+        | Wave::Cowbell
+        | Wave::Tom
+        | Wave::HiTom
+        | Wave::Ride => tables.bank.read(table_index(wave), phase, dt, width),
     }
 }
 

@@ -12,6 +12,9 @@
 - **Synth**: six wavetables for the oscillators, free of aliasing at every pitch: **vowel**, **organ**,
   **resonant**, **metal**, **digital** and **hardsync**. The oscillator's **Width** moves through each one's eight
   cycles.
+- **Synth**: five more wavetables, made from recorded drums of the kits: **crash**, **cowbell**, **tom**, **hitom**
+  and **ride**. The **Width** follows the sound from its attack to its end; a note at C3 plays the drum's own
+  frequencies.
 
 ### Changed
 - **Synth presets**: the factory presets are rewritten with the new synth, under the same names and about the same

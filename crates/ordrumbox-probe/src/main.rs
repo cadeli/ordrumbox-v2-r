@@ -23,6 +23,7 @@ use ordrumbox_probe::render::{NoteSettings, render_note, repeat_difference_db};
 use ordrumbox_probe::report::{
     compare, kit_to_json, kit_to_text, mix_to_json, mix_to_text, report_to_json, sound_to_json, sound_to_text,
 };
+use ordrumbox_probe::sample_tables::{DATA_FILE, DATA_FOLDER, SOURCES, frames, to_rust};
 
 const USAGE: &str = "\
 ordrumbox-probe preset <name>... | --all  [options]   measure synth presets
@@ -32,6 +33,7 @@ ordrumbox-probe mix <file>...  [--bpm n] [...]        measure exports: loudness,
 ordrumbox-probe compare <before.json> <after.json>    what changed between two reports
 ordrumbox-probe fix <file|folder>...  [--write] [...] repair what kit flags: lists it, saves it with --write
 ordrumbox-probe choke [<kit>...]  [--wav d] [...]     an open hi-hat cut by a closed one, with and without choke
+ordrumbox-probe tables  [--kits d] [--write]          the synth's wavetables made from kit samples: is data.rs up to date
 
 options of preset:
   --presets <file>        presets file (default: assets/data/synth_presets.json of this checkout)
@@ -43,8 +45,10 @@ options of preset:
   --gate <seconds>        hold the note this long instead
   --rate <hz>             default 48000
   --wav <folder>          also write each note there, <name>.wav in lower case: mono, 16-bit PCM
-options of kit and choke:
+options of kit, choke and tables:
   --kits <folder>         one folder per kit (default: assets/kits of this checkout)
+options of tables:
+  --write                 write them over the synth's recipes/data.rs
 options of choke:
   --wav <folder>          also write the mixes there, choke-<kit>-on.wav and choke-<kit>-off.wav
 options of mix:
@@ -482,6 +486,28 @@ fn run_choke(arguments: &[String]) -> Result<(), String> {
     Ok(())
 }
 
+/// Make the wavetables of [`SOURCES`] from their samples: say whether
+/// `data.rs` holds them, and write it with `--write`.
+fn run_tables(arguments: &[String]) -> Result<(), String> {
+    let options = parse_options(arguments)?;
+    let root = options.kits.clone().map_or_else(|| in_checkout(KITS_FOLDER, "--kits"), Ok)?;
+    let mut tables = Vec::new();
+    for (name, source) in SOURCES {
+        let buffer = mono(&read_wav(&root.join(source))?);
+        let samples: Vec<f64> = buffer.left.iter().map(|x| f64::from(*x)).collect();
+        tables.push((name, source, frames(&samples, f64::from(buffer.sample_rate))));
+    }
+    let text = to_rust(&tables);
+    let file = in_checkout(DATA_FOLDER, "--kits")?.join(DATA_FILE);
+    if options.write {
+        return fs::write(&file, text).map_err(|e| format!("{}: {e}", file.display()));
+    }
+    let current = fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
+    let state = if current == text { "up to date" } else { "differs: give --write to write it" };
+    println!("{}: {state}", file.display());
+    Ok(())
+}
+
 fn run(arguments: &[String]) -> Result<(), String> {
     match arguments.split_first() {
         Some((command, rest)) if command == "preset" => run_presets(rest),
@@ -490,6 +516,7 @@ fn run(arguments: &[String]) -> Result<(), String> {
         Some((command, rest)) if command == "mix" => run_mixes(rest),
         Some((command, rest)) if command == "fix" => run_fix(rest),
         Some((command, rest)) if command == "choke" => run_choke(rest),
+        Some((command, rest)) if command == "tables" => run_tables(rest),
         Some((command, [before, after])) if command == "compare" => {
             print!("{}", compare(&read_json(Path::new(before))?, &read_json(Path::new(after))?)?);
             Ok(())

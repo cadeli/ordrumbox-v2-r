@@ -5,9 +5,9 @@
 use std::f64::consts::TAU;
 
 /// The names of the waveforms, in the order of [`Wave::ALL`].
-pub const WAVE_NAMES: [&str; 14] = [
+pub const WAVE_NAMES: [&str; 19] = [
     "sine", "triangle", "sawtooth", "square", "random", "fold", "warp", "skew", "vowel", "organ", "resonant", "metal",
-    "digital", "hardsync",
+    "digital", "hardsync", "crash", "cowbell", "tom", "hitom", "ride",
 ];
 /// The names of the waveforms an LFO plays, in the order of [`Wave::LFO`]:
 /// the first ones of [`WAVE_NAMES`].
@@ -54,11 +54,22 @@ pub enum Wave {
     Digital,
     /// A sawtooth hard-synced to the cycle, its own pitch rising along the table.
     HardSync,
+    /// The wavetables made from recorded kit samples, the table following
+    /// the sound from its attack to its end: a crash cymbal,
+    Crash,
+    /// a cowbell,
+    Cowbell,
+    /// a tom,
+    Tom,
+    /// a high tom,
+    HiTom,
+    /// and a ride cymbal.
+    Ride,
 }
 
 impl Wave {
     /// Every waveform, each at its code.
-    pub const ALL: [Self; 14] = [
+    pub const ALL: [Self; 19] = [
         Self::Sine,
         Self::Triangle,
         Self::Sawtooth,
@@ -73,6 +84,11 @@ impl Wave {
         Self::Metal,
         Self::Digital,
         Self::HardSync,
+        Self::Crash,
+        Self::Cowbell,
+        Self::Tom,
+        Self::HiTom,
+        Self::Ride,
     ];
     /// The waveforms an LFO plays, each at its code: those with no width.
     pub const LFO: [Self; 5] = [Self::Sine, Self::Triangle, Self::Sawtooth, Self::Square, Self::Random];
@@ -147,7 +163,17 @@ pub fn wave(phase: f64, wave: Wave) -> f64 {
         Wave::Fold => (TAU * fold_phase((TAU * p).sin(), MIDDLE_WIDTH)).sin(),
         Wave::Warp => (TAU * warp_phase(p, MIDDLE_WIDTH)).sin(),
         Wave::Skew => skew(p, MIDDLE_WIDTH),
-        Wave::Vowel | Wave::Organ | Wave::Resonant | Wave::Metal | Wave::Digital | Wave::HardSync => (TAU * p).sin(),
+        Wave::Vowel
+        | Wave::Organ
+        | Wave::Resonant
+        | Wave::Metal
+        | Wave::Digital
+        | Wave::HardSync
+        | Wave::Crash
+        | Wave::Cowbell
+        | Wave::Tom
+        | Wave::HiTom
+        | Wave::Ride => (TAU * p).sin(),
     }
 }
 
