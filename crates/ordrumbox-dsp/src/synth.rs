@@ -33,6 +33,7 @@ mod pitch_env;
 mod retrigger;
 mod sources;
 mod unison;
+mod wavetable;
 
 pub use cross_mod::ring;
 use cross_mod::{Moved, cycle_starts, restart};
@@ -59,6 +60,8 @@ use pitch_env::{PitchFall, fall_per_sample};
 pub use retrigger::Retrigger;
 pub use unison::MAX_UNISON;
 use unison::{Layer, layers, start_phases, unison_oscillator};
+pub use wavetable::table_value;
+use wavetable::wavetables;
 
 /// Cents to a natural-log ratio.
 const LN2_OVER_1200: f64 = std::f64::consts::LN_2 / 1200.0;
@@ -148,7 +151,7 @@ impl<'a> Block<'a> {
         ];
         let lfo_delays = [p.lfo1.delay_seconds.max(0.0), p.lfo2.delay_seconds.max(0.0)];
         Self {
-            tables: WaveTables { sine: sine_table(), source },
+            tables: WaveTables { sine: sine_table(), bank: wavetables(), source },
             sample_rate,
             lfo_steps: [p.lfo1.freq / sample_rate, p.lfo2.freq / sample_rate],
             lfo_delays,
@@ -240,7 +243,9 @@ pub struct SynthVoice {
 
 impl Default for SynthVoice {
     fn default() -> Self {
-        sine_table(); // built here, not on the audio thread
+        // Built here, not on the audio thread.
+        sine_table();
+        wavetables();
         Self {
             active: false,
             track: 0,

@@ -9,6 +9,9 @@
 - **Synth**: three new oscillator waves, shaped by the oscillator's **Width**: **fold** (a sine folded back on
   itself), **warp** (a sine with a bent cycle) and **skew** (a triangle leaning towards a sawtooth). Aim an LFO or
   the mod envelope at the width for timbres that move.
+- **Synth**: six wavetables for the oscillators, free of aliasing at every pitch: **vowel**, **organ**,
+  **resonant**, **metal**, **digital** and **hardsync**. The oscillator's **Width** moves through each one's eight
+  cycles.
 
 ## 0.1.4
 

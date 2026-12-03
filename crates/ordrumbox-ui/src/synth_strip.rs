@@ -19,7 +19,8 @@ pub(crate) const TITLE_W: i32 = 48;
 /// The space between two strips of the oscillators' card (at scale 1).
 pub(crate) const STRIP_GAP: i32 = 4;
 /// The waves' names in the list a spin opens.
-const WAVE_LABELS: [&str; 8] = ["sin", "tri", "saw", "sqr", "rnd", "fld", "wrp", "skw"];
+const WAVE_LABELS: [&str; 14] =
+    ["sin", "tri", "saw", "sqr", "rnd", "fld", "wrp", "skw", "vow", "org", "res", "mtl", "dig", "hsy"];
 /// The points of a wave's picture.
 const WAVE_POINTS: usize = 48;
 

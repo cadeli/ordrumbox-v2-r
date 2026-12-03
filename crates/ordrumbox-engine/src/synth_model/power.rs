@@ -95,8 +95,9 @@ pub fn is_inert(draft: &Object, path: &str) -> bool {
 }
 
 /// The waves an oscillator's `width` shapes: the square's pulse, the fold's
-/// drive, the warp's bend, the skew's rise.
-const WIDTH_WAVES: [&str; 4] = ["square", "fold", "warp", "skew"];
+/// drive, the warp's bend, the skew's rise, and the wavetables' position.
+const WIDTH_WAVES: [&str; 10] =
+    ["square", "fold", "warp", "skew", "vowel", "organ", "resonant", "metal", "digital", "hardsync"];
 
 #[cfg(test)]
 mod tests {

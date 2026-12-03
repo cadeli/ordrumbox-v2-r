@@ -4,16 +4,19 @@
 use std::f64::consts::TAU;
 use std::sync::OnceLock;
 
+use super::wavetable::{Wavetables, table_index};
 use crate::lfo::{self, Wave};
 
 pub(super) const SINE_TABLE_SIZE: usize = 4096;
 pub(super) type SineTable = [f32; SINE_TABLE_SIZE];
 
-/// What the oscillators read their waves from: the sine table, and the
+/// What the oscillators read their waves from: the sine table, the
+/// factory wavetables, and the
 /// sample whose frames the random wave holds, one a cycle.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct WaveTables<'a> {
     pub sine: &'static SineTable,
+    pub bank: &'static Wavetables,
     /// Frames of the sample; empty when there is none.
     pub source: &'a [f32],
 }
@@ -215,9 +218,9 @@ pub(super) fn warp(table: &SineTable, phase: f64, width: f64) -> f64 {
 
 /// An oscillator of `wave` at `phase` (0–1) of its cycle number `cycle`,
 /// moving by `dt` a sample. `width` is a square's share of the cycle high,
-/// a fold's drive, a warp's bend and a skew's share rising.
+/// a fold's drive, a warp's bend, a skew's share rising and a wavetable's position.
 ///
-/// The `match` runs for every sample: three oscillators of eight waves each
+/// The `match` runs for every sample: three oscillators of fourteen waves each
 /// are too many cases to give each its own loop, and the wave of a note never
 /// changes, so the branch is always the same one.
 #[inline]
@@ -231,6 +234,9 @@ pub(super) fn oscillator(tables: WaveTables, wave: Wave, phase: f64, dt: f64, cy
         Wave::Fold => fold(tables.sine, phase, width),
         Wave::Warp => warp(tables.sine, phase, width),
         Wave::Skew => lfo::skew(phase, width),
+        Wave::Vowel | Wave::Organ | Wave::Resonant | Wave::Metal | Wave::Digital | Wave::HardSync => {
+            tables.bank.read(table_index(wave), phase, dt, width)
+        }
     }
 }
 
@@ -274,7 +280,7 @@ mod tests {
 
     /// One cycle of `wave` at `width`, in 512 samples.
     fn cycle_of(wave: Wave, width: f64) -> Vec<f64> {
-        let tables = WaveTables { sine: sine_table(), source: &[] };
+        let tables = WaveTables { sine: sine_table(), bank: crate::synth::wavetable::wavetables(), source: &[] };
         (0..512).map(|i| oscillator(tables, wave, f64::from(i) / 512.0, 1.0 / 512.0, 0.0, width)).collect()
     }
 

@@ -4,6 +4,7 @@
 use std::f64::consts::{PI, SQRT_2};
 
 use super::oscillator::{WaveTables, fold, held_value, phase_step, pulse, sawtooth, sin_lookup, triangle, warp};
+use super::wavetable::table_index;
 use super::{cents_ratio, within};
 use crate::lfo::{self, Wave};
 
@@ -107,6 +108,10 @@ pub(super) fn unison_oscillator(
         Wave::Fold => sum_layers(phases, cycles, layers, frequency, sample_rate, |p, _, _| fold(tables.sine, p, width)),
         Wave::Warp => sum_layers(phases, cycles, layers, frequency, sample_rate, |p, _, _| warp(tables.sine, p, width)),
         Wave::Skew => sum_layers(phases, cycles, layers, frequency, sample_rate, |p, _, _| lfo::skew(p, width)),
+        Wave::Vowel | Wave::Organ | Wave::Resonant | Wave::Metal | Wave::Digital | Wave::HardSync => {
+            let table = table_index(wave);
+            sum_layers(phases, cycles, layers, frequency, sample_rate, |p, dt, _| tables.bank.read(table, p, dt, width))
+        }
     }
 }
 
@@ -135,7 +140,11 @@ mod tests {
 
     #[test]
     fn one_layer_plays_every_wave_as_the_oscillator() {
-        let tables = WaveTables { sine: super::super::oscillator::sine_table(), source: &[] };
+        let tables = WaveTables {
+            sine: super::super::oscillator::sine_table(),
+            bank: crate::synth::wavetable::wavetables(),
+            source: &[],
+        };
         for wave in Wave::ALL {
             let (mut phases, mut cycles) = ([0.3], [0.0]);
             let [left, right] =

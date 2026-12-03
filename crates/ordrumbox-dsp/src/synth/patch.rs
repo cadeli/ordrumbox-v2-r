@@ -336,8 +336,8 @@ pub struct SynthPatch {
     pub osc_wave: [Wave; 3],
     /// The shape an oscillator's wave takes, 0–1: a square's share of the
     /// cycle high (0.5: the plain square), a fold's drive, a warp's bend
-    /// and a skew's share rising (0.5: the sine, the triangle). Other waves
-    /// have none.
+    /// and a skew's share rising (0.5: the sine, the triangle), a wavetable's
+    /// position (its first frame at the narrowest). Other waves have none.
     pub osc_width: [f64; 3],
     /// How far oscillator 1 ring-modulates oscillator 2, 0–1 (1: oscillator 2
     /// sounds as the product of the two).

@@ -5,7 +5,7 @@ use ordrumbox_core::json::{Object, Value};
 use ordrumbox_dsp::lfo::{self, Wave};
 use ordrumbox_dsp::synth::{FM_ALGORITHM_MAX, WIDTH_MAX, WIDTH_MIN, fm_frequencies, ring, saturate};
 
-use crate::synth_preset::{LFO_WAVES, SUB_WAVES};
+use crate::synth_preset::{LFO_WAVES, SUB_WAVES, WAVES};
 
 use super::{LFOS, OSCILLATORS, defaults, extra_value, is_flagged, is_osc2_synced, lfo_scale, number, routes_of, text};
 
@@ -92,7 +92,12 @@ fn wave_at(wave: &str, p: f64, cycle: f64, width: f64) -> f64 {
         "fold" => (2.0 * PI * lfo::fold_phase((2.0 * PI * p).sin(), width)).sin(),
         "warp" => (2.0 * PI * lfo::warp_phase(p, width)).sin(),
         "skew" => lfo::skew(p, width),
-        _ => (2.0 * PI * p).sin(),
+        _ => match WAVES.iter().zip(Wave::ALL).find(|(w, _)| **w == wave) {
+            Some((_, table)) if table.code() >= Wave::Vowel.code() => {
+                ordrumbox_dsp::synth::table_value(table, p, width)
+            }
+            _ => (2.0 * PI * p).sin(),
+        },
     }
 }
 

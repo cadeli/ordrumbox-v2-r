@@ -28,7 +28,7 @@ const MIN_NOTE_RATIO: f64 = 0.0001;
 const SYNTH_TRIM: f64 = 0.707_945_784_384_137_9;
 
 /// The oscillator waves, by code.
-pub const WAVES: [&str; 8] = ordrumbox_dsp::lfo::WAVE_NAMES;
+pub const WAVES: [&str; 14] = ordrumbox_dsp::lfo::WAVE_NAMES;
 /// The LFO waves, by code: the first ones of [`WAVES`], those with no width.
 pub const LFO_WAVES: [&str; 5] = ordrumbox_dsp::lfo::LFO_WAVE_NAMES;
 /// The filter types, by code (a strip's and a synth voice's filter mode).

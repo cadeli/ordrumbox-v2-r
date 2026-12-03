@@ -5,7 +5,10 @@
 use std::f64::consts::TAU;
 
 /// The names of the waveforms, in the order of [`Wave::ALL`].
-pub const WAVE_NAMES: [&str; 8] = ["sine", "triangle", "sawtooth", "square", "random", "fold", "warp", "skew"];
+pub const WAVE_NAMES: [&str; 14] = [
+    "sine", "triangle", "sawtooth", "square", "random", "fold", "warp", "skew", "vowel", "organ", "resonant", "metal",
+    "digital", "hardsync",
+];
 /// The names of the waveforms an LFO plays, in the order of [`Wave::LFO`]:
 /// the first ones of [`WAVE_NAMES`].
 pub const LFO_WAVE_NAMES: [&str; 5] = ["sine", "triangle", "sawtooth", "square", "random"];
@@ -38,12 +41,39 @@ pub enum Wave {
     /// A triangle rising for `width` of its cycle and falling for the rest:
     /// a half is the triangle, the ends a sawtooth.
     Skew,
+    /// The wavetables, read at the position the width sets (the first frame
+    /// at the narrowest): a voice singing a, e, i, o and u in turn.
+    Vowel,
+    /// Drawbar organ registrations, from a flute to the full organ.
+    Organ,
+    /// A sawtooth through a resonant lowpass that opens along the table.
+    Resonant,
+    /// Sparse partials far apart, as a bell's, the high ones coming in.
+    Metal,
+    /// A sine held in steps of phase and of level, coarser along the table.
+    Digital,
+    /// A sawtooth hard-synced to the cycle, its own pitch rising along the table.
+    HardSync,
 }
 
 impl Wave {
     /// Every waveform, each at its code.
-    pub const ALL: [Self; 8] =
-        [Self::Sine, Self::Triangle, Self::Sawtooth, Self::Square, Self::Random, Self::Fold, Self::Warp, Self::Skew];
+    pub const ALL: [Self; 14] = [
+        Self::Sine,
+        Self::Triangle,
+        Self::Sawtooth,
+        Self::Square,
+        Self::Random,
+        Self::Fold,
+        Self::Warp,
+        Self::Skew,
+        Self::Vowel,
+        Self::Organ,
+        Self::Resonant,
+        Self::Metal,
+        Self::Digital,
+        Self::HardSync,
+    ];
     /// The waveforms an LFO plays, each at its code: those with no width.
     pub const LFO: [Self; 5] = [Self::Sine, Self::Triangle, Self::Sawtooth, Self::Square, Self::Random];
 
@@ -88,7 +118,8 @@ pub fn skew(phase: f64, width: f64) -> f64 {
 /// Value at `phase` (in cycles, not wrapped). Every shape is read a quarter
 /// cycle late, so the sine, the triangle and the square start at -1. Values
 /// are in [-1, 1]. `random` holds one value per cycle; the waves with a
-/// width (not one of [`Wave::LFO`]) play at [`MIDDLE_WIDTH`].
+/// width (not one of [`Wave::LFO`]) play at [`MIDDLE_WIDTH`], but the
+/// wavetables, which an LFO never plays: they play the sine.
 #[inline]
 #[must_use]
 pub fn wave(phase: f64, wave: Wave) -> f64 {
@@ -116,6 +147,7 @@ pub fn wave(phase: f64, wave: Wave) -> f64 {
         Wave::Fold => (TAU * fold_phase((TAU * p).sin(), MIDDLE_WIDTH)).sin(),
         Wave::Warp => (TAU * warp_phase(p, MIDDLE_WIDTH)).sin(),
         Wave::Skew => skew(p, MIDDLE_WIDTH),
+        Wave::Vowel | Wave::Organ | Wave::Resonant | Wave::Metal | Wave::Digital | Wave::HardSync => (TAU * p).sin(),
     }
 }
 
