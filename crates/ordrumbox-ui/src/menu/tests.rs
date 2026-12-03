@@ -53,6 +53,18 @@ fn keyboard_skips_what_cannot_run() {
 }
 
 #[test]
+fn a_letter_skips_what_cannot_run() {
+    let menus = menus(&state());
+    let edit = menus.iter().position(|m| m.title == "Edit").unwrap();
+    let open = Open::new(&menus, edit, true);
+    // Paste is greyed out: P goes to Preferences, in either case.
+    assert_eq!(open.jump(&menus, 'p').command(&menus), Some(Command::Preferences));
+    assert_eq!(open.jump(&menus, 'P').command(&menus), Some(Command::Preferences));
+    // Redo is greyed out, and the only R: the highlight stays.
+    assert_eq!(open.jump(&menus, 'r'), open);
+}
+
+#[test]
 fn the_song_and_file_menus_have_the_song_panel_commands_and_the_project_ones() {
     let menus = menus(&MenuState { has_songs: true, can_save_project: true, ..state() });
     let runnable = |title: &str| -> Vec<Command> {

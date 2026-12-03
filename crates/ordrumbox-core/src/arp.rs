@@ -26,18 +26,21 @@ pub const MAX_OCTAVES: usize = 4;
 /// it draws from `rng`; every other form draws nothing.
 pub fn sequence(arp: &Value, rng: &mut Rng) -> Option<Vec<f64>> {
     let (intervals, mode, octaves): (Vec<f64>, String, usize) = match arp {
-        Value::Array(items) => (items.iter().filter_map(Value::to_number).collect(), "up".into(), 1),
+        Value::Array(items) => (items.iter().filter_map(Value::to_number).collect(), DEFAULT_DIRECTION.into(), 1),
         Value::String(text) => {
             let text = text.trim().to_lowercase();
             match text.as_str() {
                 _ if is_direction(&text) => (MAJOR_SCALE.to_vec(), text, 1),
                 _ if !text.contains(|c: char| c.is_ascii_digit()) => return None,
-                _ => (text.split(',').filter_map(|part| Value::from(part).to_number()).collect(), "up".into(), 1),
+                _ => {
+                    let intervals = text.split(',').filter_map(|part| Value::from(part).to_number()).collect();
+                    (intervals, DEFAULT_DIRECTION.into(), 1)
+                }
             }
         }
         Value::Object(object) => {
-            let intervals = object.get("intervals").and_then(Value::as_array).unwrap_or_default();
-            let mode = object.get("direction").and_then(Value::to_text).unwrap_or_else(|| "up".to_owned());
+            let intervals = intervals(arp).unwrap_or_default();
+            let mode = object.get("direction").and_then(Value::to_text).unwrap_or_else(|| DEFAULT_DIRECTION.to_owned());
             let octaves = object.get("octaves").and_then(Value::to_number).map_or(1, octave_count);
             (intervals.iter().filter_map(Value::to_number).collect(), mode.to_lowercase(), octaves)
         }
@@ -110,6 +113,21 @@ pub fn problem(arp: &Value) -> Option<String> {
 
 /// The orders an arpeggio plays in: its keywords, and an object's `direction`.
 pub const DIRECTIONS: [&str; 4] = ["up", "down", "updown", "random"];
+
+/// The order of an arpeggio that does not say: up.
+pub const DEFAULT_DIRECTION: &str = DIRECTIONS[0];
+
+/// The intervals `arp` lists as written: a list, or an object's `intervals`
+/// (`None` for a keyword, a text or no arpeggio). What [`sequence`] steps
+/// through comes from them.
+#[must_use]
+pub fn intervals(arp: &Value) -> Option<&[Value]> {
+    match arp {
+        Value::Array(items) => Some(items),
+        Value::Object(object) => object.get("intervals").and_then(Value::as_array),
+        _ => None,
+    }
+}
 
 fn is_direction(text: &str) -> bool {
     DIRECTIONS.contains(&text)
@@ -213,5 +231,14 @@ mod tests {
     fn counts() {
         assert_eq!(note_count(0), 1);
         assert_eq!(note_count(20), 16);
+    }
+
+    #[test]
+    fn a_list_and_an_objects_intervals_read_alike() {
+        let list = json::parse("[0, 4, 7]").unwrap();
+        let object = json::parse(r#"{"intervals":[0,4,7],"direction":"down"}"#).unwrap();
+        assert_eq!(intervals(&list), intervals(&object));
+        assert_eq!(intervals(&list).map(<[Value]>::len), Some(3));
+        assert_eq!(intervals(&Value::from("up")), None);
     }
 }

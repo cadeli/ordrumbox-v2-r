@@ -217,18 +217,56 @@ pub enum ScrollDelta {
 const PIXELS_PER_LINE: f64 = 20.0;
 
 impl ScrollDelta {
-    /// Columns and lines scrolled, rounded.
-    pub fn lines(self) -> (isize, isize) {
+    /// Columns and lines scrolled, as fractions.
+    fn fractional_lines(self) -> (f64, f64) {
         match self {
-            Self::Lines(x, y) => (x.round() as isize, y.round() as isize),
-            Self::Pixels(x, y) => ((x / PIXELS_PER_LINE).round() as isize, (y / PIXELS_PER_LINE).round() as isize),
+            Self::Lines(x, y) => (f64::from(x), f64::from(y)),
+            Self::Pixels(x, y) => (x / PIXELS_PER_LINE, y / PIXELS_PER_LINE),
         }
     }
+}
+
+/// What the wheel or the touchpad scrolled and no whole line has taken yet:
+/// a slow swipe sends many small deltas, which add up instead of each
+/// rounding to nothing.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub(crate) struct WheelRemainder {
+    columns: f64,
+    lines: f64,
+}
+
+impl WheelRemainder {
+    /// Whole columns and lines scrolled once `delta` is added; what is left
+    /// over waits for the next delta.
+    pub(crate) fn take(&mut self, delta: ScrollDelta) -> (isize, isize) {
+        let (columns, lines) = delta.fractional_lines();
+        (whole_lines(&mut self.columns, columns), whole_lines(&mut self.lines, lines))
+    }
+}
+
+/// `delta` added to `remainder`, the nearest whole number of lines taken out of it.
+fn whole_lines(remainder: &mut f64, delta: f64) -> isize {
+    let total = *remainder + delta;
+    let whole = total.round();
+    *remainder = total - whole;
+    // Saturating: a delta of a billion lines is as far as can go.
+    whole as isize
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn small_deltas_add_up_to_lines() {
+        let mut remainder = WheelRemainder::default();
+        // 4 px each, under half a line: five of them are a line.
+        let lines: Vec<isize> = (0..10).map(|_| remainder.take(ScrollDelta::Pixels(0.0, 4.0)).1).collect();
+        assert_eq!(lines.iter().sum::<isize>(), 2);
+        assert_eq!(remainder.take(ScrollDelta::Lines(0.0, 1.0)), (0, 1), "a notch is a line");
+        let columns: isize = (0..10).map(|_| remainder.take(ScrollDelta::Lines(-0.1, 0.0)).0).sum();
+        assert_eq!(columns, -1);
+    }
 
     #[test]
     fn keys_are_read_from_their_w3c_code() {
@@ -275,7 +313,7 @@ mod tests {
 
     #[test]
     fn scroll_delta_rounds_pixels_to_lines() {
-        assert_eq!(ScrollDelta::Lines(0.4, -1.6).lines(), (0, -2));
-        assert_eq!(ScrollDelta::Pixels(-30.0, 41.0).lines(), (-2, 2));
+        assert_eq!(WheelRemainder::default().take(ScrollDelta::Lines(0.4, -1.6)), (0, -2));
+        assert_eq!(WheelRemainder::default().take(ScrollDelta::Pixels(-30.0, 41.0)), (-2, 2));
     }
 }

@@ -12,6 +12,9 @@ use ordrumbox_core::num::{self, round_to};
 /// Pixels of vertical drag that cross a knob's whole range (`/ 200`).
 const DRAG_RANGE_PX: f64 = 200.0;
 
+/// Decimals a value on a step grid keeps: far below any step, above the float noise.
+const GRID_DECIMALS: i32 = 9;
+
 /// How a value is shown: a knob for a sound, a slider for an amount, a
 /// stepper (- 4 +) for a count, a fader (a slider standing up) for a
 /// mixer's level.
@@ -41,58 +44,27 @@ pub struct Spec {
 }
 
 impl Spec {
+    /// A control of `style` over `min`–`max`, on a grid of `step` from `min`.
+    pub const fn new(style: Style, min: f64, max: f64, step: f64, default: f64) -> Self {
+        Self { style, min, max, step, default: Some(default), log: false, full_travel: false, percent: false }
+    }
+
     pub const fn knob(min: f64, max: f64, step: f64, default: f64) -> Self {
-        Self {
-            style: Style::Knob,
-            min,
-            max,
-            step,
-            default: Some(default),
-            log: false,
-            full_travel: false,
-            percent: false,
-        }
+        Self::new(Style::Knob, min, max, step, default)
     }
 
     pub const fn slider(min: f64, max: f64, step: f64, default: f64) -> Self {
-        Self {
-            style: Style::Slider,
-            min,
-            max,
-            step,
-            default: Some(default),
-            log: false,
-            full_travel: false,
-            percent: false,
-        }
+        Self::new(Style::Slider, min, max, step, default)
     }
 
     /// A mixer's level: a slider standing up, the top its maximum.
     pub const fn fader(min: f64, max: f64, step: f64, default: f64) -> Self {
-        Self {
-            style: Style::Fader,
-            min,
-            max,
-            step,
-            default: Some(default),
-            log: false,
-            full_travel: false,
-            percent: false,
-        }
+        Self::new(Style::Fader, min, max, step, default)
     }
 
     /// A count: whole steps only, one per click on its - and + buttons.
     pub const fn stepper(min: f64, max: f64, step: f64, default: f64) -> Self {
-        Self {
-            style: Style::Stepper,
-            min,
-            max,
-            step,
-            default: Some(default),
-            log: false,
-            full_travel: false,
-            percent: false,
-        }
+        Self::new(Style::Stepper, min, max, step, default)
     }
 
     /// No default: a double-click unsets the setting (a compose setting
@@ -157,9 +129,12 @@ impl Spec {
         10f64.powf(log_min + position * (self.max.log10() - log_min))
     }
 
-    /// `raw` rounded to a multiple of `step`, inside the range.
+    /// `raw` on the grid of `step` from `min` (the one grid of the control:
+    /// its minimum and default are on it), inside the range.
     fn clamp_step(&self, raw: f64, step: f64) -> f64 {
-        self.clamp((raw / step).round() * step)
+        let on_grid = self.min + ((raw - self.min) / step).round() * step;
+        // Without the float noise of the sum (-1 + 1.37 is 0.3700000000000001).
+        self.clamp(round_to(on_grid, GRID_DECIMALS))
     }
 
     /// A knob dragged `dy` pixels up (negative: down) from `start` (Shift: finely).
@@ -207,7 +182,7 @@ impl Spec {
     pub fn slider_at(&self, fraction: f64) -> f64 {
         let fraction = fraction.clamp(0.0, 1.0);
         let raw = if self.log { self.log_value(fraction) } else { self.min + fraction * (self.max - self.min) };
-        self.clamp(self.min + ((raw - self.min) / self.step).round() * self.step)
+        self.clamp_step(raw, self.step)
     }
 
     /// A slider dragged finely (Shift) by `dfraction` of its width from `start`.
@@ -333,12 +308,30 @@ impl Format {
         }
     }
 
-    /// The text cut to 8 characters, then the unit (the format's own when `unit` is empty).
+    /// The text fitted to [`VALUE_CHARS`] characters, then the unit (the format's own when `unit` is empty).
     pub fn value(self, v: f64, unit: &str) -> String {
         let unit = if unit.is_empty() { self.unit() } else { unit };
-        let text: String = self.text(v).chars().take(8).collect();
+        let text = fit_decimals(self.text(v), VALUE_CHARS);
         if unit.is_empty() { text } else { format!("{text} {unit}") }
     }
+}
+
+/// Characters a value's text takes, its unit aside.
+const VALUE_CHARS: usize = 8;
+
+/// A number's `text` in `width` characters when it is longer: its decimals
+/// rounded off, as many as fit. Its whole part and its sign are kept, even
+/// past `width` (a value cut short would read ten times smaller); a text that
+/// is not a plain number is kept as it is.
+fn fit_decimals(text: String, width: usize) -> String {
+    if text.chars().count() <= width {
+        return text;
+    }
+    let (sign, digits) = text.strip_prefix('+').map_or(("", text.as_str()), |digits| ("+", digits));
+    let (Some(point), Ok(v)) = (digits.find('.'), digits.parse::<f64>()) else { return text };
+    let decimals = width.saturating_sub(sign.len() + point + 1);
+    let decimals = i32::try_from(decimals).unwrap_or(i32::MAX);
+    format!("{sign}{}", num::text(round_to(v, decimals)))
 }
 
 /// Milliseconds under which [`Format::FineMillis`] shows a decimal.
@@ -381,9 +374,9 @@ mod tests {
         (VELOCITY, 0.137, -5.0, true, 0.135),
         (VELOCITY, 0.137, 1.0, false, 0.14),
         (VELOCITY, 0.137, 7.0, false, 0.17),
-        (VELOCITY, 0.137, 7.0, true, 0.14100000000000001),
+        (VELOCITY, 0.137, 7.0, true, 0.141),
         (VELOCITY, 0.137, 133.0, false, 0.8),
-        (VELOCITY, 0.137, 133.0, true, 0.20400000000000001),
+        (VELOCITY, 0.137, 133.0, true, 0.204),
         (VELOCITY, 0.0, 250.0, false, 1.0),
         (VELOCITY, 1.0, -250.0, true, 0.875),
         (PAN, -0.726, -120.0, false, -1.0),
@@ -403,7 +396,7 @@ mod tests {
         (PITCH, -17.424, 7.0, false, -16.0),
         (PITCH, -17.424, 7.0, true, -17.3),
         (PITCH, -17.424, 133.0, false, 14.0),
-        (PITCH, -17.424, 133.0, true, -14.200000000000001),
+        (PITCH, -17.424, 133.0, true, -14.2),
         (PITCH, -24.0, 250.0, false, 24.0),
         (PITCH, 24.0, -250.0, true, 18.0),
         (DECAY, 702.2600000000001, -120.0, false, 20.0),
@@ -421,51 +414,51 @@ mod tests {
         (FREQ, 2757.26, -5.0, true, 2707.3),
         (FREQ, 2757.26, 1.0, false, 2857.0),
         (FREQ, 2757.26, 7.0, false, 3457.0),
-        (FREQ, 2757.26, 7.0, true, 2827.2000000000003),
+        (FREQ, 2757.26, 7.0, true, 2827.2),
         (FREQ, 2757.26, 133.0, false, 16044.0),
         (FREQ, 2757.26, 133.0, true, 4085.9),
         (FREQ, 20.0, 250.0, false, 20000.0),
         (FREQ, 20000.0, -250.0, true, 17502.5),
         (Q, 3.173, -120.0, false, 0.707),
-        (Q, 3.173, -5.0, false, 2.72),
+        (Q, 3.173, -5.0, false, 2.727),
         (Q, 3.173, -5.0, true, 3.128),
-        (Q, 3.173, 1.0, false, 3.2600000000000002),
-        (Q, 3.173, 7.0, false, 3.8000000000000003),
+        (Q, 3.173, 1.0, false, 3.267),
+        (Q, 3.173, 7.0, false, 3.807),
         (Q, 3.173, 7.0, true, 3.236),
-        (Q, 3.173, 133.0, false, 15.14),
+        (Q, 3.173, 133.0, false, 15.147),
         (Q, 3.173, 133.0, true, 4.37),
         (Q, 0.707, 250.0, false, 18.707),
         (Q, 18.707, -250.0, true, 16.457),
         (GAIN, -19.89, -120.0, false, -24.0),
         (GAIN, -19.89, -5.0, false, -20.6),
-        (GAIN, -19.89, -5.0, true, -19.960000000000004),
-        (GAIN, -19.89, 1.0, false, -19.700000000000003),
+        (GAIN, -19.89, -5.0, true, -19.97),
+        (GAIN, -19.89, 1.0, false, -19.7),
         (GAIN, -19.89, 7.0, false, -18.8),
-        (GAIN, -19.89, 7.0, true, -19.780000000000005),
+        (GAIN, -19.89, 7.0, true, -19.79),
         (GAIN, -19.89, 133.0, false, 0.1),
-        (GAIN, -19.89, 133.0, true, -17.890000000000004),
+        (GAIN, -19.89, 133.0, true, -17.9),
         (GAIN, -24.0, 250.0, false, 6.0),
-        (GAIN, 6.0, -250.0, true, 2.2500000000000004),
+        (GAIN, 6.0, -250.0, true, 2.25),
         (PROB, 13.700000000000001, -120.0, false, 0.0),
         (PROB, 13.700000000000001, -5.0, false, 11.0),
         (PROB, 13.700000000000001, -5.0, true, 13.5),
         (PROB, 13.700000000000001, 1.0, false, 14.0),
         (PROB, 13.700000000000001, 7.0, false, 17.0),
-        (PROB, 13.700000000000001, 7.0, true, 14.100000000000001),
+        (PROB, 13.700000000000001, 7.0, true, 14.1),
         (PROB, 13.700000000000001, 133.0, false, 80.0),
-        (PROB, 13.700000000000001, 133.0, true, 20.400000000000002),
+        (PROB, 13.700000000000001, 133.0, true, 20.4),
         (PROB, 0.0, 250.0, false, 100.0),
         (PROB, 100.0, -250.0, true, 87.5),
         (LFO_FREQ, 0.4, -120.0, false, 0.1),
         (LFO_FREQ, 0.4, -5.0, false, 0.4),
-        (LFO_FREQ, 0.4, -5.0, true, 0.4000000000000001),
+        (LFO_FREQ, 0.4, -5.0, true, 0.4),
         (LFO_FREQ, 0.4, 1.0, false, 0.4),
         (LFO_FREQ, 0.4, 7.0, false, 0.5),
-        (LFO_FREQ, 0.4, 7.0, true, 0.4100000000000001),
-        (LFO_FREQ, 0.4, 133.0, false, 1.7000000000000002),
-        (LFO_FREQ, 0.4, 133.0, true, 0.5300000000000001),
+        (LFO_FREQ, 0.4, 7.0, true, 0.41),
+        (LFO_FREQ, 0.4, 133.0, false, 1.7),
+        (LFO_FREQ, 0.4, 133.0, true, 0.53),
         (LFO_FREQ, 0.1, 250.0, false, 2.0),
-        (LFO_FREQ, 2.0, -250.0, true, 1.7600000000000002),
+        (LFO_FREQ, 2.0, -250.0, true, 1.76),
         (LINEAR_LOG, 1.5, -120.0, false, 0.0),
         (LINEAR_LOG, 1.5, -5.0, false, 1.5),
         (LINEAR_LOG, 1.5, -5.0, true, 1.5),
@@ -491,7 +484,7 @@ mod tests {
         (PAN, -0.726, true, false, true, -0.63, -0.626),
         (PAN, -0.726, false, false, false, -0.74, -0.736),
         (PAN, -0.726, false, true, false, -0.727, -0.727),
-        (PAN, -0.726, false, false, true, -0.8300000000000001, -0.826),
+        (PAN, -0.726, false, false, true, -0.83, -0.826),
         (PITCH, -17.424, true, false, false, -16.0, -16.424),
         (PITCH, -17.424, true, true, false, -17.3, -17.323999999999998),
         (PITCH, -17.424, true, false, true, -7.0, -7.4239999999999995),
@@ -508,37 +501,37 @@ mod tests {
         (FREQ, 2757.26, true, true, false, 2757.4, 2757.36),
         (FREQ, 2757.26, true, false, true, 2767.0, 2767.26),
         (FREQ, 2757.26, false, false, false, 2756.0, 2756.26),
-        (FREQ, 2757.26, false, true, false, 2757.2000000000003, 2757.1600000000003),
+        (FREQ, 2757.26, false, true, false, 2757.2, 2757.1600000000003),
         (FREQ, 2757.26, false, false, true, 2747.0, 2747.26),
-        (Q, 3.173, true, false, false, 3.18, 3.183),
+        (Q, 3.173, true, false, false, 3.187, 3.183),
         (Q, 3.173, true, true, false, 3.174, 3.174),
-        (Q, 3.173, true, false, true, 3.27, 3.273),
-        (Q, 3.173, false, false, false, 3.16, 3.1630000000000003),
+        (Q, 3.173, true, false, true, 3.277, 3.273),
+        (Q, 3.173, false, false, false, 3.167, 3.1630000000000003),
         (Q, 3.173, false, true, false, 3.172, 3.172),
-        (Q, 3.173, false, false, true, 3.0700000000000003, 3.073),
+        (Q, 3.173, false, false, true, 3.077, 3.073),
         (GAIN, -19.89, true, false, false, -19.8, -19.79),
-        (GAIN, -19.89, true, true, false, -19.880000000000003, -19.88),
-        (GAIN, -19.89, true, false, true, -18.900000000000002, -18.89),
+        (GAIN, -19.89, true, true, false, -19.88, -19.88),
+        (GAIN, -19.89, true, false, true, -18.9, -18.89),
         (GAIN, -19.89, false, false, false, -20.0, -19.990000000000002),
-        (GAIN, -19.89, false, true, false, -19.900000000000002, -19.900000000000002),
-        (GAIN, -19.89, false, false, true, -20.900000000000002, -20.89),
+        (GAIN, -19.89, false, true, false, -19.9, -19.900000000000002),
+        (GAIN, -19.89, false, false, true, -20.9, -20.89),
         (PROB, 13.700000000000001, true, false, false, 15.0, 14.700000000000001),
         (PROB, 13.700000000000001, true, true, false, 13.8, 13.8),
         (PROB, 13.700000000000001, true, false, true, 24.0, 23.700000000000003),
         (PROB, 13.700000000000001, false, false, false, 13.0, 12.700000000000001),
-        (PROB, 13.700000000000001, false, true, false, 13.600000000000001, 13.600000000000001),
+        (PROB, 13.700000000000001, false, true, false, 13.6, 13.600000000000001),
         (PROB, 13.700000000000001, false, false, true, 4.0, 3.700000000000001),
         (LFO_FREQ, 0.4, true, false, false, 0.5, 0.5),
-        (LFO_FREQ, 0.4, true, true, false, 0.4100000000000001, 0.41000000000000003),
-        (LFO_FREQ, 0.4, true, false, true, 1.4000000000000001, 1.4),
-        (LFO_FREQ, 0.4, false, false, false, 0.30000000000000004, 0.30000000000000004),
-        (LFO_FREQ, 0.4, false, true, false, 0.39000000000000007, 0.39),
+        (LFO_FREQ, 0.4, true, true, false, 0.41, 0.41000000000000003),
+        (LFO_FREQ, 0.4, true, false, true, 1.4, 1.4),
+        (LFO_FREQ, 0.4, false, false, false, 0.3, 0.30000000000000004),
+        (LFO_FREQ, 0.4, false, true, false, 0.39, 0.39),
         (LFO_FREQ, 0.4, false, false, true, 0.1, 0.1),
         (LINEAR_LOG, 1.5, true, false, false, 2.0, 2.0),
         (LINEAR_LOG, 1.5, true, true, false, 1.55, 1.55),
         (LINEAR_LOG, 1.5, true, false, true, 6.5, 6.5),
         (LINEAR_LOG, 1.5, false, false, false, 1.0, 1.0),
-        (LINEAR_LOG, 1.5, false, true, false, 1.4500000000000002, 1.45),
+        (LINEAR_LOG, 1.5, false, true, false, 1.45, 1.45),
         (LINEAR_LOG, 1.5, false, false, true, 0.0, 0.0),
     ];
 
@@ -555,7 +548,7 @@ mod tests {
             [-1.0, -1.0, -0.5, 0.0, 0.004, 0.333, 1.0, 1.0, 1.0, 1.0, 1.0],
         ),
         (
-            [-24.0, -24.0, -1.0, 0.0, 0.0, 0.0, 1.0, 8.0, 20.0, 24.0, 24.0],
+            [-24.0, -24.0, 0.0, 0.0, 0.0, 0.0, 1.0, 8.0, 20.0, 24.0, 24.0],
             [-24.0, -24.0, -0.5, 0.0, 0.004, 0.333, 1.26, 7.77, 19.5, 24.0, 24.0],
         ),
         (
@@ -567,11 +560,11 @@ mod tests {
             [20.0, 20.0, 20.0, 20.0, 20.0, 20.0, 20.0, 20.0, 20.0, 333.3, 20000.0],
         ),
         (
-            [0.707, 0.707, 0.707, 0.707, 0.707, 0.707, 1.26, 7.7700000000000005, 18.707, 18.707, 18.707],
+            [0.707, 0.707, 0.707, 0.707, 0.707, 0.707, 1.257, 7.767, 18.707, 18.707, 18.707],
             [0.707, 0.707, 0.707, 0.707, 0.707, 0.707, 1.26, 7.77, 18.707, 18.707, 18.707],
         ),
         (
-            [-24.0, -24.0, -0.5, 0.0, 0.0, 0.30000000000000004, 1.3, 6.0, 6.0, 6.0, 6.0],
+            [-24.0, -24.0, -0.5, 0.0, 0.0, 0.3, 1.3, 6.0, 6.0, 6.0, 6.0],
             [-24.0, -24.0, -0.5, 0.0, 0.004, 0.333, 1.26, 6.0, 6.0, 6.0, 6.0],
         ),
         (
@@ -579,7 +572,7 @@ mod tests {
             [0.0, 0.0, 0.0, 0.0, 0.004, 0.333, 1.26, 7.77, 19.5, 100.0, 100.0],
         ),
         (
-            [0.1, 0.1, 0.1, 0.1, 0.1, 0.30000000000000004, 1.3, 2.0, 2.0, 2.0, 2.0],
+            [0.1, 0.1, 0.1, 0.1, 0.1, 0.3, 1.3, 2.0, 2.0, 2.0, 2.0],
             [0.1, 0.1, 0.1, 0.1, 0.1, 0.333, 1.26, 2.0, 2.0, 2.0, 2.0],
         ),
         (
@@ -611,7 +604,7 @@ mod tests {
             [
                 "-1234.5", "-24", "-3.14159", "-1", "-0.505", "-0.04", "0", "0.005", "0.01", "0.125", "0.333333",
                 "0.505", "0.707", "0.999", "1", "1.005", "2.5", "7", "12", "99.995", "100", "499.5", "999.4", "999.6",
-                "1000", "1234.56", "5000", "12345.67", "20000",
+                "1000", "1234.56", "5000", "12345.68", "20000",
             ],
         ),
         (
@@ -680,7 +673,7 @@ mod tests {
                 "+1000 st",
                 "+1234.56 st",
                 "+5000 st",
-                "+12345.6 st",
+                "+12345.7 st",
                 "+20000 st",
             ],
         ),
@@ -824,9 +817,9 @@ mod tests {
         (8, 128.0, "16.8"),
     ];
 
-    /// Whether `value` is on the grid of `step`, or at an end of the range.
+    /// Whether `value` is on the grid of `step` from the minimum, or at an end of the range.
     fn on_grid(spec: &Spec, value: f64, step: f64) -> bool {
-        let units = value / step;
+        let units = (value - spec.min) / step;
         (units - units.round()).abs() < 1e-6 || value == spec.min || value == spec.max
     }
 
@@ -953,7 +946,9 @@ mod tests {
         assert_eq!(Format::Density.text(-1.0), "Auto");
         assert_eq!(Format::Millis.value(5000.0, ""), "5000 ms");
         assert_eq!(Format::Plain.value(0.333_333, "x"), "0.333333 x");
-        assert_eq!(Format::Plain.value(0.123_456_789, ""), "0.123456");
+        assert_eq!(Format::Plain.value(0.123_456_789, ""), "0.123457", "rounded, not cut");
+        assert_eq!(Format::Plain.value(123_456_789.0, ""), "123456789", "a whole number keeps its digits");
+        assert_eq!(Format::SignedPlain.value(-0.333_333_3, ""), "-0.33333");
         assert_eq!(Format::SignedFixed1.text(-0.04), "0.0");
     }
 
@@ -980,6 +975,13 @@ mod tests {
         assert_eq!(s.nudge(4.0, true, true, false), 4.1);
         assert_eq!(s.typed(99.0), 8.0);
         assert_eq!(s.slider_fine(4.0, 0.6), 4.4);
+        // One grid from the minimum, whatever the gesture: 0.707, 0.717...
+        let q = Spec::slider(0.707, 18.707, 0.01, 0.707);
+        assert_eq!(q.slider_at(0.013 / 18.0), 0.717);
+        assert_eq!(
+            [Q.typed(0.72), Q.drag(0.707, 1.0, false), Q.nudge(0.707, true, false, false)],
+            [0.717, 0.797, 0.717]
+        );
     }
 
     #[test]

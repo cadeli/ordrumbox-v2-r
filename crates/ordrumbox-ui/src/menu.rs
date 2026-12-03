@@ -319,15 +319,18 @@ impl Open {
         self
     }
 
-    /// The first item from the highlighted one on whose label starts with
-    /// `letter` (wrapping; a repeat skips to the next one).
+    /// The first runnable item from the highlighted one on whose label starts
+    /// with `letter`, in any case (wrapping; a repeat skips to the next one).
     pub fn jump(self, menus: &[Menu], letter: char) -> Self {
         let items = &menus[self.menu].items;
         let n = items.len();
         let start = self.item.map_or(0, |i| (i + 1) % n);
+        let starts_with_letter =
+            |label: &str| label.chars().next().is_some_and(|c| c.to_lowercase().eq(letter.to_lowercase()));
         for skip in 0..n {
             let i = (start + skip) % n;
-            if items[i].label().is_some_and(|label| label.to_lowercase().starts_with(letter.to_ascii_lowercase())) {
+            let item = &items[i];
+            if item.runnable().is_some() && item.label().is_some_and(starts_with_letter) {
                 return Self { item: Some(i), ..self };
             }
         }

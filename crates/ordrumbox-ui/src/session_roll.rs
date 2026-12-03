@@ -32,6 +32,7 @@ use ordrumbox_core::pattern::DEFAULT_BEAT_COUNT;
 use ordrumbox_core::track::DEFAULT_STEPS_PER_BEAT;
 use ordrumbox_core::{Note, Pattern, Rng, Track};
 use ordrumbox_engine::Mode;
+use ordrumbox_logic::roll_block::RollZone;
 
 /// The piano roll's view and what the mouse holds in it.
 #[derive(Debug, Default)]
@@ -68,12 +69,17 @@ impl RollState {
         self.drag.is_some() || self.length_drag.is_some()
     }
 
-    /// Let go of the note held, if any.
-    pub(super) fn release(&mut self) {
+    /// Drop whatever the mouse holds, without finishing it (the view changed):
+    /// a zone being moved goes back to where it was, in `roll_zone`.
+    pub(super) fn abandon(&mut self, roll_zone: &mut Option<RollZone>) {
         self.drag = None;
         self.zone_drag = None;
         self.length_drag = None;
         self.bar_drag = None;
+        self.gauge = None;
+        if let Some(moving) = self.zone_move.take() {
+            *roll_zone = Some(moving.zone());
+        }
     }
 }
 
@@ -208,11 +214,8 @@ impl Session {
     pub(super) fn roll_note_at(&self, t: usize, step: i64, row: i32) -> Option<usize> {
         let track = self.track(t)?;
         let spb = track.steps_per_beat();
-        let midi = f64::from(piano_roll::row_midi(row));
-        track
-            .notes
-            .iter()
-            .position(|n| absolute_step(n.beat, n.step, spb) == step && MIDDLE_C + track.transpose + n.pitch == midi)
+        // By row, as the note is drawn: a fractional pitch is on the row it rounds to.
+        track.notes.iter().position(|n| absolute_step(n.beat, n.step, spb) == step && note_row(n, track) == row)
     }
 
     /// The pitch a row has on track `t`, relative to the track.
@@ -543,10 +546,15 @@ mod tests {
     use crate::test_support::SIZE;
 
     fn session() -> Session {
-        let (library, _) = Library::parse(
-            r#"{"patterns":[{"name":"p","beatCount":8,"tracks":[{"name":"KICK","notes":[{}]},
-                {"name":"BASS","pitch":-12,"beatCount":8,"notes":[{"beat":1,"pitch":3}]}]}]}"#,
-        )
+        session_with_pitch(3.0)
+    }
+
+    /// The test session, BASS's note at `pitch`.
+    fn session_with_pitch(pitch: f64) -> Session {
+        let (library, _) = Library::parse(&format!(
+            r#"{{"patterns":[{{"name":"p","beatCount":8,"tracks":[{{"name":"KICK","notes":[{{}}]}},
+                {{"name":"BASS","pitch":-12,"beatCount":8,"notes":[{{"beat":1,"pitch":{pitch}}}]}}]}}]}}"#
+        ))
         .unwrap();
         let mut session = Session::new(library, KitSet::empty(), Vec::new());
         session.set_size(SIZE);
@@ -598,6 +606,16 @@ mod tests {
         s.roll_click(SIZE, x, y, Button::Left);
         s.mouse_up();
         assert_eq!((notes(&s).len(), s.selection.selected), (2, Some((1, 1))));
+    }
+
+    #[test]
+    fn a_fractional_pitch_is_found_on_its_row() {
+        let mut s = session_with_pitch(3.4);
+        // Drawn on row 39 (MIDI 51.4 rounds to 51): a click there selects it, adds nothing.
+        let (x, y) = cell(&s, 4, 39);
+        s.roll_click(SIZE, x, y, Button::Left);
+        s.mouse_up();
+        assert_eq!((notes(&s).len(), s.selection.selected), (1, Some((1, 0))));
     }
 
     #[test]

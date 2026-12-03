@@ -128,6 +128,16 @@ impl SongPanel {
         self.bar_drag = None;
     }
 
+    /// Drop whatever the mouse holds, without finishing it (the view changed):
+    /// what a drag or a paint already did stays, one undo step.
+    pub(super) fn abandon(&mut self) {
+        self.drag = None;
+        self.bar_drag = None;
+        self.paint = None;
+        self.loop_drag = None;
+        self.lane_resize = None;
+    }
+
     /// The song shown from its first measure and row.
     pub(super) fn scroll_to_start(&mut self) {
         self.scroll = (0, 0);

@@ -137,10 +137,14 @@ impl Entry {
         }
     }
 
+    /// What a letter jumps by: a folder's or a file's name, a drive's path
+    /// (`C:\`); nothing for the other lines.
     fn name(&self) -> &str {
         match self {
             Self::Folder(name) | Self::File(name) => name,
-            _ => "",
+            // Drives are built from ASCII letters (`drives`): always UTF-8.
+            Self::Drive(path) => path.to_str().unwrap_or(""),
+            Self::ThisFolder | Self::Parent => "",
         }
     }
 }
@@ -266,7 +270,8 @@ impl Picker {
         let name = dir.file_name().map(|n| n.to_string_lossy().into_owned());
         match dir.parent() {
             Some(parent) => self.show(Some(parent.to_path_buf()), name.as_deref()),
-            None if cfg!(windows) => self.show(None, None),
+            // The drive left, selected among the drives.
+            None if cfg!(windows) => self.show(None, dir.to_str()),
             None => {}
         }
     }
@@ -475,5 +480,15 @@ mod tests {
         draw(&mut Canvas::new(&mut pixels, 800, 600), &picker, &layout);
         assert_eq!(layout.entry_at(&picker, layout.panel.x + 20, layout.list_top + 1), Some(0));
         fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_letter_jumps_to_a_drive() {
+        let entries = ["C:\\", "D:\\"].map(|d| Entry::Drive(PathBuf::from(d))).to_vec();
+        let mut picker = Picker { purpose: Purpose::ImportMidi, dir: None, entries, selected: 0, error: None };
+        picker.jump('d');
+        assert_eq!(picker.selected, 1);
+        picker.jump('C');
+        assert_eq!(picker.selected, 0);
     }
 }

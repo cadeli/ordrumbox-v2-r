@@ -233,6 +233,19 @@ Sound fixes of the review (lot 3, `REVIEW_LOTS.md`):
 - An edit made before the engine takes a Play is heard in the first pass: the waiting Play is built again.
 - `normalizeKit` (and Normalize kit) brings the samples to −3 dB, the kits' peak (`KIT_PEAK_DB`), not 0 dB.
 
+UI interaction (review, lot 10); no snapshot changed:
+
+- A knob, a slider, a fader and a stepper keep one step grid, from their minimum, whatever the gesture (drag, fine
+  drag, key, wheel, typed number, click on a slider): the filter's Q (0.707, step 0.01) goes 0.717, 0.727… where a
+  drag or a key gave 0.72. The value is on the grid without float noise (0.141, not 0.14100000000000001), and a
+  typed tie rounds up the grid (-0.5 on −24–24 by 1 gives 0, not −1). The tables of `control.rs` were rewritten.
+- A value too long for its 8 characters is rounded, not cut: 12345.678 shows "12345.68", "+12345.7 st"; a whole
+  number keeps all its digits.
+- The pattern ruler's step dots fall on the tick of their notes (rounded) at 5 or 7 steps per beat.
+- The touchpad and a fine wheel scroll by what their deltas add up to: a slow swipe scrolls.
+- A letter in a menu skips greyed-out commands and matches in any case; one in the file picker jumps to a drive.
+- An arpeggio written as a list shows its range and scale in the note editor, as in its tooltip.
+
 The generation (review, lot 9):
 
 - The variation of a loop adds one note at most on a step: an anticipation, a double and a ghost may aim at the

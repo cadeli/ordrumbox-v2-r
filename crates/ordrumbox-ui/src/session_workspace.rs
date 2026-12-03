@@ -121,9 +121,8 @@ impl Session {
         self.chrome.widgets.close_dropdown();
         self.song_panel.hovered_clip = None;
         self.song_panel.hovered_lane = None;
-        self.song_panel.drag = None;
-        self.song_panel.bar_drag = None;
-        self.roll.release();
+        self.song_panel.abandon();
+        self.roll.abandon(&mut self.selection.roll_zone);
     }
 
     /// What Space plays: the selected song in song mode, else the pattern.

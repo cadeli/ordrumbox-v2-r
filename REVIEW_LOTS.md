@@ -21,7 +21,7 @@ Doublons repérés dans la revue (un seul correctif) : **145 = 223** (répéter 
 | 7 | Noms uniques et désignation par MCP ✅ | P2 haute | 11 | non |
 | 8 | Erreurs avalées au chargement ✅ | P2 haute | 25 | possible (Issue) |
 | 9 | Génération et composition ✅ | P3 moyenne | 18 | **oui** |
-| 10 | Interaction UI | P3 moyenne | 11 | tables de test |
+| 10 | Interaction UI ✅ | P3 moyenne | 11 | tables de test |
 | 11 | Éditeur de synthé et préréglages | P3 moyenne | 16 | possible |
 | 12 | Une source unique dans `core` ✅ | P4 dette | 33 | non (sauf écart) |
 | 13 | Types : `enum`, `Option`, structs | P4 dette | 20 | non |
@@ -176,7 +176,7 @@ Change les notes générées : snapshots de génération à réécrire et à not
 - **173** basse et mélodie écrites en double ; **245** swing/groove ; **246**, **254** `as usize` sur
   des valeurs de fichier.
 
-### Lot 10 — Interaction UI
+### Lot 10 — Interaction UI ✅
 
 - **221** note de hauteur fractionnaire non sélectionnable dans le piano roll.
 - **59** l'ancre de zone ne suit pas les pistes.

@@ -40,6 +40,13 @@ fn arpeggios_round_trip() {
     // A scale or a direction picked later keeps the octaves.
     note.arp = arp_value(&note, &scales, Some("major"), None, None, None);
     assert_eq!(arp_state(&note, &scales).octaves, 3);
+    // A list, as the tooltip reads it: its range and scale too.
+    note.arp = json::parse("[0, 2, 3, 5]").unwrap();
+    assert_eq!(
+        arp_state(&note, &scales),
+        ArpState { scale: "minor".into(), direction: "up".into(), range: 4, octaves: 1 }
+    );
+    assert!(note_tooltip(&note, 0.0).contains("arp:[0,2,3,5]"));
 }
 
 #[test]

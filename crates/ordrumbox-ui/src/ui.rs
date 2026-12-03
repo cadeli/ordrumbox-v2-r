@@ -12,7 +12,7 @@ use crate::frame;
 use crate::menu;
 use crate::scroll::{Scroll, Viewport};
 use crate::session::{OverlayKey, Session, WheelMode};
-use crate::ui_input::{Button, Key, Modifiers, PointerShape, ScrollDelta};
+use crate::ui_input::{Button, Key, Modifiers, PointerShape, ScrollDelta, WheelRemainder};
 use crate::view;
 
 /// Redraw interval while playing (the playhead moves).
@@ -70,6 +70,8 @@ pub struct Ui {
     scroll: Scroll,
     /// Alt is down and no other key, click or wheel turn came since.
     alt_alone: bool,
+    /// The part of a line the wheel or touchpad scrolled and nothing took yet.
+    wheel_remainder: WheelRemainder,
 }
 
 impl Ui {
@@ -82,6 +84,7 @@ impl Ui {
             display: Scale::ONE,
             scroll: Scroll::default(),
             alt_alone: false,
+            wheel_remainder: WheelRemainder::default(),
         }
     }
 
@@ -354,7 +357,7 @@ impl Ui {
     /// The wheel turned over the pointer.
     pub fn wheel(&mut self, delta: ScrollDelta) -> bool {
         self.alt_alone = false;
-        let (columns, lines) = delta.lines();
+        let (columns, lines) = self.wheel_remainder.take(delta);
         if self.session.overlay_open() {
             if lines == 0 {
                 return false;

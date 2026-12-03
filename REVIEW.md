@@ -382,7 +382,7 @@ Vérifié sans suite : `DelayLine::read` (`strip/lines.rs:80`) ne peut pas lire 
       `:91`), et `compose/learn.rs:75` apprend des lignes de batterie sur elle.
     - Deux sources disent « c'est une batterie » : le drapeau `drum` du catalogue et `instrument_family`.
       Il en faut une seule.
-59. **`ui/src/session_selection.rs:91-107` — l'ancre de la zone ne suit pas les pistes.**
+59. [corrigé, lot de correction 10] **`ui/src/session_selection.rs:91-107` — l'ancre de la zone ne suit pas les pistes.**
     - `follow_tracks` déplace le curseur, la note choisie, la zone du piano roll, le focus et la note
       détachée, mais pas `zone_anchor`. Après un réordonnancement des pistes, Shift+flèche fait grandir la
       zone depuis le coin d'une autre piste.
@@ -396,7 +396,7 @@ Vérifié sans suite : `DelayLine::read` (`strip/lines.rs:80`) ne peut pas lire 
       valeur illisible puis d'enregistrer par-dessus. Plus sûr : en cas d'erreur, enregistrer sans rien
       ajouter, comme au premier démarrage.
     - Ligne 76 : encore un `let Ok(..) else { return }` qui compte sur `load_master` (constats 14 et 45).
-61. **`ui/src/control.rs:337-341` — `Format::value` coupe le texte à 8 caractères, au lieu de l'arrondir.**
+61. [corrigé, lot de correction 10] **`ui/src/control.rs:337-341` — `Format::value` coupe le texte à 8 caractères, au lieu de l'arrondir.**
     - 12345.678 en `Plain` s'affiche « 12345.67 » (au lieu de 12345.68).
     - Un entier de 9 chiffres perd son dernier chiffre : 123456789 s'affiche « 12345678 », dix fois moins.
     - Les tables de test enregistrent ce comportement (« +0.33333 st », « +12345.6 st »).
@@ -426,7 +426,7 @@ Vérifié sans suite : `DelayLine::read` (`strip/lines.rs:80`) ne peut pas lire 
 64. [corrigé, lot de correction 12] **`ui/src/session_roll_menu.rs:50`, `:93`, `:123` : la rangée du piano roll est recalculée trois fois.**
     La formule est `(MIDDLE_C + transpose + pitch - MIDI_MIN).round() as i32`, l'inverse de `roll_pitch`.
     Même famille que le constat 34.
-65. **`ui/src/control.rs:44-96` : quatre constructeurs identiques.** `knob`, `slider`, `fader` et `stepper`
+65. [corrigé, lot de correction 10] **`ui/src/control.rs:44-96` : quatre constructeurs identiques.** `knob`, `slider`, `fader` et `stepper`
     ne diffèrent que par `style`. Un `const fn new(style, …)` suffirait, avec les quatre en une ligne.
     - Lignes 161 et 210 : la règle d'arrondi au pas est écrite deux fois, et différemment. `clamp_step`
       arrondit depuis 0 (molette, glissé fin), `slider_at` depuis `min`. Pour `Q` (min 0.707, pas 0.01),
@@ -579,7 +579,7 @@ impaire / `fence(Release)` / écriture paire `Release`, lecture `Acquire` / `fen
       descriptions d'undo (« Remove pattern "" » pour un pattern sans nom).
     - « Le nom, sinon "Pattern" » : `duplicate_pattern` (`editor/patterns.rs:41`), d'où « Pattern copy ».
     - Une seule méthode dans `core` (`Pattern::name_or_id`, par exemple).
-88. **`ui/src/pattern_ruler.rs:49` (`step_tick`) recopie `core::steps::step_to_tick`, en arrondissant
+88. [corrigé, lot de correction 10] **`ui/src/pattern_ruler.rs:49` (`step_tick`) recopie `core::steps::step_to_tick`, en arrondissant
     autrement.** `step_tick` tronque (`step * TICK / spb`), `step_to_tick` arrondit. Pour 5 ou 7 pas par
     temps (96 n'est pas divisible), les points de la règle tombent un tick avant les notes qu'ils
     marquent.
@@ -852,7 +852,7 @@ Sans constat : `editor/songs/automation.rs`, `core/src/json/parse.rs`, `editor/n
      - L'outil MCP `compactPattern` l'enveloppe, lui, dans `editor.batch` (`logic/src/tools.rs:423`) : une étape.
      - « A view reads state and returns a command; `Session` applies it as one undo step. » Le plus simple :
        que `compact_pattern` fasse le `batch` lui-même, comme `clean_pattern` fait une seule étape.
-127. **Le défilement au pavé tactile (et à la molette fine) se perd.**
+127. [corrigé, lot de correction 10] **Le défilement au pavé tactile (et à la molette fine) se perd.**
      - `ScrollDelta::lines` (`ui/src/ui_input.rs:221-226`) arrondit chaque évènement à part : moins de 10 px
        (`PIXELS_PER_LINE / 2`) ou moins d'une demi-ligne donnent 0. `Ui::wheel` (`ui/src/ui.rs:352`) n'en garde
        pas le reste.
@@ -1310,7 +1310,7 @@ Sans constat : `session_menu_pick.rs`.
      catégorie » (test ligne 415). Mais `words("BA.wav")` donne `BA`, `WAV` : `BA.wav` devient la basse et `LD.wav`
      le lead, alors que `BA` seul ne donne rien. Or les fichiers d'un kit sont lus avec leur extension
      (`from_kit_file_names`, ligne 178). Il faut retirer l'extension avant, comme le fait `stem` ligne 179-183.
-190. **Dans le sélecteur de fichiers, une lettre ne saute jamais sur un lecteur.** Sous Windows, `Entry::name`
+190. [corrigé, lot de correction 10] **Dans le sélecteur de fichiers, une lettre ne saute jamais sur un lecteur.** Sous Windows, `Entry::name`
      (`ui/src/picker.rs:139-144`) rend `""` pour `Drive` (et pour `Parent`), donc `jump('c')` ne trouve jamais
      `C:\` dans la liste des lecteurs. La doc du module promet « a letter jumps to the next name starting with it ».
 
@@ -1563,7 +1563,7 @@ Sans constat : `midi_sync.rs` (ses `static` sont justifiés : le callback audio 
 
 ### Bugs
 
-221. **Une note de hauteur fractionnaire ne se sélectionne pas dans le piano roll.** `roll_note_at`
+221. [corrigé, lot de correction 10] **Une note de hauteur fractionnaire ne se sélectionne pas dans le piano roll.** `roll_note_at`
      (`ui/src/session_roll.rs:195-203`) compare exactement `MIDDLE_C + transpose + pitch == midi`, alors que
      `note_row` (`ui/src/piano_roll.rs:117-119`), qui place la note à l'écran, arrondit. Avec un `transpose` ou un
      `pitch` non entier (fichier, MCP, import MIDI), la note est dessinée sur une rangée mais un clic dessus ne la
@@ -1592,10 +1592,10 @@ Sans constat : `midi_sync.rs` (ses `static` sont justifiés : le callback audio 
      `AutomationTarget::value_label` (`core/src/automation/target.rs:132`) affiche toujours « 0.33 beat ». Et sur une
      piste droite, le retard ne suit pas la grille : en doubles croches (4 pas par temps), 0,25 temps pousse le pas 1
      sur le pas 2, 0,5 au-delà.
-226. **L'aide de la barre de défilement du morceau décrit un autre geste.** `song_hint` (`ui/src/session_hints.rs:33`)
+226. [corrigé, lot de correction 10] **L'aide de la barre de défilement du morceau décrit un autre geste.** `song_hint` (`ui/src/session_hints.rs:33`)
      dit « click beside the thumb: a page », mais `song_bar_to` (`ui/src/session_song_mouse.rs:323-345`) centre le
      curseur sur le pointeur : un clic au bout de la barre saute à la fin (le test lignes 476-480 le vérifie).
-227. **Changer de vue pendant un glisser laisse le glisser en cours.** `set_workspace`
+227. [corrigé, lot de correction 10] **Changer de vue pendant un glisser laisse le glisser en cours.** `set_workspace`
      (`ui/src/session_workspace.rs:117-127`) appelle `RollState::release` (`session_roll.rs:70-75`), qui oublie
      `zone_move`, et ne remet pas `song_panel.loop_drag`, `paint` ni `lane_resize`. F4 ou F5 pendant un glisser : les
      mouvements suivants vont encore à `roll_zone_move_to` (`session_panel_input.rs:241`) ou au couloir, dans une vue
@@ -2064,7 +2064,7 @@ Sans constat : `editor/tests.rs` (à un détail près, constat 290).
 
 ### Bugs
 
-279. **Une lettre au clavier s'arrête sur une commande grisée du menu.** `Open::jump` (`ui/src/menu.rs:324-335`) prend le
+279. [corrigé, lot de correction 10] **Une lettre au clavier s'arrête sur une commande grisée du menu.** `Open::jump` (`ui/src/menu.rs:324-335`) prend le
      premier libellé qui commence par la lettre sans regarder `runnable()`, alors que `Open::step` (lignes 309-320) et
      `Open::new` sautent les lignes grisées : après une lettre (`ui/key_input.rs:143`), Entrée ne fait rien
      (`command` rend `None`) et la surbrillance est sur une ligne qu'aucune flèche n'atteint. Au passage,
@@ -2101,7 +2101,7 @@ Sans constat : `editor/tests.rs` (à un détail près, constat 290).
        (« Reverb », « Delay »…) : deux listes dans le même ordre.
      - `fx_label` (`tables.rs:256-265`) : `_ => "Type"`, une clé inconnue s'affiche « Type ».
      - `MenuState::generation: [bool; 3]` (`menu.rs:249`) : drums, bass, chords par leur indice.
-285. **L'arpège : une règle de la gamme recopiée, deux lectures.**
+285. [corrigé, lot de correction 10] **L'arpège : une règle de la gamme recopiée, deux lectures.**
      - `arp_state` (`ui/src/editors/values.rs:151-161`) refait `steps[i % n] + (i / n) * 12`, la formule de
        `ScaleList::intervals` (`core/src/scales.rs:70-74`) ; comparer à `scales.intervals(name, len)` suffit, et la règle
        est à sa place dans le cœur (« Decoupling » : l'UI ne réécrit pas la logique).

@@ -1,9 +1,9 @@
 //! What a track or a note holds, read for the editors: values, arpeggio, tooltips, ordering.
 
 use super::Choice;
-use super::tables::{ARP_DIRECTIONS, FxDef, LfoTarget, fx_of_type, lfo_key, track_select_options};
+use super::tables::{FxDef, LfoTarget, fx_of_type, lfo_key, track_select_options};
 use crate::panel::{EditorTab, GenerationTab};
-use ordrumbox_core::arp::MAX_OCTAVES;
+use ordrumbox_core::arp::{self, DEFAULT_DIRECTION, DIRECTIONS, MAX_OCTAVES};
 use ordrumbox_core::json::Value;
 use ordrumbox_core::lfo::WAVE_NAMES;
 use ordrumbox_core::midi_keys::{MIDDLE_C, pitch_class_name};
@@ -62,11 +62,17 @@ pub fn fx_on(track: &Track, fx: &FxDef) -> bool {
     number(track, fx.key) > 0.0 && fx.type_key().is_none_or(|key| text_of(track, key) != "none")
 }
 
+/// The wave of an LFO that does not say: `Wave::default()`, the first of [`WAVE_NAMES`].
+const DEFAULT_WAVE: &str = WAVE_NAMES[0];
+
+/// The scale the arpeggio editor shows without a scale list.
+const DEFAULT_ARP_SCALE: &str = "major";
+
 /// The wave of `target`'s LFO on `track` (`sine` without one: the wave its LED turns on).
 pub fn lfo_wave(track: &Track, target: &LfoTarget) -> String {
     let lfo = track.field(target.lfo_key);
     let wave = lfo.as_ref().and_then(Value::as_object).and_then(|o| o.get("type")).and_then(Value::as_str);
-    wave.unwrap_or("sine").to_owned()
+    wave.unwrap_or(DEFAULT_WAVE).to_owned()
 }
 
 /// The waves of `target`'s LFO on `track`, the one it plays (or its LED turns on) shown.
@@ -137,33 +143,32 @@ pub struct ArpState {
     pub octaves: usize,
 }
 
+/// What the arpeggio of `note` is: its intervals (a list, or an object's),
+/// the scale they start, an object's direction and octaves.
 pub fn arp_state(note: &Note, scales: &ScaleList) -> ArpState {
-    let Some(arp) = note.arp.as_object() else {
-        return ArpState { scale: "major".into(), direction: "up".into(), range: 0, octaves: 1 };
+    let default_scale = || scales.names.first().cloned().unwrap_or_else(|| DEFAULT_ARP_SCALE.into());
+    let Some(intervals) = arp::intervals(&note.arp) else {
+        return ArpState { scale: default_scale(), direction: DEFAULT_DIRECTION.into(), range: 0, octaves: 1 };
     };
-    let mode = arp.get("direction").and_then(Value::as_str).map(str::to_lowercase).unwrap_or_else(|| "up".into());
-    let direction = if ARP_DIRECTIONS.contains(&mode.as_str()) { mode } else { "up".into() };
+    let object = note.arp.as_object();
+    let mode = object.and_then(|o| o.get("direction")).and_then(Value::as_str).map(str::to_lowercase);
+    let direction = mode.filter(|mode| DIRECTIONS.contains(&mode.as_str())).unwrap_or_else(|| DEFAULT_DIRECTION.into());
     // An interval that is not a number matches no scale.
-    let intervals: Vec<Option<f64>> = arp
-        .get("intervals")
-        .and_then(Value::as_array)
-        .map(|a| a.iter().map(Value::as_f64).collect())
-        .unwrap_or_default();
-    let mut scale = scales.names.first().cloned().unwrap_or_else(|| "major".into());
-    for (name, steps) in scales.names.iter().zip(&scales.steps) {
-        let Some(steps) = steps else { continue };
-        if intervals.is_empty() {
-            continue;
-        }
-        let n = steps.len();
-        if intervals.iter().enumerate().all(|(i, &iv)| Some(f64::from(steps[i % n] + (i / n) as i32 * 12)) == iv) {
-            scale = name.clone();
-            break;
-        }
-    }
-    let octaves =
-        arp.get("octaves").and_then(Value::as_f64).map_or(1, |o| o.round().clamp(1.0, MAX_OCTAVES as f64) as usize);
-    ArpState { scale, direction, range: intervals.len(), octaves }
+    let written: Vec<Option<f64>> = intervals.iter().map(Value::as_f64).collect();
+    let scale = scales
+        .names
+        .iter()
+        .zip(&scales.steps)
+        .filter(|(_, steps)| steps.is_some() && !written.is_empty())
+        .find(|(name, _)| {
+            scales.intervals(name, written.len()).into_iter().map(|i| Some(f64::from(i))).eq(written.iter().copied())
+        })
+        .map_or_else(default_scale, |(name, _)| name.clone());
+    let octaves = object
+        .and_then(|o| o.get("octaves"))
+        .and_then(Value::as_f64)
+        .map_or(1, |o| o.round().clamp(1.0, MAX_OCTAVES as f64) as usize);
+    ArpState { scale, direction, range: written.len(), octaves }
 }
 
 /// The note's `arp` with these overrides.
@@ -178,7 +183,7 @@ pub fn arp_value(
     let state = arp_state(note, scales);
     // The scale the arpeggio already plays, so that a change of range or octaves keeps it.
     let scale = scale.or(note.arp_scale.as_deref()).unwrap_or(&state.scale);
-    let direction = direction.or(note.arp_direction.as_deref()).unwrap_or("up");
+    let direction = direction.or(note.arp_direction.as_deref()).unwrap_or(DEFAULT_DIRECTION);
     let range = range.unwrap_or(state.range);
     let octaves = octaves.unwrap_or(state.octaves);
     if range == 0 {
@@ -221,15 +226,7 @@ pub fn note_tooltip(note: &Note, track_pitch: f64) -> String {
     if note.retrigger_count != 1 {
         parts.push(format!("retrig:{}", note.retrigger_count));
     }
-    let intervals = match &note.arp {
-        Value::Array(a) => Some(a),
-        Value::Object(o) => o.get("intervals").and_then(|v| match v {
-            Value::Array(a) => Some(a),
-            _ => None,
-        }),
-        _ => None,
-    };
-    if let Some(a) = intervals.filter(|a| a.len() >= 2) {
+    if let Some(a) = arp::intervals(&note.arp).filter(|a| a.len() >= 2) {
         parts.push(format!(
             "arp:[{}]",
             a.iter().map(|v| v.to_text().unwrap_or_else(|| v.to_json())).collect::<Vec<_>>().join(",")

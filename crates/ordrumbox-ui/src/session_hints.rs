@@ -33,7 +33,7 @@ const fn song_hint(spot: SongSpot) -> &'static str {
         }
         SongSpot::RowName(_) => "ROW   click: show its pattern   drag: move the row   right-click: add, move, delete",
         SongSpot::Cell { .. } => "SONG   click: add the row's pattern here   right-click: menu",
-        SongSpot::ScrollBar(_) => "drag: scroll   click beside the thumb: a page",
+        SongSpot::ScrollBar(_) => "SCROLL   click or drag: the thumb centred on the pointer",
         SongSpot::ZoomHandle(_) => "ZOOM   drag: show more or fewer measures   Ctrl+wheel: zoom around the pointer",
         SongSpot::AddAutomation => "click: add an automation lane (an instrument, then its control)",
         SongSpot::LaneName(_) => "LANE   click or right-click: re-enable, taller, shorter, clear, delete",
@@ -135,6 +135,10 @@ mod tests {
         let (x, y) = find_spot(&s, |spot| matches!(spot, SongSpot::Ruler(_)));
         s.hint_hover(SIZE, x, y);
         assert!(s.hint().is_some_and(|hint| hint.starts_with("RULER")));
+        // A click on the bar centres the thumb there (`song_bar_to`), not a page.
+        let (x, y) = find_spot(&s, |spot| matches!(spot, SongSpot::ScrollBar(_)));
+        s.hint_hover(SIZE, x, y);
+        assert!(s.hint().is_some_and(|hint| hint.contains("centred on the pointer")), "{:?}", s.hint());
         // Off everything: the view's keys again.
         assert!(s.hint_hover(SIZE, 0, SIZE.1 - 1));
         assert_eq!(s.hint(), None);

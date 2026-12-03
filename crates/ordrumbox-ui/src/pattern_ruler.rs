@@ -8,7 +8,7 @@ use crate::panel::Rect;
 use crate::scale::Scale;
 use crate::scroll_thumb::Edge;
 use crate::theme;
-use ordrumbox_core::steps::{TICK, absolute_step};
+use ordrumbox_core::steps::{TICK, absolute_step, step_to_tick};
 use std::ops::Range;
 
 /// The play cursor's colour, and its width (scale units).
@@ -44,10 +44,12 @@ pub struct PatternRuler {
     scale: Scale,
 }
 
-/// The tick step `step` of a track of `steps_per_beat` steps per beat starts at.
+/// The tick step `step` of a track of `steps_per_beat` steps per beat starts at,
+/// rounded as the notes are placed ([`step_to_tick`]).
 #[must_use]
 pub fn step_tick(step: u32, steps_per_beat: i32) -> u32 {
-    step * TICK / u32::try_from(steps_per_beat.max(1)).unwrap_or(1)
+    // Saturating: a step past `u32::MAX` ticks is past any pattern.
+    u32::try_from(step_to_tick(i64::from(step), steps_per_beat.max(1))).unwrap_or(u32::MAX)
 }
 
 impl PatternRuler {
@@ -148,6 +150,8 @@ mod tests {
         assert_eq!(r.line_at(10 + 30, 64), 17, "nearer the line of step 17 than 18");
         assert_eq!(r.step_at(10, 8), 7, "the last step at most");
         assert_eq!(step_tick(5, 4), 5 * TICK / 4);
+        // 96 ticks over 7 steps: 13.71, rounded as the notes are, not cut.
+        assert_eq!([step_tick(1, 7), step_tick(8, 7)], [14, TICK + 14]);
     }
 
     #[test]

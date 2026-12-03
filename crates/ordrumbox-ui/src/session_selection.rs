@@ -85,6 +85,7 @@ impl Selection {
         let valid = |&(t, n): &(usize, usize)| pattern.and_then(|p| p.tracks.get(t)).is_some_and(|t| n < t.notes.len());
         self.selected = self.selected.filter(valid);
         self.zone = self.zone.filter(|z| z.last_track < tracks);
+        self.zone_anchor = self.zone_anchor.filter(|a| a.track < tracks);
         self.roll_zone = self.roll_zone.filter(|z| z.track < tracks);
     }
 
@@ -96,6 +97,7 @@ impl Selection {
         self.selected = self.selected.map(|(t, n)| (moved(t), n));
         // Its rows are no longer side by side.
         self.zone = None;
+        self.zone_anchor = self.zone_anchor.map(|a| StepAt { track: moved(a.track), ..a });
         self.roll_zone = self.roll_zone.map(|z| RollZone { track: moved(z.track), ..z });
         self.note_focus = self.note_focus.map(|focus| match focus {
             NoteFocus::Track(t) => NoteFocus::Track(moved(t)),
@@ -104,5 +106,38 @@ impl Selection {
         if let Some((t, _)) = &mut self.detached {
             *t = moved(*t);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ordrumbox_core::Library;
+
+    fn anchor(track: usize) -> Option<StepAt> {
+        Some(StepAt { track, beat: 1, step: 2 })
+    }
+
+    #[test]
+    fn the_zone_anchor_follows_its_track() {
+        let mut selection = Selection { zone_anchor: anchor(0), ..Selection::default() };
+        // Track 0 moved to 2: 1 and 2 move up.
+        selection.follow_tracks(|t| match t {
+            0 => 2,
+            1 | 2 => t - 1,
+            _ => t,
+        });
+        assert_eq!(selection.zone_anchor, anchor(2));
+    }
+
+    #[test]
+    fn an_anchor_past_the_tracks_is_dropped() {
+        let (library, _) = Library::parse(r#"{"patterns":[{"name":"p","tracks":[{"name":"KICK"}]}]}"#).unwrap();
+        let mut selection = Selection { zone_anchor: anchor(1), ..Selection::default() };
+        selection.clamp(library.patterns.first());
+        assert_eq!(selection.zone_anchor, None);
+        selection.zone_anchor = anchor(0);
+        selection.clamp(library.patterns.first());
+        assert_eq!(selection.zone_anchor, anchor(0));
     }
 }

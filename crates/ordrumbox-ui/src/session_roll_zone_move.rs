@@ -28,6 +28,13 @@ pub(super) struct RollZoneMove {
     revision: u64,
 }
 
+impl RollZoneMove {
+    /// The zone as it was when pressed.
+    pub(super) fn zone(&self) -> RollZone {
+        self.zone
+    }
+}
+
 impl Session {
     /// Whether note `n` of track `t` starts inside `zone`.
     pub(super) fn roll_zone_holds_note(&self, zone: &RollZone, n: usize) -> bool {

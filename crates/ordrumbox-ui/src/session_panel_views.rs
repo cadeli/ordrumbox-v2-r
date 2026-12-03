@@ -12,9 +12,7 @@ use ordrumbox_engine::kit::edit::find_path;
 use super::Session;
 use super::session_panel::NoteTarget;
 use super::session_selection::NoteFocus;
-use crate::editors::{
-    self, ARP_DIRECTIONS, Choice, ComposeView, KitControls, LFO_TARGETS, NoteView, SampleBar, TrackView,
-};
+use crate::editors::{self, Choice, ComposeView, KitControls, LFO_TARGETS, NoteView, SampleBar, TrackView};
 use crate::sample_overlay::{Overlay, Shape};
 use crate::view::SoundLabel;
 use ordrumbox_core::drum_taxonomy::instrument_family;
@@ -354,7 +352,7 @@ impl Session {
         let names = self.generators.scale_list.names.clone();
         let scale = n.arp_scale.clone().unwrap_or_else(|| state.scale.clone());
         let scales = Choice { selected: editors::index_of(&names, &scale), values: names, labels: Vec::new() };
-        let directions: Vec<String> = ARP_DIRECTIONS.iter().map(|d| (*d).to_owned()).collect();
+        let directions: Vec<String> = ordrumbox_core::arp::DIRECTIONS.iter().map(|d| (*d).to_owned()).collect();
         let direction = n.arp_direction.clone().unwrap_or_else(|| state.direction.clone());
         let arp_direction =
             Choice { selected: editors::index_of(&directions, &direction), values: directions, labels: Vec::new() };

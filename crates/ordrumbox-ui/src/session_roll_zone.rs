@@ -374,4 +374,21 @@ mod tests {
         s.run(Command::Undo);
         assert_eq!(notes(&s), [(0, 0, -12), (0, 0, -8), (0, 2, -5), (1, 0, -10)]);
     }
+
+    #[test]
+    fn changing_the_view_while_moving_the_zone_drops_the_move() {
+        let mut s = session();
+        draw_zone(&mut s, (0, 36), (3, 43));
+        let zone = s.roll_zone();
+        let (x0, y0) = cell(&s, 0, 36);
+        let (x1, y1) = cell(&s, 4, 38);
+        assert!(s.roll_click(SIZE, x0, y0, Button::Left));
+        s.mouse_move(SIZE, x1, y1, true);
+        s.toggle_song_view();
+        // The press is gone, the zone back where it was.
+        assert_eq!((s.roll.zone_move, s.selection.roll_zone), (None, zone));
+        s.mouse_move(SIZE, x0, y0, true);
+        s.mouse_up();
+        assert_eq!(notes(&s), [(0, 0, -12), (0, 0, -8), (0, 2, -5), (1, 0, -10)], "nothing moved");
+    }
 }
