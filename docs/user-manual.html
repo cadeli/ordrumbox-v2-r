@@ -47,7 +47,7 @@ figcaption { color: var(--muted); font-size: .9em; margin-top: .4em; }
 <main>
 
 <h1>orDrumbox User Manual</h1>
-<p class="subtitle">Native version: the program (Windows <code>ordrumbox.exe</code>, also runs on macOS and Linux) — version 0.1.3</p>
+<p class="subtitle">Native version: the program (Windows <code>ordrumbox.exe</code>, also runs on macOS and Linux) — version 0.1.4</p>
 
 <div class="note">
 This manual describes the native orDrumbox: one program with a menu bar and one window. The web version (orDrumbox-v2)
@@ -55,15 +55,14 @@ is a demo of it and does less: files here are saved on disk, not in the browser.
 </div>
 
 <div class="note">
-<strong>New in 0.1.3</strong>
+<strong>New in 0.1.4</strong>
 <ul>
-  <li>The <a href="#output">Mixer</a> (<kbd>F12</kbd>): a strip per track with echo and reverb sends, a tape echo, a spring reverb and the master bus.</li>
-  <li><a href="#song">Song</a> automation lanes, drawn or recorded, and a song loop on the ruler (<kbd>Ctrl</kbd>+<kbd>L</kbd>).</li>
-  <li>New kits rendered by the synth: 808, 909, 606, CR-78, Simmons, latin, trap, minimal, vintage 60s, punch.</li>
-  <li>Sample editing on the waveform (start, end, decay, an inner loop) and choke groups in the <a href="#track-editor">track editor</a>.</li>
-  <li>Zones in the <a href="#piano-roll">piano roll</a>, <strong>Edit › Humanize...</strong>, the simple view, and the app starts where you left off.</li>
-  <li>A song file is now a <a href="#files">project</a>; patterns are listed by style; scroll bars with zoom in the grid and the piano roll.</li>
-  <li><a href="#synth">Synth</a>: the <strong>rnd</strong> wave of the oscillators reads the track's sample.</li>
+  <li><strong>File › Demos...</strong>: the demos by style, with twelve new demo songs; a new library starts with a small starter library.</li>
+  <li>A redrawn window: a pixel font, new header, kit panel, note editor, <a href="#output">mixer</a> and status line.</li>
+  <li>The <a href="#synth">synth editor</a> redone, with a second filter (Filter 2); the computer keyboard plays the preset or sample.</li>
+  <li>The <a href="#track-editor">Swing</a> is now a <strong>Groove</strong> (swing, shuffle, laid back, accent) with an amount.</li>
+  <li>The lane under the <a href="#piano-roll">piano roll</a> too, a bar per note.</li>
+  <li>Many fixes: saving, loading and MIDI files, song playback and exports, undo.</li>
 </ul>
 </div>
 
@@ -762,7 +761,9 @@ The note editor stays under it.</p>
 <ul>
   <li>Notes are drawn by velocity; a bar on top marks a probability (purple) or a cycle (blue).</li>
   <li>Retriggers, arpeggio steps and euclidean fills show as ghosts at their steps and pitches.</li>
-  <li>While playing, the playhead moves (the page follows) and the sounding notes light up.</li>
+  <li>While playing, the playhead moves (the page follows) and the sounding notes light up.</li>  <li>Under it, the same <strong>lane</strong> as the grid's (the setting picked by its list, and the same height): a bar per note of the track,
+  side by side when several notes share a step. Click or drag a bar to set that note's setting, right-click for the reset menu,
+  drag the strip above it to set its height.</li>
 </ul>
 <h3>Mouse</h3>
 <table>
@@ -1391,7 +1392,7 @@ at start, set <code>"check": false</code> under <code>updates</code> in <code>se
 <h3>About</h3>
 <p><strong>Help › About orDrumbox</strong> shows the build (also in the window title and with <code>ordrumbox --version</code>) and the
 paths in use: the library file, the user data folder (and whether it was chosen in the app), the exports folder and the assets.
-A release is named by its version alone (<code>0.1.3</code>); other builds add <code>dev</code>, the commit and its date.
+A release is named by its version alone (<code>0.1.4</code>); other builds add <code>dev</code>, the commit and its date.
 <strong>Help › User manual...</strong> opens this manual on the web site.</p>
 <h3>Factory reset</h3>
 <p><strong>Help › Factory reset...</strong> moves your files to <code>backups/</code> in the user data folder — <code>library.json</code>,

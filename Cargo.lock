@@ -1344,7 +1344,7 @@ dependencies = [
 
 [[package]]
 name = "ordrumbox-app"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "cpal",
  "midir",
@@ -1360,15 +1360,15 @@ dependencies = [
 
 [[package]]
 name = "ordrumbox-core"
-version = "0.1.3"
+version = "0.1.4"
 
 [[package]]
 name = "ordrumbox-dsp"
-version = "0.1.3"
+version = "0.1.4"
 
 [[package]]
 name = "ordrumbox-engine"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "ordrumbox-core",
  "ordrumbox-dsp",
@@ -1376,14 +1376,14 @@ dependencies = [
 
 [[package]]
 name = "ordrumbox-logic"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "ordrumbox-core",
 ]
 
 [[package]]
 name = "ordrumbox-probe"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "ordrumbox-core",
  "ordrumbox-dsp",
@@ -1392,7 +1392,7 @@ dependencies = [
 
 [[package]]
 name = "ordrumbox-ui"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "fontdue",
  "ordrumbox-core",
@@ -2699,7 +2699,7 @@ checksum = "b9cc00251562a284751c9973bace760d86c0276c471b4be569fe6b068ee97a56"
 
 [[package]]
 name = "xtask"
-version = "0.1.3"
+version = "0.1.4"
 
 [[package]]
 name = "zerocopy"

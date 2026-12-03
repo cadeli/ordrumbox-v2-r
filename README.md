@@ -10,7 +10,7 @@ which still runs in a browser but does less; the files it saved open here.
 - GitHub releases: <https://github.com/cadeli/ordrumbox-v2-r/releases>
 
 The app is a single program with its `assets/` folder next to it (on macOS, both inside
-`orDrumbox.app`). In the file names below, `<version>` is the release's tag, such as `v0.1.3`.
+`orDrumbox.app`). In the file names below, `<version>` is the release's tag, such as `v0.1.4`.
 
 On Windows, a release holds a setup and a zip:
 
