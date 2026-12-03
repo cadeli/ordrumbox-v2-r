@@ -3,9 +3,9 @@
 
 use std::f64::consts::{PI, SQRT_2};
 
-use super::oscillator::{WaveTables, held_value, phase_step, pulse, sawtooth, sin_lookup, triangle};
+use super::oscillator::{WaveTables, fold, held_value, phase_step, pulse, sawtooth, sin_lookup, triangle, warp};
 use super::{cents_ratio, within};
-use crate::lfo::Wave;
+use crate::lfo::{self, Wave};
 
 /// The most layers one oscillator sounds as.
 pub const MAX_UNISON: usize = 8;
@@ -82,7 +82,7 @@ fn sum_layers(
     sum
 }
 
-/// The layers of an oscillator of `wave` (and pulse `width`) moved on by a sample at `frequency`
+/// The layers of an oscillator of `wave` (and `width`, [`super::oscillator::oscillator`]) moved on by a sample at `frequency`
 /// Hz: `phases` and `cycles` hold one entry per layer of `layers`. The wave
 /// is chosen once, and each choice runs its own tight loop; a square is
 /// high for `width` of its cycle.
@@ -104,6 +104,9 @@ pub(super) fn unison_oscillator(
         Wave::Random => {
             sum_layers(phases, cycles, layers, frequency, sample_rate, |_, _, c| held_value(tables.source, c))
         }
+        Wave::Fold => sum_layers(phases, cycles, layers, frequency, sample_rate, |p, _, _| fold(tables.sine, p, width)),
+        Wave::Warp => sum_layers(phases, cycles, layers, frequency, sample_rate, |p, _, _| warp(tables.sine, p, width)),
+        Wave::Skew => sum_layers(phases, cycles, layers, frequency, sample_rate, |p, _, _| lfo::skew(p, width)),
     }
 }
 
@@ -128,6 +131,18 @@ mod tests {
     fn one_layer_is_the_oscillator_itself() {
         assert_eq!(layers(1, 40.0, 1.0)[0], Layer::SINGLE);
         assert_eq!(layers(0, 40.0, 1.0)[0], Layer::SINGLE);
+    }
+
+    #[test]
+    fn one_layer_plays_every_wave_as_the_oscillator() {
+        let tables = WaveTables { sine: super::super::oscillator::sine_table(), source: &[] };
+        for wave in Wave::ALL {
+            let (mut phases, mut cycles) = ([0.3], [0.0]);
+            let [left, right] =
+                unison_oscillator(tables, (wave, 0.2), &mut phases, &mut cycles, &[Layer::SINGLE], 480.0, 48_000.0);
+            let alone = super::super::oscillator::oscillator(tables, wave, phases[0], 0.01, cycles[0], 0.2);
+            assert_eq!([left, right], [alone; 2], "{wave:?}");
+        }
     }
 
     #[test]

@@ -19,7 +19,7 @@ use std::path::{Path, PathBuf};
 
 use ordrumbox_core::json::{self, Object, Value};
 use ordrumbox_engine::synth_model::{bypassed, groups, has_power, hydrate, lfo_scale, lfo_value, matrix_targets};
-use ordrumbox_engine::synth_preset::WAVES;
+use ordrumbox_engine::synth_preset::LFO_WAVES;
 
 /// Presets the web version does not have: empty, partial and broken, bypassed.
 const HAND_PRESETS: [(&str, &str); 3] = [
@@ -73,7 +73,7 @@ fn rust_snapshot() -> Vec<String> {
         write!(line, " {target}={}", lfo_scale(target)).unwrap();
     }
     lines.push(line);
-    for wave in WAVES.iter().copied().chain(["bogus"]) {
+    for wave in LFO_WAVES.iter().copied().chain(["bogus"]) {
         for (freq, sync) in LFO_SETTINGS {
             let lfo = format!(r#"{{"wave":"{wave}","freq":{freq},"sync":"{sync}"}}"#);
             let mut line = format!("lfo {lfo}:");

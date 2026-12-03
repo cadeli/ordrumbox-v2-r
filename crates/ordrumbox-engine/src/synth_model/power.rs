@@ -78,13 +78,13 @@ fn is_fm_modulator(draft: &Object, n: usize) -> bool {
 }
 
 /// Whether control `path` does nothing as `draft` stands: an oscillator's
-/// pulse width under a wave other than the square, the noise's clock in
+/// width under a wave that has none ([`WIDTH_WAVES`]), the noise's clock in
 /// white noise, the balance of the two filters in series.
 #[must_use]
 pub fn is_inert(draft: &Object, path: &str) -> bool {
     match path.split_once('.') {
         Some((group, "width")) if vco_index(group).is_some() => {
-            text(draft, &format!("{group}.wave")).unwrap_or(WAVES[0]) != SQUARE
+            !WIDTH_WAVES.contains(&text(draft, &format!("{group}.wave")).unwrap_or(WAVES[0]))
         }
         Some(("noise", "rate")) => text(draft, "noise.mode").unwrap_or(NOISE_MODES[0]) == NOISE_MODES[0],
         Some(("filter2", "balance")) => {
@@ -94,8 +94,9 @@ pub fn is_inert(draft: &Object, path: &str) -> bool {
     }
 }
 
-/// The wave whose pulse width an oscillator's `width` sets.
-const SQUARE: &str = "square";
+/// The waves an oscillator's `width` shapes: the square's pulse, the fold's
+/// drive, the warp's bend, the skew's rise.
+const WIDTH_WAVES: [&str; 4] = ["square", "fold", "warp", "skew"];
 
 #[cfg(test)]
 mod tests {
@@ -106,11 +107,20 @@ mod tests {
     fn the_width_and_the_noise_clock_do_nothing_where_they_have_no_effect() {
         let mut d = defaults();
         assert!(is_inert(&d, "vco2.width") && is_inert(&d, "noise.rate"));
-        set(&mut d, "vco2.wave", Value::from(SQUARE));
+        set(&mut d, "vco2.wave", Value::from(WIDTH_WAVES[0]));
         set(&mut d, "noise.mode", Value::from(NOISE_MODES[1]));
         assert!(!is_inert(&d, "vco2.width") && !is_inert(&d, "noise.rate"));
         assert!(is_inert(&d, "vco1.width"));
         assert!(!is_inert(&d, "vco2.gain"));
+    }
+
+    #[test]
+    fn the_width_shapes_the_square_fold_warp_and_skew_only() {
+        let mut d = defaults();
+        for wave in WAVES {
+            set(&mut d, "vco1.wave", Value::from(wave));
+            assert_eq!(is_inert(&d, "vco1.width"), !WIDTH_WAVES.contains(&wave), "{wave}");
+        }
     }
 
     #[test]

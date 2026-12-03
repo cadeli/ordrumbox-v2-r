@@ -50,7 +50,7 @@ pub(super) const EXTRA_FIELDS: [(&str, &str); 30] = [
     ("voice", "accent"),
 ];
 
-/// The controls of [`EXTRA_FIELDS`] that are knobs: the pulse width of each
+/// The controls of [`EXTRA_FIELDS`] that are knobs: the width of each
 /// oscillator, how far oscillator 1 ring-modulates oscillator 2, the clock
 /// of the console noise, the filter envelope's stages, the second filter's
 /// cutoff, resonance and balance, the LFOs' fade-in, the glide and the accent.

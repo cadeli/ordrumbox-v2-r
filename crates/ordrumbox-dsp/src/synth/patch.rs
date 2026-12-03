@@ -37,7 +37,7 @@ pub enum MatrixTarget {
     ModEnvDecay,
     ModEnvSustain,
     ModEnvRelease,
-    /// The pulse width of an oscillator's square wave (half a cycle at full depth).
+    /// The width of an oscillator ([`SynthPatch::osc_width`]; half a cycle at full depth).
     Osc1Width,
     Osc2Width,
     Osc3Width,
@@ -334,7 +334,10 @@ pub struct SynthPatch {
     /// Cents.
     pub osc_detune: [f64; 3],
     pub osc_wave: [Wave; 3],
-    /// Share of a cycle a square wave is high, 0–1 (0.5: the plain square).
+    /// The shape an oscillator's wave takes, 0–1: a square's share of the
+    /// cycle high (0.5: the plain square), a fold's drive, a warp's bend
+    /// and a skew's share rising (0.5: the sine, the triangle). Other waves
+    /// have none.
     pub osc_width: [f64; 3],
     /// How far oscillator 1 ring-modulates oscillator 2, 0–1 (1: oscillator 2
     /// sounds as the product of the two).

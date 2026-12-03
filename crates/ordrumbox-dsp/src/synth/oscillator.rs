@@ -200,10 +200,24 @@ pub(super) fn phase_step(frequency: f64, sample_rate: f64) -> f64 {
     super::within(frequency / sample_rate, -0.49, 0.49)
 }
 
+/// The folded sine at `phase`: the sine, driven by `width` and folded back
+/// into its range ([`lfo::fold_phase`]).
+#[inline]
+pub(super) fn fold(table: &SineTable, phase: f64, width: f64) -> f64 {
+    sin_lookup(table, lfo::fold_phase(sin_lookup(table, phase), width))
+}
+
+/// The sine at `phase` read at the phase a warp of `width` bends it to.
+#[inline]
+pub(super) fn warp(table: &SineTable, phase: f64, width: f64) -> f64 {
+    sin_lookup(table, lfo::warp_phase(phase, width))
+}
+
 /// An oscillator of `wave` at `phase` (0–1) of its cycle number `cycle`,
-/// moving by `dt` a sample; a square is high for `width` of the cycle.
+/// moving by `dt` a sample. `width` is a square's share of the cycle high,
+/// a fold's drive, a warp's bend and a skew's share rising.
 ///
-/// The `match` runs for every sample: three oscillators of five waves each
+/// The `match` runs for every sample: three oscillators of eight waves each
 /// are too many cases to give each its own loop, and the wave of a note never
 /// changes, so the branch is always the same one.
 #[inline]
@@ -214,6 +228,9 @@ pub(super) fn oscillator(tables: WaveTables, wave: Wave, phase: f64, dt: f64, cy
         Wave::Sawtooth => sawtooth(phase, dt),
         Wave::Square => pulse(phase, dt, width),
         Wave::Random => held_value(tables.source, cycle),
+        Wave::Fold => fold(tables.sine, phase, width),
+        Wave::Warp => warp(tables.sine, phase, width),
+        Wave::Skew => lfo::skew(phase, width),
     }
 }
 
@@ -253,6 +270,48 @@ mod tests {
     fn square_half(phase: f64, dt: f64) -> f64 {
         let level = if phase < 0.5 { 1.0 } else { -1.0 };
         level + poly_blep(phase, dt) - poly_blep((phase + 0.5) % 1.0, dt)
+    }
+
+    /// One cycle of `wave` at `width`, in 512 samples.
+    fn cycle_of(wave: Wave, width: f64) -> Vec<f64> {
+        let tables = WaveTables { sine: sine_table(), source: &[] };
+        (0..512).map(|i| oscillator(tables, wave, f64::from(i) / 512.0, 1.0 / 512.0, 0.0, width)).collect()
+    }
+
+    /// Share of the power of one cycle above its fundamental: 0 for a sine.
+    fn brightness(cycle: &[f64]) -> f64 {
+        let n = cycle.len() as f64;
+        let (re, im) = cycle.iter().enumerate().fold((0.0, 0.0), |(re, im), (i, x)| {
+            let angle = TAU * i as f64 / n;
+            (re + x * angle.cos(), im + x * angle.sin())
+        });
+        let fundamental = 2.0 * (re * re + im * im) / (n * n);
+        let total = cycle.iter().map(|x| x * x).sum::<f64>() / n;
+        1.0 - fundamental / total
+    }
+
+    #[test]
+    fn warp_and_skew_at_a_half_are_the_sine_and_the_triangle() {
+        let near = |a: &[f64], b: &[f64]| a.iter().zip(b).all(|(x, y)| (x - y).abs() < 1e-9);
+        assert!(near(&cycle_of(Wave::Warp, SQUARE_WIDTH), &cycle_of(Wave::Sine, SQUARE_WIDTH)));
+        assert!(near(&cycle_of(Wave::Skew, SQUARE_WIDTH), &cycle_of(Wave::Triangle, SQUARE_WIDTH)));
+    }
+
+    #[test]
+    fn the_width_brightens_fold_warp_and_skew() {
+        // Brightness at the narrowest, the middle and the widest width.
+        let bright = |wave| [WIDTH_MIN, SQUARE_WIDTH, WIDTH_MAX].map(|width| brightness(&cycle_of(wave, width)));
+        for wave in [Wave::Fold, Wave::Warp, Wave::Skew] {
+            let cycles = [WIDTH_MIN, SQUARE_WIDTH, WIDTH_MAX].map(|width| cycle_of(wave, width));
+            assert!(cycles.iter().flatten().all(|x| x.abs() <= 1.0 + 1e-9), "{wave:?} in range");
+        }
+        // A fold brightens as it widens; a warp and a skew away from the middle.
+        let fold = bright(Wave::Fold);
+        assert!(fold[0] < 0.05 && fold[0] < fold[1] && fold[1] < fold[2], "{fold:?}");
+        for wave in [Wave::Warp, Wave::Skew] {
+            let [narrow, middle, wide] = bright(wave);
+            assert!(narrow > middle && wide > middle, "{wave:?}: {narrow} {middle} {wide}");
+        }
     }
 
     #[test]

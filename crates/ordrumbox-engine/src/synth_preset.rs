@@ -27,8 +27,10 @@ const MIN_NOTE_RATIO: f64 = 0.0001;
 /// normalised to, so a synth note at full velocity peaks where a sample does.
 const SYNTH_TRIM: f64 = 0.707_945_784_384_137_9;
 
-/// The oscillator and LFO waves, by code.
-pub const WAVES: [&str; 5] = ordrumbox_dsp::lfo::WAVE_NAMES;
+/// The oscillator waves, by code.
+pub const WAVES: [&str; 8] = ordrumbox_dsp::lfo::WAVE_NAMES;
+/// The LFO waves, by code: the first ones of [`WAVES`], those with no width.
+pub const LFO_WAVES: [&str; 5] = ordrumbox_dsp::lfo::LFO_WAVE_NAMES;
 /// The filter types, by code (a strip's and a synth voice's filter mode).
 pub const FILTER_TYPES: [&str; 4] = ["lowpass", "highpass", "bandpass", "notch"];
 /// The sub-oscillator's waves (`vco1.subWave`), by code: the three of [`WAVES`] it plays.
@@ -524,7 +526,7 @@ fn bypass_flags(preset: &Value) -> SynthBypass {
 /// The LFO an `lfo` object of a preset describes, its sync read at `bpm`.
 fn synth_lfo(lfo: Option<&Value>, bpm: f64) -> SynthLfo {
     SynthLfo {
-        wave: choice(get(lfo, "wave"), &WAVES, &Wave::ALL),
+        wave: choice(get(lfo, "wave"), &LFO_WAVES, &Wave::LFO),
         freq: sync_to_hz(get(lfo, "sync"), bpm).unwrap_or_else(|| number_or(get(lfo, "freq"), 0.0)),
         delay_seconds: clamp(number_or(get(lfo, "delay"), 0.0), 0.0, LFO_DELAY_MAX),
         is_retriggered: get(lfo, "retrigger").is_some_and(Value::is_true),
@@ -742,6 +744,17 @@ mod tests {
         // Bypassed, the noise is not in the mix.
         let bypassed = velocity(r#"{"masterVolume":1,"vco1":{"gain":0.4},"noise":{"mix":0.8},"bypassNoise":true}"#);
         assert!((bypassed - 0.8 / 0.4 * 1.25 * SYNTH_TRIM).abs() < 1e-12, "{bypassed}");
+    }
+
+    #[test]
+    fn the_shaped_waves_are_an_oscillator_s_not_an_lfo_s() {
+        let preset = json::parse(
+            r#"{"vco1":{"wave":"fold"},"vco2":{"wave":"warp"},"vco3":{"wave":"skew"},"lfo":{"wave":"fold"}}"#,
+        )
+        .unwrap();
+        let patch = synth_patch(&preset, SynthNote { ratio: 1.0, velocity: 0.5, pan: 0.0, bpm: 90.0 });
+        assert_eq!(patch.osc_wave, [Wave::Fold, Wave::Warp, Wave::Skew]);
+        assert_eq!(patch.lfo1.wave, Wave::default());
     }
 
     #[test]

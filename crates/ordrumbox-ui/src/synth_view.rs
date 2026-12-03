@@ -540,7 +540,12 @@ pub(crate) fn field_cells(
                 }
                 None => knob_kind(draft, &path, lfo),
             },
-            Field::Wave => synth_strip::wave_spin(draft, &path, &ordrumbox_engine::synth_preset::WAVES),
+            // An LFO's waves, fewer than an oscillator's (whose strip draws its own).
+            Field::Wave => synth_strip::wave_spin(
+                draft,
+                &path,
+                &model::choices(&path).unwrap_or_else(|| ordrumbox_engine::synth_preset::WAVES.to_vec()),
+            ),
             Field::List(options) => {
                 let (values, labels, selected) = list_choice(draft, &path, options);
                 Kind::spin(values, labels, selected)

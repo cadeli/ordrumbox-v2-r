@@ -5,11 +5,9 @@ use ordrumbox_core::json::{Object, Value};
 use ordrumbox_dsp::lfo::{self, Wave};
 use ordrumbox_dsp::synth::{FM_ALGORITHM_MAX, WIDTH_MAX, WIDTH_MIN, fm_frequencies, ring, saturate};
 
-use crate::synth_preset::SUB_WAVES;
+use crate::synth_preset::{LFO_WAVES, SUB_WAVES};
 
-use super::{
-    LFOS, OSCILLATORS, WAVES, defaults, extra_value, is_flagged, is_osc2_synced, lfo_scale, number, routes_of, text,
-};
+use super::{LFOS, OSCILLATORS, defaults, extra_value, is_flagged, is_osc2_synced, lfo_scale, number, routes_of, text};
 
 /// The LFOs playing (not bypassed), each with the matrix source it is.
 pub(super) fn playing_lfos(draft: &Object) -> impl Iterator<Item = (&Object, &'static str)> {
@@ -29,7 +27,8 @@ pub fn lfo_value(lfo: &Object, time: f64, bpm: f64) -> f64 {
         return 0.0;
     }
     let name = lfo.get("wave").and_then(Value::as_str).unwrap_or("sine");
-    let shape = WAVES.iter().zip(Wave::ALL).find_map(|(w, shape)| (*w == name).then_some(shape)).unwrap_or_default();
+    let shape =
+        LFO_WAVES.iter().zip(Wave::LFO).find_map(|(w, shape)| (*w == name).then_some(shape)).unwrap_or_default();
     lfo::wave(time * freq, shape)
 }
 
@@ -61,7 +60,8 @@ pub fn lfo_targeted(draft: &Object, path: &str) -> bool {
 // ─── What the canvases plot ──────────────────────────────────────────────────
 
 /// Two cycles of `wave` in `points` values (-1 to 1), as a picture of it: a
-/// square is high for half of each cycle, a random wave holds a value per cycle.
+/// wave with a width at [`lfo::MIDDLE_WIDTH`] (a square high for half of each
+/// cycle), a random wave holding a value per cycle.
 #[must_use]
 pub fn wave_shape(wave: &str, points: usize) -> Vec<f64> {
     let last = points.saturating_sub(1).max(1) as f64;
@@ -69,12 +69,13 @@ pub fn wave_shape(wave: &str, points: usize) -> Vec<f64> {
         .map(|i| {
             let phase = 2.0 * i as f64 / last;
             let cycle = phase.floor().min(1.0);
-            wave_at(wave, phase - cycle, cycle, 0.5)
+            wave_at(wave, phase - cycle, cycle, lfo::MIDDLE_WIDTH)
         })
         .collect()
 }
 
-/// A wave's value at phase `p` (0–1) of cycle `cycle`; a square is high for `width` of it.
+/// A wave's value at phase `p` (0–1) of cycle `cycle`, shaped by `width`
+/// ([`ordrumbox_dsp::SynthPatch::osc_width`]).
 fn wave_at(wave: &str, p: f64, cycle: f64, width: f64) -> f64 {
     use std::f64::consts::PI;
     match wave {
@@ -88,6 +89,9 @@ fn wave_at(wave: &str, p: f64, cycle: f64, width: f64) -> f64 {
         "sawtooth" => 2.0 * p - 1.0,
         "triangle" => 4.0 * (p - 0.5).abs() - 1.0,
         "random" => lfo::sample_and_hold((cycle + p).floor()),
+        "fold" => (2.0 * PI * lfo::fold_phase((2.0 * PI * p).sin(), width)).sin(),
+        "warp" => (2.0 * PI * lfo::warp_phase(p, width)).sin(),
+        "skew" => lfo::skew(p, width),
         _ => (2.0 * PI * p).sin(),
     }
 }

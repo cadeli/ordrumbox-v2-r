@@ -6,6 +6,9 @@
 - **Synth**: the filter envelope can move the cutoff in octaves (Filter Env, **curve**), for plucks and basses
   easier to shape in the low range; the sub-oscillator plays a sine, a triangle or a square (VCO1, **SubW**).
   Existing presets sound the same.
+- **Synth**: three new oscillator waves, shaped by the oscillator's **Width**: **fold** (a sine folded back on
+  itself), **warp** (a sine with a bent cycle) and **skew** (a triangle leaning towards a sawtooth). Aim an LFO or
+  the mod envelope at the width for timbres that move.
 
 ## 0.1.4
 

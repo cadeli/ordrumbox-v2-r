@@ -5,7 +5,18 @@
 use std::f64::consts::TAU;
 
 /// The names of the waveforms, in the order of [`Wave::ALL`].
-pub const WAVE_NAMES: [&str; 5] = ["sine", "triangle", "sawtooth", "square", "random"];
+pub const WAVE_NAMES: [&str; 8] = ["sine", "triangle", "sawtooth", "square", "random", "fold", "warp", "skew"];
+/// The names of the waveforms an LFO plays, in the order of [`Wave::LFO`]:
+/// the first ones of [`WAVE_NAMES`].
+pub const LFO_WAVE_NAMES: [&str; 5] = ["sine", "triangle", "sawtooth", "square", "random"];
+
+/// The width a wave that has one is drawn and played at when nothing sets
+/// it (an LFO, a picture): the middle of the cycle.
+pub const MIDDLE_WIDTH: f64 = 0.5;
+/// How far a fold drives its sine at the widest width: the sine's peak
+/// reaches `1 + FOLD_DRIVE * width` times the fold's threshold. Past about
+/// 4, a high note's folds alias.
+const FOLD_DRIVE: f64 = 4.0;
 
 /// A waveform of an oscillator or an LFO.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -17,11 +28,24 @@ pub enum Wave {
     Square,
     /// One random value per cycle.
     Random,
+    /// A sine folded back into its range: the wider, the more folds and
+    /// the brighter (a west-coast wavefolder).
+    Fold,
+    /// A sine read at a bent phase: the first half of its cycle over `width`
+    /// of it, the second over the rest (phase distortion). A half is the
+    /// sine; narrower is brighter, towards a sawtooth.
+    Warp,
+    /// A triangle rising for `width` of its cycle and falling for the rest:
+    /// a half is the triangle, the ends a sawtooth.
+    Skew,
 }
 
 impl Wave {
     /// Every waveform, each at its code.
-    pub const ALL: [Self; 5] = [Self::Sine, Self::Triangle, Self::Sawtooth, Self::Square, Self::Random];
+    pub const ALL: [Self; 8] =
+        [Self::Sine, Self::Triangle, Self::Sawtooth, Self::Square, Self::Random, Self::Fold, Self::Warp, Self::Skew];
+    /// The waveforms an LFO plays, each at its code: those with no width.
+    pub const LFO: [Self; 5] = [Self::Sine, Self::Triangle, Self::Sawtooth, Self::Square, Self::Random];
 
     /// Its code: its place in [`Self::ALL`] and [`WAVE_NAMES`].
     #[must_use]
@@ -30,9 +54,41 @@ impl Wave {
     }
 }
 
+/// Where a fold of `width` reads the sine for a sine value `x` (-1 to 1),
+/// in cycles: the sine of the result is the folded value.
+#[inline]
+#[must_use]
+pub fn fold_phase(x: f64, width: f64) -> f64 {
+    x * (1.0 + FOLD_DRIVE * width) * 0.25
+}
+
+/// The phase (0–1) a warp of `width` reads the sine at, for `phase` (0–1):
+/// the first half cycle over `width` of the cycle, the second over the rest.
+#[inline]
+#[must_use]
+pub fn warp_phase(phase: f64, width: f64) -> f64 {
+    if phase < width { 0.5 * phase / width } else { 0.5 + 0.5 * (phase - width) / (1.0 - width) }
+}
+
+/// A skewed triangle at `phase` (0–1): from 0 it rises to 1, falls to -1
+/// and comes back to 0, rising for `width` of the cycle. A half is the
+/// triangle of the oscillators.
+#[inline]
+#[must_use]
+pub fn skew(phase: f64, width: f64) -> f64 {
+    // From the trough, a quarter cycle before the start of the triangle.
+    let from_trough = (phase + width * 0.5) % 1.0;
+    if from_trough < width {
+        from_trough / width * 2.0 - 1.0
+    } else {
+        1.0 - (from_trough - width) / (1.0 - width) * 2.0
+    }
+}
+
 /// Value at `phase` (in cycles, not wrapped). Every shape is read a quarter
 /// cycle late, so the sine, the triangle and the square start at -1. Values
-/// are in [-1, 1]. `random` holds one value per cycle.
+/// are in [-1, 1]. `random` holds one value per cycle; the waves with a
+/// width (not one of [`Wave::LFO`]) play at [`MIDDLE_WIDTH`].
 #[inline]
 #[must_use]
 pub fn wave(phase: f64, wave: Wave) -> f64 {
@@ -57,6 +113,9 @@ pub fn wave(phase: f64, wave: Wave) -> f64 {
             }
         }
         Wave::Random => sample_and_hold(phase.floor()),
+        Wave::Fold => (TAU * fold_phase((TAU * p).sin(), MIDDLE_WIDTH)).sin(),
+        Wave::Warp => (TAU * warp_phase(p, MIDDLE_WIDTH)).sin(),
+        Wave::Skew => skew(p, MIDDLE_WIDTH),
     }
 }
 
@@ -96,6 +155,54 @@ mod tests {
         for (code, wave) in Wave::ALL.iter().enumerate() {
             assert_eq!(usize::from(wave.code()), code);
         }
+    }
+
+    #[test]
+    fn an_lfo_plays_the_first_waves_under_their_names() {
+        assert_eq!(Wave::ALL[..Wave::LFO.len()], Wave::LFO);
+        assert_eq!(WAVE_NAMES[..LFO_WAVE_NAMES.len()], LFO_WAVE_NAMES);
+    }
+
+    #[test]
+    fn the_shaped_waves_are_the_sine_and_the_triangle_at_their_middle() {
+        let phases = (0..100).map(|i| f64::from(i) / 100.0);
+        for p in phases.clone() {
+            let triangle = if p < 0.25 {
+                p * 4.0
+            } else if p < 0.75 {
+                2.0 - p * 4.0
+            } else {
+                p * 4.0 - 4.0
+            };
+            assert!((skew(p, MIDDLE_WIDTH) - triangle).abs() < 1e-12, "skew at {p}");
+            assert!((warp_phase(p, MIDDLE_WIDTH) - p).abs() < 1e-12, "warp at {p}");
+        }
+        // Narrow or wide, every shape starts at 0, stays in [-1, 1] and
+        // reaches both ends; a skew peaks at half its width.
+        for width in [0.02, 0.1, 0.5, 0.9, 0.98] {
+            let skews: Vec<f64> = phases.clone().map(|p| skew(p, width)).collect();
+            assert_eq!(skew(0.0, width), 0.0);
+            assert!((skew(width * 0.5, width) - 1.0).abs() < 1e-12, "{width}");
+            assert!(skews.iter().all(|v| (-1.0..=1.0).contains(v)), "{width}");
+            let warped: Vec<f64> = phases.clone().map(|p| warp_phase(p, width)).collect();
+            assert!(warped.windows(2).all(|w| w[0] < w[1] && (0.0..1.0).contains(&w[1])), "{width}");
+            assert!((warp_phase(width, width) - 0.5).abs() < 1e-12);
+        }
+    }
+
+    #[test]
+    fn a_fold_folds_more_as_its_width_grows() {
+        // How far the folded sine travels over a cycle: 4 for the sine,
+        // more with each fold.
+        let travel = |width: f64| {
+            let values: Vec<f64> =
+                (0..=1000).map(|i| (TAU * fold_phase((TAU * f64::from(i) / 1000.0).sin(), width)).sin()).collect();
+            values.windows(2).map(|w| (w[1] - w[0]).abs()).sum::<f64>()
+        };
+        let travels = [0.02, 0.25, 0.5, 0.75, 0.98].map(travel);
+        assert!(travels[0] < 4.2, "hardly folded at the narrowest: {travels:?}");
+        assert!(travels.windows(2).all(|w| w[0] < w[1]), "{travels:?}");
+        assert!(wave(0.37, Wave::Fold).abs() <= 1.0);
     }
 
     #[test]

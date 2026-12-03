@@ -107,7 +107,7 @@ struct Block<'a> {
     q: f64,
     g: f64,
     k: f64,
-    /// Pulse width of each oscillator, within what the band-limiting allows.
+    /// Width of each oscillator ([`patch::SynthPatch::osc_width`]), within what the band-limiting allows.
     widths: [f64; 3],
     /// Whether the pitch envelope runs: it has an offset, or something may give it one.
     has_pitch_env: bool,
@@ -208,7 +208,7 @@ pub struct SynthVoice {
     phase: [[f64; MAX_UNISON]; 3],
     osc_cycle: [[f64; MAX_UNISON]; 3],
     rng: u32,
-    /// The pulse width of each oscillator for the sample being worked out.
+    /// The width of each oscillator for the sample being worked out.
     width: [f64; 3],
     pitch_fall: PitchFall,
     /// The shift register of the console noise, and how far its next step is, 0–1.
@@ -416,7 +416,7 @@ impl SynthVoice {
         for ((gain, base), slot) in gains.iter_mut().zip(p.osc_gain).zip(GAIN_SLOTS) {
             *gain = within(modulated(mods, base, slot), 0.0, 1.0);
         }
-        self.width = pulse_widths(b, mods, p.osc_width);
+        self.width = osc_widths(b, mods, p.osc_width);
         let mut bend = if b.has_pitch_env { self.pitch_env_ratio(p, b, mods) } else { 1.0 };
         if self.glide_semitones != 0.0 {
             bend *= self.glide.step(self.glide_semitones, b.glide_fall);
@@ -582,9 +582,9 @@ impl SynthVoice {
     }
 }
 
-/// The pulse widths of this sample: the block's, unless an LFO or the matrix moves one.
+/// The oscillators' widths of this sample: the block's, unless an LFO or the matrix moves one.
 #[inline]
-fn pulse_widths(b: &Block, mods: &Mods, base: [f64; 3]) -> [f64; 3] {
+fn osc_widths(b: &Block, mods: &Mods, base: [f64; 3]) -> [f64; 3] {
     if !WIDTH_SLOTS.iter().any(|&slot| is_moved(mods, slot)) {
         return b.widths;
     }

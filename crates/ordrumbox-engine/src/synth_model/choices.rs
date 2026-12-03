@@ -5,7 +5,7 @@ use ordrumbox_core::json::Value;
 use ordrumbox_dsp::synth::FM_ALGORITHM_COUNT;
 
 use super::{FILTER_TYPES, MATRIX_SIZE, MATRIX_SOURCES, NOISE_MODES, OSC2_SYNCS, WAVES, matrix_targets};
-use crate::synth_preset::{FILTER_ENV_CURVES, FILTER2_ROUTINGS, SUB_WAVES, SYNC_OFF, VOICE_MODES};
+use crate::synth_preset::{FILTER_ENV_CURVES, FILTER2_ROUTINGS, LFO_WAVES, SUB_WAVES, SYNC_OFF, VOICE_MODES};
 
 /// The labels of the noise's modes, in the order of [`NOISE_MODES`].
 pub const NOISE_MODE_LABELS: [&str; 3] = ["Wht", "Long", "Shrt"];
@@ -107,7 +107,8 @@ fn is_matrix_line(path: &str, name: &str) -> bool {
 pub fn choices(path: &str) -> Option<Vec<&'static str>> {
     let values = |list: &[(&'static str, &'static str)]| list.iter().map(|(value, _)| *value).collect();
     Some(match path {
-        "vco1.wave" | "vco2.wave" | "vco3.wave" | "lfo.wave" | "lfo2.wave" => WAVES.to_vec(),
+        "vco1.wave" | "vco2.wave" | "vco3.wave" => WAVES.to_vec(),
+        "lfo.wave" | "lfo2.wave" => LFO_WAVES.to_vec(),
         "filter.type" | "noise.filterType" | "filter2.type" => FILTER_TYPES.to_vec(),
         "voice.mode" => VOICE_MODES.to_vec(),
         "filter2.routing" => FILTER2_ROUTINGS.to_vec(),
