@@ -27,7 +27,7 @@ impl Session {
 
     /// A press on the matrix's scroll bar, when it scrolls: the thumb goes
     /// to `y`, and follows the mouse until it is released; whether it was the bar's.
-    pub fn synth_matrix_bar_press(&mut self, size: (i32, i32, Scale), x: i32, y: i32) -> bool {
+    pub(crate) fn synth_matrix_bar_press(&mut self, size: (i32, i32, Scale), x: i32, y: i32) -> bool {
         let Some(list) = self.synth_matrix_list(size).filter(|l| l.scrolls() && l.bar.contains(x, y)) else {
             return false;
         };

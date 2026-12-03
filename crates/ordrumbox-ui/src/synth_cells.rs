@@ -9,6 +9,7 @@ use ordrumbox_engine::synth_model as model;
 
 use crate::canvas::text_width;
 use crate::control::{Format, Style};
+use crate::font;
 use crate::panel::{Id, Item, Kind, Rect, SPIN_SCREEN_H, spin_width};
 use crate::scale::Scale;
 use crate::theme;
@@ -38,8 +39,6 @@ const SPIN_CHARS: i32 = 4;
 /// The space between two screens stacked in a column, and between a stacked
 /// screen's label and it (at scale 1).
 const STACK_GAP: i32 = 6;
-/// The height of a line of text (at scale 1).
-const TEXT_H: i32 = 8;
 /// The width of a switch or a LED (at scale 1).
 const SWITCH_W: i32 = 40;
 /// The power LED's size, and where the title starts right of it (at scale 1).
@@ -52,10 +51,10 @@ const HEAD_SPIN_H: i32 = 16;
 /// A control of a row: its id, what it is, its label, where it goes.
 #[derive(Debug, Clone)]
 pub(crate) struct Cell {
-    pub id: Id,
-    pub kind: Kind,
-    pub label: String,
-    pub place: Place,
+    pub(crate) id: Id,
+    pub(crate) kind: Kind,
+    pub(crate) label: String,
+    pub(crate) place: Place,
 }
 
 /// Where a cell goes in its row.
@@ -71,7 +70,7 @@ pub(crate) enum Place {
 // Two stacked screens fit in a row.
 const _: () = assert!(SCREEN_TOP + 2 * SPIN_SCREEN_H + STACK_GAP <= KNOB_H);
 // A screen and its label fit in a quiet row.
-const _: () = assert!(SCREEN_TOP + SPIN_SCREEN_H + 4 + TEXT_H <= QUIET_H);
+const _: () = assert!(SCREEN_TOP + SPIN_SCREEN_H + 4 + font::SIZE <= QUIET_H);
 
 /// The head of card `group` (index `gi` of the groups) at `(x, y)`: its
 /// power LED, when it has one, then its title, in the same place on every
@@ -85,7 +84,7 @@ pub(crate) fn push_head(
 ) -> i32 {
     if model::has_power(group) {
         let rect = Rect::new(x, y, POWER_W * s, POWER_H * s);
-        items.push(Item::new(Some(Id::SynthPower(gi as u8)), rect, Kind::Led { on: !model::bypassed(draft, group) }));
+        items.push(Item::new(Some(Id::synth_power(gi)), rect, Kind::Led { on: !model::bypassed(draft, group) }));
     }
     let title = model::group_label(group);
     let title_x = x + TITLE_X * s;
@@ -158,6 +157,11 @@ fn screen_width(kind: &Kind, s: Scale) -> i32 {
     spin_width(i32::try_from(longest).unwrap_or(SPIN_CHARS).max(SPIN_CHARS), s)
 }
 
+/// The width of a knob or a fader of style `style` in a row `row_h` high.
+fn control_width(style: Style, row_h: i32, s: Scale) -> i32 {
+    if style == Style::Fader { FADER_W * s } else { knob_width(row_h, s) }
+}
+
 /// Push `cell` alone in its column at `next`, its label under it; its width.
 fn push_cell(
     items: &mut Vec<Item>,
@@ -167,14 +171,14 @@ fn push_cell(
     s: Scale,
 ) -> i32 {
     if let Kind::Value { spec, value, text, lfo, .. } = kind {
-        let w = if spec.style == Style::Fader { FADER_W * s } else { knob_width(row_h, s) };
+        let w = control_width(spec.style, row_h, s);
         let kind = Kind::Value { spec, value, label: Some(label), text, lfo };
         items.push(Item::new(Some(id), Rect::new(next, top, w, row_h * s), kind));
         return w;
     }
     // A knob or a fader greyed out keeps its place, its label on it.
     if let Kind::Disabled { style, .. } = kind {
-        let w = if style == Style::Fader { FADER_W * s } else { knob_width(row_h, s) };
+        let w = control_width(style, row_h, s);
         items.push(Item::new(Some(id), Rect::new(next, top, w, row_h * s), kind));
         return w;
     }
@@ -244,7 +248,7 @@ fn push_stack(items: &mut Vec<Item>, column: Vec<Cell>, next: i32, top: i32, s: 
     for Cell { id, kind, label, .. } in column {
         let screen = Rect::new(screen_x, y, screen_width(&kind, s), SPIN_SCREEN_H * s);
         items.push(Item::new(Some(id), screen, kind));
-        items.push(Item::text(next, y + (SPIN_SCREEN_H - TEXT_H) * s / 2, label, theme::muted(), s));
+        items.push(Item::text(next, y + (SPIN_SCREEN_H - font::SIZE) * s / 2, label, theme::muted(), s));
         y += (SPIN_SCREEN_H + STACK_GAP) * s;
     }
     label_w + STACK_GAP * s + control_w

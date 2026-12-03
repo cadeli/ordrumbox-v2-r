@@ -6,7 +6,7 @@ use crate::slope::FilterMode;
 
 /// What a line of the matrix modulates: one control each.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum LfoTarget {
+pub enum MatrixTarget {
     #[default]
     Off,
     Volume,
@@ -62,7 +62,7 @@ pub enum LfoTarget {
     Filter2Balance,
 }
 
-impl LfoTarget {
+impl MatrixTarget {
     /// Every target, each at its code.
     pub const ALL: [Self; 42] = [
         Self::Off,
@@ -118,6 +118,8 @@ impl LfoTarget {
 
 /// The clock rate of the console noise a patch starts with, Hz.
 pub const NOISE_RATE_DEFAULT: f64 = 8000.0;
+/// The decay of the pitch envelope a patch starts with, seconds.
+pub const PITCH_ENV_DECAY_DEFAULT: f64 = 0.05;
 
 /// What the noise generator draws its samples from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -185,7 +187,7 @@ pub const MATRIX_SIZE: usize = 11;
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct MatrixRoute {
     pub source: MatrixSource,
-    pub target: LfoTarget,
+    pub target: MatrixTarget,
     /// From -1 to 1.
     pub amount: f64,
 }
@@ -338,8 +340,8 @@ pub struct SynthPatch {
     pub envelope: Adsr,
     pub volume: f64,
     pub pan: f64,
-    /// Peak level of the note.
-    pub velocity: f64,
+    /// The note's peak level: its velocity through the patch's levels and accents.
+    pub peak: f64,
     pub lfo1: SynthLfo,
     pub lfo2: SynthLfo,
     pub filter_env_amount: f64,
@@ -352,7 +354,7 @@ pub struct SynthPatch {
     pub glide_seconds: f64,
     pub fm_amount: f64,
     /// Which oscillators modulate which, 0 to 4. A number and not an `enum`:
-    /// an LFO sweeps it ([`LfoTarget::FmAlgorithm`]), and it is rounded to
+    /// an LFO sweeps it ([`MatrixTarget::FmAlgorithm`]), and it is rounded to
     /// the nearest routing sample by sample.
     pub fm_algorithm: f64,
     /// The modulation envelope: a source of the matrix ([`MatrixSource::ModEnvelope`]).
@@ -367,7 +369,7 @@ pub struct SynthPatch {
     /// The modulation matrix: where the LFOs and the other sources land.
     pub matrix: [MatrixRoute; MATRIX_SIZE],
     /// The note's velocity before the patch's levels, 0–1: [`MatrixSource::Velocity`].
-    pub note_velocity: f64,
+    pub velocity: f64,
     /// The note's pitch from C3 in octaves, -1 to 1: [`MatrixSource::Key`].
     pub note_key: f64,
 }
@@ -394,12 +396,12 @@ impl Default for SynthPatch {
             filter_q: 0.7,
             filter_slope: 12.0,
             drive: 0.0,
-            pitch_env: PitchEnv { amount: 0.0, decay: 0.05 },
+            pitch_env: PitchEnv { amount: 0.0, decay: PITCH_ENV_DECAY_DEFAULT },
             sub_gain: 0.0,
             envelope: Adsr { attack: 0.01, decay: 0.1, sustain: 0.7, release: 0.1 },
             volume: 0.8,
             pan: 0.0,
-            velocity: 0.8,
+            peak: 0.8,
             lfo1: lfo,
             lfo2: lfo,
             filter_env_amount: 0.0,
@@ -415,7 +417,7 @@ impl Default for SynthPatch {
             unison_detune: 0.0,
             unison_spread: 0.0,
             matrix: [MatrixRoute::default(); MATRIX_SIZE],
-            note_velocity: 0.8,
+            velocity: 0.8,
             note_key: 0.0,
         }
     }
@@ -427,7 +429,7 @@ mod tests {
 
     #[test]
     fn every_target_sits_at_its_code() {
-        for (code, target) in LfoTarget::ALL.iter().enumerate() {
+        for (code, target) in MatrixTarget::ALL.iter().enumerate() {
             assert_eq!(usize::from(target.code()), code);
         }
         for (code, source) in MatrixSource::ALL.iter().enumerate() {

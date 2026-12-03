@@ -4,15 +4,30 @@
 use crate::panel::{Id, Item, Kind, Rect};
 use crate::scale::Scale;
 
+/// A button of the synth editor's head: those of the preset bar, and the
+/// one that gives the preset to the track edited.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum SynthButton {
+    Delete,
+    New,
+    Duplicate,
+    Revert,
+    Tags,
+    Export,
+    Import,
+    /// Puts the track editor's track on the preset shown.
+    Use,
+}
+
 /// The bar's buttons: id, label, width (scale units).
-pub const BUTTONS: [(&str, &str, i32); 7] = [
-    ("delete", "x", 20),
-    ("new", "+", 20),
-    ("duplicate", "Duplicate", 60),
-    ("revert", "Revert", 56),
-    ("tags", "Tags", 44),
-    ("export", "Export", 56),
-    ("import", "Import", 56),
+pub const BUTTONS: [(SynthButton, &str, i32); 7] = [
+    (SynthButton::Delete, "x", 20),
+    (SynthButton::New, "+", 20),
+    (SynthButton::Duplicate, "Duplicate", 60),
+    (SynthButton::Revert, "Revert", 56),
+    (SynthButton::Tags, "Tags", 44),
+    (SynthButton::Export, "Export", 56),
+    (SynthButton::Import, "Import", 56),
 ];
 
 /// The heights of the bar's controls, the width of the preset list, and the
@@ -59,6 +74,6 @@ pub fn push_bar(items: &mut Vec<Item>, (presets, current): (&[String], &str), ba
         Kind::Select { values: values.clone(), labels: values, selected },
     ));
     for ((id, label, _), rect) in BUTTONS.iter().zip(bar.buttons) {
-        items.push(Item::new(Some(Id::SynthButton(id)), rect, Kind::Button { label: (*label).into(), on: false }));
+        items.push(Item::new(Some(Id::SynthButton(*id)), rect, Kind::Button { label: (*label).into(), on: false }));
     }
 }

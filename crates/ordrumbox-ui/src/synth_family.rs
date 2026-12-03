@@ -15,6 +15,13 @@ use crate::synth_view::{
 
 /// The width a curve takes right of its strip's controls, at least (at scale 1).
 const CURVE_MIN_W: i32 = 60;
+
+/// The narrowest plot `plot` is drawn.
+fn plot_min_width(plot: Plot, s: Scale) -> i32 {
+    let width = if plot == Plot::Scope { SCOPE_MIN_W } else { CURVE_MIN_W };
+    width * s
+}
+
 /// The space between two strips side by side in a band (at scale 1).
 pub(crate) const BESIDE_GAP: i32 = 16;
 
@@ -89,7 +96,12 @@ impl Family {
 /// curve between it and the others; `scope`: whether the preset has the scope,
 /// which then sits right of the first oscillator's controls. The card is wide
 /// enough for its plot.
-pub(crate) fn family_block(source: &Source, family: Family, strips: &[(&str, usize)], scope: bool) -> Block {
+pub(crate) fn family_block(
+    source: &Source<'_, impl Fn(&str) -> Option<f64>>,
+    family: Family,
+    strips: &[(&str, usize)],
+    scope: bool,
+) -> Block {
     let s = source.s;
     let mut items = Vec::new();
     let (x, top) = (PAD_X * s, PAD_Y * s);
@@ -97,12 +109,11 @@ pub(crate) fn family_block(source: &Source, family: Family, strips: &[(&str, usi
     let title_w = title_width(strips, s);
     let half_gap = STRIP_GAP * s / 2;
     let (rows, plots) = push_bands(&mut items, source, family, strips, title_w, scope);
-    let min_w = |plot: Plot| if plot == Plot::Scope { SCOPE_MIN_W } else { CURVE_MIN_W } * s;
     let right = rows
         .iter()
         .flat_map(|(_, strips)| strips)
         .map(|&(_, _, right)| right)
-        .chain(plots.iter().map(|&(plot, left, _, width)| left + width.unwrap_or_else(|| min_w(plot))))
+        .chain(plots.iter().map(|&(plot, left, _, width)| left + width.unwrap_or_else(|| plot_min_width(plot, s))))
         .max()
         .unwrap_or(x);
     let (w, h) = (right + PAD_X * s, rows.last().map_or(top, |(y, _)| y + strip_h) + PAD_Y * s);
@@ -134,7 +145,7 @@ pub(crate) fn family_block(source: &Source, family: Family, strips: &[(&str, usi
 /// strips after it keeps its own width; one at a band's end grows with the card.
 fn push_bands<'b>(
     items: &mut Vec<Item>,
-    source: &Source<'_>,
+    source: &Source<'_, impl Fn(&str) -> Option<f64>>,
     family: Family,
     strips: &[(&'b str, usize)],
     title_w: i32,
@@ -143,7 +154,6 @@ fn push_bands<'b>(
     let s = source.s;
     let (x, top) = (PAD_X * s, PAD_Y * s);
     let strip_h = family.strip_height(s);
-    let min_w = |plot: Plot| if plot == Plot::Scope { SCOPE_MIN_W } else { CURVE_MIN_W } * s;
     let bands = bands_of(family, strips);
     let mut rows = Vec::new();
     let mut plots = Vec::new();
@@ -157,8 +167,8 @@ fn push_bands<'b>(
             next = right + BESIDE_GAP * s;
             let Some(plot) = family.plot(bi == 0 && si == 0, scope) else { continue };
             let left = right + PLOT_GAP * s;
-            let width = (si + 1 < strips.len()).then(|| min_w(plot));
-            next = left + width.unwrap_or_else(|| min_w(plot)) + BESIDE_GAP * s;
+            let width = (si + 1 < strips.len()).then(|| plot_min_width(plot, s));
+            next = left + width.unwrap_or_else(|| plot_min_width(plot, s)) + BESIDE_GAP * s;
             plots.push((plot, left, y, width));
         }
         rows.push((y, placed));
@@ -184,7 +194,7 @@ fn title_width(strips: &[(&str, usize)], s: Scale) -> i32 {
 /// right of its last control, or of its title.
 fn push_strip(
     items: &mut Vec<Item>,
-    source: &Source,
+    source: &Source<'_, impl Fn(&str) -> Option<f64>>,
     family: Family,
     (group, gi): (&str, usize),
     (x, y): (i32, i32),

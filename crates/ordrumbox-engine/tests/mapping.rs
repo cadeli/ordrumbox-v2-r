@@ -234,7 +234,7 @@ fn patch_fields(p: &SynthPatch) -> Vec<(String, f64)> {
     add("release", p.envelope.release);
     add("master", p.volume);
     add("pan", p.pan);
-    add("velocity", p.velocity);
+    add("velocity", p.peak);
     for (i, l) in [(1, p.lfo1), (2, p.lfo2)] {
         add(&format!("lfo{i}Wave"), f64::from(l.wave.code()));
         add(&format!("lfo{i}Freq"), l.freq);

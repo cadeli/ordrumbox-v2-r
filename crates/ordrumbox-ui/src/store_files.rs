@@ -59,7 +59,7 @@ fn full_preset() -> (Object, Vec<(String, Value)>) {
         assert_ne!(model::get(&defaults, path), Some(&Value::from(text)), "{path}: the test value is the default");
         values.push((path.to_owned(), Value::from(text)));
     }
-    for (_, flag) in model::BYPASS_FLAGS {
+    for (_, flag) in ordrumbox_engine::synth_preset::BYPASS_FLAGS {
         values.push((flag.to_owned(), Value::Bool(true)));
     }
     for (path, value) in &values {

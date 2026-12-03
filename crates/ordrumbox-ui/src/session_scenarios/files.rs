@@ -8,6 +8,7 @@ use crate::panel::Step;
 use crate::picker::Export;
 use crate::picker::Outcome;
 use crate::store;
+use crate::synth_bar::SynthButton;
 use crate::test_support::scratch_dir;
 use ordrumbox_core::json;
 use ordrumbox_engine::{AudioSide, SampleBuffer, SynthPresets, wav};
@@ -108,11 +109,11 @@ fn synth_presets_exported_are_imported_and_saved_ones_read_at_start() {
 
     // Export, from the synth editor's preset bar: a folder picked.
     s.run(Command::SynthEditor);
-    s.synth_button("export");
+    s.synth_button(SynthButton::Export);
     assert!(s.overlay_open());
     s.picker_outcome(Outcome::Picked(dir.clone()));
     let file = dir.join(SYNTHS_FILE_NAME);
-    assert_eq!(s.message, format!("Synth sounds exported to {}", file.display()));
+    assert_eq!(s.message, format!("Synth presets exported to {}", file.display()));
     assert_eq!(store::load_synths(&file).unwrap().unwrap().to_json().to_json(), exported);
 
     // Import, in another session: the file's presets join its own, the same
@@ -121,15 +122,15 @@ fn synth_presets_exported_are_imported_and_saved_ones_read_at_start() {
     other.set_asset_synths(presets(r#"{"lead":{"vco1":{"gain":0.75}},"pad":{}}"#));
     other.run(Command::SynthEditor);
     other.load_synth("lead");
-    other.synth_button("import");
+    other.synth_button(SynthButton::Import);
     other.picker_outcome(Outcome::Picked(file.clone()));
-    assert_eq!(other.message, "Imported 2 synth sound(s)");
+    assert_eq!(other.message, "Imported 2 synth preset(s)");
     assert_eq!(other.synth_keys(), ["bass", "lead", "pad"]);
     assert_eq!(other.synths.presets.get("lead"), s.synths.presets.get("lead"));
     assert!(other.saving.library.pending(), "the imported presets wait to be saved with the library");
     draw(&mut other);
     // Revert goes back to the imported preset, not the one it replaced.
-    other.synth_button("revert");
+    other.synth_button(SynthButton::Revert);
     assert_eq!(other.synths.presets.get("lead"), s.synths.presets.get("lead"));
 
     // Files that are not presets change nothing.
@@ -149,14 +150,14 @@ fn synth_presets_exported_are_imported_and_saved_ones_read_at_start() {
     }
     // The same presets again change nothing, and say so; what is not a preset is said.
     other.import_synths(&file);
-    assert_eq!(other.message, "No synth sound changed: the presets are the same");
+    assert_eq!(other.message, "No synth preset changed: the presets are the same");
     let mixed = dir.join("mixed.json");
     std::fs::write(&mixed, r#"{"keys":{"vco1":3},"broken":3}"#).unwrap();
     other.import_synths(&mixed);
     assert!(
         other
             .message
-            .starts_with("Imported 1 synth sound(s); 1 entr(ies) not a preset, left out; mixed.json: keys.vco1"),
+            .starts_with("Imported 1 synth preset(s); 1 entr(ies) not a preset, left out; mixed.json: keys.vco1"),
         "{}",
         other.message
     );

@@ -286,7 +286,7 @@ pub enum Id {
     SynthPresetMenu,
     /// The preset edited's tags (their entry).
     SynthTags,
-    SynthButton(&'static str),
+    SynthButton(crate::synth_bar::SynthButton),
     /// A card's power button: by the card's index in
     /// `ordrumbox_engine::synth_model::groups`.
     SynthPower(u8),
@@ -331,6 +331,14 @@ impl Id {
     #[must_use]
     pub fn synth_field(index: usize) -> Self {
         Self::SynthField(u16::try_from(index).unwrap_or(u16::MAX))
+    }
+
+    /// The power button of the card at `index` of
+    /// `ordrumbox_engine::synth_model::groups`, a list far shorter than
+    /// `u8::MAX` (past it, saturated).
+    #[must_use]
+    pub fn synth_power(index: usize) -> Self {
+        Self::SynthPower(u8::try_from(index).unwrap_or(u8::MAX))
     }
 }
 

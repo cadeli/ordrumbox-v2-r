@@ -18,7 +18,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use ordrumbox_core::json::{self, Object, Value};
-use ordrumbox_engine::synth_model::{bypassed, groups, has_power, hydrate, lfo_scale, lfo_targets, lfo_value};
+use ordrumbox_engine::synth_model::{bypassed, groups, has_power, hydrate, lfo_scale, lfo_value, matrix_targets};
 use ordrumbox_engine::synth_preset::WAVES;
 
 /// Presets the web version does not have: empty, partial and broken, bypassed.
@@ -67,7 +67,7 @@ fn rust_snapshot() -> Vec<String> {
         }
         lines.push(line);
     }
-    let targets = lfo_targets();
+    let targets = matrix_targets();
     let mut line = "lfo targets:".to_owned();
     for target in &targets {
         write!(line, " {target}={}", lfo_scale(target)).unwrap();

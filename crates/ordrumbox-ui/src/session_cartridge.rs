@@ -5,6 +5,7 @@
 //! direction).
 
 use super::Session;
+use super::session_files::NO_SYNTHS;
 use super::session_panel::{filter_on, number};
 use super::session_panel_views::synth_choice;
 use crate::editors::{self, EditorState, FxDef};
@@ -46,7 +47,7 @@ impl Session {
         let choice = synth_choice(&self.synths.presets, track);
         match choice.values.get(choice.selected).cloned() {
             Some(key) => self.assign_synth(t, &key),
-            None => self.message = NO_SYNTH_PRESETS.into(),
+            None => self.message = NO_SYNTHS.into(),
         }
     }
 
@@ -57,7 +58,7 @@ impl Session {
         let Some(choice) = self.screen_choice(t, id) else { return };
         match choice.stepped(step) {
             Some(value) => self.select(id, value),
-            None if id == Id::Synth => self.message = NO_SYNTH_PRESETS.into(),
+            None if id == Id::Synth => self.message = NO_SYNTHS.into(),
             None => self.message = "Nothing to choose from.".into(),
         }
     }
@@ -73,9 +74,6 @@ impl Session {
         }
     }
 }
-
-/// Why the synth cartridge has nothing to play.
-const NO_SYNTH_PRESETS: &str = "No synth presets loaded.";
 
 /// What an effect's LED writes: off, its amount at 0 (the filter, its
 /// bypass, its type kept in `state` for the way back); on, the type it shows

@@ -25,7 +25,7 @@ fn click_patch(hz: f64) -> SynthPatch {
         osc_gain: [1.0, 0.0, 0.0],
         envelope: Adsr { attack: 0.0005, decay: CLICK_SECONDS, sustain: 0.0, release: 0.01 },
         volume: CLICK_LEVEL,
-        velocity: CLICK_LEVEL,
+        peak: CLICK_LEVEL,
         ..SynthPatch::default()
     }
 }

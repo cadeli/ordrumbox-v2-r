@@ -22,7 +22,7 @@ impl SynthVoice {
     pub fn retrigger(&mut self, patch: &SynthPatch, time: f64, serial: u64, how: Retrigger) {
         let offset = if how == Retrigger::Restart { 0.0 } else { self.pitch_offset_to(patch) };
         let sources = SourceValues {
-            velocity: within(patch.note_velocity, 0.0, 1.0),
+            velocity: within(patch.velocity, 0.0, 1.0),
             key: within(patch.note_key, -1.0, 1.0),
             random: noise_sample(xorshift32(noise_seed(serial))),
             ..self.sources
@@ -33,8 +33,7 @@ impl SynthVoice {
         self.glide_semitones = if patch.glide_seconds > 0.0 { offset } else { 0.0 };
         if how == Retrigger::Legato {
             // The note goes on: its level and what was drawn for it stay.
-            self.patch =
-                SynthPatch { velocity: self.patch.velocity, note_velocity: self.patch.note_velocity, ..*patch };
+            self.patch = SynthPatch { peak: self.patch.peak, velocity: self.patch.velocity, ..*patch };
             self.sources.key = sources.key;
             return;
         }

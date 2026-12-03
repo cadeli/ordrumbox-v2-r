@@ -3,16 +3,15 @@
 
 use ordrumbox_core::json::{Object, Value};
 use ordrumbox_dsp::lfo::{self, Wave};
-use ordrumbox_dsp::synth::ring;
+use ordrumbox_dsp::synth::{FM_ALGORITHM_MAX, WIDTH_MAX, WIDTH_MIN, fm_frequencies, ring, saturate};
 
 use super::{
-    EXTRA_METAS, FM_DEVIATION, LFOS, OSC_BYPASS_FLAGS, WAVES, defaults, extra_value, is_osc2_synced, lfo_scale, number,
-    routes_of, text,
+    LFOS, OSCILLATORS, WAVES, defaults, extra_value, is_flagged, is_osc2_synced, lfo_scale, number, routes_of, text,
 };
 
 /// The LFOs playing (not bypassed), each with the matrix source it is.
 pub(super) fn playing_lfos(draft: &Object) -> impl Iterator<Item = (&Object, &'static str)> {
-    LFOS.iter().filter(|lfo| !draft.get(lfo.bypass_flag).is_some_and(Value::is_true)).filter_map(|lfo| {
+    LFOS.iter().filter(|lfo| !is_flagged(draft, lfo.group)).filter_map(|lfo| {
         let group = draft.get(lfo.group)?.as_object()?;
         Some((group, lfo.source))
     })
@@ -110,42 +109,21 @@ fn advance(phase: &mut [f64; 3], cycle: &mut [f64; 3], steps: [f64; 3], is_synce
     }
 }
 
-/// The phase increments `inc` of the three oscillators, frequency modulated
-/// by FM algorithm `algo` at depths (`depth1`, `depth2`); `wave` gives each
-/// oscillator's value now.
-fn fm_increments(algo: i64, inc: [f64; 3], (depth1, depth2): (f64, f64), wave: impl Fn(usize) -> f64) -> [f64; 3] {
-    let [mut f1, mut f2, f3] = inc;
-    match algo {
-        0 => f1 += wave(1) * depth1,
-        1 => f1 += wave(2) * depth1,
-        2 => {
-            f1 += wave(1) * depth1;
-            f2 += wave(2) * depth2;
-        }
-        3 => f1 += (wave(1) + wave(2)) * depth1,
-        4 => {
-            f1 += wave(1) * depth1;
-            f2 += wave(0) * depth2;
-        }
-        _ => {}
-    }
-    [f1, f2, f3]
-}
-
 /// Points of the scope: four cycles of the three
 /// oscillators (those switched on) with their gains, octaves, semitones, detunes, FM, the sync and ring
 /// modulation of oscillator 2, and sub, the drive's
-/// saturation, scaled to the master volume. `time`: when (the LFOs).
+/// saturation, scaled to the master volume. `time`: when (the LFOs). The FM,
+/// the ring and the drive are the voice's own; a value the draft lacks
+/// plays as the voice plays it.
 pub fn scope(draft: &Object, time: f64, bpm: f64) -> Vec<f64> {
     const SAMPLES: usize = 1024;
     let vco = |n: usize, key: &str, default: f64| number(draft, &format!("vco{n}.{key}")).unwrap_or(default);
     let waves: Vec<String> =
         (1..=3).map(|n| text(draft, &format!("vco{n}.wave")).unwrap_or("sine").to_owned()).collect();
     let modded = |path: &str| lfo_mod_on(draft, path, time, bpm);
-    let is_off = OSC_BYPASS_FLAGS.map(|flag| draft.get(flag).is_some_and(Value::is_true));
-    let (width_min, width_max) = (EXTRA_METAS[0].min, EXTRA_METAS[0].max);
+    let is_off = OSCILLATORS.map(|group| is_flagged(draft, group));
     let width: Vec<f64> = (1..=3)
-        .map(|n| (vco(n, "width", 0.5) + modded(&format!("vco{n}.width"))).clamp(width_min, width_max))
+        .map(|n| (vco(n, "width", 0.5) + modded(&format!("vco{n}.width"))).clamp(WIDTH_MIN, WIDTH_MAX))
         .collect();
     let ratio: Vec<f64> = (1..=3)
         .map(|n| {
@@ -155,7 +133,7 @@ pub fn scope(draft: &Object, time: f64, bpm: f64) -> Vec<f64> {
         })
         .collect();
     let gain: Vec<f64> = (1..=3)
-        .map(|n| (vco(n, "gain", if n == 1 { 1.0 } else { 0.0 }) + modded(&format!("vco{n}.gain"))).clamp(0.0, 1.0))
+        .map(|n| (vco(n, "gain", 0.0) + modded(&format!("vco{n}.gain"))).clamp(0.0, 1.0))
         .zip(is_off)
         .map(|(gain, is_off)| if is_off { 0.0 } else { gain })
         .collect();
@@ -163,20 +141,20 @@ pub fn scope(draft: &Object, time: f64, bpm: f64) -> Vec<f64> {
     let osc1_share = if is_off[0] { 0.0 } else { 1.0 };
     let ring_amount = osc1_share * (number(draft, "vco2.ring").unwrap_or(0.0) + modded("vco2.ring")).clamp(0.0, 1.0);
     let is_synced = is_osc2_synced(draft);
-    let is_fm_off = draft.get("bypassFm").is_some_and(Value::is_true);
-    let fm_amount = if is_fm_off { 0.0 } else { number(draft, "fm.amount").unwrap_or(0.0) };
-    let fm_algo = number(draft, "fm.algo").unwrap_or(0.0);
+    let fm_amount = if is_flagged(draft, "fm") { 0.0 } else { number(draft, "fm.amount").unwrap_or(0.0) };
+    // Rounded to a routing, as the voice does.
+    let fm_algorithm = number(draft, "fm.algo").unwrap_or(0.0).round().clamp(0.0, FM_ALGORITHM_MAX);
     let sub_gain = osc1_share * number(draft, "subGain").unwrap_or(0.0);
-    let drive = number(draft, "filter.drive").or_else(|| number(draft, "drive")).unwrap_or(0.0);
+    let drive = (number(draft, "filter.drive").unwrap_or(0.0) + modded("filter.drive")).clamp(0.0, 1.0);
     let base = 4.0 / SAMPLES as f64;
     let inc: Vec<f64> = ratio.iter().map(|r| base * r).collect();
-    let (depth1, depth2) = (fm_amount * FM_DEVIATION * inc[0], fm_amount * FM_DEVIATION * inc[1]);
     let (mut phase, mut cycle) = ([0.0f64; 3], [0.0f64; 3]);
     let mut out = Vec::with_capacity(SAMPLES);
     for _ in 0..SAMPLES {
         let wave = |i: usize| if is_off[i] { 0.0 } else { wave_at(&waves[i], phase[i], cycle[i], width[i]) };
         let increments = if fm_amount > 0.001 {
-            fm_increments(fm_algo as i64, [inc[0], inc[1], inc[2]], (depth1, depth2), wave)
+            let (f1, f2) = fm_frequencies(fm_amount, fm_algorithm, (inc[0], inc[1]), [0, 1, 2].map(wave));
+            [f1, f2, inc[2]]
         } else {
             [inc[0], inc[1], inc[2]]
         };
@@ -188,15 +166,11 @@ pub fn scope(draft: &Object, time: f64, bpm: f64) -> Vec<f64> {
         };
         let [o1, o2, o3] = [0, 1, 2].map(|i| wave_at(&waves[i], phase[i], cycle[i], width[i]));
         let o2 = ring(o2, o1, ring_amount);
-        let mut sample = o1 * gain[0] + o2 * gain[1] + o3 * gain[2] + sub;
-        if drive > 0.0 {
-            let driven = sample * (1.0 + drive * 3.0);
-            sample = driven / (1.0 + driven.abs() * 0.5);
-        }
-        out.push(sample);
+        let sample = o1 * gain[0] + o2 * gain[1] + o3 * gain[2] + sub;
+        out.push(if drive > 0.0 { saturate(sample, drive) } else { sample });
     }
     let peak = out.iter().fold(0.0f64, |m, s| m.max(s.abs()));
-    let master = number(draft, "masterVolume").unwrap_or(1.0);
+    let master = number(draft, "masterVolume").unwrap_or(crate::synth_preset::MASTER_VOLUME_DEFAULT);
     if peak > 0.0 {
         for s in &mut out {
             *s = *s / peak * master;

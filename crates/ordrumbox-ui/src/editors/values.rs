@@ -50,6 +50,12 @@ pub(crate) fn text_of(track: &Track, key: &str) -> String {
     }
 }
 
+/// The value `moved` (an LFO's, or a song lane's, now) gives the setting
+/// `key`, if it gives one.
+pub(super) fn moved_value(moved: &[(&'static str, f64)], key: &str) -> Option<f64> {
+    moved.iter().find(|(k, _)| *k == key).map(|&(_, value)| value)
+}
+
 pub(super) fn has_lfo(track: &Track, key: &str) -> bool {
     lfo_key(key).is_some_and(|k| track.field(k).is_some_and(|v| !v.is_null()))
 }

@@ -32,8 +32,8 @@ pub(super) fn on_pattern(next_lines: &mut dyn FnMut(&mut Pattern, u64)) -> impl 
     }
 }
 
-/// Why the synth sounds cannot be exported.
-pub(super) const NO_SYNTHS: &str = "No synth sounds loaded";
+/// Why there is no synth preset to edit, play or export.
+pub(super) const NO_SYNTHS: &str = "No synth presets loaded";
 
 /// What a WAV export renders.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -44,7 +44,7 @@ pub(super) enum WavSource {
     Song(usize),
 }
 
-/// The file the synth sounds are exported to.
+/// The file the synth presets are exported to.
 pub(super) const SYNTHS_FILE_NAME: &str = "ordrumbox-synth-sounds.json";
 
 /// The file a pattern is exported to as JSON (`ordrumbox-<name>.json`).

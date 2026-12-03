@@ -273,8 +273,11 @@ pub const KNOB_BAR: [(Prop, &str); 4] = [
     (prop("volume", "Volume", 0.0, 1.0, 0.01, Format::Percent), "%"),
     (prop("pan", "Pan", -1.0, 1.0, 0.01, Format::Fmt), ""),
     (prop("transpose", "Transpose", -24.0, 24.0, 1.0, Format::SignedPlain), "st"),
-    (prop("decay", "Decay", DECAY_RANGE.0, DECAY_RANGE.1, 10.0, Format::Millis), ""),
+    (prop(DECAY_KEY, "Decay", DECAY_RANGE.0, DECAY_RANGE.1, 10.0, Format::Millis), ""),
 ];
+
+/// The knob bar's decay: not a field of the track, but its sample's decay.
+pub const DECAY_KEY: &str = "decay";
 
 /// Decay a double-click restores (the knob bar's default).
 pub const DEFAULT_DECAY: f64 = 500.0;

@@ -1779,14 +1779,14 @@ audio de `pitch_env.rs` n'appellent pas de remarque (la chute est par échantill
 
 ### Bugs
 
-249. **Deux définitions de « ligne libre » de la matrice.** `is_matrix_line_used` (`engine/src/synth_model/matrix_lines.rs:11-15`)
+249. [corrigé, lot de correction 11 ; `first_free_line` est la seule règle, pour la liste et pour `add_route`] **Deux définitions de « ligne libre » de la matrice.** `is_matrix_line_used` (`engine/src/synth_model/matrix_lines.rs:11-15`)
      tient une ligne pour occupée dès qu'elle a une source *ou* une cible, et lit une clé absente comme `off` / `NOT`.
      `add_route` (`synth_model.rs:504`) prend au contraire la première ligne dont la source vaut `Some("off")`, sans
      regarder la cible. L'utilisateur choisit une cible sur la ligne libre que l'éditeur liste (source encore `off`) :
      la ligne est « occupée » pour la liste, qui en ouvre une autre ; il touche ensuite l'onde d'un LFO sans route,
      `implicit_enable` appelle `add_route`, qui réécrit cette ligne (cible `filter.freq`, montant 0,5) et perd la cible
      choisie. Une ligne sans clé `source` n'est jamais prise par `add_route`, alors que la liste la dit libre.
-250. **`_resetEnv` est écrit et jamais lu.** `toggle_card` (`engine/src/synth_model/power.rs:67-69`) pose
+250. [corrigé, lot de correction 11 ; la clé n'est plus écrite, et `hydrate` retire celle d'un préréglage plus ancien] **`_resetEnv` est écrit et jamais lu.** `toggle_card` (`engine/src/synth_model/power.rs:67-69`) pose
      `"_resetEnv": true` dans le brouillon quand on rallume l'enveloppe ; aucun code Rust ne lit ni ne retire cette
      clé (seul le test `synth_model.rs:589` la voit). La doc (« the envelope, turned on, is reset ») promet une remise à
      zéro qui n'a pas lieu, et la clé est enregistrée dans le preset (`put_synth`) pour de bon : un reste de la version
@@ -1819,7 +1819,7 @@ audio de `pitch_env.rs` n'appellent pas de remarque (la chute est par échantill
      `:232`, `:237` (`x.max(0) as usize` sur `steps_per_beat`, `beat_count`, `beat`, `step`), comme le constat 246 pour
      `learn.rs`. `probe/src/main.rs:139` et `:141` : `--steps-per-beat 2.5` devient 2 et `--rate 44100.7` 44100 sans
      rien dire (AGENTS.md, « Errors » : une valeur changée est visible ou refusée).
-255. **`dyn` et drapeau booléen.**
+255. [corrigé, lot de correction 11] **`dyn` et drapeau booléen.**
      - `lfo: &dyn Fn(&str) -> Option<f64>` (`ui/src/synth_faders.rs:50` et quatre autres signatures de l'UI synthé) :
        une fermeture passée à une fonction, cas d'un générique (`impl Fn`), pas d'un ensemble ouvert de types.
      - `synth_settings(args, required: bool)` (`ui/src/session_mcp.rs:457`) : le booléen bascule deux comportements
@@ -1827,7 +1827,7 @@ audio de `pitch_env.rs` n'appellent pas de remarque (la chute est par échantill
 
 **Réutilisation et constantes**
 
-256. **Littéraux répétés.**
+256. [corrigé, lot de correction 11 ; `ON_BEAT`, `MATRIX_SOURCE_OFF`, `MATRIX_TARGET_OFF`, `SYNC_OFF`] **Littéraux répétés.**
      - Le seuil « sur un temps » 0,7 : `meter.rs:16` le donne, `compose/mod.rs:124` et `:218` le testent en dur.
      - `"off"` et `"NOT"`, la source et la cible d'une ligne de matrice vide : `synth_model.rs:53-54`, `:447`, `:485`,
        `:504`, `matrix_lines.rs:12-14` (et `"off"` pour la synchro d'un LFO, `power.rs:45`, `choices.rs:14`). C'est
@@ -1883,13 +1883,13 @@ Sans constat : `assign_tests/data.rs` (table littérale, cohérente avec `assets
 
 ### Bugs
 
-260. **La bande de l'LFO sur la courbe du filtre glisse avec l'LFO, et n'a pas la bonne largeur.** `filter_now`
+260. [corrigé, lot de correction 11] **La bande de l'LFO sur la courbe du filtre glisse avec l'LFO, et n'a pas la bonne largeur.** `filter_now`
      (`engine/src/synth_model/filter_curve.rs:165-178`) calcule la bande autour de `fc` *déjà modulé* à `time` : au lieu
      de la plage balayée, fixe (base ± D), l'éditeur dessine base + m(t) ± D, qui bouge avec l'LFO et va jusqu'à
      base ± 2D aux crêtes. Sa demi-largeur est `max |amount| × 1000.0` alors que `lfo_mod_on` *additionne* les routes :
      deux lignes à 0,5 vers `filter.freq` balaient ±1 000 Hz, la bande en montre ±500. Le `1000.0` est l'excursion de
      `Slot::Filter` (`dsp/src/synth/modulation.rs:267`), que `lfo_scale("filter.freq")` donne déjà.
-261. **Le scope ne sonne pas comme la voix.** `scope` (`engine/src/synth_model/preview.rs:192-195`) sature par
+261. [corrigé, lot de correction 11 ; le scope appelle `saturate` et `fm_frequencies` de la voix] **Le scope ne sonne pas comme la voix.** `scope` (`engine/src/synth_model/preview.rs:192-195`) sature par
      `x·(1 + drive·3,0) / (1 + |·|·0,5)`, drive non borné ; la voix (`dsp/src/synth.rs:429-433`) par `3,5` et `0,6`,
      drive borné à 0–1 : l'écran montre une autre distorsion que celle qu'on entend. L'algorithme FM est tronqué
      (`fm_algo as i64`, ligne 179) là où la voix l'arrondit (`synth/sources.rs:29`) : un algorithme 2,6 est le 2 à
@@ -1909,7 +1909,7 @@ Sans constat : `assign_tests/data.rs` (table littérale, cohérente avec `assets
      allumé sans que rien ne se régénère, et le premier appui sur AUTO (`toggle_auto`, ligne 21) l'*éteint*. La clé à
      tiret bas part dans la bibliothèque (rien ne filtre les clés `_`), comme `_resetEnv` (constat 250). « A choice is an
      enum, not a bool pair » (AGENTS.md, « Modern Rust »).
-264. **L'aperçu du synthé recopie les règles de la voix.**
+264. [corrigé, lot de correction 11] **L'aperçu du synthé recopie les règles de la voix.**
      - `fm_increments` (`preview.rs:116-133`) réécrit `FM_ROUTINGS` (`dsp/src/synth/oscillator.rs:52-58`) en `match` ;
        la saturation du scope réécrit celle de `synth.rs:432-433` (constat 261).
      - `filter_curve.rs:175-176` : `1000.0`, l'excursion de `modulation.rs:267` (constat 260). `Q_RANGE` (ligne 18)
@@ -1925,7 +1925,7 @@ Sans constat : `assign_tests/data.rs` (table littérale, cohérente avec `assets
      alors que les mesures et les boucles en ont un (`the_length_limits_are_the_program_s`) ; « eleven lines » (ligne 121)
      est `MATRIX_SIZE`. `add_properties` (lignes 400-410) rend la main sans rien dire quand le chemin manque : un
      paramètre renommé dans `TOOLS` perd ses réglages, et seuls ceux d'`updateTrack` sont testés.
-266. **UI du synthé et générateurs : petites règles.**
+266. [corrigé, lot de correction 11 ; `random_track` ne prenait déjà plus de `dyn FnMut` ; `scales()` reste écrite une fois dans `probe/tests/shipped.rs`, une autre caisse, et `styles()` dans `logic/src/editor/tests.rs`, un test unitaire : lot 18] **UI du synthé et générateurs : petites règles.**
      - `pub` par habitude : `synth_matrix_bar_press` (`session_synth_matrix.rs:30`, appelée par `ui.rs:244` seulement),
        `STRIP_GAP` et `tip` (`synth_strip.rs:20`, `:97`, lus dans la caisse seulement), les champs `pub` de `Cell`
        (`synth_cells.rs:55-58`), type `pub(crate)`.
@@ -1991,14 +1991,14 @@ Sans constat : `symbols.rs`, `build.rs`, `lib.rs`, `editors/mod.rs`, `panel/entr
      clic et à chaque survol d'un menu ouvert (`ui.rs:207`, `:335`, `ui/key_input.rs`). Des E/S sur le fil de l'UI à chaque
      image, et `is_ok_and` change un dossier illisible (droits) en « aucun projet » : *Load project* est grisé sans un mot
      (« Errors » : pas de `.ok()` qui fait d'une erreur d'E/S un « rien »).
-271. **L'éditeur de synthé redit le modèle.**
+271. [corrigé, lot de correction 11] **L'éditeur de synthé redit le modèle.**
      - `field_kind` (`ui/src/synth_view.rs:100-154`) tient sa propre table « chemin → liste » à côté de `model::choices`
        (`engine/src/synth_model/choices.rs:79-93`) : deux tables à garder d'accord, l'une dans l'UI (« Decoupling » : l'UI
        appelle la logique, ne la réécrit pas).
      - `FM_ALGORITHMS` (`synth_view.rs:158`) est une troisième copie des routages FM (après `FM_ROUTINGS` et `fm_increments`,
        constat 264) ; ses 5 lignes suivent à la main le maximum 4 de `fm.algo` (`synth_model.rs:108`).
      - `Id::SynthField(fi as u16)` (`synth_view.rs:568`, `:571`) : la troncature du constat 257.
-272. **Les drapeaux de bypass écrits en quatre endroits.** `BYPASS_FLAGS` (`engine/src/synth_model/power.rs:12-23`), `LFOS`
+272. [corrigé, lot de correction 11 ; `BYPASS_FLAGS` vit dans `synth_preset`] **Les drapeaux de bypass écrits en quatre endroits.** `BYPASS_FLAGS` (`engine/src/synth_model/power.rs:12-23`), `LFOS`
      (`synth_model.rs:477-478`), les littéraux d'`implicit_enable` (`"bypassFm"`, `"bypassNoise"`, `"bypassModEnv"`, lignes
      429, 436, 461) et `bypass_flags` (`synth_preset.rs:428-434`). Dans `implicit_enable`, les quantités d'allumage `0.3` et `0.15`
      (lignes 428, 435) sont en littéral à côté de la constante `IMPLICIT_GAIN`. Prolonge le constat 264.
@@ -2565,7 +2565,7 @@ Constat 16 revérifié : toujours vrai, et plus large qu'écrit (constat 335).
      `store::load_synths` fait déjà (`store.rs:239`) ; les fichiers passent par `store.rs` (« Layout »). Les entrées
      qui ne sont pas des objets sont écartées sans un mot (ligne 524), et « Imported N synth sound(s) » s'affiche même
      quand `put_synths` n'a rien changé.
-338. **Valeurs par défaut et tables de noms en deux exemplaires.**
+338. [corrigé, lot de correction 11 ; `synth_patch` prend ses replis dans `SynthPatch::default`] **Valeurs par défaut et tables de noms en deux exemplaires.**
      - `synth_patch` réécrit les défauts de `SynthPatch::default` (`dsp/src/synth/patch.rs:376-421`) : 1000 Hz et Q 0,7
        des deux filtres (`synth_preset.rs:504-508`), pente 12, largeur 0,5, palier 0,7 (`amp_adsr`, ligne 380),
        volume maître 0,8 (ligne 348), décroissance 0,05 (`PITCH_ENV_DECAY_DEFAULT`). Seul `NOISE_RATE_DEFAULT` est
@@ -2577,10 +2577,10 @@ Constat 16 revérifié : toujours vrai, et plus large qu'écrit (constat 335).
        (ligne 345) ; octave ±4 (ligne 361) ; algorithme FM 0–4 (ligne 533) ; désaccord d'unisson 100 (ligne 536) ; les
        bornes des boutons de LFO `Spec::knob(0.1, 2.0, …)` (`editors/tabs.rs:254`), loin des défauts de
        `core::lfo::setting`.
-339. **Le contournement de l'enveloppe de hauteur est décidé deux fois.** `synth_patch` met son ampleur à 0
+339. [corrigé, lot de correction 11 ; seule la voix saute l'étage] **Le contournement de l'enveloppe de hauteur est décidé deux fois.** `synth_patch` met son ampleur à 0
      (`synth_preset.rs:511-515`, en lisant `pitch_env(at("pitchEnv"))` deux fois) et `Block::new` saute l'étage
      (`dsp/src/synth.rs:163`) : une règle en deux endroits, l'un suffit.
-340. **Réutilisation dans les éditeurs et les préréglages.**
+340. [corrigé, lot de correction 11] **Réutilisation dans les éditeurs et les préréglages.**
      - « La valeur qu'un LFO ou une piste de chanson donne à `key` » est écrite trois fois : `lfo_now`
        (`editors/layout.rs:275`), `editors/tabs.rs:89`, `moved_value` (`editors/tabs.rs:516`).
      - Le rectangle de surbrillance d'une ligne, `Rect::new(r.x - 2 * s, r.y, r.w + 4 * s, r.h)`, trois fois
@@ -2597,7 +2597,7 @@ Constat 16 revérifié : toujours vrai, et plus large qu'écrit (constat 335).
        (`legacy_modulation.rs:60`, `:92`, `:148`, `:211-219`, `synth_preset.rs:294`) ; la fermeture
        `preset.get(key).and_then(Value::as_object)` trois fois (`legacy_modulation.rs:57`, `:142`, `:179`), et
        `stranded` récrit les clés des LFO que tient `LFO_SOURCES`.
-341. **Des textes et des nombres là où il faut un `enum`, un `Option` ou une constante.**
+341. [corrigé, lot de correction 11, sauf `SynthPatch::filter_slope` en `f64` et `Layout::cell_rect` / `bar_at` : avec les constats 253 et 17, lot 13] **Des textes et des nombres là où il faut un `enum`, un `Option` ou une constante.**
      - `\u{2192}` (`editors/tabs.rs:574`) : un symbole que dessine `symbols.rs`, mais pas une constante de `font.rs`
        (« Text font »).
      - Les boutons de la barre de préréglages sont des textes (`"delete"`, `"new"`, `"duplicate"`…,
@@ -2612,7 +2612,7 @@ Constat 16 revérifié : toujours vrai, et plus large qu'écrit (constat 335).
        tel quel, NaN compris, le repli ne joue donc jamais. C'est le `x || repli` du JS ; `is_finite` le dirait.
 342. **Taille.** `session_synth.rs` (~555 lignes hors tests), `editors/tabs.rs` (588), `synth_preset.rs` (~557) et
      `dsp/src/synth.rs` (596) passent les 500 lignes ; `synth_patch` fait ~80 lignes.
-343. **Nommage.**
+343. [corrigé, lot de correction 11 ; `LfoTarget` est `MatrixTarget`, `velocity` est `peak` et `note_velocity` `velocity`] **Nommage.**
      - `LfoTarget` (`patch.rs:9`) est la cible d'une ligne de matrice, quelle que soit sa source ; de même
        `LFO_TARGETS` et `lfo_target_named` dans `synth_preset.rs`.
      - `SynthPatch::velocity` est le niveau de crête, `note_velocity` la vélocité (`patch.rs:342`, `:370`).

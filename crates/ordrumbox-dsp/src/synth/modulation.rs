@@ -4,7 +4,7 @@
 
 use std::ops::Index;
 
-use super::patch::{Adsr, LfoTarget, MATRIX_SIZE, MatrixRoute, MatrixSource, SynthPatch};
+use super::patch::{Adsr, MATRIX_SIZE, MatrixRoute, MatrixSource, MatrixTarget, SynthPatch};
 
 /// A value the matrix can add to.
 #[derive(Debug, Clone, Copy)]
@@ -134,7 +134,7 @@ pub(super) fn modulated_adsr(mods: &Mods, adsr: Adsr, slots: [Slot; 4]) -> Adsr 
 /// Whether a line of the matrix of `p` may move `target`: a stage the
 /// patch leaves at rest is then still worked out.
 #[must_use]
-pub(super) fn is_targeted(p: &SynthPatch, target: LfoTarget) -> bool {
+pub(super) fn is_targeted(p: &SynthPatch, target: MatrixTarget) -> bool {
     p.matrix.iter().any(|route| route.target == target)
 }
 
@@ -233,7 +233,7 @@ impl Matrix {
 /// (an octave target's included), Hz for a cutoff, seconds for an envelope
 /// time; 0 when off.
 #[must_use]
-pub fn lfo_swing(target: LfoTarget) -> f64 {
+pub fn lfo_swing(target: MatrixTarget) -> f64 {
     match destination(target) {
         Some(Destination::Slot(_, swing)) => swing,
         // A share of the effect: of the way to the top, of an octave, of the FM, of the way to full gain.
@@ -243,8 +243,8 @@ pub fn lfo_swing(target: LfoTarget) -> f64 {
 }
 
 /// Where `target` lands.
-fn destination(target: LfoTarget) -> Option<Destination> {
-    use LfoTarget as T;
+fn destination(target: MatrixTarget) -> Option<Destination> {
+    use MatrixTarget as T;
     let late = match target {
         T::FilterOpen => Some(Late::FilterOpen),
         T::Pitch => Some(Late::Pitch),
@@ -260,8 +260,8 @@ fn destination(target: LfoTarget) -> Option<Destination> {
 
 /// The slot `target` adds to and what a full swing adds there: cents for a
 /// pitch, Hz for a cutoff, seconds for an envelope time.
-fn slot_of(target: LfoTarget) -> Option<(Slot, f64)> {
-    use LfoTarget as T;
+fn slot_of(target: MatrixTarget) -> Option<(Slot, f64)> {
+    use MatrixTarget as T;
     Some(match target {
         T::Off | T::FilterOpen | T::Pitch | T::FmBoost | T::Shape => return None,
         T::FilterFreq => (Slot::Filter, 1000.0),
@@ -311,7 +311,7 @@ mod tests {
     #[test]
     fn a_route_adds_to_its_slot_only() {
         let mut routes = [MatrixRoute::default(); MATRIX_SIZE];
-        routes[0] = MatrixRoute { source: MatrixSource::Lfo2, target: LfoTarget::Osc2Octave, amount: 0.5 };
+        routes[0] = MatrixRoute { source: MatrixSource::Lfo2, target: MatrixTarget::Osc2Octave, amount: 0.5 };
         let matrix = Matrix::new(&routes);
         let mut mods = Mods::default();
         // A square starts low: half of an octave down.
@@ -322,11 +322,11 @@ mod tests {
 
     #[test]
     fn an_empty_silent_or_aimless_route_is_off() {
-        let route = MatrixRoute { source: MatrixSource::Lfo1, target: LfoTarget::FilterFreq, amount: 0.5 };
+        let route = MatrixRoute { source: MatrixSource::Lfo1, target: MatrixTarget::FilterFreq, amount: 0.5 };
         let is_on = |route| !Matrix::new(&[route; MATRIX_SIZE]).is_empty();
         assert!(is_on(route));
         assert!(!is_on(MatrixRoute { source: MatrixSource::Off, ..route }));
         assert!(!is_on(MatrixRoute { amount: 0.0, ..route }));
-        assert!(!is_on(MatrixRoute { target: LfoTarget::Off, ..route }));
+        assert!(!is_on(MatrixRoute { target: MatrixTarget::Off, ..route }));
     }
 }

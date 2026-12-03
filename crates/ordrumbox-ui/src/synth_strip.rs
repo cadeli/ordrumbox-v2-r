@@ -17,7 +17,7 @@ use crate::synth_view::knob_kind;
 /// The width of the title, left of the controls (at scale 1).
 pub(crate) const TITLE_W: i32 = 48;
 /// The space between two strips of the oscillators' card (at scale 1).
-pub const STRIP_GAP: i32 = 4;
+pub(crate) const STRIP_GAP: i32 = 4;
 /// The waves' names in the list a spin opens.
 const WAVE_LABELS: [&str; 5] = ["sin", "tri", "saw", "sqr", "rnd"];
 /// The points of a wave's picture.
@@ -51,7 +51,7 @@ pub(crate) fn push_strip(
     fields: &[String],
     (x, top): (i32, i32),
     s: Scale,
-    lfo: &dyn Fn(&str) -> Option<f64>,
+    lfo: &impl Fn(&str) -> Option<f64>,
 ) -> i32 {
     push_head(items, draft, (group, gi), (x, top), s);
     let cells = CELLS.iter().filter_map(|(key, label, _)| {
@@ -94,7 +94,7 @@ fn whole_spin(draft: &Object, path: &str, (min, max): (f64, f64)) -> Kind {
 /// its card and its full name, then its value (the wave and the sync: the
 /// tooltip of every control, [`crate::synth_cells::field_tip`]).
 #[must_use]
-pub fn tip(draft: &Object, path: &str) -> Option<[String; 2]> {
+pub(crate) fn tip(draft: &Object, path: &str) -> Option<[String; 2]> {
     if let Some(card) = model::borrowing_card(path) {
         let name = model::find_meta(path).and_then(|m| m.label)?;
         return is_strip(card).then(|| value_tip(draft, (card, path), name)).flatten();

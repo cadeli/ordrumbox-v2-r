@@ -94,7 +94,7 @@ pub(super) fn push_lines(
     (x, y, first): (i32, i32, usize),
     s: Scale,
 ) -> (i32, i32, MatrixList) {
-    let targets = model::lfo_targets();
+    let targets = model::matrix_targets();
     let field_id = |name: &str, n: usize| {
         let path = format!("matrix.{name}{n}");
         fields.iter().position(|f| *f == path).map(Id::synth_field)

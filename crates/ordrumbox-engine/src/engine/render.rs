@@ -244,7 +244,7 @@ impl Engine {
             Sound::Synth(synth) => {
                 let Some(&patch) = patches.get(synth.patch) else { return };
                 let osc_freq = patch.osc_freq.map(|f| f * ratio);
-                let patch = SynthPatch { velocity: patch.velocity * f64::from(velocity), osc_freq, ..patch };
+                let patch = SynthPatch { peak: patch.peak * f64::from(velocity), osc_freq, ..patch };
                 let slot = match mono_voice {
                     Some((slot, how)) => {
                         // One voice plays the track: any other ends.

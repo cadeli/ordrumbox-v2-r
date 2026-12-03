@@ -1,5 +1,9 @@
 //! The metrical weight of a step: how strong its place in the measure is.
 
+/// The weight of a beat that is neither the downbeat nor the middle of the
+/// measure: a step at least this strong is on a beat.
+pub(super) const ON_BEAT: f64 = 0.7;
+
 /// Weight (0–1) of step `step` of a measure of `beat_count` beats of
 /// `steps_per_beat` steps: the downbeat 1, the middle of the measure 0.85,
 /// the other beats 0.7, then the subdivisions by how finely they cut the beat
@@ -13,7 +17,7 @@ pub fn metric_weight(step: usize, steps_per_beat: usize, beat_count: usize) -> f
         } else if beat_count.is_multiple_of(2) && beat * 2 == beat_count {
             0.85
         } else {
-            0.7
+            ON_BEAT
         };
     }
     match spb / gcd(within, spb) {

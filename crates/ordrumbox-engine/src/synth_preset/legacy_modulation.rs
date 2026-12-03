@@ -10,7 +10,7 @@ use std::borrow::Cow;
 
 use ordrumbox_core::json::{Object, Value};
 
-use super::{MATRIX_SIZE, MATRIX_SOURCES};
+use super::{MATRIX_SIZE, MATRIX_SOURCE_OFF, MATRIX_SOURCES, MATRIX_TARGET_OFF, MatrixField};
 
 /// What `VCO1` to `VCO3` keep of a depth or an amount on `vcoN.octave`: the
 /// same swing in cents.
@@ -37,7 +37,9 @@ const PUNCH_SEMITONES: f64 = 24.0;
 const PUNCH_DECAY_SECONDS: f64 = 0.14;
 
 /// Each LFO group of a preset and the matrix source it is.
-const LFO_SOURCES: [(&str, &str); 2] = [("lfo", "lfo1"), ("lfo2", "lfo2")];
+const LFO_SOURCES: [(&str, &str); 2] = [("lfo", MATRIX_SOURCES[1]), ("lfo2", MATRIX_SOURCES[2])];
+/// The group of the modulation envelope, and the matrix source it is.
+const MOD_ENV: (&str, &str) = ("modEnvelope", MATRIX_SOURCES[4]);
 
 /// The keys an LFO group held before the matrix took its routing over.
 const LFO_ROUTE_KEYS: [&str; 2] = ["target", "depth"];
@@ -45,6 +47,11 @@ const LFO_ROUTE_KEYS: [&str; 2] = ["target", "depth"];
 /// Each target the modulation envelope had (at full depth), and the matrix target it is.
 const MOD_ENV_TARGETS: [(&str, &str); 4] =
     [("filter", "filter.open"), ("pitch", "pitch"), ("fm", "fm.boost"), ("shape", "shape")];
+
+/// Group `key` of `preset`, if it is one (an object).
+fn group<'a>(preset: &'a Object, key: &str) -> Option<&'a Object> {
+    preset.get(key).and_then(Value::as_object)
+}
 
 /// The target an older `name` is read as, and the share of its depth or amount.
 fn renamed(name: &str) -> Option<(&'static str, f64)> {
@@ -54,12 +61,13 @@ fn renamed(name: &str) -> Option<(&'static str, f64)> {
 /// Whether `preset` holds anything older: an LFO's own target or depth, or
 /// an older target name in the matrix.
 fn is_older(preset: &Object) -> bool {
-    let group = |key: &str| preset.get(key).and_then(Value::as_object);
-    let has_route = |key: &str| group(key).is_some_and(|lfo| LFO_ROUTE_KEYS.iter().any(|k| lfo.get(k).is_some()));
-    let has_older_name = group("matrix").is_some_and(|matrix| {
-        (1..=MATRIX_SIZE).any(|n| matrix.get(&format!("target{n}")).and_then(Value::as_str).and_then(renamed).is_some())
+    let has_route =
+        |key: &str| group(preset, key).is_some_and(|lfo| LFO_ROUTE_KEYS.iter().any(|k| lfo.get(k).is_some()));
+    let has_older_name = group(preset, "matrix").is_some_and(|matrix| {
+        (1..=MATRIX_SIZE)
+            .any(|n| matrix.get(&MatrixField::Target.key(n)).and_then(Value::as_str).and_then(renamed).is_some())
     });
-    let has_mod_env_target = group("modEnvelope").is_some_and(|env| env.get("target").is_some());
+    let has_mod_env_target = group(preset, MOD_ENV.0).is_some_and(|env| env.get("target").is_some());
     LFO_SOURCES.iter().any(|(key, _)| has_route(key))
         || has_older_name
         || has_mod_env_target
@@ -89,7 +97,7 @@ pub fn upgrade(preset: &mut Object) {
     upgrade_punch(preset);
     if let Some(Value::Object(matrix)) = preset.get_mut("matrix") {
         for n in 1..=MATRIX_SIZE {
-            rename_target(matrix, &format!("target{n}"), &format!("amount{n}"));
+            rename_target(matrix, &MatrixField::Target.key(n), &MatrixField::Amount.key(n));
         }
     }
     for (key, source) in LFO_SOURCES {
@@ -97,7 +105,7 @@ pub fn upgrade(preset: &mut Object) {
             continue;
         };
         rename_target(lfo, "target", "depth");
-        let target = lfo.get("target").and_then(Value::as_str).filter(|t| *t != "NOT").map(str::to_owned);
+        let target = lfo.get("target").and_then(Value::as_str).filter(|t| *t != MATRIX_TARGET_OFF).map(str::to_owned);
         let depth = lfo.get("depth").and_then(Value::to_number).unwrap_or(0.0);
         let Some(target) = target.filter(|_| depth != 0.0) else {
             // Aimed at nothing or without depth: it played nothing.
@@ -121,7 +129,7 @@ fn upgrade_punch(preset: &mut Object) {
     if punch.is_none() && !is_punch_routed(preset) {
         return;
     }
-    if preset.get("pitchEnv").and_then(Value::as_object).is_none() {
+    if group(preset, "pitchEnv").is_none() {
         preset.insert("pitchEnv", Value::Object(Object::default()));
     }
     let Some(Value::Object(env)) = preset.get_mut("pitchEnv") else {
@@ -139,19 +147,19 @@ fn upgrade_punch(preset: &mut Object) {
 
 /// Whether a line of the matrix of `preset`, or an LFO with depth, aims at the pitch punch.
 fn is_punch_routed(preset: &Object) -> bool {
-    let group = |key: &str| preset.get(key).and_then(Value::as_object);
     let aims = |group: &Object, target_key: &str, amount_key: &str| {
         group.get(target_key).and_then(Value::as_str) == Some(PUNCH)
             && group.get(amount_key).and_then(Value::to_number).is_some_and(|amount| amount != 0.0)
     };
-    let in_matrix = group("matrix")
-        .is_some_and(|matrix| (1..=MATRIX_SIZE).any(|n| aims(matrix, &format!("target{n}"), &format!("amount{n}"))));
-    in_matrix || LFO_SOURCES.iter().any(|(key, _)| group(key).is_some_and(|lfo| aims(lfo, "target", "depth")))
+    let in_matrix = group(preset, "matrix").is_some_and(|matrix| {
+        (1..=MATRIX_SIZE).any(|n| aims(matrix, &MatrixField::Target.key(n), &MatrixField::Amount.key(n)))
+    });
+    in_matrix || LFO_SOURCES.iter().any(|(key, _)| group(preset, key).is_some_and(|lfo| aims(lfo, "target", "depth")))
 }
 
 /// Move the modulation envelope's target of `preset` to a line `modEnv` at 1.
 fn upgrade_mod_env(preset: &mut Object) {
-    let Some(Value::Object(env)) = preset.get_mut("modEnvelope") else {
+    let Some(Value::Object(env)) = preset.get_mut(MOD_ENV.0) else {
         return;
     };
     let Some(name) = env.get("target").and_then(Value::as_str) else {
@@ -162,8 +170,8 @@ fn upgrade_mod_env(preset: &mut Object) {
         env.remove("target");
         return;
     };
-    if add_line(preset, "modEnv", target, 1.0)
-        && let Some(Value::Object(env)) = preset.get_mut("modEnvelope")
+    if add_line(preset, MOD_ENV.1, target, 1.0)
+        && let Some(Value::Object(env)) = preset.get_mut(MOD_ENV.0)
     {
         env.remove("target");
     }
@@ -174,9 +182,11 @@ fn upgrade_mod_env(preset: &mut Object) {
 /// not played.
 #[must_use]
 pub fn stranded(preset: &Object) -> Vec<&'static str> {
-    ["lfo", "lfo2", "modEnvelope"]
-        .into_iter()
-        .filter(|key| preset.get(key).and_then(Value::as_object).and_then(|group| group.get("target")).is_some())
+    LFO_SOURCES
+        .iter()
+        .chain([&MOD_ENV])
+        .map(|(key, _)| *key)
+        .filter(|key| group(preset, key).and_then(|group| group.get("target")).is_some())
         .collect()
 }
 
@@ -199,24 +209,25 @@ fn rename_target(group: &mut Object, target_key: &str, amount_key: &str) {
 }
 
 /// Write `source` → `target` at `amount` on the first line of the matrix of
-/// `preset` that reads nothing; whether there was one.
+/// `preset` that plays nothing (it reads no source it knows), the sound
+/// unchanged; whether there was one.
 fn add_line(preset: &mut Object, source: &str, target: &str, amount: f64) -> bool {
-    if preset.get("matrix").and_then(Value::as_object).is_none() {
+    if group(preset, "matrix").is_none() {
         preset.insert("matrix", Value::Object(Object::default()));
     }
     let Some(Value::Object(matrix)) = preset.get_mut("matrix") else {
         return false;
     };
     let reads_something = |matrix: &Object, n: usize| {
-        let source = matrix.get(&format!("source{n}")).and_then(Value::as_str);
-        source.is_some_and(|s| s != "off" && MATRIX_SOURCES.contains(&s))
+        let source = matrix.get(&MatrixField::Source.key(n)).and_then(Value::as_str);
+        source.is_some_and(|s| s != MATRIX_SOURCE_OFF && MATRIX_SOURCES.contains(&s))
     };
     let Some(n) = (1..=MATRIX_SIZE).find(|&n| !reads_something(matrix, n)) else {
         return false;
     };
-    matrix.insert(format!("source{n}"), Value::from(source));
-    matrix.insert(format!("target{n}"), Value::from(target));
-    matrix.insert(format!("amount{n}"), Value::from(amount));
+    matrix.insert(MatrixField::Source.key(n), Value::from(source));
+    matrix.insert(MatrixField::Target.key(n), Value::from(target));
+    matrix.insert(MatrixField::Amount.key(n), Value::from(amount));
     true
 }
 

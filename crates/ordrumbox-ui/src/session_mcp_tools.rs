@@ -10,7 +10,7 @@ use ordrumbox_logic::tools::{count, find_song, find_track, object, optional_whol
 
 use super::Session;
 use super::session_files::WavSource;
-use super::session_mcp::{NO_AUDIO, exported, mcp_analyze, synth_settings};
+use super::session_mcp::{NO_AUDIO, Settings, exported, mcp_analyze, synth_settings};
 use crate::picker::Export;
 use crate::{master, returns, store};
 use ordrumbox_core::steps::MAX_LOOP_COUNT;
@@ -118,7 +118,7 @@ impl Session {
             "createSynthPreset" => self.mcp_create_synth(args),
             "updateSynthPreset" => {
                 let key = self.mcp_synth(text(args, "preset")?)?;
-                let settings = synth_settings(args, true)?;
+                let settings = synth_settings(args, Settings::Required)?;
                 let draft = self.synths.presets.get(&key).and_then(Value::as_object).cloned().unwrap_or_default();
                 Ok(self.mcp_write_synth(&key, draft, &settings))
             }

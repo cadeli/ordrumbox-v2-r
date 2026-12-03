@@ -26,7 +26,8 @@ impl SynthVoice {
         }
 
         let fm_amount = within(modulated(mods, p.fm_amount, Slot::FmAmount), 0.0, 1.0);
-        let algorithm = within(modulated(mods, p.fm_algorithm.round(), Slot::FmAlgorithm).round(), 0.0, 4.0);
+        let algorithm =
+            within(modulated(mods, p.fm_algorithm.round(), Slot::FmAlgorithm).round(), 0.0, super::FM_ALGORITHM_MAX);
         let carriers = (detuned[0], detuned[1]);
         let [mut f1, mut f2, mut f3] = detuned;
         if !p.bypass.fm && fm_amount > SILENT {

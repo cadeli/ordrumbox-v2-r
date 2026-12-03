@@ -233,6 +233,22 @@ Sound fixes of the review (lot 3, `REVIEW_LOTS.md`):
 - An edit made before the engine takes a Play is heard in the first pass: the waiting Play is built again.
 - `normalizeKit` (and Normalize kit) brings the samples to −3 dB, the kits' peak (`KIT_PEAK_DB`), not 0 dB.
 
+Synth editor and presets (review, lot 11); no snapshot changed:
+
+- A control that switches a route on (an LFO, the mod envelope touched with nowhere to go) takes the first line of the
+  matrix in use by neither a source nor a target, the free line the editor lists: a target chosen there, its source
+  still off, is kept, and a line without keys is free.
+- Turning the envelope back on writes no `_resetEnv` (nothing read it); a preset that holds one loses it when opened.
+- The filter curve's LFO band is the range the LFOs sweep around the cutoff set: it stays put as they move, and the
+  routes of an LFO add up (two at 0.5 sweep a full swing).
+- The scope plays as the voice does: its saturation is the voice's (`dsp::synth::saturate`, the drive held to 0–1 and
+  moved by the LFOs), its FM the voice's routings, the algorithm rounded (2.6 is 3); a value the preset lacks plays
+  as the voice plays it (an oscillator without a gain is silent, the master at 0.8), and a top-level `drive` is not
+  read. The filter curve takes the voice's fallbacks too (1000 Hz, Q 0.7, 12 dB/oct).
+- A bypassed pitch envelope keeps its amount in the patch; the voice skips it, as before. A note's ratio, velocity or
+  pan that is not a number plays as its fallback (1, 0, 0), not as NaN.
+- The texts say "synth preset(s)" where they said "synth sound(s)", and "No synth presets loaded" everywhere.
+
 UI interaction (review, lot 10); no snapshot changed:
 
 - A knob, a slider, a fader and a stepper keep one step grid, from their minimum, whatever the gesture (drag, fine

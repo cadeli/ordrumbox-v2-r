@@ -16,7 +16,11 @@ const FIRST: [&str; 3] = ["noise.mix", "noise.filterFreq", "noise.filterQ"];
 
 /// Card `group` (index `gi` of the groups): its head, then its controls in
 /// lines of `columns`, each control over its label, centred in its column.
-pub(crate) fn column_block(source: &Source, (group, gi): (&str, usize), columns: usize) -> Block {
+pub(crate) fn column_block(
+    source: &Source<'_, impl Fn(&str) -> Option<f64>>,
+    (group, gi): (&str, usize),
+    columns: usize,
+) -> Block {
     let s = source.s;
     let mut items = Vec::new();
     let (x, y) = (PAD_X * s, PAD_Y * s);
@@ -47,7 +51,7 @@ pub(crate) fn column_block(source: &Source, (group, gi): (&str, usize), columns:
 
 /// The controls of `group` in rows, those of [`FIRST`] first: a stacked spin
 /// stays with the one it goes under.
-fn rows_of(source: &Source, group: &str) -> Vec<Vec<Cell>> {
+fn rows_of(source: &Source<'_, impl Fn(&str) -> Option<f64>>, group: &str) -> Vec<Vec<Cell>> {
     let mut rows: Vec<Vec<Cell>> = Vec::new();
     for cell in field_cells(source.draft, group, source.fields, source.lfo) {
         match (cell.place, rows.last_mut()) {

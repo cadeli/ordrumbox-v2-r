@@ -224,7 +224,7 @@ fn choke_render(first: Event, cutting: Option<u8>) -> Vec<f32> {
         ticks: TICK,
         events: vec![first, choke_note(CUT_FRAME, 1, cutting)],
         strips: vec![StripSettings::default(), silent],
-        patches: vec![SynthPatch { velocity: 0.5, volume: 1.0, ..SynthPatch::default() }],
+        patches: vec![SynthPatch { peak: 0.5, volume: 1.0, ..SynthPatch::default() }],
         ..Pass::default()
     }));
     render(&mut engine, CHOKE_RENDER_FRAMES)
@@ -365,7 +365,7 @@ fn the_live_mix_moves_the_cutoff_and_sends_of_its_tracks_and_leaves_the_rest() {
 #[test]
 fn synth_notes_play_for_their_length() {
     let mut engine = engine();
-    let patch = SynthPatch { velocity: 0.5, volume: 1.0, ..SynthPatch::default() };
+    let patch = SynthPatch { peak: 0.5, volume: 1.0, ..SynthPatch::default() };
     let event = Event {
         frame: 64,
         sound: Sound::Synth(SynthStart { track: 0, patch: 0, length: 0.01, sample: None }),
@@ -422,7 +422,7 @@ fn two_notes(patch: SynthPatch, first_seconds: f64) -> (Engine, Vec<f32>) {
 /// Active synth voices after two notes of `voice_mode` on one track, the
 /// second at frame 4800, while the first is held.
 fn voices_after_two_notes(voice_mode: ordrumbox_dsp::synth::patch::VoiceMode) -> usize {
-    let patch = SynthPatch { velocity: 0.5, volume: 1.0, voice_mode, glide_seconds: 0.05, ..SynthPatch::default() };
+    let patch = SynthPatch { peak: 0.5, volume: 1.0, voice_mode, glide_seconds: 0.05, ..SynthPatch::default() };
     let (engine, signal) = two_notes(patch, 1.0);
     assert!(signal[4_800..].iter().any(|s| s.abs() > 0.01), "the second note sounds");
     engine.synths.iter().filter(|s| s.is_active()).count()
@@ -432,8 +432,7 @@ fn voices_after_two_notes(voice_mode: ordrumbox_dsp::synth::patch::VoiceMode) ->
 fn a_legato_note_touching_the_one_before_does_not_attack_again() {
     use ordrumbox_dsp::synth::patch::{Adsr, VoiceMode};
     let envelope = Adsr { attack: 0.0, decay: 0.01, sustain: 0.2, release: 0.05 };
-    let patch =
-        SynthPatch { velocity: 0.5, volume: 1.0, voice_mode: VoiceMode::Legato, envelope, ..SynthPatch::default() };
+    let patch = SynthPatch { peak: 0.5, volume: 1.0, voice_mode: VoiceMode::Legato, envelope, ..SynthPatch::default() };
     let peak = |signal: &[f32]| signal.iter().fold(0.0_f32, |peak, s| peak.max(s.abs()));
     // The first note ends a fraction of a frame before or after the second starts.
     for off_frames in [-0.4, 0.0, 0.4] {

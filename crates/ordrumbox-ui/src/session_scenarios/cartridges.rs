@@ -60,9 +60,9 @@ fn without_presets_the_led_says_so() {
     let mut s = Session::new(library, KitSet::empty(), Vec::new());
     s.activate(Id::SynthOn);
     assert_eq!(plays(&s), (false, None));
-    assert_eq!(s.message, "No synth presets loaded.");
+    assert_eq!(s.message, "No synth presets loaded");
     s.activate(Id::SynthStep(Step::Next));
-    assert_eq!(s.message, "No synth presets loaded.");
+    assert_eq!(s.message, "No synth presets loaded");
 }
 
 #[test]

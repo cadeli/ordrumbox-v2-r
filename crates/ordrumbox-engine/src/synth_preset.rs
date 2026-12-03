@@ -1,5 +1,5 @@
 //! Synth presets (`assets/data/generated_sounds.json`) and the patch a note
-//! plays with (`WorkletSynthVoice#sendUpdate()`).
+//! plays with.
 //!
 //! Presets are free-form JSON, read leniently: a number or a numeric string,
 //! else the default; a flag on only when `true`; an unknown enum name 0.
@@ -11,17 +11,17 @@ use ordrumbox_dsp::SynthPatch;
 use ordrumbox_dsp::lfo::Wave;
 use ordrumbox_dsp::slope::FilterMode;
 use ordrumbox_dsp::synth::patch::{
-    Adsr, Filter2, Filter2Routing, FilterEnv, LfoTarget, MATRIX_SIZE, MatrixRoute, MatrixSource, NoiseMode, PitchEnv,
-    SynthBypass, SynthLfo, VoiceMode,
+    Adsr, Filter2, Filter2Routing, FilterEnv, MATRIX_SIZE, MatrixRoute, MatrixSource, MatrixTarget, NoiseMode,
+    PITCH_ENV_DECAY_DEFAULT, PitchEnv, SynthBypass, SynthLfo, VoiceMode,
 };
-use ordrumbox_dsp::synth::{MAX_PITCH_ENV_SEMITONES, MAX_UNISON};
+use ordrumbox_dsp::synth::{FM_ALGORITHM_MAX, MAX_PITCH_ENV_SEMITONES, MAX_UNISON};
 
 pub mod legacy_modulation;
 pub mod tags;
 
-/// `C3_FREQ`, Hz: the pitch of ratio 1.
+/// The pitch of ratio 1, Hz: C3.
 const C3_FREQ: f64 = 130.812_782_650_299_3;
-/// `MIN_NOTE_RATIO`.
+/// The lowest pitch ratio a note plays at: none at 0 or below.
 const MIN_NOTE_RATIO: f64 = 0.0001;
 /// The synth's level against a kit sample's: −3 dB, the peak a kit sample is
 /// normalised to, so a synth note at full velocity peaks where a sample does.
@@ -35,7 +35,14 @@ pub const FILTER_TYPES: [&str; 4] = ["lowpass", "highpass", "bandpass", "notch"]
 pub const NOISE_MODES: [&str; 3] = ["white", "long", "short"];
 /// The clock rate of the console noise, Hz: its range, and what a preset without one gets.
 pub const NOISE_RATE_RANGE: (f64, f64) = (100.0, 32_000.0);
-use ordrumbox_dsp::synth::patch::NOISE_RATE_DEFAULT;
+/// The oscillators' groups, in order.
+pub const OSCILLATORS: [&str; 3] = ["vco1", "vco2", "vco3"];
+/// The octaves an oscillator is tuned by.
+pub const OCTAVE_RANGE: (f64, f64) = (-4.0, 4.0);
+/// The widest a unison spreads its layers, cents each way.
+pub const UNISON_DETUNE_MAX: f64 = 100.0;
+/// The master volume of a preset that gives none.
+pub const MASTER_VOLUME_DEFAULT: f64 = 0.8;
 /// What oscillator 2 restarts its cycle with (`vco2.sync`), by code: nothing, or oscillator 1.
 pub const OSC2_SYNCS: [&str; 2] = ["off", "vco1"];
 /// The pitch envelope's offset, semitones, and its decay, seconds: their ranges.
@@ -55,6 +62,11 @@ pub const VOICE_MODES: [&str; 3] = ["poly", "mono", "legato"];
 pub const GLIDE_MAX: f64 = 2.0;
 /// How much louder a note at full velocity plays at full accent: half again.
 const ACCENT_LEVEL: f64 = 0.5;
+/// A note above this velocity, once the mix is normalised, plays louder by [`VELOCITY_ACCENT`].
+const ACCENT_VELOCITY: f64 = 0.5;
+const VELOCITY_ACCENT: f64 = 1.25;
+/// A mix quieter than this is not normalised: it would be raised without bound.
+const MIN_MIX_GAIN: f64 = 0.001;
 /// The second filter a preset turns on without saying more: a highpass at 100 Hz.
 pub const FILTER2_TYPE_DEFAULT: &str = "highpass";
 pub const FILTER2_FREQ_DEFAULT: f64 = 100.0;
@@ -67,62 +79,93 @@ pub const FILTER2_BALANCE_DEFAULT: f64 = 0.5;
 pub const FILTER_ENV_STAGES: [&str; 4] = ["attack", "decay", "sustain", "release"];
 /// The semitones an oscillator is tuned by, on top of its octave.
 pub const SEMITONE_RANGE: (f64, f64) = (-12.0, 12.0);
-/// The decay of a preset's pitch envelope when it gives none, seconds.
-pub const PITCH_ENV_DECAY_DEFAULT: f64 = 0.05;
 /// What a line of a preset's `matrix` reads, by code.
 pub const MATRIX_SOURCES: [&str; 8] = ["off", "lfo1", "lfo2", "env", "modEnv", "velocity", "key", "random"];
-/// The LFO targets by their name in a preset (two names for the filter envelope amount;
-/// older names: [`legacy_modulation`]).
-const LFO_TARGETS: [(&str, LfoTarget); 43] = [
-    ("NOT", LfoTarget::Off),
-    ("masterVolume", LfoTarget::Volume),
-    ("vco1.gain", LfoTarget::Osc1Gain),
-    ("vco1.detune", LfoTarget::Osc1Detune),
-    ("vco1.octave", LfoTarget::Osc1Octave),
-    ("vco2.gain", LfoTarget::Osc2Gain),
-    ("vco2.detune", LfoTarget::Osc2Detune),
-    ("vco2.octave", LfoTarget::Osc2Octave),
-    ("vco3.gain", LfoTarget::Osc3Gain),
-    ("vco3.detune", LfoTarget::Osc3Detune),
-    ("vco3.octave", LfoTarget::Osc3Octave),
-    ("filter.freq", LfoTarget::FilterFreq),
-    ("filter.filterEnvelopeAmount", LfoTarget::FilterEnvAmount),
-    ("filterEnv.filterEnvelopeAmount", LfoTarget::FilterEnvAmount),
-    ("filter.Q", LfoTarget::FilterQ),
-    ("noise.mix", LfoTarget::NoiseMix),
-    ("subGain", LfoTarget::SubGain),
-    ("filter.drive", LfoTarget::Drive),
-    ("noise.filterFreq", LfoTarget::NoiseFilterFreq),
-    ("noise.filterQ", LfoTarget::NoiseFilterQ),
-    ("fm.amount", LfoTarget::FmAmount),
-    ("fm.algo", LfoTarget::FmAlgorithm),
-    ("envelope.attack", LfoTarget::EnvAttack),
-    ("envelope.decay", LfoTarget::EnvDecay),
-    ("envelope.sustain", LfoTarget::EnvSustain),
-    ("envelope.release", LfoTarget::EnvRelease),
-    ("modEnvelope.attack", LfoTarget::ModEnvAttack),
-    ("modEnvelope.decay", LfoTarget::ModEnvDecay),
-    ("modEnvelope.sustain", LfoTarget::ModEnvSustain),
-    ("modEnvelope.release", LfoTarget::ModEnvRelease),
-    ("vco1.width", LfoTarget::Osc1Width),
-    ("vco2.width", LfoTarget::Osc2Width),
-    ("vco3.width", LfoTarget::Osc3Width),
-    ("noise.rate", LfoTarget::NoiseRate),
-    ("pitchEnv.amount", LfoTarget::PitchEnvAmount),
-    ("pitchEnv.decay", LfoTarget::PitchEnvDecay),
-    ("vco2.ring", LfoTarget::Osc2Ring),
-    ("filter.open", LfoTarget::FilterOpen),
-    ("pitch", LfoTarget::Pitch),
-    ("fm.boost", LfoTarget::FmBoost),
-    ("shape", LfoTarget::Shape),
-    ("filter2.freq", LfoTarget::Filter2Freq),
-    ("filter2.balance", LfoTarget::Filter2Balance),
+/// What an empty line of the matrix reads, and modulates.
+pub const MATRIX_SOURCE_OFF: &str = MATRIX_SOURCES[0];
+pub const MATRIX_TARGET_OFF: &str = MATRIX_TARGETS[0].0;
+
+/// A field of a line of a preset's `matrix`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MatrixField {
+    Source,
+    Target,
+    Amount,
+}
+
+impl MatrixField {
+    /// The key of this field of line `n` (1 to [`MATRIX_SIZE`]) in a preset's `matrix`: `source3`.
+    #[must_use]
+    pub fn key(self, n: usize) -> String {
+        let name = match self {
+            Self::Source => "source",
+            Self::Target => "target",
+            Self::Amount => "amount",
+        };
+        format!("{name}{n}")
+    }
+
+    /// Its path in a preset: `matrix.source3`.
+    #[must_use]
+    pub fn path(self, n: usize) -> String {
+        format!("matrix.{}", self.key(n))
+    }
+}
+
+/// The targets of a line of the matrix by their name in a preset (two names for the
+/// filter envelope amount; older names: [`legacy_modulation`]).
+const MATRIX_TARGETS: [(&str, MatrixTarget); 43] = [
+    ("NOT", MatrixTarget::Off),
+    ("masterVolume", MatrixTarget::Volume),
+    ("vco1.gain", MatrixTarget::Osc1Gain),
+    ("vco1.detune", MatrixTarget::Osc1Detune),
+    ("vco1.octave", MatrixTarget::Osc1Octave),
+    ("vco2.gain", MatrixTarget::Osc2Gain),
+    ("vco2.detune", MatrixTarget::Osc2Detune),
+    ("vco2.octave", MatrixTarget::Osc2Octave),
+    ("vco3.gain", MatrixTarget::Osc3Gain),
+    ("vco3.detune", MatrixTarget::Osc3Detune),
+    ("vco3.octave", MatrixTarget::Osc3Octave),
+    ("filter.freq", MatrixTarget::FilterFreq),
+    ("filter.filterEnvelopeAmount", MatrixTarget::FilterEnvAmount),
+    ("filterEnv.filterEnvelopeAmount", MatrixTarget::FilterEnvAmount),
+    ("filter.Q", MatrixTarget::FilterQ),
+    ("noise.mix", MatrixTarget::NoiseMix),
+    ("subGain", MatrixTarget::SubGain),
+    ("filter.drive", MatrixTarget::Drive),
+    ("noise.filterFreq", MatrixTarget::NoiseFilterFreq),
+    ("noise.filterQ", MatrixTarget::NoiseFilterQ),
+    ("fm.amount", MatrixTarget::FmAmount),
+    ("fm.algo", MatrixTarget::FmAlgorithm),
+    ("envelope.attack", MatrixTarget::EnvAttack),
+    ("envelope.decay", MatrixTarget::EnvDecay),
+    ("envelope.sustain", MatrixTarget::EnvSustain),
+    ("envelope.release", MatrixTarget::EnvRelease),
+    ("modEnvelope.attack", MatrixTarget::ModEnvAttack),
+    ("modEnvelope.decay", MatrixTarget::ModEnvDecay),
+    ("modEnvelope.sustain", MatrixTarget::ModEnvSustain),
+    ("modEnvelope.release", MatrixTarget::ModEnvRelease),
+    ("vco1.width", MatrixTarget::Osc1Width),
+    ("vco2.width", MatrixTarget::Osc2Width),
+    ("vco3.width", MatrixTarget::Osc3Width),
+    ("noise.rate", MatrixTarget::NoiseRate),
+    ("pitchEnv.amount", MatrixTarget::PitchEnvAmount),
+    ("pitchEnv.decay", MatrixTarget::PitchEnvDecay),
+    ("vco2.ring", MatrixTarget::Osc2Ring),
+    ("filter.open", MatrixTarget::FilterOpen),
+    ("pitch", MatrixTarget::Pitch),
+    ("fm.boost", MatrixTarget::FmBoost),
+    ("shape", MatrixTarget::Shape),
+    ("filter2.freq", MatrixTarget::Filter2Freq),
+    ("filter2.balance", MatrixTarget::Filter2Balance),
 ];
 
 /// The targets that are no control of the editor but an effect on several:
 /// open the filter, the pitch of the three oscillators, more FM, the shape.
 pub const EFFECT_TARGETS: [&str; 4] = ["filter.open", "pitch", "fm.boost", "shape"];
-/// `SYNC_NOTE_HZ`: LFO cycles per beat-second for each sync label.
+/// An LFO's `sync` when it runs at its own rate.
+pub const SYNC_OFF: &str = "off";
+/// The cycles an LFO synced to each note value makes in a beat.
 const SYNC_NOTE_HZ: [(&str, f64); 7] = [
     ("1/1", 0.25),
     ("1/2", 0.5),
@@ -270,14 +313,19 @@ pub struct SynthNote {
 }
 
 /// The number `value` holds (a number or a numeric string), `fallback` without one.
-fn finite(value: Option<&Value>, fallback: f64) -> f64 {
+fn number_or(value: Option<&Value>, fallback: f64) -> f64 {
     value.and_then(Value::to_number).unwrap_or(fallback)
+}
+
+/// `x`, or `fallback` when it is not finite (a note's value, never from a file).
+fn finite_or(x: f64, fallback: f64) -> f64 {
+    if x.is_finite() { x } else { fallback }
 }
 
 /// A level of a preset (a gain, a mix, the master volume), inside 0–1 as
 /// its control is: a file's level outside would play louder than full scale.
 fn level(value: Option<&Value>, fallback: f64) -> f64 {
-    clamp(finite(value, fallback), 0.0, 1.0)
+    clamp(number_or(value, fallback), 0.0, 1.0)
 }
 
 /// The choice of `choices` at the place `value` has in `names`; an unknown
@@ -291,29 +339,29 @@ fn choice<T: Copy + Default>(value: Option<&Value>, names: &[&str], choices: &[T
 /// is its `source<n>`, `target<n>` and `amount<n>`; a line missing is empty.
 fn matrix(group: Option<&Value>) -> [MatrixRoute; MATRIX_SIZE] {
     std::array::from_fn(|i| {
-        let key = |name: &str| format!("{name}{}", i + 1);
+        let n = i + 1;
         MatrixRoute {
-            source: choice(get(group, &key("source")), &MATRIX_SOURCES, &MatrixSource::ALL),
-            target: lfo_target(get(group, &key("target"))),
-            amount: clamp(finite(get(group, &key("amount")), 0.0), -1.0, 1.0),
+            source: choice(get(group, &MatrixField::Source.key(n)), &MATRIX_SOURCES, &MatrixSource::ALL),
+            target: matrix_target(get(group, &MatrixField::Target.key(n))),
+            amount: clamp(number_or(get(group, &MatrixField::Amount.key(n)), 0.0), -1.0, 1.0),
         }
     })
 }
 
-fn lfo_target(value: Option<&Value>) -> LfoTarget {
-    value.and_then(Value::as_str).map_or(LfoTarget::Off, lfo_target_named)
+fn matrix_target(value: Option<&Value>) -> MatrixTarget {
+    value.and_then(Value::as_str).map_or(MatrixTarget::Off, matrix_target_named)
 }
 
 /// The LFO target a preset names `name`; off for an unknown one.
 #[must_use]
-pub fn lfo_target_named(name: &str) -> LfoTarget {
-    LFO_TARGETS.iter().find(|(n, _)| *n == name).map_or(LfoTarget::Off, |&(_, target)| target)
+pub fn matrix_target_named(name: &str) -> MatrixTarget {
+    MATRIX_TARGETS.iter().find(|(n, _)| *n == name).map_or(MatrixTarget::Off, |&(_, target)| target)
 }
 
 /// The rate, Hz, of `sync` (a note value) at `bpm`: `None` when off, unknown, or without a tempo.
 pub fn sync_to_hz(sync: Option<&Value>, bpm: f64) -> Option<f64> {
     let sync = sync?.as_str()?;
-    if sync == "off" || bpm.is_nan() || bpm <= 0.0 {
+    if sync == SYNC_OFF || bpm.is_nan() || bpm <= 0.0 {
         return None;
     }
     let base = SYNC_NOTE_HZ.iter().find(|(label, _)| *label == sync)?.1;
@@ -330,25 +378,24 @@ fn or_else<'a>(a: Option<&'a Value>, b: Option<&'a Value>) -> Option<&'a Value> 
     a.filter(|v| !v.is_null()).or(b)
 }
 
-/// The loudness of a note of `velocity` on a preset whose oscillators have
+/// The peak level of a note of `velocity` on a preset whose oscillators have
 /// `gains`: normalised by what the voice mixes, then the master volume,
-/// accented above half, raised by the voice's accent (`voice_accent`, 0–1),
-/// and trimmed to the level of the kit samples.
-fn peak_velocity(preset: &Value, gains: [f64; 3], velocity: f64, voice_accent: f64) -> f64 {
+/// accented above half, raised by the voice's `accent` (0–1), and trimmed
+/// to the level of the kit samples.
+fn peak_level(preset: &Value, gains: [f64; 3], velocity: f64, accent: f64) -> f64 {
     let at = |key: &str| get(Some(preset), key);
     let total_gain = gains[0] + gains[1] + gains[2];
     // The voice mixes oscillators and noise by `noise.mix`: both count, or a
     // sound mostly made of noise would be raised by its quiet oscillators.
-    let noise_mix =
-        if at("bypassNoise").is_some_and(Value::is_true) { 0.0 } else { level(get(at("noise"), "mix"), 0.0) };
+    let noise_mix = if is_value_flagged(preset, "noise") { 0.0 } else { level(get(at("noise"), "mix"), 0.0) };
     let mix_gain = total_gain * (1.0 - noise_mix) + noise_mix;
-    let mix_norm = if mix_gain > 0.001 { 1.0 / mix_gain } else { 1.0 };
-    let note_velo = velocity * mix_norm;
-    let accent = if note_velo > 0.5 { 1.0 + 0.5 * 0.5 } else { 1.0 };
-    let master_volume = level(at("masterVolume"), 0.8);
+    let mix_norm = if mix_gain > MIN_MIX_GAIN { 1.0 / mix_gain } else { 1.0 };
+    let mixed = velocity * mix_norm;
+    let velocity_accent = if mixed > ACCENT_VELOCITY { VELOCITY_ACCENT } else { 1.0 };
+    let master_volume = level(at("masterVolume"), MASTER_VOLUME_DEFAULT);
     // The voice's accent, on top: louder as the velocity rises.
-    let voice_accent = 1.0 + ACCENT_LEVEL * voice_accent * velocity;
-    note_velo * master_volume * accent * voice_accent * SYNTH_TRIM
+    let voice_accent = 1.0 + ACCENT_LEVEL * accent * velocity;
+    mixed * master_volume * velocity_accent * voice_accent * SYNTH_TRIM
 }
 
 /// The frequency of each oscillator at `note_ratio` (1 is C3), its octave
@@ -358,26 +405,26 @@ fn osc_frequencies(vcos: [Option<&Value>; 3], note_ratio: f64) -> [f64; 3] {
         if !vco.is_some_and(|v| v.as_object().is_some()) {
             return 0.0;
         }
-        let octave = clamp(finite(get(vco, "octave"), 0.0), -4.0, 4.0);
-        let semitones = clamp(finite(get(vco, "semitone"), 0.0), SEMITONE_RANGE.0, SEMITONE_RANGE.1);
+        let octave = clamp(number_or(get(vco, "octave"), 0.0), OCTAVE_RANGE.0, OCTAVE_RANGE.1);
+        let semitones = clamp(number_or(get(vco, "semitone"), 0.0), SEMITONE_RANGE.0, SEMITONE_RANGE.1);
         C3_FREQ * note_ratio.max(MIN_NOTE_RATIO) * 2.0_f64.powf(octave + semitones / 12.0)
     })
 }
 
-/// An envelope from `env`'s attack, decay, sustain (`sustain` when absent)
-/// and release.
-pub(crate) fn adsr(env: Option<&Value>, sustain: f64) -> Adsr {
+/// An envelope from `env`'s attack, decay, sustain and release, a stage
+/// absent from it at its value in `fallback`.
+fn adsr(env: Option<&Value>, fallback: Adsr) -> Adsr {
     Adsr {
-        attack: clamp(finite(get(env, "attack"), 0.01), 0.003, ATTACK_MAX),
-        decay: finite(get(env, "decay"), 0.1).min(DECAY_MAX),
-        sustain: finite(get(env, "sustain"), sustain),
-        release: clamp(finite(get(env, "release"), 0.1), 0.008, RELEASE_MAX),
+        attack: clamp(number_or(get(env, "attack"), fallback.attack), 0.003, ATTACK_MAX),
+        decay: number_or(get(env, "decay"), fallback.decay).min(DECAY_MAX),
+        sustain: number_or(get(env, "sustain"), fallback.sustain),
+        release: clamp(number_or(get(env, "release"), fallback.release), 0.008, RELEASE_MAX),
     }
 }
 
 /// The amplitude envelope of a preset's `envelope` group.
 pub(crate) fn amp_adsr(env: Option<&Value>) -> Adsr {
-    adsr(env, 0.7)
+    adsr(env, SynthPatch::default().envelope)
 }
 
 /// What a stage of the filter envelope's ADSR that a preset does not set
@@ -396,10 +443,10 @@ fn filter_adsr(filter_env: Option<&Value>, envelope: Adsr) -> Option<Adsr> {
     }
     let base = filter_adsr_default(envelope);
     Some(Adsr {
-        attack: clamp(finite(get(filter_env, "attack"), base.attack), 0.0, ATTACK_MAX),
-        decay: clamp(finite(get(filter_env, "decay"), base.decay), 0.0, DECAY_MAX),
-        sustain: clamp(finite(get(filter_env, "sustain"), base.sustain), 0.0, 1.0),
-        release: clamp(finite(get(filter_env, "release"), base.release), 0.0, RELEASE_MAX),
+        attack: clamp(number_or(get(filter_env, "attack"), base.attack), 0.0, ATTACK_MAX),
+        decay: clamp(number_or(get(filter_env, "decay"), base.decay), 0.0, DECAY_MAX),
+        sustain: clamp(number_or(get(filter_env, "sustain"), base.sustain), 0.0, 1.0),
+        release: clamp(number_or(get(filter_env, "release"), base.release), 0.0, RELEASE_MAX),
     })
 }
 
@@ -411,30 +458,61 @@ fn filter2(group: Option<&Value>, is_bypassed: bool) -> Option<Filter2> {
     let mode = get(group, "type").and_then(Value::as_str).unwrap_or(FILTER2_TYPE_DEFAULT);
     Some(Filter2 {
         mode: choice(Some(&Value::from(mode)), &FILTER_TYPES, &FilterMode::ALL),
-        freq: finite(get(group, "freq"), FILTER2_FREQ_DEFAULT),
-        q: finite(get(group, "Q"), FILTER2_Q_DEFAULT),
+        freq: number_or(get(group, "freq"), FILTER2_FREQ_DEFAULT),
+        q: number_or(get(group, "Q"), FILTER2_Q_DEFAULT),
         routing: choice(get(group, "routing"), &FILTER2_ROUTINGS, &Filter2Routing::ALL),
-        balance: clamp(finite(get(group, "balance"), FILTER2_BALANCE_DEFAULT), 0.0, 1.0),
+        balance: clamp(number_or(get(group, "balance"), FILTER2_BALANCE_DEFAULT), 0.0, 1.0),
     })
 }
 
-/// The flag that switches each oscillator off.
-pub const OSC_BYPASS_FLAGS: [&str; 3] = ["bypassVco1", "bypassVco2", "bypassVco3"];
+/// The cards a preset switches off, each by its flag: the card's group, the flag.
+pub const BYPASS_FLAGS: [(&str, &str); 13] = [
+    ("vco1", "bypassVco1"),
+    ("vco2", "bypassVco2"),
+    ("vco3", "bypassVco3"),
+    ("noise", "bypassNoise"),
+    ("filter", "bypassFilter"),
+    ("filterEnv", "bypassFilterEnv"),
+    ("envelope", "bypassEnv"),
+    ("lfo", "bypassLfo1"),
+    ("lfo2", "bypassLfo2"),
+    ("fm", "bypassFm"),
+    ("modEnvelope", "bypassModEnv"),
+    ("pitchEnv", "bypassPitchEnv"),
+    ("filter2", "bypassFilter2"),
+];
+
+/// The flag that switches card `group` off, if it has one.
+#[must_use]
+pub fn bypass_flag(group: &str) -> Option<&'static str> {
+    BYPASS_FLAGS.iter().find(|(g, _)| *g == group).map(|(_, flag)| *flag)
+}
+
+/// Whether `preset` switches card `group` off by its flag.
+#[must_use]
+pub fn is_flagged(preset: &Object, group: &str) -> bool {
+    bypass_flag(group).is_some_and(|flag| preset.get(flag).is_some_and(Value::is_true))
+}
+
+/// Whether a preset, read from a file, switches card `group` off by its flag.
+fn is_value_flagged(preset: &Value, group: &str) -> bool {
+    preset.as_object().is_some_and(|preset| is_flagged(preset, group))
+}
 
 /// Which modules of the preset are bypassed.
 fn bypass_flags(preset: &Value) -> SynthBypass {
-    let flag = |key: &str| get(Some(preset), key).is_some_and(Value::is_true);
+    let flag = |group: &str| is_value_flagged(preset, group);
     SynthBypass {
-        noise: flag("bypassNoise"),
-        filter: flag("bypassFilter"),
-        env: flag("bypassEnv"),
-        lfo1: flag("bypassLfo1"),
-        lfo2: flag("bypassLfo2"),
-        fm: flag("bypassFm"),
-        mod_env: flag("bypassModEnv"),
-        filter_env: flag("bypassFilterEnv"),
-        pitch_env: flag("bypassPitchEnv"),
-        osc: OSC_BYPASS_FLAGS.map(flag),
+        noise: flag("noise"),
+        filter: flag("filter"),
+        env: flag("envelope"),
+        lfo1: flag("lfo"),
+        lfo2: flag("lfo2"),
+        fm: flag("fm"),
+        mod_env: flag("modEnvelope"),
+        filter_env: flag("filterEnv"),
+        pitch_env: flag("pitchEnv"),
+        osc: OSCILLATORS.map(flag),
     }
 }
 
@@ -442,8 +520,8 @@ fn bypass_flags(preset: &Value) -> SynthBypass {
 fn synth_lfo(lfo: Option<&Value>, bpm: f64) -> SynthLfo {
     SynthLfo {
         wave: choice(get(lfo, "wave"), &WAVES, &Wave::ALL),
-        freq: sync_to_hz(get(lfo, "sync"), bpm).unwrap_or_else(|| finite(get(lfo, "freq"), 0.0)),
-        delay_seconds: clamp(finite(get(lfo, "delay"), 0.0), 0.0, LFO_DELAY_MAX),
+        freq: sync_to_hz(get(lfo, "sync"), bpm).unwrap_or_else(|| number_or(get(lfo, "freq"), 0.0)),
+        delay_seconds: clamp(number_or(get(lfo, "delay"), 0.0), 0.0, LFO_DELAY_MAX),
         is_retriggered: get(lfo, "retrigger").is_some_and(Value::is_true),
     }
 }
@@ -451,31 +529,32 @@ fn synth_lfo(lfo: Option<&Value>, bpm: f64) -> SynthLfo {
 /// The pitch envelope a `pitchEnv` object of a preset describes, in range.
 fn pitch_env(pitch_env: Option<&Value>) -> PitchEnv {
     PitchEnv {
-        amount: clamp(finite(get(pitch_env, "amount"), 0.0), PITCH_ENV_AMOUNT_RANGE.0, PITCH_ENV_AMOUNT_RANGE.1),
+        amount: clamp(number_or(get(pitch_env, "amount"), 0.0), PITCH_ENV_AMOUNT_RANGE.0, PITCH_ENV_AMOUNT_RANGE.1),
         decay: clamp(
-            finite(get(pitch_env, "decay"), PITCH_ENV_DECAY_DEFAULT),
+            number_or(get(pitch_env, "decay"), PITCH_ENV_DECAY_DEFAULT),
             PITCH_ENV_DECAY_RANGE.0,
             PITCH_ENV_DECAY_RANGE.1,
         ),
     }
 }
 
-/// The `update` message `WorkletSynthVoice` sends for `note` with `preset`.
+/// The patch a note `note` of `preset` plays with: what the preset does not
+/// set, or sets to what cannot be read, at the value of [`SynthPatch::default`].
 pub fn synth_patch(preset: &Value, note: SynthNote) -> SynthPatch {
     let preset = legacy_modulation::upgraded(preset);
     let preset = preset.as_ref();
-    let gs = Some(preset);
-    let at = |key: &str| get(gs, key);
-    let note_ratio = finite(Some(&Value::Number(note.ratio)), 1.0).max(MIN_NOTE_RATIO);
+    let base = SynthPatch::default();
+    let at = |key: &str| get(Some(preset), key);
+    let note_ratio = finite_or(note.ratio, 1.0).max(MIN_NOTE_RATIO);
 
-    let vcos = [at("vco1"), at("vco2"), at("vco3")];
+    let vcos = OSCILLATORS.map(at);
     let bypass = bypass_flags(preset);
     // Switched off, an oscillator counts for nothing in the mix.
     let gains = std::array::from_fn(|n| if bypass.osc[n] { 0.0 } else { level(get(vcos[n], "gain"), 0.0) });
     let voice = at("voice");
     let accent = level(get(voice, "accent"), 0.0);
-    let velocity = clamp(finite(Some(&Value::Number(note.velocity)), 0.0), 0.0, 1.0);
-    let peak = peak_velocity(preset, gains, velocity, accent);
+    let velocity = clamp(finite_or(note.velocity, 0.0), 0.0, 1.0);
+    let peak = peak_level(preset, gains, velocity, accent);
 
     let osc_freq = osc_frequencies(vcos, note_ratio);
 
@@ -487,37 +566,34 @@ pub fn synth_patch(preset: &Value, note: SynthNote) -> SynthPatch {
     let unison = at("unison");
     let envelope = amp_adsr(env);
     let filter_env = or_else(at("filterEnv"), filter);
-    let filter_env_amount = clamp(finite(get(filter_env, "filterEnvelopeAmount"), 0.0), 0.0, 1.0);
+    let filter_env_amount = clamp(number_or(get(filter_env, "filterEnvelopeAmount"), 0.0), 0.0, 1.0);
 
     SynthPatch {
         osc_freq,
         osc_gain: gains,
-        osc_detune: vcos.map(|vco| finite(get(vco, "detune"), 0.0)),
+        osc_detune: vcos.map(|vco| number_or(get(vco, "detune"), 0.0)),
         osc_wave: vcos.map(|vco| choice(get(vco, "wave"), &WAVES, &Wave::ALL)),
-        osc_width: vcos.map(|vco| level(get(vco, "width"), 0.5)),
+        osc_width: std::array::from_fn(|n| level(get(vcos[n], "width"), base.osc_width[n])),
         ring: level(get(vcos[1], "ring"), 0.0),
         is_osc2_synced: get(vcos[1], "sync").and_then(Value::as_str) == Some(OSC2_SYNCS[1]),
         noise_mix: level(get(noise, "mix"), 0.0),
         noise_mode: choice(get(noise, "mode"), &NOISE_MODES, &NoiseMode::ALL),
-        noise_rate: clamp(finite(get(noise, "rate"), NOISE_RATE_DEFAULT), NOISE_RATE_RANGE.0, NOISE_RATE_RANGE.1),
+        noise_rate: clamp(number_or(get(noise, "rate"), base.noise_rate), NOISE_RATE_RANGE.0, NOISE_RATE_RANGE.1),
         noise_filter_type: choice(get(noise, "filterType"), &FILTER_TYPES, &FilterMode::ALL),
-        noise_filter_freq: finite(get(noise, "filterFreq"), 1000.0),
-        noise_filter_q: finite(get(noise, "filterQ"), 0.7),
+        noise_filter_freq: number_or(get(noise, "filterFreq"), base.noise_filter_freq),
+        noise_filter_q: number_or(get(noise, "filterQ"), base.noise_filter_q),
         filter_type: choice(get(filter, "type"), &FILTER_TYPES, &FilterMode::ALL),
-        filter_freq: finite(get(filter, "freq"), 1000.0),
-        filter_q: finite(get(filter, "Q"), 0.7),
-        filter_slope: finite(get(filter, "slope"), 12.0),
-        drive: finite(get(filter, "drive"), 0.0),
-        pitch_env: if bypass.pitch_env {
-            PitchEnv { amount: 0.0, ..pitch_env(at("pitchEnv")) }
-        } else {
-            pitch_env(at("pitchEnv"))
-        },
+        filter_freq: number_or(get(filter, "freq"), base.filter_freq),
+        filter_q: number_or(get(filter, "Q"), base.filter_q),
+        filter_slope: number_or(get(filter, "slope"), base.filter_slope),
+        drive: number_or(get(filter, "drive"), 0.0),
+        // Bypassed, it keeps its amount: the voice skips it (`SynthBypass::pitch_env`).
+        pitch_env: pitch_env(at("pitchEnv")),
         sub_gain: level(at("subGain"), 0.0),
         envelope,
         volume: 1.0,
-        pan: finite(Some(&Value::Number(note.pan)), 0.0),
-        velocity: peak,
+        pan: finite_or(note.pan, 0.0),
+        peak,
         lfo1: synth_lfo(at("lfo"), note.bpm),
         lfo2: synth_lfo(at("lfo2"), note.bpm),
         // The accent opens it further, the more the louder the note.
@@ -526,17 +602,17 @@ pub fn synth_patch(preset: &Value, note: SynthNote) -> SynthPatch {
             adsr: filter_adsr(at("filterEnv"), envelope),
             is_inverted: get(at("filterEnv"), "invert").is_some_and(Value::is_true),
         },
-        filter2: filter2(at("filter2"), at("bypassFilter2").is_some_and(Value::is_true)),
+        filter2: filter2(at("filter2"), is_value_flagged(preset, "filter2")),
         voice_mode: choice(get(voice, "mode"), &VOICE_MODES, &VoiceMode::ALL),
-        glide_seconds: clamp(finite(get(voice, "glide"), 0.0), 0.0, GLIDE_MAX),
-        fm_amount: clamp(finite(get(fm, "amount"), 0.0), 0.0, 1.0),
-        fm_algorithm: clamp(finite(get(fm, "algo"), 0.0).round(), 0.0, 4.0),
-        mod_envelope: adsr(mod_env, 0.0),
+        glide_seconds: clamp(number_or(get(voice, "glide"), 0.0), 0.0, GLIDE_MAX),
+        fm_amount: clamp(number_or(get(fm, "amount"), 0.0), 0.0, 1.0),
+        fm_algorithm: clamp(number_or(get(fm, "algo"), 0.0).round(), 0.0, FM_ALGORITHM_MAX),
+        mod_envelope: adsr(mod_env, base.mod_envelope),
         unison_count: unison_count(get(unison, "count")),
-        unison_detune: clamp(finite(get(unison, "detune"), 0.0), 0.0, 100.0),
-        unison_spread: clamp(finite(get(unison, "spread"), 0.0), 0.0, 1.0),
+        unison_detune: clamp(number_or(get(unison, "detune"), 0.0), 0.0, UNISON_DETUNE_MAX),
+        unison_spread: clamp(number_or(get(unison, "spread"), 0.0), 0.0, 1.0),
         matrix: matrix(at("matrix")),
-        note_velocity: velocity,
+        velocity,
         // Two octaves each way fill the source: ratio 1 is C3.
         note_key: clamp(note_ratio.log2() / 2.0, -1.0, 1.0),
         bypass,
@@ -545,7 +621,7 @@ pub fn synth_patch(preset: &Value, note: SynthNote) -> SynthPatch {
 
 /// The layers of a unison from a preset's `count`: a whole number from 1 to [`MAX_UNISON`].
 fn unison_count(value: Option<&Value>) -> usize {
-    let count = clamp(finite(value, 1.0).round(), 1.0, MAX_UNISON as f64);
+    let count = clamp(number_or(value, 1.0).round(), 1.0, MAX_UNISON as f64);
     // In range and whole: the conversion loses nothing.
     count as usize
 }
@@ -559,6 +635,7 @@ pub fn note_seconds(bpm: f64, steps_per_beat: i32) -> f64 {
 mod tests {
     use super::*;
     use ordrumbox_core::json;
+    use ordrumbox_dsp::synth::patch::NOISE_RATE_DEFAULT;
 
     #[test]
     fn a_level_outside_its_control_is_brought_inside() {
@@ -571,7 +648,7 @@ mod tests {
         );
         assert_eq!((patch.osc_gain, patch.noise_mix, patch.sub_gain), ([1.0, 0.0, 0.0], 1.0, 0.0));
         // All noise at full mix: the note's velocity at a master volume of 1, trimmed.
-        assert!((patch.velocity - 0.4 * SYNTH_TRIM).abs() < 1e-12, "{}", patch.velocity);
+        assert!((patch.peak - 0.4 * SYNTH_TRIM).abs() < 1e-12, "{}", patch.peak);
     }
 
     #[test]
@@ -583,7 +660,7 @@ mod tests {
         assert_eq!(patch.osc_freq, [C3_FREQ, 0.0, 0.0]);
         assert_eq!(patch.osc_wave, [Wave::Square, Wave::Sine, Wave::Sine]);
         // 0.8 / 0.5 = 1.6, accented (×1.25), master volume 0.8, trimmed.
-        assert!((patch.velocity - 1.6 * 0.8 * 1.25 * SYNTH_TRIM).abs() < 1e-12);
+        assert!((patch.peak - 1.6 * 0.8 * 1.25 * SYNTH_TRIM).abs() < 1e-12);
         assert_eq!(patch.envelope, Adsr { attack: 0.01, decay: 0.1, sustain: 0.7, release: 0.1 });
     }
 
@@ -615,11 +692,11 @@ mod tests {
         let plain = synth_patch(&json::parse(r#"{"vco2":{"sync":"nope"}}"#).unwrap(), note);
         assert_eq!(plain.pitch_env, PitchEnv { amount: 0.0, decay: PITCH_ENV_DECAY_DEFAULT });
         assert_eq!((plain.ring, plain.is_osc2_synced), (0.0, false));
-        // Bypassed: no swing nor punch, the decay kept for when it is switched back on.
+        // Bypassed, it is kept for when it is switched back on: the voice skips it.
         let preset = r#"{"pitchEnv":{"amount":12,"decay":0.2},"bypassPitchEnv":true}"#;
         let bypassed = synth_patch(&json::parse(preset).unwrap(), note);
-        assert_eq!(bypassed.pitch_env, PitchEnv { amount: 0.0, decay: 0.2 });
-        assert!(bypassed.bypass.pitch_env, "nor the matrix's routes to its amount");
+        assert_eq!(bypassed.pitch_env, PitchEnv { amount: 12.0, decay: 0.2 });
+        assert!(bypassed.bypass.pitch_env);
     }
 
     #[test]
@@ -643,7 +720,7 @@ mod tests {
     fn the_level_counts_the_noise_in_the_mix() {
         let velocity = |preset: &str| {
             synth_patch(&json::parse(preset).unwrap(), SynthNote { ratio: 1.0, velocity: 0.8, pan: 0.0, bpm: 120.0 })
-                .velocity
+                .peak
         };
         // Oscillators at 0.4 for 20% of the mix, noise for 80%: 0.88 in all.
         let noisy = velocity(r#"{"masterVolume":1,"vco1":{"gain":0.4},"noise":{"mix":0.8}}"#);
@@ -663,7 +740,7 @@ mod tests {
         assert_eq!((patch.lfo1.wave, patch.lfo1.freq), (Wave::Random, 3.0));
         // An older LFO target is a line of the matrix; one without depth plays nothing.
         let mut routes = [MatrixRoute::default(); MATRIX_SIZE];
-        routes[0] = MatrixRoute { source: MatrixSource::Lfo1, target: LfoTarget::FilterQ, amount: 0.3 };
+        routes[0] = MatrixRoute { source: MatrixSource::Lfo1, target: MatrixTarget::FilterQ, amount: 0.3 };
         assert_eq!(patch.matrix, routes);
         assert_eq!(note_seconds(120.0, 4), 0.125);
     }
@@ -706,7 +783,7 @@ mod tests {
         assert_eq!(at(0.0, 1.0).filter_env_amount, 0.2);
         assert!((at(1.0, 1.0).filter_env_amount - 1.0).abs() < 1e-12);
         assert!((at(1.0, 0.5).filter_env_amount - 0.6).abs() < 1e-12);
-        assert!((at(1.0, 1.0).velocity / at(0.0, 1.0).velocity - 1.5).abs() < 1e-12);
+        assert!((at(1.0, 1.0).peak / at(0.0, 1.0).peak - 1.5).abs() < 1e-12);
     }
 
     #[test]
@@ -714,8 +791,22 @@ mod tests {
         let preset = json::parse(r#"{"voice":{"accent":1}}"#).unwrap();
         let at = |velocity: f64| synth_patch(&preset, SynthNote { ratio: 1.0, velocity, pan: 0.0, bpm: 120.0 });
         let (over, full) = (at(1.5), at(1.0));
-        assert_eq!((over.velocity, over.note_velocity), (full.velocity, full.note_velocity));
-        assert_eq!(at(-0.5).velocity, at(0.0).velocity);
+        assert_eq!((over.peak, over.velocity), (full.peak, full.velocity));
+        assert_eq!(at(-0.5).peak, at(0.0).peak);
+        // A note's value that is not a number plays as its fallback, not as NaN.
+        let odd = synth_patch(&preset, SynthNote { ratio: f64::NAN, velocity: f64::NAN, pan: f64::NAN, bpm: 120.0 });
+        assert_eq!((odd.note_key, odd.velocity, odd.pan), (0.0, 0.0, 0.0));
+    }
+
+    #[test]
+    fn a_missing_value_plays_as_the_default_patch() {
+        let note = SynthNote { ratio: 1.0, velocity: 0.5, pan: 0.0, bpm: 120.0 };
+        let patch = synth_patch(&json::parse(r#"{"vco1":{}}"#).unwrap(), note);
+        let base = SynthPatch::default();
+        assert_eq!((patch.filter_freq, patch.filter_q, patch.filter_slope), (base.filter_freq, base.filter_q, 12.0));
+        assert_eq!((patch.noise_filter_freq, patch.noise_filter_q), (base.noise_filter_freq, base.noise_filter_q));
+        assert_eq!((patch.osc_width, patch.envelope), (base.osc_width, base.envelope));
+        assert_eq!((patch.mod_envelope, patch.pitch_env.decay), (base.mod_envelope, PITCH_ENV_DECAY_DEFAULT));
     }
 
     #[test]
@@ -725,12 +816,12 @@ mod tests {
         let note = SynthNote { ratio: 4.0, velocity: 0.5, pan: 0.0, bpm: 120.0 };
         let patch = synth_patch(&json::parse(preset).unwrap(), note);
         let mut routes = [MatrixRoute::default(); MATRIX_SIZE];
-        routes[1] = MatrixRoute { source: MatrixSource::Lfo2, target: LfoTarget::FilterFreq, amount: 0.5 };
+        routes[1] = MatrixRoute { source: MatrixSource::Lfo2, target: MatrixTarget::FilterFreq, amount: 0.5 };
         // A name that is none leaves a line empty, and an amount stays in range.
         routes[2].amount = 1.0;
         routes[3].amount = -0.25;
         assert_eq!(patch.matrix, routes);
         // Two octaves up is the end of the key source.
-        assert_eq!((patch.note_key, patch.note_velocity), (1.0, 0.5));
+        assert_eq!((patch.note_key, patch.velocity), (1.0, 0.5));
     }
 }

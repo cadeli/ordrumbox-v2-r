@@ -5,25 +5,8 @@
 
 use ordrumbox_core::json::{Object, Value};
 
-use super::{LFOS, NOISE_MODES, OSC_BYPASS_FLAGS, WAVES, number, set, text};
-use crate::synth_preset::FILTER2_ROUTINGS;
-
-/// The cards' bypass flags (`CARD_BYPASS_FLAGS`).
-pub const BYPASS_FLAGS: [(&str, &str); 13] = [
-    ("vco1", OSC_BYPASS_FLAGS[0]),
-    ("vco2", OSC_BYPASS_FLAGS[1]),
-    ("vco3", OSC_BYPASS_FLAGS[2]),
-    ("noise", "bypassNoise"),
-    ("filter", "bypassFilter"),
-    ("filterEnv", "bypassFilterEnv"),
-    ("envelope", "bypassEnv"),
-    ("lfo", "bypassLfo1"),
-    ("lfo2", "bypassLfo2"),
-    ("fm", "bypassFm"),
-    ("modEnvelope", "bypassModEnv"),
-    ("pitchEnv", "bypassPitchEnv"),
-    ("filter2", "bypassFilter2"),
-];
+use super::{LFOS, NOISE_MODES, OSCILLATORS, WAVES, bypass_flag, is_flagged, number, set, text};
+use crate::synth_preset::{FILTER2_ROUTINGS, SYNC_OFF};
 
 /// Which cards show bypassed: a card whose bypass flag is set, an
 /// oscillator at gain 0 that modulates nothing either, an LFO at 0 Hz, the
@@ -32,17 +15,13 @@ pub fn bypassed(draft: &Object, group: &str) -> bool {
     if group == "filter2" && draft.get(group).is_none() {
         return true;
     }
-    let is_flagged = BYPASS_FLAGS
-        .iter()
-        .find(|(g, _)| *g == group)
-        .is_some_and(|(_, flag)| draft.get(flag).is_some_and(Value::is_true));
     let is_silent = |n| number(draft, &format!("{group}.gain")) == Some(0.0) && !is_fm_modulator(draft, n);
-    is_flagged || vco_index(group).is_some_and(is_silent) || is_still_lfo(draft, group)
+    is_flagged(draft, group) || vco_index(group).is_some_and(is_silent) || is_still_lfo(draft, group)
 }
 
 /// Whether `group` is an LFO that does not move: at 0 Hz, synced to nothing.
 fn is_still_lfo(draft: &Object, group: &str) -> bool {
-    let is_synced = text(draft, &format!("{group}.sync")).is_some_and(|sync| sync != "off");
+    let is_synced = text(draft, &format!("{group}.sync")).is_some_and(|sync| sync != SYNC_OFF);
     LFOS.iter().any(|lfo| lfo.group == group)
         && !is_synced
         && number(draft, &format!("{group}.freq")).is_none_or(|freq| freq <= 0.0)
@@ -53,20 +32,17 @@ pub(super) const LFO_ON_HZ: f64 = 1.0;
 
 /// Whether a card has a bypass state (a power button).
 pub fn has_power(group: &str) -> bool {
-    BYPASS_FLAGS.iter().any(|(g, _)| *g == group)
+    bypass_flag(group).is_some()
 }
 
 /// A card turned on or off by its power button: a flagged card sets its
-/// flag (the envelope, turned on, is reset); an oscillator turned on that
+/// flag; an oscillator turned on that
 /// would still be silent and modulate nothing gets its gain back, an LFO
 /// at 0 Hz a rate.
 pub fn toggle_card(draft: &mut Object, group: &str) {
     let off = !bypassed(draft, group);
-    let Some((_, flag)) = BYPASS_FLAGS.iter().find(|(g, _)| *g == group) else { return };
-    draft.insert(*flag, Value::Bool(off));
-    if group == "envelope" && !off {
-        draft.insert("_resetEnv", Value::Bool(true));
-    }
+    let Some(flag) = bypass_flag(group) else { return };
+    draft.insert(flag, Value::Bool(off));
     if group == "filter2" && draft.get(group).is_none() {
         draft.insert(group, super::extras::filter2_defaults());
     }
@@ -90,13 +66,12 @@ pub(super) const IMPLICIT_GAIN: f64 = 0.5;
 
 /// The index of oscillator `group` (`vco1` to `vco3`), 0 to 2.
 pub(super) fn vco_index(group: &str) -> Option<usize> {
-    ["vco1", "vco2", "vco3"].iter().position(|g| *g == group)
+    OSCILLATORS.iter().position(|g| *g == group)
 }
 
 /// Whether oscillator `n` (0 to 2) modulates another through FM in `draft`.
 fn is_fm_modulator(draft: &Object, n: usize) -> bool {
-    let is_fm_on =
-        !draft.get("bypassFm").is_some_and(Value::is_true) && number(draft, "fm.amount").unwrap_or(0.0) > 0.0;
+    let is_fm_on = !is_flagged(draft, "fm") && number(draft, "fm.amount").unwrap_or(0.0) > 0.0;
     // A whole algorithm, 0 to 4: the cast saturates.
     let algorithm = number(draft, "fm.algo").unwrap_or(0.0).round().max(0.0) as usize;
     is_fm_on && ordrumbox_dsp::synth::fm_modulators(algorithm)[n]

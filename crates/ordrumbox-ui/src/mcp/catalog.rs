@@ -391,7 +391,7 @@ fn synth_properties() -> Value {
         let values = values.map(|value| synth_model::choice_value(path, value)).collect();
         (path, object([("enum", Value::Array(values))]))
     });
-    let flags = synth_model::BYPASS_FLAGS.iter().map(|(_, flag)| *flag).chain(synth_model::SWITCHES);
+    let flags = ordrumbox_engine::synth_preset::BYPASS_FLAGS.iter().map(|(_, flag)| *flag).chain(synth_model::SWITCHES);
     let flags = flags.map(|flag| (flag, object([("type", Value::from("boolean"))])));
     object(knobs.chain(lists).chain(flags))
 }

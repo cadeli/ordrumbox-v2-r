@@ -11,19 +11,13 @@
     reason = "a test: a failed expectation fails the test"
 )]
 
+mod shipped;
+use shipped::styles;
+
 use ordrumbox_core::drum_taxonomy::instrument_family;
-use ordrumbox_core::json;
 use ordrumbox_core::{Macros, Pattern, Rng, Scales, Style, Styles, Track};
 use ordrumbox_logic::compose::{drum_line, track_settings};
 use ordrumbox_logic::generate::{AutoGenerator, Options, generate_pattern};
-
-fn styles() -> Styles {
-    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/data/styles.json");
-    let text = std::fs::read_to_string(path).expect("assets/data/styles.json");
-    let (styles, issues) = Styles::from_json(&json::parse(&text).expect("styles.json parses"));
-    assert_eq!(issues, [], "styles.json reads without an issue");
-    styles
-}
 
 fn style<'s>(styles: &'s Styles, name: &str) -> &'s Style {
     styles.get(name).unwrap_or_else(|| panic!("no style {name}"))

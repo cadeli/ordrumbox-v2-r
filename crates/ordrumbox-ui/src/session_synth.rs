@@ -24,13 +24,11 @@ use crate::panel::Id;
 use crate::panel::{Item, Kind, Rect, Skin, dim};
 use crate::picker::{Export, Purpose};
 use crate::store;
+use crate::synth_bar::SynthButton;
 use crate::synth_view::{self, Built, SynthLayout};
 use ordrumbox_engine::SynthPresets;
 use ordrumbox_engine::synth_preset::tags::{self, Facet, inherit_tags};
 use std::path::{Path, PathBuf};
-
-/// The button that puts the track editor's track on the preset shown.
-const USE_BUTTON: &str = "use";
 
 /// The preset being edited.
 #[derive(Debug, Clone)]
@@ -122,7 +120,7 @@ impl Session {
                         format!("{name} {}: \"{key}\" shown, USE ON {name} to play it", plays.unwrap_or_default());
                 }
             }
-            None => self.message = "No synth presets loaded.".into(),
+            None => self.message = NO_SYNTHS.into(),
         }
     }
 
@@ -151,7 +149,8 @@ impl Session {
                 let label = format!("USE ON {name}");
                 let w = text_width(&label, scale) + 12 * scale;
                 let rect = Rect::new(x, line.y, w, line.h);
-                let button = Item::new(Some(Id::SynthButton(USE_BUTTON)), rect, Kind::Button { label, on: false });
+                let button =
+                    Item::new(Some(Id::SynthButton(SynthButton::Use)), rect, Kind::Button { label, on: false });
                 items.push(button.skinned(Skin::Metal));
                 x += w + 8 * scale;
                 format!("{name} {plays}")
@@ -347,7 +346,7 @@ impl Session {
         }
         let Some(edit) = &self.synth_editor.edit else {
             let s = scale;
-            canvas.text(16 * s, frame::body_top(scale), "No synth presets loaded.", s, crate::panel::dim());
+            canvas.text(16 * s, frame::body_top(scale), NO_SYNTHS, s, crate::panel::dim());
             return;
         };
         let Some((built, layout)) = self.synth_built((canvas.width(), canvas.height(), scale)) else { return };
@@ -415,7 +414,7 @@ impl Session {
             Id::SynthField(fi) => {
                 let Some(path) = self.synth_field(fi) else { return };
                 let Some(edit) = &self.synth_editor.edit else { return };
-                let value = if path == "vco2.sync" {
+                let value = if path == model::OSC2_SYNC {
                     Some(model::osc2_sync_value(!model::is_osc2_synced(&edit.draft)))
                 } else if model::SWITCHES.contains(&path.as_str()) {
                     // Off while the preset does not set it.
@@ -444,9 +443,9 @@ impl Session {
     }
 
     /// The preset bar's buttons.
-    pub(super) fn synth_button(&mut self, button: &str) {
+    pub(super) fn synth_button(&mut self, button: SynthButton) {
         match button {
-            "delete" => {
+            SynthButton::Delete => {
                 let Some(key) = self.synth_editor.edit.as_ref().map(|e| e.key.clone()) else { return };
                 let keys = self.synth_keys();
                 if keys.len() <= 1 {
@@ -456,13 +455,13 @@ impl Session {
                 // An undo step: done at once, as every edit of the library.
                 self.undoable(|s| s.remove_synth(&key));
             }
-            "new" => {
+            SynthButton::New => {
                 let name = model::free_preset_name(model::NEW_PRESET, &self.synths.presets.keys());
                 let desc = format!("New synth preset \"{name}\"");
                 self.put_synth(&name, Some(Value::Object(model::defaults())), desc, None);
                 self.load_synth(&name);
             }
-            "duplicate" => {
+            SynthButton::Duplicate => {
                 let Some(copy_of) = self.synth_editor.edit.as_ref().map(|e| format!("{}_copy", e.key)) else { return };
                 let key = model::free_preset_name(&copy_of, &self.synths.presets.keys());
                 let Some(edit) = &mut self.synth_editor.edit else { return };
@@ -471,23 +470,22 @@ impl Session {
                 let preset = edit.original.clone();
                 self.put_synth(&key, Some(preset), format!("Duplicate synth preset as \"{key}\""), None);
             }
-            "revert" => {
+            SynthButton::Revert => {
                 let Some(edit) = &mut self.synth_editor.edit else { return };
                 edit.draft = edit.original.as_object().cloned().unwrap_or_default();
                 model::hydrate(&mut edit.draft);
                 let (key, original) = (edit.key.clone(), edit.original.clone());
                 self.put_synth(&key, Some(original), format!("Revert synth preset \"{key}\""), None);
             }
-            USE_BUTTON => {
+            SynthButton::Use => {
                 let Some(key) = self.synth_editor.edit.as_ref().map(|e| e.key.clone()) else { return };
                 let Some(t) = self.editor_track() else { return };
                 self.assign_synth(t, &key);
                 self.message = format!("{} plays \"{key}\"", self.track_name(t));
             }
-            "tags" => self.synth_tags_entry(),
-            "export" => self.open_export(Export::Synths),
-            "import" => self.open_picker(Purpose::ImportSynth),
-            _ => {}
+            SynthButton::Tags => self.synth_tags_entry(),
+            SynthButton::Export => self.open_export(Export::Synths),
+            SynthButton::Import => self.open_picker(Purpose::ImportSynth),
         }
     }
 
@@ -498,7 +496,7 @@ impl Session {
             return;
         }
         self.message = match store::save_synths(path, &self.synths.presets) {
-            Ok(()) => format!("Synth sounds exported to {}", path.display()),
+            Ok(()) => format!("Synth presets exported to {}", path.display()),
             Err(e) => format!("Export failed: {}: {e}", path.display()),
         };
     }
@@ -526,9 +524,9 @@ impl Session {
             file.issues().into_iter().filter(|i| file.get(&i.at).is_none_or(|p| p.as_object().is_some())).collect();
         let desc = format!("Import {} synth preset(s)", presets.len());
         let mut message = if self.put_synths(&presets, desc, None) {
-            format!("Imported {} synth sound(s)", presets.len())
+            format!("Imported {} synth preset(s)", presets.len())
         } else {
-            "No synth sound changed: the presets are the same".to_owned()
+            "No synth preset changed: the presets are the same".to_owned()
         };
         if left_out > 0 {
             message += &format!("; {left_out} entr(ies) not a preset, left out");
@@ -622,7 +620,7 @@ mod tests {
         s.wheel(SIZE, x, y, 2, false, false);
         assert_eq!(model::number(s.synths.presets.get("b").unwrap().as_object().unwrap(), "vco1.gain"), Some(0.52));
         // Revert: as it was.
-        s.synth_button("revert");
+        s.synth_button(SynthButton::Revert);
         assert_eq!(s.synths.presets.get("b").unwrap().to_json(), r#"{"vco1":{"gain":0.5}}"#);
         assert_eq!(model::number(&s.synth_editor.edit.as_ref().unwrap().draft, "vco2.gain"), Some(0.0));
     }
@@ -740,7 +738,7 @@ mod tests {
             })
         };
         assert_eq!(text(&s).as_deref(), Some("KICK plays a sample"));
-        let button = item(&s, |i| i.id == Some(Id::SynthButton(USE_BUTTON)));
+        let button = item(&s, |i| i.id == Some(Id::SynthButton(SynthButton::Use)));
         let (x, y) = center(button.rect);
         click(&mut s, x, y);
         let track = s.track(0).unwrap();
@@ -748,7 +746,7 @@ mod tests {
         assert_eq!(s.message, "KICK plays \"a\"");
         assert_eq!(text(&s).as_deref(), Some("KICK plays this preset"));
         let layout = s.panel_layout(SIZE.0, SIZE.1, Scale::ONE);
-        assert!(!layout.items.iter().any(|i| i.id == Some(Id::SynthButton(USE_BUTTON))));
+        assert!(!layout.items.iter().any(|i| i.id == Some(Id::SynthButton(SynthButton::Use))));
         // Another preset picked: the track still plays its own.
         s.synth_select(Id::SynthPreset, "b");
         assert_eq!(text(&s).as_deref(), Some("KICK plays synth \"a\""));
@@ -761,12 +759,12 @@ mod tests {
     fn preset_bar() {
         let mut s = session();
         s.toggle_synth();
-        s.synth_button("new");
+        s.synth_button(SynthButton::New);
         assert_eq!(s.synth_editor.edit.as_ref().unwrap().key, "new_preset");
-        s.synth_button("duplicate");
+        s.synth_button(SynthButton::Duplicate);
         assert_eq!(s.synth_keys(), ["a", "b", "new_preset", "new_preset_copy"]);
         // Deleted at once, as an undo step: no confirmation.
-        s.synth_button("delete");
+        s.synth_button(SynthButton::Delete);
         assert!(!s.overlay_open());
         assert_eq!(s.synth_keys(), ["a", "b", "new_preset"]);
         assert_eq!(s.synth_editor.edit.as_ref().unwrap().key, "new_preset");
@@ -774,7 +772,7 @@ mod tests {
         assert_eq!(s.synth_keys(), ["a", "b", "new_preset", "new_preset_copy"]);
         // A second copy beside the first, never over it.
         s.load_synth("new_preset");
-        s.synth_button("duplicate");
+        s.synth_button(SynthButton::Duplicate);
         assert_eq!(s.synth_keys(), ["a", "b", "new_preset", "new_preset_copy", "new_preset_copy_1"]);
         // The power button of the envelope.
         let groups = model::groups(&s.synth_editor.edit.as_ref().unwrap().draft);

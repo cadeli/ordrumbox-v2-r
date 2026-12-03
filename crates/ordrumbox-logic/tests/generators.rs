@@ -11,6 +11,9 @@
     reason = "a test: a failed expectation fails the test"
 )]
 
+mod shipped;
+use shipped::{scales, styles};
+
 use ordrumbox_core::drum_taxonomy::{InstrumentFamily, instrument_family};
 use ordrumbox_core::json::{self, Object, Value};
 use ordrumbox_core::{Library, Note, Pattern, Rng, Scales, Styles, Track};
@@ -36,24 +39,6 @@ fn items<'a>(value: &'a Value, key: &str) -> &'a [Value] {
 
 fn f(value: &Value, key: &str) -> f64 {
     value.get(key).and_then(Value::as_f64).unwrap_or_else(|| panic!("no number {key} in {value}"))
-}
-
-fn data(file: &str) -> Value {
-    let path = format!("{}/../../assets/data/{file}", env!("CARGO_MANIFEST_DIR"));
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{path}: {e}"));
-    json::parse(&text).unwrap_or_else(|e| panic!("{path}: {e}"))
-}
-
-fn scales() -> Scales {
-    let (scales, issues) = Scales::from_json(&data("scales.json"));
-    assert!(issues.is_empty(), "{issues:#?}");
-    scales
-}
-
-fn styles() -> Styles {
-    let (styles, issues) = Styles::from_json(&data("styles.json"));
-    assert_eq!(issues, [], "styles.json");
-    styles
 }
 
 /// A pattern of the cases, loaded as a library loads it, with no id.

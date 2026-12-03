@@ -2,16 +2,18 @@
 //! each takes and their labels.
 
 use ordrumbox_core::json::Value;
+use ordrumbox_dsp::synth::FM_ALGORITHM_COUNT;
 
-use super::{FILTER_TYPES, MATRIX_SIZE, MATRIX_SOURCES, NOISE_MODES, OSC2_SYNCS, WAVES, lfo_targets};
-use crate::synth_preset::{FILTER2_ROUTINGS, VOICE_MODES};
+use super::{FILTER_TYPES, MATRIX_SIZE, MATRIX_SOURCES, NOISE_MODES, OSC2_SYNCS, WAVES, matrix_targets};
+use crate::synth_preset::{FILTER2_ROUTINGS, SYNC_OFF, VOICE_MODES};
 
 /// The labels of the noise's modes, in the order of [`NOISE_MODES`].
 pub const NOISE_MODE_LABELS: [&str; 3] = ["Wht", "Long", "Shrt"];
 /// Filter slopes, dB per octave, and their labels.
 pub const FILTER_SLOPES: [(&str, &str); 2] = [("12", "12dB"), ("24", "24dB")];
+/// LFO syncs, and their labels.
 pub const LFO_SYNCS: [(&str, &str); 8] = [
-    ("off", "free"),
+    (SYNC_OFF, "free"),
     ("1/1", "1/1"),
     ("1/2", "1/2"),
     ("1/4", "1/4"),
@@ -26,6 +28,26 @@ pub const VOICE_MODE_LABELS: [&str; 3] = ["Poly", "Mono", "Leg"];
 
 /// The labels of the second filter's routings, in the order of [`FILTER2_ROUTINGS`].
 pub const FILTER2_ROUTING_LABELS: [&str; 2] = ["Ser", "Par"];
+
+/// The FM algorithms, by number: which oscillators modulate which, short
+/// on a spin, then in full.
+pub const FM_ALGORITHM_LABELS: [(&str, &str); FM_ALGORITHM_COUNT] =
+    [("2→1", "2 → 1"), ("3→1", "3 → 1"), ("3→2", "3 → 2 → 1"), ("2+3", "2 + 3 → 1"), ("2↔1", "2 ↔ 1")];
+
+/// The labels of the values of list control `path` ([`choices`]), in their
+/// order, where they are not the values themselves.
+#[must_use]
+pub fn choice_labels(path: &str) -> Option<Vec<&'static str>> {
+    let labels = |list: &[(&'static str, &'static str)]| list.iter().map(|(_, label)| *label).collect();
+    Some(match path {
+        "voice.mode" => VOICE_MODE_LABELS.to_vec(),
+        "filter2.routing" => FILTER2_ROUTING_LABELS.to_vec(),
+        "noise.mode" => NOISE_MODE_LABELS.to_vec(),
+        "filter.slope" => labels(&FILTER_SLOPES),
+        "lfo.sync" | "lfo2.sync" => labels(&LFO_SYNCS),
+        _ => return None,
+    })
+}
 
 /// The controls set from a list (`filter.slope` holds numbers).
 pub const CHOICE_PATHS: [&str; 15 + 2 * MATRIX_SIZE] = [
@@ -88,7 +110,7 @@ pub fn choices(path: &str) -> Option<Vec<&'static str>> {
         "vco2.sync" => OSC2_SYNCS.to_vec(),
         "lfo.sync" | "lfo2.sync" => values(&LFO_SYNCS),
         _ if is_matrix_line(path, "source") => MATRIX_SOURCES.to_vec(),
-        _ if is_matrix_line(path, "target") => lfo_targets(),
+        _ if is_matrix_line(path, "target") => matrix_targets(),
         _ => return None,
     })
 }
@@ -117,5 +139,14 @@ mod tests {
         let written = &CHOICE_PATHS[CHOICE_PATHS.len() - 2 * MATRIX_SIZE..];
         assert!(written.iter().copied().eq(lines.collect::<Vec<_>>().iter().map(String::as_str)));
         assert!(CHOICE_PATHS.iter().all(|path| choices(path).is_some()), "every path has its list");
+    }
+
+    #[test]
+    fn labels_go_with_their_values() {
+        for path in CHOICE_PATHS {
+            if let (Some(values), Some(labels)) = (choices(path), choice_labels(path)) {
+                assert_eq!(values.len(), labels.len(), "{path}");
+            }
+        }
     }
 }

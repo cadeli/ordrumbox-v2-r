@@ -283,7 +283,7 @@ fn line_moves(track: &Track, style: &Style, macros: Macros, element: &SectionEle
 /// those of an `autoGen` pattern, whose line moves on this loop get a new one.
 /// Whether any did.
 pub fn run_loop(g: &mut AutoGenerator<'_>, pattern: &mut Pattern, index: u64) -> bool {
-    let all = pattern.extra.get("autoGen").is_some_and(Value::is_true);
+    let all = is_all_auto(pattern);
     let style = g.style(&style_name_of(pattern).unwrap_or_default());
     let element = g.structure().element(index);
     let macros = Macros::of(pattern);
@@ -299,7 +299,15 @@ pub fn run_loop(g: &mut AutoGenerator<'_>, pattern: &mut Pattern, index: u64) ->
     changed
 }
 
+/// The key of a pattern whose tracks all regenerate as it plays.
+const AUTO_GEN: &str = "autoGen";
+
+/// Whether all the tracks of `pattern` regenerate as it plays ([`AUTO_GEN`]).
+fn is_all_auto(pattern: &Pattern) -> bool {
+    pattern.extra.get(AUTO_GEN).is_some_and(Value::is_true)
+}
+
 /// Whether a pattern's tracks regenerate as it plays.
 pub fn plays_auto(pattern: &Pattern) -> bool {
-    pattern.extra.get("autoGen").is_some_and(Value::is_true) || pattern.tracks.iter().any(|t| t.auto_mode)
+    is_all_auto(pattern) || pattern.tracks.iter().any(|t| t.auto_mode)
 }

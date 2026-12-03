@@ -22,6 +22,7 @@ use crate::slope::{self, FilterMode};
 use crate::svf::{Svf, tap, tap_weights};
 
 mod cross_mod;
+mod drive;
 mod envelope;
 mod filter;
 mod filter2;
@@ -35,6 +36,7 @@ mod unison;
 
 pub use cross_mod::ring;
 use cross_mod::{Moved, cycle_starts, restart};
+pub use drive::saturate;
 use envelope::{Envelope, FilterEnvelope, Segment};
 use filter::{coefficients, cutoff_coefficient};
 use filter2::Filter2Stage;
@@ -44,12 +46,14 @@ use modulation::{
     DETUNE_SLOTS, ENV_SLOTS, GAIN_SLOTS, Late, LateMods, MOD_ENV_SLOTS, Matrix, Mods, Slot, SourceValues, WIDTH_SLOTS,
     is_moved, is_targeted, modulated, modulated_adsr,
 };
-pub use oscillator::{FM_DEVIATION, fm_modulators};
-use oscillator::{
-    LFSR_SEED, NOISE_SEED, WIDTH_MAX, WIDTH_MIN, WaveTables, fm_frequencies, lfsr_sample, lfsr_step, noise_sample,
-    noise_seed, oscillator, phase_step, sin_lookup, sine_table, xorshift32,
+pub use oscillator::{
+    FM_ALGORITHM_COUNT, FM_ALGORITHM_MAX, FM_DEVIATION, WIDTH_MAX, WIDTH_MIN, fm_frequencies, fm_modulators,
 };
-use patch::{Adsr, Filter2Routing, LfoTarget, MatrixSource, NoiseMode, SynthLfo, SynthPatch};
+use oscillator::{
+    LFSR_SEED, NOISE_SEED, WaveTables, lfsr_sample, lfsr_step, noise_sample, noise_seed, oscillator, phase_step,
+    sin_lookup, sine_table, xorshift32,
+};
+use patch::{Adsr, Filter2Routing, MatrixSource, MatrixTarget, NoiseMode, SynthLfo, SynthPatch};
 pub use pitch_env::MAX_PITCH_ENV_SEMITONES;
 use pitch_env::{PitchFall, fall_per_sample};
 pub use retrigger::Retrigger;
@@ -163,9 +167,9 @@ impl<'a> Block<'a> {
             k: 1.0 / q,
             widths: p.osc_width.map(|width| within(width, WIDTH_MIN, WIDTH_MAX)),
             has_pitch_env: !p.bypass.pitch_env
-                && (p.pitch_env.amount != 0.0 || is_targeted(p, LfoTarget::PitchEnvAmount)),
+                && (p.pitch_env.amount != 0.0 || is_targeted(p, MatrixTarget::PitchEnvAmount)),
             pitch_fall: fall_per_sample(p.pitch_env.decay, sample_rate),
-            has_ring: !p.bypass.osc[0] && (p.ring > 0.0 || is_targeted(p, LfoTarget::Osc2Ring)),
+            has_ring: !p.bypass.osc[0] && (p.ring > 0.0 || is_targeted(p, MatrixTarget::Osc2Ring)),
             is_synced: p.is_osc2_synced,
             noise_mode: p.noise_mode,
             noise_step: within(p.noise_rate / sample_rate, 0.0, 1.0),
@@ -298,7 +302,7 @@ impl SynthVoice {
             note_start: start_time,
             rng: noise_seed(serial),
             sources: SourceValues {
-                velocity: within(patch.note_velocity, 0.0, 1.0),
+                velocity: within(patch.velocity, 0.0, 1.0),
                 key: within(patch.note_key, -1.0, 1.0),
                 random: noise_sample(xorshift32(noise_seed(serial))),
                 ..SourceValues::default()
@@ -433,12 +437,8 @@ impl SynthVoice {
 
         let drive = within(modulated(mods, p.drive, Slot::Drive), 0.0, 1.0);
         if drive > SILENT {
-            let saturate = |x: f64| {
-                let driven = x * (1.0 + drive * 3.5);
-                driven / (1.0 + driven.abs() * 0.6)
-            };
-            dry[0] = saturate(dry[0]);
-            dry[1] = if b.is_stereo { saturate(dry[1]) } else { dry[0] };
+            dry[0] = saturate(dry[0], drive);
+            dry[1] = if b.is_stereo { saturate(dry[1], drive) } else { dry[0] };
         }
 
         let is_swept = (filter_env_amount > SILENT && self.is_filter_env_running(p)) || filter_open.abs() > SILENT;
@@ -451,7 +451,7 @@ impl SynthVoice {
         if self.is_released(time) {
             self.env.release(t);
         }
-        let peak = p.velocity;
+        let peak = p.peak;
         let level = self.env.step(t, env, peak, |norm| peak * norm * norm);
         if peak > 0.0 {
             self.sources.envelope = level / peak;
@@ -603,7 +603,7 @@ fn filter_channel(first: &mut Svf, second: &mut Svf, b: &Block, g: f64, k: f64, 
 mod tests {
     use std::f64::consts::TAU;
 
-    use super::patch::{LfoTarget, MATRIX_SIZE, MatrixRoute, SynthBypass};
+    use super::patch::{MATRIX_SIZE, MatrixRoute, MatrixTarget, SynthBypass};
     use super::*;
 
     fn render(voice: &mut SynthVoice, frames: usize) -> Vec<f32> {
@@ -683,13 +683,16 @@ mod tests {
 
     #[test]
     fn a_bypassed_pitch_envelope_ignores_the_matrix() {
-        let route = MatrixRoute { source: MatrixSource::Velocity, target: LfoTarget::PitchEnvAmount, amount: 1.0 };
+        let route = MatrixRoute { source: MatrixSource::Velocity, target: MatrixTarget::PitchEnvAmount, amount: 1.0 };
         let pitch_env = super::patch::PitchEnv { amount: 0.0, decay: 0.05 };
-        let patch = SynthPatch { note_velocity: 1.0, pitch_env, ..routed(route) };
+        let patch = SynthPatch { velocity: 1.0, pitch_env, ..routed(route) };
         let plain = held(SynthPatch { matrix: [MatrixRoute::default(); MATRIX_SIZE], ..patch }, 4_800);
         assert_ne!(held(patch, 4_800), plain, "the route sweeps the pitch");
         let bypass = SynthBypass { pitch_env: true, ..SynthBypass::default() };
         assert_eq!(held(SynthPatch { bypass, ..patch }, 4_800), plain);
+        // Nor its own amount: the patch keeps it for when it is switched back on.
+        let own = super::patch::PitchEnv { amount: 12.0, ..pitch_env };
+        assert_eq!(held(SynthPatch { bypass, pitch_env: own, ..patch }, 4_800), plain);
     }
 
     /// Oscillator 2 alone, a sawtooth 17 semitones above oscillator 1 (100 Hz).
@@ -833,16 +836,18 @@ mod tests {
     #[test]
     fn an_empty_matrix_changes_nothing() {
         let plain = SynthPatch { osc_gain: [1.0, 0.0, 0.0], ..SynthPatch::default() };
-        let silent_routes = routed(MatrixRoute { source: MatrixSource::Lfo1, target: LfoTarget::Volume, amount: 0.0 });
+        let silent_routes =
+            routed(MatrixRoute { source: MatrixSource::Lfo1, target: MatrixTarget::Volume, amount: 0.0 });
         assert_eq!(held(plain, 2_000), held(silent_routes, 2_000));
     }
 
     #[test]
     fn velocity_through_the_matrix_sets_the_volume() {
         let route = |velocity| {
-            let patch = routed(MatrixRoute { source: MatrixSource::Velocity, target: LfoTarget::Volume, amount: -1.0 });
+            let patch =
+                routed(MatrixRoute { source: MatrixSource::Velocity, target: MatrixTarget::Volume, amount: -1.0 });
             // The volume of 1 falls to 1 - velocity.
-            peak(&held(SynthPatch { note_velocity: velocity, ..patch }, 2_000))
+            peak(&held(SynthPatch { velocity, ..patch }, 2_000))
         };
         assert!(route(0.0) > 0.4, "no velocity leaves the volume");
         assert!(route(0.9) < route(0.0) * 0.2, "a high velocity takes it down");
@@ -851,7 +856,7 @@ mod tests {
     #[test]
     fn a_negative_amount_inverts_the_source() {
         let at = |amount| {
-            let patch = routed(MatrixRoute { source: MatrixSource::Key, target: LfoTarget::Osc1Detune, amount });
+            let patch = routed(MatrixRoute { source: MatrixSource::Key, target: MatrixTarget::Osc1Detune, amount });
             let mut voice = SynthVoice::default();
             voice.start(&SynthPatch { note_key: 1.0, ..patch }, 0, 0.0, 1);
             render(&mut voice, 4_800)
@@ -862,7 +867,8 @@ mod tests {
 
     #[test]
     fn the_modulation_envelope_is_read_without_a_target() {
-        let patch = routed(MatrixRoute { source: MatrixSource::ModEnvelope, target: LfoTarget::Volume, amount: -1.0 });
+        let patch =
+            routed(MatrixRoute { source: MatrixSource::ModEnvelope, target: MatrixTarget::Volume, amount: -1.0 });
         let patch = SynthPatch { mod_envelope: Adsr { attack: 0.0, decay: 0.0, sustain: 1.0, release: 0.1 }, ..patch };
         // The envelope sits at 1 and the volume goes to 0, once the first sample has set it.
         let out = held(patch, 2_000);
@@ -890,7 +896,7 @@ mod tests {
     #[test]
     fn an_lfo_sweeps_the_pulse_width_and_the_noise_clock() {
         let lfo = SynthLfo::free(Wave::Square, 2.0);
-        let route = MatrixRoute { source: MatrixSource::Lfo1, target: LfoTarget::Osc1Width, amount: 1.0 };
+        let route = MatrixRoute { source: MatrixSource::Lfo1, target: MatrixTarget::Osc1Width, amount: 1.0 };
         let held = |patch: SynthPatch| {
             let mut voice = SynthVoice::default();
             voice.start(&patch, 0, 0.0, 1);
@@ -1004,7 +1010,7 @@ mod tests {
 
     #[test]
     fn a_delayed_lfo_fades_in_and_a_retriggered_one_starts_with_the_note() {
-        let route = MatrixRoute { source: MatrixSource::Lfo1, target: LfoTarget::Volume, amount: -1.0 };
+        let route = MatrixRoute { source: MatrixSource::Lfo1, target: MatrixTarget::Volume, amount: -1.0 };
         let base = routed(route);
         let delayed = SynthLfo { delay_seconds: 0.5, ..SynthLfo::free(Wave::Square, 4.0) };
         let out = held(SynthPatch { lfo1: delayed, ..base }, 48_000);

@@ -2,13 +2,15 @@
 //! the second filter with it (after it, or mixed with it in parallel), as
 //! the LFOs move them now.
 
-use ordrumbox_core::json::{Object, Value};
+use ordrumbox_core::json::Object;
 use ordrumbox_core::num::gain_to_db;
+use ordrumbox_dsp::SynthPatch;
 use ordrumbox_dsp::synth::balance_gains;
 
-use super::{lfo_mod_on, number, playing_lfos, routes_of, slope, text};
+use super::{is_flagged, lfo_mod_on, lfo_scale, number, playing_lfos, routes_of, slope, text};
 use crate::synth_preset::{
-    FILTER2_BALANCE_DEFAULT, FILTER2_FREQ_DEFAULT, FILTER2_Q_DEFAULT, FILTER2_ROUTINGS, FILTER2_TYPE_DEFAULT,
+    FILTER_TYPES, FILTER2_BALANCE_DEFAULT, FILTER2_FREQ_DEFAULT, FILTER2_Q_DEFAULT, FILTER2_ROUTINGS,
+    FILTER2_TYPE_DEFAULT,
 };
 
 /// The lowest and highest gain the curve shows, dB.
@@ -110,7 +112,7 @@ enum Second {
 /// The second filter of `draft` with the LFOs at `time`; `None` when it is off.
 fn second_filter(draft: &Object, (time, bpm): (f64, f64)) -> Option<Second> {
     draft.get("filter2")?.as_object()?;
-    if draft.get("bypassFilter2").is_some_and(Value::is_true) {
+    if is_flagged(draft, "filter2") {
         return None;
     }
     let range = (ordrumbox_dsp::MIN_FILTER_FREQ, ordrumbox_dsp::MAX_FILTER_FREQ);
@@ -139,7 +141,7 @@ pub fn filters_response(
     (time, bpm): (f64, f64),
     points: usize,
 ) -> Vec<f64> {
-    let is_bypassed = draft.get("bypassFilter").is_some_and(Value::is_true);
+    let is_bypassed = is_flagged(draft, "filter");
     let first = Stage::new(kind, fc, q, slope_db);
     let second = second_filter(draft, (time, bpm));
     (0..=points)
@@ -157,36 +159,38 @@ pub fn filters_response(
 }
 
 /// The filter curve's type, centre, Q with the LFOs at `time` and slope, and
-/// the band an LFO on the frequency sweeps.
+/// the band the LFOs on the frequency sweep, around the cutoff they move; a
+/// value the draft lacks plays as the voice plays it.
 pub fn filter_now(draft: &Object, time: f64, bpm: f64) -> (String, f64, f64, f64, Option<(f64, f64)>) {
-    let kind = text(draft, "filter.type").unwrap_or("lowpass").to_owned();
-    let slope_db = number(draft, "filter.slope").unwrap_or(12.0);
-    let fc = number(draft, "filter.freq")
-        .unwrap_or(400.0)
-        .clamp(ordrumbox_dsp::MIN_FILTER_FREQ, ordrumbox_dsp::MAX_FILTER_FREQ);
-    let q = number(draft, "filter.Q").unwrap_or(1.0).clamp(ordrumbox_dsp::SYNTH_MIN_Q, ordrumbox_dsp::SYNTH_MAX_Q);
-    let fc = (fc + lfo_mod_on(draft, "filter.freq", time, bpm))
-        .clamp(ordrumbox_dsp::MIN_FILTER_FREQ, ordrumbox_dsp::MAX_FILTER_FREQ);
-    let q =
-        (q + lfo_mod_on(draft, "filter.Q", time, bpm)).clamp(ordrumbox_dsp::SYNTH_MIN_Q, ordrumbox_dsp::SYNTH_MAX_Q);
-    let depth = playing_lfos(draft)
-        .flat_map(|(_, source)| routes_of(draft, source))
-        .filter(|(target, _)| *target == "filter.freq")
-        .map(|(_, amount)| amount.abs())
-        .fold(0.0f64, f64::max);
-    let band = (depth > 0.0).then(|| {
-        (
-            (fc - depth * 1000.0).max(ordrumbox_dsp::MIN_FILTER_FREQ),
-            (fc + depth * 1000.0).min(ordrumbox_dsp::MAX_FILTER_FREQ),
-        )
-    });
+    let base = SynthPatch::default();
+    let freq_range = |f: f64| f.clamp(ordrumbox_dsp::MIN_FILTER_FREQ, ordrumbox_dsp::MAX_FILTER_FREQ);
+    let q_range = |q: f64| q.clamp(ordrumbox_dsp::SYNTH_MIN_Q, ordrumbox_dsp::SYNTH_MAX_Q);
+    let kind = text(draft, "filter.type").unwrap_or(FILTER_TYPES[0]).to_owned();
+    let slope_db = number(draft, "filter.slope").unwrap_or(base.filter_slope);
+    let cutoff = freq_range(number(draft, "filter.freq").unwrap_or(base.filter_freq));
+    let q = q_range(number(draft, "filter.Q").unwrap_or(base.filter_q));
+    let fc = freq_range(cutoff + lfo_mod_on(draft, "filter.freq", time, bpm));
+    let q = q_range(q + lfo_mod_on(draft, "filter.Q", time, bpm));
+    let swing = sweep(draft, "filter.freq");
+    let band = (swing > 0.0).then(|| (freq_range(cutoff - swing), freq_range(cutoff + swing)));
     (kind, fc, q, slope_db, band)
+}
+
+/// How far the playing LFOs can move `path` either way, in its units: the
+/// routes of one LFO add up, and the LFOs may peak together.
+fn sweep(draft: &Object, path: &str) -> f64 {
+    let depth: f64 = playing_lfos(draft)
+        .map(|(_, source)| routes_of(draft, source).filter(|(target, _)| *target == path).map(|(_, a)| a).sum::<f64>())
+        .map(f64::abs)
+        .sum();
+    depth * lfo_scale(path)
 }
 
 #[cfg(test)]
 mod tests {
     use super::super::{defaults, set};
     use super::*;
+    use ordrumbox_core::json::Value;
 
     /// The point of frequency `f`: 200 points span 3 decades from 20 Hz.
     fn at(f: f64) -> usize {
@@ -210,6 +214,26 @@ mod tests {
         assert!((band[at(1000.0)] - gain_to_db(4.0)).abs() < 0.5, "a bandpass peaks at its Q: {}", band[at(1000.0)]);
         let notch = response(&d, "notch", 1.0, 12.0);
         assert!(notch[0] > -1.0 && notch[200] > -1.0 && notch[at(1000.0)] < -20.0, "a notch, not a lowpass");
+    }
+
+    #[test]
+    fn the_lfo_band_is_what_the_lfos_sweep_around_the_cutoff() {
+        let mut d = defaults();
+        set(&mut d, "filter.freq", Value::from(4000.0));
+        set(&mut d, "lfo.freq", Value::from(1.0));
+        for (n, amount) in [(1, 0.5), (2, 0.5)] {
+            set(&mut d, &format!("matrix.source{n}"), Value::from("lfo1"));
+            set(&mut d, &format!("matrix.target{n}"), Value::from("filter.freq"));
+            set(&mut d, &format!("matrix.amount{n}"), Value::from(amount));
+        }
+        let swing = lfo_scale("filter.freq");
+        let band = |time: f64| filter_now(&d, time, 120.0).4;
+        // Two routes at half: a full swing either way, wherever the LFO stands.
+        assert_eq!(band(0.0), Some((4000.0 - swing, 4000.0 + swing)));
+        // The LFO's sine peaks half a cycle in.
+        assert_eq!(band(0.5), band(0.0), "the band stays put as the LFO moves");
+        let (_, fc, ..) = filter_now(&d, 0.5, 120.0);
+        assert!((fc - (4000.0 + swing)).abs() < 1e-6, "at its crest, the cutoff at the band's edge: {fc}");
     }
 
     #[test]

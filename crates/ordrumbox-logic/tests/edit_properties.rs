@@ -11,9 +11,12 @@
     reason = "a test: a failed expectation fails the test"
 )]
 
+mod shipped;
+use shipped::styles;
+
 use std::collections::BTreeSet;
 
-use ordrumbox_core::json::{self, Value};
+use ordrumbox_core::json::Value;
 use ordrumbox_core::style::{COMPLEXITY, ENERGY, VARIATION};
 use ordrumbox_core::{Library, Note, Pattern, Rng, Scales, SongClip, Styles, Track, expand_hits};
 use ordrumbox_logic::Editor;
@@ -32,10 +35,6 @@ const APART_MS: f64 = 1000.0;
 
 fn library() -> Library {
     Library::parse(include_str!("../../ordrumbox-core/tests/fixtures/song.json")).expect("song.json parses").0
-}
-
-fn styles() -> Styles {
-    Styles::from_json(&json::parse(include_str!("../../../assets/data/styles.json")).expect("styles.json parses")).0
 }
 
 /// Every command the sequences run that can change the library.

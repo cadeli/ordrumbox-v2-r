@@ -5,11 +5,12 @@
 
 use ordrumbox_core::json::{Object, Value};
 
-use super::{Meta, TIME_MIN, meta, number, set, time};
+use super::{Meta, meta, number, set, switch_on, time};
 use crate::synth_preset::{
     self, ATTACK_MAX, DECAY_MAX, FILTER_ENV_STAGES, FILTER2_BALANCE_DEFAULT, FILTER2_FREQ_DEFAULT, FILTER2_Q_DEFAULT,
     FILTER2_TYPE_DEFAULT, GLIDE_MAX, LFO_DELAY_MAX, NOISE_RATE_RANGE, RELEASE_MAX,
 };
+use ordrumbox_dsp::synth::{WIDTH_MAX, WIDTH_MIN};
 
 /// Fields added since the first presets, shown last in their card and written
 /// only once set (absent, the engine's default applies): kept out of
@@ -52,9 +53,9 @@ pub(super) const EXTRA_FIELDS: [(&str, &str); 28] = [
 /// of the console noise, the filter envelope's stages, the second filter's
 /// cutoff, resonance and balance, the LFOs' fade-in, the glide and the accent.
 pub const EXTRA_METAS: [Meta; 16] = [
-    Meta { default: 0.5, label: Some("Width"), ..meta("vco1.width", 0.02, 0.98, 0.01, "") },
-    Meta { default: 0.5, label: Some("Width"), ..meta("vco2.width", 0.02, 0.98, 0.01, "") },
-    Meta { default: 0.5, label: Some("Width"), ..meta("vco3.width", 0.02, 0.98, 0.01, "") },
+    Meta { default: 0.5, label: Some("Width"), ..meta("vco1.width", WIDTH_MIN, WIDTH_MAX, 0.01, "") },
+    Meta { default: 0.5, label: Some("Width"), ..meta("vco2.width", WIDTH_MIN, WIDTH_MAX, 0.01, "") },
+    Meta { default: 0.5, label: Some("Width"), ..meta("vco3.width", WIDTH_MIN, WIDTH_MAX, 0.01, "") },
     Meta { label: Some("Ring"), ..meta("vco2.ring", 0.0, 1.0, 0.01, "") },
     Meta {
         log: true,
@@ -81,9 +82,6 @@ pub const EXTRA_METAS: [Meta; 16] = [
     Meta { label: Some("Glide"), ..meta("voice.glide", 0.0, GLIDE_MAX, 0.001, "s") },
     Meta { label: Some("Accent"), ..meta("voice.accent", 0.0, 1.0, 0.01, "") },
 ];
-
-// The filter envelope's stages start at the shortest time a knob sets, as the envelopes' do.
-const _: () = assert!(EXTRA_METAS[5].min == TIME_MIN);
 
 /// The controls of [`EXTRA_FIELDS`] that are switches, off while absent.
 pub const SWITCHES: [&str; 3] = ["filterEnv.invert", "lfo.retrigger", "lfo2.retrigger"];
@@ -155,15 +153,18 @@ pub(super) fn implicit_enable_extra(draft: &mut Object, group: &str, key: &str) 
             set(draft, "filterEnv.filterEnvelopeAmount", Value::from(IMPLICIT_FILTER_ENV_AMOUNT));
             changed.push("filterEnv.filterEnvelopeAmount".into());
         }
-        draft.insert("bypassFilterEnv", Value::Bool(false));
+        switch_on(draft, group);
         return Some(changed);
     }
     if group == "filter2" {
-        if draft.get("filter2").is_none() {
-            draft.insert("filter2", filter2_defaults());
-            changed.extend(["type", "freq", "Q"].map(|k| format!("filter2.{k}")));
+        if draft.get(group).is_none() {
+            let defaults = filter2_defaults();
+            if let Value::Object(fields) = &defaults {
+                changed.extend(fields.iter().map(|(key, _)| format!("{group}.{key}")));
+            }
+            draft.insert(group, defaults);
         }
-        draft.insert("bypassFilter2", Value::Bool(false));
+        switch_on(draft, group);
         return Some(changed);
     }
     None
@@ -173,6 +174,12 @@ pub(super) fn implicit_enable_extra(draft: &mut Object, group: &str, key: &str) 
 mod tests {
     use super::super::{defaults, fields, get, hydrate, implicit_enable};
     use super::*;
+
+    #[test]
+    fn the_filter_envelope_starts_at_the_shortest_time_a_knob_sets() {
+        let attack = EXTRA_METAS.iter().find(|m| m.path == "filterEnv.attack").map(|m| m.min);
+        assert_eq!(attack, Some(super::super::TIME_MIN), "as the envelopes' do");
+    }
 
     #[test]
     fn a_filter_stage_touched_writes_the_four_at_the_values_shown() {

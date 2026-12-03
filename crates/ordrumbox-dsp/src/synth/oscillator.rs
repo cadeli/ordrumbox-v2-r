@@ -57,6 +57,11 @@ const FM_ROUTINGS: [[[f64; 3]; 2]; 5] = [
     [[0.0, 1.0, 0.0], [1.0, 0.0, 0.0]],
 ];
 
+/// The FM algorithms: they run from 0 to [`FM_ALGORITHM_MAX`].
+pub const FM_ALGORITHM_COUNT: usize = FM_ROUTINGS.len();
+// A handful of routings: the conversion is exact.
+pub const FM_ALGORITHM_MAX: f64 = (FM_ALGORITHM_COUNT - 1) as f64;
+
 /// Which oscillators modulate another under FM `algorithm` (0 to 4).
 #[must_use]
 pub fn fm_modulators(algorithm: usize) -> [bool; 3] {
@@ -75,7 +80,8 @@ pub(super) fn noise_seed(serial: u64) -> u32 {
 /// Frequencies of oscillators 1 and 2 under FM of `amount`, routed by
 /// `algorithm` (0 to 4, already rounded) from the raw `oscillators`.
 #[inline]
-pub(super) fn fm_frequencies(amount: f64, algorithm: f64, (f1, f2): (f64, f64), [o1, o2, o3]: [f64; 3]) -> (f64, f64) {
+#[must_use]
+pub fn fm_frequencies(amount: f64, algorithm: f64, (f1, f2): (f64, f64), [o1, o2, o3]: [f64; 3]) -> (f64, f64) {
     // `as` saturates and maps NaN to 0: the first routing.
     let [to_1, to_2] = FM_ROUTINGS[(algorithm as usize).min(FM_ROUTINGS.len() - 1)];
     let (d1, d2) = (f1 * amount * FM_DEVIATION, f2 * amount * FM_DEVIATION);
@@ -171,8 +177,8 @@ pub(super) fn sawtooth(phase: f64, dt: f64) -> f64 {
 
 /// Narrowest and widest pulse, share of a cycle: the edges stay apart, so
 /// the band-limiting corrections of the two never overlap.
-pub(super) const WIDTH_MIN: f64 = 0.02;
-pub(super) const WIDTH_MAX: f64 = 0.98;
+pub const WIDTH_MIN: f64 = 0.02;
+pub const WIDTH_MAX: f64 = 0.98;
 
 /// The band-limited pulse at `phase`, high for the first `width` of the cycle
 /// (0.5: the square), moving by `dt` a sample. A width other than a half

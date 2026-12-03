@@ -250,9 +250,9 @@ impl Layout {
         let left = margin;
         let (name_x, volume_x, grid_left) = grid_columns(left, box_size, scale);
         let total_beats = pattern.beat_count();
-        let page_beats = window.shown(page_beats(width, scale), total_beats);
+        let shown_beats = window.shown(page_beats(width, scale), total_beats);
         let start_beat = window.first().clamp(0, total_beats - 1);
-        let beats = (total_beats - start_beat).clamp(1, page_beats);
+        let beats = (total_beats - start_beat).clamp(1, shown_beats);
         let shown = usize::try_from(rows_h.max(0) / row.max(1)).unwrap_or(0).min(tracks);
         let under_rows = top + shown as i32 * row + fixed;
         let lane_top = match set_height {

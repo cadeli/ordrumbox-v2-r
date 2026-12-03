@@ -222,7 +222,7 @@ impl Session {
             }
             None => model::defaults(),
         };
-        let settings = synth_settings(args, false)?;
+        let settings = synth_settings(args, Settings::Optional)?;
         Ok(self.mcp_write_synth(key, draft, &settings))
     }
 
@@ -453,12 +453,21 @@ impl Session {
 /// What a tool that plays answers without a sound device.
 pub(super) const NO_AUDIO: &str = "no audio device: orDrumbox plays nothing";
 
-/// Argument `settings` (`required`, else it may be absent): synth preset
-/// settings by path, checked against the synth editor's controls.
-pub(super) fn synth_settings(args: &Value, required: bool) -> Result<Vec<(String, Value)>, String> {
+/// Whether a tool's `settings` must be given, with at least one setting.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Settings {
+    /// Absent or empty: no setting.
+    Optional,
+    Required,
+}
+
+/// Argument `settings`: synth preset settings by path, checked against the
+/// synth editor's controls.
+pub(super) fn synth_settings(args: &Value, settings: Settings) -> Result<Vec<(String, Value)>, String> {
+    let is_required = settings == Settings::Required;
     let fields = match args.get("settings") {
-        None | Some(Value::Null) if !required => return Ok(Vec::new()),
-        Some(Value::Object(fields)) if !(required && fields.is_empty()) => fields,
+        None | Some(Value::Null) if !is_required => return Ok(Vec::new()),
+        Some(Value::Object(fields)) if !(is_required && fields.is_empty()) => fields,
         Some(Value::Object(_)) => return Err("settings is empty".into()),
         _ => return Err("settings: not an object".into()),
     };
@@ -480,7 +489,9 @@ pub(super) fn synth_settings(args: &Value, required: bool) -> Result<Vec<(String
                 return Err(format!("{at}: {value} is not one of {}", Value::Array(allowed.collect())));
             }
             value.clone()
-        } else if model::BYPASS_FLAGS.iter().any(|(_, flag)| *flag == path) || model::SWITCHES.contains(&path) {
+        } else if ordrumbox_engine::synth_preset::BYPASS_FLAGS.iter().any(|(_, flag)| *flag == path)
+            || model::SWITCHES.contains(&path)
+        {
             Value::Bool(value.as_bool().ok_or_else(|| format!("{at}: not true or false ({value})"))?)
         } else if let Some(facet) = Facet::ALL.into_iter().find(|facet| facet.key() == path) {
             let tag = value.as_str().ok_or_else(|| format!("{at}: not a text ({value})"))?;

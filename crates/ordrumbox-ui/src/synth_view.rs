@@ -24,10 +24,8 @@
 
 use crate::scale::Scale;
 use ordrumbox_core::json::{Object, Value};
-use ordrumbox_engine::synth_model::{
-    self as model, FILTER_SLOPES, FILTER2_ROUTING_LABELS, LFO_SYNCS, VOICE_MODE_LABELS,
-};
-use ordrumbox_engine::synth_preset::{FILTER_TYPES, FILTER2_ROUTINGS, NOISE_MODES, VOICE_MODES};
+use ordrumbox_engine::synth_model as model;
+use ordrumbox_engine::synth_preset::FILTER_TYPES;
 
 use crate::control::{Spec, Style};
 use crate::editors::FILTER_ICONS;
@@ -99,52 +97,20 @@ fn list_choice(draft: &Object, path: &str, options: Vec<(String, String)>) -> (V
 
 fn field_kind(path: &str, value: Option<&Value>) -> Field {
     let key = path.rsplit('.').next().unwrap_or(path);
-    let group = path.split('.').next().unwrap_or(path);
-    let is_lfo = matches!(group, "lfo" | "lfo2");
     if key == "wave" {
         return Field::Wave;
     }
     if model::SWITCHES.contains(&path) {
         return Field::Switch;
     }
-    if path == "voice.mode" {
-        let modes = VOICE_MODES.iter().zip(VOICE_MODE_LABELS);
-        return Field::List(modes.map(|(v, l)| ((*v).to_owned(), l.to_owned())).collect());
-    }
-    if path == "filter2.routing" {
-        let routings = FILTER2_ROUTINGS.iter().zip(FILTER2_ROUTING_LABELS);
-        return Field::List(routings.map(|(v, l)| ((*v).to_owned(), l.to_owned())).collect());
-    }
-    if matches!(path, "filter.type" | "noise.filterType" | "filter2.type") {
-        return Field::List(
-            FILTER_TYPES.iter().zip(FILTER_ICONS).map(|(v, l)| ((*v).to_owned(), l.to_owned())).collect(),
-        );
-    }
-    if path == "fm.algo" {
-        return Field::List(
-            FM_ALGORITHMS.iter().enumerate().map(|(i, (l, _))| (i.to_string(), (*l).to_owned())).collect(),
-        );
-    }
-    if path == "unison.count" {
-        // Whole layers, 1 to the most a preset holds: saturating is meant.
-        let most = model::find_meta(path).map_or(1.0, |meta| meta.max).round() as i32;
-        return Field::List((1..=most).map(|n| (n.to_string(), n.to_string())).collect());
-    }
-    if path == "filter.slope" {
-        return Field::List(FILTER_SLOPES.iter().map(|(v, l)| ((*v).to_owned(), (*l).to_owned())).collect());
-    }
-    if path == "noise.mode" {
-        let labels = model::NOISE_MODE_LABELS;
-        return Field::List(NOISE_MODES.iter().zip(labels).map(|(v, l)| ((*v).to_owned(), l.to_owned())).collect());
-    }
-    if path == "vco2.sync" {
+    if path == model::OSC2_SYNC {
         return Field::Led;
+    }
+    if let Some(options) = list_options(path) {
+        return Field::List(options);
     }
     if model::extra_default(path).is_some() {
         return Field::Knob;
-    }
-    if is_lfo && key == "sync" {
-        return Field::List(LFO_SYNCS.iter().map(|(v, l)| ((*v).to_owned(), (*l).to_owned())).collect());
     }
     match value {
         Some(Value::Number(_)) => Field::Knob,
@@ -153,10 +119,28 @@ fn field_kind(path: &str, value: Option<&Value>) -> Field {
     }
 }
 
-/// The FM algorithms (a preset holds 0 to 4), offered on a spin: which
-/// oscillators modulate which, short on the spin, in full in its tooltip.
-const FM_ALGORITHMS: [(&str, &str); 5] =
-    [("2→1", "2 → 1"), ("3→1", "3 → 1"), ("3→2", "3 → 2 → 1"), ("2+3", "2 + 3 → 1"), ("2↔1", "2 ↔ 1")];
+/// The values of list field `path` and their labels, if it is one: a list
+/// of the model ([`model::choices`]), the filter types by their icons, and
+/// two numbers offered on a list: the FM algorithm and the unison's layers.
+fn list_options(path: &str) -> Option<Vec<(String, String)>> {
+    let owned = |(value, label): (&str, &str)| (value.to_owned(), label.to_owned());
+    if path == "fm.algo" {
+        let labels = model::FM_ALGORITHM_LABELS.iter().enumerate();
+        return Some(labels.map(|(i, (label, _))| (i.to_string(), (*label).to_owned())).collect());
+    }
+    if path == "unison.count" {
+        // Whole layers, 1 to the most a preset holds: saturating is meant.
+        let most = model::find_meta(path).map_or(1.0, |meta| meta.max).round() as i32;
+        return Some((1..=most).map(|n| (n.to_string(), n.to_string())).collect());
+    }
+    let values = model::choices(path)?;
+    let labels = if values == FILTER_TYPES {
+        FILTER_ICONS.to_vec()
+    } else {
+        model::choice_labels(path).unwrap_or_else(|| values.clone())
+    };
+    Some(values.into_iter().zip(labels).map(owned).collect())
+}
 
 /// The tooltip of the FM algorithm's spin (`path` `fm.algo`): its routing in full.
 #[must_use]
@@ -166,7 +150,7 @@ pub fn fm_tip(draft: &Object, path: &str) -> Option<[String; 2]> {
     }
     // A whole algorithm, 0 to 4: the cast saturates.
     let algorithm = model::number(draft, path).unwrap_or(0.0).round().max(0.0) as usize;
-    let (_, routing) = FM_ALGORITHMS.get(algorithm)?;
+    let (_, routing) = model::FM_ALGORITHM_LABELS.get(algorithm)?;
     Some(["FM Algorithm".to_owned(), (*routing).to_owned()])
 }
 
@@ -333,11 +317,11 @@ impl Built {
 
 /// What a card is built from: the draft, its fields ([`all_fields`]), the
 /// scale, the LFOs' values now, the first line of the matrix shown.
-pub(crate) struct Source<'a> {
+pub(crate) struct Source<'a, L: Fn(&str) -> Option<f64>> {
     pub(crate) draft: &'a Object,
     pub(crate) fields: &'a [String],
     pub(crate) s: Scale,
-    pub(crate) lfo: &'a dyn Fn(&str) -> Option<f64>,
+    pub(crate) lfo: &'a L,
     matrix_first: usize,
 }
 
@@ -349,7 +333,7 @@ pub fn build(
     (presets, current): (&[String], &str),
     layout: &SynthLayout,
     matrix_first: usize,
-    lfo: &dyn Fn(&str) -> Option<f64>,
+    lfo: &impl Fn(&str) -> Option<f64>,
 ) -> Built {
     let s = layout.scale;
     let mut built = Built::default();
@@ -455,7 +439,7 @@ pub(crate) fn is_bypassed(draft: &Object, group: &str) -> bool {
 }
 
 /// The scope's card of its own, when the oscillators' card has no room for it.
-fn scope_block(source: &Source, (group, gi): (&str, usize)) -> Block {
+fn scope_block(source: &Source<'_, impl Fn(&str) -> Option<f64>>, (group, gi): (&str, usize)) -> Block {
     let s = source.s;
     let mut items = Vec::new();
     let (x, y) = (PAD_X * s, PAD_Y * s);
@@ -474,7 +458,7 @@ fn scope_block(source: &Source, (group, gi): (&str, usize)) -> Block {
 
 /// Card `group` (index `gi` of the groups): its head, then its plot left of
 /// its controls in a row (the matrix: its lines).
-fn card_block(source: &Source, (group, gi): (&str, usize)) -> Block {
+fn card_block(source: &Source<'_, impl Fn(&str) -> Option<f64>>, (group, gi): (&str, usize)) -> Block {
     let s = source.s;
     let mut items = Vec::new();
     let (x, y) = (PAD_X * s, PAD_Y * s);
@@ -519,7 +503,7 @@ fn card_plot(group: &str) -> Option<Plot> {
 /// one moves it; greyed out where it does nothing ([`model::is_inert`]). It
 /// says its value in its tooltip ([`crate::synth_cells::field_tip`]), not
 /// under it.
-pub(crate) fn knob_kind(draft: &Object, path: &str, lfo: &dyn Fn(&str) -> Option<f64>) -> Kind {
+pub(crate) fn knob_kind(draft: &Object, path: &str, lfo: &impl Fn(&str) -> Option<f64>) -> Kind {
     let meta = model::find_meta(path);
     let label = model::field_label(path).to_owned();
     if model::is_inert(draft, path) {
@@ -542,7 +526,7 @@ pub(crate) fn field_cells(
     draft: &Object,
     group: &str,
     fields: &[String],
-    lfo: &dyn Fn(&str) -> Option<f64>,
+    lfo: &impl Fn(&str) -> Option<f64>,
 ) -> Vec<Cell> {
     let mut cells = Vec::new();
     for path in model::fields(draft, group) {

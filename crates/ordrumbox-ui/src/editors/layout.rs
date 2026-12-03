@@ -1,10 +1,10 @@
 //! The editors laid out as panel items.
 
 use super::TrackView;
-use super::tables::DEFAULT_DECAY;
+use super::tables::{DECAY_KEY, DEFAULT_DECAY};
 use super::tables::{KNOB_BAR, Prop};
 use super::tabs::{fx_tab, generation_tab, lfo_tab, loop_tab, sound_tab, tallest_tab_bottom};
-use super::values::{EditorState, has_lfo, number};
+use super::values::{EditorState, has_lfo, moved_value, number};
 use crate::canvas::fit;
 use crate::control::{Format, Spec};
 use crate::font;
@@ -70,7 +70,7 @@ impl Rows {
     pub(super) fn label(&mut self, r: Rect, text: &str, key: Option<&'static str>, selected: bool) {
         let s = self.scale;
         if selected {
-            self.items.push(Item::new(None, Rect::new(r.x - 2 * s, r.y, r.w + 4 * s, r.h), Kind::Highlight));
+            self.highlight(r);
         }
         let rect = Rect::new(r.x, r.y + (r.h - 8 * s) / 2, label_width(s) - 4 * s, 8 * s);
         self.items.push(Item::new(None, rect, Kind::Text { text: text.to_owned(), color: theme::text() }));
@@ -81,6 +81,41 @@ impl Rows {
                 last.kind = Kind::Text { text: String::new(), color: dim() };
             }
         }
+    }
+
+    /// The highlight of row `r`, the setting selected, a little wider than it.
+    pub(super) fn highlight(&mut self, r: Rect) {
+        let s = self.scale;
+        self.items.push(Item::new(None, Rect::new(r.x - 2 * s, r.y, r.w + 4 * s, r.h), Kind::Highlight));
+    }
+
+    /// A row of `label` (the row of setting `row`, when it has one, and
+    /// highlighted when `selected`), then list `key` (an [`Id::TrackSelect`]),
+    /// `width` wide, showing `kind`.
+    pub(super) fn select_row(
+        &mut self,
+        label: &str,
+        (row, selected): (Option<&'static str>, bool),
+        (key, width, kind): (&'static str, i32, Kind),
+    ) {
+        let r = self.row();
+        self.label(r, label, row, selected);
+        let field = self.field(r, width * self.scale);
+        self.items.push(Item::new(Some(Id::TrackSelect(key)), field, kind));
+    }
+
+    /// Run `body` with the rows from `x`, `w` wide, then put them back.
+    pub(super) fn spanning(&mut self, (x, w): (i32, i32), body: impl FnOnce(&mut Self)) {
+        let kept = (self.x, self.w);
+        (self.x, self.w) = (x, w);
+        body(self);
+        (self.x, self.w) = kept;
+    }
+
+    /// Run `body` with the rows right of the label column.
+    pub(super) fn right_of_labels(&mut self, body: impl FnOnce(&mut Self)) {
+        let label_w = label_width(self.scale);
+        self.spanning((self.x + label_w, self.w - label_w), body);
     }
 
     /// A cartridge's head: its `frame`, then on `line` its LED (`led`, lit
@@ -133,8 +168,7 @@ impl Rows {
         let r = Rect::new(self.x, self.y, self.w, h * s);
         let n = ids.len().max(1) as i32;
         for (i, (tab, led, label, active, on)) in ids.iter().enumerate().filter_map(|(i, t)| Some((i, t.as_ref()?))) {
-            let x = r.x + i as i32 * r.w / n;
-            let w = (i as i32 + 1) * r.w / n - i as i32 * r.w / n;
+            let (x, w) = share((r.x, r.w), i as i32, n);
             let led_w = if led.is_some() { 10 * s } else { 0 };
             if let Some(led) = led {
                 self.items.push(Item::new(Some(*led), Rect::new(x, r.y, led_w, r.h), Kind::Led { on: *on }));
@@ -161,8 +195,7 @@ impl Rows {
 
     /// Slot `i` of a row of `slots` knobs, at the current y (which it leaves).
     pub(super) fn slot(&self, i: i32, slots: i32) -> Rect {
-        let x = self.x + i * self.w / slots;
-        let w = (i + 1) * self.w / slots - i * self.w / slots;
+        let (x, w) = share((self.x, self.w), i, slots);
         Rect::new(x, self.y, w, knob_row_h(self.scale))
     }
 
@@ -202,10 +235,15 @@ impl Rows {
 
     pub(super) fn text(&mut self, text: &str, color: u32) {
         let s = self.scale;
-        let fitted: String = text.chars().take(crate::canvas::chars_in(self.w, s)).collect();
-        self.items.push(Item::text(self.x, self.y, fitted, color, s));
+        self.items.push(Item::text(self.x, self.y, fit(text, self.w, s), color, s));
         self.y += 12 * s;
     }
+}
+
+/// Part `i` of the span `(x, w)` cut into `n` equal parts: its x and width.
+/// The parts fill the span, a pixel left over going to one of them.
+fn share((x, w): (i32, i32), i: i32, n: i32) -> (i32, i32) {
+    (x + i * w / n, (i + 1) * w / n - i * w / n)
 }
 
 /// A setting's control: a knob in a bar of knobs, else a stepper for a
@@ -263,8 +301,7 @@ pub fn track_editor(view: &TrackView, state: &EditorState, area: Rect, scale: Sc
     // without a sample (a synth track), so the rows under it stay put when
     // the sound changes.
     if let Some(bar) = &view.sample {
-        let info: String = bar.info.chars().take(crate::canvas::chars_in(area.w, s)).collect();
-        rows.items.push(Item::text(area.x, rows.y + 2 * s, info, theme::text(), s));
+        rows.items.push(Item::text(area.x, rows.y + 2 * s, fit(&bar.info, area.w, s), theme::text(), s));
     }
     rows.y += 15 * s;
     let (points, overlay) = view.sample.as_ref().map_or((Vec::new(), None), |bar| (bar.envelope.clone(), bar.overlay));
@@ -272,11 +309,11 @@ pub fn track_editor(view: &TrackView, state: &EditorState, area: Rect, scale: Sc
     rows.y += 36 * s;
 
     // Knob bar: while playing, a setting with an LFO shows the LFO's value.
-    let lfo_now = |key: &str| view.lfo.iter().find(|(k, _)| *k == key).map(|&(_, v)| v);
+    let lfo_now = |key: &str| moved_value(&view.lfo, key);
     let knobs = KNOB_BAR
         .iter()
         .map(|(p, unit)| {
-            if p.key == "decay" {
+            if p.key == DECAY_KEY {
                 let spec = value_spec(p, DEFAULT_DECAY, true).log();
                 (Id::Decay, spec, view.decay, p.label, p.format.value(view.decay, unit), false)
             } else {
@@ -294,10 +331,7 @@ pub fn track_editor(view: &TrackView, state: &EditorState, area: Rect, scale: Sc
     rows.y += TAB_BAR_GAP * s;
     let tabs: Vec<_> =
         EditorTab::ALL.iter().map(|&tab| Some((Id::Tab(tab), None, tab.label(), state.tab == tab, false))).collect();
-    let (x, w) = (rows.x, rows.w);
-    (rows.x, rows.w) = (area.x - CARD_PAD * s, area.w + 2 * CARD_PAD * s);
-    rows.main_tabs(&tabs);
-    (rows.x, rows.w) = (x, w);
+    rows.spanning((area.x - CARD_PAD * s, area.w + 2 * CARD_PAD * s), |rows| rows.main_tabs(&tabs));
 
     // No card under the tabs: the tab bar already names the tab, and the metal shows.
     rows.y += (TAB_BAR_GAP + HEAD_GAP) * s;

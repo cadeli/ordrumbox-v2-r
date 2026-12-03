@@ -6,7 +6,8 @@ use super::tables::{
     fx_label, prop, track_select_options,
 };
 use super::values::{
-    EditorState, flag, fx_on, has_lfo, index_of, lfo_wave_choice, loop_steps, number, select_choice, text_of,
+    EditorState, flag, fx_on, has_lfo, index_of, lfo_wave_choice, loop_steps, moved_value, number, select_choice,
+    text_of,
 };
 use super::{Choice, ComposeView, TrackView};
 use crate::control::{Format, Spec, Style};
@@ -53,14 +54,12 @@ pub(super) fn fx_strip(rows: &mut Rows, view: &TrackView, state: &EditorState, i
         let screen = (Id::TrackSelect(key), fx_choice(view, state, key).screen(on));
         rows.screen_arrows(line, screen, |step| Id::TrackSelectStep(key, step));
     }
-    let (x, w) = (rows.x, rows.w);
-    rows.x += label_width(s);
-    rows.w -= label_width(s);
-    for &row in fx.controls {
-        fx_knob_row(rows, view, state, fx, row);
-        rows.y += knob_row_h(s);
-    }
-    (rows.x, rows.w) = (x, w);
+    rows.right_of_labels(|rows| {
+        for &row in fx.controls {
+            fx_knob_row(rows, view, state, fx, row);
+            rows.y += knob_row_h(s);
+        }
+    });
     rows.y = bottom;
 }
 
@@ -86,7 +85,7 @@ fn fx_knob_row(rows: &mut Rows, view: &TrackView, state: &EditorState, fx: &FxDe
             );
             continue;
         }
-        let value = view.lfo.iter().find(|(k, _)| *k == p.key).map_or_else(|| number(track, p.key), |&(_, v)| v);
+        let value = moved_value(&view.lfo, p.key).unwrap_or_else(|| number(track, p.key));
         let mut spec = value_spec(p, default_of(p.key, p.min), true);
         // Ranges over decades: a logarithmic knob.
         if matches!(p.format, Format::Freq | Format::FineMillis) {
@@ -188,12 +187,10 @@ fn sample_group(rows: &mut Rows, view: &TrackView) {
 /// The Sound tab's choke group: off, or the group whose tracks cut each other.
 fn choke_select(rows: &mut Rows, track: &Track) {
     let key = "chokeGroup";
-    let r = rows.row();
-    rows.label(r, "Choke", None, false);
     let (values, labels) = track_select_options(key);
     let selected = index_of(&values, &text_of(track, key));
     let choice = Choice { values, labels, selected };
-    rows.items.push(Item::new(Some(Id::TrackSelect(key)), rows.field(r, 72 * rows.scale), choice.kind()));
+    rows.select_row("Choke", (None, false), (key, 72, choice.kind()));
 }
 
 /// Width of the Sound tab's File... button (at scale 1): its label and a margin.
@@ -243,9 +240,6 @@ pub(super) fn lfo_strip(rows: &mut Rows, track: &Track, i: u8, target: &LfoTarge
 
     // The knobs right of the label column; min and max: the target's range,
     // its own end the default of each.
-    let (x, w) = (rows.x, rows.w);
-    rows.x += label_width(s);
-    rows.w -= label_width(s);
     let range = |default: f64| {
         let spec = Spec::knob(target.min, target.max, target.step, default);
         if target.key == "filterCutoff" { spec.log_full_travel() } else { spec }
@@ -256,12 +250,13 @@ pub(super) fn lfo_strip(rows: &mut Rows, track: &Track, i: u8, target: &LfoTarge
         (LfoParam::Max, range(target.max), get("max", target.max)),
         (LfoParam::Phase, Spec::knob(0.0, 1.0, 0.01, 0.0), get("phase", 0.0)),
     ];
-    for (slot, (param, spec, value)) in (0..).zip(knobs) {
-        let text = crate::control::fmt(value);
-        let kind = Kind::Value { spec, value, label: Some(param.label().to_owned()), text, lfo: false };
-        rows.items.push(Item::new(Some(Id::Lfo(i, param)), rows.slot(slot, LFO_SLOTS), kind));
-    }
-    (rows.x, rows.w) = (x, w);
+    rows.right_of_labels(|rows| {
+        for (slot, (param, spec, value)) in (0..).zip(knobs) {
+            let text = crate::control::fmt(value);
+            let kind = Kind::Value { spec, value, label: Some(param.label().to_owned()), text, lfo: false };
+            rows.items.push(Item::new(Some(Id::Lfo(i, param)), rows.slot(slot, LFO_SLOTS), kind));
+        }
+    });
     rows.y += knob_row_h(s) + FX_STRIP_GAP * s;
 }
 
@@ -372,7 +367,6 @@ fn advanced_generation(
     compose: Option<&ComposeView>,
     state: &EditorState,
 ) {
-    let s = rows.scale;
     let compose_tab = compose.is_some() && state.generation_tab == GenerationTab::Compose;
     // Three slots whatever shows: Compose stays put when Auto turns Engine off.
     let tabs = if track.auto_mode {
@@ -419,12 +413,10 @@ fn advanced_generation(
             GenerationRow::Slider(p) => generation_slider(rows, (track, moved), p, state),
             GenerationRow::Toggle(key, label) => generation_toggle(rows, (key, label), flag(track, key), state),
             GenerationRow::Select(key, label) => {
-                let r = rows.row();
-                rows.label(r, label, Some(key), state.selected_prop == Some(key));
                 let values = track_select_options(key).0;
                 let selected = index_of(&values, &text_of(track, key));
                 let choice = Choice { values, labels: Vec::new(), selected };
-                rows.items.push(Item::new(Some(Id::TrackSelect(key)), rows.field(r, 120 * s), choice.kind()));
+                rows.select_row(label, (Some(key), state.selected_prop == Some(key)), (key, 120, choice.kind()));
             }
         }
     }
@@ -492,7 +484,6 @@ pub(super) fn generation_slider(
     p: &Prop,
     state: &EditorState,
 ) {
-    let s = rows.scale;
     let shown = moved_value(moved, p.key);
     let is_moved = shown.is_some();
     let value = match (shown, p.key) {
@@ -505,36 +496,27 @@ pub(super) fn generation_slider(
     let spec = value_spec(p, default_of(p.key, p.min), false);
     let r = rows.row();
     if state.selected_prop == Some(p.key) {
-        rows.items.push(Item::new(None, Rect::new(r.x - 2 * s, r.y, r.w + 4 * s, r.h), Kind::Highlight));
+        rows.highlight(r);
     }
     let text = p.format.value(value, "");
     let kind = Kind::Value { spec, value, label: Some(p.label.to_owned()), text, lfo: is_moved };
     rows.items.push(Item::new(Some(Id::Generation(p.key)), r, kind));
 }
 
-/// The value `moved` gives the setting `key`, if it gives one.
-fn moved_value(moved: &[(&'static str, f64)], key: &str) -> Option<f64> {
-    moved.iter().find(|(k, _)| *k == key).map(|&(_, value)| value)
-}
-
 /// The loop tab's groove: a preset of its table (`Custom` for one of the file's own).
 fn groove_select(rows: &mut Rows, track: &Track, state: &EditorState) {
     let key = "groove";
-    let r = rows.row();
-    rows.label(r, "Groove", Some(key), state.selected_prop == Some(key));
     let choice = select_choice(track, key, state);
-    rows.items.push(Item::new(Some(Id::TrackSelect(key)), rows.field(r, 120 * rows.scale), choice.kind()));
+    rows.select_row("Groove", (Some(key), state.selected_prop == Some(key)), (key, 120, choice.kind()));
 }
 
 /// The variant a melodic track plays (`""`: its style's).
 pub(super) fn variant_select(rows: &mut Rows, track: &Track, state: &EditorState) {
     let key = "autoVariant";
-    let r = rows.row();
-    rows.label(r, "Variant", Some(key), state.selected_prop == Some(key));
     let values = variant_options(track);
     let selected = index_of(&values, &text_of(track, key));
     let choice = Choice { values, labels: Vec::new(), selected };
-    rows.items.push(Item::new(Some(Id::TrackSelect(key)), rows.field(r, 120 * rows.scale), choice.kind()));
+    rows.select_row("Variant", (Some(key), state.selected_prop == Some(key)), (key, 120, choice.kind()));
 }
 
 /// The variants a melodic track can play (`""`: its style's).
@@ -543,17 +525,17 @@ pub fn variant_options(track: &Track) -> Vec<String> {
     std::iter::once(String::new()).chain(generate::variant_names(kind).into_iter().map(str::to_owned)).collect()
 }
 
-/// A setting of `settings` by its key.
-pub(super) fn compose_value(key: &str, settings: &ordrumbox_logic::compose::Settings) -> f64 {
-    match key {
+/// A setting of `settings` by its key, if it is one.
+pub(super) fn compose_value(key: &str, settings: &ordrumbox_logic::compose::Settings) -> Option<f64> {
+    Some(match key {
         "composeHitsPerMeasure" => settings.hits_per_measure,
         "composeComplexity" => settings.complexity,
         "composeSyncopation" => settings.syncopation,
         "composeCoupling" => settings.coupling,
         "composeVariation" => settings.variation,
         "composeStyleWeight" => settings.style_weight,
-        _ => 0.0,
-    }
+        _ => return None,
+    })
 }
 
 /// One compose slider: the track's value, else the style's (its text ends
@@ -561,17 +543,20 @@ pub(super) fn compose_value(key: &str, settings: &ordrumbox_logic::compose::Sett
 /// pattern's macros make it play `b`; the hits show the most a measure holds
 /// when asked for more.
 pub(super) fn compose_slider(rows: &mut Rows, track: &Track, view: &ComposeView, p: &Prop, state: &EditorState) {
-    let s = rows.scale;
     let own_key = matches!(p.key, "composeStyleWeight" | "composeSeed");
     let own = track.field(p.key).and_then(|v| v.as_f64());
-    let value =
-        if own_key { number(track, p.key) } else { own.unwrap_or_else(|| compose_value(p.key, &view.shown.base)) };
+    let style_value = compose_value(p.key, &view.shown.base);
+    let value = match (own_key, own.or(style_value)) {
+        (false, Some(value)) => value,
+        _ => number(track, p.key),
+    };
     let mut text = p.format.value(value, "");
     if !own_key {
-        let used = compose_value(p.key, &view.shown.used);
-        let used = if p.key == "composeHitsPerMeasure" { used.min(view.shown.open_hits as f64) } else { used };
-        if (used - value).abs() >= 0.5 {
-            text = format!("{text}\u{2192}{}", num::text(used.round()));
+        if let Some(used) = compose_value(p.key, &view.shown.used) {
+            let used = if p.key == "composeHitsPerMeasure" { used.min(view.shown.open_hits as f64) } else { used };
+            if (used - value).abs() >= 0.5 {
+                text = format!("{text}{}{}", font::PLAYS_AS, num::text(used.round()));
+            }
         }
         if own.is_none() {
             text.push('*');
@@ -579,7 +564,7 @@ pub(super) fn compose_slider(rows: &mut Rows, track: &Track, view: &ComposeView,
     }
     let r = rows.row();
     if state.selected_prop == Some(p.key) {
-        rows.items.push(Item::new(None, Rect::new(r.x - 2 * s, r.y, r.w + 4 * s, r.h), Kind::Highlight));
+        rows.highlight(r);
     }
     let spec = value_spec(p, default_of(p.key, p.min), false);
     let spec = if own_key { spec } else { spec.unset_by_default() };

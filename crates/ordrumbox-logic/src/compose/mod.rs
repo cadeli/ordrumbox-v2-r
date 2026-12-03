@@ -15,6 +15,7 @@ mod sample;
 mod score;
 
 pub use learn::learn;
+use meter::ON_BEAT;
 pub use meter::metric_weight;
 pub use mutate::{fill, vary_line};
 pub use score::syncopation;
@@ -122,7 +123,7 @@ pub(crate) fn steps(style: &Style, part: &StylePart, settings: Settings, steps_p
             };
             let mut weight = style_w.powf(style_weight) * metric.powf(1.0 - style_weight);
             weight = weight.powf(flatten);
-            weight *= if metric >= 0.7 { 1.5 - tilt } else { 0.5 + tilt };
+            weight *= if metric >= ON_BEAT { 1.5 - tilt } else { 0.5 + tilt };
             let forbidden = read.is_some_and(|r| r.forbidden);
             Step {
                 weight: if forbidden { 0.0 } else { weight },
@@ -216,7 +217,7 @@ fn candidate(steps: &[Step], weights: &[f64], blocked: &[f64], hits: f64, rng: &
 /// beats when it names none), a ghost note on a weak step at the part's
 /// ghost rate, a little spread.
 pub(crate) fn velocity(step: &Step, part: &StylePart, rng: &mut Rng) -> f64 {
-    let accent = if part.accents.is_empty() { step.metric >= 0.7 } else { step.accent };
+    let accent = if part.accents.is_empty() { step.metric >= ON_BEAT } else { step.accent };
     let ghost = !accent && step.metric < 0.5 && rng.next_f64() < part.ghost;
     let base = if accent {
         0.95

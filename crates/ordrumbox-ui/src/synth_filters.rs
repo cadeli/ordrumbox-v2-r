@@ -17,7 +17,7 @@ pub(crate) const MERGED_GROUP: &str = "filter2";
 const HEAD_FIELD: &str = "filter2.routing";
 
 /// The card of Filter (`fi` in the groups) with Filter 2 (`f2i`) beside it.
-pub(crate) fn filter_block(source: &Source, (fi, f2i): (usize, usize)) -> Block {
+pub(crate) fn filter_block(source: &Source<'_, impl Fn(&str) -> Option<f64>>, (fi, f2i): (usize, usize)) -> Block {
     let s = source.s;
     let mut items = Vec::new();
     let (x, y) = (PAD_X * s, PAD_Y * s);

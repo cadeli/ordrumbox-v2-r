@@ -22,7 +22,7 @@ Doublons repérés dans la revue (un seul correctif) : **145 = 223** (répéter 
 | 8 | Erreurs avalées au chargement ✅ | P2 haute | 25 | possible (Issue) |
 | 9 | Génération et composition ✅ | P3 moyenne | 18 | **oui** |
 | 10 | Interaction UI ✅ | P3 moyenne | 11 | tables de test |
-| 11 | Éditeur de synthé et préréglages | P3 moyenne | 16 | possible |
+| 11 | Éditeur de synthé et préréglages ✅ | P3 moyenne | 16 | possible |
 | 12 | Une source unique dans `core` ✅ | P4 dette | 33 | non (sauf écart) |
 | 13 | Types : `enum`, `Option`, structs | P4 dette | 20 | non |
 | 14 | Performance du chemin audio | P4 dette | 13 | **≤ 2e-5** |
@@ -189,7 +189,7 @@ Change les notes générées : snapshots de génération à réécrire et à not
 - **65** deux grilles d'arrondi pour un même contrôle ; **88** la règle des pas tronque au lieu
   d'arrondir ; **285** un arpège en tableau lu de deux façons.
 
-### Lot 11 — Éditeur de synthé et préréglages
+### Lot 11 — Éditeur de synthé et préréglages ✅
 
 L'éditeur recopie la voix et le modèle ; les copies ont divergé.
 
@@ -223,7 +223,7 @@ basse. À faire tôt : les lots 7–11 s'en servent.
 
 « A choice is an `enum`, absence is an `Option`. »
 
-- Sentinelles et magiques : **33** modes en `f32`, **38**, **253**, **17** `Option<Option<f64>>`.
+- Sentinelles et magiques : **33** modes en `f32`, **38**, **253**, **17** `Option<Option<f64>>` (et ce que le lot 11 a laissé du **341** : `SynthPatch::filter_slope`, `Layout::cell_rect`, `bar_at`).
 - Chaînes pour des choix : **137**, **138**, **214**, **263** (`_toolbarAuto`), **276**, **284**, **295**.
 - `bool` pour des choix : **75**, **197**.
 - Tuples pour des structs : **44** (`PatternLoop` existe), **49**, **76**.
