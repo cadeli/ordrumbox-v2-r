@@ -976,7 +976,7 @@ knobs ringed with ticks; they keep their value under their label (a knob of the 
 it has one; the synth editor's have none). The measurements and the waveform are on screens. The File measurement
 shows only the file name; hovering it shows the whole path (`Id::KitSampleFile`). The cards' bands and padding take
 some room (`KitLayout`): at a given window size the table may show fewer rows. Controls, ids and sound are unchanged.
-No snapshot changed. `docs/images/kit-editor.png` still shows the older three-card layout.
+No snapshot changed.
 
 The note editor has no tabs any more: its settings are on one screen, in the synth editor's hardware look
 (`editors/note.rs`). On the metal, a row of cards, widened together to the strip's width: the note's (its title in
@@ -985,7 +985,7 @@ whole numbers (cycle, offset, retrigger count and rate, pulses, rotation, the ar
 arpeggio's scale and direction are spins, two to a column; the chances, the fade and the shift vertical faders with
 their value under them. `Id::NoteTab`, `Id::NoteSelectStep` and `EditorState::note_tab` are gone, `Id::NoteSlider`
 is `Id::NoteFader`, and `Id::NoteSpin` sets a whole number. The scale and direction are no longer dimmed while the
-arpeggio is off. The strip keeps its height. No snapshot changed. `docs/images/note-editor.png` still shows the tabs.
+arpeggio is off. The strip keeps its height. No snapshot changed.
 
 The header is a strip of metal with a row of cards in the note editor's hardware look (`view/header.rs`, the
 widgets in `session_header.rs`): PLAY (mode switch, PLAY, REC, the BPM knob), PATTERN (the pattern list, the beats
@@ -996,8 +996,7 @@ the pattern's `autoScale` and `autoKeyOffset`, one undo step (`Editor::set_patte
 draw a generated pattern's lines again from its seed, as the macros do; a pattern without a seed keeps its notes.
 The pattern card's title reads NEXT while the pattern waits, the list framed when the blink is on (`View::waiting`
 is gone). The header is 52 px taller at scale 1 (`frame::HEADER_CONTROLS_HEIGHT`) and the smallest window wider
-(the cards' right edge). No snapshot changed. `docs/images/header.png` and `window-grid.png` still show the old
-header.
+(the cards' right edge). No snapshot changed.
 
 The grid lane's tabs are one list box on the left of the bars (`Id::LaneList`, a `Kind::Select` whose values are
 indices in `editors::LANES`): it opens the same list, and Up / Down step through it. The rows of tabs are gone, so
@@ -1007,7 +1006,7 @@ just above it and as wide, the built-in `image::LOGO` (`assets/images/logo2.png`
 allocating. No strip above the bars holds it: the bars take all the height under the add-track button. The lane's
 automatic maximum is 480 px (`MAX_LANE`) and a drag can set it to 960 px (`MAX_LANE_SET`), three times the old 160
 and 320. `Layout::lane_logo_rect` keeps the logo left of the bars, in the lane's smallest height, so it never moves.
-No snapshot changed. `docs/images/grid.png` still shows the tabs.
+No snapshot changed.
 
 The mixer wears the synth editor's hardware look, as the note editor does (`mixer.rs`, `session_mixer.rs`): the
 whole region is metal, each strip (tracks, echo, reverb, master, the master's fader) a card with its name in the
@@ -1031,4 +1030,4 @@ sliders a dark slot with a light cap (the synth editor's matrix amount too), the
 labels are in the cards' text colour, no longer dimmed (the kit editor's too). `editors::track_editor` places the cards
 itself (`empty_track_editor` without a track), so `TrackEditor` lost `sound_bottom` and `tabs_top`. The bands take room:
 `TRACK_EDITOR_HEIGHT` is 521 (was 503), still under the synth editor's `MIN_HEIGHT`: the smallest window is the same. Controls, ids and sound are unchanged.
-No snapshot changed. `docs/images/track-editor.png` and `track-editor-gen.png` still show the flat look.
+No snapshot changed.

@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>orDrumbox User Manual</title>
-<meta name="description" content="orDrumbox user manual (native program): window, menus, header, pattern grid and lane, track and note editors, piano roll, song panel, synth editor, kit editor, mixer, generation, files and backups, keyboard shortcuts, MIDI and AI clients.">
+<title>orDrumbox v2 User Manual | Downloadable Version</title>
+<meta name="description" content="orDrumbox v2 user manual, for the downloadable version only, not orDrumbox online (native program): window, menus, header, pattern grid and lane, track and note editors, piano roll, song panel, synth editor, kit editor, mixer, generation, files and backups, keyboard shortcuts, MIDI and AI clients.">
 <style>
 :root {
   --bg: #f7f6fb; --fg: #1d1b2e; --muted: #5b5873; --line: #d9d6e8;
@@ -46,12 +46,18 @@ figcaption { color: var(--muted); font-size: .9em; margin-top: .4em; }
 <body>
 <main>
 
-<h1>orDrumbox User Manual</h1>
-<p class="subtitle">Native version: the program (Windows <code>ordrumbox.exe</code>, also runs on macOS and Linux) — version 0.1.4</p>
+<h1>orDrumbox v2 User Manual (downloadable version)</h1>
+<p class="subtitle">orDrumbox v2, downloadable version: the program (Windows <code>ordrumbox.exe</code>, also runs on macOS and Linux) — version 0.1.4</p>
 
 <div class="note">
-This manual describes the native orDrumbox: one program with a menu bar and one window. The web version (orDrumbox-v2)
-is a demo of it and does less: files here are saved on disk, not in the browser.
+This manual describes orDrumbox v2, the downloadable version, not orDrumbox online at
+<a href="https://www.ordrumbox.com/app/index.html">ordrumbox.com/app</a>, which has its own
+<a href="https://www.ordrumbox.com/userguide-ordrumbox-v2.html">user guide</a>. orDrumbox v2 is one program with a menu bar
+and one window. orDrumbox online is a demo of it and does less: files here are saved on disk, not in the browser.
+</div>
+
+<div class="note">
+<a href="screenshots.html">Screenshots</a>: a picture of each part of the window, with its legend.
 </div>
 
 <div class="note">
@@ -173,8 +179,8 @@ editor, the VU meters and the kit editor shown or hidden as you left them. It is
 <!-- ───────────────────────────────────────────────────────────── -->
 <h2 id="window">2. The window</h2>
 <figure>
-  <img src="images/window-grid.png" alt="The orDrumbox window: menu bar, header, pattern grid, track editor on the right">
-  <figcaption>The window on the demo library: the grid as main editor, the track editor on the right (this picture still shows the master strip of earlier versions, now the mixer's).</figcaption>
+  <img src="images/screenshots/window-grid.png" alt="The orDrumbox window: menu bar, header, pattern grid, track editor on the right">
+  <figcaption>The window on the starter library: the grid as main editor, the track editor on the right, the note editor under the grid.</figcaption>
 </figure>
 <p>The window always keeps the same parts, whatever is being edited:</p>
 <pre class="layout">┌──────────────────────────────────────────────────────────────┐
@@ -438,7 +444,7 @@ slip off the play keys changes nothing; pressed alone, they say so on the status
 <!-- ───────────────────────────────────────────────────────────── -->
 <h2 id="header">5. Header (toolbar)</h2>
 <figure>
-  <img src="images/header.png" alt="The menu bar and the header">
+  <img src="images/screenshots/header.png" alt="The menu bar and the header">
   <figcaption>The menu bar (the library's name and its save status on the right) and the header.</figcaption>
 </figure>
 <p>Under the menu bar, a strip of metal holds a row of cards, in the look of the note editor
@@ -496,8 +502,8 @@ lane, the ruler, a knob or a list, it says what a click, a drag and a right-clic
 16 when the window is wide enough for steps of a usable size. The page follows the playhead while playing and the
 cursor otherwise. Under the rows: the <strong>+ NEW TRACK</strong> button, then the lane.</p>
 <figure>
-  <img src="images/grid.png" alt="The pattern grid: tracks with mute and solo boxes, names, samples, volume sliders and steps, the add-track button and the velocity lane">
-  <figcaption>The grid on a 12/8 pattern: per track the M / S boxes, the name and its sample, the volume slider, then the steps (the CHH track has 3 steps per beat). Under the rows, <strong>+ NEW TRACK</strong> and the lane on VELOCITY for the KICK track. This picture still shows the tabs that the lane's list box replaces.</figcaption>
+  <img src="images/screenshots/grid.png" alt="The pattern grid: tracks with mute and solo boxes, names, samples, volume sliders and steps, the add-track button and the velocity lane">
+  <figcaption>The grid on <em>Funk Song Intro</em>: per track the M / S boxes, the name and its sample or synth preset, the volume slider, then the steps over 8 beats. Under the rows, <strong>+ NEW TRACK</strong> and the lane on VELOCITY for the KICK track.</figcaption>
 </figure>
 
 <h3>A track row</h3>
@@ -590,7 +596,7 @@ the sample bar on a screen, the knob bar), then a row of five tab buttons, the o
 the card of the tab, its name in its band. An effect, an LFO and the synth are each a cartridge of their own, darker
 while off.</p>
 <figure class="narrow">
-  <img src="images/track-editor.png" alt="The track editor on the FX tab: reverb, delay, saturation, compressor and filter strips">
+  <img src="images/screenshots/track-editor.png" alt="The track editor on the FX tab: reverb, delay, saturation, compressor and filter strips">
   <figcaption>The track editor on the FX tab: the effects, each with its power button on the left.</figcaption>
 </figure>
 
@@ -682,8 +688,8 @@ after). An LFO that is off shows <em>sine</em>, the wave its LED turns it on at;
 <h3>Generate tab</h3>
 <p>How the generator treats this track (see <a href="#generation">section 15</a>).</p>
 <figure class="narrow">
-  <img src="images/track-editor-gen.png" alt="The Generate tab of the track editor: Auto, Lock, New line and Advanced">
-  <figcaption>The Generate tab, folded, on a house pattern: the KICK track plays the style's KICK part. On a pattern with no style part for the track, only Auto, Lock and New line show.</figcaption>
+  <img src="images/screenshots/track-editor-gen.png" alt="The Generate tab of the track editor: Auto, Lock, New line and Advanced">
+  <figcaption>The Generate tab, folded, on a pattern with no style part for the KICK track: only Auto, Lock and New line show. On a pattern whose style has a part for the track, its settings show under them.</figcaption>
 </figure>
 <table>
 <tr><th>Control</th><th>What it does</th></tr>
@@ -716,7 +722,7 @@ cursor, else the track's first note. Everything is on one screen, in the synth e
 knobs, then a card for each group of settings. A whole number or a choice is a spinner (▲ and ▼ step, a click on its
 screen opens the list, the wheel turns it); a value that runs on is a vertical fader.</p>
 <figure>
-  <img src="images/note-editor.png" alt="The note editor: velocity, pitch, pan and length knobs, then the Trigger, Retrigger, Euclidean, Arpeggio and Timing cards">
+  <img src="images/screenshots/note-editor.png" alt="The note editor: velocity, pitch, pan and length knobs, then the Trigger, Retrigger, Euclidean, Arpeggio and Timing cards">
   <figcaption>The note editor on the first KICK note.</figcaption>
 </figure>
 
@@ -755,8 +761,8 @@ screen opens the list, the wheel turns it); a value that runs on is a vertical f
 4 beats per page, pitches from MIDI 12 to 108 with a keyboard on the left. It opens on the track's pitch.
 The note editor stays under it.</p>
 <figure>
-  <img src="images/piano-roll.png" alt="The piano roll showing the KICK track">
-  <figcaption>The piano roll on the KICK track, the note editor under it; the range shown is written under the keyboard (C#5 – C3).</figcaption>
+  <img src="images/screenshots/piano-roll.png" alt="The piano roll showing the PIANO track">
+  <figcaption>The piano roll on the PIANO track, its chords over 4 beats, the note editor under it; the range shown is written under the keyboard (D5 – A#2).</figcaption>
 </figure>
 <ul>
   <li>Notes are drawn by velocity; a bar on top marks a probability (purple) or a cycle (blue).</li>
@@ -801,7 +807,7 @@ The note editor stays under it.</p>
 saved under a name as an <code>.odbox</code> file. A song places patterns as <strong>clips</strong>
 on a timeline of measures.</p>
 <figure>
-  <img src="images/song-panel.png" alt="The song panel: song grid, pattern list, description and song buttons">
+  <img src="images/screenshots/song-panel.png" alt="The song panel: song grid, pattern list, description and song buttons">
   <figcaption>The song panel: the song on top (one row per pattern, one bar per clip), the pattern list, the selected pattern's description, the project's information and buttons.</figcaption>
 </figure>
 
@@ -969,8 +975,8 @@ layout is the same on QWERTY, AZERTY, QWERTZ and the rest: the bottom row <kbd>Z
 on the digits) is an octave higher. <kbd>←</kbd> and <kbd>→</kbd> move the keyboard an octave down or up (three
 octaves each way); the status line shows it.</p>
 <figure>
-  <img src="images/synth-editor.png" alt="The synth editor: scope, VCO1 to VCO3 and FM cards">
-  <figcaption>The synth editor (preset BASS_ACID, while the KICK track plays a sample: <strong>USE ON KICK</strong> would put the preset on it).</figcaption>
+  <img src="images/screenshots/synth-editor.png" alt="The synth editor: VCO1 to VCO3 and the scope, Voice and Unison, noise, the two filters, FM, the envelopes, the LFOs, the matrix and the master volume">
+  <figcaption>The synth editor on PIANO_CLAV, the preset the PIANO track plays (<em>PIANO plays this preset</em> under the preset bar names the tracks that play it).</figcaption>
 </figure>
 
 <h3>Preset bar</h3>
@@ -1070,8 +1076,8 @@ A knob an LFO moves is purple and follows it. VCO1 to VCO3 share one card, a str
 <p><kbd>Ctrl</kbd>+<kbd>K</kbd>. Shows the current kit (its name, the folder its samples are read from, its title and notes), then one row with the table of its samples beside the selected sample's settings and measurements. The waveform has its own card below that row.
 Kits are saved to <code>kits.json</code>; new sample audio to <code>samples/</code>. Kit edits are not undo steps.</p>
 <figure>
-  <img src="images/kit-editor.png" alt="The kit editor: the kit's title and notes, its sample table with an instrument list per row, gain, transpose and decay knobs, analysis and envelope">
-  <figcaption>The kit editor (on a kit since removed, and before the sample card moved beside the table): its title and notes, the samples with their instrument and the tracks that play them, the selected sample's knobs, its analysis and envelope (the decay end is the vertical line).</figcaption>
+  <img src="images/screenshots/kit-editor.png" alt="The kit editor: the kit's title and notes, its sample table with an instrument list per row, gain, transpose and decay knobs, analysis and envelope">
+  <figcaption>The kit editor on the <em>matt</em> kit: its folder, title and notes, the samples with their instrument and the tracks that play them, beside them the selected sample's knobs and analysis, and its waveform with its envelope below (the decay end is the vertical line).</figcaption>
 </figure>
 <table>
 <tr><th>Control</th><th>Range</th><th>What it does</th></tr>
@@ -1127,6 +1133,10 @@ rendered from synth presets, the last nine's named after them (<code>TR808_KICK<
 <p>A main view as the grid is (<kbd>F12</kbd>, <strong>View › Mixer</strong>, the header's <strong>MIX</strong>):
 a strip for each track of the pattern, then the shared <strong>Echo</strong> and <strong>Reverb</strong> returns,
 then the <strong>Master</strong> bus. The track editor stays on the right.</p>
+<figure>
+  <img src="images/screenshots/mixer.png" alt="The mixer: a strip per track with echo and reverb sends, pan, mute, solo and fader, the Echo and Reverb returns, the Master bus with its compressor, and the output scope with the master volume">
+  <figcaption>The mixer: the tracks' strips, the Echo and Reverb returns, the Master bus, and under them the output scope and the master volume.</figcaption>
+</figure>
 <ul>
   <li><strong>A track's strip</strong>: its name (a click, or <kbd>Left</kbd> / <kbd>Right</kbd>, and the track editor
       edits that track; its strip is lit), its <strong>Echo</strong> and <strong>Reverb</strong> sends (0–1, default 0:

@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>orDrumbox v2 Screenshots | Downloadable Version</title>
+<meta name="description" content="orDrumbox v2 screenshots, downloadable version: the whole window, the header, the pattern grid, the track editor, the note editor, the piano roll, the song panel, the synth editor, the kit editor and the mixer, each with its legend.">
+<style>
+:root {
+  --bg: #f7f6fb; --fg: #1d1b2e; --muted: #5b5873; --line: #d9d6e8;
+  --panel: #ffffff; --accent: #c2187a; --accent2: #007c91; --code: #efedf7;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #14122a; --fg: #e8e6f5; --muted: #a29fc0; --line: #34305a;
+          --panel: #1c1938; --accent: #ff5fb4; --accent2: #3fd8ef; --code: #262249; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg);
+       font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 1100px; margin: 0 auto; padding: 24px 16px 64px; }
+h1 { font-size: 2rem; margin: .2em 0 .1em; color: var(--accent); }
+h2 { margin-top: 2.4em; padding-top: .4em; border-top: 2px solid var(--line); color: var(--accent); }
+a { color: var(--accent2); }
+code, kbd { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .9em;
+            background: var(--code); padding: 1px 5px; border-radius: 4px; }
+kbd { border: 1px solid var(--line); border-bottom-width: 2px; white-space: nowrap; }
+.subtitle { color: var(--muted); margin-top: 0; }
+.note { border-left: 4px solid var(--accent2); background: var(--panel); padding: 8px 14px; margin: 1em 0; }
+.toc { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 20px; }
+.toc ol { columns: 2; column-gap: 32px; margin: .4em 0; }
+@media (max-width: 640px) { .toc ol { columns: 1; } }
+figure { margin: 1.2em 0; }
+figure a { display: block; }
+figure img { display: block; max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; }
+figure.narrow img { max-width: 420px; }
+figcaption { color: var(--muted); font-size: .9em; margin-top: .4em; }
+.pair { display: flex; gap: 16px; flex-wrap: wrap; align-items: flex-start; }
+.pair figure { flex: 1 1 300px; margin-top: 0; }
+dl.legend { display: grid; grid-template-columns: minmax(120px, max-content) 1fr; gap: 6px 16px;
+            background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px; margin: 1em 0; }
+dl.legend dt { font-weight: 600; color: var(--accent2); }
+dl.legend dd { margin: 0; }
+@media (max-width: 640px) { dl.legend { grid-template-columns: 1fr; } dl.legend dd { margin-bottom: 6px; } }
+.more { font-size: .9em; color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+
+<h1>orDrumbox v2 Screenshots (downloadable version)</h1>
+<p class="subtitle">orDrumbox v2, downloadable version — version 0.1.4. Each picture shows one part of the window, with its legend and what it is for.</p>
+
+<div class="note">
+These pictures show orDrumbox v2, the downloadable program, on its starter library (the pattern
+<em>Funk Song Intro</em>, the <em>matt</em> kit), at zoom ×2. Click a picture to open it at full size.
+Every part is explained in detail in the <a href="user-manual.html">user manual</a>; the link under each
+legend goes to its section.
+</div>
+
+<div class="toc">
+<h2 style="border:0;margin:0;padding:0">Contents</h2>
+<ol>
+  <li><a href="#window">The whole window</a></li>
+  <li><a href="#header">Menu bar and header</a></li>
+  <li><a href="#grid">Pattern grid</a></li>
+  <li><a href="#track-editor">Track editor</a></li>
+  <li><a href="#note-editor">Note editor</a></li>
+  <li><a href="#piano-roll">Piano roll</a></li>
+  <li><a href="#song">Song panel</a></li>
+  <li><a href="#synth">Synth editor</a></li>
+  <li><a href="#kit">Kit editor</a></li>
+  <li><a href="#mixer">Mixer</a></li>
+</ol>
+</div>
+
+<!-- ───────────────────────────────────────────────────────────── -->
+<h2 id="window">1. The whole window</h2>
+<figure>
+  <a href="images/screenshots/window-grid.png"><img src="images/screenshots/window-grid.png" alt="The orDrumbox window: menu bar, header, pattern grid with its lane, track editor on the right, note editor under the grid, status line at the bottom"></a>
+  <figcaption>The window with the grid as main editor, the track editor on the right and the note editor under the grid.</figcaption>
+</figure>
+<p>orDrumbox is one window whose parts always keep their place. The middle is the <strong>main editor</strong>:
+the grid, the piano roll, the song panel, the synth editor or the mixer, one at a time (the kit editor opens over
+them). Around it, the track editor and the note editor edit what the cursor is on.</p>
+<dl class="legend">
+  <dt>Menu bar</dt><dd>File, Edit, View, Pattern, Generate, Play, Song, Kit, Help; on the right, the library's name and its save status (<em>saved</em>).</dd>
+  <dt>Header</dt><dd>The cards PLAY, PATTERN, EDIT, GENERATE, KIT and VIEW: the commands that act on the whole pattern or switch the main editor.</dd>
+  <dt>Main editor</dt><dd>Here the pattern grid (<kbd>F5</kbd>). <kbd>F4</kbd> piano roll, <kbd>F3</kbd> song panel, <kbd>F6</kbd> synth editor, <kbd>F12</kbd> mixer, <kbd>Ctrl</kbd>+<kbd>K</kbd> kit editor.</dd>
+  <dt>Track editor</dt><dd>Down the right edge (<kbd>F2</kbd> shows or folds it): the settings of the cursor's track.</dd>
+  <dt>Note editor</dt><dd>Under the grid and the piano roll (<kbd>F7</kbd> shows or folds it): the settings of the selected note.</dd>
+  <dt>Status line</dt><dd>At the bottom: the last action or message, or the keys of the view; on the right, the song.</dd>
+</dl>
+<p class="more">More: <a href="user-manual.html#window">The window</a> in the user manual.</p>
+
+<!-- ───────────────────────────────────────────────────────────── -->
+<h2 id="header">2. Menu bar and header</h2>
+<figure>
+  <a href="images/screenshots/header.png"><img src="images/screenshots/header.png" alt="The menu bar and the header cards PLAY, PATTERN, EDIT, GENERATE, KIT and VIEW"></a>
+  <figcaption>The menu bar and the header's six cards.</figcaption>
+</figure>
+<dl class="legend">
+  <dt>PLAY</dt><dd><strong>PATT</strong> / <strong>SONG</strong>: what <strong>PLAY</strong> and <kbd>Space</kbd> play, the pattern in a loop or the song. <strong>PLAY</strong> starts and stops. The <strong>BPM</strong> knob sets the tempo (20–300).</dd>
+  <dt>PATTERN</dt><dd>The pattern list (by style) and its length in beats; <strong>NEW</strong> an empty pattern, <strong>DUP</strong> a copy, <strong>INFO</strong> its name, description and tags. In song mode this card becomes SONG, with the song list.</dd>
+  <dt>EDIT</dt><dd><strong>QUANT</strong> puts the notes back on the grid, <strong>HUMAN</strong> plays them a little off as by hand, <strong>CLEAR</strong> removes every note, <strong>COMPACT</strong> cuts each track's loop to what it repeats.</dd>
+  <dt>GENERATE</dt><dd>The style list, <strong>♫</strong> to make the pattern again in its style, <strong>AUTO</strong>, the <strong>DRUMS</strong> / <strong>BASS</strong> / <strong>CHORDS</strong> lines, the scale and key, and the <strong>NRG</strong> (energy), <strong>CPLX</strong> (complexity) and <strong>VAR</strong> (variation) knobs.</dd>
+  <dt>KIT</dt><dd>The kit the tracks take their samples from; <strong>RND</strong> a random kit, <strong>SYNTH</strong> every track on a synth, <strong>ASSIGN</strong> every track back on the kit's sample for its instrument, <strong>SHUF</strong> random samples.</dd>
+  <dt>VIEW</dt><dd>The main editor shown, lit: <strong>GRID</strong>, <strong>ROLL</strong>, <strong>SYNTH</strong>, <strong>MIX</strong>; <strong>KIT</strong> opens the kit editor.</dd>
+</dl>
+<p class="more">More: <a href="user-manual.html#menus">Menu bar</a> and <a href="user-manual.html#header">Header</a> in the user manual.</p>
+
+<!-- ───────────────────────────────────────────────────────────── -->
+<h2 id="grid">3. Pattern grid</h2>
+<figure>
+  <a href="images/screenshots/grid.png"><img src="images/screenshots/grid.png" alt="The pattern grid: ten tracks with mute and solo boxes, names, samples and volume sliders, their steps over 8 beats, the + NEW TRACK button and the velocity lane"></a>
+  <figcaption>The grid of <em>Funk Song Intro</em>: ten tracks over 8 beats, the cursor on the first KICK step, the lane on VELOCITY.</figcaption>
+</figure>
+<p>The grid is the pattern editor: one row per track, one cell per step. A lit cell is a note; its height and
+brightness show its velocity. <kbd>Enter</kbd> or a click turns a step on or off.</p>
+<dl class="legend">
+  <dt>Ruler</dt><dd>The beats shown (here <code>1-8/16</code>: beats 1 to 8 of 16); the page follows the cursor, and the playhead while playing.</dd>
+  <dt>M / S</dt><dd>Mute and solo of the track (also <kbd>1</kbd>–<kbd>9</kbd>, <kbd>Shift</kbd> for solo).</dd>
+  <dt>Name</dt><dd>The instrument (KICK, SNARE, CHH…), and under it what the track plays: a sample of the kit (<em>matt / KICK</em>) or a synth preset (<em>synth / BASS_TOUCH</em>).</dd>
+  <dt>Slider</dt><dd>The track's volume.</dd>
+  <dt>Steps</dt><dd>The notes. A brighter, taller cell is a louder note; the framed cell is the cursor.</dd>
+  <dt>+ NEW TRACK</dt><dd>Adds a track.</dd>
+  <dt>Scroll bar</dt><dd>Under the rows: the part of the pattern shown; drag it to move through the beats.</dd>
+  <dt>Lane</dt><dd>At the bottom: one bar per step of the cursor's track, for the setting its list picks (here VELOCITY). Click or drag a bar to set it.</dd>
+</dl>
+<p class="more">More: <a href="user-manual.html#grid">Pattern grid</a> in the user manual.</p>
+
+<!-- ───────────────────────────────────────────────────────────── -->
+<h2 id="track-editor">4. Track editor</h2>
+<div class="pair">
+<figure>
+  <a href="images/screenshots/track-editor.png"><img src="images/screenshots/track-editor.png" alt="The track editor on the FX tab: the sample bar, the volume, pan, transpose and decay knobs, then the reverb, delay, saturation, compressor, sidechain and filter effects"></a>
+  <figcaption>The FX tab: the track's effects, each with its power button.</figcaption>
+</figure>
+<figure>
+  <a href="images/screenshots/track-editor-gen.png"><img src="images/screenshots/track-editor-gen.png" alt="The track editor on the Generate tab: Auto, Lock, New line and Advanced"></a>
+  <figcaption>The Generate tab: auto mode, lock and a new line for this track.</figcaption>
+</figure>
+</div>
+<p>The track editor holds the settings of one track, the one under the cursor. Its top card stays whatever the tab;
+the tabs below it share one place.</p>
+<dl class="legend">
+  <dt>Title</dt><dd>The track and its sound: <em>KICK – matt/KICK</em>.</dd>
+  <dt>Sample bar</dt><dd>The sample's detected note, length and peak level, and its waveform with the envelope drawn over it.</dd>
+  <dt>Knobs</dt><dd><strong>Volume</strong>, <strong>Pan</strong>, <strong>Transpose</strong> (semitones) and <strong>Decay</strong> of the track.</dd>
+  <dt>Tabs</dt><dd><strong>FX</strong> (effects), <strong>Sound</strong> (sample or synth, play mode), <strong>LFO</strong>, <strong>Loop</strong> (the track's own loop length) and <strong>Generate</strong>.</dd>
+  <dt>FX</dt><dd>Reverb, Delay, Saturation, Compressor, Sidechain and Filter, each switched on by its round button on the left; darker while off.</dd>
+  <dt>Generate</dt><dd><strong>Auto</strong>: a new line every loop; <strong>Lock</strong>: the track kept when the pattern is generated again; <strong>New line</strong> (♫): one new line now; <strong>Advanced</strong> opens the generator's settings.</dd>
+</dl>
+<p class="more">More: <a href="user-manual.html#track-editor">Track editor</a> in the user manual.</p>
+
+<!-- ───────────────────────────────────────────────────────────── -->
+<h2 id="note-editor">5. Note editor</h2>
+<figure>
+  <a href="images/screenshots/note-editor.png"><img src="images/screenshots/note-editor.png" alt="The note editor: velocity, pitch, pan and length knobs, then the Trigger, Retrigger, Euclidean, Arpeggio and Timing cards"></a>
+  <figcaption>The note editor on the first KICK note (beat 1, step 1).</figcaption>
+</figure>
+<p>A strip under the grid and the piano roll: the settings of one note, all on one screen. Whole numbers and choices
+are spinners (▲ ▼, a click opens the list); values that run on are faders.</p>
+<dl class="legend">
+  <dt>Note</dt><dd><strong>Velocity</strong> (from 90 % an accent), <strong>Pitch</strong> (semitones), <strong>Pan</strong> and <strong>Length</strong> (in steps).</dd>
+  <dt>TRIGGER</dt><dd><strong>Cycle</strong> and <strong>Offset</strong>: the note plays once every so many loops; <strong>Probability</strong>: the chance it plays at all.</dd>
+  <dt>RETRIGGER</dt><dd>The note repeated within its step (a roll, a flam): how many times, at what rate, with its own probability and a fade.</dd>
+  <dt>EUCLIDEAN</dt><dd><strong>Pulses</strong> spread evenly over the track's loop, turned by <strong>Rotation</strong>.</dd>
+  <dt>ARPEGGIO</dt><dd>The note played as an arpeggio: its <strong>Scale</strong>, <strong>Range</strong>, <strong>Direction</strong> and <strong>Octaves</strong>.</dd>
+  <dt>TIMING</dt><dd><strong>Shift</strong>: the note played a little early or late.</dd>
+</dl>
+<p class="more">More: <a href="user-manual.html#note-editor">Note editor</a> in the user manual.</p>
+
+<!-- ───────────────────────────────────────────────────────────── -->
+<h2 id="piano-roll">6. Piano roll</h2>
+<figure>
+  <a href="images/screenshots/piano-roll.png"><img src="images/screenshots/piano-roll.png" alt="The piano roll on the PIANO track: a keyboard on the left, the chords of the track over 4 beats, the velocity lane under it, the note editor below and the track editor on the right"></a>
+  <figcaption>The piano roll (<kbd>F4</kbd>) on the PIANO track: its chords over 4 beats, the velocity lane under them.</figcaption>
+</figure>
+<p>The track editor's track on a grid of pitches: the place for melodic tracks (bass, chords, leads).
+A click adds or selects a note, a drag moves it, a double click deletes it.</p>
+<dl class="legend">
+  <dt>Title and list</dt><dd><em>Piano Roll – PIANO</em>; the list beside it picks another track.</dd>
+  <dt>Keyboard</dt><dd>The pitches, with the C of each octave named (C3, C4, C5); the range shown is written under it.</dd>
+  <dt>Notes</dt><dd>Bars at their pitch and step, as long as the note; their shade follows the velocity.</dd>
+  <dt>Lane</dt><dd>As in the grid: one bar per note, for the setting the list picks (here VELOCITY).</dd>
+  <dt>Note editor</dt><dd>Stays under the roll, on the selected note.</dd>
+</dl>
+<p class="more">More: <a href="user-manual.html#piano-roll">Piano roll</a> in the user manual.</p>
+
+<!-- ───────────────────────────────────────────────────────────── -->
+<h2 id="song">7. Song panel</h2>
+<figure>
+  <a href="images/screenshots/song-panel.png"><img src="images/screenshots/song-panel.png" alt="The song panel: the song grid with one row per pattern and its clips, the automation lanes, the pattern list, the pattern description and the project buttons"></a>
+  <figcaption>The song panel (<kbd>F3</kbd>) on <em>Funk Song</em>: its clips, its automation lanes, the pattern list and the project.</figcaption>
+</figure>
+<p>A song places patterns one after another on a timeline of measures. The song, its patterns and the library are
+saved together as a project.</p>
+<dl class="legend">
+  <dt>Title</dt><dd>The song's name, its length in measures and its tempo.</dd>
+  <dt>Song grid</dt><dd>A ruler of measures, then one row per pattern used; each clip is a bar over the measures it plays, in the pattern's colour. Drag a clip to move it, its end to repeat it.</dd>
+  <dt>Automation lanes</dt><dd>Under the rows: a mixer setting of one track drawn over time (Cutoff PIANO, Pan PIANO, Mute CLAP, Echo send SNARE…); <strong>+ NEW AUTOMATION</strong> adds one.</dd>
+  <dt>Pattern list</dt><dd>Bottom left: the library's patterns, to drop into the song.</dd>
+  <dt>Pattern description</dt><dd>The selected pattern's description and its tags.</dd>
+  <dt>Project</dt><dd>The project's name, date and notes, and its buttons: <strong>Save</strong>, <strong>Save as</strong>, <strong>Open</strong>, <strong>Export</strong>, <strong>Import</strong>, <strong>New</strong>, <strong>Delete</strong>.</dd>
+</dl>
+<p class="more">More: <a href="user-manual.html#song">Song panel</a> in the user manual.</p>
+
+<!-- ───────────────────────────────────────────────────────────── -->
+<h2 id="synth">8. Synth editor</h2>
+<figure>
+  <a href="images/screenshots/synth-editor.png"><img src="images/screenshots/synth-editor.png" alt="The synth editor on the PIANO_CLAV preset: VCO1 to VCO3 with the scope, Voice and Unison, noise, Filter and Filter 2, FM, the envelopes, the LFOs, the modulation matrix and the master volume"></a>
+  <figcaption>The synth editor (<kbd>F6</kbd>) on PIANO_CLAV, the preset the PIANO track plays.</figcaption>
+</figure>
+<p>The built-in synth, for the tracks that play a synth preset instead of a sample. Every change plays at once,
+and the computer keyboard plays the preset as a piano (<kbd>←</kbd> <kbd>→</kbd> change the octave).</p>
+<dl class="legend">
+  <dt>Preset bar</dt><dd>The preset list and its buttons: delete (×), new (+), <strong>Duplicate</strong>, <strong>Revert</strong>, <strong>Tags</strong>, <strong>Export</strong>, <strong>Import</strong>; under it, the tracks that play the preset.</dd>
+  <dt>VCO1–VCO3</dt><dd>Three oscillators: waveform, octave, semitones, cents, width and gain; VCO1 has a sub, VCO2 sync and ring. The scope beside them shows the sum.</dd>
+  <dt>Voice, Unison</dt><dd>Mono or poly, glide and accent; unison layers with their detune and spread.</dd>
+  <dt>noise</dt><dd>A noise source with its own filter.</dd>
+  <dt>Filter, Filter 2</dt><dd>Two filters (low-pass, high-pass…, 12 or 24 dB), with their curve, in series or in parallel.</dd>
+  <dt>FM</dt><dd>Frequency modulation between the oscillators, with its algorithm.</dd>
+  <dt>Envelopes</dt><dd>The amplitude <strong>Envelope</strong>, the <strong>Filter Env</strong>, the <strong>Mod Env</strong> (ADSR faders) and the <strong>Pitch Env</strong>.</dd>
+  <dt>LFO1, LFO2</dt><dd>Two slow oscillators: wave, frequency, tempo sync, delay and retrigger.</dd>
+  <dt>Matrix</dt><dd>Four routes from a source (velocity, LFO, envelope…) to a destination (filter frequency, drive, attack…), with an amount.</dd>
+  <dt>Master</dt><dd>The preset's output volume.</dd>
+</dl>
+<p class="more">More: <a href="user-manual.html#synth">Synth editor</a> in the user manual.</p>
+
+<!-- ───────────────────────────────────────────────────────────── -->
+<h2 id="kit">9. Kit editor</h2>
+<figure>
+  <a href="images/screenshots/kit-editor.png"><img src="images/screenshots/kit-editor.png" alt="The kit editor on the matt kit: folder, title and notes, the table of its eleven samples with instrument and tracks, the selected sample's knobs and measurements, and its waveform"></a>
+  <figcaption>The kit editor (<kbd>Ctrl</kbd>+<kbd>K</kbd>) on the <em>matt</em> kit, its first sample CHH.wav selected.</figcaption>
+</figure>
+<p>A kit is a folder of samples. The kit editor shows the current kit, lets you set each sample's instrument and
+sound, and plays it from the computer keyboard.</p>
+<dl class="legend">
+  <dt>KIT</dt><dd>The kit's name, the folder its samples are read from, its title and notes (a click edits them); on the right, how many samples the pattern's tracks play.</dd>
+  <dt>Sample table</dt><dd>Number, file, <strong>Instrument</strong> (what the sample is, used by auto-assign), <strong>AUTO</strong> (the instrument guessed from the file name) and the tracks of the pattern that play it.</dd>
+  <dt>SAMPLE card</dt><dd><strong>Move to</strong> another kit; <strong>Gain</strong>, <strong>Transpose</strong>, <strong>Decay</strong>, <strong>Start</strong>, <strong>End</strong>, <strong>Attack</strong>, <strong>Hold</strong>, the loop points, <strong>Reverse</strong>, <strong>Loop</strong> and <strong>Gate</strong>.</dd>
+  <dt>Analysis</dt><dd>The sample's measured pitch, length, peak and RMS level, and the instrument detected.</dd>
+  <dt>Waveform</dt><dd>The whole sample, with its envelope drawn over it (the decay end is the vertical line).</dd>
+</dl>
+<p class="more">More: <a href="user-manual.html#kit">Kit editor</a> in the user manual.</p>
+
+<!-- ───────────────────────────────────────────────────────────── -->
+<h2 id="mixer">10. Mixer</h2>
+<figure>
+  <a href="images/screenshots/mixer.png"><img src="images/screenshots/mixer.png" alt="The mixer: a strip per track with echo and reverb sends, pan, mute, solo and fader, the Echo and Reverb returns, the Master bus with its compressor, and the output scope with the master volume"></a>
+  <figcaption>The mixer (<kbd>F12</kbd>): the tracks' strips, the two returns and the master bus.</figcaption>
+</figure>
+<p>A strip for each track of the pattern, then the shared effects and the master bus: the whole mix on one screen.
+The track editor stays on the right; a click on a strip's name opens its track there.</p>
+<dl class="legend">
+  <dt>Track strips</dt><dd>Per track: its <strong>Echo</strong> and <strong>Reverb</strong> sends, its <strong>Pan</strong>, <strong>M</strong> (mute) and <strong>S</strong> (solo), its fader (the track's volume) and its level meter. The strips that do not fit scroll with the bar under them.</dd>
+  <dt>ECHO</dt><dd>The shared echo: time in beats, feedback, tone, and how much goes on to the reverb; its return fader.</dd>
+  <dt>REVERB</dt><dd>The shared reverb: size, damping, spring; its return fader.</dd>
+  <dt>MASTER</dt><dd>The master bus: pre-gain, a compressor (threshold, ratio, attack, release, knee, makeup) with its curve, low cut and high cut.</dd>
+  <dt>Scope and Volume</dt><dd>At the bottom: the output's waveform, and the master volume.</dd>
+</dl>
+<p class="more">More: <a href="user-manual.html#output">Mixer</a> in the user manual.</p>
+
+</main>
+</body>
+</html>

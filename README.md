@@ -37,7 +37,9 @@ On Windows, a release holds a setup and a zip:
 ## Documentation
 
 - User manual: [`docs/user-manual.html`](docs/user-manual.html), with its
-  screenshots in `docs/images/`.
+  screenshots in `docs/images/screenshots/`.
+- Screenshots of each part of the window, with legends:
+  [`docs/screenshots.html`](docs/screenshots.html).
 - AI clients (MCP): [`docs/mcp-guide.html`](docs/mcp-guide.html).
 - Building from source, tests: [`DEVELOPMENT.md`](DEVELOPMENT.md).
 
