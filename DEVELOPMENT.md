@@ -1064,7 +1064,7 @@ Four experimental kits join the shipped ones, after `vintage60`: `metallic` (`MT
 ring modulation), `formant` (`VOX_*`: the vowel wavetable, two filters in parallel as formants), `industrial`
 (`IND_*`: fold, hard sync, the console noise, a driven filter) and `glitch` (`GLT_*`: the digital wavetable,
 short-loop noise, a retriggered LFO on the volume as a stutter, a random pitch on every note of the toms, perc and
-hit). Each has ten samples (kick, snare, clap, hats, crash, two toms and one to three of rimshot, cowbell, perc,
+hit). Each has ten samples (kick, snare, clap, hats, crash, two toms and two of rimshot, cowbell, perc,
 hit), rendered by the recipe of "Kits"; their 40 presets join `synth_presets.json`. A track whose kit lacks a sound
 may now borrow it from them: `assign_tests/data.rs` rewritten, as a meant change (the four kits' rows, and 100 rows
 of other kits whose last candidate is now one of theirs). No other snapshot changed.

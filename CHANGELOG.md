@@ -23,6 +23,9 @@
 - **Four experimental kits**: **metallic** (bells, pipes, a gong, an anvil), **formant** (drums that speak),
   **industrial** (folded and distorted) and **glitch** (bit-crushed, stuttered, never twice the same), each with its
   presets in the synth editor.
+- **Demos > Space Age & Concrete**: two songs on the sounds of the new kits, **Moog Parade** (1960s space-age pop,
+  metal pipes and talking drums) and **Objets sonores** (an electro-acoustic piece of objects on loops that never
+  line up twice).
 
 ## 0.1.4
 
