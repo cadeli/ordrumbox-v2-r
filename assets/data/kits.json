@@ -1547,5 +1547,317 @@
         "decay": 5000
       }
     ]
+  },
+  {
+    "name": "metallic",
+    "info": "metallic kit",
+    "desc": "rendered from the synth presets MTL_* (ordrumbox-probe preset --wav): struck steel, bells and pipes made with the metal wavetable, FM and ring modulation, a gong for a crash and an anvil for a cowbell",
+    "samples": [
+      {
+        "displayName": "KICK",
+        "key": "KICK",
+        "path": "metallic/kick.wav",
+        "peakDb": -3,
+        "rootMidi": 29,
+        "decay": 5000
+      },
+      {
+        "displayName": "SNARE",
+        "key": "SNARE",
+        "path": "metallic/snare.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "CLAP",
+        "key": "CLAP",
+        "path": "metallic/clap.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "RIMSHOT",
+        "key": "RIMSHOT",
+        "path": "metallic/rimshot.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "CHH",
+        "key": "CHH",
+        "path": "metallic/chh.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "OHH",
+        "key": "OHH",
+        "path": "metallic/ohh.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "CRASH",
+        "key": "CRASH",
+        "path": "metallic/crash.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "LO_TOM",
+        "key": "LO_TOM",
+        "path": "metallic/lo_tom.wav",
+        "peakDb": -3,
+        "rootMidi": 38,
+        "decay": 5000
+      },
+      {
+        "displayName": "HI_TOM",
+        "key": "HI_TOM",
+        "path": "metallic/hi_tom.wav",
+        "peakDb": -3,
+        "rootMidi": 50,
+        "decay": 5000
+      },
+      {
+        "displayName": "COWBELL",
+        "key": "COWBELL",
+        "path": "metallic/cowbell.wav",
+        "peakDb": -3,
+        "decay": 5000
+      }
+    ]
+  },
+  {
+    "name": "formant",
+    "info": "formant kit",
+    "desc": "rendered from the synth presets VOX_* (ordrumbox-probe preset --wav): drums that speak, the vowel wavetable and two filters side by side as formants, breathy hats and claps, a talking-drum perc and a sung chord hit",
+    "samples": [
+      {
+        "displayName": "KICK",
+        "key": "KICK",
+        "path": "formant/kick.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "SNARE",
+        "key": "SNARE",
+        "path": "formant/snare.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "CLAP",
+        "key": "CLAP",
+        "path": "formant/clap.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "CHH",
+        "key": "CHH",
+        "path": "formant/chh.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "OHH",
+        "key": "OHH",
+        "path": "formant/ohh.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "CRASH",
+        "key": "CRASH",
+        "path": "formant/crash.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "LO_TOM",
+        "key": "LO_TOM",
+        "path": "formant/lo_tom.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "HI_TOM",
+        "key": "HI_TOM",
+        "path": "formant/hi_tom.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "PERC",
+        "key": "PERC",
+        "path": "formant/perc.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "HIT",
+        "key": "HIT",
+        "path": "formant/hit.wav",
+        "peakDb": -3,
+        "decay": 5000
+      }
+    ]
+  },
+  {
+    "name": "industrial",
+    "info": "industrial kit",
+    "desc": "rendered from the synth presets IND_* (ordrumbox-probe preset --wav): folded sines, hard-synced metal and the console noise through a driven filter, hard and distorted",
+    "samples": [
+      {
+        "displayName": "KICK",
+        "key": "KICK",
+        "path": "industrial/kick.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "SNARE",
+        "key": "SNARE",
+        "path": "industrial/snare.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "CLAP",
+        "key": "CLAP",
+        "path": "industrial/clap.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "RIMSHOT",
+        "key": "RIMSHOT",
+        "path": "industrial/rimshot.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "CHH",
+        "key": "CHH",
+        "path": "industrial/chh.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "OHH",
+        "key": "OHH",
+        "path": "industrial/ohh.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "CRASH",
+        "key": "CRASH",
+        "path": "industrial/crash.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "LO_TOM",
+        "key": "LO_TOM",
+        "path": "industrial/lo_tom.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "HI_TOM",
+        "key": "HI_TOM",
+        "path": "industrial/hi_tom.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "PERC",
+        "key": "PERC",
+        "path": "industrial/perc.wav",
+        "peakDb": -3,
+        "decay": 5000
+      }
+    ]
+  },
+  {
+    "name": "glitch",
+    "info": "glitch kit",
+    "desc": "rendered from the synth presets GLT_* (ordrumbox-probe preset --wav): the digital wavetable and short-loop noise, stuttered claps and snares, zapped kicks and toms, and a perc and a hit that change with every note",
+    "samples": [
+      {
+        "displayName": "KICK",
+        "key": "KICK",
+        "path": "glitch/kick.wav",
+        "peakDb": -3,
+        "rootMidi": 28,
+        "decay": 5000
+      },
+      {
+        "displayName": "SNARE",
+        "key": "SNARE",
+        "path": "glitch/snare.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "CLAP",
+        "key": "CLAP",
+        "path": "glitch/clap.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "CHH",
+        "key": "CHH",
+        "path": "glitch/chh.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "OHH",
+        "key": "OHH",
+        "path": "glitch/ohh.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "CRASH",
+        "key": "CRASH",
+        "path": "glitch/crash.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "LO_TOM",
+        "key": "LO_TOM",
+        "path": "glitch/lo_tom.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "HI_TOM",
+        "key": "HI_TOM",
+        "path": "glitch/hi_tom.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "PERC",
+        "key": "PERC",
+        "path": "glitch/perc.wav",
+        "peakDb": -3,
+        "decay": 5000
+      },
+      {
+        "displayName": "HIT",
+        "key": "HIT",
+        "path": "glitch/hit.wav",
+        "peakDb": -3,
+        "decay": 5000
+      }
+    ]
   }
 ]

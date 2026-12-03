@@ -18,6 +18,11 @@
   sounds: folded kicks with a beater click, metallic hi-hats and cymbals, a second filter, drums that react to the
   velocity and vary a little from hit to hit, unison pads, vibratos, organ and vowel wavetables. Presets you edited
   are kept as they are; presets saved by an earlier release still load.
+- **Kits**: the kits made with the synth (808, 909, 606, CR-78, Simmons, latin, trap, minimal, 60s, punch) are
+  rendered again from the new presets.
+- **Four experimental kits**: **metallic** (bells, pipes, a gong, an anvil), **formant** (drums that speak),
+  **industrial** (folded and distorted) and **glitch** (bit-crushed, stuttered, never twice the same), each with its
+  presets in the synth editor.
 
 ## 0.1.4
 

@@ -130,6 +130,7 @@ default pan. It is edited by hand; `ordrumbox-core/src/instruments.rs` only read
   | `punch_synth` | `PUNCH_*` (tuned with `ordrumbox-probe wav` against the former `punchy` samples) |
   | `8bits` | `CHIP_*`, plus variants not kept as presets |
   | `electro` | its presets, each played at the sample's `rootMidi` |
+  | `metallic`, `formant`, `industrial`, `glitch` | `MTL_*`, `VOX_*`, `IND_*`, `GLT_*` |
 
   The recipe:
 
@@ -140,12 +141,13 @@ default pan. It is edited by hand; `ordrumbox-core/src/instruments.rs` only read
   cargo run -p ordrumbox-probe -- fix <file> --length <ms> --fade-out 20 --write   # end at −60 dB + 30 ms
   ```
 
-  Drums at C3 with `--gate 1` (a crash `0.3`, a whistle `0.35`); melodic sounds are named after their note: a bass
+  Then cut each file 30 ms after its end at −60 dB (`ordrumbox-probe wav` gives `endMs`), with a 20 ms fade-out.
+  Drums at C3 with `--gate 1` (a whistle `0.35`); melodic sounds are named after their note: a bass
   at C3 with `--gate 0.5`, a lead at C4 with `--gate 0.6`, a pad at C4 with `--gate 1.2`. Pulse waves carry DC:
   add `--highpass 30` to `fix`. `ordrumbox-probe/tests/synth_audio.rs` checks every factory preset.
 
-  The kits were rendered from the presets of release 0.1.4. The presets have been rewritten since (fold, metal,
-  second filter, matrix: "Changes of behaviour"); a kit sounds as the preset did until it is rendered again.
+  `8bits` and `electro` were rendered from presets that were not kept: they still sound as the synth of release
+  0.1.4 did. Every other kit of the table is rendered from the presets as they are now.
 
 ## Demos
 
@@ -1042,7 +1044,7 @@ same names, instruments and styles. Each keeps its tuning, envelope and filter, 
 `pitchPunch`, no empty matrix lines, the filter envelope's own ADSR when it moves the cutoff), and takes what suits
 its instrument: a folded sine and a noise click on the modulation envelope for the kicks, a sweep of the noise
 filter for the snares, a metal wavetable in the hi-hat and cymbal clusters, a second filter (a highpass under the
-drums, a sizzle band beside the cymbals), the velocity on a lowpass's opening, a random drift of pitch or tone on
+snares, claps and percussion, none under a kick or a tom, a sizzle band beside the cymbals), the velocity on a lowpass's opening, a random drift of pitch or tone on
 the played drums, octave filter envelopes, unison, vibratos and the organ, vowel and resonant wavetables on the
 melodic ones. The filter envelope's decay and depth, then the master volume, were fitted against
 `ordrumbox-probe preset --all` of the former presets: at C3 and velocity 0.8, a level stays within 2 dB and a
@@ -1050,3 +1052,19 @@ spectral centroid within 0.6 octave (the organs the brightest, now drawbar wavet
 already at the top come out quieter: `SYNTHPAD_SWEEP` by 3.3 dB, `STRINGS_PIZZ` and `SR601_PAD` by 2.6 dB. The
 former file is kept as `ordrumbox-probe/tests/fixtures/synth_presets_0_1_4.json`, which must still load and play.
 A library keeps only the presets its user edited: the others follow the new ones. No snapshot changed.
+
+The kits rendered by the synth are rendered again from these presets, by the recipe of "Kits" (each file under its
+name: no sample added or removed, `assign_tests/data.rs` unchanged): `808_like`, `909_like`, `606_like`,
+`cr78_like`, `simmons_like`, `latin_perc`, `trap_808`, `minimal`, `vintage60` and `punch_synth`, 121 samples, each as
+long as before within a few milliseconds (an open hi-hat, a cowbell or a crash up to 40 ms longer). `8bits` and
+`electro` keep their samples, `matt`, `human`, `delagrange` and `generated` are recordings or older renders, left
+as they are. No snapshot changed.
+
+Four experimental kits join the shipped ones, after `vintage60`: `metallic` (`MTL_*`: the metal wavetable, FM and
+ring modulation), `formant` (`VOX_*`: the vowel wavetable, two filters in parallel as formants), `industrial`
+(`IND_*`: fold, hard sync, the console noise, a driven filter) and `glitch` (`GLT_*`: the digital wavetable,
+short-loop noise, a retriggered LFO on the volume as a stutter, a random pitch on every note of the toms, perc and
+hit). Each has ten samples (kick, snare, clap, hats, crash, two toms and one to three of rimshot, cowbell, perc,
+hit), rendered by the recipe of "Kits"; their 40 presets join `synth_presets.json`. A track whose kit lacks a sound
+may now borrow it from them: `assign_tests/data.rs` rewritten, as a meant change (the four kits' rows, and 100 rows
+of other kits whose last candidate is now one of theirs). No other snapshot changed.
