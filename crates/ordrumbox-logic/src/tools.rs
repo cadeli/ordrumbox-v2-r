@@ -66,6 +66,7 @@ impl Tools<'_> {
             "regeneratePattern" => self.regenerate_pattern(args),
             "toggleGeneration" => self.toggle_generation(args),
             "togglePatternAuto" => self.toggle_pattern_auto(args),
+            "togglePatternPerform" => self.toggle_pattern_perform(args),
             "setPatternMacro" => self.set_macro(args),
             "regenerateTrack" => self.regenerate_track(args),
             "randomizeTrack" => self.randomize_track(args),

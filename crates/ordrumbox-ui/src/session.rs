@@ -163,6 +163,8 @@ mod session_pattern_info;
 mod session_pattern_loop;
 #[path = "session_pattern_tags.rs"]
 mod session_pattern_tags;
+#[path = "session_perform.rs"]
+mod session_perform;
 #[path = "session_piano.rs"]
 mod session_piano;
 #[path = "session_playback.rs"]

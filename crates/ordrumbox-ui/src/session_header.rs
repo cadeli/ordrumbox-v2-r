@@ -9,7 +9,7 @@
 use ordrumbox_core::scales::OCTAVE;
 use ordrumbox_core::steps::MAX_BEATS;
 use ordrumbox_core::style::{self, Macros};
-use ordrumbox_core::{Pattern, num, song};
+use ordrumbox_core::{Pattern, Trigger, num, song};
 use ordrumbox_logic::generate;
 
 use super::Session;
@@ -46,13 +46,10 @@ const EDIT_BUTTONS: [(&str, Command); 4] = [
 /// The generation's line buttons, lit while the lines they make are in auto mode.
 const PART_BUTTONS: [(&str, Command); 3] =
     [("DRUMS", Command::GenerateDrums), ("BASS", Command::GenerateBass), ("CHORDS", Command::GenerateChords)];
-/// The kit card's buttons: the sound assignment of Shift+G, H, J and K.
-const KIT_BUTTONS: [(&str, Command); 4] = [
-    ("RND", Command::SelectRandomDrumkit),
-    ("SYNTH", Command::ConvertToSynth),
-    ("ASSIGN", Command::AutoAssignAll),
-    ("SHUF", Command::RandomSamples),
-];
+/// The kit card's buttons: the sound assignment of Shift+H, J and K (a
+/// random kit is in the Kit menu, Shift+G).
+const KIT_BUTTONS: [(&str, Command); 3] =
+    [("SYNTH", Command::ConvertToSynth), ("ASSIGN", Command::AutoAssignAll), ("SHUF", Command::RandomSamples)];
 /// The space between a card's edge and its title (at scale 1).
 const TITLE_PAD: i32 = 6;
 
@@ -73,6 +70,7 @@ impl Session {
             if self.workspace != Workspace::Song {
                 self.pattern_items(layout, pattern, &c);
                 self.generation_items(layout, pattern, &c);
+                self.trigger_items(layout, &c);
             }
         } else {
             let at = c.card(HeaderCard::Transport);
@@ -216,6 +214,14 @@ impl Session {
         let bpm = self.tempo();
         let kind = Kind::Value { spec, value: bpm, label: Some("BPM".into()), text: num::text(bpm), lfo: false };
         layout.items.push(Item::new(Some(Id::Bpm), c.bpm, kind));
+    }
+
+    /// Perform's triggers, lit while armed and while their loop plays.
+    fn trigger_items(&self, layout: &mut PanelLayout, c: &HeaderControls) {
+        for (trigger, rect) in Trigger::ALL.into_iter().zip(c.triggers) {
+            let kind = Kind::Button { label: trigger.label().into(), on: self.is_trigger_lit(trigger) };
+            layout.items.push(Item::new(Some(Id::Command(Command::Perform(trigger))), rect, kind));
+        }
     }
 
     /// The pattern's length, its buttons and the edit card's.

@@ -2,6 +2,7 @@
 
 use crate::menu::Command;
 use crate::ui_input::{Key, MACOS};
+use ordrumbox_core::Trigger;
 
 /// What a letter that changes every track says when pressed without Shift.
 pub(super) fn shift_hint(code: Key) -> Option<&'static str> {
@@ -71,6 +72,8 @@ fn control_shortcut(code: Key, shift: bool) -> Option<Command> {
 fn plain_shortcut(code: Key, shift: bool) -> Option<Command> {
     use Command as C;
     Some(match code {
+        // Perform's triggers: the keys of the views, with Shift.
+        Key::F(n @ 5..=8) if shift => C::Perform(Trigger::ALL[usize::from(n - 5)]),
         Key::F(1) => C::Shortcuts,
         Key::F(2) => C::TrackEditor,
         Key::F(3) => C::SongView,

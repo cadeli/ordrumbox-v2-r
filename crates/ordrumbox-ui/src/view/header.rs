@@ -1,6 +1,6 @@
 //! Where the header's controls sit: from the window's margin, a strip of
 //! metal with a row of cards in the note editor's hardware look — the transport, the
-//! pattern, its editing, its generation, the kit and the views. A card holds
+//! pattern, its editing, its generation, Perform's triggers, the kit and the views. A card holds
 //! two rows of buttons and lists, then its knobs or spins; it keeps its place
 //! and its size whatever it shows (the song mode, no pattern).
 
@@ -38,12 +38,14 @@ pub enum HeaderCard {
     Pattern,
     Edit,
     Generate,
+    Perform,
     Kit,
     View,
 }
 
 impl HeaderCard {
-    pub const ALL: [Self; 6] = [Self::Transport, Self::Pattern, Self::Edit, Self::Generate, Self::Kit, Self::View];
+    pub const ALL: [Self; 7] =
+        [Self::Transport, Self::Pattern, Self::Edit, Self::Generate, Self::Perform, Self::Kit, Self::View];
 
     /// The title in its band.
     #[must_use]
@@ -53,6 +55,7 @@ impl HeaderCard {
             Self::Pattern => "PATTERN",
             Self::Edit => "EDIT",
             Self::Generate => "GENERATE",
+            Self::Perform => "PERFORM",
             Self::Kit => "KIT",
             Self::View => "VIEW",
         }
@@ -77,6 +80,8 @@ const ROW_TOPS: [i32; 2] = [2, 2 + ROW_H + CONTROL_GAP];
 /// column (at scale 1).
 const KNOB_H: i32 = 48;
 const KNOB_W: i32 = 46;
+/// The macro knobs' narrowest column: their labels are short, their values two digits.
+const MACRO_KNOB_W: i32 = 36;
 
 /// Where the header's controls are.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -84,7 +89,7 @@ pub struct HeaderControls {
     /// The metal behind the cards.
     pub metal: Rect,
     /// The cards, as [`HeaderCard::ALL`] lists them.
-    pub cards: [Rect; 6],
+    pub cards: [Rect; HeaderCard::ALL.len()],
     /// The mode switch: the pattern, the song.
     pub mode: [Rect; 2],
     pub play: Rect,
@@ -106,10 +111,13 @@ pub struct HeaderControls {
     pub scale: Rect,
     pub key: Rect,
     pub macros: [Rect; 3],
+    /// Perform's triggers, as [`ordrumbox_core::Trigger::ALL`] lists them:
+    /// break and drop over sweep and echo.
+    pub triggers: [Rect; 4],
     pub kit: Rect,
-    /// A random kit, every track on a synth sound, every track back on
-    /// auto-assign, a random sample on every track.
-    pub kit_buttons: [Rect; 4],
+    /// Every track on a synth sound, every track back on auto-assign, a
+    /// random sample on every track.
+    pub kit_buttons: [Rect; 3],
     /// The view buttons, as [`ViewButton::ALL`] lists them (the song's slot
     /// is empty: the mode switch is its button).
     pub views: [Rect; ViewButton::ALL.len()],
@@ -164,10 +172,10 @@ impl Cards {
         (top, bottom)
     }
 
-    /// A knob's column, as wide as its label.
-    fn knob(&mut self, label: &str) -> Rect {
+    /// A knob's column, `min_w` wide at least (at scale 1), and as wide as its label.
+    fn knob(&mut self, label: &str, min_w: i32) -> Rect {
         let s = self.s;
-        let w = (KNOB_W * s).max(text_width(label, s) + 4 * s);
+        let w = (min_w * s).max(text_width(label, s) + 4 * s);
         let rect = Rect::new(self.x, self.content_top(), w, KNOB_H * s);
         self.x += w + COLUMN_GAP * s;
         rect
@@ -191,7 +199,7 @@ pub fn header_controls(scale: Scale) -> HeaderControls {
     c.open();
     // PLAY twice as wide as REC, to stand out; both as wide as the mode switch.
     let (mode, [play, record]) = c.rows([36, 36], [48, 24]);
-    let bpm = c.knob("BPM");
+    let bpm = c.knob("BPM", KNOB_W);
     c.close();
 
     c.open();
@@ -206,20 +214,26 @@ pub fn header_controls(scale: Scale) -> HeaderControls {
     c.open();
     let ([style, generate, auto], parts) = c.rows([84, 20, 36], [46, 46, 48]);
     let ([scale_spin], [key]) = c.rows([86], [86]);
-    let macros = MACROS.map(|(_, label)| c.knob(label));
+    let macros = MACROS.map(|(_, label)| c.knob(label, MACRO_KNOB_W));
     c.close();
 
     c.open();
-    // The kit list over the sound assignment of Shift+G, H, J and K.
-    let ([kit], kit_buttons) = c.rows([170], [30, 44, 48, 36]);
+    // BREAK and SWEEP have five letters, DROP and ECHO four.
+    let ([break_, drop], [sweep, echo]) = c.rows([44, 36], [44, 36]);
+    c.close();
+
+    c.open();
+    // The kit list over the sound assignment of Shift+H, J and K.
+    let ([kit], kit_buttons) = c.rows([136], [44, 48, 36]);
     c.close();
 
     c.open();
     let ([grid, roll, synth], [mixer, kit_view]) = c.rows([36, 36, 40], [36, 36]);
     c.close();
 
-    let cards: [Rect; 6] = std::array::from_fn(|i| c.cards.get(i).copied().unwrap_or_default());
-    let right = cards[5].x + cards[5].w + METAL_PAD * s;
+    let cards: [Rect; HeaderCard::ALL.len()] = std::array::from_fn(|i| c.cards.get(i).copied().unwrap_or_default());
+    let last = cards[cards.len() - 1];
+    let right = last.x + last.w + METAL_PAD * s;
     let metal = Rect::new(metal_x, top, right - metal_x, HEADER_CONTROLS_HEIGHT * s);
     // The song's slot, closed: the mode switch is its button.
     let song = Rect::new(roll.x + roll.w, roll.y, 0, 0);
@@ -241,6 +255,7 @@ pub fn header_controls(scale: Scale) -> HeaderControls {
         scale: scale_spin,
         key,
         macros,
+        triggers: [break_, drop, sweep, echo],
         kit,
         kit_buttons,
         views: [grid, roll, song, synth, mixer, kit_view],

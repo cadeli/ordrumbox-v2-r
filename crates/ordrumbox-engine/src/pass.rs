@@ -17,9 +17,11 @@ use crate::strip_settings::{StripLfo, StripLock, strip_lfo, strip_settings};
 use crate::synth_preset::{SynthNote, SynthPresets, note_seconds, synth_patch};
 
 mod keymap;
+mod perform;
 mod song;
 mod song_notes;
 mod song_strips;
+mod strip_levels;
 
 pub use keymap::{build_keymap, key_strips, keymap_targets};
 pub use song::{HitsCache, SongContext, build_song_pass, build_song_pass_at, song_strips};

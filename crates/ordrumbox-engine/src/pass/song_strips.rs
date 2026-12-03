@@ -11,7 +11,8 @@ use ordrumbox_core::steps::TICK;
 use ordrumbox_core::{Pattern, Song, Track};
 use ordrumbox_dsp::StripSettings;
 
-use crate::strip_settings::{StripLfo, is_slap, set_strip_control, strip_control, strip_lfo, strip_settings};
+use super::strip_levels::{set_levels, set_per_tick};
+use crate::strip_settings::{StripLfo, strip_lfo, strip_settings};
 
 /// The ticks a pass spans, and its tempo.
 #[derive(Debug, Clone, Copy)]
@@ -87,33 +88,7 @@ fn volumes(song: &Song, tracks: &[Track], t: usize, positions: &[f64]) -> Vec<Op
 /// `strip` and `lfo` with the lanes of `instrument` other than its volume,
 /// mute and solo set over them, at each of `positions`.
 fn set_lanes(song: &Song, instrument: &str, positions: &[f64], strip: &mut StripSettings, lfo: &mut StripLfo) {
-    let cutoffs = lane_values(song, instrument, AutomationTarget::Cutoff, positions);
-    // A cutoff lane filters a track whose filter is off, as a note's lock
-    // does. Such a track's strip has its cutoff open (`allpass`), so where
-    // the lane sets nothing it passes everything as before.
-    if cutoffs.iter().any(Option::is_some) {
-        strip.filter_on = 1.0;
-    }
-    set_per_tick(&mut strip.cutoff, &mut lfo.cutoff, &cutoffs);
-    set_per_tick(&mut strip.pan, &mut lfo.pan, &lane_values(song, instrument, AutomationTarget::Pan, positions));
-    set_per_tick(&mut strip.q, &mut lfo.q, &lane_values(song, instrument, AutomationTarget::Q, positions));
-    for target in AutomationTarget::ALL {
-        // A slap is one echo: no feedback to set.
-        if target == AutomationTarget::DelayFeedback && is_slap(strip) {
-            continue;
-        }
-        let Some(mut value) = strip_control(strip, target) else { continue };
-        let levels = lane_values(song, instrument, target, positions);
-        if levels.is_empty() {
-            continue;
-        }
-        let mut ticks = Vec::new();
-        set_per_tick(&mut value, &mut ticks, &levels);
-        set_strip_control(strip, target, value);
-        if !ticks.is_empty() {
-            lfo.controls.push((target, ticks));
-        }
-    }
+    set_levels(strip, lfo, |target| lane_values(song, instrument, target, positions));
 }
 
 /// What the lanes of `song` set `target` of `instrument` to at each of
@@ -127,27 +102,6 @@ fn lane_values(song: &Song, instrument: &str, target: AutomationTarget, position
             .map(|value| target.to_control(value) as f32)
     };
     positions.iter().map(value_at).collect()
-}
-
-/// A strip's value and its LFO's ticks with `levels` (one per tick, or one
-/// for the whole pass) set over them: one value for the whole pass sets the
-/// strip and drops its LFO; values that change are set tick by tick, the
-/// LFO's own (or the strip's) where they set nothing.
-fn set_per_tick(value: &mut f32, ticks: &mut Vec<f32>, levels: &[Option<f32>]) {
-    let Some(&first) = levels.first() else { return };
-    if levels.iter().all(|&level| level == first) {
-        if let Some(level) = first {
-            *value = level;
-            ticks.clear();
-        }
-        return;
-    }
-    let own = std::mem::take(ticks);
-    *ticks = levels
-        .iter()
-        .enumerate()
-        .map(|(tick, level)| level.unwrap_or_else(|| own.get(tick).copied().unwrap_or(*value)))
-        .collect();
 }
 
 #[cfg(test)]

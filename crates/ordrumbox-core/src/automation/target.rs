@@ -109,6 +109,13 @@ impl AutomationTarget {
         }
     }
 
+    /// Whether it acts on each note as it starts (transpose, probability,
+    /// groove), not on the track's strip.
+    #[must_use]
+    pub const fn is_per_note(self) -> bool {
+        matches!(self, Self::Transpose | Self::Probability | Self::Groove)
+    }
+
     /// The bounds of the track's field, which a level's 0 and 1 set.
     fn range(self) -> (f64, f64) {
         Track::value_range(self.track_key()).unwrap_or((0.0, 1.0))

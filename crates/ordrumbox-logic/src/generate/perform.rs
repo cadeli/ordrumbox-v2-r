@@ -1,0 +1,226 @@
+//! Perform mode played by itself: for each loop of a pattern with
+//! `autoPerform`, the moves of that loop ([`LoopVariation`]) drawn from where
+//! it falls in the song form. The notes stay as written.
+//!
+//! - **break** section: the drop (kick and bass out);
+//! - **intro**, first half: the melodic tracks wait; **outro**, second half: the kick is gone;
+//! - the last loop before a new section: a filter sweep, then a break or an echo;
+//! - the other loops: now and then a secondary drum muted, or a track crushed
+//!   or saturated, for the loop.
+//!
+//! How often follows the pattern's Variation macro (none at 0). A locked
+//! track never moves. The same pattern and loop draw the same moves: an export
+//! plays what was heard.
+
+use ordrumbox_core::drum_taxonomy::{InstrumentFamily, instrument_family};
+use ordrumbox_core::json::Value;
+use ordrumbox_core::pattern_engine::pattern_ticks;
+use ordrumbox_core::style::MACRO_MAX;
+use ordrumbox_core::{AutomationTarget, LoopVariation, Macros, Move, Pattern, Rng, Trigger};
+
+use super::auto::PATTERN_SEED;
+use super::structure::SectionElement;
+
+/// The pattern key that turns Perform mode on.
+pub const PERFORM_KEY: &str = "autoPerform";
+
+/// The chance of a sweep before a new section, at no variation and at full.
+const SWEEP_CHANCE: (f64, f64) = (0.5, 1.0);
+/// The chance, at full variation, of a secondary drum muted for a loop.
+const MUTE_CHANCE: f64 = 0.3;
+/// The chance, at full variation, of a track crushed or saturated for a loop.
+const COLOR_CHANCE: f64 = 0.15;
+/// The level of a loop's bitcrush or saturation.
+const COLOR_LEVEL: f64 = 0.5;
+
+/// Whether `pattern` plays in Perform mode.
+#[must_use]
+pub fn plays_perform(pattern: &Pattern) -> bool {
+    pattern.extra.get(PERFORM_KEY).is_some_and(Value::is_true)
+}
+
+/// Perform mode on or off for `pattern`; whether it is on now.
+pub fn toggle_perform(pattern: &mut Pattern) -> bool {
+    let on = !plays_perform(pattern);
+    pattern.extra.insert(PERFORM_KEY, Value::Bool(on));
+    on
+}
+
+/// The moves of loop `index` of `pattern` in Perform mode, falling in
+/// `element` of the song form; none when the mode is off.
+#[must_use]
+pub fn plan_loop(pattern: &Pattern, index: u64, element: &SectionElement) -> LoopVariation {
+    let intensity = Macros::of(pattern).variation / MACRO_MAX;
+    if !plays_perform(pattern) || intensity <= 0.0 {
+        return LoopVariation::new();
+    }
+    let mut rng = loop_rng(pattern, index);
+    let mut variation = section_moves(pattern, element);
+    if element.name != "break" && element.is_last_loop_before_change {
+        let (low, high) = SWEEP_CHANCE;
+        if rng.chance(low + (high - low) * intensity) {
+            Trigger::Sweep.add_to(pattern, &mut variation);
+        }
+        if rng.chance(intensity) {
+            Trigger::Break.add_to(pattern, &mut variation);
+        } else if rng.chance(intensity) {
+            Trigger::Echo.add_to(pattern, &mut variation);
+        }
+    } else if element.name != "break" {
+        variation.append(passing_moves(pattern, intensity, &mut rng));
+    }
+    variation.retain(|m| pattern.tracks.get(m.track_index()).is_some_and(|t| !t.compose_lock));
+    variation
+}
+
+/// What the section itself asks: the drop of a break, the intro's entry, the outro's exit.
+fn section_moves(pattern: &Pattern, element: &SectionElement) -> LoopVariation {
+    let mut variation = LoopVariation::new();
+    let second_half = element.loop_in_element * 2 >= element.element_loops;
+    let whole = 0..u32::try_from(pattern_ticks(pattern)).unwrap_or(u32::MAX);
+    let wanted = |family: InstrumentFamily| match element.name.as_str() {
+        "intro" => !second_half && family.is_melodic(),
+        "outro" => second_half && family == InstrumentFamily::Kick,
+        _ => false,
+    };
+    if element.name == "break" {
+        Trigger::Drop.add_to(pattern, &mut variation);
+    }
+    for (t, track) in pattern.tracks.iter().enumerate() {
+        if wanted(instrument_family(&track.name)) {
+            variation.push(Move::mute(t, whole.clone()));
+        }
+    }
+    variation
+}
+
+/// A loop inside a section: now and then a secondary drum out, or a track coloured.
+fn passing_moves(pattern: &Pattern, intensity: f64, rng: &mut Rng) -> LoopVariation {
+    let mut variation = LoopVariation::new();
+    let whole = 0..u32::try_from(pattern_ticks(pattern)).unwrap_or(u32::MAX);
+    let tracks_of = |keep: fn(InstrumentFamily) -> bool| -> Vec<usize> {
+        let free = pattern.tracks.iter().enumerate().filter(|(_, t)| !t.compose_lock && !t.notes.is_empty());
+        free.filter(|(_, t)| keep(instrument_family(&t.name))).map(|(i, _)| i).collect()
+    };
+    if rng.chance(MUTE_CHANCE * intensity)
+        && let Some(&t) = rng.pick(&tracks_of(is_secondary_drum))
+    {
+        variation.push(Move::mute(t, whole.clone()));
+    }
+    if rng.chance(COLOR_CHANCE * intensity)
+        && let Some(&t) = rng.pick(&tracks_of(|family| family != InstrumentFamily::Kick))
+    {
+        let target = if rng.chance(0.5) { AutomationTarget::Bitcrush } else { AutomationTarget::Saturation };
+        if let Some(colour) = Move::level(t, whole, target, COLOR_LEVEL, COLOR_LEVEL) {
+            variation.push(colour);
+        }
+    }
+    variation
+}
+
+/// Hats, claps, cowbells and percussions: what can leave a loop unmissed.
+fn is_secondary_drum(family: InstrumentFamily) -> bool {
+    matches!(
+        family,
+        InstrumentFamily::Hat | InstrumentFamily::Clap | InstrumentFamily::Cowbell | InstrumentFamily::Perc
+    )
+}
+
+/// The random source of loop `index` of `pattern`: its seed when it has one,
+/// else its id, with the loop.
+fn loop_rng(pattern: &Pattern, index: u64) -> Rng {
+    let seed = pattern.extra.get(PATTERN_SEED).and_then(Value::as_f64).filter(|s| *s >= 1.0).map_or_else(
+        || pattern.id.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100_0000_01b3)),
+        // A seed is a whole number below 2^32 (`SEED_RANGE`): kept exactly.
+        |s| s as u64,
+    );
+    Rng::new(seed.wrapping_mul(1_000_003).wrapping_add(index))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::generate::Structure;
+    use ordrumbox_core::steps::TICK;
+    use ordrumbox_core::{Library, MoveKind};
+
+    /// Kick, snare, hat, perc and bass, each with a note, in Perform mode.
+    fn pattern(extra: &str) -> Pattern {
+        let text = format!(
+            r#"{{"patterns":[{{"name":"p","beatCount":4,"autoPerform":true{extra},"tracks":[
+                {{"name":"KICK","notes":[{{}}]}},{{"name":"SNARE","notes":[{{}}]}},{{"name":"CHH","notes":[{{}}]}},
+                {{"name":"PERC","notes":[{{}}]}},{{"name":"BASS","notes":[{{}}]}}]}}]}}"#
+        );
+        Library::parse(&text).unwrap().0.patterns[0].clone()
+    }
+
+    fn element(name: &str, loop_in_element: u64, element_loops: u64) -> SectionElement {
+        SectionElement {
+            name: name.into(),
+            number: 1,
+            loop_in_element,
+            is_last_loop_before_change: loop_in_element + 1 == element_loops,
+            element_loops,
+        }
+    }
+
+    fn muted(variation: &LoopVariation) -> Vec<usize> {
+        variation.moves().iter().filter(|m| m.kind() == MoveKind::Mute).map(Move::track_index).collect()
+    }
+
+    #[test]
+    fn off_or_without_variation_nothing_moves() {
+        let mut off = pattern("");
+        toggle_perform(&mut off);
+        assert!(!plays_perform(&off));
+        assert!(plan_loop(&off, 0, &element("break", 0, 1)).is_empty());
+        let still = pattern(r#","composeVariation":0"#);
+        assert!(plan_loop(&still, 0, &element("break", 0, 1)).is_empty());
+    }
+
+    #[test]
+    fn a_break_section_drops_the_kick_and_the_bass() {
+        assert_eq!(muted(&plan_loop(&pattern(""), 0, &element("break", 0, 1))), [0, 4]);
+    }
+
+    #[test]
+    fn the_intro_holds_the_melodic_tracks_back_then_lets_them_in() {
+        let p = pattern("");
+        assert!(muted(&plan_loop(&p, 0, &element("intro", 0, 4))).contains(&4), "the bass waits");
+        assert!(!muted(&plan_loop(&p, 2, &element("intro", 2, 4))).contains(&4));
+    }
+
+    #[test]
+    fn the_last_loop_of_a_section_sweeps_then_breaks_at_full_variation() {
+        let p = pattern(r#","composeVariation":100"#);
+        let variation = plan_loop(&p, 7, &element("chorus", 7, 8));
+        let sweeps = variation.moves().iter().filter(|m| matches!(m.kind(), MoveKind::Level { .. })).count();
+        assert!(sweeps > 0, "a sweep, sure at full variation");
+        assert!(variation.is_muted_at(0, 4 * TICK - 1), "and a break on the last beat");
+    }
+
+    #[test]
+    fn a_locked_track_never_moves() {
+        let mut p = pattern("");
+        p.tracks[0].compose_lock = true;
+        let variation = plan_loop(&p, 0, &element("break", 0, 1));
+        assert_eq!(muted(&variation), [4]);
+    }
+
+    #[test]
+    fn the_same_loop_draws_the_same_moves_and_stays_in_the_pattern() {
+        let p = pattern(r#","composeVariation":100"#);
+        let structure = Structure::default();
+        let ticks = 4 * TICK;
+        for index in 0..structure.total_loops() * 2 {
+            let element = structure.element(index);
+            let variation = plan_loop(&p, index, &element);
+            assert_eq!(variation, plan_loop(&p, index, &element), "loop {index}");
+            for m in variation.moves() {
+                assert!(m.track_index() < p.tracks.len() && m.ticks().end <= ticks && !m.ticks().is_empty());
+            }
+            let kick_and_bass = variation.is_muted_at(0, 0) && variation.is_muted_at(4, 0);
+            assert!(!kick_and_bass || element.name == "break", "loop {index}: kick and bass out together");
+        }
+    }
+}

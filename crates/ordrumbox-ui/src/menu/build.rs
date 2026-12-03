@@ -3,6 +3,7 @@
 
 use super::{Command, FocusTrack, Item, Menu, MenuState};
 use crate::ui_input::MACOS;
+use ordrumbox_core::Trigger;
 use std::borrow::Cow;
 
 fn command(label: impl Into<String>, shortcut: &'static str, command: Command, enabled: bool) -> Item {
@@ -209,6 +210,12 @@ fn generate_menu(s: &MenuState) -> Menu {
             check("Drums (auto)", "Shift+D", C::GenerateDrums, p, s.generation[0]),
             check("Bass (auto)", "Shift+S", C::GenerateBass, p, s.generation[1]),
             check("Chords (auto)", "", C::GenerateChords, p, s.generation[2]),
+            Item::Separator,
+            check("Perform by itself", "", C::PerformAuto, p, s.perform_auto),
+            command("Break on the next loop", "Shift+F5", C::Perform(Trigger::Break), s.plays_pattern),
+            command("Drop on the next loop", "Shift+F6", C::Perform(Trigger::Drop), s.plays_pattern),
+            command("Sweep on the next loop", "Shift+F7", C::Perform(Trigger::Sweep), s.plays_pattern),
+            command("Echo on the next loop", "Shift+F8", C::Perform(Trigger::Echo), s.plays_pattern),
             Item::Separator,
             check("Track in auto mode", "", C::TrackAuto, track, auto),
             check("Lock the track", "", C::LockTrack, track, s.locked),

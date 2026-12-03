@@ -48,7 +48,7 @@ their name (any case) and hold tracks named by their instrument (KICK, SNARE, CH
 listAllInstrumentsNames); a note's place is an absolute step, beat * stepsPerBeat + step. \
 Write patterns yourself, note by note (addNotesToPattern, updateTrack). orDrumbox's automatic \
 generation (generatePattern, regeneratePattern, regenerateTrack, randomizeTrack, toggleGeneration, \
-togglePatternAuto, setPatternMacro, and a track's autoMode) is only for when the user explicitly \
+togglePatternAuto, togglePatternPerform, setPatternMacro, and a track's autoMode) is only for when the user explicitly \
 asks for it, in words such as \"generate\", \"auto mode\" or \"random\": a request for a style, a \
 groove or a song is not such a request.";
 

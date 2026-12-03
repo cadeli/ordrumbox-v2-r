@@ -3,10 +3,12 @@
 //! of a pattern in auto mode posted ahead. The session reaches the engine
 //! only through it.
 
-use ordrumbox_core::{AutomationTarget, Track};
+use ordrumbox_core::{AutomationTarget, Track, Trigger};
 use ordrumbox_engine::{Controller, HostMix, HostTransport, Mode, PatternLoop, Position, SongLoop};
 use ordrumbox_logic::Editor;
+use ordrumbox_logic::generate::{self, Structure};
 
+use super::session_perform::PerformQueue;
 use crate::audio_output::{AudioOutput, OutputDevices, StartOutput};
 
 /// The next loop of a pattern in auto mode, posted ahead to the engine. Its
@@ -52,6 +54,10 @@ pub(super) struct Playback {
     /// Editor revision the playing pass was built from.
     played_revision: u64,
     upcoming_loop: Option<UpcomingLoop>,
+    /// Perform mode's triggers armed, and posted with their loop.
+    perform: PerformQueue,
+    /// The song form Perform mode follows, loop after loop.
+    structure: Structure,
 }
 
 impl std::fmt::Debug for Playback {
@@ -182,6 +188,7 @@ impl Playback {
 
     /// Play `mode` of `editor`'s library from pass `first`.
     pub(super) fn play_from(&mut self, editor: &Editor, mode: Mode, first: u64) {
+        self.plan_first(editor, mode, first);
         let Some(controller) = &mut self.controller else { return };
         self.upcoming_loop = None;
         controller.play_from(editor.library(), mode, first);
@@ -190,6 +197,7 @@ impl Playback {
 
     /// Play `mode` of `editor`'s library where it is.
     pub(super) fn play(&mut self, editor: &Editor, mode: Mode) {
+        self.plan_first(editor, mode, 0);
         let Some(controller) = &mut self.controller else { return };
         self.upcoming_loop = None;
         controller.play(editor.library(), mode);
@@ -237,12 +245,31 @@ impl Playback {
         }
     }
 
+    /// The moves Perform mode plays in pass `first` of `mode`, the first
+    /// one played: the next ones are drawn as the engine asks for them.
+    fn plan_first(&mut self, editor: &Editor, mode: Mode, first: u64) {
+        let (Some(controller), Mode::Pattern(p)) = (&mut self.controller, mode) else { return };
+        let Some(pattern) = editor.library().patterns.get(p) else { return };
+        controller.set_variation(first, generate::plan_loop(pattern, first, &self.structure.element(first)));
+    }
+
+    /// `trigger` armed for the next loop, or disarmed; whether it is armed now.
+    pub(super) fn toggle_trigger(&mut self, trigger: Trigger) -> bool {
+        self.perform.toggle(trigger)
+    }
+
+    /// Whether `trigger` is armed, or plays in the loop playing.
+    pub(super) fn is_trigger_lit(&self, trigger: Trigger) -> bool {
+        self.perform.is_lit(trigger, self.position().map(|at| at.pass))
+    }
+
     /// Stop; the loop posted ahead is dropped with what played.
     pub(super) fn stop(&mut self) {
         if let Some(controller) = &mut self.controller {
             controller.stop();
         }
         self.upcoming_loop = None;
+        self.perform.clear();
     }
 
     /// Song `s` left the library: it stops if it plays, and the song playing
@@ -289,6 +316,14 @@ impl Playback {
             && auto_loop(editor, p, pass)
         {
             upcoming = Some(UpcomingLoop { pattern_index: p, pass, tracks: playing });
+        }
+        if let (Some(pass), Mode::Pattern(p)) = (pending, controller.mode())
+            && let Some(pattern) = editor.library().patterns.get(p)
+        {
+            let triggers = self.perform.post(pass, position.map(|at| at.pass));
+            let mut variation = generate::plan_loop(pattern, pass, &self.structure.element(pass));
+            variation.append(Trigger::variation(&triggers, pattern));
+            controller.set_variation(pass, variation);
         }
         controller.update(editor.library());
         if let Some(mut next) = upcoming {

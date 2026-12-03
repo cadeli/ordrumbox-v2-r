@@ -13,13 +13,14 @@ use crate::editors::track_select_options;
 
 /// The tools of orDrumbox's automatic generation, which a client calls
 /// only when the user asks for generation ([`GENERATION_RULE`]).
-const GENERATION_TOOLS: [&str; 7] = [
+const GENERATION_TOOLS: [&str; 8] = [
     "generatePattern",
     "regeneratePattern",
     "regenerateTrack",
     "randomizeTrack",
     "toggleGeneration",
     "togglePatternAuto",
+    "togglePatternPerform",
     "setPatternMacro",
 ];
 /// What the description of each generation tool, and of a track's
@@ -217,6 +218,8 @@ const TOOLS: &str = r#"[
      "style": {"type": "string", "description": "For drums: the style (default: the pattern's)"}},
      "required": ["patternName", "part"]}},
   {"name": "togglePatternAuto", "description": "Every unlocked track of a pattern in auto mode (a new line every loop), or all out of it; the answer tells which.",
+   "inputSchema": {"type": "object", "properties": {"patternName": {"type": "string"}}, "required": ["patternName"]}},
+  {"name": "togglePatternPerform", "description": "A pattern in Perform mode (as it plays, breaks, drops, filter sweeps, echoes and mutes drawn loop after loop through the song form, its notes left as written; its variation macro sets how often), or out of it; the answer tells which.",
    "inputSchema": {"type": "object", "properties": {"patternName": {"type": "string"}}, "required": ["patternName"]}},
   {"name": "setPatternMacro", "description": "A generation macro of a pattern (0 to 100, 50 changes nothing); its lines are made again from its seed.",
    "inputSchema": {"type": "object", "properties": {
@@ -449,7 +452,7 @@ mod tests {
     fn the_tool_list_parses_with_the_settings() {
         let tools = tools();
         let tools = tools.as_array().unwrap();
-        assert_eq!(tools.len(), 75);
+        assert_eq!(tools.len(), 76);
         let update = tools.iter().find(|t| t.get("name").and_then(Value::as_str) == Some("updateTrack")).unwrap();
         let updates = &update.get("inputSchema").unwrap().get("properties").unwrap().get("updates").unwrap();
         let properties = updates.get("properties").unwrap();

@@ -345,6 +345,8 @@ fn patterns_are_generated() {
     assert!(call(&mut b, "regenerateTrack", r#"{"patternName":"rock","trackName":"KICK"}"#).is_err(), "locked");
     let auto = call(&mut b, "togglePatternAuto", r#"{"patternName":"rock"}"#);
     assert!(get(&auto.unwrap(), &["auto"]).as_bool().is_some());
+    let perform = call(&mut b, "togglePatternPerform", r#"{"patternName":"rock"}"#).unwrap();
+    assert_eq!(get(&perform, &["perform"]).as_bool(), Some(true));
     assert!(get(&call(&mut b, "listStyles", "{}").unwrap(), &["styles"]).as_array().is_some());
     assert!(get(&call(&mut b, "listScales", "{}").unwrap(), &["scales"]).as_array().is_some());
 }

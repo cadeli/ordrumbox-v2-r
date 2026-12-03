@@ -108,6 +108,12 @@ impl Tools<'_> {
         Ok(object([("auto", Value::Bool(on))]))
     }
 
+    pub(super) fn toggle_pattern_perform(&mut self, args: &Value) -> Result<Value, String> {
+        let p = self.pattern_arg(args)?;
+        let on = self.editor.toggle_pattern_perform(p).ok_or("No such pattern")?;
+        Ok(object([("perform", Value::Bool(on))]))
+    }
+
     pub(super) fn set_macro(&mut self, args: &Value) -> Result<Value, String> {
         let p = self.pattern_arg(args)?;
         let name = text(args, "macro")?;

@@ -6,7 +6,7 @@ use std::borrow::Cow;
 use std::sync::Arc;
 
 use ordrumbox_core::steps::TICK;
-use ordrumbox_core::{Library, Rng, Scales, song::BEATS_PER_MEASURE, song::clamp_bpm};
+use ordrumbox_core::{Library, LoopVariation, Rng, Scales, song::BEATS_PER_MEASURE, song::clamp_bpm};
 
 use crate::controller::{Controller, Mode};
 use crate::engine::HostMix;
@@ -42,9 +42,10 @@ fn exact_frames(ticks: f64, bpm: f64, rate: u32) -> f64 {
 }
 
 /// Called before each pass of a pattern render is built, with its number:
-/// where the tracks in auto mode get their new lines. It
-/// changes the render's own copy of the library, never the caller's.
-pub type BeforePass<'a> = &'a mut dyn FnMut(&mut Library, usize, u64);
+/// where the tracks in auto mode get their new lines, and what Perform mode
+/// plays in that pass. It changes the render's own copy of the library,
+/// never the caller's.
+pub type BeforePass<'a> = &'a mut dyn FnMut(&mut Library, usize, u64) -> LoopVariation;
 
 /// A stereo signal, left then right.
 pub type Stereo = (Vec<f32>, Vec<f32>);
@@ -67,9 +68,9 @@ fn render(
     mut before_pass: Option<BeforePass<'_>>,
 ) -> (Stereo, Vec<Stereo>) {
     let mut library = Cow::Borrowed(library);
-    let mut loop_start = |library: &mut Cow<'_, Library>, number: u64| {
+    let mut loop_start = |library: &mut Cow<'_, Library>, controller: &mut Controller, number: u64| {
         if let (Some(hook), Mode::Pattern(p)) = (before_pass.as_mut(), mode) {
-            hook(library.to_mut(), p, number);
+            controller.set_variation(number, hook(library.to_mut(), p, number));
         }
     };
     let (mut controller, mut audio) = Controller::with_rng(
@@ -87,14 +88,14 @@ fn render(
     };
     // Every track split from the mix: each is given to `aux`.
     audio.set_host_mix(HostMix { split: if track_count == 0 { 0 } else { u64::MAX }, ..HostMix::default() });
-    loop_start(&mut library, 0);
+    loop_start(&mut library, &mut controller, 0);
     controller.play(&library, mode);
     let (mut left, mut right) = (vec![0.0; length], vec![0.0; length]);
     let mut stems: Vec<Stereo> = (0..track_count).map(|_| (vec![0.0; length], vec![0.0; length])).collect();
     for from in (0..length).step_by(CHUNK) {
         let to = (from + CHUNK).min(length);
         if let Some(number) = controller.pending_pass() {
-            loop_start(&mut library, number);
+            loop_start(&mut library, &mut controller, number);
         }
         controller.update(&library);
         audio.render_split(&mut left[from..to], &mut right[from..to], |track, at, l, r| {
@@ -222,6 +223,7 @@ mod tests {
         let mut hook = |library: &mut Library, p: usize, number: u64| {
             library.patterns[p].tracks[0].notes.clear();
             passes.push(number);
+            LoopVariation::new()
         };
         let (silent, _) = render_pattern(&library, 0, 2, &setup, Some(&mut hook)).unwrap();
         assert!(silent.iter().all(|s| s.abs() < 1e-6));

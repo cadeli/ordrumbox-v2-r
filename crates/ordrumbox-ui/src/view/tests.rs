@@ -77,6 +77,7 @@ fn the_header_cards_are_apart_on_the_metal_and_hold_their_controls() {
         in_card(HeaderCard::Edit, &c.edit_buttons);
         in_card(HeaderCard::Generate, &[c.style, c.generate, c.auto, c.scale, c.key]);
         in_card(HeaderCard::Generate, &c.parts);
+        in_card(HeaderCard::Perform, &c.triggers);
         in_card(HeaderCard::Generate, &c.macros);
         in_card(HeaderCard::Kit, &[c.kit]);
         in_card(HeaderCard::View, &c.views);

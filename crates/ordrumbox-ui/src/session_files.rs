@@ -11,7 +11,7 @@ use super::session_user_data;
 use crate::file_request::FileRequest;
 use crate::picker::{Export, Outcome, Picker, Purpose};
 use crate::store;
-use ordrumbox_core::{Library, Pattern, Rng};
+use ordrumbox_core::{Library, LoopVariation, Pattern, Rng};
 use ordrumbox_engine::offline;
 use ordrumbox_engine::wav;
 use ordrumbox_logic::generate::{self, AutoGenerator};
@@ -23,12 +23,16 @@ use std::time::Instant;
 pub(super) const NOTHING_TO_RENDER: &str = "nothing to render with (no samples loaded)";
 
 /// `next_lines` (see `Session::with_auto_loops`) as the hook of an offline
-/// render, on the pattern it plays.
-pub(super) fn on_pattern(next_lines: &mut dyn FnMut(&mut Pattern, u64)) -> impl FnMut(&mut Library, usize, u64) + '_ {
+/// render, on the pattern it plays, with the moves Perform mode plays in
+/// each loop (as playback draws them: the export plays what was heard).
+pub(super) fn on_pattern(
+    next_lines: &mut dyn FnMut(&mut Pattern, u64),
+) -> impl FnMut(&mut Library, usize, u64) -> LoopVariation + '_ {
+    let structure = generate::Structure::default();
     move |library, p, number| {
-        if let Some(pattern) = library.patterns.get_mut(p) {
-            next_lines(pattern, number);
-        }
+        let Some(pattern) = library.patterns.get_mut(p) else { return LoopVariation::new() };
+        next_lines(pattern, number);
+        generate::plan_loop(pattern, number, &structure.element(number))
     }
 }
 

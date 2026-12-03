@@ -3,6 +3,11 @@
 ## Unreleased
 
 ### New
+- **Perform**: four triggers to play a pattern live without touching its notes, each on the next loop:
+  **BREAK** (the last beat silent), **DROP** (kick and bass out), **SWEEP** (a low-pass filter opening) and **ECHO**
+  (the last beat thrown into the echo). In the header's PERFORM card, after GENERATE, the **Generate** menu, keys **Shift F5–F8**.
+  **Generate > Perform by itself** draws them, and mutes and effects, loop after loop through the song form (the
+  **VAR** macro sets how often); the WAV export plays it too. MCP tool **togglePatternPerform**.
 - **Synth**: the filter envelope can move the cutoff in octaves (Filter Env, **curve**), for plucks and basses
   easier to shape in the low range; the sub-oscillator plays a sine, a triangle or a square (VCO1, **SubW**).
   A preset saved before sounds the same.
@@ -17,6 +22,8 @@
   frequencies.
 
 ### Changed
+- **Header**: the macro knobs are narrower, and the KIT card has no RND button any more (a random kit is in the
+  **Kit** menu, **Shift G**), to make room for the PERFORM card.
 - **Synth presets**: the factory presets are rewritten with the new synth, under the same names and about the same
   sounds: folded kicks with a beater click, metallic hi-hats and cymbals, a second filter, drums that react to the
   velocity and vary a little from hit to hit, unison pads, vibratos, organ and vowel wavetables. Presets you edited

@@ -85,6 +85,10 @@ pub enum Command {
     TapTempo,
     /// F9: a click on every beat.
     Metronome,
+    /// Shift+F5–F8: a Perform trigger armed for the next loop.
+    Perform(ordrumbox_core::Trigger),
+    /// Perform mode played by itself, loop after loop, on the pattern.
+    PerformAuto,
     /// Ctrl+R: the row keys put notes on the step that plays.
     Record,
     /// Recorded notes keep the timing played, or go on the step.
@@ -234,6 +238,10 @@ pub struct MenuState {
     pub has_zone: bool,
     pub has_selection: bool,
     pub playing: bool,
+    /// A pattern plays (not a song): Perform's triggers can be armed.
+    pub plays_pattern: bool,
+    /// The pattern plays in Perform mode by itself.
+    pub perform_auto: bool,
     pub metronome: bool,
     /// The song's loop plays.
     pub is_loop_on: bool,

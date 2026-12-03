@@ -29,7 +29,7 @@ const ADDED_BASS_VOLUME: f64 = 0.5;
 const KEY_OFFSET: &str = "autoKeyOffset";
 const SCALE: &str = "autoScale";
 /// The seed a pattern's lines are drawn from (♫ draws a new one, the macros keep it).
-const PATTERN_SEED: &str = "composeSeed";
+pub(super) const PATTERN_SEED: &str = "composeSeed";
 /// Seeds are drawn below this (whole numbers a JSON file keeps exactly).
 const SEED_RANGE: f64 = 4_294_967_296.0;
 /// The ♫ buttons' own auto flag: it can stay on while `auto_mode` is off

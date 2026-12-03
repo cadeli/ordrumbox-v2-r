@@ -136,6 +136,13 @@ impl Editor {
         self.edit(p, desc, None, generate::toggle_auto)
     }
 
+    /// Perform mode on pattern `p` on or off; whether it is now on.
+    pub fn toggle_pattern_perform(&mut self, p: usize) -> Option<bool> {
+        let desc =
+            |pattern: &Pattern| if generate::plays_perform(pattern) { "Perform on" } else { "Perform off" }.to_owned();
+        self.edit(p, desc, None, generate::toggle_perform)
+    }
+
     /// ♫ Drum on pattern `p` (in style `style`, else the pattern's): whether
     /// drum generation is now on.
     pub fn toggle_drums(

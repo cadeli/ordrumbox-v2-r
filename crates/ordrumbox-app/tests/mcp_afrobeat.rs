@@ -44,13 +44,14 @@ const FILL: &str = "afro fill";
 const STOP: &str = "afro stop";
 /// The tools of orDrumbox's automatic generation: the request does not ask
 /// for it, so the client calls none.
-const GENERATION_TOOLS: [&str; 7] = [
+const GENERATION_TOOLS: [&str; 8] = [
     "generatePattern",
     "regeneratePattern",
     "regenerateTrack",
     "randomizeTrack",
     "toggleGeneration",
     "togglePatternAuto",
+    "togglePatternPerform",
     "setPatternMacro",
 ];
 /// Measures of each harmony pattern: 16 beats.

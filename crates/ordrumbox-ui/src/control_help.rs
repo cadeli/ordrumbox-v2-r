@@ -5,6 +5,7 @@
 
 use crate::menu::Command;
 use crate::panel::{EditorTab, GenerationTab, Id, LfoParam, Step, ViewButton};
+use ordrumbox_core::Trigger;
 use ordrumbox_engine::kit::edit::SampleField;
 
 /// A control's tooltip: its whole name and what it does.
@@ -151,6 +152,11 @@ const fn command_help(command: Command) -> Option<Help> {
         Command::CompactTracks => ["Compact", "each track's loop cut to the part it repeats"],
         Command::GenerateDrums => ["Drums (Shift+D)", "drum lines generated in the style, new every loop; again: off"],
         Command::GenerateBass => ["Bass (Shift+S)", "a bass line generated in the style, new every loop; again: off"],
+        Command::PerformAuto => ["Perform by itself", "breaks, drops, sweeps and mutes drawn loop after loop"],
+        Command::Perform(Trigger::Break) => ["Break (Shift+F5)", "next loop: every track silent on its last beat"],
+        Command::Perform(Trigger::Drop) => ["Drop (Shift+F6)", "next loop: the kick and the bass out"],
+        Command::Perform(Trigger::Sweep) => ["Sweep (Shift+F7)", "next loop: a low-pass filter opening over it"],
+        Command::Perform(Trigger::Echo) => ["Echo (Shift+F8)", "next loop: its last beat thrown into the echo"],
         Command::GenerateChords => ["Chords", "chords generated in the style, new every loop; again: off"],
         Command::SelectRandomDrumkit => ["Random kit (Shift+G)", "a kit picked at random"],
         Command::ConvertToSynth => ["Synth (Shift+H)", "every track on a synth sound"],

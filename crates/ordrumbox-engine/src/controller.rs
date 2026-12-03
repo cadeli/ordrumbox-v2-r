@@ -14,7 +14,7 @@ use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex};
 
 use ordrumbox_core::song::clamp_bpm;
-use ordrumbox_core::{AutomationTarget, Library, Rng, Scales, Track};
+use ordrumbox_core::{AutomationTarget, Library, LoopVariation, Rng, Scales, Track};
 use ordrumbox_dsp::{MasterSettings, ReturnSettings};
 
 use crate::assign::{TrackSound, assign_track};
@@ -40,6 +40,8 @@ mod library_order;
 mod link;
 #[path = "controller/pattern_loop.rs"]
 mod pattern_loop;
+#[path = "controller/perform.rs"]
+mod perform;
 #[path = "controller/song_loop.rs"]
 mod song_loop;
 #[cfg(test)]
@@ -92,6 +94,9 @@ pub struct Controller {
     /// The pattern of each pass built in pattern mode, by pass number, oldest
     /// first (a rebuild comes after the build it replaces).
     pass_patterns: VecDeque<(u64, usize)>,
+    /// The moves of Perform mode each pattern pass is to play with, by pass
+    /// number ([`Self::set_variation`]).
+    variations: VecDeque<(u64, LoopVariation)>,
     /// Previews posted, oldest first, kept while the engine or the inbox may hold them.
     previews: VecDeque<Arc<Pass>>,
     /// Keymaps posted, oldest first, kept while the engine or the inbox may
@@ -203,6 +208,7 @@ impl Controller {
             song_notes: HitsCache::new(),
             sent: VecDeque::new(),
             pass_patterns: VecDeque::new(),
+            variations: VecDeque::new(),
             previews: VecDeque::new(),
             keymaps: VecDeque::new(),
             playing: false,
@@ -481,6 +487,9 @@ impl Controller {
         // Built whole, its LFOs from where the cut part starts, then cut.
         let first_tick = context.first_tick.saturating_sub(u64::from(first));
         let mut pass = build_pass(pattern, number, &mut self.rng, PassContext { first_tick, ..context }, bpm);
+        if let Some(variation) = self.variation_of(number) {
+            pass.apply_variation(pattern, variation);
+        }
         pass.cut(first, end);
         Some(pass)
     }
@@ -676,6 +685,7 @@ impl Controller {
     pub fn stop(&mut self) {
         lock(&self.link.inbox).command = Some(Command::Stop);
         self.playing = false;
+        self.variations.clear();
     }
 
     pub fn is_playing(&self) -> bool {
@@ -732,6 +742,7 @@ impl Controller {
         // The lowest number held, not the first: a jump starts the numbers again.
         if let Some(oldest) = self.sent.iter().map(|p| p.number).min() {
             self.pass_patterns.retain(|(n, _)| *n >= oldest);
+            self.variations.retain(|(n, _)| *n >= oldest);
         }
         release(&mut self.previews, false);
         release(&mut self.keymaps, true);

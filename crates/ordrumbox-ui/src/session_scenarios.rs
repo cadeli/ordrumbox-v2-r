@@ -469,6 +469,8 @@ mod files;
 mod library_order;
 #[path = "session_scenarios/midi_sync.rs"]
 mod midi_sync;
+#[path = "session_scenarios/perform.rs"]
+mod perform;
 #[path = "session_scenarios/transport.rs"]
 mod transport;
 #[path = "session_scenarios/whole_session.rs"]

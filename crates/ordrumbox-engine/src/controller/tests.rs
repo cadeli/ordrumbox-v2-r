@@ -358,3 +358,27 @@ fn a_pattern_loop_cuts_the_passes_and_a_seek_starts_inside_them() {
     controller.jump(&library, 0);
     assert_eq!(last(&controller), (tick, 2 * tick, 2), "a jump forgets the seek");
 }
+
+#[test]
+fn a_pass_plays_with_the_variation_set_for_it_until_stop() {
+    let (library, _) =
+        Library::parse(r#"{"patterns":[{"name":"p","tracks":[{"name":"KICK","notes":[{"beat":0},{"beat":2}]}]}]}"#)
+            .unwrap();
+    let (mut controller, _audio) = Controller::new(8000.0, bank(), Scales::default(), SynthPresets::default());
+    let events = |c: &Controller| c.sent.back().map(|p| p.events.len()).expect("a pass");
+    let tick = ordrumbox_core::steps::TICK;
+    let mut variation = LoopVariation::new();
+    variation.push(ordrumbox_core::Move::mute(0, 0..2 * tick));
+
+    controller.set_variation(1, variation.clone());
+    controller.play(&library, Mode::Pattern(0));
+    assert_eq!(events(&controller), 2, "set for another pass");
+
+    controller.set_variation(0, variation);
+    controller.refresh(&library);
+    assert_eq!(events(&controller), 1, "the note of beat 0 muted");
+
+    controller.stop();
+    controller.play(&library, Mode::Pattern(0));
+    assert_eq!(events(&controller), 2, "forgotten on Stop");
+}
