@@ -352,3 +352,19 @@ fn a_list_that_fails_is_said_and_the_preferences_still_open() {
     assert!(s.overlay_open());
     assert_eq!(s.message, "preferences: audio devices: host gone");
 }
+
+#[test]
+fn the_cursor_reaches_the_last_measure_of_a_song_that_ends_inside_it() {
+    let (mut s, _audio) = session(
+        r#"{"songs":[{"name":"s","clips":[{"pattern":"p","startMeasure":0,"measureCount":2.5}]}],
+            "patterns":[{"name":"p","tracks":[]}]}"#,
+    );
+    s.show_mode(PlayMode::Song);
+    s.move_song_cursor(2);
+    assert_eq!((s.transport.song_cursor, s.song_cursor_measure(), s.playhead_measure()), (2, 2.0, 2));
+    assert_eq!(s.message, "cursor at measure 3");
+    s.move_song_cursor(1);
+    assert_eq!(s.transport.song_cursor, 2, "the last measure, the one the song ends in");
+    s.move_song_cursor(-1);
+    assert_eq!(s.transport.song_cursor, 1);
+}

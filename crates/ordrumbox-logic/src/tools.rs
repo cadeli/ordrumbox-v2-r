@@ -403,8 +403,7 @@ impl Tools<'_> {
 
     fn compact_pattern(&mut self, args: &Value) -> Result<Value, String> {
         let p = self.pattern_arg(args)?;
-        let desc = format!("Compact the tracks of \"{}\"", self.library().patterns[p].display_name());
-        let compacted = self.editor.batch(&desc, |editor| editor.compact_pattern(p));
+        let compacted = self.editor.compact_pattern(p);
         Ok(object([("tracksCompacted", count(compacted))]))
     }
 }

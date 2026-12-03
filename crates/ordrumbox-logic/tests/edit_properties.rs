@@ -207,9 +207,7 @@ impl Fuzz {
             }
             2 => {
                 let n = self.note(p, t);
-                let (beat, step, pitch) =
-                    self.notes(p, t).get(n).map_or((1, 1, 0.0), |note| (note.beat, note.step, note.pitch));
-                self.editor.delete_note(p, t, beat, step, pitch);
+                self.editor.delete_note(p, t, n);
                 Outcome::new("delete_note", false)
             }
             3 => {
@@ -797,7 +795,7 @@ fn compacting_keeps_what_plays() {
         let after = &editor.library().patterns[0];
 
         assert_eq!(plays(after), plays(&pattern), "case {case}: the same notes play");
-        assert_eq!(editor.history().undo_len(), compacted, "case {case}: one step per compacted track");
+        assert_eq!(editor.history().undo_len(), usize::from(compacted > 0), "case {case}: one undo step");
         for (t, (track, before)) in after.tracks.iter().zip(&pattern.tracks).enumerate() {
             let changed = track != before;
             assert!(!changed || track.notes.len() < before.notes.len(), "case {case}, track {t}: a note removed");

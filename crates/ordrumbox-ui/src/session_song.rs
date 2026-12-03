@@ -433,8 +433,9 @@ impl Session {
     }
 
     pub(super) fn remove_song(&mut self) {
-        if self.song_playing() {
-            self.playback.stop();
+        let selected = self.editor.selected_song();
+        if selected < self.editor.library().songs.len() {
+            self.playback.remove_song(selected);
         }
         let name = self.song().map(|song| song.name.clone()).unwrap_or_default();
         if self.editor.remove_song(None) {

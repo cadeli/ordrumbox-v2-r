@@ -11,8 +11,9 @@ use crate::picker::PickerLayout;
 use crate::scale::Scale;
 use crate::view::View;
 use crate::{action_log, image, menu, picker, theme, view};
+use ordrumbox_core::steps::TICK;
 use ordrumbox_core::{Library, Song};
-use ordrumbox_engine::{Mode, Position};
+use ordrumbox_engine::Mode;
 
 impl Session {
     /// The window split for `size` (a real window size): the main editor
@@ -64,7 +65,6 @@ impl Session {
         self.note_actions();
         self.note_message();
         let layout = self.panel_layout(canvas.width(), canvas.height(), scale);
-        let position = self.playback.position();
         let size = (canvas.width(), canvas.height(), scale);
         let played = self.played_fraction(self.waiting_blink());
         let shown_beats = self.follow_beats(size, played);
@@ -72,7 +72,8 @@ impl Session {
             self.roll_follow_playhead();
         }
         let library = self.editor.library();
-        let song = song_text(library, self.playing_song(library), position, self.editor.selected_song());
+        let playing = self.playing_song(library).zip(self.playback.tick());
+        let song = song_text(library, playing, self.editor.selected_song());
         // Smoothed per-track levels for the VU meter stripe (peak-hold + decay).
         let levels = self.chrome.smooth_levels(&self.playback.levels()).to_vec();
         let pattern = self.pattern();
@@ -176,7 +177,7 @@ impl Session {
                 .map(|clip| clip.local_tick as f64 / clip.pattern_ticks.max(1) as f64),
             _ => {
                 let beats = self.pattern().map_or(1, |p| p.beat_count());
-                let ticks = f64::from(beats) * f64::from(ordrumbox_core::steps::TICK);
+                let ticks = f64::from(beats) * f64::from(TICK);
                 self.playback.pattern_tick().map(|tick| f64::from(tick) / ticks)
             }
         }
@@ -238,16 +239,16 @@ impl Session {
     }
 }
 
-/// The header's song text: the song playing and where it is, else the one
-/// selected.
-fn song_text(library: &Library, playing: Option<&Song>, position: Option<Position>, selected: usize) -> Option<String> {
-    match (playing, position) {
-        (Some(song), Some(p)) => {
-            let total = song.length_measures().max(1.0);
-            let measure = (p.pass as f64 + p.frame as f64 / p.frames.max(1) as f64) % total;
-            Some(format!("SONG {}  measure {}/{}", song.name, measure.floor() + 1.0, total.ceil()))
+/// The header's song text: the song playing and the measure it plays at
+/// transport tick `tick` (in a loop over a region, a measure of the
+/// region), else the one selected.
+fn song_text(library: &Library, playing: Option<(&Song, u64)>, selected: usize) -> Option<String> {
+    match playing {
+        Some((song, tick)) => {
+            let measure = song.measure_at_tick(tick as f64, f64::from(TICK)).floor() + 1.0;
+            Some(format!("SONG {}  measure {measure}/{}", song.name, song.length_measures().max(1.0).ceil()))
         }
-        _ => library.songs.get(selected).map(|s| format!("song {}", s.name)),
+        None => library.songs.get(selected).map(|s| format!("song {}", s.name)),
     }
 }
 
@@ -259,4 +260,30 @@ fn playhead_in_window(played: f64, total_beats: i32, start_beat: i32, shown_beat
     let start = f64::from(start_beat);
     let page_end = (start + f64::from(shown_beats)).min(f64::from(total_beats));
     ((global_beat - start) / (page_end - start).max(1.0)).clamp(0.0, 1.0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The ticks of `measures` measures of four beats.
+    fn ticks(measures: f64) -> u64 {
+        (measures * 4.0 * f64::from(TICK)) as u64
+    }
+
+    #[test]
+    fn the_header_says_the_measure_the_song_plays_from_its_tick() {
+        let (library, _) = Library::parse(
+            r#"{"songs":[{"name":"s","clips":[{"pattern":"p","startMeasure":0,"measureCount":16}]},
+                {"name":"half","clips":[{"pattern":"p","startMeasure":0,"measureCount":2.5}]}],
+                "patterns":[{"name":"p","tracks":[]}]}"#,
+        )
+        .unwrap();
+        let [song, half] = &library.songs[..] else { panic!("two songs") };
+        // In a loop over measures 5–6, the passes count on, the tick goes back to measure 5.
+        assert_eq!(song_text(&library, Some((song, ticks(4.5))), 0).as_deref(), Some("SONG s  measure 5/16"));
+        assert_eq!(song_text(&library, Some((half, ticks(2.2))), 0).as_deref(), Some("SONG half  measure 3/3"));
+        assert_eq!(song_text(&library, Some((half, ticks(2.6))), 0).as_deref(), Some("SONG half  measure 1/3"));
+        assert_eq!(song_text(&library, None, 1).as_deref(), Some("song half"));
+    }
 }

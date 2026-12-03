@@ -55,19 +55,6 @@ pub(super) fn category_lines_where(keep: impl Fn(&str) -> bool) -> Vec<(Instrume
         .collect()
 }
 
-/// Where item `t` of a list is once the item `from` moved to `to`.
-pub(super) fn moved_index(t: usize, from: usize, to: usize) -> usize {
-    if t == from {
-        to
-    } else if from < t && t <= to {
-        t - 1
-    } else if to <= t && t < from {
-        t + 1
-    } else {
-        t
-    }
-}
-
 impl Session {
     /// The grid's layout, when the grid is shown.
     pub(super) fn grid_layout(&self, size: (i32, i32, Scale)) -> Option<view::Layout> {
@@ -313,7 +300,7 @@ impl Session {
             return;
         }
         let Some(to) = self.pattern().map(|p| to.min(p.tracks.len() - 1)) else { return };
-        self.selection.follow_tracks(|t| moved_index(t, from, to));
+        self.selection.follow_tracks(|t| num::moved_index(t, from, to));
         self.chrome.hover = None;
         self.edited();
     }

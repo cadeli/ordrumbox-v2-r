@@ -196,10 +196,15 @@ impl Editor {
     }
 
     /// Pattern > Compact tracks (the tools panel's button): every track of
-    /// pattern `p`, one undo step each; how many changed.
+    /// pattern `p`, as one undo step; how many changed.
     pub fn compact_pattern(&mut self, p: usize) -> usize {
-        let tracks = self.library.patterns.get(p).map_or(0, |pattern| pattern.tracks.len());
-        (0..tracks).filter(|&t| self.compact_track(p, t)).count()
+        self.edit(
+            p,
+            |pattern| format!("Compact the tracks of \"{}\"", pattern.display_name()),
+            None,
+            |pattern| pattern.tracks.iter_mut().map(Track::compact_loop).filter(|&changed| changed).count(),
+        )
+        .unwrap_or(0)
     }
 
     pub fn clean_track(&mut self, p: usize, t: usize) -> bool {

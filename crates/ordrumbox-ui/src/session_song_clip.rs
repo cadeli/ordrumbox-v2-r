@@ -37,16 +37,16 @@ impl Session {
     /// Clip `clip` repeated right after itself (its menu's Next, Ctrl+D), the
     /// copy selected, so that Ctrl+D again goes on.
     pub(super) fn repeat_clip(&mut self, clip: usize) {
-        let Some(clip) = self.song().and_then(|song| song.clips.get(clip).cloned()) else { return };
-        let label = self.pattern_label(&clip.pattern_id);
-        let repeated = self.editor.repeat_pattern_at_measure(clip.start_measure, None);
+        let Some(pattern_id) = self.song().and_then(|song| song.clips.get(clip)).map(|c| c.pattern_id.clone()) else {
+            return;
+        };
+        let label = self.pattern_label(&pattern_id);
+        let repeated = self.editor.repeat_song_clip(clip, None);
         if let Ok(copy) = &repeated {
             self.song_panel.selected_clip = Some((copy.pattern_id.clone(), copy.start_measure));
         }
-        let result = repeated.map(|_| {
-            let at = f64::from(clip.start_measure) + clip.length_measures + 1.0;
-            format!("\"{label}\" repeated at measure {}", ordrumbox_core::num::text(at))
-        });
+        let result =
+            repeated.map(|copy| format!("\"{label}\" repeated at measure {}", u64::from(copy.start_measure) + 1));
         self.song_edit_result(result);
     }
 }

@@ -34,6 +34,8 @@ mod audio;
 mod audition;
 #[path = "controller/host.rs"]
 mod host;
+#[path = "controller/library_order.rs"]
+mod library_order;
 #[path = "controller/link.rs"]
 mod link;
 #[path = "controller/pattern_loop.rs"]
@@ -256,22 +258,6 @@ impl Controller {
     /// The pattern pass `number` was last built from.
     fn pattern_of(&self, number: u64) -> Option<usize> {
         self.pass_patterns.iter().rev().find(|(n, _)| *n == number).map(|(_, p)| *p)
-    }
-
-    /// Pattern `p` left the library: the later ones move down one. Playback
-    /// stops when `p` plays or is the one to play next.
-    pub fn remove_pattern(&mut self, p: usize) {
-        let Mode::Pattern(selected) = self.mode else { return };
-        if selected == p || self.pass_patterns.iter().any(|(_, q)| *q == p) {
-            self.stop();
-            self.pass_patterns.clear();
-            return;
-        }
-        let shift = |q: usize| if q > p { q - 1 } else { q };
-        self.mode = Mode::Pattern(shift(selected));
-        for (_, q) in &mut self.pass_patterns {
-            *q = shift(*q);
-        }
     }
 
     /// Master bus settings.

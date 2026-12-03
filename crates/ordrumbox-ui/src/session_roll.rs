@@ -274,8 +274,7 @@ impl Session {
 
     /// Delete note `n` of track `t`.
     pub(super) fn roll_delete_note(&mut self, t: usize, n: usize) -> bool {
-        let Some(note) = self.track(t).and_then(|track| track.notes.get(n)).cloned() else { return false };
-        let deleted = self.editor.delete_note(self.pattern_index, t, note.beat, note.step, note.pitch);
+        let deleted = self.editor.delete_note(self.pattern_index, t, n);
         if deleted {
             if self.selection.selected == Some((t, n)) {
                 self.selection.selected = None;

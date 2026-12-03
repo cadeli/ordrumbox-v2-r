@@ -13,6 +13,12 @@ use ordrumbox_core::steps::step_percent;
 use ordrumbox_core::{Note, Pattern, Rng, Track};
 use std::ops::RangeInclusive;
 
+/// A note of `track` with the defaults at `beat`/`beat_step`, at `pitch`.
+pub(super) fn new_note(track: &Track, beat: i32, beat_step: i32, pitch: f64) -> Note {
+    let percent = step_percent(beat_step, track.steps_per_beat);
+    Note { beat, step: beat_step, pitch, step_percent: Some(percent), ..Note::default() }
+}
+
 impl Editor {
     /// Add a note (defaults) at `beat`/`beat_step`; its index in the track.
     pub fn add_note(&mut self, p: usize, t: usize, beat: i32, beat_step: i32, pitch: f64) -> Option<usize> {
@@ -30,8 +36,7 @@ impl Editor {
             |track| format!("Add note on {} in \"{pattern}\"", track.name),
             None,
             |track| {
-                let percent = step_percent(beat_step, track.steps_per_beat);
-                let mut note = Note { beat, step: beat_step, pitch, step_percent: Some(percent), ..Note::default() };
+                let mut note = new_note(track, beat, beat_step, pitch);
                 if let Some(velocity) = velocity {
                     note.velocity = velocity.clamp(0.0, 1.0);
                 }
@@ -43,18 +48,15 @@ impl Editor {
         )
     }
 
-    /// Delete the last note at `beat`/`beat_step` with that pitch.
-    pub fn delete_note(&mut self, p: usize, t: usize, beat: i32, beat_step: i32, pitch: f64) -> bool {
+    /// Delete note `n` of track `t`; whether there was one.
+    pub fn delete_note(&mut self, p: usize, t: usize, n: usize) -> bool {
         let Some(pattern) = self.library.patterns.get(p).map(|p| p.display_name().to_owned()) else { return false };
         self.edit_track(
             p,
             t,
             |track| format!("Delete note on {} in \"{pattern}\"", track.name),
             None,
-            |track| {
-                let found = track.notes.iter().rposition(|n| n.beat == beat && n.step == beat_step && n.pitch == pitch);
-                found.map(|i| track.notes.remove(i)).is_some()
-            },
+            |track| (n < track.notes.len()).then(|| track.notes.remove(n)).is_some(),
         )
         .unwrap_or(false)
     }

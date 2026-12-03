@@ -4,14 +4,12 @@
 
 use super::Session;
 use super::session_labels::{beat_label, notes_label};
-use crate::menu_action::{RollAction, RollChord};
+use crate::menu_action::RollAction;
 use crate::panel::{Dropdown, Id};
 use crate::piano_roll::pitch_row;
-use ordrumbox_core::Pattern;
 use ordrumbox_core::midi_keys::{MIDI_MIN, key_name};
 use ordrumbox_core::num;
-use ordrumbox_core::pattern::DEFAULT_BEAT_COUNT;
-use ordrumbox_logic::composition;
+use ordrumbox_logic::composition::{self, Chord};
 
 impl Session {
     /// The keyboard: clear the track, or write the next progression from
@@ -37,7 +35,7 @@ impl Session {
             None => (RollAction::AddNote { step, pitch }, "Add note".to_owned()),
             Some(n) => (RollAction::DeleteNote(n), "Delete note".to_owned()),
         };
-        let chords = RollChord::ALL
+        let chords = Chord::ALL
             .map(|chord| (RollAction::AddChord { chord, step, root: pitch }, format!("Add {} chord", chord.name())));
         let lines = std::iter::once(note).chain(chords);
         self.chrome.widgets.open_dropdown(Dropdown::menu(Id::RollMenu, x, y, title, lines));
@@ -69,23 +67,11 @@ impl Session {
         }
     }
 
-    /// Add the notes of `chord` from `root` the step has not got, the
-    /// first selected.
-    pub(super) fn roll_chord(&mut self, t: usize, step: i64, root: f64, chord: RollChord) {
+    /// Add the notes of `chord` from `root` the step has not got (one undo
+    /// step), the first selected.
+    pub(super) fn roll_chord(&mut self, t: usize, step: i64, root: f64, chord: Chord) {
         let (beat, beat_step) = self.roll_beat(t, step);
-        let Some(track) = self.track(t) else { return };
-        let name = track.name.clone();
-        let existing: Vec<f64> =
-            track.notes.iter().filter(|n| n.beat == beat && n.step == beat_step).map(|n| n.pitch).collect();
-        let mut added = Vec::new();
-        for interval in chord.intervals() {
-            let pitch = root + interval;
-            if !existing.contains(&pitch)
-                && let Some(n) = self.editor.add_note(self.pattern_index, t, beat, beat_step, pitch)
-            {
-                added.push(n);
-            }
-        }
+        let added = self.editor.add_chord(self.pattern_index, t, beat, beat_step, root, chord);
         let Some(&first) = added.first() else {
             self.message = "Chord already present".into();
             return;
@@ -94,6 +80,7 @@ impl Session {
         self.selection.selected = Some((t, first));
         let row = pitch_row(self.track_transpose(t) + root);
         self.roll.cursor = Some((step, row));
+        let name = self.track(t).map(|track| track.name.clone()).unwrap_or_default();
         self.message = format!(
             "Added {} chord ({}) - {name} @ {}",
             chord.name(),
@@ -103,32 +90,23 @@ impl Session {
     }
 
     /// Replace the track's notes with the next progression from `tonic`,
-    /// a chord per measure.
+    /// a chord per measure (one undo step).
     pub(super) fn roll_sequence_from(&mut self, t: usize, tonic: f64) {
         let progression = composition::progression(self.roll.sequence);
-        let beat_count = self.pattern().map_or(DEFAULT_BEAT_COUNT, Pattern::beat_count);
-        let planned = composition::progression_notes(progression, tonic, beat_count);
-        if planned.is_empty() {
+        let count = self.editor.write_progression(self.pattern_index, t, progression, tonic);
+        if count == 0 {
             return;
-        }
-        if self.track(t).is_some_and(|track| !track.notes.is_empty()) {
-            self.editor.clean_track(self.pattern_index, t);
-        }
-        let mut first = None;
-        for &(beat, pitch) in &planned {
-            let n = self.editor.add_note(self.pattern_index, t, beat, 0, pitch);
-            first = first.or(n);
         }
         self.roll.sequence += 1;
         self.edited();
-        self.selection.selected = first.map(|n| (t, n));
+        self.selection.selected = Some((t, 0));
         let row = pitch_row(self.track_transpose(t) + tonic);
         self.roll.cursor = Some((0, row));
         let name = self.track(t).map(|track| track.name.clone()).unwrap_or_default();
         self.message = format!(
             "Replaced with sequence \"{}\" ({}, 1 chord/measure) - {name}",
             progression.name,
-            notes_label(planned.len())
+            notes_label(count)
         );
     }
 }

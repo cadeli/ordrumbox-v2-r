@@ -4,6 +4,7 @@
 use crate::view::Cursor;
 use ordrumbox_core::automation::AutomationTarget;
 use ordrumbox_engine::synth_preset::tags::Facet;
+use ordrumbox_logic::composition::Chord;
 use std::path::PathBuf;
 
 /// The action of a line of an open menu, by the menu it belongs to.
@@ -92,54 +93,7 @@ pub enum RollAction {
     /// The track's note of this index deleted.
     DeleteNote(usize),
     /// The notes of `chord` from `root` added at absolute step `step`.
-    AddChord { chord: RollChord, step: i64, root: f64 },
-}
-
-/// A chord type offered by the piano roll's grid menu.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum RollChord {
-    Minor,
-    Major,
-    Diminished,
-    Major7,
-    Minor7,
-    Sus4,
-    Seventh,
-}
-
-impl RollChord {
-    /// The chords the menu offers, in its order: the common triads first,
-    /// then the enriched (seventh) ones.
-    pub const ALL: [Self; 7] =
-        [Self::Minor, Self::Major, Self::Diminished, Self::Major7, Self::Minor7, Self::Sus4, Self::Seventh];
-
-    /// Its name in the menu and in the result message (`Added minor chord`).
-    #[must_use]
-    pub const fn name(self) -> &'static str {
-        match self {
-            Self::Minor => "minor",
-            Self::Major => "major",
-            Self::Diminished => "diminished",
-            Self::Major7 => "major7",
-            Self::Minor7 => "minor7",
-            Self::Sus4 => "sus4",
-            Self::Seventh => "seventh",
-        }
-    }
-
-    /// Its intervals in semitones from the root.
-    #[must_use]
-    pub const fn intervals(self) -> &'static [f64] {
-        match self {
-            Self::Minor => &[0.0, 3.0, 7.0],
-            Self::Major => &[0.0, 4.0, 7.0],
-            Self::Diminished => &[0.0, 3.0, 6.0],
-            Self::Major7 => &[0.0, 4.0, 7.0, 11.0],
-            Self::Minor7 => &[0.0, 3.0, 7.0, 10.0],
-            Self::Sus4 => &[0.0, 5.0, 7.0],
-            Self::Seventh => &[0.0, 4.0, 7.0, 10.0],
-        }
-    }
+    AddChord { chord: Chord, step: i64, root: f64 },
 }
 
 /// An action of the menu of the grid's lane (a note setting drawn as bars).

@@ -25,6 +25,18 @@ impl Editor {
         instrument: &str,
         target: AutomationTarget,
     ) -> Result<usize, String> {
+        self.add_automation_lane_coalesced(song, instrument, target, None)
+    }
+
+    /// [`Self::add_automation_lane`], part of the undo step of the edits
+    /// under `coalesce`: a lane made by the control that records on it.
+    pub fn add_automation_lane_coalesced(
+        &mut self,
+        song: Option<usize>,
+        instrument: &str,
+        target: AutomationTarget,
+        coalesce: Option<&str>,
+    ) -> Result<usize, String> {
         let s = self.require_song(song)?;
         let instrument = instrument.trim();
         if instrument.is_empty() {
@@ -36,7 +48,10 @@ impl Editor {
         }
         let index = lanes.len();
         let desc = format!("Add {} automation of {instrument}", target.label().to_lowercase());
-        self.edit_songs(desc, None, |songs| songs[s].automations.push(AutomationLane::new(instrument, target)));
+        let coalesce = coalesce.map(str::to_owned);
+        self.edit_songs_coalesced(desc, None, coalesce, |songs| {
+            songs[s].automations.push(AutomationLane::new(instrument, target));
+        });
         Ok(index)
     }
 

@@ -43,6 +43,20 @@ pub fn step_index(index: usize, delta: isize, count: usize) -> usize {
     (index % count + forward) % count
 }
 
+/// Where item `t` of a list is once the item `from` moved to `to`.
+#[must_use]
+pub const fn moved_index(t: usize, from: usize, to: usize) -> usize {
+    if t == from {
+        to
+    } else if from < t && t <= to {
+        t - 1
+    } else if to <= t && t < from {
+        t + 1
+    } else {
+        t
+    }
+}
+
 /// Largest whole number an `f64` holds exactly (2^53 − 1).
 const MAX_EXACT_WHOLE: f64 = 9_007_199_254_740_991.0;
 

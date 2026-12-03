@@ -18,10 +18,12 @@ pub(super) struct Transport {
     pub(super) song_cursor: u32,
     /// The steps a song plays in a loop: its index, first step, end (excluded).
     pub(super) song_loop: Option<(usize, u32, u32)>,
-    /// The ticks a pattern plays in a loop: its index, first tick, end (excluded).
-    pub(super) pattern_loop: Option<(usize, u32, u32)>,
-    /// The tick of the pattern the play cursor is at: where it plays from.
-    pub(super) pattern_cursor: u32,
+    /// The ticks a pattern plays in a loop: its id, first tick, end (excluded).
+    /// The id, not the index, so the loop stays on its pattern when patterns move.
+    pub(super) pattern_loop: Option<(String, u32, u32)>,
+    /// Where a pattern plays from: its id and the tick of its play cursor
+    /// (`Session::pattern_cursor`). Another pattern plays from its start.
+    pub(super) pattern_cursor: Option<(String, u32)>,
     /// A press on a pattern's ruler, held.
     pub(super) loop_drag: Option<super::session_pattern_loop::PatternLoopDrag>,
     /// The loop plays; off, its ends stay on the ruler, for Ctrl+L to turn it on again.
@@ -80,10 +82,11 @@ impl Session {
             }
             self.playback.play_from(&self.editor, mode, first);
             // A pattern plays from its play cursor.
+            let cursor = self.pattern_cursor();
             if let Mode::Pattern(_) = mode
-                && self.transport.pattern_cursor > 0
+                && cursor > 0
             {
-                self.playback.seek_pattern(&self.editor, self.transport.pattern_cursor);
+                self.playback.seek_pattern(&self.editor, cursor);
             }
         }
     }
@@ -97,11 +100,11 @@ impl Session {
             self.set_song_cursor(first);
             self.message = format!("back to measure {}", first + 1);
         } else if self.playback.is_playing() {
-            self.transport.pattern_cursor = 0;
+            self.transport.pattern_cursor = None;
             self.playback.play_from(&self.editor, Mode::Pattern(self.pattern_index), 0);
             self.message = "back to the first beat".into();
         } else {
-            self.transport.pattern_cursor = 0;
+            self.transport.pattern_cursor = None;
             self.message = "stopped at the first beat".into();
         }
     }
@@ -300,19 +303,14 @@ impl Session {
         self.update_analysis();
     }
 
-    /// F: a random pattern.
+    /// F: a random pattern, shown, and played as `show_pattern` does.
     pub fn select_random_pattern(&mut self) {
         let count = self.editor.library().patterns.len();
         if count == 0 {
             return;
         }
         let index = self.generators.rng.below(count as u64) as usize;
-        self.pattern_index = index;
-        self.transport.pattern_cursor = 0;
-        self.deselect();
-        self.edited();
-        self.chrome.beat_window.rewind();
-        self.message = format!("pattern {}", self.pattern().and_then(|p| p.name.as_deref()).unwrap_or_default());
+        self.show_pattern(index);
     }
 
     /// G: a random drumkit.

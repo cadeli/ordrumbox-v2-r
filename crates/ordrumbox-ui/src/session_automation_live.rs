@@ -264,9 +264,11 @@ impl Session {
             self.take_back(name, target);
             return MixerMove::TakenBack;
         }
+        // The lane made here is part of the gesture's undo step.
+        let key = self.gesture_key(&name, target);
         let lane = match lane {
             Some(lane) => lane,
-            None => match self.editor.add_automation_lane(None, &name, target) {
+            None => match self.editor.add_automation_lane_coalesced(None, &name, target, Some(&key)) {
                 Ok(lane) => lane,
                 Err(message) => {
                     self.message = message;
@@ -276,8 +278,8 @@ impl Session {
         };
         let step = position.floor() as u32;
         match target.kind() {
-            AutomationKind::Level => self.write_level(&name, target, step, target.from_control(value)),
-            AutomationKind::Switch => self.write_switch(lane, step, value),
+            AutomationKind::Level => self.write_level(&name, target, step, target.from_control(value), key),
+            AutomationKind::Switch => self.write_switch(lane, step, value, &key),
         }
         MixerMove::Written
     }
@@ -337,28 +339,30 @@ impl Session {
     }
 
     /// A button written at `step` of lane `lane`: `value` up to the lane's next point.
-    fn write_switch(&mut self, lane: usize, step: u32, value: f64) {
+    fn write_switch(&mut self, lane: usize, step: u32, value: f64, key: &str) {
         let Some(song) = self.song() else { return };
         let Some(base) = song.automations.get(lane).cloned() else { return };
         let (_, end) = base.segment_at(step, song.step_count());
-        let key = format!("automation-write:{lane}:{}", self.editor.revision());
         let stroke = AutomationStroke::Fill(Some(value));
-        self.paint_written(lane, &base, (step, end), stroke, &key);
+        self.paint_written(lane, &base, (step, end), stroke, key);
+    }
+
+    /// The undo key of a gesture on `instrument`'s `target`: the fader's
+    /// held there, else a new one.
+    fn gesture_key(&self, instrument: &str, target: AutomationTarget) -> String {
+        match &self.automation_live.writing {
+            Some(writing) if writing.instrument == instrument && writing.target == target => writing.key.clone(),
+            _ => format!("automation-write:{instrument}:{}:{}", target.key(), self.editor.revision()),
+        }
     }
 
     /// A fader's `level` written at `step` of the lane of `instrument`'s
-    /// `target`, its gesture begun or carried on.
-    fn write_level(&mut self, instrument: &str, target: AutomationTarget, step: u32, level: f64) {
+    /// `target`, its gesture (undo key `key`) begun or carried on.
+    fn write_level(&mut self, instrument: &str, target: AutomationTarget, step: u32, level: f64, key: String) {
         let writing = self.automation_live.writing.take().filter(|w| w.instrument == instrument && w.target == target);
         let writing = match writing {
             Some(writing) => Writing { value: level, ..writing },
-            None => Writing {
-                instrument: instrument.to_owned(),
-                target,
-                value: level,
-                last_step: step,
-                key: format!("automation-write:{instrument}:{}:{}", target.key(), self.editor.revision()),
-            },
+            None => Writing { instrument: instrument.to_owned(), target, value: level, last_step: step, key },
         };
         self.automation_live.writing = Some(writing);
         self.write_held(step);

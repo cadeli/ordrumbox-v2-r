@@ -465,6 +465,8 @@ mod automation;
 mod cartridges;
 #[path = "session_scenarios/files.rs"]
 mod files;
+#[path = "session_scenarios/library_order.rs"]
+mod library_order;
 #[path = "session_scenarios/midi_sync.rs"]
 mod midi_sync;
 #[path = "session_scenarios/transport.rs"]

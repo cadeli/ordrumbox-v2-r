@@ -83,6 +83,18 @@
   longer teaches a swing.
 - *Add random note* keeps to the track's pitch range (0: the track's own pitch), in whole semitones.
 - A sample file named `BA.wav` or `LD.wav` is no longer taken for a bass or a lead: the extension is not a word.
+- A pattern moved in the library keeps playing, with its loop; before, the pattern that took its place played
+  from the next loop on.
+- The play cursor set on a pattern's ruler stays on that pattern: another pattern plays from its start.
+- F (random pattern) plays the pattern it shows when a pattern plays, and no longer marks the library as changed.
+- Removing a song placed before the one selected or playing keeps that song selected and playing.
+- The header counts the measure a song plays in its loop over a region (it counted on past the region), and the last
+  measure of a song that ends inside a measure.
+- Repeating a clip (its menu, Ctrl+D, MCP `repeatClip`) places the copy at the first whole measure after its end: a
+  clip shorter than a measure was copied onto itself, a clip of a measure and a half over its own second half.
+- A chord, a sequence (piano roll menus) and Pattern > Compact tracks are each undone by one Ctrl+Z; so is a control
+  recording automation on a track with no lane, the lane it made included.
+- Deleting a note in the piano roll deletes that note, not another one alike on the same step.
 
 ## 0.1.3
 

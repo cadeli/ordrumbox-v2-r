@@ -259,6 +259,7 @@ fn clean(track: &mut Track) {
     track.loop_steps = Some(track.beat_count * track.steps_per_beat);
 }
 
+mod chords;
 mod generation;
 mod names;
 mod notes;

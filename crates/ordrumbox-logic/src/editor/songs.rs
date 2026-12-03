@@ -189,14 +189,25 @@ impl Editor {
         Ok(clip)
     }
 
-    /// Repeat the clip starting at `start` right after itself, as long as it is; the clip added.
+    /// Repeat the first clip starting at `start` as [`Self::repeat_song_clip`] does; the clip added.
     pub fn repeat_pattern_at_measure(&mut self, start: u32, song: Option<usize>) -> Result<SongClip, String> {
         let s = self.require_song(song)?;
-        let Some(clip) = self.library.songs[s].clips.iter().find(|c| c.start_measure == start).cloned() else {
+        let Some(c) = self.library.songs[s].clips.iter().position(|c| c.start_measure == start) else {
             return Err(format!("No clip at measure {}", u64::from(start) + 1));
         };
-        // `startMeasure + measureCount`, floored as a clip placed.
-        let next = (f64::from(clip.start_measure) + clip.length_measures).floor().min(f64::from(u32::MAX)) as u32;
+        self.repeat_song_clip(c, Some(s))
+    }
+
+    /// Repeat clip `c` of song `song` (else the selected one) right after
+    /// itself, as long as it is: at the first whole measure where it has
+    /// ended, since a clip starts on a measure (a clip of half a measure
+    /// leaves half a measure of silence). The clip added.
+    pub fn repeat_song_clip(&mut self, c: usize, song: Option<usize>) -> Result<SongClip, String> {
+        let s = self.require_song(song)?;
+        let Some(clip) = self.library.songs[s].clips.get(c).cloned() else {
+            return Err(format!("No clip {}", c + 1));
+        };
+        let next = (f64::from(clip.start_measure) + clip.length_measures).ceil().min(f64::from(u32::MAX)) as u32;
         self.add_pattern_at_measure(&clip.pattern_id, next, Some(clip.length_measures), Some(s))
     }
 
@@ -334,13 +345,18 @@ impl Editor {
         self.revision += 1;
     }
 
-    /// Remove song `index` (else the selected one); the selection
-    /// stays where it was, inside the list. Whether one was removed.
+    /// Remove song `index` (else the selected one). The selected song stays
+    /// selected when it is another; when it is the one removed, the one
+    /// after it is (the last when it was the last). Whether one was removed.
     pub fn remove_song(&mut self, index: Option<usize>) -> bool {
         let index = index.unwrap_or(self.selected_song);
         let Some(song) = self.library.songs.get(index) else { return false };
         let desc = format!("Remove song \"{}\"", song.name);
-        let after = self.selected_song.min(self.library.songs.len().saturating_sub(2));
+        let after = if index < self.selected_song {
+            self.selected_song - 1
+        } else {
+            self.selected_song.min(self.library.songs.len().saturating_sub(2))
+        };
         self.edit_songs(desc, Some((index, after)), |songs| songs.remove(index));
         self.selected_song = after;
         true

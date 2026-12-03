@@ -279,9 +279,7 @@ impl Session {
 
     pub(super) fn mcp_remove_song(&mut self, args: &Value) -> Result<Value, String> {
         let s = find_song(&self.editor, args)?;
-        if self.playback.plays(Mode::Song(s)) {
-            self.playback.stop();
-        }
+        self.playback.remove_song(s);
         let name = self.editor.library().songs[s].name.clone();
         self.editor.remove_song(Some(s));
         self.song_panel.scroll_to_start();

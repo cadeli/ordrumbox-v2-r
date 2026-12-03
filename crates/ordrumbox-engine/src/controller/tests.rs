@@ -187,6 +187,31 @@ fn removing_a_pattern_moves_the_later_ones_down_and_stops_on_the_one_playing() {
 }
 
 #[test]
+fn a_moved_pattern_keeps_playing_and_a_removed_song_moves_the_later_ones_down() {
+    let (library, _) = Library::parse(
+        r#"{"songs":[{"name":"s"},{"name":"t"},{"name":"u"}],
+            "patterns":[{"name":"a","tracks":[]},{"name":"b","tracks":[]},{"name":"c","tracks":[]}]}"#,
+    )
+    .unwrap();
+    let (mut controller, _audio) = Controller::new(8000.0, bank(), Scales::default(), SynthPresets::default());
+    controller.play(&library, Mode::Pattern(2));
+    controller.move_pattern(2, 0);
+    assert_eq!(controller.mode(), Mode::Pattern(0));
+    assert_eq!(controller.pattern_of(0), Some(0));
+    controller.move_pattern(1, 2);
+    assert_eq!(controller.mode(), Mode::Pattern(0), "another pattern moved past it");
+    controller.remove_song(0);
+    assert_eq!(controller.mode(), Mode::Pattern(0), "a song removed is nothing to a pattern");
+
+    controller.play(&library, Mode::Song(2));
+    controller.remove_song(0);
+    assert_eq!(controller.mode(), Mode::Song(1));
+    assert!(controller.is_playing());
+    controller.remove_song(1);
+    assert!(!controller.is_playing());
+}
+
+#[test]
 fn a_song_starts_at_a_measure_and_jumps() {
     let (library, _) = Library::parse(
         r#"{"songs":[{"name":"s","bpm":120,"clips":[{"pattern":"p","startMeasure":0,"measureCount":8}]}],

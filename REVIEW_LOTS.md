@@ -16,8 +16,8 @@ Doublons repérés dans la revue (un seul correctif) : **145 = 223** (répéter 
 | 2 | Plantages, robustesse MCP, sécurité ✅ | P1 critique | 6 | non |
 | 3 | Son faux en lecture et à l'export ✅ | P1 critique | 14 | **oui, audio** |
 | 4 | MIDI : import, export, ports ✅ | P2 haute | 9 | oui (MIDI) |
-| 5 | Transport et morceau : UI ↔ moteur | P2 haute | 8 | possible |
-| 6 | Une commande = une étape d'annulation | P2 haute | 6 | non |
+| 5 | Transport et morceau : UI ↔ moteur ✅ | P2 haute | 8 | possible |
+| 6 | Une commande = une étape d'annulation ✅ | P2 haute | 6 | non |
 | 7 | Noms uniques et désignation par MCP ✅ | P2 haute | 11 | non |
 | 8 | Erreurs avalées au chargement ✅ | P2 haute | 25 | possible (Issue) |
 | 9 | Génération et composition ✅ | P3 moyenne | 18 | **oui** |
@@ -103,7 +103,7 @@ par constat dans `DEVELOPMENT.md`, « Changes of behaviour ».
 - **307** (plausible) sans sortie audio, les notes reçues s'empilent puis partent d'un coup.
 - **154**, **170**, **193** `DRUM_CHANNEL` ×2, `root_note` ×2, extensions MIDI ×2 : à faire avec ce lot.
 
-### Lot 5 — Transport et morceau : UI ↔ moteur
+### Lot 5 — Transport et morceau : UI ↔ moteur ✅
 
 Le moteur et l'écran ne parlent plus du même motif ou de la même mesure.
 
@@ -117,7 +117,7 @@ Le moteur et l'écran ne parlent plus du même motif ou de la même mesure.
 
 À faire après le lot 3 (183 fixe la longueur de boucle unique dont 292 et 303 ont besoin).
 
-### Lot 6 — Une commande = une étape d'annulation
+### Lot 6 — Une commande = une étape d'annulation ✅
 
 - **57** + **70** + **120** accord et suite d'accords : une étape par note ; la construction
   d'accord et `RollChord::intervals` vont dans `logic` (`Editor::add_chord`).

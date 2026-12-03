@@ -366,7 +366,7 @@ Vérifié sans suite : `DelayLine::read` (`strip/lines.rs:80`) ne peut pas lire 
 
 ### Bugs
 
-57. **`ui/src/session_roll_menu.rs:72-131` — un accord ou une suite d'accords n'est pas une seule étape
+57. [corrigé, lot de correction 6] **`ui/src/session_roll_menu.rs:72-131` — un accord ou une suite d'accords n'est pas une seule étape
     d'annulation.**
     - `roll_chord` appelle `editor.add_note` pour chaque note, et chaque appel enregistre sa propre étape
       (`edit_track(…, None, …)`, `logic/src/editor.rs:207`).
@@ -459,7 +459,7 @@ Vérifié sans suite : `DelayLine::read` (`strip/lines.rs:80`) ne peut pas lire 
 
 **Découplage**
 
-70. **`ui/src/session_roll_menu.rs:72-101` : la construction d'un accord est dans l'UI.** Elle écarte les
+70. [corrigé, lot de correction 6] **`ui/src/session_roll_menu.rs:72-101` : la construction d'un accord est dans l'UI.** Elle écarte les
     hauteurs déjà là et ajoute la fondamentale plus les intervalles. C'est de la logique sans fenêtre, qui
     va dans `logic` (par exemple un `Editor::add_chord`). Voir le constat 57.
 71. **`core/src/scales.rs:44-75` : `ScaleList` tient deux `Vec` publics parallèles**, `names` et `steps`,
@@ -803,7 +803,7 @@ instrument absent fait taire les autres, comme le dit `core/src/automation.rs:33
 
 **Découplage**
 
-120. **`ui/src/menu_action.rs:110-143` : `RollChord::intervals` est de la théorie musicale dans l'UI**
+120. [corrigé, lot de correction 6] **`ui/src/menu_action.rs:110-143` : `RollChord::intervals` est de la théorie musicale dans l'UI**
      (suite du constat 70). Les intervalles d'un accord n'ont besoin ni de fenêtre ni de son : `core` ou
      `logic`, où ils seraient testés et utilisables par les outils MCP.
 
@@ -845,7 +845,7 @@ Sans constat : `editor/songs/automation.rs`, `core/src/json/parse.rs`, `editor/n
 
 ### Bugs
 
-126. **Pattern > Compact tracks se défait piste par piste, alors que le message dit « Ctrl+Z: undo ».**
+126. [corrigé, lot de correction 6] **Pattern > Compact tracks se défait piste par piste, alors que le message dit « Ctrl+Z: undo ».**
      - `Editor::compact_pattern` (`logic/src/editor/tracks.rs:204-209`) fait une étape d'annulation par piste
        compactée (sa doc le dit). `Session::compact_tracks` (`ui/src/session_edit.rs:172-190`) l'appelle tel quel,
        dans `undoable` : avec trois pistes compactées, Ctrl+Z n'en rend qu'une.
@@ -989,12 +989,12 @@ Sans constat : `controller/tests.rs`, `track_effects.rs`.
        export long (`exportSongWav`, rendu sur le thread de l'UI) suffit : deux fichiers écrits, ou deux étapes
        d'annulation pour une édition.
      - Ne renvoyer que si l'écriture elle-même a échoué (ou si la lecture a vu la fin du flux sans rien lire).
-145. **Répéter un clip de moins d'une mesure le pose sur lui-même.**
+145. [corrigé, lot de correction 5] **Répéter un clip de moins d'une mesure le pose sur lui-même.**
      - `repeat_pattern_at_measure` (`logic/src/editor/songs.rs:198`) place la copie à
        `floor(start + length_measures)`. Un motif de 2 temps dure 0,5 mesure (`measures_for_pattern`) : la copie
        part de `start`, par-dessus l'original. Un motif de 6 temps (1,5) chevauche l'original d'une demi-mesure.
      - La doc promet « right after itself ». Il faut arrondir au-dessus (`ceil`), ou refuser en le disant.
-146. **Supprimer par MCP une chanson placée avant celle qui joue (ou celle choisie) en décale une autre dessous.**
+146. [corrigé, lot de correction 5] **Supprimer par MCP une chanson placée avant celle qui joue (ou celle choisie) en décale une autre dessous.**
      - `Editor::remove_song` (`songs.rs:339-347`) garde l'indice choisi tel quel (borné) : retirer la chanson 0
        quand la 2 est choisie choisit l'ancienne 3.
      - `mcp_remove_song` (`ui/src/session_mcp.rs:279-287`) n'arrête la lecture que si la chanson retirée est
@@ -1115,7 +1115,7 @@ Aucun fichier sans constat.
 
 ### Bugs
 
-163. **Déplacer un motif dans la bibliothèque ne prévient ni le lecteur ni la boucle.**
+163. [corrigé, lot de correction 5] **Déplacer un motif dans la bibliothèque ne prévient ni le lecteur ni la boucle.**
      - `Session::move_pattern` (`ui/src/session_song_menu.rs:123-130`) fait suivre `pattern_index` et deux
        ascenseurs, mais pas le `Controller` : il garde `Mode::Pattern(from)`, un indice qui désigne désormais un
        autre motif. Le motif qui joue change à la boucle suivante, alors que l'écran montre toujours le bon.
@@ -1124,16 +1124,16 @@ Aucun fichier sans constat.
      - `transport.pattern_loop` garde lui aussi un indice de motif (`session_transport.rs:20`), comparé à
        `pattern_index` (`session_pattern_loop.rs:39`). Ni `move_pattern` ni `remove_pattern_with_clips` ne le
        décalent : la boucle posée sur un motif passe sur un autre (ou disparaît).
-164. **Le curseur de lecture d'un motif passe au motif suivant.** `transport.pattern_cursor` est un tick sans
+164. [corrigé, lot de correction 5] **Le curseur de lecture d'un motif passe au motif suivant.** `transport.pattern_cursor` est un tick sans
      motif (`session_transport.rs:22`), contrairement à `pattern_loop`. `show_pattern` (ligne 347 : `[ ]`, liste,
      note MIDI) le garde : la règle du nouveau motif montre le curseur posé sur l'ancien, et Espace le joue à
      partir de ce tick (`toggle`, ligne 84), même au-delà de sa fin s'il est plus court. Seul
      `select_random_pattern` le remet à 0.
-165. **F (motif au hasard) ne change pas le motif qui joue.** `select_random_pattern` (`session_transport.rs:302-314`)
+165. [corrigé, lot de correction 5] **F (motif au hasard) ne change pas le motif qui joue.** `select_random_pattern` (`session_transport.rs:302-314`)
      recopie `show_pattern` sans l'appel `controller.select_pattern` (ligne 356) : pendant la lecture, l'écran
      montre le nouveau motif et l'ancien continue, sans fin. Il appelle aussi `edited()`, qui marque la
      bibliothèque à enregistrer alors que rien n'a changé. Il suffit d'appeler `show_pattern`.
-166. **Enregistrer l'automation sur une piste sans couloir fait deux étapes d'annulation.** La doc du module
+166. [corrigé, lot de correction 6] **Enregistrer l'automation sur une piste sans couloir fait deux étapes d'annulation.** La doc du module
      promet « A gesture is one undo step ». `automate_from_mixer` (`ui/src/session_automation_live.rs:269`) crée
      le couloir par `add_automation_lane`, étape « Add … automation » à elle seule, puis le geste peint sous une
      autre clé (`write_level`, ligne 360). Le premier Ctrl+Z laisse un couloir vide.
@@ -1569,11 +1569,11 @@ Sans constat : `midi_sync.rs` (ses `static` sont justifiés : le callback audio 
      `pitch` non entier (fichier, MCP, import MIDI), la note est dessinée sur une rangée mais un clic dessus ne la
      trouve pas : il en ajoute une autre par-dessus (`roll_zone_press`, ligne 321). Entrée, les flèches et le zonage
      passent par la même fonction.
-222. **`roll_delete_note` peut supprimer une autre note que `n`.** Elle passe `(beat, step, pitch)` à
+222. [corrigé, lot de correction 6] **`roll_delete_note` peut supprimer une autre note que `n`.** Elle passe `(beat, step, pitch)` à
      `Editor::delete_note` (`logic/src/editor/notes.rs:54`), qui retire la **dernière** note qui y correspond
      (`rposition`). Avec deux notes au même pas et à la même hauteur (collage, fichier), c'est la dernière qui part,
      pas `n`, et l'ajustement de la sélection (`session_roll.rs:262-269`) suppose que `n` a été retirée.
-223. **Répéter un clip de moins d'une mesure le pose sur lui-même, et le message ment.**
+223. [corrigé, lot de correction 5] **Répéter un clip de moins d'une mesure le pose sur lui-même, et le message ment.**
      `repeat_pattern_at_measure` (`logic/src/editor/songs.rs:197-199`) place la copie à
      `floor(start + length_measures)` : un clip de 0,75 mesure à l'indice 2 est copié à l'indice 2, sur l'original,
      pas « right after itself ». `repeat_clip` (`ui/src/session_song_clip.rs:46-49`) recalcule la place au lieu de lire
@@ -2184,7 +2184,7 @@ Sans constat : `image.rs`, `panel/hardware/rows.rs` (à une copie près, constat
 
 ### Bugs
 
-292. **Le curseur du morceau ne sait pas où est la dernière mesure d'un morceau de longueur fractionnaire.**
+292. [corrigé, lot de correction 5] **Le curseur du morceau ne sait pas où est la dernière mesure d'un morceau de longueur fractionnaire.**
      `song_cursor_measure` (`ui/src/session_song.rs:184`) borne le curseur à `length_measures() - 1.0`, alors que
      `move_song_cursor` (lignes 469-471) le borne à `ceil(length) - 1`. Sur un morceau de 2,5 mesures, → met
      `transport.song_cursor` à 2 et écrit « cursor at measure 3 », mais `song_cursor_measure` rend 1,5 : le curseur est
@@ -2284,7 +2284,7 @@ une boucle d'index, constats 315 et 318).
 
 ### Bugs
 
-303. **Le pied de page compte mal les mesures d'un morceau qui boucle sur une région.** `song_text`
+303. [corrigé, lot de correction 5] **Le pied de page compte mal les mesures d'un morceau qui boucle sur une région.** `song_text`
      (`ui/src/session_draw.rs:243-252`) prend `(pass + frame / frames) % length_measures()` pour la mesure jouée, comme
      si la passe `n` était la mesure `n`. Ce n'est vrai que sans région : `song_span`
      (`engine/src/controller/song_loop.rs:28-48`) joue le morceau jusqu'à la fin de la région, puis rejoue

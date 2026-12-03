@@ -245,6 +245,17 @@ impl Playback {
         self.upcoming_loop = None;
     }
 
+    /// Song `s` left the library: it stops if it plays, and the song playing
+    /// stays the same one when it is another.
+    pub(super) fn remove_song(&mut self, s: usize) {
+        if self.plays(Mode::Song(s)) {
+            self.stop();
+        }
+        if let Some(controller) = &mut self.controller {
+            controller.remove_song(s);
+        }
+    }
+
     /// Keep the engine fed with `editor`'s library, pattern `pattern_index`
     /// selected. The next pass of a pattern is built with the new lines
     /// `auto_loop` gives its tracks in auto mode; they

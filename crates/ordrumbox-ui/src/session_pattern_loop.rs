@@ -37,25 +37,41 @@ fn position_text(tick: u32, steps_per_beat: i32) -> String {
 impl Session {
     /// The loop of the pattern shown, on or off.
     pub(super) fn pattern_loop_marks(&self) -> Option<LoopMarks> {
-        let (pattern, first, end) = self.transport.pattern_loop?;
-        (pattern == self.pattern_index && first < end).then_some(LoopMarks {
-            first,
-            end,
+        let (id, first, end) = self.transport.pattern_loop.as_ref()?;
+        (self.is_shown_pattern(id) && first < end).then_some(LoopMarks {
+            first: *first,
+            end: *end,
             is_on: self.transport.is_loop_on,
         })
     }
 
+    /// Whether pattern `id` is the one shown.
+    fn is_shown_pattern(&self, id: &str) -> bool {
+        self.pattern().is_some_and(|p| p.id == id)
+    }
+
+    /// The tick of the pattern shown its play cursor is at: where it plays
+    /// from. 0 when the cursor is on another pattern, or past the end of this one.
+    pub(super) fn pattern_cursor(&self) -> u32 {
+        let total = self.pattern().map_or(0, |p| p.beat_count().unsigned_abs() * TICK);
+        self.transport
+            .pattern_cursor
+            .as_ref()
+            .filter(|(id, tick)| self.is_shown_pattern(id) && *tick < total)
+            .map_or(0, |(_, tick)| *tick)
+    }
+
     /// The loop the engine plays, with the pattern it is of: none while it is off.
     pub(super) fn pattern_loop_region(&self) -> Option<PatternLoop> {
-        let (pattern, first, end) = self.transport.pattern_loop.filter(|_| self.transport.is_loop_on)?;
-        PatternLoop::new(pattern, first, end)
+        let (id, first, end) = self.transport.pattern_loop.as_ref().filter(|_| self.transport.is_loop_on)?;
+        PatternLoop::new(self.editor.library().pattern_index(id)?, *first, *end)
     }
 
     /// What the ruler of the pattern shows besides its beats: the loop and,
     /// while the pattern does not play, where it plays from.
     pub(super) fn ruler_marks(&self) -> RulerMarks {
-        let cursor = (self.transport.pattern_cursor > 0 && !self.playback.plays(Mode::Pattern(self.pattern_index)))
-            .then_some(self.transport.pattern_cursor);
+        let tick = self.pattern_cursor();
+        let cursor = (tick > 0 && !self.playback.plays(Mode::Pattern(self.pattern_index))).then_some(tick);
         RulerMarks { marks: self.pattern_loop_marks(), cursor }
     }
 
@@ -129,7 +145,8 @@ impl Session {
 
     /// The pattern shown loops over ticks `first..end`, on or off as it was; said as beats and steps.
     fn move_pattern_loop(&mut self, first: u32, end: u32, steps_per_beat: i32) {
-        self.transport.pattern_loop = Some((self.pattern_index, first, end));
+        let Some(id) = self.pattern().map(|p| p.id.clone()) else { return };
+        self.transport.pattern_loop = Some((id, first, end));
         let state = if self.transport.is_loop_on { "Ctrl+L turns it off" } else { "off, Ctrl+L turns it on" };
         let at = |tick| position_text(tick, steps_per_beat);
         self.message = format!("loop: {} to {}, {state}", at(first), at(end));
@@ -141,7 +158,7 @@ impl Session {
         let PatternLoopDrag::New { anchor, started: false, .. } = drag else { return true };
         let Some(ruler) = self.pattern_ruler(size) else { return true };
         let tick = step_tick(anchor, ruler.steps_per_beat);
-        self.transport.pattern_cursor = tick;
+        self.transport.pattern_cursor = self.pattern().map(|p| (p.id.clone(), tick));
         self.message = format!("play from {}", position_text(tick, ruler.steps_per_beat));
         if self.playback.plays(Mode::Pattern(self.pattern_index)) {
             self.playback.seek_pattern(&self.editor, tick);
@@ -215,7 +232,7 @@ mod tests {
         let (x, y) = at_step(s, 3);
         assert!(s.press_pattern_ruler(SIZE, x, y));
         s.pattern_loop_release(SIZE);
-        assert_eq!(s.transport.pattern_cursor, step_tick(3, spb));
+        assert_eq!(s.pattern_cursor(), step_tick(3, spb));
         assert_eq!(s.pattern_loop_marks().map(|m| m.first), Some(step_tick(2, spb)));
 
         // Its end, dragged to another line.

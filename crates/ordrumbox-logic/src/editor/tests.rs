@@ -51,6 +51,35 @@ fn a_track_added_or_renamed_as_a_hat_joins_the_hats_choke_group() {
     assert_eq!(pattern(&e).tracks[0].choke_group, None);
 }
 
+#[test]
+fn deleting_a_note_removes_that_one_among_twins() {
+    let mut e = editor();
+    let first = e.add_note(0, 0, 1, 0, 0.0).unwrap();
+    let second = e.add_note(0, 0, 1, 0, 0.0).unwrap();
+    assert!(e.update_note(0, 0, first, &[("velocity", Value::Number(0.25))], None, false));
+    assert!(e.delete_note(0, 0, first));
+    let notes = &pattern(&e).tracks[0].notes;
+    assert_eq!(notes.len(), 3);
+    assert_eq!(notes[second - 1].velocity, Note::default().velocity, "the other twin stays");
+    assert!(notes.iter().all(|n| n.velocity != 0.25), "the note asked for went");
+}
+
+#[test]
+fn compacting_a_pattern_is_one_undo_step() {
+    let (library, _) = Library::parse(
+        r#"{"patterns":[{"name":"loop","tracks":[
+            {"name":"KICK","notes":[{"beat":0},{"beat":1},{"beat":2},{"beat":3}]},
+            {"name":"CHH","notes":[{"beat":0},{"beat":2}]}]}]}"#,
+    )
+    .unwrap();
+    let mut e = Editor::new(library);
+    let before = pattern(&e).clone();
+    assert_eq!(e.compact_pattern(0), 2);
+    assert_eq!(e.history().undo_len(), 1);
+    assert_eq!(e.undo().as_deref(), Some("Compact the tracks of \"loop\""));
+    assert_eq!(*pattern(&e), before);
+}
+
 fn editor() -> Editor {
     let (library, _) = Library::parse(
         r#"{"patterns":[{"name":"rock","bpm":100,"tracks":[
@@ -73,8 +102,8 @@ fn add_and_delete_notes_undo_redo() {
     let original = pattern(&e).clone();
     assert_eq!(e.add_note(0, 0, 1, 2, 0.0), Some(2));
     assert_eq!(e.history().next_undo(), Some("Add note on KICK in \"rock\""));
-    assert!(e.delete_note(0, 0, 0, 0, 0.0));
-    assert!(!e.delete_note(0, 0, 3, 3, 0.0));
+    assert!(e.delete_note(0, 0, 0));
+    assert!(!e.delete_note(0, 0, 5));
     assert_eq!(pattern(&e).tracks[0].notes.len(), 2);
     assert_eq!(e.history().undo_len(), 2);
     e.undo();
@@ -523,10 +552,10 @@ fn clips_are_placed_by_id_or_name_and_refused_with_a_reason() {
     assert_eq!(e.remove_pattern_clips("  ", None), Err("No pattern given to remove".to_owned()));
     assert_eq!(e.history().undo_len(), steps, "a refused edit is no step");
 
-    // Repeated right after itself, floored: 2 + 0.75 → measure 2.
+    // Repeated right after itself, on the next whole measure: 2 + 0.75 → measure 3, never on itself.
     let repeat = e.repeat_pattern_at_measure(2, None).unwrap();
-    assert_eq!((repeat.start_measure, repeat.length_measures), (2, 0.75));
-    assert_eq!(e.library().songs[0].loop_measures, Some(2.75));
+    assert_eq!((repeat.start_measure, repeat.length_measures), (3, 0.75));
+    assert_eq!(e.library().songs[0].loop_measures, Some(3.75));
 
     // Indices out of range and repeated count once; none left: no step.
     assert!(e.remove_song_clips(None, &[0, 2, 2, 999]));
@@ -534,6 +563,12 @@ fn clips_are_placed_by_id_or_name_and_refused_with_a_reason() {
     assert!(!e.remove_song_clips(None, &[]));
     assert!(!e.remove_song_clips(None, &[5]));
     assert_eq!(e.library().songs[0].clips.len(), 1);
+
+    // A clip of a measure and a half: the copy starts at the end of its second measure.
+    let long = e.add_pattern_at_measure("rock", 10, Some(1.5), None).unwrap();
+    let index = e.library().songs[0].clips.iter().position(|c| *c == long).unwrap();
+    assert_eq!(e.repeat_song_clip(index, None).map(|c| c.start_measure), Ok(12));
+    assert_eq!(e.repeat_song_clip(99, None), Err("No clip 100".to_owned()));
 }
 
 #[test]
@@ -548,19 +583,21 @@ fn songs_are_added_removed_and_selected_in_one_step() {
     assert_eq!(e.set_selected_song(99), 2, "clamped to the list");
 
     assert!(!e.remove_song(Some(42)));
+    e.set_selected_song(1);
     assert!(e.remove_song(Some(0)));
-    assert_eq!(e.selected_song(), 1, "kept inside the list");
+    assert_eq!(e.selected_song(), 0, "the song selected stays selected");
+    e.set_selected_song(1);
     assert!(e.remove_song(None));
     assert_eq!((e.library().songs.len(), e.selected_song()), (1, 0));
     assert_eq!(e.history().next_undo(), Some("Remove song \"Untitled\""));
 
-    // Undo selects the song it brings back, redo the one after.
+    // Undo selects the song it brings back, redo the one selected after the removal.
     e.undo();
     assert_eq!((e.library().songs.len(), e.selected_song()), (2, 1));
     e.undo();
     assert_eq!(e.selected_song(), 0);
     e.redo();
-    assert_eq!(e.selected_song(), 1);
+    assert_eq!(e.selected_song(), 0);
 }
 
 #[test]

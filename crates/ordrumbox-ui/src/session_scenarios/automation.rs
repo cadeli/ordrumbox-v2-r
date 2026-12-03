@@ -48,7 +48,7 @@ fn the_mixer_writes_the_lanes_while_recording_and_shows_them() {
     assert!(points[1].0 >= first + 3, "written while held: {points:?}");
     assert_eq!(s.track(0).unwrap().volume, 1.0, "the track is not edited");
     s.undo();
-    assert!(lane_points(&s, AutomationTarget::Volume).is_empty(), "the gesture, one undo step");
+    assert!(s.song().unwrap().automations.is_empty(), "the gesture and the lane it made, one undo step");
 
     // A mute clicked: on from the playhead to the end of the song.
     s.mixer_activate(Id::MixerToggle(0, "mute"));
@@ -58,6 +58,8 @@ fn the_mixer_writes_the_lanes_while_recording_and_shows_them() {
     // The mixer shows it.
     run(&mut s, &mut audio, STEP);
     assert_eq!(s.automated_now(0, AutomationTarget::Mute), Some(1.0));
+    s.undo();
+    assert!(s.song().unwrap().automations.is_empty(), "the click and the lane it made, one undo step");
 }
 
 /// The song playing, two steps in, with KICK's volume lane at half all along.

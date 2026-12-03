@@ -240,7 +240,7 @@ const TOOLS: &str = r#"[
    "inputSchema": {"type": "object", "properties": {
      "song": {"type": ["string", "integer"], "description": "Song name or index"}},
      "required": ["song"]}},
-  {"name": "repeatClip", "description": "Repeats the clip starting at startMeasure right after itself, as long.",
+  {"name": "repeatClip", "description": "Repeats the clip starting at startMeasure right after itself, as long, at the first whole measure after its end.",
    "inputSchema": {"type": "object", "properties": {
      "startMeasure": {"type": "integer", "minimum": 0},
      "song": {"type": ["string", "integer"], "description": "Song name or index (default: the selected one)"}},

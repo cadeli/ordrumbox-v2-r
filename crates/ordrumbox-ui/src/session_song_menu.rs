@@ -4,7 +4,6 @@
 use ordrumbox_core::{SongClip, num};
 
 use super::Session;
-use super::session_grid::moved_index;
 use crate::menu_action::SongAction;
 use crate::panel::{Dropdown, Id};
 use crate::song_view::Row;
@@ -122,9 +121,12 @@ impl Session {
     /// the pattern shown stays the same one.
     pub(super) fn move_pattern(&mut self, from: usize, to: usize) {
         if self.editor.move_pattern(from, to) {
-            self.pattern_index = moved_index(self.pattern_index, from, to);
-            self.song_panel.description_scroll.0 = moved_index(self.song_panel.description_scroll.0, from, to);
-            self.song_panel.list_scroll.0 = moved_index(self.song_panel.list_scroll.0, from, to);
+            self.pattern_index = num::moved_index(self.pattern_index, from, to);
+            self.song_panel.description_scroll.0 = num::moved_index(self.song_panel.description_scroll.0, from, to);
+            self.song_panel.list_scroll.0 = num::moved_index(self.song_panel.list_scroll.0, from, to);
+            if let Some(controller) = self.playback.controller_mut() {
+                controller.move_pattern(from, to);
+            }
             self.edited();
         }
     }
@@ -255,8 +257,8 @@ mod tests {
         assert!(right_click(&mut s, measure_x(1) - 4, row_y(0)));
         assert_eq!(menu(&s), song([SongAction::RepeatClip(1), SongAction::RemoveClip(1)]));
         choose(&mut s, 0);
-        assert_eq!(s.message, "\"a\" repeated at measure 2.75");
-        assert_eq!(clips(&s)[2], ("a".into(), 1, 0.75));
+        assert_eq!(s.message, "\"a\" repeated at measure 3", "on the next measure, not on itself");
+        assert_eq!(clips(&s)[2], ("a".into(), 2, 0.75));
         // The bare grid of row a, measure 0: a click adds a there at once,
         // selected; a right-click offers it in a menu.
         assert!(right_click(&mut s, measure_x(0), row_y(0)));
@@ -266,8 +268,8 @@ mod tests {
         assert!(menu(&s).is_empty());
         assert_eq!(clips(&s)[3], ("a".into(), 0, 0.75));
         assert_eq!(s.selected_clip(), Some(3));
-        // Nothing past the song's 2 measures.
-        assert!(!click_and_release(&mut s, measure_x(2), row_y(1)));
+        // Nothing past the song's 2.75 measures.
+        assert!(!click_and_release(&mut s, measure_x(3), row_y(1)));
         // Row a's name: delete the row.
         assert!(right_click(&mut s, l.grid.x + 2, row_y(0)));
         assert_eq!(menu(&s), song([add(1, "a"), SongAction::MoveRowDown(0), SongAction::RemoveRow("a".into())]));

@@ -246,6 +246,25 @@ The generation (review, lot 9):
   is melodic: it plays the chords' line, not a drum line.
 - A learned style's swing counts only the drum grooves that are a swing; a laid-back groove counts as none.
 
+Transport and song (review, lot 5):
+
+- `Editor::repeat_song_clip` (and `repeat_pattern_at_measure`) places the copy at `ceil(start + length)`, not the
+  floor: a clip never lands on itself. The tests of the editor and of the song menu that said otherwise were changed.
+- `Editor::remove_song` keeps the song selected when another one before it is removed.
+- The loop and the play cursor of a pattern (`Transport`) hold its id, not its index; `Controller::move_pattern`
+  and `Controller::remove_song` keep what plays the same item (`controller/library_order.rs`).
+
+One command, one undo step (review, lot 6):
+
+- `Editor::compact_pattern` is one undo step (it was one per track); the property test `compacting_keeps_what_plays`
+  checks one step.
+- `Editor::delete_note` takes the note's index, not its beat, step and pitch: of two notes alike, the one asked for
+  goes.
+- `Editor::add_chord` and `Editor::write_progression` write a chord or a progression as one undo step; the chords
+  (`composition::Chord`) are in `logic`, and the progressions are made of them.
+- A lane made by a control recording on it is part of the gesture's undo step
+  (`Editor::add_automation_lane_coalesced`).
+
 The piano roll has a lane under its scroll bar, the same setting and height as the grid's lane (`editors.lane`,
 `chrome.lane_height`): a bar per note of its track, side by side when several notes share a step. A press or a drag
 sets the note of the bar under the pointer (the grid's lane sets every note of the step), as one undo step, and the
