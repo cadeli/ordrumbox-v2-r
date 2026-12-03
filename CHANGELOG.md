@@ -5,13 +5,19 @@
 ### New
 - **Synth**: the filter envelope can move the cutoff in octaves (Filter Env, **curve**), for plucks and basses
   easier to shape in the low range; the sub-oscillator plays a sine, a triangle or a square (VCO1, **SubW**).
-  Existing presets sound the same.
+  A preset saved before sounds the same.
 - **Synth**: three new oscillator waves, shaped by the oscillator's **Width**: **fold** (a sine folded back on
   itself), **warp** (a sine with a bent cycle) and **skew** (a triangle leaning towards a sawtooth). Aim an LFO or
   the mod envelope at the width for timbres that move.
 - **Synth**: six wavetables for the oscillators, free of aliasing at every pitch: **vowel**, **organ**,
   **resonant**, **metal**, **digital** and **hardsync**. The oscillator's **Width** moves through each one's eight
   cycles.
+
+### Changed
+- **Synth presets**: the factory presets are rewritten with the new synth, under the same names and about the same
+  sounds: folded kicks with a beater click, metallic hi-hats and cymbals, a second filter, drums that react to the
+  velocity and vary a little from hit to hit, unison pads, vibratos, organ and vowel wavetables. Presets you edited
+  are kept as they are; presets saved by an earlier release still load.
 
 ## 0.1.4
 

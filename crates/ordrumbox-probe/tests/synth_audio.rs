@@ -127,15 +127,19 @@ fn cycles(samples: &[f64]) -> Vec<(f64, f64)> {
 
 // ─── Every preset ────────────────────────────────────────────────────────────
 
-fn factory_presets() -> SynthPresets {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/data/synth_presets.json");
-    let text = std::fs::read_to_string(path).expect("synth_presets.json");
+/// The presets of `path`, from this crate's folder.
+fn presets_at(path: &str) -> SynthPresets {
+    let text = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join(path)).expect(path);
     SynthPresets::from_json(&json::parse(&text).expect("parses")).expect("an object")
 }
 
-#[test]
-fn every_factory_preset_plays_a_sane_note_at_every_pitch() {
-    let presets = factory_presets();
+fn factory_presets() -> SynthPresets {
+    presets_at("../../assets/data/synth_presets.json")
+}
+
+/// Every preset of `presets` plays a finite note at three pitches, neither
+/// silent nor too loud, that ends in silence.
+fn assert_sane_notes(presets: &SynthPresets) {
     assert!(presets.len() > 20);
     for key in presets.keys() {
         let preset = presets.get(key).unwrap();
@@ -150,6 +154,22 @@ fn every_factory_preset_plays_a_sane_note_at_every_pitch() {
             assert!(left[left.len() - 8..].iter().all(|s| s.abs() < 1e-3), "{what}: does not end in silence");
         }
     }
+}
+
+#[test]
+fn every_factory_preset_plays_a_sane_note_at_every_pitch() {
+    assert_sane_notes(&factory_presets());
+}
+
+/// The factory presets of release 0.1.4, written before the synth had its
+/// wavetables, filter envelope curve and explicit filter ADSR: older keys
+/// (`pitchPunch`, empty matrix lines) still load without an issue and play.
+/// They need not sound as they did then.
+#[test]
+fn the_presets_of_an_earlier_release_still_load_and_play() {
+    let presets = presets_at("tests/fixtures/synth_presets_0_1_4.json");
+    assert_eq!(presets.issues(), Vec::new());
+    assert_sane_notes(&presets);
 }
 
 #[test]

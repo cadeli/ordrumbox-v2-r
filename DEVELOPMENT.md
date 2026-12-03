@@ -144,6 +144,9 @@ default pan. It is edited by hand; `ordrumbox-core/src/instruments.rs` only read
   at C3 with `--gate 0.5`, a lead at C4 with `--gate 0.6`, a pad at C4 with `--gate 1.2`. Pulse waves carry DC:
   add `--highpass 30` to `fix`. `ordrumbox-probe/tests/synth_audio.rs` checks every factory preset.
 
+  The kits were rendered from the presets of release 0.1.4. The presets have been rewritten since (fold, metal,
+  second filter, matrix: "Changes of behaviour"); a kit sounds as the preset did until it is rendered again.
+
 ## Demos
 
 - **`assets/data/library.json` is the starter library**: what a new user's library starts as (the Funk Song and a
@@ -175,6 +178,7 @@ a meant change of behaviour, and note that change below).
 | dsp | `effect_renders.bin`, `synth_renders.bin` | |
 | engine | `analysis_rust.txt`, `mapping_rust.txt`, `pattern_renders.bin`, `synth_editor_rust.txt` | `generated_sounds.json`, `kick.wav` |
 | logic | `compose_rust.txt`, `composition_rust.txt`, `generators_rust.txt`, `midi_rust.txt` | `generator_cases.json`, `midi/`, `midi_exports.json` |
+| probe | | `synth_presets_0_1_4.json` |
 
 ### The synth, measured
 
@@ -185,8 +189,9 @@ the harmonics of each wave, aliasing against a naive saw, the slope, notch, band
 of the filter against the filter's own formula, the envelope's times and levels, an LFO's rate and
 depth, unison lines and stereo spread, and each source and target of the modulation matrix. Every
 factory preset also plays a finite, silent-ended note at three pitches, the same one every time,
-whatever the size of the blocks it is rendered in. No fixture, nothing to rewrite: a failure is a
-wrong sound or a wrong threshold.
+whatever the size of the blocks it is rendered in; so do the factory presets of release 0.1.4
+(`tests/fixtures/synth_presets_0_1_4.json`, older keys), which also load without an issue. That file is an input,
+never rewritten: nothing to rewrite, a failure is a wrong sound or a wrong threshold.
 
 ### Automation, measured
 
@@ -1031,3 +1036,17 @@ labels are in the cards' text colour, no longer dimmed (the kit editor's too). `
 itself (`empty_track_editor` without a track), so `TrackEditor` lost `sound_bottom` and `tabs_top`. The bands take room:
 `TRACK_EDITOR_HEIGHT` is 521 (was 503), still under the synth editor's `MIN_HEIGHT`: the smallest window is the same. Controls, ids and sound are unchanged.
 No snapshot changed.
+
+The factory synth presets (`assets/data/synth_presets.json`) are rewritten for the synth as it is now, under the
+same names, instruments and styles. Each keeps its tuning, envelope and filter, written out in the current keys (no
+`pitchPunch`, no empty matrix lines, the filter envelope's own ADSR when it moves the cutoff), and takes what suits
+its instrument: a folded sine and a noise click on the modulation envelope for the kicks, a sweep of the noise
+filter for the snares, a metal wavetable in the hi-hat and cymbal clusters, a second filter (a highpass under the
+drums, a sizzle band beside the cymbals), the velocity on a lowpass's opening, a random drift of pitch or tone on
+the played drums, octave filter envelopes, unison, vibratos and the organ, vowel and resonant wavetables on the
+melodic ones. The filter envelope's decay and depth, then the master volume, were fitted against
+`ordrumbox-probe preset --all` of the former presets: at C3 and velocity 0.8, a level stays within 2 dB and a
+spectral centroid within 0.6 octave (the organs the brightest, now drawbar wavetables). A few whose volume was
+already at the top come out quieter: `SYNTHPAD_SWEEP` by 3.3 dB, `STRINGS_PIZZ` and `SR601_PAD` by 2.6 dB. The
+former file is kept as `ordrumbox-probe/tests/fixtures/synth_presets_0_1_4.json`, which must still load and play.
+A library keeps only the presets its user edited: the others follow the new ones. No snapshot changed.
