@@ -4,6 +4,7 @@
 //! and chord lines, scale, key, macros), the kit and the views. Every
 //! control that acts on the whole pattern is here; the menus keep them too.
 
+use ordrumbox_core::scales::OCTAVE;
 use ordrumbox_core::steps::MAX_BEATS;
 use ordrumbox_core::style::{self, Macros};
 use ordrumbox_core::{Pattern, num, song};
@@ -49,8 +50,6 @@ const KIT_BUTTONS: [(&str, Command); 4] = [
     ("ASSIGN", Command::AutoAssignAll),
     ("SHUF", Command::RandomSamples),
 ];
-/// The semitones a pattern's key moves its generated lines up (0–11).
-const KEYS: i32 = 12;
 /// The space between a card's edge and its title (at scale 1).
 const TITLE_PAD: i32 = 6;
 
@@ -211,12 +210,8 @@ impl Session {
         layout.items.push(Item::new(Some(Id::PatternKey), c.key, key_spin(pattern)));
         let macros = Macros::of(pattern);
         for (rect, (key, label)) in c.macros.iter().zip(view::MACROS) {
-            let value = match key {
-                style::ENERGY => macros.energy,
-                style::COMPLEXITY => macros.complexity,
-                _ => macros.variation,
-            };
-            let spec = Spec::knob(0.0, 100.0, 1.0, style::MACRO_NEUTRAL);
+            let Some(value) = macros.value(key) else { continue };
+            let spec = Spec::knob(0.0, style::MACRO_MAX, 1.0, style::MACRO_NEUTRAL);
             let kind = Kind::Value { spec, value, label: Some(label.into()), text: num::text(value), lfo: false };
             layout.items.push(Item::new(Some(Id::Macro(key)), *rect, kind));
         }
@@ -256,9 +251,9 @@ fn short_scale(name: &str) -> &str {
 /// The key spin: the semitones the generated lines move up, 0–11.
 fn key_spin(pattern: &Pattern) -> Kind {
     // A whole number of semitones from the file; rounding is meant.
-    let current = (generate::pattern_key(pattern).round() as i32).rem_euclid(KEYS);
-    let values: Vec<String> = (0..KEYS).map(|k| k.to_string()).collect();
-    let labels = (0..KEYS).map(|k| format!("key +{k}")).collect();
+    let current = (generate::pattern_key(pattern).round() as i32).rem_euclid(OCTAVE);
+    let values: Vec<String> = (0..OCTAVE).map(|k| k.to_string()).collect();
+    let labels = (0..OCTAVE).map(|k| format!("key +{k}")).collect();
     Kind::spin(values, labels, usize::try_from(current).unwrap_or(0))
 }
 

@@ -10,7 +10,7 @@
 
 use ordrumbox_core::json::Object;
 use ordrumbox_core::lfo;
-use ordrumbox_core::{AutomationTarget, DelayType, FilterType, Note, Track};
+use ordrumbox_core::{AutomationTarget, DelayType, FilterType, Note, ReverbType, SaturationType, Track};
 use ordrumbox_dsp::slope::FilterMode;
 use ordrumbox_dsp::{StripSettings, is_on};
 
@@ -26,7 +26,7 @@ struct ReverbPreset {
     gate: f32,
 }
 
-fn reverb_preset(name: &str) -> Option<ReverbPreset> {
+fn reverb_preset(reverb: ReverbType) -> ReverbPreset {
     let preset = |room, damping, width, predelay, dispersion, gate| ReverbPreset {
         room,
         damping,
@@ -35,16 +35,15 @@ fn reverb_preset(name: &str) -> Option<ReverbPreset> {
         dispersion,
         gate,
     };
-    Some(match name {
-        "none" => preset(0.0, 0.5, 0.0, 0.0, 0.0, 0.0),
-        "room" => preset(0.5, 0.5, 0.8, 0.0, 0.0, 0.0),
-        "hall" => preset(0.85, 0.3, 1.0, 0.03, 0.0, 0.0),
-        "plate" => preset(0.7, 0.4, 0.9, 0.01, 0.0, 0.0),
-        "spring" => preset(0.45, 0.6, 0.5, 0.0, 0.6, 0.0),
+    match reverb {
+        ReverbType::None => preset(0.0, 0.5, 0.0, 0.0, 0.0, 0.0),
+        ReverbType::Room => preset(0.5, 0.5, 0.8, 0.0, 0.0, 0.0),
+        ReverbType::Hall => preset(0.85, 0.3, 1.0, 0.03, 0.0, 0.0),
+        ReverbType::Plate => preset(0.7, 0.4, 0.9, 0.01, 0.0, 0.0),
+        ReverbType::Spring => preset(0.45, 0.6, 0.5, 0.0, 0.6, 0.0),
         // A large bright room cut short: the drum sound of the 1980s.
-        "gated" => preset(0.9, 0.2, 1.0, 0.0, 0.0, 0.25),
-        _ => return None,
-    })
+        ReverbType::Gated => preset(0.9, 0.2, 1.0, 0.0, 0.0, 0.25),
+    }
 }
 
 /// The saturation drive added at full amount, over 1.
@@ -134,10 +133,10 @@ pub fn strip_settings(track: &Track, bpm: f64) -> StripSettings {
 
     // Saturation.
     let amount = if track.saturation_on { finite_or(track.saturation_mix, 0.0).clamp(0.0, 1.0) } else { 0.0 };
-    s.saturation_type = match track.saturation_type.as_str() {
-        "hard" => 1.0,
-        "tape" => 2.0,
-        _ => 0.0,
+    s.saturation_type = match track.saturation_type {
+        SaturationType::Soft => 0.0,
+        SaturationType::Hard => 1.0,
+        SaturationType::Tape => 2.0,
     };
     set_saturation(&mut s, amount);
     // Bitcrusher and hard clipper, in the saturation's panel: its LED counts.
@@ -147,16 +146,14 @@ pub fn strip_settings(track: &Track, bpm: f64) -> StripSettings {
 
     // Reverb.
     let amount = if track.reverb_on { finite_or(track.reverb_mix, 0.0).clamp(0.0, 1.0) } else { 0.0 };
-    let reverb = reverb_preset(&track.reverb_type).map_or("none", |_| track.reverb_type.as_str());
-    if let Some(p) = reverb_preset(reverb) {
-        s.reverb_room = p.room;
-        s.reverb_damping = p.damping;
-        s.reverb_width = p.width;
-        s.reverb_predelay = p.predelay;
-        s.reverb_dispersion = p.dispersion;
-        s.reverb_gate = p.gate;
-    }
-    if reverb == "none" {
+    let p = reverb_preset(track.reverb_type);
+    s.reverb_room = p.room;
+    s.reverb_damping = p.damping;
+    s.reverb_width = p.width;
+    s.reverb_predelay = p.predelay;
+    s.reverb_dispersion = p.dispersion;
+    s.reverb_gate = p.gate;
+    if track.reverb_type == ReverbType::None {
         s.reverb_on = 0.0;
         s.reverb_mix = 0.0;
     } else {
@@ -314,10 +311,8 @@ impl StripLock {
         if self.cutoff.is_some() {
             target.filter_on = 1.0;
         }
-        if self.reverb_mix.is_some()
-            && !is_on(base.reverb_on)
-            && let Some(room) = reverb_preset("room")
-        {
+        if self.reverb_mix.is_some() && !is_on(base.reverb_on) {
+            let room = reverb_preset(ReverbType::Room);
             target.reverb_on = 1.0;
             target.reverb_room = room.room;
             target.reverb_damping = room.damping;
@@ -463,7 +458,7 @@ mod tests {
         let silent = strip_settings(&Track { delay_beats: 0.5, delay_mix: 0.0, ..Track::default() }, 120.0);
         assert_eq!((silent.delay_on, silent.delay_mix, silent.delay_time_l), (1.0, 0.0, 0.25));
         let none =
-            Track { delay_type: DelayType::None, reverb_type: "none".into(), delay_mix: 0.5, ..Track::default() };
+            Track { delay_type: DelayType::None, reverb_type: ReverbType::None, delay_mix: 0.5, ..Track::default() };
         let none = strip_settings(&none, 120.0);
         assert_eq!((none.delay_on, none.delay_mix, none.reverb_on, none.reverb_mix), (0.0, 0.0, 0.0, 0.0));
     }
@@ -517,12 +512,11 @@ mod tests {
 
     #[test]
     fn each_reverb_type_sounds_its_own() {
-        let reverb = |kind: &str| {
-            strip_settings(&Track { reverb_type: kind.into(), reverb_mix: 0.5, ..Track::default() }, 120.0)
-        };
-        assert!(reverb("gated").reverb_gate > 0.0 && reverb("hall").reverb_gate == 0.0);
-        assert!(reverb("spring").reverb_dispersion > 0.0 && reverb("plate").reverb_dispersion == 0.0);
-        assert!(reverb("hall").reverb_predelay > reverb("plate").reverb_predelay);
+        let reverb = |reverb_type| strip_settings(&Track { reverb_type, reverb_mix: 0.5, ..Track::default() }, 120.0);
+        use ReverbType::{Gated, Hall, Plate, Spring};
+        assert!(reverb(Gated).reverb_gate > 0.0 && reverb(Hall).reverb_gate == 0.0);
+        assert!(reverb(Spring).reverb_dispersion > 0.0 && reverb(Plate).reverb_dispersion == 0.0);
+        assert!(reverb(Hall).reverb_predelay > reverb(Plate).reverb_predelay);
         assert_eq!(strip_settings(&Track::default(), 120.0).filter_on, 0.0);
     }
 

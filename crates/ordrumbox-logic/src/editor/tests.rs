@@ -279,11 +279,12 @@ fn patterns() {
     assert_eq!(e.add_pattern(Some("rock")), 2);
     let ids: Vec<_> = e.library().patterns.iter().map(|p| p.id.as_str()).collect();
     assert_eq!(ids, ["rock", "newpat-1", "rock-2"]);
-    assert!(e.set_pattern_beat_count(0, 2.0));
+    assert_eq!(e.set_pattern_beat_count(0, 2), Ok(true));
     assert!(pattern(&e).tracks.iter().all(|t| t.beat_count == 2));
     assert_eq!(pattern(&e).tracks[1].loop_steps, Some(16));
-    assert!(e.set_pattern_beat_count(0, 80.0));
-    assert_eq!(pattern(&e).beat_count, 4);
+    assert_eq!(e.set_pattern_beat_count(0, 80), Err("a pattern has 1 to 64 beats, not 80".into()));
+    assert_eq!(e.set_pattern_beat_count(0, 0), Err("a pattern has 1 to 64 beats, not 0".into()));
+    assert_eq!(pattern(&e).beat_count, 2, "a length refused changes nothing");
     // The tempo is the library's, from the file's first pattern.
     assert_eq!(e.library().bpm, 100.0);
     assert!(e.set_bpm(f64::NAN, false));
@@ -328,9 +329,9 @@ fn nudges_and_paste_step() {
     assert!(e.nudge_note(0, 0, 0, Nudge::VelocityUp));
     assert_eq!(pattern(&e).tracks[0].notes[0].velocity, 0.9);
     assert_eq!(e.history().undo_len(), 1, "held nudges coalesce");
-    assert_eq!(nudge_velocity(1.0, true), 1.0);
-    assert_eq!(nudge_pitch(48.0, true, 0.0), 48.0);
-    assert_eq!(nudge_pitch(2.4, false, 0.0), 1.0);
+    assert_eq!(nudge_velocity(1.0, Direction::Up), 1.0);
+    assert_eq!(nudge_pitch(48.0, Direction::Up, 0.0), 48.0);
+    assert_eq!(nudge_pitch(2.4, Direction::Down, 0.0), 1.0);
     let notes = pattern(&e).tracks[0].notes[..1].to_vec();
     assert!(e.paste_step_notes(0, 1, 3, 1, &notes));
     let pasted = pattern(&e).tracks[1].notes.last().unwrap().clone();
@@ -348,11 +349,9 @@ fn generation_commands() {
     let mut e = editor();
     let (scales, styles) = (Scales::default(), styles());
     let mut rng = ordrumbox_core::Rng::new(5);
-    let mut rnd = || rng.next_f64();
-
     // B: a new generated pattern in the asked style, one undo step.
     let undo = e.history().undo_len();
-    let p = e.generate_pattern(&scales, &styles, Some("rap"), &mut rnd);
+    let p = e.generate_pattern(&scales, &styles, Some("rap"), &mut rng);
     assert_eq!(p, 1);
     let generated = &e.library().patterns[p];
     assert!(generated.tracks.iter().any(|t| t.name == "KICK" && !t.notes.is_empty()));
@@ -361,34 +360,41 @@ fn generation_commands() {
     assert_eq!(e.history().next_undo(), Some("Generate pattern \"NewPat_1\""));
 
     // ♫ Drum on: KICK and SNARE in auto mode.
-    assert_eq!(e.toggle_drums(0, &scales, &styles, Some("funk"), &mut rnd), Some(true));
+    assert_eq!(e.toggle_drums(0, &scales, &styles, Some("funk"), &mut rng), Some(true));
     assert!(pattern(&e).tracks.iter().all(|t| t.auto_mode));
     assert_eq!(e.history().next_undo(), Some("Generate drums"));
     // Funk lines vary loop after loop, with no undo step.
     let (undo, before) = (e.history().undo_len(), pattern(&e).clone());
-    assert!(e.auto_loop(0, 1, &scales, &styles, &mut rnd));
+    assert!(e.auto_loop(0, 1, &scales, &styles, &mut rng));
     assert_eq!(e.history().undo_len(), undo);
     assert_ne!(*pattern(&e), before);
     // ♫ Drum again: auto off.
-    assert_eq!(e.toggle_drums(0, &scales, &styles, None, &mut rnd), Some(false));
+    assert_eq!(e.toggle_drums(0, &scales, &styles, None, &mut rng), Some(false));
     assert!(pattern(&e).tracks.iter().all(|t| !t.auto_mode));
-    assert!(!e.auto_loop(0, 2, &scales, &styles, &mut rnd));
+    assert!(!e.auto_loop(0, 2, &scales, &styles, &mut rng));
 
     // ♫ on one track: a new line, one undo step.
-    assert!(e.regenerate_track(0, 1, &scales, &styles, &mut rnd));
+    assert_eq!(e.regenerate_track(0, 1, &scales, &styles, &mut rng), Ok(true));
     assert_eq!(e.history().next_undo(), Some("Generate SNARE"));
 
     // ♫ Bass: a synth BASS track with a line, in auto mode.
-    assert_eq!(e.toggle_melodic(0, MelodicKind::Bass, &scales, &styles, &mut rnd), Some(true));
+    assert_eq!(e.toggle_melodic(0, MelodicKind::Bass, &scales, &styles, &mut rng), Some(true));
     let bass = pattern(&e).tracks.last().unwrap();
     assert!(bass.name == "BASS" && bass.use_synth && bass.auto_mode && !bass.notes.is_empty());
     assert_eq!(e.history().next_undo(), Some("Generate bass"));
     e.undo();
     assert!(pattern(&e).tracks.iter().all(|t| t.name != "BASS"));
 
-    assert!(e.randomize_track(0, 0, &mut rnd));
+    assert_eq!(e.randomize_track(0, 0, &mut rng), Ok(true));
     assert_eq!(e.history().next_undo(), Some("Randomize KICK"));
     assert!(!pattern(&e).tracks[0].notes.is_empty());
+    // A locked track takes no new notes, whatever asks.
+    let notes = e.library().patterns[0].tracks[0].notes.clone();
+    e.update_track(0, 0, &[("composeLock", Value::Bool(true))], None, false);
+    let locked = Err("KICK is locked: unlock it (composeLock) for new notes".to_owned());
+    assert_eq!(e.randomize_track(0, 0, &mut rng), locked);
+    assert_eq!(e.regenerate_track(0, 0, &scales, &styles, &mut rng), locked);
+    assert_eq!(e.library().patterns[0].tracks[0].notes, notes);
 }
 
 #[test]
@@ -396,21 +402,20 @@ fn a_patterns_key_and_scale_redraw_its_generated_lines_only() {
     let mut e = editor();
     let (scales, styles) = (Scales::default(), styles());
     let mut rng = ordrumbox_core::Rng::new(5);
-    let mut rnd = || rng.next_f64();
     // A pattern never generated keeps its notes: only the key is written.
     let notes: Vec<_> = pattern(&e).tracks.iter().map(|t| t.notes.clone()).collect();
-    assert!(e.set_pattern_key(0, 14, (&scales, &styles), &mut rnd));
+    assert!(e.set_pattern_key(0, 14, (&scales, &styles), &mut rng));
     assert_eq!(e.history().next_undo(), Some("Set key → +2"));
     assert_eq!(crate::generate::pattern_key(pattern(&e)), 2.0);
     assert_eq!(pattern(&e).tracks.iter().map(|t| t.notes.clone()).collect::<Vec<_>>(), notes);
     // A generated one: its lines drawn again from its seed, in the scale asked.
-    let p = e.generate_pattern(&scales, &styles, Some("funk"), &mut rnd);
-    assert!(e.set_pattern_scale(p, "dorian", (&scales, &styles), &mut rnd));
+    let p = e.generate_pattern(&scales, &styles, Some("funk"), &mut rng);
+    assert!(e.set_pattern_scale(p, "dorian", (&scales, &styles), &mut rng));
     assert_eq!(e.history().next_undo(), Some("Set scale → dorian"));
     assert_eq!(crate::generate::pattern_scale(&e.library().patterns[p]).as_deref(), Some("dorian"));
     let lines = e.library().patterns[p].tracks.clone();
-    assert!(e.set_pattern_scale(p, "major", (&scales, &styles), &mut rnd));
-    assert!(e.set_pattern_scale(p, "dorian", (&scales, &styles), &mut rnd));
+    assert!(e.set_pattern_scale(p, "major", (&scales, &styles), &mut rng));
+    assert!(e.set_pattern_scale(p, "dorian", (&scales, &styles), &mut rng));
     assert_eq!(e.library().patterns[p].tracks, lines, "the same scale, the same lines");
     assert!(crate::generate::scale_names().contains(&"dorian"));
 }

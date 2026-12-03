@@ -166,6 +166,14 @@ enum HitOp {
 }
 
 impl HitOp {
+    /// The tick the operation adds a note on, if it adds one.
+    fn target_tick(&self) -> Option<u32> {
+        match self {
+            Self::Anticipation(_, target) | Self::Double(_, target) | Self::Ghost(_, target) => Some(target.tick),
+            Self::Silence(_) | Self::Velocity(_) | Self::Pitch(_) => None,
+        }
+    }
+
     fn cost(&self) -> i32 {
         match self {
             Self::Velocity(_) | Self::Pitch(_) => 1,
@@ -306,15 +314,18 @@ fn candidate_ops(
 }
 
 /// Run the operations that `ops` selects, as long as the loop's `budget`
-/// pays for them; the notes they silence go last.
+/// pays for them; the notes they silence go last. A step gets one added
+/// note at most: an anticipation, a double and a ghost may aim at the same.
 #[expect(clippy::expect_used, reason = "the slots it changes were scanned from `flat`")]
 fn run_ops(flat: &mut Hits, line: &Line, ops: Vec<HitOp>, budget: i32, rng: &mut Rng, scales: &Scales) {
     let mut silenced = Vec::new();
     let mut remaining = budget;
+    let mut aimed = Vec::new();
     for op in select(ops, |op| op.chance(line.track), rng) {
-        if op.cost() > remaining {
+        if op.cost() > remaining || op.target_tick().is_some_and(|tick| aimed.contains(&tick)) {
             continue;
         }
+        aimed.extend(op.target_tick());
         remaining -= op.cost();
         let note_at = |flat: &Hits, (tick, index): Slot| flat[&tick][index].clone();
         match op {
@@ -375,22 +386,28 @@ fn add(flat: &mut Hits, track_index: usize, from: &Hit, target: Target, velocity
     });
 }
 
+/// Largest transposition of the variation either way, in semitones: the MIDI range.
+const MAX_PITCH_RANGE: f64 = 127.0;
+
 /// A random transposition within ±`pitch_range` (±12 outside auto mode),
-/// snapped to the track scale when `pitch_scale_lock` is on in auto mode.
+/// snapped to the nearest pitch of the track scale within that range when
+/// `pitch_scale_lock` is on in auto mode (a tie goes to the one nearer the
+/// root).
 fn pick_pitch(track: &Track, rng: &mut Rng, scales: &Scales) -> f64 {
-    let range = if track.auto_mode { track.pitch_range } else { 12.0 };
-    let raw = (rng.next_f64() * (2.0 * range + 1.0)).floor() - range;
+    let range = if track.auto_mode { track.pitch_range.clamp(0.0, MAX_PITCH_RANGE).floor() } else { 12.0 };
+    let raw = rng.whole_within(range);
     if !track.auto_mode || !track.pitch_scale_lock {
         return raw;
     }
     let degrees = scales.steps_or_major(track.scale_name.as_deref());
-    let (sign, abs) = (if raw < 0.0 { -1.0 } else { 1.0 }, raw.abs());
-    let degree = abs % 12.0;
-    let nearest = degrees.iter().map(|&d| f64::from(d)).fold((0.0, f64::INFINITY), |best, d| {
-        let distance = (degree - d).abs();
-        if distance < best.1 { (d, distance) } else { best }
-    });
-    sign * ((abs / 12.0).floor() * 12.0 + nearest.0)
+    // Whole and within ±127: the cast is exact.
+    let limit = range as i32;
+    let in_scale = |pitch: &i32| degrees.contains(&pitch.rem_euclid(12));
+    let distance = |pitch: &i32| ((f64::from(*pitch) - raw).abs(), pitch.abs());
+    let nearest = (-limit..=limit)
+        .filter(in_scale)
+        .min_by(|a, b| distance(a).0.total_cmp(&distance(b).0).then(distance(a).1.cmp(&distance(b).1)));
+    nearest.map_or(0.0, f64::from)
 }
 
 #[cfg(test)]
@@ -428,8 +445,34 @@ mod tests {
         for _ in 0..500 {
             let pitch = pick_pitch(&track, &mut rng, &scales);
             assert!((-24.0..=24.0).contains(&pitch));
-            assert!([0.0, 2.0, 3.0, 5.0, 7.0, 9.0, 10.0].contains(&(pitch.abs() % 12.0)), "{pitch}");
+            assert!([0, 2, 3, 5, 7, 9, 10].contains(&(pitch as i32).rem_euclid(12)), "{pitch}");
         }
+        // A degree past the range is not taken: 3 snaps to 0, not to 4.
+        let (triad, _) = Scales::from_json(&crate::json::parse(r#"{"triad":{"scaleSteps":[0,4,7]}}"#).unwrap());
+        let narrow = Track { pitch_range: 3.0, scale_name: Some("triad".into()), ..track };
+        for _ in 0..500 {
+            let pitch = pick_pitch(&narrow, &mut rng, &triad);
+            assert_eq!(pitch, 0.0, "the root: the triad's only pitch within ±3");
+        }
+    }
+
+    #[test]
+    fn a_step_gets_one_added_note_at_most() {
+        let track = Track {
+            auto_mode: true,
+            auto_fill_chance: Chance::new(1.0),
+            auto_ghost_chance: Chance::new(1.0),
+            ..Track::default()
+        };
+        let hit =
+            Hit { track: 0, source: Some(0), beat: 0, step: 0, pitch: 0.0, velocity: 1.0, pan: 0.0, length_steps: 1.0 };
+        let mut flat = Hits::from([(0, vec![hit])]);
+        let target = Target { tick: 12, beat: 0, beat_step: 1 };
+        let ops =
+            vec![HitOp::Anticipation((0, 0), target), HitOp::Double((0, 0), target), HitOp::Ghost((0, 0), target)];
+        let line = Line { index: 0, track: &track, drum: false };
+        run_ops(&mut flat, &line, ops, 16, &mut Rng::new(1), &Scales::default());
+        assert_eq!(flat[&12].len(), 1, "one copy on the step, not three");
     }
 
     #[test]

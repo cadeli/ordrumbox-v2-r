@@ -6,6 +6,7 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use crate::menu::LibraryState;
+use ordrumbox_core::json;
 
 /// The library is saved this long after the last edit.
 const LIBRARY_DELAY: Duration = Duration::from_secs(1);
@@ -81,11 +82,17 @@ pub(super) struct Saving {
     pub(super) master: Settle,
     /// The settings file the colour scheme and the zoom are saved to (`None`: not saved).
     pub(super) settings_file: Option<PathBuf>,
+    /// The settings file as read once at start, for every section to take
+    /// its own; `None`: it could not be read, which the status says.
+    pub(super) settings: Option<json::Object>,
     /// The program starts for the first time: there was no settings file
     /// yet (looked for before anything at start writes one).
     pub(super) first_start: bool,
     /// Where projects are saved (`songs/`); `None`: no user data folder.
     pub(super) projects_dir: Option<PathBuf>,
+    /// `projects_dir` held projects when last looked into (a menu opened, a
+    /// project saved): the menus are drawn every frame, the folder is not read then.
+    pub(super) saved_projects: bool,
     /// The writes of the library, kits, master and place that failed since
     /// the last [`Session::save_at_exit`](super::Session::save_at_exit): at
     /// exit no message is read.
@@ -103,14 +110,21 @@ impl Default for Saving {
             kits: Settle::new(KITS_DELAY),
             master: Settle::new(MASTER_DELAY),
             settings_file: None,
+            settings: Some(json::Object::new()),
             first_start: false,
             projects_dir: None,
+            saved_projects: false,
             failures: Vec::new(),
         }
     }
 }
 
 impl Saving {
+    /// Setting `key` of the settings file as read at start, if it has one.
+    pub(super) fn setting(&self, key: &str) -> Option<json::Value> {
+        self.settings.as_ref()?.get(key).cloned()
+    }
+
     /// Every write waiting is due now (before the files are moved or copied).
     pub(super) fn expire_all(&mut self) {
         for settle in [&mut self.library, &mut self.kits, &mut self.master] {

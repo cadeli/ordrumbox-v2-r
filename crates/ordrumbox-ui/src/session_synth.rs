@@ -504,29 +504,40 @@ impl Session {
     }
 
     /// Import: the presets of a JSON object join (or replace) the presets.
+    /// What is not a preset is left out, and said with what the presets kept
+    /// cannot read.
     pub(super) fn import_synths(&mut self, path: &Path) {
-        let value = match std::fs::read_to_string(path)
-            .map_err(|e| e.to_string())
-            .and_then(|t| ordrumbox_core::json::parse(&t).map_err(|e| e.to_string()))
-        {
-            Ok(value) => value,
+        let file = match store::load_synths(path) {
+            Ok(Some(file)) => file,
+            Ok(None) => {
+                self.message = format!("Import failed: {}: no such file", path.display());
+                return;
+            }
             Err(e) => {
                 self.message = format!("Import failed: {e}");
                 return;
             }
         };
-        let Some(object) = value.as_object() else {
-            self.message = "Invalid synth file: expected a JSON object".into();
-            return;
-        };
-        let presets: Vec<(&str, Option<Value>)> = object
-            .iter()
-            .filter(|(_, preset)| preset.as_object().is_some())
-            .map(|(k, p)| (k, Some(p.clone())))
-            .collect();
+        let presets: Vec<(&str, Option<Value>)> =
+            file.iter().filter(|(_, preset)| preset.as_object().is_some()).map(|(k, p)| (k, Some(p.clone()))).collect();
+        let left_out = file.len() - presets.len();
+        // The issues of the presets kept: those left out are said above.
+        let issues: Vec<_> =
+            file.issues().into_iter().filter(|i| file.get(&i.at).is_none_or(|p| p.as_object().is_some())).collect();
         let desc = format!("Import {} synth preset(s)", presets.len());
-        self.put_synths(&presets, desc, None);
-        self.message = format!("Imported {} synth sound(s)", presets.len());
+        let mut message = if self.put_synths(&presets, desc, None) {
+            format!("Imported {} synth sound(s)", presets.len())
+        } else {
+            "No synth sound changed: the presets are the same".to_owned()
+        };
+        if left_out > 0 {
+            message += &format!("; {left_out} entr(ies) not a preset, left out");
+        }
+        let name = path.file_name().unwrap_or_default().to_string_lossy();
+        if let Some(line) = ordrumbox_core::issues_line(&name, &issues) {
+            message += &format!("; {line}");
+        }
+        self.message = message;
     }
 }
 

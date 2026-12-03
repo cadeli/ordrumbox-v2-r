@@ -2,9 +2,10 @@
 //! (intro, chorus, verse, break…) a loop falls in and its harmony, the keys
 //! and scales a pattern draws. Styles are in `assets/data/styles.json`.
 
+use ordrumbox_core::Rng;
 use ordrumbox_core::json::Value;
 
-use super::{num, pick, table, text};
+use super::{num, table, text};
 
 fn structure_table(name: &str) -> Option<&'static Value> {
     table("structure").get(name)
@@ -16,14 +17,14 @@ fn names(name: &str) -> Vec<&'static str> {
 }
 
 /// A tonal centre, 0 more often than the others.
-pub(crate) fn random_key_offset(rnd: &mut dyn FnMut() -> f64) -> f64 {
+pub(crate) fn random_key_offset(rng: &mut Rng) -> f64 {
     let offsets: Vec<f64> = structure_table("keyOffsets")
         .and_then(Value::as_array)
         .unwrap_or_default()
         .iter()
         .filter_map(Value::as_f64)
         .collect();
-    pick(rnd, &offsets).copied().unwrap_or(0.0)
+    rng.pick(&offsets).copied().unwrap_or(0.0)
 }
 
 /// The scales a pattern is generated in, as `random_scale` draws them.
@@ -33,8 +34,8 @@ pub fn scale_names() -> Vec<&'static str> {
 }
 
 /// `randomScale`.
-pub(crate) fn random_scale(rnd: &mut dyn FnMut() -> f64) -> String {
-    pick(rnd, &names("scales")).map_or_else(String::new, |s| (*s).to_owned())
+pub(crate) fn random_scale(rng: &mut Rng) -> String {
+    rng.pick(&names("scales")).map_or_else(String::new, |s| (*s).to_owned())
 }
 
 /// `SongStructure#resolveHarmony`: the section's root plus the style's chord

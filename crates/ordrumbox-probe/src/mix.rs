@@ -7,7 +7,7 @@ use ordrumbox_core::num::db_to_gain;
 use ordrumbox_dsp::SampleBuffer;
 
 use crate::fft::power_spectrum;
-use crate::measure::{self, BANDS, amplitude_db, band_levels, median};
+use crate::measure::{self, BANDS, Band, amplitude_db, band_levels, median};
 
 const MOMENTARY_SECONDS: f64 = 0.4;
 const SHORT_TERM_SECONDS: f64 = 3.0;
@@ -43,13 +43,13 @@ pub struct Hit {
     pub ms: f64,
     pub peak: f64,
     /// Band holding most of the energy of its first 100 ms.
-    pub band: &'static str,
+    pub band: &'static Band,
 }
 
 /// The hits of one band.
 #[derive(Debug, Clone, PartialEq)]
 pub struct BandHits {
-    pub band: &'static str,
+    pub band: &'static Band,
     pub count: usize,
     /// Loudest over quietest hit, dB.
     pub level_spread_db: f64,
@@ -262,8 +262,9 @@ fn find_hits(samples: &[f64], rate: f64) -> Vec<Hit> {
             let next = onsets.get(i + 1).copied().unwrap_or(samples.len());
             let segment = &samples[onset..(onset + longest).min(next).max(onset + 1).min(samples.len())];
             let levels = band_levels(&power_spectrum(segment, size), bin_hz);
-            let band =
-                levels.iter().max_by(|a, b| a.share.total_cmp(&b.share)).map_or(BANDS[0].name, |level| level.name);
+            // `band_levels` gives one level for each of `BANDS`, in order.
+            let loudest = levels.iter().zip(&BANDS).max_by(|(a, _), (b, _)| a.share.total_cmp(&b.share));
+            let band = loudest.map_or(&BANDS[0], |(_, band)| band);
             let peak = measure::peak(segment);
             Hit { ms: onset as f64 * 1000.0 / rate, peak, band }
         })
@@ -274,11 +275,11 @@ fn band_statistics(hits: &[Hit]) -> Vec<BandHits> {
     BANDS
         .iter()
         .filter_map(|band| {
-            let peaks: Vec<f64> = hits.iter().filter(|hit| hit.band == band.name).map(|hit| hit.peak).collect();
+            let peaks: Vec<f64> = hits.iter().filter(|hit| hit.band == band).map(|hit| hit.peak).collect();
             let high = peaks.iter().copied().fold(0.0, f64::max);
             let low = peaks.iter().copied().fold(f64::INFINITY, f64::min);
             (!peaks.is_empty()).then(|| BandHits {
-                band: band.name,
+                band,
                 count: peaks.len(),
                 level_spread_db: if low > 0.0 { amplitude_db(high / low) } else { 0.0 },
             })
@@ -406,7 +407,7 @@ mod tests {
         assert_eq!(m.hits.len(), times.len(), "{:?}", m.hits);
         for (hit, time) in m.hits.iter().zip(times) {
             assert!((hit.ms - time * 1000.0).abs() < 3.0, "{hit:?} at {time}");
-            assert_eq!(hit.band, "highMid");
+            assert_eq!(hit.band.name, "highMid");
         }
         assert_eq!(m.band_hits.len(), 1);
         assert!((m.band_hits[0].level_spread_db - 12.04).abs() < 1.0, "{:?}", m.band_hits);

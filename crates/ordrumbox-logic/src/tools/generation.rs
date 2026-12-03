@@ -70,7 +70,7 @@ impl Tools<'_> {
     pub(super) fn generate_pattern(&mut self, args: &Value) -> Result<Value, String> {
         let (styles, style) = self.style(args)?;
         let rng = &mut *self.rng;
-        let p = self.editor.generate_pattern(self.scales, &styles, style.as_deref(), &mut || rng.next_f64());
+        let p = self.editor.generate_pattern(self.scales, &styles, style.as_deref(), rng);
         Ok(self.generated_json(p))
     }
 
@@ -78,7 +78,7 @@ impl Tools<'_> {
         let p = self.pattern_arg(args)?;
         let (styles, style) = self.style(args)?;
         let rng = &mut *self.rng;
-        self.editor.regenerate_pattern(p, self.scales, &styles, style.as_deref(), &mut || rng.next_f64());
+        self.editor.regenerate_pattern(p, self.scales, &styles, style.as_deref(), rng);
         Ok(self.generated_json(p))
     }
 
@@ -87,11 +87,10 @@ impl Tools<'_> {
         let part = text(args, "part")?;
         let (styles, style) = self.style(args)?;
         let rng = &mut *self.rng;
-        let rnd = &mut || rng.next_f64();
         let on = match part {
-            "drums" => self.editor.toggle_drums(p, self.scales, &styles, style.as_deref(), rnd),
-            "bass" => self.editor.toggle_melodic(p, MelodicKind::Bass, self.scales, &styles, rnd),
-            "chords" => self.editor.toggle_melodic(p, MelodicKind::Chords, self.scales, &styles, rnd),
+            "drums" => self.editor.toggle_drums(p, self.scales, &styles, style.as_deref(), rng),
+            "bass" => self.editor.toggle_melodic(p, MelodicKind::Bass, self.scales, &styles, rng),
+            "chords" => self.editor.toggle_melodic(p, MelodicKind::Chords, self.scales, &styles, rng),
             _ => return Err(format!("part: \"{part}\" is not drums, bass or chords")),
         };
         let on = on.ok_or_else(|| format!("No {part} generated for this pattern"))?;
@@ -112,19 +111,15 @@ impl Tools<'_> {
     pub(super) fn set_macro(&mut self, args: &Value) -> Result<Value, String> {
         let p = self.pattern_arg(args)?;
         let name = text(args, "macro")?;
-        let key = match name {
-            "energy" => style::ENERGY,
-            "complexity" => style::COMPLEXITY,
-            "variation" => style::VARIATION,
-            _ => return Err(format!("macro: \"{name}\" is not energy, complexity or variation")),
-        };
+        let key = style::macro_key(name)
+            .ok_or_else(|| format!("macro: \"{name}\" is not energy, complexity or variation"))?;
         let value = optional_number(args, "value")?.ok_or("value is required")?;
-        if !(0.0..=100.0).contains(&value) {
-            return Err(format!("value: {value} is outside 0 to 100"));
+        if !(0.0..=style::MACRO_MAX).contains(&value) {
+            return Err(format!("value: {value} is outside 0 to {}", style::MACRO_MAX));
         }
         let styles = self.generation_styles();
         let rng = &mut *self.rng;
-        self.editor.set_pattern_macro(p, key, value, (self.scales, &styles), &mut || rng.next_f64());
+        self.editor.set_pattern_macro(p, key, value, (self.scales, &styles), rng);
         let used = self.library().patterns[p].extra.get(key).and_then(Value::as_f64).unwrap_or(value);
         Ok(object([("macro", Value::from(name)), ("value", Value::from(used))]))
     }
@@ -137,13 +132,9 @@ impl Tools<'_> {
 
     pub(super) fn regenerate_track(&mut self, args: &Value) -> Result<Value, String> {
         let (p, t) = find_track(self.library(), args)?;
-        let track = &self.library().patterns[p].tracks[t];
-        if track.compose_lock {
-            return Err(format!("{} is locked: set composeLock false with updateTrack first", track.name));
-        }
         let styles = self.generation_styles();
         let rng = &mut *self.rng;
-        if !self.editor.regenerate_track(p, t, self.scales, &styles, &mut || rng.next_f64()) {
+        if !self.editor.regenerate_track(p, t, self.scales, &styles, rng)? {
             return Err("No new line for this track".into());
         }
         Ok(self.track_notes(p, t))
@@ -152,7 +143,7 @@ impl Tools<'_> {
     pub(super) fn randomize_track(&mut self, args: &Value) -> Result<Value, String> {
         let (p, t) = find_track(self.library(), args)?;
         let rng = &mut *self.rng;
-        self.editor.randomize_track(p, t, &mut || rng.next_f64());
+        self.editor.randomize_track(p, t, rng)?;
         Ok(self.track_notes(p, t))
     }
 }

@@ -35,7 +35,10 @@ impl Session {
         let name = self.project_name();
         let path = dir.join(format!("{}.odbox", store::safe_name(&name)));
         self.message = match store::save_project(&path, &self.project_record("savedAt")) {
-            Ok(()) => format!("Project \"{name}\" saved"),
+            Ok(()) => {
+                self.saving.saved_projects = true;
+                format!("Project \"{name}\" saved")
+            }
             Err(e) => format!("Save failed: {}: {e}", path.display()),
         };
     }
@@ -105,7 +108,7 @@ impl Session {
     /// A saved project chosen in the Open list.
     pub(super) fn load_project_file(&mut self, path: &Path) {
         match self.read_project_file(path) {
-            Ok(name) => self.message = format!("Project \"{name}\" opened"),
+            Ok(opened) => self.message = opened.message("opened"),
             Err(e) => self.message = e,
         }
     }
@@ -117,7 +120,7 @@ impl Session {
 
     pub(super) fn import_project_now(&mut self, path: &Path) {
         match self.read_project_file(path) {
-            Ok(name) => self.message = format!("Project \"{name}\" imported"),
+            Ok(opened) => self.message = opened.message("imported"),
             Err(e) => self.message = e,
         }
     }
@@ -131,8 +134,8 @@ impl Session {
     }
 
     /// Read a project file and put it in the place of the library
-    /// (one undo step); its name.
-    pub(super) fn read_project_file(&mut self, path: &Path) -> Result<String, String> {
+    /// (one undo step); its name, and what had to be repaired.
+    pub(super) fn read_project_file(&mut self, path: &Path) -> Result<OpenedProject, String> {
         let text = std::fs::read_to_string(path).map_err(|e| format!("Load failed: {}: {e}", path.display()))?;
         let value = json::parse(&text).map_err(|e| format!("Load failed: {e}"))?;
         let infos = &self.editor.library().info;
@@ -145,16 +148,28 @@ impl Session {
         self.pattern_index = record.selected_pattern;
         self.song_panel.scroll = (0, 0);
         self.after_history(None);
-        let dropped = &record.report.dropped_clips;
-        if !dropped.is_empty() {
-            let names: Vec<&str> = dropped.iter().map(|d| d.pattern.as_str()).collect();
-            self.status.push(format!(
-                "Ignored {} song clip(s) referencing an unknown pattern: {}",
-                dropped.len(),
-                names.join(", ")
-            ));
+        let repaired = record.report.summary(&path.file_name().unwrap_or_default().to_string_lossy());
+        Ok(OpenedProject { name, repaired })
+    }
+}
+
+/// A project file read in the place of the library.
+#[derive(Debug)]
+pub(super) struct OpenedProject {
+    pub(super) name: String,
+    /// What loading it repaired or left out (values that took their
+    /// default, song clips dropped), if anything.
+    pub(super) repaired: Option<String>,
+}
+
+impl OpenedProject {
+    /// What the action tells: the project `done`, and what was repaired.
+    fn message(&self, done: &str) -> String {
+        let said = format!("Project \"{}\" {done}", self.name);
+        match &self.repaired {
+            Some(repaired) => format!("{said}; {repaired}"),
+            None => said,
         }
-        Ok(name)
     }
 }
 
@@ -247,6 +262,24 @@ mod tests {
         s.overlay_key(OverlayKey::Move(1));
         s.overlay_key(OverlayKey::Enter);
         assert_eq!(s.message, "Invalid project file");
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn what_opening_a_project_repaired_is_told() {
+        let mut s = session();
+        let dir = crate::test_support::scratch_dir("song-repaired");
+        let path = dir.join("bad.odbox");
+        std::fs::write(
+            &path,
+            r#"{"name":"bad","patterns":[{"name":"a","beatCount":"four"}],"songs":[{"name":"s","clips":[{"pattern":"gone","measure":0}]}],"selectedPattern":9}"#,
+        )
+        .unwrap();
+        s.load_project_file(&path);
+        assert!(s.message.starts_with("Project \"bad\" opened; bad.odbox: "), "{}", s.message);
+        assert!(s.message.contains("value(s) repaired"), "{}", s.message);
+        assert!(s.message.contains("song clip(s) dropped"), "{}", s.message);
+        assert!(s.status.is_empty(), "an action, not the start: {:?}", s.status);
         std::fs::remove_dir_all(dir).unwrap();
     }
 }

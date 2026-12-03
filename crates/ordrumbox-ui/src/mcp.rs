@@ -92,7 +92,7 @@ fn initialize(params: Option<&Value>) -> Value {
 /// The answer to one line (`None` for a notification, which gets none):
 /// to one message, or to a batch of them (JSON-RPC 2.0), one answer for each
 /// request of it; `call` runs a tool, by name, on its arguments.
-pub fn answer(line: &str, call: &mut dyn FnMut(&str, &Value) -> Result<Value, String>) -> Option<String> {
+pub fn answer(line: &str, call: &mut impl FnMut(&str, &Value) -> Result<Value, String>) -> Option<String> {
     let message = match json::parse(line) {
         Ok(message) => message,
         Err(e) => return Some(reply(&Value::Null, Err((ErrorCode::ParseError, format!("not JSON: {e}")))).to_json()),
@@ -111,7 +111,7 @@ pub fn answer(line: &str, call: &mut dyn FnMut(&str, &Value) -> Result<Value, St
 }
 
 /// The answer to one message, as [`answer`].
-fn answer_message(message: &Value, call: &mut dyn FnMut(&str, &Value) -> Result<Value, String>) -> Option<Value> {
+fn answer_message(message: &Value, call: &mut impl FnMut(&str, &Value) -> Result<Value, String>) -> Option<Value> {
     if message.as_object().is_none() {
         return Some(reply(&Value::Null, Err((ErrorCode::InvalidRequest, "not an object".into()))));
     }

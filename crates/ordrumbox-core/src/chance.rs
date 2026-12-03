@@ -6,7 +6,7 @@
 //! only, so the code never mixes the two scales.
 
 use crate::json::Value;
-use crate::record::{JsonField, MAX_NUMBER};
+use crate::record::JsonField;
 
 /// Decimals a percentage keeps when written: enough for any value a file
 /// gives, few enough to drop the noise of the `/ 100`, `* 100` round trip.
@@ -36,10 +36,10 @@ impl Chance {
     }
 }
 
-/// A number within [`MAX_NUMBER`], read as a percentage.
+/// A percentage, 0–100.
 impl JsonField for Chance {
     fn from_json(value: &Value) -> Option<Self> {
-        value.as_f64().filter(|n| n.abs() <= MAX_NUMBER).map(|percent| Self(percent / 100.0))
+        value.as_f64().filter(|n| (0.0..=100.0).contains(n)).map(|percent| Self(percent / 100.0))
     }
     fn to_json(&self) -> Value {
         Value::Number(self.percent())
@@ -58,5 +58,8 @@ mod tests {
         }
         assert_eq!(Chance::from_json(&Value::Number(25.0)), Some(Chance::new(0.25)));
         assert_eq!(Chance::from_json(&Value::from("25")), None);
+        for outside in [150.0, -20.0] {
+            assert_eq!(Chance::from_json(&Value::Number(outside)), None, "{outside}: not a percentage");
+        }
     }
 }

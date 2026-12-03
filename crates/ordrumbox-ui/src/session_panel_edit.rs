@@ -342,6 +342,13 @@ impl Session {
         }
     }
 
+    /// `value`, chosen in select `id`, as a `T`. The select offers only such
+    /// values: one that does not read is said, and changes nothing.
+    fn offered<T: std::str::FromStr<Err: std::fmt::Display>>(&mut self, id: Id, value: &str) -> Option<T> {
+        // The error is said: `ok` only drops what is said.
+        value.parse().map_err(|e| self.message = format!("{}: {value}: {e}", history_label(id))).ok()
+    }
+
     /// A select whose value is not a track's or a note's setting: a list of
     /// the header, the song view, the piano roll, the synth or the kits.
     /// Whether `id` was one of them.
@@ -349,29 +356,29 @@ impl Session {
         match id {
             Id::PatternList => {
                 // Select that pattern.
-                if let Ok(index) = value.parse::<usize>() {
+                if let Some(index) = self.offered::<usize>(id, value) {
                     self.step_pattern(index as isize - self.pattern_index as isize);
                 }
             }
             Id::KitList => {
-                if let Ok(index) = value.parse::<usize>() {
+                if let Some(index) = self.offered(id, value) {
                     self.run(Command::Kit(index));
                 }
             }
             Id::SongList => {
-                if let Ok(index) = value.parse::<usize>() {
+                if let Some(index) = self.offered(id, value) {
                     self.select_song(index);
                 }
             }
             Id::StyleList => self.choose_style(value),
             Id::PatternScale | Id::PatternKey => self.set_harmony(id, value),
             Id::Beats => {
-                if let Ok(beats) = value.parse::<i32>() {
+                if let Some(beats) = self.offered(id, value) {
                     self.set_length(beats);
                 }
             }
             Id::RollTrack => {
-                if let Ok(t) = value.parse::<usize>() {
+                if let Some(t) = self.offered(id, value) {
                     self.select_roll_track(t);
                 }
             }

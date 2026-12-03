@@ -9,6 +9,7 @@
 
 use ordrumbox_core::drum_taxonomy::{InstrumentFamily, instrument_family};
 use ordrumbox_core::names::normalize_name;
+use ordrumbox_core::num::non_negative;
 use ordrumbox_core::tags;
 use ordrumbox_core::track::{DEFAULT_STEPS_PER_BEAT, MAX_STEPS_PER_BEAT};
 use ordrumbox_core::{Pattern, Style, StylePart, Styles, Track};
@@ -75,8 +76,8 @@ fn stats(patterns: &[&Pattern], steps_per_beat: usize, beat_count: usize) -> Vec
     let measure = steps_per_beat * beat_count;
     let mut parts: Vec<(String, PartStats)> = Vec::new();
     for track in drum_tracks(patterns) {
-        let tspb = track.steps_per_beat() as usize;
-        let measures = track.beat_count.max(0) as usize / beat_count;
+        let tspb = non_negative(track.steps_per_beat());
+        let measures = non_negative(track.beat_count) / beat_count;
         if measures == 0 {
             continue;
         }
@@ -91,7 +92,7 @@ fn stats(patterns: &[&Pattern], steps_per_beat: usize, beat_count: usize) -> Vec
         let stats = &mut parts[slot].1;
         let mut played = vec![vec![false; measure]; measures];
         for note in &track.notes {
-            let at = note.beat.max(0) as usize * tspb + note.step.max(0) as usize;
+            let at = non_negative(note.beat) * tspb + non_negative(note.step);
             // On the learning grid, or not counted (a ternary hit on a binary grid).
             if !(at * steps_per_beat).is_multiple_of(tspb) {
                 continue;
@@ -123,6 +124,20 @@ fn usual_steps_per_beat(patterns: &[&Pattern]) -> i32 {
     (1..=MAX_STEPS_PER_BEAT)
         .max_by_key(|&s| (counts[s as usize], s == DEFAULT_STEPS_PER_BEAT))
         .unwrap_or(DEFAULT_STEPS_PER_BEAT)
+}
+
+/// The swing the drum tracks of `patterns` play, `None` without one: the
+/// mean amount of the grooves that are a swing (any other groove, a laid
+/// back one say, counts as none), and the grid of the first one swung
+/// (1, straight, when none is).
+fn learned_swing(patterns: &[&Pattern]) -> Option<(f64, i32)> {
+    let drums: Vec<&Track> = drum_tracks(patterns).collect();
+    if drums.is_empty() {
+        return None;
+    }
+    let swing_of = |t: &&Track| t.groove.swing_resolution().filter(|resolution| *resolution > 1);
+    let amount = drums.iter().map(|t| if swing_of(t).is_some() { t.groove_amount } else { 0.0 }).sum::<f64>();
+    Some((amount / drums.len() as f64, drums.iter().find_map(swing_of).unwrap_or(1)))
 }
 
 fn drum_tracks<'a>(patterns: &'a [&Pattern]) -> impl Iterator<Item = &'a Track> {
@@ -177,7 +192,7 @@ fn new_style(name: &str, patterns: &[&Pattern]) -> Option<Style> {
     let spb = usual_steps_per_beat(patterns);
     let mut style = Style::neutral(name);
     style.steps_per_beat = spb;
-    let parts = stats(patterns, spb as usize, style.beat_count as usize);
+    let parts = stats(patterns, non_negative(spb), non_negative(style.beat_count));
     let measures = parts.iter().map(|(_, s)| s.measures()).max().unwrap_or(0);
     if measures < MIN_MEASURES {
         return None;
@@ -189,10 +204,9 @@ fn new_style(name: &str, patterns: &[&Pattern]) -> Option<Style> {
         style.tracks.push("BASS".to_owned());
     }
     style.parts = parts;
-    let drums: Vec<&Track> = drum_tracks(patterns).collect();
-    style.swing_amount = drums.iter().map(|t| t.groove_amount).sum::<f64>() / drums.len().max(1) as f64;
-    if let Some(t) = drums.first() {
-        style.swing_resolution = t.groove.swing_resolution().unwrap_or(1);
+    if let Some((amount, resolution)) = learned_swing(patterns) {
+        style.swing_amount = amount;
+        style.swing_resolution = resolution;
     }
     style.fill.part = style.parts.iter().find(|(n, _)| rank(n) == 1).map_or(style.fill.part, |(n, _)| n.clone());
     style.learned = Some((patterns.len(), measures));
@@ -202,7 +216,7 @@ fn new_style(name: &str, patterns: &[&Pattern]) -> Option<Style> {
 /// `style` with what `patterns` teach on its own grid: the weights and hits
 /// of each part moved toward the library's by the share of the measures seen.
 fn blend(style: &mut Style, patterns: &[&Pattern]) {
-    let parts = stats(patterns, style.steps_per_beat.max(1) as usize, style.beat_count.max(1) as usize);
+    let parts = stats(patterns, non_negative(style.steps_per_beat.max(1)), non_negative(style.beat_count.max(1)));
     let measures = parts.iter().map(|(_, s)| s.measures()).max().unwrap_or(0);
     if measures < MIN_MEASURES {
         return;
@@ -219,6 +233,8 @@ fn blend(style: &mut Style, patterns: &[&Pattern]) {
                     (part.hits_per_measure + share * (lesson.hits_per_measure - part.hits_per_measure)).round();
                 if share >= 0.5 {
                     part.required = lesson.required;
+                    // A step the library plays every time is no longer forbidden.
+                    part.forbidden.retain(|step| !part.required.contains(step));
                 }
             }
             None => {
@@ -228,8 +244,7 @@ fn blend(style: &mut Style, patterns: &[&Pattern]) {
             }
         }
     }
-    let swing =
-        drum_tracks(patterns).map(|t| t.groove_amount).sum::<f64>() / drum_tracks(patterns).count().max(1) as f64;
+    let swing = learned_swing(patterns).map_or(0.0, |(amount, _)| amount);
     let share = measures as f64 / (measures as f64 + LEARNING_MEASURES);
     style.swing_amount += share * (swing - style.swing_amount);
     style.learned = Some((patterns.len(), measures));
@@ -248,6 +263,22 @@ mod tests {
             }
         }
         Pattern { tags: vec![tag.to_owned()], tracks: vec![kick], beat_count: beats, ..Pattern::default() }
+    }
+
+    #[test]
+    fn only_a_swing_groove_teaches_a_swing() {
+        let mut laid_back = pattern("mine", &[0, 6, 10], 8);
+        laid_back.tracks[0].groove = ordrumbox_core::Groove::preset("Laid back").unwrap();
+        laid_back.tracks[0].groove_amount = 0.8;
+        let mut swung = laid_back.clone();
+        swung.tracks[0].groove = ordrumbox_core::Groove::swing(2);
+        swung.tracks[0].groove_amount = 0.4;
+        let styles = learn(&Styles::default(), &[laid_back.clone(), laid_back.clone()]);
+        let mine = styles.get("mine").unwrap();
+        assert_eq!((mine.swing_amount, mine.swing_resolution), (0.0, 1), "a laid-back groove is no swing");
+        let styles = learn(&Styles::default(), &[laid_back, swung]);
+        let mine = styles.get("mine").unwrap();
+        assert_eq!((mine.swing_amount, mine.swing_resolution), (0.2, 2));
     }
 
     #[test]
@@ -298,5 +329,19 @@ mod tests {
         // 4 measures against 8: a third of the way.
         assert!((kick.weights[3] - 1.0 / 3.0).abs() < 1e-9, "{}", kick.weights[3]);
         assert_eq!(kick.weights[5], 0.0);
+    }
+
+    #[test]
+    fn a_step_the_library_always_plays_is_no_longer_forbidden() {
+        let mut written = Styles::default();
+        let mut style = Style::neutral("house");
+        let kick = StylePart { weights: vec![0.5; 16], forbidden: vec![3, 5], ..StylePart::default() };
+        style.parts = vec![("KICK".into(), kick)];
+        written.list.push(style);
+        // 8 measures against 8: halfway, the lesson's required steps taken.
+        let styles = learn(&written, &[pattern("house", &[0, 3], 32)]);
+        let (_, kick) = styles.get("house").unwrap().part_for("KICK").unwrap();
+        assert_eq!(kick.required, [0, 3]);
+        assert_eq!(kick.forbidden, [5], "3 is required now");
     }
 }

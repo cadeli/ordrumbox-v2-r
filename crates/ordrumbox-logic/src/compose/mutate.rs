@@ -37,7 +37,7 @@ pub fn vary_line(track: &mut Track, style: &Style, macros: Macros, partner: Opti
                 a < total && !steps[a % n].required
             })
             .collect();
-        let Some(&i) = movable.get((rng.next_f64() * movable.len() as f64) as usize) else { break };
+        let Some(&i) = rng.pick(&movable) else { break };
         let from = onset(track, track.notes[i].beat, track.notes[i].step);
         let taken: Vec<usize> = track.notes.iter().map(|n| onset(track, n.beat, n.step)).collect();
         let strength = steps[from % n].metric;

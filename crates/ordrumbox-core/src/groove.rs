@@ -3,7 +3,7 @@
 
 use crate::json::{Object, Value};
 use crate::record::JsonField;
-use crate::steps::MAX_BEATS;
+use crate::song::BEATS_PER_MEASURE;
 
 /// Longest table of a groove: one entry per step of a beat of the finest grid.
 pub const MAX_GROOVE_STEPS: usize = 8;
@@ -117,18 +117,31 @@ impl Groove {
     }
 }
 
+/// Largest delay of a groove step either side of the grid, in beats: a measure.
+const MAX_TIMING: f64 = BEATS_PER_MEASURE as f64;
+/// Largest velocity a groove step adds or takes off: the whole range.
+const MAX_VELOCITY: f64 = 1.0;
+
 /// An object `{"timing": [...], "velocity": [...]}` of up to
-/// [`MAX_GROOVE_STEPS`] numbers each, within a measure's worth of beats.
+/// [`MAX_GROOVE_STEPS`] numbers each: delays within a measure's worth of
+/// beats, velocities within ±1.
 impl JsonField for Groove {
     fn from_json(value: &Value) -> Option<Self> {
         let object = value.as_object()?;
-        let table = |key: &str| -> Option<Vec<f64>> {
+        let table = |key: &str, max: f64| -> Option<Vec<f64>> {
             let Some(value) = object.get(key) else { return Some(Vec::new()) };
             let numbers: Option<Vec<f64>> =
-                value.as_array()?.iter().map(|n| n.as_f64().filter(|n| n.abs() <= f64::from(MAX_BEATS))).collect();
+                value.as_array()?.iter().map(|n| n.as_f64().filter(|n| n.abs() <= max)).collect();
             numbers.filter(|numbers| numbers.len() <= MAX_GROOVE_STEPS)
         };
-        Some(Self::from_tables(&table("timing")?, &table("velocity")?))
+        Some(Self::from_tables(&table("timing", MAX_TIMING)?, &table("velocity", MAX_VELOCITY)?))
+    }
+
+    fn refusal(value: &Value) -> String {
+        format!(
+            "not a groove ({}), default kept: up to {MAX_GROOVE_STEPS} timings within ±{MAX_TIMING} beats and velocities within ±{MAX_VELOCITY}",
+            value.to_json()
+        )
     }
 
     fn to_json(&self) -> Value {
@@ -166,6 +179,14 @@ mod tests {
         assert!(Groove::swing(1).is_straight());
         assert_eq!([Groove::swing(3).swing_resolution(), Groove::default().swing_resolution()], [Some(3), Some(1)]);
         assert_eq!(Groove::preset("Swing 8th").unwrap().swing_resolution(), None);
+    }
+
+    #[test]
+    fn a_table_past_a_measure_or_the_velocity_range_is_refused() {
+        let read = |text: &str| Groove::from_json(&crate::json::parse(text).unwrap());
+        assert!(read(r#"{"timing":[0,4],"velocity":[1,-1]}"#).is_some());
+        assert_eq!(read(r#"{"velocity":[50]}"#), None);
+        assert_eq!(read(r#"{"timing":[0,-64]}"#), None);
     }
 
     #[test]

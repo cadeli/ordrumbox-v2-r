@@ -54,7 +54,12 @@ const EDGE_TRACKS: [&str; 15] = [
 ];
 
 /// The settings of edge track `N` reported as unknown names.
-const UNKNOWN_TYPES: [&str; 2] = ["patterns[0].tracks[0].filterType", "patterns[0].tracks[0].delayType"];
+const UNKNOWN_TYPES: [&str; 4] = [
+    "patterns[0].tracks[0].filterType",
+    "patterns[0].tracks[0].reverbType",
+    "patterns[0].tracks[0].delayType",
+    "patterns[0].tracks[0].saturationType",
+];
 
 /// LFOs `song.json` does not reach: strings for numbers, every wave, the
 /// `waveform` spelling, codes and unknown names, negative values, defaults.
@@ -162,7 +167,7 @@ fn strip_lines(library: &Library, lines: &mut Vec<String>) {
     for text in EDGE_TRACKS {
         let (edge, report) = Library::parse(&format!(r#"{{"patterns":[{{"tracks":[{text}]}}]}}"#)).unwrap();
         let track = edge.patterns[0].tracks[0].clone();
-        // `N` names unknown filter and delay types: reported, their defaults kept.
+        // `N` names unknown filter, reverb, delay and saturation types: reported, their defaults kept.
         let reported: Vec<&str> = report.issues.iter().map(|issue| issue.at.as_str()).collect();
         let expected: &[&str] = if track.name == "N" { &UNKNOWN_TYPES } else { &[] };
         assert_eq!(reported, expected, "{text}: {:#?}", report.issues);

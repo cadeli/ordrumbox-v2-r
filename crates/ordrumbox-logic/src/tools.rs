@@ -208,7 +208,7 @@ impl Tools<'_> {
                 };
                 let (beat, beat_step) = beat_and_step(*step, editor.library().patterns[p].tracks[t].steps_per_beat)
                     .ok_or("the step is past the pattern")?;
-                grow_pattern(editor, p, beat + 1);
+                grow_pattern(editor, p, beat + 1)?;
                 let notes = &editor.library().patterns[p].tracks[t].notes;
                 let n = match notes.iter().position(|n| n.beat == beat && n.step == beat_step) {
                     Some(n) => {
@@ -378,10 +378,9 @@ impl Tools<'_> {
     fn set_beat_count(&mut self, args: &Value) -> Result<Value, String> {
         let p = self.pattern_arg(args)?;
         let beats = optional_whole(args, "beatCount")?.ok_or("beatCount is required")?;
-        if !u32::try_from(MAX_BEATS).is_ok_and(|max| (1..=max).contains(&beats)) {
-            return Err(format!("beatCount: {beats} is outside 1 to {MAX_BEATS}"));
-        }
-        self.editor.set_pattern_beat_count(p, f64::from(beats));
+        let refused = |e: String| format!("beatCount: {e}");
+        let beats = i32::try_from(beats).map_err(|_| refused(format!("{beats} is too big")))?;
+        self.editor.set_pattern_beat_count(p, beats).map_err(refused)?;
         Ok(object([("beatCount", Value::from(self.library().patterns[p].beat_count))]))
     }
 

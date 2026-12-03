@@ -3,10 +3,11 @@
 use super::Editor;
 use crate::generate::{AutoGenerator, MelodicKind, Options};
 use crate::{generate, midi};
-use ordrumbox_core::drum_taxonomy::{InstrumentFamily, instrument_family};
+use ordrumbox_core::Rng;
+use ordrumbox_core::drum_taxonomy::instrument_family;
 use ordrumbox_core::ids::{slugify, unique_id};
 use ordrumbox_core::json::Value;
-use ordrumbox_core::style::{COMPLEXITY, ENERGY, MACRO_NEUTRAL};
+use ordrumbox_core::style::{MACRO_MAX, MACRO_NEUTRAL, macro_name};
 use ordrumbox_core::{Pattern, Scales, Styles, Track};
 use std::collections::HashSet;
 
@@ -14,18 +15,12 @@ impl Editor {
     /// Shift+B: a new pattern made in a style (style `style`, else a drawn
     /// one): its tracks, meter and lines, the library at the style's tempo,
     /// one undo step; its index.
-    pub fn generate_pattern(
-        &mut self,
-        scales: &Scales,
-        styles: &Styles,
-        style: Option<&str>,
-        rnd: &mut dyn FnMut() -> f64,
-    ) -> usize {
+    pub fn generate_pattern(&mut self, scales: &Scales, styles: &Styles, style: Option<&str>, rng: &mut Rng) -> usize {
         let mut pattern = self.blank_pattern(None);
         let options = Options { style: style.map(str::to_owned), ..Options::default() };
-        let mut g = AutoGenerator::new(scales, styles, rnd);
+        let mut g = AutoGenerator::new(scales, styles, rng);
         generate::restyle_pattern(&mut g, &mut pattern, &options);
-        let tempo = g.tempo;
+        let tempo = g.tempo();
         let desc = format!("Generate pattern \"{}\"", pattern.display_name());
         self.batch(&desc.clone(), |e| {
             e.set_style_tempo(tempo);
@@ -52,13 +47,13 @@ impl Editor {
         scales: &Scales,
         styles: &Styles,
         style: Option<&str>,
-        rnd: &mut dyn FnMut() -> f64,
+        rng: &mut Rng,
     ) -> bool {
         let options = Options { style: style.map(str::to_owned), ..Options::default() };
         let Some(pattern) = self.library.patterns.get(p) else { return false };
         let desc = format!("Generate \"{}\"", pattern.display_name());
         self.batch(&desc, |e| {
-            let mut g = AutoGenerator::new(scales, styles, rnd);
+            let mut g = AutoGenerator::new(scales, styles, rng);
             e.edit(
                 p,
                 |pattern| format!("Generate \"{}\"", pattern.display_name()),
@@ -67,7 +62,7 @@ impl Editor {
                     generate::restyle_pattern(&mut g, pattern, &options);
                 },
             );
-            let tempo = g.tempo;
+            let tempo = g.tempo();
             e.set_style_tempo(tempo);
         });
         true
@@ -81,22 +76,18 @@ impl Editor {
         key: &'static str,
         value: f64,
         (scales, styles): (&Scales, &Styles),
-        rnd: &mut dyn FnMut() -> f64,
+        rng: &mut Rng,
     ) -> bool {
-        let value = if value.is_finite() { value.clamp(0.0, 100.0).round() } else { MACRO_NEUTRAL };
+        let value = if value.is_finite() { value.clamp(0.0, MACRO_MAX).round() } else { MACRO_NEUTRAL };
         let coalesce = Some(format!("pattern:{p}:{key}"));
-        let label = match key {
-            ENERGY => "energy",
-            COMPLEXITY => "complexity",
-            _ => "variation",
-        };
+        let label = macro_name(key).unwrap_or(key);
         self.edit(
             p,
             |_| format!("Set {label} → {value}"),
             coalesce,
             |pattern| {
                 pattern.extra.insert(key, Value::Number(value));
-                generate::recompose(&mut AutoGenerator::new(scales, styles, rnd), pattern);
+                generate::recompose(&mut AutoGenerator::new(scales, styles, rng), pattern);
             },
         )
         .is_some()
@@ -109,12 +100,12 @@ impl Editor {
         p: usize,
         offset: i32,
         (scales, styles): (&Scales, &Styles),
-        rnd: &mut dyn FnMut() -> f64,
+        rng: &mut Rng,
     ) -> bool {
-        let offset = offset.rem_euclid(12);
+        let offset = offset.rem_euclid(ordrumbox_core::scales::OCTAVE);
         let desc = |_: &Pattern| format!("Set key → +{offset}");
         self.edit(p, desc, None, |pattern| {
-            generate::set_key(&mut AutoGenerator::new(scales, styles, rnd), pattern, f64::from(offset));
+            generate::set_key(&mut AutoGenerator::new(scales, styles, rng), pattern, f64::from(offset));
         })
         .is_some()
     }
@@ -126,11 +117,11 @@ impl Editor {
         p: usize,
         scale: &str,
         (scales, styles): (&Scales, &Styles),
-        rnd: &mut dyn FnMut() -> f64,
+        rng: &mut Rng,
     ) -> bool {
         let desc = |_: &Pattern| format!("Set scale → {scale}");
         self.edit(p, desc, None, |pattern| {
-            generate::set_scale(&mut AutoGenerator::new(scales, styles, rnd), pattern, scale);
+            generate::set_scale(&mut AutoGenerator::new(scales, styles, rng), pattern, scale);
         })
         .is_some()
     }
@@ -153,7 +144,7 @@ impl Editor {
         scales: &Scales,
         styles: &Styles,
         style: Option<&str>,
-        rnd: &mut dyn FnMut() -> f64,
+        rng: &mut Rng,
     ) -> Option<bool> {
         let desc = |pattern: &Pattern| {
             let on = pattern.tracks.iter().any(|t| instrument_family(&t.name).is_drum() && t.auto_mode);
@@ -161,30 +152,40 @@ impl Editor {
         };
         let options = Options { style: style.map(str::to_owned), ..Options::default() };
         self.edit(p, desc, None, |pattern| {
-            generate::toggle_drums(&mut AutoGenerator::new(scales, styles, rnd), pattern, &options)
+            generate::toggle_drums(&mut AutoGenerator::new(scales, styles, rng), pattern, &options)
         })
     }
 
-    /// ♫ on track `t` of pattern `p`: a new line in the pattern's style, one undo step.
+    /// ♫ on track `t` of pattern `p`: a new line in the pattern's style, one
+    /// undo step. Whether it changed; a locked track is refused.
     pub fn regenerate_track(
         &mut self,
         p: usize,
         t: usize,
         scales: &Scales,
         styles: &Styles,
-        rnd: &mut dyn FnMut() -> f64,
-    ) -> bool {
-        let name = match self.library.patterns.get(p).and_then(|pattern| pattern.tracks.get(t)) {
-            Some(track) => track.name.clone(),
-            None => return false,
-        };
-        self.edit(
-            p,
-            |_| format!("Generate {name}"),
-            None,
-            |pattern| generate::regenerate_track(&mut AutoGenerator::new(scales, styles, rnd), pattern, t),
-        )
-        .is_some()
+        rng: &mut Rng,
+    ) -> Result<bool, String> {
+        let name = self.unlocked_track(p, t)?;
+        let changed = self
+            .edit(
+                p,
+                |_| format!("Generate {name}"),
+                None,
+                |pattern| generate::regenerate_track(&mut AutoGenerator::new(scales, styles, rng), pattern, t),
+            )
+            .is_some();
+        Ok(changed)
+    }
+
+    /// The name of track `t` of pattern `p`, which generation may change;
+    /// refused when there is no such track, or it is locked (`composeLock`).
+    fn unlocked_track(&self, p: usize, t: usize) -> Result<String, String> {
+        let track = self.library.patterns.get(p).and_then(|pattern| pattern.tracks.get(t)).ok_or("no such track")?;
+        if track.compose_lock {
+            return Err(format!("{} is locked: unlock it (composeLock) for new notes", track.name));
+        }
+        Ok(track.name.clone())
     }
 
     /// ♫ Bass / ♫ Chords on pattern `p`: whether that
@@ -195,18 +196,15 @@ impl Editor {
         kind: MelodicKind,
         scales: &Scales,
         styles: &Styles,
-        rnd: &mut dyn FnMut() -> f64,
+        rng: &mut Rng,
     ) -> Option<bool> {
-        let (part, wanted) = match kind {
-            MelodicKind::Bass => ("bass", InstrumentFamily::Bass),
-            MelodicKind::Chords => ("chords", InstrumentFamily::Piano),
-        };
+        let (part, wanted) = (kind.name(), kind.track_type());
         let desc = |pattern: &Pattern| {
             let on = pattern.tracks.iter().any(|t| instrument_family(&t.name) == wanted && t.auto_mode);
             if on { format!("Generate {part}") } else { format!("{part} auto off") }
         };
         self.edit(p, desc, None, |pattern| {
-            generate::toggle_melodic(&mut AutoGenerator::new(scales, styles, rnd), pattern, kind)
+            generate::toggle_melodic(&mut AutoGenerator::new(scales, styles, rng), pattern, kind)
         })
     }
 
@@ -232,34 +230,32 @@ impl Editor {
         Ok((index, imported.message))
     }
 
-    /// Random notes on track `t`.
-    pub fn randomize_track(&mut self, p: usize, t: usize, rnd: &mut dyn FnMut() -> f64) -> bool {
-        self.edit_track(
-            p,
-            t,
-            |track| format!("Randomize {}", track.name),
-            None,
-            |track| generate::random_track(track, rnd),
-        )
-        .is_some()
+    /// Random notes on track `t`; whether it changed. A locked track is refused.
+    pub fn randomize_track(&mut self, p: usize, t: usize, rng: &mut Rng) -> Result<bool, String> {
+        self.unlocked_track(p, t)?;
+        let changed = self
+            .edit_track(
+                p,
+                t,
+                |track| format!("Randomize {}", track.name),
+                None,
+                |track| {
+                    generate::random_track(track, rng);
+                },
+            )
+            .is_some();
+        Ok(changed)
     }
 
     /// The loop start of pattern `p` (loop `index` of the playback): its
     /// tracks in auto mode get new lines. Not an undo step — the lines change
     /// every loop — but a change to save.
-    pub fn auto_loop(
-        &mut self,
-        p: usize,
-        index: u64,
-        scales: &Scales,
-        styles: &Styles,
-        rnd: &mut dyn FnMut() -> f64,
-    ) -> bool {
+    pub fn auto_loop(&mut self, p: usize, index: u64, scales: &Scales, styles: &Styles, rng: &mut Rng) -> bool {
         let Some(pattern) = self.library.patterns.get_mut(p) else { return false };
         if !generate::plays_auto(pattern) {
             return false;
         }
-        let changed = generate::run_loop(&mut AutoGenerator::new(scales, styles, rnd), pattern, index);
+        let changed = generate::run_loop(&mut AutoGenerator::new(scales, styles, rng), pattern, index);
         if changed {
             self.revision += 1;
         }

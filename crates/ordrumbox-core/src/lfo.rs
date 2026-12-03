@@ -5,6 +5,7 @@
 // names: `core` and `dsp` share no crate (AGENTS.md, "Reuse").
 
 use crate::json::{Object, Value};
+use crate::record::Issue;
 use crate::steps::TICK;
 
 /// Beats in one LFO cycle at `freq` 1.
@@ -50,12 +51,45 @@ fn lenient(value: Option<&Value>, fallback: f64) -> f64 {
     value.and_then(Value::to_number).unwrap_or(fallback)
 }
 
+/// The numeric settings of an LFO.
+const SETTINGS: [&str; 4] = ["freq", "min", "max", "phase"];
+
+/// The default of setting `key`: 1 for `freq` and `max`, else 0.
+fn default_of(key: &str) -> f64 {
+    if matches!(key, "freq" | "max") { 1.0 } else { 0.0 }
+}
+
 /// Setting `key` of `lfo` (`freq`, `min`, `max`, `phase`) as it plays: its
 /// number, else its default (1 for `freq` and `max`, else 0).
 #[must_use]
 pub fn setting(lfo: &Object, key: &str) -> f64 {
-    let default = if matches!(key, "freq" | "max") { 1.0 } else { 0.0 };
-    lenient(lfo.get(key), default)
+    lenient(lfo.get(key), default_of(key))
+}
+
+/// What [`value`] cannot read in `lfo` and plays as its default, for the
+/// load report, each at its key: a setting that is not a number, a waveform
+/// it does not know.
+#[must_use]
+pub fn problems(lfo: &Object) -> Vec<Issue> {
+    let present = |key: &str| lfo.get(key).filter(|v| !v.is_null());
+    let mut issues: Vec<Issue> = SETTINGS
+        .into_iter()
+        .filter_map(|key| {
+            let value = present(key).filter(|v| v.to_number().is_none())?;
+            Some(Issue::new(key, format!("not a number ({}), {} played", value.to_json(), default_of(key))))
+        })
+        .collect();
+    for key in ["type", "waveform"] {
+        if let Some(shape) = present(key)
+            && shape.as_str().is_none_or(|name| Wave::from_name(name).is_none())
+            && shape.to_number().is_none()
+        {
+            let message =
+                format!("unknown waveform ({}), sine played; one of {}", shape.to_json(), WAVE_NAMES.join(", "));
+            issues.push(Issue::new(key, message));
+        }
+    }
+    issues
 }
 
 /// Value of `lfo` at transport tick `tick`, rounded to 2 decimals, between

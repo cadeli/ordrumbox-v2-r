@@ -11,7 +11,7 @@ use ordrumbox_core::track::{
     COMP_ATTACK_MS_RANGE, COMP_RATIO_RANGE, COMP_RELEASE_MS_RANGE, COMP_THRESHOLD_DB_RANGE, DUCK_RELEASE_MS_RANGE,
     MAX_CHOKE_GROUPS, MAX_STEPS_PER_BEAT,
 };
-use ordrumbox_core::{Groove, Note};
+use ordrumbox_core::{Groove, Note, ReverbType, SaturationType};
 use ordrumbox_logic::generate;
 
 /// An effect: the setting its on / off button reads and writes, its name,
@@ -143,12 +143,16 @@ pub const CUSTOM_GROOVE: &str = "Custom";
 pub fn track_select_options(key: &str) -> (Vec<String>, Vec<String>) {
     let list = |v: &[&str]| v.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>();
     match key {
-        "reverbType" => (list(&["room", "hall", "plate", "spring", "gated"]), Vec::new()),
+        // "none" is the panel's switch, not a type.
+        "reverbType" => {
+            let types = ReverbType::ALL.iter().filter(|t| **t != ReverbType::None);
+            (types.map(|t| t.name().to_owned()).collect(), Vec::new())
+        }
         "delayBeats" => (list(&DELAY_TIME_VALUES), list(&DELAY_TIME_LABELS)),
         "filterSlope" => (list(&FILTER_SLOPE_VALUES), list(&FILTER_SLOPE_LABELS)),
         "filterType" => (list(&FILTER_TYPES), Vec::new()),
         "delayType" => (list(&["slap", "tape", "pingpong"]), Vec::new()),
-        "saturationType" => (list(&["soft", "hard", "tape"]), Vec::new()),
+        "saturationType" => (SaturationType::ALL.iter().map(|t| t.name().to_owned()).collect(), Vec::new()),
         "chokeGroup" => {
             let groups = (1..=MAX_CHOKE_GROUPS).map(|g| g.to_string());
             let values = std::iter::once(String::new()).chain(groups.clone()).collect();

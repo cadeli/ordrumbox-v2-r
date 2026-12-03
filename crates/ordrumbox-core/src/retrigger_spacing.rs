@@ -51,10 +51,11 @@ impl RetriggerSpacing {
     }
 }
 
-/// A number within [`MAX_NUMBER`], read as a `retriggerRate` code.
+/// A number above 0, within [`MAX_NUMBER`], read as a `retriggerRate` code:
+/// at 0 the repeats would all play at once, below it before their note.
 impl JsonField for RetriggerSpacing {
     fn from_json(value: &Value) -> Option<Self> {
-        value.as_f64().filter(|n| n.abs() <= MAX_NUMBER).map(Self::from_code)
+        value.as_f64().filter(|n| *n > 0.0 && *n <= MAX_NUMBER).map(Self::from_code)
     }
     fn to_json(&self) -> Value {
         Value::Number(self.code())
@@ -64,6 +65,14 @@ impl JsonField for RetriggerSpacing {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_rate_of_0_or_less_is_refused() {
+        for code in [0.0, -2.0] {
+            assert_eq!(RetriggerSpacing::from_json(&Value::Number(code)), None, "{code}");
+        }
+        assert_eq!(RetriggerSpacing::from_json(&Value::Number(0.5)), Some(RetriggerSpacing::from_code(0.5)));
+    }
 
     #[test]
     fn codes_below_8_are_eighths_from_8_up_steps() {

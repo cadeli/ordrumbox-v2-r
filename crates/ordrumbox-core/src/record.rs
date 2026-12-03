@@ -121,6 +121,24 @@ impl Issue {
     }
 }
 
+/// `at: message`; the message alone for the whole file (an empty path).
+impl std::fmt::Display for Issue {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        if self.at.is_empty() { f.write_str(&self.message) } else { write!(f, "{}: {}", self.at, self.message) }
+    }
+}
+
+/// The status line of what loading `file` reported: the issue itself when
+/// there is one, else how many and the first; `None` when there is none.
+#[must_use]
+pub fn issues_line(file: &str, issues: &[Issue]) -> Option<String> {
+    match issues {
+        [] => None,
+        [only] => Some(format!("{file}: {only}")),
+        [first, ..] => Some(format!("{file}: {} problems, first: {first}", issues.len())),
+    }
+}
+
 /// Why a record did not take `value` for a field: a number it cannot hold, or another type.
 pub fn refusal(value: &Value) -> String {
     let what = if value.as_f64().is_some() { "out of range" } else { "wrong type" };
@@ -239,6 +257,18 @@ pub(crate) use json_record;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn issues_make_one_line_a_file() {
+        assert_eq!(issues_line("a.json", &[]), None);
+        let one = Issue::new("x.y", "wrong type (1), default kept");
+        assert_eq!(
+            issues_line("a.json", std::slice::from_ref(&one)).as_deref(),
+            Some("a.json: x.y: wrong type (1), default kept")
+        );
+        let whole = Issue::new("", "not an object");
+        assert_eq!(issues_line("a.json", &[whole, one]).as_deref(), Some("a.json: 2 problems, first: not an object"));
+    }
 
     #[test]
     fn field_types() {

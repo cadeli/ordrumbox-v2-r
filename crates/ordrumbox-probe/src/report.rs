@@ -167,7 +167,7 @@ pub fn mix_to_json(name: &str, m: &Measures, mix: &MixMeasures) -> Value {
         let mut hits = Object::new();
         hits.insert("count", number(band.count as f64));
         hits.insert("levelSpreadDb", number(band.level_spread_db));
-        by_band.insert(band.band, Value::from(hits));
+        by_band.insert(band.band.name, Value::from(hits));
     }
     o.insert("hitsByBand", Value::from(by_band));
     if let Some(grid) = mix.grid {
@@ -177,7 +177,7 @@ pub fn mix_to_json(name: &str, m: &Measures, mix: &MixMeasures) -> Value {
         fit.insert("offGridCount", number(grid.off_grid_count as f64));
         o.insert("grid", Value::from(fit));
     }
-    let hit = |h: &crate::mix::Hit| Value::from(vec![number(h.ms), number(h.peak), Value::from(h.band)]);
+    let hit = |h: &crate::mix::Hit| Value::from(vec![number(h.ms), number(h.peak), Value::from(h.band.name)]);
     let mut curves = Object::new();
     curves.insert("hits", Value::from(mix.hits.iter().map(hit).collect::<Vec<Value>>()));
     o.insert(CURVES_KEY, Value::from(curves));
@@ -209,7 +209,8 @@ pub fn mix_to_text(name: &str, m: &Measures, mix: &MixMeasures) -> String {
         text_or_none(m.rolloff_hz, " Hz", 0)
     );
     text += &format!("  bands     {}\n", bands_to_text(&m.bands));
-    let by_band = |b: &crate::mix::BandHits| format!("{} {} (spread {:.1} dB)", b.band, b.count, b.level_spread_db);
+    let by_band =
+        |b: &crate::mix::BandHits| format!("{} {} (spread {:.1} dB)", b.band.name, b.count, b.level_spread_db);
     let list: Vec<String> = mix.band_hits.iter().map(by_band).collect();
     text += &format!("  hits      {}: {}\n", mix.hits.len(), list.join(", "));
     if let Some(grid) = mix.grid {

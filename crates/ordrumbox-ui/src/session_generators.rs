@@ -54,6 +54,6 @@ impl Generators {
     pub(super) fn auto_loop(&mut self, editor: &mut Editor, p: usize, pass: u64) -> bool {
         let styles = self.learn(editor).clone();
         let rng = &mut self.rng;
-        editor.auto_loop(p, pass, &self.scales, &styles, &mut || rng.next_f64())
+        editor.auto_loop(p, pass, &self.scales, &styles, rng)
     }
 }

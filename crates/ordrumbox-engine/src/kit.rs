@@ -364,7 +364,8 @@ impl Kit {
 
     /// A kit from a mapping file: a name and at least one
     /// entry with a string `path` and `key`; the display name defaults to the path.
-    /// Values of the wrong type take their default and go to the issues.
+    /// Values of the wrong type take their default, and entries without a
+    /// `path` or a `key` are skipped: both go to the issues.
     pub fn from_mapping_json(value: &Value) -> Result<(Self, Vec<Issue>), String> {
         let name = value.get("name").and_then(Value::as_str);
         let (Some(name), Some(entries)) = (name, sample_entries(value)) else {
@@ -374,9 +375,16 @@ impl Kit {
         let samples: Vec<KitSample> = entries
             .iter()
             .enumerate()
-            .filter(|(_, e)| e.get("key").and_then(Value::as_str).is_some())
             .filter_map(|(index, e)| {
-                let mut sample = KitSample::from_json(e, &format!("samples[{index}]"), &mut issues)?;
+                let at = format!("samples[{index}]");
+                if e.get("key").and_then(Value::as_str).is_none() {
+                    issues.push(Issue::new(at, "sample without a key: skipped"));
+                    return None;
+                }
+                let Some(mut sample) = KitSample::from_json(e, &at, &mut issues) else {
+                    issues.push(Issue::new(at, "sample without a path: skipped"));
+                    return None;
+                };
                 if ["displayName", "display_name"].iter().all(|key| e.get(key).is_none_or(Value::is_null)) {
                     sample.display_name.clone_from(&sample.path);
                 }
@@ -576,6 +584,17 @@ mod tests {
         assert_eq!(Kit::from_mapping_json(&unnamed), Err("Missing kit name or samples".into()));
         let defaults = json::parse(r#"{"name":"n","instruments":[{"url":"a.wav","key":"K"}]}"#).unwrap();
         assert_eq!(Kit::from_mapping_json(&defaults).unwrap().0.samples[0].display_name, "a.wav");
+        let some =
+            json::parse(r#"{"name":"n","samples":[{"path":"a.wav","key":"K"},{"path":"b.wav"},{"key":"S"}]}"#).unwrap();
+        let (kit, issues) = Kit::from_mapping_json(&some).unwrap();
+        assert_eq!(kit.samples.len(), 1);
+        assert_eq!(
+            issues,
+            [
+                Issue::new("samples[1]", "sample without a key: skipped"),
+                Issue::new("samples[2]", "sample without a path: skipped")
+            ]
+        );
     }
 
     #[test]

@@ -61,9 +61,7 @@ impl Session {
             }
             return;
         }
-        let Some(path) = self.saving.settings_file.clone() else { return };
-        // `load_master` has reported a file that cannot be read.
-        let Ok(Some(value)) = store::load_setting(&path, KEY) else { return };
+        let Some(value) = self.saving.setting(KEY) else { return };
         let Some(place) = value.as_object() else {
             self.status.push(format!("settings.json: {KEY}: {} is not an object, not used", value.to_json()));
             return;
@@ -201,7 +199,7 @@ mod tests {
     use ordrumbox_core::Library;
     use std::path::PathBuf;
 
-    /// Three patterns, two songs, its settings in `path`.
+    /// Three patterns, two songs, its settings in `path`, read as they are now.
     fn session(path: &std::path::Path) -> Session {
         let (library, _) = Library::parse(
             r#"{"songs":[{"name":"verse"},{"name":"chorus"}],
@@ -209,7 +207,7 @@ mod tests {
         )
         .unwrap();
         let mut s = Session::new(library, KitSet::empty(), Vec::new());
-        s.saving.settings_file = Some(PathBuf::from(path));
+        s.open_settings(Some(PathBuf::from(path)));
         s
     }
 

@@ -42,9 +42,13 @@ fn patterns() -> Vec<Pattern> {
         .iter()
         .flat_map(|name| {
             let (library, report) = Library::from_json(&read_json(&fixtures().join(name)));
-            // engine_cases.json plays an arpeggio with an interval "x", left out on purpose.
-            let expected: &[&str] =
-                if *name == "engine_cases.json" { &["patterns[0].tracks[0].notes[4].arp"] } else { &[] };
+            // engine_cases.json plays an arpeggio with an interval "x", left out on purpose,
+            // and an arpeggio "nothing", no arpeggio.
+            let expected: &[&str] = if *name == "engine_cases.json" {
+                &["patterns[0].tracks[0].notes[4].arp", "patterns[0].tracks[1].notes[0].arp"]
+            } else {
+                &[]
+            };
             let at: Vec<&str> = report.issues.iter().map(|i| i.at.as_str()).collect();
             assert_eq!(at, expected, "{name}: {:#?}", report.issues);
             library.patterns

@@ -70,21 +70,21 @@ fn an_effect_s_arrows_step_through_its_types() {
     let mut s = session();
     let reverb = |s: &Session| {
         let track = &s.pattern().unwrap().tracks[0];
-        (track.reverb_type.clone(), track.reverb_mix)
+        (track.reverb_type.name(), track.reverb_mix)
     };
     // A new track's reverb has no type: its screen shows the one its LED
     // turns on; an arrow turns it on at the next type, as the filter's and an LFO's do.
-    assert_eq!(reverb(&s), ("none".into(), 0.0));
+    assert_eq!(reverb(&s), ("none", 0.0));
     s.activate(Id::TrackSelectStep("reverbType", Step::Next));
-    assert_eq!(reverb(&s), ("hall".into(), 0.5));
+    assert_eq!(reverb(&s), ("hall", 0.5));
     s.activate(Id::TrackSelectStep("reverbType", Step::Previous));
     s.activate(Id::TrackSelectStep("reverbType", Step::Previous));
     assert_eq!(reverb(&s).0, "gated", "from the first type, the previous is the last");
     // Off, a type chosen turns it back on at its amount.
     s.activate(Id::FxPower(0));
-    assert_eq!(reverb(&s), ("gated".into(), 0.0));
+    assert_eq!(reverb(&s), ("gated", 0.0));
     s.select(Id::TrackSelect("reverbType"), "plate");
-    assert_eq!(reverb(&s), ("plate".into(), 0.5));
+    assert_eq!(reverb(&s), ("plate", 0.5));
 }
 
 #[test]
@@ -125,18 +125,18 @@ fn an_effect_s_led_gives_it_a_type() {
     let mut s = session();
     let reverb = |s: &Session| {
         let track = &s.pattern().unwrap().tracks[0];
-        (track.reverb_type.clone(), track.reverb_mix)
+        (track.reverb_type.name(), track.reverb_mix)
     };
     s.activate(Id::FxPower(0));
-    assert_eq!(reverb(&s), ("room".into(), 0.5));
+    assert_eq!(reverb(&s), ("room", 0.5));
     s.activate(Id::FxPower(0));
-    assert_eq!(reverb(&s), ("room".into(), 0.0));
+    assert_eq!(reverb(&s), ("room", 0.0));
     // An amount without a type plays nothing: off, and on keeps the amount.
     s.select(Id::TrackSelect("reverbType"), "none");
     let p = s.pattern_index;
     assert!(s.editor.update_track(p, 0, &[("reverbMix", json::Value::from(0.25))], None, false));
     s.activate(Id::FxPower(0));
-    assert_eq!(reverb(&s), ("room".into(), 0.25));
+    assert_eq!(reverb(&s), ("room", 0.25));
 }
 
 #[test]

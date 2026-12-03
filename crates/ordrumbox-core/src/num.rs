@@ -55,6 +55,12 @@ pub fn whole(x: f64) -> Option<u64> {
     (x.fract() == 0.0 && (0.0..=MAX_EXACT_WHOLE).contains(&x)).then_some(x as u64)
 }
 
+/// `n` as a count or an index; a negative one (a damaged file) counts as 0.
+#[must_use]
+pub fn non_negative(n: i32) -> usize {
+    usize::try_from(n).unwrap_or(0)
+}
+
 /// `x` rounded down to a `u32`, saturating: below 0 (and NaN) is 0, past
 /// `u32::MAX` is `u32::MAX`. For a position already checked, or one where
 /// the nearest step is what is wanted.

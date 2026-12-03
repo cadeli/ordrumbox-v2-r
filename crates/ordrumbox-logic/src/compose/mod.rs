@@ -19,6 +19,7 @@ pub use meter::metric_weight;
 pub use mutate::{fill, vary_line};
 pub use score::syncopation;
 
+use ordrumbox_core::num::non_negative;
 use ordrumbox_core::num::round2;
 use ordrumbox_core::{Groove, Macros, RetriggerSpacing, Rng, Style, StylePart, Track};
 
@@ -104,7 +105,7 @@ pub(crate) struct Step {
 
 /// The steps of a measure of `style` on a grid of `steps_per_beat`.
 pub(crate) fn steps(style: &Style, part: &StylePart, settings: Settings, steps_per_beat: i32) -> Vec<Step> {
-    let (spb, beats) = (steps_per_beat.max(1) as usize, style.beat_count.max(1) as usize);
+    let (spb, beats) = (non_negative(steps_per_beat.max(1)), non_negative(style.beat_count.max(1)));
     let n = spb * beats;
     let grid = if part.weights.is_empty() { style.measure_steps() } else { part.weights.len() };
     let style_weight = settings.style_weight / 100.0;
@@ -137,14 +138,14 @@ pub(crate) fn steps(style: &Style, part: &StylePart, settings: Settings, steps_p
 /// Whether `partner` plays at step `a` of a track of `steps_per_beat`
 /// (the partner's own grid and length, looping).
 fn partner_plays(partner: &Track, a: usize, steps_per_beat: usize) -> bool {
-    let pspb = partner.steps_per_beat() as usize;
+    let pspb = non_negative(partner.steps_per_beat());
     let numerator = a * pspb;
     if !numerator.is_multiple_of(steps_per_beat) {
         return false;
     }
-    let total = (partner.beat_count() as usize) * pspb;
+    let total = non_negative(partner.beat_count()) * pspb;
     let k = (numerator / steps_per_beat) % total;
-    partner.notes.iter().any(|n| (n.beat.max(0) as usize) * pspb + n.step.max(0) as usize == k)
+    partner.notes.iter().any(|n| non_negative(n.beat) * pspb + non_negative(n.step) == k)
 }
 
 /// The weight of each step of the track's length, the coupling applied; and
@@ -182,7 +183,7 @@ fn line_weights(
 
 /// The track's length in steps.
 pub(crate) fn track_steps(track: &Track) -> usize {
-    (track.beat_count() * track.steps_per_beat()) as usize
+    non_negative(track.beat_count()) * non_negative(track.steps_per_beat())
 }
 
 /// One candidate line: per measure, the required steps then `hits` drawn.
@@ -229,12 +230,12 @@ pub(crate) fn velocity(step: &Step, part: &StylePart, rng: &mut Rng) -> f64 {
 
 /// Add a hit at step `a` of `track`, a roll at the part's roll rate.
 pub(crate) fn add_hit(track: &mut Track, a: usize, step: &Step, part: &StylePart, rng: &mut Rng) {
-    let spb = track.steps_per_beat() as usize;
+    let spb = non_negative(track.steps_per_beat());
     let velocity = velocity(step, part, rng);
     let roll = rng.next_f64() < part.rolls;
     let note = add_note(track, (a / spb) as i32, (a % spb) as i32, 0.0, velocity);
     if roll {
-        note.retrigger_count = ROLL_COUNTS[(a + note.beat as usize) % ROLL_COUNTS.len()];
+        note.retrigger_count = ROLL_COUNTS[(a + non_negative(note.beat)) % ROLL_COUNTS.len()];
         note.retrigger_spacing = ROLL_SPACING;
     }
 }
@@ -267,7 +268,7 @@ pub fn drum_line(
     let Some((_, part)) = style.part_for(&track.name) else { return };
     let part = part.clone();
     set_meter(track, style);
-    let spb = track.steps_per_beat() as usize;
+    let spb = non_negative(track.steps_per_beat());
     let probe = Settings::of(track, &part, usize::MAX, macros);
     let steps = steps(style, &part, probe, track.steps_per_beat);
     let settings = Settings::of(track, &part, steps.len(), macros);
@@ -286,12 +287,12 @@ pub fn drum_line(
 }
 
 /// The random source of a line: the track's seed (with `salt`, the loop),
-/// else a draw of `rnd`.
-pub fn line_rng(track: &Track, salt: u64, rnd: &mut dyn FnMut() -> f64) -> Rng {
+/// else a draw of `rng`.
+pub fn line_rng(track: &Track, salt: u64, rng: &mut Rng) -> Rng {
     if track.compose_seed >= 1.0 {
         Rng::new((track.compose_seed as u64).wrapping_mul(1_000_003).wrapping_add(salt))
     } else {
-        Rng::new((rnd() * 9_007_199_254_740_992.0) as u64)
+        Rng::new((rng.next_f64() * 9_007_199_254_740_992.0) as u64)
     }
 }
 
@@ -350,7 +351,7 @@ mod tests {
         let mut a = Track::new("KICK", 4, 4);
         a.compose_seed = 42.0;
         let mut b = a.clone();
-        let (mut rng_a, mut rng_b) = (line_rng(&a, 0, &mut || 0.5), line_rng(&b, 0, &mut || 0.9));
+        let (mut rng_a, mut rng_b) = (line_rng(&a, 0, &mut Rng::new(1)), line_rng(&b, 0, &mut Rng::new(2)));
         drum_line(&mut a, &style, Macros::default(), None, 1.0, &mut rng_a);
         drum_line(&mut b, &style, Macros::default(), None, 1.0, &mut rng_b);
         assert_eq!(a.notes, b.notes);

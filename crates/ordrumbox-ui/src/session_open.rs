@@ -18,7 +18,7 @@ use crate::audio_output::StartOutput;
 use crate::editors::EditorState;
 use crate::kits::KitSet;
 use crate::{assets, store};
-use ordrumbox_core::{Library, Scales};
+use ordrumbox_core::{Library, Scales, issues_line, json};
 use ordrumbox_engine::{SampleBank, SynthPresets};
 use ordrumbox_logic::Editor;
 use std::path::PathBuf;
@@ -126,17 +126,33 @@ impl Session {
         session.saving.on_disk = on_disk;
         session.message = message;
         session.attach_sound(assets.bank, assets.scales, synths, start_output);
+        session.open_settings(store::settings_path());
         if !in_memory {
             session.load_master();
         }
         session.load_update_settings();
-        session.load_color_scheme(store::settings_path());
+        session.load_color_scheme();
         session.load_controls();
-        session.load_zoom(store::settings_path());
+        session.load_zoom();
         if !in_memory {
             session.load_resume();
         }
         session
+    }
+
+    /// Read the settings file at `path` once, for each section to take its
+    /// own; the settings changed are saved there. A file that cannot be read
+    /// is a status line, and its settings are left at their defaults.
+    pub(super) fn open_settings(&mut self, path: Option<PathBuf>) {
+        self.saving.settings = match path.as_deref().map(store::load_settings) {
+            None => Some(json::Object::new()),
+            Some(Ok(settings)) => Some(settings),
+            Some(Err(e)) => {
+                self.status.push(format!("settings.json not loaded: {e}"));
+                None
+            }
+        };
+        self.saving.settings_file = path;
     }
 
     /// The session of a program that found no assets folder: an empty
@@ -277,9 +293,10 @@ impl Session {
 /// What the loaded assets say went wrong, a status line each.
 fn loading_status(assets: &assets::Assets) -> Vec<String> {
     let mut status: Vec<String> = assets.errors.iter().map(|e| format!("not loaded: {e}")).collect();
-    status.extend(assets.synth_issues.iter().map(|i| format!("synth_presets.json: {}: {}", i.at, i.message)));
-    status.extend(assets.scale_issues.iter().map(|i| format!("scales.json: {}: {}", i.at, i.message)));
-    status.extend(assets.style_issues.iter().map(|i| format!("styles.json: {}: {}", i.at, i.message)));
+    // A line a file: each line takes a band of the window.
+    status.extend(issues_line("synth_presets.json", &assets.synth_issues));
+    status.extend(issues_line("scales.json", &assets.scale_issues));
+    status.extend(issues_line("styles.json", &assets.style_issues));
     for (source, kit_issues) in &assets.kit_issues {
         if let Some(first) = kit_issues.first() {
             status.push(format!("{source}: {} skipped, first: {}: {}", kit_issues.len(), first.at, first.message));

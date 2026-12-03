@@ -8,7 +8,6 @@
 
 use super::Session;
 use crate::{store, view};
-use std::path::PathBuf;
 
 use crate::scale::Scale;
 use ordrumbox_core::json;
@@ -45,12 +44,9 @@ impl Zoom {
 }
 
 impl Session {
-    /// The zoom of the settings file at `path`, if it has one; the zoom is
-    /// saved there when changed.
-    pub(super) fn load_zoom(&mut self, path: Option<PathBuf>) {
-        let Some(path) = path else { return };
-        // `load_master` has reported a file that cannot be read.
-        if let Ok(Some(value)) = store::load_setting(&path, KEY) {
+    /// The zoom of the settings file, if it has one.
+    pub(super) fn load_zoom(&mut self) {
+        if let Some(value) = self.saving.setting(KEY) {
             let top = Scale::MAX.quarters() - Scale::ONE.quarters();
             let quarters =
                 value.as_f64().map(|units| units * QUARTERS).filter(|q| q.fract() == 0.0 && q.abs() <= f64::from(top));
@@ -64,7 +60,6 @@ impl Session {
                 )),
             }
         }
-        self.saving.settings_file = Some(path);
     }
 
     /// The display's scale factor (at least ×1), which the zoom starts from.
@@ -204,23 +199,27 @@ mod tests {
         let path = dir.join("settings.json");
         std::fs::write(&path, r#"{"colorScheme":2}"#).unwrap();
         let mut s = session(Scale::ONE);
-        s.load_zoom(Some(path.clone()));
+        s.open_settings(Some(path.clone()));
+        s.load_zoom();
         s.run(Command::ZoomIn);
         s.run(Command::ZoomIn);
         assert_eq!(store::load_setting(&path, KEY), Ok(Some(json::Value::from(0.5))));
         assert!(store::load_setting(&path, "colorScheme").unwrap().is_some(), "the other settings are kept");
         let mut again = session(Scale::whole(2));
-        again.load_zoom(Some(path.clone()));
+        again.open_settings(Some(path.clone()));
+        again.load_zoom();
         assert_eq!(again.wanted_scale(), Scale::from_quarters(10), "units from the display's scale");
         // A whole number of units, as earlier versions wrote it, still reads.
         std::fs::write(&path, r#"{"uiZoom":1}"#).unwrap();
         let mut whole = session(Scale::ONE);
-        whole.load_zoom(Some(path.clone()));
+        whole.open_settings(Some(path.clone()));
+        whole.load_zoom();
         assert_eq!(whole.wanted_scale(), Scale::whole(2));
         for wrong in ["9", "0.3"] {
             std::fs::write(&path, format!(r#"{{"uiZoom":{wrong}}}"#)).unwrap();
             let mut s = session(Scale::ONE);
-            s.load_zoom(Some(path.clone()));
+            s.open_settings(Some(path.clone()));
+            s.load_zoom();
             let expected =
                 format!("settings.json: uiZoom: {wrong} is not a zoom (a multiple of 0.25 from -3 to 3), none used");
             assert_eq!(s.status, [expected]);

@@ -89,7 +89,7 @@ Sans constat : `strict_smf/mod.rs`, `damaged_files.rs`, `instruments.rs`, `prese
    `ui/src/note_drag.rs:52`, `ui/src/editors/values.rs:197`. À mettre dans `core`.
 5. [corrigé, lot de correction 12] **La même valeur sous deux noms** : `C3_KEY` (`engine/src/midi.rs:32`) et `C3_MIDI_NOTE`
    (`logic/src/midi/import.rs:29`), toutes deux 48.0. Une constante, un nom, dans `core`.
-6. **`compose/mutate.rs:40`** tire un indice à la main (`(rng.next_f64() * len) as usize`) alors que
+6. [corrigé, lot de correction 9] **`compose/mutate.rs:40`** tire un indice à la main (`(rng.next_f64() * len) as usize`) alors que
    `Rng::pick` / `Rng::below` existent.
 7. **Helpers de test en double.**
    - `user_data.rs:161` (`folder`) recopie `test_support::scratch_dir`, dans la même crate.
@@ -97,7 +97,7 @@ Sans constat : `strict_smf/mod.rs`, `damaged_files.rs`, `instruments.rs`, `prese
      `tests/` (`analysis.rs`, `composition.rs`, `sub_positions.rs`…).
    - Dans cette comparaison, l'`assert_eq!` sur le nombre de lignes passe avant celui des lignes : si
      une ligne est ajoutée, on ne voit pas la première différence.
-8. **`compose/sample.rs:14` / `:26` — `take` et `pick` ne filtrent pas les poids de la même façon.**
+8. [corrigé, lot de correction 9] **`compose/sample.rs:14` / `:26` — `take` et `pick` ne filtrent pas les poids de la même façon.**
    `take` écarte les poids non finis, `pick` non. Un poids infini donne `NaN` dans `pick`, qui renvoie
    alors le dernier indice. La même règle (« un poids utilisable ») devrait être écrite une fois.
 
@@ -119,13 +119,13 @@ Sans constat : `strict_smf/mod.rs`, `damaged_files.rs`, `instruments.rs`, `prese
 
 **Erreurs**
 
-13. **`ui/src/midi_settings.rs:71` — un port mal typé est ignoré en silence.** Si `midiInput` /
+13. [corrigé, lot de correction 8] **`ui/src/midi_settings.rs:71` — un port mal typé est ignoré en silence.** Si `midiInput` /
     `midiOutput` n'est pas une chaîne, `.and_then(as_str)` retombe sur la valeur par défaut sans rien
     dire. Pour le même cas, `chosen_flag` (ligne 78) renvoie une erreur.
-14. **`ui/src/session_update.rs:51` — `Err(_)` est avalé.** Le commentaire justifie : « `load_master`
+14. [corrigé, lot de correction 8] **`ui/src/session_update.rs:51` — `Err(_)` est avalé.** Le commentaire justifie : « `load_master`
     has reported the file already ». C'est donc correct seulement si l'ordre des appels au démarrage ne
     change pas, ce qui est fragile.
-15. **`core/src/style.rs:51` — `Macros::of` corrige une valeur sans le dire.** Une macro hors de 0–100
+15. [corrigé, lot de correction 8] **`core/src/style.rs:51` — `Macros::of` corrige une valeur sans le dire.** Une macro hors de 0–100
     devient 50 sans `Issue` : un repli qui change ce que l'utilisateur a demandé, sans que ce soit
     visible.
 
@@ -164,7 +164,7 @@ Sans constat : `strict_smf/mod.rs`, `damaged_files.rs`, `instruments.rs`, `prese
     - `drums` pourrait être un tableau fixe plutôt qu'un `Vec`.
 26. `ui/src/session_generators.rs:55` : `auto_loop` clone tous les `Styles` à chaque début de boucle,
     seulement pour contourner l'emprunt.
-27. `ui/src/midi_settings.rs` : `settings.json` est relu sur disque pour chacune des 4 valeurs.
+27. [corrigé, lot de correction 8] `ui/src/midi_settings.rs` : `settings.json` est relu sur disque pour chacune des 4 valeurs.
 28. `probe/src/kit.rs:97-98` : si un kit est entièrement silencieux, le résumé donne `±inf`, affiché
     `inf` dans le texte.
 29. `core/tests/song_json.rs:55` : le commentaire cite `JSON.stringify` de l'app JS, qui n'est plus la
@@ -287,7 +287,7 @@ Pas de bug trouvé dans ce lot. Le point le plus sérieux touche le chemin audio
 
 **Erreurs**
 
-45. **`settings.json` est relu et ses erreurs sont avalées** (suite des constats 14 et 27).
+45. [corrigé, lot de correction 8 ; la remarque sur `Editor::update_note` va au constat 100, lot 13 : tous ses appelants vérifient déjà le type] **`settings.json` est relu et ses erreurs sont avalées** (suite des constats 14 et 27).
     - `ui/src/session_output.rs:46` et `ui/src/session_color.rs:21` font
       `if let Ok(Some(..)) = store::load_setting(..)`.
     - Ils s'appuient sur le fait que `load_master` a déjà signalé l'erreur, ce qui dépend de l'ordre au
@@ -337,7 +337,7 @@ Pas de bug trouvé dans ce lot. Le point le plus sérieux touche le chemin audio
       on ne sait pas dans lequel chercher.
     - `sources.rs:45` et `:58` font un `unwrap_or_default()` sur un nom de fichier non UTF-8 : le fichier
       est sauté sans le dire.
-54. `ui/src/session_color.rs:18` : `load_color_scheme` décide aussi où les réglages seront enregistrés
+54. [corrigé, lot de correction 8] `ui/src/session_color.rs:18` : `load_color_scheme` décide aussi où les réglages seront enregistrés
     (`saving.settings_file`). C'est un second rôle, caché dans une fonction de chargement.
 55. [corrigé, lot de correction 12] `ui/src/session_kit_list.rs:89` : la combinaison `as isize` / `as usize` serait plus claire avec
     `saturating_add_signed`.
@@ -374,7 +374,7 @@ Vérifié sans suite : `DelayLine::read` (`strip/lines.rs:80`) ne peut pas lire 
     - Résultat : après « Add maj chord », Ctrl+Z n'enlève qu'une note ; une suite de 16 notes demande
       17 annulations. La règle veut qu'une commande soit appliquée en une seule étape.
     - Une méthode de l'`Editor` qui ajoute plusieurs notes en une édition réglerait ce bug et le constat 70.
-58. **`core/src/drum_taxonomy.rs:79-106` — des instruments mélodiques sont pris pour des batteries.**
+58. [corrigé, lot de correction 9] **`core/src/drum_taxonomy.rs:79-106` — des instruments mélodiques sont pris pour des batteries.**
     - `instrument_family` range dans `Perc` tout nom qu'elle ne reconnaît pas, et `Perc.is_drum()` est vrai.
     - Le catalogue (`core/data/instruments.json`) marque pourtant `drum: false` STRINGS, BRASS, GUITAR,
       SAX, ENSEMBLE, PIPE, REED, LONGBRASS, SHORTBRASS, MELO, ETHNIC, CROMAPERC.
@@ -472,10 +472,10 @@ Vérifié sans suite : `DelayLine::read` (`strip/lines.rs:80`) ne peut pas lire 
 
 **Erreurs**
 
-73. **`core/src/scales.rs:57` : un `scales.json` qui n'est pas un objet se lit comme « aucune gamme », sans
+73. [corrigé, lot de correction 8] **`core/src/scales.rs:57` : un `scales.json` qui n'est pas un objet se lit comme « aucune gamme », sans
     `Issue`** (`value.as_object().into_iter()`). Toutes les pistes retombent alors en majeur sans que rien
     ne soit signalé.
-74. **`core/src/lfo.rs:16-42` : le LFO d'une piste reste un `Object` non typé, relu à chaque tick.**
+74. [corrigé, lot de correction 8 : signalé au chargement ; le LFO typé reste au lot 13] **`core/src/lfo.rs:16-42` : le LFO d'une piste reste un `Object` non typé, relu à chaque tick.**
     - Une valeur non numérique prend sa valeur par défaut sans `Issue` (`lenient`).
     - Un nom de forme inconnu (« sinus ») passe par `lenient(Some(other), 0.0)` et devient une sinusoïde,
       sans rien dire.
@@ -560,7 +560,7 @@ impaire / `fence(Release)` / écriture paire `Release`, lecture `Acquire` / `fen
       court que lui.
     - La pré-délai du reverb évite le piège (`read(v.predelay_frames + 1.0)`, ligne 51) ; le delay non.
       Il faut borner la lecture à 1 trame au moins, dans `read` ou à l'appel.
-86. **`randomizeTrack` remplace les notes d'une piste verrouillée (`composeLock`).**
+86. [corrigé, lot de correction 9] **`randomizeTrack` remplace les notes d'une piste verrouillée (`composeLock`).**
     - `regenerate_track` refuse une piste verrouillée (`tools/generation.rs:140`, `session_generate.rs:174`),
       et toute la génération automatique la saute (`generate/auto.rs`, `auto_mode.rs`).
     - `randomize_track` ne regarde pas le verrou : ni l'outil (`tools/generation.rs:151`), ni la session
@@ -587,7 +587,7 @@ impaire / `fence(Release)` / écriture paire `Release`, lecture `Acquire` / `fen
     - `tools/songs.rs:56` : « bpm 500 asked, 300 used (20 to 300) ».
     - `tools.rs:388` : « 128.4 asked, 128 used (whole, 20 to 300) ».
     - `MIN_BPM` et `MAX_BPM` existent (`core/src/song.rs:19`). Même famille que le constat 19.
-90. **Les générateurs reçoivent `&mut dyn FnMut() -> f64` au lieu de `&mut Rng`.**
+90. [corrigé, lot de correction 9] **Les générateurs reçoivent `&mut dyn FnMut() -> f64` au lieu de `&mut Rng`.**
     - `Editor::{toggle_drums, toggle_melodic, regenerate_track, randomize_track, generate_pattern,
       regenerate_pattern, set_pattern_macro}` (`editor/generation.rs`).
     - Chaque appelant refait `let rng = &mut *self.rng; &mut || rng.next_f64()` : six fois dans
@@ -628,7 +628,7 @@ impaire / `fence(Release)` / écriture paire `Release`, lecture `Acquire` / `fen
 
 **Erreurs**
 
-95. **`core/src/arp.rs` : ce que l'arpège ne sait pas lire est ignoré sans `Issue`.**
+95. [corrigé, lot de correction 8 ; la direction en `enum` reste au lot 13] **`core/src/arp.rs` : ce que l'arpège ne sait pas lire est ignoré sans `Issue`.**
     - Une direction inconnue (`"direction": "sideways"`) devient `up` (ligne 64).
     - Un mot-clé inconnu sans chiffre (`"upward"`) n'est pas un arpège (ligne 34).
     - Un `octaves` non numérique devient 1 (ligne 41).
@@ -636,7 +636,7 @@ impaire / `fence(Release)` / écriture paire `Release`, lecture `Acquire` / `fen
       rien dire.
     - La direction est aussi une `String` comparée à des littéraux : une `enum` (« a choice is an
       `enum` »), lue une fois.
-96. **`logic/src/editor/patterns.rs:123` : `set_pattern_beat_count` prend un `f64` et retombe sur 4 en
+96. [corrigé, lot de correction 8] **`logic/src/editor/patterns.rs:123` : `set_pattern_beat_count` prend un `f64` et retombe sur 4 en
     silence.**
     - Hors de 1–64, la longueur devient 4 (pas 64) sans message. Aujourd'hui, les trois appelants
       valident ou bornent avant (`tools.rs:396`, `tools/edits.rs:28`, `session_edit.rs:444`) : la branche
@@ -699,7 +699,7 @@ instrument absent fait taire les autres, comme le dit `core/src/automation.rs:33
 
 ### Bugs
 
-105. **`ui/src/session_project_files.rs:135-158` — les `Issue` d'un projet ouvert sont perdues.**
+105. [corrigé, lot de correction 8] **`ui/src/session_project_files.rs:135-158` — les `Issue` d'un projet ouvert sont perdues.**
      - `read_project_file` ne regarde que `record.report.dropped_clips`. `record.report.issues` (une
        vélocité hors plage, un `beatCount` illisible, un `selectedPattern` faux…) est jeté : la valeur
        prend son défaut sans que personne le sache.
@@ -762,21 +762,21 @@ instrument absent fait taire les autres, comme le dit `core/src/automation.rs:33
 
 **Erreurs**
 
-114. **Le chemin de `settings.json` est posé en effet de bord, et l'ordre des chargements en dépend.**
+114. [corrigé, lot de correction 8] **Le chemin de `settings.json` est posé en effet de bord, et l'ordre des chargements en dépend.**
      - `load_color_scheme` (`session_color.rs:33`) et `load_zoom` (`session_zoom.rs:67`) écrivent chacun
        `self.saving.settings_file`. `load_controls` (`session_controls.rs:117`) le lit, et ne marche que
        parce que `session_open.rs:135-137` appelle `load_color_scheme` avant lui.
      - Les trois avalent `Err` de `load_setting` avec le même commentaire (« `load_master` has reported a
        file that cannot be read ») : suite des constats 14 et 45.
      - Le chemin devrait être posé une fois, par l'ouverture de la session, et passé aux chargeurs.
-115. **`core/src/pattern.rs:25` : la doc dit « 1–64 » temps, le chargement en accepte 1 024 sans rien dire.**
+115. [corrigé, lot de correction 8 : règle gardée (1 024 au chargement), dite dans la doc] **`core/src/pattern.rs:25` : la doc dit « 1–64 » temps, le chargement en accepte 1 024 sans rien dire.**
      `from_json` prend jusqu'à `MAX_LOADED_BEATS` (1 024, test ligne 214), tandis que l'éditeur n'en règle
      que 64 (constat 96). Un fichier à 100 temps s'ouvre sans `Issue`, et l'UI montre une longueur qu'elle
      ne sait pas produire. La règle est à choisir ; la doc doit dire celle qui est appliquée.
 
 **Modern Rust**
 
-116. **Suites des constats 43 (drapeaux `bool`) et 90 (`dyn`).**
+116. [corrigé, lot de correction 9, sauf `BeforePass` (le plus souvent `None` : un générique demanderait un type à chaque appel, ou un crochet vide qui copierait la bibliothèque à chaque passe) et le `coalesce: bool` d'`update_track` (constat 100, lot 13)] **Suites des constats 43 (drapeaux `bool`) et 90 (`dyn`).**
      - `offline::frames(…, round_up: bool)` (`engine/src/offline.rs:40`) : deux arrondis selon un drapeau.
      - `editor::nudge_velocity(velocity, up: bool)` et `nudge_pitch(pitch, up: bool, …)`
        (`logic/src/editor.rs:48`, `:56`) ; `Editor::update_track(…, coalesce: bool)`.
@@ -1175,7 +1175,7 @@ Aucun fichier sans constat.
        (lignes 61-65 et 119-123).
      - Le nom affiché d'un échantillon est calculé deux fois, avec deux replis différents : la clé puis le
        chemin ligne 193, le chemin seul ligne 286. Une méthode de l'échantillon le donnerait.
-173. **`logic/src/generate/melodic.rs` : la basse et la mélodie sont écrites en double.**
+173. [corrigé, lot de correction 9] **`logic/src/generate/melodic.rs` : la basse et la mélodie sont écrites en double.**
      - `bass_groove` et `melody_groove` lisent les mêmes réglages (`density`, `variation`, `maxLeap`) et ont la
        même boucle.
      - `bass_arpeggio` et `melody_arpeggio` lisent `phraseLength`, `contour`, `noteSpacing` et `spacingJitter`,
@@ -1200,7 +1200,7 @@ Aucun fichier sans constat.
 
 **Modern Rust et nommage**
 
-177. **Choix et types.**
+177. [corrigé, lot de correction 9] **Choix et types.**
      - `bass` et `melody` (`melodic.rs:40`, `:224`) prennent un `&mut dyn FnMut() -> f64`, comme tout le
        `Generator` de `generate/` : un `dyn` hors de toute frontière ouverte, là où un générique suffit.
      - `probe/src/mix.rs` : `Hit::band` est un `&'static str`, comparé par son nom (`band_statistics`,
@@ -1275,7 +1275,7 @@ Sans constat : `session_menu_pick.rs`.
      - `measure_at_tick` (ligne 110), elle, prend `loop_measures` tel quel : la tête de lecture de l'écran boucle
        à 2,75 pendant que le son boucle à 2. Les deux finissent décalés.
      - Il faut une seule longueur de boucle, la même pour le son, l'écran et l'export.
-184. **La variation des coups peut empiler deux ou trois notes ajoutées sur le même pas.** Dans `candidate_ops`
+184. [corrigé, lot de correction 9 ; l'« anticipation » placée après la note reste au constat 199, lot 20] **La variation des coups peut empiler deux ou trois notes ajoutées sur le même pas.** Dans `candidate_ops`
      (`core/src/variation.rs:274-304`), un coup sans voisin avant lui et suivi d'un pas libre propose à la fois
      `Anticipation` et `Double`, toutes deux sur `target(next)`, le pas suivant. `Ghost`, pour un trou de 3 pas,
      vise `step + 3 / 2`, encore le pas suivant. `select` garde chaque opération selon sa propre chance, et le budget
@@ -1300,12 +1300,12 @@ Sans constat : `session_menu_pick.rs`.
      après `trim().to_uppercase()` (`logic/src/tools.rs:191` et `:325`), sans le refuser vide. `"trackName": " "`
      ajoute donc une piste nommée `""` (`Editor::add_track` ne vérifie rien), que les autres outils ne savent plus
      désigner. `renameTrack` refuse pourtant le nom vide (ligne 368).
-188. **Une hauteur calée sur la gamme peut sortir de ±`pitch_range`.** `pick_pitch` (`core/src/variation.rs:380-394`)
+188. [corrigé, lot de correction 9] **Une hauteur calée sur la gamme peut sortir de ±`pitch_range`.** `pick_pitch` (`core/src/variation.rs:380-394`)
      tire `raw` dans ±`range`, puis le remplace par le degré le plus proche, qui peut être *au-dessus* : avec une
      gamme `[0, 4, 7]` et `pitch_range` 3, `raw` = 3 devient 4. La doc promet « within ±`pitch_range` ». Le test
      `locked_pitch_stays_in_the_scale` ne le voit pas : il vérifie ±24 avec la gamme dorienne, dont les degrés
      tombent toujours au-dessous en cas d'égalité.
-189. **Le préfixe de catégorie d'un nom compte l'extension comme un mot.** `by_patch_prefix`
+189. [corrigé, lot de correction 9] **Le préfixe de catégorie d'un nom compte l'extension comme un mot.** `by_patch_prefix`
      (`core/src/instruments/detect.rs:197-203`) exige deux mots au moins, pour qu'« un préfixe seul soit un nom, pas une
      catégorie » (test ligne 415). Mais `words("BA.wav")` donne `BA`, `WAV` : `BA.wav` devient la basse et `LD.wav`
      le lead, alors que `BA` seul ne donne rien. Or les fichiers d'un kit sont lus avec leur extension
@@ -1318,7 +1318,7 @@ Sans constat : `session_menu_pick.rs`.
 
 **Erreurs**
 
-191. **Le sélecteur de fichiers jette des erreurs en silence.**
+191. [corrigé, lot de correction 8] **Le sélecteur de fichiers jette des erreurs en silence.**
      - `fs::read_dir(dir)` est bien rapporté, mais `read.flatten()` (`ui/src/picker.rs:208`) écarte chaque entrée
        illisible sans le dire. Le dossier paraît plus vide qu'il n'est.
      - `home()` (ligne 170) : `current_dir().ok()` transforme l'erreur en « rien ».
@@ -1429,11 +1429,11 @@ Sans constat propre : `strip.rs` (sa boucle relève du constat 92, voir 213).
      `reverb_mix` / `delay_mix` (couloirs `ReverbMix`, `DelayMix`, via `set_strip_control`). Sur une telle piste, le
      verrou de la note ne dure donc qu'un tick, alors que la doc dit « a lock lasts until the next note ». Il faut
      choisir qui gagne et le dire, ou réappliquer le verrou après les LFO.
-205. **Un mapping de kit écarte des entrées sans le dire.** `Kit::from_mapping_json` (`engine/src/kit.rs:372-384`)
+205. [corrigé, lot de correction 8] **Un mapping de kit écarte des entrées sans le dire.** `Kit::from_mapping_json` (`engine/src/kit.rs:372-384`)
      filtre en silence les entrées sans `key` texte (ligne 375) et celles sans `path` (le `?` de la ligne 377). Seul le
      cas « plus aucune » est une erreur. `Kit::from_json`, lui, rapporte chaque échantillon sauté (ligne 316). Un
      mapping de 10 entrées dont 3 mal écrites charge 7 échantillons sans message.
-206. **Le type de reverb et le type de saturation inconnus se replient en silence.** `reverb_type` et
+206. [corrigé, lot de correction 8] **Le type de reverb et le type de saturation inconnus se replient en silence.** `reverb_type` et
      `saturation_type` sont des `String` (`core/src/track.rs:105`, `:116`). `strip_settings`
      (`strip_settings.rs:136-140` et `:149`) prend `"hard"` → 1, `"tape"` → 2, tout le reste → `tanh` ; et un type de
      reverb inconnu devient `none`. Rien n'est rapporté au chargement : un `"reverbType": "Hall"` (majuscule) coupe la
@@ -1453,7 +1453,7 @@ Sans constat propre : `strip.rs` (sa boucle relève du constat 92, voir 213).
 
 **Erreurs**
 
-208. **`note_upgrade` prend une version non texte pour un premier lancement.** `session_upgrade.rs:32` :
+208. [corrigé, lot de correction 8] **`note_upgrade` prend une version non texte pour un premier lancement.** `session_upgrade.rs:32` :
      `as_str` sur la valeur lue rend `None` si `version` n'est pas une chaîne. Aucun message, et la ligne 38 l'écrase.
      (L'erreur de lecture, ligne 30, dépend de `load_master`, appelé avant, pour être rapportée : un ordre à dire dans
      la doc.)
@@ -1580,7 +1580,7 @@ Sans constat : `midi_sync.rs` (ses `static` sont justifiés : le callback audio 
      `copy.start_measure` : « repeated at measure 3.75 ». Ensuite, deux clips du même motif au même début rendent
      `selected_clip` (lignes 11-14, qui identifie un clip par `(pattern_id, start_measure)`) ambigu : DELETE retire le
      premier, pas forcément la copie sélectionnée.
-224. **Un `retriggerRate` nul ou négatif est pris sans rien dire.** `RetriggerSpacing::from_json`
+224. [corrigé, lot de correction 8] **Un `retriggerRate` nul ou négatif est pris sans rien dire.** `RetriggerSpacing::from_json`
      (`core/src/retrigger_spacing.rs:56-58`) accepte toute valeur sous `MAX_NUMBER`. À 0, `repeat_tick`
      (`core/src/pattern_engine.rs:213-216`) empile toutes les répétitions sur le même tick (la note jouée N fois à la
      fois) ; négatif, les répétitions tombent **avant** la note (jouées plus tôt, ou jetées par `push_at` avant le début
@@ -1615,7 +1615,7 @@ Sans constat : `midi_sync.rs` (ses `static` sont justifiés : le callback audio 
 
 **Erreurs**
 
-230. **Des valeurs hors plage acceptées en silence.**
+230. [corrigé, lot de correction 8] **Des valeurs hors plage acceptées en silence.**
      - `Chance::from_json` (`core/src/chance.rs:41-43`) prend tout nombre sous `MAX_NUMBER` : `150` devient 1,5,
        `-20` devient −0,2. La chance est alors « toujours » ou « jamais » sans `Issue`, et réécrite telle quelle.
      - `engine/examples/render.rs:34-35` jette les `Issue` de la bibliothèque et des kits (`(library, _)`,
@@ -1695,7 +1695,7 @@ constat.
      les notes de A au lieu d'en tirer d'autres (probabilités, génération). Au deuxième tour du morceau, A et B ont tous
      deux `loop_index` 8 : même chose. Un seul clip de deux mesures, lui, tire deux fois. `repeat_clip` crée justement
      des copies collées à l'original. `ActiveClip::clip` est disponible pour la clé.
-240. **Un pas que la bibliothèque joue toujours reste interdit après l'apprentissage.** `blend`
+240. [corrigé, lot de correction 9] **Un pas que la bibliothèque joue toujours reste interdit après l'apprentissage.** `blend`
      (`logic/src/compose/learn.rs:216-218`) remplace `required` par celui de la leçon quand `share >= 0.5`, mais garde
      `forbidden` (et `accents`) du style écrit. Un pas interdit par le style écrit et joué dans 90 % des mesures tagguées
      devient requis **et** interdit ; `compose/mod.rs:125-129` fait gagner l'interdit (poids 0, `required` faux). La leçon
@@ -1726,18 +1726,18 @@ constat.
      - « La première piste de ce nom » : `song_strips` (`pass/song.rs:53`) et `strip_of` (`:150`).
      - `first_step`, `end_step` et `x_of` : `song_view/automation.rs:260-262` et `:290-292`.
      - Le filtre « piste de batterie » : `learn.rs:75`, `:118`, alors que `drum_tracks` (`:124`) existe.
-244. **`Groove::from_json` borne la vélocité en temps.** `core/src/groove.rs:127-129` accepte tout nombre de valeur
+244. [corrigé, lot de correction 8] **`Groove::from_json` borne la vélocité en temps.** `core/src/groove.rs:127-129` accepte tout nombre de valeur
      absolue ≤ `MAX_BEATS` (64) dans les deux tables. Une vélocité de 50 ou un retard de −64 temps (la note jouée 16
      mesures plus tôt) se chargent sans `Issue` ; la doc (ligne 121) dit « within a measure's worth of beats ».
 
 **Nommage et conversions**
 
-245. **Swing et groove, deux noms pour une valeur.** `learn.rs:189` et `:227-230` remplissent `Style::swing_amount` avec
+245. [corrigé, lot de correction 9] **Swing et groove, deux noms pour une valeur.** `learn.rs:189` et `:227-230` remplissent `Style::swing_amount` avec
      la moyenne des `groove_amount`, quelle que soit la forme du groove ; `swing_resolution` vient de la seule première
      piste (`:190-192`). Une piste « Laid back » à 0,8 donne un style droit (résolution 1) avec un swing de 0,8. Le test
      `transpose_probability_and_swing_controls_…` et son commentaire « the loop tab's swing »
      (`session_scenarios/automation.rs:258`, `:271`) règlent `grooveAmount`.
-246. **`as usize` sur des valeurs de fichier.** `learn.rs:76`, `:77`, `:92`, `:176`, `:201` : `x.max(0) as usize` sur
+246. [corrigé, lot de correction 9] **`as usize` sur des valeurs de fichier.** `learn.rs:76`, `:77`, `:92`, `:176`, `:201` : `x.max(0) as usize` sur
      `steps_per_beat`, `beat_count`, `beat`, `step`. AGENTS.md demande `try_from` pour une valeur qui vient d'un fichier.
 
 ### Nettoyage
@@ -1815,7 +1815,7 @@ audio de `pitch_env.rs` n'appellent pas de remarque (la chute est par échantill
      - `Track::filter_slope` (`track.rs:104`) : un choix (12 ou 24 dB) gardé en `f64`.
      - `SynthVoice::release_time` (`dsp/src/synth.rs:191`, `:241`, `retrigger.rs:31`) : −1,0 pour « non relâchée »,
        d'où le constat 251. Un `Option<f64>` ne coûte rien sur ce chemin.
-254. **`as` sur des valeurs de fichier ou d'utilisateur.** `compose/mod.rs:107`, `:140`, `:145`, `:147`, `:185`,
+254. [corrigé, lot de correction 9] **`as` sur des valeurs de fichier ou d'utilisateur.** `compose/mod.rs:107`, `:140`, `:145`, `:147`, `:185`,
      `:232`, `:237` (`x.max(0) as usize` sur `steps_per_beat`, `beat_count`, `beat`, `step`), comme le constat 246 pour
      `learn.rs`. `probe/src/main.rs:139` et `:141` : `--steps-per-beat 2.5` devient 2 et `--rate 44100.7` 44100 sans
      rien dire (AGENTS.md, « Errors » : une valeur changée est visible ou refusée).
@@ -1986,7 +1986,7 @@ Sans constat : `symbols.rs`, `build.rs`, `lib.rs`, `editors/mod.rs`, `panel/entr
 
 ### Règles
 
-270. **Le dossier des projets est relu à chaque image, et son erreur est tue.** `menu_state` (`ui/src/session_commands.rs:100-104`)
+270. [corrigé, lot de correction 8] **Le dossier des projets est relu à chaque image, et son erreur est tue.** `menu_state` (`ui/src/session_commands.rs:100-104`)
      appelle `store::list_projects` (un `read_dir`) ; `menus()` est appelé à chaque dessin (`session_draw.rs:149`), à chaque
      clic et à chaque survol d'un menu ouvert (`ui.rs:207`, `:335`, `ui/key_input.rs`). Des E/S sur le fil de l'UI à chaque
      image, et `is_ok_and` change un dossier illisible (droits) en « aucun projet » : *Load project* est grisé sans un mot
@@ -2002,7 +2002,7 @@ Sans constat : `symbols.rs`, `build.rs`, `lib.rs`, `editors/mod.rs`, `panel/entr
      (`synth_model.rs:477-478`), les littéraux d'`implicit_enable` (`"bypassFm"`, `"bypassNoise"`, `"bypassModEnv"`, lignes
      429, 436, 461) et `bypass_flags` (`synth_preset.rs:428-434`). Dans `implicit_enable`, les quantités d'allumage `0.3` et `0.15`
      (lignes 428, 435) sont en littéral à côté de la constante `IMPLICIT_GAIN`. Prolonge le constat 264.
-273. **Génération côté session : des règles recopiées.**
+273. [corrigé, lot de correction 9] **Génération côté session : des règles recopiées.**
      - Le libellé du style du pattern : `pattern_style_label` existe (`ui/src/session_generate.rs:57-60`) et est réécrit
        aux lignes 135-136 et 162-163.
      - `choose_style` tire un indice à la main (lignes 27-28) là où `Rng::pick` (`core/src/rng.rs:71`) le fait.
@@ -2069,7 +2069,7 @@ Sans constat : `editor/tests.rs` (à un détail près, constat 290).
      `Open::new` sautent les lignes grisées : après une lettre (`ui/key_input.rs:143`), Entrée ne fait rien
      (`command` rend `None`) et la surbrillance est sur une ligne qu'aucune flèche n'atteint. Au passage,
      `letter.to_ascii_lowercase()` contre `label.to_lowercase()` : une lettre non ASCII en capitale ne trouve rien.
-280. **Une gamme vide dans le fichier ne se lit pas pareil partout.** `pattern_harmony` (`logic/src/generate/auto.rs:129-130`)
+280. [corrigé, lot de correction 8] **Une gamme vide dans le fichier ne se lit pas pareil partout.** `pattern_harmony` (`logic/src/generate/auto.rs:129-130`)
      relit `autoKeyOffset` et `autoScale` à la main au lieu d'appeler `pattern_key` et `pattern_scale` (lignes 441-450) ;
      seule la seconde écarte `""`. Un pattern dont le fichier porte `"autoScale": ""` joue ses lignes dans
      `Harmony { scale: Some("") }`, que `Generator::scale_steps` (`generate/mod.rs:239-241`) change en majeur, alors que
@@ -2123,7 +2123,7 @@ Sans constat : `editor/tests.rs` (à un détail près, constat 290).
        constat 275.
      - `Generator::scale_steps` (`logic/src/generate/mod.rs:240`) écrit la gamme majeure en littéral à côté de
        `core::scales::MAJOR`.
-288. **Génération : des règles recopiées.**
+288. [corrigé, lot de correction 9] **Génération : des règles recopiées.**
      - `generate_pattern` et `restyle_pattern` (`generate/auto.rs:318-333`, `:384-387`, `:413-420`) résolvent le style,
        la tonalité et la gamme chacun à sa façon ; le premier `match` sur le nom du style est identique aux deux endroits.
      - `random_style_name` (ligne 94) et `melodic_variant` (ligne 188) tirent un indice à la main, comme `pick`
@@ -2232,7 +2232,7 @@ Sans constat : `image.rs`, `panel/hardware/rows.rs` (à une copie près, constat
      - « No pattern selected » et son test, quatre lignes, trois fois (`session_panel_edit.rs:41-44`, `:80-83`, `:95-98`) ;
        « no song to remove » deux fois (`session_song.rs:347`, `:449`).
      - `lane_step` et `lane_step_clamped` (`view/layout/lane.rs:73`, `:81`) convertissent le pixel en pas chacune de son côté.
-299. **Des erreurs de lecture avalées.** `select_shared` (`session_panel_edit.rs:352-376`) ignore un `parse` raté pour
+299. [corrigé, lot de correction 8] **Des erreurs de lecture avalées.** `select_shared` (`session_panel_edit.rs:352-376`) ignore un `parse` raté pour
      cinq listes (`if let Ok(…)`), alors que `NoteSpin` (lignes 438-441) le dit dans `message` ; si la valeur ne peut pas
      être fausse (elle vient de la liste elle-même), c'est un invariant à marquer comme tel.
 
@@ -2360,7 +2360,7 @@ une boucle d'index, constats 315 et 318).
 315. **Taille et champs des autres.** `render_quantum` (`engine/render.rs:40-117`) fait environ 78 lignes ;
      `load_from` (`session_open.rs:81-142`) environ 60, dont une vingtaine d'écritures directes dans les champs de
      `Saving`, `Generators`, `Synths` (« Do not reach into another module's fields »).
-316. **Des lignes d'état sans résumé.** `loading_status` (`session_open.rs:289-302`) résume les problèmes des kits et
+316. [corrigé, lot de correction 8] **Des lignes d'état sans résumé.** `loading_status` (`session_open.rs:289-302`) résume les problèmes des kits et
      des échantillons (le nombre et le premier), mais fait une ligne de chaque valeur fautive de `synth_presets.json`,
      `scales.json` et `styles.json`. Chaque ligne d'état est une bande de 10 px au-dessus du pied (`view/draw.rs:69-74`),
      qui remonte d'autant le bas des éditeurs : un fichier de styles avec trente valeurs fautives en prend 300.
@@ -2430,7 +2430,7 @@ relâchées par `old_banks`, instantané unique de la position).
      la boîte. Le `Play` posté garde la bibliothèque, le kit, les synthés, le métronome ou les boucles d'avant l'édition
      jusqu'à la fin de sa passe (une mesure, un motif entier). La fenêtre est d'un rappel audio d'ordinaire, plus
      longue quand la sortie tarde à démarrer ; remplacer la passe du `Play` en attente fermerait le trou.
-323. **« Add random note » sort de l'étendue de hauteur de la piste.** `add_random_note`
+323. [corrigé, lot de correction 9] **« Add random note » sort de l'étendue de hauteur de la piste.** `add_random_note`
      (`ui/src/session_grid.rs:393-402`) prend `track.pitch_range.max(1.0)` : une piste d'étendue 0 reçoit des notes
      à ±1, alors que la variation (`core/src/variation.rs:381`) respecte 0. Une étendue non entière (2,5) donne des
      hauteurs fractionnaires (`floor(…) - 2.5`). Le repli change la demande sans le dire (« Errors »).
@@ -2560,7 +2560,7 @@ Constat 16 revérifié : toujours vrai, et plus large qu'écrit (constat 335).
      tel quel ; celui de `dsp/src/synth.rs:66` rend la borne basse. La règle « Reuse » admet une fonction dans chacune
      des deux caisses sous le même nom (`wrap`), pas deux comportements. `synth_patch` borne avec l'un, la voix
      reborne avec l'autre.
-337. **L'import de préréglages lit le fichier lui-même, et se tait sur ce qu'il laisse.** `import_synths`
+337. [corrigé, lot de correction 8] **L'import de préréglages lit le fichier lui-même, et se tait sur ce qu'il laisse.** `import_synths`
      (`ui/src/session_synth.rs:507-530`) fait `std::fs::read_to_string` puis `json::parse`, ce que
      `store::load_synths` fait déjà (`store.rs:239`) ; les fichiers passent par `store.rs` (« Layout »). Les entrées
      qui ne sont pas des objets sont écartées sans un mot (ligne 524), et « Imported N synth sound(s) » s'affiche même

@@ -5,6 +5,11 @@
 use super::{Catalog, Instrument, Openness};
 
 /// Upper-case alphanumeric words of `s`, CamelCase cut ("OpenHat" is OPEN HAT).
+/// `name` without its `.wav` extension, if it has one.
+fn without_extension(name: &str) -> &str {
+    name.rsplit_once('.').filter(|(_, ext)| ext.eq_ignore_ascii_case("wav")).map_or(name, |(stem, _)| stem)
+}
+
 fn words(s: &str) -> Vec<String> {
     let mut spaced = String::with_capacity(s.len() + 4);
     let mut previous_lower = false;
@@ -176,11 +181,7 @@ impl Catalog {
     /// others (`kitContext`): in a kit with an `RS.wav`, `CL.wav` is the claves.
     pub fn from_kit_file_names(&self, names: &[&str]) -> Vec<Option<&Instrument>> {
         let found: Vec<Option<&Instrument>> = names.iter().map(|n| self.from_file_name(n)).collect();
-        let stem = |name: &str| -> Vec<String> {
-            let stem =
-                name.rsplit_once('.').filter(|(_, ext)| ext.eq_ignore_ascii_case("wav")).map_or(name, |(s, _)| s);
-            self.name_words(stem)
-        };
+        let stem = |name: &str| self.name_words(without_extension(name));
         names
             .iter()
             .enumerate()
@@ -193,9 +194,10 @@ impl Catalog {
             .collect()
     }
 
-    /// The id a patch name's category prefix means, when the prefix is no catalog word.
+    /// The id a patch name's category prefix means, when the prefix is no
+    /// catalog word (the extension of a file name is no word of it).
     fn by_patch_prefix(&self, file_name: &str) -> Option<&Instrument> {
-        let all = words(file_name);
+        let all = words(without_extension(file_name));
         let [first, _, ..] = all.as_slice() else { return None };
         let found = self.instruments.iter().find(|i| i.patch_prefixes.contains(first))?;
         let collides = self.by_name(first).is_some() || self.instruments.iter().any(|i| words(&i.id).contains(first));
@@ -414,6 +416,10 @@ mod tests {
         assert_eq!(detected("CH 909"), "CHH");
         // A prefix alone is a name, not a category.
         assert_eq!(detected("BA"), "");
+        // Its extension is no word of a file name.
+        assert_eq!(detected("BA.wav"), "");
+        assert_eq!(detected("LD.WAV"), "");
+        assert_eq!(detected("LD Supersaw.wav"), "SYNTHLEAD");
     }
 
     #[test]

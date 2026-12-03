@@ -8,6 +8,9 @@ use ordrumbox_core::Styles;
 use ordrumbox_logic::generate;
 use ordrumbox_logic::generate::MelodicKind;
 
+/// What an action on the focused track says when there is none.
+const NO_TRACK: &str = "select a track first";
+
 impl Session {
     // ─── Generation ──────────────────────────────────────────────────────────
 
@@ -23,9 +26,7 @@ impl Session {
         self.generators.style = Some(name.to_owned()).filter(|n| !n.is_empty());
         let style = self.generators.style.clone().or_else(|| {
             let styles = self.generation_styles();
-            let names = styles.names();
-            let i = (self.generators.rng.next_f64() * names.len() as f64) as usize;
-            names.get(i.min(names.len().saturating_sub(1))).map(|n| (*n).to_owned())
+            styles.drawn_name(&mut self.generators.rng).map(str::to_owned)
         });
         self.regenerate_pattern_in(style.as_deref());
     }
@@ -46,7 +47,7 @@ impl Session {
         let styles = self.generation_styles();
         let rng = &mut self.generators.rng;
         let p = self.pattern_index;
-        if self.editor.regenerate_pattern(p, &self.generators.scales, &styles, style, &mut || rng.next_f64()) {
+        if self.editor.regenerate_pattern(p, &self.generators.scales, &styles, style, rng) {
             self.clamp_selection();
             self.edited();
         }
@@ -64,7 +65,7 @@ impl Session {
         let styles = self.generation_styles();
         let rng = &mut self.generators.rng;
         let sources = (&self.generators.scales, &styles);
-        if self.editor.set_pattern_macro(self.pattern_index, key, value, sources, &mut || rng.next_f64()) {
+        if self.editor.set_pattern_macro(self.pattern_index, key, value, sources, rng) {
             self.edited();
         }
     }
@@ -78,13 +79,13 @@ impl Session {
         let p = self.pattern_index;
         let changed = match id {
             Id::PatternKey => match value.parse::<i32>() {
-                Ok(offset) => self.editor.set_pattern_key(p, offset, sources, &mut || rng.next_f64()),
+                Ok(offset) => self.editor.set_pattern_key(p, offset, sources, rng),
                 Err(e) => {
                     self.message = format!("key {value}: {e}");
                     return;
                 }
             },
-            _ => self.editor.set_pattern_scale(p, value, sources, &mut || rng.next_f64()),
+            _ => self.editor.set_pattern_scale(p, value, sources, rng),
         };
         if changed {
             self.clamp_selection();
@@ -113,7 +114,7 @@ impl Session {
     /// Flip the flag `key` of `track`, or say that no track is selected.
     fn toggle_track_flag(&mut self, track: Option<usize>, key: &str) {
         let Some(t) = track else {
-            self.message = "select a track first".into();
+            self.message = NO_TRACK.into();
             return;
         };
         if self.editor.toggle_track(self.pattern_index, t, key) {
@@ -126,15 +127,12 @@ impl Session {
         let styles = self.generation_styles();
         let rng = &mut self.generators.rng;
         let style = self.generators.style.as_deref();
-        self.pattern_index =
-            self.editor.generate_pattern(&self.generators.scales, &styles, style, &mut || rng.next_f64());
+        self.pattern_index = self.editor.generate_pattern(&self.generators.scales, &styles, style, rng);
         self.deselect();
         self.edited();
         self.chrome.beat_window.rewind();
         if let Some(pattern) = self.pattern() {
-            let style = pattern.extra.get(generate::STYLE_KEY).and_then(|g| g.as_str()).unwrap_or_default();
-            let label = styles.get(style).map_or_else(|| style.to_owned(), style_label);
-            self.message = format!("generated {} ({label})", pattern.display_name());
+            self.message = format!("generated {} ({})", pattern.display_name(), self.pattern_style_label(&styles));
         }
     }
 
@@ -143,25 +141,18 @@ impl Session {
         let p = self.pattern_index;
         let styles = self.generation_styles();
         let rng = &mut self.generators.rng;
-        let rnd = &mut || rng.next_f64();
         let on = match part {
             None => {
-                self.editor.toggle_drums(p, &self.generators.scales, &styles, self.generators.style.as_deref(), rnd)
+                self.editor.toggle_drums(p, &self.generators.scales, &styles, self.generators.style.as_deref(), rng)
             }
-            Some(kind) => self.editor.toggle_melodic(p, kind, &self.generators.scales, &styles, rnd),
+            Some(kind) => self.editor.toggle_melodic(p, kind, &self.generators.scales, &styles, rng),
         };
         let Some(on) = on else { return };
         self.clamp_selection();
         self.edited();
-        let name = match part {
-            None => "drums",
-            Some(MelodicKind::Bass) => "bass",
-            Some(MelodicKind::Chords) => "chords",
-        };
+        let name = part.map_or("drums", MelodicKind::name);
         self.message = if on {
-            let style = self.pattern().and_then(|p| p.extra.get(generate::STYLE_KEY)?.as_str()).unwrap_or_default();
-            let label = styles.get(style).map_or_else(|| style.to_owned(), style_label);
-            format!("{name}: generated, new lines every loop ({label})")
+            format!("{name}: generated, new lines every loop ({})", self.pattern_style_label(&styles))
         } else {
             format!("{name}: auto off")
         };
@@ -171,15 +162,14 @@ impl Session {
     pub fn regenerate_track(&mut self, t: usize) {
         let styles = self.generation_styles();
         let name = self.track(t).map(|tr| tr.name.clone()).unwrap_or_default();
-        if self.track(t).is_some_and(|tr| tr.compose_lock) {
-            self.message = format!("{name} is locked: unlock it for a new line");
-            return;
-        }
         let rng = &mut self.generators.rng;
-        if self.editor.regenerate_track(self.pattern_index, t, &self.generators.scales, &styles, &mut || rng.next_f64())
-        {
-            self.edited();
-            self.message = format!("new line on {name}");
+        match self.editor.regenerate_track(self.pattern_index, t, &self.generators.scales, &styles, rng) {
+            Ok(true) => {
+                self.edited();
+                self.message = format!("new line on {name}");
+            }
+            Ok(false) => {}
+            Err(e) => self.message = e,
         }
     }
 
@@ -192,7 +182,7 @@ impl Session {
     /// X: random notes on the focused track.
     pub fn randomize_track(&mut self) {
         let Some(t) = self.focus_track() else {
-            self.message = "select a track first".into();
+            self.message = NO_TRACK.into();
             return;
         };
         self.undoable(|s| s.randomize_track_now(t));
@@ -200,11 +190,15 @@ impl Session {
 
     fn randomize_track_now(&mut self, t: usize) {
         let rng = &mut self.generators.rng;
-        if self.editor.randomize_track(self.pattern_index, t, &mut || rng.next_f64()) {
-            self.selection.selected = None;
-            self.edited();
-            let name = self.track(t).map(|track| track.name.clone()).unwrap_or_default();
-            self.message = format!("Randomized \"{name}\"");
+        match self.editor.randomize_track(self.pattern_index, t, rng) {
+            Ok(true) => {
+                self.selection.selected = None;
+                self.edited();
+                let name = self.track(t).map(|track| track.name.clone()).unwrap_or_default();
+                self.message = format!("Randomized \"{name}\"");
+            }
+            Ok(false) => {}
+            Err(e) => self.message = e,
         }
     }
 }

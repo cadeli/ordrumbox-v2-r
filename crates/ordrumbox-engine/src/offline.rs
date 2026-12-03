@@ -35,12 +35,10 @@ pub struct RenderSetup {
     pub returns: ReturnSettings,
 }
 
-/// Frames of `ticks` ticks at `bpm`: `floor(rate × duration)` for a pattern,
-/// `ceil` for a song.
-fn frames(ticks: f64, bpm: f64, rate: u32, round_up: bool) -> usize {
-    let seconds = ticks * 60.0 / (bpm * f64::from(TICK));
-    let frames = f64::from(rate) * seconds;
-    (if round_up { frames.ceil() } else { frames.floor() }) as usize
+/// Frames of `ticks` ticks at `bpm`, not rounded: a pattern takes the
+/// whole frames under it, a song the frames that cover it.
+fn exact_frames(ticks: f64, bpm: f64, rate: u32) -> f64 {
+    f64::from(rate) * ticks * 60.0 / (bpm * f64::from(TICK))
 }
 
 /// Called before each pass of a pattern render is built, with its number:
@@ -114,7 +112,8 @@ fn render(
 fn pattern_length(library: &Library, index: usize, loops: u32, rate: u32) -> Option<usize> {
     let pattern = library.patterns.get(index)?;
     let ticks = f64::from(pattern.beat_count()) * f64::from(TICK) * f64::from(loops.max(1));
-    Some(frames(ticks, clamp_bpm(library.bpm), rate, false))
+    // Positive and far below `usize::MAX`: the cast is exact.
+    Some(exact_frames(ticks, clamp_bpm(library.bpm), rate).floor() as usize)
 }
 
 /// Frames song `index` lasts, `None` without a playable clip.
@@ -125,7 +124,8 @@ fn song_length(library: &Library, index: usize, rate: u32) -> Option<usize> {
     }
     let measures = song.length_measures().max(1.0);
     let ticks = (measures * f64::from(BEATS_PER_MEASURE) * f64::from(TICK)).ceil();
-    Some(frames(ticks, clamp_bpm(song.bpm), rate, true))
+    // Positive and far below `usize::MAX`: the cast is exact.
+    Some(exact_frames(ticks, clamp_bpm(song.bpm), rate).ceil() as usize)
 }
 
 /// Pattern `index` played `loops` times; `before_pass`

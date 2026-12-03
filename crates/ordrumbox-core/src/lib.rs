@@ -36,13 +36,13 @@ mod variation;
 
 pub use automation::{AutomationKind, AutomationLane, AutomationPoint, AutomationStroke, AutomationTarget};
 pub use chance::Chance;
-pub use effect_types::{DelayType, FilterType};
+pub use effect_types::{DelayType, FilterType, ReverbType, SaturationType};
 pub use groove::Groove;
 pub use library::{Library, LoadReport, ProjectRecord};
 pub use note::Note;
 pub use pattern::Pattern;
 pub use pattern_engine::{Hit, Hits, expand_hits};
-pub use record::{Issue, JsonField, SetField, refusal};
+pub use record::{Issue, JsonField, SetField, issues_line, refusal};
 pub use retrigger_spacing::RetriggerSpacing;
 pub use rng::Rng;
 pub use scales::{ScaleList, Scales};

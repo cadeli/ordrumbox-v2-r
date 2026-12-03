@@ -357,8 +357,10 @@ impl Fuzz {
                 Outcome::new("set_bpm", coalesce)
             }
             30 => {
-                let beats = self.number(-2.0, 20.0).round();
-                self.editor.set_pattern_beat_count(p, beats);
+                // Within -2 to 20: the cast is exact.
+                let beats = self.number(-2.0, 20.0).round() as i32;
+                let refused = self.editor.set_pattern_beat_count(p, beats).is_err();
+                assert_eq!(refused, beats < 1, "{beats} beats");
                 Outcome::new("set_pattern_beat_count", false)
             }
             31 => {
@@ -375,19 +377,19 @@ impl Fuzz {
             33 => {
                 let style = self.pick(&[None, Some("rap"), Some("funk")]);
                 let Self { editor, gen_rng, scales, styles, .. } = self;
-                editor.generate_pattern(scales, styles, style, &mut || gen_rng.next_f64());
+                editor.generate_pattern(scales, styles, style, gen_rng);
                 Outcome::new("generate_pattern", false)
             }
             34 => {
                 let style = self.pick(&[None, Some("rock")]);
                 let Self { editor, gen_rng, scales, styles, .. } = self;
-                editor.regenerate_pattern(p, scales, styles, style, &mut || gen_rng.next_f64());
+                editor.regenerate_pattern(p, scales, styles, style, gen_rng);
                 Outcome::new("regenerate_pattern", false)
             }
             35 => {
                 let (key, value) = (self.pick(&[ENERGY, COMPLEXITY, VARIATION]), self.number(-20.0, 120.0).round());
                 let Self { editor, gen_rng, scales, styles, .. } = self;
-                editor.set_pattern_macro(p, key, value, (scales, styles), &mut || gen_rng.next_f64());
+                editor.set_pattern_macro(p, key, value, (scales, styles), gen_rng);
                 Outcome::new("set_pattern_macro", true)
             }
             36 => {
@@ -397,23 +399,27 @@ impl Fuzz {
             37 => {
                 let style = self.pick(&[None, Some("funk")]);
                 let Self { editor, gen_rng, scales, styles, .. } = self;
-                editor.toggle_drums(p, scales, styles, style, &mut || gen_rng.next_f64());
+                editor.toggle_drums(p, scales, styles, style, gen_rng);
                 Outcome::new("toggle_drums", false)
             }
             38 => {
                 let Self { editor, gen_rng, scales, styles, .. } = self;
-                editor.regenerate_track(p, t, scales, styles, &mut || gen_rng.next_f64());
+                if let Err(e) = editor.regenerate_track(p, t, scales, styles, gen_rng) {
+                    assert!(e.contains("is locked") || e == "no such track", "{e}");
+                }
                 Outcome::new("regenerate_track", false)
             }
             39 => {
                 let kind = self.pick(&[MelodicKind::Bass, MelodicKind::Chords]);
                 let Self { editor, gen_rng, scales, styles, .. } = self;
-                editor.toggle_melodic(p, kind, scales, styles, &mut || gen_rng.next_f64());
+                editor.toggle_melodic(p, kind, scales, styles, gen_rng);
                 Outcome::new("toggle_melodic", false)
             }
             40 => {
                 let Self { editor, gen_rng, .. } = self;
-                editor.randomize_track(p, t, &mut || gen_rng.next_f64());
+                if let Err(e) = editor.randomize_track(p, t, gen_rng) {
+                    assert!(e.contains("is locked") || e == "no such track", "{e}");
+                }
                 Outcome::new("randomize_track", false)
             }
             41 => {

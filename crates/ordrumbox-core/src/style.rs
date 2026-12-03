@@ -14,6 +14,7 @@ use crate::json::{Object, Value};
 use crate::names::normalize_name;
 use crate::pattern::Pattern;
 use crate::record::Issue;
+use crate::rng::Rng;
 
 /// The pattern keys of the generation macros, 0–100, 50 when unset: as the
 /// style and the tracks say.
@@ -22,6 +23,22 @@ pub const COMPLEXITY: &str = "composeComplexity";
 pub const VARIATION: &str = "composeVariation";
 /// The macro value that changes nothing.
 pub const MACRO_NEUTRAL: f64 = 50.0;
+/// The highest value of a macro (the lowest is 0).
+pub const MACRO_MAX: f64 = 100.0;
+/// Each macro: its pattern key, and its name in messages and MCP calls.
+pub const MACROS: [(&str, &str); 3] = [(ENERGY, "energy"), (COMPLEXITY, "complexity"), (VARIATION, "variation")];
+
+/// The pattern key of the macro named `name` (`"energy"`…), if one is.
+#[must_use]
+pub fn macro_key(name: &str) -> Option<&'static str> {
+    MACROS.iter().find(|(_, n)| *n == name).map(|(key, _)| *key)
+}
+
+/// The name of the macro of pattern key `key`, if one is.
+#[must_use]
+pub fn macro_name(key: &str) -> Option<&'static str> {
+    MACROS.iter().find(|(k, _)| *k == key).map(|(_, name)| *name)
+}
 
 /// The three generation macros of a pattern: they move every track at once,
 /// over its own settings.
@@ -42,17 +59,35 @@ impl Default for Macros {
 }
 
 impl Macros {
-    /// The macros of `pattern` (a value that is not a number in 0–100 counts as unset).
+    /// The macros of `pattern` (a value that is not a number in 0–100 counts
+    /// as unset, and is in [`Macros::problems`]).
     pub fn of(pattern: &Pattern) -> Self {
-        let read = |key: &str| {
-            pattern
-                .extra
-                .get(key)
-                .and_then(Value::as_f64)
-                .filter(|v| (0.0..=100.0).contains(v))
-                .unwrap_or(MACRO_NEUTRAL)
-        };
+        let read = |key: &str| pattern.extra.get(key).and_then(macro_value).unwrap_or(MACRO_NEUTRAL);
         Self { energy: read(ENERGY), complexity: read(COMPLEXITY), variation: read(VARIATION) }
+    }
+
+    /// The value of the macro of pattern key `key`, if one is.
+    #[must_use]
+    pub fn value(self, key: &str) -> Option<f64> {
+        match key {
+            ENERGY => Some(self.energy),
+            COMPLEXITY => Some(self.complexity),
+            VARIATION => Some(self.variation),
+            _ => None,
+        }
+    }
+
+    /// The macros of `pattern` that [`Macros::of`] cannot use, as issues at `at`.
+    #[must_use]
+    pub fn problems(pattern: &Pattern, at: &str) -> Vec<Issue> {
+        MACROS
+            .into_iter()
+            .filter_map(|(key, _)| {
+                let value = pattern.extra.get(key).filter(|v| macro_value(v).is_none())?;
+                let message = format!("not a number from 0 to 100 ({}), {MACRO_NEUTRAL} used", value.to_json());
+                Some(Issue::new(format!("{at}.{key}"), message))
+            })
+            .collect()
     }
 
     /// What the hits and densities are multiplied by.
@@ -69,6 +104,11 @@ impl Macros {
     pub fn variation_factor(self) -> f64 {
         self.variation / MACRO_NEUTRAL
     }
+}
+
+/// A macro's value: a number from 0 to [`MACRO_MAX`].
+fn macro_value(value: &Value) -> Option<f64> {
+    value.as_f64().filter(|v| (0.0..=MACRO_MAX).contains(v))
 }
 
 /// A drum part of a style: how one track (KICK, SNARE, CHH…) plays.
@@ -275,6 +315,11 @@ impl Styles {
 
     pub fn names(&self) -> Vec<&str> {
         self.list.iter().map(|s| s.name.as_str()).collect()
+    }
+
+    /// The name of a style drawn among them; `None` when there is none.
+    pub fn drawn_name(&self, rng: &mut Rng) -> Option<&str> {
+        rng.pick(&self.list).map(|s| s.name.as_str())
     }
 }
 

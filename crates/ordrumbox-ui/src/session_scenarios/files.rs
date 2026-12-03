@@ -135,7 +135,7 @@ fn synth_presets_exported_are_imported_and_saved_ones_read_at_start() {
     // Files that are not presets change nothing.
     let before = other.synths.presets.to_json().to_json();
     for (name, text, message) in [
-        ("list.json", "[1]", "Invalid synth file: expected a JSON object"),
+        ("list.json", "[1]", "Import failed: "),
         ("cut.json", "{", "Import failed: "),
         ("missing.json", "", "Import failed: "),
     ] {
@@ -147,6 +147,19 @@ fn synth_presets_exported_are_imported_and_saved_ones_read_at_start() {
         assert!(other.message.starts_with(message), "{name}: {}", other.message);
         assert_eq!(other.synths.presets.to_json().to_json(), before, "{name}");
     }
+    // The same presets again change nothing, and say so; what is not a preset is said.
+    other.import_synths(&file);
+    assert_eq!(other.message, "No synth sound changed: the presets are the same");
+    let mixed = dir.join("mixed.json");
+    std::fs::write(&mixed, r#"{"keys":{"vco1":3},"broken":3}"#).unwrap();
+    other.import_synths(&mixed);
+    assert!(
+        other
+            .message
+            .starts_with("Imported 1 synth sound(s); 1 entr(ies) not a preset, left out; mixed.json: keys.vco1"),
+        "{}",
+        other.message
+    );
 
     // A presets file of an earlier version, for a library without presets of
     // its own: those it holds that the assets do not hold as they are; an

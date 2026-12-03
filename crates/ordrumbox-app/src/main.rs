@@ -79,9 +79,17 @@ impl App {
         {
             self.ui.session.say(&e);
         }
-        let opened = ordrumbox_ui::chosen_midi_input()
-            .and_then(|choice| midi::open(&choice, self.events_sender.clone(), self.waker.clone()));
-        match opened {
+        let chosen = match ordrumbox_ui::MidiSettings::load() {
+            Ok((chosen, issues)) => {
+                issues.iter().for_each(|issue| self.ui.session.say(issue));
+                chosen
+            }
+            Err(e) => {
+                self.ui.session.say(&e);
+                ordrumbox_ui::MidiSettings::OFF
+            }
+        };
+        match midi::open(&chosen.input, self.events_sender.clone(), self.waker.clone()) {
             Ok(Some(input)) => {
                 self.ui.session.say(&format!("MIDI input: {}", input.name));
                 self.midi = Some(input);
@@ -90,13 +98,13 @@ impl App {
             Err(e) => self.ui.session.say(&e),
         }
         self.ui.session.set_midi_open(self.midi.is_some());
-        self.open_midi_out();
-        self.follow_midi_clock();
+        self.open_midi_out(&chosen);
+        self.follow_midi_clock(chosen.clock_in);
     }
 
     /// Open the MIDI output now chosen, and send the clock through it if asked.
-    fn open_midi_out(&mut self) {
-        match ordrumbox_ui::chosen_midi_output().and_then(|choice| midi_out::open(&choice)) {
+    fn open_midi_out(&mut self, chosen: &ordrumbox_ui::MidiSettings) {
+        match midi_out::open(&chosen.output) {
             Ok(Some(output)) => {
                 self.ui.session.say(&format!("MIDI output: {}", output.name));
                 self.midi_out = Some(output);
@@ -104,19 +112,11 @@ impl App {
             Ok(None) => {}
             Err(e) => self.ui.session.say(&e),
         }
-        let clock = ordrumbox_ui::chosen_clock_out().unwrap_or_else(|e| {
-            self.ui.session.say(&e);
-            false
-        });
-        midi_out::set_clock(clock);
+        midi_out::set_clock(chosen.clock_out);
     }
 
-    /// Follow the clock of the MIDI input, if asked and an input is open.
-    fn follow_midi_clock(&mut self) {
-        let asked = ordrumbox_ui::chosen_clock_in().unwrap_or_else(|e| {
-            self.ui.session.say(&e);
-            false
-        });
+    /// Follow the clock of the MIDI input, if `asked` and an input is open.
+    fn follow_midi_clock(&mut self, asked: bool) {
         let follow = asked && self.midi.is_some();
         midi_sync::set_following(follow);
         self.ui.session.set_clock_follow(follow);

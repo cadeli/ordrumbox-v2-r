@@ -1,5 +1,6 @@
 //! Bass lines and chords/melodies.
 
+use ordrumbox_core::Rng;
 use ordrumbox_core::drum_taxonomy::{InstrumentFamily, instrument_family};
 use ordrumbox_core::json::Value;
 use ordrumbox_core::{Note, Pattern, RetriggerSpacing, Scales, Track};
@@ -37,9 +38,9 @@ pub(crate) fn bass(
     density: f64,
     harmony: &Harmony,
     scales: &Scales,
-    rnd: &mut dyn FnMut() -> f64,
+    rng: &mut Rng,
 ) {
-    let mut g = Generator::new("bass", scales, rnd);
+    let mut g = Generator::new("bass", scales, rng);
     g.tone_threshold = 5;
     let name = g.resolve_variant(variant);
     let Some(config) = g.config(&name).or_else(|| g.config("basic")) else { return };
@@ -108,36 +109,98 @@ fn bass_step_grid(g: &mut Generator<'_>, track: &mut Track, tones: &[f64], confi
 /// Each beat on its root (`rootPattern`), the
 /// other steps by chance, mostly strong intervals, sometimes a scale degree.
 fn bass_groove(g: &mut Generator<'_>, track: &mut Track, scale: &[f64], config: &Value, density: f64, root: f64) {
-    let loop_point = loop_point(track, config, 2.0);
-    let spb = track.steps_per_beat;
     let roots = nums(config, "rootPattern").unwrap_or_else(|| ROOT_PATTERN.to_vec());
-    let note_density = num(config, "density").unwrap_or(GROOVE_DENSITY);
-    let variation = num(config, "variation").unwrap_or(GROOVE_VARIATION);
     let weight = num(config, "strongBeatWeight").unwrap_or(BASS_STRONG_BEAT_WEIGHT);
     let intervals = nums(config, "strongBeatIntervals").unwrap_or_else(|| BASS_STRONG_BEAT_INTERVALS.to_vec());
+    let voice = GrooveVoice {
+        root_of: |beat: i32| cycle(&roots, beat as usize).unwrap_or(0.0) + root,
+        is_strong: |step: i32, _| step == 0,
+        chord_tone: |g: &mut Generator<'_>, root_pitch: f64| {
+            let interval = if g.random() < weight { intervals.first() } else { intervals.get(1) };
+            // A list of one interval: the second is the root.
+            root_pitch + interval.copied().unwrap_or(0.0)
+        },
+        marks: Marks::KeptDegrees,
+    };
+    groove_line(g, track, (scale, config, density), voice);
+}
+
+/// A contour over the scale from each beat's
+/// root; off-beat notes may rest and fade across the beat.
+fn bass_arpeggio(g: &mut Generator<'_>, track: &mut Track, scale: &[f64], config: &Value, density: f64, root: f64) {
+    let roots = nums(config, "rootPattern").unwrap_or_else(|| ROOT_PATTERN.to_vec());
+    let start = num(config, "startDegree").unwrap_or(0.0);
+    let rest_chance = clamp(num(config, "restChance").unwrap_or(0.15), 0.0, 1.0);
+    let decay = clamp(num(config, "phraseDecay").unwrap_or(0.2), 0.0, 1.0);
+    let plays = |g: &mut Generator<'_>, step: i32| {
+        let rests = step != 0 && g.random() < rest_chance;
+        !rests && g.random() < density
+    };
+    let add = |g: &mut Generator<'_>, track: &mut Track, note: Walked| {
+        let downbeat = note.step == 0;
+        let spb = f64::from(track.steps_per_beat);
+        let fade = if downbeat { 1.0 } else { 1.0 - decay * (f64::from(note.step) / spb) };
+        let context =
+            VelocitySpec { variation: note.is_variation, scale: fade, ..VelocitySpec::accent(downbeat, false) };
+        let velocity = g.velocity(config.get("velocity"), context);
+        let root_pitch = cycle(&roots, note.beat as usize).unwrap_or(0.0) + root;
+        add_note(track, note.beat, note.step, root_pitch + note.degree, velocity);
+    };
+    contour_line(g, track, (scale, config), (start, &[0.0]), plays, add);
+}
+
+// ─── Bass and melody alike ───────────────────────────────────────────────────
+
+/// Which notes of a groove line its velocity takes as variations.
+#[derive(Clone, Copy)]
+enum Marks {
+    /// The scale degrees kept within the leap.
+    KeptDegrees,
+    /// Every step that is not strong.
+    OffBeats,
+}
+
+/// What a groove line's player chooses: each beat's root, its strong
+/// steps (step, steps a beat), the chord tone a step plays off a root.
+struct GrooveVoice<R, S, C> {
+    root_of: R,
+    is_strong: S,
+    chord_tone: C,
+    marks: Marks,
+}
+
+/// A groove line: on each beat, off its root, the strong steps always and
+/// the others by chance (`density`); a step plays a chord tone, or
+/// sometimes (`variation`) a scale degree within `maxLeap`.
+fn groove_line(
+    g: &mut Generator<'_>,
+    track: &mut Track,
+    (scale, config, density): (&[f64], &Value, f64),
+    mut voice: GrooveVoice<impl Fn(i32) -> f64, impl Fn(i32, i32) -> bool, impl FnMut(&mut Generator<'_>, f64) -> f64>,
+) {
+    let loop_point = loop_point(track, config, 2.0);
+    let spb = track.steps_per_beat;
+    let note_density = num(config, "density").unwrap_or(GROOVE_DENSITY);
+    let variation = num(config, "variation").unwrap_or(GROOVE_VARIATION);
     let max_leap = num(config, "maxLeap").unwrap_or(GROOVE_MAX_LEAP);
     for beat in 0..track.beat_count {
-        let root_pitch = cycle(&roots, beat as usize).unwrap_or(0.0) + root;
+        let root_pitch = (voice.root_of)(beat);
         let mut last = root_pitch;
-        for step in 0..spb {
-            if beat * spb + step >= loop_point {
-                continue;
-            }
-            let strong = step == 0;
+        for step in (0..spb).filter(|step| beat * spb + step < loop_point) {
+            let strong = (voice.is_strong)(step, spb);
             if !step_plays(g, strong, note_density * density) {
                 continue;
             }
-            let mut is_variation = false;
-            let pitch = if strong || g.random() > variation {
-                let interval = if g.random() < weight { intervals.first() } else { intervals.get(1) };
-                // A list of one interval: the second is the root.
-                root_pitch + interval.copied().unwrap_or(0.0)
+            let (pitch, kept) = if strong || g.random() > variation {
+                ((voice.chord_tone)(g, root_pitch), false)
             } else {
-                let (pitch, kept) = scale_step(g, scale, root_pitch, last, max_leap);
-                is_variation = kept;
-                pitch
+                scale_step(g, scale, root_pitch, last, max_leap)
             };
             last = pitch;
+            let is_variation = match voice.marks {
+                Marks::KeptDegrees => kept,
+                Marks::OffBeats => !strong,
+            };
             let context = VelocitySpec { variation: is_variation, ..VelocitySpec::accent(strong, false) };
             let velocity = g.velocity(config.get("velocity"), context);
             add_note(track, beat, step, pitch, velocity);
@@ -145,39 +208,40 @@ fn bass_groove(g: &mut Generator<'_>, track: &mut Track, scale: &[f64], config: 
     }
 }
 
-/// A contour over the scale from each beat's
-/// root; off-beat notes may rest and fade across the beat.
-fn bass_arpeggio(g: &mut Generator<'_>, track: &mut Track, scale: &[f64], config: &Value, density: f64, root: f64) {
+/// A step a contour line reaches: where, the degree of the contour it
+/// plays, and whether that degree is a variation (not the contour's first).
+struct Walked {
+    beat: i32,
+    step: i32,
+    degree: f64,
+    is_variation: bool,
+}
+
+/// A contour line: each beat walks a contour over `scale` (`phraseLength`
+/// degrees, `contour`, from degree `start`; `fallback` without a scale),
+/// a note every `noteSpacing` steps give or take `spacingJitter`; a step
+/// `plays`, and is added by `add`.
+fn contour_line(
+    g: &mut Generator<'_>,
+    track: &mut Track,
+    (scale, config): (&[f64], &Value),
+    (start, fallback): (f64, &[f64]),
+    mut plays: impl FnMut(&mut Generator<'_>, i32) -> bool,
+    mut add: impl FnMut(&mut Generator<'_>, &mut Track, Walked),
+) {
     let loop_point = loop_point(track, config, 2.0);
     let spb = track.steps_per_beat;
-    let roots = nums(config, "rootPattern").unwrap_or_else(|| ROOT_PATTERN.to_vec());
     let length = num(config, "phraseLength").unwrap_or(scale.len() as f64).max(2.0) as usize;
     let contour = text(config, "contour").unwrap_or("updown");
-    let start = num(config, "startDegree").unwrap_or(0.0);
-    let sequence = Generator::contour(scale, length, contour, start, &[0.0]);
+    let sequence = Generator::contour(scale, length, contour, start, fallback);
     let average = num(config, "noteSpacing").unwrap_or(2.0).max(1.0) as i32;
     let jitter = num(config, "spacingJitter").unwrap_or(0.0).max(0.0) as i32;
-    let rest_chance = clamp(num(config, "restChance").unwrap_or(0.15), 0.0, 1.0);
-    let decay = clamp(num(config, "phraseDecay").unwrap_or(0.2), 0.0, 1.0);
     for beat in 0..track.beat_count {
-        let root_pitch = cycle(&roots, beat as usize).unwrap_or(0.0) + root;
         let (mut step, mut index) = (0, 0usize);
-        while step < spb {
-            if beat * spb + step >= loop_point {
-                break;
-            }
-            let downbeat = step == 0;
-            let rests = !downbeat && g.random() < rest_chance;
-            if !rests && g.random() < density {
+        while step < spb && beat * spb + step < loop_point {
+            if plays(g, step) {
                 let degree = cycle(&sequence, index).unwrap_or(0.0);
-                let fade = if downbeat { 1.0 } else { 1.0 - decay * (f64::from(step) / f64::from(spb)) };
-                let context = VelocitySpec {
-                    variation: index % sequence.len() != 0,
-                    scale: fade,
-                    ..VelocitySpec::accent(downbeat, false)
-                };
-                let velocity = g.velocity(config.get("velocity"), context);
-                add_note(track, beat, step, root_pitch + degree, velocity);
+                add(g, track, Walked { beat, step, degree, is_variation: index % sequence.len() != 0 });
             }
             index += 1;
             step += g.step_advance(average, jitter);
@@ -221,17 +285,15 @@ pub(crate) fn melody(
     density: f64,
     harmony: &Harmony,
     scales: &Scales,
-    rnd: &mut dyn FnMut() -> f64,
+    rng: &mut Rng,
 ) {
     let bass_root = bass_root(pattern);
     let Some(track) = pattern.tracks.get_mut(t) else { return };
-    let mut g = Generator::new("melody", scales, rnd);
-    let root = harmony.root;
+    let mut g = Generator::new("melody", scales, rng);
     if variant == Some("break") {
         let Some(config) = g.config("break") else { return };
         track.notes.clear();
-        let tones = g.scale_steps(harmony.scale.as_deref().or_else(|| text(config, "scaleName")));
-        let bias = root + num(config, "octaveShift").unwrap_or(1.0) * 12.0;
+        let (tones, bias) = melody_register(&g, config, harmony);
         let mut pitch =
             |g: &mut Generator<'_>, phrase: &Value, _: &[f64]| g.phrase_pitch(phrase, &tones, &[], bias, None);
         let accent = |p: &Value, _: i32| is_true(p, "accent");
@@ -253,8 +315,7 @@ pub(crate) fn melody(
     }
     let name = g.resolve_variant(variant);
     let Some(config) = g.config(&name).or_else(|| g.config("sparse")) else { return };
-    let tones = g.scale_steps(harmony.scale.as_deref().or_else(|| text(config, "scaleName")));
-    let bias = root + num(config, "octaveShift").unwrap_or(1.0) * 12.0;
+    let (tones, bias) = melody_register(&g, config, harmony);
     track.notes.clear();
     match text(config, "mode") {
         Some("groove") => melody_groove(&mut g, track, &tones, config, density, bias),
@@ -283,6 +344,13 @@ pub(crate) fn melody(
     apply_loop_point(track, config);
 }
 
+/// The tones a melody variant `config` plays in `harmony` (the variant's
+/// scale when it names none), and the pitch they start from (its octave).
+fn melody_register(g: &Generator<'_>, config: &Value, harmony: &Harmony) -> (Vec<f64>, f64) {
+    let tones = g.scale_steps(harmony.scale.as_deref().or_else(|| text(config, "scaleName")));
+    (tones, harmony.root + num(config, "octaveShift").unwrap_or(1.0) * 12.0)
+}
+
 /// Whether a step plays: a strong one always does, the others by chance
 /// (`chance`; a NaN one keeps nothing).
 fn step_plays(g: &mut Generator<'_>, strong: bool, chance: f64) -> bool {
@@ -300,33 +368,14 @@ fn scale_step(g: &mut Generator<'_>, scale: &[f64], root_pitch: f64, last: f64, 
 /// Strong steps on chord intervals, the
 /// others by chance, sometimes a scale degree within `maxLeap`.
 fn melody_groove(g: &mut Generator<'_>, track: &mut Track, scale: &[f64], config: &Value, density: f64, bias: f64) {
-    let loop_point = loop_point(track, config, 2.0);
-    let spb = track.steps_per_beat;
     let intervals = nums(config, "strongBeatIntervals").unwrap_or_else(|| vec![0.0, 4.0, 7.0]);
-    let note_density = num(config, "density").unwrap_or(GROOVE_DENSITY);
-    let variation = num(config, "variation").unwrap_or(GROOVE_VARIATION);
-    let max_leap = num(config, "maxLeap").unwrap_or(GROOVE_MAX_LEAP);
-    for beat in 0..track.beat_count {
-        let mut last = bias;
-        for step in 0..spb {
-            if beat * spb + step >= loop_point {
-                continue;
-            }
-            let strong = step == 0 || step == spb / 2;
-            if !step_plays(g, strong, note_density * density) {
-                continue;
-            }
-            let pitch = if strong || g.random() > variation {
-                bias + g.pick(&intervals).copied().unwrap_or(0.0)
-            } else {
-                scale_step(g, scale, bias, last, max_leap).0
-            };
-            last = pitch;
-            let context = VelocitySpec { variation: !strong, ..VelocitySpec::accent(strong, false) };
-            let velocity = g.velocity(config.get("velocity"), context);
-            add_note(track, beat, step, pitch, velocity);
-        }
-    }
+    let voice = GrooveVoice {
+        root_of: |_| bias,
+        is_strong: |step: i32, spb: i32| step == 0 || step == spb / 2,
+        chord_tone: |g: &mut Generator<'_>, root_pitch: f64| root_pitch + g.pick(&intervals).copied().unwrap_or(0.0),
+        marks: Marks::OffBeats,
+    };
+    groove_line(g, track, (scale, config, density), voice);
 }
 
 /// Make `note` an arpeggio of `count` notes at `rate` when there is an `arp`.
@@ -340,35 +389,16 @@ fn arpeggiate(note: &mut Note, arp: Option<&Value>, count: i32, rate: f64) {
 /// A contour over the scale, every
 /// `noteSpacing` steps, each note an arpeggio when the variant has one.
 fn melody_arpeggio(g: &mut Generator<'_>, track: &mut Track, scale: &[f64], config: &Value, density: f64, bias: f64) {
-    let loop_point = loop_point(track, config, 2.0);
-    let spb = track.steps_per_beat;
-    let length = num(config, "phraseLength").unwrap_or(scale.len() as f64).max(2.0) as usize;
-    let contour = text(config, "contour").unwrap_or("updown");
-    let sequence = Generator::contour(scale, length, contour, 0.0, &[0.0, 3.0, 5.0, 7.0]);
-    let average = num(config, "noteSpacing").unwrap_or(2.0).max(1.0) as i32;
-    let jitter = num(config, "spacingJitter").unwrap_or(0.0).max(0.0) as i32;
     let arp = config.get("arp").filter(|a| !a.is_null());
     let count = num(config, "retriggerCount").unwrap_or(1.0);
     let rate = num(config, "retriggerRate").unwrap_or(1.0);
-    for beat in 0..track.beat_count {
-        let (mut step, mut index) = (0, 0usize);
-        while step < spb {
-            if beat * spb + step >= loop_point {
-                break;
-            }
-            if g.random() < density {
-                let degree = cycle(&sequence, index).unwrap_or(0.0);
-                let context = VelocitySpec {
-                    variation: index % sequence.len() != 0,
-                    ..VelocitySpec::accent(step % 4 == 0, false)
-                };
-                let velocity = g.velocity(config.get("velocity"), context);
-                arpeggiate(add_note(track, beat, step, bias + degree, velocity), arp, count as i32, rate);
-            }
-            index += 1;
-            step += g.step_advance(average, jitter);
-        }
-    }
+    let plays = |g: &mut Generator<'_>, _| g.random() < density;
+    let add = |g: &mut Generator<'_>, track: &mut Track, note: Walked| {
+        let context = VelocitySpec { variation: note.is_variation, ..VelocitySpec::accent(note.step % 4 == 0, false) };
+        let velocity = g.velocity(config.get("velocity"), context);
+        arpeggiate(add_note(track, note.beat, note.step, bias + note.degree, velocity), arp, count as i32, rate);
+    };
+    contour_line(g, track, (scale, config), (0.0, &[0.0, 3.0, 5.0, 7.0]), plays, add);
 }
 
 #[cfg(test)]

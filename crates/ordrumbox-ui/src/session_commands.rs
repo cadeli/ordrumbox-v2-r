@@ -44,8 +44,8 @@ impl Session {
         };
         [
             generating(InstrumentFamily::is_drum),
-            generating(|k| k == InstrumentFamily::Bass),
-            generating(|k| k == InstrumentFamily::Piano),
+            generating(|k| k == MelodicKind::Bass.track_type()),
+            generating(|k| k == MelodicKind::Chords.track_type()),
         ]
     }
 
@@ -97,11 +97,7 @@ impl Session {
             synth: self.synth_open(),
             mixer: self.mixer_open(),
             can_save_project: self.saving.projects_dir.is_some(),
-            saved_projects: self
-                .saving
-                .projects_dir
-                .as_ref()
-                .is_some_and(|d| store::list_projects(d).is_ok_and(|s| !s.is_empty())),
+            saved_projects: self.saving.saved_projects,
             kit_sample: self.kit_list().is_some_and(|(s, n)| s < n),
             checking_updates: self.updates.checking(),
             newer_release: self.updates.newer_release().map(|r| r.version.clone()),
@@ -121,7 +117,26 @@ impl Session {
     }
 
     pub fn set_menu(&mut self, open: Option<menu::Open>) {
+        if self.chrome.menu.is_none() && open.is_some() {
+            self.look_for_projects();
+        }
         self.chrome.menu = open;
+    }
+
+    /// Whether the projects folder holds projects, kept for the menus; a
+    /// folder that cannot be read is said, and holds none.
+    pub(super) fn look_for_projects(&mut self) {
+        let Some(dir) = &self.saving.projects_dir else {
+            self.saving.saved_projects = false;
+            return;
+        };
+        self.saving.saved_projects = match store::list_projects(dir) {
+            Ok(projects) => !projects.is_empty(),
+            Err(e) => {
+                self.message = format!("projects folder not read: {}: {e}", dir.display());
+                false
+            }
+        };
     }
 
     /// A change of the window's mode (F11) asked for since the last call:

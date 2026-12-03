@@ -13,10 +13,7 @@ use super::session_overlay::Overlay;
 use super::session_types::OverlayKey;
 use super::session_user_data::NO_USER_FOLDER;
 use crate::audio_output::{DEVICE_KEY, OutputDevices, chosen_device};
-use crate::midi_settings::{
-    CLOCK_IN_KEY, CLOCK_OUT_KEY, MIDI_KEY, MIDI_OUT_KEY, MidiPort, chosen_clock_in, chosen_clock_out,
-    chosen_midi_input, chosen_midi_output,
-};
+use crate::midi_settings::{CLOCK_IN_KEY, CLOCK_OUT_KEY, MIDI_KEY, MIDI_OUT_KEY, MidiPort, MidiSettings};
 use crate::panel::Step;
 use crate::scale::Scale;
 use crate::{store, view};
@@ -150,12 +147,14 @@ impl Session {
         let offers = self.playback.offers();
         let mut unlisted = Vec::new();
         let chosen = (|| {
+            let (midi, issues) = MidiSettings::load()?;
+            unlisted.extend(issues);
             Ok::<_, String>((
                 self.audio_choice(&mut unlisted)?,
-                self.midi_choice(&mut unlisted)?,
-                self.midi_out_choice(&mut unlisted)?,
-                chosen_clock_in()?,
-                chosen_clock_out()?,
+                self.midi_choice(&midi.input, &mut unlisted),
+                self.midi_out_choice(&midi.output, &mut unlisted),
+                midi.clock_in,
+                midi.clock_out,
             ))
         })();
         let (audio, midi, midi_out, clock_in, clock_out) = match chosen {
@@ -203,20 +202,20 @@ impl Session {
     }
 
     /// `unlisted` gets why the ports could not be listed, if they could not.
-    fn midi_choice(&self, unlisted: &mut Vec<String>) -> Result<Choice, String> {
+    fn midi_choice(&self, chosen: &MidiPort, unlisted: &mut Vec<String>) -> Choice {
         let mut options = vec![
             (MidiPort::First.setting().to_owned(), "First available".to_owned()),
             (MidiPort::Off.setting().to_owned(), "None".to_owned()),
         ];
         options.extend(listed(self.playback.offers().midi_ports, unlisted));
-        Ok(Choice::new(options, chosen_midi_input()?.setting()))
+        Choice::new(options, chosen.setting())
     }
 
     /// `unlisted` gets why the ports could not be listed, if they could not.
-    fn midi_out_choice(&self, unlisted: &mut Vec<String>) -> Result<Choice, String> {
+    fn midi_out_choice(&self, chosen: &MidiPort, unlisted: &mut Vec<String>) -> Choice {
         let mut options = vec![(MidiPort::Off.setting().to_owned(), "None".to_owned())];
         options.extend(listed(self.playback.offers().midi_out_ports, unlisted));
-        Ok(Choice::new(options, chosen_midi_output()?.setting()))
+        Choice::new(options, chosen.setting())
     }
 
     /// A key while the modal is open; whether it was.

@@ -413,13 +413,15 @@ impl Session {
             (None, Some(path)) => PathBuf::from(path.trim()),
             _ => return Err("Give name or filePath".into()),
         };
-        let name = self.read_project_file(&path)?;
+        let opened = self.read_project_file(&path)?;
         let library = self.editor.library();
-        Ok(object([
-            ("name", Value::from(name)),
+        let mut fields = vec![
+            ("name", Value::from(opened.name)),
             ("patterns", count(library.patterns.len())),
             ("songs", count(library.songs.len())),
-        ]))
+        ];
+        fields.extend(opened.repaired.map(|repaired| ("repaired", Value::from(repaired))));
+        Ok(object(fields))
     }
 
     /// Argument `kit` (a kit name, any case), else the kit in use.

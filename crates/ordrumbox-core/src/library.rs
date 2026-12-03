@@ -9,6 +9,7 @@ use crate::json::{self, Object, ParseError, Value};
 use crate::pattern::Pattern;
 use crate::record::{Issue, refusal};
 use crate::song::{DEFAULT_BPM, DroppedClip, Song, bpm_from_json, songs_from_json};
+use crate::style::Macros;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Library {
@@ -109,7 +110,12 @@ impl Library {
         let mut read: Vec<(usize, Pattern)> = raw_patterns
             .iter()
             .enumerate()
-            .filter_map(|(i, raw)| Some((i, Pattern::from_json(raw, &format!("patterns[{i}]"), &mut report.issues)?)))
+            .filter_map(|(i, raw)| {
+                let at = format!("patterns[{i}]");
+                let pattern = Pattern::from_json(raw, &at, &mut report.issues)?;
+                report.issues.extend(Macros::problems(&pattern, &at));
+                Some((i, pattern))
+            })
             .collect();
         assign_pattern_ids(&mut read, &mut report.issues);
         let patterns: Vec<Pattern> = read.into_iter().map(|(_, p)| p).collect();
@@ -311,6 +317,16 @@ mod tests {
         assert_eq!(issue_paths(&report), ["info", "patterns"]);
         let (_, report) = Library::parse("{}").unwrap();
         assert!(report.issues.is_empty());
+    }
+
+    #[test]
+    fn a_macro_out_of_range_is_said() {
+        let text = r#"{"patterns":[{"name":"a","composeEnergy":150,"composeComplexity":20,"composeVariation":"x"}]}"#;
+        let (library, report) = Library::parse(text).unwrap();
+        assert_eq!(issue_paths(&report), ["patterns[0].composeEnergy", "patterns[0].composeVariation"]);
+        assert_eq!(report.issues[0].message, "not a number from 0 to 100 (150), 50 used");
+        let macros = crate::style::Macros::of(&library.patterns[0]);
+        assert_eq!((macros.energy, macros.complexity, macros.variation), (50.0, 20.0, 50.0));
     }
 
     #[test]

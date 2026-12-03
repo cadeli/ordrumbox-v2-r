@@ -37,18 +37,12 @@ impl OutputPanel {
 impl Session {
     /// The master bus and the returns' settings from `settings.json`, if it has some.
     pub(super) fn load_master(&mut self) {
-        let Some(path) = store::settings_path() else { return };
-        match store::load_setting(&path, master::SECTION.name) {
-            Ok(Some(value)) => {
-                let (master, issues) = master::SECTION.read_json(&value);
-                self.status.extend(issues.into_iter().map(|issue| format!("settings.json: {issue}")));
-                self.set_master(master, false);
-            }
-            Ok(None) => {}
-            Err(e) => return self.status.push(format!("settings.json not loaded: {e}")),
+        if let Some(value) = self.saving.setting(master::SECTION.name) {
+            let (master, issues) = master::SECTION.read_json(&value);
+            self.status.extend(issues.into_iter().map(|issue| format!("settings.json: {issue}")));
+            self.set_master(master, false);
         }
-        // A file that cannot be read has been reported above.
-        if let Ok(Some(value)) = store::load_setting(&path, returns::SECTION.name) {
+        if let Some(value) = self.saving.setting(returns::SECTION.name) {
             let (returns, issues) = returns::SECTION.read_json(&value);
             self.status.extend(issues.into_iter().map(|issue| format!("settings.json: {issue}")));
             self.set_returns(returns, false);

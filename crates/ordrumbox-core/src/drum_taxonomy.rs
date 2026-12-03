@@ -1,6 +1,7 @@
 //! The drum taxonomy: where a canonical drum
 //! name sits in the stereo field, and which coarse type a track name belongs to.
 
+use crate::instruments::catalog;
 use crate::names::{normalize_name, same_name};
 
 /// Coarse instrument type of a track.
@@ -77,7 +78,9 @@ pub fn choke_group_from_track_name(name: &str) -> Option<i32> {
 }
 
 /// Coarse type of a track: the canonical names first, then substring rules for
-/// names like `"808 KICK"` or `"SYNTH BASS"`.
+/// names like `"808 KICK"` or `"SYNTH BASS"`. A name none of them knows is a
+/// percussion, unless the instrument catalog says it plays notes (`STRINGS`,
+/// `BRASS`, `GUITAR`…): it then plays the chords' line, as a piano.
 pub fn instrument_family(name: &str) -> InstrumentFamily {
     let name = normalize_name(name);
     if let Some(&(_, _, kind)) = TRACK_KINDS.iter().find(|(kind, _, _)| *kind == name) {
@@ -102,6 +105,8 @@ pub fn instrument_family(name: &str) -> InstrumentFamily {
         InstrumentFamily::Organ
     } else if has(&["SYNTH"]) {
         InstrumentFamily::Bass
+    } else if catalog().by_name(&name).is_some_and(|instrument| instrument.melodic) {
+        InstrumentFamily::Piano
     } else {
         InstrumentFamily::Perc
     }
@@ -126,6 +131,9 @@ mod tests {
         assert_eq!(instrument_family("Synth Bass"), InstrumentFamily::Bass);
         assert_eq!(instrument_family("SYNTH LEAD"), InstrumentFamily::Bass);
         assert_eq!(instrument_family("RIDE"), InstrumentFamily::Perc);
+        for melodic in ["STRINGS", "BRASS", "GUITAR", "SAX", "Flute"] {
+            assert!(instrument_family(melodic).is_melodic(), "{melodic}: the catalog says it plays notes");
+        }
         assert!(instrument_family("PIANO").is_melodic());
         assert!(!instrument_family("CHH").is_melodic());
         assert!(instrument_family("COWBELL").is_drum());

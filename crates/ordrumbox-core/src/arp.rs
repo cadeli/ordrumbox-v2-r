@@ -30,7 +30,7 @@ pub fn sequence(arp: &Value, rng: &mut Rng) -> Option<Vec<f64>> {
         Value::String(text) => {
             let text = text.trim().to_lowercase();
             match text.as_str() {
-                "up" | "down" | "updown" | "random" => (MAJOR_SCALE.to_vec(), text, 1),
+                _ if is_direction(&text) => (MAJOR_SCALE.to_vec(), text, 1),
                 _ if !text.contains(|c: char| c.is_ascii_digit()) => return None,
                 _ => (text.split(',').filter_map(|part| Value::from(part).to_number()).collect(), "up".into(), 1),
             }
@@ -66,27 +66,53 @@ pub fn sequence(arp: &Value, rng: &mut Rng) -> Option<Vec<f64>> {
     Some(steps)
 }
 
-/// What an arpeggio [`sequence`] leaves out of `arp`, for the load report:
-/// `intervals` that are not a list, or intervals that are not numbers.
-/// `None` when it reads `arp` whole (or `arp` is no arpeggio at all).
+/// What an arpeggio [`sequence`] leaves out of `arp` or reads as another
+/// thing, for the load report: `intervals` that are not a list, intervals
+/// that are not numbers, a keyword or a `direction` it does not know, an
+/// `octaves` that is not a number. `None` when it reads `arp` whole (or
+/// `arp` is no arpeggio at all: null, or an empty text).
 #[must_use]
 pub fn problem(arp: &Value) -> Option<String> {
     let unreadable = |items: &mut dyn Iterator<Item = Value>| {
         let count = items.filter(|v| v.to_number().is_none_or(|n| !n.is_finite())).count();
         (count > 0).then(|| format!("{count} interval(s) not a number, left out"))
     };
+    let mut parts = Vec::new();
     match arp {
-        Value::Array(items) => unreadable(&mut items.iter().cloned()),
+        Value::Array(items) => parts.extend(unreadable(&mut items.iter().cloned())),
         Value::String(text) if text.contains(|c: char| c.is_ascii_digit()) => {
-            unreadable(&mut text.split(',').map(Value::from))
+            parts.extend(unreadable(&mut text.split(',').map(Value::from)));
         }
-        Value::Object(object) => match object.get("intervals") {
-            None => None,
-            Some(Value::Array(items)) => unreadable(&mut items.iter().cloned()),
-            Some(other) => Some(format!("intervals: not a list ({}), no arpeggio", other.to_json())),
-        },
-        _ => None,
+        Value::String(text) if !text.trim().is_empty() && !is_direction(&text.trim().to_lowercase()) => {
+            parts.push(format!("unknown arpeggio ({}), none played; one of {}", arp.to_json(), DIRECTIONS.join(", ")));
+        }
+        Value::Object(object) => {
+            match object.get("intervals") {
+                None => {}
+                Some(Value::Array(items)) => parts.extend(unreadable(&mut items.iter().cloned())),
+                Some(other) => parts.push(format!("intervals: not a list ({}), no arpeggio", other.to_json())),
+            }
+            if let Some(direction) = object.get("direction")
+                && !direction.to_text().is_some_and(|text| is_direction(&text.to_lowercase()))
+            {
+                parts.push(format!("direction: unknown ({}), up played", direction.to_json()));
+            }
+            if let Some(octaves) = object.get("octaves")
+                && octaves.to_number().is_none()
+            {
+                parts.push(format!("octaves: not a number ({}), 1 played", octaves.to_json()));
+            }
+        }
+        _ => {}
     }
+    (!parts.is_empty()).then(|| parts.join("; "))
+}
+
+/// The orders an arpeggio plays in: its keywords, and an object's `direction`.
+pub const DIRECTIONS: [&str; 4] = ["up", "down", "updown", "random"];
+
+fn is_direction(text: &str) -> bool {
+    DIRECTIONS.contains(&text)
 }
 
 /// An `octaves` value as a count, 1–[`MAX_OCTAVES`].
@@ -141,6 +167,16 @@ mod tests {
         assert_eq!(problem(r#"{"intervals":["4","7","x"]}"#).as_deref(), Some("1 interval(s) not a number, left out"));
         assert_eq!(problem(r#""0,x,7""#).as_deref(), Some("1 interval(s) not a number, left out"));
         assert_eq!(problem(r#"{"intervals":"0,4"}"#).as_deref(), Some(r#"intervals: not a list ("0,4"), no arpeggio"#));
+        assert_eq!(problem(r#""""#), None, "an empty text: no arpeggio");
+        assert_eq!(problem(r#"{"intervals":[0,4],"direction":"UpDown","octaves":"2"}"#), None);
+        assert_eq!(
+            problem(r#""upward""#).as_deref(),
+            Some(r#"unknown arpeggio ("upward"), none played; one of up, down, updown, random"#)
+        );
+        assert_eq!(
+            problem(r#"{"intervals":[0,4],"direction":"sideways","octaves":"two"}"#).as_deref(),
+            Some(r#"direction: unknown ("sideways"), up played; octaves: not a number ("two"), 1 played"#)
+        );
     }
 
     #[test]

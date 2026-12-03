@@ -345,7 +345,7 @@ fn the_fx_tab_shows_every_effect_and_moves_nothing_when_one_goes_on() {
     let on = Track {
         name: "KICK".into(),
         reverb_mix: 0.5,
-        reverb_type: "room".into(),
+        reverb_type: ordrumbox_core::ReverbType::Room,
         delay_mix: 0.5,
         delay_type: DelayType::Slap,
         saturation_mix: 0.5,

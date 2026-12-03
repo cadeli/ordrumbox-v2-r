@@ -5,13 +5,18 @@
 
 use ordrumbox_core::Rng;
 
+/// Whether weight `w` gives its item a chance: above 0, and finite.
+fn is_usable(w: f64) -> bool {
+    w > 0.0 && w.is_finite()
+}
+
 /// `count` indices of `weights` (fewer when fewer have a weight above 0), in
 /// increasing order.
 pub fn take(weights: &[f64], count: usize, rng: &mut Rng) -> Vec<usize> {
     let mut keyed: Vec<(f64, usize)> = weights
         .iter()
         .enumerate()
-        .filter(|(_, w)| **w > 0.0 && w.is_finite())
+        .filter(|(_, w)| is_usable(**w))
         .map(|(i, &w)| (rng.next_f64().max(f64::MIN_POSITIVE).powf(1.0 / w), i))
         .collect();
     keyed.sort_by(|a, b| b.0.total_cmp(&a.0));
@@ -23,13 +28,13 @@ pub fn take(weights: &[f64], count: usize, rng: &mut Rng) -> Vec<usize> {
 /// One index of `weights`, with chances in proportion to them; `None` when
 /// none has a weight.
 pub fn pick(weights: &[f64], rng: &mut Rng) -> Option<usize> {
-    let total: f64 = weights.iter().filter(|w| **w > 0.0).sum();
+    let total: f64 = weights.iter().filter(|w| is_usable(**w)).sum();
     if total <= 0.0 {
         return None;
     }
     let mut at = rng.next_f64() * total;
     let mut last = None;
-    for (i, &w) in weights.iter().enumerate().filter(|(_, w)| **w > 0.0) {
+    for (i, &w) in weights.iter().enumerate().filter(|(_, w)| is_usable(**w)) {
         if at < w {
             return Some(i);
         }
@@ -42,6 +47,16 @@ pub fn pick(weights: &[f64], rng: &mut Rng) -> Option<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn take_and_pick_leave_the_same_weights_out() {
+        let mut rng = Rng::new(2);
+        let weights = [f64::INFINITY, 0.0, 1.0, f64::NAN, -1.0];
+        for _ in 0..50 {
+            assert_eq!(pick(&weights, &mut rng), Some(2));
+            assert_eq!(take(&weights, 5, &mut rng), [2]);
+        }
+    }
 
     #[test]
     fn exactly_count_items_with_a_weight() {

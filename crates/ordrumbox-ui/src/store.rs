@@ -180,16 +180,23 @@ pub fn settings_path() -> Option<PathBuf> {
     Some(user_dir()?.join("settings.json"))
 }
 
-/// Setting `key` of the settings file, if it has one (an unreadable file is an error).
-pub fn load_setting(path: &Path, key: &str) -> Result<Option<json::Value>, String> {
+/// The settings of the settings file at `path`; none when it does not
+/// exist yet. A file that cannot be read, or is not a JSON object, is an error.
+pub fn load_settings(path: &Path) -> Result<json::Object, String> {
     match fs::read_to_string(path) {
-        Ok(text) => {
-            let value = json::parse(&text).map_err(|e| format!("{}: {e}", path.display()))?;
-            Ok(value.get(key).cloned())
-        }
-        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
+        Ok(text) => json::parse(&text)
+            .map_err(|e| format!("{}: {e}", path.display()))?
+            .as_object()
+            .cloned()
+            .ok_or_else(|| format!("{}: not a JSON object", path.display())),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(json::Object::new()),
         Err(e) => Err(format!("{}: {e}", path.display())),
     }
+}
+
+/// Setting `key` of the settings file, if it has one (an unreadable file is an error).
+pub fn load_setting(path: &Path, key: &str) -> Result<Option<json::Value>, String> {
+    Ok(load_settings(path)?.get(key).cloned())
 }
 
 /// Write setting `key`, keeping the file's other settings. A file that
@@ -392,6 +399,9 @@ mod tests {
         fs::write(&path, "{").unwrap();
         assert!(save_setting(&path, "updates", json::Value::Null).is_err());
         assert_eq!(fs::read_to_string(&path).unwrap(), "{");
+        assert!(load_settings(&path).is_err(), "a file that does not parse");
+        fs::write(&path, "[1]").unwrap();
+        assert!(load_settings(&path).is_err(), "a file that is not an object");
         fs::remove_dir_all(dir).unwrap();
     }
 

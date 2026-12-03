@@ -14,10 +14,10 @@ pub(super) fn beat_and_step(step: u32, steps_per_beat: i32) -> Option<(i32, i32)
 
 /// Pattern `p` at least `beats` long: the next multiple of 4 beats (at most
 /// 16). A track that looped over its whole length still does.
-pub(super) fn grow_pattern(editor: &mut Editor, p: usize, beats: i32) {
+pub(super) fn grow_pattern(editor: &mut Editor, p: usize, beats: i32) -> Result<(), String> {
     let pattern = &editor.library().patterns[p];
     if beats <= pattern.beat_count {
-        return;
+        return Ok(());
     }
     let whole: Vec<usize> = (0..pattern.tracks.len())
         .filter(|&t| {
@@ -26,11 +26,12 @@ pub(super) fn grow_pattern(editor: &mut Editor, p: usize, beats: i32) {
         })
         .collect();
     let beats = ((beats + 3) / 4 * 4).min(MAX_BEATS);
-    editor.set_pattern_beat_count(p, f64::from(beats));
+    editor.set_pattern_beat_count(p, beats)?;
     for t in whole {
         let length = beats * editor.library().patterns[p].tracks[t].steps_per_beat;
         editor.update_track(p, t, &[("loopLength", Value::from(length))], None, false);
     }
+    Ok(())
 }
 
 #[cfg(test)]

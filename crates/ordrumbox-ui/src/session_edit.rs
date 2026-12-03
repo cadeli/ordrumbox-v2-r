@@ -7,7 +7,6 @@ use super::session_selection::{Clipboard, NoteFocus};
 use super::session_types::Move;
 use super::{Session, Switch};
 use crate::view::{Cursor, Spot};
-use ordrumbox_core::steps::MAX_BEATS;
 use ordrumbox_core::track::DEFAULT_STEPS_PER_BEAT;
 use ordrumbox_core::{Note, Track};
 use ordrumbox_engine::kit::Kit;
@@ -442,12 +441,15 @@ impl Session {
 }
 
 impl Session {
-    /// The pattern `beats` long (1 to [`MAX_BEATS`]).
+    /// The pattern `beats` long (1 to [`ordrumbox_core::steps::MAX_BEATS`], else refused with a message).
     pub(super) fn set_length(&mut self, beats: i32) {
-        let beats = beats.clamp(1, MAX_BEATS);
-        if self.editor.set_pattern_beat_count(self.pattern_index, f64::from(beats)) {
-            self.edited();
-            self.clamp_cursor_to_grid();
+        match self.editor.set_pattern_beat_count(self.pattern_index, beats) {
+            Ok(true) => {
+                self.edited();
+                self.clamp_cursor_to_grid();
+            }
+            Ok(false) => {}
+            Err(e) => self.message = e,
         }
     }
 

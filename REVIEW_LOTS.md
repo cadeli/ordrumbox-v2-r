@@ -19,8 +19,8 @@ Doublons repérés dans la revue (un seul correctif) : **145 = 223** (répéter 
 | 5 | Transport et morceau : UI ↔ moteur | P2 haute | 8 | possible |
 | 6 | Une commande = une étape d'annulation | P2 haute | 6 | non |
 | 7 | Noms uniques et désignation par MCP ✅ | P2 haute | 11 | non |
-| 8 | Erreurs avalées au chargement | P2 haute | 25 | possible (Issue) |
-| 9 | Génération et composition | P3 moyenne | 18 | **oui** |
+| 8 | Erreurs avalées au chargement ✅ | P2 haute | 25 | possible (Issue) |
+| 9 | Génération et composition ✅ | P3 moyenne | 18 | **oui** |
 | 10 | Interaction UI | P3 moyenne | 11 | tables de test |
 | 11 | Éditeur de synthé et préréglages | P3 moyenne | 16 | possible |
 | 12 | Une source unique dans `core` ✅ | P4 dette | 33 | non (sauf écart) |
@@ -138,7 +138,7 @@ La règle d'un nom (normalisation, unicité) dans `Editor`/`core`, partagée par
 - **1** `slugify` peut finir par un tiret.
 - **21** `unique_id` impose le défaut `"pattern"` à tous ses appelants.
 
-### Lot 8 — Erreurs avalées au chargement
+### Lot 8 — Erreurs avalées au chargement ✅
 
 Règle « Errors » : une valeur illisible prend son défaut **et** l'`Issue` est montrée.
 
@@ -160,7 +160,7 @@ Règle « Errors » : une valeur illisible prend son défaut **et** l'`Issue` es
 
 ## P3 — Moyenne
 
-### Lot 9 — Génération et composition
+### Lot 9 — Génération et composition ✅
 
 Change les notes générées : snapshots de génération à réécrire et à noter.
 

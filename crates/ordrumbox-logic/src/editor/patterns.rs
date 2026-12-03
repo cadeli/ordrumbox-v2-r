@@ -127,31 +127,31 @@ impl Editor {
         true
     }
 
-    /// Length in beats, 1–64 (out of range: 4); every track follows and its
-    /// loop point stays inside.
-    pub fn set_pattern_beat_count(&mut self, p: usize, beats: f64) -> bool {
-        let requested = beats.round();
-        let applied = if requested.is_finite() && (1.0..=f64::from(MAX_BEATS)).contains(&requested) {
-            requested as i32
-        } else {
-            DEFAULT_BEAT_COUNT
-        };
-        self.edit(
-            p,
-            |_| format!("Set pattern length → {applied} beats"),
-            None,
-            |pattern| {
-                for track in &mut pattern.tracks {
-                    let max_steps = applied * track.steps_per_beat;
-                    if track.loop_steps.is_some_and(|l| l > max_steps) {
-                        track.loop_steps = Some(max_steps);
+    /// Length in beats, 1 to [`MAX_BEATS`] (else refused); every track
+    /// follows and its loop point stays inside. Whether it changed.
+    pub fn set_pattern_beat_count(&mut self, p: usize, beats: i32) -> Result<bool, String> {
+        if !(1..=MAX_BEATS).contains(&beats) {
+            return Err(format!("a pattern has 1 to {MAX_BEATS} beats, not {beats}"));
+        }
+        let applied = beats;
+        let changed = self
+            .edit(
+                p,
+                |_| format!("Set pattern length → {applied} beats"),
+                None,
+                |pattern| {
+                    for track in &mut pattern.tracks {
+                        let max_steps = applied * track.steps_per_beat;
+                        if track.loop_steps.is_some_and(|l| l > max_steps) {
+                            track.loop_steps = Some(max_steps);
+                        }
+                        track.beat_count = applied;
                     }
-                    track.beat_count = applied;
-                }
-                pattern.beat_count = applied;
-            },
-        )
-        .is_some()
+                    pattern.beat_count = applied;
+                },
+            )
+            .is_some();
+        Ok(changed)
     }
 
     /// Tags, as they are kept ([`ordrumbox_core::tags::normalize`]).

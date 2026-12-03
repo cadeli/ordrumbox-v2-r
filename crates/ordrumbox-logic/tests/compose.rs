@@ -177,12 +177,11 @@ fn rust_snapshot() -> Vec<String> {
     for style in &styles.list {
         for seed in [1u64, 2] {
             let mut rng = Rng::new(seed);
-            let mut rnd = || rng.next_f64();
             let mut pattern = Pattern { beat_count: 4, ..Pattern::default() };
             let options = Options { style: Some(style.name.clone()), ..Options::default() };
-            let mut g = AutoGenerator::new(&scales, &styles, &mut rnd);
+            let mut g = AutoGenerator::new(&scales, &styles, &mut rng);
             generate_pattern(&mut g, &mut pattern, &options);
-            let bpm = g.tempo.map_or_else(|| "-".to_owned(), |bpm| bpm.to_string());
+            let bpm = g.tempo().map_or_else(|| "-".to_owned(), |bpm| bpm.to_string());
             pattern.tracks.retain(|t| instrument_family(&t.name).is_drum());
             lines.push(format!("{} seed {seed} bpm {bpm} {}", style.name, pattern.to_json().to_json()));
         }

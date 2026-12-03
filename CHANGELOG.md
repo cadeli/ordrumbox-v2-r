@@ -57,6 +57,32 @@
 - An edit made right as playback starts is heard from the first measure.
 - Normalize kit brings the samples to −3 dB, the level of the other kits, not 0 dB.
 - A track of more than 8 steps per beat (from a file) is drawn on its own grid, as it plays.
+- Opening or importing a project (and MCP `openProject`) says what it had to repair: values that took their
+  default, song clips dropped.
+- A file's values that were taken as something else without a word are now reported at load: an unknown
+  arpeggio or arpeggio direction, an LFO setting or waveform it cannot read, a reverb or saturation type it
+  does not know (`"Hall"` in capitals), a generation macro or a chance outside 0–100, a groove past a measure,
+  a `scales.json` that is not an object, kit mapping entries without a key or a path.
+- A note repeat rate of 0 or less in a file is refused (its default kept) instead of stacking the repeats on
+  the note or playing them before it.
+- A `settings.json` that cannot be read is said once at start; the colour scheme, the zoom, the MIDI knobs and
+  the place you were in keep their defaults and the file is not written over. A MIDI port setting of the
+  wrong type is said instead of ignored.
+- A pattern with `"autoScale": ""` plays its generated lines in the section's scale, as its header shows.
+- A pattern length outside 1–64 beats is refused with a message.
+- The startup status says one line per asset file (synth presets, scales, styles), not one per wrong value.
+- Importing synth presets says the entries left out, and says so when nothing changed.
+- The file picker says the entries of a folder it could not list. An unreadable projects folder is said when
+  a menu opens, instead of greying out *Open project* without a word; the folder is no longer read at every frame.
+- A STRINGS, BRASS, GUITAR or SAX track (any instrument the catalog says plays notes) gets a chords line from the
+  generation, not a drum line.
+- *Randomize track* (and MCP `randomizeTrack`) leaves a locked track alone, as the other generation does.
+- The variation of a loop no longer stacks two or three added notes on one step, and with Scale Lock its pitches stay
+  within the track's Pitch Range (in the scale below the root too).
+- A step the tagged patterns always play is no longer kept forbidden by the style they teach; a laid-back groove no
+  longer teaches a swing.
+- *Add random note* keeps to the track's pitch range (0: the track's own pitch), in whole semitones.
+- A sample file named `BA.wav` or `LD.wav` is no longer taken for a bass or a lead: the extension is not a word.
 
 ## 0.1.3
 

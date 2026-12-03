@@ -5,6 +5,10 @@ use std::collections::HashMap;
 use crate::json::Value;
 use crate::record::{Issue, JsonField};
 
+/// Semitones in an octave: the keys a pattern's lines can be in, the
+/// degrees of a scale.
+pub const OCTAVE: i32 = 12;
+
 /// Degrees used when a track names no scale, or one that is not loaded.
 pub const MAJOR: [i32; 7] = [0, 2, 4, 5, 7, 9, 11];
 
@@ -50,11 +54,15 @@ pub struct ScaleList {
 
 impl ScaleList {
     /// Read `scales.json`: every scale named, with its degrees when its
-    /// `scaleSteps` is a list of whole numbers, else none (and an issue).
+    /// `scaleSteps` is a list of whole numbers, else none (and an issue). A
+    /// file that is not an object holds no scale, which is an issue too.
     pub fn from_json(value: &Value) -> (Self, Vec<Issue>) {
         let mut list = Self::default();
         let mut issues = Vec::new();
-        for (name, scale) in value.as_object().into_iter().flat_map(|o| o.iter()) {
+        let Some(scales) = value.as_object() else {
+            return (list, vec![Issue::new("", "not an object of scales, no scale loaded")]);
+        };
+        for (name, scale) in scales.iter() {
             list.names.push(name.to_owned());
             list.steps.push(scale_steps(scale, name, &mut issues));
         }
@@ -108,6 +116,9 @@ mod tests {
         assert_eq!(scales.steps_or_major(None), MAJOR);
         let at: Vec<&str> = issues.iter().map(|i| i.at.as_str()).collect();
         assert_eq!(at, ["bad.scaleSteps", "x"]);
+        let (scales, issues) = Scales::from_json(&json::parse("[1]").unwrap());
+        assert_eq!(scales, Scales::default());
+        assert_eq!(issues, [Issue::new("", "not an object of scales, no scale loaded")]);
     }
 
     #[test]

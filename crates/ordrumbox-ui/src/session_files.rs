@@ -288,8 +288,7 @@ impl Session {
         let styles = compose::learn(&self.generators.styles, &self.editor.library().patterns);
         let mut next_lines = |pattern: &mut Pattern, number: u64| {
             if generate::plays_auto(pattern) {
-                let mut rnd = || rng.next_f64();
-                generate::run_loop(&mut AutoGenerator::new(scales, &styles, &mut rnd), pattern, number);
+                generate::run_loop(&mut AutoGenerator::new(scales, &styles, &mut rng), pattern, number);
             }
         };
         render(&mut next_lines)

@@ -7,6 +7,7 @@
 //! (`crate::compose`), the bass and chord lines from the melodic generators.
 //! How a track in auto mode moves loop after loop is `auto_mode.rs`.
 
+use ordrumbox_core::Rng;
 use ordrumbox_core::drum_taxonomy::{InstrumentFamily, instrument_family};
 use ordrumbox_core::json::Value;
 use ordrumbox_core::names::same_name;
@@ -21,6 +22,10 @@ use crate::compose;
 pub const STYLE_KEY: &str = "autoGenre";
 /// The synth preset a generated bass track plays.
 pub const BASS_PRESET: &str = "BASS_SQUARE";
+/// Steps a beat of a generated melodic line: 16ths.
+const MELODIC_STEPS_PER_BEAT: i32 = 4;
+/// The volume of the BASS track a generated pattern gets when it has none.
+const ADDED_BASS_VOLUME: f64 = 0.5;
 const KEY_OFFSET: &str = "autoKeyOffset";
 const SCALE: &str = "autoScale";
 /// The seed a pattern's lines are drawn from (♫ draws a new one, the macros keep it).
@@ -45,13 +50,13 @@ pub struct Harmony {
 
 /// What generates: the scales, the styles and the random source.
 pub struct AutoGenerator<'a> {
-    pub scales: &'a Scales,
-    pub styles: &'a Styles,
-    pub rnd: &'a mut dyn FnMut() -> f64,
+    pub(super) scales: &'a Scales,
+    pub(super) styles: &'a Styles,
+    pub(super) rng: &'a mut Rng,
     structure: Structure,
     /// The tempo drawn in the style of the last pattern made, for the
     /// library to play at: a pattern has none of its own.
-    pub tempo: Option<f64>,
+    tempo: Option<f64>,
 }
 
 impl std::fmt::Debug for AutoGenerator<'_> {
@@ -65,8 +70,14 @@ impl std::fmt::Debug for AutoGenerator<'_> {
 }
 
 impl<'a> AutoGenerator<'a> {
-    pub fn new(scales: &'a Scales, styles: &'a Styles, rnd: &'a mut dyn FnMut() -> f64) -> Self {
-        Self { scales, styles, rnd, structure: Structure::default(), tempo: None }
+    pub fn new(scales: &'a Scales, styles: &'a Styles, rng: &'a mut Rng) -> Self {
+        Self { scales, styles, rng, structure: Structure::default(), tempo: None }
+    }
+
+    /// The tempo drawn in the style of the last pattern made, if one was.
+    #[must_use]
+    pub fn tempo(&self) -> Option<f64> {
+        self.tempo
     }
 
     /// The song structure the generator plays through.
@@ -75,7 +86,7 @@ impl<'a> AutoGenerator<'a> {
     }
 
     pub(super) fn random(&mut self) -> f64 {
-        (self.rnd)()
+        self.rng.next_f64()
     }
 
     /// Draw a tempo in the range of `style`, whole BPM, into [`Self::tempo`].
@@ -91,14 +102,12 @@ impl<'a> AutoGenerator<'a> {
 
     /// A style drawn among the loaded ones.
     fn random_style_name(&mut self) -> String {
-        let names = self.styles.names();
-        let i = (self.random() * names.len() as f64) as usize;
-        names.get(i.min(names.len().saturating_sub(1))).map_or_else(String::new, |n| (*n).to_owned())
+        self.styles.drawn_name(self.rng).map_or_else(String::new, str::to_owned)
     }
 
     /// A random source for `compose`: the track's seed, else one draw.
     pub(super) fn line_rng(&mut self, track: &Track, salt: u64) -> ordrumbox_core::Rng {
-        compose::line_rng(track, salt, self.rnd)
+        compose::line_rng(track, salt, self.rng)
     }
 }
 
@@ -127,9 +136,8 @@ pub(super) fn pattern_style(g: &mut AutoGenerator<'_>, pattern: &mut Pattern) ->
 /// The section harmony moved to the pattern's key, in its scale.
 pub(super) fn pattern_harmony(pattern: &Pattern, style: &Style, section: &str, loop_in_element: u64) -> Harmony {
     let (root, scale) = section_harmony(&style.progression, section, loop_in_element);
-    let offset = pattern_value(pattern, KEY_OFFSET).and_then(Value::to_number).unwrap_or(0.0);
-    let scale = pattern_value(pattern, SCALE).and_then(Value::to_text).unwrap_or(scale);
-    Harmony { root: ordrumbox_core::num::wrap(root + offset, 12.0), scale: Some(scale) }
+    let scale = pattern_scale(pattern).unwrap_or(scale);
+    Harmony { root: ordrumbox_core::num::wrap(root + pattern_key(pattern), 12.0), scale: Some(scale) }
 }
 
 /// A random density for a melodic line: bass near full, chords vary more.
@@ -177,7 +185,7 @@ pub(super) fn melodic_variant(g: &mut AutoGenerator<'_>, style: &Style, track: &
     let kind = instrument_family(&track.name);
     let variants = style.melodic_variants(&track.name);
     let variants = if variants.is_empty() {
-        let key = if kind == InstrumentFamily::Bass { "BASS" } else { "PIANO" };
+        let key = if kind == InstrumentFamily::Bass { InstrumentFamily::Bass } else { InstrumentFamily::Piano }.name();
         style.melodic_variants(key)
     } else {
         variants
@@ -186,8 +194,8 @@ pub(super) fn melodic_variant(g: &mut AutoGenerator<'_>, style: &Style, track: &
     if variants.is_empty() {
         return fallback.to_owned();
     }
-    let i = if draw { ((g.random() * variants.len() as f64) as usize).min(variants.len() - 1) } else { 0 };
-    variants[i].clone()
+    let chosen = if draw { g.rng.pick(variants) } else { variants.first() };
+    chosen.map_or_else(|| fallback.to_owned(), Clone::clone)
 }
 
 /// A melodic track generated: a new line with variant `variant`,
@@ -226,11 +234,11 @@ pub fn instrument_line(
     let scales = g.scales;
     match kind {
         InstrumentFamily::Piano | InstrumentFamily::Organ => {
-            melodic::melody(pattern, t, variant, density, harmony, scales, g.rnd)
+            melodic::melody(pattern, t, variant, density, harmony, scales, g.rng)
         }
         InstrumentFamily::Bass => {
             if let Some(track) = pattern.tracks.get_mut(t) {
-                melodic::bass(track, variant, density, harmony, scales, g.rnd);
+                melodic::bass(track, variant, density, harmony, scales, g.rng);
             }
         }
         _ => {
@@ -316,22 +324,9 @@ pub struct Options {
 /// has no part for) and for the melodic tracks the style names. A BASS
 /// track (empty) is added when there is none.
 pub fn generate_pattern(g: &mut AutoGenerator<'_>, pattern: &mut Pattern, options: &Options) {
-    let name = match options.style.clone().or_else(|| style_name_of(pattern)) {
-        Some(name) => name,
-        None => g.random_style_name(),
-    };
-    let style = g.style(&name);
+    let style = chosen_style(g, pattern, options);
     pattern.extra.insert(STYLE_KEY, Value::from(style.name.as_str()));
-    match options.key_offset {
-        Some(offset) => _ = pattern.extra.insert(KEY_OFFSET, Value::Number(offset)),
-        None if pattern_value(pattern, KEY_OFFSET).is_some() => {}
-        None => _ = pattern.extra.insert(KEY_OFFSET, Value::Number(random_key_offset(g.rnd))),
-    }
-    match &options.scale {
-        Some(scale) => _ = pattern.extra.insert(SCALE, Value::from(scale.as_str())),
-        None if pattern_value(pattern, SCALE).is_some() => {}
-        None => _ = pattern.extra.insert(SCALE, Value::from(random_scale(g.rnd).as_str())),
-    }
+    settle_key_and_scale(g, pattern, options);
     let first = g.structure.element(0);
     let harmony = pattern_harmony(pattern, &style, &first.name, first.loop_in_element);
 
@@ -339,14 +334,8 @@ pub fn generate_pattern(g: &mut AutoGenerator<'_>, pattern: &mut Pattern, option
         pattern.beat_count = style.beat_count;
         g.draw_tempo(&style);
         for name in &style.tracks {
-            if instrument_family(name).is_drum() {
-                let chance = style.part_for(name).map_or(0.0, |(_, p)| p.chance);
-                if chance < 1.0 && g.random() >= chance {
-                    continue;
-                }
-                pattern.tracks.push(Track::new(name, style.beat_count, style.steps_per_beat));
-            } else {
-                pattern.tracks.push(Track::new(name, style.beat_count, 4));
+            if !is_left_out(g, &style, name) {
+                pattern.tracks.push(style_track(&style, name));
             }
         }
         (0..pattern.tracks.len()).filter(|&t| instrument_family(&pattern.tracks[t].name).is_melodic()).collect()
@@ -368,13 +357,49 @@ pub fn generate_pattern(g: &mut AutoGenerator<'_>, pattern: &mut Pattern, option
     }
 
     if !pattern.tracks.iter().any(|t| instrument_family(&t.name) == InstrumentFamily::Bass) {
-        let mut bass = Track::new("BASS", pattern.beat_count, 4);
+        let mut bass = Track::new(InstrumentFamily::Bass.name(), pattern.beat_count, MELODIC_STEPS_PER_BEAT);
         bass.use_synth = false;
         bass.auto_assign = true;
         bass.synth_preset = Some(BASS_PRESET.into());
-        bass.volume = 0.5;
+        bass.volume = ADDED_BASS_VOLUME;
         pattern.tracks.push(bass);
     }
+}
+
+/// The style to make `pattern` in: the one `options` names, else the
+/// pattern's, else a drawn one.
+fn chosen_style(g: &mut AutoGenerator<'_>, pattern: &Pattern, options: &Options) -> Style {
+    let name = options.style.clone().or_else(|| style_name_of(pattern)).unwrap_or_else(|| g.random_style_name());
+    g.style(&name)
+}
+
+/// The key and the scale of `pattern`: those `options` give, else its own,
+/// else drawn (the key first).
+fn settle_key_and_scale(g: &mut AutoGenerator<'_>, pattern: &mut Pattern, options: &Options) {
+    if options.key_offset.is_some() || pattern_value(pattern, KEY_OFFSET).is_none() {
+        let offset = options.key_offset.unwrap_or_else(|| random_key_offset(g.rng));
+        pattern.extra.insert(KEY_OFFSET, Value::Number(offset));
+    }
+    if options.scale.is_some() || pattern_value(pattern, SCALE).is_none() {
+        let scale = options.scale.clone().unwrap_or_else(|| random_scale(g.rng));
+        pattern.extra.insert(SCALE, Value::from(scale.as_str()));
+    }
+}
+
+/// Whether track `name` of `style` is left out of a pattern made in it: a
+/// drum part sometimes is, by its chance (a melodic track never).
+fn is_left_out(g: &mut AutoGenerator<'_>, style: &Style, name: &str) -> bool {
+    if !instrument_family(name).is_drum() {
+        return false;
+    }
+    let chance = style.part_for(name).map_or(0.0, |(_, p)| p.chance);
+    chance < 1.0 && g.random() >= chance
+}
+
+/// A new track `name` of `style`: on its grid for a drum, on 16ths for a melodic line.
+fn style_track(style: &Style, name: &str) -> Track {
+    let steps_per_beat = if instrument_family(name).is_drum() { style.steps_per_beat } else { MELODIC_STEPS_PER_BEAT };
+    Track::new(name, style.beat_count, steps_per_beat)
 }
 
 /// ♫: the pattern made again in a style (given, the pattern's, or drawn) —
@@ -382,18 +407,12 @@ pub fn generate_pattern(g: &mut AutoGenerator<'_>, pattern: &mut Pattern, option
 /// sound and settings and gets a new line, the others go; a locked track
 /// stays as it is, its line included.
 pub fn restyle_pattern(g: &mut AutoGenerator<'_>, pattern: &mut Pattern, options: &Options) {
-    let name = match options.style.clone().or_else(|| style_name_of(pattern)) {
-        Some(name) => name,
-        None => g.random_style_name(),
-    };
-    let style = g.style(&name);
+    let style = chosen_style(g, pattern, options);
     let mut old = std::mem::take(&mut pattern.tracks);
     pattern.beat_count = style.beat_count;
     g.draw_tempo(&style);
     for name in &style.tracks {
-        let drum = instrument_family(name).is_drum();
-        let chance = if drum { style.part_for(name).map_or(0.0, |(_, p)| p.chance) } else { 1.0 };
-        if chance < 1.0 && g.random() >= chance {
+        if is_left_out(g, &style, name) {
             continue;
         }
         let track = match old.iter().position(|t| same_name(&t.name, name)) {
@@ -405,20 +424,13 @@ pub fn restyle_pattern(g: &mut AutoGenerator<'_>, pattern: &mut Pattern, options
                 }
                 track
             }
-            None => Track::new(name, style.beat_count, if drum { style.steps_per_beat } else { 4 }),
+            None => style_track(&style, name),
         };
         pattern.tracks.push(track);
     }
     pattern.tracks.extend(old.into_iter().filter(|t| t.compose_lock));
     // The key and scale drawn here: the seed then draws the lines only.
-    if pattern_value(pattern, KEY_OFFSET).is_none() || options.key_offset.is_some() {
-        let offset = options.key_offset.unwrap_or_else(|| random_key_offset(g.rnd));
-        pattern.extra.insert(KEY_OFFSET, Value::Number(offset));
-    }
-    if pattern_value(pattern, SCALE).is_none() || options.scale.is_some() {
-        let scale = options.scale.clone().unwrap_or_else(|| random_scale(g.rnd));
-        pattern.extra.insert(SCALE, Value::from(scale.as_str()));
-    }
+    settle_key_and_scale(g, pattern, options);
     let seed = (g.random() * SEED_RANGE).floor();
     pattern.extra.insert(PATTERN_SEED, Value::Number(seed));
     let options = Options { style: Some(style.name.clone()), ..options.clone() };
@@ -482,6 +494,22 @@ fn seed_of(pattern: &Pattern) -> Option<u64> {
 fn seeded_lines(g: &mut AutoGenerator<'_>, pattern: &mut Pattern, options: &Options) {
     let seed = seed_of(pattern).unwrap_or(0);
     let mut rng = ordrumbox_core::Rng::new(seed);
-    let mut rnd = || rng.next_f64();
-    generate_pattern(&mut AutoGenerator::new(g.scales, g.styles, &mut rnd), pattern, options);
+    generate_pattern(&mut AutoGenerator::new(g.scales, g.styles, &mut rng), pattern, options);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_empty_scale_is_the_section_s_as_the_header_shows() {
+        let style = Style::neutral("test");
+        let mut pattern = Pattern::default();
+        pattern.extra.insert(SCALE, Value::from(""));
+        let (_, section_scale) = section_harmony(&style.progression, "verse", 0);
+        assert_eq!(pattern_scale(&pattern), None);
+        assert_eq!(pattern_harmony(&pattern, &style, "verse", 0).scale, Some(section_scale));
+        pattern.extra.insert(SCALE, Value::from("dorian"));
+        assert_eq!(pattern_harmony(&pattern, &style, "verse", 0).scale.as_deref(), Some("dorian"));
+    }
 }

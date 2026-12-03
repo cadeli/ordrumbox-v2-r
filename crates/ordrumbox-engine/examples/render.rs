@@ -31,8 +31,14 @@ fn main() {
     };
     let assets = Path::new(assets);
     let data = assets.join("data");
-    let (library, _) = Library::from_json(&read_json(&data.join("library.json")));
-    let (kits, _) = kits_from_json(&read_json(&data.join("kits.json"))).expect("kits.json");
+    let (library, report) = Library::from_json(&read_json(&data.join("library.json")));
+    if let Some(line) = report.summary("library.json") {
+        eprintln!("{line}");
+    }
+    let (kits, kit_issues) = kits_from_json(&read_json(&data.join("kits.json"))).expect("kits.json");
+    for issue in &kit_issues {
+        eprintln!("kits.json: {}: {}", issue.at, issue.message);
+    }
     let (bank, errors) = SampleBank::load(&kits, |url| std::fs::read(assets.join("kits").join(url)));
     if !errors.is_empty() {
         eprintln!("{} sample(s) not loaded, first: {}", errors.len(), errors[0]);

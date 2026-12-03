@@ -22,7 +22,9 @@ pub struct Pattern {
     /// until the library assigns one (see `Library`).
     pub id: String,
     pub name: Option<String>,
-    /// Beats in the pattern (a measure is 4); 1–64.
+    /// Beats in the pattern (a measure is 4): 1 to [`crate::steps::MAX_BEATS`]
+    /// as the editor sets them; a file may hold up to [`MAX_LOADED_BEATS`],
+    /// loaded and played as it is.
     pub beat_count: i32,
     pub description: String,
     pub tags: Vec<String>,

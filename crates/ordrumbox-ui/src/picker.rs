@@ -160,16 +160,14 @@ pub struct Picker {
     pub dir: Option<PathBuf>,
     pub entries: Vec<Entry>,
     pub selected: usize,
-    /// Why the folder could not be listed.
+    /// Why the folder could not be listed, or what of it could not be read.
     pub error: Option<String>,
 }
 
-/// The user's home folder, else the working folder.
-pub fn home() -> PathBuf {
+/// The user's home folder, else the working folder (which may be gone).
+fn home() -> std::io::Result<PathBuf> {
     let var = |name: &str| std::env::var_os(name).filter(|v| !v.is_empty()).map(PathBuf::from);
-    var(if cfg!(windows) { "USERPROFILE" } else { "HOME" })
-        .or_else(|| std::env::current_dir().ok())
-        .unwrap_or_else(|| PathBuf::from("."))
+    var(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map_or_else(std::env::current_dir, Ok)
 }
 
 fn drives() -> Vec<Entry> {
@@ -180,11 +178,19 @@ fn drives() -> Vec<Entry> {
 }
 
 impl Picker {
-    /// A picker for `purpose`, in `start` (else the home folder).
+    /// A picker for `purpose`, in `start` (else the home folder; else the
+    /// drives, with why).
     pub fn new(purpose: Purpose, start: Option<&Path>) -> Self {
-        let dir = start.filter(|d| d.is_dir()).map_or_else(home, Path::to_path_buf);
-        let mut picker = Self { purpose, dir: Some(dir), entries: Vec::new(), selected: 0, error: None };
+        let dir = match start.filter(|d| d.is_dir()) {
+            Some(start) => Ok(start.to_path_buf()),
+            None => home(),
+        };
+        let mut picker =
+            Self { purpose, dir: dir.as_ref().ok().cloned(), entries: Vec::new(), selected: 0, error: None };
         picker.list();
+        if let Err(e) = dir {
+            picker.error = Some(format!("no home or working folder: {e}"));
+        }
         picker
     }
 
@@ -206,7 +212,15 @@ impl Picker {
         let (mut folders, mut files) = (Vec::new(), Vec::new());
         match fs::read_dir(dir) {
             Ok(read) => {
-                for entry in read.flatten() {
+                let mut unreadable = Vec::new();
+                for entry in read {
+                    let entry = match entry {
+                        Ok(entry) => entry,
+                        Err(e) => {
+                            unreadable.push(e);
+                            continue;
+                        }
+                    };
                     let name = entry.file_name().to_string_lossy().into_owned();
                     if name.starts_with('.') {
                         continue;
@@ -217,6 +231,9 @@ impl Picker {
                     } else if self.accepts(&path) {
                         files.push(name);
                     }
+                }
+                if let Some(first) = unreadable.first() {
+                    self.error = Some(format!("{} item(s) not listed, first: {first}", unreadable.len()));
                 }
             }
             Err(e) => self.error = Some(format!("{}: {e}", dir.display())),

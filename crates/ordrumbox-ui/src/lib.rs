@@ -75,7 +75,7 @@ pub use file_request::{FileKind, FileRequest};
 pub use font::load as load_font;
 pub use mcp_link::run_bridge as run_mcp_bridge;
 pub use menu::Command;
-pub use midi_settings::{MidiPort, chosen_clock_in, chosen_clock_out, chosen_midi_input, chosen_midi_output};
+pub use midi_settings::{MidiPort, MidiSettings};
 pub use panel::Id as PanelId;
 pub use scale::Scale;
 pub use scroll::MIN_WINDOW;

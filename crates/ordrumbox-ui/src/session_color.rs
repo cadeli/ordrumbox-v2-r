@@ -4,7 +4,6 @@
 
 use super::Session;
 use crate::store;
-use std::path::PathBuf;
 
 use crate::theme;
 use ordrumbox_core::json;
@@ -13,12 +12,9 @@ use ordrumbox_core::json;
 const KEY: &str = "colorScheme";
 
 impl Session {
-    /// The colour scheme of the settings file at `path`, if it names one;
-    /// the scheme is saved there when changed.
-    pub(super) fn load_color_scheme(&mut self, path: Option<PathBuf>) {
-        let Some(path) = path else { return };
-        // `load_master` has reported a file that cannot be read.
-        if let Ok(Some(value)) = store::load_setting(&path, KEY) {
+    /// The colour scheme of the settings file, if it names one.
+    pub(super) fn load_color_scheme(&mut self) {
+        if let Some(value) = self.saving.setting(KEY) {
             let number = value.as_f64().filter(|n| n.fract() == 0.0 && *n >= 1.0).map(|n| n as usize);
             if !number.is_some_and(theme::set_scheme) {
                 self.status.push(format!(
@@ -30,7 +26,6 @@ impl Session {
             }
         }
         self.chrome.color_scheme = theme::scheme_number();
-        self.saving.settings_file = Some(path);
     }
 
     /// C: use the next colour scheme, round again, and save it.
@@ -61,7 +56,8 @@ mod tests {
         let path = dir.join("settings.json");
         std::fs::write(&path, r#"{"colorScheme":2,"master":{"volume":0.5}}"#).unwrap();
         let mut s = Session::new(Library::default(), KitSet::empty(), Vec::new());
-        s.load_color_scheme(Some(path.clone()));
+        s.open_settings(Some(path.clone()));
+        s.load_color_scheme();
         assert_eq!(theme::scheme_number(), 2);
         s.run(Command::NextColorScheme);
         assert_eq!(s.message, "colour scheme 3: Deep sea");
@@ -87,9 +83,30 @@ mod tests {
         let path = dir.join("settings.json");
         std::fs::write(&path, r#"{"colorScheme":9}"#).unwrap();
         let mut s = Session::new(Library::default(), KitSet::empty(), Vec::new());
-        s.load_color_scheme(Some(path));
+        s.open_settings(Some(path));
+        s.load_color_scheme();
         assert_eq!(theme::scheme_number(), 1);
         assert_eq!(s.status, ["settings.json: colorScheme: 9 is not a colour scheme (1 to 7), Indigo used"]);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_settings_file_that_cannot_be_read_is_reported_once_and_left_alone() {
+        let dir = scratch_dir("settings-unreadable");
+        let path = dir.join("settings.json");
+        std::fs::write(&path, "{").unwrap();
+        let mut s = Session::new(Library::default(), KitSet::empty(), Vec::new());
+        s.open_settings(Some(path.clone()));
+        s.load_master();
+        s.load_update_settings();
+        s.load_color_scheme();
+        s.load_controls();
+        s.load_zoom();
+        s.load_resume();
+        s.note_upgrade();
+        assert_eq!(s.status.len(), 1, "{:?}", s.status);
+        assert!(s.status[0].starts_with("settings.json not loaded"), "{:?}", s.status);
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "{", "not written over");
         std::fs::remove_dir_all(dir).unwrap();
     }
 }

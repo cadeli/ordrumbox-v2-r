@@ -33,10 +33,8 @@ fn plain_file_name(path: &str) -> Option<&str> {
 fn unread_values(issues: &[Issue]) -> String {
     match issues {
         [] => String::new(),
-        [only] => format!(" (default used for {}: {})", only.at, only.message),
-        [first, rest @ ..] => {
-            format!(" (defaults used for {} values, first {}: {})", rest.len() + 1, first.at, first.message)
-        }
+        [only] => format!(" ({only})"),
+        [first, ..] => format!(" ({} problems, first: {first})", issues.len()),
     }
 }
 

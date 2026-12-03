@@ -95,6 +95,15 @@ fn number_in(key: &str, text: &str, range: std::ops::RangeInclusive<f64>) -> Res
     Ok(value)
 }
 
+/// A whole number within `range`, else why not.
+fn whole_in(key: &str, text: &str, range: std::ops::RangeInclusive<f64>) -> Result<f64, String> {
+    let value = number_in(key, text, range)?;
+    if value.fract() != 0.0 {
+        return Err(format!("{key}: {text} is not a whole number"));
+    }
+    Ok(value)
+}
+
 /// Pitch ratio of a note name such as `C3` or `F#2`.
 fn note_ratio(text: &str) -> Result<f64, String> {
     let midi = parse_key_name(text).map_err(|e| format!("--note: {e}"))?;
@@ -135,9 +144,11 @@ fn parse_options(arguments: &[String]) -> Result<Options, String> {
                 settings.bpm = number_in(argument, value, 1.0..=999.0)?;
                 options.bpm_given = true;
             }
-            "--steps-per-beat" => settings.steps_per_beat = number_in(argument, value, 1.0..=64.0)? as i32,
+            // Whole and within 1–64: the cast is exact.
+            "--steps-per-beat" => settings.steps_per_beat = whole_in(argument, value, 1.0..=64.0)? as i32,
             "--gate" => settings.gate_seconds = Some(number_in(argument, value, 0.0..=60.0)?),
-            "--rate" => settings.sample_rate = number_in(argument, value, 8000.0..=192_000.0)? as u32,
+            // Whole and within 8000–192000: the cast is exact.
+            "--rate" => settings.sample_rate = whole_in(argument, value, 8000.0..=192_000.0)? as u32,
             "--peak" if value == "keep" => options.fix.peak_db = None,
             "--peak" => options.fix.peak_db = Some(number_in(argument, value, -60.0..=0.0)?),
             "--fade-out" => options.fix.fade_out_ms = number_in(argument, value, 1.0..=10_000.0)?,

@@ -11,6 +11,7 @@ use super::auto::{
 use super::structure::{SectionElement, section_harmony};
 use super::table;
 use crate::compose;
+use ordrumbox_core::Rng;
 use ordrumbox_core::drum_taxonomy::{InstrumentFamily, instrument_family};
 use ordrumbox_core::json::Value;
 use ordrumbox_core::{Macros, Note, Pattern, Style, Track};
@@ -105,10 +106,21 @@ pub enum MelodicKind {
 }
 
 impl MelodicKind {
-    fn track_type(self) -> InstrumentFamily {
+    /// The family of the tracks it drives.
+    #[must_use]
+    pub fn track_type(self) -> InstrumentFamily {
         match self {
             Self::Bass => InstrumentFamily::Bass,
             Self::Chords => InstrumentFamily::Piano,
+        }
+    }
+
+    /// Its name in messages and undo steps.
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Bass => "bass",
+            Self::Chords => "chords",
         }
     }
 
@@ -161,7 +173,7 @@ pub fn toggle_melodic(g: &mut AutoGenerator<'_>, pattern: &mut Pattern, kind: Me
 
 /// `RandomGenerator.generateRandom`: 15–35 % of the steps, at random
 /// pitches (±6) and velocities (0.5–1), the track looping over its length.
-pub fn random_track(track: &mut Track, rnd: &mut dyn FnMut() -> f64) {
+pub fn random_track(track: &mut Track, rng: &mut Rng) {
     let config = table("random");
     // Without the table's value, the one this function's doc gives.
     let get = |key: &str| {
@@ -179,18 +191,19 @@ pub fn random_track(track: &mut Track, rnd: &mut dyn FnMut() -> f64) {
     let spb = track.steps_per_beat;
     track.loop_steps = Some(track.beat_count * spb);
     let total = track.beat_count * spb;
-    let count = ((f64::from(total) * (get("densityMin") + rnd() * get("densitySpread"))).floor() as i32).max(1);
+    let count =
+        ((f64::from(total) * (get("densityMin") + rng.next_f64() * get("densitySpread"))).floor() as i32).max(1);
     let mut used: Vec<i32> = Vec::new();
     for _ in 0..count.min(total) {
         let step = loop {
-            let step = (rnd() * f64::from(total)).floor() as i32;
+            let step = (rng.next_f64() * f64::from(total)).floor() as i32;
             if !used.contains(&step) {
                 break step;
             }
         };
         used.push(step);
-        let pitch = (rnd() * get("pitchRange")).floor() + get("pitchMin");
-        let velocity = get("velocityMin") + rnd() * get("velocitySpread");
+        let pitch = (rng.next_f64() * get("pitchRange")).floor() + get("pitchMin");
+        let velocity = get("velocityMin") + rng.next_f64() * get("velocitySpread");
         track.notes.push(Note { beat: step / spb, step: step % spb, pitch, velocity, ..Note::default() });
     }
 }

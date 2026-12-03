@@ -255,7 +255,7 @@ fn send_and_effect_knobs_write_show_and_take_back_their_lanes() {
 }
 
 #[test]
-fn transpose_probability_and_swing_controls_write_and_show_their_lanes() {
+fn transpose_probability_and_groove_controls_write_and_show_their_lanes() {
     let (mut s, mut audio) = session(LIBRARY);
     s.show_mode(PlayMode::Song);
     s.run(Command::RecordAutomation);
@@ -268,7 +268,7 @@ fn transpose_probability_and_swing_controls_write_and_show_their_lanes() {
     let value = lane_points(&s, transpose)[0].1.expect("a value");
     assert_eq!(transpose.to_control(value), 7.0, "kept to a thousandth, played as +7");
     assert!(s.track_view(0).unwrap().lfo.contains(&("transpose", 7.0)), "the knob shows its lane");
-    // The generation tab's probability and the loop tab's swing.
+    // The generation tab's probability and the loop tab's groove amount.
     s.set_value(Id::Generation("probability"), 0.25);
     s.set_value(Id::Loop("grooveAmount"), 0.5);
     assert_eq!(lane_points(&s, AutomationTarget::Probability)[0].1, Some(0.25));

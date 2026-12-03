@@ -1,4 +1,4 @@
-//! The filter and delay types of a track's strip, and the names the files
+//! The filter, delay, reverb and saturation types of a track's strip, and the names the files
 //! write them as.
 
 use crate::json::Value;
@@ -93,6 +93,30 @@ named_types! {
     default Tape;
 }
 
+named_types! {
+    /// A track's reverb: `None` skips it, the others are rooms of their own
+    /// (`ordrumbox_engine::strip_settings`).
+    pub enum ReverbType {
+        None => "none",
+        Room => "room",
+        Hall => "hall",
+        Plate => "plate",
+        Spring => "spring",
+        Gated => "gated",
+    }
+    default None;
+}
+
+named_types! {
+    /// The curve of a track's saturation.
+    pub enum SaturationType {
+        Soft => "soft",
+        Hard => "hard",
+        Tape => "tape",
+    }
+    default Soft;
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -105,11 +129,18 @@ mod tests {
         for &t in DelayType::ALL {
             assert_eq!(DelayType::from_json(&t.to_json()), Some(t));
         }
+        for &t in ReverbType::ALL {
+            assert_eq!(ReverbType::from_json(&t.to_json()), Some(t));
+        }
+        for &t in SaturationType::ALL {
+            assert_eq!(SaturationType::from_json(&t.to_json()), Some(t));
+        }
     }
 
     #[test]
     fn an_unknown_name_is_refused_with_the_names_known() {
         assert_eq!(FilterType::from_json(&Value::from("Lowpass")), None);
+        assert_eq!(ReverbType::from_json(&Value::from("Hall")), None, "a reverb named in capitals is said");
         assert_eq!(DelayType::from_json(&Value::from(1)), None);
         let message = DelayType::refusal(&Value::from("echo"));
         assert_eq!(message, r#"unknown name ("echo"), default kept; one of none, slap, tape, pingpong"#);

@@ -4,7 +4,7 @@
 //! of tracks in auto mode.
 //!
 //! The melodic variant tables (`data/generators.json`) are read key by key with their
-//! defaults. Every random draw goes through the `rnd` source the caller gives:
+//! defaults. Every random draw goes through the `rng` source the caller gives:
 //! with the same stream, the same notes (`tests/generators.rs`).
 
 mod auto;
@@ -12,6 +12,7 @@ mod auto_mode;
 mod melodic;
 mod structure;
 
+use ordrumbox_core::Rng;
 use std::sync::OnceLock;
 
 use ordrumbox_core::json::{self, Object, Value};
@@ -34,7 +35,7 @@ pub fn variant_names(kind: &str) -> Vec<&'static str> {
 }
 
 /// A random source, uniform in `[0, 1)`.
-pub type Random<'a> = &'a mut dyn FnMut() -> f64;
+pub type Random<'a> = &'a mut Rng;
 
 /// The tables of `data/generators.json` (parsed once).
 #[expect(clippy::expect_used, reason = "a file built in, read by the tests")]
@@ -73,15 +74,6 @@ pub(crate) fn nums(value: &Value, key: &str) -> Option<Vec<f64>> {
 /// Item `i` of `items` taken cyclically, `None` for an empty list.
 pub(crate) fn cycle<T: Copy>(items: &[T], i: usize) -> Option<T> {
     if items.is_empty() { None } else { Some(items[i % items.len()]) }
-}
-
-/// One item of `items` drawn with one call to `rnd`, none for an empty list.
-pub(crate) fn pick<'a, T>(rnd: &mut dyn FnMut() -> f64, items: &'a [T]) -> Option<&'a T> {
-    if items.is_empty() {
-        return None;
-    }
-    let i = (rnd() * items.len() as f64).floor() as usize;
-    items.get(i.min(items.len() - 1))
 }
 
 /// `NoteCommands.addNote` then the generator's velocity: a default note at
@@ -177,22 +169,22 @@ impl VelocitySpec {
 pub(crate) struct Generator<'a> {
     pub configs: &'static Object,
     pub scales: &'a Scales,
-    pub rnd: &'a mut dyn FnMut() -> f64,
+    pub rng: &'a mut Rng,
     /// Tones above it are taken an octave down.
     pub tone_threshold: i32,
 }
 
 impl<'a> Generator<'a> {
-    pub fn new(table_name: &str, scales: &'a Scales, rnd: &'a mut dyn FnMut() -> f64) -> Self {
-        Self { configs: table(table_name), scales, rnd, tone_threshold: 6 }
+    pub fn new(table_name: &str, scales: &'a Scales, rng: &'a mut Rng) -> Self {
+        Self { configs: table(table_name), scales, rng, tone_threshold: 6 }
     }
 
     pub fn random(&mut self) -> f64 {
-        (self.rnd)()
+        self.rng.next_f64()
     }
 
     pub fn pick<'t, T>(&mut self, items: &'t [T]) -> Option<&'t T> {
-        pick(&mut *self.rnd, items)
+        self.rng.pick(items)
     }
 
     /// The config of variant `name`.
@@ -368,7 +360,7 @@ impl<'a> Generator<'a> {
             sequence.push(scale[index as usize]);
             match contour {
                 "up" => index = (index + 1) % n,
-                "down" => index = (index - 1 + n) % n,
+                "down" => index = (index - 1).rem_euclid(n),
                 _ if n == 1 => {}
                 _ => {
                     let next = index + direction;

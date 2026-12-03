@@ -5,9 +5,10 @@ use std::collections::HashMap;
 
 use crate::chance::Chance;
 use crate::drum_taxonomy::{mono_from_track_name, pan_from_track_name};
-use crate::effect_types::{DelayType, FilterType};
+use crate::effect_types::{DelayType, FilterType, ReverbType, SaturationType};
 use crate::groove::Groove;
 use crate::json::{Object, Value};
+use crate::lfo;
 use crate::note::{Note, decode_notes, encode_notes};
 use crate::num::round2;
 use crate::pattern::DEFAULT_BEAT_COUNT;
@@ -104,7 +105,7 @@ json_record! {
         filter_q: f64 = 0.707 => "filterQ",
         /// Filter slope, dB per octave: 12 or 24.
         filter_slope: f64 = 12.0 => "filterSlope",
-        reverb_type: String = "none".to_owned() => "reverbType",
+        reverb_type: ReverbType = ReverbType::None => "reverbType",
         reverb_mix: f64 = 0.0 => "reverbMix" | "reverbAmount",
         delay_type: DelayType = DelayType::Tape => "delayType",
         delay_beats: f64 = 1.0 => "delayBeats" | "delayTime",
@@ -115,7 +116,7 @@ json_record! {
         echo_send: f64 = 0.0 => "echoSend",
         /// Send to the shared reverb return, 0–1, after volume and pan.
         reverb_send: f64 = 0.0 => "reverbSend",
-        saturation_type: String = "soft".to_owned() => "saturationType",
+        saturation_type: SaturationType = SaturationType::Soft => "saturationType",
         saturation_mix: f64 = 0.0 => "saturationMix" | "saturationAmount",
         saturation_on: bool = true => "saturationOn" | "sat",
         /// Bitcrusher amount, 0–1, in the saturation's panel (its LED counts).
@@ -393,6 +394,7 @@ impl Track {
         if !object.get("pan").is_some_and(|pan| pan.as_f64().is_some()) {
             track.pan = pan_from_track_name(&track.name);
         }
+        track.report_lfos(at, issues);
         if track.use_synth {
             track.auto_assign = false;
         }
@@ -408,6 +410,21 @@ impl Track {
             note.wrap_grid_position(track.steps_per_beat);
         }
         Some(track)
+    }
+
+    /// What the track's LFOs cannot read, as issues at `at`.
+    fn report_lfos(&self, at: &str, issues: &mut Vec<Issue>) {
+        let lfos = [
+            ("volumeLfo", &self.volume_lfo),
+            ("transposeLfo", &self.transpose_lfo),
+            ("panLfo", &self.pan_lfo),
+            ("filterCutoffLfo", &self.filter_cutoff_lfo),
+            ("filterQLfo", &self.filter_q_lfo),
+        ];
+        for (key, lfo) in lfos {
+            let problems = lfo.as_ref().map(lfo::problems).unwrap_or_default();
+            issues.extend(problems.into_iter().map(|p| Issue::new(format!("{at}.{key}.{}", p.at), p.message)));
+        }
     }
 
     /// Save a track: non-default fields only
@@ -562,6 +579,17 @@ mod tests {
 
     #[test]
     fn a_choke_group_is_read_written_and_bounded() {
+        let (_, issues) = load(r#"{"panLfo":{"freq":"fast","type":"sinus"},"volumeLfo":{"type":2,"min":0.2}}"#);
+        assert_eq!(
+            issues,
+            [
+                Issue::new("t.panLfo.freq", r#"not a number ("fast"), 1 played"#),
+                Issue::new(
+                    "t.panLfo.type",
+                    r#"unknown waveform ("sinus"), sine played; one of sine, triangle, sawtooth, square, random"#
+                ),
+            ]
+        );
         let (track, issues) = load(r#"{"name":"OHH","chokeGroup":2}"#);
         assert_eq!((track.choke(), issues.len()), (Some(2), 0));
         assert_eq!(track.to_json().as_object().and_then(|o| o.get("chokeGroup").cloned()), Some(Value::Number(2.0)));

@@ -65,7 +65,9 @@ impl Session {
     /// At start of the program: add the demos the user's library has not been offered, and keep
     /// the ids of all those of the assets.
     pub fn add_new_demos(&mut self) {
-        let (Some(settings), Some(starter_path)) = (store::settings_path(), self.starter_library_path()) else {
+        let (Some(settings), Some(_), Some(starter_path)) =
+            (self.saving.settings_file.clone(), &self.saving.settings, self.starter_library_path())
+        else {
             return;
         };
         let starter = match read_library(&starter_path) {
@@ -75,8 +77,7 @@ impl Session {
                 return;
             }
         };
-        // An unreadable file has been reported by `load_master`.
-        let Ok(saved) = store::load_setting(&settings, DEMOS_KEY) else { return };
+        let saved = self.saving.setting(DEMOS_KEY);
         let all = KnownDemos::of(&starter);
         // None saved (the first start) or a setting that cannot tell: only recorded.
         let mut issues = Vec::new();

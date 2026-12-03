@@ -70,7 +70,10 @@ fn rust_snapshot() -> Vec<String> {
     }
     for (i, track) in HAND_TRACKS.iter().enumerate() {
         let (library, report) = Library::parse(&format!(r#"{{"patterns":[{{"tracks":[{track}]}}]}}"#)).unwrap();
-        assert!(report.issues.is_empty(), "hand track {i}: {:#?}", report.issues);
+        // The last one's arpeggio "nonsense" is no arpeggio, and said so.
+        let expected: &[&str] = if i == HAND_TRACKS.len() - 1 { &["patterns[0].tracks[0].notes[0].arp"] } else { &[] };
+        let at: Vec<&str> = report.issues.iter().map(|issue| issue.at.as_str()).collect();
+        assert_eq!(at, expected, "hand track {i}: {:#?}", report.issues);
         track_lines(&library.patterns[0].tracks[0], &format!("hand track {i}"), &mut lines);
     }
     lines

@@ -1,5 +1,5 @@
 //! The generators on the inputs of `tests/fixtures/generator_cases.json`,
-//! drawing from a seeded stream: every melodic variant on several track
+//! drawing from a seeded `Rng`: every melodic variant on several track
 //! setups, densities and harmonies, random tracks, whole patterns, auto mode
 //! loops and the ♫ buttons, checked against `generators_rust.txt`; the drum
 //! lines come from the styles (`tests/compose.rs`). Properties follow.
@@ -13,31 +13,15 @@
 
 use ordrumbox_core::drum_taxonomy::{InstrumentFamily, instrument_family};
 use ordrumbox_core::json::{self, Object, Value};
-use ordrumbox_core::{Library, Note, Pattern, Scales, Styles, Track};
+use ordrumbox_core::{Library, Note, Pattern, Rng, Scales, Styles, Track};
 use ordrumbox_logic::generate::{
     AutoGenerator, Harmony, MelodicKind, Options, generate_pattern, instrument_line, random_track, recompose,
     restyle_pattern, run_loop, toggle_auto, toggle_drums, toggle_melodic,
 };
 
-/// mulberry32: a seeded stream for the generators.
-struct Stream {
-    state: u32,
-    draws: u64,
-}
-
-impl Stream {
-    fn new(seed: f64) -> Self {
-        Self { state: seed as u32, draws: 0 }
-    }
-
-    fn next(&mut self) -> f64 {
-        self.draws += 1;
-        self.state = self.state.wrapping_add(0x6d2b_79f5);
-        let mut t = self.state;
-        t = (t ^ (t >> 15)).wrapping_mul(t | 1);
-        t ^= t.wrapping_add((t ^ (t >> 7)).wrapping_mul(t | 61));
-        f64::from(t ^ (t >> 14)) / 4_294_967_296.0
-    }
+/// The random source of a case, from its seed.
+fn seeded(seed: f64) -> Rng {
+    Rng::new(seed as u64)
 }
 
 fn cases() -> Value {
@@ -123,9 +107,9 @@ fn track_case(case: &Value) -> (Pattern, usize, InstrumentFamily) {
     (pattern, t, kind)
 }
 
-/// One line of the snapshot: what a case made, and its draws.
-fn snapshot_line(at: &str, value: &Value, draws: u64) -> String {
-    format!("{at} draws {draws} {}", value.to_json())
+/// One line of the snapshot: what a case made.
+fn snapshot_line(at: &str, value: &Value) -> String {
+    format!("{at} {}", value.to_json())
 }
 
 /// What the generators make of every case.
@@ -136,18 +120,17 @@ fn snapshot() -> Vec<String> {
     for (n, case) in items(&cases, "tracks").iter().enumerate() {
         let (mut pattern, t, kind) = track_case(case);
         let variant = case.get("variant").and_then(Value::as_str);
-        let mut stream = Stream::new(f(case, "seed"));
-        let mut rnd = || stream.next();
-        let mut g = AutoGenerator::new(&scales, &styles, &mut rnd);
+        let mut rng = seeded(f(case, "seed"));
+        let mut g = AutoGenerator::new(&scales, &styles, &mut rng);
         instrument_line(&mut g, &mut pattern, t, kind, variant, f(case, "density"), &harmony_in(case.get("harmony")));
         drop(g);
-        lines.push(snapshot_line(&format!("track {n}"), &track_json(&pattern.tracks[t]), stream.draws));
+        lines.push(snapshot_line(&format!("track {n}"), &track_json(&pattern.tracks[t])));
     }
     for (n, case) in items(&cases, "random").iter().enumerate() {
         let mut track = Track::new("T1", f(case, "beatCount") as i32, f(case, "stepsPerBeat") as i32);
-        let mut stream = Stream::new(f(case, "seed"));
-        random_track(&mut track, &mut || stream.next());
-        lines.push(snapshot_line(&format!("random {n}"), &track_json(&track), stream.draws));
+        let mut rng = seeded(f(case, "seed"));
+        random_track(&mut track, &mut rng);
+        lines.push(snapshot_line(&format!("random {n}"), &track_json(&track)));
     }
     for (n, case) in items(&cases, "patterns").iter().enumerate() {
         let mut pattern = pattern_in(case.get("pattern").unwrap());
@@ -159,33 +142,28 @@ fn snapshot() -> Vec<String> {
             },
             None => Options::default(),
         };
-        let mut stream = Stream::new(f(case, "seed"));
-        let mut rnd = || stream.next();
-        let mut g = AutoGenerator::new(&scales, &styles, &mut rnd);
+        let mut rng = seeded(f(case, "seed"));
+        let mut g = AutoGenerator::new(&scales, &styles, &mut rng);
         generate_pattern(&mut g, &mut pattern, &options);
         // The tempo drawn for the library, when the style drew one.
-        let at = g.tempo.map_or_else(|| format!("pattern {n}"), |bpm| format!("pattern {n} bpm {bpm}"));
-        lines.push(snapshot_line(&at, &pattern.to_json(), stream.draws));
+        let at = g.tempo().map_or_else(|| format!("pattern {n}"), |bpm| format!("pattern {n} bpm {bpm}"));
+        lines.push(snapshot_line(&at, &pattern.to_json()));
     }
     for (n, case) in items(&cases, "loops").iter().enumerate() {
         let mut pattern = pattern_in(case.get("pattern").unwrap());
-        let mut stream = Stream::new(f(case, "seed"));
+        let mut rng = seeded(f(case, "seed"));
         for index in 0..f(case, "loopCount") as usize {
-            let start = stream.draws;
-            let mut rnd = || stream.next();
-            run_loop(&mut AutoGenerator::new(&scales, &styles, &mut rnd), &mut pattern, index as u64);
+            run_loop(&mut AutoGenerator::new(&scales, &styles, &mut rng), &mut pattern, index as u64);
             let at = format!("loops {n} loop {index}");
-            lines.push(snapshot_line(&at, &pattern.to_json(), stream.draws - start));
+            lines.push(snapshot_line(&at, &pattern.to_json()));
         }
     }
     for (n, case) in items(&cases, "toggles").iter().enumerate() {
         let mut pattern = pattern_in(case.get("pattern").unwrap());
-        let mut stream = Stream::new(f(case, "seed"));
+        let mut rng = seeded(f(case, "seed"));
         for (i, step) in items(case, "steps").iter().enumerate() {
             let step = step.as_str().unwrap();
-            let start = stream.draws;
-            let mut rnd = || stream.next();
-            let mut g = AutoGenerator::new(&scales, &styles, &mut rnd);
+            let mut g = AutoGenerator::new(&scales, &styles, &mut rng);
             match step {
                 "drums" => toggle_drums(&mut g, &mut pattern, &Options::default()),
                 "bass" => toggle_melodic(&mut g, &mut pattern, MelodicKind::Bass),
@@ -193,7 +171,7 @@ fn snapshot() -> Vec<String> {
             };
             drop(g);
             let at = format!("toggles {n} step {i} {step}");
-            lines.push(snapshot_line(&at, &pattern.to_json(), stream.draws - start));
+            lines.push(snapshot_line(&at, &pattern.to_json()));
         }
     }
     lines
@@ -226,22 +204,21 @@ fn the_generators_match_their_snapshot() {
 // ─── Patterns in a style ─────────────────────────────────────────────────────
 
 /// A new pattern made in `style`, and the tempo the style drew for it.
-fn generated(style: &str, scales: &Scales, styles: &Styles, stream: &mut Stream) -> (Pattern, Option<f64>) {
+fn generated(style: &str, scales: &Scales, styles: &Styles, rng: &mut Rng) -> (Pattern, Option<f64>) {
     let mut pattern = Pattern { beat_count: 4, ..Pattern::default() };
     let options = Options { style: Some(style.to_owned()), ..Options::default() };
-    let mut rnd = || stream.next();
-    let mut g = AutoGenerator::new(scales, styles, &mut rnd);
+    let mut g = AutoGenerator::new(scales, styles, rng);
     generate_pattern(&mut g, &mut pattern, &options);
-    (pattern, g.tempo)
+    (pattern, g.tempo())
 }
 
 #[test]
 fn a_new_pattern_has_its_style_tracks_meter_and_tempo() {
     let (scales, styles) = (scales(), styles());
-    let mut stream = Stream::new(11.0);
+    let mut rng = seeded(11.0);
     for style in &styles.list {
         for _ in 0..30 {
-            let (pattern, tempo) = generated(&style.name, &scales, &styles, &mut stream);
+            let (pattern, tempo) = generated(&style.name, &scales, &styles, &mut rng);
             assert_eq!(pattern.beat_count, style.beat_count, "{}", style.name);
             let bpm = tempo.unwrap_or(f64::NAN);
             assert!((style.tempo.0..=style.tempo.1).contains(&bpm), "{}: {bpm}", style.name);
@@ -271,10 +248,9 @@ fn drums_on_a_full_pattern_play_the_style_parts_and_leave_the_others_empty_out_o
         let mut tracks: Vec<Track> = names.iter().map(|n| Track::new(n, 4, 4)).collect();
         tracks.iter_mut().for_each(|t| t.notes.push(Note::default()));
         let mut pattern = Pattern { beat_count: 4, tracks, ..Pattern::default() };
-        let mut stream = Stream::new(f64::from(seed));
-        let mut rnd = || stream.next();
+        let mut rng = seeded(f64::from(seed));
         let options = Options { style: Some("reggae".into()), ..Options::default() };
-        assert!(toggle_drums(&mut AutoGenerator::new(&scales, &styles, &mut rnd), &mut pattern, &options));
+        assert!(toggle_drums(&mut AutoGenerator::new(&scales, &styles, &mut rng), &mut pattern, &options));
         let reggae = styles.get("reggae").unwrap();
         for track in pattern.tracks.iter().filter(|t| instrument_family(&t.name).is_drum()) {
             let plays = reggae.part_for(&track.name).is_some();
@@ -291,13 +267,12 @@ fn drums_on_a_full_pattern_play_the_style_parts_and_leave_the_others_empty_out_o
 #[test]
 fn a_drum_line_varies_through_its_section_and_holds_with_no_variation() {
     let (scales, styles) = (scales(), styles());
-    let mut stream = Stream::new(13.0);
+    let mut rng = seeded(13.0);
     let mut track = Track::new("KICK", 4, 4);
     track.auto_mode = true;
     let mut pattern = Pattern { tracks: vec![track], beat_count: 4, ..Pattern::default() };
     pattern.extra.insert(ordrumbox_logic::generate::STYLE_KEY, Value::from("funk"));
-    let mut rnd = || stream.next();
-    let mut g = AutoGenerator::new(&scales, &styles, &mut rnd);
+    let mut g = AutoGenerator::new(&scales, &styles, &mut rng);
     assert!(run_loop(&mut g, &mut pattern, 0));
     let groove = pattern.tracks[0].notes.clone();
     assert!(run_loop(&mut g, &mut pattern, 1));
@@ -315,13 +290,12 @@ fn a_drum_line_varies_through_its_section_and_holds_with_no_variation() {
 #[test]
 fn bass_and_chords_hold_through_their_section_with_no_variation() {
     let (scales, styles) = (scales(), styles());
-    let mut stream = Stream::new(17.0);
+    let mut rng = seeded(17.0);
     let mut tracks = vec![Track::new("BASS", 4, 4), Track::new("PIANO", 4, 4)];
     tracks.iter_mut().for_each(|t| t.auto_mode = true);
     let mut pattern = Pattern { tracks, beat_count: 4, ..Pattern::default() };
     pattern.extra.insert(ordrumbox_logic::generate::STYLE_KEY, Value::from("house"));
-    let mut rnd = || stream.next();
-    let mut g = AutoGenerator::new(&scales, &styles, &mut rnd);
+    let mut g = AutoGenerator::new(&scales, &styles, &mut rng);
     // 4 loops of intro, then the chorus: only its first loop is new.
     assert!(run_loop(&mut g, &mut pattern, 0));
     let lines = pattern.tracks.clone();
@@ -343,17 +317,16 @@ fn bass_and_chords_hold_through_their_section_with_no_variation() {
 #[test]
 fn a_pattern_made_again_in_a_style_takes_its_tracks_and_keeps_the_locked_one() {
     let (scales, styles) = (scales(), styles());
-    let mut stream = Stream::new(23.0);
-    let (mut pattern, _) = generated("rock", &scales, &styles, &mut stream);
+    let mut rng = seeded(23.0);
+    let (mut pattern, _) = generated("rock", &scales, &styles, &mut rng);
     let t = pattern.tracks.iter().position(|t| t.name == "SNARE").unwrap();
     pattern.tracks[t].compose_lock = true;
     pattern.tracks[t].volume = 0.3;
     let locked = pattern.tracks[t].clone();
     let kick_volume = 0.6;
     pattern.tracks[0].volume = kick_volume;
-    let mut rnd = || stream.next();
     let options = Options { style: Some("salsa".into()), ..Options::default() };
-    restyle_pattern(&mut AutoGenerator::new(&scales, &styles, &mut rnd), &mut pattern, &options);
+    restyle_pattern(&mut AutoGenerator::new(&scales, &styles, &mut rng), &mut pattern, &options);
     let salsa = styles.get("salsa").unwrap();
     assert_eq!(pattern.beat_count, salsa.beat_count);
     assert!(pattern.tracks.iter().any(|t| t.name == "CLAVES" && !t.notes.is_empty()));
@@ -366,19 +339,17 @@ fn a_pattern_made_again_in_a_style_takes_its_tracks_and_keeps_the_locked_one() {
 #[test]
 fn the_macros_move_every_line_and_the_same_values_make_the_same_lines() {
     let (scales, styles) = (scales(), styles());
-    let mut stream = Stream::new(29.0);
+    let mut rng = seeded(29.0);
     let mut pattern = Pattern { beat_count: 4, ..Pattern::default() };
-    let mut rnd = || stream.next();
     let options = Options { style: Some("funk".into()), ..Options::default() };
-    restyle_pattern(&mut AutoGenerator::new(&scales, &styles, &mut rnd), &mut pattern, &options);
+    restyle_pattern(&mut AutoGenerator::new(&scales, &styles, &mut rng), &mut pattern, &options);
     let hits = |p: &Pattern| {
         p.tracks.iter().filter(|t| instrument_family(&t.name).is_drum()).map(|t| t.notes.len()).sum::<usize>()
     };
     let before = pattern.clone();
     let mut set = |pattern: &mut Pattern, energy: f64| {
         pattern.extra.insert(ordrumbox_core::style::ENERGY, Value::Number(energy));
-        let mut rnd = || stream.next();
-        recompose(&mut AutoGenerator::new(&scales, &styles, &mut rnd), pattern);
+        recompose(&mut AutoGenerator::new(&scales, &styles, &mut rng), pattern);
     };
     set(&mut pattern, 100.0);
     assert!(hits(&pattern) > hits(&before));
@@ -394,15 +365,14 @@ fn the_macros_move_every_line_and_the_same_values_make_the_same_lines() {
 #[test]
 fn a_locked_track_holds_through_auto_mode_and_auto_leaves_it() {
     let (scales, styles) = (scales(), styles());
-    let mut stream = Stream::new(31.0);
-    let (mut pattern, _) = generated("funk", &scales, &styles, &mut stream);
+    let mut rng = seeded(31.0);
+    let (mut pattern, _) = generated("funk", &scales, &styles, &mut rng);
     pattern.tracks[0].compose_lock = true;
     assert!(toggle_auto(&mut pattern));
     assert!(!pattern.tracks[0].auto_mode && pattern.tracks[1..].iter().all(|t| t.auto_mode));
     let kick = pattern.tracks[0].clone();
     pattern.tracks[0].auto_mode = true;
-    let mut rnd = || stream.next();
-    let mut g = AutoGenerator::new(&scales, &styles, &mut rnd);
+    let mut g = AutoGenerator::new(&scales, &styles, &mut rng);
     for index in 0..6 {
         run_loop(&mut g, &mut pattern, index);
     }

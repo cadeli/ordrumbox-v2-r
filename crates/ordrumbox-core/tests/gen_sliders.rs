@@ -130,8 +130,8 @@ fn pitch_range_bounds_how_far_a_pitch_can_travel() {
 fn pitch_scale_lock_keeps_every_varied_pitch_inside_the_scale() {
     let mut pattern = pattern(sparse_grid(), "prob_pitch");
     set(&mut pattern.tracks[0], "pitch_range", 24.0);
-    // No scale named: the major scale.
-    let on_scale = |pitch: f64| [0.0, 2.0, 4.0, 5.0, 7.0, 9.0, 11.0].contains(&(pitch.abs() % 12.0));
+    // No scale named: the major scale, below the root too (-1 is B).
+    let on_scale = |pitch: f64| [0.0, 2.0, 4.0, 5.0, 7.0, 9.0, 11.0].contains(&pitch.rem_euclid(12.0));
     let mut rng = Rng::new(9);
     pattern.tracks[0].pitch_scale_lock = true;
     let locked = roll(&pattern, 12, &mut rng);

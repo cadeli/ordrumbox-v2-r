@@ -389,11 +389,12 @@ impl Session {
         }
     }
 
-    /// A note at a random pitch within the track's pitch range, selected.
+    /// A note at a random pitch within the track's pitch range (whole
+    /// semitones; at 0 the track's own pitch), selected.
     fn add_random_note(&mut self, t: usize, beat: i32, step: i32) {
         let Some(track) = self.track(t) else { return };
-        let (name, range) = (track.name.clone(), track.pitch_range.max(1.0));
-        let pitch = (self.generators.rng.next_f64() * (range * 2.0 + 1.0)).floor() - range;
+        let (name, range) = (track.name.clone(), track.pitch_range);
+        let pitch = self.generators.rng.whole_within(range);
         let Some(n) = self.editor.add_note(self.pattern_index, t, beat, step, pitch) else { return };
         self.selection.selected = Some((t, n));
         self.edited();
@@ -421,6 +422,21 @@ mod tests {
         let mut session = Session::new(library, KitSet::empty(), Vec::new());
         session.set_size(SIZE);
         session
+    }
+
+    #[test]
+    fn a_random_note_stays_within_the_track_s_range() {
+        let text = r#"{"patterns":[{"tracks":[{"name":"SNARE","pitchRange":0},{"name":"HAT","pitchRange":2.5}]}]}"#;
+        let (library, _) = Library::parse(text).unwrap();
+        let mut s = Session::new(library, KitSet::empty(), Vec::new());
+        for (t, range) in [(0, 0.0), (1, 2.0)] {
+            for beat in 0..4 {
+                s.add_random_note(t, beat, 0);
+                let (_, n) = s.selection.selected.unwrap();
+                let pitch = s.editor.library().patterns[0].tracks[t].notes[n].pitch;
+                assert!(pitch.fract() == 0.0 && pitch.abs() <= range, "track {t}: {pitch}");
+            }
+        }
     }
 
     #[test]

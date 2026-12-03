@@ -1,8 +1,9 @@
 //! The MIDI settings of `settings.json`, chosen in Edit > Preferences: the
 //! input and the output port, the clock sent and the clock followed. The
-//! program reads them each time it opens its ports.
+//! program reads them, together, each time it opens its ports.
 
 use crate::store;
+use ordrumbox_core::json;
 
 /// The `settings.json` key of the MIDI input chosen: absent or empty, the
 /// first port there is; `"off"`, none; else the name of a port.
@@ -45,36 +46,90 @@ impl MidiPort {
     }
 }
 
-/// The MIDI input chosen in Edit > Preferences.
-pub fn chosen_midi_input() -> Result<MidiPort, String> {
-    chosen_port(MIDI_KEY, MidiPort::First)
+/// The MIDI settings chosen in Edit > Preferences, read together.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MidiSettings {
+    pub input: MidiPort,
+    pub output: MidiPort,
+    /// The transport follows the MIDI clock of the input.
+    pub clock_in: bool,
+    /// The MIDI clock is sent through the output.
+    pub clock_out: bool,
 }
 
-/// The MIDI output chosen in Edit > Preferences: none, until one is.
-pub fn chosen_midi_output() -> Result<MidiPort, String> {
-    chosen_port(MIDI_OUT_KEY, MidiPort::Off)
+impl MidiSettings {
+    /// No port opened, no clock: what a settings file that cannot be read gives.
+    pub const OFF: Self = Self { input: MidiPort::Off, output: MidiPort::Off, clock_in: false, clock_out: false };
+
+    /// The MIDI settings of `settings.json`, read once, and what is wrong in
+    /// them: a value of the wrong type takes its default. A file that cannot
+    /// be read is an error.
+    pub fn load() -> Result<(Self, Vec<String>), String> {
+        let settings = match store::settings_path() {
+            Some(path) => store::load_settings(&path)?,
+            None => json::Object::new(),
+        };
+        Ok(Self::from_settings(&settings))
+    }
+
+    fn from_settings(settings: &json::Object) -> (Self, Vec<String>) {
+        let mut issues = Vec::new();
+        let chosen = Self {
+            input: port(settings, MIDI_KEY, MidiPort::First, &mut issues),
+            output: port(settings, MIDI_OUT_KEY, MidiPort::Off, &mut issues),
+            clock_in: flag(settings, CLOCK_IN_KEY, &mut issues),
+            clock_out: flag(settings, CLOCK_OUT_KEY, &mut issues),
+        };
+        (chosen, issues)
+    }
 }
 
-/// Whether the MIDI clock is sent through the output chosen.
-pub fn chosen_clock_out() -> Result<bool, String> {
-    chosen_flag(CLOCK_OUT_KEY)
+/// The port of setting `key`; `absent` when there is none, or when it is not
+/// a text (an issue).
+fn port(settings: &json::Object, key: &str, absent: MidiPort, issues: &mut Vec<String>) -> MidiPort {
+    let Some(value) = settings.get(key) else { return absent };
+    match value.as_str() {
+        Some(text) => MidiPort::from_setting(text),
+        None => {
+            issues.push(format!("settings.json: {key}: {} is not a port name, not used", value.to_json()));
+            absent
+        }
+    }
 }
 
-/// Whether the transport follows the MIDI clock of the input chosen.
-pub fn chosen_clock_in() -> Result<bool, String> {
-    chosen_flag(CLOCK_IN_KEY)
+/// Setting `key`, false when there is none, or when it is not `true` or `false` (an issue).
+fn flag(settings: &json::Object, key: &str, issues: &mut Vec<String>) -> bool {
+    let Some(value) = settings.get(key) else { return false };
+    value.as_bool().unwrap_or_else(|| {
+        issues.push(format!("settings.json: {key}: {} is not true or false, false used", value.to_json()));
+        false
+    })
 }
 
-fn chosen_port(key: &str, absent: MidiPort) -> Result<MidiPort, String> {
-    let Some(path) = store::settings_path() else { return Ok(absent) };
-    let value = store::load_setting(&path, key)?;
-    Ok(value.as_ref().and_then(|v| v.as_str()).map_or(absent, MidiPort::from_setting))
-}
+#[cfg(test)]
+mod tests {
+    use super::*;
 
-fn chosen_flag(key: &str) -> Result<bool, String> {
-    let Some(path) = store::settings_path() else { return Ok(false) };
-    match store::load_setting(&path, key)? {
-        None => Ok(false),
-        Some(value) => value.as_bool().ok_or_else(|| format!("settings.json: {key}: true or false expected")),
+    #[test]
+    fn the_settings_are_read_together_and_a_wrong_type_is_an_issue() {
+        let settings = json::parse(r#"{"midiInput":"off","midiOutput":"Synth","midiClockIn":true}"#).unwrap();
+        let (chosen, issues) = MidiSettings::from_settings(settings.as_object().unwrap());
+        assert_eq!(
+            chosen,
+            MidiSettings {
+                input: MidiPort::Off,
+                output: MidiPort::Named("Synth".into()),
+                clock_in: true,
+                clock_out: false
+            }
+        );
+        assert!(issues.is_empty(), "{issues:?}");
+
+        let settings = json::parse(r#"{"midiInput":3,"midiClockOut":"yes"}"#).unwrap();
+        let (chosen, issues) = MidiSettings::from_settings(settings.as_object().unwrap());
+        assert_eq!(chosen.input, MidiPort::First, "the default");
+        assert!(!chosen.clock_out);
+        assert_eq!(issues.len(), 2, "{issues:?}");
+        assert!(issues[0].contains("midiInput") && issues[1].contains("midiClockOut"), "{issues:?}");
     }
 }

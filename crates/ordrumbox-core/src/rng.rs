@@ -54,6 +54,13 @@ impl Rng {
         }
     }
 
+    /// A whole number from `-range` to `range`, uniformly; `range` is taken
+    /// whole, and 0 below 0 (or NaN): 0 then.
+    pub fn whole_within(&mut self, range: f64) -> f64 {
+        let range = if range > 0.0 { range.floor() } else { 0.0 };
+        (self.next_f64() * (2.0 * range + 1.0)).floor() - range
+    }
+
     /// True with probability `p`, clamped to `[0, 1]`. A certain event (`p >= 1`)
     /// draws nothing, so
     /// deterministic patterns consume no randomness.
@@ -95,6 +102,19 @@ pub(crate) fn splitmix64(state: &mut u64) -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_whole_number_within_the_range() {
+        let mut rng = Rng::new(5);
+        for range in [0.0, -3.0, f64::NAN, 2.5, 12.0] {
+            for _ in 0..200 {
+                let n = rng.whole_within(range);
+                assert_eq!(n.fract(), 0.0, "{range}: {n}");
+                let limit = if range > 0.0 { range.floor() } else { 0.0 };
+                assert!(n.abs() <= limit, "{range}: {n}");
+            }
+        }
+    }
 
     #[test]
     fn splitmix64_reference_values() {

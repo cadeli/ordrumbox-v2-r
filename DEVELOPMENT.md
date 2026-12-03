@@ -233,6 +233,19 @@ Sound fixes of the review (lot 3, `REVIEW_LOTS.md`):
 - An edit made before the engine takes a Play is heard in the first pass: the waiting Play is built again.
 - `normalizeKit` (and Normalize kit) brings the samples to −3 dB, the kits' peak (`KIT_PEAK_DB`), not 0 dB.
 
+The generation (review, lot 9):
+
+- The variation of a loop adds one note at most on a step: an anticipation, a double and a ghost may aim at the
+  same one. A pitch snapped to the scale (Scale Lock) is the nearest pitch of the scale within ±`pitch_range`, below
+  the root too (-1 is B in C major), not a degree mirrored above the range. This rewrote 8 lines of
+  `flat_notes_rust.txt`, by its `--ignored` test: the budget an add left unused went to a velocity change.
+- The generators draw from an `Rng` (`&mut Rng`, no closure): `Rng::pick` draws an item where an index was drawn
+  by hand from `next_f64`, and `generators.rs` seeds an `Rng` where it seeded a mulberry32 stream; its lines no longer
+  count the draws. This rewrote `generators_rust.txt`, by its `--ignored` test.
+- A track name the family rules do not know but the instrument catalog says plays notes (STRINGS, BRASS, GUITAR…)
+  is melodic: it plays the chords' line, not a drum line.
+- A learned style's swing counts only the drum grooves that are a swing; a laid-back groove counts as none.
+
 The piano roll has a lane under its scroll bar, the same setting and height as the grid's lane (`editors.lane`,
 `chrome.lane_height`): a bar per note of its track, side by side when several notes share a step. A press or a drag
 sets the note of the bar under the pointer (the grid's lane sets every note of the step), as one undo step, and the

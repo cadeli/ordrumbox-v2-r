@@ -39,16 +39,15 @@ impl Updates {
 impl Session {
     /// The `updates` settings of `settings.json`, if it has some.
     pub(super) fn load_update_settings(&mut self) {
-        let Some(path) = store::settings_path() else { return };
-        match store::load_setting(&path, "updates") {
-            Ok(Some(value)) => {
-                let (settings, issues) = update::Settings::from_json(&value);
-                self.status.extend(issues.into_iter().map(|issue| format!("settings.json: {issue}")));
-                self.updates.settings = settings;
-            }
-            Ok(None) => {}
-            // `load_master` has reported the file already.
-            Err(_) => self.updates.settings.check = false,
+        // A file that cannot be read would keep no date of the last check:
+        // no check rather than one at every start.
+        if self.saving.settings.is_none() {
+            self.updates.settings.check = false;
+        }
+        if let Some(value) = self.saving.setting("updates") {
+            let (settings, issues) = update::Settings::from_json(&value);
+            self.status.extend(issues.into_iter().map(|issue| format!("settings.json: {issue}")));
+            self.updates.settings = settings;
         }
     }
 

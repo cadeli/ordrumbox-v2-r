@@ -115,9 +115,7 @@ impl Session {
 
     /// The bindings of the settings file; what is wrong with them is shown at startup.
     pub(super) fn load_controls(&mut self) {
-        let Some(path) = self.saving.settings_file.clone() else { return };
-        // `load_master` has reported a file that cannot be read.
-        if let Ok(Some(value)) = store::load_setting(&path, KEY) {
+        if let Some(value) = self.saving.setting(KEY) {
             let (map, issues) = ControlMap::from_json(&value);
             self.status.extend(issues.into_iter().map(|issue| format!("settings.json: {KEY}: {issue}")));
             self.controls = map;

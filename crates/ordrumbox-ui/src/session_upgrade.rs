@@ -23,12 +23,16 @@ fn upgrade_line(saved: Option<&str>, current: &str) -> Option<String> {
 impl Session {
     /// At start of the program: tell of an upgrade, and keep the version that runs.
     pub fn note_upgrade(&mut self) {
-        let Some(path) = store::settings_path() else { return };
-        let saved = match store::load_setting(&path, VERSION_KEY) {
-            Ok(value) => value,
-            // `load_master` has reported the file already.
-            Err(_) => return,
-        };
+        // A file that cannot be read has been reported, and is not written over.
+        let (Some(path), Some(_)) = (self.saving.settings_file.clone(), &self.saving.settings) else { return };
+        let saved = self.saving.setting(VERSION_KEY);
+        if let Some(value) = saved.as_ref().filter(|value| value.as_str().is_none()) {
+            self.status.push(format!(
+                "settings.json: {VERSION_KEY}: {} is not a version, {} written",
+                value.to_json(),
+                update::CURRENT
+            ));
+        }
         let saved = saved.as_ref().and_then(Value::as_str);
         if let Some(line) = upgrade_line(saved, update::CURRENT) {
             self.status.push(line.clone());
