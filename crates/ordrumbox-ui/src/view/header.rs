@@ -24,6 +24,10 @@ pub const WAITING_TITLE: &str = "NEXT";
 /// The pattern card's title in song mode, where it holds the song list.
 pub const SONG_TITLE: &str = "SONG";
 
+/// The title of the card that takes the place of the edit and generation
+/// cards in song mode, where they have nothing to act on.
+pub const SPECTRUM_TITLE: &str = "SPECTRUM";
+
 /// The mode switch's labels: what the window edits and plays.
 pub const MODES: [&str; 2] = ["PATT", "SONG"];
 
@@ -255,6 +259,22 @@ impl HeaderControls {
     #[must_use]
     pub fn card(&self, card: HeaderCard) -> Rect {
         self.cards[card as usize]
+    }
+
+    /// The song mode's spectrum card: the edit and generation cards' place.
+    #[must_use]
+    pub fn spectrum_card(&self) -> Rect {
+        let (edit, generate) = (self.card(HeaderCard::Edit), self.card(HeaderCard::Generate));
+        Rect::new(edit.x, edit.y, generate.x + generate.w - edit.x, edit.h)
+    }
+
+    /// The spectrum's bars in their card, under its title band.
+    #[must_use]
+    pub fn spectrum(&self, s: Scale) -> Rect {
+        let card = self.spectrum_card();
+        let top = card.y + (CARD_HEAD + HEAD_GAP) * s;
+        let bottom = card.y + card.h - CARD_PAD * s;
+        Rect::new(card.x + CARD_PAD * s, top, (card.w - 2 * CARD_PAD * s).max(0), (bottom - top).max(0))
     }
 
     /// The window's width the header needs: up to the metal's right edge and

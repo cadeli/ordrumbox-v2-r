@@ -3,6 +3,8 @@
 //! and tags), its editing, its generation (style, auto mode, the drum, bass
 //! and chord lines, scale, key, macros), the kit and the views. Every
 //! control that acts on the whole pattern is here; the menus keep them too.
+//! In song mode, a spectrum of the sound playing takes the place of the
+//! edit and generation cards.
 
 use ordrumbox_core::scales::OCTAVE;
 use ordrumbox_core::steps::MAX_BEATS;
@@ -14,13 +16,14 @@ use super::Session;
 use super::session_labels::style_label;
 use super::session_panel::PanelLayout;
 use super::session_types::Workspace;
-use crate::canvas::fit;
+use crate::canvas::{Canvas, fit};
 use crate::control::Spec;
 use crate::font;
 use crate::menu::Command;
 use crate::panel::hardware::CARD_HEAD;
 use crate::panel::{Id, Item, Kind, Rect, Skin, ViewButton};
 use crate::scale::Scale;
+use crate::spectrum::FFT_SIZE;
 use crate::theme;
 use crate::view::{self, HeaderCard, HeaderControls};
 
@@ -58,8 +61,8 @@ impl Session {
     pub(super) fn header_items(&self, layout: &mut PanelLayout, scale: Scale) {
         let c = view::header_controls(scale);
         layout.items.push(Item::new(None, c.metal, Kind::Panel).skinned(Skin::Metal));
-        for card in HeaderCard::ALL {
-            layout.items.push(Item::new(None, c.card(card), Kind::Card).skinned(Skin::Card));
+        for (rect, _) in self.shown_cards(&c) {
+            layout.items.push(Item::new(None, rect, Kind::Card).skinned(Skin::Card));
         }
         self.card_titles(layout, &c, scale);
         let first = layout.items.len();
@@ -90,14 +93,14 @@ impl Session {
     /// one playing to end its loop, framing the list.
     fn card_titles(&self, layout: &mut PanelLayout, c: &HeaderControls, s: Scale) {
         let waiting = self.waiting_blink().filter(|_| self.workspace != Workspace::Song);
-        for card in HeaderCard::ALL {
-            let r = c.card(card);
+        for (r, card) in self.shown_cards(c) {
             let (title, color) = match card {
-                HeaderCard::Pattern if self.workspace == Workspace::Song => (view::SONG_TITLE, theme::text()),
-                HeaderCard::Pattern if waiting.is_some() => {
+                None => (view::SPECTRUM_TITLE, theme::text()),
+                Some(HeaderCard::Pattern) if self.workspace == Workspace::Song => (view::SONG_TITLE, theme::text()),
+                Some(HeaderCard::Pattern) if waiting.is_some() => {
                     (view::WAITING_TITLE, if waiting == Some(true) { theme::LIVE } else { theme::muted() })
                 }
-                _ => (card.title(), theme::text()),
+                Some(card) => (card.title(), theme::text()),
             };
             let y = r.y + (CARD_HEAD * s - 8 * s) / 2 + s.px();
             let title = fit(title, r.w - 2 * TITLE_PAD * s, s);
@@ -115,6 +118,46 @@ impl Session {
             for side in sides {
                 layout.items.push(Item::new(None, side, Kind::Mark { color: theme::LIVE }));
             }
+        }
+    }
+
+    /// The cards shown and what each one is: in song mode, the spectrum
+    /// (`None`) in the place of the edit and generation cards.
+    fn shown_cards(&self, c: &HeaderControls) -> Vec<(Rect, Option<HeaderCard>)> {
+        let song = self.workspace == Workspace::Song;
+        let mut cards = Vec::with_capacity(HeaderCard::ALL.len());
+        for card in HeaderCard::ALL {
+            match card {
+                HeaderCard::Edit if song => cards.push((c.spectrum_card(), None)),
+                HeaderCard::Generate if song => {}
+                _ => cards.push((c.card(card), Some(card))),
+            }
+        }
+        cards
+    }
+
+    /// In song mode, take the last samples played into the spectrum; it
+    /// keeps falling once they are silence.
+    pub(super) fn update_spectrum(&mut self) {
+        if self.workspace != Workspace::Song {
+            return;
+        }
+        let Some(controller) = self.playback.controller() else { return };
+        let mut samples = [0.0f32; FFT_SIZE];
+        controller.scope(&mut samples);
+        let rate = controller.sample_rate();
+        self.spectrum.update(&samples, rate);
+    }
+
+    /// The song mode's spectrum still moves: the window redraws until it is down.
+    pub(crate) fn spectrum_moving(&self) -> bool {
+        self.workspace == Workspace::Song && self.spectrum.is_moving()
+    }
+
+    /// The spectrum in its card, in song mode.
+    pub(super) fn draw_spectrum(&self, canvas: &mut Canvas, scale: Scale) {
+        if self.workspace == Workspace::Song {
+            self.spectrum.draw(canvas, view::header_controls(scale).spectrum(scale), scale);
         }
     }
 

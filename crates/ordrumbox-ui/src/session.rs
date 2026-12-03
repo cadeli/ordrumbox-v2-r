@@ -278,6 +278,8 @@ pub struct Session {
     output_panel: session_output::OutputPanel,
     /// The mixer's strips scrolled to, its meter and spectrum (`session_mixer.rs`).
     mixer: session_mixer::Mixer,
+    /// The song mode's spectrum, in the header (`session_header.rs`).
+    spectrum: crate::spectrum_bars::SpectrumBars,
     /// The song's automation while it plays: taken back, recorded (`session_automation_live.rs`).
     automation_live: session_automation_live::LiveAutomation,
     /// The update check (`session_update.rs`).

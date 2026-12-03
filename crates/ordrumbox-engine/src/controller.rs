@@ -291,6 +291,12 @@ impl Controller {
         lock(&self.link.levels).clone()
     }
 
+    /// The stream's sample rate, in Hz.
+    #[must_use]
+    pub fn sample_rate(&self) -> f64 {
+        self.sample_rate
+    }
+
     /// The last [`SCOPE_SIZE`] samples played, oldest first, mono (silence
     /// before anything played).
     pub fn scope(&self, out: &mut [f32; SCOPE_SIZE]) {

@@ -2,6 +2,7 @@
 //! describes an `AnalyserNode`'s byte frequency data, with the node's settings (`fftSize`
 //! 4096, the default smoothing 0.8 and range -100 to -30 dB): a Blackman
 //! window, an FFT, the magnitudes smoothed over time, in dB, as bytes.
+//! The song mode's header groups those bins in [`BAND_COUNT`] bands.
 
 use ordrumbox_core::num::gain_to_db;
 use ordrumbox_engine::fft::fft;
@@ -14,6 +15,28 @@ pub const BINS: usize = FFT_SIZE / 2;
 const SMOOTHING: f64 = 0.8;
 const MIN_DB: f64 = -100.0;
 const MAX_DB: f64 = -30.0;
+/// The bands of the song mode's spectrum, a third of an octave or so each...
+pub const BAND_COUNT: usize = 32;
+/// ...spaced evenly in pitch from the lowest band's bottom to the highest's top.
+const LOWEST_HZ: f64 = 30.0;
+const HIGHEST_HZ: f64 = 16_000.0;
+
+/// The [`BAND_COUNT`] bands of `bins` (from [`Analyser::bytes`]) at
+/// `sample_rate`: each the loudest bin from the one under its bottom to the
+/// one under the next band's, at least one (the low bands are narrower than
+/// a bin and share it).
+#[must_use]
+pub fn bands(bins: &[u8], sample_rate: f64) -> [u8; BAND_COUNT] {
+    let bin_hz = sample_rate / FFT_SIZE as f64;
+    let ratio = HIGHEST_HZ / LOWEST_HZ;
+    // The bin under a band's bottom: truncation is meant.
+    let bin = |band: usize| (LOWEST_HZ * ratio.powf(band as f64 / BAND_COUNT as f64) / bin_hz) as usize;
+    std::array::from_fn(|band| {
+        let first = bin(band);
+        let end = bin(band + 1).max(first + 1);
+        bins.get(first..end.min(bins.len())).and_then(|b| b.iter().max()).copied().unwrap_or(0)
+    })
+}
 
 /// An analyser: the smoothed magnitudes of the last call.
 #[derive(Debug, Clone)]
@@ -79,5 +102,26 @@ mod tests {
             bytes = analyser.bytes(&silence);
         }
         assert_eq!(bytes[100], 0);
+    }
+
+    #[test]
+    fn a_tone_lights_its_band_only() {
+        let rate = 48_000.0;
+        let bin_hz = rate / FFT_SIZE as f64;
+        let mut bins = vec![0u8; BINS];
+        // 1 kHz: log2(1000 / 30) / log2(16000 / 30) of the way up.
+        bins[(1000.0 / bin_hz).round() as usize] = 200;
+        let bands = bands(&bins, rate);
+        let expected = ((1000.0f64 / LOWEST_HZ).ln() / (HIGHEST_HZ / LOWEST_HZ).ln() * BAND_COUNT as f64) as usize;
+        let lit: Vec<usize> = (0..BAND_COUNT).filter(|&b| bands[b] > 0).collect();
+        assert_eq!(lit, [expected]);
+        assert_eq!(bands[expected], 200);
+    }
+
+    #[test]
+    fn every_band_spans_a_bin_even_the_lowest() {
+        let bins = vec![7u8; BINS];
+        assert_eq!(bands(&bins, 44_100.0), [7; BAND_COUNT]);
+        assert_eq!(bands(&[], 44_100.0), [0; BAND_COUNT]);
     }
 }

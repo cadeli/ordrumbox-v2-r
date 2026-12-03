@@ -64,6 +64,7 @@ impl Session {
         theme::set_scheme(self.chrome.color_scheme);
         self.note_actions();
         self.note_message();
+        self.update_spectrum();
         let layout = self.panel_layout(canvas.width(), canvas.height(), scale);
         let size = (canvas.width(), canvas.height(), scale);
         let played = self.played_fraction(self.waiting_blink());
@@ -146,6 +147,7 @@ impl Session {
         self.draw_synth(canvas, scale);
         self.draw_mixer(canvas, scale, levels);
         crate::panel::draw(canvas, items, self.chrome.widgets.focus, scale);
+        self.draw_spectrum(canvas, scale);
         self.draw_tooltip(canvas, scale);
         let menus = self.menus();
         menu::draw(canvas, &menus, self.chrome.menu, scale);

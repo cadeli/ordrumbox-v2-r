@@ -163,9 +163,10 @@ impl Ui {
         if playing || self.session.follows_clock() {
             self.session.update();
         }
-        // While playing (the playhead), while the other machine plays, or
-        // while an LFO moves the synth editor.
-        let animating = playing || self.session.clock_running() || self.session.synth_animating();
+        // While playing (the playhead), while the other machine plays, while
+        // an LFO moves the synth editor, or while the song's spectrum falls.
+        let animating =
+            playing || self.session.clock_running() || self.session.synth_animating() || self.session.spectrum_moving();
         self.session.note_message();
         let now = Instant::now();
         // A toast goes when its time is over, playing or not: checked first,

@@ -45,6 +45,7 @@ mod settings_section;
 mod single_instance;
 mod song_view;
 mod spectrum;
+mod spectrum_bars;
 mod startup_error;
 mod store;
 mod synth_bar;

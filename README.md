@@ -133,7 +133,8 @@ that play: 1–9 (mute, Shift: solo) and Q–P (hear a track) are read by their 
   tempo), PATTERN (the pattern list, its length, new, duplicate, and INFO: its name, description and tags in one form),
   EDIT (quantize, humanize, clear, compact), GENERATE (style, ♫, auto, the drum, bass and
   chord lines, scale, key and the three macros), KIT and VIEW. Everything that acts on the
-  whole pattern is there; the menus keep it too.
+  whole pattern is there; the menus keep it too. In the song view, a SPECTRUM card takes
+  the place of EDIT and GENERATE: the sound playing in 32 bands, from 30 Hz to 16 kHz.
 - **PATT** / **SONG** (the mode switch of the header): what **Space** plays, the
   pattern in a loop or the song. Only the switch changes it: the views (grid, piano roll,
   song panel, synth, mixer, and their keys) leave it as it is. In song mode the grid and
