@@ -17,12 +17,13 @@ use ordrumbox_dsp::synth::{WIDTH_MAX, WIDTH_MIN};
 /// [`super::DEFAULTS`] so a hydrated preset keeps the keys it was written
 /// with. The groups `filter2` and `voice` are made of them alone: a preset
 /// holds them only once one of their controls is set.
-pub(super) const EXTRA_FIELDS: [(&str, &str); 28] = [
+pub(super) const EXTRA_FIELDS: [(&str, &str); 30] = [
     ("filter", "slope"),
     ("vco1", "semitone"),
     ("vco2", "semitone"),
     ("vco3", "semitone"),
     ("vco1", "width"),
+    ("vco1", "subWave"),
     ("vco2", "width"),
     ("vco2", "ring"),
     ("vco2", "sync"),
@@ -34,6 +35,7 @@ pub(super) const EXTRA_FIELDS: [(&str, &str); 28] = [
     ("filterEnv", "sustain"),
     ("filterEnv", "release"),
     ("filterEnv", "invert"),
+    ("filterEnv", "curve"),
     ("filter2", "type"),
     ("filter2", "freq"),
     ("filter2", "Q"),

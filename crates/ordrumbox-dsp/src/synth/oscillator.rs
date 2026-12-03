@@ -180,6 +180,9 @@ pub(super) fn sawtooth(phase: f64, dt: f64) -> f64 {
 pub const WIDTH_MIN: f64 = 0.02;
 pub const WIDTH_MAX: f64 = 0.98;
 
+/// The width of the plain square: high for half the cycle.
+pub(super) const SQUARE_WIDTH: f64 = 0.5;
+
 /// The band-limited pulse at `phase`, high for the first `width` of the cycle
 /// (0.5: the square), moving by `dt` a sample. A width other than a half
 /// leaves a constant offset, as a console's pulse does.

@@ -98,10 +98,11 @@ impl SynthVoice {
             let mono = self.single_oscillators(p, b, frequencies, gains, ring_amount);
             [mono, mono]
         };
-        // One cycle over two of oscillator 1: an octave below it.
+        // One cycle over two of oscillator 1: an octave below it, at half its step.
         if sub_gain > SILENT {
-            let sub =
-                sin_lookup(b.tables.sine, (crate::wrap(self.osc_cycle[0][0], 2.0) + self.phase[0][0]) * 0.5) * sub_gain;
+            let phase = (crate::wrap(self.osc_cycle[0][0], 2.0) + self.phase[0][0]) * 0.5;
+            let dt = phase_step(frequencies[0], b.sample_rate).abs() * 0.5;
+            let sub = oscillator(b.tables, p.sub_wave, phase, dt, 0.0, SQUARE_WIDTH) * sub_gain;
             sum = sum.map(|side| side + sub);
         }
         sum

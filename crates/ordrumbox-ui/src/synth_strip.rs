@@ -7,7 +7,7 @@
 
 use ordrumbox_core::json::{Object, Value};
 use ordrumbox_engine::synth_model as model;
-use ordrumbox_engine::synth_preset::{SEMITONE_RANGE, WAVES};
+use ordrumbox_engine::synth_preset::{SEMITONE_RANGE, SUB_WAVES, WAVES};
 
 use crate::panel::{Id, Item, Kind};
 use crate::scale::Scale;
@@ -24,8 +24,9 @@ const WAVE_LABELS: [&str; 5] = ["sin", "tri", "saw", "sqr", "rnd"];
 const WAVE_POINTS: usize = 48;
 
 /// A strip's controls in order: the key of the field, the label under it,
-/// its name in its tooltip.
-const CELLS: [(&str, &str, &str); 8] = [
+/// its name in its tooltip. VCO1's sub-oscillator wave comes last, beside
+/// the sub's level it borrows.
+const CELLS: [(&str, &str, &str); 9] = [
     ("wave", "Wave", "Wave"),
     ("octave", "Oct", "Octave"),
     ("semitone", "Semi", "Semitone"),
@@ -34,6 +35,7 @@ const CELLS: [(&str, &str, &str); 8] = [
     ("gain", "Gain", "Gain"),
     ("sync", "Sync", "Sync"),
     ("ring", "Ring", "Ring"),
+    ("subWave", "SubW", "Sub wave"),
 ];
 
 /// Whether `group` is an oscillator, drawn as a strip of its own controls.
@@ -59,7 +61,8 @@ pub(crate) fn push_strip(
         let fi = fields.iter().position(|f| *f == path)?;
         let id = Id::synth_field(fi);
         let kind = match *key {
-            "wave" => wave_spin(draft, &path),
+            "wave" => wave_spin(draft, &path, &WAVES),
+            "subWave" => wave_spin(draft, &path, &SUB_WAVES),
             "octave" => {
                 let range = model::find_meta(&path).map_or((-4.0, 4.0), |m| (m.min, m.max));
                 whole_spin(draft, &path, range)
@@ -100,23 +103,24 @@ pub(crate) fn tip(draft: &Object, path: &str) -> Option<[String; 2]> {
         return is_strip(card).then(|| value_tip(draft, (card, path), name)).flatten();
     }
     let (group, key) = path.split_once('.')?;
-    if !is_strip(group) || matches!(key, "wave" | "sync") {
+    if !is_strip(group) || matches!(key, "wave" | "subWave" | "sync") {
         return None;
     }
     let (.., name) = CELLS.iter().find(|(k, ..)| *k == key)?;
     value_tip(draft, (group, path), name)
 }
 
-/// The wave of `path` (an oscillator's or an LFO's) on a spin: its
-/// picture, ▲▼ through the waves.
-pub(crate) fn wave_spin(draft: &Object, path: &str) -> Kind {
+/// The wave of `path` (an oscillator's, an LFO's or the sub-oscillator's)
+/// on a spin: its picture, ▲▼ through `waves` (some of [`WAVES`]).
+pub(crate) fn wave_spin(draft: &Object, path: &str, waves: &[&'static str]) -> Kind {
     let current = model::get(draft, path).and_then(Value::to_text).unwrap_or_default();
-    let selected = WAVES.iter().position(|w| *w == current).unwrap_or(0);
+    let selected = waves.iter().position(|w| *w == current).unwrap_or(0);
+    let label = |wave: &str| WAVES.iter().zip(WAVE_LABELS).find_map(|(w, label)| (*w == wave).then_some(label));
     Kind::Spin {
-        values: WAVES.iter().map(|w| (*w).to_owned()).collect(),
-        labels: WAVE_LABELS.iter().map(|l| (*l).to_owned()).collect(),
+        values: waves.iter().map(|w| (*w).to_owned()).collect(),
+        labels: waves.iter().map(|w| label(w).unwrap_or(w).to_owned()).collect(),
         selected,
-        curve: model::wave_shape(WAVES[selected], WAVE_POINTS),
+        curve: model::wave_shape(waves.get(selected).copied().unwrap_or(WAVES[0]), WAVE_POINTS),
     }
 }
 

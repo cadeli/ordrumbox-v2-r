@@ -1011,7 +1011,8 @@ A knob an LFO moves is purple and follows it. VCO1 to VCO3 share one card, a str
 <tr><td>Semi</td><td>−12 to +12</td><td>Semitones on top of the octave: +7 is a fifth up, for toms, bells and basses.</td></tr>
 <tr><td>detune</td><td>−100 to +100 cents</td><td>Fine tuning.</td></tr>
 <tr><td>width</td><td>0.02–0.98 (default 0.5)</td><td>How long a square wave stays high in a cycle: 0.5 is the plain square, 0.25 and 0.125 are the thin pulses of 8-bit consoles. Square wave only.</td></tr>
-<tr><td><strong>VCO1</strong> only</td><td>Sub</td><td>0–1</td><td>Sub-oscillator: a sine an octave below VCO1. Switched off, VCO1 takes it with it.</td></tr>
+<tr><td rowspan="2"><strong>VCO1</strong> only</td><td>Sub</td><td>0–1</td><td>Sub-oscillator: an octave below VCO1. Switched off, VCO1 takes it with it.</td></tr>
+<tr><td>SubW</td><td>sin, tri, sqr (default sin)</td><td>The sub-oscillator's wave: a square or a triangle gives a bass more body under the filter than the plain sine.</td></tr>
 <tr><td rowspan="2"><strong>VCO2</strong> only</td><td>Ring</td><td>0–1</td><td>Ring modulation: VCO2 multiplied by VCO1 (at 1, only the product sounds). Two oscillators at a ratio that is not a whole number give the metallic tones of cymbals, bells and cowbells. VCO1 drives it even at gain 0, not switched off.</td></tr>
 <tr><td>sync</td><td>Off, VCO1</td><td>Hard sync: VCO2 restarts its cycle with each cycle of VCO1, so it sounds at VCO1's pitch with a timbre set by its own octave and detune (sweep them with an LFO or the matrix for the classic sync sweep).</td></tr>
 <tr><td rowspan="3"><strong>Unison</strong></td><td>Layers</td><td>1–8</td><td>Each oscillator sounds as this many detuned layers, each starting at its own phase (1: off). The level stays that of one layer.</td></tr>
@@ -1043,8 +1044,9 @@ A knob an LFO moves is purple and follows it. VCO1 to VCO3 share one card, a str
 <tr><td>drive</td><td>0–1</td><td>Saturation into the filter.</td></tr>
 <tr><td>slope</td><td>12 dB, 24 dB</td><td>Per octave.</td></tr>
 <tr><td>Env</td><td>0–1</td><td>How far the filter envelope moves the cutoff: towards the top, or towards the bottom when inverted.</td></tr>
-<tr><td rowspan="2"><strong>Filter Env</strong></td><td>A, D, S, R</td><td>0–2 s, 0–4 s, 0–1, 0–4 s</td><td>The filter envelope's own ADSR. Until one is set, it rises over the envelope's attack and falls to nothing over its decay, as in the presets before it (the faders show those values); touching one gives it all four, and an amount of 0.5 when it had none.</td></tr>
+<tr><td rowspan="3"><strong>Filter Env</strong></td><td>A, D, S, R</td><td>0–2 s, 0–4 s, 0–1, 0–4 s</td><td>The filter envelope's own ADSR. Until one is set, it rises over the envelope's attack and falls to nothing over its decay, as in the presets before it (the faders show those values); touching one gives it all four, and an amount of 0.5 when it had none.</td></tr>
 <tr><td>invert</td><td>on, off</td><td>On: the envelope closes the filter (towards 20 Hz) instead of opening it.</td></tr>
+<tr><td>curve</td><td>Lin, Oct (default Lin)</td><td>Under invert. How the envelope's level moves the cutoff on its way to the top (or the bottom): <strong>Lin</strong> counts in hertz, so from 200 Hz half the way is already 10 kHz; <strong>Oct</strong> counts in octaves, so half the way is 2 kHz. Oct makes plucks and basses easier to shape in the low and middle range; both reach the same end.</td></tr>
 <tr><td rowspan="3"><strong>Filter 2</strong> (in Filter's card)</td><td>type</td><td>LP, HP, BP, NT (default HP)</td><td>A second filter after the first, 12 dB per octave, off until turned on: a highpass at 100 Hz to clear a bass's mud, a lowpass to soften a lead, a band-pass with the first for a vowel.</td></tr>
 <tr><td>freq</td><td>20 Hz – 20 kHz (default 100)</td><td>Its cutoff; a matrix target (filter2.freq).</td></tr>
 <tr><td>Q</td><td>0.1–24 (default 0.7)</td><td>Its resonance.</td></tr>

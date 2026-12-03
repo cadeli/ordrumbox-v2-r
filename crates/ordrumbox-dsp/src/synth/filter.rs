@@ -16,6 +16,15 @@ pub(super) fn cutoff_coefficient(freq: f64, sample_rate: f64) -> f64 {
     (PI * freq / sample_rate).tan()
 }
 
+/// `cutoff` moved `depth` (0–1) of the way to `end`, both Hz, counted in
+/// octaves: from 200 Hz halfway to 20 kHz is 2 kHz. A cutoff a modulation
+/// pushed out of the audible range starts from its edge.
+#[inline]
+pub(super) fn octaves_towards(cutoff: f64, end: f64, depth: f64) -> f64 {
+    let from = within(cutoff, crate::MIN_FILTER_FREQ, crate::MAX_FILTER_FREQ);
+    from * (depth * (end / from).ln()).exp()
+}
+
 /// The coefficients of a stage at coefficient `g` and damping `k`, which a
 /// modulation may have pushed out of range.
 #[inline]
@@ -31,5 +40,15 @@ mod tests {
     fn the_cutoff_stops_below_half_the_sample_rate() {
         assert!((cutoff_coefficient(1e9, 8_000.0) - (PI * MAX_CUTOFF_RATIO).tan()).abs() < 1e-9);
         assert_eq!(cutoff_coefficient(0.0, 48_000.0), (PI * crate::MIN_FILTER_FREQ / 48_000.0).tan());
+    }
+
+    #[test]
+    fn octaves_split_the_way_evenly() {
+        let close = |a: f64, b: f64| (a - b).abs() < 1e-6 * b;
+        assert!(close(octaves_towards(200.0, 20_000.0, 0.5), 2_000.0));
+        assert!(close(octaves_towards(200.0, 20_000.0, 0.0), 200.0));
+        assert!(close(octaves_towards(200.0, 20_000.0, 1.0), 20_000.0));
+        assert!(close(octaves_towards(8_000.0, 20.0, 0.5), 400.0), "closing, down as many octaves");
+        assert!(octaves_towards(-50.0, 20_000.0, 0.5).is_finite(), "a cutoff modulated below zero");
     }
 }

@@ -232,14 +232,33 @@ pub struct PitchEnv {
     pub decay: f64,
 }
 
-/// The filter envelope: its stages, and which way it moves the cutoff.
-#[derive(Debug, Clone, Copy, PartialEq)]
+/// The filter envelope: its stages, and which way and how it moves the cutoff.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct FilterEnv {
     /// Its own ADSR; `None`: up over the amplitude envelope's attack, down
     /// over its decay, then off (the presets written before it had one).
     pub adsr: Option<Adsr>,
     /// Whether it closes the filter (towards its lowest cutoff) instead of opening it.
     pub is_inverted: bool,
+    /// How its level moves the cutoff on the way to the end of the range.
+    pub curve: FilterEnvCurve,
+}
+
+/// How the filter envelope moves the cutoff towards the top (or, inverted,
+/// the bottom) of the range at a level between 0 and 1.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum FilterEnvCurve {
+    /// A share of the way in Hz: half the level from 200 Hz is already 10 kHz
+    /// (the presets written before the choice).
+    #[default]
+    Linear,
+    /// A share of the way in octaves: half the level from 200 Hz is 2 kHz.
+    Octaves,
+}
+
+impl FilterEnvCurve {
+    /// Every curve, each at its code.
+    pub const ALL: [Self; 2] = [Self::Linear, Self::Octaves];
 }
 
 /// The second filter: a 12 dB/oct stage of its own, after the first or beside it.
@@ -337,6 +356,8 @@ pub struct SynthPatch {
     pub drive: f64,
     pub pitch_env: PitchEnv,
     pub sub_gain: f64,
+    /// The sub-oscillator's wave: [`Wave::Sine`], [`Wave::Triangle`] or [`Wave::Square`].
+    pub sub_wave: Wave,
     pub envelope: Adsr,
     pub volume: f64,
     pub pan: f64,
@@ -398,6 +419,7 @@ impl Default for SynthPatch {
             drive: 0.0,
             pitch_env: PitchEnv { amount: 0.0, decay: PITCH_ENV_DECAY_DEFAULT },
             sub_gain: 0.0,
+            sub_wave: Wave::Sine,
             envelope: Adsr { attack: 0.01, decay: 0.1, sustain: 0.7, release: 0.1 },
             volume: 0.8,
             pan: 0.0,
@@ -405,7 +427,7 @@ impl Default for SynthPatch {
             lfo1: lfo,
             lfo2: lfo,
             filter_env_amount: 0.0,
-            filter_env: FilterEnv { adsr: None, is_inverted: false },
+            filter_env: FilterEnv::default(),
             filter2: None,
             voice_mode: VoiceMode::Poly,
             glide_seconds: 0.0,

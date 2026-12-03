@@ -5,7 +5,7 @@ use ordrumbox_core::json::Value;
 use ordrumbox_dsp::synth::FM_ALGORITHM_COUNT;
 
 use super::{FILTER_TYPES, MATRIX_SIZE, MATRIX_SOURCES, NOISE_MODES, OSC2_SYNCS, WAVES, matrix_targets};
-use crate::synth_preset::{FILTER2_ROUTINGS, SYNC_OFF, VOICE_MODES};
+use crate::synth_preset::{FILTER_ENV_CURVES, FILTER2_ROUTINGS, SUB_WAVES, SYNC_OFF, VOICE_MODES};
 
 /// The labels of the noise's modes, in the order of [`NOISE_MODES`].
 pub const NOISE_MODE_LABELS: [&str; 3] = ["Wht", "Long", "Shrt"];
@@ -22,6 +22,9 @@ pub const LFO_SYNCS: [(&str, &str); 8] = [
     ("1/8T", "1/8T"),
     ("1/16T", "1/16T"),
 ];
+
+/// The labels of the filter envelope's curves, in the order of [`FILTER_ENV_CURVES`].
+pub const FILTER_ENV_CURVE_LABELS: [&str; 2] = ["Lin", "Oct"];
 
 /// The labels of the voice's modes, in the order of [`VOICE_MODES`].
 pub const VOICE_MODE_LABELS: [&str; 3] = ["Poly", "Mono", "Leg"];
@@ -43,6 +46,7 @@ pub fn choice_labels(path: &str) -> Option<Vec<&'static str>> {
         "voice.mode" => VOICE_MODE_LABELS.to_vec(),
         "filter2.routing" => FILTER2_ROUTING_LABELS.to_vec(),
         "noise.mode" => NOISE_MODE_LABELS.to_vec(),
+        "filterEnv.curve" => FILTER_ENV_CURVE_LABELS.to_vec(),
         "filter.slope" => labels(&FILTER_SLOPES),
         "lfo.sync" | "lfo2.sync" => labels(&LFO_SYNCS),
         _ => return None,
@@ -50,10 +54,11 @@ pub fn choice_labels(path: &str) -> Option<Vec<&'static str>> {
 }
 
 /// The controls set from a list (`filter.slope` holds numbers).
-pub const CHOICE_PATHS: [&str; 15 + 2 * MATRIX_SIZE] = [
+pub const CHOICE_PATHS: [&str; 17 + 2 * MATRIX_SIZE] = [
     "vco1.wave",
     "vco2.wave",
     "vco3.wave",
+    "vco1.subWave",
     "vco2.sync",
     "lfo.wave",
     "lfo2.wave",
@@ -61,6 +66,7 @@ pub const CHOICE_PATHS: [&str; 15 + 2 * MATRIX_SIZE] = [
     "noise.filterType",
     "filter.slope",
     "noise.mode",
+    "filterEnv.curve",
     "lfo.sync",
     "lfo2.sync",
     "filter2.type",
@@ -107,6 +113,8 @@ pub fn choices(path: &str) -> Option<Vec<&'static str>> {
         "filter2.routing" => FILTER2_ROUTINGS.to_vec(),
         "filter.slope" => values(&FILTER_SLOPES),
         "noise.mode" => NOISE_MODES.to_vec(),
+        "vco1.subWave" => SUB_WAVES.to_vec(),
+        "filterEnv.curve" => FILTER_ENV_CURVES.to_vec(),
         "vco2.sync" => OSC2_SYNCS.to_vec(),
         "lfo.sync" | "lfo2.sync" => values(&LFO_SYNCS),
         _ if is_matrix_line(path, "source") => MATRIX_SOURCES.to_vec(),

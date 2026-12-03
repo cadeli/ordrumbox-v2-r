@@ -215,6 +215,8 @@ pub(crate) fn field_tip(draft: &Object, path: &str) -> Option<[String; 2]> {
         Some(Value::Bool(on)) => on_off(*on),
         Some(Value::String(text)) => text.clone(),
         None if model::SWITCHES.contains(&path) => on_off(false),
+        // A list unset plays its first value (an extra field: the sub's sine, the linear curve).
+        None if let Some(first) = model::choices(path).and_then(|values| values.first().copied()) => first.to_owned(),
         // A number unset and with no default (the semitones) is 0, as its spin shows.
         _ => value_tip(draft, (card, path), name).map_or_else(|| Format::Fmt.value(0.0, ""), |[_, value]| value),
     };

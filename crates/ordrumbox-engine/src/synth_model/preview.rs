@@ -5,6 +5,8 @@ use ordrumbox_core::json::{Object, Value};
 use ordrumbox_dsp::lfo::{self, Wave};
 use ordrumbox_dsp::synth::{FM_ALGORITHM_MAX, WIDTH_MAX, WIDTH_MIN, fm_frequencies, ring, saturate};
 
+use crate::synth_preset::SUB_WAVES;
+
 use super::{
     LFOS, OSCILLATORS, WAVES, defaults, extra_value, is_flagged, is_osc2_synced, lfo_scale, number, routes_of, text,
 };
@@ -145,6 +147,7 @@ pub fn scope(draft: &Object, time: f64, bpm: f64) -> Vec<f64> {
     // Rounded to a routing, as the voice does.
     let fm_algorithm = number(draft, "fm.algo").unwrap_or(0.0).round().clamp(0.0, FM_ALGORITHM_MAX);
     let sub_gain = osc1_share * number(draft, "subGain").unwrap_or(0.0);
+    let sub_wave = text(draft, "vco1.subWave").filter(|wave| SUB_WAVES.contains(wave)).unwrap_or(SUB_WAVES[0]);
     let drive = (number(draft, "filter.drive").unwrap_or(0.0) + modded("filter.drive")).clamp(0.0, 1.0);
     let base = 4.0 / SAMPLES as f64;
     let inc: Vec<f64> = ratio.iter().map(|r| base * r).collect();
@@ -160,7 +163,7 @@ pub fn scope(draft: &Object, time: f64, bpm: f64) -> Vec<f64> {
         };
         advance(&mut phase, &mut cycle, increments, is_synced);
         let sub = if sub_gain > 0.0 {
-            wave_at("sine", (cycle[0].rem_euclid(2.0) + phase[0]) * 0.5, 0.0, 0.5) * sub_gain
+            wave_at(sub_wave, (cycle[0].rem_euclid(2.0) + phase[0]) * 0.5, 0.0, 0.5) * sub_gain
         } else {
             0.0
         };

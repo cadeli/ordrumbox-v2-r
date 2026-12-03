@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### New
+- **Synth**: the filter envelope can move the cutoff in octaves (Filter Env, **curve**), for plucks and basses
+  easier to shape in the low range; the sub-oscillator plays a sine, a triangle or a square (VCO1, **SubW**).
+  Existing presets sound the same.
+
 ## 0.1.4
 
 ### New

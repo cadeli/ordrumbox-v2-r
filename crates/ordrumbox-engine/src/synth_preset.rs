@@ -11,8 +11,8 @@ use ordrumbox_dsp::SynthPatch;
 use ordrumbox_dsp::lfo::Wave;
 use ordrumbox_dsp::slope::FilterMode;
 use ordrumbox_dsp::synth::patch::{
-    Adsr, Filter2, Filter2Routing, FilterEnv, MATRIX_SIZE, MatrixRoute, MatrixSource, MatrixTarget, NoiseMode,
-    PITCH_ENV_DECAY_DEFAULT, PitchEnv, SynthBypass, SynthLfo, VoiceMode,
+    Adsr, Filter2, Filter2Routing, FilterEnv, FilterEnvCurve, MATRIX_SIZE, MatrixRoute, MatrixSource, MatrixTarget,
+    NoiseMode, PITCH_ENV_DECAY_DEFAULT, PitchEnv, SynthBypass, SynthLfo, VoiceMode,
 };
 use ordrumbox_dsp::synth::{FM_ALGORITHM_MAX, MAX_PITCH_ENV_SEMITONES, MAX_UNISON};
 
@@ -31,6 +31,11 @@ const SYNTH_TRIM: f64 = 0.707_945_784_384_137_9;
 pub const WAVES: [&str; 5] = ordrumbox_dsp::lfo::WAVE_NAMES;
 /// The filter types, by code (a strip's and a synth voice's filter mode).
 pub const FILTER_TYPES: [&str; 4] = ["lowpass", "highpass", "bandpass", "notch"];
+/// The sub-oscillator's waves (`vco1.subWave`), by code: the three of [`WAVES`] it plays.
+pub const SUB_WAVES: [&str; 3] = ["sine", "triangle", "square"];
+const SUB_WAVE_CHOICES: [Wave; 3] = [Wave::Sine, Wave::Triangle, Wave::Square];
+/// How the filter envelope moves the cutoff (`filterEnv.curve`), by code: in Hz, or in octaves.
+pub const FILTER_ENV_CURVES: [&str; 2] = ["linear", "octaves"];
 /// The noise's modes, by code: white, the console's long and short shift register.
 pub const NOISE_MODES: [&str; 3] = ["white", "long", "short"];
 /// The clock rate of the console noise, Hz: its range, and what a preset without one gets.
@@ -590,6 +595,7 @@ pub fn synth_patch(preset: &Value, note: SynthNote) -> SynthPatch {
         // Bypassed, it keeps its amount: the voice skips it (`SynthBypass::pitch_env`).
         pitch_env: pitch_env(at("pitchEnv")),
         sub_gain: level(at("subGain"), 0.0),
+        sub_wave: choice(get(vcos[0], "subWave"), &SUB_WAVES, &SUB_WAVE_CHOICES),
         envelope,
         volume: 1.0,
         pan: finite_or(note.pan, 0.0),
@@ -601,6 +607,7 @@ pub fn synth_patch(preset: &Value, note: SynthNote) -> SynthPatch {
         filter_env: FilterEnv {
             adsr: filter_adsr(at("filterEnv"), envelope),
             is_inverted: get(at("filterEnv"), "invert").is_some_and(Value::is_true),
+            curve: choice(get(at("filterEnv"), "curve"), &FILTER_ENV_CURVES, &FilterEnvCurve::ALL),
         },
         filter2: filter2(at("filter2"), is_value_flagged(preset, "filter2")),
         voice_mode: choice(get(voice, "mode"), &VOICE_MODES, &VoiceMode::ALL),
@@ -636,6 +643,13 @@ mod tests {
     use super::*;
     use ordrumbox_core::json;
     use ordrumbox_dsp::synth::patch::NOISE_RATE_DEFAULT;
+
+    #[test]
+    fn the_sub_waves_are_named_as_the_oscillators_are() {
+        for (name, wave) in SUB_WAVES.iter().zip(SUB_WAVE_CHOICES) {
+            assert_eq!(WAVES[usize::from(wave.code())], *name);
+        }
+    }
 
     #[test]
     fn a_level_outside_its_control_is_brought_inside() {
@@ -750,13 +764,16 @@ mod tests {
         let note = SynthNote { ratio: 1.0, velocity: 0.5, pan: 0.0, bpm: 120.0 };
         let read = |text: &str| synth_patch(&json::parse(text).unwrap(), note);
         let plain = read(r#"{"envelope":{"attack":0.02,"decay":0.3,"release":0.4}}"#);
-        assert_eq!(plain.filter_env, FilterEnv { adsr: None, is_inverted: false });
+        assert_eq!(plain.filter_env, FilterEnv::default());
+        assert_eq!(plain.sub_wave, Wave::Sine);
         assert_eq!((plain.filter2, plain.voice_mode, plain.glide_seconds), (None, VoiceMode::Poly, 0.0));
         // One stage set: the others from the amplitude envelope, no sustain.
-        let own =
-            read(r#"{"envelope":{"attack":0.02,"decay":0.3,"release":0.4},"filterEnv":{"sustain":0.6,"invert":true}}"#);
+        let own = read(
+            r#"{"envelope":{"attack":0.02,"decay":0.3,"release":0.4},"filterEnv":{"sustain":0.6,"invert":true,"curve":"octaves"},"vco1":{"subWave":"square"}}"#,
+        );
         let adsr = Adsr { attack: 0.02, decay: 0.3, sustain: 0.6, release: 0.4 };
-        assert_eq!(own.filter_env, FilterEnv { adsr: Some(adsr), is_inverted: true });
+        assert_eq!(own.filter_env, FilterEnv { adsr: Some(adsr), is_inverted: true, curve: FilterEnvCurve::Octaves });
+        assert_eq!(own.sub_wave, Wave::Square);
         let second = read(r#"{"filter2":{"freq":2000},"voice":{"mode":"legato","glide":9}}"#);
         let serial = Filter2 {
             mode: FilterMode::Highpass,

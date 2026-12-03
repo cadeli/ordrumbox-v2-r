@@ -518,7 +518,7 @@ pub(crate) fn knob_kind(draft: &Object, path: &str, lfo: &impl Fn(&str) -> Optio
 
 /// The fields whose control goes under another's, in its column: the
 /// field, the one it goes under.
-const STACKED: [(&str, &str); 1] = [("filter.slope", "filter.type")];
+const STACKED: [(&str, &str); 2] = [("filter.slope", "filter.type"), ("filterEnv.curve", "filterEnv.invert")];
 
 /// The controls of `group`, in its fields' order, as cells of a row; a
 /// field of [`STACKED`] right after the one it goes under.
@@ -540,7 +540,7 @@ pub(crate) fn field_cells(
                 }
                 None => knob_kind(draft, &path, lfo),
             },
-            Field::Wave => synth_strip::wave_spin(draft, &path),
+            Field::Wave => synth_strip::wave_spin(draft, &path, &ordrumbox_engine::synth_preset::WAVES),
             Field::List(options) => {
                 let (values, labels, selected) = list_choice(draft, &path, options);
                 Kind::spin(values, labels, selected)

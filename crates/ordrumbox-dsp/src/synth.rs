@@ -38,7 +38,7 @@ pub use cross_mod::ring;
 use cross_mod::{Moved, cycle_starts, restart};
 pub use drive::saturate;
 use envelope::{Envelope, FilterEnvelope, Segment};
-use filter::{coefficients, cutoff_coefficient};
+use filter::{coefficients, cutoff_coefficient, octaves_towards};
 use filter2::Filter2Stage;
 pub use filter2::balance_gains;
 pub use modulation::lfo_swing;
@@ -50,10 +50,10 @@ pub use oscillator::{
     FM_ALGORITHM_COUNT, FM_ALGORITHM_MAX, FM_DEVIATION, WIDTH_MAX, WIDTH_MIN, fm_frequencies, fm_modulators,
 };
 use oscillator::{
-    LFSR_SEED, NOISE_SEED, WaveTables, lfsr_sample, lfsr_step, noise_sample, noise_seed, oscillator, phase_step,
-    sin_lookup, sine_table, xorshift32,
+    LFSR_SEED, NOISE_SEED, SQUARE_WIDTH, WaveTables, lfsr_sample, lfsr_step, noise_sample, noise_seed, oscillator,
+    phase_step, sine_table, xorshift32,
 };
-use patch::{Adsr, Filter2Routing, MatrixSource, MatrixTarget, NoiseMode, SynthLfo, SynthPatch};
+use patch::{Adsr, Filter2Routing, FilterEnvCurve, MatrixSource, MatrixTarget, NoiseMode, SynthLfo, SynthPatch};
 pub use pitch_env::MAX_PITCH_ENV_SEMITONES;
 use pitch_env::{PitchFall, fall_per_sample};
 pub use retrigger::Retrigger;
@@ -494,11 +494,15 @@ impl SynthVoice {
             && let Some(level) = self.filter_env_level(p, env, time, t)
         {
             let depth = filter_env_amount * level;
-            if p.filter_env.is_inverted {
-                cutoff -= (cutoff - crate::MIN_FILTER_FREQ).max(0.0) * depth;
-            } else {
-                cutoff += (crate::MAX_FILTER_FREQ - cutoff) * depth;
-            }
+            let is_inverted = p.filter_env.is_inverted;
+            cutoff = match p.filter_env.curve {
+                FilterEnvCurve::Linear if is_inverted => cutoff - (cutoff - crate::MIN_FILTER_FREQ).max(0.0) * depth,
+                FilterEnvCurve::Linear => cutoff + (crate::MAX_FILTER_FREQ - cutoff) * depth,
+                FilterEnvCurve::Octaves => {
+                    let end = if is_inverted { crate::MIN_FILTER_FREQ } else { crate::MAX_FILTER_FREQ };
+                    octaves_towards(cutoff, end, depth)
+                }
+            };
         }
         if filter_open.abs() > SILENT {
             cutoff += (crate::MAX_FILTER_FREQ - cutoff) * filter_open;
@@ -787,6 +791,23 @@ mod tests {
     }
 
     #[test]
+    fn the_sub_plays_its_wave_an_octave_below() {
+        let sub = |sub_wave| {
+            let out = held(SynthPatch { osc_gain: [0.0; 3], sub_gain: 1.0, sub_wave, ..SynthPatch::default() }, 48_000);
+            [50.0, 100.0, 150.0].map(|f| tone_level(&out, f))
+        };
+        let [sine, triangle, square] = [Wave::Sine, Wave::Triangle, Wave::Square].map(sub);
+        for [fundamental, second, third] in [sine, triangle, square] {
+            assert!(fundamental > 100.0 * second, "odd partials only");
+            assert!(fundamental > third, "the octave below the oscillator");
+        }
+        assert!(sine[2] < 0.01 * sine[0], "{sine:?}");
+        // The square's third partial is a third of its fundamental, the triangle's a ninth.
+        assert!(square[2] > 0.25 * square[0], "{square:?}");
+        assert!(triangle[2] > 0.08 * triangle[0] && triangle[2] < 0.15 * triangle[0], "{triangle:?}");
+    }
+
+    #[test]
     fn fm_keeps_the_pitch_and_follows_the_note() {
         // The carrier goes well below zero on every cycle of its modulator.
         let spectrum = |freq: f64| {
@@ -947,8 +968,8 @@ mod tests {
     fn a_filter_adsr_holds_its_sustain_until_the_release() {
         use super::patch::FilterEnv;
         let adsr = Adsr { attack: 0.001, decay: 0.1, sustain: 0.5, release: 0.1 };
-        let held = swept(FilterEnv { adsr: Some(adsr), is_inverted: false }, 200.0);
-        let legacy = swept(FilterEnv { adsr: None, is_inverted: false }, 200.0);
+        let held = swept(FilterEnv { adsr: Some(adsr), ..FilterEnv::default() }, 200.0);
+        let legacy = swept(FilterEnv::default(), 200.0);
         // Half open from 0.1 s to the release at 0.5 s; the older one is shut by then.
         assert!(held[5] > 10.0 * legacy[5], "{held:?} {legacy:?}");
         assert!((held[4] - held[8]).abs() < 0.1 * held[4], "{held:?}");
@@ -956,10 +977,28 @@ mod tests {
     }
 
     #[test]
+    fn a_filter_envelope_in_octaves_opens_the_low_end_gently() {
+        use super::patch::{FilterEnv, FilterEnvCurve};
+        // Held at half: 10 kHz from 200 Hz in Hz, 2 kHz in octaves.
+        let adsr = Some(Adsr { attack: 0.001, decay: 0.001, sustain: 0.5, release: 0.1 });
+        let linear = swept(FilterEnv { adsr, ..FilterEnv::default() }, 200.0);
+        let octaves = swept(FilterEnv { adsr, curve: FilterEnvCurve::Octaves, ..FilterEnv::default() }, 200.0);
+        assert!(
+            octaves[5] < 0.9 * linear[5],
+            "the 2 kHz partial at the cutoff, not far below it: {octaves:?} {linear:?}"
+        );
+        assert!(octaves[5] > 0.3 * linear[5], "but well open: {octaves:?} {linear:?}");
+        let full = Some(Adsr { attack: 0.001, decay: 0.001, sustain: 1.0, release: 0.1 });
+        let [linear, octaves] = [FilterEnvCurve::Linear, FilterEnvCurve::Octaves]
+            .map(|curve| swept(FilterEnv { adsr: full, curve, ..FilterEnv::default() }, 200.0));
+        assert!((octaves[5] - linear[5]).abs() < 1e-6 * linear[5], "the same top: {octaves:?} {linear:?}");
+    }
+
+    #[test]
     fn an_inverted_filter_envelope_closes_the_filter() {
         use super::patch::FilterEnv;
         let adsr = Adsr { attack: 0.001, decay: 0.1, sustain: 1.0, release: 0.1 };
-        let closed = swept(FilterEnv { adsr: Some(adsr), is_inverted: true }, 8_000.0);
+        let closed = swept(FilterEnv { adsr: Some(adsr), is_inverted: true, ..FilterEnv::default() }, 8_000.0);
         // Shut while held, open again once released.
         assert!(closed[5] < 0.05 * closed[14], "{closed:?}");
     }
