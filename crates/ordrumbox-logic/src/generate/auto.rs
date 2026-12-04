@@ -470,26 +470,25 @@ pub fn pattern_scale(pattern: &Pattern) -> Option<String> {
     pattern_value(pattern, SCALE).and_then(Value::to_text).filter(|s| !s.is_empty())
 }
 
-/// The key of `pattern` set to `offset` semitones, its lines made again
-/// from its seed when it has generated ones.
-pub fn set_key(g: &mut AutoGenerator<'_>, pattern: &mut Pattern, offset: f64) {
+/// The key of `pattern`'s generated lines set to `offset` semitones; its
+/// notes stay as they are.
+pub fn set_key(pattern: &mut Pattern, offset: f64) {
     pattern.extra.insert(KEY_OFFSET, Value::Number(offset));
-    redraw_seeded(g, pattern);
 }
 
-/// The scale of `pattern` set to `scale`, its lines made again from its
-/// seed when it has generated ones.
-pub fn set_scale(g: &mut AutoGenerator<'_>, pattern: &mut Pattern, scale: &str) {
+/// The scale of `pattern`'s generated lines set to `scale`; its notes stay
+/// as they are.
+pub fn set_scale(pattern: &mut Pattern, scale: &str) {
     pattern.extra.insert(SCALE, Value::from(scale));
-    redraw_seeded(g, pattern);
 }
 
-/// The lines of a generated pattern (one with a seed) drawn again from it;
-/// a pattern never generated keeps its notes.
-fn redraw_seeded(g: &mut AutoGenerator<'_>, pattern: &mut Pattern) {
-    if seed_of(pattern).is_some() {
-        seeded_lines(g, pattern, &Options::default());
-    }
+/// The style `pattern` is generated in set to `style` (`None`: none, the
+/// next generation draws one); its notes stay as they are.
+pub fn set_style(pattern: &mut Pattern, style: Option<&str>) {
+    match style {
+        Some(name) => pattern.extra.insert(STYLE_KEY, Value::from(name)),
+        None => pattern.extra.remove(STYLE_KEY),
+    };
 }
 
 /// The pattern's seed, if it has one: a whole number from 0.

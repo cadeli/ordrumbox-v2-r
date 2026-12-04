@@ -78,7 +78,7 @@ const COMMAND_NAMES: [&str; 52] = [
     "set_pattern_beat_count",
     "set_bpm",
     "set_pattern_description",
-    "set_pattern_macro",
+    "recompose_pattern_macro",
     "set_pattern_tags",
     "set_song_settings",
     "set_steps_per_beat",
@@ -386,8 +386,8 @@ impl Fuzz {
             35 => {
                 let (key, value) = (self.pick(&[ENERGY, COMPLEXITY, VARIATION]), self.number(-20.0, 120.0).round());
                 let Self { editor, gen_rng, scales, styles, .. } = self;
-                editor.set_pattern_macro(p, key, value, (scales, styles), gen_rng);
-                Outcome::new("set_pattern_macro", true)
+                editor.recompose_pattern_macro(p, key, value, (scales, styles), gen_rng);
+                Outcome::new("recompose_pattern_macro", true)
             }
             36 => {
                 self.editor.toggle_pattern_auto(p);

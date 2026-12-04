@@ -3,6 +3,7 @@
 
 use super::Session;
 use super::session_labels::style_label;
+use crate::font;
 use crate::panel::Id;
 use crate::track_state::TrackState;
 use ordrumbox_core::json::Value;
@@ -22,15 +23,16 @@ impl Session {
         self.generators.learn(&self.editor).clone()
     }
 
-    /// The header's style list: style `name` (empty: a drawn one) for the
-    /// patterns to come, and the current pattern made again in it.
+    /// The header's style list: style `name` (empty: a drawn one) kept for
+    /// the pattern and the patterns to come; ♫ makes the pattern in it.
     pub fn choose_style(&mut self, name: &str) {
         self.generators.style = Some(name.to_owned()).filter(|n| !n.is_empty());
-        let style = self.generators.style.clone().or_else(|| {
-            let styles = self.generation_styles();
-            styles.drawn_name(&mut self.generators.rng).map(str::to_owned)
-        });
-        self.regenerate_pattern_in(style.as_deref());
+        if self.editor.set_pattern_style(self.pattern_index, self.generators.style.as_deref()) {
+            self.edited();
+        }
+        let styles = self.generation_styles();
+        let label = styles.get(name).map_or_else(|| "random".to_owned(), style_label);
+        self.message = format!("style {label}: {} makes the pattern in it", font::REGENERATE);
     }
 
     /// B, ♫: the pattern made again in its style (or the chosen one when it
@@ -62,35 +64,29 @@ impl Session {
         styles.get(style).map_or_else(|| style.to_owned(), style_label)
     }
 
-    /// A header macro (`composeEnergy`…) of the pattern set to `value`.
+    /// A header macro (`composeEnergy`…) of the pattern set to `value`;
+    /// the notes wait for the next generation.
     pub fn set_macro(&mut self, key: &'static str, value: f64) {
-        let styles = self.generation_styles();
-        let rng = &mut self.generators.rng;
-        let sources = (&self.generators.scales, &styles);
-        if self.editor.set_pattern_macro(self.pattern_index, key, value, sources, rng) {
+        if self.editor.set_pattern_macro(self.pattern_index, key, value) {
             self.edited();
         }
     }
 
-    /// The scale or key spin set to `value`: the pattern's generated lines
-    /// made again in it.
+    /// The scale or key spin set to `value`; the notes wait for the next
+    /// generation.
     pub(super) fn set_harmony(&mut self, id: Id, value: &str) {
-        let styles = self.generation_styles();
-        let rng = &mut self.generators.rng;
-        let sources = (&self.generators.scales, &styles);
         let p = self.pattern_index;
         let changed = match id {
             Id::PatternKey => match value.parse::<i32>() {
-                Ok(offset) => self.editor.set_pattern_key(p, offset, sources, rng),
+                Ok(offset) => self.editor.set_pattern_key(p, offset),
                 Err(e) => {
                     self.message = format!("key {value}: {e}");
                     return;
                 }
             },
-            _ => self.editor.set_pattern_scale(p, value, sources, rng),
+            _ => self.editor.set_pattern_scale(p, value),
         };
         if changed {
-            self.clamp_selection();
             self.edited();
         }
     }

@@ -68,9 +68,10 @@ impl Editor {
         true
     }
 
-    /// A generation macro of pattern `p` (`composeEnergy`…, 0–100) set to
-    /// `value`, its lines made again from its seed; a drag is one undo step.
-    pub fn set_pattern_macro(
+    /// `setPatternMacro`: a generation macro of pattern `p` (`composeEnergy`…,
+    /// 0–100) set to `value`, its lines made again from its seed; a drag is
+    /// one undo step.
+    pub fn recompose_pattern_macro(
         &mut self,
         p: usize,
         key: &'static str,
@@ -78,6 +79,21 @@ impl Editor {
         (scales, styles): (&Scales, &Styles),
         rng: &mut Rng,
     ) -> bool {
+        self.edit_macro(p, key, value, |pattern| {
+            generate::recompose(&mut AutoGenerator::new(scales, styles, rng), pattern);
+        })
+    }
+
+    /// A generation macro of pattern `p` (`composeEnergy`…, 0–100) set to
+    /// `value`, the notes as they are: the next generation follows it; a
+    /// drag is one undo step.
+    pub fn set_pattern_macro(&mut self, p: usize, key: &'static str, value: f64) -> bool {
+        self.edit_macro(p, key, value, |_| {})
+    }
+
+    /// A macro of pattern `p` written (whole, 0–100), then `then` on the
+    /// pattern, in one undo step that a drag coalesces.
+    fn edit_macro(&mut self, p: usize, key: &'static str, value: f64, then: impl FnOnce(&mut Pattern)) -> bool {
         let value = if value.is_finite() { value.clamp(0.0, MACRO_MAX).round() } else { MACRO_NEUTRAL };
         let coalesce = Some(format!("pattern:{p}:{key}"));
         let label = macro_name(key).unwrap_or(key);
@@ -87,43 +103,31 @@ impl Editor {
             coalesce,
             |pattern| {
                 pattern.extra.insert(key, Value::Number(value));
-                generate::recompose(&mut AutoGenerator::new(scales, styles, rng), pattern);
+                then(pattern);
             },
         )
         .is_some()
     }
 
-    /// The key of pattern `p` set to `offset` semitones (0–11), its
-    /// generated lines made again in it; one undo step.
-    pub fn set_pattern_key(
-        &mut self,
-        p: usize,
-        offset: i32,
-        (scales, styles): (&Scales, &Styles),
-        rng: &mut Rng,
-    ) -> bool {
+    /// The key of pattern `p` set to `offset` semitones (0–11), the notes as
+    /// they are: the next generation is in it; one undo step.
+    pub fn set_pattern_key(&mut self, p: usize, offset: i32) -> bool {
         let offset = offset.rem_euclid(ordrumbox_core::scales::OCTAVE);
-        let desc = |_: &Pattern| format!("Set key → +{offset}");
-        self.edit(p, desc, None, |pattern| {
-            generate::set_key(&mut AutoGenerator::new(scales, styles, rng), pattern, f64::from(offset));
-        })
-        .is_some()
+        self.edit(p, |_| format!("Set key → +{offset}"), None, |pattern| generate::set_key(pattern, f64::from(offset)))
+            .is_some()
     }
 
-    /// The scale of pattern `p` set to `scale`, its generated lines made
-    /// again in it; one undo step.
-    pub fn set_pattern_scale(
-        &mut self,
-        p: usize,
-        scale: &str,
-        (scales, styles): (&Scales, &Styles),
-        rng: &mut Rng,
-    ) -> bool {
-        let desc = |_: &Pattern| format!("Set scale → {scale}");
-        self.edit(p, desc, None, |pattern| {
-            generate::set_scale(&mut AutoGenerator::new(scales, styles, rng), pattern, scale);
-        })
-        .is_some()
+    /// The scale of pattern `p` set to `scale`, the notes as they are: the
+    /// next generation is in it; one undo step.
+    pub fn set_pattern_scale(&mut self, p: usize, scale: &str) -> bool {
+        self.edit(p, |_| format!("Set scale → {scale}"), None, |pattern| generate::set_scale(pattern, scale)).is_some()
+    }
+
+    /// The style of pattern `p` set to `style` (`None`: a drawn one at the
+    /// next generation), the notes as they are; one undo step.
+    pub fn set_pattern_style(&mut self, p: usize, style: Option<&str>) -> bool {
+        let desc = |_: &Pattern| format!("Set style → {}", style.unwrap_or("random"));
+        self.edit(p, desc, None, |pattern| generate::set_style(pattern, style)).is_some()
     }
 
     /// EVOLVE: every unlocked track of pattern `p` in auto mode, or all out of

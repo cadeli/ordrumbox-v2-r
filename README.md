@@ -138,7 +138,8 @@ that play: 1–9 (mute, Shift: solo) and Q–P (hear a track) are read by their 
   the place of EDIT and GENERATE: the sound playing in 32 bands, from 30 Hz to 16 kHz.
 - **Generate, Evolve, Perform**: three ways the app writes or plays for you. **Generate** writes
   notes once, on a click, one undo step: the GENERATE card and the **Generate** menu (DRUMS,
-  BASS and CHORDS, **Shift D**, **Shift S**, write that part alone). **Evolve** writes new lines
+  BASS and CHORDS, **Shift D**, **Shift S**, write that part alone); its style list, scale, key and
+  knobs change no note, they wait for the next click. **Evolve** writes new lines
   loop after loop on the tracks in auto mode: the EVOLVE LED of the LIVE card (or **Live >
   Evolve**) puts every unlocked track in auto mode, or out of it. **Perform** (below) plays moves
   over the notes without changing them. The **VAR** knob of the LIVE card sets how much Evolve and

@@ -26,6 +26,8 @@
   frequencies.
 
 ### Changed
+- **GENERATE and LIVE cards**: the style list, the scale and key spinners and the NRG, CPLX and VAR knobs
+  change no note any more; they are kept with the pattern for the next click on ♫, DRUMS, BASS or CHORDS.
 - **VU meters**: always shown on the track stripes; **Shift V**, **View > VU meters** and the Preferences line are gone.
 - **Grid**: each track has **A** (auto mode) and **L** (lock) boxes under **M** / **S**, a click on one turning
   it on and the other off; they replace the badge after the track's name.

@@ -446,25 +446,33 @@ fn the_parts_written_once_leave_auto_mode_as_it_is() {
 }
 
 #[test]
-fn a_patterns_key_and_scale_redraw_its_generated_lines_only() {
+fn a_patterns_settings_wait_for_the_next_generation() {
     let mut e = editor();
     let (scales, styles) = (Scales::default(), styles());
     let mut rng = ordrumbox_core::Rng::new(5);
-    // A pattern never generated keeps its notes: only the key is written.
-    let notes: Vec<_> = pattern(&e).tracks.iter().map(|t| t.notes.clone()).collect();
-    assert!(e.set_pattern_key(0, 14, (&scales, &styles), &mut rng));
-    assert_eq!(e.history().next_undo(), Some("Set key → +2"));
-    assert_eq!(crate::generate::pattern_key(pattern(&e)), 2.0);
-    assert_eq!(pattern(&e).tracks.iter().map(|t| t.notes.clone()).collect::<Vec<_>>(), notes);
-    // A generated one: its lines drawn again from its seed, in the scale asked.
     let p = e.generate_pattern(&scales, &styles, Some("funk"), &mut rng);
-    assert!(e.set_pattern_scale(p, "dorian", (&scales, &styles), &mut rng));
+    let lines = e.library().patterns[p].tracks.clone();
+    // Key, scale, style and macros are written, one undo step each; no note moves.
+    assert!(e.set_pattern_key(p, 14));
+    assert_eq!(e.history().next_undo(), Some("Set key → +2"));
+    assert_eq!(crate::generate::pattern_key(&e.library().patterns[p]), 2.0);
+    assert!(e.set_pattern_scale(p, "dorian"));
     assert_eq!(e.history().next_undo(), Some("Set scale → dorian"));
     assert_eq!(crate::generate::pattern_scale(&e.library().patterns[p]).as_deref(), Some("dorian"));
-    let lines = e.library().patterns[p].tracks.clone();
-    assert!(e.set_pattern_scale(p, "major", (&scales, &styles), &mut rng));
-    assert!(e.set_pattern_scale(p, "dorian", (&scales, &styles), &mut rng));
-    assert_eq!(e.library().patterns[p].tracks, lines, "the same scale, the same lines");
+    assert!(e.set_pattern_style(p, Some("reggae")));
+    assert_eq!(e.history().next_undo(), Some("Set style → reggae"));
+    assert!(e.set_pattern_macro(p, ordrumbox_core::style::ENERGY, 100.0));
+    assert_eq!(e.history().next_undo(), Some("Set energy → 100"));
+    assert_eq!(e.library().patterns[p].tracks, lines);
+    // ♫ then makes it in them.
+    assert!(e.regenerate_pattern(p, &scales, &styles, None, &mut rng));
+    let pattern = &e.library().patterns[p];
+    assert_eq!(pattern.extra.get(crate::generate::STYLE_KEY).and_then(Value::as_str), Some("reggae"));
+    assert_eq!(crate::generate::pattern_scale(pattern).as_deref(), Some("dorian"));
+    assert_eq!(crate::generate::pattern_key(pattern), 2.0);
+    // Random: no style kept, the next generation draws one.
+    assert!(e.set_pattern_style(p, None));
+    assert!(e.library().patterns[p].extra.get(crate::generate::STYLE_KEY).is_none());
     assert!(crate::generate::scale_names().contains(&"dorian"));
 }
 

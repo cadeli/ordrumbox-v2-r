@@ -125,7 +125,7 @@ impl Tools<'_> {
         }
         let styles = self.generation_styles();
         let rng = &mut *self.rng;
-        self.editor.set_pattern_macro(p, key, value, (self.scales, &styles), rng);
+        self.editor.recompose_pattern_macro(p, key, value, (self.scales, &styles), rng);
         let used = self.library().patterns[p].extra.get(key).and_then(Value::as_f64).unwrap_or(value);
         Ok(object([("macro", Value::from(name)), ("value", Value::from(used))]))
     }

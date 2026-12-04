@@ -132,7 +132,7 @@ would overwrite each other's library. You may go on anyway or quit.</p>
   <li>Click a step of the grid to switch it on (a note); click it again to switch it off.
       <kbd>Shift</kbd>+click a note to select it: the <a href="#note-editor">note editor</a> under the grid shows it.</li>
   <li>Click a track's name to select the track: the <a href="#track-editor">track editor</a> on the right shows its settings.</li>
-  <li>Pick a <strong>STYLE</strong> in the header, or press <kbd>Shift</kbd>+<kbd>B</kbd>, to make the pattern again in a style.</li>
+  <li>Pick a <strong>STYLE</strong> in the header, then click <strong>♫</strong> (or press <kbd>Shift</kbd>+<kbd>B</kbd>) to make the pattern again in it.</li>
   <li>Press <kbd>F1</kbd> at any time for the list of keys.</li>
 </ol>
 
@@ -474,7 +474,7 @@ empty.</p>
 <tr><td><strong>HUMAN</strong></td><td>Humanize: the same notes played a little off, as by hand (<strong>Edit › Humanize...</strong>).</td></tr>
 <tr><td><strong>CLEAR</strong></td><td>Every note of the pattern removed, its tracks kept.</td></tr>
 <tr><td><strong>COMPACT</strong></td><td>Each track's loop cut to the part it repeats.</td></tr>
-<tr><td rowspan="7"><strong>GENERATE</strong></td><td>Style list</td><td>The 14 styles, the learned styles, or random. Picking one makes the pattern again in it.</td></tr>
+<tr><td rowspan="7"><strong>GENERATE</strong></td><td>Style list</td><td>The 14 styles, the learned styles, or random: the style <strong>♫</strong> makes the pattern in. Picking one changes no note.</td></tr>
 <tr><td><strong>♫</strong> (<kbd>Shift</kbd>+<kbd>B</kbd>)</td><td>Make the pattern again in its style: its tracks, meter and lines, and the session's tempo. A track the style names keeps its sound and settings; the others go. Draws a new seed.</td></tr>
 <tr><td><strong>DRUMS</strong> <strong>BASS</strong> <strong>CHORDS</strong></td><td>New drum, bass or chord lines in the style, once: auto mode stays as it is (<strong>Generate › Generate drums / bass / chords</strong>).</td></tr>
 <tr><td>Scale spinner</td><td>The scale the pattern's generated bass and chord lines are in (<em>minor</em> until one is chosen).</td></tr>
@@ -492,7 +492,7 @@ empty.</p>
 <tr><td><strong>SHUF</strong></td><td>A random sample of the kit on every track (<kbd>Shift</kbd>+<kbd>K</kbd>).</td></tr>
 <tr><td><strong>VIEW</strong></td><td><strong>GRID</strong> <strong>ROLL</strong> <strong>SYNTH</strong> <strong>MIX</strong> <strong>KIT</strong></td><td>The main editor shown (lit); the song panel is the mode switch's <strong>SONG</strong>. <strong>KIT</strong> toggles the kit editor.</td></tr>
 </table>
-<p>The three knobs, the scale and the key remake the generated lines at once from the pattern's seed: the same values always give the same lines. A pattern that was never generated keeps its notes: its scale and key only wait for the next generation.</p>
+<p>The style list, the scale, the key and the three knobs change no note: they are kept with the pattern and wait for the next click on <strong>♫</strong>, <strong>DRUMS</strong>, <strong>BASS</strong> or <strong>CHORDS</strong> (VAR for the next loop of Evolve and Perform). Only a button writes notes.</p>
 
 <!-- ───────────────────────────────────────────────────────────── -->
 <h2 id="status">6. Status line and action log</h2>

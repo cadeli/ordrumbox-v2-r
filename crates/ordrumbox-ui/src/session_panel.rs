@@ -594,12 +594,15 @@ mod tests {
         s.mouse_up();
         assert!(matches!(s.chrome.overlay, Some(super::super::session_overlay::Overlay::NoteTool(_))));
         s.chrome.overlay = None;
-        // The key spin's ▲ and the scale chosen: written to the pattern, one undo step each.
+        // The key spin's ▲ and the scale chosen: written to the pattern, one
+        // undo step each, no note changed.
+        let lines = s.pattern().unwrap().tracks.clone();
         s.wheel(SIZE, center(c.key).0, center(c.key).1, 1, false, false);
         assert_eq!(generate::pattern_key(s.pattern().unwrap()), 1.0);
         assert_eq!(s.editor.history().next_undo(), Some("Set key → +1"));
         s.select(Id::PatternScale, "dorian");
         assert_eq!(generate::pattern_scale(s.pattern().unwrap()).as_deref(), Some("dorian"));
+        assert_eq!(s.pattern().unwrap().tracks, lines);
         // DRUMS: new drum lines, once: no track goes into auto mode.
         let drums = c.parts[0];
         click(&mut s, center(drums).0, center(drums).1);
@@ -652,8 +655,14 @@ mod tests {
         let text = include_str!("../../../assets/data/styles.json");
         s.generators.styles = Styles::from_json(&ordrumbox_core::json::parse(text).unwrap()).0;
         s.update();
-        // The header's style list: the pattern made again in reggae.
+        // The header's style list keeps reggae, no note changed; ♫ makes the pattern in it.
+        let before = s.pattern().unwrap().tracks.clone();
         s.select(Id::StyleList, "reggae");
+        assert_eq!(s.pattern().unwrap().tracks, before);
+        assert_eq!(s.editor.history().next_undo(), Some("Set style → reggae"));
+        let (x, y) =
+            center(panel::find(&s.panel_layout(SIZE.0, SIZE.1, Scale::ONE).items, Id::GeneratePattern).unwrap().rect);
+        click(&mut s, x, y);
         assert_eq!(s.message, "generated in reggae");
         let pattern = s.pattern().unwrap();
         assert_eq!(pattern.extra.get(generate::STYLE_KEY).and_then(|g| g.as_str()), Some("reggae"));
@@ -681,20 +690,16 @@ mod tests {
         s.reset_value(Id::Compose("composeHitsPerMeasure"), None);
         assert_eq!(s.track(0).unwrap().compose_hits_per_measure, None);
 
-        // The ENERGY knob: the one-drop's single kick played twice, its third beat kept.
-        s.set_value(Id::Macro(style::ENERGY), 100.0);
-        assert_eq!(s.editor.history().next_undo(), Some("Set energy → 100"));
-        let kick = s.track(0).unwrap();
-        assert_eq!(kick.notes.len(), 2);
-        assert!(kick.notes.iter().any(|n| (n.beat, n.step) == (2, 0)));
-        let layout = s.panel_layout(SIZE.0, SIZE.1, Scale::ONE);
-        let hits = panel::find(&layout.items, Id::Compose("composeHitsPerMeasure")).unwrap();
-        assert!(matches!(&hits.kind, Kind::Value { text, .. } if text == "1\u{2192}2*"), "{:?}", hits.kind);
-        // The same knob value makes the same lines.
+        // The ENERGY knob changes no note: the next generation follows it,
+        // the one-drop's single kick then played twice.
         let lines = s.pattern().unwrap().tracks.clone();
         s.set_value(Id::Macro(style::ENERGY), 60.0);
         s.set_value(Id::Macro(style::ENERGY), 100.0);
+        assert_eq!(s.editor.history().next_undo(), Some("Set energy → 100"));
         assert_eq!(s.pattern().unwrap().tracks, lines);
+        let layout = s.panel_layout(SIZE.0, SIZE.1, Scale::ONE);
+        let hits = panel::find(&layout.items, Id::Compose("composeHitsPerMeasure")).unwrap();
+        assert!(matches!(&hits.kind, Kind::Value { text, .. } if text == "1\u{2192}2*"), "{:?}", hits.kind);
 
         // A locked KICK stays through ♫; the other tracks get new lines.
         s.run(Command::LockTrack);
