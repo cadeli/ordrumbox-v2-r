@@ -125,7 +125,6 @@ pub enum Command {
     ImportFolder,
     SelectRandomPattern,
     SelectRandomDrumkit,
-    ToggleVus,
     ToggleToasts,
     NextColorScheme,
     ZoomIn,
@@ -263,8 +262,6 @@ pub struct MenuState {
     pub track_editor: bool,
     pub note_editor: bool,
     pub grid: bool,
-    /// VU meters on the track stripes (V).
-    pub show_vus: bool,
     /// Messages pop up as toasts (View > Toasts).
     pub show_toasts: bool,
     pub song_view: bool,

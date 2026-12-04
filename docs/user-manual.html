@@ -173,7 +173,7 @@ presets of its own and takes those. To start again from the starter library, use
 (<a href="#updates">section 21</a>), or <strong>File › Load the starter library...</strong> for the library alone.</p>
 <p><strong>Where you left off.</strong> The app starts on the pattern and the song you had chosen, in the mode
 (pattern or song) and the view you had open (grid, piano roll, song panel, synth, mixer), with the track editor, the note
-editor, the VU meters and the kit editor shown or hidden as you left them. It is written to <code>settings.json</code>
+editor and the kit editor shown or hidden as you left them. It is written to <code>settings.json</code>
 (<code>resume</code>) when you quit.</p>
 
 <!-- ───────────────────────────────────────────────────────────── -->
@@ -323,7 +323,7 @@ use <kbd>←</kbd> <kbd>→</kbd> between menus, <kbd>↑</kbd> <kbd>↓</kbd> b
 <tr><td>Humanize...</td><td></td><td>Play the notes a little early or late, softer or louder, by a random amount (<a href="#humanize">see Humanize</a>).</td></tr>
 <tr><td>Select all</td><td><kbd>Ctrl</kbd>+<kbd>A</kbd></td><td>Select the whole pattern as a zone.</td></tr>
 <tr><td>Deselect</td><td><kbd>Esc</kbd></td><td>Drop the selection and the cursor.</td></tr>
-<tr><td>Preferences...</td><td><kbd>Ctrl</kbd>+<kbd>,</kbd></td><td>Sound output, MIDI input, MIDI output and clock, metronome, VU meters, toasts.</td></tr>
+<tr><td>Preferences...</td><td><kbd>Ctrl</kbd>+<kbd>,</kbd></td><td>Sound output, MIDI input, MIDI output and clock, metronome, toasts.</td></tr>
 <tr><td>MIDI controls...</td><td></td><td>Bind the knobs of a MIDI controller (Learn, then turn the knob).</td></tr>
 </table>
 
@@ -339,7 +339,6 @@ use <kbd>←</kbd> <kbd>→</kbd> between menus, <kbd>↑</kbd> <kbd>↓</kbd> b
 <tr><td>Synth</td><td><kbd>F6</kbd>, <kbd>Ctrl</kbd>+<kbd>6</kbd></td><td>The synth editor as main editor.</td></tr>
 <tr><td>Mixer</td><td><kbd>F12</kbd></td><td>The mixer as main editor.</td></tr>
 <tr><td>Kit editor</td><td><kbd>Ctrl</kbd>+<kbd>K</kbd></td><td>Open / close the kit editor.</td></tr>
-<tr><td>VU meters</td><td><kbd>Shift</kbd>+<kbd>V</kbd></td><td>Level meters on the track stripes of the grid.</td></tr>
 <tr><td>Toasts</td><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>T</kbd></td><td>Show / hide the messages that pop up at the bottom of the window; they still go on the status line.</td></tr>
 <tr><td>Next colour scheme</td><td><kbd>Shift</kbd>+<kbd>C</kbd></td><td>Indigo → Amber → Deep sea → Crimson → Toxic → Graphite → High contrast.</td></tr>
 <tr><td>Zoom in, Zoom out, Actual size, Zoom: fit to window</td><td><kbd>Ctrl</kbd>+<kbd>=</kbd>, <kbd>Ctrl</kbd>+<kbd>-</kbd>, <kbd>Ctrl</kbd>+<kbd>0</kbd></td><td>See <a href="#window">Zoom and window size</a>.</td></tr>
@@ -517,7 +516,7 @@ cursor otherwise. Under the rows: the <strong>+ NEW TRACK</strong> button, then 
 
 <h3>A track row</h3>
 <ul>
-  <li><strong>Colour stripe</strong> — the track's colour; with <kbd>Shift</kbd>+<kbd>V</kbd>, a VU meter.</li>
+  <li><strong>Colour stripe</strong> — the track's colour and its VU meter.</li>
   <li><strong>M</strong> / <strong>S</strong> boxes — mute / solo; under them <strong>A</strong> / <strong>L</strong> — auto mode / lock,
       a click turning one on and the other off.</li>
   <li><strong>Name</strong> — the instrument (KICK, SNARE, CHH…), in violet when the track is in auto mode.
@@ -1311,7 +1310,7 @@ two rows that play, read by their place: <kbd>1</kbd>–<kbd>9</kbd> (mute, <kbd
 <tr><td>Drag on the song ruler, <kbd>Ctrl</kbd>+<kbd>L</kbd></td><td>Select the part of the song that plays in a loop; turn the loop off / on (<kbd>Shift</kbd>+click: from the cursor's measure to the one clicked).</td></tr>
 <tr><td><kbd>F9</kbd> <kbd>F8</kbd></td><td>Metronome on / off; tap the tempo.</td></tr>
 <tr><td><kbd>Ctrl</kbd>+<kbd>R</kbd></td><td>Record: while the pattern plays, <kbd>Q</kbd>–<kbd>P</kbd> also put a note on the step that plays. With <strong>Play › Record off the grid</strong> on, the note keeps how early or late it was played, as its Shift.</td></tr>
-<tr><td><kbd>Ctrl</kbd>+<kbd>,</kbd></td><td>Preferences: sound output, MIDI input (a keyboard or pad plays the tracks, and is recorded with <kbd>Ctrl</kbd>+<kbd>R</kbd>; a note on channel 16 chooses the pattern: key 0 the first, key 1 the second…, and a playing pattern switches at once), MIDI clock in (follow another machine), MIDI output and clock out, metronome, VU meters, toasts. <strong>Edit &gt; MIDI controls</strong> binds the knobs of a MIDI controller to the master volume or a track's volume, pan, cutoff or mute (Learn, then turn the knob).</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>,</kbd></td><td>Preferences: sound output, MIDI input (a keyboard or pad plays the tracks, and is recorded with <kbd>Ctrl</kbd>+<kbd>R</kbd>; a note on channel 16 chooses the pattern: key 0 the first, key 1 the second…, and a playing pattern switches at once), MIDI clock in (follow another machine), MIDI output and clock out, metronome, toasts. <strong>Edit &gt; MIDI controls</strong> binds the knobs of a MIDI controller to the master volume or a track's volume, pan, cutoff or mute (Learn, then turn the knob).</td></tr>
 <tr><td><kbd>F11</kbd>, <kbd>Ctrl</kbd>+<kbd>W</kbd></td><td>Full screen; close the window.</td></tr>
 <tr><td><kbd>[</kbd> <kbd>]</kbd></td><td>Previous / next pattern (<kbd>Shift</kbd>: song; also <kbd>Page Up</kbd> <kbd>Page Down</kbd>)</td></tr>
 <tr><td><kbd>-</kbd> <kbd>=</kbd></td><td>Tempo −1 / +1 (<kbd>Shift</kbd>: ×10)</td></tr>
@@ -1348,7 +1347,6 @@ two rows that play, read by their place: <kbd>1</kbd>–<kbd>9</kbd> (mute, <kbd
 <tr><td><kbd>Shift</kbd>+<kbd>H</kbd></td><td>Every track on its matching synth preset</td></tr>
 <tr><td><kbd>Shift</kbd>+<kbd>J</kbd></td><td>Every track back on auto-assign</td></tr>
 <tr><td><kbd>Shift</kbd>+<kbd>K</kbd></td><td>A random sample (of any kit) on every track</td></tr>
-<tr><td><kbd>Shift</kbd>+<kbd>V</kbd></td><td>VU meters on / off</td></tr>
 <tr><td><kbd>Shift</kbd>+<kbd>C</kbd></td><td>Next colour scheme</td></tr>
 </table>
 

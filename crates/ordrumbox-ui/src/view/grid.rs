@@ -126,10 +126,6 @@ fn draw_vu_stripe(canvas: &mut Canvas, i: usize, y: i32, view: &View, layout: &L
     let stripe_w = 3 * layout.scale;
     let stripe_top = y + gap;
     let stripe_h = layout.row - 3 * gap;
-    if !view.show_vus {
-        canvas.fill_rect(stripe_x, stripe_top, stripe_w, stripe_h, theme::track(i));
-        return;
-    }
     let level = view.levels.get(i).copied().unwrap_or(0.0).clamp(0.0, 1.0);
     canvas.fill_rect(stripe_x, stripe_top, stripe_w, stripe_h, theme::mix(theme::track(i), theme::bg(), 0.75));
     let fill_h = (f64::from(stripe_h) * f64::from(level)).round() as i32;

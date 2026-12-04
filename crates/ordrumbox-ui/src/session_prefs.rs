@@ -1,5 +1,5 @@
 //! Edit > Preferences: one modal that gathers what the user chooses: the
-//! sound output, the MIDI input, the metronome, the VU meters and the toasts.
+//! sound output, the MIDI input, the metronome and the toasts.
 //! The choices are kept in a draft; OK applies them, Esc leaves them all. The
 //! sound output and the MIDI input are settings (`audioDevice`, `midiInput`):
 //! a new sound output starts the sound again, which reloads the session as
@@ -30,7 +30,6 @@ enum Row {
     MidiOut,
     ClockOut,
     Metronome,
-    Vus,
     Toasts,
     Ok,
 }
@@ -82,7 +81,6 @@ pub(super) struct Prefs {
     clock_out: bool,
     clock_out_was: bool,
     metronome: bool,
-    vus: bool,
     toasts: bool,
 }
 
@@ -100,7 +98,6 @@ impl Prefs {
             Row::MidiOut => ("MIDI output", choice(&self.midi_out)),
             Row::ClockOut => ("MIDI clock out", on(self.clock_out)),
             Row::Metronome => ("Metronome", on(self.metronome)),
-            Row::Vus => ("VU meters", on(self.vus)),
             Row::Toasts => ("Toasts", on(self.toasts)),
             Row::Ok => ("OK", String::new()),
         }
@@ -134,7 +131,6 @@ impl Prefs {
             Row::MidiOut => self.midi_out.at = wrap(self.midi_out.at, self.midi_out.options.len()),
             Row::ClockOut => self.clock_out = !self.clock_out,
             Row::Metronome => self.metronome = !self.metronome,
-            Row::Vus => self.vus = !self.vus,
             Row::Toasts => self.toasts = !self.toasts,
             Row::Ok => {}
         }
@@ -174,7 +170,7 @@ impl Session {
         if offers.midi_out_ports.is_some() {
             rows.extend([Row::MidiOut, Row::ClockOut]);
         }
-        rows.extend([Row::Metronome, Row::Vus, Row::Toasts, Row::Ok]);
+        rows.extend([Row::Metronome, Row::Toasts, Row::Ok]);
         self.chrome.overlay = Some(Overlay::Preferences(Prefs {
             rows,
             row: 0,
@@ -186,7 +182,6 @@ impl Session {
             clock_out,
             clock_out_was: clock_out,
             metronome: self.transport.metronome,
-            vus: self.chrome.panes.vus(),
             toasts: !self.flash.hidden,
         }));
         if !unlisted.is_empty() {
@@ -259,9 +254,6 @@ impl Session {
     fn apply_preferences(&mut self) {
         let Some(Overlay::Preferences(prefs)) = self.chrome.overlay.take() else { return };
         self.transport.metronome = prefs.metronome;
-        if prefs.vus != self.chrome.panes.vus() {
-            self.toggle_vus();
-        }
         if prefs.toasts == self.flash.hidden {
             self.toggle_toasts();
         }

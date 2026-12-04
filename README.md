@@ -307,11 +307,12 @@ that play: 1–9 (mute, Shift: solo) and Q–P (hear a track) are read by their 
   vision or a bright room. Kept in `settings.json` (`colorScheme`, 7 for high contrast).
 - **Where you left off**: the app starts on the pattern and the song you had
   chosen, in the mode and the view you had open (grid, piano roll, song panel, synth,
-  mixer), with the track editor, the note editor, the VU meters and the kit editor shown
+  mixer), with the track editor, the note editor and the kit editor shown
   or hidden as you left them. It is kept in `settings.json` (`resume`) when you quit.
 - **M** / **S**: mute / solo the track under the cursor. The letters that change
   every track want **Shift** (B: the pattern again in its style, C: the next colour
-  scheme, D: new drum lines, G, H, J, K, V: the VU meters, X: random notes), so a
+  scheme, D: new drum lines, G, H, J, K: a random kit, synth sounds, auto-assigned
+  tracks, random samples, X: random notes), so a
   slip off the play rows does nothing; the pattern's length has no key (the
   Song panel and the menus change it).
 - **Ctrl A**: select the whole pattern as a zone. **Shift + arrows** grow a zone from the
@@ -332,7 +333,7 @@ that play: 1–9 (mute, Shift: solo) and Q–P (hear a track) are read by their 
   right one step in time (in the piano roll, **Shift + arrows**, and its drag follows the
   same axes: up / down the pitch, sideways the time).
 - **Edit > Preferences...** (**Ctrl ,**) gathers the sound output, the MIDI ports and clock,
-  the metronome, the VU meters and the toasts in one window. Up / Down choose a line, Enter or
+  the metronome and the toasts in one window. Up / Down choose a line, Enter or
   Left / Right change it, **OK** applies and **Esc** leaves everything as it was. The sound
   output and the MIDI input are kept in `settings.json` (`audioDevice`, `midiInput`: empty
   is the system's device or the first port, `"off"` no MIDI). A new output starts the sound

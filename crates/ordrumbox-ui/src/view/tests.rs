@@ -148,7 +148,6 @@ fn draws_without_panicking_at_any_size() {
             lane_height: None,
             note_editor: true,
             levels: vec![0.0; 2],
-            show_vus: true,
             track_drop: None,
             live_muted: 0b10,
             switches: vec![MuteSolo { mute: true, solo: false }],

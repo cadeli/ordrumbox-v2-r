@@ -39,10 +39,6 @@ fn a_session_through_the_menus_draws_every_step() {
     assert!(s.message.starts_with("kit a"), "{}", s.message);
     s.run(Command::SelectRandomPattern);
     assert!(s.message.starts_with("pattern "));
-    s.run(Command::ToggleVus);
-    assert_eq!(s.message, "VU meters off");
-    draw(&mut s);
-    s.run(Command::ToggleVus);
 
     // Playing, with the length and tempo changed under it.
     s.run(Command::PlayPattern);

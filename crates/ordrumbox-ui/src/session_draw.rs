@@ -98,7 +98,6 @@ impl Session {
             lane_height: self.chrome.lane_height,
             note_editor: self.note_editor_shown(),
             levels: levels.clone(),
-            show_vus: self.chrome.panes.vus(),
             live_muted: self.followed.muted,
             switches: self.shown_switches(),
             switches_taken_back: self.switches_taken_back(),

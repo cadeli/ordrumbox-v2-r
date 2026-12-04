@@ -26,6 +26,7 @@
   frequencies.
 
 ### Changed
+- **VU meters**: always shown on the track stripes; **Shift V**, **View > VU meters** and the Preferences line are gone.
 - **Grid**: each track has **A** (auto mode) and **L** (lock) boxes under **M** / **S**, a click on one turning
   it on and the other off; they replace the badge after the track's name.
 - **Header**: the macro knobs are narrower, and the KIT card has no RND button any more (a random kit is in the

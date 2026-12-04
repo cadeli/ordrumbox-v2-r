@@ -14,7 +14,6 @@ pub(super) fn shift_hint(code: Key) -> Option<&'static str> {
         Key::Letter('H') => "Shift+H: every track on a synth sound",
         Key::Letter('J') => "Shift+J: every track back on auto-assign",
         Key::Letter('K') => "Shift+K: a random sample on every track",
-        Key::Letter('V') => "Shift+V: the VU meters on or off",
         Key::Letter('X') => "Shift+X: random notes on the track",
         _ => return None,
     })
@@ -96,7 +95,6 @@ fn plain_shortcut(code: Key, shift: bool) -> Option<Command> {
         // What changes every track wants Shift: a slip off the play keys (Q-P, 1-9) does nothing.
         // No letter that some layout puts on the play keys (A and Z on AZERTY).
         Key::Letter('G') if shift => C::SelectRandomDrumkit,
-        Key::Letter('V') if shift => C::ToggleVus,
         Key::Letter('C') if shift => C::NextColorScheme,
         Key::Letter('H') if shift => C::ConvertToSynth,
         Key::Letter('J') if shift => C::AutoAssignAll,

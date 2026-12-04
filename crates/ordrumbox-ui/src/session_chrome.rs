@@ -172,13 +172,11 @@ pub(super) struct Panes {
     track_editor: bool,
     /// The note editor, under the grid and the piano roll.
     note_editor: bool,
-    /// The VU meter stripe.
-    vus: bool,
 }
 
 impl Default for Panes {
     fn default() -> Self {
-        Self { track_editor: true, note_editor: true, vus: true }
+        Self { track_editor: true, note_editor: true }
     }
 }
 
@@ -191,20 +189,12 @@ impl Panes {
         self.note_editor
     }
 
-    pub(super) const fn vus(self) -> bool {
-        self.vus
-    }
-
     pub(super) const fn toggle_track_editor(&mut self) {
         self.track_editor = !self.track_editor;
     }
 
     pub(super) const fn toggle_note_editor(&mut self) {
         self.note_editor = !self.note_editor;
-    }
-
-    pub(super) const fn toggle_vus(&mut self) {
-        self.vus = !self.vus;
     }
 
     pub(super) const fn show_track_editor(&mut self) {

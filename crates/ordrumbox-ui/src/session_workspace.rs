@@ -23,12 +23,6 @@ impl Workspace {
 }
 
 impl Session {
-    /// V: show/hide the VU meters on the track stripes.
-    pub fn toggle_vus(&mut self) {
-        self.chrome.panes.toggle_vus();
-        self.message = if self.chrome.panes.vus() { "VU meters on".into() } else { "VU meters off".into() };
-    }
-
     /// A view button: show that view, unless it is shown. KIT toggles the
     /// kit editor over the main editor.
     pub(super) fn show_view(&mut self, button: ViewButton) {

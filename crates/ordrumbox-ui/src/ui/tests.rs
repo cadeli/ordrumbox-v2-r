@@ -46,7 +46,6 @@ fn shortcuts_follow_the_command_modifier() {
         ('H', Command::ConvertToSynth),
         ('J', Command::AutoAssignAll),
         ('K', Command::RandomSamples),
-        ('V', Command::ToggleVus),
         ('X', Command::RandomTrack),
     ] {
         assert_eq!(shortcut(Key::Letter(letter), true, false), Some(command), "Shift+{letter}");

@@ -161,8 +161,6 @@ pub struct View<'a> {
     pub lane_height: Option<i32>,
     /// Per-track levels (0–1) for the VU meter stripe, when playing.
     pub levels: Vec<f32>,
-    /// Whether the VU meter stripe is shown.
-    pub show_vus: bool,
     /// A track being dragged by its name: from which row to which.
     pub track_drop: Option<(usize, usize)>,
     /// The tracks the MIDI controls mute, bit `t` for track `t`.

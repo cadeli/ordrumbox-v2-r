@@ -149,7 +149,6 @@ fn view_menu(s: &MenuState) -> Menu {
             check("Mixer", "F12", C::Mixer, true, s.mixer),
             check("Kit editor", "Ctrl+K", C::KitEditor, true, s.kit_editor),
             Item::Separator,
-            check("VU meters", "Shift+V", C::ToggleVus, true, s.show_vus),
             check("Toasts", "Ctrl+Shift+T", C::ToggleToasts, true, s.show_toasts),
             command("Next colour scheme", "Shift+C", C::NextColorScheme, true),
             Item::Separator,

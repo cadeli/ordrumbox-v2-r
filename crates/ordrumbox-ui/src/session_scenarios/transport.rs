@@ -217,22 +217,22 @@ fn the_preferences_keep_what_ok_applies_and_esc_leaves() {
     let (mut s, _audio) = session(LIBRARY);
     s.run(Command::Preferences);
     assert!(s.overlay_open());
-    // Rows with no sound device or MIDI port offered: metronome, VU meters, toasts, OK.
+    // Rows with no sound device or MIDI port offered: metronome, toasts, OK.
     s.overlay_key(OverlayKey::Enter);
     assert!(!s.transport.metronome, "a draft: nothing changes before OK");
     s.overlay_key(OverlayKey::Move(1));
     s.overlay_key(OverlayKey::Side(Step::Next));
     s.overlay_key(OverlayKey::Escape);
-    assert!(!s.overlay_open() && !s.transport.metronome && s.chrome.panes.vus(), "Esc leaves everything");
+    assert!(!s.overlay_open() && !s.transport.metronome && !s.flash.hidden, "Esc leaves everything");
 
     s.run(Command::Preferences);
     s.overlay_key(OverlayKey::Enter);
     s.overlay_key(OverlayKey::Move(1));
     s.overlay_key(OverlayKey::Enter);
-    s.overlay_key(OverlayKey::Move(2));
+    s.overlay_key(OverlayKey::Move(1));
     s.overlay_key(OverlayKey::Enter);
     assert!(!s.overlay_open());
-    assert!(s.transport.metronome && !s.chrome.panes.vus());
+    assert!(s.transport.metronome && s.flash.hidden);
     assert_eq!(s.message, "preferences kept");
 }
 
