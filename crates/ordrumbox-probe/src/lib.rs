@@ -3,6 +3,7 @@
 //! preset is rendered by the real voice, before the channel strip and the
 //! master bus; a WAV file is measured as it is.
 
+pub mod balance;
 pub mod choke;
 pub mod fft;
 pub mod fix;

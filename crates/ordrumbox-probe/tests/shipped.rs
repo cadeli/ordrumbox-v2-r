@@ -21,8 +21,10 @@ use ordrumbox_core::json::{self, Value};
 use ordrumbox_core::{Library, Rng, Scales, expand_hits};
 use ordrumbox_engine::offline::{self, EXPORT_RATE, RenderSetup};
 use ordrumbox_engine::{Kit, SampleBank, SynthPresets, kits_from_json, wav};
+use ordrumbox_probe::balance;
 use ordrumbox_probe::fix::{FixSettings, fix};
 use ordrumbox_probe::kit_files::read_kits;
+use ordrumbox_probe::measure::median;
 
 /// The sample rate of a kit sample.
 const KIT_RATE: u32 = 44_100;
@@ -241,4 +243,79 @@ fn every_demo_song_renders_clean_audio() {
         let render = offline::render_song(&library, s, &setup(&bank, &kits[0].name)).expect("a song with clips");
         assert_eq!(fault(&render), None, "song {}", song.id);
     }
+}
+
+/// One note of a preset or a kit sample: its instrument, its name and its energy, dB.
+struct Level {
+    instrument: String,
+    name: String,
+    is_preset: bool,
+    energy_db: f64,
+}
+
+/// The energy of a note of every shipped preset and kit sample that names an instrument.
+fn levels() -> Vec<Level> {
+    let mut levels = Vec::new();
+    let presets = data("synth_presets.json");
+    for (name, preset) in presets.as_object().unwrap().iter() {
+        let Some(instrument) = preset.get("instrument").and_then(Value::as_str) else { continue };
+        let energy_db = balance::preset_energy_db(preset).unwrap_or_else(|e| panic!("{name}: {e}"));
+        levels.push(Level { instrument: instrument.to_owned(), name: name.to_owned(), is_preset: true, energy_db });
+    }
+    for kit in kits() {
+        for sample in &kit.samples {
+            let Some(instrument) = sample.key.clone() else { continue };
+            let bytes = std::fs::read(assets().join("kits").join(&sample.path)).expect(&sample.path);
+            let buffer = wav::decode(&bytes).unwrap_or_else(|e| panic!("{}: {e}", sample.path));
+            let energy_db = balance::sample_energy_db(sample, &buffer);
+            levels.push(Level { instrument, name: sample.path.clone(), is_preset: false, energy_db });
+        }
+    }
+    levels
+}
+
+/// The loudest a note of a melodic preset or kit sample may be, dB of
+/// [`balance::energy_db`]: 3 dB under a kit's kick, which plays one hit a
+/// beat where a bass or a lead plays several notes and holds them.
+const MELODIC_CEILING_DB: f64 = -24.0;
+/// How far the presets of a drum instrument may sit from its kit samples, dB
+/// between their medians: some instruments have one sample and one preset.
+const DRUM_TOLERANCE_DB: f64 = 4.5;
+
+#[test]
+fn the_synth_presets_play_as_loud_as_the_kit_samples() {
+    let levels = levels();
+    let mut faults = Vec::new();
+    for level in levels.iter().filter(|l| balance::is_melodic(&l.instrument)) {
+        if level.energy_db > MELODIC_CEILING_DB {
+            faults.push(format!(
+                "{} ({}): {:.1} dB, over {MELODIC_CEILING_DB} dB",
+                level.name, level.instrument, level.energy_db
+            ));
+        }
+    }
+    let mut instruments: Vec<&str> = levels.iter().map(|l| l.instrument.as_str()).collect();
+    instruments.sort_unstable();
+    instruments.dedup();
+    let mut compared = 0;
+    for instrument in instruments.into_iter().filter(|i| !balance::is_melodic(i)) {
+        let energies = |is_preset: bool| -> Vec<f64> {
+            levels
+                .iter()
+                .filter(|l| l.instrument == instrument && l.is_preset == is_preset)
+                .map(|l| l.energy_db)
+                .collect()
+        };
+        let (presets, samples) = (energies(true), energies(false));
+        if presets.is_empty() || samples.is_empty() {
+            continue;
+        }
+        compared += 1;
+        let difference = median(&presets).unwrap() - median(&samples).unwrap();
+        if difference.abs() > DRUM_TOLERANCE_DB {
+            faults.push(format!("{instrument}: the presets {difference:+.1} dB from the samples"));
+        }
+    }
+    assert!(compared > 0);
+    assert!(faults.is_empty(), "{} faults:\n{}", faults.len(), faults.join("\n"));
 }

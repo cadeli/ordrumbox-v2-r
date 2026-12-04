@@ -112,6 +112,10 @@ default pan. It is edited by hand; `ordrumbox-core/src/instruments.rs` only read
   folder or a file it does not list comes after the others, its instrument guessed from its file name. The user's
   `kits.json` overrides a shipped kit of the same name, but files added to the shipped folder since still appear (a
   sample the user removed stays in the kit's `removed` list).
+- **Synth presets and kit samples play at one level**, measured as the energy of a note (`ordrumbox-probe`,
+  `balance.rs`): a melodic preset or sample (a bass, a lead, a pad) gives at most −24 dB, through its `masterVolume`
+  or its `gainDb`; the presets of a drum instrument stay within 4.5 dB of its samples. A new preset or sample follows
+  it (`shipped.rs`: `the_synth_presets_play_as_loud_as_the_kit_samples`).
 - **The table** `ordrumbox-ui/src/assign_tests/data.rs` says which sample each track plays in each kit, borrowed
   ones included. Adding, removing or renaming a sample changes it: rewrite it, as a meant change, and say so in one
   line of "Changes of behaviour".
@@ -1093,10 +1097,14 @@ the pink line under it is gone. The metal of the synth, kit and mixer editors, t
 reaches the footer's first line (`frame::panels_bottom`), the mixer's and the note editor's across the main editor's
 whole width. The grid, the piano roll and the song panel keep their dark background. No snapshot changed.
 
-The basses and melodic synth presets of `synth_presets.json` are leveled: a note of each, held two steps at 120 BPM
-(`ordrumbox-probe preset --all --gate 0.25`), carried more energy than a kit's kick, and the demos' basses, pianos
-and leads sounded 4 to 15 dB over their drums. Each of them whose energy over 500 ms passed −24 dB has its
-`masterVolume` lowered to reach it (29 presets, from −0.3 dB for PIANO_CLAV to −11.9 dB for TRAP_BASS); the quieter
-ones, the pads among them, and the drum and percussion presets keep theirs. In the demos, a bass now sits at the level
-of the kick (median of the stems: −25 dB for both, was −20 dB for the bass) and the pianos and leads between the kick
-and the snare. A preset the user edited keeps its own copy in the library and its level. No snapshot changed.
+The basses and melodic sounds are leveled against the drums. A note of each, at velocity 0.8 and held two steps at
+120 BPM, is measured through the voice the app plays it with, as its energy over 500 ms (`ordrumbox-probe`,
+`balance.rs`): a bass, a lead or a piano carried as much as a kit's kick, and the demos' basses, pianos and leads
+sounded 4 to 15 dB over their drums. A melodic preset or kit sample now gives at most −24 dB, 3 dB under a kick: 30
+presets have their `masterVolume` lowered (from −0.3 dB for PIANO_CLAV to −11.9 dB for TRAP_BASS) and 12 melodic samples
+of the kits a `gainDb` in `kits.json` (from −2.4 dB for `matt/gtr_c3` to −10.1 dB for `trap_808/bass`); the quieter
+ones, the pads among them, keep theirs. The drum and percussion presets already played within 4.5 dB of their kits'
+samples and are unchanged. In the demos, a bass now sits at the level of the kick (median of the stems: −25 dB for
+both, was −20 dB for the bass) and the pianos and leads between the kick and the snare. A preset the user edited
+keeps its own copy in the library, and a kit of the user's `kits.json`, its own entries: both keep their level.
+`shipped.rs` checks it (`the_synth_presets_play_as_loud_as_the_kit_samples`). No snapshot changed.
