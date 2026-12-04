@@ -20,6 +20,10 @@ pub use lane::{LANE_LIST_HEIGHT, MAX_LANE_SET, lane_height};
 pub enum Spot {
     Mute(usize),
     Solo(usize),
+    /// The auto-mode switch of a track, under its mute box.
+    Auto(usize),
+    /// The lock switch of a track, under its solo box.
+    Lock(usize),
     Name(usize),
     Cell {
         track: usize,
@@ -42,10 +46,11 @@ pub(super) const RULER_HEIGHT: i32 = 12;
 pub(super) const ADD_TRACK_LABEL: &str = "+ NEW TRACK";
 /// The shortest thumb of the grid's scroll bar, per scale unit: room for its two handles and a grip.
 const BAR_MIN_THUMB: i32 = 3 * scroll_thumb::ZOOM_HANDLE;
-/// The left edge of the grid's steps, `box_size` the size of its mute and
-/// solo boxes; and the name's, the volume slider's.
-pub(super) fn grid_columns(left: i32, box_size: i32, scale: Scale) -> (i32, i32, i32) {
-    let name_x = left + 2 * (box_size + 3 * scale) + 4 * scale;
+/// The left edge of the grid's steps; and the name's, the volume slider's.
+/// The switch boxes get the room of the biggest, whatever the rows' height,
+/// so the columns never move with the track count.
+pub(super) fn grid_columns(left: i32, scale: Scale) -> (i32, i32, i32) {
+    let name_x = left + 2 * (MAX_BOX + BOX_GAP) * scale + 4 * scale;
     let volume_x = name_x + text_width(&"W".repeat(LABEL_CHARS), scale) + 6 * scale;
     (name_x, volume_x, volume_x + VOLUME_WIDTH * scale + 8 * scale)
 }
@@ -57,14 +62,50 @@ pub(super) fn grid_columns(left: i32, box_size: i32, scale: Scale) -> (i32, i32,
 #[must_use]
 pub fn page_beats(width: i32, scale: Scale) -> i32 {
     let margin = margin(scale);
-    let (_, _, grid_left) = grid_columns(margin, MAX_BOX * scale, scale);
+    let (_, _, grid_left) = grid_columns(margin, scale);
     let grid_width = width - margin - grid_left;
     let fits = |beats: i32| grid_width >= beats * PAGE_STEPS_PER_BEAT * MIN_STEP_WIDTH * scale;
     PAGE_BEATS.into_iter().find(|&beats| fits(beats)).unwrap_or(BEATS_PER_PAGE)
 }
 
-/// The biggest mute or solo box, per scale unit.
+/// The biggest switch box of a track (mute, solo, auto, lock), per scale unit.
 pub(super) const MAX_BOX: i32 = 14;
+/// The room between two switch boxes of a track, across and down, per scale unit.
+const BOX_GAP: i32 = 3;
+
+/// The four switch boxes left of a track's name: mute and solo, and under
+/// them auto and lock.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TrackBox {
+    Mute,
+    Solo,
+    Auto,
+    Lock,
+}
+
+impl TrackBox {
+    pub const ALL: [Self; 4] = [Self::Mute, Self::Solo, Self::Auto, Self::Lock];
+
+    /// Its column (0 left) and line (0 top) in the block of four.
+    const fn place(self) -> (i32, i32) {
+        match self {
+            Self::Mute => (0, 0),
+            Self::Solo => (1, 0),
+            Self::Auto => (0, 1),
+            Self::Lock => (1, 1),
+        }
+    }
+
+    /// The spot it is on track `track`.
+    const fn spot(self, track: usize) -> Spot {
+        match self {
+            Self::Mute => Spot::Mute(track),
+            Self::Solo => Spot::Solo(track),
+            Self::Auto => Spot::Auto(track),
+            Self::Lock => Spot::Lock(track),
+        }
+    }
+}
 
 /// Where the track rows are.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -249,9 +290,10 @@ impl Layout {
         let lane_edge = set_height.map_or(list_top, |h| bottom - h);
         let rows_h = lane_edge - top - fixed;
         let row = (rows_h / tracks.max(1) as i32).clamp(MIN_ROW * scale, MAX_ROW * scale);
-        let box_size = (row - 4 * scale).clamp(6 * scale, MAX_BOX * scale);
+        // Two boxes down the row, a pixel of room above and below them.
+        let box_size = ((row - (BOX_GAP + 2) * scale) / 2).clamp(3 * scale, MAX_BOX * scale);
         let left = margin;
-        let (name_x, volume_x, grid_left) = grid_columns(left, box_size, scale);
+        let (name_x, volume_x, grid_left) = grid_columns(left, scale);
         let total_beats = pattern.beat_count();
         let shown_beats = window.shown(page_beats(width, scale), total_beats);
         let start_beat = window.first().clamp(0, total_beats - 1);
@@ -402,7 +444,7 @@ impl Layout {
         let x = x.clamp(self.grid_left, self.grid_left + self.grid_width - 1);
         match self.spot_at(pattern, x, y)? {
             Spot::Cell { track, beat, step } => Some((track, beat, step)),
-            Spot::Mute(_) | Spot::Solo(_) | Spot::Name(_) | Spot::AddTrack => None,
+            Spot::Mute(_) | Spot::Solo(_) | Spot::Auto(_) | Spot::Lock(_) | Spot::Name(_) | Spot::AddTrack => None,
         }
     }
 
@@ -441,8 +483,12 @@ impl Layout {
         f64::from(self.grid_width) / f64::from(self.beats)
     }
 
-    pub(super) fn box_x(&self, solo: bool) -> i32 {
-        self.left + if solo { self.box_size + 3 * self.scale } else { 0 }
+    /// Switch box `b` of row `track`, the block of four centred down the row.
+    pub(super) fn box_rect(&self, track: usize, b: TrackBox) -> Rect {
+        let pitch = self.box_size + BOX_GAP * self.scale;
+        let top = self.row_top(track) + (self.row - self.box_size - pitch) / 2;
+        let (column, line) = b.place();
+        Rect::new(self.left + column * pitch, top + line * pitch, self.box_size, self.box_size)
     }
 
     /// Left edge of `step` (from the track start) at `spb` steps per beat.
@@ -464,16 +510,8 @@ impl Layout {
             return Some(Spot::AddTrack);
         }
         let track = row_at(y, self.top, self.row).filter(|&t| t < self.tracks)?;
-        let in_box = |solo: bool| {
-            let bx = self.box_x(solo);
-            let by = self.row_top(track) + (self.row - self.box_size) / 2;
-            (bx..bx + self.box_size).contains(&x) && (by..by + self.box_size).contains(&y)
-        };
-        if in_box(false) {
-            return Some(Spot::Mute(track));
-        }
-        if in_box(true) {
-            return Some(Spot::Solo(track));
+        if let Some(b) = TrackBox::ALL.into_iter().find(|&b| self.box_rect(track, b).contains(x, y)) {
+            return Some(b.spot(track));
         }
         if x < self.grid_left {
             return (x >= self.name_x && x < self.volume_x).then_some(Spot::Name(track));

@@ -4,9 +4,11 @@
 //!
 //! - **break** section: the drop (kick and bass out);
 //! - **intro**, first half: the melodic tracks wait; **outro**, second half: the kick is gone;
-//! - the last loop before a new section: a filter sweep, then a fill or an echo;
+//! - the last loop before a new section: a filter sweep, then a fill, an echo
+//!   or the first beat repeated on the last;
 //! - the other loops: now and then a secondary drum muted, or a track crushed
-//!   or saturated, for the loop.
+//!   or saturated, and now and then the notes reworked by one of
+//!   [`Trigger::NOTE_TRIGGERS`] (a swap, an octave, half time...), for the loop.
 //!
 //! How often follows the pattern's Variation macro (none at 0). A locked
 //! track never moves. The same pattern and loop draw the same moves: an export
@@ -32,6 +34,15 @@ const MUTE_CHANCE: f64 = 0.3;
 const COLOR_CHANCE: f64 = 0.15;
 /// The level of a loop's bitcrush or saturation.
 const COLOR_LEVEL: f64 = 0.5;
+/// The chance, at full variation, of a loop inside a section reworking its notes.
+const NOTE_CHANCE: f64 = 0.25;
+
+/// The random streams of a loop, apart so that one drawing more leaves the
+/// others as they were: the passing moves and the triggers before a new
+/// section, the notes the triggers rework, the trigger reworking a loop's notes.
+const LOOP_STREAM: u64 = 0;
+const TRIGGER_STREAM: u64 = 1;
+const NOTE_STREAM: u64 = 2;
 
 /// Whether `pattern` plays in Perform mode.
 #[must_use]
@@ -55,7 +66,8 @@ pub fn plan_loop(pattern: &Pattern, index: u64, element: &SectionElement) -> Loo
         return LoopVariation::new();
     }
     let mut variation = section_moves(pattern, element);
-    variation.append(Trigger::variation(&drawn_triggers(pattern, index, element, intensity), pattern));
+    let drawn = drawn_triggers(pattern, index, element, intensity);
+    variation.append(Trigger::variation(&drawn, pattern, &mut trigger_rng(pattern, index)));
     if element.name != "break" && !element.is_last_loop_before_change {
         variation.append(passing_moves(pattern, intensity, &mut loop_rng(pattern, index)));
     }
@@ -76,15 +88,26 @@ pub fn plan_triggers(pattern: &Pattern, index: u64, element: &SectionElement) ->
     if element.name == "break" {
         triggers.insert(0, Trigger::Drop);
     }
-    triggers.retain(|trigger| Trigger::variation(&[*trigger], pattern).moves().iter().any(|m| is_free(pattern, m)));
+    triggers.retain(|trigger| {
+        let moves = Trigger::variation(&[*trigger], pattern, &mut trigger_rng(pattern, index));
+        moves.moves().iter().any(|m| is_free(pattern, m))
+    });
     triggers
 }
 
 /// The triggers drawn for loop `index`: before a new section (a break
-/// aside), a sweep, then a fill or an echo. A break's drop is not drawn.
+/// aside), a sweep, then a fill, an echo or a repeat; inside a section, now
+/// and then one that reworks the notes. A break's drop is not drawn.
 fn drawn_triggers(pattern: &Pattern, index: u64, element: &SectionElement, intensity: f64) -> Vec<Trigger> {
     let mut triggers = Vec::new();
-    if element.name == "break" || !element.is_last_loop_before_change {
+    if element.name == "break" {
+        return triggers;
+    }
+    if !element.is_last_loop_before_change {
+        let mut rng = seeded_rng(pattern, index, NOTE_STREAM);
+        if rng.chance(NOTE_CHANCE * intensity) {
+            triggers.extend(rng.pick(&Trigger::NOTE_TRIGGERS).copied());
+        }
         return triggers;
     }
     let mut rng = loop_rng(pattern, index);
@@ -96,6 +119,8 @@ fn drawn_triggers(pattern: &Pattern, index: u64, element: &SectionElement, inten
         triggers.push(Trigger::Fill);
     } else if rng.chance(intensity) {
         triggers.push(Trigger::Echo);
+    } else if rng.chance(intensity) {
+        triggers.push(Trigger::Repeat);
     }
     triggers
 }
@@ -116,7 +141,8 @@ fn section_moves(pattern: &Pattern, element: &SectionElement) -> LoopVariation {
         _ => false,
     };
     if element.name == "break" {
-        Trigger::Drop.add_to(pattern, &mut variation);
+        // A drop draws nothing.
+        Trigger::Drop.add_to(pattern, &mut Rng::new(0), &mut variation);
     }
     for (t, track) in pattern.tracks.iter().enumerate() {
         if wanted(instrument_family(&track.name)) {
@@ -158,15 +184,28 @@ fn is_secondary_drum(family: InstrumentFamily) -> bool {
     )
 }
 
-/// The random source of loop `index` of `pattern`: its seed when it has one,
-/// else its id, with the loop.
+/// The random source of loop `index` of `pattern`.
 fn loop_rng(pattern: &Pattern, index: u64) -> Rng {
+    seeded_rng(pattern, index, LOOP_STREAM)
+}
+
+/// The random source of the notes the triggers of loop `index` of `pattern`
+/// rework (the pairs of a swap, the drum a double plays on...), by hand or
+/// by itself.
+#[must_use]
+pub fn trigger_rng(pattern: &Pattern, index: u64) -> Rng {
+    seeded_rng(pattern, index, TRIGGER_STREAM)
+}
+
+/// Random stream `stream` of loop `index` of `pattern`: from its seed when it
+/// has one, else its id, with the loop. The same loop draws the same.
+fn seeded_rng(pattern: &Pattern, index: u64, stream: u64) -> Rng {
     let seed = pattern.extra.get(PATTERN_SEED).and_then(Value::as_f64).filter(|s| *s >= 1.0).map_or_else(
         || pattern.id.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100_0000_01b3)),
         // A seed is a whole number below 2^32 (`SEED_RANGE`): kept exactly.
         |s| s as u64,
     );
-    Rng::new(seed.wrapping_mul(1_000_003).wrapping_add(index))
+    Rng::new(seed.wrapping_mul(1_000_003).wrapping_add(index) ^ stream.wrapping_mul(0x9e37_79b9_7f4a_7c15))
 }
 
 #[cfg(test)]
@@ -238,13 +277,23 @@ mod tests {
         let triggers = plan_triggers(&p, 7, &last);
         assert_eq!(triggers.first(), Some(&Trigger::Sweep), "a sweep, sure at full variation");
         let mut expected = section_moves(&p, &last);
-        expected.append(Trigger::variation(&triggers, &p));
+        expected.append(Trigger::variation(&triggers, &p, &mut trigger_rng(&p, 7)));
         assert_eq!(plan_loop(&p, 7, &last), expected);
         assert_eq!(plan_triggers(&p, 0, &element("break", 0, 1)), [Trigger::Drop]);
-        assert!(plan_triggers(&p, 3, &element("chorus", 3, 8)).is_empty(), "inside a section");
         let mut off = p.clone();
         toggle_perform(&mut off);
         assert!(plan_triggers(&off, 7, &last).is_empty());
+    }
+
+    #[test]
+    fn inside_a_section_a_loop_now_and_then_reworks_its_notes() {
+        let p = pattern(r#","composeVariation":100"#);
+        let drawn: Vec<Vec<Trigger>> = (0..64).map(|i| plan_triggers(&p, i, &element("chorus", 3, 8))).collect();
+        assert!(drawn.iter().all(|t| t.len() <= 1 && t.iter().all(|t| Trigger::NOTE_TRIGGERS.contains(t))));
+        let reworked = drawn.iter().filter(|t| !t.is_empty()).count();
+        assert!((4..32).contains(&reworked), "about a loop in four: {reworked}");
+        let still = pattern(r#","composeVariation":0"#);
+        assert!((0..64).all(|i| plan_triggers(&still, i, &element("chorus", 3, 8)).is_empty()));
     }
 
     #[test]

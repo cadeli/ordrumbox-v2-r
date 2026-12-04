@@ -17,7 +17,7 @@ impl Editor {
     /// one undo step; its index.
     pub fn generate_pattern(&mut self, scales: &Scales, styles: &Styles, style: Option<&str>, rng: &mut Rng) -> usize {
         let mut pattern = self.blank_pattern(None);
-        let options = Options { style: style.map(str::to_owned), ..Options::default() };
+        let options = Options::in_style(style);
         let mut g = AutoGenerator::new(scales, styles, rng);
         generate::restyle_pattern(&mut g, &mut pattern, &options);
         let tempo = g.tempo();
@@ -49,7 +49,7 @@ impl Editor {
         style: Option<&str>,
         rng: &mut Rng,
     ) -> bool {
-        let options = Options { style: style.map(str::to_owned), ..Options::default() };
+        let options = Options::in_style(style);
         let Some(pattern) = self.library.patterns.get(p) else { return false };
         let desc = format!("Generate \"{}\"", pattern.display_name());
         self.batch(&desc, |e| {
@@ -126,7 +126,7 @@ impl Editor {
         .is_some()
     }
 
-    /// AUTO: every unlocked track of pattern `p` in auto mode, or all out of
+    /// EVOLVE: every unlocked track of pattern `p` in auto mode, or all out of
     /// it; whether auto mode is now on.
     pub fn toggle_pattern_auto(&mut self, p: usize) -> Option<bool> {
         let desc = |pattern: &Pattern| {
@@ -157,10 +157,54 @@ impl Editor {
             let on = pattern.tracks.iter().any(|t| instrument_family(&t.name).is_drum() && t.auto_mode);
             if on { "Generate drums" } else { "Drums auto off" }.to_owned()
         };
-        let options = Options { style: style.map(str::to_owned), ..Options::default() };
+        let options = Options::in_style(style);
         self.edit(p, desc, None, |pattern| {
             generate::toggle_drums(&mut AutoGenerator::new(scales, styles, rng), pattern, &options)
         })
+    }
+
+    /// DRUMS on pattern `p` (in style `style`, else the pattern's): new drum
+    /// lines, once, one undo step; whether it changed.
+    pub fn write_drums(
+        &mut self,
+        p: usize,
+        scales: &Scales,
+        styles: &Styles,
+        style: Option<&str>,
+        rng: &mut Rng,
+    ) -> bool {
+        let options = Options::in_style(style);
+        self.edit(
+            p,
+            |_| "Generate drums".to_owned(),
+            None,
+            |pattern| {
+                generate::write_drums(&mut AutoGenerator::new(scales, styles, rng), pattern, &options);
+            },
+        )
+        .is_some()
+    }
+
+    /// BASS / CHORDS on pattern `p`: a new line, once, one undo step;
+    /// whether it changed.
+    pub fn write_melodic(
+        &mut self,
+        p: usize,
+        kind: MelodicKind,
+        scales: &Scales,
+        styles: &Styles,
+        rng: &mut Rng,
+    ) -> bool {
+        let part = kind.name();
+        self.edit(
+            p,
+            |_| format!("Generate {part}"),
+            None,
+            |pattern| {
+                generate::write_melodic(&mut AutoGenerator::new(scales, styles, rng), pattern, kind);
+            },
+        )
+        .is_some()
     }
 
     /// ♫ on track `t` of pattern `p`: a new line in the pattern's style, one

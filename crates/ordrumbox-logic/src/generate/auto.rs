@@ -48,6 +48,14 @@ pub struct Harmony {
     pub scale: Option<String>,
 }
 
+impl Options {
+    /// Style `style` (`None`: the pattern's own, else a drawn one), the rest drawn.
+    #[must_use]
+    pub fn in_style(style: Option<&str>) -> Self {
+        Self { style: style.map(str::to_owned), ..Self::default() }
+    }
+}
+
 /// What generates: the scales, the styles and the random source.
 pub struct AutoGenerator<'a> {
     pub(super) scales: &'a Scales,

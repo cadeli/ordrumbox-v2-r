@@ -337,6 +337,7 @@ mod tests {
     use crate::kits::KitSet;
     use crate::menu::Command;
     use crate::panel::{self, GenerationTab, ViewButton};
+    use crate::track_state::TrackState;
     use crate::ui_input::Button;
     use ordrumbox_core::style;
     use ordrumbox_core::{Library, Styles};
@@ -567,12 +568,12 @@ mod tests {
         }
         s.panel_key(SIZE, PanelKey::Enter, false, false);
         assert_eq!(s.pattern().unwrap().beat_count, 8);
-        // AUTO: every track in auto mode, the button lit.
-        let (x, y) = center(c.auto);
+        // EVOLVE's LED: every track in auto mode, the LED lit.
+        let (x, y) = center(c.evolve);
         click(&mut s, x, y);
         assert!(s.pattern().unwrap().tracks.iter().all(|t| t.auto_mode));
         let layout = s.panel_layout(SIZE.0, SIZE.1, Scale::ONE);
-        assert!(matches!(panel::find(&layout.items, Id::AutoAll).unwrap().kind, Kind::Button { on: true, .. }));
+        assert_eq!(panel::find(&layout.items, Id::AutoAll).unwrap().kind, Kind::Led { on: true });
     }
 
     #[test]
@@ -599,23 +600,16 @@ mod tests {
         assert_eq!(s.editor.history().next_undo(), Some("Set key → +1"));
         s.select(Id::PatternScale, "dorian");
         assert_eq!(generate::pattern_scale(s.pattern().unwrap()).as_deref(), Some("dorian"));
-        // DRUMS lights while the drum lines are generated.
-        let lit = |s: &Session| {
-            let items = s.panel_layout(SIZE.0, SIZE.1, SIZE.2).items;
-            matches!(
-                panel::find(&items, Id::Command(Command::GenerateDrums)).unwrap().kind,
-                Kind::Button { on: true, .. }
-            )
-        };
-        assert!(!lit(&s));
+        // DRUMS: new drum lines, once: no track goes into auto mode.
         let drums = c.parts[0];
         click(&mut s, center(drums).0, center(drums).1);
         s.mouse_up();
-        assert!(lit(&s));
+        assert_eq!(s.editor.history().next_undo(), Some("Generate drums"));
+        assert!(s.pattern().unwrap().tracks.iter().all(|t| !t.auto_mode));
     }
 
     #[test]
-    fn the_perform_led_shows_and_turns_perform_by_itself() {
+    fn the_perform_led_shows_and_turns_perform_on_and_off() {
         let mut s = session();
         let c = view::header_controls(Scale::ONE);
         let led = |s: &Session| {
@@ -623,17 +617,33 @@ mod tests {
                 .map(|i| i.kind.clone())
         };
         assert_eq!(led(&s), Some(Kind::Led { on: false }));
-        let title = c.card(view::HeaderCard::Perform);
-        assert!(
-            c.perform_auto.x > title.x && c.perform_auto.y + c.perform_auto.h <= c.triggers[0].y,
-            "in the title band"
-        );
-        click(&mut s, center(c.perform_auto).0, center(c.perform_auto).1);
+        let perform = c.perform;
+        let live = c.card(view::HeaderCard::Live);
+        assert!(perform.y + perform.h <= live.y + crate::panel::hardware::CARD_HEAD, "in the title band");
+        assert!(perform.x + perform.w < c.title_x(Some(view::HeaderCard::Live), 0, Scale::ONE), "left of LIVE");
+        click(&mut s, center(perform).0, center(perform).1);
         s.mouse_up();
         assert!(s.perform_auto());
         assert_eq!(led(&s), Some(Kind::Led { on: true }));
         s.run(Command::Undo);
         assert_eq!(led(&s), Some(Kind::Led { on: false }), "one undo step");
+    }
+
+    #[test]
+    fn auto_and_lock_exclude_each_other_on_a_track() {
+        let mut s = session();
+        s.toggle_track_state(Some(0), TrackState::Auto);
+        assert_eq!(TrackState::of(s.track(0).unwrap()), TrackState::Auto);
+        // Locking takes the track out of auto mode, one undo step.
+        s.toggle_track_state(Some(0), TrackState::Locked);
+        let kick = s.track(0).unwrap();
+        assert!(kick.compose_lock && !kick.auto_mode);
+        assert_eq!(s.editor.history().next_undo(), Some("Lock on KICK"));
+        // Again: back to manual.
+        s.toggle_track_state(Some(0), TrackState::Locked);
+        assert_eq!(TrackState::of(s.track(0).unwrap()), TrackState::Manual);
+        s.run(Command::Undo);
+        assert_eq!(TrackState::of(s.track(0).unwrap()), TrackState::Locked);
     }
 
     #[test]

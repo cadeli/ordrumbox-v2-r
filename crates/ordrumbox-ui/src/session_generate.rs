@@ -4,7 +4,9 @@
 use super::Session;
 use super::session_labels::style_label;
 use crate::panel::Id;
-use ordrumbox_core::Styles;
+use crate::track_state::TrackState;
+use ordrumbox_core::json::Value;
+use ordrumbox_core::{Styles, Track};
 use ordrumbox_logic::generate;
 use ordrumbox_logic::generate::MelodicKind;
 
@@ -93,32 +95,59 @@ impl Session {
         }
     }
 
-    /// Whether the pattern's unlocked tracks play in auto mode (AUTO lit).
+    /// Whether the pattern's unlocked tracks play in auto mode (EVOLVE lit).
     pub fn pattern_auto(&self) -> bool {
         self.pattern().is_some_and(|p| p.tracks.iter().any(|t| !t.compose_lock && generate::is_auto_on(t)))
     }
 
-    /// AUTO: every unlocked track in auto mode, or all out of it.
+    /// EVOLVE: every unlocked track in auto mode, or all out of it.
     pub fn toggle_pattern_auto(&mut self) {
         let Some(on) = self.editor.toggle_pattern_auto(self.pattern_index) else { return };
         self.edited();
-        self.message = if on { "auto: the pattern moves as it plays".into() } else { "auto off".into() };
+        self.message =
+            if on { "evolve: the tracks in auto get new lines as they play".into() } else { "evolve off".into() };
     }
 
-    /// The focused track locked or unlocked (the generation leaves a locked one as it is).
+    /// The focused track locked or unlocked: nothing changes a locked one
+    /// (generation, Evolve, Perform), so locking takes it out of auto mode.
     pub fn toggle_lock(&mut self) {
         let track = self.editor_track();
-        self.toggle_track_flag(track, "composeLock");
+        self.toggle_track_state(track, TrackState::Locked);
     }
 
-    /// Flip the flag `key` of `track`, or say that no track is selected.
-    fn toggle_track_flag(&mut self, track: Option<usize>, key: &str) {
-        let Some(t) = track else {
+    /// Auto mode of the focused track (Evolve writes it a new line every
+    /// loop), which unlocks it.
+    pub fn toggle_auto(&mut self) {
+        let track = self.focus_track();
+        self.toggle_track_state(track, TrackState::Auto);
+    }
+
+    /// Track `track` in `state`, or back to manual when it is in it already:
+    /// Auto and Lock exclude each other. Says so when no track is selected.
+    pub(super) fn toggle_track_state(&mut self, track: Option<usize>, state: TrackState) {
+        let Some((t, current)) = track.and_then(|t| Some((t, TrackState::of(self.track(t)?)))) else {
             self.message = NO_TRACK.into();
             return;
         };
-        if self.editor.toggle_track(self.pattern_index, t, key) {
+        let next = state.toggled_from(current);
+        let flags = next.flags().map(|(key, on)| (key, Value::Bool(on)));
+        let name = self.track(t).map(|tr| tr.name.clone()).unwrap_or_default();
+        if self.editor.update_track(self.pattern_index, t, &flags, Some(&format!("{} on {name}", next.label())), false)
+        {
             self.edited();
+        }
+    }
+
+    /// A switch of the track editor on track `t`: Auto and Lock through the
+    /// track's state, which they share, any other flag flipped (`desc`: its undo step).
+    pub(super) fn toggle_track_switch(&mut self, (t, track): (usize, &Track), key: &'static str, desc: &str) {
+        match key {
+            "autoMode" => self.toggle_track_state(Some(t), TrackState::Auto),
+            "composeLock" => self.toggle_track_state(Some(t), TrackState::Locked),
+            _ => {
+                let on = track.field(key).and_then(|v| v.as_bool()).unwrap_or(false);
+                self.update_track(t, &[(key, Value::Bool(!on))], desc, false);
+            }
         }
     }
 
@@ -136,26 +165,23 @@ impl Session {
         }
     }
 
-    /// D, S, A: ♫ Drum / Bass / Chords — new lines in auto mode, or auto mode off.
-    pub fn toggle_generation(&mut self, part: Option<MelodicKind>) {
+    /// DRUMS, BASS, CHORDS (Shift+D, Shift+S): new lines for that part,
+    /// once, in the pattern's style; auto mode stays as it is.
+    pub fn generate_part(&mut self, part: Option<MelodicKind>) {
         let p = self.pattern_index;
         let styles = self.generation_styles();
         let rng = &mut self.generators.rng;
-        let on = match part {
-            None => {
-                self.editor.toggle_drums(p, &self.generators.scales, &styles, self.generators.style.as_deref(), rng)
-            }
-            Some(kind) => self.editor.toggle_melodic(p, kind, &self.generators.scales, &styles, rng),
+        let changed = match part {
+            None => self.editor.write_drums(p, &self.generators.scales, &styles, self.generators.style.as_deref(), rng),
+            Some(kind) => self.editor.write_melodic(p, kind, &self.generators.scales, &styles, rng),
         };
-        let Some(on) = on else { return };
+        if !changed {
+            return;
+        }
         self.clamp_selection();
         self.edited();
         let name = part.map_or("drums", MelodicKind::name);
-        self.message = if on {
-            format!("{name}: generated, new lines every loop ({})", self.pattern_style_label(&styles))
-        } else {
-            format!("{name}: auto off")
-        };
+        self.message = format!("{name}: generated ({})", self.pattern_style_label(&styles));
     }
 
     /// ♫ in the Generate tab: a new line on the edited track, in the pattern's style.
@@ -171,12 +197,6 @@ impl Session {
             Ok(false) => {}
             Err(e) => self.message = e,
         }
-    }
-
-    /// Z: auto mode of the focused track (a new line every loop).
-    pub fn toggle_auto(&mut self) {
-        let track = self.focus_track();
-        self.toggle_track_flag(track, "autoMode");
     }
 
     /// X: random notes on the focused track.

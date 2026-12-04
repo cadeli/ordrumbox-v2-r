@@ -26,9 +26,9 @@ pub use auto::{
 };
 pub use auto_mode::{
     MelodicKind, change_track, is_auto_on, plays_auto, random_track, regenerate_track, run_loop, toggle_auto,
-    toggle_drums, toggle_melodic,
+    toggle_drums, toggle_melodic, write_drums, write_melodic,
 };
-pub use perform::{PERFORM_KEY, plan_loop, plan_triggers, plays_perform, toggle_perform};
+pub use perform::{PERFORM_KEY, plan_loop, plan_triggers, plays_perform, toggle_perform, trigger_rng};
 pub use structure::{SectionElement, Structure, scale_names};
 
 /// The variant names of generator `kind` (`kick`, `hat`…).

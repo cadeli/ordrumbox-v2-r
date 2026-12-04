@@ -351,7 +351,7 @@ impl Playback {
             let element = self.structure.element(pass);
             self.perform.plan(pass, generate::plan_triggers(pattern, pass, &element));
             let mut variation = generate::plan_loop(pattern, pass, &element);
-            variation.append(Trigger::variation(&triggers, pattern));
+            variation.append(Trigger::variation(&triggers, pattern, &mut generate::trigger_rng(pattern, pass)));
             controller.set_variation(pass, variation);
         }
         controller.update(editor.library());

@@ -1,6 +1,7 @@
 //! Where the header's controls sit: from the window's margin, a strip of
 //! metal with a row of cards in the note editor's hardware look — the transport, the
-//! pattern, its editing, its generation, Perform's triggers, the kit and the views. A card holds
+//! pattern, its editing, its generation, what plays live (Evolve, Perform
+//! and its twelve triggers), the kit and the views. A card holds
 //! two rows of buttons and lists, then its knobs or spins; it keeps its place
 //! and its size whatever it shows (the song mode, no pattern).
 
@@ -9,6 +10,7 @@ use crate::frame::{HEADER_CONTROLS_HEIGHT, content_top, margin};
 use crate::panel::hardware::CARD_HEAD;
 use crate::panel::{Rect, ViewButton};
 use crate::scale::Scale;
+use ordrumbox_core::Trigger;
 
 /// The header's macro knobs: their pattern key and label, short as BPM's
 /// (their help gives the whole name).
@@ -38,14 +40,14 @@ pub enum HeaderCard {
     Pattern,
     Edit,
     Generate,
-    Perform,
+    Live,
     Kit,
     View,
 }
 
 impl HeaderCard {
     pub const ALL: [Self; 7] =
-        [Self::Transport, Self::Pattern, Self::Edit, Self::Generate, Self::Perform, Self::Kit, Self::View];
+        [Self::Transport, Self::Pattern, Self::Edit, Self::Generate, Self::Live, Self::Kit, Self::View];
 
     /// The title in its band.
     #[must_use]
@@ -55,17 +57,32 @@ impl HeaderCard {
             Self::Pattern => "PATTERN",
             Self::Edit => "EDIT",
             Self::Generate => "GENERATE",
-            Self::Perform => "PERFORM",
+            Self::Live => "LIVE",
             Self::Kit => "KIT",
             Self::View => "VIEW",
         }
     }
 }
 
-/// The Perform card's LED, in its title band before the title: its size,
-/// and the space before the title (at scale 1).
+/// The live card's switches, both in its title band: an LED, its size and
+/// the space before its label (at scale 1). Perform's is left of the title,
+/// Evolve's at the band's right end, its label at its right.
 const LED_SIZE: i32 = 10;
 const LED_GAP: i32 = 4;
+pub const EVOLVE_LABEL: &str = "EVOLVE";
+
+/// Perform's triggers in the live card, by rows: those with a key first
+/// (Shift+F5–F9), then the moves over the notes.
+pub const TRIGGER_ROWS: [[Trigger; 4]; 3] = [
+    [Trigger::Fill, Trigger::Drop, Trigger::Sweep, Trigger::Echo],
+    [Trigger::Swap, Trigger::Repeat, Trigger::Half, Trigger::Percs],
+    [Trigger::Octave, Trigger::Double, Trigger::Shuffle, Trigger::Reverse],
+];
+/// A trigger's height, the space between two rows of them (three rows fill
+/// the card under its band) and around its label (at scale 1).
+const TRIGGER_H: i32 = 14;
+const TRIGGER_ROW_GAP: i32 = 3;
+const TRIGGER_PAD: i32 = 10;
 
 /// The space between the metal's edge and the cards (at scale 1).
 const METAL_PAD: i32 = 4;
@@ -107,20 +124,22 @@ pub struct HeaderControls {
     pub pattern_buttons: [Rect; 3],
     /// Quantize, humanize, clear, compact.
     pub edit_buttons: [Rect; 4],
-    /// The generation: the style list, ♫, AUTO; drums, bass, chords; the
-    /// scale and the key; the energy, complexity and variation macros.
+    /// The generation: the style list, ♫; drums, bass, chords; the scale
+    /// and the key.
     pub style: Rect,
     pub generate: Rect,
-    pub auto: Rect,
     pub parts: [Rect; 3],
     pub scale: Rect,
     pub key: Rect,
+    /// The macros, as [`MACROS`] lists them: energy and complexity in the
+    /// generation card, variation in the live card.
     pub macros: [Rect; 3],
-    /// Perform's triggers, as [`ordrumbox_core::Trigger::ALL`] lists them:
-    /// break and drop over sweep and echo.
-    pub triggers: [Rect; 4],
-    /// The LED before the Perform card's title: Perform by itself, on or off.
-    pub perform_auto: Rect,
+    /// The live card's LEDs, on or off, in its title band: Perform left of
+    /// LIVE; Evolve at the band's right end, its label at its right.
+    pub evolve: Rect,
+    pub perform: Rect,
+    /// Perform's triggers, as [`TRIGGER_ROWS`] lists them.
+    pub triggers: [[Rect; 4]; 3],
     pub kit: Rect,
     /// Every track on a synth sound, every track back on auto-assign, a
     /// random sample on every track.
@@ -179,6 +198,29 @@ impl Cards {
         (top, bottom)
     }
 
+    /// Perform's triggers, three rows of small buttons filling the card's
+    /// height, each column as wide as its longest label.
+    fn triggers(&mut self) -> [[Rect; 4]; 3] {
+        let s = self.s;
+        let widths: [i32; 4] = std::array::from_fn(|col| {
+            let widest = TRIGGER_ROWS.iter().map(|row| text_width(row[col].label(), s)).max().unwrap_or(0);
+            widest + TRIGGER_PAD * s
+        });
+        let mut x = self.x;
+        let lefts = widths.map(|w| {
+            let left = x;
+            x += w + CONTROL_GAP * s;
+            left
+        });
+        self.x = x + (COLUMN_GAP - CONTROL_GAP) * s;
+        let mut y = self.content_top();
+        TRIGGER_ROWS.map(|_| {
+            let top = y;
+            y += (TRIGGER_H + TRIGGER_ROW_GAP) * s;
+            std::array::from_fn(|col| Rect::new(lefts[col], top, widths[col], TRIGGER_H * s))
+        })
+    }
+
     /// A knob's column, `min_w` wide at least (at scale 1), and as wide as its label.
     fn knob(&mut self, label: &str, min_w: i32) -> Rect {
         let s = self.s;
@@ -194,9 +236,10 @@ fn card_height(scale: Scale) -> i32 {
     (HEADER_CONTROLS_HEIGHT - 2 * METAL_PAD) * scale
 }
 
-/// The LED in the title band of `card`, at its left padding.
-fn perform_led(card: Rect, s: Scale) -> Rect {
-    Rect::new(card.x + CARD_PAD * s, card.y + (CARD_HEAD - LED_SIZE) / 2 * s, LED_SIZE * s, LED_SIZE * s)
+/// Where the label of the live card's LED `led` starts.
+#[must_use]
+pub fn led_label_x(led: Rect, s: Scale) -> i32 {
+    led.x + led.w + LED_GAP * s
 }
 
 /// The header's controls at `scale`.
@@ -224,14 +267,15 @@ pub fn header_controls(scale: Scale) -> HeaderControls {
     c.close();
 
     c.open();
-    let ([style, generate, auto], parts) = c.rows([84, 20, 36], [46, 46, 48]);
+    let ([style, generate], parts) = c.rows([124, 20], [46, 46, 48]);
     let ([scale_spin], [key]) = c.rows([86], [86]);
-    let macros = MACROS.map(|(_, label)| c.knob(label, MACRO_KNOB_W));
+    let [(_, energy), (_, complexity), (_, variation)] = MACROS;
+    let (energy, complexity) = (c.knob(energy, MACRO_KNOB_W), c.knob(complexity, MACRO_KNOB_W));
     c.close();
 
     c.open();
-    // SWEEP has five letters, FILL, DROP and ECHO four.
-    let ([fill, drop], [sweep, echo]) = c.rows([44, 36], [44, 36]);
+    let variation = c.knob(variation, MACRO_KNOB_W);
+    let triggers = c.triggers();
     c.close();
 
     c.open();
@@ -247,6 +291,10 @@ pub fn header_controls(scale: Scale) -> HeaderControls {
     let last = cards[cards.len() - 1];
     let right = last.x + last.w + METAL_PAD * s;
     let metal = Rect::new(metal_x, top, right - metal_x, HEADER_CONTROLS_HEIGHT * s);
+    let live = cards[HeaderCard::Live as usize];
+    let band_led = |x| Rect::new(x, live.y + (CARD_HEAD - LED_SIZE) / 2 * s, LED_SIZE * s, LED_SIZE * s);
+    let perform = band_led(live.x + CARD_PAD * s);
+    let evolve = band_led(live.x + live.w - CARD_PAD * s - text_width(EVOLVE_LABEL, s) - (LED_SIZE + LED_GAP) * s);
     // The song's slot, closed: the mode switch is its button.
     let song = Rect::new(roll.x + roll.w, roll.y, 0, 0);
     HeaderControls {
@@ -262,13 +310,13 @@ pub fn header_controls(scale: Scale) -> HeaderControls {
         edit_buttons: [quantize, humanize, clear, compact],
         style,
         generate,
-        auto,
         parts,
         scale: scale_spin,
         key,
-        macros,
-        triggers: [fill, drop, sweep, echo],
-        perform_auto: perform_led(cards[HeaderCard::Perform as usize], s),
+        macros: [energy, complexity, variation],
+        evolve,
+        perform,
+        triggers,
         kit,
         kit_buttons,
         views: [grid, roll, song, synth, mixer, kit_view],
@@ -283,12 +331,13 @@ impl HeaderControls {
         Rect::new(self.pattern.x, self.pattern.y, self.beats.x + self.beats.w - self.pattern.x, self.pattern.h)
     }
 
-    /// Where the title of `card` starts: right of the Perform card's LED,
-    /// else `pad` into the card.
+    /// Where the title of `card` starts: `pad` into the card, or right of
+    /// the Perform LED in the live card's band (in every mode, so that it
+    /// never moves).
     #[must_use]
     pub fn title_x(&self, card: Option<HeaderCard>, pad: i32, s: Scale) -> i32 {
         match card {
-            Some(HeaderCard::Perform) => self.perform_auto.x + self.perform_auto.w + LED_GAP * s,
+            Some(HeaderCard::Live) => led_label_x(self.perform, s),
             Some(card) => self.card(card).x + pad,
             None => self.spectrum_card().x + pad,
         }

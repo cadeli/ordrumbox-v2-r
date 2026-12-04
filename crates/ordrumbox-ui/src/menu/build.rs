@@ -53,6 +53,7 @@ pub fn menus(s: &MenuState) -> Vec<Menu> {
         view_menu(s),
         pattern_menu(s),
         generate_menu(s),
+        live_menu(s),
         play_menu(s),
         song_menu(s),
         kit_menu(s),
@@ -165,6 +166,7 @@ fn pattern_menu(s: &MenuState) -> Menu {
     use Command as C;
     let p = s.has_pattern;
     let track = s.focus_track.is_some();
+    let auto = s.focus_track.unwrap_or_default().auto_mode;
     Menu {
         title: "Pattern",
         items: vec![
@@ -188,6 +190,8 @@ fn pattern_menu(s: &MenuState) -> Menu {
             command("Remove track", "Ctrl+Backspace", C::RemoveTrack, s.can_remove_track),
             command("Next grid", "Ctrl+G", C::NextGrid, track),
             command("Loop one step shorter", "", C::ShortenLoop, track),
+            check("Track in auto (Evolve)", "", C::TrackAuto, track, auto),
+            check("Lock the track", "", C::LockTrack, track, s.locked),
             Item::Separator,
             command("Compact tracks", "", C::CompactTracks, p),
             command("Clear pattern", "", C::ClearPattern, p),
@@ -195,33 +199,55 @@ fn pattern_menu(s: &MenuState) -> Menu {
     }
 }
 
+/// What writes notes once, on a click.
 fn generate_menu(s: &MenuState) -> Menu {
     use Command as C;
     let p = s.has_pattern;
     let track = s.focus_track.is_some();
-    let auto = s.focus_track.unwrap_or_default().auto_mode;
     Menu {
         title: "Generate",
         items: vec![
             command("Generate the pattern again", "Shift+B", C::GeneratePattern, true),
             command("New pattern in the style", "Ctrl+Shift+B", C::NewGeneratedPattern, true),
-            check("Auto (every track)", "", C::AutoAll, p, s.auto_all),
             Item::Separator,
-            check("Drums (auto)", "Shift+D", C::GenerateDrums, p, s.generation[0]),
-            check("Bass (auto)", "Shift+S", C::GenerateBass, p, s.generation[1]),
-            check("Chords (auto)", "", C::GenerateChords, p, s.generation[2]),
+            command("Generate drums", "Shift+D", C::GenerateDrums, p),
+            command("Generate bass", "Shift+S", C::GenerateBass, p),
+            command("Generate chords", "", C::GenerateChords, p),
             Item::Separator,
-            check("Perform by itself", "", C::PerformAuto, p, s.perform_auto),
+            command("Random notes on the track", "Shift+X", C::RandomTrack, track),
+        ],
+    }
+}
+
+/// What changes the pattern loop after loop as it plays: Evolve, Perform
+/// and its triggers.
+fn live_menu(s: &MenuState) -> Menu {
+    use Command as C;
+    let p = s.has_pattern;
+    let mut menu = Menu {
+        title: "Live",
+        items: vec![
+            check("Evolve (tracks in auto)", "", C::AutoAll, p, s.auto_all),
+            check("Perform auto", "", C::PerformAuto, p, s.perform_auto),
+            Item::Separator,
             command("Fill on the next loop", "Shift+F5", C::Perform(Trigger::Fill), s.plays_pattern),
             command("Drop on the next loop", "Shift+F6", C::Perform(Trigger::Drop), s.plays_pattern),
             command("Sweep on the next loop", "Shift+F7", C::Perform(Trigger::Sweep), s.plays_pattern),
             command("Echo on the next loop", "Shift+F8", C::Perform(Trigger::Echo), s.plays_pattern),
-            Item::Separator,
-            check("Track in auto mode", "", C::TrackAuto, track, auto),
-            check("Lock the track", "", C::LockTrack, track, s.locked),
-            command("Random notes on the track", "Shift+X", C::RandomTrack, track),
+            command("Swap on the next loop", "Shift+F9", C::Perform(Trigger::Swap), s.plays_pattern),
         ],
-    }
+    };
+    // The triggers without a key.
+    let unkeyed = Trigger::ALL.into_iter().filter(|t| !Trigger::KEYED.contains(t));
+    menu.items.extend(unkeyed.map(|t| command(on_next_loop(t), "", C::Perform(t), s.plays_pattern)));
+    menu
+}
+
+/// The menu's text for `trigger`: "Octave on the next loop".
+fn on_next_loop(trigger: Trigger) -> String {
+    let label = trigger.label();
+    let (first, rest) = label.split_at(label.len().min(1));
+    format!("{first}{} on the next loop", rest.to_lowercase())
 }
 
 fn play_menu(s: &MenuState) -> Menu {

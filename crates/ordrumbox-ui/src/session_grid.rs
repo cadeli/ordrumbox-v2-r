@@ -82,7 +82,9 @@ impl Session {
     /// A right-click on the grid opens its menu; whether it was the grid's.
     pub fn grid_menu(&mut self, size: (i32, i32, Scale), x: i32, y: i32) -> bool {
         match self.grid_spot_at(size, x, y) {
-            Some(Spot::Mute(t) | Spot::Solo(t) | Spot::Name(t)) => self.track_menu(t, x, y),
+            Some(Spot::Mute(t) | Spot::Solo(t) | Spot::Auto(t) | Spot::Lock(t) | Spot::Name(t)) => {
+                self.track_menu(t, x, y);
+            }
             Some(Spot::Cell { track, beat, step }) => self.step_menu(track, beat, step, x, y),
             Some(Spot::AddTrack) => self.add_track_menu(x, y),
             None => return false,

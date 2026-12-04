@@ -427,6 +427,25 @@ fn generation_commands() {
 }
 
 #[test]
+fn the_parts_written_once_leave_auto_mode_as_it_is() {
+    let mut e = editor();
+    let (scales, styles) = (Scales::default(), styles());
+    let mut rng = ordrumbox_core::Rng::new(5);
+    // DRUMS: new lines, one undo step, no track in auto mode.
+    assert!(e.write_drums(0, &scales, &styles, Some("funk"), &mut rng));
+    assert_eq!(e.history().next_undo(), Some("Generate drums"));
+    assert!(pattern(&e).tracks.iter().all(|t| !t.auto_mode));
+    // BASS: a synth BASS track with a line, out of auto mode; again: a new line on it.
+    assert!(e.write_melodic(0, MelodicKind::Bass, &scales, &styles, &mut rng));
+    let bass = pattern(&e).tracks.len() - 1;
+    let first = pattern(&e).tracks[bass].clone();
+    assert!(first.name == "BASS" && !first.auto_mode && !first.notes.is_empty());
+    assert!(e.write_melodic(0, MelodicKind::Bass, &scales, &styles, &mut rng));
+    assert_eq!(pattern(&e).tracks.len(), bass + 1, "the same track");
+    assert_eq!(e.history().next_undo(), Some("Generate bass"));
+}
+
+#[test]
 fn a_patterns_key_and_scale_redraw_its_generated_lines_only() {
     let mut e = editor();
     let (scales, styles) = (Scales::default(), styles());

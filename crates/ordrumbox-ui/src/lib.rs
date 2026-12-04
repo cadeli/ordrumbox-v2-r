@@ -63,6 +63,7 @@ mod synth_view;
 #[cfg(test)]
 mod test_support;
 mod theme;
+mod track_state;
 mod ui;
 pub mod ui_input;
 mod update;

@@ -15,6 +15,7 @@ use crate::font;
 use crate::panel::{GenerationTab, Id, Item, Kind, LfoParam, Rect, dim, label_width};
 use crate::scale::Scale;
 use crate::theme;
+use crate::track_state::TrackState;
 use ordrumbox_core::drum_taxonomy::{InstrumentFamily, instrument_family};
 use ordrumbox_core::{DelayType, Track, num};
 use ordrumbox_engine::strip_settings::delay_beats_used;
@@ -318,7 +319,8 @@ pub(super) fn generation_tab(
     });
 }
 
-/// The Generate tab's simple view: auto, lock, a new line, a few settings.
+/// The Generate tab's simple view: the track's state (auto, lock), a new
+/// line, a few settings.
 fn simple_generation(
     rows: &mut Rows,
     (track, moved): (&Track, &[(&'static str, f64)]),
@@ -326,8 +328,10 @@ fn simple_generation(
     state: &EditorState,
 ) {
     let s = rows.scale;
-    generation_toggle(rows, ("autoMode", "Auto"), track.auto_mode, state);
-    generation_toggle(rows, ("composeLock", "Lock"), track.compose_lock, state);
+    // Auto and Lock exclude each other: a locked track shows Auto off.
+    let track_state = TrackState::of(track);
+    generation_toggle(rows, ("autoMode", "Auto"), track_state == TrackState::Auto, state);
+    generation_toggle(rows, ("composeLock", "Lock"), track_state == TrackState::Locked, state);
     let r = rows.row();
     rows.label(r, "New line", None, false);
     let button = Kind::Button { label: font::REGENERATE.into(), on: false };

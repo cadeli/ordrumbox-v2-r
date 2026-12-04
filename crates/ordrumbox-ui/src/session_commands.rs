@@ -13,8 +13,6 @@ use crate::menu::{Command, FocusTrack, MenuState};
 use crate::panel::Id;
 use crate::picker::{Export, Purpose};
 use crate::{menu, store};
-use ordrumbox_core::drum_taxonomy::{InstrumentFamily, instrument_family};
-use ordrumbox_logic::generate;
 use ordrumbox_logic::generate::MelodicKind;
 
 /// What the session asks of the program that runs it, which has the window
@@ -36,25 +34,12 @@ pub(super) struct Program {
 }
 
 impl Session {
-    /// Generation on (tracks in auto mode): drums, bass, chords.
-    pub(super) fn generation(&self) -> [bool; 3] {
-        let generating = |kind: fn(InstrumentFamily) -> bool| {
-            self.pattern()
-                .is_some_and(|p| p.tracks.iter().any(|t| generate::is_auto_on(t) && kind(instrument_family(&t.name))))
-        };
-        [
-            generating(InstrumentFamily::is_drum),
-            generating(|k| k == MelodicKind::Bass.track_type()),
-            generating(|k| k == MelodicKind::Chords.track_type()),
-        ]
-    }
-
     /// What the menus show now.
     pub(super) fn menu_state(&self) -> MenuState {
         let history = self.editor.history();
         let pattern = self.pattern();
         let focus = (self.focus_track().and_then(|t| self.track(t))).map(|t| FocusTrack {
-            auto_mode: t.auto_mode,
+            auto_mode: t.auto_mode && !t.compose_lock,
             mute: t.mute,
             solo: t.solo,
         });
@@ -83,7 +68,6 @@ impl Session {
             record_timing: self.transport.record_timing,
             fullscreen: self.program.fullscreen,
             has_songs: !self.editor.library().songs.is_empty(),
-            generation: self.generation(),
             auto_all: self.pattern_auto(),
             locked: self.focus_track().and_then(|t| self.track(t)).is_some_and(|t| t.compose_lock),
             kits: self.kits.kits().iter().map(|k| k.name.clone()).collect(),
@@ -211,9 +195,9 @@ impl Session {
             C::CompactTracks => self.compact_tracks(),
             C::ClearPattern => self.clear_pattern(),
             C::GeneratePattern => self.regenerate_pattern(),
-            C::GenerateDrums => self.toggle_generation(None),
-            C::GenerateBass => self.toggle_generation(Some(MelodicKind::Bass)),
-            C::GenerateChords => self.toggle_generation(Some(MelodicKind::Chords)),
+            C::GenerateDrums => self.generate_part(None),
+            C::GenerateBass => self.generate_part(Some(MelodicKind::Bass)),
+            C::GenerateChords => self.generate_part(Some(MelodicKind::Chords)),
             C::TrackAuto => self.toggle_auto(),
             C::RandomTrack => self.randomize_track(),
             C::PlayPattern => self.toggle_play(),

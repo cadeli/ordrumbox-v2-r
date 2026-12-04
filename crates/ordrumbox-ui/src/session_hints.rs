@@ -50,6 +50,8 @@ const fn grid_hint(spot: Spot) -> &'static str {
     match spot {
         Spot::Mute(_) => "M   click: mute the track   right-click: track menu",
         Spot::Solo(_) => "S   click: solo the track   right-click: track menu",
+        Spot::Auto(_) => "A   click: auto mode (Evolve writes it a new line every loop)   right-click: track menu",
+        Spot::Lock(_) => "L   click: lock the track (nothing changes its notes)   right-click: track menu",
         Spot::Name(_) => {
             "TRACK   click: edit it   double-click: piano roll   drag: move the row   right-click: rename, copy, delete..."
         }

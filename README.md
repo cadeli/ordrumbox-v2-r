@@ -131,27 +131,50 @@ that play: 1–9 (mute, Shift: solo) and Q–P (hear a track) are read by their 
 
 - **The header** is a row of cards, in the note editor's look: PLAY (mode, play, record,
   tempo), PATTERN (the pattern list, its length, new, duplicate, and INFO: its name, description and tags in one form),
-  EDIT (quantize, humanize, clear, compact), GENERATE (style, ♫, auto, the drum, bass and
-  chord lines, scale, key and the three macros), PERFORM (the triggers below), KIT and VIEW. Everything that acts on the
+  EDIT (quantize, humanize, clear, compact), GENERATE (style, ♫, the drum, bass and chord
+  lines, scale, key, the NRG and CPLX macros), LIVE (the Perform LED left of its title and the EVOLVE LED at its right, the VAR macro
+  and the twelve triggers below), KIT and VIEW. Everything that acts on the
   whole pattern is there; the menus keep it too. In the song view, a SPECTRUM card takes
   the place of EDIT and GENERATE: the sound playing in 32 bands, from 30 Hz to 16 kHz.
-- **Perform**: four triggers to play the pattern live, without touching its notes. One
+- **Generate, Evolve, Perform**: three ways the app writes or plays for you. **Generate** writes
+  notes once, on a click, one undo step: the GENERATE card and the **Generate** menu (DRUMS,
+  BASS and CHORDS, **Shift D**, **Shift S**, write that part alone). **Evolve** writes new lines
+  loop after loop on the tracks in auto mode: the EVOLVE LED of the LIVE card (or **Live >
+  Evolve**) puts every unlocked track in auto mode, or out of it. **Perform** (below) plays moves
+  over the notes without changing them. The **VAR** knob of the LIVE card sets how much Evolve and
+  Perform change from loop to loop. A track is **manual** (generation and Perform may change it),
+  **auto** (Evolve too; its **A** box lit) or **locked** (nothing changes it; its **L** box
+  lit): a click on the **A** or **L** box under **M** / **S** in the grid, the track editor's
+  Generate tab (**Auto**, **Lock**, one turning the other off) or **Pattern > Track in auto
+  (Evolve)** / **Lock the track** set it.
+- **Perform**: twelve triggers to play the pattern live, without touching its notes. One
   pressed while a pattern plays is armed for the next loop and plays on that loop only;
   pressed again before, it is called off. **FILL** (**Shift F5**): a roll on the loop's last
   beat, louder and louder, the other drums out: the snare's, else a clap's, a percussion's,
   a cowbell's, a hat's or the kick's. **DROP** (**Shift F6**): the kick and the bass out for the loop. **SWEEP**
   (**Shift F7**): a low-pass filter opening over the loop, on the tracks without a filter of
   their own or with a low-pass. **ECHO** (**Shift F8**): the loop's last beat thrown into the
-  echo, kick and bass aside. Several can be armed for the same loop. A button lights in yellow
+  echo, kick and bass aside. **SWAP** (**Shift F9**): two, four or six notes of the bass or of the
+  lead (one of them, drawn, never both) traded two by two: the last note of a beat plays the pitch,
+  velocity and length of the last note of another beat, the rhythm unchanged; never two notes of one
+  pitch, nor a track playing chords. Seven more have a button but no key: **Octave**, every other note of the bass or of the lead an octave up;
+  **Double**, the notes of a drum (never the kick) doubled half a step later, softer;
+  **Shuffle**, the steps of a hat, a clap, a cowbell or a percussion shuffled, as many notes
+  on other steps; **Percs**, ghost notes now and then on the empty steps of the percussions,
+  claps and cowbells; **Repeat**, the loop's first beat played again on its last, on every
+  track; **Half**, the drums at half time, the first half of the loop stretched over it;
+  **Reverse**, the steps of a drum played back to front. Each draws its track, or its notes,
+  anew at each loop. Several can be armed for the same loop. A button lights in yellow
   while armed and while its loop plays, in green while its move is heard (the last beat for
-  FILL and ECHO, the whole loop for DROP and SWEEP). They are in the PERFORM card and the **Generate** menu;
-  not in song mode. **Generate > Perform by itself**, or the LED before the card's title (lit
-  while on), lets the pattern do it alone as it
+  FILL, ECHO and REPEAT, the whole loop for the others). They are in the LIVE card and the **Live** menu;
+  not in song mode. The Perform LED in the LIVE card's title, left of LIVE (lit while on), or **Live > Perform auto**,
+  lets the pattern do it alone as it
   plays, following the song form of auto mode: the melodic tracks wait in the first half of
   the intro, a break section drops the kick and the bass, the last loop before a new section
-  sweeps then fills or echoes, and the loops in between now and then lose a hat or a
-  percussion, or get a bitcrush or a saturation. The **VAR** macro sets how often (none at
-  0); a locked track never moves. The fills, drops, sweeps and echoes it plays light their
+  sweeps then fills, echoes or repeats its first beat, and the loops in between now and then
+  lose a hat or a percussion, get a bitcrush or a saturation, or play their notes reworked
+  by a swap, an octave, a double, a shuffle, percs, half time or a reverse. The **VAR** macro sets how often (none at
+  0); a locked track never moves. The fills, drops, sweeps, echoes and swaps it plays light their
   buttons as if pressed: yellow from the loop before, green while heard. It is saved with the pattern, one undo step, and the WAV
   and stem exports play it as it was heard (not the MIDI export).
 - **PATT** / **SONG** (the mode switch of the header): what **Space** plays, the
@@ -288,7 +311,7 @@ that play: 1–9 (mute, Shift: solo) and Q–P (hear a track) are read by their 
   or hidden as you left them. It is kept in `settings.json` (`resume`) when you quit.
 - **M** / **S**: mute / solo the track under the cursor. The letters that change
   every track want **Shift** (B: the pattern again in its style, C: the next colour
-  scheme, D: drums in auto, G, H, J, K, V: the VU meters, X: random notes), so a
+  scheme, D: new drum lines, G, H, J, K, V: the VU meters, X: random notes), so a
   slip off the play rows does nothing; the pattern's length has no key (the
   Song panel and the menus change it).
 - **Ctrl A**: select the whole pattern as a zone. **Shift + arrows** grow a zone from the

@@ -1,5 +1,6 @@
-//! Auto mode: turned on and off (AUTO on a pattern, the ♫ Drum / Bass /
-//! Chords buttons, ♫ on one track, a random line for a track), and played.
+//! Auto mode: turned on and off (EVOLVE on a pattern, the drum, bass and
+//! chord parts), and played; the parts written once (DRUMS, BASS, CHORDS),
+//! ♫ on one track, a random line for a track.
 //! A track in auto mode (`auto`), or any track of a pattern with `autoGen`,
 //! moves through a section of the song form: a new line at its start, the
 //! drums varying loop after loop and filling at its end.
@@ -16,7 +17,7 @@ use ordrumbox_core::drum_taxonomy::{InstrumentFamily, instrument_family};
 use ordrumbox_core::json::Value;
 use ordrumbox_core::{Macros, Note, Pattern, Style, Track};
 
-/// AUTO: every unlocked track of `pattern` in auto mode, or, when one is,
+/// EVOLVE: every unlocked track of `pattern` in auto mode, or, when one is,
 /// all of them out of it. Whether auto mode is now on.
 pub fn toggle_auto(pattern: &mut Pattern) -> bool {
     let on = !pattern.tracks.iter().any(|t| !t.compose_lock && is_auto_on(t));
@@ -80,20 +81,26 @@ fn toggle(
     }
 }
 
-/// ♫ Drum: new lines over the existing tracks in the style of `options`
-/// (else the pattern's, else a drawn one), the drum tracks the style plays
-/// in auto mode, empty melodic tracks removed; or, when drums are in auto
-/// mode, auto mode off. Whether generation is now on.
+/// ♫ Drum: [`write_drums`] in the style of `options`, the drum tracks the
+/// style plays in auto mode; or, when drums are in auto mode, auto mode
+/// off. Whether generation is now on.
 pub fn toggle_drums(g: &mut AutoGenerator<'_>, pattern: &mut Pattern, options: &Options) -> bool {
     toggle(pattern, InstrumentFamily::is_drum, |pattern| {
-        generate_pattern(g, pattern, options);
-        pattern.tracks.retain(|t| !instrument_family(&t.name).is_melodic() || !t.notes.is_empty());
+        write_drums(g, pattern, options);
         let style = g.style(&style_name_of(pattern).unwrap_or_default());
         for track in pattern.tracks.iter_mut().filter(|t| instrument_family(&t.name).is_drum()) {
             let plays = style.part_for(&track.name).is_some();
             set_auto(track, plays);
         }
     })
+}
+
+/// DRUMS: new lines over the existing tracks in the style of `options`
+/// (else the pattern's, else a drawn one), empty melodic tracks removed,
+/// once: auto mode stays as it is.
+pub fn write_drums(g: &mut AutoGenerator<'_>, pattern: &mut Pattern, options: &Options) {
+    generate_pattern(g, pattern, options);
+    pattern.tracks.retain(|t| !instrument_family(&t.name).is_melodic() || !t.notes.is_empty());
 }
 
 /// The melodic parts a ♫ button drives.
@@ -133,9 +140,9 @@ impl MelodicKind {
     }
 }
 
-/// ♫ Bass / ♫ Chords: the first BASS (PIANO) track in auto mode — created
-/// on the pattern's synth, with a first line in the pattern's style, when
-/// there is none; or auto mode off. Whether generation is now on.
+/// ♫ Bass / ♫ Chords: the first BASS (PIANO) track in auto mode (created
+/// by [`add_melodic_track`] when there is none); or auto mode off. Whether
+/// generation is now on.
 pub fn toggle_melodic(g: &mut AutoGenerator<'_>, pattern: &mut Pattern, kind: MelodicKind) -> bool {
     let wanted = kind.track_type();
     toggle(
@@ -143,30 +150,45 @@ pub fn toggle_melodic(g: &mut AutoGenerator<'_>, pattern: &mut Pattern, kind: Me
         |k| k == wanted,
         |pattern| {
             let found = pattern.tracks.iter().position(|t| instrument_family(&t.name) == wanted);
-            let t = match found {
-                Some(t) => t,
-                None => {
-                    let style = pattern_style(g, pattern);
-                    let first = g.structure().element(0);
-                    let (root, scale) = section_harmony(&style.progression, &first.name, first.loop_in_element);
-                    let mut track = Track::new(wanted.name(), pattern.beat_count, 4);
-                    track.use_synth = true;
-                    track.auto_assign = false;
-                    track.synth_preset = Some(kind.preset().to_owned());
-                    track.volume = 0.8;
-                    let variant = melodic_variant(g, &style, &track, false);
-                    pattern.tracks.push(track);
-                    let t = pattern.tracks.len() - 1;
-                    generate_track(g, pattern, t, &variant, 1.0, &Harmony { root, scale: Some(scale) });
-                    t
-                }
-            };
+            let t = found.unwrap_or_else(|| add_melodic_track(g, pattern, kind));
             let track = &mut pattern.tracks[t];
             set_auto(track, true);
             // A line holds as written unless the track's amounts say otherwise.
             apply_variation(g, track, wanted);
         },
     )
+}
+
+/// BASS / CHORDS: a new line on the first BASS (PIANO) track, once (auto
+/// mode stays as it is; a locked track keeps its own); the track created by
+/// [`add_melodic_track`] when there is none.
+pub fn write_melodic(g: &mut AutoGenerator<'_>, pattern: &mut Pattern, kind: MelodicKind) {
+    let wanted = kind.track_type();
+    match pattern.tracks.iter().position(|t| instrument_family(&t.name) == wanted) {
+        Some(t) => regenerate_track(g, pattern, t),
+        None => {
+            add_melodic_track(g, pattern, kind);
+        }
+    }
+}
+
+/// A new BASS (PIANO) track on the pattern's synth, with a first line in
+/// the pattern's style; its index.
+fn add_melodic_track(g: &mut AutoGenerator<'_>, pattern: &mut Pattern, kind: MelodicKind) -> usize {
+    let wanted = kind.track_type();
+    let style = pattern_style(g, pattern);
+    let first = g.structure().element(0);
+    let (root, scale) = section_harmony(&style.progression, &first.name, first.loop_in_element);
+    let mut track = Track::new(wanted.name(), pattern.beat_count, 4);
+    track.use_synth = true;
+    track.auto_assign = false;
+    track.synth_preset = Some(kind.preset().to_owned());
+    track.volume = 0.8;
+    let variant = melodic_variant(g, &style, &track, false);
+    pattern.tracks.push(track);
+    let t = pattern.tracks.len() - 1;
+    generate_track(g, pattern, t, &variant, 1.0, &Harmony { root, scale: Some(scale) });
+    t
 }
 
 // ─── Random track ────────────────────────────────────────────────────────────

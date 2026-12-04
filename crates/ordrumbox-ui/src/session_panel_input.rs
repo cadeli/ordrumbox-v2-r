@@ -17,8 +17,7 @@ use crate::menu_action::ControlAction;
 use crate::panel::{self, Item, Kind, Rect};
 use crate::panel::{Dropdown, Id};
 use crate::ui_input::Button;
-use crate::view;
-use crate::view::Layout;
+use crate::view::{self, Layout, Spot};
 use crate::{control_help, editors};
 use std::time::Instant;
 
@@ -427,7 +426,7 @@ impl Session {
                 let lines = editors::track_tooltip(track, &self.track_sound_label(t));
                 view::draw_tooltip_lines(canvas, &lines, layout.name_rect(t), scale);
             }
-            view::Spot::Mute(_) | view::Spot::Solo(_) | view::Spot::AddTrack => {}
+            Spot::Mute(_) | Spot::Solo(_) | Spot::Auto(_) | Spot::Lock(_) | Spot::AddTrack => {}
         }
     }
 

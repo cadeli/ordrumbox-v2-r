@@ -3,11 +3,14 @@
 ## Unreleased
 
 ### New
-- **Perform**: four triggers to play a pattern live without touching its notes, each on the next loop:
+- **Perform**: twelve triggers to play a pattern live without touching its notes, each on the next loop:
   **FILL** (a snare roll on the last beat), **DROP** (kick and bass out), **SWEEP** (a low-pass filter opening) and **ECHO**
-  (the last beat thrown into the echo). In the header's PERFORM card, after GENERATE, the **Generate** menu, keys **Shift F5–F8**;
+  (the last beat thrown into the echo), **SWAP** (two to six notes of the bass or the lead traded two by two, the last of
+  their beats). In the header's LIVE card, after GENERATE, the **Live** menu, keys **Shift F5–F9**;
+  seven more with a button but no key: **Octave**, **Double**, **Shuffle**, **Percs** (ghost notes), **Repeat**
+  (the first beat on the last), **Half** (half time) and **Reverse**;
   a button lights yellow while armed, green while its move is heard.
-  **Generate > Perform by itself** (or the LED before the PERFORM title) draws them, and mutes and effects, loop after loop through the song form (the
+  The Perform LED, left of the LIVE card's title (or **Live > Perform auto**) draws them, and mutes and effects, loop after loop through the song form (the
   **VAR** macro sets how often), lighting the buttons of the triggers it plays; the WAV export plays it too. MCP tool **togglePatternPerform**.
 - **Synth**: the filter envelope can move the cutoff in octaves (Filter Env, **curve**), for plucks and basses
   easier to shape in the low range; the sub-oscillator plays a sine, a triangle or a square (VCO1, **SubW**).
@@ -23,8 +26,20 @@
   frequencies.
 
 ### Changed
+- **Grid**: each track has **A** (auto mode) and **L** (lock) boxes under **M** / **S**, a click on one turning
+  it on and the other off; they replace the badge after the track's name.
 - **Header**: the macro knobs are narrower, and the KIT card has no RND button any more (a random kit is in the
-  **Kit** menu, **Shift G**), to make room for the PERFORM card.
+  **Kit** menu, **Shift G**), to make room for the LIVE card.
+- **Generate, Evolve, Perform**: the header and the menus tell apart what writes notes once from what changes the
+  pattern as it plays. The GENERATE card writes (style, ♫, DRUMS, BASS, CHORDS, scale, key, NRG, CPLX); the new LIVE
+  card plays: the **EVOLVE** LED (the AUTO button before: every unlocked track in auto mode, or out of it), the
+  **PERFORM** LED, the **VAR** knob, which sets how much both change, and the triggers. A new **Live** menu holds
+  Evolve, Perform and the triggers; **Track in auto** and **Lock the track** move to the **Pattern** menu.
+- **DRUMS**, **BASS** and **CHORDS** (**Shift D**, **Shift S**) write their lines once and no longer put the tracks in
+  auto mode: EVOLVE or a track's **Auto** does that. The MCP tool **toggleGeneration** is unchanged.
+- **Tracks**: a track is manual, auto or locked. **Auto** and **Lock** turn each other off, and a lock now reads as
+  "nothing changes this track": no generation, Evolve or Perform. The grid shows an **A** or **L** badge after the
+  track's name. The Generate tab's per-track **Variation** slider is now **Drift**, apart from the VAR macro.
 - **Synth presets**: the factory presets are rewritten with the new synth, under the same names and about the same
   sounds: folded kicks with a beater click, metallic hi-hats and cymbals, a second filter, drums that react to the
   velocity and vary a little from hit to hit, unison pads, vibratos, organ and vowel wavetables. Presets you edited

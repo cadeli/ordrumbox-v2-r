@@ -83,7 +83,7 @@ pub fn help(id: Id) -> Option<Help> {
         Id::Beats => ["Beats", "the pattern's length, in beats"],
         Id::StyleList => ["Style", "picking one makes the pattern again in it"],
         Id::GeneratePattern => ["Make again (B)", "the pattern made again in its style"],
-        Id::AutoAll => ["Auto, every track", "every track in auto mode, or out of it"],
+        Id::AutoAll => ["Evolve", "the tracks in auto get a new line as they play; Auto on every track, or off"],
         Id::Macro(key) => macro_help(key)?,
         Id::Command(command) => command_help(command)?,
         Id::PatternScale => ["Scale", "the scale the pattern's bass and chord lines are generated in"],
@@ -119,7 +119,7 @@ const fn tab_help(tab: EditorTab) -> Help {
         EditorTab::Sound => ["Sound", "the sample or synth the track plays"],
         EditorTab::Lfo => ["LFO", "a setting moved up and down as it plays"],
         EditorTab::Loop => ["Loop", "steps per beat, loop length, groove"],
-        EditorTab::Generate => ["Generation", "auto mode and how the line is written"],
+        EditorTab::Generate => ["Generation", "auto or locked, and how the line is written"],
     }
 }
 
@@ -150,16 +150,30 @@ const fn command_help(command: Command) -> Option<Help> {
         }
         Command::ClearPattern => ["Clear", "every note of the pattern removed, its tracks kept"],
         Command::CompactTracks => ["Compact", "each track's loop cut to the part it repeats"],
-        Command::GenerateDrums => ["Drums (Shift+D)", "drum lines generated in the style, new every loop; again: off"],
-        Command::GenerateBass => ["Bass (Shift+S)", "a bass line generated in the style, new every loop; again: off"],
-        Command::PerformAuto => ["Perform by itself", "fills, drops, sweeps and mutes drawn loop after loop"],
+        Command::GenerateDrums => ["Drums (Shift+D)", "new drum lines in the style, once"],
+        Command::GenerateBass => ["Bass (Shift+S)", "a new bass line in the style, once"],
+        Command::PerformAuto => {
+            ["Perform", "fills, drops, sweeps and mutes drawn loop after loop, as much as VAR says"]
+        }
         Command::Perform(Trigger::Fill) => {
             ["Fill (Shift+F5)", "next loop: a snare roll on its last beat, the other drums out"]
         }
         Command::Perform(Trigger::Drop) => ["Drop (Shift+F6)", "next loop: the kick and the bass out"],
         Command::Perform(Trigger::Sweep) => ["Sweep (Shift+F7)", "next loop: a low-pass filter opening over it"],
         Command::Perform(Trigger::Echo) => ["Echo (Shift+F8)", "next loop: its last beat thrown into the echo"],
-        Command::GenerateChords => ["Chords", "chords generated in the style, new every loop; again: off"],
+        Command::Perform(Trigger::Swap) => {
+            ["Swap (Shift+F9)", "next loop: 2 to 6 notes of the bass or the lead traded, the last of their beats"]
+        }
+        Command::Perform(Trigger::Octave) => {
+            ["Octave", "next loop: every other note of the bass or the lead an octave up"]
+        }
+        Command::Perform(Trigger::Double) => ["Double", "next loop: the notes of a drum doubled half a step later"],
+        Command::Perform(Trigger::Shuffle) => ["Shuffle", "next loop: the steps of a hat or a percussion shuffled"],
+        Command::Perform(Trigger::Percs) => ["Percs", "next loop: ghost notes on the empty steps of the percussions"],
+        Command::Perform(Trigger::Repeat) => ["Repeat", "next loop: its first beat played again on the last"],
+        Command::Perform(Trigger::Half) => ["Half", "next loop: the drums at half time"],
+        Command::Perform(Trigger::Reverse) => ["Reverse", "next loop: the steps of a drum played back to front"],
+        Command::GenerateChords => ["Chords", "new chords in the style, once"],
         Command::SelectRandomDrumkit => ["Random kit (Shift+G)", "a kit picked at random"],
         Command::ConvertToSynth => ["Synth (Shift+H)", "every track on a synth sound"],
         Command::AutoAssignAll => ["Assign (Shift+J)", "every track back on the kit sample its instrument names"],
@@ -173,7 +187,7 @@ fn macro_help(key: &str) -> Option<Help> {
     Some(match key {
         ENERGY => ["Energy", "hits and densities of every track, 50: as written"],
         COMPLEXITY => ["Complexity", "complexity and syncopation of the drums, 50: as written"],
-        VARIATION => ["Variation", "how much lines and play vary, 50: as written"],
+        VARIATION => ["Variation", "how much Evolve and Perform change from loop to loop, 50: as written"],
         _ => return None,
     })
 }
@@ -236,8 +250,8 @@ fn setting_help(key: &str) -> Option<Help> {
         "grooveAmount" => ["Groove amount", "how much of the groove plays: its delays, in beats, and its accents"],
         "groove" => ["Groove", "which steps of the beat play late or hard (Straight: none)"],
         // Generation, simple view and manual.
-        "autoMode" => ["Auto mode (Z)", "the engine writes and varies the line as it plays"],
-        "composeLock" => ["Lock", "the generation leaves this track as it is"],
+        "autoMode" => ["Auto", "Evolve writes and varies the line as it plays"],
+        "composeLock" => ["Lock", "nothing changes this track: no generation, Evolve or Perform"],
         "hitVariation" | "autoHitVariation" => ["Hit variation", "how much the hits change from loop to loop"],
         "noteVariation" | "autoNoteVariation" => ["Note variation", "how much the notes change from loop to loop"],
         "probability" => ["Probability", "the chance a note plays, 0 to 1"],
@@ -262,7 +276,7 @@ fn setting_help(key: &str) -> Option<Help> {
         "composeComplexity" => ["Complexity", "hits moved toward the weak steps"],
         "composeSyncopation" => ["Syncopation", "hits off the beat"],
         "composeCoupling" => ["Coupling", "avoids (-) or follows (+) the style's partner part"],
-        "composeVariation" => ["Variation", "hits moved from loop to loop in auto mode"],
+        "composeVariation" => ["Drift", "hits moved from loop to loop in auto mode"],
         "composeStyleWeight" => ["Style weight", "the style's typical steps against the plain meter"],
         "composeSeed" => ["Seed", "the same seed writes the same line; 0: new each time"],
         // Note.

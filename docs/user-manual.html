@@ -364,6 +364,8 @@ use <kbd>←</kbd> <kbd>→</kbd> between menus, <kbd>↑</kbd> <kbd>↓</kbd> b
 <tr><td>Next grid</td><td><kbd>Ctrl</kbd>+<kbd>G</kbd></td><td>Next steps-per-beat value for the focused track.</td></tr>
 <tr><td>Loop one step shorter</td><td></td><td>Shorten the focused track's loop by one step.</td></tr>
 <tr><td>Compact tracks</td><td></td><td>Shorten every track whose notes repeat to its shortest loop (loop length set, the notes past it removed; what plays does not change).</td></tr>
+<tr><td>Track in auto (Evolve)</td><td></td><td>The focused track in auto mode, or back to manual (also the Generate tab's <strong>Auto</strong>).</td></tr>
+<tr><td>Lock the track</td><td></td><td>Nothing changes the focused track: no generation, Evolve or Perform (also the Generate tab's <strong>Lock</strong>).</td></tr>
 <tr><td>Clear pattern</td><td></td><td>Remove every note of the pattern, keeping its tracks.</td></tr>
 </table>
 
@@ -372,13 +374,18 @@ use <kbd>←</kbd> <kbd>→</kbd> between menus, <kbd>↑</kbd> <kbd>↓</kbd> b
 <tr><th>Command</th><th>Shortcut</th><th>What it does</th></tr>
 <tr><td>Generate the pattern again</td><td><kbd>Shift</kbd>+<kbd>B</kbd></td><td>Make the pattern again in its style (same as header ♫).</td></tr>
 <tr><td>New pattern in the style</td><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd></td><td>Add a new pattern made in the chosen style.</td></tr>
-<tr><td>Auto (every track)</td><td></td><td>Every track in auto mode, or out of it (same as header AUTO).</td></tr>
-<tr><td>Drums (auto)</td><td><kbd>Shift</kbd>+<kbd>D</kbd></td><td>Generate the drum lines in auto mode; again: off.</td></tr>
-<tr><td>Bass (auto)</td><td><kbd>Shift</kbd>+<kbd>S</kbd></td><td>Generate the bass line in auto mode; again: off.</td></tr>
-<tr><td>Chords (auto)</td><td></td><td>Generate the chord lines in auto mode; again: off.</td></tr>
-<tr><td>Track in auto mode</td><td></td><td>Toggle auto mode of the focused track (also the Generate tab's <strong>Auto</strong>).</td></tr>
-<tr><td>Lock the track</td><td></td><td>Protect the focused track from the generation.</td></tr>
+<tr><td>Generate drums</td><td><kbd>Shift</kbd>+<kbd>D</kbd></td><td>New drum lines in the style, once (same as header DRUMS).</td></tr>
+<tr><td>Generate bass</td><td><kbd>Shift</kbd>+<kbd>S</kbd></td><td>A new bass line in the style, once; a BASS track is added when there is none.</td></tr>
+<tr><td>Generate chords</td><td></td><td>New chords in the style, once; a PIANO track is added when there is none.</td></tr>
 <tr><td>Random notes on the track</td><td><kbd>Shift</kbd>+<kbd>X</kbd></td><td>Random notes on the focused track.</td></tr>
+</table>
+
+<h3>Live</h3>
+<table>
+<tr><th>Command</th><th>Shortcut</th><th>What it does</th></tr>
+<tr><td>Evolve (tracks in auto)</td><td></td><td>Every unlocked track in auto mode, or out of it: they get new lines as the pattern plays (same as the header's EVOLVE LED).</td></tr>
+<tr><td>Perform auto</td><td></td><td>The pattern plays Perform's moves by itself, loop after loop (same as the Perform LED left of the LIVE card's title).</td></tr>
+<tr><td><em>Trigger</em> on the next loop</td><td><kbd>Shift</kbd>+<kbd>F5</kbd>–<kbd>F9</kbd></td><td>Fill, Drop, Sweep, Echo, Swap (the header's buttons), then Octave, Double, Shuffle, Percs, Repeat, Half and Reverse, on the next loop only.</td></tr>
 </table>
 
 <h3>Play</h3>
@@ -468,15 +475,17 @@ empty.</p>
 <tr><td><strong>HUMAN</strong></td><td>Humanize: the same notes played a little off, as by hand (<strong>Edit › Humanize...</strong>).</td></tr>
 <tr><td><strong>CLEAR</strong></td><td>Every note of the pattern removed, its tracks kept.</td></tr>
 <tr><td><strong>COMPACT</strong></td><td>Each track's loop cut to the part it repeats.</td></tr>
-<tr><td rowspan="9"><strong>GENERATE</strong></td><td>Style list</td><td>The 14 styles, the learned styles, or random. Picking one makes the pattern again in it.</td></tr>
+<tr><td rowspan="7"><strong>GENERATE</strong></td><td>Style list</td><td>The 14 styles, the learned styles, or random. Picking one makes the pattern again in it.</td></tr>
 <tr><td><strong>♫</strong> (<kbd>Shift</kbd>+<kbd>B</kbd>)</td><td>Make the pattern again in its style: its tracks, meter and lines, and the session's tempo. A track the style names keeps its sound and settings; the others go. Draws a new seed.</td></tr>
-<tr><td><strong>AUTO</strong></td><td>Every track of the pattern in auto mode, or out of it.</td></tr>
-<tr><td><strong>DRUMS</strong> <strong>BASS</strong> <strong>CHORDS</strong></td><td>Drum, bass or chord lines generated in the style, new every loop; lit while they are; again: off (<strong>Generate › Drums / Bass / Chords</strong>).</td></tr>
+<tr><td><strong>DRUMS</strong> <strong>BASS</strong> <strong>CHORDS</strong></td><td>New drum, bass or chord lines in the style, once: auto mode stays as it is (<strong>Generate › Generate drums / bass / chords</strong>).</td></tr>
 <tr><td>Scale spinner</td><td>The scale the pattern's generated bass and chord lines are in (<em>minor</em> until one is chosen).</td></tr>
 <tr><td>Key spinner, +0 to +11</td><td>The semitones the pattern's generated lines move up.</td></tr>
 <tr><td><strong>Energy</strong> knob, 0–100 (50 = unchanged)</td><td>Scales the hits and densities of all lines, ×0.5 to ×1.5.</td></tr>
 <tr><td><strong>Complexity</strong> knob, 0–100 (50 = unchanged)</td><td>Shifts the complexity and syncopation of every drum part, −100 to +100.</td></tr>
-<tr><td><strong>Variation</strong> knob, 0–100 (50 = unchanged)</td><td>Scales the variation of the lines and of the play, from none to twice.</td></tr>
+<tr><td rowspan="4"><strong>LIVE</strong></td><td><strong>EVOLVE</strong> LED, at the right of the title band</td><td>Lit while the pattern's tracks are in auto mode; a click puts every unlocked track in auto mode, or out of it. A track in auto gets new lines as it plays.</td></tr>
+<tr><td>Perform LED, in the title band left of <strong>LIVE</strong></td><td>Lit while the pattern plays Perform's moves by itself; a click turns it on or off.</td></tr>
+<tr><td><strong>VAR</strong> knob, 0–100 (50 = unchanged)</td><td>How much Evolve and Perform change from loop to loop: the variation of the lines, from none to twice, and how often Perform moves (never at 0).</td></tr>
+<tr><td><strong>FILL</strong> <strong>DROP</strong> <strong>SWEEP</strong> <strong>ECHO</strong> <strong>SWAP</strong> <strong>REPEAT</strong> <strong>HALF</strong> <strong>PERCS</strong> <strong>OCTAVE</strong> <strong>DOUBLE</strong> <strong>SHUFFLE</strong> <strong>REVERSE</strong></td><td>Perform's twelve triggers, on the next loop; the first five also on <kbd>Shift</kbd>+<kbd>F5</kbd>–<kbd>F9</kbd>, all in the <strong>Live</strong> menu.</td></tr>
 <tr><td rowspan="5"><strong>KIT</strong></td><td>Kit list</td><td>The kit the tracks draw their samples from. It is kept with the library and its projects (one undo step), and comes back at the next start and with a project loaded.</td></tr>
 <tr><td><strong>RND</strong></td><td>A kit picked at random (<kbd>Shift</kbd>+<kbd>G</kbd>).</td></tr>
 <tr><td><strong>SYNTH</strong></td><td>Every track on a synth sound (<kbd>Shift</kbd>+<kbd>H</kbd>).</td></tr>
@@ -509,7 +518,8 @@ cursor otherwise. Under the rows: the <strong>+ NEW TRACK</strong> button, then 
 <h3>A track row</h3>
 <ul>
   <li><strong>Colour stripe</strong> — the track's colour; with <kbd>Shift</kbd>+<kbd>V</kbd>, a VU meter.</li>
-  <li><strong>M</strong> / <strong>S</strong> boxes — mute / solo.</li>
+  <li><strong>M</strong> / <strong>S</strong> boxes — mute / solo; under them <strong>A</strong> / <strong>L</strong> — auto mode / lock,
+      a click turning one on and the other off.</li>
   <li><strong>Name</strong> — the instrument (KICK, SNARE, CHH…), in violet when the track is in auto mode.
       Under it, what it plays: its sample (<code>kit/file</code>) or its synth preset (<code>synth BASS_ACID</code>).</li>
   <li><strong>Volume slider</strong> — the track's volume.</li>
@@ -693,11 +703,11 @@ after). An LFO that is off shows <em>sine</em>, the wave its LED turns it on at;
 </figure>
 <table>
 <tr><th>Control</th><th>What it does</th></tr>
-<tr><td><strong>Auto</strong></td><td>Auto mode: the track's line follows the song form as it plays.</td></tr>
-<tr><td><strong>Lock</strong></td><td>♫, the header knobs and auto mode leave the track as it is.</td></tr>
+<tr><td><strong>Auto</strong></td><td>Auto mode: with EVOLVE, the track's line follows the song form as it plays. Turns Lock off.</td></tr>
+<tr><td><strong>Lock</strong></td><td>Nothing changes the track: ♫, the header's knobs and lines, Evolve and Perform leave it as it is. Turns Auto off.</td></tr>
 <tr><td><strong>New line ♫</strong></td><td>Make a new line for this track alone.</td></tr>
 <tr><td><em>style / part</em></td><td>The pattern's style and the part this track plays in it (<code>*</code> = a value taken from the style).</td></tr>
-<tr><td><strong>Measure Hits</strong>, <strong>Complexity</strong>, <strong>Variation</strong></td><td>Drum track: how many hits per measure, how far from the strong steps, how much the line changes from loop to loop.</td></tr>
+<tr><td><strong>Measure Hits</strong>, <strong>Complexity</strong>, <strong>Drift</strong></td><td>Drum track: how many hits per measure, how far from the strong steps, how many hits move from loop to loop in auto mode.</td></tr>
 <tr><td><strong>Variant</strong>, <strong>Density</strong></td><td>Bass or chord track: the variant it plays (bass variants on a bass track, chord and melody ones on the others; empty = the style's) and its density (−1 to +1).</td></tr>
 </table>
 <p>A value ending in <code>*</code> is the style's; a double-click gives a value back to the style.
@@ -708,11 +718,11 @@ after). An LFO that is off shows <em>sine</em>, the wave its LED turns it on at;
 <tr><td><strong>Manual</strong></td><td>Auto mode off</td><td><strong>Hit Variation</strong> (0–100), <strong>Note Variation</strong> (0–100), <strong>Probability</strong> (the track's note probability)</td></tr>
 <tr><td><strong>Groovy</strong></td><td>Auto mode on</td><td><strong>Hit Variation</strong>, chances (0–100) of <strong>Pitch</strong>, <strong>Velocity</strong>, <strong>Silence</strong>, <strong>Fill</strong>, <strong>Ghost</strong>; <strong>Pitch Range</strong> (1–24); <strong>Scale Lock</strong></td></tr>
 <tr><td><strong>Engine</strong></td><td>Auto mode on</td><td><strong>Note Variation</strong>, chances of <strong>Retrigger</strong>, <strong>Euclidean</strong>, <strong>Probability</strong> and its <strong>Depth</strong>, <strong>Arpeggio</strong>; <strong>Variant</strong>; <strong>Density</strong></td></tr>
-<tr><td><strong>Compose</strong></td><td>Drum track</td><td><strong>Measure Hits</strong> (0–32), <strong>Complexity</strong>, <strong>Syncopation</strong> (0–100), <strong>Coupling</strong> (−100 to +100, toward or away from the coupled part), <strong>Variation</strong>, <strong>Style Weight</strong> (how much the style's weights count against the plain meter), <strong>Seed</strong> (0 = new each time; above 0 the same line every time)</td></tr>
+<tr><td><strong>Compose</strong></td><td>Drum track</td><td><strong>Measure Hits</strong> (0–32), <strong>Complexity</strong>, <strong>Syncopation</strong> (0–100), <strong>Coupling</strong> (−100 to +100, toward or away from the coupled part), <strong>Drift</strong>, <strong>Style Weight</strong> (how much the style's weights count against the plain meter), <strong>Seed</strong> (0 = new each time; above 0 the same line every time)</td></tr>
 </table>
 <p><strong>Hit Variation</strong> and <strong>Note Variation</strong> are variation budgets: 100 gives 16 units per pattern; a
 velocity or pitch change costs 1, a silence, fill or ghost 3. The chances say how those units are spent.
-The header's VARIATION knob scales them.</p>
+The header's VAR knob scales them.</p>
 
 <!-- ───────────────────────────────────────────────────────────── -->
 <h2 id="note-editor">9. Note editor</h2>
@@ -1204,14 +1214,21 @@ taken before the master bus, has the track's own sound without the returns.</p>
 <!-- ───────────────────────────────────────────────────────────── -->
 <h2 id="generation">15. Generation, styles and auto mode</h2>
 
-<h3>Three levels</h3>
-<ol>
-  <li><strong>The header</strong>: STYLE, ♫, AUTO and the ENERGY / COMPLEXITY / VARIATION knobs act on the whole pattern.</li>
-  <li><strong>The Generate tab</strong> of a track: Auto, Lock, a new line for the track alone, and its main settings.</li>
-  <li><strong>Advanced</strong> in the Generate tab: the Manual, Groovy, Engine and full Compose settings.</li>
-</ol>
-<p><kbd>Shift</kbd>+<kbd>D</kbd> and <kbd>Shift</kbd>+<kbd>S</kbd> (and <strong>Generate › Chords (auto)</strong>) make the drum, bass or chord lines alone, in auto mode.
-<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd> makes a new pattern in the chosen style.</p>
+<h3>Generate, Evolve, Perform</h3>
+<ul>
+  <li><strong>Generate</strong> writes notes once, on a click, one undo step: the GENERATE card (STYLE, ♫, DRUMS, BASS, CHORDS,
+  scale, key, the NRG and CPLX knobs) and the <strong>Generate</strong> menu.</li>
+  <li><strong>Evolve</strong> writes new lines loop after loop, on the tracks in auto mode: the EVOLVE LED of the LIVE card.</li>
+  <li><strong>Perform</strong> plays moves over the notes, without changing them: the Perform LED in its title band and the triggers of the LIVE
+  card, and the <strong>Live</strong> menu. The VAR knob sets how much Evolve and Perform change.</li>
+</ul>
+<p>Each track is in one of three states: <strong>manual</strong> (generation and Perform may change it, Evolve leaves it),
+<strong>auto</strong> (Evolve too: its A box is lit) or <strong>locked</strong> (nothing changes it: its L box is lit). The
+grid's A and L boxes and the Generate tab's <strong>Auto</strong> and <strong>Lock</strong> switches set it; one turns the other off. Under them come a new
+line for the track alone and its main settings, and under <strong>Advanced</strong> the Manual, Groovy, Engine and full Compose
+settings.</p>
+<p><kbd>Shift</kbd>+<kbd>D</kbd> and <kbd>Shift</kbd>+<kbd>S</kbd> (and <strong>Generate › Generate chords</strong>) write the
+drum, bass or chord lines alone. <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd> makes a new pattern in the chosen style.</p>
 
 <h3>Styles</h3>
 <p>Fourteen styles: techno, house, drum &amp; bass, hip-hop, rock, funk, disco, reggae, swing jazz, bossa nova, samba, salsa,
@@ -1227,8 +1244,8 @@ a feature tag (a bass, chords: <a href="#song-tags">see Tags</a>) teaches nothin
 4 measures teach nothing. The STYLE list shows them.</p>
 
 <h3>Auto mode</h3>
-<p>A track in auto mode (its name in violet; the Generate tab's <strong>Auto</strong> or <strong>Generate › Track in auto mode</strong>
-toggles it) follows the song form as it plays — intro, verse, chorus, break…: a new line at the start of each section (the drums
+<p>A track in auto mode (its name in violet, its A box lit; a click on that box, the Generate tab's <strong>Auto</strong> or <strong>Pattern › Track in auto
+(Evolve)</strong> toggles it, the EVOLVE LED every track at once) follows the song form as it plays — intro, verse, chorus, break…: a new line at the start of each section (the drums
 thinner in quiet sections); a drum line then moves a few hits from loop to loop and the style's fill fills its last loop; bass and
 chord lines hold through the section. These lines are saved but are not undo steps. Exports regenerate them on their own copy.
 <kbd>Shift</kbd>+<kbd>X</kbd> puts random notes on the focused track.</p>

@@ -1,7 +1,7 @@
 //! Drawing the pattern grid: the ruler, the rows and their steps, the
 //! lane under them and the zone.
 
-use super::layout::{ADD_TRACK_LABEL, Layout, RULER_HEIGHT};
+use super::layout::{ADD_TRACK_LABEL, Layout, RULER_HEIGHT, TrackBox};
 use super::{
     ACCENT, AUTO, CURSOR, LABEL_CHARS, LOOP_MARK, LaneBars, MUTE_ON, MuteSolo, PAGE_STEPS_PER_BEAT, PLAYHEAD, PLAYING,
     SELECTED, SOLO_ON, View, background_color, box_off_color, cell_beat_color, cell_color, focus_row_color,
@@ -13,6 +13,7 @@ use crate::panel::{MENU_MARK, Rect, stroke};
 use crate::scale::Scale;
 use crate::scroll_thumb;
 use crate::theme::{ZONE, ZONE_OPACITY};
+use crate::track_state::TrackState;
 use crate::{editors, piano_roll, theme};
 use ordrumbox_core::note_positions::SubKind;
 use ordrumbox_core::steps::absolute_step;
@@ -91,7 +92,7 @@ pub(super) fn draw_grid(canvas: &mut Canvas, pattern: &Pattern, view: &View, lay
     }
 }
 
-/// Row `i` of the grid: its focus band, VU stripe, mute and solo boxes, name
+/// Row `i` of the grid: its focus band, VU stripe, switch boxes, name
 /// and sound, then its steps.
 fn draw_track_row(canvas: &mut Canvas, track: &Track, i: usize, view: &View, layout: &Layout) {
     let scale = layout.scale;
@@ -104,10 +105,10 @@ fn draw_track_row(canvas: &mut Canvas, track: &Track, i: usize, view: &View, lay
         canvas.fill_rect(band.x, band.y, band.w, band.h, focus_row_color());
     }
     draw_vu_stripe(canvas, i, y, view, layout);
-    let mute = draw_mute_solo(canvas, track, i, y, view, layout);
+    let mute = draw_switches(canvas, track, i, view, layout);
     let color = if mute {
         theme::muted()
-    } else if track.auto_mode {
+    } else if TrackState::of(track) == TrackState::Auto {
         AUTO
     } else if focused {
         theme::track(i)
@@ -137,33 +138,44 @@ fn draw_vu_stripe(canvas: &mut Canvas, i: usize, y: i32, view: &View, layout: &L
     }
 }
 
-/// The mute and solo boxes of row `i`; whether the track is muted (by itself
-/// or by the MIDI controls).
-fn draw_mute_solo(canvas: &mut Canvas, track: &Track, i: usize, y: i32, view: &View, layout: &Layout) -> bool {
-    let box_y = y + (layout.row - layout.box_size) / 2;
+/// The switch boxes of row `i`: mute and solo, and under them auto and lock;
+/// whether the track is muted (by itself or by the MIDI controls).
+fn draw_switches(canvas: &mut Canvas, track: &Track, i: usize, view: &View, layout: &Layout) -> bool {
     // A mute from the MIDI controls is lit in its own colour: the track's own stays off.
     let live_mute = ordrumbox_engine::host_muted(view.live_muted, i);
     // The song's lanes, while it plays, else the track's own.
     let shown = view.switches.get(i).copied().unwrap_or(MuteSolo { mute: track.mute, solo: track.solo });
-    let (own_mute, solo) = (shown.mute, shown.solo);
     let taken = view.switches_taken_back.get(i).copied().unwrap_or_default();
-    let (mute_taken, solo_taken) = (taken.mute, taken.solo);
-    let (mute, mute_color) = if own_mute { (true, MUTE_ON) } else { (live_mute, mute_live_color()) };
-    let boxes = [(false, mute, mute_color, "M", mute_taken), (true, solo, SOLO_ON, "S", solo_taken)];
-    for (solo, on, color, letter, is_taken_back) in boxes {
-        let x = layout.box_x(solo);
-        canvas.fill_rect(x, box_y, layout.box_size, layout.box_size, if on { color } else { box_off_color() });
-        let letter_scale = Scale::whole((layout.box_size / 10).max(1));
-        let inset = (layout.box_size - 8 * letter_scale) / 2;
-        let letter_color = if on { background_color() } else { theme::muted() };
-        canvas.text(x + inset, box_y + inset, letter, letter_scale, letter_color);
-        if is_taken_back {
-            // Taken back from its lane: a corner mark, as on the panels' controls.
-            let mark = (layout.box_size / 3).max(1);
-            canvas.fill_rect(x + layout.box_size - mark, box_y, mark, mark, theme::TAKEN_BACK);
-        }
+    let mute = shown.mute || live_mute;
+    let mute_color = if shown.mute { MUTE_ON } else { mute_live_color() };
+    let state = TrackState::of(track);
+    let boxes = [
+        (TrackBox::Mute, "M", mute.then_some(mute_color), taken.mute),
+        (TrackBox::Solo, "S", shown.solo.then_some(SOLO_ON), taken.solo),
+        (TrackBox::Auto, "A", (state == TrackState::Auto).then_some(AUTO), false),
+        (TrackBox::Lock, "L", (state == TrackState::Locked).then(theme::muted), false),
+    ];
+    for (b, letter, lit, is_taken_back) in boxes {
+        draw_switch_box(canvas, layout.box_rect(i, b), letter, lit, is_taken_back);
     }
     mute
+}
+
+/// One switch box: filled with `lit` when on, its letter centred when it fits,
+/// and a corner mark when its lane's control took it back.
+fn draw_switch_box(canvas: &mut Canvas, r: Rect, letter: &str, lit: Option<Rgb>, is_taken_back: bool) {
+    canvas.fill_rect(r.x, r.y, r.w, r.h, lit.unwrap_or_else(box_off_color));
+    let letter_scale = Scale::whole((r.w / 10).max(1));
+    let inset = (r.w - 8 * letter_scale) / 2;
+    if inset >= 0 {
+        let letter_color = if lit.is_some() { background_color() } else { theme::muted() };
+        canvas.text(r.x + inset, r.y + inset, letter, letter_scale, letter_color);
+    }
+    if is_taken_back {
+        // Taken back from its lane: a corner mark, as on the panels' controls.
+        let mark = (r.w / 3).max(1);
+        canvas.fill_rect(r.x + r.w - mark, r.y, mark, mark, theme::TAKEN_BACK);
+    }
 }
 
 /// The name of row `i` in `color`, and under it, in the regular font, what the
@@ -185,10 +197,13 @@ fn draw_track_name(canvas: &mut Canvas, track: &Track, i: usize, y: i32, color: 
             canvas.text(layout.name_x, line_y, &text, scale, *color);
         }
     }
-    let label: String = track.name.chars().take(LABEL_CHARS).collect();
+    let end = layout.volume_x - 4 * scale;
+    let mark_w = text_width(MENU_MARK, layout.scale);
+    let room = end - layout.name_x;
+    let chars = usize::try_from(room / char_width(scale).max(1)).unwrap_or(0).min(LABEL_CHARS);
+    let label: String = track.name.chars().take(chars).collect();
     if view.hovered_track == Some(i) {
         // Under the pointer: a lighter name, the mark of its menu at the end of the name's room.
-        let end = layout.volume_x - 4 * scale;
         canvas.fill_rect(
             layout.name_x - 2 * scale,
             label_y - 2 * scale,
@@ -196,7 +211,7 @@ fn draw_track_name(canvas: &mut Canvas, track: &Track, i: usize, y: i32, color: 
             12 * scale,
             theme::highlight(),
         );
-        canvas.text(end - text_width(MENU_MARK, layout.scale), label_y, MENU_MARK, layout.scale, theme::muted());
+        canvas.text(end - mark_w, label_y, MENU_MARK, layout.scale, theme::muted());
     }
     canvas.text(layout.name_x, label_y, &label, layout.scale, color);
 }

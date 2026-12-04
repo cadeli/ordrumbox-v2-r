@@ -85,7 +85,7 @@ pub enum Command {
     TapTempo,
     /// F9: a click on every beat.
     Metronome,
-    /// Shift+F5–F8: a Perform trigger armed for the next loop.
+    /// Shift+F5–F9: a Perform trigger armed for the next loop.
     Perform(ordrumbox_core::Trigger),
     /// Perform mode played by itself, loop after loop, on the pattern.
     PerformAuto,
@@ -253,11 +253,9 @@ pub struct MenuState {
     pub record_timing: bool,
     pub fullscreen: bool,
     pub has_songs: bool,
-    /// Generation on: drums, bass, chords.
-    pub generation: [bool; 3],
-    /// AUTO lit: the pattern's tracks play in auto mode.
+    /// EVOLVE lit: the pattern's unlocked tracks play in auto mode.
     pub auto_all: bool,
-    /// The focused track is locked against the generation.
+    /// The focused track is locked: nothing changes its notes or its sound.
     pub locked: bool,
     pub kits: Vec<String>,
     pub kit_index: usize,

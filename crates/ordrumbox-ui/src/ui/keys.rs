@@ -73,7 +73,7 @@ fn plain_shortcut(code: Key, shift: bool) -> Option<Command> {
     use Command as C;
     Some(match code {
         // Perform's triggers: the keys of the views, with Shift.
-        Key::F(n @ 5..=8) if shift => C::Perform(Trigger::ALL[usize::from(n - 5)]),
+        Key::F(n @ 5..=9) if shift => C::Perform(Trigger::KEYED[usize::from(n - 5)]),
         Key::F(1) => C::Shortcuts,
         Key::F(2) => C::TrackEditor,
         Key::F(3) => C::SongView,

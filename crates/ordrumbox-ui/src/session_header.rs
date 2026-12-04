@@ -1,7 +1,8 @@
 //! The header's widgets, on the metal and cards of `view/header.rs`: the
 //! transport and tempo, the pattern (its list, its length, its name, notes
-//! and tags), its editing, its generation (style, auto mode, the drum, bass
-//! and chord lines, scale, key, macros), the kit and the views. Every
+//! and tags), its editing, its generation (style, the drum, bass and chord
+//! lines, scale, key, energy and complexity), what plays live (Evolve,
+//! Perform, the variation macro, the triggers), the kit and the views. Every
 //! control that acts on the whole pattern is here; the menus keep them too.
 //! In song mode, a spectrum of the sound playing takes the place of the
 //! edit and generation cards.
@@ -9,7 +10,7 @@
 use ordrumbox_core::scales::OCTAVE;
 use ordrumbox_core::steps::MAX_BEATS;
 use ordrumbox_core::style::{self, Macros};
-use ordrumbox_core::{Pattern, Trigger, num, song};
+use ordrumbox_core::{Pattern, num, song};
 use ordrumbox_logic::generate;
 
 use super::Session;
@@ -43,7 +44,7 @@ const EDIT_BUTTONS: [(&str, Command); 4] = [
     ("CLEAR", Command::ClearPattern),
     ("COMPACT", Command::CompactTracks),
 ];
-/// The generation's line buttons, lit while the lines they make are in auto mode.
+/// The generation's line buttons: new lines for that part, once.
 const PART_BUTTONS: [(&str, Command); 3] =
     [("DRUMS", Command::GenerateDrums), ("BASS", Command::GenerateBass), ("CHORDS", Command::GenerateChords)];
 /// The kit card's buttons: the sound assignment of Shift+H, J and K (a
@@ -73,7 +74,7 @@ impl Session {
             if self.workspace != Workspace::Song {
                 self.pattern_items(layout, pattern, &c);
                 self.generation_items(layout, pattern, &c);
-                self.trigger_items(layout, &c);
+                self.live_items(layout, &c, scale);
             }
         } else {
             let at = c.card(HeaderCard::Transport);
@@ -220,13 +221,20 @@ impl Session {
         layout.items.push(Item::new(Some(Id::Bpm), c.bpm, kind));
     }
 
-    /// Perform's LED, lit while the pattern plays it by itself (a click
-    /// turns it on or off), and its triggers, lit while armed and while
-    /// their loop plays, in the transport's green while their move is heard.
-    fn trigger_items(&self, layout: &mut PanelLayout, c: &HeaderControls) {
-        let led = Kind::Led { on: self.perform_auto() };
-        layout.items.push(Item::new(Some(Id::Command(Command::PerformAuto)), c.perform_auto, led));
-        for (trigger, rect) in Trigger::ALL.into_iter().zip(c.triggers) {
+    /// The live card: the LEDs of Evolve (the tracks in auto get new lines
+    /// as they play) and Perform (the pattern plays its moves by itself, in
+    /// the title band left of LIVE), a click turns one on or off; the
+    /// triggers, lit while armed and while their loop plays, in the
+    /// transport's green while their move is heard.
+    fn live_items(&self, layout: &mut PanelLayout, c: &HeaderControls, s: Scale) {
+        layout.items.push(Item::new(Some(Id::AutoAll), c.evolve, Kind::Led { on: self.pattern_auto() }));
+        let y = c.evolve.y + (c.evolve.h - 8 * s) / 2;
+        let text = Item::text(view::led_label_x(c.evolve, s), y, view::EVOLVE_LABEL, theme::text(), s);
+        layout.items.push(text.skinned(Skin::Card));
+        let perform =
+            Item::new(Some(Id::Command(Command::PerformAuto)), c.perform, Kind::Led { on: self.perform_auto() });
+        layout.items.push(perform);
+        for (&trigger, &rect) in view::TRIGGER_ROWS.as_flattened().iter().zip(c.triggers.as_flattened()) {
             let kind = Kind::Trigger { label: trigger.label().into(), light: self.trigger_light(trigger) };
             layout.items.push(Item::new(Some(Id::Command(Command::Perform(trigger))), rect, kind));
         }
@@ -241,8 +249,8 @@ impl Session {
         command_buttons(layout, &EDIT_BUTTONS, c.edit_buttons);
     }
 
-    /// The generation card: the pattern's style, ♫, AUTO, the line buttons,
-    /// its scale and key, the macros.
+    /// The generation card: the pattern's style, ♫, the line buttons, its
+    /// scale and key; the macros (variation in the live card).
     fn generation_items(&self, layout: &mut PanelLayout, pattern: &Pattern, c: &HeaderControls) {
         let styles = self.shown_styles();
         let style = pattern.extra.get(generate::STYLE_KEY).and_then(|g| g.as_str()).unwrap_or_default();
@@ -254,15 +262,7 @@ impl Session {
         layout.items.push(Item::new(Some(Id::StyleList), c.style, Kind::Select { values, labels, selected }));
         let button = Kind::Button { label: font::REGENERATE.into(), on: false };
         layout.items.push(Item::new(Some(Id::GeneratePattern), c.generate, button));
-        let button = Kind::Button { label: "AUTO".into(), on: self.pattern_auto() };
-        layout.items.push(Item::new(Some(Id::AutoAll), c.auto, button));
-        for (((label, command), rect), on) in PART_BUTTONS.iter().zip(c.parts).zip(self.generation()) {
-            layout.items.push(Item::new(
-                Some(Id::Command(*command)),
-                rect,
-                Kind::Button { label: (*label).into(), on },
-            ));
-        }
+        command_buttons(layout, &PART_BUTTONS, c.parts);
         layout.items.push(Item::new(Some(Id::PatternScale), c.scale, scale_spin(pattern)));
         layout.items.push(Item::new(Some(Id::PatternKey), c.key, key_spin(pattern)));
         let macros = Macros::of(pattern);

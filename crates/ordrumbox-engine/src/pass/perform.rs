@@ -1,11 +1,16 @@
 //! A pass of a pattern played with the moves of Perform mode
 //! ([`LoopVariation`]): a muted track's notes left out and its strip silent
 //! tick by tick (tails cut), a rolled track's notes replaced by the hits of
-//! its roll, a control's levels set on the strip as a song's lanes set them.
-//! A track the pattern already silences stays as it is.
+//! its roll, a control's levels set on the strip as a song's lanes set them,
+//! the notes of a swap trading all but their places, the notes reworked by
+//! the other moves ([`notes`]). A track the pattern already silences stays as it is.
 
-use ordrumbox_core::{AutomationTarget, LoopVariation, Move, Pattern};
+mod notes;
 
+use ordrumbox_core::steps::TICK;
+use ordrumbox_core::{AutomationTarget, LoopVariation, Move, MoveKind, Pattern};
+
+use self::notes::softer;
 use super::strip_levels::{set_levels, set_per_tick};
 use super::{Event, Pass, Sound, is_silent};
 use crate::strip_settings::StripLfo;
@@ -21,7 +26,8 @@ impl Pass {
             .into_iter()
             .filter(|&t| t < self.strips.len() && !is_silent(pattern, t))
             .collect();
-        let mut events = std::mem::take(&mut self.events);
+        let built = std::mem::take(&mut self.events);
+        let mut events = self.rework_notes(built, variation, &heard);
         let rolls: Vec<Event> = variation
             .moves()
             .iter()
@@ -34,6 +40,7 @@ impl Pass {
         });
         events.extend(rolls);
         events.sort_by_key(|e| e.frame); // stable: the pass's own order within a frame
+        self.swap_notes(&mut events, variation, &heard);
         self.events = events;
         for t in heard {
             self.vary_strip(t, variation);
@@ -68,16 +75,32 @@ impl Pass {
         hits.into_iter()
             .filter(|&(tick, _)| tick < self.ticks && !variation.is_muted_at(t, tick))
             .map(|(tick, share)| {
-                let mut hit = played;
-                hit.frame = self.frame_of_tick(tick);
-                hit.velocity *= share as f32;
-                hit.note_frames = hit.note_frames.min(hit_frames);
-                if let Sound::Sample(voice) = &mut hit.sound {
-                    voice.peak *= share as f32;
-                }
-                hit
+                let hit = softer(played, share);
+                Event { frame: self.frame_of_tick(tick), note_frames: hit.note_frames.min(hit_frames), ..hit }
             })
             .collect()
+    }
+
+    /// The swaps of `variation` on the tracks `heard` played in `events`: the
+    /// last notes of the two beats of each trade all but their frames. A
+    /// pair one of whose beats has no note left (cut, muted) is skipped.
+    fn swap_notes(&self, events: &mut [Event], variation: &LoopVariation, heard: &[usize]) {
+        for m in variation.moves().iter().filter(|m| heard.contains(&m.track_index())) {
+            let MoveKind::Swap { beats } = m.kind() else { continue };
+            let [Some(a), Some(b)] = beats.map(|beat| self.last_in_beat(events, m.track_index(), beat)) else {
+                continue;
+            };
+            let frames = (events[a].frame, events[b].frame);
+            events.swap(a, b);
+            (events[a].frame, events[b].frame) = frames;
+        }
+    }
+
+    /// The index in `events` of the last note of track `t` in beat `beat` of the pattern.
+    fn last_in_beat(&self, events: &[Event], t: usize, beat: u32) -> Option<usize> {
+        let start = beat.saturating_mul(TICK);
+        let ticks = start..start.saturating_add(TICK);
+        events.iter().rposition(|e| e.sound.track() == t && ticks.contains(&self.pattern_tick_at(e.frame)))
     }
 
     /// Strip `t` and its LFO with the moves of `variation` for it.
@@ -124,13 +147,13 @@ mod tests {
     use ordrumbox_core::{Library, Move, Rng, Scales};
     use ordrumbox_dsp::SampleBuffer;
 
-    /// A note on each beat of KICK and HAT, and a muted SNARE.
+    /// A note on each beat of KICK and HAT (the third softer), and a muted SNARE.
     const PATTERN: &str = r#"{"patterns":[{"name":"p","beatCount":4,"tracks":[
         {"name":"KICK","notes":[{"beat":0},{"beat":1},{"beat":2},{"beat":3}]},
-        {"name":"HAT","notes":[{"beat":0},{"beat":1},{"beat":2},{"beat":3}],"echoSend":0.1},
+        {"name":"HAT","notes":[{"beat":0},{"beat":1},{"beat":2,"velocity":0.3},{"beat":3}],"echoSend":0.1},
         {"name":"SNARE","mute":true,"notes":[{"beat":1},{"beat":3}]}]}]}"#;
 
-    fn pass_with(variation: &LoopVariation) -> Pass {
+    pub(super) fn pass_with(variation: &LoopVariation) -> Pass {
         let (library, _) = Library::parse(PATTERN).unwrap();
         let pattern = &library.patterns[0];
         let sample =
@@ -152,7 +175,7 @@ mod tests {
         pass
     }
 
-    fn events_of(pass: &Pass, t: usize) -> usize {
+    pub(super) fn events_of(pass: &Pass, t: usize) -> usize {
         pass.events.iter().filter(|e| e.sound.track() == t).count()
     }
 
@@ -175,6 +198,29 @@ mod tests {
         let half = (2 * TICK) as usize;
         assert_eq!((lfo.track, lfo.volume.len()), (0, (4 * TICK) as usize));
         assert!(lfo.volume[..half].iter().all(|&v| v == 1.0) && lfo.volume[half..].iter().all(|&v| v == 0.0));
+    }
+
+    #[test]
+    fn a_swap_trades_the_notes_of_two_beats_but_their_places() {
+        let before = pass_with(&LoopVariation::new());
+        let mut variation = LoopVariation::new();
+        variation.push(Move::swap(1, 0..4 * TICK, [0, 2]));
+        let after = pass_with(&variation);
+        let hats =
+            |pass: &Pass| -> Vec<Event> { pass.events.iter().filter(|e| e.sound.track() == 1).copied().collect() };
+        let (was, now) = (hats(&before), hats(&after));
+        let frames = |events: &[Event]| -> Vec<u64> { events.iter().map(|e| e.frame).collect() };
+        assert_eq!(frames(&was), frames(&now), "the rhythm stays");
+        let moved = |e: Event, frame| Event { frame, ..e };
+        assert_eq!(now[0], moved(was[2], was[0].frame));
+        assert_eq!(now[2], moved(was[0], was[2].frame));
+        assert_eq!((now[1], now[3]), (was[1], was[3]));
+        assert!(was[0].velocity > was[2].velocity && now[0].velocity < now[2].velocity, "the soft note first");
+        assert_eq!(after.lfos, before.lfos, "the strip as it was");
+        let mut silent_beat = LoopVariation::new();
+        silent_beat.push(Move::mute(1, 2 * TICK..3 * TICK));
+        silent_beat.push(Move::swap(1, 0..4 * TICK, [0, 2]));
+        assert_eq!(hats(&pass_with(&silent_beat))[0], was[0], "beat 2 muted: nothing to trade");
     }
 
     #[test]

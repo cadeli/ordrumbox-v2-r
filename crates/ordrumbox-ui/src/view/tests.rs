@@ -4,6 +4,7 @@ use crate::canvas::Canvas;
 use crate::frame::{body_top, footer_top, margin};
 use crate::menu;
 use crate::panel::Rect;
+use crate::panel::hardware::CARD_HEAD;
 use crate::sample_overlay::{Overlay, Shape};
 use crate::scale::Scale;
 use ordrumbox_core::Note;
@@ -45,6 +46,13 @@ fn whole_scales_need_whole_multiples_of_the_smallest_window() {
 }
 
 #[test]
+fn every_trigger_has_one_button_in_the_live_card() {
+    let mut shown = TRIGGER_ROWS.as_flattened().to_vec();
+    shown.sort_by_key(|&t| t as usize);
+    assert_eq!(shown, ordrumbox_core::Trigger::ALL);
+}
+
+#[test]
 fn the_header_cards_are_apart_on_the_metal_and_hold_their_controls() {
     let inside = |inner: Rect, outer: Rect| {
         inner.x >= outer.x
@@ -75,10 +83,19 @@ fn the_header_cards_are_apart_on_the_metal_and_hold_their_controls() {
         in_card(HeaderCard::Pattern, &[c.pattern, c.beats, c.song()]);
         in_card(HeaderCard::Pattern, &c.pattern_buttons);
         in_card(HeaderCard::Edit, &c.edit_buttons);
-        in_card(HeaderCard::Generate, &[c.style, c.generate, c.auto, c.scale, c.key]);
+        in_card(HeaderCard::Generate, &[c.style, c.generate, c.scale, c.key]);
         in_card(HeaderCard::Generate, &c.parts);
-        in_card(HeaderCard::Perform, &c.triggers);
-        in_card(HeaderCard::Generate, &c.macros);
+        in_card(HeaderCard::Generate, &c.macros[..2]);
+        in_card(HeaderCard::Live, &[c.evolve, c.perform]);
+        in_card(HeaderCard::Live, &[c.macros[2]]);
+        in_card(HeaderCard::Live, c.triggers.as_flattened());
+        let band = |r: Rect| r.y + r.h <= c.card(HeaderCard::Live).y + CARD_HEAD * scale;
+        assert!(band(c.perform) && band(c.evolve), "scale {scale}: the LEDs in the title band");
+        for (i, a) in c.triggers.as_flattened().iter().enumerate() {
+            for b in &c.triggers.as_flattened()[i + 1..] {
+                assert!(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y, "scale {scale}");
+            }
+        }
         in_card(HeaderCard::Kit, &[c.kit]);
         in_card(HeaderCard::View, &c.views);
     }
@@ -292,8 +309,14 @@ fn spots_match_the_drawing() {
     let pattern = &library.patterns[0];
     let layout = Layout::new(1024, 640, Scale::ONE, pattern, 0, BeatWindow::default(), None);
     let y = layout.row_top(2) + layout.row / 2;
-    assert_eq!(layout.spot_at(pattern, layout.box_x(false) + 1, y), Some(Spot::Mute(2)));
-    assert_eq!(layout.spot_at(pattern, layout.box_x(true) + 1, y), Some(Spot::Solo(2)));
+    let spots = [Spot::Mute(2), Spot::Solo(2), Spot::Auto(2), Spot::Lock(2)];
+    for (b, spot) in TrackBox::ALL.into_iter().zip(spots) {
+        let r = layout.box_rect(2, b);
+        assert_eq!(layout.spot_at(pattern, r.x + 1, r.y + 1), Some(spot));
+        assert!(r.y >= layout.row_top(2) && r.y + r.h <= layout.row_top(3), "{b:?} inside its row");
+    }
+    let (mute, auto) = (layout.box_rect(2, TrackBox::Mute), layout.box_rect(2, TrackBox::Auto));
+    assert!(auto.x == mute.x && auto.y > mute.y + mute.h, "auto under mute");
     assert_eq!(layout.spot_at(pattern, layout.name_x + 2, y), Some(Spot::Name(2)));
     assert_eq!(layout.spot_at(pattern, layout.volume_x + 2, y), None);
     assert!(layout.volume_rect(2).contains(layout.volume_x + 2, y));

@@ -325,7 +325,7 @@ pub const GENERATION_COMPOSE: [Prop; 7] = [
     prop("composeComplexity", "Complexity", 0.0, 100.0, 1.0, Format::Plain),
     prop("composeSyncopation", "Syncopation", 0.0, 100.0, 1.0, Format::Plain),
     prop("composeCoupling", "Coupling", -100.0, 100.0, 1.0, Format::Plain),
-    prop("composeVariation", "Variation", 0.0, 100.0, 1.0, Format::Plain),
+    prop("composeVariation", "Drift", 0.0, 100.0, 1.0, Format::Plain),
     prop("composeStyleWeight", "Style Weight", 0.0, 100.0, 1.0, Format::Plain),
     count("composeSeed", "Seed", 0.0, 9999.0, Format::Seed),
 ];

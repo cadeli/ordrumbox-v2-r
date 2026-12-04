@@ -6,6 +6,7 @@ use super::session_labels::{beat_label, notes_label};
 use super::session_selection::{Clipboard, NoteFocus};
 use super::session_types::Move;
 use super::{Session, Switch};
+use crate::track_state::TrackState;
 use crate::view::{Cursor, Spot};
 use ordrumbox_core::track::DEFAULT_STEPS_PER_BEAT;
 use ordrumbox_core::{Note, Track};
@@ -34,6 +35,8 @@ impl Session {
         match spot {
             Spot::Mute(t) => self.switch_track(t, Switch::Mute),
             Spot::Solo(t) => self.switch_track(t, Switch::Solo),
+            Spot::Auto(t) => self.toggle_track_state(Some(t), TrackState::Auto),
+            Spot::Lock(t) => self.toggle_track_state(Some(t), TrackState::Locked),
             Spot::Name(t) => {
                 self.selection.put_cursor(Cursor {
                     track: t,

@@ -1,12 +1,16 @@
 //! What Perform mode changes in one loop of a pattern: tracks muted for a
-//! span of ticks, a track's sound rolled over a span (a fill), and controls
-//! of a track's strip set or swept over a span (a filter rising, an echo
-//! thrown). The notes of the pattern stay as written; only how the loop
-//! plays changes.
+//! span of ticks, a track's sound rolled over a span (a fill), controls of a
+//! track's strip set or swept over a span (a filter rising, an echo thrown),
+//! and the notes a track plays reworked: two trading places, some an octave
+//! up, doubled, ghost notes added, a span played from another (a beat
+//! repeated, the loop reversed, shuffled or at half time). The notes of the
+//! pattern stay as written; only how the loop plays changes.
 //!
 //! Ticks are the pattern's, from its start ([`crate::steps::TICK`] a beat).
 //! Levels are 0–1, as an automation lane's ([`AutomationTarget::to_control`]).
 
+mod note_moves;
+mod swap;
 mod trigger;
 
 use std::ops::Range;
@@ -27,6 +31,22 @@ pub enum MoveKind {
     /// sound played louder and louder: from `from` of its velocity on the
     /// first to `to` on the last.
     Roll { hits: u32, from: f64, to: f64 },
+    /// The last note of each of the two `beats` (of the pattern, from 0)
+    /// plays what the other's plays, at its own place: pitch, velocity and
+    /// length trade, the rhythm stays.
+    Swap { beats: [u32; 2] },
+    /// The notes starting over the span played `semitones` higher.
+    Transpose { semitones: i32 },
+    /// Each note starting over the span followed, `offset_ticks` later, by
+    /// a copy at `share` of its velocity.
+    Double { offset_ticks: u32, share: f64 },
+    /// One more hit of the track's sound on the span's first tick, at
+    /// `share` of its velocity: a ghost note.
+    Ghost { share: f64 },
+    /// Over the span, the notes the track plays over `from..from +
+    /// source_ticks`, moved by as much as the span starts after `from`; its
+    /// own notes over the span left out.
+    Replay { from: u32, source_ticks: u32 },
 }
 
 /// One change of one track over a span of ticks.
@@ -64,6 +84,39 @@ impl Move {
     pub fn roll(track_index: usize, ticks: Range<u32>, hits: u32, from: f64, to: f64) -> Self {
         let kind = MoveKind::Roll { hits, from: from.clamp(0.0, 1.0), to: to.clamp(0.0, 1.0) };
         Self { track_index, ticks, kind }
+    }
+
+    /// The last notes of beats `beats` of track `track_index` swapped, the
+    /// move heard over `ticks`.
+    #[must_use]
+    pub const fn swap(track_index: usize, ticks: Range<u32>, beats: [u32; 2]) -> Self {
+        Self { track_index, ticks, kind: MoveKind::Swap { beats } }
+    }
+
+    /// The notes of track `track_index` starting over `ticks` played `semitones` higher.
+    #[must_use]
+    pub const fn transpose(track_index: usize, ticks: Range<u32>, semitones: i32) -> Self {
+        Self { track_index, ticks, kind: MoveKind::Transpose { semitones } }
+    }
+
+    /// The notes of track `track_index` starting over `ticks` doubled
+    /// `offset_ticks` later, at `share` of their velocity (clamped to 0–1).
+    #[must_use]
+    pub fn double(track_index: usize, ticks: Range<u32>, offset_ticks: u32, share: f64) -> Self {
+        Self { track_index, ticks, kind: MoveKind::Double { offset_ticks, share: share.clamp(0.0, 1.0) } }
+    }
+
+    /// A ghost note of track `track_index` on tick `tick`, at `share` of its velocity (clamped to 0–1).
+    #[must_use]
+    pub fn ghost(track_index: usize, tick: u32, share: f64) -> Self {
+        let ticks = tick..tick.saturating_add(1);
+        Self { track_index, ticks, kind: MoveKind::Ghost { share: share.clamp(0.0, 1.0) } }
+    }
+
+    /// Over `ticks`, track `track_index` plays what it plays over `from..from + source_ticks`.
+    #[must_use]
+    pub const fn replay(track_index: usize, ticks: Range<u32>, from: u32, source_ticks: u32) -> Self {
+        Self { track_index, ticks, kind: MoveKind::Replay { from, source_ticks } }
     }
 
     /// The hits of a roll: the tick of each, and its share of the track's
@@ -181,6 +234,14 @@ impl LoopVariation {
             .any(|m| matches!(m.kind, MoveKind::Roll { .. }) && m.track_index == track_index && m.ticks.contains(&tick))
     }
 
+    /// Whether a replay replaces the notes of track `track_index` on `tick`.
+    #[must_use]
+    pub fn is_replayed_at(&self, track_index: usize, tick: u32) -> bool {
+        self.moves.iter().any(|m| {
+            matches!(m.kind, MoveKind::Replay { .. }) && m.track_index == track_index && m.ticks.contains(&tick)
+        })
+    }
+
     /// Whether it sets `target` of track `track_index` anywhere.
     #[must_use]
     pub fn sets(&self, track_index: usize, target: AutomationTarget) -> bool {
@@ -258,6 +319,22 @@ mod tests {
         variation.push(roll);
         assert!(variation.is_rolled_at(2, 96) && !variation.is_rolled_at(2, 192) && !variation.is_rolled_at(1, 100));
         assert!(!variation.is_muted_at(2, 100), "a roll is no mute");
+    }
+
+    #[test]
+    fn a_replay_replaces_the_notes_of_its_span_only() {
+        let mut variation = LoopVariation::new();
+        variation.push(Move::replay(0, 288..384, 0, 96));
+        assert!(variation.is_replayed_at(0, 288) && variation.is_replayed_at(0, 383));
+        assert!(!variation.is_replayed_at(0, 0) && !variation.is_replayed_at(1, 300), "its source plays");
+        assert!(!variation.is_muted_at(0, 300) && !variation.is_rolled_at(0, 300));
+    }
+
+    #[test]
+    fn shares_stay_within_a_velocity() {
+        assert_eq!(Move::ghost(0, 7, 2.0).kind(), MoveKind::Ghost { share: 1.0 });
+        assert_eq!(Move::ghost(0, 7, 0.5).ticks(), 7..8);
+        assert_eq!(Move::double(0, 0..9, 12, -1.0).kind(), MoveKind::Double { offset_ticks: 12, share: 0.0 });
     }
 
     #[test]

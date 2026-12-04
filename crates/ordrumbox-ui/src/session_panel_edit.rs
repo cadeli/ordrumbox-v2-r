@@ -522,10 +522,7 @@ impl Session {
                 let value = if created { Value::Object(object) } else { Value::Null };
                 self.update_track(t, &[(target.lfo_key, value)], &format!("LFO {} on {name}", target.label), false);
             }
-            Id::Toggle(key) => {
-                let on = track.field(key).and_then(|v| v.as_bool()).unwrap_or(false);
-                self.update_track(t, &[(key, Value::Bool(!on))], &format!("{} on {name}", history_label(id)), false);
-            }
+            Id::Toggle(key) => self.toggle_track_switch((t, &track), key, &format!("{} on {name}", history_label(id))),
             Id::SynthOn => self.toggle_synth_on(t),
             Id::SynthStep(step) => self.step_screen(t, Id::Synth, step),
             Id::TrackSelectStep(key, step) => self.step_screen(t, Id::TrackSelect(key), step),
