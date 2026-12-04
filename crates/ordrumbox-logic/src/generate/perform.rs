@@ -54,23 +54,55 @@ pub fn plan_loop(pattern: &Pattern, index: u64, element: &SectionElement) -> Loo
     if !plays_perform(pattern) || intensity <= 0.0 {
         return LoopVariation::new();
     }
-    let mut rng = loop_rng(pattern, index);
     let mut variation = section_moves(pattern, element);
-    if element.name != "break" && element.is_last_loop_before_change {
-        let (low, high) = SWEEP_CHANCE;
-        if rng.chance(low + (high - low) * intensity) {
-            Trigger::Sweep.add_to(pattern, &mut variation);
-        }
-        if rng.chance(intensity) {
-            Trigger::Fill.add_to(pattern, &mut variation);
-        } else if rng.chance(intensity) {
-            Trigger::Echo.add_to(pattern, &mut variation);
-        }
-    } else if element.name != "break" {
-        variation.append(passing_moves(pattern, intensity, &mut rng));
+    variation.append(Trigger::variation(&drawn_triggers(pattern, index, element, intensity), pattern));
+    if element.name != "break" && !element.is_last_loop_before_change {
+        variation.append(passing_moves(pattern, intensity, &mut loop_rng(pattern, index)));
     }
-    variation.retain(|m| pattern.tracks.get(m.track_index()).is_some_and(|t| !t.compose_lock));
+    variation.retain(|m| is_free(pattern, m));
     variation
+}
+
+/// The triggers loop `index` of `pattern` plays by itself in Perform mode,
+/// falling in `element` of the song form: those of [`plan_loop`] that move
+/// a track, in the order drawn. Their buttons light as if pressed.
+#[must_use]
+pub fn plan_triggers(pattern: &Pattern, index: u64, element: &SectionElement) -> Vec<Trigger> {
+    let intensity = Macros::of(pattern).variation / MACRO_MAX;
+    if !plays_perform(pattern) || intensity <= 0.0 {
+        return Vec::new();
+    }
+    let mut triggers = drawn_triggers(pattern, index, element, intensity);
+    if element.name == "break" {
+        triggers.insert(0, Trigger::Drop);
+    }
+    triggers.retain(|trigger| Trigger::variation(&[*trigger], pattern).moves().iter().any(|m| is_free(pattern, m)));
+    triggers
+}
+
+/// The triggers drawn for loop `index`: before a new section (a break
+/// aside), a sweep, then a fill or an echo. A break's drop is not drawn.
+fn drawn_triggers(pattern: &Pattern, index: u64, element: &SectionElement, intensity: f64) -> Vec<Trigger> {
+    let mut triggers = Vec::new();
+    if element.name == "break" || !element.is_last_loop_before_change {
+        return triggers;
+    }
+    let mut rng = loop_rng(pattern, index);
+    let (low, high) = SWEEP_CHANCE;
+    if rng.chance(low + (high - low) * intensity) {
+        triggers.push(Trigger::Sweep);
+    }
+    if rng.chance(intensity) {
+        triggers.push(Trigger::Fill);
+    } else if rng.chance(intensity) {
+        triggers.push(Trigger::Echo);
+    }
+    triggers
+}
+
+/// Whether `m` moves a track that is not locked.
+fn is_free(pattern: &Pattern, m: &Move) -> bool {
+    pattern.tracks.get(m.track_index()).is_some_and(|t| !t.compose_lock)
 }
 
 /// What the section itself asks: the drop of a break, the intro's entry, the outro's exit.
@@ -197,6 +229,30 @@ mod tests {
         let sweeps = variation.moves().iter().filter(|m| matches!(m.kind(), MoveKind::Level { .. })).count();
         assert!(sweeps > 0, "a sweep, sure at full variation");
         assert!(variation.is_rolled_at(1, 4 * TICK - 1), "and the snare's fill on the last beat");
+    }
+
+    #[test]
+    fn the_triggers_drawn_are_those_the_loop_plays() {
+        let p = pattern(r#","composeVariation":100"#);
+        let last = element("chorus", 7, 8);
+        let triggers = plan_triggers(&p, 7, &last);
+        assert_eq!(triggers.first(), Some(&Trigger::Sweep), "a sweep, sure at full variation");
+        let mut expected = section_moves(&p, &last);
+        expected.append(Trigger::variation(&triggers, &p));
+        assert_eq!(plan_loop(&p, 7, &last), expected);
+        assert_eq!(plan_triggers(&p, 0, &element("break", 0, 1)), [Trigger::Drop]);
+        assert!(plan_triggers(&p, 3, &element("chorus", 3, 8)).is_empty(), "inside a section");
+        let mut off = p.clone();
+        toggle_perform(&mut off);
+        assert!(plan_triggers(&off, 7, &last).is_empty());
+    }
+
+    #[test]
+    fn a_trigger_on_locked_tracks_only_is_not_drawn() {
+        let mut p = pattern("");
+        p.tracks[0].compose_lock = true;
+        p.tracks[4].compose_lock = true;
+        assert!(plan_triggers(&p, 0, &element("break", 0, 1)).is_empty(), "no drop without kick and bass");
     }
 
     #[test]

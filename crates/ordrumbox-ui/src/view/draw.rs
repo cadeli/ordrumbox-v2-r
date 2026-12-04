@@ -3,11 +3,9 @@
 use super::grid::draw_grid;
 use super::kit::{KitLayout, draw_kit};
 use super::layout::{Body, Layout};
-use super::{
-    ACCENT, HELP, KIT_HELP, MIXER_HELP, PLAYING, ROLL_HELP, SONG_HELP, SYNTH_HELP, View, WARNING, background_color,
-};
+use super::{HELP, KIT_HELP, MIXER_HELP, PLAYING, ROLL_HELP, SONG_HELP, SYNTH_HELP, View, WARNING, background_color};
 use crate::canvas::{Canvas, char_width, chars_in};
-use crate::frame::{body_top, footer_top, info_line, margin};
+use crate::frame::{footer_top, info_line, margin};
 use crate::piano_roll::RollLayout;
 use crate::scale::Scale;
 use crate::song_view::SongLayout;
@@ -16,7 +14,6 @@ use crate::{piano_roll, song_view, theme};
 /// Draw `view`; `scale` is the integer UI scale (1 on a standard display, 2 on HiDPI).
 pub fn draw(canvas: &mut Canvas, view: &View, scale: Scale) {
     canvas.clear(background_color());
-    draw_header(canvas, scale);
     draw_footer(canvas, view, scale);
 
     // The window split: one main editor top-left, the track editor down the right.
@@ -55,12 +52,6 @@ pub fn draw(canvas: &mut Canvas, view: &View, scale: Scale) {
         );
         draw_grid(canvas, pattern, view, &layout);
     }
-}
-
-/// The header's lower edge. Its controls, on their metal and cards, are
-/// panel items (`view/header.rs`).
-fn draw_header(canvas: &mut Canvas, scale: Scale) {
-    canvas.fill_rect(0, body_top(scale) - margin(scale) / 2 + 2 * scale, canvas.width(), 2 * scale, ACCENT);
 }
 
 /// Characters kept at the right of the info line for the song, so the

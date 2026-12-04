@@ -62,6 +62,11 @@ impl HeaderCard {
     }
 }
 
+/// The Perform card's LED, in its title band before the title: its size,
+/// and the space before the title (at scale 1).
+const LED_SIZE: i32 = 10;
+const LED_GAP: i32 = 4;
+
 /// The space between the metal's edge and the cards (at scale 1).
 const METAL_PAD: i32 = 4;
 /// The space inside a card around its controls, between two cards, between
@@ -114,6 +119,8 @@ pub struct HeaderControls {
     /// Perform's triggers, as [`ordrumbox_core::Trigger::ALL`] lists them:
     /// break and drop over sweep and echo.
     pub triggers: [Rect; 4],
+    /// The LED before the Perform card's title: Perform by itself, on or off.
+    pub perform_auto: Rect,
     pub kit: Rect,
     /// Every track on a synth sound, every track back on auto-assign, a
     /// random sample on every track.
@@ -187,6 +194,11 @@ fn card_height(scale: Scale) -> i32 {
     (HEADER_CONTROLS_HEIGHT - 2 * METAL_PAD) * scale
 }
 
+/// The LED in the title band of `card`, at its left padding.
+fn perform_led(card: Rect, s: Scale) -> Rect {
+    Rect::new(card.x + CARD_PAD * s, card.y + (CARD_HEAD - LED_SIZE) / 2 * s, LED_SIZE * s, LED_SIZE * s)
+}
+
 /// The header's controls at `scale`.
 #[must_use]
 pub fn header_controls(scale: Scale) -> HeaderControls {
@@ -256,6 +268,7 @@ pub fn header_controls(scale: Scale) -> HeaderControls {
         key,
         macros,
         triggers: [fill, drop, sweep, echo],
+        perform_auto: perform_led(cards[HeaderCard::Perform as usize], s),
         kit,
         kit_buttons,
         views: [grid, roll, song, synth, mixer, kit_view],
@@ -268,6 +281,17 @@ impl HeaderControls {
     #[must_use]
     pub fn song(&self) -> Rect {
         Rect::new(self.pattern.x, self.pattern.y, self.beats.x + self.beats.w - self.pattern.x, self.pattern.h)
+    }
+
+    /// Where the title of `card` starts: right of the Perform card's LED,
+    /// else `pad` into the card.
+    #[must_use]
+    pub fn title_x(&self, card: Option<HeaderCard>, pad: i32, s: Scale) -> i32 {
+        match card {
+            Some(HeaderCard::Perform) => self.perform_auto.x + self.perform_auto.w + LED_GAP * s,
+            Some(card) => self.card(card).x + pad,
+            None => self.spectrum_card().x + pad,
+        }
     }
 
     /// The card `card`.

@@ -3,7 +3,8 @@
 //! loop (built again if the engine already has it). A trigger lights while
 //! armed and while its loop plays, in another colour while its move is
 //! heard. Pressed again before its loop: called off, and that loop built
-//! again without it.
+//! again without it. In Perform mode by itself, the triggers a loop plays
+//! light the same way, from when that loop is posted.
 
 use ordrumbox_core::Trigger;
 use ordrumbox_core::pattern_engine::pattern_ticks;
@@ -12,11 +13,14 @@ use ordrumbox_logic::generate;
 use super::Session;
 use crate::panel::TriggerLight;
 
-/// The triggers armed, and those posted with a loop, by pass number.
+/// The triggers armed, those posted with a loop, and those Perform mode
+/// plays by itself in a loop, by pass number.
 #[derive(Debug, Default)]
 pub(super) struct PerformQueue {
     armed: Vec<Trigger>,
     posted: Vec<(u64, Vec<Trigger>)>,
+    /// Drawn by Perform mode itself: lit, never called off by a press.
+    planned: Vec<(u64, Vec<Trigger>)>,
     /// A trigger was called off from a loop posted: it is to be posted again.
     is_withdrawn: bool,
 }
@@ -50,6 +54,7 @@ impl PerformQueue {
     pub(super) fn post(&mut self, pass: u64, playing: Option<u64>) -> Vec<Trigger> {
         self.is_withdrawn = false;
         self.posted.retain(|(n, _)| playing.is_some_and(|at| *n >= at));
+        self.planned.retain(|(n, _)| playing.is_some_and(|at| *n >= at));
         let mut triggers = match self.posted.iter().position(|(n, _)| *n == pass) {
             Some(i) => self.posted.remove(i).1,
             None => Vec::new(),
@@ -65,21 +70,36 @@ impl PerformQueue {
         triggers
     }
 
+    /// Perform mode plays `triggers` by itself in pass `pass`, in place of
+    /// those drawn before for it or a later one (a pass played again).
+    pub(super) fn plan(&mut self, pass: u64, triggers: Vec<Trigger>) {
+        self.planned.retain(|(n, _)| *n < pass);
+        if !triggers.is_empty() {
+            self.planned.push((pass, triggers));
+        }
+    }
+
     /// Whether `trigger` is armed, or plays in pass `playing` or a later one.
     pub(super) fn is_lit(&self, trigger: Trigger, playing: Option<u64>) -> bool {
         let is_ahead = |n: u64| playing.is_some_and(|at| n >= at);
-        self.armed.contains(&trigger) || self.posted.iter().any(|(n, t)| is_ahead(*n) && t.contains(&trigger))
+        self.armed.contains(&trigger) || self.loops().any(|(n, t)| is_ahead(*n) && t.contains(&trigger))
     }
 
-    /// Whether `trigger` was posted with pass `pass`: it plays in it.
+    /// Whether `trigger` was posted with pass `pass`, or drawn for it: it plays in it.
     pub(super) fn plays_in(&self, trigger: Trigger, pass: u64) -> bool {
-        self.posted.iter().any(|(n, t)| *n == pass && t.contains(&trigger))
+        self.loops().any(|(n, t)| *n == pass && t.contains(&trigger))
+    }
+
+    /// The triggers of each loop to come or playing, pressed or drawn.
+    fn loops(&self) -> impl Iterator<Item = &(u64, Vec<Trigger>)> {
+        self.posted.iter().chain(&self.planned)
     }
 
     /// Nothing armed or playing: the transport stopped.
     pub(super) fn clear(&mut self) {
         self.armed.clear();
         self.posted.clear();
+        self.planned.clear();
     }
 }
 
@@ -175,6 +195,23 @@ mod tests {
         assert_eq!(queue.post(1, Some(0)), [Trigger::Sweep, Trigger::Fill], "posted again, together");
         assert!(!queue.is_waiting());
         assert!(queue.is_lit(Trigger::Sweep, Some(1)) && queue.is_lit(Trigger::Fill, Some(1)));
+    }
+
+    #[test]
+    fn a_trigger_drawn_lights_for_its_loop_and_is_not_called_off() {
+        let mut queue = PerformQueue::default();
+        queue.plan(1, vec![Trigger::Fill]);
+        assert!(queue.is_lit(Trigger::Fill, Some(0)) && queue.plays_in(Trigger::Fill, 1));
+        assert!(queue.toggle(Trigger::Fill, Some(0)), "a press arms it on top");
+        assert_eq!(queue.post(1, Some(0)), [Trigger::Fill]);
+        queue.plan(1, Vec::new());
+        assert!(queue.plays_in(Trigger::Fill, 1), "still pressed");
+        queue.plan(2, vec![Trigger::Sweep]);
+        queue.post(3, Some(3));
+        assert!(!queue.is_lit(Trigger::Sweep, Some(3)), "its loop is over");
+        queue.plan(4, vec![Trigger::Echo]);
+        queue.clear();
+        assert!(!queue.is_lit(Trigger::Echo, Some(4)));
     }
 
     #[test]

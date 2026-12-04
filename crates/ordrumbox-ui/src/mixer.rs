@@ -327,11 +327,11 @@ const METER_HOT: Rgb = theme::ALERT;
 /// A meter turns hot over this level, dB.
 const METER_HOT_DB: f64 = -3.0;
 
-/// The metal, the strips' cards (the edited track's marked in its band), the
-/// meters, the curve and the spectrum.
-pub fn draw(canvas: &mut Canvas, view: &MixerView, layout: &MixerLayout) {
+/// The metal over `metal`, the strips' cards (the edited track's marked in its
+/// band), the meters, the curve and the spectrum.
+pub fn draw(canvas: &mut Canvas, view: &MixerView, layout: &MixerLayout, metal: Rect) {
     let s = layout.scale;
-    hardware::draw_metal(canvas, layout.area);
+    hardware::draw_metal(canvas, metal);
     let card = |canvas: &mut Canvas, r: Rect| hardware::draw_card(canvas, r, Some(CARD_HEAD * s), false, s);
     for strip in &layout.tracks {
         let back = strip.back;
@@ -490,7 +490,7 @@ mod tests {
             let layout = MixerLayout::new(Rect::new(0, 0, w as i32, h as i32), 12, 3, Scale::ONE);
             let master = (MasterSettings::default(), 0.9, vec![128; 256]);
             let view = MixerView { levels: vec![0.5; 12], edited: Some(4), master };
-            draw(&mut canvas, &view, &layout);
+            draw(&mut canvas, &view, &layout, Rect::new(0, 0, w as i32, h as i32));
         }
     }
 }

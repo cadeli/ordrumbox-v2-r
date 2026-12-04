@@ -87,18 +87,18 @@ impl Session {
     /// The widgets of a `width` × `height` window.
     pub(super) fn panel_layout(&self, width: i32, height: i32, scale: Scale) -> PanelLayout {
         let mut layout = PanelLayout::default();
-        self.header_items(&mut layout, scale);
+        self.header_items(&mut layout, width, scale);
         // The window split: the main editor top-left, the track editor down the right.
         let right = self.track_editor_width(width, scale);
         let body = self.body((width, height, scale));
         layout.right = right;
         // The track editor, always down the right edge (when shown).
         if right > 0 {
-            self.track_editor_items(&mut layout, (width, right), body.main_bottom, scale);
+            self.track_editor_items(&mut layout, (width, right), (body.main_bottom, body.panels_bottom), scale);
         }
         // The note editor, under the grid or the piano roll, in a card of its own.
         if body.note.h > 0 {
-            self.note_editor_items(&mut layout, body.note, scale);
+            self.note_editor_items(&mut layout, body.note, body.panels_bottom, scale);
         }
         // The main editor (top-left): exactly one of the kit editor, the song
         // panel, the piano roll, the synth editor, or the grid.
@@ -120,11 +120,18 @@ impl Session {
     }
 
     /// The track editor down the right edge of a window `width` wide: its
-    /// column is `right` wide and ends at `bottom`.
-    fn track_editor_items(&self, layout: &mut PanelLayout, (width, right): (i32, i32), bottom: i32, scale: Scale) {
+    /// column is `right` wide, its controls end at `bottom`, its metal at
+    /// `metal_bottom`.
+    fn track_editor_items(
+        &self,
+        layout: &mut PanelLayout,
+        (width, right): (i32, i32),
+        (bottom, metal_bottom): (i32, i32),
+        scale: Scale,
+    ) {
         let s = scale;
         let top = frame::body_top(scale);
-        let back = Rect::new(width - right, top - 4 * s, right, bottom - top + 8 * s);
+        let back = Rect::new(width - right, top - 4 * s, right, metal_bottom - top + 4 * s);
         layout.items.push(Item::new(None, back, Kind::Panel).skinned(Skin::Metal));
         let area = Rect::new(back.x + 10 * s, top, back.w - 20 * s, bottom - top);
         let items = match self.editor_track().and_then(|t| self.track_view(t)) {
@@ -139,11 +146,12 @@ impl Session {
         }));
     }
 
-    /// The note editor in `r`, its cards on the metal of the hardware look.
-    fn note_editor_items(&self, layout: &mut PanelLayout, r: Rect, scale: Scale) {
+    /// The note editor in `r`, its cards on the metal of the hardware look,
+    /// from the window's edge to the track editor's and down to `metal_bottom`.
+    fn note_editor_items(&self, layout: &mut PanelLayout, r: Rect, metal_bottom: i32, scale: Scale) {
         let s = scale;
-        let pad = 6 * s;
-        let back = Rect::new(r.x - pad, r.y - 4 * s, r.w + 2 * pad, r.h + 6 * s);
+        // `r` is centred in the main editor: its margin is on both sides.
+        let back = Rect::new(0, r.y - 4 * s, 2 * r.x + r.w, metal_bottom - r.y + 4 * s);
         layout.items.push(Item::new(None, back, Kind::Panel).skinned(Skin::Metal));
         let view = match self.editor_track() {
             Some(t) => self.note_view(t),
@@ -604,6 +612,28 @@ mod tests {
         click(&mut s, center(drums).0, center(drums).1);
         s.mouse_up();
         assert!(lit(&s));
+    }
+
+    #[test]
+    fn the_perform_led_shows_and_turns_perform_by_itself() {
+        let mut s = session();
+        let c = view::header_controls(Scale::ONE);
+        let led = |s: &Session| {
+            panel::find(&s.panel_layout(SIZE.0, SIZE.1, SIZE.2).items, Id::Command(Command::PerformAuto))
+                .map(|i| i.kind.clone())
+        };
+        assert_eq!(led(&s), Some(Kind::Led { on: false }));
+        let title = c.card(view::HeaderCard::Perform);
+        assert!(
+            c.perform_auto.x > title.x && c.perform_auto.y + c.perform_auto.h <= c.triggers[0].y,
+            "in the title band"
+        );
+        click(&mut s, center(c.perform_auto).0, center(c.perform_auto).1);
+        s.mouse_up();
+        assert!(s.perform_auto());
+        assert_eq!(led(&s), Some(Kind::Led { on: true }));
+        s.run(Command::Undo);
+        assert_eq!(led(&s), Some(Kind::Led { on: false }), "one undo step");
     }
 
     #[test]

@@ -145,12 +145,14 @@ that play: 1–9 (mute, Shift: solo) and Q–P (hear a track) are read by their 
   echo, kick and bass aside. Several can be armed for the same loop. A button lights in yellow
   while armed and while its loop plays, in green while its move is heard (the last beat for
   FILL and ECHO, the whole loop for DROP and SWEEP). They are in the PERFORM card and the **Generate** menu;
-  not in song mode. **Generate > Perform by itself** lets the pattern do it alone as it
+  not in song mode. **Generate > Perform by itself**, or the LED before the card's title (lit
+  while on), lets the pattern do it alone as it
   plays, following the song form of auto mode: the melodic tracks wait in the first half of
   the intro, a break section drops the kick and the bass, the last loop before a new section
   sweeps then fills or echoes, and the loops in between now and then lose a hat or a
   percussion, or get a bitcrush or a saturation. The **VAR** macro sets how often (none at
-  0); a locked track never moves. It is saved with the pattern, one undo step, and the WAV
+  0); a locked track never moves. The fills, drops, sweeps and echoes it plays light their
+  buttons as if pressed: yellow from the loop before, green while heard. It is saved with the pattern, one undo step, and the WAV
   and stem exports play it as it was heard (not the MIDI export).
 - **PATT** / **SONG** (the mode switch of the header): what **Space** plays, the
   pattern in a loop or the song. Only the switch changes it: the views (grid, piano roll,

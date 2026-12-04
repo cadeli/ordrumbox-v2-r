@@ -137,12 +137,22 @@ fn perform_by_itself_fills_the_last_loop_of_the_intro() {
     s.toggle_play();
     let (mut left, mut right) = (vec![0.0; CALLBACK], vec![0.0; CALLBACK]);
     let mut heard = Vec::new();
+    let mut lights = Vec::new();
     while heard.len() < 5 * LOOP {
         s.update();
+        lights.push((heard.len(), s.trigger_light(Trigger::Sweep), s.trigger_light(Trigger::Fill)));
         audio.render(&mut left, &mut right);
         heard.extend_from_slice(&left);
     }
     assert_eq!(changed(&heard, 1, 2..4, 0, LOOP), [3]);
+    let sweep_heard: Vec<usize> =
+        lights.iter().filter(|(_, sweep, _)| *sweep == TriggerLight::Heard).map(|(at, ..)| at / LOOP).collect();
+    assert!(!sweep_heard.is_empty() && sweep_heard.iter().all(|&l| l == 3), "the sweep's button, in its loop");
+    let fill_heard = lights.iter().filter(|(_, _, fill)| *fill == TriggerLight::Heard).map(|(at, ..)| *at);
+    assert!(fill_heard.clone().count() > 0, "the fill's button lights");
+    assert!(fill_heard.clone().all(|at| (3 * LOOP + 3 * BEAT - CALLBACK..4 * LOOP).contains(&at)), "on its last beat");
+    let fill_armed = lights.iter().any(|(at, _, fill)| *fill == TriggerLight::Armed && *at < 3 * LOOP);
+    assert!(fill_armed, "lit ahead, as when pressed");
     assert!(sounds(&heard, 3 * LOOP + 3 * BEAT + BEAT / 2, 4 * LOOP), "its last beat rolls");
 
     s.run(Command::Undo);

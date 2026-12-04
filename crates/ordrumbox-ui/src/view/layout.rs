@@ -192,6 +192,8 @@ pub struct Body {
     pub main_bottom: i32,
     /// The note editor, under the main editor and as wide (0 high: none).
     pub note: Rect,
+    /// Where the panels' metal ends, on the footer ([`frame::panels_bottom`]).
+    pub panels_bottom: i32,
 }
 
 impl Body {
@@ -213,6 +215,7 @@ impl Body {
             editor_h: height - margin / 2 - note_h - above_note,
             main_bottom,
             note: Rect::new(margin, note_top, (main_w - 2 * margin).max(1), note_h),
+            panels_bottom: crate::frame::panels_bottom(height, scale, status_lines),
         }
     }
 }

@@ -251,7 +251,9 @@ impl Playback {
     fn plan_first(&mut self, editor: &Editor, mode: Mode, first: u64) {
         let (Some(controller), Mode::Pattern(p)) = (&mut self.controller, mode) else { return };
         let Some(pattern) = editor.library().patterns.get(p) else { return };
-        controller.set_variation(first, generate::plan_loop(pattern, first, &self.structure.element(first)));
+        let element = self.structure.element(first);
+        controller.set_variation(first, generate::plan_loop(pattern, first, &element));
+        self.perform.plan(first, generate::plan_triggers(pattern, first, &element));
     }
 
     /// `trigger` armed for the next loop, or disarmed; whether it is armed now.
@@ -346,7 +348,9 @@ impl Playback {
             && let Some(pattern) = editor.library().patterns.get(p)
         {
             let triggers = self.perform.post(pass, position.map(|at| at.pass));
-            let mut variation = generate::plan_loop(pattern, pass, &self.structure.element(pass));
+            let element = self.structure.element(pass);
+            self.perform.plan(pass, generate::plan_triggers(pattern, pass, &element));
+            let mut variation = generate::plan_loop(pattern, pass, &element);
             variation.append(Trigger::variation(&triggers, pattern));
             controller.set_variation(pass, variation);
         }

@@ -2,7 +2,7 @@
 
 use super::{ACCENT, ENVELOPE, focus_row_color};
 use crate::canvas::{Canvas, Direction, chars_in, text_width};
-use crate::frame::{body_top, footer_top, margin};
+use crate::frame::{body_top, footer_top, margin, panels_bottom};
 use crate::panel::hardware::{self, CARD_HEAD, LCD_DIM, LCD_TEXT};
 use crate::panel::{Rect, row_at};
 use crate::sample_overlay::Overlay;
@@ -51,6 +51,8 @@ pub struct KitLayout {
     pub(super) scale: Scale,
     pub(super) top: i32,
     pub(super) bottom: i32,
+    /// Where its metal ends, on the footer.
+    panel_bottom: i32,
     pub(super) left: i32,
     pub(super) width: i32,
     /// Width inside the editor's margins: the kit's and the waveform's cards.
@@ -170,6 +172,7 @@ impl KitLayout {
             scale,
             top,
             bottom,
+            panel_bottom: panels_bottom(height, scale, status_lines),
             left,
             width,
             inner_width,
@@ -199,8 +202,7 @@ impl KitLayout {
 
     /// The whole editor, painted as one panel of metal.
     pub(super) fn panel(&self) -> Rect {
-        let footer = self.bottom + margin(self.scale) / 2;
-        Rect::new(0, self.top, self.width.max(0), (footer - self.top).max(0))
+        Rect::new(0, self.top, self.width.max(0), (self.panel_bottom - self.top).max(0))
     }
 
     /// A card from `y` to `bottom`, `width` wide, its padding outside.

@@ -253,10 +253,13 @@ impl Session {
         if !self.mixer_open() {
             return;
         }
-        let layout = self.mixer_layout((canvas.width(), canvas.height(), scale));
+        let size = (canvas.width(), canvas.height(), scale);
+        let layout = self.mixer_layout(size);
         let master = self.master_meter();
         let view = MixerView { levels: levels.to_vec(), edited: self.editor_track(), master };
-        mixer::draw(canvas, &view, &layout);
+        let (body, top) = (self.body(size), frame::body_top(scale));
+        let metal = Rect::new(0, top, body.main_w, body.panels_bottom - top);
+        mixer::draw(canvas, &view, &layout, metal);
     }
 
     /// The master's settings, its level and the spectrum of the last samples

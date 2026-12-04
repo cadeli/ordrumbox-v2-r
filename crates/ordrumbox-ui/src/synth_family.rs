@@ -1,6 +1,6 @@
 //! The cards of the synth editor that hold a family of groups with the same
 //! controls, in bands one under the other so that their controls line up: the
-//! oscillators (the scope right of VCO1's controls), the two LFOs, and the
+//! oscillators, the two LFOs, and the
 //! three envelopes. The envelopes share one band, side by side, each title
 //! over its faders, the main envelope's curve right of its own. Each strip
 //! has its power LED and its title.
@@ -9,18 +9,10 @@ use crate::panel::{Item, Rect};
 use crate::scale::Scale;
 use crate::synth_cells::{ENVELOPE_H, QUIET_H, push_head, push_row};
 use crate::synth_strip::{self, STRIP_GAP, TITLE_W};
-use crate::synth_view::{
-    Block, Card, HEAD_H, PAD_X, PAD_Y, PLOT_GAP, Plot, SCOPE_MIN_W, Source, field_cells, is_bypassed,
-};
+use crate::synth_view::{Block, Card, HEAD_H, PAD_X, PAD_Y, PLOT_GAP, Plot, Source, field_cells, is_bypassed};
 
 /// The width a curve takes right of its strip's controls, at least (at scale 1).
 const CURVE_MIN_W: i32 = 60;
-
-/// The narrowest plot `plot` is drawn.
-fn plot_min_width(plot: Plot, s: Scale) -> i32 {
-    let width = if plot == Plot::Scope { SCOPE_MIN_W } else { CURVE_MIN_W };
-    width * s
-}
 
 /// The space between two strips side by side in a band (at scale 1).
 pub(crate) const BESIDE_GAP: i32 = 16;
@@ -70,14 +62,12 @@ impl Family {
         }
     }
 
-    /// The plot right of the first strip's controls: the scope right of the
-    /// first oscillator's when the preset has it, the main envelope's curve
-    /// right of the envelope's, before the others.
-    fn plot(self, first: bool, scope: bool) -> Option<Plot> {
+    /// The plot right of the first strip's controls: the main envelope's
+    /// curve right of the envelope's, before the others.
+    fn plot(self, first: bool) -> Option<Plot> {
         match self {
-            Self::Oscillators => (first && scope).then_some(Plot::Scope),
             Self::Envelopes => first.then_some(Plot::Envelope),
-            Self::Lfos => None,
+            Self::Oscillators | Self::Lfos => None,
         }
     }
 
@@ -93,14 +83,11 @@ impl Family {
 
 /// The card of `family`: its `strips` (group, index of the groups) in bands one
 /// under the other — the envelopes share one, side by side, the main envelope's
-/// curve between it and the others; `scope`: whether the preset has the scope,
-/// which then sits right of the first oscillator's controls. The card is wide
-/// enough for its plot.
+/// curve between it and the others. The card is wide enough for its plot.
 pub(crate) fn family_block(
     source: &Source<'_, impl Fn(&str) -> Option<f64>>,
     family: Family,
     strips: &[(&str, usize)],
-    scope: bool,
 ) -> Block {
     let s = source.s;
     let mut items = Vec::new();
@@ -108,22 +95,29 @@ pub(crate) fn family_block(
     let strip_h = family.strip_height(s);
     let title_w = title_width(strips, s);
     let half_gap = STRIP_GAP * s / 2;
-    let (rows, plots) = push_bands(&mut items, source, family, strips, title_w, scope);
+    let (rows, plots) = push_bands(&mut items, source, family, strips, title_w);
     let right = rows
         .iter()
         .flat_map(|(_, strips)| strips)
         .map(|&(_, _, right)| right)
-        .chain(plots.iter().map(|&(plot, left, _, width)| left + width.unwrap_or_else(|| plot_min_width(plot, s))))
+        .chain(plots.iter().map(|&(_, left, _, width)| left + width.unwrap_or(CURVE_MIN_W * s)))
         .max()
         .unwrap_or(x);
     let (w, h) = (right + PAD_X * s, rows.last().map_or(top, |(y, _)| y + strip_h) + PAD_Y * s);
     let inner_right = w - PAD_X * s;
     let frame =
         Card { group: family.name().into(), rect: Rect::new(0, 0, w, h), bypassed: false, plot: None, framed: true };
+    // The last strip of a band reaches the card's edge, so that it grows with the card.
     let framed = rows.iter().flat_map(|(y, strips)| {
-        strips.iter().map(move |&(group, left, right)| Card {
+        let last = strips.len().saturating_sub(1);
+        strips.iter().enumerate().map(move |(si, &(group, left, right))| Card {
             group: group.into(),
-            rect: Rect::new(left, *y - half_gap, right - left, strip_h + 2 * half_gap),
+            rect: Rect::new(
+                left,
+                *y - half_gap,
+                if si == last { inner_right } else { right } - left,
+                strip_h + 2 * half_gap,
+            ),
             bypassed: is_bypassed(source.draft, group),
             plot: None,
             framed: false,
@@ -131,8 +125,7 @@ pub(crate) fn family_block(
     });
     let plotted = plots.into_iter().map(|(plot, left, y, width)| {
         let rect = Rect::new(left, y, width.map_or(inner_right, |w| left + w) - left, strip_h);
-        let group = if plot == Plot::Scope { "scope" } else { family.name() };
-        Card { group: group.into(), rect, bypassed: false, plot: Some((plot, rect)), framed: false }
+        Card { group: family.name().into(), rect, bypassed: false, plot: Some((plot, rect)), framed: false }
     });
     let cards: Vec<Card> = std::iter::once(frame).chain(framed).chain(plotted).collect();
     // A plot takes the width; without one, the controls spread across it, right of the titles.
@@ -149,7 +142,6 @@ fn push_bands<'b>(
     family: Family,
     strips: &[(&'b str, usize)],
     title_w: i32,
-    scope: bool,
 ) -> (Vec<Band<'b>>, Vec<PlotPlace>) {
     let s = source.s;
     let (x, top) = (PAD_X * s, PAD_Y * s);
@@ -165,10 +157,10 @@ fn push_bands<'b>(
             let right = push_strip(items, source, family, (group, gi), (next, y), title_w);
             placed.push((group, next, right));
             next = right + BESIDE_GAP * s;
-            let Some(plot) = family.plot(bi == 0 && si == 0, scope) else { continue };
+            let Some(plot) = family.plot(bi == 0 && si == 0) else { continue };
             let left = right + PLOT_GAP * s;
-            let width = (si + 1 < strips.len()).then(|| plot_min_width(plot, s));
-            next = left + width.unwrap_or_else(|| plot_min_width(plot, s)) + BESIDE_GAP * s;
+            let width = (si + 1 < strips.len()).then_some(CURVE_MIN_W * s);
+            next = left + width.unwrap_or(CURVE_MIN_W * s) + BESIDE_GAP * s;
             plots.push((plot, left, y, width));
         }
         rows.push((y, placed));

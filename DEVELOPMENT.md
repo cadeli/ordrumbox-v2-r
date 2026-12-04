@@ -1080,3 +1080,15 @@ hit). Each has ten samples (kick, snare, clap, hats, crash, two toms and two of 
 hit), rendered by the recipe of "Kits"; their 40 presets join `synth_presets.json`. A track whose kit lacks a sound
 may now borrow it from them: `assign_tests/data.rs` rewritten, as a meant change (the four kits' rows, and 100 rows
 of other kits whose last candidate is now one of theirs). No other snapshot changed.
+
+The synth editor's first row holds the oscillators' card, then the scope in a square card of its own (with its title,
+as tall as the row), then the voice, the unison and FM, which keep their widths at the right edge. FM is a narrow
+card of one column (`synth_column.rs`) instead of a column beside the filters and the envelopes, which now take the
+full width; `synth_rows::place` lost its `Column`. The oscillators' controls spread across their card when it is
+widened, each strip's band reaching its right edge. The emblem is as wide as the voice and the unison. Controls, ids
+and sound are unchanged. No snapshot changed.
+
+The header's metal runs from edge to edge, from the menu bar down to the body, with no dark margin around it, and
+the pink line under it is gone. The metal of the synth, kit and mixer editors, the track editor and the note editor
+reaches the footer's first line (`frame::panels_bottom`), the mixer's and the note editor's across the main editor's
+whole width. The grid, the piano roll and the song panel keep their dark background. No snapshot changed.

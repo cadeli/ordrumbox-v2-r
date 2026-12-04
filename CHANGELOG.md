@@ -7,8 +7,8 @@
   **FILL** (a snare roll on the last beat), **DROP** (kick and bass out), **SWEEP** (a low-pass filter opening) and **ECHO**
   (the last beat thrown into the echo). In the header's PERFORM card, after GENERATE, the **Generate** menu, keys **Shift F5–F8**;
   a button lights yellow while armed, green while its move is heard.
-  **Generate > Perform by itself** draws them, and mutes and effects, loop after loop through the song form (the
-  **VAR** macro sets how often); the WAV export plays it too. MCP tool **togglePatternPerform**.
+  **Generate > Perform by itself** (or the LED before the PERFORM title) draws them, and mutes and effects, loop after loop through the song form (the
+  **VAR** macro sets how often), lighting the buttons of the triggers it plays; the WAV export plays it too. MCP tool **togglePatternPerform**.
 - **Synth**: the filter envelope can move the cutoff in octaves (Filter Env, **curve**), for plucks and basses
   easier to shape in the low range; the sub-oscillator plays a sine, a triangle or a square (VCO1, **SubW**).
   A preset saved before sounds the same.

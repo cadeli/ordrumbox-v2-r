@@ -54,10 +54,13 @@ const KIT_BUTTONS: [(&str, Command); 3] =
 const TITLE_PAD: i32 = 6;
 
 impl Session {
-    /// The header: its metal, its cards and their controls.
-    pub(super) fn header_items(&self, layout: &mut PanelLayout, scale: Scale) {
+    /// The header of a `width` wide window: its metal, from edge to edge
+    /// under the menu bar down to the body, its cards and their controls.
+    pub(super) fn header_items(&self, layout: &mut PanelLayout, width: i32, scale: Scale) {
         let c = view::header_controls(scale);
-        layout.items.push(Item::new(None, c.metal, Kind::Panel).skinned(Skin::Metal));
+        let top = crate::menu::bar_height(scale);
+        let metal = Rect::new(0, top, width.max(c.width(scale)), crate::frame::body_top(scale) - top);
+        layout.items.push(Item::new(None, metal, Kind::Panel).skinned(Skin::Metal));
         for (rect, _) in self.shown_cards(&c) {
             layout.items.push(Item::new(None, rect, Kind::Card).skinned(Skin::Card));
         }
@@ -101,8 +104,9 @@ impl Session {
                 Some(card) => (card.title(), theme::text()),
             };
             let y = r.y + (CARD_HEAD * s - 8 * s) / 2 + s.px();
-            let title = fit(title, r.w - 2 * TITLE_PAD * s, s);
-            layout.items.push(Item::text(r.x + TITLE_PAD * s, y, title, color, s));
+            let x = c.title_x(card, TITLE_PAD * s, s);
+            let title = fit(title, r.x + r.w - TITLE_PAD * s - x, s);
+            layout.items.push(Item::text(x, y, title, color, s));
         }
         if waiting == Some(true) {
             let r = c.pattern;
@@ -216,9 +220,12 @@ impl Session {
         layout.items.push(Item::new(Some(Id::Bpm), c.bpm, kind));
     }
 
-    /// Perform's triggers, lit while armed and while their loop plays,
-    /// in the transport's green while their move is heard.
+    /// Perform's LED, lit while the pattern plays it by itself (a click
+    /// turns it on or off), and its triggers, lit while armed and while
+    /// their loop plays, in the transport's green while their move is heard.
     fn trigger_items(&self, layout: &mut PanelLayout, c: &HeaderControls) {
+        let led = Kind::Led { on: self.perform_auto() };
+        layout.items.push(Item::new(Some(Id::Command(Command::PerformAuto)), c.perform_auto, led));
         for (trigger, rect) in Trigger::ALL.into_iter().zip(c.triggers) {
             let kind = Kind::Trigger { label: trigger.label().into(), light: self.trigger_light(trigger) };
             layout.items.push(Item::new(Some(Id::Command(Command::Perform(trigger))), rect, kind));

@@ -3,18 +3,18 @@
 //! for, and every card on one screen, always in the same order — what makes the sound (the sources, the
 //! filter, the envelopes), then what moves it (the LFOs, the modulation
 //! envelope, the matrix), then the master — in rows filled to the full width, each card as tall as its
-//! row (`synth_rows.rs`), FM in a column at the right edge beside the rows of the
-//! noise and the filters and of the envelopes — its power LED
+//! row (`synth_rows.rs`); the oscillators, the scope, the voice, the unison and FM
+//! in the first — its power LED
 //! and title, then its plot (the filter curve left of its controls, the main
 //! envelope's curve right of its own) and its knobs, faders, spins and
 //! switches in a row (`synth_cells.rs`; the filter's slope under its type).
 //! The oscillators, the LFOs and the
 //! envelopes are strips in bands of a card of their family
-//! (`synth_family.rs`): the scope (four cycles of the oscillators), with no
-//! title, in the room VCO1's strip leaves right of its controls; the three
+//! (`synth_family.rs`); the scope (four cycles of the oscillators) is a
+//! square card of its own right of the oscillators'; the three
 //! envelopes side by side, each title over its faders, the main envelope's
 //! curve right of its own. Filter 2 shares Filter's card, beside it
-//! (`synth_filters.rs`); the voice, the unison and the noise are narrow cards
+//! (`synth_filters.rs`); the voice, the unison, FM and the noise are narrow cards
 //! of columns (`synth_column.rs`).
 //!
 //! [`SynthLayout`] and [`build`] place everything as panel items (the ids
@@ -38,7 +38,7 @@ use crate::synth_faders;
 use crate::synth_family::{Family, family_block};
 use crate::synth_filters::{MERGED_GROUP, filter_block};
 use crate::synth_matrix::MatrixList;
-use crate::synth_rows::{self, Column, Size};
+use crate::synth_rows::{self, Size};
 use crate::synth_spread;
 use crate::synth_strip;
 
@@ -47,20 +47,15 @@ pub(crate) const PAD_X: i32 = 6;
 pub(crate) const PAD_Y: i32 = 4;
 /// The space between two cards (at scale 1).
 const CARD_GAP: i32 = 8;
-/// The card in a column at the right edge, beside the rows of the cards
-/// after it (the noise and the filters, the envelopes), and how many.
-const COLUMN_GROUP: &str = "fm";
 /// The card of the orDrumbox emblem, the last, which is no group of the preset.
 pub(crate) const EMBLEM_GROUP: &str = "emblem";
-const COLUMN_ROW_COUNT: usize = 2;
 /// The height of a card's head, the space under it included (at scale 1).
 pub(crate) const HEAD_H: i32 = 18;
 /// A plot's width left of its card's controls, and the space right of it (at scale 1).
 pub(crate) const PLOT_W: i32 = 120;
 pub(crate) const PLOT_GAP: i32 = 8;
-/// The scope in the oscillators' card: its narrowest (at scale 1), else
-/// it has a card of its own, its plot this high.
-pub(crate) const SCOPE_MIN_W: i32 = 60;
+/// The height of the scope's plot, at least (at scale 1): its card is square, as
+/// tall as the oscillators' ([`sizes_of`]).
 const SCOPE_H: i32 = 60;
 
 /// Every field of the draft's cards, card after card: the index a
@@ -200,7 +195,7 @@ impl SynthLayout {
         let bottom = footer - margin / 2;
         Self {
             scale,
-            panel: Rect::new(0, top, width.max(0), (footer - top).max(0)),
+            panel: Rect::new(0, top, width.max(0), (frame::panels_bottom(height, scale, status_lines) - top).max(0)),
             head: Rect::new(margin, head_top, (width - 2 * margin).max(0), (AREA_TOP - HEAD_TOP - 6) * s),
             bar: Bar::new(margin, head_top, s),
             track_line,
@@ -344,7 +339,6 @@ pub fn build(
     let fields = all_fields(draft);
     let source = Source { draft, fields: &fields, s, lfo, matrix_first };
     let shown: Vec<(usize, &str)> = groups.iter().enumerate().map(|(gi, group)| (gi, group.as_str())).collect();
-    let scope = shown.iter().any(|(_, group)| *group == "scope");
     // Each family's card, in the place of its first strip.
     let mut families: Vec<(&str, Block)> = Family::ALL
         .into_iter()
@@ -355,21 +349,25 @@ pub fn build(
                 .filter_map(|g| shown.iter().find(|(_, group)| group == g).map(|&(gi, group)| (group, gi)))
                 .collect();
             let first = strips.first()?.0;
-            Some((first, family_block(&source, family, &strips, scope)))
+            Some((first, family_block(&source, family, &strips)))
         })
         .collect();
-    let scope_inside = families.iter().any(|(_, block)| block.cards.iter().any(|c| c.group == "scope"));
+    let mut scope =
+        shown.iter().find(|(_, group)| *group == "scope").map(|&(gi, group)| scope_block(&source, (group, gi)));
     let mut blocks = Vec::with_capacity(shown.len());
     for &(gi, group) in &shown {
         let block = if Family::of(group).is_some() {
             let Some(at) = families.iter().position(|(first, _)| *first == group) else { continue };
-            families.swap_remove(at).1
-        } else if group == "scope" {
-            if scope_inside {
+            let block = families.swap_remove(at).1;
+            // The scope right of the oscillators' card.
+            if family_of_block(&block) == Some(Family::Oscillators) {
+                blocks.push(block);
+                blocks.extend(scope.take());
                 continue;
             }
-            scope_block(&source, (group, gi))
-        } else if group == MERGED_GROUP {
+            block
+        } else if group == "scope" || group == MERGED_GROUP {
+            // Placed with the oscillators' card, and in the filter's.
             continue;
         } else if group == "filter" {
             match shown.iter().find(|(_, g)| *g == MERGED_GROUP) {
@@ -383,13 +381,10 @@ pub fn build(
         };
         blocks.push(block);
     }
+    blocks.extend(scope);
     blocks.push(emblem_block(s));
     let sizes = sizes_of(&blocks, CARD_GAP * s);
-    let column = blocks
-        .iter()
-        .position(|block| block.cards.first().is_some_and(|card| card.group == COLUMN_GROUP))
-        .map(|index| Column { index, row_count: COLUMN_ROW_COUNT });
-    for (block, rect) in blocks.into_iter().zip(synth_rows::place(&sizes, layout.area, CARD_GAP * s, column)) {
+    for (block, rect) in blocks.into_iter().zip(synth_rows::place(&sizes, layout.area, CARD_GAP * s)) {
         built.place(block, rect, s);
     }
     for (i, item) in built.items.iter_mut().enumerate() {
@@ -398,29 +393,40 @@ pub fn build(
     built
 }
 
-/// The sizes the rows place `blocks` at: the cards at the right edge (the
-/// voice and the unison side by side, FM's column, the emblem) one width,
-/// the widest's, which they keep.
+/// The family whose card `block` is, if it is one.
+fn family_of_block(block: &Block) -> Option<Family> {
+    let name = block.cards.first().map(|card| card.group.as_str())?;
+    Family::ALL.into_iter().find(|family| family.name() == name)
+}
+
+/// The cards at the right edge of the first row, which keep their width.
+const RIGHT_GROUPS: [&str; 3] = ["voice", "unison", "fm"];
+
+/// The sizes the rows place `blocks` at: the scope square, as tall as the
+/// tallest card of its row (the oscillators', the voice, the unison, FM); the
+/// voice, the unison and FM at their own widths, and the emblem as wide as
+/// the voice and the unison, which they keep.
 fn sizes_of(blocks: &[Block], gap: i32) -> Vec<Size> {
     let mut sizes: Vec<Size> = blocks.iter().map(|block| Size::from(block.size)).collect();
     let at = |group: &str| blocks.iter().position(|block| block.cards.first().is_some_and(|card| card.group == group));
-    let pair = at("voice").zip(at("unison"));
-    let pair_w = pair.map_or(0, |(v, u)| sizes[v].w + gap + sizes[u].w);
-    let singles: Vec<usize> = [at(COLUMN_GROUP), at(EMBLEM_GROUP)].into_iter().flatten().collect();
-    let right_w = singles.iter().map(|&i| sizes[i].w).fold(pair_w, i32::max);
-    if let Some((v, u)) = pair {
-        let extra = right_w - pair_w;
-        sizes[v] = Size { w: sizes[v].w + extra / 2, h: sizes[v].h, is_fixed: true };
-        sizes[u] = Size { w: sizes[u].w + extra - extra / 2, h: sizes[u].h, is_fixed: true };
+    let right: Vec<usize> = RIGHT_GROUPS.into_iter().filter_map(at).collect();
+    if let Some(scope) = at("scope") {
+        let row = right.iter().copied().chain(at(Family::Oscillators.name()));
+        let side = row.map(|i| sizes[i].h).fold(sizes[scope].h, i32::max);
+        sizes[scope] = Size { w: side.max(sizes[scope].w), h: side, is_fixed: true };
     }
-    for i in singles {
-        sizes[i] = Size { w: right_w, h: sizes[i].h, is_fixed: true };
+    for i in right {
+        sizes[i].is_fixed = true;
+    }
+    let pair_w = at("voice").zip(at("unison")).map_or(0, |(v, u)| sizes[v].w + gap + sizes[u].w);
+    if let Some(emblem) = at(EMBLEM_GROUP) {
+        sizes[emblem] = Size { w: pair_w, h: sizes[emblem].h, is_fixed: true };
     }
     sizes
 }
 
 /// The emblem's place, last, at the right edge: no controls, no painted card,
-/// as wide as FM ([`sizes_of`]), as tall as its row, a knob's height at least.
+/// as wide as the voice and the unison ([`sizes_of`]), as tall as its row, a knob's height at least.
 fn emblem_block(s: Scale) -> Block {
     let size = (0, (HEAD_H + KNOB_H) * s);
     let card = Card {
@@ -438,7 +444,7 @@ pub(crate) fn is_bypassed(draft: &Object, group: &str) -> bool {
     model::has_power(group) && model::bypassed(draft, group)
 }
 
-/// The scope's card of its own, when the oscillators' card has no room for it.
+/// The scope's card, right of the oscillators': its plot grows with it.
 fn scope_block(source: &Source<'_, impl Fn(&str) -> Option<f64>>, (group, gi): (&str, usize)) -> Block {
     let s = source.s;
     let mut items = Vec::new();
@@ -491,7 +497,7 @@ fn card_block(source: &Source<'_, impl Fn(&str) -> Option<f64>>, (group, gi): (&
 }
 
 /// The plot a card shows left of its controls, as high as a knob (the
-/// scope has a card of its own: [`scope_block`]).
+/// scope's card: [`scope_block`]).
 fn card_plot(group: &str) -> Option<Plot> {
     match group {
         "filter" => Some(Plot::Filter),
@@ -655,15 +661,7 @@ mod tests {
                 (EMBLEM_GROUP, false)
             ]
         );
-        // The scope, with no title, in VCO1's band right of its controls; the
-        // filter's plot left of its controls.
-        let [oscillators, vco1, scope] = [&built.cards[0], &built.cards[1], &built.cards[4]].map(|c| c.rect);
-        assert!(!scope_card_has_title(&built), "no title");
-        assert!(scope.y >= vco1.y && scope.y + scope.h <= vco1.y + vco1.h, "in VCO1's band");
-        assert!(scope.x + scope.w <= oscillators.x + oscillators.w);
-        let in_band = |r: Rect| r.x < oscillators.x + oscillators.w && r.y >= vco1.y && r.y < vco1.y + vco1.h;
-        let vco1_controls = built.items.iter().filter(|i| in_band(i.rect));
-        assert!(vco1_controls.into_iter().all(|i| i.rect.x + i.rect.w <= scope.x), "right of VCO1's controls");
+        // The filter's plot left of its controls.
         let group = "filter";
         let frame = built.cards.iter().find(|c| c.group == group && c.framed).unwrap();
         let card = built.cards.iter().find(|c| c.group == group && c.plot.is_some()).unwrap();
@@ -680,32 +678,38 @@ mod tests {
     }
 
     #[test]
-    fn fm_stands_in_a_column_beside_the_filters_and_the_envelopes() {
-        let built = build(&draft(), (&[], ""), &SynthLayout::new(912, 680, Scale::ONE, 0), 0, &|_| None);
+    fn the_first_row_holds_the_oscillators_a_square_scope_the_voice_the_unison_and_fm() {
+        // The smallest window's editor.
+        let layout = SynthLayout::new(912, 680, Scale::ONE, 0);
+        let built = build(&draft(), (&[], ""), &layout, 0, &|_| None);
         let card = |group: &str| {
             built.cards.iter().find(|c| c.framed && c.group == group).unwrap_or_else(|| panic!("{group}")).rect
         };
-        let (fm, filter, envelopes, pitch) = (card("fm"), card("filter"), card("envelopes"), card("pitchEnv"));
-        assert!(card("unison").y < fm.y, "out of the first row");
-        assert_eq!((fm.y, fm.y + fm.h), (filter.y, envelopes.y + envelopes.h), "as tall as both rows");
-        assert_eq!(fm.x + fm.w, card("unison").x + card("unison").w, "at the right edge");
-        for r in [filter, pitch] {
-            assert_eq!(r.x + r.w + CARD_GAP, fm.x, "the rows end before it");
+        let row = [Family::Oscillators.name(), "scope", "voice", "unison", "fm"].map(card);
+        for pair in row.windows(2) {
+            assert_eq!((pair[0].y, pair[0].h), (pair[1].y, pair[1].h), "one row: {pair:?}");
+            assert_eq!(pair[0].x + pair[0].w + CARD_GAP, pair[1].x, "in this order: {pair:?}");
         }
-        assert!(card("lfos").y > fm.y + fm.h, "the next row under it");
+        assert_eq!(row[0].x, layout.area.x);
+        assert_eq!(row[4].x + row[4].w, layout.area.x + layout.area.w, "FM at the right edge");
+        let scope = row[1];
+        assert_eq!(scope.w, scope.h, "the scope's card is square");
+        assert!(scope_card_has_title(&built), "with its title");
+        let (_, plot) = built.cards.iter().find_map(|c| c.plot.filter(|(p, _)| *p == Plot::Scope)).expect("the scope");
+        assert!(plot.x >= scope.x && plot.x + plot.w <= scope.x + scope.w && plot.y + plot.h <= scope.y + scope.h);
+        assert!(card("noise").y > row[0].y + row[0].h, "the next row under it");
     }
 
     #[test]
-    fn the_right_edge_is_one_width_and_the_envelopes_faders_are_the_filters_height() {
+    fn the_emblem_is_as_wide_as_the_voice_and_the_unison_and_the_envelopes_faders_are_the_filters_height() {
         let d = draft();
         let built = build(&d, (&[], ""), &SynthLayout::new(912, 680, Scale::ONE, 0), 0, &|_| None);
         let card = |group: &str| {
             built.cards.iter().find(|c| c.framed && c.group == group).unwrap_or_else(|| panic!("{group}")).rect
         };
-        let (voice, fm, emblem, master) = (card("voice"), card("fm"), card(EMBLEM_GROUP), card("master"));
-        for r in [fm, emblem] {
-            assert_eq!((r.x, r.x + r.w), (voice.x, card("unison").x + card("unison").w), "{r:?}");
-        }
+        let (voice, unison, emblem, master) = (card("voice"), card("unison"), card(EMBLEM_GROUP), card("master"));
+        assert_eq!(emblem.w, voice.w + CARD_GAP + unison.w);
+        assert_eq!(emblem.x + emblem.w, card("fm").x + card("fm").w, "at the right edge");
         assert_eq!((emblem.y, emblem.h), (master.y, master.h), "the emblem ends the master's row");
         assert_eq!(master.x + master.w + CARD_GAP, emblem.x, "the master left of it");
         let fields = all_fields(&d);
