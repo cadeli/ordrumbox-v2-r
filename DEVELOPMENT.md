@@ -1092,3 +1092,11 @@ The header's metal runs from edge to edge, from the menu bar down to the body, w
 the pink line under it is gone. The metal of the synth, kit and mixer editors, the track editor and the note editor
 reaches the footer's first line (`frame::panels_bottom`), the mixer's and the note editor's across the main editor's
 whole width. The grid, the piano roll and the song panel keep their dark background. No snapshot changed.
+
+The basses and melodic synth presets of `synth_presets.json` are leveled: a note of each, held two steps at 120 BPM
+(`ordrumbox-probe preset --all --gate 0.25`), carried more energy than a kit's kick, and the demos' basses, pianos
+and leads sounded 4 to 15 dB over their drums. Each of them whose energy over 500 ms passed −24 dB has its
+`masterVolume` lowered to reach it (29 presets, from −0.3 dB for PIANO_CLAV to −11.9 dB for TRAP_BASS); the quieter
+ones, the pads among them, and the drum and percussion presets keep theirs. In the demos, a bass now sits at the level
+of the kick (median of the stems: −25 dB for both, was −20 dB for the bass) and the pianos and leads between the kick
+and the snare. A preset the user edited keeps its own copy in the library and its level. No snapshot changed.
