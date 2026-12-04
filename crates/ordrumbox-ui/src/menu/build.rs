@@ -212,7 +212,7 @@ fn generate_menu(s: &MenuState) -> Menu {
             check("Chords (auto)", "", C::GenerateChords, p, s.generation[2]),
             Item::Separator,
             check("Perform by itself", "", C::PerformAuto, p, s.perform_auto),
-            command("Break on the next loop", "Shift+F5", C::Perform(Trigger::Break), s.plays_pattern),
+            command("Fill on the next loop", "Shift+F5", C::Perform(Trigger::Fill), s.plays_pattern),
             command("Drop on the next loop", "Shift+F6", C::Perform(Trigger::Drop), s.plays_pattern),
             command("Sweep on the next loop", "Shift+F7", C::Perform(Trigger::Sweep), s.plays_pattern),
             command("Echo on the next loop", "Shift+F8", C::Perform(Trigger::Echo), s.plays_pattern),

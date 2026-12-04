@@ -342,6 +342,19 @@ impl Id {
     }
 }
 
+/// How a Perform trigger's button is lit.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum TriggerLight {
+    /// Neither armed nor playing.
+    #[default]
+    Off,
+    /// Armed for the next loop, or its loop plays outside the move's span
+    /// (a fill before its last beat).
+    Armed,
+    /// Its move is heard now.
+    Heard,
+}
+
 /// What a widget shows.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Kind {
@@ -404,6 +417,12 @@ pub enum Kind {
     Button {
         label: String,
         on: bool,
+    },
+    /// A Perform trigger's button (FILL, DROP...): lit one way while armed
+    /// or its loop plays, another while its move is heard.
+    Trigger {
+        label: String,
+        light: TriggerLight,
     },
     /// The transport's button: PLAY, or STOP while `playing`, in a colour
     /// of its own (green) apart from the other buttons.

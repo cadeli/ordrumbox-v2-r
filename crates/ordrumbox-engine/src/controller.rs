@@ -97,6 +97,8 @@ pub struct Controller {
     /// The moves of Perform mode each pattern pass is to play with, by pass
     /// number ([`Self::set_variation`]).
     variations: VecDeque<(u64, LoopVariation)>,
+    /// The next pass, posted, whose variation changed since: built again.
+    varied_next: Option<u64>,
     /// Previews posted, oldest first, kept while the engine or the inbox may hold them.
     previews: VecDeque<Arc<Pass>>,
     /// Keymaps posted, oldest first, kept while the engine or the inbox may
@@ -209,6 +211,7 @@ impl Controller {
             sent: VecDeque::new(),
             pass_patterns: VecDeque::new(),
             variations: VecDeque::new(),
+            varied_next: None,
             previews: VecDeque::new(),
             keymaps: VecDeque::new(),
             playing: false,
@@ -686,6 +689,7 @@ impl Controller {
         lock(&self.link.inbox).command = Some(Command::Stop);
         self.playing = false;
         self.variations.clear();
+        self.varied_next = None;
     }
 
     pub fn is_playing(&self) -> bool {
@@ -733,7 +737,8 @@ impl Controller {
         if snapshot.host.is_some() || self.live_midi {
             self.post_keymap(library);
         }
-        if let Some(number) = self.pending_pass().or_else(|| self.stale_next_pass())
+        let varied = self.varied_next.take();
+        if let Some(number) = self.pending_pass().or_else(|| self.stale_next_pass()).or(varied)
             && let Some(pass) = self.build(library, number)
         {
             lock(&self.link.inbox).next = Some(pass);

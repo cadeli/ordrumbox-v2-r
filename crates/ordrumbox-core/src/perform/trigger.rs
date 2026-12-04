@@ -1,12 +1,16 @@
 //! The moves played by hand: each trigger is a [`LoopVariation`] for one
 //! loop of a pattern, built from its tracks' instruments.
 //!
-//! - **Break**: every track silent on the loop's last beat.
+//! - **Fill**: a roll on the loop's last beat (the snare's, else another
+//!   drum's), louder and louder, the other drums out.
 //! - **Drop**: the kick and the bass out for the whole loop.
 //! - **Sweep**: a low-pass filter opening over the loop, on the tracks that
 //!   have no filter of their own or a low-pass.
 //! - **Echo**: the last beat thrown into the echo return, kick and bass aside.
 
+use std::ops::Range;
+
+use crate::automation::is_silent;
 use crate::drum_taxonomy::{InstrumentFamily, instrument_family};
 use crate::effect_types::FilterType;
 use crate::pattern_engine::pattern_ticks;
@@ -21,24 +25,37 @@ const SWEEP_FROM: f64 = 0.35;
 const SWEEP_TO: f64 = 1.0;
 /// The echo send of a throw, as a lane's level.
 const ECHO_SEND: f64 = 0.8;
+/// The hits of a fill's roll over its beat: 32nd notes.
+const FILL_HITS: u32 = 8;
+/// The velocity of a fill's first hit and of its last, as shares of the track's.
+const FILL_VELOCITY: (f64, f64) = (0.35, 1.0);
+/// The drums a fill rolls, the first heard with notes chosen.
+const FILL_FAMILIES: [InstrumentFamily; 6] = [
+    InstrumentFamily::Snare,
+    InstrumentFamily::Clap,
+    InstrumentFamily::Perc,
+    InstrumentFamily::Cowbell,
+    InstrumentFamily::Hat,
+    InstrumentFamily::Kick,
+];
 
 /// A move played by hand, on the next loop.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Trigger {
-    Break,
+    Fill,
     Drop,
     Sweep,
     Echo,
 }
 
 impl Trigger {
-    pub const ALL: [Self; 4] = [Self::Break, Self::Drop, Self::Sweep, Self::Echo];
+    pub const ALL: [Self; 4] = [Self::Fill, Self::Drop, Self::Sweep, Self::Echo];
 
     /// Its name on its button.
     #[must_use]
     pub const fn label(self) -> &'static str {
         match self {
-            Self::Break => "BREAK",
+            Self::Fill => "FILL",
             Self::Drop => "DROP",
             Self::Sweep => "SWEEP",
             Self::Echo => "ECHO",
@@ -49,28 +66,41 @@ impl Trigger {
     #[must_use]
     pub const fn description(self) -> &'static str {
         match self {
-            Self::Break => "every track silent on the last beat",
+            Self::Fill => "a snare roll on the last beat, the other drums out",
             Self::Drop => "the kick and the bass out for the loop",
             Self::Sweep => "a low-pass filter opening over the loop",
             Self::Echo => "the last beat thrown into the echo",
         }
     }
 
+    /// The ticks it acts on in a loop `ticks` long: the last beat for a
+    /// fill and an echo, the whole loop for a drop and a sweep.
+    #[must_use]
+    pub const fn span(self, ticks: u32) -> Range<u32> {
+        match self {
+            Self::Fill | Self::Echo => ticks.saturating_sub(TICK)..ticks,
+            Self::Drop | Self::Sweep => 0..ticks,
+        }
+    }
+
     /// Its moves over one loop of `pattern`, added to `variation`.
     pub fn add_to(self, pattern: &Pattern, variation: &mut LoopVariation) {
-        let ticks = u32::try_from(pattern_ticks(pattern)).unwrap_or(u32::MAX);
-        let whole = 0..ticks;
-        let last_beat = ticks.saturating_sub(TICK)..ticks;
+        let span = self.span(u32::try_from(pattern_ticks(pattern)).unwrap_or(u32::MAX));
+        let roller = fill_track(pattern);
         for (t, track) in pattern.tracks.iter().enumerate() {
             let family = instrument_family(&track.name);
             let added = match self {
-                Self::Break => Some(Move::mute(t, last_beat.clone())),
-                Self::Drop if is_low_end(family) => Some(Move::mute(t, whole.clone())),
+                Self::Fill if roller == Some(t) => {
+                    let (from, to) = FILL_VELOCITY;
+                    Some(Move::roll(t, span.clone(), FILL_HITS, from, to))
+                }
+                Self::Fill if family.is_drum() => Some(Move::mute(t, span.clone())),
+                Self::Drop if is_low_end(family) => Some(Move::mute(t, span.clone())),
                 Self::Sweep if is_sweepable(track) => {
-                    Move::level(t, whole.clone(), AutomationTarget::Cutoff, SWEEP_FROM, SWEEP_TO)
+                    Move::level(t, span.clone(), AutomationTarget::Cutoff, SWEEP_FROM, SWEEP_TO)
                 }
                 Self::Echo if !is_low_end(family) => {
-                    Move::level(t, last_beat.clone(), AutomationTarget::EchoSend, ECHO_SEND, ECHO_SEND)
+                    Move::level(t, span.clone(), AutomationTarget::EchoSend, ECHO_SEND, ECHO_SEND)
                 }
                 _ => None,
             };
@@ -91,6 +121,17 @@ impl Trigger {
     }
 }
 
+/// The track a fill rolls: the first of [`FILL_FAMILIES`] heard with notes.
+fn fill_track(pattern: &Pattern) -> Option<usize> {
+    let rank = |track: &Track| FILL_FAMILIES.iter().position(|&f| f == instrument_family(&track.name));
+    let heard = pattern
+        .tracks
+        .iter()
+        .enumerate()
+        .filter(|&(t, track)| !track.notes.is_empty() && !is_silent(&pattern.tracks, t, &[], 0));
+    heard.filter_map(|(t, track)| Some((rank(track)?, t))).min().map(|(_, t)| t)
+}
+
 /// Kick and bass: what a drop takes out, and an echo leaves dry.
 fn is_low_end(family: InstrumentFamily) -> bool {
     matches!(family, InstrumentFamily::Kick | InstrumentFamily::Bass)
@@ -106,11 +147,12 @@ mod tests {
     use super::*;
     use crate::{Library, MoveKind};
 
-    /// Four beats: a kick, a snare with a high-pass, a hat, a bass.
+    /// Four beats: a kick, a snare with a high-pass, a hat, a bass, each with a note.
     fn pattern() -> Pattern {
         let (library, _) = Library::parse(
-            r#"{"patterns":[{"name":"p","beatCount":4,"tracks":[
-                {"name":"KICK"},{"name":"SNARE","filterType":"highpass"},{"name":"CHH"},{"name":"BASS"}]}]}"#,
+            r#"{"patterns":[{"name":"p","beatCount":4,"tracks":[{"name":"KICK","notes":[{}]},
+                {"name":"SNARE","filterType":"highpass","notes":[{}]},{"name":"CHH","notes":[{}]},
+                {"name":"BASS","notes":[{}]}]}]}"#,
         )
         .unwrap();
         library.patterns[0].clone()
@@ -122,9 +164,23 @@ mod tests {
     }
 
     #[test]
-    fn a_break_silences_every_track_on_the_last_beat() {
+    fn a_fill_rolls_the_snare_on_the_last_beat_and_takes_the_other_drums_out() {
         let last = 3 * TICK..4 * TICK;
-        assert_eq!(moved(Trigger::Break), (0..4).map(|t| (t, last.clone())).collect::<Vec<_>>());
+        assert_eq!(moved(Trigger::Fill), [(0, last.clone()), (1, last.clone()), (2, last)], "the bass plays on");
+        let variation = Trigger::variation(&[Trigger::Fill], &pattern());
+        let kinds: Vec<MoveKind> = variation.moves().iter().map(Move::kind).collect();
+        let (from, to) = FILL_VELOCITY;
+        assert_eq!(kinds, [MoveKind::Mute, MoveKind::Roll { hits: FILL_HITS, from, to }, MoveKind::Mute]);
+    }
+
+    #[test]
+    fn a_fill_without_a_snare_rolls_another_drum_heard() {
+        let mut p = pattern();
+        p.tracks[1].mute = true;
+        let variation = Trigger::variation(&[Trigger::Fill], &p);
+        let rolled: Vec<usize> =
+            variation.moves().iter().filter(|m| !m.hits().is_empty()).map(Move::track_index).collect();
+        assert_eq!(rolled, [2], "the hat, before the kick");
     }
 
     #[test]
@@ -151,8 +207,17 @@ mod tests {
     }
 
     #[test]
+    fn each_trigger_acts_on_its_span_of_the_loop() {
+        let loop_ticks = 4 * TICK;
+        assert_eq!(Trigger::Fill.span(loop_ticks), 3 * TICK..loop_ticks);
+        assert_eq!(Trigger::Echo.span(loop_ticks), 3 * TICK..loop_ticks);
+        assert_eq!(Trigger::Drop.span(loop_ticks), 0..loop_ticks);
+        assert_eq!(Trigger::Sweep.span(loop_ticks), 0..loop_ticks);
+    }
+
+    #[test]
     fn triggers_add_up() {
-        let both = Trigger::variation(&[Trigger::Drop, Trigger::Break], &pattern());
-        assert_eq!(both.moves().len(), moved(Trigger::Drop).len() + moved(Trigger::Break).len());
+        let both = Trigger::variation(&[Trigger::Drop, Trigger::Fill], &pattern());
+        assert_eq!(both.moves().len(), moved(Trigger::Drop).len() + moved(Trigger::Fill).len());
     }
 }

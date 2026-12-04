@@ -1,7 +1,8 @@
 //! What Perform mode changes in one loop of a pattern: tracks muted for a
-//! span of ticks (a break is several at once), and controls of a track's
-//! strip set or swept over a span (a filter rising, an echo thrown). The
-//! notes of the pattern stay as written; only how the loop plays changes.
+//! span of ticks, a track's sound rolled over a span (a fill), and controls
+//! of a track's strip set or swept over a span (a filter rising, an echo
+//! thrown). The notes of the pattern stay as written; only how the loop
+//! plays changes.
 //!
 //! Ticks are the pattern's, from its start ([`crate::steps::TICK`] a beat).
 //! Levels are 0–1, as an automation lane's ([`AutomationTarget::to_control`]).
@@ -22,6 +23,10 @@ pub enum MoveKind {
     /// A strip control swept from level `from`, on the span's first tick, to
     /// level `to`, on its last.
     Level { target: AutomationTarget, from: f64, to: f64 },
+    /// Its notes over the span replaced by `hits` evenly spaced, its own
+    /// sound played louder and louder: from `from` of its velocity on the
+    /// first to `to` on the last.
+    Roll { hits: u32, from: f64, to: f64 },
 }
 
 /// One change of one track over a span of ticks.
@@ -51,6 +56,30 @@ impl Move {
             ticks,
             kind: MoveKind::Level { target, from: from.clamp(0.0, 1.0), to: to.clamp(0.0, 1.0) },
         })
+    }
+
+    /// Track `track_index` rolled over `ticks`: `hits` hits, their velocity
+    /// rising from `from` to `to` of the track's (clamped to 0–1).
+    #[must_use]
+    pub fn roll(track_index: usize, ticks: Range<u32>, hits: u32, from: f64, to: f64) -> Self {
+        let kind = MoveKind::Roll { hits, from: from.clamp(0.0, 1.0), to: to.clamp(0.0, 1.0) };
+        Self { track_index, ticks, kind }
+    }
+
+    /// The hits of a roll: the tick of each, and its share of the track's
+    /// velocity; none for another move.
+    #[must_use]
+    pub fn hits(&self) -> Vec<(u32, f64)> {
+        let MoveKind::Roll { hits, from, to } = self.kind else { return Vec::new() };
+        let span = u64::from(self.ticks.end.saturating_sub(self.ticks.start));
+        let last = hits.saturating_sub(1).max(1);
+        (0..hits)
+            .map(|i| {
+                // `i < hits`: the offset stays inside the span, below `u32::MAX`.
+                let offset = u32::try_from(span * u64::from(i) / u64::from(hits)).unwrap_or(u32::MAX);
+                (self.ticks.start + offset, from + (to - from) * f64::from(i) / f64::from(last))
+            })
+            .collect()
     }
 
     #[must_use]
@@ -144,6 +173,14 @@ impl LoopVariation {
         self.moves.iter().rev().find_map(|m| m.level_at(track_index, target, tick))
     }
 
+    /// Whether a roll replaces the notes of track `track_index` on `tick`.
+    #[must_use]
+    pub fn is_rolled_at(&self, track_index: usize, tick: u32) -> bool {
+        self.moves
+            .iter()
+            .any(|m| matches!(m.kind, MoveKind::Roll { .. }) && m.track_index == track_index && m.ticks.contains(&tick))
+    }
+
     /// Whether it sets `target` of track `track_index` anywhere.
     #[must_use]
     pub fn sets(&self, track_index: usize, target: AutomationTarget) -> bool {
@@ -206,6 +243,21 @@ mod tests {
             let refused = matches!(target, AutomationTarget::Mute | AutomationTarget::Solo) || target.is_per_note();
             assert_eq!(Move::level(0, 0..1, target, 0.5, 0.5).is_none(), refused, "{target:?}");
         }
+    }
+
+    #[test]
+    fn a_roll_spaces_its_hits_evenly_and_rises() {
+        let roll = Move::roll(2, 96..192, 4, 0.4, 1.0);
+        let hits = roll.hits();
+        let ticks: Vec<u32> = hits.iter().map(|&(tick, _)| tick).collect();
+        assert_eq!(ticks, [96, 120, 144, 168]);
+        assert_eq!((hits[0].1, hits[3].1), (0.4, 1.0));
+        assert!(hits.windows(2).all(|pair| pair[0].1 < pair[1].1), "louder and louder");
+        assert!(Move::mute(0, 0..1).hits().is_empty() && Move::roll(0, 0..9, 0, 0.5, 0.5).hits().is_empty());
+        let mut variation = LoopVariation::new();
+        variation.push(roll);
+        assert!(variation.is_rolled_at(2, 96) && !variation.is_rolled_at(2, 192) && !variation.is_rolled_at(1, 100));
+        assert!(!variation.is_muted_at(2, 100), "a roll is no mute");
     }
 
     #[test]

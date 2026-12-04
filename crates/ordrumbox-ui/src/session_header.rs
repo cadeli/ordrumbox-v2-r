@@ -216,10 +216,11 @@ impl Session {
         layout.items.push(Item::new(Some(Id::Bpm), c.bpm, kind));
     }
 
-    /// Perform's triggers, lit while armed and while their loop plays.
+    /// Perform's triggers, lit while armed and while their loop plays,
+    /// in the transport's green while their move is heard.
     fn trigger_items(&self, layout: &mut PanelLayout, c: &HeaderControls) {
         for (trigger, rect) in Trigger::ALL.into_iter().zip(c.triggers) {
-            let kind = Kind::Button { label: trigger.label().into(), on: self.is_trigger_lit(trigger) };
+            let kind = Kind::Trigger { label: trigger.label().into(), light: self.trigger_light(trigger) };
             layout.items.push(Item::new(Some(Id::Command(Command::Perform(trigger))), rect, kind));
         }
     }

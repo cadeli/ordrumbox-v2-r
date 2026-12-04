@@ -4,8 +4,9 @@
 
 ### New
 - **Perform**: four triggers to play a pattern live without touching its notes, each on the next loop:
-  **BREAK** (the last beat silent), **DROP** (kick and bass out), **SWEEP** (a low-pass filter opening) and **ECHO**
-  (the last beat thrown into the echo). In the header's PERFORM card, after GENERATE, the **Generate** menu, keys **Shift F5–F8**.
+  **FILL** (a snare roll on the last beat), **DROP** (kick and bass out), **SWEEP** (a low-pass filter opening) and **ECHO**
+  (the last beat thrown into the echo). In the header's PERFORM card, after GENERATE, the **Generate** menu, keys **Shift F5–F8**;
+  a button lights yellow while armed, green while its move is heard.
   **Generate > Perform by itself** draws them, and mutes and effects, loop after loop through the song form (the
   **VAR** macro sets how often); the WAV export plays it too. MCP tool **togglePatternPerform**.
 - **Synth**: the filter envelope can move the cutoff in octaves (Filter Env, **curve**), for plucks and basses

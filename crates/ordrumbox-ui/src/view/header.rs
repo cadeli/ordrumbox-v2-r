@@ -218,8 +218,8 @@ pub fn header_controls(scale: Scale) -> HeaderControls {
     c.close();
 
     c.open();
-    // BREAK and SWEEP have five letters, DROP and ECHO four.
-    let ([break_, drop], [sweep, echo]) = c.rows([44, 36], [44, 36]);
+    // SWEEP has five letters, FILL, DROP and ECHO four.
+    let ([fill, drop], [sweep, echo]) = c.rows([44, 36], [44, 36]);
     c.close();
 
     c.open();
@@ -255,7 +255,7 @@ pub fn header_controls(scale: Scale) -> HeaderControls {
         scale: scale_spin,
         key,
         macros,
-        triggers: [break_, drop, sweep, echo],
+        triggers: [fill, drop, sweep, echo],
         kit,
         kit_buttons,
         views: [grid, roll, song, synth, mixer, kit_view],

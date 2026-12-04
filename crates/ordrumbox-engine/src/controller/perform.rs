@@ -8,12 +8,19 @@ use super::Controller;
 
 impl Controller {
     /// Pattern pass `number` plays with `variation` (an empty one: as
-    /// written), in place of any set before for it. A pass already built
-    /// keeps what it was built with until a [`Self::refresh`] builds it again.
+    /// written), in place of any set before for it. The next pass, already
+    /// posted, is built again by the next [`Self::update`]; the pass playing
+    /// keeps what it was built with until a [`Self::refresh`].
     pub fn set_variation(&mut self, number: u64, variation: LoopVariation) {
-        self.variations.retain(|(n, _)| *n != number);
+        let old = self.variations.iter().position(|(n, _)| *n == number).map(|i| self.variations.remove(i));
+        let changed = old.flatten().map(|(_, v)| v).unwrap_or_default() != variation;
         if !variation.is_empty() {
             self.variations.push_back((number, variation));
+        }
+        let is_next_posted = self.position().is_some_and(|at| at.pass + 1 == number)
+            && self.sent.back().is_some_and(|pass| pass.number == number);
+        if changed && is_next_posted {
+            self.varied_next = Some(number);
         }
     }
 

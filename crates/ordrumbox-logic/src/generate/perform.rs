@@ -4,7 +4,7 @@
 //!
 //! - **break** section: the drop (kick and bass out);
 //! - **intro**, first half: the melodic tracks wait; **outro**, second half: the kick is gone;
-//! - the last loop before a new section: a filter sweep, then a break or an echo;
+//! - the last loop before a new section: a filter sweep, then a fill or an echo;
 //! - the other loops: now and then a secondary drum muted, or a track crushed
 //!   or saturated, for the loop.
 //!
@@ -62,7 +62,7 @@ pub fn plan_loop(pattern: &Pattern, index: u64, element: &SectionElement) -> Loo
             Trigger::Sweep.add_to(pattern, &mut variation);
         }
         if rng.chance(intensity) {
-            Trigger::Break.add_to(pattern, &mut variation);
+            Trigger::Fill.add_to(pattern, &mut variation);
         } else if rng.chance(intensity) {
             Trigger::Echo.add_to(pattern, &mut variation);
         }
@@ -191,12 +191,12 @@ mod tests {
     }
 
     #[test]
-    fn the_last_loop_of_a_section_sweeps_then_breaks_at_full_variation() {
+    fn the_last_loop_of_a_section_sweeps_then_fills_at_full_variation() {
         let p = pattern(r#","composeVariation":100"#);
         let variation = plan_loop(&p, 7, &element("chorus", 7, 8));
         let sweeps = variation.moves().iter().filter(|m| matches!(m.kind(), MoveKind::Level { .. })).count();
         assert!(sweeps > 0, "a sweep, sure at full variation");
-        assert!(variation.is_muted_at(0, 4 * TICK - 1), "and a break on the last beat");
+        assert!(variation.is_rolled_at(1, 4 * TICK - 1), "and the snare's fill on the last beat");
     }
 
     #[test]

@@ -10,6 +10,7 @@ use ordrumbox_logic::generate::{self, Structure};
 
 use super::session_perform::PerformQueue;
 use crate::audio_output::{AudioOutput, OutputDevices, StartOutput};
+use crate::panel::TriggerLight;
 
 /// The next loop of a pattern in auto mode, posted ahead to the engine. Its
 /// lines enter the library when that loop starts: what the grid shows and what
@@ -255,12 +256,23 @@ impl Playback {
 
     /// `trigger` armed for the next loop, or disarmed; whether it is armed now.
     pub(super) fn toggle_trigger(&mut self, trigger: Trigger) -> bool {
-        self.perform.toggle(trigger)
+        self.perform.toggle(trigger, self.position().map(|at| at.pass))
     }
 
-    /// Whether `trigger` is armed, or plays in the loop playing.
-    pub(super) fn is_trigger_lit(&self, trigger: Trigger) -> bool {
-        self.perform.is_lit(trigger, self.position().map(|at| at.pass))
+    /// How `trigger`'s button lights, the pattern playing `loop_ticks`
+    /// long: heard while its loop plays the span of its move, else armed
+    /// while it is armed or posted.
+    pub(super) fn trigger_light(&self, trigger: Trigger, loop_ticks: u32) -> TriggerLight {
+        let position = self.position();
+        if !self.perform.is_lit(trigger, position.map(|at| at.pass)) {
+            return TriggerLight::Off;
+        }
+        let is_heard = position.is_some_and(|at| {
+            let tick = at.frame * u64::from(loop_ticks) / at.frames.max(1);
+            let span = trigger.span(loop_ticks);
+            self.perform.plays_in(trigger, at.pass) && (u64::from(span.start)..u64::from(span.end)).contains(&tick)
+        });
+        if is_heard { TriggerLight::Heard } else { TriggerLight::Armed }
     }
 
     /// Stop; the loop posted ahead is dropped with what played.
@@ -317,7 +329,20 @@ impl Playback {
         {
             upcoming = Some(UpcomingLoop { pattern_index: p, pass, tracks: playing });
         }
-        if let (Some(pass), Mode::Pattern(p)) = (pending, controller.mode())
+        // A trigger armed once the next loop is posted: that loop is built
+        // again, with the lines in auto mode it was built with.
+        let next = position.map(|at| at.pass + 1).filter(|_| pending.is_none() && self.perform.is_waiting());
+        let mut posted = upcoming.as_ref().map(|u| u.pass).or(pending);
+        if let (Some(pass), None) = (next, posted) {
+            if let Some(ahead) = self.upcoming_loop.take_if(|u| u.pass == pass) {
+                upcoming = Some(ahead);
+                if let Some(u) = upcoming.as_mut() {
+                    editor.swap_tracks(u.pattern_index, &mut u.tracks);
+                }
+            }
+            posted = Some(pass);
+        }
+        if let (Some(pass), Mode::Pattern(p)) = (posted, controller.mode())
             && let Some(pattern) = editor.library().patterns.get(p)
         {
             let triggers = self.perform.post(pass, position.map(|at| at.pass));

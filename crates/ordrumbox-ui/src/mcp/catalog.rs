@@ -219,7 +219,7 @@ const TOOLS: &str = r#"[
      "required": ["patternName", "part"]}},
   {"name": "togglePatternAuto", "description": "Every unlocked track of a pattern in auto mode (a new line every loop), or all out of it; the answer tells which.",
    "inputSchema": {"type": "object", "properties": {"patternName": {"type": "string"}}, "required": ["patternName"]}},
-  {"name": "togglePatternPerform", "description": "A pattern in Perform mode (as it plays, breaks, drops, filter sweeps, echoes and mutes drawn loop after loop through the song form, its notes left as written; its variation macro sets how often), or out of it; the answer tells which.",
+  {"name": "togglePatternPerform", "description": "A pattern in Perform mode (as it plays, fills, drops, filter sweeps, echoes and mutes drawn loop after loop through the song form, its notes left as written; its variation macro sets how often), or out of it; the answer tells which.",
    "inputSchema": {"type": "object", "properties": {"patternName": {"type": "string"}}, "required": ["patternName"]}},
   {"name": "setPatternMacro", "description": "A generation macro of a pattern (0 to 100, 50 changes nothing); its lines are made again from its seed.",
    "inputSchema": {"type": "object", "properties": {

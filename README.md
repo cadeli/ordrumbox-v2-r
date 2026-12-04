@@ -137,16 +137,18 @@ that play: 1–9 (mute, Shift: solo) and Q–P (hear a track) are read by their 
   the place of EDIT and GENERATE: the sound playing in 32 bands, from 30 Hz to 16 kHz.
 - **Perform**: four triggers to play the pattern live, without touching its notes. One
   pressed while a pattern plays is armed for the next loop and plays on that loop only;
-  pressed again before, it is called off. **BREAK** (**Shift F5**): every track silent on the
-  loop's last beat. **DROP** (**Shift F6**): the kick and the bass out for the loop. **SWEEP**
+  pressed again before, it is called off. **FILL** (**Shift F5**): a roll on the loop's last
+  beat, louder and louder, the other drums out: the snare's, else a clap's, a percussion's,
+  a cowbell's, a hat's or the kick's. **DROP** (**Shift F6**): the kick and the bass out for the loop. **SWEEP**
   (**Shift F7**): a low-pass filter opening over the loop, on the tracks without a filter of
   their own or with a low-pass. **ECHO** (**Shift F8**): the loop's last beat thrown into the
-  echo, kick and bass aside. Several can be armed for the same loop. A button lights while
-  armed and while its loop plays. They are in the PERFORM card and the **Generate** menu;
+  echo, kick and bass aside. Several can be armed for the same loop. A button lights in yellow
+  while armed and while its loop plays, in green while its move is heard (the last beat for
+  FILL and ECHO, the whole loop for DROP and SWEEP). They are in the PERFORM card and the **Generate** menu;
   not in song mode. **Generate > Perform by itself** lets the pattern do it alone as it
   plays, following the song form of auto mode: the melodic tracks wait in the first half of
   the intro, a break section drops the kick and the bass, the last loop before a new section
-  sweeps then breaks or echoes, and the loops in between now and then lose a hat or a
+  sweeps then fills or echoes, and the loops in between now and then lose a hat or a
   percussion, or get a bitcrush or a saturation. The **VAR** macro sets how often (none at
   0); a locked track never moves. It is saved with the pattern, one undo step, and the WAV
   and stem exports play it as it was heard (not the MIDI export).

@@ -125,6 +125,15 @@ fn draw_item(canvas: &mut Canvas, item: &Item, scale: Scale) {
             let color = if *on { background_color() } else { theme::text() };
             centered_label(canvas, r, label, scale, color);
         }
+        Kind::Trigger { label, light } => {
+            let (fill, color) = match light {
+                TriggerLight::Off => (field_color(), theme::text()),
+                TriggerLight::Armed => (ACTIVE, background_color()),
+                TriggerLight::Heard => (theme::LIVE, background_color()),
+            };
+            canvas.fill_rect(r.x, r.y, r.w, r.h, fill);
+            centered_label(canvas, r, label, scale, color);
+        }
         Kind::Transport { playing } => {
             canvas.fill_rect(r.x, r.y, r.w, r.h, if *playing { theme::LIVE } else { field_color() });
             let color = if *playing { background_color() } else { theme::LIVE };

@@ -178,6 +178,15 @@ pub(super) fn draw_item(canvas: &mut Canvas, item: &Item, s: Scale) -> bool {
         Kind::Tab { label, active } | Kind::MainTab { label, active } => draw_button(canvas, r, label, *active, s),
         Kind::Toggle { on } => draw_button(canvas, r, if *on { "ON" } else { "OFF" }, *on, s),
         Kind::Button { label, on } => draw_button(canvas, r, label, *on, s),
+        Kind::Trigger { label, light } => {
+            let colors = match light {
+                TriggerLight::Off => (BUTTON, BUTTON_TEXT),
+                TriggerLight::Armed => (BUTTON_ON, BUTTON_ON_TEXT),
+                // The transport's green: the move is heard, as PLAY plays.
+                TriggerLight::Heard => (PLAY_ON, PLAY_ON_TEXT),
+            };
+            draw_key(canvas, r, label, colors, s);
+        }
         Kind::Transport { playing } => {
             let colors = if *playing { (PLAY_ON, PLAY_ON_TEXT) } else { (PLAY, PLAY_TEXT) };
             draw_key(canvas, r, transport_label(*playing), colors, s);
