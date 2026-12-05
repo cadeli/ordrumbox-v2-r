@@ -12,22 +12,6 @@ const PATTERNS: &str = r#"{"songs":[{"name":"s"},{"name":"t"},{"name":"u"}],
                 {"name":"c","tracks":[{"name":"KICK","notes":[{}]}]}]}"#;
 
 #[test]
-fn a_moved_pattern_keeps_playing_with_its_loop() {
-    let (mut s, mut audio) = session(PATTERNS);
-    s.show_pattern(2);
-    s.transport.pattern_loop = Some(("c".into(), 0, 192));
-    s.transport.is_loop_on = true;
-    s.toggle_play();
-    run(&mut s, &mut audio, 1000);
-    s.move_pattern(2, 0);
-    run(&mut s, &mut audio, 1000);
-    assert_eq!(s.pattern().and_then(|p| p.name.as_deref()), Some("c"));
-    assert_eq!(mode(&s), Mode::Pattern(0), "the engine plays the pattern moved");
-    assert_eq!(s.pattern_loop_region().map(|l| l.pattern()), Some(0), "the loop went with it");
-    assert!(s.pattern_loop_marks().is_some());
-}
-
-#[test]
 fn the_play_cursor_stays_on_its_pattern() {
     let (mut s, _audio) = session(PATTERNS);
     s.transport.pattern_cursor = Some(("a".into(), 192));
@@ -36,8 +20,6 @@ fn the_play_cursor_stays_on_its_pattern() {
     assert_eq!(s.pattern_cursor(), 0, "another pattern plays from its start");
     s.show_pattern(0);
     assert_eq!(s.pattern_cursor(), 192);
-    s.move_pattern(0, 2);
-    assert_eq!(s.pattern_cursor(), 192, "a move keeps it on its pattern");
     s.transport.pattern_cursor = Some(("a".into(), 384));
     assert_eq!(s.pattern_cursor(), 0, "past the end of its four beats: the start");
 }

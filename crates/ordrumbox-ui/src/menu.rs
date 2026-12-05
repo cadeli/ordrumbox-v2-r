@@ -226,6 +226,11 @@ pub struct MenuState {
     pub undo: Option<String>,
     pub redo: Option<String>,
     pub has_cursor: bool,
+    /// The clips of the song shown, those selected, and whether some are
+    /// copied: what the Edit menu acts on in the song panel.
+    pub clip_count: usize,
+    pub selected_clip_count: usize,
+    pub has_clip_clipboard: bool,
     /// The track the cursor or selection is on.
     pub focus_track: Option<FocusTrack>,
     pub can_remove_track: bool,

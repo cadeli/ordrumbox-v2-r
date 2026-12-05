@@ -179,8 +179,8 @@ that play: 1–9 (mute, Shift: solo) and Q–P (hear a track) are read by their 
   buttons as if pressed: yellow from the loop before, green while heard. It is saved with the pattern, one undo step, and the WAV
   and stem exports play it as it was heard (not the MIDI export).
 - **PATT** / **SONG** (the mode switch of the header): what **Space** plays, the
-  pattern in a loop or the song. Opening the song panel chooses **SONG**, unless a pattern
-  is playing: it then plays on. The other views (grid, piano roll, synth, mixer, and their
+  pattern in a loop or the song. Opening the song panel chooses **SONG**; a pattern
+  playing then plays on until **Space** stops it (a second **Space**, or **SONG**, plays the song). The other views (grid, piano roll, synth, mixer, and their
   keys) leave the switch as it is. In song mode the grid and
   the piano roll show the pattern the song is playing, with its playhead. Back from the
   song to the pattern, the pattern keeps the song's tempo.
@@ -222,7 +222,10 @@ that play: 1–9 (mute, Shift: solo) and Q–P (hear a track) are read by their 
   after themselves, **Ctrl + C**, **Ctrl + X** and **Ctrl + V** copy, cut and paste them (at the
   measure under the pointer, else the cursor's). Drag a clip's **right edge** to repeat its
   pattern for longer or shorter, in whole repeats. A click on a row's name shows its pattern;
-  a drag moves the row. Each edit is one undo step. The help line at the bottom of the window says
+  a drag moves the row, in that song only. The row of the pattern the editors show is marked.
+  **Up** / **Down** scroll the rows, **-** / **=** set the song's tempo, and the **Edit** menu acts on
+  the clips. In the song panel, the KIT card's **SYNTH**, **ASSIGN** and **SHUF** (**Shift H**, **J**, **K**)
+  change every pattern of the song. Each edit is one undo step. The help line at the bottom of the window says
   what the mouse does on what is under the pointer, in every view. A name that has a menu
   is drawn lighter under the pointer, with a **v** at its end, and a menu line that has a
   key shows it at its right end.

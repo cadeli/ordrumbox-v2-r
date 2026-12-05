@@ -315,13 +315,13 @@ impl Session {
         let p = self.mcp_pattern(text(args, "patternName")?)?;
         // What the window says in its message is refused here.
         match text(args, "sounds")? {
-            "kit" => self.auto_assign_all_tracks(p),
+            "kit" => self.auto_assign_all_tracks(&[p]),
             "synth" if self.synths.presets.is_empty() => return Err("No synth preset (createSynthPreset)".into()),
-            "synth" => self.convert_to_generated_sounds(p),
+            "synth" => self.convert_to_generated_sounds(&[p]),
             "random" if self.kits.kits().iter().all(|k| k.samples.is_empty()) => {
                 return Err("No sample in the kits".into());
             }
-            "random" => self.assign_random_samples(p),
+            "random" => self.assign_random_samples(&[p]),
             other => return Err(format!("sounds: \"{other}\" is not kit, synth or random")),
         }
         let message = self.message.clone();

@@ -50,6 +50,9 @@ impl Session {
             undo: history.next_undo().map(str::to_owned),
             redo: history.next_redo().map(str::to_owned),
             has_cursor: self.selection.cursor.is_some(),
+            clip_count: self.song().map_or(0, |song| song.clips.len()),
+            selected_clip_count: self.selected_clips().len(),
+            has_clip_clipboard: !self.song_panel.clipboard.is_empty(),
             focus_track: focus,
             can_remove_track: focus.is_some() && pattern.is_some_and(|p| p.tracks.len() > 1),
             clipboard_step: matches!(self.selection.clipboard, Some(Clipboard::Step(_))),
@@ -156,6 +159,9 @@ impl Session {
         self.chrome.menu = None;
         // In the song panel, the Edit menu's selection and clipboard are the clips'.
         if self.song_view_open() && self.run_clip_command(command) {
+            return;
+        }
+        if self.run_sound_command(command) {
             return;
         }
         match command {
@@ -268,9 +274,8 @@ impl Session {
             C::ZoomReset => self.zoom(0),
             C::ZoomToFit => self.zoom_to_fit(),
             C::ExportPatternJson => self.open_export(Export::PatternJson),
-            C::ConvertToSynth => self.convert_to_generated_sounds(self.pattern_index),
-            C::AutoAssignAll => self.auto_assign_all_tracks(self.pattern_index),
-            C::RandomSamples => self.assign_random_samples(self.pattern_index),
+            // Taken above.
+            C::ConvertToSynth | C::AutoAssignAll | C::RandomSamples => {}
             C::PreviewTrack => {
                 if let Some(t) = self.focus_track() {
                     self.audition_row(t);

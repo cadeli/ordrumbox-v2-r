@@ -34,12 +34,16 @@
   frequencies.
 
 ### Changed
-- **Song panel**: opening it chooses **SONG** in the mode switch, unless a pattern is playing. An empty
+- **Song panel**: opening it chooses **SONG** in the mode switch (a pattern playing plays on until stopped). An empty
   cell now takes a **double-click** to add a clip. The header's SONG card has **NEW**, **REN** and **DEL**,
   and the LIVE card becomes **ARRANGE** (**LOOP**, **FIT**). The project's name, date, description and file
   buttons are in a strip under the timeline, which is drawn even for an empty song; the pattern list,
   description and tags under it are gone (pick, rename and tag patterns in the header and the
   **Pattern** menu).
+- **Song panel**: rows are moved in their song only (kept as the song's `rowOrder`), and the row of the
+  pattern shown is marked. **Up** / **Down** scroll the rows, **-** / **=** set the tempo. The **Edit** menu
+  names and acts on the clips. **SYNTH**, **ASSIGN** and **SHUF** change every pattern of the song.
+  The automation lanes stop where the song ends. A pointer over a clip shows what a drag does.
 - **GENERATE and LIVE cards**: the style list, the scale and key spinners and the NRG, CPLX and VAR knobs
   change no note any more; they are kept with the pattern for the next click on ♫, DRUMS, BASS or CHORDS.
 - **VU meters**: always shown on the track stripes; **Shift V**, **View > VU meters** and the Preferences line are gone.

@@ -76,6 +76,10 @@ pub fn help(id: Id) -> Option<Help> {
         ],
         Id::KitText("info") => ["Kit title", "a click edits it; saved with the kits"],
         Id::KitText(_) => ["Kit notes", "what the kit is, where it comes from; a click edits them"],
+        Id::SongList => ["Song", "the song shown and played in song mode"],
+        Id::SongButton(button) => song_button_help(button)?,
+        Id::ProjectName => ["Project name", "a click edits it"],
+        Id::ProjectDescription => ["Project description", "what the project is; a click edits it"],
         Id::RecordAutomation => {
             ["Record automation", "while the song plays, the mixer's faders, M and S write its automation lanes"]
         }
@@ -109,6 +113,23 @@ pub fn help(id: Id) -> Option<Help> {
         | Id::NoteFader(key)
         | Id::NoteSpin(key)
         | Id::NoteSelect(key) => setting_help(key)?,
+        _ => return None,
+    })
+}
+
+/// A button of the song's cards and of the project's strip.
+fn song_button_help(button: &str) -> Option<Help> {
+    Some(match button {
+        "new" => ["New song", "an empty song, its name typed"],
+        "rename" => ["Rename song", "the song's name, typed"],
+        "delete" => ["Delete song", "the song removed (undo brings it back)"],
+        "loop" => ["Loop (Ctrl+L)", "the song's loop on or off; a drag on the ruler sets it"],
+        "fit" => ["Fit", "the whole song across the panel"],
+        "save" => ["Save project", "into the user data folder"],
+        "saveas" => ["Save project as", "into a file picked"],
+        "load" => ["Open project", "one of the projects saved"],
+        "export" => ["Export project", "to an .odbox file"],
+        "import" => ["Import project", "from an .odbox file"],
         _ => return None,
     })
 }
@@ -175,9 +196,15 @@ const fn command_help(command: Command) -> Option<Help> {
         Command::Perform(Trigger::Reverse) => ["Reverse", "next loop: the steps of a drum played back to front"],
         Command::GenerateChords => ["Chords", "new chords in the style, once"],
         Command::SelectRandomDrumkit => ["Random kit (Shift+G)", "a kit picked at random"],
-        Command::ConvertToSynth => ["Synth (Shift+H)", "every track on a synth sound"],
-        Command::AutoAssignAll => ["Assign (Shift+J)", "every track back on the kit sample its instrument names"],
-        Command::RandomSamples => ["Shuffle (Shift+K)", "a random sample of the kit on every track"],
+        Command::ConvertToSynth => {
+            ["Synth (Shift+H)", "every track on a synth sound (in the song panel: of every pattern of the song)"]
+        }
+        Command::AutoAssignAll => {
+            ["Assign (Shift+J)", "every track back on its instrument's kit sample (song panel: in all its patterns)"]
+        }
+        Command::RandomSamples => {
+            ["Shuffle (Shift+K)", "a random sample of the kit on every track (song panel: of all its patterns)"]
+        }
         _ => return None,
     })
 }

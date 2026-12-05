@@ -78,21 +78,33 @@ impl Session {
         self.show_mode(mode);
     }
 
-    /// The play mode is `mode`. From the song to the pattern, the pattern
-    /// plays on at the song's tempo. While playing, a change of mode plays
-    /// the new one from its start.
+    /// The play mode is `mode`. While playing, what the mode plays is heard
+    /// from its start, unless it is already: a pattern playing for the
+    /// pattern mode, the selected song for the song mode.
     pub(super) fn set_mode(&mut self, mode: PlayMode) {
+        self.choose_mode(mode);
+        let target = self.play_mode();
+        let is_heard = match mode {
+            PlayMode::Pattern => matches!(self.playback.mode(), Some(Mode::Pattern(_))),
+            PlayMode::Song => self.playback.plays(target),
+        };
+        if self.playing() && !is_heard {
+            self.playback.play(&self.editor, target);
+        }
+    }
+
+    /// The play mode is `mode`, what plays left as it is. From the song to
+    /// the pattern, the pattern takes the song's tempo, unless it is the one
+    /// playing: it keeps its own.
+    pub(super) fn choose_mode(&mut self, mode: PlayMode) {
         if self.mode == mode {
             return;
         }
-        let song_tempo = self.tempo_song().map(|_| self.tempo());
+        let is_pattern_playing = matches!(self.playback.mode(), Some(Mode::Pattern(_))) && self.playing();
+        let song_tempo = self.tempo_song().map(|_| self.tempo()).filter(|_| !is_pattern_playing);
         self.mode = mode;
         if let (PlayMode::Pattern, Some(bpm)) = (mode, song_tempo) {
             self.set_tempo(bpm);
-        }
-        if self.playing() {
-            let mode = self.play_mode();
-            self.playback.play(&self.editor, mode);
         }
     }
 

@@ -105,6 +105,11 @@ mod session_roll_move;
 mod session_roll_zone;
 #[path = "session_roll_zone_move.rs"]
 mod session_roll_zone_move;
+#[cfg(test)]
+#[path = "session_song_view_tests.rs"]
+mod session_song_view_tests;
+#[path = "session_sound_assign.rs"]
+mod session_sound_assign;
 #[path = "session_stems.rs"]
 mod session_stems;
 #[path = "session_tempo.rs"]

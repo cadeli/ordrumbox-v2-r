@@ -238,7 +238,7 @@ fn view_key(s: &mut Session, key: Key, shift: bool, alt: bool) -> bool {
     } else if s.piano_roll_open() {
         piano_roll_key(s, key, shift)
     } else if s.song_view_open() {
-        song_view_key(s, key)
+        song_view_key(s, key, shift)
     } else {
         grid_key(s, key, shift, alt)
     }
@@ -294,7 +294,12 @@ fn piano_roll_key(s: &mut Session, key: Key, shift: bool) -> bool {
     true
 }
 
-fn song_view_key(s: &mut Session, key: Key) -> bool {
+/// What `-` and `=` change the tempo by.
+const fn tempo_step(shift: bool) -> f64 {
+    if shift { 10.0 } else { 1.0 }
+}
+
+fn song_view_key(s: &mut Session, key: Key, shift: bool) -> bool {
     match key {
         // Escape lets the clips selected go before it leaves the song.
         Key::Escape => {
@@ -304,8 +309,10 @@ fn song_view_key(s: &mut Session, key: Key) -> bool {
         }
         Key::ArrowLeft => s.move_song_cursor(-1),
         Key::ArrowRight => s.move_song_cursor(1),
-        Key::ArrowUp => s.step_pattern(-1),
-        Key::ArrowDown => s.step_pattern(1),
+        Key::ArrowUp => s.scroll_song_rows(-1),
+        Key::ArrowDown => s.scroll_song_rows(1),
+        Key::Minus | Key::NumpadSubtract => s.step_tempo(-tempo_step(shift)),
+        Key::Equal | Key::NumpadAdd => s.step_tempo(tempo_step(shift)),
         Key::Delete | Key::Backspace => return s.remove_selected_clips(),
         _ => return false,
     }
@@ -313,7 +320,7 @@ fn song_view_key(s: &mut Session, key: Key) -> bool {
 }
 
 fn grid_key(s: &mut Session, key: Key, shift: bool, alt: bool) -> bool {
-    let tempo = if shift { 10.0 } else { 1.0 };
+    let tempo = tempo_step(shift);
     match key {
         Key::Minus | Key::NumpadSubtract => s.step_tempo(-tempo),
         Key::Equal | Key::NumpadAdd => s.step_tempo(tempo),

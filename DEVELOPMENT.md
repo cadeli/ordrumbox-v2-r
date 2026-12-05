@@ -231,6 +231,13 @@ Each change of behaviour, with the snapshots it rewrote, or "No snapshot changed
 says what was true when it was written; when a later change undoes part of it, that part is taken out of it, so that
 no two entries contradict each other.
 
+Song panel:
+
+- A song keeps the order of its rows (`rowOrder`, written only once a row is moved); moving a row no longer
+  reorders the library's patterns. Opening the panel while a pattern plays chooses the song mode, the pattern
+  playing on at its own tempo; the sound assignments (KIT card, Shift+H, J, K) change every pattern of the
+  song. No snapshot changed.
+
 Sound fixes of the review (lot 3, `REVIEW_LOTS.md`):
 
 - A song loops on its loop length as it is, fractional (`Song::length_measures` no longer floors it), for the sound,

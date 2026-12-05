@@ -139,18 +139,17 @@ impl Session {
 
     /// F3, View > Song: the song panel in the place of the grid, or back.
     /// Opening it chooses the song mode, so that Space, BPM and REC act on
-    /// the song shown; a pattern playing is not interrupted for it.
+    /// the song shown; a pattern playing is not interrupted for it (Space
+    /// stops it, then plays the song).
     pub fn toggle_song_view(&mut self) {
         if self.workspace == Workspace::Song {
             return self.set_workspace(Workspace::Grid);
         }
-        let is_pattern_playing = self.playing() && !self.is_song_mode();
-        if !is_pattern_playing {
-            self.set_mode(PlayMode::Song);
-        }
+        let is_pattern_playing = self.playing() && !self.song_playing();
+        self.choose_mode(PlayMode::Song);
         self.set_workspace(Workspace::Song);
         if is_pattern_playing {
-            self.message = "The pattern plays on: SONG (top left) plays the song".into();
+            self.message = "The pattern plays on: SONG (top left) or Space twice plays the song".into();
         }
     }
 
@@ -249,6 +248,7 @@ impl Session {
             taken_back: self.taken_back_lanes(),
             selected_clips: self.selected_clips(),
             hovered: self.song_panel.hovered,
+            current_pattern: self.pattern().map(|pattern| pattern.id.as_str()),
         }
     }
 

@@ -42,7 +42,7 @@ fn bank(rate: u32) -> Arc<SampleBank> {
 }
 
 /// A session on `json` with sound.
-fn session(json: &str) -> (Session, AudioSide) {
+pub(super) fn session(json: &str) -> (Session, AudioSide) {
     let (library, _) = Library::parse(json).unwrap();
     let mut session = Session::new(library, KitSet::empty(), Vec::new());
     let (controller, audio) =
@@ -246,14 +246,18 @@ fn a_pattern_chosen_while_playing_waits_for_the_loop_to_end_and_says_so() {
 }
 
 #[test]
-fn opening_the_song_view_chooses_the_song_unless_a_pattern_plays() {
+fn opening_the_song_view_chooses_the_song_and_lets_a_pattern_play_on() {
     let (mut s, mut audio) = session(LIBRARY);
     // A pattern playing goes on: the view opens, and says how to hear the song.
     s.toggle_play();
     s.toggle_song_view();
     run(&mut s, &mut audio, 1000);
     assert_eq!((mode(&s), s.workspace), (Mode::Pattern(0), Workspace::Song));
-    assert!(s.message.contains("SONG"), "{}", s.message);
+    assert!(s.is_song_mode() && s.message.contains("SONG"), "{}", s.message);
+    // The SONG button plays the song at once.
+    s.switch_mode(PlayMode::Song);
+    run(&mut s, &mut audio, 1000);
+    assert_eq!(mode(&s), Mode::Song(0));
     s.toggle_play();
     // Stopped, opening it chooses the song: Space plays it, from the grid too.
     s.show_view(ViewButton::Grid);

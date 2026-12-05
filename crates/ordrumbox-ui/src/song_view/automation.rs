@@ -250,7 +250,8 @@ fn draw_lane(canvas: &mut Rows, shown: &LaneShown, layout: &SongLayout, (y, rows
         if let Some(badge) = shown.badge() {
             let badge_x = layout.lane_badge_x();
             let badge_w = layout.lane_name_end() - badge_x;
-            canvas.canvas.fill_rect(badge_x, text_y - 2 * s, badge_w, 12 * s, theme::TAKEN_BACK);
+            let badge_color = if shown.is_taken_back { theme::TAKEN_BACK } else { theme::muted() };
+            canvas.canvas.fill_rect(badge_x, text_y - 2 * s, badge_w, 12 * s, badge_color);
             canvas.canvas.text(badge_x + 2 * s, text_y, badge, s, theme::bg());
         }
     }

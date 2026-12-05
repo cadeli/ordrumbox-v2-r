@@ -64,6 +64,9 @@ pub struct Song {
     /// fractional (0.75 for a clip of 3 beats).
     pub loop_measures: Option<f64>,
     pub clips: Vec<SongClip>,
+    /// The pattern ids of its rows, in the order chosen; the patterns it
+    /// does not name follow in the library's order.
+    pub row_order: Vec<String>,
     /// Lanes that switch controls of its instruments along it (`automation.rs`).
     pub automations: Vec<AutomationLane>,
 }
@@ -197,6 +200,7 @@ impl Song {
             // As a song edit leaves it, fractional; 0 or less is no loop.
             loop_measures: loop_count.filter(|count| *count > 0.0 && *count <= MAX_LOADED_MEASURES),
             clips,
+            row_order: row_order_from_json(field("rowOrder"), &format!("{at}.rowOrder"), issues),
             automations: automations_from_json(field("automations"), &format!("{at}.automations"), issues),
         };
         Ok((song, dropped))
@@ -219,12 +223,37 @@ impl Song {
             Value::Object(object)
         });
         object.insert("clips", Value::Array(clips.collect()));
+        // As the lanes below: only a song whose rows were moved has the key.
+        if !self.row_order.is_empty() {
+            let ids = self.row_order.iter().map(|id| Value::from(id.as_str()));
+            object.insert("rowOrder", Value::Array(ids.collect()));
+        }
         // Only a song with lanes has the key: songs without them are saved as before.
         if !self.automations.is_empty() {
             object.insert("automations", Value::Array(self.automations.iter().map(AutomationLane::to_json).collect()));
         }
         Value::Object(object)
     }
+}
+
+/// The pattern ids of a song's `rowOrder` (`at`), what is not one left out and reported.
+fn row_order_from_json(raw: Option<&Value>, at: &str, issues: &mut Vec<Issue>) -> Vec<String> {
+    let items = match raw {
+        None => return Vec::new(),
+        Some(Value::Array(items)) => items,
+        Some(other) => {
+            issues.push(Issue::new(at, format!("not an array ({other}), the rows follow the library")));
+            return Vec::new();
+        }
+    };
+    let mut ids = Vec::with_capacity(items.len());
+    for (i, item) in items.iter().enumerate() {
+        match item.as_str() {
+            Some(id) => ids.push(id.to_owned()),
+            None => issues.push(Issue::new(format!("{at}[{i}]"), format!("not a pattern id ({item}), left out"))),
+        }
+    }
+    ids
 }
 
 /// The lanes of a song's `automations` (`at`), those that cannot be read left out and reported.

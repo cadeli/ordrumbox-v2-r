@@ -63,7 +63,8 @@ pub struct Row {
     pub repeat_measures: f64,
 }
 
-/// The patterns `song` uses, in library order, then the missing ones.
+/// The patterns `song` uses, in the order of its rows (those it does not
+/// name after them, in library order), then the missing ones.
 pub fn rows(song: &Song, patterns: &[Pattern]) -> Vec<Row> {
     let used = |id: &str| song.clips.iter().any(|c| c.pattern_id == id);
     let mut rows: Vec<Row> = patterns
@@ -76,6 +77,8 @@ pub fn rows(song: &Song, patterns: &[Pattern]) -> Vec<Row> {
             repeat_measures: measures_for_pattern(p.beat_count),
         })
         .collect();
+    // A stable sort: the rows the song does not name keep the library's order.
+    rows.sort_by_key(|row| song.row_order.iter().position(|id| *id == row.id).unwrap_or(usize::MAX));
     for clip in &song.clips {
         if !rows.iter().any(|r| r.id == clip.pattern_id) {
             rows.push(Row {
@@ -120,6 +123,8 @@ pub struct SongView<'a> {
     pub selected_clips: Vec<usize>,
     /// What is under the pointer: drawn lighter, a name with the mark of its menu.
     pub hovered: Option<SongSpot>,
+    /// The id of the pattern the editors show: its row is marked.
+    pub current_pattern: Option<&'a str>,
 }
 
 impl SongView<'_> {
@@ -525,6 +530,7 @@ mod tests {
             taken_back: vec![],
             selected_clips: vec![],
             hovered: None,
+            current_pattern: None,
         };
         let layout = SongLayout::new(1100, 680, Scale::ONE, 0, MeasureZoom::default());
         let (mw, rh) = (layout.measure_width(), layout.row_height());
@@ -587,6 +593,7 @@ mod tests {
                     taken_back: vec![true; 4],
                     selected_clips: vec![0, 1],
                     hovered: None,
+                    current_pattern: Some("a"),
                 };
                 draw(&mut canvas, &view, &layout);
             }

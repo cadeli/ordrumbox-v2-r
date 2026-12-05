@@ -461,7 +461,7 @@ their place whatever they show: in song mode, or without a pattern, the cards th
 empty.</p>
 <table>
 <tr><th>Card</th><th>Control</th><th>What it does</th></tr>
-<tr><td rowspan="4"><strong>PLAY</strong></td><td><strong>PATT</strong> <strong>SONG</strong></td><td>The mode: what <strong>PLAY</strong> and <kbd>Space</kbd> play, one pattern in a loop or the song, its patterns one after another. The mode shown is lit. Opening the song panel chooses <strong>SONG</strong>, unless a pattern is playing; the other views and their keys leave it as it is. In song mode the grid and the piano roll show the pattern the song is playing, with its playhead; back from the song to the pattern, the pattern keeps the song's tempo.</td></tr>
+<tr><td rowspan="4"><strong>PLAY</strong></td><td><strong>PATT</strong> <strong>SONG</strong></td><td>The mode: what <strong>PLAY</strong> and <kbd>Space</kbd> play, one pattern in a loop or the song, its patterns one after another. The mode shown is lit. Opening the song panel chooses <strong>SONG</strong> (a pattern playing plays on until stopped); the other views and their keys leave it as it is. In song mode the grid and the piano roll show the pattern the song is playing, with its playhead; back from the song to the pattern, the pattern keeps the song's tempo.</td></tr>
 <tr><td><strong>PLAY / STOP</strong></td><td>Start / stop the pattern, or the song in song mode (lit while playing).</td></tr>
 <tr><td><strong>REC</strong> (song mode)</td><td>Record automation: while the song plays, the mixer's controls write their lanes (<a href="#automation">section 11</a>). Same as <strong>Play › Record automation</strong>.</td></tr>
 <tr><td><strong>BPM</strong> knob, 20–300</td><td>The session's tempo, which every pattern plays at; in the song panel, the selected song's.</td></tr>
@@ -837,8 +837,10 @@ on a timeline of measures.</p>
       (<a href="#song-loop">the song's loop</a> on or off) and <strong>FIT</strong> (the whole song across the panel).</li>
 </ul>
 <p>Opening the song panel chooses <strong>SONG</strong> in the header's mode switch (<a href="#header">section 5</a>),
-so that <kbd>Space</kbd>, the tempo and <strong>REC</strong> are the song's; if a pattern is playing, it plays on and the
-switch stays where it is.</p>
+so that <kbd>Space</kbd>, the tempo and <strong>REC</strong> are the song's; a pattern playing plays on until
+<kbd>Space</kbd> stops it (a second <kbd>Space</kbd>, or <strong>SONG</strong>, plays the song). In the song panel the
+<strong>Edit</strong> menu acts on the clips, and the KIT card's <strong>SYNTH</strong>, <strong>ASSIGN</strong> and
+<strong>SHUF</strong> change every pattern of the song (one undo step).</p>
 
 <h3>Buttons</h3>
 <table>
@@ -865,10 +867,10 @@ switch stays where it is.</p>
 <tr><td>Click a clip</td><td>Select it (a pink outline): <kbd>Delete</kbd> removes it, <kbd>Ctrl</kbd>+<kbd>D</kbd> repeats it right after itself, the copy then selected.</td></tr>
 <tr><td><kbd>Shift</kbd>+click a clip</td><td>Add it to the selection, or take it out.</td></tr>
 <tr><td>Drag a clip's right edge</td><td>Repeat its pattern for longer or shorter, in whole repeats.</td></tr>
-<tr><td>Click a row's name</td><td>Show its pattern.</td></tr>
+<tr><td>Click a row's name</td><td>Show its pattern (its row is then marked).</td></tr>
 <tr><td>Drag a clip sideways</td><td>Move it, and the others selected with it, whole measures at a time (the wheel scrolls during the drag).</td></tr>
 <tr><td>Double-click a clip</td><td>Open its pattern in the grid, in pattern mode.</td></tr>
-<tr><td>Drag a row by its name</td><td>Move the row up or down (its pattern moves in the list too).</td></tr>
+<tr><td>Drag a row by its name</td><td>Move the row up or down, in this song only.</td></tr>
 <tr><td>Wheel</td><td>Scroll the measures (<kbd>Shift</kbd>: the rows). The scroll bars can be clicked or dragged.</td></tr>
 <tr><td>Drag an end of the horizontal scroll bar's thumb (its light handles)</td><td>Zoom, as on a DAW timeline: show more or fewer measures, the other end staying where it is. Drag the thumb's middle to scroll.</td></tr>
 <tr><td><kbd>Ctrl</kbd> + wheel over the song</td><td>Zoom around the measure under the pointer.</td></tr>
@@ -897,7 +899,8 @@ A menu line that has a key shows it at its right end (<strong>Next</strong> <kbd
 <tr><td><kbd>Home</kbd>, keypad <kbd>Enter</kbd></td><td>Back to the first measure.</td></tr>
 <tr><td><kbd>Ctrl</kbd>+<kbd>L</kbd></td><td>Turn the song's loop off, or on again.</td></tr>
 <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>Cursor one measure back / on.</td></tr>
-<tr><td><kbd>↑</kbd> <kbd>↓</kbd></td><td>Previous / next pattern of the library.</td></tr>
+<tr><td><kbd>↑</kbd> <kbd>↓</kbd></td><td>Scroll the rows.</td></tr>
+<tr><td><kbd>-</kbd> <kbd>=</kbd></td><td>The song's tempo, 1 BPM down or up (<kbd>Shift</kbd>: 10).</td></tr>
 <tr><td><kbd>Delete</kbd>, <kbd>Backspace</kbd></td><td>Remove the clips selected.</td></tr>
 <tr><td><kbd>Ctrl</kbd>+<kbd>D</kbd></td><td>Repeat the clips selected right after themselves (with none selected: duplicate the pattern).</td></tr>
 <tr><td><kbd>Ctrl</kbd>+<kbd>A</kbd></td><td>Select every clip.</td></tr>

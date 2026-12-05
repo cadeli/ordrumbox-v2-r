@@ -9,6 +9,7 @@
 
 use super::Session;
 use super::session_chrome::GridHold;
+use super::session_song::DragSource;
 use super::session_song_zoom::BarDrag;
 use crate::piano_roll::RollSpot;
 use crate::scale::Scale;
@@ -36,6 +37,12 @@ impl Session {
         }
         if self.roll.length_drag.is_some() || self.is_wave_dragging() {
             return PointerShape::ResizeHorizontal;
+        }
+        if let Some(drag) = self.song_panel.drag.filter(|drag| drag.started) {
+            return match drag.source {
+                DragSource::ClipEnd(_) => PointerShape::ResizeHorizontal,
+                DragSource::Clip { .. } | DragSource::Row(_) => PointerShape::Move,
+            };
         }
         if self.roll.drag.is_some() {
             return PointerShape::Move;
@@ -111,13 +118,15 @@ impl Session {
         scroll_thumb::hover_shape(mixer.thumb(), x)
     }
 
-    /// Over the song panel: its bars and the zoom's handles.
+    /// Over the song panel: its bars, the zoom's handles, a lane's edge, a
+    /// clip's right edge (its length) and its body (a drag moves it).
     fn song_pointer_shape(&self, size: (i32, i32, Scale), x: i32, y: i32) -> PointerShape {
         let layout = self.song_layout(size);
         let rows = self.song_rows();
         let view = self.song_view_data(&rows, &layout);
         match layout.spot_at(&view, x, y) {
-            Some(SongSpot::ZoomHandle(_)) => PointerShape::ResizeHorizontal,
+            Some(SongSpot::ZoomHandle(_) | SongSpot::ClipEnd(_)) => PointerShape::ResizeHorizontal,
+            Some(SongSpot::Clip(_)) => PointerShape::Move,
             Some(SongSpot::LaneEdge(_)) => PointerShape::ResizeVertical,
             Some(SongSpot::ScrollBar(axis)) => {
                 scroll_thumb::hover_shape(layout.bar_thumb(&view, axis), Axis::along(axis, (x, y)))

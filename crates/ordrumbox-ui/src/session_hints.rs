@@ -44,6 +44,9 @@ const fn song_hint(spot: SongSpot) -> &'static str {
     }
 }
 
+/// What the badge of a lane bypassed (not taken back) does.
+const BYPASSED_HINT: &str = "BYP   click: play this lane again (it was bypassed)";
+
 /// What the mouse does on `spot`, in the grid.
 const fn grid_hint(spot: Spot) -> &'static str {
     match spot {
@@ -89,7 +92,13 @@ impl Session {
         if self.song_view_open() {
             let layout = self.song_layout(size);
             let rows = self.song_rows();
-            return layout.spot_at(&self.song_view_data(&rows, &layout), x, y).map(song_hint);
+            let spot = layout.spot_at(&self.song_view_data(&rows, &layout), x, y)?;
+            return Some(match spot {
+                SongSpot::LaneBadge(lane) if !self.taken_back_lanes().get(lane).is_some_and(|&taken| taken) => {
+                    BYPASSED_HINT
+                }
+                _ => song_hint(spot),
+            });
         }
         if self.piano_roll_open() {
             let layout = self.roll_layout(size);

@@ -85,6 +85,19 @@ impl Session {
                 }
             }
             Command::Paste => self.paste_clips(),
+            Command::ClearStep => {
+                if !self.remove_selected_clips() {
+                    self.message = "no clip selected".into();
+                }
+            }
+            // The notes of the pattern are not shown: nothing hidden is edited.
+            Command::CopyTrack
+            | Command::PasteTrack
+            | Command::ToggleAccent
+            | Command::Quantize
+            | Command::Humanize => {
+                self.message = "that edits a pattern's notes: F5 shows the grid".into();
+            }
             _ => return false,
         }
         true

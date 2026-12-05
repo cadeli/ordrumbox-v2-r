@@ -103,34 +103,63 @@ fn file_menu(s: &MenuState) -> Menu {
 
 fn edit_menu(s: &MenuState) -> Menu {
     use Command as C;
+    let undo = s.undo.as_ref().map_or_else(|| "Undo".to_owned(), |d| format!("Undo: {d}"));
+    let redo = s.redo.as_ref().map_or_else(|| "Redo".to_owned(), |d| format!("Redo: {d}"));
+    let mut items = vec![
+        command(undo, "Ctrl+Z", C::Undo, s.undo.is_some()),
+        command(redo, if MACOS { "Cmd+Shift+Z" } else { "Ctrl+Y" }, C::Redo, s.redo.is_some()),
+        Item::Separator,
+    ];
+    items.extend(if s.song_view { clip_edit_items(s) } else { note_edit_items(s) });
+    items.extend([
+        Item::Separator,
+        command("Preferences...", "Ctrl+,", C::Preferences, true),
+        command("MIDI controls...", "", C::MidiControls, s.has_pattern),
+    ]);
+    Menu { title: "Edit", items }
+}
+
+/// The Edit menu's lines over the pattern: the step or zone, the tracks, the notes.
+fn note_edit_items(s: &MenuState) -> Vec<Item> {
+    use Command as C;
     let p = s.has_pattern;
     let track = s.focus_track.is_some();
     let zone = s.has_zone;
-    let undo = s.undo.as_ref().map_or_else(|| "Undo".to_owned(), |d| format!("Undo: {d}"));
-    let redo = s.redo.as_ref().map_or_else(|| "Redo".to_owned(), |d| format!("Redo: {d}"));
-    Menu {
-        title: "Edit",
-        items: vec![
-            command(undo, "Ctrl+Z", C::Undo, s.undo.is_some()),
-            command(redo, if MACOS { "Cmd+Shift+Z" } else { "Ctrl+Y" }, C::Redo, s.redo.is_some()),
-            Item::Separator,
-            command(if zone { "Copy zone" } else { "Copy step" }, "Ctrl+C", C::CopyStep, s.has_cursor || zone),
-            command(if zone { "Cut zone" } else { "Cut step" }, "Ctrl+X", C::Cut, s.has_cursor || zone),
-            command("Copy track", "Ctrl+Shift+C", C::CopyTrack, track),
-            command("Paste", "Ctrl+V", C::Paste, p && (s.clipboard_step || s.clipboard_track || s.clipboard_block)),
-            command("Paste track", "Ctrl+Shift+V", C::PasteTrack, p && s.clipboard_track),
-            Item::Separator,
-            command(if zone { "Clear zone" } else { "Clear step" }, "Delete", C::ClearStep, s.has_cursor || zone),
-            command("Accent on / off", "L", C::ToggleAccent, s.has_cursor),
-            command("Quantize...", "", C::Quantize, p),
-            command("Humanize...", "", C::Humanize, p),
-            command("Select all", "Ctrl+A", C::SelectAll, p),
-            command("Deselect", "Esc", C::Deselect, s.has_cursor || s.has_selection || zone),
-            Item::Separator,
-            command("Preferences...", "Ctrl+,", C::Preferences, true),
-            command("MIDI controls...", "", C::MidiControls, p),
-        ],
-    }
+    vec![
+        command(if zone { "Copy zone" } else { "Copy step" }, "Ctrl+C", C::CopyStep, s.has_cursor || zone),
+        command(if zone { "Cut zone" } else { "Cut step" }, "Ctrl+X", C::Cut, s.has_cursor || zone),
+        command("Copy track", "Ctrl+Shift+C", C::CopyTrack, track),
+        command("Paste", "Ctrl+V", C::Paste, p && (s.clipboard_step || s.clipboard_track || s.clipboard_block)),
+        command("Paste track", "Ctrl+Shift+V", C::PasteTrack, p && s.clipboard_track),
+        Item::Separator,
+        command(if zone { "Clear zone" } else { "Clear step" }, "Delete", C::ClearStep, s.has_cursor || zone),
+        command("Accent on / off", "L", C::ToggleAccent, s.has_cursor),
+        command("Quantize...", "", C::Quantize, p),
+        command("Humanize...", "", C::Humanize, p),
+        command("Select all", "Ctrl+A", C::SelectAll, p),
+        command("Deselect", "Esc", C::Deselect, s.has_cursor || s.has_selection || zone),
+    ]
+}
+
+/// The same lines in the song panel, where they act on its clips; those of
+/// the pattern's notes, which the panel does not show, are greyed out.
+fn clip_edit_items(s: &MenuState) -> Vec<Item> {
+    use Command as C;
+    let selected = s.selected_clip_count > 0;
+    vec![
+        command("Copy clips", "Ctrl+C", C::CopyStep, selected),
+        command("Cut clips", "Ctrl+X", C::Cut, selected),
+        command("Copy track", "Ctrl+Shift+C", C::CopyTrack, false),
+        command("Paste clips", "Ctrl+V", C::Paste, s.has_clip_clipboard),
+        command("Paste track", "Ctrl+Shift+V", C::PasteTrack, false),
+        Item::Separator,
+        command("Delete clips", "Delete", C::ClearStep, selected),
+        command("Accent on / off", "L", C::ToggleAccent, false),
+        command("Quantize...", "", C::Quantize, false),
+        command("Humanize...", "", C::Humanize, false),
+        command("Select all clips", "Ctrl+A", C::SelectAll, s.clip_count > 0),
+        command("Deselect", "Esc", C::Deselect, selected),
+    ]
 }
 
 fn view_menu(s: &MenuState) -> Menu {

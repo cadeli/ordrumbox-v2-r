@@ -214,6 +214,15 @@ impl Session {
         true
     }
 
+    /// Up, Down: the song's rows scrolled one on, as far as they go.
+    pub(crate) fn scroll_song_rows(&mut self, delta: isize) {
+        let layout = self.song_layout(self.chrome.panel_size);
+        let rows = self.song_grid_rows();
+        let (sx, sy) = self.song_scroll(&layout, rows);
+        let last = rows.saturating_sub(layout.visible_rows());
+        self.song_panel.scroll = (sx, sy.saturating_add_signed(delta).min(last));
+    }
+
     /// The mouse over the song: the clip or the lane's step it is
     /// on, for its tooltip; whether it changed.
     pub fn song_hover(&mut self, size: (i32, i32, Scale), x: i32, y: i32) -> bool {
@@ -255,7 +264,7 @@ impl Session {
         let Some(c) = self.song_panel.hovered_clip else { return };
         let Some(clip) = self.song().and_then(|s| s.clips.get(c)) else { return };
         let Some(rect) = layout.clip_rect(&self.song_view_data(&rows, &layout), c) else { return };
-        view::draw_tooltip(canvas, &clip_label(&clip.pattern_id, clip), rect, scale);
+        view::draw_tooltip(canvas, &clip_label(&self.pattern_label(&clip.pattern_id), clip), rect, scale);
     }
 }
 

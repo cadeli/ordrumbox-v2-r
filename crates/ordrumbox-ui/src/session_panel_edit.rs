@@ -6,7 +6,6 @@
 use super::session_types::PlayMode;
 use ordrumbox_core::json::{Object, Value};
 use ordrumbox_core::{Groove, SetField, Track};
-use ordrumbox_engine::assign::synth_for;
 
 use super::session_cartridge::{fx_switch, fx_type_updates};
 use super::session_panel::{NoteTarget, history_label, number};
@@ -33,90 +32,6 @@ impl Session {
         self.chrome.panes.toggle_note_editor();
         self.chrome.widgets.focus = None;
         self.chrome.widgets.close_dropdown();
-    }
-
-    /// H: every track of pattern `p` on the synth patch that matches its name, written to the
-    /// track; a random patch for a name nothing matches.
-    pub fn convert_to_generated_sounds(&mut self, p: usize) {
-        if self.editor.library().patterns.get(p).is_none() {
-            self.message = "No pattern selected".into();
-            return;
-        }
-        let keys: Vec<String> = self.synths.presets.keys().into_iter().map(str::to_owned).collect();
-        if keys.is_empty() {
-            self.message = "No synth patches loaded".into();
-            return;
-        }
-        let (rng, synths) = (&mut self.generators.rng, &self.synths.presets);
-        let mut random = Vec::new();
-        let changed = self.editor.update_tracks(p, "Convert tracks to generated sounds", |_, track| {
-            let mut pick = |n: usize| rng.below(n as u64) as usize;
-            let matched = synth_for(&track.name, synths, &mut pick);
-            let key = matched.unwrap_or_else(|| {
-                let key = keys[pick(keys.len())].clone();
-                random.push(format!("{}→{key}", track.name));
-                key
-            });
-            vec![
-                ("useSynth", Value::Bool(true)),
-                ("autoAssign", Value::Bool(false)),
-                ("synthPreset", Value::String(key)),
-            ]
-        });
-        if changed {
-            self.edited();
-        }
-        random.dedup();
-        self.message = if random.is_empty() {
-            "All tracks converted to generated sounds".into()
-        } else {
-            format!("No synth patch for: {} (random)", random.join(", "))
-        };
-    }
-
-    /// J: every track of pattern `p` back on auto-assign (the kit's
-    /// sound for its name).
-    pub fn auto_assign_all_tracks(&mut self, p: usize) {
-        if self.editor.library().patterns.get(p).is_none() {
-            self.message = "No pattern selected".into();
-            return;
-        }
-        let changed = self.editor.update_tracks(p, "Auto-assign all tracks", |_, _| {
-            vec![("autoAssign", Value::Bool(true)), ("useSynth", Value::Bool(false))]
-        });
-        if changed {
-            self.edited();
-        }
-        self.message = "All tracks auto-assigned".into();
-    }
-
-    /// K: a random sample, of any kit, on every track of pattern `p`.
-    pub fn assign_random_samples(&mut self, p: usize) {
-        if self.editor.library().patterns.get(p).is_none() {
-            self.message = "No pattern selected".into();
-            return;
-        }
-        let mut urls: Vec<String> =
-            self.kits.kits().iter().flat_map(|k| k.samples.iter().map(|i| i.path.clone())).collect();
-        urls.sort_unstable();
-        urls.dedup();
-        if urls.is_empty() {
-            self.message = "No samples loaded".into();
-            return;
-        }
-        let rng = &mut self.generators.rng;
-        let changed = self.editor.update_tracks(p, "Random samples on all tracks", |_, _| {
-            let url = urls[rng.below(urls.len() as u64) as usize].clone();
-            vec![
-                ("autoAssign", Value::Bool(false)),
-                ("useSynth", Value::Bool(false)),
-                ("samplePath", Value::String(url)),
-            ]
-        });
-        if changed {
-            self.edited();
-        }
-        self.message = "Random samples assigned".into();
     }
 
     // ─── What the widgets do ─────────────────────────────────────────────────

@@ -1,0 +1,62 @@
+//! The song panel agrees with itself: the Edit menu with its keys, the
+//! pointer, the keys and the lanes with what is drawn.
+
+use super::Session;
+use super::session_scenarios;
+use super::session_song::tests::{SIZE, find_spot, session};
+use crate::menu::{Command, Item};
+use crate::song_view::SongSpot;
+use crate::ui_input::PointerShape;
+
+/// The Edit menu's line `label`: whether it can be chosen.
+fn edit_line(s: &Session, label: &str) -> Option<bool> {
+    let menus = s.menus();
+    let edit = menus.iter().find(|menu| menu.title == "Edit")?;
+    edit.items.iter().find_map(|item| match item {
+        Item::Command { label: found, enabled, .. } if found == label => Some(*enabled),
+        _ => None,
+    })
+}
+
+#[test]
+fn the_edit_menu_is_about_the_clips() {
+    let mut s = session();
+    assert_eq!(edit_line(&s, "Copy clips"), Some(false));
+    assert_eq!(edit_line(&s, "Paste clips"), Some(false));
+    assert_eq!(edit_line(&s, "Select all clips"), Some(true));
+    s.run(Command::SelectAll);
+    for label in ["Copy clips", "Cut clips", "Delete clips", "Deselect"] {
+        assert_eq!(edit_line(&s, label), Some(true), "{label}");
+    }
+    s.run(Command::CopyStep);
+    assert_eq!(edit_line(&s, "Paste clips"), Some(true));
+    let patterns = s.editor.library().patterns.clone();
+    s.run(Command::ClearStep);
+    assert!(s.song().unwrap().clips.is_empty());
+    assert_eq!(s.editor.library().patterns, patterns, "no hidden note removed");
+}
+
+#[test]
+fn the_pointer_shows_what_a_drag_on_a_clip_does() {
+    let mut s = session();
+    s.set_size(SIZE);
+    let body = find_spot(&s, |spot| spot == SongSpot::Clip(0));
+    let end = find_spot(&s, |spot| spot == SongSpot::ClipEnd(0));
+    assert_eq!(s.pointer_shape(SIZE, body.0, body.1), PointerShape::Move);
+    assert_eq!(s.pointer_shape(SIZE, end.0, end.1), PointerShape::ResizeHorizontal);
+}
+
+#[test]
+fn opening_the_song_while_a_pattern_plays_chooses_the_song_mode() {
+    let (mut s, _audio) = session_scenarios::session(
+        r#"{"bpm":100,"songs":[{"name":"s","bpm":150,"clips":[{"pattern":"a"}]}],"patterns":[{"name":"a"}]}"#,
+    );
+    s.toggle_play();
+    s.toggle_song_view();
+    assert!(s.is_song_mode() && s.playing() && !s.song_playing());
+    assert!((s.tempo() - 150.0).abs() < 1e-9, "BPM is the song's");
+    s.toggle_play();
+    assert!(!s.playing());
+    s.toggle_play();
+    assert!(s.song_playing());
+}

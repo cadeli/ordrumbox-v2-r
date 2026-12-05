@@ -20,6 +20,7 @@ use ordrumbox_core::{Song, SongClip};
 
 mod automation;
 mod clips;
+mod rows;
 
 /// The loop length after a clip edit: the end of the last clip, none
 /// without clips.
@@ -260,6 +261,7 @@ impl Editor {
             bpm: DEFAULT_BPM,
             loop_measures: None,
             clips: Vec::new(),
+            row_order: Vec::new(),
             automations: Vec::new(),
         };
         let index = self.library.songs.len();

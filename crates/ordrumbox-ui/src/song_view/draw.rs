@@ -11,6 +11,7 @@ pub fn draw(canvas: &mut Canvas, view: &SongView, layout: &SongLayout) {
 
 /// What of the song is on the page: the first measure and row shown,
 /// how many of each, the size of the body and where the cursor is.
+#[derive(Clone, Copy)]
 pub(super) struct Page {
     pub(super) first_measure: u32,
     pub(super) first_row: usize,
@@ -29,6 +30,13 @@ impl Page {
     /// The steps of the measures shown, the first included, the end not.
     pub(super) fn shown_steps(&self) -> std::ops::Range<u32> {
         self.first_measure * STEPS_PER_MEASURE..(self.first_measure + self.shown_measures) * STEPS_PER_MEASURE
+    }
+
+    /// This page without the room past the song's end: what the lanes, as
+    /// long as the song, are drawn over.
+    pub(super) fn within_song(&self, layout: &SongLayout) -> Self {
+        let shown_measures = self.shown_measures.min(self.song_total.saturating_sub(self.first_measure));
+        Self { shown_measures, body_w: shown_measures as i32 * layout.measure_width(), ..*self }
     }
 
     fn new(view: &SongView, layout: &SongLayout, total: u32) -> Self {
@@ -68,7 +76,7 @@ fn draw_song(canvas: &mut Canvas, view: &SongView, layout: &SongLayout) {
     let page = Page::new(view, layout, total);
     super::ruler::draw(canvas, view, layout, &page);
     draw_row_names(canvas, view, layout, &page);
-    super::automation::draw_lanes(canvas, song, layout, view, &page);
+    super::automation::draw_lanes(canvas, song, layout, view, &page.within_song(layout));
     draw_measure_lines(canvas, layout, &page);
     draw_song_end(canvas, layout, &page);
     draw_clips(canvas, view, song, layout);
@@ -102,7 +110,16 @@ fn draw_row_names(canvas: &mut Canvas, view: &SongView, layout: &SongLayout, pag
             draw_hovered_name(canvas, layout, (y, layout.row_height() - s.px()), text_y);
         }
         let name = fit(&row.name, layout.label_width() - 6 * s - text_width(MENU_MARK, s), s);
-        let color = if row.orphan { ORPHAN } else { theme::text() };
+        let is_current = view.current_pattern == Some(row.id.as_str());
+        if is_current {
+            // In the margin left of the names: nothing moves.
+            canvas.fill_rect(layout.grid.x - 6 * s, y + 2 * s, 2 * s, layout.row_height() - 5 * s, ACCENT);
+        }
+        let color = match (row.orphan, is_current) {
+            (true, _) => ORPHAN,
+            (false, true) => ACCENT,
+            (false, false) => theme::text(),
+        };
         canvas.text(layout.grid.x, text_y, &name, s, color);
     }
 }

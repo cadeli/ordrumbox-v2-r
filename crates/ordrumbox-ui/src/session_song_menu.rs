@@ -80,26 +80,19 @@ impl Session {
         }
     }
 
-    /// Move row `from` of the song to the place of row `to`. Rows
-    /// follow the library's order, so the row's pattern takes the place of
-    /// that row's pattern in the library, in one undo step.
+    /// Move row `from` of the song to the place of row `to`, in one undo
+    /// step: the order is the song's own.
     pub(super) fn move_row(&mut self, from: usize, to: usize) {
         let rows = self.song_rows();
-        let library = self.editor.library();
-        let index = |r: usize| rows.get(r).filter(|row| !row.orphan).and_then(|row| library.pattern_index(&row.id));
-        let (Some(from), Some(to)) = (index(from), index(to)) else { return };
-        self.move_pattern(from, to);
-    }
-
-    /// Move pattern `from` of the library to index `to`, in one undo step;
-    /// the pattern shown stays the same one.
-    pub(super) fn move_pattern(&mut self, from: usize, to: usize) {
-        if self.editor.move_pattern(from, to) {
-            self.pattern_index = num::moved_index(self.pattern_index, from, to);
-            if let Some(controller) = self.playback.controller_mut() {
-                controller.move_pattern(from, to);
-            }
-            self.edited();
+        let mut ids: Vec<String> = rows.into_iter().filter(|row| !row.orphan).map(|row| row.id).collect();
+        if from >= ids.len() || to >= ids.len() || from == to {
+            return;
+        }
+        let id = ids.remove(from);
+        let label = self.pattern_label(&id);
+        ids.insert(to, id);
+        if self.editor.set_song_row_order(None, ids) {
+            self.song_edit_result(Ok(format!("Moved the row \"{label}\"")));
         }
     }
 
@@ -274,7 +267,9 @@ mod tests {
         // The pattern shown follows its row, through the undo too.
         s.song_menu_pick(SongAction::MoveRowDown(0));
         assert_eq!(names(&s), ["b", "a"]);
-        assert_eq!(s.message, "Move pattern \"a\"");
+        assert_eq!(s.message, "Moved the row \"a\"");
+        let library: Vec<_> = s.editor.library().patterns.iter().map(|p| p.id.as_str()).collect();
+        assert_eq!(library, ["a", "b"], "the library keeps its order");
         assert_eq!(s.pattern().unwrap().id, "a");
         s.undo();
         assert_eq!(names(&s), ["a", "b"]);
