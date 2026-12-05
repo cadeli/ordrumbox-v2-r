@@ -24,7 +24,7 @@ impl Session {
         let layout = self.song_layout(size);
         let rows = self.song_rows();
         let Some(spot) = layout.spot_at(&self.song_view_data(&rows, &layout), x, y) else { return false };
-        if button == Button::Right && self.song_menu_click(spot, &rows, x, y) {
+        if button == Button::Right && self.song_menu_click(size, spot, &rows, x, y) {
             return true;
         }
         match (spot, button) {
@@ -38,6 +38,7 @@ impl Session {
                 self.press_song_drag(DragSource::Clip { clip, grab }, x, y);
             }
             (SongSpot::ClipEnd(clip), Button::Left) => self.press_song_drag(DragSource::ClipEnd(clip), x, y),
+            (SongSpot::RowSwitch(r, switch), Button::Left) => self.toggle_song_row(&rows[r].id, switch),
             (SongSpot::RowName(r), Button::Left) if !rows[r].orphan => {
                 self.press_song_drag(DragSource::Row(r), x, y);
             }
@@ -64,7 +65,11 @@ impl Session {
             ) => {
                 self.automation_click(size, spot, (x, y), button);
             }
-            (SongSpot::Cell { row, measure }, Button::Left) => self.cell_click(&rows[row], (row, measure)),
+            (SongSpot::Cell { row, measure }, Button::Left) => {
+                if !self.cell_click(&rows[row], (row, measure)) {
+                    self.press_lasso(&[], (row, measure), (x, y));
+                }
+            }
             _ => return false,
         }
         true
@@ -72,16 +77,19 @@ impl Session {
 
     /// A right-click on `spot`: the menu of what is under it (the left button
     /// acts instead); whether `spot` has one here. The lanes' are in `automation_click`.
-    fn song_menu_click(&mut self, spot: SongSpot, rows: &[Row], x: i32, y: i32) -> bool {
+    fn song_menu_click(&mut self, size: (i32, i32, Scale), spot: SongSpot, rows: &[Row], x: i32, y: i32) -> bool {
         match spot {
             SongSpot::Clip(clip) | SongSpot::ClipEnd(clip) => {
                 if !self.selected_clips().contains(&clip) {
                     self.select_clip(clip);
                 }
-                self.clip_menu(clip, x, y);
+                let layout = self.song_layout(size);
+                let measure = layout.measure_at(x, self.song_scroll(&layout, rows.len()).0);
+                self.clip_menu(clip, measure, x, y);
             }
-            SongSpot::RowName(r) => self.row_menu(rows, r, x, y),
-            SongSpot::Ruler(_) | SongSpot::LoopEnd(_) => self.loop_menu(x, y),
+            SongSpot::RowName(r) | SongSpot::RowSwitch(r, _) => self.row_menu(rows, r, x, y),
+            SongSpot::Ruler(measure) => self.loop_menu(Some(measure), x, y),
+            SongSpot::LoopEnd(_) => self.loop_menu(None, x, y),
             SongSpot::Cell { row, measure } => self.cell_menu(&rows[row], measure, x, y),
             _ => return false,
         }
@@ -89,7 +97,8 @@ impl Session {
     }
 
     /// Shift+click on the song panel: on the ruler, a loop from the cursor to
-    /// that measure; elsewhere a plain click.
+    /// that measure; on a clip, added to the selection or taken out; on the
+    /// bare grid, a lasso that adds to it; elsewhere a plain click.
     pub fn song_shift_click(&mut self, size: (i32, i32, Scale), x: i32, y: i32) -> bool {
         let layout = self.song_layout(size);
         let rows = self.song_rows();
@@ -104,6 +113,11 @@ impl Session {
             }
             Some(SongSpot::Clip(clip) | SongSpot::ClipEnd(clip)) => {
                 self.toggle_clip(clip);
+                return true;
+            }
+            Some(SongSpot::Cell { row, measure }) => {
+                let selected = self.selected_clips();
+                self.press_lasso(&selected, (row, measure), (x, y));
                 return true;
             }
             _ => {}
@@ -127,7 +141,8 @@ impl Session {
     }
 
     /// Clip `clip` pressed: on its second press soon enough, its pattern
-    /// shown in pattern mode; whether it was a double-click.
+    /// shown in the grid, in pattern mode; while the song plays, in song mode
+    /// still, the grid kept on it. Whether it was a double-click.
     fn clip_double_click(&mut self, clip: usize) -> bool {
         let now = Instant::now();
         let last = self.song_panel.last_clip_click.replace((clip, now));
@@ -140,7 +155,13 @@ impl Session {
         match self.editor.library().pattern_index(&id) {
             Some(index) => {
                 self.show_pattern(index);
-                self.show_mode(PlayMode::Pattern);
+                if self.song_playing() {
+                    self.show_grid();
+                    self.song_panel.is_pattern_pinned = true;
+                    self.message = format!("{}: the song plays on, F3 shows it", self.message);
+                } else {
+                    self.show_mode(PlayMode::Pattern);
+                }
             }
             None => self.message = format!("\"{}\" is not in the library", self.pattern_label(&id)),
         }
@@ -148,13 +169,13 @@ impl Session {
     }
 
     /// The bare grid of row `row` clicked at `measure`: nothing selected;
-    /// a second click soon enough adds the row's pattern there.
-    fn cell_click(&mut self, row: &Row, cell: (usize, u32)) {
+    /// a second click soon enough adds the row's pattern there. Whether it did.
+    fn cell_click(&mut self, row: &Row, cell: (usize, u32)) -> bool {
         let now = Instant::now();
         let last = self.song_panel.last_cell_click.replace((cell, now));
         self.clear_clip_selection();
         if !last.is_some_and(|(last, at)| last == cell && now - at < DOUBLE_CLICK) {
-            return;
+            return false;
         }
         self.song_panel.last_cell_click = None;
         let measure = cell.1;
@@ -165,6 +186,7 @@ impl Session {
         if let Some(added) = added {
             self.select_clip(added);
         }
+        true
     }
 
     /// Row `r` of the song clicked: its pattern shown.
@@ -189,6 +211,7 @@ impl Session {
         }
         let changed = (sx, sy) != self.song_panel.scroll;
         self.song_panel.scroll = (sx, sy);
+        self.song_panel.is_scroll_free |= axis == Axis::Measures && self.song_playing();
         changed
     }
 
@@ -209,6 +232,7 @@ impl Session {
         } else {
             let last = self.song_measure_total(&layout).saturating_sub(layout.visible_measures());
             sx = (i64::from(sx) - 4 * lines as i64).clamp(0, i64::from(last)) as u32;
+            self.song_panel.is_scroll_free |= self.song_playing();
         }
         self.song_panel.scroll = (sx, sy);
         true

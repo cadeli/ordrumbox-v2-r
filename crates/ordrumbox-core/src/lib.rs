@@ -48,6 +48,6 @@ pub use record::{Issue, JsonField, SetField, issues_line, refusal};
 pub use retrigger_spacing::RetriggerSpacing;
 pub use rng::Rng;
 pub use scales::{ScaleList, Scales};
-pub use song::{ActiveClip, DroppedClip, Song, SongClip};
+pub use song::{ActiveClip, DroppedClip, RowSwitch, Song, SongClip};
 pub use style::{Macros, Style, StylePart, Styles};
 pub use track::Track;

@@ -39,7 +39,7 @@ const SONG_MODE: &str = "song";
 const SIMPLE_START: &str = "Simple view: F2 shows the track editor, F7 the note editor, View > Simple view both";
 
 /// The panels that are shown or folded, by their key in `resume`.
-const PANELS: [&str; 3] = ["trackEditor", "noteEditor", "kitEditor"];
+const PANELS: [&str; 4] = ["trackEditor", "songTrackEditor", "noteEditor", "kitEditor"];
 
 /// Whether the program starts for the first time: it has a settings file
 /// `settings` to keep its place in, and the file is not there yet (a
@@ -108,7 +108,8 @@ impl Session {
             };
             if shown != self.panel_shown(key) {
                 match key {
-                    "trackEditor" => self.toggle_track_editor(),
+                    "trackEditor" => self.chrome.panes.toggle_track_editor(false),
+                    "songTrackEditor" => self.chrome.panes.toggle_track_editor(true),
                     "noteEditor" => self.toggle_note_editor(),
                     _ => self.toggle_kit_editor(),
                 }
@@ -155,7 +156,8 @@ impl Session {
     /// Panel `key` of [`PANELS`] is shown.
     fn panel_shown(&self, key: &str) -> bool {
         match key {
-            "trackEditor" => self.chrome.panes.track_editor(),
+            "trackEditor" => self.chrome.panes.track_editor(false),
+            "songTrackEditor" => self.chrome.panes.track_editor(true),
             "noteEditor" => self.chrome.panes.note_editor(),
             _ => self.kit_editor.is_open(),
         }
@@ -229,7 +231,7 @@ mod tests {
         assert_eq!((again.pattern_index, again.editor.selected_song()), (2, 1));
         assert_eq!((again.workspace, again.mode), (Workspace::Grid, PlayMode::Song));
         let panels = PANELS.map(|key| again.panel_shown(key));
-        assert_eq!(panels, [true, false, false]);
+        assert_eq!(panels, [true, false, false, false]);
         std::fs::remove_dir_all(dir).unwrap();
     }
 
@@ -267,7 +269,7 @@ mod tests {
             ]
         );
         assert_eq!((s.pattern_index, s.editor.selected_song(), s.workspace), (0, 0, Workspace::Grid));
-        assert!(!s.chrome.panes.track_editor(), "what is right is used");
+        assert!(!s.chrome.panes.track_editor(false), "what is right is used");
         std::fs::write(&path, r#"{"resume":1}"#).unwrap();
         let mut s = session(&path);
         s.load_resume();

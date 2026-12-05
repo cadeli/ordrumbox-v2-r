@@ -77,6 +77,7 @@ impl Session {
             }
             self.playback.stop();
         } else {
+            self.song_panel.follow_playhead();
             if let Mode::Pattern(p) = mode {
                 self.generators.auto_loop(&mut self.editor, p, 0);
             }
@@ -96,6 +97,7 @@ impl Session {
     /// first beat again if it plays.
     pub fn rewind(&mut self) {
         if self.is_song_mode() {
+            self.song_panel.follow_playhead();
             let first = self.song_loop_region().map_or(0, |(first, _)| first / STEPS_PER_MEASURE);
             self.set_song_cursor(first);
             self.message = format!("back to measure {}", first + 1);
@@ -149,7 +151,7 @@ impl Session {
     }
 
     /// The loop commands are about the song's loop, not the pattern shown's.
-    fn loop_of_song(&self) -> bool {
+    pub(super) fn loop_of_song(&self) -> bool {
         self.is_song_mode() || self.song_view_open()
     }
 
@@ -161,6 +163,9 @@ impl Session {
     /// Ctrl+L: the song's loop on or off, its ends kept.
     pub fn toggle_loop(&mut self) {
         if !self.has_loop() {
+            if self.loop_of_song() {
+                return self.start_song_loop();
+            }
             self.message = NO_LOOP.into();
             return;
         }

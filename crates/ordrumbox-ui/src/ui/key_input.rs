@@ -238,7 +238,7 @@ fn view_key(s: &mut Session, key: Key, shift: bool, alt: bool) -> bool {
     } else if s.piano_roll_open() {
         piano_roll_key(s, key, shift)
     } else if s.song_view_open() {
-        song_view_key(s, key, shift)
+        song_view_key(s, key, shift, alt)
     } else {
         grid_key(s, key, shift, alt)
     }
@@ -299,7 +299,7 @@ const fn tempo_step(shift: bool) -> f64 {
     if shift { 10.0 } else { 1.0 }
 }
 
-fn song_view_key(s: &mut Session, key: Key, shift: bool) -> bool {
+fn song_view_key(s: &mut Session, key: Key, shift: bool, alt: bool) -> bool {
     match key {
         // Escape lets the clips selected go before it leaves the song.
         Key::Escape => {
@@ -307,6 +307,8 @@ fn song_view_key(s: &mut Session, key: Key, shift: bool) -> bool {
                 s.toggle_song_view();
             }
         }
+        Key::ArrowLeft if alt => s.nudge_selected_clips(-1),
+        Key::ArrowRight if alt => s.nudge_selected_clips(1),
         Key::ArrowLeft => s.move_song_cursor(-1),
         Key::ArrowRight => s.move_song_cursor(1),
         Key::ArrowUp => s.scroll_song_rows(-1),

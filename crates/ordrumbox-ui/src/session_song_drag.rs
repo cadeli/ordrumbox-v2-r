@@ -22,13 +22,14 @@ impl Session {
             x,
             y,
             started: false,
+            is_fine: false,
             revision: self.editor.revision(),
             song: self.editor.selected_song(),
         });
     }
 
     /// The drag under way, unless what it holds may have changed under it.
-    fn live_song_drag(&self) -> Option<SongDrag> {
+    pub(super) fn live_song_drag(&self) -> Option<SongDrag> {
         self.song_panel.drag.filter(|d| {
             d.started
                 && self.song_view_open()
@@ -45,7 +46,8 @@ impl Session {
         let visible = layout.visible_measures();
         // A fraction of a measure counts as the whole one.
         let length = song.length_measures().ceil() as u32;
-        let is_dragged = self.live_song_drag().is_some_and(|d| !matches!(d.source, DragSource::Row(_)));
+        let is_dragged =
+            self.live_song_drag().is_some_and(|d| !matches!(d.source, DragSource::Row(_) | DragSource::Lasso { .. }));
         if is_dragged { visible.max(TAIL_MEASURES) } else { TAIL_MEASURES.max(visible.saturating_sub(length)) }
     }
 
@@ -66,13 +68,18 @@ impl Session {
     }
 
     /// The clip whose right edge is dragged and the length it would take:
-    /// whole repeats of its pattern, one at least, the nearest to the pointer.
+    /// whole repeats of its pattern, with Shift whole beats, one at least,
+    /// the nearest to the pointer.
     pub(super) fn song_resized_clip(&self, layout: &SongLayout, row_count: usize) -> Option<(usize, f64)> {
         let drag = self.live_song_drag()?;
         let DragSource::ClipEnd(c) = drag.source else { return None };
         let clip = self.song()?.clips.get(c)?;
         let pattern = self.editor.library().pattern(&clip.pattern_id);
-        let unit = pattern.map_or(1.0, |p| measures_for_pattern(p.beat_count));
+        let unit = if drag.is_fine {
+            measures_for_pattern(1)
+        } else {
+            pattern.map_or(1.0, |p| measures_for_pattern(p.beat_count))
+        };
         let first = self.song_scroll(layout, row_count).0;
         let under = layout.measure_under(drag.x, first) - f64::from(clip.start_measure);
         Some((c, (under / unit).round().max(1.0) * unit))
@@ -100,10 +107,17 @@ impl Session {
         if self.song_panel.lane_resize.is_some() {
             return self.lane_resize_move(size, y);
         }
+        if self.song_panel.lane_press.is_some() {
+            return self.lane_press_move(size, (x, y), shift);
+        }
         let Some(drag) = &mut self.song_panel.drag else { return false };
-        (drag.x, drag.y) = (x, y);
+        (drag.x, drag.y, drag.is_fine) = (x, y, shift);
         drag.started |= is_drag_start(drag.press, x, y);
-        drag.started
+        let (started, source) = (drag.started, drag.source);
+        if started && matches!(source, DragSource::Lasso { .. }) {
+            self.lasso_select(&self.song_layout(size));
+        }
+        started
     }
 
     /// The press released: a drag moves or resizes what it held, a click
@@ -119,12 +133,17 @@ impl Session {
         if self.song_panel.lane_resize.take().is_some() {
             return true;
         }
+        if self.lane_press_release() {
+            return true;
+        }
         // The right button opens the menus.
         if let Some(SongDrag { source, started: false, .. }) = self.song_panel.drag {
             self.song_panel.drag = None;
             match source {
                 DragSource::Clip { clip, .. } | DragSource::ClipEnd(clip) => self.select_clip(clip),
                 DragSource::Row(r) => self.show_row_pattern(r),
+                // The press already did what a click on the bare grid does.
+                DragSource::Lasso { .. } => {}
             }
             return true;
         }
@@ -140,6 +159,8 @@ impl Session {
         let row_drop = self.song_row_drop(&layout, &rows);
         self.song_panel.drag = None;
         match source {
+            // Selected as it was drawn.
+            DragSource::Lasso { .. } => {}
             DragSource::Clip { .. } => self.drop_clips(&moves),
             DragSource::ClipEnd(_) => {
                 if let Some((clip, length)) = resized {

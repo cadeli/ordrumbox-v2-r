@@ -9,7 +9,7 @@ use super::Session;
 use super::session_confirm::Pending;
 use crate::frame;
 use crate::menu_action::MenuAction;
-use crate::panel::{self, Rect};
+use crate::panel::Rect;
 use crate::panel::{Dropdown, Id};
 use crate::store;
 use ordrumbox_core::Library;
@@ -64,20 +64,17 @@ impl Session {
             let label = f.file_stem().unwrap_or_default().to_string_lossy().into_owned();
             (MenuAction::LoadProject(f), label)
         });
-        let anchor = self.song_button_rect("load");
+        let anchor = self.project_list_anchor();
         self.chrome.widgets.open_dropdown(Dropdown {
             title: Some("Open Project".into()),
             ..Dropdown::from_actions(Id::SongMenu, anchor, lines, 0)
         });
     }
 
-    /// Where a column button is (the Load list opens under it); without the
-    /// song panel (the File menu), the middle of the window under the header.
-    pub(super) fn song_button_rect(&self, id: &'static str) -> Rect {
-        let (width, height, scale) = self.chrome.panel_size;
-        let layout = self.panel_layout(width, height, scale);
-        panel::find(&layout.items, Id::SongButton(id))
-            .map_or_else(|| Rect::new(width / 2 - 100 * scale, frame::body_top(scale), 200 * scale, 0), |i| i.rect)
+    /// Where the Open list hangs: the middle of the window under the header.
+    pub(super) fn project_list_anchor(&self) -> Rect {
+        let (width, _, scale) = self.chrome.panel_size;
+        Rect::new(width / 2 - 100 * scale, frame::body_top(scale), 200 * scale, 0)
     }
 
     /// The file a project is written to (`<name>.odbox`).

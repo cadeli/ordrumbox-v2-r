@@ -255,6 +255,10 @@ pub enum Id {
     SongButton(&'static str),
     ProjectName,
     ProjectDescription,
+    /// The description of the song shown, under it.
+    SongDescription,
+    /// The value entry of a lane (its index), for the segment at a step.
+    LaneValue(usize, u32),
     /// A pattern of the song panel's list (its rename entry).
     SongPattern(usize),
     /// The selected pattern's description entry.

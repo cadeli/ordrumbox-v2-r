@@ -4,6 +4,11 @@
 //! measures.
 // audit: allow(function size): `from_json` reads and checks the song's fields one after the other.
 
+mod arrange;
+mod rows;
+
+pub use rows::RowSwitch;
+
 use std::collections::HashSet;
 
 use crate::automation::{AutomationLane, AutomationTarget, STEPS_PER_MEASURE};
@@ -67,6 +72,10 @@ pub struct Song {
     /// The pattern ids of its rows, in the order chosen; the patterns it
     /// does not name follow in the library's order.
     pub row_order: Vec<String>,
+    /// The pattern ids of its rows muted (`song/rows.rs`).
+    pub muted_rows: Vec<String>,
+    /// The pattern ids of its rows soloed: while one is, only they play.
+    pub solo_rows: Vec<String>,
     /// Lanes that switch controls of its instruments along it (`automation.rs`).
     pub automations: Vec<AutomationLane>,
 }
@@ -200,7 +209,9 @@ impl Song {
             // As a song edit leaves it, fractional; 0 or less is no loop.
             loop_measures: loop_count.filter(|count| *count > 0.0 && *count <= MAX_LOADED_MEASURES),
             clips,
-            row_order: row_order_from_json(field("rowOrder"), &format!("{at}.rowOrder"), issues),
+            row_order: row_ids_from_json(field("rowOrder"), &format!("{at}.rowOrder"), issues),
+            muted_rows: row_ids_from_json(field("mutedRows"), &format!("{at}.mutedRows"), issues),
+            solo_rows: row_ids_from_json(field("soloRows"), &format!("{at}.soloRows"), issues),
             automations: automations_from_json(field("automations"), &format!("{at}.automations"), issues),
         };
         Ok((song, dropped))
@@ -223,10 +234,14 @@ impl Song {
             Value::Object(object)
         });
         object.insert("clips", Value::Array(clips.collect()));
-        // As the lanes below: only a song whose rows were moved has the key.
-        if !self.row_order.is_empty() {
-            let ids = self.row_order.iter().map(|id| Value::from(id.as_str()));
-            object.insert("rowOrder", Value::Array(ids.collect()));
+        // As the lanes below: only a song whose rows were moved, muted or soloed has the key.
+        for (key, row_ids) in
+            [("rowOrder", &self.row_order), ("mutedRows", &self.muted_rows), ("soloRows", &self.solo_rows)]
+        {
+            if !row_ids.is_empty() {
+                let ids = row_ids.iter().map(|id| Value::from(id.as_str()));
+                object.insert(key, Value::Array(ids.collect()));
+            }
         }
         // Only a song with lanes has the key: songs without them are saved as before.
         if !self.automations.is_empty() {
@@ -236,13 +251,14 @@ impl Song {
     }
 }
 
-/// The pattern ids of a song's `rowOrder` (`at`), what is not one left out and reported.
-fn row_order_from_json(raw: Option<&Value>, at: &str, issues: &mut Vec<Issue>) -> Vec<String> {
+/// The pattern ids of a list of a song's rows (`at`: `rowOrder`, `mutedRows`,
+/// `soloRows`), what is not one left out and reported.
+fn row_ids_from_json(raw: Option<&Value>, at: &str, issues: &mut Vec<Issue>) -> Vec<String> {
     let items = match raw {
         None => return Vec::new(),
         Some(Value::Array(items)) => items,
         Some(other) => {
-            issues.push(Issue::new(at, format!("not an array ({other}), the rows follow the library")));
+            issues.push(Issue::new(at, format!("not an array ({other}), no row taken from it")));
             return Vec::new();
         }
     };
@@ -329,6 +345,9 @@ impl Song {
         let measures = (tick_f / per_measure) % total;
         let mut sources = Vec::new();
         for (index, clip) in self.clips.iter().enumerate() {
+            if self.is_row_silent(&clip.pattern_id) {
+                continue;
+            }
             let start = f64::from(clip.start_measure);
             let count = if clip.length_measures > 0.0 { clip.length_measures } else { 1.0 };
             if measures < start || measures >= start + count {

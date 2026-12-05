@@ -3,6 +3,7 @@
 
 use super::{AutomationKind, AutomationTarget, is_on, switch_value, volume_db, volume_gain, volume_level};
 use crate::Track;
+use crate::num::db_to_gain;
 
 impl AutomationTarget {
     pub const ALL: [Self; 18] = [
@@ -152,6 +153,38 @@ impl AutomationTarget {
             Self::Groove => format!("{control:.2}"),
             _ => format!("{:.0}%", control * 100.0),
         }
+    }
+
+    /// The unit a value of it is typed in, as [`Self::value_label`] shows it.
+    #[must_use]
+    pub const fn typed_unit(self) -> &'static str {
+        match self {
+            Self::Volume => "dB, or silent",
+            Self::Pan => "%, left below 0",
+            Self::Cutoff => "Hz",
+            Self::Transpose => "semitones",
+            Self::Mute | Self::Solo => "0 or 1",
+            Self::Q | Self::Groove => "amount",
+            _ => "%",
+        }
+    }
+
+    /// The lane's value (0 to 1) that `text`, typed in [`Self::typed_unit`],
+    /// sets, held within the lane's range; `None` when it is not a value.
+    #[must_use]
+    pub fn typed_value(self, text: &str) -> Option<f64> {
+        let text = text.trim();
+        if self == Self::Volume && text.eq_ignore_ascii_case("silent") {
+            return Some(0.0);
+        }
+        let number: f64 =
+            text.trim_end_matches('%').trim().replace(',', ".").parse().ok().filter(|n: &f64| n.is_finite())?;
+        let control = match self {
+            Self::Volume => db_to_gain(number.min(0.0)),
+            Self::Mute | Self::Solo | Self::Cutoff | Self::Q | Self::Transpose | Self::Groove => number,
+            _ => number / 100.0,
+        };
+        Some(self.from_control(control))
     }
 
     /// The control's own value a lane's `value` (0 to 1) sets: a switch's 0

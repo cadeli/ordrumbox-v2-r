@@ -314,6 +314,8 @@ fn song_menu(s: &MenuState) -> Menu {
             check("Song view", "F3", C::SongView, true, s.song_view),
             Item::Separator,
             command("New song...", "", C::NewSong, true),
+            command("Duplicate song", "", C::DuplicateSong, s.has_songs),
+            command("Song description...", "", C::SongDescription, s.has_songs),
             command("Remove song", "", C::RemoveSong, s.has_songs),
             command("Previous song", "Shift+[", C::PreviousSong, s.has_songs),
             command("Next song", "Shift+]", C::NextSong, s.has_songs),

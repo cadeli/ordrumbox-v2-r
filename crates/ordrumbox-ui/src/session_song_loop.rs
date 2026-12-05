@@ -78,17 +78,41 @@ impl Session {
         }
     }
 
-    /// A right-click on the ruler at `(x, y)`: the loop's menu.
-    pub(super) fn loop_menu(&mut self, x: i32, y: i32) {
-        if !self.has_loop() {
+    /// A right-click on the ruler at `(x, y)`, on measure `measure` (`None`:
+    /// on an end of the loop): the loop's switches, and the measures inserted,
+    /// deleted or repeated there.
+    pub(super) fn loop_menu(&mut self, measure: Option<u32>, x: i32, y: i32) {
+        let mut lines = Vec::new();
+        if self.has_loop() {
+            let toggle = if self.transport.is_loop_on { "Turn the loop off" } else { "Turn the loop on" };
+            lines.push((LoopAction::Toggle, toggle.to_owned()));
+            lines.push((LoopAction::Clear, "Remove the loop".to_owned()));
+        }
+        if let Some(measure) = measure {
+            let shown = u64::from(measure) + 1;
+            lines.push((LoopAction::InsertMeasure(measure), format!("Insert a measure at {shown}")));
+            lines.push((LoopAction::DeleteMeasures(measure, measure + 1), format!("Delete measure {shown}")));
+        }
+        if let Some((first, end)) = self.loop_measures_span().filter(|_| self.loop_of_song()) {
+            let span = format!("{}-{end}", first + 1);
+            lines.push((LoopAction::RepeatMeasures(first, end), format!("Repeat measures {span}")));
+            lines.push((LoopAction::DeleteMeasures(first, end), format!("Delete measures {span}")));
+        }
+        if lines.is_empty() {
             self.message = super::session_transport::NO_LOOP.into();
             return;
         }
-        let toggle = if self.transport.is_loop_on { "Turn the loop off" } else { "Turn the loop on" };
-        let lines = [(LoopAction::Toggle, toggle.to_owned()), (LoopAction::Clear, "Remove the loop".to_owned())];
-        let shortcuts = crate::menu::shown_shortcuts(&["Ctrl+L", ""]);
-        let menu = Dropdown::menu(Id::SongMenu, x, y, "Loop".into(), lines);
+        let shortcuts = lines.iter().map(|(action, _)| if *action == LoopAction::Toggle { "Ctrl+L" } else { "" });
+        let shortcuts: Vec<&str> = shortcuts.collect();
+        let shortcuts = crate::menu::shown_shortcuts(&shortcuts);
+        let menu = Dropdown::menu(Id::SongMenu, x, y, "Ruler".into(), lines);
         self.chrome.widgets.open_dropdown(menu.with_shortcuts(shortcuts));
+    }
+
+    /// The whole measures the song's loop touches, `first..end`.
+    fn loop_measures_span(&self) -> Option<(u32, u32)> {
+        let (first, end) = self.song_loop_marks()?;
+        Some((first / STEPS_PER_MEASURE, end.div_ceil(STEPS_PER_MEASURE)))
     }
 
     /// A line of the loop's menu.
@@ -96,6 +120,9 @@ impl Session {
         match action {
             LoopAction::Toggle => self.toggle_loop(),
             LoopAction::Clear => self.clear_loop(),
+            LoopAction::InsertMeasure(measure) => self.insert_measure(measure),
+            LoopAction::DeleteMeasures(first, end) => self.delete_measures(first, end),
+            LoopAction::RepeatMeasures(first, end) => self.repeat_measures(first, end),
         }
     }
 
@@ -195,14 +222,20 @@ mod tests {
 
         // A right-click: turn it off or remove it.
         assert!(s.song_click(SIZE, x, y, Button::Right));
-        assert_eq!(menu(&s), [LoopAction::Toggle.into(), LoopAction::Clear.into()]);
+        assert_eq!(menu(&s)[..2], [LoopAction::Toggle.into(), LoopAction::Clear.into()]);
+        assert!(menu(&s).contains(&LoopAction::InsertMeasure(0).into()));
         choose(&mut s, 0);
         assert_eq!((s.song_loop_region(), s.song_loop_marks()), (None, Some((14, 24))));
         assert!(s.song_click(SIZE, x, y, Button::Right));
         choose(&mut s, 1);
         assert_eq!((s.song_loop_marks(), s.message.as_str()), (None, "loop cleared"));
         assert!(s.song_click(SIZE, x, y, Button::Right));
-        assert!(s.message.starts_with("no loop"), "no menu without a loop");
+        assert_eq!(
+            menu(&s),
+            [LoopAction::InsertMeasure(0).into(), LoopAction::DeleteMeasures(0, 1).into()],
+            "without a loop, the measure's lines alone"
+        );
+        s.chrome.widgets.close_dropdown();
 
         // Zoomed out: whole measures.
         s.song_panel.zoom = MeasureZoom::new(24);

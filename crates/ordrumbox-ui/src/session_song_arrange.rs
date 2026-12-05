@@ -1,0 +1,197 @@
+//! The song panel's arrangement: the buttons of its ARRANGE card, the
+//! measures inserted, deleted and repeated with their clips and automation, a
+//! clip split, the clips moved by the keys, a row muted or soloed, and the
+//! song copied and described.
+
+use ordrumbox_core::automation::STEPS_PER_MEASURE;
+use ordrumbox_core::{RowSwitch, num};
+
+use super::Session;
+use super::session_song_zoom::ZOOM_STEP;
+use super::session_types::Workspace;
+use crate::menu::Command;
+use ordrumbox_engine::Mode;
+
+/// Measures of a loop made without clips selected, from the playhead.
+const NEW_LOOP_MEASURES: u32 = 4;
+
+impl Session {
+    /// A button of the ARRANGE card.
+    pub(super) fn arrange_button(&mut self, id: &str) {
+        match id {
+            "loop" => self.toggle_loop(),
+            "clearloop" => self.clear_loop(),
+            "rewind" => self.rewind(),
+            "follow" => self.toggle_follow(),
+            "zoomout" => self.zoom_song(1.0 / ZOOM_STEP),
+            "zoomin" => self.zoom_song(ZOOM_STEP),
+            "fit" => self.fit_song_zoom(),
+            "reauto" => self.reenable_automation(),
+            "songwav" => self.run(Command::ExportSongWav),
+            "songstems" => self.run(Command::ExportSongStems),
+            "insert" => self.insert_measure(self.playhead_measure()),
+            "delete-measure" => {
+                let measure = self.playhead_measure();
+                self.delete_measures(measure, measure + 1);
+            }
+            _ => {}
+        }
+    }
+
+    /// FOLLOW: the view turns its pages with the playhead, or stays.
+    fn toggle_follow(&mut self) {
+        if self.song_panel.is_scroll_free {
+            self.song_panel.follow_playhead();
+            self.message = "the view follows the playhead".into();
+            return;
+        }
+        // It stays on the page shown now.
+        let layout = self.song_layout(self.chrome.panel_size);
+        self.song_panel.scroll = self.song_scroll(&layout, self.song_grid_rows());
+        self.song_panel.is_scroll_free = true;
+        self.message = "the view stays while the song plays".into();
+    }
+
+    /// The measures `factor` times as wide, the first one shown kept.
+    fn zoom_song(&mut self, factor: f64) {
+        if self.workspace == Workspace::Song {
+            self.song_panel.zoom = self.song_panel.zoom.times(factor);
+        }
+    }
+
+    /// LOOP or Ctrl+L without a loop: one over the clips selected, else over
+    /// the measures from the playhead.
+    pub(super) fn start_song_loop(&mut self) {
+        let Some(song) = self.song().filter(|song| !song.clips.is_empty()) else {
+            self.message = "no clip to loop".into();
+            return;
+        };
+        let total = song.length_measures().ceil() as u32;
+        let selected = self.selected_clips();
+        let clips = || selected.iter().filter_map(|&c| song.clips.get(c));
+        let (first, end) = match clips().map(|c| c.start_measure).min() {
+            Some(first) => {
+                let end = clips().map(|c| f64::from(c.start_measure) + c.length_measures).fold(0.0, f64::max);
+                (first, (end.ceil() as u32).min(total))
+            }
+            None => {
+                let first = self.playhead_measure().min(total.saturating_sub(1));
+                (first, first.saturating_add(NEW_LOOP_MEASURES).min(total))
+            }
+        };
+        self.set_song_loop(first * STEPS_PER_MEASURE, end.max(first + 1) * STEPS_PER_MEASURE);
+    }
+
+    /// An empty measure inserted at `measure`.
+    pub(super) fn insert_measure(&mut self, measure: u32) {
+        let changed = self.editor.insert_song_measures(None, measure, 1);
+        let message = format!("a measure inserted at {}", u64::from(measure) + 1);
+        self.arrange_result(changed, message, "nothing after the playhead to move");
+    }
+
+    /// Measures `first..end` deleted.
+    pub(super) fn delete_measures(&mut self, first: u32, end: u32) {
+        let changed = self.editor.delete_song_measures(None, first, end);
+        let message = format!("deleted {}", measure_span(first, end));
+        self.arrange_result(changed, message, "nothing there to delete");
+    }
+
+    /// Measures `first..end` repeated after themselves.
+    pub(super) fn repeat_measures(&mut self, first: u32, end: u32) {
+        let changed = self.editor.repeat_song_measures(None, first, end);
+        let message = format!("repeated {}", measure_span(first, end));
+        self.arrange_result(changed, message, "nothing there to repeat");
+    }
+
+    /// Clip `c` split at `measure`, its first part selected.
+    pub(super) fn split_clip(&mut self, c: usize, measure: u32) {
+        let changed = self.editor.split_song_clip(None, c, measure);
+        if changed {
+            self.select_clip(c);
+        }
+        let message = format!("clip split at measure {}", u64::from(measure) + 1);
+        self.arrange_result(changed, message, "that measure is not inside the clip");
+    }
+
+    /// Alt+Left, Alt+Right: the clips selected moved `delta` measures,
+    /// together; none before the song's first measure.
+    pub fn nudge_selected_clips(&mut self, delta: i64) {
+        let selected = self.selected_clips();
+        let Some(song) = self.song() else { return };
+        let starts = || selected.iter().filter_map(|&c| song.clips.get(c).map(|clip| (c, clip.start_measure)));
+        let Some(lowest) = starts().map(|(_, start)| start).min() else {
+            self.message = "no clip selected".into();
+            return;
+        };
+        let delta = delta.max(-i64::from(lowest));
+        let moves: Vec<(usize, u32)> =
+            starts().map(|(c, start)| (c, u32::try_from(i64::from(start) + delta).unwrap_or(u32::MAX))).collect();
+        if self.editor.move_song_clips(None, &moves) {
+            self.select_clips(&selected);
+            let first = i64::from(lowest) + delta + 1;
+            self.song_edit_result(Ok(format!("moved to measure {first}")));
+        } else {
+            self.message = "the first measure: no further".into();
+        }
+    }
+
+    /// The mute or the solo of the row of pattern `id` switched.
+    pub(super) fn toggle_song_row(&mut self, id: &str, switch: RowSwitch) {
+        if !self.editor.toggle_song_row(None, id, switch) {
+            return;
+        }
+        let is_on = self.song().is_some_and(|song| song.is_row_switched(id, switch));
+        let name = self.pattern_label(id);
+        let what = match (switch, is_on) {
+            (RowSwitch::Mute, true) => "muted",
+            (RowSwitch::Mute, false) => "plays again",
+            (RowSwitch::Solo, true) => "soloed",
+            (RowSwitch::Solo, false) => "no longer soloed",
+        };
+        self.song_edit_result(Ok(format!("row \"{name}\" {what}")));
+    }
+
+    /// DUP: a copy of the song shown, selected; a song playing goes on in it.
+    pub(super) fn duplicate_song(&mut self) {
+        let playing = self.song_playing();
+        match self.editor.duplicate_song(None) {
+            Ok(index) => {
+                self.song_panel.scroll_to_start();
+                if playing {
+                    self.playback.play_from(&self.editor, Mode::Song(index), self.song_start());
+                }
+                let name = self.song().map(|song| song.name.clone()).unwrap_or_default();
+                self.song_edit_result(Ok(format!("song \"{name}\" added")));
+            }
+            Err(message) => self.message = message,
+        }
+    }
+
+    /// The description typed for the song shown.
+    pub(super) fn commit_song_description(&mut self, text: &str) {
+        if self.song().is_none_or(|song| song.description == text) {
+            return;
+        }
+        match self.editor.set_song_settings(None, None, Some(text), None) {
+            Ok(()) => self.edited(),
+            Err(message) => self.message = message,
+        }
+    }
+
+    /// What an arrangement edit gave: `done` and the edit taken into account
+    /// when it `changed` the song, else `nothing`.
+    fn arrange_result(&mut self, changed: bool, done: String, nothing: &str) {
+        let result = if changed { Ok(done) } else { Err(nothing.to_owned()) };
+        self.song_edit_result(result);
+    }
+}
+
+/// `measure 3`, `measures 3-6`: measures `first..end`.
+fn measure_span(first: u32, end: u32) -> String {
+    let from = num::text(f64::from(first) + 1.0);
+    if end <= first + 1 { format!("measure {from}") } else { format!("measures {from}-{end}") }
+}
+
+#[cfg(test)]
+#[path = "session_song_arrange/tests.rs"]
+mod tests;

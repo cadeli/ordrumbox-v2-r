@@ -22,7 +22,8 @@ use std::time::Instant;
 impl Session {
     /// View > Track editor.
     pub fn toggle_track_editor(&mut self) {
-        self.chrome.panes.toggle_track_editor();
+        let in_song = self.song_view_open();
+        self.chrome.panes.toggle_track_editor(in_song);
         self.chrome.widgets.focus = None;
         self.chrome.widgets.close_dropdown();
     }
@@ -398,7 +399,7 @@ impl Session {
             Id::GeneratePattern => self.run(Command::GeneratePattern),
             Id::AutoAll => self.run(Command::AutoAll),
             Id::Command(command) => self.run(command),
-            Id::ProjectName | Id::ProjectDescription | Id::PatternDescription => self.text_entry(id),
+            Id::SongDescription | Id::PatternDescription => self.text_entry(id),
             Id::PatternTags => self.pattern_tags_entry(),
             Id::KitText(key) => self.kit_text_entry(key),
             Id::KitAutoInstrument(sample) => self.kit_auto_instrument(sample),

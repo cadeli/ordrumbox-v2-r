@@ -171,7 +171,7 @@ impl Session {
         if !self.pattern_ruler(size).is_some_and(|ruler| ruler.rect.contains(x, y)) {
             return false;
         }
-        self.loop_menu(x, y);
+        self.loop_menu(None, x, y);
         true
     }
 }

@@ -75,11 +75,13 @@ fn draw_song(canvas: &mut Canvas, view: &SongView, layout: &SongLayout) {
     canvas.text(title, g.y, &fit(&meta, g.x + g.w - title, s), s, theme::text());
     let page = Page::new(view, layout, total);
     super::ruler::draw(canvas, view, layout, &page);
-    draw_row_names(canvas, view, layout, &page);
+    super::row_names::draw(canvas, view, layout, &page);
     super::automation::draw_lanes(canvas, song, layout, view, &page.within_song(layout));
     draw_measure_lines(canvas, layout, &page);
     draw_song_end(canvas, layout, &page);
     draw_clips(canvas, view, song, layout);
+    super::overlaps::draw(canvas, view, song, layout);
+    super::lasso::draw(canvas, view, layout);
     if song.clips.is_empty() {
         draw_empty_hint(canvas, view, layout);
     }
@@ -96,41 +98,6 @@ fn draw_song(canvas: &mut Canvas, view: &SongView, layout: &SongLayout) {
     }
     draw_scroll_bars(canvas, view, layout, &page);
     super::add_buttons::draw_add_buttons(canvas, view, layout);
-}
-
-/// The rows: the name in the frozen column, a line under each.
-fn draw_row_names(canvas: &mut Canvas, view: &SongView, layout: &SongLayout, page: &Page) {
-    let s = layout.scale;
-    for (k, row) in view.rows.iter().enumerate().skip(page.first_row).take(page.shown_rows) {
-        let y = layout.row_y(k, page.first_row);
-        let line_w = layout.label_width() + page.body_w;
-        canvas.fill_rect(layout.grid.x, y + layout.row_height() - s.px(), line_w, s.px(), line_color());
-        let text_y = y + (layout.row_height() - 8 * s) / 2;
-        if view.hovered == Some(SongSpot::RowName(k)) {
-            draw_hovered_name(canvas, layout, (y, layout.row_height() - s.px()), text_y);
-        }
-        let name = fit(&row.name, layout.label_width() - 6 * s - text_width(MENU_MARK, s), s);
-        let is_current = view.current_pattern == Some(row.id.as_str());
-        if is_current {
-            // In the margin left of the names: nothing moves.
-            canvas.fill_rect(layout.grid.x - 6 * s, y + 2 * s, 2 * s, layout.row_height() - 5 * s, ACCENT);
-        }
-        let color = match (row.orphan, is_current) {
-            (true, _) => ORPHAN,
-            (false, true) => ACCENT,
-            (false, false) => theme::text(),
-        };
-        canvas.text(layout.grid.x, text_y, &name, s, color);
-    }
-}
-
-/// A name of the frozen column under the pointer, its row at `(top, height)`:
-/// a lighter cell and, at its right end, the mark of its menu.
-pub(super) fn draw_hovered_name(canvas: &mut Canvas, layout: &SongLayout, (top, height): (i32, i32), text_y: i32) {
-    let s = layout.scale;
-    let w = layout.label_width() - 4 * s;
-    canvas.fill_rect(layout.grid.x - 2 * s, top, w, height, theme::highlight());
-    canvas.text(layout.grid.x + w - 4 * s - text_width(MENU_MARK, s), text_y, MENU_MARK, s, theme::muted());
 }
 
 /// The narrowest measure (scale units) that keeps its line: narrower, only every fourth is drawn.
@@ -152,7 +119,9 @@ fn draw_measure_lines(canvas: &mut Canvas, layout: &SongLayout, page: &Page) {
 
 /// A line where the song ends, down the rows: what is past it is room.
 fn draw_song_end(canvas: &mut Canvas, layout: &SongLayout, page: &Page) {
-    if (page.first_measure..=page.first_measure + page.shown_measures).contains(&page.song_total) {
+    // A song without a measure has no end to show: its line would lie on the frozen column.
+    if page.song_total > 0 && (page.first_measure..=page.first_measure + page.shown_measures).contains(&page.song_total)
+    {
         let s = layout.scale;
         let x = layout.measure_x(f64::from(page.song_total), page.first_measure);
         canvas.fill_rect(x - s.px(), layout.body_top(), 2 * s, layout.rows_height(), theme::muted());
@@ -191,6 +160,9 @@ fn draw_clips(canvas: &mut Canvas, view: &SongView, song: &Song, layout: &SongLa
     }
 }
 
+/// What a clip that does not play keeps of its colour.
+const SILENT_DIM: f64 = 0.35;
+
 /// Clip `i` of the song, in `r`: its colour (lighter under the pointer), a
 /// notch where its pattern starts over, its name, its outline when selected
 /// and, under the pointer, the grip of its right edge.
@@ -201,6 +173,9 @@ fn draw_clip(canvas: &mut Canvas, view: &SongView, song: &Song, layout: &SongLay
     let is_hovered = matches!(view.hovered, Some(SongSpot::Clip(c) | SongSpot::ClipEnd(c)) if c == i);
     let color = theme::track(row);
     let color = if is_hovered { theme::mix(color, theme::WHITE, 0.25) } else { color };
+    // A clip of a row muted, or left out by a solo, is faint.
+    let color =
+        if song.is_row_silent(&clip.pattern_id) { theme::mix(theme::panel(), color, SILENT_DIM) } else { color };
     canvas.fill_rect(r.x, r.y, r.w, r.h, color);
     if let Some(row) = view.rows.get(row) {
         draw_repeats(canvas, view, layout, (i, r), (row.repeat_measures, color));
@@ -245,7 +220,7 @@ fn draw_repeats(
 }
 
 /// A frame `thickness` thick inside `r`, in `color`.
-fn draw_outline(canvas: &mut Canvas, r: Rect, thickness: i32, color: Rgb) {
+pub(super) fn draw_outline(canvas: &mut Canvas, r: Rect, thickness: i32, color: Rgb) {
     let t = thickness.min(r.w / 2).min(r.h / 2).max(1);
     canvas.fill_rect(r.x, r.y, r.w, t, color);
     canvas.fill_rect(r.x, r.y + r.h - t, r.w, t, color);

@@ -195,10 +195,13 @@ that play: 1–9 (mute, Shift: solo) and Q–P (hear a track) are read by their 
   whole measures, beats or steps, as fine as the ruler is marked at that zoom. The ruler
   tints it green, with a mark at each end; drag a mark to move that end (on the same
   lines). Another drag selects a new loop. **Ctrl + L** (Play > Loop the song) turns the
-  loop off and on again: off, it stays on the ruler in grey, its ends still movable. A
-  **click** on the ruler only puts the cursor on the measure clicked. A **right-click** on
-  the ruler opens the loop's menu: turn it on or off, or remove it (as Play > Clear the
-  loop). **Shift + click** on the ruler loops the song from the cursor's measure to
+  loop off and on again: off, it stays on the ruler in grey, its ends still movable. In the
+  song, **Ctrl + L** or **LOOP** without a loop makes one over the clips selected, else over
+  four measures from the playhead. A **click** on the ruler only puts the cursor on the
+  measure clicked. A **right-click** on the song's ruler opens its menu: turn the loop on or
+  off or remove it (as Play > Clear the loop), **insert** a measure there or **delete** it,
+  **repeat** or **delete** the loop's measures. Clips and automation lanes move together; a
+  clip across the place is cut there, its second part starting its pattern over. **Shift + click** on the ruler loops the song from the cursor's measure to
   the one clicked.
   The rulers of the grid and of the piano roll work the same way for the pattern shown: a
   **drag** selects the steps that loop (the steps of the track whose cursor is in the grid,
@@ -206,22 +209,31 @@ that play: 1–9 (mute, Shift: solo) and Q–P (hear a track) are read by their 
   on from at once when it plays, and from which it plays next time (**Home** brings it back to
   the first beat), **Ctrl + L** and the **right-click** menu turn the loop off, on, or remove it.
   A **double-click** on a clip of the song panel opens its pattern in the grid, in
-  pattern mode.
+  pattern mode; while the song plays, the song plays on and the grid stays on that pattern.
 - **The song panel**: the song's timeline, one row per pattern, each clip bearing its
   pattern's name; the ruler goes a few measures past the song's end, where clips can be
-  added, pasted or dropped. Under it, the project: its name, date and description, **Save**,
-  **Save as**, **Open**, **Export**, **Import**. In the header, the **SONG** card has the song
-  list, **NEW**, **REN** (rename) and **DEL**; the **ARRANGE** card, **LOOP** (the song's loop
-  on or off) and **FIT** (the whole song across the panel). **F2** folds the track editor,
-  for a taller timeline.
+  added, pasted or dropped. Under it, the song's description (a click edits it). The
+  project's name, description, save, open, export and import are in the **File** menu. In the
+  header, the **SONG** card has the song list, **NEW**, **DUP** (a copy of the song),
+  **REN** (rename) and **DEL**; the **ARRANGE** card, **LOOP**, **CLEAR** (the loop removed),
+  **REWIND**, **FOLLOW** (the view turns its pages with the playhead; scrolling sideways
+  while the song plays turns it off), **ZOOM -**, **ZOOM +**, **FIT** (the whole song across
+  the panel), **RE-AUTO** (every lane taken back, played again), **WAV** and **STEMS** (the
+  song exported), **+ MEAS** and **- MEAS** (a measure inserted or deleted at the playhead).
+  Each row has **M** and **S** beside its name, to mute or solo it in this song (saved with
+  it, and heard in its exports). Clips of a row that lie over each other are marked red
+  where they do. The track editor is folded in the song panel until **F2** shows it.
 - **Song panel clicks**: the left button acts, a **right-click** opens the menu of what is
   under it. A **double-click** on an empty cell adds the row's pattern there (a single click
   only selects nothing). A click on a clip selects it, **Shift + click** adds it to the
   selection or takes it out, **Ctrl + A** takes them all, **Esc** none. The clips selected
   move together when one is dragged; **Delete** removes them, **Ctrl + D** repeats them right
   after themselves, **Ctrl + C**, **Ctrl + X** and **Ctrl + V** copy, cut and paste them (at the
-  measure under the pointer, else the cursor's). Drag a clip's **right edge** to repeat its
-  pattern for longer or shorter, in whole repeats. A click on a row's name shows its pattern;
+  measure under the pointer, else the cursor's), **Alt + Left / Right** moves them a measure.
+  A **drag** from an empty cell selects the clips its rectangle touches (**Shift**: added to
+  those selected). A right-click on a clip also splits it at the measure clicked. Drag a
+  clip's **right edge** to repeat its pattern for longer or shorter, in whole repeats
+  (**Shift**: by beats). A click on a row's name shows its pattern;
   a drag moves the row, in that song only. The row of the pattern the editors show is marked.
   **Up** / **Down** scroll the rows, **-** / **=** set the song's tempo, and the **Edit** menu acts on
   the clips. In the song panel, the KIT card's **SYNTH**, **ASSIGN** and **SHUF** (**Shift H**, **J**, **K**)
@@ -252,8 +264,10 @@ that play: 1–9 (mute, Shift: solo) and Q–P (hear a track) are read by their 
   A lane can be one to four rows tall: drag its bottom edge in the names column, or use
   **Taller** / **Shorter** in its menu (saved with the song); a new Volume, Pan or Transpose
   lane starts two rows tall, with a dashed line at its neutral value (0 dB, center, 0 st).
-  With the **right button**, the selection is erased, back to
-  what the patterns say. The selection is made of whole measures, beats or steps, as fine
+  A **drag with the right button** erases the selection, back to
+  what the patterns say; on a level's lane, a **right-click** opens the value's menu: type
+  it (in the lane's unit) for the segment, or erase it. A level lane two rows tall or more
+  shows its range under its name. The selection is made of whole measures, beats or steps, as fine
   as the ruler is marked at that zoom; hold **Shift** to select steps at any zoom. Only
   the steps selected change. Where a lane sets nothing, the instrument plays as its
   patterns say. A solo that is on silences every other instrument of the song; any other lane

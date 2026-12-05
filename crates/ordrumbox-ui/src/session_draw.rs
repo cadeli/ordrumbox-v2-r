@@ -35,7 +35,7 @@ impl Session {
     /// What the window shows that sets the room the layout needs.
     pub fn shown(&self) -> view::Shown {
         view::Shown {
-            track_editor: self.chrome.panes.track_editor(),
+            track_editor: self.is_track_editor_shown(),
             grid: !self.kit_editor.is_open() && self.workspace == Workspace::Grid,
             note_editor: self.chrome.panes.note_editor(),
         }

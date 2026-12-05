@@ -170,41 +170,54 @@ pub(super) enum GridHold {
 pub(super) struct Panes {
     /// The track editor, on the right.
     track_editor: bool,
+    /// The same beside the song panel, folded until asked for: it does not
+    /// act on the arrangement.
+    song_track_editor: bool,
     /// The note editor, under the grid and the piano roll.
     note_editor: bool,
 }
 
 impl Default for Panes {
     fn default() -> Self {
-        Self { track_editor: true, note_editor: true }
+        Self { track_editor: true, song_track_editor: false, note_editor: true }
     }
 }
 
 impl Panes {
-    pub(super) const fn track_editor(self) -> bool {
-        self.track_editor
+    /// The track editor is shown (`in_song`: beside the song panel).
+    pub(super) const fn track_editor(self, in_song: bool) -> bool {
+        if in_song { self.song_track_editor } else { self.track_editor }
     }
 
     pub(super) const fn note_editor(self) -> bool {
         self.note_editor
     }
 
-    pub(super) const fn toggle_track_editor(&mut self) {
-        self.track_editor = !self.track_editor;
+    pub(super) const fn toggle_track_editor(&mut self, in_song: bool) {
+        if in_song {
+            self.song_track_editor = !self.song_track_editor;
+        } else {
+            self.track_editor = !self.track_editor;
+        }
     }
 
     pub(super) const fn toggle_note_editor(&mut self) {
         self.note_editor = !self.note_editor;
     }
 
-    pub(super) const fn show_track_editor(&mut self) {
-        self.track_editor = true;
+    pub(super) const fn show_track_editor(&mut self, in_song: bool) {
+        if in_song {
+            self.song_track_editor = true;
+        } else {
+            self.track_editor = true;
+        }
     }
 
     /// The compact view: the grid alone, the track editor and the note
     /// editor folded away.
     pub(super) const fn fold_editors(&mut self) {
         self.track_editor = false;
+        self.song_track_editor = false;
         self.note_editor = false;
     }
 

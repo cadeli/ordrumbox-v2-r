@@ -18,6 +18,7 @@
 //! follows it through every pattern of the song.
 
 mod file;
+mod shift;
 mod target;
 
 use crate::num::{db_to_gain, floor_u32, gain_to_db};

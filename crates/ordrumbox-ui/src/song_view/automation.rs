@@ -5,7 +5,8 @@
 //! level that changes nothing. A lane a control took back, or bypassed, is
 //! drawn dim, with a badge beside its name that plays it again.
 
-use super::draw::{Page, draw_hovered_name};
+use super::draw::Page;
+use super::row_names::draw_hovered_name;
 use super::*;
 use ordrumbox_core::automation::{
     AutomationKind, AutomationLane, AutomationTarget, STEPS_PER_BEAT, STEPS_PER_MEASURE, is_on,
@@ -248,12 +249,9 @@ fn draw_lane(canvas: &mut Rows, shown: &LaneShown, layout: &SongLayout, (y, rows
         let name_color = if shown.is_dim() { theme::muted() } else { theme::text() };
         canvas.canvas.text(x, text_y, &name, s, name_color);
         if let Some(badge) = shown.badge() {
-            let badge_x = layout.lane_badge_x();
-            let badge_w = layout.lane_name_end() - badge_x;
-            let badge_color = if shown.is_taken_back { theme::TAKEN_BACK } else { theme::muted() };
-            canvas.canvas.fill_rect(badge_x, text_y - 2 * s, badge_w, 12 * s, badge_color);
-            canvas.canvas.text(badge_x + 2 * s, text_y, badge, s, theme::bg());
+            draw_badge(canvas.canvas, layout, (badge, shown.is_taken_back), text_y);
         }
+        draw_scale(canvas, shown, layout, (text_y + rh, bottom));
     }
 
     let (band_y, band_h) = layout.band(y, rows);
@@ -275,6 +273,40 @@ fn draw_lane(canvas: &mut Rows, shown: &LaneShown, layout: &SongLayout, (y, rows
             canvas.fill_rect(x_of(step) - s.px(), band_y, s.px(), band_h, cell_color());
         }
     }
+}
+
+/// A lane's badge beside its name: filled when a control took the lane back,
+/// framed only when it is bypassed, so that the two differ in any scheme.
+fn draw_badge(canvas: &mut Canvas, layout: &SongLayout, (badge, is_taken_back): (&str, bool), text_y: i32) {
+    let s = layout.scale;
+    let x = layout.lane_badge_x();
+    let (w, h, y) = (layout.lane_name_end() - x, 12 * s, text_y - 2 * s);
+    let ink = if is_taken_back {
+        canvas.fill_rect(x, y, w, h, theme::TAKEN_BACK);
+        theme::bg()
+    } else {
+        let t = s.px();
+        for (x, y, w, h) in [(x, y, w, t), (x, y + h - t, w, t), (x, y, t, h), (x + w - t, y, t, h)] {
+            canvas.fill_rect(x, y, w, h, theme::muted());
+        }
+        theme::muted()
+    };
+    canvas.text(x + 2 * s, text_y, badge, s, ink);
+}
+
+/// The bottom and the top of a level lane's range, under its name when it has
+/// a second row for it, from `top` down to `bottom`.
+fn draw_scale(canvas: &mut Rows, shown: &LaneShown, layout: &SongLayout, (top, bottom): (i32, i32)) {
+    let s = layout.scale;
+    let target = shown.lane.target();
+    let text_y = bottom - (layout.row_height() + 8 * s) / 2;
+    if target.kind() != AutomationKind::Level || text_y < top || text_y + 8 * s > canvas.bottom {
+        return;
+    }
+    let range = format!("{}..{}", target.value_label(0.0), target.value_label(1.0));
+    let end = layout.lane_name_end();
+    let range = fit(&range, end - layout.grid.x, s);
+    canvas.canvas.text(end - text_width(&range, s), text_y, &range, s, theme::muted());
 }
 
 /// A dashed line at `level` over a lane's band `(top, height)`, kept inside

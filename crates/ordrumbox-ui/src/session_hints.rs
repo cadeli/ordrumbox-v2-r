@@ -20,17 +20,20 @@ const LANE_EDGE_HINT: &str = "LANE   drag: taller or shorter   right-click a bar
 const fn song_hint(spot: SongSpot) -> &'static str {
     match spot {
         SongSpot::Ruler(_) => {
-            "RULER   click: cursor   drag: the song's loop   Shift+click: loop from the cursor   right-click: loop menu"
+            "RULER   click: cursor   drag: loop   Shift+click: loop from the cursor   right-click: loop, measures"
         }
-        SongSpot::LoopEnd(_) => "LOOP   drag: move this end   right-click: turn the loop on or off, remove it",
+        SongSpot::LoopEnd(_) => {
+            "LOOP   drag: move this end   right-click: on or off, remove, repeat or delete its measures"
+        }
         SongSpot::Clip(_) => {
-            "CLIP   click: select   Shift+click: select more   double-click: open its pattern   drag: move   right-click: menu"
+            "CLIP   click: select (Shift: more)   double-click: its pattern   drag, Alt+arrows: move   right-click: menu"
         }
+        SongSpot::RowSwitch(..) => "M / S   click: mute or solo this row of the song",
         SongSpot::RowName(_) => "ROW   click: show its pattern   drag: move the row   right-click: add, move, delete",
         SongSpot::Cell { .. } => {
-            "SONG   double-click: add the row's pattern here   click: select nothing   right-click: menu"
+            "SONG   double-click: add the row's pattern   drag: select clips (Shift: more)   right-click: menu"
         }
-        SongSpot::ClipEnd(_) => "CLIP END   drag: repeat the pattern for longer or shorter",
+        SongSpot::ClipEnd(_) => "CLIP END   drag: repeat the pattern for longer or shorter   Shift: by beats",
         SongSpot::ScrollBar(_) => "SCROLL   click or drag: the thumb centred on the pointer",
         SongSpot::ZoomHandle(_) => "ZOOM   drag: show more or fewer measures   Ctrl+wheel: zoom around the pointer",
         SongSpot::AddPattern => "click: add a pattern to the song (a style, then its pattern)",
@@ -39,7 +42,7 @@ const fn song_hint(spot: SongSpot) -> &'static str {
         SongSpot::LaneBadge(_) => "OFF   click: play this lane again (a control took it back)",
         SongSpot::LaneEdge(_) => "LANE   drag: one to four rows tall   right-click: lane menu",
         SongSpot::LaneStep { .. } => {
-            "LANE   drag: draw (the height is the level)   right-drag: erase   Shift: single steps   drag a line: move it"
+            "LANE   drag: draw (height: level)   right-click: type a value   right-drag: erase   Shift: steps"
         }
     }
 }

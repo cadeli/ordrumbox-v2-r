@@ -42,6 +42,7 @@ impl Session {
             return match drag.source {
                 DragSource::ClipEnd(_) => PointerShape::ResizeHorizontal,
                 DragSource::Clip { .. } | DragSource::Row(_) => PointerShape::Move,
+                DragSource::Lasso { .. } => PointerShape::Arrow,
             };
         }
         if self.roll.drag.is_some() {

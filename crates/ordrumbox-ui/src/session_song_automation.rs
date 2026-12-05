@@ -4,7 +4,8 @@
 //! step and a drag along it paint the steps selected, and no other: on a
 //! switch's lane, on where the step pressed was not on, off where it was; on
 //! a level's lane, a line from the level pressed to the one the pointer is
-//! at; with the right button, erased (as the pattern has it). The zone is whole measures, beats or
+//! at; with the right button dragged, erased (as the pattern has it), and a
+//! right click on a level's lane opens its value's menu (`session_song_value.rs`). The zone is whole measures, beats or
 //! steps, as fine as the zoom shows them; Shift held, steps. A click (left
 //! or right) on its name opens its menu: clear its points, delete it, or
 //! delete every lane. Each edit, a whole drag included, is one undo step.
@@ -86,6 +87,9 @@ impl Session {
             (SongSpot::LaneBadge(lane), Button::Left) => self.badge_click(lane),
             (SongSpot::LaneName(lane) | SongSpot::LaneBadge(lane), _) | (SongSpot::LaneEdge(lane), Button::Right) => {
                 self.lane_menu(lane, x, y);
+            }
+            (SongSpot::LaneStep { lane, step }, Button::Right) if self.is_level_lane(lane) => {
+                self.press_lane_right(lane, step, (x, y));
             }
             (SongSpot::LaneStep { lane, step }, _) => self.press_lane(size, lane, (step, y), button, false),
             (SongSpot::LaneEdge(lane), _) => {
@@ -173,7 +177,7 @@ impl Session {
     }
 
     /// The steps of the song shown, a measure at least.
-    fn song_step_count(&self) -> u32 {
+    pub(super) fn song_step_count(&self) -> u32 {
         self.song().map_or(ordrumbox_core::automation::STEPS_PER_MEASURE, ordrumbox_core::Song::step_count)
     }
 
@@ -267,6 +271,8 @@ impl Session {
                 self.chrome.widgets.open_dropdown(submenu);
             }
             AutomationAction::AddLane { target, instrument } => self.add_lane(target, &instrument),
+            AutomationAction::EnterValue(lane, step) => self.lane_value_entry(lane, step),
+            AutomationAction::Erase(lane, step) => self.set_lane_segment(lane, step, None),
             AutomationAction::Reenable(lane) => self.reenable_lane(lane),
             AutomationAction::Remove(lane) => self.edit_lanes(|editor| editor.remove_automation_lane(None, lane)),
             AutomationAction::Clear(lane) => self.edit_lanes(|editor| editor.clear_automation_lane(None, lane)),

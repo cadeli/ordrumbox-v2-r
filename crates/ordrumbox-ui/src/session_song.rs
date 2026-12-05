@@ -44,6 +44,9 @@ pub(super) enum DragSource {
     ClipEnd(usize),
     /// A row of the song, held by its name.
     Row(usize),
+    /// A rectangle drawn from the bare grid, on this row and measure: it
+    /// selects the clips it touches.
+    Lasso { row: usize, measure: u32 },
 }
 
 /// A press on the song panel that may become a drag. Nothing is edited before
@@ -57,6 +60,8 @@ pub(super) struct SongDrag {
     pub(super) y: i32,
     /// The pointer has really moved: this is no longer a click.
     pub(super) started: bool,
+    /// Shift is held: a clip's end moves by beats.
+    pub(super) is_fine: bool,
     /// What it was pressed on; another edit or song cancels the drag.
     pub(super) revision: u64,
     pub(super) song: usize,
@@ -80,6 +85,16 @@ pub(super) struct SongPanel {
     pub(super) last_clip_click: Option<(usize, std::time::Instant)>,
     /// An automation lane being painted (`session_song_automation.rs`).
     pub(super) paint: Option<LanePaint>,
+    /// The view stays where it was scrolled while the song plays, instead of
+    /// following the playhead.
+    pub(super) is_scroll_free: bool,
+    /// The grid keeps the pattern of the clip opened while the song plays,
+    /// instead of following the one it plays.
+    pub(super) is_pattern_pinned: bool,
+    /// The clips selected before a lasso held with Shift (`session_song_lasso.rs`).
+    pub(super) lasso_base: Vec<usize>,
+    /// A lane pressed with the right button, not dragged yet (`session_song_value.rs`).
+    pub(super) lane_press: Option<super::session_song_value::LanePress>,
     /// The ruler pressed: the song's loop set or moved (`session_song_loop.rs`).
     pub(super) loop_drag: Option<LoopDrag>,
     /// An automation lane's bottom edge held, and the undo key of the drag.
@@ -98,7 +113,11 @@ pub(super) struct SongPanel {
 impl SongPanel {
     /// A pattern, a clip or a row is held by the mouse, a lane painted or the ruler pressed.
     pub(super) fn dragging(&self) -> bool {
-        self.drag.is_some() || self.paint.is_some() || self.loop_drag.is_some() || self.lane_resize.is_some()
+        self.drag.is_some()
+            || self.paint.is_some()
+            || self.loop_drag.is_some()
+            || self.lane_resize.is_some()
+            || self.lane_press.is_some()
     }
 
     /// The scroll bar held by the mouse, if any.
@@ -118,6 +137,13 @@ impl SongPanel {
         self.paint = None;
         self.loop_drag = None;
         self.lane_resize = None;
+        self.lane_press = None;
+    }
+
+    /// The grid follows the song again: its view, and the pattern it plays.
+    pub(super) fn follow_playhead(&mut self) {
+        self.is_scroll_free = false;
+        self.is_pattern_pinned = false;
     }
 
     /// The song shown from its first measure and row.
@@ -204,7 +230,8 @@ impl Session {
     }
 
     /// First measure and first row shown (of `row_count`, the rows the grid
-    /// scrolls through): while the song plays, the page the cursor is on;
+    /// scrolls through): while the song plays and the view follows it, the
+    /// page the cursor is on;
     /// else where the wheel left them.
     pub(super) fn song_scroll(&self, layout: &SongLayout, row_count: usize) -> (u32, usize) {
         if self.song().is_none() {
@@ -212,7 +239,7 @@ impl Session {
         }
         let visible = layout.visible_measures();
         let last = self.song_measure_total(layout).saturating_sub(visible);
-        let x = if self.song_playing() {
+        let x = if self.song_playing() && !self.song_panel.is_scroll_free {
             (self.song_cursor_measure() as u32 / visible * visible).min(last)
         } else {
             self.song_panel.scroll.0.min(last)
@@ -247,6 +274,7 @@ impl Session {
             zoom: self.song_panel.zoom,
             taken_back: self.taken_back_lanes(),
             selected_clips: self.selected_clips(),
+            lasso: self.song_lasso(layout),
             hovered: self.song_panel.hovered,
             current_pattern: self.pattern().map(|pattern| pattern.id.as_str()),
         }
@@ -273,6 +301,7 @@ impl Session {
         match id {
             "save" => self.save_project(),
             "load" => self.load_project_menu(),
+            "dup" => self.duplicate_song(),
             "saveas" => self.open_export(Export::ProjectSaveAs),
             "export" => self.open_export(Export::Project),
             "import" => self.open_picker(Purpose::ImportProject),
@@ -283,8 +312,8 @@ impl Session {
                 Some(name) => self.show_entry(Id::SongButton("rename"), None, "Song name:".into(), name),
                 None => self.message = "no song to rename".into(),
             },
-            "loop" => self.toggle_loop(),
-            "fit" => self.fit_song_zoom(),
+            "loop" | "clearloop" | "rewind" | "follow" | "zoomout" | "zoomin" | "fit" | "reauto" | "songwav"
+            | "songstems" | "insert" | "delete-measure" => self.arrange_button(id),
             "delete" => {
                 if self.song().is_some() {
                     self.undoable(Self::remove_song);
@@ -301,6 +330,10 @@ impl Session {
         let (title, text) = match id {
             Id::ProjectName => ("Project name:", self.project_name()),
             Id::ProjectDescription => ("Project description:", self.info("description")),
+            Id::SongDescription => {
+                let Some(song) = self.song() else { return };
+                ("Song description:", song.description.clone())
+            }
             Id::SongPattern(p) => {
                 let Some(pattern) = self.editor.library().patterns.get(p) else { return };
                 ("Pattern name:", pattern.display_name().to_owned())
@@ -333,6 +366,8 @@ impl Session {
                     self.edited();
                 }
             }
+            Id::SongDescription => self.commit_song_description(text),
+            Id::LaneValue(lane, step) => self.commit_lane_value(lane, step, text),
             Id::SongPattern(p) => match self.editor.rename_pattern(p, text) {
                 Ok(true) => self.edited(),
                 Ok(false) => {}
@@ -372,6 +407,7 @@ impl Session {
         let playing = self.song_playing();
         let selected = self.editor.set_selected_song(index);
         self.song_panel.scroll = (0, 0);
+        self.song_panel.follow_playhead();
         if playing {
             self.playback.play_from(&self.editor, Mode::Song(selected), u64::from(self.transport.song_cursor));
         }
@@ -516,13 +552,15 @@ pub(super) mod tests {
         s.toggle_song_view(); // back to the grid
         s.set_size(SIZE);
         // The Load list opens under the header, not in a corner.
-        let anchor = s.song_button_rect("load");
+        let anchor = s.project_list_anchor();
         assert!(anchor.x > 100 && anchor.y > 0, "{anchor:?}");
         s.toggle_song_view();
-        assert_eq!(
-            s.song_button_rect("load"),
-            panel::find(&s.panel_layout(SIZE.0, SIZE.1, Scale::ONE).items, Id::SongButton("load")).unwrap().rect
-        );
+        s.run(Command::SongDescription);
+        type_entry(&mut s, "A tune");
+        assert_eq!(s.song().unwrap().description, "A tune");
+        s.run(Command::DuplicateSong);
+        assert_eq!((s.editor.selected_song(), s.song().unwrap().name.as_str()), (1, "s copy"));
+        s.undo();
         s.run(Command::RenameProject);
         assert_eq!(s.chrome.widgets.entry().map(|e| e.id), Some(Id::ProjectName));
         type_entry(&mut s, "From the menu");

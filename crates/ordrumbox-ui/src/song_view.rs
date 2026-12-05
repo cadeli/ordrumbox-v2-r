@@ -1,15 +1,15 @@
 //! The song panel, in the place of the grid: the song
 //! across the whole width — laid out like a DAW arrangement view: a ruler of measures along X, one row per
 //! pattern the song uses (named in a frozen first column), each clip a
-//! rectangle over its measures, the cursor —, and under it the project's
-//! strip (its widgets are panel items).
+//! rectangle over its measures, the cursor —, and under it the strip of the
+//! song's description (its widgets are panel items).
 //!
 //! [`SongLayout`] places everything; drawing and mouse spot-testing both use it.
 
 use crate::scale::Scale;
 use crate::scroll_thumb::{self, Edge};
 use ordrumbox_core::song::measures_for_pattern;
-use ordrumbox_core::{Pattern, Song, SongClip};
+use ordrumbox_core::{Pattern, RowSwitch, Song, SongClip};
 
 use crate::canvas::{Canvas, Rgb, fit, text_width};
 use crate::frame;
@@ -17,8 +17,9 @@ use crate::panel::{MENU_MARK, Rect, row_at};
 use crate::theme;
 
 /// The grid geometry, in px per scale unit. The frozen column is wide
-/// enough for a 16-character pattern name (8 px a glyph) and its 6 px margin.
-pub const LABEL_WIDTH: i32 = 134;
+/// enough for a 16-character pattern name (8 px a glyph), its 6 px margin and
+/// the row's mute and solo.
+pub const LABEL_WIDTH: i32 = 162;
 const ROW_HEIGHT: i32 = 22;
 const HEADER_HEIGHT: i32 = 18;
 /// Gap a clip leaves to its neighbours (1 px on each side).
@@ -31,8 +32,8 @@ const MEASURE_BAR: i32 = 14;
 const CLIP_EDGE: i32 = 6;
 /// Shortest thumb of a scroll bar.
 const MIN_THUMB: i32 = 12;
-/// Height of the project's strip under the song: two lines of widgets.
-const STRIP_HEIGHT: i32 = 30;
+/// Height of the strip under the song: a line of text.
+const STRIP_HEIGHT: i32 = 20;
 /// Gap between the song and the strip.
 const GAP: i32 = 8;
 
@@ -125,6 +126,8 @@ pub struct SongView<'a> {
     pub hovered: Option<SongSpot>,
     /// The id of the pattern the editors show: its row is marked.
     pub current_pattern: Option<&'a str>,
+    /// The rectangle a lasso draws, from a row and a measure to another.
+    pub lasso: Option<((usize, u32), (usize, u32))>,
 }
 
 impl SongView<'_> {
@@ -188,6 +191,8 @@ pub enum SongSpot {
     ClipEnd(usize),
     /// A row's pattern name.
     RowName(usize),
+    /// A row's mute or solo, beside its name.
+    RowSwitch(usize, RowSwitch),
     /// The bare grid: a row, a measure.
     Cell { row: usize, measure: u32 },
     /// A scroll bar.
@@ -215,7 +220,7 @@ pub struct SongLayout {
     scale: Scale,
     /// The song: its title line, then the ruler and the rows.
     pub grid: Rect,
-    /// The project's strip (its widgets).
+    /// The strip of the song's description (its widgets).
     pub strip: Rect,
     /// How wide a measure is drawn.
     zoom: MeasureZoom,
@@ -337,6 +342,12 @@ impl SongLayout {
         scroll_thumb::first_at(self.track(axis), pos, shown, total, MIN_THUMB * self.scale)
     }
 
+    /// X of the start of the measures, for tests that point at the first one shown.
+    #[cfg(test)]
+    pub(crate) fn body_x(&self, measure: u32) -> i32 {
+        self.measure_x(f64::from(measure), 0)
+    }
+
     /// X of measure `m` (fractional), with `first` the first measure shown.
     fn measure_x(&self, m: f64, first: u32) -> i32 {
         self.body_left() + ((m - f64::from(first)) * f64::from(self.measure_width())).round() as i32
@@ -424,7 +435,10 @@ impl SongLayout {
             .map(|row| view.scroll.1 + row)
             .filter(|&row| row < view.rows.len());
         if x < self.body_left() {
-            return row.map(SongSpot::RowName);
+            return row.map(|r| match self.row_switch_at(view, r, x, y) {
+                Some(switch) => SongSpot::RowSwitch(r, switch),
+                None => SongSpot::RowName(r),
+            });
         }
         let measure = view.scroll.0 + u32::try_from((x - self.body_left()) / self.measure_width()).ok()?;
         if measure >= view.grid_measures() {
@@ -448,6 +462,9 @@ impl SongLayout {
 mod add_buttons;
 mod automation;
 mod draw;
+mod lasso;
+mod overlaps;
+mod row_names;
 mod ruler;
 mod song_loop;
 mod zoom;
@@ -531,6 +548,7 @@ mod tests {
             selected_clips: vec![],
             hovered: None,
             current_pattern: None,
+            lasso: None,
         };
         let layout = SongLayout::new(1100, 680, Scale::ONE, 0, MeasureZoom::default());
         let (mw, rh) = (layout.measure_width(), layout.row_height());
@@ -594,6 +612,7 @@ mod tests {
                     selected_clips: vec![0, 1],
                     hovered: None,
                     current_pattern: Some("a"),
+                    lasso: Some(((0, 1), (3, 40))),
                 };
                 draw(&mut canvas, &view, &layout);
             }

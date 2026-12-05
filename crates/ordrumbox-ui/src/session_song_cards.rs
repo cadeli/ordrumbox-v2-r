@@ -1,75 +1,100 @@
 //! The song panel's widgets: in the header, the song's own buttons (new,
-//! rename, delete) under its list and the arrangement's (loop, zoom to fit)
-//! in the place of the live card; under the song, the project's strip (name,
-//! date, description, Save, Open, Export, Import).
+//! duplicate, rename, delete) under its list and the arrangement's (loop,
+//! view, exports, measures) in the place of the live card; under the song,
+//! the strip of its description.
 
 use super::Session;
 use super::session_panel::PanelLayout;
 use crate::canvas::fit;
+use crate::control::Style;
 use crate::panel::{self, Id, Item, Kind, Rect, Skin};
 use crate::scale::Scale;
 use crate::theme;
 use crate::view::HeaderControls;
 
 /// The song card's buttons: id and label.
-const SONG_BUTTONS: [(&str, &str); 3] = [("new", "NEW"), ("rename", "REN"), ("delete", "DEL")];
-/// The project strip's buttons: id and label.
-const PROJECT_BUTTONS: [(&str, &str); 5] =
-    [("save", "Save"), ("saveas", "Save as"), ("load", "Open"), ("export", "Export"), ("import", "Import")];
+const SONG_BUTTONS: [(&str, &str); 4] = [("new", "NEW"), ("dup", "DUP"), ("rename", "REN"), ("delete", "DEL")];
+/// The arrangement card's buttons, row by row: id and label.
+const ARRANGE_BUTTONS: [[(&str, &str); 4]; 3] = [
+    [("loop", "LOOP"), ("clearloop", "CLEAR"), ("rewind", "REWIND"), ("follow", "FOLLOW")],
+    [("zoomout", "ZOOM -"), ("zoomin", "ZOOM +"), ("fit", "FIT"), ("reauto", "RE-AUTO")],
+    [("songwav", "WAV"), ("songstems", "STEMS"), ("insert", "+ MEAS"), ("delete-measure", "- MEAS")],
+];
 
-/// The project strip, in px per scale unit: the width of its labels, its
-/// name and date fields, a button, and the gap between two things.
-const LABEL_W: i32 = 60;
-const NAME_W: i32 = 168;
-const DATE_W: i32 = 88;
-const BUTTON_W: i32 = 70;
-const GAP: i32 = 4;
+/// The strip under the song, in px per scale unit: its padding, the width of
+/// its label and the gap between two buttons.
+const STRIP_PAD: i32 = 4;
+const LABEL_W: i32 = 96;
+const BUTTON_GAP: i32 = 4;
 
 impl Session {
-    /// The song's buttons in the header, in song mode's cards.
+    /// The song's buttons and the arrangement's in the header, in song mode's cards.
     pub(super) fn song_card_items(&self, layout: &mut PanelLayout, c: &HeaderControls) {
-        for ((id, label), rect) in SONG_BUTTONS.into_iter().zip(c.pattern_buttons) {
+        let [first, .., last] = c.pattern_buttons;
+        let row = Rect::new(first.x, first.y, last.x + last.w - first.x, first.h);
+        for ((id, label), rect) in SONG_BUTTONS.into_iter().zip(columns(row, first.x - row.x, c)) {
             layout.items.push(button(id, label, false, rect).skinned(Skin::Card));
         }
-        let [looped, zoom_fit, ..] = c.triggers[0];
-        let is_looping = self.song_loop_region().is_some();
-        layout.items.push(button("loop", "LOOP", is_looping, looped).skinned(Skin::Card));
-        layout.items.push(button("fit", "FIT", false, zoom_fit).skinned(Skin::Card));
+        // Across the whole card: the room the live card gives the variation knob too.
+        let (left, [.., end]) = (c.macros[2].x, c.triggers[0]);
+        for (buttons, triggers) in ARRANGE_BUTTONS.into_iter().zip(c.triggers) {
+            let row = Rect::new(left, triggers[0].y, end.x + end.w - left, triggers[0].h);
+            for ((id, label), rect) in buttons.into_iter().zip(columns(row, 0, c)) {
+                layout.items.push(self.arrange_item(id, label, rect).skinned(Skin::Card));
+            }
+        }
     }
 
-    /// The project's strip under the song: its name, date and description,
-    /// then its file buttons.
+    /// The button `id` of the arrangement card: lit when what it switches is
+    /// on, greyed out when there is nothing for it to do.
+    fn arrange_item(&self, id: &'static str, label: &str, rect: Rect) -> Item {
+        let is_on = match id {
+            "loop" => self.song_loop_region().is_some(),
+            "follow" => !self.song_panel.is_scroll_free,
+            _ => false,
+        };
+        let has_nothing = match id {
+            "clearloop" => self.song_loop_marks().is_none(),
+            "reauto" => self.overridden_lanes().is_empty(),
+            _ => false,
+        };
+        if has_nothing {
+            let kind = Kind::Disabled { label: label.into(), style: Style::Stepper };
+            return Item::new(Some(Id::SongButton(id)), rect, kind);
+        }
+        button(id, label, is_on, rect)
+    }
+
+    /// The strip under the song: the description of the song shown, a click
+    /// edits it.
     pub(super) fn song_items(&self, layout: &mut PanelLayout, width: i32, height: i32, s: Scale) {
         let area = self.song_layout((width, height, s)).strip;
         if area.w <= 0 {
             return;
         }
-        let (mut x, y) = (area.x, area.y);
-        for (label, id, text, color, field_w) in [
-            ("Project", Some(Id::ProjectName), self.project_name(), theme::text(), NAME_W),
-            ("Date", None, self.info("date"), panel::dim(), DATE_W),
-        ] {
-            layout.items.push(Item::text(x, y + 2 * s, label, panel::dim(), s));
-            let field = Rect::new(x + LABEL_W * s, y, field_w * s, 12 * s);
-            let text = fit(&text, field.w, s);
-            layout.items.push(Item::new(id, field, Kind::Text { text, color }));
-            x = field.x + field.w + 3 * GAP * s;
-        }
-        // The description takes the rest of the line; a click edits it.
-        let rect = Rect::new(x, y, (area.x + area.w - x).max(0), 12 * s);
-        let description = self.info("description").replace('\n', " ");
-        let (text, color) = if description.is_empty() {
-            ("(description)".to_owned(), panel::dim())
-        } else {
-            (description, theme::text())
+        layout.items.push(Item::new(None, area, Kind::Card).skinned(Skin::Card));
+        let y = area.y + (area.h - 8 * s) / 2;
+        layout.items.push(Item::text(area.x + STRIP_PAD * s, y, "Description", theme::text(), s));
+        let left = area.x + LABEL_W * s;
+        let rect = Rect::new(left, y, (area.x + area.w - STRIP_PAD * s - left).max(0), 12 * s);
+        let description = self.song().map(|song| song.description.replace('\n', " "));
+        let (text, color) = match description {
+            Some(description) if !description.is_empty() => (description, theme::text()),
+            Some(_) => ("(click to describe the song)".to_owned(), panel::dim()),
+            None => (String::new(), panel::dim()),
         };
         let text = fit(&text, rect.w, s);
-        layout.items.push(Item::new(Some(Id::ProjectDescription), rect, Kind::Text { text, color }));
-        for (i, (id, label)) in PROJECT_BUTTONS.into_iter().enumerate() {
-            let x = area.x + i as i32 * (BUTTON_W + GAP) * s;
-            layout.items.push(button(id, label, false, Rect::new(x, y + 16 * s, BUTTON_W * s, 14 * s)));
-        }
+        let id = self.song().map(|_| Id::SongDescription);
+        layout.items.push(Item::new(id, rect, Kind::Text { text, color }));
     }
+}
+
+/// Four buttons of equal width across `row`, from `inset` past its left.
+fn columns(row: Rect, inset: i32, c: &HeaderControls) -> [Rect; 4] {
+    // The gap is a scale unit's multiple: the cards' controls are laid out in them.
+    let gap = BUTTON_GAP * (c.play.h / 20).max(1);
+    let w = (row.w - inset - 3 * gap) / 4;
+    std::array::from_fn(|i| Rect::new(row.x + inset + i as i32 * (w + gap), row.y, w, row.h))
 }
 
 /// A button of the song panel, `id` its name for [`Session::song_button`].
@@ -104,9 +129,10 @@ mod tests {
         let rect = |s: &super::Session, id| {
             panel::find(&s.panel_layout(SIZE.0, SIZE.1, Scale::ONE).items, Id::SongButton(id)).map(|i| i.rect)
         };
-        let ids = ["new", "rename", "delete", "loop", "fit", "save"];
+        let ids = ["new", "dup", "rename", "delete", "loop", "clearloop", "reauto", "fit", "delete-measure"];
         let before = ids.map(|id| rect(&s, id));
         assert!(before.iter().all(Option::is_some));
+        s.song_button("loop");
         s.song_button("delete");
         assert_eq!(ids.map(|id| rect(&s, id)), before);
     }

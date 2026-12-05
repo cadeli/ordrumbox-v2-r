@@ -9,12 +9,20 @@ use crate::panel::{Dropdown, Id};
 use crate::song_view::Row;
 
 impl Session {
-    /// A clip: repeat it after itself, or remove it.
-    pub(super) fn clip_menu(&mut self, c: usize, x: i32, y: i32) {
+    /// A clip: repeat it after itself, remove it, or split it at `measure`
+    /// when that is inside it.
+    pub(super) fn clip_menu(&mut self, c: usize, measure: u32, x: i32, y: i32) {
         let Some(clip) = self.song().and_then(|s| s.clips.get(c)).cloned() else { return };
         let title = clip_label(&self.pattern_label(&clip.pattern_id), &clip);
-        let lines = [(SongAction::RepeatClip(c), "Next".to_owned()), (SongAction::RemoveClip(c), "Delete".to_owned())];
-        let shortcuts = crate::menu::shown_shortcuts(&["Ctrl+D", "Delete"]);
+        let mut lines =
+            vec![(SongAction::RepeatClip(c), "Next".to_owned()), (SongAction::RemoveClip(c), "Delete".to_owned())];
+        let is_inside =
+            measure > clip.start_measure && f64::from(measure) < f64::from(clip.start_measure) + clip.length_measures;
+        if is_inside {
+            let split = SongAction::SplitClip(c, measure);
+            lines.push((split, format!("Split at measure {}", u64::from(measure) + 1)));
+        }
+        let shortcuts = crate::menu::shown_shortcuts(&["Ctrl+D", "Delete", ""][..lines.len()]);
         let menu = Dropdown::menu(Id::SongMenu, x, y, title, lines);
         self.chrome.widgets.open_dropdown(menu.with_shortcuts(shortcuts));
     }
@@ -77,6 +85,7 @@ impl Session {
             SongAction::MoveRowUp(r) => self.move_row(r, r.saturating_sub(1)),
             SongAction::MoveRowDown(r) => self.move_row(r, r + 1),
             SongAction::RemoveRow(id) => self.undoable(|s| s.remove_row(&id)),
+            SongAction::SplitClip(c, measure) => self.split_clip(c, measure),
         }
     }
 

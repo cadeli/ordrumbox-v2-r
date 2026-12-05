@@ -21,6 +21,8 @@ pub enum Command {
     Mixer,
     NewSong,
     RemoveSong,
+    DuplicateSong,
+    SongDescription,
     RenameProject,
     ProjectDescription,
     SaveProject,

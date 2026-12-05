@@ -78,8 +78,7 @@ pub fn help(id: Id) -> Option<Help> {
         Id::KitText(_) => ["Kit notes", "what the kit is, where it comes from; a click edits them"],
         Id::SongList => ["Song", "the song shown and played in song mode"],
         Id::SongButton(button) => song_button_help(button)?,
-        Id::ProjectName => ["Project name", "a click edits it"],
-        Id::ProjectDescription => ["Project description", "what the project is; a click edits it"],
+        Id::SongDescription => ["Song description", "what the song is; a click edits it"],
         Id::RecordAutomation => {
             ["Record automation", "while the song plays, the mixer's faders, M and S write its automation lanes"]
         }
@@ -117,19 +116,25 @@ pub fn help(id: Id) -> Option<Help> {
     })
 }
 
-/// A button of the song's cards and of the project's strip.
+/// A button of the song's cards.
 fn song_button_help(button: &str) -> Option<Help> {
     Some(match button {
         "new" => ["New song", "an empty song, its name typed"],
+        "dup" => ["Duplicate song", "a copy of the song, added and selected"],
         "rename" => ["Rename song", "the song's name, typed"],
         "delete" => ["Delete song", "the song removed (undo brings it back)"],
-        "loop" => ["Loop (Ctrl+L)", "the song's loop on or off; a drag on the ruler sets it"],
+        "loop" => ["Loop (Ctrl+L)", "the song's loop on or off; without one, over the clips selected"],
+        "clearloop" => ["Clear the loop", "the loop removed"],
+        "rewind" => ["Rewind (Home)", "back to the start of the song or of its loop"],
+        "follow" => ["Follow", "the view turns its pages with the playhead; scrolling turns it off"],
+        "zoomout" => ["Zoom out", "more measures across (Ctrl+wheel)"],
+        "zoomin" => ["Zoom in", "fewer measures across (Ctrl+wheel)"],
         "fit" => ["Fit", "the whole song across the panel"],
-        "save" => ["Save project", "into the user data folder"],
-        "saveas" => ["Save project as", "into a file picked"],
-        "load" => ["Open project", "one of the projects saved"],
-        "export" => ["Export project", "to an .odbox file"],
-        "import" => ["Import project", "from an .odbox file"],
+        "reauto" => ["Re-enable automation", "every lane a control took back, played again"],
+        "songwav" => ["Export WAV", "the song to a WAV file"],
+        "songstems" => ["Export stems", "one WAV per track of the song"],
+        "insert" => ["Insert a measure", "at the playhead; clips and automation move on"],
+        "delete-measure" => ["Delete the measure", "at the playhead, with its clips and automation"],
         _ => return None,
     })
 }

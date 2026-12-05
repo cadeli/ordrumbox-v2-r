@@ -191,6 +191,8 @@ mod session_scenarios;
 mod session_selection;
 #[path = "session_song.rs"]
 mod session_song;
+#[path = "session_song_arrange.rs"]
+mod session_song_arrange;
 #[path = "session_song_automation.rs"]
 mod session_song_automation;
 #[path = "session_song_cards.rs"]
@@ -199,12 +201,16 @@ mod session_song_cards;
 mod session_song_clip;
 #[path = "session_song_drag.rs"]
 mod session_song_drag;
+#[path = "session_song_lasso.rs"]
+mod session_song_lasso;
 #[path = "session_song_loop.rs"]
 mod session_song_loop;
 #[path = "session_song_menu.rs"]
 mod session_song_menu;
 #[path = "session_song_mouse.rs"]
 mod session_song_mouse;
+#[path = "session_song_value.rs"]
+mod session_song_value;
 #[path = "session_song_zoom.rs"]
 mod session_song_zoom;
 #[path = "session_synth.rs"]

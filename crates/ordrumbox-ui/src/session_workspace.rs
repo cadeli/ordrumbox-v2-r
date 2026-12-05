@@ -122,6 +122,9 @@ impl Session {
     /// Show `workspace`. What plays goes on: the view does not change the mode.
     pub(super) fn set_workspace(&mut self, workspace: Workspace) {
         self.workspace = workspace;
+        if workspace == Workspace::Song {
+            self.song_panel.is_pattern_pinned = false;
+        }
         self.kit_editor.sample = None;
         self.chrome.widgets.focus = None;
         self.chrome.widgets.close_dropdown();
@@ -158,7 +161,7 @@ impl Session {
     /// While a song plays, the grid and the piano roll show the pattern it
     /// plays now; called every frame (`Session::update`).
     pub(super) fn follow_song_pattern(&mut self) {
-        if !matches!(self.workspace, Workspace::Grid | Workspace::PianoRoll) {
+        if !matches!(self.workspace, Workspace::Grid | Workspace::PianoRoll) || self.song_panel.is_pattern_pinned {
             return;
         }
         let Some(clip) = self.song_clip_playing().filter(|clip| clip.pattern != self.pattern_index) else { return };

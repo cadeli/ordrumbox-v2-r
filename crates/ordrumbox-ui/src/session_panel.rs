@@ -219,7 +219,13 @@ impl Session {
     /// none). It is shown for every main editor (grid, piano roll, song, synth,
     /// the kit editor) whenever it is toggled on and the window is wide enough.
     pub fn track_editor_width(&self, width: i32, scale: Scale) -> i32 {
-        if self.chrome.panes.track_editor() && width >= 480 * scale { panel_width(width, scale) } else { 0 }
+        if self.is_track_editor_shown() && width >= 480 * scale { panel_width(width, scale) } else { 0 }
+    }
+
+    /// The track editor is not folded in the view shown (the song panel folds
+    /// its own, closed at first).
+    pub(super) fn is_track_editor_shown(&self) -> bool {
+        self.chrome.panes.track_editor(self.song_view_open())
     }
 
     /// A drop-down list or a number entry is open (it takes every key and click).
@@ -235,7 +241,8 @@ impl Session {
 
     /// The track editor on its Generate tab.
     pub fn show_generation_tab(&mut self) {
-        self.chrome.panes.show_track_editor();
+        let in_song = self.song_view_open();
+        self.chrome.panes.show_track_editor(in_song);
         self.editors.tab = EditorTab::Generate;
     }
 }
@@ -752,11 +759,13 @@ mod tests {
         assert!(layout.items.iter().any(|i| matches!(i.id, Some(Id::TrackVolume(_)))));
         assert!(!layout.items.iter().any(|i| matches!(i.id, Some(Id::Master(_)))));
         assert!(layout.right > 0);
-        // The song panel keeps it.
+        // The song panel folds its own, closed until asked for.
         s.toggle_song_view();
         let layout = s.panel_layout(SIZE.0, SIZE.1, SIZE.2);
-        assert!(layout.items.iter().any(|i| matches!(i.id, Some(Id::ProjectName))));
-        assert!(layout.right > 0);
+        assert!(layout.items.iter().any(|i| matches!(i.id, Some(Id::SongButton("new")))));
+        assert_eq!(layout.right, 0);
+        s.toggle_track_editor();
+        assert!(s.panel_layout(SIZE.0, SIZE.1, SIZE.2).right > 0);
         // The mixer too.
         s.toggle_song_view();
         s.toggle_mixer();

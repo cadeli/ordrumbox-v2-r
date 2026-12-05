@@ -492,7 +492,7 @@ empty.</p>
 <tr><td><strong>SHUF</strong></td><td>A random sample of the kit on every track (<kbd>Shift</kbd>+<kbd>K</kbd>).</td></tr>
 <tr><td><strong>VIEW</strong></td><td><strong>GRID</strong> <strong>ROLL</strong> <strong>SYNTH</strong> <strong>MIX</strong> <strong>KIT</strong></td><td>The main editor shown (lit); the song panel is the mode switch's <strong>SONG</strong>. <strong>KIT</strong> toggles the kit editor.</td></tr>
 </table>
-<p>The style list, the scale, the key and the three knobs change no note: they are kept with the pattern and wait for the next click on <strong>♫</strong>, <strong>DRUMS</strong>, <strong>BASS</strong> or <strong>CHORDS</strong> (VAR for the next loop of Evolve and Perform). Only a button writes notes. In song mode the <strong>ARRANGE</strong> card takes the place of LIVE: <strong>LOOP</strong> and <strong>FIT</strong> (<a href="#song">section 11</a>).</p>
+<p>The style list, the scale, the key and the three knobs change no note: they are kept with the pattern and wait for the next click on <strong>♫</strong>, <strong>DRUMS</strong>, <strong>BASS</strong> or <strong>CHORDS</strong> (VAR for the next loop of Evolve and Perform). Only a button writes notes. In song mode the <strong>ARRANGE</strong> card takes the place of LIVE: the loop, the view, the exports and the measures (<a href="#song">section 11</a>).</p>
 
 <!-- ───────────────────────────────────────────────────────────── -->
 <h2 id="status">6. Status line and action log</h2>
@@ -828,13 +828,11 @@ on a timeline of measures.</p>
       a few measures past the song's end, where clips can be added, pasted or dropped. At the end of the rows, the
       <strong>+ NEW PATTERN</strong> button, which adds a pattern at the playhead; under it the
       <strong>automation lanes</strong> and the <strong>+ NEW AUTOMATION</strong> button
-      (<a href="#automation">see Automation lanes</a>). <kbd>F2</kbd> folds the track editor, for a taller timeline.</li>
-  <li><strong>Project strip</strong> (under the grid): the project's name and description (click to edit), its date,
-      and the buttons <strong>Save</strong>, <strong>Save as</strong>, <strong>Open</strong>, <strong>Export</strong>,
-      <strong>Import</strong>.</li>
-  <li><strong>Header</strong>: the <strong>SONG</strong> card has the song list, <strong>NEW</strong>, <strong>REN</strong>
-      (rename) and <strong>DEL</strong>; the <strong>ARRANGE</strong> card, in the place of LIVE, <strong>LOOP</strong>
-      (<a href="#song-loop">the song's loop</a> on or off) and <strong>FIT</strong> (the whole song across the panel).</li>
+      (<a href="#automation">see Automation lanes</a>). The track editor is folded in this panel until <kbd>F2</kbd> shows it. Each row has <strong>M</strong> and <strong>S</strong> beside its name, to mute or solo it in this song (saved with it, and heard in its exports). Clips of a row that lie over each other are marked in red.</li>
+  <li><strong>Description strip</strong> (under the grid): the song's description (click to edit). The project's
+      name, description, save, open, export and import are in the <strong>File</strong> menu.</li>
+  <li><strong>Header</strong>: the <strong>SONG</strong> card has the song list, <strong>NEW</strong>, <strong>DUP</strong>,
+      <strong>REN</strong> (rename) and <strong>DEL</strong>; the <strong>ARRANGE</strong> card is in the place of LIVE.</li>
 </ul>
 <p>Opening the song panel chooses <strong>SONG</strong> in the header's mode switch (<a href="#header">section 5</a>),
 so that <kbd>Space</kbd>, the tempo and <strong>REC</strong> are the song's; a pattern playing plays on until
@@ -845,16 +843,19 @@ so that <kbd>Space</kbd>, the tempo and <strong>REC</strong> are the song's; a p
 <h3>Buttons</h3>
 <table>
 <tr><th>Button</th><th>What it does</th></tr>
-<tr><td>Save</td><td>Write <code>songs/&lt;name&gt;.odbox</code> in the user data folder.</td></tr>
-<tr><td>Save as</td><td>Write the project file to a folder you pick.</td></tr>
-<tr><td>Open</td><td>List the saved projects and open one (replaces the library; confirmed).</td></tr>
-<tr><td>Export</td><td>Write the project file to a folder you pick.</td></tr>
-<tr><td>Import</td><td>Read a <code>.odbox</code> file (replaces the library; confirmed).</td></tr>
 <tr><td>NEW (SONG card)</td><td>Add a song.</td></tr>
+<tr><td>DUP</td><td>Add a copy of the song shown, and select it.</td></tr>
 <tr><td>REN</td><td>Rename the song shown.</td></tr>
 <tr><td>DEL</td><td>Remove the song shown.</td></tr>
-<tr><td>LOOP (ARRANGE card)</td><td>Turn the song's loop on or off.</td></tr>
+<tr><td>LOOP (ARRANGE card)</td><td>Turn the song's loop on or off; without one, make it over the clips selected, else over four measures from the playhead.</td></tr>
+<tr><td>CLEAR</td><td>Remove the loop.</td></tr>
+<tr><td>REWIND</td><td>Back to the start of the song, or of its loop.</td></tr>
+<tr><td>FOLLOW</td><td>While lit, the view turns its pages with the playhead. Scrolling sideways while the song plays turns it off.</td></tr>
+<tr><td>ZOOM -, ZOOM +</td><td>Show more or fewer measures.</td></tr>
 <tr><td>FIT</td><td>Zoom so that the whole song shows, with a few measures after it.</td></tr>
+<tr><td>RE-AUTO</td><td>Play again every automation lane a control took back.</td></tr>
+<tr><td>WAV, STEMS</td><td>Export the song, whole or one file per track.</td></tr>
+<tr><td>+ MEAS, - MEAS</td><td>Insert an empty measure at the playhead, or delete that measure; clips and automation move together.</td></tr>
 </table>
 
 <h3>Mouse</h3>
@@ -866,10 +867,13 @@ so that <kbd>Space</kbd>, the tempo and <strong>REC</strong> are the song's; a p
 <tr><td>Double-click an empty cell of the song</td><td>Add the row's pattern at that measure, selected (one undo step). A single click only selects nothing.</td></tr>
 <tr><td>Click a clip</td><td>Select it (a pink outline): <kbd>Delete</kbd> removes it, <kbd>Ctrl</kbd>+<kbd>D</kbd> repeats it right after itself, the copy then selected.</td></tr>
 <tr><td><kbd>Shift</kbd>+click a clip</td><td>Add it to the selection, or take it out.</td></tr>
-<tr><td>Drag a clip's right edge</td><td>Repeat its pattern for longer or shorter, in whole repeats.</td></tr>
+<tr><td>Drag a clip's right edge</td><td>Repeat its pattern for longer or shorter, in whole repeats (<kbd>Shift</kbd>: by beats).</td></tr>
+<tr><td>Drag from an empty cell</td><td>Select the clips the rectangle touches (<kbd>Shift</kbd>: added to those selected).</td></tr>
+<tr><td>Click <strong>M</strong> or <strong>S</strong> beside a row's name</td><td>Mute or solo the row in this song.</td></tr>
+<tr><td><kbd>Alt</kbd> + <kbd>Left</kbd> / <kbd>Right</kbd></td><td>Move the clips selected one measure.</td></tr>
 <tr><td>Click a row's name</td><td>Show its pattern (its row is then marked).</td></tr>
 <tr><td>Drag a clip sideways</td><td>Move it, and the others selected with it, whole measures at a time (the wheel scrolls during the drag).</td></tr>
-<tr><td>Double-click a clip</td><td>Open its pattern in the grid, in pattern mode.</td></tr>
+<tr><td>Double-click a clip</td><td>Open its pattern in the grid, in pattern mode; while the song plays, it plays on and the grid stays on that pattern.</td></tr>
 <tr><td>Drag a row by its name</td><td>Move the row up or down, in this song only.</td></tr>
 <tr><td>Wheel</td><td>Scroll the measures (<kbd>Shift</kbd>: the rows). The scroll bars can be clicked or dragged.</td></tr>
 <tr><td>Drag an end of the horizontal scroll bar's thumb (its light handles)</td><td>Zoom, as on a DAW timeline: show more or fewer measures, the other end staying where it is. Drag the thumb's middle to scroll.</td></tr>
@@ -886,9 +890,9 @@ A menu line that has a key shows it at its right end (<strong>Next</strong> <kbd
 <table>
 <tr><th>On</th><th>Items</th></tr>
 <tr><td>A row's name</td><td><strong>Add at measure n</strong> (the playhead's), <strong>Move up</strong>, <strong>Move down</strong>, <strong>Delete row</strong></td></tr>
-<tr><td>A clip</td><td><strong>Next</strong> (the same clip right after it, as <kbd>Ctrl</kbd>+<kbd>D</kbd>), <strong>Delete</strong>; on one of several selected, both act on them all</td></tr>
+<tr><td>A clip</td><td><strong>Next</strong> (the same clip right after it, as <kbd>Ctrl</kbd>+<kbd>D</kbd>), <strong>Delete</strong>, <strong>Split at measure n</strong> (when the measure clicked is inside it; the second part starts its pattern over); on one of several selected, the first two act on them all</td></tr>
 <tr><td>An empty cell</td><td><strong>Add here</strong> (the row's pattern at that measure)</td></tr>
-<tr><td>The ruler</td><td><strong>Turn the loop on / off</strong>, <strong>Remove the loop</strong></td></tr>
+<tr><td>The ruler</td><td><strong>Turn the loop on / off</strong>, <strong>Remove the loop</strong>, <strong>Insert a measure</strong>, <strong>Delete measure</strong>, and for the loop's measures <strong>Repeat</strong> and <strong>Delete</strong>. Clips and automation move together.</td></tr>
 <tr><td>An automation lane's name (left or right click)</td><td><strong>Re-enable lane</strong> (when taken back), <strong>Bypass lane</strong> / <strong>Play the lane</strong>, <strong>Move up</strong>, <strong>Move down</strong>, <strong>Taller</strong>, <strong>Shorter</strong>, <strong>Clear all points</strong>, <strong>Delete lane</strong>, <strong>Delete all lanes</strong></td></tr>
 </table>
 
@@ -952,7 +956,7 @@ then the control, and its lane appears under the patterns. The panel opens zoome
       step alone (a click) holds for its step.</li>
   <li><strong>Move a segment</strong>: a press on the line of a level already drawn grabs it, from its change to the next;
       drag up or down to move it as one.</li>
-  <li><strong>Erase</strong>: the same with the right button, back to what the patterns say.</li>
+  <li><strong>Erase</strong>: the same with the right button dragged, back to what the patterns say. On a level's lane, a right-click without a drag opens the value's menu: <strong>Enter a value...</strong> (in the lane's unit, for the segment) or <strong>Erase</strong>. A level lane two rows tall or more shows its range under its name.</li>
   <li><strong>Steps</strong>: a selection is made of whole measures, beats or steps, as fine as the ruler is marked at that
       zoom; hold <kbd>Shift</kbd> to select steps at any zoom. Only the steps selected change.</li>
   <li><strong>Read</strong>: while you draw, and when the mouse is over a lane, a tooltip gives the value under it

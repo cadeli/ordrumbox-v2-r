@@ -66,6 +66,8 @@ pub enum SongAction {
     MoveRowDown(usize),
     /// Every clip of the pattern of this id removed: its row.
     RemoveRow(String),
+    /// The clip cut in two at this measure.
+    SplitClip(usize, u32),
 }
 
 /// An action of the loop's menu (the song ruler's).
@@ -73,6 +75,12 @@ pub enum SongAction {
 pub enum LoopAction {
     Toggle,
     Clear,
+    /// An empty measure inserted at this one.
+    InsertMeasure(u32),
+    /// Measures `first..end` deleted, with their clips and automation.
+    DeleteMeasures(u32, u32),
+    /// Measures `first..end` repeated right after themselves.
+    RepeatMeasures(u32, u32),
 }
 
 /// An action of a piano roll menu, on the track it shows.
@@ -112,6 +120,10 @@ pub enum AutomationAction {
         target: AutomationTarget,
         instrument: String,
     },
+    /// A value typed for the segment of lane `.0` at step `.1`.
+    EnterValue(usize, u32),
+    /// The segment of lane `.0` at step `.1` given back to the pattern.
+    Erase(usize, u32),
     /// A lane, by its index, that a control took back, played again.
     Reenable(usize),
     Taller(usize),
