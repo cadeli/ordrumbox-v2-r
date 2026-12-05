@@ -1,6 +1,7 @@
-//! Automation lanes in a library or project file: `{instrument, target, rows, points}`,
-//! each point `{step, value}`, a `null` value giving the control back to
-//! the pattern; `rows` (how tall it is drawn) only when more than one.
+//! Automation lanes in a library or project file: `{instrument, target, rows,
+//! bypassed, points}`, each point `{step, value}`, a `null` value giving the
+//! control back to the pattern; `rows` (how tall it is drawn) only when more
+//! than one, `bypassed` only when true.
 
 use super::{AutomationLane, AutomationPoint, AutomationTarget, kept};
 use crate::json::{Object, Value};
@@ -34,6 +35,13 @@ impl AutomationLane {
                 Some(rows) => lane.set_row_count(rows as u32),
                 None => issues
                     .push(Issue::new(format!("{at}.rows"), format!("not 1 to {} ({raw}), kept at 1", Self::MAX_ROWS))),
+            }
+        }
+        match object.get("bypassed").filter(|v| !v.is_null()) {
+            None => {}
+            Some(Value::Bool(is_bypassed)) => lane.set_bypassed(*is_bypassed),
+            Some(other) => {
+                issues.push(Issue::new(format!("{at}.bypassed"), format!("not true or false ({other}), played")));
             }
         }
         let points = match object.get("points").filter(|v| !v.is_null()) {
@@ -71,6 +79,9 @@ impl AutomationLane {
         });
         if self.row_count > 1 {
             object.insert("rows", Value::from(self.row_count));
+        }
+        if self.is_bypassed {
+            object.insert("bypassed", Value::from(true));
         }
         object.insert("points", Value::Array(points.collect()));
         Value::Object(object)

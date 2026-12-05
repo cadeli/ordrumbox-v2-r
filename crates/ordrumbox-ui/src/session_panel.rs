@@ -510,12 +510,10 @@ mod tests {
         s.mouse_up();
         assert!(!s.song_view_open());
         assert_eq!(lit(&s), [true, false]);
-        // The views leave the mode as it is: only the switch changes it.
+        // Opening the song panel chooses the song mode; the other views leave it.
         s.run(crate::menu::Command::SongView);
         assert!(s.song_view_open());
-        assert_eq!(lit(&s), [true, false]);
-        click(&mut s, c.mode[1].x + 2, c.mode[1].y + 2);
-        s.mouse_up();
+        assert_eq!(lit(&s), [false, true]);
         for view in [ViewButton::Grid, ViewButton::PianoRoll, ViewButton::Synth, ViewButton::Mixer, ViewButton::Song] {
             s.show_view(view);
             assert_eq!(lit(&s), [false, true], "view {view:?}");

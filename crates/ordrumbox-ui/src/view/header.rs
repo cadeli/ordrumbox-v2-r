@@ -25,6 +25,9 @@ pub const MACROS: [(&str, &str); 3] = [
 pub const WAITING_TITLE: &str = "NEXT";
 /// The pattern card's title in song mode, where it holds the song list.
 pub const SONG_TITLE: &str = "SONG";
+/// The live card's title in song mode, where it holds the arrangement's
+/// buttons.
+pub const ARRANGE_TITLE: &str = "ARRANGE";
 
 /// The title of the card that takes the place of the edit and generation
 /// cards in song mode, where they have nothing to act on.

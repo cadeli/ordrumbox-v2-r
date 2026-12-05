@@ -27,7 +27,7 @@ impl Session {
     /// A press on the ruler at `x`, on measure `measure`: a new loop or, a click, none.
     pub(super) fn press_ruler(&mut self, size: (i32, i32, Scale), x: i32, measure: u32) {
         let layout = self.song_layout(size);
-        let first = self.song_scroll(&layout, self.song_rows().len() + self.song_lane_rows()).0;
+        let first = self.song_scroll(&layout, self.song_grid_rows()).0;
         let anchor = layout.step_at(x, first);
         self.song_panel.loop_drag = Some(LoopDrag::New { anchor, press_x: x, measure, started: false });
     }
@@ -42,7 +42,7 @@ impl Session {
     pub(super) fn loop_drag_move(&mut self, size: (i32, i32, Scale), x: i32) -> bool {
         let Some(drag) = self.song_panel.loop_drag else { return false };
         let layout = self.song_layout(size);
-        let first = self.song_scroll(&layout, self.song_rows().len() + self.song_lane_rows()).0;
+        let first = self.song_scroll(&layout, self.song_grid_rows()).0;
         let snap = layout.snap_steps();
         let total = self.song().map_or(1, |song| song.length_measures().max(1.0).ceil() as u32) * STEPS_PER_MEASURE;
         let before = self.song_loop_marks();
@@ -143,7 +143,7 @@ mod tests {
     /// The ruler's y, and the x of step `step` there.
     fn step_x(s: &Session, step: u32) -> (i32, i32) {
         let layout = s.song_layout(SIZE);
-        let first = s.song_scroll(&layout, s.song_rows().len()).0;
+        let first = s.song_scroll(&layout, s.song_grid_rows()).0;
         let x = on_ruler(s, |x, spot| matches!(spot, SongSpot::Ruler(_)) && layout.step_at(x, first) == step);
         (x + 2, ruler_y(s))
     }

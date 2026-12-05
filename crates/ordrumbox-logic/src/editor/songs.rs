@@ -19,6 +19,7 @@ use ordrumbox_core::song::{DEFAULT_BPM, clamp_bpm, measures_for_pattern};
 use ordrumbox_core::{Song, SongClip};
 
 mod automation;
+mod clips;
 
 /// The loop length after a clip edit: the end of the last clip, none
 /// without clips.

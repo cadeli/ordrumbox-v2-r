@@ -154,6 +154,10 @@ impl Session {
     pub fn run(&mut self, command: Command) {
         use Command as C;
         self.chrome.menu = None;
+        // In the song panel, the Edit menu's selection and clipboard are the clips'.
+        if self.song_view_open() && self.run_clip_command(command) {
+            return;
+        }
         match command {
             C::Save => self.save(),
             C::ImportMidi => self.open_picker(Purpose::ImportMidi),

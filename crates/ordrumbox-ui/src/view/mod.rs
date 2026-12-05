@@ -63,7 +63,7 @@ fn box_off_color() -> Rgb {
 /// its shortcut; Help > Keyboard shortcuts lists them all).
 const HELP: &str = "F10 or ALT: menus   ARROWS: cursor   ENTER or click: step on/off   SHIFT+ARROWS: select   ALT+ARROWS: nudge note   TAB: track editor   F1: all keys";
 /// The same in the song panel.
-const SONG_HELP: &str = "SONG   click: act   right-click: menu   SPACE: play   ARROWS: cursor, pattern   DELETE: the clip selected   F3 or ESC: grid";
+const SONG_HELP: &str = "SONG   click: act   right-click: menu   SPACE: play   ARROWS: cursor, pattern   DELETE: the clips selected   F3 or ESC: grid";
 /// The same in the piano roll.
 const ROLL_HELP: &str =
     "PIANO ROLL   click: add / select   double-click: delete   drag: move   right-click: menu   F4 or ESC: grid";

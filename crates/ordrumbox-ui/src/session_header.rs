@@ -5,7 +5,8 @@
 //! Perform, the variation macro, the triggers), the kit and the views. Every
 //! control that acts on the whole pattern is here; the menus keep them too.
 //! In song mode, a spectrum of the sound playing takes the place of the
-//! edit and generation cards.
+//! edit and generation cards, and the song's buttons that of the pattern's
+//! and the live card's (`session_song_cards.rs`).
 
 use ordrumbox_core::scales::OCTAVE;
 use ordrumbox_core::steps::MAX_BEATS;
@@ -81,6 +82,9 @@ impl Session {
             let y = c.play.y + (c.play.h - 8 * scale) / 2;
             layout.items.push(Item::text(at.x + TITLE_PAD * scale, y, "no pattern", theme::muted(), scale));
         }
+        if self.workspace == Workspace::Song {
+            self.song_card_items(layout, &c);
+        }
         self.view_buttons(layout, &c);
         // The controls in the cards' look; the texts keep their own colours.
         for item in &mut layout.items[first..] {
@@ -99,6 +103,7 @@ impl Session {
             let (title, color) = match card {
                 None => (view::SPECTRUM_TITLE, theme::text()),
                 Some(HeaderCard::Pattern) if self.workspace == Workspace::Song => (view::SONG_TITLE, theme::text()),
+                Some(HeaderCard::Live) if self.workspace == Workspace::Song => (view::ARRANGE_TITLE, theme::text()),
                 Some(HeaderCard::Pattern) if waiting.is_some() => {
                     (view::WAITING_TITLE, if waiting == Some(true) { theme::LIVE } else { theme::muted() })
                 }

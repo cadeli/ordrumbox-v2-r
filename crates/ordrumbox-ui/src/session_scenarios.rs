@@ -246,15 +246,18 @@ fn a_pattern_chosen_while_playing_waits_for_the_loop_to_end_and_says_so() {
 }
 
 #[test]
-fn space_in_song_mode_plays_the_song_and_the_song_view_alone_does_not() {
+fn opening_the_song_view_chooses_the_song_unless_a_pattern_plays() {
     let (mut s, mut audio) = session(LIBRARY);
+    // A pattern playing goes on: the view opens, and says how to hear the song.
+    s.toggle_play();
     s.toggle_song_view();
-    s.toggle_play();
     run(&mut s, &mut audio, 1000);
-    assert_eq!(mode(&s), Mode::Pattern(0));
+    assert_eq!((mode(&s), s.workspace), (Mode::Pattern(0), Workspace::Song));
+    assert!(s.message.contains("SONG"), "{}", s.message);
     s.toggle_play();
+    // Stopped, opening it chooses the song: Space plays it, from the grid too.
     s.show_view(ViewButton::Grid);
-    s.show_mode(PlayMode::Song);
+    s.toggle_song_view();
     s.show_view(ViewButton::Grid);
     s.toggle_play();
     run(&mut s, &mut audio, 1000);

@@ -15,7 +15,7 @@ const SWING_PAIR: i32 = 2;
 /// lane plays every note its own probability would, the lane then deciding
 /// note by note ([`NoteLanes::plays`]); as it is without one.
 pub(super) fn lane_pattern<'a>(lanes: &[AutomationLane], pattern: &'a Pattern) -> Cow<'a, Pattern> {
-    let has_lane = |track: &Track| lanes.iter().any(|lane| lane.is_for(&track.name, AutomationTarget::Probability));
+    let has_lane = |track: &Track| lanes.iter().any(|lane| lane.plays_for(&track.name, AutomationTarget::Probability));
     if !pattern.tracks.iter().any(has_lane) {
         return Cow::Borrowed(pattern);
     }
@@ -43,7 +43,7 @@ impl NoteLanes {
         let value = |target: AutomationTarget| {
             lanes_value_at(lanes, &track.name, target, step).map(|value| target.to_control(value))
         };
-        let has_probability = lanes.iter().any(|lane| lane.is_for(&track.name, AutomationTarget::Probability));
+        let has_probability = lanes.iter().any(|lane| lane.plays_for(&track.name, AutomationTarget::Probability));
         let own_probability = track.effective_probability();
         Self {
             transpose: value(AutomationTarget::Transpose),

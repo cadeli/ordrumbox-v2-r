@@ -133,7 +133,7 @@ that play: 1–9 (mute, Shift: solo) and Q–P (hear a track) are read by their 
   tempo), PATTERN (the pattern list, its length, new, duplicate, and INFO: its name, description and tags in one form),
   EDIT (quantize, humanize, clear, compact), GENERATE (style, ♫, the drum, bass and chord
   lines, scale, key, the NRG and CPLX macros), LIVE (the Perform LED left of its title and the EVOLVE LED at its right, the VAR macro
-  and the twelve triggers below), KIT and VIEW. Everything that acts on the
+  and the twelve triggers below; **ARRANGE** in the song view), KIT and VIEW. Everything that acts on the
   whole pattern is there; the menus keep it too. In the song view, a SPECTRUM card takes
   the place of EDIT and GENERATE: the sound playing in 32 bands, from 30 Hz to 16 kHz.
 - **Generate, Evolve, Perform**: three ways the app writes or plays for you. **Generate** writes
@@ -179,15 +179,15 @@ that play: 1–9 (mute, Shift: solo) and Q–P (hear a track) are read by their 
   buttons as if pressed: yellow from the loop before, green while heard. It is saved with the pattern, one undo step, and the WAV
   and stem exports play it as it was heard (not the MIDI export).
 - **PATT** / **SONG** (the mode switch of the header): what **Space** plays, the
-  pattern in a loop or the song. Only the switch changes it: the views (grid, piano roll,
-  song panel, synth, mixer, and their keys) leave it as it is. In song mode the grid and
+  pattern in a loop or the song. Opening the song panel chooses **SONG**, unless a pattern
+  is playing: it then plays on. The other views (grid, piano roll, synth, mixer, and their
+  keys) leave the switch as it is. In song mode the grid and
   the piano roll show the pattern the song is playing, with its playhead. Back from the
   song to the pattern, the pattern keeps the song's tempo.
 - **The PATTERN list** of the header opens on the styles, each with how many patterns it
   has; a style opens its patterns. A pattern's style is its first tag that is not a feature
   (bass, chords, lead, pad, synth, organ, strings, brass, piano, clavinet, arpeggio,
-  polyrhythm, polymeter). Its tags are edited on the song screen, under its description (a
-  click), in the header's INFO form, or with Pattern > Tags...: `funk, bass, chords`, the style first. Style tags teach the
+  polyrhythm, polymeter). Its tags are edited in the header's INFO form, or with Pattern > Tags...: `funk, bass, chords`, the style first. Style tags teach the
   learned styles; features do not.
 - **Space**: play / stop. A song stops where it is and **Space** goes on from that
   measure; **Home** (or the keypad's **Enter**) goes back to the first beat, or measure.
@@ -207,15 +207,30 @@ that play: 1–9 (mute, Shift: solo) and Q–P (hear a track) are read by their 
   the first beat), **Ctrl + L** and the **right-click** menu turn the loop off, on, or remove it.
   A **double-click** on a clip of the song panel opens its pattern in the grid, in
   pattern mode.
+- **The song panel**: the song's timeline, one row per pattern, each clip bearing its
+  pattern's name; the ruler goes a few measures past the song's end, where clips can be
+  added, pasted or dropped. Under it, the project: its name, date and description, **Save**,
+  **Save as**, **Open**, **Export**, **Import**. In the header, the **SONG** card has the song
+  list, **NEW**, **REN** (rename) and **DEL**; the **ARRANGE** card, **LOOP** (the song's loop
+  on or off) and **FIT** (the whole song across the panel). **F2** folds the track editor,
+  for a taller timeline.
 - **Song panel clicks**: the left button acts, a **right-click** opens the menu of what is
-  under it. A click on an empty cell adds the row's pattern there; on a clip, selects it
-  (**Delete** removes it, **Ctrl + D** repeats it right after itself); on a pattern of the
-  list or a row's name, shows that pattern. The help line at the bottom of the window says
+  under it. A **double-click** on an empty cell adds the row's pattern there (a single click
+  only selects nothing). A click on a clip selects it, **Shift + click** adds it to the
+  selection or takes it out, **Ctrl + A** takes them all, **Esc** none. The clips selected
+  move together when one is dragged; **Delete** removes them, **Ctrl + D** repeats them right
+  after themselves, **Ctrl + C**, **Ctrl + X** and **Ctrl + V** copy, cut and paste them (at the
+  measure under the pointer, else the cursor's). Drag a clip's **right edge** to repeat its
+  pattern for longer or shorter, in whole repeats. A click on a row's name shows its pattern;
+  a drag moves the row. Each edit is one undo step. The help line at the bottom of the window says
   what the mouse does on what is under the pointer, in every view. A name that has a menu
   is drawn lighter under the pointer, with a **v** at its end, and a menu line that has a
   key shows it at its right end.
+- **+ NEW PATTERN** in the song panel, at the end of the song's rows and above the
+  automation lanes, opens the PATTERN list's styles, each with its patterns; the one
+  picked is added to the song at the playhead.
 - **Automation lanes** in the song panel: **+ NEW AUTOMATION**, under the song's
-  rows, lists the instruments the song's patterns play; pick one, then the control: **Mute**,
+  rows and lanes, lists the instruments the song's patterns play; pick one, then the control: **Mute**,
   **Solo**, **Volume**, **Pan**, **Cutoff**, **Q**, **Echo send**, **Reverb send**, **Reverb mix**,
   **Delay mix**, **Delay feedback**, **Saturation**, **Bitcrush**, **Hard clip**, **Comp mix**,
   **Transpose**, **Probability** or **Groove**, and a lane for it appears under the patterns. The panel opens zoomed in
@@ -232,7 +247,9 @@ that play: 1–9 (mute, Shift: solo) and Q–P (hear a track) are read by their 
   value under it (`KICK Volume -4.5 dB at 2.3`). A press on the line of a level already
   drawn grabs its segment (from its change to the next): drag up or down to move it as one.
   A lane can be one to four rows tall: drag its bottom edge in the names column, or use
-  **Taller** / **Shorter** in its menu (saved with the song). With the **right button**, the selection is erased, back to
+  **Taller** / **Shorter** in its menu (saved with the song); a new Volume, Pan or Transpose
+  lane starts two rows tall, with a dashed line at its neutral value (0 dB, center, 0 st).
+  With the **right button**, the selection is erased, back to
   what the patterns say. The selection is made of whole measures, beats or steps, as fine
   as the ruler is marked at that zoom; hold **Shift** to select steps at any zoom. Only
   the steps selected change. Where a lane sets nothing, the instrument plays as its
@@ -244,8 +261,10 @@ that play: 1–9 (mute, Shift: solo) and Q–P (hear a track) are read by their 
   a transposed note keeps its pitch to its end (the track's transpose LFO still moves it), a
   probability lane decides each note on its own (a repeat too), and a groove lane sets how much of the track's groove plays (a
   straight track swings in pairs of steps). A click, left or
-  right, on a lane's name opens its menu: clear all its points, delete the lane, or
-  delete every lane. Lanes are saved with the song.
+  right, on a lane's name opens its menu: **Bypass lane** (it is kept but not played, drawn
+  dim with a **BYP** badge; the badge or **Play the lane** brings it back), **Move up**,
+  **Move down**, **Taller**, **Shorter**, clear all its points, delete the lane, or delete
+  every lane. Lanes, and their bypass, are saved with the song.
 - **Automation and the mixer** while a song plays: the mixer shows what the lanes set (a
   fader moves with its Volume lane, a Pan or a send knob with its lane, M and S light with
   their lanes), and so do the grid's volume sliders and M S boxes and the track editor's

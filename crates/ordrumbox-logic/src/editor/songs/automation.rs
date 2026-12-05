@@ -1,9 +1,12 @@
 //! The automation lanes of a song: added, removed, and their on and
 //! off points placed step by step, each edit one undo step.
 
-use ordrumbox_core::automation::{AutomationLane, AutomationStroke, AutomationTarget, step_label};
+use ordrumbox_core::automation::{AutomationKind, AutomationLane, AutomationStroke, AutomationTarget, step_label};
 
 use crate::editor::Editor;
+
+/// The rows a level's lane starts with: room to draw a level in.
+const LEVEL_LANE_ROWS: u32 = 2;
 
 /// What `stroke` does to a lane of `target`, as an undo step says it.
 fn stroke_label(target: AutomationTarget, stroke: AutomationStroke) -> String {
@@ -50,7 +53,11 @@ impl Editor {
         let desc = format!("Add {} automation of {instrument}", target.label().to_lowercase());
         let coalesce = coalesce.map(str::to_owned);
         self.edit_songs_coalesced(desc, None, coalesce, |songs| {
-            songs[s].automations.push(AutomationLane::new(instrument, target));
+            let mut lane = AutomationLane::new(instrument, target);
+            if target.kind() == AutomationKind::Level {
+                lane.set_row_count(LEVEL_LANE_ROWS);
+            }
+            songs[s].automations.push(lane);
         });
         Ok(index)
     }
@@ -102,6 +109,34 @@ impl Editor {
         let desc = format!("{} {} lane {rows} row(s) tall", current.instrument(), current.target().label());
         self.edit_songs_coalesced(desc, None, Some(coalesce.to_owned()), |songs| {
             songs[s].automations[lane].set_row_count(rows);
+        });
+        true
+    }
+
+    /// Lane `lane` bypassed (kept, not played) or played again; whether
+    /// that changed it.
+    pub fn set_automation_lane_bypassed(&mut self, song: Option<usize>, lane: usize, is_bypassed: bool) -> bool {
+        let Some(s) = self.song_index(song) else { return false };
+        let Some(current) = self.library.songs[s].automations.get(lane).filter(|l| l.is_bypassed() != is_bypassed)
+        else {
+            return false;
+        };
+        let verb = if is_bypassed { "Bypass" } else { "Play" };
+        let desc = format!("{verb} {} automation of {}", current.target().label().to_lowercase(), current.instrument());
+        self.edit_songs(desc, None, |songs| songs[s].automations[lane].set_bypassed(is_bypassed));
+        true
+    }
+
+    /// Lane `from` of song `song` (else the selected one) moved to place
+    /// `to` among its lanes; whether it moved.
+    pub fn move_automation_lane(&mut self, song: Option<usize>, from: usize, to: usize) -> bool {
+        let Some(s) = self.song_index(song) else { return false };
+        let lanes = &self.library.songs[s].automations;
+        let Some(current) = lanes.get(from).filter(|_| to < lanes.len() && from != to) else { return false };
+        let desc = format!("Move {} automation of {}", current.target().label().to_lowercase(), current.instrument());
+        self.edit_songs(desc, None, |songs| {
+            let lane = songs[s].automations.remove(from);
+            songs[s].automations.insert(to, lane);
         });
         true
     }
@@ -240,15 +275,32 @@ mod tests {
     }
 
     #[test]
+    fn a_lane_is_bypassed_and_moved_each_in_one_step() {
+        let mut e = editor();
+        e.add_automation_lane(None, "KICK", AutomationTarget::Volume).unwrap();
+        e.add_automation_lane(None, "KICK", AutomationTarget::Mute).unwrap();
+        assert!(e.set_automation_lane_bypassed(None, 0, true));
+        assert!(!e.set_automation_lane_bypassed(None, 0, true), "already");
+        assert_eq!(e.undo().as_deref(), Some("Bypass volume automation of KICK"));
+        assert!(!lanes(&e)[0].is_bypassed());
+        assert!(e.move_automation_lane(None, 1, 0));
+        assert_eq!(lanes(&e)[0].target(), AutomationTarget::Mute);
+        assert!(!e.move_automation_lane(None, 0, 2), "no such place");
+        assert_eq!(e.undo().as_deref(), Some("Move mute automation of KICK"));
+        assert_eq!(lanes(&e)[0].target(), AutomationTarget::Volume);
+    }
+
+    #[test]
     fn a_lane_is_made_taller_in_one_step() {
         let mut e = editor();
         e.add_automation_lane(None, "KICK", AutomationTarget::Volume).unwrap();
-        assert!(e.set_automation_lane_rows(None, 0, 2, "drag"));
+        assert_eq!(lanes(&e)[0].row_count(), LEVEL_LANE_ROWS, "a level's lane starts tall");
+        assert!(e.set_automation_lane_rows(None, 0, 3, "drag"));
         assert!(e.set_automation_lane_rows(None, 0, 9, "drag"));
         assert!(!e.set_automation_lane_rows(None, 0, 4, "drag"), "already 4, the most");
         assert_eq!(lanes(&e)[0].row_count(), 4);
         assert_eq!(e.undo().as_deref(), Some("KICK Volume lane 4 row(s) tall"));
-        assert_eq!(lanes(&e)[0].row_count(), 1, "the drag, one step");
+        assert_eq!(lanes(&e)[0].row_count(), LEVEL_LANE_ROWS, "the drag, one step");
     }
 
     #[test]

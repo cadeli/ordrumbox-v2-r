@@ -130,7 +130,7 @@ fn a_lane_taken_back_is_shown_and_re_enabled_on_its_own() {
     assert!(!s.menu_state().has_overridden);
     let (x, y) = find_spot(&s, |spot| spot == SongSpot::LaneName(0));
     s.song_click(SIZE, x, y, crate::ui_input::Button::Right);
-    assert_eq!(menu(&s).first(), Some(&AutomationAction::Taller(0).into()), "nothing to re-enable");
+    assert_eq!(menu(&s).first(), Some(&AutomationAction::Bypass(0, true).into()), "nothing to re-enable");
 }
 
 #[test]

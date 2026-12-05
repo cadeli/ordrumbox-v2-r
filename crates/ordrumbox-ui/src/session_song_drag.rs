@@ -1,0 +1,185 @@
+//! What a press held on the song panel does: clips moved (the one pressed,
+//! with the others selected beside it), a clip's right edge dragged to
+//! repeat its pattern for longer or shorter, a row moved by its name, and
+//! the ruler, a lane or a scroll bar followed. Nothing is edited before the
+//! release, so a drag is one undo step and playback hears only the result.
+
+use ordrumbox_core::song::measures_for_pattern;
+
+use super::Session;
+use super::session_song::{DragSource, SongDrag, is_drag_start};
+use crate::scale::Scale;
+use crate::song_view::{Row, SongLayout};
+
+/// The measures a long song keeps empty after its end.
+pub(super) const TAIL_MEASURES: u32 = 4;
+
+impl Session {
+    pub(super) fn press_song_drag(&mut self, source: DragSource, x: i32, y: i32) {
+        self.song_panel.drag = Some(SongDrag {
+            source,
+            press: (x, y),
+            x,
+            y,
+            started: false,
+            revision: self.editor.revision(),
+            song: self.editor.selected_song(),
+        });
+    }
+
+    /// The drag under way, unless what it holds may have changed under it.
+    fn live_song_drag(&self) -> Option<SongDrag> {
+        self.song_panel.drag.filter(|d| {
+            d.started
+                && self.song_view_open()
+                && d.revision == self.editor.revision()
+                && d.song == self.editor.selected_song()
+        })
+    }
+
+    /// Empty measures shown past the end of the song, to add clips on: the
+    /// rest of the page of a short song, [`TAIL_MEASURES`] after a long one,
+    /// a whole page while a clip is dragged or resized.
+    pub(super) fn song_room(&self, layout: &SongLayout) -> u32 {
+        let Some(song) = self.song() else { return 0 };
+        let visible = layout.visible_measures();
+        // A fraction of a measure counts as the whole one.
+        let length = song.length_measures().ceil() as u32;
+        let is_dragged = self.live_song_drag().is_some_and(|d| !matches!(d.source, DragSource::Row(_)));
+        if is_dragged { visible.max(TAIL_MEASURES) } else { TAIL_MEASURES.max(visible.saturating_sub(length)) }
+    }
+
+    /// The clips being dragged and the measure each would start at.
+    pub(super) fn song_dragged_clips(&self, layout: &SongLayout, row_count: usize) -> Vec<(usize, u32)> {
+        let Some(drag) = self.live_song_drag() else { return Vec::new() };
+        let DragSource::Clip { clip, grab } = drag.source else { return Vec::new() };
+        let Some(song) = self.song() else { return Vec::new() };
+        let Some(from) = song.clips.get(clip).map(|c| c.start_measure) else { return Vec::new() };
+        let under = layout.measure_at(drag.x, self.song_scroll(layout, row_count).0);
+        let selected = self.selected_clips();
+        let group = if selected.contains(&clip) { selected } else { vec![clip] };
+        let starts = || group.iter().filter_map(|&c| song.clips.get(c).map(|clip| (c, clip.start_measure)));
+        // They move together: none before the song's first measure.
+        let lowest = starts().map(|(_, start)| start).min().unwrap_or(from);
+        let delta = (i64::from(under.saturating_sub(grab)) - i64::from(from)).max(-i64::from(lowest));
+        starts().map(|(c, start)| (c, u32::try_from(i64::from(start) + delta).unwrap_or(u32::MAX))).collect()
+    }
+
+    /// The clip whose right edge is dragged and the length it would take:
+    /// whole repeats of its pattern, one at least, the nearest to the pointer.
+    pub(super) fn song_resized_clip(&self, layout: &SongLayout, row_count: usize) -> Option<(usize, f64)> {
+        let drag = self.live_song_drag()?;
+        let DragSource::ClipEnd(c) = drag.source else { return None };
+        let clip = self.song()?.clips.get(c)?;
+        let pattern = self.editor.library().pattern(&clip.pattern_id);
+        let unit = pattern.map_or(1.0, |p| measures_for_pattern(p.beat_count));
+        let first = self.song_scroll(layout, row_count).0;
+        let under = layout.measure_under(drag.x, first) - f64::from(clip.start_measure);
+        Some((c, (under / unit).round().max(1.0) * unit))
+    }
+
+    /// The row being dragged and the row it would take, among those of
+    /// patterns of the library (a missing pattern's row stays last).
+    pub(super) fn song_row_drop(&self, layout: &SongLayout, rows: &[Row]) -> Option<(usize, usize)> {
+        let drag = self.live_song_drag()?;
+        let DragSource::Row(from) = drag.source else { return None };
+        let movable = rows.iter().filter(|r| !r.orphan).count();
+        let first = self.song_scroll(layout, self.song_grid_rows()).1;
+        Some((from, layout.drop_row(drag.y, first).min(movable.saturating_sub(1))))
+    }
+
+    /// The mouse moved to `(x, y)` with a press held (`shift` held): the
+    /// ruler's loop, a lane's paint or a held clip follows; whether to redraw.
+    pub(super) fn song_drag_move(&mut self, size: (i32, i32, Scale), (x, y): (i32, i32), shift: bool) -> bool {
+        if self.song_panel.loop_drag.is_some() {
+            return self.loop_drag_move(size, x);
+        }
+        if self.song_panel.paint.is_some() {
+            return self.lane_paint_move(size, (x, y), shift);
+        }
+        if self.song_panel.lane_resize.is_some() {
+            return self.lane_resize_move(size, y);
+        }
+        let Some(drag) = &mut self.song_panel.drag else { return false };
+        (drag.x, drag.y) = (x, y);
+        drag.started |= is_drag_start(drag.press, x, y);
+        drag.started
+    }
+
+    /// The press released: a drag moves or resizes what it held, a click
+    /// without one selects the clip or shows the row's pattern; whether
+    /// there was a press.
+    pub fn song_release(&mut self, size: (i32, i32, Scale)) -> bool {
+        if self.song_panel.paint.is_some() {
+            return self.lane_paint_release();
+        }
+        if self.song_panel.loop_drag.is_some() {
+            return self.loop_drag_release();
+        }
+        if self.song_panel.lane_resize.take().is_some() {
+            return true;
+        }
+        // The right button opens the menus.
+        if let Some(SongDrag { source, started: false, .. }) = self.song_panel.drag {
+            self.song_panel.drag = None;
+            match source {
+                DragSource::Clip { clip, .. } | DragSource::ClipEnd(clip) => self.select_clip(clip),
+                DragSource::Row(r) => self.show_row_pattern(r),
+            }
+            return true;
+        }
+        let layout = self.song_layout(size);
+        let rows = self.song_rows();
+        let Some(source) = self.live_song_drag().map(|drag| drag.source) else {
+            self.song_panel.drag = None;
+            return false;
+        };
+        // Read while the drag still holds, then let it go.
+        let moves = self.song_dragged_clips(&layout, rows.len());
+        let resized = self.song_resized_clip(&layout, rows.len());
+        let row_drop = self.song_row_drop(&layout, &rows);
+        self.song_panel.drag = None;
+        match source {
+            DragSource::Clip { .. } => self.drop_clips(&moves),
+            DragSource::ClipEnd(_) => {
+                if let Some((clip, length)) = resized {
+                    self.resize_clip(clip, length);
+                }
+            }
+            DragSource::Row(_) => {
+                if let Some((from, to)) = row_drop {
+                    self.move_row(from, to);
+                }
+            }
+        }
+        true
+    }
+
+    /// The clips dragged put at their new starts, and selected there.
+    fn drop_clips(&mut self, moves: &[(usize, u32)]) {
+        let Some(&(first, to)) = moves.first() else { return };
+        let label = self.song().and_then(|s| s.clips.get(first)).map(|c| self.pattern_label(&c.pattern_id));
+        if !self.editor.move_song_clips(None, moves) {
+            return;
+        }
+        self.select_clips(&moves.iter().map(|&(c, _)| c).collect::<Vec<_>>());
+        let message = match moves.len() {
+            1 => format!("\"{}\" moved to measure {}", label.unwrap_or_default(), u64::from(to) + 1),
+            count => format!("{count} clips moved"),
+        };
+        self.song_edit_result(Ok(message));
+    }
+
+    /// Clip `clip` made `length` measures long, and selected.
+    fn resize_clip(&mut self, clip: usize, length: f64) {
+        if self.editor.set_song_clip_length(None, clip, length) {
+            self.select_clip(clip);
+            let length = ordrumbox_core::num::text(length);
+            self.song_edit_result(Ok(format!("clip {length} measure(s) long")));
+        }
+    }
+}
+
+#[cfg(test)]
+#[path = "session_song_drag/tests.rs"]
+mod tests;

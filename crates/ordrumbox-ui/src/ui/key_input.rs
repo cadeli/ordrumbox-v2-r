@@ -204,7 +204,7 @@ fn session_key(
         return true;
     }
     // Ctrl+D on a clip selected in the song panel repeats it; else it duplicates the pattern.
-    if control && !shift && key == Key::Letter('D') && s.song_view_open() && s.repeat_selected_clip() {
+    if control && !shift && key == Key::Letter('D') && s.song_view_open() && s.repeat_selected_clips() {
         return true;
     }
     if let Some(command) = shortcut(key, shift, control) {
@@ -296,12 +296,17 @@ fn piano_roll_key(s: &mut Session, key: Key, shift: bool) -> bool {
 
 fn song_view_key(s: &mut Session, key: Key) -> bool {
     match key {
-        Key::Escape => s.toggle_song_view(),
+        // Escape lets the clips selected go before it leaves the song.
+        Key::Escape => {
+            if !s.clear_clip_selection() {
+                s.toggle_song_view();
+            }
+        }
         Key::ArrowLeft => s.move_song_cursor(-1),
         Key::ArrowRight => s.move_song_cursor(1),
         Key::ArrowUp => s.step_pattern(-1),
         Key::ArrowDown => s.step_pattern(1),
-        Key::Delete | Key::Backspace => return s.remove_selected_clip(),
+        Key::Delete | Key::Backspace => return s.remove_selected_clips(),
         _ => return false,
     }
     true

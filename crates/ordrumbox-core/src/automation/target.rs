@@ -109,6 +109,18 @@ impl AutomationTarget {
         }
     }
 
+    /// The level that leaves its control untouched in sound, for the lanes
+    /// that have one: a volume's 0 dB, a pan's center, a transpose of 0.
+    #[must_use]
+    pub fn neutral_level(self) -> Option<f64> {
+        let control = match self {
+            Self::Volume => 1.0,
+            Self::Pan | Self::Transpose => 0.0,
+            _ => return None,
+        };
+        Some(self.from_control(control))
+    }
+
     /// Whether it acts on each note as it starts (transpose, probability,
     /// groove), not on the track's strip.
     #[must_use]

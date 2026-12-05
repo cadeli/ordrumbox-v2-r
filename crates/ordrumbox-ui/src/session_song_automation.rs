@@ -83,7 +83,7 @@ impl Session {
     ) {
         match (spot, button) {
             (SongSpot::AddAutomation, Button::Left) => self.automation_menu(x, y),
-            (SongSpot::LaneBadge(lane), Button::Left) => self.reenable_lane(lane),
+            (SongSpot::LaneBadge(lane), Button::Left) => self.badge_click(lane),
             (SongSpot::LaneName(lane) | SongSpot::LaneBadge(lane), _) | (SongSpot::LaneEdge(lane), Button::Right) => {
                 self.lane_menu(lane, x, y);
             }
@@ -141,7 +141,7 @@ impl Session {
     /// lane, to the level at `y`); whether it changed.
     pub(super) fn lane_paint_move(&mut self, size: (i32, i32, Scale), (x, y): (i32, i32), shift: bool) -> bool {
         let layout = self.song_layout(size);
-        let first = self.song_scroll(&layout, self.song_rows().len() + self.song_lane_rows()).0;
+        let first = self.song_scroll(&layout, self.song_grid_rows()).0;
         let step = layout.step_at(x, first).min(self.song_step_count() - 1);
         let Some(paint) = &mut self.song_panel.paint else { return false };
         let brush = match paint.brush {
@@ -228,13 +228,18 @@ impl Session {
     }
 
     /// Lane `lane`'s menu at `(x, y)`: re-enable it when a control took it
-    /// back, make it taller or shorter, clear its points, delete it, delete
-    /// every lane.
+    /// back, bypass it or play it again, move it up or down, make it taller
+    /// or shorter, clear its points, delete it, delete every lane.
     fn lane_menu(&mut self, lane: usize, x: i32, y: i32) {
         let Some(lane_shown) = self.song().and_then(|song| song.automations.get(lane)) else { return };
         let title = format!("{} {}", lane_shown.target().label(), lane_shown.instrument());
         let is_taken_back = self.is_taken_back(lane_shown.instrument(), lane_shown.target());
         let reenable = is_taken_back.then_some((AutomationAction::Reenable(lane), "Re-enable lane"));
+        let bypass = if lane_shown.is_bypassed() { "Play the lane" } else { "Bypass lane" };
+        let count = self.song().map_or(0, |song| song.automations.len());
+        let up = (lane > 0).then_some((AutomationAction::MoveUp(lane), "Move up"));
+        let down = (lane + 1 < count).then_some((AutomationAction::MoveDown(lane), "Move down"));
+        let order = [Some((AutomationAction::Bypass(lane, !lane_shown.is_bypassed()), bypass)), up, down];
         let lines = [
             (AutomationAction::Taller(lane), "Taller"),
             (AutomationAction::Shorter(lane), "Shorter"),
@@ -242,7 +247,8 @@ impl Session {
             (AutomationAction::Remove(lane), "Delete lane"),
             (AutomationAction::RemoveAll, "Delete all lanes"),
         ];
-        let lines = reenable.into_iter().chain(lines).map(|(action, label)| (action, label.to_owned()));
+        let first = reenable.into_iter().chain(order.into_iter().flatten());
+        let lines = first.chain(lines).map(|(action, label)| (action, label.to_owned()));
         let menu = Dropdown::menu(Id::AutomationMenu, x, y, title, lines);
         self.chrome.widgets.open_dropdown(menu);
     }
@@ -266,7 +272,30 @@ impl Session {
             AutomationAction::Clear(lane) => self.edit_lanes(|editor| editor.clear_automation_lane(None, lane)),
             AutomationAction::Taller(lane) => self.resize_lane(lane, 1),
             AutomationAction::Shorter(lane) => self.resize_lane(lane, -1),
+            AutomationAction::Bypass(lane, is_bypassed) => self.bypass_lane(lane, is_bypassed),
+            AutomationAction::MoveUp(lane) => {
+                self.edit_lanes(|editor| editor.move_automation_lane(None, lane, lane.saturating_sub(1)));
+            }
+            AutomationAction::MoveDown(lane) => {
+                self.edit_lanes(|editor| editor.move_automation_lane(None, lane, lane + 1));
+            }
             AutomationAction::RemoveAll => self.edit_lanes(|editor| editor.remove_automation_lanes(None)),
+        }
+    }
+
+    /// Lane `lane` bypassed or played again.
+    fn bypass_lane(&mut self, lane: usize, is_bypassed: bool) {
+        self.edit_lanes(|editor| editor.set_automation_lane_bypassed(None, lane, is_bypassed));
+    }
+
+    /// The badge of lane `lane` clicked: played again, bypassed or taken
+    /// back by a control as it was.
+    fn badge_click(&mut self, lane: usize) {
+        let Some(shown) = self.song().and_then(|song| song.automations.get(lane)) else { return };
+        if self.is_taken_back(shown.instrument(), shown.target()) {
+            self.reenable_lane(lane);
+        } else {
+            self.bypass_lane(lane, false);
         }
     }
 
@@ -383,10 +412,15 @@ mod tests {
         let lanes = &s.song().unwrap().automations;
         assert_eq!((lanes[0].instrument(), lanes[0].target()), ("SNARE", AutomationTarget::Solo));
 
-        // The lane's row is under the patterns', the button under it.
+        // + NEW PATTERN sits between the pattern rows and the lane, + NEW
+        // AUTOMATION under the lane.
+        let (_, clip_y) = find_spot(&s, |spot| matches!(spot, SongSpot::Clip(0)));
         let (lx, ly) = find_spot(&s, |spot| matches!(spot, SongSpot::LaneStep { lane: 0, step: 0 }));
-        assert!(ly > y - 20, "after the pattern rows");
-        assert!(find_spot(&s, |spot| spot == SongSpot::AddAutomation).1 > ly);
+        assert!(ly > clip_y, "after the pattern rows");
+        let pattern_y = find_spot(&s, |spot| spot == SongSpot::AddPattern).1;
+        let automation_y = find_spot(&s, |spot| spot == SongSpot::AddAutomation).1;
+        assert!(pattern_y > clip_y && pattern_y < ly, "the pattern button between the rows and the lane");
+        assert!(automation_y > ly, "the automation button under the lane");
         assert!(s.song_click(SIZE, lx, ly, Button::Left));
         assert!(s.song_release(SIZE));
         assert_eq!(points(&s), [(0, ON), (1, None)], "a click: that step on, no more");
@@ -417,6 +451,7 @@ mod tests {
         assert_eq!(
             menu(&s),
             lines([
+                AutomationAction::Bypass(0, true),
                 AutomationAction::Taller(0),
                 AutomationAction::Shorter(0),
                 AutomationAction::Clear(0),
@@ -424,7 +459,7 @@ mod tests {
                 AutomationAction::RemoveAll
             ])
         );
-        choose(&mut s, 3);
+        choose(&mut s, 4);
         assert!(s.song().unwrap().automations.is_empty());
     }
 
@@ -473,21 +508,33 @@ mod tests {
     }
 
     #[test]
+    fn a_lane_is_bypassed_from_its_menu_and_played_again_by_its_badge() {
+        let mut s = with_lane(AutomationTarget::Volume);
+        let (x, y) = find_spot(&s, |spot| spot == SongSpot::LaneName(0));
+        assert!(s.song_click(SIZE, x, y, Button::Right));
+        choose(&mut s, 0);
+        assert!(s.song().unwrap().automations[0].is_bypassed());
+        let (x, y) = find_spot(&s, |spot| spot == SongSpot::LaneBadge(0));
+        assert!(s.song_click(SIZE, x, y, Button::Left));
+        assert!(!s.song().unwrap().automations[0].is_bypassed());
+    }
+
+    #[test]
     fn a_lane_s_edge_makes_it_taller_and_its_segments_move_as_one() {
         let mut s = with_lane(AutomationTarget::Volume);
         let (_, height) = band(&s);
-        // Its bottom edge, dragged two rows down: three rows tall, in one undo step.
+        // Its bottom edge, dragged two rows down: two rows more, in one undo step.
         let (x, y) = find_spot(&s, |spot| spot == SongSpot::LaneEdge(0));
         assert!(s.song_click(SIZE, x, y, Button::Left));
         let row = s.song_layout(SIZE).row_height();
         assert!(s.mouse_move(SIZE, x, y + row, false));
         assert!(s.mouse_move(SIZE, x, y + 2 * row, false));
         assert!(s.song_release(SIZE));
-        assert_eq!(s.song().unwrap().automations[0].row_count(), 3);
+        assert_eq!(s.song().unwrap().automations[0].row_count(), 4);
         let (top, tall) = band(&s);
         assert_eq!(tall, height + 2 * row, "drawn over three rows");
         s.undo();
-        assert_eq!(s.song().unwrap().automations[0].row_count(), 1, "the drag, one step");
+        assert_eq!(s.song().unwrap().automations[0].row_count(), 2, "the drag, one step");
         s.redo();
 
         // A segment at half, grabbed on its line, moved up a quarter of the band.

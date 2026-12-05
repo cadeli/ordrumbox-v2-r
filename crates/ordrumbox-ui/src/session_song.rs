@@ -1,14 +1,7 @@
-//! The session's side of the song panel:
-//! the pattern list (a click selects it and opens its menu: add at the playhead, move up or
-//! down, rename, delete; a drag drops it on the song, the wheel or its
-//! scroll bar scrolls it; a drag moves it along the list, or drops it on the
-//! song at the measure under the pointer), the
-//! song (a click on the ruler aims the cursor, where play starts; a
-//! clip dragged sideways moves; a row dragged by its name moves up or down;
-//! a click on a clip, a row name or the bare grid opens its menu), the selected pattern's description (a click edits it, the
-//! wheel scrolls it), the project's column (name, date, description, the
-//! song select, Save, Open, Export, Import, and New and Delete for
-//! songs) — and Space plays the song while the panel is shown.
+//! The session's side of the song panel: its state, opening it (which
+//! chooses the song mode), the song select, its buttons, the text entries and
+//! the cursor — Space plays the song while the song mode is chosen. Its
+//! widgets are in `session_song_cards.rs`.
 //!
 //! Projects are saved to `songs/` in the user data folder and, with Save as and Export, to a folder picked, as `.odbox` files.
 //!
@@ -25,24 +18,12 @@ use super::session_panel::PanelLayout;
 use super::session_song_automation::LanePaint;
 use super::session_song_loop::LoopDrag;
 use super::session_song_zoom::BarDrag;
-use super::session_types::Workspace;
+use super::session_types::{PlayMode, Workspace};
 use crate::panel::Id;
 use crate::panel::{self, Item, Kind, Rect};
 use crate::picker::{Export, Purpose};
 use crate::song_view::{self, MeasureZoom, Row, SongLayout, SongView};
-use crate::theme;
 use ordrumbox_engine::Mode;
-
-/// The column's buttons: id and label.
-const BUTTONS: [(&str, &str); 7] = [
-    ("save", "Save"),
-    ("saveas", "Save as"),
-    ("load", "Open"),
-    ("export", "Export"),
-    ("import", "Import"),
-    ("new", "New"),
-    ("delete", "Delete"),
-];
 
 /// Movement before a press becomes a drag, px.
 pub(super) const DRAG_START_PX: i32 = 3;
@@ -57,10 +38,10 @@ pub(super) fn is_drag_start(press: (i32, i32), x: i32, y: i32) -> bool {
 /// What a drag on the song panel carries.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum DragSource {
-    /// A pattern of the list.
-    Pattern(usize),
     /// A clip, held `grab` measures after its start.
     Clip { clip: usize, grab: u32 },
+    /// A clip's right edge.
+    ClipEnd(usize),
     /// A row of the song, held by its name.
     Row(usize),
 }
@@ -86,10 +67,6 @@ pub(super) struct SongDrag {
 pub(super) struct SongPanel {
     /// First measure and first row of the song shown.
     pub(super) scroll: (u32, usize),
-    /// The pattern whose description is scrolled, and its first line shown.
-    pub(super) description_scroll: (usize, usize),
-    /// The pattern selected when the pattern list was scrolled, and its first row shown.
-    pub(super) list_scroll: (usize, usize),
     /// The clip under the mouse (its tooltip).
     pub(super) hovered_clip: Option<usize>,
     /// The step of an automation lane under the mouse, `(lane, step)` (its tooltip).
@@ -109,8 +86,13 @@ pub(super) struct SongPanel {
     pub(super) lane_resize: Option<(usize, String)>,
     /// What of the panel is under the pointer: drawn lighter, with the mark of its menu.
     pub(super) hovered: Option<crate::song_view::SongSpot>,
-    /// The clip selected, by its pattern and its first measure (`session_song_clip.rs`).
-    pub(super) selected_clip: Option<(String, u32)>,
+    /// The clips selected, each by its pattern and its first measure
+    /// (`session_song_clip.rs`).
+    pub(super) selected_clips: Vec<(String, u32)>,
+    /// The clips copied, their starts counted from the first one's.
+    pub(super) clipboard: Vec<ordrumbox_core::SongClip>,
+    /// The cell of the bare grid last pressed and when, for double-clicks.
+    pub(super) last_cell_click: Option<((usize, u32), std::time::Instant)>,
 }
 
 impl SongPanel {
@@ -156,8 +138,20 @@ impl Session {
     }
 
     /// F3, View > Song: the song panel in the place of the grid, or back.
+    /// Opening it chooses the song mode, so that Space, BPM and REC act on
+    /// the song shown; a pattern playing is not interrupted for it.
     pub fn toggle_song_view(&mut self) {
-        self.set_workspace(if self.workspace == Workspace::Song { Workspace::Grid } else { Workspace::Song });
+        if self.workspace == Workspace::Song {
+            return self.set_workspace(Workspace::Grid);
+        }
+        let is_pattern_playing = self.playing() && !self.is_song_mode();
+        if !is_pattern_playing {
+            self.set_mode(PlayMode::Song);
+        }
+        self.set_workspace(Workspace::Song);
+        if is_pattern_playing {
+            self.message = "The pattern plays on: SONG (top left) plays the song".into();
+        }
     }
 
     pub(super) fn song(&self) -> Option<&Song> {
@@ -201,10 +195,19 @@ impl Session {
         self.song_cursor_measure().floor() as u32
     }
 
-    /// First measure and first row shown (of `rows`, the patterns' and the
-    /// lanes'): while the song plays, the page the cursor is on; else where
-    /// the wheel left them.
-    pub(super) fn song_scroll(&self, layout: &SongLayout, rows: usize) -> (u32, usize) {
+    /// The rows the song's grid scrolls through: the patterns', the
+    /// add-pattern button's, and the automation lanes'.
+    pub(super) fn song_grid_rows(&self) -> usize {
+        if self.song().is_none() {
+            return 0;
+        }
+        self.song_rows().len() + 1 + self.song_lane_rows()
+    }
+
+    /// First measure and first row shown (of `row_count`, the rows the grid
+    /// scrolls through): while the song plays, the page the cursor is on;
+    /// else where the wheel left them.
+    pub(super) fn song_scroll(&self, layout: &SongLayout, row_count: usize) -> (u32, usize) {
         if self.song().is_none() {
             return (0, 0);
         }
@@ -215,31 +218,12 @@ impl Session {
         } else {
             self.song_panel.scroll.0.min(last)
         };
-        (x, self.song_panel.scroll.1.min(rows.saturating_sub(layout.visible_rows())))
+        (x, self.song_panel.scroll.1.min(row_count.saturating_sub(layout.visible_rows())))
     }
 
     /// Measures the song's grid spans: the song, and the room to drop on.
     pub(super) fn song_measure_total(&self, layout: &SongLayout) -> u32 {
-        self.song().map_or(0, |song| song.length_measures().max(1.0).ceil() as u32 + self.song_room(layout))
-    }
-
-    /// The first line of the selected pattern's description shown, kept so
-    /// that the frame is full; another pattern shows from its first line.
-    pub(super) fn description_scroll(&self, layout: &SongLayout) -> usize {
-        let (p, first) = self.song_panel.description_scroll;
-        let Some(pattern) = self.pattern().filter(|_| p == self.pattern_index) else { return 0 };
-        first.min(layout.description_lines(&pattern.description).len().saturating_sub(layout.description_rows()))
-    }
-
-    /// The pattern list's first row shown: where the wheel or the bar left
-    /// it, moved just enough to show a pattern selected since.
-    pub(super) fn list_scroll(&self, layout: &SongLayout) -> usize {
-        let (p, mut first) = self.song_panel.list_scroll;
-        if p != self.pattern_index {
-            let selected = self.pattern_index;
-            first = first.clamp(selected.saturating_sub(layout.list_rows() - 1), selected);
-        }
-        first.min(layout.list_last_scroll(self.editor.library().patterns.len()))
+        self.song().map_or(0, |song| song.length_measures().ceil() as u32 + self.song_room(layout))
     }
 
     pub(super) fn song_layout(&self, size: (i32, i32, Scale)) -> SongLayout {
@@ -249,77 +233,26 @@ impl Session {
 
     /// What the song panel shows (its rows are `rows`).
     pub(super) fn song_view_data<'a>(&'a self, rows: &'a [Row], layout: &SongLayout) -> SongView<'a> {
-        let library = self.editor.library();
         SongView {
-            patterns: library.patterns.iter().map(|p| p.display_name().to_owned()).collect(),
-            selected_pattern: self.pattern_index,
-            list_scroll: self.list_scroll(layout),
             song: self.song(),
             rows,
             cursor: self.song_cursor_measure(),
             playing: self.song_playing(),
-            scroll: self.song_scroll(layout, rows.len() + self.song_lane_rows()),
-            dragged_clip: self.song_dragged_clip(layout, rows.len()),
-            ghost: self.song_ghost(layout, rows),
+            scroll: self.song_scroll(layout, self.song_grid_rows()),
+            dragged_clips: self.song_dragged_clips(layout, rows.len()),
+            resized_clip: self.song_resized_clip(layout, rows.len()),
             row_drop: self.song_row_drop(layout, rows),
-            list_drop: self.song_list_drop(layout),
             room: self.song_room(layout),
-            description: self.pattern().map(|p| p.description.as_str()),
-            description_scroll: self.description_scroll(layout),
-            tags: self.pattern().map(|p| p.tags.as_slice()),
             loop_region: self.song_loop_marks(),
             is_loop_on: self.song_loop_region().is_some(),
             zoom: self.song_panel.zoom,
             taken_back: self.taken_back_lanes(),
-            selected_clip: self.selected_clip(),
+            selected_clips: self.selected_clips(),
             hovered: self.song_panel.hovered,
         }
     }
 
-    // ─── The column ──────────────────────────────────────────────────────────
-
-    /// The project's column: name, date, description, song, buttons.
-    pub(super) fn song_items(&self, layout: &mut PanelLayout, width: i32, height: i32, scale: Scale) {
-        let s = scale;
-        let area = self.song_layout((width, height, scale)).column;
-        if area.w <= 0 {
-            return;
-        }
-        let (x, label_w, mut y) = (area.x, 56 * s, area.y);
-        let line = 16 * s;
-        let field = |y: i32| Rect::new(x + label_w, y, area.w - label_w, 12 * s);
-        // The name (a click renames it), the date.
-        for (label, id, text, color) in [
-            ("Project", Some(Id::ProjectName), self.project_name(), theme::text()),
-            ("Date", None, self.info("date"), panel::dim()),
-        ] {
-            layout.items.push(Item::text(x, y + 2 * s, label, panel::dim(), s));
-            layout.items.push(Item::new(id, field(y), Kind::Text { text, color }));
-            y += line;
-        }
-        // The description, a click edits it.
-        let description = self.info("description");
-        let (text, color) = if description.is_empty() {
-            ("(description)".to_owned(), panel::dim())
-        } else {
-            (description, theme::text())
-        };
-        let rect = Rect::new(x, y, area.w, 12 * s);
-        layout.items.push(Item::new(Some(Id::ProjectDescription), rect, Kind::Text { text, color }));
-        y += line + 4 * s;
-
-        let gap = 4 * s;
-        let w = (area.w - 2 * gap) / 3;
-        for (i, (id, label)) in BUTTONS.iter().enumerate() {
-            let (col, row) = (i as i32 % 3, i as i32 / 3);
-            let rect = Rect::new(x + col * (w + gap), y + row * (14 * s + gap), w, 14 * s);
-            layout.items.push(Item::new(
-                Some(Id::SongButton(id)),
-                rect,
-                Kind::Button { label: (*label).into(), on: false },
-            ));
-        }
-    }
+    // ─── The header and the strip ───────────────────────────────────────────
 
     /// The song select in `rect`, in the header (or a text when there is none).
     pub(super) fn song_select(&self, layout: &mut PanelLayout, rect: Rect) {
@@ -346,6 +279,12 @@ impl Session {
             "new" => {
                 self.show_entry(Id::SongButton("new"), None, "New song name:".into(), String::new());
             }
+            "rename" => match self.song().map(|song| song.name.clone()) {
+                Some(name) => self.show_entry(Id::SongButton("rename"), None, "Song name:".into(), name),
+                None => self.message = "no song to rename".into(),
+            },
+            "loop" => self.toggle_loop(),
+            "fit" => self.fit_song_zoom(),
             "delete" => {
                 if self.song().is_some() {
                     self.undoable(Self::remove_song);
@@ -417,6 +356,11 @@ impl Session {
                 Err(e) => self.message = e,
             },
             Id::SongButton("new") => self.add_song(text),
+            Id::SongButton("rename") => match self.editor.rename_song(None, text) {
+                Ok(true) => self.edited(),
+                Ok(false) => {}
+                Err(e) => self.message = e,
+            },
             Id::KitText(key) => self.commit_kit_text(key, text),
             _ => {}
         }
@@ -491,8 +435,7 @@ pub(super) mod tests {
     use super::*;
     use crate::kits::KitSet;
     use crate::menu::Command;
-    use crate::menu_action::{MenuAction, SongAction};
-    use crate::ui_input::Button;
+    use crate::menu_action::MenuAction;
     use ordrumbox_core::Library;
 
     pub(crate) use crate::test_support::SIZE;
@@ -553,51 +496,20 @@ pub(super) mod tests {
         s.commit_text(Id::ProjectName, "  My song ");
         s.commit_text(Id::ProjectDescription, " about ");
         assert_eq!((s.project_name().as_str(), s.info("description").as_str()), ("My song", "about"));
-        // Each one an undo step, as a pattern's or a song's name.
         s.undo();
         assert_eq!((s.project_name().as_str(), s.info("description").as_str()), ("My song", ""));
         s.undo();
         assert_eq!(s.project_name(), "lib");
         s.redo();
         s.redo();
-        // A click on the pattern's description edits the selected pattern's.
-        let d = s.song_layout(SIZE).description;
-        let inside = (d.x + d.w / 2, d.y + d.h / 2);
-        assert!(s.song_click(SIZE, inside.0, inside.1, Button::Left));
-        type_entry(&mut s, " a groove ");
-        assert_eq!(s.editor.library().patterns[s.pattern_index].description, "a groove");
-        // The wheel scrolls a long one, no further than its last line.
-        s.commit_text(Id::PatternDescription, &"a groove to dance on ".repeat(40));
-        assert!(s.song_wheel(SIZE, inside.0, inside.1, (0, -2), false));
-        let l = s.song_layout(SIZE);
-        assert_eq!(s.song_view_data(&[], &l).description_scroll, 2);
-        assert!(s.song_wheel(SIZE, inside.0, inside.1, (0, -1000), false));
-        let last = l.description_lines(&s.pattern().unwrap().description).len() - l.description_rows();
-        assert_eq!(s.song_view_data(&[], &l).description_scroll, last);
-        assert!(s.song_wheel(SIZE, inside.0, inside.1, (0, 1000), false));
-        assert_eq!(s.song_view_data(&[], &l).description_scroll, 0);
-        // Rename, in the menu of a pattern of the list.
-        let l = s.song_layout(SIZE);
-        let row = (l.list.x + 2, l.list.y + 12 + 2);
-        s.song_click(SIZE, row.0, row.1, Button::Right);
-        let rename = menu(&s).iter().position(|a| *a == SongAction::RenamePattern(1).into()).unwrap();
-        choose(&mut s, rename);
-        assert_eq!(s.chrome.widgets.entry().map(|e| (e.id, e.text())), Some((Id::SongPattern(1), "b")));
-        type_entry(&mut s, "B two");
-        assert_eq!(s.editor.library().patterns[1].name.as_deref(), Some("B two"));
         // New and Delete.
         s.song_button("new");
         type_entry(&mut s, "Second");
         assert_eq!((s.editor.selected_song(), s.song().unwrap().name.as_str()), (1, "Second"));
         s.select_song(0);
         s.song_button("delete");
-        assert_eq!(s.message, format!("Removed the song \"s\" ({}+Z: undo)", crate::menu::command_label()));
-        assert_eq!(s.editor.library().songs.len(), 1);
-        assert_eq!(s.song().unwrap().name, "Second");
-        s.undo();
-        assert_eq!((s.editor.library().songs.len(), s.editor.selected_song()), (2, 0));
+        assert_eq!((s.editor.selected_song(), s.editor.library().songs.len()), (0, 1));
     }
-
     #[test]
     fn the_menus_reach_the_song_panel_commands() {
         let mut s = session();

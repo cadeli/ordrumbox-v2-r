@@ -61,6 +61,15 @@ impl Session {
         before != (self.song_panel.zoom, self.song_panel.scroll.0)
     }
 
+    /// FIT: the whole song and the room after it across, from its first measure.
+    pub(super) fn fit_song_zoom(&mut self) {
+        let Some(length) = self.song().map(|song| song.length_measures().ceil()) else { return };
+        let measures = length + f64::from(super::session_song_drag::TAIL_MEASURES);
+        let layout = self.song_layout(self.chrome.panel_size);
+        self.song_panel.zoom = layout.zoom_for(measures);
+        self.song_panel.scroll.0 = 0;
+    }
+
     /// Ctrl+wheel over the song: measures wider for notches up,
     /// narrower down, the measure under the pointer kept under it; whether
     /// it was the song's.
@@ -106,8 +115,10 @@ mod tests {
         let layout = s.song_layout(SIZE);
         let (bar, shown) = (layout.scroll_bar(Axis::Measures), layout.visible_measures());
         assert!(shown < 64, "{shown}");
-        // The end handle, dragged to the bar's end: the whole song across.
-        let end = bar.x + bar.w * shown as i32 / 64 - 1;
+        // The end handle, dragged to the bar's end: the whole grid across, the
+        // song's 64 measures and the room after them.
+        let total = s.song_measure_total(&layout);
+        let end = bar.x + bar.w * shown as i32 / total as i32 - 1;
         assert!(s.song_click(SIZE, end, bar.y + 2, Button::Left));
         assert!(s.mouse_move(SIZE, bar.x + bar.w, bar.y + 2, false));
         let layout = s.song_layout(SIZE);
@@ -116,7 +127,8 @@ mod tests {
         s.mouse_up();
         // Dragged back to a quarter of the bar: about 16 measures.
         let layout = s.song_layout(SIZE);
-        let (start, len) = layout.thumb(Axis::Measures, 0, layout.visible_measures() as usize, 64);
+        let total = s.song_measure_total(&layout) as usize;
+        let (start, len) = layout.thumb(Axis::Measures, 0, layout.visible_measures() as usize, total);
         assert!(s.song_click(SIZE, start + len - 1, bar.y + 2, Button::Left));
         s.mouse_move(SIZE, bar.x + bar.w / 4, bar.y + 2, false);
         let shown = s.song_layout(SIZE).visible_measures();
@@ -132,7 +144,8 @@ mod tests {
         let layout = s.song_layout(SIZE);
         let shown = layout.visible_measures();
         let end = s.song_scroll(&layout, 1).0 + shown;
-        let (start, _) = layout.thumb(Axis::Measures, 40, shown as usize, 64);
+        let total = s.song_measure_total(&layout) as usize;
+        let (start, _) = layout.thumb(Axis::Measures, 40, shown as usize, total);
         let bar = layout.scroll_bar(Axis::Measures);
         assert!(s.song_click(SIZE, start + 1, bar.y + 2, Button::Left));
         // To the bar's start: from the first measure to the same end.

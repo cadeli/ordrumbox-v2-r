@@ -66,11 +66,6 @@ pub enum SongAction {
     MoveRowDown(usize),
     /// Every clip of the pattern of this id removed: its row.
     RemoveRow(String),
-    /// A pattern of the library, by its index.
-    MovePatternUp(usize),
-    MovePatternDown(usize),
-    RenamePattern(usize),
-    RemovePattern(usize),
 }
 
 /// An action of the loop's menu (the song ruler's).
@@ -121,6 +116,10 @@ pub enum AutomationAction {
     Reenable(usize),
     Taller(usize),
     Shorter(usize),
+    /// A lane kept but not played, or played again.
+    Bypass(usize, bool),
+    MoveUp(usize),
+    MoveDown(usize),
     /// Every point of the lane removed.
     Clear(usize),
     Remove(usize),
@@ -197,13 +196,18 @@ pub enum ControlAction {
     Paste,
 }
 
-/// A line of the header's PATTERN menus.
+/// A line of the PATTERN menus (the header's list, the song's add button).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PatternAction {
     /// The patterns of the style group of this index, opened beside.
     Style(usize),
     /// The pattern of the library of this index, shown.
     Pattern(usize),
+    /// The patterns of the style group of this index, opened beside, to add
+    /// one to the song.
+    AddStyle(usize),
+    /// The pattern of the library of this index added to the song at the playhead.
+    Add(usize),
 }
 
 /// A line of the synth preset menus.

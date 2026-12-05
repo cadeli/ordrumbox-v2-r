@@ -3,6 +3,14 @@
 ## Unreleased
 
 ### New
+- **Song panel**: clips are resized by their right edge (their pattern repeated for longer or shorter),
+  selected several at a time (**Shift + click**, **Ctrl + A**), moved together, copied, cut, pasted,
+  repeated and deleted together; **Esc** selects none. Clips bear their pattern's name, and the ruler goes
+  a few measures past the song's end.
+- **Automation lanes** can be bypassed (kept, not played) and moved up or down; Volume, Pan and Transpose
+  lanes start two rows tall, with a line at their neutral value.
+- **Song panel**: **+ NEW PATTERN**, at the end of the song's rows and above the automation lanes,
+  opens the PATTERN list's styles and their patterns; the one picked is added to the song at the playhead.
 - **Perform**: twelve triggers to play a pattern live without touching its notes, each on the next loop:
   **FILL** (a snare roll on the last beat), **DROP** (kick and bass out), **SWEEP** (a low-pass filter opening) and **ECHO**
   (the last beat thrown into the echo), **SWAP** (two to six notes of the bass or the lead traded two by two, the last of
@@ -26,6 +34,12 @@
   frequencies.
 
 ### Changed
+- **Song panel**: opening it chooses **SONG** in the mode switch, unless a pattern is playing. An empty
+  cell now takes a **double-click** to add a clip. The header's SONG card has **NEW**, **REN** and **DEL**,
+  and the LIVE card becomes **ARRANGE** (**LOOP**, **FIT**). The project's name, date, description and file
+  buttons are in a strip under the timeline, which is drawn even for an empty song; the pattern list,
+  description and tags under it are gone (pick, rename and tag patterns in the header and the
+  **Pattern** menu).
 - **GENERATE and LIVE cards**: the style list, the scale and key spinners and the NRG, CPLX and VAR knobs
   change no note any more; they are kept with the pattern for the next click on ♫, DRUMS, BASS or CHORDS.
 - **VU meters**: always shown on the track stripes; **Shift V**, **View > VU meters** and the Preferences line are gone.

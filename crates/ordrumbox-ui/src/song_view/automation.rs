@@ -1,9 +1,9 @@
 //! The automation lanes of the song: under the patterns' rows, each
 //! over one to four rows, named by its control and instrument in the frozen
 //! column (its bottom edge there sets how tall it is), its values drawn step
-//! by step (none where it leaves the pattern's); under the last row, the
-//! button that adds a lane. A lane a control took back is drawn dim, with
-//! a badge beside its name that re-enables it.
+//! by step (none where it leaves the pattern's), over a dashed line at the
+//! level that changes nothing. A lane a control took back, or bypassed, is
+//! drawn dim, with a badge beside its name that plays it again.
 
 use super::draw::{Page, draw_hovered_name};
 use super::*;
@@ -11,10 +11,6 @@ use ordrumbox_core::automation::{
     AutomationKind, AutomationLane, AutomationTarget, STEPS_PER_BEAT, STEPS_PER_MEASURE, is_on,
 };
 
-/// The add-automation button, as the grid's add-track button.
-const ADD_AUTOMATION_HEIGHT: i32 = 14;
-const ADD_AUTOMATION_GAP: i32 = 4;
-const ADD_AUTOMATION_LABEL: &str = "+ NEW AUTOMATION";
 /// The narrowest measure (scale units) that shows a line on each beat of a lane.
 const BEAT_LINES: i32 = 32;
 /// How far (scale units) above a lane's bottom edge a press in the frozen
@@ -23,6 +19,10 @@ const EDGE_GRAB: i32 = 3;
 /// The badge of a lane taken back; its room is kept beside every lane's
 /// name, so that a name does not move when its lane is taken back.
 const LANE_BADGE: &str = "OFF";
+/// The badge of a lane bypassed, as wide.
+const BYPASS_BADGE: &str = "BYP";
+/// A dash of the neutral level's line, and the gap after it.
+const DASH: i32 = 4;
 /// What a lane taken back keeps of its colours.
 const TAKEN_BACK_DIM: f64 = 0.35;
 
@@ -83,20 +83,6 @@ const fn target_color(target: AutomationTarget) -> Rgb {
 }
 
 impl SongLayout {
-    /// What the add-automation button takes under the rows.
-    pub(super) fn add_automation_height(&self) -> i32 {
-        (ADD_AUTOMATION_GAP + ADD_AUTOMATION_HEIGHT) * self.scale
-    }
-
-    /// The add-automation button, under the last row shown, in the frozen column.
-    #[must_use]
-    pub fn add_automation_rect(&self, view: &SongView) -> Rect {
-        let s = self.scale;
-        let shown = self.visible_rows().min(view.row_count().saturating_sub(view.scroll.1));
-        let y = self.body_top() + shown as i32 * self.row_height() + ADD_AUTOMATION_GAP * s;
-        Rect::new(self.grid.x, y, self.label_width() - 4 * s, ADD_AUTOMATION_HEIGHT * s)
-    }
-
     /// X of `step` (from the start of the song), with `first` the first measure shown.
     pub(super) fn step_x(&self, step: u32, first: u32) -> i32 {
         self.measure_x(f64::from(step) / f64::from(STEPS_PER_MEASURE), first)
@@ -114,7 +100,7 @@ impl SongLayout {
     #[must_use]
     pub fn lane_band(&self, view: &SongView, lane: usize) -> Option<(i32, i32)> {
         let (_, first, rows) = lane_rows(view.song?).nth(lane)?;
-        Some(self.band(self.row_y(view.rows.len() + first, view.scroll.1), rows))
+        Some(self.band(self.row_y(view.rows.len() + 1 + first, view.scroll.1), rows))
     }
 
     /// How many rows lane `lane` takes with its bottom edge dragged to `y`:
@@ -122,7 +108,7 @@ impl SongLayout {
     #[must_use]
     pub fn lane_rows_at(&self, view: &SongView, lane: usize, y: i32) -> u32 {
         let Some((_, first, _)) = view.song.and_then(|song| lane_rows(song).nth(lane)) else { return 1 };
-        let top = self.row_y(view.rows.len() + first, view.scroll.1);
+        let top = self.row_y(view.rows.len() + 1 + first, view.scroll.1);
         let rows = (f64::from(y - top) / f64::from(self.row_height().max(1))).round();
         rows.clamp(1.0, f64::from(AutomationLane::MAX_ROWS)) as u32
     }
@@ -167,12 +153,13 @@ impl SongLayout {
             return Some(SongSpot::AddAutomation);
         }
         let shown = row_at(y, self.body_top(), self.row_height()).filter(|&row| row < self.visible_rows())?;
-        let offset = (view.scroll.1 + shown).checked_sub(view.rows.len())?;
+        let offset = (view.scroll.1 + shown).checked_sub(view.rows.len() + 1)?;
         let (lane, first, rows) = lane_rows(song).find(|&(_, first, rows)| (first..first + rows).contains(&offset))?;
         if x < self.body_left() {
-            let bottom = self.row_y(view.rows.len() + first + rows, view.scroll.1);
+            let bottom = self.row_y(view.rows.len() + 1 + first + rows, view.scroll.1);
             let at_edge = bottom - y <= EDGE_GRAB * self.scale;
-            let on_badge = view.taken_back.get(lane).copied().unwrap_or(false) && x >= self.lane_badge_x();
+            let has_badge = view.taken_back.get(lane).copied().unwrap_or(false) || song.automations[lane].is_bypassed();
+            let on_badge = has_badge && x >= self.lane_badge_x();
             return Some(match (at_edge, on_badge) {
                 (true, _) => SongSpot::LaneEdge(lane),
                 (false, true) => SongSpot::LaneBadge(lane),
@@ -187,7 +174,7 @@ impl SongLayout {
 /// The lanes shown on `page`, rows after the patterns' rows of `view`,
 /// those a control took back dim, the one under the pointer lighter.
 pub(super) fn draw_lanes(canvas: &mut Canvas, song: &Song, layout: &SongLayout, view: &SongView, page: &Page) {
-    let pattern_rows = view.rows.len();
+    let pattern_rows = view.rows.len() + 1;
     let hovered = match view.hovered {
         Some(SongSpot::LaneName(lane) | SongSpot::LaneEdge(lane) | SongSpot::LaneBadge(lane)) => Some(lane),
         _ => None,
@@ -215,10 +202,24 @@ struct LaneShown<'a> {
 }
 
 impl LaneShown<'_> {
+    /// Not played: taken back or bypassed.
+    fn is_dim(&self) -> bool {
+        self.is_taken_back || self.lane.is_bypassed()
+    }
+
+    /// What its badge says, if it has one.
+    fn badge(&self) -> Option<&'static str> {
+        match (self.is_taken_back, self.lane.is_bypassed()) {
+            (true, _) => Some(LANE_BADGE),
+            (false, true) => Some(BYPASS_BADGE),
+            (false, false) => None,
+        }
+    }
+
     /// The colour of its control, dimmed when it is taken back.
     fn color(&self) -> Rgb {
         let color = target_color(self.lane.target());
-        if self.is_taken_back { theme::mix(theme::panel(), color, TAKEN_BACK_DIM) } else { color }
+        if self.is_dim() { theme::mix(theme::panel(), color, TAKEN_BACK_DIM) } else { color }
     }
 }
 
@@ -244,19 +245,22 @@ fn draw_lane(canvas: &mut Rows, shown: &LaneShown, layout: &SongLayout, (y, rows
         let label = fit(lane.target().label(), column_end - layout.grid.x, s);
         let x = canvas.canvas.text(layout.grid.x, text_y, &label, s, color) + 4 * s;
         let name = fit(lane.instrument(), column_end - x, s);
-        let name_color = if shown.is_taken_back { theme::muted() } else { theme::text() };
+        let name_color = if shown.is_dim() { theme::muted() } else { theme::text() };
         canvas.canvas.text(x, text_y, &name, s, name_color);
-        if shown.is_taken_back {
+        if let Some(badge) = shown.badge() {
             let badge_x = layout.lane_badge_x();
             let badge_w = layout.lane_name_end() - badge_x;
             canvas.canvas.fill_rect(badge_x, text_y - 2 * s, badge_w, 12 * s, theme::TAKEN_BACK);
-            canvas.canvas.text(badge_x + 2 * s, text_y, LANE_BADGE, s, theme::bg());
+            canvas.canvas.text(badge_x + 2 * s, text_y, badge, s, theme::bg());
         }
     }
 
     let (band_y, band_h) = layout.band(y, rows);
     canvas.fill_rect(left, band_y, page.body_w, band_h, theme::panel());
     draw_values(canvas, shown, layout, (band_y, band_h), page);
+    if let Some(level) = lane.target().neutral_level() {
+        draw_neutral_line(canvas, layout, (band_y, band_h), level, page);
+    }
     let std::ops::Range { start: first_step, end: end_step } = page.shown_steps();
     let x_of = |step: u32| shown_x(layout, page, step);
     if layout.measure_width() >= MeasureZoom::STEPS * s {
@@ -269,6 +273,20 @@ fn draw_lane(canvas: &mut Rows, shown: &LaneShown, layout: &SongLayout, (y, rows
         for step in (first_step..end_step).step_by(STEPS_PER_BEAT as usize).filter(|s| s % STEPS_PER_MEASURE != 0) {
             canvas.fill_rect(x_of(step) - s.px(), band_y, s.px(), band_h, cell_color());
         }
+    }
+}
+
+/// A dashed line at `level` over a lane's band `(top, height)`, kept inside
+/// it: where the lane changes nothing.
+fn draw_neutral_line(canvas: &mut Rows, layout: &SongLayout, (top, height): (i32, i32), level: f64, page: &Page) {
+    let s = layout.scale;
+    let thick = s.px();
+    let y = (top + height - (f64::from(height) * level).round() as i32).clamp(top, top + height - thick);
+    let left = layout.body_left();
+    let dash = DASH * s;
+    let dashes = (left..left + page.body_w).step_by(usize::try_from(2 * dash).unwrap_or(1).max(1));
+    for x in dashes {
+        canvas.fill_rect(x, y, dash.min(left + page.body_w - x), thick, theme::muted());
     }
 }
 
@@ -330,17 +348,4 @@ fn draw_level(canvas: &mut Rows, shown: &LaneShown, layout: &SongLayout, (top, h
         canvas.fill_rect(x, top + height - h, 1, h, fill);
         canvas.fill_rect(x, top + height - h, 1, s.px().min(h.max(1)), color);
     }
-}
-
-/// The button that adds a lane, under the last row, once the song has clips.
-pub(super) fn draw_add_button(canvas: &mut Canvas, view: &SongView, layout: &SongLayout) {
-    if view.song.is_none_or(|song| song.clips.is_empty()) {
-        return;
-    }
-    let s = layout.scale;
-    let r = layout.add_automation_rect(view);
-    canvas.fill_rect(r.x, r.y, r.w, r.h, line_color());
-    let label = fit(ADD_AUTOMATION_LABEL, r.w, s);
-    let x = r.x + (r.w - text_width(&label, s)).max(0) / 2;
-    canvas.text(x, r.y + (r.h - 8 * s) / 2, &label, s, theme::text());
 }

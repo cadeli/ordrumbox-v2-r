@@ -65,7 +65,12 @@ pub(super) fn draw(canvas: &mut Canvas, view: &SongView, layout: &SongLayout, pa
     let s = layout.scale;
     for m in page.first_measure..page.first_measure + page.shown_measures {
         let x = layout.measure_x(f64::from(m), page.first_measure);
-        let color = if m % 4 == 0 { major_color() } else { cell_color() };
+        // Past the song's end the cells are faint: room, not song.
+        let color = match (m < page.song_total, m % 4 == 0) {
+            (false, _) => theme::panel(),
+            (true, true) => major_color(),
+            (true, false) => cell_color(),
+        };
         canvas.fill_rect(x, layout.ruler_top(), layout.measure_width() - s.px(), HEADER_HEIGHT * s - s.px(), color);
     }
     super::song_loop::draw(canvas, view, layout, page);

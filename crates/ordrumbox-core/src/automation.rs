@@ -182,6 +182,8 @@ pub struct AutomationLane {
     /// How many of the song's rows it is drawn over,
     /// 1..=[`AutomationLane::MAX_ROWS`].
     row_count: u32,
+    /// Kept but not played: the control stays as the pattern has it.
+    is_bypassed: bool,
 }
 
 impl AutomationLane {
@@ -190,7 +192,7 @@ impl AutomationLane {
 
     #[must_use]
     pub fn new(instrument: &str, target: AutomationTarget) -> Self {
-        Self { instrument: instrument.to_owned(), target, points: Vec::new(), row_count: 1 }
+        Self { instrument: instrument.to_owned(), target, points: Vec::new(), row_count: 1, is_bypassed: false }
     }
 
     /// The track name it acts on, in every pattern of the song.
@@ -214,6 +216,24 @@ impl AutomationLane {
     /// Drawn over `rows` rows, kept within 1..=[`Self::MAX_ROWS`].
     pub fn set_row_count(&mut self, rows: u32) {
         self.row_count = rows.clamp(1, Self::MAX_ROWS);
+    }
+
+    /// Whether it is kept but not played.
+    #[must_use]
+    pub fn is_bypassed(&self) -> bool {
+        self.is_bypassed
+    }
+
+    /// Played again (`false`) or only kept (`true`).
+    pub fn set_bypassed(&mut self, is_bypassed: bool) {
+        self.is_bypassed = is_bypassed;
+    }
+
+    /// Whether it sets `target` of `instrument` as the song plays: the lane
+    /// for them, not bypassed.
+    #[must_use]
+    pub fn plays_for(&self, instrument: &str, target: AutomationTarget) -> bool {
+        !self.is_bypassed && self.is_for(instrument, target)
     }
 
     /// Its points, by step.
@@ -311,7 +331,7 @@ impl AutomationLane {
 /// for it that sets it, `None` when none does.
 #[must_use]
 pub fn lanes_value_at(lanes: &[AutomationLane], instrument: &str, target: AutomationTarget, step: u32) -> Option<f64> {
-    lanes.iter().filter(|lane| lane.is_for(instrument, target)).find_map(|lane| lane.value_at(step))
+    lanes.iter().filter(|lane| lane.plays_for(instrument, target)).find_map(|lane| lane.value_at(step))
 }
 
 /// What `lanes` set `target` of `instrument` to at `position` (steps, with
@@ -323,7 +343,7 @@ pub fn lanes_value_at_position(
     target: AutomationTarget,
     position: f64,
 ) -> Option<f64> {
-    lanes.iter().filter(|lane| lane.is_for(instrument, target)).find_map(|lane| lane.value_at_position(position))
+    lanes.iter().filter(|lane| lane.plays_for(instrument, target)).find_map(|lane| lane.value_at_position(position))
 }
 
 /// Whether track `t` of `tracks` is silent at `step` of a song with
@@ -335,7 +355,9 @@ pub fn is_silent(tracks: &[Track], t: usize, lanes: &[AutomationLane], step: u32
     let Some(track) = tracks.get(t) else { return true };
     let switch = |track: &Track, target| lanes_value_at(lanes, &track.name, target, step).map(is_on);
     let solo = |track: &Track| switch(track, AutomationTarget::Solo).unwrap_or(track.solo);
-    let song_solo = lanes.iter().any(|lane| lane.target == AutomationTarget::Solo && lane.is_on_at(step) == Some(true));
+    let song_solo = lanes
+        .iter()
+        .any(|lane| lane.target == AutomationTarget::Solo && !lane.is_bypassed && lane.is_on_at(step) == Some(true));
     if song_solo || tracks.iter().any(solo) {
         !solo(track)
     } else {
@@ -378,6 +400,18 @@ mod tests {
 
     fn fill(value: Option<f64>) -> AutomationStroke {
         AutomationStroke::Fill(value)
+    }
+
+    #[test]
+    fn a_bypassed_lane_leaves_the_control_to_the_pattern() {
+        let mut mute = lane(&[(0, ON)]);
+        mute.set_bypassed(true);
+        let lanes = [mute];
+        assert_eq!(lanes_value_at(&lanes, "KICK", AutomationTarget::Mute, 0), None);
+        assert_eq!(lanes_value_at_position(&lanes, "KICK", AutomationTarget::Mute, 0.5), None);
+        assert_eq!(lanes[0].value_at(0), ON, "its points stay");
+        let read = AutomationLane::from_json(&lanes[0].to_json(), "a", &mut Vec::new()).unwrap();
+        assert_eq!(read, lanes[0]);
     }
 
     #[test]

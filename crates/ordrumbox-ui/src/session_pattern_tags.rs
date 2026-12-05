@@ -1,14 +1,40 @@
 //! A pattern's tags in the window: their line on the song screen, edited as
-//! `funk, bass` (the style first), and the header's PATTERN list, opened as
-//! a menu of styles, each opening its patterns.
+//! `funk, bass` (the style first), and the PATTERN menus of the header and of
+//! the song's + NEW PATTERN button, opened as styles, each opening its
+//! patterns.
 
 use super::Session;
-use crate::menu_action::PatternAction;
+use crate::menu_action::{PatternAction, SongAction};
 use crate::panel::{Dropdown, Id, Rect, SUBMENU_MARK};
 use ordrumbox_core::tags;
 
 /// What the patterns without a style are listed under.
 const NO_STYLE: &str = "other";
+
+/// What picking a pattern of a style does: show it, or add it to the song.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum PatternPick {
+    Show,
+    Add,
+}
+
+impl PatternPick {
+    /// The action of the style group of this index.
+    const fn style_action(self, group: usize) -> PatternAction {
+        match self {
+            Self::Show => PatternAction::Style(group),
+            Self::Add => PatternAction::AddStyle(group),
+        }
+    }
+
+    /// The action of the pattern of this index.
+    const fn action(self, index: usize) -> PatternAction {
+        match self {
+            Self::Show => PatternAction::Pattern(index),
+            Self::Add => PatternAction::Add(index),
+        }
+    }
+}
 
 impl Session {
     /// The tags entry of the selected pattern, its tags as `funk, bass`.
@@ -36,43 +62,77 @@ impl Session {
     /// The header's PATTERN list under `rect`: the styles, each with how
     /// many patterns it has, the selected pattern's highlighted.
     pub(super) fn pattern_style_menu(&mut self, rect: Rect) {
+        self.open_pattern_styles(rect, PatternPick::Show);
+    }
+
+    /// The song's + NEW PATTERN button under `rect`: the same styles, their
+    /// patterns added to the song at the playhead.
+    pub(super) fn pattern_add_menu(&mut self, rect: Rect) {
+        self.open_pattern_styles(rect, PatternPick::Add);
+    }
+
+    /// The styles under `rect`, each with how many patterns it has: picking
+    /// one shows its patterns, or adds one of them to the song.
+    fn open_pattern_styles(&mut self, rect: Rect, pick: PatternPick) {
         let groups = tags::by_style(&self.editor.library().patterns);
-        let at = groups.iter().position(|(_, indices)| indices.contains(&self.pattern_index)).unwrap_or(0);
+        let at = match pick {
+            PatternPick::Show => {
+                groups.iter().position(|(_, indices)| indices.contains(&self.pattern_index)).unwrap_or(0)
+            }
+            PatternPick::Add => 0,
+        };
         let lines = groups.iter().enumerate().map(|(i, (style, indices))| {
             let label = format!("{} ({}){SUBMENU_MARK}", style.unwrap_or(NO_STYLE), indices.len());
-            (PatternAction::Style(i), label)
+            (pick.style_action(i), label)
         });
         self.chrome.widgets.open_dropdown(Dropdown::from_actions(Id::PatternMenu, rect, lines, at));
     }
 
     /// A line of the PATTERN menus picked in `menu`: a style opens its
-    /// patterns beside it, a pattern is shown (as the list did).
+    /// patterns beside it, a pattern is shown or added to the song.
     pub(super) fn pattern_menu_pick(&mut self, action: PatternAction, menu: Dropdown) {
-        let group = match action {
-            PatternAction::Pattern(index) => return self.show_pattern(index),
-            PatternAction::Style(group) => group,
-        };
+        match action {
+            PatternAction::Pattern(index) => self.show_pattern(index),
+            PatternAction::Add(index) => self.add_pattern_at_playhead(index),
+            PatternAction::Style(group) => self.open_pattern_group(group, menu, PatternPick::Show),
+            PatternAction::AddStyle(group) => self.open_pattern_group(group, menu, PatternPick::Add),
+        }
+    }
+
+    /// The patterns of style group `group`, opened beside `menu`: picking one
+    /// shows it, or adds it to the song.
+    fn open_pattern_group(&mut self, group: usize, menu: Dropdown, pick: PatternPick) {
         let patterns = &self.editor.library().patterns;
         let groups = tags::by_style(patterns);
         let Some((style, indices)) = groups.get(group) else { return };
         let title = style.unwrap_or(NO_STYLE).to_owned();
-        let lines = indices.iter().map(|&i| (PatternAction::Pattern(i), patterns[i].display_name().to_owned()));
-        let at = indices.iter().position(|&i| i == self.pattern_index);
+        let lines = indices.iter().map(|&i| (pick.action(i), patterns[i].display_name().to_owned()));
+        let at = match pick {
+            PatternPick::Show => indices.iter().position(|&i| i == self.pattern_index),
+            PatternPick::Add => None,
+        };
         let mut submenu = Dropdown::submenu(menu, self.chrome.panel_size, Id::PatternMenu, title, lines);
         if let Some(at) = at {
             submenu.highlight(at);
         }
         self.chrome.widgets.open_dropdown(submenu);
     }
+
+    /// Pattern `index` of the library added to the song at the playhead.
+    fn add_pattern_at_playhead(&mut self, index: usize) {
+        let Some(id) = self.editor.library().patterns.get(index).map(|pattern| pattern.id.clone()) else { return };
+        let measure = self.playhead_measure();
+        self.song_menu_pick(SongAction::Add { measure, pattern_id: id });
+    }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::super::session_song::tests::{SIZE, choose, menu, type_entry};
+    use super::super::session_song::tests::{SIZE, choose, clips, find_spot, menu};
     use super::*;
     use crate::kits::KitSet;
-    use crate::menu::Command;
     use crate::panel;
+    use crate::song_view::SongSpot;
     use crate::ui_input::Button;
     use ordrumbox_core::Library;
 
@@ -83,24 +143,6 @@ mod tests {
         )
         .unwrap();
         Session::new(library, KitSet::empty(), Vec::new())
-    }
-
-    #[test]
-    fn the_tags_line_edits_the_pattern_s_tags_in_one_step() {
-        let mut s = session();
-        s.toggle_song_view();
-        let line = s.song_layout(SIZE).tags_line();
-        s.song_click(SIZE, line.x + line.w / 2, line.y + 2, Button::Left);
-        assert_eq!(s.chrome.widgets.entry().map(|e| e.text()), Some("rock"));
-        type_entry(&mut s, " Disco, BASS,disco ");
-        assert_eq!(s.pattern().unwrap().tags, ["disco", "bass"]);
-        assert_eq!(s.message, "tags set: listed under disco");
-        s.undo();
-        assert_eq!(s.pattern().unwrap().tags, ["rock"], "one undo step");
-        // The same tags written again: no step.
-        s.run(Command::PatternTags);
-        type_entry(&mut s, "rock");
-        assert_eq!(s.editor.history().next_undo(), None);
     }
 
     #[test]
@@ -118,5 +160,39 @@ mod tests {
         assert_eq!(menu(&s), [PatternAction::Pattern(0).into()]);
         choose(&mut s, 0);
         assert_eq!(s.pattern_index, 0);
+    }
+
+    #[test]
+    fn the_add_pattern_button_lists_the_styles_and_adds_at_the_playhead() {
+        let (library, _) = Library::parse(
+            r#"{"songs":[{"name":"s","clips":[{"pattern":"b","startMeasure":0,"measureCount":4}]}],
+                "patterns":[{"name":"a","tags":["rock"]},{"name":"b","tags":["funk"]},{"name":"c","tags":["funk"]}]}"#,
+        )
+        .unwrap();
+        let mut s = Session::new(library, KitSet::empty(), Vec::new());
+        s.toggle_song_view();
+        s.transport.song_cursor = 2;
+        let (x, y) = find_spot(&s, |spot| spot == SongSpot::AddPattern);
+        assert!(s.song_click(SIZE, x, y, Button::Left));
+        assert_eq!(menu(&s), [PatternAction::AddStyle(0).into(), PatternAction::AddStyle(1).into()]);
+        assert_eq!(s.chrome.widgets.dropdown().unwrap().labels, ["funk (2) >", "rock (1) >"]);
+        choose(&mut s, 0);
+        assert_eq!(menu(&s), [PatternAction::Add(1).into(), PatternAction::Add(2).into()]);
+        choose(&mut s, 1);
+        assert_eq!(clips(&s), [("b".into(), 0, 4.0), ("c".into(), 2, 1.0)]);
+        assert_eq!(s.message, "\"c\" added at measure 3");
+    }
+
+    #[test]
+    fn the_add_pattern_button_shows_on_a_song_without_clips() {
+        let (library, _) =
+            Library::parse(r#"{"songs":[{"name":"s"}],"patterns":[{"name":"a","tags":["rock"]}]}"#).unwrap();
+        let mut s = Session::new(library, KitSet::empty(), Vec::new());
+        s.toggle_song_view();
+        let (x, y) = find_spot(&s, |spot| spot == SongSpot::AddPattern);
+        assert!(s.song_click(SIZE, x, y, Button::Left));
+        choose(&mut s, 0);
+        choose(&mut s, 0);
+        assert_eq!(clips(&s), [("a".into(), 0, 1.0)], "the first clip of the song");
     }
 }

@@ -188,8 +188,12 @@ mod session_selection;
 mod session_song;
 #[path = "session_song_automation.rs"]
 mod session_song_automation;
+#[path = "session_song_cards.rs"]
+mod session_song_cards;
 #[path = "session_song_clip.rs"]
 mod session_song_clip;
+#[path = "session_song_drag.rs"]
+mod session_song_drag;
 #[path = "session_song_loop.rs"]
 mod session_song_loop;
 #[path = "session_song_menu.rs"]

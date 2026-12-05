@@ -94,7 +94,7 @@ fn set_lanes(song: &Song, instrument: &str, positions: &[f64], strip: &mut Strip
 /// What the lanes of `song` set `target` of `instrument` to at each of
 /// `positions`, in the control's unit; empty when no lane is for it.
 fn lane_values(song: &Song, instrument: &str, target: AutomationTarget, positions: &[f64]) -> Vec<Option<f32>> {
-    if !song.automations.iter().any(|lane| lane.is_for(instrument, target)) {
+    if !song.automations.iter().any(|lane| lane.plays_for(instrument, target)) {
         return Vec::new();
     }
     let value_at = |&position: &f64| {

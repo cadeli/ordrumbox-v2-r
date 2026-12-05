@@ -19,24 +19,23 @@ const LANE_EDGE_HINT: &str = "LANE   drag: taller or shorter   right-click a bar
 /// What the mouse does on `spot`, in the song panel.
 const fn song_hint(spot: SongSpot) -> &'static str {
     match spot {
-        SongSpot::Pattern(_) => {
-            "PATTERN   click: show it   drag: move it in the list, or onto the song   right-click: add, move, rename, delete"
-        }
-        SongSpot::Description => "DESCRIPTION   click: write it   wheel: scroll",
-        SongSpot::Tags => "TAGS   click: edit them, the style first, then features (bass, chords...)",
         SongSpot::Ruler(_) => {
             "RULER   click: cursor   drag: the song's loop   Shift+click: loop from the cursor   right-click: loop menu"
         }
         SongSpot::LoopEnd(_) => "LOOP   drag: move this end   right-click: turn the loop on or off, remove it",
         SongSpot::Clip(_) => {
-            "CLIP   click: select (DELETE: remove, Ctrl+D: repeat)   double-click: open its pattern   drag: move   right-click: menu"
+            "CLIP   click: select   Shift+click: select more   double-click: open its pattern   drag: move   right-click: menu"
         }
         SongSpot::RowName(_) => "ROW   click: show its pattern   drag: move the row   right-click: add, move, delete",
-        SongSpot::Cell { .. } => "SONG   click: add the row's pattern here   right-click: menu",
+        SongSpot::Cell { .. } => {
+            "SONG   double-click: add the row's pattern here   click: select nothing   right-click: menu"
+        }
+        SongSpot::ClipEnd(_) => "CLIP END   drag: repeat the pattern for longer or shorter",
         SongSpot::ScrollBar(_) => "SCROLL   click or drag: the thumb centred on the pointer",
         SongSpot::ZoomHandle(_) => "ZOOM   drag: show more or fewer measures   Ctrl+wheel: zoom around the pointer",
+        SongSpot::AddPattern => "click: add a pattern to the song (a style, then its pattern)",
         SongSpot::AddAutomation => "click: add an automation lane (an instrument, then its control)",
-        SongSpot::LaneName(_) => "LANE   click or right-click: re-enable, taller, shorter, clear, delete",
+        SongSpot::LaneName(_) => "LANE   click or right-click: bypass, move up or down, taller, shorter, clear, delete",
         SongSpot::LaneBadge(_) => "OFF   click: play this lane again (a control took it back)",
         SongSpot::LaneEdge(_) => "LANE   drag: one to four rows tall   right-click: lane menu",
         SongSpot::LaneStep { .. } => {

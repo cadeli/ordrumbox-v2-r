@@ -1,15 +1,15 @@
 //! The song panel, in the place of the grid: the song
 //! across the whole width — laid out like a DAW arrangement view: a ruler of measures along X, one row per
 //! pattern the song uses (named in a frozen first column), each clip a
-//! rectangle over its measures, the cursor —, and under it the pattern list
-//! on the left, the selected pattern's description (wrapped, scrolled by the
-//! wheel) and the song's column on the right (its widgets are panel items).
+//! rectangle over its measures, the cursor —, and under it the project's
+//! strip (its widgets are panel items).
 //!
 //! [`SongLayout`] places everything; drawing and mouse spot-testing both use it.
 
 use crate::scale::Scale;
 use crate::scroll_thumb::{self, Edge};
-use ordrumbox_core::{Pattern, Song};
+use ordrumbox_core::song::measures_for_pattern;
+use ordrumbox_core::{Pattern, Song, SongClip};
 
 use crate::canvas::{Canvas, Rgb, fit, text_width};
 use crate::frame;
@@ -23,30 +23,18 @@ const ROW_HEIGHT: i32 = 22;
 const HEADER_HEIGHT: i32 = 18;
 /// Gap a clip leaves to its neighbours (1 px on each side).
 const CLIP_INSET: i32 = 2;
-/// The pattern list's rows, the song column's width.
-const LIST_ROW: i32 = 12;
-const COLUMN_WIDTH: i32 = 210;
-/// Characters of a pattern name in the list, and of its number ("99.").
-const LIST_NAME_CHARS: i32 = 16;
-const LIST_NUMBER_CHARS: i32 = 3;
-/// The pattern list's width: its number, a 4 px gap, its name.
-const LIST_WIDTH: i32 = (LIST_NUMBER_CHARS + LIST_NAME_CHARS) * crate::font::WIDTH + 4;
-/// Space between the description's frame and its text.
-const DESCRIPTION_PAD: i32 = 4;
-/// Height of a line of text around the description's frame (its title, the tags).
-const TEXT_LINE: i32 = 12;
-/// Width of the description's scroll bar.
-const SCROLL_BAR: i32 = 3;
 /// Thickness of the song's rows' scroll bar.
 const GRID_BAR: i32 = 8;
 /// Thickness of the measures' scroll bar, whose thumb's ends zoom (`zoom.rs`).
 const MEASURE_BAR: i32 = 14;
+/// How far (scale units) inside a clip's right edge a press takes the edge.
+const CLIP_EDGE: i32 = 6;
 /// Shortest thumb of a scroll bar.
 const MIN_THUMB: i32 = 12;
-/// Height of what is under the song: all the song column's widgets.
-const LOWER_HEIGHT: i32 = 138;
-/// Gap between the song and what is under it, and between the list and the column.
-const GAP: i32 = 12;
+/// Height of the project's strip under the song: two lines of widgets.
+const STRIP_HEIGHT: i32 = 30;
+/// Gap between the song and the strip.
+const GAP: i32 = 8;
 
 fn cell_color() -> Rgb {
     theme::panel_2()
@@ -59,21 +47,20 @@ fn line_color() -> Rgb {
 }
 const ACCENT: Rgb = theme::ACCENT;
 const ORPHAN: Rgb = theme::ALERT;
-fn selected_color() -> Rgb {
-    theme::selected_row()
-}
 /// The song cursor: where it plays, else where it will start.
 const CURSOR: Rgb = theme::LIVE;
 const CURSOR_IDLE: Rgb = theme::FOCUS;
 
 /// One row of the song: a pattern it uses.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Row {
     pub id: String,
     pub name: String,
     /// Its pattern is no longer in the library (the row stays, so the
     /// song does not hide part of itself).
     pub orphan: bool,
+    /// Measures its pattern lasts: what a clip of it repeats every.
+    pub repeat_measures: f64,
 }
 
 /// The patterns `song` uses, in library order, then the missing ones.
@@ -82,11 +69,21 @@ pub fn rows(song: &Song, patterns: &[Pattern]) -> Vec<Row> {
     let mut rows: Vec<Row> = patterns
         .iter()
         .filter(|p| !p.id.is_empty() && used(&p.id))
-        .map(|p| Row { id: p.id.clone(), name: p.display_name().to_owned(), orphan: false })
+        .map(|p| Row {
+            id: p.id.clone(),
+            name: p.display_name().to_owned(),
+            orphan: false,
+            repeat_measures: measures_for_pattern(p.beat_count),
+        })
         .collect();
     for clip in &song.clips {
         if !rows.iter().any(|r| r.id == clip.pattern_id) {
-            rows.push(Row { id: clip.pattern_id.clone(), name: clip.pattern_id.clone(), orphan: true });
+            rows.push(Row {
+                id: clip.pattern_id.clone(),
+                name: clip.pattern_id.clone(),
+                orphan: true,
+                repeat_measures: 1.0,
+            });
         }
     }
     rows
@@ -95,11 +92,6 @@ pub fn rows(song: &Song, patterns: &[Pattern]) -> Vec<Row> {
 /// What the song panel shows.
 #[derive(Debug)]
 pub struct SongView<'a> {
-    /// The library's patterns (their names) and the selected one.
-    pub patterns: Vec<String>,
-    pub selected_pattern: usize,
-    /// The list's first row shown.
-    pub list_scroll: usize,
     pub song: Option<&'a Song>,
     pub rows: &'a [Row],
     /// The cursor, in measures: where the song plays, else where it starts.
@@ -107,22 +99,14 @@ pub struct SongView<'a> {
     pub playing: bool,
     /// First measure and first row shown.
     pub scroll: (u32, usize),
-    /// A clip being dragged, and the measure it would start at.
-    pub dragged_clip: Option<(usize, u32)>,
-    /// A pattern being dragged over the song.
-    pub ghost: Option<SongGhost>,
+    /// The clips being dragged, and the measure each would start at.
+    pub dragged_clips: Vec<(usize, u32)>,
+    /// A clip whose right edge is dragged, and the length it would take.
+    pub resized_clip: Option<(usize, f64)>,
     /// A row being dragged by its name, and the row it would take.
     pub row_drop: Option<(usize, usize)>,
-    /// A pattern being dragged along the list, and the place it would take.
-    pub list_drop: Option<(usize, usize)>,
     /// Measures shown past the end of the song, to drop on.
     pub room: u32,
-    /// The selected pattern's description (`None` without a pattern), and
-    /// its first line shown.
-    pub description: Option<&'a str>,
-    pub description_scroll: usize,
-    /// The selected pattern's tags, its style first (`None` without a pattern).
-    pub tags: Option<&'a [String]>,
     /// The steps of the song's loop, `first..end`, on or off.
     pub loop_region: Option<(u32, u32)>,
     /// The loop plays (off, it is drawn dim).
@@ -132,37 +116,47 @@ pub struct SongView<'a> {
     /// For each automation lane, whether a control took it back: drawn dim,
     /// with a badge that re-enables it.
     pub taken_back: Vec<bool>,
-    /// The clip selected: drawn with an outline.
-    pub selected_clip: Option<usize>,
+    /// The clips selected: drawn with an outline.
+    pub selected_clips: Vec<usize>,
     /// What is under the pointer: drawn lighter, a name with the mark of its menu.
     pub hovered: Option<SongSpot>,
 }
 
 impl SongView<'_> {
-    /// The song's rows: one per pattern, then one per automation lane.
+    /// Where clip `index` is shown: its first measure and its length, as
+    /// the drag under way would leave them.
+    fn shown_span(&self, index: usize, clip: &SongClip) -> (u32, f64) {
+        let start = self.dragged_clips.iter().find(|&&(c, _)| c == index).map_or(clip.start_measure, |&(_, m)| m);
+        let length = self.resized_clip.filter(|&(c, _)| c == index).map_or(clip.length_measures, |(_, l)| l);
+        (start, length)
+    }
+
+    /// The measures of the song, a started one whole.
+    #[must_use]
+    pub fn song_measures(&self) -> u32 {
+        self.song.map_or(0, |song| song.length_measures().ceil() as u32)
+    }
+
+    /// The measures the grid spans: the song's and the room after them.
+    #[must_use]
+    pub fn grid_measures(&self) -> u32 {
+        self.song_measures() + self.room
+    }
+
+    /// The song's rows: one per pattern, the add-pattern button's, then one
+    /// per automation lane.
     #[must_use]
     pub fn row_count(&self) -> usize {
-        self.rows.len() + self.song.map_or(0, automation::lanes_row_count)
+        // The add-pattern button takes a row of its own after the patterns'.
+        self.rows.len() + self.song.map_or(0, |song| 1 + automation::lanes_row_count(song))
     }
 }
 
-/// Where a pattern dragged from the list would land.
-#[derive(Debug, Clone, PartialEq)]
-pub struct SongGhost {
-    pub name: String,
-    /// Its row; past the last one for a pattern the song does not use yet.
-    pub row: usize,
-    pub measure: u32,
-    pub length_measures: f64,
-}
-
-/// A scroll bar: across the song's measures, down its rows, or down
-/// the pattern list.
+/// A scroll bar: across the song's measures, or down its rows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Axis {
     Measures,
     Rows,
-    List,
 }
 
 impl Axis {
@@ -171,7 +165,7 @@ impl Axis {
     pub const fn along(self, (x, y): (i32, i32)) -> i32 {
         match self {
             Self::Measures => x,
-            Self::Rows | Self::List => y,
+            Self::Rows => y,
         }
     }
 }
@@ -179,18 +173,14 @@ impl Axis {
 /// What is under the mouse.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SongSpot {
-    /// A pattern of the list.
-    Pattern(usize),
-    /// The selected pattern's description.
-    Description,
-    /// The selected pattern's tags line, under its description.
-    Tags,
     /// A measure of the ruler.
     Ruler(u32),
     /// An end of the song's loop, on the ruler: a drag moves it.
     LoopEnd(Edge),
     /// A clip (its index in the song).
     Clip(usize),
+    /// A clip's right edge: a drag repeats its pattern for longer or shorter.
+    ClipEnd(usize),
     /// A row's pattern name.
     RowName(usize),
     /// The bare grid: a row, a measure.
@@ -199,7 +189,9 @@ pub enum SongSpot {
     ScrollBar(Axis),
     /// A handle at an end of the measures' thumb: a drag zooms.
     ZoomHandle(Edge),
-    /// The button under the rows that adds an automation lane.
+    /// The button at the end of the pattern rows that adds a pattern to the song.
+    AddPattern,
+    /// The button under the rows and lanes that adds an automation lane.
     AddAutomation,
     /// An automation lane's name (its index in the song's lanes).
     LaneName(usize),
@@ -216,14 +208,10 @@ pub enum SongSpot {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SongLayout {
     scale: Scale,
-    /// The pattern list.
-    pub list: Rect,
-    /// The selected pattern's description's title line, its frame, then its tags line.
-    pub description: Rect,
     /// The song: its title line, then the ruler and the rows.
     pub grid: Rect,
-    /// The song's column (its widgets).
-    pub column: Rect,
+    /// The project's strip (its widgets).
+    pub strip: Rect,
     /// How wide a measure is drawn.
     zoom: MeasureZoom,
 }
@@ -237,45 +225,11 @@ impl SongLayout {
         let h = (bottom - top).max(0);
         let full_w = (width - 2 * margin).max(0);
         // A short window keeps half its height for the song.
-        let lower_h = (LOWER_HEIGHT * s).min(h / 2);
+        let lower_h = (STRIP_HEIGHT * s).min(h / 2);
         let lower_y = bottom.max(top) - lower_h;
         let grid = Rect::new(margin, top, full_w, (lower_y - GAP * s - top).max(0));
-        let column_w = (COLUMN_WIDTH * s).min(full_w / 3);
-        let column = Rect::new(width - margin - column_w, lower_y, column_w, lower_h);
-        let list = Rect::new(margin, lower_y, (LIST_WIDTH * s).min(full_w / 4), lower_h);
-        let description_x = list.x + list.w + GAP * s;
-        let description = Rect::new(description_x, lower_y, (column.x - GAP * s - description_x).max(0), lower_h);
-        Self { scale, list, description, grid, column, zoom }
-    }
-
-    /// The tags line, at the bottom of the description's room, under its
-    /// frame: always there, so that the description stays put with or
-    /// without tags.
-    #[must_use]
-    pub fn tags_line(&self) -> Rect {
-        let d = self.description;
-        let h = TEXT_LINE * self.scale;
-        Rect::new(d.x, d.y + (d.h - h).max(0), d.w, h)
-    }
-
-    /// The description's frame, between its title line and the tags line.
-    fn description_frame(&self) -> Rect {
-        let d = self.description;
-        let line = TEXT_LINE * self.scale;
-        Rect::new(d.x, d.y + line, d.w, (d.h - 2 * line).max(0))
-    }
-
-    /// `text` in the lines the description's frame shows.
-    pub fn description_lines(&self, text: &str) -> Vec<String> {
-        let s = self.scale;
-        let w = self.description_frame().w - 2 * DESCRIPTION_PAD * s - SCROLL_BAR * s;
-        wrap(text, crate::canvas::chars_in(w, s))
-    }
-
-    /// Lines of the description that fit in its frame.
-    pub fn description_rows(&self) -> usize {
-        let h = self.description_frame().h - 2 * DESCRIPTION_PAD * self.scale;
-        usize::try_from(h / (LIST_ROW * self.scale)).unwrap_or(0).max(1)
+        let strip = Rect::new(margin, lower_y, full_w, lower_h);
+        Self { scale, grid, strip, zoom }
     }
 
     fn label_width(&self) -> i32 {
@@ -318,23 +272,27 @@ impl SongLayout {
         u32::try_from(self.measures_width() / self.measure_width()).unwrap_or(0).max(1)
     }
 
-    /// Rows that fit down, over the measures' scroll bar.
+    /// Rows that fit down, over the measures' scroll bar and the
+    /// add-automation button.
     pub fn visible_rows(&self) -> usize {
         let h = self.grid.y + self.grid.h - self.measure_bar() - self.body_top() - self.add_automation_height();
         usize::try_from(h.max(0) / self.row_height()).unwrap_or(0).max(1)
     }
 
-    /// The scroll bar along `axis`: under the measures, right of the rows,
-    /// or right of the list.
+    /// The height of the rows' room, whether rows fill it or not.
+    pub(super) fn rows_height(&self) -> i32 {
+        i32::try_from(self.visible_rows()).unwrap_or(0) * self.row_height()
+    }
+
+    /// The scroll bar along `axis`: under the measures, or right of the rows.
     pub fn scroll_bar(&self, axis: Axis) -> Rect {
-        let (g, l, bar) = (self.grid, self.list, self.grid_bar());
+        let (g, bar) = (self.grid, self.grid_bar());
         let bottom = g.y + g.h - self.measure_bar();
         match axis {
             Axis::Measures => {
                 Rect::new(self.body_left(), bottom, (g.x + g.w - bar - self.body_left()).max(0), self.measure_bar())
             }
             Axis::Rows => Rect::new(g.x + g.w - bar, self.body_top(), bar, (bottom - self.body_top()).max(0)),
-            Axis::List => Rect::new(l.x + l.w - bar, l.y, bar, l.h),
         }
     }
 
@@ -345,7 +303,7 @@ impl SongLayout {
             axis.along((r.x, r.y)),
             match axis {
                 Axis::Measures => r.w,
-                Axis::Rows | Axis::List => r.h,
+                Axis::Rows => r.h,
             },
         )
     }
@@ -355,17 +313,15 @@ impl SongLayout {
         scroll_thumb::thumb(self.track(axis), first, shown, total, MIN_THUMB * self.scale)
     }
 
-    /// `axis`'s thumb for what `view` shows: its first measure, row or
-    /// pattern, of all of them.
+    /// `axis`'s thumb for what `view` shows: its first measure or row.
     #[must_use]
     pub fn bar_thumb(&self, view: &SongView, axis: Axis) -> (i32, i32) {
         let (first, shown, total) = match axis {
             Axis::Measures => {
-                let total = view.song.map_or(0, |song| song.length_measures().max(1.0).ceil() as u32) + view.room;
+                let total = view.grid_measures();
                 (view.scroll.0 as usize, self.visible_measures() as usize, total as usize)
             }
             Axis::Rows => (view.scroll.1, self.visible_rows(), view.row_count()),
-            Axis::List => (view.list_scroll, self.list_rows(), view.patterns.len()),
         };
         self.thumb(axis, first, shown, total)
     }
@@ -374,23 +330,6 @@ impl SongLayout {
     pub fn first_at(&self, axis: Axis, x: i32, y: i32, shown: usize, total: usize) -> usize {
         let pos = axis.along((x, y));
         scroll_thumb::first_at(self.track(axis), pos, shown, total, MIN_THUMB * self.scale)
-    }
-
-    /// Patterns that fit down the list.
-    pub fn list_rows(&self) -> usize {
-        usize::try_from(self.list.h / (LIST_ROW * self.scale)).unwrap_or(0).max(1)
-    }
-
-    /// The place in a list of `count` patterns at `y`, kept on the rows shown;
-    /// `first` is the first one shown.
-    pub fn list_drop_row(&self, y: i32, first: usize, count: usize) -> usize {
-        let down = usize::try_from((y - self.list.y).max(0) / (LIST_ROW * self.scale)).unwrap_or(0);
-        (first + down.min(self.list_rows() - 1)).min(count.saturating_sub(1))
-    }
-
-    /// The largest first row of a list of `count` patterns: the last ones at the bottom.
-    pub fn list_last_scroll(&self, count: usize) -> usize {
-        count.saturating_sub(self.list_rows())
     }
 
     /// X of measure `m` (fractional), with `first` the first measure shown.
@@ -407,8 +346,18 @@ impl SongLayout {
     pub fn clip_rect(&self, view: &SongView, index: usize) -> Option<Rect> {
         let clip = view.song?.clips.get(index)?;
         let row = view.rows.iter().position(|r| r.id == clip.pattern_id)?;
-        let start = view.dragged_clip.filter(|&(c, _)| c == index).map_or(clip.start_measure, |(_, m)| m);
-        self.span_rect(row, start, clip.length_measures, view.scroll)
+        let (start, length) = view.shown_span(index, clip);
+        self.span_rect(row, start, length, view.scroll)
+    }
+
+    /// The right edge of clip `index` where a press takes it: none when the
+    /// clip runs off the page or is too narrow to also be held.
+    fn clip_end_rect(&self, view: &SongView, index: usize) -> Option<Rect> {
+        let r = self.clip_rect(view, index)?;
+        let grab = CLIP_EDGE * self.scale;
+        let (start, length) = view.shown_span(index, view.song?.clips.get(index)?);
+        let end = self.measure_x(f64::from(start) + length, view.scroll.0) - CLIP_INSET * self.scale;
+        (r.w >= 3 * grab && r.x + r.w >= end).then(|| Rect::new(r.x + r.w - grab, r.y, grab, r.h))
     }
 
     /// Where `length_measures` measures from `start` on `row` are drawn.
@@ -440,19 +389,6 @@ impl SongLayout {
 
     /// What is at `(x, y)`.
     pub fn spot_at(&self, view: &SongView, x: i32, y: i32) -> Option<SongSpot> {
-        if self.list.contains(x, y) {
-            if view.patterns.len() > self.list_rows() && self.scroll_bar(Axis::List).contains(x, y) {
-                return Some(SongSpot::ScrollBar(Axis::List));
-            }
-            let row = view.list_scroll + row_at(y, self.list.y, LIST_ROW * self.scale)?;
-            return (row < view.patterns.len()).then_some(SongSpot::Pattern(row));
-        }
-        if self.tags_line().contains(x, y) {
-            return view.tags.map(|_| SongSpot::Tags);
-        }
-        if self.description.contains(x, y) {
-            return view.description.map(|_| SongSpot::Description);
-        }
         let song = view.song?;
         if !self.grid.contains(x, y) || y < self.ruler_top() {
             return None;
@@ -460,8 +396,8 @@ impl SongLayout {
         if let Some(edge) = self.loop_end_at(view, x, y) {
             return Some(SongSpot::LoopEnd(edge));
         }
-        // The grid is as wide as the song.
-        let total = song.length_measures().max(1.0).ceil() as u32;
+        // The ruler and the lanes are as wide as the song; clips go past it.
+        let total = view.song_measures();
         if self.scroll_bar(Axis::Measures).contains(x, y) {
             let handle = scroll_thumb::handle_at(
                 x,
@@ -473,6 +409,9 @@ impl SongLayout {
         if self.scroll_bar(Axis::Rows).contains(x, y) {
             return Some(SongSpot::ScrollBar(Axis::Rows));
         }
+        if self.add_pattern_rect(view).is_some_and(|rect| rect.contains(x, y)) {
+            return Some(SongSpot::AddPattern);
+        }
         if let Some(spot) = self.automation_spot_at(view, x, y, total) {
             return Some(spot);
         }
@@ -483,23 +422,25 @@ impl SongLayout {
             return row.map(SongSpot::RowName);
         }
         let measure = view.scroll.0 + u32::try_from((x - self.body_left()) / self.measure_width()).ok()?;
-        if measure >= total {
+        if measure >= view.grid_measures() {
             return None;
         }
         if y < self.body_top() {
-            return Some(SongSpot::Ruler(measure));
+            return (measure < total).then_some(SongSpot::Ruler(measure));
         }
         let row = row?;
         // The last clip drawn is on top.
         if let Some(clip) =
             (0..song.clips.len()).rev().find(|&i| self.clip_rect(view, i).is_some_and(|r| r.contains(x, y)))
         {
-            return Some(SongSpot::Clip(clip));
+            let is_on_end = self.clip_end_rect(view, clip).is_some_and(|r| r.contains(x, y));
+            return Some(if is_on_end { SongSpot::ClipEnd(clip) } else { SongSpot::Clip(clip) });
         }
         Some(SongSpot::Cell { row, measure })
     }
 }
 
+mod add_buttons;
 mod automation;
 mod draw;
 mod ruler;
@@ -561,7 +502,7 @@ mod tests {
         assert_eq!(ids, ["a", "b"]);
         library.patterns.remove(0);
         let rows = rows(&library.songs[0], &library.patterns);
-        assert_eq!(rows[1], Row { id: "a".into(), name: "a".into(), orphan: true });
+        assert_eq!(rows[1], Row { id: "a".into(), name: "a".into(), orphan: true, repeat_measures: 1.0 });
     }
 
     #[test]
@@ -569,39 +510,26 @@ mod tests {
         let library = library();
         let rows = rows(&library.songs[0], &library.patterns);
         let view = SongView {
-            patterns: vec!["a".into(), "b".into(), "c".into()],
-            selected_pattern: 0,
-            list_scroll: 0,
             song: library.songs.first(),
             rows: &rows,
             cursor: 1.5,
             playing: false,
             scroll: (0, 0),
-            dragged_clip: None,
-            ghost: None,
+            dragged_clips: vec![],
+            resized_clip: None,
             row_drop: None,
-            list_drop: None,
             room: 0,
-            taken_back: Vec::new(),
-            selected_clip: None,
-            hovered: None,
-            description: Some("x"),
-            description_scroll: 0,
-            tags: Some(&[]),
-            zoom: MeasureZoom::default(),
             loop_region: None,
             is_loop_on: false,
+            zoom: MeasureZoom::default(),
+            taken_back: vec![],
+            selected_clips: vec![],
+            hovered: None,
         };
         let layout = SongLayout::new(1100, 680, Scale::ONE, 0, MeasureZoom::default());
         let (mw, rh) = (layout.measure_width(), layout.row_height());
         let in_row = |row: usize| layout.body_top() + row as i32 * rh + rh / 2;
         let at_measure = |m: i32| layout.body_left() + m * mw + mw / 2;
-        assert_eq!(layout.spot_at(&view, layout.list.x + 2, layout.list.y + 13), Some(SongSpot::Pattern(1)));
-        assert_eq!(layout.spot_at(&view, layout.list.x + 2, layout.list.y + 40), None);
-        assert!(layout.list.w < layout.description.w);
-        let d = layout.description;
-        assert_eq!(layout.spot_at(&view, d.x + 2, d.y + d.h / 2), Some(SongSpot::Description));
-        assert_eq!(layout.spot_at(&view, d.x + 2, d.y + d.h - 2), Some(SongSpot::Tags), "under the description");
         assert_eq!(layout.spot_at(&view, at_measure(3), layout.ruler_top() + 2), Some(SongSpot::Ruler(3)));
         assert_eq!(layout.spot_at(&view, at_measure(5), layout.ruler_top() + 2), None); // past the end
         assert_eq!(layout.spot_at(&view, layout.grid.x + 2, in_row(1)), Some(SongSpot::RowName(1)));
@@ -637,9 +565,6 @@ mod tests {
         let library = library();
         let rows = rows(&library.songs[0], &library.patterns);
         let empty = Library::parse(r#"{"songs":[{"name":"e"}]}"#).unwrap().0;
-        let long = "a long description of the pattern ".repeat(20);
-        let long_tags: Vec<String> =
-            ["funk", "bass", "chords"].iter().cycle().take(30).map(|t| (*t).to_owned()).collect();
         let zooms = [MeasureZoom::MIN, MeasureZoom::STEPS, MeasureZoom::MAX].map(MeasureZoom::new);
         for ((w, h), zoom) in [(1, 1), (40, 30), (1100, 680)].into_iter().flat_map(|size| zooms.map(|z| (size, z))) {
             let mut pixels = vec![0; w * h];
@@ -647,28 +572,21 @@ mod tests {
             let layout = SongLayout::new(w as i32, h as i32, Scale::ONE, 1, zoom);
             for (song, playing) in [(library.songs.first(), true), (empty.songs.first(), false), (None, false)] {
                 let view = SongView {
-                    patterns: vec!["a".into(); 40],
-                    selected_pattern: 39,
-                    list_scroll: 30,
                     song,
                     rows: &rows,
                     cursor: 3.2,
                     playing,
                     scroll: (1, 0),
-                    dragged_clip: song.filter(|s| !s.clips.is_empty()).map(|_| (0, 3)),
-                    ghost: Some(SongGhost { name: "c".into(), row: 2, measure: 2, length_measures: 1.0 }),
+                    dragged_clips: song.filter(|s| !s.clips.is_empty()).map(|_| (0, 3)).into_iter().collect(),
+                    resized_clip: Some((0, 5.0)),
                     row_drop: Some((0, 2)),
-                    list_drop: Some((39, 31)),
                     room: 8,
-                    description: song.map(|_| long.as_str()),
                     loop_region: Some((20, 45)),
                     is_loop_on: playing,
                     zoom,
-                    description_scroll: 3,
-                    tags: song.map(|_| long_tags.as_slice()),
                     taken_back: vec![true; 4],
-                    selected_clip: Some(0),
-                    hovered: Some(SongSpot::Pattern(31)),
+                    selected_clips: vec![0, 1],
+                    hovered: None,
                 };
                 draw(&mut canvas, &view, &layout);
             }

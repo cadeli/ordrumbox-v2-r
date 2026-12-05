@@ -1,36 +1,126 @@
-//! The clip selected in the song panel: a click selects it (drawn with an
-//! outline), DELETE removes it and Ctrl+D repeats it right after itself,
-//! the copy then selected. It is known by its pattern and its first
-//! measure, so that an edit, an undo or another song never leaves
-//! another clip selected in its place.
+//! The clips selected in the song panel and what the keys do with them: a
+//! click selects one (drawn with an outline), Shift+click adds or removes
+//! one, Ctrl+A takes all; DELETE removes them, Ctrl+D repeats them right
+//! after themselves (the copies then selected), Ctrl+C, Ctrl+X and Ctrl+V
+//! copy, cut and paste them under the pointer, Escape lets them go. A clip is
+//! known by its pattern and its first measure, so that an edit, an undo or
+//! another song never leaves another clip selected in its place.
+
+use ordrumbox_core::SongClip;
 
 use super::Session;
+use crate::menu::Command;
+use crate::song_view::SongSpot;
 
 impl Session {
-    /// The index of the clip selected in the song shown, if it is still there.
-    pub(super) fn selected_clip(&self) -> Option<usize> {
-        let (id, start) = self.song_panel.selected_clip.as_ref()?;
-        self.song()?.clips.iter().position(|c| c.pattern_id == *id && c.start_measure == *start)
+    /// The indices of the clips selected in the song shown that are still
+    /// there, in the song's order.
+    pub(super) fn selected_clips(&self) -> Vec<usize> {
+        let Some(song) = self.song() else { return Vec::new() };
+        let mut wanted: Vec<&(String, u32)> = self.song_panel.selected_clips.iter().collect();
+        (0..song.clips.len())
+            .filter(|&i| {
+                // Each key takes one clip: twins are selected one by one.
+                let clip = &song.clips[i];
+                let at = wanted.iter().position(|(id, start)| *id == clip.pattern_id && *start == clip.start_measure);
+                at.map(|at| wanted.swap_remove(at)).is_some()
+            })
+            .collect()
     }
 
-    /// Clip `clip` of the song shown selected (`None`: none).
-    pub(super) fn select_clip(&mut self, clip: Option<usize>) {
-        let picked = clip.and_then(|c| self.song()?.clips.get(c)).map(|c| (c.pattern_id.clone(), c.start_measure));
-        self.song_panel.selected_clip = picked;
+    /// The clips at `indices` of the song shown selected, and no other.
+    pub(super) fn select_clips(&mut self, indices: &[usize]) {
+        let keys = indices.iter().filter_map(|&c| self.song()?.clips.get(c)).map(clip_key).collect();
+        self.song_panel.selected_clips = keys;
     }
 
-    /// DELETE: the clip selected removed, one undo step; whether there was one.
-    pub fn remove_selected_clip(&mut self) -> bool {
-        let Some(clip) = self.selected_clip() else { return false };
-        self.undoable(|s| s.remove_clip(clip));
-        self.song_panel.selected_clip = None;
+    /// Clip `clip` selected alone.
+    pub(super) fn select_clip(&mut self, clip: usize) {
+        self.select_clips(&[clip]);
+    }
+
+    /// Shift+click on clip `clip`: added to the selection, or taken out.
+    pub(super) fn toggle_clip(&mut self, clip: usize) {
+        let mut selected = self.selected_clips();
+        match selected.iter().position(|&c| c == clip) {
+            Some(at) => {
+                selected.remove(at);
+            }
+            None => selected.push(clip),
+        }
+        self.select_clips(&selected);
+    }
+
+    /// Clip `clip` is one of several selected.
+    pub(super) fn is_in_selected_group(&self, clip: usize) -> bool {
+        let selected = self.selected_clips();
+        selected.len() > 1 && selected.contains(&clip)
+    }
+
+    /// Nothing selected; whether something was.
+    pub fn clear_clip_selection(&mut self) -> bool {
+        let had_one = !self.selected_clips().is_empty();
+        self.song_panel.selected_clips.clear();
+        had_one
+    }
+
+    /// A command of the Edit menu that acts on clips while the song panel is
+    /// shown; whether it was one.
+    pub(super) fn run_clip_command(&mut self, command: Command) -> bool {
+        match command {
+            Command::SelectAll => {
+                let count = self.song().map_or(0, |song| song.clips.len());
+                self.select_clips(&(0..count).collect::<Vec<_>>());
+                self.message = format!("{} selected", clip_count(count));
+            }
+            Command::Deselect => {
+                self.clear_clip_selection();
+            }
+            Command::CopyStep => {
+                self.copy_selected_clips();
+            }
+            Command::Cut => {
+                if self.copy_selected_clips() {
+                    self.remove_selected_clips();
+                }
+            }
+            Command::Paste => self.paste_clips(),
+            _ => return false,
+        }
         true
     }
 
-    /// Ctrl+D: the clip selected repeated right after itself; whether there was one.
-    pub fn repeat_selected_clip(&mut self) -> bool {
-        let Some(clip) = self.selected_clip() else { return false };
-        self.repeat_clip(clip);
+    /// DELETE: the clips selected removed, one undo step; whether there was one.
+    pub fn remove_selected_clips(&mut self) -> bool {
+        match self.selected_clips().as_slice() {
+            [] => return false,
+            &[one] => self.undoable(|s| s.remove_clip(one)),
+            many => {
+                let many = many.to_vec();
+                self.undoable(|s| {
+                    s.editor.remove_song_clips(None, &many);
+                    s.song_edit_result(Ok(format!("Removed {}", clip_count(many.len()))));
+                });
+            }
+        }
+        self.song_panel.selected_clips.clear();
+        true
+    }
+
+    /// Ctrl+D: the clips selected repeated right after themselves; whether
+    /// there was one.
+    pub fn repeat_selected_clips(&mut self) -> bool {
+        match self.selected_clips().as_slice() {
+            [] => return false,
+            &[one] => self.repeat_clip(one),
+            many => {
+                let block = self.clips_at(many);
+                // The block again from the first whole measure where it has ended.
+                let Some(first) = block.iter().map(|clip| clip.start_measure).min() else { return false };
+                let end = block.iter().map(|c| f64::from(c.start_measure) + c.length_measures).fold(0.0, f64::max);
+                self.add_clips(&block, end.ceil().min(f64::from(u32::MAX)) as u32 - first, "repeated");
+            }
+        }
         true
     }
 
@@ -43,56 +133,86 @@ impl Session {
         let label = self.pattern_label(&pattern_id);
         let repeated = self.editor.repeat_song_clip(clip, None);
         if let Ok(copy) = &repeated {
-            self.song_panel.selected_clip = Some((copy.pattern_id.clone(), copy.start_measure));
+            self.song_panel.selected_clips = vec![clip_key(copy)];
         }
         let result =
             repeated.map(|copy| format!("\"{label}\" repeated at measure {}", u64::from(copy.start_measure) + 1));
         self.song_edit_result(result);
     }
+
+    /// The clips selected kept, their starts counted from the first one's;
+    /// whether there was one.
+    fn copy_selected_clips(&mut self) -> bool {
+        let mut block = self.clips_at(&self.selected_clips());
+        let Some(first) = block.iter().map(|clip| clip.start_measure).min() else {
+            self.message = "no clip selected".into();
+            return false;
+        };
+        for clip in &mut block {
+            clip.start_measure -= first;
+        }
+        self.message = format!("{} copied", clip_count(block.len()));
+        self.song_panel.clipboard = block;
+        true
+    }
+
+    /// Ctrl+V: the clips copied placed from the measure under the pointer
+    /// (the room past the song's end too), else the cursor's, and selected.
+    fn paste_clips(&mut self) {
+        let block = self.song_panel.clipboard.clone();
+        if block.is_empty() {
+            self.message = "no clip copied".into();
+            return;
+        }
+        let at = self.pointed_measure().unwrap_or_else(|| self.playhead_measure());
+        self.add_clips(&block, at, "pasted");
+    }
+
+    /// The measure of the grid under the pointer, if it is over it.
+    fn pointed_measure(&self) -> Option<u32> {
+        let layout = self.song_layout(self.chrome.panel_size);
+        let rows = self.song_rows();
+        let (x, y) = self.chrome.widgets.pointer;
+        let first = self.song_scroll(&layout, self.song_grid_rows()).0;
+        match layout.spot_at(&self.song_view_data(&rows, &layout), x, y)? {
+            SongSpot::Cell { measure, .. } | SongSpot::Ruler(measure) => Some(measure),
+            SongSpot::Clip(_) | SongSpot::ClipEnd(_) => Some(layout.measure_at(x, first)),
+            _ => None,
+        }
+    }
+
+    /// `block` added `offset` measures on, as one undo step, then selected.
+    fn add_clips(&mut self, block: &[SongClip], offset: u32, verb: &str) {
+        let patterns = self.editor.library();
+        let copies: Vec<SongClip> = block
+            .iter()
+            .filter(|clip| patterns.pattern(&clip.pattern_id).is_some())
+            .map(|clip| SongClip { start_measure: clip.start_measure.saturating_add(offset), ..clip.clone() })
+            .collect();
+        if !self.editor.add_song_clips(None, &copies) {
+            self.message = "no clip to add: their patterns are gone".into();
+            return;
+        }
+        self.song_panel.selected_clips = copies.iter().map(clip_key).collect();
+        self.song_edit_result(Ok(format!("{} {verb}", clip_count(copies.len()))));
+    }
+
+    /// The clips at `indices` of the song shown.
+    fn clips_at(&self, indices: &[usize]) -> Vec<SongClip> {
+        indices.iter().filter_map(|&c| self.song()?.clips.get(c)).cloned().collect()
+    }
+}
+
+/// What a clip is known by: its pattern and its first measure.
+fn clip_key(clip: &SongClip) -> (String, u32) {
+    (clip.pattern_id.clone(), clip.start_measure)
+}
+
+/// `1 clip`, `3 clips`.
+fn clip_count(count: usize) -> String {
+    format!("{count} clip{}", if count == 1 { "" } else { "s" })
 }
 
 #[cfg(test)]
-mod tests {
-    use super::super::session_song::tests::{SIZE, clips, find_spot, menu, session};
-    use crate::menu_action::SongAction;
-    use crate::song_view::SongSpot;
-    use crate::ui_input::Button;
-
-    #[test]
-    fn a_clip_clicked_is_selected_then_removed_or_repeated_by_its_keys() {
-        let mut s = session();
-        let (x, y) = find_spot(&s, |spot| spot == SongSpot::Clip(0));
-        s.song_click(SIZE, x, y, Button::Left);
-        s.song_release(SIZE);
-        assert_eq!(s.selected_clip(), Some(0));
-        assert!(menu(&s).is_empty(), "a left click opens no menu");
-
-        assert!(s.repeat_selected_clip());
-        assert_eq!(clips(&s), [("b".into(), 0, 2.0), ("b".into(), 2, 2.0)]);
-        assert_eq!(s.selected_clip(), Some(1), "the copy selected");
-        assert!(s.remove_selected_clip());
-        assert_eq!(clips(&s), [("b".into(), 0, 2.0)]);
-        assert_eq!(s.selected_clip(), None);
-        assert!(!s.remove_selected_clip(), "nothing selected");
-        s.undo();
-        assert_eq!(clips(&s).len(), 2, "one undo step");
-
-        // The right button opens its menu, and selects it; the menu shows the keys.
-        s.song_click(SIZE, x, y, Button::Right);
-        assert_eq!(menu(&s), [SongAction::RepeatClip(0).into(), SongAction::RemoveClip(0).into()]);
-        let shortcuts = s.chrome.widgets.dropdown().map(|d| d.shortcuts.clone()).unwrap_or_default();
-        assert_eq!(shortcuts, crate::menu::shown_shortcuts(&["Ctrl+D", "Delete"]));
-        assert_eq!(s.selected_clip(), Some(0));
-    }
-
-    #[test]
-    fn the_name_under_the_pointer_is_marked() {
-        let mut s = session();
-        let (x, y) = find_spot(&s, |spot| spot == SongSpot::RowName(0));
-        assert!(s.song_hover(SIZE, x, y));
-        let layout = s.song_layout(SIZE);
-        let rows = s.song_rows();
-        assert_eq!(s.song_view_data(&rows, &layout).hovered, Some(SongSpot::RowName(0)));
-        assert!(!s.song_hover(SIZE, x, y), "the same: nothing to redraw");
-    }
-}
+#[path = "session_song_clip/tests.rs"]
+mod tests;
