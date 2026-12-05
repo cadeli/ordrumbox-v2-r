@@ -231,6 +231,18 @@ Each change of behaviour, with the snapshots it rewrote, or "No snapshot changed
 says what was true when it was written; when a later change undoes part of it, that part is taken out of it, so that
 no two entries contradict each other.
 
+Grid (clicks as in the piano roll); no snapshot changed:
+
+- A click on an empty step adds a note and selects it; on a note it selects it, a double-click deletes it, a drag
+  moves it in time or across tracks. A drag from an empty step draws a zone. A click no longer removes a step's notes.
+- Enter at the cursor adds or selects, and deletes the note already selected; Delete removes the zone's notes, else
+  the selected note, else the step's.
+- Notes stacked on a step are drawn side by side. Rows that do not fit at their smallest height scroll. The lane
+  names its track and is 12 px (per scale unit) taller. A step's menu adds chords.
+- A zone, in the grid and the piano roll, moves its notes by its corner icon and is resized by its edges.
+- The notes of a zone dragged, and a note dragged on the grid, are drawn where they would go while the drag is held.
+- REC is in the header in pattern mode too (record notes).
+
 Song panel:
 
 - A song keeps the order of its rows (`rowOrder`, written only once a row is moved); moving a row no longer

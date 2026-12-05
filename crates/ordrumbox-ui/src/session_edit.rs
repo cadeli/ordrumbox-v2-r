@@ -7,11 +7,12 @@ use super::session_selection::{Clipboard, NoteFocus};
 use super::session_types::Move;
 use super::{Session, Switch};
 use crate::track_state::TrackState;
-use crate::view::{Cursor, Spot};
+use crate::view::{self, Cursor, Spot};
 use ordrumbox_core::track::DEFAULT_STEPS_PER_BEAT;
 use ordrumbox_core::{Note, Track};
 use ordrumbox_engine::kit::Kit;
 use ordrumbox_logic::Nudge;
+use ordrumbox_logic::block::StepAt;
 
 /// The name of the track Ctrl+T adds.
 const DEFAULT_TRACK_NAME: &str = "KICK";
@@ -47,32 +48,23 @@ impl Session {
                 self.audition(t, None);
             }
             Spot::Cell { track, beat, step } => {
-                self.selection.cursor = Some(Cursor { track, beat, step });
                 self.selection.zone = None;
-                self.toggle_note(track, beat, step);
+                self.select_or_add(StepAt { track, beat, step });
             }
             Spot::AddTrack => self.add_track_menu_at_button(),
         }
     }
 
-    /// A grid click / Enter: a step is on or off. An empty step gets a note
-    /// (selected); a step with notes loses them all, in one undo step and
-    /// without asking. Shift+click selects a note instead ([`Self::select_step_note`]).
-    fn toggle_note(&mut self, t: usize, beat: i32, step: i32) {
-        let p = self.pattern_index;
-        let Some(track) = self.track(t) else { return };
-        let at_step = track.notes.iter().position(|n| n.beat == beat && n.step == step);
-        match at_step {
-            Some(_) => {
-                self.selection.cursor = Some(Cursor { track: t, beat, step });
-                self.delete_step_now();
-                self.selection.note_focus = Some(NoteFocus::Step { track: t, beat, step });
+    /// A click without a pointer on a step: its first note is selected and
+    /// heard, an empty step gets one.
+    fn select_or_add(&mut self, at: StepAt) {
+        let Some(track) = self.track(at.track) else { return };
+        match view::step_notes(track, at.beat, at.step).first() {
+            Some(&n) => {
+                self.select_cell(at, Some(n));
+                self.audition(at.track, Some(n));
             }
-            None => {
-                self.selection.selected = self.editor.add_note(p, t, beat, step, 0.0).map(|n| (t, n));
-                self.edited();
-                self.audition(t, self.selection.selected.map(|(_, n)| n));
-            }
+            None => self.grid_add_note(at),
         }
     }
 
@@ -98,7 +90,18 @@ impl Session {
             return;
         };
         self.selection.cursor = Some(c);
-        self.toggle_note(c.track, c.beat, c.step);
+        // As in the piano roll: delete the selected note of the step, else select or add.
+        match self.selected_at(c) {
+            Some(n) => self.grid_delete_note(c.track, n),
+            None => self.select_or_add(StepAt { track: c.track, beat: c.beat, step: c.step }),
+        }
+    }
+
+    /// The selected note, when it is on step `c`.
+    fn selected_at(&self, c: Cursor) -> Option<usize> {
+        let (_, n) = self.selection.selected.filter(|&(t, _)| t == c.track)?;
+        let note = self.track(c.track)?.notes.get(n)?;
+        (note.beat == c.beat && note.step == c.step).then_some(n)
     }
 
     pub fn move_cursor(&mut self, direction: Move) {
@@ -215,6 +218,16 @@ impl Session {
         self.edited();
         self.message = "Cleared notes".into();
     }
+    /// Delete: the zone's notes, else the selected note, else the cursor
+    /// step's.
+    pub fn delete_selection(&mut self) {
+        let selected = self.selection.cursor.and_then(|c| Some((c.track, self.selected_at(c)?)));
+        match selected.filter(|_| !self.piano_roll_open() && self.selection.zone.is_none()) {
+            Some((t, n)) => self.grid_delete_note(t, n),
+            None => self.delete_step(),
+        }
+    }
+
     /// Clear the zone, else the cursor step (Ctrl+Z undoes it).
     pub fn delete_step(&mut self) {
         if self.piano_roll_open() {

@@ -129,8 +129,8 @@ would overwrite each other's library. You may go on anyway or quit.</p>
       library, a funk song and a few beats, in the <strong>simple view</strong> the first time: the grid alone. <kbd>F2</kbd> shows the track editor,
       <kbd>F7</kbd> the note editor, <strong>View › Simple view</strong> both at once; the next start opens as you left it.</li>
   <li>Press <kbd>Space</kbd> (or click <strong>PLAY</strong>) to start and stop playback.</li>
-  <li>Click a step of the grid to switch it on (a note); click it again to switch it off.
-      <kbd>Shift</kbd>+click a note to select it: the <a href="#note-editor">note editor</a> under the grid shows it.</li>
+  <li>Click an empty step of the grid to add a note; double-click a note to delete it.
+      A click on a note selects it: the <a href="#note-editor">note editor</a> under the grid shows it.</li>
   <li>Click a track's name to select the track: the <a href="#track-editor">track editor</a> on the right shows its settings.</li>
   <li>Pick a <strong>STYLE</strong> in the header, then click <strong>♫</strong> (or press <kbd>Shift</kbd>+<kbd>B</kbd>) to make the pattern again in it.</li>
   <li>Press <kbd>F1</kbd> at any time for the list of keys.</li>
@@ -463,7 +463,7 @@ empty.</p>
 <tr><th>Card</th><th>Control</th><th>What it does</th></tr>
 <tr><td rowspan="4"><strong>PLAY</strong></td><td><strong>PATT</strong> <strong>SONG</strong></td><td>The mode: what <strong>PLAY</strong> and <kbd>Space</kbd> play, one pattern in a loop or the song, its patterns one after another. The mode shown is lit. Opening the song panel chooses <strong>SONG</strong> (a pattern playing plays on until stopped); the other views and their keys leave it as it is. In song mode the grid and the piano roll show the pattern the song is playing, with its playhead; back from the song to the pattern, the pattern keeps the song's tempo.</td></tr>
 <tr><td><strong>PLAY / STOP</strong></td><td>Start / stop the pattern, or the song in song mode (lit while playing).</td></tr>
-<tr><td><strong>REC</strong> (song mode)</td><td>Record automation: while the song plays, the mixer's controls write their lanes (<a href="#automation">section 11</a>). Same as <strong>Play › Record automation</strong>.</td></tr>
+<tr><td><strong>REC</strong></td><td>In pattern mode, record notes (<kbd>Ctrl</kbd>+<kbd>R</kbd>). In song mode, record automation: while the song plays, the mixer's controls write their lanes (<a href="#automation">section 11</a>). Same as <strong>Play › Record automation</strong>.</td></tr>
 <tr><td><strong>BPM</strong> knob, 20–300</td><td>The session's tempo, which every pattern plays at; in the song panel, the selected song's.</td></tr>
 <tr><td rowspan="5"><strong>PATTERN</strong><br>(<strong>SONG</strong> in song mode)</td><td>Pattern list</td><td>Pick a pattern: the list opens on the styles (each with how many patterns it has, the one shown highlighted), and a style opens its patterns beside it; the patterns without a style are under <em>other</em> (<a href="#song-tags">see Tags</a>). <kbd>[</kbd> <kbd>]</kbd> still step through the whole library. While playing, the pattern picked waits for the one playing to end its loop: the card's title reads <strong>NEXT</strong>, blinking, and the list is framed until it starts. In song mode the card is <strong>SONG</strong>: the song list, with <strong>NEW</strong>, <strong>REN</strong> and <strong>DEL</strong> (<a href="#song">section 11</a>).</td></tr>
 <tr><td>Beats list, 1–16 then every 4th up to 64</td><td>The pattern's length in beats.</td></tr>
@@ -542,9 +542,15 @@ type none stays off.</p>
 <h3>Mouse</h3>
 <table>
 <tr><th>Action</th><th>Result</th></tr>
-<tr><td>Click an empty step</td><td>Switch it on: add a note.</td></tr>
-<tr><td>Click a step with notes</td><td>Switch it off: remove all its notes (one undo step).</td></tr>
-<tr><td><kbd>Shift</kbd>+click a step</td><td>Select its note (and hear it); the note editor shows it.</td></tr>
+<tr><td>Click an empty step</td><td>Add a note, selected.</td></tr>
+<tr><td>Click a note</td><td>Select it (and hear it); the note editor shows it. The notes stacked on one step share its cell side by side: each is clicked on its own.</td></tr>
+<tr><td>Double-click a note</td><td>Delete it.</td></tr>
+<tr><td>Drag a note</td><td>Move it in time or to another track (one undo step).</td></tr>
+<tr><td>Drag from an empty step</td><td>Draw a zone (<kbd>Shift</kbd>+drag: also from a note).</td></tr>
+<tr><td>Drag the zone's move icon (top left corner), or one of its notes</td><td>Move its notes (one undo step).</td></tr>
+<tr><td>Drag an edge of the zone</td><td>Resize the selection. The notes stay.</td></tr>
+<tr><td><kbd>Shift</kbd>+click a step</td><td>Select its note (and hear it), adding none.</td></tr>
+<tr><td>Wheel, or the bar at the right</td><td>Scroll the tracks, when they do not all fit.</td></tr>
 <tr><td>Click a track's name</td><td>Select the track (and hear it); the track editor shows it.</td></tr>
 <tr><td>Double-click a track's name</td><td>Open the piano roll on that track.</td></tr>
 <tr><td>Drag a track's name up or down</td><td>Move the track to another row (one undo step).</td></tr>
@@ -557,19 +563,19 @@ type none stays off.</p>
 <table>
 <tr><th>On</th><th>Items</th></tr>
 <tr><td>A track's name, M or S</td><td><strong>Rename track ›</strong>, <strong>Copy track</strong>, <strong>Paste track</strong> (after a copy), <strong>Move up</strong>, <strong>Move down</strong>, <strong>Duplicate track</strong>, <strong>Delete track</strong>, <strong>Randomize</strong>, <strong>Clear notes</strong>, <strong>Add track ›</strong></td></tr>
-<tr><td>A step</td><td><strong>Copy notes</strong>, <strong>Paste notes</strong> (after a copy), <strong>Delete notes</strong> (when there are notes), <strong>Add random note</strong> (a note at a random pitch)</td></tr>
+<tr><td>A step</td><td><strong>Copy notes</strong>, <strong>Paste notes</strong> (after a copy), <strong>Delete notes</strong> (when there are notes), <strong>Add random note</strong> (a note at a random pitch), <strong>Add minor chord</strong> and the other chords, from the track's pitch</td></tr>
 </table>
 
 <h3>Keys</h3>
 <table>
 <tr><th>Key</th><th>Action</th></tr>
 <tr><td>Arrows</td><td>Move the grid cursor.</td></tr>
-<tr><td><kbd>Enter</kbd></td><td>Like a click at the cursor: switch the step on or off.</td></tr>
+<tr><td><kbd>Enter</kbd></td><td>At the cursor: add a note or select the step's; delete it if it is selected.</td></tr>
 <tr><td><kbd>Shift</kbd>+<kbd>↑</kbd> <kbd>↓</kbd></td><td>Velocity of the selected note ±0.05.</td></tr>
 <tr><td><kbd>Alt</kbd>+<kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd></td><td>Nudge the selected note: one step in time, ±1 semitone of pitch.</td></tr>
 <tr><td><kbd>Shift</kbd>+arrows</td><td>Grow a zone from the cursor (<kbd>Ctrl</kbd>+click on a step takes it in; <kbd>Ctrl</kbd>+<kbd>A</kbd> selects the whole pattern).</td></tr>
 <tr><td><kbd>L</kbd></td><td>Accent the cursor step's notes, or take the accent off.</td></tr>
-<tr><td><kbd>Delete</kbd></td><td>Clear the cursor step.</td></tr>
+<tr><td><kbd>Delete</kbd></td><td>Delete the zone's notes, else the selected note, else the cursor step's.</td></tr>
 <tr><td><kbd>Esc</kbd></td><td>Deselect.</td></tr>
 <tr><td><kbd>Ctrl</kbd>+<kbd>C</kbd> / <kbd>Ctrl</kbd>+<kbd>V</kbd></td><td>Copy / paste the cursor step (<kbd>Shift</kbd>: the track).</td></tr>
 </table>
@@ -726,7 +732,7 @@ The header's VAR knob scales them.</p>
 <!-- ───────────────────────────────────────────────────────────── -->
 <h2 id="note-editor">9. Note editor</h2>
 <p>A strip under the grid and under the piano roll, the views that edit notes (<kbd>F7</kbd> shows or folds it).
-It shows the selected note (<kbd>Shift</kbd>+click in the grid, a click in the piano roll), else the step under the
+It shows the selected note (a click in the grid or the piano roll), else the step under the
 cursor, else the track's first note. Everything is on one screen, in the synth editor's look: a card for the note's
 knobs, then a card for each group of settings. A whole number or a choice is a spinner (▲ and ▼ step, a click on its
 screen opens the list, the wheel turns it); a value that runs on is a vertical fader.</p>
@@ -776,6 +782,7 @@ The note editor stays under it.</p>
 <ul>
   <li>Notes are drawn by velocity; a bar on top marks a probability (purple) or a cycle (blue).</li>
   <li>Retriggers, arpeggio steps and euclidean fills show as ghosts at their steps and pitches.</li>
+  <li>A zone has a move icon on its top left corner (drag it to move its notes) and an icon on each edge (drag it to resize the selection).</li>
   <li>While playing, the playhead moves (the page follows) and the sounding notes light up.</li>  <li>Under it, the same <strong>lane</strong> as the grid's (the setting picked by its list, and the same height): a bar per note of the track,
   side by side when several notes share a step. Click or drag a bar to set that note's setting, right-click for the reset menu,
   drag the strip above it to set its height.</li>
@@ -1343,10 +1350,10 @@ two rows that play, read by their place: <kbd>1</kbd>–<kbd>9</kbd> (mute, <kbd
 <table>
 <tr><th>Key</th><th>Action</th></tr>
 <tr><td>Arrows</td><td>Move the grid cursor</td></tr>
-<tr><td><kbd>Enter</kbd> / click</td><td>Switch the step on or off (<kbd>Shift</kbd>+click: select its note)</td></tr>
+<tr><td><kbd>Enter</kbd> / click</td><td>Add a note or select it; <kbd>Enter</kbd> on the selected note, or a double-click, deletes it</td></tr>
 <tr><td><kbd>Shift</kbd>+<kbd>↑</kbd><kbd>↓</kbd> / <kbd>←</kbd><kbd>→</kbd></td><td>Velocity ±0.05 / pitch ±1 of the selected note</td></tr>
 <tr><td><kbd>L</kbd></td><td>Accent the cursor step, or take the accent off</td></tr>
-<tr><td><kbd>Delete</kbd></td><td>Clear the cursor step</td></tr>
+<tr><td><kbd>Delete</kbd></td><td>Delete the zone's notes, the selected note, or the cursor step's</td></tr>
 <tr><td><kbd>Esc</kbd></td><td>Deselect</td></tr>
 <tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd>, <kbd>Ctrl</kbd>+<kbd>Y</kbd> (or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd>)</td><td>Undo, redo (50 steps)</td></tr>
 <tr><td><kbd>Ctrl</kbd>+<kbd>C</kbd> / <kbd>V</kbd></td><td>Copy / paste the cursor step (<kbd>Shift</kbd>: the track)</td></tr>

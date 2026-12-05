@@ -9,9 +9,10 @@ use crate::pattern_ruler::PatternRuler;
 use crate::scale::Scale;
 use crate::scroll_thumb::{self, Edge};
 use ordrumbox_core::{Pattern, Track};
-use ordrumbox_logic::block::BEAT_UNITS;
+use ordrumbox_logic::block::{BEAT_UNITS, Zone};
 
 mod lane;
+mod rows;
 use lane::{LANE_GAP, MAX_LANE};
 pub use lane::{LANE_LIST_HEIGHT, MAX_LANE_SET, lane_height};
 
@@ -128,6 +129,9 @@ pub struct Layout {
     /// The pattern's beats, the scroll bar's track.
     pub(super) total_beats: i32,
     pub(super) tracks: usize,
+    /// The first track shown, of the pattern's `total_tracks`.
+    pub(super) first_track: usize,
+    pub(super) total_tracks: usize,
     /// Top of the lane's bars under the rows (their bottom is `bottom`), the
     /// logo's top or higher.
     pub(super) lane_top: i32,
@@ -319,6 +323,8 @@ impl Layout {
             start_beat,
             total_beats,
             tracks: shown,
+            first_track: 0,
+            total_tracks: tracks,
             lane_top,
         }
     }
@@ -413,7 +419,7 @@ impl Layout {
     }
 
     pub(crate) fn row_top(&self, track: usize) -> i32 {
-        self.top + track as i32 * self.row
+        self.top + (track as i32 - self.first_track as i32) * self.row
     }
 
     /// The cell of a step of track `track` (`track_data` gives its steps per beat).
@@ -426,6 +432,19 @@ impl Layout {
         let at = i64::from(local_beat) * i64::from(spb) + i64::from(step);
         let x = self.step_x(at, spb);
         Rect::new(x, self.row_top(track), self.step_x(at + 1, spb) - x, self.row)
+    }
+
+    /// Where `zone` is on the page: the rows shown and its time; `None` when
+    /// none of it is.
+    #[must_use]
+    pub fn zone_rect(&self, zone: &Zone) -> Option<Rect> {
+        let rows = self.rows();
+        let (first, end) = (zone.first_track.max(rows.start), (zone.last_track + 1).min(rows.end));
+        let (left, right) = (self.units_x(zone.start_units), self.units_x(zone.end_units));
+        (first < end && left < right).then(|| {
+            let top = self.row_top(first);
+            Rect::new(left, top, right - left, self.row_top(end) - top - self.scale.px())
+        })
     }
 
     /// The x of a time in units ([`BEAT_UNITS`] a beat), kept on the page.
@@ -457,13 +476,13 @@ impl Layout {
     /// first or the last shown.
     pub fn drop_row(&self, y: i32) -> usize {
         let row = (y - self.top).max(0) / self.row.max(1);
-        usize::try_from(row).unwrap_or(0).min(self.tracks.saturating_sub(1))
+        self.first_track + usize::try_from(row).unwrap_or(0).min(self.tracks.saturating_sub(1))
     }
 
     /// The add-track button, under the last row shown, as wide as the
     /// columns before the steps.
     pub fn add_track_rect(&self) -> Rect {
-        let y = self.row_top(self.tracks) + ADD_TRACK_GAP * self.scale;
+        let y = self.row_top(self.rows().end) + ADD_TRACK_GAP * self.scale;
         let w = self.volume_x + VOLUME_WIDTH * self.scale - self.left;
         Rect::new(self.left, y, w, ADD_TRACK_HEIGHT * self.scale)
     }
@@ -509,7 +528,7 @@ impl Layout {
         if self.add_track_rect().contains(x, y) {
             return Some(Spot::AddTrack);
         }
-        let track = row_at(y, self.top, self.row).filter(|&t| t < self.tracks)?;
+        let track = self.first_track + row_at(y, self.top, self.row).filter(|&t| t < self.tracks)?;
         if let Some(b) = TrackBox::ALL.into_iter().find(|&b| self.box_rect(track, b).contains(x, y)) {
             return Some(b.spot(track));
         }

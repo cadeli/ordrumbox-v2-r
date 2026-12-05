@@ -13,6 +13,9 @@ pub const LANE_LIST_HEIGHT: i32 = 14;
 pub(super) const LANE_LOGO_HEIGHT: i32 = 32;
 /// The gap between the logo and the lane's list, per scale unit.
 pub(super) const LANE_LOGO_GAP: i32 = 4;
+/// Height of the line above the lane's list that names the track shown, per
+/// scale unit.
+pub(super) const LANE_NAME_HEIGHT: i32 = 12;
 /// The gap between the add-track button and the lane, per scale unit.
 pub(super) const LANE_GAP: i32 = 8;
 /// The tallest the lane's bars get, per scale unit: they take the room the
@@ -24,7 +27,7 @@ pub const MAX_LANE_SET: i32 = 960;
 /// Height of the lane under the rows at its smallest, per scale unit: the
 /// logo and the list box left of its bars.
 pub const fn lane_height() -> i32 {
-    LANE_LOGO_HEIGHT + LANE_LOGO_GAP + LANE_LIST_HEIGHT
+    LANE_LOGO_HEIGHT + LANE_LOGO_GAP + LANE_NAME_HEIGHT + LANE_LIST_HEIGHT
 }
 
 impl Layout {
@@ -50,13 +53,20 @@ impl Layout {
         Rect::new(self.left, self.bottom - h, self.list_width(), h)
     }
 
-    /// The logo just above the lane's list, as wide as it: the lane is never
+    /// The line that names the track the lane shows, just above its list.
+    #[must_use]
+    pub fn lane_name_rect(&self) -> Rect {
+        let list = self.lane_list_rect();
+        let h = LANE_NAME_HEIGHT * self.scale;
+        Rect::new(self.left, list.y - h, self.list_width(), h)
+    }
+
+    /// The logo above the lane's track name, as wide as the list: the lane is never
     /// shorter than the two, so the logo keeps its place whatever the bars' height.
     #[must_use]
     pub fn lane_logo_rect(&self) -> Rect {
-        let list = self.lane_list_rect();
         let h = LANE_LOGO_HEIGHT * self.scale;
-        Rect::new(self.left, list.y - LANE_LOGO_GAP * self.scale - h, self.list_width(), h)
+        Rect::new(self.left, self.lane_name_rect().y - LANE_LOGO_GAP * self.scale - h, self.list_width(), h)
     }
 
     /// The width of the lane's list and logo: the add-track button's.

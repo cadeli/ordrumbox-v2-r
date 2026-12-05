@@ -144,6 +144,8 @@ fn draws_without_panicking_at_any_size() {
             mixer: false,
             right: 300,
             beat_window: BeatWindow::default(),
+            first_row: 0,
+            note_drop: None,
             lane: (None, 0),
             lane_height: None,
             note_editor: true,

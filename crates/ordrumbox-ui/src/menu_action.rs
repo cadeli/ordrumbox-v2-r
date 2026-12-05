@@ -185,6 +185,8 @@ pub enum StepAction {
     PasteNotes,
     DeleteNotes,
     RandomNote,
+    /// The notes of the chord added on the step.
+    AddChord(Chord),
 }
 
 /// A line of the instrument menus.

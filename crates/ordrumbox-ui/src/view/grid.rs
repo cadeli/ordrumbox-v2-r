@@ -7,13 +7,15 @@ use super::{
     SELECTED, SOLO_ON, View, background_color, box_off_color, cell_beat_color, cell_color, focus_row_color,
     mute_live_color,
 };
-use crate::canvas::{Canvas, Rgb, char_width, text_width};
+use crate::canvas::{Canvas, Rgb, char_width, fit, text_width};
 use crate::image;
 use crate::panel::{MENU_MARK, Rect, stroke};
 use crate::scale::Scale;
 use crate::scroll_thumb;
 use crate::theme::{ZONE, ZONE_OPACITY};
 use crate::track_state::TrackState;
+use crate::view::note_slice;
+use crate::zone_grips;
 use crate::{editors, piano_roll, theme};
 use ordrumbox_core::note_positions::SubKind;
 use ordrumbox_core::steps::absolute_step;
@@ -52,7 +54,7 @@ pub(super) fn draw_grid(canvas: &mut Canvas, pattern: &Pattern, view: &View, lay
     let scale = layout.scale;
     let gap = scale.px();
     draw_ruler(canvas, pattern, view, layout);
-    for (i, track) in pattern.tracks.iter().enumerate().take(layout.tracks) {
+    for (i, track) in pattern.tracks.iter().enumerate().skip(layout.rows().start).take(layout.tracks) {
         draw_track_row(canvas, track, i, view, layout);
     }
 
@@ -69,11 +71,16 @@ pub(super) fn draw_grid(canvas: &mut Canvas, pattern: &Pattern, view: &View, lay
     canvas.text(label_x, add.y + (add.h - 8 * scale) / 2, ADD_TRACK_LABEL, scale, theme::text());
 
     draw_scroll_bar(canvas, layout);
+    if let Some(bar) = layout.row_bar() {
+        scroll_thumb::draw(canvas, bar, layout.row_thumb(bar), scale);
+    }
     draw_lane_logo(canvas, layout);
+    draw_lane_name(canvas, pattern, view, layout);
 
     if let Some(zone) = view.zone {
         draw_zone(canvas, &zone, layout);
     }
+    draw_note_drop(canvas, pattern, view, layout);
 
     if let Some((from, to)) = view.track_drop.filter(|(from, to)| from != to) {
         // Where the track lands: above the row it takes moving up, below it moving down.
@@ -230,6 +237,22 @@ fn draw_lane_logo(canvas: &mut Canvas, layout: &Layout) {
     canvas.draw_image_fit(r.x, r.y, r.w, r.h, &image::LOGO, layout.scale);
 }
 
+/// The name of the track the lane shows, above its list, in its colour.
+fn draw_lane_name(canvas: &mut Canvas, pattern: &Pattern, view: &View, layout: &Layout) {
+    let Some((t, track)) = view.lane.0.and_then(|t| pattern.tracks.get(t).map(|track| (t, track))) else { return };
+    let r = layout.lane_name_rect();
+    let name = fit(&format!("LANE: {}", track.name), r.w, layout.scale);
+    canvas.text(r.x, r.y + (r.h - 8 * layout.scale) / 2, &name, layout.scale, theme::track(t));
+}
+
+/// The step a note dragged would go to, outlined.
+fn draw_note_drop(canvas: &mut Canvas, pattern: &Pattern, view: &View, layout: &Layout) {
+    let Some(at) = view.note_drop.filter(|at| layout.rows().contains(&at.track)) else { return };
+    let Some(track) = pattern.tracks.get(at.track) else { return };
+    let grid = TrackSteps::new(track, at.track, layout);
+    draw_step_outline(canvas, &grid, grid.local(absolute_step(at.beat, at.step, grid.steps_per_beat)), SELECTED);
+}
+
 /// The lane under the rows: the lane's setting of each note of the page, a
 /// bar per note, side by side when several notes share a step. Without a
 /// track, the lane is drawn empty.
@@ -327,18 +350,16 @@ impl<'a> TrackSteps<'a> {
     }
 }
 
-/// The notes of `track` by page step, the loudest where several share one.
-fn strongest_notes<'a>(track: &'a Track, grid: &TrackSteps) -> Vec<Option<&'a Note>> {
-    let mut note_at: Vec<Option<&Note>> = vec![None; grid.steps as usize];
-    for note in &track.notes {
+/// The notes of `track` by page step, in the track's order: their indices.
+fn notes_by_step(track: &Track, grid: &TrackSteps) -> Vec<Vec<usize>> {
+    let mut by_step: Vec<Vec<usize>> = vec![Vec::new(); grid.steps as usize];
+    for (n, note) in track.notes.iter().enumerate() {
         let local = grid.local(absolute_step(note.beat, note.step, grid.steps_per_beat));
-        if let Some(slot) = usize::try_from(local).ok().and_then(|s| note_at.get_mut(s))
-            && slot.is_none_or(|existing| note.velocity > existing.velocity)
-        {
-            *slot = Some(note);
+        if let Some(slot) = usize::try_from(local).ok().and_then(|s| by_step.get_mut(s)) {
+            slot.push(n);
         }
     }
-    note_at
+    by_step
 }
 
 /// The sub-events (retriggers, arpeggio steps, euclidean fills) that the
@@ -394,16 +415,16 @@ fn draw_ghost(canvas: &mut Canvas, cell: Rect, color: Rgb, gap: i32) {
 pub(super) fn draw_track_steps(canvas: &mut Canvas, track: &Track, index: usize, view: &View, layout: &Layout) {
     let grid = TrackSteps::new(track, index, layout);
     let gap = grid.gap();
-    let note_at = strongest_notes(track, &grid);
+    let by_step = notes_by_step(track, &grid);
     let ghosts = sub_note_ghosts(track, &grid);
     let loop_ghosts = loop_ghosts(track, &grid);
-    for (step, note) in note_at.iter().enumerate() {
+    for (step, notes) in by_step.iter().enumerate() {
         let step = step as i64;
         let cell = grid.cell(step);
         let is_beat = step % i64::from(grid.steps_per_beat) == 0;
         canvas.fill_rect(cell.x, cell.y, cell.w, cell.h, if is_beat { cell_beat_color() } else { cell_color() });
-        if let Some(n) = note {
-            draw_note_cell(canvas, cell, n, gap);
+        for (i, note) in notes.iter().filter_map(|&n| track.notes.get(n)).enumerate() {
+            draw_note_cell(canvas, note_slice(cell, i, notes.len(), gap), note, gap);
         }
         for (_, kind, ghost) in ghosts.iter().filter(|(at, _, _)| *at == step) {
             let color = match kind {
@@ -420,21 +441,26 @@ pub(super) fn draw_track_steps(canvas: &mut Canvas, track: &Track, index: usize,
     if let Some(fraction) = view.playhead {
         let has_ghost =
             |step: i64| ghosts.iter().any(|(at, _, _)| *at == step) || loop_ghosts.iter().any(|(at, _)| *at == step);
-        flash_playing(canvas, &grid, fraction, &note_at, has_ghost);
+        flash_playing(canvas, &grid, fraction, (track, &by_step), has_ghost);
     }
     draw_loop_mark(canvas, track, &grid);
 
     if let Some(c) = view.cursor.filter(|c| c.track == index) {
         draw_step_outline(canvas, &grid, grid.local(absolute_step(c.beat, c.step, grid.steps_per_beat)), CURSOR);
     }
-    if let Some(note) = view.selected.filter(|(t, _)| *t == index).and_then(|(_, n)| track.notes.get(n)) {
-        draw_step_outline(
-            canvas,
-            &grid,
-            grid.local(absolute_step(note.beat, note.step, grid.steps_per_beat)),
-            SELECTED,
-        );
+    if let Some((_, n)) = view.selected.filter(|(t, _)| *t == index) {
+        draw_selected_note(canvas, track, &grid, &by_step, n);
     }
+}
+
+/// A ring round note `n`: round its share of the cell when notes are stacked.
+fn draw_selected_note(canvas: &mut Canvas, track: &Track, grid: &TrackSteps, by_step: &[Vec<usize>], n: usize) {
+    let Some(note) = track.notes.get(n) else { return };
+    let local = grid.local(absolute_step(note.beat, note.step, grid.steps_per_beat));
+    let Some(notes) = usize::try_from(local).ok().and_then(|s| by_step.get(s)) else { return };
+    let Some(i) = notes.iter().position(|&other| other == n) else { return };
+    let slice = note_slice(grid.cell(local), i, notes.len(), grid.gap());
+    stroke(canvas, slice, (2 * grid.layout.scale).max(1).min((slice.w / 2).max(1)), SELECTED);
 }
 
 /// Flash (with glow) the cell being played, when a note or a ghost is on it.
@@ -442,23 +468,31 @@ fn flash_playing(
     canvas: &mut Canvas,
     grid: &TrackSteps,
     fraction: f64,
-    note_at: &[Option<&Note>],
+    (track, by_step): (&Track, &[Vec<usize>]),
     has_ghost: impl Fn(i64) -> bool,
 ) {
     let current = (fraction * grid.steps as f64).floor() as i64;
     if !grid.on_page(current) {
         return;
     }
-    let base = note_at.get(current as usize).copied().flatten();
-    if base.is_none() && !has_ghost(current) {
+    let notes: Vec<&Note> =
+        by_step.get(current as usize).into_iter().flatten().filter_map(|&n| track.notes.get(n)).collect();
+    if notes.is_empty() && !has_ghost(current) {
         return;
     }
     let (cell, gap) = (grid.cell(current), grid.gap());
-    let base_color = base.map_or(cell_color(), |n| theme::note(note_color(n), n.velocity));
-    let flash = theme::mix(base_color, theme::WHITE, 0.6);
-    let glow = theme::mix(flash, theme::bg(), 0.5);
-    canvas.fill_rect(cell.x - 2 * gap, cell.y - 2 * gap, cell.w + 4 * gap, cell.h + 4 * gap, glow);
-    canvas.fill_rounded_gradient(cell.x, cell.y, cell.w, cell.h, note_gradient(flash, true), 2 * gap);
+    let flash = |canvas: &mut Canvas, r: Rect, color: Rgb| {
+        let flash = theme::mix(color, theme::WHITE, 0.6);
+        let glow = theme::mix(flash, theme::bg(), 0.5);
+        canvas.fill_rect(r.x - 2 * gap, r.y - 2 * gap, r.w + 4 * gap, r.h + 4 * gap, glow);
+        canvas.fill_rounded_gradient(r.x, r.y, r.w, r.h, note_gradient(flash, true), 2 * gap);
+    };
+    if notes.is_empty() {
+        return flash(canvas, cell, cell_color());
+    }
+    for (i, note) in notes.iter().enumerate() {
+        flash(canvas, note_slice(cell, i, notes.len(), gap), theme::note(note_color(note), note.velocity));
+    }
 }
 
 /// A line where the track's loop starts over, when it is on the page.
@@ -479,18 +513,11 @@ fn draw_step_outline(canvas: &mut Canvas, grid: &TrackSteps, local: i64, color: 
     }
 }
 
-/// The zone over its rows and its time on the page: shaded, outlined.
+/// The zone over its rows and its time on the page: shaded, outlined, with
+/// its grips.
 pub(super) fn draw_zone(canvas: &mut Canvas, zone: &Zone, layout: &Layout) {
-    let last = zone.last_track.min(layout.tracks.saturating_sub(1));
-    if zone.first_track > last {
-        return;
-    }
-    let (left, right) = (layout.units_x(zone.start_units), layout.units_x(zone.end_units));
-    if right <= left {
-        return;
-    }
-    let top = layout.row_top(zone.first_track);
-    let height = layout.row_top(last + 1) - top - layout.scale.px();
-    canvas.shade_rect(left, top, right - left, height, ZONE, ZONE_OPACITY);
-    stroke(canvas, Rect::new(left, top, right - left, height), layout.scale.px(), ZONE);
+    let Some(r) = layout.zone_rect(zone) else { return };
+    canvas.shade_rect(r.x, r.y, r.w, r.h, ZONE, ZONE_OPACITY);
+    stroke(canvas, r, layout.scale.px(), ZONE);
+    zone_grips::draw(canvas, r, layout.scale);
 }

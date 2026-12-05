@@ -47,6 +47,20 @@ impl Zone {
         })
     }
 
+    /// The zone `units` later and `rows` rows down (below 0: earlier, up),
+    /// kept from the first row and the pattern's start.
+    #[must_use]
+    pub fn shifted(&self, units: i64, rows: isize) -> Self {
+        let units = units.max(-self.start_units);
+        let rows = rows.max(0_isize.saturating_sub_unsigned(self.first_track));
+        Self {
+            first_track: self.first_track.saturating_add_signed(rows),
+            last_track: self.last_track.saturating_add_signed(rows),
+            start_units: self.start_units + units,
+            end_units: self.end_units + units,
+        }
+    }
+
     /// Whether a note starting at `units` on track `t` is inside.
     #[must_use]
     pub fn holds(&self, t: usize, units: i64) -> bool {
@@ -143,15 +157,53 @@ pub fn paste_block(pattern: &mut Pattern, at: StepAt, block: &Block) -> Pasted {
         return Pasted { dropped: block.note_count(), ..Pasted::default() };
     };
     let start = step_start_units(at.beat, at.step, anchor.steps_per_beat);
+    paste_at(pattern, at.track, start, block)
+}
+
+/// Move the notes of `zone` by `units` in time and `rows` tracks down,
+/// replacing what they land on; the zone at its new place.
+pub fn move_zone(pattern: &mut Pattern, zone: &Zone, (units, rows): (i64, isize)) -> Pasted {
+    let block = Block::copy(pattern, zone);
+    delete_zone(pattern, zone);
+    let moved = zone.shifted(units, rows);
+    paste_at(pattern, moved.first_track, moved.start_units, &block)
+}
+
+/// Move note `n` of track `from` to the step `to`; its index there. `None`,
+/// nothing moved, when a note of its pitch is there or the step is past the
+/// track's end.
+pub fn move_note(pattern: &mut Pattern, (from, n): (usize, usize), to: StepAt) -> Option<usize> {
+    let note = pattern.tracks.get(from)?.notes.get(n)?;
+    let target = pattern.tracks.get(to.track)?;
+    let units = step_start_units(to.beat, to.step, target.steps_per_beat);
+    let placed = place_note(note, units, target.steps_per_beat, target.beat_count)?;
+    let is_taken = target.notes.iter().enumerate().any(|(i, other)| {
+        (to.track, i) != (from, n) && (other.beat, other.step, other.pitch) == (placed.beat, placed.step, placed.pitch)
+    });
+    if is_taken {
+        return None;
+    }
+    if to.track == from {
+        *pattern.tracks.get_mut(from)?.notes.get_mut(n)? = placed;
+        return Some(n);
+    }
+    pattern.tracks.get_mut(from)?.notes.remove(n);
+    let notes = &mut pattern.tracks.get_mut(to.track)?.notes;
+    notes.push(placed);
+    Some(notes.len() - 1)
+}
+
+/// Paste `block` with its first row on track `first` and its start at `start`.
+fn paste_at(pattern: &mut Pattern, first: usize, start: i64, block: &Block) -> Pasted {
     let end = start + block.length_units;
     let mut pasted = Pasted::default();
     let mut last_track = None;
     for (r, row) in block.rows.iter().enumerate() {
-        let Some(track) = pattern.tracks.get_mut(at.track + r) else {
+        let Some(track) = pattern.tracks.get_mut(first + r) else {
             pasted.dropped += row.len();
             continue;
         };
-        last_track = Some(at.track + r);
+        last_track = Some(first + r);
         let steps_per_beat = track.steps_per_beat;
         track.notes.retain(|n| !(start..end).contains(&note_units(n, steps_per_beat)));
         for (offset, note) in row {
@@ -164,7 +216,7 @@ pub fn paste_block(pattern: &mut Pattern, at: StepAt, block: &Block) -> Pasted {
         }
     }
     pasted.zone =
-        last_track.map(|last_track| Zone { first_track: at.track, last_track, start_units: start, end_units: end });
+        last_track.map(|last_track| Zone { first_track: first, last_track, start_units: start, end_units: end });
     pasted
 }
 

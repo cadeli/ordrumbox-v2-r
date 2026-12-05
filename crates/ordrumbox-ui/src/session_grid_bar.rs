@@ -50,6 +50,9 @@ impl Session {
         (columns, lines): (isize, isize),
         mode: WheelMode,
     ) -> bool {
+        if mode == WheelMode::Plain && columns == 0 {
+            return self.grid_rows_wheel(size, (x, y), lines);
+        }
         let Some(layout) = self.grid_layout(size) else { return false };
         if !layout.beats_area().contains(x, y) {
             return false;

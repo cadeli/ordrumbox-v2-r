@@ -244,6 +244,18 @@ impl Editor {
         self.edit_notes(p, "Paste", |pattern| block::paste_block(pattern, at, block)).unwrap_or_default()
     }
 
+    /// Move the notes of the zone `zone` of pattern `p` by `delta` (units,
+    /// rows) ([`block::move_zone`]), as one step.
+    pub fn move_zone(&mut self, p: usize, zone: &Zone, delta: (i64, isize)) -> Pasted {
+        self.edit_notes(p, "Move", |pattern| block::move_zone(pattern, zone, delta)).unwrap_or_default()
+    }
+
+    /// Move note `from` (track, index) of pattern `p` to the step `to`
+    /// ([`block::move_note`]), as one step; its index there.
+    pub fn move_note(&mut self, p: usize, from: (usize, usize), to: StepAt) -> Option<usize> {
+        self.edit_notes(p, "Move", |pattern| block::move_note(pattern, from, to)).flatten()
+    }
+
     /// Remove the notes of pattern `p` inside the piano roll zone `zone`
     /// ([`roll_block::delete_roll_zone`]), as one step; how many.
     pub fn delete_roll_zone(&mut self, p: usize, zone: &RollZone) -> usize {

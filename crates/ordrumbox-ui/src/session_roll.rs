@@ -59,6 +59,8 @@ pub(super) struct RollState {
     pub(super) zone_drag: Option<super::session_roll_zone::RollZoneDrag>,
     /// A press on a note of the zone, which may drag the zone's notes.
     pub(super) zone_move: Option<super::session_roll_zone_move::RollZoneMove>,
+    /// A press on an edge of the zone, which resizes it.
+    pub(super) zone_resize: Option<super::session_roll_zone_move::RollZoneResize>,
     /// A press on the right edge of a note, which draws it out.
     pub(super) length_drag: Option<super::session_roll_length::RollLengthDrag>,
 }
@@ -74,6 +76,7 @@ impl RollState {
     pub(super) fn abandon(&mut self, roll_zone: &mut Option<RollZone>) {
         self.drag = None;
         self.zone_drag = None;
+        self.zone_resize = None;
         self.length_drag = None;
         self.bar_drag = None;
         self.gauge = None;
@@ -145,8 +148,13 @@ impl Session {
 
     /// What the piano roll shows.
     pub(super) fn roll_view(&self, layout: &RollLayout) -> Option<RollView<'_>> {
+        self.roll_view_of(layout, self.pattern()?)
+    }
+
+    /// The same of `pattern`, the pattern shown or the one a drag would leave.
+    pub(super) fn roll_view_of<'a>(&'a self, layout: &RollLayout, pattern: &'a Pattern) -> Option<RollView<'a>> {
         let t = self.roll_track()?;
-        let (pattern, track) = (self.pattern()?, self.track(t)?);
+        let track = pattern.tracks.get(t)?;
         let playhead = self.roll_playhead();
         let mut view = RollView {
             track,
@@ -312,6 +320,10 @@ impl Session {
             _ => None,
         };
         self.roll.gauge = None;
+        // The zone's grips reach past the cells: before what is under them.
+        if button == Button::Left && self.roll_grip_press(size, x, y) {
+            return true;
+        }
         // A press on a note of the zone may drag it: the zone stays.
         let on_zone_note = button == Button::Left
             && matches!(spot, RollSpot::Cell { step, row } if drawn
@@ -362,6 +374,7 @@ impl Session {
     /// (`session_roll_move.rs`).
     pub(super) fn roll_release(&mut self) {
         self.roll.bar_drag = None;
+        self.roll.zone_resize = None;
         self.roll_zone_release();
         self.roll_zone_move_release();
         if self.roll.length_drag.take().is_some() {

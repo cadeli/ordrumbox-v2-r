@@ -339,7 +339,7 @@ fn grid_key(s: &mut Session, key: Key, shift: bool, alt: bool) -> bool {
         Key::ArrowUp => s.move_cursor(Move::Up),
         Key::ArrowDown => s.move_cursor(Move::Down),
         Key::Enter | Key::NumpadEnter => s.enter(),
-        Key::Delete | Key::Backspace => s.delete_step(),
+        Key::Delete | Key::Backspace => s.delete_selection(),
         Key::Escape => s.deselect(),
         _ => return false,
     }

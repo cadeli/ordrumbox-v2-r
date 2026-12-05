@@ -49,7 +49,8 @@ pub fn draw(canvas: &mut Canvas, view: &View, scale: Scale) {
             view.status.len(),
             view.beat_window,
             view.lane_height,
-        );
+        )
+        .scrolled(view.first_row);
         draw_grid(canvas, pattern, view, &layout);
     }
 }

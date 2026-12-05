@@ -11,7 +11,7 @@ use crate::panel::SUBMENU_MARK;
 
 use super::Session;
 use super::session_chrome::GridHold;
-use super::session_labels::beat_label;
+use super::session_labels::{beat_label, notes_label};
 use super::session_panel::DOUBLE_CLICK;
 use super::session_selection::Clipboard;
 use super::session_song::DRAG_START_PX;
@@ -22,6 +22,7 @@ use crate::panel::{Dropdown, Id};
 use crate::view::{Cursor, Spot};
 use crate::{menu, view};
 use ordrumbox_logic::block::step_start_units;
+use ordrumbox_logic::composition::Chord;
 use std::time::Instant;
 
 /// A press on a track's name that may become a drag. Nothing is edited before
@@ -55,6 +56,19 @@ pub(super) fn category_lines_where(keep: impl Fn(&str) -> bool) -> Vec<(Instrume
         .collect()
 }
 
+/// The grid menu's line that adds `chord`.
+const fn chord_label(chord: Chord) -> &'static str {
+    match chord {
+        Chord::Minor => "Add minor chord",
+        Chord::Major => "Add major chord",
+        Chord::Diminished => "Add diminished chord",
+        Chord::Major7 => "Add major7 chord",
+        Chord::Minor7 => "Add minor7 chord",
+        Chord::Sus4 => "Add sus4 chord",
+        Chord::Seventh => "Add seventh chord",
+    }
+}
+
 impl Session {
     /// The grid's layout, when the grid is shown.
     pub(super) fn grid_layout(&self, size: (i32, i32, Scale)) -> Option<view::Layout> {
@@ -63,15 +77,18 @@ impl Session {
         }
         let body = self.body(size);
         let pattern = self.pattern()?;
-        Some(view::Layout::new(
-            body.main_w,
-            body.editor_h,
-            size.2,
-            pattern,
-            self.status.len(),
-            self.chrome.beat_window,
-            self.chrome.lane_height,
-        ))
+        Some(
+            view::Layout::new(
+                body.main_w,
+                body.editor_h,
+                size.2,
+                pattern,
+                self.status.len(),
+                self.chrome.beat_window,
+                self.chrome.lane_height,
+            )
+            .scrolled(self.chrome.row_window.first()),
+        )
     }
 
     /// What of the grid is at `(x, y)`.
@@ -223,9 +240,26 @@ impl Session {
             items.push((StepAction::DeleteNotes, "Delete notes", "Delete"));
         }
         items.push((StepAction::RandomNote, "Add random note", ""));
+        items.extend(Chord::ALL.map(|chord| (StepAction::AddChord(chord), chord_label(chord), "")));
         let at = Cursor { track: t, beat, step };
         let lines = items.into_iter().map(|(action, label, key)| (GridAction::Step(at, action), label, key));
         self.open_grid_menu(title, lines, (x, y));
+    }
+
+    /// The notes of `chord` from the track's own pitch added on step `at`
+    /// (one undo step), the first selected.
+    fn grid_chord(&mut self, at: Cursor, chord: Chord) {
+        let added = self.editor.add_chord(self.pattern_index, at.track, at.beat, at.step, 0.0, chord);
+        let Some(&first) = added.first() else {
+            self.message = "Chord already present".into();
+            return;
+        };
+        self.edited();
+        self.selection.selected = Some((at.track, first));
+        self.audition(at.track, Some(first));
+        let name = self.track(at.track).map(|track| track.name.clone()).unwrap_or_default();
+        let place = beat_label(at.beat, at.step);
+        self.message = format!("Added {} chord ({}) - {name} @ {place}", chord.name(), notes_label(added.len()));
     }
 
     /// A grid menu under `title` at `(x, y)`: its lines, each an action, a
@@ -269,6 +303,7 @@ impl Session {
             GridAction::Step(_, StepAction::PasteNotes) => self.paste(false),
             GridAction::Step(_, StepAction::DeleteNotes) => self.delete_step(),
             GridAction::Step(_, StepAction::RandomNote) => self.add_random_note(t, cursor.beat, cursor.step),
+            GridAction::Step(_, StepAction::AddChord(chord)) => self.grid_chord(cursor, chord),
             GridAction::Step(_, StepAction::CopyZone | StepAction::CutZone | StepAction::DeleteZone) => {}
         }
     }
@@ -357,7 +392,10 @@ impl Session {
     /// The press released: a drag moves its track; whether it was one.
     pub fn track_release(&mut self, size: (i32, i32, Scale)) -> bool {
         let drop = self.track_drop(size);
-        self.chrome.grid_hold = None;
+        // Whatever else the grid holds is `mouse_up`'s to end.
+        if matches!(self.chrome.grid_hold, Some(GridHold::Track(_))) {
+            self.chrome.grid_hold = None;
+        }
         let Some((from, to)) = drop else { return false };
         self.move_track(from, to);
         true
@@ -614,21 +652,19 @@ mod tests {
     }
 
     #[test]
-    fn a_click_switches_a_step_on_and_off_and_shift_click_selects() {
+    fn a_click_adds_a_note_then_selects_it_and_delete_removes_it() {
         let mut s = session();
         let count = |s: &Session| s.pattern().unwrap().tracks[0].notes.iter().filter(|n| n.beat == 3).count();
         let cell = Spot::Cell { track: 0, beat: 3, step: 0 };
         s.click(cell);
         assert_eq!(count(&s), 1, "on");
         s.click(cell);
-        assert_eq!(count(&s), 0, "off at the second click");
-        assert_eq!(s.selection.selected, None);
-        // A step holding two notes goes off at once, without a question, in one undo step.
-        s.click(cell);
+        assert_eq!(count(&s), 1, "a second click keeps it");
+        assert!(s.selection.selected.is_some_and(|(t, _)| t == 0));
+        // Of a step holding two notes, Delete removes the selected one, in one undo step.
         s.editor.add_note(0, 0, 3, 0, 7.0);
-        assert_eq!(count(&s), 2);
-        s.click(cell);
-        assert_eq!(count(&s), 0);
+        s.delete_selection();
+        assert_eq!(count(&s), 1);
         assert!(s.chrome.overlay.is_none(), "no confirmation");
         s.run(Command::Undo);
         assert_eq!(count(&s), 2);
@@ -708,7 +744,8 @@ mod tests {
         let mut s = session();
         s.editor.clean_track(s.pattern_index, 0);
         s.step_menu(0, 1, 0, 10, 10);
-        assert_eq!(labels(&s), ["Copy notes", "Add random note"]);
+        assert_eq!(labels(&s)[..2], ["Copy notes", "Add random note"]);
+        assert_eq!(labels(&s).len(), 2 + Chord::ALL.len());
         pick(&mut s, "Add random note");
         let note = s.track(0).unwrap().notes[0].clone();
         assert_eq!((note.beat, note.step), (1, 0));

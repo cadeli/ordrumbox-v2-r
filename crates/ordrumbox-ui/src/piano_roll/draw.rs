@@ -42,6 +42,7 @@ pub fn draw(canvas: &mut Canvas, view: &RollView, layout: &RollLayout, title: &s
         canvas.fill_rect(layout.step_x(view, step), layout.grid.y, 2 * s, grid_h, PLAYHEAD);
     }
     draw_lane(canvas, view, layout);
+    draw_lane_name(canvas, view, layout);
     if first_row > 0 || view.top_row < ROLL_KEY_COUNT - 1 {
         let hint = format!("{} - {}", key_name(row_midi(view.top_row)), key_name(row_midi(first_row)));
         canvas.text(layout.keys.x, layout.grid.y + grid_h + 4 * s, &hint, s, theme::muted());
@@ -212,19 +213,13 @@ fn draw_note(canvas: &mut Canvas, view: &RollView, n: usize, r: Rect, s: Scale) 
     }
 }
 
-/// The zone over its steps and its rows on the page: shaded, outlined.
+/// The zone over its steps and its rows on the page: shaded, outlined, with
+/// its grips.
 fn draw_zone(canvas: &mut Canvas, view: &RollView, layout: &RollLayout, zone: &RollSpan) {
-    let (start, end) = view.page_steps();
-    let (first, last) = (zone.start_step.max(start), zone.end_step.min(end));
-    let (low, high) = (zone.low_row.max(layout.first_row(view)), zone.high_row.min(view.top_row));
-    if first >= last || low > high {
-        return;
-    }
-    let (left, right) = (layout.step_x(view, first), layout.step_x(view, last));
-    let (top, bottom) = (layout.row_y(view.top_row, high), layout.row_y(view.top_row, low) + layout.row);
-    let r = Rect::new(left, top, right - left, bottom - top);
+    let Some(r) = layout.zone_rect(view, zone) else { return };
     canvas.shade_rect(r.x, r.y, r.w, r.h, ZONE, ZONE_OPACITY);
     stroke(canvas, r, layout.scale.px(), ZONE);
+    crate::zone_grips::draw(canvas, r, layout.scale);
 }
 
 /// The lane under the grid: one setting of each note of the page, a bar per
@@ -235,6 +230,15 @@ fn draw_lane(canvas: &mut Canvas, view: &RollView, layout: &RollLayout) {
     };
     let bars = LaneBars { track: view.track, prop, selected: view.selected, color: view.color };
     crate::view::draw_lane(canvas, &layout.lane_geometry(view), Some(bars));
+}
+
+/// The name of the track the lane shows, under its list, in its colour.
+fn draw_lane_name(canvas: &mut Canvas, view: &RollView, layout: &RollLayout) {
+    let (list, s) = (layout.lane_select_rect(), layout.scale);
+    if layout.lane.h >= list.h + 12 * s {
+        let name = fit(&view.track.name, list.w, s);
+        canvas.text(list.x, list.y + list.h + 4 * s, &name, s, view.color);
+    }
 }
 
 /// A diamond filling the `size` square at `(x, y)`.

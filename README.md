@@ -89,7 +89,14 @@ channels, the tracks left take keys of channel 10 from 84 up.
 ## The grid
 
 One row per track, a page of beats across: 4 beats, or 8 or 16 when the window is wide
-enough for steps of a usable size. The bar beside **+ NEW TRACK** scrolls
+enough for steps of a usable size. A click on an empty step adds a note and selects it; a
+click on a note selects it (the note editor shows it) and a double-click deletes it, as in the
+piano roll. Drag a note to move it in time or to another track; drag from an empty step to draw
+a zone. The notes stacked on one step (a chord) share its cell side by side, each clicked
+on its own, and a step's right-click menu adds a chord. A zone, here and in the piano roll,
+has a move icon on its top left corner (drag it to move its notes) and an icon on each edge
+(drag it to resize the selection). When the tracks do not all fit, a scroll bar at the right
+(or the wheel) scrolls them. The lane under the rows names the track it shows. The bar beside **+ NEW TRACK** scrolls
 the beats: drag its thumb, or the wheel with Shift held. The two ends of the thumb zoom (drag
 one: the other stays), as does Ctrl+wheel around the pointer; down to one beat across. Under the
 rows, the **lane** shows one setting of the track editor's track, a bar per note (side by side
@@ -306,7 +313,7 @@ that play: 1–9 (mute, Shift: solo) and Q–P (hear a track) are read by their 
   handles.
 - **F9**: metronome (a click on every beat, the first of a measure higher), **F8**: tap
   the tempo (tap on the beat; a pause of 2 seconds starts the count again)
-- **Ctrl R**: record. While the pattern plays, **Q–P** also put a note on their track, on
+- **Ctrl R** (or **REC** beside PLAY, in pattern mode): record. While the pattern plays, **Q–P** also put a note on their track, on
   the step nearest to the playhead (one undo step each; a step that has a note keeps it).
   With **Play > Record off the grid** on, a recorded note also keeps how early or late it
   was played, as its Shift

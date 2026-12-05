@@ -72,17 +72,26 @@ impl Session {
         if self.piano_roll_open() {
             self.roll_follow_playhead();
         }
+        self.follow_rows(size);
         let library = self.editor.library();
         let playing = self.playing_song(library).zip(self.playback.tick());
         let song = song_text(library, playing, self.editor.selected_song());
         // Smoothed per-track levels for the VU meter stripe (peak-hold + decay).
         let levels = self.chrome.smooth_levels(&self.playback.levels()).to_vec();
-        let pattern = self.pattern();
+        let preview = self.drag_preview();
+        let pattern = preview.as_ref().map(|preview| &preview.pattern).or_else(|| self.pattern());
+        let selected = preview.as_ref().map_or(self.selection.selected, |preview| preview.selected);
         let song_layout = self.song_layout((canvas.width(), canvas.height(), scale));
         let rows = if self.workspace == Workspace::Song { self.song_rows() } else { Vec::new() };
         let kit_first = self.kit_first(&self.kit_layout((canvas.width(), canvas.height(), scale)));
         let roll_layout = self.roll_layout((canvas.width(), canvas.height(), scale));
-        let roll = self.piano_roll_open().then(|| Some((self.roll_view(&roll_layout)?, self.roll_title()))).flatten();
+        let roll = pattern.filter(|_| self.piano_roll_open()).and_then(|shown| {
+            let mut view = self.roll_view_of(&roll_layout, shown)?;
+            if preview.is_some() {
+                view.selected = selected.filter(|&(t, _)| Some(t) == self.roll_track()).map(|(_, n)| n);
+            }
+            Some((view, self.roll_title()))
+        });
         let view = View {
             pattern,
             sounds: pattern.map_or_else(Vec::new, |p| (0..p.tracks.len()).map(|t| self.track_sound_lines(t)).collect()),
@@ -93,6 +102,8 @@ impl Session {
             kit_view: self.kit_view(kit_first),
             right: layout.right,
             beat_window: self.chrome.beat_window,
+            first_row: self.chrome.row_window.first(),
+            note_drop: self.grid_note_drop(),
             ruler_marks: self.ruler_marks(),
             lane: (self.editor_track(), usize::from(self.editors.lane)),
             lane_height: self.chrome.lane_height,
@@ -107,7 +118,7 @@ impl Session {
             playhead: played.map(|played| self.playhead(played, shown_beats)),
             song: song.as_deref(),
             cursor: self.selection.cursor,
-            selected: self.selection.selected,
+            selected,
             zone: self.selection.zone,
             message: self.message_shown(),
             status: &self.status,

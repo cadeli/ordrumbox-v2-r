@@ -57,6 +57,8 @@ mod session_commands;
 mod session_confirm;
 #[path = "session_controls.rs"]
 mod session_controls;
+#[path = "session_drag_preview.rs"]
+mod session_drag_preview;
 #[path = "session_draw.rs"]
 mod session_draw;
 #[path = "session_edit.rs"]
@@ -71,6 +73,10 @@ mod session_generators;
 mod session_grid;
 #[path = "session_grid_bar.rs"]
 mod session_grid_bar;
+#[path = "session_grid_cell.rs"]
+mod session_grid_cell;
+#[path = "session_grid_rows.rs"]
+mod session_grid_rows;
 #[path = "session_header.rs"]
 mod session_header;
 #[path = "session_hints.rs"]

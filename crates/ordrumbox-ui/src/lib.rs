@@ -69,6 +69,7 @@ pub mod ui_input;
 mod update;
 mod user_data;
 mod view;
+mod zone_grips;
 
 pub use audio_output::{
     AudioOutput, HandedOutput, OutputDevices, StartOutput, StartedOutput, chosen_device, handed_output,

@@ -1,0 +1,107 @@
+use super::*;
+use crate::kits::KitSet;
+use crate::panel::Rect;
+use crate::test_support::SIZE;
+use ordrumbox_core::Library;
+
+/// KICK with a chord on its first step and a note on beat 2, SNARE empty.
+fn session() -> Session {
+    let (library, _) = Library::parse(
+        r#"{"patterns":[{"name":"p","tracks":[
+            {"name":"KICK","notes":[{"beat":0},{"beat":0,"pitch":7},{"beat":1}]},
+            {"name":"SNARE"}]}]}"#,
+    )
+    .unwrap();
+    let mut s = Session::new(library, KitSet::empty(), Vec::new());
+    s.set_size(SIZE);
+    s.editor.set_clock(Some(0.0));
+    s
+}
+
+fn cell(s: &Session, t: usize, beat: i32, step: i32) -> Rect {
+    s.grid_layout(SIZE).unwrap().cell_rect(t, beat, step, s.track(t).unwrap())
+}
+
+fn middle(r: Rect) -> (i32, i32) {
+    (r.x + r.w / 2, r.y + r.h / 2)
+}
+
+fn click(s: &mut Session, (x, y): (i32, i32)) {
+    assert!(s.grid_press(SIZE, x, y));
+    s.mouse_up();
+}
+
+fn drag(s: &mut Session, (x, y): (i32, i32), (to_x, to_y): (i32, i32)) {
+    assert!(s.grid_press(SIZE, x, y));
+    s.mouse_move(SIZE, to_x, to_y, false);
+    s.mouse_up();
+}
+
+/// Each note of track `t`: beat, step, pitch.
+fn notes(s: &Session, t: usize) -> Vec<(i32, i32, f64)> {
+    s.track(t).unwrap().notes.iter().map(|n| (n.beat, n.step, n.pitch)).collect()
+}
+
+#[test]
+fn a_click_adds_selects_and_a_double_click_deletes() {
+    let mut s = session();
+    let at = middle(cell(&s, 1, 2, 0));
+    assert!(s.grid_press(SIZE, at.0, at.1));
+    assert!(notes(&s, 1).is_empty(), "added once the click is over");
+    s.mouse_up();
+    assert_eq!((notes(&s, 1), s.selection.selected), (vec![(2, 0, 0.0)], Some((1, 0))));
+    click(&mut s, at);
+    assert_eq!(notes(&s, 1).len(), 1, "a click on a note keeps it");
+    click(&mut s, at);
+    assert!(notes(&s, 1).is_empty(), "a second one soon after deletes it");
+}
+
+#[test]
+fn each_note_of_a_chord_is_selected_where_it_is_drawn() {
+    let mut s = session();
+    let r = cell(&s, 0, 0, 0);
+    click(&mut s, (r.x + r.w - 2, r.y + r.h / 2));
+    assert_eq!(s.selection.selected, Some((0, 1)));
+    assert_eq!(s.shown_note(0).map(|n| n.pitch), Some(7.0), "the note editor shows it");
+    click(&mut s, (r.x + 1, r.y + r.h / 2));
+    assert_eq!(s.selection.selected, Some((0, 0)));
+    assert_eq!(notes(&s, 0).len(), 3);
+}
+
+#[test]
+fn a_drag_moves_a_note_to_another_step_and_track_in_one_undo_step() {
+    let mut s = session();
+    let (from, to) = (middle(cell(&s, 0, 1, 0)), middle(cell(&s, 1, 2, 1)));
+    drag(&mut s, from, to);
+    assert_eq!((notes(&s, 0).len(), notes(&s, 1)), (2, vec![(2, 1, 0.0)]));
+    assert_eq!(s.selection.selected, Some((1, 0)));
+    s.undo();
+    assert_eq!((notes(&s, 0).len(), notes(&s, 1).len()), (3, 0));
+}
+
+#[test]
+fn the_zone_moves_by_its_icon_and_resizes_by_its_edges() {
+    let mut s = session();
+    let (from, to) = (middle(cell(&s, 0, 1, 0)), middle(cell(&s, 0, 1, 1)));
+    // A zone over KICK's beat 2.
+    assert!(s.grid_shift_press(SIZE, from.0, from.1));
+    s.mouse_move(SIZE, to.0, to.1, true);
+    s.mouse_up();
+    let zone = s.selection.zone.expect("a zone");
+    let rect = s.grid_layout(SIZE).unwrap().zone_rect(&zone).unwrap();
+    // The right edge, two steps further.
+    let step = cell(&s, 0, 1, 0).w + 1;
+    let right = (rect.x + rect.w, rect.y + rect.h / 2);
+    drag(&mut s, right, (right.0 + 2 * step, right.1));
+    let wider = s.selection.zone.expect("a zone");
+    assert!(wider.end_units > zone.end_units && wider.start_units == zone.start_units);
+    assert_eq!(notes(&s, 0).len(), 3, "resizing edits nothing");
+    // The move icon, a row down and a beat later.
+    let rect = s.grid_layout(SIZE).unwrap().zone_rect(&wider).unwrap();
+    let beat = cell(&s, 0, 2, 0).x - cell(&s, 0, 1, 0).x;
+    drag(&mut s, (rect.x, rect.y), (rect.x + beat, rect.y + rect.h + rect.h / 2));
+    assert_eq!((notes(&s, 0).len(), notes(&s, 1)), (2, vec![(2, 0, 0.0)]));
+    assert_eq!(s.selection.zone.map(|z| (z.first_track, z.start_units)), Some((1, 2 * BEAT_UNITS)));
+    s.undo();
+    assert_eq!((notes(&s, 0).len(), notes(&s, 1).len()), (3, 0));
+}

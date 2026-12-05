@@ -21,8 +21,10 @@ pub(super) struct ZoneDrag {
     /// The step pressed: a corner of the zone.
     anchor: StepAt,
     press: (i32, i32),
-    /// The pointer has really moved: this is no longer a Shift+click.
+    /// The pointer has really moved: this is no longer a click.
     started: bool,
+    /// An empty step was pressed: let go without a drag, it adds a note.
+    adds_note: bool,
     /// What it was pressed on; another edit cancels the drag.
     revision: u64,
 }
@@ -32,8 +34,25 @@ impl Session {
     pub fn press_zone_drag(&mut self, t: usize, beat: i32, step: i32, x: i32, y: i32) {
         self.selection.zone = None;
         let anchor = StepAt { track: t, beat, step };
-        let drag = ZoneDrag { anchor, press: (x, y), started: false, revision: self.editor.revision() };
+        let revision = self.editor.revision();
+        let drag = ZoneDrag { anchor, press: (x, y), started: false, adds_note: false, revision };
         self.chrome.grid_hold = Some(GridHold::Zone(drag));
+    }
+
+    /// The step pressed gets a note when it is let go without a drag.
+    pub(super) fn zone_drag_adds_note(&mut self) {
+        if let Some(GridHold::Zone(drag)) = &mut self.chrome.grid_hold {
+            drag.adds_note = true;
+            self.selection.cursor =
+                Some(Cursor { track: drag.anchor.track, beat: drag.anchor.beat, step: drag.anchor.step });
+        }
+    }
+
+    /// The press on a step ended: without a drag, an empty one gets its note.
+    pub(super) fn zone_release(&mut self, drag: ZoneDrag) {
+        if drag.adds_note && !drag.started && drag.revision == self.editor.revision() {
+            self.grid_add_note(drag.anchor);
+        }
     }
 
     /// The mouse moved with a step Shift+pressed: the zone from it to the
@@ -422,7 +441,7 @@ mod tests {
         // A right-click on HAT's beat 3: the zone's top row goes there.
         point(&mut ui, size, (2, 2, 0));
         assert!(ui.pointer_pressed(Button::Right));
-        assert_eq!(labels(&ui.session), ["Copy notes", "Paste notes", "Add random note"]);
+        assert_eq!(labels(&ui.session)[..3], ["Copy notes", "Paste notes", "Add random note"]);
         pick(&mut ui.session, "Paste notes");
         assert_eq!(beats(&ui.session, 2), [2, 3], "KICK's row, past HAT the SNARE row is dropped");
         assert_eq!(beats(&ui.session, 1), [1, 3], "SNARE unchanged");
@@ -444,14 +463,14 @@ mod tests {
         // A right-click on a step of the zone, empty or not.
         point(&mut ui, size, (1, 0, 2));
         assert!(ui.pointer_pressed(Button::Right));
-        assert_eq!(labels(&ui.session), ["Copy zone", "Cut zone", "Delete zone", "Add random note"]);
+        assert_eq!(labels(&ui.session)[..4], ["Copy zone", "Cut zone", "Delete zone", "Add random note"]);
         pick(&mut ui.session, "Copy zone");
         assert!(matches!(&ui.session.selection.clipboard, Some(Clipboard::Block(b)) if b.note_count() == 3));
         assert!(ui.session.selection.zone.is_some(), "the zone stays");
         // Outside it, the step's own menu, with the zone to paste.
         point(&mut ui, size, (1, 2, 0));
         assert!(ui.pointer_pressed(Button::Right));
-        assert_eq!(labels(&ui.session), ["Copy notes", "Paste notes", "Add random note"]);
+        assert_eq!(labels(&ui.session)[..3], ["Copy notes", "Paste notes", "Add random note"]);
         pick(&mut ui.session, "Paste notes");
         assert_eq!((beats(&ui.session, 1), beats(&ui.session, 2)), (vec![1, 2, 3], vec![3]));
         press(&mut ui, CONTROL, Key::Letter('Z'));

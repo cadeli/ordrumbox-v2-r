@@ -7,7 +7,7 @@ use crate::scale::Scale;
 use std::path::PathBuf;
 
 use super::session_overlay::Overlay;
-use super::{menu, session_grid, session_lane, session_roll_lane, session_zone, session_zoom};
+use super::{menu, session_grid, session_grid_cell, session_lane, session_roll_lane, session_zone, session_zoom};
 use crate::panel::{Dropdown, Entry, Id};
 use std::time::Instant;
 
@@ -153,8 +153,12 @@ impl Widgets {
 pub(super) enum GridHold {
     /// A track's name, that may be dragged to another row.
     Track(session_grid::TrackDrag),
-    /// A step Shift+pressed, that may be dragged into a zone.
+    /// A step pressed (empty, or Shift+pressed), that may be dragged into a zone.
     Zone(session_zone::ZoneDrag),
+    /// A note or a grip of the zone, pressed.
+    Cell(session_grid_cell::CellDrag),
+    /// The grid's vertical scroll bar.
+    Rows,
     /// The lane under the grid, pressed and painted.
     Lane(session_lane::LaneDrag),
     /// The lane under the piano roll, pressed and painted.
@@ -268,6 +272,10 @@ pub(super) struct Chrome {
     pub(super) panel_size: (i32, i32, Scale),
     /// The beats of the pattern the grid shows.
     pub(super) beat_window: crate::view::BeatWindow,
+    /// The track rows the grid shows, when they do not all fit.
+    pub(super) row_window: crate::view::RowWindow,
+    /// The note of the grid last clicked, and when: a second click soon after deletes it.
+    pub(super) last_note_click: Option<((usize, usize), Instant)>,
     /// The panels shown around the main view.
     pub(super) panes: Panes,
     /// The zoom of the UI (`session_zoom.rs`).
@@ -294,6 +302,8 @@ impl Default for Chrome {
             lane_height: None,
             panel_size: (0, 0, Scale::ONE),
             beat_window: crate::view::BeatWindow::default(),
+            row_window: crate::view::RowWindow::default(),
+            last_note_click: None,
             panes: Panes::default(),
             zoom: session_zoom::Zoom::default(),
             color_scheme: 1,

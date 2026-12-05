@@ -61,7 +61,7 @@ const fn grid_hint(spot: Spot) -> &'static str {
             "TRACK   click: edit it   double-click: piano roll   drag: move the row   right-click: rename, copy, delete..."
         }
         Spot::Cell { .. } => {
-            "STEP   click: on / off   Shift+click: select its note   Shift+drag: a zone   right-click: step menu"
+            "STEP   click: add / select   double-click: delete   drag: move the note, or draw a zone   right-click: menu"
         }
         Spot::AddTrack => "click: add a track (a category, then its instrument)",
     }

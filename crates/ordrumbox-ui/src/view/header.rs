@@ -118,7 +118,8 @@ pub struct HeaderControls {
     /// The mode switch: the pattern, the song.
     pub mode: [Rect; 2],
     pub play: Rect,
-    /// REC beside PLAY: in song mode, the mixer writes the song's automation.
+    /// REC beside PLAY: records the notes played, in song mode the mixer's
+    /// moves into the song's automation.
     pub record: Rect,
     pub bpm: Rect,
     pub pattern: Rect,

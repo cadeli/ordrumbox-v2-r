@@ -10,14 +10,13 @@ use super::Session;
 use super::session_chrome::{Drag, GridHold};
 use super::session_panel::{DOUBLE_CLICK, control_name, history_label};
 use super::session_panel_keys::moved_value;
-use super::session_types::Workspace;
 use crate::canvas::Canvas;
 use crate::control::{Spec, Style};
 use crate::menu_action::ControlAction;
 use crate::panel::{self, Item, Kind, Rect};
 use crate::panel::{Dropdown, Id};
 use crate::ui_input::Button;
-use crate::view::{self, Layout, Spot};
+use crate::view::{self, Spot};
 use crate::{control_help, editors};
 use std::time::Instant;
 
@@ -243,6 +242,9 @@ impl Session {
         if self.roll.zone_drag.is_some() {
             return self.roll_zone_move(size, x, y);
         }
+        if self.roll.zone_resize.is_some() {
+            return self.roll_zone_resize_to(size, x, y);
+        }
         if self.song_panel.dragging() {
             return self.song_drag_move(size, (x, y), shift);
         }
@@ -250,6 +252,8 @@ impl Session {
             return match hold {
                 GridHold::Track(_) => self.track_drag_move(x, y),
                 GridHold::Zone(_) => self.zone_drag_move(size, x, y),
+                GridHold::Cell(_) => self.cell_drag_move(size, x, y),
+                GridHold::Rows => self.grid_rows_held(size, y),
                 GridHold::Lane(_) => self.lane_drag_move(size, x, y),
                 GridHold::RollLane(_) => self.roll_lane_drag_move(size, x, y),
                 GridHold::LaneResize(_) => self.grid_lane_resize_move(y),
@@ -310,30 +314,10 @@ impl Session {
 
     /// The mouse over the grid: the step or the track name it is on, for its tooltip; whether it changed.
     pub fn grid_hover(&mut self, size: (i32, i32, Scale), x: i32, y: i32) -> bool {
-        let body = self.body(size);
-        let scale = size.2;
-        let hover = match self.pattern() {
-            Some(pattern)
-                if !self.kit_editor.is_open()
-                    && self.workspace == Workspace::Grid
-                    && self.chrome.widgets.drag.is_none()
-                    && !matches!(self.chrome.grid_hold, Some(GridHold::Track(_) | GridHold::Zone(_))) =>
-            {
-                match Layout::new(
-                    body.main_w,
-                    body.editor_h,
-                    scale,
-                    pattern,
-                    self.status.len(),
-                    self.chrome.beat_window,
-                    self.chrome.lane_height,
-                )
-                .spot_at(pattern, x, y)
-                {
-                    spot @ Some(view::Spot::Cell { .. } | view::Spot::Name(_)) => spot,
-                    _ => None,
-                }
-            }
+        let is_held = self.chrome.widgets.drag.is_some()
+            || matches!(self.chrome.grid_hold, Some(GridHold::Track(_) | GridHold::Zone(_) | GridHold::Cell(_)));
+        let hover = match self.grid_spot_at(size, x, y) {
+            spot @ Some(view::Spot::Cell { .. } | view::Spot::Name(_)) if !is_held => spot,
             _ => None,
         };
         let changed = hover != self.chrome.hover;
@@ -403,21 +387,14 @@ impl Session {
         if self.chrome.covered() || self.kit_editor.is_open() {
             return;
         }
-        let Some(pattern) = self.pattern() else { return };
-        let body = self.body((canvas.width(), canvas.height(), scale));
-        let layout = Layout::new(
-            body.main_w,
-            body.editor_h,
-            scale,
-            pattern,
-            self.status.len(),
-            self.chrome.beat_window,
-            self.chrome.lane_height,
-        );
+        let size = (canvas.width(), canvas.height(), scale);
+        let (Some(pattern), Some(layout)) = (self.pattern(), self.grid_layout(size)) else { return };
         match hover {
             view::Spot::Cell { track: t, beat, step } => {
                 let Some(track) = pattern.tracks.get(t) else { return };
-                let Some(note) = track.notes.iter().find(|n| n.beat == beat && n.step == step) else { return };
+                let x = self.chrome.widgets.pointer.0;
+                let note = self.grid_note_under(size, (t, beat, step), x).and_then(|n| track.notes.get(n));
+                let Some(note) = note else { return };
                 let cell = layout.cell_rect(t, beat, step, track);
                 view::draw_tooltip(canvas, &editors::note_tooltip(note, track.transpose), cell, scale);
             }
@@ -439,7 +416,11 @@ impl Session {
         self.kit_editor.list.release_bar();
         self.release_mixer_bar();
         self.release_synth_matrix_bar();
-        self.chrome.grid_hold = None;
+        match self.chrome.grid_hold.take() {
+            Some(GridHold::Zone(drag)) => self.zone_release(drag),
+            Some(GridHold::Cell(drag)) => self.cell_release(drag),
+            _ => {}
+        }
         self.roll_release();
         self.release_wave_handle();
     }

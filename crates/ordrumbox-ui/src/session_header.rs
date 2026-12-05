@@ -206,7 +206,7 @@ impl Session {
         }
     }
 
-    /// The mode switch, PLAY, REC (song mode) and the tempo knob.
+    /// The mode switch, PLAY, REC and the tempo knob.
     fn transport_items(&self, layout: &mut PanelLayout, c: &HeaderControls) {
         let song = self.is_song_mode();
         for (i, (rect, label)) in c.mode.iter().zip(view::MODES).enumerate() {
@@ -215,11 +215,13 @@ impl Session {
         }
         let kind = Kind::Transport { playing: self.playing() };
         layout.items.push(Item::new(Some(Id::Transport), c.play, kind));
-        // REC in song mode; its slot stays empty in pattern mode.
-        if song {
-            let kind = Kind::Button { label: "REC".into(), on: self.is_recording_automation() };
-            layout.items.push(Item::new(Some(Id::RecordAutomation), c.record, kind));
-        }
+        // REC: the song's automation in song mode, the notes played in pattern mode.
+        let (id, on) = if song {
+            (Id::RecordAutomation, self.is_recording_automation())
+        } else {
+            (Id::Command(Command::Record), self.recording())
+        };
+        layout.items.push(Item::new(Some(id), c.record, Kind::Button { label: "REC".into(), on }));
         let spec = Spec::knob(song::MIN_BPM, song::MAX_BPM, 1.0, song::DEFAULT_BPM);
         let bpm = self.tempo();
         let kind = Kind::Value { spec, value: bpm, label: Some("BPM".into()), text: num::text(bpm), lfo: false };

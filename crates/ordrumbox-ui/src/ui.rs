@@ -262,7 +262,12 @@ impl Ui {
             s.kit_click(sample);
             return true;
         }
-        if s.grid_lane_resize_press(size, x, y)
+        // A zone's grips reach past the steps: before what is around them.
+        if !shift && !control && s.grid_grip_at(size, x, y).is_some() {
+            return s.grid_press(size, x, y);
+        }
+        if s.grid_rows_press(size, x, y)
+            || s.grid_lane_resize_press(size, x, y)
             || s.lane_press(size, x, y)
             || s.grid_bar_press(size, x, y)
             || s.press_pattern_ruler(size, x, y)
@@ -271,12 +276,10 @@ impl Ui {
         }
         let Some(spot) = s.grid_spot_at(size, x, y) else { return false };
         match spot {
-            view::Spot::Cell { track, beat, step } if shift => {
-                s.select_step_note(track, beat, step);
-                s.press_zone_drag(track, beat, step, x, y);
-            }
+            view::Spot::Cell { .. } if shift => return s.grid_shift_press(size, x, y),
             // Ctrl+click: the zone grows to take the step in.
             view::Spot::Cell { track, beat, step } if control => s.extend_zone_to(track, beat, step),
+            view::Spot::Cell { .. } => return s.grid_press(size, x, y),
             _ => s.click(spot),
         }
         if let view::Spot::Name(t) = spot {

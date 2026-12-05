@@ -27,6 +27,9 @@ impl Session {
             Some(BarDrag::Scroll(_)) => return HELD_SHAPE,
             None => {}
         }
+        if matches!(self.chrome.grid_hold, Some(GridHold::Rows)) {
+            return HELD_SHAPE;
+        }
         match self.roll.bar_drag.or(self.held_grid_bar()) {
             Some(BarHold::Zoom { .. }) => return PointerShape::ResizeHorizontal,
             Some(BarHold::Scroll) => return HELD_SHAPE,
@@ -45,8 +48,14 @@ impl Session {
                 DragSource::Lasso { .. } => PointerShape::Arrow,
             };
         }
-        if self.roll.drag.is_some() {
+        if self.roll.drag.is_some() || self.roll.zone_move.is_some() {
             return PointerShape::Move;
+        }
+        if let Some(resize) = self.roll.zone_resize {
+            return resize.grip.pointer_shape();
+        }
+        if let Some(GridHold::Cell(drag)) = self.chrome.grid_hold {
+            return drag.pointer_shape();
         }
         if self.kit_editor.list.is_bar_held() || self.is_mixer_bar_held() || self.is_synth_matrix_bar_held() {
             return HELD_SHAPE;
@@ -84,6 +93,9 @@ impl Session {
     fn roll_pointer_shape(&self, size: (i32, i32, Scale), x: i32, y: i32) -> PointerShape {
         let layout = self.roll_layout(size);
         let Some(view) = self.roll_view(&layout) else { return PointerShape::Arrow };
+        if let Some(grip) = self.roll_grip_at(size, x, y) {
+            return grip.pointer_shape();
+        }
         match layout.spot_at(&view, x, y) {
             Some(RollSpot::ScrollBar(Some(_))) => PointerShape::ResizeHorizontal,
             Some(RollSpot::ScrollBar(None)) => scroll_thumb::hover_shape(layout.bar_thumb(&view), x),
@@ -100,8 +112,19 @@ impl Session {
     /// Over the grid: its scroll bar's thumb and zoom handles.
     fn grid_pointer_shape(&self, size: (i32, i32, Scale), x: i32, y: i32) -> PointerShape {
         let Some(layout) = self.grid_layout(size) else { return PointerShape::Arrow };
+        if let Some(grip) = self.grid_grip_at(size, x, y) {
+            return grip.pointer_shape();
+        }
         if layout.lane_edge_rect().contains(x, y) {
             return PointerShape::ResizeVertical;
+        }
+        if let Some(bar) = layout.row_bar().filter(|bar| bar.contains(x, y)) {
+            return scroll_thumb::hover_shape(layout.row_thumb(bar), y);
+        }
+        if let Some(crate::view::Spot::Cell { track, beat, step }) = self.grid_spot_at(size, x, y)
+            && self.grid_note_under(size, (track, beat, step), x).is_some()
+        {
+            return PointerShape::Move;
         }
         match layout.bar_at(x, y) {
             Some(Some(_)) => PointerShape::ResizeHorizontal,

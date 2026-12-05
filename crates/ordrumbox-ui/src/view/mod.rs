@@ -6,7 +6,7 @@
 //! [`Layout`] places everything; drawing and finding what is under the mouse both use it.
 
 use ordrumbox_core::Pattern;
-use ordrumbox_logic::block::Zone;
+use ordrumbox_logic::block::{StepAt, Zone};
 
 use crate::canvas::Rgb;
 
@@ -61,7 +61,7 @@ fn box_off_color() -> Rgb {
 
 /// The key help line under the grid (every command is in the menus, with
 /// its shortcut; Help > Keyboard shortcuts lists them all).
-const HELP: &str = "F10 or ALT: menus   ARROWS: cursor   ENTER or click: step on/off   SHIFT+ARROWS: select   ALT+ARROWS: nudge note   TAB: track editor   F1: all keys";
+const HELP: &str = "F10 or ALT: menus   ARROWS: cursor   ENTER or click: add / select   double-click: delete   SHIFT+ARROWS: select   ALT+ARROWS: nudge note   TAB: track editor   F1: all keys";
 /// The same in the song panel.
 const SONG_HELP: &str = "SONG   click: act   right-click: menu   SPACE: play   ARROWS: cursor, rows   - =: tempo   DELETE: the clips selected   F3 or ESC: grid";
 /// The same in the piano roll.
@@ -150,6 +150,10 @@ pub struct View<'a> {
     pub right: i32,
     /// The beats of the pattern the grid shows.
     pub beat_window: BeatWindow,
+    /// The first track row the grid shows.
+    pub first_row: usize,
+    /// The step a note dragged in the grid would go to.
+    pub note_drop: Option<StepAt>,
     /// The loop and the play cursor on the ruler.
     pub ruler_marks: RulerMarks,
     /// The note editor is under the main editor (the grid, the piano roll).
@@ -183,7 +187,9 @@ mod header;
 mod kit;
 mod lane;
 mod layout;
+mod note_cells;
 mod notice;
+mod row_window;
 #[cfg(test)]
 mod tests;
 
@@ -193,4 +199,6 @@ pub use header::*;
 pub use kit::*;
 pub(crate) use lane::{LaneBars, LaneGeometry, draw_lane, notes_at};
 pub use layout::*;
+pub use note_cells::{note_slice, slice_at, step_notes};
 pub use notice::*;
+pub use row_window::RowWindow;

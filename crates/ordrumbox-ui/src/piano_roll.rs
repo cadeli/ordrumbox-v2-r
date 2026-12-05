@@ -13,7 +13,7 @@ use ordrumbox_core::note_positions::{SubKind, SubPosition};
 use ordrumbox_core::steps::absolute_step;
 use ordrumbox_core::{Note, Track};
 
-use crate::canvas::{Canvas, Rgb, text_width};
+use crate::canvas::{Canvas, Rgb, fit, text_width};
 use crate::frame;
 use crate::panel::{Rect, stroke};
 use crate::pattern_ruler::{PatternRuler, RulerMarks};
@@ -428,6 +428,20 @@ impl RollLayout {
             let r = self.note_rect(view, n).filter(|r| r.contains(x, y))?;
             let edge = (NOTE_EDGE * self.scale).min(r.w / 3);
             Some((n, x >= r.x + r.w - edge))
+        })
+    }
+
+    /// Where `zone` is on the page: its steps and rows shown; `None` when
+    /// none of it is.
+    #[must_use]
+    pub fn zone_rect(&self, view: &RollView, zone: &RollSpan) -> Option<Rect> {
+        let (start, end) = view.page_steps();
+        let (first, last) = (zone.start_step.max(start), zone.end_step.min(end));
+        let (low, high) = (zone.low_row.max(self.first_row(view)), zone.high_row.min(view.top_row));
+        (first < last && low <= high).then(|| {
+            let (left, right) = (self.step_x(view, first), self.step_x(view, last));
+            let (top, bottom) = (self.row_y(view.top_row, high), self.row_y(view.top_row, low) + self.row);
+            Rect::new(left, top, right - left, bottom - top)
         })
     }
 
