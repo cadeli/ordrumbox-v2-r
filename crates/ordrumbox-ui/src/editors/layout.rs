@@ -6,7 +6,7 @@ use super::tables::{KNOB_BAR, Prop};
 use super::tabs::{fx_tab, generation_tab, lfo_tab, loop_tab, sound_tab, tallest_tab_bottom};
 use super::values::{EditorState, has_lfo, moved_value, number};
 use crate::canvas::fit;
-use crate::control::{Format, Spec};
+use crate::control::{Format, Spec, Style};
 use crate::font;
 use crate::panel::hardware::CARD_HEAD;
 use crate::panel::{EditorTab, Id, Item, KNOB_SIZE, Kind, Rect, Step, dim, label_width};
@@ -240,6 +240,20 @@ impl Rows {
     }
 }
 
+/// Grey out the knobs, switches and buttons of `items`, each in its place:
+/// the controls of a sample on a track that plays none.
+pub(super) fn grey_out<'a>(items: impl IntoIterator<Item = &'a mut Item>) {
+    for item in items {
+        let (label, style) = match &item.kind {
+            Kind::Value { spec, label, .. } => (label.clone().unwrap_or_default(), spec.style),
+            Kind::Toggle { on } => ((if *on { "ON" } else { "OFF" }).to_owned(), Style::Knob),
+            Kind::Button { label, .. } => (label.clone(), Style::Knob),
+            _ => continue,
+        };
+        item.kind = Kind::Disabled { label, style };
+    }
+}
+
 /// Part `i` of the span `(x, w)` cut into `n` equal parts: its x and width.
 /// The parts fill the span, a pixel left over going to one of them.
 fn share((x, w): (i32, i32), i: i32, n: i32) -> (i32, i32) {
@@ -324,7 +338,12 @@ pub fn track_editor(view: &TrackView, state: &EditorState, area: Rect, scale: Sc
             }
         })
         .collect();
+    let first = rows.items.len();
     rows.knob_bar(knobs, 4);
+    // The decay is the sample's: a synth track has none to set.
+    if track.use_synth {
+        grey_out(rows.items[first..].iter_mut().filter(|i| i.id == Some(Id::Decay)));
+    }
     card(&mut cards, area, (sound_top, rows.y + 2 * s), &view.title, s);
 
     // The main tabs on the metal, as wide as the cards.

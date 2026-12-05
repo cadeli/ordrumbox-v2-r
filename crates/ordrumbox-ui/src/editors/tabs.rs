@@ -163,7 +163,12 @@ pub(super) fn sound_tab(rows: &mut Rows, view: &TrackView) {
 fn sample_group(rows: &mut Rows, view: &TrackView) {
     let s = rows.scale;
     let track = view.track;
+    let first = rows.items.len();
     shape_controls(rows, &view.shape, (Id::SampleKnob, Id::SampleToggle));
+    // A synth track plays no sample to shape.
+    if track.use_synth {
+        grey_out(&mut rows.items[first..]);
+    }
     let r = rows.row();
     rows.items.push(Item::new(
         Some(Id::AutoAssign),
@@ -182,7 +187,12 @@ fn sample_group(rows: &mut Rows, view: &TrackView) {
     let choice_field = Rect::new(field.x, field.y, field.w - (LOAD_W + 4) * s, field.h);
     rows.items.push(Item::new(Some(Id::Sample), choice_field, view.samples.kind()));
     let button = Kind::Button { label: "File...".into(), on: false };
-    rows.items.push(Item::new(Some(Id::LoadSample), load, button));
+    let mut button = Item::new(Some(Id::LoadSample), load, button);
+    // A file replaces the sample the track plays; the lists above stay: a pick there leaves the synth.
+    if track.use_synth {
+        grey_out([&mut button]);
+    }
+    rows.items.push(button);
 }
 
 /// The Sound tab's choke group: off, or the group whose tracks cut each other.

@@ -6,6 +6,7 @@ use crate::scale::Scale;
 use ordrumbox_core::drum_taxonomy::instrument_family;
 use ordrumbox_core::json::Value;
 use ordrumbox_core::{DelayType, FilterType, RetriggerSpacing, ScaleList, json};
+use ordrumbox_engine::kit::edit::SampleField;
 
 fn scales() -> ScaleList {
     ScaleList::from_json(
@@ -198,6 +199,31 @@ fn the_rows_stay_put_without_a_sample() {
         (items.into_iter().find(|i| i.id == Some(Id::Tab(EditorTab::Fx))).map(|i| i.rect), bottom)
     };
     assert_eq!(tab_rect(true), tab_rect(false));
+}
+
+#[test]
+fn a_synth_track_greys_out_the_sample_controls_in_place() {
+    let controls = |use_synth: bool| {
+        let track = Track { name: "BASS".into(), use_synth, ..Track::default() };
+        let state = EditorState { tab: EditorTab::Sound, ..EditorState::default() };
+        let items = track_editor(&view(&track), &state, Rect::new(0, 0, 360, 600), Scale::ONE).items;
+        let ids = [
+            Id::Decay,
+            Id::SampleKnob(SampleField::Start),
+            Id::SampleToggle(SampleField::Loop),
+            Id::LoadSample,
+            Id::Sample,
+        ];
+        ids.map(|id| {
+            let item = items.iter().find(|i| i.id == Some(id)).unwrap();
+            (item.rect, matches!(item.kind, Kind::Disabled { .. }))
+        })
+    };
+    let (sample, synth) = (controls(false), controls(true));
+    assert_eq!(sample.map(|c| c.0), synth.map(|c| c.0));
+    assert_eq!(sample.map(|c| c.1), [false; 5]);
+    // The sample list stays: a pick there leaves the synth.
+    assert_eq!(synth.map(|c| c.1), [true, true, true, true, false]);
 }
 
 #[test]
