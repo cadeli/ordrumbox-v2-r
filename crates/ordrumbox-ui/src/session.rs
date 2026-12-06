@@ -75,6 +75,8 @@ mod session_grid;
 mod session_grid_bar;
 #[path = "session_grid_cell.rs"]
 mod session_grid_cell;
+#[path = "session_grid_loop.rs"]
+mod session_grid_loop;
 #[path = "session_grid_rows.rs"]
 mod session_grid_rows;
 #[path = "session_header.rs"]

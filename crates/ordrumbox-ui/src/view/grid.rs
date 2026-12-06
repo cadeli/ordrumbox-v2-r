@@ -14,7 +14,7 @@ use crate::scale::Scale;
 use crate::scroll_thumb;
 use crate::theme::{ZONE, ZONE_OPACITY};
 use crate::track_state::TrackState;
-use crate::view::note_slice;
+use crate::view::{lock_marks, note_slice};
 use crate::zone_grips;
 use crate::{editors, piano_roll, theme};
 use ordrumbox_core::note_positions::SubKind;
@@ -424,7 +424,11 @@ pub(super) fn draw_track_steps(canvas: &mut Canvas, track: &Track, index: usize,
         let is_beat = step % i64::from(grid.steps_per_beat) == 0;
         canvas.fill_rect(cell.x, cell.y, cell.w, cell.h, if is_beat { cell_beat_color() } else { cell_color() });
         for (i, note) in notes.iter().filter_map(|&n| track.notes.get(n)).enumerate() {
-            draw_note_cell(canvas, note_slice(cell, i, notes.len(), gap), note, gap);
+            let slice = note_slice(cell, i, notes.len(), gap);
+            draw_note_cell(canvas, slice, note, gap);
+            for mark in lock_marks(slice, note, 2 * gap) {
+                canvas.fill_rect(mark.x, mark.y, mark.w, mark.h, theme::WHITE);
+            }
         }
         for (_, kind, ghost) in ghosts.iter().filter(|(at, _, _)| *at == step) {
             let color = match kind {

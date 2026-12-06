@@ -199,6 +199,6 @@ pub use header::*;
 pub use kit::*;
 pub(crate) use lane::{LaneBars, LaneGeometry, draw_lane, notes_at};
 pub use layout::*;
-pub use note_cells::{note_slice, slice_at, step_notes};
+pub use note_cells::{lock_marks, note_slice, slice_at, step_notes};
 pub use notice::*;
 pub use row_window::RowWindow;

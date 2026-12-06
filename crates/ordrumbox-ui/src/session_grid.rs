@@ -201,6 +201,8 @@ impl Session {
         items.extend([
             (TrackAction::Duplicate, "Duplicate track", ""),
             (TrackAction::Delete, "Delete track", "Ctrl+Backspace"),
+            (TrackAction::StepsPerBeatMenu, "Steps per beat >", ""),
+            (TrackAction::LoopMenu, "Loop length >", ""),
             (TrackAction::Randomize, "Randomize", "Shift+X"),
             (TrackAction::Clear, "Clear notes", ""),
             (TrackAction::AddTrack, "Add track >", ""),
@@ -321,6 +323,10 @@ impl Session {
             TrackAction::Randomize => self.randomize_track(),
             TrackAction::Clear => self.clear_track(t),
             TrackAction::AddTrack => self.track_name_submenu(None, menu),
+            TrackAction::StepsPerBeatMenu => self.steps_per_beat_submenu(t, menu),
+            TrackAction::LoopMenu => self.loop_length_submenu(t, menu),
+            TrackAction::StepsPerBeat(n) => self.set_track_steps_per_beat(t, n),
+            TrackAction::LoopLength(n) => self.set_track_loop_length(t, n),
         }
     }
 
@@ -760,6 +766,25 @@ mod tests {
         pick(&mut s, "Delete notes");
         assert_eq!(s.track(0).unwrap().notes.len(), 1);
         assert_eq!(s.message, format!("Deleted 1 note - KICK @ beat 2.1 ({}+Z: undo)", crate::menu::command_label()));
+    }
+
+    #[test]
+    fn the_track_menu_sets_the_steps_per_beat_and_the_loop_length() {
+        let mut s = session();
+        s.track_menu(0, 10, 10);
+        pick(&mut s, "Steps per beat >");
+        assert!(labels(&s).contains(&"4 (16ths) *".to_owned()), "the current one is marked: {:?}", labels(&s));
+        pick(&mut s, "3 (triplets)");
+        assert_eq!(s.track(0).unwrap().steps_per_beat, 3);
+        s.track_menu(0, 10, 10);
+        pick(&mut s, "Loop length >");
+        assert_eq!(labels(&s)[0], "Whole track (12 steps) *");
+        pick(&mut s, "5 steps");
+        assert_eq!(s.track(0).unwrap().loop_steps, Some(5));
+        s.undo();
+        assert_eq!(s.track(0).unwrap().loop_steps, None, "one undo step");
+        s.undo();
+        assert_eq!(s.track(0).unwrap().steps_per_beat, 4);
     }
 
     #[test]

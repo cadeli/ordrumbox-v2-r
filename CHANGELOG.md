@@ -3,6 +3,9 @@
 ## Unreleased
 
 ### New
+- **Grid**: a track's right-click menu has **Steps per beat >** and **Loop length >**, one undo step each,
+  so a polymetric loop or a triplet grid is set without the track editor's Loop tab. A note with a filter,
+  reverb or delay lock shows a white mark on top of its cell, one third per lock.
 - **Song panel**: clips are resized by their right edge (their pattern repeated for longer or shorter),
   selected several at a time (**Shift + click**, **Ctrl + A**), moved together, copied, cut, pasted,
   repeated and deleted together; **Esc** selects none. Clips bear their pattern's name, and the ruler goes

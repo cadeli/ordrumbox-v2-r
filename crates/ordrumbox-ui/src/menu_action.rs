@@ -173,6 +173,14 @@ pub enum TrackAction {
     Clear,
     /// The instrument menus that add a track, opened beside.
     AddTrack,
+    /// The menu of steps per beat, opened beside.
+    StepsPerBeatMenu,
+    /// The menu of loop lengths, opened beside.
+    LoopMenu,
+    /// The track set to this many steps per beat.
+    StepsPerBeat(i32),
+    /// The track's loop set to this many steps.
+    LoopLength(i32),
 }
 
 /// An action of a step's menu in the grid; the zone's act on the zone drawn.
