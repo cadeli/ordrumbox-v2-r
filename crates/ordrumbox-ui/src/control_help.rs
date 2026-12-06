@@ -85,7 +85,7 @@ pub fn help(id: Id) -> Option<Help> {
         Id::Bpm => ["Tempo", "beats per minute: every pattern's; in the song panel, the song's"],
         Id::Beats => ["Beats", "the pattern's length, in beats"],
         Id::StyleList => ["Style", "the style ♫ makes the pattern in; picking one changes no note"],
-        Id::GeneratePattern => ["Make again (B)", "the pattern made again in its style"],
+        Id::GeneratePattern => ["Make again (Shift+B)", "the pattern made again in its style"],
         Id::AutoAll => ["Evolve", "the tracks in auto get a new line as they play; Auto on every track, or off"],
         Id::Macro(key) => macro_help(key)?,
         Id::Command(command) => command_help(command)?,
@@ -328,9 +328,10 @@ fn setting_help(key: &str) -> Option<Help> {
         "arpRange" => ["Range", "how many scale notes the arpeggio plays (0: off)"],
         "lengthSteps" => ["Length", "how long the note is held, in steps: a synth note, a MIDI note sent or exported"],
         "shiftSteps" => ["Shift", "the note off the grid, in % of a step: below 0 early, above late"],
-        "filterLock" => {
-            ["Filter lock", "the filter cutoff while the note plays, 20 Hz to 20 kHz: its own bar, none clears it"]
-        }
+        "filterLock" => [
+            "Filter lock",
+            "the filter cutoff while the note plays: 0 % is 20 Hz, 100 % is 20 kHz, by octaves; its own bar, none clears it",
+        ],
         "reverbLock" => ["Reverb lock", "the track's reverb mix while the note plays: a room if the track has none"],
         "delayLock" => ["Delay lock", "the track's delay mix while the note plays"],
         _ => return None,
