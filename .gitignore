@@ -1,3 +1,8 @@
 /target
 **/*.rs.bk
 .DS_Store
+
+# code reviews stay local
+/REVIEW*.md
+/REVIEW_ORDER.txt
+/docs/revue-*.md
