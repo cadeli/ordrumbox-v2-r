@@ -501,7 +501,7 @@ mod tests {
         let lit = |s: &Session| {
             let items = s.panel_layout(SIZE.0, SIZE.1, SIZE.2).items;
             [0, 1].map(|i| match panel::find(&items, Id::Mode(i)).map(|item| &item.kind) {
-                Some(Kind::Button { on, .. }) => *on,
+                Some(Kind::Nav { active, .. }) => *active,
                 other => panic!("mode {i}: {other:?}"),
             })
         };

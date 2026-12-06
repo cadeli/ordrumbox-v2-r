@@ -34,6 +34,9 @@ const BUTTON_ON: (Rgb, Rgb) = (0x00F8_F592, 0x00D6_D056);
 const BUTTON_EDGE: Rgb = 0x0007_1114;
 const BUTTON_TEXT: Rgb = 0x00EE_F6F7;
 const BUTTON_ON_TEXT: Rgb = 0x001E_1E10;
+/// A view, mode or tab button that is active: lighter than a dark button,
+/// not yellow, with the accent frame round it.
+const NAV_ON: (Rgb, Rgb) = (0x004A_666E, 0x0028_3D43);
 /// The transport's button, green: stopped, and lit while playing.
 const PLAY: (Rgb, Rgb) = (0x0040_A830, 0x0018_5C14);
 const PLAY_ON: (Rgb, Rgb) = (0x00C8_FFAE, 0x0036_C824);
@@ -175,17 +178,23 @@ pub(super) fn draw_item(canvas: &mut Canvas, item: &Item, s: Scale) -> bool {
         Kind::TwoState { labels, selected, .. } => rows::draw_two_state(canvas, r, labels, *selected, s),
         Kind::Screen { labels, selected, lit, .. } => rows::draw_line_screen(canvas, r, (labels, *selected), *lit, s),
         Kind::Envelope { points, overlay } => rows::draw_waveform(canvas, r, points, overlay.as_ref(), s),
-        Kind::Tab { label, active } | Kind::MainTab { label, active } => draw_button(canvas, r, label, *active, s),
+        Kind::Tab { label, active } | Kind::MainTab { label, active } | Kind::Nav { label, active } => {
+            draw_nav(canvas, r, label, *active, s);
+        }
         Kind::Toggle { on } => draw_button(canvas, r, if *on { "ON" } else { "OFF" }, *on, s),
         Kind::Button { label, on } => draw_button(canvas, r, label, *on, s),
         Kind::Trigger { label, light } => {
             let colors = match light {
                 TriggerLight::Off => (BUTTON, BUTTON_TEXT),
-                TriggerLight::Armed => (BUTTON_ON, BUTTON_ON_TEXT),
+                // Hollow, in the armed colour: it waits, and sounds nothing yet.
+                TriggerLight::Armed => (BUTTON, theme::ARMED),
                 // The transport's green: the move is heard, as PLAY plays.
                 TriggerLight::Heard => (PLAY_ON, PLAY_ON_TEXT),
             };
             draw_key(canvas, r, label, colors, s);
+            if *light == TriggerLight::Armed {
+                stroke(canvas, r, 2 * s.px(), theme::ARMED);
+            }
         }
         Kind::Transport { playing } => {
             let colors = if *playing { (PLAY_ON, PLAY_ON_TEXT) } else { (PLAY, PLAY_TEXT) };
@@ -344,6 +353,16 @@ fn draw_arrow(canvas: &mut Canvas, r: Rect, points_up: bool, color: Rgb, s: Scal
 fn draw_button(canvas: &mut Canvas, r: Rect, label: &str, on: bool, s: Scale) {
     let colors = if on { (BUTTON_ON, BUTTON_ON_TEXT) } else { (BUTTON, BUTTON_TEXT) };
     draw_key(canvas, r, label, colors, s);
+}
+
+/// A view, mode or tab button with `label`: dark, lighter with an accent frame
+/// when `active`.
+fn draw_nav(canvas: &mut Canvas, r: Rect, label: &str, active: bool, s: Scale) {
+    let colors = if active { (NAV_ON, BUTTON_TEXT) } else { (BUTTON, BUTTON_TEXT) };
+    draw_key(canvas, r, label, colors, s);
+    if active {
+        stroke(canvas, r, 2 * s.px(), theme::ACCENT);
+    }
 }
 
 /// A button's body in `fill` (top to bottom) in its frame, `label` on it in `text`.

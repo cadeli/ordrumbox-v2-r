@@ -108,17 +108,25 @@ fn draw_item(canvas: &mut Canvas, item: &Item, scale: Scale) {
         }
         Kind::Tab { label, active } => {
             if *active {
-                canvas.fill_rect(r.x, r.y + r.h - 2 * t, r.w, 2 * t, ACTIVE);
+                stroke(canvas, r, 2 * t, NAV_FRAME);
             }
-            let color = if *active { ACTIVE } else { dim() };
+            let color = if *active { theme::text() } else { dim() };
             centered_label(canvas, r, label, scale, color);
         }
         Kind::MainTab { label, active } => {
-            let (fill, color) = if *active { (ACTIVE, background_color()) } else { (field_color(), theme::text()) };
+            let fill = if *active { theme::selected_row() } else { field_color() };
             canvas.fill_rect(r.x, r.y, r.w, r.h, fill);
-            // The line under the bar, through the gap to the next tab.
-            canvas.fill_rect(r.x, r.y + r.h - 2 * t, r.w + t, 2 * t, ACTIVE);
-            centered_label(canvas, r, label, scale, color);
+            if *active {
+                stroke(canvas, r, 2 * t, NAV_FRAME);
+            }
+            centered_label(canvas, r, label, scale, theme::text());
+        }
+        Kind::Nav { label, active } => {
+            canvas.fill_rect(r.x, r.y, r.w, r.h, if *active { theme::selected_row() } else { field_color() });
+            if *active {
+                stroke(canvas, r, 2 * t, NAV_FRAME);
+            }
+            centered_label(canvas, r, label, scale, theme::text());
         }
         Kind::Button { label, on } => {
             canvas.fill_rect(r.x, r.y, r.w, r.h, if *on { ACTIVE } else { field_color() });
@@ -128,10 +136,14 @@ fn draw_item(canvas: &mut Canvas, item: &Item, scale: Scale) {
         Kind::Trigger { label, light } => {
             let (fill, color) = match light {
                 TriggerLight::Off => (field_color(), theme::text()),
-                TriggerLight::Armed => (ACTIVE, background_color()),
+                // Hollow: it waits, and sounds nothing yet.
+                TriggerLight::Armed => (field_color(), theme::ARMED),
                 TriggerLight::Heard => (theme::LIVE, background_color()),
             };
             canvas.fill_rect(r.x, r.y, r.w, r.h, fill);
+            if *light == TriggerLight::Armed {
+                stroke(canvas, r, 2 * t, theme::ARMED);
+            }
             centered_label(canvas, r, label, scale, color);
         }
         Kind::Transport { playing } => {

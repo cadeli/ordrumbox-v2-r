@@ -41,8 +41,10 @@ fn value_color() -> Rgb {
 const CARET: Rgb = theme::FOCUS;
 pub const ON: Rgb = theme::LIVE;
 const FOCUS: Rgb = theme::FOCUS;
-/// The active tab and button.
+/// A button or a segment that is on.
 const ACTIVE: Rgb = theme::VALUE;
+/// The frame round the active tab, view or mode.
+const NAV_FRAME: Rgb = theme::ACCENT;
 const TITLE: Rgb = theme::ACCENT;
 const LFO: Rgb = theme::CHANCE;
 fn disc_color() -> Rgb {
@@ -422,8 +424,14 @@ pub enum Kind {
         label: String,
         on: bool,
     },
-    /// A Perform trigger's button (FILL, DROP...): lit one way while armed
-    /// or its loop plays, another while its move is heard.
+    /// A view or mode button of the header: where the user is, not a switch.
+    /// The active one has the selected ground and an accent frame round it.
+    Nav {
+        label: String,
+        active: bool,
+    },
+    /// A Perform trigger's button (FILL, DROP...): hollow in the armed colour
+    /// while armed or its loop plays, filled in green while its move is heard.
     Trigger {
         label: String,
         light: TriggerLight,

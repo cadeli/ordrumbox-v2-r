@@ -201,7 +201,7 @@ impl Session {
             layout.items.push(Item::new(
                 Some(Id::View(button)),
                 rect,
-                Kind::Button { label: button.label().into(), on },
+                Kind::Nav { label: button.label().into(), active: on },
             ));
         }
     }
@@ -210,7 +210,7 @@ impl Session {
     fn transport_items(&self, layout: &mut PanelLayout, c: &HeaderControls) {
         let song = self.is_song_mode();
         for (i, (rect, label)) in c.mode.iter().zip(view::MODES).enumerate() {
-            let kind = Kind::Button { label: label.into(), on: song == (i == 1) };
+            let kind = Kind::Nav { label: label.into(), active: song == (i == 1) };
             layout.items.push(Item::new(Some(Id::Mode(i as u8)), *rect, kind));
         }
         let kind = Kind::Transport { playing: self.playing() };

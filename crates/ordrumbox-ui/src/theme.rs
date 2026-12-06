@@ -286,9 +286,14 @@ pub const ZONE_OPACITY: u8 = 56;
 /// What sounds: the transport playing, a switch that is on, the playhead,
 /// the beat heard, the pattern next in line, the scope, a plain note.
 pub const LIVE: Rgb = LIME;
-/// What is chosen: the active tab and view, a solo, loop marks, a fixed
-/// trig condition. Values themselves are text colour ([`control`]).
+/// What is on or chosen: a switch that is on, a solo, loop marks, a fixed
+/// trig condition. Values themselves are text colour ([`control`]). Where
+/// the user is (the active tab, view or mode) is not this yellow: it is the
+/// selected ground with an [`ACCENT`] frame round it.
 pub const VALUE: Rgb = YELLOW;
+/// What waits for its moment: a Perform trigger armed for the next loop,
+/// drawn hollow, then filled in [`LIVE`] green once it is heard.
+pub const ARMED: Rgb = ORANGE;
 /// What varies by itself: a note's probability or cycle, a random trig
 /// condition, an LFO, a track in auto mode.
 pub const CHANCE: Rgb = VIOLET;
@@ -375,14 +380,28 @@ mod tests {
         assert!(contrast(high.line, high.panel) >= 3.0, "borders stand out (WCAG non-text)");
         assert!(contrast(high.text, high.line) >= 4.5, "a button's label on its ground (lines fill buttons)");
         assert!(contrast(high.cell_beat, high.cell) >= 1.3, "a beat's first step stands out");
-        for accent in [ACCENT, FOCUS, LIVE, VALUE, CHANCE, GENERATED, ALERT] {
+        for accent in [ACCENT, FOCUS, LIVE, VALUE, ARMED, CHANCE, GENERATED, ALERT] {
             assert!(contrast(accent, high.bg) >= 4.5, "accent {accent:06X} on the window");
         }
     }
 
     #[test]
+    fn where_you_are_is_not_what_is_on_or_armed() {
+        // Navigation (ACCENT line), a switch that is on (VALUE), a trigger armed (ARMED) and heard (LIVE).
+        let roles = [ACCENT, VALUE, ARMED, LIVE];
+        for (i, a) in roles.iter().enumerate() {
+            assert!(roles[i + 1..].iter().all(|b| a != b), "{a:06X} has one meaning");
+        }
+        for scheme in SCHEMES {
+            assert!(contrast(scheme.text, scheme.selected_row) >= 4.5, "{}: a label on the active tab", scheme.name);
+            assert!(contrast(ACCENT, scheme.selected_row) >= 3.0, "{}: the frame round it", scheme.name);
+            assert!(contrast(ARMED, scheme.bg) >= 3.0, "{}: a hollow armed trigger", scheme.name);
+        }
+    }
+
+    #[test]
     fn track_colours_are_not_accents() {
-        let accents = [ACCENT, FOCUS, LIVE, VALUE, CHANCE, GENERATED, ALERT];
+        let accents = [ACCENT, FOCUS, LIVE, VALUE, ARMED, CHANCE, GENERATED, ALERT];
         assert!(TRACKS.iter().all(|t| !accents.contains(t)));
     }
 
