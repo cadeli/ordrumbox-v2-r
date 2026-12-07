@@ -2312,12 +2312,12 @@ SOFTWARE.
 MIT License
 
 Used by:
-  ordrumbox-app 0.1.4 (https://github.com/cadeli/ordrumbox-v2-r)
-  ordrumbox-core 0.1.4 (https://github.com/cadeli/ordrumbox-v2-r)
-  ordrumbox-dsp 0.1.4 (https://github.com/cadeli/ordrumbox-v2-r)
-  ordrumbox-engine 0.1.4 (https://github.com/cadeli/ordrumbox-v2-r)
-  ordrumbox-logic 0.1.4 (https://github.com/cadeli/ordrumbox-v2-r)
-  ordrumbox-ui 0.1.4 (https://github.com/cadeli/ordrumbox-v2-r)
+  ordrumbox-app 0.1.5 (https://github.com/cadeli/ordrumbox-v2-r)
+  ordrumbox-core 0.1.5 (https://github.com/cadeli/ordrumbox-v2-r)
+  ordrumbox-dsp 0.1.5 (https://github.com/cadeli/ordrumbox-v2-r)
+  ordrumbox-engine 0.1.5 (https://github.com/cadeli/ordrumbox-v2-r)
+  ordrumbox-logic 0.1.5 (https://github.com/cadeli/ordrumbox-v2-r)
+  ordrumbox-ui 0.1.5 (https://github.com/cadeli/ordrumbox-v2-r)
   block2 0.5.1 (https://github.com/madsmtm/objc2)
   block2 0.6.2 (https://github.com/madsmtm/objc2)
   dasp_sample 0.11.0 (https://github.com/rustaudio/sample.git)

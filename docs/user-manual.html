@@ -47,7 +47,7 @@ figcaption { color: var(--muted); font-size: .9em; margin-top: .4em; }
 <main>
 
 <h1>orDrumbox v2 User Manual (downloadable version)</h1>
-<p class="subtitle">orDrumbox v2, downloadable version: the program (Windows <code>ordrumbox.exe</code>, also runs on macOS and Linux) — version 0.1.4</p>
+<p class="subtitle">orDrumbox v2, downloadable version: the program (Windows <code>ordrumbox.exe</code>, also runs on macOS and Linux) — version 0.1.5</p>
 
 <div class="note">
 This manual describes orDrumbox v2, the downloadable version, not orDrumbox online at
@@ -61,14 +61,13 @@ and one window. orDrumbox online is a demo of it and does less: files here are s
 </div>
 
 <div class="note">
-<strong>New in 0.1.4</strong>
+<strong>New in 0.1.5</strong>
 <ul>
-  <li><strong>File › Demos...</strong>: the demos by style, with twelve new demo songs; a new library starts with a small starter library.</li>
-  <li>A redrawn window: a pixel font, new header, kit panel, note editor, <a href="#output">mixer</a> and status line.</li>
-  <li>The <a href="#synth">synth editor</a> redone, with a second filter (Filter 2); the computer keyboard plays the preset or sample.</li>
-  <li>The <a href="#track-editor">Swing</a> is now a <strong>Groove</strong> (swing, shuffle, laid back, accent) with an amount.</li>
-  <li>The lane under the <a href="#piano-roll">piano roll</a> too, a bar per note.</li>
-  <li>Many fixes: saving, loading and MIDI files, song playback and exports, undo.</li>
+  <li><strong>Perform</strong>: twelve triggers to play a pattern live without touching its notes, and <strong>Evolve</strong>, in the new LIVE card of the <a href="#header">header</a> and the <strong>Live</strong> menu.</li>
+  <li>The <a href="#song">song panel</a> redone: clips resized, selected and moved together, copied and pasted; <strong>+ NEW PATTERN</strong>; automation lanes bypassed and reordered; a spectrum in the header.</li>
+  <li>The <a href="#synth">synth</a>: three new oscillator waves, eleven wavetables, a filter envelope in octaves, three sub-oscillator waves; the factory presets rewritten.</li>
+  <li>Four new kits (metallic, formant, industrial, glitch) and new demo songs.</li>
+  <li>The <a href="#grid">grid</a>: A (auto) and L (lock) boxes on each track, steps per beat and loop length in a track's right-click menu, a mark on notes with a parameter lock.</li>
 </ul>
 </div>
 
@@ -465,7 +464,7 @@ empty.</p>
 <tr><td><strong>PLAY / STOP</strong></td><td>Start / stop the pattern, or the song in song mode (lit while playing).</td></tr>
 <tr><td><strong>REC</strong></td><td>In pattern mode, record notes (<kbd>Ctrl</kbd>+<kbd>R</kbd>). In song mode, record automation: while the song plays, the mixer's controls write their lanes (<a href="#automation">section 11</a>). Same as <strong>Play › Record automation</strong>.</td></tr>
 <tr><td><strong>BPM</strong> knob, 20–300</td><td>The session's tempo, which every pattern plays at; in the song panel, the selected song's.</td></tr>
-<tr><td rowspan="5"><strong>PATTERN</strong><br>(<strong>SONG</strong> in song mode)</td><td>Pattern list</td><td>Pick a pattern: the list opens on the styles (each with how many patterns it has, the one shown highlighted), and a style opens its patterns beside it; the patterns without a style are under <em>other</em> (<a href="#song-tags">see Tags</a>). <kbd>[</kbd> <kbd>]</kbd> still step through the whole library. While playing, the pattern picked waits for the one playing to end its loop: the card's title reads <strong>NEXT</strong>, blinking, and the list is framed until it starts. In song mode the card is <strong>SONG</strong>: the song list, with <strong>NEW</strong>, <strong>REN</strong> and <strong>DEL</strong> (<a href="#song">section 11</a>).</td></tr>
+<tr><td rowspan="5"><strong>PATTERN</strong><br>(<strong>SONG</strong> in song mode)</td><td>Pattern list</td><td>Pick a pattern: the list opens on the styles (each with how many patterns it has, the one shown highlighted), and a style opens its patterns beside it; the patterns without a style are under <em>other</em> (<a href="#song-tags">see Tags</a>). <kbd>[</kbd> <kbd>]</kbd> still step through the whole library. While playing, the pattern picked waits for the one playing to end its loop: the card's title reads <strong>NEXT</strong>, blinking, and the list is framed until it starts. In song mode the card is <strong>SONG</strong>: the song list, with <strong>NEW</strong>, <strong>DUP</strong>, <strong>REN</strong> and <strong>DEL</strong> (<a href="#song">section 11</a>).</td></tr>
 <tr><td>Beats list, 1–16 then every 4th up to 64</td><td>The pattern's length in beats.</td></tr>
 <tr><td><strong>NEW</strong></td><td>A new, empty pattern (<kbd>Ctrl</kbd>+<kbd>N</kbd>).</td></tr>
 <tr><td><strong>DUP</strong></td><td>A copy of the pattern (<kbd>Ctrl</kbd>+<kbd>D</kbd>).</td></tr>
@@ -510,8 +509,8 @@ lane, the ruler, a knob or a list, it says what a click, a drag and a right-clic
 16 when the window is wide enough for steps of a usable size. The page follows the playhead while playing and the
 cursor otherwise. Under the rows: the <strong>+ NEW TRACK</strong> button, then the lane.</p>
 <figure>
-  <img src="images/screenshots/grid.png" alt="The pattern grid: tracks with mute and solo boxes, names, samples, volume sliders and steps, the add-track button and the velocity lane">
-  <figcaption>The grid on <em>Funk Song Intro</em>: per track the M / S boxes, the name and its sample or synth preset, the volume slider, then the steps over 8 beats. Under the rows, <strong>+ NEW TRACK</strong> and the lane on VELOCITY for the KICK track.</figcaption>
+  <img src="images/screenshots/grid.png" alt="The pattern grid: tracks with mute, solo, auto and lock boxes, names, samples, volume sliders and steps, the add-track button and the velocity lane">
+  <figcaption>The grid on <em>Funk Song Intro</em>: per track the M / S and A / L boxes, the name and its sample or synth preset, the volume slider, then the steps over 8 beats. Under the rows, <strong>+ NEW TRACK</strong> and the lane on VELOCITY for the KICK track.</figcaption>
 </figure>
 
 <h3>A track row</h3>
@@ -537,7 +536,8 @@ list stays at its bottom.</p>
 20 kHz), <strong>REVERB</strong> and <strong>DELAY</strong> (the track's reverb and delay mix) while the note plays. A note
 without a bar has no lock and leaves the track's own setting; a lock lasts until the track's next note. Paint a bar down
 to the bottom of the lane to clear it. A lock turns on what the track has off (a lowpass filter, a room reverb); a delay of
-type none stays off.</p>
+type none stays off. In the grid, a note with a lock wears a white mark on top of its cell: in the left third for the filter,
+the middle one for the reverb, the right one for the delay.</p>
 
 <h3>Mouse</h3>
 <table>
@@ -562,7 +562,7 @@ type none stays off.</p>
 <h3>Right-click menus</h3>
 <table>
 <tr><th>On</th><th>Items</th></tr>
-<tr><td>A track's name, M or S</td><td><strong>Rename track ›</strong>, <strong>Copy track</strong>, <strong>Paste track</strong> (after a copy), <strong>Move up</strong>, <strong>Move down</strong>, <strong>Duplicate track</strong>, <strong>Delete track</strong>, <strong>Randomize</strong>, <strong>Clear notes</strong>, <strong>Add track ›</strong></td></tr>
+<tr><td>A track's name, M or S</td><td><strong>Rename track ›</strong>, <strong>Copy track</strong>, <strong>Paste track</strong> (after a copy), <strong>Move up</strong>, <strong>Move down</strong>, <strong>Duplicate track</strong>, <strong>Delete track</strong>, <strong>Steps per beat ›</strong>, <strong>Loop length ›</strong>, <strong>Randomize</strong>, <strong>Clear notes</strong>, <strong>Add track ›</strong></td></tr>
 <tr><td>A step</td><td><strong>Copy notes</strong>, <strong>Paste notes</strong> (after a copy), <strong>Delete notes</strong> (when there are notes), <strong>Add random note</strong> (a note at a random pitch), <strong>Add minor chord</strong> and the other chords, from the track's pitch</td></tr>
 </table>
 
@@ -703,8 +703,8 @@ after). An LFO that is off shows <em>sine</em>, the wave its LED turns it on at;
 <h3>Generate tab</h3>
 <p>How the generator treats this track (see <a href="#generation">section 15</a>).</p>
 <figure class="narrow">
-  <img src="images/screenshots/track-editor-gen.png" alt="The Generate tab of the track editor: Auto, Lock, New line and Advanced">
-  <figcaption>The Generate tab, folded, on a pattern with no style part for the KICK track: only Auto, Lock and New line show. On a pattern whose style has a part for the track, its settings show under them.</figcaption>
+  <img src="images/screenshots/track-editor-gen.png" alt="The Generate tab of the track editor: Auto, Lock, New line, Variant, Density and Advanced">
+  <figcaption>The Generate tab, folded, on the PIANO track: the pattern's style has a part for it, so its Variant and Density show under Auto, Lock and New line. A track without a part shows only those three.</figcaption>
 </figure>
 <table>
 <tr><th>Control</th><th>What it does</th></tr>
@@ -777,7 +777,7 @@ screen opens the list, the wheel turns it); a value that runs on is a vertical f
 The note editor stays under it.</p>
 <figure>
   <img src="images/screenshots/piano-roll.png" alt="The piano roll showing the PIANO track">
-  <figcaption>The piano roll on the PIANO track, its chords over 4 beats, the note editor under it; the range shown is written under the keyboard (D5 – A#2).</figcaption>
+  <figcaption>The piano roll on the PIANO track, its chords over 4 beats, the note editor under it; the range shown is written under the keyboard (D5 – B2).</figcaption>
 </figure>
 <ul>
   <li>Notes are drawn by velocity; a bar on top marks a probability (purple) or a cycle (blue).</li>
@@ -823,8 +823,8 @@ The note editor stays under it.</p>
 saved under a name as an <code>.odbox</code> file. A song places patterns as <strong>clips</strong>
 on a timeline of measures.</p>
 <figure>
-  <img src="images/screenshots/song-panel.png" alt="The song panel: the song grid and the project">
-  <figcaption>The song panel: the song (one row per pattern, one bar per clip), and the project's information and buttons.</figcaption>
+  <img src="images/screenshots/song-panel.png" alt="The song panel: the SONG, SPECTRUM and ARRANGE cards, the song grid, the automation lanes and the description">
+  <figcaption>The song panel: the song (one row per pattern, one bar per clip), its automation lanes and its description; in the header, the SONG, SPECTRUM and ARRANGE cards.</figcaption>
 </figure>
 
 <h3>Layout</h3>
@@ -1450,7 +1450,7 @@ at start, set <code>"check": false</code> under <code>updates</code> in <code>se
 <h3>About</h3>
 <p><strong>Help › About orDrumbox</strong> shows the build (also in the window title and with <code>ordrumbox --version</code>) and the
 paths in use: the library file, the user data folder (and whether it was chosen in the app), the exports folder and the assets.
-A release is named by its version alone (<code>0.1.4</code>); other builds add <code>dev</code>, the commit and its date.
+A release is named by its version alone (<code>0.1.5</code>); other builds add <code>dev</code>, the commit and its date.
 <strong>Help › User manual...</strong> opens this manual on the web site.</p>
 <h3>Factory reset</h3>
 <p><strong>Help › Factory reset...</strong> moves your files to <code>backups/</code> in the user data folder — <code>library.json</code>,

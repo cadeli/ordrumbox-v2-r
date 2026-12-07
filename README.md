@@ -10,7 +10,7 @@ which still runs in a browser but does less; the files it saved open here.
 - GitHub releases: <https://github.com/cadeli/ordrumbox-v2-r/releases>
 
 The app is a single program with its `assets/` folder next to it (on macOS, both inside
-`orDrumbox.app`). In the file names below, `<version>` is the release's tag, such as `v0.1.4`.
+`orDrumbox.app`). In the file names below, `<version>` is the release's tag, such as `v0.1.5`.
 
 On Windows, a release holds a setup and a zip:
 
@@ -359,7 +359,7 @@ that play: 1–9 (mute, Shift: solo) and Q–P (hear a track) are read by their 
   scheme, D: new drum lines, G, H, J, K: a random kit, synth sounds, auto-assigned
   tracks, random samples, X: random notes), so a
   slip off the play rows does nothing; the pattern's length has no key (the
-  Song panel and the menus change it).
+  header's beats list and the menus change it).
 - **Ctrl A**: select the whole pattern as a zone. **Shift + arrows** grow a zone from the
   cursor, **Ctrl + click** on a step takes it into the zone (it stays a rectangle); copy,
   cut and delete then act on it.

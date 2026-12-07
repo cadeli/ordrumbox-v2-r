@@ -55,7 +55,7 @@ fn control_shortcut(code: Key, shift: bool) -> Option<Command> {
         Key::Backspace | Key::Delete => C::RemoveTrack,
         Key::Letter('G') => C::NextGrid,
         // The zoom of everywhere else, the keypad's keys included; the
-        // pattern length has no key (the menus and the song panel).
+        // pattern length has no key (the menus and the header).
         Key::Minus | Key::NumpadSubtract => C::ZoomOut,
         Key::Equal | Key::NumpadAdd => C::ZoomIn,
         Key::Digit(0) => C::ZoomReset,

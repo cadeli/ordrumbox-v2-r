@@ -48,7 +48,7 @@ dl.legend dd { margin: 0; }
 <main>
 
 <h1>orDrumbox v2 Screenshots (downloadable version)</h1>
-<p class="subtitle">orDrumbox v2, downloadable version — version 0.1.4. Each picture shows one part of the window, with its legend and what it is for.</p>
+<p class="subtitle">orDrumbox v2, downloadable version — version 0.1.5. Each picture shows one part of the window, with its legend and what it is for.</p>
 
 <div class="note">
 These pictures show orDrumbox v2, the downloadable program, on its starter library (the pattern
@@ -84,7 +84,7 @@ the grid, the piano roll, the song panel, the synth editor or the mixer, one at 
 them). Around it, the track editor and the note editor edit what the cursor is on.</p>
 <dl class="legend">
   <dt>Menu bar</dt><dd>File, Edit, View, Pattern, Generate, Play, Song, Kit, Help; on the right, the library's name and its save status (<em>saved</em>).</dd>
-  <dt>Header</dt><dd>The cards PLAY, PATTERN, EDIT, GENERATE, KIT and VIEW: the commands that act on the whole pattern or switch the main editor.</dd>
+  <dt>Header</dt><dd>The cards PLAY, PATTERN, EDIT, GENERATE, LIVE, KIT and VIEW: the commands that act on the whole pattern or switch the main editor.</dd>
   <dt>Main editor</dt><dd>Here the pattern grid (<kbd>F5</kbd>). <kbd>F4</kbd> piano roll, <kbd>F3</kbd> song panel, <kbd>F6</kbd> synth editor, <kbd>F12</kbd> mixer, <kbd>Ctrl</kbd>+<kbd>K</kbd> kit editor.</dd>
   <dt>Track editor</dt><dd>Down the right edge (<kbd>F2</kbd> shows or folds it): the settings of the cursor's track.</dd>
   <dt>Note editor</dt><dd>Under the grid and the piano roll (<kbd>F7</kbd> shows or folds it): the settings of the selected note.</dd>
@@ -95,15 +95,15 @@ them). Around it, the track editor and the note editor edit what the cursor is o
 <!-- ───────────────────────────────────────────────────────────── -->
 <h2 id="header">2. Menu bar and header</h2>
 <figure>
-  <a href="images/screenshots/header.png"><img src="images/screenshots/header.png" alt="The menu bar and the header cards PLAY, PATTERN, EDIT, GENERATE, KIT and VIEW"></a>
-  <figcaption>The menu bar and the header's six cards.</figcaption>
+  <a href="images/screenshots/header.png"><img src="images/screenshots/header.png" alt="The menu bar and the header cards PLAY, PATTERN, EDIT, GENERATE, LIVE, KIT and VIEW"></a>
+  <figcaption>The menu bar and the header's seven cards.</figcaption>
 </figure>
 <dl class="legend">
-  <dt>PLAY</dt><dd><strong>PATT</strong> / <strong>SONG</strong>: what <strong>PLAY</strong> and <kbd>Space</kbd> play, the pattern in a loop or the song. <strong>PLAY</strong> starts and stops. The <strong>BPM</strong> knob sets the tempo (20–300).</dd>
+  <dt>PLAY</dt><dd><strong>PATT</strong> / <strong>SONG</strong>: what <strong>PLAY</strong> and <kbd>Space</kbd> play, the pattern in a loop or the song. <strong>PLAY</strong> starts and stops, <strong>REC</strong> records. The <strong>BPM</strong> knob sets the tempo (20–300).</dd>
   <dt>PATTERN</dt><dd>The pattern list (by style) and its length in beats; <strong>NEW</strong> an empty pattern, <strong>DUP</strong> a copy, <strong>INFO</strong> its name, description and tags. In song mode this card becomes SONG, with the song list.</dd>
   <dt>EDIT</dt><dd><strong>QUANT</strong> puts the notes back on the grid, <strong>HUMAN</strong> plays them a little off as by hand, <strong>CLEAR</strong> removes every note, <strong>COMPACT</strong> cuts each track's loop to what it repeats.</dd>
   <dt>GENERATE</dt><dd>What writes notes once: the style list, <strong>♫</strong> to make the pattern again in its style, the <strong>DRUMS</strong> / <strong>BASS</strong> / <strong>CHORDS</strong> lines, the scale and key, and the <strong>NRG</strong> (energy) and <strong>CPLX</strong> (complexity) knobs.</dd>
-  <dt>LIVE</dt><dd>What changes the pattern as it plays: the <strong>EVOLVE</strong> LED (the tracks in auto get new lines), the <strong>PERFORM</strong> LED (moves played by themselves), the <strong>VAR</strong> (variation) knob, how much both change, and the <strong>FILL</strong>, <strong>DROP</strong>, <strong>SWEEP</strong>, <strong>ECHO</strong> and <strong>SWAP</strong> triggers.</dd>
+  <dt>LIVE</dt><dd>What changes the pattern as it plays: the <strong>EVOLVE</strong> LED (the tracks in auto get new lines), the <strong>PERFORM</strong> LED (moves played by themselves), the <strong>VAR</strong> (variation) knob, how much both change, and twelve triggers (<strong>FILL</strong>, <strong>DROP</strong>, <strong>SWEEP</strong>, <strong>ECHO</strong>, <strong>SWAP</strong>…).</dd>
   <dt>KIT</dt><dd>The kit the tracks take their samples from; <strong>RND</strong> a random kit, <strong>SYNTH</strong> every track on a synth, <strong>ASSIGN</strong> every track back on the kit's sample for its instrument, <strong>SHUF</strong> random samples.</dd>
   <dt>VIEW</dt><dd>The main editor shown, lit: <strong>GRID</strong>, <strong>ROLL</strong>, <strong>SYNTH</strong>, <strong>MIX</strong>; <strong>KIT</strong> opens the kit editor.</dd>
 </dl>
@@ -112,7 +112,7 @@ them). Around it, the track editor and the note editor edit what the cursor is o
 <!-- ───────────────────────────────────────────────────────────── -->
 <h2 id="grid">3. Pattern grid</h2>
 <figure>
-  <a href="images/screenshots/grid.png"><img src="images/screenshots/grid.png" alt="The pattern grid: ten tracks with mute and solo boxes, names, samples and volume sliders, their steps over 8 beats, the + NEW TRACK button and the velocity lane"></a>
+  <a href="images/screenshots/grid.png"><img src="images/screenshots/grid.png" alt="The pattern grid: ten tracks with mute, solo, auto and lock boxes, names, samples and volume sliders, their steps over 8 beats, the + NEW TRACK button and the velocity lane"></a>
   <figcaption>The grid of <em>Funk Song Intro</em>: ten tracks over 8 beats, the cursor on the first KICK step, the lane on VELOCITY.</figcaption>
 </figure>
 <p>The grid is the pattern editor: one row per track, one cell per step. A lit cell is a note; its height and
@@ -120,6 +120,7 @@ brightness show its velocity. A click adds or selects a note; a double-click del
 <dl class="legend">
   <dt>Ruler</dt><dd>The beats shown (here <code>1-8/16</code>: beats 1 to 8 of 16); the page follows the cursor, and the playhead while playing.</dd>
   <dt>M / S</dt><dd>Mute and solo of the track (also <kbd>1</kbd>–<kbd>9</kbd>, <kbd>Shift</kbd> for solo).</dd>
+  <dt>A / L</dt><dd>Under them: the track in auto mode, or locked; one turns the other off.</dd>
   <dt>Name</dt><dd>The instrument (KICK, SNARE, CHH…), and under it what the track plays: a sample of the kit (<em>matt / KICK</em>) or a synth preset (<em>synth / BASS_TOUCH</em>).</dd>
   <dt>Slider</dt><dd>The track's volume.</dd>
   <dt>Steps</dt><dd>The notes. A brighter, taller cell is a louder note; the framed cell is the cursor.</dd>
@@ -137,7 +138,7 @@ brightness show its velocity. A click adds or selects a note; a double-click del
   <figcaption>The FX tab: the track's effects, each with its power button.</figcaption>
 </figure>
 <figure>
-  <a href="images/screenshots/track-editor-gen.png"><img src="images/screenshots/track-editor-gen.png" alt="The track editor on the Generate tab: Auto, Lock, New line and Advanced"></a>
+  <a href="images/screenshots/track-editor-gen.png"><img src="images/screenshots/track-editor-gen.png" alt="The track editor on the Generate tab: Auto, Lock, New line, Variant, Density and Advanced"></a>
   <figcaption>The Generate tab: auto mode, lock and a new line for this track.</figcaption>
 </figure>
 </div>
@@ -191,14 +192,14 @@ A click adds or selects a note, a drag moves it, a double click deletes it.</p>
 <!-- ───────────────────────────────────────────────────────────── -->
 <h2 id="song">7. Song panel</h2>
 <figure>
-  <a href="images/screenshots/song-panel.png"><img src="images/screenshots/song-panel.png" alt="The song panel: the song grid with one row per pattern and its clips, the automation lanes, the pattern list, the pattern description and the project buttons"></a>
+  <a href="images/screenshots/song-panel.png"><img src="images/screenshots/song-panel.png" alt="The song panel: the song grid with one row per pattern and its clips, the automation lanes and the description, with the SONG, SPECTRUM and ARRANGE cards in the header"></a>
   <figcaption>The song panel (<kbd>F3</kbd>) on <em>Funk Song</em>: its clips, its automation lanes, its description.</figcaption>
 </figure>
 <p>A song places patterns one after another on a timeline of measures. The song, its patterns and the library are
 saved together as a project.</p>
 <dl class="legend">
   <dt>Title</dt><dd>The song's name, its length in measures and its tempo.</dd>
-  <dt>Song grid</dt><dd>A ruler of measures, then one row per pattern used; each clip is a bar over the measures it plays, in the pattern's colour. Drag a clip to move it, its end to repeat it.</dd>
+  <dt>Song grid</dt><dd>A ruler of measures, then one row per pattern used; each row has its <strong>M</strong> and <strong>S</strong>, and <strong>+ NEW PATTERN</strong> adds one; each clip is a bar over the measures it plays, in the pattern's colour. Drag a clip to move it, its end to repeat it.</dd>
   <dt>Automation lanes</dt><dd>Under the rows: a mixer setting of one track drawn over time (Cutoff PIANO, Pan PIANO, Mute CLAP, Echo send SNARE…); <strong>+ NEW AUTOMATION</strong> adds one.</dd>
   <dt>Description</dt><dd>Under the grid: the song's description.</dd>
   <dt>Header</dt><dd>The song list with <strong>NEW</strong>, <strong>DUP</strong>, <strong>REN</strong> and <strong>DEL</strong>, the spectrum, and the <strong>ARRANGE</strong> card: loop, view, exports and measures.</dd>
@@ -231,7 +232,7 @@ and the computer keyboard plays the preset as a piano (<kbd>←</kbd> <kbd>→</
 <h2 id="kit">9. Kit editor</h2>
 <figure>
   <a href="images/screenshots/kit-editor.png"><img src="images/screenshots/kit-editor.png" alt="The kit editor on the matt kit: folder, title and notes, the table of its eleven samples with instrument and tracks, the selected sample's knobs and measurements, and its waveform"></a>
-  <figcaption>The kit editor (<kbd>Ctrl</kbd>+<kbd>K</kbd>) on the <em>matt</em> kit, its first sample CHH.wav selected.</figcaption>
+  <figcaption>The kit editor (<kbd>Ctrl</kbd>+<kbd>K</kbd>) on the <em>matt</em> kit, its sample KICK.wav selected.</figcaption>
 </figure>
 <p>A kit is a folder of samples. The kit editor shows the current kit, lets you set each sample's instrument and
 sound, and plays it from the computer keyboard.</p>

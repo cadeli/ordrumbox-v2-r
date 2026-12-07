@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.5
 
 ### New
 - **Grid**: a track's right-click menu has **Steps per beat >** and **Loop length >**, one undo step each,
@@ -14,6 +14,8 @@
   lanes start two rows tall, with a line at their neutral value.
 - **Song panel**: **+ NEW PATTERN**, at the end of the song's rows and above the automation lanes,
   opens the PATTERN list's styles and their patterns; the one picked is added to the song at the playhead.
+- **Song panel**: a **SPECTRUM** card in the header shows the sound playing in 32 bands, from 30 Hz to 16 kHz.
+- **File > Demos...**: a new electro song, **Post-Punk Rant**.
 - **Perform**: twelve triggers to play a pattern live without touching its notes, each on the next loop:
   **FILL** (a snare roll on the last beat), **DROP** (kick and bass out), **SWEEP** (a low-pass filter opening) and **ECHO**
   (the last beat thrown into the echo), **SWAP** (two to six notes of the bass or the lead traded two by two, the last of
@@ -39,10 +41,11 @@
 
 ### Changed
 - **Song panel**: opening it chooses **SONG** in the mode switch (a pattern playing plays on until stopped). An empty
-  cell now takes a **double-click** to add a clip. The header's SONG card has **NEW**, **REN** and **DEL**,
-  and the LIVE card becomes **ARRANGE** (**LOOP**, **FIT**). The project's name, date, description and file
-  buttons are in a strip under the timeline, which is drawn even for an empty song; the pattern list,
-  description and tags under it are gone (pick, rename and tag patterns in the header and the
+  cell now takes a **double-click** to add a clip. The header's SONG card has **NEW**, **DUP**, **REN** and **DEL**,
+  and the LIVE card becomes **ARRANGE** (loop, follow and zoom, automation, WAV and stem exports, insert and
+  delete a measure). A strip under the timeline holds the song's description; the timeline is drawn even for an
+  empty song. The project's name, description and file actions are in the **File** menu, and the pattern list,
+  description and tags under the timeline are gone (pick, rename and tag patterns in the header and the
   **Pattern** menu).
 - **Song panel**: rows are moved in their song only (kept as the song's `rowOrder`), and the row of the
   pattern shown is marked. **Up** / **Down** scroll the rows, **-** / **=** set the tempo. The **Edit** menu
@@ -63,8 +66,7 @@
 - **DRUMS**, **BASS** and **CHORDS** (**Shift D**, **Shift S**) write their lines once and no longer put the tracks in
   auto mode: EVOLVE or a track's **Auto** does that. The MCP tool **toggleGeneration** is unchanged.
 - **Tracks**: a track is manual, auto or locked. **Auto** and **Lock** turn each other off, and a lock now reads as
-  "nothing changes this track": no generation, Evolve or Perform. The grid shows an **A** or **L** badge after the
-  track's name. The Generate tab's per-track **Variation** slider is now **Drift**, apart from the VAR macro.
+  "nothing changes this track": no generation, Evolve or Perform. The Generate tab's per-track **Variation** slider is now **Drift**, apart from the VAR macro.
 - **Synth presets**: the factory presets are rewritten with the new synth, under the same names and about the same
   sounds: folded kicks with a beater click, metallic hi-hats and cymbals, a second filter, drums that react to the
   velocity and vary a little from hit to hit, unison pads, vibratos, organ and vowel wavetables. Presets you edited

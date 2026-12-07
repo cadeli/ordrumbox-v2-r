@@ -56,7 +56,7 @@ instead of the one in the user data folder.
 
 A release is a `v<version>` tag matching `Cargo.toml`: CI then builds the release
 program of each system with `assets/` next to it. Its files are named after the tag
-(`ordrumbox-v0.1.4-windows-x64.zip`, `<tag>` below). The release holds the Windows zip
+(`ordrumbox-v0.1.5-windows-x64.zip`, `<tag>` below). The release holds the Windows zip
 (`ordrumbox.exe`, `assets/`, `LICENSE`, `THIRD-PARTY-LICENSES.txt`), the Windows setup
 made from the same files, the Linux zip (the same files, the binary linked at run time
 against the system's ALSA and X11 libraries, plus the `.desktop` file and icon), and the
@@ -69,7 +69,7 @@ The setup is `installer/ordrumbox.iss`, built by Inno Setup 6 (Windows only), wi
 the version of `Cargo.toml`:
 
 ```sh
-ISCC.exe /DAppVersion=0.1.4 installer\ordrumbox.iss   # dist\ → setup\ordrumbox-v0.1.4-windows-x64-setup.exe
+ISCC.exe /DAppVersion=0.1.5 installer\ordrumbox.iss   # dist\ → setup\ordrumbox-v0.1.5-windows-x64-setup.exe
 ```
 
 It reads `dist\` as CI makes it. Its `AppId` never changes: a new setup updates the
