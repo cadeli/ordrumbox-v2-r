@@ -12,6 +12,11 @@ use super::session_perform::PerformQueue;
 use crate::audio_output::{AudioOutput, OutputDevices, StartOutput};
 use crate::panel::TriggerLight;
 
+/// A trigger is not posted with the next loop this close to it, in seconds:
+/// the engine, a block of sound ahead of the position it published, may have
+/// started that loop already and would drop it. It waits for the loop after.
+const LATE_SECONDS: f64 = 0.1;
+
 /// The next loop of a pattern in auto mode, posted ahead to the engine. Its
 /// lines enter the library when that loop starts: what the grid shows and what
 /// an edit changes is the loop playing.
@@ -59,6 +64,8 @@ pub(super) struct Playback {
     perform: PerformQueue,
     /// The song form Perform mode follows, loop after loop.
     structure: Structure,
+    /// The last pass given its moves ahead, and the pattern they are of.
+    varied: Option<(u64, usize)>,
 }
 
 impl std::fmt::Debug for Playback {
@@ -106,12 +113,15 @@ impl Playback {
     pub(super) fn restart_pattern(&mut self, editor: &Editor, index: usize) {
         let Some(controller) = &mut self.controller else { return };
         controller.select_pattern(index);
-        if let (true, Mode::Pattern(_), Some(at)) = (controller.is_playing(), controller.mode(), controller.position())
-        {
-            self.upcoming_loop = None;
-            controller.jump(editor.library(), at.pass);
-            self.played_revision = editor.revision();
-        }
+        let (true, Mode::Pattern(_), Some(at)) = (controller.is_playing(), controller.mode(), controller.position())
+        else {
+            return;
+        };
+        self.upcoming_loop = None;
+        self.vary(editor, index, at.pass);
+        let Some(controller) = &mut self.controller else { return };
+        controller.jump(editor.library(), at.pass);
+        self.played_revision = editor.revision();
     }
 
     /// The live mix a MIDI controller's knobs make.
@@ -249,11 +259,28 @@ impl Playback {
     /// The moves Perform mode plays in pass `first` of `mode`, the first
     /// one played: the next ones are drawn as the engine asks for them.
     fn plan_first(&mut self, editor: &Editor, mode: Mode, first: u64) {
-        let (Some(controller), Mode::Pattern(p)) = (&mut self.controller, mode) else { return };
+        if let Mode::Pattern(p) = mode {
+            self.vary(editor, p, first);
+        }
+    }
+
+    /// Pass `pass` plays pattern `p` as it is now with its moves: those
+    /// Perform mode draws, and the triggers posted with that pass.
+    fn vary(&mut self, editor: &Editor, p: usize, pass: u64) {
+        let Some(controller) = &mut self.controller else { return };
         let Some(pattern) = editor.library().patterns.get(p) else { return };
-        let element = self.structure.element(first);
-        controller.set_variation(first, generate::plan_loop(pattern, first, &element));
-        self.perform.plan(first, generate::plan_triggers(pattern, first, &element));
+        let element = self.structure.element(pass);
+        self.perform.plan(pass, generate::plan_triggers(pattern, pass, &element));
+        let mut variation = generate::plan_loop(pattern, pass, &element);
+        let triggers = self.perform.posted_with(pass);
+        variation.append(Trigger::variation(triggers, pattern, &mut generate::trigger_rng(pattern, pass)));
+        controller.set_variation(pass, variation);
+    }
+
+    /// The pass playing and its pattern (`None` in song mode, or stopped).
+    fn playing_pass(&self) -> Option<(u64, usize)> {
+        let controller = self.controller.as_ref()?;
+        Some((controller.position()?.pass, controller.playing_pattern()?))
     }
 
     /// `trigger` armed for the next loop, or disarmed; whether it is armed now.
@@ -283,6 +310,7 @@ impl Playback {
             controller.stop();
         }
         self.upcoming_loop = None;
+        self.varied = None;
         self.perform.clear();
     }
 
@@ -312,8 +340,16 @@ impl Playback {
         if editor.revision() != self.played_revision {
             // The loop ahead was generated before the edit: it is generated again.
             self.upcoming_loop = None;
-            controller.refresh(editor.library());
+            // The moves of the pass playing name tracks by their place: drawn
+            // again from the pattern as edited, before the pass is rebuilt.
+            if let Some((pass, p)) = self.playing_pass() {
+                self.vary(editor, p, pass);
+            }
+            if let Some(controller) = &mut self.controller {
+                controller.refresh(editor.library());
+            }
         }
+        let Some(controller) = &mut self.controller else { return };
         if !matches!(controller.mode(), Mode::Pattern(_)) {
             self.upcoming_loop = None;
         }
@@ -331,9 +367,17 @@ impl Playback {
         {
             upcoming = Some(UpcomingLoop { pattern_index: p, pass, tracks: playing });
         }
-        // A trigger armed once the next loop is posted: that loop is built
-        // again, with the lines in auto mode it was built with.
-        let next = position.map(|at| at.pass + 1).filter(|_| pending.is_none() && self.perform.is_waiting());
+        // A next loop already posted is built again for a trigger armed
+        // since (with the lines in auto mode it was built with), or for
+        // another pattern chosen since.
+        let sample_rate = controller.sample_rate();
+        let next = position.filter(|_| pending.is_none()).and_then(|at| {
+            let pass = at.pass + 1;
+            let is_late = (at.frames.saturating_sub(at.frame) as f64) < LATE_SECONDS * sample_rate;
+            let is_of_another = matches!(controller.mode(), Mode::Pattern(p)
+                if self.varied.is_some_and(|(n, q)| n == pass && q != p));
+            (is_of_another || (self.perform.is_waiting() && !is_late)).then_some(pass)
+        });
         let mut posted = upcoming.as_ref().map(|u| u.pass).or(pending);
         if let (Some(pass), None) = (next, posted) {
             if let Some(ahead) = self.upcoming_loop.take_if(|u| u.pass == pass) {
@@ -344,16 +388,13 @@ impl Playback {
             }
             posted = Some(pass);
         }
-        if let (Some(pass), Mode::Pattern(p)) = (posted, controller.mode())
-            && let Some(pattern) = editor.library().patterns.get(p)
-        {
-            let triggers = self.perform.post(pass, position.map(|at| at.pass));
-            let element = self.structure.element(pass);
-            self.perform.plan(pass, generate::plan_triggers(pattern, pass, &element));
-            let mut variation = generate::plan_loop(pattern, pass, &element);
-            variation.append(Trigger::variation(&triggers, pattern, &mut generate::trigger_rng(pattern, pass)));
-            controller.set_variation(pass, variation);
+        if let (Some(pass), Mode::Pattern(p)) = (posted, controller.mode()) {
+            // The triggers armed join it; only the list of what it plays is kept.
+            self.perform.post(pass, position.map(|at| at.pass));
+            self.varied = Some((pass, p));
+            self.vary(editor, p, pass);
         }
+        let Some(controller) = &mut self.controller else { return };
         controller.update(editor.library());
         if let Some(mut next) = upcoming {
             editor.swap_tracks(next.pattern_index, &mut next.tracks);

@@ -10,7 +10,6 @@ mod notes;
 use ordrumbox_core::steps::TICK;
 use ordrumbox_core::{AutomationTarget, LoopVariation, Move, MoveKind, Pattern};
 
-use self::notes::softer;
 use super::strip_levels::{set_levels, set_per_tick};
 use super::{Event, Pass, Sound, is_silent};
 use crate::strip_settings::StripLfo;
@@ -64,7 +63,7 @@ impl Pass {
     /// The events of roll `roll` (none for another move), each a copy of the
     /// last note of its track before the roll ends in `events` (else its
     /// first), at the velocity of its hit; a hit `variation` mutes is left out.
-    fn roll_events(&self, events: &[Event], roll: &Move, variation: &LoopVariation) -> Vec<Event> {
+    fn roll_events(&mut self, events: &[Event], roll: &Move, variation: &LoopVariation) -> Vec<Event> {
         let t = roll.track_index();
         let own: Vec<&Event> = events.iter().filter(|e| e.sound.track() == t).collect();
         let before_end = own.iter().rev().find(|e| self.pattern_tick_at(e.frame) < roll.ticks().end);
@@ -72,10 +71,11 @@ impl Pass {
         let hits = roll.hits();
         let count = u32::try_from(hits.len()).unwrap_or(u32::MAX).max(1);
         let hit_frames = self.frame_of_tick(roll.ticks().end.saturating_sub(roll.ticks().start) / count);
+        let ticks = self.ticks;
         hits.into_iter()
-            .filter(|&(tick, _)| tick < self.ticks && !variation.is_muted_at(t, tick))
+            .filter(|&(tick, _)| tick < ticks && !variation.is_muted_at(t, tick))
             .map(|(tick, share)| {
-                let hit = softer(played, share);
+                let hit = self.softened(played, share);
                 Event { frame: self.frame_of_tick(tick), note_frames: hit.note_frames.min(hit_frames), ..hit }
             })
             .collect()
@@ -141,7 +141,7 @@ mod tests {
     use super::*;
     use crate::assign::TrackSound;
     use crate::kit::{BankSample, KitSample, SampleBank};
-    use crate::pass::{PassContext, build_pass};
+    use crate::pass::{PassContext, SynthStart, build_pass};
     use crate::synth_preset::SynthPresets;
     use ordrumbox_core::steps::TICK;
     use ordrumbox_core::{Library, Move, Rng, Scales};
@@ -251,6 +251,30 @@ mod tests {
         assert_eq!(hats[2].frame, half);
         assert!(pass.events.windows(2).all(|pair| pair[0].frame <= pair[1].frame), "sorted");
         assert!(pass.lfos.is_empty(), "the strip as it is");
+    }
+
+    #[test]
+    fn a_roll_of_a_synth_track_rises_too() {
+        let (library, _) = Library::parse(PATTERN).unwrap();
+        let mut pass = pass_with(&LoopVariation::new());
+        pass.patches.push(ordrumbox_dsp::SynthPatch::default());
+        let patch = pass.patches.len() - 1;
+        for event in pass.events.iter_mut().filter(|e| e.sound.track() == 1) {
+            event.sound = Sound::Synth(SynthStart { track: 1, patch, length: 0.1, sample: None });
+        }
+        let mut variation = LoopVariation::new();
+        variation.push(Move::roll(1, 2 * TICK..4 * TICK, 8, 0.5, 1.0));
+        pass.apply_variation(&library.patterns[0], &variation);
+        let peaks: Vec<f64> = pass
+            .events
+            .iter()
+            .filter_map(|e| match e.sound {
+                Sound::Synth(start) if start.track == 1 => Some(pass.patches[start.patch].peak),
+                _ => None,
+            })
+            .collect();
+        let roll = &peaks[peaks.len() - 8..];
+        assert!(roll.windows(2).all(|pair| pair[0] < pair[1]), "{roll:?}");
     }
 
     #[test]

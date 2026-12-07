@@ -70,6 +70,11 @@ impl PerformQueue {
         triggers
     }
 
+    /// The triggers posted with pass `pass`.
+    pub(super) fn posted_with(&self, pass: u64) -> &[Trigger] {
+        self.posted.iter().find(|(n, _)| *n == pass).map_or(&[], |(_, triggers)| triggers)
+    }
+
     /// Perform mode plays `triggers` by itself in pass `pass`, in place of
     /// those drawn before for it or a later one (a pass played again).
     pub(super) fn plan(&mut self, pass: u64, triggers: Vec<Trigger>) {

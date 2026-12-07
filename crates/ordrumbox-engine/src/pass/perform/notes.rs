@@ -128,7 +128,7 @@ impl Pass {
     }
 
     /// `hit` played at `share` of its velocity, a synth's on a patch of its own.
-    fn softened(&mut self, hit: Event, share: f64) -> Event {
+    pub(super) fn softened(&mut self, hit: Event, share: f64) -> Event {
         let mut hit = softer(hit, share);
         if let Sound::Synth(start) = &mut hit.sound
             && let Some(&patch) = self.patches.get(start.patch)
@@ -150,7 +150,7 @@ fn is_note_move(m: &Move) -> bool {
 
 /// `hit` played at `share` of its velocity: its MIDI velocity, a sample's
 /// peak (a synth's is in its patch, [`Pass::softened`]).
-pub(super) fn softer(mut hit: Event, share: f64) -> Event {
+fn softer(mut hit: Event, share: f64) -> Event {
     hit.velocity *= share as f32;
     if let Sound::Sample(voice) = &mut hit.sound {
         voice.peak *= share as f32;

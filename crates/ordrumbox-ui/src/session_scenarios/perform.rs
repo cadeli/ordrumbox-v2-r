@@ -158,3 +158,75 @@ fn perform_by_itself_fills_the_last_loop_of_the_intro() {
     s.run(Command::Undo);
     assert!(!s.perform_auto(), "one undo step");
 }
+
+/// A pattern Perform fills and sweeps by itself in its 4th loop, and one without.
+const TWO_PATTERNS: &str = r#"{"patterns":[
+    {"name":"a","bpm":120,"autoPerform":true,"composeVariation":100,"tracks":[
+        {"name":"KICK","notes":[{"beat":0},{"beat":1},{"beat":2},{"beat":3}]}]},
+    {"name":"b","bpm":120,"tracks":[
+        {"name":"KICK","notes":[{"beat":0},{"beat":1},{"beat":2},{"beat":3}]}]}]}"#;
+
+#[test]
+fn a_pattern_chosen_after_the_next_loop_is_posted_plays_without_the_other_s_moves() {
+    let (mut s, mut audio) = session(TWO_PATTERNS);
+    s.toggle_play();
+    let (mut left, mut right) = (vec![0.0; CALLBACK], vec![0.0; CALLBACK]);
+    let mut heard = Vec::new();
+    while heard.len() < 5 * LOOP {
+        if heard.len() == (2 * LOOP + 3 * BEAT).next_multiple_of(CALLBACK) {
+            s.show_pattern(1);
+        }
+        s.update();
+        audio.render(&mut left, &mut right);
+        heard.extend_from_slice(&left);
+    }
+    assert!(changed(&heard, 4, 3..4, BEAT, LOOP).is_empty(), "b's first loop as written");
+}
+
+#[test]
+fn a_pattern_launched_at_once_plays_without_the_other_s_moves() {
+    let (mut s, mut audio) = session(TWO_PATTERNS);
+    s.toggle_play();
+    let (mut left, mut right) = (vec![0.0; CALLBACK], vec![0.0; CALLBACK]);
+    let mut heard = Vec::new();
+    // In the loop of `a` that fills.
+    let launched = (3 * LOOP + BEAT / 2).next_multiple_of(CALLBACK);
+    while heard.len() < launched + 2 * LOOP {
+        if heard.len() == launched {
+            s.select_pattern_now(1);
+        }
+        s.update();
+        audio.render(&mut left, &mut right);
+        heard.extend_from_slice(&left);
+    }
+    let part = |from: usize| &heard[from + BEAT..from + LOOP];
+    let differs = part(launched).iter().zip(part(launched + LOOP)).any(|(a, b)| (a - b).abs() > 1e-4);
+    assert!(!differs, "b as written from the launch");
+}
+
+#[test]
+fn a_track_removed_while_a_drop_plays_leaves_the_drop_on_its_own_tracks() {
+    let (mut s, mut audio) = session(
+        r#"{"patterns":[{"name":"p","bpm":120,"tracks":[
+            {"name":"KICK","notes":[{"beat":0},{"beat":2}]},
+            {"name":"SNARE","samplePath":"k","autoAssign":false,"notes":[{"beat":1},{"beat":3}]}]}]}"#,
+    );
+    s.toggle_play();
+    super::run(&mut s, &mut audio, CALLBACK);
+    s.run(Command::Perform(Trigger::Drop));
+    super::run(&mut s, &mut audio, LOOP);
+    assert!(s.editor.remove_track(0, 0));
+    s.edited();
+    // The rest of the drop's loop: the snare of beats 1 and 3.
+    assert!(super::run(&mut s, &mut audio, 3 * BEAT) > 1.0, "the snare plays on");
+}
+
+#[test]
+fn a_trigger_pressed_too_close_to_the_loop_s_end_waits_for_the_loop_after() {
+    let (mut s, mut audio) = session(KICKS);
+    // 64 ms before the second loop ends: the engine may be past it already.
+    let drop = Command::Perform(Trigger::Drop);
+    let heard = play_pressing(&mut s, &mut audio, 4, &[(2 * LOOP - 2 * CALLBACK, drop)]);
+    let dropped: Vec<usize> = (0..4).filter(|&k| !sounds(&heard, k * LOOP, (k + 1) * LOOP)).collect();
+    assert_eq!(dropped, [3]);
+}

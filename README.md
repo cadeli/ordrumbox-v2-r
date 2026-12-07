@@ -157,7 +157,8 @@ that play: 1–9 (mute, Shift: solo) and Q–P (hear a track) are read by their 
   (Evolve)** / **Lock the track** set it.
 - **Perform**: twelve triggers to play the pattern live, without touching its notes. One
   pressed while a pattern plays is armed for the next loop and plays on that loop only;
-  pressed again before, it is called off. **FILL** (**Shift F5**): a roll on the loop's last
+  pressed again before, it is called off (pressed in the last tenth of a second of a loop,
+  it waits for the loop after). **FILL** (**Shift F5**): a roll on the loop's last
   beat, louder and louder, the other drums out: the snare's, else a clap's, a percussion's,
   a cowbell's, a hat's or the kick's. **DROP** (**Shift F6**): the kick and the bass out for the loop. **SWEEP**
   (**Shift F7**): a low-pass filter opening over the loop, on the tracks without a filter of

@@ -20,7 +20,8 @@
   their beats). In the header's LIVE card, after GENERATE, the **Live** menu, keys **Shift F5–F9**;
   seven more with a button but no key: **Octave**, **Double**, **Shuffle**, **Percs** (ghost notes), **Repeat**
   (the first beat on the last), **Half** (half time) and **Reverse**;
-  a button lights yellow while armed, green while its move is heard.
+  a button lights yellow while armed, green while its move is heard. One pressed in the last tenth of a
+  second of a loop waits for the loop after.
   The Perform LED, left of the LIVE card's title (or **Live > Perform auto**) draws them, and mutes and effects, loop after loop through the song form (the
   **VAR** macro sets how often), lighting the buttons of the triggers it plays; the WAV export plays it too. MCP tool **togglePatternPerform**.
 - **Synth**: the filter envelope can move the cutoff in octaves (Filter Env, **curve**), for plucks and basses
