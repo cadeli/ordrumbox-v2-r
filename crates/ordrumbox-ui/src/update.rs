@@ -8,7 +8,6 @@
 //! when `updates.check` is false, and on demand from Help.
 
 use std::io;
-use std::process::Command;
 use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::thread;
@@ -162,20 +161,6 @@ fn outcome(answer: Result<Answer, String>) -> Outcome {
     checked.unwrap_or_else(Outcome::Failed)
 }
 
-/// `program` with `args`, without a console window flashing up on Windows
-/// (the release build has none of its own).
-pub(crate) fn command(program: &str, args: &[&str]) -> Command {
-    let mut command = Command::new(program);
-    command.args(args);
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        command.creation_flags(CREATE_NO_WINDOW);
-    }
-    command
-}
-
 /// The HTTP status `curl` writes after the body.
 const STATUS_MARK: &str = "\nHTTP status ";
 
@@ -197,7 +182,7 @@ fn fetch() -> Result<Answer, String> {
         &user_agent,
         API_URL,
     ];
-    let output = command("curl", &args).output().map_err(|e| match e.kind() {
+    let output = crate::process::command("curl", &args).output().map_err(|e| match e.kind() {
         io::ErrorKind::NotFound => "curl not found".to_owned(),
         _ => format!("curl: {e}"),
     })?;
@@ -271,11 +256,11 @@ impl Check {
 /// in the Finder or the Explorer.
 pub fn open_with_system(url: &str) -> Result<(), String> {
     let mut command = if cfg!(windows) {
-        command("rundll32", &["url.dll,FileProtocolHandler", url])
+        crate::process::command("rundll32", &["url.dll,FileProtocolHandler", url])
     } else if cfg!(target_os = "macos") {
-        command("open", &[url])
+        crate::process::command("open", &[url])
     } else {
-        command("xdg-open", &[url])
+        crate::process::command("xdg-open", &[url])
     };
     let status = command.status().map_err(|e| format!("cannot open {url}: {e}"))?;
     if status.success() { Ok(()) } else { Err(format!("cannot open {url}: {status}")) }

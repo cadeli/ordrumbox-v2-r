@@ -41,7 +41,7 @@ fn show(message: &str) -> Result<(), String> {
         "Add-Type -AssemblyName PresentationFramework; \
          [System.Windows.MessageBox]::Show($env:{VARIABLE}, 'orDrumbox', 'OK', 'Error') | Out-Null"
     );
-    let status = crate::update::command("powershell", &["-NoProfile", "-NonInteractive", "-Command", &script])
+    let status = crate::process::command("powershell", &["-NoProfile", "-NonInteractive", "-Command", &script])
         .env(VARIABLE, message)
         .status()
         .map_err(|e| format!("powershell: {e}"))?;

@@ -157,7 +157,21 @@ fn attributes(code: &str, place: &str, findings: &mut Vec<Finding>) {
     }
     if code.contains("static mut ") || code.contains("thread_local!") {
         push("globals", "no `static mut` or `thread_local`: pass the parameter");
+    } else if is_mutable_static(code) {
+        push("globals", "no `static` that changes (lock, atomic, cell): pass the parameter");
     }
+}
+
+/// Types that let a `static` change after it is made.
+const INTERIOR_MUTABILITY: [&str; 8] =
+    ["Mutex", "RwLock", "OnceLock", "OnceCell", "LazyLock", "LazyCell", "Cell", "RefCell"];
+
+/// A `static` item whose type can change: a lock, a cell or an atomic.
+fn is_mutable_static(code: &str) -> bool {
+    let text = code.trim_start();
+    let text = text.strip_prefix("pub").map_or(text, |rest| rest.trim_start_matches(|c| c != ' ').trim_start());
+    let Some((_, kind)) = text.strip_prefix("static ").and_then(|rest| rest.split_once(':')) else { return false };
+    identifiers(kind).any(|word| INTERIOR_MUTABILITY.contains(&word) || word.starts_with("Atomic"))
 }
 
 /// Lines that open an `if`, a `match` or a loop deeper than [`MAX_NESTING`]

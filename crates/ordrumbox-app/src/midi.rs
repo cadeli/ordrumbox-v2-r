@@ -5,12 +5,16 @@
 //! control change goes to the UI thread (the knobs, `Session::midi_control`);
 //! the clock goes to `midi_sync` when it is followed.
 
-use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::Sender;
 
 use midir::{MidiIO, MidiInput, MidiInputConnection};
 use ordrumbox_engine::ClockMessage;
 use ordrumbox_ui::{MidiPort, Waker};
+
+use crate::midi_sync::Clock;
+use crate::ring::Ring;
 
 /// A note on: its channel, key and velocity (0–1).
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -38,64 +42,32 @@ pub enum Event {
 
 /// Notes the ring holds; past them the oldest wait and the newest are lost.
 const RING: usize = 256;
-/// Marks a slot as holding a note (a note on key 0, channel 0, velocity 0 is not one).
-const FULL: u32 = 1 << 31;
 
-/// A single-producer, single-consumer queue of notes on: the MIDI thread
-/// writes, the audio callback reads. No lock, no allocation. Without a
-/// sound output to read it, it takes no note: nothing would play it, and the
-/// notes kept would all play at once when one starts.
-#[derive(Debug)]
-pub struct Ring {
-    slots: [AtomicU32; RING],
+/// The notes on the MIDI thread writes and the audio callback reads, through
+/// a [`Ring`]. Without a sound output to read them, it takes no note: nothing
+/// would play it, and the notes kept would all play at once when one starts.
+#[derive(Debug, Default)]
+pub struct Notes {
+    ring: Ring<RING>,
     /// The sound outputs running (more than one while one replaces another).
     reader_count: AtomicUsize,
-    /// Next slot to read (the consumer's).
-    head: AtomicUsize,
-    /// Next slot to write (the producer's).
-    tail: AtomicUsize,
-    /// Notes lost to a full ring since [`Self::take_lost`].
-    lost: AtomicUsize,
 }
 
-impl Ring {
-    const fn new() -> Self {
-        Self {
-            slots: [const { AtomicU32::new(0) }; RING],
-            reader_count: AtomicUsize::new(0),
-            head: AtomicUsize::new(0),
-            tail: AtomicUsize::new(0),
-            lost: AtomicUsize::new(0),
-        }
-    }
-
+impl Notes {
     /// Queue `note`; false when no sound output reads the ring, or when it
     /// is full and the note is lost (counted).
     pub fn push(&self, note: NoteOn) -> bool {
         if self.reader_count.load(Ordering::Acquire) == 0 {
             return false;
         }
-        let tail = self.tail.load(Ordering::Relaxed);
-        if tail.wrapping_sub(self.head.load(Ordering::Acquire)) >= RING {
-            self.lost.fetch_add(1, Ordering::Relaxed);
-            return false;
-        }
         // 0–127 and 0–15 fit their fields; the velocity is rounded to 7 bits.
-        let velocity = (note.velocity.clamp(0.0, 1.0) * 127.0).round() as u32;
-        let word = FULL | u32::from(note.channel & 15) << 16 | u32::from(note.key & 127) << 8 | velocity;
-        self.slots[tail % RING].store(word, Ordering::Relaxed);
-        self.tail.store(tail.wrapping_add(1), Ordering::Release);
-        true
+        let velocity = (note.velocity.clamp(0.0, 1.0) * 127.0).round() as u64;
+        self.ring.push(u64::from(note.channel & 15) << 16 | u64::from(note.key & 127) << 8 | velocity)
     }
 
     /// The oldest note queued.
     pub fn pop(&self) -> Option<NoteOn> {
-        let head = self.head.load(Ordering::Relaxed);
-        if head == self.tail.load(Ordering::Acquire) {
-            return None;
-        }
-        let word = self.slots[head % RING].load(Ordering::Relaxed);
-        self.head.store(head.wrapping_add(1), Ordering::Release);
+        let word = self.ring.pop()?;
         Some(NoteOn {
             channel: ((word >> 16) & 15) as u8,
             key: ((word >> 8) & 127) as u8,
@@ -103,12 +75,12 @@ impl Ring {
         })
     }
 
-    /// A sound output starts reading the ring (UI thread, as it is built).
+    /// A sound output starts reading the notes (UI thread, as it is built).
     pub fn add_reader(&self) {
         self.reader_count.fetch_add(1, Ordering::AcqRel);
     }
 
-    /// A sound output stops reading the ring (as it is dropped).
+    /// A sound output stops reading the notes (as it is dropped).
     pub fn remove_reader(&self) {
         // Err when already 0: a removal without its addition, which changes nothing.
         self.reader_count.try_update(Ordering::AcqRel, Ordering::Acquire, |count| count.checked_sub(1)).ok();
@@ -117,17 +89,15 @@ impl Ring {
     /// Forget the notes queued (audio callback, before its first block):
     /// they were played while no output read them, or for another one.
     pub fn clear(&self) {
-        while self.pop().is_some() {}
+        self.ring.clear();
     }
 
     /// The notes lost to a full ring since the last call.
     pub fn take_lost(&self) -> usize {
-        self.lost.swap(0, Ordering::Relaxed)
+        self.ring.take_lost()
     }
 }
 
-/// What the MIDI thread feeds and the audio callback reads.
-pub static NOTES: Ring = Ring::new();
 /// The note on a MIDI message is, if it is one (a note on at velocity 0 is a note off).
 pub fn note_on(message: &[u8]) -> Option<NoteOn> {
     let [status, key, velocity, ..] = *message else { return None };
@@ -164,13 +134,15 @@ pub(crate) fn port_names(midi: &impl MidiIO) -> Result<Vec<String>, midir::PortI
 /// An open MIDI input; dropping it closes the port.
 pub struct Input {
     _connection: MidiInputConnection<()>,
+    /// Where its notes go: told here when some are lost.
+    notes: Arc<Notes>,
     pub name: String,
 }
 
 impl Input {
     /// The notes lost to a full ring since the last call, if any.
     pub fn take_error(&self) -> Option<String> {
-        let lost = NOTES.take_lost();
+        let lost = self.notes.take_lost();
         (lost > 0).then(|| format!("MIDI in: {lost} notes lost, too many at once"))
     }
 }
@@ -181,11 +153,21 @@ impl std::fmt::Debug for Input {
     }
 }
 
-/// Open the port `choice` names, its notes going to [`NOTES`] and to `ui`,
-/// which `waker` then wakes, with its control changes and the starts and
-/// stops of the clock followed. `Ok(None)`: no port to open (none chosen,
-/// or none connected); the port chosen by its name and not connected is an error.
-pub fn open(choice: &MidiPort, ui: Sender<Event>, waker: Waker) -> Result<Option<Input>, String> {
+/// Where an open input sends what it reads: its notes to the sound output
+/// and to `ui` (then woken by `waker`), its timing messages to the clock.
+#[derive(Debug, Clone)]
+pub struct Routes {
+    pub notes: Arc<Notes>,
+    pub clock: Arc<Clock>,
+    pub ui: Sender<Event>,
+    pub waker: Waker,
+}
+
+/// Open the port `choice` names, its notes going to `routes.notes` and to
+/// the UI, with its control changes and the starts and stops of the clock
+/// followed. `Ok(None)`: no port to open (none chosen, or none connected);
+/// the port chosen by its name and not connected is an error.
+pub fn open(choice: &MidiPort, routes: Routes) -> Result<Option<Input>, String> {
     let input = MidiInput::new("orDrumbox").map_err(|e| format!("MIDI: {e}"))?;
     let ports = input.ports();
     let port = match choice {
@@ -200,19 +182,21 @@ pub fn open(choice: &MidiPort, ui: Sender<Event>, waker: Waker) -> Result<Option
         };
     };
     let name = input.port_name(port).map_err(|e| format!("MIDI: {e}"))?;
+    let notes = routes.notes.clone();
+    let Routes { notes: to_audio, clock, ui, waker } = routes;
     let connection = input
         .connect(
             port,
             "orDrumbox in",
             move |_, message, ()| {
                 let event = match ClockMessage::parse(message) {
-                    Some(clock) => crate::midi_sync::input(clock).map(Event::Clock),
+                    Some(message) => clock.input(message).map(Event::Clock),
                     None => note_on(message).map(|note| match ordrumbox_engine::pattern_key(note.channel, note.key) {
                         Some(pattern) => Event::Pattern(pattern),
                         None => {
                             // A note lost to a full ring is counted there, and told by
                             // `take_error`; without a sound output, it is only recorded.
-                            NOTES.push(note);
+                            to_audio.push(note);
                             Event::Note(note)
                         }
                     }),
@@ -228,7 +212,7 @@ pub fn open(choice: &MidiPort, ui: Sender<Event>, waker: Waker) -> Result<Option
             (),
         )
         .map_err(|e| format!("MIDI {name}: {e}"))?;
-    Ok(Some(Input { _connection: connection, name }))
+    Ok(Some(Input { _connection: connection, notes, name }))
 }
 
 #[cfg(test)]
@@ -254,7 +238,7 @@ mod tests {
 
     #[test]
     fn without_a_sound_output_the_ring_takes_no_note() {
-        let ring = Ring::new();
+        let ring = Notes::default();
         let note = NoteOn { channel: 9, key: 36, velocity: 1.0 };
         assert!(!ring.push(note), "no output reads it");
         assert_eq!((ring.pop(), ring.take_lost()), (None, 0), "neither kept nor counted as lost");
@@ -270,8 +254,8 @@ mod tests {
     }
 
     #[test]
-    fn the_ring_gives_notes_back_in_order_and_refuses_past_its_size() {
-        let ring = Ring::new();
+    fn the_notes_come_back_in_order_and_are_refused_past_the_ring() {
+        let ring = Notes::default();
         ring.add_reader();
         assert_eq!(ring.pop(), None);
         for n in 0..RING {

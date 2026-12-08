@@ -91,6 +91,8 @@ pub fn fm_frequencies(amount: f64, algorithm: f64, (f1, f2): (f64, f64), [o1, o2
     (f1 + (to_1[0] * o1 + to_1[1] * o2 + to_1[2] * o3) * d1, f2 + (to_2[0] * o1 + to_2[1] * o2 + to_2[2] * o3) * d2)
 }
 
+// audit: allow(globals): the sine table is a constant, computed once and only read
+// after (by every voice, on the audio thread); `const` cannot compute `sin`.
 /// The sine table, built on first use: [`super::SynthVoice::default`] asks
 /// for it, so the audio thread only reads it.
 pub(super) fn sine_table() -> &'static SineTable {

@@ -73,7 +73,7 @@ pub(super) struct Saving {
     /// The library file exists: read at start, or written since.
     pub(super) on_disk: bool,
     /// The last library save failed.
-    pub(super) failed: bool,
+    failed: bool,
     /// Library edits (synth presets included) since the last save.
     pub(super) library: Settle,
     /// Kit knob edits not yet applied to the bank and saved.
@@ -143,6 +143,11 @@ impl Saving {
         self.on_disk = true;
         self.failed = false;
         self.library.clear();
+    }
+
+    /// The last write of the library failed.
+    pub(super) fn library_failed(&mut self) {
+        self.failed = true;
     }
 
     /// Where the library's edits stand at editor revision `revision`.

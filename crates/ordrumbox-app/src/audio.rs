@@ -11,12 +11,28 @@ use ordrumbox_core::song::DEFAULT_BPM;
 use ordrumbox_engine::{AudioSide, Controller, HostTransport, SampleBank, SynthPresets};
 use ordrumbox_ui::{AudioOutput, StartedOutput};
 
+use crate::midi::Notes;
+use crate::midi_out::Queue;
+use crate::midi_sync::Clock;
+
 /// Frames rendered per engine call inside a callback (scratch size).
 const SCRATCH_FRAMES: usize = 4096;
+
+/// What the sound output shares with the MIDI threads and the UI thread:
+/// the notes played on the input, the messages for the output, the clock
+/// followed. Each output stream holds a clone.
+#[derive(Debug, Clone, Default)]
+pub struct MidiLinks {
+    pub notes: Arc<Notes>,
+    pub out: Arc<Queue>,
+    pub clock: Arc<Clock>,
+}
 
 /// A running output stream; dropping it stops the sound.
 struct Output {
     _stream: cpal::Stream,
+    /// The notes its stream reads.
+    notes: Arc<Notes>,
     device: String,
     sample_rate: u32,
     /// The last stream error (a device unplugged…), until the UI takes it.
@@ -26,7 +42,7 @@ struct Output {
 impl Drop for Output {
     /// Its stream reads the MIDI notes no more.
     fn drop(&mut self) {
-        crate::midi::NOTES.remove_reader();
+        self.notes.remove_reader();
     }
 }
 
@@ -64,8 +80,9 @@ pub fn devices() -> Result<Vec<String>, String> {
 
 /// Open the output device chosen in File > Audio output, else the default
 /// one, and start rendering. A device chosen that is gone (unplugged) gives
-/// way to the default one, and the name shown says so.
-pub fn start(bank: Arc<SampleBank>, scales: Scales, synths: SynthPresets) -> StartedOutput {
+/// way to the default one, and the name shown says so. Its callback plays
+/// the notes of `midi`, follows its clock and sends to its output.
+pub fn start(midi: &MidiLinks, bank: Arc<SampleBank>, scales: Scales, synths: SynthPresets) -> StartedOutput {
     let host = cpal::default_host();
     let wanted = ordrumbox_ui::chosen_device()?;
     let chosen = match wanted.as_deref() {
@@ -88,17 +105,18 @@ pub fn start(bank: Arc<SampleBank>, scales: Scales, synths: SynthPresets) -> Sta
 
     let error = Arc::new(Mutex::new(None));
     let stream = match supported.sample_format() {
-        SampleFormat::F32 => build::<f32>(&device, &config, audio, error.clone()),
-        SampleFormat::I16 => build::<i16>(&device, &config, audio, error.clone()),
-        SampleFormat::I32 => build::<i32>(&device, &config, audio, error.clone()),
-        SampleFormat::U16 => build::<u16>(&device, &config, audio, error.clone()),
+        SampleFormat::F32 => build::<f32>(&device, &config, audio, midi.clone(), error.clone()),
+        SampleFormat::I16 => build::<i16>(&device, &config, audio, midi.clone(), error.clone()),
+        SampleFormat::I32 => build::<i32>(&device, &config, audio, midi.clone(), error.clone()),
+        SampleFormat::U16 => build::<u16>(&device, &config, audio, midi.clone(), error.clone()),
         other => return Err(format!("{name}: unsupported sample format {other}")),
     }
     .map_err(|e| format!("{name}: {e}"))?;
     stream.play().map_err(|e| format!("{name}: {e}"))?;
     // Removed when the output is dropped: the stream reads the MIDI notes from now on.
-    crate::midi::NOTES.add_reader();
-    Ok((Box::new(Output { _stream: stream, device: name, sample_rate: config.sample_rate, error }), controller))
+    midi.notes.add_reader();
+    let notes = midi.notes.clone();
+    Ok((Box::new(Output { _stream: stream, notes, device: name, sample_rate: config.sample_rate, error }), controller))
 }
 
 /// `left` and `right` written into `out`, interleaved on `channels`
@@ -128,6 +146,7 @@ fn build<T>(
     device: &cpal::Device,
     config: &StreamConfig,
     mut audio: AudioSide,
+    midi: MidiLinks,
     error: Arc<Mutex<Option<String>>>,
 ) -> Result<cpal::Stream, cpal::Error>
 where
@@ -146,25 +165,25 @@ where
         move |data: &mut [T], _| {
             if is_first_block {
                 // Notes played before this stream started are not for it.
-                crate::midi::NOTES.clear();
+                midi.notes.clear();
                 is_first_block = false;
             }
             // The notes played on the MIDI keyboard since the last callback.
-            while let Some(note) = crate::midi::NOTES.pop() {
+            while let Some(note) = midi.notes.pop() {
                 audio.trigger(note.channel, note.key, note.velocity, 0);
             }
             let mut done = 0;
             for chunk in data.chunks_mut(SCRATCH_FRAMES * channels) {
                 let frames = chunk.len() / channels;
-                if crate::midi_sync::following() {
+                if midi.clock.is_following() {
                     // The MIDI clock's transport, where it is when this chunk plays.
                     let ahead = done as f64 / f64::from(rate);
-                    followed = crate::midi_sync::transport(ahead).unwrap_or(followed);
+                    followed = midi.clock.transport(ahead).unwrap_or(followed);
                     audio.render_synced(&mut left[..frames], &mut right[..frames], followed);
                 } else {
                     audio.render(&mut left[..frames], &mut right[..frames]);
                 }
-                crate::midi_out::send_block(&mut audio, done, rate);
+                crate::midi_out::send_block(&mut audio, &midi.out, done, rate);
                 done += frames;
                 interleave(chunk, channels, &left[..frames], &right[..frames]);
             }

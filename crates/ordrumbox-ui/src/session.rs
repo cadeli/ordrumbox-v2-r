@@ -221,6 +221,8 @@ mod session_song_mouse;
 mod session_song_value;
 #[path = "session_song_zoom.rs"]
 mod session_song_zoom;
+#[path = "session_start_view.rs"]
+mod session_start_view;
 #[path = "session_synth.rs"]
 mod session_synth;
 #[path = "session_synth_matrix.rs"]
@@ -329,6 +331,13 @@ impl std::fmt::Debug for Session {
 }
 
 impl Session {
+    /// Show an audio output error reported since the last call; whether there was one.
+    pub fn check_audio(&mut self) -> bool {
+        let Some(error) = self.playback.take_output_error() else { return false };
+        self.message = format!("audio output: {error}");
+        true
+    }
+
     /// The program lists the sound devices with `devices`, for File > Audio output.
     pub fn offer_devices(&mut self, devices: crate::audio_output::OutputDevices) {
         self.playback.offers_mut().devices = Some(devices);

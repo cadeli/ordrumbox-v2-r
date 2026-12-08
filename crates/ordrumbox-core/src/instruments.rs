@@ -105,6 +105,8 @@ pub struct Catalog {
     pub drum_names: Vec<(u8, String)>,
 }
 
+// audit: allow(globals): the catalog is a constant, parsed once from a file built into
+// the program and only read after; `const` cannot parse it.
 /// The catalog of the app (parsed once).
 #[expect(clippy::expect_used, reason = "a file built in, read by the tests")]
 pub fn catalog() -> &'static Catalog {

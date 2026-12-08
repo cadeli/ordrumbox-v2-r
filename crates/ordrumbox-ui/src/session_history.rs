@@ -75,7 +75,7 @@ impl Session {
                 true
             }
             Err(e) => {
-                self.saving.failed = true;
+                self.saving.library_failed();
                 self.save_failed(format!("library not saved: {}: {e}", path.display()));
                 false
             }
@@ -106,13 +106,6 @@ impl Session {
         self.write_pending();
         let failures = std::mem::take(&mut self.saving.failures);
         if failures.is_empty() { Ok(()) } else { Err(failures.join("\n")) }
-    }
-
-    /// Show an audio output error reported since the last call; whether there was one.
-    pub fn check_audio(&mut self) -> bool {
-        let Some(error) = self.playback.take_output_error() else { return false };
-        self.message = format!("audio output: {error}");
-        true
     }
 
     /// Save what is due (the library, kit knob edits); when the next save is.

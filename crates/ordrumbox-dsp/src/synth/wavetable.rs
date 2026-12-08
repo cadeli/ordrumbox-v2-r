@@ -40,6 +40,9 @@ impl std::fmt::Debug for Wavetables {
     }
 }
 
+// audit: allow(globals): the factory wavetables are constants, computed once
+// and only read after, by every voice on the audio thread; `const` cannot compute them,
+// and one bank handed to each voice would be the same bank by a longer way.
 /// The factory wavetables, built on first use: [`super::SynthVoice::default`]
 /// asks for them, so the audio thread only reads them.
 pub(super) fn wavetables() -> &'static Wavetables {

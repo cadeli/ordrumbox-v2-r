@@ -15,6 +15,7 @@ mod input;
 mod midi;
 mod midi_out;
 mod midi_sync;
+mod ring;
 mod window_icon;
 
 use std::num::NonZeroU32;
@@ -22,7 +23,7 @@ use std::rc::Rc;
 use std::sync::mpsc::{Receiver, Sender};
 
 use ordrumbox_ui::ui_input::{Button, KeyEvent, PointerShape, ScrollDelta, single_char};
-use ordrumbox_ui::{Command, Scale, Session, Ui};
+use ordrumbox_ui::{Scale, Session, Ui};
 use winit::application::ApplicationHandler;
 use winit::dpi::LogicalSize;
 use winit::event::{ElementState, MouseButton, MouseScrollDelta, WindowEvent};
@@ -48,6 +49,8 @@ struct App {
     events_sender: Sender<midi::Event>,
     /// The MIDI output open.
     midi_out: Option<midi_out::Output>,
+    /// What the MIDI ports share with the sound output.
+    midi_links: audio::MidiLinks,
     waker: ordrumbox_ui::Waker,
     /// The file dialog open, if any.
     dialog: Option<dialog::Open>,
@@ -72,7 +75,7 @@ impl App {
     /// wrong, or that none is there, is said in the status line.
     fn open_midi(&mut self) {
         // Following the clock needs the clock's input: not before the input is open.
-        midi_sync::set_following(false);
+        self.midi_links.clock.set_following(false);
         self.midi = None;
         if let Some(output) = self.midi_out.take()
             && let Err(e) = output.close()
@@ -89,7 +92,13 @@ impl App {
                 ordrumbox_ui::MidiSettings::OFF
             }
         };
-        match midi::open(&chosen.input, self.events_sender.clone(), self.waker.clone()) {
+        let routes = midi::Routes {
+            notes: self.midi_links.notes.clone(),
+            clock: self.midi_links.clock.clone(),
+            ui: self.events_sender.clone(),
+            waker: self.waker.clone(),
+        };
+        match midi::open(&chosen.input, routes) {
             Ok(Some(input)) => {
                 self.ui.session.say(&format!("MIDI input: {}", input.name));
                 self.midi = Some(input);
@@ -104,7 +113,7 @@ impl App {
 
     /// Open the MIDI output now chosen, and send the clock through it if asked.
     fn open_midi_out(&mut self, chosen: &ordrumbox_ui::MidiSettings) {
-        match midi_out::open(&chosen.output) {
+        match midi_out::open(&chosen.output, self.midi_links.out.clone()) {
             Ok(Some(output)) => {
                 self.ui.session.say(&format!("MIDI output: {}", output.name));
                 self.midi_out = Some(output);
@@ -112,13 +121,13 @@ impl App {
             Ok(None) => {}
             Err(e) => self.ui.session.say(&e),
         }
-        midi_out::set_clock(chosen.clock_out);
+        self.midi_links.out.set_clock(chosen.clock_out);
     }
 
     /// Follow the clock of the MIDI input, if `asked` and an input is open.
     fn follow_midi_clock(&mut self, asked: bool) {
         let follow = asked && self.midi.is_some();
-        midi_sync::set_following(follow);
+        self.midi_links.clock.set_following(follow);
         self.ui.session.set_clock_follow(follow);
         if follow {
             self.ui.session.say("MIDI clock: the transport follows it");
@@ -193,7 +202,7 @@ impl App {
         // quit — to check the layout without a screen capture.
         // A failed write exits with an error: whoever asked for the file reads it next.
         if let Ok(path) = std::env::var("ORDRUMBOX_SCREENSHOT") {
-            if let Err(e) = write_bmp(&path, &buffer, width.get() as usize, height.get() as usize) {
+            if let Err(e) = ordrumbox_ui::save_screenshot(&path, &buffer, width.get() as usize, height.get() as usize) {
                 eprintln!("{path}: {e}");
                 std::process::exit(1);
             }
@@ -368,36 +377,6 @@ impl App {
     }
 }
 
-/// `ORDRUMBOX_SCREENSHOT`: the first frame written as a 24-bit BMP (no image
-/// crate to depend on), from the `0x00RRGGBB` pixels of the frame buffer.
-fn write_bmp(path: &str, pixels: &[u32], width: usize, height: usize) -> std::io::Result<()> {
-    let pad = (4 - width * 3 % 4) % 4;
-    let data_size = (width * 3 + pad) * height;
-    let mut out = Vec::with_capacity(54 + data_size);
-    out.extend_from_slice(b"BM");
-    out.extend_from_slice(&(54 + data_size as u32).to_le_bytes());
-    out.extend_from_slice(&[0; 4]);
-    out.extend_from_slice(&54u32.to_le_bytes());
-    out.extend_from_slice(&40u32.to_le_bytes());
-    out.extend_from_slice(&(width as u32).to_le_bytes());
-    out.extend_from_slice(&(height as u32).to_le_bytes());
-    out.extend_from_slice(&1u16.to_le_bytes()); // one plane
-    out.extend_from_slice(&24u16.to_le_bytes()); // bits per pixel
-    out.extend_from_slice(&[0; 4]); // BI_RGB, no compression
-    out.extend_from_slice(&(data_size as u32).to_le_bytes());
-    out.extend_from_slice(&2835u32.to_le_bytes()); // 72 dpi
-    out.extend_from_slice(&2835u32.to_le_bytes());
-    out.extend_from_slice(&[0; 8]);
-    for y in (0..height).rev() {
-        for x in 0..width {
-            let c = pixels[y * width + x];
-            out.extend_from_slice(&[c as u8, (c >> 8) as u8, (c >> 16) as u8]);
-        }
-        out.extend(std::iter::repeat_n(0u8, pad));
-    }
-    std::fs::write(path, out)
-}
-
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     // `ordrumbox --mcp`, started by an MCP client: the bridge to the window.
     if std::env::args_os().nth(1).is_some_and(|arg| arg == "--mcp") {
@@ -420,23 +399,6 @@ fn open_arguments(session: &mut Session) {
     }
 }
 
-/// `ORDRUMBOX_VIEW=roll|song|synth|kit|gen`: which view the window starts on
-/// (with `ORDRUMBOX_SCREENSHOT`, to capture that layout); `reset` starts from
-/// the factory library.
-fn show_start_view(session: &mut Session) {
-    match std::env::var("ORDRUMBOX_VIEW").as_deref() {
-        Ok("roll") => session.toggle_piano_roll(),
-        Ok("song") => session.toggle_song_view(),
-        Ok("synth") => session.toggle_synth(),
-        Ok("kit") => session.toggle_kit_editor(),
-        Ok("gen") => session.show_generation_tab(),
-        Ok("reset") => session.run(Command::FactoryReset),
-        Ok(other) => session.say(&format!("ORDRUMBOX_VIEW={other}: not a view (roll, song, synth, kit, gen, reset)")),
-        Err(std::env::VarError::NotPresent) => {}
-        Err(e) => session.say(&format!("ORDRUMBOX_VIEW: {e}")),
-    }
-}
-
 /// The window, until the user quits it.
 fn open_window() -> Result<(), Box<dyn std::error::Error>> {
     // No text without it: stop with where it was looked for.
@@ -446,7 +408,11 @@ fn open_window() -> Result<(), Box<dyn std::error::Error>> {
         return Ok(());
     };
     let event_loop = EventLoop::new()?;
-    let mut session = Session::load(Box::new(audio::start));
+    let midi_links = audio::MidiLinks::default();
+    let mut session = Session::load(Box::new({
+        let midi_links = midi_links.clone();
+        move |bank, scales, synths| audio::start(&midi_links, bank, scales, synths)
+    }));
     let proxy = event_loop.create_proxy();
     let waker = ordrumbox_ui::Waker::new(move || match proxy.send_event(()) {
         // Closed: the app is quitting, there is nothing to wake.
@@ -464,7 +430,7 @@ fn open_window() -> Result<(), Box<dyn std::error::Error>> {
     session.start_updates(waker.clone());
     session.start_mcp(waker.clone());
     open_arguments(&mut session);
-    show_start_view(&mut session);
+    session.show_start_view();
     let (events_sender, events) = std::sync::mpsc::channel();
     let mut app = App {
         gfx: None,
@@ -474,6 +440,7 @@ fn open_window() -> Result<(), Box<dyn std::error::Error>> {
         events,
         events_sender,
         midi_out: None,
+        midi_links,
         waker,
         dialog: None,
         pointer_shape: PointerShape::Arrow,
@@ -485,22 +452,5 @@ fn open_window() -> Result<(), Box<dyn std::error::Error>> {
     match app.error {
         Some(error) => Err(error.into()),
         None => Ok(()),
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn write_bmp_writes_24_bit_bottom_up_rows() {
-        let path = std::env::temp_dir().join(format!("ordrumbox_{}.bmp", std::process::id()));
-        // One row, two pixels: red then green, the row padded to four bytes.
-        write_bmp(path.to_str().unwrap(), &[0xff0000, 0x00ff00], 2, 1).unwrap();
-        let bytes = std::fs::read(&path).unwrap();
-        std::fs::remove_file(&path).unwrap();
-        assert_eq!(&bytes[..2], b"BM");
-        assert_eq!(u32::from_le_bytes(bytes[2..6].try_into().unwrap()), 54 + 8);
-        assert_eq!(&bytes[54..], &[0, 0, 255, 0, 255, 0, 0, 0]); // BGR, BGR, pad
     }
 }

@@ -1,69 +1,85 @@
 //! The MIDI clock followed: the MIDI thread feeds a [`ClockFollower`] with the
 //! pulses, starts and stops of the input; the audio callback asks it where
-//! the transport is and renders to it ([`AudioSide::render_synced`]). Shared through statics like the notes ([`crate::midi::NOTES`]):
-//! the audio callback has no way to be handed them. The callback only
-//! `try_lock`s: a pulse being written is a block that keeps the last transport.
+//! the transport is and renders to it ([`AudioSide::render_synced`]). Both
+//! hold the same [`Clock`]. The callback only `try_lock`s: a pulse being
+//! written is a block that keeps the last transport.
+//!
+//! [`AudioSide::render_synced`]: ordrumbox_engine::AudioSide::render_synced
 
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Mutex, MutexGuard, OnceLock, TryLockError};
+use std::sync::{Mutex, MutexGuard, TryLockError};
 use std::time::Instant;
 
 use ordrumbox_core::song::DEFAULT_BPM;
 use ordrumbox_engine::{ClockFollower, ClockMessage, HostTransport};
 
-/// The transport follows the clock of the input.
-static FOLLOW: AtomicBool = AtomicBool::new(false);
-static FOLLOWER: Mutex<ClockFollower> = Mutex::new(ClockFollower::new());
-static EPOCH: OnceLock<Instant> = OnceLock::new();
-
-/// Seconds on the clock both threads time the pulses by (started on its first call).
-pub fn seconds() -> f64 {
-    EPOCH.get_or_init(Instant::now).elapsed().as_secs_f64()
+/// The clock of the MIDI input, as the MIDI thread, the audio callback and
+/// the UI thread share it.
+#[derive(Debug)]
+pub struct Clock {
+    /// The transport follows the clock of the input.
+    is_following: AtomicBool,
+    follower: Mutex<ClockFollower>,
+    /// The instant both threads time the pulses from.
+    epoch: Instant,
 }
 
-/// Follow the clock of the input, or do not any more; either way from a
-/// fresh follower. Changed under the follower's lock, so that no message
-/// checked before the change reaches the follower after it ([`input`]).
-pub fn set_following(on: bool) {
-    let mut follower = lock();
-    FOLLOW.store(on, Ordering::Relaxed);
-    *follower = ClockFollower::new();
-}
-
-pub fn following() -> bool {
-    FOLLOW.load(Ordering::Relaxed)
-}
-
-fn lock() -> MutexGuard<'static, ClockFollower> {
-    FOLLOWER.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
-}
-
-/// A timing message came from the input (MIDI thread). `Some(true)` for a
-/// start, `Some(false)` for a stop: the UI is told; none when the clock is not followed.
-pub fn input(message: ClockMessage) -> Option<bool> {
-    let mut follower = lock();
-    if !following() {
-        return None;
-    }
-    follower.message(message, seconds());
-    drop(follower);
-    match message {
-        ClockMessage::Start | ClockMessage::Continue => Some(true),
-        ClockMessage::Stop => Some(false),
-        ClockMessage::Pulse | ClockMessage::Position(_) => None,
+impl Default for Clock {
+    fn default() -> Self {
+        Self { is_following: AtomicBool::new(false), follower: Mutex::new(ClockFollower::new()), epoch: Instant::now() }
     }
 }
 
-/// The transport `ahead` seconds from now (audio callback); `None` while
-/// the MIDI thread holds the follower.
-pub fn transport(ahead: f64) -> Option<HostTransport> {
-    let mut follower = match FOLLOWER.try_lock() {
-        Ok(follower) => follower,
-        Err(TryLockError::WouldBlock) => return None,
-        Err(TryLockError::Poisoned(poisoned)) => poisoned.into_inner(),
-    };
-    Some(
-        // The tempo until two pulses have given one.
-        follower.transport(seconds() + ahead, DEFAULT_BPM),
-    )
+impl Clock {
+    /// Seconds since the clock was made, which both threads time the pulses by.
+    fn seconds(&self) -> f64 {
+        self.epoch.elapsed().as_secs_f64()
+    }
+
+    /// Follow the clock of the input, or do not any more; either way from a
+    /// fresh follower. Changed under the follower's lock, so that no message
+    /// checked before the change reaches the follower after it ([`Self::input`]).
+    pub fn set_following(&self, on: bool) {
+        let mut follower = self.lock();
+        self.is_following.store(on, Ordering::Relaxed);
+        *follower = ClockFollower::new();
+    }
+
+    pub fn is_following(&self) -> bool {
+        self.is_following.load(Ordering::Relaxed)
+    }
+
+    fn lock(&self) -> MutexGuard<'_, ClockFollower> {
+        self.follower.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    /// A timing message came from the input (MIDI thread). `Some(true)` for a
+    /// start, `Some(false)` for a stop: the UI is told; none when the clock is not followed.
+    pub fn input(&self, message: ClockMessage) -> Option<bool> {
+        let mut follower = self.lock();
+        if !self.is_following() {
+            return None;
+        }
+        follower.message(message, self.seconds());
+        drop(follower);
+        match message {
+            ClockMessage::Start | ClockMessage::Continue => Some(true),
+            ClockMessage::Stop => Some(false),
+            ClockMessage::Pulse | ClockMessage::Position(_) => None,
+        }
+    }
+
+    /// The transport `ahead` seconds from now (audio callback); `None` while
+    /// the MIDI thread holds the follower.
+    pub fn transport(&self, ahead: f64) -> Option<HostTransport> {
+        let mut follower = match self.follower.try_lock() {
+            Ok(follower) => follower,
+            Err(TryLockError::WouldBlock) => return None,
+            Err(TryLockError::Poisoned(poisoned)) => poisoned.into_inner(),
+        };
+        Some(
+            // The tempo until two pulses have given one.
+            follower.transport(self.seconds() + ahead, DEFAULT_BPM),
+        )
+    }
 }

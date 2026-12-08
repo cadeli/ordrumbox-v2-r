@@ -68,7 +68,7 @@ fn ask_continue() -> Result<bool, String> {
         "Add-Type -AssemblyName PresentationFramework; \
          [System.Windows.MessageBox]::Show($env:{VARIABLE}, 'orDrumbox', 'YesNo', 'Warning')"
     );
-    let output = crate::update::command("powershell", &["-NoProfile", "-NonInteractive", "-Command", &script])
+    let output = crate::process::command("powershell", &["-NoProfile", "-NonInteractive", "-Command", &script])
         .env(VARIABLE, QUESTION)
         .output()
         .map_err(|e| format!("powershell: {e}"))?;
@@ -86,7 +86,7 @@ fn ask_continue() -> Result<bool, String> {
         "on run argv\n display dialog (item 1 of argv) with title \"orDrumbox\" with icon caution \
          buttons {{\"Quit\", \"{CONTINUE}\"}} default button \"Quit\" cancel button \"Quit\"\nend run"
     );
-    let output = crate::update::command("osascript", &["-e", &script, QUESTION])
+    let output = crate::process::command("osascript", &["-e", &script, QUESTION])
         .output()
         .map_err(|e| format!("osascript: {e}"))?;
     if output.status.success() {

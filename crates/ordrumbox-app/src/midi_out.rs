@@ -14,7 +14,7 @@
 //! note-offs still waiting and "All Notes Off" on every channel: no note is
 //! left held on the instrument.
 
-use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
@@ -24,10 +24,10 @@ use ordrumbox_engine::AudioSide;
 use ordrumbox_engine::midi::midi_velocity;
 use ordrumbox_ui::MidiPort;
 
+use crate::ring::Ring;
+
 /// Messages the ring holds; past them the newest are lost.
 const RING: usize = 1024;
-/// Marks a slot as holding a message.
-const FULL: u64 = 1 << 63;
 /// How often the thread looks for messages and for those due.
 const POLL: Duration = Duration::from_micros(500);
 /// Channels a MIDI message can be on.
@@ -44,70 +44,50 @@ struct Timed {
     len: usize,
 }
 
-/// A single-producer, single-consumer queue of timed messages: the audio
-/// callback writes, the output thread reads. No lock, no allocation.
-#[derive(Debug)]
-struct Ring {
-    slots: [AtomicU64; RING],
-    head: AtomicUsize,
-    tail: AtomicUsize,
-    /// Messages lost to a full ring since [`Self::take_lost`].
-    lost: AtomicUsize,
-}
+impl Timed {
+    /// The message as one word of the ring: its bytes, its length, its time.
+    fn to_word(self) -> u64 {
+        let [status, first, second] = self.bytes;
+        let bytes = u64::from(status) | u64::from(first) << 8 | u64::from(second) << 16 | (self.len as u64 & 3) << 24;
+        u64::from(self.micros) << 26 | bytes
+    }
 
-impl Ring {
-    const fn new() -> Self {
+    fn from_word(word: u64) -> Self {
         Self {
-            slots: [const { AtomicU64::new(0) }; RING],
-            head: AtomicUsize::new(0),
-            tail: AtomicUsize::new(0),
-            lost: AtomicUsize::new(0),
-        }
-    }
-
-    /// Queue `message`; false when the ring is full and it is lost (counted).
-    fn push(&self, message: Timed) -> bool {
-        let tail = self.tail.load(Ordering::Relaxed);
-        if tail.wrapping_sub(self.head.load(Ordering::Acquire)) >= RING {
-            self.lost.fetch_add(1, Ordering::Relaxed);
-            return false;
-        }
-        let [status, first, second] = message.bytes;
-        let bytes = u64::from(status) | u64::from(first) << 8 | u64::from(second) << 16 | (message.len as u64) << 24;
-        self.slots[tail % RING].store(FULL | u64::from(message.micros) << 26 | bytes, Ordering::Relaxed);
-        self.tail.store(tail.wrapping_add(1), Ordering::Release);
-        true
-    }
-
-    fn pop(&self) -> Option<Timed> {
-        let head = self.head.load(Ordering::Relaxed);
-        if head == self.tail.load(Ordering::Acquire) {
-            return None;
-        }
-        let word = self.slots[head % RING].load(Ordering::Relaxed);
-        self.head.store(head.wrapping_add(1), Ordering::Release);
-        Some(Timed {
             micros: ((word >> 26) & u64::from(u32::MAX)) as u32,
             bytes: [word as u8, (word >> 8) as u8, (word >> 16) as u8],
             len: ((word >> 24) & 3) as usize,
-        })
-    }
-
-    /// The messages lost to a full ring since the last call.
-    fn take_lost(&self) -> usize {
-        self.lost.swap(0, Ordering::Relaxed)
+        }
     }
 }
 
-/// What the audio callback feeds and the output thread reads.
-static MESSAGES: Ring = Ring::new();
-/// A port is open: the notes go to it.
-static OPEN: AtomicBool = AtomicBool::new(false);
-/// The clock goes to it too.
-static CLOCK: AtomicBool = AtomicBool::new(false);
-/// Send the clock through the output, or not.
-pub fn set_clock(on: bool) {
-    CLOCK.store(on, Ordering::Relaxed);
+/// What the audio callback and the output thread share: the messages the
+/// callback writes, through a [`Ring`] the thread reads, and whether a port
+/// is open and takes the clock.
+#[derive(Debug, Default)]
+pub struct Queue {
+    messages: Ring<RING>,
+    /// A port is open: the notes go to it.
+    is_open: AtomicBool,
+    /// The clock goes to it too.
+    sends_clock: AtomicBool,
+}
+
+impl Queue {
+    /// Send the clock through the output, or not.
+    pub fn set_clock(&self, on: bool) {
+        self.sends_clock.store(on, Ordering::Relaxed);
+    }
+
+    /// Queue `message` (audio callback); false when the ring is full and it is lost (counted).
+    fn push(&self, message: Timed) -> bool {
+        self.messages.push(message.to_word())
+    }
+
+    /// The oldest message queued (output thread).
+    fn pop(&self) -> Option<Timed> {
+        self.messages.pop().map(Timed::from_word)
+    }
 }
 
 /// The names of the MIDI output ports, for Edit > Preferences.
@@ -118,6 +98,8 @@ pub fn ports() -> Result<Vec<String>, String> {
 
 /// An open MIDI output; dropping it closes the port.
 pub struct Output {
+    /// What the audio callback sends through it.
+    queue: Arc<Queue>,
     stop: Arc<AtomicBool>,
     thread: Option<JoinHandle<()>>,
     /// The send error that ended the thread (a device unplugged...), until the UI takes it.
@@ -138,7 +120,7 @@ impl Output {
         if let Some(error) = self.error.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).take() {
             return Some(error);
         }
-        let lost = MESSAGES.take_lost();
+        let lost = self.queue.messages.take_lost();
         (lost > 0).then(|| format!("MIDI out: {lost} messages lost, too many at once"))
     }
 }
@@ -153,7 +135,7 @@ impl Output {
 
     /// Stop the thread, which releases the held notes before it ends.
     fn stop_thread(&mut self) {
-        OPEN.store(false, Ordering::Relaxed);
+        self.queue.is_open.store(false, Ordering::Relaxed);
         self.stop.store(true, Ordering::Relaxed);
         if let Some(thread) = self.thread.take() {
             // A thread that panicked has nothing left to say: its port is closed all the same.
@@ -170,9 +152,10 @@ impl Drop for Output {
     }
 }
 
-/// Open the port `choice` names. `Ok(None)`: no port to open (none chosen,
-/// or none connected); the port chosen by its name and not connected is an error.
-pub fn open(choice: &MidiPort) -> Result<Option<Output>, String> {
+/// Open the port `choice` names, which sends what the audio callback
+/// writes to `queue`. `Ok(None)`: no port to open (none chosen, or none
+/// connected); the port chosen by its name and not connected is an error.
+pub fn open(choice: &MidiPort, queue: Arc<Queue>) -> Result<Option<Output>, String> {
     let output = MidiOutput::new("orDrumbox").map_err(|e| format!("MIDI out: {e}"))?;
     let ports = output.ports();
     let port = match choice {
@@ -190,29 +173,29 @@ pub fn open(choice: &MidiPort) -> Result<Option<Output>, String> {
     let connection = output.connect(port, "orDrumbox out").map_err(|e| format!("MIDI out {name}: {e}"))?;
     // What the engine queued while no port was open is not for this one.
     // Emptied before the thread starts: the ring has one reader at a time.
-    while MESSAGES.pop().is_some() {}
+    queue.messages.clear();
     let (stop, error) = (Arc::new(AtomicBool::new(false)), Arc::new(Mutex::new(None)));
     let thread = {
-        let (stop, error) = (stop.clone(), error.clone());
+        let (queue, stop, error) = (queue.clone(), stop.clone(), error.clone());
         std::thread::Builder::new()
             .name("midi-out".into())
-            .spawn(move || run(connection, &stop, &error))
+            .spawn(move || run(connection, &queue, &stop, &error))
             .map_err(|e| format!("MIDI out {name}: {e}"))?
     };
-    OPEN.store(true, Ordering::Relaxed);
-    Ok(Some(Output { stop, thread: Some(thread), error, name }))
+    queue.is_open.store(true, Ordering::Relaxed);
+    Ok(Some(Output { queue, stop, thread: Some(thread), error, name }))
 }
 
 /// The thread: messages from the ring, each sent when its time comes; when
 /// stopped, the held notes released.
-fn run(mut connection: MidiOutputConnection, stop: &AtomicBool, error: &Mutex<Option<String>>) {
-    let result = send_until_stopped(&mut connection, stop).and_then(|waiting| {
-        let queued = std::iter::from_fn(|| MESSAGES.pop());
+fn run(mut connection: MidiOutputConnection, queue: &Queue, stop: &AtomicBool, error: &Mutex<Option<String>>) {
+    let result = send_until_stopped(&mut connection, queue, stop).and_then(|waiting| {
+        let queued = std::iter::from_fn(|| queue.pop());
         release(&waiting, queued).iter().try_for_each(|bytes| connection.send(bytes))
     });
     if let Err(e) = result {
         *error.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(format!("MIDI out: {e}"));
-        OPEN.store(false, Ordering::Relaxed);
+        queue.is_open.store(false, Ordering::Relaxed);
     }
 }
 
@@ -229,12 +212,13 @@ fn release(waiting: &[(Instant, Timed)], queued: impl Iterator<Item = Timed>) ->
 /// messages not yet due then.
 fn send_until_stopped(
     connection: &mut MidiOutputConnection,
+    queue: &Queue,
     stop: &AtomicBool,
 ) -> Result<Vec<(Instant, Timed)>, midir::SendError> {
     let mut waiting: Vec<(Instant, Timed)> = Vec::with_capacity(RING);
     while !stop.load(Ordering::Relaxed) {
         let now = Instant::now();
-        while let Some(message) = MESSAGES.pop() {
+        while let Some(message) = queue.pop() {
             waiting.push((now + Duration::from_micros(u64::from(message.micros)), message));
         }
         // Stable: two messages due together go out in the order they were written.
@@ -248,11 +232,12 @@ fn send_until_stopped(
     Ok(waiting)
 }
 
-/// The MIDI the block `audio` just rendered sent (audio callback): its notes,
-/// and the clock when it is sent, `offset` frames after the start of the
-/// callback, at `rate` frames a second. What no port is open for is dropped.
-pub fn send_block(audio: &mut AudioSide, offset: usize, rate: u32) {
-    let (open, clock) = (OPEN.load(Ordering::Relaxed), CLOCK.load(Ordering::Relaxed));
+/// The MIDI the block `audio` just rendered sent to `queue` (audio
+/// callback): its notes, and the clock when it is sent, `offset` frames after
+/// the start of the callback, at `rate` frames a second. What no port is open
+/// for is dropped.
+pub fn send_block(audio: &mut AudioSide, queue: &Queue, offset: usize, rate: u32) {
+    let (open, clock) = (queue.is_open.load(Ordering::Relaxed), queue.sends_clock.load(Ordering::Relaxed));
     let micros = |timing: u32| {
         let frames = offset as u64 + u64::from(timing);
         u32::try_from(frames * 1_000_000 / u64::from(rate.max(1))).unwrap_or(u32::MAX)
@@ -268,12 +253,12 @@ pub fn send_block(audio: &mut AudioSide, offset: usize, rate: u32) {
         };
         let bytes = [status | (note.channel & 0x0F), note.key & 0x7F, velocity];
         // A message lost to a full ring is counted there, and told by `Output::take_error`.
-        MESSAGES.push(Timed { micros: micros(note.timing), bytes, len: 3 });
+        queue.push(Timed { micros: micros(note.timing), bytes, len: 3 });
     });
     audio.take_clock(|event| {
         if open && clock {
             let (bytes, len) = event.message.bytes();
-            MESSAGES.push(Timed { micros: micros(event.timing), bytes, len });
+            queue.push(Timed { micros: micros(event.timing), bytes, len });
         }
     });
     audio.set_clock_out(open && clock);
@@ -299,8 +284,8 @@ mod tests {
     }
 
     #[test]
-    fn the_ring_gives_messages_back_in_order_with_their_time_and_refuses_past_its_size() {
-        let ring = Ring::new();
+    fn the_queue_gives_messages_back_in_order_with_their_time_and_refuses_past_its_ring() {
+        let ring = Queue::default();
         assert_eq!(ring.pop(), None);
         let note = Timed { micros: 12_345, bytes: [0x99, 36, 100], len: 3 };
         let pulse = Timed { micros: 0, bytes: [0xF8, 0, 0], len: 1 };
@@ -311,14 +296,14 @@ mod tests {
             assert!(ring.push(note));
         }
         assert!(!ring.push(note), "full");
-        assert_eq!((ring.take_lost(), ring.take_lost()), (1, 0), "counted once");
+        assert_eq!((ring.messages.take_lost(), ring.messages.take_lost()), (1, 0), "counted once");
         assert!(ring.pop().is_some());
         assert!(ring.push(pulse), "room again");
     }
 
     #[test]
     fn a_timing_message_keeps_its_length_through_the_ring() {
-        let ring = Ring::new();
+        let ring = Queue::default();
         let (bytes, len) = ClockMessage::Position(300).bytes();
         assert!(ring.push(Timed { micros: u32::MAX, bytes, len }));
         let back = ring.pop().unwrap();
