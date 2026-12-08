@@ -11,7 +11,7 @@ use ordrumbox_core::steps::TICK;
 use ordrumbox_core::{AutomationTarget, LoopVariation, Move, MoveKind, Pattern};
 
 use super::strip_levels::{set_levels, set_per_tick};
-use super::{Event, Pass, Sound, is_silent};
+use super::{Event, GridPlace, Pass, Sound, is_silent};
 use crate::strip_settings::StripLfo;
 
 impl Pass {
@@ -46,6 +46,12 @@ impl Pass {
         }
     }
 
+    /// The tick of the grid `event`'s note sits on: its place, else the tick
+    /// it sounds on.
+    fn grid_tick(&self, event: &Event) -> u32 {
+        event.place.map_or_else(|| self.pattern_tick_at(event.frame), |place| place.tick)
+    }
+
     /// The tick of its pattern playing at `frame`.
     fn pattern_tick_at(&self, frame: u64) -> u32 {
         u32::try_from(self.tick_at(frame)).unwrap_or(u32::MAX)
@@ -66,7 +72,7 @@ impl Pass {
     fn roll_events(&mut self, events: &[Event], roll: &Move, variation: &LoopVariation) -> Vec<Event> {
         let t = roll.track_index();
         let own: Vec<&Event> = events.iter().filter(|e| e.sound.track() == t).collect();
-        let before_end = own.iter().rev().find(|e| self.pattern_tick_at(e.frame) < roll.ticks().end);
+        let before_end = own.iter().rev().find(|e| self.grid_tick(e) < roll.ticks().end);
         let Some(&&played) = before_end.or(own.first()) else { return Vec::new() };
         let hits = roll.hits();
         let count = u32::try_from(hits.len()).unwrap_or(u32::MAX).max(1);
@@ -76,31 +82,36 @@ impl Pass {
             .filter(|&(tick, _)| tick < ticks && !variation.is_muted_at(t, tick))
             .map(|(tick, share)| {
                 let hit = self.softened(played, share);
-                Event { frame: self.frame_of_tick(tick), note_frames: hit.note_frames.min(hit_frames), ..hit }
+                let place = Some(GridPlace { tick, is_written: false });
+                Event { frame: self.frame_of_tick(tick), note_frames: hit.note_frames.min(hit_frames), place, ..hit }
             })
             .collect()
     }
 
     /// The swaps of `variation` on the tracks `heard` played in `events`: the
-    /// last notes of the two beats of each trade all but their frames. A
+    /// last written notes of the two beats of each trade all but their frames
+    /// and places. A
     /// pair one of whose beats has no note left (cut, muted) is skipped.
     fn swap_notes(&self, events: &mut [Event], variation: &LoopVariation, heard: &[usize]) {
         for m in variation.moves().iter().filter(|m| heard.contains(&m.track_index())) {
             let MoveKind::Swap { beats } = m.kind() else { continue };
-            let [Some(a), Some(b)] = beats.map(|beat| self.last_in_beat(events, m.track_index(), beat)) else {
+            let [Some(a), Some(b)] = beats.map(|beat| Self::last_in_beat(events, m.track_index(), beat)) else {
                 continue;
             };
-            let frames = (events[a].frame, events[b].frame);
+            let kept = |e: &Event| (e.frame, e.place);
+            let (at_a, at_b) = (kept(&events[a]), kept(&events[b]));
             events.swap(a, b);
-            (events[a].frame, events[b].frame) = frames;
+            ((events[a].frame, events[a].place), (events[b].frame, events[b].place)) = (at_a, at_b);
         }
     }
 
-    /// The index in `events` of the last note of track `t` in beat `beat` of the pattern.
-    fn last_in_beat(&self, events: &[Event], t: usize, beat: u32) -> Option<usize> {
+    /// The index in `events` of the last written note of track `t` on beat
+    /// `beat` of the grid (not a repeat, nor a note added).
+    fn last_in_beat(events: &[Event], t: usize, beat: u32) -> Option<usize> {
         let start = beat.saturating_mul(TICK);
         let ticks = start..start.saturating_add(TICK);
-        events.iter().rposition(|e| e.sound.track() == t && ticks.contains(&self.pattern_tick_at(e.frame)))
+        let is_last = |e: &Event| e.place.is_some_and(|place| place.is_written && ticks.contains(&place.tick));
+        events.iter().rposition(|e| e.sound.track() == t && is_last(e))
     }
 
     /// Strip `t` and its LFO with the moves of `variation` for it.
@@ -154,13 +165,18 @@ mod tests {
         {"name":"SNARE","mute":true,"notes":[{"beat":1},{"beat":3}]}]}]}"#;
 
     pub(super) fn pass_with(variation: &LoopVariation) -> Pass {
-        let (library, _) = Library::parse(PATTERN).unwrap();
+        pass_of(PATTERN, variation)
+    }
+
+    /// The pass of the first pattern of library `text`, its tracks on one sample, played with `variation`.
+    pub(super) fn pass_of(text: &str, variation: &LoopVariation) -> Pass {
+        let (library, _) = Library::parse(text).unwrap();
         let pattern = &library.patterns[0];
         let sample =
             KitSample { key: Some("X".into()), display_name: "x".into(), path: "x".into(), ..Default::default() };
         let buffer = SampleBuffer::mono(vec![1.0], 48_000).into();
         let bank = SampleBank { samples: vec![BankSample { kit: "k".into(), sample, buffer }] };
-        let sounds = vec![TrackSound::Sample(0); 3];
+        let sounds = vec![TrackSound::Sample(0); pattern.tracks.len()];
         let (scales, synths) = (Scales::default(), SynthPresets::default());
         let context = PassContext {
             bank: &bank,
@@ -211,9 +227,9 @@ mod tests {
         let (was, now) = (hats(&before), hats(&after));
         let frames = |events: &[Event]| -> Vec<u64> { events.iter().map(|e| e.frame).collect() };
         assert_eq!(frames(&was), frames(&now), "the rhythm stays");
-        let moved = |e: Event, frame| Event { frame, ..e };
-        assert_eq!(now[0], moved(was[2], was[0].frame));
-        assert_eq!(now[2], moved(was[0], was[2].frame));
+        let moved = |e: Event, to: Event| Event { frame: to.frame, place: to.place, ..e };
+        assert_eq!(now[0], moved(was[2], was[0]));
+        assert_eq!(now[2], moved(was[0], was[2]));
         assert_eq!((now[1], now[3]), (was[1], was[3]));
         assert!(was[0].velocity > was[2].velocity && now[0].velocity < now[2].velocity, "the soft note first");
         assert_eq!(after.lfos, before.lfos, "the strip as it was");
@@ -221,6 +237,19 @@ mod tests {
         silent_beat.push(Move::mute(1, 2 * TICK..3 * TICK));
         silent_beat.push(Move::swap(1, 0..4 * TICK, [0, 2]));
         assert_eq!(hats(&pass_with(&silent_beat))[0], was[0], "beat 2 muted: nothing to trade");
+    }
+
+    #[test]
+    fn a_swap_trades_the_written_note_not_its_last_repeat() {
+        let text = r#"{"patterns":[{"name":"p","beatCount":2,"tracks":[{"name":"HAT","notes":[
+            {"beat":0,"retriggerCount":4,"retriggerFade":0},{"beat":1,"velocity":0.3}]}]}]}"#;
+        let was = pass_of(text, &LoopVariation::new()).events;
+        let mut variation = LoopVariation::new();
+        variation.push(Move::swap(0, 0..2 * TICK, [0, 1]));
+        let now = pass_of(text, &variation).events;
+        let velocities = |events: &[Event]| -> Vec<f32> { events.iter().map(|e| e.velocity).collect() };
+        assert_eq!(velocities(&was), [0.8, 0.8, 0.8, 0.8, 0.3]);
+        assert_eq!(velocities(&now), [0.3, 0.8, 0.8, 0.8, 0.8], "the note on beat 0 traded, not its last repeat");
     }
 
     #[test]

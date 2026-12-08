@@ -1,6 +1,7 @@
 //! The naming rules of the editor: a track's name is its own in its pattern,
 //! a pattern's in the library, so that a name finds one of them (the MCP
-//! tools find both by name); and a pattern has room for so many tracks.
+//! tools find both by name), a song's among the songs; and a pattern has
+//! room for so many tracks.
 
 use super::Editor;
 use ordrumbox_core::names::{normalize_name, same_name};
@@ -58,6 +59,12 @@ impl Editor {
     /// `base`, else the first free `base 2`, `base 3`… among the patterns.
     pub(super) fn free_pattern_name_from(&self, base: &str) -> String {
         first_free(numbered(base), |name| is_pattern_name_taken(&self.library.patterns, name, None))
+    }
+
+    /// `base`, else the first free `base 2`, `base 3`… among the songs
+    /// (trimmed, any case, as a song is found by its name).
+    pub(super) fn free_song_name_from(&self, base: &str) -> String {
+        first_free(numbered(base), |name| self.library.songs.iter().any(|song| same_name(&song.name, name)))
     }
 }
 

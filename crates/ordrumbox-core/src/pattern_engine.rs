@@ -31,6 +31,12 @@ pub struct Hit {
     /// position of its source note: swing is decided by it).
     pub beat: i32,
     pub step: i32,
+    /// The tick of its place on the grid, before its note's shift and the
+    /// groove: where Perform's moves find it.
+    pub grid_tick: u32,
+    /// A repeat, an arpeggio note after the first or a euclidean onset of its
+    /// note, not the note itself.
+    pub is_repeat: bool,
     /// Semitones, arpeggio offset included (track pitch not included).
     pub pitch: f64,
     pub velocity: f64,
@@ -130,7 +136,7 @@ fn extend_to_next_note(flat: &mut Hits, track_index: usize, steps_per_beat: i32,
 /// sits inside the loop, once otherwise. Each one is turned into a tick from
 /// its own step, so a loop of a fractional tick length (4 steps at 5 a beat,
 /// 76.8 ticks) does not drift.
-fn loop_occurrences(step: i64, loop_steps: i64, steps_per_beat: i32, pattern_ticks: i64) -> Vec<i64> {
+pub(crate) fn loop_occurrences(step: i64, loop_steps: i64, steps_per_beat: i32, pattern_ticks: i64) -> Vec<i64> {
     let tick = |step: i64| step_to_tick(step, steps_per_beat);
     if step >= loop_steps || loop_steps <= 0 || tick(loop_steps) >= pattern_ticks {
         return vec![step];
@@ -182,15 +188,15 @@ struct NoteContext<'a> {
 }
 
 impl NoteContext<'_> {
-    fn push(&self, flat: &mut Hits, tick: i64, pitch_offset: f64) {
-        self.push_at(flat, tick, pitch_offset, self.note.velocity);
+    fn push(&self, flat: &mut Hits, tick: i64, pitch_offset: f64, is_repeat: bool) {
+        self.push_at(flat, tick, pitch_offset, self.note.velocity, is_repeat);
     }
 
     /// A hit at `tick` and the note's shift: one shifted before the pattern
     /// start plays on its first tick, one shifted past its end is left out.
-    fn push_at(&self, flat: &mut Hits, tick: i64, pitch_offset: f64, velocity: f64) {
-        let Ok(tick) = u32::try_from(tick) else { return }; // before the pattern start
-        let shifted = (i64::from(tick) + self.late_ticks).max(0);
+    fn push_at(&self, flat: &mut Hits, tick: i64, pitch_offset: f64, velocity: f64, is_repeat: bool) {
+        let Ok(grid_tick) = u32::try_from(tick) else { return }; // before the pattern start
+        let shifted = (i64::from(grid_tick) + self.late_ticks).max(0);
         if shifted >= self.pattern_ticks {
             return;
         }
@@ -200,6 +206,8 @@ impl NoteContext<'_> {
             source: Some(self.note_index),
             beat: self.note.beat,
             step: self.note.step,
+            grid_tick,
+            is_repeat,
             pitch: self.note.pitch + pitch_offset,
             velocity,
             pan: self.note.pan,
@@ -226,15 +234,15 @@ impl NoteContext<'_> {
             for i in 0..arp::note_count(note.retrigger_count) {
                 let tick = self.repeat_tick(at, i);
                 if rng.chance(trigger) && tick < self.pattern_ticks {
-                    self.push(flat, tick, sequence[i % sequence.len()]);
+                    self.push(flat, tick, sequence[i % sequence.len()], i > 0);
                 }
             }
         } else {
-            self.push(flat, step_to_tick(at, self.track.steps_per_beat), 0.0);
+            self.push(flat, step_to_tick(at, self.track.steps_per_beat), 0.0, false);
             for i in 1..note.retrigger_count.max(1) as usize {
                 let tick = self.repeat_tick(at, i);
                 if tick < self.pattern_ticks && rng.chance(trigger) {
-                    self.push_at(flat, tick, 0.0, note.velocity * note.retrigger_gain(i));
+                    self.push_at(flat, tick, 0.0, note.velocity * note.retrigger_gain(i), true);
                 }
             }
         }
@@ -267,7 +275,7 @@ impl NoteContext<'_> {
                 let index = arp::note_count(note.retrigger_count) + i;
                 seq[index % seq.len()]
             });
-            self.push(flat, tick, offset);
+            self.push(flat, tick, offset, true);
         }
     }
 }

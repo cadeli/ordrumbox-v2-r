@@ -187,7 +187,12 @@ impl Editor {
             Some(count) if count.is_finite() && count > 0.0 => count,
             _ => measures_for_pattern(pattern.beat_count),
         };
-        let clip = SongClip { pattern_id: pattern.id.clone(), start_measure: start, length_measures: duration };
+        let clip = SongClip {
+            pattern_id: pattern.id.clone(),
+            start_measure: start,
+            length_measures: duration,
+            offset_measures: 0.0,
+        };
         self.add_song_clip(Some(s), clip.clone());
         Ok(clip)
     }

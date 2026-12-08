@@ -5,6 +5,7 @@ use super::Session;
 use super::session_panel::number;
 use crate::menu_action::{GridAction, TrackAction};
 use crate::panel::{Dropdown, Id};
+use ordrumbox_core::Track;
 use ordrumbox_core::track::MAX_STEPS_PER_BEAT;
 
 /// The most loop lengths the loop submenu lists below the whole track.
@@ -28,6 +29,18 @@ fn marked(label: String, current: bool) -> String {
     if current { format!("{label} *") } else { label }
 }
 
+/// The loop lengths `track` can take, in steps, each with its label: the
+/// whole track, then each shorter length. A damaged file's track of no beat
+/// or no step counts as one, as it plays.
+fn loop_choices(track: &Track) -> Vec<(i32, String)> {
+    let full = track.beat_count().saturating_mul(track.steps_per_beat());
+    let current = track.loop_steps.map_or(full, |l| l.clamp(1, full));
+    let whole = (full, marked(format!("Whole track ({full} steps)"), current == full));
+    let shorter =
+        (1..full).rev().take(MAX_LOOP_CHOICES as usize).map(|n| (n, marked(format!("{n} steps"), n == current)));
+    std::iter::once(whole).chain(shorter).collect()
+}
+
 impl Session {
     /// The steps-per-beat choices of track `t`, beside its menu `menu`.
     pub(super) fn steps_per_beat_submenu(&mut self, t: usize, menu: Dropdown) {
@@ -46,14 +59,8 @@ impl Session {
     /// whole track, then each shorter length.
     pub(super) fn loop_length_submenu(&mut self, t: usize, menu: Dropdown) {
         let Some(track) = self.track(t) else { return };
-        let full = track.beat_count * track.steps_per_beat;
-        let current = track.loop_steps.map_or(full, |l| l.clamp(1, full));
-        let whole = (full, marked(format!("Whole track ({full} steps)"), current == full));
-        let shorter =
-            (1..full).rev().take(MAX_LOOP_CHOICES as usize).map(|n| (n, marked(format!("{n} steps"), n == current)));
-        let lines = std::iter::once(whole)
-            .chain(shorter)
-            .map(|(n, label)| (GridAction::Track(t, TrackAction::LoopLength(n)), label));
+        let lines =
+            loop_choices(track).into_iter().map(|(n, label)| (GridAction::Track(t, TrackAction::LoopLength(n)), label));
         let title = format!("Loop length - {}", track.name);
         let submenu = Dropdown::submenu(menu, self.chrome.panel_size, Id::GridMenu, title, lines);
         self.chrome.widgets.open_dropdown(submenu);
@@ -71,5 +78,25 @@ impl Session {
     pub(super) fn set_track_loop_length(&mut self, t: usize, steps: i32) {
         let desc = format!("Loop length on {}", self.track_name(t));
         self.update_track(t, &[("loopLength", number(f64::from(steps)))], &desc, false);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_track_of_no_beat_lists_one_step() {
+        // A damaged file: no beat, a loop point. The menu used to panic (clamp(1, 0)).
+        let track = Track { beat_count: 0, loop_steps: Some(4), ..Track::default() };
+        assert_eq!(
+            loop_choices(&track),
+            [
+                (4, "Whole track (4 steps) *".to_owned()),
+                (3, "3 steps".to_owned()),
+                (2, "2 steps".to_owned()),
+                (1, "1 steps".to_owned())
+            ]
+        );
     }
 }

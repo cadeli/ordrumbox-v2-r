@@ -127,6 +127,7 @@ mod tests {
             note: None,
             note_frames: 0,
             lock: None,
+            place: None,
         };
         let mut pass = Pass {
             first_tick: 100,

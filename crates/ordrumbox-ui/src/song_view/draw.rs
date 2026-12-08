@@ -209,7 +209,9 @@ fn draw_repeats(
     let (start, length) = view.shown_span(i, clip);
     let ink = theme::mix(color, 0x0000_0000, 0.5);
     let notch = r.h / 5;
-    let repeats = (1..).map(|k| f64::from(k) * unit).take_while(|&at| at < length);
+    // Where the pattern starts over: a clip with an offset starts inside it.
+    let phase = clip.offset_measures.rem_euclid(unit);
+    let repeats = (1..).map(|k| f64::from(k) * unit - phase).take_while(|&at| at < length);
     for at in repeats {
         let x = layout.measure_x(f64::from(start) + at, view.scroll.0) - CLIP_INSET * s / 2;
         if x > r.x && x < r.x + r.w {

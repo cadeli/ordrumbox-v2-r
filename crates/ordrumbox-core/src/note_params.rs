@@ -39,7 +39,18 @@ mod tests {
     use crate::groove::Groove;
 
     fn note(beat_step: i32, pitch: f64, pan: f64) -> Hit {
-        Hit { track: 0, source: Some(0), beat: 0, step: beat_step, pitch, velocity: 0.8, pan, length_steps: 1.0 }
+        Hit {
+            track: 0,
+            source: Some(0),
+            beat: 0,
+            step: beat_step,
+            grid_tick: 0,
+            is_repeat: false,
+            pitch,
+            velocity: 0.8,
+            pan,
+            length_steps: 1.0,
+        }
     }
 
     #[test]

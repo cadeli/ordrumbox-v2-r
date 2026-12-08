@@ -81,12 +81,15 @@ pub fn song_json(library: &Library, s: usize) -> Value {
 /// A clip as a tool shows it, with the name of its pattern.
 pub(super) fn clip_json(library: &Library, clip: &SongClip) -> Value {
     let name = library.pattern(&clip.pattern_id).and_then(|p| p.name.as_deref());
-    object([
+    let fields = [
         ("patternId", Value::from(clip.pattern_id.as_str())),
         ("patternName", name.map_or(Value::Null, Value::from)),
         ("startMeasure", Value::from(clip.start_measure)),
         ("measureCount", Value::from(clip.length_measures)),
-    ])
+    ];
+    // As in the files: only a clip that starts inside its pattern says where.
+    let offset = (clip.offset_measures > 0.0).then(|| ("offsetMeasures", Value::from(clip.offset_measures)));
+    object(fields.into_iter().chain(offset))
 }
 
 pub(super) fn instruments() -> Value {

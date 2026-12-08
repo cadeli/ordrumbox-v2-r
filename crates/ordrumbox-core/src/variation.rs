@@ -379,6 +379,8 @@ fn add(flat: &mut Hits, track_index: usize, from: &Hit, target: Target, velocity
         source: None,
         beat: target.beat,
         step: target.beat_step,
+        grid_tick: target.tick,
+        is_repeat: false,
         pitch: from.pitch,
         velocity,
         pan: from.pan,
@@ -464,8 +466,18 @@ mod tests {
             auto_ghost_chance: Chance::new(1.0),
             ..Track::default()
         };
-        let hit =
-            Hit { track: 0, source: Some(0), beat: 0, step: 0, pitch: 0.0, velocity: 1.0, pan: 0.0, length_steps: 1.0 };
+        let hit = Hit {
+            track: 0,
+            source: Some(0),
+            beat: 0,
+            step: 0,
+            grid_tick: 0,
+            is_repeat: false,
+            pitch: 0.0,
+            velocity: 1.0,
+            pan: 0.0,
+            length_steps: 1.0,
+        };
         let mut flat = Hits::from([(0, vec![hit])]);
         let target = Target { tick: 12, beat: 0, beat_step: 1 };
         let ops =

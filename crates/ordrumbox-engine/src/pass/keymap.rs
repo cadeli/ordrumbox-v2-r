@@ -51,6 +51,8 @@ pub fn build_keymap(pattern: &Pattern, context: PassContext<'_>, bpm: f64) -> Ke
             source: None,
             beat: 0,
             step: 0,
+            grid_tick: 0,
+            is_repeat: false,
             pitch: 0.0,
             velocity: 1.0,
             pan: track.pan,
@@ -68,6 +70,7 @@ pub fn build_keymap(pattern: &Pattern, context: PassContext<'_>, bpm: f64) -> Ke
                 note: None,
                 note_frames: 0,
                 lock: None,
+                place: None,
             });
         }
     }

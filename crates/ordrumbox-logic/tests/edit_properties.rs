@@ -422,8 +422,10 @@ impl Fuzz {
             41 => {
                 let (song, measure, count) = (self.song(), self.measure(), self.pick(&[0.0, -1.0, 0.75, 2.0]));
                 let pattern_id = if self.below(10) == 0 { String::new() } else { self.reference() };
-                self.editor
-                    .add_song_clip(song, SongClip { pattern_id, start_measure: measure, length_measures: count });
+                self.editor.add_song_clip(
+                    song,
+                    SongClip { pattern_id, start_measure: measure, length_measures: count, offset_measures: 0.0 },
+                );
                 Outcome::new("add_song_clip", false)
             }
             42 => {

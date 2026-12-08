@@ -631,7 +631,12 @@ fn songs_are_added_removed_and_selected_in_one_step() {
 fn a_moved_clip_takes_the_loop_along_in_one_step() {
     let mut e = editor();
     e.add_song("verse");
-    let clip = ordrumbox_core::SongClip { pattern_id: "a".into(), start_measure: 0, length_measures: 2.0 };
+    let clip = ordrumbox_core::SongClip {
+        pattern_id: "a".into(),
+        start_measure: 0,
+        length_measures: 2.0,
+        offset_measures: 0.0,
+    };
     assert!(e.add_song_clip(None, clip));
     assert!(!e.move_song_clip(None, 0, 0));
     assert!(!e.move_song_clip(None, 1, 3));

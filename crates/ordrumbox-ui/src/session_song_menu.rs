@@ -189,7 +189,8 @@ mod tests {
 
     #[test]
     fn clip_labels() {
-        let clip = SongClip { pattern_id: "rock".into(), start_measure: 2, length_measures: 0.75 };
+        let clip =
+            SongClip { pattern_id: "rock".into(), start_measure: 2, length_measures: 0.75, offset_measures: 0.0 };
         assert_eq!(clip_label("Rock", &clip), "Rock - measure 3, 0.75 measure(s)");
     }
 

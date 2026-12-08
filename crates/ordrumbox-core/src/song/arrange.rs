@@ -11,15 +11,25 @@ fn end_of(clip: &SongClip) -> f64 {
 }
 
 /// `clip` cut at `measure`: what ends there and what starts there, when
-/// `measure` is inside it. The second part starts its pattern over.
+/// `measure` is inside it. The second part goes on where the pattern was.
 fn cut(clip: &SongClip, measure: u32) -> Option<(SongClip, SongClip)> {
     let at = f64::from(measure);
     if measure <= clip.start_measure || at >= end_of(clip) {
         return None;
     }
     let head = SongClip { length_measures: at - f64::from(clip.start_measure), ..clip.clone() };
-    let tail = SongClip { start_measure: measure, length_measures: end_of(clip) - at, ..clip.clone() };
+    let tail = SongClip {
+        start_measure: measure,
+        length_measures: end_of(clip) - at,
+        offset_measures: offset_at(clip, at),
+        ..clip.clone()
+    };
     Some((head, tail))
+}
+
+/// Where in its pattern `clip` is at measure `at` of the song.
+fn offset_at(clip: &SongClip, at: f64) -> f64 {
+    clip.offset_measures + (at - f64::from(clip.start_measure))
 }
 
 impl Song {
@@ -52,25 +62,30 @@ impl Song {
     }
 
     /// Measures `first..end` taken out, with what the clips and the lanes had
-    /// in them: what follows moves back onto `first`, and a clip that ran
-    /// across them is as much shorter.
+    /// in them: what follows moves back onto `first`. A clip that ran across
+    /// them keeps its parts before and after, two clips, the second going on
+    /// where the pattern was at `end`.
     pub fn delete_measures(&mut self, first: u32, end: u32) {
         if end <= first {
             return;
         }
         let (from, to) = (f64::from(first), f64::from(end));
-        self.clips.retain_mut(|clip| {
-            let (start, stop) = (f64::from(clip.start_measure), end_of(clip));
-            let kept_before = (stop.min(from) - start).max(0.0);
-            let kept_after = (stop - start.max(to)).max(0.0);
+        let mut clips = Vec::with_capacity(self.clips.len());
+        for clip in self.clips.drain(..) {
             if clip.start_measure >= end {
-                clip.start_measure -= end - first;
-                return true;
+                clips.push(SongClip { start_measure: clip.start_measure - (end - first), ..clip });
+                continue;
             }
-            clip.start_measure = clip.start_measure.min(first);
-            clip.length_measures = kept_before + kept_after;
-            clip.length_measures > 0.0
-        });
+            let (start, stop) = (f64::from(clip.start_measure), end_of(&clip));
+            if start < from {
+                clips.push(SongClip { length_measures: stop.min(from) - start, ..clip.clone() });
+            }
+            if stop > to {
+                let offset_measures = offset_at(&clip, to);
+                clips.push(SongClip { start_measure: first, length_measures: stop - to, offset_measures, ..clip });
+            }
+        }
+        self.clips = clips;
         for lane in &mut self.automations {
             lane.remove_steps(first.saturating_mul(STEPS_PER_MEASURE), end.saturating_mul(STEPS_PER_MEASURE));
         }
@@ -123,6 +138,7 @@ mod tests {
                 pattern_id: "a".into(),
                 start_measure,
                 length_measures,
+                offset_measures: 0.0,
             })
             .collect();
         song
@@ -166,10 +182,31 @@ mod tests {
     fn deleted_measures_take_what_was_in_them() {
         let mut s = with_lane(song(&[(0, 4.0), (1, 1.0), (1, 2.0), (3, 1.0)]), &[(0, 15, 0.0), (16, 31, 1.0)]);
         s.delete_measures(1, 2);
-        assert_eq!(spans(&s), [(0, 3.0), (1, 1.0), (2, 1.0)]);
+        assert_eq!(spans(&s), [(0, 1.0), (1, 2.0), (1, 1.0), (2, 1.0)]);
         assert_eq!(values(&s, &[0, 15, 16]), [Some(0.0), Some(0.0), None]);
         s.delete_measures(1, 1);
-        assert_eq!(s.clips.len(), 3);
+        assert_eq!(s.clips.len(), 4);
+    }
+
+    /// The clips of `song` as `(start, length, offset)`.
+    fn phases(song: &Song) -> Vec<(u32, f64, f64)> {
+        song.clips.iter().map(|c| (c.start_measure, c.length_measures, c.offset_measures)).collect()
+    }
+
+    #[test]
+    fn an_edit_keeps_the_place_of_each_measure_in_its_pattern() {
+        // A clip of 8 measures: each measure plays its pattern from `offset` on.
+        let mut s = song(&[(0, 8.0)]);
+        s.delete_measures(1, 2);
+        assert_eq!(phases(&s), [(0, 1.0, 0.0), (1, 6.0, 2.0)], "measure 1, once 2, as it was");
+        let mut s = song(&[(0, 8.0)]);
+        s.insert_measures(3, 2);
+        assert_eq!(phases(&s), [(0, 3.0, 0.0), (5, 5.0, 3.0)]);
+        let mut s = song(&[(0, 8.0)]);
+        s.repeat_measures(1, 2);
+        assert_eq!(phases(&s), [(0, 2.0, 0.0), (3, 6.0, 2.0), (2, 1.0, 1.0)], "the copy of measure 1 plays it");
+        assert!(s.split_clip(1, 5));
+        assert_eq!(phases(&s)[1..3], [(3, 2.0, 2.0), (5, 4.0, 4.0)], "an offset adds up");
     }
 
     #[test]

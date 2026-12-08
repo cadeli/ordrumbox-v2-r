@@ -14,7 +14,7 @@ impl Editor {
     pub fn duplicate_song(&mut self, song: Option<usize>) -> Result<usize, String> {
         let s = self.require_song(song)?;
         let mut copy = self.library.songs[s].clone();
-        copy.name = format!("{} copy", copy.name);
+        copy.name = self.free_song_name_from(&format!("{} copy", copy.name));
         let mut taken: HashSet<String> = self.library.songs.iter().map(|s| s.id.clone()).collect();
         copy.id = unique_id(&slugify(&copy.name), Song::ID_FALLBACK, &mut taken);
         let index = self.library.songs.len();
@@ -106,5 +106,14 @@ mod tests {
         e.undo();
         e.undo();
         assert_eq!(e.library().songs.len(), 1);
+    }
+
+    #[test]
+    fn a_second_copy_takes_a_free_name() {
+        let mut e = editor();
+        assert_eq!(e.duplicate_song(Some(0)), Ok(1));
+        assert_eq!(e.duplicate_song(Some(0)), Ok(2));
+        let names: Vec<&str> = e.library().songs.iter().map(|song| song.name.as_str()).collect();
+        assert_eq!(names, ["s", "s copy", "s copy 2"]);
     }
 }

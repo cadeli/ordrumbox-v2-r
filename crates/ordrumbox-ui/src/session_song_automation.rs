@@ -403,7 +403,12 @@ mod tests {
         for (p, name) in [(1, "SNARE"), (1, "KICK"), (0, "SNARE")] {
             s.editor.add_track(p, name, 4).expect("a track");
         }
-        let clip = ordrumbox_core::SongClip { pattern_id: "a".into(), start_measure: 2, length_measures: 1.0 };
+        let clip = ordrumbox_core::SongClip {
+            pattern_id: "a".into(),
+            start_measure: 2,
+            length_measures: 1.0,
+            offset_measures: 0.0,
+        };
         assert!(s.editor.add_song_clip(None, clip));
         s.set_size(SIZE);
         let (x, y) = find_spot(&s, |spot| spot == SongSpot::AddAutomation);

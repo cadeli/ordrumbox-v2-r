@@ -35,11 +35,13 @@ impl Editor {
     }
 
     /// Replace the notes of track `t` by `progression` from `tonic` over the
-    /// pattern's beats (see [`progression_notes`]), as one undo step; how
+    /// beats the track plays, its own within the pattern's (see
+    /// [`progression_notes`]), its loop over them all, as one undo step; how
     /// many notes it wrote.
     pub fn write_progression(&mut self, p: usize, t: usize, progression: &Progression, tonic: f64) -> usize {
         let Some(pattern) = self.library.patterns.get(p) else { return 0 };
-        let planned = progression_notes(progression, tonic, pattern.beat_count());
+        let Some(track) = pattern.tracks.get(t) else { return 0 };
+        let planned = progression_notes(progression, tonic, track.beat_count().min(pattern.beat_count()));
         if planned.is_empty() {
             return 0;
         }
@@ -50,9 +52,7 @@ impl Editor {
             |track| format!("Sequence \"{}\" on {} in \"{pattern}\"", progression.name, track.name),
             None,
             |track| {
-                if !track.notes.is_empty() {
-                    clean(track);
-                }
+                clean(track);
                 let notes: Vec<_> = planned.iter().map(|&(beat, pitch)| new_note(track, beat, 0, pitch)).collect();
                 track.notes.extend(notes);
                 planned.len()
@@ -70,7 +70,7 @@ mod tests {
 
     fn editor() -> Editor {
         let (library, _) = Library::parse(
-            r#"{"patterns":[{"name":"keys","beatCount":8,"tracks":[{"name":"PIANO","notes":[{"beat":1,"pitch":4}]}]}]}"#,
+            r#"{"patterns":[{"name":"keys","beatCount":8,"tracks":[{"name":"PIANO","beatCount":8,"notes":[{"beat":1,"pitch":4}]}]}]}"#,
         )
         .unwrap();
         Editor::new(library)
@@ -103,5 +103,18 @@ mod tests {
         assert_eq!(e.history().undo_len(), 1);
         e.undo();
         assert_eq!(e.library().patterns[0], before);
+    }
+
+    #[test]
+    fn a_progression_fits_the_beats_its_track_plays() {
+        let (library, _) = Library::parse(
+            r#"{"patterns":[{"name":"keys","beatCount":8,"tracks":[{"name":"PIANO","beatCount":4,"loopSteps":2}]}]}"#,
+        )
+        .unwrap();
+        let mut e = Editor::new(library);
+        assert_eq!(e.write_progression(0, 0, &PROGRESSIONS[0], 0.0), 3, "one measure: the track's four beats");
+        let track = &e.library().patterns[0].tracks[0];
+        assert!(track.notes.iter().all(|n| n.beat == 0));
+        assert_eq!(track.loop_steps, Some(4 * track.steps_per_beat), "the loop over the track, not its old 2 steps");
     }
 }

@@ -62,6 +62,7 @@ fn single_event_pass(sound: Sound, patches: Vec<ordrumbox_dsp::synth::patch::Syn
             note: None,
             note_frames: 0,
             lock: None,
+            place: None,
         }],
         strips: vec![ordrumbox_dsp::StripSettings::default()],
         patches,

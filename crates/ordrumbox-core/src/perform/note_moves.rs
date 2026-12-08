@@ -13,11 +13,11 @@ use std::ops::Range;
 
 use crate::automation::is_silent;
 use crate::drum_taxonomy::{InstrumentFamily, instrument_family};
-use crate::steps::TICK;
+use crate::steps::{TICK, step_to_tick};
 use crate::{Pattern, Rng, Track};
 
-use super::Move;
 use super::swap::is_line;
+use super::{Move, played_notes};
 
 /// An octave, in semitones.
 const OCTAVE: i32 = 12;
@@ -28,39 +28,44 @@ const GHOST_CHANCE: f64 = 0.2;
 /// The velocity of a ghost note, as a share of the track's.
 const GHOST_SHARE: f64 = 0.45;
 
-/// The step grid of a track over one loop of its pattern.
+/// The step grid of a track over one loop of its pattern: its steps where
+/// the engine plays them ([`step_to_tick`], each step rounded on its own,
+/// so a grid of 5 or 7 steps a beat does not drift).
 #[derive(Debug, Clone, Copy)]
 struct Grid {
-    step_ticks: u32,
+    steps_per_beat: i32,
     step_count: u32,
 }
 
 impl Grid {
     fn of(pattern: &Pattern, track: &Track) -> Self {
-        let steps_per_beat = u32::try_from(track.steps_per_beat).unwrap_or(1).max(1);
-        let beats = u32::try_from(pattern.beat_count()).unwrap_or(1);
-        Self { step_ticks: (TICK / steps_per_beat).max(1), step_count: beats.saturating_mul(steps_per_beat) }
+        let steps_per_beat = track.steps_per_beat();
+        let step_count = pattern.beat_count().saturating_mul(steps_per_beat);
+        Self { steps_per_beat, step_count: u32::try_from(step_count).unwrap_or(0) }
+    }
+
+    /// The tick step `step` starts at.
+    fn start(self, step: u32) -> u32 {
+        // A step of the pattern's loop: its tick fits.
+        u32::try_from(step_to_tick(i64::from(step), self.steps_per_beat)).unwrap_or(u32::MAX)
     }
 
     /// The ticks of step `step`.
-    const fn ticks(self, step: u32) -> Range<u32> {
-        let start = step.saturating_mul(self.step_ticks);
-        start..start.saturating_add(self.step_ticks)
+    fn ticks(self, step: u32) -> Range<u32> {
+        self.start(step)..self.start(step.saturating_add(1))
+    }
+
+    /// The length of step `step`, in ticks.
+    fn length(self, step: u32) -> u32 {
+        self.start(step.saturating_add(1)).saturating_sub(self.start(step))
     }
 }
 
-/// The steps of the pattern's loop where `track` has a note, in order, each
-/// once; a track shorter than the pattern repeats.
+/// The steps of the pattern's loop where `track` plays a note, in order,
+/// each once: its notes repeated by its loop as the engine plays them
+/// ([`played_notes`]).
 fn note_steps(pattern: &Pattern, track: &Track) -> Vec<u32> {
-    let steps_per_beat = track.steps_per_beat.max(1);
-    let track_beats = track.beat_count.max(1);
-    let mut steps: Vec<u32> = (0..pattern.beat_count())
-        .flat_map(|beat| {
-            let own = beat.rem_euclid(track_beats);
-            let on_beat = track.notes.iter().filter(move |n| n.beat == own && (0..steps_per_beat).contains(&n.step));
-            on_beat.filter_map(move |n| u32::try_from(beat * steps_per_beat + n.step).ok())
-        })
-        .collect();
+    let mut steps: Vec<u32> = played_notes(pattern, track).into_iter().map(|(step, _)| step).collect();
     steps.sort_unstable();
     steps.dedup();
     steps
@@ -99,7 +104,7 @@ pub(super) fn double_moves(pattern: &Pattern, span: &Range<u32>, rng: &mut Rng) 
     let drums = heard(pattern, |family| family.is_drum() && family != InstrumentFamily::Kick);
     let Some(&t) = rng.pick(&drums) else { return Vec::new() };
     let grid = Grid::of(pattern, &pattern.tracks[t]);
-    vec![Move::double(t, span.clone(), (grid.step_ticks / 2).max(1), DOUBLE_SHARE)]
+    vec![Move::double(t, span.clone(), (grid.length(0) / 2).max(1), DOUBLE_SHARE)]
 }
 
 /// The steps of one secondary drum (drawn by `rng`) shuffled: each step plays another's.
@@ -112,7 +117,7 @@ pub(super) fn shuffle_moves(pattern: &Pattern, rng: &mut Rng) -> Vec<Move> {
     replays
         .filter_map(|(step, source)| {
             let ticks = grid.ticks(u32::try_from(step).ok()?);
-            Some(Move::replay(t, ticks, grid.ticks(source).start, grid.step_ticks))
+            Some(Move::replay(t, ticks, grid.start(source), grid.length(source)))
         })
         .collect()
 }
@@ -129,7 +134,7 @@ pub(super) fn ghost_moves(pattern: &Pattern, rng: &mut Rng) -> Vec<Move> {
         let played = note_steps(pattern, track);
         for step in (0..grid.step_count).filter(|step| !played.contains(step)) {
             if rng.chance(GHOST_CHANCE) {
-                moves.push(Move::ghost(t, grid.ticks(step).start, GHOST_SHARE));
+                moves.push(Move::ghost(t, grid.start(step), GHOST_SHARE));
             }
         }
     }
@@ -152,8 +157,8 @@ pub(super) fn half_moves(pattern: &Pattern) -> Vec<Move> {
     for t in heard(pattern, InstrumentFamily::is_drum) {
         let grid = Grid::of(pattern, &pattern.tracks[t]);
         for step in 0..grid.step_count / 2 {
-            let ticks = grid.ticks(2 * step).start..grid.ticks(2 * step + 1).end;
-            moves.push(Move::replay(t, ticks, grid.ticks(step).start, grid.step_ticks));
+            let ticks = grid.start(2 * step)..grid.start(2 * step + 2);
+            moves.push(Move::replay(t, ticks, grid.start(step), grid.length(step)));
         }
     }
     moves
@@ -165,7 +170,7 @@ pub(super) fn reverse_moves(pattern: &Pattern, rng: &mut Rng) -> Vec<Move> {
     let grid = Grid::of(pattern, &pattern.tracks[t]);
     let last = grid.step_count.saturating_sub(1);
     (0..grid.step_count)
-        .map(|step| Move::replay(t, grid.ticks(step), grid.ticks(last - step).start, grid.step_ticks))
+        .map(|step| Move::replay(t, grid.ticks(step), grid.start(last - step), grid.length(last - step)))
         .collect()
 }
 
@@ -198,7 +203,33 @@ mod tests {
         assert_eq!(note_steps(&p, &p.tracks[2]), [2, 6, 10, 14]);
         let mut short = p.tracks[0].clone();
         short.beat_count = 2;
-        assert_eq!(note_steps(&p, &short), [0, 8], "two beats, repeated: beat 0 twice, beat 2 not in the track");
+        assert_eq!(note_steps(&p, &short), [0, 8], "two beats looped: beat 0 twice, beat 2 played once past the loop");
+    }
+
+    #[test]
+    fn a_grid_of_seven_steps_a_beat_stays_on_the_engine_ticks() {
+        let mut p = pattern();
+        p.tracks[2].steps_per_beat = 7;
+        let grid = Grid::of(&p, &p.tracks[2]);
+        // Step 21 (beat 3, step 0) plays at tick 288; the whole loop is covered, no gap at its end.
+        assert_eq!(grid.ticks(21), 288..302);
+        assert_eq!(grid.start(grid.step_count), 4 * TICK);
+        let covered: u32 = (0..grid.step_count).map(|step| grid.length(step)).sum();
+        assert_eq!(covered, 4 * TICK);
+    }
+
+    #[test]
+    fn the_notes_past_the_loop_point_are_not_played() {
+        let p = pattern();
+        let mut looped = p.tracks[2].clone();
+        // A loop of one beat: the hat of beat 0 four times; those written later never play.
+        looped.loop_steps = Some(4);
+        assert_eq!(note_steps(&p, &looped), [2, 6, 10, 14]);
+        looped.notes.retain(|n| n.beat > 0);
+        assert_eq!(note_steps(&p, &looped), [6, 10, 14], "past the loop: each played once");
+        looped.notes = vec![p.tracks[2].notes[0].clone()];
+        looped.loop_steps = Some(8);
+        assert_eq!(note_steps(&p, &looped), [2, 10]);
     }
 
     #[test]

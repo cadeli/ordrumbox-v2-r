@@ -3,13 +3,14 @@
 //! beats, where a line moves from one beat to the next; a pair never holds
 //! two notes of one pitch, which would trade nothing heard.
 
+use std::collections::BTreeMap;
 use std::ops::Range;
 
 use crate::automation::is_silent;
 use crate::drum_taxonomy::instrument_family;
 use crate::{Pattern, Rng, Track};
 
-use super::Move;
+use super::{Move, played_notes};
 
 /// The most pairs a swap trades.
 const MAX_PAIRS: u64 = 3;
@@ -46,20 +47,18 @@ fn has_chords(track: &Track) -> bool {
     places.windows(2).any(|pair| pair[0] == pair[1])
 }
 
-/// Each beat of the pattern where `track` has a note, with the pitch of its
-/// last one; a track shorter than the pattern repeats.
+/// Each beat of the pattern where `track` plays a note, with the pitch of
+/// its last one: its notes as its loop repeats them ([`played_notes`]).
 fn beat_ends(pattern: &Pattern, track: &Track) -> Vec<(u32, f64)> {
-    let track_beats = track.beat_count.max(1);
-    (0..pattern.beat_count())
-        .filter_map(|beat| {
-            let own = beat.rem_euclid(track_beats);
-            let last =
-                track.notes.iter().filter(|n| n.beat == own).max_by(|a, b| {
-                    a.step_percent(track.steps_per_beat).total_cmp(&b.step_percent(track.steps_per_beat))
-                })?;
-            Some((u32::try_from(beat).ok()?, last.pitch))
-        })
-        .collect()
+    let steps_per_beat = track.steps_per_beat().unsigned_abs();
+    let mut last_by_beat: BTreeMap<u32, (u32, f64)> = BTreeMap::new();
+    for (step, note) in played_notes(pattern, track) {
+        let last = last_by_beat.entry(step / steps_per_beat).or_insert((step, note.pitch));
+        if step >= last.0 {
+            *last = (step, note.pitch);
+        }
+    }
+    last_by_beat.into_iter().map(|(beat, (_, pitch))| (beat, pitch)).collect()
 }
 
 fn has_two_pitches(ends: &[(u32, f64)]) -> bool {

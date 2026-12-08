@@ -61,6 +61,7 @@ pub fn add_clicks(pass: &mut Pass) {
             note: None,
             note_frames: 0,
             lock: None,
+            place: None,
         });
     }
     // Stable: a note and a click on the same frame keep their order.

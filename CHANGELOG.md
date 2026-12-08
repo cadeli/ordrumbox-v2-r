@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- **Perform**: the moves pick notes by their step on the grid, not by when they sound: a swung or shifted
+  note is no longer doubled or lost by **Reverse** and **Shuffle**. On a grid of 5 or 7 steps a beat,
+  **Octave**, **Shuffle**, **Reverse** and **Half** reach the steps the track plays, up to the end of the loop.
+  **Octave**, **Percs** and **SWAP** follow the track's loop length, and **SWAP** trades the notes written,
+  not their last repeat, arpeggio note or fill.
+- **Grid**: **Loop length >** no longer crashes on a track of no beat read from a damaged file.
+- **Song panel**: a song duplicated twice gets a name of its own each time (`copy 2`), so MCP tools find both.
+- **Song panel**: inserting, deleting or repeating measures, or splitting a clip, no longer moves a pattern
+  longer than a measure off its beat: a clip cut in two goes on where its pattern was. A clip may now start
+  inside its pattern (`offsetMeasures` in the song file, written only when it does); its repeat marks follow.
+- **Piano roll**: a chord progression is written over the beats its track plays, its loop over them all,
+  no longer over the pattern's beats (a 4-beat track in an 8-beat pattern played two chords at once).
+
 ## 0.1.5
 
 ### New

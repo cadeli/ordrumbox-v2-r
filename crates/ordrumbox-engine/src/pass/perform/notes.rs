@@ -5,7 +5,7 @@
 
 use ordrumbox_core::{LoopVariation, Move, MoveKind};
 
-use super::{Event, Pass, Sound};
+use super::{Event, GridPlace, Pass, Sound};
 
 impl Pass {
     /// `events`, as the pass was built, reworked by the moves of `variation`
@@ -25,7 +25,7 @@ impl Pass {
             .iter()
             .filter(|e| {
                 let t = e.sound.track();
-                !heard.contains(&t) || !variation.is_replayed_at(t, self.pattern_tick_at(e.frame))
+                !heard.contains(&t) || !variation.is_replayed_at(t, self.grid_tick(e))
             })
             .copied()
             .collect();
@@ -53,22 +53,25 @@ impl Pass {
         reworked
     }
 
-    /// Whether `event` is a note of the track of `m` starting over its span.
+    /// Whether `event` is a note of the track of `m` placed on the grid over its span.
     fn starts_in(&self, event: &Event, m: &Move) -> bool {
-        event.sound.track() == m.track_index() && m.ticks().contains(&self.pattern_tick_at(event.frame))
+        event.sound.track() == m.track_index() && m.ticks().contains(&self.grid_tick(event))
     }
 
-    /// The notes of the track of `replay` in `events` over `from..from +
-    /// source_ticks`, moved to its span; those that would leave the pass are left out.
+    /// The notes of the track of `replay` in `events` placed over
+    /// `from..from + source_ticks`, moved to its span with their places; those
+    /// that would leave the pass are left out.
     fn replayed(&self, events: &[Event], replay: &Move, from: u32, source_ticks: u32) -> Vec<Event> {
         let source = from..from.saturating_add(source_ticks);
-        let shift = i128::from(self.frame_of_tick(replay.ticks().start)) - i128::from(self.frame_of_tick(from));
+        let to = replay.ticks().start;
+        let shift = i128::from(self.frame_of_tick(to)) - i128::from(self.frame_of_tick(from));
         events
             .iter()
-            .filter(|e| e.sound.track() == replay.track_index() && source.contains(&self.pattern_tick_at(e.frame)))
+            .filter(|e| e.sound.track() == replay.track_index() && source.contains(&self.grid_tick(e)))
             .filter_map(|&e| {
                 let frame = u64::try_from(i128::from(e.frame) + shift).ok().filter(|&f| f < self.frames)?;
-                Some(Event { frame, ..e })
+                let place = e.place.map(|place| GridPlace { tick: to.saturating_add(place.tick - from), ..place });
+                Some(Event { frame, place, ..e })
             })
             .collect()
     }
@@ -113,7 +116,9 @@ impl Pass {
             .into_iter()
             .map(|e| {
                 let copy = self.softened(e, share);
-                Event { frame: e.frame + offset, note_frames: copy.note_frames.min(offset), ..copy }
+                let place =
+                    Some(GridPlace { tick: self.grid_tick(&e).saturating_add(offset_ticks), is_written: false });
+                Event { frame: e.frame + offset, note_frames: copy.note_frames.min(offset), place, ..copy }
             })
             .collect()
     }
@@ -124,7 +129,8 @@ impl Pass {
     fn ghost(&mut self, events: &[Event], ghost: &Move, share: f64) -> Option<Event> {
         let played = *events.iter().find(|e| e.sound.track() == ghost.track_index())?;
         let frame = self.frame_of_tick(ghost.ticks().start);
-        (frame < self.frames).then(|| Event { frame, ..self.softened(played, share) })
+        let place = Some(GridPlace { tick: ghost.ticks().start, is_written: false });
+        (frame < self.frames).then(|| Event { frame, place, ..self.softened(played, share) })
     }
 
     /// `hit` played at `share` of its velocity, a synth's on a patch of its own.
@@ -160,7 +166,7 @@ fn softer(mut hit: Event, share: f64) -> Event {
 
 #[cfg(test)]
 mod tests {
-    use super::super::tests::{events_of, pass_with};
+    use super::super::tests::{events_of, pass_of, pass_with};
     use super::*;
     use ordrumbox_core::steps::TICK;
 
@@ -179,8 +185,27 @@ mod tests {
         let was = track(&pass_with(&LoopVariation::new()), 1);
         let now = track(&with(vec![Move::replay(1, 2 * TICK..3 * TICK, 0, TICK)]), 1);
         assert_eq!(now.len(), 4);
-        assert_eq!(now[2], Event { frame: was[2].frame, ..was[0] }, "beat 0 on beat 2, the soft note gone");
+        assert_eq!(
+            now[2],
+            Event { frame: was[2].frame, place: was[2].place, ..was[0] },
+            "beat 0 on beat 2, the soft note gone"
+        );
         assert_eq!((now[0], now[1], now[3]), (was[0], was[1], was[3]));
+    }
+
+    #[test]
+    fn a_replay_picks_its_notes_by_their_step_not_when_they_sound() {
+        // Shifted a step and a half: the note of beat 0 sounds in beat 1.
+        let text = r#"{"patterns":[{"name":"p","beatCount":2,"tracks":[{"name":"HAT","notes":[
+            {"beat":0,"step":3,"shiftSteps":1.5}]}]}]}"#;
+        let was = pass_of(text, &LoopVariation::new()).events;
+        let mut variation = LoopVariation::new();
+        variation.push(Move::replay(0, TICK..2 * TICK, 0, TICK));
+        let now = pass_of(text, &variation).events;
+        assert_eq!(was.len(), 1);
+        assert!(was[0].frame > pass_with(&LoopVariation::new()).frame_of_tick(TICK) / 2, "it sounds late");
+        assert_eq!(now.len(), 2, "kept on beat 0 and replayed on beat 1");
+        assert_eq!(now[0], was[0]);
     }
 
     #[test]

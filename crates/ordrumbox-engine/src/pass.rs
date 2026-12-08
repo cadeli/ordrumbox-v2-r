@@ -71,6 +71,28 @@ pub struct Event {
     pub note_frames: u64,
     /// What the note locks on its track's strip, if the track has locks.
     pub lock: Option<StripLock>,
+    /// Where its note sits on the grid of its pattern; `None` for a sound no
+    /// note of a pattern plays (metronome, audition, a MIDI key).
+    pub place: Option<GridPlace>,
+}
+
+/// Where a note sits on the grid of its pattern: Perform's moves pick notes
+/// by it, not by when they sound (shift and groove move that).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct GridPlace {
+    /// The tick of its step in the pattern, before shift and groove.
+    pub tick: u32,
+    /// The written note itself, not one of its repeats, nor a note the
+    /// variation or a move added.
+    pub is_written: bool,
+}
+
+impl GridPlace {
+    /// The place of `hit` on the grid.
+    #[must_use]
+    pub fn of(hit: &Hit) -> Self {
+        Self { tick: hit.grid_tick, is_written: hit.source.is_some() && !hit.is_repeat }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -185,6 +207,7 @@ fn event_for(frame: u64, sound: Sound, note: &Hit, track: &Track, midi: Option<M
         note: midi,
         note_frames: note_frames(note, track, per_tick),
         lock: hit_lock(note, track),
+        place: Some(GridPlace::of(note)),
     }
 }
 
@@ -346,6 +369,8 @@ pub fn build_preview(pattern: &Pattern, t: usize, note: Option<&Note>, context: 
         source: None,
         beat: 0,
         step: 0,
+        grid_tick: 0,
+        is_repeat: false,
         pitch: note.map_or(0.0, |n| n.pitch),
         velocity: note.map_or(track.volume, |n| n.velocity),
         pan: note.map_or(track.pan, |n| n.pan),
@@ -366,6 +391,7 @@ pub fn build_preview(pattern: &Pattern, t: usize, note: Option<&Note>, context: 
             note: None,
             note_frames: 0,
             lock: None,
+            place: None,
         })
         .into_iter()
         .collect();
@@ -393,6 +419,8 @@ mod tests {
             source: Some(0),
             beat: 0,
             step: 0,
+            grid_tick: 0,
+            is_repeat: false,
             pitch: 0.0,
             velocity: 0.8,
             pan: 0.0,

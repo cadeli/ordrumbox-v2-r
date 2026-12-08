@@ -71,7 +71,7 @@ mod tests {
     use ordrumbox_core::Library;
 
     fn clip(start_measure: u32, length_measures: f64) -> SongClip {
-        SongClip { pattern_id: "a".into(), start_measure, length_measures }
+        SongClip { pattern_id: "a".into(), start_measure, length_measures, offset_measures: 0.0 }
     }
 
     fn spans(editor: &Editor) -> Vec<(u32, f64)> {

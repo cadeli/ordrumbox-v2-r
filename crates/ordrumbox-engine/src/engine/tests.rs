@@ -42,6 +42,7 @@ fn sample_event(frame: u64) -> Event {
         note: None,
         note_frames: 0,
         lock: None,
+        place: None,
     }
 }
 
@@ -375,6 +376,7 @@ fn synth_notes_play_for_their_length() {
         note: None,
         note_frames: 0,
         lock: None,
+        place: None,
     };
     let pass = Pass {
         frames: 48_000,
@@ -405,6 +407,7 @@ fn two_notes(patch: SynthPatch, first_seconds: f64) -> (Engine, Vec<f32>) {
         note: None,
         note_frames: 0,
         lock: None,
+        place: None,
     };
     let pass = Pass {
         frames: 48_000,

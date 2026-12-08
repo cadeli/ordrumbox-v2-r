@@ -55,6 +55,10 @@ pub struct SongClip {
     pub start_measure: u32,
     /// Length in measures, > 0, possibly fractional.
     pub length_measures: f64,
+    /// How far into its pattern the clip starts, in measures, ≥ 0: 0 plays
+    /// the pattern from its first beat. A part of a clip cut off or moved by
+    /// an edit keeps the place in the pattern it had.
+    pub offset_measures: f64,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -176,6 +180,8 @@ impl Song {
             // Without a start: the first measure; without a positive count: one measure.
             let start = clip_number(clip, "startMeasure", &at, |n| n >= 0.0, issues).map_or(0.0, f64::floor);
             let count = clip_number(clip, "measureCount", &at, |n| n > 0.0, issues).unwrap_or(1.0);
+            let offset = clip_number(clip, "offsetMeasures", &at, |n| (0.0..=MAX_LOADED_MEASURES).contains(&n), issues)
+                .unwrap_or(0.0);
             if start + count.max(1.0) > MAX_LOADED_MEASURES {
                 dropped.push(DroppedClip { pattern: reference.to_owned(), reason: "clip past the longest song" });
                 continue;
@@ -184,6 +190,7 @@ impl Song {
                 pattern_id: reference.to_owned(),
                 start_measure: floor_u32(start),
                 length_measures: count,
+                offset_measures: offset,
             });
         }
 
@@ -231,6 +238,10 @@ impl Song {
             object.insert("patternId", Value::from(clip.pattern_id.as_str()));
             object.insert("startMeasure", Value::from(clip.start_measure));
             object.insert("measureCount", Value::from(clip.length_measures));
+            // Only a clip that does not start its pattern from the top has the key.
+            if clip.offset_measures > 0.0 {
+                object.insert("offsetMeasures", Value::from(clip.offset_measures));
+            }
             Value::Object(object)
         });
         object.insert("clips", Value::Array(clips.collect()));
@@ -334,7 +345,8 @@ pub struct ActiveClip {
 impl Song {
     /// The clips sounding at transport `tick` (`ticks_per_beat` per beat):
     /// the song loops over [`Song::length_measures`]; a clip counts
-    /// its repetitions from its start on the unwrapped transport.
+    /// its repetitions from its start on the unwrapped transport, its
+    /// offset included.
     pub fn active_clips_at(&self, patterns: &[crate::Pattern], tick: u64, ticks_per_beat: u32) -> Vec<ActiveClip> {
         let per_measure = f64::from(ticks_per_beat) * f64::from(BEATS_PER_MEASURE);
         let total = self.length_measures();
@@ -357,7 +369,7 @@ impl Song {
             let Some(pattern) = patterns.iter().rposition(|p| p.id == clip.pattern_id) else { continue };
             let beats = measures_for_pattern(patterns[pattern].beat_count) * f64::from(BEATS_PER_MEASURE);
             let pattern_ticks = beats * f64::from(ticks_per_beat);
-            let elapsed = (tick_f - start * per_measure).max(0.0);
+            let elapsed = (tick_f - start * per_measure).max(0.0) + clip.offset_measures * per_measure;
             sources.push(ActiveClip {
                 pattern,
                 clip: index,
@@ -438,7 +450,10 @@ mod tests {
         .unwrap();
         let mut issues = Vec::new();
         let (song, dropped) = Song::from_json(&raw, &ids(&["a"]), "s", &mut issues).unwrap();
-        assert_eq!(song.clips, [SongClip { pattern_id: "a".into(), start_measure: 9999, length_measures: 1.0 }]);
+        assert_eq!(
+            song.clips,
+            [SongClip { pattern_id: "a".into(), start_measure: 9999, length_measures: 1.0, offset_measures: 0.0 }]
+        );
         assert_eq!(dropped, vec![DroppedClip { pattern: "a".into(), reason: "clip past the longest song" }; 3]);
         assert_eq!(song.loop_measures, None);
         assert_eq!(issues, [Issue::new("s.loopMeasures", "1000000000 measures, over 10000: no loop")]);
@@ -455,7 +470,10 @@ mod tests {
         assert_eq!(song.id, "ebauche");
         assert_eq!(song.bpm, 140.0);
         assert_eq!(song.loop_measures, Some(7.9));
-        assert_eq!(song.clips, [SongClip { pattern_id: "a".into(), start_measure: 2, length_measures: 1.0 }]);
+        assert_eq!(
+            song.clips,
+            [SongClip { pattern_id: "a".into(), start_measure: 2, length_measures: 1.0, offset_measures: 0.0 }]
+        );
         // A loop under a measure is kept (a song of one 2-beat clip); one of 0 is no loop.
         let short = json::parse(r#"{"name":"s","loopMeasures":0.5}"#).unwrap();
         assert_eq!(Song::from_json(&short, &ids(&[]), "s", &mut Vec::new()).unwrap().0.loop_measures, Some(0.5));
@@ -472,7 +490,12 @@ mod tests {
 
     #[test]
     fn lengths() {
-        let clip = |start, count| SongClip { pattern_id: "a".into(), start_measure: start, length_measures: count };
+        let clip = |start, count| SongClip {
+            pattern_id: "a".into(),
+            start_measure: start,
+            length_measures: count,
+            offset_measures: 0.0,
+        };
         let mut song = Song::from_json(&json::parse("{}").unwrap(), &HashSet::new(), "s", &mut Vec::new()).unwrap().0;
         assert_eq!(song.length_measures(), 0.0);
         song.clips = vec![clip(8, 4.0), clip(2, 0.75)];
@@ -488,7 +511,12 @@ mod tests {
     fn the_transport_wraps_on_the_loop() {
         const TICKS_PER_BEAT: f64 = 32.0;
         let tick = |measures: f64| measures * f64::from(BEATS_PER_MEASURE) * TICKS_PER_BEAT;
-        let clip = |start, count| SongClip { pattern_id: "a".into(), start_measure: start, length_measures: count };
+        let clip = |start, count| SongClip {
+            pattern_id: "a".into(),
+            start_measure: start,
+            length_measures: count,
+            offset_measures: 0.0,
+        };
         let mut song = Song::from_json(&json::parse("{}").unwrap(), &HashSet::new(), "s", &mut Vec::new()).unwrap().0;
         let at = |song: &Song, measures| song.measure_at_tick(tick(measures), TICKS_PER_BEAT);
 
@@ -523,6 +551,20 @@ mod tests {
     }
 
     #[test]
+    fn a_clip_with_an_offset_starts_inside_its_pattern() {
+        let patterns = [crate::Pattern { id: "a".into(), beat_count: 8, ..Default::default() }];
+        let text = r#"{"clips":[{"patternId":"a","startMeasure":1,"measureCount":3,"offsetMeasures":1.5}]}"#;
+        let (song, _) = Song::from_json(&json::parse(text).unwrap(), &ids(&["a"]), "s", &mut Vec::new()).unwrap();
+        assert_eq!(song.clips[0].offset_measures, 1.5);
+        let at_beat = |beat| song.active_clips_at(&patterns, beat, 1)[0];
+        // Beat 4, the clip's first: 6 beats into the 8 of its pattern.
+        assert_eq!((at_beat(4).loop_index, at_beat(4).local_tick), (0, 6));
+        assert_eq!((at_beat(6).loop_index, at_beat(6).local_tick), (1, 0), "then over");
+        let written = song.to_json();
+        assert!(written.to_json().contains(r#""offsetMeasures":1.5"#));
+    }
+
+    #[test]
     fn a_song_ending_on_a_short_clip_plays_it_before_looping() {
         // A 4-beat clip, then a 3-beat one at measure 1: the song is 1.75 measures.
         let patterns = [
@@ -533,6 +575,7 @@ mod tests {
             pattern_id: id.into(),
             start_measure: start,
             length_measures: measures_for_pattern(patterns.iter().find(|p| p.id == id).unwrap().beat_count),
+            offset_measures: 0.0,
         };
         let mut song = Song::from_json(&json::parse("{}").unwrap(), &HashSet::new(), "s", &mut Vec::new()).unwrap().0;
         song.clips = vec![clip("a", 0), clip("b", 1)];
