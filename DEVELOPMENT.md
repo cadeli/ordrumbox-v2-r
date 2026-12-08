@@ -246,9 +246,11 @@ Grid (clicks as in the piano roll); no snapshot changed:
 Song panel:
 
 - A song keeps the order of its rows (`rowOrder`, written only once a row is moved); moving a row no longer
-  reorders the library's patterns. Opening the panel while a pattern plays chooses the song mode, the pattern
-  playing on at its own tempo; the sound assignments (KIT card, Shift+H, J, K) change every pattern of the
+  reorders the library's patterns; the sound assignments (KIT card, Shift+H, J, K) change every pattern of the
   song. No snapshot changed.
+- Opening the song panel (F3, the header's SONG view) only shows it: it no longer chooses the song mode, so a
+  pattern playing plays on and Space still plays the pattern; the PATT/SONG switch alone chooses the mode. The
+  VIEW card has a SONG button of its own. No snapshot changed.
 
 Sound fixes of the review (lot 3, `REVIEW_LOTS.md`):
 

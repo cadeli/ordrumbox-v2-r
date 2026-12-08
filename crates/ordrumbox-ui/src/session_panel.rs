@@ -518,14 +518,35 @@ mod tests {
         s.mouse_up();
         assert!(!s.song_view_open());
         assert_eq!(lit(&s), [true, false]);
-        // Opening the song panel chooses the song mode; the other views leave it.
+        // The views, the song panel included, leave the mode as it is.
         s.run(crate::menu::Command::SongView);
         assert!(s.song_view_open());
-        assert_eq!(lit(&s), [false, true]);
+        assert_eq!(lit(&s), [true, false]);
         for view in [ViewButton::Grid, ViewButton::PianoRoll, ViewButton::Synth, ViewButton::Mixer, ViewButton::Song] {
             s.show_view(view);
-            assert_eq!(lit(&s), [false, true], "view {view:?}");
+            assert_eq!(lit(&s), [true, false], "view {view:?}");
         }
+    }
+
+    #[test]
+    fn the_song_view_button_shows_the_panel_without_choosing_the_mode() {
+        let mut s = session();
+        let c = view::header_controls(Scale::ONE);
+        let (_, song) =
+            ViewButton::ALL.into_iter().zip(c.views).find(|(button, _)| *button == ViewButton::Song).unwrap();
+        let lit = |s: &Session| {
+            let items = s.panel_layout(SIZE.0, SIZE.1, SIZE.2).items;
+            match panel::find(&items, Id::View(ViewButton::Song)).map(|item| &item.kind) {
+                Some(Kind::Nav { active, .. }) => *active,
+                other => panic!("song view: {other:?}"),
+            }
+        };
+        assert!(!lit(&s));
+        click(&mut s, song.x + 2, song.y + 2);
+        s.mouse_up();
+        assert!(s.song_view_open());
+        assert!(!s.is_song_mode(), "the view button does not choose the mode");
+        assert!(lit(&s));
     }
 
     #[test]

@@ -4,6 +4,7 @@
 use super::Session;
 use super::session_scenarios;
 use super::session_song::tests::{SIZE, find_spot, session};
+use super::session_types::PlayMode;
 use crate::menu::{Command, Item};
 use crate::song_view::SongSpot;
 use crate::ui_input::PointerShape;
@@ -47,16 +48,20 @@ fn the_pointer_shows_what_a_drag_on_a_clip_does() {
 }
 
 #[test]
-fn opening_the_song_while_a_pattern_plays_chooses_the_song_mode() {
+fn opening_the_song_while_a_pattern_plays_leaves_it_playing() {
     let (mut s, _audio) = session_scenarios::session(
         r#"{"bpm":100,"songs":[{"name":"s","bpm":150,"clips":[{"pattern":"a"}]}],"patterns":[{"name":"a"}]}"#,
     );
     s.toggle_play();
     s.toggle_song_view();
-    assert!(s.is_song_mode() && s.playing() && !s.song_playing());
+    assert!(s.song_view_open());
+    assert!(!s.is_song_mode(), "the view does not choose the mode");
+    assert!(s.playing() && !s.song_playing());
+    assert!((s.tempo() - 100.0).abs() < 1e-9, "BPM stays the pattern's");
+    // The mode switch plays the song at once, at the song's tempo.
+    s.show_mode(PlayMode::Song);
+    assert!(s.is_song_mode() && s.song_playing());
     assert!((s.tempo() - 150.0).abs() < 1e-9, "BPM is the song's");
     s.toggle_play();
     assert!(!s.playing());
-    s.toggle_play();
-    assert!(s.song_playing());
 }

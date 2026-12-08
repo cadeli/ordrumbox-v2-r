@@ -4,6 +4,7 @@ use crate::canvas::Canvas;
 use crate::frame::{body_top, footer_top, margin};
 use crate::menu;
 use crate::panel::Rect;
+use crate::panel::ViewButton;
 use crate::panel::hardware::CARD_HEAD;
 use crate::sample_overlay::{Overlay, Shape};
 use crate::scale::Scale;
@@ -50,6 +51,17 @@ fn every_trigger_has_one_button_in_the_live_card() {
     let mut shown = TRIGGER_ROWS.as_flattened().to_vec();
     shown.sort_by_key(|&t| t as usize);
     assert_eq!(shown, ordrumbox_core::Trigger::ALL);
+}
+
+#[test]
+fn every_view_has_a_button_of_its_own() {
+    for quarters in 4..=Scale::MAX.quarters() {
+        let scale = Scale::from_quarters(quarters);
+        let c = header_controls(scale);
+        for (button, rect) in ViewButton::ALL.into_iter().zip(c.views) {
+            assert!(rect.w > 0 && rect.h > 0, "scale {scale}: {button:?} has no button");
+        }
+    }
 }
 
 #[test]

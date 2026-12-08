@@ -246,27 +246,29 @@ fn a_pattern_chosen_while_playing_waits_for_the_loop_to_end_and_says_so() {
 }
 
 #[test]
-fn opening_the_song_view_chooses_the_song_and_lets_a_pattern_play_on() {
+fn opening_the_song_view_lets_a_pattern_play_on_and_says_how_to_hear_the_song() {
     let (mut s, mut audio) = session(LIBRARY);
     // A pattern playing goes on: the view opens, and says how to hear the song.
     s.toggle_play();
     s.toggle_song_view();
     run(&mut s, &mut audio, 1000);
     assert_eq!((mode(&s), s.workspace), (Mode::Pattern(0), Workspace::Song));
-    assert!(s.is_song_mode() && s.message.contains("SONG"), "{}", s.message);
-    // The SONG button plays the song at once.
+    assert!(!s.is_song_mode() && s.message.contains("SONG"), "{}", s.message);
+    // The SONG switch plays the song at once.
     s.switch_mode(PlayMode::Song);
     run(&mut s, &mut audio, 1000);
     assert_eq!(mode(&s), Mode::Song(0));
     s.toggle_play();
-    // Stopped, opening it chooses the song: Space plays it, from the grid too.
-    s.show_view(ViewButton::Grid);
+    // Stopped, the view leaves the mode as it is: back in the grid, Space plays the pattern.
+    s.switch_mode(PlayMode::Pattern);
     s.toggle_song_view();
+    assert!(s.song_view_open() && !s.is_song_mode());
     s.show_view(ViewButton::Grid);
     s.toggle_play();
     run(&mut s, &mut audio, 1000);
-    assert_eq!(mode(&s), Mode::Song(0));
+    assert_eq!(mode(&s), Mode::Pattern(0));
     assert_pass_frames(&s, 4.0, 120.0);
+    s.toggle_play();
 }
 
 // ─── the life of a pattern ──────────────────────────────────────────────────

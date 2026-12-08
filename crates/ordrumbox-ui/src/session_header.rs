@@ -193,8 +193,6 @@ impl Session {
         let kit_open = self.kit_editor.is_open();
         for (button, rect) in ViewButton::ALL.into_iter().zip(c.views) {
             let on = match button {
-                // The song's slot has no button: the mode switch is its own.
-                ViewButton::Song => continue,
                 ViewButton::Kit => kit_open,
                 _ => !kit_open && self.workspace.view_button() == button,
             };

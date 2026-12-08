@@ -51,8 +51,7 @@ impl GenerationTab {
 pub enum ViewButton {
     Grid,
     PianoRoll,
-    /// The song has no button of its own: it is the mode switch's (its slot
-    /// has no width).
+    /// The song panel, shown without choosing the song mode (`toggle_song_view`).
     Song,
     Synth,
     Mixer,

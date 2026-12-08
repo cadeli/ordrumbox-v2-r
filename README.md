@@ -187,9 +187,10 @@ that play: 1–9 (mute, Shift: solo) and Q–P (hear a track) are read by their 
   buttons as if pressed: yellow from the loop before, green while heard. It is saved with the pattern, one undo step, and the WAV
   and stem exports play it as it was heard (not the MIDI export).
 - **PATT** / **SONG** (the mode switch of the header): what **Space** plays, the
-  pattern in a loop or the song. Opening the song panel chooses **SONG**; a pattern
-  playing then plays on until **Space** stops it (a second **Space**, or **SONG**, plays the song). The other views (grid, piano roll, synth, mixer, and their
-  keys) leave the switch as it is. In song mode the grid and
+  pattern in a loop or the song. The switch is the only thing that chooses the mode:
+  opening the song panel (F3, the header's **SONG** view) shows it without changing
+  the mode, and a pattern playing plays on. The other views (grid, piano roll, synth,
+  mixer, and their keys) leave the switch as it is. In song mode the grid and
   the piano roll show the pattern the song is playing, with its playhead. Back from the
   song to the pattern, the pattern keeps the song's tempo.
 - **The PATTERN list** of the header opens on the styles, each with how many patterns it

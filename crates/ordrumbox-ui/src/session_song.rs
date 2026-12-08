@@ -18,7 +18,7 @@ use super::session_panel::PanelLayout;
 use super::session_song_automation::LanePaint;
 use super::session_song_loop::LoopDrag;
 use super::session_song_zoom::BarDrag;
-use super::session_types::{PlayMode, Workspace};
+use super::session_types::Workspace;
 use crate::panel::Id;
 use crate::panel::{self, Item, Kind, Rect};
 use crate::song_button::SongButton;
@@ -164,18 +164,16 @@ impl Session {
     }
 
     /// F3, View > Song: the song panel in the place of the grid, or back.
-    /// Opening it chooses the song mode, so that Space, BPM and REC act on
-    /// the song shown; a pattern playing is not interrupted for it (Space
-    /// stops it, then plays the song).
+    /// The view only: the mode switch alone chooses what Space, BPM and REC
+    /// act on, so a pattern playing is not interrupted.
     pub fn toggle_song_view(&mut self) {
         if self.workspace == Workspace::Song {
             return self.set_workspace(Workspace::Grid);
         }
         let is_pattern_playing = self.playing() && !self.song_playing();
-        self.choose_mode(PlayMode::Song);
         self.set_workspace(Workspace::Song);
         if is_pattern_playing {
-            self.message = "The pattern plays on: SONG (top left) or Space twice plays the song".into();
+            self.message = "The pattern plays on: the SONG switch (top left) plays the song".into();
         }
     }
 

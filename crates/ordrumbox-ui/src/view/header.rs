@@ -144,8 +144,7 @@ pub struct HeaderControls {
     /// Every track on a synth sound, every track back on auto-assign, a
     /// random sample on every track.
     pub kit_buttons: [Rect; 3],
-    /// The view buttons, as [`ViewButton::ALL`] lists them (the song's slot
-    /// is empty: the mode switch is its button).
+    /// The view buttons, as [`ViewButton::ALL`] lists them.
     pub views: [Rect; ViewButton::ALL.len()],
 }
 
@@ -284,7 +283,9 @@ pub fn header_controls(scale: Scale) -> HeaderControls {
     c.close();
 
     c.open();
-    let ([grid, roll, synth], [mixer, kit_view]) = c.rows([36, 36, 40], [36, 36]);
+    // The song takes the empty place of the second row's last column, so that
+    // no other button moves.
+    let ([grid, roll, synth], [mixer, kit_view, song]) = c.rows([36, 36, 40], [36, 36, 36]);
     c.close();
 
     let cards: [Rect; HeaderCard::ALL.len()] = std::array::from_fn(|i| c.cards.get(i).copied().unwrap_or_default());
@@ -295,8 +296,6 @@ pub fn header_controls(scale: Scale) -> HeaderControls {
     let band_led = |x| Rect::new(x, live.y + (CARD_HEAD - LED_SIZE) / 2 * s, LED_SIZE * s, LED_SIZE * s);
     let perform = band_led(live.x + CARD_PAD * s);
     let evolve = band_led(live.x + live.w - CARD_PAD * s - text_width(EVOLVE_LABEL, s) - (LED_SIZE + LED_GAP) * s);
-    // The song's slot, closed: the mode switch is its button.
-    let song = Rect::new(roll.x + roll.w, roll.y, 0, 0);
     HeaderControls {
         metal,
         cards,
