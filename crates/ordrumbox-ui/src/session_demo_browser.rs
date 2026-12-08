@@ -1,6 +1,6 @@
 //! File > Demos, in the session: the browser opened (also at the first
-//! start), its keys and clicks, and the song or pattern chosen copied into
-//! the library as one undo step, shown and played.
+//! start), its keys and clicks, and the song, the pattern or all the patterns
+//! chosen copied into the library as one undo step, shown and played.
 
 use ordrumbox_engine::Mode;
 use ordrumbox_logic::demo_catalog::{DemoItem, copy_demo};
@@ -53,29 +53,32 @@ impl Session {
     /// the library already holds is kept), then shown and played.
     fn load_demo(&mut self, style: usize, item: DemoItem) {
         let Some(demos) = self.demo_styles.get(style) else { return };
-        let name = demos.item_name(item).to_owned();
+        let name = match item {
+            DemoItem::AllPatterns => format!("The patterns of {}", demos.name()),
+            DemoItem::Song(_) | DemoItem::Pattern(_) => demos.item_name(item).to_owned(),
+        };
         let mut library = self.editor.library().clone();
         let Some(copied) = copy_demo(&mut library, demos.library(), item) else { return };
         self.chrome.overlay = None;
         if !copied.was_there {
             let selected_song = match copied.item {
                 DemoItem::Song(s) => s,
-                DemoItem::Pattern(_) => self.editor.selected_song(),
+                DemoItem::Pattern(_) | DemoItem::AllPatterns => self.editor.selected_song(),
             };
             self.editor.replace_library(library, selected_song, &format!("Load the demo {name}"));
             self.after_history(None);
         }
-        let added = if copied.was_there {
-            format!("{name} is already in your library")
-        } else {
-            match copied.added_pattern_count {
-                1 if matches!(item, DemoItem::Pattern(_)) => format!("{name} added to your library"),
-                count => format!("{name} added to your library with {count} pattern(s)"),
-            }
+        let added = match (item, copied.was_there, copied.added_pattern_count) {
+            (DemoItem::AllPatterns, true, _) => format!("{name} are already in your library"),
+            (_, true, _) => format!("{name} is already in your library"),
+            (DemoItem::AllPatterns, false, count) => format!("{name}: {count} pattern(s) added to your library"),
+            (DemoItem::Pattern(_), false, 1) => format!("{name} added to your library"),
+            (_, false, count) => format!("{name} added to your library with {count} pattern(s)"),
         };
         let played = match copied.item {
             DemoItem::Song(s) => self.play_loaded_song(s),
             DemoItem::Pattern(p) => self.play_loaded_pattern(p),
+            DemoItem::AllPatterns => String::new(),
         };
         self.message = format!("{added}{played}");
     }
@@ -134,7 +137,7 @@ mod tests {
         s.run(Command::Demos);
         assert!(matches!(s.chrome.overlay, Some(Overlay::Demos(_))));
         s.overlay_key(OverlayKey::Enter);
-        s.overlay_key(OverlayKey::Move(1));
+        s.overlay_key(OverlayKey::Move(2));
         s.overlay_key(OverlayKey::Enter);
         assert!(s.chrome.overlay.is_none(), "the browser closes on a load");
         let ids: Vec<&str> = s.editor.library().patterns.iter().map(|p| p.id.as_str()).collect();
@@ -161,6 +164,21 @@ mod tests {
         s.overlay_key(OverlayKey::Enter);
         assert_eq!(s.editor.library().songs.len(), 1, "loaded twice, kept once");
         assert!(s.message.starts_with("S is already in your library"), "{}", s.message);
+    }
+
+    #[test]
+    fn all_the_patterns_are_loaded_as_one_undo_step() {
+        let mut s = session();
+        s.run(Command::Demos);
+        s.overlay_key(OverlayKey::Enter);
+        s.overlay_key(OverlayKey::Move(1));
+        s.overlay_key(OverlayKey::Enter);
+        let ids: Vec<&str> = s.editor.library().patterns.iter().map(|p| p.id.as_str()).collect();
+        assert_eq!(ids, ["mine", "a", "b"]);
+        assert_eq!(s.pattern_index, 1, "the first of them shown");
+        assert!(s.message.starts_with("The patterns of Funk: 2 pattern(s) added"), "{}", s.message);
+        s.undo();
+        assert_eq!(s.editor.library().patterns.len(), 1, "one undo step takes them out");
     }
 
     #[test]

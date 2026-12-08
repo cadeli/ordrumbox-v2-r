@@ -40,6 +40,8 @@ fn the_keys_open_a_style_and_load_an_item() {
     assert_eq!(b.style, Some(1));
     assert_eq!(b.key(&OverlayKey::Enter, &styles), Outcome::Load { style: 1, item: DemoItem::Song(0) });
     b.key(&OverlayKey::Move(1), &styles);
+    assert_eq!(b.key(&OverlayKey::Enter, &styles), Outcome::Load { style: 1, item: DemoItem::AllPatterns });
+    b.key(&OverlayKey::Move(1), &styles);
     assert_eq!(b.key(&OverlayKey::Enter, &styles), Outcome::Load { style: 1, item: DemoItem::Pattern(0) });
     b.key(&OverlayKey::Edge(Edge::End), &styles);
     assert_eq!(b.key(&OverlayKey::Enter, &styles), Outcome::Load { style: 1, item: DemoItem::Pattern(2) });
@@ -132,8 +134,10 @@ fn a_click_opens_a_tile_goes_back_and_loads_a_row() {
     let (x, y) = inside(layout.tile_rect(2));
     assert_eq!(b.click(&layout, &styles, x, y), Outcome::Browsing);
     assert_eq!(b.style, Some(5));
-    let row = (layout.area.x + 2, layout.area.y + layout.line + 2);
+    let row = (layout.area.x + 2, layout.area.y + 2 * layout.line + 2);
     assert_eq!(b.click(&layout, &styles, row.0, row.1), Outcome::Load { style: 5, item: DemoItem::Pattern(1) });
+    let all = (layout.area.x + 2, layout.area.y + 2);
+    assert_eq!(b.click(&layout, &styles, all.0, all.1), Outcome::Load { style: 5, item: DemoItem::AllPatterns });
     let back = layout.back_line();
     b.click(&layout, &styles, back.x + 2, back.y + 2);
     assert_eq!(b.style, None);

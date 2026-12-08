@@ -386,7 +386,8 @@ fn draw_tile(canvas: &mut Canvas, r: Rect, (index, style): (usize, &DemoStyle), 
     canvas.text(left, counts_y, &fit(&counts(style), room, s), s, theme::muted());
 }
 
-/// What an item is and its length: ("song", "32 measures"), ("pattern", "8 beats").
+/// What an item is and its length: ("song", "32 measures"), ("pattern", "8 beats"),
+/// ("group", "12 patterns").
 fn item_kind_and_length(style: &DemoStyle, item: DemoItem) -> (&'static str, String) {
     let library = style.library();
     match item {
@@ -398,6 +399,7 @@ fn item_kind_and_length(style: &DemoStyle, item: DemoItem) -> (&'static str, Str
             let beats = library.patterns.get(i).map_or(0, |pattern| pattern.beat_count);
             ("pattern", format!("{beats} beats"))
         }
+        DemoItem::AllPatterns => ("group", format!("{} patterns", library.patterns.len())),
     }
 }
 
