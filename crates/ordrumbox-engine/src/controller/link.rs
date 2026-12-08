@@ -51,6 +51,32 @@ impl Default for Scope {
     }
 }
 
+impl Scope {
+    /// Write the mono mix of `left` and `right` after the samples already
+    /// there: up to the ring's end, then from its start. Of a block longer
+    /// than the ring, its last [`SCOPE_SIZE`] samples stay.
+    pub(super) fn push(&mut self, left: &[f32], right: &[f32]) {
+        let frames = left.len().min(right.len());
+        let skip = frames.saturating_sub(SCOPE_SIZE);
+        let (left, right) = (&left[skip..frames], &right[skip..frames]);
+        let at = (self.at + skip) % SCOPE_SIZE;
+        let head = left.len().min(SCOPE_SIZE - at);
+        let (head_l, tail_l) = left.split_at(head);
+        let (head_r, tail_r) = right.split_at(head);
+        let (start, end) = self.samples.split_at_mut(at);
+        mix_into(&mut end[..head], head_l, head_r);
+        mix_into(&mut start[..tail_l.len()], tail_l, tail_r);
+        self.at = (at + left.len()) % SCOPE_SIZE;
+    }
+}
+
+/// `out` set to the mean of `left` and `right`, sample by sample.
+fn mix_into(out: &mut [f32], left: &[f32], right: &[f32]) {
+    for ((sample, l), r) in out.iter_mut().zip(left).zip(right) {
+        *sample = (l + r) * 0.5;
+    }
+}
+
 /// What the engine publishes after each callback, read as one snapshot: a
 /// seqlock, odd `seq` while the audio side writes. The audio side never waits;
 /// the UI reads again when a write was under way.
@@ -172,4 +198,27 @@ pub(super) fn release<T>(list: &mut VecDeque<Arc<T>>, keep_last: bool) {
         i += 1;
         keep
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_scope_ring_wraps_as_one_sample_at_a_time_would() {
+        let (mut ring, mut reference) = (Scope::default(), Scope::default());
+        let mut next = 0.0_f32;
+        for frames in [100, SCOPE_SIZE - 50, 3, SCOPE_SIZE, 0, SCOPE_SIZE * 2 + 7, 1] {
+            let left: Vec<f32> = (0..frames).map(|i| next + i as f32).collect();
+            let right: Vec<f32> = left.iter().map(|l| -l * 0.5).collect();
+            next += frames as f32;
+            ring.push(&left, &right);
+            for (l, r) in left.iter().zip(&right) {
+                reference.samples[reference.at] = (l + r) * 0.5;
+                reference.at = (reference.at + 1) % SCOPE_SIZE;
+            }
+            assert_eq!(ring.at, reference.at, "after {frames}");
+            assert_eq!(ring.samples, reference.samples, "after {frames}");
+        }
+    }
 }

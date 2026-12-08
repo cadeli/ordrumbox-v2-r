@@ -70,10 +70,7 @@ pub struct Analysis {
 fn mono(buffer: &SampleBuffer) -> Vec<f32> {
     match &buffer.right {
         None => buffer.left.clone(),
-        Some(right) => {
-            let length = buffer.left.len().min(right.len());
-            (0..length).map(|i| (buffer.left[i] + right[i]) * 0.5).collect()
-        }
+        Some(right) => buffer.left.iter().zip(right).map(|(l, r)| (l + r) * 0.5).collect(),
     }
 }
 
@@ -109,7 +106,7 @@ fn analysis_frame(samples: &[f32], target: usize) -> Vec<f32> {
 /// (the first strong peak near it), as a frequency, with its confidence.
 fn fundamental(frame: &[f32], sample_rate: f64) -> (Option<f64>, f64) {
     let mean = frame.iter().fold(0.0, |sum, &v| sum + f64::from(v)) / frame.len() as f64;
-    let normalized: Vec<f64> = frame.iter().map(|&v| f64::from((f64::from(v) - mean) as f32)).collect();
+    let normalized: Vec<f64> = frame.iter().map(|&v| f64::from(v) - mean).collect();
     let max_lag = (normalized.len() - 1).min((sample_rate / MIN_FUNDAMENTAL_HZ).floor() as usize);
     let min_lag = ((sample_rate / MAX_FUNDAMENTAL_HZ).floor() as usize).max(1);
     let energy = normalized.iter().fold(0.0, |sum, v| sum + v * v);

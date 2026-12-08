@@ -57,11 +57,17 @@ impl SampleBuffer {
     pub(crate) fn read(channel: &[f32], position: f64) -> f32 {
         let index = position.floor();
         let frac = (position - index) as f32;
-        let at = |offset: i64| {
-            let i = index as i64 + offset;
-            if i < 0 { 0.0 } else { channel.get(i as usize).copied().unwrap_or(0.0) }
+        // Saturating: a position far out of the buffer reads silence.
+        let first = (index as i64).saturating_sub(1);
+        let [y0, y1, y2, y3] = match usize::try_from(first).map(|first| channel.get(first..first.saturating_add(4))) {
+            // Inside the buffer, the four points in one slice.
+            Ok(Some(&[y0, y1, y2, y3])) => [y0, y1, y2, y3],
+            // At its edges (or before it), silence where there is no frame.
+            _ => std::array::from_fn(|offset| {
+                let i = first.saturating_add(offset as i64);
+                usize::try_from(i).map_or(0.0, |i| channel.get(i).copied().unwrap_or(0.0))
+            }),
         };
-        let (y0, y1, y2, y3) = (at(-1), at(0), at(1), at(2));
         let c1 = 0.5 * (y2 - y0);
         let c2 = y0 - 2.5 * y1 + 2.0 * y2 - 0.5 * y3;
         let c3 = 0.5 * (y3 - y0) + 1.5 * (y1 - y2);
@@ -94,5 +100,19 @@ mod tests {
         assert!((SampleBuffer::read(&line, 2.5) - 2.5).abs() < 1e-6);
         assert_eq!(SampleBuffer::read(&line, 10.0), 0.0);
         assert_eq!(SampleBuffer::read(&line, -3.0), 0.0);
+        // Inside and at the edges, as reading each point apart, silence outside.
+        let point = |i: i64| usize::try_from(i).map_or(0.0, |i| line.get(i).copied().unwrap_or(0.0));
+        for tenth in -30..70 {
+            let position = f64::from(tenth) / 10.0;
+            let index = position.floor() as i64;
+            let [y0, y1, y2, y3] = [point(index - 1), point(index), point(index + 1), point(index + 2)];
+            let frac = (position - position.floor()) as f32;
+            let c1 = 0.5 * (y2 - y0);
+            let c2 = y0 - 2.5 * y1 + 2.0 * y2 - 0.5 * y3;
+            let c3 = 0.5 * (y3 - y0) + 1.5 * (y1 - y2);
+            assert_eq!(SampleBuffer::read(&line, position), ((c3 * frac + c2) * frac + c1) * frac + y1, "{position}");
+        }
+        assert_eq!(SampleBuffer::read(&line, f64::MAX), 0.0);
+        assert_eq!(SampleBuffer::read(&line, f64::MIN), 0.0);
     }
 }

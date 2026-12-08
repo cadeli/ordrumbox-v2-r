@@ -3,6 +3,10 @@
 
 /// Bias of the tape saturation: the curve is asymmetric (even harmonics).
 const TAPE_BIAS: f64 = 0.25;
+/// `TAPE_BIAS.tanh()`, written out: `tanh` is not a `const fn` (a test checks it).
+const TAPE_BIAS_TANH: f64 = 0.244_918_662_403_709_13;
+/// The tape curve's slope at 0, which it is divided by for a unity slope.
+const TAPE_SLOPE: f64 = 1.0 - TAPE_BIAS_TANH * TAPE_BIAS_TANH;
 /// Below this step between two samples, the clipper's anti-aliasing takes
 /// the clip of their midpoint (the divided difference would lose precision).
 const CLIP_ADAA_EPSILON: f64 = 1e-6;
@@ -53,8 +57,7 @@ pub(super) fn shape(x: f64, drive: f64, curve: Saturation, mix: f64, out: f64) -
         Saturation::HardClip => d.clamp(-1.0, 1.0),
         Saturation::Tape => {
             // Biased and re-centred (0 stays 0), unity slope at 0.
-            let bias = TAPE_BIAS.tanh();
-            ((d + TAPE_BIAS).tanh() - bias) / (1.0 - bias * bias)
+            ((d + TAPE_BIAS).tanh() - TAPE_BIAS_TANH) / TAPE_SLOPE
         }
     };
     (x * (1.0 - mix) + s * mix) * out
@@ -82,6 +85,11 @@ pub(super) fn clip_adaa(x: f64, prev: f64) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_tape_bias_is_written_out_right() {
+        assert!((TAPE_BIAS_TANH - TAPE_BIAS.tanh()).abs() <= f64::EPSILON);
+    }
 
     #[test]
     fn tape_saturation_keeps_silence_and_bends_one_side_more() {

@@ -1,6 +1,6 @@
 //! The audio-callback side of playback.
 
-use super::link::{Command, Inbox, Link, SCOPE_SIZE, Scope, Snapshot, try_lock};
+use super::link::{Command, Inbox, Link, Scope, Snapshot, try_lock};
 use crate::engine::{Engine, HostMix, HostTransport, host_pass};
 use crate::midi::{BlockClock, BlockNote};
 use std::sync::Arc;
@@ -106,10 +106,7 @@ impl AudioSide {
                 *level = *peak;
             }
         }
-        for (l, r) in left.iter().zip(right.iter()) {
-            self.scope.samples[self.scope.at] = (l + r) * 0.5;
-            self.scope.at = (self.scope.at + 1) % SCOPE_SIZE;
-        }
+        self.scope.push(left, right);
         if let Some(mut scope) = try_lock(&self.link.scope) {
             scope.samples.copy_from_slice(&self.scope.samples);
             scope.at = self.scope.at;

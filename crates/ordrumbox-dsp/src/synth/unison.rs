@@ -85,8 +85,11 @@ fn sum_layers(
 
 /// The layers of an oscillator of `wave` (and `width`, [`super::oscillator::oscillator`]) moved on by a sample at `frequency`
 /// Hz: `phases` and `cycles` hold one entry per layer of `layers`. The wave
-/// is chosen once, and each choice runs its own tight loop; a square is
-/// high for `width` of its cycle.
+/// is chosen once a sample, and each choice runs its own tight loop over the
+/// layers; a square is high for `width` of its cycle. The voice moves its
+/// oscillators on together, a sample at a time (FM, sync and ring couple
+/// them), so the choice cannot leave the sample loop: it is always the same
+/// branch in a block.
 #[inline]
 pub(super) fn unison_oscillator(
     tables: WaveTables,

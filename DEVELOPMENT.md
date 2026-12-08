@@ -1151,3 +1151,6 @@ samples and are unchanged. In the demos, a bass now sits at the level of the kic
 both, was −20 dB for the bass) and the pianos and leads between the kick and the snare. A preset the user edited
 keeps its own copy in the library, and a kit of the user's `kits.json`, its own entries: both keep their level.
 `shipped.rs` checks it (`the_synth_presets_play_as_loud_as_the_kit_samples`). No snapshot changed.
+
+A sample's pitch analysis (`analysis.rs`, `fundamental`) correlates the frame centred in `f64`: each centred value was
+rounded to `f32` first, a step kept from the web version. No snapshot changed (`tests/analysis.rs`).

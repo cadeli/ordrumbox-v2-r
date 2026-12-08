@@ -1,19 +1,20 @@
 //! The second filter as a block of a note runs it: its coefficients while
 //! nothing moves them, its routing, and how the two filters are mixed in parallel.
 
-use super::filter::cutoff_coefficient;
+use super::filter::{coefficients, cutoff_coefficient};
 use super::patch::{Filter2, Filter2Routing};
 use super::within;
-use crate::svf::tap_weights;
+use crate::svf::{SvfCoeffs, tap_weights};
 
-/// The second filter of a block: its taps, its cutoff, the coefficient and
-/// damping while nothing moves it, and in parallel the gains of the two filters.
+/// The second filter of a block: its taps, its cutoff, its damping and the
+/// coefficients while nothing moves it, and in parallel the gains of the two filters.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Filter2Stage {
     pub(super) weights: [f64; 3],
     pub(super) freq: f64,
-    pub(super) g: f64,
     pub(super) k: f64,
+    /// The coefficients while nothing moves the cutoff.
+    pub(super) coefficients: SvfCoeffs,
     pub(super) routing: Filter2Routing,
     pub(super) balance: f64,
     /// The gains of the first and the second filter at [`Self::balance`].
@@ -22,11 +23,13 @@ pub(super) struct Filter2Stage {
 
 impl Filter2Stage {
     pub(super) fn new(filter: &Filter2, sample_rate: f64) -> Self {
+        let g = cutoff_coefficient(filter.freq, sample_rate);
+        let k = 1.0 / within(filter.q, crate::SYNTH_MIN_Q, crate::SYNTH_MAX_Q);
         Self {
             weights: tap_weights(filter.mode),
             freq: filter.freq,
-            g: cutoff_coefficient(filter.freq, sample_rate),
-            k: 1.0 / within(filter.q, crate::SYNTH_MIN_Q, crate::SYNTH_MAX_Q),
+            k,
+            coefficients: coefficients(g, k),
             routing: filter.routing,
             balance: filter.balance,
             gains: balance_gains(filter.balance),

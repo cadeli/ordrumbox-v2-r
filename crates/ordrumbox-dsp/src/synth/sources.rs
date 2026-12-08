@@ -19,7 +19,12 @@ impl SynthVoice {
     ) -> [f64; 3] {
         let mut detuned = [0.0; 3];
         for (n, frequency) in detuned.iter_mut().enumerate() {
-            *frequency = p.osc_freq[n] * cents_ratio(modulated(mods, p.osc_detune[n], DETUNE_SLOTS[n]));
+            let ratio = if is_moved(mods, DETUNE_SLOTS[n]) {
+                cents_ratio(modulated(mods, p.osc_detune[n], DETUNE_SLOTS[n]))
+            } else {
+                b.detune_ratios[n]
+            };
+            *frequency = p.osc_freq[n] * ratio;
         }
         if pitch_env != 1.0 {
             detuned = detuned.map(|frequency| frequency * pitch_env);
@@ -35,7 +40,7 @@ impl SynthVoice {
         }
         let pitch = late[Late::Pitch];
         if pitch.abs() > SILENT {
-            let ratio = ((pitch * 1200.0) * LN2_OVER_1200).exp();
+            let ratio = cents_ratio(pitch * 1200.0);
             [f1, f2, f3] = [f1 * ratio, f2 * ratio, f3 * ratio];
         }
         let boost = fm_amount * late[Late::FmBoost];
@@ -235,11 +240,11 @@ impl SynthVoice {
         let raw = self.noise_source(p, b, mods) * level;
         let freq = modulated(mods, p.noise_filter_freq, Slot::NoiseFreq);
         let q = within(modulated(mods, p.noise_filter_q, Slot::NoiseQ), crate::SYNTH_MIN_Q, crate::SYNTH_MAX_Q);
-        let (g, k) = if freq != p.noise_filter_freq || q != p.noise_filter_q {
-            (cutoff_coefficient(freq, b.sample_rate), 1.0 / q)
+        let coefficients = if freq != p.noise_filter_freq || q != p.noise_filter_q {
+            coefficients(cutoff_coefficient(freq, b.sample_rate), 1.0 / q)
         } else {
-            (b.noise_g, b.noise_k)
+            b.noise_coefficients
         };
-        tap(self.noise_filter.step(raw, &coefficients(g, k)), b.noise_weights)
+        tap(self.noise_filter.step(raw, &coefficients), b.noise_weights)
     }
 }

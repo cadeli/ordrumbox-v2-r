@@ -4,6 +4,7 @@
 use std::f64::consts::PI;
 
 use super::within;
+use crate::slope::{self, FilterMode};
 use crate::svf::SvfCoeffs;
 
 /// Highest filter cutoff, as a fraction of the sample rate.
@@ -30,6 +31,29 @@ pub(super) fn octaves_towards(cutoff: f64, end: f64, depth: f64) -> f64 {
 #[inline]
 pub(super) fn coefficients(g: f64, k: f64) -> SvfCoeffs {
     SvfCoeffs::new(within(g, 0.0001, 10.0), within(k, 0.05, 10.0))
+}
+
+/// The coefficients of the main filter's stages at one cutoff and damping:
+/// the first stage's, and for 24 dB/oct the second's and its output gain.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct FilterStages {
+    pub(super) first: SvfCoeffs,
+    pub(super) second: SvfCoeffs,
+    pub(super) gain_2: f64,
+}
+
+impl FilterStages {
+    /// The stages at coefficient `g` and damping `k` of a filter in `mode`,
+    /// two of them when `is_steep`.
+    #[inline]
+    pub(super) fn new(g: f64, k: f64, mode: FilterMode, is_steep: bool) -> Self {
+        if !is_steep {
+            let first = coefficients(g, k);
+            return Self { first, second: first, gain_2: 1.0 };
+        }
+        let (k1, k2, gain_2) = slope::stages(k, mode);
+        Self { first: coefficients(g, k1), second: coefficients(g, k2), gain_2 }
+    }
 }
 
 #[cfg(test)]

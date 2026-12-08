@@ -18,8 +18,8 @@
 use std::f64::consts::PI;
 
 use crate::lfo::{self, Wave};
-use crate::slope::{self, FilterMode};
-use crate::svf::{Svf, tap, tap_weights};
+use crate::slope::FilterMode;
+use crate::svf::{Svf, SvfCoeffs, tap, tap_weights};
 
 mod cross_mod;
 mod drive;
@@ -39,7 +39,7 @@ pub use cross_mod::ring;
 use cross_mod::{Moved, cycle_starts, restart};
 pub use drive::saturate;
 use envelope::{Envelope, FilterEnvelope, Segment};
-use filter::{coefficients, cutoff_coefficient, octaves_towards};
+use filter::{FilterStages, coefficients, cutoff_coefficient, octaves_towards};
 use filter2::Filter2Stage;
 pub use filter2::balance_gains;
 pub use modulation::lfo_swing;
@@ -106,10 +106,9 @@ struct Block<'a> {
     filter_mode: FilterMode,
     filter_weights: [f64; 3],
     is_steep: bool,
-    /// The filter's Q, coefficient and damping while nothing modulates it.
+    /// The filter's Q, and its stages' coefficients, while nothing modulates it.
     q: f64,
-    g: f64,
-    k: f64,
+    filter_stages: FilterStages,
     /// Width of each oscillator ([`patch::SynthPatch::osc_width`]), within what the band-limiting allows.
     widths: [f64; 3],
     /// Whether the pitch envelope runs: it has an offset, or something may give it one.
@@ -124,8 +123,15 @@ struct Block<'a> {
     /// Shift register steps a sample, 0–1.
     noise_step: f64,
     noise_weights: [f64; 3],
-    noise_g: f64,
-    noise_k: f64,
+    /// The noise filter's coefficients while nothing modulates it.
+    noise_coefficients: SvfCoeffs,
+    /// The frequency ratio of each oscillator's detune while nothing modulates it.
+    detune_ratios: [f64; 3],
+    /// Whether the matrix has a route: without one, every slot stays 0 for the whole block.
+    has_matrix: bool,
+    /// The amplitude and modulation envelopes while the matrix has no route.
+    envelope: Adsr,
+    mod_envelope: Adsr,
     pan_left: f64,
     pan_right: f64,
     /// The layers of each oscillator and how many are used.
@@ -150,6 +156,7 @@ impl<'a> Block<'a> {
             lfo_wave(&p.lfo2, p.bypass.lfo2, MatrixSource::Lfo2),
         ];
         let lfo_delays = [p.lfo1.delay_seconds.max(0.0), p.lfo2.delay_seconds.max(0.0)];
+        let at_rest = Mods::default();
         Self {
             tables: WaveTables { sine: sine_table(), bank: wavetables(), source },
             sample_rate,
@@ -160,14 +167,19 @@ impl<'a> Block<'a> {
             filter2: p.filter2.map(|filter| Filter2Stage::new(&filter, sample_rate)),
             runs_mod_env: matrix.reads(MatrixSource::ModEnvelope) && !p.bypass.mod_env,
             has_late: matrix.has_late(),
+            has_matrix: !matrix.is_empty(),
             matrix,
             matrix_lfo_waves,
             filter_mode: p.filter_type,
             filter_weights: tap_weights(p.filter_type),
             is_steep: p.filter_slope.is_steep(),
             q,
-            g: cutoff_coefficient(p.filter_freq, sample_rate),
-            k: 1.0 / q,
+            filter_stages: FilterStages::new(
+                cutoff_coefficient(p.filter_freq, sample_rate),
+                1.0 / q,
+                p.filter_type,
+                p.filter_slope.is_steep(),
+            ),
             widths: p.osc_width.map(|width| within(width, WIDTH_MIN, WIDTH_MAX)),
             has_pitch_env: !p.bypass.pitch_env
                 && (p.pitch_env.amount != 0.0 || is_targeted(p, MatrixTarget::PitchEnvAmount)),
@@ -177,8 +189,13 @@ impl<'a> Block<'a> {
             noise_mode: p.noise_mode,
             noise_step: within(p.noise_rate / sample_rate, 0.0, 1.0),
             noise_weights: tap_weights(p.noise_filter_type),
-            noise_g: cutoff_coefficient(p.noise_filter_freq, sample_rate),
-            noise_k: 1.0 / within(p.noise_filter_q, crate::SYNTH_MIN_Q, crate::SYNTH_MAX_Q),
+            noise_coefficients: coefficients(
+                cutoff_coefficient(p.noise_filter_freq, sample_rate),
+                1.0 / within(p.noise_filter_q, crate::SYNTH_MIN_Q, crate::SYNTH_MAX_Q),
+            ),
+            detune_ratios: p.osc_detune.map(cents_ratio),
+            envelope: modulated_adsr(&at_rest, p.envelope, ENV_SLOTS),
+            mod_envelope: modulated_adsr(&at_rest, p.mod_envelope, MOD_ENV_SLOTS),
             pan_left: ((pan + 1.0) * PI / 4.0).cos(),
             pan_right: ((pan + 1.0) * PI / 4.0).sin(),
             layers: layers(layer_count, p.unison_detune, p.unison_spread),
@@ -345,9 +362,7 @@ impl SynthVoice {
         }
         let patch = self.patch;
         let block = Block::new(&patch, f64::from(sample_rate), source);
-        // Without a route, every slot stays 0 for the whole block.
         let mut mods = Mods::default();
-        let has_matrix = !block.matrix.is_empty();
         for (i, (out_left, out_right)) in left.iter_mut().zip(right.iter_mut()).enumerate() {
             let time = (first_frame + i as u64) as f64 / block.sample_rate;
             let t = time - self.start_time;
@@ -355,7 +370,7 @@ impl SynthVoice {
                 continue;
             }
             self.step_lfos(&patch, &block, time);
-            if has_matrix {
+            if block.has_matrix {
                 block.matrix.apply(&self.sources, &mut mods);
             }
             let y = self.sample(&patch, &block, &mods, time, t);
@@ -409,7 +424,7 @@ impl SynthVoice {
     /// The left and right samples at `time`, `t` seconds into the note, before the pan.
     #[inline]
     fn sample(&mut self, p: &SynthPatch, b: &Block, mods: &Mods, time: f64, t: f64) -> [f64; 2] {
-        let env = modulated_adsr(mods, p.envelope, ENV_SLOTS);
+        let env = if b.has_matrix { modulated_adsr(mods, p.envelope, ENV_SLOTS) } else { b.envelope };
         self.step_mod_env(p, b, mods, time, t);
         // After the modulation envelope: the late values read it as it is now.
         let late = if b.has_late { b.matrix.late(&self.sources) } else { LateMods::default() };
@@ -476,7 +491,8 @@ impl SynthVoice {
         if self.is_released(time) {
             self.mod_env.release(t);
         }
-        let level = self.mod_env.step(t, modulated_adsr(mods, p.mod_envelope, MOD_ENV_SLOTS), 1.0, |norm| norm);
+        let adsr = if b.has_matrix { modulated_adsr(mods, p.mod_envelope, MOD_ENV_SLOTS) } else { b.mod_envelope };
+        let level = self.mod_env.step(t, adsr, 1.0, |norm| norm);
         self.sources.mod_envelope = level;
     }
 
@@ -541,12 +557,11 @@ impl SynthVoice {
     /// block's coefficient and gains unless the matrix moves them.
     #[inline]
     fn filter_2nd(&mut self, b: &Block, mods: &Mods, stage: &Filter2Stage, first: [f64; 2], dry: [f64; 2]) -> [f64; 2] {
-        let g = if is_moved(mods, Slot::Filter2) {
-            cutoff_coefficient(modulated(mods, stage.freq, Slot::Filter2), b.sample_rate)
+        let coefficients = if is_moved(mods, Slot::Filter2) {
+            coefficients(cutoff_coefficient(modulated(mods, stage.freq, Slot::Filter2), b.sample_rate), stage.k)
         } else {
-            stage.g
+            stage.coefficients
         };
-        let coefficients = coefficients(g, stage.k);
         let x = match stage.routing {
             Filter2Routing::Serial => first,
             Filter2Routing::Parallel => dry,
@@ -571,15 +586,15 @@ impl SynthVoice {
     #[inline]
     fn filter(&mut self, b: &Block, mods: &Mods, x: [f64; 2], cutoff: f64, is_swept: bool) -> [f64; 2] {
         let is_modulated = is_swept || is_moved(mods, Slot::Filter) || is_moved(mods, Slot::FilterQ);
-        let (g, k) = if is_modulated {
+        let stages = if is_modulated {
             let q = within(modulated(mods, b.q, Slot::FilterQ), crate::SYNTH_MIN_Q, crate::SYNTH_MAX_Q);
-            (cutoff_coefficient(cutoff, b.sample_rate), 1.0 / q)
+            FilterStages::new(cutoff_coefficient(cutoff, b.sample_rate), 1.0 / q, b.filter_mode, b.is_steep)
         } else {
-            (b.g, b.k)
+            b.filter_stages
         };
-        let left = filter_channel(&mut self.filter, &mut self.filter_2, b, g, k, x[0]);
+        let left = filter_channel(&mut self.filter, &mut self.filter_2, b, &stages, x[0]);
         let right = if b.is_stereo {
-            filter_channel(&mut self.filter_right, &mut self.filter_right_2, b, g, k, x[1])
+            filter_channel(&mut self.filter_right, &mut self.filter_right_2, b, &stages, x[1])
         } else {
             left
         };
@@ -596,16 +611,14 @@ fn osc_widths(b: &Block, mods: &Mods, base: [f64; 3]) -> [f64; 3] {
     std::array::from_fn(|n| within(modulated(mods, base[n], WIDTH_SLOTS[n]), WIDTH_MIN, WIDTH_MAX))
 }
 
-/// `x` through the filter stages `first` and `second` (24 dB/oct only), at
-/// coefficient `g` and damping `k`.
+/// `x` through the filter stages `first` and `second` (24 dB/oct only), at `stages`.
 #[inline]
-fn filter_channel(first: &mut Svf, second: &mut Svf, b: &Block, g: f64, k: f64, x: f64) -> f64 {
+fn filter_channel(first: &mut Svf, second: &mut Svf, b: &Block, stages: &FilterStages, x: f64) -> f64 {
+    let stage_1 = tap(first.step(x, &stages.first), b.filter_weights);
     if !b.is_steep {
-        return tap(first.step(x, &coefficients(g, k)), b.filter_weights);
+        return stage_1;
     }
-    let (k1, k2, gain_2) = slope::stages(k, b.filter_mode);
-    let stage_1 = tap(first.step(x, &coefficients(g, k1)), b.filter_weights);
-    tap(second.step(stage_1, &coefficients(g, k2)), b.filter_weights) * gain_2
+    tap(second.step(stage_1, &stages.second), b.filter_weights) * stages.gain_2
 }
 
 #[cfg(test)]

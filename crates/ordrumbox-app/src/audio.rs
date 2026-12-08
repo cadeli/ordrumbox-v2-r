@@ -101,6 +101,29 @@ pub fn start(bank: Arc<SampleBank>, scales: Scales, synths: SynthPresets) -> Sta
     Ok((Box::new(Output { _stream: stream, device: name, sample_rate: config.sample_rate, error }), controller))
 }
 
+/// `left` and `right` written into `out`, interleaved on `channels`
+/// channels: their mean on one, else the first two, the others silent. The
+/// case is chosen once for the block.
+fn interleave<T: SizedSample + FromSample<f32>>(out: &mut [T], channels: usize, left: &[f32], right: &[f32]) {
+    match channels {
+        0 => {}
+        1 => {
+            for ((mono, l), r) in out.iter_mut().zip(left).zip(right) {
+                *mono = T::from_sample((l + r) * 0.5);
+            }
+        }
+        _ => {
+            for ((frame, &l), &r) in out.chunks_exact_mut(channels).zip(left).zip(right) {
+                if let [first, second, rest @ ..] = frame {
+                    *first = T::from_sample(l);
+                    *second = T::from_sample(r);
+                    rest.fill(T::from_sample(0.0));
+                }
+            }
+        }
+    }
+}
+
 fn build<T>(
     device: &cpal::Device,
     config: &StreamConfig,
@@ -143,21 +166,30 @@ where
                 }
                 crate::midi_out::send_block(&mut audio, done, rate);
                 done += frames;
-                for (i, frame) in chunk.chunks_mut(channels).enumerate() {
-                    match frame {
-                        [mono] => *mono = T::from_sample((left[i] + right[i]) * 0.5),
-                        [l, r, rest @ ..] => {
-                            *l = T::from_sample(left[i]);
-                            *r = T::from_sample(right[i]);
-                            rest.fill(T::from_sample(0.0));
-                        }
-                        [] => {}
-                    }
-                }
+                interleave(chunk, channels, &left[..frames], &right[..frames]);
             }
         },
         // Called outside the audio callback: it may lock and allocate.
         move |err| *error.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(err.to_string()),
         None,
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_block_is_interleaved_on_one_two_or_more_channels() {
+        let (left, right) = ([0.5, -1.0], [0.25, 1.0]);
+        let mut mono = [9.0_f32; 2];
+        interleave(&mut mono, 1, &left, &right);
+        assert_eq!(mono, [0.375, 0.0]);
+        let mut stereo = [9.0_f32; 4];
+        interleave(&mut stereo, 2, &left, &right);
+        assert_eq!(stereo, [0.5, 0.25, -1.0, 1.0]);
+        let mut quad = [9.0_f32; 8];
+        interleave(&mut quad, 4, &left, &right);
+        assert_eq!(quad, [0.5, 0.25, 0.0, 0.0, -1.0, 1.0, 0.0, 0.0]);
+    }
 }

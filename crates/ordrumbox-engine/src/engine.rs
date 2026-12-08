@@ -58,6 +58,13 @@ fn held_index(note: MidiNote) -> Option<usize> {
     (channel < CHANNEL_COUNT && key < KEY_COUNT).then_some(channel * KEY_COUNT + key)
 }
 
+/// Queue a MIDI note on `notes_out`, unless [`NOTES_OUT`] are waiting already.
+fn queue(notes_out: &mut Vec<NoteOut>, note: NoteOut) {
+    if notes_out.len() < notes_out.capacity() {
+        notes_out.push(note);
+    }
+}
+
 /// Where playback is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Position {
@@ -82,6 +89,7 @@ struct LiveNote {
 /// A MIDI note sent and not ended yet.
 #[derive(Debug, Clone, Copy)]
 struct Held {
+    note: MidiNote,
     /// When it started and when it ends, in clock frames.
     on: u64,
     off: u64,
@@ -370,13 +378,6 @@ impl Engine {
         self.clock_out.take(block_start, block_frames, send);
     }
 
-    /// Queue a MIDI note, unless [`NOTES_OUT`] are waiting already.
-    fn send(&mut self, note: NoteOut) {
-        if self.notes_out.len() < self.notes_out.capacity() {
-            self.notes_out.push(note);
-        }
-    }
-
     /// Send `event`'s MIDI note at clock frame `now`, ended its `note_frames`
     /// later; a note still sounding is ended first. A note of a track the
     /// host mutes, or too quiet to be a MIDI note, is not sent, nor a second
@@ -390,25 +391,21 @@ impl Engine {
         let Some(index) = held_index(note) else { return };
         match self.held[index] {
             Some(Held { on, .. }) if on == now => return,
-            Some(Held { off, .. }) => self.send(NoteOut { clock: off.min(now), note, velocity: None }),
+            Some(Held { off, .. }) => queue(&mut self.notes_out, NoteOut { clock: off.min(now), note, velocity: None }),
             None => {}
         }
-        self.held[index] = Some(Held { on: now, off: now + event.note_frames });
-        self.send(NoteOut { clock: now, note, velocity: Some(velocity) });
+        self.held[index] = Some(Held { note, on: now, off: now + event.note_frames });
+        queue(&mut self.notes_out, NoteOut { clock: now, note, velocity: Some(velocity) });
     }
 
     /// End the MIDI notes due before clock frame `until` (all of them with `None`).
     fn end_notes(&mut self, until: Option<u64>) {
-        for channel in (0..=u8::MAX).take(CHANNEL_COUNT) {
-            for key in (0..=u8::MAX).take(KEY_COUNT) {
-                let note = MidiNote { channel, key };
-                let Some(index) = held_index(note) else { continue };
-                let Some(Held { off, .. }) = self.held[index] else { continue };
-                if until.is_none_or(|until| off < until) {
-                    self.held[index] = None;
-                    let clock = until.map_or(self.clock, |_| off);
-                    self.send(NoteOut { clock, note, velocity: None });
-                }
+        for slot in &mut self.held {
+            let Some(Held { note, off, .. }) = *slot else { continue };
+            if until.is_none_or(|until| off < until) {
+                *slot = None;
+                let clock = until.map_or(self.clock, |_| off);
+                queue(&mut self.notes_out, NoteOut { clock, note, velocity: None });
             }
         }
     }
