@@ -15,6 +15,12 @@
   inside its pattern (`offsetMeasures` in the song file, written only when it does); its repeat marks follow.
 - **Piano roll**: a chord progression is written over the beats its track plays, its loop over them all,
   no longer over the pattern's beats (a 4-beat track in an 8-beat pattern played two chords at once).
+- **Generate menu**: **Lock track** locks the track focused (cursor or selected note), as its entry says;
+  it no longer locks the first track when none is.
+- **Files**: a note's arpeggio direction that is not up, down, updown or random is reported when the library
+  loads, no longer kept as it was.
+- **MCP**: `listAllInstrumentsNames` gives each instrument the pan a new track of its name starts at (−1 to 1),
+  no longer an unused number of the catalog.
 
 ## 0.1.5
 

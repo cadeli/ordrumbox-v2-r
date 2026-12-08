@@ -120,7 +120,6 @@ impl Session {
         session.saving.projects_dir = store::projects_dir();
         session.generators.scales = assets.scales.clone();
         session.generators.styles = assets.styles.clone();
-        session.generators.scale_list = assets.scale_list.clone();
         session.roots = root_notes(&assets.bank);
         session.saving.library_path = library_path;
         session.saving.on_disk = on_disk;

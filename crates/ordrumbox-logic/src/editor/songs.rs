@@ -15,6 +15,25 @@ use ordrumbox_core::names::same_name;
 use ordrumbox_core::{Library, Pattern};
 use std::collections::HashSet;
 
+/// What [`Editor::set_song_settings`] sets on a song, each when given (what
+/// is `None` stays).
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct SongSettings<'a> {
+    pub description: Option<&'a str>,
+    /// The tempo, brought inside the tempo bounds.
+    pub bpm: Option<f64>,
+    /// The loop length; 0: the song loops at the end of its last clip.
+    pub loop_measures: Option<f64>,
+}
+
+impl SongSettings<'_> {
+    /// Whether it sets nothing.
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
+        self.description.is_none() && self.bpm.is_none() && self.loop_measures.is_none()
+    }
+}
+
 use ordrumbox_core::song::{DEFAULT_BPM, clamp_bpm, measures_for_pattern};
 use ordrumbox_core::{Song, SongClip};
 
@@ -293,16 +312,9 @@ impl Editor {
         Ok(true)
     }
 
-    /// Set the tempo (brought inside the tempo bounds), the description and the
-    /// loop length (0: the song loops at the end of its last clip) of
-    /// song `song`, else the selected one; what is `None` stays.
-    pub fn set_song_settings(
-        &mut self,
-        song: Option<usize>,
-        bpm: Option<f64>,
-        description: Option<&str>,
-        loop_measures: Option<f64>,
-    ) -> Result<(), String> {
+    /// The `settings` given set on song `song`, else the selected one.
+    pub fn set_song_settings(&mut self, song: Option<usize>, settings: SongSettings<'_>) -> Result<(), String> {
+        let SongSettings { description, bpm, loop_measures } = settings;
         let s = self.require_song(song)?;
         let desc = format!("Set \"{}\"", self.library.songs[s].name);
         self.edit_songs(desc, None, |songs| {

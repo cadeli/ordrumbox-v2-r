@@ -9,7 +9,7 @@ use ordrumbox_core::num::clamp;
 use ordrumbox_core::{Issue, refusal};
 use ordrumbox_dsp::SynthPatch;
 use ordrumbox_dsp::lfo::Wave;
-use ordrumbox_dsp::slope::FilterMode;
+use ordrumbox_dsp::slope::{FilterMode, FilterSlope};
 use ordrumbox_dsp::synth::patch::{
     Adsr, Filter2, Filter2Routing, FilterEnv, FilterEnvCurve, MATRIX_SIZE, MatrixRoute, MatrixSource, MatrixTarget,
     NoiseMode, PITCH_ENV_DECAY_DEFAULT, PitchEnv, SynthBypass, SynthLfo, VoiceMode,
@@ -592,7 +592,9 @@ pub fn synth_patch(preset: &Value, note: SynthNote) -> SynthPatch {
         filter_type: choice(get(filter, "type"), &FILTER_TYPES, &FilterMode::ALL),
         filter_freq: number_or(get(filter, "freq"), base.filter_freq),
         filter_q: number_or(get(filter, "Q"), base.filter_q),
-        filter_slope: number_or(get(filter, "slope"), base.filter_slope),
+        filter_slope: get(filter, "slope")
+            .and_then(Value::to_number)
+            .map_or(base.filter_slope, FilterSlope::from_db_per_octave),
         drive: number_or(get(filter, "drive"), 0.0),
         // Bypassed, it keeps its amount: the voice skips it (`SynthBypass::pitch_env`).
         pitch_env: pitch_env(at("pitchEnv")),
@@ -833,7 +835,10 @@ mod tests {
         let note = SynthNote { ratio: 1.0, velocity: 0.5, pan: 0.0, bpm: 120.0 };
         let patch = synth_patch(&json::parse(r#"{"vco1":{}}"#).unwrap(), note);
         let base = SynthPatch::default();
-        assert_eq!((patch.filter_freq, patch.filter_q, patch.filter_slope), (base.filter_freq, base.filter_q, 12.0));
+        assert_eq!(
+            (patch.filter_freq, patch.filter_q, patch.filter_slope),
+            (base.filter_freq, base.filter_q, FilterSlope::Db12)
+        );
         assert_eq!((patch.noise_filter_freq, patch.noise_filter_q), (base.noise_filter_freq, base.noise_filter_q));
         assert_eq!((patch.osc_width, patch.envelope), (base.osc_width, base.envelope));
         assert_eq!((patch.mod_envelope, patch.pitch_env.decay), (base.mod_envelope, PITCH_ENV_DECAY_DEFAULT));

@@ -16,11 +16,11 @@ use shipped::styles;
 
 use std::collections::BTreeSet;
 
+use ordrumbox_core::Macro;
 use ordrumbox_core::json::Value;
-use ordrumbox_core::style::{COMPLEXITY, ENERGY, VARIATION};
 use ordrumbox_core::{Library, Note, Pattern, Rng, Scales, SongClip, Styles, Track, expand_hits};
 use ordrumbox_logic::Editor;
-use ordrumbox_logic::editor::Nudge;
+use ordrumbox_logic::editor::{Nudge, SongSettings};
 use ordrumbox_logic::generate::MelodicKind;
 
 /// Random sequences tried.
@@ -357,7 +357,8 @@ impl Fuzz {
                 // Within -2 to 20: the cast is exact.
                 let beats = self.number(-2.0, 20.0).round() as i32;
                 let refused = self.editor.set_pattern_beat_count(p, beats).is_err();
-                assert_eq!(refused, beats < 1, "{beats} beats");
+                let exists = p < self.library().patterns.len();
+                assert_eq!(refused, beats < 1 || !exists, "{beats} beats");
                 Outcome::new("set_pattern_beat_count", false)
             }
             31 => {
@@ -384,7 +385,7 @@ impl Fuzz {
                 Outcome::new("regenerate_pattern", false)
             }
             35 => {
-                let (key, value) = (self.pick(&[ENERGY, COMPLEXITY, VARIATION]), self.number(-20.0, 120.0).round());
+                let (key, value) = (self.pick(&Macro::ALL), self.number(-20.0, 120.0).round());
                 let Self { editor, gen_rng, scales, styles, .. } = self;
                 editor.recompose_pattern_macro(p, key, value, (scales, styles), gen_rng);
                 Outcome::new("recompose_pattern_macro", true)
@@ -480,7 +481,7 @@ impl Fuzz {
                 let bpm = self.pick(&[None, Some(500.0), Some(f64::NAN), Some(98.0)]);
                 let description = self.pick(&[None, Some(""), Some("intro")]);
                 let loop_measures = self.pick(&[None, Some(0.0), Some(8.0), Some(f64::INFINITY)]);
-                let result = self.editor.set_song_settings(song, bpm, description, loop_measures);
+                let result = self.editor.set_song_settings(song, SongSettings { description, bpm, loop_measures });
                 Outcome::new("set_song_settings", false).refused_if(&result)
             }
             51 => {

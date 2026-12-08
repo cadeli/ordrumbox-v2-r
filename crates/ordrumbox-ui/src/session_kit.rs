@@ -5,7 +5,7 @@ use super::session_confirm::Pending;
 use super::{Session, session_grid};
 use crate::kits::KitSet;
 use crate::menu_action::InstrumentAction;
-use crate::panel::{Dropdown, Id};
+use crate::panel::{Dropdown, Id, KIT_TITLE};
 use crate::scale::Scale;
 use crate::view::KitView;
 use crate::{theme, view};
@@ -389,9 +389,7 @@ fn kit_facts(
     facts
 }
 
-/// The kit's title (`info`) and description (`desc`) keys, as `kits.json`
-/// has them.
-pub(super) const KIT_TITLE: &str = "info";
+/// The kit's description key, as `kits.json` has it (its title's: [`KIT_TITLE`]).
 pub(super) const KIT_DESC: &str = "desc";
 /// The title of the table's last column.
 const PLAYED_BY: &str = "Played by track";

@@ -15,7 +15,6 @@ use crate::pattern::Pattern;
 use crate::rng::Rng;
 use crate::scales::Scales;
 use crate::steps::{TICK, absolute_step, position_to_tick, step_to_tick};
-use crate::style::Macros;
 use crate::track::Track;
 use crate::variation;
 
@@ -79,7 +78,7 @@ pub fn fires_on_pass(offset: i32, cycle: i32, pass: u32) -> bool {
 pub fn expand_hits(pattern: &Pattern, pass: u32, rng: &mut Rng, scales: &Scales) -> Hits {
     let mut flat = Hits::new();
     let pattern_ticks = pattern_ticks(pattern);
-    let macro_factor = Macros::of(pattern).variation_factor();
+    let macro_factor = pattern.macros.variation_factor();
     for (track_index, track) in pattern.tracks.iter().enumerate() {
         if track.steps_per_beat <= 0 {
             continue; // no grid: no tick to place a note on

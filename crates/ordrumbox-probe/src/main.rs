@@ -19,7 +19,7 @@ use ordrumbox_probe::kit_files::read_kits;
 use ordrumbox_probe::measure::{Measures, amplitude_db, measure};
 use ordrumbox_probe::mix::measure_mix;
 use ordrumbox_probe::plot::to_svg;
-use ordrumbox_probe::render::{NoteSettings, render_note, repeat_difference_db};
+use ordrumbox_probe::render::{NoteSettings, Repeat, render_note, repeat_difference_db};
 use ordrumbox_probe::report::{
     compare, kit_to_json, kit_to_text, mix_to_json, mix_to_text, report_to_json, sound_to_json, sound_to_text,
 };
@@ -247,7 +247,7 @@ struct Outputs {
 }
 
 impl Outputs {
-    fn add(&mut self, name: &str, m: &Measures, repeat: Option<Option<f64>>, options: &Options) -> Result<(), String> {
+    fn add(&mut self, name: &str, m: &Measures, repeat: Option<Repeat>, options: &Options) -> Result<(), String> {
         print!("{}", sound_to_text(name, m, repeat));
         self.sounds.push(sound_to_json(name, m, repeat));
         write_svg(name, m, options)

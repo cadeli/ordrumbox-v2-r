@@ -1,5 +1,6 @@
 use crate::menu_action::{AutomationAction, LoopAction, SongAction};
 use crate::session::session_song::tests::{SIZE, choose, clips, find_spot, menu, session, type_entry};
+use crate::song_button::SongButton;
 use crate::song_view::{MeasureZoom, SongSpot};
 use crate::ui_input::Button;
 use ordrumbox_core::RowSwitch;
@@ -8,13 +9,13 @@ use ordrumbox_core::automation::AutomationTarget;
 #[test]
 fn loop_without_one_takes_the_clips_selected_or_the_playhead_s_measures() {
     let mut s = session();
-    s.song_button("loop");
+    s.song_button(SongButton::Loop);
     assert_eq!(s.song_loop_region(), Some((0, 32)), "from the playhead, to the song's end at most");
-    s.song_button("clearloop");
+    s.song_button(SongButton::ClearLoop);
     assert_eq!(s.song_loop_marks(), None);
     s.song_menu_pick(SongAction::Add { measure: 6, pattern_id: "b".into() });
     s.select_clips(&[1]);
-    s.song_button("loop");
+    s.song_button(SongButton::Loop);
     assert_eq!(s.song_loop_region(), Some((96, 112)));
 }
 

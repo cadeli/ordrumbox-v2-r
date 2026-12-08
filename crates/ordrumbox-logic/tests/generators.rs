@@ -333,7 +333,7 @@ fn the_macros_move_every_line_and_the_same_values_make_the_same_lines() {
     };
     let before = pattern.clone();
     let mut set = |pattern: &mut Pattern, energy: f64| {
-        pattern.extra.insert(ordrumbox_core::style::ENERGY, Value::Number(energy));
+        pattern.macros.energy = energy;
         recompose(&mut AutoGenerator::new(&scales, &styles, &mut rng), pattern);
     };
     set(&mut pattern, 100.0);
@@ -341,10 +341,7 @@ fn the_macros_move_every_line_and_the_same_values_make_the_same_lines() {
     set(&mut pattern, 0.0);
     assert!(hits(&pattern) < hits(&before));
     set(&mut pattern, 50.0);
-    pattern.extra.remove(ordrumbox_core::style::ENERGY);
-    let mut expected = before.clone();
-    expected.extra.remove(ordrumbox_core::style::ENERGY);
-    assert_eq!(pattern.tracks, expected.tracks, "back to neutral: the lines of the seed");
+    assert_eq!(pattern.tracks, before.tracks, "back to neutral: the lines of the seed");
 }
 
 #[test]

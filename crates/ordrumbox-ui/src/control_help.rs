@@ -3,9 +3,12 @@
 //! label their controls with a word or two; the tooltip says what they do.
 // audit: allow(function size): tables of tooltip texts, one line a control.
 
+use crate::editors;
 use crate::menu::Command;
-use crate::panel::{EditorTab, GenerationTab, Id, LfoParam, Step, ViewButton};
-use ordrumbox_core::Trigger;
+use crate::panel::{EditorTab, GenerationTab, Id, KIT_TITLE, LfoParam, Step, ViewButton};
+use crate::session::{PlayMode, Switch};
+use crate::song_button::SongButton;
+use ordrumbox_core::{Macro, Trigger};
 use ordrumbox_engine::kit::edit::SampleField;
 
 /// A control's tooltip: its whole name and what it does.
@@ -15,7 +18,7 @@ pub type Help = [&'static str; 2];
 pub fn help(id: Id) -> Option<Help> {
     Some(match id {
         Id::Tab(tab) => tab_help(tab),
-        Id::FxPower(fx) => fx_help(fx)?,
+        Id::FxPower(fx) => editors::fx_def(fx).map(|fx| [fx.label, fx.help])?,
         Id::GenerationTab(tab) => match tab {
             GenerationTab::Groovy => ["Groovy (Manual out of auto mode)", "how the hits vary from loop to loop"],
             GenerationTab::Engine => ["Engine", "what the auto engine adds to the notes"],
@@ -74,10 +77,10 @@ pub fn help(id: Id) -> Option<Help> {
             "Played by track",
             "the tracks (rows) of the pattern shown that play this sample; another pattern may use other ones",
         ],
-        Id::KitText("info") => ["Kit title", "a click edits it; saved with the kits"],
+        Id::KitText(KIT_TITLE) => ["Kit title", "a click edits it; saved with the kits"],
         Id::KitText(_) => ["Kit notes", "what the kit is, where it comes from; a click edits them"],
         Id::SongList => ["Song", "the song shown and played in song mode"],
-        Id::SongButton(button) => song_button_help(button)?,
+        Id::SongButton(button) => song_button_help(button),
         Id::SongDescription => ["Song description", "what the song is; a click edits it"],
         Id::RecordAutomation => {
             ["Record automation", "while the song plays, the mixer's faders, M and S write its automation lanes"]
@@ -87,18 +90,20 @@ pub fn help(id: Id) -> Option<Help> {
         Id::StyleList => ["Style", "the style ♫ makes the pattern in; picking one changes no note"],
         Id::GeneratePattern => ["Make again (Shift+B)", "the pattern made again in its style"],
         Id::AutoAll => ["Evolve", "the tracks in auto get a new line as they play; Auto on every track, or off"],
-        Id::Macro(key) => macro_help(key)?,
+        Id::Macro(m) => macro_help(m),
         Id::Command(command) => command_help(command)?,
         Id::PatternScale => ["Scale", "the scale the next bass and chord lines are generated in"],
         Id::PatternKey => ["Key", "semitones the next generated lines move up"],
         Id::View(view) => view_help(view),
-        Id::Mode(0) => ["Pattern", "Space plays one pattern, over and over, whatever the view"],
-        Id::Mode(_) => ["Song", "Space plays the song, whatever the view: the grid shows the pattern playing"],
+        Id::Mode(PlayMode::Pattern) => ["Pattern", "Space plays one pattern, over and over, whatever the view"],
+        Id::Mode(PlayMode::Song) => {
+            ["Song", "Space plays the song, whatever the view: the grid shows the pattern playing"]
+        }
         Id::TrackVolume(_) => ["Volume", "the track's level: the track editor's Volume knob too"],
         Id::MixerKnob(_, key) => setting_help(key)?,
         Id::MixerName(_) => ["Track", "a click: the track editor edits it (Left, Right: the track before, after)"],
-        Id::MixerToggle(_, "mute") => ["Mute (M)", "the track plays nothing"],
-        Id::MixerToggle(..) => ["Solo (S)", "only the soloed tracks play"],
+        Id::MixerToggle(_, Switch::Mute) => ["Mute (M)", "the track plays nothing"],
+        Id::MixerToggle(_, Switch::Solo) => ["Solo (S)", "only the soloed tracks play"],
         Id::Decay => setting_help("decay")?,
         Id::KnobBar(key)
         | Id::Fx(key)
@@ -117,26 +122,25 @@ pub fn help(id: Id) -> Option<Help> {
 }
 
 /// A button of the song's cards.
-fn song_button_help(button: &str) -> Option<Help> {
-    Some(match button {
-        "new" => ["New song", "an empty song, its name typed"],
-        "dup" => ["Duplicate song", "a copy of the song, added and selected"],
-        "rename" => ["Rename song", "the song's name, typed"],
-        "delete" => ["Delete song", "the song removed (undo brings it back)"],
-        "loop" => ["Loop (Ctrl+L)", "the song's loop on or off; without one, over the clips selected"],
-        "clearloop" => ["Clear the loop", "the loop removed"],
-        "rewind" => ["Rewind (Home)", "back to the start of the song or of its loop"],
-        "follow" => ["Follow", "the view turns its pages with the playhead; scrolling turns it off"],
-        "zoomout" => ["Zoom out", "more measures across (Ctrl+wheel)"],
-        "zoomin" => ["Zoom in", "fewer measures across (Ctrl+wheel)"],
-        "fit" => ["Fit", "the whole song across the panel"],
-        "reauto" => ["Re-enable automation", "every lane a control took back, played again"],
-        "songwav" => ["Export WAV", "the song to a WAV file"],
-        "songstems" => ["Export stems", "one WAV per track of the song"],
-        "insert" => ["Insert a measure", "at the playhead; clips and automation move on"],
-        "delete-measure" => ["Delete the measure", "at the playhead, with its clips and automation"],
-        _ => return None,
-    })
+const fn song_button_help(button: SongButton) -> Help {
+    match button {
+        SongButton::New => ["New song", "an empty song, its name typed"],
+        SongButton::Duplicate => ["Duplicate song", "a copy of the song, added and selected"],
+        SongButton::Rename => ["Rename song", "the song's name, typed"],
+        SongButton::Delete => ["Delete song", "the song removed (undo brings it back)"],
+        SongButton::Loop => ["Loop (Ctrl+L)", "the song's loop on or off; without one, over the clips selected"],
+        SongButton::ClearLoop => ["Clear the loop", "the loop removed"],
+        SongButton::Rewind => ["Rewind (Home)", "back to the start of the song or of its loop"],
+        SongButton::Follow => ["Follow", "the view turns its pages with the playhead; scrolling turns it off"],
+        SongButton::ZoomOut => ["Zoom out", "more measures across (Ctrl+wheel)"],
+        SongButton::ZoomIn => ["Zoom in", "fewer measures across (Ctrl+wheel)"],
+        SongButton::Fit => ["Fit", "the whole song across the panel"],
+        SongButton::Reauto => ["Re-enable automation", "every lane a control took back, played again"],
+        SongButton::ExportWav => ["Export WAV", "the song to a WAV file"],
+        SongButton::ExportStems => ["Export stems", "one WAV per track of the song"],
+        SongButton::InsertMeasure => ["Insert a measure", "at the playhead; clips and automation move on"],
+        SongButton::DeleteMeasure => ["Delete the measure", "at the playhead, with its clips and automation"],
+    }
 }
 
 const fn tab_help(tab: EditorTab) -> Help {
@@ -147,18 +151,6 @@ const fn tab_help(tab: EditorTab) -> Help {
         EditorTab::Loop => ["Loop", "steps per beat, loop length, groove"],
         EditorTab::Generate => ["Generation", "auto or locked, and how the line is written"],
     }
-}
-
-fn fx_help(fx: u8) -> Option<Help> {
-    Some(match fx {
-        0 => ["Reverb", "the room around the sound, lit when on"],
-        1 => ["Delay", "echoes of the sound, lit when on"],
-        2 => ["Saturation", "drive and grit, lit when on"],
-        3 => ["Compressor", "turns loud parts down, lit when on"],
-        4 => ["Sidechain", "another track's sound turns this one down, lit when on"],
-        5 => ["Filter", "cuts lows or highs, lit when on"],
-        _ => return None,
-    })
 }
 
 /// A header button that runs a command of the menus.
@@ -214,14 +206,12 @@ const fn command_help(command: Command) -> Option<Help> {
     })
 }
 
-fn macro_help(key: &str) -> Option<Help> {
-    use ordrumbox_core::style::{COMPLEXITY, ENERGY, VARIATION};
-    Some(match key {
-        ENERGY => ["Energy", "hits and densities of every track, 50: as written"],
-        COMPLEXITY => ["Complexity", "complexity and syncopation of the drums, 50: as written"],
-        VARIATION => ["Variation", "how much Evolve and Perform change from loop to loop, 50: as written"],
-        _ => return None,
-    })
+const fn macro_help(m: Macro) -> Help {
+    match m {
+        Macro::Energy => ["Energy", "hits and densities of every track, 50: as written"],
+        Macro::Complexity => ["Complexity", "complexity and syncopation of the drums, 50: as written"],
+        Macro::Variation => ["Variation", "how much Evolve and Perform change from loop to loop, 50: as written"],
+    }
 }
 
 const fn view_help(view: ViewButton) -> Help {
@@ -302,7 +292,7 @@ fn setting_help(key: &str) -> Option<Help> {
         "autoNoteProbabilityRange" => ["Probability depth", "how low that chance can go"],
         "autoArpChance" => ["Arpeggio chance", "a note becomes an arpeggio"],
         "autoVariant" => ["Variant", "the kind of bass, chord or melody line"],
-        "autoDensity" => ["Density", "fewer (-) or more (+) notes; auto: the engine picks"],
+        "autoDensity" => ["Density", "how full the line plays, 0 to 1; auto: the section decides"],
         // Compose.
         "composeHitsPerMeasure" => ["Hits per measure", "how many hits a measure gets"],
         "composeComplexity" => ["Complexity", "hits moved toward the weak steps"],
@@ -381,8 +371,8 @@ mod tests {
         for command in [Command::NewPattern, Command::Quantize, Command::GenerateChords, Command::RandomSamples] {
             assert!(help(Id::Command(command)).is_some(), "{command:?}");
         }
-        for (key, _) in crate::view::MACROS {
-            assert!(help(Id::Macro(key)).is_some(), "{key}");
+        for (m, _) in crate::view::MACROS {
+            assert!(help(Id::Macro(m)).is_some(), "{m:?}");
         }
         assert_eq!(help(Id::Fx("transpose")).map(|h| h[0]), Some("Transpose"));
     }

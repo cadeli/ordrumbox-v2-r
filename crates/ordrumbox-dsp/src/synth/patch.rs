@@ -2,7 +2,7 @@
 //! and the choices they are made of.
 
 use crate::lfo::Wave;
-use crate::slope::FilterMode;
+use crate::slope::{FilterMode, FilterSlope};
 
 /// What a line of the matrix modulates: one control each.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -354,8 +354,7 @@ pub struct SynthPatch {
     pub filter_type: FilterMode,
     pub filter_freq: f64,
     pub filter_q: f64,
-    /// dB per octave: 12, or 24 (two filter stages).
-    pub filter_slope: f64,
+    pub filter_slope: FilterSlope,
     pub drive: f64,
     pub pitch_env: PitchEnv,
     pub sub_gain: f64,
@@ -418,7 +417,7 @@ impl Default for SynthPatch {
             filter_type: FilterMode::Lowpass,
             filter_freq: 1000.0,
             filter_q: 0.7,
-            filter_slope: 12.0,
+            filter_slope: FilterSlope::Db12,
             drive: 0.0,
             pitch_env: PitchEnv { amount: 0.0, decay: PITCH_ENV_DECAY_DEFAULT },
             sub_gain: 0.0,

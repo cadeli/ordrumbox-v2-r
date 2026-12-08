@@ -2,22 +2,23 @@
 //! styles and scales, generate or regenerate a pattern or a track, auto mode,
 //! the macros, a random track (`GENERATION_TOOLS`, used only when asked).
 
+use super::Tools;
 use super::answers::*;
 use super::arguments::*;
-use super::{Tools, learned_styles};
 use crate::generate::{self, MelodicKind};
 use ordrumbox_core::json::Value;
 use ordrumbox_core::names::same_name;
-use ordrumbox_core::{Styles, style};
+use ordrumbox_core::pattern_macros::MACRO_MAX;
+use ordrumbox_core::{Macro, Styles};
 
 impl Tools<'_> {
     /// The styles the generation follows.
     pub(super) fn generation_styles(&mut self) -> Styles {
-        learned_styles(self.learned_styles, self.styles, self.editor).clone()
+        self.learned_styles.update(self.styles, self.editor).clone()
     }
 
     pub(super) fn list_styles(&mut self) -> Value {
-        let styles = learned_styles(self.learned_styles, self.styles, self.editor);
+        let styles = self.learned_styles.update(self.styles, self.editor);
         let styles = styles.list.iter().map(|style| {
             object([
                 ("name", Value::from(style.name.as_str())),
@@ -34,10 +35,9 @@ impl Tools<'_> {
     }
 
     pub(super) fn list_scales(&self) -> Value {
-        let list = self.scale_list;
-        let scales = list.names.iter().zip(&list.steps).filter_map(|(name, steps)| {
-            let steps = steps.as_ref()?.iter().map(|&s| Value::from(s)).collect();
-            Some(object([("name", Value::from(name.as_str())), ("degrees", Value::Array(steps))]))
+        let scales = self.scales.readable().map(|(name, steps)| {
+            let steps = steps.iter().map(|&s| Value::from(s)).collect();
+            object([("name", Value::from(name)), ("degrees", Value::Array(steps))])
         });
         object([("scales", Value::Array(scales.collect()))])
     }
@@ -117,16 +117,16 @@ impl Tools<'_> {
     pub(super) fn set_macro(&mut self, args: &Value) -> Result<Value, String> {
         let p = self.pattern_arg(args)?;
         let name = text(args, "macro")?;
-        let key = style::macro_key(name)
+        let m = Macro::from_name(name)
             .ok_or_else(|| format!("macro: \"{name}\" is not energy, complexity or variation"))?;
         let value = optional_number(args, "value")?.ok_or("value is required")?;
-        if !(0.0..=style::MACRO_MAX).contains(&value) {
-            return Err(format!("value: {value} is outside 0 to {}", style::MACRO_MAX));
+        if !(0.0..=MACRO_MAX).contains(&value) {
+            return Err(format!("value: {value} is outside 0 to {MACRO_MAX}"));
         }
         let styles = self.generation_styles();
         let rng = &mut *self.rng;
-        self.editor.recompose_pattern_macro(p, key, value, (self.scales, &styles), rng);
-        let used = self.library().patterns[p].extra.get(key).and_then(Value::as_f64).unwrap_or(value);
+        self.editor.recompose_pattern_macro(p, m, value, (self.scales, &styles), rng);
+        let used = self.library().patterns[p].macros.get(m);
         Ok(object([("macro", Value::from(name)), ("value", Value::from(used))]))
     }
 

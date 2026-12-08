@@ -6,6 +6,7 @@ use super::piano::piano_key;
 use super::{PAGE, ROW_DIGITS, ROW_LETTERS, Ui};
 use crate::menu::{self, Command};
 use crate::panel::Step;
+use crate::scroll_thumb::Edge;
 use crate::session::{Move, OverlayKey, PanelKey, Session, Switch};
 use crate::ui_input::{Key, KeyEvent, Modifiers};
 
@@ -162,8 +163,8 @@ impl Ui {
             Key::ArrowRight => OverlayKey::Side(Step::Next),
             Key::PageUp => OverlayKey::Move(-PAGE),
             Key::PageDown => OverlayKey::Move(PAGE),
-            Key::Home => OverlayKey::Edge(false),
-            Key::End => OverlayKey::Edge(true),
+            Key::Home => OverlayKey::Edge(Edge::Start),
+            Key::End => OverlayKey::Edge(Edge::End),
             _ => match event.text.as_ref().and_then(|t| t.chars().next()).filter(|c| c.is_alphanumeric()) {
                 Some(c) => OverlayKey::Letter(c),
                 None => return false,
@@ -207,7 +208,7 @@ fn session_key(
     if control && !shift && key == Key::Letter('D') && s.song_view_open() && s.repeat_selected_clips() {
         return true;
     }
-    if let Some(command) = shortcut(key, shift, control) {
+    if let Some(command) = shortcut(key, modifiers) {
         s.run(command);
         return true;
     }

@@ -94,7 +94,7 @@ impl DemoBrowser {
             }
             // Up and down, and the wheel: one row of tiles, so along it.
             (None, OverlayKey::Move(delta)) => self.tile = moved(self.tile, delta.signum(), styles.len()),
-            (None, OverlayKey::Edge(end)) => self.tile = if *end { styles.len().saturating_sub(1) } else { 0 },
+            (None, OverlayKey::Edge(edge)) => self.tile = edge.index_in(styles.len()),
             (Some(s), OverlayKey::Enter) => {
                 let item = styles.get(s).and_then(|style| style.item(self.row));
                 if let Some(item) = item {
@@ -105,9 +105,7 @@ impl DemoBrowser {
             (Some(s), OverlayKey::Move(delta)) => {
                 self.row = moved(self.row, *delta, item_count(styles, s));
             }
-            (Some(s), OverlayKey::Edge(end)) => {
-                self.row = if *end { item_count(styles, s).saturating_sub(1) } else { 0 };
-            }
+            (Some(s), OverlayKey::Edge(edge)) => self.row = edge.index_in(item_count(styles, s)),
             _ => {}
         }
         Outcome::Browsing

@@ -309,6 +309,11 @@ fn patterns() {
     let ids: Vec<_> = e.library().patterns.iter().map(|p| p.id.as_str()).collect();
     assert_eq!(ids, ["rock", "newpat-1", "rock-2"]);
     assert_eq!(e.set_pattern_beat_count(0, 2), Ok(true));
+    assert_eq!(e.set_pattern_beat_count(0, 2), Ok(false), "the same length changes nothing");
+    assert_eq!(e.set_pattern_beat_count(9, 2), Err("No such pattern".into()));
+    assert!(e.set_pattern_tags(0, &["live".into()]) && !e.set_pattern_tags(0, &[" live ".into()]));
+    assert!(e.set_pattern_description(0, "intro") && !e.set_pattern_description(0, "intro"));
+    assert!(!e.set_pattern_description(9, "intro"), "no such pattern");
     assert!(pattern(&e).tracks.iter().all(|t| t.beat_count == 2));
     assert_eq!(pattern(&e).tracks[1].loop_steps, Some(16));
     assert_eq!(e.set_pattern_beat_count(0, 80), Err("a pattern has 1 to 64 beats, not 80".into()));
@@ -461,7 +466,7 @@ fn a_patterns_settings_wait_for_the_next_generation() {
     assert_eq!(crate::generate::pattern_scale(&e.library().patterns[p]).as_deref(), Some("dorian"));
     assert!(e.set_pattern_style(p, Some("reggae")));
     assert_eq!(e.history().next_undo(), Some("Set style → reggae"));
-    assert!(e.set_pattern_macro(p, ordrumbox_core::style::ENERGY, 100.0));
+    assert!(e.set_pattern_macro(p, ordrumbox_core::Macro::Energy, 100.0));
     assert_eq!(e.history().next_undo(), Some("Set energy → 100"));
     assert_eq!(e.library().patterns[p].tracks, lines);
     // ♫ then makes it in them.
@@ -530,12 +535,13 @@ fn a_batch_is_one_undo_step() {
 #[test]
 fn song_settings() {
     let mut e = editor();
-    assert!(e.set_song_settings(None, Some(90.0), None, None).is_err());
+    assert!(e.set_song_settings(None, SongSettings { bpm: Some(90.0), ..SongSettings::default() }).is_err());
     e.add_song("verse");
-    e.set_song_settings(None, Some(500.0), Some("intro"), Some(8.0)).unwrap();
+    let settings = SongSettings { description: Some("intro"), bpm: Some(500.0), loop_measures: Some(8.0) };
+    e.set_song_settings(None, settings).unwrap();
     let song = &e.library().songs[0];
     assert_eq!((song.bpm, song.description.as_str(), song.loop_measures), (300.0, "intro", Some(8.0)));
-    e.set_song_settings(Some(0), None, None, Some(0.0)).unwrap();
+    e.set_song_settings(Some(0), SongSettings { loop_measures: Some(0.0), ..SongSettings::default() }).unwrap();
     assert_eq!(e.library().songs[0].loop_measures, None);
     assert_eq!(e.library().songs[0].bpm, 300.0);
 }

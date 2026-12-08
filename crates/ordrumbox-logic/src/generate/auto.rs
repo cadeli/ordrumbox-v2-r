@@ -12,7 +12,7 @@ use ordrumbox_core::drum_taxonomy::{InstrumentFamily, instrument_family};
 use ordrumbox_core::json::Value;
 use ordrumbox_core::names::same_name;
 use ordrumbox_core::num::{clamp, round2};
-use ordrumbox_core::{Groove, Macros, Pattern, Scales, Style, Styles, Track};
+use ordrumbox_core::{Groove, Pattern, Scales, Style, Styles, Track};
 
 use super::melodic;
 use super::structure::{Structure, random_key_offset, random_scale, section_harmony};
@@ -32,9 +32,6 @@ const SCALE: &str = "autoScale";
 pub(super) const PATTERN_SEED: &str = "composeSeed";
 /// Seeds are drawn below this (whole numbers a JSON file keeps exactly).
 const SEED_RANGE: f64 = 4_294_967_296.0;
-/// The ♫ buttons' own auto flag: it can stay on while `auto_mode` is off
-/// (the button lit, the track not regenerating).
-pub(super) const TOOLBAR_AUTO: &str = "_toolbarAuto";
 /// The variant a melodic track plays when its style names none.
 const BASS_VARIANT: &str = "basic";
 const CHORD_VARIANT: &str = "chordStab";
@@ -297,7 +294,7 @@ pub(super) fn drum_tracks(
     tracks: &[usize],
     factor: f64,
 ) {
-    let macros = Macros::of(pattern);
+    let macros = pattern.macros;
     for t in generation_order(pattern, style, tracks) {
         if pattern.tracks[t].compose_lock {
             continue;
@@ -354,7 +351,7 @@ pub fn generate_pattern(g: &mut AutoGenerator<'_>, pattern: &mut Pattern, option
             .collect()
     };
     let melodic: Vec<usize> = melodic.into_iter().filter(|&t| !pattern.tracks[t].compose_lock).collect();
-    let energy = Macros::of(pattern).energy_factor();
+    let energy = pattern.macros.energy_factor();
     let drums: Vec<usize> =
         (0..pattern.tracks.len()).filter(|&t| instrument_family(&pattern.tracks[t].name).is_drum()).collect();
     drum_tracks(g, pattern, &style, &drums, 1.0);

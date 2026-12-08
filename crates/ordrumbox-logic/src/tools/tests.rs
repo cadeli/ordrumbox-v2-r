@@ -7,9 +7,8 @@ use ordrumbox_core::json;
 struct Bench {
     editor: Editor,
     scales: Scales,
-    scale_list: ScaleList,
     styles: Styles,
-    learned_styles: (Styles, Option<u64>),
+    learned_styles: LearnedStyles,
     rng: Rng,
 }
 
@@ -22,9 +21,8 @@ fn bench() -> Bench {
     Bench {
         editor: Editor::new(library),
         scales: Scales::default(),
-        scale_list: ScaleList::default(),
         styles: Styles::default(),
-        learned_styles: (Styles::default(), None),
+        learned_styles: LearnedStyles::default(),
         rng: Rng::new(7),
     }
 }
@@ -42,7 +40,6 @@ fn call(b: &mut Bench, name: &str, args: &str) -> Result<Value, String> {
     let mut tools = Tools {
         editor: &mut b.editor,
         scales: &b.scales,
-        scale_list: &b.scale_list,
         styles: &b.styles,
         learned_styles: &mut b.learned_styles,
         rng: &mut b.rng,
@@ -357,7 +354,6 @@ fn other_tools_are_left_to_the_app() {
     let mut tools = Tools {
         editor: &mut b.editor,
         scales: &b.scales,
-        scale_list: &b.scale_list,
         styles: &b.styles,
         learned_styles: &mut b.learned_styles,
         rng: &mut b.rng,

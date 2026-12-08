@@ -105,7 +105,7 @@ const TOOLS: &str = r#"[
    "inputSchema": {"type": "object", "properties": {}}},
   {"name": "listSynthPresets", "description": "The synth presets a track plays with updateTrack {useSynth: true, synthPreset: <key>}, each with its instrument (an instrument name: BASS, SYNTHLEAD, KICK...) and its style (dub, chiptune...), empty when it has none.",
    "inputSchema": {"type": "object", "properties": {}}},
-  {"name": "listAllInstrumentsNames", "description": "The instruments a track can be named after, with whether each is a drum and its default pan.",
+  {"name": "listAllInstrumentsNames", "description": "The instruments a track can be named after, with whether each is a drum and the pan (-1 to 1) a new track of that name starts at.",
    "inputSchema": {"type": "object", "properties": {}}},
   {"name": "listKitSamples", "description": "The kits and their samples (instrument key and path), and the kit in use.",
    "inputSchema": {"type": "object", "properties": {}}},

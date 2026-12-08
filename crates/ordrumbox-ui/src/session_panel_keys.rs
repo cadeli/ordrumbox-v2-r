@@ -4,7 +4,7 @@
 use super::Session;
 use super::session_panel::PanelKey;
 use super::session_panel::control_name;
-use crate::control::Spec;
+use crate::control::{Spec, Stride};
 use crate::panel::{self, Item, Kind};
 use crate::panel::{Dropdown, Entry, Id};
 use crate::scale::Scale;
@@ -114,7 +114,7 @@ impl Session {
                     }
                     _ => return false,
                 };
-                let v = spec.nudge(value, up, shift, ctrl);
+                let v = spec.nudge(value, up, Stride::held(shift, ctrl));
                 if v != value {
                     self.set_value(id, v);
                 }

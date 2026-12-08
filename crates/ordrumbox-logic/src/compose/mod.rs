@@ -290,8 +290,8 @@ pub fn drum_line(
 /// The random source of a line: the track's seed (with `salt`, the loop),
 /// else a draw of `rng`.
 pub fn line_rng(track: &Track, salt: u64, rng: &mut Rng) -> Rng {
-    if track.compose_seed >= 1.0 {
-        Rng::new((track.compose_seed as u64).wrapping_mul(1_000_003).wrapping_add(salt))
+    if let Some(seed) = track.compose_seed.get() {
+        Rng::new(u64::from(seed).wrapping_mul(1_000_003).wrapping_add(salt))
     } else {
         Rng::new((rng.next_f64() * 9_007_199_254_740_992.0) as u64)
     }
@@ -350,7 +350,7 @@ mod tests {
     fn the_same_seed_makes_the_same_line() {
         let style = style();
         let mut a = Track::new("KICK", 4, 4);
-        a.compose_seed = 42.0;
+        a.compose_seed = ordrumbox_core::LineSeed::new(42);
         let mut b = a.clone();
         let (mut rng_a, mut rng_b) = (line_rng(&a, 0, &mut Rng::new(1)), line_rng(&b, 0, &mut Rng::new(2)));
         drum_line(&mut a, &style, Macros::default(), None, 1.0, &mut rng_a);

@@ -191,9 +191,10 @@ fn the_ruler_sits_above_the_rows_and_its_beats_start_their_cells() {
         assert_eq!(layout.top, body_top(scale) + RULER_HEIGHT * scale);
         assert_eq!(layout.spot_at(pattern, layout.grid_left + 2, layout.top - 2), None, "the ruler is not a row");
         for beat in 0..layout.beats {
-            let cell = layout.cell_rect(0, layout.start_beat + beat, 0, &pattern.tracks[0]);
+            let cell = layout.cell_rect(0, layout.start_beat + beat, 0, &pattern.tracks[0]).unwrap();
             assert_eq!(layout.beat_x(beat), cell.x, "beat {beat}");
         }
+        assert_eq!(layout.cell_rect(0, layout.start_beat + layout.beats, 0, &pattern.tracks[0]), None, "off the page");
     }
 }
 

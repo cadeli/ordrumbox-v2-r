@@ -22,6 +22,9 @@ use stages::{mix_out, saturate};
 
 mod blocks;
 mod curves;
+
+pub use blocks::DelayMode;
+pub use curves::Saturation;
 mod lines;
 mod stages;
 
@@ -68,7 +71,7 @@ audio_params! {
         /// Filter cutoff, Hz.
         cutoff = crate::MAX_FILTER_FREQ as f32, crate::MIN_FILTER_FREQ as f32, crate::MAX_FILTER_FREQ as f32;
         q = crate::MIN_FILTER_Q as f32, crate::MIN_FILTER_Q as f32, crate::MAX_FILTER_Q as f32;
-        /// 0 lowpass, 1 highpass, 2 bandpass, 3 notch.
+        /// The code of a [`crate::slope::FilterMode`].
         filter_mode = 0.0, 0.0, 3.0;
         /// dB per octave: 12 (one stage) or 24 (two stages).
         filter_slope = 12.0, 12.0, 24.0;
@@ -82,7 +85,7 @@ audio_params! {
         /// Seconds the gain reduction takes to set in, and to let go.
         comp_attack_seconds = 0.01, 0.0001, 0.2;
         comp_release_seconds = 0.1, 0.01, 2.0;
-        /// 0 tanh, 1 hard clip, 2 tape (an asymmetric tanh).
+        /// The code of a [`Saturation`].
         saturation_type = 0.0, 0.0, 2.0;
         saturation_drive = 1.0, 1.0, 7.0;
         saturation_output = 1.0, 0.0, 1.0;
@@ -113,8 +116,7 @@ audio_params! {
         /// 0 skips the delay (the `none` delay type), 1 lets `delay_mix` through.
         delay_on = 1.0, 0.0, 1.0;
         delay_mix = 0.0, 0.0, 1.0;
-        /// 0 and 1 each side repeats itself, 2 the sides feed each other
-        /// (ping-pong).
+        /// The code of a [`DelayMode`].
         delay_mode = 1.0, 0.0, 2.0;
         /// Coefficient of the one-pole lowpass in the feedback: lower is darker.
         delay_tone = 0.5, 0.05, 1.0;

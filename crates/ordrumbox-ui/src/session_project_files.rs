@@ -174,6 +174,7 @@ impl OpenedProject {
 mod tests {
     use super::super::OverlayKey;
     use super::*;
+    use crate::menu::Command;
     use crate::session::session_song::tests::{clips, session};
 
     #[test]
@@ -185,17 +186,17 @@ mod tests {
         let path = dir.join(format!("{name}.odbox"));
 
         // Escape writes nothing.
-        s.song_button("saveas");
+        s.run(Command::SaveProjectAs);
         assert!(s.overlay_open());
         s.overlay_key(OverlayKey::Escape);
         assert!(!path.exists());
 
-        for (id, stamp) in [("saveas", "savedAt"), ("export", "exportedAt")] {
-            s.song_button(id);
+        for (command, stamp) in [(Command::SaveProjectAs, "savedAt"), (Command::ExportProject, "exportedAt")] {
+            s.run(command);
             s.overlay_key(OverlayKey::Enter);
             assert!(!s.overlay_open());
             assert!(s.message.contains(&path.display().to_string()), "{}", s.message);
-            assert!(std::fs::read_to_string(&path).unwrap().contains(stamp), "{id}");
+            assert!(std::fs::read_to_string(&path).unwrap().contains(stamp), "{command:?}");
             std::fs::remove_file(&path).unwrap();
         }
         std::fs::remove_dir_all(dir).unwrap();
@@ -210,7 +211,7 @@ mod tests {
         std::fs::write(&path, "old").unwrap();
 
         // Escape keeps the file.
-        s.song_button("export");
+        s.run(Command::ExportProject);
         s.overlay_key(OverlayKey::Enter);
         assert!(s.overlay_open());
         s.overlay_key(OverlayKey::Escape);
@@ -218,14 +219,14 @@ mod tests {
         assert_eq!(std::fs::read_to_string(&path).unwrap(), "old");
 
         // Enter is the default button: it keeps too.
-        s.song_button("export");
+        s.run(Command::ExportProject);
         s.overlay_key(OverlayKey::Enter);
         s.overlay_key(OverlayKey::Enter);
         assert!(!s.overlay_open());
         assert_eq!(std::fs::read_to_string(&path).unwrap(), "old");
 
         // Arrows move to "Replace it", Enter runs it.
-        s.song_button("export");
+        s.run(Command::ExportProject);
         s.overlay_key(OverlayKey::Enter);
         s.overlay_key(OverlayKey::Move(1));
         s.overlay_key(OverlayKey::Enter);

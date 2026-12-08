@@ -31,7 +31,7 @@ impl Tools<'_> {
         if name.is_empty() {
             return Err("name is empty".into());
         }
-        let (description, bpm, loop_measures) = song_settings(args)?;
+        let settings = song_settings(args)?;
         let clips = match args.get("clips") {
             None | Some(Value::Null) => Vec::new(),
             Some(_) => {
@@ -44,10 +44,10 @@ impl Tools<'_> {
             for (id, start, length) in &clips {
                 editor.add_pattern_at_measure(id, *start, *length, Some(s))?;
             }
-            editor.set_song_settings(Some(s), bpm, description, loop_measures)?;
+            editor.set_song_settings(Some(s), settings)?;
             Ok::<_, String>(s)
         })?;
-        Ok(self.song_json_with_bpm(s, bpm))
+        Ok(self.song_json_with_bpm(s, settings.bpm))
     }
 
     /// The id of the pattern named `name`, if one is given.
@@ -100,12 +100,12 @@ impl Tools<'_> {
 
     pub(super) fn update_song(&mut self, args: &Value) -> Result<Value, String> {
         let s = find_song(self.editor, args)?;
-        let (description, bpm, loop_measures) = song_settings(args)?;
-        if description.is_none() && bpm.is_none() && loop_measures.is_none() {
+        let settings = song_settings(args)?;
+        if settings.is_empty() {
             return Err("Give description, bpm, loopMeasures, or several".into());
         }
-        self.editor.set_song_settings(Some(s), bpm, description, loop_measures)?;
-        Ok(self.song_json_with_bpm(s, bpm))
+        self.editor.set_song_settings(Some(s), settings)?;
+        Ok(self.song_json_with_bpm(s, settings.bpm))
     }
 
     pub(super) fn rename_song(&mut self, args: &Value) -> Result<Value, String> {

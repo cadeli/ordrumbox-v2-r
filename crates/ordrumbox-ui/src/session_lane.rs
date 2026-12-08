@@ -305,7 +305,7 @@ mod tests {
     fn bar(s: &Session, beat: i32, fraction: f64) -> (i32, i32) {
         let layout = s.grid_layout(SIZE).expect("the grid is shown");
         let lane = layout.lane_rect();
-        let x = layout.cell_rect(0, beat, 0, s.track(0).unwrap()).x + 2;
+        let x = layout.cell_rect(0, beat, 0, s.track(0).unwrap()).unwrap().x + 2;
         let y = lane.y + lane.h - (fraction * f64::from(lane.h)) as i32;
         (x, y.min(lane.y + lane.h - 1))
     }
@@ -484,7 +484,7 @@ mod tests {
         assert!(bubble(&s), "over a bar");
         // Over a step without a note: nothing.
         let layout = s.grid_layout(SIZE).unwrap();
-        s.chrome.widgets.pointer = (layout.cell_rect(0, 1, 2, s.track(0).unwrap()).x + 2, y);
+        s.chrome.widgets.pointer = (layout.cell_rect(0, 1, 2, s.track(0).unwrap()).unwrap().x + 2, y);
         assert!(!bubble(&s));
         // While painting, the value being set.
         assert!(s.lane_press(SIZE, x, y));

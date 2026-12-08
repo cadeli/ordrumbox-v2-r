@@ -3,11 +3,11 @@
 use super::Editor;
 use crate::generate::{AutoGenerator, MelodicKind, Options};
 use crate::{generate, midi};
+use ordrumbox_core::Macro;
 use ordrumbox_core::Rng;
 use ordrumbox_core::drum_taxonomy::instrument_family;
 use ordrumbox_core::ids::{slugify, unique_id};
-use ordrumbox_core::json::Value;
-use ordrumbox_core::style::{MACRO_MAX, MACRO_NEUTRAL, macro_name};
+use ordrumbox_core::pattern_macros::{MACRO_MAX, MACRO_NEUTRAL};
 use ordrumbox_core::{Pattern, Scales, Styles, Track};
 use std::collections::HashSet;
 
@@ -68,41 +68,39 @@ impl Editor {
         true
     }
 
-    /// `setPatternMacro`: a generation macro of pattern `p` (`composeEnergy`…,
-    /// 0–100) set to `value`, its lines made again from its seed; a drag is
+    /// `setPatternMacro`: generation macro `m` of pattern `p` (0–100) set to `value`, its lines made again from its seed; a drag is
     /// one undo step.
     pub fn recompose_pattern_macro(
         &mut self,
         p: usize,
-        key: &'static str,
+        m: Macro,
         value: f64,
         (scales, styles): (&Scales, &Styles),
         rng: &mut Rng,
     ) -> bool {
-        self.edit_macro(p, key, value, |pattern| {
+        self.edit_macro(p, m, value, |pattern| {
             generate::recompose(&mut AutoGenerator::new(scales, styles, rng), pattern);
         })
     }
 
-    /// A generation macro of pattern `p` (`composeEnergy`…, 0–100) set to
-    /// `value`, the notes as they are: the next generation follows it; a
+    /// Generation macro `m` of pattern `p` (0–100) set to `value`, the notes as they are: the next generation follows it; a
     /// drag is one undo step.
-    pub fn set_pattern_macro(&mut self, p: usize, key: &'static str, value: f64) -> bool {
-        self.edit_macro(p, key, value, |_| {})
+    pub fn set_pattern_macro(&mut self, p: usize, m: Macro, value: f64) -> bool {
+        self.edit_macro(p, m, value, |_| {})
     }
 
     /// A macro of pattern `p` written (whole, 0–100), then `then` on the
     /// pattern, in one undo step that a drag coalesces.
-    fn edit_macro(&mut self, p: usize, key: &'static str, value: f64, then: impl FnOnce(&mut Pattern)) -> bool {
+    fn edit_macro(&mut self, p: usize, m: Macro, value: f64, then: impl FnOnce(&mut Pattern)) -> bool {
         let value = if value.is_finite() { value.clamp(0.0, MACRO_MAX).round() } else { MACRO_NEUTRAL };
-        let coalesce = Some(format!("pattern:{p}:{key}"));
-        let label = macro_name(key).unwrap_or(key);
+        let coalesce = Some(format!("pattern:{p}:{}", m.key()));
+        let label = m.name();
         self.edit(
             p,
             |_| format!("Set {label} → {value}"),
             coalesce,
             |pattern| {
-                pattern.extra.insert(key, Value::Number(value));
+                pattern.macros.set(m, value);
                 then(pattern);
             },
         )

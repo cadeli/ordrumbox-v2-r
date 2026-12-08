@@ -2,6 +2,7 @@
 
 use crate::panel::Step;
 use crate::scale::Scale;
+use crate::scroll_thumb::Edge;
 use crate::view;
 
 /// What the main editor (top-left) shows under the header. The kit editor
@@ -21,10 +22,15 @@ pub enum Workspace {
     Mixer,
 }
 
+impl Workspace {
+    /// Every view, in the order of the header's view buttons.
+    pub const ALL: [Self; 5] = [Self::Grid, Self::PianoRoll, Self::Song, Self::Synth, Self::Mixer];
+}
+
 /// What the mode switch chose, and Space plays: the selected pattern, in a
 /// loop, or the selected song. Only the mode buttons change it; the views
 /// leave it as it is.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum PlayMode {
     Pattern,
     Song,
@@ -59,8 +65,8 @@ pub enum OverlayKey {
     Move(isize),
     /// ← / →: the value of a setting, the one before or after.
     Side(Step),
-    /// Home (false) / End (true).
-    Edge(bool),
+    /// Home / End.
+    Edge(Edge),
     Letter(char),
 }
 
@@ -109,7 +115,7 @@ impl OverlayKey {
         match self {
             Self::Escape => RowKey::Close,
             Self::Move(delta) => RowKey::Row(row.saturating_add_signed(delta).min(last_row)),
-            Self::Edge(end) => RowKey::Row(if end { last_row } else { 0 }),
+            Self::Edge(edge) => RowKey::Row(edge.index_in(last_row + 1)),
             Self::Side(step) => RowKey::Change(step),
             Self::Enter if row == last_row => RowKey::Run,
             Self::Enter => RowKey::Change(Step::Next),

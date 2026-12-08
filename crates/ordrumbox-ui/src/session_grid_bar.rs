@@ -6,6 +6,7 @@ use super::Session;
 use super::session_chrome::GridHold;
 use super::session_types::WheelMode;
 use crate::scale::Scale;
+use crate::scroll_thumb::BarSpot;
 use crate::view::BarHold;
 
 /// The beats a notch of Shift+wheel scrolls.
@@ -17,8 +18,8 @@ impl Session {
         let Some(layout) = self.grid_layout(size) else { return false };
         let Some(spot) = layout.bar_at(x, y) else { return false };
         self.chrome.grid_hold = Some(GridHold::Bar(match spot {
-            None => BarHold::Scroll,
-            Some(edge) => BarHold::zoom(edge, layout.start_beat(), layout.beats()),
+            BarSpot::Scroll => BarHold::Scroll,
+            BarSpot::Zoom(edge) => BarHold::zoom(edge, layout.start_beat(), layout.beats()),
         }));
         self.grid_bar_held(size, x);
         true

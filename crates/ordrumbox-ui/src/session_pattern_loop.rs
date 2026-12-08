@@ -7,6 +7,7 @@
 
 use super::Session;
 use super::session_song::DRAG_START_PX;
+use super::session_transport::LoopSpan;
 use crate::pattern_ruler::{LoopMarks, PatternRuler, RulerMarks, step_tick};
 use crate::scale::Scale;
 use crate::scroll_thumb::Edge;
@@ -37,7 +38,7 @@ fn position_text(tick: u32, steps_per_beat: i32) -> String {
 impl Session {
     /// The loop of the pattern shown, on or off.
     pub(super) fn pattern_loop_marks(&self) -> Option<LoopMarks> {
-        let (id, first, end) = self.transport.pattern_loop.as_ref()?;
+        let LoopSpan { of: id, first, end } = self.transport.pattern_loop.as_ref()?;
         (self.is_shown_pattern(id) && first < end).then_some(LoopMarks {
             first: *first,
             end: *end,
@@ -63,7 +64,8 @@ impl Session {
 
     /// The loop the engine plays, with the pattern it is of: none while it is off.
     pub(super) fn pattern_loop_region(&self) -> Option<PatternLoop> {
-        let (id, first, end) = self.transport.pattern_loop.as_ref().filter(|_| self.transport.is_loop_on)?;
+        let LoopSpan { of: id, first, end } =
+            self.transport.pattern_loop.as_ref().filter(|_| self.transport.is_loop_on)?;
         PatternLoop::new(self.editor.library().pattern_index(id)?, *first, *end)
     }
 
@@ -146,7 +148,7 @@ impl Session {
     /// The pattern shown loops over ticks `first..end`, on or off as it was; said as beats and steps.
     fn move_pattern_loop(&mut self, first: u32, end: u32, steps_per_beat: i32) {
         let Some(id) = self.pattern().map(|p| p.id.clone()) else { return };
-        self.transport.pattern_loop = Some((id, first, end));
+        self.transport.pattern_loop = Some(LoopSpan { of: id, first, end });
         let state = if self.transport.is_loop_on { "Ctrl+L turns it off" } else { "off, Ctrl+L turns it on" };
         let at = |tick| position_text(tick, steps_per_beat);
         self.message = format!("loop: {} to {}, {state}", at(first), at(end));

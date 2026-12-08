@@ -118,7 +118,6 @@
       "id": "BASS",
       "drum": false,
       "melodic": true,
-      "pan": "0",
       "synonyms": [".*BASS.*"],
       "words": ["REESE"],
       "weakWords": ["SUB", "ACID", "TB", "WOBBLE"],
@@ -131,7 +130,6 @@
     {
       "id": "BONGOS",
       "drum": true,
-      "pan": "0",
       "synonyms": [".*BNG.*", ".*BONG.*"],
       "subst": ["HI_CONGAS", "CONGAS", "RIMSHOT"],
       "midi": [
@@ -142,7 +140,6 @@
       "id": "BRASS",
       "drum": false,
       "melodic": true,
-      "pan": "0",
       "synonyms": [".*BRASS.*", ".*TRUMPET.*", ".*TROMBONE.*", ".*TUBA.*", ".*FRENCH.*HORN.*", ".*HORN.*"],
       "subst": ["SYNTH", "MELO", "ORGAN"],
       "midi": [
@@ -152,7 +149,6 @@
     {
       "id": "CABA",
       "drum": true,
-      "pan": "5",
       "synonyms": ["CABASA"],
       "subst": ["HI_CONGAS"],
       "midi": [
@@ -162,7 +158,6 @@
     {
       "id": "CASTENET",
       "drum": true,
-      "pan": "8",
       "synonyms": ["CAST"],
       "words": ["CASTANET", "CASTANETS"],
       "subst": ["CLAP"],
@@ -173,7 +168,6 @@
     {
       "id": "CLAVES",
       "drum": true,
-      "pan": "5",
       "synonyms": [".*CLAVE.*", ".*CLAV.*"],
       "subst": ["RIMSHOT", "CLAP"],
       "midi": [
@@ -183,7 +177,6 @@
     {
       "id": "OHH",
       "drum": true,
-      "pan": "-4",
       "synonyms": [".*OHAT.*", ".*OHH.*", ".*OHT.*", ".*HHO.*", ".*OPHAT.*", "OH"],
       "subst": ["CHH"],
       "midi": [
@@ -193,7 +186,6 @@
     {
       "id": "CHH",
       "drum": true,
-      "pan": "2",
       "synonyms": [".*HAT.*", ".*CHT.*", ".*HHC.*", "CHAT", ".*HH.*", ".*CHH.*", "CH"],
       "subst": ["SNARE"],
       "midi": [
@@ -203,7 +195,6 @@
     {
       "id": "CHHK",
       "drum": true,
-      "pan": "0",
       "synonyms": ["PEDAL", "CPEDAL"],
       "words": ["PEDAL"],
       "subst": ["CHH"],
@@ -214,7 +205,6 @@
     {
       "id": "CHI_CONGAS",
       "drum": true,
-      "pan": "3",
       "synonyms": [".*CLOSEDCONGA.*"],
       "subst": ["HI_CONGAS"],
       "midi": [
@@ -224,7 +214,6 @@
     {
       "id": "CLAP",
       "drum": true,
-      "pan": "2",
       "synonyms": [".*CLAP.*", ".*CLP.*", "CP", ".*HAND.*", ".*SNAP.*"],
       "subst": ["SNARE"],
       "midi": [
@@ -234,7 +223,6 @@
     {
       "id": "CONGAS",
       "drum": true,
-      "pan": "0",
       "synonyms": [".*CON.*", ".*CNG.*", ".*PER.*", "MC"],
       "subst": ["HI_CONGAS", "LO_CONGAS", "BONGOS", "HI_BONGOS", "HI_TOM", "TOM"],
       "midi": [
@@ -244,7 +232,6 @@
     {
       "id": "COWBELL",
       "drum": true,
-      "pan": "2",
       "synonyms": ["CB", ".*COW.*", ".*AGOGO.*", ".*BELL.*"],
       "words": ["AGOGO", "CWB", "CWBL"],
       "subst": ["RIDE"],
@@ -255,7 +242,6 @@
     {
       "id": "CRASH",
       "drum": true,
-      "pan": "-8",
       "synonyms": [".*CYMBAL.*", ".*CYM.*", "CY", ".*CRASH.*", ".*PLASH.*", ".*CHINA.*", ".*CHOKE.*"],
       "words": ["CRSH", "CRS", "SPLASH", "CHINESE"],
       "subst": ["CYM"],
@@ -267,7 +253,6 @@
       "id": "CROMAPERC",
       "drum": false,
       "melodic": true,
-      "pan": "0",
       "synonyms": [
         ".*CROMA.*",
         ".*CHROMATIC.*",
@@ -289,7 +274,6 @@
     {
       "id": "CYM",
       "drum": true,
-      "pan": "0",
       "synonyms": [],
       "subst": ["CRASH"],
       "midi": []
@@ -298,7 +282,6 @@
       "id": "ENSEMBLE",
       "drum": false,
       "melodic": true,
-      "pan": "0",
       "synonyms": [".*ENSEM.*", ".*CHOIR.*", ".*VOIC.*", ".*ORCHESTRA.*HIT.*", ".*ORCH.*HIT.*"],
       "words": ["CHOIR", "VOX", "VOCAL", "VOICE"],
       "subst": ["BRASS", "PIANO", "MELO"],
@@ -310,7 +293,6 @@
       "id": "ETHNIC",
       "drum": false,
       "melodic": true,
-      "pan": "0",
       "synonyms": [
         ".*ETHN.*",
         ".*SITAR.*",
@@ -331,7 +313,6 @@
       "id": "GUITAR",
       "drum": false,
       "melodic": true,
-      "pan": "7",
       "synonyms": [".*GUITAR.*", ".*GTR.*", "E.GUIT"],
       "patchPrefixes": ["GT"],
       "subst": ["BASS"],
@@ -342,7 +323,6 @@
     {
       "id": "GUIRO",
       "drum": true,
-      "pan": "0",
       "synonyms": [".*GUIRO.*", ".*GURO.*"],
       "subst": ["MARACAS", "SHAKER"],
       "midi": [
@@ -353,7 +333,6 @@
     {
       "id": "CUICA",
       "drum": true,
-      "pan": "0",
       "synonyms": [".*CUICA.*", ".*CUCA.*"],
       "subst": ["CONGAS", "HI_TOM"],
       "midi": [
@@ -364,7 +343,6 @@
     {
       "id": "HI_BONGOS",
       "drum": true,
-      "pan": "0",
       "variantOf": "BONGOS",
       "qualifier": "HI",
       "synonyms": [".*HBONGO.*", ".*HIGH.*BONGO.*"],
@@ -376,7 +354,6 @@
     {
       "id": "HI_CONGAS",
       "drum": true,
-      "pan": "3",
       "variantOf": "CONGAS",
       "qualifier": "HI",
       "synonyms": [".*HCONGA.*", ".*CONGA.*HIGH.*", "HC"],
@@ -388,7 +365,6 @@
     {
       "id": "HI_TIMBAL",
       "drum": true,
-      "pan": "8",
       "variantOf": "TIMBAL",
       "qualifier": "HI",
       "synonyms": [".*HI_TIMBAL.*", ".*HIGH.*TIMBAL.*"],
@@ -400,7 +376,6 @@
     {
       "id": "HI_TOM",
       "drum": true,
-      "pan": "7",
       "variantOf": "TOM",
       "qualifier": "HI",
       "synonyms": ["HT", ".*HITOM.*", ".*HTOM.*", ".*TOMH.*", ".*TOM.*HI.*", ".*HI_TOM.*"],
@@ -412,7 +387,6 @@
     {
       "id": "HI_WOODBLOCK",
       "drum": true,
-      "pan": "-2",
       "variantOf": "WOODBLOCK",
       "qualifier": "HI",
       "synonyms": ["HWOOD"],
@@ -424,7 +398,6 @@
     {
       "id": "HIT",
       "drum": true,
-      "pan": "5",
       "synonyms": [".*BEEP.*", ".*BIP.*", ".*ZAP.*", ".*POP.*", ".*SHOT.*", ".*LASER.*", ".*GUN.*"],
       "subst": ["SNARE"],
       "midi": [
@@ -434,7 +407,6 @@
     {
       "id": "KICK",
       "drum": true,
-      "pan": "0",
       "synonyms": [".*KICK.*", ".*KCK.*", ".*KIK.*", "KD", ".*BD.*", "ACC.*BD", "D.*BASS", "BASS.*DRUM", "SINUS"],
       "words": ["BASSDRUM", "BASS DRUM"],
       "subst": ["KICK"],
@@ -445,7 +417,6 @@
     {
       "id": "LO_BONGOS",
       "drum": true,
-      "pan": "6",
       "variantOf": "BONGOS",
       "qualifier": "LO",
       "synonyms": [".*LBONGO.*"],
@@ -457,7 +428,6 @@
     {
       "id": "LO_CONGAS",
       "drum": true,
-      "pan": "-3",
       "variantOf": "CONGAS",
       "qualifier": "LO",
       "synonyms": ["LCONGA.*", ".*CONGA.*LOW.*", "LC"],
@@ -469,7 +439,6 @@
     {
       "id": "LO_TIMBAL",
       "drum": true,
-      "pan": "0",
       "variantOf": "TIMBAL",
       "qualifier": "LO",
       "synonyms": [".*LO_TIMBAL.*", ".*LOW.*TIMBAL.*"],
@@ -481,7 +450,6 @@
     {
       "id": "LO_TOM",
       "drum": true,
-      "pan": "2",
       "variantOf": "TOM",
       "qualifier": "LO",
       "synonyms": [".*LTOM.*", "LT.*", ".*LOWTOM.*", ".*TOMLOW.*", ".*TOM.*LO.*", ".*LO_TOM.*"],
@@ -494,7 +462,6 @@
     {
       "id": "LO_WOODBLOCK",
       "drum": true,
-      "pan": "2",
       "variantOf": "WOODBLOCK",
       "qualifier": "LO",
       "synonyms": ["WOOD", "WOOD BLOCK", "BLOCK"],
@@ -508,7 +475,6 @@
       "id": "LONGBRASS",
       "drum": false,
       "melodic": true,
-      "pan": "0",
       "variantOf": "BRASS",
       "qualifier": "LONG",
       "synonyms": [".*LONG.*BRASS.*"],
@@ -520,7 +486,6 @@
     {
       "id": "LOOP",
       "drum": false,
-      "pan": "0",
       "synonyms": [".*LOOP.*"],
       "subst": [],
       "midi": [
@@ -530,7 +495,6 @@
     {
       "id": "MARACAS",
       "drum": true,
-      "pan": "8",
       "synonyms": ["MARA", "MA", ".*MARACAS?.*", ".*MARACA.*"],
       "words": ["MRCS"],
       "subst": ["CHH"],
@@ -542,7 +506,6 @@
       "id": "MELO",
       "drum": false,
       "melodic": true,
-      "pan": "1",
       "synonyms": [".*MELO.*", ".*MELODIC.*"],
       "subst": ["PIANO", "SYNTH", "TOM"],
       "midi": [
@@ -552,7 +515,6 @@
     {
       "id": "MTOM",
       "drum": true,
-      "pan": "4",
       "variantOf": "TOM",
       "qualifier": "MID",
       "synonyms": ["MTOM.*", "MT", "DRUM"],
@@ -564,7 +526,6 @@
     {
       "id": "OHI_CONGAS",
       "drum": true,
-      "pan": "0",
       "synonyms": [".*OHCONGA.*", ".*OPEN.*CONGA.*"],
       "subst": ["HI_CONGAS"],
       "midi": [
@@ -575,7 +536,6 @@
       "id": "ORGAN",
       "drum": false,
       "melodic": true,
-      "pan": "0",
       "synonyms": [".*ORGAN.*", ".*ACCORDION.*", ".*HARMONICA.*", ".*TANGO.*"],
       "patchPrefixes": ["ORG"],
       "subst": ["PIANO", "MELO", "HI_TOM"],
@@ -586,7 +546,6 @@
     {
       "id": "PERC",
       "drum": false,
-      "pan": "0",
       "synonyms": [".*UNKNOWN.*"],
       "words": ["PRC"],
       "subst": ["CONGAS"],
@@ -611,7 +570,6 @@
     {
       "id": "PERCUSSIVE",
       "drum": true,
-      "pan": "0",
       "synonyms": [".*PERCUSS.*", ".*STEEL.*DRUM.*", ".*TAIKO.*", ".*MELODIC.*TOM.*", ".*SYNTH.*DRUM.*"],
       "subst": ["HI_CONGAS", "HI_TOM", "RIMSHOT"],
       "midi": [
@@ -622,7 +580,6 @@
       "id": "PIANO",
       "drum": false,
       "melodic": true,
-      "pan": "0",
       "synonyms": ["RHODE", ".*PIANO.*", ".*GRAND.*", ".*HONKY.*", ".*HARPSICHORD.*", ".*CLAVINET.*"],
       "words": ["RHODES", "WURLY", "WURLITZER", "KEYS", "CLAV", "EPIANO"],
       "patchPrefixes": ["KY", "KEY", "KB", "EP", "PN", "PNO"],
@@ -635,7 +592,6 @@
       "id": "PIPE",
       "drum": false,
       "melodic": true,
-      "pan": "0",
       "synonyms": [
         ".*PIPE.*",
         ".*FLUTE.*",
@@ -655,7 +611,6 @@
     {
       "id": "RAZOR",
       "drum": true,
-      "pan": "5",
       "synonyms": ["RAZ", ".*RAZOR.*"],
       "subst": ["HIT"],
       "midi": [
@@ -666,7 +621,6 @@
       "id": "REED",
       "drum": false,
       "melodic": true,
-      "pan": "0",
       "synonyms": [".*REED.*", ".*OBOE.*", ".*CLARINET.*", ".*BASSOON.*", ".*ENGLISH.*HORN.*"],
       "subst": ["PIANO", "MELO", "HI_TOM"],
       "midi": [
@@ -676,7 +630,6 @@
     {
       "id": "RIDE",
       "drum": true,
-      "pan": "7",
       "synonyms": [".*RID.*"],
       "words": ["RD", "RDE"],
       "subst": ["CYM", "CRASH", "CHH"],
@@ -687,7 +640,6 @@
     {
       "id": "RIMSHOT",
       "drum": true,
-      "pan": "-2",
       "synonyms": [
         ".*RIM.*",
         ".*WOOD.*",
@@ -712,7 +664,6 @@
       "id": "SAX",
       "drum": false,
       "melodic": true,
-      "pan": "7",
       "synonyms": ["saxophone", "saxo", ".*SAX.*"],
       "subst": ["PIANO"],
       "midi": [
@@ -722,7 +673,6 @@
     {
       "id": "SCRATCH",
       "drum": true,
-      "pan": "0",
       "synonyms": [".*SCRATCH.*"],
       "subst": ["SOUNDEFFECT", "HIT", "CRASH"],
       "midi": [
@@ -732,7 +682,6 @@
     {
       "id": "SHAKER",
       "drum": true,
-      "pan": "0",
       "synonyms": [".*SHAKE.*", ".*SHACK.*"],
       "words": ["SHKR", "SHK"],
       "subst": ["MARACAS", "RIMSHOT", "COWBELL"],
@@ -744,7 +693,6 @@
       "id": "SHORTBRASS",
       "drum": false,
       "melodic": true,
-      "pan": "0",
       "variantOf": "BRASS",
       "qualifier": "SHORT",
       "synonyms": [".*SHORT.*BRASS.*"],
@@ -756,7 +704,6 @@
     {
       "id": "SNARE",
       "drum": true,
-      "pan": "3",
       "synonyms": ["SN", ".*SNAR.*", ".*SD.*", "SN", "SNR", "ACC AC", "AC", ".*BRUSH.*"],
       "subst": ["SNARE"],
       "midi": [
@@ -767,7 +714,6 @@
     {
       "id": "SOUNDEFFECT",
       "drum": true,
-      "pan": "0",
       "synonyms": [
         ".*FX.*",
         ".*SOUND.*",
@@ -806,7 +752,6 @@
       "id": "STRINGS",
       "drum": false,
       "melodic": true,
-      "pan": "0",
       "synonyms": [
         ".*STRING.*",
         ".*VIOLIN.*",
@@ -828,7 +773,6 @@
       "id": "SYNTH",
       "drum": false,
       "melodic": true,
-      "pan": "0",
       "synonyms": [],
       "patchPrefixes": ["SY", "SYN"],
       "subst": ["SYNTHLEAD", "SYNTHPAD", "MELO"],
@@ -837,7 +781,6 @@
     {
       "id": "SYNTHEFFECT",
       "drum": true,
-      "pan": "0",
       "synonyms": [".*SYNTH.*EFFECT.*", ".*FX.*"],
       "subst": ["HIT", "CRASH", "RIMSHOT"],
       "midi": [
@@ -848,7 +791,6 @@
       "id": "SYNTHLEAD",
       "drum": false,
       "melodic": true,
-      "pan": "0",
       "synonyms": [
         ".*SYNTH.*",
         ".*LEAD.*",
@@ -871,7 +813,6 @@
       "id": "SYNTHPAD",
       "drum": false,
       "melodic": true,
-      "pan": "0",
       "synonyms": [
         ".*SYNTH.*PAD.*",
         ".*PAD.*",
@@ -892,7 +833,6 @@
     {
       "id": "TAMBOURINE",
       "drum": true,
-      "pan": "-2",
       "synonyms": [".*TAMB.*"],
       "words": ["TAMB", "TMB", "TMBR"],
       "subst": ["SHAKER", "MARACAS", "OHH", "CHH"],
@@ -903,7 +843,6 @@
     {
       "id": "TIMBAL",
       "drum": true,
-      "pan": "0",
       "synonyms": [".*TIMBAL.*", "TIMBALE"],
       "words": ["TMBL"],
       "subst": ["LO_TOM", "CRASH", "SNARE"],
@@ -914,7 +853,6 @@
     {
       "id": "TOM",
       "drum": true,
-      "pan": "2",
       "synonyms": [".*TOM.*"],
       "subst": ["MTOM", "HI_TOM", "LO_TOM", "CHH"],
       "midi": [
@@ -924,7 +862,6 @@
     {
       "id": "TRIANGLE",
       "drum": true,
-      "pan": "5",
       "synonyms": [".*TRI.*"],
       "words": ["TRNGL"],
       "subst": ["TAMBOURINE", "RIMSHOT", "SNARE"],
@@ -936,7 +873,6 @@
     {
       "id": "VIBRA",
       "drum": true,
-      "pan": "0",
       "synonyms": [".*VIBRA.*"],
       "words": ["VIBRASLAP"],
       "subst": ["HIT", "CRASH", "RIMSHOT"],
@@ -947,7 +883,6 @@
     {
       "id": "WHISTLE",
       "drum": true,
-      "pan": "0",
       "synonyms": [".*WHISTL.*"],
       "words": ["WSTL"],
       "subst": ["MARACAS", "RIMSHOT", "HIT"],

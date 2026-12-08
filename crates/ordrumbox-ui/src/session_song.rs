@@ -21,7 +21,7 @@ use super::session_song_zoom::BarDrag;
 use super::session_types::{PlayMode, Workspace};
 use crate::panel::Id;
 use crate::panel::{self, Item, Kind, Rect};
-use crate::picker::{Export, Purpose};
+use crate::song_button::SongButton;
 use crate::song_view::{self, MeasureZoom, Row, SongLayout, SongView};
 use ordrumbox_engine::Mode;
 
@@ -297,31 +297,24 @@ impl Session {
     }
 
     /// A column button pressed.
-    pub(super) fn song_button(&mut self, id: &str) {
-        match id {
-            "save" => self.save_project(),
-            "load" => self.load_project_menu(),
-            "dup" => self.duplicate_song(),
-            "saveas" => self.open_export(Export::ProjectSaveAs),
-            "export" => self.open_export(Export::Project),
-            "import" => self.open_picker(Purpose::ImportProject),
-            "new" => {
-                self.show_entry(Id::SongButton("new"), None, "New song name:".into(), String::new());
+    pub(super) fn song_button(&mut self, button: SongButton) {
+        match button {
+            SongButton::Duplicate => self.duplicate_song(),
+            SongButton::New => {
+                self.show_entry(Id::SongButton(SongButton::New), None, "New song name:".into(), String::new());
             }
-            "rename" => match self.song().map(|song| song.name.clone()) {
-                Some(name) => self.show_entry(Id::SongButton("rename"), None, "Song name:".into(), name),
+            SongButton::Rename => match self.song().map(|song| song.name.clone()) {
+                Some(name) => self.show_entry(Id::SongButton(SongButton::Rename), None, "Song name:".into(), name),
                 None => self.message = "no song to rename".into(),
             },
-            "loop" | "clearloop" | "rewind" | "follow" | "zoomout" | "zoomin" | "fit" | "reauto" | "songwav"
-            | "songstems" | "insert" | "delete-measure" => self.arrange_button(id),
-            "delete" => {
+            SongButton::Delete => {
                 if self.song().is_some() {
                     self.undoable(Self::remove_song);
                 } else {
                     self.message = "no song to remove".into();
                 }
             }
-            _ => {}
+            arrange => self.arrange_button(arrange),
         }
     }
 
@@ -390,8 +383,8 @@ impl Session {
                 Ok(false) => {}
                 Err(e) => self.message = e,
             },
-            Id::SongButton("new") => self.add_song(text),
-            Id::SongButton("rename") => match self.editor.rename_song(None, text) {
+            Id::SongButton(SongButton::New) => self.add_song(text),
+            Id::SongButton(SongButton::Rename) => match self.editor.rename_song(None, text) {
                 Ok(true) => self.edited(),
                 Ok(false) => {}
                 Err(e) => self.message = e,
@@ -539,11 +532,11 @@ pub(super) mod tests {
         s.redo();
         s.redo();
         // New and Delete.
-        s.song_button("new");
+        s.song_button(SongButton::New);
         type_entry(&mut s, "Second");
         assert_eq!((s.editor.selected_song(), s.song().unwrap().name.as_str()), (1, "Second"));
         s.select_song(0);
-        s.song_button("delete");
+        s.song_button(SongButton::Delete);
         assert_eq!((s.editor.selected_song(), s.editor.library().songs.len()), (0, 1));
     }
     #[test]

@@ -75,7 +75,7 @@ fn nearest_key(key: f64) -> u8 {
 /// The GM drum key of a track named `name`, if its instrument is a drum.
 fn drum_key(name: &str) -> Option<u8> {
     let instrument = catalog().by_name(&normalize_name(name)).filter(|i| i.drum)?;
-    instrument.midi.iter().find_map(|m| u8::try_from(m.key?).ok()).filter(|&k| usize::from(k) < KEY_COUNT)
+    instrument.midi.iter().find_map(|m| m.key).filter(|&k| usize::from(k) < KEY_COUNT)
 }
 
 /// The target of each track, given as its name and root note, in order;

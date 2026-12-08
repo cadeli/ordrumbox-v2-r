@@ -1,4 +1,5 @@
 use super::*;
+use crate::scroll_thumb::Edge;
 use ordrumbox_core::Library;
 
 fn style(name: &str, patterns: usize, songs: bool) -> DemoStyle {
@@ -40,7 +41,7 @@ fn the_keys_open_a_style_and_load_an_item() {
     assert_eq!(b.key(&OverlayKey::Enter, &styles), Outcome::Load { style: 1, item: DemoItem::Song(0) });
     b.key(&OverlayKey::Move(1), &styles);
     assert_eq!(b.key(&OverlayKey::Enter, &styles), Outcome::Load { style: 1, item: DemoItem::Pattern(0) });
-    b.key(&OverlayKey::Edge(true), &styles);
+    b.key(&OverlayKey::Edge(Edge::End), &styles);
     assert_eq!(b.key(&OverlayKey::Enter, &styles), Outcome::Load { style: 1, item: DemoItem::Pattern(2) });
     b.key(&OverlayKey::Back, &styles);
     assert_eq!((b.style, b.tile), (None, 1), "back on the style that was open");
@@ -56,7 +57,7 @@ fn up_down_and_the_wheel_move_along_the_one_row() {
     b.key(&OverlayKey::Move(-1), &styles);
     b.key(&OverlayKey::Move(-1), &styles);
     assert_eq!(b.tile, 0);
-    b.key(&OverlayKey::Edge(true), &styles);
+    b.key(&OverlayKey::Edge(Edge::End), &styles);
     b.key(&OverlayKey::Move(1), &styles);
     assert_eq!(b.tile, 13, "no tile after the last");
 }
@@ -71,10 +72,10 @@ fn the_row_scrolls_to_the_tile_chosen() {
         b.follow(&layout);
     }
     assert_eq!((b.tile, b.first_tile), (VISIBLE_TILES, 1), "one tile further");
-    b.key(&OverlayKey::Edge(true), &styles);
+    b.key(&OverlayKey::Edge(Edge::End), &styles);
     b.follow(&layout);
     assert_eq!(b.first_tile, 14 - VISIBLE_TILES, "the last tile at the right end");
-    b.key(&OverlayKey::Edge(false), &styles);
+    b.key(&OverlayKey::Edge(Edge::Start), &styles);
     b.follow(&layout);
     assert_eq!(b.first_tile, 0);
 }
@@ -158,7 +159,7 @@ fn the_panel_keeps_its_place_and_draws() {
     let layout = layout();
     let mut pixels = vec![0; 1000 * 700];
     let mut b = DemoBrowser::new();
-    b.key(&OverlayKey::Edge(true), &styles);
+    b.key(&OverlayKey::Edge(Edge::End), &styles);
     b.follow(&layout);
     draw(&mut Canvas::new(&mut pixels, 1000, 700), &b, &styles, &layout);
     b.key(&OverlayKey::Enter, &styles);

@@ -12,15 +12,24 @@ pub(super) const NO_LOOP: &str = "no loop: a drag on the ruler sets one";
 use ordrumbox_engine::Mode;
 
 /// Where and how the session plays, beside the engine's own state.
+/// The steps or ticks played in a loop: what they are of (a song's index,
+/// a pattern's id), the first, and the end (excluded).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct LoopSpan<K> {
+    pub(super) of: K,
+    pub(super) first: u32,
+    pub(super) end: u32,
+}
+
 #[derive(Debug, Default)]
 pub(super) struct Transport {
     /// The measure the song plays from.
     pub(super) song_cursor: u32,
-    /// The steps a song plays in a loop: its index, first step, end (excluded).
-    pub(super) song_loop: Option<(usize, u32, u32)>,
-    /// The ticks a pattern plays in a loop: its id, first tick, end (excluded).
-    /// The id, not the index, so the loop stays on its pattern when patterns move.
-    pub(super) pattern_loop: Option<(String, u32, u32)>,
+    /// The steps a song plays in a loop, by the song's index.
+    pub(super) song_loop: Option<LoopSpan<usize>>,
+    /// The ticks a pattern plays in a loop, by the pattern's id, not its
+    /// index, so the loop stays on its pattern when patterns move.
+    pub(super) pattern_loop: Option<LoopSpan<String>>,
     /// Where a pattern plays from: its id and the tick of its play cursor
     /// (`Session::pattern_cursor`). Another pattern plays from its start.
     pub(super) pattern_cursor: Option<(String, u32)>,
@@ -119,7 +128,7 @@ impl Session {
 
     /// The selected song's loop, `first..end`, on or off.
     pub(super) fn song_loop_marks(&self) -> Option<(u32, u32)> {
-        let (song, first, end) = self.transport.song_loop?;
+        let LoopSpan { of: song, first, end } = *self.transport.song_loop.as_ref()?;
         (song == self.editor.selected_song() && first < end).then_some((first, end))
     }
 
@@ -141,7 +150,7 @@ impl Session {
 
     /// The selected song's loop moved to steps `first..end`, on or off as it was.
     pub(super) fn move_song_loop(&mut self, first: u32, end: u32) {
-        self.transport.song_loop = Some((self.editor.selected_song(), first, end));
+        self.transport.song_loop = Some(LoopSpan { of: self.editor.selected_song(), first, end });
         let at = |step: u32| match step % STEPS_PER_MEASURE {
             0 => (step / STEPS_PER_MEASURE + 1).to_string(),
             in_measure => format!("{}.{}", step / STEPS_PER_MEASURE + 1, in_measure + 1),

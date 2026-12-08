@@ -5,11 +5,13 @@
 
 use ordrumbox_core::automation::STEPS_PER_MEASURE;
 use ordrumbox_core::{RowSwitch, num};
+use ordrumbox_logic::editor::SongSettings;
 
 use super::Session;
 use super::session_song_zoom::ZOOM_STEP;
 use super::session_types::Workspace;
 use crate::menu::Command;
+use crate::song_button::SongButton;
 use ordrumbox_engine::Mode;
 
 /// Measures of a loop made without clips selected, from the playhead.
@@ -17,24 +19,24 @@ const NEW_LOOP_MEASURES: u32 = 4;
 
 impl Session {
     /// A button of the ARRANGE card.
-    pub(super) fn arrange_button(&mut self, id: &str) {
-        match id {
-            "loop" => self.toggle_loop(),
-            "clearloop" => self.clear_loop(),
-            "rewind" => self.rewind(),
-            "follow" => self.toggle_follow(),
-            "zoomout" => self.zoom_song(1.0 / ZOOM_STEP),
-            "zoomin" => self.zoom_song(ZOOM_STEP),
-            "fit" => self.fit_song_zoom(),
-            "reauto" => self.reenable_automation(),
-            "songwav" => self.run(Command::ExportSongWav),
-            "songstems" => self.run(Command::ExportSongStems),
-            "insert" => self.insert_measure(self.playhead_measure()),
-            "delete-measure" => {
+    pub(super) fn arrange_button(&mut self, button: SongButton) {
+        match button {
+            SongButton::Loop => self.toggle_loop(),
+            SongButton::ClearLoop => self.clear_loop(),
+            SongButton::Rewind => self.rewind(),
+            SongButton::Follow => self.toggle_follow(),
+            SongButton::ZoomOut => self.zoom_song(1.0 / ZOOM_STEP),
+            SongButton::ZoomIn => self.zoom_song(ZOOM_STEP),
+            SongButton::Fit => self.fit_song_zoom(),
+            SongButton::Reauto => self.reenable_automation(),
+            SongButton::ExportWav => self.run(Command::ExportSongWav),
+            SongButton::ExportStems => self.run(Command::ExportSongStems),
+            SongButton::InsertMeasure => self.insert_measure(self.playhead_measure()),
+            SongButton::DeleteMeasure => {
                 let measure = self.playhead_measure();
                 self.delete_measures(measure, measure + 1);
             }
-            _ => {}
+            SongButton::New | SongButton::Duplicate | SongButton::Rename | SongButton::Delete => {}
         }
     }
 
@@ -172,7 +174,7 @@ impl Session {
         if self.song().is_none_or(|song| song.description == text) {
             return;
         }
-        match self.editor.set_song_settings(None, None, Some(text), None) {
+        match self.editor.set_song_settings(None, SongSettings { description: Some(text), ..SongSettings::default() }) {
             Ok(()) => self.edited(),
             Err(message) => self.message = message,
         }

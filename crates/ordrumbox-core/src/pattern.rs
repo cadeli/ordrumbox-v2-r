@@ -2,6 +2,7 @@
 //! loaded and saved.
 
 use crate::json::{Object, Value};
+use crate::pattern_macros::{Macro, Macros};
 use crate::record::{Issue, refusal};
 use crate::steps::MAX_LOADED_BEATS;
 use crate::track::{MAX_TRACKS, Track};
@@ -29,6 +30,8 @@ pub struct Pattern {
     pub description: String,
     pub tags: Vec<String>,
     pub tracks: Vec<Track>,
+    /// The generation macros (`composeEnergy`…).
+    pub macros: Macros,
     /// Other keys (`autoGenre`, `autoKeyOffset`, `autoScale`…), kept and written back.
     pub extra: Object,
 }
@@ -45,6 +48,7 @@ impl Default for Pattern {
             description: String::new(),
             tags: Vec::new(),
             tracks: Vec::new(),
+            macros: Macros::default(),
             extra: Object::new(),
         }
     }
@@ -88,36 +92,39 @@ impl Pattern {
             return None;
         };
         let mut pattern = Self::default();
-        let mut wrong_type = |key: &str, value: &Value| {
-            issues.push(Issue::new(format!("{at}.{key}"), refusal(value)));
-        };
+        let mut issue = |key: &str, message: String| issues.push(Issue::new(format!("{at}.{key}"), message));
         for (key, value) in object.iter() {
             match key {
                 // A blank or non-string id is replaced by one made from the name.
                 "id" => match value.as_str() {
                     Some(id) => pattern.id = id.trim().to_owned(),
-                    None => wrong_type(key, value),
+                    None => issue(key, refusal(value)),
                 },
                 "name" => match value.as_str() {
                     Some(name) => pattern.name = Some(name.to_owned()),
-                    None => wrong_type(key, value),
+                    None => issue(key, refusal(value)),
                 },
                 "beatCount" => {
                     match value.as_f64().filter(|n| n.fract() == 0.0 && (1.0..=f64::from(MAX_LOADED_BEATS)).contains(n))
                     {
                         Some(n) => pattern.beat_count = n as i32,
-                        None => wrong_type(key, value),
+                        None => issue(key, refusal(value)),
                     }
                 }
                 "description" => match value.as_str() {
                     Some(text) => pattern.description = text.to_owned(),
-                    None => wrong_type(key, value),
+                    None => issue(key, refusal(value)),
                 },
                 "tags" => match tags_from_json(value) {
                     Some(tags) => pattern.tags = tags,
-                    None => wrong_type(key, value),
+                    None => issue(key, refusal(value)),
                 },
                 "tracks" => {}
+                key if let Some(m) = Macro::from_key(key) => {
+                    if let Err(message) = pattern.macros.read(m, value) {
+                        issue(key, message);
+                    }
+                }
                 key if DROPPED_KEYS.contains(&key) => {}
                 _ => {
                     pattern.extra.insert(Self::canonical_key(key), value.clone());
@@ -161,6 +168,7 @@ impl Pattern {
         if !self.tags.is_empty() {
             object.insert("tags", Value::Array(self.tags.iter().map(|t| Value::from(t.as_str())).collect()));
         }
+        self.macros.write(&mut object);
         for (key, value) in self.extra.iter() {
             object.insert(key, value.clone());
         }

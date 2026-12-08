@@ -4,7 +4,7 @@
 use super::NOT_EDITED;
 use ordrumbox_core::names::same_name;
 
-use crate::editor::Editor;
+use crate::editor::{Editor, SongSettings};
 use ordrumbox_core::json::{Object, Value};
 use ordrumbox_core::num::whole;
 use ordrumbox_core::{Library, Pattern, SetField, Track};
@@ -70,16 +70,17 @@ pub(super) fn track_fields(fields: &Object, at: &str) -> Result<Vec<(&'static st
     Ok(checked)
 }
 
-/// A song's description, tempo and loop length, each when given.
-pub(super) type SongSettings<'a> = (Option<&'a str>, Option<f64>, Option<f64>);
-
-/// The song settings of `args`.
+/// The song settings of `args`: its description, tempo and loop length, each when given.
 pub(super) fn song_settings(args: &Value) -> Result<SongSettings<'_>, String> {
     let loop_measures = optional_number(args, "loopMeasures")?;
     if loop_measures.is_some_and(|l| l < 0.0) {
         return Err("loopMeasures: below 0".into());
     }
-    Ok((optional_text(args, "description")?, optional_number(args, "bpm")?, loop_measures))
+    Ok(SongSettings {
+        description: optional_text(args, "description")?,
+        bpm: optional_number(args, "bpm")?,
+        loop_measures,
+    })
 }
 
 // ─── Lookups ─────────────────────────────────────────────────────────────────

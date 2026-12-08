@@ -3,6 +3,7 @@
 use super::super::Session;
 use crate::kits::KitSet;
 use crate::panel::{Id, Step};
+use ordrumbox_core::arp::ArpDirection;
 use ordrumbox_core::json;
 use ordrumbox_core::{DelayType, FilterType, Groove, Library};
 use ordrumbox_engine::SynthPresets;
@@ -201,7 +202,7 @@ fn an_arpeggio_s_spin_steps_through_its_directions() {
     step(&mut s, 1);
     let next = shown(&s);
     assert_ne!(next, first);
-    assert_eq!(s.pattern().unwrap().tracks[0].notes[0].arp_direction.as_deref(), Some(next.as_str()));
+    assert_eq!(s.pattern().unwrap().tracks[0].notes[0].arp_direction.map(ArpDirection::name), Some(next.as_str()));
     step(&mut s, -1);
     assert_eq!(shown(&s), first);
     step(&mut s, -1);

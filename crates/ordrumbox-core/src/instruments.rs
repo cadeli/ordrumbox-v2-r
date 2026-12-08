@@ -1,6 +1,6 @@
 //! The instrument catalog: canonical instrument ids (`KICK`, `OHH`, `CONGAS`…)
-//! with their name patterns, words, substitutes, GM MIDI mapping and default
-//! pan, and the lookups the app makes with them (sound auto-assignment, MIDI
+//! with their name patterns, words, substitutes and GM MIDI mapping, and the
+//! lookups the app makes with them (sound auto-assignment, MIDI
 //! files, kit import).
 //!
 //! Everything the detection knows is data, in `data/instruments.json`, which is
@@ -11,6 +11,7 @@
 use std::sync::OnceLock;
 
 use crate::json::{self, Value};
+use crate::record::JsonField;
 
 pub use detect::pattern_matches;
 
@@ -23,13 +24,14 @@ pub const NOT_FOUND: &str = "NOT_FOUND";
 /// One MIDI mapping of an instrument.
 #[derive(Debug, Clone, PartialEq)]
 pub struct MidiMapping {
-    pub channel: i64,
+    /// 0-based; the GM drum channel when the catalog names none.
+    pub channel: u8,
     /// GM name ("Closed Hi-Hat", "Acoustic Bass").
     pub name: String,
     /// Drum note (key-based mapping).
-    pub key: Option<i64>,
+    pub key: Option<u8>,
     /// GM program, 0-based (melodic mapping).
-    pub program: Option<i64>,
+    pub program: Option<u8>,
     pub key_based: Option<bool>,
 }
 
@@ -39,8 +41,6 @@ pub struct Instrument {
     pub drum: bool,
     /// Plays notes (a bass, a lead, a pitched bell): with no sample of its own, a synth preset.
     pub melodic: bool,
-    /// As written in the catalog ("-4", "0"…).
-    pub pan: String,
     /// The instrument this one is a variant of (`TOM` for `HI_TOM`), and the
     /// qualifier that picks it (`HI`).
     pub variant_of: Option<String>,
@@ -100,9 +100,9 @@ pub struct Catalog {
     pub generic_words: Vec<(String, Option<String>)>,
     pub kit_context: Vec<KitContext>,
     /// GM program names, by program number.
-    pub program_names: Vec<(i64, String)>,
+    pub program_names: Vec<(u8, String)>,
     /// GM drum names, by note.
-    pub drum_names: Vec<(i64, String)>,
+    pub drum_names: Vec<(u8, String)>,
 }
 
 /// The catalog of the app (parsed once).
@@ -128,8 +128,13 @@ fn entries(v: Option<&Value>) -> Vec<(String, &Value)> {
     object.iter().map(|(k, v)| (k.to_owned(), v)).collect()
 }
 
-fn names(value: Option<&Value>) -> Vec<(i64, String)> {
+fn names(value: Option<&Value>) -> Vec<(u8, String)> {
     entries(value).into_iter().filter_map(|(k, v)| Some((k.parse().ok()?, v.as_str()?.to_owned()))).collect()
+}
+
+/// A MIDI data byte (a channel, a key, a program): a whole number, 0–127.
+fn midi_byte(value: Option<&Value>) -> Option<u8> {
+    value.and_then(i32::from_json).and_then(|n| u8::try_from(n).ok()).filter(|&n| n < 128)
 }
 
 impl Catalog {
@@ -145,7 +150,6 @@ impl Catalog {
                     id: str_of(i, "id")?,
                     drum: i.get("drum").and_then(Value::as_bool) == Some(true),
                     melodic: i.get("melodic").and_then(Value::as_bool) == Some(true),
-                    pan: str_of(i, "pan").unwrap_or_else(|| "0".to_owned()),
                     variant_of: str_of(i, "variantOf"),
                     qualifier: str_of(i, "qualifier"),
                     synonyms: strings(i.get("synonyms")),
@@ -160,13 +164,10 @@ impl Catalog {
                         .unwrap_or_default()
                         .iter()
                         .map(|m| MidiMapping {
-                            channel: m
-                                .get("channel")
-                                .and_then(Value::as_f64)
-                                .map_or(i64::from(crate::midi_keys::DRUM_CHANNEL), |c| c as i64),
+                            channel: midi_byte(m.get("channel")).unwrap_or(crate::midi_keys::DRUM_CHANNEL),
                             name: str_of(m, "name").unwrap_or_default(),
-                            key: m.get("key").and_then(Value::as_f64).map(|k| k as i64),
-                            program: m.get("program").and_then(Value::as_f64).map(|p| p as i64),
+                            key: midi_byte(m.get("key")),
+                            program: midi_byte(m.get("program")),
                             key_based: m.get("keyBased").and_then(Value::as_bool),
                         })
                         .collect(),
@@ -220,8 +221,7 @@ impl Catalog {
 
     /// The instrument with this id (any case).
     pub fn by_id(&self, id: &str) -> Option<&Instrument> {
-        let id = id.to_uppercase();
-        self.instruments.iter().find(|i| i.id.to_uppercase() == id)
+        self.instruments.iter().find(|i| i.id.eq_ignore_ascii_case(id))
     }
 
     /// The instrument with exactly this id (case-sensitive).
@@ -240,20 +240,19 @@ impl Catalog {
     }
 
     /// The instrument mapped to `key` on MIDI `channel`.
-    pub fn from_midi(&self, channel: i64, key: i64) -> Option<&Instrument> {
+    pub fn from_midi(&self, channel: u8, key: u8) -> Option<&Instrument> {
         self.instruments.iter().find(|i| i.midi.iter().any(|m| m.channel == channel && m.key == Some(key)))
     }
 
     /// The instrument for GM `program`: a direct mapping, else the program's GM
     /// name matched by pattern or by mapping name.
-    pub fn from_midi_program(&self, program: i64) -> Option<&Instrument> {
+    pub fn from_midi_program(&self, program: u8) -> Option<&Instrument> {
         if let Some(found) = self.instruments.iter().find(|i| i.midi.iter().any(|m| m.program == Some(program))) {
             return Some(found);
         }
         let gm = &self.program_names.iter().find(|(p, _)| *p == program)?.1;
-        self.by_name(gm).or_else(|| {
-            self.instruments.iter().find(|i| i.midi.iter().any(|m| m.name.to_lowercase() == gm.to_lowercase()))
-        })
+        self.by_name(gm)
+            .or_else(|| self.instruments.iter().find(|i| i.midi.iter().any(|m| m.name.eq_ignore_ascii_case(gm))))
     }
 }
 

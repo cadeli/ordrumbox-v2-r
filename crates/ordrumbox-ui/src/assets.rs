@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::{env, fs, io};
 
 use ordrumbox_core::json;
-use ordrumbox_core::{Issue, Library, LoadReport, ScaleList, Scales, Styles};
+use ordrumbox_core::{Issue, Library, LoadReport, Scales, Styles};
 use ordrumbox_engine::{Kit, KitFolder, SampleBank, SynthPresets, kits_from_folders, kits_from_json};
 use ordrumbox_logic::demo_catalog::DemoStyle;
 
@@ -25,8 +25,6 @@ pub struct Assets {
     pub demos: Vec<DemoStyle>,
     pub kits: Vec<Kit>,
     pub scales: Scales,
-    /// The scale names in file order (the note editor's arpeggio scales).
-    pub scale_list: ScaleList,
     /// Scales of `scales.json` that could not be read (not used).
     pub scale_issues: Vec<Issue>,
     /// Synth presets (`synth_presets.json`).
@@ -244,8 +242,7 @@ fn load_with(dir: &Path, user_kits: Option<PathBuf>, user_samples: Option<PathBu
     let synths =
         read_asset(&data, "synth_presets.json", &mut errors, |v| SynthPresets::from_json(&v)).unwrap_or_default();
     let synth_issues = synths.issues();
-    let (scale_list, scale_issues) = scales_json.as_ref().map(ScaleList::from_json).unwrap_or_default();
-    let scales = Scales::from(&scale_list);
+    let (scales, scale_issues) = scales_json.as_ref().map(Scales::from_json).unwrap_or_default();
     let (styles, style_issues) =
         read_asset(&data, "styles.json", &mut errors, |v| Ok(Styles::from_json(&v))).unwrap_or_default();
     let (bank, sample_errors) = SampleBank::load(&kits, |url| sources.read(url));
@@ -255,7 +252,6 @@ fn load_with(dir: &Path, user_kits: Option<PathBuf>, user_samples: Option<PathBu
         demos,
         kits,
         scales,
-        scale_list,
         synths,
         synth_issues,
         scale_issues,
@@ -298,7 +294,7 @@ mod tests {
         assert!(assets.demos.iter().all(|style| !style.library().patterns.is_empty()));
         assert!(!assets.demos.is_empty() && !assets.kits.is_empty());
         assert!(!assets.synths.is_empty());
-        assert!(!assets.scale_list.names.is_empty());
+        assert!(assets.scales.names().next().is_some());
     }
 
     #[test]

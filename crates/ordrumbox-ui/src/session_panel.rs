@@ -287,9 +287,7 @@ pub(super) fn control_name(id: Id) -> (&'static str, &'static str) {
             (label.unwrap_or(""), "")
         }
         Id::TrackVolume(_) => ("Volume", ""),
-        Id::MixerKnob(_, key) => {
-            crate::mixer::TRACK_KNOBS.iter().find(|(k, _)| *k == key).map_or(("", ""), |(_, label)| (*label, ""))
-        }
+        Id::MixerKnob(_, key) => crate::mixer::TrackKnob::of(key).map_or(("", ""), |knob| (knob.label, "")),
         _ => ("", ""),
     }
 }
@@ -347,7 +345,7 @@ mod tests {
     use crate::panel::{self, GenerationTab, ViewButton};
     use crate::track_state::TrackState;
     use crate::ui_input::Button;
-    use ordrumbox_core::style;
+    use ordrumbox_core::Macro;
     use ordrumbox_core::{Library, Styles};
     use ordrumbox_engine::SynthPresets;
     use ordrumbox_logic::generate;
@@ -500,9 +498,11 @@ mod tests {
         let c = view::header_controls(Scale::ONE);
         let lit = |s: &Session| {
             let items = s.panel_layout(SIZE.0, SIZE.1, SIZE.2).items;
-            [0, 1].map(|i| match panel::find(&items, Id::Mode(i)).map(|item| &item.kind) {
-                Some(Kind::Nav { active, .. }) => *active,
-                other => panic!("mode {i}: {other:?}"),
+            [PlayMode::Pattern, PlayMode::Song].map(|mode| {
+                match panel::find(&items, Id::Mode(mode)).map(|item| &item.kind) {
+                    Some(Kind::Nav { active, .. }) => *active,
+                    other => panic!("mode {mode:?}: {other:?}"),
+                }
             })
         };
         assert_eq!(lit(&s), [true, false]);
@@ -699,8 +699,8 @@ mod tests {
         // The ENERGY knob changes no note: the next generation follows it,
         // the one-drop's single kick then played twice.
         let lines = s.pattern().unwrap().tracks.clone();
-        s.set_value(Id::Macro(style::ENERGY), 60.0);
-        s.set_value(Id::Macro(style::ENERGY), 100.0);
+        s.set_value(Id::Macro(Macro::Energy), 60.0);
+        s.set_value(Id::Macro(Macro::Energy), 100.0);
         assert_eq!(s.editor.history().next_undo(), Some("Set energy → 100"));
         assert_eq!(s.pattern().unwrap().tracks, lines);
         let layout = s.panel_layout(SIZE.0, SIZE.1, Scale::ONE);
@@ -708,6 +708,10 @@ mod tests {
         assert!(matches!(&hits.kind, Kind::Value { text, .. } if text == "1\u{2192}2*"), "{:?}", hits.kind);
 
         // A locked KICK stays through ♫; the other tracks get new lines.
+        // Without a focused track, Lock has nothing to lock.
+        s.run(Command::LockTrack);
+        assert!(!s.track(0).unwrap().compose_lock);
+        s.selection.put_cursor(crate::view::Cursor { track: 0, beat: 0, step: 0 });
         s.run(Command::LockTrack);
         assert!(s.track(0).unwrap().compose_lock);
         let kick = s.track(0).unwrap().clone();
@@ -763,7 +767,7 @@ mod tests {
         // The song panel folds its own, closed until asked for.
         s.toggle_song_view();
         let layout = s.panel_layout(SIZE.0, SIZE.1, SIZE.2);
-        assert!(layout.items.iter().any(|i| matches!(i.id, Some(Id::SongButton("new")))));
+        assert!(layout.items.iter().any(|i| matches!(i.id, Some(Id::SongButton(crate::song_button::SongButton::New)))));
         assert_eq!(layout.right, 0);
         s.toggle_track_editor();
         assert!(s.panel_layout(SIZE.0, SIZE.1, SIZE.2).right > 0);

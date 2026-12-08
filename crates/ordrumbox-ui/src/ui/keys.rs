@@ -1,7 +1,7 @@
 //! The keys: shortcuts, shift hints and the view commands.
 
 use crate::menu::Command;
-use crate::ui_input::{Key, MACOS};
+use crate::ui_input::{Key, MACOS, Modifiers};
 use ordrumbox_core::Trigger;
 
 /// What a letter that changes every track says when pressed without Shift.
@@ -19,9 +19,10 @@ pub(super) fn shift_hint(code: Key) -> Option<&'static str> {
     })
 }
 
-/// The command a key runs, when the menus list it (`view::HELP`).
-pub(super) fn shortcut(code: Key, shift: bool, control: bool) -> Option<Command> {
-    if control { control_shortcut(code, shift) } else { plain_shortcut(code, shift) }
+/// The command a key runs with `modifiers` held, when the menus list it
+/// (`view::HELP`); Ctrl and Cmd alike.
+pub(super) fn shortcut(code: Key, modifiers: Modifiers) -> Option<Command> {
+    if modifiers.command() { control_shortcut(code, modifiers.shift) } else { plain_shortcut(code, modifiers.shift) }
 }
 
 /// The command Ctrl (Cmd on macOS) plus a key runs.

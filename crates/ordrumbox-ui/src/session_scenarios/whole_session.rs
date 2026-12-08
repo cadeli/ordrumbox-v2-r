@@ -6,6 +6,7 @@ use crate::menu::Command;
 use crate::panel;
 use crate::panel::{EditorTab, GenerationTab, Id, Kind, Rect, Step};
 use crate::picker::Export;
+use crate::scroll_thumb::Edge;
 use crate::test_support::scratch_dir;
 use crate::ui_input::Button;
 use crate::view::Spot;
@@ -154,7 +155,7 @@ fn a_session_through_the_menus_draws_every_step() {
     s.run(Command::Shortcuts);
     let rows = crate::view::notice_rows(WINDOW.1, WINDOW.2);
     assert!(rows < s.shortcut_lines().len());
-    s.overlay_key(OverlayKey::Edge(true));
+    s.overlay_key(OverlayKey::Edge(Edge::End));
     assert!(
         matches!(s.chrome.overlay, Some(crate::session::session_overlay::Overlay::Shortcuts { scroll }) if scroll == s.shortcut_lines().len() - rows)
     );

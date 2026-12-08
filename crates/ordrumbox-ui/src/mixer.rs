@@ -13,11 +13,13 @@
 //! metal, the strips' cards, the meters, the curve and the spectrum are drawn here.
 
 use crate::canvas::{Canvas, Rgb};
+use crate::control::Spec;
 use crate::output;
 use crate::panel::Rect;
 use crate::panel::hardware::{self, CARD_HEAD};
 use crate::scale::Scale;
 use crate::{scroll_thumb, theme};
+use ordrumbox_core::Track;
 use ordrumbox_core::num::{db_to_gain, gain_to_db};
 use ordrumbox_engine::MasterSettings;
 
@@ -59,8 +61,33 @@ const SPECTRUM_MARGIN: i32 = 4;
 /// The quietest level a meter shows, dB.
 const METER_FLOOR_DB: f64 = -48.0;
 
+/// A knob of a track strip: the track's setting it turns, its label, its
+/// range, and how it reads the track.
+#[derive(Debug, Clone, Copy)]
+pub struct TrackKnob {
+    pub key: &'static str,
+    pub label: &'static str,
+    pub spec: Spec,
+    pub value: fn(&Track) -> f64,
+}
+
+/// A send's knob.
+const SEND: Spec = Spec::knob(0.0, 1.0, 0.01, 0.0);
+
 /// The knob rows of a track strip: its sends, then its pan.
-pub const TRACK_KNOBS: [(&str, &str); 3] = [("echoSend", "Echo"), ("reverbSend", "Reverb"), ("pan", "Pan")];
+pub const TRACK_KNOBS: [TrackKnob; 3] = [
+    TrackKnob { key: "echoSend", label: "Echo", spec: SEND, value: |t| t.echo_send },
+    TrackKnob { key: "reverbSend", label: "Reverb", spec: SEND, value: |t| t.reverb_send },
+    TrackKnob { key: "pan", label: "Pan", spec: Spec::knob(-1.0, 1.0, 0.01, 0.0), value: |t| t.pan },
+];
+
+impl TrackKnob {
+    /// The knob of track setting `key`.
+    #[must_use]
+    pub fn of(key: &str) -> Option<&'static Self> {
+        TRACK_KNOBS.iter().find(|knob| knob.key == key)
+    }
+}
 
 /// Where a track strip's parts are.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

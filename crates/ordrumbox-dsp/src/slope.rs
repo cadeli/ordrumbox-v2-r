@@ -7,13 +7,41 @@ use std::f64::consts::FRAC_1_SQRT_2;
 /// the 24 dB/oct lowpass and highpass are flat up to the cutoff.
 const BUTTERWORTH_Q1: f64 = 0.541_196_100_146_197;
 const BUTTERWORTH_Q2: f64 = 1.306_562_964_876_376_5;
-/// A slope (dB/oct) above this is 24, else 12.
-const SLOPE_24_FROM: f64 = 18.0;
+/// How steeply a filter cuts: 12 dB per octave (one stage), or 24 (two in
+/// series). The same as `ordrumbox_core::FilterSlope`, which a track's file
+/// holds; this one a synth preset's.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum FilterSlope {
+    #[default]
+    Db12,
+    Db24,
+}
 
-/// Whether a filter slope in dB/oct selects two stages.
-#[inline]
-pub fn is_steep(db_per_octave: f64) -> bool {
-    db_per_octave > SLOPE_24_FROM
+impl FilterSlope {
+    /// From this many dB per octave up, two stages.
+    const DB24_FROM: f64 = 18.0;
+
+    /// The slope of `db_per_octave`: the nearer of 12 and 24 (NaN is 12).
+    #[must_use]
+    pub fn from_db_per_octave(db_per_octave: f64) -> Self {
+        if db_per_octave >= Self::DB24_FROM { Self::Db24 } else { Self::Db12 }
+    }
+
+    /// Its dB per octave.
+    #[must_use]
+    pub const fn db_per_octave(self) -> f64 {
+        match self {
+            Self::Db12 => 12.0,
+            Self::Db24 => 24.0,
+        }
+    }
+
+    /// Whether it takes two stages.
+    #[inline]
+    #[must_use]
+    pub const fn is_steep(self) -> bool {
+        matches!(self, Self::Db24)
+    }
 }
 
 /// What a state-variable filter lets through.

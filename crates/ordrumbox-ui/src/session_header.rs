@@ -8,16 +8,16 @@
 //! edit and generation cards, and the song's buttons that of the pattern's
 //! and the live card's (`session_song_cards.rs`).
 
+use ordrumbox_core::pattern_macros::{MACRO_MAX, MACRO_NEUTRAL};
 use ordrumbox_core::scales::OCTAVE;
 use ordrumbox_core::steps::MAX_BEATS;
-use ordrumbox_core::style::{self, Macros};
 use ordrumbox_core::{Pattern, num, song};
 use ordrumbox_logic::generate;
 
 use super::Session;
 use super::session_labels::style_label;
 use super::session_panel::PanelLayout;
-use super::session_types::Workspace;
+use super::session_types::{PlayMode, Workspace};
 use crate::canvas::{Canvas, fit};
 use crate::control::Spec;
 use crate::font;
@@ -209,9 +209,10 @@ impl Session {
     /// The mode switch, PLAY, REC and the tempo knob.
     fn transport_items(&self, layout: &mut PanelLayout, c: &HeaderControls) {
         let song = self.is_song_mode();
-        for (i, (rect, label)) in c.mode.iter().zip(view::MODES).enumerate() {
-            let kind = Kind::Nav { label: label.into(), active: song == (i == 1) };
-            layout.items.push(Item::new(Some(Id::Mode(i as u8)), *rect, kind));
+        let modes = [PlayMode::Pattern, PlayMode::Song];
+        for ((rect, label), mode) in c.mode.iter().zip(view::MODES).zip(modes) {
+            let kind = Kind::Nav { label: label.into(), active: song == (mode == PlayMode::Song) };
+            layout.items.push(Item::new(Some(Id::Mode(mode)), *rect, kind));
         }
         let kind = Kind::Transport { playing: self.playing() };
         layout.items.push(Item::new(Some(Id::Transport), c.play, kind));
@@ -219,7 +220,7 @@ impl Session {
         let (id, on) = if song {
             (Id::RecordAutomation, self.is_recording_automation())
         } else {
-            (Id::Command(Command::Record), self.recording())
+            (Id::Command(Command::Record), self.is_recording())
         };
         layout.items.push(Item::new(Some(id), c.record, Kind::Button { label: "REC".into(), on }));
         let spec = Spec::knob(song::MIN_BPM, song::MAX_BPM, 1.0, song::DEFAULT_BPM);
@@ -272,12 +273,11 @@ impl Session {
         command_buttons(layout, &PART_BUTTONS, c.parts);
         layout.items.push(Item::new(Some(Id::PatternScale), c.scale, scale_spin(pattern)));
         layout.items.push(Item::new(Some(Id::PatternKey), c.key, key_spin(pattern)));
-        let macros = Macros::of(pattern);
-        for (rect, (key, label)) in c.macros.iter().zip(view::MACROS) {
-            let Some(value) = macros.value(key) else { continue };
-            let spec = Spec::knob(0.0, style::MACRO_MAX, 1.0, style::MACRO_NEUTRAL);
+        for (rect, (m, label)) in c.macros.iter().zip(view::MACROS) {
+            let value = pattern.macros.get(m);
+            let spec = Spec::knob(0.0, MACRO_MAX, 1.0, MACRO_NEUTRAL);
             let kind = Kind::Value { spec, value, label: Some(label.into()), text: num::text(value), lfo: false };
-            layout.items.push(Item::new(Some(Id::Macro(key)), *rect, kind));
+            layout.items.push(Item::new(Some(Id::Macro(m)), *rect, kind));
         }
     }
 }

@@ -3,13 +3,14 @@ use super::*;
 use crate::control::Style;
 use crate::panel::{EditorTab, GenerationTab, Id, Item, Rect, Step};
 use crate::scale::Scale;
+use ordrumbox_core::arp::ArpDirection;
 use ordrumbox_core::drum_taxonomy::instrument_family;
 use ordrumbox_core::json::Value;
-use ordrumbox_core::{DelayType, FilterType, RetriggerSpacing, ScaleList, json};
+use ordrumbox_core::{DelayType, FilterType, RetriggerSpacing, Scales, json};
 use ordrumbox_engine::kit::edit::SampleField;
 
-fn scales() -> ScaleList {
-    ScaleList::from_json(
+fn scales() -> Scales {
+    Scales::from_json(
         &json::parse(r#"{"major":{"scaleSteps":[0,2,4,5,7,9,11]},"minor":{"scaleSteps":[0,2,3,5,7,8,10]},"odd":{}}"#)
             .unwrap(),
     )
@@ -19,20 +20,20 @@ fn scales() -> ScaleList {
 #[test]
 fn arpeggios_round_trip() {
     let scales = scales();
-    assert_eq!(scales.names, ["major", "minor", "odd"]);
+    assert_eq!(scales.names().collect::<Vec<_>>(), ["major", "minor", "odd"]);
     assert_eq!(scales.intervals("minor", 9), [0, 2, 3, 5, 7, 8, 10, 12, 14]);
     assert_eq!(scales.intervals("odd", 3), [0]);
     let mut note = Note::default();
     assert_eq!(
         arp_state(&note, &scales),
-        ArpState { scale: "major".into(), direction: "up".into(), range: 0, octaves: 1 }
+        ArpState { scale: "major".into(), direction: ArpDirection::Up, range: 0, octaves: 1 }
     );
-    note.arp_direction = Some("down".into());
+    note.arp_direction = Some(ArpDirection::Down);
     note.arp = arp_value(&note, &scales, Some("minor"), None, Some(4), None);
     assert_eq!(note.arp.to_json(), r#"{"intervals":[0,2,3,5],"direction":"down"}"#);
     assert_eq!(
         arp_state(&note, &scales),
-        ArpState { scale: "minor".into(), direction: "down".into(), range: 4, octaves: 1 }
+        ArpState { scale: "minor".into(), direction: ArpDirection::Down, range: 4, octaves: 1 }
     );
     assert_eq!(arp_value(&note, &scales, None, None, Some(0), None), Value::Null);
     note.arp = arp_value(&note, &scales, None, None, None, Some(3));
@@ -45,7 +46,7 @@ fn arpeggios_round_trip() {
     note.arp = json::parse("[0, 2, 3, 5]").unwrap();
     assert_eq!(
         arp_state(&note, &scales),
-        ArpState { scale: "minor".into(), direction: "up".into(), range: 4, octaves: 1 }
+        ArpState { scale: "minor".into(), direction: ArpDirection::Up, range: 4, octaves: 1 }
     );
     assert!(note_tooltip(&note, 0.0).contains("arp:[0,2,3,5]"));
 }

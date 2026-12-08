@@ -134,45 +134,46 @@ impl Editor {
             return Err(format!("a pattern has 1 to {MAX_BEATS} beats, not {beats}"));
         }
         let applied = beats;
-        let changed = self
-            .edit(
-                p,
-                |_| format!("Set pattern length → {applied} beats"),
-                None,
-                |pattern| {
-                    for track in &mut pattern.tracks {
-                        let max_steps = applied * track.steps_per_beat;
-                        if track.loop_steps.is_some_and(|l| l > max_steps) {
-                            track.loop_steps = Some(max_steps);
-                        }
-                        track.beat_count = applied;
+        if self.library.patterns.get(p).is_none() {
+            return Err("No such pattern".to_owned());
+        }
+        let changed = self.edit_changes(
+            p,
+            |_| format!("Set pattern length → {applied} beats"),
+            |pattern| {
+                for track in &mut pattern.tracks {
+                    let max_steps = applied * track.steps_per_beat;
+                    if track.loop_steps.is_some_and(|l| l > max_steps) {
+                        track.loop_steps = Some(max_steps);
                     }
-                    pattern.beat_count = applied;
-                },
-            )
-            .is_some();
+                    track.beat_count = applied;
+                }
+                pattern.beat_count = applied;
+            },
+        );
         Ok(changed)
     }
 
-    /// Tags, as they are kept ([`ordrumbox_core::tags::normalize`]).
+    /// Tags, as they are kept ([`ordrumbox_core::tags::normalize`]); whether they changed.
     pub fn set_pattern_tags(&mut self, p: usize, tags: &[String]) -> bool {
         let tags = ordrumbox_core::tags::normalize(tags);
-        self.edit(
+        self.edit_changes(
             p,
             |pattern| format!("Set tags on \"{}\"", pattern.display_name()),
-            None,
-            |pattern| pattern.tags = tags,
+            |pattern| {
+                pattern.tags = tags;
+            },
         )
-        .is_some()
     }
 
+    /// The pattern's description; whether it changed.
     pub fn set_pattern_description(&mut self, p: usize, description: &str) -> bool {
-        self.edit(
+        self.edit_changes(
             p,
             |pattern| format!("Set description on \"{}\"", pattern.display_name()),
-            None,
-            |pattern| pattern.description = description.to_owned(),
+            |pattern| {
+                pattern.description = description.to_owned();
+            },
         )
-        .is_some()
     }
 }

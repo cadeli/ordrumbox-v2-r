@@ -5,6 +5,7 @@
 use ordrumbox_core::json::Object;
 use ordrumbox_core::num::gain_to_db;
 use ordrumbox_dsp::SynthPatch;
+use ordrumbox_dsp::slope::FilterSlope;
 use ordrumbox_dsp::synth::balance_gains;
 
 use super::{is_flagged, lfo_mod_on, lfo_scale, number, playing_lfos, routes_of, slope, text};
@@ -64,7 +65,7 @@ struct Stage {
 }
 
 impl Stage {
-    fn new(kind: &str, fc: f64, q: f64, slope_db: f64) -> Self {
+    fn new(kind: &str, fc: f64, q: f64, slope: FilterSlope) -> Self {
         let mode = match kind {
             "highpass" => slope::FilterMode::Highpass,
             "bandpass" => slope::FilterMode::Bandpass,
@@ -75,7 +76,7 @@ impl Stage {
             mode,
             fc,
             k: 1.0 / q.clamp(ordrumbox_dsp::SYNTH_MIN_Q, ordrumbox_dsp::SYNTH_MAX_Q),
-            is_steep: slope::is_steep(slope_db),
+            is_steep: slope.is_steep(),
         }
     }
 
@@ -120,7 +121,7 @@ fn second_filter(draft: &Object, (time, bpm): (f64, f64)) -> Option<Second> {
         number(draft, "filter2.freq").unwrap_or(FILTER2_FREQ_DEFAULT) + lfo_mod_on(draft, "filter2.freq", time, bpm);
     let q = number(draft, "filter2.Q").unwrap_or(FILTER2_Q_DEFAULT);
     let kind = text(draft, "filter2.type").unwrap_or(FILTER2_TYPE_DEFAULT);
-    let stage = Stage::new(kind, fc.clamp(range.0, range.1), q, 12.0);
+    let stage = Stage::new(kind, fc.clamp(range.0, range.1), q, FilterSlope::Db12);
     if text(draft, "filter2.routing") != Some(FILTER2_ROUTINGS[1]) {
         return Some(Second::Serial(stage));
     }
@@ -130,19 +131,19 @@ fn second_filter(draft: &Object, (time, bpm): (f64, f64)) -> Option<Second> {
 }
 
 /// The response of the filters of `draft`, dB at `points + 1` frequencies
-/// from 20 Hz to 20 kHz (log): the filter (`kind`, Q `q`, slope `slope_db`,
+/// from 20 Hz to 20 kHz (log): the filter (`kind`, Q `q`, `slope`,
 /// flat when bypassed) at cutoff `fc`, with the second filter after it or
 /// mixed with it, as the LFOs move it at `time`.
 #[must_use]
 pub fn filters_response(
     draft: &Object,
-    (kind, q, slope_db): (&str, f64, f64),
+    (kind, q, slope): (&str, f64, FilterSlope),
     fc: f64,
     (time, bpm): (f64, f64),
     points: usize,
 ) -> Vec<f64> {
     let is_bypassed = is_flagged(draft, "filter");
-    let first = Stage::new(kind, fc, q, slope_db);
+    let first = Stage::new(kind, fc, q, slope);
     let second = second_filter(draft, (time, bpm));
     (0..=points)
         .map(|i| {
@@ -161,19 +162,19 @@ pub fn filters_response(
 /// The filter curve's type, centre, Q with the LFOs at `time` and slope, and
 /// the band the LFOs on the frequency sweep, around the cutoff they move; a
 /// value the draft lacks plays as the voice plays it.
-pub fn filter_now(draft: &Object, time: f64, bpm: f64) -> (String, f64, f64, f64, Option<(f64, f64)>) {
+pub fn filter_now(draft: &Object, time: f64, bpm: f64) -> (String, f64, f64, FilterSlope, Option<(f64, f64)>) {
     let base = SynthPatch::default();
     let freq_range = |f: f64| f.clamp(ordrumbox_dsp::MIN_FILTER_FREQ, ordrumbox_dsp::MAX_FILTER_FREQ);
     let q_range = |q: f64| q.clamp(ordrumbox_dsp::SYNTH_MIN_Q, ordrumbox_dsp::SYNTH_MAX_Q);
     let kind = text(draft, "filter.type").unwrap_or(FILTER_TYPES[0]).to_owned();
-    let slope_db = number(draft, "filter.slope").unwrap_or(base.filter_slope);
+    let slope = number(draft, "filter.slope").map_or(base.filter_slope, FilterSlope::from_db_per_octave);
     let cutoff = freq_range(number(draft, "filter.freq").unwrap_or(base.filter_freq));
     let q = q_range(number(draft, "filter.Q").unwrap_or(base.filter_q));
     let fc = freq_range(cutoff + lfo_mod_on(draft, "filter.freq", time, bpm));
     let q = q_range(q + lfo_mod_on(draft, "filter.Q", time, bpm));
     let swing = sweep(draft, "filter.freq");
     let band = (swing > 0.0).then(|| (freq_range(cutoff - swing), freq_range(cutoff + swing)));
-    (kind, fc, q, slope_db, band)
+    (kind, fc, q, slope, band)
 }
 
 /// How far the playing LFOs can move `path` either way, in its units: the
@@ -197,22 +198,22 @@ mod tests {
         (200.0 * (f / 20.0f64).log10() / 3.0).round() as usize
     }
 
-    fn response(draft: &Object, kind: &str, q: f64, slope_db: f64) -> Vec<f64> {
-        filters_response(draft, (kind, q, slope_db), 1000.0, (0.0, 120.0), 200)
+    fn response(draft: &Object, kind: &str, q: f64, slope: FilterSlope) -> Vec<f64> {
+        filters_response(draft, (kind, q, slope), 1000.0, (0.0, 120.0), 200)
     }
 
     #[test]
     fn one_filter_is_its_own_curve() {
         let d = defaults();
-        let low = response(&d, "lowpass", 1.0, 12.0);
+        let low = response(&d, "lowpass", 1.0, FilterSlope::Db12);
         assert!(low[0] > -1.0 && low[200] == FLOOR_DB);
-        let high = response(&d, "highpass", 1.0, 12.0);
+        let high = response(&d, "highpass", 1.0, FilterSlope::Db12);
         assert!(high[0] == FLOOR_DB && high[200] > -1.0);
-        let steep = response(&d, "lowpass", std::f64::consts::FRAC_1_SQRT_2, 24.0);
+        let steep = response(&d, "lowpass", std::f64::consts::FRAC_1_SQRT_2, FilterSlope::Db24);
         assert!((steep[at(1000.0)] + 3.0).abs() < 0.5 && steep[at(2000.0)] < -23.0, "{}", steep[at(2000.0)]);
-        let band = response(&d, "bandpass", 4.0, 12.0);
+        let band = response(&d, "bandpass", 4.0, FilterSlope::Db12);
         assert!((band[at(1000.0)] - gain_to_db(4.0)).abs() < 0.5, "a bandpass peaks at its Q: {}", band[at(1000.0)]);
-        let notch = response(&d, "notch", 1.0, 12.0);
+        let notch = response(&d, "notch", 1.0, FilterSlope::Db12);
         assert!(notch[0] > -1.0 && notch[200] > -1.0 && notch[at(1000.0)] < -20.0, "a notch, not a lowpass");
     }
 
@@ -242,19 +243,25 @@ mod tests {
         set(&mut d, "filter2.type", Value::from("highpass"));
         set(&mut d, "filter2.freq", Value::from(5000.0));
         // In series, a lowpass at 1 kHz then a highpass at 5 kHz: nothing gets through.
-        let serial = response(&d, "lowpass", 0.7, 12.0);
+        let serial = response(&d, "lowpass", 0.7, FilterSlope::Db12);
         assert!(serial[at(100.0)] < -20.0 && serial[at(10_000.0)] < -10.0, "{serial:?}");
         // In parallel, both ends pass, the middle dips.
         set(&mut d, "filter2.routing", Value::from(FILTER2_ROUTINGS[1]));
-        let parallel = response(&d, "lowpass", 0.7, 12.0);
+        let parallel = response(&d, "lowpass", 0.7, FilterSlope::Db12);
         assert!(parallel[at(100.0)] > -1.0 && parallel[at(15_000.0)] > -2.0, "{parallel:?}");
         assert!(parallel[at(2500.0)] < parallel[at(100.0)] - 3.0, "{parallel:?}");
         // The balance at an end: one filter alone.
         set(&mut d, "filter2.balance", Value::from(0.0));
-        assert_eq!(response(&d, "lowpass", 0.7, 12.0), response(&defaults(), "lowpass", 0.7, 12.0));
+        assert_eq!(
+            response(&d, "lowpass", 0.7, FilterSlope::Db12),
+            response(&defaults(), "lowpass", 0.7, FilterSlope::Db12)
+        );
         // Bypassed, the second filter is gone.
         set(&mut d, "filter2.balance", Value::from(1.0));
         d.insert("bypassFilter2", Value::Bool(true));
-        assert_eq!(response(&d, "lowpass", 0.7, 12.0), response(&defaults(), "lowpass", 0.7, 12.0));
+        assert_eq!(
+            response(&d, "lowpass", 0.7, FilterSlope::Db12),
+            response(&defaults(), "lowpass", 0.7, FilterSlope::Db12)
+        );
     }
 }

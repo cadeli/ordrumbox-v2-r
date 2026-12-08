@@ -9,7 +9,6 @@ use crate::json::{self, Object, ParseError, Value};
 use crate::pattern::Pattern;
 use crate::record::{Issue, refusal};
 use crate::song::{DEFAULT_BPM, DroppedClip, Song, bpm_from_json, songs_from_json};
-use crate::style::Macros;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Library {
@@ -113,7 +112,6 @@ impl Library {
             .filter_map(|(i, raw)| {
                 let at = format!("patterns[{i}]");
                 let pattern = Pattern::from_json(raw, &at, &mut report.issues)?;
-                report.issues.extend(Macros::problems(&pattern, &at));
                 Some((i, pattern))
             })
             .collect();
@@ -325,7 +323,7 @@ mod tests {
         let (library, report) = Library::parse(text).unwrap();
         assert_eq!(issue_paths(&report), ["patterns[0].composeEnergy", "patterns[0].composeVariation"]);
         assert_eq!(report.issues[0].message, "not a number from 0 to 100 (150), 50 used");
-        let macros = crate::style::Macros::of(&library.patterns[0]);
+        let macros = library.patterns[0].macros;
         assert_eq!((macros.energy, macros.complexity, macros.variation), (50.0, 20.0, 50.0));
     }
 

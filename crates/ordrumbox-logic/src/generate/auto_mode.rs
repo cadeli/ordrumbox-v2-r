@@ -6,8 +6,8 @@
 //! drums varying loop after loop and filling at its end.
 
 use super::auto::{
-    AutoGenerator, BASS_PRESET, Harmony, Options, TOOLBAR_AUTO, apply_variation, drum_tracks, generate_pattern,
-    generate_track, melodic_variant, partner_of, pattern_harmony, pattern_style, random_density, style_name_of,
+    AutoGenerator, BASS_PRESET, Harmony, Options, apply_variation, drum_tracks, generate_pattern, generate_track,
+    melodic_variant, partner_of, pattern_harmony, pattern_style, random_density, style_name_of,
 };
 use super::structure::{SectionElement, section_harmony};
 use super::table;
@@ -15,14 +15,14 @@ use crate::compose;
 use ordrumbox_core::Rng;
 use ordrumbox_core::drum_taxonomy::{InstrumentFamily, instrument_family};
 use ordrumbox_core::json::Value;
-use ordrumbox_core::{Macros, Note, Pattern, Style, Track};
+use ordrumbox_core::{LineSeed, Macros, Note, Pattern, Style, Track};
 
 /// EVOLVE: every unlocked track of `pattern` in auto mode, or, when one is,
 /// all of them out of it. Whether auto mode is now on.
 pub fn toggle_auto(pattern: &mut Pattern) -> bool {
-    let on = !pattern.tracks.iter().any(|t| !t.compose_lock && is_auto_on(t));
+    let on = !pattern.tracks.iter().any(|t| !t.compose_lock && t.auto_mode);
     for track in pattern.tracks.iter_mut().filter(|t| !t.compose_lock) {
-        set_auto(track, on);
+        track.auto_mode = on;
     }
     on
 }
@@ -31,12 +31,14 @@ pub fn toggle_auto(pattern: &mut Pattern) -> bool {
 /// new seed first when it has one); nothing on a locked track. A melodic
 /// track plays one of its style's variants.
 pub fn regenerate_track(g: &mut AutoGenerator<'_>, pattern: &mut Pattern, t: usize) {
-    let Some(seeded) = pattern.tracks.get(t).filter(|t| !t.compose_lock).map(|track| track.compose_seed >= 1.0) else {
+    let Some(seeded) =
+        pattern.tracks.get(t).filter(|t| !t.compose_lock).map(|track| track.compose_seed.get().is_some())
+    else {
         return;
     };
     if seeded {
         let draw = g.random();
-        pattern.tracks[t].compose_seed = 1.0 + (draw * 9998.0).floor();
+        pattern.tracks[t].compose_seed = LineSeed::new(1 + (draw * f64::from(LineSeed::MAX - 1)) as u32);
     }
     let style = pattern_style(g, pattern);
     if instrument_family(&pattern.tracks[t].name).is_drum() {
@@ -52,16 +54,6 @@ pub fn regenerate_track(g: &mut AutoGenerator<'_>, pattern: &mut Pattern, t: usi
 
 // ─── The ♫ buttons ───────────────────────────────────────────────────────────
 
-/// Auto mode as the ♫ buttons show it (`auto_mode` or their own flag).
-pub fn is_auto_on(track: &Track) -> bool {
-    track.auto_mode || track.extra.get(TOOLBAR_AUTO).is_some_and(Value::is_true)
-}
-
-fn set_auto(track: &mut Track, on: bool) {
-    track.auto_mode = on;
-    track.extra.insert(TOOLBAR_AUTO, Value::Bool(on));
-}
-
 /// When a track of `kinds` is in auto mode, all of
 /// them leave it (`false`); otherwise `generate` runs (`true`).
 fn toggle(
@@ -70,9 +62,9 @@ fn toggle(
     generate: impl FnOnce(&mut Pattern),
 ) -> bool {
     let of_kind = |t: &Track| kinds(instrument_family(&t.name));
-    if pattern.tracks.iter().any(|t| is_auto_on(t) && of_kind(t)) {
+    if pattern.tracks.iter().any(|t| t.auto_mode && of_kind(t)) {
         for track in pattern.tracks.iter_mut().filter(|t| of_kind(t)) {
-            set_auto(track, false);
+            track.auto_mode = false;
         }
         false
     } else {
@@ -90,7 +82,7 @@ pub fn toggle_drums(g: &mut AutoGenerator<'_>, pattern: &mut Pattern, options: &
         let style = g.style(&style_name_of(pattern).unwrap_or_default());
         for track in pattern.tracks.iter_mut().filter(|t| instrument_family(&t.name).is_drum()) {
             let plays = style.part_for(&track.name).is_some();
-            set_auto(track, plays);
+            track.auto_mode = plays;
         }
     })
 }
@@ -152,7 +144,7 @@ pub fn toggle_melodic(g: &mut AutoGenerator<'_>, pattern: &mut Pattern, kind: Me
             let found = pattern.tracks.iter().position(|t| instrument_family(&t.name) == wanted);
             let t = found.unwrap_or_else(|| add_melodic_track(g, pattern, kind));
             let track = &mut pattern.tracks[t];
-            set_auto(track, true);
+            track.auto_mode = true;
             // A line holds as written unless the track's amounts say otherwise.
             apply_variation(g, track, wanted);
         },
@@ -266,7 +258,7 @@ pub fn change_track(g: &mut AutoGenerator<'_>, index: u64, pattern: &mut Pattern
         return;
     };
     let style = pattern_style(g, pattern);
-    let macros = Macros::of(pattern);
+    let macros = pattern.macros;
     let element = g.structure().element(index);
     if kind.is_drum() {
         let track = &pattern.tracks[t];
@@ -283,7 +275,7 @@ pub fn change_track(g: &mut AutoGenerator<'_>, index: u64, pattern: &mut Pattern
         return;
     }
     let track = &pattern.tracks[t];
-    let density = if track.auto_density >= 0.0 { track.auto_density } else { section_density(&element.name) };
+    let density = track.auto_density.get().unwrap_or_else(|| section_density(&element.name));
     let density = density * macros.energy_factor();
     let harmony = pattern_harmony(pattern, &style, &element.name, element.loop_in_element);
     let variant = melodic_variant(g, &style, &pattern.tracks[t], false);
@@ -308,7 +300,7 @@ pub fn run_loop(g: &mut AutoGenerator<'_>, pattern: &mut Pattern, index: u64) ->
     let all = is_all_auto(pattern);
     let style = g.style(&style_name_of(pattern).unwrap_or_default());
     let element = g.structure().element(index);
-    let macros = Macros::of(pattern);
+    let macros = pattern.macros;
     let mut changed = false;
     for t in 0..pattern.tracks.len() {
         let track = &pattern.tracks[t];

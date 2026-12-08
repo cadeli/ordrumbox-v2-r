@@ -118,9 +118,9 @@ fn draw_filter(canvas: &mut Canvas, draft: &Object, r: Rect, s: Scale, (time, bp
         canvas.fill_rect(r.x, to_y(db), r.w, s.px(), LCD_GRID);
     }
     const N: usize = 200;
-    let (kind, fc, q, slope_db, band) = model::filter_now(draft, time, bpm);
+    let (kind, fc, q, slope, band) = model::filter_now(draft, time, bpm);
     let curve = |canvas: &mut Canvas, fc: f64, color: Rgb, t: i32| {
-        let response = model::filters_response(draft, (&kind, q, slope_db), fc, (time, bpm), N);
+        let response = model::filters_response(draft, (&kind, q, slope), fc, (time, bpm), N);
         canvas.polyline(
             response.iter().enumerate().map(|(i, db)| (r.x + (i as i32 * (r.w - 1)) / N as i32, to_y(*db))),
             t,

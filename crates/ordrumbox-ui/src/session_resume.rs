@@ -27,7 +27,7 @@ impl Workspace {
 
     /// The view named `name` in `settings.json`.
     fn from_setting(name: &str) -> Option<Self> {
-        [Self::Grid, Self::PianoRoll, Self::Song, Self::Synth, Self::Mixer].into_iter().find(|w| w.setting() == name)
+        Self::ALL.into_iter().find(|w| w.setting() == name)
     }
 }
 
@@ -38,8 +38,28 @@ const SONG_MODE: &str = "song";
 /// What the first start says, in the simple view.
 const SIMPLE_START: &str = "Simple view: F2 shows the track editor, F7 the note editor, View > Simple view both";
 
-/// The panels that are shown or folded, by their key in `resume`.
-const PANELS: [&str; 4] = ["trackEditor", "songTrackEditor", "noteEditor", "kitEditor"];
+/// An editor panel that is shown or folded.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum EditorPanel {
+    Track,
+    SongTrack,
+    Note,
+    Kit,
+}
+
+impl EditorPanel {
+    const ALL: [Self; 4] = [Self::Track, Self::SongTrack, Self::Note, Self::Kit];
+
+    /// Its key in `resume`.
+    const fn key(self) -> &'static str {
+        match self {
+            Self::Track => "trackEditor",
+            Self::SongTrack => "songTrackEditor",
+            Self::Note => "noteEditor",
+            Self::Kit => "kitEditor",
+        }
+    }
+}
 
 /// Whether the program starts for the first time: it has a settings file
 /// `settings` to keep its place in, and the file is not there yet (a
@@ -100,18 +120,19 @@ impl Session {
     }
 
     fn resume_panels(&mut self, place: &Object, wrong: &mut Vec<String>) {
-        for key in PANELS {
+        for panel in EditorPanel::ALL {
+            let key = panel.key();
             let Some(value) = place.get(key) else { continue };
             let Some(shown) = value.as_bool() else {
                 wrong.push(format!("{key}: {} is not true or false, left as it was", value.to_json()));
                 continue;
             };
-            if shown != self.panel_shown(key) {
-                match key {
-                    "trackEditor" => self.chrome.panes.toggle_track_editor(false),
-                    "songTrackEditor" => self.chrome.panes.toggle_track_editor(true),
-                    "noteEditor" => self.toggle_note_editor(),
-                    _ => self.toggle_kit_editor(),
+            if shown != self.panel_shown(panel) {
+                match panel {
+                    EditorPanel::Track => self.chrome.panes.toggle_track_editor(false),
+                    EditorPanel::SongTrack => self.chrome.panes.toggle_track_editor(true),
+                    EditorPanel::Note => self.toggle_note_editor(),
+                    EditorPanel::Kit => self.toggle_kit_editor(),
                 }
             }
         }
@@ -153,13 +174,13 @@ impl Session {
         self.message = SIMPLE_START.to_owned();
     }
 
-    /// Panel `key` of [`PANELS`] is shown.
-    fn panel_shown(&self, key: &str) -> bool {
-        match key {
-            "trackEditor" => self.chrome.panes.track_editor(false),
-            "songTrackEditor" => self.chrome.panes.track_editor(true),
-            "noteEditor" => self.chrome.panes.note_editor(),
-            _ => self.kit_editor.is_open(),
+    /// Whether `panel` is shown.
+    fn panel_shown(&self, panel: EditorPanel) -> bool {
+        match panel {
+            EditorPanel::Track => self.chrome.panes.track_editor(false),
+            EditorPanel::SongTrack => self.chrome.panes.track_editor(true),
+            EditorPanel::Note => self.chrome.panes.note_editor(),
+            EditorPanel::Kit => self.kit_editor.is_open(),
         }
     }
 
@@ -174,8 +195,8 @@ impl Session {
         }
         place.insert("view", Value::from(self.workspace.setting()));
         place.insert("mode", Value::from(if self.is_song_mode() { SONG_MODE } else { PATTERN_MODE }));
-        for key in PANELS {
-            place.insert(key, Value::from(self.panel_shown(key)));
+        for panel in EditorPanel::ALL {
+            place.insert(panel.key(), Value::from(self.panel_shown(panel)));
         }
         Value::from(place)
     }
@@ -230,7 +251,7 @@ mod tests {
         assert_eq!(again.status, Vec::<String>::new());
         assert_eq!((again.pattern_index, again.editor.selected_song()), (2, 1));
         assert_eq!((again.workspace, again.mode), (Workspace::Grid, PlayMode::Song));
-        let panels = PANELS.map(|key| again.panel_shown(key));
+        let panels = EditorPanel::ALL.map(|panel| again.panel_shown(panel));
         assert_eq!(panels, [true, false, false, false]);
         std::fs::remove_dir_all(dir).unwrap();
     }
@@ -239,7 +260,7 @@ mod tests {
     fn every_view_and_the_kit_editor_over_it_come_back() {
         let dir = scratch_dir("resume-views");
         let path = dir.join("settings.json");
-        for workspace in [Workspace::Grid, Workspace::PianoRoll, Workspace::Song, Workspace::Synth, Workspace::Mixer] {
+        for workspace in Workspace::ALL {
             let mut s = session(&path);
             s.show_view(workspace.view_button());
             s.toggle_kit_editor();
@@ -304,8 +325,7 @@ mod tests {
 
     #[test]
     fn each_view_has_its_button() {
-        let labels = [Workspace::Grid, Workspace::PianoRoll, Workspace::Song, Workspace::Synth, Workspace::Mixer]
-            .map(|w| w.view_button().label());
+        let labels = Workspace::ALL.map(|w| w.view_button().label());
         assert_eq!(labels, ["GRID", "ROLL", "SONG", "SYNTH", "MIX"]);
     }
 }

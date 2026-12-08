@@ -10,7 +10,7 @@ use ordrumbox_engine::Mode;
 use ordrumbox_logic::Played;
 
 impl Session {
-    pub fn recording(&self) -> bool {
+    pub fn is_recording(&self) -> bool {
         self.transport.recording
     }
 

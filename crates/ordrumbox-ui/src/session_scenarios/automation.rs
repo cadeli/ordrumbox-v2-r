@@ -51,7 +51,7 @@ fn the_mixer_writes_the_lanes_while_recording_and_shows_them() {
     assert!(s.song().unwrap().automations.is_empty(), "the gesture and the lane it made, one undo step");
 
     // A mute clicked: on from the playhead to the end of the song.
-    s.mixer_activate(Id::MixerToggle(0, "mute"));
+    s.mixer_activate(Id::MixerToggle(0, crate::session::Switch::Mute));
     let at = lane_points(&s, AutomationTarget::Mute);
     assert_eq!((at[0].1, at[1]), (Some(1.0), (64, None)), "on up to the song's end: {at:?}");
     assert!(!s.track(0).unwrap().mute);

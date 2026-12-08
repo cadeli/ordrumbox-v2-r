@@ -24,17 +24,27 @@ pub fn kit_controls(view: &KitControls, area: Rect, scale: Scale) -> Vec<Item> {
     rows.y += 4 * s;
     let knobs = KIT_KNOBS
         .iter()
-        .map(|(field, p, unit, default)| {
+        .filter_map(|(field, p, unit, default)| {
             let value = match field {
                 SampleField::Gain => view.gain,
                 SampleField::Transpose => view.transpose,
-                _ => view.decay,
+                SampleField::Decay => view.decay,
+                // Shape knobs and switches: `shape_knobs`, `shape_switches`.
+                SampleField::Start
+                | SampleField::End
+                | SampleField::LoopStart
+                | SampleField::LoopEnd
+                | SampleField::Attack
+                | SampleField::Hold
+                | SampleField::Reverse
+                | SampleField::Loop
+                | SampleField::Gate => return None,
             };
             let mut spec = value_spec(p, *default, true);
             if *field == SampleField::Decay {
                 spec = spec.log();
             }
-            (Id::KitKnob(*field), spec, value, p.label, p.format.value(value, unit), false)
+            Some((Id::KitKnob(*field), spec, value, p.label, p.format.value(value, unit), false))
         })
         .chain(shape_knobs(&view.shape, Id::KitKnob))
         .collect();
@@ -58,16 +68,23 @@ fn shape_knobs(shape: &Shape, knob_id: IdOf) -> Vec<Knob<'static>> {
     let length = shape.duration_ms.max(1.0);
     SHAPE_KNOBS
         .iter()
-        .map(|&(field, label, step)| {
+        .filter_map(|&(field, label, step)| {
             let (value, spec) = match field {
                 SampleField::Start => (shape.start_ms, Spec::knob(0.0, length, step, 0.0)),
                 SampleField::End => (shape.end_ms, Spec::knob(0.0, length, step, length)),
                 SampleField::LoopStart => (shape.loop_start_ms, Spec::knob(0.0, length, step, 0.0)),
                 SampleField::LoopEnd => (shape.loop_end_ms, Spec::knob(0.0, length, step, length)),
                 SampleField::Attack => (shape.attack_ms, Spec::knob(0.0, SHAPE_RANGES.0, step, DEFAULT_ATTACK)),
-                _ => (shape.hold_ms, Spec::knob(0.0, SHAPE_RANGES.1, step, 0.0)),
+                SampleField::Hold => (shape.hold_ms, Spec::knob(0.0, SHAPE_RANGES.1, step, 0.0)),
+                // The kit's knobs and the switches: `kit_controls`, `shape_switches`.
+                SampleField::Gain
+                | SampleField::Transpose
+                | SampleField::Decay
+                | SampleField::Reverse
+                | SampleField::Loop
+                | SampleField::Gate => return None,
             };
-            (knob_id(field), spec, value, label, Format::Millis.value(value, ""), false)
+            Some((knob_id(field), spec, value, label, Format::Millis.value(value, ""), false))
         })
         .collect()
 }
@@ -93,11 +110,7 @@ pub(super) fn shape_controls(rows: &mut Rows, shape: &Shape, (knob_id, toggle_id
 fn shape_switches(rows: &mut Rows, shape: &Shape, toggle_id: IdOf) {
     let s = rows.scale;
     for (field, label) in SHAPE_SWITCHES {
-        let on = match field {
-            SampleField::Reverse => shape.reverse,
-            SampleField::Loop => shape.looping,
-            _ => shape.gated,
-        };
+        let Some(on) = shape.switches.get(field) else { continue };
         let r = rows.row();
         rows.label(r, label, None, false);
         let switch = rows.field(r, 36 * s);

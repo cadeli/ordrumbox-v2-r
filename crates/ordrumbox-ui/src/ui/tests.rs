@@ -3,7 +3,7 @@
 use super::keys::*;
 use super::*;
 use crate::menu::Command;
-use crate::ui_input::KeyEvent;
+use crate::ui_input::{KeyEvent, Modifiers};
 
 /// A `Ui` on `library`.
 fn standalone_ui(library: ordrumbox_core::Library) -> Ui {
@@ -12,6 +12,7 @@ fn standalone_ui(library: ordrumbox_core::Library) -> Ui {
 
 #[test]
 fn shortcuts_follow_the_command_modifier() {
+    let shortcut = |key, shift, control| shortcut(key, Modifiers { shift, control, ..Modifiers::default() });
     assert_eq!(shortcut(Key::Letter('Z'), false, true), Some(Command::Undo));
     assert_eq!(shortcut(Key::Letter('Z'), true, true), Some(Command::Redo));
     assert_eq!(shortcut(Key::Letter('Z'), false, false), None, "on the play keys of AZERTY");

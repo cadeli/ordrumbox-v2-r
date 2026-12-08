@@ -581,13 +581,14 @@ pub(crate) fn field_item<'a>(items: &'a [crate::panel::Item], fields: &[String],
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::control::Stride;
 
     #[test]
     fn filter_freq_knob_is_logarithmic() {
         let spec = knob_spec(model::find_meta("filter.freq").unwrap());
         // Half of the knob's travel is the middle of the three decades, not 10 kHz.
-        assert_eq!(spec.drag(20.0, 100.0, false), 632.0);
-        assert_eq!(spec.drag(20.0, 200.0, false), 20_000.0);
+        assert_eq!(spec.drag(20.0, 100.0, Stride::Normal), 632.0);
+        assert_eq!(spec.drag(20.0, 200.0, Stride::Normal), 20_000.0);
         assert!((spec.fraction(632.456) - 0.5).abs() < 1e-5);
     }
 

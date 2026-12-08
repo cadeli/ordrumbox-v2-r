@@ -5,6 +5,7 @@ use ordrumbox_core::json::{Object, Value};
 use crate::kit::KitSummary;
 use crate::measure::{BandLevel, Measures, TimePoint};
 use crate::mix::MixMeasures;
+use crate::render::Repeat;
 
 /// Points kept of the envelope in a report.
 const ENVELOPE_REPORT_POINTS: usize = 200;
@@ -44,7 +45,7 @@ fn bands_to_text(bands: &[BandLevel]) -> String {
 }
 
 /// One sound of a report.
-pub fn sound_to_json(name: &str, m: &Measures, repeat_difference_db: Option<Option<f64>>) -> Value {
+pub fn sound_to_json(name: &str, m: &Measures, repeat: Option<Repeat>) -> Value {
     let mut o = Object::new();
     o.insert("name", Value::from(name));
     o.insert("sampleRate", Value::from(m.sample_rate));
@@ -72,7 +73,11 @@ pub fn sound_to_json(name: &str, m: &Measures, repeat_difference_db: Option<Opti
     o.insert("subOctaveDb", optional(m.sub_octave_db));
     o.insert("pitchRangeCents", optional(m.pitch_range_cents));
     o.insert("brightnessRangeOctaves", optional(m.brightness_range_octaves));
-    if let Some(difference) = repeat_difference_db {
+    if let Some(repeat) = repeat {
+        let difference = match repeat {
+            Repeat::Identical => None,
+            Repeat::Differs(db) => Some(db),
+        };
         o.insert("repeatDifferenceDb", optional(difference));
     }
     let peak = |p: &crate::measure::SpectralPeak| Value::from(vec![number(p.hz), number(p.db)]);
@@ -100,7 +105,7 @@ fn text_or_none(value: Option<f64>, unit: &str, decimals: usize) -> String {
 }
 
 /// A few lines about one sound, for the terminal.
-pub fn sound_to_text(name: &str, m: &Measures, repeat_difference_db: Option<Option<f64>>) -> String {
+pub fn sound_to_text(name: &str, m: &Measures, repeat: Option<Repeat>) -> String {
     let mut text = format!("{name}\n");
     text += &format!(
         "  level     peak {:.3}  rms {:.1} dB  crest {:.1} dB  dc {:.3}  clipped {}  balance {:.1} dB\n",
@@ -134,8 +139,11 @@ pub fn sound_to_text(name: &str, m: &Measures, repeat_difference_db: Option<Opti
         text_or_none(m.sub_octave_db, " dB", 0),
         harmonics.join(" "),
     );
-    if let Some(difference) = repeat_difference_db {
-        let text_of = difference.map_or_else(|| "identical".to_owned(), |db| format!("{db:.1} dB of difference"));
+    if let Some(repeat) = repeat {
+        let text_of = match repeat {
+            Repeat::Identical => "identical".to_owned(),
+            Repeat::Differs(db) => format!("{db:.1} dB of difference"),
+        };
         text += &format!("  repeat    a later note: {text_of}\n");
     }
     text

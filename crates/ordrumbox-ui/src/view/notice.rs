@@ -89,15 +89,31 @@ pub fn draw_notice_with_image(canvas: &mut Canvas, title: &str, image: &Image, l
     draw_notice_part(canvas, title, Some(image), lines, scale, None);
 }
 
-/// A notice with two buttons under its lines: `buttons.0` is the default
-/// (ENTER closes, nothing done), `focus` says which one ENTER would run,
-/// shown in brackets and in colour.
+/// A button of a choice notice.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NoticeButton {
+    /// The first: it closes the notice, nothing done.
+    Keep,
+    /// The second: it runs what the notice asks about.
+    Run,
+}
+
+impl NoticeButton {
+    /// The button ENTER runs: [`Self::Run`] when `yes`, else [`Self::Keep`].
+    #[must_use]
+    pub const fn focused(yes: bool) -> Self {
+        if yes { Self::Run } else { Self::Keep }
+    }
+}
+
+/// A notice with two buttons under its lines (Keep, then Run): `focus` says
+/// which one ENTER would run, shown in brackets and in colour.
 pub fn draw_notice_choice(
     canvas: &mut Canvas,
     title: &str,
     lines: &[String],
     buttons: [&str; 2],
-    focus: usize,
+    focus: NoticeButton,
     scale: Scale,
 ) {
     draw_notice_part(canvas, title, None, lines, scale, Some((buttons, focus)));
@@ -182,35 +198,40 @@ pub fn notice_contains(window: (i32, i32), title: &str, lines: &[String], scale:
 
 /// The two buttons of a choice notice, as drawn: the one ENTER would run
 /// (`focus`) in brackets, with the whole line they share.
-fn button_texts(buttons: [&str; 2], focus: usize) -> (String, String, String) {
+fn button_texts(buttons: [&str; 2], focus: NoticeButton) -> (String, String, String) {
     let (a, b) = (buttons[0], buttons[1]);
-    let first = if focus == 0 { format!("[ {a} ]") } else { a.to_owned() };
-    let second = if focus == 0 { b.to_owned() } else { format!("[ {b} ]") };
+    let (first, second) = match focus {
+        NoticeButton::Keep => (format!("[ {a} ]"), b.to_owned()),
+        NoticeButton::Run => (a.to_owned(), format!("[ {b} ]")),
+    };
     (format!("{first}   {second}"), first, second)
 }
 
-/// The button of a choice notice that `(px, py)` is on: 0 keeps (the
-/// default), 1 runs; `None` elsewhere, where the notice closes.
+/// The button of a choice notice that `(px, py)` is on; `None` elsewhere,
+/// where the notice closes.
 pub fn notice_button_at(
     window: (i32, i32),
     title: &str,
     lines: &[String],
     buttons: [&str; 2],
-    focus: usize,
+    focus: NoticeButton,
     scale: Scale,
     at: (i32, i32),
-) -> Option<usize> {
+) -> Option<NoticeButton> {
     let (line, first, second) = button_texts(buttons, focus);
     let (x, y, ..) = notice_box(window, title, None, lines, text_width(&line, scale), true, scale);
     let line_h = NOTICE_LINE * scale;
     let button_y = y + 10 * scale + (lines.len() as i32 + 2) * line_h;
     let first_w = text_width(&first, scale);
     [
-        Rect::new(x + 16 * scale, button_y, first_w, line_h),
-        Rect::new(x + 16 * scale + first_w + 3 * scale, button_y, text_width(&second, scale), line_h),
+        (NoticeButton::Keep, Rect::new(x + 16 * scale, button_y, first_w, line_h)),
+        (
+            NoticeButton::Run,
+            Rect::new(x + 16 * scale + first_w + 3 * scale, button_y, text_width(&second, scale), line_h),
+        ),
     ]
     .into_iter()
-    .position(|rect| rect.contains(at.0, at.1))
+    .find_map(|(button, rect)| rect.contains(at.0, at.1).then_some(button))
 }
 
 /// A notice showing `image` (when there is one) then `lines`, as wide as the
@@ -221,7 +242,7 @@ pub(super) fn draw_notice_part(
     image: Option<&Image>,
     lines: &[String],
     scale: Scale,
-    choice: Option<([&str; 2], usize)>,
+    choice: Option<([&str; 2], NoticeButton)>,
 ) {
     let line_h = NOTICE_LINE * scale;
     let close = "ESC or click: close";
@@ -246,7 +267,10 @@ pub(super) fn draw_notice_part(
     }
     if let Some((_, first, second, focus)) = &buttons {
         let y = lines_y + lines.len() as i32 * line_h;
-        let (first_color, second_color) = if *focus == 0 { (ACCENT, theme::muted()) } else { (theme::muted(), ACCENT) };
+        let (first_color, second_color) = match focus {
+            NoticeButton::Keep => (ACCENT, theme::muted()),
+            NoticeButton::Run => (theme::muted(), ACCENT),
+        };
         canvas.text(x + 16 * scale, y, first, scale, first_color);
         canvas.text(x + 16 * scale + text_width(first, scale) + 3 * scale, y, second, scale, second_color);
     }

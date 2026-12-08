@@ -2,7 +2,7 @@
 //! bus's, the returns'): one key per setting, read over the defaults with
 //! what was not taken as it is reported, and written whole.
 
-use ordrumbox_core::automation::is_on;
+use ordrumbox_core::automation::{is_on, switch_value};
 use ordrumbox_core::json::{Object, Value};
 
 /// A section: its key in `settings.json`, the keys of its numbers and of
@@ -47,7 +47,7 @@ impl<T: Copy + Default> Section<T> {
         for (key, v) in object.iter() {
             if self.switches.contains(&key) {
                 match v.as_bool() {
-                    Some(on) => settings = self.set(settings, key, if on { 1.0 } else { 0.0 }),
+                    Some(on) => settings = self.set(settings, key, switch_value(on)),
                     None => issues.push(format!("{name}.{key}: not a boolean ({v}), default kept")),
                 }
             } else if self.numbers.contains(&key) {

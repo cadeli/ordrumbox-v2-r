@@ -23,7 +23,7 @@ use ordrumbox_engine::offline::{RenderSetup, render_pattern};
 use ordrumbox_engine::synth_preset::{SynthNote, synth_patch};
 use ordrumbox_engine::{SampleBank, SynthPresets, wav};
 use ordrumbox_probe::fft::power_spectrum;
-use ordrumbox_probe::render::{NoteSettings, render_note, repeat_difference_db};
+use ordrumbox_probe::render::{NoteSettings, Repeat, render_note, repeat_difference_db};
 
 const RATE: f64 = 48_000.0;
 /// The pitch of ratio 1, Hz.
@@ -530,11 +530,11 @@ fn the_random_source_is_drawn_again_for_each_note() {
     let settings = at(1.0, 0.8, 0.125);
     let plain = tone("sine", OPEN, FLAT);
     let first = render(&plain, &settings);
-    assert_eq!(repeat_difference_db(&plain, &settings, &first).unwrap(), None);
+    assert_eq!(repeat_difference_db(&plain, &settings, &first).unwrap(), Repeat::Identical);
     let random = with_matrix("sine", OPEN, FLAT, &line("random", "vco1.detune", 0.5));
     let first = render(&random, &settings);
     let difference = repeat_difference_db(&random, &settings, &first).unwrap();
-    assert!(difference.is_some_and(|d| d > -30.0), "two notes differ by {difference:?} dB");
+    assert!(matches!(difference, Repeat::Differs(d) if d > -30.0), "two notes differ by {difference:?}");
 }
 
 // ─── The whole chain ─────────────────────────────────────────────────────────

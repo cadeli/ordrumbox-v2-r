@@ -29,7 +29,8 @@ impl FilterBlock {
         let (cutoff, q) = (f64::from(s.cutoff), f64::from(s.q));
         let mode = FilterMode::from_setting(f64::from(s.filter_mode));
         let g = (PI * cutoff / sample_rate).tan();
-        let (stage_1, stage_2, gain_2) = if slope::is_steep(f64::from(s.filter_slope)) {
+        let (stage_1, stage_2, gain_2) = if slope::FilterSlope::from_db_per_octave(f64::from(s.filter_slope)).is_steep()
+        {
             let (k1, k2, gain_2) = slope::stages(1.0 / q, mode);
             (SvfCoeffs::new(g, k1), Some(SvfCoeffs::new(g, k2)), gain_2)
         } else {
@@ -132,6 +133,38 @@ impl ReverbBlock {
     }
 }
 
+/// What a strip's delay repeats, which its `delay_mode` codes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DelayMode {
+    /// One echo (the engine sets no feedback).
+    Slap,
+    /// Each side repeats itself.
+    Tape,
+    /// The sides feed each other.
+    PingPong,
+}
+
+impl DelayMode {
+    /// Its code: 0, 1, 2 in the order of the variants.
+    #[must_use]
+    pub const fn code(self) -> u8 {
+        self as u8
+    }
+
+    /// The mode a `delay_mode` setting stands for: the nearest code, the
+    /// ping-pong above the last.
+    #[must_use]
+    pub fn from_setting(setting: f64) -> Self {
+        if setting < 0.5 {
+            Self::Slap
+        } else if setting < 1.5 {
+            Self::Tape
+        } else {
+            Self::PingPong
+        }
+    }
+}
+
 /// The delay. Off, it still takes the input in, so that it starts from what
 /// was played when it is turned on.
 #[derive(Debug, Clone, Copy)]
@@ -155,7 +188,7 @@ impl DelayBlock {
         Self {
             on: is_on(s.delay_on) && mix > 0.001,
             mono_in: is_on(s.delay_mono_in),
-            ping_pong: f64::from(s.delay_mode) > 1.5,
+            ping_pong: DelayMode::from_setting(f64::from(s.delay_mode)) == DelayMode::PingPong,
             sample_rate,
             mix,
             feedback: f64::from(s.delay_feedback),

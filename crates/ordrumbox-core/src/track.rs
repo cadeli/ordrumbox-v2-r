@@ -3,9 +3,10 @@
 
 use std::collections::HashMap;
 
+use crate::auto_values::{AutoDensity, LineSeed};
 use crate::chance::Chance;
 use crate::drum_taxonomy::{mono_from_track_name, pan_from_track_name};
-use crate::effect_types::{DelayType, FilterType, ReverbType, SaturationType};
+use crate::effect_types::{DelayType, FilterSlope, FilterType, ReverbType, SaturationType};
 use crate::groove::Groove;
 use crate::json::{Object, Value};
 use crate::lfo;
@@ -79,8 +80,8 @@ json_record! {
         pitch_range: f64 = 12.0 => "pitchRange" | "pitch_range",
         pitch_scale_lock: bool = false => "pitchScaleLock" | "pitch_scale_lock",
         auto_variant: String = String::new() => "autoVariant" | "auto_variant",
-        /// Per-loop density offset, -1–1 (-1 = auto).
-        auto_density: f64 = -1.0 => "autoDensity" | "auto_density",
+        /// How full a melodic line plays in auto mode; none: the section's.
+        auto_density: AutoDensity = AutoDensity::default() => "autoDensity" | "auto_density",
         /// Drum generation (`compose`): hits in a measure; `None` = the style's.
         compose_hits_per_measure: Option<f64> = None => "composeHitsPerMeasure",
         /// 0–100: weights flattened toward the weak steps; `None` = the style's.
@@ -93,8 +94,8 @@ json_record! {
         compose_variation: Option<f64> = None => "composeVariation",
         /// 0–100: how much the style's weights count against the plain meter.
         compose_style_weight: f64 = 100.0 => "composeStyleWeight",
-        /// Seed of the line, 1–9999; 0 = a new line each time.
-        compose_seed: f64 = 0.0 => "composeSeed",
+        /// Seed of the drum line; none: a new line each time.
+        compose_seed: LineSeed = LineSeed::default() => "composeSeed",
         /// The generation leaves the track as it is (its line, its settings).
         compose_lock: bool = false => "composeLock",
         filter_type: FilterType = FilterType::Allpass => "filterType",
@@ -103,8 +104,7 @@ json_record! {
         filter_cutoff: f64 = MIN_FILTER_FREQ => "filterCutoff" | "filterFreq",
         filter_q_lfo: Option<Object> = None => "filterQLfo",
         filter_q: f64 = 0.707 => "filterQ",
-        /// Filter slope, dB per octave: 12 or 24.
-        filter_slope: f64 = 12.0 => "filterSlope",
+        filter_slope: FilterSlope = FilterSlope::Db12 => "filterSlope",
         reverb_type: ReverbType = ReverbType::None => "reverbType",
         reverb_mix: f64 = 0.0 => "reverbMix" | "reverbAmount",
         delay_type: DelayType = DelayType::Tape => "delayType",
@@ -360,6 +360,7 @@ impl Track {
         let mut track = Self::default();
         let mut seen = Vec::new();
         let mut swing_resolution = None;
+        let mut toolbar_auto = false;
         for (key, value) in object.iter() {
             check_duplicate(&mut seen, Self::canonical_key(key), key, at, issues);
             match key {
@@ -370,6 +371,9 @@ impl Track {
                     Some(resolution) => swing_resolution = Some(resolution),
                     None => issues.push(Issue::new(format!("{at}.{key}"), i32::refusal(value))),
                 },
+                // Earlier releases: the ♫ buttons' own auto flag, beside
+                // `autoMode`; either one on is auto mode.
+                "_toolbarAuto" => toolbar_auto = value.is_true(),
                 _ if Self::canonical_key(key)
                     .and_then(|field| LOADED_MAX.iter().find(|(k, _)| *k == field))
                     .is_some_and(|&(_, max)| past_max(value, max, format!("{at}.{key}"), issues)) => {}
@@ -388,6 +392,7 @@ impl Track {
                 },
             }
         }
+        track.auto_mode |= toolbar_auto;
         if let Some(resolution) = swing_resolution.filter(|_| !object.contains_key("groove")) {
             track.groove = Groove::swing(resolution);
         }
@@ -559,6 +564,14 @@ mod tests {
         assert_eq!(issues[0].at, "t.filterType");
         assert!(issues[0].message.starts_with(r#"unknown name ("lopass"), default kept; one of allpass, lowpass"#));
         assert_eq!(load(r#"{"filterType":"notch"}"#).0.to_json().get("filterType"), Some(&Value::from("notch")));
+    }
+
+    #[test]
+    fn the_old_toolbar_auto_flag_is_auto_mode_and_is_not_written() {
+        let (track, issues) = load(r#"{"_toolbarAuto":true}"#);
+        assert!(issues.is_empty() && track.auto_mode);
+        assert_eq!(track.to_json().get("_toolbarAuto"), None);
+        assert!(!load(r#"{"autoMode":false,"_toolbarAuto":false}"#).0.auto_mode);
     }
 
     #[test]

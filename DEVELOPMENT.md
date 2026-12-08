@@ -102,8 +102,8 @@ A new license must be added to `accepted` in `about.toml` on purpose.
 ## Instrument catalog
 
 `ordrumbox-core/data/instruments.json`, built into the program, holds what the app knows of instruments: canonical ids
-(`KICK`, `OHH`, `CONGAS`…), their name patterns, words, substitutes, GM MIDI keys and
-default pan. It is edited by hand; `ordrumbox-core/src/instruments.rs` only reads it.
+(`KICK`, `OHH`, `CONGAS`…), their name patterns, words, substitutes and GM MIDI keys (a
+track's default pan is `drum_taxonomy.rs`'s). It is edited by hand; `ordrumbox-core/src/instruments.rs` only reads it.
 
 ## Kits
 
@@ -274,6 +274,23 @@ Sound fixes of the review (lot 3, `REVIEW_LOTS.md`):
 - The exports keep the returns set in the mixer after a kit changes.
 - An edit made before the engine takes a Play is heard in the first pass: the waiting Play is built again.
 - `normalizeKit` (and Normalize kit) brings the samples to −3 dB, the kits' peak (`KIT_PEAK_DB`), not 0 dB.
+
+Types for choices (review, lot 13):
+
+- The legacy `_toolbarAuto` flag of a track is read as `autoMode` and never written again. This rewrote
+  `generators_rust.txt`, by its `--ignored` test (`_toolbarAuto` dropped, or `_toolbarAuto:true` made
+  `autoMode:true`).
+- A track's or a synth preset's `filterSlope` is read as the nearer of 12 and 24 dB/oct (18 and up is 24), and
+  written as 12 or 24. A track's `autoDensity` below 0 is "auto" (written -1); its `composeSeed` is 0 (none) to
+  9999. A pattern's macros (`energy`, `complexity`, `variation`) are written only when they are not neutral.
+- A note's `arpDirection` that is none of up, down, updown, random is reported as an issue and left out, no longer
+  kept as text.
+- The pattern setters of the `Editor` (`set_pattern_beat_count`, `set_pattern_tags`,
+  `set_pattern_description`) say whether the pattern changed, not whether it exists; the length of a pattern
+  that does not exist is refused.
+- Lock track (Generate menu) locks the focused track only, as its menu entry says, no longer track 0 when none is
+  focused.
+- No snapshot changed but `generators_rust.txt`; the audio snapshots match.
 
 Synth editor and presets (review, lot 11); no snapshot changed:
 

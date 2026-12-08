@@ -9,17 +9,9 @@ use crate::canvas::fit;
 use crate::control::Style;
 use crate::panel::{self, Id, Item, Kind, Rect, Skin};
 use crate::scale::Scale;
+use crate::song_button::SongButton;
 use crate::theme;
 use crate::view::HeaderControls;
-
-/// The song card's buttons: id and label.
-const SONG_BUTTONS: [(&str, &str); 4] = [("new", "NEW"), ("dup", "DUP"), ("rename", "REN"), ("delete", "DEL")];
-/// The arrangement card's buttons, row by row: id and label.
-const ARRANGE_BUTTONS: [[(&str, &str); 4]; 3] = [
-    [("loop", "LOOP"), ("clearloop", "CLEAR"), ("rewind", "REWIND"), ("follow", "FOLLOW")],
-    [("zoomout", "ZOOM -"), ("zoomin", "ZOOM +"), ("fit", "FIT"), ("reauto", "RE-AUTO")],
-    [("songwav", "WAV"), ("songstems", "STEMS"), ("insert", "+ MEAS"), ("delete-measure", "- MEAS")],
-];
 
 /// The strip under the song, in px per scale unit: its padding, the width of
 /// its label and the gap between two buttons.
@@ -32,37 +24,37 @@ impl Session {
     pub(super) fn song_card_items(&self, layout: &mut PanelLayout, c: &HeaderControls) {
         let [first, .., last] = c.pattern_buttons;
         let row = Rect::new(first.x, first.y, last.x + last.w - first.x, first.h);
-        for ((id, label), rect) in SONG_BUTTONS.into_iter().zip(columns(row, first.x - row.x, c)) {
-            layout.items.push(button(id, label, false, rect).skinned(Skin::Card));
+        for (id, rect) in SongButton::SONG.into_iter().zip(columns(row, first.x - row.x, c)) {
+            layout.items.push(button(id, false, rect).skinned(Skin::Card));
         }
         // Across the whole card: the room the live card gives the variation knob too.
         let (left, [.., end]) = (c.macros[2].x, c.triggers[0]);
-        for (buttons, triggers) in ARRANGE_BUTTONS.into_iter().zip(c.triggers) {
+        for (buttons, triggers) in SongButton::ARRANGE.into_iter().zip(c.triggers) {
             let row = Rect::new(left, triggers[0].y, end.x + end.w - left, triggers[0].h);
-            for ((id, label), rect) in buttons.into_iter().zip(columns(row, 0, c)) {
-                layout.items.push(self.arrange_item(id, label, rect).skinned(Skin::Card));
+            for (id, rect) in buttons.into_iter().zip(columns(row, 0, c)) {
+                layout.items.push(self.arrange_item(id, rect).skinned(Skin::Card));
             }
         }
     }
 
     /// The button `id` of the arrangement card: lit when what it switches is
     /// on, greyed out when there is nothing for it to do.
-    fn arrange_item(&self, id: &'static str, label: &str, rect: Rect) -> Item {
+    fn arrange_item(&self, id: SongButton, rect: Rect) -> Item {
         let is_on = match id {
-            "loop" => self.song_loop_region().is_some(),
-            "follow" => !self.song_panel.is_scroll_free,
+            SongButton::Loop => self.song_loop_region().is_some(),
+            SongButton::Follow => !self.song_panel.is_scroll_free,
             _ => false,
         };
         let has_nothing = match id {
-            "clearloop" => self.song_loop_marks().is_none(),
-            "reauto" => self.overridden_lanes().is_empty(),
+            SongButton::ClearLoop => self.song_loop_marks().is_none(),
+            SongButton::Reauto => self.overridden_lanes().is_empty(),
             _ => false,
         };
         if has_nothing {
-            let kind = Kind::Disabled { label: label.into(), style: Style::Stepper };
+            let kind = Kind::Disabled { label: id.label().into(), style: Style::Stepper };
             return Item::new(Some(Id::SongButton(id)), rect, kind);
         }
-        button(id, label, is_on, rect)
+        button(id, is_on, rect)
     }
 
     /// The strip under the song: the description of the song shown, a click
@@ -97,9 +89,9 @@ fn columns(row: Rect, inset: i32, c: &HeaderControls) -> [Rect; 4] {
     std::array::from_fn(|i| Rect::new(row.x + inset + i as i32 * (w + gap), row.y, w, row.h))
 }
 
-/// A button of the song panel, `id` its name for [`Session::song_button`].
-fn button(id: &'static str, label: &str, on: bool, rect: Rect) -> Item {
-    Item::new(Some(Id::SongButton(id)), rect, Kind::Button { label: label.into(), on })
+/// A button of the song panel.
+fn button(id: SongButton, on: bool, rect: Rect) -> Item {
+    Item::new(Some(Id::SongButton(id)), rect, Kind::Button { label: id.label().into(), on })
 }
 
 #[cfg(test)]
@@ -107,16 +99,17 @@ mod tests {
     use super::super::session_song::tests::{SIZE, session, type_entry};
     use crate::panel::{self, Id};
     use crate::scale::Scale;
+    use crate::song_button::SongButton;
 
     #[test]
     fn the_song_card_renames_and_the_arrange_card_fits_the_song() {
         let mut s = session();
-        s.song_button("rename");
+        s.song_button(SongButton::Rename);
         type_entry(&mut s, "Tune");
         assert_eq!(s.song().unwrap().name, "Tune");
         let before = s.song_panel.zoom;
         s.set_size(SIZE);
-        s.song_button("fit");
+        s.song_button(SongButton::Fit);
         assert_ne!(s.song_panel.zoom, before);
         let layout = s.song_layout(SIZE);
         assert!(layout.visible_measures() >= 2);
@@ -129,11 +122,21 @@ mod tests {
         let rect = |s: &super::Session, id| {
             panel::find(&s.panel_layout(SIZE.0, SIZE.1, Scale::ONE).items, Id::SongButton(id)).map(|i| i.rect)
         };
-        let ids = ["new", "dup", "rename", "delete", "loop", "clearloop", "reauto", "fit", "delete-measure"];
+        let ids = [
+            SongButton::New,
+            SongButton::Duplicate,
+            SongButton::Rename,
+            SongButton::Delete,
+            SongButton::Loop,
+            SongButton::ClearLoop,
+            SongButton::Reauto,
+            SongButton::Fit,
+            SongButton::DeleteMeasure,
+        ];
         let before = ids.map(|id| rect(&s, id));
         assert!(before.iter().all(Option::is_some));
-        s.song_button("loop");
-        s.song_button("delete");
+        s.song_button(SongButton::Loop);
+        s.song_button(SongButton::Delete);
         assert_eq!(ids.map(|id| rect(&s, id)), before);
     }
 }

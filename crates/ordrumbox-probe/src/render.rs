@@ -84,14 +84,17 @@ pub fn render_note(preset: &Value, settings: &NoteSettings) -> Result<SampleBuff
     render_from(preset, settings, 0)
 }
 
-/// How far a second, later note differs from `first`, dB relative to it:
-/// `None` when they are the same to the last bit (the same noise and the same
-/// LFO position on every hit).
-pub fn repeat_difference_db(
-    preset: &Value,
-    settings: &NoteSettings,
-    first: &SampleBuffer,
-) -> Result<Option<f64>, String> {
+/// How a second, later note compares with the first.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Repeat {
+    /// The same to the last bit (the same noise and the same LFO position on every hit).
+    Identical,
+    /// Their difference, dB relative to the first note.
+    Differs(f64),
+}
+
+/// How far a second, later note differs from `first`.
+pub fn repeat_difference_db(preset: &Value, settings: &NoteSettings, first: &SampleBuffer) -> Result<Repeat, String> {
     let second = render_from(preset, settings, REPEAT_START_FRAME)?;
     let frames = first.left.len().min(second.left.len());
     let (mut difference, mut energy) = (0.0, 0.0);
@@ -101,7 +104,7 @@ pub fn repeat_difference_db(
         energy += a * a;
     }
     if difference == 0.0 || energy == 0.0 {
-        return Ok(None);
+        return Ok(Repeat::Identical);
     }
-    Ok(Some(10.0 * (difference / energy).log10()))
+    Ok(Repeat::Differs(10.0 * (difference / energy).log10()))
 }

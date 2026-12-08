@@ -26,6 +26,32 @@ pub enum Style {
     Fader,
 }
 
+/// How far a key, a wheel notch or a drag moves a value.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Stride {
+    /// A tenth of a step (Shift or Alt held).
+    Fine,
+    /// A step.
+    #[default]
+    Normal,
+    /// Ten steps (Ctrl held); a drag goes as with [`Self::Normal`].
+    Coarse,
+}
+
+impl Stride {
+    /// The stride the modifiers held say: fine before coarse.
+    #[must_use]
+    pub const fn held(fine: bool, coarse: bool) -> Self {
+        if fine {
+            Self::Fine
+        } else if coarse {
+            Self::Coarse
+        } else {
+            Self::Normal
+        }
+    }
+}
+
 /// A fraction as a percentage: 0.5 is 50 %.
 const PERCENT: f64 = 100.0;
 
@@ -137,8 +163,9 @@ impl Spec {
         self.clamp(round_to(on_grid, GRID_DECIMALS))
     }
 
-    /// A knob dragged `dy` pixels up (negative: down) from `start` (Shift: finely).
-    pub fn drag(&self, start: f64, dy: f64, fine: bool) -> f64 {
+    /// A knob dragged `dy` pixels up (negative: down) from `start`, by `stride`.
+    pub fn drag(&self, start: f64, dy: f64, stride: Stride) -> f64 {
+        let fine = stride == Stride::Fine;
         let step = if fine { self.step * 0.1 } else { self.step };
         let log_range = self.max.log10() - self.min.log10();
         let base = match (self.log, self.full_travel) {
@@ -155,18 +182,15 @@ impl Spec {
         }
     }
 
-    /// An arrow key, or a wheel notch: one step up or down (Shift or Alt: a
-    /// tenth of a step, Ctrl: ten steps). A knob keeps to its (fine) step; a
-    /// slider is only kept in range (`OrSlider.handleKeydown`). A stepper
-    /// has no fine step.
-    pub fn nudge(&self, value: f64, up: bool, fine: bool, coarse: bool) -> f64 {
-        let fine = fine && self.style != Style::Stepper;
-        let multiplier = if fine {
-            0.1
-        } else if coarse {
-            10.0
-        } else {
-            1.0
+    /// An arrow key, or a wheel notch: one `stride` up or down. A knob
+    /// keeps to its (fine) step; a slider is only kept in range
+    /// (`OrSlider.handleKeydown`). A stepper has no fine step.
+    pub fn nudge(&self, value: f64, up: bool, stride: Stride) -> f64 {
+        let fine = stride == Stride::Fine && self.style != Style::Stepper;
+        let multiplier = match stride {
+            Stride::Fine if fine => 0.1,
+            Stride::Coarse => 10.0,
+            _ => 1.0,
         };
         let delta = if up { 1.0 } else { -1.0 } * self.step * multiplier;
         match self.style {
@@ -272,7 +296,7 @@ impl Format {
             Self::LoopLength(spb) => {
                 let spb = i64::from(spb.max(1));
                 let step = v as i64 - 1;
-                format!("{}.{}", step.div_euclid(spb) + 1, step % spb + 1)
+                format!("{}.{}", step.div_euclid(spb) + 1, step.rem_euclid(spb) + 1)
             }
             Self::Fmt3 => num::text(round_to(v, 3)),
             Self::Round => num::text(v.round()),
@@ -832,7 +856,11 @@ mod tests {
     #[test]
     fn a_drag_gives_its_value() {
         for &(spec, start, dy, fine, value) in DRAGS {
-            assert_eq!(spec.drag(start, dy, fine), value, "{spec:?} from {start} by {dy} (fine: {fine})");
+            assert_eq!(
+                spec.drag(start, dy, Stride::held(fine, false)),
+                value,
+                "{spec:?} from {start} by {dy} (fine: {fine})"
+            );
         }
     }
 
@@ -844,7 +872,7 @@ mod tests {
             for start in starts(&spec) {
                 for fine in [false, true] {
                     let step = if fine { spec.step * 0.1 } else { spec.step };
-                    let values = DYS.map(|dy| spec.drag(start, dy, fine));
+                    let values = DYS.map(|dy| spec.drag(start, dy, Stride::held(fine, false)));
                     for (dy, v) in DYS.iter().zip(values) {
                         assert!((spec.min..=spec.max).contains(&v), "{spec:?} from {start} by {dy}: {v}");
                         assert!(on_grid(&spec, v, step), "{spec:?} from {start} by {dy}: {v} off the grid");
@@ -859,9 +887,9 @@ mod tests {
     fn a_key_gives_its_value() {
         for &(spec, value, up, fine, coarse, knob, slider) in KEYS {
             let row = format!("{spec:?} {value} up: {up} fine: {fine} coarse: {coarse}");
-            assert_eq!(spec.nudge(value, up, fine, coarse), knob, "knob {row}");
+            assert_eq!(spec.nudge(value, up, Stride::held(fine, coarse)), knob, "knob {row}");
             let slider_spec = Spec { style: Style::Slider, ..spec };
-            assert_eq!(slider_spec.nudge(value, up, fine, coarse), slider, "slider {row}");
+            assert_eq!(slider_spec.nudge(value, up, Stride::held(fine, coarse)), slider, "slider {row}");
         }
     }
 
@@ -875,8 +903,8 @@ mod tests {
                 for up in [true, false] {
                     let way = |v: f64| if up { v >= start } else { v <= start };
                     for s in [spec, slider] {
-                        let [plain, fine, coarse] =
-                            [(false, false), (true, false), (false, true)].map(|(f, c)| s.nudge(start, up, f, c));
+                        let [plain, fine, coarse] = [(false, false), (true, false), (false, true)]
+                            .map(|(f, c)| s.nudge(start, up, Stride::held(f, c)));
                         for v in [plain, fine, coarse] {
                             assert!(way(v) && (s.min..=s.max).contains(&v), "{s:?} from {start} (up: {up}): {v}");
                         }
@@ -895,9 +923,9 @@ mod tests {
     #[test]
     fn a_stepper_keeps_to_whole_steps() {
         let s = Spec::stepper(1.0, 16.0, 1.0, 1.0);
-        assert_eq!([false, true].map(|fine| s.nudge(4.0, true, fine, false)), [5.0, 5.0]);
-        assert_eq!(s.nudge(1.0, false, false, false), 1.0);
-        assert_eq!(s.nudge(10.0, true, false, true), 16.0);
+        assert_eq!([false, true].map(|fine| s.nudge(4.0, true, Stride::held(fine, false))), [5.0, 5.0]);
+        assert_eq!(s.nudge(1.0, false, Stride::held(false, false)), 1.0);
+        assert_eq!(s.nudge(10.0, true, Stride::held(false, true)), 16.0);
         assert_eq!([3.4, 0.0, 20.0].map(|n| s.typed(n)), [3.0, 1.0, 16.0]);
     }
 
@@ -943,6 +971,7 @@ mod tests {
         assert_eq!(Format::Freq.text(999.4), "999Hz");
         assert_eq!(Format::Freq.text(12_345.0), "12.3k");
         assert_eq!(Format::LoopLength(4).text(5.0), "2.1");
+        assert_eq!(Format::LoopLength(4).text(0.0), "0.4", "the step before the first stays in its beat");
         assert_eq!(Format::Density.text(-1.0), "Auto");
         assert_eq!(Format::Millis.value(5000.0, ""), "5000 ms");
         assert_eq!(Format::Plain.value(0.333_333, "x"), "0.333333 x");
@@ -955,12 +984,12 @@ mod tests {
     #[test]
     fn knob_drag_and_keys() {
         let pan = Spec::knob(-1.0, 1.0, 0.01, 0.0);
-        assert_eq!(pan.drag(0.0, 100.0, false), 1.0);
-        assert_eq!(pan.drag(0.0, 10.0, true), 0.01);
-        assert_eq!(pan.nudge(0.5, false, false, true), 0.4);
+        assert_eq!(pan.drag(0.0, 100.0, Stride::held(false, false)), 1.0);
+        assert_eq!(pan.drag(0.0, 10.0, Stride::held(true, false)), 0.01);
+        assert_eq!(pan.nudge(0.5, false, Stride::held(false, true)), 0.4);
         let decay = Spec::knob(20.0, 5000.0, 10.0, 500.0).log();
         assert!((decay.fraction(20.0)).abs() < 1e-12 && (decay.fraction(5000.0) - 1.0).abs() < 1e-12);
-        assert_eq!(decay.drag(500.0, -1000.0, false), 20.0);
+        assert_eq!(decay.drag(500.0, -1000.0, Stride::held(false, false)), 20.0);
         let linear = Spec::knob(0.0, 10.0, 1.0, 0.0).log();
         assert_eq!(linear.fraction(5.0), 0.5); // log needs min > 0
     }
@@ -971,15 +1000,19 @@ mod tests {
         assert_eq!(s.slider_at(0.0), 1.0);
         assert_eq!(s.slider_at(0.5), 5.0);
         assert_eq!(s.slider_at(2.0), 8.0);
-        assert_eq!(s.nudge(8.0, true, false, false), 8.0);
-        assert_eq!(s.nudge(4.0, true, true, false), 4.1);
+        assert_eq!(s.nudge(8.0, true, Stride::held(false, false)), 8.0);
+        assert_eq!(s.nudge(4.0, true, Stride::held(true, false)), 4.1);
         assert_eq!(s.typed(99.0), 8.0);
         assert_eq!(s.slider_fine(4.0, 0.6), 4.4);
         // One grid from the minimum, whatever the gesture: 0.707, 0.717...
         let q = Spec::slider(0.707, 18.707, 0.01, 0.707);
         assert_eq!(q.slider_at(0.013 / 18.0), 0.717);
         assert_eq!(
-            [Q.typed(0.72), Q.drag(0.707, 1.0, false), Q.nudge(0.707, true, false, false)],
+            [
+                Q.typed(0.72),
+                Q.drag(0.707, 1.0, Stride::held(false, false)),
+                Q.nudge(0.707, true, Stride::held(false, false))
+            ],
             [0.717, 0.797, 0.717]
         );
     }

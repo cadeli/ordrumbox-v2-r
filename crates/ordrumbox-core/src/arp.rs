@@ -2,6 +2,7 @@
 //! field means, as a sequence of semitone offsets.
 
 use crate::json::Value;
+use crate::record::JsonField;
 use crate::rng::Rng;
 
 /// Intervals used by the mode keywords (`"up"`, `"random"`…): a major scale.
@@ -25,24 +26,22 @@ pub const MAX_OCTAVES: usize = 4;
 /// without repeating the ends (`0 4 7 4`). `random` shuffles on every call, so
 /// it draws from `rng`; every other form draws nothing.
 pub fn sequence(arp: &Value, rng: &mut Rng) -> Option<Vec<f64>> {
-    let (intervals, mode, octaves): (Vec<f64>, String, usize) = match arp {
-        Value::Array(items) => (items.iter().filter_map(Value::to_number).collect(), DEFAULT_DIRECTION.into(), 1),
-        Value::String(text) => {
-            let text = text.trim().to_lowercase();
-            match text.as_str() {
-                _ if is_direction(&text) => (MAJOR_SCALE.to_vec(), text, 1),
-                _ if !text.contains(|c: char| c.is_ascii_digit()) => return None,
-                _ => {
-                    let intervals = text.split(',').filter_map(|part| Value::from(part).to_number()).collect();
-                    (intervals, DEFAULT_DIRECTION.into(), 1)
-                }
+    let (intervals, direction, octaves): (Vec<f64>, ArpDirection, usize) = match arp {
+        Value::Array(items) => (items.iter().filter_map(Value::to_number).collect(), ArpDirection::default(), 1),
+        Value::String(text) => match ArpDirection::from_name(text) {
+            Some(direction) => (MAJOR_SCALE.to_vec(), direction, 1),
+            None if !text.contains(|c: char| c.is_ascii_digit()) => return None,
+            None => {
+                let intervals = text.split(',').filter_map(|part| Value::from(part).to_number()).collect();
+                (intervals, ArpDirection::default(), 1)
             }
-        }
+        },
         Value::Object(object) => {
             let intervals = intervals(arp).unwrap_or_default();
-            let mode = object.get("direction").and_then(Value::to_text).unwrap_or_else(|| DEFAULT_DIRECTION.to_owned());
+            let direction = object.get("direction").and_then(Value::to_text);
+            let direction = direction.and_then(|text| ArpDirection::from_name(&text)).unwrap_or_default();
             let octaves = object.get("octaves").and_then(Value::to_number).map_or(1, octave_count);
-            (intervals.iter().filter_map(Value::to_number).collect(), mode.to_lowercase(), octaves)
+            (intervals.iter().filter_map(Value::to_number).collect(), direction, octaves)
         }
         _ => return None,
     };
@@ -55,16 +54,16 @@ pub fn sequence(arp: &Value, rng: &mut Rng) -> Option<Vec<f64>> {
         steps.insert(0, 0.0);
     }
     add_octaves(&mut steps, octaves);
-    match mode.as_str() {
-        "random" => rng.shuffle(&mut steps),
-        "down" => steps.sort_by(|a, b| b.total_cmp(a)),
-        "updown" => {
+    match direction {
+        ArpDirection::Random => rng.shuffle(&mut steps),
+        ArpDirection::Down => steps.sort_by(|a, b| b.total_cmp(a)),
+        ArpDirection::UpDown => {
             steps.sort_by(f64::total_cmp);
             let inner = steps.get(1..steps.len() - 1).unwrap_or_default();
             let back: Vec<f64> = inner.iter().rev().copied().collect();
             steps.extend(back);
         }
-        _ => steps.sort_by(f64::total_cmp),
+        ArpDirection::Up => steps.sort_by(f64::total_cmp),
     }
     Some(steps)
 }
@@ -86,8 +85,9 @@ pub fn problem(arp: &Value) -> Option<String> {
         Value::String(text) if text.contains(|c: char| c.is_ascii_digit()) => {
             parts.extend(unreadable(&mut text.split(',').map(Value::from)));
         }
-        Value::String(text) if !text.trim().is_empty() && !is_direction(&text.trim().to_lowercase()) => {
-            parts.push(format!("unknown arpeggio ({}), none played; one of {}", arp.to_json(), DIRECTIONS.join(", ")));
+        Value::String(text) if !text.trim().is_empty() && ArpDirection::from_name(text).is_none() => {
+            let names: Vec<&str> = ArpDirection::ALL.iter().map(|d| d.name()).collect();
+            parts.push(format!("unknown arpeggio ({}), none played; one of {}", arp.to_json(), names.join(", ")));
         }
         Value::Object(object) => {
             match object.get("intervals") {
@@ -96,7 +96,7 @@ pub fn problem(arp: &Value) -> Option<String> {
                 Some(other) => parts.push(format!("intervals: not a list ({}), no arpeggio", other.to_json())),
             }
             if let Some(direction) = object.get("direction")
-                && !direction.to_text().is_some_and(|text| is_direction(&text.to_lowercase()))
+                && direction.to_text().and_then(|text| ArpDirection::from_name(&text)).is_none()
             {
                 parts.push(format!("direction: unknown ({}), up played", direction.to_json()));
             }
@@ -111,11 +111,50 @@ pub fn problem(arp: &Value) -> Option<String> {
     (!parts.is_empty()).then(|| parts.join("; "))
 }
 
-/// The orders an arpeggio plays in: its keywords, and an object's `direction`.
-pub const DIRECTIONS: [&str; 4] = ["up", "down", "updown", "random"];
+/// The order an arpeggio plays in: its keyword, or an object's `direction`;
+/// up when it does not say.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ArpDirection {
+    #[default]
+    Up,
+    Down,
+    /// Up then back down, the ends not repeated.
+    UpDown,
+    /// Shuffled on every pass.
+    Random,
+}
 
-/// The order of an arpeggio that does not say: up.
-pub const DEFAULT_DIRECTION: &str = DIRECTIONS[0];
+impl ArpDirection {
+    /// Every direction, in the order the note editor lists them.
+    pub const ALL: [Self; 4] = [Self::Up, Self::Down, Self::UpDown, Self::Random];
+
+    /// Its keyword, as files write it.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Up => "up",
+            Self::Down => "down",
+            Self::UpDown => "updown",
+            Self::Random => "random",
+        }
+    }
+
+    /// The direction keyword `text` names (any case, spaces around), if any.
+    #[must_use]
+    pub fn from_name(text: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|d| d.name().eq_ignore_ascii_case(text.trim()))
+    }
+}
+
+/// A keyword of [`ArpDirection::ALL`].
+impl JsonField for ArpDirection {
+    fn from_json(value: &Value) -> Option<Self> {
+        value.as_str().and_then(Self::from_name)
+    }
+    fn to_json(&self) -> Value {
+        Value::from(self.name())
+    }
+}
 
 /// The intervals `arp` lists as written: a list, or an object's `intervals`
 /// (`None` for a keyword, a text or no arpeggio). What [`sequence`] steps
@@ -127,10 +166,6 @@ pub fn intervals(arp: &Value) -> Option<&[Value]> {
         Value::Object(object) => object.get("intervals").and_then(Value::as_array),
         _ => None,
     }
-}
-
-fn is_direction(text: &str) -> bool {
-    DIRECTIONS.contains(&text)
 }
 
 /// An `octaves` value as a count, 1–[`MAX_OCTAVES`].

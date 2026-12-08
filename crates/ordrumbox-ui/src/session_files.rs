@@ -190,8 +190,8 @@ impl Session {
     pub(super) fn picker_outcome(&mut self, outcome: Outcome) {
         let Outcome::Picked(path) = outcome else { return };
         let Some(Overlay::Picker(picker)) = self.chrome.overlay.take() else { return };
-        self.chrome.last_dir = picker.dir.clone();
-        self.picked(picker.purpose, path);
+        self.chrome.last_dir = picker.dir().map(Path::to_path_buf);
+        self.picked(picker.purpose(), path);
     }
 
     /// `path` is picked for `purpose`.

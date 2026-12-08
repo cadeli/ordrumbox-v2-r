@@ -44,8 +44,16 @@ pub(super) struct Selection {
     /// What the note editor follows when no note is selected.
     pub(super) note_focus: Option<NoteFocus>,
     /// The default note the note editor shows for a track without notes
-    /// (edits stay in it): its track and the note.
-    pub(super) detached: Option<(usize, Note)>,
+    /// (edits stay in it).
+    pub(super) detached: Option<DetachedNote>,
+}
+
+/// A note the note editor edits that is in no track yet.
+#[derive(Debug, Clone)]
+pub(super) struct DetachedNote {
+    /// The track it is shown for.
+    pub(super) track: usize,
+    pub(super) note: Note,
 }
 
 impl Selection {
@@ -103,8 +111,8 @@ impl Selection {
             NoteFocus::Track(t) => NoteFocus::Track(moved(t)),
             NoteFocus::Step { track, beat, step } => NoteFocus::Step { track: moved(track), beat, step },
         });
-        if let Some((t, _)) = &mut self.detached {
-            *t = moved(*t);
+        if let Some(detached) = &mut self.detached {
+            detached.track = moved(detached.track);
         }
     }
 }

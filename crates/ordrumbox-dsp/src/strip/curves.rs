@@ -7,9 +7,9 @@ const TAPE_BIAS: f64 = 0.25;
 /// the clip of their midpoint (the divided difference would lose precision).
 const CLIP_ADAA_EPSILON: f64 = 1e-6;
 
-/// The curve of the saturation.
+/// The curve of the saturation, which a strip's `saturation_type` codes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Saturation {
+pub enum Saturation {
     Tanh,
     HardClip,
     /// An asymmetric tanh.
@@ -17,9 +17,16 @@ pub(super) enum Saturation {
 }
 
 impl Saturation {
+    /// Its code: 0, 1, 2 in the order of the variants.
+    #[must_use]
+    pub const fn code(self) -> u8 {
+        self as u8
+    }
+
     /// The curve a `saturation_type` setting stands for: the nearest code,
     /// the tape above the last.
-    pub(super) fn from_setting(setting: f64) -> Self {
+    #[must_use]
+    pub fn from_setting(setting: f64) -> Self {
         if setting < 0.5 {
             Self::Tanh
         } else if setting < 1.5 {

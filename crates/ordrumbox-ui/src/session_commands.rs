@@ -12,6 +12,7 @@ use crate::file_request::FileRequest;
 use crate::menu::{Command, FocusTrack, MenuState};
 use crate::panel::Id;
 use crate::picker::{Export, Purpose};
+use crate::song_button::SongButton;
 use crate::{menu, store};
 use ordrumbox_logic::generate::MelodicKind;
 
@@ -249,17 +250,17 @@ impl Session {
             C::Grid => self.show_grid(),
             C::SynthEditor => self.toggle_synth(),
             C::Mixer => self.toggle_mixer(),
-            C::NewSong => self.song_button("new"),
-            C::RemoveSong => self.song_button("delete"),
-            C::DuplicateSong => self.song_button("dup"),
+            C::NewSong => self.song_button(SongButton::New),
+            C::RemoveSong => self.song_button(SongButton::Delete),
+            C::DuplicateSong => self.song_button(SongButton::Duplicate),
             C::SongDescription => self.text_entry(Id::SongDescription),
             C::RenameProject => self.text_entry(Id::ProjectName),
             C::ProjectDescription => self.text_entry(Id::ProjectDescription),
-            C::SaveProject => self.song_button("save"),
-            C::SaveProjectAs => self.song_button("saveas"),
-            C::LoadProject => self.song_button("load"),
-            C::ExportProject => self.song_button("export"),
-            C::ImportProject => self.song_button("import"),
+            C::SaveProject => self.save_project(),
+            C::SaveProjectAs => self.open_export(Export::ProjectSaveAs),
+            C::LoadProject => self.load_project_menu(),
+            C::ExportProject => self.open_export(Export::Project),
+            C::ImportProject => self.open_picker(Purpose::ImportProject),
             C::NormalizeKit => self.kit_normalize(),
             C::ExportMapping => self.open_export(Export::KitMapping),
             C::ExportKitFolder => self.open_export(Export::KitFolder),

@@ -1,7 +1,5 @@
 //! Musical scales (`assets/data/scales.json`): `{"dorian": {"scaleSteps": [0, 2, 3, …]}}`.
 
-use std::collections::HashMap;
-
 use crate::json::Value;
 use crate::record::{Issue, JsonField};
 
@@ -12,73 +10,58 @@ pub const OCTAVE: i32 = 12;
 /// Degrees used when a track names no scale, or one that is not loaded.
 pub const MAJOR: [i32; 7] = [0, 2, 4, 5, 7, 9, 11];
 
+/// The scales of `scales.json`, in file order: each named, with its
+/// degrees when they could be read.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Scales {
-    steps: HashMap<String, Vec<i32>>,
+    list: Vec<(String, Option<Vec<i32>>)>,
 }
 
 impl Scales {
-    /// Read `scales.json` ([`ScaleList::from_json`]); a scale it cannot read
-    /// is not loaded.
+    /// Read `scales.json`: every scale named, with its degrees when its
+    /// `scaleSteps` is a list of whole numbers, else none (and an issue, the
+    /// scale not used). A file that is not an object holds no scale, which
+    /// is an issue too.
     pub fn from_json(value: &Value) -> (Self, Vec<Issue>) {
-        let (list, issues) = ScaleList::from_json(value);
-        (Self::from(&list), issues)
+        let mut issues = Vec::new();
+        let Some(scales) = value.as_object() else {
+            return (Self::default(), vec![Issue::new("", "not an object of scales, no scale loaded")]);
+        };
+        let list =
+            scales.iter().map(|(name, scale)| (name.to_owned(), scale_steps(scale, name, &mut issues))).collect();
+        (Self { list }, issues)
+    }
+
+    /// Every scale's name, the unreadable ones too, in file order.
+    pub fn names(&self) -> impl Iterator<Item = &str> {
+        self.list.iter().map(|(name, _)| name.as_str())
+    }
+
+    /// The scales that are used: those whose degrees could be read, with
+    /// them, in file order.
+    pub fn readable(&self) -> impl Iterator<Item = (&str, &[i32])> {
+        self.list.iter().filter_map(|(name, steps)| Some((name.as_str(), steps.as_deref()?)))
     }
 
     /// Degrees (semitones from the root, within an octave) of `name`, if loaded.
+    #[must_use]
     pub fn get(&self, name: &str) -> Option<&[i32]> {
-        self.steps.get(name).map(Vec::as_slice)
+        self.readable().find(|(n, _)| *n == name).map(|(_, steps)| steps)
     }
 
     /// Degrees (semitones from the root, within an octave) of `name`, or the
     /// major scale.
+    #[must_use]
     pub fn steps_or_major(&self, name: Option<&str>) -> &[i32] {
-        name.and_then(|name| self.steps.get(name)).map_or(&MAJOR, Vec::as_slice)
-    }
-}
-
-impl From<&ScaleList> for Scales {
-    /// The scales of `list` that have degrees.
-    fn from(list: &ScaleList) -> Self {
-        let named = list.names.iter().zip(&list.steps);
-        Self { steps: named.filter_map(|(name, steps)| Some((name.clone(), steps.clone()?))).collect() }
-    }
-}
-
-/// Scale names (`scales.json` keys, in file order) and their degrees.
-#[derive(Debug, Clone, Default)]
-pub struct ScaleList {
-    pub names: Vec<String>,
-    pub steps: Vec<Option<Vec<i32>>>,
-}
-
-impl ScaleList {
-    /// Read `scales.json`: every scale named, with its degrees when its
-    /// `scaleSteps` is a list of whole numbers, else none (and an issue). A
-    /// file that is not an object holds no scale, which is an issue too.
-    pub fn from_json(value: &Value) -> (Self, Vec<Issue>) {
-        let mut list = Self::default();
-        let mut issues = Vec::new();
-        let Some(scales) = value.as_object() else {
-            return (list, vec![Issue::new("", "not an object of scales, no scale loaded")]);
-        };
-        for (name, scale) in scales.iter() {
-            list.names.push(name.to_owned());
-            list.steps.push(scale_steps(scale, name, &mut issues));
-        }
-        (list, issues)
+        name.and_then(|name| self.get(name)).unwrap_or(&MAJOR)
     }
 
-    fn steps_of(&self, name: &str) -> Option<&[i32]> {
-        let i = self.names.iter().position(|n| n == name)?;
-        self.steps[i].as_deref()
-    }
-
-    /// The intervals of scale `name`: `range` notes up the scale.
+    /// The intervals of scale `name`: `range` notes up the scale; a root
+    /// alone when the scale is not loaded.
+    #[must_use]
     pub fn intervals(&self, name: &str, range: usize) -> Vec<i32> {
-        let Some(steps) = self.steps_of(name) else { return vec![0] };
-        let n = steps.len();
-        (0..range).map(|i| steps[i % n] + (i / n) as i32 * 12).collect()
+        let Some(steps) = self.get(name) else { return vec![0] };
+        steps.iter().cycle().zip(0..range).map(|(step, i)| step + (i / steps.len()) as i32 * OCTAVE).collect()
     }
 }
 
@@ -122,11 +105,18 @@ mod tests {
     }
 
     #[test]
-    fn the_list_and_the_lookup_read_a_scale_alike() {
-        let (list, _) = ScaleList::from_json(&json::parse(r#"{"a":{"scaleSteps":[0,"x",4]},"b":{}}"#).unwrap());
-        assert_eq!(list.names, ["a", "b"]);
-        assert_eq!(list.steps, [None, None]);
-        assert_eq!(list.intervals("a", 3), [0]);
-        assert_eq!(Scales::from(&list).get("a"), None);
+    fn an_unreadable_scale_is_named_but_not_used() {
+        let (scales, _) = Scales::from_json(&json::parse(r#"{"a":{"scaleSteps":[0,"x",4]},"b":{}}"#).unwrap());
+        assert_eq!(scales.names().collect::<Vec<_>>(), ["a", "b"]);
+        assert_eq!(scales.readable().count(), 0);
+        assert_eq!(scales.intervals("a", 3), [0]);
+        assert_eq!(scales.get("a"), None);
+    }
+
+    #[test]
+    fn intervals_climb_the_octaves() {
+        let (scales, _) = Scales::from_json(&json::parse(r#"{"m":{"scaleSteps":[0,3,7]}}"#).unwrap());
+        assert_eq!(scales.intervals("m", 7), [0, 3, 7, 12, 15, 19, 24]);
+        assert_eq!(scales.intervals("m", 0), Vec::<i32>::new());
     }
 }

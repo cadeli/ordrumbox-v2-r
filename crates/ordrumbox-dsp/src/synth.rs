@@ -164,7 +164,7 @@ impl<'a> Block<'a> {
             matrix_lfo_waves,
             filter_mode: p.filter_type,
             filter_weights: tap_weights(p.filter_type),
-            is_steep: slope::is_steep(p.filter_slope),
+            is_steep: p.filter_slope.is_steep(),
             q,
             g: cutoff_coefficient(p.filter_freq, sample_rate),
             k: 1.0 / q,
@@ -614,6 +614,7 @@ mod tests {
 
     use super::patch::{MATRIX_SIZE, MatrixRoute, MatrixTarget, SynthBypass};
     use super::*;
+    use crate::slope::FilterSlope;
 
     fn render(voice: &mut SynthVoice, frames: usize) -> Vec<f32> {
         let (mut l, mut r) = (vec![0.0; frames], vec![0.0; frames]);
@@ -750,7 +751,7 @@ mod tests {
 
     #[test]
     fn a_24_db_lowpass_falls_12_db_per_octave_faster() {
-        let saw = |filter_slope: f64| {
+        let saw = |filter_slope: FilterSlope| {
             let mut voice = SynthVoice::default();
             let patch = SynthPatch {
                 osc_freq: [100.0; 3],
@@ -766,7 +767,7 @@ mod tests {
             let out = render(&mut voice, 48_000);
             [2_000.0, 4_000.0].map(|f| 20.0 * tone_level(&out[24_000..], f).log10())
         };
-        let (one, two) = (saw(12.0), saw(24.0));
+        let (one, two) = (saw(FilterSlope::Db12), saw(FilterSlope::Db24));
         let extra = (one[1] - two[1]) - (one[0] - two[0]);
         assert!((extra - 12.0).abs() < 2.0, "{one:?} {two:?}");
     }

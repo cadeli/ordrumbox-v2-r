@@ -44,8 +44,8 @@ impl MixerMove {
 }
 
 /// A switch of a track that a lane can set.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Switch {
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Switch {
     Mute,
     Solo,
 }
@@ -57,16 +57,6 @@ impl Switch {
         match self {
             Self::Mute => AutomationTarget::Mute,
             Self::Solo => AutomationTarget::Solo,
-        }
-    }
-
-    /// The switch whose key (in a track, in the mixer's ids) is `key`.
-    #[must_use]
-    pub(crate) fn from_key(key: &str) -> Option<Self> {
-        match key {
-            "mute" => Some(Self::Mute),
-            "solo" => Some(Self::Solo),
-            _ => None,
         }
     }
 }
@@ -156,13 +146,15 @@ impl Session {
         let marks: Vec<Item> = items
             .iter()
             .filter_map(|item| {
-                let (t, key) = match item.id? {
-                    Id::MixerKnob(t, key) | Id::MixerToggle(t, key) => (t, key),
-                    Id::TrackVolume(t) => (t, "volume"),
-                    Id::KnobBar(key) | Id::Fx(key) | Id::Loop(key) | Id::Generation(key) => (edited?, key),
+                let (t, target) = match item.id? {
+                    Id::MixerToggle(t, switch) => (t, switch.target()),
+                    Id::MixerKnob(t, key) => (t, AutomationTarget::from_track_key(key)?),
+                    Id::TrackVolume(t) => (t, AutomationTarget::from_track_key("volume")?),
+                    Id::KnobBar(key) | Id::Fx(key) | Id::Loop(key) | Id::Generation(key) => {
+                        (edited?, AutomationTarget::from_track_key(key)?)
+                    }
                     _ => return None,
                 };
-                let target = AutomationTarget::from_track_key(key)?;
                 self.is_track_taken_back(t, target).then(|| {
                     let r = item.rect;
                     Item::new(None, Rect::new(r.x + r.w - size, r.y, size, size), Kind::Mark { color: TAKEN_BACK })

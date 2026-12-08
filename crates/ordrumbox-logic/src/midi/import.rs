@@ -91,10 +91,10 @@ fn drum_tracks(
     }
     // The catalog's mapping first: a key it maps claims its instrument's name.
     let instrument_of = |key: u8| -> Option<(&Instrument, bool)> {
-        if let Some(mapped) = c.from_midi(i64::from(channel), i64::from(key)) {
+        if let Some(mapped) = c.from_midi(channel, key) {
             return Some((mapped, true));
         }
-        let (_, gm) = c.drum_names.iter().find(|(k, _)| *k == i64::from(key))?;
+        let (_, gm) = c.drum_names.iter().find(|(k, _)| *k == key)?;
         Some((c.from_file_name(gm)?, false))
     };
     let mut resolved: Vec<(u8, Vec<NoteOn>, &Instrument, bool)> = Vec::new();
@@ -144,7 +144,7 @@ pub fn import(file_name: &str, bytes: &[u8], roots: &[(String, f64)]) -> Result<
     for (channel, list, track_name) in &channels {
         let program = programs.iter().find(|(ch, _)| ch == channel).and_then(|(_, p)| *p).unwrap_or(DEFAULT_PROGRAM);
         if *channel != DRUM_CHANNEL
-            && let Some(instrument) = c.from_midi_program(i64::from(program)).filter(|i| !i.drum)
+            && let Some(instrument) = c.from_midi_program(program).filter(|i| !i.drum)
         {
             let name = free_name(&instrument.id, |name| has_track(&defs, name));
             defs.push(TrackDef { name, notes: list.clone(), base_note: root_or_c3(&instrument.id) });
@@ -424,7 +424,7 @@ mod tests {
     fn a_drum_key_without_an_instrument_gets_a_track_beside_the_others() {
         // A kick (36) and a key no catalog nor GM name knows (127), on the drum channel.
         let unknown = 127;
-        assert!(catalog().from_midi(9, i64::from(unknown)).is_none());
+        assert!(catalog().from_midi(9, unknown).is_none());
         let events = [0x00, 0x99, 36, 100, 0x00, 0x99, unknown, 90, 0x00, 0xff, 0x2f, 0x00];
         let imported = import("drums.mid", &file(&events), &[]).unwrap();
         let tracks = &imported.patterns[0].tracks;

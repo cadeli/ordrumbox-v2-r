@@ -4,6 +4,7 @@
 //! it, Escape cancels. On Windows, above a drive are the drives.
 
 use crate::scale::Scale;
+use crate::scroll_thumb::Edge;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -159,13 +160,13 @@ pub enum Outcome {
 
 #[derive(Debug, Clone)]
 pub struct Picker {
-    pub purpose: Purpose,
+    purpose: Purpose,
     /// `None`: the list of drives (Windows).
-    pub dir: Option<PathBuf>,
-    pub entries: Vec<Entry>,
-    pub selected: usize,
+    dir: Option<PathBuf>,
+    entries: Vec<Entry>,
+    selected: usize,
     /// Why the folder could not be listed, or what of it could not be read.
-    pub error: Option<String>,
+    error: Option<String>,
 }
 
 /// The user's home folder, else the working folder (which may be gone).
@@ -264,6 +265,18 @@ impl Picker {
         }
     }
 
+    /// What the file is picked for.
+    #[must_use]
+    pub const fn purpose(&self) -> Purpose {
+        self.purpose
+    }
+
+    /// The folder shown, `None` for the list of drives.
+    #[must_use]
+    pub fn dir(&self) -> Option<&Path> {
+        self.dir.as_deref()
+    }
+
     /// Backspace: the parent folder (the drives above a Windows drive).
     pub fn up(&mut self) {
         let Some(dir) = self.dir.clone() else { return };
@@ -306,8 +319,8 @@ impl Picker {
         self.selected = self.selected.saturating_add_signed(delta).min(last);
     }
 
-    pub fn home_end(&mut self, end: bool) {
-        self.selected = if end { self.entries.len().saturating_sub(1) } else { 0 };
+    pub fn home_end(&mut self, edge: Edge) {
+        self.selected = edge.index_in(self.entries.len());
     }
 
     /// A typed letter: the next entry whose name starts with it.

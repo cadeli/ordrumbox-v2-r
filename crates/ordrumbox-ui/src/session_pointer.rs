@@ -13,7 +13,7 @@ use super::session_song::DragSource;
 use super::session_song_zoom::BarDrag;
 use crate::piano_roll::RollSpot;
 use crate::scale::Scale;
-use crate::scroll_thumb::{self, HELD_SHAPE};
+use crate::scroll_thumb::{self, BarSpot, HELD_SHAPE};
 use crate::song_view::{Axis, SongSpot};
 use crate::ui_input::PointerShape;
 use crate::view::BarHold;
@@ -127,8 +127,8 @@ impl Session {
             return PointerShape::Move;
         }
         match layout.bar_at(x, y) {
-            Some(Some(_)) => PointerShape::ResizeHorizontal,
-            Some(None) => scroll_thumb::hover_shape(layout.bar_thumb(), x),
+            Some(BarSpot::Zoom(_)) => PointerShape::ResizeHorizontal,
+            Some(BarSpot::Scroll) => scroll_thumb::hover_shape(layout.bar_thumb(), x),
             None => PointerShape::Arrow,
         }
     }

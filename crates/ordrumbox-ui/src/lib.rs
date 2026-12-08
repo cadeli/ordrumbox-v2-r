@@ -43,6 +43,7 @@ mod scroll_thumb;
 mod session;
 mod settings_section;
 mod single_instance;
+mod song_button;
 mod song_view;
 mod spectrum;
 mod spectrum_bars;

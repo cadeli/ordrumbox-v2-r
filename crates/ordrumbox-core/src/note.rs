@@ -4,7 +4,7 @@
 //! header (`noteKeys: ["velocity", "beat"]`, `notes: [[0.4], [0.9, 1]]`);
 //! trailing values at their default are left out.
 
-use crate::arp;
+use crate::arp::{self, ArpDirection};
 use crate::json::{Object, Value};
 use crate::num::round2;
 use crate::record::{Issue, SetField, check_duplicate, json_record, past_max};
@@ -69,7 +69,7 @@ json_record! {
         /// Arpeggio scale picked in the note editor.
         arp_scale: Option<String> = None => "arpScale" | "_arpScale",
         /// Arpeggio direction picked in the note editor.
-        arp_direction: Option<String> = None => "arpDirection" | "_arpType",
+        arp_direction: Option<ArpDirection> = None => "arpDirection" | "_arpType",
         /// How long the note is held, in steps of its track (may be a
         /// fraction): a synth note is released at its end, a MIDI note sent
         /// or exported ends there. A sample plays to its own end.
@@ -455,7 +455,7 @@ mod tests {
             retrigger_spacing: RetriggerSpacing::Eighths(4.0),
             euclidean_pulses: 3,
             cycle_offset: 2,
-            arp_direction: Some("up".into()),
+            arp_direction: Some(ArpDirection::Up),
             ..Note::default()
         };
         assert_eq!(notes[0], expected);

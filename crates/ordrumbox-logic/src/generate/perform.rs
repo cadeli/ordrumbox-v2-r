@@ -17,8 +17,8 @@
 use ordrumbox_core::drum_taxonomy::{InstrumentFamily, instrument_family};
 use ordrumbox_core::json::Value;
 use ordrumbox_core::pattern_engine::pattern_ticks;
-use ordrumbox_core::style::MACRO_MAX;
-use ordrumbox_core::{AutomationTarget, LoopVariation, Macros, Move, Pattern, Rng, Trigger};
+use ordrumbox_core::pattern_macros::MACRO_MAX;
+use ordrumbox_core::{AutomationTarget, LoopVariation, Move, Pattern, Rng, Trigger};
 
 use super::auto::PATTERN_SEED;
 use super::structure::SectionElement;
@@ -61,7 +61,7 @@ pub fn toggle_perform(pattern: &mut Pattern) -> bool {
 /// `element` of the song form; none when the mode is off.
 #[must_use]
 pub fn plan_loop(pattern: &Pattern, index: u64, element: &SectionElement) -> LoopVariation {
-    let intensity = Macros::of(pattern).variation / MACRO_MAX;
+    let intensity = pattern.macros.variation / MACRO_MAX;
     if !plays_perform(pattern) || intensity <= 0.0 {
         return LoopVariation::new();
     }
@@ -80,7 +80,7 @@ pub fn plan_loop(pattern: &Pattern, index: u64, element: &SectionElement) -> Loo
 /// a track, in the order drawn. Their buttons light as if pressed.
 #[must_use]
 pub fn plan_triggers(pattern: &Pattern, index: u64, element: &SectionElement) -> Vec<Trigger> {
-    let intensity = Macros::of(pattern).variation / MACRO_MAX;
+    let intensity = pattern.macros.variation / MACRO_MAX;
     if !plays_perform(pattern) || intensity <= 0.0 {
         return Vec::new();
     }

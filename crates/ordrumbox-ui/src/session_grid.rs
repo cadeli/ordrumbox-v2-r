@@ -444,6 +444,7 @@ mod tests {
     use super::*;
     use crate::kits::KitSet;
     use crate::menu::Command;
+    use crate::scroll_thumb::Edge;
     use ordrumbox_core::Library;
 
     use crate::test_support::{SIZE, click};
@@ -488,7 +489,7 @@ mod tests {
         assert_eq!(scroll(&s), 0);
         s.overlay_key(OverlayKey::Move(3));
         assert_eq!(scroll(&s), 3);
-        s.overlay_key(OverlayKey::Edge(true));
+        s.overlay_key(OverlayKey::Edge(Edge::End));
         let last = scroll(&s);
         assert!(last > 0);
         s.overlay_key(OverlayKey::Move(1));

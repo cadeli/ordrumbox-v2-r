@@ -10,15 +10,11 @@ use crate::frame::{HEADER_CONTROLS_HEIGHT, content_top, margin};
 use crate::panel::hardware::CARD_HEAD;
 use crate::panel::{Rect, ViewButton};
 use crate::scale::Scale;
-use ordrumbox_core::Trigger;
+use ordrumbox_core::{Macro, Trigger};
 
-/// The header's macro knobs: their pattern key and label, short as BPM's
-/// (their help gives the whole name).
-pub const MACROS: [(&str, &str); 3] = [
-    (ordrumbox_core::style::ENERGY, "NRG"),
-    (ordrumbox_core::style::COMPLEXITY, "CPLX"),
-    (ordrumbox_core::style::VARIATION, "VAR"),
-];
+/// The header's macro knobs: their macro and label, short as BPM's (their
+/// help gives the whole name).
+pub const MACROS: [(Macro, &str); 3] = [(Macro::Energy, "NRG"), (Macro::Complexity, "CPLX"), (Macro::Variation, "VAR")];
 
 /// The pattern card's title while the pattern shown waits for the one
 /// playing to end its loop.

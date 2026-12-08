@@ -3,12 +3,12 @@
 use super::Choice;
 use super::tables::{FxDef, LfoTarget, fx_of_type, lfo_key, track_select_options};
 use crate::panel::{EditorTab, GenerationTab};
-use ordrumbox_core::arp::{self, DEFAULT_DIRECTION, DIRECTIONS, MAX_OCTAVES};
+use ordrumbox_core::arp::{self, ArpDirection, MAX_OCTAVES};
 use ordrumbox_core::json::Value;
 use ordrumbox_core::lfo::WAVE_NAMES;
 use ordrumbox_core::midi_keys::{MIDDLE_C, pitch_class_name};
 use ordrumbox_core::note::DEFAULT_VELOCITY;
-use ordrumbox_core::{FilterType, Note, RetriggerSpacing, ScaleList, Track, num};
+use ordrumbox_core::{FilterType, JsonField, Note, RetriggerSpacing, Scales, Track, num};
 
 // ─── State ───────────────────────────────────────────────────────────────────
 
@@ -143,7 +143,7 @@ pub fn index_of(values: &[String], current: &str) -> usize {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ArpState {
     pub scale: String,
-    pub direction: String,
+    pub direction: ArpDirection,
     pub range: usize,
     /// Octaves the arpeggio spans, 1 when it does not say.
     pub octaves: usize,
@@ -151,25 +151,22 @@ pub struct ArpState {
 
 /// What the arpeggio of `note` is: its intervals (a list, or an object's),
 /// the scale they start, an object's direction and octaves.
-pub fn arp_state(note: &Note, scales: &ScaleList) -> ArpState {
-    let default_scale = || scales.names.first().cloned().unwrap_or_else(|| DEFAULT_ARP_SCALE.into());
+pub fn arp_state(note: &Note, scales: &Scales) -> ArpState {
+    let default_scale = || scales.names().next().unwrap_or(DEFAULT_ARP_SCALE).to_owned();
     let Some(intervals) = arp::intervals(&note.arp) else {
-        return ArpState { scale: default_scale(), direction: DEFAULT_DIRECTION.into(), range: 0, octaves: 1 };
+        return ArpState { scale: default_scale(), direction: ArpDirection::default(), range: 0, octaves: 1 };
     };
     let object = note.arp.as_object();
-    let mode = object.and_then(|o| o.get("direction")).and_then(Value::as_str).map(str::to_lowercase);
-    let direction = mode.filter(|mode| DIRECTIONS.contains(&mode.as_str())).unwrap_or_else(|| DEFAULT_DIRECTION.into());
+    let direction = object.and_then(|o| o.get("direction")).and_then(ArpDirection::from_json).unwrap_or_default();
     // An interval that is not a number matches no scale.
     let written: Vec<Option<f64>> = intervals.iter().map(Value::as_f64).collect();
     let scale = scales
-        .names
-        .iter()
-        .zip(&scales.steps)
-        .filter(|(_, steps)| steps.is_some() && !written.is_empty())
+        .readable()
+        .filter(|_| !written.is_empty())
         .find(|(name, _)| {
             scales.intervals(name, written.len()).into_iter().map(|i| Some(f64::from(i))).eq(written.iter().copied())
         })
-        .map_or_else(default_scale, |(name, _)| name.clone());
+        .map_or_else(default_scale, |(name, _)| name.to_owned());
     let octaves = object
         .and_then(|o| o.get("octaves"))
         .and_then(Value::as_f64)
@@ -180,16 +177,16 @@ pub fn arp_state(note: &Note, scales: &ScaleList) -> ArpState {
 /// The note's `arp` with these overrides.
 pub fn arp_value(
     note: &Note,
-    scales: &ScaleList,
+    scales: &Scales,
     scale: Option<&str>,
-    direction: Option<&str>,
+    direction: Option<ArpDirection>,
     range: Option<usize>,
     octaves: Option<usize>,
 ) -> Value {
     let state = arp_state(note, scales);
     // The scale the arpeggio already plays, so that a change of range or octaves keeps it.
     let scale = scale.or(note.arp_scale.as_deref()).unwrap_or(&state.scale);
-    let direction = direction.or(note.arp_direction.as_deref()).unwrap_or(DEFAULT_DIRECTION);
+    let direction = direction.or(note.arp_direction).unwrap_or_default();
     let range = range.unwrap_or(state.range);
     let octaves = octaves.unwrap_or(state.octaves);
     if range == 0 {
@@ -198,7 +195,7 @@ pub fn arp_value(
     let mut object = ordrumbox_core::json::Object::new();
     let intervals = scales.intervals(scale, range).into_iter().map(|i| Value::Number(f64::from(i))).collect();
     object.insert("intervals", Value::Array(intervals));
-    object.insert("direction", Value::String(direction.to_owned()));
+    object.insert("direction", direction.to_json());
     if octaves > 1 {
         object.insert("octaves", Value::Number(octaves as f64));
     }

@@ -19,7 +19,7 @@ fn session() -> Session {
 }
 
 fn cell(s: &Session, t: usize, beat: i32, step: i32) -> Rect {
-    s.grid_layout(SIZE).unwrap().cell_rect(t, beat, step, s.track(t).unwrap())
+    s.grid_layout(SIZE).unwrap().cell_rect(t, beat, step, s.track(t).unwrap()).unwrap()
 }
 
 fn middle(r: Rect) -> (i32, i32) {

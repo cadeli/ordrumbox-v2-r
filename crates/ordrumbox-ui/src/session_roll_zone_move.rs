@@ -6,7 +6,7 @@
 use crate::scale::Scale;
 use ordrumbox_core::steps::absolute_step;
 use ordrumbox_logic::block::step_units;
-use ordrumbox_logic::roll_block::{RollBlock, RollZone, note_key};
+use ordrumbox_logic::roll_block::{RollBlock, RollShift, RollZone, note_key};
 
 use super::Session;
 use super::session_labels::moved_message;
@@ -34,8 +34,8 @@ pub(super) struct RollZoneMove {
     press: (i32, i32),
     /// The pointer has really moved.
     started: bool,
-    /// The steps and keys it moved by.
-    delta: (i64, i32),
+    /// How far it moved.
+    shift: RollShift,
     revision: u64,
 }
 
@@ -61,7 +61,8 @@ impl Session {
     pub(super) fn roll_zone_move_press(&mut self, n: usize, anchor: (i64, i32), press: (i32, i32)) -> bool {
         let Some(zone) = self.roll_zone().filter(|zone| self.roll_zone_holds_note(zone, n)) else { return false };
         let revision = self.editor.revision();
-        self.roll.zone_move = Some(RollZoneMove { zone, anchor, press, started: false, delta: (0, 0), revision });
+        self.roll.zone_move =
+            Some(RollZoneMove { zone, anchor, press, started: false, shift: RollShift::default(), revision });
         true
     }
 
@@ -85,7 +86,7 @@ impl Session {
         let layout = self.roll_layout(size);
         let Some(anchor) = self.roll_view(&layout).and_then(|v| layout.nearest_cell(&v, x, y)) else { return false };
         self.roll.zone_move =
-            Some(RollZoneMove { zone, anchor, press: (x, y), started: false, delta: (0, 0), revision });
+            Some(RollZoneMove { zone, anchor, press: (x, y), started: false, shift: RollShift::default(), revision });
         true
     }
 
@@ -131,14 +132,15 @@ impl Session {
             self.roll.zone_move = Some(drag);
             return false;
         };
-        drag.delta = (step - drag.anchor.0, row_key(row) - row_key(drag.anchor.1));
+        let (anchor_step, anchor_row) = drag.anchor;
+        drag.shift = RollShift { steps: step - anchor_step, keys: row_key(row) - row_key(anchor_row) };
         let Some(step_length) = self.track(drag.zone.track).map(|t| step_units(t.steps_per_beat)) else { return false };
-        let shift = drag.delta.0 * step_length;
+        let units = drag.shift.steps * step_length;
         let shown = RollZone {
-            start_units: drag.zone.start_units + shift,
-            end_units: drag.zone.end_units + shift,
-            low_key: drag.zone.low_key + drag.delta.1,
-            high_key: drag.zone.high_key + drag.delta.1,
+            start_units: drag.zone.start_units + units,
+            end_units: drag.zone.end_units + units,
+            low_key: drag.zone.low_key + drag.shift.keys,
+            high_key: drag.zone.high_key + drag.shift.keys,
             ..drag.zone
         };
         let changed = self.selection.roll_zone != Some(shown);
@@ -147,11 +149,11 @@ impl Session {
         changed
     }
 
-    /// The zone whose notes are being dragged, and by how many steps and keys.
-    pub(super) fn roll_zone_moving(&self) -> Option<(RollZone, (i64, i32))> {
+    /// The zone whose notes are being dragged, and how far.
+    pub(super) fn roll_zone_moving(&self) -> Option<(RollZone, RollShift)> {
         let drag = self.roll.zone_move?;
-        let moving = drag.started && drag.delta != (0, 0) && drag.revision == self.editor.revision();
-        moving.then_some((drag.zone, drag.delta))
+        let moving = drag.started && !drag.shift.is_none() && drag.revision == self.editor.revision();
+        moving.then_some((drag.zone, drag.shift))
     }
 
     /// The press ended: the zone's notes move to where it is shown, or the
@@ -165,12 +167,12 @@ impl Session {
         if empty {
             return;
         }
-        if drag.delta == (0, 0) {
+        if drag.shift.is_none() {
             self.selection.roll_zone = Some(drag.zone);
             return;
         }
         let keys = row_key(0)..=row_key(ROLL_KEY_COUNT - 1);
-        let moved = self.editor.move_roll_zone(self.pattern_index, &drag.zone, drag.delta, keys);
+        let moved = self.editor.move_roll_zone(self.pattern_index, &drag.zone, drag.shift, keys);
         if moved.placed > 0 || moved.zone.is_some() {
             self.edited();
         }

@@ -72,7 +72,7 @@ fn track_chunk(mut events: Vec<u8>) -> Vec<u8> {
 struct Target {
     note: f64,
     channel: u8,
-    program: Option<i64>,
+    program: Option<u8>,
 }
 
 /// The channel of the `index`th melodic instrument (0-based): the melodic
@@ -100,7 +100,7 @@ fn assign(names: &[&str], roots: &[(String, f64)]) -> Vec<(String, Target)> {
                     melodic_count += 1;
                     melodic_channel(melodic_count - 1)
                 };
-                let mut note = mapping.key.map_or(C3_KEY, |k| k as f64);
+                let mut note = mapping.key.map_or(C3_KEY, f64::from);
                 if !instrument.drum
                     && let Some(root) = root_note(roots, name)
                 {
@@ -155,8 +155,8 @@ fn instrument_track(name: &str, target: Target, mut events: Vec<NoteEvent>) -> V
     // ons, and the offs, of one tick keep the notes' order (by key).
     raw.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
     let mut bytes = meta(0, 0x03, name.as_bytes());
-    if let Some(program) = target.program.filter(|p| (0..=127).contains(p)) {
-        bytes.extend([0x00, 0xc0 | (target.channel & 0x0f), program as u8]);
+    if let Some(program) = target.program {
+        bytes.extend([0x00, 0xc0 | (target.channel & 0x0f), program]);
     }
     let (on, off) = (0x90 | (target.channel & 0x0f), 0x80 | (target.channel & 0x0f));
     let mut cursor = 0.0;

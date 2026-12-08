@@ -9,6 +9,7 @@ use crate::action_log::{LogLayout, Seen};
 use crate::picker::{Export, Picker};
 use crate::picker::{Outcome, PickerLayout};
 use crate::scale::Scale;
+use crate::view::NoticeButton;
 use crate::{store, update, view};
 use std::path::PathBuf;
 
@@ -62,7 +63,7 @@ pub(super) struct NoticeChoice {
     pub(super) title: String,
     pub(super) lines: Vec<String>,
     pub(super) buttons: [String; 2],
-    pub(super) focus: usize,
+    pub(super) focus: NoticeButton,
 }
 
 /// Every key, for Help > Keyboard shortcuts.
@@ -203,7 +204,7 @@ impl Session {
         let max = count.saturating_sub(view::notice_rows(height, scale));
         match key {
             OverlayKey::Move(delta) => *scroll = (*scroll).min(max).saturating_add_signed(*delta).min(max),
-            OverlayKey::Edge(end) => *scroll = if *end { max } else { 0 },
+            OverlayKey::Edge(edge) => *scroll = edge.index_in(max + 1),
             _ => self.chrome.overlay = None,
         }
         true
@@ -216,7 +217,7 @@ impl Session {
         let max = LogLayout::new(width, height, scale).max_scroll(&self.action_log);
         match key {
             OverlayKey::Move(delta) => *scroll = (*scroll).min(max).saturating_add_signed(*delta).min(max),
-            OverlayKey::Edge(end) => *scroll = if *end { max } else { 0 },
+            OverlayKey::Edge(edge) => *scroll = edge.index_in(max + 1),
             OverlayKey::Escape => self.chrome.overlay = None,
             OverlayKey::Enter | OverlayKey::Back | OverlayKey::Side(_) | OverlayKey::Letter(_) => {}
         }
@@ -275,8 +276,8 @@ impl Session {
                 Outcome::Browsing
             }
             OverlayKey::Side(_) => Outcome::Browsing,
-            OverlayKey::Edge(end) => {
-                picker.home_end(end);
+            OverlayKey::Edge(edge) => {
+                picker.home_end(edge);
                 Outcome::Browsing
             }
             OverlayKey::Letter(c) => {
@@ -309,7 +310,7 @@ impl Session {
                 scale,
                 (x, y),
             );
-            if pressed == Some(1) {
+            if pressed == Some(NoticeButton::Run) {
                 self.run_confirm();
             } else {
                 self.chrome.overlay = None;
@@ -386,7 +387,7 @@ impl Session {
                 title: "Factory reset".into(),
                 lines: self.factory_reset_lines(),
                 buttons: ["Keep".into(), "Reset".into()],
-                focus: usize::from(*yes),
+                focus: NoticeButton::focused(*yes),
             }),
             Some(Overlay::ConfirmOverwrite { path, yes, .. }) => {
                 let name = path.file_name().unwrap_or(path.as_os_str()).to_string_lossy();
@@ -394,7 +395,7 @@ impl Session {
                     title: "Replace the file?".into(),
                     lines: vec![format!("{name} already exists in this folder."), String::new()],
                     buttons: ["Keep it".into(), "Replace it".into()],
-                    focus: usize::from(*yes),
+                    focus: NoticeButton::focused(*yes),
                 })
             }
             Some(Overlay::Confirm { pending, yes }) => {
@@ -403,7 +404,7 @@ impl Session {
                     title: title.into(),
                     lines,
                     buttons: ["Keep".into(), action],
-                    focus: usize::from(*yes),
+                    focus: NoticeButton::focused(*yes),
                 })
             }
             _ => None,

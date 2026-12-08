@@ -103,14 +103,28 @@ pub fn delete_roll_zone(pattern: &mut Pattern, zone: &RollZone) -> usize {
     count - track.notes.len()
 }
 
-/// Move the notes of `zone` by `step_delta` steps of the track and `key_delta`
-/// keys, replacing what they land on: the zone's notes are copied, cleared,
+/// How far a piano roll zone moves: steps of its track and keys.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct RollShift {
+    pub steps: i64,
+    pub keys: i32,
+}
+
+impl RollShift {
+    /// Whether it moves nothing.
+    #[must_use]
+    pub const fn is_none(&self) -> bool {
+        self.steps == 0 && self.keys == 0
+    }
+}
+
+/// Move the notes of `zone` by `shift`, replacing what they land on: the zone's notes are copied, cleared,
 /// and pasted again. The zone at its new place (cut to `keys`), `None` when
 /// it left them.
 pub fn move_roll_zone(
     pattern: &mut Pattern,
     zone: &RollZone,
-    (step_delta, key_delta): (i64, i32),
+    shift: RollShift,
     keys: RangeInclusive<i32>,
 ) -> Pasted<RollZone> {
     let Some(step_length) = pattern.tracks.get(zone.track).map(|t| step_units(t.steps_per_beat)) else {
@@ -118,8 +132,8 @@ pub fn move_roll_zone(
     };
     let block = RollBlock::copy(pattern, zone);
     delete_roll_zone(pattern, zone);
-    let step = zone.start_units.div_euclid(step_length) + step_delta;
-    paste_roll_block(pattern, zone.track, step, zone.high_key + key_delta, &block, keys)
+    let step = zone.start_units.div_euclid(step_length) + shift.steps;
+    paste_roll_block(pattern, zone.track, step, zone.high_key + shift.keys, &block, keys)
 }
 
 /// Paste `block` on track `t` with its start at the start of the track's

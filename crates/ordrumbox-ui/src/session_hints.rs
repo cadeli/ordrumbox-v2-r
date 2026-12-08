@@ -6,6 +6,7 @@ use super::Session;
 use crate::panel::{self, Kind};
 use crate::piano_roll::RollSpot;
 use crate::scale::Scale;
+use crate::scroll_thumb::BarSpot;
 use crate::song_view::SongSpot;
 use crate::view::Spot;
 
@@ -113,8 +114,11 @@ impl Session {
                 _ => None,
             };
         }
-        if let Some(layout) = self.grid_layout(size).filter(|layout| layout.bar_at(x, y).is_some()) {
-            return Some(if matches!(layout.bar_at(x, y), Some(Some(_))) { ZOOM_HINT } else { BEATS_HINT });
+        if let Some(spot) = self.grid_layout(size).and_then(|layout| layout.bar_at(x, y)) {
+            return Some(match spot {
+                BarSpot::Zoom(_) => ZOOM_HINT,
+                BarSpot::Scroll => BEATS_HINT,
+            });
         }
         self.grid_spot_at(size, x, y).map(grid_hint)
     }

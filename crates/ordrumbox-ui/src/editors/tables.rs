@@ -20,6 +20,8 @@ use ordrumbox_logic::generate;
 pub struct FxDef {
     pub key: &'static str,
     pub label: &'static str,
+    /// What its LED does, for the hover help.
+    pub help: &'static str,
     pub controls: &'static [&'static [&'static str]],
     /// The setting of the effect's type, shown on its cartridge's screen
     /// (the filter's is the one its LED reads).
@@ -72,6 +74,7 @@ pub static FX_DEFS: [FxDef; 6] = [
     FxDef {
         key: "reverbMix",
         label: "Reverb",
+        help: "the room around the sound, lit when on",
         controls: &[&["reverbMix", "reverbType"]],
         fx_type: Some(FxType { key: "reverbType", default: "room" }),
         on_value: 0.5,
@@ -79,6 +82,7 @@ pub static FX_DEFS: [FxDef; 6] = [
     FxDef {
         key: "delayMix",
         label: "Delay",
+        help: "echoes of the sound, lit when on",
         controls: &[&["delayMix", "delayBeats", "delayFeedback", "delayType"]],
         fx_type: Some(FxType { key: "delayType", default: "tape" }),
         on_value: 0.5,
@@ -86,6 +90,7 @@ pub static FX_DEFS: [FxDef; 6] = [
     FxDef {
         key: "saturationMix",
         label: "Saturation",
+        help: "drive and grit, lit when on",
         controls: &[&["saturationMix", "saturationType", "bitcrush", "hardClip"]],
         fx_type: Some(FxType { key: "saturationType", default: "soft" }),
         on_value: 0.5,
@@ -95,6 +100,7 @@ pub static FX_DEFS: [FxDef; 6] = [
     FxDef {
         key: "compMix",
         label: "Compressor",
+        help: "turns loud parts down, lit when on",
         controls: &[&["compMix", "compThresholdDb", "compRatio"], &["compAttackMs", "compReleaseMs"]],
         fx_type: None,
         on_value: 1.0,
@@ -103,6 +109,7 @@ pub static FX_DEFS: [FxDef; 6] = [
     FxDef {
         key: "duckAmount",
         label: "Sidechain",
+        help: "another track's sound turns this one down, lit when on",
         controls: &[&["duckAmount", "duckReleaseMs", "sidechainSource"]],
         fx_type: None,
         on_value: 0.5,
@@ -111,6 +118,7 @@ pub static FX_DEFS: [FxDef; 6] = [
     FxDef {
         key: "filterType",
         label: "Filter",
+        help: "cuts lows or highs, lit when on",
         controls: &[&["filterType", "filterSlope", "filterCutoff", "filterQ"]],
         fx_type: Some(FxType { key: "filterType", default: "lowpass" }),
         on_value: 0.0,
@@ -256,15 +264,17 @@ pub const FX_KNOBS: [Prop; 15] = [
     prop("filterQ", "Q", 0.707, 18.707, 0.01, Format::Fixed2),
 ];
 
-/// Labels of the effect rows that are not knobs.
-pub fn fx_label(key: &str) -> &'static str {
+/// Labels of the effect rows that are not knobs: an effect's type is
+/// "Type"; a key with no label shows itself.
+pub fn fx_label(key: &'static str) -> &'static str {
     match key {
         "delayBeats" => "Beats",
         "filterSlope" => "Slope",
         "sidechainSource" => "Key",
         "chokeGroup" => "Choke",
         "groove" => "Groove",
-        _ => "Type",
+        _ if fx_of_type(key).is_some() => "Type",
+        _ => key,
     }
 }
 

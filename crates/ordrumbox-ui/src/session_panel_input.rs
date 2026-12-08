@@ -11,7 +11,7 @@ use super::session_chrome::{Drag, GridHold};
 use super::session_panel::{DOUBLE_CLICK, control_name, history_label};
 use super::session_panel_keys::moved_value;
 use crate::canvas::Canvas;
-use crate::control::{Spec, Style};
+use crate::control::{Spec, Stride, Style};
 use crate::menu_action::ControlAction;
 use crate::panel::{self, Item, Kind, Rect};
 use crate::panel::{Dropdown, Id};
@@ -177,7 +177,7 @@ impl Session {
             // A button is one step a click, however fast the clicks.
             if let Some(up) = [(down, false), (up, true)].iter().find(|(r, _)| r.contains(x, y)).map(|p| p.1) {
                 self.chrome.widgets.last_click = None;
-                self.set_value(id, spec.nudge(value, up, false, false));
+                self.set_value(id, spec.nudge(value, up, Stride::Normal));
                 return;
             }
             if !field.contains(x, y) {
@@ -291,8 +291,8 @@ impl Session {
     fn control_drag_move(&mut self, size: (i32, i32, Scale), x: i32, y: i32, shift: bool) -> bool {
         let Some(drag) = self.chrome.widgets.drag else { return false };
         let value = match (drag.spec.style, drag.bar) {
-            (Style::Knob, _) => drag.spec.drag(drag.start, f64::from(drag.y - y), shift),
-            (Style::Stepper, _) => drag.spec.drag(drag.start, f64::from(drag.y - y), false),
+            (Style::Knob, _) => drag.spec.drag(drag.start, f64::from(drag.y - y), Stride::held(shift, false)),
+            (Style::Stepper, _) => drag.spec.drag(drag.start, f64::from(drag.y - y), Stride::Normal),
             (Style::Slider, Some((left, w))) => drag.spec.slider_at(f64::from(x - left) / f64::from(w.max(1))),
             (Style::Slider, None) => {
                 let w = self.bar_length(size, drag.id).max(1);
@@ -395,7 +395,7 @@ impl Session {
                 let x = self.chrome.widgets.pointer.0;
                 let note = self.grid_note_under(size, (t, beat, step), x).and_then(|n| track.notes.get(n));
                 let Some(note) = note else { return };
-                let cell = layout.cell_rect(t, beat, step, track);
+                let Some(cell) = layout.cell_rect(t, beat, step, track) else { return };
                 view::draw_tooltip(canvas, &editors::note_tooltip(note, track.transpose), cell, scale);
             }
             view::Spot::Name(t) => {
@@ -494,7 +494,7 @@ impl Session {
             Kind::Value { spec, value, .. } => {
                 let mut v = value;
                 for _ in 0..lines.unsigned_abs() {
-                    v = spec.nudge(v, lines > 0, shift, ctrl);
+                    v = spec.nudge(v, lines > 0, Stride::held(shift, ctrl));
                 }
                 if v != value {
                     self.set_value(id, v);

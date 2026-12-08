@@ -10,7 +10,10 @@ use crate::control::{Spec, Style};
 use crate::menu::Command;
 use crate::sample_overlay::Overlay;
 use crate::scale::Scale;
+use crate::session::{PlayMode, Switch};
+use crate::song_button::SongButton;
 use crate::theme;
+use ordrumbox_core::Macro;
 use ordrumbox_engine::kit::edit::SampleField;
 
 pub fn background_color() -> Rgb {
@@ -146,6 +149,9 @@ impl Step {
     }
 }
 
+/// The kit's title key, as `kits.json` has it: the [`Id::KitText`] of the title.
+pub const KIT_TITLE: &str = "info";
+
 /// What a widget is (and does).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Id {
@@ -239,7 +245,7 @@ pub enum Id {
     StyleList,
     GeneratePattern,
     AutoAll,
-    Macro(&'static str),
+    Macro(Macro),
     /// A button that runs a command of the menus (the pattern's new,
     /// duplicate, rename…, quantize…, the drum, bass and chord lines).
     Command(Command),
@@ -248,13 +254,13 @@ pub enum Id {
     PatternKey,
     /// A view button (the song's slot has no button).
     View(ViewButton),
-    /// The mode switch: 0 the pattern, 1 the song.
-    Mode(u8),
+    /// The mode switch.
+    Mode(PlayMode),
     // Song panel.
     /// The song select.
     SongList,
-    /// Save, load, export, import, new, delete.
-    SongButton(&'static str),
+    /// A button of the song panel's cards.
+    SongButton(SongButton),
     ProjectName,
     ProjectDescription,
     /// The description of the song shown, under it.
@@ -283,7 +289,7 @@ pub enum Id {
     /// A track strip's knob (a send, the pan), by its track key.
     MixerKnob(usize, &'static str),
     /// A track strip's mute or solo button, by its track key.
-    MixerToggle(usize, &'static str),
+    MixerToggle(usize, Switch),
     /// An arrow of the scroll row: the track strips before, after.
     // Synth editor.
     SynthPreset,

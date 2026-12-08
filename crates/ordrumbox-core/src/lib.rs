@@ -4,6 +4,7 @@
 //! It reads the files of the web version as well (`tests/fixtures/`).
 
 pub mod arp;
+pub mod auto_values;
 pub mod automation;
 pub mod chance;
 pub mod drum_taxonomy;
@@ -23,6 +24,7 @@ pub mod note_positions;
 pub mod num;
 pub mod pattern;
 pub mod pattern_engine;
+pub mod pattern_macros;
 pub mod perform;
 mod record;
 pub mod retrigger_spacing;
@@ -35,19 +37,21 @@ pub mod tags;
 pub mod track;
 mod variation;
 
+pub use auto_values::{AutoDensity, LineSeed};
 pub use automation::{AutomationKind, AutomationLane, AutomationPoint, AutomationStroke, AutomationTarget};
 pub use chance::Chance;
-pub use effect_types::{DelayType, FilterType, ReverbType, SaturationType};
+pub use effect_types::{DelayType, FilterSlope, FilterType, ReverbType, SaturationType};
 pub use groove::Groove;
 pub use library::{Library, LoadReport, ProjectRecord};
 pub use note::Note;
 pub use pattern::Pattern;
 pub use pattern_engine::{Hit, Hits, expand_hits};
+pub use pattern_macros::{Macro, Macros};
 pub use perform::{LoopVariation, Move, MoveKind, Trigger};
 pub use record::{Issue, JsonField, SetField, issues_line, refusal};
 pub use retrigger_spacing::RetriggerSpacing;
 pub use rng::Rng;
-pub use scales::{ScaleList, Scales};
+pub use scales::Scales;
 pub use song::{ActiveClip, DroppedClip, RowSwitch, Song, SongClip};
-pub use style::{Macros, Style, StylePart, Styles};
+pub use style::{Style, StylePart, Styles};
 pub use track::Track;

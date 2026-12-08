@@ -5,6 +5,7 @@
 //! change what the window shows. A tool that edits is one undo step and is
 //! saved like any edit; its arguments are checked before anything changes.
 
+use ordrumbox_core::automation::switch_value;
 use ordrumbox_core::json::{Object, Value};
 use ordrumbox_core::names::same_name;
 use ordrumbox_engine::synth_model as model;
@@ -119,7 +120,6 @@ impl Session {
         let mut tools = Tools {
             editor: &mut self.editor,
             scales: &self.generators.scales,
-            scale_list: &self.generators.scale_list,
             styles: &self.generators.styles,
             learned_styles: &mut self.generators.learned_styles,
             rng: &mut self.generators.rng,
@@ -181,7 +181,7 @@ impl Session {
             let at = format!("settings.{key}");
             if key == "compBypass" {
                 let bypass = value.as_bool().ok_or_else(|| format!("{at}: not true or false ({value})"))?;
-                changed = master::SECTION.set(changed, key, if bypass { 1.0 } else { 0.0 });
+                changed = master::SECTION.set(changed, key, switch_value(bypass));
                 continue;
             }
             let param = output::find(key).ok_or_else(|| format!("{at}: not a master setting"))?;

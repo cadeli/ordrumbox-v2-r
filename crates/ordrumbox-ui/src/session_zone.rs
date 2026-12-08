@@ -250,7 +250,7 @@ mod tests {
 
     fn centre_in(s: &Session, size: (i32, i32, Scale), t: usize, beat: i32, step: i32) -> (i32, i32) {
         let pattern = s.pattern().unwrap();
-        let r = s.grid_layout(size).unwrap().cell_rect(t, beat, step, &pattern.tracks[t]);
+        let r = s.grid_layout(size).unwrap().cell_rect(t, beat, step, &pattern.tracks[t]).unwrap();
         (r.x + r.w / 2, r.y + r.h / 2)
     }
 

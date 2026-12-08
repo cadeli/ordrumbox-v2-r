@@ -10,7 +10,7 @@ use ordrumbox_core::json::{Object, Value};
 use ordrumbox_core::names::normalize_name;
 use ordrumbox_core::song::{MAX_BPM, MIN_BPM, clamp_bpm};
 use ordrumbox_core::track::DEFAULT_STEPS_PER_BEAT;
-use ordrumbox_core::{Library, Note, Rng, ScaleList, Scales, SetField, Styles, Track};
+use ordrumbox_core::{Library, Note, Rng, Scales, SetField, Styles, Track};
 
 use crate::compose;
 use ordrumbox_core::steps::MAX_BEATS;
@@ -24,13 +24,12 @@ const NOT_EDITED: [&str; 1] = ["name"];
 #[derive(Debug)]
 pub struct Tools<'a> {
     pub editor: &'a mut Editor,
+    /// The scales, in file order.
     pub scales: &'a Scales,
-    /// The scale names, in file order.
-    pub scale_list: &'a ScaleList,
     /// The styles of `styles.json`.
     pub styles: &'a Styles,
-    /// Those styles with what the library's tags teach ([`learned_styles`]).
-    pub learned_styles: &'a mut (Styles, Option<u64>),
+    /// Those styles with what the library's tags teach.
+    pub learned_styles: &'a mut LearnedStyles,
     pub rng: &'a mut Rng,
     /// The synth presets a track may play, by key.
     pub synth_presets: &'a [&'a str],
@@ -409,14 +408,31 @@ impl Tools<'_> {
     }
 }
 
-/// `written` with what the library's tags teach, learned again when the
-/// library changed since `cache` was (its revision).
-pub fn learned_styles<'s>(cache: &'s mut (Styles, Option<u64>), written: &Styles, editor: &Editor) -> &'s Styles {
-    let revision = editor.revision();
-    if cache.1 != Some(revision) {
-        *cache = (compose::learn(written, &editor.library().patterns), Some(revision));
+/// Styles with what the library's tags teach, kept with the library
+/// revision they were learned at.
+#[derive(Debug, Default)]
+pub struct LearnedStyles {
+    styles: Styles,
+    revision: Option<u64>,
+}
+
+impl LearnedStyles {
+    /// `written` with what the library's tags teach, learned again when the
+    /// library changed since they were.
+    pub fn update(&mut self, written: &Styles, editor: &Editor) -> &Styles {
+        let revision = editor.revision();
+        if self.revision != Some(revision) {
+            self.styles = compose::learn(written, &editor.library().patterns);
+            self.revision = Some(revision);
+        }
+        &self.styles
     }
-    &cache.0
+
+    /// The styles learned, `None` before the first [`Self::update`].
+    #[must_use]
+    pub fn learned(&self) -> Option<&Styles> {
+        self.revision.map(|_| &self.styles)
+    }
 }
 
 #[path = "tools/answers.rs"]

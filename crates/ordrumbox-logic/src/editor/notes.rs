@@ -4,7 +4,7 @@ use super::{Direction, Editor, Nudge, Played, nudge_pitch, nudge_velocity};
 use crate::block::{Block, Pasted, StepAt, Zone};
 use crate::humanize::{self, Humanize};
 use crate::quantize::{self, Quantize, Scope};
-use crate::roll_block::{RollBlock, RollZone};
+use crate::roll_block::{RollBlock, RollShift, RollZone};
 use crate::{block, roll_block};
 use ordrumbox_core::json::Value;
 use ordrumbox_core::note::{ACCENT_VELOCITY, ACCENTED_VELOCITY, MAX_SHIFT_STEPS};
@@ -262,16 +262,16 @@ impl Editor {
         self.edit_notes(p, "Delete", |pattern| roll_block::delete_roll_zone(pattern, zone)).unwrap_or(0)
     }
 
-    /// Move the notes of the piano roll zone `zone` of pattern `p` by `delta`
-    /// (steps, keys) ([`roll_block::move_roll_zone`]), as one step.
+    /// Move the notes of the piano roll zone `zone` of pattern `p` by `shift`
+    /// ([`roll_block::move_roll_zone`]), as one step.
     pub fn move_roll_zone(
         &mut self,
         p: usize,
         zone: &RollZone,
-        delta: (i64, i32),
+        shift: RollShift,
         keys: RangeInclusive<i32>,
     ) -> Pasted<RollZone> {
-        self.edit_notes(p, "Move", |pattern| roll_block::move_roll_zone(pattern, zone, delta, keys)).unwrap_or_default()
+        self.edit_notes(p, "Move", |pattern| roll_block::move_roll_zone(pattern, zone, shift, keys)).unwrap_or_default()
     }
 
     /// Paste `block` on track `t` of pattern `p` from `step`, its top on

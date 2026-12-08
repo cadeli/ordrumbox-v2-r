@@ -110,7 +110,7 @@ fn lookups_find_the_listed_instruments() {
 }
 
 /// The GM drum keys (channel 10) the catalog knows; every other key finds nothing.
-const DRUM_KEYS: &[(i64, &str)] = &[
+const DRUM_KEYS: &[(u8, &str)] = &[
     (36, "KICK"),
     (37, "RIMSHOT"),
     (38, "SNARE"),
@@ -291,7 +291,7 @@ const PROGRAMS: [&str; 128] = [
 #[test]
 fn midi_keys_and_programs_find_the_listed_instruments() {
     let c = catalog();
-    for key in 0..128 {
+    for key in 0..128_u8 {
         let want = DRUM_KEYS.iter().find(|(k, _)| *k == key).map(|(_, id)| *id);
         assert_eq!(id(c.from_midi(9, key)), want, "drum key {key}");
         assert_eq!(id(c.from_midi(0, key)), None, "key {key} off the drum channel");

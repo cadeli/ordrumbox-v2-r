@@ -106,7 +106,7 @@ impl Session {
     ) -> Option<usize> {
         let track = self.track(t)?;
         let notes = view::step_notes(track, beat, step);
-        let cell = self.grid_layout(size)?.cell_rect(t, beat, step, track);
+        let cell = self.grid_layout(size)?.cell_rect(t, beat, step, track)?;
         notes.get(view::slice_at(cell, x, notes.len())).copied()
     }
 

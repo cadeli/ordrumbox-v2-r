@@ -32,7 +32,42 @@ fn on_off(on: bool) -> &'static str {
     if on { "on" } else { "off" }
 }
 
+/// The reverse, loop and gate switches of a sample.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct SampleSwitches {
+    pub reverse: bool,
+    pub looping: bool,
+    pub gated: bool,
+}
+
+impl SampleSwitches {
+    /// Whether switch `field` is on; `None` for a field that is no switch.
+    #[must_use]
+    pub const fn get(&self, field: SampleField) -> Option<bool> {
+        match field {
+            SampleField::Reverse => Some(self.reverse),
+            SampleField::Loop => Some(self.looping),
+            SampleField::Gate => Some(self.gated),
+            SampleField::Gain
+            | SampleField::Transpose
+            | SampleField::Decay
+            | SampleField::Start
+            | SampleField::End
+            | SampleField::LoopStart
+            | SampleField::LoopEnd
+            | SampleField::Attack
+            | SampleField::Hold => None,
+        }
+    }
+}
+
 impl KitSample {
+    /// Its reverse, loop and gate switches.
+    #[must_use]
+    pub const fn switches(&self) -> SampleSwitches {
+        SampleSwitches { reverse: self.reverse, looping: self.looping, gated: self.gated }
+    }
+
     /// Set gain (dB), tune (semitones), decay, start, end, loop start, loop
     /// end, attack or hold (ms), or the reverse, gate or loop switch (1 or
     /// 0); the message when it changed.

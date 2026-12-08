@@ -220,7 +220,7 @@ impl Session {
         match key {
             OverlayKey::Escape => self.chrome.overlay = None,
             OverlayKey::Move(delta) => prefs.row = (prefs.row as isize + delta).clamp(0, count as isize - 1) as usize,
-            OverlayKey::Edge(end) => prefs.row = if *end { count - 1 } else { 0 },
+            OverlayKey::Edge(edge) => prefs.row = edge.index_in(count),
             OverlayKey::Side(step) => prefs.change(*step),
             OverlayKey::Enter if prefs.rows[prefs.row] == Row::Ok => self.apply_preferences(),
             OverlayKey::Enter => prefs.change(Step::Next),

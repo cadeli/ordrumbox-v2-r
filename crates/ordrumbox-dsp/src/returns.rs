@@ -3,15 +3,13 @@
 //! send closes (a dub "throw"). Each return is played by a [`crate::Strip`]
 //! that plays only its effect; this module gives the settings it plays with.
 
-use crate::StripSettings;
+use crate::slope::FilterMode;
+use crate::strip::DelayMode;
+use crate::{StripSettings, switch_value};
 
 /// Cutoff of the highpass on the echo's return, Hz: the repeats stay out of
 /// the kick's and the bass's range.
 const ECHO_LOW_CUT_HZ: f32 = 120.0;
-/// The strip's filter mode for a highpass.
-const HIGHPASS: f32 = 1.0;
-/// The strip's delay mode where each side repeats itself (a tape).
-const TAPE_MODE: f32 = 1.0;
 
 audio_params! {
     /// The returns' settings.
@@ -43,13 +41,13 @@ impl ReturnSettings {
     pub fn echo_strip(&self, delay_seconds: f32) -> StripSettings {
         StripSettings {
             cutoff: ECHO_LOW_CUT_HZ,
-            filter_mode: HIGHPASS,
-            reverb_on: 0.0,
+            filter_mode: f32::from(FilterMode::Highpass.code()),
+            reverb_on: switch_value(false),
             delay_time_l: delay_seconds,
             delay_time_r: delay_seconds,
             delay_feedback: self.echo_feedback,
             delay_mix: 1.0,
-            delay_mode: TAPE_MODE,
+            delay_mode: f32::from(DelayMode::Tape.code()),
             delay_tone: self.echo_tone,
             delay_wow: self.echo_wow,
             dry: 0.0,
@@ -62,12 +60,12 @@ impl ReturnSettings {
     #[must_use]
     pub fn reverb_strip(&self) -> StripSettings {
         StripSettings {
-            filter_on: 0.0,
+            filter_on: switch_value(false),
             reverb_room: self.reverb_room,
             reverb_damping: self.reverb_damping,
             reverb_mix: 1.0,
             reverb_dispersion: self.reverb_spring,
-            delay_on: 0.0,
+            delay_on: switch_value(false),
             delay_mix: 0.0,
             dry: 0.0,
             volume: self.reverb_level,

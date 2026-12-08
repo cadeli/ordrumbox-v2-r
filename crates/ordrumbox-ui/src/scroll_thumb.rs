@@ -8,7 +8,7 @@ use crate::scale::Scale;
 use crate::theme;
 use crate::ui_input::PointerShape;
 
-/// An end of a thumb or of a loop.
+/// An end of a thumb, of a loop or of a list (Home, End).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Edge {
     Start,
@@ -16,6 +16,15 @@ pub enum Edge {
 }
 
 impl Edge {
+    /// The index of this end of a list of `count` items (0 for none).
+    #[must_use]
+    pub const fn index_in(self, count: usize) -> usize {
+        match self {
+            Self::Start => 0,
+            Self::End => count.saturating_sub(1),
+        }
+    }
+
     /// The span `(start, end)` with this end of it moved to `line`, and the
     /// end then held: an end dragged past the other becomes the other.
     #[must_use]
@@ -31,6 +40,21 @@ impl Edge {
 
 /// Width of a zoom handle at an end of a thumb, in scale units.
 pub const ZOOM_HANDLE: i32 = 6;
+
+/// What of a scroll bar with zoom handles is under the pointer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BarSpot {
+    /// Its track or the middle of its thumb: a drag scrolls.
+    Scroll,
+    /// A zoom handle: a drag zooms.
+    Zoom(Edge),
+}
+
+/// What of a scroll bar is at `x`, its thumb `thumb` with handles `handle` pixels wide ([`handle_at`]).
+#[must_use]
+pub fn bar_spot(x: i32, thumb: (i32, i32), handle: i32) -> BarSpot {
+    handle_at(x, thumb, handle).map_or(BarSpot::Scroll, BarSpot::Zoom)
+}
 
 /// The zoom handle at `x` of the thumb `(start, len)`, `handle` pixels wide,
 /// if any. A thumb too short for two handles and a middle keeps only its end handle.

@@ -174,7 +174,7 @@ impl Session {
                 draft.row = (draft.row as isize + delta).clamp(0, ROWS.len() as isize - 1) as usize;
                 draft.learning = false;
             }
-            OverlayKey::Edge(end) => draft.row = if *end { ROWS.len() - 1 } else { 0 },
+            OverlayKey::Edge(edge) => draft.row = edge.index_in(ROWS.len()),
             OverlayKey::Side(step) => {
                 draft.at = step.target_index(draft.at, count).unwrap_or(draft.at);
                 draft.learning = false;

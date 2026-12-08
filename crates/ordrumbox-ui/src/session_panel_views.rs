@@ -2,8 +2,8 @@
 //! the kits and the player: the track editor's tabs, the sound a track
 //! plays, the note editor's note, the kit editor's controls.
 
+use ordrumbox_core::arp::ArpDirection;
 use ordrumbox_core::instruments::catalog;
-use ordrumbox_core::style::Macros;
 use ordrumbox_engine::SynthPresets;
 use ordrumbox_engine::TrackSound;
 use ordrumbox_engine::assign::{assign_track, substitute_for};
@@ -261,7 +261,7 @@ impl Session {
         }
         let name = self.pattern()?.extra.get(generate::STYLE_KEY)?.as_str()?;
         let style = self.shown_styles().get(name)?;
-        let macros = Macros::of(self.pattern()?);
+        let macros = self.pattern()?.macros;
         let shown = compose::track_settings(track, style, macros)?;
         Some(ComposeView { style: style.name.clone(), shown })
     }
@@ -322,8 +322,8 @@ impl Session {
                 self.selection
                     .detached
                     .as_ref()
-                    .filter(|(dt, _)| *dt == t)
-                    .map_or_else(Note::default, |(_, n)| n.clone()),
+                    .filter(|detached| detached.track == t)
+                    .map_or_else(Note::default, |detached| detached.note.clone()),
             ),
         }
     }
@@ -348,14 +348,17 @@ impl Session {
                 arp_octaves: 1,
             };
         };
-        let state = editors::arp_state(n, &self.generators.scale_list);
-        let names = self.generators.scale_list.names.clone();
+        let state = editors::arp_state(n, &self.generators.scales);
+        let names: Vec<String> = self.generators.scales.names().map(str::to_owned).collect();
         let scale = n.arp_scale.clone().unwrap_or_else(|| state.scale.clone());
         let scales = Choice { selected: editors::index_of(&names, &scale), values: names, labels: Vec::new() };
-        let directions: Vec<String> = ordrumbox_core::arp::DIRECTIONS.iter().map(|d| (*d).to_owned()).collect();
-        let direction = n.arp_direction.clone().unwrap_or_else(|| state.direction.clone());
-        let arp_direction =
-            Choice { selected: editors::index_of(&directions, &direction), values: directions, labels: Vec::new() };
+        let directions: Vec<String> = ArpDirection::ALL.iter().map(|d| d.name().to_owned()).collect();
+        let direction = n.arp_direction.unwrap_or(state.direction);
+        let arp_direction = Choice {
+            selected: editors::index_of(&directions, direction.name()),
+            values: directions,
+            labels: Vec::new(),
+        };
         NoteView { title, note, scales, arp_direction, arp_range: state.range, arp_octaves: state.octaves }
     }
 

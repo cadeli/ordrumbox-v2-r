@@ -7,7 +7,7 @@ use crate::font;
 use crate::panel::Id;
 use crate::track_state::TrackState;
 use ordrumbox_core::json::Value;
-use ordrumbox_core::{Styles, Track};
+use ordrumbox_core::{Macro, Styles, Track};
 use ordrumbox_logic::generate;
 use ordrumbox_logic::generate::MelodicKind;
 
@@ -64,10 +64,10 @@ impl Session {
         styles.get(style).map_or_else(|| style.to_owned(), style_label)
     }
 
-    /// A header macro (`composeEnergy`…) of the pattern set to `value`;
-    /// the notes wait for the next generation.
-    pub fn set_macro(&mut self, key: &'static str, value: f64) {
-        if self.editor.set_pattern_macro(self.pattern_index, key, value) {
+    /// Header macro `m` of the pattern set to `value`; the notes wait for
+    /// the next generation.
+    pub fn set_macro(&mut self, m: Macro, value: f64) {
+        if self.editor.set_pattern_macro(self.pattern_index, m, value) {
             self.edited();
         }
     }
@@ -93,7 +93,7 @@ impl Session {
 
     /// Whether the pattern's unlocked tracks play in auto mode (EVOLVE lit).
     pub fn pattern_auto(&self) -> bool {
-        self.pattern().is_some_and(|p| p.tracks.iter().any(|t| !t.compose_lock && generate::is_auto_on(t)))
+        self.pattern().is_some_and(|p| p.tracks.iter().any(|t| !t.compose_lock && t.auto_mode))
     }
 
     /// EVOLVE: every unlocked track in auto mode, or all out of it.
@@ -107,7 +107,7 @@ impl Session {
     /// The focused track locked or unlocked: nothing changes a locked one
     /// (generation, Evolve, Perform), so locking takes it out of auto mode.
     pub fn toggle_lock(&mut self) {
-        let track = self.editor_track();
+        let track = self.focus_track();
         self.toggle_track_state(track, TrackState::Locked);
     }
 

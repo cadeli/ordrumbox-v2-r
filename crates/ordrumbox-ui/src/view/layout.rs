@@ -7,7 +7,7 @@ use crate::frame::{body_top, footer_top, margin};
 use crate::panel::{Rect, row_at};
 use crate::pattern_ruler::PatternRuler;
 use crate::scale::Scale;
-use crate::scroll_thumb::{self, Edge};
+use crate::scroll_thumb::{self, BarSpot};
 use ordrumbox_core::{Pattern, Track};
 use ordrumbox_logic::block::{BEAT_UNITS, Zone};
 
@@ -409,29 +409,30 @@ impl Layout {
         f64::from(self.start_beat) + f64::from(x - self.grid_left) / self.beat_width()
     }
 
-    /// What of the scroll bar is at `(x, y)`: `Some(None)` its track or
-    /// thumb (a drag scrolls), `Some(Some(edge))` a zoom handle.
+    /// What of the scroll bar is at `(x, y)`, `None` off it.
     #[must_use]
-    pub fn bar_at(&self, x: i32, y: i32) -> Option<Option<Edge>> {
+    pub fn bar_at(&self, x: i32, y: i32) -> Option<BarSpot> {
         self.scroll_bar()
             .contains(x, y)
-            .then(|| scroll_thumb::handle_at(x, self.bar_thumb(), scroll_thumb::ZOOM_HANDLE * self.scale))
+            .then(|| scroll_thumb::bar_spot(x, self.bar_thumb(), scroll_thumb::ZOOM_HANDLE * self.scale))
     }
 
     pub(crate) fn row_top(&self, track: usize) -> i32 {
         self.top + (track as i32 - self.first_track as i32) * self.row
     }
 
-    /// The cell of a step of track `track` (`track_data` gives its steps per beat).
-    pub fn cell_rect(&self, track: usize, beat: i32, step: i32, track_data: &Track) -> Rect {
+    /// The cell of a step of track `track` (`track_data` gives its steps per
+    /// beat); `None` when its beat is off the page.
+    #[must_use]
+    pub fn cell_rect(&self, track: usize, beat: i32, step: i32, track_data: &Track) -> Option<Rect> {
         let spb = track_data.steps_per_beat();
         let local_beat = beat - self.start_beat;
         if local_beat < 0 || local_beat >= self.beats {
-            return Rect::new(0, 0, 0, 0);
+            return None;
         }
         let at = i64::from(local_beat) * i64::from(spb) + i64::from(step);
         let x = self.step_x(at, spb);
-        Rect::new(x, self.row_top(track), self.step_x(at + 1, spb) - x, self.row)
+        Some(Rect::new(x, self.row_top(track), self.step_x(at + 1, spb) - x, self.row))
     }
 
     /// Where `zone` is on the page: the rows shown and its time; `None` when

@@ -118,7 +118,7 @@ fn recording_puts_a_note_on_the_step_the_pattern_plays() {
     let (mut s, mut audio) = session(r#"{"patterns":[{"name":"p","bpm":120,"tracks":[{"name":"KICK"}]}]}"#);
     // Not playing: told, nothing recorded.
     s.run(Command::Record);
-    assert!(s.recording());
+    assert!(s.is_recording());
     s.record_note(0);
     assert!(s.message.contains("Space plays"), "{}", s.message);
     assert!(s.pattern().unwrap().tracks[0].notes.is_empty());

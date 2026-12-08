@@ -3,7 +3,8 @@
 //! sounds assigned to a pattern's tracks. Each one is an undo step named by
 //! its control.
 
-use super::session_types::PlayMode;
+use super::session_selection::DetachedNote;
+use ordrumbox_core::arp::ArpDirection;
 use ordrumbox_core::json::{Object, Value};
 use ordrumbox_core::{Groove, SetField, Track};
 
@@ -160,7 +161,7 @@ impl Session {
 
     fn note_value(&mut self, t: usize, key: &'static str, value: f64) {
         let Some(note) = self.shown_note(t) else { return };
-        let scales = &self.generators.scale_list;
+        let scales = &self.generators.scales;
         let (updates, what) = if key == "arpRange" {
             let range = value.max(0.0) as usize;
             (vec![("arp", editors::arp_value(&note, scales, None, None, Some(range), None))], "arp".to_owned())
@@ -195,7 +196,7 @@ impl Session {
                         SetField::Unknown => self.message = format!("note {key}: no such setting, not set"),
                     }
                 }
-                self.selection.detached = Some((t, note));
+                self.selection.detached = Some(DetachedNote { track: t, note });
             }
             NoteTarget::Empty { .. } => {}
         }
@@ -208,11 +209,9 @@ impl Session {
 
     /// The reverse or loop switch of a sample turned over.
     fn toggle_sample_switch(&mut self, kit: usize, sample: usize, field: SampleField) {
-        let Some(s) = self.kits.sample(kit, sample) else { return };
-        let on = match field {
-            SampleField::Reverse => s.reverse,
-            SampleField::Loop => s.looping,
-            _ => s.gated,
+        let Some(on) = self.kits.sample(kit, sample).map(|s| s.switches()).and_then(|switches| switches.get(field))
+        else {
+            return;
         };
         self.set_kit_sample_value(kit, sample, field, if on { 0.0 } else { 1.0 });
     }
@@ -365,12 +364,10 @@ impl Session {
             Id::NoteSelect(key) => {
                 let Some(note) = self.shown_note(t) else { return };
                 let (field, arp) = if key == "arpScale" {
-                    ("arpScale", editors::arp_value(&note, &self.generators.scale_list, Some(value), None, None, None))
+                    ("arpScale", editors::arp_value(&note, &self.generators.scales, Some(value), None, None, None))
                 } else {
-                    (
-                        "arpDirection",
-                        editors::arp_value(&note, &self.generators.scale_list, None, Some(value), None, None),
-                    )
+                    let direction = ArpDirection::from_name(value);
+                    ("arpDirection", editors::arp_value(&note, &self.generators.scales, None, direction, None, None))
                 };
                 let updates = [(field, Value::String(value.to_owned())), ("arp", arp)];
                 self.update_note(t, &updates, &format!("Edit note {} on {name}", history_label(id)), false);
@@ -391,7 +388,7 @@ impl Session {
             Id::Transport => self.toggle_play(),
             Id::RecordAutomation => self.toggle_automation_recording(),
             Id::View(i) => self.show_view(i),
-            Id::Mode(i) => self.switch_mode(if i == 1 { PlayMode::Song } else { PlayMode::Pattern }),
+            Id::Mode(mode) => self.switch_mode(mode),
             Id::Master(_) | Id::MixerName(_) | Id::MixerToggle(..) => self.mixer_activate(id),
             Id::SynthButton(_) | Id::SynthPower(_) | Id::SynthField(_) => {
                 self.synth_activate(id);

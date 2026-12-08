@@ -12,7 +12,8 @@ use ordrumbox_core::json::Object;
 use ordrumbox_core::lfo;
 use ordrumbox_core::{AutomationTarget, DelayType, FilterType, Note, ReverbType, SaturationType, Track};
 use ordrumbox_dsp::slope::FilterMode;
-use ordrumbox_dsp::{StripSettings, is_on};
+use ordrumbox_dsp::strip::{DelayMode, Saturation};
+use ordrumbox_dsp::{StripSettings, is_on, switch_value};
 
 /// A reverb type's settings: room, damp and width (`REVERB_PRESETS`), then
 /// pre-delay (seconds), dispersion and gate (seconds).
@@ -79,24 +80,11 @@ fn filter_mode(filter_type: FilterType) -> Option<FilterMode> {
     })
 }
 
-/// The strip's `filter_slope` for a track's `filterSlope`: 24 from 18 dB/oct
-/// up, else 12 (the editor offers only these two).
-fn filter_slope(db_per_octave: f64) -> f32 {
-    if db_per_octave >= 18.0 { 24.0 } else { 12.0 }
-}
-
-/// The strip's `delay_mode` of the slap delay, which plays one echo.
-const SLAP_MODE: f32 = 0.0;
-
 /// Whether `s` plays a slap delay (one echo, no feedback).
 #[must_use]
 pub fn is_slap(s: &StripSettings) -> bool {
-    s.delay_mode < 0.5
+    DelayMode::from_setting(f64::from(s.delay_mode)) == DelayMode::Slap
 }
-
-/// The strip's `delay_mode` of the tape delay, and of the ping-pong delay.
-const TAPE_MODE: f32 = 1.0;
-const PING_PONG_MODE: f32 = 2.0;
 
 /// The strip parameters set for `track` on a new strip
 /// at `bpm`. An unknown reverb type falls back to none. Solo is not a track setting: the caller silences
@@ -113,10 +101,10 @@ pub fn strip_settings(track: &Track, bpm: f64) -> StripSettings {
         if track.filter_q_lfo.is_none() {
             s.q = finite_or(track.filter_q, ordrumbox_dsp::MIN_FILTER_Q) as f32;
         }
-        s.filter_slope = filter_slope(track.filter_slope);
+        s.filter_slope = track.filter_slope.db_per_octave() as f32;
     } else {
         s.cutoff = ordrumbox_dsp::MAX_FILTER_FREQ as f32;
-        s.filter_on = 0.0;
+        s.filter_on = switch_value(false);
     }
 
     // Compressor: its mix is its amount, 0 skips it.
@@ -133,11 +121,12 @@ pub fn strip_settings(track: &Track, bpm: f64) -> StripSettings {
 
     // Saturation.
     let amount = if track.saturation_on { finite_or(track.saturation_mix, 0.0).clamp(0.0, 1.0) } else { 0.0 };
-    s.saturation_type = match track.saturation_type {
-        SaturationType::Soft => 0.0,
-        SaturationType::Hard => 1.0,
-        SaturationType::Tape => 2.0,
+    let curve = match track.saturation_type {
+        SaturationType::Soft => Saturation::Tanh,
+        SaturationType::Hard => Saturation::HardClip,
+        SaturationType::Tape => Saturation::Tape,
     };
+    s.saturation_type = f32::from(curve.code());
     set_saturation(&mut s, amount);
     // Bitcrusher and hard clipper, in the saturation's panel: its LED counts.
     let in_panel = |amount: f64| if track.saturation_on { finite_or(amount, 0.0).clamp(0.0, 1.0) as f32 } else { 0.0 };
@@ -154,7 +143,7 @@ pub fn strip_settings(track: &Track, bpm: f64) -> StripSettings {
     s.reverb_dispersion = p.dispersion;
     s.reverb_gate = p.gate;
     if track.reverb_type == ReverbType::None {
-        s.reverb_on = 0.0;
+        s.reverb_on = switch_value(false);
         s.reverb_mix = 0.0;
     } else {
         s.reverb_mix = amount as f32;
@@ -165,22 +154,22 @@ pub fn strip_settings(track: &Track, bpm: f64) -> StripSettings {
     let amount = if track.delay_on { finite_or(track.delay_mix, 0.0).clamp(0.0, 1.0) } else { 0.0 };
     match track.delay_type {
         DelayType::None => {
-            s.delay_on = 0.0;
+            s.delay_on = switch_value(false);
             s.delay_mix = 0.0;
         }
         DelayType::Slap => {
             // One echo.
-            set_delay(&mut s, track, bpm, amount, SLAP_MODE);
+            set_delay(&mut s, track, bpm, amount, DelayMode::Slap);
             s.delay_feedback = 0.0;
         }
         DelayType::Tape => {
-            set_delay(&mut s, track, bpm, amount, TAPE_MODE);
+            set_delay(&mut s, track, bpm, amount, DelayMode::Tape);
             s.delay_wow = TAPE_WOW_SECONDS;
             s.delay_tone = TAPE_TONE;
         }
         DelayType::PingPong => {
-            set_delay(&mut s, track, bpm, amount, PING_PONG_MODE);
-            s.delay_mono_in = 1.0;
+            set_delay(&mut s, track, bpm, amount, DelayMode::PingPong);
+            s.delay_mono_in = switch_value(true);
         }
     }
 
@@ -200,13 +189,13 @@ pub fn strip_settings(track: &Track, bpm: f64) -> StripSettings {
 }
 
 /// The delay time, `amount`, feedback and `mode` of `track`'s delay at `bpm`.
-fn set_delay(s: &mut StripSettings, track: &Track, bpm: f64, amount: f64, mode: f32) {
+fn set_delay(s: &mut StripSettings, track: &Track, bpm: f64, amount: f64, mode: DelayMode) {
     let defaults = Track::default();
     let beats = finite_or(track.delay_beats, defaults.delay_beats);
     let seconds = (60.0 / bpm * delay_beats_used(beats, bpm)) as f32;
     s.delay_time_l = seconds;
     s.delay_time_r = seconds;
-    s.delay_mode = mode;
+    s.delay_mode = f32::from(mode.code());
     s.delay_mix = amount as f32;
     s.delay_feedback = finite_or(track.delay_feedback, defaults.delay_feedback).clamp(0.0, 0.95) as f32;
 }
@@ -309,11 +298,11 @@ impl StripLock {
         target.reverb_mix = base.reverb_mix;
         target.delay_mix = base.delay_mix;
         if self.cutoff.is_some() {
-            target.filter_on = 1.0;
+            target.filter_on = switch_value(true);
         }
         if self.reverb_mix.is_some() && !is_on(base.reverb_on) {
             let room = reverb_preset(ReverbType::Room);
-            target.reverb_on = 1.0;
+            target.reverb_on = switch_value(true);
             target.reverb_room = room.room;
             target.reverb_damping = room.damping;
             target.reverb_width = room.width;

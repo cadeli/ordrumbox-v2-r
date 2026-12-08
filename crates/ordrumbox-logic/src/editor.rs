@@ -208,6 +208,19 @@ impl Editor {
         Some(result)
     }
 
+    /// Run `edit` on pattern `p` (see [`Self::edit`]); whether it changed
+    /// the pattern (`false` too when there is no pattern `p`).
+    fn edit_changes(
+        &mut self,
+        p: usize,
+        desc: impl FnOnce(&Pattern) -> String,
+        edit: impl FnOnce(&mut Pattern),
+    ) -> bool {
+        let revision = self.revision;
+        self.edit(p, desc, None, edit);
+        self.revision != revision
+    }
+
     /// Run `edit` on track `t` of pattern `p` (see [`Self::edit`]).
     fn edit_track<R>(
         &mut self,
@@ -265,6 +278,7 @@ mod names;
 mod notes;
 mod patterns;
 mod songs;
+pub use songs::SongSettings;
 #[cfg(test)]
 mod tests;
 mod tracks;

@@ -155,7 +155,7 @@ mod tests {
 
     use crate::view;
 
-    use crate::view::Cursor;
+    use crate::view::{Cursor, NoticeButton};
 
     use ordrumbox_core::Library;
 
@@ -216,14 +216,14 @@ mod tests {
         let mut s = session();
         s.run(Command::StarterLibrary);
         assert!(s.confirm_open());
-        let (x, y) = button_point(&s, 1);
+        let (x, y) = button_point(&s, NoticeButton::Run);
         s.overlay_click(800, 600, Scale::ONE, x, y);
         assert!(!s.overlay_open());
         assert!(!s.message.is_empty(), "the action ran");
         // The Keep button only closes: a reset is never run here.
         s.message.clear();
         s.run(Command::FactoryReset);
-        let (x, y) = button_point(&s, 0);
+        let (x, y) = button_point(&s, NoticeButton::Keep);
         s.overlay_click(800, 600, Scale::ONE, x, y);
         assert!(!s.overlay_open());
         assert!(s.message.is_empty(), "{}", s.message);
@@ -231,7 +231,7 @@ mod tests {
 
     /// A point on `button` of the notice open (the layout is the view's:
     /// the test finds the button where the clicks would land).
-    fn button_point(s: &Session, button: usize) -> (i32, i32) {
+    fn button_point(s: &Session, button: NoticeButton) -> (i32, i32) {
         let choice = s.notice_choice().unwrap();
         for x in (0..800).step_by(2) {
             for y in (0..600).step_by(2) {
@@ -249,7 +249,7 @@ mod tests {
                 }
             }
         }
-        panic!("no button {button} drawn");
+        panic!("no button {button:?} drawn");
     }
 
     #[test]

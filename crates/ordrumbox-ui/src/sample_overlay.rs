@@ -5,6 +5,7 @@
 use ordrumbox_core::steps::semitone_ratio;
 use ordrumbox_engine::envelope_level;
 use ordrumbox_engine::kit::KitSample;
+use ordrumbox_engine::kit::edit::SampleSwitches;
 
 use crate::canvas::Canvas;
 use crate::scale::Scale;
@@ -47,9 +48,7 @@ pub struct Shape {
     pub decay_ms: f64,
     /// Tune, semitones.
     pub transpose: f64,
-    pub reverse: bool,
-    pub looping: bool,
-    pub gated: bool,
+    pub switches: SampleSwitches,
 }
 
 impl Shape {
@@ -67,9 +66,7 @@ impl Shape {
             hold_ms: sample.hold_ms,
             decay_ms: sample.decay_ms(),
             transpose: sample.transpose,
-            reverse: sample.reverse,
-            looping: sample.looping,
-            gated: sample.gated,
+            switches: sample.switches(),
         }
     }
 }
@@ -102,7 +99,7 @@ impl Shape {
             Handle::LoopStart => ms.clamp(self.start_ms, (self.loop_end_ms - MIN_REGION_MS).max(self.start_ms)),
             Handle::LoopEnd => ms.clamp((self.loop_start_ms + MIN_REGION_MS).min(self.end_ms), self.end_ms),
             Handle::DecayEnd => {
-                let origin = if self.reverse { self.end_ms } else { self.start_ms };
+                let origin = if self.switches.reverse { self.end_ms } else { self.start_ms };
                 let read = (ms - origin).abs() / semitone_ratio(self.transpose);
                 read - self.attack_ms - self.hold_ms
             }
@@ -130,8 +127,8 @@ impl Overlay {
             end,
             loop_start,
             loop_end,
-            reverse: shape.reverse,
-            looping: shape.looping,
+            reverse: shape.switches.reverse,
+            looping: shape.switches.looping,
             attack: length(shape.attack_ms),
             hold: length(shape.hold_ms),
             decay: length(shape.decay_ms),
@@ -288,7 +285,8 @@ mod tests {
         assert_eq!(plain.handle_at(0.31, 0.02), None, "no loop: no loop handles");
         assert_eq!(plain.handle_at(0.7, 0.01), Some(Handle::DecayEnd), "start + 600 ms");
         assert_eq!(plain.handle_at(0.5, 0.02), None);
-        let looping = Overlay::new(&Shape { looping: true, ..shape }).unwrap();
+        let looping =
+            Overlay::new(&Shape { switches: SampleSwitches { looping: true, ..shape.switches }, ..shape }).unwrap();
         assert_eq!(looping.handle_at(0.31, 0.02), Some(Handle::LoopStart));
         assert_eq!(looping.handle_at(0.59, 0.02), Some(Handle::LoopEnd));
     }

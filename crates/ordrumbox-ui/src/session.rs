@@ -237,7 +237,7 @@ mod session_update;
 mod session_upgrade;
 #[path = "session_user_data.rs"]
 mod session_user_data;
-pub(crate) use session_automation_live::Switch;
+pub use session_automation_live::Switch;
 pub use session_open::LibrarySource;
 pub use session_panel::PanelKey;
 pub use session_types::{Move, OverlayKey, PlayMode, WheelMode, Workspace};

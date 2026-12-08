@@ -5,12 +5,18 @@ use super::Session;
 use crate::scale::Scale;
 use crate::view::KitLayout;
 
+/// Where the wheel or the bar left the kit table: the sample selected then,
+/// and the first row shown then.
+#[derive(Debug, Clone, Copy, Default)]
+struct KitScroll {
+    selected: usize,
+    first: usize,
+}
+
 /// Where the kit table is scrolled to, and whether its bar is held.
 #[derive(Debug, Default)]
 pub(super) struct KitList {
-    /// The sample selected when the table was scrolled, and its first row
-    /// shown then.
-    scroll: (usize, usize),
+    scroll: KitScroll,
     /// The scroll bar is held by the mouse.
     bar_held: bool,
 }
@@ -42,7 +48,7 @@ impl Session {
     /// The table's first row shown: where the wheel or the bar left it, moved
     /// just enough to show a sample selected since.
     pub fn kit_first(&self, layout: &KitLayout) -> usize {
-        let (at, mut first) = self.kit_editor.list.scroll;
+        let KitScroll { selected: at, mut first } = self.kit_editor.list.scroll;
         let selected = self.kit_editor.sample.unwrap_or(0);
         if at != selected {
             first = first.clamp(selected.saturating_sub(layout.shown().saturating_sub(1)), selected);
@@ -71,7 +77,7 @@ impl Session {
         let count = self.kit_sample_count();
         let first = layout.first_at(y, count);
         let changed = first != self.kit_first(&layout);
-        self.kit_editor.list.scroll = (self.kit_editor.sample.unwrap_or(0), first);
+        self.kit_editor.list.scroll = KitScroll { selected: self.kit_editor.sample.unwrap_or(0), first };
         changed
     }
 
@@ -87,7 +93,7 @@ impl Session {
             return false;
         }
         let first = self.kit_first(&layout).saturating_add_signed(lines.saturating_neg()).min(layout.last_first(count));
-        self.kit_editor.list.scroll = (self.kit_editor.sample.unwrap_or(0), first);
+        self.kit_editor.list.scroll = KitScroll { selected: self.kit_editor.sample.unwrap_or(0), first };
         true
     }
 }

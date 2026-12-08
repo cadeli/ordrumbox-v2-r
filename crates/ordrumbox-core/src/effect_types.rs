@@ -117,9 +117,54 @@ named_types! {
     default Soft;
 }
 
+/// How steeply a track's filter cuts. A file writes it in dB per octave:
+/// 12, or 24 (two stages); a number between reads as the nearer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum FilterSlope {
+    #[default]
+    Db12,
+    Db24,
+}
+
+impl FilterSlope {
+    /// From this many dB per octave up, two stages.
+    const DB24_FROM: f64 = 18.0;
+
+    /// Its dB per octave.
+    #[must_use]
+    pub const fn db_per_octave(self) -> f64 {
+        match self {
+            Self::Db12 => 12.0,
+            Self::Db24 => 24.0,
+        }
+    }
+}
+
+/// A number of dB per octave.
+impl JsonField for FilterSlope {
+    fn from_json(value: &Value) -> Option<Self> {
+        let db = value.as_f64().filter(|db| db.is_finite())?;
+        Some(if db < Self::DB24_FROM { Self::Db12 } else { Self::Db24 })
+    }
+    fn to_json(&self) -> Value {
+        Value::Number(self.db_per_octave())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_slope_reads_as_the_nearer_of_12_and_24() {
+        let read = |db: f64| FilterSlope::from_json(&Value::Number(db));
+        assert_eq!(
+            (read(12.0), read(17.9), read(18.0), read(24.0)),
+            (Some(FilterSlope::Db12), Some(FilterSlope::Db12), Some(FilterSlope::Db24), Some(FilterSlope::Db24))
+        );
+        assert_eq!(FilterSlope::Db24.to_json(), Value::Number(24.0));
+        assert_eq!(FilterSlope::from_json(&Value::from("24")), None);
+    }
 
     #[test]
     fn each_type_reads_back_its_name() {

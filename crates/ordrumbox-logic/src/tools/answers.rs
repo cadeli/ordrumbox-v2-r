@@ -1,5 +1,6 @@
 //! What the tools answer: the library's patterns, tracks, notes and songs as JSON.
 
+use ordrumbox_core::drum_taxonomy::pan_from_track_name;
 use ordrumbox_core::instruments::catalog;
 use ordrumbox_core::json::{Object, Value};
 use ordrumbox_core::song::SongClip;
@@ -97,7 +98,7 @@ pub(super) fn instruments() -> Value {
         object([
             ("id", Value::from(i.id.as_str())),
             ("drum", Value::Bool(i.drum)),
-            ("pan", Value::from(i.pan.as_str())),
+            ("pan", Value::from(pan_from_track_name(&i.id))),
         ])
     });
     let instruments: Vec<Value> = instruments.collect();

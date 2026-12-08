@@ -25,8 +25,8 @@ pub use auto::{
     pattern_key, pattern_scale, recompose, restyle_pattern, set_key, set_scale, set_style,
 };
 pub use auto_mode::{
-    MelodicKind, change_track, is_auto_on, plays_auto, random_track, regenerate_track, run_loop, toggle_auto,
-    toggle_drums, toggle_melodic, write_drums, write_melodic,
+    MelodicKind, change_track, plays_auto, random_track, regenerate_track, run_loop, toggle_auto, toggle_drums,
+    toggle_melodic, write_drums, write_melodic,
 };
 pub use perform::{PERFORM_KEY, plan_loop, plan_triggers, plays_perform, toggle_perform, trigger_rng};
 pub use structure::{SectionElement, Structure, scale_names};

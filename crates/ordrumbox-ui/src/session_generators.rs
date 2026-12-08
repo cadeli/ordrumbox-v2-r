@@ -1,22 +1,19 @@
 //! What the generators read and draw from: the scales and styles of the
 //! assets, what the library's tags teach, the style chosen, the random draws.
 
-use ordrumbox_core::{Rng, ScaleList, Scales, Styles};
+use ordrumbox_core::{Rng, Scales, Styles};
 use ordrumbox_logic::Editor;
-use ordrumbox_logic::tools::learned_styles;
+use ordrumbox_logic::tools::LearnedStyles;
 
 /// The session's generation sources.
 #[derive(Debug)]
 pub(super) struct Generators {
-    /// What the generators read (`scales.json`).
+    /// What the generators and the arpeggios read (`scales.json`).
     pub(super) scales: Scales,
-    /// The scale names, in file order (arpeggios).
-    pub(super) scale_list: ScaleList,
     /// The styles of `styles.json`.
     pub(super) styles: Styles,
-    /// Those styles with what the library's tags teach, and the library
-    /// revision they were learned at.
-    pub(super) learned_styles: (Styles, Option<u64>),
+    /// Those styles with what the library's tags teach.
+    pub(super) learned_styles: LearnedStyles,
     /// The style B and D generate in (Generate menu); `None`: the pattern's, else a drawn one.
     pub(super) style: Option<String>,
     /// Random draws of the generators.
@@ -27,9 +24,8 @@ impl Default for Generators {
     fn default() -> Self {
         Self {
             scales: Scales::default(),
-            scale_list: ScaleList::default(),
             styles: Styles::default(),
-            learned_styles: (Styles::default(), None),
+            learned_styles: LearnedStyles::default(),
             style: None,
             rng: Rng::from_time(),
         }
@@ -40,13 +36,13 @@ impl Generators {
     /// The styles the generation follows now: `styles.json` with what the
     /// library's tags teach, learned again when the library changed.
     pub(super) fn learn(&mut self, editor: &Editor) -> &Styles {
-        learned_styles(&mut self.learned_styles, &self.styles, editor)
+        self.learned_styles.update(&self.styles, editor)
     }
 
     /// The styles the header and the Generate tab show: what the library taught,
     /// else (before the first frame learned it) the written ones.
     pub(super) fn shown_styles(&self) -> &Styles {
-        if self.learned_styles.1.is_some() { &self.learned_styles.0 } else { &self.styles }
+        self.learned_styles.learned().unwrap_or(&self.styles)
     }
 
     /// The loop start of pattern `p` (loop `pass` of the playback): new lines for

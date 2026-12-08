@@ -9,20 +9,18 @@ use super::session_panel::{PanelLayout, number};
 use super::session_types::Workspace;
 use crate::canvas::{Canvas, fit, text_width};
 use crate::control::{Format, Spec};
-use crate::mixer::{self, MixerLayout, MixerView, TRACK_KNOBS};
+use crate::mixer::{self, MixerLayout, MixerView, TRACK_KNOBS, TrackKnob};
 use crate::output::{self, Param};
 use crate::panel::{self, Id, Item, Kind, Rect, Skin, Step};
 use crate::scale::Scale;
 use crate::view::{MuteSolo, Spot};
 use crate::{frame, master, returns, theme};
+use ordrumbox_core::automation::switch_value;
 use ordrumbox_core::{AutomationTarget, num};
 use ordrumbox_engine::strip_settings::delay_beats_used;
 use ordrumbox_engine::{MasterSettings, SCOPE_SIZE};
 use std::cell::{Cell, RefCell};
 
-/// A send's knob, and a track's pan.
-const SEND: Spec = Spec::knob(0.0, 1.0, 0.01, 0.0);
-const PAN: Spec = Spec::knob(-1.0, 1.0, 0.01, 0.0);
 /// A track's fader: its volume.
 const TRACK_FADER: Spec = Spec::fader(0.0, 1.0, 0.01, 1.0);
 /// How much of the master's meter is kept from one frame to the next.
@@ -79,12 +77,8 @@ impl Session {
             let color = if edited == Some(t) { theme::ACCENT } else { theme::text() };
             let name = Kind::Text { text: fit(&track.name, strip.name.w, scale), color };
             items.push(Item::new(Some(Id::MixerName(t)), strip.name, name));
-            for (&(key, label), &rect) in TRACK_KNOBS.iter().zip(&strip.knobs) {
-                let (spec, own) = match key {
-                    "pan" => (PAN, track.pan),
-                    "echoSend" => (SEND, track.echo_send),
-                    _ => (SEND, track.reverb_send),
-                };
+            for (knob_of, &rect) in TRACK_KNOBS.iter().zip(&strip.knobs) {
+                let (key, label, spec, own) = (knob_of.key, knob_of.label, knob_of.spec, (knob_of.value)(track));
                 // While the song plays, the knob shows what its lane sets.
                 let lane = AutomationTarget::from_track_key(key).and_then(|target| self.automated_now(t, target));
                 let value = lane.unwrap_or(own);
@@ -92,9 +86,11 @@ impl Session {
                 items.push(Item::new(Some(Id::MixerKnob(t, key)), rect, kind).skinned(Skin::Card));
             }
             let MuteSolo { mute, solo } = self.shown_switch(t);
-            for (key, label, on, rect) in [("mute", "M", mute, strip.mute), ("solo", "S", solo, strip.solo)] {
+            for (switch, label, on, rect) in
+                [(Switch::Mute, "M", mute, strip.mute), (Switch::Solo, "S", solo, strip.solo)]
+            {
                 let kind = Kind::Button { label: label.into(), on };
-                items.push(Item::new(Some(Id::MixerToggle(t, key)), rect, kind).skinned(Skin::Card));
+                items.push(Item::new(Some(Id::MixerToggle(t, switch)), rect, kind).skinned(Skin::Card));
             }
             let (value, lfo) = self.shown_track_volume(t, track.volume, TRACK_FADER);
             let text = Format::Fixed2.value(value, "");
@@ -139,14 +135,10 @@ impl Session {
     pub(super) fn mixer_activate(&mut self, id: Id) {
         match id {
             Id::MixerName(t) => self.click(Spot::Name(t)),
-            Id::MixerToggle(t, key) => {
-                if let Some(switch) = Switch::from_key(key) {
-                    self.switch_track(t, switch);
-                }
-            }
+            Id::MixerToggle(t, switch) => self.switch_track(t, switch),
             Id::Master("compBypass") => {
-                let bypass = if self.output_panel.master().is_bypassed() { 0.0 } else { 1.0 };
-                self.set_master_value("compBypass", bypass);
+                let bypass = !self.output_panel.master().is_bypassed();
+                self.set_master_value("compBypass", switch_value(bypass));
             }
             _ => {}
         }
@@ -173,7 +165,7 @@ impl Session {
         if let Some(target) = AutomationTarget::from_track_key(key) {
             return self.set_track_control(t, target, value);
         }
-        let label = TRACK_KNOBS.iter().find(|(k, _)| *k == key).map_or(key, |(_, label)| label);
+        let label = TrackKnob::of(key).map_or(key, |knob| knob.label);
         let description = format!("{label} on {}", self.track_name(t));
         self.update_track(t, &[(key, number(value))], &description, true);
     }
@@ -360,9 +352,9 @@ mod tests {
         click(&mut s, fader.x + fader.w / 2, top);
         s.mouse_up();
         assert_eq!(s.track(2).unwrap().volume, 1.0);
-        let mute = rect_of(&s, Id::MixerToggle(0, "mute"));
+        let mute = rect_of(&s, Id::MixerToggle(0, Switch::Mute));
         click(&mut s, mute.x + 2, mute.y + 2);
-        let solo = rect_of(&s, Id::MixerToggle(2, "solo"));
+        let solo = rect_of(&s, Id::MixerToggle(2, Switch::Solo));
         click(&mut s, solo.x + 2, solo.y + 2);
         assert!(s.track(0).unwrap().mute && s.track(2).unwrap().solo);
         // A name: the track editor edits that track.

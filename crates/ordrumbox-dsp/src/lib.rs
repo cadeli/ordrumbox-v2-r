@@ -85,6 +85,14 @@ pub fn is_on(value: f32) -> bool {
     value >= 0.5
 }
 
+/// The value of a switch setting that is on, or off. The same rule as
+/// `ordrumbox_core::automation::switch_value`.
+#[inline]
+#[must_use]
+pub const fn switch_value(is_on: bool) -> f32 {
+    if is_on { 1.0 } else { 0.0 }
+}
+
 /// `x` wrapped into `[0, period)` ([`f64::rem_euclid`]); a tiny negative `x`,
 /// which `rem_euclid` rounds up to `period`, is `0`, so the result can index
 /// a buffer of `period` frames. NaN stays NaN.
