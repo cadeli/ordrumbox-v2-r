@@ -392,8 +392,8 @@ use <kbd>←</kbd> <kbd>→</kbd> between menus, <kbd>↑</kbd> <kbd>↓</kbd> b
 <tr><td>Play pattern</td><td><kbd>Space</kbd></td><td>Play / stop the current pattern in a loop.</td></tr>
 <tr><td>Play song</td><td><kbd>Shift</kbd>+<kbd>Space</kbd></td><td>Play the selected song from the song cursor.</td></tr>
 <tr><td>Rewind</td><td><kbd>Home</kbd></td><td>Back to the first beat, or the first measure of the song.</td></tr>
-<tr><td>Loop the song</td><td><kbd>Ctrl</kbd>+<kbd>L</kbd></td><td>Turn the song's loop (drawn on the song ruler) off, or on again (<a href="#song-loop">see the song panel</a>).</td></tr>
-<tr><td>Clear the loop</td><td></td><td>Remove the song's loop.</td></tr>
+<tr><td>Loop</td><td><kbd>Ctrl</kbd>+<kbd>L</kbd></td><td>Turn the loop of what the mode plays off, or on again: the pattern's in pattern mode, the song's in song mode (<a href="#song-loop">see the song panel</a>).</td></tr>
+<tr><td>Clear the loop</td><td></td><td>Remove the loop of what the mode plays.</td></tr>
 <tr><td>Record automation</td><td></td><td>While the song plays, the mixer's controls write their automation lanes (same as <strong>REC</strong>; <a href="#automation">see Automation</a>).</td></tr>
 <tr><td>Re-enable automation</td><td></td><td>Play again the lanes that a control moved by hand took back.</td></tr>
 <tr><td>Record notes</td><td><kbd>Ctrl</kbd>+<kbd>R</kbd></td><td>While the pattern plays, <kbd>Q</kbd>–<kbd>P</kbd> and a MIDI keyboard also write notes.</td></tr>
@@ -460,11 +460,11 @@ their place whatever they show: in song mode, or without a pattern, the cards th
 empty.</p>
 <table>
 <tr><th>Card</th><th>Control</th><th>What it does</th></tr>
-<tr><td rowspan="4"><strong>PLAY</strong></td><td><strong>PATT</strong> <strong>SONG</strong></td><td>The mode: what <strong>PLAY</strong> and <kbd>Space</kbd> play, one pattern in a loop or the song, its patterns one after another. The mode shown is lit. Only the switch chooses the mode: opening the song panel (<kbd>F3</kbd>, the header's <strong>SONG</strong>) shows it without changing the mode, and a pattern playing plays on. The other views and their keys leave it as it is. In song mode the grid and the piano roll show the pattern the song is playing, with its playhead; back from the song to the pattern, the pattern keeps the song's tempo.</td></tr>
+<tr><td rowspan="4"><strong>PLAY</strong></td><td><strong>PATT</strong> <strong>SONG</strong></td><td>The mode: what <strong>PLAY</strong> and <kbd>Space</kbd> play, one pattern in a loop or the song, its patterns one after another. The mode shown is lit, and its name ends the PLAY card's title band (<strong>PATT</strong> or <strong>SONG</strong>) in every view. Only the switch chooses the mode: opening the song panel (<kbd>F3</kbd>, the header's <strong>SONG</strong>) shows it without changing the mode, and a pattern playing plays on. The other views and their keys leave it as it is. In song mode the grid and the piano roll show the pattern the song is playing, with its playhead; back from the song to the pattern, the pattern keeps the song's tempo.</td></tr>
 <tr><td><strong>PLAY / STOP</strong></td><td>Start / stop the pattern, or the song in song mode (lit while playing).</td></tr>
 <tr><td><strong>REC</strong></td><td>In pattern mode, record notes (<kbd>Ctrl</kbd>+<kbd>R</kbd>). In song mode, record automation: while the song plays, the mixer's controls write their lanes (<a href="#automation">section 11</a>). Same as <strong>Play › Record automation</strong>.</td></tr>
 <tr><td><strong>BPM</strong> knob, 20–300</td><td>The session's tempo, which every pattern plays at; in the song panel, the selected song's.</td></tr>
-<tr><td rowspan="5"><strong>PATTERN</strong><br>(<strong>SONG</strong> in song mode)</td><td>Pattern list</td><td>Pick a pattern: the list opens on the styles (each with how many patterns it has, the one shown highlighted), and a style opens its patterns beside it; the patterns without a style are under <em>other</em> (<a href="#song-tags">see Tags</a>). <kbd>[</kbd> <kbd>]</kbd> still step through the whole library. While playing, the pattern picked waits for the one playing to end its loop: the card's title reads <strong>NEXT</strong>, blinking, and the list is framed until it starts. In song mode the card is <strong>SONG</strong>: the song list, with <strong>NEW</strong>, <strong>DUP</strong>, <strong>REN</strong> and <strong>DEL</strong> (<a href="#song">section 11</a>).</td></tr>
+<tr><td rowspan="5"><strong>PATTERN</strong><br>(the <strong>SONG</strong> badge in the song view)</td><td>Pattern list</td><td>Pick a pattern: the list opens on the styles (each with how many patterns it has, the one shown highlighted), and a style opens its patterns beside it; the patterns without a style are under <em>other</em> (<a href="#song-tags">see Tags</a>). <kbd>[</kbd> <kbd>]</kbd> still step through the whole library. While playing, the pattern picked waits for the one playing to end its loop: a <strong>NEXT</strong> badge blinks at the right end of the card's title band, and the list is framed until it starts. In the song view the card holds the song, under a <strong>SONG</strong> badge: the song list, with <strong>NEW</strong>, <strong>DUP</strong>, <strong>REN</strong> and <strong>DEL</strong> (<a href="#song">section 11</a>).</td></tr>
 <tr><td>Beats list, 1–16 then every 4th up to 64</td><td>The pattern's length in beats.</td></tr>
 <tr><td><strong>NEW</strong></td><td>A new, empty pattern (<kbd>Ctrl</kbd>+<kbd>N</kbd>).</td></tr>
 <tr><td><strong>DUP</strong></td><td>A copy of the pattern (<kbd>Ctrl</kbd>+<kbd>D</kbd>).</td></tr>
@@ -491,7 +491,7 @@ empty.</p>
 <tr><td><strong>SHUF</strong></td><td>A random sample of the kit on every track (<kbd>Shift</kbd>+<kbd>K</kbd>).</td></tr>
 <tr><td><strong>VIEW</strong></td><td><strong>GRID</strong> <strong>ROLL</strong> <strong>SYNTH</strong> <strong>MIX</strong> <strong>KIT</strong> <strong>SONG</strong></td><td>The main editor shown (lit), the song panel included; opening it does not change the mode. <strong>KIT</strong> toggles the kit editor.</td></tr>
 </table>
-<p>The style list, the scale, the key and the three knobs change no note: they are kept with the pattern and wait for the next click on <strong>♫</strong>, <strong>DRUMS</strong>, <strong>BASS</strong> or <strong>CHORDS</strong> (VAR for the next loop of Evolve and Perform). Only a button writes notes. In song mode the <strong>ARRANGE</strong> card takes the place of LIVE: the loop, the view, the exports and the measures (<a href="#song">section 11</a>).</p>
+<p>The style list, the scale, the key and the three knobs change no note: they are kept with the pattern and wait for the next click on <strong>♫</strong>, <strong>DRUMS</strong>, <strong>BASS</strong> or <strong>CHORDS</strong> (VAR for the next loop of Evolve and Perform). Only a button writes notes. In the song view the <strong>ARRANGE</strong> card, after a <strong>SONG</strong> badge like every card that acts on the song, takes the place of LIVE: the loop, the view, the exports and the measures (<a href="#song">section 11</a>).</p>
 
 <!-- ───────────────────────────────────────────────────────────── -->
 <h2 id="status">6. Status line and action log</h2>
@@ -909,7 +909,7 @@ A menu line that has a key shows it at its right end (<strong>Next</strong> <kbd
 <tr><th>Key</th><th>Action</th></tr>
 <tr><td><kbd>Space</kbd></td><td>Play / stop (in song mode, the song from the cursor; stopped, it stays where it is and goes on from there).</td></tr>
 <tr><td><kbd>Home</kbd>, keypad <kbd>Enter</kbd></td><td>Back to the first measure.</td></tr>
-<tr><td><kbd>Ctrl</kbd>+<kbd>L</kbd></td><td>Turn the song's loop off, or on again.</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>L</kbd></td><td>Turn the loop off, or on again: the pattern's in pattern mode, the song's in song mode.</td></tr>
 <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>Cursor one measure back / on.</td></tr>
 <tr><td><kbd>↑</kbd> <kbd>↓</kbd></td><td>Scroll the rows.</td></tr>
 <tr><td><kbd>-</kbd> <kbd>=</kbd></td><td>The song's tempo, 1 BPM down or up (<kbd>Shift</kbd>: 10).</td></tr>
@@ -933,8 +933,10 @@ brighter than the other tags. Style tags teach the styles (<a href="#generation"
 <h3 id="song-loop">The song's loop</h3>
 <p>A <strong>drag</strong> along the ruler selects the part of the song that plays in a loop: whole measures, beats or steps,
 as fine as the ruler is marked at that zoom. The ruler tints it green, with a mark at each end; drag a mark to move that
-end (on the same lines). Another drag selects a new loop. <kbd>Ctrl</kbd>+<kbd>L</kbd> (<strong>Play › Loop the song</strong>)
-turns the loop off and on again: off, it stays on the ruler in grey, its ends still movable. A right-click on the ruler
+end (on the same lines). Another drag selects a new loop. <kbd>Ctrl</kbd>+<kbd>L</kbd> (<strong>Play › Loop</strong>)
+turns the loop off and on again in song mode: off, it stays on the ruler in grey, its ends still movable. In pattern
+mode, even with the song panel open, <kbd>Ctrl</kbd>+<kbd>L</kbd> is the pattern's loop: the panel's <strong>LOOP</strong> and
+<strong>CLEAR</strong> buttons and the ruler's menu are the song's own. A right-click on the ruler
 opens the loop's menu: turn it on or off, or remove it (as <strong>Play › Clear the loop</strong>). <kbd>Shift</kbd>+click on
 the ruler loops the song from the cursor's measure to the one clicked.</p>
 
@@ -1335,7 +1337,7 @@ two rows that play, read by their place: <kbd>1</kbd>–<kbd>9</kbd> (mute, <kbd
 <tr><th>Key</th><th>Action</th></tr>
 <tr><td><kbd>Space</kbd></td><td>Play / stop: the pattern, or in song mode (the header's <strong>SONG</strong>) the song, from its cursor (<kbd>Shift</kbd>+<kbd>Space</kbd>: the song)</td></tr>
 <tr><td><kbd>Home</kbd>, keypad <kbd>Enter</kbd></td><td>Back to the first beat or measure. A song stopped keeps its place: <kbd>Space</kbd> goes on from there.</td></tr>
-<tr><td>Drag on the song ruler, <kbd>Ctrl</kbd>+<kbd>L</kbd></td><td>Select the part of the song that plays in a loop; turn the loop off / on (<kbd>Shift</kbd>+click: from the cursor's measure to the one clicked).</td></tr>
+<tr><td>Drag on the song ruler, <kbd>Ctrl</kbd>+<kbd>L</kbd> (song mode)</td><td>Select the part of the song that plays in a loop; turn the loop off / on (<kbd>Shift</kbd>+click: from the cursor's measure to the one clicked).</td></tr>
 <tr><td><kbd>F9</kbd> <kbd>F8</kbd></td><td>Metronome on / off; tap the tempo.</td></tr>
 <tr><td><kbd>Ctrl</kbd>+<kbd>R</kbd></td><td>Record: while the pattern plays, <kbd>Q</kbd>–<kbd>P</kbd> also put a note on the step that plays. With <strong>Play › Record off the grid</strong> on, the note keeps how early or late it was played, as its Shift.</td></tr>
 <tr><td><kbd>Ctrl</kbd>+<kbd>,</kbd></td><td>Preferences: sound output, MIDI input (a keyboard or pad plays the tracks, and is recorded with <kbd>Ctrl</kbd>+<kbd>R</kbd>; a note on channel 16 chooses the pattern: key 0 the first, key 1 the second…, and a playing pattern switches at once), MIDI clock in (follow another machine), MIDI output and clock out, metronome, toasts. <strong>Edit &gt; MIDI controls</strong> binds the knobs of a MIDI controller to the master volume or a track's volume, pan, cutoff or mute (Learn, then turn the knob).</td></tr>

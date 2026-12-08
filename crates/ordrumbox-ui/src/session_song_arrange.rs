@@ -11,6 +11,7 @@ use super::Session;
 use super::session_song_zoom::ZOOM_STEP;
 use super::session_types::Workspace;
 use crate::menu::Command;
+use crate::menu_action::LoopTarget;
 use crate::song_button::SongButton;
 use ordrumbox_engine::Mode;
 
@@ -21,8 +22,8 @@ impl Session {
     /// A button of the ARRANGE card.
     pub(super) fn arrange_button(&mut self, button: SongButton) {
         match button {
-            SongButton::Loop => self.toggle_loop(),
-            SongButton::ClearLoop => self.clear_loop(),
+            SongButton::Loop => self.toggle_loop(LoopTarget::Song),
+            SongButton::ClearLoop => self.clear_loop(LoopTarget::Song),
             SongButton::Rewind => self.rewind(),
             SongButton::Follow => self.toggle_follow(),
             SongButton::ZoomOut => self.zoom_song(1.0 / ZOOM_STEP),

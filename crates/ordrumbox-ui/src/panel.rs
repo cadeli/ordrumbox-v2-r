@@ -691,7 +691,7 @@ pub use tabs::{EditorTab, GenerationTab, ViewButton};
 mod tests {
     use super::dropdown::LIST_ROWS;
     use super::*;
-    use crate::menu_action::LoopAction;
+    use crate::menu_action::{LoopAction, LoopTarget};
 
     #[test]
     fn a_step_wraps_round_the_list() {
@@ -741,7 +741,8 @@ mod tests {
         d.jump('i');
         assert_eq!(d.at, LIST_ROWS);
         // A menu: its title row takes no click.
-        let lines = [LoopAction::Toggle, LoopAction::Clear].map(|a| (a, format!("{a:?}")));
+        let lines =
+            [LoopAction::Toggle(LoopTarget::Song), LoopAction::Clear(LoopTarget::Song)].map(|a| (a, format!("{a:?}")));
         let m = Dropdown::menu(Id::SongMenu, 10, 10, "title".into(), lines);
         let r = m.rect(800, 600, Scale::ONE);
         assert_eq!(m.option_at(800, 600, Scale::ONE, r.x + 5, r.y + 3), None);
@@ -828,7 +829,7 @@ mod tests {
             .draw(&mut canvas, Scale::ONE);
         let spec = Spec::knob(20.0, 5000.0, 10.0, 500.0);
         Entry::new(Id::Decay, Some(spec), "Enter value".into(), "12".into(), (390, 290)).draw(&mut canvas, Scale::ONE);
-        Dropdown::menu(Id::SongMenu, 390, 290, "Loop".into(), [(LoopAction::Clear, "Clear".into())])
+        Dropdown::menu(Id::SongMenu, 390, 290, "Loop".into(), [(LoopAction::Clear(LoopTarget::Song), "Clear".into())])
             .draw(&mut canvas, Scale::ONE);
     }
 }

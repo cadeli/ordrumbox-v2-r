@@ -7,7 +7,7 @@
 
 use super::Session;
 use super::session_song::DRAG_START_PX;
-use crate::menu_action::LoopAction;
+use crate::menu_action::{LoopAction, LoopTarget};
 use crate::panel::{Dropdown, Id};
 use crate::scale::Scale;
 use crate::scroll_thumb::Edge;
@@ -81,19 +81,19 @@ impl Session {
     /// A right-click on the ruler at `(x, y)`, on measure `measure` (`None`:
     /// on an end of the loop): the loop's switches, and the measures inserted,
     /// deleted or repeated there.
-    pub(super) fn loop_menu(&mut self, measure: Option<u32>, x: i32, y: i32) {
+    pub(super) fn loop_menu(&mut self, target: LoopTarget, measure: Option<u32>, x: i32, y: i32) {
         let mut lines = Vec::new();
-        if self.has_loop() {
+        if self.has_loop(target) {
             let toggle = if self.transport.is_loop_on { "Turn the loop off" } else { "Turn the loop on" };
-            lines.push((LoopAction::Toggle, toggle.to_owned()));
-            lines.push((LoopAction::Clear, "Remove the loop".to_owned()));
+            lines.push((LoopAction::Toggle(target), toggle.to_owned()));
+            lines.push((LoopAction::Clear(target), "Remove the loop".to_owned()));
         }
         if let Some(measure) = measure {
             let shown = u64::from(measure) + 1;
             lines.push((LoopAction::InsertMeasure(measure), format!("Insert a measure at {shown}")));
             lines.push((LoopAction::DeleteMeasures(measure, measure + 1), format!("Delete measure {shown}")));
         }
-        if let Some((first, end)) = self.loop_measures_span().filter(|_| self.loop_of_song()) {
+        if let Some((first, end)) = self.loop_measures_span().filter(|_| target == LoopTarget::Song) {
             let span = format!("{}-{end}", first + 1);
             lines.push((LoopAction::RepeatMeasures(first, end), format!("Repeat measures {span}")));
             lines.push((LoopAction::DeleteMeasures(first, end), format!("Delete measures {span}")));
@@ -102,7 +102,8 @@ impl Session {
             self.message = super::session_transport::NO_LOOP.into();
             return;
         }
-        let shortcuts = lines.iter().map(|(action, _)| if *action == LoopAction::Toggle { "Ctrl+L" } else { "" });
+        let shortcuts =
+            lines.iter().map(|(action, _)| if matches!(action, LoopAction::Toggle(_)) { "Ctrl+L" } else { "" });
         let shortcuts: Vec<&str> = shortcuts.collect();
         let shortcuts = crate::menu::shown_shortcuts(&shortcuts);
         let menu = Dropdown::menu(Id::SongMenu, x, y, "Ruler".into(), lines);
@@ -118,8 +119,8 @@ impl Session {
     /// A line of the loop's menu.
     pub(super) fn loop_menu_pick(&mut self, action: LoopAction) {
         match action {
-            LoopAction::Toggle => self.toggle_loop(),
-            LoopAction::Clear => self.clear_loop(),
+            LoopAction::Toggle(target) => self.toggle_loop(target),
+            LoopAction::Clear(target) => self.clear_loop(target),
             LoopAction::InsertMeasure(measure) => self.insert_measure(measure),
             LoopAction::DeleteMeasures(first, end) => self.delete_measures(first, end),
             LoopAction::RepeatMeasures(first, end) => self.repeat_measures(first, end),
@@ -141,9 +142,54 @@ impl Session {
 mod tests {
     use super::super::session_song::tests::{SIZE, choose, menu, session};
     use super::Session;
-    use crate::menu_action::LoopAction;
+    use crate::menu_action::{LoopAction, LoopTarget};
     use crate::song_view::{MeasureZoom, SongSpot};
     use crate::ui_input::Button;
+
+    #[test]
+    fn the_loop_commands_follow_the_mode_and_the_song_view_keeps_its_own() {
+        use super::super::session_transport::{LoopSpan, NO_LOOP};
+        use super::super::session_types::PlayMode;
+        use crate::menu::Command;
+        use crate::song_button::SongButton;
+        use ordrumbox_core::steps::TICK;
+
+        let mut s = session();
+        s.set_size(SIZE);
+        let with_both_loops = |s: &mut Session| {
+            s.set_song_loop(0, 16);
+            let of = s.pattern().expect("a pattern").id.clone();
+            s.transport.pattern_loop = Some(LoopSpan { of, first: 0, end: TICK });
+        };
+        // Pattern mode, the song view open: Ctrl+L and the Play menu act on the pattern's loop.
+        s.switch_mode(PlayMode::Pattern);
+        if !s.song_view_open() {
+            s.toggle_song_view();
+        }
+        assert!(s.song_view_open() && !s.is_song_mode());
+        assert_eq!(s.mode_loop(), LoopTarget::Pattern);
+        with_both_loops(&mut s);
+        assert!(s.menu_state().is_loop_on, "the Play menu shows the pattern's loop on");
+        s.run(Command::ClearLoop);
+        assert_eq!((s.pattern_loop_marks(), s.song_loop_marks()), (None, Some((0, 16))), "the song's loop kept");
+        s.transport.song_loop = None;
+        s.run(Command::ToggleLoop);
+        assert_eq!((s.song_loop_marks(), s.message.as_str()), (None, NO_LOOP), "no song loop made from the view");
+
+        // The ARRANGE card, badged SONG, acts on the song's loop whatever the mode.
+        with_both_loops(&mut s);
+        s.arrange_button(SongButton::ClearLoop);
+        assert_eq!(s.song_loop_marks(), None);
+        assert!(s.pattern_loop_marks().is_some(), "the pattern's loop kept");
+
+        // Song mode: the same commands act on the song's loop.
+        s.switch_mode(PlayMode::Song);
+        assert_eq!(s.mode_loop(), LoopTarget::Song);
+        with_both_loops(&mut s);
+        s.run(Command::ClearLoop);
+        assert_eq!(s.song_loop_marks(), None);
+        assert!(s.pattern_loop_marks().is_some(), "the pattern's loop kept");
+    }
 
     /// The middle of the ruler's height.
     fn ruler_y(s: &Session) -> i32 {
@@ -210,19 +256,22 @@ mod tests {
         assert_eq!((s.song_loop_region(), s.transport.song_cursor), (Some((14, 20)), 0));
 
         // Off: its ends stay, and move; on again where they are.
-        s.toggle_loop();
+        s.toggle_loop(LoopTarget::Song);
         assert_eq!((s.song_loop_region(), s.song_loop_marks()), (None, Some((14, 20))));
         let end = on_ruler(&s, |_, spot| spot == SongSpot::LoopEnd(crate::scroll_thumb::Edge::End));
         let to = step_x(&s, 24).0 - 2;
         drag(&mut s, (end, y), to);
         assert_eq!((s.song_loop_region(), s.song_loop_marks()), (None, Some((14, 24))));
         assert_eq!(s.message, "loop: 1.15 to 2.9, off, Ctrl+L turns it on");
-        s.toggle_loop();
+        s.toggle_loop(LoopTarget::Song);
         assert_eq!((s.song_loop_region(), s.message.as_str()), (Some((14, 24)), "loop on"));
 
         // A right-click: turn it off or remove it.
         assert!(s.song_click(SIZE, x, y, Button::Right));
-        assert_eq!(menu(&s)[..2], [LoopAction::Toggle.into(), LoopAction::Clear.into()]);
+        assert_eq!(
+            menu(&s)[..2],
+            [LoopAction::Toggle(LoopTarget::Song).into(), LoopAction::Clear(LoopTarget::Song).into()]
+        );
         assert!(menu(&s).contains(&LoopAction::InsertMeasure(0).into()));
         choose(&mut s, 0);
         assert_eq!((s.song_loop_region(), s.song_loop_marks()), (None, Some((14, 24))));

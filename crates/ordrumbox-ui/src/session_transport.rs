@@ -3,6 +3,7 @@
 //! note chooses.
 
 use super::Session;
+use crate::menu_action::LoopTarget;
 use ordrumbox_core::Pattern;
 use ordrumbox_core::automation::STEPS_PER_MEASURE;
 use ordrumbox_core::num::step_index;
@@ -159,20 +160,36 @@ impl Session {
         self.message = format!("loop: {} to {}, {state}", at(first), at(end));
     }
 
-    /// The loop commands are about the song's loop, not the pattern shown's.
-    pub(super) fn loop_of_song(&self) -> bool {
-        self.is_song_mode() || self.song_view_open()
+    /// The loop Ctrl+L and the Play menu act on: the one of what the mode
+    /// plays. A view never changes it: the song view open in pattern mode
+    /// leaves them on the pattern's loop (its own controls act on the song's).
+    #[must_use]
+    pub(super) fn mode_loop(&self) -> LoopTarget {
+        if self.is_song_mode() { LoopTarget::Song } else { LoopTarget::Pattern }
     }
 
-    /// The loop of what the mode plays (the song's, or the pattern shown's) is set, on or off.
-    pub(super) fn has_loop(&self) -> bool {
-        if self.loop_of_song() { self.song_loop_marks().is_some() } else { self.pattern_loop_marks().is_some() }
+    /// The loop of `target` (the song's, or the pattern shown's) is set, on or off.
+    pub(super) fn has_loop(&self, target: LoopTarget) -> bool {
+        match target {
+            LoopTarget::Song => self.song_loop_marks().is_some(),
+            LoopTarget::Pattern => self.pattern_loop_marks().is_some(),
+        }
     }
 
-    /// Ctrl+L: the song's loop on or off, its ends kept.
-    pub fn toggle_loop(&mut self) {
-        if !self.has_loop() {
-            if self.loop_of_song() {
+    /// The loop of `target` is set and on: it plays.
+    #[must_use]
+    pub(super) fn is_loop_playing(&self, target: LoopTarget) -> bool {
+        match target {
+            LoopTarget::Song => self.song_loop_region().is_some(),
+            LoopTarget::Pattern => self.pattern_loop_region().is_some(),
+        }
+    }
+
+    /// Ctrl+L, LOOP or the ruler's menu: the loop of `target` on or off, its
+    /// ends kept; the song without a loop gets one.
+    pub fn toggle_loop(&mut self, target: LoopTarget) {
+        if !self.has_loop(target) {
+            if target == LoopTarget::Song {
                 return self.start_song_loop();
             }
             self.message = NO_LOOP.into();
@@ -182,12 +199,12 @@ impl Session {
         self.message = (if self.transport.is_loop_on { "loop on" } else { "loop off" }).into();
     }
 
-    /// Play > Clear the loop: the song plays on to its end, the loop's ends removed.
-    pub fn clear_loop(&mut self) {
-        let cleared = if self.loop_of_song() {
-            self.transport.song_loop.take().is_some()
-        } else {
-            self.transport.pattern_loop.take().is_some()
+    /// Play > Clear the loop, CLEAR or the ruler's menu: the loop of `target`
+    /// removed, what it is of plays on to its end.
+    pub fn clear_loop(&mut self, target: LoopTarget) {
+        let cleared = match target {
+            LoopTarget::Song => self.transport.song_loop.take().is_some(),
+            LoopTarget::Pattern => self.transport.pattern_loop.take().is_some(),
         };
         if cleared {
             self.message = "loop cleared".into();

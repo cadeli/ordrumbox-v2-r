@@ -142,7 +142,9 @@ that play: 1–9 (mute, Shift: solo) and Q–P (hear a track) are read by their 
   lines, scale, key, the NRG and CPLX macros), LIVE (the Perform LED left of its title and the EVOLVE LED at its right, the VAR macro
   and the twelve triggers below; **ARRANGE** in the song view), KIT and VIEW. Everything that acts on the
   whole pattern is there; the menus keep it too. In the song view, a SPECTRUM card takes
-  the place of EDIT and GENERATE: the sound playing in 32 bands, from 30 Hz to 16 kHz.
+  the place of EDIT and GENERATE: the sound playing in 32 bands, from 30 Hz to 16 kHz. A pink **SONG**
+  badge starts the title of every card that acts on the song, and the mode (**PATT** or **SONG**, what
+  Space plays) ends the PLAY card's title, whatever the view.
 - **Generate, Evolve, Perform**: three ways the app writes or plays for you. **Generate** writes
   notes once, on a click, one undo step: the GENERATE card and the **Generate** menu (DRUMS,
   BASS and CHORDS, **Shift D**, **Shift S**, write that part alone); its style list, scale, key and
@@ -203,8 +205,9 @@ that play: 1–9 (mute, Shift: solo) and Q–P (hear a track) are read by their 
   A **drag** on the song panel's ruler selects the part of the song that plays in a loop:
   whole measures, beats or steps, as fine as the ruler is marked at that zoom. The ruler
   tints it green, with a mark at each end; drag a mark to move that end (on the same
-  lines). Another drag selects a new loop. **Ctrl + L** (Play > Loop the song) turns the
-  loop off and on again: off, it stays on the ruler in grey, its ends still movable. In the
+  lines). Another drag selects a new loop. **Ctrl + L** (Play > Loop) turns the
+  loop of what the mode plays off and on again (in pattern mode the pattern's, even with the
+  song panel open; the panel's **LOOP** button and ruler menu are always the song's): off, it stays on the ruler in grey, its ends still movable. In the
   song, **Ctrl + L** or **LOOP** without a loop makes one over the clips selected, else over
   four measures from the playhead. A **click** on the ruler only puts the cursor on the
   measure clicked. A **right-click** on the song's ruler opens its menu: turn the loop on or

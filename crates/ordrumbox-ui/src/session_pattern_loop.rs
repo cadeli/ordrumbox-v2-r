@@ -8,6 +8,7 @@
 use super::Session;
 use super::session_song::DRAG_START_PX;
 use super::session_transport::LoopSpan;
+use crate::menu_action::LoopTarget;
 use crate::pattern_ruler::{LoopMarks, PatternRuler, RulerMarks, step_tick};
 use crate::scale::Scale;
 use crate::scroll_thumb::Edge;
@@ -173,7 +174,7 @@ impl Session {
         if !self.pattern_ruler(size).is_some_and(|ruler| ruler.rect.contains(x, y)) {
             return false;
         }
-        self.loop_menu(None, x, y);
+        self.loop_menu(LoopTarget::Pattern, None, x, y);
         true
     }
 }
@@ -245,9 +246,9 @@ mod tests {
 
         // A right-click: the loop's menu, then off.
         assert!(s.pattern_ruler_menu(SIZE, x, y));
-        s.toggle_loop();
+        s.toggle_loop(LoopTarget::Pattern);
         assert_eq!((s.pattern_loop_region(), s.pattern_loop_marks().map(|m| m.is_on)), (None, Some(false)));
-        s.clear_loop();
+        s.clear_loop(LoopTarget::Pattern);
         assert_eq!(s.pattern_loop_marks(), None);
     }
 }

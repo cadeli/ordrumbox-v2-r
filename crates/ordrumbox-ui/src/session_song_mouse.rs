@@ -11,7 +11,7 @@ use super::session_song_menu::clip_label;
 use super::session_song_zoom::BarDrag;
 use super::session_types::{PlayMode, Workspace};
 use crate::canvas::Canvas;
-use crate::menu_action::SongAction;
+use crate::menu_action::{LoopTarget, SongAction};
 use crate::panel::Rect;
 use crate::scale::Scale;
 use crate::song_view::{Axis, Row, SongSpot};
@@ -88,8 +88,8 @@ impl Session {
                 self.clip_menu(clip, measure, x, y);
             }
             SongSpot::RowName(r) | SongSpot::RowSwitch(r, _) => self.row_menu(rows, r, x, y),
-            SongSpot::Ruler(measure) => self.loop_menu(Some(measure), x, y),
-            SongSpot::LoopEnd(_) => self.loop_menu(None, x, y),
+            SongSpot::Ruler(measure) => self.loop_menu(LoopTarget::Song, Some(measure), x, y),
+            SongSpot::LoopEnd(_) => self.loop_menu(LoopTarget::Song, None, x, y),
             SongSpot::Cell { row, measure } => self.cell_menu(&rows[row], measure, x, y),
             _ => return false,
         }

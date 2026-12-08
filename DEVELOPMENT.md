@@ -251,6 +251,11 @@ Song panel:
 - Opening the song panel (F3, the header's SONG view) only shows it: it no longer chooses the song mode, so a
   pattern playing plays on and Space still plays the pattern; the PATT/SONG switch alone chooses the mode. The
   VIEW card has a SONG button of its own. No snapshot changed.
+- Ctrl+L and Play > Loop / Clear the loop act on the loop of what the mode plays: the pattern's in pattern mode,
+  even with the song panel open (they acted on the song's there), the song's in song mode. The song panel's LOOP
+  and CLEAR buttons and its ruler's menu act on the song's loop, the grid's and the roll's ruler menu on the
+  pattern's, whatever the mode. Play > Loop the song is now Play > Loop, enabled without a song. No snapshot
+  changed.
 
 Sound fixes of the review (lot 3, `REVIEW_LOTS.md`):
 

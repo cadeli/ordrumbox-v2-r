@@ -20,7 +20,7 @@ un ordre.
 | # | Ticket | Prio | Type | Effort | Vague | Statut |
 |---|--------|------|------|--------|-------|--------|
 | UI-01 | Séparer « changer de vue » et « changer de mode » | P1 | cohérence | S | 1 | ✅ fait (option A) |
-| UI-02 | En-tête : mode explicite, pas de repurposing silencieux | P1 | cohérence | M | 1 | à faire |
+| UI-02 | En-tête : mode explicite, pas de réaffectation silencieuse | P1 | cohérence | M | 1 | ✅ fait (badges) |
 | UI-03 | Carte VIEW complète et sans trou | P1 | manquant | S | 1 | ✅ fait (SONG) |
 | UI-04 | Contrôles de live toujours accessibles | P1 | manquant | M | 1 | à faire |
 | UI-05 | Groove global au niveau du motif | P2 | manquant | L | 2 | à faire |
@@ -38,12 +38,12 @@ un ordre.
 | UI-17 | État de sauvegarde visible au premier regard | P3 | manquant | S | 3 | à faire |
 | UI-18 | Priorité du bouton Compact | P3 | flux | S | 3 | à faire |
 | UI-19 | Boutons NOTE et TRACK dans la carte VIEW | P2 | manquant | S | 2 | à faire |
+| UI-20 | La boucle suit le mode, pas la vue | P1 | cohérence | S | 1 | ✅ fait (option A) |
 
-Ordre conseillé : **UI-01 et UI-03 sont faits**. Reprendre à **2 → 4**, puis 6, 7, 10, 11, 19
+Ordre conseillé : **UI-01, UI-02, UI-03 et UI-20 sont faits**. Reprendre à **4**, puis 6, 7, 10, 11, 19
 (petits et sans arbitrage), puis 8, 9 et 5 (plus structurants), enfin la vague 3. Les tickets à
-arbitrage (UI-02, UI-05, UI-08, UI-13, UI-14, UI-15, UI-16) se tranchent ensemble : plusieurs
-touchent la règle « aucun décalage de mise en page ». D1 est tranchée (option A) : c'est la règle
-que UI-02 doit maintenant rendre lisible.
+arbitrage (UI-05, UI-08, UI-13, UI-14, UI-15, UI-16) se tranchent ensemble : plusieurs
+touchent la règle « aucun décalage de mise en page ». D1 (option A) et D2 (badges) sont tranchées.
 
 ## Definition of done (commune)
 
@@ -64,11 +64,11 @@ que UI-02 doit maintenant rendre lisible.
 ### UI-01 — Séparer « changer de vue » et « changer de mode » — ✅ fait
 
 - **Priorité** : P1 — **Type** : cohérence — **Effort** : S — **Décision tranchée : A**
-- **Où** : `crates/ordrumbox-ui/src/session_song.rs:169` (`toggle_song_view`),
-  `crates/ordrumbox-ui/src/session_workspace.rs:61` (`show_mode`), `:71` (`switch_mode`), `:99`
-  (`choose_mode`), `:117` (`show_grid`), `:123` (`set_workspace`),
+- **Où** : `crates/ordrumbox-ui/src/session_song.rs` (`toggle_song_view`),
+  `crates/ordrumbox-ui/src/session_workspace.rs` (`show_mode`, `switch_mode`,
+  `choose_mode`, `show_grid`, `set_workspace`),
   `crates/ordrumbox-ui/src/ui/keys.rs` (F3 / Ctrl+3),
-  `crates/ordrumbox-ui/src/session_commands.rs:248`.
+  `crates/ordrumbox-ui/src/session_commands.rs` (`run`, `C::SongView`).
 - **Constat** : ouvrir la vue chanson changeait aussi ce que Space déclenche, alors que les autres
   vues (F4, F5, F6, F12) ne changent pas le mode. `set_workspace` documente pourtant « the view does
   not change the mode » ; `toggle_song_view` appelait `choose_mode(PlayMode::Song)` avant lui.
@@ -89,41 +89,54 @@ que UI-02 doit maintenant rendre lisible.
     mode (`the_song_view_button_shows_the_panel_without_choosing_the_mode`).
 - **Acceptation** : ✔ F3 puis Space joue la même chose qu'avant F3 ; le commutateur PATT/SONG est le
   seul à changer le mode ; aucune vue ne modifie le mode en silence.
-- **Reste** : le comportement de `loop_of_song` (`is_song_mode() || song_view_open()`) et de REC
-  reste à aligner sur la même règle quand UI-02 rendra le mode explicite : la vue chanson ouverte
-  en mode Pattern doit dire clairement quels commandes visent la chanson.
+- **Reste** : les commandes de boucle suivent encore la vue autant que le mode (`loop_of_song`) :
+  c'est **UI-20**. REC suit déjà le mode.
 
-### UI-02 — En-tête : mode explicite, pas de repurposing silencieux
+### UI-02 — En-tête : mode explicite, pas de réaffectation silencieuse — ✅ fait
 
-- **Priorité** : P1 — **Type** : cohérence — **Effort** : M — **Décision**
-- **Où** : `crates/ordrumbox-ui/src/view/header.rs:23-59` (`SONG_TITLE`, `ARRANGE_TITLE`,
-  `SPECTRUM_TITLE`, `WAITING_TITLE`, `HeaderCard::title`),
-  `crates/ordrumbox-ui/src/session_song_cards.rs`,
-  `crates/ordrumbox-ui/src/session_header.rs:132-145` (cartes montrées en mode chanson).
-- **Constat** : la même carte change de nom selon l'état : `PATTERN` → `NEXT` (en attente) →
-  `SONG` (mode chanson) ; `LIVE` → `ARRANGE` ; `EDIT` + `GENERATE` → `SPECTRUM`. La géométrie ne
-  bouge pas, mais le sens de la zone change, ce qui casse la mémoire spatiale.
-- **Proposition** :
-  - Rendre le mode lisible **une fois**, à un endroit dédié : le commutateur PATT/SONG agrandi, ou
-    une bande de mode au-dessus des cartes.
-  - Les titres de cartes décrivent leur **contenu** ; quand une carte change de domaine
-    (`PATTERN`→`SONG`, `LIVE`→`ARRANGE`), un **badge de mode** la précède. `NEXT` devient un badge
-    d'état, jamais un titre.
-  - Ne pas fusionner deux cartes en une (`EDIT` + `GENERATE` → `SPECTRUM`) : c'est UI-16.
-- **Acceptation** : le mode courant est lisible sans survol ; `NEXT` n'est jamais un titre ; aucune
-  carte ne change de domaine sans badge ; place et taille restent stables.
-- **Tests** : `header_cards_have_one_title_each` (nouveau, table `HeaderCard::title` stable) ;
-  `the_header_cards_are_apart_on_the_metal_and_hold_their_controls` reste vert ;
-  captures de `header.png` et `song-panel.png` régénérées.
-- **Décision** : bande de mode dédiée, ou commutateur agrandi + badges ? (recommandé : badges et
-  commutateur lisible, sans nouvelle bande).
+- **Priorité** : P1 — **Type** : cohérence — **Effort** : M — **Décision tranchée : badges** (D2)
+- **Où** : `crates/ordrumbox-ui/src/view/header.rs` (`SONG_BADGE`, `WAITING_BADGE`, `MODES`,
+  `badge_chip`, `after_badge`, `right_badge_x`),
+  `crates/ordrumbox-ui/src/session_header.rs` (`card_titles`, `card_head`, `push_badge`).
+- **Constat** : la même carte changeait de nom selon l'état : `PATTERN` → `NEXT` (en attente) →
+  `SONG` (vue chanson) ; `LIVE` → `ARRANGE` ; `EDIT` + `GENERATE` → `SPECTRUM`. La géométrie ne
+  bougeait pas, mais le sens de la zone changeait, ce qui cassait la mémoire spatiale. Depuis UI-01,
+  la vue chanson peut être ouverte en mode Pattern : les cartes visaient la chanson pendant que
+  Space jouait le motif, sans que rien ne le dise.
+- **Décision retenue** : badges + commutateur lisible, sans nouvelle bande (la hauteur de l'en-tête
+  ne change pas).
+- **Ce qui a changé** :
+  - **Mode** : le mode choisi (`PATT` ou `SONG`) est un badge rose au bout droit de la bande de la
+    carte PLAY, dans toutes les vues ; il dit ce que PLAY, Space, BPM et REC visent. Le commutateur
+    garde son cadre rose.
+  - **Domaine** : en vue chanson, un badge rose `SONG` précède le titre de chaque carte qui agit sur
+    la chanson : la carte du motif (qui tient la liste des chansons, le badge seul en titre),
+    `SPECTRUM` et `ARRANGE`. KIT, VIEW et PLAY n'en ont pas.
+  - **NEXT** n'est plus un titre : la carte garde `PATTERN`, et un badge `NEXT` clignote (plein vert
+    / creux grisé) au bout droit de sa bande ; la liste reste encadrée.
+  - `WAITING_TITLE` et `SONG_TITLE` ont disparu (`WAITING_BADGE`, `SONG_BADGE`) ; le titre d'une carte
+    vient de `card_head`, qui ne renvoie jamais un badge.
+  - Docs : `README.md` (l'en-tête) et `docs/user-manual.html` (carte PLAY, carte PATTERN, ARRANGE).
+- **Acceptation** : ✔ le mode courant est lisible sans survol (badge PLAY) ; ✔ `NEXT` n'est jamais un
+  titre ; ✔ aucune carte ne change de domaine sans badge ; ✔ aucun contrôle ne bouge (seuls des textes
+  et des puces dans les bandes de titre).
+- **Tests** : `header_cards_have_one_title_each` (titres distincts, aucun n'est un badge ni un mode) ;
+  `the_song_view_badges_its_cards_and_the_play_card_says_the_mode` (vue chanson en mode Pattern puis
+  Song, retour à la grille) ; `the_badges_fit_their_bands_beside_the_titles` (toutes les échelles :
+  chaque puce dans sa bande, sans toucher le titre) ;
+  `the_header_cards_are_apart_on_the_metal_and_hold_their_controls` reste vert.
+- **Reste** :
+  - Captures `header.png`, `song-panel.png` (et les vues qui montrent l'en-tête) à régénérer ; le
+    rendu a été vérifié avec `ORDRUMBOX_SCREENSHOT`, mais les captures de `docs/` ne sont pas
+    refaites.
+  - `loop_of_song` suit encore la vue autant que le mode (reste de UI-01) : c'est **UI-20**.
 
 ### UI-03 — Carte VIEW complète et sans trou — ✅ fait (SONG ; NOTE/TRACK en UI-19)
 
 - **Priorité** : P1 — **Type** : manquant — **Effort** : S
-- **Où** : `crates/ordrumbox-ui/src/panel/tabs.rs:51-77` (`ViewButton::ALL`),
-  `crates/ordrumbox-ui/src/view/header.rs:286` (rangée des vues),
-  `crates/ordrumbox-ui/src/session_header.rs:192` (`view_buttons`).
+- **Où** : `crates/ordrumbox-ui/src/panel/tabs.rs` (`ViewButton::ALL`),
+  `crates/ordrumbox-ui/src/view/header.rs` (`header_controls`, rangée des vues),
+  `crates/ordrumbox-ui/src/session_header.rs` (`view_buttons`).
 - **Constat** : la carte VIEW n'avait que cinq boutons utiles (GRID, ROLL, SYNTH, MIX, KIT). `Song`
   avait une largeur nulle (le commutateur de mode servait de bouton) et l'éditeur de notes (F7)
   comme l'éditeur de pistes (F2) n'ont **aucun** bouton.
@@ -152,7 +165,7 @@ que UI-02 doit maintenant rendre lisible.
 
 - **Priorité** : P1 — **Type** : manquant — **Effort** : M
 - **Où** : `crates/ordrumbox-ui/src/mixer.rs` (master, seul endroit),
-  `crates/ordrumbox-ui/src/menu/build.rs:299-300` (métronome F9, tap tempo F8),
+  `crates/ordrumbox-ui/src/menu/build.rs` (`play_menu` : métronome F9, tap tempo F8),
   `crates/ordrumbox-ui/src/view/header.rs` (aucun de ces contrôles).
 - **Constat** : le volume master, le silence général (« panic »), le métronome et le tap tempo ne
   sont pas accessibles depuis la grille. Pour une app de live, ce sont des contrôles de premier
@@ -166,8 +179,8 @@ que UI-02 doit maintenant rendre lisible.
     aux notes.
 - **Acceptation** : depuis la grille, on baisse le master et on coupe le son sans ouvrir le mixer ;
   métronome et tap tempo sont visibles et allumés/éteints ; rien ne bouge au changement de vue.
-- **Tests** : un test d'items qui trouve `Id::Master` (existe) et `Id::Panic` (à créer) dans la vue grille ; un test moteur
-  du panic (aucune voix après) ; un scénario d'annulation si le master est une étape d'undo (sinon
+- **Tests** : un test d'items qui trouve `Id::Master` (existe) et `Id::Panic` (à créer) dans la
+  vue grille ; un test moteur du panic (aucune voix après) ; un scénario d'annulation si le master est une étape d'undo (sinon
   le documenter comme réglage).
 - **Risques** : largeur de l'en-tête (UI-14) ; ne pas ajouter de contrôle qui allonge la rangée sans
   repli.
@@ -180,8 +193,8 @@ que UI-02 doit maintenant rendre lisible.
 
 - **Priorité** : P2 — **Type** : manquant — **Effort** : L — **Décision**
 - **Où** : `crates/ordrumbox-core/src/track.rs` (`groove`, `grooveAmount` par piste),
-  `crates/ordrumbox-ui/src/editors/tables.rs:347` (`grooveAmount`),
-  `crates/ordrumbox-ui/src/editors/tabs.rs:274-300` (onglet Loop de la piste).
+  `crates/ordrumbox-ui/src/editors/tables.rs` (`LOOP_PROPS`, `grooveAmount`),
+  `crates/ordrumbox-ui/src/editors/tabs.rs` (`loop_tab`, onglet Loop de la piste).
 - **Constat** : le groove est par piste et rangé dans l'onglet « Loop » de l'éditeur de piste. Il
   n'existe pas de swing global au niveau du motif, alors que c'est un contrôle classique de boîte à
   rythmes et qu'il est ici invisible.
@@ -200,8 +213,8 @@ que UI-02 doit maintenant rendre lisible.
 ### UI-06 — Cases M/S/A/L et touches cohérentes
 
 - **Priorité** : P2 — **Type** : cohérence — **Effort** : S
-- **Où** : `crates/ordrumbox-ui/src/view/grid.rs:155-160` (cases `M`, `S`, `A`, `L`),
-  `crates/ordrumbox-ui/src/ui/keys.rs:94-105` (`S` = solo, `M` = mute, `L` = **ToggleAccent**,
+- **Où** : `crates/ordrumbox-ui/src/view/grid.rs` (`draw_switches` : cases `M`, `S`, `A`, `L`),
+  `crates/ordrumbox-ui/src/ui/keys.rs` (`shortcut` : `S` = solo, `M` = mute, `L` = **ToggleAccent**,
   pas de `A`).
 - **Constat** : les cases de la grille ressemblent à des raccourcis. `M` et `S` le sont, `L` fait
   autre chose (accent) et `A` ne fait rien. C'est le pire des deux mondes : une lettre affichée qui
@@ -222,8 +235,9 @@ que UI-02 doit maintenant rendre lisible.
 - **Priorité** : P2 — **Type** : cohérence — **Effort** : S
 - **Où** : `crates/ordrumbox-ui/src/view/grid.rs` (case `A` = mode auto d'Evolve),
   `crates/ordrumbox-ui/src/view/header.rs` (`AutoAssign`, « every track back on auto-assign »),
-  `crates/ordrumbox-ui/src/editors/tabs.rs:343` (option « Auto » de l'onglet Generate),
-  `crates/ordrumbox-ui/src/control_help.rs:275`.
+  `crates/ordrumbox-ui/src/editors/tabs.rs` (`simple_generation` : option « Auto » de l'onglet
+  Generate),
+  `crates/ordrumbox-ui/src/control_help.rs` (`setting_help`, `autoMode`).
 - **Constat** : « Auto » désigne trois choses : le mode auto d'une piste (case `A`, Evolve),
   l'auto-assignation d'échantillon (Auto-assign), et l'option Auto de l'onglet Generate.
 - **Proposition** : renommer dans l'UI (et les tooltips) — `Evolve` pour le mode de piste,
@@ -236,8 +250,8 @@ que UI-02 doit maintenant rendre lisible.
 ### UI-08 — Un seul canal pour message, aide et toast
 
 - **Priorité** : P2 — **Type** : redondance — **Effort** : M — **Décision**
-- **Où** : `crates/ordrumbox-ui/src/session_toast.rs:15-21` (`FLASH` 1 s, `MESSAGE_SHOWN` 4 s,
-  `TOAST_LIMIT` 5), `crates/ordrumbox-ui/src/view/draw.rs:63-102` (pied de page),
+- **Où** : `crates/ordrumbox-ui/src/session_toast.rs` (`FLASH` 1 s, `MESSAGE_SHOWN` 4 s,
+  `TOAST_LIMIT` 5), `crates/ordrumbox-ui/src/view/draw.rs` (`draw_footer`),
   `crates/ordrumbox-ui/src/session_hints.rs`.
 - **Constat** : une action affiche un toast (1 s) **et** remplace la ligne d'aide pendant 4 s. Après
   chaque clic, le survol n'apprend plus rien, et la même information est donnée deux fois.
@@ -256,9 +270,10 @@ que UI-02 doit maintenant rendre lisible.
 ### UI-09 — Sélecteurs de performance + filtre de liste
 
 - **Priorité** : P2 — **Type** : inadapté — **Effort** : M
-- **Où** : `crates/ordrumbox-ui/src/session_header.rs:172-188` (motif, kit en `Kind::Select`),
-  `crates/ordrumbox-ui/src/panel/dropdown.rs:8` (`LIST_ROWS = 14`),
-  `crates/ordrumbox-ui/src/session_header.rs:270` (style, presets de synthé).
+- **Où** : `crates/ordrumbox-ui/src/session_header.rs` (`header_selects` : motif, kit en
+  `Kind::Select`),
+  `crates/ordrumbox-ui/src/panel/dropdown.rs` (`LIST_ROWS = 14`),
+  `crates/ordrumbox-ui/src/session_header.rs` (`generation_items` : style ; presets de synthé).
 - **Constat** : choisir un motif, un kit, un style ou un preset — les actions les plus fréquentes —
   passe par une liste déroulante de 14 lignes, sans filtre, et rien n'indique quel motif joue.
 - **Proposition** :
@@ -277,7 +292,7 @@ que UI-02 doit maintenant rendre lisible.
 
 - **Priorité** : P2 — **Type** : inadapté — **Effort** : S
 - **Où** : `crates/ordrumbox-ui/src/editors/note.rs` (`NoteRow::Count`, `Column::Spins`),
-  `crates/ordrumbox-ui/src/editors/tables.rs:410-428` (Cycle, Retrigger, Euclidean…),
+  `crates/ordrumbox-ui/src/editors/tables.rs` (`NOTE_GROUPS` : Cycle, Retrigger, Euclidean…),
   `crates/ordrumbox-ui/src/panel.rs` (`Kind::Spin`).
 - **Constat** : des compteurs 1–16 se règlent aux flèches ou à la molette ; aller à 12 demande
   beaucoup de clics. Un knob/slider serait plus rapide.
@@ -291,9 +306,9 @@ que UI-02 doit maintenant rendre lisible.
 ### UI-11 — Plage de Length cohérente avec le modèle
 
 - **Priorité** : P2 — **Type** : inadapté — **Effort** : S
-- **Où** : `crates/ordrumbox-ui/src/editors/tables.rs:435` (`MAX_LENGTH_SLIDER = 16.0`),
-  `crates/ordrumbox-core/src/note.rs:120` (`MAX_LENGTH_STEPS = 1024.0`),
-  `crates/ordrumbox-ui/src/editors/tables.rs:440` (`note_range` pour le MCP).
+- **Où** : `crates/ordrumbox-ui/src/editors/tables.rs` (`MAX_LENGTH_SLIDER = 16.0`),
+  `crates/ordrumbox-core/src/note.rs` (`MAX_LENGTH_STEPS = 1024.0`),
+  `crates/ordrumbox-ui/src/editors/tables.rs` (`note_range` pour le MCP).
 - **Constat** : le knob Length va de 0,25 à 16 pas, alors que le modèle autorise 1024. Une note plus
   longue ne se règle qu'en étirant dans le piano roll ; le MCP, lui, accepte 1024. L'UI et le contrat
   ne disent pas la même chose.
@@ -308,10 +323,10 @@ que UI-02 doit maintenant rendre lisible.
 ### UI-12 — Retirer le logo en double
 
 - **Priorité** : P3 — **Type** : esthétique — **Effort** : S
-- **Où** : `crates/ordrumbox-ui/src/view/grid.rs:235` (`draw_lane_logo`),
-  `crates/ordrumbox-ui/src/view/layout/lane.rs:11-15` (`LANE_LOGO_HEIGHT`, `LANE_LOGO_GAP`),
-  `crates/ordrumbox-ui/src/synth_paint.rs:12-30` (logo à droite de la barre de preset),
-  `crates/ordrumbox-ui/src/synth_view.rs:51` (`EMBLEM_GROUP`, la carte à l'emblème).
+- **Où** : `crates/ordrumbox-ui/src/view/grid.rs` (`draw_lane_logo`),
+  `crates/ordrumbox-ui/src/view/layout/lane.rs` (`LANE_LOGO_HEIGHT`, `LANE_LOGO_GAP`),
+  `crates/ordrumbox-ui/src/synth_paint.rs` (`LOGO`, `EMBLEM` : logo à droite de la barre de preset),
+  `crates/ordrumbox-ui/src/synth_view.rs` (`EMBLEM_GROUP`, la carte à l'emblème).
 - **Constat** : le logo orDrumbox s'affiche dans la lane de la grille et **deux fois** dans l'éditeur
   de synthé (le logo à droite de la barre de preset, plus la carte à l'emblème), en plus d'About.
   Trois marques décoratives qui prennent la place du contenu.
@@ -321,16 +336,18 @@ que UI-02 doit maintenant rendre lisible.
 - **Acceptation** : aucune marque décorative dans le chrome (hors About et icône de fenêtre) ; la
   lane et la tête du synthé gagnent l'espace ; la mise en page ne bouge pas au changement d'état.
 - **Tests** : réécrire `the_lane_logo_and_list_keep_their_places` (view/tests.rs) et
-  `session_lane.rs:398` ; captures `grid.png`, `synth-editor.png` régénérées ; `min_window_size`
+  `the_list_stays_put_and_the_bars_take_the_room_left` (`session_lane.rs`) ; captures `grid.png`,
+  `synth-editor.png` régénérées ; `min_window_size`
   éventuellement modifié.
 
 ### UI-13 — Zones réservées vides (note editor, synthé)
 
 - **Priorité** : P3 — **Type** : esthétique — **Effort** : M — **Décision**
-- **Où** : `crates/ordrumbox-ui/src/editors/note.rs:103` (« without one, they are empty »),
-  `crates/ordrumbox-ui/src/synth_view.rs:168` (`CARDS_H = 552`),
-  `crates/ordrumbox-ui/src/editors/tests.rs:191` (`the_rows_stay_put_without_a_sample`),
-  `crates/ordrumbox-ui/src/session_synth.rs:629` (`every_card_fits_the_smallest_window`).
+- **Où** : `crates/ordrumbox-ui/src/editors/note.rs` (doc de `card_width` : « without one, they
+  are empty »),
+  `crates/ordrumbox-ui/src/synth_view.rs` (`CARDS_H = 552`),
+  `crates/ordrumbox-ui/src/editors/tests.rs` (`the_rows_stay_put_without_a_sample`),
+  `crates/ordrumbox-ui/src/session_synth.rs` (`every_card_fits_the_smallest_window`).
 - **Constat** : la règle « aucun décalage » réserve en permanence les zones les plus hautes. Le note
   editor affiche des cartes vides sans note ; le synthé réserve cinq rangées même quand tout n'est
   pas utile. L'espace est pris sur la grille.
@@ -347,9 +364,9 @@ que UI-02 doit maintenant rendre lisible.
 ### UI-14 — Largeur plancher de l'en-tête / reflow
 
 - **Priorité** : P3 — **Type** : esthétique — **Effort** : L — **Décision**
-- **Où** : `crates/ordrumbox-ui/src/view/header.rs:247-373` (`Cards`, `header_controls`,
-  `width`), `crates/ordrumbox-ui/src/view/layout.rs:208` (`min_window_size`),
-  `crates/ordrumbox-app/src/main.rs:34` (`INITIAL_SIZE`), `crates/ordrumbox-ui/src/scroll.rs:14`
+- **Où** : `crates/ordrumbox-ui/src/view/header.rs` (`Cards`, `header_controls`,
+  `HeaderControls::width`), `crates/ordrumbox-ui/src/view/layout.rs` (`min_window_size`),
+  `crates/ordrumbox-app/src/main.rs` (`INITIAL_SIZE`), `crates/ordrumbox-ui/src/scroll.rs`
   (`MIN_WINDOW`).
 - **Constat** : l'en-tête est une seule rangée de sept cartes qui ne se replie pas ; la largeur
   minimale de la mise en page en découle (≈1 410 px à ×1, calcul sur `header_controls`). Sur un
@@ -370,7 +387,7 @@ que UI-02 doit maintenant rendre lisible.
 ### UI-15 — Lisibilité typographique à ×1
 
 - **Priorité** : P3 — **Type** : esthétique — **Effort** : L — **Décision**
-- **Où** : `crates/ordrumbox-ui/src/font.rs:22` (`WIDTH = 6`, capitale 7 px),
+- **Où** : `crates/ordrumbox-ui/src/font.rs` (`WIDTH = 6`, capitale 7 px),
   `crates/ordrumbox-ui/src/scale.rs`, `crates/ordrumbox-ui/src/session_zoom.rs`.
 - **Constat** : la police fait 6 px de large, 7 px de haut ; le seul levier est le zoom global
   (Ctrl+±), qui agrandit toute la structure. À ×1 sur un écran non HiDPI, les libellés et les
@@ -390,8 +407,8 @@ que UI-02 doit maintenant rendre lisible.
 ### UI-16 — Générer un motif depuis le mode chanson
 
 - **Priorité** : P3 — **Type** : flux — **Effort** : M — **Décision**
-- **Où** : `crates/ordrumbox-ui/src/session_header.rs:132-145` (le mode chanson remplace EDIT +
-  GENERATE par le spectre), `crates/ordrumbox-ui/src/session_song_cards.rs`,
+- **Où** : `crates/ordrumbox-ui/src/session_header.rs` (`card_titles` : le mode chanson remplace
+  EDIT + GENERATE par le spectre), `crates/ordrumbox-ui/src/session_song_cards.rs`,
   `crates/ordrumbox-ui/src/session_generate.rs`.
 - **Constat** : en mode chanson, les outils de génération disparaissent au profit d'un spectre ; il
   faut revenir en mode Pattern pour régénérer une ligne, ce qui casse le flux « j'arrange et
@@ -407,9 +424,9 @@ que UI-02 doit maintenant rendre lisible.
 ### UI-17 — État de sauvegarde visible au premier regard
 
 - **Priorité** : P3 — **Type** : manquant — **Effort** : S
-- **Où** : `crates/ordrumbox-ui/src/menu/draw.rs:169` (`draw_library`),
-  `crates/ordrumbox-ui/src/session_saving.rs:149` (`library_state`),
-  `crates/ordrumbox-app/src/main.rs:232` (titre de fenêtre = « orDrumbox BUILD »).
+- **Où** : `crates/ordrumbox-ui/src/menu/draw.rs` (`draw_library`),
+  `crates/ordrumbox-ui/src/session_saving.rs` (`library_state`),
+  `crates/ordrumbox-app/src/main.rs` (`resumed`, `with_title` : « orDrumbox BUILD »).
 - **Constat** : le nom du projet et son état (saved / modified / failed) sont un point de 4 px et un
   mot à l'extrême droite d'une barre de 14 px. Le titre de fenêtre ne porte ni le nom ni l'état.
 - **Proposition** : mettre le nom du projet et l'état dans le **titre de fenêtre** (« Projet —
@@ -423,8 +440,8 @@ que UI-02 doit maintenant rendre lisible.
 ### UI-18 — Priorité du bouton Compact
 
 - **Priorité** : P3 — **Type** : flux — **Effort** : S
-- **Où** : `crates/ordrumbox-ui/src/session_header.rs:43-46` (`EDIT_BUTTONS` : QUANT, HUMAN, CLEAR,
-  COMPACT), `crates/ordrumbox-ui/src/session_edit.rs:176` (`compact_tracks`).
+- **Où** : `crates/ordrumbox-ui/src/session_header.rs` (`EDIT_BUTTONS` : QUANT, HUMAN, CLEAR,
+  COMPACT), `crates/ordrumbox-ui/src/session_edit.rs` (`compact_tracks`).
 - **Constat** : « Compact » (couper chaque boucle de piste à sa partie répétée) est une opération de
   niche, à côté de Quantize/Humanize/Clear qui sont du quotidien, dans la carte la plus en vue.
 - **Proposition** : sortir Compact de la carte EDIT (menu Pattern, ou un menu « More »), garder
@@ -437,8 +454,8 @@ que UI-02 doit maintenant rendre lisible.
 
 - **Priorité** : P2 — **Type** : manquant — **Effort** : S
 - **Où** : `crates/ordrumbox-ui/src/view/header.rs` (rangée des vues, deux lignes),
-  `crates/ordrumbox-ui/src/session_panel_edit.rs:25` (`toggle_track_editor`), `:33`
-  (`toggle_note_editor`), `crates/ordrumbox-ui/src/menu/build.rs:170-171`.
+  `crates/ordrumbox-ui/src/session_panel_edit.rs` (`toggle_track_editor`,
+  `toggle_note_editor`), `crates/ordrumbox-ui/src/menu/build.rs` (`view_menu`).
 - **Constat** : l'éditeur de pistes (F2) et l'éditeur de notes (F7) n'ont aucun bouton dans
   l'en-tête ; ils ne se découvrent que par le menu View ou le clavier.
 - **Proposition** : deux boutons `TRACK` et `NOTE` qui appellent `toggle_track_editor` et
@@ -454,6 +471,41 @@ que UI-02 doit maintenant rendre lisible.
 - **Risques** : hauteur de l'en-tête (`HEADER_CONTROLS_HEIGHT`), `min_window_size`, captures ; à
   traiter avec UI-14 plutôt qu'avant.
 
+### UI-20 — La boucle suit le mode, pas la vue — ✅ fait (option A)
+
+- **Priorité** : P1 — **Type** : cohérence — **Effort** : S
+- **Où** : `crates/ordrumbox-ui/src/session_transport.rs` (`loop_of_song`, `has_loop` et les
+  commandes de boucle qui l'appellent), `crates/ordrumbox-ui/src/session_song_loop.rs`
+  (`loop_measures_span`).
+- **Constat** : `loop_of_song` vaut `is_song_mode() || song_view_open()`. Ouvrir la vue chanson en
+  mode Pattern fait donc viser la boucle de la chanson aux commandes de boucle, alors que Space joue
+  le motif. C'est ce que D1 interdit : une vue qui change en silence ce que vise une commande. Reste
+  de UI-01 et UI-02, sans ticket jusqu'ici.
+- **Proposition** :
+  - **A (recommandé)** : `loop_of_song` ne dépend que du mode (`is_song_mode()`), comme REC. La vue
+    chanson ouverte en mode Pattern montre la boucle de la chanson sans la commander.
+  - **B** : garder la règle actuelle, mais badger les commandes de boucle (`SONG`) quand elles
+    visent la chanson en mode Pattern, comme les cartes de UI-02.
+- **Acceptation** : en mode Pattern, poser, effacer ou basculer la boucle agit sur la boucle du
+  motif, vue chanson ouverte ou non (A) ; ou la cible est badgée (B). Aucun contrôle ne bouge.
+- **Tests** : scénario « mode Pattern, vue chanson ouverte, commande de boucle » qui vérifie la
+  boucle touchée ; idem en mode Song ; tests de `session_song_loop.rs` toujours verts.
+- **Risques** : changement de comportement voulu, à noter dans `DEVELOPMENT.md` (« Changes of
+  behaviour ») ; `README.md` et `docs/user-manual.html` si la boucle y est décrite.
+- **Ce qui a changé** (option A) :
+  - `loop_of_song` a disparu. Un `LoopTarget` (`Pattern`, `Song`, `menu_action.rs`) dit quelle boucle
+    vise une commande : `toggle_loop`, `clear_loop` et `loop_menu` le prennent en paramètre.
+  - Ctrl+L, Play > Loop et Play > Clear the loop visent `mode_loop()` (le mode seul) ; la coche du
+    menu suit la même boucle (`is_loop_playing`).
+  - Les boutons LOOP et CLEAR de la carte ARRANGE (badgée `SONG`) et le menu de la règle de la
+    chanson visent toujours la chanson ; le menu de la règle de la grille et du piano roll, le motif.
+  - « Play > Loop the song » devient « Play > Loop », actif sans chanson.
+  - Docs : `README.md`, `docs/user-manual.html`, `DEVELOPMENT.md` (« Changes of behaviour »).
+- **Tests** : `the_loop_commands_follow_the_mode_and_the_song_view_keeps_its_own`
+  (`session_song_loop.rs`).
+- **Reste** : un seul drapeau `is_loop_on` sert aux deux boucles ; couper celle du motif coupe aussi
+  celle de la chanson. Hors de UI-20.
+
 ---
 
 ## Décisions de design à trancher
@@ -461,9 +513,9 @@ que UI-02 doit maintenant rendre lisible.
 Ces points conditionnent plusieurs tickets ; les trancher avant de coder évite des allers-retours.
 
 - **D1 — Vue vs mode** (UI-01) : **tranchée** — une vue ne change jamais le mode ; le commutateur
-  PATT/SONG est la seule autorité (option A). UI-02 doit maintenant rendre ce mode lisible.
-- **D2 — Identité de l'en-tête** (UI-02, UI-16) : badges de mode + commutateur lisible (recommandé),
-  ou bande de mode dédiée ; dans tous les cas, jamais de changement de domaine silencieux.
+  PATT/SONG est la seule autorité (option A) ; UI-02 rend ce mode lisible (badge de la carte PLAY).
+- **D2 — Identité de l'en-tête** (UI-02, UI-16) : **tranchée** — badges (`SONG` avant le titre des
+  cartes de la chanson, le mode au bout de la bande PLAY, `NEXT` en badge d'état), sans bande dédiée.
 - **D3 — Espace réservé** (UI-13, UI-14) : garder la règle « aucun décalage » et remplir les zones
   vides, ou ajouter un mode compact par panneau.
 - **D4 — Largeur** (UI-14) : en-tête à deux rangées (recommandé) ou cartes repliables.

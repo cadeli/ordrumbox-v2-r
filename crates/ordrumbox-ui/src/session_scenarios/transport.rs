@@ -71,9 +71,9 @@ fn a_loop_keeps_the_song_in_its_measures_and_playing_on() {
     assert_eq!(seen.into_iter().collect::<Vec<_>>(), [1, 2], "only the looped measures play, again and again");
     assert!(heard > 0.0);
     // Cleared, the song goes on to its end.
-    s.clear_loop();
+    s.clear_loop(s.mode_loop());
     assert_eq!(s.song_loop_region(), None);
-    s.clear_loop();
+    s.clear_loop(s.mode_loop());
     assert!(s.message.starts_with("no loop"));
     // A loop of one song does not apply to another.
     s.loop_to(0);

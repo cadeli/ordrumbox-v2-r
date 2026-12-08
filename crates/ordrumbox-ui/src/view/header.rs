@@ -16,21 +16,52 @@ use ordrumbox_core::{Macro, Trigger};
 /// help gives the whole name).
 pub const MACROS: [(Macro, &str); 3] = [(Macro::Energy, "NRG"), (Macro::Complexity, "CPLX"), (Macro::Variation, "VAR")];
 
-/// The pattern card's title while the pattern shown waits for the one
-/// playing to end its loop.
-pub const WAITING_TITLE: &str = "NEXT";
-/// The pattern card's title in song mode, where it holds the song list.
-pub const SONG_TITLE: &str = "SONG";
-/// The live card's title in song mode, where it holds the arrangement's
+/// The badge before the title of every card that acts on the song (in the
+/// song view): the song list in the pattern card's place, the spectrum, the
+/// arrangement. A card never changes its domain without it.
+pub const SONG_BADGE: &str = "SONG";
+/// The badge at the right end of the pattern card's band while the pattern
+/// shown waits for the one playing to end its loop. A state, never a title.
+pub const WAITING_BADGE: &str = "NEXT";
+/// The live card's title in the song view, where it holds the arrangement's
 /// buttons.
 pub const ARRANGE_TITLE: &str = "ARRANGE";
 
 /// The title of the card that takes the place of the edit and generation
-/// cards in song mode, where they have nothing to act on.
+/// cards in the song view, where they have nothing to act on.
 pub const SPECTRUM_TITLE: &str = "SPECTRUM";
 
-/// The mode switch's labels: what the window edits and plays.
+/// The mode switch's labels: what the window edits and plays. The one
+/// chosen is also the badge at the right end of the PLAY card's band: what
+/// PLAY, Space, BPM and REC act on, whatever the view.
 pub const MODES: [&str; 2] = ["PATT", "SONG"];
+
+/// A badge's padding round its word, across and down, and the space after
+/// it (at scale 1).
+const BADGE_PAD_X: i32 = 3;
+const BADGE_PAD_Y: i32 = 1;
+const BADGE_GAP: i32 = 4;
+
+/// The chip of a badge whose `word` starts at `x`, on a title band whose
+/// text is at `y`.
+#[must_use]
+pub fn badge_chip(x: i32, y: i32, word: &str, s: Scale) -> Rect {
+    let (pad_x, pad_y) = (BADGE_PAD_X * s, BADGE_PAD_Y * s);
+    Rect::new(x - pad_x, y - pad_y, text_width(word, s) + 2 * pad_x, 8 * s + 2 * pad_y)
+}
+
+/// How far the text after a badge whose `word` starts at `x` begins.
+#[must_use]
+pub fn after_badge(x: i32, word: &str, s: Scale) -> i32 {
+    x + text_width(word, s) + (BADGE_PAD_X + BADGE_GAP) * s
+}
+
+/// Where the word of a badge at the right end of a band starts: its chip's
+/// right edge at `right`.
+#[must_use]
+pub fn right_badge_x(right: i32, word: &str, s: Scale) -> i32 {
+    right - BADGE_PAD_X * s - text_width(word, s)
+}
 
 /// The header's cards, left to right.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -4,7 +4,7 @@
 //! lines, scale, key, energy and complexity), what plays live (Evolve,
 //! Perform, the variation macro, the triggers), the kit and the views. Every
 //! control that acts on the whole pattern is here; the menus keep them too.
-//! In song mode, a spectrum of the sound playing takes the place of the
+//! In the song view, a spectrum of the sound playing takes the place of the
 //! edit and generation cards, and the song's buttons that of the pattern's
 //! and the live card's (`session_song_cards.rs`).
 
@@ -18,7 +18,7 @@ use super::Session;
 use super::session_labels::style_label;
 use super::session_panel::PanelLayout;
 use super::session_types::{PlayMode, Workspace};
-use crate::canvas::{Canvas, fit};
+use crate::canvas::{Canvas, Rgb, fit};
 use crate::control::Spec;
 use crate::font;
 use crate::menu::Command;
@@ -94,25 +94,41 @@ impl Session {
         }
     }
 
-    /// The cards' titles in their bands. The pattern card's says SONG in
-    /// song mode, and NEXT (blinking) while the pattern shown waits for the
-    /// one playing to end its loop, framing the list.
+    /// The cards' titles in their bands, each one what the card holds; the
+    /// badges say the rest without renaming a card. In the song view, a SONG
+    /// badge before the title of every card that acts on the song; the PLAY
+    /// card's band ends with the mode's badge (what PLAY and Space play,
+    /// whatever the view); the pattern card's with NEXT (blinking) while the
+    /// pattern shown waits for the one playing to end its loop, the list
+    /// framed.
     fn card_titles(&self, layout: &mut PanelLayout, c: &HeaderControls, s: Scale) {
-        let waiting = self.waiting_blink().filter(|_| self.workspace != Workspace::Song);
+        let song_view = self.workspace == Workspace::Song;
+        let waiting = self.waiting_blink().filter(|_| !song_view);
         for (r, card) in self.shown_cards(c) {
-            let (title, color) = match card {
-                None => (view::SPECTRUM_TITLE, theme::text()),
-                Some(HeaderCard::Pattern) if self.workspace == Workspace::Song => (view::SONG_TITLE, theme::text()),
-                Some(HeaderCard::Live) if self.workspace == Workspace::Song => (view::ARRANGE_TITLE, theme::text()),
-                Some(HeaderCard::Pattern) if waiting.is_some() => {
-                    (view::WAITING_TITLE, if waiting == Some(true) { theme::LIVE } else { theme::muted() })
-                }
-                Some(card) => (card.title(), theme::text()),
-            };
             let y = r.y + (CARD_HEAD * s - 8 * s) / 2 + s.px();
-            let x = c.title_x(card, TITLE_PAD * s, s);
-            let title = fit(title, r.x + r.w - TITLE_PAD * s - x, s);
-            layout.items.push(Item::text(x, y, title, color, s));
+            let mut x = c.title_x(card, TITLE_PAD * s, s);
+            let (is_song_card, title) = card_head(card, song_view);
+            if is_song_card {
+                push_badge(layout, (x, y), view::SONG_BADGE, Some(theme::ACCENT), s);
+                x = view::after_badge(x, view::SONG_BADGE, s);
+            }
+            if !title.is_empty() {
+                let title = fit(title, r.x + r.w - TITLE_PAD * s - x, s);
+                layout.items.push(Item::text(x, y, title, theme::text(), s));
+            }
+            let right = r.x + r.w - TITLE_PAD * s;
+            match card {
+                Some(HeaderCard::Transport) => {
+                    let word = view::MODES[usize::from(self.is_song_mode())];
+                    push_badge(layout, (view::right_badge_x(right, word, s), y), word, Some(theme::ACCENT), s);
+                }
+                Some(HeaderCard::Pattern) if waiting.is_some() => {
+                    let word = view::WAITING_BADGE;
+                    let fill = waiting.filter(|on| *on).map(|_| theme::LIVE);
+                    push_badge(layout, (view::right_badge_x(right, word, s), y), word, fill, s);
+                }
+                _ => {}
+            }
         }
         if waiting == Some(true) {
             let r = c.pattern;
@@ -280,6 +296,31 @@ impl Session {
     }
 }
 
+/// Whether a card acts on the song (its SONG badge), and its title: what
+/// it holds. The pattern card holds the song list in the song view, which
+/// its badge says alone.
+const fn card_head(card: Option<HeaderCard>, song_view: bool) -> (bool, &'static str) {
+    match card {
+        None => (true, view::SPECTRUM_TITLE),
+        Some(HeaderCard::Pattern) if song_view => (true, ""),
+        Some(HeaderCard::Live) if song_view => (true, view::ARRANGE_TITLE),
+        Some(card) => (false, card.title()),
+    }
+}
+
+/// A badge: `word` at `at` on its chip, filled with `fill` (the word in the
+/// panel's colour on it), or hollow, the word muted.
+fn push_badge(layout: &mut PanelLayout, at: (i32, i32), word: &str, fill: Option<Rgb>, s: Scale) {
+    let color = match fill {
+        Some(fill) => {
+            layout.items.push(Item::new(None, view::badge_chip(at.0, at.1, word, s), Kind::Mark { color: fill }));
+            crate::panel::background_color()
+        }
+        None => theme::muted(),
+    };
+    layout.items.push(Item::text(at.0, at.1, word, color, s));
+}
+
 /// Buttons that run the menus' `buttons`, one in each of `rects`.
 fn command_buttons<const N: usize>(layout: &mut PanelLayout, buttons: &[(&str, Command); N], rects: [Rect; N]) {
     for ((label, command), rect) in buttons.iter().zip(rects) {
@@ -329,4 +370,104 @@ fn beat_choices(current: i32) -> (Vec<String>, usize) {
         at
     });
     (beats.iter().map(i32::to_string).collect(), selected)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::session_song::tests::{SIZE, session};
+    use super::*;
+    use crate::canvas::text_width;
+
+    /// The header's texts in the title band of `card`: their words, left to right.
+    fn band_words(s: &Session, card: Rect) -> Vec<String> {
+        let items = s.panel_layout(SIZE.0, SIZE.1, SIZE.2).items;
+        let band = Rect::new(card.x, card.y, card.w, CARD_HEAD);
+        let mut words: Vec<(i32, String)> = items
+            .iter()
+            .filter_map(|item| match &item.kind {
+                Kind::Text { text, .. } if band.contains(item.rect.x, item.rect.y) => Some((item.rect.x, text.clone())),
+                _ => None,
+            })
+            .collect();
+        words.sort();
+        words.into_iter().map(|(_, word)| word).collect()
+    }
+
+    #[test]
+    fn header_cards_have_one_title_each() {
+        let titles: Vec<&str> = HeaderCard::ALL.iter().map(|card| card.title()).collect();
+        for (i, title) in titles.iter().enumerate() {
+            assert!(!titles[..i].contains(title), "{title} twice");
+            assert!(![view::WAITING_BADGE, view::SONG_BADGE].contains(title), "{title} is a badge");
+            assert!(!view::MODES.contains(title), "{title} is a mode");
+        }
+        for song_view in [false, true] {
+            for card in HeaderCard::ALL.map(Some).into_iter().chain([None]) {
+                let (_, title) = card_head(card, song_view);
+                assert!(![view::WAITING_BADGE, view::SONG_BADGE].contains(&title), "{card:?}: {title}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_song_view_badges_its_cards_and_the_play_card_says_the_mode() {
+        let mut s = session();
+        let c = view::header_controls(SIZE.2);
+        assert!(s.song_view_open() && !s.is_song_mode());
+        assert_eq!(band_words(&s, c.card(HeaderCard::Transport)), ["PLAY", "PATT"]);
+        assert_eq!(band_words(&s, c.card(HeaderCard::Pattern)), [view::SONG_BADGE]);
+        assert_eq!(band_words(&s, c.spectrum_card()), [view::SONG_BADGE, view::SPECTRUM_TITLE]);
+        assert_eq!(band_words(&s, c.card(HeaderCard::Live)), [view::SONG_BADGE, view::ARRANGE_TITLE]);
+        assert_eq!(band_words(&s, c.card(HeaderCard::Kit)), ["KIT"]);
+        s.show_mode(PlayMode::Song);
+        assert_eq!(band_words(&s, c.card(HeaderCard::Transport)), ["PLAY", "SONG"]);
+        s.toggle_song_view();
+        assert!(s.is_song_mode(), "the view leaves the mode");
+        assert_eq!(band_words(&s, c.card(HeaderCard::Transport)), ["PLAY", "SONG"]);
+        assert_eq!(band_words(&s, c.card(HeaderCard::Pattern)), ["PATTERN"]);
+        assert_eq!(band_words(&s, c.card(HeaderCard::Live)), ["LIVE", view::EVOLVE_LABEL]);
+    }
+
+    #[test]
+    fn the_badges_fit_their_bands_beside_the_titles() {
+        let inside = |inner: Rect, outer: Rect| {
+            inner.x >= outer.x
+                && inner.y >= outer.y
+                && inner.x + inner.w <= outer.x + outer.w
+                && inner.y + inner.h <= outer.y + outer.h
+        };
+        for quarters in 4..=Scale::MAX.quarters() {
+            let s = Scale::from_quarters(quarters);
+            let c = view::header_controls(s);
+            let y_of = |r: Rect| r.y + (CARD_HEAD * s - 8 * s) / 2 + s.px();
+            let band = |r: Rect| Rect::new(r.x, r.y, r.w, CARD_HEAD * s);
+            // Left badges, then their titles: SONG before ARRANGE, SPECTRUM, nothing.
+            for (card, title) in [
+                (Some(HeaderCard::Pattern), ""),
+                (Some(HeaderCard::Live), view::ARRANGE_TITLE),
+                (None, view::SPECTRUM_TITLE),
+            ] {
+                let r = card.map_or(c.spectrum_card(), |card| c.card(card));
+                let x = c.title_x(card, TITLE_PAD * s, s);
+                let chip = view::badge_chip(x, y_of(r), view::SONG_BADGE, s);
+                assert!(inside(chip, band(r)), "scale {s}: {card:?}");
+                let after = view::after_badge(x, view::SONG_BADGE, s);
+                assert!(after > chip.x + chip.w, "scale {s}: {card:?}");
+                assert!(after + text_width(title, s) <= r.x + r.w - TITLE_PAD * s, "scale {s}: {card:?}");
+            }
+            // Right badges, clear of the titles they share a band with.
+            for (card, words) in
+                [(HeaderCard::Transport, &view::MODES[..]), (HeaderCard::Pattern, &[view::WAITING_BADGE][..])]
+            {
+                let r = c.card(card);
+                let title_end = c.title_x(Some(card), TITLE_PAD * s, s) + text_width(card.title(), s);
+                for word in words {
+                    let x = view::right_badge_x(r.x + r.w - TITLE_PAD * s, word, s);
+                    let chip = view::badge_chip(x, y_of(r), word, s);
+                    assert!(inside(chip, band(r)), "scale {s}: {card:?} {word}");
+                    assert!(chip.x > title_end, "scale {s}: {card:?} {word}");
+                }
+            }
+        }
+    }
 }

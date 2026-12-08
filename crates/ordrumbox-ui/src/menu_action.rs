@@ -70,11 +70,20 @@ pub enum SongAction {
     SplitClip(usize, u32),
 }
 
-/// An action of the loop's menu (the song ruler's).
+/// The loop a loop command acts on: the pattern's or the song's.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LoopTarget {
+    Pattern,
+    Song,
+}
+
+/// An action of the loop's menu (a ruler's, the song's or the pattern's).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LoopAction {
-    Toggle,
-    Clear,
+    /// That loop turned on or off, its ends kept.
+    Toggle(LoopTarget),
+    /// That loop removed.
+    Clear(LoopTarget),
     /// An empty measure inserted at this one.
     InsertMeasure(u32),
     /// Measures `first..end` deleted, with their clips and automation.
