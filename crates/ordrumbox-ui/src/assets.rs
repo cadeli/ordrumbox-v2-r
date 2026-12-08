@@ -19,37 +19,37 @@ pub const ENV_VAR: &str = "ORDRUMBOX_ASSETS";
 
 #[derive(Debug)]
 pub struct Assets {
-    pub library: Library,
-    pub report: LoadReport,
+    pub(crate) library: Library,
+    pub(crate) report: LoadReport,
     /// The demos, a style per file of `data/demos/`, in file name order.
-    pub demos: Vec<DemoStyle>,
-    pub kits: Vec<Kit>,
-    pub scales: Scales,
+    pub(crate) demos: Vec<DemoStyle>,
+    pub(crate) kits: Vec<Kit>,
+    pub(crate) scales: Scales,
     /// Scales of `scales.json` that could not be read (not used).
-    pub scale_issues: Vec<Issue>,
+    pub(crate) scale_issues: Vec<Issue>,
     /// Synth presets (`synth_presets.json`).
-    pub synths: SynthPresets,
+    pub(crate) synths: SynthPresets,
     /// Values of `synth_presets.json` a patch cannot read (their defaults played).
-    pub synth_issues: Vec<Issue>,
+    pub(crate) synth_issues: Vec<Issue>,
     /// The styles the drum generation follows (`styles.json`).
-    pub styles: Styles,
+    pub(crate) styles: Styles,
     /// Values of `styles.json` that could not be read (their defaults used).
-    pub style_issues: Vec<Issue>,
-    pub bank: SampleBank,
+    pub(crate) style_issues: Vec<Issue>,
+    pub(crate) bank: SampleBank,
     /// Samples that could not be read or decoded.
-    pub sample_errors: Vec<String>,
+    pub(crate) sample_errors: Vec<String>,
     /// Where samples are read from.
-    pub sources: SampleSources,
+    pub(crate) sources: SampleSources,
     /// The user's `kits.json` could not be read: the assets' kits are used
     /// and kit edits are not saved (so as not to overwrite it).
-    pub kits_error: Option<String>,
+    pub(crate) kits_error: Option<String>,
     /// Kits and samples left out, by source: the user's `kits.json` and the
     /// assets' (malformed), `kits/` (no such file, no folder).
-    pub kit_issues: Vec<(String, Vec<Issue>)>,
+    pub(crate) kit_issues: Vec<(String, Vec<Issue>)>,
     /// Asset files that could not be read (`kits.json`, `scales.json`,
     /// `synth_presets.json`, `styles.json`, `demos/`): what they hold is
     /// missing; a demo file with values repaired.
-    pub errors: Vec<String>,
+    pub(crate) errors: Vec<String>,
 }
 
 /// Where a sample url is read: the user's samples folder first, then the
@@ -302,9 +302,9 @@ mod tests {
         let assets = repository_assets();
         assert_eq!(assets.sample_errors, Vec::<String>::new());
         let sample_count: usize = assets.kits.iter().map(|k| k.samples.len()).sum();
-        assert_eq!(assets.bank.samples.len(), sample_count);
-        for s in &assets.bank.samples {
-            assert!(s.buffer.frames() > 0 && s.buffer.sample_rate > 0, "{} is empty", s.sample.path);
+        assert_eq!(assets.bank.samples().len(), sample_count);
+        for s in assets.bank.samples() {
+            assert!(s.buffer.frames() > 0 && s.buffer.sample_rate() > 0, "{} is empty", s.sample.path);
         }
     }
 

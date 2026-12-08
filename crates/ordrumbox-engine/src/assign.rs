@@ -57,25 +57,25 @@ fn preset_match_key(key: &str) -> &str {
 }
 
 /// The auto-assignment over a list of sounds, with kit `kit` selected.
-pub struct AutoAssign<'a> {
+pub struct AutoAssign<'a, P: FnMut(usize) -> usize> {
     candidates: Vec<Candidate<'a>>,
     kit: &'a str,
     /// Whether the matching stays in the selected kit, never looking at another.
     kit_only: bool,
     catalog: &'a Catalog,
-    pick: &'a mut dyn FnMut(usize) -> usize,
+    pick: &'a mut P,
 }
 
-impl std::fmt::Debug for AutoAssign<'_> {
+impl<P: FnMut(usize) -> usize> std::fmt::Debug for AutoAssign<'_, P> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("AutoAssign").field("kit", &self.kit).field("candidates", &self.candidates.len()).finish()
     }
 }
 
-impl<'a> AutoAssign<'a> {
-    pub fn new(bank: &'a SampleBank, kit: &'a str, pick: &'a mut dyn FnMut(usize) -> usize) -> Self {
+impl<'a, P: FnMut(usize) -> usize> AutoAssign<'a, P> {
+    pub fn new(bank: &'a SampleBank, kit: &'a str, pick: &'a mut P) -> Self {
         let candidates =
-            bank.samples.iter().map(|s: &'a BankSample| Candidate { kit: &s.kit, key: s.sample.key.as_deref() });
+            bank.samples().iter().map(|s: &'a BankSample| Candidate { kit: &s.kit, key: s.sample.key.as_deref() });
         Self { candidates: candidates.collect(), kit, kit_only: false, catalog: instruments::catalog(), pick }
     }
 
@@ -86,7 +86,7 @@ impl<'a> AutoAssign<'a> {
     }
 
     /// The matching over the synth presets, all in one kit.
-    fn over_synths(synths: &'a SynthPresets, pick: &'a mut dyn FnMut(usize) -> usize) -> Self {
+    fn over_synths(synths: &'a SynthPresets, pick: &'a mut P) -> Self {
         let candidates =
             synths.keys().into_iter().map(|key| Candidate { kit: SYNTH_KIT, key: Some(preset_match_key(key)) });
         Self {
@@ -267,14 +267,14 @@ pub fn substitute_for(track_name: &str, sample_key: Option<&str>) -> Option<Stri
 
 /// The synth preset whose name matches a track named `name`, by the rules of
 /// the auto-assignment; `None` when none does.
-pub fn synth_for(name: &str, synths: &SynthPresets, pick: &mut dyn FnMut(usize) -> usize) -> Option<String> {
+pub fn synth_for(name: &str, synths: &SynthPresets, pick: &mut impl FnMut(usize) -> usize) -> Option<String> {
     let found = AutoAssign::over_synths(synths, pick).matching(name)?;
     synths.keys().get(found).map(|key| (*key).to_owned())
 }
 
 /// The synth preset named after a track named `name` (`KICK_SYNTH` for a kick,
 /// `BASS_FM` for a bass), without the catalog's substitutes; `None` when none is.
-fn synth_named(name: &str, synths: &SynthPresets, pick: &mut dyn FnMut(usize) -> usize) -> Option<String> {
+fn synth_named(name: &str, synths: &SynthPresets, pick: &mut impl FnMut(usize) -> usize) -> Option<String> {
     let found = AutoAssign::over_synths(synths, pick).in_kit(name)?;
     synths.keys().get(found).map(|key| (*key).to_owned())
 }
@@ -288,7 +288,7 @@ pub fn assign_pattern(
     bank: &SampleBank,
     kit: &str,
     synths: &SynthPresets,
-    pick: &mut dyn FnMut(usize) -> usize,
+    pick: &mut impl FnMut(usize) -> usize,
 ) -> Vec<TrackSound> {
     pattern.tracks.iter().map(|track| assign_track(track, bank, kit, synths, pick)).collect()
 }
@@ -298,7 +298,7 @@ pub fn assign_track(
     bank: &SampleBank,
     kit: &str,
     synths: &SynthPresets,
-    pick: &mut dyn FnMut(usize) -> usize,
+    pick: &mut impl FnMut(usize) -> usize,
 ) -> TrackSound {
     match assign_sound(track, bank, kit, synths, pick) {
         TrackSound::Synth { key, .. } => TrackSound::Synth { key, sample: track_sample(track, bank, kit) },
@@ -325,7 +325,7 @@ fn assign_sound(
     bank: &SampleBank,
     kit: &str,
     synths: &SynthPresets,
-    pick: &mut dyn FnMut(usize) -> usize,
+    pick: &mut impl FnMut(usize) -> usize,
 ) -> TrackSound {
     if track.use_synth {
         let key = track.synth_preset.as_deref().filter(|k| synths.get(k).is_some()).map(str::to_owned);
@@ -345,13 +345,13 @@ fn assign_sound(
             .and_then(|path| bank.find_path(path))
             .map_or(TrackSound::None, TrackSound::Sample);
     }
-    if bank.samples.is_empty() || kit.is_empty() {
+    if bank.samples().is_empty() || kit.is_empty() {
         // No kit to play: only a melodic track gets its preset (below).
         return melodic_synth(track, synths, pick).unwrap_or_default();
     }
     // The instrument, or a variant of it, in the selected kit.
     let own = AutoAssign::new(bank, kit, pick).kit_only().matching(&track.name);
-    if let Some(i) = own.filter(|&i| substitute_for(&track.name, bank.samples[i].sample.key.as_deref()).is_none()) {
+    if let Some(i) = own.filter(|&i| substitute_for(&track.name, bank.samples()[i].sample.key.as_deref()).is_none()) {
         return TrackSound::Sample(i);
     }
     // A sound the selected kit lacks: the synth preset of its name, before another kit's sample.
@@ -359,7 +359,7 @@ fn assign_sound(
         return synth(key);
     }
     let sample = AutoAssign::new(bank, kit, pick).sample_for(&track.name);
-    let own = sample.filter(|&i| substitute_for(&track.name, bank.samples[i].sample.key.as_deref()).is_none());
+    let own = sample.filter(|&i| substitute_for(&track.name, bank.samples()[i].sample.key.as_deref()).is_none());
     if let Some(i) = own {
         return TrackSound::Sample(i);
     }
@@ -368,7 +368,7 @@ fn assign_sound(
 
 /// For a melodic track no sample of its instrument plays: the synth preset of its
 /// name or of a substitute, rather than a drum sound or another instrument's.
-fn melodic_synth(track: &Track, synths: &SynthPresets, pick: &mut dyn FnMut(usize) -> usize) -> Option<TrackSound> {
+fn melodic_synth(track: &Track, synths: &SynthPresets, pick: &mut impl FnMut(usize) -> usize) -> Option<TrackSound> {
     if !is_melodic(&track.name) {
         return None;
     }
@@ -460,7 +460,7 @@ mod tests {
             },
             buffer: ordrumbox_dsp::SampleBuffer::mono(vec![0.0], 44_100).into(),
         };
-        let bank = SampleBank { samples: vec![sample("a", "KICK"), sample("b", "KICK"), sample("b", "TOM")] };
+        let bank = SampleBank::from_samples(vec![sample("a", "KICK"), sample("b", "KICK"), sample("b", "TOM")]);
         let presets = synths(&["KICK_SYNTH"]);
         let track = |name: &str| Track { name: name.to_owned(), ..Track::default() };
         let mut first = |_: usize| 0;
@@ -484,7 +484,7 @@ mod tests {
             },
             buffer: ordrumbox_dsp::SampleBuffer::mono(vec![0.0], 44_100).into(),
         };
-        let bank = SampleBank { samples: vec![sample("a", "KICK"), sample("a", "SNARE"), sample("b", "SNARE")] };
+        let bank = SampleBank::from_samples(vec![sample("a", "KICK"), sample("a", "SNARE"), sample("b", "SNARE")]);
         let presets = synths(&["BASS_FM"]);
         let synth_track = |name: &str| Track {
             name: name.to_owned(),

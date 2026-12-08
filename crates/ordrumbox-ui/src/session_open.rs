@@ -9,10 +9,14 @@ use super::session_playback::Playback;
 use super::session_resume::is_first_start;
 use super::session_saving::Saving;
 use super::session_selection::Selection;
+use super::session_synth_presets::Synths;
 use super::session_toast::Flash;
 use super::session_transport::Transport;
 use super::session_types::{PlayMode, Workspace};
-use super::{Session, session_mixer, session_output, session_roll, session_song, session_synth, session_update};
+use super::{
+    Session, session_mixer, session_output, session_roll, session_song, session_synth, session_synth_presets,
+    session_update,
+};
 use crate::action_log::ActionLog;
 use crate::audio_output::StartOutput;
 use crate::editors::EditorState;
@@ -64,7 +68,7 @@ impl Opened {
 
 /// The root note of each sample of `bank` that has one (key, MIDI note), for MIDI files.
 fn root_notes(bank: &SampleBank) -> Vec<(String, f64)> {
-    bank.samples.iter().filter_map(|s| Some((s.sample.key.clone()?, s.sample.root_midi?))).collect()
+    bank.samples().iter().filter_map(|s| Some((s.sample.key.clone()?, s.sample.root_midi?))).collect()
 }
 
 /// The message of the starter library when no file keeps its edits.
@@ -109,20 +113,16 @@ impl Session {
         if library.synths.is_none() {
             library.synths = Self::read_user_synths(store::saved_synths_path(), &assets.synths, &mut status);
         }
-        let synths = session_synth::merged_synths(library.synths.as_ref(), &assets.synths);
+        let synths = session_synth_presets::merged_synths(library.synths.as_ref(), &assets.synths);
         let mut session = Self::new(library, kits, status);
-        session.saving.first_start = !in_memory && is_first_start(store::settings_path().as_deref());
-        session.synths.assets = assets.synths;
-        session.synths.presets = synths.clone();
-        session.synths.revision = Some(session.editor.revision());
+        let is_first_start = !in_memory && is_first_start(store::settings_path().as_deref());
+        session.saving.set_start(store::projects_dir(), is_first_start);
+        session.saving.set_library_file(library_path, on_disk);
+        session.synths = Synths::new(synths.clone(), assets.synths, session.editor.revision());
+        session.generators.set_sources(assets.scales.clone(), assets.styles.clone());
         session.assets_dir = Some(dir);
         session.demo_styles = assets.demos;
-        session.saving.projects_dir = store::projects_dir();
-        session.generators.scales = assets.scales.clone();
-        session.generators.styles = assets.styles.clone();
         session.roots = root_notes(&assets.bank);
-        session.saving.library_path = library_path;
-        session.saving.on_disk = on_disk;
         session.message = message;
         session.attach_sound(assets.bank, assets.scales, synths, start_output);
         session.open_settings(store::settings_path());
@@ -248,7 +248,7 @@ impl Session {
             kit_revision: None,
             kit_editor: KitEditor::default(),
             piano_octave: 0,
-            synths: session_synth::Synths::default(),
+            synths: session_synth_presets::Synths::default(),
             pattern_index: 0,
             workspace: Workspace::Grid,
             mode: PlayMode::Pattern,

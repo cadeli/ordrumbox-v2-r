@@ -82,13 +82,6 @@ fn heard(pattern: &Pattern, keep: impl Fn(InstrumentFamily) -> bool) -> Vec<usiz
         .collect()
 }
 
-fn is_secondary_drum(family: InstrumentFamily) -> bool {
-    matches!(
-        family,
-        InstrumentFamily::Hat | InstrumentFamily::Clap | InstrumentFamily::Cowbell | InstrumentFamily::Perc
-    )
-}
-
 /// Every other note of one line (drawn by `rng`) an octave up.
 pub(super) fn octave_moves(pattern: &Pattern, rng: &mut Rng) -> Vec<Move> {
     let lines: Vec<usize> = (0..pattern.tracks.len()).filter(|&t| is_line(pattern, t, &pattern.tracks[t])).collect();
@@ -109,7 +102,7 @@ pub(super) fn double_moves(pattern: &Pattern, span: &Range<u32>, rng: &mut Rng) 
 
 /// The steps of one secondary drum (drawn by `rng`) shuffled: each step plays another's.
 pub(super) fn shuffle_moves(pattern: &Pattern, rng: &mut Rng) -> Vec<Move> {
-    let Some(&t) = rng.pick(&heard(pattern, is_secondary_drum)) else { return Vec::new() };
+    let Some(&t) = rng.pick(&heard(pattern, InstrumentFamily::is_secondary_drum)) else { return Vec::new() };
     let grid = Grid::of(pattern, &pattern.tracks[t]);
     let mut sources: Vec<u32> = (0..grid.step_count).collect();
     rng.shuffle(&mut sources);

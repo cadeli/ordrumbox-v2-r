@@ -11,9 +11,10 @@ use std::sync::Arc;
 
 use ordrumbox_core::json;
 use ordrumbox_core::{Library, Rng, Scales};
+use ordrumbox_dsp::SampleBuffer;
 use ordrumbox_engine::kit::{BankSample, Kit, KitSample};
 use ordrumbox_engine::offline::{self, EXPORT_RATE, RenderSetup};
-use ordrumbox_engine::{AudioSide, Controller, Mode, Position, SampleBank, SampleBuffer, SynthPresets};
+use ordrumbox_engine::{AudioSide, Controller, Mode, Position, SampleBank, SynthPresets};
 use ordrumbox_logic::midi::{self, PPQN, smf};
 
 use super::Session;
@@ -38,7 +39,7 @@ fn bank(rate: u32) -> Arc<SampleBank> {
         ..Default::default()
     };
     let buffer = SampleBuffer::mono(vec![0.5; 400], rate);
-    Arc::new(SampleBank { samples: vec![BankSample { kit: "x".into(), sample: instrument, buffer: buffer.into() }] })
+    Arc::new(SampleBank::from_samples(vec![BankSample { kit: "x".into(), sample: instrument, buffer: buffer.into() }]))
 }
 
 /// A session on `json` with sound.
@@ -90,16 +91,16 @@ const LIBRARY: &str = r#"{"songs":[{"name":"s","bpm":120,"clips":[{"pattern":"p"
 #[test]
 fn space_plays_the_playhead_advances_and_space_stops() {
     let (mut s, mut audio) = session(LIBRARY);
-    assert!(!s.playing());
+    assert!(!s.is_playing());
     s.toggle_play();
-    assert!(s.playing());
+    assert!(s.is_playing());
     assert!(run(&mut s, &mut audio, 1000) > 0.0);
     let first = position(&s).expect("playing");
     run(&mut s, &mut audio, 2000);
     let later = position(&s).expect("playing");
     assert!((later.pass, later.frame) > (first.pass, first.frame), "the playhead advances");
     s.toggle_play();
-    assert!(!s.playing());
+    assert!(!s.is_playing());
     run(&mut s, &mut audio, CALLBACK);
     assert_eq!(position(&s), None);
 }
@@ -111,7 +112,7 @@ fn a_click_on_a_grid_cell_sounds_the_note() {
     s.click(Spot::Cell { track: 0, beat: 1, step: 0 });
     assert_eq!(s.pattern().unwrap().tracks[0].notes.len(), 3);
     assert!(run(&mut s, &mut audio, 512) > 0.0);
-    assert!(!s.playing());
+    assert!(!s.is_playing());
     // A note, Shift+clicked: selected and heard, kept.
     run(&mut s, &mut audio, 4000);
     s.select_step_note(0, 0, 0);
@@ -449,11 +450,11 @@ fn demo_session(samples_dir: &Path) -> (Session, AudioSide) {
             samples.push(BankSample { kit: kit.into(), sample: instrument, buffer: buffer.into() });
         }
     }
-    let bank = SampleBank { samples };
+    let bank = SampleBank::from_samples(samples);
     let kits = ["a", "b"]
         .map(|name| Kit {
             name: name.into(),
-            samples: bank.samples.iter().filter(|s| s.kit == name).map(|s| s.sample.clone()).collect(),
+            samples: bank.samples().iter().filter(|s| s.kit == name).map(|s| s.sample.clone()).collect(),
             ..Kit::default()
         })
         .to_vec();

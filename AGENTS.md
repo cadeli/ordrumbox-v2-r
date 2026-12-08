@@ -31,7 +31,7 @@ ordrumbox-dsp     sample voice, synth voice, channel strip, master  no deps
 ordrumbox-logic   editor with undo/redo, generators, MIDI format    → core
 ordrumbox-engine  kits, WAV format, passes, engine, UI ↔ audio link → core, dsp
 ordrumbox-probe   sound measurements (command line, not shipped)    → core, dsp, engine
-ordrumbox-ui      session, views, input, MCP link, update check     → core, logic, engine, fontdue
+ordrumbox-ui      session, views, input, MCP link, update check     → core, dsp, logic, engine, fontdue
 ordrumbox-app     window, input translation, audio output, MIDI     → core, engine, ui, winit, softbuffer, cpal, midir, rfd
 xtask             `cargo xtask audit` (rules of this file)          no deps
 assets/           data/*.json and kits/**.wav, read at runtime; fonts/, built in

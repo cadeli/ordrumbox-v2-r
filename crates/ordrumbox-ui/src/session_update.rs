@@ -11,7 +11,7 @@ pub(super) struct Updates {
     settings: update::Settings,
     check: Option<update::Check>,
     newer_release: Option<update::Release>,
-    waker: Option<update::Waker>,
+    waker: Option<crate::Waker>,
 }
 
 impl Updates {
@@ -21,12 +21,12 @@ impl Updates {
     }
 
     /// The waker of the checks, taken (to keep it across a reload).
-    pub(super) fn take_waker(&mut self) -> Option<update::Waker> {
+    pub(super) fn take_waker(&mut self) -> Option<crate::Waker> {
         self.waker.take()
     }
 
     /// Keep `waker` for the checks, without checking now.
-    pub(super) fn keep_waker(&mut self, waker: update::Waker) {
+    pub(super) fn keep_waker(&mut self, waker: crate::Waker) {
         self.waker = Some(waker);
     }
 
@@ -52,7 +52,7 @@ impl Session {
     }
 
     /// Keep `waker` for the checks, and check now when it is due.
-    pub fn start_updates(&mut self, waker: update::Waker) {
+    pub fn start_updates(&mut self, waker: crate::Waker) {
         self.updates.waker = Some(waker);
         let now = update::now_secs();
         if self.updates.settings.due(now) {
@@ -82,12 +82,15 @@ impl Session {
     pub fn poll_updates(&mut self) -> bool {
         let Some(check) = &self.updates.check else { return false };
         let Some(outcome) = check.poll() else { return false };
-        let manual = check.manual;
+        let manual = check.is_manual();
         self.updates.check = None;
         match outcome {
             update::Outcome::Newer(release) => {
-                let line =
-                    format!("orDrumbox {} is available (this is {}): Help > Download", release.version, update::BUILD);
+                let line = format!(
+                    "orDrumbox {} is available (this is {}): Help > Download",
+                    release.version,
+                    crate::version::BUILD
+                );
                 if !self.status.contains(&line) {
                     self.status.push(line.clone());
                 }
@@ -97,10 +100,10 @@ impl Session {
                 self.updates.newer_release = Some(release);
             }
             update::Outcome::UpToDate if manual => {
-                self.message = format!("orDrumbox {} is up to date", update::BUILD);
+                self.message = format!("orDrumbox {} is up to date", crate::version::BUILD);
             }
             update::Outcome::NoRelease if manual => {
-                self.message = format!("no release published yet (this is {})", update::BUILD);
+                self.message = format!("no release published yet (this is {})", crate::version::BUILD);
             }
             update::Outcome::UpToDate | update::Outcome::NoRelease => return false,
             update::Outcome::Failed(e) if manual => self.message = format!("update check failed: {e}"),
@@ -112,7 +115,7 @@ impl Session {
     /// Help > User manual: the manual in the browser.
     pub(super) fn open_manual(&mut self) {
         const URL: &str = "https://www.ordrumbox.com/download/docs/user-manual.html";
-        self.message = match update::open_with_system(URL) {
+        self.message = match crate::process::open_with_system(URL) {
             Ok(()) => format!("opened {URL}"),
             Err(e) => e,
         };
@@ -124,7 +127,7 @@ impl Session {
             self.message = "no newer version found: Help > Check for updates".into();
             return;
         };
-        self.message = match update::open_with_system(&release.url) {
+        self.message = match crate::process::open_with_system(&release.url) {
             Ok(()) => format!("opened {}", release.url),
             Err(e) => e,
         };

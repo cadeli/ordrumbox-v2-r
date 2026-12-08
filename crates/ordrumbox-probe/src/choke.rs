@@ -97,9 +97,10 @@ mod tests {
     use std::sync::Arc;
 
     use ordrumbox_core::Scales;
+    use ordrumbox_dsp::SampleBuffer;
     use ordrumbox_engine::kit::{BankSample, KitSample};
     use ordrumbox_engine::offline::EXPORT_RATE;
-    use ordrumbox_engine::{SampleBank, SampleBuffer, SynthPresets};
+    use ordrumbox_engine::{SampleBank, SynthPresets};
 
     use super::*;
 
@@ -121,7 +122,7 @@ mod tests {
         let held: Vec<f32> =
             (0..EXPORT_RATE * 2 / 5).map(|i| (0.3 * (TAU * 1000.0 * f64::from(i) / rate).sin()) as f32).collect();
         RenderSetup {
-            bank: Arc::new(SampleBank { samples: vec![sample("OHH", held), sample("CHH", vec![0.3; 200])] }),
+            bank: Arc::new(SampleBank::from_samples(vec![sample("OHH", held), sample("CHH", vec![0.3; 200])])),
             scales: Scales::default(),
             synths: SynthPresets::default(),
             kit: "t".into(),

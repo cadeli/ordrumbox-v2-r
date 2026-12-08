@@ -171,13 +171,19 @@ impl Default for SampleVoice {
     }
 }
 
-/// Gains of a Web Audio `StereoPannerNode`: `[in_left → out_left, in_right → out_left, in_left → out_right, in_right → out_right]`.
-pub fn stereo_panner(pan: f32, stereo_input: bool) -> [f32; 4] {
+/// Gains of an equal-power panner of a mono input, as
+/// [`stereo_panner`] gives them (the right input's are 0).
+pub fn mono_panner(pan: f32) -> [f32; 4] {
+    let x = (pan.clamp(-1.0, 1.0) + 1.0) / 2.0 * FRAC_PI_2;
+    [x.cos(), 0.0, x.sin(), 0.0]
+}
+
+/// Gains of a stereo panner, as Web Audio's `StereoPannerNode`: `[in_left →
+/// out_left, in_right → out_left, in_left → out_right, in_right → out_right]`.
+/// Panned left, the right input joins the left output; panned right, the left
+/// input joins the right one.
+pub fn stereo_panner(pan: f32) -> [f32; 4] {
     let pan = pan.clamp(-1.0, 1.0);
-    if !stereo_input {
-        let x = (pan + 1.0) / 2.0 * FRAC_PI_2;
-        return [x.cos(), 0.0, x.sin(), 0.0];
-    }
     if pan <= 0.0 {
         let x = (pan + 1.0) * FRAC_PI_2;
         [1.0, x.cos(), 0.0, x.sin()]
@@ -217,7 +223,7 @@ impl SampleVoice {
         let held = if shape.gated { shape.hold.max(params.length - shape.attack) } else { shape.hold };
         let hold_frames = (held.max(0.0) * sample_rate).round() as u32;
         let frames = buffer.frames() as f64;
-        let per_second = f64::from(buffer.sample_rate);
+        let per_second = f64::from(buffer.sample_rate());
         let low = (f64::from(shape.start.max(0.0)) * per_second).min(frames - 1.0).floor();
         let high = shape.end.map_or(frames, |end| (f64::from(end) * per_second).min(frames).ceil()).max(low + 1.0);
         let step = params.ratio * per_second / f64::from(sample_rate);
@@ -251,7 +257,7 @@ impl SampleVoice {
             hold_frames,
             decay_frames,
             release_factor: 1.0,
-            pan: stereo_panner(params.pan, buffer.is_stereo()),
+            pan: if buffer.is_stereo() { stereo_panner(params.pan) } else { mono_panner(params.pan) },
             delay: params.delay,
             serial,
         };
@@ -275,7 +281,7 @@ impl SampleVoice {
         let frames = left.len().min(right.len());
         let start = self.delay.min(frames);
         self.delay -= start;
-        let right_channel = buffer.right.as_deref().unwrap_or(&buffer.left);
+        let right_channel = buffer.right().unwrap_or(buffer.left());
         let [ll, rl, lr, rr] = self.pan;
         let (low, high) = (self.low, self.high);
         let span = LoopSpan { low: self.loop_low, high: self.loop_high, fade: self.fade };
@@ -293,9 +299,9 @@ impl SampleVoice {
                 self.position = span.wrap(self.position, self.step > 0.0);
             }
             let (mut in_l, mut in_r) =
-                (SampleBuffer::read(&buffer.left, self.position), SampleBuffer::read(right_channel, self.position));
+                (SampleBuffer::read(buffer.left(), self.position), SampleBuffer::read(right_channel, self.position));
             if let Some((partner, mix)) = span.crossfade(self.position, self.step > 0.0) {
-                in_l += (SampleBuffer::read(&buffer.left, partner) - in_l) * mix;
+                in_l += (SampleBuffer::read(buffer.left(), partner) - in_l) * mix;
                 in_r += (SampleBuffer::read(right_channel, partner) - in_r) * mix;
             }
             let (in_l, in_r) = (in_l * self.gain, in_r * self.gain);
@@ -435,11 +441,11 @@ mod tests {
 
     #[test]
     fn stereo_panner_matches_web_audio() {
-        let [l, _, r, _] = stereo_panner(0.0, false);
+        let [l, _, r, _] = mono_panner(0.0);
         assert!((l - r).abs() < 1e-6 && (l - 0.70710677).abs() < 1e-6);
-        assert!(stereo_panner(-1.0, false)[2].abs() < 1e-6);
-        assert_eq!(stereo_panner(0.0, true), [1.0, (FRAC_PI_2).cos(), 0.0, 1.0]);
-        let [ll, rl, lr, rr] = stereo_panner(1.0, true);
+        assert!(mono_panner(-1.0)[2].abs() < 1e-6);
+        assert_eq!(stereo_panner(0.0), [1.0, (FRAC_PI_2).cos(), 0.0, 1.0]);
+        let [ll, rl, lr, rr] = stereo_panner(1.0);
         assert!(ll.abs() < 1e-6 && rl == 0.0 && (lr - 1.0).abs() < 1e-6 && rr == 1.0);
     }
 

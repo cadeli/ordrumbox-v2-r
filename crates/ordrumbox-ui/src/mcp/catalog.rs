@@ -6,7 +6,8 @@
 
 use ordrumbox_core::json::{self, Object, Value};
 use ordrumbox_core::{Note, Track};
-use ordrumbox_engine::{ReturnSettings, synth_model};
+use ordrumbox_dsp::ReturnSettings;
+use ordrumbox_engine::synth_model;
 use ordrumbox_logic::tools::object;
 
 use crate::editors::track_select_options;
@@ -506,7 +507,7 @@ mod tests {
         }
         assert!(description("setBpm").contains(&format!("whole, {MIN_BPM} to {MAX_BPM}")));
         // The text spells the size out: a new size rewrites it.
-        assert_eq!(ordrumbox_engine::MATRIX_SIZE, 11);
+        assert_eq!(ordrumbox_dsp::synth::patch::MATRIX_SIZE, 11);
         assert!(description("updateSynthPreset").contains("matrix is eleven lines"));
     }
 

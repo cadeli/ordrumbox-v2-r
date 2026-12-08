@@ -28,11 +28,24 @@ pub fn pitch_key(pitch: f64) -> i32 {
 /// `high_key` (both included).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RollZone {
-    pub track: usize,
-    pub start_units: i64,
-    pub end_units: i64,
-    pub low_key: i32,
-    pub high_key: i32,
+    track: usize,
+    start_units: i64,
+    end_units: i64,
+    low_key: i32,
+    high_key: i32,
+}
+
+/// A side of a roll zone, moved on its own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ZoneEdge {
+    /// The start in time, to a step's start.
+    Start,
+    /// The end in time, to the end of a step.
+    End,
+    /// The top key.
+    Top,
+    /// The bottom key.
+    Bottom,
 }
 
 impl RollZone {
@@ -51,6 +64,64 @@ impl RollZone {
         })
     }
 
+    #[must_use]
+    pub fn track(&self) -> usize {
+        self.track
+    }
+
+    /// Where it starts, units (included).
+    #[must_use]
+    pub fn start_units(&self) -> i64 {
+        self.start_units
+    }
+
+    /// Where it ends, units (excluded).
+    #[must_use]
+    pub fn end_units(&self) -> i64 {
+        self.end_units
+    }
+
+    #[must_use]
+    pub fn low_key(&self) -> i32 {
+        self.low_key
+    }
+
+    #[must_use]
+    pub fn high_key(&self) -> i32 {
+        self.high_key
+    }
+
+    /// The same zone, on track `t`.
+    #[must_use]
+    pub fn on_track(self, t: usize) -> Self {
+        Self { track: t, ..self }
+    }
+
+    /// The same zone `units` later and `keys` higher.
+    #[must_use]
+    pub fn shifted(self, units: i64, keys: i32) -> Self {
+        Self {
+            start_units: self.start_units + units,
+            end_units: self.end_units + units,
+            low_key: self.low_key + keys,
+            high_key: self.high_key + keys,
+            ..self
+        }
+    }
+
+    /// The zone with `edge` moved to the step that starts at `units` (`Start`,
+    /// `End`) or to key `key` (`Top`, `Bottom`), steps of `step_units`; it
+    /// keeps at least one step and one key.
+    #[must_use]
+    pub fn with_edge(self, edge: ZoneEdge, units: i64, key: i32, step_units: i64) -> Self {
+        match edge {
+            ZoneEdge::Start => Self { start_units: units.min(self.end_units - step_units), ..self },
+            ZoneEdge::End => Self { end_units: (units + step_units).max(self.start_units + step_units), ..self },
+            ZoneEdge::Top => Self { high_key: key.max(self.low_key), ..self },
+            ZoneEdge::Bottom => Self { low_key: key.min(self.high_key), ..self },
+        }
+    }
+
     /// Whether a note starting at `units` on key `key` is inside.
     #[must_use]
     pub fn holds(&self, units: i64, key: i32) -> bool {
@@ -62,9 +133,9 @@ impl RollZone {
 /// pitch from the zone's top key (the track's transposition included).
 #[derive(Debug, Clone, PartialEq)]
 pub struct RollBlock {
-    pub notes: Vec<(i64, Note)>,
-    pub length_units: i64,
-    pub key_count: i32,
+    notes: Vec<(i64, Note)>,
+    length_units: i64,
+    key_count: i32,
 }
 
 impl RollBlock {

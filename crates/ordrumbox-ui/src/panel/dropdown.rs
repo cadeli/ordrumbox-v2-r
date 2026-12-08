@@ -24,9 +24,9 @@ pub struct Dropdown {
     pub choices: Choices,
     pub labels: Vec<String>,
     /// Highlighted option.
-    pub at: usize,
+    at: usize,
     /// First option shown.
-    pub first: usize,
+    first: usize,
     /// The menu this one is a submenu of, still shown, its line that opened
     /// this one highlighted.
     pub parent: Option<Box<Dropdown>>,
@@ -36,7 +36,7 @@ pub struct Dropdown {
     /// lines only; empty: none).
     pub shortcuts: Vec<String>,
     /// The scroll bar's thumb is held by the mouse.
-    pub bar_held: bool,
+    bar_held: bool,
 }
 
 /// What the options of an open list stand for, one each.
@@ -112,6 +112,35 @@ impl Dropdown {
             Choices::Actions(actions) => actions,
             Choices::Values(_) => &[],
         }
+    }
+
+    /// The same under the title `title`.
+    #[must_use]
+    pub fn with_title(self, title: impl Into<String>) -> Self {
+        Self { title: Some(title.into()), ..self }
+    }
+
+    /// The highlighted option.
+    #[must_use]
+    pub fn at(&self) -> usize {
+        self.at
+    }
+
+    /// The first option shown.
+    #[cfg(test)]
+    pub(super) fn first(&self) -> usize {
+        self.first
+    }
+
+    /// Whether the mouse holds the scroll bar's thumb.
+    #[must_use]
+    pub fn is_bar_held(&self) -> bool {
+        self.bar_held
+    }
+
+    /// The mouse holds the scroll bar's thumb, or lets it go.
+    pub fn hold_bar(&mut self, held: bool) {
+        self.bar_held = held;
     }
 
     /// The menu with `shortcuts`, the key of each line (empty: none), shown

@@ -133,6 +133,7 @@ pub struct KitControls {
     pub shape: Shape,
 }
 
+mod generation_tab;
 mod kit;
 mod layout;
 mod note;

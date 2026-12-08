@@ -193,9 +193,11 @@ mod tests {
         };
         let buffer = SampleBuffer::mono(vec![0.5; 2000], 44_100);
         RenderSetup {
-            bank: Arc::new(SampleBank {
-                samples: vec![BankSample { kit: "x".into(), sample: instrument, buffer: buffer.into() }],
-            }),
+            bank: Arc::new(SampleBank::from_samples(vec![BankSample {
+                kit: "x".into(),
+                sample: instrument,
+                buffer: buffer.into(),
+            }])),
             scales: Scales::default(),
             synths: SynthPresets::default(),
             kit: "x".into(),

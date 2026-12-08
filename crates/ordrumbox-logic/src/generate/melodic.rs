@@ -58,13 +58,13 @@ pub(crate) fn bass(
                 g.phrase_pitch(phrase, &tones, cached, root, approach.as_deref())
             };
             let accent = |_: &Value, step: i32| step % 4 == 0;
-            let opts = Phrases {
+            let phrasing = Phrases {
                 default_loop_beats: 2.0,
                 pitch: Some(&mut pitch),
                 accent: Some(&accent),
                 ..Phrases::default()
             };
-            g.phrases(track, config, density, opts);
+            g.phrases(track, config, density, phrasing);
         }
     }
     apply_loop_point(track, config);
@@ -298,7 +298,7 @@ pub(crate) fn melody(
             |g: &mut Generator<'_>, phrase: &Value, _: &[f64]| g.phrase_pitch(phrase, &tones, &[], bias, None);
         let accent = |p: &Value, _: i32| is_true(p, "accent");
         let ghost = |p: &Value, _: i32| is_true(p, "ghost");
-        let opts = Phrases {
+        let phrasing = Phrases {
             default_loop_beats: 2.0,
             pitch: Some(&mut pitch),
             accent: Some(&accent),
@@ -306,7 +306,7 @@ pub(crate) fn melody(
             stacking: false,
             keep_accents: false,
         };
-        g.phrases(track, config, density, opts);
+        g.phrases(track, config, density, phrasing);
         apply_loop_point(track, config);
         return;
     }
@@ -330,7 +330,7 @@ pub(crate) fn melody(
                 }
             };
             let accent = |_: &Value, step: i32| step % 2 == 0;
-            let opts = Phrases {
+            let phrasing = Phrases {
                 default_loop_beats: 2.0,
                 pitch: Some(&mut pitch),
                 accent: Some(&accent),
@@ -338,7 +338,7 @@ pub(crate) fn melody(
                 stacking: true,
                 keep_accents: false,
             };
-            g.phrases(track, config, density, opts);
+            g.phrases(track, config, density, phrasing);
         }
     }
     apply_loop_point(track, config);

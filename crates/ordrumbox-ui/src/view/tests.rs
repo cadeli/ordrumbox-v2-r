@@ -138,22 +138,19 @@ fn a_sample_label_puts_the_kit_above_the_name_without_its_extension() {
 #[test]
 fn draws_without_panicking_at_any_size() {
     let library = library();
+    let song = SongLine { text: "SONG demo  measure 3/66".into(), is_playing: true };
     for (w, h) in [(1, 1), (40, 30), (1024, 640)] {
         let mut pixels = vec![0; w * h];
         let mut canvas = Canvas::new(&mut pixels, w, h);
         let view = View {
             pattern: library.patterns.first(),
             playhead: Some(0.5),
-            song: Some("SONG demo  measure 3/66"),
-            kit_view: None,
+            song: Some(&song),
+            main: MainView::Grid,
             sounds: vec![
                 SoundLabel::sample("real/kick.wav"),
                 SoundLabel { source: "synth".into(), name: "BASS5".into() },
             ],
-            song_view: None,
-            piano_roll: None,
-            synth: false,
-            mixer: false,
             right: 300,
             beat_window: BeatWindow::default(),
             first_row: 0,
@@ -169,7 +166,7 @@ fn draws_without_panicking_at_any_size() {
             hint: None,
             hovered_track: Some(0),
             ruler_marks: crate::pattern_ruler::RulerMarks::default(),
-            cursor: Some(Cursor { track: 0, beat: 1, step: 2 }),
+            cursor: Some(StepAt { track: 0, beat: 1, step: 2 }),
             selected: Some((0, 0)),
             zone: None,
             message: "hello",

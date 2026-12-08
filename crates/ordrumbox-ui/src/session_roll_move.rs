@@ -3,6 +3,7 @@
 //! where it was, it is a click, which selects it; a second click soon after
 //! on the same note deletes it.
 
+use ordrumbox_logic::UndoStep;
 use std::time::Instant;
 
 use ordrumbox_core::Track;
@@ -56,7 +57,7 @@ impl Session {
         let name = self.track(t).map(|track| track.name.clone()).unwrap_or_default();
         let desc = format!("Move note on {name}");
         let updates = [("beat", Value::from(beat)), ("step", Value::from(beat_step)), ("pitch", Value::Number(pitch))];
-        if self.editor.update_note(self.pattern_index, t, n, &updates, Some(&desc), true) {
+        if self.editor.update_note(self.pattern_index, t, n, &updates, Some(&desc), UndoStep::Joined) {
             self.edited();
             self.audition(t, Some(n));
         }

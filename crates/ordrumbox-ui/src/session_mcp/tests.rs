@@ -8,8 +8,9 @@ use crate::session::session_playback::Playback;
 use crate::test_support::scratch_dir;
 use ordrumbox_core::json;
 use ordrumbox_core::{Library, Rng, Scales};
+use ordrumbox_dsp::SampleBuffer;
 use ordrumbox_engine::kit::{BankSample, Kit, KitSample};
-use ordrumbox_engine::{Controller, SampleBank, SampleBuffer};
+use ordrumbox_engine::{Controller, SampleBank};
 use ordrumbox_engine::{SynthPresets, wav};
 use std::sync::Arc;
 
@@ -297,7 +298,7 @@ fn session_with_kits(dir: &Path) -> Session {
         Kit { name: "b".into(), ..Kit::default() },
     ];
     let buffer = Arc::new(SampleBuffer::mono(vec![0.25, -0.5, 0.1], RATE as u32));
-    let bank = SampleBank { samples: vec![BankSample { kit: "a".into(), sample, buffer }] };
+    let bank = SampleBank::from_samples(vec![BankSample { kit: "a".into(), sample, buffer }]);
     let kits = KitSet::new(kits, &bank, None, Some(dir.join("kits.json")), Some(dir.join("samples")));
     let mut s = session();
     s.kits = kits;
@@ -309,8 +310,8 @@ fn session_with_kits(dir: &Path) -> Session {
 fn a_kit_change_keeps_the_returns_of_the_renders() {
     let dir = scratch_dir("kit-returns");
     let mut s = session_with_kits(&dir);
-    let returns = ordrumbox_engine::ReturnSettings { echo_beats: 2.0, ..Default::default() };
-    s.set_returns(returns, false);
+    let returns = ordrumbox_dsp::ReturnSettings { echo_beats: 2.0, ..Default::default() };
+    s.use_returns(returns);
     s.kits_changed("kits changed".into());
     assert_eq!(s.render.as_ref().map(|r| r.returns.echo_beats), Some(2.0));
 }
@@ -379,7 +380,7 @@ fn playback_is_started_followed_and_stopped() {
     let mut s = session();
     let sample = KitSample { key: Some("KICK".into()), path: "k".into(), decay_ms: Some(100.0), ..Default::default() };
     let buffer = SampleBuffer::mono(vec![0.5; 400], RATE as u32).into();
-    let bank = Arc::new(SampleBank { samples: vec![BankSample { kit: "x".into(), sample, buffer }] });
+    let bank = Arc::new(SampleBank::from_samples(vec![BankSample { kit: "x".into(), sample, buffer }]));
     let (controller, mut audio) =
         Controller::with_rng(RATE, bank, Scales::default(), SynthPresets::default(), Rng::new(1));
     s.playback = Playback::without_output(controller);

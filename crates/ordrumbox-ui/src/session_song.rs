@@ -1,6 +1,5 @@
 //! The session's side of the song panel: its state, opening it (which
-//! chooses the song mode), the song select, its buttons, the text entries and
-//! the cursor — Space plays the song while the song mode is chosen. Its
+//! chooses the song mode), the song select, its buttons and the cursor — Space plays the song while the song mode is chosen. Its
 //! widgets are in `session_song_cards.rs`.
 //!
 //! Projects are saved to `songs/` in the user data folder and, with Save as and Export, to a folder picked, as `.odbox` files.
@@ -18,7 +17,7 @@ use super::session_panel::PanelLayout;
 use super::session_song_automation::LanePaint;
 use super::session_song_loop::LoopDrag;
 use super::session_song_zoom::BarDrag;
-use super::session_types::Workspace;
+use super::session_types::{MainEditor, Workspace};
 use crate::panel::Id;
 use crate::panel::{self, Item, Kind, Rect};
 use crate::song_button::SongButton;
@@ -27,6 +26,9 @@ use ordrumbox_engine::Mode;
 
 /// Movement before a press becomes a drag, px.
 pub(super) const DRAG_START_PX: i32 = 3;
+
+/// The message of Delete without a song.
+const NO_SONG_TO_REMOVE: &str = "no song to remove";
 
 /// Whether the mouse at (`x`, `y`) is far enough from `press` for the press to
 /// become a drag.
@@ -78,7 +80,7 @@ pub(super) struct SongPanel {
     pub(super) hovered_lane: Option<(usize, u32)>,
     pub(super) drag: Option<SongDrag>,
     /// The song's scroll bar held by the mouse.
-    pub(super) bar_drag: Option<BarDrag>,
+    bar_drag: Option<BarDrag>,
     /// How wide a measure is drawn (`session_song_zoom.rs`).
     pub(super) zoom: MeasureZoom,
     /// The last clip pressed and when, for double-clicks.
@@ -125,6 +127,11 @@ impl SongPanel {
         self.bar_drag
     }
 
+    /// The scroll bar pressed: held by the mouse until released.
+    pub(super) fn hold_bar(&mut self, bar: BarDrag) {
+        self.bar_drag = Some(bar);
+    }
+
     pub(super) fn release_bar(&mut self) {
         self.bar_drag = None;
     }
@@ -138,6 +145,19 @@ impl SongPanel {
         self.loop_drag = None;
         self.lane_resize = None;
         self.lane_press = None;
+    }
+
+    /// The view changed: nothing is hovered any more, and what the mouse
+    /// held is dropped ([`Self::abandon`]).
+    pub(super) fn leave(&mut self) {
+        self.hovered_clip = None;
+        self.hovered_lane = None;
+        self.abandon();
+    }
+
+    /// The grid shows the pattern the song plays again.
+    pub(super) fn unpin_pattern(&mut self) {
+        self.is_pattern_pinned = false;
     }
 
     /// The grid follows the song again: its view, and the pattern it plays.
@@ -160,7 +180,7 @@ impl Session {
 
     /// The song panel is shown (the kit editor opens over it).
     pub fn song_view_open(&self) -> bool {
-        self.workspace == Workspace::Song && !self.kit_editor.is_open()
+        self.main_editor() == MainEditor::Song
     }
 
     /// F3, View > Song: the song panel in the place of the grid, or back.
@@ -170,7 +190,7 @@ impl Session {
         if self.workspace == Workspace::Song {
             return self.set_workspace(Workspace::Grid);
         }
-        let is_pattern_playing = self.playing() && !self.song_playing();
+        let is_pattern_playing = self.is_playing() && !self.song_playing();
         self.set_workspace(Workspace::Song);
         if is_pattern_playing {
             self.message = "The pattern plays on: the SONG switch (top left) plays the song".into();
@@ -309,86 +329,10 @@ impl Session {
                 if self.song().is_some() {
                     self.undoable(Self::remove_song);
                 } else {
-                    self.message = "no song to remove".into();
+                    self.message = NO_SONG_TO_REMOVE.into();
                 }
             }
             arrange => self.arrange_button(arrange),
-        }
-    }
-
-    /// The text entry of `id` (a song, pattern or track name, a description).
-    pub(super) fn text_entry(&mut self, id: Id) {
-        let (title, text) = match id {
-            Id::ProjectName => ("Project name:", self.project_name()),
-            Id::ProjectDescription => ("Project description:", self.info("description")),
-            Id::SongDescription => {
-                let Some(song) = self.song() else { return };
-                ("Song description:", song.description.clone())
-            }
-            Id::SongPattern(p) => {
-                let Some(pattern) = self.editor.library().patterns.get(p) else { return };
-                ("Pattern name:", pattern.display_name().to_owned())
-            }
-            Id::PatternDescription => {
-                let Some(pattern) = self.pattern() else { return };
-                ("Pattern description:", pattern.description.clone())
-            }
-            Id::TrackName(t) => {
-                let Some(track) = self.track(t) else { return };
-                ("Rename track:", track.name.clone())
-            }
-            _ => return,
-        };
-        self.show_entry(id, None, title.into(), text);
-    }
-
-    /// A text entry confirmed.
-    pub(super) fn commit_text(&mut self, id: Id, text: &str) {
-        let text = text.trim();
-        match id {
-            // An empty name keeps the old one.
-            Id::ProjectName if !text.is_empty() => {
-                if self.editor.set_library_info("name", text) {
-                    self.edited();
-                }
-            }
-            Id::ProjectDescription => {
-                if self.editor.set_library_info("description", text) {
-                    self.edited();
-                }
-            }
-            Id::SongDescription => self.commit_song_description(text),
-            Id::LaneValue(lane, step) => self.commit_lane_value(lane, step, text),
-            Id::SongPattern(p) => match self.editor.rename_pattern(p, text) {
-                Ok(true) => self.edited(),
-                Ok(false) => {}
-                Err(e) => self.message = e,
-            },
-            Id::PatternTags => self.commit_pattern_tags(text),
-            Id::SynthTags => self.commit_synth_tags(text),
-            Id::PatternDescription => {
-                let changed = self.pattern().is_some_and(|p| p.description != text);
-                if changed && self.editor.set_pattern_description(self.pattern_index, text) {
-                    self.edited();
-                }
-            }
-            Id::TrackName(t) => match self.editor.change_track_name(self.pattern_index, t, text) {
-                Ok(true) => {
-                    self.edited();
-                    let name = self.track(t).map(|track| track.name.clone()).unwrap_or_default();
-                    self.message = format!("Renamed track to \"{name}\"");
-                }
-                Ok(false) => {}
-                Err(e) => self.message = e,
-            },
-            Id::SongButton(SongButton::New) => self.add_song(text),
-            Id::SongButton(SongButton::Rename) => match self.editor.rename_song(None, text) {
-                Ok(true) => self.edited(),
-                Ok(false) => {}
-                Err(e) => self.message = e,
-            },
-            Id::KitText(key) => self.commit_kit_text(key, text),
-            _ => {}
         }
     }
 
@@ -407,7 +351,8 @@ impl Session {
         }
     }
 
-    fn add_song(&mut self, name: &str) {
+    /// A new song named `name`, selected.
+    pub(super) fn add_song(&mut self, name: &str) {
         self.editor.add_song(name);
         self.song_panel.scroll = (0, 0);
         self.edited();
@@ -424,7 +369,7 @@ impl Session {
             self.edited();
             self.message = format!("Removed the song \"{name}\"");
         } else {
-            self.message = "no song to remove".into();
+            self.message = NO_SONG_TO_REMOVE.into();
         }
     }
 

@@ -16,19 +16,16 @@ use ordrumbox_engine::synth_model as model;
 
 use super::session_files::NO_SYNTHS;
 use super::session_synth_matrix::MatrixScroll;
-use super::session_types::Workspace;
+use super::session_types::{MainEditor, Workspace};
 use super::{Session, session_panel};
 use crate::canvas::{Canvas, text_width};
 use crate::frame;
 use crate::panel::Id;
 use crate::panel::{Item, Kind, Rect, Skin, dim};
 use crate::picker::{Export, Purpose};
-use crate::store;
 use crate::synth_bar::SynthButton;
 use crate::synth_view::{self, Built, SynthLayout};
-use ordrumbox_engine::SynthPresets;
-use ordrumbox_engine::synth_preset::tags::{self, Facet, inherit_tags};
-use std::path::{Path, PathBuf};
+use ordrumbox_engine::synth_preset::tags::{self, Facet};
 
 /// The preset being edited.
 #[derive(Debug, Clone)]
@@ -37,17 +34,6 @@ pub(super) struct SynthEdit {
     /// As it was when opened (Revert).
     original: Value,
     draft: Object,
-}
-
-/// The synth presets of a session.
-#[derive(Debug, Default)]
-pub(super) struct Synths {
-    /// Those played and shown: the library's own over the assets'.
-    pub(super) presets: SynthPresets,
-    /// The assets' presets.
-    pub(super) assets: SynthPresets,
-    /// The editor revision `presets` was made at.
-    pub(super) revision: Option<u64>,
 }
 
 /// The synth editor: the preset edited, when the session
@@ -74,6 +60,11 @@ impl SynthEditor {
         self.edit = None;
     }
 
+    /// The key and the draft of the preset edited.
+    pub(super) fn edited(&self) -> Option<(&str, &Object)> {
+        self.edit.as_ref().map(|edit| (edit.key.as_str(), &edit.draft))
+    }
+
     /// The key of the preset edited.
     pub(super) fn key(&self) -> Option<&str> {
         self.edit.as_ref().map(|edit| edit.key.as_str())
@@ -98,7 +89,7 @@ impl SynthEditor {
 impl Session {
     /// The synth editor is shown (the kit editor opens over it).
     pub fn synth_open(&self) -> bool {
-        self.workspace == Workspace::Synth && !self.kit_editor.is_open()
+        self.main_editor() == MainEditor::Synth
     }
 
     /// F6, View > Synth: the synth editor in the place of the grid (on the
@@ -181,110 +172,6 @@ impl Session {
         let mut draft = preset.as_object().cloned().unwrap_or_default();
         model::hydrate(&mut draft);
         self.synth_editor.edit = Some(SynthEdit { key: key.to_owned(), original: preset, draft });
-    }
-
-    /// For a library saved without presets of its own (before they were
-    /// saved with it): those of the presets file `path` earlier versions
-    /// saved that `assets` does not hold as they are. Saved with the library
-    /// from then on; a file that cannot be read is said, left as it is, and
-    /// read again at the next start (`None`).
-    pub(super) fn read_user_synths(
-        path: Option<PathBuf>,
-        assets: &SynthPresets,
-        status: &mut Vec<String>,
-    ) -> Option<Object> {
-        let Some(path) = path else { return Some(Object::new()) };
-        match store::load_synths(&path) {
-            Ok(saved) => {
-                let mut own = Object::new();
-                for (key, preset) in saved.iter().flat_map(|saved| saved.iter()) {
-                    if assets.get(key) != Some(preset) {
-                        own.insert(key, preset.clone());
-                    }
-                }
-                Some(own)
-            }
-            Err(e) => {
-                status.push(format!(
-                    "synth presets not loaded: {e} (once repaired, import it from the synth editor's preset bar)"
-                ));
-                None
-            }
-        }
-    }
-
-    /// The presets played and shown follow the library's own, when the
-    /// library changed since they were made (an edit, an undo, a library
-    /// replaced): to the player, to exports, to the preset edited.
-    pub(super) fn refresh_synths(&mut self) {
-        let revision = self.editor.revision();
-        if self.synths.revision == Some(revision) {
-            return;
-        }
-        self.synths.revision = Some(revision);
-        let synths = merged_synths(self.editor.library().synths.as_ref(), &self.synths.assets);
-        if synths == self.synths.presets {
-            return;
-        }
-        self.synths.presets = synths;
-        if let Some(controller) = self.playback.controller_mut() {
-            controller.set_synths(self.editor.library(), self.synths.presets.clone());
-        }
-        if let Some(render) = &mut self.render {
-            render.synths = self.synths.presets.clone();
-        }
-        // The preset edited changed from elsewhere (an undo, an import):
-        // opened again, Revert goes back to it; gone, the first one.
-        let Some(edit) = &self.synth_editor.edit else { return };
-        let key = edit.key.clone();
-        match self.synths.presets.get(&key) {
-            Some(preset) if preset.as_object() != Some(&edit.draft) => self.load_synth(&key),
-            Some(_) => {}
-            None => match self.synth_keys().into_iter().next() {
-                Some(first) => self.load_synth(&first),
-                None => self.synth_editor.edit = None,
-            },
-        }
-    }
-
-    /// The assets' presets are `synths` (tests): the presets played follow.
-    #[cfg(test)]
-    pub(super) fn set_asset_synths(&mut self, synths: SynthPresets) {
-        self.synths.assets = synths;
-        self.synths.revision = None;
-        self.refresh_synths();
-    }
-
-    /// Preset `key` becomes `preset` (`None`: deleted), one undo step `desc`
-    /// (with `coalesce`, one with the edits of that key just before). One
-    /// the assets hold as it is goes back to being theirs. Whether it changed.
-    pub(super) fn put_synth(
-        &mut self,
-        key: &str,
-        preset: Option<Value>,
-        desc: String,
-        coalesce: Option<String>,
-    ) -> bool {
-        self.put_synths(&[(key, preset)], desc, coalesce)
-    }
-
-    /// [`Self::put_synth`] for several presets, one undo step.
-    fn put_synths(&mut self, presets: &[(&str, Option<Value>)], desc: String, coalesce: Option<String>) -> bool {
-        let assets = &self.synths.assets;
-        let changed = self.editor.edit_synths(desc, coalesce, |own| {
-            for (key, preset) in presets {
-                match (preset, assets.get(key)) {
-                    (Some(preset), Some(asset)) if preset == asset => own.remove(key),
-                    (Some(preset), _) => own.insert(*key, preset.clone()),
-                    (None, Some(_)) => own.insert(*key, Value::Null),
-                    (None, None) => own.remove(key),
-                };
-            }
-        });
-        if changed {
-            self.edited();
-        }
-        changed
     }
 
     /// The draft into its preset (`commit`): a knob turned is one undo step.
@@ -431,17 +318,6 @@ impl Session {
         }
     }
 
-    /// Delete preset `key`; the next one is shown.
-    pub(super) fn remove_synth(&mut self, key: &str) {
-        let keys = self.synth_keys();
-        let list: Vec<&str> = keys.iter().map(String::as_str).collect();
-        let next = model::after_delete(&list, key).map(str::to_owned);
-        if let Some(next) = next {
-            self.load_synth(&next);
-        }
-        self.put_synth(key, None, format!("Delete synth preset \"{key}\""), None);
-    }
-
     /// The preset bar's buttons.
     pub(super) fn synth_button(&mut self, button: SynthButton) {
         match button {
@@ -488,87 +364,16 @@ impl Session {
             SynthButton::Import => self.open_picker(Purpose::ImportSynth),
         }
     }
-
-    /// Export: every preset to `path`.
-    pub(super) fn export_synths(&mut self, path: &Path) {
-        if self.synths.presets.is_empty() {
-            self.message = NO_SYNTHS.into();
-            return;
-        }
-        self.message = match store::save_synths(path, &self.synths.presets) {
-            Ok(()) => format!("Synth presets exported to {}", path.display()),
-            Err(e) => format!("Export failed: {}: {e}", path.display()),
-        };
-    }
-
-    /// Import: the presets of a JSON object join (or replace) the presets.
-    /// What is not a preset is left out, and said with what the presets kept
-    /// cannot read.
-    pub(super) fn import_synths(&mut self, path: &Path) {
-        let file = match store::load_synths(path) {
-            Ok(Some(file)) => file,
-            Ok(None) => {
-                self.message = format!("Import failed: {}: no such file", path.display());
-                return;
-            }
-            Err(e) => {
-                self.message = format!("Import failed: {e}");
-                return;
-            }
-        };
-        let presets: Vec<(&str, Option<Value>)> =
-            file.iter().filter(|(_, preset)| preset.as_object().is_some()).map(|(k, p)| (k, Some(p.clone()))).collect();
-        let left_out = file.len() - presets.len();
-        // The issues of the presets kept: those left out are said above.
-        let issues: Vec<_> =
-            file.issues().into_iter().filter(|i| file.get(&i.at).is_none_or(|p| p.as_object().is_some())).collect();
-        let desc = format!("Import {} synth preset(s)", presets.len());
-        let mut message = if self.put_synths(&presets, desc, None) {
-            format!("Imported {} synth preset(s)", presets.len())
-        } else {
-            "No synth preset changed: the presets are the same".to_owned()
-        };
-        if left_out > 0 {
-            message += &format!("; {left_out} entr(ies) not a preset, left out");
-        }
-        let name = path.file_name().unwrap_or_default().to_string_lossy();
-        if let Some(line) = ordrumbox_core::issues_line(&name, &issues) {
-            message += &format!("; {line}");
-        }
-        self.message = message;
-    }
-}
-
-/// The presets played: `own`, a library's (`null`: one of the assets'
-/// deleted), with the tags it lacks taken from the asset of its key, then
-/// the assets' ones it does not name, so a new version's presets appear.
-pub(super) fn merged_synths(own: Option<&Object>, assets: &SynthPresets) -> SynthPresets {
-    let mut merged = SynthPresets::default();
-    for (key, preset) in own.into_iter().flat_map(Object::iter) {
-        if !preset.is_null() {
-            let mut preset = preset.clone();
-            if let Some(factory) = assets.get(key) {
-                inherit_tags(&mut preset, factory);
-            }
-            merged.set(key, preset);
-        }
-    }
-    for key in assets.keys() {
-        if own.is_none_or(|own| own.get(key).is_none())
-            && let Some(preset) = assets.get(key)
-        {
-            merged.set(key, preset.clone());
-        }
-    }
-    merged
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::kits::KitSet;
-    use crate::view::Cursor;
+    use crate::session::session_synth_presets::merged_synths;
     use ordrumbox_core::Library;
+    use ordrumbox_engine::SynthPresets;
+    use ordrumbox_logic::block::StepAt;
 
     use crate::test_support::{SIZE, click};
 
@@ -726,7 +531,7 @@ mod tests {
         .unwrap();
         let mut s = session();
         s.editor = ordrumbox_logic::editor::Editor::new(library);
-        s.selection.cursor = Some(Cursor { track: 0, beat: 0, step: 0 });
+        s.selection.cursor = Some(StepAt::FIRST);
         s.toggle_synth();
         assert_eq!(s.synth_editor.edit.as_ref().map(|e| e.key.as_str()), Some("a"), "the first preset");
         assert_eq!(s.message, "KICK plays a sample: \"a\" shown, USE ON KICK to play it");

@@ -2,7 +2,7 @@
 
 use ordrumbox_core::steps::MAX_BEATS;
 
-use super::Editor;
+use super::{Editor, UndoStep};
 use crate::history::Change;
 use ordrumbox_core::Pattern;
 use ordrumbox_core::ids::{slugify, unique_id};
@@ -100,16 +100,16 @@ impl Editor {
     }
 
     /// The library's tempo, every pattern's (inside the tempo bounds; 0 or
-    /// not a number sets the default 120). With `coalesce`, a run of changes
+    /// not a number sets the default 120). Joined (`undo`), a run of changes
     /// is one step. Whether it changed.
-    pub fn set_bpm(&mut self, bpm: f64, coalesce: bool) -> bool {
+    pub fn set_bpm(&mut self, bpm: f64, undo: UndoStep) -> bool {
         let bpm = if bpm.is_finite() && bpm != 0.0 { clamp_bpm(bpm) } else { DEFAULT_BPM };
         let before = self.library.bpm;
         if bpm == before {
             return false;
         }
         self.library.bpm = bpm;
-        let coalesce = coalesce.then(|| "bpm".to_owned());
+        let coalesce = undo.join_key(|| "bpm".to_owned());
         self.record(format!("Set BPM → {bpm}"), Change::Tempo { before, after: bpm }, coalesce);
         self.revision += 1;
         true

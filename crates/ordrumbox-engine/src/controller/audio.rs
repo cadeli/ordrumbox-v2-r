@@ -2,7 +2,8 @@
 
 use super::link::{Command, Inbox, Link, Scope, Snapshot, try_lock};
 use crate::engine::{Engine, HostMix, HostTransport, host_pass};
-use crate::midi::{BlockClock, BlockNote};
+use crate::midi::BlockNote;
+use crate::midi_clock::BlockClock;
 use std::sync::Arc;
 
 /// The audio-callback side: owns the [`Engine`].

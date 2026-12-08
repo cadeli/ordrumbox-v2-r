@@ -68,9 +68,9 @@ pub struct Analysis {
 
 /// The sample in mono (the mean of its sides), in `f32`.
 fn mono(buffer: &SampleBuffer) -> Vec<f32> {
-    match &buffer.right {
-        None => buffer.left.clone(),
-        Some(right) => buffer.left.iter().zip(right).map(|(l, r)| (l + r) * 0.5).collect(),
+    match buffer.right() {
+        None => buffer.left().to_vec(),
+        Some(right) => buffer.left().iter().zip(right).map(|(l, r)| (l + r) * 0.5).collect(),
     }
 }
 
@@ -149,7 +149,7 @@ fn fundamental(frame: &[f32], sample_rate: f64) -> (Option<f64>, f64) {
 /// Analyse `buffer`.
 pub fn analyze(buffer: &SampleBuffer) -> Analysis {
     let samples = mono(buffer);
-    let rate = f64::from(buffer.sample_rate);
+    let rate = f64::from(buffer.sample_rate());
     if samples.is_empty() {
         return Analysis {
             envelope: Vec::new(),
@@ -199,11 +199,7 @@ pub fn normalized(buffer: &SampleBuffer) -> Option<SampleBuffer> {
     // From the exact peak, not the rounded `peak_db`: the peak lands on the target.
     let gain = db_to_gain(KIT_PEAK_DB) / analysis.peak_linear;
     let scale = |channel: &[f32]| channel.iter().map(|&s| (f64::from(s) * gain) as f32).collect::<Vec<f32>>();
-    Some(SampleBuffer {
-        left: scale(&buffer.left),
-        right: buffer.right.as_deref().map(scale),
-        sample_rate: buffer.sample_rate,
-    })
+    Some(SampleBuffer::from_channels(scale(buffer.left()), buffer.right().map(scale), buffer.sample_rate()))
 }
 
 #[cfg(test)]
@@ -230,6 +226,6 @@ mod tests {
         assert_eq!(analysis.envelope.len(), 128);
         let louder = normalized(&SampleBuffer::mono(vec![0.25, -0.5], 8000)).unwrap();
         let peak = db_to_gain(KIT_PEAK_DB) as f32;
-        assert!((louder.left[1] + peak).abs() < 1e-6 && (louder.left[0] - peak / 2.0).abs() < 1e-6);
+        assert!((louder.left()[1] + peak).abs() < 1e-6 && (louder.left()[0] - peak / 2.0).abs() < 1e-6);
     }
 }

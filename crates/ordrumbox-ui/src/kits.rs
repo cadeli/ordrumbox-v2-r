@@ -11,8 +11,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use ordrumbox_dsp::SampleBuffer;
 use ordrumbox_engine::kit::{Kit, KitSample};
-use ordrumbox_engine::{SampleBank, SampleBuffer, analysis, wav};
+use ordrumbox_engine::{SampleBank, analysis, wav};
 
 use crate::assets::SampleSources;
 use crate::store;
@@ -96,7 +97,7 @@ impl KitSet {
         save_to: Option<PathBuf>,
         samples_dir: Option<PathBuf>,
     ) -> Self {
-        let buffers = bank.samples.iter().map(|s| (s.sample.path.clone(), s.buffer.clone())).collect();
+        let buffers = bank.samples().iter().map(|s| (s.sample.path.clone(), s.buffer.clone())).collect();
         Self { kits, buffers, sources, save_to, samples_dir }
     }
 
@@ -117,7 +118,7 @@ impl KitSet {
                 None => Err(std::io::Error::new(std::io::ErrorKind::NotFound, "no assets folder")),
             },
         );
-        for sample in &bank.samples {
+        for sample in bank.samples() {
             self.buffers.entry(sample.sample.path.clone()).or_insert_with(|| sample.buffer.clone());
         }
         (bank, errors)
@@ -177,7 +178,7 @@ impl KitSet {
     /// The samples of kit `kit` scaled to the kits' peak (−3 dB); how many.
     pub fn normalize(&mut self, kit: usize) -> Result<usize, String> {
         let urls: Vec<String> =
-            self.kits.get(kit).ok_or("no such kit")?.samples.iter().map(|i| i.path.clone()).collect();
+            self.kits.get(kit).ok_or("no such kit")?.samples.iter().map(|s| s.path.clone()).collect();
         let mut count = 0;
         for url in urls {
             let Some(buffer) = self.buffers.get(&url) else { continue };
@@ -230,8 +231,8 @@ impl KitSet {
         self.store_audio(&url, &buffer)?;
         self.buffers.insert(url, Arc::new(buffer));
         let name = file_name(path);
-        if let Some(instrument) = self.kits[kit].samples.get_mut(sample) {
-            instrument.display_name.clone_from(&name);
+        if let Some(kit_sample) = self.kits[kit].samples.get_mut(sample) {
+            kit_sample.display_name.clone_from(&name);
         }
         Ok(format!("Replaced with \"{name}\""))
     }
@@ -258,13 +259,11 @@ mod tests {
             },
             Kit { name: "b".into(), ..Kit::default() },
         ];
-        let bank = SampleBank {
-            samples: vec![ordrumbox_engine::kit::BankSample {
-                kit: "a".into(),
-                sample: kits[0].samples[0].clone(),
-                buffer: Arc::new(SampleBuffer::mono(vec![0.25, -0.5, 0.1], 8000)),
-            }],
-        };
+        let bank = SampleBank::from_samples(vec![ordrumbox_engine::kit::BankSample {
+            kit: "a".into(),
+            sample: kits[0].samples[0].clone(),
+            buffer: Arc::new(SampleBuffer::mono(vec![0.25, -0.5, 0.1], 8000)),
+        }]);
         KitSet::new(kits, &bank, None, Some(dir.join("kits.json")), Some(dir.join("samples")))
     }
 
@@ -277,15 +276,20 @@ mod tests {
         let mut kits = set(&dir);
         // The edits themselves are `kit::edit`'s; here, that they reach the saved kits.
         assert!(kits.sample_mut(0, 0).unwrap().set_value(SampleField::Gain, -3.0).is_some());
-        assert!(kits.kit_mut(0).unwrap().set_text("desc", "dry, close-miked").is_some());
+        assert!(
+            kits.kit_mut(0)
+                .unwrap()
+                .set_text(ordrumbox_engine::kit::edit::KitText::Description, "dry, close-miked")
+                .is_some()
+        );
 
         assert_eq!(kits.normalize(0), Ok(1));
         // At the kits' peak, -3 dB.
-        let louder = kits.buffer("k.wav").unwrap().left.clone();
+        let louder = kits.buffer("k.wav").unwrap().left().to_vec();
         let peak = ordrumbox_core::num::db_to_gain(ordrumbox_engine::kit::KIT_PEAK_DB) as f32;
         assert!((louder[1] + peak).abs() < 1e-6, "{louder:?}");
         let saved = wav::decode(&fs::read(dir.join("samples").join("k.wav")).unwrap()).unwrap();
-        assert_eq!(saved.left, louder);
+        assert_eq!(saved.left(), louder);
 
         let file = dir.join("SnareDrum.wav");
         fs::write(&file, wav::encode_float(&SampleBuffer::mono(vec![0.3; 10], 8000)).unwrap()).unwrap();
@@ -293,7 +297,7 @@ mod tests {
         assert_eq!(kits.kits[0].samples[1].key.as_deref(), Some("SNARE"));
         let (bank, errors) = kits.bank();
         assert!(errors.is_empty());
-        assert_eq!(bank.samples.len(), 2);
+        assert_eq!(bank.samples().len(), 2);
 
         assert!(move_sample(kits.kits_mut(), 0, 1, 1).is_some());
         assert!(kits.kit_mut(1).unwrap().remove_sample(0).is_some());
@@ -331,9 +335,9 @@ mod tests {
         let urls: Vec<&str> = kits.kits.iter().flat_map(|k| k.samples.iter().map(|s| s.path.as_str())).collect();
         assert_eq!(urls, ["k.wav", "imported/a/kick.wav", "imported/808/kick.wav", "imported/909/kick.wav"]);
         for (url, level) in [("imported/808/kick.wav", 0.25), ("imported/909/kick.wav", -0.5)] {
-            assert_eq!(kits.buffer(url).unwrap().left[0], level, "{url}");
+            assert_eq!(kits.buffer(url).unwrap().left()[0], level, "{url}");
             let saved = wav::decode(&fs::read(dir.join("samples").join(url)).unwrap()).unwrap();
-            assert_eq!(saved.left[0], level, "{url}");
+            assert_eq!(saved.left()[0], level, "{url}");
         }
         fs::remove_dir_all(dir).unwrap();
     }
@@ -354,7 +358,7 @@ mod tests {
         assert_eq!(kits.add_sample(0, &second).unwrap().0, 2);
         let urls: Vec<&str> = kits.kits[0].samples.iter().map(|s| s.path.as_str()).collect();
         assert_eq!(urls, ["k.wav", "imported/a/kick.wav", "imported/a/2-kick.wav"]);
-        assert_eq!(kits.buffer("imported/a/kick.wav").unwrap().left[0], 0.25);
+        assert_eq!(kits.buffer("imported/a/kick.wav").unwrap().left()[0], 0.25);
 
         // Two kits whose folder names are one ("My Kit", "My_Kit").
         for name in ["My Kit", "My_Kit"] {
@@ -421,8 +425,8 @@ mod tests {
         let paths: Vec<&str> = kit.samples.iter().map(|s| s.path.as_str()).collect();
         assert_eq!(paths, ["imported/a/k.wav", "imported/a/2-k.wav", "imported/a/k.wav"]);
         assert_eq!((kit.samples[1].key.as_deref(), kit.samples[1].gain_db), (Some("SNARE"), -6.0));
-        assert_eq!(kits.buffer("imported/a/2-k.wav").unwrap().left, snare.left);
-        assert_eq!(kits.buffer("imported/a/k.wav").unwrap().left, kick.left);
+        assert_eq!(kits.buffer("imported/a/2-k.wav").unwrap().left(), snare.left());
+        assert_eq!(kits.buffer("imported/a/k.wav").unwrap().left(), kick.left());
         assert!(dir.join("samples").join("imported").join("a").join("2-k.wav").is_file());
 
         // A kit file naming what is not a file of its folder, or a file not

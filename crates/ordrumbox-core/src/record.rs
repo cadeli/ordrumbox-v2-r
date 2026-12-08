@@ -175,6 +175,10 @@ pub(crate) fn check_duplicate(
     }
 }
 
+/// A JSON record type declared once: each field with its default and its
+/// key (`| "web"` for the keys read, never written), then the fields kept
+/// out of the file table. Shared with the crates above (`KitSample`).
+#[macro_export]
 macro_rules! json_record {
     (
         $(#[$meta:meta])*
@@ -212,8 +216,8 @@ macro_rules! json_record {
             }
 
             /// Set the field named `key`. `null` resets it to its default.
-            pub fn set_field(&mut self, key: &str, value: &$crate::json::Value) -> $crate::record::SetField {
-                use $crate::record::{JsonField, SetField};
+            pub fn set_field(&mut self, key: &str, value: &$crate::json::Value) -> $crate::SetField {
+                use $crate::{JsonField, SetField};
                 match key {
                     $( $key $(| $web)* => match <$ty as JsonField>::from_json(value) {
                         Some(v) => { self.$field = v; SetField::Set }
@@ -225,18 +229,18 @@ macro_rules! json_record {
             }
 
             /// Why the field named `key` did not take `value` (its type's
-            /// [`JsonField::refusal`](crate::record::JsonField::refusal)).
+            /// `JsonField::refusal`).
             pub fn refusal(key: &str, value: &$crate::json::Value) -> String {
-                use $crate::record::JsonField;
+                use $crate::JsonField;
                 match key {
                     $( $key $(| $web)* => <$ty as JsonField>::refusal(value), )*
-                    _ => $crate::record::refusal(value),
+                    _ => $crate::refusal(value),
                 }
             }
 
             /// The value of the field named `key`, as JSON.
             pub fn field(&self, key: &str) -> Option<$crate::json::Value> {
-                use $crate::record::JsonField;
+                use $crate::JsonField;
                 match key {
                     $( $key $(| $web)* => Some(<$ty as JsonField>::to_json(&self.$field)), )*
                     _ => None,
@@ -244,15 +248,13 @@ macro_rules! json_record {
             }
 
             /// `(key, value, holds its default)` for each table field, in declaration order.
-            pub(crate) fn table_fields(&self) -> Vec<(&'static str, $crate::json::Value, bool)> {
-                use $crate::record::JsonField;
+            pub fn table_fields(&self) -> Vec<(&'static str, $crate::json::Value, bool)> {
+                use $crate::JsonField;
                 vec![ $( ($key, <$ty as JsonField>::to_json(&self.$field), self.$field == $default), )* ]
             }
         }
     };
 }
-
-pub(crate) use json_record;
 
 #[cfg(test)]
 mod tests {

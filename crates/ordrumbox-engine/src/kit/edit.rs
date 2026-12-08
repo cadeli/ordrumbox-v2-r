@@ -5,8 +5,7 @@ use ordrumbox_core::automation::is_on;
 use ordrumbox_core::instruments::catalog;
 use ordrumbox_core::json::Value;
 
-use super::{Kit, KitSample};
-use crate::kit_folders::key_from_file_name;
+use super::{Kit, KitSample, key_from_file_name};
 
 /// A setting of a kit sample that a knob or a switch changes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -162,11 +161,35 @@ pub fn set_instruments_from_names(samples: &mut [KitSample]) {
     }
 }
 
+/// A text of a kit the user writes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum KitText {
+    Title,
+    Description,
+}
+
+impl KitText {
+    /// Its key in `kits.json`.
+    #[must_use]
+    pub const fn key(self) -> &'static str {
+        match self {
+            Self::Title => "info",
+            Self::Description => "desc",
+        }
+    }
+}
+
 impl Kit {
-    /// A text of the kit (its title, its description) by its `kits.json`
-    /// key; empty, the key goes. The message when it changed.
-    pub fn set_text(&mut self, key: &str, text: &str) -> Option<String> {
-        let before = self.extra.get(key).and_then(Value::as_str).unwrap_or_default();
+    /// A text of the kit, empty when it has none.
+    #[must_use]
+    pub fn text(&self, which: KitText) -> &str {
+        self.extra.get(which.key()).and_then(Value::as_str).unwrap_or_default()
+    }
+
+    /// A text of the kit; empty, its key goes. The message when it changed.
+    pub fn set_text(&mut self, which: KitText, text: &str) -> Option<String> {
+        let key = which.key();
+        let before = self.text(which);
         if before == text {
             return None;
         }
@@ -205,10 +228,10 @@ impl Kit {
     }
 }
 
-/// Where the sample of `url` is: kit and index.
+/// Where the sample at `path` is: kit and index.
 #[must_use]
-pub fn find_path(kits: &[Kit], url: &str) -> Option<(usize, usize)> {
-    kits.iter().enumerate().find_map(|(k, kit)| Some((k, kit.samples.iter().position(|s| s.path == url)?)))
+pub fn find_path(kits: &[Kit], path: &str) -> Option<(usize, usize)> {
+    kits.iter().enumerate().find_map(|(k, kit)| Some((k, kit.samples.iter().position(|s| s.path == path)?)))
 }
 
 /// Sample `sample` of kit `kit` moved to the end of kit `target`; the message
@@ -294,9 +317,9 @@ mod tests {
     #[test]
     fn a_text_empty_goes() {
         let mut kit = Kit { name: "a".into(), ..Kit::default() };
-        assert!(kit.set_text("desc", "dry").is_some());
-        assert_eq!(kit.set_text("desc", "dry"), None);
-        assert!(kit.set_text("desc", "").is_some());
+        assert!(kit.set_text(KitText::Description, "dry").is_some());
+        assert_eq!(kit.set_text(KitText::Description, "dry"), None);
+        assert!(kit.set_text(KitText::Description, "").is_some());
         assert!(kit.extra.get("desc").is_none());
     }
 }

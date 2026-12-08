@@ -155,7 +155,8 @@ mod tests {
 
     use crate::view;
 
-    use crate::view::{Cursor, NoticeButton};
+    use crate::view::NoticeButton;
+    use ordrumbox_logic::block::StepAt;
 
     use ordrumbox_core::Library;
 
@@ -173,7 +174,7 @@ mod tests {
         let mut s = session();
         let p = s.pattern_index;
         let tracks = s.pattern().unwrap().tracks.len();
-        s.selection.cursor = Some(Cursor { track: 0, beat: 0, step: 0 });
+        s.selection.cursor = Some(StepAt::FIRST);
         s.remove_track();
         assert!(!s.confirm_open());
         assert_eq!(s.pattern().unwrap().tracks.len(), tracks - 1);
@@ -181,7 +182,7 @@ mod tests {
         s.undo();
         assert_eq!(s.pattern().unwrap().tracks.len(), tracks);
 
-        let c = Cursor { track: 0, beat: 0, step: 0 };
+        let c = StepAt::FIRST;
         s.selection.cursor = Some(c);
         assert!(s.editor.add_note(p, 0, 0, 0, 64.0).is_some());
         s.delete_step();

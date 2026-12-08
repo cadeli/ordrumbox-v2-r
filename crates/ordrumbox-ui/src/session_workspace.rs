@@ -43,10 +43,7 @@ impl Session {
         self.kit_editor.sample = None;
         if self.workspace != target {
             match target {
-                Workspace::Grid => {
-                    self.synth_editor.close();
-                    self.set_workspace(Workspace::Grid);
-                }
+                Workspace::Grid => self.show_grid(),
                 Workspace::PianoRoll => self.toggle_piano_roll(),
                 Workspace::Song => self.toggle_song_view(),
                 Workspace::Synth => self.toggle_synth(),
@@ -88,7 +85,7 @@ impl Session {
             PlayMode::Pattern => matches!(self.playback.mode(), Some(Mode::Pattern(_))),
             PlayMode::Song => self.playback.plays(target),
         };
-        if self.playing() && !is_heard {
+        if self.is_playing() && !is_heard {
             self.playback.play(&self.editor, target);
         }
     }
@@ -100,7 +97,7 @@ impl Session {
         if self.mode == mode {
             return;
         }
-        let is_pattern_playing = matches!(self.playback.mode(), Some(Mode::Pattern(_))) && self.playing();
+        let is_pattern_playing = matches!(self.playback.mode(), Some(Mode::Pattern(_))) && self.is_playing();
         let song_tempo = self.tempo_song().map(|_| self.tempo()).filter(|_| !is_pattern_playing);
         self.mode = mode;
         if let (PlayMode::Pattern, Some(bpm)) = (mode, song_tempo) {
@@ -123,14 +120,12 @@ impl Session {
     pub(super) fn set_workspace(&mut self, workspace: Workspace) {
         self.workspace = workspace;
         if workspace == Workspace::Song {
-            self.song_panel.is_pattern_pinned = false;
+            self.song_panel.unpin_pattern();
         }
         self.kit_editor.sample = None;
         self.chrome.widgets.focus = None;
         self.chrome.widgets.close_dropdown();
-        self.song_panel.hovered_clip = None;
-        self.song_panel.hovered_lane = None;
-        self.song_panel.abandon();
+        self.song_panel.leave();
         self.roll.abandon(&mut self.selection.roll_zone);
     }
 
@@ -150,7 +145,7 @@ impl Session {
     /// The clip the song plays now, if a song plays: the first of the clips
     /// sounding at the playhead (`None` when stopped or between clips).
     pub(super) fn song_clip_playing(&self) -> Option<ActiveClip> {
-        let Some(Mode::Song(s)) = self.playback.mode().filter(|_| self.playing()) else {
+        let Some(Mode::Song(s)) = self.playback.mode().filter(|_| self.is_playing()) else {
             return None;
         };
         let library = self.editor.library();

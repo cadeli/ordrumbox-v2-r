@@ -272,6 +272,23 @@ fn clean(track: &mut Track) {
     track.loop_steps = Some(track.beat_count * track.steps_per_beat);
 }
 
+/// How an edit takes its place in the undo history.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum UndoStep {
+    /// A step of its own.
+    Own,
+    /// One step with the edits of the same thing just before it (a drag,
+    /// a run of key presses).
+    Joined,
+}
+
+impl UndoStep {
+    /// The key that joins the run, made by `key`, when joined.
+    fn join_key(self, key: impl FnOnce() -> String) -> Option<String> {
+        (self == Self::Joined).then(key)
+    }
+}
+
 mod chords;
 mod generation;
 mod names;

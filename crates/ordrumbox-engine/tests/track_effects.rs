@@ -19,9 +19,10 @@
 use std::sync::Arc;
 
 use ordrumbox_core::{Library, Scales};
+use ordrumbox_dsp::SampleBuffer;
 use ordrumbox_engine::kit::{BankSample, KitSample};
 use ordrumbox_engine::offline::{self, EXPORT_RATE, RenderSetup};
-use ordrumbox_engine::{SampleBank, SampleBuffer, SynthPresets};
+use ordrumbox_engine::{SampleBank, SynthPresets};
 
 mod signals;
 use signals::{RATE, Wav, amplitude_at, brightness, db, edge, energy, frame, rms, span, through_wav};
@@ -78,13 +79,11 @@ fn setup() -> RenderSetup {
         buffer: SampleBuffer::mono(buffer, EXPORT_RATE).into(),
     };
     RenderSetup {
-        bank: Arc::new(SampleBank {
-            samples: vec![
-                sample("KICK", burst()),
-                sample("SNARE", tone(TONE_LEVEL, 2.0 * TONE_LEVEL)),
-                sample("TOM", tone(LOUD_LEVEL, LOUD_LEVEL)),
-            ],
-        }),
+        bank: Arc::new(SampleBank::from_samples(vec![
+            sample("KICK", burst()),
+            sample("SNARE", tone(TONE_LEVEL, 2.0 * TONE_LEVEL)),
+            sample("TOM", tone(LOUD_LEVEL, LOUD_LEVEL)),
+        ])),
         scales: Scales::default(),
         synths: SynthPresets::default(),
         kit: "t".into(),

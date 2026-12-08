@@ -14,7 +14,7 @@ use crate::session::{PlayMode, Switch};
 use crate::song_button::SongButton;
 use crate::theme;
 use ordrumbox_core::Macro;
-use ordrumbox_engine::kit::edit::SampleField;
+use ordrumbox_engine::kit::edit::{KitText, SampleField};
 
 pub fn background_color() -> Rgb {
     theme::panel()
@@ -149,9 +149,6 @@ impl Step {
     }
 }
 
-/// The kit's title key, as `kits.json` has it: the [`Id::KitText`] of the title.
-pub const KIT_TITLE: &str = "info";
-
 /// What a widget is (and does).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Id {
@@ -224,8 +221,8 @@ pub enum Id {
     /// The same settings in the track editor, on the track's sample.
     SampleKnob(SampleField),
     SampleToggle(SampleField),
-    /// The kit's title or description, by its `kits.json` key.
-    KitText(&'static str),
+    /// The kit's title or description.
+    KitText(KitText),
     /// The title of the table's column of tracks playing each sample.
     KitPlayedBy,
     /// The sample's File measurement: its hover shows the full path.
@@ -730,16 +727,16 @@ mod tests {
     fn dropdown_scrolls_and_finds_options() {
         let labels: Vec<String> = (0..40).map(|i| format!("item{i}")).collect();
         let mut d = Dropdown::new(Id::Sample, Rect::new(10, 10, 100, 12), labels.clone(), labels, 30);
-        assert!(d.first <= 30 && 30 < d.first + LIST_ROWS);
+        assert!(d.first() <= 30 && 30 < d.first() + LIST_ROWS);
         d.step(100);
-        assert_eq!(d.at, 39);
+        assert_eq!(d.at(), 39);
         d.scroll(-100);
-        assert_eq!(d.first, 0);
-        assert_eq!(d.at, LIST_ROWS - 1);
+        assert_eq!(d.first(), 0);
+        assert_eq!(d.at(), LIST_ROWS - 1);
         let r = d.rect(800, 600, Scale::ONE);
         assert_eq!(d.option_at(800, 600, Scale::ONE, r.x + 5, r.y + 2 + 12 * 3 + 1), Some(3));
         d.jump('i');
-        assert_eq!(d.at, LIST_ROWS);
+        assert_eq!(d.at(), LIST_ROWS);
         // A menu: its title row takes no click.
         let lines =
             [LoopAction::Toggle(LoopTarget::Song), LoopAction::Clear(LoopTarget::Song)].map(|a| (a, format!("{a:?}")));
@@ -760,8 +757,8 @@ mod tests {
         assert_eq!(bar.x + bar.w, r.x + r.w - 1, "at the right of the rows");
         assert_eq!(d.option_at(800, 600, Scale::ONE, bar.x + 2, bar.y + 30), None, "the bar picks no option");
         assert!(d.bar_to((800, 600, Scale::ONE), bar.y + bar.h));
-        assert_eq!(d.first, 40 - LIST_ROWS, "the thumb at the bottom: the last options");
-        assert!((d.first..d.first + LIST_ROWS).contains(&d.at), "the highlight kept in view");
+        assert_eq!(d.first(), 40 - LIST_ROWS, "the thumb at the bottom: the last options");
+        assert!((d.first()..d.first() + LIST_ROWS).contains(&d.at()), "the highlight kept in view");
         let (start, len) = d.thumb(bar, Scale::ONE);
         assert_eq!(start + len, bar.y + bar.h);
         let short = Dropdown::new(Id::KitList, Rect::new(10, 10, 100, 12), vec!["x".into(); 3], vec!["x".into(); 3], 0);

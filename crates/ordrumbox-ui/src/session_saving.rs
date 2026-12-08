@@ -120,6 +120,18 @@ impl Default for Saving {
 }
 
 impl Saving {
+    /// The library file read at start, `None`: not saved; whether it exists.
+    pub(super) fn set_library_file(&mut self, path: Option<PathBuf>, is_on_disk: bool) {
+        self.library_path = path;
+        self.on_disk = is_on_disk;
+    }
+
+    /// Where projects are saved, and whether the program starts for the first time.
+    pub(super) fn set_start(&mut self, projects_dir: Option<PathBuf>, is_first_start: bool) {
+        self.projects_dir = projects_dir;
+        self.first_start = is_first_start;
+    }
+
     /// Setting `key` of the settings file as read at start, if it has one.
     pub(super) fn setting(&self, key: &str) -> Option<json::Value> {
         self.settings.as_ref()?.get(key).cloned()

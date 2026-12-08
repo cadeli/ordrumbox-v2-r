@@ -24,6 +24,13 @@ impl InstrumentFamily {
         matches!(self, Self::Bass | Self::Piano | Self::Organ)
     }
 
+    /// HAT, CLAP, COWBELL and PERC: the drums other than the kick and the
+    /// snare, which a loop can lose without being missed (perform moves).
+    #[must_use]
+    pub const fn is_secondary_drum(self) -> bool {
+        matches!(self, Self::Hat | Self::Clap | Self::Cowbell | Self::Perc)
+    }
+
     /// KICK, SNARE, HAT, CLAP, COWBELL and PERC: what the drum generation covers (`DRUM_TYPES`).
     pub fn is_drum(self) -> bool {
         !self.is_melodic()

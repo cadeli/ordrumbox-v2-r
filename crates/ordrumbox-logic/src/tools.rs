@@ -6,6 +6,7 @@
 //! The tools that play, read or write files, or show something stay in the
 //! app, and use the lookups and the views of this module.
 
+use crate::UndoStep;
 use ordrumbox_core::json::{Object, Value};
 use ordrumbox_core::names::normalize_name;
 use ordrumbox_core::song::{MAX_BPM, MIN_BPM, clamp_bpm};
@@ -220,7 +221,7 @@ impl Tools<'_> {
                         editor.add_note(p, t, beat, beat_step, 0.0).ok_or("the note was not added")?
                     }
                 };
-                editor.update_note(p, t, n, fields, None, false);
+                editor.update_note(p, t, n, fields, None, UndoStep::Own);
             }
             Ok::<(), String>(())
         })?;
@@ -336,10 +337,10 @@ impl Tools<'_> {
                 Some(t) => t,
                 None => editor.add_track(p, &name, DEFAULT_STEPS_PER_BEAT)?,
             };
-            editor.update_track(p, t, &updates, None, false);
+            editor.update_track(p, t, &updates, None, UndoStep::Own);
             let notes = if note_updates.is_empty() { 0 } else { editor.library().patterns[p].tracks[t].notes.len() };
             for n in 0..notes {
-                editor.update_note(p, t, n, &note_updates, None, false);
+                editor.update_note(p, t, n, &note_updates, None, UndoStep::Own);
             }
             Ok::<_, String>((t, notes))
         })?;
@@ -365,7 +366,7 @@ impl Tools<'_> {
         let asked = optional_number(args, "bpm")?.ok_or("bpm is required")?;
         // As the tempo field: whole, inside the bounds.
         let bpm = clamp_bpm(asked.round());
-        self.editor.set_bpm(bpm, false);
+        self.editor.set_bpm(bpm, UndoStep::Own);
         let mut answer = object([("bpm", Value::from(bpm))]);
         if bpm != asked
             && let Some(object) = answer.as_object_mut()

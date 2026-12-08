@@ -63,7 +63,7 @@ fn render(preset: &Value, settings: &NoteSettings) -> SampleBuffer {
 }
 
 fn left(preset: &Value, ratio: f64) -> Vec<f64> {
-    render(preset, &at(ratio, 0.8, GATE)).left.iter().map(|&s| f64::from(s)).collect()
+    render(preset, &at(ratio, 0.8, GATE)).left().iter().map(|&s| f64::from(s)).collect()
 }
 
 // ─── Measures ────────────────────────────────────────────────────────────────
@@ -145,7 +145,7 @@ fn assert_sane_notes(presets: &SynthPresets) {
         let preset = presets.get(key).unwrap();
         for ratio in [0.5, 1.0, 4.0] {
             let note = render(preset, &NoteSettings { ratio, ..NoteSettings::default() });
-            let left = &note.left;
+            let left = &note.left();
             let what = format!("{key} at ratio {ratio}");
             assert!(left.iter().all(|s| s.is_finite()), "{what}: not a number");
             let peak = left.iter().fold(0.0f32, |m, s| m.max(s.abs()));
@@ -372,7 +372,7 @@ fn resonance_raises_the_cutoff() {
 fn the_envelope_attacks_decays_sustains_and_releases() {
     let envelope = r#","envelope":{"attack":0.2,"decay":0.2,"sustain":0.5,"release":0.3}"#;
     let note = render(&tone("sine", OPEN, envelope), &at(4.0, 0.8, 1.0));
-    let samples: Vec<f64> = note.left.iter().map(|&s| f64::from(s)).collect();
+    let samples: Vec<f64> = note.left().iter().map(|&s| f64::from(s)).collect();
     let series = rms_series(&samples, 0.01);
     let (peak_index, peak) = series.iter().enumerate().fold((0, 0.0), |m, (i, &r)| if r > m.1 { (i, r) } else { m });
     let peak_seconds = peak_index as f64 * 0.01;
@@ -392,7 +392,7 @@ fn the_envelope_attacks_decays_sustains_and_releases() {
 fn an_lfo_on_the_pitch_is_a_vibrato_at_its_rate_and_depth() {
     let lfo = format!(r#"{FLAT},"lfo":{{"target":"VCO1","wave":"sine","freq":5,"depth":0.1}}"#);
     let note = render(&tone("sine", OPEN, &lfo), &at(4.0, 0.8, 1.0));
-    let samples: Vec<f64> = note.left.iter().map(|&s| f64::from(s)).collect();
+    let samples: Vec<f64> = note.left().iter().map(|&s| f64::from(s)).collect();
     let steady: Vec<f64> =
         cycles(&samples).into_iter().filter(|(start, _)| (0.05..1.0).contains(start)).map(|(_, hz)| hz).collect();
     let (low, high) = steady.iter().fold((f64::MAX, 0.0f64), |(l, h), &hz| (l.min(hz), h.max(hz)));
@@ -427,10 +427,10 @@ fn unison_layers_are_lines_apart_and_the_spread_is_stereo() {
     assert!(five >= 4, "{five} lines for 5 layers");
 
     let centred = render(&preset(r#"{"count":5,"detune":30,"spread":0}"#), &at(1.0, 0.8, GATE));
-    assert_eq!(Some(&centred.left), centred.right.as_ref(), "no spread: the same on both sides");
+    assert_eq!(Some(&centred.left()), centred.right().as_ref(), "no spread: the same on both sides");
     let wide = render(&preset(r#"{"count":5,"detune":30,"spread":1}"#), &at(1.0, 0.8, GATE));
     let to_f64 = |side: &[f32]| side.iter().map(|&s| f64::from(s)).collect::<Vec<_>>();
-    let (l, r) = (to_f64(&wide.left), to_f64(wide.right.as_ref().unwrap()));
+    let (l, r) = (to_f64(wide.left()), to_f64(wide.right().as_ref().unwrap()));
     assert!(correlation(&l, &r) < 0.95, "the sides are alike: {}", correlation(&l, &r));
     assert!((db(rms(&l).powi(2)) - db(rms(&r).powi(2))).abs() < 3.0, "the sides differ in level");
 }
@@ -454,7 +454,7 @@ fn opening_db(hz: f64, from: f64, to: f64) -> f64 {
 fn gain_over(matrixed: &Value, plain: &Value, ratio: f64, velocity: f64, k: usize) -> f64 {
     let level_of = |preset: &Value| {
         let note = render(preset, &at(ratio, velocity, GATE));
-        harmonic(&spectrum(&note.left.iter().map(|&s| f64::from(s)).collect::<Vec<_>>()), ratio, k)
+        harmonic(&spectrum(&note.left().iter().map(|&s| f64::from(s)).collect::<Vec<_>>()), ratio, k)
     };
     level_of(matrixed) - level_of(plain)
 }
@@ -495,7 +495,7 @@ fn an_lfo_through_the_matrix_swings_the_volume_by_its_amount() {
     let lfo = format!(r#"{FLAT},"lfo":{{"target":"NOT","wave":"sine","freq":4,"depth":0}}"#);
     let series_of = |amount: f64| {
         let note = render(&with_matrix("sine", OPEN, &lfo, &line("lfo1", "masterVolume", amount)), &at(4.0, 0.8, 1.0));
-        let samples: Vec<f64> = note.left.iter().map(|&s| f64::from(s)).collect();
+        let samples: Vec<f64> = note.left().iter().map(|&s| f64::from(s)).collect();
         rms_series(&samples[2_400..], 0.02)[..45].to_vec()
     };
     let down = series_of(-0.5);
@@ -516,7 +516,7 @@ fn an_lfo_through_the_matrix_swings_the_volume_by_its_amount() {
 fn the_envelopes_through_the_matrix_close_the_volume_while_they_hold() {
     let sustained = |source: &str, extra: &str| {
         let note = render(&with_matrix("sine", OPEN, extra, &line(source, "masterVolume", -1.0)), &at(4.0, 0.8, 1.0));
-        rms(&note.left[12_000..36_000].iter().map(|&s| f64::from(s)).collect::<Vec<_>>())
+        rms(&note.left()[12_000..36_000].iter().map(|&s| f64::from(s)).collect::<Vec<_>>())
     };
     let open = rms(&left(&tone("sine", OPEN, FLAT), 4.0)[12_000..24_000]);
     // The envelope holds at 1: the volume of 1 falls to 0.
@@ -550,7 +550,7 @@ fn an_exported_pattern_plays_its_notes_at_their_pitch_and_time() {
     presets.insert("TONE", tone("sine", OPEN, &matrix));
     let synths = SynthPresets::from_json(&Value::Object(presets)).unwrap();
     let setup = RenderSetup {
-        bank: Arc::new(SampleBank { samples: Vec::new() }),
+        bank: Arc::new(SampleBank::default()),
         scales: Scales::default(),
         synths,
         kit: "none".into(),
@@ -571,13 +571,13 @@ fn an_exported_pattern_plays_its_notes_at_their_pitch_and_time() {
 
     let file = wav::encode(&left, &right, 44_100).unwrap();
     let back = wav::decode(&file).unwrap();
-    assert_eq!((back.sample_rate, back.frames()), (44_100, left.len()));
-    let worst = left.iter().zip(&back.left).fold(0.0f32, |m, (a, b)| m.max((a - b).abs()));
+    assert_eq!((back.sample_rate(), back.frames()), (44_100, left.len()));
+    let worst = left.iter().zip(back.left()).fold(0.0f32, |m, (a, b)| m.max((a - b).abs()));
     assert!(worst < 1.0 / 16_000.0, "16 bits lose {worst}");
 
     let beat = |n: usize| {
         let from = (n as f64 * 0.5 + 0.1) * 44_100.0;
-        let segment = back.left[from as usize..(from + 0.3 * 44_100.0) as usize].to_vec();
+        let segment = back.left()[from as usize..(from + 0.3 * 44_100.0) as usize].to_vec();
         SampleBuffer::mono(segment, 44_100)
     };
     let mut levels = Vec::new();
@@ -610,7 +610,7 @@ fn preset_of(key: &str, without_matrix: bool) -> Value {
 /// The share of a steady note's energy above 800 Hz.
 fn brightness(preset: &Value, velocity: f64) -> f64 {
     let note = render(preset, &at(0.5, velocity, GATE));
-    let samples: Vec<f64> = note.left.iter().map(|&s| f64::from(s)).collect();
+    let samples: Vec<f64> = note.left().iter().map(|&s| f64::from(s)).collect();
     let power = spectrum(&samples);
     let from = (800.0 * WINDOW as f64 / RATE) as usize;
     power[from..].iter().sum::<f64>() / power.iter().sum::<f64>()
@@ -621,8 +621,10 @@ fn the_matrix_presets_sound_unlike_themselves_without_the_matrix() {
     for key in MATRIX_PRESETS {
         let with = render(&preset_of(key, false), &at(1.0, 0.8, GATE));
         let without = render(&preset_of(key, true), &at(1.0, 0.8, GATE));
-        let (a, b): (Vec<f64>, Vec<f64>) =
-            (with.left.iter().map(|&s| f64::from(s)).collect(), without.left.iter().map(|&s| f64::from(s)).collect());
+        let (a, b): (Vec<f64>, Vec<f64>) = (
+            with.left().iter().map(|&s| f64::from(s)).collect(),
+            without.left().iter().map(|&s| f64::from(s)).collect(),
+        );
         let alike = correlation(&a, &b);
         assert!(alike < 0.995, "{key}: the matrix changes nothing (correlation {alike})");
     }

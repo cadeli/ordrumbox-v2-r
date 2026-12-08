@@ -49,14 +49,14 @@ pub fn on_info_line(y: i32, height: i32, scale: Scale) -> bool {
 
 /// Top of the footer: the problems at start, each a band, then the info line.
 #[must_use]
-pub fn footer_top(height: i32, scale: Scale, status_lines: usize) -> i32 {
-    let bands = i32::try_from(status_lines).unwrap_or(i32::MAX).saturating_mul(LINE_HEIGHT * scale);
+pub fn footer_top(height: i32, scale: Scale, status_count: usize) -> i32 {
+    let bands = i32::try_from(status_count).unwrap_or(i32::MAX).saturating_mul(LINE_HEIGHT * scale);
     info_line(height, scale) - bands - 4 * scale
 }
 
 /// Bottom of the panels' metal: down to the footer's first line, with no
 /// dark band between them.
 #[must_use]
-pub fn panels_bottom(height: i32, scale: Scale, status_lines: usize) -> i32 {
-    footer_top(height, scale, status_lines) + 4 * scale - scale.px()
+pub fn panels_bottom(height: i32, scale: Scale, status_count: usize) -> i32 {
+    footer_top(height, scale, status_count) + 4 * scale - scale.px()
 }

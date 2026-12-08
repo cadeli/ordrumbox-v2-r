@@ -1,4 +1,5 @@
 use super::*;
+use crate::UndoStep;
 use crate::generate::MelodicKind;
 use ordrumbox_core::drum_taxonomy::HAT_CHOKE_GROUP;
 use ordrumbox_core::note::ACCENTED_VELOCITY;
@@ -42,12 +43,12 @@ fn a_track_added_or_renamed_as_a_hat_joins_the_hats_choke_group() {
     assert_eq!(pattern(&e).tracks[1].choke_group, None);
     assert_eq!(e.change_track_name(0, 1, "CHH"), Ok(true));
     assert_eq!(pattern(&e).tracks[1].choke_group, Some(HAT_CHOKE_GROUP));
-    assert!(e.update_track(0, 0, &[("chokeGroup", Value::Number(3.0))], None, false));
+    assert!(e.update_track(0, 0, &[("chokeGroup", Value::Number(3.0))], None, UndoStep::Own));
     assert_eq!(e.change_track_name(0, 0, "PEDAL HAT"), Ok(true));
     assert_eq!(pattern(&e).tracks[0].choke_group, Some(3), "a track in a group keeps it");
-    assert!(e.update_track(0, 0, &[("chokeGroup", Value::Number(12.0))], None, false));
+    assert!(e.update_track(0, 0, &[("chokeGroup", Value::Number(12.0))], None, UndoStep::Own));
     assert_eq!(pattern(&e).tracks[0].choke_group, Some(8), "an edit stays within the groups");
-    assert!(e.update_track(0, 0, &[("chokeGroup", Value::Null)], None, false));
+    assert!(e.update_track(0, 0, &[("chokeGroup", Value::Null)], None, UndoStep::Own));
     assert_eq!(pattern(&e).tracks[0].choke_group, None);
 }
 
@@ -56,7 +57,7 @@ fn deleting_a_note_removes_that_one_among_twins() {
     let mut e = editor();
     let first = e.add_note(0, 0, 1, 0, 0.0).unwrap();
     let second = e.add_note(0, 0, 1, 0, 0.0).unwrap();
-    assert!(e.update_note(0, 0, first, &[("velocity", Value::Number(0.25))], None, false));
+    assert!(e.update_note(0, 0, first, &[("velocity", Value::Number(0.25))], None, UndoStep::Own));
     assert!(e.delete_note(0, 0, first));
     let notes = &pattern(&e).tracks[0].notes;
     assert_eq!(notes.len(), 3);
@@ -123,7 +124,7 @@ fn update_track_clamps_and_filters() {
         ("mute", Value::from("yes")),
         ("filterCutoff", Value::Number(50_000.0)),
     ];
-    assert!(e.update_track(0, 0, &updates, None, false));
+    assert!(e.update_track(0, 0, &updates, None, UndoStep::Own));
     let track = &pattern(&e).tracks[0];
     assert_eq!(
         (track.volume, track.filter_cutoff, track.mute, track.scale_name.as_deref()),
@@ -131,7 +132,7 @@ fn update_track_clamps_and_filters() {
     );
     assert_eq!(e.history().next_undo(), Some("Update KICK"));
     // No change, no step.
-    assert!(e.update_track(0, 0, &[("velocity", Value::Number(0.0))], None, false));
+    assert!(e.update_track(0, 0, &[("velocity", Value::Number(0.0))], None, UndoStep::Own));
     assert_eq!(e.history().undo_len(), 1);
     assert!(e.toggle_track(0, 1, "mute"));
     assert!(pattern(&e).tracks[1].mute);
@@ -142,7 +143,7 @@ fn coalesced_drag_is_one_step() {
     let mut e = editor();
     for (i, v) in [0.2, 0.3, 0.4].iter().enumerate() {
         e.set_clock(Some(i as f64 * 100.0));
-        e.update_track(0, 0, &[("velocity", Value::Number(*v))], Some("Volume on KICK"), true);
+        e.update_track(0, 0, &[("velocity", Value::Number(*v))], Some("Volume on KICK"), UndoStep::Joined);
     }
     assert_eq!(e.history().undo_len(), 1);
     e.undo();
@@ -152,7 +153,7 @@ fn coalesced_drag_is_one_step() {
 #[test]
 fn a_painted_lane_is_one_step() {
     let mut e = editor();
-    assert!(e.set_note_values(0, 0, "velocity", &[(0, Some(0.5))], "Edit velocity", true));
+    assert!(e.set_note_values(0, 0, "velocity", &[(0, Some(0.5))], "Edit velocity", UndoStep::Joined));
     e.set_clock(Some(100.0));
     assert!(e.set_note_values(
         0,
@@ -160,13 +161,13 @@ fn a_painted_lane_is_one_step() {
         "velocity",
         &[(0, Some(0.4)), (1, Some(0.3)), (9, Some(1.0))],
         "Edit velocity",
-        true
+        UndoStep::Joined
     ));
-    assert!(e.set_note_values(0, 0, "retriggerCount", &[(1, Some(3.0))], "Edit retrigger", false));
+    assert!(e.set_note_values(0, 0, "retriggerCount", &[(1, Some(3.0))], "Edit retrigger", UndoStep::Own));
     let notes = &pattern(&e).tracks[0].notes;
     assert_eq!((notes[0].velocity, notes[1].velocity, notes[1].retrigger_count), (0.4, 0.3, 3));
     // The same values: no change, no step.
-    assert!(!e.set_note_values(0, 0, "velocity", &[(0, Some(0.4))], "Edit velocity", true));
+    assert!(!e.set_note_values(0, 0, "velocity", &[(0, Some(0.4))], "Edit velocity", UndoStep::Joined));
     assert_eq!(e.history().undo_len(), 2);
     e.undo();
     e.undo();
@@ -177,12 +178,12 @@ fn a_painted_lane_is_one_step() {
 fn steps_per_beat_keeps_positions_by_percent() {
     let mut e = editor();
     // SNARE: beat 1 step 7 of 8 (88 %), loop at 32 > 4 beats × 3.
-    assert!(e.set_steps_per_beat(0, 1, 3.0, false));
+    assert!(e.set_steps_per_beat(0, 1, 3.0, UndoStep::Own));
     let track = &pattern(&e).tracks[1];
     assert_eq!((track.notes[0].step, track.loop_steps), (2, Some(12)));
-    assert!(e.set_steps_per_beat(0, 1, 8.0, false));
+    assert!(e.set_steps_per_beat(0, 1, 8.0, UndoStep::Own));
     assert_eq!(pattern(&e).tracks[1].notes[0].step, 7, "back to its step, as stepPercent is kept");
-    assert!(!e.set_steps_per_beat(0, 1, 8.0, false));
+    assert!(!e.set_steps_per_beat(0, 1, 8.0, UndoStep::Own));
     assert!(e.incr_steps_per_beat(0, 1));
     assert_eq!(pattern(&e).tracks[1].steps_per_beat, 1);
 }
@@ -199,7 +200,7 @@ fn every_step_comes_back_after_going_down_to_one_and_up_again() {
     let places = |e: &Editor| pattern(e).tracks[1].notes.iter().map(|n| (n.beat, n.step)).collect::<Vec<_>>();
     let original = places(&e);
     for grid in (1..8).rev() {
-        assert!(e.set_steps_per_beat(0, 1, f64::from(grid), true));
+        assert!(e.set_steps_per_beat(0, 1, f64::from(grid), UndoStep::Joined));
     }
     assert!(places(&e).iter().all(|&(_, step)| step == 0), "one step per beat");
     // Saved and opened again at one step per beat: the positions are in the file.
@@ -217,9 +218,9 @@ fn every_step_comes_back_after_going_down_to_one_and_up_again() {
 fn a_moved_note_forgets_its_place_in_the_beat() {
     let mut e = editor();
     // SNARE: beat 1 step 7 of 8, brought down to 1 step per beat, moved to beat 2.
-    assert!(e.set_steps_per_beat(0, 1, 1.0, false));
-    assert!(e.update_note(0, 1, 0, &[("beat", Value::from(2))], None, false));
-    assert!(e.set_steps_per_beat(0, 1, 8.0, false));
+    assert!(e.set_steps_per_beat(0, 1, 1.0, UndoStep::Own));
+    assert!(e.update_note(0, 1, 0, &[("beat", Value::from(2))], None, UndoStep::Own));
+    assert!(e.set_steps_per_beat(0, 1, 8.0, UndoStep::Own));
     let note = &pattern(&e).tracks[1].notes[0];
     assert_eq!((note.beat, note.step), (2, 0), "where it was put, not at step 7");
 }
@@ -229,7 +230,7 @@ fn loop_point_and_clean() {
     let mut e = editor();
     assert!(e.shorten_loop(0, 0));
     assert_eq!(pattern(&e).tracks[0].loop_steps, Some(15));
-    e.set_steps_per_beat(0, 0, 1.0, false); // 4 steps
+    e.set_steps_per_beat(0, 0, 1.0, UndoStep::Own); // 4 steps
     for _ in 0..4 {
         e.shorten_loop(0, 0);
     }
@@ -321,9 +322,9 @@ fn patterns() {
     assert_eq!(pattern(&e).beat_count, 2, "a length refused changes nothing");
     // The tempo is the library's, from the file's first pattern.
     assert_eq!(e.library().bpm, 100.0);
-    assert!(e.set_bpm(f64::NAN, false));
+    assert!(e.set_bpm(f64::NAN, UndoStep::Own));
     assert_eq!(e.library().bpm, 120.0);
-    assert!(!e.set_bpm(400.0, false) || e.library().bpm == 300.0);
+    assert!(!e.set_bpm(400.0, UndoStep::Own) || e.library().bpm == 300.0);
     assert_eq!(e.rename_pattern(0, "  "), Err("a pattern name cannot be empty".into()));
     assert_eq!(pattern(&e).name.as_deref(), Some("rock"));
     assert_eq!(e.rename_pattern(0, "  Rock II "), Ok(true));
@@ -344,8 +345,8 @@ fn patterns() {
 #[test]
 fn note_edits_survive_track_level_undo() {
     let mut e = editor();
-    e.update_note(0, 1, 0, &[("velocity", Value::Number(0.3))], None, false);
-    e.set_steps_per_beat(0, 1, 4.0, false);
+    e.update_note(0, 1, 0, &[("velocity", Value::Number(0.3))], None, UndoStep::Own);
+    e.set_steps_per_beat(0, 1, 4.0, UndoStep::Own);
     e.remove_track(0, 1);
     while e.undo().is_some() {}
     assert_eq!(pattern(&e).tracks[1].notes[0].velocity, 0.8);
@@ -424,7 +425,7 @@ fn generation_commands() {
     assert!(!pattern(&e).tracks[0].notes.is_empty());
     // A locked track takes no new notes, whatever asks.
     let notes = e.library().patterns[0].tracks[0].notes.clone();
-    e.update_track(0, 0, &[("composeLock", Value::Bool(true))], None, false);
+    e.update_track(0, 0, &[("composeLock", Value::Bool(true))], None, UndoStep::Own);
     let locked = Err("KICK is locked: unlock it (composeLock) for new notes".to_owned());
     assert_eq!(e.randomize_track(0, 0, &mut rng), locked);
     assert_eq!(e.regenerate_track(0, 0, &scales, &styles, &mut rng), locked);
@@ -512,7 +513,7 @@ fn a_batch_is_one_undo_step() {
     let added = e.batch("Remote edit", |e| {
         let t = e.add_track(0, "HH", 4).unwrap();
         e.add_note(0, t, 0, 1, 0.0);
-        e.set_bpm(140.0, false);
+        e.set_bpm(140.0, UndoStep::Own);
         e.add_song("verse");
         e.batch("inner", |e| e.set_pattern_tags(0, &[" rock ".into(), " ".into()]));
         t
@@ -528,7 +529,7 @@ fn a_batch_is_one_undo_step() {
     e.redo();
     assert_eq!(e.library(), &after);
     // A batch that changes nothing records nothing.
-    e.batch("nothing", |e| e.set_bpm(140.0, false));
+    e.batch("nothing", |e| e.set_bpm(140.0, UndoStep::Own));
     assert_eq!(e.history().undo_len(), 2);
 }
 

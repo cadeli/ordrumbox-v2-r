@@ -9,6 +9,7 @@ repository.workspace = true
 
 [dependencies]
 ordrumbox-core.workspace = true
+ordrumbox-dsp.workspace = true
 ordrumbox-engine.workspace = true
 ordrumbox-logic.workspace = true
 fontdue.workspace = true

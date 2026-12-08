@@ -10,6 +10,7 @@ use crate::editors::{self, Prop};
 use crate::piano_roll::RollLayout;
 use crate::scale::Scale;
 use crate::view::{LaneGeometry, notes_at};
+use ordrumbox_logic::UndoStep;
 
 use super::Session;
 use super::session_chrome::GridHold;
@@ -88,7 +89,7 @@ impl Session {
         let Some(track) = self.track(t) else { return };
         let values = [(n, lane_setting(prop, value))];
         let desc = format!("Edit note {} on {}", prop.label.to_lowercase(), track.name);
-        if self.editor.set_note_values(self.pattern_index, t, prop.key, &values, &desc, true) {
+        if self.editor.set_note_values(self.pattern_index, t, prop.key, &values, &desc, UndoStep::Joined) {
             self.edited();
         }
     }

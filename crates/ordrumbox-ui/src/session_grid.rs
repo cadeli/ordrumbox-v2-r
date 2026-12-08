@@ -19,9 +19,9 @@ use super::session_types::Workspace;
 use super::session_zone::zone_label;
 use crate::menu_action::{GridAction, InstrumentAction, StepAction, TrackAction};
 use crate::panel::{Dropdown, Id};
-use crate::view::{Cursor, Spot};
+use crate::view::Spot;
 use crate::{menu, view};
-use ordrumbox_logic::block::step_start_units;
+use ordrumbox_logic::block::{StepAt, step_start_units};
 use ordrumbox_logic::composition::Chord;
 use std::time::Instant;
 
@@ -243,14 +243,14 @@ impl Session {
         }
         items.push((StepAction::RandomNote, "Add random note", ""));
         items.extend(Chord::ALL.map(|chord| (StepAction::AddChord(chord), chord_label(chord), "")));
-        let at = Cursor { track: t, beat, step };
+        let at = StepAt { track: t, beat, step };
         let lines = items.into_iter().map(|(action, label, key)| (GridAction::Step(at, action), label, key));
         self.open_grid_menu(title, lines, (x, y));
     }
 
     /// The notes of `chord` from the track's own pitch added on step `at`
     /// (one undo step), the first selected.
-    fn grid_chord(&mut self, at: Cursor, chord: Chord) {
+    fn grid_chord(&mut self, at: StepAt, chord: Chord) {
         let added = self.editor.add_chord(self.pattern_index, at.track, at.beat, at.step, 0.0, chord);
         let Some(&first) = added.first() else {
             self.message = "Chord already present".into();
@@ -413,7 +413,7 @@ impl Session {
         let Some(source) = self.track(t).cloned() else { return };
         match self.editor.paste_track(p, t + 1, &source) {
             Ok(copy) => {
-                self.selection.put_cursor(Cursor { track: copy, beat: 0, step: 0 });
+                self.selection.put_cursor(StepAt { track: copy, beat: 0, step: 0 });
                 self.edited();
                 let name = self.track(copy).map(|track| track.name.clone()).unwrap_or_default();
                 self.message = format!("Duplicated track as \"{name}\"");
@@ -647,7 +647,7 @@ mod tests {
         let names = |s: &Session| s.pattern().unwrap().tracks.iter().map(|t| t.name.clone()).collect::<Vec<_>>();
         s.track_menu(0, 10, 10);
         assert!(!labels(&s).contains(&"Move up".to_owned()), "the first track goes no higher");
-        s.selection.cursor = Some(Cursor { track: 0, beat: 1, step: 0 });
+        s.selection.cursor = Some(StepAt { track: 0, beat: 1, step: 0 });
         pick(&mut s, "Move down");
         assert_eq!(names(&s), ["SNARE", "KICK"]);
         assert_eq!(s.selection.cursor.map(|c| c.track), Some(1), "the cursor follows the track");
@@ -679,7 +679,7 @@ mod tests {
         s.select_step_note(0, 3, 0);
         assert!(s.selection.selected.is_some_and(|(t, _)| t == 0));
         assert_eq!(count(&s), 2);
-        assert_eq!(s.selection.cursor, Some(Cursor { track: 0, beat: 3, step: 0 }));
+        assert_eq!(s.selection.cursor, Some(StepAt { track: 0, beat: 3, step: 0 }));
     }
 
     #[test]

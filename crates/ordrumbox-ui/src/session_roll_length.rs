@@ -5,6 +5,7 @@
 
 use ordrumbox_core::json::Value;
 use ordrumbox_core::steps::absolute_step;
+use ordrumbox_logic::UndoStep;
 
 use super::Session;
 use crate::control::fmt;
@@ -56,7 +57,7 @@ impl Session {
         }
         let desc = format!("Edit note length on {}", track.name);
         let updates = [("lengthSteps", Value::Number(length))];
-        if self.editor.update_note(self.pattern_index, t, n, &updates, Some(&desc), true) {
+        if self.editor.update_note(self.pattern_index, t, n, &updates, Some(&desc), UndoStep::Joined) {
             self.edited();
             self.roll.gauge = Some(format!("length {}", fmt(length)));
         }

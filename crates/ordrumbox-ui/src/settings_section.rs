@@ -10,12 +10,31 @@ use ordrumbox_core::json::{Object, Value};
 /// key, and the clamp of its ranges.
 #[derive(Debug)]
 pub struct Section<T: 'static> {
-    pub name: &'static str,
-    pub numbers: &'static [&'static str],
-    pub switches: &'static [&'static str],
+    name: &'static str,
+    numbers: &'static [&'static str],
+    switches: &'static [&'static str],
     /// The field holding a key of `numbers` or `switches`.
-    pub field: for<'a> fn(&'a mut T, &str) -> &'a mut f32,
-    pub clamped: fn(&T) -> T,
+    field: for<'a> fn(&'a mut T, &str) -> &'a mut f32,
+    clamped: fn(&T) -> T,
+}
+
+impl<T> Section<T> {
+    /// The section `name` of `numbers` and `switches`, each in its `field`,
+    /// kept in range by `clamped`.
+    pub const fn new(
+        name: &'static str,
+        (numbers, switches): (&'static [&'static str], &'static [&'static str]),
+        field: for<'a> fn(&'a mut T, &str) -> &'a mut f32,
+        clamped: fn(&T) -> T,
+    ) -> Self {
+        Self { name, numbers, switches, field, clamped }
+    }
+
+    /// Its key in `settings.json`.
+    #[must_use]
+    pub const fn name(&self) -> &'static str {
+        self.name
+    }
 }
 
 impl<T: Copy + Default> Section<T> {

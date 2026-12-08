@@ -7,7 +7,7 @@ use ordrumbox_core::json::Value;
 use ordrumbox_engine::assign::synth_for;
 use ordrumbox_logic::Editor;
 
-use super::Session;
+use super::{NO_PATTERN, Session};
 use crate::menu::Command;
 
 impl Session {
@@ -35,15 +35,20 @@ impl Session {
     }
 
     /// There is a pattern at each of `patterns`, and at least one.
-    fn are_patterns(&self, patterns: &[usize]) -> bool {
-        !patterns.is_empty() && patterns.iter().all(|&p| p < self.editor.library().patterns.len())
+    /// Whether `patterns` is a list of patterns of the library; when it is
+    /// not, the message says so.
+    fn check_patterns(&mut self, patterns: &[usize]) -> bool {
+        let found = !patterns.is_empty() && patterns.iter().all(|&p| p < self.editor.library().patterns.len());
+        if !found {
+            self.message = NO_PATTERN.into();
+        }
+        found
     }
 
     /// H: every track of patterns `patterns` on the synth patch that matches its name, written to the
     /// track; a random patch for a name nothing matches.
     pub fn convert_to_generated_sounds(&mut self, patterns: &[usize]) {
-        if !self.are_patterns(patterns) {
-            self.message = "No pattern selected".into();
+        if !self.check_patterns(patterns) {
             return;
         }
         let keys: Vec<String> = self.synths.presets.keys().into_iter().map(str::to_owned).collect();
@@ -81,8 +86,7 @@ impl Session {
     /// J: every track of patterns `patterns` back on auto-assign (the kit's
     /// sound for its name).
     pub fn auto_assign_all_tracks(&mut self, patterns: &[usize]) {
-        if !self.are_patterns(patterns) {
-            self.message = "No pattern selected".into();
+        if !self.check_patterns(patterns) {
             return;
         }
         let changed = update_all(&mut self.editor, patterns, "Auto-assign all tracks", |_| {
@@ -96,25 +100,24 @@ impl Session {
 
     /// K: a random sample, of any kit, on every track of patterns `patterns`.
     pub fn assign_random_samples(&mut self, patterns: &[usize]) {
-        if !self.are_patterns(patterns) {
-            self.message = "No pattern selected".into();
+        if !self.check_patterns(patterns) {
             return;
         }
-        let mut urls: Vec<String> =
-            self.kits.kits().iter().flat_map(|k| k.samples.iter().map(|i| i.path.clone())).collect();
-        urls.sort_unstable();
-        urls.dedup();
-        if urls.is_empty() {
+        let mut paths: Vec<String> =
+            self.kits.kits().iter().flat_map(|k| k.samples.iter().map(|s| s.path.clone())).collect();
+        paths.sort_unstable();
+        paths.dedup();
+        if paths.is_empty() {
             self.message = "No samples loaded".into();
             return;
         }
         let rng = &mut self.generators.rng;
         let changed = update_all(&mut self.editor, patterns, "Random samples on all tracks", |_| {
-            let url = urls[rng.below(urls.len() as u64) as usize].clone();
+            let path = paths[rng.below(paths.len() as u64) as usize].clone();
             vec![
                 ("autoAssign", Value::Bool(false)),
                 ("useSynth", Value::Bool(false)),
-                ("samplePath", Value::String(url)),
+                ("samplePath", Value::String(path)),
             ]
         });
         if changed {

@@ -11,7 +11,7 @@ impl Session {
     pub(super) fn pick(&mut self, index: usize) {
         let Some(mut dropdown) = self.chrome.widgets.take_dropdown() else { return };
         // A menu that opens another stays shown beside it, this line highlighted.
-        dropdown.at = index;
+        dropdown.highlight(index);
         match &dropdown.choices {
             Choices::Values(values) => {
                 if let Some(value) = values.get(index).cloned() {

@@ -175,7 +175,7 @@ mod tests {
         let sample =
             KitSample { key: Some("X".into()), display_name: "x".into(), path: "x".into(), ..Default::default() };
         let buffer = SampleBuffer::mono(vec![1.0], 48_000).into();
-        let bank = SampleBank { samples: vec![BankSample { kit: "k".into(), sample, buffer }] };
+        let bank = SampleBank::from_samples(vec![BankSample { kit: "k".into(), sample, buffer }]);
         let sounds = vec![TrackSound::Sample(0); pattern.tracks.len()];
         let (scales, synths) = (Scales::default(), SynthPresets::default());
         let context = PassContext {

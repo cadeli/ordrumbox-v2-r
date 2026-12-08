@@ -144,7 +144,7 @@ impl Library {
 
     /// The file text, indented like the app writes it (2 spaces, final newline).
     pub fn to_file_text(&self) -> String {
-        self.to_json().to_json_pretty(2) + "\n"
+        self.to_json().to_file_text()
     }
 
     pub fn pattern(&self, id: &str) -> Option<&Pattern> {

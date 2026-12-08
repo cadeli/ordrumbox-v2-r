@@ -18,7 +18,7 @@ use super::session_panel::DOUBLE_CLICK;
 use super::session_selection::NoteFocus;
 use super::session_song::is_drag_start;
 use crate::scale::Scale;
-use crate::view::{self, Cursor, Layout, Spot};
+use crate::view::{self, Layout, Spot};
 use crate::zone_grips::{self, Grip};
 
 /// What a drag from a press takes along.
@@ -160,7 +160,7 @@ impl Session {
     /// The cursor on `at`, note `note` of its track selected.
     pub(super) fn select_cell(&mut self, at: StepAt, note: Option<usize>) {
         let StepAt { track, beat, step } = at;
-        self.selection.cursor = Some(Cursor { track, beat, step });
+        self.selection.cursor = Some(StepAt { track, beat, step });
         self.selection.note_focus = Some(NoteFocus::Step { track, beat, step });
         self.selection.selected = note.map(|n| (track, n));
     }

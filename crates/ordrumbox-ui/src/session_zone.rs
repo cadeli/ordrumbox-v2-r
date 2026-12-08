@@ -13,7 +13,6 @@ use super::session_labels::{copied_message, deleted_message, pasted_message};
 use super::session_selection::Clipboard;
 use super::session_song::is_drag_start;
 use super::session_types::Move;
-use crate::view::Cursor;
 
 /// A Shift+press on a step that may become a zone.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -43,8 +42,7 @@ impl Session {
     pub(super) fn zone_drag_adds_note(&mut self) {
         if let Some(GridHold::Zone(drag)) = &mut self.chrome.grid_hold {
             drag.adds_note = true;
-            self.selection.cursor =
-                Some(Cursor { track: drag.anchor.track, beat: drag.anchor.beat, step: drag.anchor.step });
+            self.selection.cursor = Some(drag.anchor);
         }
     }
 
@@ -91,7 +89,7 @@ impl Session {
             let track = &pattern.tracks[t];
             StepAt { track: t, beat: pattern.beat_count() - 1, step: track.steps_per_beat() - 1 }
         };
-        let first = StepAt { track: 0, beat: 0, step: 0 };
+        let first = StepAt::FIRST;
         // The zone is the rectangle: the latest end of any track bounds it.
         let zone = (0..=last_track).filter_map(|t| Zone::between(pattern, first, last_step(t))).reduce(|a, b| Zone {
             last_track: b.last_track.max(a.last_track),
@@ -108,14 +106,13 @@ impl Session {
     /// moves with its far corner; the corner it started from stays.
     pub fn extend_zone(&mut self, direction: Move) {
         let Some(cursor) = self.selection.cursor.or_else(|| self.first_step()) else { return };
-        let anchor =
-            self.selection.zone_anchor.unwrap_or(StepAt { track: cursor.track, beat: cursor.beat, step: cursor.step });
+        let anchor = self.selection.zone_anchor.unwrap_or(cursor);
         self.selection.cursor = Some(cursor);
         self.move_cursor(direction);
         self.selection.zone_anchor = Some(anchor);
         self.selection.selected = None;
         if let Some(head) = self.selection.cursor {
-            self.zone_to(anchor, StepAt { track: head.track, beat: head.beat, step: head.step });
+            self.zone_to(anchor, head);
         }
     }
 
@@ -123,12 +120,9 @@ impl Session {
     /// anchor, else from the cursor.
     pub fn extend_zone_to(&mut self, t: usize, beat: i32, step: i32) {
         let head = StepAt { track: t, beat, step };
-        let anchor = self
-            .selection
-            .zone_anchor
-            .or_else(|| self.selection.cursor.map(|c| StepAt { track: c.track, beat: c.beat, step: c.step }));
+        let anchor = self.selection.zone_anchor.or(self.selection.cursor);
         let anchor = anchor.unwrap_or(head);
-        self.selection.cursor = Some(Cursor { track: t, beat, step });
+        self.selection.cursor = Some(StepAt { track: t, beat, step });
         self.selection.zone_anchor = Some(anchor);
         self.selection.selected = None;
         self.zone_to(anchor, head);
@@ -141,8 +135,8 @@ impl Session {
         self.selection.zone = zone;
     }
 
-    fn first_step(&self) -> Option<Cursor> {
-        self.pattern().filter(|p| !p.tracks.is_empty()).map(|_| Cursor { track: 0, beat: 0, step: 0 })
+    fn first_step(&self) -> Option<StepAt> {
+        self.pattern().filter(|p| !p.tracks.is_empty()).map(|_| StepAt::FIRST)
     }
 
     /// Ctrl+C on a zone: its notes.
@@ -188,8 +182,8 @@ impl Session {
     /// Ctrl+V with a zone copied: its rows from the cursor's track down, its
     /// start at the cursor step's. The zone then shows where they went.
     pub(super) fn paste_block(&mut self, block: &Block) {
-        let c = self.selection.cursor.unwrap_or(Cursor { track: 0, beat: 0, step: 0 });
-        let at = StepAt { track: c.track, beat: c.beat, step: c.step };
+        let c = self.selection.cursor.unwrap_or(StepAt::FIRST);
+        let at = c;
         let pasted = self.editor.paste_block(self.pattern_index, at, block);
         if pasted.placed > 0 || pasted.zone.is_some() {
             self.edited();
@@ -339,7 +333,7 @@ mod tests {
         assert!(matches!(&s.selection.clipboard, Some(Clipboard::Block(b)) if b.note_count() == 3));
         // Pasted from SNARE's beat 3: the KICK row on SNARE, the SNARE row on HAT.
         s.click(Spot::Name(1));
-        s.selection.put_cursor(Cursor { track: 1, beat: 2, step: 0 });
+        s.selection.put_cursor(StepAt { track: 1, beat: 2, step: 0 });
         s.run(Command::Paste);
         assert_eq!(beats(&s, 0), [0, 1, 2, 3], "KICK unchanged");
         assert_eq!(beats(&s, 1), [1, 2, 3], "beat 4 replaced by beat 2's note");
@@ -391,7 +385,7 @@ mod tests {
         let pattern = s.pattern().unwrap();
         let (t, beat, step) = s.grid_layout(SIZE).unwrap().nearest_cell(pattern, 5000, 5000).unwrap();
         assert_eq!((t, step), (2, 3), "the last step of the last row");
-        let start = StepAt { track: 0, beat: 0, step: 0 };
+        let start = StepAt::FIRST;
         assert_eq!(Some(zone), Zone::between(pattern, start, StepAt { track: t, beat, step }));
         assert_eq!(beat + 1, s.grid_layout(SIZE).unwrap().start_beat() + 4, "the page's last beat");
     }
@@ -410,7 +404,7 @@ mod tests {
         for _ in 0..8 {
             press(&mut ui, NONE, Key::ArrowRight);
         }
-        assert_eq!(ui.session.selection.cursor, Some(Cursor { track: 1, beat: 2, step: 0 }));
+        assert_eq!(ui.session.selection.cursor, Some(StepAt { track: 1, beat: 2, step: 0 }));
         press(&mut ui, CONTROL, Key::Letter('V'));
         assert_eq!(beats(&ui.session, 0), [0, 1, 2, 3], "KICK unchanged");
         assert_eq!(beats(&ui.session, 1), [1, 2, 3], "beat 4 replaced by beat 2's note");

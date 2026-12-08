@@ -7,7 +7,7 @@ use super::session_selection::{Clipboard, NoteFocus};
 use super::session_types::Move;
 use super::{Session, Switch};
 use crate::track_state::TrackState;
-use crate::view::{self, Cursor, Spot};
+use crate::view::{self, Spot};
 use ordrumbox_core::track::DEFAULT_STEPS_PER_BEAT;
 use ordrumbox_core::{Note, Track};
 use ordrumbox_engine::kit::Kit;
@@ -39,7 +39,7 @@ impl Session {
             Spot::Auto(t) => self.toggle_track_state(Some(t), TrackState::Auto),
             Spot::Lock(t) => self.toggle_track_state(Some(t), TrackState::Locked),
             Spot::Name(t) => {
-                self.selection.put_cursor(Cursor {
+                self.selection.put_cursor(StepAt {
                     track: t,
                     beat: self.selection.cursor.map_or(0, |c| c.beat),
                     step: 0,
@@ -73,7 +73,7 @@ impl Session {
     pub fn select_step_note(&mut self, t: usize, beat: i32, step: i32) {
         let Some(track) = self.track(t) else { return };
         let at_step = track.notes.iter().position(|n| n.beat == beat && n.step == step);
-        self.selection.cursor = Some(Cursor { track: t, beat, step });
+        self.selection.cursor = Some(StepAt { track: t, beat, step });
         self.selection.note_focus = Some(NoteFocus::Step { track: t, beat, step });
         self.selection.selected = at_step.map(|n| (t, n));
         if let Some(n) = at_step {
@@ -82,10 +82,8 @@ impl Session {
     }
 
     pub fn enter(&mut self) {
-        let Some(c) = self
-            .selection
-            .cursor
-            .or_else(|| self.pattern().filter(|p| !p.tracks.is_empty()).map(|_| Cursor { track: 0, beat: 0, step: 0 }))
+        let Some(c) =
+            self.selection.cursor.or_else(|| self.pattern().filter(|p| !p.tracks.is_empty()).map(|_| StepAt::FIRST))
         else {
             return;
         };
@@ -93,12 +91,12 @@ impl Session {
         // As in the piano roll: delete the selected note of the step, else select or add.
         match self.selected_at(c) {
             Some(n) => self.grid_delete_note(c.track, n),
-            None => self.select_or_add(StepAt { track: c.track, beat: c.beat, step: c.step }),
+            None => self.select_or_add(c),
         }
     }
 
     /// The selected note, when it is on step `c`.
-    fn selected_at(&self, c: Cursor) -> Option<usize> {
+    fn selected_at(&self, c: StepAt) -> Option<usize> {
         let (_, n) = self.selection.selected.filter(|&(t, _)| t == c.track)?;
         let note = self.track(c.track)?.notes.get(n)?;
         (note.beat == c.beat && note.step == c.step).then_some(n)
@@ -112,7 +110,7 @@ impl Session {
         }
         let beats = pattern.beat_count();
         let Some(mut c) = self.selection.cursor else {
-            self.selection.cursor = Some(Cursor { track: 0, beat: 0, step: 0 });
+            self.selection.cursor = Some(StepAt::FIRST);
             return;
         };
         let spb = pattern.tracks[c.track.min(tracks - 1)].steps_per_beat();
@@ -254,7 +252,7 @@ impl Session {
     }
 
     /// How many notes step `c` holds.
-    pub(super) fn step_note_count(&self, c: Cursor) -> usize {
+    pub(super) fn step_note_count(&self, c: StepAt) -> usize {
         self.track(c.track)
             .map_or(0, |track| track.notes.iter().filter(|n| n.beat == c.beat && n.step == c.step).count())
     }
@@ -329,7 +327,7 @@ impl Session {
         }
         match self.editor.add_track(self.pattern_index, name, DEFAULT_STEPS_PER_BEAT) {
             Ok(t) => {
-                self.selection.put_cursor(Cursor { track: t, beat: 0, step: 0 });
+                self.selection.put_cursor(StepAt { track: t, beat: 0, step: 0 });
                 self.edited();
             }
             Err(e) => self.message = e,
@@ -430,7 +428,7 @@ impl Session {
                 let after = self.focus_track().map_or_else(|| self.pattern().map_or(0, |p| p.tracks.len()), |t| t + 1);
                 match self.editor.paste_track(p, after, &track) {
                     Ok(t) => {
-                        self.selection.put_cursor(Cursor { track: t, beat: 0, step: 0 });
+                        self.selection.put_cursor(StepAt { track: t, beat: 0, step: 0 });
                         self.edited();
                     }
                     Err(e) => self.message = e,
@@ -446,7 +444,7 @@ impl Session {
             }
             Some(Clipboard::Block(block)) => self.paste_block(&block),
             Some(Clipboard::Step(notes)) => {
-                let c = self.selection.cursor.unwrap_or(Cursor { track: 0, beat: 0, step: 0 });
+                let c = self.selection.cursor.unwrap_or(StepAt::FIRST);
                 if self.editor.paste_step_notes(p, c.track, c.beat, c.step, &notes) {
                     self.selection.put_cursor(c);
                     self.edited();

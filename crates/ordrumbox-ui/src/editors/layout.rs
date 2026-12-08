@@ -1,9 +1,10 @@
 //! The editors laid out as panel items.
 
 use super::TrackView;
+use super::generation_tab::{generation_tab, tallest_tab_bottom};
 use super::tables::{DECAY_KEY, DEFAULT_DECAY};
 use super::tables::{KNOB_BAR, Prop};
-use super::tabs::{fx_tab, generation_tab, lfo_tab, loop_tab, sound_tab, tallest_tab_bottom};
+use super::tabs::{fx_tab, lfo_tab, loop_tab, sound_tab};
 use super::values::{EditorState, has_lfo, moved_value, number};
 use crate::canvas::fit;
 use crate::control::{Format, Spec, Style};

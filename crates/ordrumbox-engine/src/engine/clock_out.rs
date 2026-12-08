@@ -5,7 +5,7 @@
 
 use ordrumbox_core::steps::TICK;
 
-use crate::midi::{BlockClock, ClockEvent, ClockMessage};
+use crate::midi_clock::{BlockClock, ClockEvent, ClockMessage};
 use crate::pass::Pass;
 
 /// Messages one block can hold; more are not sent.

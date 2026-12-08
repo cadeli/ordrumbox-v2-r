@@ -61,9 +61,9 @@ fn draw_scroll_bar(canvas: &mut Canvas, view: &RollView, layout: &RollLayout) {
     scroll_thumb::draw_handles(canvas, bar, thumb, s);
     if shown < view.beat_count {
         let first = view.page_steps().0 / i64::from(view.track.steps_per_beat()) + 1;
-        let info = format!("{first}-{}/{}", first - 1 + i64::from(shown), view.beat_count);
-        let x = layout.title.x + layout.title.w - text_width(&info, s);
-        canvas.text(x, layout.title.y, &info, s, theme::text());
+        let beats_shown = format!("{first}-{}/{}", first - 1 + i64::from(shown), view.beat_count);
+        let x = layout.title.x + layout.title.w - text_width(&beats_shown, s);
+        canvas.text(x, layout.title.y, &beats_shown, s, theme::text());
     }
 }
 

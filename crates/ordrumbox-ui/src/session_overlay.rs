@@ -10,7 +10,7 @@ use crate::picker::{Export, Picker};
 use crate::picker::{Outcome, PickerLayout};
 use crate::scale::Scale;
 use crate::view::NoticeButton;
-use crate::{store, update, view};
+use crate::{store, view};
 use std::path::PathBuf;
 
 /// What is shown over the window.
@@ -202,10 +202,9 @@ impl Session {
         let Some(Overlay::Shortcuts { scroll }) = &mut self.chrome.overlay else { return false };
         let (_, height, scale) = self.chrome.panel_size;
         let max = count.saturating_sub(view::notice_rows(height, scale));
-        match key {
-            OverlayKey::Move(delta) => *scroll = (*scroll).min(max).saturating_add_signed(*delta).min(max),
-            OverlayKey::Edge(edge) => *scroll = edge.index_in(max + 1),
-            _ => self.chrome.overlay = None,
+        match scrolled(key, *scroll, max) {
+            Some(to) => *scroll = to,
+            None => self.chrome.overlay = None,
         }
         true
     }
@@ -215,11 +214,10 @@ impl Session {
         let Some(Overlay::History { scroll }) = &mut self.chrome.overlay else { return false };
         let (width, height, scale) = self.chrome.panel_size;
         let max = LogLayout::new(width, height, scale).max_scroll(&self.action_log);
-        match key {
-            OverlayKey::Move(delta) => *scroll = (*scroll).min(max).saturating_add_signed(*delta).min(max),
-            OverlayKey::Edge(edge) => *scroll = edge.index_in(max + 1),
-            OverlayKey::Escape => self.chrome.overlay = None,
-            OverlayKey::Enter | OverlayKey::Back | OverlayKey::Side(_) | OverlayKey::Letter(_) => {}
+        match (scrolled(key, *scroll, max), key) {
+            (Some(to), _) => *scroll = to,
+            (None, OverlayKey::Escape) => self.chrome.overlay = None,
+            (None, _) => {}
         }
         true
     }
@@ -340,9 +338,9 @@ impl Session {
 
     /// Lines of Help > About.
     pub(super) fn about(&self) -> Vec<String> {
-        let shown = |p: Option<PathBuf>| p.map_or_else(|| "-".to_owned(), |p| p.display().to_string());
+        let shown = |p: Option<PathBuf>| shown_path(p.as_deref());
         vec![
-            format!("orDrumbox {} - native port of ordrumbox-v2", update::BUILD),
+            format!("orDrumbox {} - native port of ordrumbox-v2", crate::version::BUILD),
             "MIT - https://www.ordrumbox.com".into(),
             String::new(),
             format!("library   {}", shown(self.saving.library_path.clone())),
@@ -356,7 +354,11 @@ impl Session {
     fn user_folder_origin(&self) -> &'static str {
         if store::env_library().is_some() {
             " (ORDRUMBOX_LIBRARY)"
-        } else if self.user_folder().zip(store::default_dir()).is_some_and(|(d, default)| d != default) {
+        } else if self
+            .user_folder()
+            .zip(store::default_dir())
+            .is_some_and(|(d, default)| !store::same_folder(&d, &default))
+        {
             " (chosen in the app)"
         } else {
             ""
@@ -373,7 +375,7 @@ impl Session {
             "  synth_presets.json, samples/, songs/".into(),
             "File > Restore user data brings them back.".into(),
             String::new(),
-            format!("folder: {}", self.user_folder().map_or_else(|| "-".to_owned(), |p| p.display().to_string())),
+            format!("folder: {}", shown_path(self.user_folder().as_deref())),
             String::new(),
             "← →: choose   ENTER: the chosen".into(),
         ]
@@ -410,4 +412,18 @@ impl Session {
             _ => None,
         }
     }
+}
+
+/// The scroll of a panel of `max + 1` positions after `key`, if `key` scrolls it.
+fn scrolled(key: &OverlayKey, scroll: usize, max: usize) -> Option<usize> {
+    match key {
+        OverlayKey::Move(delta) => Some(scroll.min(max).saturating_add_signed(*delta).min(max)),
+        OverlayKey::Edge(edge) => Some(edge.index_in(max + 1)),
+        _ => None,
+    }
+}
+
+/// A path as Help shows it, `-` for none.
+fn shown_path(path: Option<&std::path::Path>) -> String {
+    path.map_or_else(|| "-".to_owned(), |p| p.display().to_string())
 }

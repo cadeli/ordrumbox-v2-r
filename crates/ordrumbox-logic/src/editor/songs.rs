@@ -8,6 +8,7 @@
 //! or play measures nothing is placed on.
 
 use super::Editor;
+use super::UndoStep;
 use crate::history::Change;
 use ordrumbox_core::ids::{slugify, unique_id};
 use ordrumbox_core::json::Value;
@@ -333,16 +334,16 @@ impl Editor {
     }
 
     /// The tempo of song `s` (brought inside the tempo bounds; not a
-    /// number: unchanged); with `coalesce`, a run of changes is one step.
+    /// number: unchanged); joined (`undo`), a run of changes is one step.
     /// Whether it changed.
-    pub fn set_song_bpm(&mut self, s: usize, bpm: f64, coalesce: bool) -> bool {
+    pub fn set_song_bpm(&mut self, s: usize, bpm: f64, undo: UndoStep) -> bool {
         let Some(song) = self.library.songs.get(s) else { return false };
         let bpm = clamp_bpm(bpm);
         if !bpm.is_finite() || bpm == song.bpm {
             return false;
         }
         let desc = format!("Set \"{}\" BPM → {}", song.name, bpm);
-        let coalesce = coalesce.then(|| format!("song:{s}:bpm"));
+        let coalesce = undo.join_key(|| format!("song:{s}:bpm"));
         self.edit_songs_coalesced(desc, None, coalesce, |songs| songs[s].bpm = bpm);
         true
     }

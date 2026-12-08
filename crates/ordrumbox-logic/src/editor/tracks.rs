@@ -1,7 +1,7 @@
 //! Editing tracks: add, move, paste, settings, loop, sound, name.
 
 use super::names::free_track_name_from;
-use super::{Editor, apply_updates, clean};
+use super::{Editor, UndoStep, apply_updates, clean};
 use ordrumbox_core::Track;
 use ordrumbox_core::drum_taxonomy::{choke_group_from_track_name, mono_from_track_name};
 use ordrumbox_core::json::Value;
@@ -82,7 +82,7 @@ impl Editor {
 
     /// Set track settings by JSON key: only track settings,
     /// numbers clamped to their range, non-finite numbers and wrong types
-    /// ignored. With `coalesce`, repeated edits of the same settings of the
+    /// ignored. Joined (`undo`), repeated edits of the same settings of the
     /// same track are one undo step.
     pub fn update_track(
         &mut self,
@@ -90,11 +90,11 @@ impl Editor {
         t: usize,
         updates: &[(&str, Value)],
         desc: Option<&str>,
-        coalesce: bool,
+        undo: UndoStep,
     ) -> bool {
         let mut keys: Vec<&str> = updates.iter().map(|(k, _)| *k).filter(|k| Track::is_setting(k)).collect();
         keys.sort_unstable();
-        let coalesce = coalesce.then(|| format!("track:{p}:{t}:{}", keys.join(",")));
+        let coalesce = undo.join_key(|| format!("track:{p}:{t}:{}", keys.join(",")));
         self.edit_track(
             p,
             t,
@@ -132,18 +132,18 @@ impl Editor {
         let Some(track) = self.library.patterns.get(p).and_then(|p| p.tracks.get(t)) else { return false };
         let on = track.field(key).and_then(|v| v.as_bool()) != Some(true);
         let desc = format!("{key} on {}", track.name);
-        self.update_track(p, t, &[(key, Value::Bool(on))], Some(&desc), false)
+        self.update_track(p, t, &[(key, Value::Bool(on))], Some(&desc), UndoStep::Own)
     }
 
     /// Set the steps per beat of a track, clamped to 1–8; notes keep their position in the
     /// beat (by percent), the loop point stays inside the track.
-    pub fn set_steps_per_beat(&mut self, p: usize, t: usize, value: f64, coalesce: bool) -> bool {
+    pub fn set_steps_per_beat(&mut self, p: usize, t: usize, value: f64, undo: UndoStep) -> bool {
         let target = value.clamp(1.0, MAX_STEPS_PER_BEAT as f64).round() as i32;
         let Some(track) = self.library.patterns.get(p).and_then(|p| p.tracks.get(t)) else { return false };
         if !value.is_finite() || target == track.steps_per_beat {
             return false;
         }
-        let coalesce = coalesce.then(|| format!("track:{p}:{t}:stepsPerBeat"));
+        let coalesce = undo.join_key(|| format!("track:{p}:{t}:stepsPerBeat"));
         self.edit_track(
             p,
             t,
@@ -170,7 +170,7 @@ impl Editor {
     pub fn incr_steps_per_beat(&mut self, p: usize, t: usize) -> bool {
         let Some(track) = self.library.patterns.get(p).and_then(|p| p.tracks.get(t)) else { return false };
         let next = if track.steps_per_beat >= 8 { 1 } else { track.steps_per_beat + 1 };
-        self.set_steps_per_beat(p, t, f64::from(next), false)
+        self.set_steps_per_beat(p, t, f64::from(next), UndoStep::Own)
     }
 
     /// The loop one step shorter, wrapping to the track end.

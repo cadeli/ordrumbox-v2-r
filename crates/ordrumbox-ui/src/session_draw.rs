@@ -2,14 +2,14 @@
 
 use super::Session;
 use super::session_overlay::Overlay;
-use super::session_types::Workspace;
+use super::session_types::{MainEditor, Workspace};
 use crate::action_log::LogLayout;
 use crate::canvas::Canvas;
 use crate::demo_browser::{self, DemoLayout};
 use crate::panel::Item;
 use crate::picker::PickerLayout;
 use crate::scale::Scale;
-use crate::view::View;
+use crate::view::{MainView, SongLine, View};
 use crate::{action_log, image, menu, picker, theme, view};
 use ordrumbox_core::steps::TICK;
 use ordrumbox_core::{Library, Song};
@@ -59,25 +59,38 @@ impl Session {
         self.chrome.panel_size = size;
     }
 
-    pub fn draw(&mut self, canvas: &mut Canvas, scale: Scale) {
-        // The scheme is per thread (`theme.rs`): set where the frame is drawn.
-        theme::set_scheme(self.chrome.color_scheme);
+    /// Before a frame of `size` is drawn: the actions and messages noted
+    /// (toasts), the grid and the piano roll brought to the playhead or the
+    /// cursor, the meters and the spectrums fallen by one frame.
+    pub fn update_view(&mut self, size: (i32, i32, Scale)) {
         self.note_actions();
         self.note_message();
         self.update_spectrum();
-        let layout = self.panel_layout(canvas.width(), canvas.height(), scale);
-        let size = (canvas.width(), canvas.height(), scale);
-        let played = self.played_fraction(self.waiting_blink());
-        let shown_beats = self.follow_beats(size, played);
+        self.follow_beats(size, self.played_fraction(self.waiting_blink()));
         if self.piano_roll_open() {
             self.roll_follow_playhead();
         }
         self.follow_rows(size);
+        let levels = self.playback.levels();
+        self.chrome.smooth_levels(&levels);
+        if self.mixer_open() {
+            self.update_master_meter();
+        }
+    }
+
+    /// Draw the window as [`Self::update_view`] left it.
+    pub fn draw(&self, canvas: &mut Canvas, scale: Scale) {
+        // The scheme is per thread (`theme.rs`): set where the frame is drawn.
+        theme::set_scheme(self.chrome.color_scheme);
+        let layout = self.panel_layout(canvas.width(), canvas.height(), scale);
+        let size = (canvas.width(), canvas.height(), scale);
+        let played = self.played_fraction(self.waiting_blink());
+        let shown_beats = self.shown_beats(size);
         let library = self.editor.library();
         let playing = self.playing_song(library).zip(self.playback.tick());
         let song = song_text(library, playing, self.editor.selected_song());
         // Smoothed per-track levels for the VU meter stripe (peak-hold + decay).
-        let levels = self.chrome.smooth_levels(&self.playback.levels()).to_vec();
+        let levels = self.chrome.track_levels().to_vec();
         let preview = self.drag_preview();
         let pattern = preview.as_ref().map(|preview| &preview.pattern).or_else(|| self.pattern());
         let selected = preview.as_ref().map_or(self.selection.selected, |preview| preview.selected);
@@ -85,21 +98,24 @@ impl Session {
         let rows = if self.workspace == Workspace::Song { self.song_rows() } else { Vec::new() };
         let kit_first = self.kit_first(&self.kit_layout((canvas.width(), canvas.height(), scale)));
         let roll_layout = self.roll_layout((canvas.width(), canvas.height(), scale));
-        let roll = pattern.filter(|_| self.piano_roll_open()).and_then(|shown| {
-            let mut view = self.roll_view_of(&roll_layout, shown)?;
-            if preview.is_some() {
-                view.selected = selected.filter(|&(t, _)| Some(t) == self.roll_track()).map(|(_, n)| n);
-            }
-            Some((view, self.roll_title()))
-        });
+        let main = match self.main_editor() {
+            MainEditor::Kit => self.kit_view(kit_first).map(MainView::Kit),
+            MainEditor::Song => Some(MainView::Song(self.song_view_data(&rows, &song_layout))),
+            MainEditor::PianoRoll => pattern.and_then(|shown| {
+                let mut view = self.roll_view_of(&roll_layout, shown)?;
+                if preview.is_some() {
+                    view.selected = selected.filter(|&(t, _)| Some(t) == self.roll_track()).map(|(_, n)| n);
+                }
+                Some(MainView::PianoRoll(view, self.roll_title()))
+            }),
+            MainEditor::Synth => Some(MainView::Synth),
+            MainEditor::Mixer => Some(MainView::Mixer),
+            MainEditor::Grid => None,
+        };
         let view = View {
             pattern,
             sounds: pattern.map_or_else(Vec::new, |p| (0..p.tracks.len()).map(|t| self.track_sound_lines(t)).collect()),
-            song_view: self.song_view_open().then(|| self.song_view_data(&rows, &song_layout)),
-            piano_roll: roll,
-            synth: self.synth_open(),
-            mixer: self.mixer_open(),
-            kit_view: self.kit_view(kit_first),
+            main: main.unwrap_or(MainView::Grid),
             right: layout.right,
             beat_window: self.chrome.beat_window,
             first_row: self.chrome.row_window.first(),
@@ -116,7 +132,7 @@ impl Session {
             hovered_track: self.hovered_track(),
             track_drop: self.track_drop((canvas.width(), canvas.height(), scale)),
             playhead: played.map(|played| self.playhead(played, shown_beats)),
-            song: song.as_deref(),
+            song: song.as_ref(),
             cursor: self.selection.cursor,
             selected,
             zone: self.selection.zone,
@@ -179,7 +195,7 @@ impl Session {
     /// pass, or the song's clip of it; `None` while it does not play (it
     /// waits for another pattern, or the song plays another).
     pub(super) fn played_fraction(&self, waiting: Option<bool>) -> Option<f64> {
-        if !self.playing() || waiting.is_some() {
+        if !self.is_playing() || waiting.is_some() {
             return None;
         }
         match self.playback.mode() {
@@ -195,14 +211,18 @@ impl Session {
         }
     }
 
-    /// Bring the playhead, else the cursor, in sight of the grid; the beats
-    /// a full window of it shows.
-    fn follow_beats(&mut self, size: (i32, i32, Scale), played: Option<f64>) -> i32 {
+    /// The beats a full window of the grid shows.
+    fn shown_beats(&self, size: (i32, i32, Scale)) -> i32 {
         let total = self.pattern().map_or(1, |p| p.beat_count());
-        let shown = self.chrome.beat_window.shown(view::page_beats(self.body(size).main_w, size.2), total);
+        self.chrome.beat_window.shown(view::page_beats(self.body(size).main_w, size.2), total)
+    }
+
+    /// Bring the playhead, `played` through the pattern, else the cursor, in sight of the grid.
+    fn follow_beats(&mut self, size: (i32, i32, Scale), played: Option<f64>) {
+        let total = self.pattern().map_or(1, |p| p.beat_count());
+        let shown = self.shown_beats(size);
         let playhead = played.map(|played| (played * f64::from(total)).floor() as i32);
         self.chrome.beat_window.follow(shown, playhead, self.selection.cursor.map(|c| c.beat));
-        shown
     }
 
     /// The overlay open over the window, if any.
@@ -254,13 +274,14 @@ impl Session {
 /// The header's song text: the song playing and the measure it plays at
 /// transport tick `tick` (in a loop over a region, a measure of the
 /// region), else the one selected.
-fn song_text(library: &Library, playing: Option<(&Song, u64)>, selected: usize) -> Option<String> {
+fn song_text(library: &Library, playing: Option<(&Song, u64)>, selected: usize) -> Option<SongLine> {
     match playing {
         Some((song, tick)) => {
             let measure = song.measure_at_tick(tick as f64, f64::from(TICK)).floor() + 1.0;
-            Some(format!("SONG {}  measure {measure}/{}", song.name, song.length_measures().max(1.0).ceil()))
+            let text = format!("SONG {}  measure {measure}/{}", song.name, song.length_measures().max(1.0).ceil());
+            Some(SongLine { text, is_playing: true })
         }
-        None => library.songs.get(selected).map(|s| format!("song {}", s.name)),
+        None => library.songs.get(selected).map(|s| SongLine { text: format!("song {}", s.name), is_playing: false }),
     }
 }
 
@@ -293,9 +314,18 @@ mod tests {
         .unwrap();
         let [song, half] = &library.songs[..] else { panic!("two songs") };
         // In a loop over measures 5–6, the passes count on, the tick goes back to measure 5.
-        assert_eq!(song_text(&library, Some((song, ticks(4.5))), 0).as_deref(), Some("SONG s  measure 5/16"));
-        assert_eq!(song_text(&library, Some((half, ticks(2.2))), 0).as_deref(), Some("SONG half  measure 3/3"));
-        assert_eq!(song_text(&library, Some((half, ticks(2.6))), 0).as_deref(), Some("SONG half  measure 1/3"));
-        assert_eq!(song_text(&library, None, 1).as_deref(), Some("song half"));
+        assert_eq!(
+            song_text(&library, Some((song, ticks(4.5))), 0).map(|l| (l.text, l.is_playing)),
+            Some(("SONG s  measure 5/16".into(), true))
+        );
+        assert_eq!(
+            song_text(&library, Some((half, ticks(2.2))), 0).map(|l| (l.text, l.is_playing)),
+            Some(("SONG half  measure 3/3".into(), true))
+        );
+        assert_eq!(
+            song_text(&library, Some((half, ticks(2.6))), 0).map(|l| (l.text, l.is_playing)),
+            Some(("SONG half  measure 1/3".into(), true))
+        );
+        assert_eq!(song_text(&library, None, 1).map(|l| (l.text, l.is_playing)), Some(("song half".into(), false)));
     }
 }

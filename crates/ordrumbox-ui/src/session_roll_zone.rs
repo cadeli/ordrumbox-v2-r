@@ -37,17 +37,17 @@ pub(super) struct RollZoneDrag {
 impl Session {
     /// The zone drawn over the piano roll, when it is on the roll's track.
     pub(super) fn roll_zone(&self) -> Option<RollZone> {
-        self.selection.roll_zone.filter(|z| Some(z.track) == self.roll_track())
+        self.selection.roll_zone.filter(|z| Some(z.track()) == self.roll_track())
     }
 
     /// Where `zone` is on the roll of `track`: its steps and rows.
     pub(super) fn roll_span(&self, zone: &RollZone, track: &Track) -> RollSpan {
         let step_length = step_units(track.steps_per_beat);
         RollSpan {
-            start_step: zone.start_units.div_euclid(step_length),
-            end_step: (zone.end_units + step_length - 1).div_euclid(step_length),
-            low_row: key_row(zone.low_key),
-            high_row: key_row(zone.high_key),
+            start_step: zone.start_units().div_euclid(step_length),
+            end_step: (zone.end_units() + step_length - 1).div_euclid(step_length),
+            low_row: key_row(zone.low_key()),
+            high_row: key_row(zone.high_key()),
         }
     }
 
@@ -166,7 +166,7 @@ impl Session {
         let at = self.roll.cursor.or_else(|| {
             let zone = self.roll_note_zone()?;
             let track = self.track(t)?;
-            Some((zone.start_units / step_units(track.steps_per_beat), key_row(zone.high_key)))
+            Some((zone.start_units() / step_units(track.steps_per_beat), key_row(zone.high_key())))
         });
         let Some((step, row)) = at else {
             self.message = "put the cursor (arrows) or select a note where to paste".into();
@@ -184,14 +184,14 @@ impl Session {
 
     /// `BASS, beats 1-2, C2-G2`: the track, the time and the keys of a zone.
     fn roll_zone_label(&self, zone: &RollZone) -> String {
-        let name = self.track(zone.track).map(|t| t.name.as_str()).unwrap_or_default();
+        let name = self.track(zone.track()).map(|t| t.name.as_str()).unwrap_or_default();
         let key = |key: i32| key_name(key + MIDDLE_C as i32);
-        let keys = if zone.low_key == zone.high_key {
-            key(zone.low_key)
+        let keys = if zone.low_key() == zone.high_key() {
+            key(zone.low_key())
         } else {
-            format!("{}-{}", key(zone.low_key), key(zone.high_key))
+            format!("{}-{}", key(zone.low_key()), key(zone.high_key()))
         };
-        format!("{name}, {}, {keys}", beats_label(zone.start_units, zone.end_units))
+        format!("{name}, {}, {keys}", beats_label(zone.start_units(), zone.end_units()))
     }
 }
 
@@ -265,7 +265,7 @@ mod tests {
         // Beat 1, C to G: the chord, not D.
         draw_zone(&mut s, (3, 36), (0, 43));
         let zone = s.roll_zone().expect("a zone");
-        assert_eq!((zone.low_key, zone.high_key, zone.end_units), (-12, -5, 840));
+        assert_eq!((zone.low_key(), zone.high_key(), zone.end_units()), (-12, -5, 840));
         assert!(s.roll_view(&s.roll_layout(SIZE)).unwrap().zone.is_some(), "it is drawn");
         s.run(Command::CopyStep);
         assert!(matches!(&s.selection.clipboard, Some(Clipboard::Roll(b)) if b.note_count() == 3));
@@ -275,7 +275,7 @@ mod tests {
         s.run(Command::Paste);
         let beat_3: Vec<_> = notes(&s).into_iter().filter(|n| n.0 == 2).collect();
         assert_eq!(beat_3, [(2, 0, -7), (2, 0, -3), (2, 2, 0)]);
-        assert_eq!(s.roll_zone().map(|z| (z.low_key, z.high_key)), Some((-7, 0)), "the zone shows the paste");
+        assert_eq!(s.roll_zone().map(|z| (z.low_key(), z.high_key())), Some((-7, 0)), "the zone shows the paste");
         s.run(Command::Undo);
         assert_eq!(notes(&s).len(), 4, "one undo step");
     }
@@ -340,7 +340,7 @@ mod tests {
         let span = view.zone.unwrap();
         assert_eq!((span.start_step, span.end_step, span.high_row), (0, 16, 40), "the page's last step");
         assert_eq!(span.low_row, view.top_row - layout.visible_rows() + 1, "the lowest row shown");
-        assert_eq!(zone.end_units, 4 * ordrumbox_logic::block::BEAT_UNITS);
+        assert_eq!(zone.end_units(), 4 * ordrumbox_logic::block::BEAT_UNITS);
     }
 
     #[test]

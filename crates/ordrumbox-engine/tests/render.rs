@@ -31,7 +31,7 @@ fn library() -> Library {
 fn bank() -> SampleBank {
     let bytes = std::fs::read(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/kick.wav")).expect("kick.wav");
     let buffer = wav::decode(&bytes).expect("decodes");
-    assert_eq!((buffer.sample_rate, buffer.frames(), buffer.is_stereo()), (44_100, 9_802, false));
+    assert_eq!((buffer.sample_rate(), buffer.frames(), buffer.is_stereo()), (44_100, 9_802, false));
     let samples = ["KICK", "SNARE", "TOM", "CLAP", "COWBELL", "CHH", "OHH", "CRASH"]
         .iter()
         .map(|key| BankSample {
@@ -46,7 +46,7 @@ fn bank() -> SampleBank {
             buffer: buffer.clone().into(),
         })
         .collect();
-    SampleBank { samples }
+    SampleBank::from_samples(samples)
 }
 
 #[test]
@@ -117,7 +117,7 @@ fn rock_renders_clean_audio_starting_on_frame_zero() {
     assert!(left.iter().chain(&right).all(|s| s.is_finite() && s.abs() <= 1.0));
     // The kick on beat 1 starts at frame 0: sound appears where the sample's
     // own leading silence ends, resampled from 44.1 to 48 kHz.
-    let lead = bank.samples[0].buffer.left.iter().position(|s| s.abs() > 1e-6).expect("sample has sound");
+    let lead = bank.samples()[0].buffer.left().iter().position(|s| s.abs() > 1e-6).expect("sample has sound");
     let expected = lead as f64 * RATE / 44_100.0;
     let first = left.iter().position(|s| s.abs() > 1e-6).expect("some sound");
     assert!((first as f64 - expected).abs() <= 2.0, "sound from frame {first}, expected about {expected}");

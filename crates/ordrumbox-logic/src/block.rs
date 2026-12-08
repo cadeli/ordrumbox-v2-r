@@ -17,6 +17,11 @@ pub struct StepAt {
     pub step: i32,
 }
 
+impl StepAt {
+    /// The first step of the first track.
+    pub const FIRST: Self = Self { track: 0, beat: 0, step: 0 };
+}
+
 /// A rectangle of the grid: rows `first_track..=last_track`, and the time
 /// from `start_units` (included) to `end_units` (excluded).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

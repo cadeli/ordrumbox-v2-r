@@ -7,6 +7,7 @@ use crate::panel;
 use crate::panel::{EditorTab, GenerationTab, Id, Kind, Rect, Step};
 use crate::picker::Export;
 use crate::scroll_thumb::Edge;
+use crate::session::WavDrop;
 use crate::test_support::scratch_dir;
 use crate::ui_input::Button;
 use crate::view::Spot;
@@ -111,7 +112,7 @@ fn a_session_through_the_menus_draws_every_step() {
     // The kit editor, stopped (what is heard is the sample): a sample chosen
     // and heard, the kit normalized, a sample removed.
     s.run(Command::PlayPattern);
-    assert!(!s.playing());
+    assert!(!s.is_playing());
     run(&mut s, &mut audio, 16_000);
     s.run(Command::KitEditor);
     assert_eq!(s.kit_list(), Some((0, KIT_KEYS.len())));
@@ -140,7 +141,7 @@ fn a_session_through_the_menus_draws_every_step() {
     s.overlay_key(OverlayKey::Move(1));
     s.overlay_key(OverlayKey::Enter);
     assert_eq!(s.kit_list(), Some((0, KIT_KEYS.len() - 1)));
-    s.drop_path(Path::new("notes.txt"), false);
+    s.drop_path(Path::new("notes.txt"), WavDrop::Add);
     assert_eq!(s.message, "notes.txt: not a MIDI, WAV, project or kit file");
     s.run(Command::KitEditor);
     assert!(!s.kit_editor_open());
@@ -226,7 +227,7 @@ fn a_session_through_the_menus_draws_every_step() {
 
     // The MIDI file back in: a new pattern, shown.
     let count = s.editor.library().patterns.len();
-    s.drop_path(&exports.join(s.export_file_name(Export::PatternMidi).unwrap()), false);
+    s.drop_path(&exports.join(s.export_file_name(Export::PatternMidi).unwrap()), WavDrop::Add);
     assert_eq!(s.editor.library().patterns.len(), count + 1);
     assert_eq!(s.pattern_index, count);
     draw(&mut s);
@@ -241,7 +242,7 @@ fn a_session_through_the_menus_draws_every_step() {
     assert!(run(&mut s, &mut audio, 4000) > 0.0);
     s.run(Command::PlayPattern);
     run(&mut s, &mut audio, CALLBACK);
-    assert!(!s.playing());
+    assert!(!s.is_playing());
     assert!(!s.quit_requested());
     s.run(Command::Quit);
     assert!(s.quit_requested());

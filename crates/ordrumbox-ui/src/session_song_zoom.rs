@@ -40,7 +40,7 @@ impl Session {
             Edge::Start => first + shown,
             Edge::End => first,
         };
-        self.song_panel.bar_drag = Some(BarDrag::Zoom { edge, fixed, span });
+        self.song_panel.hold_bar(BarDrag::Zoom { edge, fixed, span });
     }
 
     /// The end of the measures' thumb held at `x`: the measures from the

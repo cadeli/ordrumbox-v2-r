@@ -43,15 +43,27 @@ impl Axis {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Viewport {
     /// The UI's size in pixels: the layout's, or the view's when larger.
-    pub content: (i32, i32),
+    content: (i32, i32),
     /// The part of the window that shows the UI: the window less the scrollbars.
-    pub view: (i32, i32),
+    view: (i32, i32),
     horizontal: bool,
     vertical: bool,
     thickness: i32,
 }
 
 impl Viewport {
+    /// The UI's size in pixels: the layout's, or the view's when larger.
+    #[must_use]
+    pub fn content(&self) -> (i32, i32) {
+        self.content
+    }
+
+    /// The part of the window that shows the UI: the window less the scrollbars.
+    #[cfg(test)]
+    pub(crate) fn view(&self) -> (i32, i32) {
+        self.view
+    }
+
     /// A window of `window` pixels showing a layout of `needed` pixels, on a
     /// display at `display`.
     #[must_use]

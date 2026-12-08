@@ -1,9 +1,9 @@
 //! The actions of the menus a right-click or a list opens: each menu has its
 //! enum, each line of it holds one action, picked as it is (`Session::pick`).
 
-use crate::view::Cursor;
 use ordrumbox_core::automation::AutomationTarget;
 use ordrumbox_engine::synth_preset::tags::Facet;
+use ordrumbox_logic::block::StepAt;
 use ordrumbox_logic::composition::Chord;
 use std::path::PathBuf;
 
@@ -153,15 +153,15 @@ pub enum GridAction {
     /// An action of the menu of the track of this index.
     Track(usize, TrackAction),
     /// An action of the menu of the step at this place.
-    Step(Cursor, StepAction),
+    Step(StepAt, StepAction),
 }
 
 impl GridAction {
     /// Where the cursor goes when it runs: the step, or the track's first one.
     #[must_use]
-    pub const fn cursor(self) -> Cursor {
+    pub const fn cursor(self) -> StepAt {
         match self {
-            Self::Track(track, _) => Cursor { track, beat: 0, step: 0 },
+            Self::Track(track, _) => StepAt { track, beat: 0, step: 0 },
             Self::Step(at, _) => at,
         }
     }

@@ -334,7 +334,7 @@ impl Chrome {
     }
 
     /// The VU levels after a frame that heard `raw`: each holds its peak and falls.
-    pub(super) fn smooth_levels(&mut self, raw: &[f32]) -> &[f32] {
+    pub(super) fn smooth_levels(&mut self, raw: &[f32]) {
         if self.track_levels.len() < raw.len() {
             self.track_levels.resize(raw.len(), 0.0);
         }
@@ -345,6 +345,10 @@ impl Chrome {
             }
             *level = level.max(raw.get(i).copied().unwrap_or(0.0).abs());
         }
+    }
+
+    /// The VU levels, smoothed ([`Self::smooth_levels`]).
+    pub(super) fn track_levels(&self) -> &[f32] {
         &self.track_levels
     }
 }

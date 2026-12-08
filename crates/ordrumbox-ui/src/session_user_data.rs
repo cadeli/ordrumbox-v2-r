@@ -9,7 +9,7 @@
 use super::session_confirm::Pending;
 use super::{Session, no_output};
 use crate::picker::Purpose;
-use crate::{assets, store, update, user_data};
+use crate::{assets, store, user_data};
 use ordrumbox_core::Library;
 use ordrumbox_core::json::Object;
 use std::path::{Path, PathBuf};
@@ -22,8 +22,7 @@ pub(super) const NO_USER_FOLDER: &str = "no user data folder";
 
 /// A library file read: the library, and how many values were repaired.
 pub(super) fn read_library(path: &Path) -> Result<(Library, usize), String> {
-    let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    let (library, report) = Library::parse(&text).map_err(|e| format!("{}: {e}", path.display()))?;
+    let (library, report) = store::load(path)?.ok_or_else(|| format!("{}: not found", path.display()))?;
     Ok((library, report.issues.len()))
 }
 
@@ -269,7 +268,7 @@ impl Session {
             self.message = format!("{}: {e}", dir.display());
             return;
         }
-        self.message = match update::open_with_system(&dir.display().to_string()) {
+        self.message = match crate::process::open_with_system(&dir) {
             Ok(()) => format!("opened {}", dir.display()),
             Err(e) => e,
         };

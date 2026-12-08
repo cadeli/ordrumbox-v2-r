@@ -12,6 +12,7 @@ use crate::canvas::Canvas;
 use crate::scale::Scale;
 use ordrumbox_core::Note;
 use ordrumbox_core::steps::absolute_step;
+use ordrumbox_logic::UndoStep;
 
 use super::Session;
 use super::session_chrome::GridHold;
@@ -190,7 +191,7 @@ impl Session {
             .map(|(n, _)| (n, default))
             .collect();
         let desc = format!("Reset note {} on {}", prop.label.to_lowercase(), track.name);
-        if self.editor.set_note_values(self.pattern_index, t, prop.key, &values, &desc, false) {
+        if self.editor.set_note_values(self.pattern_index, t, prop.key, &values, &desc, UndoStep::Own) {
             self.edited();
         }
         self.message = format!("{} reset on {}", prop.label.to_lowercase(), notes_count(values.len()));
@@ -214,7 +215,7 @@ impl Session {
             return;
         }
         let desc = format!("Edit note {} on {}", prop.label.to_lowercase(), track.name);
-        if self.editor.set_note_values(self.pattern_index, t, prop.key, &values, &desc, true) {
+        if self.editor.set_note_values(self.pattern_index, t, prop.key, &values, &desc, UndoStep::Joined) {
             self.edited();
         }
     }
@@ -282,8 +283,8 @@ fn between(from: (i64, f64), to: (i64, f64), step: i64, prop: &Prop) -> f64 {
 mod tests {
     use super::*;
     use crate::kits::KitSet;
-    use crate::view::Cursor;
     use ordrumbox_core::Library;
+    use ordrumbox_logic::block::StepAt;
 
     use crate::test_support::{SIZE, click};
 
@@ -344,7 +345,7 @@ mod tests {
     #[test]
     fn the_lane_follows_its_list_and_the_cursor() {
         let mut s = session();
-        s.selection.cursor = Some(Cursor { track: 1, beat: 0, step: 0 });
+        s.selection.cursor = Some(StepAt { track: 1, beat: 0, step: 0 });
         let list = s.grid_layout(SIZE).expect("the grid is shown").lane_list_rect();
         let items = s.panel_layout(SIZE.0, SIZE.1, SIZE.2).items;
         assert_eq!(crate::panel::find(&items, Id::LaneList).map(|item| item.rect), Some(list));

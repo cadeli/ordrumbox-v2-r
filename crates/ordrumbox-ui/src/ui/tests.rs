@@ -89,13 +89,13 @@ fn a_zoom_bigger_than_the_window_scrolls_it() {
     assert!(viewport.scrolls(), "the UI at ×1.5 is drawn whole, the window shows a part");
     assert_eq!(ui.session.wanted_scale(), Scale::from_quarters(6), "the zoom asked for, not one that fits");
     // The vertical bar's thumb, dragged to the bottom: the window shows the UI's bottom.
-    let bar_x = f64::from(viewport.view.0 + 2);
+    let bar_x = f64::from(viewport.view().0 + 2);
     ui.pointer_moved(bar_x, 4.0);
     assert!(ui.pointer_pressed(Button::Left));
     assert!(ui.pointer_moved(bar_x, f64::from(h)));
     assert!(ui.pointer_released(Button::Left));
     ui.pointer_moved(0.0, 0.0);
-    assert_eq!(ui.at().1, viewport.content.1 - viewport.view.1);
+    assert_eq!(ui.at().1, viewport.content().1 - viewport.view().1);
 }
 
 #[test]

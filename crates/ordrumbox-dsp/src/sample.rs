@@ -2,22 +2,63 @@
 
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct SampleBuffer {
-    pub left: Vec<f32>,
+    left: Vec<f32>,
     /// `None` for a mono sample.
-    pub right: Option<Vec<f32>>,
+    right: Option<Vec<f32>>,
     /// Frames per second the sample was recorded at.
-    pub sample_rate: u32,
+    sample_rate: u32,
 }
 
 impl SampleBuffer {
+    #[must_use]
     pub fn mono(samples: Vec<f32>, sample_rate: u32) -> Self {
         Self { left: samples, right: None, sample_rate }
     }
 
+    /// A buffer of `left` and, for a stereo one, `right`.
+    #[must_use]
+    pub fn from_channels(left: Vec<f32>, right: Option<Vec<f32>>, sample_rate: u32) -> Self {
+        Self { left, right, sample_rate }
+    }
+
+    /// The left channel, the only one of a mono sample.
+    #[inline]
+    #[must_use]
+    pub fn left(&self) -> &[f32] {
+        &self.left
+    }
+
+    /// The right channel, `None` for a mono sample.
+    #[inline]
+    #[must_use]
+    pub fn right(&self) -> Option<&[f32]> {
+        self.right.as_deref()
+    }
+
+    /// Frames per second the sample was recorded at.
+    #[inline]
+    #[must_use]
+    pub fn sample_rate(&self) -> u32 {
+        self.sample_rate
+    }
+
+    /// Both channels, to change their samples in place.
+    pub fn channels_mut(&mut self) -> (&mut [f32], Option<&mut [f32]>) {
+        (&mut self.left, self.right.as_deref_mut())
+    }
+
+    /// The channels and the sample rate, taken apart.
+    #[must_use]
+    pub fn into_parts(self) -> (Vec<f32>, Option<Vec<f32>>, u32) {
+        (self.left, self.right, self.sample_rate)
+    }
+
+    #[must_use]
     pub fn frames(&self) -> usize {
         self.left.len()
     }
 
+    #[must_use]
     pub fn is_stereo(&self) -> bool {
         self.right.is_some()
     }

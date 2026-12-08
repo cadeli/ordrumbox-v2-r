@@ -8,10 +8,11 @@ use std::process::ExitCode;
 
 use ordrumbox_core::json::{self, Object, Value};
 use ordrumbox_core::midi_keys::{C3_KEY, parse_key_name};
+use ordrumbox_dsp::SampleBuffer;
 use ordrumbox_engine::SynthPresets;
 use ordrumbox_engine::offline::{EXPORT_RATE, RenderSetup};
 use ordrumbox_engine::synth_preset::note_seconds;
-use ordrumbox_engine::{SampleBank, SampleBuffer, kits_from_json, wav};
+use ordrumbox_engine::{SampleBank, kits_from_json, wav};
 use ordrumbox_probe::choke::{HAT_GROUP, left_to_text, render_choke};
 use ordrumbox_probe::fix::{FixSettings, fix};
 use ordrumbox_probe::kit::{sample_flags, summarize};
@@ -167,11 +168,11 @@ fn parse_options(arguments: &[String]) -> Result<Options, String> {
 /// `buffer` in one channel, its two summed at half level: a note at the
 /// middle of the field (pan 0) gives the same level in both.
 fn mono(buffer: &SampleBuffer) -> SampleBuffer {
-    let left = match &buffer.right {
-        Some(right) => buffer.left.iter().zip(right).map(|(l, r)| (l + r) * 0.5).collect(),
-        None => buffer.left.clone(),
+    let left = match buffer.right() {
+        Some(right) => buffer.left().iter().zip(right).map(|(l, r)| (l + r) * 0.5).collect(),
+        None => buffer.left().to_vec(),
     };
-    SampleBuffer::mono(left, buffer.sample_rate)
+    SampleBuffer::mono(left, buffer.sample_rate())
 }
 
 /// `relative` in the checkout around the current folder.
@@ -453,7 +454,7 @@ fn run_choke(arguments: &[String]) -> Result<(), String> {
     }
     let presets = in_checkout(PRESETS_FILE, "--presets")?;
     let mut setup = RenderSetup {
-        bank: bank.into_shared(),
+        bank: std::sync::Arc::new(bank),
         scales: Default::default(),
         synths: SynthPresets::from_json(&read_json(&presets)?).map_err(|e| format!("{}: {e}", presets.display()))?,
         kit: String::new(),
@@ -494,8 +495,8 @@ fn run_tables(arguments: &[String]) -> Result<(), String> {
     let mut tables = Vec::new();
     for (name, source) in SOURCES {
         let buffer = mono(&read_wav(&root.join(source))?);
-        let samples: Vec<f64> = buffer.left.iter().map(|x| f64::from(*x)).collect();
-        tables.push((name, source, frames(&samples, f64::from(buffer.sample_rate))));
+        let samples: Vec<f64> = buffer.left().iter().map(|x| f64::from(*x)).collect();
+        tables.push((name, source, frames(&samples, f64::from(buffer.sample_rate()))));
     }
     let text = to_rust(&tables);
     let file = in_checkout(DATA_FOLDER, "--kits")?.join(DATA_FILE);
@@ -555,9 +556,9 @@ mod tests {
 
     #[test]
     fn a_note_is_written_in_one_channel() {
-        let stereo = SampleBuffer { left: vec![0.5, -1.0], right: Some(vec![0.5, 0.0]), sample_rate: 44_100 };
+        let stereo = SampleBuffer::from_channels(vec![0.5, -1.0], Some(vec![0.5, 0.0]), 44_100);
         let one = mono(&stereo);
-        assert_eq!((one.left, one.right, one.sample_rate), (vec![0.5, -0.5], None, 44_100));
+        assert_eq!((one.left(), one.right(), one.sample_rate()), (&[0.5, -0.5][..], None, 44_100));
     }
 
     #[test]

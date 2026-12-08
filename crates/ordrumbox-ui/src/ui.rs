@@ -11,7 +11,7 @@ use crate::canvas::Canvas;
 use crate::frame;
 use crate::menu;
 use crate::scroll::{Scroll, Viewport};
-use crate::session::{OverlayKey, Session, WheelMode};
+use crate::session::{OverlayKey, Session, WavDrop, WheelMode};
 use crate::ui_input::{Button, Key, Modifiers, PointerShape, ScrollDelta, WheelRemainder};
 use crate::view;
 
@@ -114,7 +114,7 @@ impl Ui {
     /// it scrolls) and the scale it shows at: the zoomed one, whatever the
     /// window's size.
     fn size(&self) -> (i32, i32, Scale) {
-        let (width, height) = self.viewport(self.window).content;
+        let (width, height) = self.viewport(self.window).content();
         (width, height, self.session.wanted_scale())
     }
 
@@ -138,8 +138,9 @@ impl Ui {
         // A window's size: well within `i32`.
         let viewport = self.viewport((width as i32, height as i32));
         self.scroll.fit(&viewport);
-        let (content_w, content_h) = viewport.content;
+        let (content_w, content_h) = viewport.content();
         self.session.set_size((content_w, content_h, scale));
+        self.session.update_view((content_w, content_h, scale));
         if !viewport.scrolls() {
             self.session.draw(&mut Canvas::new(pixels, width, height), scale);
             return;
@@ -157,7 +158,7 @@ impl Ui {
         let called = self.session.poll_mcp();
         let save_at = self.session.autosave();
         let mut redraw = called || self.session.check_audio() || self.session.poll_updates();
-        let playing = self.session.playing();
+        let playing = self.session.is_playing();
         // Following a MIDI clock, the engine is fed even while stopped: the
         // pass it starts in is posted before the other machine starts.
         if playing || self.session.follows_clock() {
@@ -394,7 +395,8 @@ impl Ui {
     pub fn drop_path(&mut self, path: &Path) -> bool {
         self.input(|ui| {
             ui.session.close_overlay();
-            ui.session.drop_path(path, ui.modifiers.shift);
+            let wav = if ui.modifiers.shift { WavDrop::Replace } else { WavDrop::Add };
+            ui.session.drop_path(path, wav);
             true
         })
     }

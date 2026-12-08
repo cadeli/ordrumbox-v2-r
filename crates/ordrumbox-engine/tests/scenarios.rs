@@ -18,11 +18,11 @@ use std::sync::Arc;
 
 use ordrumbox_core::json::{self, Object, Value};
 use ordrumbox_core::{Library, Rng, Scales};
+use ordrumbox_dsp::MasterSettings;
+use ordrumbox_dsp::SampleBuffer;
 use ordrumbox_engine::kit::{BankSample, KitSample};
 use ordrumbox_engine::offline::{self, EXPORT_RATE, RenderSetup};
-use ordrumbox_engine::{
-    AudioSide, Controller, MasterSettings, Mode, SampleBank, SampleBuffer, SynthPresets, TrackSound, wav,
-};
+use ordrumbox_engine::{AudioSide, Controller, Mode, SampleBank, SynthPresets, TrackSound, wav};
 
 const KEYS: [&str; 8] = ["KICK", "SNARE", "TOM", "CLAP", "COWBELL", "CHH", "OHH", "CRASH"];
 
@@ -40,7 +40,7 @@ fn bank() -> Arc<SampleBank> {
     let bytes = std::fs::read(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/kick.wav")).expect("kick.wav");
     let buffer = wav::decode(&bytes).expect("decodes");
     let mut quieter = buffer.clone();
-    quieter.left.iter_mut().for_each(|s| *s *= 0.5);
+    quieter.channels_mut().0.iter_mut().for_each(|s| *s *= 0.5);
     let mut samples = Vec::new();
     for (kit, buffer) in [("a", &buffer), ("b", &quieter)] {
         for key in KEYS {
@@ -57,7 +57,7 @@ fn bank() -> Arc<SampleBank> {
             });
         }
     }
-    Arc::new(SampleBank { samples })
+    Arc::new(SampleBank::from_samples(samples))
 }
 
 /// The web version's `BASS0` (`generated_sounds.json`).
@@ -347,7 +347,7 @@ fn silent_bank() -> Arc<SampleBank> {
             buffer: SampleBuffer::mono(vec![0.0; 400], 8000).into(),
         })
         .collect();
-    Arc::new(SampleBank { samples })
+    Arc::new(SampleBank::from_samples(samples))
 }
 
 #[test]
@@ -361,7 +361,7 @@ fn a_live_session_from_audition_to_stop() {
     assert_eq!(audio.sample_rate(), 8000.0);
     // The first kit of the bank until another is chosen.
     assert_eq!(controller.kit(), "a");
-    assert_eq!(controller.bank().samples.len(), 2 * KEYS.len());
+    assert_eq!(controller.bank().samples().len(), 2 * KEYS.len());
 
     // Stopped: a sample of the kit browser sounds, the transport does not move.
     controller.audition_sample(0, 0.0);

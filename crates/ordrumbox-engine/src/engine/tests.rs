@@ -1,5 +1,6 @@
 use super::*;
-use crate::midi::{ClockMessage, Target};
+use crate::midi::Target;
+use crate::midi_clock::ClockMessage;
 use crate::pass::SynthStart;
 use ordrumbox_core::midi_keys::DRUM_CHANNEL;
 use ordrumbox_core::steps::TICK;
@@ -16,9 +17,11 @@ fn bank() -> Arc<SampleBank> {
         decay_ms: Some(10_000.0),
         ..Default::default()
     };
-    Arc::new(SampleBank {
-        samples: vec![crate::kit::BankSample { kit: "x".into(), sample: instrument, buffer: buffer.into() }],
-    })
+    Arc::new(SampleBank::from_samples(vec![crate::kit::BankSample {
+        kit: "x".into(),
+        sample: instrument,
+        buffer: buffer.into(),
+    }]))
 }
 
 fn sample_event(frame: u64) -> Event {
@@ -106,9 +109,10 @@ fn late_next_pass_replays_the_current_one() {
 fn stop_releases_the_voices() {
     let mut engine = engine();
     let long = SampleBuffer::mono(vec![1.0; 48_000], 48_000);
-    engine.bank = Arc::new(SampleBank {
-        samples: vec![crate::kit::BankSample { buffer: long.into(), ..engine.bank.samples[0].clone() }],
-    });
+    engine.bank = Arc::new(SampleBank::from_samples(vec![crate::kit::BankSample {
+        buffer: long.into(),
+        ..engine.bank.samples()[0].clone()
+    }]));
     engine.play(pass(0, &[0], 48_000));
     render(&mut engine, 1000);
     engine.stop();
@@ -131,12 +135,10 @@ fn a_silent_strip_outputs_nothing() {
 /// left output's level, once the ducking has settled.
 fn ducked_level(playing: &[usize], keys: Vec<Option<usize>>) -> f32 {
     let mut engine = engine();
-    engine.bank = Arc::new(SampleBank {
-        samples: vec![crate::kit::BankSample {
-            buffer: SampleBuffer::mono(vec![1.0; 48_000], 48_000).into(),
-            ..engine.bank.samples[0].clone()
-        }],
-    });
+    engine.bank = Arc::new(SampleBank::from_samples(vec![crate::kit::BankSample {
+        buffer: SampleBuffer::mono(vec![1.0; 48_000], 48_000).into(),
+        ..engine.bank.samples()[0].clone()
+    }]));
     let voice = |track| VoiceStart {
         sample: 0,
         track,
@@ -166,12 +168,10 @@ fn ducked_level(playing: &[usize], keys: Vec<Option<usize>>) -> f32 {
 /// at one level until it is cut.
 fn long_sample_engine() -> Engine {
     let mut engine = engine();
-    engine.bank = Arc::new(SampleBank {
-        samples: vec![crate::kit::BankSample {
-            buffer: SampleBuffer::mono(vec![1.0; 48_000], 48_000).into(),
-            ..engine.bank.samples[0].clone()
-        }],
-    });
+    engine.bank = Arc::new(SampleBank::from_samples(vec![crate::kit::BankSample {
+        buffer: SampleBuffer::mono(vec![1.0; 48_000], 48_000).into(),
+        ..engine.bank.samples()[0].clone()
+    }]));
     engine
 }
 
@@ -300,9 +300,10 @@ fn the_host_mix_mutes_scales_and_pans_tracks_and_scales_the_master() {
     // The peak of the left output once `settle` frames are past.
     let level = |mix: HostMix, settle: usize| {
         let mut engine = engine();
-        engine.bank = Arc::new(SampleBank {
-            samples: vec![crate::kit::BankSample { buffer: long().into(), ..engine.bank.samples[0].clone() }],
-        });
+        engine.bank = Arc::new(SampleBank::from_samples(vec![crate::kit::BankSample {
+            buffer: long().into(),
+            ..engine.bank.samples()[0].clone()
+        }]));
         engine.set_host_mix(mix);
         engine.play(pass(0, &[0], 48_000));
         let signal = render(&mut engine, settle + 128);

@@ -6,7 +6,7 @@ use super::Session;
 use super::Switch;
 use super::session_automation_live::MixerMove;
 use super::session_panel::{PanelLayout, number};
-use super::session_types::Workspace;
+use super::session_types::{MainEditor, Workspace};
 use crate::canvas::{Canvas, fit, text_width};
 use crate::control::{Format, Spec};
 use crate::mixer::{self, MixerLayout, MixerView, TRACK_KNOBS, TrackKnob};
@@ -17,9 +17,10 @@ use crate::view::{MuteSolo, Spot};
 use crate::{frame, master, returns, theme};
 use ordrumbox_core::automation::switch_value;
 use ordrumbox_core::{AutomationTarget, num};
+use ordrumbox_dsp::MasterSettings;
+use ordrumbox_engine::SCOPE_SIZE;
 use ordrumbox_engine::strip_settings::delay_beats_used;
-use ordrumbox_engine::{MasterSettings, SCOPE_SIZE};
-use std::cell::{Cell, RefCell};
+use ordrumbox_logic::UndoStep;
 
 /// A track's fader: its volume.
 const TRACK_FADER: Spec = Spec::fader(0.0, 1.0, 0.01, 1.0);
@@ -32,15 +33,15 @@ const METER_DECAY: f32 = 0.88;
 pub(super) struct Mixer {
     first: usize,
     bar_held: bool,
-    level: Cell<f32>,
-    analyser: RefCell<crate::spectrum::Analyser>,
-    spectrum: RefCell<Vec<u8>>,
+    level: f32,
+    analyser: crate::spectrum::Analyser,
+    spectrum: Vec<u8>,
 }
 
 impl Session {
     /// The mixer is shown (the kit editor opens over it).
     pub fn mixer_open(&self) -> bool {
-        self.workspace == Workspace::Mixer && !self.kit_editor.is_open()
+        self.main_editor() == MainEditor::Mixer
     }
 
     /// F12, View > Mixer: the mixer in the place of the grid, or back.
@@ -154,7 +155,7 @@ impl Session {
             return;
         }
         let desc = format!("{} on {}", target.label(), self.track_name(t));
-        self.update_track(t, &[(target.track_key(), number(value))], &desc, true);
+        self.update_track(t, &[(target.track_key(), number(value))], &desc, UndoStep::Joined);
         if moved == MixerMove::TakenBack {
             self.say_taken_back(t, target);
         }
@@ -167,13 +168,13 @@ impl Session {
         }
         let label = TrackKnob::of(key).map_or(key, |knob| knob.label);
         let description = format!("{label} on {}", self.track_name(t));
-        self.update_track(t, &[(key, number(value))], &description, true);
+        self.update_track(t, &[(key, number(value))], &description, UndoStep::Joined);
     }
 
     /// The track strips one further on or back, held at the ends.
-    fn scroll_mixer(&mut self, step: Step) {
+    fn scroll_mixer(&mut self, size: (i32, i32, Scale), step: Step) {
         let count = self.pattern().map_or(0, |p| p.tracks.len());
-        let fits = self.mixer_layout(self.chrome.panel_size).fits;
+        let fits = self.mixer_layout(size).fits;
         let last_first = count.saturating_sub(fits);
         let first = self.mixer.first.min(last_first);
         self.mixer.first = match step {
@@ -215,12 +216,12 @@ impl Session {
 
     /// Left, Right in the mixer: the track editor edits the track before or
     /// after, its strip scrolled into sight.
-    pub fn mixer_select(&mut self, delta: isize) {
+    pub fn mixer_select(&mut self, size: (i32, i32, Scale), delta: isize) {
         let count = self.pattern().map_or(0, |p| p.tracks.len());
         let Some(last) = count.checked_sub(1) else { return };
         let t = self.editor_track().map_or(0, |t| t.saturating_add_signed(delta).min(last));
         self.click(Spot::Name(t));
-        let fits = self.mixer_layout(self.chrome.panel_size).fits;
+        let fits = self.mixer_layout(size).fits;
         self.mixer.first = self.mixer.first.clamp((t + 1).saturating_sub(fits), t);
     }
 
@@ -232,9 +233,8 @@ impl Session {
         let mixer = self.mixer_layout(size);
         let over = mixer.tracks.iter().any(|t| t.back.contains(x, y));
         if over {
-            self.chrome.panel_size = size;
             for _ in 0..lines.unsigned_abs() {
-                self.scroll_mixer(if lines < 0 { Step::Next } else { Step::Previous });
+                self.scroll_mixer(size, if lines < 0 { Step::Next } else { Step::Previous });
             }
         }
         over
@@ -247,26 +247,24 @@ impl Session {
         }
         let size = (canvas.width(), canvas.height(), scale);
         let layout = self.mixer_layout(size);
-        let master = self.master_meter();
+        let master = (self.output_panel.master(), self.mixer.level, self.mixer.spectrum.clone());
         let view = MixerView { levels: levels.to_vec(), edited: self.editor_track(), master };
         let (body, top) = (self.body(size), frame::body_top(scale));
         let metal = Rect::new(0, top, body.main_w, body.panels_bottom - top);
         mixer::draw(canvas, &view, &layout, metal);
     }
 
-    /// The master's settings, its level and the spectrum of the last samples
-    /// played (the meter and the analyser keep their smoothing between frames).
-    fn master_meter(&self) -> (ordrumbox_engine::MasterSettings, f32, Vec<u8>) {
+    /// After a frame: the master's level falls to the peak of the last
+    /// samples played, and the spectrum is taken from them.
+    pub(super) fn update_master_meter(&mut self) {
         let mut peak = 0.0f32;
         if let Some(controller) = self.playback.controller() {
             let mut samples = [0.0f32; SCOPE_SIZE];
             controller.scope(&mut samples);
             peak = samples.iter().fold(0.0, |m, v| m.max(v.abs()));
-            *self.mixer.spectrum.borrow_mut() = self.mixer.analyser.borrow_mut().bytes(&samples);
+            self.mixer.spectrum = self.mixer.analyser.bytes(&samples);
         }
-        let level = (self.mixer.level.get() * METER_DECAY).max(peak);
-        self.mixer.level.set(level);
-        (self.output_panel.master(), level, self.mixer.spectrum.borrow().clone())
+        self.mixer.level = (self.mixer.level * METER_DECAY).max(peak);
     }
 }
 
@@ -421,10 +419,10 @@ mod tests {
         assert_eq!(rect_of(&s, Id::MixerName(19)).x, s.mixer_layout(SIZE).tracks[fits - 1].back.x + 4);
         assert_eq!(rect_of(&s, Id::Master("volume")), master);
         // Left goes back to the first track, its strip scrolled into sight.
-        s.mixer_select(-30);
+        s.mixer_select(SIZE, -30);
         assert_eq!(s.editor_track(), Some(0));
         assert_eq!(rect_of(&s, Id::MixerName(0)), first);
-        s.mixer_select(fits as isize + 2);
+        s.mixer_select(SIZE, fits as isize + 2);
         assert!(s.mixer_layout(SIZE).tracks.iter().any(|t| t.track == fits + 2));
     }
 

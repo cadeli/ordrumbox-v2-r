@@ -11,7 +11,7 @@ use crate::scale::Scale;
 use ordrumbox_core::json::Value;
 
 use super::Session;
-use super::session_types::Workspace;
+use super::session_types::MainEditor;
 use crate::control::Spec;
 use crate::editors::{
     self, FX_DEFS, FX_KNOBS, GENERATION_COMPOSE, GENERATION_ENGINE, GENERATION_GROOVY, GENERATION_MANUAL,
@@ -102,18 +102,17 @@ impl Session {
         }
         // The main editor (top-left): exactly one of the kit editor, the song
         // panel, the piano roll, the synth editor, or the grid.
-        if self.kit_editor.is_open() {
-            self.kit_editor_items(&mut layout, (width, height, scale));
-        } else if self.workspace == Workspace::Song {
-            self.song_items(&mut layout, width, height, scale);
-        } else if self.workspace == Workspace::PianoRoll {
-            self.roll_items(&mut layout, (width, height, scale));
-        } else if self.workspace == Workspace::Synth {
-            self.synth_items(&mut layout, (width, height, scale));
-        } else if self.workspace == Workspace::Mixer {
-            self.mixer_items(&mut layout, (width, height, scale));
-        } else if let Some(pattern) = self.pattern() {
-            self.grid_items(&mut layout, pattern, &body, scale);
+        match self.main_editor() {
+            MainEditor::Kit => self.kit_editor_items(&mut layout, (width, height, scale)),
+            MainEditor::Song => self.song_items(&mut layout, width, height, scale),
+            MainEditor::PianoRoll => self.roll_items(&mut layout, (width, height, scale)),
+            MainEditor::Synth => self.synth_items(&mut layout, (width, height, scale)),
+            MainEditor::Mixer => self.mixer_items(&mut layout, (width, height, scale)),
+            MainEditor::Grid => {
+                if let Some(pattern) = self.pattern() {
+                    self.grid_items(&mut layout, pattern, &body, scale);
+                }
+            }
         }
         self.mark_taken_back(&mut layout.items, scale);
         layout
@@ -462,7 +461,7 @@ mod tests {
                 s.editors.tab = tab;
                 s.editors.generation_tab = sub;
                 s.editors.generation_advanced = advanced;
-                s.selection.cursor = Some(view::Cursor { track, beat: 0, step: 0 });
+                s.selection.cursor = Some(ordrumbox_logic::block::StepAt { track, beat: 0, step: 0 });
                 let layout = s.panel_layout(width, height, scale);
                 let bottom = (layout.items.iter())
                     .filter(|i| i.rect.x >= width - layout.right)
@@ -732,7 +731,7 @@ mod tests {
         // Without a focused track, Lock has nothing to lock.
         s.run(Command::LockTrack);
         assert!(!s.track(0).unwrap().compose_lock);
-        s.selection.put_cursor(crate::view::Cursor { track: 0, beat: 0, step: 0 });
+        s.selection.put_cursor(ordrumbox_logic::block::StepAt::FIRST);
         s.run(Command::LockTrack);
         assert!(s.track(0).unwrap().compose_lock);
         let kick = s.track(0).unwrap().clone();

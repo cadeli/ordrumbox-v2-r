@@ -28,7 +28,7 @@ const ALLOWED: [Allowed; 8] = [
     },
     Allowed {
         name: "ordrumbox-ui",
-        internal: &["ordrumbox-core", "ordrumbox-logic", "ordrumbox-engine"],
+        internal: &["ordrumbox-core", "ordrumbox-dsp", "ordrumbox-logic", "ordrumbox-engine"],
         external: &["fontdue"],
     },
     Allowed {

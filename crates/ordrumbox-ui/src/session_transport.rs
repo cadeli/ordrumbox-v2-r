@@ -39,17 +39,17 @@ pub(super) struct Transport {
     /// The loop plays; off, its ends stay on the ruler, for Ctrl+L to turn it on again.
     pub(super) is_loop_on: bool,
     /// A click on every beat.
-    pub(super) metronome: bool,
+    pub(super) is_metronome_on: bool,
     /// The row keys put notes on the step the pattern plays (`session_record.rs`).
-    pub(super) recording: bool,
+    pub(super) is_recording: bool,
     /// Recorded notes keep how early or late they were played, as their shift.
-    pub(super) record_timing: bool,
+    pub(super) keeps_record_timing: bool,
     /// When tempo was tapped, oldest first (`session_tempo.rs`).
     pub(super) taps: Vec<std::time::Instant>,
 }
 
 impl Session {
-    pub fn playing(&self) -> bool {
+    pub fn is_playing(&self) -> bool {
         self.playback.is_playing()
     }
 

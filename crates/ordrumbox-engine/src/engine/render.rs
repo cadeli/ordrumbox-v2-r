@@ -45,11 +45,24 @@ impl Engine {
         aux: &mut impl FnMut(usize, usize, &[f32], &[f32]),
     ) {
         let n = out_left.len();
+        self.render_quantum_voices(n);
+        self.mix_strips(out_left, out_right, at, aux);
+        let [keep_fx, ..] = self.keep;
+        self.returns.render(out_left, out_right, self.host.echo_feedback, keep_fx, self.idle_quanta);
+
+        // Master bus.
+        let target = MasterSettings { master: self.master_target.master * self.host.gain, ..self.master_target };
+        self.master_current.approach(&target, keep_fx);
+        self.master.process(&self.master_current, out_left, out_right);
+        self.clock += n as u64;
+    }
+
+    /// The voices of a quantum `n` frames long into the strips' inputs,
+    /// split at every event and pass end so each starts on its frame.
+    fn render_quantum_voices(&mut self, n: usize) {
         let strips = self.strip_count;
         self.input_left[..strips * QUANTUM].fill(0.0);
         self.input_right[..strips * QUANTUM].fill(0.0);
-
-        // Voices, split at every event and pass end so each starts on its frame.
         let mut offset = 0;
         while offset < n {
             let until = self.dispatch_due_events(offset).map_or(n, |frames_left| (offset + frames_left).min(n));
@@ -61,12 +74,23 @@ impl Engine {
             self.frame += (until - offset) as u64;
             offset = until;
         }
+    }
 
-        // Strips into the bus, and into the returns by their sends.
+    /// The strips' inputs through their strips into the bus (`out_left`,
+    /// `out_right`), and into the returns by their sends; a strip on an
+    /// output of its own goes to `aux` instead, `at` frames into the block.
+    fn mix_strips(
+        &mut self,
+        out_left: &mut [f32],
+        out_right: &mut [f32],
+        at: usize,
+        aux: &mut impl FnMut(usize, usize, &[f32], &[f32]),
+    ) {
+        let n = out_left.len();
+        let strips = self.strip_count;
         out_left.fill(0.0);
         out_right.fill(0.0);
         self.returns.clear();
-        let [keep_fx, ..] = self.keep;
         let (host, ratios) = (&self.host, &self.cutoff_ratios);
         for (track, channel) in self.channels[..strips].iter_mut().enumerate() {
             channel.approach(&Self::host_target(host, ratios, channel, track), self.keep);
@@ -106,14 +130,6 @@ impl Engine {
             channel.idle = if silent_input && peak < IDLE_LEVEL { channel.idle.saturating_add(1) } else { 0 };
             self.peaks[track] = peak;
         }
-
-        self.returns.render(out_left, out_right, host.echo_feedback, keep_fx, self.idle_quanta);
-
-        // Master bus.
-        let target = MasterSettings { master: self.master_target.master * self.host.gain, ..self.master_target };
-        self.master_current.approach(&target, keep_fx);
-        self.master.process(&self.master_current, out_left, out_right);
-        self.clock += n as u64;
     }
 
     /// Start the events due at the current frame (moving to the next pass at
@@ -311,7 +327,7 @@ impl Engine {
         for (synth, sample) in self.synths.iter_mut().zip(&self.synth_samples).filter(|(v, _)| v.is_active()) {
             let base = synth.track() * QUANTUM;
             // The random wave of the oscillators reads the track's sample.
-            let source = sample.and_then(|i| self.bank.get(i)).map_or(&[][..], |s| &s.buffer.left[..]);
+            let source = sample.and_then(|i| self.bank.get(i)).map_or(&[][..], |s| s.buffer.left());
             synth.render(
                 self.sample_rate,
                 first_frame,

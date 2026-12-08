@@ -162,11 +162,11 @@ fn set_peak(channels: &mut [Vec<f64>], target_db: f64) -> Option<String> {
 
 /// Repair `buffer` as `settings` say.
 pub fn fix(buffer: &SampleBuffer, settings: &FixSettings) -> Fixed {
-    let rate = f64::from(buffer.sample_rate);
+    let rate = f64::from(buffer.sample_rate());
     let wide = |channel: &[f32]| channel.iter().map(|&s| f64::from(s)).collect::<Vec<f64>>();
-    let mut channels = vec![wide(&buffer.left)];
-    if let Some(right) = &buffer.right {
-        let frames = buffer.left.len().min(right.len());
+    let mut channels = vec![wide(buffer.left())];
+    if let Some(right) = &buffer.right() {
+        let frames = buffer.left().len().min(right.len());
         channels[0].truncate(frames);
         channels.push(wide(&right[..frames]));
     }
@@ -204,11 +204,11 @@ pub fn fix(buffer: &SampleBuffer, settings: &FixSettings) -> Fixed {
     }
 
     let narrow = |channel: &[f64]| channel.iter().map(|&s| s as f32).collect::<Vec<f32>>();
-    let fixed = SampleBuffer {
-        left: narrow(&channels[0]),
-        right: channels.get(1).map(|channel| narrow(channel)),
-        sample_rate: buffer.sample_rate,
-    };
+    let fixed = SampleBuffer::from_channels(
+        narrow(&channels[0]),
+        channels.get(1).map(|channel| narrow(channel)),
+        buffer.sample_rate(),
+    );
     if changes.is_empty() {
         return Fixed { buffer: buffer.clone(), changes };
     }
@@ -246,7 +246,7 @@ mod tests {
         let samples: Vec<f32> = samples.iter().map(|s| s * 10f32.powf(-3.0 / 20.0) / peak).collect();
         let (result, _) = fixed(samples.clone(), &FixSettings::default());
         assert_eq!(result.changes, Vec::<String>::new());
-        assert_eq!(result.buffer.left, samples);
+        assert_eq!(result.buffer.left(), samples);
     }
 
     #[test]
@@ -291,9 +291,9 @@ mod tests {
     #[test]
     fn stereo_stays_stereo_and_silence_stays_silent() {
         let left = hit(0.0, 100.0, 0.3, 40.0);
-        let stereo = SampleBuffer { left: left.clone(), right: Some(left), sample_rate: RATE };
+        let stereo = SampleBuffer::from_channels(left.clone(), Some(left), RATE);
         let result = fix(&stereo, &FixSettings::default());
-        assert!(result.buffer.right.is_some());
+        assert!(result.buffer.right().is_some());
         let silent = SampleBuffer::mono(vec![0.0; 100], RATE);
         assert_eq!(fix(&silent, &FixSettings::default()), Fixed { buffer: silent, changes: Vec::new() });
     }

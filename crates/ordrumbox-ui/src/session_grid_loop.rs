@@ -7,6 +7,7 @@ use crate::menu_action::{GridAction, TrackAction};
 use crate::panel::{Dropdown, Id};
 use ordrumbox_core::Track;
 use ordrumbox_core::track::MAX_STEPS_PER_BEAT;
+use ordrumbox_logic::UndoStep;
 
 /// The most loop lengths the loop submenu lists below the whole track.
 const MAX_LOOP_CHOICES: i32 = 32;
@@ -68,7 +69,7 @@ impl Session {
 
     /// Track `t` set to `steps_per_beat` steps per beat, one undo step.
     pub(super) fn set_track_steps_per_beat(&mut self, t: usize, steps_per_beat: i32) {
-        if self.editor.set_steps_per_beat(self.pattern_index, t, f64::from(steps_per_beat), false) {
+        if self.editor.set_steps_per_beat(self.pattern_index, t, f64::from(steps_per_beat), UndoStep::Own) {
             self.edited();
             self.clamp_cursor_to_grid();
         }
@@ -77,7 +78,7 @@ impl Session {
     /// Track `t`'s loop set to `steps` steps, one undo step.
     pub(super) fn set_track_loop_length(&mut self, t: usize, steps: i32) {
         let desc = format!("Loop length on {}", self.track_name(t));
-        self.update_track(t, &[("loopLength", number(f64::from(steps)))], &desc, false);
+        self.update_track(t, &[("loopLength", number(f64::from(steps)))], &desc, UndoStep::Own);
     }
 }
 

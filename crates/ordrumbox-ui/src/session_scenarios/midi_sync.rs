@@ -112,22 +112,22 @@ fn the_transport_follows_a_midi_clock_and_goes_back_to_its_own_tempo_after() {
     assert!(s.follows_clock());
     // The other machine has not started: nothing plays, a cue waits.
     follow(&mut s, &mut audio, 1000, 150.0, 0.0, false);
-    assert!(!s.playing());
+    assert!(!s.is_playing());
     // It starts, at 150 where the pattern says 140.
     s.set_clock_running(true);
     let beat = follow(&mut s, &mut audio, 4000, 150.0, 0.0, true);
-    assert!(s.playing(), "{:?}", position(&s));
+    assert!(s.is_playing(), "{:?}", position(&s));
     assert_pass_frames(&s, 4.0, 150.0);
     assert!(beat > 0.0);
     // And stops.
     follow(&mut s, &mut audio, 1000, 150.0, beat, false);
-    assert!(!s.playing());
+    assert!(!s.is_playing());
     s.set_clock_running(false);
 
     s.set_clock_follow(false);
     assert!(!s.follows_clock());
     s.toggle_play();
     run(&mut s, &mut audio, CALLBACK * 2);
-    assert!(s.playing());
+    assert!(s.is_playing());
     assert_pass_frames(&s, 4.0, 140.0);
 }

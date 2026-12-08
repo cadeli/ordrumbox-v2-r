@@ -21,17 +21,17 @@ use crate::assign::{TrackSound, assign_track};
 use crate::engine::{Engine, HostMix, Position};
 use crate::kit::SampleBank;
 use crate::midi::{KeyMap, Target};
-use crate::pass::{
-    HitsCache, Pass, PassContext, SongContext, build_keymap, build_pass, build_preview, build_song_pass_at,
-    pattern_pass_ticks,
-};
+use crate::pass::{HitsCache, Pass, build_keymap, build_preview};
 use crate::synth_preset::SynthPresets;
+use build::Sources;
 use ordrumbox_core::track::MAX_TRACKS;
 
 #[path = "controller/audio.rs"]
 mod audio;
 #[path = "controller/audition.rs"]
 mod audition;
+#[path = "controller/build.rs"]
+mod build;
 #[path = "controller/host.rs"]
 mod host;
 #[path = "controller/library_order.rs"]
@@ -72,12 +72,10 @@ pub enum Mode {
 #[derive(Debug)]
 pub struct Controller {
     link: Arc<Link>,
-    sample_rate: f64,
-    bank: Arc<SampleBank>,
+    /// What every pass is built from.
+    sources: Sources,
     /// Banks replaced, kept while the engine may still hold them.
     old_banks: Vec<Arc<SampleBank>>,
-    scales: Scales,
-    synths: SynthPresets,
     master: MasterSettings,
     returns: ReturnSettings,
     kit: String,
@@ -186,7 +184,7 @@ impl Controller {
             levels: Mutex::new(vec![0.0; MAX_TRACKS]),
             published: Published::default(),
         });
-        let kit = bank.samples.first().map(|s| s.kit.clone()).unwrap_or_default();
+        let kit = bank.samples().first().map(|s| s.kit.clone()).unwrap_or_default();
         let audio = AudioSide {
             engine: Engine::new(sample_rate, bank.clone()),
             link: link.clone(),
@@ -196,11 +194,8 @@ impl Controller {
         };
         let controller = Self {
             link,
-            sample_rate: f64::from(sample_rate),
-            bank,
+            sources: Sources { sample_rate: f64::from(sample_rate), bank, scales, synths },
             old_banks: Vec::new(),
-            scales,
-            synths,
             master: MasterSettings::default(),
             returns: ReturnSettings::default(),
             kit,
@@ -240,7 +235,7 @@ impl Controller {
     }
 
     pub fn bank(&self) -> &Arc<SampleBank> {
-        &self.bank
+        &self.sources.bank
     }
 
     pub fn mode(&self) -> Mode {
@@ -303,7 +298,7 @@ impl Controller {
     /// The stream's sample rate, in Hz.
     #[must_use]
     pub fn sample_rate(&self) -> f64 {
-        self.sample_rate
+        self.sources.sample_rate
     }
 
     /// The last [`SCOPE_SIZE`] samples played, oldest first, mono (silence
@@ -315,30 +310,6 @@ impl Controller {
         out[older.len()..].copy_from_slice(newer);
     }
 
-    /// What each track of pattern `p` plays (assigned once, then kept).
-    fn sounds(&mut self, library: &Library, p: usize) -> Vec<TrackSound> {
-        let Some(pattern) = library.patterns.get(p) else { return Vec::new() };
-        let rng = &mut self.rng;
-        let mut pick = |n: usize| rng.below(n as u64) as usize;
-        let slots = self.assigned.entry(pattern.id.clone()).or_default();
-        if slots.len() < pattern.tracks.len() {
-            slots.resize(pattern.tracks.len(), None);
-        }
-        pattern
-            .tracks
-            .iter()
-            .zip(slots.iter_mut())
-            .map(|(track, slot)| match slot {
-                Some((key, sound)) if key.matches(track) => sound.clone(),
-                _ => {
-                    let sound = assign_track(track, &self.bank, &self.kit, &self.synths, &mut pick);
-                    *slot = Some((SoundKey::of(track), sound.clone()));
-                    sound
-                }
-            })
-            .collect()
-    }
-
     /// What track `t` of pattern `p` plays: what it was assigned, else
     /// (not played yet) the first pick of its assignment.
     pub fn track_sound(&self, library: &Library, p: usize, t: usize) -> TrackSound {
@@ -346,7 +317,7 @@ impl Controller {
         let Some(track) = pattern.tracks.get(t) else { return TrackSound::None };
         match self.assigned.get(&pattern.id).and_then(|slots| slots.get(t)?.as_ref()) {
             Some((key, sound)) if key.matches(track) => sound.clone(),
-            _ => assign_track(track, &self.bank, &self.kit, &self.synths, &mut |_| 0),
+            _ => assign_track(track, &self.sources.bank, &self.kit, &self.sources.synths, &mut |_| 0),
         }
     }
 
@@ -456,7 +427,7 @@ impl Controller {
         let p = self.playing_pattern().unwrap_or(selected);
         let pattern = library.patterns.get(p)?;
         let sounds = self.sounds(library, p);
-        let targets = crate::pass::keymap_targets(pattern, &sounds, &self.bank);
+        let targets = crate::pass::keymap_targets(pattern, &sounds, &self.sources.bank);
         let melodic =
             targets.iter().position(|t| matches!(t, Some(Target::Melodic { channel: c, .. }) if *c == channel));
         if let Some(t) = melodic
@@ -471,80 +442,6 @@ impl Controller {
         self.metronome
     }
 
-    /// Pass `number` of pattern `p`: built whole, then cut to the ticks a loop or a seek keeps.
-    fn build_pattern_pass(&mut self, library: &Library, number: u64, p: usize) -> Option<Pass> {
-        self.pass_patterns.push_back((number, p));
-        let pattern = library.patterns.get(p)?;
-        let sounds = self.sounds(library, p);
-        let context = PassContext {
-            bank: &self.bank,
-            sounds: &sounds,
-            scales: &self.scales,
-            synths: &self.synths,
-            sample_rate: self.sample_rate,
-            first_tick: self.first_tick(number),
-        };
-        let bpm = self.bpm_of(library, Mode::Pattern(p));
-        let own_loop = self.pattern_loop.filter(|l| l.pattern() == p);
-        let (first, end) = pattern_span(number, pattern_pass_ticks(pattern), own_loop, self.pattern_seek);
-        // Built whole, its LFOs from where the cut part starts, then cut.
-        let first_tick = context.first_tick.saturating_sub(u64::from(first));
-        let mut pass = build_pass(pattern, number, &mut self.rng, PassContext { first_tick, ..context }, bpm);
-        if let Some(variation) = self.variation_of(number) {
-            pass.apply_variation(pattern, variation);
-        }
-        pass.cut(first, end);
-        Some(pass)
-    }
-
-    /// Pass `number` of `mode`.
-    fn build_of(&mut self, library: &Library, number: u64, mode: Mode) -> Option<Arc<Pass>> {
-        let pass = match mode {
-            Mode::Pattern(p) => self.build_pattern_pass(library, number, p)?,
-            Mode::Song(s) => {
-                let song = library.songs.get(s)?;
-                let unbound;
-                let song = if self.overridden.is_empty() {
-                    song
-                } else {
-                    unbound = song.without_lanes(&self.overridden);
-                    &unbound
-                };
-                let used: Vec<usize> = song
-                    .clips
-                    .iter()
-                    .filter_map(|c| library.patterns.iter().rposition(|p| p.id == c.pattern_id))
-                    .collect();
-                let mut sounds = vec![Vec::new(); library.patterns.len()];
-                for &p in &used {
-                    if sounds[p].is_empty() {
-                        sounds[p] = self.sounds(library, p);
-                    }
-                }
-                let context = SongContext {
-                    bank: &self.bank,
-                    patterns: &library.patterns,
-                    sounds: &sounds,
-                    scales: &self.scales,
-                    synths: &self.synths,
-                    sample_rate: self.sample_rate,
-                };
-                let bpm = self.bpm_of(library, mode);
-                let span = song_span(number, self.song_loop);
-                let mut pass = build_song_pass_at(song, span, &mut self.rng, &mut self.song_notes, context, bpm);
-                pass.number = number;
-                pass
-            }
-        };
-        let mut pass = pass;
-        if self.metronome {
-            crate::metronome::add_clicks(&mut pass);
-        }
-        let pass = Arc::new(pass);
-        self.sent.push_back(pass.clone());
-        Some(pass)
-    }
-
     /// Audition track `t` of pattern `p`: `note` (an index in
     /// its notes) or a default note, through the track's strip.
     pub fn preview(&mut self, library: &Library, p: usize, t: usize, note: Option<usize>) {
@@ -557,14 +454,7 @@ impl Controller {
     pub fn preview_note(&mut self, library: &Library, p: usize, t: usize, note: Option<&ordrumbox_core::Note>) {
         let Some(pattern) = library.patterns.get(p) else { return };
         let sounds = self.sounds(library, p);
-        let context = PassContext {
-            bank: &self.bank,
-            sounds: &sounds,
-            scales: &self.scales,
-            synths: &self.synths,
-            sample_rate: self.sample_rate,
-            first_tick: 0,
-        };
+        let context = self.sources.context(&sounds, 0);
         let pass = build_preview(pattern, t, note, context, self.bpm_of(library, self.mode));
         if !pass.events.is_empty() {
             self.post_preview(pass);
@@ -579,14 +469,7 @@ impl Controller {
         let p = self.playing_pattern().unwrap_or(selected);
         let Some(pattern) = library.patterns.get(p) else { return };
         let sounds = self.sounds(library, p);
-        let context = PassContext {
-            bank: &self.bank,
-            sounds: &sounds,
-            scales: &self.scales,
-            synths: &self.synths,
-            sample_rate: self.sample_rate,
-            first_tick: 0,
-        };
+        let context = self.sources.context(&sounds, 0);
         let keymap = build_keymap(pattern, context, self.bpm_of(library, self.mode));
         if self.keymaps.back().is_some_and(|posted| **posted == keymap) {
             return;
@@ -757,13 +640,13 @@ impl Controller {
     /// Replace the synth presets (an edit in the synth editor): the pass
     /// playing is rebuilt with them.
     pub fn set_synths(&mut self, library: &Library, synths: SynthPresets) {
-        self.synths = synths;
+        self.sources.synths = synths;
         self.refresh(library);
     }
 
     /// Replace the samples (after a reload); the engine switches on its next callback.
     pub fn set_bank(&mut self, bank: Arc<SampleBank>) {
-        self.old_banks.push(std::mem::replace(&mut self.bank, bank.clone()));
+        self.old_banks.push(std::mem::replace(&mut self.sources.bank, bank.clone()));
         lock(&self.link.inbox).bank = Some(bank);
         self.assigned.clear();
         self.cue = None;

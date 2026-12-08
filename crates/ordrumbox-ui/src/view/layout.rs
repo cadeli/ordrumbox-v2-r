@@ -243,12 +243,12 @@ pub struct Body {
 
 impl Body {
     /// The split of a `width` × `height` window at `scale`, `right` pixels
-    /// wide on the right for the track editor, with `status_lines` footer
+    /// wide on the right for the track editor, with `status_count` footer
     /// lines; `note`: with the note editor under the main editor (the
     /// grid's, the piano roll's).
-    pub fn new(width: i32, height: i32, scale: Scale, right: i32, status_lines: usize, note: bool) -> Self {
+    pub fn new(width: i32, height: i32, scale: Scale, right: i32, status_count: usize, note: bool) -> Self {
         let margin = margin(scale);
-        let main_bottom = footer_top(height, scale, status_lines) - margin;
+        let main_bottom = footer_top(height, scale, status_count) - margin;
         let main_w = (width - right).max(1);
         // The note editor's card reaches a few pixels around it, as the
         // track editor's do: the room above it keeps them apart.
@@ -260,26 +260,26 @@ impl Body {
             editor_h: height - margin / 2 - note_h - above_note,
             main_bottom,
             note: Rect::new(margin, note_top, (main_w - 2 * margin).max(1), note_h),
-            panels_bottom: crate::frame::panels_bottom(height, scale, status_lines),
+            panels_bottom: crate::frame::panels_bottom(height, scale, status_count),
         }
     }
 }
 
 impl Layout {
     /// The rows of `pattern` on a `width` × `height` screen, with
-    /// `status_lines` message lines in the footer.
+    /// `status_count` message lines in the footer.
     pub fn new(
         width: i32,
         height: i32,
         scale: Scale,
         pattern: &Pattern,
-        status_lines: usize,
+        status_count: usize,
         window: BeatWindow,
         lane: Option<i32>,
     ) -> Self {
         let margin = margin(scale);
         let top = body_top(scale) + RULER_HEIGHT * scale;
-        let bottom = footer_top(height, scale, status_lines) - margin / 2;
+        let bottom = footer_top(height, scale, status_count) - margin / 2;
         let tracks = pattern.tracks.len();
         // The lane keeps the bottom of the grid; the rows share the height
         // left above the add-track button, and the lane's bars take what the

@@ -17,8 +17,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use ordrumbox_core::Rng;
+use ordrumbox_dsp::SampleBuffer;
 use ordrumbox_engine::analysis::{Analysis, analyze, hz_to_note};
-use ordrumbox_engine::{SampleBuffer, wav};
+use ordrumbox_engine::wav;
 
 /// `frames` samples of a sine of `hz` at `rate`, of peak `amp`, decaying by
 /// `decay` per second (e^-decay·t).
@@ -143,7 +144,7 @@ fn stereo_is_analysed_as_its_mono_mix() {
     let left = as_f32(&tone(330.0, rate, 7_000, 0.6, 0.0));
     let right = as_f32(&tone(331.0, rate, 7_000, 0.4, 3.0));
     let mix: Vec<f32> = left.iter().zip(&right).map(|(l, r)| (l + r) * 0.5).collect();
-    let stereo = SampleBuffer { left, right: Some(right), sample_rate: rate };
+    let stereo = SampleBuffer::from_channels(left, Some(right), rate);
     assert_eq!(analyze(&stereo), analyze(&SampleBuffer::mono(mix, rate)));
 }
 

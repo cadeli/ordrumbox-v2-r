@@ -227,11 +227,11 @@ pub struct SongLayout {
 }
 
 impl SongLayout {
-    pub fn new(width: i32, height: i32, scale: Scale, status_lines: usize, zoom: MeasureZoom) -> Self {
+    pub fn new(width: i32, height: i32, scale: Scale, status_count: usize, zoom: MeasureZoom) -> Self {
         let s = scale;
         let margin = 16 * s;
         let top = frame::body_top(scale);
-        let bottom = frame::footer_top(height, scale, status_lines) - margin / 2;
+        let bottom = frame::footer_top(height, scale, status_count) - margin / 2;
         let h = (bottom - top).max(0);
         let full_w = (width - 2 * margin).max(0);
         // A short window keeps half its height for the song.

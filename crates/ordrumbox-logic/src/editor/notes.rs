@@ -1,6 +1,6 @@
 //! Editing notes: add, delete, nudge, paste, zones.
 
-use super::{Direction, Editor, Nudge, Played, nudge_pitch, nudge_velocity};
+use super::{Direction, Editor, Nudge, Played, UndoStep, nudge_pitch, nudge_velocity};
 use crate::block::{Block, Pasted, StepAt, Zone};
 use crate::humanize::{self, Humanize};
 use crate::quantize::{self, Quantize, Scope};
@@ -79,7 +79,7 @@ impl Editor {
     }
 
     /// Set field `key` of notes of track `t`, each to its own value (`values`:
-    /// note index, value; `None` resets the field to its default) as one edit named `desc`. With `coalesce`, a run of
+    /// note index, value; `None` resets the field to its default) as one edit named `desc`. Joined (`undo`), a run of
     /// them on the same field of the same track is one undo step: a lane of
     /// the grid painted with the mouse.
     pub fn set_note_values(
@@ -89,9 +89,9 @@ impl Editor {
         key: &str,
         values: &[(usize, Option<f64>)],
         desc: &str,
-        coalesce: bool,
+        undo: UndoStep,
     ) -> bool {
-        let coalesce = coalesce.then(|| format!("notes:{p}:{t}:{key}"));
+        let coalesce = undo.join_key(|| format!("notes:{p}:{t}:{key}"));
         self.edit_track(
             p,
             t,
@@ -112,7 +112,7 @@ impl Editor {
     }
 
     /// Set note fields by JSON key; values of the wrong type
-    /// are ignored. With `coalesce`, repeated edits of the same fields of the
+    /// are ignored. Joined (`undo`), repeated edits of the same fields of the
     /// same note are one undo step.
     pub fn update_note(
         &mut self,
@@ -121,11 +121,11 @@ impl Editor {
         n: usize,
         updates: &[(&str, Value)],
         desc: Option<&str>,
-        coalesce: bool,
+        undo: UndoStep,
     ) -> bool {
         let mut keys: Vec<&str> = updates.iter().map(|(k, _)| *k).collect();
         keys.sort_unstable();
-        let coalesce = coalesce.then(|| format!("note:{p}:{t}:{n}:{}", keys.join(",")));
+        let coalesce = undo.join_key(|| format!("note:{p}:{t}:{n}:{}", keys.join(",")));
         self.edit_track(
             p,
             t,
@@ -181,7 +181,7 @@ impl Editor {
         };
         if let Some((key, value)) = field {
             let desc = format!("Edit note {key} on {}", track.name);
-            return self.update_note(p, t, n, &[(key, Value::Number(value))], Some(&desc), true);
+            return self.update_note(p, t, n, &[(key, Value::Number(value))], Some(&desc), UndoStep::Joined);
         }
         // One step in the pattern's time, wrapping at its length, the cursor's way.
         let spb = i64::from(track.steps_per_beat());
@@ -196,7 +196,7 @@ impl Editor {
             n,
             &[("beat", Value::Number(f64::from(beat))), ("step", Value::Number(f64::from(step)))],
             Some(&desc),
-            true,
+            UndoStep::Joined,
         )
     }
 

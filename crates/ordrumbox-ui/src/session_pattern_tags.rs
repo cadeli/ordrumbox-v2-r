@@ -154,7 +154,7 @@ mod tests {
         s.mouse_down(SIZE, list.x + 2, list.y + 2, Button::Left, false);
         let open = s.chrome.widgets.dropdown().expect("the styles");
         assert_eq!(open.labels, ["funk (1) >", "rock (1) >", "other (1) >"]);
-        assert_eq!(open.at, 0, "the style of the pattern shown");
+        assert_eq!(open.at(), 0, "the style of the pattern shown");
         // rock, then its pattern: `a` shown.
         choose(&mut s, 1);
         assert_eq!(menu(&s), [PatternAction::Pattern(0).into()]);

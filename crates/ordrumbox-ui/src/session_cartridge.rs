@@ -12,6 +12,7 @@ use crate::editors::{self, EditorState, FxDef};
 use crate::panel::{Id, Step};
 use ordrumbox_core::json::Value;
 use ordrumbox_core::{FilterType, Track};
+use ordrumbox_logic::UndoStep;
 
 impl Session {
     /// Track `t` on synth preset `key`, one undo step.
@@ -22,7 +23,7 @@ impl Session {
             ("synthPreset", Value::String(key.to_owned())),
         ];
         let name = self.track_name(t);
-        self.update_track(t, &updates, &format!("Synth on {name}"), false);
+        self.update_track(t, &updates, &format!("Synth on {name}"), UndoStep::Own);
     }
 
     /// The synth cartridge's preset: played at once when the synth is on,
@@ -34,7 +35,7 @@ impl Session {
         }
         let name = self.track_name(t);
         let updates = [("synthPreset", Value::String(key.to_owned()))];
-        self.update_track(t, &updates, &format!("Synth preset on {name}"), false);
+        self.update_track(t, &updates, &format!("Synth preset on {name}"), UndoStep::Own);
     }
 
     /// The synth cartridge's LED: the preset it shows played, or the sample back.
@@ -42,7 +43,12 @@ impl Session {
         let Some(track) = self.track(t) else { return };
         if track.use_synth {
             let name = self.track_name(t);
-            return self.update_track(t, &[("useSynth", Value::Bool(false))], &format!("Synth off on {name}"), false);
+            return self.update_track(
+                t,
+                &[("useSynth", Value::Bool(false))],
+                &format!("Synth off on {name}"),
+                UndoStep::Own,
+            );
         }
         let choice = synth_choice(&self.synths.presets, track);
         match choice.values.get(choice.selected).cloned() {

@@ -122,6 +122,8 @@ mod session_sound_assign;
 mod session_stems;
 #[path = "session_tempo.rs"]
 mod session_tempo;
+#[path = "session_text_entry.rs"]
+mod session_text_entry;
 #[path = "session_toast.rs"]
 mod session_toast;
 #[path = "session_wave_drag.rs"]
@@ -227,6 +229,8 @@ mod session_start_view;
 mod session_synth;
 #[path = "session_synth_matrix.rs"]
 mod session_synth_matrix;
+#[path = "session_synth_presets.rs"]
+mod session_synth_presets;
 #[path = "session_synth_tags.rs"]
 mod session_synth_tags;
 #[path = "session_transport.rs"]
@@ -240,9 +244,10 @@ mod session_upgrade;
 #[path = "session_user_data.rs"]
 mod session_user_data;
 pub use session_automation_live::Switch;
+pub(crate) use session_files::WavDrop;
 pub use session_open::LibrarySource;
 pub use session_panel::PanelKey;
-pub use session_types::{Move, OverlayKey, PlayMode, WheelMode, Workspace};
+pub use session_types::{MainEditor, Move, OverlayKey, PlayMode, WheelMode, Workspace};
 
 pub struct Session {
     /// What the window shows around the library (`session_chrome.rs`).
@@ -264,8 +269,8 @@ pub struct Session {
     kit_editor: session_kit::KitEditor,
     /// The octave the keyboard plays in the kit and synth editors (`session_piano.rs`).
     piano_octave: i8,
-    /// The synth presets: those played, the assets' (`session_synth.rs`).
-    synths: session_synth::Synths,
+    /// The synth presets: those played, the assets' (`session_synth_presets.rs`).
+    synths: session_synth_presets::Synths,
     pattern_index: usize,
     /// What is shown under the header.
     workspace: Workspace,
@@ -315,9 +320,12 @@ pub struct Session {
     mcp: Option<mcp_link::Server>,
     /// The synth editor (`session_synth.rs`).
     synth_editor: session_synth::SynthEditor,
-    /// Sample analyses of the track editor, by url.
+    /// Sample analyses of the track editor, by sample path.
     track_analysis: std::cell::RefCell<std::collections::HashMap<String, Analysis>>,
 }
+
+/// The message of an action on the selected pattern when there is none.
+const NO_PATTERN: &str = "No pattern selected";
 
 /// The output of a session that had none: none again.
 fn no_output(_: Arc<ordrumbox_engine::SampleBank>, _: Scales, _: SynthPresets) -> crate::audio_output::StartedOutput {
@@ -339,24 +347,24 @@ impl Session {
     }
 
     /// The program lists the sound devices with `devices`, for File > Audio output.
-    pub fn offer_devices(&mut self, devices: crate::audio_output::OutputDevices) {
-        self.playback.offers_mut().devices = Some(devices);
+    pub fn offer_devices(&mut self, devices: crate::audio_output::DeviceList) {
+        self.playback.offers_mut().set_devices(devices);
     }
 
     /// The program lists the MIDI inputs with `ports`, for Edit > Preferences.
-    pub fn offer_midi_inputs(&mut self, ports: crate::audio_output::OutputDevices) {
-        self.playback.offers_mut().midi_ports = Some(ports);
+    pub fn offer_midi_inputs(&mut self, ports: crate::audio_output::DeviceList) {
+        self.playback.offers_mut().set_midi_inputs(ports);
     }
 
     /// The program lists the MIDI outputs with `ports`, for Edit > Preferences.
-    pub fn offer_midi_outputs(&mut self, ports: crate::audio_output::OutputDevices) {
-        self.playback.offers_mut().midi_out_ports = Some(ports);
+    pub fn offer_midi_outputs(&mut self, ports: crate::audio_output::DeviceList) {
+        self.playback.offers_mut().set_midi_outputs(ports);
     }
 
     /// The program has a MIDI input open (or has not): its notes are
     /// recorded when recording, and play the pattern's tracks.
     pub fn set_midi_open(&mut self, open: bool) {
-        self.playback.offers_mut().midi_open = open;
+        self.playback.offers_mut().set_midi_open(open);
     }
 
     /// The MIDI ports or the clock chosen in Edit > Preferences changed
@@ -378,7 +386,7 @@ impl Session {
         self.pattern()?.tracks.get(t)
     }
 
-    pub fn status_lines(&self) -> usize {
+    pub fn status_count(&self) -> usize {
         self.status.len()
     }
 
@@ -405,9 +413,9 @@ impl Session {
         let region = self.song_loop_region().and_then(|(first, end)| SongLoop::new(ticks(first), ticks(end)));
         self.playback.set_song_loop(&self.editor, region);
         self.playback.set_pattern_loop(&self.editor, self.pattern_loop_region());
-        self.playback.set_metronome(&self.editor, self.transport.metronome);
+        self.playback.set_metronome(&self.editor, self.transport.is_metronome_on);
         self.update_live_automation();
-        let midi_open = self.playback.offers().midi_open;
+        let midi_open = self.playback.offers().is_midi_open();
         self.playback.set_live_midi(midi_open);
         self.playback
             .update(&mut self.editor, self.pattern_index, |editor, p, pass| self.generators.auto_loop(editor, p, pass));

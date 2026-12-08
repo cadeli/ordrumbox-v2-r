@@ -102,19 +102,32 @@ impl SoundLabel {
     }
 }
 
-/// The grid cursor (keyboard focus): track row and step.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Cursor {
-    pub track: usize,
-    pub beat: i32,
-    pub step: i32,
-}
-
 /// A track's mute and solo switches, as shown or as taken back from their lanes.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct MuteSolo {
     pub mute: bool,
     pub solo: bool,
+}
+
+/// The editor in the main place (top-left), with what it shows.
+#[derive(Debug)]
+pub enum MainView<'a> {
+    Kit(KitView<'a>),
+    Song(SongView<'a>),
+    /// The piano roll and its title.
+    PianoRoll(RollView<'a>, String),
+    /// The synth editor (the session paints it).
+    Synth,
+    /// The mixer (the session paints it).
+    Mixer,
+    Grid,
+}
+
+/// The footer's song: the one selected, or the one playing and where.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SongLine {
+    pub text: String,
+    pub is_playing: bool,
 }
 
 /// What to show.
@@ -124,8 +137,8 @@ pub struct View<'a> {
     /// Playhead, as a fraction of the pattern length.
     pub playhead: Option<f64>,
     /// The selected song, or the song playing and where.
-    pub song: Option<&'a str>,
-    pub cursor: Option<Cursor>,
+    pub song: Option<&'a SongLine>,
+    pub cursor: Option<StepAt>,
     /// Selected note: track and index in its notes.
     pub selected: Option<(usize, usize)>,
     /// The zone drawn over the grid (Shift+drag).
@@ -134,16 +147,8 @@ pub struct View<'a> {
     pub message: &'a str,
     /// Problems to show above the key help, most important first.
     pub status: &'a [String],
-    /// The kit editor, when open (it takes the place of the grid).
-    pub kit_view: Option<KitView<'a>>,
-    /// The song panel, when shown (it takes the place of the grid).
-    pub song_view: Option<SongView<'a>>,
-    /// The piano roll and its title, when shown (it takes the place of the grid).
-    pub piano_roll: Option<(RollView<'a>, String)>,
-    /// The synth editor is shown (the session paints it).
-    pub synth: bool,
-    /// The mixer is shown (the session paints it).
-    pub mixer: bool,
+    /// The editor in the main place (top-left).
+    pub main: MainView<'a>,
     /// What each track plays (its sample, its synth preset), under its name.
     pub sounds: Vec<SoundLabel>,
     /// Width kept on the right (for the track editor).

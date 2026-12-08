@@ -7,11 +7,13 @@ use crate::menu::Command;
 use crate::panel::Step;
 use crate::picker::Export;
 use crate::picker::Outcome;
+use crate::session::WavDrop;
 use crate::store;
 use crate::synth_bar::SynthButton;
 use crate::test_support::scratch_dir;
 use ordrumbox_core::json;
-use ordrumbox_engine::{AudioSide, SampleBuffer, SynthPresets, wav};
+use ordrumbox_dsp::SampleBuffer;
+use ordrumbox_engine::{AudioSide, SynthPresets, wav};
 use std::path::Path;
 
 // ─── Files out and back in ──────────────────────────────────────────────────
@@ -44,7 +46,7 @@ fn a_folder_dropped_becomes_a_kit_and_a_wav_dropped_with_shift_replaces_a_sample
     let snare = write_wav(&folder.join("Snare.wav"), 0.5, 800);
     std::fs::write(folder.join("broken.wav"), b"not a wav").unwrap();
     std::fs::write(folder.join("notes.txt"), b"not audio").unwrap();
-    s.drop_path(&folder, false);
+    s.drop_path(&folder, WavDrop::Add);
     assert_eq!(
         s.message,
         "Imported 2 files into kit \"my kit\" (1 not imported, broken.wav: Failed to decode WAV: not a RIFF/WAVE file)"
@@ -64,7 +66,7 @@ fn a_folder_dropped_becomes_a_kit_and_a_wav_dropped_with_shift_replaces_a_sample
     // Shift + a WAV dropped: new audio for the selected sample, same url.
     let quiet = dir.join("quiet.wav");
     write_wav(&quiet, 0.1, 800);
-    s.drop_path(&quiet, true);
+    s.drop_path(&quiet, WavDrop::Replace);
     assert_eq!(s.message, "Replaced with \"quiet.wav\"");
     let sample = &s.kits.kits()[kit_count].samples[0];
     assert_eq!(
@@ -72,18 +74,18 @@ fn a_folder_dropped_becomes_a_kit_and_a_wav_dropped_with_shift_replaces_a_sample
         ("imported/my_kit/Kick01.wav", "quiet.wav", Some("KICK"))
     );
     let saved = wav::decode(&std::fs::read(samples.join("imported/my_kit/Kick01.wav")).unwrap()).unwrap();
-    assert_eq!(saved.left, wav::decode(&std::fs::read(&quiet).unwrap()).unwrap().left);
+    assert_eq!(saved.left(), wav::decode(&std::fs::read(&quiet).unwrap()).unwrap().left());
     let replaced = heard(&mut s, &mut audio, 0);
     assert!(replaced > 0.0 && replaced * 10.0 < loud, "the new audio is heard: {replaced} vs {loud}");
     assert_eq!(s.kits.kits()[kit_count].samples.len(), 2, "replaced, not added");
 
     // A file that does not decode replaces nothing.
-    s.drop_path(&folder.join("broken.wav"), true);
+    s.drop_path(&folder.join("broken.wav"), WavDrop::Replace);
     assert!(s.message.contains(": Failed to decode WAV"), "{}", s.message);
     assert_eq!(s.kits.kits()[kit_count].samples[0].display_name, "quiet.wav");
 
     // The folder again: the kit of that name is replaced, not doubled.
-    s.drop_path(&folder, false);
+    s.drop_path(&folder, WavDrop::Add);
     assert_eq!(s.kits.kits().len(), kit_count + 1);
     assert_eq!(s.kits.kits()[kit_count].samples[0].display_name, "Kick01.wav");
     let back = heard(&mut s, &mut audio, 0);
@@ -92,7 +94,7 @@ fn a_folder_dropped_becomes_a_kit_and_a_wav_dropped_with_shift_replaces_a_sample
     // A folder without audio: no kit.
     let empty = dir.join("empty");
     std::fs::create_dir_all(&empty).unwrap();
-    s.drop_path(&empty, false);
+    s.drop_path(&empty, WavDrop::Add);
     assert_eq!(s.message, "No audio files found in selected directory");
     assert_eq!(s.kits.kits().len(), kit_count + 1);
     draw(&mut s);
@@ -170,7 +172,7 @@ fn synth_presets_exported_are_imported_and_saved_ones_read_at_start() {
     let own = Session::read_user_synths(Some(file.clone()), &assets, &mut status).expect("read");
     assert!(status.is_empty(), "{status:?}");
     assert_eq!(json::Value::Object(own.clone()).to_json(), r#"{"lead":{"vco1":{"gain":0.25}}}"#);
-    let merged = crate::session::session_synth::merged_synths(Some(&own), &assets);
+    let merged = crate::session::session_synth_presets::merged_synths(Some(&own), &assets);
     assert_eq!(merged.keys(), ["lead", "bass", "new"]);
     // No file: none of its own.
     for path in [Some(dir.join("none.json")), None] {
@@ -258,7 +260,7 @@ fn stems_are_one_wav_per_audible_track_in_a_folder_of_their_own() {
     names.sort();
     assert!(!names.is_empty(), "{}", s.message);
     let lengths: Vec<usize> =
-        names.iter().map(|n| wav::decode(&std::fs::read(folder.join(n)).unwrap()).unwrap().left.len()).collect();
+        names.iter().map(|n| wav::decode(&std::fs::read(folder.join(n)).unwrap()).unwrap().left().len()).collect();
     assert!(lengths.iter().all(|&l| l == lengths[0] && l > 0), "all as long as the pattern: {lengths:?}");
     assert!(names.iter().all(|n| n.len() > 7 && n.as_bytes()[2] == b'-' && n.ends_with(".wav")), "{names:?}");
     // The mix is not among them, and a second export asks before it writes over the folder.

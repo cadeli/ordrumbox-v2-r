@@ -20,7 +20,7 @@ use ordrumbox_core::json::{self, Value};
 use ordrumbox_core::num;
 use ordrumbox_logic::tools::object;
 
-use crate::update::Waker;
+use crate::waker::Waker;
 use crate::{mcp, store};
 
 /// Longest line read, bytes: a call is a few kilobytes.
@@ -77,7 +77,7 @@ impl Server {
         let token = new_token();
         let text = object([("port", Value::from(u32::from(port))), ("token", Value::from(token.as_str()))]);
         let (sender, requests) = mpsc::channel();
-        let server = Self { requests, endpoint_text: text.to_json_pretty(2) + "\n" };
+        let server = Self { requests, endpoint_text: text.to_file_text() };
         server.announce(endpoint)?;
         thread::spawn(move || accept(&listener, &token, &sender, &waker));
         Ok(server)
@@ -186,7 +186,7 @@ fn serve(stream: TcpStream, token: &str, sender: &Sender<Incoming>, waker: &Wake
     if given.as_deref() != Some(token) {
         return write_line(&mut writer, &outcome_json(Err("wrong token: start orDrumbox again".into())));
     }
-    write_line(&mut writer, &outcome_json(Ok(Value::from(crate::update::CURRENT))))?;
+    write_line(&mut writer, &outcome_json(Ok(Value::from(crate::version::CURRENT))))?;
     while let Some(line) = read_line(&mut reader)? {
         let outcome = match parse_call(&line) {
             Ok((name, arguments)) => {

@@ -26,14 +26,14 @@ impl Session {
         library.project_record(&self.project_name(), self.pattern_index, self.editor.selected_song(), (stamp, now_ms()))
     }
 
-    /// Save: the project to `songs/<name>.odbox` (`SongService.save`).
+    /// Save: the project to `songs/<name>.odbox`.
     pub(super) fn save_project(&mut self) {
         let Some(dir) = &self.saving.projects_dir else {
             self.message = "Save failed: no user data folder".into();
             return;
         };
+        let path = dir.join(self.project_file_name());
         let name = self.project_name();
-        let path = dir.join(format!("{}.odbox", store::safe_name(&name)));
         self.message = match store::save_project(&path, &self.project_record("savedAt")) {
             Ok(()) => {
                 self.saving.saved_projects = true;
@@ -65,10 +65,9 @@ impl Session {
             (MenuAction::LoadProject(f), label)
         });
         let anchor = self.project_list_anchor();
-        self.chrome.widgets.open_dropdown(Dropdown {
-            title: Some("Open Project".into()),
-            ..Dropdown::from_actions(Id::SongMenu, anchor, lines, 0)
-        });
+        self.chrome
+            .widgets
+            .open_dropdown(Dropdown::from_actions(Id::SongMenu, anchor, lines, 0).with_title("Open Project"));
     }
 
     /// Where the Open list hangs: the middle of the window under the header.
@@ -104,10 +103,7 @@ impl Session {
 
     /// A saved project chosen in the Open list.
     pub(super) fn load_project_file(&mut self, path: &Path) {
-        match self.read_project_file(path) {
-            Ok(opened) => self.message = opened.message("opened"),
-            Err(e) => self.message = e,
-        }
+        self.open_project_file(path, "opened");
     }
 
     /// Import (the file picker), or a `.odbox` dropped on the window.
@@ -115,17 +111,30 @@ impl Session {
         self.ask(Pending::ImportProject(path.to_path_buf()));
     }
 
+    /// The import confirmed.
     pub(super) fn import_project_now(&mut self, path: &Path) {
-        match self.read_project_file(path) {
-            Ok(opened) => self.message = opened.message("imported"),
-            Err(e) => self.message = e,
-        }
+        self.open_project_file(path, "imported");
+    }
+
+    /// The project at `path` in the place of the library; the message says
+    /// it was `done`, or why not.
+    fn open_project_file(&mut self, path: &Path, done: &str) {
+        self.message = match self.read_project_file(path) {
+            Ok(opened) => opened.message(done),
+            Err(e) => e,
+        };
     }
 
     /// `library` in the place of the library: one undo step, `description`.
     pub(super) fn put_library(&mut self, library: Library, description: &str) {
         self.editor.replace_library(library, 0, description);
-        self.pattern_index = 0;
+        self.show_library_put(0);
+    }
+
+    /// The views after a library put in the place of the other: pattern
+    /// `pattern_index` selected, the song panel back at its top.
+    fn show_library_put(&mut self, pattern_index: usize) {
+        self.pattern_index = pattern_index;
         self.song_panel.scroll = (0, 0);
         self.after_history(None);
     }
@@ -135,16 +144,15 @@ impl Session {
     pub(super) fn read_project_file(&mut self, path: &Path) -> Result<OpenedProject, String> {
         let text = std::fs::read_to_string(path).map_err(|e| format!("Load failed: {}: {e}", path.display()))?;
         let value = json::parse(&text).map_err(|e| format!("Load failed: {e}"))?;
-        let infos = &self.editor.library().info;
-        let record = ordrumbox_core::Library::from_project_record(&value, infos).ok_or("Invalid project file")?;
+        let library_info = &self.editor.library().info;
+        let record =
+            ordrumbox_core::Library::from_project_record(&value, library_info).ok_or("Invalid project file")?;
         let fallback = path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
         let name = record.name.clone().unwrap_or(fallback);
         let mut library = record.library;
         library.info.insert("name", Value::from(name.as_str()));
         self.editor.load_library(library, record.selected_song);
-        self.pattern_index = record.selected_pattern;
-        self.song_panel.scroll = (0, 0);
-        self.after_history(None);
+        self.show_library_put(record.selected_pattern);
         let repaired = record.report.summary(&path.file_name().unwrap_or_default().to_string_lossy());
         Ok(OpenedProject { name, repaired })
     }

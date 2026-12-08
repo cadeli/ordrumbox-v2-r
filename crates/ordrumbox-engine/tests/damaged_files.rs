@@ -152,7 +152,7 @@ fn damaged_kits_are_read_or_refused_never_a_panic() {
                 // What was read loads its samples and is saved.
                 let (bank, errors) = SampleBank::load(&kits, |_| Ok(silence.clone()));
                 assert!(errors.is_empty(), "{errors:?}");
-                assert_eq!(bank.samples.len(), kits.iter().map(|kit| kit.samples.len()).sum::<usize>());
+                assert_eq!(bank.samples().len(), kits.iter().map(|kit| kit.samples.len()).sum::<usize>());
                 ordrumbox_engine::kits_to_json(&kits).to_json();
             }
         });

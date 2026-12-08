@@ -5,8 +5,8 @@
 
 use ordrumbox_core::json::{self, Object, Value};
 
-use crate::slope;
 use crate::synth_preset::tags::TAG_KEYS;
+use ordrumbox_dsp::slope;
 use ordrumbox_dsp::synth::FM_ALGORITHM_MAX;
 use ordrumbox_dsp::synth::patch::{MATRIX_SIZE, MatrixTarget, PITCH_ENV_DECAY_DEFAULT};
 

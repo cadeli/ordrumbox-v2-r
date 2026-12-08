@@ -2,6 +2,9 @@
 //! machine, which plays the transport as a host's would, and the tracks the
 //! MIDI controls mute.
 
+use ordrumbox_core::num;
+use ordrumbox_core::song::{MAX_BPM, MIN_BPM, clamp_bpm};
+
 use super::Session;
 
 /// What the session knows of the clock it follows and of the MIDI controls.
@@ -18,8 +21,6 @@ impl Session {
     /// Say once when the followed clock's tempo is outside the tempo bounds:
     /// the transport plays at the nearest bound instead.
     pub(super) fn report_clock_tempo(&mut self) {
-        use ordrumbox_core::num;
-        use ordrumbox_core::song::{MAX_BPM, MIN_BPM, clamp_bpm};
         let outside = self.playback.host().map(|host| host.bpm).filter(|bpm| !(MIN_BPM..=MAX_BPM).contains(bpm));
         if outside == self.followed.tempo_outside {
             return;
@@ -36,33 +37,28 @@ impl Session {
     pub(super) fn set_live_muted(&mut self, muted: u64) -> bool {
         std::mem::replace(&mut self.followed.muted, muted) != muted
     }
-}
 
-impl Session {
     /// The program follows the MIDI clock of its input, or does not any more:
     /// the machine whose clock it is starts, stops and sets the tempo of the
     /// transport (`Ui::idle` keeps the engine fed while it does).
     pub fn set_clock_follow(&mut self, on: bool) {
-        let offers = self.playback.offers_mut();
-        if std::mem::replace(&mut offers.clock_follow, on) == on {
-            return;
+        if self.playback.offers_mut().set_follows_clock(on) {
+            self.playback.set_clock_follow(&self.editor, on);
         }
-        offers.clock_running = offers.clock_running && on;
-        self.playback.set_clock_follow(&self.editor, on);
     }
 
     /// The machine whose clock is followed started or stopped.
     pub fn set_clock_running(&mut self, running: bool) {
-        self.playback.offers_mut().clock_running = running;
+        self.playback.offers_mut().set_clock_running(running);
     }
 
     /// The transport follows a MIDI clock.
     pub fn follows_clock(&self) -> bool {
-        self.playback.offers().clock_follow
+        self.playback.offers().follows_clock()
     }
 
     /// The transport follows a MIDI clock, and the machine plays.
     pub fn clock_running(&self) -> bool {
-        self.playback.offers().clock_running
+        self.playback.offers().is_clock_running()
     }
 }

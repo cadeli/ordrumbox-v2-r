@@ -86,7 +86,7 @@ impl Session {
     /// Pattern `index` shown and played from its start; what to say of it.
     fn play_loaded_pattern(&mut self, index: usize) -> String {
         self.show_mode(PlayMode::Pattern);
-        if self.playing() {
+        if self.is_playing() {
             self.playback.stop();
         }
         self.show_pattern(index);
@@ -96,7 +96,7 @@ impl Session {
 
     /// Song `index` selected, shown and played from its start; what to say of it.
     fn play_loaded_song(&mut self, index: usize) -> String {
-        if self.playing() {
+        if self.is_playing() {
             self.playback.stop();
         }
         self.editor.set_selected_song(index);
@@ -108,7 +108,7 @@ impl Session {
 
     /// What to say after a demo was started: how to stop it and take it out.
     fn playing_text(&self) -> String {
-        if self.playing() { ", playing (Space stops, Edit > Undo takes it out)".into() } else { String::new() }
+        if self.is_playing() { ", playing (Space stops, Edit > Undo takes it out)".into() } else { String::new() }
     }
 }
 

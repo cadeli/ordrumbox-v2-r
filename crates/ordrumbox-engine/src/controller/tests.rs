@@ -12,9 +12,11 @@ fn bank() -> Arc<SampleBank> {
         ..Default::default()
     };
     let buffer = SampleBuffer::mono(vec![0.5; 400], 8000);
-    Arc::new(SampleBank {
-        samples: vec![crate::kit::BankSample { kit: "x".into(), sample: instrument, buffer: buffer.into() }],
-    })
+    Arc::new(SampleBank::from_samples(vec![crate::kit::BankSample {
+        kit: "x".into(),
+        sample: instrument,
+        buffer: buffer.into(),
+    }]))
 }
 
 #[test]

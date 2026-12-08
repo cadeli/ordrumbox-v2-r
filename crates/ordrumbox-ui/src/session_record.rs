@@ -11,13 +11,13 @@ use ordrumbox_logic::Played;
 
 impl Session {
     pub fn is_recording(&self) -> bool {
-        self.transport.recording
+        self.transport.is_recording
     }
 
     /// Ctrl+R: recording on or off.
     pub fn toggle_record(&mut self) {
-        self.transport.recording = !self.transport.recording;
-        self.message = match (self.transport.recording, self.playing()) {
+        self.transport.is_recording = !self.transport.is_recording;
+        self.message = match (self.transport.is_recording, self.is_playing()) {
             (false, _) => "recording off".into(),
             (true, true) => "recording: hit Q-P for the tracks, each key puts a note on the step".into(),
             (true, false) => "recording: Space plays, then hit Q-P for the tracks".into(),
@@ -27,8 +27,8 @@ impl Session {
     /// Play > Record off the grid: recorded notes keep the timing played, or
     /// go on the step.
     pub fn toggle_record_timing(&mut self) {
-        self.transport.record_timing = !self.transport.record_timing;
-        self.message = if self.transport.record_timing {
+        self.transport.keeps_record_timing = !self.transport.keeps_record_timing;
+        self.message = if self.transport.keeps_record_timing {
             "recording off the grid: a note keeps how early or late it was played".into()
         } else {
             "recording on the grid: a note goes on the nearest step".into()
@@ -46,7 +46,7 @@ impl Session {
     /// recorded on the track of the pattern that key plays, at its pitch and
     /// its velocity, when recording.
     pub fn midi_note(&mut self, channel: u8, key: u8, velocity: f32) {
-        if !self.transport.recording {
+        if !self.transport.is_recording {
             return;
         }
         match self.playback.midi_track(&self.editor, channel, key) {
@@ -56,14 +56,14 @@ impl Session {
     }
 
     fn record_at(&mut self, t: usize, pitch: f64, velocity: Option<f64>) {
-        if !self.transport.recording {
+        if !self.transport.is_recording {
             return;
         }
         if self.is_song_mode() || !matches!(self.playback.mode(), Some(Mode::Pattern(_))) {
             self.message = "recording: the pattern must play, in pattern mode".into();
             return;
         }
-        let Some(position) = self.playback.position().filter(|_| self.playing()) else {
+        let Some(position) = self.playback.position().filter(|_| self.is_playing()) else {
             self.message = "recording: Space plays the pattern first".into();
             return;
         };
@@ -81,7 +81,7 @@ impl Session {
             return;
         }
         let name = track.name.clone();
-        let shift_steps = if self.transport.record_timing { late_steps } else { 0.0 };
+        let shift_steps = if self.transport.keeps_record_timing { late_steps } else { 0.0 };
         if self.editor.add_note_played(p, t, beat, step, Played { pitch, velocity, shift_steps }).is_some() {
             self.edited();
             self.message = format!("recorded {name} @ {}", beat_label(beat, step));

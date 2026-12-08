@@ -247,14 +247,14 @@ impl RollLayout {
         width: i32,
         height: i32,
         scale: Scale,
-        status_lines: usize,
+        status_count: usize,
         (spb, shown_beats): (i32, i32),
         lane: Option<i32>,
     ) -> Self {
         let s = scale;
         let margin = 16 * s;
         let top = frame::body_top(scale);
-        let bottom = frame::footer_top(height, scale, status_lines) - margin / 2;
+        let bottom = frame::footer_top(height, scale, status_count) - margin / 2;
         let title = Rect::new(margin, top, (width - 2 * margin).max(0), 12 * s);
         let ruler_top = top + 18 * s;
         let grid_top = ruler_top + RULER_HEIGHT * s;

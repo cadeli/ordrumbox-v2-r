@@ -473,13 +473,16 @@ fn measure_spectrum(samples: &[f64], rate: f64, result: &mut Measures) {
 
 /// Measure `buffer`.
 pub fn measure(buffer: &SampleBuffer) -> Measures {
-    let rate = f64::from(buffer.sample_rate);
-    let left = &buffer.left;
-    let right = buffer.right.as_deref().unwrap_or(left);
+    let rate = f64::from(buffer.sample_rate());
+    let left = buffer.left();
+    let right = buffer.right().unwrap_or(left);
     let frames = left.len().min(right.len());
     let samples: Vec<f64> = (0..frames).map(|i| (f64::from(left[i]) + f64::from(right[i])) * 0.5).collect();
-    let mut result =
-        Measures { sample_rate: buffer.sample_rate, duration_ms: frames as f64 * 1000.0 / rate, ..Measures::default() };
+    let mut result = Measures {
+        sample_rate: buffer.sample_rate(),
+        duration_ms: frames as f64 * 1000.0 / rate,
+        ..Measures::default()
+    };
     let wide = |channel: &[f32]| channel[..frames].iter().map(|&s| f64::from(s)).collect::<Vec<f64>>();
     let (left_wide, right_wide) = (wide(left), wide(right));
     result.peak = peak(&left_wide).max(peak(&right_wide));
@@ -512,7 +515,7 @@ pub fn measure(buffer: &SampleBuffer) -> Measures {
 
     measure_spectrum(&samples, rate, &mut result);
 
-    (result.pitch_track, result.centroid_track) = tracks(&samples, buffer.sample_rate);
+    (result.pitch_track, result.centroid_track) = tracks(&samples, buffer.sample_rate());
     result.pitch_range_cents = track_range(&result.pitch_track, |ratio| 1200.0 * ratio.log2());
     result.brightness_range_octaves = track_range(&result.centroid_track, f64::log2);
     result.spectrogram_db = spectrogram(&samples, rate);
@@ -670,11 +673,8 @@ mod tests {
 
     #[test]
     fn clipping_balance_and_silence() {
-        let hot = measure(&SampleBuffer {
-            left: vec![1.2, 0.5, 1.0, 0.0],
-            right: Some(vec![0.6, 0.25, 0.5, 0.0]),
-            sample_rate: RATE,
-        });
+        let hot =
+            measure(&SampleBuffer::from_channels(vec![1.2, 0.5, 1.0, 0.0], Some(vec![0.6, 0.25, 0.5, 0.0]), RATE));
         assert_eq!(hot.clipped_frames, 2);
         assert!((hot.balance_db - 6.02).abs() < 0.01);
         let silent = measure(&SampleBuffer::mono(vec![0.0; 1000], RATE));

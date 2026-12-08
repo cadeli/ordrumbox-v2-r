@@ -12,7 +12,7 @@ use super::Session;
 use super::session_overlay::Overlay;
 use super::session_types::OverlayKey;
 use super::session_user_data::NO_USER_FOLDER;
-use crate::audio_output::{DEVICE_KEY, OutputDevices, chosen_device};
+use crate::audio_output::{DEVICE_KEY, DeviceList, chosen_device};
 use crate::midi_settings::{CLOCK_IN_KEY, CLOCK_OUT_KEY, MIDI_KEY, MIDI_OUT_KEY, MidiPort, MidiSettings};
 use crate::panel::Step;
 use crate::scale::Scale;
@@ -67,6 +67,27 @@ impl Choice {
     }
 }
 
+/// A setting on or off, and how it was when the modal opened.
+#[derive(Debug, Clone, Copy)]
+struct Toggle {
+    is_on: bool,
+    was_on: bool,
+}
+
+impl Toggle {
+    fn new(is_on: bool) -> Self {
+        Self { is_on, was_on: is_on }
+    }
+
+    fn flip(&mut self) {
+        self.is_on = !self.is_on;
+    }
+
+    fn changed(self) -> bool {
+        self.is_on != self.was_on
+    }
+}
+
 /// The modal's draft.
 #[derive(Debug, Clone)]
 pub(super) struct Prefs {
@@ -75,11 +96,8 @@ pub(super) struct Prefs {
     audio: Choice,
     midi: Choice,
     midi_out: Choice,
-    clock_in: bool,
-    /// The clock settings when the modal opened.
-    clock_in_was: bool,
-    clock_out: bool,
-    clock_out_was: bool,
+    clock_in: Toggle,
+    clock_out: Toggle,
     metronome: bool,
     toasts: bool,
 }
@@ -94,9 +112,9 @@ impl Prefs {
         match row {
             Row::Audio => ("Audio output", choice(&self.audio)),
             Row::Midi => ("MIDI input", choice(&self.midi)),
-            Row::ClockIn => ("MIDI clock in", if self.clock_in { "follow" } else { "ignore" }.to_owned()),
+            Row::ClockIn => ("MIDI clock in", if self.clock_in.is_on { "follow" } else { "ignore" }.to_owned()),
             Row::MidiOut => ("MIDI output", choice(&self.midi_out)),
-            Row::ClockOut => ("MIDI clock out", on(self.clock_out)),
+            Row::ClockOut => ("MIDI clock out", on(self.clock_out.is_on)),
             Row::Metronome => ("Metronome", on(self.metronome)),
             Row::Toasts => ("Toasts", on(self.toasts)),
             Row::Ok => ("OK", String::new()),
@@ -127,9 +145,9 @@ impl Prefs {
         match self.rows[self.row] {
             Row::Audio => self.audio.at = wrap(self.audio.at, self.audio.options.len()),
             Row::Midi => self.midi.at = wrap(self.midi.at, self.midi.options.len()),
-            Row::ClockIn => self.clock_in = !self.clock_in,
+            Row::ClockIn => self.clock_in.flip(),
             Row::MidiOut => self.midi_out.at = wrap(self.midi_out.at, self.midi_out.options.len()),
-            Row::ClockOut => self.clock_out = !self.clock_out,
+            Row::ClockOut => self.clock_out.flip(),
             Row::Metronome => self.metronome = !self.metronome,
             Row::Toasts => self.toasts = !self.toasts,
             Row::Ok => {}
@@ -161,13 +179,13 @@ impl Session {
             }
         };
         let mut rows = Vec::new();
-        if offers.devices.is_some() {
+        if offers.devices().is_some() {
             rows.push(Row::Audio);
         }
-        if offers.midi_ports.is_some() {
+        if offers.midi_inputs().is_some() {
             rows.extend([Row::Midi, Row::ClockIn]);
         }
-        if offers.midi_out_ports.is_some() {
+        if offers.midi_outputs().is_some() {
             rows.extend([Row::MidiOut, Row::ClockOut]);
         }
         rows.extend([Row::Metronome, Row::Toasts, Row::Ok]);
@@ -177,11 +195,9 @@ impl Session {
             audio,
             midi,
             midi_out,
-            clock_in,
-            clock_in_was: clock_in,
-            clock_out,
-            clock_out_was: clock_out,
-            metronome: self.transport.metronome,
+            clock_in: Toggle::new(clock_in),
+            clock_out: Toggle::new(clock_out),
+            metronome: self.transport.is_metronome_on,
             toasts: !self.flash.hidden,
         }));
         if !unlisted.is_empty() {
@@ -192,7 +208,7 @@ impl Session {
     /// `unlisted` gets why the devices could not be listed, if they could not.
     fn audio_choice(&self, unlisted: &mut Vec<String>) -> Result<Choice, String> {
         let mut options = vec![(String::new(), "System default".to_owned())];
-        options.extend(listed(self.playback.offers().devices, unlisted));
+        options.extend(listed(self.playback.offers().devices(), unlisted));
         Ok(Choice::new(options, chosen_device()?.as_deref().unwrap_or_default()))
     }
 
@@ -202,14 +218,14 @@ impl Session {
             (MidiPort::First.setting().to_owned(), "First available".to_owned()),
             (MidiPort::Off.setting().to_owned(), "None".to_owned()),
         ];
-        options.extend(listed(self.playback.offers().midi_ports, unlisted));
+        options.extend(listed(self.playback.offers().midi_inputs(), unlisted));
         Choice::new(options, chosen.setting())
     }
 
     /// `unlisted` gets why the ports could not be listed, if they could not.
     fn midi_out_choice(&self, chosen: &MidiPort, unlisted: &mut Vec<String>) -> Choice {
         let mut options = vec![(MidiPort::Off.setting().to_owned(), "None".to_owned())];
-        options.extend(listed(self.playback.offers().midi_out_ports, unlisted));
+        options.extend(listed(self.playback.offers().midi_outputs(), unlisted));
         Choice::new(options, chosen.setting())
     }
 
@@ -253,14 +269,14 @@ impl Session {
     /// OK: the draft applied. The sound output last: it reloads the session.
     fn apply_preferences(&mut self) {
         let Some(Overlay::Preferences(prefs)) = self.chrome.overlay.take() else { return };
-        self.transport.metronome = prefs.metronome;
+        self.transport.is_metronome_on = prefs.metronome;
         if prefs.toasts == self.flash.hidden {
             self.toggle_toasts();
         }
         self.message = "preferences kept".into();
         self.apply_midi_preferences(&prefs);
         if prefs.rows.contains(&Row::Audio) && prefs.audio.changed() {
-            if let Err(e) = self.save_choice(DEVICE_KEY, prefs.audio.value()) {
+            if let Err(e) = self.save_setting_value(DEVICE_KEY, Value::from(prefs.audio.value())) {
                 self.message = format!("audio output not saved: {e}");
                 return;
             }
@@ -276,13 +292,9 @@ impl Session {
         let rows = |row| prefs.rows.contains(&row);
         let settings = [
             (rows(Row::Midi) && prefs.midi.changed(), MIDI_KEY, Value::from(prefs.midi.value())),
-            (rows(Row::ClockIn) && prefs.clock_in != prefs.clock_in_was, CLOCK_IN_KEY, Value::from(prefs.clock_in)),
+            (rows(Row::ClockIn) && prefs.clock_in.changed(), CLOCK_IN_KEY, Value::from(prefs.clock_in.is_on)),
             (rows(Row::MidiOut) && prefs.midi_out.changed(), MIDI_OUT_KEY, Value::from(prefs.midi_out.value())),
-            (
-                rows(Row::ClockOut) && prefs.clock_out != prefs.clock_out_was,
-                CLOCK_OUT_KEY,
-                Value::from(prefs.clock_out),
-            ),
+            (rows(Row::ClockOut) && prefs.clock_out.changed(), CLOCK_OUT_KEY, Value::from(prefs.clock_out.is_on)),
         ];
         for (_, key, value) in settings.into_iter().filter(|(changed, ..)| *changed) {
             if let Err(e) = self.save_setting_value(key, value) {
@@ -294,20 +306,16 @@ impl Session {
         }
     }
 
+    /// Setting `key` of `settings.json` at `value`.
     fn save_setting_value(&self, key: &str, value: Value) -> Result<(), String> {
         let path = store::settings_path().ok_or(NO_USER_FOLDER)?;
         store::save_setting(&path, key, value).map_err(|e| e.to_string())
-    }
-
-    fn save_choice(&self, key: &str, value: &str) -> Result<(), String> {
-        let path = store::settings_path().ok_or(NO_USER_FOLDER)?;
-        store::save_setting(&path, key, Value::from(value)).map_err(|e| e.to_string())
     }
 }
 
 /// The names `list` gives, as choices (value and label); none when the
 /// program offers no list, or when it fails, the failure pushed on `unlisted`.
-fn listed(list: Option<OutputDevices>, unlisted: &mut Vec<String>) -> Vec<(String, String)> {
+fn listed(list: Option<DeviceList>, unlisted: &mut Vec<String>) -> Vec<(String, String)> {
     match list.map(|list| list()) {
         Some(Ok(names)) => names.into_iter().map(|name| (name.clone(), name)).collect(),
         Some(Err(e)) => {

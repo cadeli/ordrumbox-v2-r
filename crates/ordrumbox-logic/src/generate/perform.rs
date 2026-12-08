@@ -161,7 +161,7 @@ fn passing_moves(pattern: &Pattern, intensity: f64, rng: &mut Rng) -> LoopVariat
         free.filter(|(_, t)| keep(instrument_family(&t.name))).map(|(i, _)| i).collect()
     };
     if rng.chance(MUTE_CHANCE * intensity)
-        && let Some(&t) = rng.pick(&tracks_of(is_secondary_drum))
+        && let Some(&t) = rng.pick(&tracks_of(InstrumentFamily::is_secondary_drum))
     {
         variation.push(Move::mute(t, whole.clone()));
     }
@@ -174,14 +174,6 @@ fn passing_moves(pattern: &Pattern, intensity: f64, rng: &mut Rng) -> LoopVariat
         }
     }
     variation
-}
-
-/// Hats, claps, cowbells and percussions: what can leave a loop unmissed.
-fn is_secondary_drum(family: InstrumentFamily) -> bool {
-    matches!(
-        family,
-        InstrumentFamily::Hat | InstrumentFamily::Clap | InstrumentFamily::Cowbell | InstrumentFamily::Perc
-    )
 }
 
 /// The random source of loop `index` of `pattern`.

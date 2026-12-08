@@ -43,7 +43,7 @@ impl Session {
                 self.press_song_drag(DragSource::Row(r), x, y);
             }
             (SongSpot::ScrollBar(axis), Button::Left) => {
-                self.song_panel.bar_drag = Some(BarDrag::Scroll(axis));
+                self.song_panel.hold_bar(BarDrag::Scroll(axis));
                 self.song_bar_to(size, axis, x, y);
             }
             (SongSpot::ZoomHandle(edge), Button::Left) => self.press_zoom_handle(size, edge),

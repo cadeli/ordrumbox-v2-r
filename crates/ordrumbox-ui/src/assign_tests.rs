@@ -7,9 +7,10 @@ use std::fs;
 use std::path::Path;
 
 use ordrumbox_core::{Track, json};
+use ordrumbox_dsp::SampleBuffer;
 use ordrumbox_engine::assign::{TrackSound, assign_track, substitute_for};
 use ordrumbox_engine::kit::BankSample;
-use ordrumbox_engine::{SampleBank, SampleBuffer, SynthPresets, kits_from_folders, kits_from_json, wav};
+use ordrumbox_engine::{SampleBank, SynthPresets, kits_from_folders, kits_from_json, wav};
 
 use crate::assets::kit_folders;
 use crate::kits::KitSet;
@@ -45,7 +46,7 @@ fn shipped() -> (SampleBank, Vec<String>) {
             })
         })
         .collect();
-    (SampleBank { samples }, kits.iter().map(|k| k.name.clone()).collect())
+    (SampleBank::from_samples(samples), kits.iter().map(|k| k.name.clone()).collect())
 }
 
 /// The sample `track` gets in `kit`, shown as in [`EXPECTED`], and whether it stands in
@@ -55,8 +56,8 @@ fn picked(bank: &SampleBank, synths: &SynthPresets, kit: &str, track: &str, pick
     let mut choose = |n: usize| pick.min(n - 1);
     match assign_track(&track, bank, kit, synths, &mut choose) {
         TrackSound::Sample(i) => {
-            let sample = &bank.samples[i].sample;
-            let own = bank.samples[i].kit == kit;
+            let sample = &bank.samples()[i].sample;
+            let own = bank.samples()[i].kit == kit;
             let shown = if own { sample.path.rsplit('/').next().unwrap_or_default() } else { &sample.path };
             (shown.to_owned(), substitute_for(&track.name, sample.key.as_deref()).is_some())
         }

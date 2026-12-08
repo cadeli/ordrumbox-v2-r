@@ -67,10 +67,13 @@ impl Control {
     /// first [`HOST_TRACKS`] have none), the master and the echo first.
     #[must_use]
     pub fn all(track_count: usize) -> Vec<Self> {
-        let tracks = (0..track_count).map_while(ControlTrack::new).flat_map(|t| {
-            [Self::Volume(t), Self::Pan(t), Self::Cutoff(t), Self::Mute(t), Self::EchoSend(t), Self::ReverbSend(t)]
-        });
+        let tracks = (0..track_count).map_while(ControlTrack::new).flat_map(Self::of_track);
         [Self::Master, Self::EchoFeedback].into_iter().chain(tracks).collect()
+    }
+
+    /// The controls of track `t`.
+    const fn of_track(t: ControlTrack) -> [Self; 6] {
+        [Self::Volume(t), Self::Pan(t), Self::Cutoff(t), Self::Mute(t), Self::EchoSend(t), Self::ReverbSend(t)]
     }
 
     /// What it moves, for a list.
@@ -102,29 +105,24 @@ impl Control {
         }
     }
 
-    fn from_parts(what: &str, track: Option<usize>) -> Option<Self> {
-        let track = track.and_then(ControlTrack::new);
-        match (what, track) {
-            ("master", _) => Some(Self::Master),
-            ("echoFeedback", _) => Some(Self::EchoFeedback),
-            ("volume", Some(t)) => Some(Self::Volume(t)),
-            ("pan", Some(t)) => Some(Self::Pan(t)),
-            ("cutoff", Some(t)) => Some(Self::Cutoff(t)),
-            ("mute", Some(t)) => Some(Self::Mute(t)),
-            ("echoSend", Some(t)) => Some(Self::EchoSend(t)),
-            ("reverbSend", Some(t)) => Some(Self::ReverbSend(t)),
-            _ => None,
-        }
+    /// The control of settings file key `key`, on `track` for a track's.
+    fn from_parts(key: &str, track: Option<usize>) -> Option<Self> {
+        let of_track = track.and_then(ControlTrack::new).into_iter().flat_map(Self::of_track);
+        [Self::Master, Self::EchoFeedback].into_iter().chain(of_track).find(|c| c.key() == key)
     }
 
-    /// The key of the control in the settings file.
+    /// The key of the control in the settings file: never the label of
+    /// [`Self::what`], which may be reworded.
     const fn key(self) -> &'static str {
         match self {
             Self::Master => "master",
+            Self::Volume(_) => "volume",
+            Self::Pan(_) => "pan",
+            Self::Cutoff(_) => "cutoff",
+            Self::Mute(_) => "mute",
             Self::EchoSend(_) => "echoSend",
             Self::ReverbSend(_) => "reverbSend",
             Self::EchoFeedback => "echoFeedback",
-            other => other.what(),
         }
     }
 }

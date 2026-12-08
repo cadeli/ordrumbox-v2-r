@@ -71,11 +71,14 @@ mod ui;
 pub mod ui_input;
 mod update;
 mod user_data;
+mod version;
 mod view;
+mod waker;
 mod zone_grips;
 
+pub use crate::version::BUILD;
 pub use audio_output::{
-    AudioOutput, HandedOutput, OutputDevices, StartOutput, StartedOutput, chosen_device, handed_output,
+    AudioOutput, DeviceList, HandedOutput, StartOutput, StartedOutput, chosen_device, handed_output,
 };
 pub use file_request::{FileKind, FileRequest};
 pub use font::load as load_font;
@@ -90,5 +93,5 @@ pub use session::{LibrarySource, Session};
 pub use single_instance::{Entry as InstanceEntry, enter as enter_single_instance};
 pub use startup_error::report as report_startup_error;
 pub use ui::{Idle, Ui};
-pub use update::{BUILD, Waker};
 pub use view::{Shown, min_window_size};
+pub use waker::Waker;

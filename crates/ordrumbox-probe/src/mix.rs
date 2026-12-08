@@ -40,7 +40,8 @@ const OFF_GRID_MS: f64 = 10.0;
 /// One hit of a mix.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Hit {
-    pub ms: f64,
+    /// When the hit starts, ms into the mix.
+    pub time_ms: f64,
     pub peak: f64,
     /// Band holding most of the energy of its first 100 ms.
     pub band: &'static Band,
@@ -266,7 +267,7 @@ fn find_hits(samples: &[f64], rate: f64) -> Vec<Hit> {
             let loudest = levels.iter().zip(&BANDS).max_by(|(a, _), (b, _)| a.share.total_cmp(&b.share));
             let band = loudest.map_or(&BANDS[0], |(_, band)| band);
             let peak = measure::peak(segment);
-            Hit { ms: onset as f64 * 1000.0 / rate, peak, band }
+            Hit { time_ms: onset as f64 * 1000.0 / rate, peak, band }
         })
         .collect()
 }
@@ -290,7 +291,7 @@ fn band_statistics(hits: &[Hit]) -> Vec<BandHits> {
 /// How `hits` sit on a grid of steps `step_ms` long.
 fn grid_fit(hits: &[Hit], step_ms: f64) -> Option<GridFit> {
     let deviation = |ms: f64| ms - (ms / step_ms).round() * step_ms;
-    let deviations: Vec<f64> = hits.iter().map(|hit| deviation(hit.ms)).collect();
+    let deviations: Vec<f64> = hits.iter().map(|hit| deviation(hit.time_ms)).collect();
     let offset = median(&deviations)?;
     let from_offset = deviations.iter().map(|d| (d - offset).abs());
     Some(GridFit {
@@ -302,10 +303,10 @@ fn grid_fit(hits: &[Hit], step_ms: f64) -> Option<GridFit> {
 
 /// Measure the mix in `buffer`; `step_ms` is the grid its hits are checked on.
 pub fn measure_mix(buffer: &SampleBuffer, step_ms: Option<f64>) -> MixMeasures {
-    let rate = f64::from(buffer.sample_rate);
+    let rate = f64::from(buffer.sample_rate());
     let wide = |channel: &[f32]| channel.iter().map(|&s| f64::from(s)).collect::<Vec<f64>>();
-    let mut channels = vec![wide(&buffer.left)];
-    if let Some(right) = &buffer.right {
+    let mut channels = vec![wide(buffer.left())];
+    if let Some(right) = &buffer.right() {
         channels.push(wide(right));
     }
     let weighted: Vec<Vec<f64>> = channels.iter().map(|channel| k_weighted(channel, rate)).collect();
@@ -341,7 +342,7 @@ mod tests {
     fn stereo(seconds: f64, rate: u32, f: impl Fn(f64) -> f64) -> SampleBuffer {
         let frames = (seconds * f64::from(rate)) as usize;
         let left: Vec<f32> = (0..frames).map(|i| f(i as f64 / f64::from(rate)) as f32).collect();
-        SampleBuffer { right: Some(left.clone()), left, sample_rate: rate }
+        SampleBuffer::from_channels(left.clone(), Some(left), rate)
     }
 
     /// EBU Tech 3341: a 1 kHz sine at -23 dBFS on both channels reads -23 LUFS.
@@ -406,7 +407,7 @@ mod tests {
         let m = measure_mix(&stereo(1.6, RATE, bursts(&times, 5000.0, &[0.8, 0.2, 0.8, 0.2, 0.8, 0.2])), Some(125.0));
         assert_eq!(m.hits.len(), times.len(), "{:?}", m.hits);
         for (hit, time) in m.hits.iter().zip(times) {
-            assert!((hit.ms - time * 1000.0).abs() < 3.0, "{hit:?} at {time}");
+            assert!((hit.time_ms - time * 1000.0).abs() < 3.0, "{hit:?} at {time}");
             assert_eq!(hit.band.name, "highMid");
         }
         assert_eq!(m.band_hits.len(), 1);

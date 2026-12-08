@@ -283,7 +283,10 @@ pub fn build_pass(pattern: &Pattern, number: u64, rng: &mut Rng, context: PassCo
         .tracks
         .iter()
         .enumerate()
-        .filter_map(|(i, t)| strip_lfo(i, t, silent(i), context.first_tick, ticks))
+        .filter_map(|(i, t)| {
+            let lfo = strip_lfo(i, t, context.first_tick, ticks)?;
+            if silent(i) { lfo.silenced() } else { Some(lfo) }
+        })
         .collect();
     let keys = key_strips(pattern.tracks.iter());
     Pass {
@@ -351,7 +354,7 @@ fn sound_for(
         track: strip,
         ratio,
         peak: (note.velocity * bank_sample.sample.gain()) as f32,
-        decay: (bank_sample.sample.decay_ms() / 1000.0) as f32,
+        decay: (bank_sample.sample.used_decay_ms() / 1000.0) as f32,
         pan: note.playback_pan(track) as f32,
         delay: 0,
         length: (note_seconds(bpm, track.steps_per_beat) * note.length_steps) as f32,
@@ -448,7 +451,7 @@ mod tests {
             ..Default::default()
         };
         let buffer = SampleBuffer::mono(vec![1.0], 48_000).into();
-        SampleBank { samples: vec![BankSample { kit: "k".into(), sample, buffer }] }
+        SampleBank::from_samples(vec![BankSample { kit: "k".into(), sample, buffer }])
     }
 
     #[test]

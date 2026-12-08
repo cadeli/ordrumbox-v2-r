@@ -1,7 +1,7 @@
 //! A pattern's name, description and tags, typed in one form: the header's
 //! INFO, one undo step for the three.
 
-use super::Session;
+use super::{NO_PATTERN, Session};
 use crate::panel::{Entry, Field, Id};
 use ordrumbox_core::tags;
 
@@ -13,7 +13,7 @@ impl Session {
     /// (as `funk, bass`, the style first).
     pub(super) fn pattern_info_entry(&mut self) {
         let Some(pattern) = self.pattern() else {
-            self.message = "No pattern selected".into();
+            self.message = NO_PATTERN.into();
             return;
         };
         let name = pattern.display_name().to_owned();

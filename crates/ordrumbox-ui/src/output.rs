@@ -5,7 +5,8 @@
 //! lacks), the returns in `settings.returns`.
 
 use crate::scale::Scale;
-use ordrumbox_engine::{MasterSettings, gain_reduction};
+use ordrumbox_dsp::MasterSettings;
+use ordrumbox_dsp::gain_reduction;
 
 use crate::canvas::{Canvas, Rgb, text_width};
 use crate::control::{Format, Spec};
@@ -196,7 +197,7 @@ pub fn draw_spectrum(canvas: &mut Canvas, bins: &[u8], r: Rect, s: Scale) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ordrumbox_engine::ReturnSettings;
+    use ordrumbox_dsp::ReturnSettings;
 
     #[test]
     fn every_control_is_a_saved_setting() {

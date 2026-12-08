@@ -1154,3 +1154,10 @@ keeps its own copy in the library, and a kit of the user's `kits.json`, its own 
 
 A sample's pitch analysis (`analysis.rs`, `fundamental`) correlates the frame centred in `f64`: each centred value was
 rounded to `f32` first, a step kept from the web version. No snapshot changed (`tests/analysis.rs`).
+
+Decoupling and file size (review, lot 16): a kit sample is read and written through its `json_record!` table
+(`kit.rs`), as tracks and notes are; a field that cannot be read is an issue with its JSON path, as in a pattern.
+`kits.json` writes, as before, `displayName`, `key` and `path`, then the fields away from their defaults. A kit
+mapping exported from the kit editor (or `exportKitMapping`) now lists every field of each sample, in the order of
+`kits.json` (`displayName`, `key`, `path`, then the sound), where it listed some of them in another order. No snapshot
+changed.

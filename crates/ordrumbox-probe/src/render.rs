@@ -76,7 +76,7 @@ fn render_from(preset: &Value, settings: &NoteSettings, start_frame: u64) -> Res
             &mut right[done..],
         );
     }
-    Ok(SampleBuffer { left, right: Some(right), sample_rate: settings.sample_rate })
+    Ok(SampleBuffer::from_channels(left, Some(right), settings.sample_rate))
 }
 
 /// The note of `preset` for `settings`.
@@ -96,9 +96,9 @@ pub enum Repeat {
 /// How far a second, later note differs from `first`.
 pub fn repeat_difference_db(preset: &Value, settings: &NoteSettings, first: &SampleBuffer) -> Result<Repeat, String> {
     let second = render_from(preset, settings, REPEAT_START_FRAME)?;
-    let frames = first.left.len().min(second.left.len());
+    let frames = first.left().len().min(second.left().len());
     let (mut difference, mut energy) = (0.0, 0.0);
-    for (a, b) in first.left[..frames].iter().zip(&second.left[..frames]) {
+    for (a, b) in first.left()[..frames].iter().zip(&second.left()[..frames]) {
         let (a, b) = (f64::from(*a), f64::from(*b));
         difference += (a - b) * (a - b);
         energy += a * a;

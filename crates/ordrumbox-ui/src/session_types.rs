@@ -22,6 +22,35 @@ pub enum Workspace {
     Mixer,
 }
 
+/// The editor in the main place (top-left): the kit editor when open, over
+/// the workspace, else the workspace's.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MainEditor {
+    Kit,
+    Grid,
+    PianoRoll,
+    Song,
+    Synth,
+    Mixer,
+}
+
+impl MainEditor {
+    /// The editor shown in `workspace`, the kit editor open or not.
+    #[must_use]
+    pub const fn of(workspace: Workspace, is_kit_editor_open: bool) -> Self {
+        if is_kit_editor_open {
+            return Self::Kit;
+        }
+        match workspace {
+            Workspace::Grid => Self::Grid,
+            Workspace::PianoRoll => Self::PianoRoll,
+            Workspace::Song => Self::Song,
+            Workspace::Synth => Self::Synth,
+            Workspace::Mixer => Self::Mixer,
+        }
+    }
+}
+
 impl Workspace {
     /// Every view, in the order of the header's view buttons.
     pub const ALL: [Self; 5] = [Self::Grid, Self::PianoRoll, Self::Song, Self::Synth, Self::Mixer];

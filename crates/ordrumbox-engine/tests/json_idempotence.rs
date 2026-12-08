@@ -26,7 +26,7 @@ fn asset(name: &str) -> Value {
 
 /// The file text, as `store::save_kits` writes it.
 fn kits_text(kits: &[Kit]) -> String {
-    kits_to_json(kits).to_json_pretty(2) + "\n"
+    kits_to_json(kits).to_file_text()
 }
 
 /// Read `value`, save, read and save again: the same text, the same kits.
@@ -108,9 +108,9 @@ fn the_synth_presets_are_saved_as_they_were_read() {
     let value = asset("synth_presets.json");
     let presets = SynthPresets::from_json(&value).unwrap();
     assert!(!presets.is_empty());
-    let first = presets.to_json().to_json_pretty(2) + "\n";
+    let first = presets.to_json().to_file_text();
     assert_eq!(parse(&first), value, "a preset value changed");
     let reloaded = SynthPresets::from_json(&parse(&first)).unwrap();
     assert_eq!(reloaded, presets);
-    assert_eq!(reloaded.to_json().to_json_pretty(2) + "\n", first);
+    assert_eq!(reloaded.to_json().to_file_text(), first);
 }

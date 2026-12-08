@@ -7,6 +7,7 @@ use ordrumbox_core::arp::ArpDirection;
 use ordrumbox_core::json;
 use ordrumbox_core::{DelayType, FilterType, Groove, Library};
 use ordrumbox_engine::SynthPresets;
+use ordrumbox_logic::UndoStep;
 
 /// A pattern of one KICK track, three synth presets.
 fn session() -> Session {
@@ -111,7 +112,7 @@ fn a_type_turns_on_an_effect_with_an_amount_but_no_type() {
     let mut s = session();
     let p = s.pattern_index;
     let updates = [("delayMix", json::Value::from(0.25)), ("delayType", json::Value::from("none"))];
-    assert!(s.editor.update_track(p, 0, &updates, None, false));
+    assert!(s.editor.update_track(p, 0, &updates, None, UndoStep::Own));
     let delay = |s: &Session| {
         let track = &s.pattern().unwrap().tracks[0];
         (track.delay_type, track.delay_mix)
@@ -135,7 +136,7 @@ fn an_effect_s_led_gives_it_a_type() {
     // An amount without a type plays nothing: off, and on keeps the amount.
     s.select(Id::TrackSelect("reverbType"), "none");
     let p = s.pattern_index;
-    assert!(s.editor.update_track(p, 0, &[("reverbMix", json::Value::from(0.25))], None, false));
+    assert!(s.editor.update_track(p, 0, &[("reverbMix", json::Value::from(0.25))], None, UndoStep::Own));
     s.activate(Id::FxPower(0));
     assert_eq!(reverb(&s), ("room", 0.25));
 }

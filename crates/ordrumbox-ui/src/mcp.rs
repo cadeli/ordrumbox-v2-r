@@ -9,8 +9,6 @@
 use ordrumbox_core::json::{self, Object, Value};
 use ordrumbox_logic::tools::object;
 
-use crate::update;
-
 pub use catalog::tools;
 use renamed::{tool_arguments, tool_name};
 
@@ -84,7 +82,7 @@ fn initialize(params: Option<&Value>) -> Value {
     object([
         ("protocolVersion", Value::from(version)),
         ("capabilities", object([("tools", Value::Object(Object::new()))])),
-        ("serverInfo", object([("name", Value::from("ordrumbox")), ("version", Value::from(update::CURRENT))])),
+        ("serverInfo", object([("name", Value::from("ordrumbox")), ("version", Value::from(crate::version::CURRENT))])),
         ("instructions", Value::from(INSTRUCTIONS)),
     ])
 }

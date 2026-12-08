@@ -1,4 +1,4 @@
-use super::tabs::variant_options;
+use super::generation_tab::variant_options;
 use super::*;
 use crate::control::Style;
 use crate::panel::{EditorTab, GenerationTab, Id, Item, Rect, Step};

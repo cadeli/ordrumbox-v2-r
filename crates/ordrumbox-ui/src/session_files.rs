@@ -2,12 +2,12 @@
 //! exports, the MIDI import, the file picker that names them, and the files
 //! dropped on the window.
 
-use super::Session;
 use super::session_confirm::Pending;
 use super::session_output::EXPORT_SEED;
 use super::session_overlay::Overlay;
 use super::session_types::PlayMode;
 use super::session_user_data;
+use super::{NO_PATTERN, Session};
 use crate::file_request::FileRequest;
 use crate::picker::{Export, Outcome, Picker, Purpose};
 use crate::store;
@@ -48,6 +48,15 @@ pub(super) enum WavSource {
     Song(usize),
 }
 
+/// What a WAV file dropped on the window does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum WavDrop {
+    /// It is added to the kit.
+    Add,
+    /// It replaces the selected sample of the kit editor (Shift held).
+    Replace,
+}
+
 /// The file the synth presets are exported to.
 pub(super) const SYNTHS_FILE_NAME: &str = "ordrumbox-synth-sounds.json";
 
@@ -59,12 +68,7 @@ fn pattern_json_file_name(pattern: &Pattern) -> String {
 impl Session {
     /// Ctrl+E: the selected pattern, as many loops as chosen (with Shift: the
     /// selected song) to a WAV file at `path`.
-    fn export_wav(&mut self, song: bool, path: &Path) {
-        let source = if song {
-            WavSource::Song(self.editor.selected_song())
-        } else {
-            WavSource::Pattern { index: self.pattern_index, loop_count: self.chrome.export_loop_count }
-        };
+    fn export_wav(&mut self, source: WavSource, path: &Path) {
         self.message = self.write_wav(source, path).unwrap_or_else(|e| e);
     }
 
@@ -171,8 +175,12 @@ impl Session {
 
     pub(super) fn write_export(&mut self, export: Export, path: &Path) {
         match export {
-            Export::PatternWav => self.export_wav(false, path),
-            Export::SongWav => self.export_wav(true, path),
+            Export::PatternWav => {
+                let source =
+                    WavSource::Pattern { index: self.pattern_index, loop_count: self.chrome.export_loop_count };
+                self.export_wav(source, path);
+            }
+            Export::SongWav => self.export_wav(WavSource::Song(self.editor.selected_song()), path),
             Export::PatternStems => self.export_stems(PlayMode::Pattern, path),
             Export::SongStems => self.export_stems(PlayMode::Song, path),
             Export::PatternMidi => self.export_midi(path),
@@ -201,8 +209,8 @@ impl Session {
             Purpose::ImportProject => self.import_project(&path),
             Purpose::ImportSynth => self.import_synths(&path),
             Purpose::ReplaceTrackSample => self.replace_track_sample(&path),
-            Purpose::ReplaceSample => self.drop_path(&path, true),
-            Purpose::AddSample | Purpose::LoadMapping | Purpose::ImportFolder => self.drop_path(&path, false),
+            Purpose::ReplaceSample => self.drop_path(&path, WavDrop::Replace),
+            Purpose::AddSample | Purpose::LoadMapping | Purpose::ImportFolder => self.drop_path(&path, WavDrop::Add),
             Purpose::Export(export) => self.export_to(export, &path),
             Purpose::ImportLibrary => self.ask(Pending::ImportLibrary(path)),
             Purpose::RestoreUserData => self.ask_restore(path),
@@ -210,9 +218,9 @@ impl Session {
         }
     }
 
-    /// A file or folder dropped on the window (Shift: a WAV replaces the
-    /// selected sample of the kit editor).
-    pub fn drop_path(&mut self, path: &Path, shift: bool) {
+    /// A file or folder dropped on the window; a WAV file is added to the
+    /// kit, or replaces the selected sample of the kit editor, as `wav` says.
+    pub(crate) fn drop_path(&mut self, path: &Path, wav: WavDrop) {
         let ext = path.extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
         let result = if path.is_dir() {
             self.kits.import_folder(path).map(|(kit, message)| (kit, 0, message))
@@ -222,7 +230,7 @@ impl Session {
                 "odbox" => return self.import_project(path),
                 "json" => self.kits.load_mapping(path).map(|(kit, message)| (kit, 0, message)),
                 "wav" => match self.kit_editor.sample {
-                    Some(sample) if shift => self
+                    Some(sample) if wav == WavDrop::Replace => self
                         .kits
                         .replace_sample(self.kit_index, sample, path)
                         .map(|message| (self.kit_index, sample, message)),
@@ -301,7 +309,7 @@ impl Session {
     /// Pattern `p`, `loop_count` times, as a MIDI file at `path`; what was
     /// written. Its tracks in auto mode change loop after loop, as in a WAV export.
     pub(super) fn write_midi(&self, p: usize, loop_count: u32, path: &Path) -> Result<String, String> {
-        let pattern = self.editor.library().patterns.get(p).ok_or("No pattern selected")?;
+        let pattern = self.editor.library().patterns.get(p).ok_or(NO_PATTERN)?;
         let seed = self.render.as_ref().map_or(EXPORT_SEED, |setup| setup.seed);
         let bpm = self.editor.library().bpm;
         let bytes = self.with_auto_loops(seed, |next_lines| {
@@ -321,8 +329,8 @@ impl Session {
 
     /// Pattern `p` as JSON at `path`.
     pub(super) fn write_pattern_json(&self, p: usize, path: &Path) -> Result<(), String> {
-        let pattern = self.editor.library().patterns.get(p).ok_or("No pattern selected")?;
-        let text = pattern.to_json().to_json_pretty(2) + "\n";
+        let pattern = self.editor.library().patterns.get(p).ok_or(NO_PATTERN)?;
+        let text = pattern.to_json().to_file_text();
         store::write_atomic(path, text).map_err(|e| format!("not exported: {}: {e}", path.display()))
     }
 

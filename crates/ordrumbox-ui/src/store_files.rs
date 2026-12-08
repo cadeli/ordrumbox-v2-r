@@ -9,8 +9,9 @@ use std::path::{Path, PathBuf};
 
 use ordrumbox_core::Library;
 use ordrumbox_core::json::{self, Object, Value};
+use ordrumbox_dsp::MasterSettings;
 use ordrumbox_engine::synth_model as model;
-use ordrumbox_engine::{MasterSettings, SynthPresets, kits_from_json};
+use ordrumbox_engine::{SynthPresets, kits_from_json};
 
 use crate::{master, store, update};
 

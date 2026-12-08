@@ -13,6 +13,7 @@ use ordrumbox_core::json::Value;
 use ordrumbox_core::steps::{TICK, absolute_step, step_to_tick};
 use ordrumbox_core::{Hits, Library, Pattern, Rng, Scales, expand_hits};
 use ordrumbox_logic::Editor;
+use ordrumbox_logic::UndoStep;
 use ordrumbox_logic::midi::{self, PPQN, smf};
 
 /// MIDI ticks per engine tick (96 PPQN, `TICK` ticks a beat).
@@ -37,7 +38,7 @@ fn note_on_ticks(bytes: &[u8]) -> Vec<i64> {
 /// HIHAT eighths, BASS with its own pitches and velocities.
 fn build_beat(editor: &mut Editor) -> usize {
     let p = editor.add_pattern(Some("Beat"));
-    assert!(editor.set_bpm(140.0, false));
+    assert!(editor.set_bpm(140.0, UndoStep::Own));
     for name in ["KICK", "SNARE", "HIHAT", "BASS"] {
         editor.add_track(p, name, 4).expect("a track");
     }
@@ -50,7 +51,14 @@ fn build_beat(editor: &mut Editor) -> usize {
     editor.add_note(p, 1, 3, 0, 0.0);
     for (beat, pitch, velocity) in [(0, 0.0, 1.0), (1, 7.0, 0.6), (2, 12.0, 0.4)] {
         let n = editor.add_note(p, 3, beat, 0, 0.0).expect("a note");
-        editor.update_note(p, 3, n, &[("pitch", Value::from(pitch)), ("velocity", Value::from(velocity))], None, false);
+        editor.update_note(
+            p,
+            3,
+            n,
+            &[("pitch", Value::from(pitch)), ("velocity", Value::from(velocity))],
+            None,
+            UndoStep::Own,
+        );
     }
     p
 }
@@ -64,8 +72,15 @@ fn a_note_plays_every_second_pass_and_a_retrigger_repeats() {
     editor.add_note(p, 0, 0, 0, 0.0);
     editor.add_note(p, 1, 1, 0, 0.0);
     // The kick every second pass, the snare repeated 4 times.
-    editor.update_note(p, 0, 0, &[("every", Value::from(2.0)), ("pos", Value::from(0.0))], None, false);
-    editor.update_note(p, 1, 0, &[("retriggerCount", Value::from(4.0)), ("rate", Value::from(2.0))], None, false);
+    editor.update_note(p, 0, 0, &[("every", Value::from(2.0)), ("pos", Value::from(0.0))], None, UndoStep::Own);
+    editor.update_note(
+        p,
+        1,
+        0,
+        &[("retriggerCount", Value::from(4.0)), ("rate", Value::from(2.0))],
+        None,
+        UndoStep::Own,
+    );
     let pattern = &editor.library().patterns[p];
     let kick: Vec<usize> = (0..4).map(|pass| ticks_of(&flat(pattern, pass), 0).len()).collect();
     assert_eq!(kick, [1, 0, 1, 0]);
@@ -78,7 +93,7 @@ fn track_settings_are_set_clamped_and_undone() {
     let p = build_beat(&mut editor);
     let before = editor.library().to_file_text();
     assert!(editor.toggle_track(p, 0, "mute"));
-    editor.update_track(p, 1, &[("velocity", Value::from(1.7)), ("pan", Value::from(-0.4))], None, false);
+    editor.update_track(p, 1, &[("velocity", Value::from(1.7)), ("pan", Value::from(-0.4))], None, UndoStep::Own);
     assert!(editor.change_track_sound(p, 2, "kits/chh.wav"));
     assert_eq!(editor.change_track_name(p, 3, "BASS2"), Ok(true));
     let tracks = &editor.library().patterns[p].tracks;
@@ -114,7 +129,7 @@ fn the_midi_file_of_a_beat_has_its_ticks_velocities_and_loops() {
     for (t, beat) in [(0, 0), (0, 2), (1, 1), (1, 3)] {
         editor.add_note(p, t, beat, 0, 0.0);
     }
-    editor.update_note(p, 0, 0, &[("velocity", Value::from(0.5))], None, false);
+    editor.update_note(p, 0, 0, &[("velocity", Value::from(0.5))], None, UndoStep::Own);
     let pattern = &editor.library().patterns[p];
     let export = |loops| {
         midi::export(pattern, editor.library().bpm, loops, &[], &mut Rng::new(1), &Scales::default(), |_, _| {})

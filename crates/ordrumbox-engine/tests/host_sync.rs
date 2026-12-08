@@ -12,9 +12,10 @@
 use std::sync::Arc;
 
 use ordrumbox_core::{Library, Scales};
+use ordrumbox_dsp::SampleBuffer;
 use ordrumbox_engine::engine::SEEK_TOLERANCE_FRAMES;
 use ordrumbox_engine::kit::{BankSample, KitSample};
-use ordrumbox_engine::{AudioSide, Controller, HostTransport, Mode, SampleBank, SampleBuffer, SynthPresets};
+use ordrumbox_engine::{AudioSide, Controller, HostTransport, Mode, SampleBank, SynthPresets};
 
 const RATE: f64 = 8000.0;
 const BLOCK: usize = 256;
@@ -28,7 +29,7 @@ fn bank() -> Arc<SampleBank> {
         ..Default::default()
     };
     let buffer = SampleBuffer::mono(vec![0.5; 400], 8000);
-    Arc::new(SampleBank { samples: vec![BankSample { kit: "x".into(), sample, buffer: buffer.into() }] })
+    Arc::new(SampleBank::from_samples(vec![BankSample { kit: "x".into(), sample, buffer: buffer.into() }]))
 }
 
 /// A transport and the playback that follows it.

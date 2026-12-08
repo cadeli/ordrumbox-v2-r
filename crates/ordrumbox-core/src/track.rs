@@ -9,11 +9,12 @@ use crate::drum_taxonomy::{mono_from_track_name, pan_from_track_name};
 use crate::effect_types::{DelayType, FilterSlope, FilterType, ReverbType, SaturationType};
 use crate::groove::Groove;
 use crate::json::{Object, Value};
+use crate::json_record;
 use crate::lfo;
 use crate::note::{Note, decode_notes, encode_notes};
 use crate::num::round2;
 use crate::pattern::DEFAULT_BEAT_COUNT;
-use crate::record::{Issue, JsonField, SetField, check_duplicate, json_record, past_max};
+use crate::record::{Issue, JsonField, SetField, check_duplicate, past_max};
 use crate::steps::{MAX_BEATS, MAX_LOADED_BEATS, MAX_LOADED_STEPS, MAX_LOADED_STEPS_PER_BEAT};
 
 json_record! {

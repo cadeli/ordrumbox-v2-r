@@ -63,11 +63,11 @@ impl Session {
             PanelKey::Home => dropdown.step(isize::MIN / 2),
             PanelKey::End => dropdown.step(isize::MAX / 2),
             PanelKey::Enter | PanelKey::Space => {
-                let at = dropdown.at;
+                let at = dropdown.at();
                 self.pick(at);
             }
             PanelKey::Right if dropdown.opens_submenu() => {
-                let at = dropdown.at;
+                let at = dropdown.at();
                 self.pick(at);
             }
             // Back to the menu above (Escape closes the last one).

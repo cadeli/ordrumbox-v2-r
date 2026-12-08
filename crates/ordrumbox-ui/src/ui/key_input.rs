@@ -6,8 +6,9 @@ use super::piano::piano_key;
 use super::{PAGE, ROW_DIGITS, ROW_LETTERS, Ui};
 use crate::menu::{self, Command};
 use crate::panel::Step;
+use crate::scale::Scale;
 use crate::scroll_thumb::Edge;
-use crate::session::{Move, OverlayKey, PanelKey, Session, Switch};
+use crate::session::{MainEditor, Move, OverlayKey, PanelKey, Session, Switch};
 use crate::ui_input::{Key, KeyEvent, Modifiers};
 
 impl Ui {
@@ -85,7 +86,8 @@ impl Ui {
         if self.widget_key(event, key, shift || alt, control) {
             return true;
         }
-        session_key(&mut self.session, event, (code, key, row_key), self.modifiers)
+        let size = self.size();
+        session_key(&mut self.session, event, (code, key, row_key), self.modifiers, size)
     }
 
     /// Keys for the editors' widgets: an open list or number entry takes
@@ -184,6 +186,7 @@ fn session_key(
     event: &KeyEvent,
     (code, key, row_key): (Key, Key, bool),
     modifiers: Modifiers,
+    size: (i32, i32, Scale),
 ) -> bool {
     let (shift, control, alt) = (modifiers.shift, modifiers.command(), modifiers.alt);
     let piano = piano_key(code).filter(|_| s.piano_open() && !s.entry_open() && !(shift || control || alt));
@@ -224,24 +227,19 @@ fn session_key(
         s.rewind();
         return true;
     }
-    view_key(s, key, shift, alt)
+    view_key(s, size, key, shift, alt)
 }
 
 /// What `key` does in the view that is open (the kit editor, the synth, the
 /// mixer, the piano roll, the song view, else the grid): whether it was one of its keys.
-fn view_key(s: &mut Session, key: Key, shift: bool, alt: bool) -> bool {
-    if s.kit_editor_open() {
-        kit_editor_key(s, key, shift)
-    } else if s.synth_open() {
-        synth_key(s, key)
-    } else if s.mixer_open() {
-        mixer_key(s, key)
-    } else if s.piano_roll_open() {
-        piano_roll_key(s, key, shift)
-    } else if s.song_view_open() {
-        song_view_key(s, key, shift, alt)
-    } else {
-        grid_key(s, key, shift, alt)
+fn view_key(s: &mut Session, size: (i32, i32, Scale), key: Key, shift: bool, alt: bool) -> bool {
+    match s.main_editor() {
+        MainEditor::Kit => kit_editor_key(s, key, shift),
+        MainEditor::Synth => synth_key(s, key),
+        MainEditor::Mixer => mixer_key(s, size, key),
+        MainEditor::PianoRoll => piano_roll_key(s, key, shift),
+        MainEditor::Song => song_view_key(s, key, shift, alt),
+        MainEditor::Grid => grid_key(s, key, shift, alt),
     }
 }
 
@@ -271,11 +269,11 @@ fn synth_key(s: &mut Session, key: Key) -> bool {
     true
 }
 
-fn mixer_key(s: &mut Session, key: Key) -> bool {
+fn mixer_key(s: &mut Session, size: (i32, i32, Scale), key: Key) -> bool {
     match key {
         Key::Escape => s.toggle_mixer(),
-        Key::ArrowLeft => s.mixer_select(-1),
-        Key::ArrowRight => s.mixer_select(1),
+        Key::ArrowLeft => s.mixer_select(size, -1),
+        Key::ArrowRight => s.mixer_select(size, 1),
         _ => return false,
     }
     true

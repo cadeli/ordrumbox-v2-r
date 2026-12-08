@@ -21,7 +21,7 @@ use crate::editors::note_range;
 use crate::kits::KitSet;
 use crate::picker::Export;
 use crate::{master, output};
-use crate::{mcp_link, store, update};
+use crate::{mcp_link, store};
 use ordrumbox_engine::{Mode, analysis};
 use std::path::{Path, PathBuf};
 
@@ -31,7 +31,7 @@ type ToolGroup = fn(&mut Session, &str, &Value) -> Result<Option<Value>, String>
 impl Session {
     /// Start the MCP link: its port goes to `mcp.json`. A failure is a
     /// status line; the app works without it.
-    pub fn start_mcp(&mut self, waker: update::Waker) {
+    pub fn start_mcp(&mut self, waker: crate::Waker) {
         let Some(endpoint) = store::mcp_endpoint_path() else {
             self.status.push("MCP not available: no user data folder".into());
             return;
@@ -41,7 +41,7 @@ impl Session {
 
     /// Start the MCP link, its port written to `endpoint` (the file
     /// `ordrumbox --mcp` reads). A failure is a status line.
-    pub fn start_mcp_at(&mut self, endpoint: &Path, waker: update::Waker) {
+    pub fn start_mcp_at(&mut self, endpoint: &Path, waker: crate::Waker) {
         match mcp_link::Server::start(endpoint, waker) {
             Ok(server) => self.mcp = Some(server),
             Err(e) => self.status.push(format!("MCP not available: {e}")),
@@ -192,7 +192,7 @@ impl Session {
             }
             changed = master::SECTION.set(changed, key, number);
         }
-        self.set_master(changed, true);
+        self.set_master(changed);
         self.message = "master settings changed".into();
         Ok(master::SECTION.to_json(&self.output_panel.master()))
     }

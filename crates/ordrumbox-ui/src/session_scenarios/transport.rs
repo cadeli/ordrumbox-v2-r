@@ -18,7 +18,7 @@ fn a_song_pauses_where_it_is_and_home_goes_back() {
     s.toggle_play();
     run(&mut s, &mut audio, MEASURE * 5 / 2);
     s.toggle_play();
-    assert!(!s.playing());
+    assert!(!s.is_playing());
     assert_eq!(s.transport.song_cursor, 2, "paused in measure 3");
     assert!(s.message.starts_with("paused at measure 3"), "{}", s.message);
     // Space goes on from there.
@@ -29,12 +29,12 @@ fn a_song_pauses_where_it_is_and_home_goes_back() {
     s.rewind();
     run(&mut s, &mut audio, CALLBACK);
     assert_eq!(position(&s).map(|p| p.pass), Some(0));
-    assert!(s.playing());
+    assert!(s.is_playing());
     // Stopped, it only moves the cursor.
     s.toggle_play();
     s.transport.song_cursor = 3;
     s.rewind();
-    assert!(!s.playing());
+    assert!(!s.is_playing());
     assert_eq!(s.transport.song_cursor, 0);
 }
 
@@ -47,7 +47,7 @@ fn a_pattern_plays_again_from_its_first_beat_on_home() {
     s.rewind();
     run(&mut s, &mut audio, CALLBACK);
     assert!(position(&s).is_some_and(|p| p.frame <= CALLBACK as u64 + 8), "{:?}", position(&s));
-    assert!(s.playing());
+    assert!(s.is_playing());
 }
 
 #[test]
@@ -67,7 +67,7 @@ fn a_loop_keeps_the_song_in_its_measures_and_playing_on() {
         let measure = s.song().unwrap().measure_at_tick(tick as f64, f64::from(ordrumbox_core::steps::TICK)).floor();
         seen.insert(measure as u32);
     }
-    assert!(s.playing());
+    assert!(s.is_playing());
     assert_eq!(seen.into_iter().collect::<Vec<_>>(), [1, 2], "only the looped measures play, again and again");
     assert!(heard > 0.0);
     // Cleared, the song goes on to its end.
@@ -105,7 +105,7 @@ fn the_metronome_clicks_an_empty_pattern_and_stops_when_off() {
     s.toggle_play();
     assert_eq!(run(&mut s, &mut audio, 8000), 0.0, "an empty pattern is silent");
     s.run(Command::Metronome);
-    assert!(s.transport.metronome && s.message == "metronome on");
+    assert!(s.transport.is_metronome_on && s.message == "metronome on");
     // The pass playing is rebuilt with the clicks, the next ones follow.
     assert!(run(&mut s, &mut audio, 16_000) > 0.0, "clicks");
     s.run(Command::Metronome);
@@ -219,11 +219,11 @@ fn the_preferences_keep_what_ok_applies_and_esc_leaves() {
     assert!(s.overlay_open());
     // Rows with no sound device or MIDI port offered: metronome, toasts, OK.
     s.overlay_key(OverlayKey::Enter);
-    assert!(!s.transport.metronome, "a draft: nothing changes before OK");
+    assert!(!s.transport.is_metronome_on, "a draft: nothing changes before OK");
     s.overlay_key(OverlayKey::Move(1));
     s.overlay_key(OverlayKey::Side(Step::Next));
     s.overlay_key(OverlayKey::Escape);
-    assert!(!s.overlay_open() && !s.transport.metronome && !s.flash.hidden, "Esc leaves everything");
+    assert!(!s.overlay_open() && !s.transport.is_metronome_on && !s.flash.hidden, "Esc leaves everything");
 
     s.run(Command::Preferences);
     s.overlay_key(OverlayKey::Enter);
@@ -232,7 +232,7 @@ fn the_preferences_keep_what_ok_applies_and_esc_leaves() {
     s.overlay_key(OverlayKey::Move(1));
     s.overlay_key(OverlayKey::Enter);
     assert!(!s.overlay_open());
-    assert!(s.transport.metronome && s.flash.hidden);
+    assert!(s.transport.is_metronome_on && s.flash.hidden);
     assert_eq!(s.message, "preferences kept");
 }
 
@@ -276,7 +276,7 @@ fn a_midi_note_on_the_pattern_channel_leaves_the_pattern_playing_for_the_chosen_
     super::assert_pass_frames(&s, 4.0, 120.0);
     assert!(s.select_pattern_now(1));
     run(&mut s, &mut audio, CALLBACK * 2);
-    assert!(s.playing());
+    assert!(s.is_playing());
     assert_eq!(s.pattern_index, 1);
     super::assert_pass_frames(&s, 2.0, 120.0);
     assert!(!s.select_pattern_now(9), "no such pattern");
@@ -305,7 +305,7 @@ fn quantize_takes_the_shift_off_the_notes_of_the_zone_or_track_and_undo_puts_it_
     assert!(s.message.contains("at 75%"), "{}", s.message);
     assert_eq!(shifts(&s, 1), [0.05]);
     // Then all the way, on the cursor's track only.
-    s.selection.put_cursor(crate::view::Cursor { track: 0, beat: 0, step: 0 });
+    s.selection.put_cursor(ordrumbox_logic::block::StepAt::FIRST);
     s.run(Command::Quantize);
     s.overlay_key(OverlayKey::Move(2));
     s.overlay_key(OverlayKey::Enter);
@@ -325,7 +325,7 @@ fn humanize_moves_the_cursor_track_within_its_ranges_and_undo_puts_it_back() {
     );
     let notes = |s: &Session, t: usize| s.pattern().unwrap().tracks[t].notes.clone();
     let (kick, snare) = (notes(&s, 0), notes(&s, 1));
-    s.selection.put_cursor(crate::view::Cursor { track: 0, beat: 0, step: 0 });
+    s.selection.put_cursor(ordrumbox_logic::block::StepAt::FIRST);
     // The defaults, ±10 % and ±10 %: straight to the button.
     s.run(Command::Humanize);
     s.overlay_key(OverlayKey::Move(2));

@@ -1,7 +1,7 @@
 //! The shared returns' settings as `settings.json` holds them
 //! (`settings.returns`): the echo and the spring reverb every track sends to.
 
-use ordrumbox_engine::ReturnSettings;
+use ordrumbox_dsp::ReturnSettings;
 
 use crate::settings_section::Section;
 
@@ -20,8 +20,7 @@ pub const KEYS: [&str; 10] = [
 ];
 
 /// `settings.returns`.
-pub const SECTION: Section<ReturnSettings> =
-    Section { name: "returns", numbers: &KEYS, switches: &[], field, clamped: ReturnSettings::clamped };
+pub const SECTION: Section<ReturnSettings> = Section::new("returns", (&KEYS, &[]), field, ReturnSettings::clamped);
 
 /// The field holding setting `key`, one of [`KEYS`].
 #[expect(clippy::panic, reason = "an invariant: `SECTION` asks only for its own keys, each tested")]

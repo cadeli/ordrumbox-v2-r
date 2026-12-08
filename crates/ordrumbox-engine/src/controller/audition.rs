@@ -19,18 +19,22 @@ const SYNTH_VELOCITY: f64 = 0.8;
 const SYNTH_BPM: f64 = 120.0;
 
 impl Controller {
-    /// Audition sample `index` of the bank as it is (`DrumkitManager.audition`):
+    /// Audition sample `index` of the bank as it is:
     /// whole, at its tune and gain trim and `semitones` above its own pitch,
     /// centred, through a neutral strip (the first track's while playing).
     pub fn audition_sample(&mut self, index: usize, semitones: f64) {
-        let Some(sample) = self.bank.get(index) else { return };
+        let Some(sample) = self.sources.bank.get(index) else { return };
         let voice = ordrumbox_dsp::VoiceStart {
             sample: index,
             track: 0,
             ratio: semitone_ratio(sample.sample.transpose + semitones),
             peak: sample.sample.gain() as f32,
             // No decay envelope, but for a loop, which only the decay ends.
-            decay: if sample.sample.looping { (sample.sample.decay_ms() / 1000.0) as f32 } else { NO_DECAY_SECONDS },
+            decay: if sample.sample.looping {
+                (sample.sample.used_decay_ms() / 1000.0) as f32
+            } else {
+                NO_DECAY_SECONDS
+            },
             pan: 0.0,
             delay: 0,
             length: 0.0,

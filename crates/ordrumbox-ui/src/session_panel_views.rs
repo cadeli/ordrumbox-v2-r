@@ -4,10 +4,10 @@
 
 use ordrumbox_core::arp::ArpDirection;
 use ordrumbox_core::instruments::catalog;
-use ordrumbox_engine::SynthPresets;
 use ordrumbox_engine::TrackSound;
 use ordrumbox_engine::assign::{assign_track, substitute_for};
 use ordrumbox_engine::kit::edit::find_path;
+use ordrumbox_engine::{SampleBank, SynthPresets};
 
 use super::Session;
 use super::session_panel::NoteTarget;
@@ -16,7 +16,7 @@ use crate::editors::{self, Choice, ComposeView, KitControls, LFO_TARGETS, NoteVi
 use crate::sample_overlay::{Overlay, Shape};
 use crate::view::SoundLabel;
 use ordrumbox_core::drum_taxonomy::instrument_family;
-use ordrumbox_core::{Note, Styles, Track};
+use ordrumbox_core::{Note, Track};
 use ordrumbox_engine::analysis;
 use ordrumbox_engine::analysis::Analysis;
 use ordrumbox_logic::{compose, generate};
@@ -50,18 +50,18 @@ impl Session {
         }
     }
 
+    /// The bank the tracks play from: the playback's, else the render's.
+    fn shown_bank(&self) -> Option<&SampleBank> {
+        self.playback.controller().map(|c| &**c.bank()).or_else(|| self.render.as_ref().map(|r| &*r.bank))
+    }
+
     /// What track `t` plays, before it is worded; `None` when that is not
     /// known (no such track, a sample the bank does not hold).
     fn track_sounding(&self, t: usize) -> Option<Sounding> {
         let track = self.track(t)?;
         Some(match self.track_sound(t) {
             TrackSound::Sample(i) => {
-                let bank = self
-                    .playback
-                    .controller()
-                    .map(|c| c.bank().clone())
-                    .or_else(|| self.render.as_ref().map(|r| r.bank.clone()));
-                let sample = &bank.as_ref().and_then(|b| b.get(i))?.sample;
+                let sample = &self.shown_bank()?.get(i)?.sample;
                 // A sample picked for want of the track's own instrument says so.
                 let wanted = substitute_for(&track.name, sample.key.as_deref()).filter(|_| track.auto_assign);
                 Sounding::Sample { path: sample.path.clone(), wanted }
@@ -107,20 +107,14 @@ impl Session {
         }
     }
 
-    /// The url of the sample track `t` plays (none for a synth track).
+    /// The path of the sample track `t` plays (none for a synth track).
     pub(super) fn track_sample_path(&self, t: usize) -> Option<String> {
         let track = self.track(t)?;
         if track.use_synth {
             return None;
         }
-        let sound = self.track_sound(t);
-        let bank = self
-            .playback
-            .controller()
-            .map(|c| c.bank().clone())
-            .or_else(|| self.render.as_ref().map(|r| r.bank.clone()));
-        match sound {
-            TrackSound::Sample(i) => bank.and_then(|b| b.get(i).map(|s| s.sample.path.clone())),
+        match self.track_sound(t) {
+            TrackSound::Sample(i) => self.shown_bank()?.get(i).map(|s| s.sample.path.clone()),
             _ => track.sample_path.clone().filter(|_| !track.auto_assign),
         }
     }
@@ -130,12 +124,12 @@ impl Session {
         find_path(self.kits.kits(), &self.track_sample_path(t)?)
     }
 
-    fn analysis_of(&self, url: &str) -> Option<Analysis> {
-        if let Some(a) = self.track_analysis.borrow().get(url) {
+    fn analysis_of(&self, path: &str) -> Option<Analysis> {
+        if let Some(a) = self.track_analysis.borrow().get(path) {
             return Some(a.clone());
         }
-        let analysis = analysis::analyze(self.kits.buffer(url)?);
-        self.track_analysis.borrow_mut().insert(url.to_owned(), analysis.clone());
+        let analysis = analysis::analyze(self.kits.buffer(path)?);
+        self.track_analysis.borrow_mut().insert(path.to_owned(), analysis.clone());
         Some(analysis)
     }
 
@@ -158,13 +152,13 @@ impl Session {
     }
 
     /// The samples of the instrument `current_id`, the current kit's first;
-    /// `current_url` is the one the track plays.
-    fn sample_choice(&self, track: &Track, current_id: &str, current_url: &str) -> Choice {
+    /// `current_path` is the one the track plays.
+    fn sample_choice(&self, track: &Track, current_id: &str, current_path: &str) -> Choice {
         let found = self.samples_for(current_id);
         if found.is_empty() && !track.use_synth {
             return Choice { values: vec![String::new()], labels: vec!["— no samples —".into()], selected: 0 };
         }
-        let mut values: Vec<String> = found.iter().map(|(_, url, _)| url.clone()).collect();
+        let mut values: Vec<String> = found.iter().map(|(_, path, _)| path.clone()).collect();
         let mut labels: Vec<String> = found.iter().map(|(kit, _, name)| format!("{kit}/{name}")).collect();
         if track.use_synth {
             // A synth track plays no sample: `none` first, shown (its empty
@@ -173,32 +167,32 @@ impl Session {
             labels.insert(0, "none".into());
             return Choice { selected: 0, values, labels };
         }
-        Choice { selected: editors::index_of(&values, current_url), values, labels }
+        Choice { selected: editors::index_of(&values, current_path), values, labels }
     }
 
     pub(super) fn track_view(&self, t: usize) -> Option<TrackView<'_>> {
         let track = self.track(t)?;
-        let url = self.track_sample_path(t);
-        let place = url.as_deref().and_then(|u| find_path(self.kits.kits(), u));
-        let instrument = place.and_then(|(k, i)| self.kits.sample(k, i));
+        let path = self.track_sample_path(t);
+        let place = path.as_deref().and_then(|p| find_path(self.kits.kits(), p));
+        let kit_sample = place.and_then(|(k, i)| self.kits.sample(k, i));
         let kit_name = place.and_then(|(k, _)| self.kits.kits().get(k)).map(|k| k.name.as_str());
 
         // What the track plays: its synth preset or its sample.
-        let info = if track.use_synth {
+        let sound_name = if track.use_synth {
             track.synth_preset.clone()
         } else {
-            instrument.map(|i| {
-                let name = if i.display_name.is_empty() { i.key.as_ref().unwrap_or(&i.path) } else { &i.display_name };
-                kit_name.map_or_else(|| name.clone(), |k| format!("{k}/{name}"))
+            kit_sample.map(|s| {
+                let name = s.shown_name();
+                kit_name.map_or_else(|| name.to_owned(), |k| format!("{k}/{name}"))
             })
         };
-        let title = format!("Track: {}{}", track.name, info.map(|i| format!(" - {i}")).unwrap_or_default());
+        let title = format!("Track: {}{}", track.name, sound_name.map(|n| format!(" - {n}")).unwrap_or_default());
 
         // Sample bar: analysis text, envelope, decay end (0 without a decay).
-        let decay = instrument.and_then(|i| i.decay_ms).unwrap_or(0.0);
-        let analysis = url.as_deref().filter(|_| !track.use_synth).and_then(|u| self.analysis_of(u));
+        let decay = kit_sample.and_then(|s| s.decay_ms).unwrap_or(0.0);
+        let analysis = path.as_deref().filter(|_| !track.use_synth).and_then(|p| self.analysis_of(p));
         let duration_ms = analysis.as_ref().map_or(0.0, |a| a.duration_sec * 1000.0);
-        let shape = instrument.map_or_else(Shape::default, |i| Shape::of(i, duration_ms));
+        let shape = kit_sample.map_or_else(Shape::default, |s| Shape::of(s, duration_ms));
         let overlay = Overlay::new(&shape);
         let sample = analysis.map(|a| {
             let pitch = a.note.map_or_else(|| "—".to_owned(), |n| format!("{}{}", n.name, n.octave));
@@ -212,7 +206,7 @@ impl Session {
         let mut ids: Vec<String> =
             catalog().instruments.iter().map(|i| i.id.clone()).filter(|id| keys.contains(id.as_str())).collect();
         ids.sort();
-        let current_id = match instrument.and_then(|i| i.key.as_deref()) {
+        let current_id = match kit_sample.and_then(|s| s.key.as_deref()) {
             Some(key) if keys.contains(key) => key.to_owned(),
             _ if keys.contains(track.name.as_str()) => track.name.clone(),
             _ => ids.first().cloned().unwrap_or_else(|| "KICK".into()),
@@ -223,7 +217,7 @@ impl Session {
 
         // Samples of that instrument: the current kit's first.
         let samples =
-            self.sample_choice(track, &current_id, &url.or_else(|| track.sample_path.clone()).unwrap_or_default());
+            self.sample_choice(track, &current_id, &path.or_else(|| track.sample_path.clone()).unwrap_or_default());
 
         let synths = synth_choice(&self.synths.presets, track);
 
@@ -247,12 +241,6 @@ impl Session {
         })
     }
 
-    /// The styles the header and the Generate tab show: what the library taught,
-    /// else (before the first frame learned it) the written ones.
-    pub(super) fn shown_styles(&self) -> &Styles {
-        self.generators.shown_styles()
-    }
-
     /// How a drum track plays its pattern's style (the style the
     /// generation last learned, else the written one).
     fn compose_view(&self, track: &Track) -> Option<ComposeView> {
@@ -260,7 +248,7 @@ impl Session {
             return None;
         }
         let name = self.pattern()?.extra.get(generate::STYLE_KEY)?.as_str()?;
-        let style = self.shown_styles().get(name)?;
+        let style = self.generators.shown_styles().get(name)?;
         let macros = self.pattern()?.macros;
         let shown = compose::track_settings(track, style, macros)?;
         Some(ComposeView { style: style.name.clone(), shown })
@@ -268,10 +256,10 @@ impl Session {
 
     /// The instruments some kit has a sample of.
     pub(super) fn sampled_instruments(&self) -> std::collections::HashSet<String> {
-        self.kits.kits().iter().flat_map(|k| k.samples.iter().filter_map(|i| i.key.clone())).collect()
+        self.kits.kits().iter().flat_map(|k| k.samples.iter().filter_map(|s| s.key.clone())).collect()
     }
 
-    /// Every sample of instrument `id`: (kit, url, name), the current kit's
+    /// Every sample of instrument `id`: (kit, path, name), the current kit's
     /// first, then by kit and name.
     pub(super) fn samples_for(&self, id: &str) -> Vec<(String, String, String)> {
         let current = self.kit().map_or("", |k| k.name.as_str());
@@ -280,10 +268,10 @@ impl Session {
             .kits()
             .iter()
             .flat_map(|kit| {
-                kit.samples.iter().filter(|i| i.key.as_deref() == Some(id)).map(|i| {
-                    let name = if i.display_name.is_empty() { i.path.clone() } else { i.display_name.clone() };
-                    (kit.name.clone(), i.path.clone(), name)
-                })
+                kit.samples
+                    .iter()
+                    .filter(|s| s.key.as_deref() == Some(id))
+                    .map(|s| (kit.name.clone(), s.path.clone(), s.shown_name().to_owned()))
             })
             .collect();
         found.sort_by(|a, b| {
@@ -364,19 +352,19 @@ impl Session {
 
     pub(super) fn kit_controls(&self) -> Option<KitControls> {
         let sample = self.kit_editor.sample?;
-        let instrument = self.kits.sample(self.kit_index, sample)?;
+        let kit_sample = self.kits.sample(self.kit_index, sample)?;
         let names: Vec<String> = self.kits.kits().iter().map(|k| k.name.clone()).collect();
         let kits =
             Choice { selected: self.kit_index.min(names.len().saturating_sub(1)), values: names, labels: Vec::new() };
         let duration_ms = (self.kit_editor.analysis.as_ref())
-            .filter(|(url, _)| *url == instrument.path)
+            .filter(|(path, _)| *path == kit_sample.path)
             .map_or(0.0, |(_, a)| a.duration_sec * 1000.0);
         Some(KitControls {
             kits,
-            gain: instrument.gain_db,
-            transpose: instrument.transpose,
-            decay: instrument.decay_ms.unwrap_or(0.0),
-            shape: Shape::of(instrument, duration_ms),
+            gain: kit_sample.gain_db,
+            transpose: kit_sample.transpose,
+            decay: kit_sample.decay_ms.unwrap_or(0.0),
+            shape: Shape::of(kit_sample, duration_ms),
         })
     }
 }

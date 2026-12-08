@@ -16,5 +16,5 @@ pub mod quantize;
 pub mod roll_block;
 pub mod tools;
 
-pub use editor::{Editor, Nudge, Played};
+pub use editor::{Editor, Nudge, Played, UndoStep};
 pub use history::History;

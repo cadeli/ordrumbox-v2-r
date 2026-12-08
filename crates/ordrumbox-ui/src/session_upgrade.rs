@@ -5,7 +5,7 @@
 use ordrumbox_core::json::Value;
 
 use super::Session;
-use crate::{store, update};
+use crate::store;
 
 /// The setting holding the version that ran last.
 const VERSION_KEY: &str = "version";
@@ -30,16 +30,16 @@ impl Session {
             self.status.push(format!(
                 "settings.json: {VERSION_KEY}: {} is not a version, {} written",
                 value.to_json(),
-                update::CURRENT
+                crate::version::CURRENT
             ));
         }
         let saved = saved.as_ref().and_then(Value::as_str);
-        if let Some(line) = upgrade_line(saved, update::CURRENT) {
+        if let Some(line) = upgrade_line(saved, crate::version::CURRENT) {
             self.status.push(line.clone());
             self.message = line;
         }
-        if saved != Some(update::CURRENT)
-            && let Err(e) = store::save_setting(&path, VERSION_KEY, Value::from(update::CURRENT))
+        if saved != Some(crate::version::CURRENT)
+            && let Err(e) = store::save_setting(&path, VERSION_KEY, Value::from(crate::version::CURRENT))
         {
             self.status.push(format!("settings not saved: {}: {e}", path.display()));
         }

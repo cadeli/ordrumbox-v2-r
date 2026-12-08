@@ -24,10 +24,10 @@ const SAMPLE_VOICE_RATE: u32 = 48_000;
 /// (mean square, as an RMS level over the window; silence past its end).
 #[must_use]
 pub fn energy_db(buffer: &SampleBuffer, window_seconds: f64) -> f64 {
-    let frames = (window_seconds * f64::from(buffer.sample_rate)).round().max(1.0) as usize;
+    let frames = (window_seconds * f64::from(buffer.sample_rate())).round().max(1.0) as usize;
     let squares = |channel: &[f32]| channel.iter().take(frames).map(|s| f64::from(*s).powi(2)).sum::<f64>();
-    let right = buffer.right.as_deref().unwrap_or(&buffer.left);
-    let mean = (squares(&buffer.left) + squares(right)) / (2.0 * frames as f64);
+    let right = buffer.right().unwrap_or(buffer.left());
+    let mean = (squares(buffer.left()) + squares(right)) / (2.0 * frames as f64);
     10.0 * mean.max(f64::MIN_POSITIVE).log10()
 }
 
@@ -49,7 +49,7 @@ pub fn sample_energy_db(sample: &KitSample, buffer: &SampleBuffer) -> f64 {
         track: 0,
         ratio: 1.0,
         peak: (DEFAULT_VELOCITY * sample.gain()) as f32,
-        decay: (sample.decay_ms() / 1000.0) as f32,
+        decay: (sample.used_decay_ms() / 1000.0) as f32,
         pan: 0.0,
         delay: 0,
         length: GATE_SECONDS as f32,
@@ -59,7 +59,7 @@ pub fn sample_energy_db(sample: &KitSample, buffer: &SampleBuffer) -> f64 {
     for (l, r) in left.chunks_mut(QUANTUM).zip(right.chunks_mut(QUANTUM)) {
         voice.render(buffer, l, r);
     }
-    energy_db(&SampleBuffer { left, right: Some(right), sample_rate: SAMPLE_VOICE_RATE }, WINDOW_SECONDS)
+    energy_db(&SampleBuffer::from_channels(left, Some(right), SAMPLE_VOICE_RATE), WINDOW_SECONDS)
 }
 
 /// Whether `instrument` (a key of the catalog: `BASS`, `SYNTHLEAD`…) plays

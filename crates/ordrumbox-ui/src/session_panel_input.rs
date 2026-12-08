@@ -4,6 +4,7 @@
 use crate::scale::Scale;
 use ordrumbox_core::json::Value;
 use ordrumbox_core::num;
+use ordrumbox_logic::UndoStep;
 use std::borrow::Cow;
 
 use super::Session;
@@ -128,7 +129,7 @@ impl Session {
         let (x, y) = at;
         if dropdown.scroll_bar(width, height, scale).is_some_and(|bar| bar.contains(x, y)) {
             if left {
-                dropdown.bar_held = true;
+                dropdown.hold_bar(true);
                 dropdown.bar_to(size, y);
             }
             self.chrome.widgets.open_dropdown(dropdown);
@@ -154,7 +155,7 @@ impl Session {
         }
         let (Id::Compose(key), Some(t)) = (id, self.editor_track()) else { return };
         let name = self.track_name(t);
-        self.update_track(t, &[(key, Value::Null)], &format!("{} on {name}", history_label(id)), true);
+        self.update_track(t, &[(key, Value::Null)], &format!("{} on {name}", history_label(id)), UndoStep::Joined);
     }
 
     /// A press on a knob, slider or stepper `item` (`id`, its `spec`, its
@@ -274,11 +275,11 @@ impl Session {
         }
         let (width, height, scale) = size;
         if let Some(dropdown) = self.chrome.widgets.dropdown_mut() {
-            if dropdown.bar_held {
+            if dropdown.is_bar_held() {
                 return dropdown.bar_to(size, y);
             }
-            if let Some(i) = dropdown.option_at(width, height, scale, x, y).filter(|&i| i != dropdown.at) {
-                dropdown.at = i;
+            if let Some(i) = dropdown.option_at(width, height, scale, x, y).filter(|&i| i != dropdown.at()) {
+                dropdown.highlight(i);
                 return true;
             }
             return false;
@@ -410,7 +411,7 @@ impl Session {
     pub fn mouse_up(&mut self) {
         self.chrome.widgets.drag = None;
         if let Some(dropdown) = self.chrome.widgets.dropdown_mut() {
-            dropdown.bar_held = false;
+            dropdown.hold_bar(false);
         }
         self.song_panel.release_bar();
         self.kit_editor.list.release_bar();

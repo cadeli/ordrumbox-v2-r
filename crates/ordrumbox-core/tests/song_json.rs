@@ -60,7 +60,7 @@ fn song_json_pretty_round_trip_is_byte_identical() {
     // song.json is written by the app as JSON.stringify(lib, null, 2) + "\n".
     let raw = read("song.json");
     let value = json::parse(&raw).expect("song.json parses");
-    assert_same_text(&(value.to_json_pretty(2) + "\n"), &raw, "song.json");
+    assert_same_text(&value.to_file_text(), &raw, "song.json");
 }
 
 /// Writing is idempotent, compact and pretty: the text of a value read back

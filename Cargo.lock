@@ -1396,6 +1396,7 @@ version = "0.1.5"
 dependencies = [
  "fontdue",
  "ordrumbox-core",
+ "ordrumbox-dsp",
  "ordrumbox-engine",
  "ordrumbox-logic",
  "png",

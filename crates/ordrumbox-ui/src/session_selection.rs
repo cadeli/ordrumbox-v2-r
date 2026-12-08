@@ -6,8 +6,6 @@ use ordrumbox_core::{Note, Pattern, Track};
 use ordrumbox_logic::block::{Block, StepAt, Zone};
 use ordrumbox_logic::roll_block::{RollBlock, RollZone};
 
-use crate::view::Cursor;
-
 /// What Ctrl+C copied.
 #[derive(Debug, Clone)]
 pub(super) enum Clipboard {
@@ -31,7 +29,7 @@ pub(super) enum NoteFocus {
 /// The session's selection in the pattern shown.
 #[derive(Debug, Default)]
 pub(super) struct Selection {
-    pub(super) cursor: Option<Cursor>,
+    pub(super) cursor: Option<StepAt>,
     /// Selected note: track and index in its notes.
     pub(super) selected: Option<(usize, usize)>,
     /// The zone drawn over the grid: copy, cut, delete and paste take it.
@@ -67,7 +65,7 @@ impl Selection {
     }
 
     /// The cursor at `cursor`, no note selected, no zone.
-    pub(super) fn put_cursor(&mut self, cursor: Cursor) {
+    pub(super) fn put_cursor(&mut self, cursor: StepAt) {
         self.cursor = Some(cursor);
         self.selected = None;
         self.zone = None;
@@ -94,7 +92,7 @@ impl Selection {
         self.selected = self.selected.filter(valid);
         self.zone = self.zone.filter(|z| z.last_track < tracks);
         self.zone_anchor = self.zone_anchor.filter(|a| a.track < tracks);
-        self.roll_zone = self.roll_zone.filter(|z| z.track < tracks);
+        self.roll_zone = self.roll_zone.filter(|z| z.track() < tracks);
     }
 
     /// The tracks reordered, track `t` now at `moved(t)`: everything follows its track.
@@ -106,7 +104,7 @@ impl Selection {
         // Its rows are no longer side by side.
         self.zone = None;
         self.zone_anchor = self.zone_anchor.map(|a| StepAt { track: moved(a.track), ..a });
-        self.roll_zone = self.roll_zone.map(|z| RollZone { track: moved(z.track), ..z });
+        self.roll_zone = self.roll_zone.map(|z| z.on_track(moved(z.track())));
         self.note_focus = self.note_focus.map(|focus| match focus {
             NoteFocus::Track(t) => NoteFocus::Track(moved(t)),
             NoteFocus::Step { track, beat, step } => NoteFocus::Step { track: moved(track), beat, step },

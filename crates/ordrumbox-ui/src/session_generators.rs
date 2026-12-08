@@ -33,6 +33,12 @@ impl Default for Generators {
 }
 
 impl Generators {
+    /// Generate from `scales` and `styles` (`scales.json`, `styles.json`).
+    pub(super) fn set_sources(&mut self, scales: Scales, styles: Styles) {
+        self.scales = scales;
+        self.styles = styles;
+    }
+
     /// The styles the generation follows now: `styles.json` with what the
     /// library's tags teach, learned again when the library changed.
     pub(super) fn learn(&mut self, editor: &Editor) -> &Styles {

@@ -113,7 +113,7 @@ impl Session {
     /// (again, before that loop: called off). Refused, with a message, unless a pattern plays.
     pub(super) fn trigger_perform(&mut self, trigger: Trigger) {
         let label = trigger.label();
-        if !self.playing() || self.is_song_mode() {
+        if !self.is_playing() || self.is_song_mode() {
             self.tell(format!("{label}: plays on the next loop of a pattern playing (Space plays)"));
             return;
         }

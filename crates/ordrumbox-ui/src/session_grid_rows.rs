@@ -57,7 +57,7 @@ mod tests {
     use crate::kits::KitSet;
     use crate::session::session_types::WheelMode;
     use crate::test_support::SIZE;
-    use crate::view::{Cursor, Spot};
+    use crate::view::Spot;
     use ordrumbox_core::Library;
 
     /// More tracks than the window has rows for.
@@ -85,7 +85,7 @@ mod tests {
         assert!(s.grid_rows_press(SIZE, bar.x + 1, bar.y + bar.h - 1));
         s.mouse_up();
         assert_eq!(s.grid_layout(SIZE).unwrap().rows().end, 64);
-        s.selection.cursor = Some(Cursor { track: 1, beat: 0, step: 0 });
+        s.selection.cursor = Some(ordrumbox_logic::block::StepAt { track: 1, beat: 0, step: 0 });
         s.follow_rows(SIZE);
         assert_eq!(s.grid_layout(SIZE).unwrap().rows().start, 1);
     }

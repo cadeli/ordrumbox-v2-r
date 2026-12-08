@@ -184,18 +184,18 @@ pub struct SynthLayout {
 
 impl SynthLayout {
     /// The editor on a `width` × `height` window (`width` without the track editor).
-    pub fn new(width: i32, height: i32, scale: Scale, status_lines: usize) -> Self {
+    pub fn new(width: i32, height: i32, scale: Scale, status_count: usize) -> Self {
         let s = scale;
         let margin = 16 * s;
         let top = frame::body_top(scale);
         let head_top = top + HEAD_TOP * s;
         let track_line = Rect::new(margin, head_top + 20 * s, (width - 2 * margin).max(0), 14 * s);
         let area_top = top + AREA_TOP * s;
-        let footer = frame::footer_top(height, scale, status_lines);
+        let footer = frame::footer_top(height, scale, status_count);
         let bottom = footer - margin / 2;
         Self {
             scale,
-            panel: Rect::new(0, top, width.max(0), (frame::panels_bottom(height, scale, status_lines) - top).max(0)),
+            panel: Rect::new(0, top, width.max(0), (frame::panels_bottom(height, scale, status_count) - top).max(0)),
             head: Rect::new(margin, head_top, (width - 2 * margin).max(0), (AREA_TOP - HEAD_TOP - 6) * s),
             bar: Bar::new(margin, head_top, s),
             track_line,
@@ -624,7 +624,7 @@ mod tests {
         let inert = fields.iter().filter(|path| model::is_inert(&d, path)).count();
         assert_eq!(inert, 5);
         // The bar has no knob.
-        assert_eq!(knobs, model::metas().count() - 5 - inert - (ordrumbox_engine::MATRIX_SIZE - 1));
+        assert_eq!(knobs, model::metas().count() - 5 - inert - (ordrumbox_dsp::synth::patch::MATRIX_SIZE - 1));
         assert!(matches!(built.items[0].kind, Kind::Select { selected: 1, .. }));
         // The cards in their one order: the oscillators' card, its strips
         // (vco2, vco3 off: gain 0) and the scope, the voice, the unison, FM

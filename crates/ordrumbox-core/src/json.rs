@@ -222,6 +222,12 @@ impl Value {
         write_value(&mut out, self, indent, 0);
         out
     }
+
+    /// The text of a file the app writes: indented by two spaces, ended by a newline.
+    #[must_use]
+    pub fn to_file_text(&self) -> String {
+        self.to_json_pretty(2) + "\n"
+    }
 }
 
 impl fmt::Display for Value {

@@ -5,7 +5,7 @@
 //! asks where the transport is now.
 
 use crate::engine::HostTransport;
-use crate::midi::ClockMessage;
+use crate::midi_clock::ClockMessage;
 use ordrumbox_core::num::round_to;
 
 /// Pulses in a beat.

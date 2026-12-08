@@ -100,7 +100,7 @@ fn setup(bank: &Arc<SampleBank>, kit: &str) -> RenderSetup {
 fn bank(kits: &[Kit]) -> Arc<SampleBank> {
     let (bank, errors) = SampleBank::load(kits, |path| std::fs::read(assets().join("kits").join(path)));
     assert!(errors.is_empty(), "{errors:#?}");
-    bank.into_shared()
+    Arc::new(bank)
 }
 
 /// What is wrong with a render, if anything.

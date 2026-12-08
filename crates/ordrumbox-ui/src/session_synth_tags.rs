@@ -109,9 +109,9 @@ mod tests {
     use crate::menu_action::MenuAction;
     use crate::panel;
     use crate::ui_input::Button;
-    use crate::view::Cursor;
     use ordrumbox_core::{Library, json};
     use ordrumbox_engine::SynthPresets;
+    use ordrumbox_logic::block::StepAt;
 
     /// The lines of a group's list of presets: these keys.
     fn presets(keys: &[&str]) -> Vec<MenuAction> {
@@ -137,11 +137,11 @@ mod tests {
         s.mouse_down(SIZE, list.x + 2, list.y + 2, Button::Left, false);
         let open = s.chrome.widgets.dropdown().expect("the groups");
         assert_eq!(open.labels, ["BASS (2) >", "SYNTHLEAD (1) >", "style: acid (1) >", "style: dub (1) >"]);
-        assert_eq!(open.at, 0, "the instrument of the preset edited");
+        assert_eq!(open.at(), 0, "the instrument of the preset edited");
         // BASS, then its presets, the one edited highlighted: ACID picked.
         choose(&mut s, 0);
         assert_eq!(menu(&s), presets(&["ACID", "SUB"]));
-        assert_eq!(s.chrome.widgets.dropdown().map(|d| d.at), Some(1));
+        assert_eq!(s.chrome.widgets.dropdown().map(|d| d.at()), Some(1));
         s.pick(0);
         assert_eq!(s.synth_editor.key(), Some("ACID"));
     }
@@ -151,14 +151,14 @@ mod tests {
         let mut s = session();
         let pattern = r#"{"patterns":[{"tracks":[{"name":"BASS","useSynth":true,"synthPreset":"SUB"}]}]}"#;
         s.editor = ordrumbox_logic::editor::Editor::new(Library::parse(pattern).unwrap().0);
-        s.selection.cursor = Some(Cursor { track: 0, beat: 0, step: 0 });
+        s.selection.cursor = Some(StepAt::FIRST);
         s.synth_preset_menu(Id::Synth, "SUB", Rect::new(0, 0, 100, 14));
         s.pick(3);
         assert_eq!(menu(&s), presets(&["SUB"]), "the dub presets");
         s.pick(0);
         s.synth_preset_menu(Id::Synth, "SUB", Rect::new(0, 0, 100, 14));
         s.pick(0);
-        assert_eq!(s.chrome.widgets.dropdown().map(|d| d.at), Some(1), "the track's preset");
+        assert_eq!(s.chrome.widgets.dropdown().map(|d| d.at()), Some(1), "the track's preset");
         s.pick(0);
         assert_eq!(s.track(0).and_then(|t| t.synth_preset.as_deref()), Some("ACID"));
     }

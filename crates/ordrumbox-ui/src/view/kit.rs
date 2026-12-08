@@ -134,11 +134,11 @@ impl KitLayout {
         (width, left + width + between, room - width)
     }
 
-    pub fn new(width: i32, height: i32, scale: Scale, status_lines: usize) -> Self {
+    pub fn new(width: i32, height: i32, scale: Scale, status_count: usize) -> Self {
         let s = scale;
         let margin = margin(scale);
         let top = body_top(scale);
-        let bottom = footer_top(height, scale, status_lines) - margin / 2;
+        let bottom = footer_top(height, scale, status_count) - margin / 2;
         let (head, pad, gap) = (CARD_HEAD * s, KIT_CARD_PAD * s, KIT_CARD_GAP * s);
         let left = margin + pad;
         let inner_width = (width - 2 * left).max(40 * s);
@@ -172,7 +172,7 @@ impl KitLayout {
             scale,
             top,
             bottom,
-            panel_bottom: panels_bottom(height, scale, status_lines),
+            panel_bottom: panels_bottom(height, scale, status_count),
             left,
             width,
             inner_width,

@@ -131,7 +131,7 @@ mod tests {
     use crate::test_support::SIZE;
     use crate::ui_input::{Button, PointerShape};
     use ordrumbox_core::Library;
-    use ordrumbox_engine::SampleBuffer;
+    use ordrumbox_dsp::SampleBuffer;
     use ordrumbox_engine::kit::{BankSample, Kit, KitSample, SampleBank};
     use std::sync::Arc;
 
@@ -143,7 +143,8 @@ mod tests {
         let kit = Kit { name: "k".into(), samples: vec![sample], ..Kit::default() };
         let square: Vec<f32> = (0..1000).map(|i| if (i / 10) % 2 == 0 { 0.5 } else { -0.5 }).collect();
         let buffer = Arc::new(SampleBuffer::mono(square, 1000));
-        let bank = SampleBank { samples: vec![BankSample { kit: "k".into(), sample: kit.samples[0].clone(), buffer }] };
+        let bank =
+            SampleBank::from_samples(vec![BankSample { kit: "k".into(), sample: kit.samples[0].clone(), buffer }]);
         let mut s = Session::new(library, KitSet::new(vec![kit], &bank, None, None, None), Vec::new());
         s.set_size(SIZE);
         s.kits_changed("kits loaded".into());

@@ -19,9 +19,10 @@ use std::sync::Arc;
 
 use ordrumbox_core::json::{self, Object, Value};
 use ordrumbox_core::{Library, Scales};
+use ordrumbox_dsp::SampleBuffer;
 use ordrumbox_engine::kit::{BankSample, KitSample};
 use ordrumbox_engine::offline::{self, RenderSetup};
-use ordrumbox_engine::{SampleBank, SampleBuffer, SynthPresets, wav};
+use ordrumbox_engine::{SampleBank, SynthPresets, wav};
 
 /// Largest difference allowed with the snapshot (math functions of the
 /// platforms may differ in their last bit).
@@ -123,8 +124,7 @@ fn noise(frames: usize, seed: u32, decay: f64) -> Vec<f32> {
 /// recorded at 22.05 kHz and a stereo open hi-hat.
 fn bank() -> Arc<SampleBank> {
     let kick = wav::decode(&std::fs::read(fixture("kick.wav")).expect("kick.wav")).expect("decodes");
-    let stereo =
-        SampleBuffer { left: noise(6000, 5, 0.9992), right: Some(noise(6000, 6, 0.9990)), sample_rate: 44_100 };
+    let stereo = SampleBuffer::from_channels(noise(6000, 5, 0.9992), Some(noise(6000, 6, 0.9990)), 44_100);
     let buffers = [
         ("KICK", kick),
         ("SNARE", SampleBuffer::mono(noise(8000, 2, 0.9994), 44_100)),
@@ -144,7 +144,7 @@ fn bank() -> Arc<SampleBank> {
             buffer: buffer.into(),
         })
         .collect();
-    Arc::new(SampleBank { samples })
+    Arc::new(SampleBank::from_samples(samples))
 }
 
 /// The `BASS0` preset of `generated_sounds.json`.

@@ -107,11 +107,7 @@ fn decode_samples(format: &Format, data: &[u8]) -> Result<SampleBuffer, WavError
     let channel = |c: usize| -> Vec<f32> {
         (0..frames).map(|f| read(&data[f * format.block_align + c * bytes_per_sample..])).collect()
     };
-    Ok(SampleBuffer {
-        left: channel(0),
-        right: (format.channels >= 2).then(|| channel(1)),
-        sample_rate: format.sample_rate,
-    })
+    Ok(SampleBuffer::from_channels(channel(0), (format.channels >= 2).then(|| channel(1)), format.sample_rate))
 }
 
 /// The software that wrote an exported file, signed in its `ISFT` tag.
@@ -142,11 +138,8 @@ fn signature_chunk() -> Vec<u8> {
 pub fn encode(left: &[f32], right: &[f32], sample_rate: u32) -> Result<Vec<u8>, WavError> {
     let frames = left.len().min(right.len());
     let signature = signature_chunk();
-    let mut out = pcm16_header(2, sample_rate, frames, signature.len())?;
-    for (&l, &r) in left[..frames].iter().zip(&right[..frames]) {
-        out.extend_from_slice(&pcm16(l));
-        out.extend_from_slice(&pcm16(r));
-    }
+    let mut out = header(Encoding::Pcm16, 2, sample_rate, frames, signature.len())?;
+    push_stereo(&mut out, &left[..frames], &right[..frames], pcm16);
     out.extend_from_slice(&signature);
     Ok(out)
 }
@@ -155,20 +148,34 @@ pub fn encode(left: &[f32], right: &[f32], sample_rate: u32) -> Result<Vec<u8>, 
 /// rate, unsigned: what a kit sample is saved as. Samples are converted as by
 /// `encode`.
 pub fn encode_pcm16(buffer: &SampleBuffer) -> Result<Vec<u8>, WavError> {
-    let Some(right) = &buffer.right else {
-        let mut out = pcm16_header(1, buffer.sample_rate, buffer.left.len(), 0)?;
-        for &sample in &buffer.left {
-            out.extend_from_slice(&pcm16(sample));
+    encode_buffer(buffer, Encoding::Pcm16, pcm16)
+}
+
+/// The WAV file of `buffer` in `encoding`, each sample written by `bytes`.
+fn encode_buffer<const N: usize>(
+    buffer: &SampleBuffer,
+    encoding: Encoding,
+    bytes: impl Fn(f32) -> [u8; N],
+) -> Result<Vec<u8>, WavError> {
+    let Some(right) = buffer.right() else {
+        let mut out = header(encoding, 1, buffer.sample_rate(), buffer.left().len(), 0)?;
+        for &sample in buffer.left() {
+            out.extend_from_slice(&bytes(sample));
         }
         return Ok(out);
     };
-    let frames = buffer.left.len().min(right.len());
-    let mut out = pcm16_header(2, buffer.sample_rate, frames, 0)?;
-    for (&l, &r) in buffer.left[..frames].iter().zip(&right[..frames]) {
-        out.extend_from_slice(&pcm16(l));
-        out.extend_from_slice(&pcm16(r));
-    }
+    let frames = buffer.left().len().min(right.len());
+    let mut out = header(encoding, 2, buffer.sample_rate(), frames, 0)?;
+    push_stereo(&mut out, &buffer.left()[..frames], &right[..frames], bytes);
     Ok(out)
+}
+
+/// The frames of `left` and `right` interleaved, each sample written by `bytes`.
+fn push_stereo<const N: usize>(out: &mut Vec<u8>, left: &[f32], right: &[f32], bytes: impl Fn(f32) -> [u8; N]) {
+    for (&l, &r) in left.iter().zip(right) {
+        out.extend_from_slice(&bytes(l));
+        out.extend_from_slice(&bytes(r));
+    }
 }
 
 /// One 16-bit PCM sample: clamped to ±1, negative values scaled by 32768 and
@@ -188,22 +195,46 @@ fn chunk_sizes(frames: usize, block: usize, trailer_len: usize) -> Result<(u32, 
     Ok((u32::try_from(riff_len).map_err(too_long)?, u32::try_from(data_len).map_err(too_long)?))
 }
 
-/// The 44-byte header of a 16-bit PCM WAV file of `frames` frames, followed
-/// by `trailer_len` bytes of other chunks; the samples come next.
-fn pcm16_header(channels: u16, sample_rate: u32, frames: usize, trailer_len: usize) -> Result<Vec<u8>, WavError> {
-    let block = channels * 2;
+/// How the samples of a WAV file written are stored.
+#[derive(Debug, Clone, Copy)]
+enum Encoding {
+    Pcm16,
+    Float32,
+}
+
+impl Encoding {
+    /// The format code and the bits of a sample.
+    const fn format(self) -> (u16, u16) {
+        match self {
+            Self::Pcm16 => (FORMAT_PCM, 16),
+            Self::Float32 => (FORMAT_FLOAT, 32),
+        }
+    }
+}
+
+/// The 44-byte header of a WAV file of `frames` frames in `encoding`,
+/// followed by `trailer_len` bytes of other chunks; the samples come next.
+fn header(
+    encoding: Encoding,
+    channels: u16,
+    sample_rate: u32,
+    frames: usize,
+    trailer_len: usize,
+) -> Result<Vec<u8>, WavError> {
+    let (format, bits) = encoding.format();
+    let block = channels * bits / 8;
     let (riff_len, data_len) = chunk_sizes(frames, usize::from(block), trailer_len)?;
     let mut out = Vec::with_capacity(44 + frames * usize::from(block) + trailer_len);
     out.extend_from_slice(b"RIFF");
     out.extend_from_slice(&riff_len.to_le_bytes());
     out.extend_from_slice(b"WAVEfmt ");
     out.extend_from_slice(&16u32.to_le_bytes());
-    out.extend_from_slice(&FORMAT_PCM.to_le_bytes());
+    out.extend_from_slice(&format.to_le_bytes());
     out.extend_from_slice(&channels.to_le_bytes());
     out.extend_from_slice(&sample_rate.to_le_bytes());
     out.extend_from_slice(&(sample_rate * u32::from(block)).to_le_bytes());
     out.extend_from_slice(&block.to_le_bytes());
-    out.extend_from_slice(&16u16.to_le_bytes());
+    out.extend_from_slice(&bits.to_le_bytes());
     out.extend_from_slice(b"data");
     out.extend_from_slice(&data_len.to_le_bytes());
     Ok(out)
@@ -212,30 +243,7 @@ fn pcm16_header(channels: u16, sample_rate: u32, frames: usize, trailer_len: usi
 /// A 32-bit float WAV of `buffer` (mono or stereo, its sample rate): what a
 /// processed sample is saved as, without losing precision.
 pub fn encode_float(buffer: &SampleBuffer) -> Result<Vec<u8>, WavError> {
-    let channels: u16 = if buffer.right.is_some() { 2 } else { 1 };
-    let frames = buffer.right.as_ref().map_or(buffer.left.len(), |r| r.len().min(buffer.left.len()));
-    let block = channels * 4;
-    let (riff_len, data_len) = chunk_sizes(frames, usize::from(block), 0)?;
-    let mut out = Vec::with_capacity(44 + frames * usize::from(block));
-    out.extend_from_slice(b"RIFF");
-    out.extend_from_slice(&riff_len.to_le_bytes());
-    out.extend_from_slice(b"WAVEfmt ");
-    out.extend_from_slice(&16u32.to_le_bytes());
-    out.extend_from_slice(&FORMAT_FLOAT.to_le_bytes());
-    out.extend_from_slice(&channels.to_le_bytes());
-    out.extend_from_slice(&buffer.sample_rate.to_le_bytes());
-    out.extend_from_slice(&(buffer.sample_rate * u32::from(block)).to_le_bytes());
-    out.extend_from_slice(&block.to_le_bytes());
-    out.extend_from_slice(&32u16.to_le_bytes());
-    out.extend_from_slice(b"data");
-    out.extend_from_slice(&data_len.to_le_bytes());
-    for i in 0..frames {
-        out.extend_from_slice(&buffer.left[i].to_le_bytes());
-        if let Some(right) = &buffer.right {
-            out.extend_from_slice(&right[i].to_le_bytes());
-        }
-    }
-    Ok(out)
+    encode_buffer(buffer, Encoding::Float32, f32::to_le_bytes)
 }
 
 #[cfg(test)]
@@ -280,18 +288,18 @@ pub(crate) mod tests {
     fn pcm_24_mono() {
         let data = [0x00, 0x00, 0x40, 0x00, 0x00, 0xC0, 0xFF, 0xFF, 0x7F];
         let buffer = decode(&wav(1, 1, 44_100, 24, &data)).unwrap();
-        assert_eq!(buffer.left, [0.5, -0.5, 1.0 - 1.0 / 8_388_608.0]);
-        assert_eq!((buffer.right, buffer.sample_rate), (None, 44_100));
+        assert_eq!(buffer.left(), [0.5, -0.5, 1.0 - 1.0 / 8_388_608.0]);
+        assert_eq!((buffer.right(), buffer.sample_rate()), (None, 44_100));
     }
 
     #[test]
     fn pcm_16_stereo_and_float() {
         let data: Vec<u8> = [16_384i16, -32_768, 0, 8_192].iter().flat_map(|s| s.to_le_bytes()).collect();
         let buffer = decode(&wav(1, 2, 48_000, 16, &data)).unwrap();
-        assert_eq!(buffer.left, [0.5, 0.0]);
-        assert_eq!(buffer.right, Some(vec![-1.0, 0.25]));
+        assert_eq!(buffer.left(), [0.5, 0.0]);
+        assert_eq!(buffer.right(), Some(&vec![-1.0, 0.25][..]));
         let data: Vec<u8> = [0.25f32, -1.0].iter().flat_map(|s| s.to_le_bytes()).collect();
-        assert_eq!(decode(&wav(3, 1, 8_000, 32, &data)).unwrap().left, [0.25, -1.0]);
+        assert_eq!(decode(&wav(3, 1, 8_000, 32, &data)).unwrap().left(), [0.25, -1.0]);
     }
 
     #[test]
@@ -355,10 +363,10 @@ pub(crate) mod tests {
             };
             channel.iter().map(|&s| level(s) / 32_768.0).collect()
         };
-        assert_eq!(decoded.sample_rate, 48_000);
-        assert_eq!(decoded.left, quantized(&left));
-        assert_eq!(decoded.right, Some(quantized(&right)));
-        for (got, sent) in decoded.left.iter().zip(&left) {
+        assert_eq!(decoded.sample_rate(), 48_000);
+        assert_eq!(decoded.left(), quantized(&left));
+        assert_eq!(decoded.right(), Some(&quantized(&right)[..]));
+        for (got, sent) in decoded.left().iter().zip(&left) {
             assert!((got - sent.clamp(-1.0, 1.0)).abs() <= 2.0 / 32_768.0);
         }
     }
@@ -369,17 +377,17 @@ pub(crate) mod tests {
         let bytes = encode_pcm16(&mono).unwrap();
         assert_eq!(bytes.len(), 44 + 4 * 2);
         assert_eq!(decode(&bytes).unwrap(), SampleBuffer::mono(vec![16_383.0 / 32_768.0, -0.25, 0.0, -1.0], 44_100));
-        let stereo = SampleBuffer { left: vec![0.25, -0.5], right: Some(vec![-0.25, 0.0]), sample_rate: 48_000 };
+        let stereo = SampleBuffer::from_channels(vec![0.25, -0.5], Some(vec![-0.25, 0.0]), 48_000);
         let decoded = decode(&encode_pcm16(&stereo).unwrap()).unwrap();
-        assert_eq!(decoded.right, Some(vec![-0.25, 0.0]));
-        assert_eq!(decoded.sample_rate, 48_000);
+        assert_eq!(decoded.right(), Some(&vec![-0.25, 0.0][..]));
+        assert_eq!(decoded.sample_rate(), 48_000);
     }
 
     #[test]
     fn float_files_round_trip() {
         let mono = SampleBuffer::mono(vec![0.5, -0.25, 1.5e-7], 22_050);
         assert_eq!(decode(&encode_float(&mono).unwrap()).unwrap(), mono);
-        let stereo = SampleBuffer { left: vec![0.1, 0.2], right: Some(vec![-0.3, 0.4]), sample_rate: 48_000 };
+        let stereo = SampleBuffer::from_channels(vec![0.1, 0.2], Some(vec![-0.3, 0.4]), 48_000);
         assert_eq!(decode(&encode_float(&stereo).unwrap()).unwrap(), stereo);
     }
 }

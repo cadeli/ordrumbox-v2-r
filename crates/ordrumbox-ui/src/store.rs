@@ -16,9 +16,10 @@ use ordrumbox_engine::{Kit, KitsRead, SynthPresets, kits_from_json, kits_to_json
 pub const ENV_VAR: &str = "ORDRUMBOX_LIBRARY";
 const FILE_NAME: &str = "library.json";
 
+/// The default user data folder, where the folder chosen in the app is noted:
 /// `%APPDATA%\orDrumbox` (Windows), `~/Library/Application Support/orDrumbox`
 /// (macOS), `$XDG_DATA_HOME/ordrumbox` or `~/.local/share/ordrumbox` (others).
-fn data_dir() -> Option<PathBuf> {
+pub fn default_dir() -> Option<PathBuf> {
     let var = |name: &str| env::var_os(name).filter(|v| !v.is_empty()).map(PathBuf::from);
     if cfg!(windows) {
         var("APPDATA").map(|d| d.join("orDrumbox"))
@@ -43,18 +44,13 @@ pub fn path() -> Option<PathBuf> {
     if let Some(file) = env_library() {
         return Some(file);
     }
-    let default = data_dir()?;
+    let default = default_dir()?;
     match chosen_dir_in(&default) {
         Ok(Some(dir)) => Some(dir.join(FILE_NAME)),
         Ok(None) => Some(default.join(FILE_NAME)),
         // Reported by `location_problem`, at start.
         Err(_) => None,
     }
-}
-
-/// The default user data folder (where the folder chosen in the app is noted).
-pub fn default_dir() -> Option<PathBuf> {
-    data_dir()
 }
 
 /// In the default folder: the user data folder chosen in the app, when it
@@ -67,7 +63,7 @@ pub fn location_problem() -> Option<String> {
     if env_library().is_some() {
         return None;
     }
-    chosen_dir_in(&data_dir()?).err()
+    chosen_dir_in(&default_dir()?).err()
 }
 
 /// The folder chosen in the app, noted in `default`; `None` when none is.
@@ -75,10 +71,8 @@ pub fn location_problem() -> Option<String> {
 /// files are never written to a folder made in its place.
 fn chosen_dir_in(default: &Path) -> Result<Option<PathBuf>, String> {
     let path = default.join(LOCATION_FILE);
-    let text = match fs::read_to_string(&path) {
-        Ok(text) => text,
-        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
-        Err(e) => return Err(format!("{}: {e}", path.display())),
+    let Some(text) = read_if_present(&path)? else {
+        return Ok(None);
     };
     let value = json::parse(&text).map_err(|e| format!("{}: {e}", path.display()))?;
     let dir = value
@@ -97,6 +91,16 @@ fn chosen_dir_in(default: &Path) -> Result<Option<PathBuf>, String> {
     Ok(Some(dir))
 }
 
+/// The text of the file at `path`; `None` when there is none. Any other
+/// failure is an error naming the file.
+fn read_if_present(path: &Path) -> Result<Option<String>, String> {
+    match fs::read_to_string(path) {
+        Ok(text) => Ok(Some(text)),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(format!("{}: {e}", path.display())),
+    }
+}
+
 /// `a` and `b` are the same folder (compared as written when one cannot be resolved).
 pub fn same_folder(a: &Path, b: &Path) -> bool {
     match (a.canonicalize(), b.canonicalize()) {
@@ -108,7 +112,7 @@ pub fn same_folder(a: &Path, b: &Path) -> bool {
 /// Use `dir` as the user data folder from now on (at the next load): noted
 /// in the default folder, or the note removed when `dir` is the default.
 pub fn choose_dir(dir: &Path) -> Result<(), String> {
-    let default = data_dir().ok_or("no default user data folder to note the choice in")?;
+    let default = default_dir().ok_or("no default user data folder to note the choice in")?;
     choose_dir_in(&default, dir)
 }
 
@@ -124,8 +128,7 @@ fn choose_dir_in(default: &Path, dir: &Path) -> Result<(), String> {
     let text = dir.to_str().ok_or_else(|| format!("{}: not a UTF-8 path, cannot be noted", dir.display()))?;
     let mut record = json::Object::new();
     record.insert(LOCATION_KEY, json::Value::from(text));
-    write_atomic(&path, json::Value::Object(record).to_json_pretty(2) + "\n")
-        .map_err(|e| format!("{}: {e}", path.display()))
+    write_atomic(&path, json::Value::Object(record).to_file_text()).map_err(|e| format!("{}: {e}", path.display()))
 }
 
 /// Where WAV exports go: `exports` in the user data folder (next to the
@@ -171,7 +174,7 @@ pub fn list_projects(dir: &Path) -> io::Result<Vec<PathBuf>> {
 
 /// Write a project file (through a temporary file).
 pub fn save_project(path: &Path, record: &json::Value) -> io::Result<()> {
-    write_atomic(path, &(record.to_json_pretty(2) + "\n"))
+    write_atomic(path, record.to_file_text())
 }
 
 /// The app settings (`settings.json`: `master`, the master bus; `updates`,
@@ -183,15 +186,14 @@ pub fn settings_path() -> Option<PathBuf> {
 /// The settings of the settings file at `path`; none when it does not
 /// exist yet. A file that cannot be read, or is not a JSON object, is an error.
 pub fn load_settings(path: &Path) -> Result<json::Object, String> {
-    match fs::read_to_string(path) {
-        Ok(text) => json::parse(&text)
-            .map_err(|e| format!("{}: {e}", path.display()))?
-            .as_object()
-            .cloned()
-            .ok_or_else(|| format!("{}: not a JSON object", path.display())),
-        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(json::Object::new()),
-        Err(e) => Err(format!("{}: {e}", path.display())),
-    }
+    let Some(text) = read_if_present(path)? else {
+        return Ok(json::Object::new());
+    };
+    json::parse(&text)
+        .map_err(|e| format!("{}: {e}", path.display()))?
+        .as_object()
+        .cloned()
+        .ok_or_else(|| format!("{}: not a JSON object", path.display()))
 }
 
 /// Setting `key` of the settings file, if it has one (an unreadable file is an error).
@@ -202,21 +204,10 @@ pub fn load_setting(path: &Path, key: &str) -> Result<Option<json::Value>, Strin
 /// Write setting `key`, keeping the file's other settings. A file that
 /// cannot be read or is not a JSON object is an error, never written over.
 pub fn save_setting(path: &Path, key: &str, value: json::Value) -> io::Result<()> {
-    let mut settings = match fs::read_to_string(path) {
-        Ok(text) => {
-            let not_written =
-                |why: String| io::Error::new(io::ErrorKind::InvalidData, format!("{why}, not written over"));
-            json::parse(&text)
-                .map_err(|e| not_written(e.to_string()))?
-                .as_object()
-                .cloned()
-                .ok_or_else(|| not_written("not a JSON object".to_owned()))?
-        }
-        Err(e) if e.kind() == io::ErrorKind::NotFound => json::Object::new(),
-        Err(e) => return Err(e),
-    };
+    let mut settings = load_settings(path)
+        .map_err(|why| io::Error::new(io::ErrorKind::InvalidData, format!("{why}, not written over")))?;
     settings.insert(key, value);
-    write_atomic(path, &(json::Value::Object(settings).to_json_pretty(2) + "\n"))
+    write_atomic(path, json::Value::Object(settings).to_file_text())
 }
 
 /// Where the running app tells `ordrumbox --mcp` how to reach it
@@ -245,20 +236,19 @@ pub fn saved_synths_path() -> Option<PathBuf> {
 
 /// The synth presets of a presets file, if there is one (an unreadable file is an error).
 pub fn load_synths(path: &Path) -> Result<Option<SynthPresets>, String> {
-    match fs::read_to_string(path) {
-        Ok(text) => json::parse(&text)
-            .map_err(|e| e.to_string())
-            .and_then(|v| SynthPresets::from_json(&v))
-            .map(Some)
-            .map_err(|e| format!("{}: {e}", path.display())),
-        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
-        Err(e) => Err(format!("{}: {e}", path.display())),
-    }
+    let Some(text) = read_if_present(path)? else {
+        return Ok(None);
+    };
+    json::parse(&text)
+        .map_err(|e| e.to_string())
+        .and_then(|v| SynthPresets::from_json(&v))
+        .map(Some)
+        .map_err(|e| format!("{}: {e}", path.display()))
 }
 
 /// Write a presets file (the synth editor's export).
 pub fn save_synths(path: &Path, synths: &SynthPresets) -> io::Result<()> {
-    write_atomic(path, &(synths.to_json().to_json_pretty(2) + "\n"))
+    write_atomic(path, synths.to_json().to_file_text())
 }
 
 /// The kits, once edited.
@@ -282,20 +272,19 @@ pub fn sample_path(dir: &Path, url: &str) -> Option<PathBuf> {
 /// The saved kits, if there are some, with the kits and samples skipped (to
 /// be shown). An unreadable file is an error.
 pub fn load_kits(path: &Path) -> Result<Option<KitsRead>, String> {
-    match fs::read_to_string(path) {
-        Ok(text) => json::parse(&text)
-            .map_err(|e| e.to_string())
-            .and_then(|v| kits_from_json(&v))
-            .map(Some)
-            .map_err(|e| format!("{}: {e}", path.display())),
-        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
-        Err(e) => Err(format!("{}: {e}", path.display())),
-    }
+    let Some(text) = read_if_present(path)? else {
+        return Ok(None);
+    };
+    json::parse(&text)
+        .map_err(|e| e.to_string())
+        .and_then(|v| kits_from_json(&v))
+        .map(Some)
+        .map_err(|e| format!("{}: {e}", path.display()))
 }
 
 /// Write the kits (through a temporary file).
 pub fn save_kits(path: &Path, kits: &[Kit]) -> io::Result<()> {
-    write_atomic(path, &(kits_to_json(kits).to_json_pretty(2) + "\n"))
+    write_atomic(path, kits_to_json(kits).to_file_text())
 }
 
 /// Write `path` through a temporary file next to it (`<name>.tmp`), flushed
@@ -328,11 +317,10 @@ fn write_synced(path: &Path, bytes: &[u8]) -> io::Result<()> {
 /// shown). A file that cannot be read or parsed is an error (the caller must
 /// not overwrite it).
 pub fn load(path: &Path) -> Result<Option<(Library, LoadReport)>, String> {
-    match fs::read_to_string(path) {
-        Ok(text) => Library::parse(&text).map(Some).map_err(|e| format!("{}: {e}", path.display())),
-        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
-        Err(e) => Err(format!("{}: {e}", path.display())),
-    }
+    let Some(text) = read_if_present(path)? else {
+        return Ok(None);
+    };
+    Library::parse(&text).map(Some).map_err(|e| format!("{}: {e}", path.display()))
 }
 
 /// Write `library` to `path` through a temporary file, so a crash never

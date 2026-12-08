@@ -3,8 +3,10 @@
 //! to `settings.json` half a second after the last change.
 
 use ordrumbox_core::num;
+use ordrumbox_dsp::MasterSettings;
+use ordrumbox_dsp::ReturnSettings;
+use ordrumbox_engine::SampleBank;
 use ordrumbox_engine::offline::{self, RenderSetup};
-use ordrumbox_engine::{MasterSettings, ReturnSettings, SampleBank};
 use std::sync::Arc;
 
 /// The seed of the exports' random draws: the same library exports the same file.
@@ -37,39 +39,42 @@ impl OutputPanel {
 impl Session {
     /// The master bus and the returns' settings from `settings.json`, if it has some.
     pub(super) fn load_master(&mut self) {
-        if let Some(value) = self.saving.setting(master::SECTION.name) {
+        if let Some(value) = self.saving.setting(master::SECTION.name()) {
             let (master, issues) = master::SECTION.read_json(&value);
             self.status.extend(issues.into_iter().map(|issue| format!("settings.json: {issue}")));
-            self.set_master(master, false);
+            self.use_master(master);
         }
-        if let Some(value) = self.saving.setting(returns::SECTION.name) {
+        if let Some(value) = self.saving.setting(returns::SECTION.name()) {
             let (returns, issues) = returns::SECTION.read_json(&value);
             self.status.extend(issues.into_iter().map(|issue| format!("settings.json: {issue}")));
-            self.set_returns(returns, false);
+            self.use_returns(returns);
         }
     }
 
-    /// Use `master` (clamped); `save`: write it to `settings.json` soon.
-    pub(super) fn set_master(&mut self, master: MasterSettings, save: bool) {
+    /// Use `master` (clamped), as `settings.json` has it.
+    fn use_master(&mut self, master: MasterSettings) {
         self.output_panel.master = master.clamped();
         if let Some(controller) = self.playback.controller_mut() {
             controller.set_master(self.output_panel.master);
         }
-        if save {
-            self.saving.master.touch();
-        }
+    }
+
+    /// Use `master` (clamped), written to `settings.json` soon.
+    pub(super) fn set_master(&mut self, master: MasterSettings) {
+        self.use_master(master);
+        self.saving.master.touch();
     }
 
     /// Setting `key` of the master bus at `value`.
     pub(super) fn set_master_value(&mut self, key: &str, value: f64) {
-        self.set_master(master::SECTION.set(self.output_panel.master, key, value), true);
+        self.set_master(master::SECTION.set(self.output_panel.master, key, value));
         let shown = master::SECTION.get(&self.output_panel.master, key);
         self.not_undoable(&format!("master: {key} {}", num::text(shown)));
     }
 
     /// The shared returns at `returns` (clamped), for playback and the
-    /// renders; `save`: write them to `settings.json` soon.
-    pub(super) fn set_returns(&mut self, returns: ReturnSettings, save: bool) {
+    /// renders, as `settings.json` has them.
+    pub(super) fn use_returns(&mut self, returns: ReturnSettings) {
         self.output_panel.returns = returns.clamped();
         if let Some(controller) = self.playback.controller_mut() {
             controller.set_returns(self.output_panel.returns);
@@ -77,15 +82,18 @@ impl Session {
         if let Some(render) = &mut self.render {
             render.returns = self.output_panel.returns;
         }
-        if save {
-            self.saving.master.touch();
-        }
+    }
+
+    /// The shared returns at `returns` (clamped), written to `settings.json` soon.
+    pub(super) fn set_returns(&mut self, returns: ReturnSettings) {
+        self.use_returns(returns);
+        self.saving.master.touch();
     }
 
     /// The offline renders' setup on `bank` and `kit`, with the returns the
     /// player has; none without a sample.
     pub(super) fn render_setup(&self, bank: &Arc<SampleBank>, kit: String) -> Option<RenderSetup> {
-        (!bank.samples.is_empty()).then(|| RenderSetup {
+        (!bank.samples().is_empty()).then(|| RenderSetup {
             bank: bank.clone(),
             scales: self.generators.scales.clone(),
             synths: self.synths.presets.clone(),
@@ -98,7 +106,7 @@ impl Session {
 
     /// Setting `key` of the returns at `value`.
     pub(super) fn set_returns_value(&mut self, key: &str, value: f64) {
-        self.set_returns(returns::SECTION.set(self.output_panel.returns, key, value), true);
+        self.set_returns(returns::SECTION.set(self.output_panel.returns, key, value));
         let shown = returns::SECTION.get(&self.output_panel.returns, key);
         self.not_undoable(&format!("returns: {key} {}", num::text(shown)));
     }
@@ -110,8 +118,10 @@ impl Session {
         }
         let path = store::settings_path()?;
         let panel = &self.output_panel;
-        let saved = store::save_setting(&path, master::SECTION.name, master::SECTION.to_json(&panel.master))
-            .and_then(|()| store::save_setting(&path, returns::SECTION.name, returns::SECTION.to_json(&panel.returns)));
+        let saved = store::save_setting(&path, master::SECTION.name(), master::SECTION.to_json(&panel.master))
+            .and_then(|()| {
+                store::save_setting(&path, returns::SECTION.name(), returns::SECTION.to_json(&panel.returns))
+            });
         if let Err(e) = saved {
             self.save_failed(format!("settings not saved: {}: {e}", path.display()));
         }

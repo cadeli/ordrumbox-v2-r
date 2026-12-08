@@ -46,8 +46,8 @@ pub(super) fn settings_and_lfos(
         if track.mute && track.volume_lfo.is_none() {
             strip.volume = track.volume as f32;
         }
-        let mut lfo = strip_lfo(i, track, false, span.first_tick, span.ticks)
-            .unwrap_or(StripLfo { track: i, ..StripLfo::default() });
+        let mut lfo =
+            strip_lfo(i, track, span.first_tick, span.ticks).unwrap_or(StripLfo { track: i, ..StripLfo::default() });
         set_per_tick(&mut strip.volume, &mut lfo.volume, &volumes);
         if !song.automations.is_empty() {
             set_lanes(song, &track.name, &positions, &mut strip, &mut lfo);
@@ -70,9 +70,9 @@ fn volumes(song: &Song, tracks: &[Track], t: usize, positions: &[f64]) -> Vec<Op
         let is_silent = match silence {
             Some((at, is_silent)) if at == step => is_silent,
             _ => {
-                let is_silent = is_silent(tracks, t, &song.automations, step);
-                silence = Some((step, is_silent));
-                is_silent
+                let silent_now = is_silent(tracks, t, &song.automations, step);
+                silence = Some((step, silent_now));
+                silent_now
             }
         };
         volumes.push(if is_silent {

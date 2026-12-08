@@ -8,7 +8,6 @@
 //! when `updates.check` is false, and on demand from Help.
 
 use std::io;
-use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::thread;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -16,12 +15,9 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use ordrumbox_core::json::{self, Object, Value};
 use ordrumbox_core::num;
 
-/// This program's version.
-pub const CURRENT: &str = env!("CARGO_PKG_VERSION");
-/// This build, as the user is shown it: the version alone for a release, else
-/// followed by `dev`, the commit (`+dirty` with local changes) and its date
-/// (`build.rs`).
-pub const BUILD: &str = concat!(env!("CARGO_PKG_VERSION"), env!("ORDRUMBOX_BUILD"));
+use crate::Waker;
+use crate::version::CURRENT;
+
 /// The latest release, as JSON (`tag_name`, `html_url`).
 const API_URL: &str = "https://api.github.com/repos/cadeli/ordrumbox-v2-r/releases/latest";
 /// Where every release page of this repository starts: a page given
@@ -199,33 +195,12 @@ fn fetch() -> Result<Answer, String> {
     }
 }
 
-/// Called from another thread (the update check, the MCP link) once it has
-/// sent something, to wake the UI.
-#[derive(Clone)]
-pub struct Waker(Arc<dyn Fn() + Send + Sync>);
-
-impl Waker {
-    pub fn new(wake: impl Fn() + Send + Sync + 'static) -> Self {
-        Self(Arc::new(wake))
-    }
-
-    pub fn wake(&self) {
-        (self.0)();
-    }
-}
-
-impl std::fmt::Debug for Waker {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str("Waker")
-    }
-}
-
 /// A check under way.
 #[derive(Debug)]
 pub struct Check {
     receiver: Receiver<Outcome>,
     /// Asked from Help (its outcome is always told).
-    pub manual: bool,
+    manual: bool,
 }
 
 impl Check {
@@ -242,6 +217,12 @@ impl Check {
         Self { receiver, manual }
     }
 
+    /// Whether it was asked from Help.
+    #[must_use]
+    pub fn is_manual(&self) -> bool {
+        self.manual
+    }
+
     /// Its outcome, once there is one.
     pub fn poll(&self) -> Option<Outcome> {
         match self.receiver.try_recv() {
@@ -252,28 +233,9 @@ impl Check {
     }
 }
 
-/// Open `url` with the system: a web page in the default browser, a folder
-/// in the Finder or the Explorer.
-pub fn open_with_system(url: &str) -> Result<(), String> {
-    let mut command = if cfg!(windows) {
-        crate::process::command("rundll32", &["url.dll,FileProtocolHandler", url])
-    } else if cfg!(target_os = "macos") {
-        crate::process::command("open", &[url])
-    } else {
-        crate::process::command("xdg-open", &[url])
-    };
-    let status = command.status().map_err(|e| format!("cannot open {url}: {e}"))?;
-    if status.success() { Ok(()) } else { Err(format!("cannot open {url}: {status}")) }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn build_starts_with_the_version() {
-        assert!(BUILD.starts_with(CURRENT));
-    }
 
     #[test]
     fn versions_compare_as_numbers() {

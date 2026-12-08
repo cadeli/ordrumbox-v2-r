@@ -3,6 +3,7 @@
 
 use super::Session;
 use ordrumbox_engine::Mode;
+use ordrumbox_logic::UndoStep;
 use std::time::{Duration, Instant};
 
 /// Taps older than this start a new count.
@@ -48,8 +49,8 @@ impl Session {
 
     /// F9: the click on every beat, on or off.
     pub fn toggle_metronome(&mut self) {
-        self.transport.metronome = !self.transport.metronome;
-        self.message = if self.transport.metronome { "metronome on" } else { "metronome off" }.into();
+        self.transport.is_metronome_on = !self.transport.is_metronome_on;
+        self.message = if self.transport.is_metronome_on { "metronome on" } else { "metronome off" }.into();
     }
 }
 
@@ -78,8 +79,8 @@ impl Session {
     pub(super) fn set_tempo(&mut self, bpm: f64) {
         let bpm = ordrumbox_core::song::clamp_bpm(bpm.round());
         let changed = match self.tempo_song() {
-            Some(s) => self.editor.set_song_bpm(s, bpm, true),
-            None => self.editor.set_bpm(bpm, true),
+            Some(s) => self.editor.set_song_bpm(s, bpm, UndoStep::Joined),
+            None => self.editor.set_bpm(bpm, UndoStep::Joined),
         };
         if changed {
             self.edited();

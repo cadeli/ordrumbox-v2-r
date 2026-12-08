@@ -5,7 +5,6 @@
 use std::collections::HashSet;
 
 use ordrumbox_core::Issue;
-use ordrumbox_core::instruments::catalog;
 
 use crate::kit::{Kit, KitSample, KitsRead};
 
@@ -15,27 +14,6 @@ use crate::kit::{Kit, KitSample, KitsRead};
 pub struct KitFolder {
     pub name: String,
     pub paths: Vec<String>,
-}
-
-/// The instrument a file name gives; `None` when it gives none.
-#[must_use]
-pub fn key_from_file_name(file_name: &str) -> Option<String> {
-    catalog().from_file_name(file_name).map(|i| i.id.clone())
-}
-
-impl KitSample {
-    /// A sample nothing describes: named after its file, its instrument
-    /// guessed from that name, every setting at its default.
-    #[must_use]
-    pub fn from_file(path: &str) -> Self {
-        let file_name = path.rsplit_once('/').map_or(path, |(_, name)| name);
-        Self {
-            key: key_from_file_name(file_name),
-            display_name: file_name.to_owned(),
-            path: path.to_owned(),
-            ..Self::default()
-        }
-    }
 }
 
 /// The kits: those `described` (the shipped `kits.json`, each kit of the

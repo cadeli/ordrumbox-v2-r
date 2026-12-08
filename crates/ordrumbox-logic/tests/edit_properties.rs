@@ -12,6 +12,7 @@
 )]
 
 mod shipped;
+use ordrumbox_logic::UndoStep;
 use shipped::styles;
 
 use std::collections::BTreeSet;
@@ -219,7 +220,7 @@ impl Fuzz {
                 let key = self.pick(&["velocity", "pitch", "probability"]);
                 let value = Value::Number((self.number(0.0, 1.0) * 10.0).round() / 10.0);
                 let coalesce = self.coin();
-                self.editor.update_note(p, t, n, &[(key, value)], None, coalesce);
+                self.editor.update_note(p, t, n, &[(key, value)], None, undo_step(coalesce));
                 Outcome::new("update_note", coalesce)
             }
             6 => {
@@ -275,7 +276,7 @@ impl Fuzz {
                 ]);
                 let value = Value::Number(self.number(min, max).round());
                 let coalesce = self.coin();
-                self.editor.update_track(p, t, &[(key, value)], None, coalesce);
+                self.editor.update_track(p, t, &[(key, value)], None, undo_step(coalesce));
                 Outcome::new("update_track", coalesce)
             }
             15 => {
@@ -292,7 +293,7 @@ impl Fuzz {
             }
             17 => {
                 let (value, coalesce) = (self.number(0.0, 10.0).round(), self.coin());
-                self.editor.set_steps_per_beat(p, t, value, coalesce);
+                self.editor.set_steps_per_beat(p, t, value, undo_step(coalesce));
                 Outcome::new("set_steps_per_beat", coalesce)
             }
             18 => {
@@ -350,7 +351,7 @@ impl Fuzz {
             }
             29 => {
                 let (bpm, coalesce) = (self.pick(&[0.0, 90.0, 120.0, 174.0, f64::NAN]), self.coin());
-                self.editor.set_bpm(bpm, coalesce);
+                self.editor.set_bpm(bpm, undo_step(coalesce));
                 Outcome::new("set_bpm", coalesce)
             }
             30 => {
@@ -528,17 +529,17 @@ impl Fuzz {
             match what {
                 0 => {
                     let velocity = Value::Number((x * 100.0).round() / 100.0);
-                    self.editor.update_track(p, t, &[("velocity", velocity)], Some("Volume"), true);
+                    self.editor.update_track(p, t, &[("velocity", velocity)], Some("Volume"), UndoStep::Joined);
                 }
                 1 => {
                     let velocity = Value::Number((x * 100.0).round() / 100.0);
-                    self.editor.update_note(p, t, n, &[("velocity", velocity)], None, true);
+                    self.editor.update_note(p, t, n, &[("velocity", velocity)], None, UndoStep::Joined);
                 }
                 2 => {
-                    self.editor.set_bpm(60.0 + (x * 120.0).round(), true);
+                    self.editor.set_bpm(60.0 + (x * 120.0).round(), UndoStep::Joined);
                 }
                 3 => {
-                    self.editor.set_steps_per_beat(p, t, 1.0 + (x * 7.0).round(), true);
+                    self.editor.set_steps_per_beat(p, t, 1.0 + (x * 7.0).round(), UndoStep::Joined);
                 }
                 _ => {
                     self.editor.nudge_note(p, t, n, nudge);
@@ -818,4 +819,9 @@ fn compacting_keeps_what_plays() {
         while editor.undo().is_some() {}
         assert_eq!(editor.library().patterns[0], pattern, "case {case}: undone");
     }
+}
+
+/// The undo step of an edit drawn as joined or not.
+fn undo_step(joined: bool) -> UndoStep {
+    if joined { UndoStep::Joined } else { UndoStep::Own }
 }

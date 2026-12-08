@@ -194,7 +194,7 @@ impl KitSet {
             for (name, bytes) in &files {
                 store::write_atomic(&dir.join(name), bytes)?;
             }
-            store::write_atomic(&dir.join(KIT_FILE), copy.to_mapping_json().to_json_pretty(2) + "\n")
+            store::write_atomic(&dir.join(KIT_FILE), copy.to_mapping_json().to_file_text())
         };
         if let Err(e) = write() {
             let cleaned = match fs::remove_dir_all(dir) {
@@ -214,7 +214,7 @@ impl KitSet {
     /// Kit `kit`'s mapping (no audio) to `path`.
     pub fn export_mapping(&self, kit: usize, path: &Path) -> Result<String, String> {
         let kit = self.kits.get(kit).ok_or("No drumkit selected")?;
-        store::write_atomic(path, kit.to_mapping_json().to_json_pretty(2) + "\n")
+        store::write_atomic(path, kit.to_mapping_json().to_file_text())
             .map_err(|e| format!("{}: {e}", path.display()))?;
         Ok(format!("Saved drumkit \"{}\" to {}", kit.name, path.display()))
     }

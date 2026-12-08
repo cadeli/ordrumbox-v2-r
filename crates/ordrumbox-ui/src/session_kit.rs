@@ -2,10 +2,11 @@
 //! analysis, and what its keys do (hear, remove, normalize, export).
 
 use super::session_confirm::Pending;
+use super::session_types::MainEditor;
 use super::{Session, session_grid};
 use crate::kits::KitSet;
 use crate::menu_action::InstrumentAction;
-use crate::panel::{Dropdown, Id, KIT_TITLE};
+use crate::panel::{Dropdown, Id};
 use crate::scale::Scale;
 use crate::view::KitView;
 use crate::{theme, view};
@@ -14,6 +15,7 @@ use ordrumbox_core::num::step_index;
 use ordrumbox_engine::analysis;
 use ordrumbox_engine::analysis::Analysis;
 use ordrumbox_engine::kit::KitSample;
+use ordrumbox_engine::kit::edit::KitText;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -53,6 +55,11 @@ impl Session {
         self.kit_editor.is_open()
     }
 
+    /// The editor in the main place, chosen here only.
+    pub fn main_editor(&self) -> MainEditor {
+        MainEditor::of(self.workspace, self.kit_editor.is_open())
+    }
+
     /// The kit editor's selected sample and the kit's sample count, when open.
     pub fn kit_list(&self) -> Option<(usize, usize)> {
         Some((self.kit_editor.sample?, self.kit_sample_count()))
@@ -63,7 +70,7 @@ impl Session {
         self.kit().map_or(0, |k| k.samples.len())
     }
 
-    /// Ctrl+K: the kit editor (the drumkit manager), open or closed. On open,
+    /// Ctrl+K: the kit editor (the kit editor), open or closed. On open,
     /// the sample the editor track plays in the kit in use is selected, if it
     /// has one; no sample in that kit (synth, another kit) leaves the first
     /// selected.
@@ -84,11 +91,11 @@ impl Session {
 
     /// The analysis of the sample shown, computed when it changes.
     pub(super) fn update_analysis(&mut self) {
-        let url = self.kit_editor.sample.and_then(|s| self.kits.sample(self.kit_index, s)).map(|i| i.path.clone());
-        match url {
-            Some(url) if self.kit_editor.analysis.as_ref().is_some_and(|(u, _)| *u == url) => {}
-            Some(url) => {
-                self.kit_editor.analysis = self.kits.buffer(&url).map(|b| (url.clone(), analysis::analyze(b)));
+        let path = self.kit_editor.sample.and_then(|s| self.kits.sample(self.kit_index, s)).map(|s| s.path.clone());
+        match path {
+            Some(path) if self.kit_editor.analysis.as_ref().is_some_and(|(p, _)| *p == path) => {}
+            Some(path) => {
+                self.kit_editor.analysis = self.kits.buffer(&path).map(|b| (path.clone(), analysis::analyze(b)));
             }
             None => self.kit_editor.analysis = None,
         }
@@ -106,7 +113,7 @@ impl Session {
         self.saving.kits.clear();
         self.track_analysis.borrow_mut().clear();
         let (bank, errors) = self.kits.bank();
-        self.roots = bank.samples.iter().filter_map(|s| Some((s.sample.key.clone()?, s.sample.root_midi?))).collect();
+        self.roots = bank.samples().iter().filter_map(|s| Some((s.sample.key.clone()?, s.sample.root_midi?))).collect();
         let bank = Arc::new(bank);
         if let Some(controller) = self.playback.controller_mut() {
             controller.set_bank(bank.clone());
@@ -150,9 +157,9 @@ impl Session {
     /// `semitones` above its own pitch.
     pub fn kit_audition(&mut self, semitones: f64) {
         let Some(sample) = self.kit_editor.sample else { return };
-        let Some(url) = self.kits.sample(self.kit_index, sample).map(|i| i.path.clone()) else { return };
+        let Some(path) = self.kits.sample(self.kit_index, sample).map(|s| s.path.clone()) else { return };
         if let Some(controller) = self.playback.controller_mut()
-            && let Some(index) = controller.bank().find_path(&url)
+            && let Some(index) = controller.bank().find_path(&path)
         {
             controller.audition_sample(index, semitones);
         }
@@ -196,13 +203,17 @@ impl Session {
         let fitted = |text: &str, rect: Rect| -> String { text.chars().take(chars_in(rect.w, scale)).collect() };
         let text = |text: String| if text.is_empty() { None } else { Some(text) };
         let title = layout.title_rect();
-        let (shown, color) = match text(kit_text(kit, KIT_TITLE)) {
+        let (shown, color) = match text(kit.text(KitText::Title).to_owned()) {
             Some(t) => (t, theme::text()),
             None => ("(click to name it)".to_owned(), panel::dim()),
         };
-        items.push(Item::new(Some(Id::KitText(KIT_TITLE)), title, Kind::Text { text: fitted(&shown, title), color }));
+        items.push(Item::new(
+            Some(Id::KitText(KitText::Title)),
+            title,
+            Kind::Text { text: fitted(&shown, title), color },
+        ));
         let desc = layout.desc_rect(0);
-        let lines = match text(kit_text(kit, KIT_DESC)) {
+        let lines = match text(kit.text(KitText::Description).to_owned()) {
             Some(d) => song_view::wrap(&d, chars_in(desc.w, scale)).into_iter().map(|l| (l, theme::text())).collect(),
             None => vec![("(click to write about the kit)".to_owned(), panel::dim())],
         };
@@ -213,7 +224,7 @@ impl Session {
             if line == last && lines.len() > view::KIT_DESC_LINES {
                 text = format!("{}...", fitted(&text, Rect { w: rect.w - text_width("...", scale), ..rect }));
             }
-            items.push(Item::new(Some(Id::KitText(KIT_DESC)), rect, Kind::Text { text, color }));
+            items.push(Item::new(Some(Id::KitText(KitText::Description)), rect, Kind::Text { text, color }));
         }
         let column = layout.played_by_rect();
         let played_by = Rect { w: text_width(PLAYED_BY, scale).min(column.w), ..column };
@@ -239,16 +250,19 @@ impl Session {
     }
 
     /// The text entry of the kit's title or description.
-    pub(super) fn kit_text_entry(&mut self, key: &'static str) {
+    pub(super) fn kit_text_entry(&mut self, which: KitText) {
         let Some(kit) = self.kit() else { return };
-        let title = if key == KIT_TITLE { "Kit title:" } else { "Kit description:" };
-        let text = kit_text(kit, key);
-        self.show_entry(Id::KitText(key), None, title.into(), text);
+        let title = match which {
+            KitText::Title => "Kit title:",
+            KitText::Description => "Kit description:",
+        };
+        let text = kit.text(which).to_owned();
+        self.show_entry(Id::KitText(which), None, title.into(), text);
     }
 
     /// The kit's title or description confirmed: saved with the kits.
-    pub(super) fn commit_kit_text(&mut self, key: &str, text: &str) {
-        if let Some(message) = self.kits.kit_mut(self.kit_index).and_then(|k| k.set_text(key, text.trim())) {
+    pub(super) fn commit_kit_text(&mut self, which: KitText, text: &str) {
+        if let Some(message) = self.kits.kit_mut(self.kit_index).and_then(|k| k.set_text(which, text.trim())) {
             self.message = match self.kits.save() {
                 Ok(()) => message,
                 Err(e) => e,
@@ -302,13 +316,13 @@ impl Session {
     pub(super) fn kit_view(&self, first: usize) -> Option<KitView<'_>> {
         let sample = self.kit_editor.sample?;
         let kit = self.kit()?;
-        let samples = kit.samples.iter().map(|i| sample_file_name(&i.path)).collect();
+        let samples = kit.samples.iter().map(|s| sample_file_name(&s.path)).collect();
         let selected = kit.samples.get(sample);
         let analysis = self
             .kit_editor
             .analysis
             .as_ref()
-            .filter(|(url, _)| selected.is_some_and(|i| i.path == *url))
+            .filter(|(path, _)| selected.is_some_and(|s| s.path == *path))
             .map(|(_, a)| a);
         let facts = kit_facts(selected, self.kit_editor.files.1.as_deref(), analysis);
         let overlay = match (selected, analysis) {
@@ -367,9 +381,8 @@ fn kit_facts(
 ) -> Vec<(&'static str, String)> {
     let unknown = || "-".to_owned();
     let db = |v: f64| if v.is_finite() { format!("{v:.1} dB") } else { unknown() };
-    let detected = sample.map_or_else(unknown, |i| {
-        let name = if i.display_name.is_empty() { &i.path } else { &i.display_name };
-        catalog().from_file_name(name).map_or_else(|| "none".to_owned(), |d| d.id.clone())
+    let detected = sample.map_or_else(unknown, |s| {
+        catalog().from_file_name(s.shown_name()).map_or_else(|| "none".to_owned(), |d| d.id.clone())
     });
     let facts = vec![
         ("Pitch", analysis.and_then(|a| a.note).map_or_else(unknown, |n| n.to_string())),
@@ -381,7 +394,7 @@ fn kit_facts(
             "File",
             file.and_then(Path::file_name)
                 .map(|name| name.to_string_lossy().into_owned())
-                .or_else(|| sample.map(|i| sample_file_name(&i.path).to_owned()))
+                .or_else(|| sample.map(|s| sample_file_name(&s.path).to_owned()))
                 .unwrap_or_else(unknown),
         ),
     ];
@@ -389,16 +402,10 @@ fn kit_facts(
     facts
 }
 
-/// The kit's description key, as `kits.json` has it (its title's: [`KIT_TITLE`]).
-pub(super) const KIT_DESC: &str = "desc";
 /// The title of the table's last column.
 const PLAYED_BY: &str = "Played by track";
 
 /// The kit's text of `key` (empty when it has none).
-fn kit_text(kit: &ordrumbox_engine::kit::Kit, key: &str) -> String {
-    kit.extra.get(key).and_then(|v| v.as_str()).unwrap_or_default().to_owned()
-}
-
 /// The instruments to choose from for a sample of instrument `key`: the
 /// catalog's, and `key` first when the catalog has no such instrument (a
 /// sample nothing was detected for), so that the select shows what it is.
@@ -448,8 +455,9 @@ mod tests {
 
     use crate::kits::KitSet;
     use ordrumbox_core::Library;
+    use ordrumbox_dsp::SampleBuffer;
+    use ordrumbox_engine::SampleBank;
     use ordrumbox_engine::kit::{BankSample, Kit};
-    use ordrumbox_engine::{SampleBank, SampleBuffer};
 
     use crate::test_support::{SIZE, click};
 
@@ -473,12 +481,12 @@ mod tests {
             |key: &str, path: &str| KitSample { key: Some(key.into()), path: path.into(), ..Default::default() };
         let samples: Vec<_> = samples.iter().map(|&(key, path)| sample(key, path)).collect();
         let buffer = Arc::new(SampleBuffer::mono(vec![0.25, -0.5, 0.1], 44_100));
-        let bank = SampleBank {
-            samples: samples
+        let bank = SampleBank::from_samples(
+            samples
                 .iter()
                 .map(|s| BankSample { kit: "real".into(), sample: s.clone(), buffer: buffer.clone() })
                 .collect(),
-        };
+        );
         let kits = vec![Kit { name: "real".into(), samples, ..Kit::default() }];
         let mut s = Session::new(library, KitSet::new(kits, &bank, None, None, None), Vec::new());
         s.set_size(SIZE);
@@ -534,7 +542,7 @@ mod tests {
             {"name":"BASS","useSynth":true},
             {"name":"OTHER","autoAssign":false,"samplePath":"other/x.wav"}]}]}"#;
         let mut s = session_with_tracks(library, &[("KICK", "real/kick.wav"), ("WEIRD", "real/x.wav")]);
-        let cursor = |track| view::Cursor { track, beat: 0, step: 0 };
+        let cursor = |track| ordrumbox_logic::block::StepAt { track, beat: 0, step: 0 };
         // The sound of the cursor's track, not the first row of the table.
         s.selection.cursor = Some(cursor(1));
         s.toggle_kit_editor();
@@ -622,7 +630,7 @@ mod tests {
     #[test]
     fn the_sound_tab_picks_the_instrument_by_category_among_the_sampled_ones() {
         let mut s = session_of(&[("KICK", "real/kick.wav"), ("COWBELL", "real/bell.wav"), ("SNARE", "real/sn.wav")]);
-        s.selection.cursor = Some(view::Cursor { track: 0, beat: 0, step: 0 });
+        s.selection.cursor = Some(ordrumbox_logic::block::StepAt::FIRST);
         s.editors.tab = crate::panel::EditorTab::Sound;
         let (x, y) = item_at(&s, Id::Instrument);
         assert!(click(&mut s, x, y));
@@ -687,15 +695,15 @@ mod tests {
     #[test]
     fn the_text_entries_open_at_the_mouse() {
         let mut s = session();
-        let (x, y) = item_at(&s, Id::KitText(KIT_DESC));
+        let (x, y) = item_at(&s, Id::KitText(KitText::Description));
         assert!(click(&mut s, x, y));
         let entry = s.chrome.widgets.entry().expect("the entry");
-        assert_eq!(entry.id, Id::KitText(KIT_DESC));
+        assert_eq!(entry.id, Id::KitText(KitText::Description));
         let r = entry.rect(SIZE.0, SIZE.1, SIZE.2);
         assert_eq!((r.x + 12, r.y + 22), (x, y), "its field starts at the mouse");
         // Near the window's edge, it stays inside.
         s.chrome.widgets.pointer = (SIZE.0 - 2, SIZE.1 - 2);
-        s.kit_text_entry(KIT_TITLE);
+        s.kit_text_entry(KitText::Title);
         let r = s.chrome.widgets.entry().unwrap().rect(SIZE.0, SIZE.1, SIZE.2);
         assert!(r.x + r.w <= SIZE.0 && r.y + r.h <= SIZE.1);
     }

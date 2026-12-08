@@ -3,10 +3,10 @@
 
 use std::sync::Arc;
 
-use ordrumbox_core::instruments::NOT_FOUND;
+use ordrumbox_core::instruments::{NOT_FOUND, catalog};
 use ordrumbox_core::json::{Object, Value};
 use ordrumbox_core::num::db_to_gain;
-use ordrumbox_core::{Issue, refusal};
+use ordrumbox_core::{Issue, SetField, json_record};
 use ordrumbox_dsp::{SampleBuffer, SampleShape};
 
 use crate::wav;
@@ -20,58 +20,92 @@ pub const DEFAULT_DECAY_MS: f64 = 500.0;
 /// Attack used when a kit gives none, ms.
 pub const DEFAULT_ATTACK_MS: f64 = 5.0;
 
-/// One sample of a kit, as listed in drumkits.json.
-#[derive(Debug, Clone, PartialEq, Default)]
-pub struct KitSample {
-    /// Matching key, the instrument the sample is: `KICK`, `SNARE`,
-    /// `CHH`…; `None` when it is none the catalog knows.
-    pub key: Option<String>,
-    pub display_name: String,
-    /// Path under `assets/kits/` (or the user's samples folder), also the
-    /// sample id tracks refer to.
-    pub path: String,
-    /// Decay to -60 dB, ms, when the kit sets one (see [`KitSample::decay_ms`]).
-    pub decay_ms: Option<f64>,
-    /// MIDI note the sample sounds at unpitched (`rootMidi`), when known:
-    /// the note MIDI files map pitch 0 to.
-    pub root_midi: Option<f64>,
-    /// Peak level the kit measured, dB (`peakDb`), kept as written.
-    pub peak_db: Option<f64>,
-    /// Where reading starts, ms into the sample.
-    pub start_ms: f64,
-    /// Where reading ends, ms into the sample, when the kit sets one: else the sample's end.
-    pub end_ms: Option<f64>,
-    /// Read the region backwards.
-    pub reverse: bool,
-    /// Read the region over and over until the decay ends it (`loop`).
-    pub looping: bool,
-    /// Where the loop starts and ends, ms into the sample, when the kit sets
-    /// them (`loopStart`, `loopEnd`): else the region's start and end.
-    pub loop_start_ms: Option<f64>,
-    pub loop_end_ms: Option<f64>,
-    /// Attack, ms, when the kit sets one (see [`KitSample::attack_ms`]).
-    pub attack_ms: Option<f64>,
-    /// Time kept at the peak before the decay, ms.
-    pub hold_ms: f64,
-    /// Hold the peak until the note ends, the decay then being its release (`gate`).
-    pub gated: bool,
-    /// Gain trim, dB (`gainDb`).
-    pub gain_db: f64,
-    /// Transposition, semitones.
-    pub transpose: f64,
-    /// Other keys of the entry, written back as they came.
-    pub extra: Object,
+json_record! {
+    /// One sample of a kit, as kits.json lists it. The table's order is the
+    /// order of the keys in the file.
+    pub struct KitSample {
+        display_name: String = String::new() => "displayName" | "display_name",
+        /// Matching key, the instrument the sample is: `KICK`, `SNARE`,
+        /// `CHH`…; `None` when it is none the catalog knows (written `NOT_FOUND`).
+        key: Option<String> = None => "key",
+        /// Path under `assets/kits/` (or the user's samples folder), also the
+        /// sample id tracks refer to.
+        path: String = String::new() => "path" | "url",
+        /// Peak level the kit measured, dB, kept as written.
+        peak_db: Option<f64> = None => "peakDb",
+        /// MIDI note the sample sounds at unpitched, when known: the note
+        /// MIDI files map pitch 0 to.
+        root_midi: Option<f64> = None => "rootMidi",
+        /// Decay to -60 dB, ms, when the kit sets one (see [`KitSample::used_decay_ms`]).
+        decay_ms: Option<f64> = None => "decay",
+        /// Where reading starts, ms into the sample.
+        start_ms: f64 = 0.0 => "start",
+        /// Where reading ends, ms into the sample, when the kit sets one: else the sample's end.
+        end_ms: Option<f64> = None => "end",
+        /// Read the region backwards.
+        reverse: bool = false => "reverse",
+        /// Read the region over and over until the decay ends it.
+        looping: bool = false => "loop",
+        /// Where the loop starts and ends, ms into the sample, when the kit sets
+        /// them: else the region's start and end.
+        loop_start_ms: Option<f64> = None => "loopStart",
+        loop_end_ms: Option<f64> = None => "loopEnd",
+        /// Attack, ms, when the kit sets one (see [`KitSample::used_attack_ms`]).
+        attack_ms: Option<f64> = None => "attack",
+        /// Time kept at the peak before the decay, ms.
+        hold_ms: f64 = 0.0 => "hold",
+        /// Hold the peak until the note ends, the decay then being its release.
+        gated: bool = false => "gate",
+        /// Gain trim, dB.
+        gain_db: f64 = 0.0 => "gainDb",
+        /// Transposition, semitones.
+        transpose: f64 = 0.0 => "transpose" | "tune",
+    }
+    other_fields {
+        /// Other keys of the entry, written back as they came.
+        extra: Object = Object::new(),
+    }
 }
 
+/// The instrument a file name gives; `None` when it gives none.
+#[must_use]
+pub fn key_from_file_name(file_name: &str) -> Option<String> {
+    catalog().from_file_name(file_name).map(|i| i.id.clone())
+}
+
+/// The keys kits.json holds even at their default.
+const ALWAYS_WRITTEN: [&str; 3] = ["displayName", "key", "path"];
+
 impl KitSample {
-    /// Decay to -60 dB, ms (500 when the kit sets none).
-    pub fn decay_ms(&self) -> f64 {
+    /// A sample nothing describes: named after its file, its instrument
+    /// guessed from that name, every setting at its default.
+    #[must_use]
+    pub fn from_file(path: &str) -> Self {
+        let file_name = path.rsplit_once('/').map_or(path, |(_, name)| name);
+        Self {
+            key: key_from_file_name(file_name),
+            display_name: file_name.to_owned(),
+            path: path.to_owned(),
+            ..Self::default()
+        }
+    }
+
+    /// Decay to -60 dB, ms, as played: 500 when the kit sets none.
+    #[must_use]
+    pub fn used_decay_ms(&self) -> f64 {
         self.decay_ms.unwrap_or(DEFAULT_DECAY_MS)
     }
 
-    /// Attack, ms (5 when the kit sets none).
-    pub fn attack_ms(&self) -> f64 {
+    /// Attack, ms, as played: 5 when the kit sets none.
+    #[must_use]
+    pub fn used_attack_ms(&self) -> f64 {
         self.attack_ms.unwrap_or(DEFAULT_ATTACK_MS)
+    }
+
+    /// The name the sample is shown by: its display name, else its path.
+    #[must_use]
+    pub fn shown_name(&self) -> &str {
+        if self.display_name.is_empty() { &self.path } else { &self.display_name }
     }
 
     /// How the sample is read and shaped.
@@ -83,7 +117,7 @@ impl KitSample {
             looping: self.looping,
             loop_start: self.loop_start_ms.map(|ms| (ms / 1000.0) as f32),
             loop_end: self.loop_end_ms.map(|ms| (ms / 1000.0) as f32),
-            attack: (self.attack_ms() / 1000.0) as f32,
+            attack: (self.used_attack_ms() / 1000.0) as f32,
             hold: (self.hold_ms / 1000.0) as f32,
             gated: self.gated,
         }
@@ -94,176 +128,55 @@ impl KitSample {
         db_to_gain(self.gain_db)
     }
 
-    /// The sample entry at `at`, `None` without a string `path`. A value of
-    /// the wrong type takes its default and goes to `issues`.
+    /// The sample entry at `at`, `None` without a `path`. A value of the
+    /// wrong type takes its default and goes to `issues`.
     fn from_json(value: &Value, at: &str, issues: &mut Vec<Issue>) -> Option<Self> {
         let object = value.as_object()?;
-        let mut read = EntryReader { object, at, issues };
-        let path = object.get("path").or_else(|| object.get("url")).and_then(Value::as_str)?.to_owned();
-        let mut extra = Object::new();
+        let mut sample = Self::default();
         for (key, value) in object.iter() {
-            if !KNOWN_KEYS.contains(&key) {
-                extra.insert(key, value.clone());
+            match sample.set_field(key, value) {
+                SetField::Set => {}
+                SetField::WrongType => issues.push(Issue::new(format!("{at}.{key}"), Self::refusal(key, value))),
+                SetField::Unknown => _ = sample.extra.insert(key, value.clone()),
             }
         }
-        Some(Self {
-            key: read.text(&["key"]).filter(|key| !key.is_empty() && key != NOT_FOUND),
-            display_name: read.text(&["displayName", "display_name"]).unwrap_or_default(),
-            path,
-            decay_ms: read.number(&["decay"]),
-            start_ms: read.number(&["start"]).unwrap_or(0.0),
-            end_ms: read.number(&["end"]),
-            reverse: read.flag("reverse"),
-            looping: read.flag("loop"),
-            loop_start_ms: read.number(&["loopStart"]),
-            loop_end_ms: read.number(&["loopEnd"]),
-            attack_ms: read.number(&["attack"]),
-            hold_ms: read.number(&["hold"]).unwrap_or(0.0),
-            gated: read.flag("gate"),
-            root_midi: read.number(&["rootMidi"]),
-            peak_db: read.number(&["peakDb"]),
-            gain_db: read.number(&["gainDb"]).unwrap_or(0.0),
-            transpose: read.number(&["transpose", "tune"]).unwrap_or(0.0),
-            extra,
-        })
+        sample.key = sample.key.filter(|key| !key.is_empty() && key != NOT_FOUND);
+        (!sample.path.is_empty()).then_some(sample)
     }
 
-    /// The entry as kits.json holds it (`gainDb`/`transpose` only when set).
+    /// The entry as kits.json holds it: name, key and path, then the values
+    /// that differ from their default.
     pub fn to_json(&self) -> Value {
         let mut o = Object::new();
-        o.insert("displayName", Value::from(self.display_name.as_str()));
-        o.insert("key", Value::from(self.key.as_deref().unwrap_or(NOT_FOUND)));
-        o.insert("path", Value::from(self.path.as_str()));
-        if let Some(peak) = self.peak_db {
-            o.insert("peakDb", Value::Number(peak));
+        for (key, value, is_default) in self.table_fields() {
+            if !is_default || ALWAYS_WRITTEN.contains(&key) {
+                o.insert(key, value);
+            }
         }
-        if let Some(root) = self.root_midi {
-            o.insert("rootMidi", Value::Number(root));
-        }
-        if let Some(decay) = self.decay_ms {
-            o.insert("decay", Value::Number(decay));
-        }
-        self.insert_shape(&mut o);
-        if self.gain_db != 0.0 {
-            o.insert("gainDb", Value::Number(self.gain_db));
-        }
-        if self.transpose != 0.0 {
-            o.insert("transpose", Value::Number(self.transpose));
-        }
+        self.insert_key(&mut o);
         for (key, value) in self.extra.iter() {
             o.insert(key, value.clone());
         }
         Value::Object(o)
     }
 
-    /// The playback settings that differ from the defaults, as kits.json keys.
-    fn insert_shape(&self, o: &mut Object) {
-        if self.start_ms != 0.0 {
-            o.insert("start", Value::Number(self.start_ms));
-        }
-        if let Some(end) = self.end_ms {
-            o.insert("end", Value::Number(end));
-        }
-        if self.reverse {
-            o.insert("reverse", Value::Bool(true));
-        }
-        if self.looping {
-            o.insert("loop", Value::Bool(true));
-        }
-        if let Some(start) = self.loop_start_ms {
-            o.insert("loopStart", Value::Number(start));
-        }
-        if let Some(end) = self.loop_end_ms {
-            o.insert("loopEnd", Value::Number(end));
-        }
-        if let Some(attack) = self.attack_ms {
-            o.insert("attack", Value::Number(attack));
-        }
-        if self.hold_ms != 0.0 {
-            o.insert("hold", Value::Number(self.hold_ms));
-        }
-        if self.gated {
-            o.insert("gate", Value::Bool(true));
-        }
-    }
-
-    /// The entry of a kit mapping file: every field,
-    /// unset ones as null or 0.
+    /// The entry of a kit mapping file: every field, unset ones as null.
     fn to_mapping_json(&self) -> Value {
         let mut o = Object::new();
-        let opt = |v: Option<f64>| v.map_or(Value::Null, Value::Number);
-        o.insert("path", Value::from(self.path.as_str()));
-        o.insert("displayName", Value::from(self.display_name.as_str()));
-        o.insert("key", Value::from(self.key.as_deref().unwrap_or(NOT_FOUND)));
-        o.insert("rootMidi", opt(self.root_midi));
-        o.insert("peakDb", opt(self.peak_db));
-        o.insert("decay", opt(self.decay_ms));
-        o.insert("gainDb", Value::Number(self.gain_db));
-        o.insert("transpose", Value::Number(self.transpose));
-        self.insert_shape(&mut o);
+        for (key, value, _) in self.table_fields() {
+            o.insert(key, value);
+        }
+        self.insert_key(&mut o);
         Value::Object(o)
     }
-}
 
-/// `display_name`, `url`, `tune`: the keys of the web version's drumkits.json and older saves.
-const KNOWN_KEYS: [&str; 20] = [
-    "key",
-    "displayName",
-    "display_name",
-    "path",
-    "url",
-    "decay",
-    "start",
-    "end",
-    "reverse",
-    "loop",
-    "loopStart",
-    "loopEnd",
-    "attack",
-    "hold",
-    "gate",
-    "rootMidi",
-    "peakDb",
-    "gainDb",
-    "transpose",
-    "tune",
-];
-
-/// Reads the values of one sample entry at `at`, reporting the ones of the
-/// wrong type to `issues`.
-struct EntryReader<'a> {
-    object: &'a Object,
-    at: &'a str,
-    issues: &'a mut Vec<Issue>,
-}
-
-impl EntryReader<'_> {
-    /// The value under the first of `keys` the entry has (`null` is none),
-    /// as `read` takes it; `None`, and an issue, when it does not.
-    fn value<T>(&mut self, keys: &[&str], read: impl Fn(&Value) -> Option<T>) -> Option<T> {
-        let (key, raw) = keys.iter().find_map(|key| self.object.get(key).filter(|v| !v.is_null()).map(|v| (key, v)))?;
-        let value = read(raw);
-        if value.is_none() {
-            self.issues.push(Issue::new(format!("{}.{key}", self.at), refusal(raw)));
-        }
-        value
-    }
-
-    fn text(&mut self, keys: &[&str]) -> Option<String> {
-        self.value(keys, |v| v.as_str().map(str::to_owned))
-    }
-
-    fn number(&mut self, keys: &[&str]) -> Option<f64> {
-        self.value(keys, Value::as_f64)
-    }
-
-    /// A yes/no, `false` when the entry has none.
-    fn flag(&mut self, key: &str) -> bool {
-        self.value(&[key], Value::as_bool).unwrap_or(false)
+    /// The instrument key in its place, `NOT_FOUND` without one.
+    fn insert_key(&self, o: &mut Object) {
+        o.insert("key", Value::from(self.key.as_deref().unwrap_or(NOT_FOUND)));
     }
 }
 
-/// A kit's samples: `instruments` in the web version's drumkits.json and older saves.
+/// A kit's samples: `instruments` in the web version's kits file and older saves.
 fn sample_entries(value: &Value) -> Option<&[Value]> {
     ["samples", "instruments"].iter().find_map(|key| value.get(key).and_then(Value::as_array))
 }
@@ -385,7 +298,7 @@ impl Kit {
                     issues.push(Issue::new(at, "sample without a path: skipped"));
                     return None;
                 };
-                if ["displayName", "display_name"].iter().all(|key| e.get(key).is_none_or(Value::is_null)) {
+                if sample.display_name.is_empty() {
                     sample.display_name.clone_from(&sample.path);
                 }
                 sample.extra = Object::new();
@@ -415,7 +328,7 @@ pub fn kits_from_json(value: &Value) -> Result<KitsRead, String> {
     Ok((kits, issues))
 }
 
-/// drumkits.json from kits.
+/// kits.json from kits.
 pub fn kits_to_json(kits: &[Kit]) -> Value {
     Value::Array(kits.iter().map(Kit::to_json).collect())
 }
@@ -432,18 +345,24 @@ pub struct BankSample {
 /// Every decoded sample, addressed by index (what the audio thread holds).
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct SampleBank {
-    pub samples: Vec<BankSample>,
+    samples: Vec<BankSample>,
 }
 
 impl SampleBank {
-    /// Decode every instrument of `kits`, reading files through `read(url)`.
-    /// Returns the bank and one message per sample that could not be loaded.
-    pub fn load(kits: &[Kit], mut read: impl FnMut(&str) -> std::io::Result<Vec<u8>>) -> (Self, Vec<String>) {
-        Self::rebuild(kits, |_| None, |url| read(url))
+    /// A bank of these samples.
+    #[must_use]
+    pub fn from_samples(samples: Vec<BankSample>) -> Self {
+        Self { samples }
     }
 
-    /// The bank of `kits`, taking the audio of a sample from `known(url)`
-    /// when it has it, else decoding what `read(url)` gives.
+    /// Decode every sample of `kits`, reading files through `read(path)`.
+    /// Returns the bank and one message per sample that could not be loaded.
+    pub fn load(kits: &[Kit], read: impl FnMut(&str) -> std::io::Result<Vec<u8>>) -> (Self, Vec<String>) {
+        Self::rebuild(kits, |_| None, read)
+    }
+
+    /// The bank of `kits`, taking the audio of a sample from `known(path)`
+    /// when it has it, else decoding what `read(path)` gives.
     pub fn rebuild(
         kits: &[Kit],
         known: impl Fn(&str) -> Option<Arc<SampleBuffer>>,
@@ -452,33 +371,36 @@ impl SampleBank {
         let mut samples = Vec::new();
         let mut errors = Vec::new();
         for kit in kits {
-            for instrument in &kit.samples {
-                let buffer = match known(&instrument.path) {
+            for sample in &kit.samples {
+                let buffer = match known(&sample.path) {
                     Some(buffer) => Ok(buffer),
-                    None => read(&instrument.path)
+                    None => read(&sample.path)
                         .map_err(|e| e.to_string())
                         .and_then(|b| wav::decode(&b).map_err(|e| e.to_string()))
                         .map(Arc::new),
                 };
                 match buffer {
-                    Ok(buffer) => {
-                        samples.push(BankSample { kit: kit.name.clone(), sample: instrument.clone(), buffer })
-                    }
-                    Err(e) => errors.push(format!("{}: {e}", instrument.path)),
+                    Ok(buffer) => samples.push(BankSample { kit: kit.name.clone(), sample: sample.clone(), buffer }),
+                    Err(e) => errors.push(format!("{}: {e}", sample.path)),
                 }
             }
         }
         (Self { samples }, errors)
     }
 
-    pub fn into_shared(self) -> Arc<Self> {
-        Arc::new(self)
+    /// Every sample, by index.
+    #[must_use]
+    pub fn samples(&self) -> &[BankSample] {
+        &self.samples
     }
 
-    pub fn find_path(&self, url: &str) -> Option<usize> {
-        self.samples.iter().position(|s| s.sample.path == url)
+    /// The index of the sample at `path`.
+    #[must_use]
+    pub fn find_path(&self, path: &str) -> Option<usize> {
+        self.samples.iter().position(|s| s.sample.path == path)
     }
 
+    #[must_use]
     pub fn get(&self, index: usize) -> Option<&BankSample> {
         self.samples.get(index)
     }
@@ -528,13 +450,13 @@ mod tests {
             .unwrap(),
         ).unwrap().0;
         assert_eq!(kits.len(), 2);
-        assert_eq!(kits[0].samples[1].decay_ms(), DEFAULT_DECAY_MS);
+        assert_eq!(kits[0].samples[1].used_decay_ms(), DEFAULT_DECAY_MS);
         assert_eq!(kits[0].samples[0].decay_ms, Some(5000.0));
         let silence = crate::wav::tests::wav(1, 1, 8_000, 16, &[0, 0]);
         let (bank, errors) = SampleBank::load(&kits, |_| Ok(silence.clone()));
         assert!(errors.is_empty());
         assert_eq!(bank.find_path("b/h.wav"), Some(3));
-        assert_eq!(bank.samples[3].kit, "b");
+        assert_eq!(bank.samples()[3].kit, "b");
     }
 
     #[test]
@@ -551,7 +473,7 @@ mod tests {
             ..Kit::default()
         }];
         let (bank, errors) = SampleBank::load(&kits, |_| Ok(b"garbage".to_vec()));
-        assert!(bank.samples.is_empty());
+        assert!(bank.samples().is_empty());
         assert_eq!(errors, ["x.wav: not a RIFF/WAVE file"]);
     }
 
@@ -573,7 +495,14 @@ mod tests {
         assert_eq!(kits_from_json(&kits_to_json(&kits)).unwrap().0, kits);
         assert_eq!(
             kits[0].to_mapping_json().to_json(),
-            r#"{"name":"real","samples":[{"path":"real/kick.wav","displayName":"kick","key":"KICK","rootMidi":72,"peakDb":-3,"decay":5000,"gainDb":0,"transpose":0},{"path":"s.wav","displayName":"s","key":"SNARE","rootMidi":null,"peakDb":null,"decay":null,"gainDb":-2.5,"transpose":1}]}"#
+            concat!(
+                r#"{"name":"real","samples":[{"displayName":"kick","key":"KICK","path":"real/kick.wav","peakDb":-3,"#,
+                r#""rootMidi":72,"decay":5000,"start":0,"end":null,"reverse":false,"loop":false,"loopStart":null,"#,
+                r#""loopEnd":null,"attack":null,"hold":0,"gate":false,"gainDb":0,"transpose":0},"#,
+                r#"{"displayName":"s","key":"SNARE","path":"s.wav","peakDb":null,"rootMidi":null,"decay":null,"#,
+                r#""start":0,"end":null,"reverse":false,"loop":false,"loopStart":null,"loopEnd":null,"attack":null,"#,
+                r#""hold":0,"gate":false,"gainDb":-2.5,"transpose":1}]}"#
+            )
         );
         let (restored, _) = Kit::from_mapping_json(&kits[0].to_mapping_json()).unwrap();
         assert_eq!(restored.samples[0].decay_ms, Some(5000.0));

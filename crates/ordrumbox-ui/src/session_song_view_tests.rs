@@ -56,12 +56,12 @@ fn opening_the_song_while_a_pattern_plays_leaves_it_playing() {
     s.toggle_song_view();
     assert!(s.song_view_open());
     assert!(!s.is_song_mode(), "the view does not choose the mode");
-    assert!(s.playing() && !s.song_playing());
+    assert!(s.is_playing() && !s.song_playing());
     assert!((s.tempo() - 100.0).abs() < 1e-9, "BPM stays the pattern's");
     // The mode switch plays the song at once, at the song's tempo.
     s.show_mode(PlayMode::Song);
     assert!(s.is_song_mode() && s.song_playing());
     assert!((s.tempo() - 150.0).abs() < 1e-9, "BPM is the song's");
     s.toggle_play();
-    assert!(!s.playing());
+    assert!(!s.is_playing());
 }

@@ -8,6 +8,7 @@ use crate::panel::Id;
 use crate::track_state::TrackState;
 use ordrumbox_core::json::Value;
 use ordrumbox_core::{Macro, Styles, Track};
+use ordrumbox_logic::UndoStep;
 use ordrumbox_logic::generate;
 use ordrumbox_logic::generate::MelodicKind;
 
@@ -128,8 +129,13 @@ impl Session {
         let next = state.toggled_from(current);
         let flags = next.flags().map(|(key, on)| (key, Value::Bool(on)));
         let name = self.track(t).map(|tr| tr.name.clone()).unwrap_or_default();
-        if self.editor.update_track(self.pattern_index, t, &flags, Some(&format!("{} on {name}", next.label())), false)
-        {
+        if self.editor.update_track(
+            self.pattern_index,
+            t,
+            &flags,
+            Some(&format!("{} on {name}", next.label())),
+            UndoStep::Own,
+        ) {
             self.edited();
         }
     }
@@ -142,7 +148,7 @@ impl Session {
             "composeLock" => self.toggle_track_state(Some(t), TrackState::Locked),
             _ => {
                 let on = track.field(key).and_then(|v| v.as_bool()).unwrap_or(false);
-                self.update_track(t, &[(key, Value::Bool(!on))], desc, false);
+                self.update_track(t, &[(key, Value::Bool(!on))], desc, UndoStep::Own);
             }
         }
     }

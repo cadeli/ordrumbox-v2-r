@@ -352,6 +352,14 @@ impl StripLfo {
             && self.controls.is_empty()
     }
 
+    /// The same without its volume LFO, as a silent track has it (its
+    /// strip stays at 0); `None` when nothing is left.
+    #[must_use]
+    pub fn silenced(mut self) -> Option<Self> {
+        self.volume.clear();
+        (!self.is_empty()).then_some(self)
+    }
+
     /// Apply the values of `tick` to `settings`.
     pub fn apply(&self, tick: usize, settings: &mut StripSettings) {
         let at = |values: &[f32]| values.get(tick).or(values.last()).copied();
@@ -375,28 +383,29 @@ impl StripLfo {
     }
 }
 
-/// The strip LFO values of `track` for `ticks` ticks from transport tick `first_tick`; `None`
-/// when the track has no strip LFO. A silent track gets no volume LFO (its
-/// strip stays at 0).
-pub fn strip_lfo(index: usize, track: &Track, silent: bool, first_tick: u64, ticks: u32) -> Option<StripLfo> {
-    let values = |lfo: &Option<Object>, map: &dyn Fn(f64) -> f64| -> Vec<f32> {
-        lfo.as_ref().map_or_else(Vec::new, |lfo| {
-            (0..u64::from(ticks)).map(|t| map(lfo::value(lfo, (first_tick + t) as f64)) as f32).collect()
-        })
-    };
+/// The strip LFO values of `track` for `ticks` ticks from transport tick
+/// `first_tick`; `None` when the track has no strip LFO.
+pub fn strip_lfo(index: usize, track: &Track, first_tick: u64, ticks: u32) -> Option<StripLfo> {
     let result = StripLfo {
         track: index,
-        volume: if silent { Vec::new() } else { values(&track.volume_lfo, &|v| v.clamp(0.0, 2.0)) },
-        pan: values(&track.pan_lfo, &|v| (track.pan + v).clamp(-1.0, 1.0)),
-        cutoff: values(&track.filter_cutoff_lfo, &|v| {
+        volume: lfo_values(&track.volume_lfo, first_tick, ticks, |v| v.clamp(0.0, 2.0)),
+        pan: lfo_values(&track.pan_lfo, first_tick, ticks, |v| (track.pan + v).clamp(-1.0, 1.0)),
+        cutoff: lfo_values(&track.filter_cutoff_lfo, first_tick, ticks, |v| {
             (track.filter_cutoff + v).clamp(ordrumbox_dsp::MIN_FILTER_FREQ, ordrumbox_dsp::MAX_FILTER_FREQ)
         }),
-        q: values(&track.filter_q_lfo, &|v| {
+        q: lfo_values(&track.filter_q_lfo, first_tick, ticks, |v| {
             (track.filter_q + v).clamp(ordrumbox_dsp::MIN_FILTER_Q, ordrumbox_dsp::MAX_FILTER_Q)
         }),
         controls: Vec::new(),
     };
     (!result.is_empty()).then_some(result)
+}
+
+/// The values of `lfo` (none when off) for `ticks` ticks from `first_tick`, through `map`.
+fn lfo_values(lfo: &Option<Object>, first_tick: u64, ticks: u32, map: impl Fn(f64) -> f64) -> Vec<f32> {
+    lfo.as_ref().map_or_else(Vec::new, |lfo| {
+        (0..u64::from(ticks)).map(|t| map(lfo::value(lfo, (first_tick + t) as f64)) as f32).collect()
+    })
 }
 
 #[cfg(test)]
@@ -514,11 +523,11 @@ mod tests {
         let lfo = ordrumbox_core::json::parse(r#"{"freq":1,"min":-0.5,"max":0.5,"type":"sine"}"#).unwrap();
         let track = Track { pan: 0.8, pan_lfo: lfo.as_object().cloned(), ..Track::default() };
         let four_beats = 4 * ordrumbox_core::steps::TICK;
-        let l = strip_lfo(2, &track, false, 0, four_beats).unwrap();
+        let l = strip_lfo(2, &track, 0, four_beats).unwrap();
         assert_eq!((l.track, l.pan.len(), l.volume.len()), (2, four_beats as usize, 0));
         assert_eq!(l.pan[0], 0.3); // sine starts at its minimum
         assert_eq!(l.pan[four_beats as usize / 2], 1.0); // 0.8 + 0.5, clamped
-        assert!(strip_lfo(0, &Track::default(), false, 0, four_beats).is_none());
+        assert!(strip_lfo(0, &Track::default(), 0, four_beats).is_none());
     }
 
     #[test]
@@ -531,7 +540,7 @@ mod tests {
         };
         let ticks = ordrumbox_core::steps::TICK;
         let lengths = |track: &Track| {
-            let l = strip_lfo(0, track, false, 0, ticks).unwrap();
+            let l = strip_lfo(0, track, 0, ticks).unwrap();
             [l.volume.len(), l.pan.len(), l.cutoff.len(), l.q.len()]
         };
         let n = ticks as usize;
@@ -540,6 +549,6 @@ mod tests {
         assert_eq!(lengths(&Track { filter_cutoff_lfo: lfo(0.0, 1.0), ..Track::default() }), [0, 0, n, 0]);
         assert_eq!(lengths(&Track { filter_q_lfo: lfo(0.0, 1.0), ..Track::default() }), [0, 0, 0, n]);
         let silent = Track { volume_lfo: lfo(0.0, 1.0), ..Track::default() };
-        assert!(strip_lfo(0, &silent, true, 0, ticks).is_none(), "a silent track gets no volume LFO");
+        assert!(strip_lfo(0, &silent, 0, ticks).unwrap().silenced().is_none(), "a silent track gets no volume LFO");
     }
 }

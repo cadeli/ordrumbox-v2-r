@@ -1,6 +1,7 @@
 //! Generating notes and importing MIDI (only when asked for).
 
 use super::Editor;
+use crate::UndoStep;
 use crate::generate::{AutoGenerator, MelodicKind, Options};
 use crate::{generate, midi};
 use ordrumbox_core::Macro;
@@ -34,7 +35,7 @@ impl Editor {
     /// The library at the tempo a style drew, when it drew one.
     pub(super) fn set_style_tempo(&mut self, tempo: Option<f64>) {
         if let Some(bpm) = tempo {
-            self.set_bpm(bpm, false);
+            self.set_bpm(bpm, UndoStep::Own);
         }
     }
 

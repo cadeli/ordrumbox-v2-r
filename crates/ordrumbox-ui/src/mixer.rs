@@ -21,7 +21,7 @@ use crate::scale::Scale;
 use crate::{scroll_thumb, theme};
 use ordrumbox_core::Track;
 use ordrumbox_core::num::{db_to_gain, gain_to_db};
-use ordrumbox_engine::MasterSettings;
+use ordrumbox_dsp::MasterSettings;
 
 /// Width of a strip, and the gap between two, at scale 1.
 const STRIP_WIDTH: i32 = 60;

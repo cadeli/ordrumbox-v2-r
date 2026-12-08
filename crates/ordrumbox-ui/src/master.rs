@@ -1,6 +1,6 @@
 //! The master bus settings as `settings.json` holds them (`settings.master`).
 
-use ordrumbox_engine::MasterSettings;
+use ordrumbox_dsp::MasterSettings;
 
 use crate::settings_section::Section;
 
@@ -10,7 +10,7 @@ pub const KEYS: [&str; 10] =
 
 /// `settings.master`.
 pub const SECTION: Section<MasterSettings> =
-    Section { name: "master", numbers: &KEYS, switches: &["compBypass"], field, clamped: MasterSettings::clamped };
+    Section::new("master", (&KEYS, &["compBypass"]), field, MasterSettings::clamped);
 
 /// The field holding setting `key`; `key` is one of [`KEYS`] or `compBypass`.
 #[expect(clippy::panic, reason = "an invariant: `SECTION` asks only for its own keys, each tested")]

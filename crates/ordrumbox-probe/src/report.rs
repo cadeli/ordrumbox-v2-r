@@ -185,7 +185,7 @@ pub fn mix_to_json(name: &str, m: &Measures, mix: &MixMeasures) -> Value {
         fit.insert("offGridCount", number(grid.off_grid_count as f64));
         o.insert("grid", Value::from(fit));
     }
-    let hit = |h: &crate::mix::Hit| Value::from(vec![number(h.ms), number(h.peak), Value::from(h.band.name)]);
+    let hit = |h: &crate::mix::Hit| Value::from(vec![number(h.time_ms), number(h.peak), Value::from(h.band.name)]);
     let mut curves = Object::new();
     curves.insert("hits", Value::from(mix.hits.iter().map(hit).collect::<Vec<Value>>()));
     o.insert(CURVES_KEY, Value::from(curves));

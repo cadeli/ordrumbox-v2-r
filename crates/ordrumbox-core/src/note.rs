@@ -6,8 +6,9 @@
 
 use crate::arp::{self, ArpDirection};
 use crate::json::{Object, Value};
+use crate::json_record;
 use crate::num::round2;
-use crate::record::{Issue, SetField, check_duplicate, json_record, past_max};
+use crate::record::{Issue, SetField, check_duplicate, past_max};
 use crate::retrigger_spacing::RetriggerSpacing;
 use crate::steps::{MAX_LOADED_BEATS, MAX_LOADED_STEPS};
 use crate::track::{MAX_FILTER_FREQ, MIN_FILTER_FREQ};

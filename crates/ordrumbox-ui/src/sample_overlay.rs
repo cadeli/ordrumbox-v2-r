@@ -3,7 +3,7 @@
 //! decay) the voice follows. Shared by the kit editor and the track editor.
 
 use ordrumbox_core::steps::semitone_ratio;
-use ordrumbox_engine::envelope_level;
+use ordrumbox_dsp::voice::envelope_level;
 use ordrumbox_engine::kit::KitSample;
 use ordrumbox_engine::kit::edit::SampleSwitches;
 
@@ -62,9 +62,9 @@ impl Shape {
             end_ms,
             loop_start_ms: sample.loop_start_ms.unwrap_or(sample.start_ms),
             loop_end_ms: sample.loop_end_ms.unwrap_or(end_ms),
-            attack_ms: sample.attack_ms(),
+            attack_ms: sample.used_attack_ms(),
             hold_ms: sample.hold_ms,
-            decay_ms: sample.decay_ms(),
+            decay_ms: sample.used_decay_ms(),
             transpose: sample.transpose,
             switches: sample.switches(),
         }

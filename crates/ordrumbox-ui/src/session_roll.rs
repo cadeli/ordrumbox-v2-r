@@ -17,7 +17,7 @@ use ordrumbox_core::steps::{TICK, absolute_step};
 use super::session_labels::beat_label;
 use super::session_roll_bar::{bar_at, bar_hold};
 use super::session_selection::NoteFocus;
-use super::session_types::{Move, WheelMode, Workspace};
+use super::session_types::{MainEditor, Move, WheelMode, Workspace};
 use super::{Session, session_panel};
 use crate::canvas::Canvas;
 use crate::editors;
@@ -26,12 +26,12 @@ use crate::panel::{Item, Kind, Rect};
 use crate::piano_roll::{self, BEATS_PER_PAGE, RollLayout, RollSpot, RollView, note_row};
 use crate::ui_input::Button;
 use crate::view;
-use crate::view::Cursor;
 use ordrumbox_core::midi_keys::{MIDDLE_C, ROLL_KEY_COUNT, key_name};
 use ordrumbox_core::pattern::DEFAULT_BEAT_COUNT;
 use ordrumbox_core::track::DEFAULT_STEPS_PER_BEAT;
 use ordrumbox_core::{Note, Pattern, Rng, Track};
 use ordrumbox_engine::Mode;
+use ordrumbox_logic::block::StepAt;
 use ordrumbox_logic::roll_block::RollZone;
 
 /// The piano roll's view and what the mouse holds in it.
@@ -94,7 +94,7 @@ impl Session {
 
     /// The piano roll is shown (the kit editor opens over it).
     pub fn piano_roll_open(&self) -> bool {
-        self.workspace == Workspace::PianoRoll && !self.kit_editor.is_open()
+        self.main_editor() == MainEditor::PianoRoll
     }
 
     /// F4, View > Piano roll: the piano roll in the place of the grid, or
@@ -209,7 +209,7 @@ impl Session {
         if self.track(t).is_none() {
             return;
         }
-        self.selection.cursor = Some(Cursor { track: t, beat: 0, step: 0 });
+        self.selection.cursor = Some(StepAt { track: t, beat: 0, step: 0 });
         self.selection.selected = None;
         self.selection.roll_zone = None;
         self.selection.note_focus = Some(NoteFocus::Track(t));

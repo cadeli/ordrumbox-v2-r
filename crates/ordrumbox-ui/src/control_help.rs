@@ -5,10 +5,11 @@
 
 use crate::editors;
 use crate::menu::Command;
-use crate::panel::{EditorTab, GenerationTab, Id, KIT_TITLE, LfoParam, Step, ViewButton};
+use crate::panel::{EditorTab, GenerationTab, Id, LfoParam, Step, ViewButton};
 use crate::session::{PlayMode, Switch};
 use crate::song_button::SongButton;
 use ordrumbox_core::{Macro, Trigger};
+use ordrumbox_engine::kit::edit::KitText;
 use ordrumbox_engine::kit::edit::SampleField;
 
 /// A control's tooltip: its whole name and what it does.
@@ -77,8 +78,8 @@ pub fn help(id: Id) -> Option<Help> {
             "Played by track",
             "the tracks (rows) of the pattern shown that play this sample; another pattern may use other ones",
         ],
-        Id::KitText(KIT_TITLE) => ["Kit title", "a click edits it; saved with the kits"],
-        Id::KitText(_) => ["Kit notes", "what the kit is, where it comes from; a click edits them"],
+        Id::KitText(KitText::Title) => ["Kit title", "a click edits it; saved with the kits"],
+        Id::KitText(KitText::Description) => ["Kit notes", "what the kit is, where it comes from; a click edits them"],
         Id::SongList => ["Song", "the song shown and played in song mode"],
         Id::SongButton(button) => song_button_help(button),
         Id::SongDescription => ["Song description", "what the song is; a click edits it"],

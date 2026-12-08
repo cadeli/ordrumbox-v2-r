@@ -7,6 +7,7 @@ use super::session_selection::DetachedNote;
 use ordrumbox_core::arp::ArpDirection;
 use ordrumbox_core::json::{Object, Value};
 use ordrumbox_core::{Groove, SetField, Track};
+use ordrumbox_logic::UndoStep;
 
 use super::session_cartridge::{fx_switch, fx_type_updates};
 use super::session_panel::{NoteTarget, history_label, number};
@@ -43,8 +44,8 @@ impl Session {
     }
 
     /// Settings of track `t` updated, one step of history named `desc`.
-    pub(super) fn update_track(&mut self, t: usize, updates: &[(&str, Value)], desc: &str, coalesce: bool) {
-        if self.editor.update_track(self.pattern_index, t, updates, Some(desc), coalesce) {
+    pub(super) fn update_track(&mut self, t: usize, updates: &[(&str, Value)], desc: &str, undo: UndoStep) {
+        if self.editor.update_track(self.pattern_index, t, updates, Some(desc), undo) {
             self.edited();
         }
     }
@@ -93,14 +94,20 @@ impl Session {
         match id {
             Id::KnobBar(key) => {
                 let label = KNOB_BAR.iter().find(|(p, _)| p.key == key).map_or(key, |(p, _)| p.label);
-                self.update_track(t, &[(key, number(value))], &format!("{label} on {name}"), true);
+                self.update_track(t, &[(key, number(value))], &format!("{label} on {name}"), UndoStep::Joined);
             }
-            Id::Fx(key) | Id::Generation(key) => {
-                self.update_track(t, &[(key, number(value))], &format!("{} on {name}", history_label(id)), true)
-            }
-            Id::Compose(key) => {
-                self.update_track(t, &[(key, number(value))], &format!("{} on {name}", history_label(id)), true)
-            }
+            Id::Fx(key) | Id::Generation(key) => self.update_track(
+                t,
+                &[(key, number(value))],
+                &format!("{} on {name}", history_label(id)),
+                UndoStep::Joined,
+            ),
+            Id::Compose(key) => self.update_track(
+                t,
+                &[(key, number(value))],
+                &format!("{} on {name}", history_label(id)),
+                UndoStep::Joined,
+            ),
             Id::Loop(key) => self.loop_slider(t, key, value),
             Id::SampleKnob(field) => {
                 if let Some((kit, sample)) = self.track_kit_sample(t) {
@@ -126,12 +133,12 @@ impl Session {
         let max_steps = f64::from(track.beat_count * track.steps_per_beat);
         match key {
             "stepsPerBeat" => {
-                if self.editor.set_steps_per_beat(self.pattern_index, t, value, true) {
+                if self.editor.set_steps_per_beat(self.pattern_index, t, value, UndoStep::Joined) {
                     self.edited();
                 }
             }
-            "loopLength" => self.update_track(t, &[(key, number(value.min(max_steps)))], &desc, true),
-            _ => self.update_track(t, &[(key, number(value))], &desc, true),
+            "loopLength" => self.update_track(t, &[(key, number(value.min(max_steps)))], &desc, UndoStep::Joined),
+            _ => self.update_track(t, &[(key, number(value))], &desc, UndoStep::Joined),
         }
     }
 
@@ -156,7 +163,7 @@ impl Session {
         let Some((mut object, target, _)) = self.lfo_object(t, i, "sine") else { return };
         object.insert(param.key(), number(value));
         let desc = format!("LFO {} on {}", param.key(), self.track_name(t));
-        self.update_track(t, &[(target.lfo_key, Value::Object(object))], &desc, true);
+        self.update_track(t, &[(target.lfo_key, Value::Object(object))], &desc, UndoStep::Joined);
     }
 
     fn note_value(&mut self, t: usize, key: &'static str, value: f64) {
@@ -175,15 +182,15 @@ impl Session {
             (vec![(key, number(value))], history_label(Id::NoteFader(key)))
         };
         let desc = format!("Edit note {what} on {}", self.track_name(t));
-        self.update_note(t, &updates, &desc, true);
+        self.update_note(t, &updates, &desc, UndoStep::Joined);
     }
 
     /// `cmd.updateNote` on the note editor's note (a detached default note
     /// is changed in place, without history).
-    fn update_note(&mut self, t: usize, updates: &[(&str, Value)], desc: &str, coalesce: bool) {
+    fn update_note(&mut self, t: usize, updates: &[(&str, Value)], desc: &str, undo: UndoStep) {
         match self.note_target(t) {
             NoteTarget::Note(n) => {
-                if self.editor.update_note(self.pattern_index, t, n, updates, Some(desc), coalesce) {
+                if self.editor.update_note(self.pattern_index, t, n, updates, Some(desc), undo) {
                     self.edited();
                 }
             }
@@ -335,13 +342,13 @@ impl Session {
                     }
                     None => vec![(key, Value::String(value.to_owned()))],
                 };
-                self.update_track(t, &updates, &format!("{} on {name}", history_label(id)), false);
+                self.update_track(t, &updates, &format!("{} on {name}", history_label(id)), UndoStep::Own);
             }
             Id::LfoType(i) => {
                 let Some((mut object, target, _)) = self.lfo_object(t, i, value) else { return };
                 object.insert("type", Value::String(value.to_owned()));
                 let updates = [(target.lfo_key, Value::Object(object))];
-                self.update_track(t, &updates, &format!("LFO type on {name}"), false);
+                self.update_track(t, &updates, &format!("LFO type on {name}"), UndoStep::Own);
             }
             Id::Instrument => {
                 // The instrument's first sample (the current kit's first).
@@ -370,7 +377,7 @@ impl Session {
                     ("arpDirection", editors::arp_value(&note, &self.generators.scales, None, direction, None, None))
                 };
                 let updates = [(field, Value::String(value.to_owned())), ("arp", arp)];
-                self.update_note(t, &updates, &format!("Edit note {} on {name}", history_label(id)), false);
+                self.update_note(t, &updates, &format!("Edit note {} on {name}", history_label(id)), UndoStep::Own);
             }
             _ => {}
         }
@@ -428,12 +435,17 @@ impl Session {
             Id::FxPower(i) => {
                 let Some(fx) = editors::fx_def(i) else { return };
                 let updates = fx_switch(&track, fx, &mut self.editors);
-                self.update_track(t, &updates, &format!("Toggle {} on {name}", fx.label), false);
+                self.update_track(t, &updates, &format!("Toggle {} on {name}", fx.label), UndoStep::Own);
             }
             Id::LfoPower(i) => {
                 let Some((object, target, created)) = self.lfo_object(t, i, "sine") else { return };
                 let value = if created { Value::Object(object) } else { Value::Null };
-                self.update_track(t, &[(target.lfo_key, value)], &format!("LFO {} on {name}", target.label), false);
+                self.update_track(
+                    t,
+                    &[(target.lfo_key, value)],
+                    &format!("LFO {} on {name}", target.label),
+                    UndoStep::Own,
+                );
             }
             Id::Toggle(key) => self.toggle_track_switch((t, &track), key, &format!("{} on {name}", history_label(id))),
             Id::SynthOn => self.toggle_synth_on(t),
@@ -448,7 +460,7 @@ impl Session {
                     updates.push(("useSynth", Value::Bool(false)));
                     updates.push(("synthPreset", Value::Null));
                 }
-                self.update_track(t, &updates, &format!("Auto-assign on {name}"), false);
+                self.update_track(t, &updates, &format!("Auto-assign on {name}"), UndoStep::Own);
             }
             _ => {}
         }

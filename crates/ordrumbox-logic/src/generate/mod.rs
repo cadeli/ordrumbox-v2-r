@@ -299,8 +299,8 @@ impl<'a> Generator<'a> {
     /// The notes of a phrase skeleton (one of
     /// `phraseSets`, or `phrases`), each kept with `density` and its own
     /// `chance`; `step: "random"` takes a free step of its beat.
-    pub fn phrases(&mut self, track: &mut Track, config: &Value, density: f64, opts: Phrases<'_>) {
-        let loop_point = loop_point(track, config, opts.default_loop_beats);
+    pub fn phrases(&mut self, track: &mut Track, config: &Value, density: f64, phrasing: Phrases<'_>) {
+        let loop_point = loop_point(track, config, phrasing.default_loop_beats);
         let spb = track.steps_per_beat;
         let phrases: &[Value] = match list(config, "phraseSets") {
             Some(sets) => self.pick(sets).and_then(Value::as_array).unwrap_or_default(),
@@ -308,9 +308,9 @@ impl<'a> Generator<'a> {
         };
         let mut occupied: Vec<(f64, Vec<i32>)> = Vec::new();
         let mut cached: Vec<f64> = Vec::new();
-        let mut pitch_of = opts.pitch;
+        let mut pitch_of = phrasing.pitch;
         for phrase in phrases {
-            let holds = opts.keep_accents && phrase.get("accent") == Some(&Value::Bool(true));
+            let holds = phrasing.keep_accents && phrase.get("accent") == Some(&Value::Bool(true));
             if density < 1.0 && !holds && self.random() >= density {
                 continue;
             }
@@ -332,19 +332,19 @@ impl<'a> Generator<'a> {
                 num(phrase, "step").unwrap_or(0.0) as i32
             };
             let beat = beat_value as i32;
-            if !opts.stacking && beat * spb + step >= loop_point {
+            if !phrasing.stacking && beat * spb + step >= loop_point {
                 continue;
             }
             let pitch = match pitch_of.as_mut() {
                 Some(pitch) => pitch(self, phrase, &cached),
                 None => num(config, "pitch").unwrap_or(0.0),
             };
-            let accent = opts.accent.map_or(phrase.get("accent") == Some(&Value::Bool(true)), |f| f(phrase, step));
-            let ghost = opts.ghost.map_or(phrase.get("ghost") == Some(&Value::Bool(true)), |f| f(phrase, step));
+            let accent = phrasing.accent.map_or(phrase.get("accent") == Some(&Value::Bool(true)), |f| f(phrase, step));
+            let ghost = phrasing.ghost.map_or(phrase.get("ghost") == Some(&Value::Bool(true)), |f| f(phrase, step));
             let velocity = self.velocity(config.get("velocity"), VelocitySpec::accent(accent, ghost));
             apply_note_properties(add_note(track, beat, step, pitch, velocity), phrase);
             cached.push(pitch);
-            if !opts.stacking {
+            if !phrasing.stacking {
                 match occupied.iter_mut().find(|(b, _)| *b == beat_value) {
                     Some((_, steps)) => steps.push(step),
                     None => occupied.push((beat_value, vec![step])),

@@ -14,7 +14,8 @@ use super::session_mcp::{NO_AUDIO, Settings, exported, mcp_analyze, synth_settin
 use crate::picker::Export;
 use crate::{master, returns, store};
 use ordrumbox_core::steps::MAX_LOOP_COUNT;
-use ordrumbox_engine::{Mode, ReturnSettings};
+use ordrumbox_dsp::ReturnSettings;
+use ordrumbox_engine::Mode;
 use std::path::Path;
 
 impl Session {
@@ -245,7 +246,7 @@ impl Session {
             }
             changed = section.set(changed, key, number);
         }
-        self.set_returns(changed, true);
+        self.set_returns(changed);
         self.message = "returns settings changed".into();
         Ok(section.to_json(&self.output_panel.returns()))
     }

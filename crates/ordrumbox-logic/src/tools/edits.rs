@@ -1,5 +1,6 @@
 //! The edits several tools share.
 
+use crate::UndoStep;
 use ordrumbox_core::steps::MAX_BEATS;
 
 use crate::editor::Editor;
@@ -29,7 +30,7 @@ pub(super) fn grow_pattern(editor: &mut Editor, p: usize, beats: i32) -> Result<
     editor.set_pattern_beat_count(p, beats)?;
     for t in whole {
         let length = beats * editor.library().patterns[p].tracks[t].steps_per_beat;
-        editor.update_track(p, t, &[("loopLength", Value::from(length))], None, false);
+        editor.update_track(p, t, &[("loopLength", Value::from(length))], None, UndoStep::Own);
     }
     Ok(())
 }

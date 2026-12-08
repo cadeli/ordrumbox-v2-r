@@ -6,7 +6,7 @@
 use crate::scale::Scale;
 use ordrumbox_core::steps::absolute_step;
 use ordrumbox_logic::block::step_units;
-use ordrumbox_logic::roll_block::{RollBlock, RollShift, RollZone, note_key};
+use ordrumbox_logic::roll_block::{RollBlock, RollShift, RollZone, ZoneEdge, note_key};
 
 use super::Session;
 use super::session_labels::moved_message;
@@ -49,7 +49,7 @@ impl RollZoneMove {
 impl Session {
     /// Whether note `n` of track `t` starts inside `zone`.
     pub(super) fn roll_zone_holds_note(&self, zone: &RollZone, n: usize) -> bool {
-        let Some(track) = self.track(zone.track) else { return false };
+        let Some(track) = self.track(zone.track()) else { return false };
         let Some(note) = track.notes.get(n) else { return false };
         let units = absolute_step(note.beat, note.step, track.steps_per_beat()) * step_units(track.steps_per_beat);
         zone.holds(units, note_key(note, track))
@@ -102,13 +102,13 @@ impl Session {
         let Some((step, row)) = self.roll_view(&layout).and_then(|v| layout.nearest_cell(&v, x, y)) else {
             return false;
         };
-        let Some(length) = self.track(zone.track).map(|t| step_units(t.steps_per_beat)) else { return false };
+        let Some(length) = self.track(zone.track()).map(|t| step_units(t.steps_per_beat)) else { return false };
         let (start, key) = (step * length, row_key(row));
         let resized = match grip {
-            Grip::Left => RollZone { start_units: start.min(zone.end_units - length), ..zone },
-            Grip::Right => RollZone { end_units: (start + length).max(zone.start_units + length), ..zone },
-            Grip::Top => RollZone { high_key: key.max(zone.low_key), ..zone },
-            Grip::Bottom => RollZone { low_key: key.min(zone.high_key), ..zone },
+            Grip::Left => zone.with_edge(ZoneEdge::Start, start, key, length),
+            Grip::Right => zone.with_edge(ZoneEdge::End, start, key, length),
+            Grip::Top => zone.with_edge(ZoneEdge::Top, start, key, length),
+            Grip::Bottom => zone.with_edge(ZoneEdge::Bottom, start, key, length),
             Grip::Move => zone,
         };
         let changed = self.selection.roll_zone != Some(resized);
@@ -134,15 +134,11 @@ impl Session {
         };
         let (anchor_step, anchor_row) = drag.anchor;
         drag.shift = RollShift { steps: step - anchor_step, keys: row_key(row) - row_key(anchor_row) };
-        let Some(step_length) = self.track(drag.zone.track).map(|t| step_units(t.steps_per_beat)) else { return false };
-        let units = drag.shift.steps * step_length;
-        let shown = RollZone {
-            start_units: drag.zone.start_units + units,
-            end_units: drag.zone.end_units + units,
-            low_key: drag.zone.low_key + drag.shift.keys,
-            high_key: drag.zone.high_key + drag.shift.keys,
-            ..drag.zone
+        let Some(step_length) = self.track(drag.zone.track()).map(|t| step_units(t.steps_per_beat)) else {
+            return false;
         };
+        let units = drag.shift.steps * step_length;
+        let shown = drag.zone.shifted(units, drag.shift.keys);
         let changed = self.selection.roll_zone != Some(shown);
         self.selection.roll_zone = Some(shown);
         self.roll.zone_move = Some(drag);

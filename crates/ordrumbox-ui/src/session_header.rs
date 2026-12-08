@@ -228,7 +228,7 @@ impl Session {
             let kind = Kind::Nav { label: label.into(), active: song == (mode == PlayMode::Song) };
             layout.items.push(Item::new(Some(Id::Mode(mode)), *rect, kind));
         }
-        let kind = Kind::Transport { playing: self.playing() };
+        let kind = Kind::Transport { playing: self.is_playing() };
         layout.items.push(Item::new(Some(Id::Transport), c.play, kind));
         // REC: the song's automation in song mode, the notes played in pattern mode.
         let (id, on) = if song {
@@ -274,7 +274,7 @@ impl Session {
     /// The generation card: the pattern's style, ♫, the line buttons, its
     /// scale and key; the macros (variation in the live card).
     fn generation_items(&self, layout: &mut PanelLayout, pattern: &Pattern, c: &HeaderControls) {
-        let styles = self.shown_styles();
+        let styles = self.generators.shown_styles();
         let style = pattern.extra.get(generate::STYLE_KEY).and_then(|g| g.as_str()).unwrap_or_default();
         let values: Vec<String> =
             std::iter::once(String::new()).chain(styles.list.iter().map(|s| s.name.clone())).collect();

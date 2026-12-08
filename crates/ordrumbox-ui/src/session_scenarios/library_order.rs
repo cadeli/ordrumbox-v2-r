@@ -48,7 +48,7 @@ fn removing_a_song_before_the_one_playing_keeps_it_playing() {
     s.mcp_remove_song(&json::parse(r#"{"song":0}"#).unwrap()).unwrap();
     assert_eq!(s.editor.selected_song(), 1, "the song selected stays selected");
     assert_eq!(mode(&s), Mode::Song(1), "and stays the one playing");
-    assert!(s.playing());
+    assert!(s.is_playing());
     s.mcp_remove_song(&json::parse(r#"{"song":1}"#).unwrap()).unwrap();
-    assert!(!s.playing(), "the song playing removed stops");
+    assert!(!s.is_playing(), "the song playing removed stops");
 }
