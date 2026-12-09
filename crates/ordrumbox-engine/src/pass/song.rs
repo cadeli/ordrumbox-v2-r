@@ -12,8 +12,8 @@ use ordrumbox_dsp::SynthPatch;
 
 use super::keymap::key_strips;
 use super::{
-    Event, Pass, PassContext, SONG_PASS_TICKS, Voice, event_for, frames_per_tick, groove_ticks, midi_note, note_frame,
-    root_key, song_notes, sound_for,
+    Event, Pass, PassContext, SONG_PASS_TICKS, Voice, event_for, frames_per_tick, groove_ticks, lfo_semitones,
+    midi_note, note_frame, root_key, song_notes, sound_for,
 };
 use crate::assign::TrackSound;
 use crate::kit::SampleBank;
@@ -192,9 +192,10 @@ impl SongPassParts<'_> {
             let note = &lanes.apply(note, track, groove);
             let groove = groove_ticks(lanes.groove_beats(note, groove));
             let frame = note_frame(t, groove, self.per_tick, self.frames);
-            let voice = Voice { strip, lfo_tick: tick, bpm: self.bpm };
+            let lfo_semitones = lfo_semitones(track, tick);
+            let voice = Voice { strip, lfo_semitones, bpm: self.bpm };
             if let Some(sound) = sound_for(pattern, note, assigned, voice, &pass_context, patches) {
-                let midi = midi_note(self.targets.get(strip).copied().flatten(), note, track, tick);
+                let midi = midi_note(self.targets.get(strip).copied().flatten(), note, track, lfo_semitones);
                 events.push(event_for(frame, sound, note, track, midi, self.per_tick));
             }
         }

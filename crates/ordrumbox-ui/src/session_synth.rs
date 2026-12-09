@@ -21,10 +21,10 @@ use super::session_types::{MainEditor, Workspace};
 use super::{Session, session_panel};
 use crate::canvas::{Canvas, text_width};
 use crate::frame;
-use crate::panel::Id;
-use crate::panel::{Item, Kind, Rect, Skin};
+use crate::panel::{Id, Item, Kind, Rect, Skin};
 use crate::picker::{Export, Purpose};
 use crate::synth_bar::SynthButton;
+use crate::synth_fields;
 use crate::synth_view::{self, Built, SynthLayout};
 use ordrumbox_engine::synth_preset::tags::{self, Facet};
 
@@ -119,9 +119,8 @@ impl Session {
         match key {
             Some(key) => {
                 self.load_synth(&key);
-                if let Some((name, plays)) = self.track_plays().filter(|(_, plays)| plays.is_some()) {
-                    self.message =
-                        format!("{name} {}: \"{key}\" shown, USE ON {name} to play it", plays.unwrap_or_default());
+                if let Some((name, Some(plays))) = self.track_plays() {
+                    self.message = format!("{name} {plays}: \"{key}\" shown, USE ON {name} to play it");
                 }
             }
             None => self.message = NO_SYNTHS.into(),
@@ -192,7 +191,7 @@ impl Session {
         let Some(edit) = &self.synth_editor.edit else { return };
         let (key, preset) = (edit.key.clone(), Value::Object(edit.draft.clone()));
         let desc = format!("Edit synth preset \"{key}\"");
-        self.put_synth(&key, Some(preset), desc, Some(format!("synth:{key}")));
+        self.put_synths(&[(&key, Some(preset))], desc, Some(format!("synth:{key}")));
     }
 
     /// Set `path` of the draft (a group off by default is switched on when
@@ -207,6 +206,7 @@ impl Session {
 
     // ─── What is shown ───────────────────────────────────────────────────────
 
+    /// The synth editor's layout in a `size` window.
     fn synth_layout(&self, size: (i32, i32, Scale)) -> SynthLayout {
         let body = self.body(size);
         SynthLayout::new(body.main_w, body.editor_h, size.2, self.status.len())
@@ -233,6 +233,7 @@ impl Session {
         Some((built, layout))
     }
 
+    /// The synth editor's items and its track line, added to `layout`.
     pub(super) fn synth_items(&self, layout: &mut session_panel::PanelLayout, size: (i32, i32, Scale)) {
         if let Some((built, synth_layout)) = self.synth_built(size) {
             layout.items.extend(built.items);
@@ -264,7 +265,7 @@ impl Session {
 
     /// The path of field `fi` of the draft.
     fn synth_field(&self, fi: u16) -> Option<String> {
-        synth_view::all_fields(&self.synth_editor.edit.as_ref()?.draft).into_iter().nth(usize::from(fi))
+        synth_fields::all_fields(&self.synth_editor.edit.as_ref()?.draft).into_iter().nth(usize::from(fi))
     }
 
     /// The tooltip of field `fi`: what it is and its value (a fader or an
@@ -272,10 +273,10 @@ impl Session {
     pub(super) fn synth_field_tip(&self, fi: u16) -> Option<[String; 2]> {
         let path = self.synth_field(fi)?;
         let draft = &self.synth_editor.edit.as_ref()?.draft;
-        crate::synth_faders::tip(draft, &path)
+        let tip = crate::synth_faders::tip(draft, &path)
             .or_else(|| crate::synth_strip::tip(draft, &path))
-            .or_else(|| synth_view::fm_tip(draft, &path))
-            .or_else(|| crate::synth_cells::field_tip(draft, &path))
+            .or_else(|| synth_fields::fm_tip(draft, &path));
+        Some(tip.unwrap_or_else(|| crate::synth_cells::field_tip(draft, &path)))
     }
 
     /// A knob, a fader or a slider of the editor moved.
@@ -349,7 +350,7 @@ impl Session {
             SynthButton::New => {
                 let name = model::free_preset_name(model::NEW_PRESET, &self.synths.presets.keys());
                 let desc = format!("New synth preset \"{name}\"");
-                self.put_synth(&name, Some(Value::Object(model::defaults())), desc, None);
+                self.put_synths(&[(&name, Some(Value::Object(model::defaults())))], desc, None);
                 self.load_synth(&name);
             }
             SynthButton::Duplicate => {
@@ -359,14 +360,14 @@ impl Session {
                 edit.key = key.clone();
                 edit.original = Value::Object(edit.draft.clone());
                 let preset = edit.original.clone();
-                self.put_synth(&key, Some(preset), format!("Duplicate synth preset as \"{key}\""), None);
+                self.put_synths(&[(&key, Some(preset))], format!("Duplicate synth preset as \"{key}\""), None);
             }
             SynthButton::Revert => {
                 let Some(edit) = &mut self.synth_editor.edit else { return };
                 edit.draft = edit.original.as_object().cloned().unwrap_or_default();
                 model::hydrate(&mut edit.draft);
                 let (key, original) = (edit.key.clone(), edit.original.clone());
-                self.put_synth(&key, Some(original), format!("Revert synth preset \"{key}\""), None);
+                self.put_synths(&[(&key, Some(original))], format!("Revert synth preset \"{key}\""), None);
             }
             SynthButton::Use => {
                 let Some(key) = self.synth_editor.edit.as_ref().map(|e| e.key.clone()) else { return };
@@ -419,7 +420,7 @@ mod tests {
 
     /// Where `field` is among the synth editor's fields.
     fn field_index(s: &Session, field: &str) -> u16 {
-        let fields = synth_view::all_fields(draft(s));
+        let fields = synth_fields::all_fields(draft(s));
         u16::try_from(fields.iter().position(|f| f == field).expect(field)).expect("few fields")
     }
 
@@ -494,7 +495,7 @@ mod tests {
     fn the_lfo_sync_is_a_spin_wide_enough_for_its_longest_option() {
         let mut s = session();
         s.toggle_synth();
-        let fields = synth_view::all_fields(draft(&s));
+        let fields = synth_fields::all_fields(draft(&s));
         for lfo in ["lfo", "lfo2"] {
             let fi = fields.iter().position(|f| *f == format!("{lfo}.sync")).unwrap() as u16;
             let spin = item(&s, |i| i.id == Some(Id::SynthField(fi)));

@@ -18,7 +18,7 @@ impl Session {
     /// A piano key `key` semitones above the first key of the keyboard:
     /// the sound selected, heard at that pitch in the current octave.
     pub fn piano_key(&mut self, key: u8) {
-        let semitones = f64::from(self.piano_octave * OCTAVE_SEMITONES + i8::try_from(key).unwrap_or(0));
+        let semitones = f64::from(self.piano_octave) * f64::from(OCTAVE_SEMITONES) + f64::from(key);
         if self.kit_editor_open() {
             self.kit_audition(semitones);
         } else {
@@ -28,7 +28,7 @@ impl Session {
 
     /// The keyboard `delta` octaves higher (lower when negative), within reach.
     pub fn piano_octave_step(&mut self, delta: i8) {
-        self.piano_octave = (self.piano_octave + delta).clamp(*OCTAVES.start(), *OCTAVES.end());
+        self.piano_octave = self.piano_octave.saturating_add(delta).clamp(*OCTAVES.start(), *OCTAVES.end());
         self.message = format!("Piano octave {:+}", self.piano_octave);
     }
 }

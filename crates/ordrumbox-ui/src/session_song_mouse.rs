@@ -128,9 +128,9 @@ impl Session {
         self.song_click(size, x, y, Button::Left)
     }
 
-    /// A press at `(x, y)` while the menu of a clip just clicked is open:
-    /// when it is a second click on that clip, its pattern is opened (the
-    /// menu closed); whether it was one.
+    /// A left press at `(x, y)` while a list is open: when it is a second
+    /// click on the clip just clicked, its pattern is opened (the list
+    /// closed); whether it was one.
     pub fn song_double_click(&mut self, size: (i32, i32, Scale), x: i32, y: i32) -> bool {
         if !self.song_view_open() {
             return false;
@@ -263,17 +263,8 @@ impl Session {
         } else {
             None
         };
-        let clip = match hover {
-            Some(SongSpot::Clip(c) | SongSpot::ClipEnd(c)) => Some(c),
-            _ => None,
-        };
-        let lane = match hover {
-            Some(SongSpot::LaneStep { lane, step }) => Some((lane, step)),
-            _ => None,
-        };
-        let changed = (clip, lane, hover)
-            != (self.song_panel.hovered_clip, self.song_panel.hovered_lane, self.song_panel.hovered);
-        (self.song_panel.hovered_clip, self.song_panel.hovered_lane, self.song_panel.hovered) = (clip, lane, hover);
+        let changed = hover != self.song_panel.hovered;
+        self.song_panel.hovered = hover;
         changed
     }
 
@@ -288,7 +279,7 @@ impl Session {
             let (x, y) = self.chrome.widgets.pointer;
             return view::draw_tooltip(canvas, &text, Rect::new(x, y, 0, 0), scale);
         }
-        let Some(c) = self.song_panel.hovered_clip else { return };
+        let Some(c) = self.song_panel.hovered_clip() else { return };
         let Some(clip) = self.song().and_then(|s| s.clips.get(c)) else { return };
         let Some(rect) = layout.clip_rect(&self.song_view_data(&rows, &layout), c) else { return };
         view::draw_tooltip(canvas, &clip_label(&self.pattern_label(&clip.pattern_id), clip), rect, scale);

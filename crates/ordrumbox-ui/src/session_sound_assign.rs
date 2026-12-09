@@ -61,10 +61,12 @@ impl Session {
         let changed = update_all(&mut self.editor, patterns, "Convert tracks to generated sounds", |track| {
             let mut pick = |n: usize| rng.below(n as u64) as usize;
             let matched = synth_for(&track.name, synths, &mut pick);
+            // A name nothing matches is told once, however many patterns hold it.
             let key = matched.unwrap_or_else(|| {
-                let key = keys[pick(keys.len())].clone();
-                random.push(format!("{}→{key}", track.name));
-                key
+                if !random.contains(&track.name) {
+                    random.push(track.name.clone());
+                }
+                keys[pick(keys.len())].clone()
             });
             vec![
                 ("useSynth", Value::Bool(true)),
@@ -72,10 +74,11 @@ impl Session {
                 ("synthPreset", Value::String(key)),
             ]
         });
-        if changed {
-            self.edited();
+        if !changed {
+            self.message = "Every track already plays its synth patch".into();
+            return;
         }
-        random.dedup();
+        self.edited();
         self.message = if random.is_empty() {
             "All tracks converted to generated sounds".into()
         } else {

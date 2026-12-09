@@ -5,7 +5,8 @@
 
 use ordrumbox_core::json::{Object, Value};
 
-use super::{Meta, meta, number, set, switch_on, time};
+use super::implicit::switch_on;
+use super::{Meta, meta, number, set, time};
 use crate::synth_preset::{
     self, ATTACK_MAX, DECAY_MAX, FILTER_ENV_STAGES, FILTER2_BALANCE_DEFAULT, FILTER2_FREQ_DEFAULT, FILTER2_Q_DEFAULT,
     FILTER2_TYPE_DEFAULT, GLIDE_MAX, LFO_DELAY_MAX, NOISE_RATE_RANGE, RELEASE_MAX,
@@ -155,7 +156,7 @@ pub(super) fn implicit_enable_extra(draft: &mut Object, group: &str, key: &str) 
             set(draft, "filterEnv.filterEnvelopeAmount", Value::from(IMPLICIT_FILTER_ENV_AMOUNT));
             changed.push("filterEnv.filterEnvelopeAmount".into());
         }
-        switch_on(draft, group);
+        switch_on(draft, group, &mut changed);
         return Some(changed);
     }
     if group == "filter2" {
@@ -166,7 +167,7 @@ pub(super) fn implicit_enable_extra(draft: &mut Object, group: &str, key: &str) 
             }
             draft.insert(group, defaults);
         }
-        switch_on(draft, group);
+        switch_on(draft, group, &mut changed);
         return Some(changed);
     }
     None
@@ -190,7 +191,7 @@ mod tests {
         assert_eq!(extra_value(&d, "filterEnv.attack"), Some(0.02));
         assert_eq!(extra_value(&d, "filterEnv.sustain"), Some(0.0));
         let changed = implicit_enable(&mut d, "filterEnv.sustain");
-        assert_eq!(changed.len(), 5, "{changed:?}");
+        assert_eq!(changed.len(), 6, "the four stages, the amount, the flag: {changed:?}");
         assert_eq!(number(&d, "filterEnv.attack"), Some(0.02));
         assert_eq!(number(&d, "filterEnv.filterEnvelopeAmount"), Some(IMPLICIT_FILTER_ENV_AMOUNT));
         assert!(implicit_enable(&mut d, "filterEnv.decay").is_empty(), "already its own");
@@ -204,7 +205,10 @@ mod tests {
         assert_eq!(fields(&d, "voice"), ["voice.mode", "voice.glide", "voice.accent"]);
         assert!(set(&mut d, "voice.glide", Value::from(0.1)), "the group is made");
         assert_eq!(get(&d, "voice.glide"), Some(&Value::from(0.1)));
-        assert_eq!(implicit_enable(&mut d, "filter2.freq"), ["filter2.type", "filter2.freq", "filter2.Q"]);
+        assert_eq!(
+            implicit_enable(&mut d, "filter2.freq"),
+            ["filter2.type", "filter2.freq", "filter2.Q", "bypassFilter2"]
+        );
         assert_eq!(d.get("bypassFilter2"), Some(&Value::Bool(false)));
     }
 

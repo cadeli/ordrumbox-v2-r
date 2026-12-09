@@ -135,7 +135,7 @@ mod tests {
         let s = session();
         let mut draft = s.synths.presets.get("b").unwrap().as_object().unwrap().clone();
         ordrumbox_engine::synth_model::hydrate(&mut draft);
-        let fields = crate::synth_view::all_fields(&draft);
+        let fields = crate::synth_fields::all_fields(&draft);
         let fi = fields.iter().position(|f| f == "matrix.target1").unwrap() as u16;
         let layout = s.panel_layout(SIZE.0, SIZE.1, Scale::ONE);
         let spin = crate::panel::find(&layout.items, Id::SynthField(fi)).expect("the first line's target");
@@ -151,7 +151,7 @@ mod tests {
         let s = session();
         let mut draft = s.synths.presets.get("b").unwrap().as_object().unwrap().clone();
         ordrumbox_engine::synth_model::hydrate(&mut draft);
-        let paths = crate::synth_view::all_fields(&draft);
+        let paths = crate::synth_fields::all_fields(&draft);
         let layout = s.panel_layout(SIZE.0, SIZE.1, Scale::ONE);
         let fields: Vec<_> =
             layout.items.iter().filter_map(|i| i.id).filter(|id| matches!(id, Id::SynthField(_))).collect();
@@ -168,7 +168,7 @@ mod tests {
         let mut s = session();
         let mut draft = s.synths.presets.get("b").unwrap().as_object().unwrap().clone();
         ordrumbox_engine::synth_model::hydrate(&mut draft);
-        let fields = crate::synth_view::all_fields(&draft);
+        let fields = crate::synth_fields::all_fields(&draft);
         let fi = fields.iter().position(|f| f == "envelope.attack").unwrap() as u16;
         let tip = s.control_tip(Id::SynthField(fi)).expect("a tooltip");
         assert_eq!(tip.map(|line| line.into_owned()), ["Envelope Attack".to_owned(), "0 s".to_owned()]);

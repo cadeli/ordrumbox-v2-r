@@ -10,7 +10,7 @@ fn command(label: impl Into<String>, shortcut: &'static str, command: Command, e
     Item::Command { label: label.into(), shortcut: shown(shortcut), command, enabled, checked: None }
 }
 
-fn check(label: &str, shortcut: &'static str, command: Command, enabled: bool, on: bool) -> Item {
+fn check(label: impl Into<String>, shortcut: &'static str, command: Command, enabled: bool, on: bool) -> Item {
     Item::Command { label: label.into(), shortcut: shown(shortcut), command, enabled, checked: Some(on) }
 }
 
@@ -185,7 +185,7 @@ fn view_menu(s: &MenuState) -> Menu {
             command("Zoom out", "Ctrl+-", C::ZoomOut, true),
             command("Actual size", "Ctrl+0", C::ZoomReset, true),
             command("Zoom: fit to window", "", C::ZoomToFit, true),
-            check("Full screen", "F11", C::Fullscreen, true, s.fullscreen),
+            check("Full screen", "F11", C::Fullscreen, true, s.is_fullscreen),
         ],
     }
 }
@@ -286,7 +286,7 @@ fn play_menu(s: &MenuState) -> Menu {
     Menu {
         title: "Play",
         items: vec![
-            check("Play pattern", "Space", C::PlayPattern, p, s.playing),
+            check("Play pattern", "Space", C::PlayPattern, p, s.is_playing),
             command("Play song", "Shift+Space", C::PlaySong, s.has_songs),
             command("Rewind", "Home", C::Rewind, true),
             check("Loop", "Ctrl+L", C::ToggleLoop, true, s.is_loop_on),
@@ -294,9 +294,9 @@ fn play_menu(s: &MenuState) -> Menu {
             check("Record automation", "", C::RecordAutomation, s.has_songs, s.is_recording_automation),
             command("Resume automation", "", C::ResumeAutomation, s.has_overridden),
             Item::Separator,
-            check("Record notes", "Ctrl+R", C::Record, p, s.recording),
+            check("Record notes", "Ctrl+R", C::Record, p, s.is_recording),
             check("Record off the grid", "", C::RecordTiming, p, s.record_timing),
-            check("Metronome", "F9", C::Metronome, true, s.metronome),
+            check("Metronome", "F9", C::Metronome, true, s.is_metronome_on),
             command("Tap tempo", "F8", C::TapTempo, true),
             command("Panic", "", C::Panic, true),
             Item::Separator,

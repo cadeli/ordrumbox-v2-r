@@ -1247,3 +1247,20 @@ Decoupling and file size (review, lot 16): a kit sample is read and written thro
 mapping exported from the kit editor (or `exportKitMapping`) now lists every field of each sample, in the order of
 `kits.json` (`displayName`, `key`, `path`, then the sound), where it listed some of them in another order. No snapshot
 changed.
+
+Docs, web-version heritage and small things (review, lot 20). `mapping_rust.txt` lists every field of the synth
+patch (the LFO delays and retriggers, the bypass flags, the oscillators' widths, ring, sync, the noise rate, the sub's
+wave, glide, unison, and the enums written as their Rust name): the earlier columns are unchanged, the new ones are
+appended (`tests/mapping.rs`, rewritten with its `--ignored` test). The fields a synth edit turns on
+(`implicit_enable`) are listed with the bypass flag each one clears. A text cut to its width ends in `…`, not `...`
+(the panels, the demo descriptions, the kit's sample names, the **File…** button). A toast's number keeps its sign
+(`-3 dB` and `+3 dB` are two messages). The stems export names what it wrote, pattern or song. A style's tempo
+refusal quotes the tempo read. On Linux the single-instance notice is one line. Transpose shows `+0 st`, never
+`-0 st`, at the levels that round to 0. A retrigger note draws its chance before it is placed past the pattern's end,
+as an arpeggio note does (the same draws when every repeat fits, which every fixture has). Home and End in a menu go
+to its first and last items (they landed on any item), and in a drop-down list as before. Convert to synth names each
+track nothing matches once, and says so when nothing changed (`Editor::update_tracks` now says whether the pattern
+changed: it said yes for any pattern). A sample added to a kit goes to that kit when another has the same name. A
+slider's bar is centred on its handle (it was half a line low). Lane reset says when no note changed. The track
+editor's auto-sample LED is as wide as the others. Help > About reads its paths once, when it opens. Only
+`mapping_rust.txt` changed among the snapshots.

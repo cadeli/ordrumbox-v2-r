@@ -358,7 +358,10 @@ fn read_style(name: &str, style: &Object, at: &str, issues: &mut Vec<Issue>) -> 
     match tempo.as_slice() {
         [] => {}
         [low, high] if low <= high => s.tempo = (*low, *high),
-        _ => issues.push(Issue::new(join(at, "tempo"), "not a [low, high] BPM range, 100–130 used")),
+        _ => {
+            let (low, high) = s.tempo;
+            issues.push(Issue::new(join(at, "tempo"), format!("not a [low, high] BPM range, {low}–{high} used")));
+        }
     }
     if style.get("tracks").is_some() {
         s.tracks = list(style, "tracks", at, issues, |v| v.as_str().map(str::to_uppercase));

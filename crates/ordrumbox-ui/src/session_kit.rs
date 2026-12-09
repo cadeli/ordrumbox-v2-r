@@ -4,6 +4,7 @@
 use super::session_confirm::Pending;
 use super::session_types::MainEditor;
 use super::{Session, session_grid};
+use crate::font;
 use crate::kits::KitSet;
 use crate::menu_action::InstrumentAction;
 use crate::panel::{Dropdown, Id};
@@ -222,7 +223,8 @@ impl Session {
             let rect = layout.desc_rect(line);
             // More than fits: the last line says so.
             if line == last && lines.len() > view::KIT_DESC_LINES {
-                text = format!("{}...", fitted(&text, Rect { w: rect.w - text_width("...", scale), ..rect }));
+                let cut = fitted(&text, Rect { w: rect.w - text_width(font::ELLIPSIS, scale), ..rect });
+                text = format!("{cut}{}", font::ELLIPSIS);
             }
             items.push(Item::new(Some(Id::KitText(KitText::Description)), rect, Kind::Text { text, color }));
         }
@@ -365,8 +367,6 @@ impl Session {
     }
 }
 
-impl Session {}
-
 /// The file name of sample path `path` (`real/kick.wav`: `kick.wav`).
 fn sample_file_name(path: &str) -> &str {
     path.rsplit_once('/').map_or(path, |(_, name)| name)
@@ -406,15 +406,13 @@ fn kit_facts(
 /// The title of the table's last column.
 const PLAYED_BY: &str = "Played by track";
 
-/// The kit's text of `key` (empty when it has none).
-/// The instruments to choose from for a sample of instrument `key`: the
-/// catalog's, and `key` first when the catalog has no such instrument (a
-/// sample nothing was detected for), so that the select shows what it is.
 /// What a sample of no known instrument shows as its instrument.
 const NO_INSTRUMENT: &str = "—";
 
-/// The instrument menu of a sample of instrument `key`. A key the catalog
-/// lacks, or none, is shown first; choosing it changes nothing.
+/// The instruments to choose from for a sample of instrument `key`: the
+/// catalog's, and `key` first when the catalog has no such instrument (a
+/// sample nothing was detected for, or none), so that the select shows what
+/// it is; choosing it changes nothing.
 fn instrument_choice(key: Option<&str>) -> Choice {
     let key = key.unwrap_or(NO_INSTRUMENT);
     let mut values: Vec<String> = catalog().instruments.iter().map(|i| i.id.clone()).collect();

@@ -26,7 +26,7 @@ use ordrumbox_core::{Pattern, Rng, Scales, Track, lfo};
 use ordrumbox_core::midi_keys::{C3_KEY, DRUM_CHANNEL};
 use ordrumbox_core::song::BEATS_PER_MEASURE;
 
-use super::root_note;
+use super::Roots;
 use super::smf::encode_vlq;
 
 /// Ticks per quarter note.
@@ -83,6 +83,7 @@ fn melodic_channel(index: usize) -> u8 {
 
 /// Each name once, in the order the names first come, with where it plays.
 fn assign(names: &[&str], roots: &[(String, f64)]) -> Vec<(String, Target)> {
+    let roots = Roots::new(roots);
     let c = catalog();
     let mut targets: Vec<(String, Target)> = Vec::new();
     let mut melodic_count = 0;
@@ -102,7 +103,7 @@ fn assign(names: &[&str], roots: &[(String, f64)]) -> Vec<(String, Target)> {
                 };
                 let mut note = mapping.key.map_or(C3_KEY, f64::from);
                 if !instrument.drum
-                    && let Some(root) = root_note(roots, name)
+                    && let Some(root) = roots.root_note(name)
                 {
                     note = root;
                 }

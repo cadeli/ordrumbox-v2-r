@@ -123,7 +123,7 @@ impl MelodicKind {
         }
     }
 
-    /// `MELODIC_GEN_PRESETS`: the synth preset.
+    /// The synth preset of the line.
     fn preset(self) -> &'static str {
         match self {
             Self::Bass => BASS_PRESET,
@@ -185,7 +185,7 @@ fn add_melodic_track(g: &mut AutoGenerator<'_>, pattern: &mut Pattern, kind: Mel
 
 // ─── Random track ────────────────────────────────────────────────────────────
 
-/// `RandomGenerator.generateRandom`: 15–35 % of the steps, at random
+/// A random track: 15–35 % of the steps, at random
 /// pitches (±6) and velocities (0.5–1), the track looping over its length.
 pub fn random_track(track: &mut Track, rng: &mut Rng) {
     let config = table("random");
@@ -222,7 +222,7 @@ pub fn random_track(track: &mut Track, rng: &mut Rng) {
     }
 }
 
-/// `SECTION_DENSITY`: how full a section plays (the melodic density, and
+/// How full a section plays (the melodic density, and
 /// the share of its hits a drum line keeps).
 fn section_density(section: &str) -> f64 {
     match section {

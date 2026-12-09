@@ -122,17 +122,16 @@ impl Editor {
     }
 
     /// [`Self::update_track`] on every track of pattern `p`, `updates(t, track)`
-    /// for each, as one undo step.
+    /// for each, as one undo step; whether it changed the pattern.
     pub fn update_tracks(
         &mut self,
         p: usize,
         desc: &str,
         mut updates: impl FnMut(usize, &Track) -> Vec<(&'static str, Value)>,
     ) -> bool {
-        self.edit(
+        self.edit_changes(
             p,
             |_| desc.to_owned(),
-            None,
             |pattern| {
                 for (t, track) in pattern.tracks.iter_mut().enumerate() {
                     let updates = updates(t, track);
@@ -140,7 +139,6 @@ impl Editor {
                 }
             },
         )
-        .is_some()
     }
 
     /// Flip a boolean setting (`mute`, `solo`…).
@@ -185,7 +183,7 @@ impl Editor {
     /// Next grid: 1 → 2 … 8 → 1.
     pub fn incr_steps_per_beat(&mut self, p: usize, t: usize) -> bool {
         let Some(track) = self.library.patterns.get(p).and_then(|p| p.tracks.get(t)) else { return false };
-        let next = if track.steps_per_beat >= 8 { 1 } else { track.steps_per_beat + 1 };
+        let next = if track.steps_per_beat >= MAX_STEPS_PER_BEAT { 1 } else { track.steps_per_beat + 1 };
         self.set_steps_per_beat(p, t, f64::from(next), UndoStep::Own)
     }
 
@@ -205,7 +203,6 @@ impl Editor {
         .is_some()
     }
 
-    /// No notes, loop over the whole track.
     /// Shorten track `t` to its shortest loop, when its notes repeat one; whether it changed.
     pub fn compact_track(&mut self, p: usize, t: usize) -> bool {
         self.edit_track(p, t, |track| format!("Compact {}", track.name), None, Track::compact_loop).unwrap_or(false)
@@ -223,6 +220,7 @@ impl Editor {
         .unwrap_or(0)
     }
 
+    /// Clean track `t`: no notes, loop over the whole track.
     pub fn clean_track(&mut self, p: usize, t: usize) -> bool {
         self.edit_track(p, t, |track| format!("Clean {}", track.name), None, clean).is_some()
     }

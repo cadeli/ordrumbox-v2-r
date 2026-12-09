@@ -5,6 +5,7 @@
 /// (`1.005` is 1.00499…) can round either way: this is a display and file
 /// precision, not an exact decimal rounding. A value that rounds to zero is
 /// `0`, never `-0`.
+#[must_use]
 pub fn round_to(x: f64, decimals: i32) -> f64 {
     let scale = 10f64.powi(decimals);
     let rounded = (x * scale).round() / scale;
@@ -20,12 +21,14 @@ pub fn clamp(x: f64, min: f64, max: f64) -> f64 {
 
 /// `x` to 2 decimals: the precision of velocities, probabilities and the
 /// other settings saved rounded.
+#[must_use]
 pub fn round2(x: f64) -> f64 {
     round_to(x, 2)
 }
 
 /// `x` wrapped into `[0, period)` ([`f64::rem_euclid`]); a tiny negative `x`,
 /// which `rem_euclid` rounds up to `period`, is `0`. NaN stays NaN.
+#[must_use]
 pub fn wrap(x: f64, period: f64) -> f64 {
     let r = x.rem_euclid(period);
     if r == period { 0.0 } else { r }
@@ -86,6 +89,7 @@ pub fn floor_u32(x: f64) -> u32 {
 
 /// `x` as the UI shows it: its shortest form (`140`, `0.5`), zero without a
 /// sign (a value rounded from just under 0 is `-0.0`).
+#[must_use]
 pub fn text(x: f64) -> String {
     if x == 0.0 { "0".to_owned() } else { x.to_string() }
 }

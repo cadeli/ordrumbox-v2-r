@@ -20,14 +20,14 @@ impl Session {
     }
 
     pub(super) fn tap_tempo_at(&mut self, now: Instant) {
-        if self.transport.taps.last().is_some_and(|&last| now.duration_since(last) > TAP_RESET) {
+        if self.transport.taps.back().is_some_and(|&last| now.duration_since(last) > TAP_RESET) {
             self.transport.taps.clear();
         }
-        self.transport.taps.push(now);
+        self.transport.taps.push_back(now);
         if self.transport.taps.len() > TAP_WINDOW {
-            self.transport.taps.remove(0);
+            self.transport.taps.pop_front();
         }
-        let (Some(&first), Some(&last)) = (self.transport.taps.first(), self.transport.taps.last()) else { return };
+        let (Some(&first), Some(&last)) = (self.transport.taps.front(), self.transport.taps.back()) else { return };
         let gaps = self.transport.taps.len() - 1;
         if gaps == 0 {
             self.message = "tap tempo: tap again".into();
@@ -52,9 +52,7 @@ impl Session {
         self.transport.is_metronome_on = !self.transport.is_metronome_on;
         self.message = if self.transport.is_metronome_on { "metronome on" } else { "metronome off" }.into();
     }
-}
 
-impl Session {
     /// The tempo a followed MIDI clock plays at, inside the tempo bounds
     /// (`None` when no clock is followed, or before it was seen).
     pub(super) fn clock_bpm(&self) -> Option<f64> {
@@ -74,8 +72,8 @@ impl Session {
         self.clock_bpm().or(own).unwrap_or_else(|| self.tempo())
     }
 
-    /// That tempo at `bpm` (whole, inside the tempo bounds), a run of
-    /// changes one undo step.
+    /// Set the tempo shown (the song's, else the library's) to `bpm`, whole
+    /// and inside the tempo bounds; a run of changes is one undo step.
     pub(super) fn set_tempo(&mut self, bpm: f64) {
         let bpm = ordrumbox_core::song::clamp_bpm(bpm.round());
         let changed = match self.tempo_song() {

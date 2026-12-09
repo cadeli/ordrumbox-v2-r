@@ -73,8 +73,8 @@ impl Controller {
     }
     /// Pass `number` of pattern `p`: built whole, then cut to the ticks a loop or a seek keeps.
     fn build_pattern_pass(&mut self, library: &Library, number: u64, p: usize) -> Option<Pass> {
-        self.pass_patterns.push_back((number, p));
         let pattern = library.patterns.get(p)?;
+        self.pass_patterns.push_back((number, p));
         let sounds = self.sounds(library, p);
         let context = self.sources.context(&sounds, self.first_tick(number));
         let bpm = self.bpm_of(library, Mode::Pattern(p));
@@ -89,9 +89,10 @@ impl Controller {
         pass.cut(first, end);
         Some(pass)
     }
+
     /// Pass `number` of `mode`.
     pub(super) fn build_of(&mut self, library: &Library, number: u64, mode: Mode) -> Option<Arc<Pass>> {
-        let pass = match mode {
+        let mut pass = match mode {
             Mode::Pattern(p) => self.build_pattern_pass(library, number, p)?,
             Mode::Song(s) => {
                 let song = library.songs.get(s)?;
@@ -121,7 +122,6 @@ impl Controller {
                 pass
             }
         };
-        let mut pass = pass;
         if self.metronome {
             crate::metronome::add_clicks(&mut pass);
         }

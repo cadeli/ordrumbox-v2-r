@@ -1,6 +1,6 @@
 //! The library being edited and every edit the app makes to it (notes,
 //! tracks, patterns and songs), each one an undo step. The song commands are
-//! in `song.rs`.
+//! in `songs.rs`.
 //!
 //! Patterns, tracks and notes are addressed by index. An edit that changes nothing records nothing.
 

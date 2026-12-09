@@ -120,9 +120,10 @@ impl Session {
         }
         // The folder may have changed: `ordrumbox --mcp` looks for the link in the new one.
         if let Some(mcp) = mcp {
-            match store::mcp_endpoint_path().ok_or_else(|| NO_USER_FOLDER.to_owned()).and_then(|p| mcp.announce(&p)) {
-                Ok(()) => {}
-                Err(e) => self.status.push(format!("MCP not available: {e}")),
+            if let Err(e) =
+                store::mcp_endpoint_path().ok_or_else(|| NO_USER_FOLDER.to_owned()).and_then(|p| mcp.announce(&p))
+            {
+                self.status.push(format!("MCP not available: {e}"));
             }
             self.mcp = Some(mcp);
         }
@@ -220,7 +221,7 @@ impl Session {
         self.ask(Pending::UserFolder(dir));
     }
 
-    /// The lines of the notice asking to use `dir` as the user data folder.
+    /// The text of the notice asking to use `dir` as the user data folder.
     pub(super) fn user_folder_text(dir: &Path) -> String {
         if user_data::present(dir).is_empty() {
             format!("The user files are copied to {}; the current folder stays as it is.", dir.display())
@@ -331,7 +332,7 @@ mod tests {
         let mut s = session();
         // A preset of mine: it goes out with the library.
         let lead = ordrumbox_core::json::parse(r#"{"vco1":{"gain":0.5}}"#).unwrap();
-        s.put_synth("lead", Some(lead.clone()), "New lead".into(), None);
+        s.put_synths(&[("lead", Some(lead.clone()))], "New lead".into(), None);
         s.open_export(Export::Library);
         s.export_to(Export::Library, &dir);
         let path = dir.join(LIBRARY_FILE_NAME);
@@ -358,7 +359,7 @@ mod tests {
 
         // The demo again, then the file exported: mine.
         s.load_starter_library_now();
-        s.put_synth("lead", Some(ordrumbox_core::json::parse("{}").unwrap()), "Other lead".into(), None);
+        s.put_synths(&[("lead", Some(ordrumbox_core::json::parse("{}").unwrap()))], "Other lead".into(), None);
         s.picked(Purpose::ImportLibrary, path.clone());
         assert!(s.confirm_open());
         s.overlay_key(OverlayKey::Move(1));

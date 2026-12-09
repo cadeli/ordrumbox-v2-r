@@ -26,31 +26,21 @@ use crate::synth_preset::SynthPresets;
 use build::Sources;
 use ordrumbox_core::track::MAX_TRACKS;
 
-#[path = "controller/audio.rs"]
 mod audio;
-#[path = "controller/audition.rs"]
 mod audition;
-#[path = "controller/build.rs"]
 mod build;
-#[path = "controller/host.rs"]
 mod host;
-#[path = "controller/library_order.rs"]
 mod library_order;
-#[path = "controller/link.rs"]
 mod link;
-#[path = "controller/pattern_loop.rs"]
 mod pattern_loop;
-#[path = "controller/perform.rs"]
 mod perform;
-#[path = "controller/song_loop.rs"]
 mod song_loop;
 #[cfg(test)]
-#[path = "controller/tests.rs"]
 mod tests;
 
 pub use audio::AudioSide;
 pub use link::SCOPE_SIZE;
-use link::*;
+use link::{Command, Inbox, Link, Published, Scope, lock, release};
 pub use pattern_loop::PatternLoop;
 use pattern_loop::{Seek, pattern_span};
 pub use song_loop::SongLoop;

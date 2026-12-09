@@ -188,7 +188,7 @@ mod tests {
         // item1, item10…item19, item21, item31: 13 lines, fewer than the rows.
         assert_eq!(d.matches.len(), 13);
         assert_eq!(d.scroll_bar(SIZE.0, SIZE.1, Scale::ONE), None);
-        d.step(isize::MAX / 2);
+        d.step_to(crate::scroll_thumb::Edge::End);
         assert_eq!(d.picked(), Some(31));
         d.clear_filter();
         assert!(d.scroll_bar(SIZE.0, SIZE.1, Scale::ONE).is_some());

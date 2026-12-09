@@ -30,7 +30,7 @@ pub(super) struct Inbox {
     pub(super) preview: Option<Arc<Pass>>,
     pub(super) keymap: Option<Arc<KeyMap>>,
     /// Under a stopped transport followed: the pass it would start in, for the
-    /// engine to start on the block it starts ([`Controller::update`]).
+    /// engine to start on the block it starts ([`crate::Controller::update`]).
     pub(super) cue: Option<Arc<Pass>>,
     /// Cut every voice now (a PANIC), once taken.
     pub(super) panic: bool,

@@ -31,7 +31,11 @@ fn level(value: Option<&Value>, fallback: f64) -> f64 {
 /// The choice of `choices` at the place `value` has in `names`; an unknown
 /// name is the first choice.
 fn choice<T: Copy + Default>(value: Option<&Value>, names: &[&str], choices: &[T]) -> T {
-    let name = value.and_then(Value::as_str);
+    choice_named(value.and_then(Value::as_str), names, choices)
+}
+
+/// The choice of `choices` named `name` in `names` (same order); the default for another name or none.
+fn choice_named<T: Copy + Default>(name: Option<&str>, names: &[&str], choices: &[T]) -> T {
     names.iter().zip(choices).find(|(n, _)| Some(**n) == name).map_or_else(T::default, |(_, choice)| *choice)
 }
 
@@ -157,7 +161,7 @@ fn filter2(group: Option<&Value>, is_bypassed: bool) -> Option<Filter2> {
     }
     let mode = get(group, "type").and_then(Value::as_str).unwrap_or(FILTER2_TYPE_DEFAULT);
     Some(Filter2 {
-        mode: choice(Some(&Value::from(mode)), &FILTER_TYPES, &FilterMode::ALL),
+        mode: choice_named(Some(mode), &FILTER_TYPES, &FilterMode::ALL),
         freq: number_or(get(group, "freq"), FILTER2_FREQ_DEFAULT),
         q: number_or(get(group, "Q"), FILTER2_Q_DEFAULT),
         routing: choice(get(group, "routing"), &FILTER2_ROUTINGS, &Filter2Routing::ALL),

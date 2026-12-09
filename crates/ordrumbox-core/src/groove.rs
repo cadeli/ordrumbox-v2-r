@@ -150,6 +150,21 @@ impl Groove {
     pub fn velocity_delta(&self, step: i32, amount: f64) -> f64 {
         self.at(step).velocity * amount
     }
+
+    /// The groove as the object a file holds: the tables that are not all zeros.
+    #[must_use]
+    pub fn to_value(&self) -> Value {
+        let table =
+            |pick: fn(&GrooveStep) -> f64| Value::Array(self.steps.iter().map(|s| Value::Number(pick(s))).collect());
+        let mut object = Object::new();
+        if self.steps.iter().any(|s| s.timing != 0.0) {
+            object.insert("timing", table(|s| s.timing));
+        }
+        if self.steps.iter().any(|s| s.velocity != 0.0) {
+            object.insert("velocity", table(|s| s.velocity));
+        }
+        Value::Object(object)
+    }
 }
 
 /// Largest delay of a groove step either side of the grid, in beats: a measure.
@@ -181,23 +196,6 @@ impl JsonField for Groove {
 
     fn to_json(&self) -> Value {
         self.to_value()
-    }
-}
-
-impl Groove {
-    /// The groove as the object a file holds: the tables that are not all zeros.
-    #[must_use]
-    pub fn to_value(&self) -> Value {
-        let table =
-            |pick: fn(&GrooveStep) -> f64| Value::Array(self.steps.iter().map(|s| Value::Number(pick(s))).collect());
-        let mut object = Object::new();
-        if self.steps.iter().any(|s| s.timing != 0.0) {
-            object.insert("timing", table(|s| s.timing));
-        }
-        if self.steps.iter().any(|s| s.velocity != 0.0) {
-            object.insert("velocity", table(|s| s.velocity));
-        }
-        Value::Object(object)
     }
 }
 

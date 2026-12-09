@@ -37,8 +37,7 @@ fn track_names(library: &Library, mode: Mode) -> Vec<String> {
 }
 
 impl Session {
-    /// Ctrl-less: the selected pattern or song (`mode`) as stems in the
-    /// folder at `dir`.
+    /// The selected pattern or song (`mode`) as stems in the folder at `dir`.
     pub(super) fn export_stems(&mut self, mode: PlayMode, dir: &Path) {
         let mode = self.mode_of(mode);
         self.message = self.write_stems(mode, dir).unwrap_or_else(|e| e);
@@ -62,7 +61,10 @@ impl Session {
                 offline::render_pattern_stems(library, p, setup, Some(&mut on_pattern(next_lines)))
             }),
         };
-        let stems = stems.ok_or("nothing to export (no playable clip)")?;
+        let stems = stems.ok_or(match mode {
+            Mode::Song(_) => "nothing to export (no playable clip)",
+            Mode::Pattern(_) => "nothing to export (the pattern plays nothing)",
+        })?;
         let names = track_names(library, mode);
         let audible = |(left, right): &Stereo| left.iter().chain(right).any(|s| s.abs() > SILENCE);
         let mut written = 0;

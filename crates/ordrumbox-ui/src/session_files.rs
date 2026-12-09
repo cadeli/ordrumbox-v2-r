@@ -74,14 +74,10 @@ impl Session {
 
     /// Ctrl+Shift+M: the selected pattern, as many loops as chosen, to a MIDI file at `path`.
     fn export_midi(&mut self, path: &Path) {
-        if self.pattern().is_none() {
-            return;
-        }
         self.message = self.write_midi(self.pattern_index, self.chrome.export_loop_count, path).unwrap_or_else(|e| e);
     }
 
-    /// Ctrl+Shift+S: the pattern
-    /// writes it, to `path`.
+    /// Ctrl+Shift+S: writes the selected pattern to `path`, as JSON.
     fn export_pattern_json(&mut self, path: &Path) {
         self.message = match self.write_pattern_json(self.pattern_index, path) {
             Ok(()) => format!(

@@ -5,7 +5,7 @@
 
 use crate::scale::Scale;
 use ordrumbox_core::num;
-use ordrumbox_logic::block::{Block, StepAt, Zone};
+use ordrumbox_logic::block::{BEAT_UNITS, Block, StepAt, Zone};
 
 use super::Session;
 use super::session_chrome::GridHold;
@@ -206,7 +206,6 @@ pub(super) fn zone_label(zone: &Zone) -> String {
 
 /// `beats 2-4.2`: the time from `start_units` to `end_units`.
 pub(super) fn beats_label(start_units: i64, end_units: i64) -> String {
-    use ordrumbox_logic::block::BEAT_UNITS;
     let beats = |units: i64| num::round2(units as f64 / BEAT_UNITS as f64 + 1.0);
     format!("beats {}-{}", beats(start_units), beats(end_units))
 }

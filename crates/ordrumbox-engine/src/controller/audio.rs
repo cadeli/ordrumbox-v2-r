@@ -69,7 +69,7 @@ impl AudioSide {
     /// Render one block following a transport (a MIDI clock's): the engine
     /// stops when it stops, and keeps to its position inside the pass it
     /// plays. When the transport is in another pass, it says so, and the
-    /// controller posts that pass ([`Controller::update`]).
+    /// controller posts that pass ([`crate::Controller::update`]).
     pub fn render_synced(&mut self, left: &mut [f32], right: &mut [f32], host: HostTransport) {
         (self.block_start, self.block_frames) = (self.engine.clock(), left.len().min(right.len()));
         if let Some(mut inbox) = try_lock(&self.link.inbox) {

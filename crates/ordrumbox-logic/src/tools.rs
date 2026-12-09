@@ -1,4 +1,4 @@
-//! The MCP tools that only edit the library (`ordrumbox-app/src/mcp.rs`
+//! The MCP tools that only edit the library (`ordrumbox-ui/src/mcp.rs`
 //! declares them): patterns, tracks, notes, songs and the generators,
 //! from JSON arguments to a JSON answer, through the [`Editor`]. A tool that
 //! edits is one undo step; its arguments are checked before anything
@@ -471,20 +471,14 @@ impl LearnedStyles {
     }
 }
 
-#[path = "tools/answers.rs"]
 mod answers;
-#[path = "tools/arguments.rs"]
 mod arguments;
-#[path = "tools/edits.rs"]
 mod edits;
-#[path = "tools/generation.rs"]
 mod generation;
-#[path = "tools/songs.rs"]
 mod songs;
 pub use answers::*;
 pub use arguments::*;
 use edits::*;
 
 #[cfg(test)]
-#[path = "tools/tests.rs"]
 mod tests;

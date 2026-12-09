@@ -28,8 +28,9 @@ pub const ENV_VAR: &str = "ORDRUMBOX_FONT";
 /// The built-in font.
 const BUILT_IN: &[u8] = include_bytes!("../../../assets/fonts/PixelOperatorMono8.ttf");
 
-/// The symbols the views draw, each one in the built-in font or drawn by
-/// `symbols.rs` (tested).
+// The symbols the views draw, each one in the built-in font or drawn by
+// `symbols.rs` (tested).
+
 /// A new line, a pattern made again.
 pub const REGENERATE: &str = "\u{266b}";
 /// Step to the choice before.
@@ -44,6 +45,8 @@ pub const PLAYS_AS: &str = "\u{2192}";
 pub const AUTO_MODE: &str = "\u{21bb}";
 /// A locked track: nothing changes its notes.
 pub const LOCKED: &str = "\u{1f512}";
+/// Where a text cut short was cut.
+pub const ELLIPSIS: &str = "\u{2026}";
 
 /// A rasterised glyph: coverage (0–255) rows, and where they go in the cell.
 #[derive(Debug)]
@@ -163,7 +166,7 @@ mod tests {
     #[test]
     fn the_built_in_font_has_every_character_the_views_draw() {
         let font = Loaded::built_in().font;
-        let symbols = [REGENERATE, PREVIOUS, NEXT, UNFOLDED, PLAYS_AS, AUTO_MODE, LOCKED].concat();
+        let symbols = [REGENERATE, PREVIOUS, NEXT, UNFOLDED, PLAYS_AS, AUTO_MODE, LOCKED, ELLIPSIS].concat();
         let text = (' '..='~').chain("→←↔—–×±·…°µéÉàç".chars()).chain(symbols.chars());
         let missing: String =
             text.filter(|&c| font.lookup_glyph_index(c) == 0 && symbols::glyph(c, 4).is_none()).collect();

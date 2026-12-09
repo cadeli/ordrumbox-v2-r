@@ -44,13 +44,14 @@ macro_rules! audio_params {
             pub const MAX: Self = Self { $( $field: $max, )* };
 
             /// Every value moved toward `target` by one step of an exponential
-            /// approach (`AudioParam.setTargetAtTime`): `keep` is
+            /// approach: `keep` is
             /// `exp(-step / time_constant)`, 0 jumps to the target.
             pub fn approach(&mut self, target: &Self, keep: f32) {
                 $( self.$field = target.$field + (self.$field - target.$field) * keep; )*
             }
 
-            /// Values clamped to their nominal range, as a browser computes them.
+            /// Values clamped to their nominal range.
+            #[must_use]
             pub fn clamped(&self) -> Self {
                 Self { $( $field: self.$field.clamp(Self::MIN.$field, Self::MAX.$field), )* }
             }

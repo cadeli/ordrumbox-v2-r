@@ -314,7 +314,14 @@ pub fn header_controls(scale: Scale) -> HeaderControls {
         pattern_buttons,
         kit,
         kit_buttons,
-        views: [grid, roll, song, synth, mixer, kit_view],
+        views: ViewButton::ALL.map(|view| match view {
+            ViewButton::Grid => grid,
+            ViewButton::PianoRoll => roll,
+            ViewButton::Song => song,
+            ViewButton::Synth => synth,
+            ViewButton::Mixer => mixer,
+            ViewButton::Kit => kit_view,
+        }),
         track_editor,
         note_editor,
     }

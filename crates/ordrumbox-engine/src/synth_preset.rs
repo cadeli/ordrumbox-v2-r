@@ -231,10 +231,14 @@ impl SynthPresets {
         issues
     }
 
+    /// Preset `key`, if there is one.
+    #[must_use]
     pub fn get(&self, key: &str) -> Option<&Value> {
         self.0.get(key)
     }
 
+    /// How many presets there are.
+    #[must_use]
     pub fn len(&self) -> usize {
         self.0.len()
     }
@@ -249,6 +253,8 @@ impl SynthPresets {
         self.0.iter().map(|(k, _)| k).collect()
     }
 
+    /// Whether there is no preset.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.0.is_empty()
     }
@@ -258,6 +264,7 @@ impl SynthPresets {
         self.0.insert(key, preset);
     }
 
+    /// Remove preset `key`; it, if there was one.
     pub fn remove(&mut self, key: &str) -> Option<Value> {
         self.0.remove(key)
     }

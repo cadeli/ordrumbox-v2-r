@@ -262,8 +262,7 @@ impl Editor {
         })
     }
 
-    /// Patterns from the MIDI file `bytes` named `file_name`
-    /// (`MidiImportService.importFile`), one undo step; `roots` are the
+    /// Patterns from the MIDI file `bytes` named `file_name`, one undo step; `roots` are the
     /// samples' root notes. The index of the last new pattern and the
     /// message, or why nothing was imported.
     pub fn import_midi(

@@ -59,10 +59,12 @@ pub fn list<'a>(args: &'a Value, key: &str) -> Result<&'a [Value], String> {
 /// and of the right type (numbers are brought inside their range by the edit).
 pub(super) fn track_fields(fields: &Object, at: &str) -> Result<Vec<(&'static str, Value)>, String> {
     let mut checked = Vec::new();
+    // A track the values are tried on, for their type only.
+    let mut probe = Track::default();
     for (key, value) in fields.iter() {
         let canonical = Track::canonical_key(key).filter(|k| Track::is_setting(k) && !NOT_EDITED.contains(k));
         let Some(canonical) = canonical else { return Err(format!("{at}.{key}: not a track setting")) };
-        if Track::default().set_field(key, value) == SetField::WrongType {
+        if probe.set_field(key, value) == SetField::WrongType {
             return Err(format!("{at}.{key}: wrong type ({value})"));
         }
         checked.push((canonical, value.clone()));

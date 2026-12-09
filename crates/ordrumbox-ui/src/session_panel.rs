@@ -206,7 +206,13 @@ impl Session {
     /// none). It is shown for every main editor (grid, piano roll, song, synth,
     /// the kit editor) whenever it is toggled on and the window is wide enough.
     pub fn track_editor_width(&self, width: i32, scale: Scale) -> i32 {
-        if self.is_track_editor_shown() && width >= 480 * scale { panel_width(width, scale) } else { 0 }
+        /// The narrowest window (at scale 1) with room for the track editor.
+        const TRACK_EDITOR_MIN_WINDOW: i32 = 480;
+        if self.is_track_editor_shown() && width >= TRACK_EDITOR_MIN_WINDOW * scale {
+            panel_width(width, scale)
+        } else {
+            0
+        }
     }
 
     /// The track editor is not folded in the view shown (the song panel folds
@@ -408,6 +414,8 @@ mod tests {
         assert_eq!(keys, [Some("KICK_SYNTH"), Some("SNARE_SYNTH")]);
         assert_eq!(s.message, "All tracks converted to generated sounds");
         assert_eq!(s.editor.history().next_undo(), Some("Convert tracks to generated sounds"));
+        s.run(Command::ConvertToSynth);
+        assert_eq!(s.message, "Every track already plays its synth patch", "nothing to convert again");
 
         s.run(Command::AutoAssignAll);
         let tracks = &s.pattern().unwrap().tracks;

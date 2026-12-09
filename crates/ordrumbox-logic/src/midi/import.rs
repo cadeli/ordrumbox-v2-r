@@ -6,10 +6,10 @@
 //! 2. otherwise, per note number, the drum instrument of that note (the
 //!    catalog's MIDI mapping, else its GM drum name): one track each, pitch 0;
 //! 3. otherwise the melodic instrument the track name names;
-//! 4. otherwise the first catalog instrument not used yet.
+//! 4. otherwise the first catalog instrument, in alphabetical order, not used yet.
 //!
 //! A key of a drum channel that resolves to no instrument, beside keys that
-//! do, gets the first catalog instrument not used yet too, at pitch 0.
+//! do, gets the first instrument not used yet too, at pitch 0.
 //! An instrument that already has a track gets another one, numbered
 //! (`KICK 2`, `BASS 2`): no note is dropped for sharing an instrument. Notes
 //! left with no instrument at all (the catalog used up) are left out, and the
@@ -27,10 +27,11 @@ use ordrumbox_core::midi_keys::{C3_KEY, DRUM_CHANNEL};
 use ordrumbox_core::{Note, Pattern, Track};
 
 use super::smf::{self, Faults, NoteOn};
-use super::{is_midi_extension, root_note};
+use super::{Roots, is_midi_extension};
 
-/// `MIDI_MAX_BEATS`, `MIDI_MAX_PATTERNS`.
+/// Beats of each imported pattern.
 const PATTERN_BEATS: i32 = 32;
+/// Patterns an import makes at most; the notes past them are left out.
 const MAX_PATTERNS: i64 = 16;
 /// Grid of the imported tracks.
 const STEPS_PER_BEAT: i32 = 4;
@@ -42,6 +43,7 @@ const DEFAULT_PROGRAM: u8 = 0;
 pub struct Imported {
     /// New patterns (no id yet), named after the file.
     pub patterns: Vec<Pattern>,
+    /// Tracks made, over all the patterns.
     pub track_count: usize,
     /// "MIDI imported: …".
     pub message: String,
@@ -57,8 +59,13 @@ struct TrackDef {
 /// The track name of instrument `id`: `id`, else the first of `id 2`,
 /// `id 3`… that `taken` leaves free.
 fn free_name(id: &str, taken: impl Fn(&str) -> bool) -> String {
-    let numbered = (2..).map(|n| format!("{id} {n}"));
-    std::iter::once(id.to_owned()).chain(numbered).find(|name| !taken(name)).unwrap_or_default()
+    let mut name = id.to_owned();
+    let mut n = 1;
+    while taken(&name) {
+        n += 1;
+        name = format!("{id} {n}");
+    }
+    name
 }
 
 fn has_track(defs: &[TrackDef], name: &str) -> bool {
@@ -138,7 +145,8 @@ pub fn import(file_name: &str, bytes: &[u8], roots: &[(String, f64)]) -> Result<
 
     let channels = channel_notes(&notes, &midi.track_names);
 
-    let root_or_c3 = |name: &str| root_note(roots, name).unwrap_or(C3_KEY);
+    let roots = Roots::new(roots);
+    let root_or_c3 = |name: &str| roots.root_note(name).unwrap_or(C3_KEY);
     let mut defs: Vec<TrackDef> = Vec::new();
     let mut unplaced: Vec<Unplaced> = Vec::new();
     for (channel, list, track_name) in &channels {

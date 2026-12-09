@@ -22,7 +22,7 @@ use super::session_types::{MainEditor, Workspace};
 use crate::panel::Id;
 use crate::panel::{Item, Kind, Rect};
 use crate::song_button::SongButton;
-use crate::song_view::{self, MeasureZoom, Row, SongLayout, SongView};
+use crate::song_view::{self, MeasureZoom, Row, SongLayout, SongSpot, SongView};
 use ordrumbox_engine::Mode;
 
 /// Movement before a press becomes a drag, px.
@@ -75,10 +75,6 @@ pub(super) struct SongDrag {
 pub(super) struct SongPanel {
     /// First measure and first row of the song shown.
     pub(super) scroll: (u32, usize),
-    /// The clip under the mouse (its tooltip).
-    pub(super) hovered_clip: Option<usize>,
-    /// The step of an automation lane under the mouse, `(lane, step)` (its tooltip).
-    pub(super) hovered_lane: Option<(usize, u32)>,
     pub(super) drag: Option<SongDrag>,
     /// The song's scroll bar held by the mouse.
     bar_drag: Option<BarDrag>,
@@ -103,7 +99,7 @@ pub(super) struct SongPanel {
     /// An automation lane's bottom edge held, and the undo key of the drag.
     pub(super) lane_resize: Option<(usize, String)>,
     /// What of the panel is under the pointer: drawn lighter, with the mark of its menu.
-    pub(super) hovered: Option<crate::song_view::SongSpot>,
+    pub(super) hovered: Option<SongSpot>,
     /// The clips selected, each by its pattern and its first measure
     /// (`session_song_clip.rs`).
     pub(super) selected_clips: Vec<(String, u32)>,
@@ -148,11 +144,26 @@ impl SongPanel {
         self.lane_press = None;
     }
 
+    /// The clip under the mouse (its tooltip).
+    pub(super) fn hovered_clip(&self) -> Option<usize> {
+        match self.hovered {
+            Some(SongSpot::Clip(c) | SongSpot::ClipEnd(c)) => Some(c),
+            _ => None,
+        }
+    }
+
+    /// The step of an automation lane under the mouse, `(lane, step)` (its tooltip).
+    pub(super) fn hovered_lane(&self) -> Option<(usize, u32)> {
+        match self.hovered {
+            Some(SongSpot::LaneStep { lane, step }) => Some((lane, step)),
+            _ => None,
+        }
+    }
+
     /// The view changed: nothing is hovered any more, and what the mouse
     /// held is dropped ([`Self::abandon`]).
     pub(super) fn leave(&mut self) {
-        self.hovered_clip = None;
-        self.hovered_lane = None;
+        self.hovered = None;
         self.abandon();
     }
 

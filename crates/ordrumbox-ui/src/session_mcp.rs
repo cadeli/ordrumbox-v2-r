@@ -76,12 +76,13 @@ impl Session {
             return Err("A confirmation is open in the app: the user must answer it first".into());
         }
         // These run their own bookkeeping: nothing to settle afterwards.
-        match name {
-            "undo" => self.undo(),
-            "redo" => self.redo(),
-            _ => {}
-        }
-        if matches!(name, "undo" | "redo") {
+        let history_step = match name {
+            "undo" => Some(Self::undo as fn(&mut Self)),
+            "redo" => Some(Self::redo as fn(&mut Self)),
+            _ => None,
+        };
+        if let Some(step) = history_step {
+            step(self);
             return Ok(object([("message", Value::from(self.message.as_str()))]));
         }
         let revision = self.editor.revision();
@@ -234,7 +235,7 @@ impl Session {
             model::implicit_enable(&mut draft, path);
             model::set(&mut draft, path, value.clone());
         }
-        self.put_synth(key, Some(Value::Object(draft.clone())), format!("Set synth preset \"{key}\""), None);
+        self.put_synths(&[(key, Some(Value::Object(draft.clone())))], format!("Set synth preset \"{key}\""), None);
         if self.synth_editor.edits(key) {
             self.load_synth(key);
         }
@@ -257,7 +258,7 @@ impl Session {
             // The editor shows the next preset, as its Delete button does.
             self.remove_synth(&key);
         } else {
-            self.put_synth(&key, None, format!("Delete synth preset \"{key}\""), None);
+            self.put_synths(&[(&key, None)], format!("Delete synth preset \"{key}\""), None);
         }
         Ok(object([("removed", Value::from(key)), ("tracksUsing", strings(&using))]))
     }
@@ -391,7 +392,7 @@ impl Session {
     pub(super) fn mcp_write_project(&mut self, path: &Path, stamp: &str) -> Result<Value, String> {
         store::save_project(path, &self.project_record(stamp)).map_err(|e| format!("{}: {e}", path.display()))?;
         self.message = format!("Project \"{}\" written to {}", self.project_name(), path.display());
-        exported(path, self.message.clone())
+        Ok(exported(path, self.message.clone()))
     }
 
     /// The projects of the songs folder: name and file.
@@ -436,17 +437,17 @@ impl Session {
     }
 
     /// Kit `k`, read from a folder or a mapping: the kits saved, its samples told.
-    pub(super) fn mcp_kit_added(&mut self, k: usize, message: String) -> Result<Value, String> {
+    pub(super) fn mcp_kit_added(&mut self, k: usize, message: String) -> Value {
         self.kits_changed(message);
         let kit = &self.kits.kits()[k];
         let samples = kit.samples.iter().map(|s| {
             object([("key", s.key.as_deref().map_or(Value::Null, Value::from)), ("path", Value::from(s.path.as_str()))])
         });
-        Ok(object([
+        object([
             ("kit", Value::from(kit.name.as_str())),
             ("samples", Value::Array(samples.collect())),
             ("message", Value::from(self.message.as_str())),
-        ]))
+        ])
     }
 }
 
@@ -505,8 +506,8 @@ pub(super) fn synth_settings(args: &Value, settings: Settings) -> Result<Vec<(St
 }
 
 /// The answer of a tool that wrote a file.
-pub(super) fn exported(path: &Path, message: String) -> Result<Value, String> {
-    Ok(object([("filePath", Value::from(path.display().to_string())), ("message", Value::from(message))]))
+pub(super) fn exported(path: &Path, message: String) -> Value {
+    object([("filePath", Value::from(path.display().to_string())), ("message", Value::from(message))])
 }
 
 /// analyzeSamples: the measures of each sample of `args`, found in `kits`.

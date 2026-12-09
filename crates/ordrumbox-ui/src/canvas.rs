@@ -1,7 +1,8 @@
 //! Software drawing into the window's pixel buffer (`0x00RRGGBB` per pixel).
 //!
 //! The whole UI is drawn here, without a GUI framework: rectangles and text
-//! in the system's monospace font; lines and knob arcs come with the editors.
+//! in the font built into the program (`font.rs`); lines and knob arcs come
+//! with the editors.
 
 use crate::font;
 use crate::image::Image;
@@ -308,7 +309,12 @@ pub fn label_every(cell_px: f64, widest: &str, scale: Scale, limit: i32) -> i32 
 
 /// Width of `text` drawn at `scale`.
 pub fn text_width(text: &str, scale: Scale) -> i32 {
-    text.chars().count() as i32 * char_width(scale)
+    chars_width(text.chars().count(), scale)
+}
+
+/// Width of `count` characters at `scale` (the font is monospaced): a column of text.
+pub fn chars_width(count: usize, scale: Scale) -> i32 {
+    i32::try_from(count).unwrap_or(i32::MAX).saturating_mul(char_width(scale))
 }
 
 /// Width of one character at `scale`.
@@ -322,7 +328,7 @@ pub fn fit(text: &str, width: i32, scale: Scale) -> String {
 }
 
 /// `text` fitted to `width` by its end: a path too long keeps the file and
-/// the folders nearest to it, after `...`.
+/// the folders nearest to it, after [`font::ELLIPSIS`].
 #[must_use]
 pub fn fit_end(text: &str, width: i32, scale: Scale) -> String {
     let room = chars_in(width, scale);
@@ -330,8 +336,8 @@ pub fn fit_end(text: &str, width: i32, scale: Scale) -> String {
     if count <= room {
         return text.to_owned();
     }
-    let tail: String = text.chars().skip(count - room.saturating_sub(3)).collect();
-    format!("...{tail}")
+    let tail: String = text.chars().skip(count - room.saturating_sub(1)).collect();
+    format!("{}{tail}", font::ELLIPSIS)
 }
 
 /// How many characters fit in `width` pixels at `scale`.
@@ -342,6 +348,13 @@ pub fn chars_in(width: i32, scale: Scale) -> usize {
 /// Height of a line of the small font at `scale`.
 pub fn small_cell(scale: Scale) -> i32 {
     font::SIZE * small(scale)
+}
+
+/// `text` cut to the characters of the small font that fit in `width`.
+#[must_use]
+pub fn fit_small(text: &str, width: i32, scale: Scale) -> String {
+    let room = usize::try_from(width / small_char_width(scale).max(1)).unwrap_or(0);
+    text.chars().take(room).collect()
 }
 
 /// Width of one character of the small font at `scale`.

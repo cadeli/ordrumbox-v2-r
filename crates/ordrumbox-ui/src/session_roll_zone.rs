@@ -25,6 +25,7 @@ use ordrumbox_core::midi_keys::{MIDDLE_C, key_name};
 pub(super) struct RollZoneDrag {
     /// The cell pressed (step, row): a corner of the zone.
     anchor: (i64, i32),
+    /// Where the pointer was pressed, px.
     press: (i32, i32),
     /// The pointer has really moved: this is no longer a Shift+click.
     started: bool,
@@ -166,7 +167,7 @@ impl Session {
         let at = self.roll.cursor.or_else(|| {
             let zone = self.roll_note_zone()?;
             let track = self.track(t)?;
-            Some((zone.start_units() / step_units(track.steps_per_beat), key_row(zone.high_key())))
+            Some((zone.start_units().div_euclid(step_units(track.steps_per_beat)), key_row(zone.high_key())))
         });
         let Some((step, row)) = at else {
             self.message = "put the cursor (arrows) or select a note where to paste".into();

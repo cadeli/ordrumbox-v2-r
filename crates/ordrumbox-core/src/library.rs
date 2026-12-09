@@ -178,7 +178,7 @@ impl Library {
         &self.patterns[before..]
     }
 
-    /// A project file (`SongService.buildSongData`, the record the song panel
+    /// A project file (the record the song panel
     /// saves and exports as `.odbox`): the header's description and date,
     /// the session tempo, the kit, the patterns, the songs, what is selected, and `stamp` (key
     /// and time in ms: `savedAt` or `exportedAt`).

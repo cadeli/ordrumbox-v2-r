@@ -60,7 +60,7 @@ pub struct Progression {
     pub chords: &'static [(Chord, i32)],
 }
 
-/// The standard progressions (`SEQUENCES`).
+/// The standard progressions, which "Add sequence" offers.
 pub const PROGRESSIONS: [Progression; 6] = [
     Progression { id: "pop", name: "I-V-vi-IV", chords: &[(Major, 0), (Major, 7), (Minor, 9), (Major, 5)] },
     Progression { id: "doo-wop", name: "I-vi-IV-V", chords: &[(Major, 0), (Minor, 9), (Major, 5), (Major, 7)] },

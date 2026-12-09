@@ -51,14 +51,14 @@ impl Handle {
 impl Session {
     /// The waveform at `(x, y)`: the kit editor's, else the track editor's.
     fn wave_at(&self, size: (i32, i32, Scale), x: i32, y: i32) -> Option<Wave> {
-        let (width, height, scale) = size;
-        let layout = self.panel_layout(width, height, scale);
         if let Some(sample) = self.kit_editor.sample {
             let rect = self.kit_layout(size).envelope_rect();
             if rect.contains(x, y) {
                 return Some(Wave { kit: self.kit_index, sample, rect });
             }
         }
+        let (width, height, scale) = size;
+        let layout = self.panel_layout(width, height, scale);
         let item = layout.items.iter().find(|i| matches!(i.kind, Kind::Envelope { .. }) && i.rect.contains(x, y))?;
         let (kit, sample) = self.editor_track().and_then(|t| self.track_kit_sample(t))?;
         Some(Wave { kit, sample, rect: item.rect })

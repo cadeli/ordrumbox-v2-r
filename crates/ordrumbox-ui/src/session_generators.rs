@@ -54,8 +54,7 @@ impl Generators {
     /// The loop start of pattern `p` (loop `pass` of the playback): new lines for
     /// its tracks in auto mode, in the styles the library teaches; whether any changed.
     pub(super) fn auto_loop(&mut self, editor: &mut Editor, p: usize, pass: u64) -> bool {
-        let styles = self.learn(editor).clone();
-        let rng = &mut self.rng;
-        editor.auto_loop(p, pass, &self.scales, &styles, rng)
+        let styles = self.learned_styles.update(&self.styles, editor);
+        editor.auto_loop(p, pass, &self.scales, styles, &mut self.rng)
     }
 }

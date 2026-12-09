@@ -205,10 +205,13 @@ impl Session {
             .map(|(n, _)| (n, default))
             .collect();
         let desc = format!("Reset note {} on {}", prop.label.to_lowercase(), track.name);
+        let label = prop.label.to_lowercase();
         if self.editor.set_note_values(self.pattern_index, t, prop.key, &values, &desc, UndoStep::Own) {
             self.edited();
+            self.message = format!("{label} reset on {}", notes_count(values.len()));
+        } else {
+            self.message = format!("no note {label} to reset");
         }
-        self.message = format!("{} reset on {}", prop.label.to_lowercase(), notes_count(values.len()));
     }
 
     /// The notes of track `t` from absolute step `from` to `to` (each a step

@@ -47,7 +47,7 @@ fn char_boundary(s: &str, i: usize) -> usize {
 
 #[test]
 fn song_json_pretty_round_trip_is_byte_identical() {
-    // song.json is written by the app as JSON.stringify(lib, null, 2) + "\n".
+    // song.json is a library file as the app writes it: indented by 2, ending in a newline.
     let raw = fixture_text(env!("CARGO_MANIFEST_DIR"), "song.json");
     let value = json::parse(&raw).expect("song.json parses");
     assert_same_text(&value.to_file_text(), &raw, "song.json");

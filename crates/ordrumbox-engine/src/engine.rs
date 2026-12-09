@@ -1,7 +1,7 @@
 //! The audio-thread side: plays passes, sample-accurately, through one strip
 //! per track and the master bus, into a stereo buffer.
 //!
-//! Like a browser's audio graph, it renders in quanta of 128 frames: strip
+//! It renders in quanta of 128 frames: strip
 //! and master parameters (and LFO values) are read once per quantum. Voices
 //! start on their exact frame (a quantum is split at every event).
 //!
@@ -11,6 +11,7 @@
 
 use std::sync::Arc;
 
+use ordrumbox_core::track::MAX_TRACKS;
 use ordrumbox_dsp::{
     MasterBus, MasterSettings, ReturnSettings, SampleVoice, Strip, StripSettings, SynthPatch, SynthVoice, VoiceStart,
 };
@@ -29,20 +30,21 @@ use returns::Returns;
 pub const MAX_VOICES: usize = 64;
 /// Synth voices playing at once.
 pub const MAX_SYNTH_VOICES: usize = 16;
-use ordrumbox_core::track::MAX_TRACKS;
-/// Frames per render quantum (Web Audio's).
+/// Frames per render quantum: parameters are read once per quantum.
 pub const QUANTUM: usize = 128;
-/// Time constants of parameter changes (`setTargetAtTime`), seconds: effect
-/// settings (`RAMP_TIME`), volume and pan, LFO steps
-/// (`LFO_SMOOTHING`).
+/// Time constant of a change of effect settings, seconds: values approach
+/// their target exponentially.
 const RAMP_FX: f32 = 0.02;
+/// Time constant of a change of volume or pan, seconds.
 const RAMP_MIX: f32 = 0.01;
+/// Time constant of an LFO step, seconds.
 const RAMP_LFO: f32 = 0.005;
 /// A strip with no input and an output under this level...
 const IDLE_LEVEL: f32 = 1e-6;
 /// ...for this long (longer than the longest delay) is not processed until
 /// its input comes back.
 const IDLE_SECONDS: f32 = 2.5;
+const _: () = assert!(IDLE_SECONDS > StripSettings::MAX.delay_time_l && IDLE_SECONDS > StripSettings::MAX.delay_time_r);
 
 /// Notes played live (MIDI in) one block can hold; more are not played.
 pub const LIVE_NOTES: usize = 256;
@@ -331,7 +333,7 @@ impl Engine {
     /// its strip settings apply at once. The caller keeps a reference to
     /// `keymap` (this drops the one it replaces).
     pub fn set_keymap(&mut self, keymap: Arc<KeyMap>) {
-        self.take_strips_when_stopped(&keymap.pass);
+        self.take_strips_when_stopped(keymap.pass());
         self.keymap = Some(keymap);
     }
 
@@ -362,8 +364,7 @@ impl Engine {
         let last = u32::try_from(block_frames.saturating_sub(1)).unwrap_or(u32::MAX);
         for note in self.notes_out.drain(..) {
             let timing = u32::try_from(note.clock.saturating_sub(block_start)).unwrap_or(u32::MAX).min(last);
-            let MidiNote { channel, key } = note.note;
-            send(BlockNote { timing, channel, key, velocity: note.velocity });
+            send(BlockNote { timing, note: note.note, velocity: note.velocity });
         }
     }
 
@@ -544,16 +545,11 @@ impl Engine {
     }
 }
 
-#[path = "engine/clock_out.rs"]
 mod clock_out;
-#[path = "engine/host.rs"]
 mod host;
-#[path = "engine/render.rs"]
 mod render;
-#[path = "engine/returns.rs"]
 mod returns;
 #[cfg(test)]
-#[path = "engine/tests.rs"]
 mod tests;
 
 pub use host::*;

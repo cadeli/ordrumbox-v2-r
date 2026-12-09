@@ -42,17 +42,24 @@ fn mono(buffer: &SampleBuffer) -> SampleBuffer {
 }
 
 /// Every WAV file under `folder`, sorted.
-fn wav_files(folder: &Path, files: &mut Vec<PathBuf>) -> Result<(), String> {
+fn wav_files(folder: &Path) -> Result<Vec<PathBuf>, String> {
+    let mut files = Vec::new();
+    collect_wav_files(folder, &mut files)?;
+    files.sort();
+    Ok(files)
+}
+
+/// Adds the WAV files of `folder` and its subfolders to `files`, in the order the system lists them.
+fn collect_wav_files(folder: &Path, files: &mut Vec<PathBuf>) -> Result<(), String> {
     let entries = fs::read_dir(folder).map_err(|e| format!("{}: {e}", folder.display()))?;
     for entry in entries {
         let path = entry.map_err(|e| format!("{}: {e}", folder.display()))?.path();
         if path.is_dir() {
-            wav_files(&path, files)?;
+            collect_wav_files(&path, files)?;
         } else if path.extension().is_some_and(|extension| extension.eq_ignore_ascii_case(WAV_EXTENSION)) {
             files.push(path);
         }
     }
-    files.sort();
     Ok(())
 }
 
@@ -189,8 +196,7 @@ fn run_kits(arguments: &[String]) -> Result<(), String> {
         if !options.positional.is_empty() && !options.positional.contains(kit) {
             continue;
         }
-        let mut files = Vec::new();
-        wav_files(folder, &mut files)?;
+        let files = wav_files(folder)?;
         let mut samples = Vec::new();
         for file in &files {
             let relative = file.strip_prefix(folder).unwrap_or(file).with_extension("");
@@ -251,7 +257,7 @@ fn run_fix(arguments: &[String]) -> Result<(), String> {
     for given in &options.positional {
         let path = PathBuf::from(given);
         if path.is_dir() {
-            wav_files(&path, &mut files)?;
+            files.extend(wav_files(&path)?);
         } else {
             files.push(path);
         }

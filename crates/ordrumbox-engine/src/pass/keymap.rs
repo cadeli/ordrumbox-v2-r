@@ -3,7 +3,7 @@
 
 use ordrumbox_core::{Hit, Pattern, Track};
 
-use super::{Event, Pass, PassContext, Voice, heard_strips, root_key, sound_for};
+use super::{Event, Pass, PassContext, Voice, heard_strips, lfo_semitones, root_key, sound_for};
 use crate::assign::TrackSound;
 use crate::kit::SampleBank;
 use crate::midi::{KeyMap, Target, track_targets};
@@ -58,7 +58,7 @@ pub fn build_keymap(pattern: &Pattern, context: PassContext<'_>, bpm: f64) -> Ke
             pan: track.pan,
             length_steps: 1.0,
         };
-        let voice = Voice { strip: t, lfo_tick: context.first_tick, bpm };
+        let voice = Voice { strip: t, lfo_semitones: lfo_semitones(track, context.first_tick), bpm };
         let sound = context.sounds.get(t).and_then(|a| sound_for(pattern, &hit, a, voice, &context, &mut patches));
         if let Some(sound) = sound {
             events.push(Event {

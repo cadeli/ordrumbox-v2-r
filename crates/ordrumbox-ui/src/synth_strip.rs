@@ -12,13 +12,14 @@ use ordrumbox_engine::synth_preset::{SEMITONE_RANGE, SUB_WAVES, WAVES};
 use crate::panel::{Id, Item, Kind};
 use crate::scale::Scale;
 use crate::synth_cells::{Cell, Place, QUIET_H, push_head, push_row, value_tip};
-use crate::synth_view::knob_kind;
+use crate::synth_fields::knob_kind;
 
 /// The width of the title, left of the controls (at scale 1).
 pub(crate) const TITLE_W: i32 = 48;
 /// The space between two strips of the oscillators' card (at scale 1).
 pub(crate) const STRIP_GAP: i32 = 4;
-/// The waves' names in the list a spin opens.
+/// The waves' names in the list a spin opens, in the order of [`WAVES`]
+/// (a test checks each one abbreviates its wave).
 const WAVE_LABELS: [&str; 19] = [
     "sin", "tri", "saw", "sqr", "rnd", "fld", "wrp", "skw", "vow", "org", "res", "mtl", "dig", "hsy", "crs", "cow",
     "tom", "htm", "rid",
@@ -47,7 +48,7 @@ fn is_strip(group: &str) -> bool {
 }
 
 /// The strip of `group` (index `gi` of the groups) from `(x, top)`;
-/// `fields`: every field, as [`crate::synth_view::all_fields`] names them.
+/// `fields`: every field, as [`crate::synth_fields::all_fields`] names them.
 /// The x right of its last control.
 pub(crate) fn push_strip(
     items: &mut Vec<Item>,
@@ -131,6 +132,16 @@ pub(crate) fn wave_spin(draft: &Object, path: &str, waves: &[&'static str]) -> K
 mod tests {
     use super::*;
     use crate::synth_view::{SynthLayout, build};
+
+    #[test]
+    fn each_wave_label_abbreviates_its_wave() {
+        for (wave, label) in WAVES.iter().zip(WAVE_LABELS) {
+            let mut letters = wave.chars();
+            let is_abbreviation =
+                wave.chars().next() == label.chars().next() && label.chars().all(|c| letters.any(|w| w == c));
+            assert!(is_abbreviation, "{label} is not {wave}");
+        }
+    }
 
     fn draft() -> Object {
         let mut d = model::defaults();

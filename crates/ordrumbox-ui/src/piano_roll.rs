@@ -22,9 +22,9 @@ use crate::theme::{ZONE, ZONE_OPACITY};
 use crate::view::LaneGeometry;
 use ordrumbox_core::midi_keys::{MIDDLE_C, MIDI_MIN, ROLL_KEY_COUNT, key_name};
 
-/// Height of a key row, px per scale unit (`NOTE_HEIGHT`).
+/// Height of a key row, px per scale unit.
 const NOTE_HEIGHT: i32 = 14;
-/// Width of the keyboard (`KEYS_COLUMN_WIDTH`).
+/// Width of the keyboard, px per scale unit.
 const KEYS_WIDTH: i32 = 80;
 /// Height of the ruler over the grid, per scale unit.
 const RULER_HEIGHT: i32 = 12;
@@ -39,7 +39,7 @@ const BAR_MIN_THUMB: i32 = 3 * scroll_thumb::ZOOM_HANDLE;
 /// drag draws out, px per scale unit.
 const MIN_NOTE_WIDTH: i32 = 3;
 const NOTE_EDGE: i32 = 5;
-/// Beats the grid shows across until the scroll bar zooms (`BEATS_PER_PAGE`).
+/// Beats the grid shows across until the scroll bar zooms.
 pub const BEATS_PER_PAGE: i32 = 4;
 /// The black keys, by pitch class.
 const BLACK_KEYS: [i32; 5] = [1, 3, 6, 8, 10];
@@ -159,14 +159,14 @@ impl RollView<'_> {
     }
 
     /// Where the track loops: its loop point, else its end.
-    fn loop_steps(&self) -> i64 {
+    fn played_loop_steps(&self) -> i64 {
         self.track.loop_steps.map_or(self.total_steps(), i64::from).max(1)
     }
 
     /// Whether note `n` sounds on `step`.
     fn sounding(&self, n: usize, step: i64) -> bool {
         let note = &self.track.notes[n];
-        let loop_steps = self.loop_steps();
+        let loop_steps = self.played_loop_steps();
         let base = absolute_step(note.beat, note.step, self.track.steps_per_beat());
         if base >= loop_steps {
             return false;
@@ -461,7 +461,6 @@ impl RollLayout {
     }
 }
 
-#[path = "piano_roll/draw.rs"]
 mod draw;
 pub use draw::draw;
 

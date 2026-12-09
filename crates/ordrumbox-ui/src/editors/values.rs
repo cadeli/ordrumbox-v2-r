@@ -116,7 +116,7 @@ pub fn shown_value(track: &Track, key: &str, state: &EditorState) -> String {
 }
 
 /// The loop length, else the track's length in steps.
-pub fn loop_steps(track: &Track) -> f64 {
+pub fn played_loop_steps(track: &Track) -> f64 {
     if let Some(l) = track.loop_steps.filter(|&l| l > 0) {
         return f64::from(l);
     }
@@ -271,8 +271,8 @@ pub fn note_tooltip(note: &Note, track_pitch: f64) -> String {
 // ─── Track tooltip ───────────────────────────────────────────────────────────
 
 /// The lines of the bubble over a track's name: the name and its states, the
-/// sound it plays (`sound`, whole), then its mix and length, and the generator
-/// settings that differ from the defaults.
+/// sound it plays (`sound`, whole), then its mix (transpose and probability
+/// when set) and its length (loop and groove when set).
 pub fn track_tooltip(track: &Track, sound: &str) -> Vec<String> {
     let fmt = crate::control::fmt;
     let states = [
@@ -315,9 +315,9 @@ pub fn track_tooltip(track: &Track, sound: &str) -> Vec<String> {
     lines
 }
 
-// ─── localeCompare ───────────────────────────────────────────────────────────
+// ─── Name order ──────────────────────────────────────────────────────────────
 
-/// `a.localeCompare(b)`, approximated for names: punctuation, then digits,
+/// The order of names in a list: punctuation, then digits,
 /// then letters (case-insensitive), lower case first on a tie.
 pub fn locale_cmp(a: &str, b: &str) -> std::cmp::Ordering {
     let key = |s: &str| -> Vec<(u8, char)> {

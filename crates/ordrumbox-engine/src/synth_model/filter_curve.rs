@@ -147,7 +147,7 @@ pub fn filters_response(
     let second = second_filter(draft, (time, bpm));
     (0..=points)
         .map(|i| {
-            let f = 20.0 * 1000f64.powf(i as f64 / points as f64);
+            let f = 20.0 * 1000f64.powf(i as f64 / points.max(1) as f64);
             let one = if is_bypassed { Gain::ONE } else { first.at(f) };
             let gain = match second {
                 None => one,

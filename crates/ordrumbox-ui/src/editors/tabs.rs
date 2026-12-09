@@ -1,13 +1,16 @@
 //! The track editor's tabs (FX, sound, LFO, loop) as rows; the generation
 //! tab is `generation_tab.rs`.
 
-use super::tables::{FX_DEFS, FX_KNOBS, FxDef};
-use super::tables::{LFO_TARGETS, LOOP_PROPS, LfoTarget, Prop, fx_label, switch_label, track_select_options};
+use super::tables::{
+    FX_DEFS, FX_KNOBS, FxDef, LFO_TARGETS, LOOP_PROPS, LfoTarget, Prop, fx_label, switch_label, track_select_options,
+};
 use super::values::{
-    EditorState, fx_on, has_lfo, index_of, lfo_wave_choice, loop_steps, moved_value, number, select_choice, text_of,
+    EditorState, fx_on, has_lfo, index_of, lfo_wave_choice, moved_value, number, played_loop_steps, select_choice,
+    text_of,
 };
 use super::{Choice, TrackView};
-use crate::control::{Format, Spec, Style};
+use crate::control::{Format, Spec, Style, fmt};
+use crate::font;
 use crate::panel::{Id, Item, Kind, LfoParam, Rect, label_width};
 use crate::scale::Scale;
 use crate::theme;
@@ -15,7 +18,7 @@ use ordrumbox_core::{DelayType, Track, num};
 use ordrumbox_engine::strip_settings::delay_beats_used;
 
 use super::kit::shape_controls;
-use super::layout::*;
+use super::layout::{LED_W, Rows, default_of, grey_out, knob_row_h, row_h, value_spec};
 
 /// The FX tab: the effects one under the other, each a cartridge of its
 /// own, as in the LFO tab: its LED, its name and its type in the label
@@ -38,6 +41,7 @@ pub(super) fn fx_strip_bottom(top: i32, fx: &FxDef, scale: Scale) -> i32 {
     top + fx.controls.len() as i32 * knob_row_h(scale) + FX_STRIP_GAP * scale
 }
 
+/// The strip of effect `fx` (number `i`): its LED, name and type, then its knobs.
 pub(super) fn fx_strip(rows: &mut Rows, view: &TrackView, state: &EditorState, i: u8, fx: &FxDef) {
     let s = rows.scale;
     let on = fx_on(view.track, fx);
@@ -136,6 +140,7 @@ fn strip_cartridge(rows: &mut Rows, (led, on): (Id, bool), name: &str, knob_rows
     Rect::new(head.x, head.y + head.h + 4 * s, head.w, head.h)
 }
 
+/// The sound tab: the voice's switches, then the sample's or the synth's controls.
 pub(super) fn sound_tab(rows: &mut Rows, view: &TrackView) {
     let s = rows.scale;
     let track = view.track;
@@ -165,10 +170,10 @@ fn sample_group(rows: &mut Rows, view: &TrackView) {
     let r = rows.row();
     rows.items.push(Item::new(
         Some(Id::AutoAssign),
-        Rect::new(r.x, r.y, 12 * s, r.h),
+        Rect::new(r.x, r.y, LED_W * s, r.h),
         Kind::Led { on: track.auto_assign },
     ));
-    rows.items.push(Item::text(r.x + 14 * s, r.y + (r.h - 8 * s) / 2, "auto sample", theme::text(), s));
+    rows.items.push(Item::text(r.x + (LED_W + 2) * s, r.y + (r.h - 8 * s) / 2, "auto sample", theme::text(), s));
     let r = rows.row();
     rows.label(r, "Instrument", None, false);
     rows.items.push(Item::new(Some(Id::Instrument), rows.field(r, r.w), view.instruments.kind()));
@@ -179,7 +184,7 @@ fn sample_group(rows: &mut Rows, view: &TrackView) {
     let load = Rect::new(field.x + field.w - LOAD_W * s, field.y, LOAD_W * s, field.h);
     let choice_field = Rect::new(field.x, field.y, field.w - (LOAD_W + 4) * s, field.h);
     rows.items.push(Item::new(Some(Id::Sample), choice_field, view.samples.kind()));
-    let button = Kind::Button { label: "File...".into(), on: false };
+    let button = Kind::Button { label: format!("File{}", font::ELLIPSIS), on: false };
     let mut button = Item::new(Some(Id::LoadSample), load, button);
     // A file replaces the sample the track plays; the lists above stay: a pick there leaves the synth.
     if track.use_synth {
@@ -232,6 +237,7 @@ pub(super) fn lfo_tab(rows: &mut Rows, view: &TrackView) {
 /// Slots of an LFO strip's knob row: frequency, min, max, phase.
 pub(super) const LFO_SLOTS: i32 = 4;
 
+/// The strip of the LFO of `target` (number `i`): its switch, wave and knobs.
 pub(super) fn lfo_strip(rows: &mut Rows, track: &Track, i: u8, target: &LfoTarget) {
     let s = rows.scale;
     let lfo = track.field(target.lfo_key).and_then(|v| v.as_object().cloned());
@@ -256,7 +262,7 @@ pub(super) fn lfo_strip(rows: &mut Rows, track: &Track, i: u8, target: &LfoTarge
     ];
     rows.right_of_labels(|rows| {
         for (slot, (param, spec, value)) in (0..).zip(knobs) {
-            let text = crate::control::fmt(value);
+            let text = fmt(value);
             let kind = Kind::Value { spec, value, label: Some(param.label().to_owned()), text, lfo: false };
             rows.items.push(Item::new(Some(Id::Lfo(i, param)), rows.slot(slot, LFO_SLOTS), kind));
         }
@@ -286,7 +292,7 @@ fn loop_rows(rows: &mut Rows, view: &TrackView<'_>, props: &[Prop], state: &Edit
             "stepsPerBeat" => (f64::from(spb), value_spec(p, default, false), p.format),
             // The loop length ends at the track's length.
             "loopLength" => (
-                loop_steps(track).min(max_steps),
+                played_loop_steps(track).min(max_steps),
                 value_spec(&Prop { max: max_steps, ..*p }, p.min, false),
                 Format::LoopLength(spb),
             ),

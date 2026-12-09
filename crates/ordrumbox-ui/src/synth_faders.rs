@@ -9,7 +9,7 @@ use ordrumbox_core::json::Object;
 use crate::control::Style;
 use crate::panel::Kind;
 use crate::synth_cells::value_tip;
-use crate::synth_view::knob_kind;
+use crate::synth_fields::knob_kind;
 
 /// Each fader: its card, its key, its letter, its name.
 const FADERS: [(&str, &str, &str, &str); 18] = [
@@ -36,6 +36,11 @@ const FADERS: [(&str, &str, &str, &str); 18] = [
 /// The fader field `path` is, if it is one: its letter and its name.
 fn fader(path: &str) -> Option<(&'static str, &'static str)> {
     let (group, key) = path.split_once('.')?;
+    fader_of(group, key)
+}
+
+/// The letter and the name of the fader of field `key` of card `group`, if it is one.
+fn fader_of(group: &str, key: &str) -> Option<(&'static str, &'static str)> {
     FADERS.iter().find(|(g, k, ..)| *g == group && *k == key).map(|(.., letter, name)| (*letter, *name))
 }
 
@@ -64,8 +69,8 @@ pub(crate) fn fader_kind(draft: &Object, path: &str, lfo: &impl Fn(&str) -> Opti
 /// fader's name, then the value.
 #[must_use]
 pub fn tip(draft: &Object, path: &str) -> Option<[String; 2]> {
-    let (_, name) = fader(path)?;
-    let group = path.split('.').next().unwrap_or(path);
+    let (group, key) = path.split_once('.')?;
+    let (_, name) = fader_of(group, key)?;
     value_tip(draft, (group, path), name)
 }
 

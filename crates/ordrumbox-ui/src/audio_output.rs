@@ -64,12 +64,13 @@ impl AudioOutput for HandedOutput {
 /// A [`StartOutput`] at `sample_rate` with no device (a test, a tool):
 /// each start builds the engine's controller for the session and sends its
 /// [`AudioSide`] on the channel returned, for the one that renders to take.
-pub fn handed_output(sample_rate: f32) -> (StartOutput, Receiver<AudioSide>) {
+pub fn handed_output(sample_rate: u32) -> (StartOutput, Receiver<AudioSide>) {
     let (sender, receiver) = mpsc::channel();
     let start: StartOutput = Box::new(move |bank, scales, synths| {
-        let (controller, audio) = Controller::new(sample_rate, bank, scales, synths);
+        // A rate in Hz (under 2^24) is exact in `f32`.
+        let (controller, audio) = Controller::new(sample_rate as f32, bank, scales, synths);
         sender.send(audio).map_err(|_| "no one takes the audio side any more".to_owned())?;
-        Ok((Box::new(HandedOutput { sample_rate: sample_rate as u32 }) as Box<dyn AudioOutput>, controller))
+        Ok((Box::new(HandedOutput { sample_rate }) as Box<dyn AudioOutput>, controller))
     });
     (start, receiver)
 }
@@ -80,7 +81,7 @@ mod tests {
 
     #[test]
     fn handed_output_hands_over_the_audio_side() {
-        let (mut start, sides) = handed_output(48_000.0);
+        let (mut start, sides) = handed_output(48_000);
         let (output, _controller) =
             start(Arc::new(SampleBank::default()), Scales::default(), SynthPresets::default()).unwrap();
         assert_eq!((output.device(), output.sample_rate(), output.take_error()), ("none", 48_000, None));

@@ -214,8 +214,7 @@ fn the_notes_of_one_tick_are_written_offs_first_then_by_key() {
     }
 }
 
-/// The patterns of `midi_exports.json`, with their loop count.
-/// Each export case: its pattern, its tempo (the source's, which the library
+/// The export cases of `midi_exports.json`. Each one: its pattern, its tempo (the source's, which the library
 /// takes) and its loops.
 fn export_cases(exports: &Value) -> Vec<(Pattern, f64, u32)> {
     items(exports, "exports")

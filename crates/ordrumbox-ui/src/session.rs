@@ -2,7 +2,8 @@
 //! generators, MIDI files, the grid cursor and selection, the clipboard, saving. Edits go through the
 //! [`Editor`] (each one an undo step); the playing pass is rebuilt after each.
 //!
-//! This file holds the session's state and nothing else; its loading is `session_open.rs`, undo and saving
+//! This file holds the session's state and what most parts read (`update`,
+//! `pattern`, `say`, the offers); its loading is `session_open.rs`, undo and saving
 //! `session_history.rs`, its drawing `session_draw.rs`, its toasts `session_toast.rs`; the rest is in
 //! `session_*.rs`, one `impl Session` each:
 //! `session_transport.rs` (play, the pattern, kit and tempo), `session_workspace.rs` (the view shown),
@@ -38,7 +39,7 @@ use crate::action_log::ActionLog;
 use crate::editors::EditorState;
 use crate::kits::KitSet;
 use crate::mcp_link;
-use crate::menu::{self};
+use crate::menu;
 use session_chrome::Chrome;
 use session_generators::Generators;
 use session_playback::Playback;

@@ -16,10 +16,12 @@ pub fn object(entries: impl IntoIterator<Item = (&'static str, Value)>) -> Value
     Value::Object(object)
 }
 
+/// A count as a JSON number.
 pub fn count(n: usize) -> Value {
     Value::from(n as f64)
 }
 
+/// `values` as a JSON array of strings.
 pub fn strings(values: &[String]) -> Value {
     Value::Array(values.iter().map(|s| Value::from(s.as_str())).collect())
 }
@@ -52,7 +54,7 @@ pub(super) fn track_json(track: &Track) -> Value {
     Value::Object(object)
 }
 
-/// Pattern `p` as a list shows it.
+/// Pattern `pattern`, at `index` in the library, as a list shows it.
 pub fn pattern_summary(index: usize, pattern: &Pattern) -> Value {
     object([
         ("index", count(index)),
@@ -100,6 +102,7 @@ pub(super) fn clip_json(library: &Library, clip: &SongClip) -> Value {
     object(fields.into_iter().chain(offset))
 }
 
+/// The catalog's instruments as a tool lists them: id, drum or not, default pan.
 pub(super) fn instruments() -> Value {
     let instruments = catalog().instruments.iter().map(|i| {
         object([

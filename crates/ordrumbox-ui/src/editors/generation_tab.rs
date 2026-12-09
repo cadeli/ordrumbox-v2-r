@@ -210,6 +210,8 @@ pub(super) const SIMPLE_COMPOSE: [&str; 3] = ["composeHitsPerMeasure", "composeC
 /// A melodic track's density (the simple view).
 pub(super) const GENERATION_DENSITY: Prop = prop("autoDensity", "Density", -1.0, 1.0, 0.01, Format::Density);
 
+/// A slider of generator setting `p`, at the value the generator moved it
+/// to when it did, else the track's (or the amount used while unset).
 pub(super) fn generation_slider(
     rows: &mut Rows,
     (track, moved): (&Track, &[(&'static str, f64)]),

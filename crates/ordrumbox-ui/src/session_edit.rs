@@ -8,8 +8,8 @@ use super::session_types::Move;
 use super::{Session, Switch};
 use crate::track_state::TrackState;
 use crate::view::{self, Spot};
+use ordrumbox_core::Note;
 use ordrumbox_core::track::DEFAULT_STEPS_PER_BEAT;
-use ordrumbox_core::{Note, Track};
 use ordrumbox_engine::kit::Kit;
 use ordrumbox_logic::Nudge;
 use ordrumbox_logic::block::StepAt;
@@ -174,12 +174,7 @@ impl Session {
     /// Pattern > Compact tracks (the tools panel's button): every track
     /// shortened to its shortest loop, when its notes repeat one.
     pub fn compact_tracks(&mut self) {
-        let can_compact = |track: &Track| track.clone().compact_loop();
-        if self.pattern().is_some_and(|p| p.tracks.iter().any(can_compact)) {
-            self.undoable(Self::compact_tracks_now);
-        } else {
-            self.compact_tracks_now();
-        }
+        self.undoable(Self::compact_tracks_now);
     }
 
     fn compact_tracks_now(&mut self) {
@@ -197,12 +192,7 @@ impl Session {
     /// Pattern > Clear pattern: every track's notes removed, the tracks and
     /// their attributes kept.
     pub fn clear_pattern(&mut self) {
-        let has_notes = self.pattern().is_some_and(|p| p.tracks.iter().any(|t| !t.notes.is_empty()));
-        if has_notes {
-            self.undoable(Self::clear_pattern_now);
-        } else {
-            self.clear_pattern_now();
-        }
+        self.undoable(Self::clear_pattern_now);
     }
 
     fn clear_pattern_now(&mut self) {
@@ -452,9 +442,7 @@ impl Session {
             }
         }
     }
-}
 
-impl Session {
     /// The pattern `beats` long (1 to [`ordrumbox_core::steps::MAX_BEATS`], else refused with a message).
     pub(super) fn set_length(&mut self, beats: i32) {
         match self.editor.set_pattern_beat_count(self.pattern_index, beats) {

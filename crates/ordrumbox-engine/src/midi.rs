@@ -109,21 +109,27 @@ pub fn track_targets<'a>(tracks: impl IntoIterator<Item = (&'a str, f64)>) -> Ve
 /// What each MIDI note plays live: the tracks of a pattern, one event each
 /// at full velocity and pitch 0 (the note's velocity scales it, its key
 /// pitches it), through the pattern's strips.
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct KeyMap {
     /// One event per track that plays something; its strips are the pattern's.
-    pub pass: Pass,
+    pass: Pass,
     /// The event each key of the drum channel starts.
-    drums: Vec<Option<usize>>,
+    drums: [Option<usize>; KEY_COUNT],
     /// The event each channel's notes start, and the key of its pitch.
     channels: [Option<(usize, f64)>; CHANNEL_COUNT],
+}
+
+impl Default for KeyMap {
+    fn default() -> Self {
+        Self { pass: Pass::default(), drums: [None; KEY_COUNT], channels: [None; CHANNEL_COUNT] }
+    }
 }
 
 impl KeyMap {
     /// The keymap of `pass`'s events, for tracks going to `targets` (their
     /// pitch 0 that of the events).
     pub fn new(pass: Pass, targets: &[Option<Target>]) -> Self {
-        let mut drums = vec![None; KEY_COUNT];
+        let mut drums = [None; KEY_COUNT];
         let mut channels = [None; CHANNEL_COUNT];
         for (index, event) in pass.events.iter().enumerate() {
             match targets.get(event.sound.track()).copied().flatten() {
@@ -133,6 +139,12 @@ impl KeyMap {
             }
         }
         Self { pass, drums, channels }
+    }
+
+    /// The pass whose events the keys start.
+    #[must_use]
+    pub fn pass(&self) -> &Pass {
+        &self.pass
     }
 
     /// The event key `key` on channel `channel` starts, and the pitch ratio
@@ -166,8 +178,7 @@ pub struct NoteOut {
 pub struct BlockNote {
     /// Frames from the start of the block.
     pub timing: u32,
-    pub channel: u8,
-    pub key: u8,
+    pub note: MidiNote,
     /// The velocity (0–1) of a note-on; `None` for a note-off.
     pub velocity: Option<f32>,
 }

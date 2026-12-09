@@ -18,7 +18,6 @@ use crate::assets::kit_folders;
 use crate::kits::KitSet;
 use crate::test_support::factory_synths;
 
-#[path = "assign_tests/data.rs"]
 mod data;
 use data::*;
 /// The kits the app ships with (its kit folders, as `kits.json` describes

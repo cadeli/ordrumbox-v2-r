@@ -40,7 +40,7 @@ fn tool_text(answer: &Value) -> (String, bool) {
 #[test]
 fn a_client_edits_the_session_through_the_bridge() {
     let dir = scratch_dir("mcp-bridge");
-    let (start, _audio) = handed_output(48_000.0);
+    let (start, _audio) = handed_output(48_000);
     let mut session = Session::load(start, LibrarySource::Text(LIBRARY.into()));
     // The bridge finds the window by the file next to the library.
     session.start_mcp_at(&dir.join("mcp.json"), Waker::new(|| {}));

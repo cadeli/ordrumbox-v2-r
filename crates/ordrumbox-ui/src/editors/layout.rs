@@ -2,11 +2,10 @@
 
 use super::TrackView;
 use super::generation_tab::{generation_tab, tallest_tab_bottom};
-use super::tables::{DECAY_KEY, DEFAULT_DECAY};
-use super::tables::{KNOB_BAR, Prop};
+use super::tables::{DECAY_KEY, DEFAULT_DECAY, KNOB_BAR, Prop};
 use super::tabs::{fx_tab, lfo_tab, loop_tab, sound_tab};
 use super::values::{EditorState, has_lfo, moved_value, number};
-use crate::canvas::fit;
+use crate::canvas::{fit, text_width};
 use crate::control::{Format, Spec, Style};
 use crate::font;
 use crate::panel::hardware::{CARD_HEAD, CARD_HEAD_GAP, CARD_PAD, card_title_y};
@@ -17,6 +16,7 @@ use ordrumbox_core::Track;
 
 // ─── Layout ──────────────────────────────────────────────────────────────────
 
+/// The height of a row of the track editor at `scale`.
 pub(super) fn row_h(scale: Scale) -> i32 {
     16 * scale
 }
@@ -42,7 +42,7 @@ const CARD_TOP_PAD: i32 = 3;
 /// The gap under a group's card, before the next (at scale 1).
 const GROUP_GAP: i32 = 6;
 /// Width of a cartridge's LED, and of a screen's arrow (at scale 1).
-const LED_W: i32 = 10;
+pub(super) const LED_W: i32 = 10;
 const ARROW_W: i32 = 10;
 
 /// A tab: its id, its LED's id, its label, active, LED on.
@@ -72,11 +72,9 @@ impl Rows {
         let rect = Rect::new(r.x, r.y + (r.h - 8 * s) / 2, label_width(s) - 4 * s, 8 * s);
         self.items.push(Item::new(None, rect, Kind::Text { text: text.to_owned(), color: theme::text() }));
         if let Some(key) = key {
-            self.items.push(Item::new(Some(Id::Row(key)), Rect::new(r.x, r.y, label_width(s), r.h), Kind::Highlight));
-            // The row id goes under the label only: drop its highlight look.
-            if let Some(last) = self.items.last_mut() {
-                last.kind = Kind::Text { text: String::new(), color: theme::muted() };
-            }
+            // The row id goes under the label only, with no look of its own.
+            let kind = Kind::Text { text: String::new(), color: theme::muted() };
+            self.items.push(Item::new(Some(Id::Row(key)), Rect::new(r.x, r.y, label_width(s), r.h), kind));
         }
     }
 
@@ -166,7 +164,7 @@ impl Rows {
         let n = ids.len().max(1) as i32;
         for (i, (tab, led, label, active, on)) in ids.iter().enumerate().filter_map(|(i, t)| Some((i, t.as_ref()?))) {
             let (x, w) = share((r.x, r.w), i as i32, n);
-            let led_w = if led.is_some() { 10 * s } else { 0 };
+            let led_w = if led.is_some() { LED_W * s } else { 0 };
             if let Some(led) = led {
                 self.items.push(Item::new(Some(*led), Rect::new(x, r.y, led_w, r.h), Kind::Led { on: *on }));
             }
@@ -176,12 +174,15 @@ impl Rows {
         self.y += (h + 4) * s;
     }
 
+    /// A row of slider `id`, its `label` and `text`, at `value`; `lfo` when an LFO moves it.
     pub(super) fn slider(&mut self, id: Id, spec: Spec, value: f64, label: &str, text: String, lfo: bool) {
         let r = self.row();
         let kind = Kind::Value { spec, value, label: Some(label.to_owned()), text, lfo };
         self.items.push(Item::new(Some(id), r, kind));
     }
 
+    /// A row of `knobs` (id, spec, value, label, text, moved by an LFO), each
+    /// in one of `slots` equal slots across the row.
     pub(super) fn knob_bar(&mut self, knobs: Vec<(Id, Spec, f64, &str, String, bool)>, slots: i32) {
         for (i, (id, spec, value, label, text, lfo)) in knobs.into_iter().enumerate() {
             let kind = Kind::Value { spec, value, label: Some(label.to_owned()), text, lfo };
@@ -210,7 +211,7 @@ impl Rows {
         let s = self.scale;
         let field = Rect::new(slot.x + 4 * s, slot.y + 7 * s, slot.w - 8 * s, KNOB_SIZE * s - 14 * s);
         self.items.push(Item::new(id, field, kind));
-        let width = crate::canvas::text_width(label, s).min(slot.w);
+        let width = text_width(label, s).min(slot.w);
         let text = Rect::new(slot.x + (slot.w - width) / 2, slot.y + (KNOB_SIZE + 3) * s, width, 8 * s);
         let kind = Kind::Text { text: label.to_owned(), color: theme::text() };
         self.items.push(Item::new(key.map(Id::Row), text, kind));
@@ -230,6 +231,7 @@ impl Rows {
         self.y += GROUP_GAP * s;
     }
 
+    /// A line of `text` in `color`, fitted to the column.
     pub(super) fn text(&mut self, text: &str, color: u32) {
         let s = self.scale;
         self.items.push(Item::text(self.x, self.y, fit(text, self.w, s), color, s));

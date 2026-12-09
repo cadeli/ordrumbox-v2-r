@@ -109,18 +109,24 @@ pub(super) struct ReverbBlock {
     pub gate_close: f64,
 }
 
+/// How much of the damping setting (0–1) the reverb's comb filters take.
+const REVERB_DAMPING_SCALE: f64 = 0.4;
+/// The comb filters' feedback from the room setting (0–1): `room * scale + offset`.
+const REVERB_ROOM_SCALE: f64 = 0.28;
+const REVERB_ROOM_OFFSET: f64 = 0.7;
+
 impl ReverbBlock {
     pub fn new(s: &StripSettings, sample_rate: f64) -> Option<Self> {
         let mix = f64::from(s.reverb_mix);
         if !is_on(s.reverb_on) || mix <= 0.001 {
             return None;
         }
-        let damping = f64::from(s.reverb_damping) * 0.4;
+        let damping = f64::from(s.reverb_damping) * REVERB_DAMPING_SCALE;
         let width = f64::from(s.reverb_width);
         Some(Self {
             predelay_frames: f64::from(s.reverb_predelay) * sample_rate,
             dispersion: f64::from(s.reverb_dispersion),
-            room: f64::from(s.reverb_room) * 0.28 + 0.7,
+            room: f64::from(s.reverb_room) * REVERB_ROOM_SCALE + REVERB_ROOM_OFFSET,
             damping,
             undamped: 1.0 - damping,
             width1: width * 0.5 + 0.5,
@@ -212,7 +218,7 @@ impl PanBlock {
     pub fn new(pan: f64) -> Self {
         let left = ((pan + 1.0) * PI / 4.0).cos();
         let right = ((pan + 1.0) * PI / 4.0).sin();
-        let max = if left > right { left } else { right };
+        let max = left.max(right);
         Self { left, right, compensation: if max > 0.001 { 1.0 / max } else { 1.0 } }
     }
 }

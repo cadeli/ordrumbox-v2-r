@@ -8,8 +8,9 @@ use crate::panel::Id;
 use crate::panel::Rect;
 use crate::synth_cells::{GAP, KNOB_H, push_head, push_head_spin, push_row};
 use crate::synth_family::BESIDE_GAP;
+use crate::synth_fields::field_cells;
 use crate::synth_strip::STRIP_GAP;
-use crate::synth_view::{Block, Card, HEAD_H, PAD_X, PAD_Y, PLOT_GAP, PLOT_W, Plot, Source, field_cells, is_bypassed};
+use crate::synth_view::{Block, Card, HEAD_H, PAD_X, PAD_Y, PLOT_GAP, PLOT_W, Plot, Source, is_bypassed};
 
 /// The group merged into Filter's card; [`crate::synth_view::build`] skips its own.
 pub(crate) const MERGED_GROUP: &str = "filter2";
@@ -63,8 +64,9 @@ pub(crate) fn filter_block(source: &Source<'_, impl Fn(&str) -> Option<f64>>, (f
 mod tests {
     use super::*;
     use crate::scale::Scale;
-    use crate::synth_view::field_item;
-    use crate::synth_view::{SynthLayout, all_fields, build};
+    use crate::synth_fields::all_fields;
+    use crate::synth_fields::field_item;
+    use crate::synth_view::{SynthLayout, build};
     use ordrumbox_engine::synth_model as model;
 
     #[test]

@@ -29,8 +29,8 @@ pub const ACCENT_VELOCITY: f64 = 0.9;
 pub const ACCENTED_VELOCITY: f64 = 1.0;
 
 json_record! {
-    /// One note. The field order is the compact-format key order
-    /// (`NOTE_KEY_ORDER`): a `noteKeys` header lists its keys in this order.
+    /// One note. The field order is the compact-format key order: a
+    /// `noteKeys` header lists its keys in this order.
     pub struct Note {
         /// Playback volume, 0–1; always finite: a file holds no NaN or
         /// infinity, and an edit refuses one.
@@ -101,7 +101,7 @@ json_record! {
 /// The key of `step_percent`, after the table keys in a `noteKeys` header.
 const STEP_PERCENT_KEY: &str = "stepPercent";
 
-/// Keys written rounded to 2 decimals (`NOTE_ROUND_2D`).
+/// Keys written rounded to 2 decimals.
 const ROUND_2D: [&str; 10] = [
     "velocity",
     "pan",
@@ -324,8 +324,8 @@ fn parse_header(keys: &Value, at: &str, issues: &mut Vec<Issue>) -> Option<Vec<S
 
 /// Encode notes in the compact format: the header
 /// lists, in key order, every key some note holds at a non-default value; each
-/// note stops at its last non-default value. `velocity`, `pan`, `prob` and
-/// `rate` are rounded to 2 decimals. `stepPercent` comes last, held only by
+/// note stops at its last non-default value. The keys of `ROUND_2D` are
+/// rounded to 2 decimals. `stepPercent` comes last, held only by
 /// the notes whose step at `steps_per_beat` cannot give it back.
 pub(crate) fn encode_notes(notes: &[Note], steps_per_beat: i32) -> (Vec<Value>, Vec<Value>) {
     let fields: Vec<_> = notes.iter().map(Note::table_fields).collect();
@@ -380,7 +380,7 @@ mod tests {
     }
 
     #[test]
-    fn key_order_is_the_js_note_key_order() {
+    fn key_order_is_the_compact_format_order() {
         assert_eq!(
             Note::KEYS,
             [
@@ -477,7 +477,7 @@ mod tests {
     }
 
     #[test]
-    fn encodes_like_the_js_exporter() {
+    fn encodes_the_compact_format() {
         let notes = [
             Note { velocity: 0.81234, beat: 1, step: 1, ..Note::default() },
             Note { beat: 3, step: 1, pitch: -2.5, probability: 0.3333, arp: Value::from("0,4,7"), ..Note::default() },

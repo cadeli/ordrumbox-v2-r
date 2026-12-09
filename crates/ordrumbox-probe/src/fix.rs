@@ -51,8 +51,14 @@ fn frames_of(ms: f64, rate: f64) -> usize {
 
 /// The channels' mean, as `measure` hears the sample.
 fn mono(channels: &[Vec<f64>]) -> Vec<f64> {
+    let Some((first, rest)) = channels.split_first() else { return Vec::new() };
+    let mut sum = first.clone();
+    for channel in rest {
+        sum.iter_mut().zip(channel).for_each(|(total, x)| *total += x);
+    }
     let count = channels.len() as f64;
-    (0..channels[0].len()).map(|i| channels.iter().map(|c| c[i]).sum::<f64>() / count).collect()
+    sum.iter_mut().for_each(|total| *total /= count);
+    sum
 }
 
 /// A 2nd-order Butterworth high-pass filter, run over `samples`.

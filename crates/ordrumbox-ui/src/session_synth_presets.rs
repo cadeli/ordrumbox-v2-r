@@ -106,20 +106,9 @@ impl Session {
         self.refresh_synths();
     }
 
-    /// Preset `key` becomes `preset` (`None`: deleted), one undo step `desc`
-    /// (with `coalesce`, one with the edits of that key just before). One
-    /// the assets hold as it is goes back to being theirs. Whether it changed.
-    pub(super) fn put_synth(
-        &mut self,
-        key: &str,
-        preset: Option<Value>,
-        desc: String,
-        coalesce: Option<String>,
-    ) -> bool {
-        self.put_synths(&[(key, preset)], desc, coalesce)
-    }
-
-    /// [`Self::put_synth`] for several presets, one undo step.
+    /// Each preset `key` becomes its `preset` (`None`: deleted), one undo step
+    /// `desc` (with `coalesce`, one with the edits of that key just before).
+    /// One the assets hold as it is goes back to being theirs. Whether it changed.
     pub(super) fn put_synths(
         &mut self,
         presets: &[(&str, Option<Value>)],
@@ -151,7 +140,7 @@ impl Session {
         if let Some(next) = next {
             self.load_synth(&next);
         }
-        self.put_synth(key, None, format!("Delete synth preset \"{key}\""), None);
+        self.put_synths(&[(key, None)], format!("Delete synth preset \"{key}\""), None);
     }
 
     /// Export: every preset to `path`.

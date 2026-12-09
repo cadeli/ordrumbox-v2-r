@@ -87,8 +87,10 @@ pub fn band_levels(power: &[f64], bin_hz: f64) -> Vec<BandLevel> {
     let energies: Vec<f64> = BANDS
         .iter()
         .map(|band| {
-            let in_band = |i: &usize| (band.low_hz..band.high_hz).contains(&(*i as f64 * bin_hz));
-            (0..power.len()).filter(in_band).map(|i| power[i]).sum()
+            // The bins rise in frequency: those of the band are one run.
+            let hz = |i: usize| i as f64 * bin_hz;
+            let bins = power.iter().enumerate().skip_while(|&(i, _)| hz(i) < band.low_hz);
+            bins.take_while(|&(i, _)| hz(i) < band.high_hz).map(|(_, p)| p).sum()
         })
         .collect();
     let total: f64 = energies.iter().sum();
@@ -486,11 +488,10 @@ pub fn measure(buffer: &SampleBuffer) -> Measures {
     let wide = |channel: &[f32]| channel[..frames].iter().map(|&s| f64::from(s)).collect::<Vec<f64>>();
     let (left_wide, right_wide) = (wide(left), wide(right));
     result.peak = peak(&left_wide).max(peak(&right_wide));
-    result.clipped_frames = (0..frames).filter(|&i| left_wide[i].abs() >= 1.0 || right_wide[i].abs() >= 1.0).count();
+    result.clipped_frames = left_wide.iter().zip(&right_wide).filter(|(l, r)| l.abs() >= 1.0 || r.abs() >= 1.0).count();
     let total_rms = rms(&samples);
     result.rms_db = amplitude_db(total_rms);
     if frames == 0 || result.peak == 0.0 {
-        result.balance_db = 0.0;
         return result;
     }
     result.dc = samples.iter().sum::<f64>() / frames as f64;

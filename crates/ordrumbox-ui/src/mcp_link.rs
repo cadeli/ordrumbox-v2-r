@@ -233,10 +233,7 @@ impl Connection {
         stream.set_read_timeout(Some(REPLY_TIMEOUT)).map_err(|e| e.to_string())?;
         let mut connection =
             Self { reader: BufReader::new(stream.try_clone().map_err(|e| e.to_string())?), writer: stream };
-        match connection.exchange(&object([("token", Value::from(token))])).map_err(|e| e.to_string())? {
-            Ok(_) => Ok(connection),
-            Err(e) => Err(e),
-        }
+        connection.exchange(&object([("token", Value::from(token))])).map_err(|e| e.to_string())?.map(|_| connection)
     }
 
     /// Send `message`, read the answer.

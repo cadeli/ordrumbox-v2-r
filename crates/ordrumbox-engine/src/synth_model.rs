@@ -26,9 +26,11 @@ pub use preview::*;
 mod power;
 pub use power::*;
 mod extras;
-use extras::{EXTRA_FIELDS, EXTRA_GROUPS, implicit_enable_extra, is_extra};
+mod implicit;
+use extras::{EXTRA_FIELDS, EXTRA_GROUPS, is_extra};
 pub use extras::{EXTRA_METAS, SHORT_LABELS, SWITCHES, extra_default, extra_value};
-/// A group's defaults (`SYNTH_GROUP_DEFAULTS`), in order.
+pub use implicit::implicit_enable;
+/// Each group's defaults, in order.
 const DEFAULTS: &str = r#"{"masterVolume":0.8,"subGain":0,
     "vco1":{"gain":1,"octave":0,"detune":0,"wave":"sine"},
     "vco2":{"gain":0,"octave":0,"detune":0,"wave":"sine"},
@@ -44,21 +46,33 @@ const DEFAULTS: &str = r#"{"masterVolume":0.8,"subGain":0,
     "modEnvelope":{"attack":0,"decay":0.12,"sustain":0,"release":0.1},
     "pitchEnv":{"amount":0,"decay":0.05}}"#;
 
-#[expect(clippy::expect_used, reason = "a constant, read by the tests")]
+/// A preset's defaults, as a draft holds them: each group's values, and the matrix off.
+#[must_use]
 pub fn defaults() -> Object {
-    let mut defaults =
-        json::parse(DEFAULTS).ok().and_then(|v| v.as_object().cloned()).expect("DEFAULTS is a JSON object");
-    let mut matrix = Object::default();
-    for n in 1..=MATRIX_SIZE {
-        matrix.insert(MatrixField::Source.key(n), Value::from(MATRIX_SOURCE_OFF));
-        matrix.insert(MatrixField::Target.key(n), Value::from(MATRIX_TARGET_OFF));
-        matrix.insert(MatrixField::Amount.key(n), Value::from(0.0));
-    }
-    defaults.insert("matrix", Value::Object(matrix));
-    defaults
+    default_values().clone()
 }
 
-/// A numeric control (`SYNTH_PARAM_META`): its path, range, step, unit, label.
+// audit: allow(globals): the defaults are a constant, parsed once from the text above and
+// only read after; `const` cannot parse it.
+/// The defaults, parsed once: read for every field the editor shows.
+#[expect(clippy::expect_used, reason = "a constant, read by the tests")]
+fn default_values() -> &'static Object {
+    static DEFAULTS_PARSED: std::sync::OnceLock<Object> = std::sync::OnceLock::new();
+    DEFAULTS_PARSED.get_or_init(|| {
+        let mut defaults =
+            json::parse(DEFAULTS).ok().and_then(|v| v.as_object().cloned()).expect("DEFAULTS is a JSON object");
+        let mut matrix = Object::default();
+        for n in 1..=MATRIX_SIZE {
+            matrix.insert(MatrixField::Source.key(n), Value::from(MATRIX_SOURCE_OFF));
+            matrix.insert(MatrixField::Target.key(n), Value::from(MATRIX_TARGET_OFF));
+            matrix.insert(MatrixField::Amount.key(n), Value::from(0.0));
+        }
+        defaults.insert("matrix", Value::Object(matrix));
+        defaults
+    })
+}
+
+/// A numeric control: its path, range, step, unit, label.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Meta {
     pub path: &'static str,
@@ -179,7 +193,7 @@ pub fn field_label(path: &str) -> &str {
     find_meta(path).and_then(|m| m.label).or_else(short).unwrap_or(key)
 }
 
-/// What a line of the matrix can modulate (`SYNTH_LFO_TARGETS`): off, every control that is
+/// What a line of the matrix can modulate: off, every control that is
 /// a target (not the LFOs', the unison's, the matrix's, the voice's nor the filter envelope's
 /// stages), each with the others of its card (an oscillator's width and ring with its gain),
 /// then the effects on several ([`crate::synth_preset::EFFECT_TARGETS`]).
@@ -206,7 +220,7 @@ pub fn lfo_scale(target: &str) -> f64 {
     }
 }
 
-/// The cards in order (`SYNTH_GROUP_ORDER`), and the master card's controls.
+/// The cards in order, and the master card's controls.
 pub const GROUP_ORDER: [&str; 18] = [
     "scope",
     "vco1",
@@ -250,7 +264,7 @@ pub fn borrowing_card(path: &str) -> Option<&'static str> {
     BORROWED_FIELDS.iter().find(|(_, field)| *field == path).map(|(card, _)| *card)
 }
 
-/// A card's title (`SYNTH_GROUP_LABELS`).
+/// A card's title.
 pub fn group_label(group: &str) -> String {
     match group {
         "scope" => "Scope".into(),
@@ -340,7 +354,7 @@ pub fn hydrate(draft: &mut Object) {
     crate::synth_preset::legacy_modulation::upgrade(draft);
     // Written by earlier versions when the envelope was turned back on, never read.
     draft.remove("_resetEnv");
-    for (key, default) in defaults().iter() {
+    for (key, default) in default_values().iter() {
         let Value::Object(children) = default else {
             if draft.get(key).is_none() {
                 draft.insert(key, default.clone());
@@ -389,7 +403,7 @@ pub fn fields(draft: &Object, group: &str) -> Vec<String> {
         return MASTER_KEYS.iter().map(|k| (*k).to_owned()).collect();
     }
     let extras = || EXTRA_FIELDS.iter().filter(move |(g, _)| *g == group).map(|(g, key)| format!("{g}.{key}"));
-    let defaults = defaults();
+    let defaults = default_values();
     match draft.get(group) {
         Some(Value::Object(object)) => object
             .iter()
@@ -406,86 +420,6 @@ pub fn fields(draft: &Object, group: &str) -> Vec<String> {
         None if EXTRA_GROUPS.contains(&group) => extras().collect(),
         _ => vec![group.to_owned()],
     }
-}
-
-/// What a group off by default is switched on at when one of its controls
-/// is touched: FM's amount, the noise's mix, the amount of the route an LFO
-/// or a source of the matrix gets onto the filter, and the mod envelope's.
-const IMPLICIT_FM_AMOUNT: f64 = 0.3;
-const IMPLICIT_NOISE_MIX: f64 = 0.15;
-const IMPLICIT_ROUTE_AMOUNT: f64 = 0.5;
-const IMPLICIT_MOD_ENV_AMOUNT: f64 = 1.0;
-/// Where a route switched on with nowhere to go lands.
-const IMPLICIT_TARGET: &str = "filter.freq";
-
-/// Clear the bypass flag of card `group`, if it has one.
-fn switch_on(draft: &mut Object, group: &str) {
-    if let Some(flag) = bypass_flag(group) {
-        draft.insert(flag, Value::Bool(false));
-    }
-}
-
-/// A group off by default switched on when one of its controls is touched:
-/// an oscillator at gain 0 to [`IMPLICIT_GAIN`], FM and the noise, an LFO
-/// onto the filter (a free line of the matrix, when no line reads it), the
-/// mod envelope opening the filter (a free line). The paths it changed.
-pub fn implicit_enable(draft: &mut Object, path: &str) -> Vec<String> {
-    let Some((group, key)) = path.split_once('.') else { return Vec::new() };
-    if let Some(changed) = implicit_enable_extra(draft, group, key) {
-        return changed;
-    }
-    let mut changed = Vec::new();
-    let gain = |d: &Object, g: &str| number(d, &format!("{g}.gain")).unwrap_or(0.0);
-    if matches!(group, "vco2" | "vco3")
-        && matches!(key, "octave" | "detune" | "wave" | "width" | "ring" | "sync")
-        && gain(draft, group) == 0.0
-        && bypassed(draft, group)
-    {
-        if let Some(Value::Object(vco)) = draft.get_mut(group) {
-            vco.insert("gain", Value::from(IMPLICIT_GAIN));
-            vco.remove(SAVED_GAIN);
-        }
-        switch_on(draft, group);
-        changed.push(format!("{group}.gain"));
-    } else if group == "fm" && key == "algo" && number(draft, "fm.amount").unwrap_or(0.0) == 0.0 {
-        set(draft, "fm.amount", Value::from(IMPLICIT_FM_AMOUNT));
-        switch_on(draft, group);
-        changed.push("fm.amount".into());
-    } else if group == "noise"
-        && (key.starts_with("filter") || matches!(key, "mode" | "rate"))
-        && number(draft, "noise.mix").unwrap_or(0.0) == 0.0
-    {
-        set(draft, "noise.mix", Value::from(IMPLICIT_NOISE_MIX));
-        switch_on(draft, group);
-        changed.push("noise.mix".into());
-    } else if let Some(lfo) = LFOS.iter().find(|lfo| lfo.group == group)
-        && matches!(key, "wave" | "freq" | "sync" | "delay" | "retrigger")
-        && !is_routed(draft, lfo.source)
-    {
-        // An LFO touched with nowhere to go: onto the filter, on the first free line.
-        switch_on(draft, group);
-        changed.extend(add_route(draft, lfo.source, IMPLICIT_TARGET, IMPLICIT_ROUTE_AMOUNT));
-    } else if group == "matrix"
-        && let Some(n) = key.strip_prefix("source").and_then(|n| n.parse::<usize>().ok())
-        && text(draft, &MatrixField::Target.path(n)) == Some(MATRIX_TARGET_OFF)
-    {
-        // A source touched with nowhere to go: onto the filter (an `off` source adds nothing).
-        let (target, amount) = (MatrixField::Target.path(n), MatrixField::Amount.path(n));
-        set(draft, &target, Value::from(IMPLICIT_TARGET));
-        changed.push(target);
-        if number(draft, &amount).unwrap_or(0.0) == 0.0 {
-            set(draft, &amount, Value::from(IMPLICIT_ROUTE_AMOUNT));
-            changed.push(amount);
-        }
-    } else if group == "modEnvelope"
-        && matches!(key, "attack" | "decay" | "sustain" | "release")
-        && !is_routed(draft, MOD_ENV_SOURCE)
-    {
-        // Onto the filter, all the way, on the first free line.
-        switch_on(draft, group);
-        changed.extend(add_route(draft, MOD_ENV_SOURCE, "filter.open", IMPLICIT_MOD_ENV_AMOUNT));
-    }
-    changed
 }
 
 /// An LFO of the editor: its group (its card, and its bypass flag's) and the matrix source it is.
@@ -515,29 +449,6 @@ pub fn is_routed(draft: &Object, source: &str) -> bool {
     routes_of(draft, source).next().is_some()
 }
 
-/// The matrix source the modulation envelope is.
-const MOD_ENV_SOURCE: &str = MATRIX_SOURCES[4];
-
-/// Set the first free line of the matrix of `draft` ([`first_free_line`])
-/// to `source` → `target` at `amount`; the paths it changed (none when every
-/// line is in use).
-fn add_route(draft: &mut Object, source: &str, target: &str, amount: f64) -> Vec<String> {
-    let Some(n) = first_free_line(draft) else { return Vec::new() };
-    let fields = [
-        (MatrixField::Source, Value::from(source)),
-        (MatrixField::Target, Value::from(target)),
-        (MatrixField::Amount, Value::from(amount)),
-    ];
-    fields
-        .into_iter()
-        .map(|(field, value)| {
-            let path = field.path(n);
-            set(draft, &path, value);
-            path
-        })
-        .collect()
-}
-
 /// The name of a new preset: `new_preset`.
 pub const NEW_PRESET: &str = "new_preset";
 
@@ -558,171 +469,8 @@ pub fn free_preset_name(base: &str, keys: &[&str]) -> String {
 /// the deletion): the next one, else the previous.
 pub fn after_delete<'a>(keys: &[&'a str], deleted: &str) -> Option<&'a str> {
     let index = keys.iter().position(|k| *k == deleted)?;
-    let next = if index + 1 < keys.len() { index } else { index.checked_sub(1)? };
-    if keys[next] == deleted { keys.get((index + 1) % keys.len()).copied() } else { Some(keys[next]) }
+    keys.get(index + 1).or_else(|| keys.get(index.checked_sub(1)?)).copied()
 }
 
 #[cfg(test)]
-mod tests {
-
-    #[test]
-    fn a_wave_shape_is_two_cycles_of_it() {
-        let square = wave_shape("square", 9);
-        assert_eq!(square, [1.0, 1.0, -1.0, -1.0, 1.0, 1.0, -1.0, -1.0, -1.0]);
-        let saw = wave_shape("sawtooth", 5);
-        assert_eq!(saw, [-1.0, 0.0, -1.0, 0.0, 1.0]);
-        assert!(wave_shape("random", 48).iter().all(|v| (-1.0..=1.0).contains(v)));
-    }
-
-    use super::*;
-
-    #[test]
-    fn a_card_of_any_name_has_a_label() {
-        assert_eq!(group_label("vco12"), "VCO12");
-        assert_eq!(group_label("vcox"), "vcox");
-        // A key read from a file, whose third byte falls inside a character.
-        assert_eq!(group_label("ééé"), "ééé");
-        assert_eq!(group_label("vé"), "vé");
-    }
-
-    #[test]
-    fn implicit_enable_and_cards() {
-        let mut d = defaults();
-        assert_eq!(implicit_enable(&mut d, "vco2.wave"), ["vco2.gain"]);
-        assert_eq!(number(&d, "vco2.gain"), Some(0.5));
-        assert!(implicit_enable(&mut d, "vco2.wave").is_empty());
-        // An LFO touched with nowhere to go is routed to the filter, on the first free line.
-        assert_eq!(implicit_enable(&mut d, "lfo.freq"), ["matrix.source1", "matrix.target1", "matrix.amount1"]);
-        assert_eq!(text(&d, "matrix.source1"), Some("lfo1"));
-        assert_eq!(text(&d, "matrix.target1"), Some("filter.freq"));
-        assert!(implicit_enable(&mut d, "lfo.wave").is_empty());
-        assert_eq!(implicit_enable(&mut d, "lfo2.sync"), ["matrix.source2", "matrix.target2", "matrix.amount2"]);
-        assert_eq!(implicit_enable(&mut d, "fm.algo"), ["fm.amount"]);
-        assert_eq!(implicit_enable(&mut d, "noise.filterQ"), ["noise.mix"]);
-        assert_eq!(
-            implicit_enable(&mut d, "modEnvelope.decay"),
-            ["matrix.source3", "matrix.target3", "matrix.amount3"]
-        );
-        assert_eq!(text(&d, "matrix.target3"), Some("filter.open"));
-        assert!(implicit_enable(&mut d, "vco1.wave").is_empty());
-        // Power: an oscillator keeps its gain, under its flag.
-        toggle_card(&mut d, "vco2");
-        assert!(bypassed(&d, "vco2"));
-        assert_eq!((number(&d, "vco2.gain"), d.get("bypassVco2")), (Some(0.5), Some(&Value::Bool(true))));
-        toggle_card(&mut d, "vco2");
-        assert!(!bypassed(&d, "vco2"));
-        // Silent, an oscillator is off unless it modulates; turned on, it gets a gain.
-        assert!(bypassed(&d, "vco3"));
-        set(&mut d, "fm.algo", Value::from(1.0));
-        assert!(!bypassed(&d, "vco3"), "VCO3 modulates VCO1");
-        set(&mut d, "fm.algo", Value::from(0.0));
-        toggle_card(&mut d, "vco3");
-        assert_eq!(number(&d, "vco3.gain"), Some(IMPLICIT_GAIN));
-        // An LFO at 0 Hz is off; turned on, it moves.
-        assert!(bypassed(&d, "lfo2"));
-        set(&mut d, "lfo2.sync", Value::from("1/4"));
-        assert!(!bypassed(&d, "lfo2"), "synced, it moves");
-        set(&mut d, "lfo2.sync", Value::from("off"));
-        toggle_card(&mut d, "lfo2");
-        assert_eq!((bypassed(&d, "lfo2"), number(&d, "lfo2.freq")), (false, Some(LFO_ON_HZ)));
-        toggle_card(&mut d, "envelope");
-        assert!(bypassed(&d, "envelope"));
-        toggle_card(&mut d, "envelope");
-        assert!(!bypassed(&d, "envelope"));
-        assert_eq!(d.get("_resetEnv"), None, "nothing written that nothing reads");
-        // Left by earlier versions, it goes when the preset is opened.
-        d.insert("_resetEnv", Value::Bool(true));
-        hydrate(&mut d);
-        assert_eq!(d.get("_resetEnv"), None);
-    }
-
-    #[test]
-    fn the_defaults_play_as_a_preset_without_them() {
-        assert_eq!(number(&defaults(), "masterVolume"), Some(crate::synth_preset::MASTER_VOLUME_DEFAULT));
-    }
-
-    #[test]
-    fn the_sub_and_the_filter_env_amount_show_in_other_cards() {
-        let d = defaults();
-        let groups = groups(&d);
-        assert!(!groups.iter().any(|g| g == "subGain"), "{groups:?}");
-        let mut stray = d.clone();
-        stray.insert("profile", Value::from("bass"));
-        stray.insert("extra", Value::Object(Object::new()));
-        let stray_groups = super::groups(&stray);
-        assert!(!stray_groups.iter().any(|g| g == "profile"), "a text makes no card");
-        assert_eq!(stray_groups.last().map(String::as_str), Some("extra"), "an object of fields does");
-        // The filter envelope's card has its stages; its amount stays in the filter's.
-        let filter_env = fields(&d, "filterEnv");
-        assert_eq!(filter_env.first().map(String::as_str), Some("filterEnv.attack"), "{filter_env:?}");
-        assert!(!filter_env.iter().any(|f| f == "filterEnv.filterEnvelopeAmount"));
-        assert_eq!(fields(&d, "master"), ["masterVolume"]);
-        assert_eq!(fields(&d, "vco1").last().map(String::as_str), Some("subGain"));
-        assert_eq!(fields(&d, "filter").last().map(String::as_str), Some("filterEnv.filterEnvelopeAmount"));
-        assert_eq!(borrowing_card("subGain"), Some("vco1"));
-    }
-
-    #[test]
-    fn the_scope_shows_the_sync_and_the_ring() {
-        let mut d = defaults();
-        set(&mut d, "vco2.gain", Value::from(0.5));
-        set(&mut d, "vco2.detune", Value::from(50.0));
-        let plain = scope(&d, 0.0, 120.0);
-        set(&mut d, "vco2.sync", Value::from("vco1"));
-        let synced = scope(&d, 0.0, 120.0);
-        assert_ne!(synced, plain);
-        set(&mut d, "vco2.ring", Value::from(1.0));
-        assert_ne!(scope(&d, 0.0, 120.0), synced);
-    }
-
-    #[test]
-    fn the_scope_plays_the_fm_and_the_drive_as_the_voice_does() {
-        let mut d = defaults();
-        for (path, value) in [("fm.amount", 0.5), ("vco2.gain", 0.5), ("vco3.gain", 0.5)] {
-            set(&mut d, path, Value::from(value));
-        }
-        let at = |d: &mut Object, path: &str, value: f64| {
-            set(d, path, Value::from(value));
-            scope(d, 0.0, 120.0)
-        };
-        // An algorithm between two is rounded to the nearer, not cut down.
-        let (rounded, three, two) =
-            (at(&mut d, "fm.algo", 2.6), at(&mut d, "fm.algo", 3.0), at(&mut d, "fm.algo", 2.0));
-        assert_eq!(rounded, three);
-        assert_ne!(rounded, two);
-        // The drive stops at full, as the voice's does.
-        let (full, beyond) = (at(&mut d, "filter.drive", 1.0), at(&mut d, "filter.drive", 5.0));
-        assert_eq!(beyond, full);
-        assert_ne!(at(&mut d, "filter.drive", 0.5), full);
-    }
-
-    #[test]
-    fn preset_names() {
-        assert_eq!(free_preset_name(NEW_PRESET, &["a"]), "new_preset");
-        assert_eq!(free_preset_name(NEW_PRESET, &["new_preset", "new_preset_1"]), "new_preset_2");
-        assert_eq!(free_preset_name("bass_copy", &["bass", "bass_copy"]), "bass_copy_1");
-        let keys = ["a", "b", "c"];
-        assert_eq!(after_delete(&keys, "b"), Some("c"));
-        assert_eq!(after_delete(&keys, "c"), Some("b"));
-        assert_eq!(after_delete(&keys, "a"), Some("b"));
-    }
-
-    #[test]
-    fn plots() {
-        let mut d = defaults();
-        let wave = scope(&d, 0.0, 120.0);
-        assert_eq!(wave.len(), 1024);
-        assert!((wave.iter().fold(0.0f64, |m, s| m.max(s.abs())) - 0.8).abs() < 1e-9);
-        set(&mut d, "fm.amount", Value::from(0.5));
-        set(&mut d, "vco2.gain", Value::from(0.5));
-        assert_ne!(scope(&d, 0.0, 120.0), wave);
-        let (points, total) = envelope(&d, "envelope");
-        assert_eq!((points.len(), total), (5, 0.5));
-        assert_eq!(points[2], (0.12, 1.0), "the envelope's decay to its sustain");
-        let (mod_env, _) = envelope(&d, "modEnvelope");
-        assert_eq!(mod_env[2], (0.12, 0.0), "the mod envelope's sustain");
-        let (filter_env, _) = envelope(&d, "filterEnv");
-        let attack = extra_value(&d, "filterEnv.attack").expect("a stage");
-        assert_eq!(filter_env[1], (attack, 1.0), "unset, a stage of the filter envelope plays as its default");
-    }
-}
+mod tests;

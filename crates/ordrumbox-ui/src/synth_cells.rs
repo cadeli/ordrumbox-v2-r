@@ -207,7 +207,7 @@ pub(crate) fn value_tip(draft: &Object, (group, path): (&str, &str), name: &str)
 /// name under it, then its value: a number in its unit, a switch on or off,
 /// an option as the preset writes it.
 #[must_use]
-pub(crate) fn field_tip(draft: &Object, path: &str) -> Option<[String; 2]> {
+pub(crate) fn field_tip(draft: &Object, path: &str) -> [String; 2] {
     let card = model::borrowing_card(path).or_else(|| path.split_once('.').map(|(group, _)| group)).unwrap_or("master");
     let key = path.rsplit('.').next().unwrap_or(path);
     let name = model::find_meta(path).and_then(|m| m.label).unwrap_or(key);
@@ -220,7 +220,7 @@ pub(crate) fn field_tip(draft: &Object, path: &str) -> Option<[String; 2]> {
         // A number unset and with no default (the semitones) is 0, as its spin shows.
         _ => value_tip(draft, (card, path), name).map_or_else(|| Format::Fmt.value(0.0, ""), |[_, value]| value),
     };
-    Some([tip_title(card, name), value])
+    [tip_title(card, name), value]
 }
 
 /// The first line of a tooltip: the card's title and the control's name

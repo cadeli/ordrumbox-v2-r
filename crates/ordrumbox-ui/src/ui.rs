@@ -16,12 +16,12 @@ use crate::ui_input::{Button, Key, Modifiers, PointerShape, ScrollDelta, WheelRe
 use crate::view;
 
 /// Redraw interval while playing (the playhead moves).
-const FRAME: Duration = Duration::from_millis(16);
+const REDRAW_INTERVAL: Duration = Duration::from_millis(16);
 /// Rows Page Up / Page Down move in the file picker.
 const PAGE: isize = 10;
 /// Lines one line of wheel scrolls in the file picker.
 const WHEEL_ROWS: isize = 3;
-/// Keys of the track rows, in order: 1–9 mute (shift: solo), Q–P audition.
+/// Keys of the track rows, in order: 1–9 mute (shift: solo).
 const ROW_DIGITS: [Key; 9] = [
     Key::Digit(1),
     Key::Digit(2),
@@ -33,6 +33,7 @@ const ROW_DIGITS: [Key; 9] = [
     Key::Digit(8),
     Key::Digit(9),
 ];
+/// Keys of the track rows, in order: Q–P audition.
 const ROW_LETTERS: [Key; 10] = [
     Key::Letter('Q'),
     Key::Letter('W'),
@@ -174,7 +175,7 @@ impl Ui {
         // so `animating` cannot skip it.
         redraw |= self.session.end_flash(now) || animating;
         let wake_at = if animating {
-            Some(now + FRAME)
+            Some(now + REDRAW_INTERVAL)
         } else {
             [save_at, self.session.flash_until(), self.session.message_until()].into_iter().flatten().min()
         };
@@ -302,9 +303,10 @@ impl Ui {
         if self.scroll.release() {
             return true;
         }
-        let redraw = self.session.song_release(self.size())
-            | self.session.track_release(self.size())
-            | self.session.pattern_loop_release(self.size());
+        let size = self.size();
+        let redraw = self.session.song_release(size)
+            | self.session.track_release(size)
+            | self.session.pattern_loop_release(size);
         self.session.mouse_up();
         redraw
     }
@@ -412,11 +414,8 @@ impl Ui {
     }
 }
 
-#[path = "ui/key_input.rs"]
 mod key_input;
-#[path = "ui/keys.rs"]
 mod keys;
-#[path = "ui/piano.rs"]
 mod piano;
 
 /// A point the window gives in fractional pixels, in whole ones: the pixel
@@ -426,5 +425,4 @@ fn window_pixels(x: f64, y: f64) -> (i32, i32) {
 }
 
 #[cfg(test)]
-#[path = "ui/tests.rs"]
 mod tests;

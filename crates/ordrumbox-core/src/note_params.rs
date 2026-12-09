@@ -7,6 +7,7 @@ use crate::track::Track;
 
 impl Hit {
     /// Stereo position: the mean of the note and track pans, floored to 0.01.
+    #[must_use]
     pub fn playback_pan(&self, track: &Track) -> f64 {
         ((self.pan + track.pan) / 2.0 * 100.0).floor() / 100.0
     }
@@ -16,6 +17,7 @@ impl Hit {
     /// Exact on purpose: a ratio floored to 0.01 would play
     /// every interval flat (+1 semitone: 1.0595 → 1.05, −15.5 cents; +7:
     /// 1.4983 → 1.49, −9.8 cents; octaves stay exact).
+    #[must_use]
     pub fn playback_ratio(&self, track: &Track) -> f64 {
         semitone_ratio(self.pitch + track.transpose)
     }

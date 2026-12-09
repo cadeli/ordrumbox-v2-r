@@ -5,6 +5,8 @@
 //! two-byte event). What the leniency reads past or leaves out is counted
 //! (`Faults`).
 
+use std::collections::VecDeque;
+
 /// Bytes read past the end of a track the file does not hold: beyond this,
 /// a declared length is taken as garbage.
 const MAX_PHANTOM_BYTES: usize = 64 * 1024;
@@ -94,12 +96,14 @@ pub fn decode_vlq(bytes: &[u8], offset: usize) -> (u32, usize) {
 /// `value` as a MIDI variable-length quantity.
 #[must_use]
 pub fn encode_vlq(mut value: u32) -> Vec<u8> {
+    // Seven bits a byte, the lowest first, then reversed: the highest goes first.
     let mut bytes = vec![(value & 0x7f) as u8];
     value >>= 7;
     while value > 0 {
-        bytes.insert(0, (value & 0x7f) as u8 | 0x80);
+        bytes.push((value & 0x7f) as u8 | 0x80);
         value >>= 7;
     }
+    bytes.reverse();
     bytes
 }
 
@@ -213,7 +217,7 @@ pub fn parse(bytes: &[u8]) -> Midi {
     }
     let track_names = tracks
         .iter()
-        .map(|events: &Vec<Event>| {
+        .map(|events| {
             events.iter().find_map(|e| match &e.kind {
                 EventKind::Meta { meta_type: Some(0x03), data } => Some(text(data)),
                 _ => None,
@@ -242,7 +246,7 @@ impl Midi {
         let mut notes = Vec::new();
         for (track, events) in self.tracks.iter().enumerate() {
             // The note-ons of each key still waiting for their note-off.
-            let mut open: Vec<Vec<(usize, i64)>> = vec![Vec::new(); 16 * 128];
+            let mut open: Vec<VecDeque<(usize, i64)>> = vec![VecDeque::new(); 16 * 128];
             for event in events {
                 let EventKind::Note { status, channel, note, velocity } = event.kind else { continue };
                 let Some(note) = note else { continue };
@@ -250,9 +254,8 @@ impl Midi {
                 let is_off = status == 0x80 || (status == 0x90 && velocity == 0);
                 if status == 0x90 && velocity > 0 {
                     notes.push(NoteOn { tick: event.tick, channel, note, velocity, track, duration: None });
-                    open[slot].push((notes.len() - 1, event.tick));
-                } else if is_off && let Some(&(index, on_tick)) = open[slot].first() {
-                    open[slot].remove(0);
+                    open[slot].push_back((notes.len() - 1, event.tick));
+                } else if is_off && let Some((index, on_tick)) = open[slot].pop_front() {
                     notes[index].duration = Some((event.tick - on_tick).max(0));
                 }
             }

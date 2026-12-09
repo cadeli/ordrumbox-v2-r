@@ -58,6 +58,9 @@ struct App {
     pointer_shape: PointerShape,
     /// The window's title as last set: the project and its saving state.
     title: String,
+    /// `ORDRUMBOX_SCREENSHOT=path`: keep the first frame as a BMP there and
+    /// quit, to check the layout without a screen capture.
+    screenshot: Option<String>,
 }
 
 impl App {
@@ -206,11 +209,9 @@ impl App {
             gfx.window.set_title(&title);
             self.title = title;
         }
-        // `ORDRUMBOX_SCREENSHOT=path`: keep the first frame as a BMP there and
-        // quit — to check the layout without a screen capture.
         // A failed write exits with an error: whoever asked for the file reads it next.
-        if let Ok(path) = std::env::var("ORDRUMBOX_SCREENSHOT") {
-            if let Err(e) = ordrumbox_ui::save_screenshot(&path, &buffer, width.get() as usize, height.get() as usize) {
+        if let Some(path) = &self.screenshot {
+            if let Err(e) = ordrumbox_ui::save_screenshot(path, &buffer, width.get() as usize, height.get() as usize) {
                 eprintln!("{path}: {e}");
                 std::process::exit(1);
             }
@@ -457,6 +458,7 @@ fn open_window() -> Result<(), Box<dyn std::error::Error>> {
         dialog: None,
         pointer_shape: PointerShape::Arrow,
         title,
+        screenshot: std::env::var("ORDRUMBOX_SCREENSHOT").ok(),
     };
     app.open_midi();
     event_loop.run_app(&mut app)?;

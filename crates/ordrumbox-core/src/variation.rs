@@ -21,7 +21,7 @@ use crate::pattern_engine::{Hit, Hits};
 use crate::retrigger_spacing::RetriggerSpacing;
 use crate::rng::Rng;
 use crate::scales::Scales;
-use crate::steps::{step_to_beat, step_to_tick};
+use crate::steps::{TICK, step_to_beat, step_to_tick};
 use crate::track::Track;
 
 /// Chance every operation gets outside auto mode, where the per-kind
@@ -53,7 +53,7 @@ fn select<T>(candidates: Vec<T>, chance: impl Fn(&T) -> Chance, rng: &mut Rng) -
     kept
 }
 
-// ── Notes layer (variation2) ────────────────────────────────────────────
+// ── Notes layer (`note_variation`) ────────────────────────────────────────────
 
 enum NoteOp {
     RetrigRate { retrigger_count: i32, rate: f64 },
@@ -138,7 +138,7 @@ pub(crate) fn vary_notes(track: &Track, macro_factor: f64, rng: &mut Rng) -> Has
     varied
 }
 
-// ── Flat-notes layer (variation) ────────────────────────────────────────
+// ── Flat-notes layer (`hit_variation`) ────────────────────────────────────────
 
 /// A hit found by the scan: its tick and its index in that tick's list.
 /// Removals are deferred to the end of the loop, and additions are appended,
@@ -157,7 +157,7 @@ enum HitOp {
     Silence(Slot),
     Velocity(Slot),
     Pitch(Slot),
-    /// A softer copy on the next step, before a note that has no neighbour.
+    /// A softer copy on the next step, after a note with none just before it.
     Anticipation(Slot, Target),
     /// A copy on the next step, after a note that has no neighbour.
     Double(Slot, Target),
@@ -203,7 +203,7 @@ struct Line<'a> {
     drum: bool,
 }
 
-/// Apply the flat-notes layer of one track, loop by loop (`TrackVariation.apply`).
+/// Apply the flat-notes layer of one track, loop by loop.
 pub(crate) fn apply(
     flat: &mut Hits,
     track_index: usize,
@@ -221,7 +221,7 @@ pub(crate) fn apply(
         return;
     }
     let spb = track.steps_per_beat;
-    let loop_ticks = steps_in_loop as f64 * f64::from(crate::steps::TICK) / f64::from(spb);
+    let loop_ticks = steps_in_loop as f64 * f64::from(TICK) / f64::from(spb);
     let loop_count = ((pattern_ticks as f64 / loop_ticks).ceil() as i64).max(1);
     let budget = loop_budget(budget, loop_count);
     let line = Line { index: track_index, track, drum: track.auto_mode && instrument_family(&track.name).is_drum() };

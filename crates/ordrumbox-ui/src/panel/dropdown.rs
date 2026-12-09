@@ -197,7 +197,8 @@ impl Dropdown {
     }
 
     /// A menu opened by the highlighted line of `parent`, beside it (on its
-    /// right, or on its left where the `width` × `height` window ends).
+    /// right, or on its left where the window ends); `size` is the
+    /// window's width and height, and the scale.
     pub fn submenu(
         parent: Dropdown,
         size: (i32, i32, Scale),
@@ -210,7 +211,7 @@ impl Dropdown {
         let beside = parent.rect(width, height, scale);
         let w = menu.rect(width, height, scale).w;
         let row = parent.place().unwrap_or(0).saturating_sub(parent.first) + parent.head();
-        let y = beside.y + 2 * scale + row as i32 * row_height(scale) - 2 * scale;
+        let y = beside.y + row as i32 * row_height(scale);
         let right = beside.x + beside.w;
         let x = if right + w <= width { right } else { (beside.x - w).max(0) };
         menu.anchor = Rect::new(x, y, 0, 0);
@@ -313,6 +314,13 @@ impl Dropdown {
         let place = self.place().unwrap_or(0);
         let place = (place as isize).saturating_add(delta).clamp(0, last as isize) as usize;
         self.at = self.matches[place];
+        self.show_at();
+    }
+
+    /// The first (Home) or the last (End) line highlighted.
+    pub fn step_to(&mut self, edge: scroll_thumb::Edge) {
+        let Some(&at) = self.matches.get(edge.index_in(self.matches.len())) else { return };
+        self.at = at;
         self.show_at();
     }
 

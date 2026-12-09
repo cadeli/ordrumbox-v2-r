@@ -54,7 +54,7 @@ pub(crate) fn table(name: &str) -> &'static Object {
     tables().get(name).and_then(Value::as_object).unwrap_or_else(|| EMPTY.get_or_init(Object::new))
 }
 
-// ─── Table reads ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+// ─── Table reads ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
 /// `value[key]` when it is a number.
 pub(crate) fn num(value: &Value, key: &str) -> Option<f64> {
@@ -80,7 +80,7 @@ pub(crate) fn cycle<T: Copy>(items: &[T], i: usize) -> Option<T> {
     if items.is_empty() { None } else { Some(items[i % items.len()]) }
 }
 
-/// `NoteCommands.addNote` then the generator's velocity: a default note at
+/// A note added with the generator's velocity: a default note at
 /// `beat`/`beat_step` with its `stepPercent` on the track's current grid.
 pub(crate) fn add_note(track: &mut Track, beat: i32, beat_step: i32, pitch: f64, velocity: f64) -> &mut Note {
     let step_percent = ordrumbox_core::steps::step_percent(beat_step, track.steps_per_beat);
@@ -121,9 +121,9 @@ pub(crate) fn apply_note_properties(note: &mut Note, source: &Value) {
     }
 }
 
-// ─── Velocity ────────────────────────────────────────────────────────────────
+// ─── Velocity ────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-/// The accent of a note (`context.accent`).
+/// The accent of a note.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub(crate) enum Accent {
     #[default]
@@ -166,9 +166,9 @@ impl VelocitySpec {
     }
 }
 
-// ─── The base generator ──────────────────────────────────────────────────────
+// ─── The base generator ──────────────────────────────────────────────────────────────────────────────────────────────
 
-/// `BaseGenerator`: what every instrument generator shares — its variant
+/// What every instrument generator shares — its variant
 /// table, the scales, the random source.
 pub(crate) struct Generator<'a> {
     pub configs: &'static Object,

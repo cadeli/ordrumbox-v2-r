@@ -1,4 +1,5 @@
-//! The synth editor's hardware look: brushed metal around cards in the
+//! The hardware look of the synth editor, the mixer, the track editor and
+//! the note editor: brushed metal around cards in the
 //! colour scheme's hue, each with a darker title band; black knobs ringed
 //! with ticks, faders with a light cap, round LEDs, dark buttons (yellow when
 //! on) and green-on-black screens. The cards take their colours from the
@@ -9,7 +10,6 @@ use super::shapes::{draw_arrow, draw_label_in, draw_label_under, draw_wave};
 use super::*;
 use crate::control::Style;
 
-#[path = "hardware/rows.rs"]
 mod rows;
 
 /// The metal around the cards, top to bottom.
@@ -172,7 +172,8 @@ pub(super) fn draw_item(canvas: &mut Canvas, item: &Item, s: Scale) -> bool {
         Kind::Panel if item.skin == Skin::Metal => draw_metal(canvas, r),
         Kind::Text { text, .. } => {
             let color = if item.skin == Skin::Metal { METAL_TEXT } else { Cards::current().label };
-            canvas.text(r.x, r.y, &fit(text, r.w.max(text_width(text, s)), s), s, color);
+            // Drawn whole: a label is never cut, even past its rect.
+            canvas.text(r.x, r.y, text, s, color);
         }
         Kind::Card if item.skin == Skin::Card => draw_card(canvas, r, Some(CARD_HEAD * s), false, s),
         Kind::Cartridge { on } => draw_card(canvas, r, None, !on, s),

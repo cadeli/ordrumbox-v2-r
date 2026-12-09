@@ -192,7 +192,7 @@ impl Session {
             self.reset_value(id, spec.default);
             return;
         }
-        let mut drag = Drag { id, spec, start: value, x, y, bar: None, fine: false };
+        let mut drag = Drag { id, spec, start: value, x, y, bar: None };
         if spec.style == Style::Slider {
             let (left, w) = panel::slider_bar(item.rect, labelled, valued, scale);
             if x < left - 2 * scale {
@@ -200,20 +200,17 @@ impl Session {
                 self.select_row(id);
                 return;
             }
-            if shift {
-                drag.fine = true;
-            } else {
+            // Shift drags finely, from the value: the bar does not follow the mouse.
+            if !shift {
                 drag.bar = Some((left, w));
-                let v = spec.slider_at(f64::from(x - left) / f64::from(w));
+                let v = spec.slider_at(slider_fraction(x, left, w));
                 drag.start = v;
                 self.set_value(id, v);
             }
         }
         if spec.style == Style::Fader {
             let (top, h) = panel::fader_bar(item.rect, scale);
-            if shift {
-                drag.fine = true;
-            } else {
+            if !shift {
                 drag.bar = Some((top, h));
                 let v = spec.slider_at(fader_fraction(y, top, h));
                 drag.start = v;
@@ -298,7 +295,7 @@ impl Session {
         let value = match (drag.spec.style, drag.bar) {
             (Style::Knob, _) => drag.spec.drag(drag.start, f64::from(drag.y - y), Stride::held(shift, false)),
             (Style::Stepper, _) => drag.spec.drag(drag.start, f64::from(drag.y - y), Stride::Normal),
-            (Style::Slider, Some((left, w))) => drag.spec.slider_at(f64::from(x - left) / f64::from(w.max(1))),
+            (Style::Slider, Some((left, w))) => drag.spec.slider_at(slider_fraction(x, left, w)),
             (Style::Slider, None) => {
                 let w = self.bar_length(size, drag.id).max(1);
                 drag.spec.slider_fine(drag.start, f64::from(x - drag.x) / f64::from(w))
@@ -368,8 +365,8 @@ impl Session {
         Some((lines, panel::find(&layout.items, id)?.rect))
     }
 
-    /// The tooltip of the note under the mouse (the first of its step), as
-    /// `PointerSection.onMouseOver` shows it; over a control, what it is.
+    /// The tooltip of the note under the mouse (the first of its step); over
+    /// a control, what it is.
     pub(super) fn draw_tooltip(&self, canvas: &mut Canvas, scale: Scale) {
         if let Some((lines, rect)) = self.held_control_tip(scale, (canvas.width(), canvas.height())) {
             return view::draw_tooltip_lines(canvas, &lines, rect, scale);
@@ -544,6 +541,11 @@ impl Session {
             _ => 1,
         }
     }
+}
+
+/// Where `x` is along a slider's bar from `left`, `width` wide: 0 at its left end, 1 at its right.
+fn slider_fraction(x: i32, left: i32, width: i32) -> f64 {
+    f64::from(x - left) / f64::from(width.max(1))
 }
 
 /// Where `y` is up a fader's groove `height` high from `top`, 0 at its foot to 1 at its top.

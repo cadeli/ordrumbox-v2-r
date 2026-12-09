@@ -1,8 +1,8 @@
 //! The master bus and the shared returns as the mixer shows them: their
 //! controls (keys, labels, ranges, how their values show), the
 //! compressor's transfer curve and the spectrum of what plays. The master
-//! bus is kept in `settings.master` (`MASTER_BUS_DEFAULTS` for what it
-//! lacks), the returns in `settings.returns`.
+//! bus is kept in `settings.master` (the defaults of `MasterSettings`
+//! for what it lacks), the returns in `settings.returns`.
 
 use crate::scale::Scale;
 use ordrumbox_dsp::MasterSettings;

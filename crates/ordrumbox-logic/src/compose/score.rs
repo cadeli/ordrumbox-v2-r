@@ -32,10 +32,14 @@ pub fn closest(syncopations: &[f64], typicalities: &[f64], target: f64) -> usize
     let low = syncopations.iter().copied().fold(f64::INFINITY, f64::min);
     let high = syncopations.iter().copied().fold(f64::NEG_INFINITY, f64::max);
     let goal = low + target.clamp(0.0, 1.0) * (high - low);
+    // Two distances this close are equal.
+    const TIE: f64 = 1e-9;
+    let distance = |syncopation: f64| (syncopation - goal).abs();
     let mut best = 0;
-    for i in 1..syncopations.len() {
-        let (d, d_best) = ((syncopations[i] - goal).abs(), (syncopations[best] - goal).abs());
-        if d < d_best - 1e-9 || ((d - d_best).abs() <= 1e-9 && typicalities[i] > typicalities[best]) {
+    let candidates = syncopations.iter().zip(typicalities).enumerate().skip(1);
+    for (i, (&syncopation, &typicality)) in candidates {
+        let (d, d_best) = (distance(syncopation), distance(syncopations[best]));
+        if d < d_best - TIE || ((d - d_best).abs() <= TIE && typicality > typicalities[best]) {
             best = i;
         }
     }

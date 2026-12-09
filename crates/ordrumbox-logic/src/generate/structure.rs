@@ -33,7 +33,7 @@ pub fn scale_names() -> Vec<&'static str> {
     names("scales")
 }
 
-/// `randomScale`.
+/// A scale drawn from the catalog's, empty when it has none.
 pub(crate) fn random_scale(rng: &mut Rng) -> String {
     rng.pick(&names("scales")).map_or_else(String::new, |s| (*s).to_owned())
 }
@@ -41,7 +41,7 @@ pub(crate) fn random_scale(rng: &mut Rng) -> String {
 /// The scale of a section the harmonic table leaves out.
 const SECTION_SCALE: &str = "natural minor";
 
-/// `SongStructure#resolveHarmony`: the section's root plus the style's chord
+/// The harmony of a section: its root plus the style's chord
 /// progression step (none on breaks and outros), and its scale.
 pub(crate) fn section_harmony(progression: &[f64], section: &str, loop_in_element: u64) -> (f64, String) {
     let table = structure_table("harmonicTable").and_then(|t| t.get(section));

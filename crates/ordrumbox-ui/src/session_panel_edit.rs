@@ -60,32 +60,18 @@ impl Session {
 
     /// A knob or a slider set to `value`.
     pub(super) fn set_value(&mut self, id: Id, value: f64) {
-        if let Id::Bpm = id {
-            return self.set_tempo(value);
-        }
-        if let Id::Macro(key) = id {
-            return self.set_macro(key, value);
-        }
-        if let Id::PatternGrooveAmount = id {
-            return self.set_pattern_groove_amount(value);
-        }
-        if let Id::Master(key) = id {
-            return self.set_master_value(key, value);
-        }
-        if let Id::Returns(key) = id {
-            return self.set_returns_value(key, value);
-        }
-        if let Id::SynthField(fi) = id {
-            return self.synth_value(fi, value);
-        }
-        if let Id::KitKnob(field) = id {
-            return self.set_kit_value(field, value);
-        }
-        if let Id::MixerKnob(t, key) = id {
-            return self.set_mixer_knob(t, key, value);
-        }
-        if let Id::TrackVolume(t) = id {
-            return self.set_track_control(t, ordrumbox_core::AutomationTarget::Volume, value);
+        // The controls that do not act on the track in the editor.
+        match id {
+            Id::Bpm => return self.set_tempo(value),
+            Id::Macro(key) => return self.set_macro(key, value),
+            Id::PatternGrooveAmount => return self.set_pattern_groove_amount(value),
+            Id::Master(key) => return self.set_master_value(key, value),
+            Id::Returns(key) => return self.set_returns_value(key, value),
+            Id::SynthField(fi) => return self.synth_value(fi, value),
+            Id::KitKnob(field) => return self.set_kit_value(field, value),
+            Id::MixerKnob(t, key) => return self.set_mixer_knob(t, key, value),
+            Id::TrackVolume(t) => return self.set_track_control(t, ordrumbox_core::AutomationTarget::Volume, value),
+            _ => {}
         }
         let Some(t) = self.editor_track() else { return };
         let name = self.track_name(t);
@@ -100,13 +86,7 @@ impl Session {
                 let label = KNOB_BAR.iter().find(|(p, _)| p.key == key).map_or(key, |(p, _)| p.label);
                 self.update_track(t, &[(key, Value::Number(value))], &format!("{label} on {name}"), UndoStep::Joined);
             }
-            Id::Fx(key) | Id::Generation(key) => self.update_track(
-                t,
-                &[(key, Value::Number(value))],
-                &format!("{} on {name}", history_label(id)),
-                UndoStep::Joined,
-            ),
-            Id::Compose(key) => self.update_track(
+            Id::Fx(key) | Id::Generation(key) | Id::Compose(key) => self.update_track(
                 t,
                 &[(key, Value::Number(value))],
                 &format!("{} on {name}", history_label(id)),

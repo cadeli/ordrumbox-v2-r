@@ -264,12 +264,13 @@ fn draw_lane(canvas: &mut Rows, shown: &LaneShown, layout: &SongLayout, (y, rows
     let x_of = |step: u32| shown_x(layout, page, step);
     if layout.measure_width() >= MeasureZoom::STEPS * s {
         let tick_h = band_h / 4;
-        for step in (first_step..end_step).filter(|s| s % STEPS_PER_BEAT != 0) {
+        for step in (first_step..end_step).filter(|step| step % STEPS_PER_BEAT != 0) {
             canvas.fill_rect(x_of(step) - s.px(), band_y + band_h - tick_h, s.px(), tick_h, theme::panel_2());
         }
     }
     if layout.measure_width() >= BEAT_LINES * s {
-        for step in (first_step..end_step).step_by(STEPS_PER_BEAT as usize).filter(|s| s % STEPS_PER_MEASURE != 0) {
+        for step in (first_step..end_step).step_by(STEPS_PER_BEAT as usize).filter(|step| step % STEPS_PER_MEASURE != 0)
+        {
             canvas.fill_rect(x_of(step) - s.px(), band_y, s.px(), band_h, theme::panel_2());
         }
     }

@@ -2,6 +2,7 @@
 
 use super::*;
 
+use super::draw::{LIBRARY_CHARS, library_field, titles};
 use crate::canvas::char_width;
 
 use crate::scale::Scale;
@@ -50,6 +51,15 @@ fn keyboard_skips_what_cannot_run() {
     assert_eq!(file.command(&menus), Some(Command::SaveProjectAs));
     assert_eq!(file.step(&menus, 1).command(&menus), Some(Command::ExportProject));
     assert_eq!(file.switch(&menus, -1).menu, menus.len() - 1);
+}
+
+#[test]
+fn home_and_end_go_to_the_first_and_the_last_runnable_item() {
+    let menus = menus(&state());
+    let edit = menus.iter().position(|m| m.title == "Edit").unwrap();
+    let open = Open::new(&menus, edit, true).step(&menus, 1).step(&menus, 1);
+    assert_eq!(open.step_to(&menus, Edge::Start).command(&menus), Some(Command::Undo));
+    assert_eq!(open.step_to(&menus, Edge::End).command(&menus), Some(Command::MidiControls));
 }
 
 #[test]

@@ -123,8 +123,9 @@ impl<'a, P: FnMut(usize) -> usize> AutoAssign<'a, P> {
             .collect()
     }
 
-    /// The candidate for a track named `name`; `None`
-    /// when there is no candidate or the selected kit does not exist.
+    /// The candidate for a track named `name`, from any kit when the
+    /// selected one has none; `None` when there is no candidate or no kit is
+    /// selected (an empty name).
     pub fn sample_for(&mut self, name: &str) -> Option<usize> {
         if self.kit.is_empty() {
             return None; // no kit selected: the track keeps no sample
@@ -149,17 +150,22 @@ impl<'a, P: FnMut(usize) -> usize> AutoAssign<'a, P> {
     /// A candidate of the selected kit whose key is the track name `name` (or its catalog id).
     fn in_kit(&mut self, name: &str) -> Option<usize> {
         let (names, _) = self.names_for(name);
-        let tier1 = self.exact(&names, Some(self.kit), None);
+        self.in_kit_by(&names)
+    }
+
+    /// A candidate of the selected kit whose key is one of `names`.
+    fn in_kit_by(&mut self, names: &[String]) -> Option<usize> {
+        let tier1 = self.exact(names, Some(self.kit), None);
         self.pick_from(&tier1)
     }
 
     /// The candidate that matches the track name `name`: by key, then by the
     /// catalog's substitutes.
     fn matching(&mut self, name: &str) -> Option<usize> {
-        if let Some(found) = self.in_kit(name) {
+        let (names, match_name) = self.names_for(name);
+        if let Some(found) = self.in_kit_by(&names) {
             return Some(found);
         }
-        let (names, match_name) = self.names_for(name);
         let kit = self.kit;
         let tier2 = self.exact(&names, None, Some(kit));
         if let Some(found) = self.pick_from(&tier2) {

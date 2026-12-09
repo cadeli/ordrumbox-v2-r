@@ -1,8 +1,8 @@
 //! One playing sample: read at a pitch
 //! ratio with cubic interpolation, shaped by a 5 ms linear attack and an
 //! exponential decay to -60 dB (a [`SampleShape`] moves the start, the end,
-//! the direction, the loop, the attack and a hold at full level), placed in the stereo field like a Web Audio
-//! `StereoPannerNode`.
+//! the direction, the loop, the attack and a hold at full level), placed in the stereo field by an
+//! equal-power panner.
 //!
 //! A voice is a plain value: starting, releasing and rendering it never allocates.
 
@@ -10,11 +10,11 @@ use std::f32::consts::FRAC_PI_2;
 
 use crate::sample::SampleBuffer;
 
-/// Attack ramp (`GAIN_ATTACK_RAMP`).
+/// Attack ramp.
 const ATTACK_SECONDS: f32 = 0.005;
-/// Fade used when a voice is cut (stolen, mono track): `STOP_BUFFER`.
+/// Fade used when a voice is cut (stolen, mono track).
 const RELEASE_SECONDS: f32 = 0.015;
-/// Level the decay ends at (`MIN_GAIN_VALUE`, -60 dB): the voice stops there.
+/// Level the decay ends at (-60 dB): the voice stops there.
 const MIN_GAIN: f32 = 0.001;
 /// Overlap of a loop's two ends, so that it does not click: the end fades
 /// into the start (at most a quarter of the loop).
@@ -178,7 +178,7 @@ pub fn mono_panner(pan: f32) -> [f32; 4] {
     [x.cos(), 0.0, x.sin(), 0.0]
 }
 
-/// Gains of a stereo panner, as Web Audio's `StereoPannerNode`: `[in_left →
+/// Gains of an equal-power stereo panner: `[in_left →
 /// out_left, in_right → out_left, in_left → out_right, in_right → out_right]`.
 /// Panned left, the right input joins the left output; panned right, the left
 /// input joins the right one.
@@ -194,18 +194,26 @@ pub fn stereo_panner(pan: f32) -> [f32; 4] {
 }
 
 impl SampleVoice {
+    /// Whether the voice is playing (an idle one is a free slot).
+    #[must_use]
     pub fn is_active(&self) -> bool {
         self.stage != Stage::Idle
     }
 
+    /// The track the voice plays for.
+    #[must_use]
     pub fn track(&self) -> usize {
         self.track
     }
 
+    /// The sample the voice plays.
+    #[must_use]
     pub fn sample(&self) -> usize {
         self.sample
     }
 
+    /// The order the voice started in: the lowest is the oldest.
+    #[must_use]
     pub fn serial(&self) -> u64 {
         self.serial
     }
@@ -445,7 +453,7 @@ mod tests {
     }
 
     #[test]
-    fn stereo_panner_matches_web_audio() {
+    fn stereo_panner_is_equal_power() {
         let [l, _, r, _] = mono_panner(0.0);
         assert!((l - r).abs() < 1e-6 && (l - 0.70710677).abs() < 1e-6);
         assert!(mono_panner(-1.0)[2].abs() < 1e-6);

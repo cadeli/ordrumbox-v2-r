@@ -1,5 +1,5 @@
-//! A library loaded then saved, against its Rust snapshot: `song.json` (the
-//! demo library of the web version) and `edge_library.json` (hand-written:
+//! A library loaded then saved, against its Rust snapshot: `song.json` (a
+//! demo library) and `edge_library.json` (hand-written:
 //! repairs, dropped clips, badly typed values). The snapshots,
 //! `library_rust.json` and `edge_library_rust.json`, are what the code saves
 //! of them; `write_the_snapshots` rewrites them when a load or a save changes

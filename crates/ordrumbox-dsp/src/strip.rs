@@ -64,7 +64,7 @@ const DELAY_SECONDS: f64 = StripSettings::MAX.delay_time_l as f64 + 0.1;
 const DELAY_MIN_RATE: f64 = 48_000.0;
 
 audio_params! {
-    /// The strip processor's parameters (its `parameterDescriptors`).
+    /// The strip processor's parameters.
     pub struct StripSettings {
         /// 0 skips the filter (the `allpass` filter type), 1 filters.
         filter_on = 1.0, 0.0, 1.0;
@@ -540,10 +540,7 @@ mod tests {
         assert!((out[9_599] - 0.25 * 0.2).abs() < 1e-4, "{}", out[9_599]);
         // Without a key (or with a key that is too short), the ducking is off.
         assert_eq!(run(&ducked, &input).0, input);
-        let mut strip = Strip::new(48_000.0);
-        let (mut l, mut r) = (vec![0.0; input.len()], vec![0.0; input.len()]);
-        strip.process(&ducked, Some(&loud[..10]), &input, &input, &mut l, &mut r);
-        assert_eq!(l, input);
+        assert_eq!(run_keyed(&ducked, &loud[..10], &input), input);
     }
 
     #[test]

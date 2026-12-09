@@ -16,7 +16,7 @@
 
 use std::fmt;
 
-use write::write_value;
+use write::{write_number, write_value};
 
 pub use parse::{ParseError, parse};
 
@@ -159,11 +159,16 @@ impl Value {
     }
 
     /// The text a file means here: a string, or a number or boolean written
-    /// out (`140`, `true`). `None` for null, arrays and objects.
+    /// out as the file writes it (`140`, `1e21`, `true`). `None` for null,
+    /// arrays and objects.
     pub fn to_text(&self) -> Option<String> {
         match self {
             Self::String(s) => Some(s.clone()),
-            Self::Number(n) => Some(n.to_string()),
+            Self::Number(n) => {
+                let mut text = String::new();
+                write_number(&mut text, *n);
+                Some(text)
+            }
             Self::Bool(b) => Some(b.to_string()),
             _ => None,
         }

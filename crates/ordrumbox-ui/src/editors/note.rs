@@ -19,7 +19,7 @@ fn note_value(note: &Note, key: &str, min: f64) -> f64 {
     note.field(key).and_then(|v| v.as_f64()).unwrap_or(min)
 }
 
-/// `NOTE_DEFAULTS[key]`, what a double-click restores.
+/// The default of the note setting `key`, what a double-click restores.
 pub(crate) fn note_default(key: &str, min: f64) -> f64 {
     note_value(&Note::default(), key, min)
 }

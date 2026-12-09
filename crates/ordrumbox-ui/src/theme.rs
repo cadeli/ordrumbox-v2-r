@@ -1,8 +1,10 @@
 //! The app's colours: a ground (the window, panels a step lighter, lines,
-//! text) taken from the colour scheme in use, and six neon accents shared
-//! by every scheme. Each accent has one meaning, the same in every view: the
-//! roles below ([`ACCENT`], [`FOCUS`], [`LIVE`], [`VALUE`], [`CHANCE`],
-//! [`GENERATED`], [`ALERT`]) are the only way to them. Tracks have colours
+//! text) taken from the colour scheme in use, and seven neon accents shared
+//! by every scheme. The views reach them only through the roles below
+//! ([`ACCENT`], [`FOCUS`], [`LIVE`], [`VALUE`], [`ARMED`], [`CHANCE`],
+//! [`GENERATED`], [`TAKEN_BACK`], [`ALERT`]), each the same in every view;
+//! orange is the colour of what the user did not set by hand ([`ARMED`],
+//! [`GENERATED`], [`TAKEN_BACK`]). Tracks have colours
 //! of their own, softer than the accents ([`track`]). Labels are muted,
 //! values and the controls that hold them are plain text colour: an accent
 //! marks a state, not a number. Flat colours only: no glow, no gradient — but
@@ -43,8 +45,8 @@ pub struct Scheme {
 }
 
 /// The colour schemes, numbered from 1 as in `settings.json`
-/// (`colorScheme`): indigo, amber, deep sea (the web version's three), then
-/// crimson and toxic, saturated grounds of this version only, graphite,
+/// (`colorScheme`): indigo, amber, deep sea, crimson and toxic
+/// (saturated grounds), graphite,
 /// a neutral one, and high contrast, for low vision and bright rooms.
 pub const SCHEMES: [Scheme; 7] = [
     Scheme {
@@ -262,6 +264,8 @@ pub fn control() -> Rgb {
 // ─── Shared ──────────────────────────────────────────────────────────────────
 
 pub const WHITE: Rgb = 0x00FF_FFFF;
+/// Black, which colours are mixed towards to darken them.
+pub const BLACK: Rgb = 0x0000_0000;
 
 // ─── Accents ─────────────────────────────────────────────────────────────────
 
@@ -332,8 +336,8 @@ pub fn mix(from: Rgb, to: Rgb, amount: f64) -> Rgb {
     channel(16) | channel(8) | channel(0)
 }
 
-/// A note of colour `color` at `velocity` (0–1): from a quarter of the
-/// way to full, over an empty step.
+/// A note of colour `color` at `velocity` (0–1): from 35 % of the way to
+/// full, over an empty step.
 pub fn note(color: Rgb, velocity: f64) -> Rgb {
     mix(cell(), color, 0.35 + 0.65 * velocity.clamp(0.0, 1.0))
 }

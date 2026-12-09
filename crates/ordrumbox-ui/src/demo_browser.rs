@@ -10,6 +10,7 @@
 use ordrumbox_logic::demo_catalog::{DemoItem, DemoStyle};
 
 use crate::canvas::{self, Canvas, fit};
+use crate::font;
 use crate::panel::{Rect, Step};
 use crate::scale::Scale;
 use crate::session::OverlayKey;
@@ -372,15 +373,19 @@ fn draw_tile(canvas: &mut Canvas, r: Rect, (index, style): (usize, &DemoStyle), 
     // What it holds, as many names as fit above its counts.
     let small_line = canvas::small_cell(s) + 2 * s;
     let counts_y = r.y + r.h - layout.line - 2 * s;
-    let small_chars = usize::try_from(room / canvas::small_char_width(s).max(1)).unwrap_or(0);
     let names = (0..style.item_count()).filter_map(|i| style.item(i)).map(|item| style.item_name(item));
     let mut y = r.y + 14 * s + layout.line + 4 * s;
     for name in names {
         if y + small_line > counts_y {
             break;
         }
-        let name: String = name.chars().take(small_chars).collect();
-        canvas.small_text(left, y, &name, s, if chosen { theme::text() } else { theme::muted() });
+        canvas.small_text(
+            left,
+            y,
+            &canvas::fit_small(name, room, s),
+            s,
+            if chosen { theme::text() } else { theme::muted() },
+        );
         y += small_line;
     }
     canvas.text(left, counts_y, &fit(&counts(style), room, s), s, theme::muted());
@@ -444,14 +449,14 @@ fn draw_summary(canvas: &mut Canvas, (name, detail, description): (&str, &str, &
 }
 
 /// `text` wrapped to `chars`, cut to the summary's lines, the last ending
-/// in "..." when some is left out.
+/// in [`font::ELLIPSIS`] when some is left out.
 fn description_lines(text: &str, chars: usize) -> Vec<String> {
     let mut lines = wrap(text, chars.max(1));
     if lines.len() > DESCRIPTION_LINES {
         lines.truncate(DESCRIPTION_LINES);
         if let Some(last) = lines.last_mut() {
-            let kept: String = last.chars().take(chars.saturating_sub(3)).collect();
-            *last = format!("{kept}...");
+            let kept: String = last.chars().take(chars.saturating_sub(1)).collect();
+            *last = format!("{kept}{}", font::ELLIPSIS);
         }
     }
     lines

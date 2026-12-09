@@ -81,22 +81,21 @@ impl Session {
     }
 
     /// The button ENTER runs of the confirm open (`false`: keep, the default).
-    pub(super) fn confirm_yes(&mut self) -> bool {
-        match &mut self.chrome.overlay {
-            Some(Overlay::Confirm { yes, .. })
-            | Some(Overlay::FactoryReset { yes })
-            | Some(Overlay::ConfirmOverwrite { yes, .. }) => *yes,
+    pub(super) fn confirm_yes(&self) -> bool {
+        match &self.chrome.overlay {
+            Some(
+                Overlay::Confirm { yes, .. } | Overlay::FactoryReset { yes } | Overlay::ConfirmOverwrite { yes, .. },
+            ) => *yes,
             _ => false,
         }
     }
 
-    pub(super) fn set_confirm_yes(&mut self, yes: bool) {
-        if let Some(slot) = match &mut self.chrome.overlay {
-            Some(Overlay::Confirm { yes, .. }) | Some(Overlay::FactoryReset { yes }) => Some(yes),
-            Some(Overlay::ConfirmOverwrite { yes, .. }) => Some(yes),
-            _ => None,
-        } {
-            *slot = yes;
+    pub(super) fn set_confirm_yes(&mut self, chosen: bool) {
+        if let Some(
+            Overlay::Confirm { yes, .. } | Overlay::FactoryReset { yes } | Overlay::ConfirmOverwrite { yes, .. },
+        ) = &mut self.chrome.overlay
+        {
+            *yes = chosen;
         }
     }
 

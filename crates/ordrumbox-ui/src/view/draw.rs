@@ -4,14 +4,14 @@ use super::grid::draw_grid;
 use super::kit::{KitLayout, draw_kit};
 use super::layout::Body;
 use super::{HELP, KIT_HELP, MIXER_HELP, MainView, PLAYING, ROLL_HELP, SONG_HELP, SYNTH_HELP, View};
-use crate::canvas::{Canvas, char_width, chars_in};
+use crate::canvas::{Canvas, chars_in, chars_width};
 use crate::frame::{footer_top, info_line, live_bar_top, margin};
 use crate::piano_roll::RollLayout;
 use crate::scale::Scale;
 use crate::song_view::SongLayout;
 use crate::{piano_roll, song_view, theme};
 
-/// Draw `view`; `scale` is the integer UI scale (1 on a standard display, 2 on HiDPI).
+/// Draw `view`; `scale` is the UI scale, in quarters (4 at 100 %).
 pub fn draw(canvas: &mut Canvas, view: &View, scale: Scale) {
     canvas.clear(theme::bg());
     draw_footer(canvas, view, scale);
@@ -73,7 +73,7 @@ fn draw_footer(canvas: &mut Canvas, view: &View, scale: Scale) {
     debug_assert_eq!(footer_y, live_bar_top(canvas.height(), scale));
     // The live bar (the panel's items) lies between the bands and the line.
     let footer_y = info_line(canvas.height(), scale);
-    let song_width = i32::try_from(SONG_CHARS).unwrap_or(0) * char_width(scale);
+    let song_width = chars_width(SONG_CHARS, scale);
     let song_x = canvas.width() - margin - song_width;
     if let Some(song) = view.song {
         let color = if song.is_playing { PLAYING } else { theme::muted() };

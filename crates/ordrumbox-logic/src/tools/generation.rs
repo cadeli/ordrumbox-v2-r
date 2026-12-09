@@ -6,17 +6,12 @@ use super::Tools;
 use super::answers::*;
 use super::arguments::*;
 use crate::generate::{self, MelodicKind};
+use ordrumbox_core::Macro;
 use ordrumbox_core::json::Value;
 use ordrumbox_core::names::same_name;
 use ordrumbox_core::pattern_macros::MACRO_MAX;
-use ordrumbox_core::{Macro, Styles};
 
 impl Tools<'_> {
-    /// The styles the generation follows.
-    pub(super) fn generation_styles(&mut self) -> Styles {
-        self.learned_styles.update(self.styles, self.editor).clone()
-    }
-
     pub(super) fn list_styles(&mut self) -> Value {
         let styles = self.learned_styles.update(self.styles, self.editor);
         let styles = styles.list.iter().map(|style| {
@@ -42,10 +37,10 @@ impl Tools<'_> {
         object([("scales", Value::Array(scales.collect()))])
     }
 
-    /// The styles the generation follows, and argument `style` among them
-    /// (by its name, any case) when given.
-    pub(super) fn style(&mut self, args: &Value) -> Result<(Styles, Option<String>), String> {
-        let styles = self.generation_styles();
+    /// Argument `style` among the styles the generation follows (by its
+    /// name, any case), when given.
+    pub(super) fn style(&mut self, args: &Value) -> Result<Option<String>, String> {
+        let styles = self.learned_styles.update(self.styles, self.editor);
         let style = match optional_text(args, "style")?.filter(|s| !s.trim().is_empty()) {
             Some(wanted) => {
                 let found = styles.names().into_iter().find(|name| same_name(name, wanted)).map(str::to_owned);
@@ -53,7 +48,7 @@ impl Tools<'_> {
             }
             None => None,
         };
-        Ok((styles, style))
+        Ok(style)
     }
 
     /// A generated pattern as a tool shows it: its summary and its style.
@@ -68,29 +63,32 @@ impl Tools<'_> {
     }
 
     pub(super) fn generate_pattern(&mut self, args: &Value) -> Result<Value, String> {
-        let (styles, style) = self.style(args)?;
+        let style = self.style(args)?;
+        let styles = self.learned_styles.update(self.styles, self.editor);
         let rng = &mut *self.rng;
-        let p = self.editor.generate_pattern(self.scales, &styles, style.as_deref(), rng);
+        let p = self.editor.generate_pattern(self.scales, styles, style.as_deref(), rng);
         Ok(self.generated_json(p))
     }
 
     pub(super) fn regenerate_pattern(&mut self, args: &Value) -> Result<Value, String> {
         let p = self.pattern_arg(args)?;
-        let (styles, style) = self.style(args)?;
+        let style = self.style(args)?;
+        let styles = self.learned_styles.update(self.styles, self.editor);
         let rng = &mut *self.rng;
-        self.editor.regenerate_pattern(p, self.scales, &styles, style.as_deref(), rng);
+        self.editor.regenerate_pattern(p, self.scales, styles, style.as_deref(), rng);
         Ok(self.generated_json(p))
     }
 
     pub(super) fn toggle_generation(&mut self, args: &Value) -> Result<Value, String> {
         let p = self.pattern_arg(args)?;
         let part = text(args, "part")?;
-        let (styles, style) = self.style(args)?;
+        let style = self.style(args)?;
+        let styles = self.learned_styles.update(self.styles, self.editor);
         let rng = &mut *self.rng;
         let on = match part {
-            "drums" => self.editor.toggle_drums(p, self.scales, &styles, style.as_deref(), rng),
-            "bass" => self.editor.toggle_melodic(p, MelodicKind::Bass, self.scales, &styles, rng),
-            "chords" => self.editor.toggle_melodic(p, MelodicKind::Chords, self.scales, &styles, rng),
+            "drums" => self.editor.toggle_drums(p, self.scales, styles, style.as_deref(), rng),
+            "bass" => self.editor.toggle_melodic(p, MelodicKind::Bass, self.scales, styles, rng),
+            "chords" => self.editor.toggle_melodic(p, MelodicKind::Chords, self.scales, styles, rng),
             _ => return Err(format!("part: \"{part}\" is not drums, bass or chords")),
         };
         let on = on.ok_or_else(|| format!("No {part} generated for this pattern"))?;
@@ -123,9 +121,9 @@ impl Tools<'_> {
         if !(0.0..=MACRO_MAX).contains(&value) {
             return Err(format!("value: {value} is outside 0 to {MACRO_MAX}"));
         }
-        let styles = self.generation_styles();
+        let styles = self.learned_styles.update(self.styles, self.editor);
         let rng = &mut *self.rng;
-        self.editor.recompose_pattern_macro(p, m, value, (self.scales, &styles), rng);
+        self.editor.recompose_pattern_macro(p, m, value, (self.scales, styles), rng);
         let used = self.library().patterns[p].macros.get(m);
         Ok(object([("macro", Value::from(name)), ("value", Value::from(used))]))
     }
@@ -138,9 +136,9 @@ impl Tools<'_> {
 
     pub(super) fn regenerate_track(&mut self, args: &Value) -> Result<Value, String> {
         let (p, t) = find_track(self.library(), args)?;
-        let styles = self.generation_styles();
+        let styles = self.learned_styles.update(self.styles, self.editor);
         let rng = &mut *self.rng;
-        if !self.editor.regenerate_track(p, t, self.scales, &styles, rng)? {
+        if !self.editor.regenerate_track(p, t, self.scales, styles, rng)? {
             return Err("No new line for this track".into());
         }
         Ok(self.track_notes(p, t))

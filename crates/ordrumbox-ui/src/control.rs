@@ -3,9 +3,8 @@
 //! value — and the display formats of the track editor, the note editor and
 //! the kit editor.
 //!
-//! Three additions: the mouse wheel steps any control like an arrow key,
-//! Shift drags a slider finely, as it already does a knob (a plain range
-//! input has no fine drag), and a slider can be logarithmic.
+//! The mouse wheel steps any control like an arrow key, Shift drags a knob
+//! or a slider finely, and a slider can be logarithmic.
 
 use ordrumbox_core::num::{self, round_to};
 
@@ -106,14 +105,14 @@ impl Spec {
         Self { default: None, ..self }
     }
 
-    /// `scale: 'log'`; ignored (linear) unless `0 < min < max`.
+    /// A logarithmic scale; ignored (linear) unless `0 < min < max`.
     pub const fn log(self) -> Self {
         Self { log: self.min > 0.0 && self.max > self.min, ..self }
     }
 
-    /// A logarithmic knob whose whole range takes `DRAG_RANGE_PX` of drag.
-    /// `OrKnob` crosses it that many pixels divided by its decades, too fast
-    /// for a three-decade frequency.
+    /// A logarithmic knob whose whole range takes `DRAG_RANGE_PX` of drag,
+    /// not that many pixels per decade: a three-decade frequency would
+    /// otherwise turn too fast.
     pub const fn log_full_travel(self) -> Self {
         Self { full_travel: true, ..self.log() }
     }
@@ -190,8 +189,7 @@ impl Spec {
     }
 
     /// An arrow key, or a wheel notch: one `stride` up or down. A knob
-    /// keeps to its (fine) step; a slider is only kept in range
-    /// (`OrSlider.handleKeydown`). A stepper has no fine step.
+    /// keeps to its (fine) step; a slider is only kept in range. A stepper has no fine step.
     pub fn nudge(&self, value: f64, up: bool, stride: Stride) -> f64 {
         let fine = stride == Stride::Fine && self.style != Style::Stepper;
         let multiplier = match stride {

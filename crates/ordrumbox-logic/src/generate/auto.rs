@@ -321,7 +321,7 @@ pub struct Options {
     pub scale: Option<String>,
 }
 
-/// `generatePattern`: a style (given, the pattern's, or drawn), a key and
+/// A pattern made in a style (given, the pattern's, or drawn), a key and
 /// scale (kept when the pattern has them). An empty pattern gets the style's
 /// tracks (a drum part sometimes left out, by its chance), meter and tempo
 /// (in [`AutoGenerator::tempo`]);

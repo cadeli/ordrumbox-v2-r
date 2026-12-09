@@ -178,16 +178,15 @@ fn root_key(assigned: Option<&TrackSound>, bank: &SampleBank) -> f64 {
     }
 }
 
-/// The pitch ratio the track's transpose LFO gives at transport tick `lfo_tick`: 1 without one.
-fn pitch_lfo_ratio(track: &Track, lfo_tick: u64) -> f64 {
-    track.transpose_lfo.as_ref().map_or(1.0, |l| semitone_ratio(lfo::value(l, lfo_tick as f64)))
+/// The semitones the track's transpose LFO adds at transport tick `lfo_tick`: 0 without one.
+fn lfo_semitones(track: &Track, lfo_tick: u64) -> f64 {
+    track.transpose_lfo.as_ref().map_or(0.0, |l| lfo::value(l, lfo_tick as f64))
 }
 
-/// The MIDI note `note` of `track` sends at transport tick `lfo_tick`, to
-/// `target`: its pitch with the track's transpose and pitch LFO.
-fn midi_note(target: Option<Target>, note: &Hit, track: &Track, lfo_tick: u64) -> Option<MidiNote> {
-    let lfo = track.transpose_lfo.as_ref().map_or(0.0, |l| lfo::value(l, lfo_tick as f64));
-    Some(target?.note(note.pitch + track.transpose + lfo))
+/// The MIDI note `note` of `track` sends to `target`: its pitch with the
+/// track's transpose and the `lfo_semitones` of its pitch LFO.
+fn midi_note(target: Option<Target>, note: &Hit, track: &Track, lfo_semitones: f64) -> Option<MidiNote> {
+    Some(target?.note(note.pitch + track.transpose + lfo_semitones))
 }
 
 /// The frame of a note at pass tick `tick`, late by `groove_ticks`: a note
@@ -268,11 +267,11 @@ pub fn build_pass(pattern: &Pattern, number: u64, rng: &mut Rng, context: PassCo
             let (groove, amount) = pattern.groove_of(track);
             let frame = note_frame(tick, groove_ticks(note.groove_beats(groove, amount)), per_tick, frames);
             let note = &note.grooved(groove, amount);
-            let lfo_tick = context.first_tick + u64::from(tick);
+            let lfo_semitones = lfo_semitones(track, context.first_tick + u64::from(tick));
             let Some(assigned) = context.sounds.get(note.track) else { continue };
-            let voice = Voice { strip: note.track, lfo_tick, bpm };
+            let voice = Voice { strip: note.track, lfo_semitones, bpm };
             if let Some(sound) = sound_for(pattern, note, assigned, voice, &context, &mut patches) {
-                let midi = midi_note(targets.get(note.track).copied().flatten(), note, track, lfo_tick);
+                let midi = midi_note(targets.get(note.track).copied().flatten(), note, track, lfo_semitones);
                 events.push(event_for(frame, sound, note, track, midi, per_tick));
             }
         }
@@ -309,8 +308,8 @@ pub fn build_pass(pattern: &Pattern, number: u64, rng: &mut Rng, context: PassCo
 struct Voice {
     /// Strip the voice plays into.
     strip: usize,
-    /// Transport tick, for the pitch LFO.
-    lfo_tick: u64,
+    /// What the track's pitch LFO adds at the note, in semitones.
+    lfo_semitones: f64,
     bpm: f64,
 }
 
@@ -324,14 +323,15 @@ fn sound_for(
     context: &PassContext<'_>,
     patches: &mut Vec<SynthPatch>,
 ) -> Option<Sound> {
-    let Voice { strip, lfo_tick, bpm } = voice;
+    let Voice { strip, lfo_semitones, bpm } = voice;
+    let lfo_ratio = semitone_ratio(lfo_semitones);
     let track = &pattern.tracks[note.track];
     let sample = match assigned {
         TrackSound::None => return None,
         TrackSound::Synth { key, sample } => {
             let preset = context.synths.get(key)?;
             let synth_note = SynthNote {
-                ratio: note.playback_ratio(track) * pitch_lfo_ratio(track, lfo_tick),
+                ratio: note.playback_ratio(track) * lfo_ratio,
                 velocity: note.velocity,
                 pan: note.playback_pan(track),
                 bpm,
@@ -348,8 +348,7 @@ fn sound_for(
     };
     let bank_sample = context.bank.get(sample)?;
     // The sample's tune and gain trim (`sample.tune`, `sample.gainDb`).
-    let ratio =
-        note.playback_ratio(track) * semitone_ratio(bank_sample.sample.transpose) * pitch_lfo_ratio(track, lfo_tick);
+    let ratio = note.playback_ratio(track) * semitone_ratio(bank_sample.sample.transpose) * lfo_ratio;
     Some(Sound::Sample(VoiceStart {
         sample,
         track: strip,
@@ -381,7 +380,7 @@ pub fn build_preview(pattern: &Pattern, t: usize, note: Option<&Note>, context: 
         length_steps: note.map_or(1.0, Note::held_steps),
     };
     let mut patches = Vec::new();
-    let voice = Voice { strip: t, lfo_tick: context.first_tick, bpm };
+    let voice = Voice { strip: t, lfo_semitones: lfo_semitones(track, context.first_tick), bpm };
     let events = context
         .sounds
         .get(t)
@@ -406,7 +405,11 @@ pub fn build_preview(pattern: &Pattern, t: usize, note: Option<&Note>, context: 
 
 #[cfg(test)]
 mod tests {
+    use ordrumbox_core::Library;
+    use ordrumbox_dsp::SampleBuffer;
+
     use super::*;
+    use crate::kit::{BankSample, KitSample};
 
     #[test]
     fn a_key_is_the_strip_of_the_track_named_and_never_its_own() {
@@ -438,9 +441,6 @@ mod tests {
         assert_eq!(note_frames(&hit(1.0), &triplets, 100.0), 3200);
         assert_eq!(note_frames(&hit(0.0), &sixteenths, 100.0), 1, "one frame at least");
     }
-    use crate::kit::{BankSample, KitSample};
-    use ordrumbox_core::Library;
-    use ordrumbox_dsp::SampleBuffer;
 
     /// A bank of one sample `X` of one frame, decaying over `decay_ms`.
     fn one_sample_bank(decay_ms: Option<f64>) -> SampleBank {

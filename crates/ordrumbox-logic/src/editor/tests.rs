@@ -351,7 +351,8 @@ fn patterns() {
     assert_eq!(e.library().bpm, 100.0);
     assert!(e.set_bpm(f64::NAN, UndoStep::Own));
     assert_eq!(e.library().bpm, 120.0);
-    assert!(!e.set_bpm(400.0, UndoStep::Own) || e.library().bpm == 300.0);
+    assert!(e.set_bpm(400.0, UndoStep::Own), "clamped to the highest tempo");
+    assert_eq!(e.library().bpm, 300.0);
     assert_eq!(e.rename_pattern(0, "  "), Err("a pattern name cannot be empty".into()));
     assert_eq!(pattern(&e).name.as_deref(), Some("rock"));
     assert_eq!(e.rename_pattern(0, "  Rock II "), Ok(true));

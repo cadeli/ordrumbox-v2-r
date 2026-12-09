@@ -35,7 +35,7 @@ fn the_mixer_writes_the_lanes_while_recording_and_shows_them() {
 
     // The fader held: its level written step after step, the track left as it is.
     let spec = Spec::fader(0.0, 1.0, 0.01, 1.0);
-    let drag = Drag { id: Id::TrackVolume(0), spec, start: 1.0, x: 0, y: 0, bar: None, fine: false };
+    let drag = Drag { id: Id::TrackVolume(0), spec, start: 1.0, x: 0, y: 0, bar: None };
     s.chrome.widgets.drag = Some(drag);
     s.set_value(Id::TrackVolume(0), 0.5);
     let first = step(&s);
@@ -194,15 +194,8 @@ fn pan_cutoff_and_q_knobs_write_show_and_take_back_their_lanes() {
 
     // The mixer's pan knob held: its lane written, left, while held.
     let pan = s.track(0).unwrap().pan;
-    let drag = Drag {
-        id: Id::MixerKnob(0, "pan"),
-        spec: Spec::knob(-1.0, 1.0, 0.01, 0.0),
-        start: 0.0,
-        x: 0,
-        y: 0,
-        bar: None,
-        fine: false,
-    };
+    let drag =
+        Drag { id: Id::MixerKnob(0, "pan"), spec: Spec::knob(-1.0, 1.0, 0.01, 0.0), start: 0.0, x: 0, y: 0, bar: None };
     s.chrome.widgets.drag = Some(drag);
     s.set_value(Id::MixerKnob(0, "pan"), -1.0);
     let first = step(&s);

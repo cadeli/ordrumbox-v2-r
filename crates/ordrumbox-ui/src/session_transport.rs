@@ -7,10 +7,10 @@ use crate::menu_action::LoopTarget;
 use ordrumbox_core::Pattern;
 use ordrumbox_core::automation::STEPS_PER_MEASURE;
 use ordrumbox_core::num::step_index;
+use ordrumbox_engine::Mode;
 
 /// What a loop command says without a loop.
 pub(super) const NO_LOOP: &str = "no loop: a drag on the ruler sets one";
-use ordrumbox_engine::Mode;
 
 /// Where and how the session plays, beside the engine's own state.
 /// The steps or ticks played in a loop: what they are of (a song's index,
@@ -45,7 +45,7 @@ pub(super) struct Transport {
     /// Recorded notes keep how early or late they were played, as their shift.
     pub(super) keeps_record_timing: bool,
     /// When tempo was tapped, oldest first (`session_tempo.rs`).
-    pub(super) taps: Vec<std::time::Instant>,
+    pub(super) taps: std::collections::VecDeque<std::time::Instant>,
 }
 
 impl Session {
@@ -233,6 +233,7 @@ impl Session {
         self.select_song(index);
     }
 
+    /// The pattern `delta` places from the selected one, wrapping around.
     pub fn step_pattern(&mut self, delta: isize) {
         let count = self.editor.library().patterns.len();
         if count > 0 {
@@ -240,6 +241,7 @@ impl Session {
         }
     }
 
+    /// The kit `delta` places from the current one, wrapping around.
     pub fn step_kit(&mut self, delta: isize) {
         let count = self.kits.kits().len();
         if count == 0 {
@@ -353,7 +355,7 @@ impl Session {
         self.show_pattern(index);
     }
 
-    /// G: a random drumkit.
+    /// Shift+G: a random kit.
     pub fn select_random_drumkit(&mut self) {
         let count = self.kits.kits().len();
         if count == 0 {

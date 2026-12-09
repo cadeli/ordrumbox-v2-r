@@ -5,7 +5,8 @@
 use crate::panel::{Id, Item, Rect};
 use crate::scale::Scale;
 use crate::synth_cells::{Cell, GAP, Place, QUIET_H, push_head, push_row};
-use crate::synth_view::{Block, Card, HEAD_H, PAD_X, PAD_Y, Source, field_cells, is_bypassed};
+use crate::synth_fields::field_cells;
+use crate::synth_view::{Block, Card, HEAD_H, PAD_X, PAD_Y, Source, is_bypassed};
 
 /// The narrow cards and the number of columns their controls take.
 pub(crate) const COLUMN_GROUPS: [(&str, usize); 4] = [("voice", 1), ("unison", 1), ("fm", 1), ("noise", 3)];
@@ -93,8 +94,9 @@ fn push_column<'a>(rows: impl Iterator<Item = &'a Vec<Cell>>, (x, top): (i32, i3
 mod tests {
     use super::*;
     use crate::synth_family::Family;
-    use crate::synth_view::field_item;
-    use crate::synth_view::{SynthLayout, all_fields, build};
+    use crate::synth_fields::all_fields;
+    use crate::synth_fields::field_item;
+    use crate::synth_view::{SynthLayout, build};
     use ordrumbox_engine::synth_model as model;
 
     #[test]
@@ -127,7 +129,7 @@ mod tests {
     }
 
     #[test]
-    fn the_noise_is_narrow_two_columns_of_controls() {
+    fn the_noise_is_narrow_three_columns_on_two_lines() {
         let mut d = model::defaults();
         model::hydrate(&mut d);
         let layout = SynthLayout::new(912, 680, Scale::ONE, 0);

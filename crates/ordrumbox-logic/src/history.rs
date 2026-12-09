@@ -5,6 +5,8 @@
 //! songs, or the whole library), which needs no per-command inverse
 //! and cannot drift from the state.
 
+use std::collections::VecDeque;
+
 use ordrumbox_core::json::Object;
 use ordrumbox_core::{Library, Pattern, Song};
 
@@ -16,10 +18,10 @@ pub struct Target<'a> {
     pub selected_song: &'a mut usize,
 }
 
-/// Steps kept (`new HistoryManager(50)`).
+/// Steps kept; the oldest goes when one more comes.
 pub const MAX_STEPS: usize = 50;
 /// Two edits with the same coalescing key this close together (ms) are one
-/// undo step (`COALESCE_WINDOW_MS`): a whole slider drag, a held key.
+/// undo step: a whole slider drag, a held key.
 pub const COALESCE_WINDOW_MS: f64 = 400.0;
 
 /// What one step changed.
@@ -107,7 +109,7 @@ impl Change {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Step {
     /// What the step did, for the user ("Add note on KICK in \"rock\"").
-    pub desc: String,
+    desc: String,
     change: Change,
     coalesce_key: Option<String>,
     /// Time of the last edit merged into this step, ms.
@@ -116,7 +118,7 @@ pub struct Step {
 
 #[derive(Debug, Clone, Default)]
 pub struct History {
-    past: Vec<Step>,
+    past: VecDeque<Step>,
     future: Vec<Step>,
 }
 
@@ -139,7 +141,7 @@ impl History {
 
     /// What undo would revert.
     pub fn next_undo(&self) -> Option<&str> {
-        self.past.last().map(|s| s.desc.as_str())
+        self.past.back().map(|s| s.desc.as_str())
     }
 
     /// What redo would apply again.
@@ -152,7 +154,7 @@ impl History {
     /// that step instead (its description becomes the newest one). Recording
     /// drops what could be redone.
     pub fn record(&mut self, desc: String, change: Change, coalesce_key: Option<String>, now: f64) {
-        if let (Some(key), Some(last)) = (&coalesce_key, self.past.last_mut())
+        if let (Some(key), Some(last)) = (&coalesce_key, self.past.back_mut())
             && last.coalesce_key.as_ref() == Some(key)
             && last.change.same_target(&change)
             && now - last.at < COALESCE_WINDOW_MS
@@ -163,16 +165,16 @@ impl History {
             self.future.clear();
             return;
         }
-        self.past.push(Step { desc, change, coalesce_key, at: now });
+        self.past.push_back(Step { desc, change, coalesce_key, at: now });
         if self.past.len() > MAX_STEPS {
-            self.past.remove(0);
+            self.past.pop_front();
         }
         self.future.clear();
     }
 
     /// Revert the last step on `target`; its description.
     pub fn undo(&mut self, target: Target<'_>) -> Option<String> {
-        let step = self.past.pop()?;
+        let step = self.past.pop_back()?;
         step.change.apply(target, true);
         let desc = step.desc.clone();
         self.future.push(step);
@@ -185,7 +187,7 @@ impl History {
         step.change.apply(target, false);
         let desc = step.desc.clone();
         step.coalesce_key = None; // a redone step never absorbs the next edit
-        self.past.push(step);
+        self.past.push_back(step);
         Some(desc)
     }
 

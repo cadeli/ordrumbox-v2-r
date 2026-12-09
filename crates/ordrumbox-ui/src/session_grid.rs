@@ -1,7 +1,8 @@
-//! The pattern grid's right-click menus: a
-//! track's name or buttons open the track menu, a step the notes menu. What
-//! cannot run (paste with nothing copied, delete on an empty step) is left out.
-//! A track's name dragged up or down moves the track to another row.
+//! The pattern grid's layout and what is under the mouse, its right-click
+//! menus (a track's name or buttons open the track menu, a step the notes
+//! menu; what cannot run, paste with nothing copied or delete on an empty
+//! step, is left out) and what they run (a track duplicated, a random note
+//! added). A track's name dragged up or down moves the track to another row.
 
 use crate::scale::Scale;
 use ordrumbox_core::instruments::catalog;
@@ -279,7 +280,7 @@ impl Session {
     ) {
         let (lines, keys): (Vec<_>, Vec<_>) =
             lines.map(|(action, label, key)| ((action, label.to_owned()), key)).unzip();
-        let shortcuts = crate::menu::shown_shortcuts(&keys);
+        let shortcuts = menu::shown_shortcuts(&keys);
         let menu = Dropdown::menu(Id::GridMenu, x, y, title, lines).with_shortcuts(shortcuts);
         self.chrome.widgets.open_dropdown(menu);
     }

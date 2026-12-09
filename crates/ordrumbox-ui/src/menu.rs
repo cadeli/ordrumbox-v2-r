@@ -8,6 +8,8 @@
 
 use std::borrow::Cow;
 
+use crate::scroll_thumb::Edge;
+
 /// What a menu item (or its shortcut) does.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Command {
@@ -245,21 +247,21 @@ pub struct MenuState {
     /// A zone drawn over the grid (Shift+drag).
     pub has_zone: bool,
     pub has_selection: bool,
-    pub playing: bool,
+    pub is_playing: bool,
     /// A pattern plays (not a song): Perform's triggers can be armed.
     pub plays_pattern: bool,
     /// The pattern plays in Perform mode by itself.
     pub perform_auto: bool,
-    pub metronome: bool,
+    pub is_metronome_on: bool,
     /// The song's loop plays.
     pub is_loop_on: bool,
     /// The mixer writes the song's automation while it plays.
     pub is_recording_automation: bool,
     /// Some automation lanes were taken back by a control.
     pub has_overridden: bool,
-    pub recording: bool,
+    pub is_recording: bool,
     pub record_timing: bool,
-    pub fullscreen: bool,
+    pub is_fullscreen: bool,
     pub has_songs: bool,
     /// EVOLVE lit: the pattern's unlocked tracks play in auto mode.
     pub auto_all: bool,
@@ -331,6 +333,18 @@ impl Open {
         self
     }
 
+    /// The first (Home) or the last (End) runnable item.
+    #[must_use]
+    pub fn step_to(self, menus: &[Menu], edge: Edge) -> Self {
+        let runnable = |item: &Item| item.runnable().is_some();
+        let items = menus[self.menu].items.iter();
+        let found = match edge {
+            Edge::Start => items.clone().position(runnable),
+            Edge::End => items.clone().rposition(runnable),
+        };
+        found.map_or(self, |i| Self { item: Some(i), ..self })
+    }
+
     /// The first runnable item from the highlighted one on whose label starts
     /// with `letter`, in any case (wrapping; a repeat skips to the next one).
     pub fn jump(self, menus: &[Menu], letter: char) -> Self {
@@ -364,7 +378,7 @@ mod build;
 #[path = "menu/draw.rs"]
 mod draw;
 pub use build::{command_label, menus, platform_shortcuts, shown_shortcuts};
-pub use draw::*;
+pub use draw::{LibraryState, Spot, bar_height, draw, draw_library, spot_at};
 
 #[cfg(test)]
 #[path = "menu/tests.rs"]

@@ -57,8 +57,8 @@ enum Base<'a> {
     Pattern(&'a Instrument),
 }
 
-/// `new RegExp('^' + pattern + '$', 'i').test(text)` for the catalog's
-/// patterns: literals, `.` (any character), and `*` / `?` after an atom.
+/// Whether all of `text` matches the catalog pattern `pattern`, case ignored:
+/// literals, `.` (any character), and `*` / `?` after an atom.
 pub fn pattern_matches(pattern: &str, text: &str) -> bool {
     fn fold(c: char) -> char {
         c.to_uppercase().next().unwrap_or(c)
@@ -115,13 +115,13 @@ impl Catalog {
             let phrase = self
                 .instruments
                 .iter()
-                .flat_map(|i| i.words.iter().map(move |w| (w.split(' ').collect::<Vec<_>>(), &i.id)))
-                .filter(|(parts, _)| rest.len() >= parts.len() && parts.iter().zip(rest).all(|(p, w)| p == w))
-                .max_by_key(|(parts, _)| parts.len());
+                .flat_map(|i| i.words.iter().map(move |w| (w, w.split(' ').count(), &i.id)))
+                .filter(|&(w, count, _)| rest.len() >= count && w.split(' ').zip(rest).all(|(p, w)| p == w))
+                .max_by_key(|&(_, count, _)| count);
             match phrase {
-                Some((parts, id)) => {
+                Some((_, count, id)) => {
                     found.push(id.clone());
-                    rest = &rest[parts.len()..];
+                    rest = &rest[count..];
                 }
                 None => {
                     found.push(first.clone());
@@ -148,7 +148,7 @@ impl Catalog {
     }
 
     /// The words of `s` but the qualifier and openness words.
-    fn core_words(&self, s: &str) -> Vec<String> {
+    pub(super) fn core_words(&self, s: &str) -> Vec<String> {
         self.name_words(s)
             .into_iter()
             .filter(|w| !self.is_qualifier(w) && !self.openness.iter().any(|(word, _)| word == w))
@@ -158,6 +158,12 @@ impl Catalog {
     /// Whether `text` has one of `words`, qualifier and openness words left out.
     fn shares_word(&self, text: &str, words: &[String]) -> bool {
         self.core_words(text).iter().any(|w| words.contains(w))
+    }
+
+    /// The first instrument whose id has one of `words`, as `shares_word` reads it.
+    fn by_id_word(&self, words: &[String]) -> Option<&Instrument> {
+        let found = self.instruments.iter().zip(&self.id_words).find(|(_, id)| id.iter().any(|w| words.contains(w)));
+        found.map(|(i, _)| i)
     }
 
     /// The instrument a file or patch name means. In order: the id itself; a patch
@@ -256,7 +262,7 @@ impl Catalog {
         if let Some(found) = self.instruments.iter().find(|i| names_it(&i.articulations)) {
             return Some(Base::IdWord(found));
         }
-        if let Some(found) = self.instruments.iter().find(|i| self.shares_word(&i.id, words)) {
+        if let Some(found) = self.by_id_word(words) {
             return Some(Base::IdWord(found));
         }
         let extra_words = |name: &str| self.core_words(name).iter().filter(|w| !words.contains(w)).count();
@@ -280,7 +286,7 @@ impl Catalog {
     /// What the generic words of a name find: an id ("Perc"), else the id one of
     /// them names ("Bell"), else what they share with the rest.
     fn by_generic_words(&self, words: &[String]) -> Option<Base<'_>> {
-        if let Some(found) = self.instruments.iter().find(|i| self.shares_word(&i.id, words)) {
+        if let Some(found) = self.by_id_word(words) {
             return Some(Base::IdWord(found));
         }
         let named = words.iter().find_map(|w| self.generic_words.iter().find(|(g, _)| g == w)?.1.as_deref());

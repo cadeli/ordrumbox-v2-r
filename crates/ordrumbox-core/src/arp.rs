@@ -188,9 +188,14 @@ fn add_octaves(steps: &mut Vec<f64>, octaves: usize) {
     }
 }
 
-/// Notes an arpeggio plays: the note's `retriggerCount`, 1–16.
+/// The most notes an arpeggio plays.
+pub const MAX_ARP_NOTES: i32 = 16;
+
+/// Notes an arpeggio plays: the note's `retriggerCount`, 1–[`MAX_ARP_NOTES`].
+#[must_use]
 pub fn note_count(retrigger_count: i32) -> usize {
-    retrigger_count.clamp(1, 16) as usize
+    // 1 to 16: the cast is exact.
+    retrigger_count.clamp(1, MAX_ARP_NOTES) as usize
 }
 
 #[cfg(test)]

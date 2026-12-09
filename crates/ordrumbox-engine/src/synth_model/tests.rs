@@ -1,0 +1,165 @@
+use super::*;
+
+#[test]
+fn a_wave_shape_is_two_cycles_of_it() {
+    let square = wave_shape("square", 9);
+    assert_eq!(square, [1.0, 1.0, -1.0, -1.0, 1.0, 1.0, -1.0, -1.0, -1.0]);
+    let saw = wave_shape("sawtooth", 5);
+    assert_eq!(saw, [-1.0, 0.0, -1.0, 0.0, 1.0]);
+    assert!(wave_shape("random", 48).iter().all(|v| (-1.0..=1.0).contains(v)));
+}
+
+#[test]
+fn a_card_of_any_name_has_a_label() {
+    assert_eq!(group_label("vco12"), "VCO12");
+    assert_eq!(group_label("vcox"), "vcox");
+    // A key read from a file, whose third byte falls inside a character.
+    assert_eq!(group_label("ééé"), "ééé");
+    assert_eq!(group_label("vé"), "vé");
+}
+
+#[test]
+fn implicit_enable_and_cards() {
+    let mut d = defaults();
+    assert_eq!(implicit_enable(&mut d, "vco2.wave"), ["vco2.gain", "bypassVco2"]);
+    assert_eq!(number(&d, "vco2.gain"), Some(0.5));
+    assert!(implicit_enable(&mut d, "vco2.wave").is_empty());
+    // An LFO touched with nowhere to go is routed to the filter, on the first free line.
+    assert_eq!(
+        implicit_enable(&mut d, "lfo.freq"),
+        ["bypassLfo1", "matrix.source1", "matrix.target1", "matrix.amount1"]
+    );
+    assert_eq!(text(&d, "matrix.source1"), Some("lfo1"));
+    assert_eq!(text(&d, "matrix.target1"), Some("filter.freq"));
+    assert!(implicit_enable(&mut d, "lfo.wave").is_empty());
+    assert_eq!(
+        implicit_enable(&mut d, "lfo2.sync"),
+        ["bypassLfo2", "matrix.source2", "matrix.target2", "matrix.amount2"]
+    );
+    assert_eq!(implicit_enable(&mut d, "fm.algo"), ["fm.amount", "bypassFm"]);
+    assert_eq!(implicit_enable(&mut d, "noise.filterQ"), ["noise.mix", "bypassNoise"]);
+    assert_eq!(
+        implicit_enable(&mut d, "modEnvelope.decay"),
+        ["bypassModEnv", "matrix.source3", "matrix.target3", "matrix.amount3"]
+    );
+    assert_eq!(text(&d, "matrix.target3"), Some("filter.open"));
+    assert!(implicit_enable(&mut d, "vco1.wave").is_empty());
+    // Power: an oscillator keeps its gain, under its flag.
+    toggle_card(&mut d, "vco2");
+    assert!(bypassed(&d, "vco2"));
+    assert_eq!((number(&d, "vco2.gain"), d.get("bypassVco2")), (Some(0.5), Some(&Value::Bool(true))));
+    toggle_card(&mut d, "vco2");
+    assert!(!bypassed(&d, "vco2"));
+    // Silent, an oscillator is off unless it modulates; turned on, it gets a gain.
+    assert!(bypassed(&d, "vco3"));
+    set(&mut d, "fm.algo", Value::from(1.0));
+    assert!(!bypassed(&d, "vco3"), "VCO3 modulates VCO1");
+    set(&mut d, "fm.algo", Value::from(0.0));
+    toggle_card(&mut d, "vco3");
+    assert_eq!(number(&d, "vco3.gain"), Some(IMPLICIT_GAIN));
+    // An LFO at 0 Hz is off; turned on, it moves.
+    assert!(bypassed(&d, "lfo2"));
+    set(&mut d, "lfo2.sync", Value::from("1/4"));
+    assert!(!bypassed(&d, "lfo2"), "synced, it moves");
+    set(&mut d, "lfo2.sync", Value::from("off"));
+    toggle_card(&mut d, "lfo2");
+    assert_eq!((bypassed(&d, "lfo2"), number(&d, "lfo2.freq")), (false, Some(LFO_ON_HZ)));
+    toggle_card(&mut d, "envelope");
+    assert!(bypassed(&d, "envelope"));
+    toggle_card(&mut d, "envelope");
+    assert!(!bypassed(&d, "envelope"));
+    assert_eq!(d.get("_resetEnv"), None, "nothing written that nothing reads");
+    // Left by earlier versions, it goes when the preset is opened.
+    d.insert("_resetEnv", Value::Bool(true));
+    hydrate(&mut d);
+    assert_eq!(d.get("_resetEnv"), None);
+}
+
+#[test]
+fn the_defaults_play_as_a_preset_without_them() {
+    assert_eq!(number(&defaults(), "masterVolume"), Some(crate::synth_preset::MASTER_VOLUME_DEFAULT));
+}
+
+#[test]
+fn the_sub_and_the_filter_env_amount_show_in_other_cards() {
+    let d = defaults();
+    let groups = groups(&d);
+    assert!(!groups.iter().any(|g| g == "subGain"), "{groups:?}");
+    let mut stray = d.clone();
+    stray.insert("profile", Value::from("bass"));
+    stray.insert("extra", Value::Object(Object::new()));
+    let stray_groups = super::groups(&stray);
+    assert!(!stray_groups.iter().any(|g| g == "profile"), "a text makes no card");
+    assert_eq!(stray_groups.last().map(String::as_str), Some("extra"), "an object of fields does");
+    // The filter envelope's card has its stages; its amount stays in the filter's.
+    let filter_env = fields(&d, "filterEnv");
+    assert_eq!(filter_env.first().map(String::as_str), Some("filterEnv.attack"), "{filter_env:?}");
+    assert!(!filter_env.iter().any(|f| f == "filterEnv.filterEnvelopeAmount"));
+    assert_eq!(fields(&d, "master"), ["masterVolume"]);
+    assert_eq!(fields(&d, "vco1").last().map(String::as_str), Some("subGain"));
+    assert_eq!(fields(&d, "filter").last().map(String::as_str), Some("filterEnv.filterEnvelopeAmount"));
+    assert_eq!(borrowing_card("subGain"), Some("vco1"));
+}
+
+#[test]
+fn the_scope_shows_the_sync_and_the_ring() {
+    let mut d = defaults();
+    set(&mut d, "vco2.gain", Value::from(0.5));
+    set(&mut d, "vco2.detune", Value::from(50.0));
+    let plain = scope(&d, 0.0, 120.0);
+    set(&mut d, "vco2.sync", Value::from("vco1"));
+    let synced = scope(&d, 0.0, 120.0);
+    assert_ne!(synced, plain);
+    set(&mut d, "vco2.ring", Value::from(1.0));
+    assert_ne!(scope(&d, 0.0, 120.0), synced);
+}
+
+#[test]
+fn the_scope_plays_the_fm_and_the_drive_as_the_voice_does() {
+    let mut d = defaults();
+    for (path, value) in [("fm.amount", 0.5), ("vco2.gain", 0.5), ("vco3.gain", 0.5)] {
+        set(&mut d, path, Value::from(value));
+    }
+    let at = |d: &mut Object, path: &str, value: f64| {
+        set(d, path, Value::from(value));
+        scope(d, 0.0, 120.0)
+    };
+    // An algorithm between two is rounded to the nearer, not cut down.
+    let (rounded, three, two) = (at(&mut d, "fm.algo", 2.6), at(&mut d, "fm.algo", 3.0), at(&mut d, "fm.algo", 2.0));
+    assert_eq!(rounded, three);
+    assert_ne!(rounded, two);
+    // The drive stops at full, as the voice's does.
+    let (full, beyond) = (at(&mut d, "filter.drive", 1.0), at(&mut d, "filter.drive", 5.0));
+    assert_eq!(beyond, full);
+    assert_ne!(at(&mut d, "filter.drive", 0.5), full);
+}
+
+#[test]
+fn preset_names() {
+    assert_eq!(free_preset_name(NEW_PRESET, &["a"]), "new_preset");
+    assert_eq!(free_preset_name(NEW_PRESET, &["new_preset", "new_preset_1"]), "new_preset_2");
+    assert_eq!(free_preset_name("bass_copy", &["bass", "bass_copy"]), "bass_copy_1");
+    let keys = ["a", "b", "c"];
+    assert_eq!(after_delete(&keys, "b"), Some("c"));
+    assert_eq!(after_delete(&keys, "c"), Some("b"));
+    assert_eq!(after_delete(&keys, "a"), Some("b"));
+}
+
+#[test]
+fn plots() {
+    let mut d = defaults();
+    let wave = scope(&d, 0.0, 120.0);
+    assert_eq!(wave.len(), 1024);
+    assert!((wave.iter().fold(0.0f64, |m, s| m.max(s.abs())) - 0.8).abs() < 1e-9);
+    set(&mut d, "fm.amount", Value::from(0.5));
+    set(&mut d, "vco2.gain", Value::from(0.5));
+    assert_ne!(scope(&d, 0.0, 120.0), wave);
+    let (points, total) = envelope(&d, "envelope");
+    assert_eq!((points.len(), total), (5, 0.5));
+    assert_eq!(points[2], (0.12, 1.0), "the envelope's decay to its sustain");
+    let (mod_env, _) = envelope(&d, "modEnvelope");
+    assert_eq!(mod_env[2], (0.12, 0.0), "the mod envelope's sustain");
+    let (filter_env, _) = envelope(&d, "filterEnv");
+    let attack = extra_value(&d, "filterEnv.attack").expect("a stage");
+    assert_eq!(filter_env[1], (attack, 1.0), "unset, a stage of the filter envelope plays as its default");
+}

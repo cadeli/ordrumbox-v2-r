@@ -141,8 +141,8 @@ impl Ui {
             Key::ArrowRight => s.set_menu(Some(open.switch(&menus, 1))),
             Key::ArrowUp => s.set_menu(Some(open.step(&menus, -1))),
             Key::ArrowDown => s.set_menu(Some(open.step(&menus, 1))),
-            Key::Home => s.set_menu(Some(open.step(&menus, isize::MIN / 2))),
-            Key::End => s.set_menu(Some(open.step(&menus, isize::MAX / 2))),
+            Key::Home => s.set_menu(Some(open.step_to(&menus, Edge::Start))),
+            Key::End => s.set_menu(Some(open.step_to(&menus, Edge::End))),
             Key::Letter(c) => s.set_menu(Some(open.jump(&menus, c))),
             Key::Enter | Key::NumpadEnter | Key::Space => match open.command(&menus) {
                 Some(command) => s.run(command),

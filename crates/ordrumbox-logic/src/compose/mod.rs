@@ -84,7 +84,7 @@ pub struct TrackCompose {
 /// What `track` plays of `style` under `macros`; `None` when the style has no part for it.
 pub fn track_settings(track: &Track, style: &Style, macros: Macros) -> Option<TrackCompose> {
     let (name, part) = style.part_for(&track.name)?;
-    let steps = steps(style, part, Settings::of(track, part, usize::MAX, macros), track.steps_per_beat);
+    let steps = part_steps(track, style, part, macros);
     Some(TrackCompose {
         part: name.to_owned(),
         used: Settings::of(track, part, steps.len(), macros),
@@ -102,6 +102,12 @@ pub(crate) struct Step {
     pub required: bool,
     pub forbidden: bool,
     pub accent: bool,
+}
+
+/// The steps of a measure of `part` for `track`, under `macros`: the settings
+/// before the steps are known (`usize::MAX` hits at most) pick them.
+fn part_steps(track: &Track, style: &Style, part: &StylePart, macros: Macros) -> Vec<Step> {
+    steps(style, part, Settings::of(track, part, usize::MAX, macros), track.steps_per_beat)
 }
 
 /// The steps of a measure of `style` on a grid of `steps_per_beat`.
@@ -267,12 +273,10 @@ pub fn drum_line(
     rng: &mut Rng,
 ) {
     let Some((_, part)) = style.part_for(&track.name) else { return };
-    let part = part.clone();
     set_meter(track, style);
     let spb = non_negative(track.steps_per_beat());
-    let probe = Settings::of(track, &part, usize::MAX, macros);
-    let steps = steps(style, &part, probe, track.steps_per_beat);
-    let settings = Settings::of(track, &part, steps.len(), macros);
+    let steps = part_steps(track, style, part, macros);
+    let settings = Settings::of(track, part, steps.len(), macros);
     let total = track_steps(track);
     let (weights, blocked) = line_weights(&steps, total, spb, settings.coupling, partner);
     let hits = settings.hits_per_measure * factor;
@@ -283,7 +287,7 @@ pub fn drum_line(
     let best = score::closest(&syncopations, &typical, settings.syncopation / 100.0);
     track.notes.clear();
     for &a in &lines[best] {
-        add_hit(track, a, &steps[a % steps.len()], &part, rng);
+        add_hit(track, a, &steps[a % steps.len()], part, rng);
     }
 }
 

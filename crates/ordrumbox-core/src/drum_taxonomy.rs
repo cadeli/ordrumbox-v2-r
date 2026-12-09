@@ -52,7 +52,7 @@ impl InstrumentFamily {
     }
 }
 
-/// Canonical names: `(name, default pan, type)` (`TRACK_KINDS` + `PAN_MAP`).
+/// Canonical names: `(name, default pan, type)`.
 const TRACK_KINDS: [(&str, f64, InstrumentFamily); 8] = [
     ("KICK", 0.0, InstrumentFamily::Kick),
     ("SNARE", 0.3, InstrumentFamily::Snare),

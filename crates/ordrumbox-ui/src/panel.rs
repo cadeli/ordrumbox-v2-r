@@ -262,8 +262,8 @@ pub enum Id {
     MixerKnob(usize, &'static str),
     /// A track strip's mute or solo button, by its track key.
     MixerToggle(usize, Switch),
-    /// An arrow of the scroll row: the track strips before, after.
     // Synth editor.
+    /// The select of the synth preset edited.
     SynthPreset,
     /// The menus that choose a synth preset: its instruments and styles,
     /// then a group's presets; the select they are for is the dropdown's `control`.
@@ -277,7 +277,7 @@ pub enum Id {
     /// The synth editor's list of its cards, to fold or unfold one: a value
     /// is a card's key (`synth_fold.rs`).
     SynthCards,
-    /// A control, by its index in `synth_view::all_fields`.
+    /// A control, by its index in `synth_fields::all_fields`.
     SynthField(u16),
     // Piano roll.
     /// The track it shows.
@@ -313,7 +313,7 @@ pub enum Id {
 }
 
 impl Id {
-    /// The control at `index` of `synth_view::all_fields`, a list far
+    /// The control at `index` of `synth_fields::all_fields`, a list far
     /// shorter than `u16::MAX` (past it, saturated).
     #[must_use]
     pub fn synth_field(index: usize) -> Self {
@@ -584,9 +584,6 @@ pub fn fader_bar(rect: Rect, scale: Scale) -> (i32, i32) {
     (top, (rect.y + rect.h - 18 * scale - top).max(8 * scale))
 }
 
-/// The parts of a stepper item (with a label): its minus button, its value,
-/// its plus button. Square buttons the row's height around a value as wide
-/// as a slider's; the same width whatever the value.
 /// The two halves of a [`Kind::TwoState`] button.
 #[must_use]
 pub fn two_state_halves(rect: Rect) -> [Rect; 2] {
@@ -600,6 +597,9 @@ pub fn two_state_half_at(rect: Rect, x: i32) -> usize {
     usize::from(x >= two_state_halves(rect)[1].x)
 }
 
+/// The parts of a stepper item (with a label): its minus button, its value,
+/// its plus button. Square buttons the row's height around a value as wide
+/// as a slider's; the same width whatever the value.
 pub fn stepper_parts(rect: Rect, labelled: bool, scale: Scale) -> [Rect; 3] {
     let left = rect.x + if labelled { label_width(scale) } else { 0 } + 4 * scale;
     let button = rect.h;
@@ -647,17 +647,11 @@ pub fn stroke(canvas: &mut Canvas, r: Rect, t: i32, color: Rgb) {
     canvas.fill_rect(r.x + r.w - t, r.y, t, r.h, color);
 }
 
-#[path = "panel/draw.rs"]
 mod draw;
-#[path = "panel/dropdown.rs"]
 mod dropdown;
-#[path = "panel/entry.rs"]
 mod entry;
-#[path = "panel/hardware.rs"]
 pub(crate) mod hardware;
-#[path = "panel/shapes.rs"]
 mod shapes;
-#[path = "panel/tabs.rs"]
 mod tabs;
 pub use draw::draw;
 pub use dropdown::{Choices, Dropdown, MENU_MARK, SUBMENU_MARK};

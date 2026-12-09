@@ -97,14 +97,15 @@ fn point_from_json(raw: &Value, at: &str, issues: &mut Vec<Issue>) -> Option<Aut
         issues.push(Issue::new(at, "no usable step, point skipped"));
         return None;
     };
-    let value = match object.and_then(|p| p.get("value")) {
-        Some(Value::Null) => None,
-        Some(raw) if raw.to_number().is_some_and(f64::is_finite) => raw.to_number(),
-        Some(other) => {
+    let raw = object.and_then(|p| p.get("value"));
+    let value = match (raw, raw.and_then(Value::to_number).filter(|n| n.is_finite())) {
+        (Some(Value::Null), _) => None,
+        (Some(_), Some(number)) => Some(number),
+        (Some(other), None) => {
             issues.push(Issue::new(format!("{at}.value"), format!("not a number ({other}), point skipped")));
             return None;
         }
-        None => {
+        (None, _) => {
             issues.push(Issue::new(format!("{at}.value"), "no value, point skipped"));
             return None;
         }

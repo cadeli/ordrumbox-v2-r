@@ -301,14 +301,20 @@ impl Default for SynthVoice {
 }
 
 impl SynthVoice {
+    /// Whether the voice is playing (an idle one is a free slot).
+    #[must_use]
     pub fn is_active(&self) -> bool {
         self.active
     }
 
+    /// The track the voice plays for.
+    #[must_use]
     pub fn track(&self) -> usize {
         self.track
     }
 
+    /// The order the voice started in: the lowest is the oldest.
+    #[must_use]
     pub fn serial(&self) -> u64 {
         self.serial
     }

@@ -20,7 +20,7 @@ use crate::steps::{MAX_BEATS, MAX_LOADED_BEATS, MAX_LOADED_STEPS, MAX_LOADED_STE
 json_record! {
     /// One track. Table fields are saved only when they differ from their
     /// default (except `pan`, see `Track::to_json`); their order is the
-    /// `TRACK_DEFAULTS` order.
+    /// order of the keys in the file.
     pub struct Track {
         /// Display name; also picks the default pan (`KICK`, `SNARE`…).
         name: String = String::new() => "name",
@@ -147,7 +147,7 @@ json_record! {
         duck_release_ms: f64 = 150.0 => "duckReleaseMs",
         /// Synth preset played when `use_synth` is on.
         synth_preset: Option<String> = None => "synthPreset" | "synthSoundKey",
-        // Not in TRACK_DEFAULTS: written by the auto generator / scale picker,
+        // Not settings of the track editor: written by the auto generator / scale picker,
         // saved only when set.
         /// Hit variation amount in auto mode, 0–100 (Groovy's Var Hits); the
         /// generator picks one while it is `None`.
@@ -165,7 +165,7 @@ json_record! {
     }
 }
 
-/// `TRACK_VALUE_RANGES`: bounds of the numeric settings an edit clamps to.
+/// The bounds of the numeric settings an edit clamps to.
 const VALUE_RANGES: [(&str, f64, f64); 50] = [
     ("volume", 0.0, 1.0),
     ("pan", -1.0, 1.0),
@@ -231,7 +231,7 @@ pub const DUCK_RELEASE_MS_RANGE: (f64, f64) = (10.0, 2000.0);
 /// The `samplePath` the web version writes for "no sample": read as `None`.
 const WEB_NO_SAMPLE: &str = "NOT_DEFINED";
 
-/// Table keys that are not track settings (`TRACK_DEFAULTS` lacks them):
+/// Table keys that are not track settings:
 /// an edit never sets them.
 const NOT_SETTINGS: [&str; 1] = ["scaleName"];
 
@@ -339,7 +339,7 @@ impl Track {
         self.choke_group.filter(|g| (1..=MAX_CHOKE_GROUPS).contains(g)).and_then(|g| u8::try_from(g).ok())
     }
 
-    /// Whether `key` is a track setting an edit may change (a key of `TRACK_DEFAULTS`).
+    /// Whether `key` is a track setting an edit may change.
     /// A web-version key (`prob_pitch`, `velocity`…) counts as its current one.
     pub fn is_setting(key: &str) -> bool {
         Self::canonical_key(key).is_some_and(|key| !NOT_SETTINGS.contains(&key))
@@ -352,7 +352,7 @@ impl Track {
         if self.auto_mode { 1.0 } else { self.probability }
     }
 
-    /// Bounds an edit clamps the numeric setting `key` to (`TRACK_VALUE_RANGES`).
+    /// Bounds an edit clamps the numeric setting `key` to.
     pub fn value_range(key: &str) -> Option<(f64, f64)> {
         let key = Self::canonical_key(key)?;
         VALUE_RANGES.iter().find(|(k, _, _)| *k == key).map(|&(_, min, max)| (min, max))

@@ -103,6 +103,9 @@ pub struct Catalog {
     pub program_names: Vec<(u8, String)>,
     /// GM drum names, by note.
     pub drum_names: Vec<(u8, String)>,
+    /// The words of each instrument's id, in the order of `instruments`, qualifier
+    /// and openness words left out: read for every name detected, worked out once.
+    id_words: Vec<Vec<String>>,
 }
 
 // audit: allow(globals): the catalog is a constant, parsed once from a file built into
@@ -177,7 +180,7 @@ impl Catalog {
             })
             .collect();
         let list = |key: &str| value.get(key).and_then(Value::as_array).unwrap_or_default();
-        Self {
+        let mut catalog = Self {
             instruments,
             categories: list("categories")
                 .iter()
@@ -218,7 +221,10 @@ impl Catalog {
                 .collect(),
             program_names: names(value.get("gmProgramNames")),
             drum_names: names(value.get("gmDrumNames")),
-        }
+            id_words: Vec::new(),
+        };
+        catalog.id_words = catalog.instruments.iter().map(|i| catalog.core_words(&i.id)).collect();
+        catalog
     }
 
     /// The instrument with this id (any case).

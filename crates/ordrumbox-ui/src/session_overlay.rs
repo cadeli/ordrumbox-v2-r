@@ -21,7 +21,8 @@ pub(super) enum Overlay {
     Shortcuts {
         scroll: usize,
     },
-    About,
+    /// Help > About: its lines, read once when it opens (the paths read files).
+    About(Vec<String>),
     /// Edit > Preferences: the settings being chosen, kept when OK is chosen.
     Preferences(session_prefs::Prefs),
     /// Edit > MIDI controls: the knob being bound.
@@ -222,7 +223,8 @@ impl Session {
         true
     }
 
-    /// A key while a panel is open: the file picker's keys, or any key closes it.
+    /// A key while a panel is open: the panel's own keys, the confirm's, the
+    /// file picker's; Escape closes a panel that has no keys of its own.
     pub fn overlay_key(&mut self, key: OverlayKey) {
         if self.history_key(&key)
             || self.shortcuts_key(&key)

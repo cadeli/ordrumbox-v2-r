@@ -32,28 +32,28 @@ impl Session {
                 let p = self.mcp_pattern(text(args, "patternName")?)?;
                 let loop_count = loop_count(args)?;
                 let path = self.mcp_export_path(Export::PatternWav, p, 0)?;
-                exported(&path, self.write_wav(WavSource::Pattern { index: p, loop_count }, &path)?)
+                Ok(exported(&path, self.write_wav(WavSource::Pattern { index: p, loop_count }, &path)?))
             }
             "exportPatternStems" => {
                 let p = self.mcp_pattern(text(args, "patternName")?)?;
                 let path = self.mcp_export_path(Export::PatternStems, p, 0)?;
-                exported(&path, self.write_stems(Mode::Pattern(p), &path)?)
+                Ok(exported(&path, self.write_stems(Mode::Pattern(p), &path)?))
             }
             "exportPatternMidi" => {
                 let p = self.mcp_pattern(text(args, "patternName")?)?;
                 let loop_count = loop_count(args)?;
                 let path = self.mcp_export_path(Export::PatternMidi, p, 0)?;
-                exported(&path, self.write_midi(p, loop_count, &path)?)
+                Ok(exported(&path, self.write_midi(p, loop_count, &path)?))
             }
             "exportSongWav" => {
                 let s = find_song(&self.editor, args)?;
                 let path = self.mcp_export_path(Export::SongWav, 0, s)?;
-                exported(&path, self.write_wav(WavSource::Song(s), &path)?)
+                Ok(exported(&path, self.write_wav(WavSource::Song(s), &path)?))
             }
             "exportSongStems" => {
                 let s = find_song(&self.editor, args)?;
                 let path = self.mcp_export_path(Export::SongStems, 0, s)?;
-                exported(&path, self.write_stems(Mode::Song(s), &path)?)
+                Ok(exported(&path, self.write_stems(Mode::Song(s), &path)?))
             }
             "importMidi" => self.mcp_import_midi(args),
             "saveProject" => {
@@ -187,17 +187,17 @@ impl Session {
             }
             "importKitFolder" => {
                 let (k, message) = self.kits.import_folder(Path::new(text(args, "folderPath")?.trim()))?;
-                self.mcp_kit_added(k, message)
+                Ok(self.mcp_kit_added(k, message))
             }
             "loadKitMapping" => {
                 let (k, message) = self.kits.load_mapping(Path::new(text(args, "filePath")?.trim()))?;
-                self.mcp_kit_added(k, message)
+                Ok(self.mcp_kit_added(k, message))
             }
             "exportKitMapping" => {
                 let k = self.mcp_kit(args)?;
                 let name = self.kits.mapping_file_name(k).ok_or("nothing to export")?;
                 let path = store::exports_dir().ok_or("no user data folder to export to")?.join(name);
-                exported(&path, self.kits.export_mapping(k, &path)?)
+                Ok(exported(&path, self.kits.export_mapping(k, &path)?))
             }
             _ => return Ok(None),
         }

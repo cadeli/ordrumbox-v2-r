@@ -8,8 +8,9 @@
 use crate::panel::{Item, Rect};
 use crate::scale::Scale;
 use crate::synth_cells::{ENVELOPE_H, QUIET_H, push_head, push_row};
+use crate::synth_fields::field_cells;
 use crate::synth_strip::{self, STRIP_GAP, TITLE_W};
-use crate::synth_view::{Block, Card, HEAD_H, PAD_X, PAD_Y, PLOT_GAP, Plot, Source, field_cells, is_bypassed};
+use crate::synth_view::{Block, Card, HEAD_H, PAD_X, PAD_Y, PLOT_GAP, Plot, Source, is_bypassed};
 
 /// The width a curve takes right of its strip's controls, at least (at scale 1).
 const CURVE_MIN_W: i32 = 60;
@@ -160,7 +161,7 @@ fn push_bands<'b>(
             let Some(plot) = family.plot(bi == 0 && si == 0) else { continue };
             let left = right + PLOT_GAP * s;
             let width = (si + 1 < strips.len()).then_some(CURVE_MIN_W * s);
-            next = left + width.unwrap_or(CURVE_MIN_W * s) + BESIDE_GAP * s;
+            next = left + CURVE_MIN_W * s + BESIDE_GAP * s;
             plots.push((plot, left, y, width));
         }
         rows.push((y, placed));
@@ -210,7 +211,8 @@ fn push_strip(
 mod tests {
     use super::*;
     use crate::panel::Kind;
-    use crate::synth_view::{Built, SynthLayout, all_fields, build, field_item};
+    use crate::synth_fields::{all_fields, field_item};
+    use crate::synth_view::{Built, SynthLayout, build};
     use ordrumbox_core::json::Object;
     use ordrumbox_engine::synth_model as model;
 

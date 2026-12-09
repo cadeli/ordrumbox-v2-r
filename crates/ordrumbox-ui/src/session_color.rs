@@ -1,6 +1,5 @@
 //! The colour scheme (`theme.rs`): C cycles through them, and the choice
-//! is kept in `settings.json` (`colorScheme`, from 1, as in the web version,
-//! which knows the first three).
+//! is kept in `settings.json` (`colorScheme`, numbered from 1).
 
 use super::Session;
 use crate::store;

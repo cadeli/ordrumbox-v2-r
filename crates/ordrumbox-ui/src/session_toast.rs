@@ -5,6 +5,7 @@ use super::Session;
 use crate::panel::Rect;
 use crate::scale::Scale;
 use crate::view;
+use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
 /// The lower edge of the toast in a window `height` high: above the live
@@ -35,8 +36,10 @@ pub(super) fn toast_text(text: &str, repeat_count: u32) -> String {
 fn numberless(text: &str) -> String {
     let mut shape = String::with_capacity(text.len());
     let mut in_number = false;
-    for c in text.chars() {
-        let digit = c.is_ascii_digit() || (in_number && c == '.');
+    let mut chars = text.chars().peekable();
+    while let Some(c) = chars.next() {
+        let sign = matches!(c, '+' | '-') && !in_number && chars.peek().is_some_and(char::is_ascii_digit);
+        let digit = c.is_ascii_digit() || sign || (in_number && c == '.');
         if digit && !in_number {
             shape.push('#');
         }
@@ -63,7 +66,7 @@ pub(super) struct Toast {
 pub(super) struct Flash {
     pub(super) text: String,
     repeat_count: u32,
-    pub(super) toasts: Vec<Toast>,
+    pub(super) toasts: VecDeque<Toast>,
     /// No toast is shown (View > Toasts unchecked); messages go on the status line instead.
     pub(super) hidden: bool,
     /// When the footer stops showing the message, and the help comes back;
@@ -87,11 +90,11 @@ impl Flash {
         let shape = numberless(text);
         self.toasts.retain(|toast| toast.words == text || numberless(&toast.words) != shape);
         if self.toasts.len() == TOAST_LIMIT {
-            self.toasts.remove(0);
+            self.toasts.pop_front();
         }
         let text_words = text.to_owned();
         let text = toast_text(text, self.repeat_count);
-        self.toasts.push(Toast { text, words: text_words, until: now + FLASH });
+        self.toasts.push_back(Toast { text, words: text_words, until: now + FLASH });
     }
 
     /// Each toast with its rectangle in a window `width` × `height`: the
@@ -192,5 +195,18 @@ impl Session {
             self.flash.message_until = None;
         }
         message_over || self.flash.toasts.len() != count
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::numberless;
+
+    #[test]
+    fn a_number_and_its_sign_are_one_shape() {
+        assert_eq!(numberless("Volume -3 dB"), numberless("Volume +2.5 dB"));
+        assert_eq!(numberless("Volume -3 dB"), "Volume # dB");
+        assert_eq!(numberless("Rock-2"), "Rock#");
+        assert_ne!(numberless("BPM 120"), numberless("Swing 12"));
     }
 }

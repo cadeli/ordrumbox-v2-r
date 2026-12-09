@@ -10,13 +10,13 @@ pub(super) fn write_value(out: &mut String, value: &Value, indent: usize, level:
         Value::Number(n) => write_number(out, *n),
         Value::String(s) => write_string(out, s),
         Value::Array(items) => {
-            write_container(out, b'[', b']', items.iter(), indent, level, |out, item| {
+            write_container(out, '[', ']', items.iter(), indent, level, |out, item| {
                 write_value(out, item, indent, level + 1);
             });
         }
         Value::Object(object) => {
             let separator = if indent > 0 { ": " } else { ":" };
-            write_container(out, b'{', b'}', object.iter(), indent, level, |out, (key, item)| {
+            write_container(out, '{', '}', object.iter(), indent, level, |out, (key, item)| {
                 write_string(out, key);
                 out.push_str(separator);
                 write_value(out, item, indent, level + 1);
@@ -27,14 +27,14 @@ pub(super) fn write_value(out: &mut String, value: &Value, indent: usize, level:
 
 fn write_container<T>(
     out: &mut String,
-    open: u8,
-    close: u8,
+    open: char,
+    close: char,
     items: impl Iterator<Item = T>,
     indent: usize,
     level: usize,
     mut write_item: impl FnMut(&mut String, T),
 ) {
-    out.push(char::from(open));
+    out.push(open);
     let mut empty = true;
     for item in items {
         if !empty {
@@ -52,7 +52,7 @@ fn write_container<T>(
         out.push('\n');
         push_spaces(out, indent * level);
     }
-    out.push(char::from(close));
+    out.push(close);
 }
 
 fn push_spaces(out: &mut String, count: usize) {
@@ -71,7 +71,10 @@ fn write_string(out: &mut String, s: &str) {
             '\r' => out.push_str("\\r"),
             '\t' => out.push_str("\\t"),
             c if u32::from(c) < 0x20 => {
-                out.push_str(&format!("\\u{:04x}", u32::from(c)));
+                // `\u00xx`: a control character is under 0x20, two hex digits.
+                let code = u32::from(c);
+                out.push_str("\\u00");
+                out.extend([code >> 4, code & 0xf].into_iter().filter_map(|digit| char::from_digit(digit, 16)));
             }
             c => out.push(c),
         }
@@ -81,7 +84,7 @@ fn write_string(out: &mut String, s: &str) {
 
 /// ECMAScript `Number#toString(10)`, as `JSON.stringify` writes numbers
 /// (non-finite numbers are written `null`).
-fn write_number(out: &mut String, n: f64) {
+pub(super) fn write_number(out: &mut String, n: f64) {
     if !n.is_finite() {
         out.push_str("null");
         return;

@@ -48,6 +48,8 @@ pub(super) fn draw_ruler(canvas: &mut Canvas, pattern: &Pattern, view: &View, la
     }
 }
 
+/// The pattern grid: the ruler, every row shown, the beat lines, the
+/// add-track button, the scroll bars and the lane's name.
 pub(super) fn draw_grid(canvas: &mut Canvas, pattern: &Pattern, view: &View, layout: &Layout) {
     let scale = layout.scale;
     let gap = scale.px();
@@ -281,7 +283,7 @@ pub(super) fn draw_note_cell(canvas: &mut Canvas, cell: Rect, note: &Note, gap: 
 /// the piano roll's, so both views shade a note alike.
 pub(super) fn note_gradient(color: Rgb, lit: bool) -> (Rgb, Rgb) {
     let light = if lit { piano_roll::NOTE_LIGHT_PLAYING } else { piano_roll::NOTE_LIGHT };
-    (theme::mix(color, theme::WHITE, light), theme::mix(color, 0x00_00_00, piano_roll::NOTE_DARK))
+    (theme::mix(color, theme::WHITE, light), theme::mix(color, theme::BLACK, piano_roll::NOTE_DARK))
 }
 
 /// Base colour of a note in the grid, from its own properties rather than

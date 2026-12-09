@@ -94,10 +94,15 @@ pub fn candidates() -> Vec<PathBuf> {
     if let Ok(cwd) = env::current_dir() {
         dirs.push(cwd.join("assets"));
     }
+    dirs.push(checkout_assets());
+    dirs
+}
+
+/// The `assets/` of the checkout this crate was built from.
+fn checkout_assets() -> PathBuf {
     // This crate is `crates/ordrumbox-ui`: two folders under the checkout.
     let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
-    dirs.push(manifest.ancestors().nth(2).unwrap_or(manifest).join("assets"));
-    dirs
+    manifest.ancestors().nth(2).unwrap_or(manifest).join("assets")
 }
 
 /// The first candidate holding `data/library.json`.
@@ -275,8 +280,7 @@ mod tests {
 
     /// This repository's `assets/`, without the user's kits and samples.
     fn repository_assets() -> Assets {
-        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
-        load_with(&dir, None, None).unwrap()
+        load_with(&checkout_assets(), None, None).unwrap()
     }
 
     #[test]

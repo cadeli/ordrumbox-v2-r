@@ -1,3 +1,4 @@
+use super::link::Snapshot;
 use super::*;
 use crate::engine::HostTransport;
 use ordrumbox_core::Library;
@@ -45,7 +46,7 @@ fn under_a_host_midi_keys_play_the_tracks_and_the_notes_go_out() {
         let beat = f64::from(block * 256) / 4000.0;
         controller.update(&library);
         audio.render_synced(&mut l, &mut r, HostTransport { playing: true, bpm: 120.0, beat });
-        audio.take_notes(|n| sent.push((block * 256 + n.timing, n.channel, n.key, n.velocity.is_some())));
+        audio.take_notes(|n| sent.push((block * 256 + n.timing, n.note.channel, n.note.key, n.velocity.is_some())));
     }
     assert_eq!(sent, [(4000, 9, 36, true), (5000, 9, 36, false)], "on channel 10, a 16th long");
 }
@@ -59,7 +60,7 @@ fn host_notes(audio: &mut AudioSide, from: f64, blocks: u32) -> Vec<(u32, u8, bo
     for block in 0..blocks {
         let beat = from + f64::from(block * 256) / 4000.0;
         audio.render_synced(&mut l, &mut r, HostTransport { playing: true, bpm: 120.0, beat });
-        audio.take_notes(|n| sent.push((block * 256 + n.timing, n.key, n.velocity.is_some())));
+        audio.take_notes(|n| sent.push((block * 256 + n.timing, n.note.key, n.velocity.is_some())));
     }
     sent
 }

@@ -143,7 +143,7 @@ const NOTE_WEB_KEYS: [(&str, &str); 10] = [
 ];
 
 /// Web-version track keys and the key each is saved under.
-const TRACK_WEB_KEYS: [(&str, &str); 46] = [
+const TRACK_WEB_KEYS: [(&str, &str); 45] = [
     ("useAutoAssignSound", "autoAssign"),
     ("sampleId", "samplePath"),
     ("loopAtStep", "loopLength"),
@@ -189,8 +189,10 @@ const TRACK_WEB_KEYS: [(&str, &str); 46] = [
     ("synthSoundKey", "synthPreset"),
     ("auto_variation", "autoHitVariation"),
     ("auto_variation2", "autoNoteVariation"),
-    ("swingAmount", "grooveAmount"),
 ];
+
+/// Track keys of an earlier release, renamed since, and the key each is saved under.
+const TRACK_RENAMED_KEYS: [(&str, &str); 1] = [("swingAmount", "grooveAmount")];
 
 fn parse(text: &str) -> Value {
     json::parse(text).unwrap_or_else(|e| panic!("{text}: {e}"))
@@ -354,7 +356,7 @@ fn a_pan_is_kept_against_the_track_name() {
 #[test]
 fn web_track_keys_are_saved_under_their_current_name() {
     let values = parsed(&TRACK_VALUES);
-    for (web, current) in TRACK_WEB_KEYS {
+    for (web, current) in TRACK_WEB_KEYS.into_iter().chain(TRACK_RENAMED_KEYS) {
         assert_eq!(Track::canonical_key(web), Some(current), "{web}");
         let value = values.iter().find(|(key, _)| *key == current).map(|(_, v)| v.clone()).unwrap();
         let written = |key: &str| library_of(vec![pattern("p", vec![object(&[(key, value.clone())])])]);

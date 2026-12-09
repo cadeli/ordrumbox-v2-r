@@ -192,9 +192,9 @@ impl Engine {
         while let Some(note) = self.live.get(self.live_next).copied().filter(|n| n.clock <= now) {
             if let Some(keymap) = &keymap
                 && let Some((event, ratio)) = keymap.event(note.note.channel, note.note.key)
-                && let Some(event) = keymap.pass.events.get(event)
+                && let Some(event) = keymap.pass().events.get(event)
             {
-                self.start(event, &keymap.pass.patches, now, note.velocity, ratio);
+                self.start(event, &keymap.pass().patches, now, note.velocity, ratio);
             }
             self.live_next += 1;
         }
@@ -345,5 +345,5 @@ fn free_or_oldest<V>(voices: &[V], active: fn(&V) -> bool, serial: fn(&V) -> u64
     voices
         .iter()
         .position(|v| !active(v))
-        .unwrap_or_else(|| (0..voices.len()).min_by_key(|&i| serial(&voices[i])).unwrap_or(0))
+        .unwrap_or_else(|| voices.iter().enumerate().min_by_key(|(_, v)| serial(v)).map_or(0, |(i, _)| i))
 }

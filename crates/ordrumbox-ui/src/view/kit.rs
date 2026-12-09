@@ -1,7 +1,8 @@
 //! The kit editor: its view, its layout and its drawing.
 
 use super::ENVELOPE;
-use crate::canvas::{Canvas, Direction, fit, fit_end, text_width};
+use crate::canvas::{Canvas, Direction, chars_width, fit, fit_end, text_width};
+use crate::font;
 use crate::frame::{body_top, footer_top, margin, panels_bottom};
 use crate::panel::hardware::{self, CARD_HEAD, LCD_DIM, LCD_TEXT};
 use crate::panel::{Rect, row_at};
@@ -122,6 +123,8 @@ const KIT_TABLE_SHARE: i32 = 45;
 /// Narrowest table and sample cards, per scale unit.
 const KIT_TABLE_MIN_W: i32 = 300;
 const KIT_SAMPLE_MIN_W: i32 = 300;
+/// Room kept under the details, per scale unit, when the list's rows are counted.
+const KIT_DETAILS_FOOT: i32 = 40;
 
 impl KitLayout {
     /// The table and the sample on the shared row: the table's width, the
@@ -154,17 +157,19 @@ impl KitLayout {
         let columns_y = table_y + KIT_HEAD_TEXT * s;
         let row = KIT_ROW * s;
         let list_top = table_y + head + 4 * s;
-        let old_details = 4 * s + gap + head + 6 * s + (KIT_FACTS as i32 * line).max(KIT_CONTROLS_HEIGHT * s) + 40 * s;
+        // The height of the details as they stood under the table: the list keeps the rows it had then.
+        let details_h =
+            4 * s + gap + head + 6 * s + (KIT_FACTS as i32 * line).max(KIT_CONTROLS_HEIGHT * s) + KIT_DETAILS_FOOT * s;
         let controls_room = 2 * s + KIT_CONTROLS_HEIGHT * s + pad - 4 * s;
         let min_rows = (controls_room + row - 1) / row;
-        let list_rows = ((bottom - list_top - old_details) / row).clamp(3, 16).max(min_rows);
+        let list_rows = ((bottom - list_top - details_h) / row).clamp(3, 16).max(min_rows);
         let band_bottom = list_top + list_rows * row + 4 * s;
         let detail_y = table_y + head + 6 * s;
         let wave_y = band_bottom + gap;
         // Columns: the number ("12"), the name, the instrument, the tracks.
         let name_x = left + text_width("000", s);
         let room = list_width - (name_x - left) - (KIT_INSTRUMENT_W + KIT_AUTO_W) * s - 20 * s;
-        let name_w = text_width(&"m".repeat(KIT_NAME_CHARS), s).min(room / 2).max(0);
+        let name_w = chars_width(KIT_NAME_CHARS, s).min(room / 2).max(0);
         let instrument_x = name_x + name_w + 8 * s;
         let users_x = instrument_x + (KIT_INSTRUMENT_W + KIT_AUTO_W) * s + 12 * s;
         let controls_w = (sample_width / 2).min(360 * s);
@@ -176,7 +181,7 @@ impl KitLayout {
             left,
             width,
             inner_width,
-            head_x: left + text_width(&"m".repeat(KIT_HEAD_LABEL), s),
+            head_x: left + chars_width(KIT_HEAD_LABEL, s),
             kit_y,
             folder_y,
             title_y,
@@ -193,7 +198,7 @@ impl KitLayout {
             users_x,
             sample_x,
             sample_width,
-            sample_head_x: sample_x + text_width(&"m".repeat(KIT_HEAD_LABEL), s),
+            sample_head_x: sample_x + chars_width(KIT_HEAD_LABEL, s),
             detail_y,
             facts_x: sample_x + controls_w + 16 * s,
             wave_y,
@@ -259,15 +264,26 @@ impl KitLayout {
         )
     }
 
+    /// The width of a measurement's label; its value follows.
+    pub fn fact_label_w(&self) -> i32 {
+        chars_width(KIT_FACT_LABEL, self.scale)
+    }
+
+    /// The top of measurement `line`'s text.
+    pub fn fact_y(&self, line: usize) -> i32 {
+        let s = self.scale;
+        self.detail_y + 2 * s + line as i32 * KIT_LINE * s
+    }
+
     /// The value of measurement `line`, for the hover that shows it in full.
     pub fn fact_rect(&self, line: usize) -> Rect {
         let s = self.scale;
-        let value_x = self.facts_x + text_width(&"m".repeat(KIT_FACT_LABEL), s);
+        let value_x = self.facts_x + self.fact_label_w();
         Rect::new(
             value_x,
-            self.detail_y + 2 * s + line as i32 * KIT_LINE * s,
+            self.fact_y(line),
             (self.sample_x + self.sample_width - 4 * s - value_x).max(0),
-            8 * s,
+            font::SIZE * s,
         )
     }
 
@@ -393,7 +409,7 @@ fn draw_kit_samples(canvas: &mut Canvas, kit: &KitView, layout: &KitLayout) {
     let name_w = layout.instrument_x - layout.name_x - 8 * scale;
     for (row, (i, name)) in kit.samples.iter().enumerate().skip(first).take(layout.shown()).enumerate() {
         let y = layout.list_top + row as i32 * layout.row;
-        let text_y = y + (layout.row - 8 * scale) / 2;
+        let text_y = y + (layout.row - font::SIZE * scale) / 2;
         let selected = i == kit.selected;
         if selected {
             canvas.fill_rect(
@@ -478,10 +494,10 @@ pub(super) fn draw_kit(canvas: &mut Canvas, kit: &KitView, layout: &KitLayout) {
     // Its measurements, on a screen right of its controls.
     let screen = layout.facts_screen();
     hardware::draw_screen(canvas, screen, scale);
-    let label_w = text_width(&"m".repeat(KIT_FACT_LABEL), scale);
+    let label_w = layout.fact_label_w();
     let value_x = layout.facts_x + label_w;
     for (line, (label, value)) in kit.facts.iter().enumerate() {
-        let y = layout.detail_y + 2 * scale + line as i32 * KIT_LINE * scale;
+        let y = layout.fact_y(line);
         canvas.text(layout.facts_x, y, &fitted(label, label_w - 4 * scale), scale, LCD_DIM);
         canvas.text(value_x, y, &fitted_end(value, sample_right - 4 * scale - value_x), scale, LCD_TEXT);
     }

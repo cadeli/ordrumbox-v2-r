@@ -19,8 +19,17 @@ pub fn is_midi_extension(extension: &str) -> bool {
     EXTENSIONS.iter().any(|e| extension.eq_ignore_ascii_case(e))
 }
 
-/// Root note of the first sample whose key the track name contains.
-fn root_note(roots: &[(String, f64)], name: &str) -> Option<f64> {
-    let upper = normalize_name(name);
-    roots.iter().find(|(key, _)| upper.contains(&key.to_uppercase())).map(|(_, root)| *root)
+/// The root notes of the samples (key, MIDI note), keys in capitals, as `root_note` reads them.
+struct Roots(Vec<(String, f64)>);
+
+impl Roots {
+    fn new(roots: &[(String, f64)]) -> Self {
+        Self(roots.iter().map(|(key, root)| (key.to_uppercase(), *root)).collect())
+    }
+
+    /// Root note of the first sample whose key the track name contains.
+    fn root_note(&self, name: &str) -> Option<f64> {
+        let upper = normalize_name(name);
+        self.0.iter().find(|(key, _)| upper.contains(key.as_str())).map(|(_, root)| *root)
+    }
 }

@@ -1,7 +1,9 @@
 //! The screen: header (pattern, generation, tempo, length, kit, transport,
-//! undo), then the song panel (`song_view`), the kit editor, or one row per track (mute and solo boxes, name — violet in auto mode —,
-//! steps with their notes), the grid cursor, the selected note, the playhead,
-//! the messages and the key help.
+//! undo), then the main view: the pattern grid, one row per track (mute and
+//! solo boxes, name — violet in auto mode —, steps with their notes, the grid
+//! cursor, the selected note, the playhead), the piano roll (`piano_roll`),
+//! the song panel (`song_view`), the synth editor (`synth_view`), the mixer
+//! (`mixer`) or the kit editor; then the messages and the key help.
 //!
 //! [`Layout`] places everything; drawing and finding what is under the mouse both use it.
 
@@ -9,6 +11,10 @@ use ordrumbox_core::Pattern;
 use ordrumbox_logic::block::{StepAt, Zone};
 
 use crate::canvas::Rgb;
+use crate::pattern_ruler::RulerMarks;
+use crate::piano_roll::RollView;
+use crate::song_view::SongView;
+use crate::theme;
 
 /// The fewest beats a page of the pattern grid shows; a wide grid shows 8
 /// or 16 ([`page_beats`]).
@@ -21,10 +27,6 @@ const MIN_STEP_WIDTH: i32 = 16;
 /// The steps per beat a page's width is reckoned for (the default): the
 /// beats of a page depend on the window only, not on the tracks.
 const PAGE_STEPS_PER_BEAT: i32 = 4;
-use crate::pattern_ruler::RulerMarks;
-use crate::piano_roll::RollView;
-use crate::song_view::SongView;
-use crate::theme;
 
 /// A sample's envelope in the kit editor: the sound's shape.
 const ENVELOPE: Rgb = theme::LIVE;

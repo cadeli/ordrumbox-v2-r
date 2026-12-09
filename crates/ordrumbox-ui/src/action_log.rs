@@ -1,6 +1,8 @@
 //! What was done since the app started: the outcome of each action and each
 //! undo step, shown newest first in a panel opened from the status line.
 
+use std::collections::VecDeque;
+
 use crate::canvas::{Canvas, text_width};
 use crate::panel::Rect;
 use crate::scale::Scale;
@@ -37,7 +39,7 @@ enum LastLine {
 
 #[derive(Debug, Clone, Default)]
 pub struct ActionLog {
-    lines: Vec<String>,
+    lines: VecDeque<String>,
     message: String,
     revision: u64,
     steps: usize,
@@ -75,14 +77,14 @@ impl ActionLog {
     }
 
     fn put(&mut self, line: &str, replace_last: bool) {
-        if replace_last && let Some(last) = self.lines.last_mut() {
+        if replace_last && let Some(last) = self.lines.back_mut() {
             *last = line.to_owned();
             return;
         }
         if self.lines.len() == MAX_LINES {
-            self.lines.remove(0);
+            self.lines.pop_front();
         }
-        self.lines.push(line.to_owned());
+        self.lines.push_back(line.to_owned());
     }
 
     /// The rows of the panel, newest action first; a long line takes several.
@@ -138,7 +140,12 @@ impl LogLayout {
 
     /// The largest scroll: the last rows at the bottom of the panel.
     pub fn max_scroll(&self, log: &ActionLog) -> usize {
-        log.rows(self.chars_per_row).len().saturating_sub(self.rows)
+        self.max_scroll_of(log.rows(self.chars_per_row).len())
+    }
+
+    /// The largest scroll for `row_count` rows.
+    fn max_scroll_of(&self, row_count: usize) -> usize {
+        row_count.saturating_sub(self.rows)
     }
 }
 
@@ -155,14 +162,15 @@ pub fn draw(canvas: &mut Canvas, log: &ActionLog, scroll: usize, layout: &LogLay
     if rows.is_empty() {
         canvas.text(text_x, layout.list_top, "(nothing done yet)", s, theme::muted());
     }
-    let scroll = scroll.min(layout.max_scroll(log));
+    let max_scroll = layout.max_scroll_of(rows.len());
+    let scroll = scroll.min(max_scroll);
     for (i, row) in rows.iter().skip(scroll).take(layout.rows).enumerate() {
         canvas.text(text_x, layout.list_top + i as i32 * layout.row, row, s, theme::text());
     }
     if rows.len() > layout.rows {
         let track = layout.rows as i32 * layout.row;
         let thumb = (track * layout.rows as i32 / rows.len() as i32).max(8 * s);
-        let top = (track - thumb) * scroll as i32 / layout.max_scroll(log).max(1) as i32;
+        let top = (track - thumb) * scroll as i32 / max_scroll.max(1) as i32;
         let bar_x = x + w - 8 * s;
         canvas.fill_rect(bar_x, layout.list_top, 3 * s, track, theme::line());
         canvas.fill_rect(bar_x, layout.list_top + top, 3 * s, thumb, theme::ACCENT);
@@ -197,7 +205,7 @@ mod tests {
         // Two undos with the same description.
         log.note(seen("Undo: x", 4, 1, Some("BPM 121")));
         log.note(seen("Undo: x", 5, 0, None));
-        assert_eq!(log.lines[3..], ["Undo: x", "Undo: x"]);
+        assert!(log.lines.range(3..).eq(["Undo: x", "Undo: x"]));
     }
 
     #[test]

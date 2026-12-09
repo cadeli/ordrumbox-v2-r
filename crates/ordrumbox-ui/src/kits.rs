@@ -109,11 +109,11 @@ impl KitSet {
     /// The bank of the kits as they are now (audio reused, missing samples
     /// read); with a message per sample that could not be loaded.
     pub fn bank(&mut self) -> (SampleBank, Vec<String>) {
-        let sources = self.sources.clone();
+        let sources = &self.sources;
         let (bank, errors) = SampleBank::rebuild(
             &self.kits,
             |url| self.buffers.get(url).cloned(),
-            |url| match &sources {
+            |url| match sources {
                 Some(s) => s.read(url),
                 None => Err(std::io::Error::new(std::io::ErrorKind::NotFound, "no assets folder")),
             },
@@ -216,10 +216,12 @@ impl KitSet {
         let kit_name = self.kits.get(kit).map_or_else(|| "imported".to_owned(), |k| k.name.clone());
         let url = free_imported_url(&mut taken_urls(&self.kits), &kit_name, &name);
         self.import_file(path, &url)?;
-        if self.kits.get(kit).is_none() {
+        let kit = if kit < self.kits.len() {
+            kit
+        } else {
             self.kits.push(Kit { name: kit_name.clone(), ..Kit::default() });
-        }
-        let kit = self.kits.iter().position(|k| k.name == kit_name).unwrap_or(0);
+            self.kits.len() - 1
+        };
         let index = self.kits[kit].put_sample(KitSample::from_file(&url));
         Ok((index, format!("Added \"{name}\" to kit \"{kit_name}\"")))
     }
@@ -265,6 +267,17 @@ mod tests {
             buffer: Arc::new(SampleBuffer::mono(vec![0.25, -0.5, 0.1], 8000)),
         }]);
         KitSet::new(kits, &bank, None, Some(dir.join("kits.json")), Some(dir.join("samples")))
+    }
+
+    #[test]
+    fn a_sample_goes_to_the_kit_chosen_when_two_share_its_name() {
+        let dir = ordrumbox_test_support::scratch_dir("kitset_same_name");
+        let mut kits = set(&dir);
+        kits.kits[1].name = "a".into();
+        let file = dir.join("SnareDrum.wav");
+        fs::write(&file, wav::encode_float(&SampleBuffer::mono(vec![0.3; 10], 8000)).unwrap()).unwrap();
+        assert_eq!(kits.add_sample(1, &file).unwrap().0, 0);
+        assert_eq!([kits.kits[0].samples.len(), kits.kits[1].samples.len()], [1, 1]);
     }
 
     #[test]

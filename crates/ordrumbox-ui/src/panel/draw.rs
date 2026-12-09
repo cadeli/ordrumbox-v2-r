@@ -65,7 +65,8 @@ fn draw_item(canvas: &mut Canvas, item: &Item, scale: Scale) {
         }
         Kind::Mark { color } => canvas.fill_rect(r.x, r.y, r.w, r.h, *color),
         Kind::Text { text, color } => {
-            canvas.text(r.x, r.y, &fit(text, r.w.max(text_width(text, scale)), scale), scale, *color);
+            // Drawn whole: a label is never cut, even past its rect.
+            canvas.text(r.x, r.y, text, scale, *color);
         }
         Kind::Value { spec, value, label, text, lfo } => {
             draw_value_item(canvas, r, (spec, *value, *lfo), (label.as_deref(), text), scale);
@@ -241,7 +242,8 @@ fn draw_slider_item(
         canvas.text(r.x, ty, &fit(label, label_width(scale) - 4 * scale, scale), scale, theme::muted());
     }
     let (left, width) = slider_bar(r, label.is_some(), !text.is_empty(), scale);
-    let bar_y = r.y + r.h / 2 - scale.px() / 2;
+    // The bar, 2 * t high, centred on the handle as the hardware slider draws it.
+    let bar_y = r.y + r.h / 2 - t;
     canvas.fill_rect(left, bar_y, width, 2 * t, theme::line());
     let filled = (fraction * f64::from(width)) as i32;
     canvas.fill_rect(left, bar_y, filled, 2 * t, color);

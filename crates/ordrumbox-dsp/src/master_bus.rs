@@ -23,7 +23,7 @@ fn soft_limit(x: f64) -> f64 {
 }
 
 audio_params! {
-    /// The master bus parameters; the defaults are `MASTER_BUS_DEFAULTS`, which the app applies at start.
+    /// The master bus parameters, each with its default, which the app applies at start.
     pub struct MasterSettings {
         /// dB.
         threshold = -18.0, -60.0, 0.0;

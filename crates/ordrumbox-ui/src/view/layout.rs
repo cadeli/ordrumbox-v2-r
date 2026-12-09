@@ -351,7 +351,7 @@ impl Layout {
         self.start_beat
     }
 
-    /// The beats a full window shows.
+    /// The beats the grid shows: a page, fewer at the end of the pattern.
     #[must_use]
     pub const fn beats(&self) -> i32 {
         self.beats
@@ -433,6 +433,7 @@ impl Layout {
             .then(|| scroll_thumb::bar_spot(x, self.bar_thumb(), scroll_thumb::ZOOM_HANDLE * self.scale))
     }
 
+    /// The top of row `track` (above the window when scrolled past).
     pub(crate) fn row_top(&self, track: usize) -> i32 {
         self.top + (track as i32 - self.first_track as i32) * self.row
     }
@@ -515,6 +516,7 @@ impl Layout {
         Rect::new(self.volume_x, self.row_top(track) + (self.row - h) / 2, VOLUME_WIDTH * self.scale, h)
     }
 
+    /// The width of a beat on the grid, px.
     pub(super) fn beat_width(&self) -> f64 {
         f64::from(self.grid_width) / f64::from(self.beats)
     }
@@ -552,7 +554,7 @@ impl Layout {
         if x < self.grid_left {
             return (x >= self.name_x && x < self.volume_x).then_some(Spot::Name(track));
         }
-        let spb = pattern.tracks[track].steps_per_beat();
+        let spb = pattern.tracks.get(track)?.steps_per_beat();
         let step = ((f64::from(x - self.grid_left) * f64::from(spb)) / self.beat_width()) as i64;
         let steps = i64::from(self.beats) * i64::from(spb);
         (step < steps).then(|| Spot::Cell {

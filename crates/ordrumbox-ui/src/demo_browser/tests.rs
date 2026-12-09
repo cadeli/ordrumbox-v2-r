@@ -189,7 +189,7 @@ fn an_item_line_keeps_its_width() {
 fn a_long_description_ends_in_dots_on_its_last_line() {
     let lines = description_lines(&"word ".repeat(100), 20);
     assert_eq!(lines.len(), DESCRIPTION_LINES);
-    assert!(lines.last().is_some_and(|l| l.ends_with("...") && l.chars().count() <= 20));
+    assert!(lines.last().is_some_and(|l| l.ends_with(font::ELLIPSIS) && l.chars().count() <= 20));
 }
 
 #[test]

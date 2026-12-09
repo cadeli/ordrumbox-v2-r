@@ -466,8 +466,8 @@ const KICK: MidiNote = MidiNote { channel: DRUM_CHANNEL, key: 36 };
 fn notes(engine: &mut Engine, block_start: u64, frames: usize) -> Vec<(u32, u8, Option<f32>)> {
     let mut notes = Vec::new();
     engine.take_notes(block_start, frames, |n| {
-        assert_eq!(n.channel, DRUM_CHANNEL);
-        notes.push((n.timing, n.key, n.velocity));
+        assert_eq!(n.note.channel, DRUM_CHANNEL);
+        notes.push((n.timing, n.note.key, n.velocity));
     });
     notes
 }
@@ -548,7 +548,7 @@ fn notes_go_out_on_their_channel_and_pitch_each_held_on_its_own() {
     engine.play(sending(pass(0, &[0, 10, 20, 30], 1000), &[c, e, d, c]));
     render(&mut engine, 256);
     let mut sent = Vec::new();
-    engine.take_notes(0, 256, |n| sent.push((n.timing, n.channel, n.key, n.velocity.is_some())));
+    engine.take_notes(0, 256, |n| sent.push((n.timing, n.note.channel, n.note.key, n.velocity.is_some())));
     assert_eq!(
         sent,
         [(0, 2, 48, true), (10, 2, 52, true), (20, 3, 48, true), (30, 2, 48, false), (30, 2, 48, true),]

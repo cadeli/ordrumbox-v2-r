@@ -199,7 +199,8 @@ impl AutomationTarget {
             Self::Mute | Self::Solo => switch_value(is_on(value)),
             Self::Volume => volume_gain(value),
             Self::Cutoff => min * (max / min).powf(value),
-            Self::Transpose => (min + value * (max - min)).round(),
+            // `+ 0.0`: a level rounding to -0 is 0 semitones, written "+0 st".
+            Self::Transpose => (min + value * (max - min)).round() + 0.0,
             _ => min + value * (max - min),
         }
     }
@@ -288,6 +289,7 @@ mod tests {
         let transpose = AutomationTarget::Transpose;
         assert_eq!([0.0, 0.51, 0.5, 1.0].map(|v| transpose.to_control(v)), [-24.0, 0.0, 0.0, 24.0], "whole semitones");
         assert_eq!([transpose.value_label(0.75), transpose.value_label(0.0)], ["+12 st", "-24 st"]);
+        assert_eq!([transpose.value_label(0.495), transpose.value_label(0.5)], ["+0 st", "+0 st"], "no -0");
         assert_eq!(AutomationTarget::Groove.value_label(0.33), "0.33", "an amount, as the track's knob");
         assert_eq!(AutomationTarget::Probability.value_label(0.5), "50%");
         // A probability has no range of its own to clamp to: 0 to 1.

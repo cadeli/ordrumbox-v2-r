@@ -329,9 +329,6 @@ pub const MASTER_CASES: &[MasterCase] = &[
     },
 ];
 
-/// The synth cases: every web preset, two note variants, busy patches
-/// (every LFO target and wave, FM algorithm, modulation target) and bypasses.
-#[rustfmt::skip]
 /// A matrix whose first lines are `lines`: what each LFO's own target and depth were, then the modulation envelope's.
 fn lfo_routes(lines: &[(MatrixSource, MatrixTarget, f64)]) -> [MatrixRoute; MATRIX_SIZE] {
     let mut routes = [MatrixRoute::default(); MATRIX_SIZE];
@@ -341,6 +338,9 @@ fn lfo_routes(lines: &[(MatrixSource, MatrixTarget, f64)]) -> [MatrixRoute; MATR
     routes
 }
 
+/// The synth cases: presets of every kind, two note variants, busy patches
+/// (every LFO target and wave, FM algorithm, modulation target) and bypasses.
+#[rustfmt::skip]
 pub fn synth_cases() -> Vec<SynthCase> {
     vec![
         SynthCase {

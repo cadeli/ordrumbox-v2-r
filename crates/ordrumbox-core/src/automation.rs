@@ -1,4 +1,4 @@
-//! Song automation: lanes that set a control of an instrument along an
+//! Song automation: lanes that set a control of an instrument along a
 //! song, at the resolution of a step (a sixteenth note): switch it on
 //! and off (mute, solo) or set its level (volume, pan, filter cutoff and Q,
 //! sends, effect amounts; transpose, probability and groove, which act on

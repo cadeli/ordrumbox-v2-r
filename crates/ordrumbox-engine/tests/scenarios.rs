@@ -61,7 +61,7 @@ fn bank() -> Arc<SampleBank> {
     Arc::new(SampleBank::from_samples(samples))
 }
 
-/// The web version's `BASS0` (`generated_sounds.json`).
+/// The preset `BASS0` of `generated_sounds.json`.
 fn synths() -> SynthPresets {
     let presets = json::parse(&fixture_text(env!("CARGO_MANIFEST_DIR"), "generated_sounds.json")).expect("parses");
     let preset = presets.get("BASS0").cloned().expect("a preset");

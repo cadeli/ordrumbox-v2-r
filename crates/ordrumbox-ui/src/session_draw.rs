@@ -122,7 +122,7 @@ impl Session {
             ruler_marks: self.ruler_marks(),
             lane: (self.editor_track(), usize::from(self.editors.lane)),
             note_editor: self.note_editor_shown(),
-            levels: levels.clone(),
+            levels,
             live_muted: self.followed.muted,
             switches: self.shown_switches(),
             switches_taken_back: self.switches_taken_back(),
@@ -138,7 +138,7 @@ impl Session {
             status: &self.status,
         };
         view::draw(canvas, &view, scale);
-        self.draw_over_view(canvas, scale, &layout.items, &levels);
+        self.draw_over_view(canvas, scale, &layout.items, &view.levels);
     }
 
     /// The song of `library` playing, if one is.
@@ -235,8 +235,8 @@ impl Session {
             Some(Overlay::Shortcuts { scroll }) => {
                 view::draw_notice_scrolled(canvas, "Keyboard shortcuts", &self.shortcut_lines(), *scroll, scale);
             }
-            Some(Overlay::About) => {
-                view::draw_notice_with_image(canvas, "About orDrumbox", &image::LOGO, &self.about(), scale);
+            Some(Overlay::About(lines)) => {
+                view::draw_notice_with_image(canvas, "About orDrumbox", &image::LOGO, lines, scale);
             }
             Some(Overlay::Preferences(prefs)) => {
                 view::draw_notice(canvas, "Preferences", &prefs.lines(), scale);

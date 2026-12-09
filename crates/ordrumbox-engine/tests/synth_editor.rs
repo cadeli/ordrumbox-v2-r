@@ -1,6 +1,6 @@
 //! What the synth editor makes of a preset, against its Rust snapshot
-//! `synth_editor_rust.txt`: every preset of the web version
-//! (`generated_sounds.json`) and hand-made ones, filled with the group
+//! `synth_editor_rust.txt`: every preset of the fixture
+//! `generated_sounds.json` and hand-made ones, filled with the group
 //! defaults, with their cards in order and those bypassed; the LFO targets and
 //! their scales; and an LFO's modulation for every target, wave and sync at
 //! several times. `write_the_snapshot` rewrites it when one of these changes
@@ -21,7 +21,7 @@ use ordrumbox_engine::synth_preset::LFO_WAVES;
 use ordrumbox_test_support::TextSnapshot;
 use ordrumbox_test_support::fixture_text;
 
-/// Presets the web version does not have: empty, partial and broken, bypassed.
+/// Presets `generated_sounds.json` does not have: empty, partial and broken, bypassed.
 const HAND_PRESETS: [(&str, &str); 3] = [
     ("empty", "{}"),
     ("partial", r#"{"vco2":{"gain":0.4},"filter":"broken","bypassLfo1":true,"bypassFm":1,"extra":{"a":1},"zeta":3}"#),
@@ -31,8 +31,8 @@ const HAND_PRESETS: [(&str, &str); 3] = [
 /// The times (seconds) an LFO's modulation is read at, at `BPM`.
 const TIMES: [f64; 5] = [0.0, 0.1, 0.37, 1.5, 7.77];
 const BPM: f64 = 120.0;
-/// Frequency, depth and sync of each LFO case: free, tempo-synced, and two
-/// that do nothing.
+/// Frequency and sync of each LFO case: free, tempo-synced, and one that
+/// does nothing (0 Hz, free).
 const LFO_SETTINGS: [(f64, &str); 3] = [(1.3, "off"), (0.25, "1/8T"), (0.0, "off")];
 
 fn object(text: &str) -> Object {

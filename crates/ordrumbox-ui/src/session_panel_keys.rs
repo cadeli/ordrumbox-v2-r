@@ -8,6 +8,7 @@ use crate::control::{Spec, Stride};
 use crate::panel::{self, Item, Kind};
 use crate::panel::{Dropdown, Entry, Id};
 use crate::scale::Scale;
+use crate::scroll_thumb::Edge;
 use ordrumbox_core::json::Value;
 use ordrumbox_core::num;
 
@@ -60,8 +61,8 @@ impl Session {
             PanelKey::Down => dropdown.step(1),
             PanelKey::PageUp => dropdown.step(-10),
             PanelKey::PageDown => dropdown.step(10),
-            PanelKey::Home => dropdown.step(isize::MIN / 2),
-            PanelKey::End => dropdown.step(isize::MAX / 2),
+            PanelKey::Home => dropdown.step_to(Edge::Start),
+            PanelKey::End => dropdown.step_to(Edge::End),
             PanelKey::Enter | PanelKey::Space => {
                 if let Some(at) = dropdown.picked() {
                     self.pick(at);

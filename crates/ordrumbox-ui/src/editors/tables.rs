@@ -205,13 +205,13 @@ pub struct LfoTarget {
     pub lfo_key: &'static str,
 }
 
-/// The settings that take an LFO (track props, then the knob bar's).
 /// Target `i` of [`LFO_TARGETS`] (a widget's index).
 #[must_use]
 pub fn lfo_target(i: u8) -> Option<&'static LfoTarget> {
     LFO_TARGETS.get(usize::from(i))
 }
 
+/// The settings that take an LFO (track props, then the knob bar's).
 pub static LFO_TARGETS: [LfoTarget; 5] = [
     LfoTarget { prop: CUTOFF, lfo_key: "filterCutoffLfo" },
     LfoTarget { prop: RESONANCE, lfo_key: "filterQLfo" },

@@ -1,5 +1,6 @@
 //! Offline renders: a pattern or a song
-//! through the same engine as playback, as fast as it computes, at 44.1 kHz.
+//! through the same engine as playback, as fast as it computes, at the rate
+//! of its `RenderSetup`.
 //! The length is the pattern's loops or the song's measures, without a tail.
 
 use std::borrow::Cow;

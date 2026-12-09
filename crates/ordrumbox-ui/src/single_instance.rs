@@ -12,6 +12,8 @@ use crate::store;
 /// The lock file, in the user data folder.
 const FILE_NAME: &str = "ordrumbox.lock";
 
+/// What a second start asks, in a dialog of the system.
+#[cfg(any(windows, target_os = "macos"))]
 const QUESTION: &str = "Another orDrumbox is already running.\n\n\
     Two windows editing the same library can overwrite each other's work.\n\n\
     Continue anyway?";
@@ -102,7 +104,7 @@ fn ask_continue() -> Result<bool, String> {
 /// No window to ask in: the program goes on, and says so.
 #[cfg(not(any(windows, target_os = "macos")))]
 fn ask_continue() -> Result<bool, String> {
-    Err(format!("no dialog on this system: {QUESTION}"))
+    Err("another orDrumbox is already running (no dialog on this system to ask): mind overwriting its work".into())
 }
 
 #[cfg(test)]

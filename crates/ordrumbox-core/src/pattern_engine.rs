@@ -155,6 +155,7 @@ pub struct SpanResolver {
 }
 
 impl SpanResolver {
+    /// The resolver of `track`'s notes.
     pub fn new(track: &Track) -> Self {
         let spb = track.steps_per_beat;
         Self {
@@ -165,6 +166,7 @@ impl SpanResolver {
         }
     }
 
+    /// End (exclusive step) of the span of `note`, a note of the track.
     pub fn end(&self, note: &Note) -> i64 {
         let first = absolute_step(note.beat, note.step, self.steps_per_beat);
         let end = (first + 1..self.last).find(|step| self.occupied.contains(step)).unwrap_or(self.last);
@@ -240,7 +242,7 @@ impl NoteContext<'_> {
             self.push(flat, step_to_tick(at, self.track.steps_per_beat), 0.0, false);
             for i in 1..note.retrigger_count.max(1) as usize {
                 let tick = self.repeat_tick(at, i);
-                if tick < self.pattern_ticks && rng.chance(trigger) {
+                if rng.chance(trigger) && tick < self.pattern_ticks {
                     self.push_at(flat, tick, 0.0, note.velocity * note.retrigger_gain(i), true);
                 }
             }

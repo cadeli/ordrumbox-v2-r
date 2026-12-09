@@ -287,8 +287,7 @@ impl Session {
 
     pub(super) fn note_target(&self, t: usize) -> NoteTarget {
         let Some(track) = self.track(t) else { return NoteTarget::Detached };
-        if let Some((st, n)) = self.selection.selected.filter(|&(st, n)| st == t && n < track.notes.len()) {
-            debug_assert_eq!(st, t);
+        if let Some((_, n)) = self.selection.selected.filter(|&(st, n)| st == t && n < track.notes.len()) {
             return NoteTarget::Note(n);
         }
         match self.selection.note_focus {

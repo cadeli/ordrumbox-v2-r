@@ -275,7 +275,7 @@ fn sounding_tracks(pattern: &Pattern) -> BTreeSet<&str> {
 #[test]
 fn a_client_composes_an_afrobeat_song_of_64_measures() {
     let dir = scratch_dir("mcp-afrobeat");
-    let (start, _audio) = handed_output(48_000.0);
+    let (start, _audio) = handed_output(48_000);
     let mut session = Session::load(start, LibrarySource::Text(LIBRARY.into()));
     // The bridge finds the window by the file next to the library.
     session.start_mcp_at(&dir.join("mcp.json"), Waker::new(|| {}));

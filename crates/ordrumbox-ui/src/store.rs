@@ -216,13 +216,15 @@ pub fn mcp_endpoint_path() -> Option<PathBuf> {
     Some(user_dir()?.join("mcp.json"))
 }
 
+/// The file earlier versions saved the synth presets edited in, for every library.
+pub const SYNTHS_FILE: &str = "synth_presets.json";
+
 /// Where earlier versions saved the synth presets edited, for every library:
 /// read for a library saved without its own, never written.
 pub fn synths_path() -> Option<PathBuf> {
     Some(user_dir()?.join(SYNTHS_FILE))
 }
 
-pub const SYNTHS_FILE: &str = "synth_presets.json";
 /// Where still older versions saved them: read when there is no
 /// `synth_presets.json`.
 pub const OLD_SYNTHS_FILE: &str = "generated_sounds.json";

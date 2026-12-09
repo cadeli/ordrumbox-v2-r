@@ -1,8 +1,8 @@
 //! What the engine makes of track and preset settings, against its Rust
 //! snapshot `mapping_rust.txt`: the strip settings of every track setup of
 //! `song.json` and of hand-made tracks, the LFO values of their LFOs over a
-//! range of ticks, and the synth patch of every preset of the web version
-//! (`generated_sounds.json`) and of busy hand-made ones (every LFO target and
+//! range of ticks, and the synth patch of every preset of the
+//! fixture `generated_sounds.json` and of busy hand-made ones (every LFO target and
 //! wave, FM algorithm, modulation target, bypass). `write_the_snapshot`
 //! rewrites it when one of these changes on purpose.
 
@@ -208,9 +208,10 @@ fn lfo_lines(library: &Library, lines: &mut Vec<String>) {
 }
 
 /// A patch's fields (booleans as 0/1).
-fn patch_fields(p: &SynthPatch) -> Vec<(String, f64)> {
+fn patch_fields(p: &SynthPatch) -> Vec<(String, String)> {
     let mut fields = Vec::new();
-    let mut add = |key: &str, v: f64| fields.push((key.to_owned(), v));
+    let mut shown = |key: &str, v: String| fields.push((key.to_owned(), v));
+    let mut add = |key: &str, v: f64| shown(key, v.to_string());
     for i in 0..3 {
         add(&format!("osc{}Freq", i + 1), p.osc_freq[i]);
         add(&format!("osc{}Gain", i + 1), p.osc_gain[i]);
@@ -236,6 +237,8 @@ fn patch_fields(p: &SynthPatch) -> Vec<(String, f64)> {
     for (i, l) in [(1, p.lfo1), (2, p.lfo2)] {
         add(&format!("lfo{i}Wave"), f64::from(l.wave.code()));
         add(&format!("lfo{i}Freq"), l.freq);
+        add(&format!("lfo{i}Delay"), l.delay_seconds);
+        add(&format!("lfo{i}Retrigger"), f64::from(u8::from(l.is_retriggered)));
     }
     // The lines that read something: where an older preset's LFO targets land.
     for (n, route) in p.matrix.iter().enumerate().filter(|(_, r)| r.source != MatrixSource::Off) {
@@ -260,13 +263,37 @@ fn patch_fields(p: &SynthPatch) -> Vec<(String, f64)> {
         ("bypassFm", b.fm),
         ("bypassModEnv", b.mod_env),
         ("bypassFilterEnv", b.filter_env),
+        ("bypassPitchEnv", b.pitch_env),
     ] {
         add(key, f64::from(u8::from(on)));
     }
+    for (i, on) in b.osc.iter().enumerate() {
+        add(&format!("bypassOsc{}", i + 1), f64::from(u8::from(*on)));
+    }
+    for (i, width) in p.osc_width.iter().enumerate() {
+        add(&format!("osc{}Width", i + 1), *width);
+    }
+    add("ring", p.ring);
+    add("osc2Sync", f64::from(u8::from(p.is_osc2_synced)));
+    add("noiseRate", p.noise_rate);
+    add("subWave", f64::from(p.sub_wave.code()));
+    add("glide", p.glide_seconds);
+    add("unisonCount", p.unison_count as f64);
+    add("unisonDetune", p.unison_detune);
+    add("unisonSpread", p.unison_spread);
+    add("noteVelocity", p.velocity);
+    add("noteKey", p.note_key);
+    // The parts without a number of their own, as Rust shows them.
+    shown("noiseMode", format!("{:?}", p.noise_mode));
+    shown("filterSlope", format!("{:?}", p.filter_slope));
+    shown("pitchEnv", format!("{:?}", p.pitch_env).replace(' ', ""));
+    shown("filterEnv", format!("{:?}", p.filter_env).replace(' ', ""));
+    shown("filter2", format!("{:?}", p.filter2).replace(' ', ""));
+    shown("voiceMode", format!("{:?}", p.voice_mode));
     fields
 }
 
-/// The web version's presets (`generated_sounds.json`), in file order.
+/// The presets of `generated_sounds.json`, in file order.
 fn web_presets() -> Object {
     let text = fixture_text(env!("CARGO_MANIFEST_DIR"), "generated_sounds.json");
     parse(&text).as_object().cloned().expect("an object")

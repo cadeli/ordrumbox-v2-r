@@ -3,15 +3,15 @@
 //! page, the panels shown, the VU levels. Undo, saving and playback never
 //! touch it.
 
-use crate::scale::Scale;
 use std::path::PathBuf;
+use std::time::Instant;
 
 use super::session_overlay::Overlay;
 use super::{
     menu, session_grid, session_grid_cell, session_lane, session_roll_lane, session_spin, session_zone, session_zoom,
 };
 use crate::panel::{Dropdown, Entry, Id};
-use std::time::Instant;
+use crate::scale::Scale;
 
 /// A drag in progress.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -24,8 +24,6 @@ pub(super) struct Drag {
     /// A slider's bar (left, width), or a fader's groove (top, height),
     /// when it follows the mouse.
     pub(super) bar: Option<(i32, i32)>,
-    /// A slider dragged finely: from where.
-    pub(super) fine: bool,
 }
 
 /// What the mouse and the keyboard hold among the widgets of every panel.
@@ -273,7 +271,7 @@ pub(super) struct Chrome {
     /// What the mouse holds on the grid.
     pub(super) grid_hold: Option<GridHold>,
     /// The last press on a track's name and when: a second one soon after opens the piano roll.
-    pub(super) last_name_press: Option<(usize, std::time::Instant)>,
+    pub(super) last_name_press: Option<(usize, Instant)>,
     /// The lane's height set by dragging its top edge, in scale units;
     /// `None`: automatic.
     pub(super) lane_height: Option<i32>,
@@ -347,12 +345,14 @@ impl Chrome {
         if self.track_levels.len() < raw.len() {
             self.track_levels.resize(raw.len(), 0.0);
         }
-        for (i, level) in self.track_levels.iter_mut().enumerate() {
+        // A track the engine gave no level for only decays.
+        let raw = raw.iter().copied().chain(std::iter::repeat(0.0));
+        for (level, raw) in self.track_levels.iter_mut().zip(raw) {
             *level *= LEVEL_DECAY;
             if *level < LEVEL_FLOOR {
                 *level = 0.0;
             }
-            *level = level.max(raw.get(i).copied().unwrap_or(0.0).abs());
+            *level = level.max(raw.abs());
         }
     }
 

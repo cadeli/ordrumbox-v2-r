@@ -243,7 +243,8 @@ impl Editor {
     pub fn remove_pattern_at_measure(&mut self, start: u32, song: Option<usize>) -> Result<Vec<SongClip>, String> {
         let s = self.require_song(song)?;
         let clips = &self.library.songs[s].clips;
-        let indices: Vec<usize> = (0..clips.len()).filter(|&i| clips[i].start_measure == start).collect();
+        let indices: Vec<usize> =
+            clips.iter().enumerate().filter(|(_, c)| c.start_measure == start).map(|(i, _)| i).collect();
         if indices.is_empty() {
             return Err(format!("No clip at measure {}", u64::from(start) + 1));
         }
@@ -264,7 +265,8 @@ impl Editor {
             return Err("No pattern given to remove".to_owned());
         }
         let clips = &self.library.songs[s].clips;
-        let indices: Vec<usize> = (0..clips.len()).filter(|&i| clips[i].pattern_id == id).collect();
+        let indices: Vec<usize> =
+            clips.iter().enumerate().filter(|(_, c)| c.pattern_id == id).map(|(i, _)| i).collect();
         let removed = indices.iter().map(|&i| clips[i].clone()).collect();
         self.remove_song_clips(Some(s), &indices);
         Ok(removed)

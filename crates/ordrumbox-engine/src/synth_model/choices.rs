@@ -100,7 +100,10 @@ pub const CHOICE_PATHS: [&str; 17 + 2 * MATRIX_SIZE] = [
 fn is_matrix_line(path: &str, name: &str) -> bool {
     path.strip_prefix("matrix.")
         .and_then(|rest| rest.strip_prefix(name))
-        .is_some_and(|n| (1..=MATRIX_SIZE).any(|line| line.to_string() == n))
+        // Written as the menus write it: no sign, no leading zero.
+        .filter(|n| !n.starts_with(['0', '+']))
+        .and_then(|n| n.parse::<usize>().ok())
+        .is_some_and(|line| (1..=MATRIX_SIZE).contains(&line))
 }
 
 /// The values control `path` takes from a list, if it is one of [`CHOICE_PATHS`].

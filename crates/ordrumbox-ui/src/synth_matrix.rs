@@ -88,7 +88,7 @@ impl MatrixList {
 /// Push the lines of the matrix listed from `(x, y)`, from line `first` of
 /// them (kept in range); the x right of the card's content, the y under it
 /// (the same whatever is listed), and the list.
-/// `fields` is [`super::synth_view::all_fields`], where a field's place is its id.
+/// `fields` is [`super::synth_fields::all_fields`], where a field's place is its id.
 pub(super) fn push_lines(
     items: &mut Vec<Item>,
     draft: &Object,

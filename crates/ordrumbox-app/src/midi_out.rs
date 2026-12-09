@@ -21,7 +21,7 @@ use std::time::{Duration, Instant};
 
 use midir::{MidiOutput, MidiOutputConnection};
 use ordrumbox_engine::AudioSide;
-use ordrumbox_engine::midi::midi_velocity;
+use ordrumbox_engine::midi::{MidiNote, midi_velocity};
 use ordrumbox_ui::MidiPort;
 
 use crate::ring::Ring;
@@ -251,7 +251,8 @@ pub fn send_block(audio: &mut AudioSide, queue: &Queue, offset: usize, rate: u32
             Some(velocity) => (0x90, midi_velocity(velocity).unwrap_or(1)),
             None => (0x80, 0),
         };
-        let bytes = [status | (note.channel & 0x0F), note.key & 0x7F, velocity];
+        let MidiNote { channel, key } = note.note;
+        let bytes = [status | (channel & 0x0F), key & 0x7F, velocity];
         // A message lost to a full ring is counted there, and told by `Output::take_error`.
         queue.push(Timed { micros: micros(note.timing), bytes, len: 3 });
     });

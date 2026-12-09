@@ -1,4 +1,4 @@
-//! Songs: songs that place patterns on a
+//! Songs, which place patterns on a
 //! timeline of 4/4 measures. Clips may overlap and may last a fraction of a
 //! measure (a 3-beat pattern is 0.75 measure); only positions snap to whole
 //! measures.
@@ -460,7 +460,7 @@ mod tests {
     }
 
     #[test]
-    fn coerces_and_clamps_like_normalize_song() {
+    fn coerces_and_clamps_a_loaded_song() {
         let raw = json::parse(
             r#"{"name":"Ébauche","bpm":"140","loopMeasureCount":7.9,
                 "clips":[{"pattern":" a ","startMeasure":"2.7","measureCount":"0"},{"pattern":"b"},{}]}"#,

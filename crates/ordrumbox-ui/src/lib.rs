@@ -56,6 +56,7 @@ mod synth_cells;
 mod synth_column;
 mod synth_faders;
 mod synth_family;
+mod synth_fields;
 mod synth_filters;
 mod synth_fold;
 mod synth_matrix;

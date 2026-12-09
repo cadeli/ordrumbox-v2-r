@@ -7,12 +7,14 @@
 //! at; with the right button dragged, erased (as the pattern has it), and a
 //! right click on a level's lane opens its value's menu (`session_song_value.rs`). The zone is whole measures, beats or
 //! steps, as fine as the zoom shows them; Shift held, steps. A click (left
-//! or right) on its name opens its menu: clear its points, delete it, or
-//! delete every lane. Each edit, a whole drag included, is one undo step.
+//! or right) on its name opens its menu: re-enable it (when taken back),
+//! bypass it, move it up or down, make it taller or shorter, clear its
+//! points, delete it, or delete every lane. Each edit, a whole drag included, is one undo step.
 
 use crate::scale::Scale;
 use ordrumbox_core::automation::{
-    AutomationKind, AutomationLane, AutomationStroke, AutomationTarget, song_instruments, step_label, switch_value,
+    AutomationKind, AutomationLane, AutomationStroke, AutomationTarget, STEPS_PER_MEASURE, song_instruments,
+    step_label, switch_value,
 };
 
 use super::Session;
@@ -178,7 +180,7 @@ impl Session {
 
     /// The steps of the song shown, a measure at least.
     pub(super) fn song_step_count(&self) -> u32 {
-        self.song().map_or(ordrumbox_core::automation::STEPS_PER_MEASURE, ordrumbox_core::Song::step_count)
+        self.song().map_or(STEPS_PER_MEASURE, ordrumbox_core::Song::step_count)
     }
 
     /// The zone of `paint`, widened to whole snaps, painted on its lane as it was pressed.
@@ -201,7 +203,7 @@ impl Session {
         let (lane, step, value) = match &self.song_panel.paint {
             Some(paint) => (&paint.base, paint.to, paint.stroke().value_at(paint.to)),
             None => {
-                let (lane, step) = self.song_panel.hovered_lane?;
+                let (lane, step) = self.song_panel.hovered_lane()?;
                 let lane = self.song()?.automations.get(lane)?;
                 (lane, step, lane.value_at(step))
             }
