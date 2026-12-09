@@ -36,11 +36,11 @@ un ordre.
 | UI-15 | Lisibilité typographique à ×1 | P3 | esthétique | L | 3 | à faire |
 | UI-16 | Générer un motif depuis le mode chanson | P3 | flux | M | 3 | à faire |
 | UI-17 | État de sauvegarde visible au premier regard | P3 | manquant | S | 3 | à faire |
-| UI-18 | Priorité du bouton Compact | P3 | flux | S | 3 | à faire |
+| UI-18 | Priorité du bouton Compact | P3 | flux | S | 3 | ✅ fait (carte EDIT fondue dans GENERATE) |
 | UI-19 | Boutons NOTE et TRACK dans la carte VIEW | P2 | manquant | S | 2 | à faire |
 | UI-20 | La boucle suit le mode, pas la vue | P1 | cohérence | S | 1 | ✅ fait (option A) |
 
-Ordre conseillé : **UI-01, UI-02, UI-03, UI-04 et UI-20 sont faits** (toute la vague 1), ainsi que **UI-05**. Reprendre à **6**, puis 7, 10, 11, 19
+Ordre conseillé : **UI-01, UI-02, UI-03, UI-04 et UI-20 sont faits** (toute la vague 1), ainsi que **UI-05** et **UI-18**. Reprendre à **6**, puis 7, 10, 11, 19
 (petits et sans arbitrage), puis 8, 9 et 5 (plus structurants), enfin la vague 3. Les tickets à
 arbitrage (UI-05, UI-08, UI-13, UI-14, UI-15, UI-16) se tranchent ensemble : plusieurs
 touchent la règle « aucun décalage de mise en page ». D1 (option A) et D2 (badges) sont tranchées.
@@ -396,12 +396,13 @@ touchent la règle « aucun décalage de mise en page ». D1 (option A) et D2 (b
   `HeaderControls::width`), `crates/ordrumbox-ui/src/view/layout.rs` (`min_window_size`),
   `crates/ordrumbox-app/src/main.rs` (`INITIAL_SIZE`), `crates/ordrumbox-ui/src/scroll.rs`
   (`MIN_WINDOW`).
-- **Constat** : l'en-tête est une seule rangée de sept cartes qui ne se replie pas ; la largeur
-  minimale de la mise en page en découle (≈1 410 px à ×1, calcul sur `header_controls`). Sur un
-  portable 1 280, on scrolle horizontalement ; il n'y a aucun reflow.
+- **Constat** : l'en-tête est une seule rangée de six cartes qui ne se replie pas ; la largeur
+  minimale de la mise en page en découle (1 504 px à ×1, `header_controls(Scale::ONE).width` ;
+  1 568 avant que la carte EDIT ne rejoigne GENERATE, UI-18). Sur un portable 1 280, on scrolle
+  horizontalement ; il n'y a aucun reflow.
 - **Proposition (décision)** :
   - **A (recommandé)** : en-tête sur **deux rangées** sous une largeur seuil (transport + motif +
-    vues au-dessus ; édition + génération + live + kit en dessous). `HEADER_CONTROLS_HEIGHT` devient
+    vues au-dessus ; génération (QUANT et CLEAR compris) + live + kit en dessous). `HEADER_CONTROLS_HEIGHT` devient
     fonction de la largeur ; `min_window_size` descend vers ~1 000 px.
   - **B** : cartes repliables (une carte se réduit à sa bande de titre) avec un état mémorisé.
 - **Acceptation** : à 1 280 × 800 et ×1, la mise en page tient sans scroll horizontal ; aucun
@@ -435,13 +436,13 @@ touchent la règle « aucun décalage de mise en page ». D1 (option A) et D2 (b
 ### UI-16 — Générer un motif depuis le mode chanson
 
 - **Priorité** : P3 — **Type** : flux — **Effort** : M — **Décision**
-- **Où** : `crates/ordrumbox-ui/src/session_header.rs` (`card_titles` : le mode chanson remplace
-  EDIT + GENERATE par le spectre), `crates/ordrumbox-ui/src/session_song_cards.rs`,
+- **Où** : `crates/ordrumbox-ui/src/session_header.rs` (`shown_cards` : la vue chanson remplace
+  la carte GENERATE, QUANT et CLEAR compris, par le spectre), `crates/ordrumbox-ui/src/session_song_cards.rs`,
   `crates/ordrumbox-ui/src/session_generate.rs`.
 - **Constat** : en mode chanson, les outils de génération disparaissent au profit d'un spectre ; il
   faut revenir en mode Pattern pour régénérer une ligne, ce qui casse le flux « j'arrange et
   j'ajuste ».
-- **Proposition** : garder la carte GENERATE (et EDIT) disponible en mode chanson, et déplacer le
+- **Proposition** : garder la carte GENERATE (avec QUANT et CLEAR) disponible en mode chanson, et déplacer le
   spectre dans une carte secondaire ou dans le pied de page. Si la place manque, un tiroir
   « Pattern tools » s'ouvre depuis la carte PATTERN.
 - **Acceptation** : depuis la vue chanson, on peut régénérer la ligne du motif sélectionné sans
@@ -465,18 +466,30 @@ touchent la règle « aucun décalage de mise en page ». D1 (option A) et D2 (b
 - **Tests** : test de `library_state` (déjà couvert) ; test du titre de fenêtre si l'app expose la
   construction du titre ; capture de la barre de menu.
 
-### UI-18 — Priorité du bouton Compact
+### UI-18 — Priorité du bouton Compact — ✅ fait (carte EDIT fondue dans GENERATE)
 
 - **Priorité** : P3 — **Type** : flux — **Effort** : S
-- **Où** : `crates/ordrumbox-ui/src/session_header.rs` (`EDIT_BUTTONS` : QUANT, HUMAN, CLEAR,
-  COMPACT), `crates/ordrumbox-ui/src/session_edit.rs` (`compact_tracks`).
+- **Où** : `crates/ordrumbox-ui/src/session_header.rs` (`EDIT_BUTTONS`, `generation_items`,
+  `shown_cards`), `crates/ordrumbox-ui/src/view/header.rs` (`HeaderCard`, `header_controls`,
+  `spectrum_card`).
 - **Constat** : « Compact » (couper chaque boucle de piste à sa partie répétée) est une opération de
   niche, à côté de Quantize/Humanize/Clear qui sont du quotidien, dans la carte la plus en vue.
-- **Proposition** : sortir Compact de la carte EDIT (menu Pattern, ou un menu « More »), garder
-  QUANT/HUMAN/CLEAR ; si la place libérée ne sert pas, ne pas la remplir.
-- **Acceptation** : la carte EDIT ne contient que des opérations quotidiennes ; Compact reste
-  accessible en deux clics au plus ; rien ne bouge.
-- **Tests** : test d'items de `EDIT_BUTTONS` ; menu et aide mis à jour.
+- **Correction** (plus loin que la proposition, qui gardait HUMAN) :
+  - HUMAN et COMPACT quittent l'en-tête ; **Edit › Humanize...** et **Edit › Compact tracks**
+    restent (un clic de plus que le bouton).
+  - Avec deux boutons, la carte EDIT ne valait plus sa marge : `HeaderCard::Edit` disparaît, et
+    QUANT au-dessus de CLEAR devient une colonne de la carte GENERATE, entre scale/key et le groove
+    (`edit_buttons: [Rect; 2]`). L'en-tête passe de sept à six cartes et de 1 568 à 1 504 px à ×1.
+  - En vue chanson, le spectre prend la place de la carte GENERATE seule (`spectrum_card`), donc
+    un peu plus étroit qu'avant.
+  - Docs : `README.md`, `docs/user-manual.html` (tableau de l'en-tête), `docs/screenshots.html`.
+- **Acceptation** : ✔ l'en-tête ne garde que les opérations quotidiennes (QUANT, CLEAR) ; ✔ Humanize
+  et Compact restent au menu Edit ; ✔ aucun contrôle ne bouge au changement d'état.
+- **Tests** : `the_header_cards_are_apart_on_the_metal_and_hold_their_controls` vérifie QUANT et
+  CLEAR dans GENERATE ; `the_header_cards_run_the_pattern_commands_and_set_its_key_and_scale`
+  (QUANT ouvre la carte de quantize) reste vert.
+- **Reste** : les captures `docs/images/screenshots/header.png`, `window-grid.png` et
+  `song-panel.png` montrent encore la carte EDIT ; à régénérer.
 
 ### UI-19 — Boutons NOTE et TRACK dans la carte VIEW
 

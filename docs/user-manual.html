@@ -455,7 +455,7 @@ slip off the play keys changes nothing; pressed alone, they say so on the status
 </figure>
 <p>Under the menu bar, a strip of metal holds a row of cards, in the look of the note editor
 and the synth editor: each card has its title in its band, then two rows of buttons and lists, then its
-knobs or spinners. Everything that acts on the whole pattern is in the PATTERN, EDIT and GENERATE cards (the
+knobs or spinners. Everything that acts on the whole pattern is in the PATTERN and GENERATE cards (the
 <strong>Pattern</strong>, <strong>Edit</strong> and <strong>Generate</strong> menus keep them too). The cards keep
 their place whatever they show: in song mode, or without a pattern, the cards that have nothing to show stay
 empty.</p>
@@ -470,15 +470,13 @@ empty.</p>
 <tr><td><strong>NEW</strong></td><td>A new, empty pattern (<kbd>Ctrl</kbd>+<kbd>N</kbd>).</td></tr>
 <tr><td><strong>DUP</strong></td><td>A copy of the pattern (<kbd>Ctrl</kbd>+<kbd>D</kbd>).</td></tr>
 <tr><td><strong>INFO</strong></td><td>One form for the pattern's name, description and tags (its style first): <kbd>Tab</kbd> (or a click) goes to the next field, <kbd>Shift</kbd>+<kbd>Tab</kbd> back, <kbd>Enter</kbd> sets the three in one undo step, <kbd>Esc</kbd> cancels. An empty name keeps the old one.</td></tr>
-<tr><td rowspan="4"><strong>EDIT</strong></td><td><strong>QUANT</strong></td><td>Quantize: the notes of the zone, else of the cursor's track, else of the whole pattern moved onto the grid (<strong>Edit › Quantize...</strong>).</td></tr>
-<tr><td><strong>HUMAN</strong></td><td>Humanize: the same notes played a little off, as by hand (<strong>Edit › Humanize...</strong>).</td></tr>
-<tr><td><strong>CLEAR</strong></td><td>Every note of the pattern removed, its tracks kept.</td></tr>
-<tr><td><strong>COMPACT</strong></td><td>Each track's loop cut to the part it repeats.</td></tr>
-<tr><td rowspan="9"><strong>GENERATE</strong></td><td>Style list</td><td>The 14 styles, the learned styles, or random: the style <strong>♫</strong> makes the pattern in. Picking one changes no note.</td></tr>
+<tr><td rowspan="11"><strong>GENERATE</strong></td><td>Style list</td><td>The 14 styles, the learned styles, or random: the style <strong>♫</strong> makes the pattern in. Picking one changes no note.</td></tr>
 <tr><td><strong>♫</strong> (<kbd>Shift</kbd>+<kbd>B</kbd>)</td><td>Make the pattern again in its style: its tracks, meter and lines, and the session's tempo. A track the style names keeps its sound and settings; the others go. Draws a new seed.</td></tr>
 <tr><td><strong>DRUMS</strong> <strong>BASS</strong> <strong>CHORDS</strong></td><td>New drum, bass or chord lines in the style, once: auto mode stays as it is (<strong>Generate › Generate drums / bass / chords</strong>).</td></tr>
 <tr><td>Scale spinner</td><td>The scale the pattern's generated bass and chord lines are in (<em>minor</em> until one is chosen).</td></tr>
 <tr><td>Key spinner, +0 to +11</td><td>The semitones the pattern's generated lines move up.</td></tr>
+<tr><td><strong>QUANT</strong></td><td>Quantize: the notes of the zone, else of the cursor's track, else of the whole pattern moved onto the grid (<strong>Edit › Quantize...</strong>). Humanize and Compact tracks are in the <strong>Edit</strong> menu.</td></tr>
+<tr><td><strong>CLEAR</strong></td><td>Every note of the pattern removed, its tracks kept.</td></tr>
 <tr><td>Groove list</td><td>The pattern's groove: which steps of each beat play late or hard (the presets of the track's Loop tab). Every track whose Loop tab says <em>Pattern</em> plays it; picked while the amount is 0, it plays at 0.5. It changes no note, and plays at once.</td></tr>
 <tr><td><strong>GRV</strong> knob, 0–1</td><td>How much of the pattern's groove plays: its delays, in beats, and its accents. One undo step per drag.</td></tr>
 <tr><td><strong>Energy</strong> knob, 0–100 (50 = unchanged)</td><td>Scales the hits and densities of all lines, ×0.5 to ×1.5.</td></tr>

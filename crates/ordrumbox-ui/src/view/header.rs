@@ -1,6 +1,6 @@
 //! Where the header's controls sit: from the window's margin, a strip of
 //! metal with a row of cards in the note editor's hardware look — the transport, the
-//! pattern, its editing, its generation and groove, what plays live (Evolve, Perform
+//! pattern, its generation, quantize, clear and groove, what plays live (Evolve, Perform
 //! and its twelve triggers), the kit and the views. A card holds
 //! two rows of buttons and lists, then its knobs or spins; it keeps its place
 //! and its size whatever it shows (the song mode, no pattern).
@@ -27,8 +27,8 @@ pub const WAITING_BADGE: &str = "NEXT";
 /// buttons.
 pub const ARRANGE_TITLE: &str = "ARRANGE";
 
-/// The title of the card that takes the place of the edit and generation
-/// cards in the song view, where they have nothing to act on.
+/// The title of the card that takes the place of the generation card in the
+/// song view, where they have nothing to act on.
 pub const SPECTRUM_TITLE: &str = "SPECTRUM";
 
 /// The mode switch's labels: what the window edits and plays. The one
@@ -68,7 +68,6 @@ pub fn right_badge_x(right: i32, word: &str, s: Scale) -> i32 {
 pub enum HeaderCard {
     Transport,
     Pattern,
-    Edit,
     Generate,
     Live,
     Kit,
@@ -76,8 +75,7 @@ pub enum HeaderCard {
 }
 
 impl HeaderCard {
-    pub const ALL: [Self; 7] =
-        [Self::Transport, Self::Pattern, Self::Edit, Self::Generate, Self::Live, Self::Kit, Self::View];
+    pub const ALL: [Self; 6] = [Self::Transport, Self::Pattern, Self::Generate, Self::Live, Self::Kit, Self::View];
 
     /// The title in its band.
     #[must_use]
@@ -85,7 +83,6 @@ impl HeaderCard {
         match self {
             Self::Transport => "PLAY",
             Self::Pattern => "PATTERN",
-            Self::Edit => "EDIT",
             Self::Generate => "GENERATE",
             Self::Live => "LIVE",
             Self::Kit => "KIT",
@@ -171,15 +168,15 @@ pub struct HeaderControls {
     pub beats: Rect,
     /// New, duplicate, and the form of the name, description and tags.
     pub pattern_buttons: [Rect; 3],
-    /// Quantize, humanize, clear, compact.
-    pub edit_buttons: [Rect; 4],
     /// The generation: the style list, ♫; drums, bass, chords; the scale
-    /// and the key; the pattern's groove list and its amount knob.
+    /// and the key; quantize over clear (humanize and compact are in the
+    /// Edit menu); the pattern's groove list and its amount knob.
     pub style: Rect,
     pub generate: Rect,
     pub parts: [Rect; 3],
     pub scale: Rect,
     pub key: Rect,
+    pub edit_buttons: [Rect; 2],
     pub groove: Rect,
     pub groove_amount: Rect,
     /// The macros, as [`MACROS`] lists them: energy and complexity in the
@@ -314,12 +311,9 @@ pub fn header_controls(scale: Scale) -> HeaderControls {
     c.close();
 
     c.open();
-    let ([quantize, humanize], [clear, compact]) = c.rows([48, 48], [48, 48]);
-    c.close();
-
-    c.open();
     let ([style, generate], parts) = c.rows([124, 20], [46, 46, 48]);
     let ([scale_spin], [key]) = c.rows([86], [86]);
+    let ([quantize], [clear]) = c.rows([48], [48]);
     // The groove list over nothing: its knob is beside it, as the macros'.
     let ([groove], []) = c.rows([86], []);
     let groove_amount = c.knob(GROOVE_AMOUNT_LABEL, MACRO_KNOB_W);
@@ -374,7 +368,7 @@ pub fn header_controls(scale: Scale) -> HeaderControls {
         pattern,
         beats,
         pattern_buttons,
-        edit_buttons: [quantize, humanize, clear, compact],
+        edit_buttons: [quantize, clear],
         style,
         generate,
         parts,
@@ -418,11 +412,10 @@ impl HeaderControls {
         self.cards[card as usize]
     }
 
-    /// The song mode's spectrum card: the edit and generation cards' place.
+    /// The song mode's spectrum card: the generation card's place.
     #[must_use]
     pub fn spectrum_card(&self) -> Rect {
-        let (edit, generate) = (self.card(HeaderCard::Edit), self.card(HeaderCard::Generate));
-        Rect::new(edit.x, edit.y, generate.x + generate.w - edit.x, edit.h)
+        self.card(HeaderCard::Generate)
     }
 
     /// The spectrum's bars in their card, under its title band.

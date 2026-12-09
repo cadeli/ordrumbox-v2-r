@@ -138,11 +138,11 @@ that play: 1–9 (mute, Shift: solo) and Q–P (hear a track) are read by their 
 
 - **The header** is a row of cards, in the note editor's look: PLAY (mode, play, record,
   tempo, the master volume, and in its title **PANIC**, **CLICK** and **TAP**), PATTERN (the pattern list, its length, new, duplicate, and INFO: its name, description and tags in one form),
-  EDIT (quantize, humanize, clear, compact), GENERATE (style, ♫, the drum, bass and chord
-  lines, scale, key, the NRG and CPLX macros), LIVE (the Perform LED left of its title and the EVOLVE LED at its right, the VAR macro
+  GENERATE (style, ♫, the drum, bass and chord
+  lines, scale, key, QUANT and CLEAR (humanize and compact are in the Edit menu), the groove, the NRG and CPLX macros), LIVE (the Perform LED left of its title and the EVOLVE LED at its right, the VAR macro
   and the twelve triggers below; **ARRANGE** in the song view), KIT and VIEW. Everything that acts on the
   whole pattern is there; the menus keep it too. In the song view, a SPECTRUM card takes
-  the place of EDIT and GENERATE: the sound playing in 32 bands, from 30 Hz to 16 kHz. A pink **SONG**
+  the place of GENERATE: the sound playing in 32 bands, from 30 Hz to 16 kHz. A pink **SONG**
   badge starts the title of every card that acts on the song, and the mode (**PATT** or **SONG**, what
   Space plays) ends the PLAY card's title, whatever the view.
 - **Generate, Evolve, Perform**: three ways the app writes or plays for you. **Generate** writes

@@ -95,7 +95,7 @@ fn the_header_cards_are_apart_on_the_metal_and_hold_their_controls() {
         in_card(HeaderCard::Transport, &[c.panic, c.metronome, c.tap]);
         in_card(HeaderCard::Pattern, &[c.pattern, c.beats, c.song()]);
         in_card(HeaderCard::Pattern, &c.pattern_buttons);
-        in_card(HeaderCard::Edit, &c.edit_buttons);
+        in_card(HeaderCard::Generate, &c.edit_buttons);
         in_card(HeaderCard::Generate, &[c.style, c.generate, c.scale, c.key]);
         in_card(HeaderCard::Generate, &c.parts);
         in_card(HeaderCard::Generate, &c.macros[..2]);

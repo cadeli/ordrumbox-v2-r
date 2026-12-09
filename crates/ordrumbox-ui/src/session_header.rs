@@ -1,11 +1,11 @@
 //! The header's widgets, on the metal and cards of `view/header.rs`: the
 //! transport and tempo, the pattern (its list, its length, its name, notes
-//! and tags), its editing, its generation (style, the drum, bass and chord
-//! lines, scale, key, groove, energy and complexity), what plays live (Evolve,
+//! and tags), its generation (style, the drum, bass and chord lines, scale,
+//! key, quantize, clear, groove, energy and complexity), what plays live (Evolve,
 //! Perform, the variation macro, the triggers), the kit and the views. Every
 //! control that acts on the whole pattern is here; the menus keep them too.
 //! In the song view, a spectrum of the sound playing takes the place of the
-//! edit and generation cards, and the song's buttons that of the pattern's
+//! generation card, and the song's buttons that of the pattern's
 //! and the live card's (`session_song_cards.rs`).
 
 use ordrumbox_core::pattern::GROOVE_AMOUNT_RANGE;
@@ -40,13 +40,9 @@ const LONG_BEAT_STEP: usize = 4;
 /// description and tags.
 const PATTERN_BUTTONS: [(&str, Command); 3] =
     [("NEW", Command::NewPattern), ("DUP", Command::DuplicatePattern), ("INFO", Command::PatternInfo)];
-/// The edit card's buttons.
-const EDIT_BUTTONS: [(&str, Command); 4] = [
-    ("QUANT", Command::Quantize),
-    ("HUMAN", Command::Humanize),
-    ("CLEAR", Command::ClearPattern),
-    ("COMPACT", Command::CompactTracks),
-];
+/// The generation card's edit buttons (humanize and compact are in the Edit
+/// menu).
+const EDIT_BUTTONS: [(&str, Command); 2] = [("QUANT", Command::Quantize), ("CLEAR", Command::ClearPattern)];
 /// The generation's line buttons: new lines for that part, once.
 const PART_BUTTONS: [(&str, Command); 3] =
     [("DRUMS", Command::GenerateDrums), ("BASS", Command::GenerateBass), ("CHORDS", Command::GenerateChords)];
@@ -148,14 +144,13 @@ impl Session {
     }
 
     /// The cards shown and what each one is: in song mode, the spectrum
-    /// (`None`) in the place of the edit and generation cards.
+    /// (`None`) in the place of the generation card.
     fn shown_cards(&self, c: &HeaderControls) -> Vec<(Rect, Option<HeaderCard>)> {
         let song = self.workspace == Workspace::Song;
         let mut cards = Vec::with_capacity(HeaderCard::ALL.len());
         for card in HeaderCard::ALL {
             match card {
-                HeaderCard::Edit if song => cards.push((c.spectrum_card(), None)),
-                HeaderCard::Generate if song => {}
+                HeaderCard::Generate if song => cards.push((c.spectrum_card(), None)),
                 _ => cards.push((c.card(card), Some(card))),
             }
         }
@@ -277,17 +272,16 @@ impl Session {
         }
     }
 
-    /// The pattern's length, its buttons and the edit card's.
+    /// The pattern's length and its buttons.
     fn pattern_items(&self, layout: &mut PanelLayout, pattern: &Pattern, c: &HeaderControls) {
         let (values, selected) = beat_choices(pattern.beat_count);
         let labels = values.iter().map(|v| format!("{v} beats")).collect();
         layout.items.push(Item::new(Some(Id::Beats), c.beats, Kind::Select { values, labels, selected }));
         command_buttons(layout, &PATTERN_BUTTONS, c.pattern_buttons);
-        command_buttons(layout, &EDIT_BUTTONS, c.edit_buttons);
     }
 
     /// The generation card: the pattern's style, ♫, the line buttons, its
-    /// scale and key, its groove and the groove's amount; the macros
+    /// scale and key, quantize and clear, its groove and the groove's amount; the macros
     /// (variation in the live card).
     fn generation_items(&self, layout: &mut PanelLayout, pattern: &Pattern, c: &HeaderControls) {
         let styles = self.generators.shown_styles();
@@ -303,6 +297,7 @@ impl Session {
         command_buttons(layout, &PART_BUTTONS, c.parts);
         layout.items.push(Item::new(Some(Id::PatternScale), c.scale, scale_spin(pattern)));
         layout.items.push(Item::new(Some(Id::PatternKey), c.key, key_spin(pattern)));
+        command_buttons(layout, &EDIT_BUTTONS, c.edit_buttons);
         let values = editors::groove_names();
         let selected = values.iter().position(|v| v == editors::groove_name(&pattern.groove)).unwrap_or(0);
         let groove = Kind::Select { labels: values.clone(), values, selected };
