@@ -275,7 +275,7 @@ pub(super) fn control_name(id: Id) -> (&'static str, &'static str) {
         Id::TrackSelect(key) => (editors::fx_label(key), ""),
         Id::Toggle("mono") => ("Mono", ""),
         Id::Toggle("legato") => ("Legato", ""),
-        Id::Toggle("autoMode") => ("Auto", ""),
+        Id::Toggle("autoMode") => ("Evolve", ""),
         Id::Toggle("composeLock") => ("Lock", ""),
         Id::Toggle(key) => {
             let mut rows = GENERATION_GROOVY.iter().chain(GENERATION_ENGINE.iter());

@@ -278,10 +278,10 @@ pub fn track_tooltip(track: &Track, sound: &str) -> Vec<String> {
     let states = [
         (track.mute, "mute"),
         (track.solo, "solo"),
-        (track.auto_mode, "auto"),
+        (track.auto_mode, "evolve"),
         (track.mono, "mono"),
         (track.legato, "legato"),
-        (track.auto_assign && !track.use_synth, "auto-assigned"),
+        (track.auto_assign && !track.use_synth, "auto sample"),
     ];
     let mut title = track.name.clone();
     for (_, state) in states.iter().filter(|(on, _)| *on) {

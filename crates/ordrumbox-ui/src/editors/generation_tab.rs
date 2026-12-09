@@ -45,7 +45,7 @@ pub(super) fn generation_tab(
     });
 }
 
-/// The Generate tab's simple view: the track's state (auto, lock), a new
+/// The Generate tab's simple view: the track's state (Evolve, Lock), a new
 /// line, a few settings.
 fn simple_generation(
     rows: &mut Rows,
@@ -54,9 +54,9 @@ fn simple_generation(
     state: &EditorState,
 ) {
     let s = rows.scale;
-    // Auto and Lock exclude each other: a locked track shows Auto off.
+    // Evolve and Lock exclude each other: a locked track shows Evolve off.
     let track_state = TrackState::of(track);
-    generation_toggle(rows, ("autoMode", "Auto"), track_state == TrackState::Auto, state);
+    generation_toggle(rows, ("autoMode", "Evolve"), track_state == TrackState::Auto, state);
     generation_toggle(rows, ("composeLock", "Lock"), track_state == TrackState::Locked, state);
     let r = rows.row();
     rows.label(r, "New line", None, false);

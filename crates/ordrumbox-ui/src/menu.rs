@@ -102,7 +102,7 @@ pub enum Command {
     /// The mixer writes the song's automation lanes while it plays.
     RecordAutomation,
     /// Every automation lane a control was taken back from plays again.
-    ReenableAutomation,
+    ResumeAutomation,
     /// The song's loop region removed.
     ClearLoop,
     PreviousSong,

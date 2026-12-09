@@ -8,6 +8,14 @@
   **Pattern**, and moving its Amount makes the pattern's groove its own. The MCP tool `setPatternGroove` sets it.
 - **Grooves**: seven new presets: Pushed, Ghost notes, Funk 16th, House 16th, Samba, Loose and Drunk.
 
+### Changed
+- **One word per concept, no more "Auto" for five things**: a track's auto mode is now **Evolve** (the Generate
+  tab's switch, the grid's ↻ box, **Pattern > Track in Evolve**); the sample found by the track's name is
+  **Auto sample** (the Sound tab's LED, **Auto sample on every track**, Shift+J); the kit editor's button that
+  takes a sample's instrument from its file name is **NAME**; a Density below 0 shows **Form** (the section
+  decides); the song panel's **RE-AUTO** is **RESUME**, as **Play > Resume automation**. The Shift+D / Shift+S
+  hints say what the keys do: new lines in the style, once.
+
 ### Fixed
 - **Perform**: the moves pick notes by their step on the grid, not by when they sound: a swung or shifted
   note is no longer doubled or lost by **Reverse** and **Shuffle**. On a grid of 5 or 7 steps a beat,

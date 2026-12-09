@@ -99,7 +99,7 @@ pub(super) const KIT_CONTROLS_HEIGHT: i32 = 182;
 pub(super) const KIT_LINE: i32 = 11;
 /// Width of the instrument column, per scale unit.
 pub(super) const KIT_INSTRUMENT_W: i32 = 112;
-/// Width of a row's auto-assign button, per scale unit ("AUTO").
+/// Width of a row's NAME button, per scale unit.
 pub(super) const KIT_AUTO_W: i32 = 40;
 /// Width of the table's scroll bar, per scale unit.
 pub(super) const KIT_BAR: i32 = 8;

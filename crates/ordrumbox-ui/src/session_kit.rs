@@ -243,7 +243,7 @@ impl Session {
             items.push(Item::new(Some(Id::KitSampleInstrument(i)), layout.instrument_rect(row), choice.kind()));
             // Lit while the instrument is the one its file name gives.
             let on = s.instrument_from_file_name().is_ok_and(|key| s.key.as_ref() == Some(&key));
-            let auto = Kind::Button { label: "AUTO".into(), on };
+            let auto = Kind::Button { label: "NAME".into(), on };
             items.push(Item::new(Some(Id::KitAutoInstrument(i)), layout.auto_rect(row), auto));
         }
         items
@@ -299,7 +299,7 @@ impl Session {
         }
     }
 
-    /// The auto-assign button of sample `sample`'s row: the instrument its
+    /// The NAME button of sample `sample`'s row: the instrument its
     /// file name gives, else a message saying it gives none.
     pub(super) fn kit_auto_instrument(&mut self, sample: usize) {
         let Some(s) = self.kits.sample_mut(self.kit_index, sample) else { return };
@@ -669,7 +669,7 @@ mod tests {
         assert!(s.control_hover(SIZE, x, y));
         assert_eq!(
             s.chrome.control_hover.and_then(|(id, _)| s.control_tip(id)).map(|[title, _]| title).as_deref(),
-            Some("Auto-assign")
+            Some("From name")
         );
         assert!(!auto_lit(&s, 0), "SNARE is not what kick.wav gives");
         click(&mut s, x, y);

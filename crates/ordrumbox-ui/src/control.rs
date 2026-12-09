@@ -322,7 +322,7 @@ impl Format {
             }
             Self::Density => {
                 if v < 0.0 {
-                    "Auto".to_owned()
+                    "Form".to_owned()
                 } else {
                     to_fixed_text(v, 2)
                 }
@@ -809,7 +809,7 @@ mod tests {
             Format::Density,
             "",
             [
-                "Auto", "Auto", "Auto", "Auto", "Auto", "Auto", "0.00", "0.01", "0.01", "0.13", "0.33", "0.51", "0.71",
+                "Form", "Form", "Form", "Form", "Form", "Form", "0.00", "0.01", "0.01", "0.13", "0.33", "0.51", "0.71",
                 "1.00", "1.00", "1.00", "2.50", "7.00", "12.00", "100.00", "100.00", "499.50", "999.40", "999.60",
                 "1000.00", "1234.56", "5000.00", "12345.68", "20000.00",
             ],
@@ -979,7 +979,7 @@ mod tests {
         assert_eq!(Format::Freq.text(12_345.0), "12.3k");
         assert_eq!(Format::LoopLength(4).text(5.0), "2.1");
         assert_eq!(Format::LoopLength(4).text(0.0), "0.4", "the step before the first stays in its beat");
-        assert_eq!(Format::Density.text(-1.0), "Auto");
+        assert_eq!(Format::Density.text(-1.0), "Form");
         assert_eq!(Format::Millis.value(5000.0, ""), "5000 ms");
         assert_eq!(Format::Plain.value(0.333_333, "x"), "0.333333 x");
         assert_eq!(Format::Plain.value(0.123_456_789, ""), "0.123457", "rounded, not cut");

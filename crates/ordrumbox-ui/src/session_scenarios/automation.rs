@@ -87,7 +87,7 @@ fn a_control_moved_over_its_lane_takes_it_back_until_re_enabled() {
     assert!(s.message.contains("taken back"), "{}", s.message);
     assert!(s.menu_state().has_overridden);
 
-    s.run(Command::ReenableAutomation);
+    s.run(Command::ResumeAutomation);
     assert_eq!(s.automated_now(0, AutomationTarget::Volume), Some(lane_gain));
     assert_eq!(s.message, "its lane plays again");
 }

@@ -63,7 +63,7 @@ fn a_track_tooltip_names_its_whole_sound_and_its_settings() {
     assert_eq!(
         track_tooltip(&track, "kits/real/a very long kick name.wav"),
         [
-            "KICK  mute  auto-assigned",
+            "KICK  mute  auto sample",
             "kits/real/a very long kick name.wav",
             "vol:1  pan:0  transpose:2",
             "notes:2  beats:4  steps/beat:4",

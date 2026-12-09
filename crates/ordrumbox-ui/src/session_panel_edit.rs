@@ -459,14 +459,14 @@ impl Session {
             Id::TrackSelectStep(key, step) => self.step_screen(t, Id::TrackSelect(key), step),
             Id::LfoTypeStep(i, step) => self.step_screen(t, Id::LfoType(i), step),
             Id::AutoAssign => {
-                // Auto-assign back on: the synth goes and the sample is picked by name.
+                // Auto sample back on: the synth goes and the sample is picked by name.
                 let on = !track.auto_assign;
                 let mut updates = vec![("autoAssign", Value::Bool(on))];
                 if on {
                     updates.push(("useSynth", Value::Bool(false)));
                     updates.push(("synthPreset", Value::Null));
                 }
-                self.update_track(t, &updates, &format!("Auto-assign on {name}"), UndoStep::Own);
+                self.update_track(t, &updates, &format!("Auto sample on {name}"), UndoStep::Own);
             }
             _ => {}
         }

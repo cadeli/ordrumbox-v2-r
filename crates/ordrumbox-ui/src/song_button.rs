@@ -15,7 +15,7 @@ pub enum SongButton {
     ZoomOut,
     ZoomIn,
     Fit,
-    Reauto,
+    ResumeAutomation,
     ExportWav,
     ExportStems,
     InsertMeasure,
@@ -28,7 +28,7 @@ impl SongButton {
     /// The arrangement card's buttons, row by row.
     pub const ARRANGE: [[Self; 4]; 3] = [
         [Self::Loop, Self::ClearLoop, Self::Rewind, Self::Follow],
-        [Self::ZoomOut, Self::ZoomIn, Self::Fit, Self::Reauto],
+        [Self::ZoomOut, Self::ZoomIn, Self::Fit, Self::ResumeAutomation],
         [Self::ExportWav, Self::ExportStems, Self::InsertMeasure, Self::DeleteMeasure],
     ];
 
@@ -47,7 +47,7 @@ impl SongButton {
             Self::ZoomOut => "ZOOM -",
             Self::ZoomIn => "ZOOM +",
             Self::Fit => "FIT",
-            Self::Reauto => "RE-AUTO",
+            Self::ResumeAutomation => "RESUME",
             Self::ExportWav => "WAV",
             Self::ExportStems => "STEMS",
             Self::InsertMeasure => "+ MEAS",

@@ -25,7 +25,7 @@ un ordre.
 | UI-04 | Contrôles de live toujours accessibles | P1 | manquant | M | 1 | ✅ fait |
 | UI-05 | Groove global au niveau du motif | P2 | manquant | L | 2 | ✅ fait (option A) |
 | UI-06 | Cases M/S/A/L et touches cohérentes | P2 | cohérence | S | 2 | ✅ fait (option A, symboles) |
-| UI-07 | Lever les homonymes « Auto » | P2 | cohérence | S | 2 | à faire |
+| UI-07 | Lever les homonymes « Auto » | P2 | cohérence | S | 2 | ✅ fait |
 | UI-08 | Un seul canal pour message, aide et toast | P2 | redondance | M | 2 | à faire |
 | UI-09 | Sélecteurs de performance + filtre de liste | P2 | inadapté | M | 2 | à faire |
 | UI-10 | Spins de compteurs remplacés ou draguables | P2 | inadapté | S | 2 | à faire |
@@ -40,7 +40,7 @@ un ordre.
 | UI-19 | Boutons NOTE et TRACK dans la carte VIEW | P2 | manquant | S | 2 | à faire |
 | UI-20 | La boucle suit le mode, pas la vue | P1 | cohérence | S | 1 | ✅ fait (option A) |
 
-Ordre conseillé : **UI-01, UI-02, UI-03, UI-04 et UI-20 sont faits** (toute la vague 1), ainsi que **UI-05**, **UI-06** et **UI-18**. Reprendre à **7**, puis 10, 11, 19
+Ordre conseillé : **UI-01, UI-02, UI-03, UI-04 et UI-20 sont faits** (toute la vague 1), ainsi que **UI-05**, **UI-06**, **UI-07** et **UI-18**. Reprendre à **10**, puis 11, 19
 (petits et sans arbitrage), puis 8, 9 et 5 (plus structurants), enfin la vague 3. Les tickets à
 arbitrage (UI-05, UI-08, UI-13, UI-14, UI-15, UI-16) se tranchent ensemble : plusieurs
 touchent la règle « aucun décalage de mise en page ». D1 (option A) et D2 (badges) sont tranchées.
@@ -268,7 +268,7 @@ touchent la règle « aucun décalage de mise en page ». D1 (option A) et D2 (b
   est la touche de sa commande, et une case sans touche ne montre pas de lettre) ; le test des
   symboles de `font.rs` couvre les deux nouveaux.
 
-### UI-07 — Lever les homonymes « Auto »
+### UI-07 — Lever les homonymes « Auto » — ✅ fait
 
 - **Priorité** : P2 — **Type** : cohérence — **Effort** : S
 - **Où** : `crates/ordrumbox-ui/src/view/grid.rs` (case `A` = mode auto d'Evolve),
@@ -284,6 +284,28 @@ touchent la règle « aucun décalage de mise en page ». D1 (option A) et D2 (b
 - **Acceptation** : aucune étiquette « Auto » ne recouvre deux concepts ; chaque tooltip dit lequel.
 - **Tests** : un test de table des libellés (unicité) ou, à défaut, une section de `README.md` /
   `docs/user-manual.html` mise à jour ; hints cohérents.
+- **Ce qui a changé** : cinq sens de « Auto » trouvés, un mot chacun.
+  - Mode de piste : **Evolve** partout (interrupteur de l'onglet Generate, aide de la case `↻`,
+    `TrackState::Auto.label()`, **Pattern > Track in Evolve**, **Live > Evolve (every track)**, aides de
+    Groovy, Engine, Drift).
+  - Assignation : **Auto sample** (LED de l'onglet Sound, **Auto sample on every track** / Shift+J,
+    messages et pas d'annulation, aide d'ASSIGN).
+  - Bouton du kit « instrument depuis le nom de fichier » : `AUTO` → **NAME** (aide *From name*) ; `GUESS`
+    ne tenait pas dans `KIT_AUTO_W` (40 px, 4 lettres).
+  - Density < 0 : `Auto` → **Form** (la section de la forme décide).
+  - Automation : `RE-AUTO` → **RESUME**, et **Play > Re-enable automation** → **Resume automation**
+    (`SongButton::ResumeAutomation`, `Command::ResumeAutomation`).
+  - Au passage : les hints de Shift+D / Shift+S disaient « in auto mode (again: off) », faux depuis que
+    ces touches écrivent une fois ; ils disent « new lines in the style ».
+  - Docs : `README.md`, `docs/user-manual.html`, `docs/screenshots.html` (dont les cases `A` / `L`
+    restées de l'avant-UI-06), `CHANGELOG.md`.
+- **Tests** : `no_label_says_auto_for_two_things` (`control_help.rs`) : le mot de chaque concept, et aucun
+  libellé de bouton, d'état ou d'aide qui dise « auto » seul.
+- **Reste** : les noms de code (`auto_mode`, `Id::AutoAll`, `KitAutoInstrument`) et le contrat MCP
+  (`autoMode`, `togglePatternAuto`, « auto mode » dans `INSTRUCTIONS`) ne changent pas : ce sont des
+  clés de fichier et d'API. **Live > Perform auto** garde « auto » au sens de « tout seul », sans
+  homonyme dans l'UI. Les captures (`grid.png`, `track-editor-gen.png`, kit) montrent encore les anciens
+  libellés.
 
 ### UI-08 — Un seul canal pour message, aide et toast
 

@@ -47,7 +47,7 @@ impl Session {
         };
         let has_nothing = match id {
             SongButton::ClearLoop => self.song_loop_marks().is_none(),
-            SongButton::Reauto => self.overridden_lanes().is_empty(),
+            SongButton::ResumeAutomation => self.overridden_lanes().is_empty(),
             _ => false,
         };
         if has_nothing {
@@ -129,7 +129,7 @@ mod tests {
             SongButton::Delete,
             SongButton::Loop,
             SongButton::ClearLoop,
-            SongButton::Reauto,
+            SongButton::ResumeAutomation,
             SongButton::Fit,
             SongButton::DeleteMeasure,
         ];

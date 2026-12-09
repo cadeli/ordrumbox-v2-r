@@ -1,7 +1,7 @@
 //! The song's automation and the mixer while the song plays, as a DAW has
 //! them. The mixer shows what the lanes set (a fader moves with its lane).
 //! A control of the mixer moved over a lane takes it back: the lane is no
-//! longer played for that instrument, until Play > Re-enable automation
+//! longer played for that instrument, until Play > Resume automation
 //! (every lane) or its lane's badge or menu (that lane alone); the lane and
 //! the control show it in [`theme::TAKEN_BACK`](crate::theme::TAKEN_BACK).
 //! With Play > Record automation on, moving the control writes its lane
@@ -286,7 +286,7 @@ impl Session {
     pub(super) fn say_taken_back(&mut self, t: usize, target: AutomationTarget) {
         let name = self.track_name(t);
         self.message =
-            format!("{name} {} taken back from its lane: its badge, or Play > Re-enable automation", target.label());
+            format!("{name} {} taken back from its lane: its badge, or Play > Resume automation", target.label());
     }
 
     /// Lane `lane` of the selected song plays again, if it was taken back.
@@ -304,8 +304,8 @@ impl Session {
         };
     }
 
-    /// Play > Re-enable automation: every lane taken back plays again.
-    pub fn reenable_automation(&mut self) {
+    /// Play > Resume automation: every lane taken back plays again.
+    pub fn resume_automation(&mut self) {
         let count = std::mem::take(&mut self.automation_live.overridden).len();
         self.message = match count {
             0 => "no lane taken back".into(),

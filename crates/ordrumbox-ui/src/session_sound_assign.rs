@@ -89,13 +89,13 @@ impl Session {
         if !self.check_patterns(patterns) {
             return;
         }
-        let changed = update_all(&mut self.editor, patterns, "Auto-assign all tracks", |_| {
+        let changed = update_all(&mut self.editor, patterns, "Auto sample on every track", |_| {
             vec![("autoAssign", Value::Bool(true)), ("useSynth", Value::Bool(false))]
         });
         if changed {
             self.edited();
         }
-        self.message = "All tracks auto-assigned".into();
+        self.message = "Every track on Auto sample".into();
     }
 
     /// K: a random sample, of any kit, on every track of patterns `patterns`.

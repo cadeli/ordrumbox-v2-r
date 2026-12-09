@@ -102,7 +102,7 @@ them). Around it, the track editor and the note editor edit what the cursor is o
   <dt>PLAY</dt><dd><strong>PATT</strong> / <strong>SONG</strong>: what <strong>PLAY</strong> and <kbd>Space</kbd> play, the pattern in a loop or the song. <strong>PLAY</strong> starts and stops, <strong>REC</strong> records. The <strong>BPM</strong> knob sets the tempo (20–300).</dd>
   <dt>PATTERN</dt><dd>The pattern list (by style) and its length in beats; <strong>NEW</strong> an empty pattern, <strong>DUP</strong> a copy, <strong>INFO</strong> its name, description and tags. In song mode this card becomes SONG, with the song list.</dd>
   <dt>GENERATE</dt><dd>What writes notes once: the style list, <strong>♫</strong> to make the pattern again in its style, the <strong>DRUMS</strong> / <strong>BASS</strong> / <strong>CHORDS</strong> lines, the scale and key, <strong>QUANT</strong> (the notes back on the grid) and <strong>CLEAR</strong> (every note removed), the groove, and the <strong>NRG</strong> (energy) and <strong>CPLX</strong> (complexity) knobs.</dd>
-  <dt>LIVE</dt><dd>What changes the pattern as it plays: the <strong>EVOLVE</strong> LED (the tracks in auto get new lines), the <strong>PERFORM</strong> LED (moves played by themselves), the <strong>VAR</strong> (variation) knob, how much both change, and twelve triggers (<strong>FILL</strong>, <strong>DROP</strong>, <strong>SWEEP</strong>, <strong>ECHO</strong>, <strong>SWAP</strong>…).</dd>
+  <dt>LIVE</dt><dd>What changes the pattern as it plays: the <strong>EVOLVE</strong> LED (the tracks in Evolve get new lines), the <strong>PERFORM</strong> LED (moves played by themselves), the <strong>VAR</strong> (variation) knob, how much both change, and twelve triggers (<strong>FILL</strong>, <strong>DROP</strong>, <strong>SWEEP</strong>, <strong>ECHO</strong>, <strong>SWAP</strong>…).</dd>
   <dt>KIT</dt><dd>The kit the tracks take their samples from; <strong>RND</strong> a random kit, <strong>SYNTH</strong> every track on a synth, <strong>ASSIGN</strong> every track back on the kit's sample for its instrument, <strong>SHUF</strong> random samples.</dd>
   <dt>VIEW</dt><dd>The main editor shown, lit: <strong>GRID</strong>, <strong>ROLL</strong>, <strong>SYNTH</strong>, <strong>MIX</strong>; <strong>KIT</strong> opens the kit editor.</dd>
 </dl>
@@ -111,7 +111,7 @@ them). Around it, the track editor and the note editor edit what the cursor is o
 <!-- ───────────────────────────────────────────────────────────── -->
 <h2 id="grid">3. Pattern grid</h2>
 <figure>
-  <a href="images/screenshots/grid.png"><img src="images/screenshots/grid.png" alt="The pattern grid: ten tracks with mute, solo, auto and lock boxes, names, samples and volume sliders, their steps over 8 beats, the + NEW TRACK button and the velocity lane"></a>
+  <a href="images/screenshots/grid.png"><img src="images/screenshots/grid.png" alt="The pattern grid: ten tracks with mute, solo, Evolve and lock boxes, names, samples and volume sliders, their steps over 8 beats, the + NEW TRACK button and the velocity lane"></a>
   <figcaption>The grid of <em>Funk Song Intro</em>: ten tracks over 8 beats, the cursor on the first KICK step, the lane on VELOCITY.</figcaption>
 </figure>
 <p>The grid is the pattern editor: one row per track, one cell per step. A lit cell is a note; its height and
@@ -119,7 +119,7 @@ brightness show its velocity. A click adds or selects a note; a double-click del
 <dl class="legend">
   <dt>Ruler</dt><dd>The beats shown (here <code>1-8/16</code>: beats 1 to 8 of 16); the page follows the cursor, and the playhead while playing.</dd>
   <dt>M / S</dt><dd>Mute and solo of the track (also <kbd>1</kbd>–<kbd>9</kbd>, <kbd>Shift</kbd> for solo).</dd>
-  <dt>A / L</dt><dd>Under them: the track in auto mode, or locked; one turns the other off.</dd>
+  <dt>↻ / padlock</dt><dd>Under them: the track in Evolve, or locked; one turns the other off.</dd>
   <dt>Name</dt><dd>The instrument (KICK, SNARE, CHH…), and under it what the track plays: a sample of the kit (<em>matt / KICK</em>) or a synth preset (<em>synth / BASS_TOUCH</em>).</dd>
   <dt>Slider</dt><dd>The track's volume.</dd>
   <dt>Steps</dt><dd>The notes. A brighter, taller cell is a louder note; the framed cell is the cursor.</dd>
@@ -138,7 +138,7 @@ brightness show its velocity. A click adds or selects a note; a double-click del
 </figure>
 <figure>
   <a href="images/screenshots/track-editor-gen.png"><img src="images/screenshots/track-editor-gen.png" alt="The track editor on the Generate tab: Auto, Lock, New line, Variant, Density and Advanced"></a>
-  <figcaption>The Generate tab: auto mode, lock and a new line for this track.</figcaption>
+  <figcaption>The Generate tab: Evolve, Lock and a new line for this track.</figcaption>
 </figure>
 </div>
 <p>The track editor holds the settings of one track, the one under the cursor. Its top card stays whatever the tab;
@@ -237,7 +237,7 @@ and the computer keyboard plays the preset as a piano (<kbd>←</kbd> <kbd>→</
 sound, and plays it from the computer keyboard.</p>
 <dl class="legend">
   <dt>KIT</dt><dd>The kit's name, the folder its samples are read from, its title and notes (a click edits them); on the right, how many samples the pattern's tracks play.</dd>
-  <dt>Sample table</dt><dd>Number, file, <strong>Instrument</strong> (what the sample is, used by auto-assign), <strong>AUTO</strong> (the instrument guessed from the file name) and the tracks of the pattern that play it.</dd>
+  <dt>Sample table</dt><dd>Number, file, <strong>Instrument</strong> (what the sample is, used by Auto sample), <strong>NAME</strong> (the instrument guessed from the file name) and the tracks of the pattern that play it.</dd>
   <dt>SAMPLE card</dt><dd><strong>Move to</strong> another kit; <strong>Gain</strong>, <strong>Transpose</strong>, <strong>Decay</strong>, <strong>Start</strong>, <strong>End</strong>, <strong>Attack</strong>, <strong>Hold</strong>, the loop points, <strong>Reverse</strong>, <strong>Loop</strong> and <strong>Gate</strong>.</dd>
   <dt>Analysis</dt><dd>The sample's measured pitch, length, peak and RMS level, and the instrument detected.</dd>
   <dt>Waveform</dt><dd>The whole sample, with its envelope drawn over it (the decay end is the vertical line).</dd>

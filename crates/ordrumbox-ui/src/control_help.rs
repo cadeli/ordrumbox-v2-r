@@ -21,8 +21,8 @@ pub fn help(id: Id) -> Option<Help> {
         Id::Tab(tab) => tab_help(tab),
         Id::FxPower(fx) => editors::fx_def(fx).map(|fx| [fx.label, fx.help])?,
         Id::GenerationTab(tab) => match tab {
-            GenerationTab::Groovy => ["Groovy (Manual out of auto mode)", "how the hits vary from loop to loop"],
-            GenerationTab::Engine => ["Engine", "what the auto engine adds to the notes"],
+            GenerationTab::Groovy => ["Groovy (Manual out of Evolve)", "how the hits vary from loop to loop"],
+            GenerationTab::Engine => ["Engine", "what Evolve adds to the notes"],
             GenerationTab::Compose => ["Compose", "how a drum line is written: hits, complexity, style"],
         },
         Id::GenerationAdvanced => ["Advanced settings", "the manual, Groovy, Engine and Compose settings"],
@@ -38,7 +38,7 @@ pub fn help(id: Id) -> Option<Help> {
             LfoParam::Max => ["LFO maximum", "the highest value the setting reaches"],
             LfoParam::Phase => ["LFO phase", "where in its wave the LFO starts"],
         },
-        Id::AutoAssign => ["Auto-assign", "the kit picks the sample from the track's name"],
+        Id::AutoAssign => ["Auto sample", "the kit picks the sample from the track's name"],
         Id::Instrument => ["Instrument", "the kind of sound the track asks the kit for (a click: by category)"],
         Id::Sample => ["Sample", "the audio file the track plays"],
         Id::Synth => ["Synth preset", "the soft-synth sound the track plays instead of a sample"],
@@ -72,7 +72,7 @@ pub fn help(id: Id) -> Option<Help> {
             ["Instrument", "the kind of sound this sample is (a click: by category); tracks of it play it"]
         }
         Id::KitAutoInstrument(_) => {
-            ["Auto-assign", "the instrument guessed from the sample's file name (kick_01.wav: KICK)"]
+            ["From name", "the instrument guessed from the sample's file name (kick_01.wav: KICK)"]
         }
         Id::KitPlayedBy => [
             "Played by track",
@@ -90,7 +90,7 @@ pub fn help(id: Id) -> Option<Help> {
         Id::Beats => ["Beats", "the pattern's length, in beats"],
         Id::StyleList => ["Style", "the style ♫ makes the pattern in; picking one changes no note"],
         Id::GeneratePattern => ["Make again (Shift+B)", "the pattern made again in its style"],
-        Id::AutoAll => ["Evolve", "the tracks in auto get a new line as they play; Auto on every track, or off"],
+        Id::AutoAll => ["Evolve", "every unlocked track in Evolve, or out of it: a new line as they play"],
         Id::Macro(m) => macro_help(m),
         Id::Command(command) => command_help(command)?,
         Id::PatternScale => ["Scale", "the scale the next bass and chord lines are generated in"],
@@ -140,7 +140,7 @@ const fn song_button_help(button: SongButton) -> Help {
         SongButton::ZoomOut => ["Zoom out", "more measures across (Ctrl+wheel)"],
         SongButton::ZoomIn => ["Zoom in", "fewer measures across (Ctrl+wheel)"],
         SongButton::Fit => ["Fit", "the whole song across the panel"],
-        SongButton::Reauto => ["Re-enable automation", "every lane a control took back, played again"],
+        SongButton::ResumeAutomation => ["Resume automation", "every lane a control took back, played again"],
         SongButton::ExportWav => ["Export WAV", "the song to a WAV file"],
         SongButton::ExportStems => ["Export stems", "one WAV per track of the song"],
         SongButton::InsertMeasure => ["Insert a measure", "at the playhead; clips and automation move on"],
@@ -154,7 +154,7 @@ const fn tab_help(tab: EditorTab) -> Help {
         EditorTab::Sound => ["Sound", "the sample or synth the track plays"],
         EditorTab::Lfo => ["LFO", "a setting moved up and down as it plays"],
         EditorTab::Loop => ["Loop", "steps per beat, loop length, groove"],
-        EditorTab::Generate => ["Generation", "auto or locked, and how the line is written"],
+        EditorTab::Generate => ["Generation", "Evolve or Lock, and how the line is written"],
     }
 }
 
@@ -201,9 +201,10 @@ const fn command_help(command: Command) -> Option<Help> {
         Command::ConvertToSynth => {
             ["Synth (Shift+H)", "every track on a synth sound (in the song panel: of every pattern of the song)"]
         }
-        Command::AutoAssignAll => {
-            ["Assign (Shift+J)", "every track back on its instrument's kit sample (song panel: in all its patterns)"]
-        }
+        Command::AutoAssignAll => [
+            "Assign (Shift+J)",
+            "every track back on Auto sample: its instrument's kit sample (song panel: in all its patterns)",
+        ],
         Command::RandomSamples => {
             ["Shuffle (Shift+K)", "a random sample of the kit on every track (song panel: of all its patterns)"]
         }
@@ -277,7 +278,7 @@ fn setting_help(key: &str) -> Option<Help> {
         "grooveAmount" => ["Groove amount", "how much of the groove plays: its delays, in beats, and its accents"],
         "groove" => ["Groove", "which steps of the beat play late or hard (Straight: none)"],
         // Generation, simple view and manual.
-        "autoMode" => ["Auto", "Evolve writes and varies the line as it plays"],
+        "autoMode" => ["Evolve", "the track gets a new line, varied, as it plays"],
         "composeLock" => ["Lock", "nothing changes this track: no generation, Evolve or Perform"],
         "hitVariation" | "autoHitVariation" => ["Hit variation", "how much the hits change from loop to loop"],
         "noteVariation" | "autoNoteVariation" => ["Note variation", "how much the notes change from loop to loop"],
@@ -297,13 +298,13 @@ fn setting_help(key: &str) -> Option<Help> {
         "autoNoteProbabilityRange" => ["Probability depth", "how low that chance can go"],
         "autoArpChance" => ["Arpeggio chance", "a note becomes an arpeggio"],
         "autoVariant" => ["Variant", "the kind of bass, chord or melody line"],
-        "autoDensity" => ["Density", "how full the line plays, 0 to 1; auto: the section decides"],
+        "autoDensity" => ["Density", "how full the line plays, 0 to 1; Form: the section of the song form decides"],
         // Compose.
         "composeHitsPerMeasure" => ["Hits per measure", "how many hits a measure gets"],
         "composeComplexity" => ["Complexity", "hits moved toward the weak steps"],
         "composeSyncopation" => ["Syncopation", "hits off the beat"],
         "composeCoupling" => ["Coupling", "avoids (-) or follows (+) the style's partner part"],
-        "composeVariation" => ["Drift", "hits moved from loop to loop in auto mode"],
+        "composeVariation" => ["Drift", "hits moved from loop to loop in Evolve"],
         "composeStyleWeight" => ["Style weight", "the style's typical steps against the plain meter"],
         "composeSeed" => ["Seed", "the same seed writes the same line; 0: new each time"],
         // Note.
@@ -380,5 +381,41 @@ mod tests {
             assert!(help(Id::Macro(m)).is_some(), "{m:?}");
         }
         assert_eq!(help(Id::Fx("transpose")).map(|h| h[0]), Some("Transpose"));
+    }
+
+    /// One word per concept: Evolve (a track's new line every loop), Auto
+    /// sample (its sound found by name), From name (a kit sample's instrument
+    /// from its file name), Form (the density the section decides), Resume
+    /// (the automation lanes played again). "Auto" alone names none of them.
+    #[test]
+    fn no_label_says_auto_for_two_things() {
+        use crate::control::Format;
+        use crate::track_state::TrackState;
+        let title = |id| help(id).map(|[title, _]| title);
+        assert_eq!(title(Id::Toggle("autoMode")), Some("Evolve"));
+        assert_eq!(title(Id::AutoAll), Some("Evolve"));
+        assert_eq!(TrackState::Auto.label(), "Evolve");
+        assert_eq!(title(Id::AutoAssign), Some("Auto sample"));
+        assert_eq!(title(Id::KitAutoInstrument(0)), Some("From name"));
+        assert_eq!(Format::Density.text(-1.0), "Form");
+        assert_eq!(SongButton::ResumeAutomation.label(), "RESUME");
+        let mut labels: Vec<&str> = vec![TrackState::Manual.label(), TrackState::Locked.label()];
+        labels.extend(SongButton::SONG.iter().chain(SongButton::ARRANGE.iter().flatten()).map(|b| b.label()));
+        labels.extend(
+            SongButton::SONG.iter().chain(SongButton::ARRANGE.iter().flatten()).map(|&b| song_button_help(b)[0]),
+        );
+        for tab in [GenerationTab::Groovy, GenerationTab::Engine, GenerationTab::Compose] {
+            labels.extend(title(Id::GenerationTab(tab)));
+        }
+        labels.extend(
+            [Id::Toggle("autoMode"), Id::AutoAll, Id::AutoAssign, Id::KitAutoInstrument(0)]
+                .map(title)
+                .into_iter()
+                .flatten(),
+        );
+        for label in labels {
+            let words = label.to_lowercase().replace("auto sample", "");
+            assert!(!words.split(|c: char| !c.is_alphanumeric()).any(|w| w == "auto"), "{label}");
+        }
     }
 }

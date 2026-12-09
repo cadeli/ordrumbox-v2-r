@@ -102,7 +102,7 @@ impl Session {
         let Some(on) = self.editor.toggle_pattern_auto(self.pattern_index) else { return };
         self.edited();
         self.message =
-            if on { "evolve: the tracks in auto get new lines as they play".into() } else { "evolve off".into() };
+            if on { "evolve: the unlocked tracks get new lines as they play".into() } else { "evolve off".into() };
     }
 
     /// The focused track locked or unlocked: nothing changes a locked one

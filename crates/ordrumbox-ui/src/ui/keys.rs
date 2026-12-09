@@ -9,10 +9,10 @@ pub(super) fn shift_hint(code: Key) -> Option<&'static str> {
     Some(match code {
         Key::Letter('B') => "Shift+B: the pattern again in its style",
         Key::Letter('C') => "Shift+C: the next colour scheme",
-        Key::Letter('D') => "Shift+D: drums in auto mode",
+        Key::Letter('D') => "Shift+D: new drum lines in the style",
         Key::Letter('G') => "Shift+G: a random kit",
         Key::Letter('H') => "Shift+H: every track on a synth sound",
-        Key::Letter('J') => "Shift+J: every track back on auto-assign",
+        Key::Letter('J') => "Shift+J: every track back on Auto sample",
         Key::Letter('K') => "Shift+K: a random sample on every track",
         Key::Letter('X') => "Shift+X: random notes on the track",
         _ => return None,

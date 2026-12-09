@@ -228,7 +228,7 @@ impl Session {
             C::ClearLoop => self.clear_loop(self.mode_loop()),
             C::ToggleLoop => self.toggle_loop(self.mode_loop()),
             C::RecordAutomation => self.toggle_automation_recording(),
-            C::ReenableAutomation => self.reenable_automation(),
+            C::ResumeAutomation => self.resume_automation(),
             C::PreviousSong => self.step_song(-1),
             C::NextSong => self.step_song(1),
             C::Mute | C::Solo => {

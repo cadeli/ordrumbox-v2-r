@@ -152,7 +152,7 @@ pub(super) fn sound_tab(rows: &mut Rows, view: &TrackView) {
     synth_cartridge(rows, view);
 }
 
-/// The Sound tab's sample card: its shape, the auto assignment, the instrument and the sample.
+/// The Sound tab's sample card: its shape, Auto sample, the instrument and the sample.
 fn sample_group(rows: &mut Rows, view: &TrackView) {
     let s = rows.scale;
     let track = view.track;
@@ -168,7 +168,7 @@ fn sample_group(rows: &mut Rows, view: &TrackView) {
         Rect::new(r.x, r.y, 12 * s, r.h),
         Kind::Led { on: track.auto_assign },
     ));
-    rows.items.push(Item::text(r.x + 14 * s, r.y + (r.h - 8 * s) / 2, "auto", theme::text(), s));
+    rows.items.push(Item::text(r.x + 14 * s, r.y + (r.h - 8 * s) / 2, "auto sample", theme::text(), s));
     let r = rows.row();
     rows.label(r, "Instrument", None, false);
     rows.items.push(Item::new(Some(Id::Instrument), rows.field(r, r.w), view.instruments.kind()));

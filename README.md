@@ -149,14 +149,14 @@ that play: 1–9 (mute, Shift: solo) and Q–P (hear a track) are read by their 
   notes once, on a click, one undo step: the GENERATE card and the **Generate** menu (DRUMS,
   BASS and CHORDS, **Shift D**, **Shift S**, write that part alone); its style list, scale, key and
   knobs change no note, they wait for the next click. **Evolve** writes new lines
-  loop after loop on the tracks in auto mode: the EVOLVE LED of the LIVE card (or **Live >
-  Evolve**) puts every unlocked track in auto mode, or out of it. **Perform** (below) plays moves
+  loop after loop on the tracks in Evolve: the EVOLVE LED of the LIVE card (or **Live >
+  Evolve (every track)**) puts every unlocked track in Evolve, or out of it. **Perform** (below) plays moves
   over the notes without changing them. The **VAR** knob of the LIVE card sets how much Evolve and
   Perform change from loop to loop. A track is **manual** (generation and Perform may change it),
-  **auto** (Evolve too; its **A** box lit) or **locked** (nothing changes it; its **L** box
-  lit): a click on the **A** or **L** box under **M** / **S** in the grid, the track editor's
-  Generate tab (**Auto**, **Lock**, one turning the other off) or **Pattern > Track in auto
-  (Evolve)** / **Lock the track** set it.
+  in **Evolve** (Evolve too; its **↻** box lit) or **locked** (nothing changes it; its padlock box
+  lit): a click on the **↻** or padlock box under **M** / **S** in the grid, the track editor's
+  Generate tab (**Evolve**, **Lock**, one turning the other off) or **Pattern > Track in
+  Evolve** / **Lock the track** set it.
 - **Perform**: twelve triggers to play the pattern live, without touching its notes. One
   pressed while a pattern plays is armed for the next loop and plays on that loop only;
   pressed again before, it is called off (pressed in the last tenth of a second of a loop,
@@ -180,7 +180,7 @@ that play: 1–9 (mute, Shift: solo) and Q–P (hear a track) are read by their 
   FILL, ECHO and REPEAT, the whole loop for the others). They are in the LIVE card and the **Live** menu;
   not in song mode. The Perform LED in the LIVE card's title, left of LIVE (lit while on), or **Live > Perform auto**,
   lets the pattern do it alone as it
-  plays, following the song form of auto mode: the melodic tracks wait in the first half of
+  plays, following the song form of Evolve: the melodic tracks wait in the first half of
   the intro, a break section drops the kick and the bass, the last loop before a new section
   sweeps then fills, echoes or repeats its first beat, and the loops in between now and then
   lose a hat or a percussion, get a bitcrush or a saturation, or play their notes reworked
@@ -230,7 +230,7 @@ that play: 1–9 (mute, Shift: solo) and Q–P (hear a track) are read by their 
   **REN** (rename) and **DEL**; the **ARRANGE** card, **LOOP**, **CLEAR** (the loop removed),
   **REWIND**, **FOLLOW** (the view turns its pages with the playhead; scrolling sideways
   while the song plays turns it off), **ZOOM -**, **ZOOM +**, **FIT** (the whole song across
-  the panel), **RE-AUTO** (every lane taken back, played again), **WAV** and **STEMS** (the
+  the panel), **RESUME** (every lane taken back, played again), **WAV** and **STEMS** (the
   song exported), **+ MEAS** and **- MEAS** (a measure inserted or deleted at the playhead).
   Each row has **M** and **S** beside its name, to mute or solo it in this song (saved with
   it, and heard in its exports). Clips of a row that lie over each other are marked red
@@ -302,7 +302,7 @@ that play: 1–9 (mute, Shift: solo) and Q–P (hear a track) are read by their 
   control keeps the value you gave it. It shows: the control gets an orange mark in its
   corner (the mixer's, the grid's, the track editor's), and the lane is drawn dim with an
   orange **OFF** badge beside its name. A click on the badge (or **Re-enable lane** in the
-  lane's menu) plays that lane again; **Play > Re-enable automation** plays them all. With **REC**
+  lane's menu) plays that lane again; **Play > Resume automation** plays them all. With **REC**
   (beside PLAY in song mode) or **Play > Record automation** on, moving a mixer control while the song plays writes its lane
   instead (the lane is made if there is none; the track itself is left as it is): a fader
   or a knob that can have a lane writes its level on every step
@@ -341,7 +341,7 @@ that play: 1–9 (mute, Shift: solo) and Q–P (hear a track) are read by their 
 - **Ctrl K**: kit editor, **Ctrl M** (macOS: **Cmd Shift M**): export MIDI (**Ctrl E**: export WAV)
 - **File > Export pattern as WAV** (**Ctrl E**) and **as MIDI** (**Ctrl M**) first ask how
   many loops of the pattern the file holds (1 to 64, **Left**/**Right**); the count is kept for
-  the next export, of either. Tracks in auto mode change their line loop after loop in both
+  the next export, of either. Tracks in Evolve change their line loop after loop in both
   files alike. The MIDI file's measures are the pattern's: 3/4 for a pattern of 3 beats, 5/4
   for 5, 4/4 for 4, 8 or 16
 - **File > Export pattern stems / Export song stems**: one WAV per track in a folder of its own,
@@ -364,8 +364,8 @@ that play: 1–9 (mute, Shift: solo) and Q–P (hear a track) are read by their 
   or hidden as you left them. It is kept in `settings.json` (`resume`) when you quit.
 - **M** / **S**: mute / solo the track under the cursor. The letters that change
   every track want **Shift** (B: the pattern again in its style, C: the next colour
-  scheme, D: new drum lines, G, H, J, K: a random kit, synth sounds, auto-assigned
-  tracks, random samples, X: random notes), so a
+  scheme, D: new drum lines, G, H, J, K: a random kit, synth sounds, Auto sample on
+  every track, random samples, X: random notes), so a
   slip off the play rows does nothing; the pattern's length has no key (the
   header's beats list and the menus change it).
 - **Ctrl A**: select the whole pattern as a zone. **Shift + arrows** grow a zone from the

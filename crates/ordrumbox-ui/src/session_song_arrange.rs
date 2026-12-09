@@ -29,7 +29,7 @@ impl Session {
             SongButton::ZoomOut => self.zoom_song(1.0 / ZOOM_STEP),
             SongButton::ZoomIn => self.zoom_song(ZOOM_STEP),
             SongButton::Fit => self.fit_song_zoom(),
-            SongButton::Reauto => self.reenable_automation(),
+            SongButton::ResumeAutomation => self.resume_automation(),
             SongButton::ExportWav => self.run(Command::ExportSongWav),
             SongButton::ExportStems => self.run(Command::ExportSongStems),
             SongButton::InsertMeasure => self.insert_measure(self.playhead_measure()),

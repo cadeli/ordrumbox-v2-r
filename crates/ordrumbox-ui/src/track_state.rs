@@ -33,7 +33,7 @@ impl TrackState {
     pub const fn label(self) -> &'static str {
         match self {
             Self::Manual => "Manual",
-            Self::Auto => "Auto",
+            Self::Auto => "Evolve",
             Self::Locked => "Lock",
         }
     }
