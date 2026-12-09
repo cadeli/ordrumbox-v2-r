@@ -9,6 +9,8 @@
 - **Grooves**: seven new presets: Pushed, Ghost notes, Funk 16th, House 16th, Samba, Loose and Drunk.
 
 ### Changed
+- **TRACK and NOTE buttons**: the VIEW card has a last column, **TRACK** over **NOTE**, which shows or folds the
+  track editor (F2) and the note editor (F7) from any view, lit while shown. The header is 44 pixels wider.
 - **Note length**: the note editor's Length knob goes from a quarter of a step to 1024 steps, as far as a note
   may last (and as the MCP tools take it), on a logarithmic scale. A note drawn out in the piano roll is no longer
   cut to 16 steps when its knob is touched. The lane still sets up to 16 steps; a longer note fills its bar.

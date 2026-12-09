@@ -194,6 +194,10 @@ pub struct HeaderControls {
     pub kit_buttons: [Rect; 3],
     /// The view buttons, as [`ViewButton::ALL`] lists them.
     pub views: [Rect; ViewButton::ALL.len()],
+    /// The view card's last column: the track editor (F2) over the note
+    /// editor (F7), the panels shown beside or under the view.
+    pub track_editor: Rect,
+    pub note_editor: Rect,
 }
 
 /// Lays out the cards left to right, a column at a time.
@@ -332,9 +336,10 @@ pub fn header_controls(scale: Scale) -> HeaderControls {
     c.close();
 
     c.open();
-    // The song takes the empty place of the second row's last column, so that
-    // no other button moves.
-    let ([grid, roll, synth], [mixer, kit_view, song]) = c.rows([36, 36, 40], [36, 36, 36]);
+    // The views on the first three columns, the panels beside them on the
+    // last: the track editor over the note editor.
+    let ([grid, roll, synth, track_editor], [mixer, kit_view, song, note_editor]) =
+        c.rows([36, 36, 40, 40], [36, 36, 40, 40]);
     c.close();
 
     let cards: [Rect; HeaderCard::ALL.len()] = std::array::from_fn(|i| c.cards.get(i).copied().unwrap_or_default());
@@ -383,6 +388,8 @@ pub fn header_controls(scale: Scale) -> HeaderControls {
         kit,
         kit_buttons,
         views: [grid, roll, song, synth, mixer, kit_view],
+        track_editor,
+        note_editor,
     }
 }
 

@@ -484,8 +484,9 @@ mod tests {
                     assert!(r.x + r.w <= strip.x + strip.w, "scale {scale}: {r:?}");
                 }
             }
-            let views = view::header_controls(scale).views;
-            assert!(views[5].x + views[5].w <= width);
+            let c = view::header_controls(scale);
+            let right = |r: panel::Rect| r.x + r.w;
+            assert!(right(c.track_editor) <= width && right(c.note_editor) <= width, "scale {scale}");
         }
         // The constant is the tallest tab, not more: the window is no taller than it needs.
         assert_eq!(tallest, view::TRACK_EDITOR_HEIGHT);
@@ -546,6 +547,49 @@ mod tests {
         assert!(s.song_view_open());
         assert!(!s.is_song_mode(), "the view button does not choose the mode");
         assert!(lit(&s));
+    }
+
+    #[test]
+    fn the_track_and_note_buttons_fold_their_panels_from_every_view() {
+        use crate::menu::Command;
+        let mut s = session();
+        let c = view::header_controls(Scale::ONE);
+        let lit = |s: &Session| {
+            let items = s.panel_layout(SIZE.0, SIZE.1, SIZE.2).items;
+            [(Command::TrackEditor, c.track_editor), (Command::NoteEditor, c.note_editor)].map(|(command, rect)| {
+                match panel::find(&items, Id::Command(command)) {
+                    Some(item) if item.rect == rect => matches!(item.kind, Kind::Nav { active: true, .. }),
+                    other => panic!("{command:?}: {other:?}"),
+                }
+            })
+        };
+        for view in [ViewButton::Grid, ViewButton::PianoRoll, ViewButton::Song] {
+            s.show_view(view);
+            let shown = [s.is_track_editor_shown(), s.chrome.panes.note_editor()];
+            assert_eq!(lit(&s), shown, "view {view:?}");
+            for (i, rect) in [c.track_editor, c.note_editor].into_iter().enumerate() {
+                click(&mut s, rect.x + 2, rect.y + 2);
+                s.mouse_up();
+                let mut toggled = shown;
+                toggled[i] = !toggled[i];
+                assert_eq!([s.is_track_editor_shown(), s.chrome.panes.note_editor()], toggled, "view {view:?}");
+                assert_eq!(lit(&s), toggled, "view {view:?}: lit as shown, in place");
+                click(&mut s, rect.x + 2, rect.y + 2);
+                s.mouse_up();
+                assert_eq!(lit(&s), shown, "view {view:?}: back");
+            }
+            assert!(!s.is_song_mode(), "view {view:?}: the panels leave the mode as it is");
+        }
+        // Folded away, the view buttons stay where they were.
+        let views = |s: &Session| {
+            let items = s.panel_layout(SIZE.0, SIZE.1, SIZE.2).items;
+            ViewButton::ALL.map(|button| panel::find(&items, Id::View(button)).map(|item| item.rect))
+        };
+        s.show_view(ViewButton::Grid);
+        let before = views(&s);
+        s.run(Command::SimpleView);
+        assert_eq!(lit(&s), [false, false]);
+        assert_eq!(views(&s), before);
     }
 
     #[test]

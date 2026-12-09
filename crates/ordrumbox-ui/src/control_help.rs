@@ -208,6 +208,8 @@ const fn command_help(command: Command) -> Option<Help> {
         Command::RandomSamples => {
             ["Shuffle (Shift+K)", "a random sample of the kit on every track (song panel: of all its patterns)"]
         }
+        Command::TrackEditor => ["Track editor (F2)", "the focused track's settings, shown or folded away"],
+        Command::NoteEditor => ["Note editor (F7)", "the selected note's settings, shown or folded away"],
         _ => return None,
     })
 }
@@ -374,7 +376,14 @@ mod tests {
         for fx in 0..FX_DEFS.len() as u8 {
             assert!(help(Id::FxPower(fx)).is_some(), "effect {fx}");
         }
-        for command in [Command::NewPattern, Command::Quantize, Command::GenerateChords, Command::RandomSamples] {
+        for command in [
+            Command::NewPattern,
+            Command::Quantize,
+            Command::GenerateChords,
+            Command::RandomSamples,
+            Command::TrackEditor,
+            Command::NoteEditor,
+        ] {
             assert!(help(Id::Command(command)).is_some(), "{command:?}");
         }
         for (m, _) in crate::view::MACROS {

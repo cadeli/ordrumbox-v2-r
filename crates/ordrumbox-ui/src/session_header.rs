@@ -40,6 +40,8 @@ const LONG_BEAT_STEP: usize = 4;
 /// description and tags.
 const PATTERN_BUTTONS: [(&str, Command); 3] =
     [("NEW", Command::NewPattern), ("DUP", Command::DuplicatePattern), ("INFO", Command::PatternInfo)];
+/// The view card's panel buttons: the track editor, the note editor.
+const PANEL_BUTTONS: [(&str, Command); 2] = [("TRACK", Command::TrackEditor), ("NOTE", Command::NoteEditor)];
 /// The generation card's edit buttons (humanize and compact are in the Edit
 /// menu).
 const EDIT_BUTTONS: [(&str, Command); 2] = [("QUANT", Command::Quantize), ("CLEAR", Command::ClearPattern)];
@@ -201,7 +203,8 @@ impl Session {
         }
     }
 
-    /// The view buttons (the main editor, then the kit editor): the one shown lit.
+    /// The view buttons (the main editor, then the kit editor): the one shown
+    /// lit; then the panels beside the view, TRACK and NOTE, lit while shown.
     fn view_buttons(&self, layout: &mut PanelLayout, c: &HeaderControls) {
         let kit_open = self.kit_editor.is_open();
         for (button, rect) in ViewButton::ALL.into_iter().zip(c.views) {
@@ -213,6 +216,17 @@ impl Session {
                 Some(Id::View(button)),
                 rect,
                 Kind::Nav { label: button.label().into(), active: on },
+            ));
+        }
+        let panels = [
+            (PANEL_BUTTONS[0], c.track_editor, self.is_track_editor_shown()),
+            (PANEL_BUTTONS[1], c.note_editor, self.chrome.panes.note_editor()),
+        ];
+        for ((label, command), rect, on) in panels {
+            layout.items.push(Item::new(
+                Some(Id::Command(command)),
+                rect,
+                Kind::Nav { label: label.into(), active: on },
             ));
         }
     }

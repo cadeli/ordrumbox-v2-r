@@ -143,7 +143,8 @@ that play: 1–9 (mute, Shift: solo) and Q–P (hear a track) are read by their 
   tempo, the master volume, and in its title **PANIC**, **CLICK** and **TAP**), PATTERN (the pattern list, its length, new, duplicate, and INFO: its name, description and tags in one form),
   GENERATE (style, ♫, the drum, bass and chord
   lines, scale, key, QUANT and CLEAR (humanize and compact are in the Edit menu), the groove, the NRG and CPLX macros), LIVE (the Perform LED left of its title and the EVOLVE LED at its right, the VAR macro
-  and the twelve triggers below; **ARRANGE** in the song view), KIT and VIEW. Everything that acts on the
+  and the twelve triggers below; **ARRANGE** in the song view), KIT and VIEW (the views, then **TRACK** and **NOTE**, which show or fold
+  the track editor and the note editor). Everything that acts on the
   whole pattern is there; the menus keep it too. In the song view, a SPECTRUM card takes
   the place of GENERATE: the sound playing in 32 bands, from 30 Hz to 16 kHz. A pink **SONG**
   badge starts the title of every card that acts on the song, and the mode (**PATT** or **SONG**, what

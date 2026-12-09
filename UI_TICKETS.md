@@ -37,11 +37,11 @@ un ordre.
 | UI-16 | Générer un motif depuis le mode chanson | P3 | flux | M | 3 | à faire |
 | UI-17 | État de sauvegarde visible au premier regard | P3 | manquant | S | 3 | à faire |
 | UI-18 | Priorité du bouton Compact | P3 | flux | S | 3 | ✅ fait (carte EDIT fondue dans GENERATE) |
-| UI-19 | Boutons NOTE et TRACK dans la carte VIEW | P2 | manquant | S | 2 | à faire |
+| UI-19 | Boutons NOTE et TRACK dans la carte VIEW | P2 | manquant | S | 2 | ✅ fait (quatrième colonne) |
 | UI-20 | La boucle suit le mode, pas la vue | P1 | cohérence | S | 1 | ✅ fait (option A) |
 
-Ordre conseillé : **UI-01, UI-02, UI-03, UI-04 et UI-20 sont faits** (toute la vague 1), ainsi que **UI-05**, **UI-06**, **UI-07**, **UI-10**, **UI-11** et **UI-18**. Reprendre à **19**
-(petit et sans arbitrage), puis 8, 9 et 5 (plus structurants), enfin la vague 3. Les tickets à
+Ordre conseillé : **UI-01, UI-02, UI-03, UI-04 et UI-20 sont faits** (toute la vague 1), ainsi que **UI-05**, **UI-06**, **UI-07**, **UI-10**, **UI-11**, **UI-18** et **UI-19**. Reprendre à **8**,
+puis 9 (plus structurants), enfin la vague 3. Les tickets à
 arbitrage (UI-05, UI-08, UI-13, UI-14, UI-15, UI-16) se tranchent ensemble : plusieurs
 touchent la règle « aucun décalage de mise en page ». D1 (option A) et D2 (badges) sont tranchées.
 
@@ -551,7 +551,7 @@ touchent la règle « aucun décalage de mise en page ». D1 (option A) et D2 (b
 - **Reste** : les captures `docs/images/screenshots/header.png`, `window-grid.png` et
   `song-panel.png` montrent encore la carte EDIT ; à régénérer.
 
-### UI-19 — Boutons NOTE et TRACK dans la carte VIEW
+### UI-19 — Boutons NOTE et TRACK dans la carte VIEW — ✅ fait (quatrième colonne)
 
 - **Priorité** : P2 — **Type** : manquant — **Effort** : S
 - **Où** : `crates/ordrumbox-ui/src/view/header.rs` (rangée des vues, deux lignes),
@@ -571,6 +571,22 @@ touchent la règle « aucun décalage de mise en page ». D1 (option A) et D2 (b
   test de rects si la hauteur change ; captures régénérées.
 - **Risques** : hauteur de l'en-tête (`HEADER_CONTROLS_HEIGHT`), `min_window_size`, captures ; à
   traiter avec UI-14 plutôt qu'avant.
+- **Ce qui a changé** (ni A ni B : une quatrième colonne) : `TRACK` sur la première ligne, `NOTE` sur
+  la seconde, après `SYNTH` et `SONG`. La hauteur de l'en-tête ne change pas et rien n'attend UI-14 ;
+  la carte VIEW, la dernière, s'élargit de 44 px (×1) et `min_window_size` avec elle (1504 → 1548 à
+  ×1 ; une fenêtre plus petite défile, `scroll.rs`). `SONG` passe de 36 à 40 px pour que la colonne
+  soit alignée ; aucun autre bouton ne bouge.
+  - Les deux boutons sont des `Id::Command(TrackEditor | NoteEditor)` (pas des `ViewButton` : pas de
+    `Workspace`), allumés comme les coches du menu View (`is_track_editor_shown`, qui suit le panneau
+    de la vue chanson à part, et `panes.note_editor`).
+  - Code : `view/header.rs` (`HeaderControls::track_editor`, `note_editor`), `session_header.rs`
+    (`PANEL_BUTTONS`, `view_buttons`), `control_help.rs` (aide au survol).
+  - Docs : `README.md`, `docs/user-manual.html`, `CHANGELOG.md`.
+- **Tests** (faits) : `the_track_and_note_buttons_fold_their_panels_from_every_view` (grille, piano
+  roll, chanson : clic, état allumé, rect inchangé, mode intact ; vue simple : les boutons de vue ne
+  bougent pas) ; `every_track_editor_tab_fits_the_smallest_window` vérifie que les deux boutons tiennent
+  dans la largeur minimale ; l'aide des deux commandes est couverte.
+- **Captures** : `header.png` et toutes les vues qui montrent l'en-tête sont à régénérer.
 
 ### UI-20 — La boucle suit le mode, pas la vue — ✅ fait (option A)
 
