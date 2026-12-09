@@ -89,11 +89,13 @@ fn an_edit_is_saved_a_moment_later_and_read_at_the_next_start() {
     assert_eq!(s.saving.library_path.as_deref(), Some(path.as_path()));
     assert!(!path.exists());
     assert_eq!(s.library_state(), LibraryState::New);
+    assert_eq!(s.window_title(), format!("Untitled — orDrumbox {}", crate::BUILD));
     assert!(s.message.contains("copy of the starter library"), "{}", s.message);
 
     // An edit: saved once the delay has passed, not before.
     add_note(&mut s, 1);
     assert_eq!(s.library_state(), LibraryState::Modified);
+    assert_eq!(s.window_title(), format!("Untitled • modified — orDrumbox {}", crate::BUILD));
     let due = s.autosave().expect("a save to come");
     assert!(due > Instant::now());
     assert!(!path.exists(), "saved before the delay");
@@ -102,6 +104,7 @@ fn an_edit_is_saved_a_moment_later_and_read_at_the_next_start() {
     assert!(path.exists());
     assert!(!temporary(&path).exists());
     assert_eq!(s.library_state(), LibraryState::Saved);
+    assert!(!s.window_title().contains('•'), "{}", s.window_title());
     assert!(!s.message.contains("library.json"), "saved without a word: {}", s.message);
 
     // An edit just before quitting: saved on quit.
@@ -139,6 +142,7 @@ fn a_save_that_fails_is_reported_and_done_later() {
     s.save_if_changed();
     assert!(s.message.starts_with("library not saved: "), "{}", s.message);
     assert_eq!(s.library_state(), LibraryState::Failed);
+    assert!(s.window_title().contains("• save failed —"), "{}", s.window_title());
     assert!(path.is_dir());
     // Still to save: the save a moment later tries again, and fails again.
     wait_save_delay(&mut s);

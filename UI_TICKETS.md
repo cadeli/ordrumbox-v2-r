@@ -35,13 +35,13 @@ un ordre.
 | UI-14 | Largeur plancher de l'en-tête / reflow | P3 | esthétique | L | 3 | ✅ fait (barre LIVE en bas, 1 236 px ; captures à refaire) |
 | UI-15 | Lisibilité typographique à ×1 | P3 | esthétique | L | 3 | à faire |
 | UI-16 | Générer un motif depuis le mode chanson | P3 | flux | M | 3 | à faire |
-| UI-17 | État de sauvegarde visible au premier regard | P3 | manquant | S | 3 | à faire |
+| UI-17 | État de sauvegarde visible au premier regard | P3 | manquant | S | 3 | ✅ fait (titre de fenêtre) |
 | UI-18 | Priorité du bouton Compact | P3 | flux | S | 3 | ✅ fait (carte EDIT fondue dans GENERATE) |
 | UI-19 | Boutons NOTE et TRACK dans la carte VIEW | P2 | manquant | S | 2 | ✅ fait (quatrième colonne) |
 | UI-20 | La boucle suit le mode, pas la vue | P1 | cohérence | S | 1 | ✅ fait (option A) |
 
 Ordre conseillé : **UI-01, UI-02, UI-03, UI-04 et UI-20 sont faits** (toute la vague 1), ainsi que **UI-05**, **UI-06**, **UI-07**, **UI-08**, **UI-09**, **UI-10**, **UI-11**, **UI-18** et **UI-19** : toute
-la vague 2. Vague 3 : **UI-12** fait ; reprendre à UI-13. Les tickets à
+la vague 2. Vague 3 : **UI-12**, **UI-14** et **UI-17** faits ; restent UI-13, UI-15 et UI-16, à arbitrer (D3, D5). Les tickets à
 arbitrage (UI-05, UI-08, UI-13, UI-14, UI-15, UI-16) se tranchent ensemble : plusieurs
 touchent la règle « aucun décalage de mise en page ». D1 (option A), D2 (badges) et D7 (option A) sont tranchées.
 
@@ -546,7 +546,14 @@ touchent la règle « aucun décalage de mise en page ». D1 (option A), D2 (bad
 - **Tests** : scénario « vue chanson + commande de génération » ; un test d'items qui trouve
   `Id::Generate*` en mode chanson.
 
-### UI-17 — État de sauvegarde visible au premier regard
+### UI-17 — État de sauvegarde visible au premier regard — ✅ fait (titre de fenêtre)
+
+- **Fait** : le titre de fenêtre porte le nom du projet, suivi de l'état quand les éditions ne sont pas
+  sur disque : « Nom — orDrumbox 2.x », « Nom • modified — … », « Nom • save failed — … », « Nom • not
+  saved — … » (`Session::window_title`, `LibraryState::title_mark`). L'app le remet à jour après chaque
+  image, seulement s'il a changé. La barre de menu garde le rappel (échec en rouge, déjà `ALERT`).
+  Pas de « Saving… » : l'écriture est synchrone sur le fil de l'UI, aucune image ne la verrait ;
+  *modified* dit déjà qu'une sauvegarde suit d'une seconde. Tests : `session_library_file.rs`.
 
 - **Priorité** : P3 — **Type** : manquant — **Effort** : S
 - **Où** : `crates/ordrumbox-ui/src/menu/draw.rs` (`draw_library`),

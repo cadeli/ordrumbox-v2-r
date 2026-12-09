@@ -87,6 +87,18 @@ impl Session {
         self.saving.library_state(self.library_revision())
     }
 
+    /// The window's title: the project's name, its state when edits are not
+    /// safe on disk, and the program (`Name • modified — orDrumbox 2.1`).
+    #[must_use]
+    pub fn window_title(&self) -> String {
+        let name = self.project_name();
+        let program = format!("orDrumbox {}", crate::BUILD);
+        match self.library_state().title_mark() {
+            Some(mark) => format!("{name} • {mark} — {program}"),
+            None => format!("{name} — {program}"),
+        }
+    }
+
     pub fn save_if_changed(&mut self) {
         if self.saving.library_unsaved(self.library_revision()) {
             self.write_library();

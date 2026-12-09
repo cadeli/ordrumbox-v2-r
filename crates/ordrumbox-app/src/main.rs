@@ -56,6 +56,8 @@ struct App {
     dialog: Option<dialog::Open>,
     /// The cursor the window shows, as the UI last asked for it.
     pointer_shape: PointerShape,
+    /// The window's title as last set: the project and its saving state.
+    title: String,
 }
 
 impl App {
@@ -198,6 +200,12 @@ impl App {
         gfx.surface.resize(width, height).map_err(|e| format!("resize surface: {e}"))?;
         let mut buffer = gfx.surface.buffer_mut().map_err(|e| format!("get frame buffer: {e}"))?;
         self.ui.draw(&mut buffer, width.get() as usize, height.get() as usize);
+        // Every change of the project's name or saving state is drawn: the title follows the frame.
+        let title = self.ui.session.window_title();
+        if title != self.title {
+            gfx.window.set_title(&title);
+            self.title = title;
+        }
         // `ORDRUMBOX_SCREENSHOT=path`: keep the first frame as a BMP there and
         // quit — to check the layout without a screen capture.
         // A failed write exits with an error: whoever asked for the file reads it next.
@@ -238,7 +246,7 @@ impl ApplicationHandler for App {
         let min_size = LogicalSize::new(f64::from(min_width), f64::from(min_height));
         let attributes = window_icon::with_icon(
             Window::default_attributes()
-                .with_title(format!("orDrumbox {}", ordrumbox_ui::BUILD))
+                .with_title(self.title.clone())
                 .with_min_inner_size(min_size)
                 .with_inner_size(initial),
         );
@@ -432,6 +440,7 @@ fn open_window() -> Result<(), Box<dyn std::error::Error>> {
     open_arguments(&mut session);
     session.show_start_view();
     let (events_sender, events) = std::sync::mpsc::channel();
+    let title = session.window_title();
     let mut app = App {
         gfx: None,
         ui: Ui::new(session),
@@ -444,6 +453,7 @@ fn open_window() -> Result<(), Box<dyn std::error::Error>> {
         waker,
         dialog: None,
         pointer_shape: PointerShape::Arrow,
+        title,
     };
     app.open_midi();
     event_loop.run_app(&mut app)?;

@@ -145,6 +145,16 @@ impl LibraryState {
         }
     }
 
+    /// What the window's title says after the project's name: nothing while
+    /// every edit is on disk or will be at the first one.
+    #[must_use]
+    pub const fn title_mark(self) -> Option<&'static str> {
+        match self {
+            Self::Saved | Self::New => None,
+            Self::Modified | Self::Failed | Self::NotSaved => Some(self.label()),
+        }
+    }
+
     fn color(self) -> Rgb {
         match self {
             Self::Saved => theme::LIVE,
