@@ -173,12 +173,13 @@ impl Session {
         self.draw_synth(canvas, scale);
         self.draw_mixer(canvas, scale, levels);
         crate::panel::draw(canvas, items, self.chrome.widgets.focus, scale);
+        if let Some(r) = view::live_bar(canvas.width(), canvas.height(), scale).logo {
+            canvas.draw_image_scaled(r.x, r.y, r.h, &image::LOGO);
+        }
         self.draw_spectrum(canvas, scale);
         self.draw_tooltip(canvas, scale);
         let menus = self.menus();
         menu::draw(canvas, &menus, self.chrome.menu, scale);
-        // In the bar, which the open menu's panel hangs under.
-        menu::draw_logo(canvas, &menus, scale);
         menu::draw_library(canvas, &menus, &self.project_name(), self.library_state(), scale);
         if let Some(dropdown) = self.chrome.widgets.dropdown() {
             dropdown.draw(canvas, scale);

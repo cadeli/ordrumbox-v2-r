@@ -273,10 +273,12 @@ The live bar at the window's foot (UI-14, first step); no snapshot changed:
   and Evolve's LED at the right end; in the song view, the SONG badge, ARRANGE and its twelve buttons in one row.
   Ids, commands and keys are unchanged. Toasts stand above the live bar (`toast_bottom`).
 
-One logo, in the menu bar (UI-12); no snapshot changed:
+One logo, in the live bar (UI-12); no snapshot changed:
 
-- The menu bar draws `image::LOGO` 10 px high at scale 1, 16 px left of the library field (`menu::logo_rect`,
-  `menu::draw_logo`), only when the titles leave room. `Canvas::draw_image_scaled` shrinks it by averaging the source
+- The live bar draws `image::LOGO` 48 px high at scale 1 (at most the card's height), centred on the LIVE card and
+  24 px right of it (`LiveBar::logo`, `view/live_bar.rs`), only when the window leaves room before the metal's
+  padding and the margin; `min_window_size` is unchanged. The menu bar draws no logo (`menu::logo_rect` and
+  `menu::draw_logo` are gone). `Canvas::draw_image_scaled` shrinks it by averaging the source
   pixels each drawn pixel covers, weighted by opacity, without allocating.
 
 - The grid's lane draws no logo: `Layout::lane_logo_rect`, `LANE_LOGO_HEIGHT`, `LANE_LOGO_GAP` and

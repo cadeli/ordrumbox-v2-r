@@ -162,6 +162,22 @@ fn the_live_bar_sits_between_the_footer_bands_and_the_info_line_and_holds_its_co
     }
 }
 
+#[test]
+fn the_logo_sits_right_of_the_live_card_or_not_at_all() {
+    for scale in [Scale::ONE, Scale::from_quarters(5), Scale::whole(2)] {
+        let (_, height) = min_window_size(scale, Shown::all());
+        let width = 2400 * scale;
+        let bar = live_bar(width, height, scale);
+        let logo = bar.logo.expect("room for the logo");
+        assert!(logo.x > bar.card.x + bar.card.w && logo.x + logo.w <= width, "{scale}: right of the card");
+        assert!(logo.y >= bar.card.y && logo.y + logo.h <= bar.card.y + bar.card.h, "{scale}: within its height");
+        assert!(logo.h > 10 * scale, "{scale}: larger than it was in the menu bar");
+        assert_eq!(logo.w, crate::image::LOGO.width_for(logo.h), "{scale}: its aspect kept");
+        let narrow = live_bar(bar.card.x + bar.card.w + 10 * scale, height, scale);
+        assert_eq!(narrow.logo, None, "{scale}: no room, no logo");
+    }
+}
+
 use ordrumbox_core::Library;
 
 fn library() -> Library {
