@@ -9,6 +9,10 @@
 - **Grooves**: seven new presets: Pushed, Ghost notes, Funk 16th, House 16th, Samba, Loose and Drunk.
 
 ### Changed
+- **One place per message**: the outcome of an action is said once, in its toast, which now stays two seconds (it
+  was one); the status line no longer repeats
+  it for four seconds, so the help of what is under the pointer is there right after a click. With toasts hidden
+  (View > Toasts), the message still takes the status line for a few seconds, and the action log keeps them all.
 - **TRACK and NOTE buttons**: the VIEW card has a last column, **TRACK** over **NOTE**, which shows or folds the
   track editor (F2) and the note editor (F7) from any view, lit while shown. The header is 44 pixels wider.
 - **Note length**: the note editor's Length knob goes from a quarter of a step to 1024 steps, as far as a note

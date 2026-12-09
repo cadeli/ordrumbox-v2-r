@@ -338,7 +338,7 @@ use <kbd>←</kbd> <kbd>→</kbd> between menus, <kbd>↑</kbd> <kbd>↓</kbd> b
 <tr><td>Synth</td><td><kbd>F6</kbd>, <kbd>Ctrl</kbd>+<kbd>6</kbd></td><td>The synth editor as main editor.</td></tr>
 <tr><td>Mixer</td><td><kbd>F12</kbd></td><td>The mixer as main editor.</td></tr>
 <tr><td>Kit editor</td><td><kbd>Ctrl</kbd>+<kbd>K</kbd></td><td>Open / close the kit editor.</td></tr>
-<tr><td>Toasts</td><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>T</kbd></td><td>Show / hide the messages that pop up at the bottom of the window; they still go on the status line.</td></tr>
+<tr><td>Toasts</td><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>T</kbd></td><td>Show / hide the messages that pop up at the bottom of the window. Hidden, a message goes on the status line for a few seconds instead.</td></tr>
 <tr><td>Next colour scheme</td><td><kbd>Shift</kbd>+<kbd>C</kbd></td><td>Indigo → Amber → Deep sea → Crimson → Toxic → Graphite → High contrast.</td></tr>
 <tr><td>Zoom in, Zoom out, Actual size, Zoom: fit to window</td><td><kbd>Ctrl</kbd>+<kbd>=</kbd>, <kbd>Ctrl</kbd>+<kbd>-</kbd>, <kbd>Ctrl</kbd>+<kbd>0</kbd></td><td>See <a href="#window">Zoom and window size</a>.</td></tr>
 <tr><td>Full screen</td><td><kbd>F11</kbd></td><td>The window full screen, or back.</td></tr>
@@ -496,9 +496,11 @@ empty.</p>
 
 <!-- ───────────────────────────────────────────────────────────── -->
 <h2 id="status">6. Status line and action log</h2>
-<p>The line under the header shows the last action or message, what undo and redo would do, and the song
-position while a song plays. Errors (a file that cannot be read, a value that was refused) are shown there too;
-a problem found at start stays in a band of its own at the bottom of the window until you quit.
+<p>The outcome of an action, and an error (a file that cannot be read, a value that was refused), pops up in a
+<strong>toast</strong> at the bottom of the window, said once, for two seconds; a click on it hides it at once. The status line at the
+very bottom is left to the help, with the song position at the right while a song plays. With toasts hidden
+(<strong>View &gt; Toasts</strong>), the message takes the status line for a few seconds instead.
+A problem found at start stays in a band of its own at the bottom of the window until you quit.
 A click on the status line opens the <strong>action log</strong>: everything done since the app started,
 newest first. Scroll it with the wheel, the arrows, <kbd>Page Up</kbd>/<kbd>Page Down</kbd>, <kbd>Home</kbd>/<kbd>End</kbd>.</p>
 <p>The <strong>help line</strong> at the very bottom of the window follows the pointer: over a clip, a step, a track's name, a

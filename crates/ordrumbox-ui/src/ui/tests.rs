@@ -178,6 +178,33 @@ fn a_new_message_stands_out_even_the_same_words_again_and_then_goes_back() {
 }
 
 #[test]
+fn with_toasts_on_a_message_leaves_the_footer_to_the_help() {
+    let library =
+        ordrumbox_core::Library::parse(r#"{"patterns":[{"name":"demo","tracks":[{"name":"KICK"}]}]}"#).unwrap().0;
+    let mut ui = standalone_ui(library);
+    ui.input(|ui| {
+        ui.session.say("select a track first");
+        false
+    });
+    assert_eq!(ui.session.toast_texts(), ["select a track first"], "said once, in a toast");
+    assert_eq!(ui.session.message_shown(), "", "the footer shows the help at once");
+    assert_eq!(ui.session.message_until(), None, "nothing to wait for");
+    assert_eq!(ui.session.message(), "select a track first", "the action log still has it");
+
+    // Toasts turned on again take the footer's message away with them.
+    ui.input(|ui| {
+        ui.session.toggle_toasts();
+        false
+    });
+    assert_eq!(ui.session.message_shown(), "toasts off");
+    ui.input(|ui| {
+        ui.session.toggle_toasts();
+        false
+    });
+    assert_eq!(ui.session.message_shown(), "");
+}
+
+#[test]
 fn with_toasts_off_a_message_only_goes_on_the_status_line() {
     let library =
         ordrumbox_core::Library::parse(r#"{"patterns":[{"name":"demo","tracks":[{"name":"KICK"}]}]}"#).unwrap().0;
@@ -198,6 +225,10 @@ fn with_toasts_off_a_message_only_goes_on_the_status_line() {
     ui.input(refuse);
     assert_eq!(ui.session.flash_until(), None);
     assert_eq!(ui.session.message(), "select a track first");
+    assert_eq!(ui.session.message_shown(), "select a track first", "the footer keeps a trace");
+    let until = ui.session.message_until().expect("the help comes back later");
+    ui.session.end_flash(until);
+    assert_eq!(ui.session.message_shown(), "", "then the help is back");
 
     ui.input(|ui| {
         ui.session.toggle_toasts();

@@ -69,8 +69,9 @@ pub fn draw(canvas: &mut Canvas, view: &View, scale: Scale) {
 const SONG_CHARS: usize = 36;
 
 /// The footer: the problems at start, each a band of its own, hard to miss
-/// until quit; then one line: the last message while it is news, else the
-/// help of what is under the pointer or of the view, and the song at the right.
+/// until quit; then one line: the help of what is under the pointer or of
+/// the view (or, toasts off, the last message while it is news), and the
+/// song at the right.
 fn draw_footer(canvas: &mut Canvas, view: &View, scale: Scale) {
     let margin = margin(scale);
     let mut footer_y = footer_top(canvas.height(), scale, view.status.len()) + 4 * scale;

@@ -1,4 +1,5 @@
-//! The footer's message and the toasts that pop up over the window.
+//! The toasts that pop up over the window, the one channel of a message;
+//! the footer takes the message only while they are off (View > Toasts).
 
 use super::Session;
 use crate::panel::Rect;
@@ -12,9 +13,9 @@ pub(super) fn toast_bottom(height: i32, scale: Scale) -> i32 {
 }
 
 /// How long a new message is shown as a toast.
-pub(super) const FLASH: Duration = Duration::from_secs(1);
+pub(super) const FLASH: Duration = Duration::from_secs(2);
 
-/// How long the footer keeps a new message before the help comes back.
+/// How long the footer keeps a new message, toasts off, before the help comes back.
 pub(super) const MESSAGE_SHOWN: Duration = Duration::from_secs(4);
 
 /// How many toasts are on screen at most; a new one beyond pushes out the oldest.
@@ -62,9 +63,10 @@ pub(super) struct Flash {
     pub(super) text: String,
     repeat_count: u32,
     pub(super) toasts: Vec<Toast>,
-    /// No toast is shown (View > Toasts unchecked); messages still go on the status line.
+    /// No toast is shown (View > Toasts unchecked); messages go on the status line instead.
     pub(super) hidden: bool,
-    /// When the footer stops showing the message, and the help comes back.
+    /// When the footer stops showing the message, and the help comes back;
+    /// `None` while toasts are on: the footer is then the help's alone.
     message_until: Option<Instant>,
 }
 
@@ -73,10 +75,11 @@ impl Flash {
     /// its own, under the ones still there, or not at all when empty. The same
     /// words again get a toast of their own too, which counts the repeats.
     /// A toast that differs from `text` by a number only goes at once.
+    /// Toasts off, the footer shows `text` for [`MESSAGE_SHOWN`] instead.
     pub(super) fn shown(&mut self, text: &str, now: Instant) {
         self.repeat_count = if text == self.text { self.repeat_count.saturating_add(1) } else { 1 };
         self.text = text.to_owned();
-        self.message_until = (!text.is_empty()).then(|| now + MESSAGE_SHOWN);
+        self.message_until = (self.hidden && !text.is_empty()).then(|| now + MESSAGE_SHOWN);
         if text.is_empty() || self.hidden {
             return;
         }
@@ -115,6 +118,8 @@ impl Session {
         self.flash.hidden = !self.flash.hidden;
         if self.flash.hidden {
             self.flash.toasts.clear();
+        } else {
+            self.flash.message_until = None;
         }
         self.message = if self.flash.hidden { "toasts off".into() } else { "toasts on".into() };
     }
@@ -154,7 +159,8 @@ impl Session {
         self.flash.message_until
     }
 
-    /// The message the footer shows now: the last one while it is news, else none.
+    /// The message the footer shows now: toasts off, the last one while it
+    /// is news; else none, and the footer shows the help.
     pub(crate) fn message_shown(&self) -> &str {
         if self.flash.message_until.is_some() { &self.message } else { "" }
     }

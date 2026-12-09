@@ -231,6 +231,12 @@ Each change of behaviour, with the snapshots it rewrote, or "No snapshot changed
 says what was true when it was written; when a later change undoes part of it, that part is taken out of it, so that
 no two entries contradict each other.
 
+One channel per message (UI-08); no snapshot changed:
+
+- A message is shown in a toast only, for `FLASH` (2 s, was 1 s); the footer's line shows the help, never the
+  message, while toasts are on.
+  With toasts off (View > Toasts), the footer shows the message for `MESSAGE_SHOWN` (4 s), as before.
+
 Pattern groove (UI-05); no snapshot changed:
 
 - A pattern has a groove and an amount (`groove`, `grooveAmount` in its JSON, written only when set), which the

@@ -26,7 +26,7 @@ un ordre.
 | UI-05 | Groove global au niveau du motif | P2 | manquant | L | 2 | ✅ fait (option A) |
 | UI-06 | Cases M/S/A/L et touches cohérentes | P2 | cohérence | S | 2 | ✅ fait (option A, symboles) |
 | UI-07 | Lever les homonymes « Auto » | P2 | cohérence | S | 2 | ✅ fait |
-| UI-08 | Un seul canal pour message, aide et toast | P2 | redondance | M | 2 | à faire |
+| UI-08 | Un seul canal pour message, aide et toast | P2 | redondance | M | 2 | ✅ fait (option A) |
 | UI-09 | Sélecteurs de performance + filtre de liste | P2 | inadapté | M | 2 | à faire |
 | UI-10 | Spins de compteurs remplacés ou draguables | P2 | inadapté | S | 2 | ✅ fait (écran draguable) |
 | UI-11 | Plage de Length cohérente avec le modèle | P2 | inadapté | S | 2 | ✅ fait (knob log 0,25–1024) |
@@ -40,10 +40,10 @@ un ordre.
 | UI-19 | Boutons NOTE et TRACK dans la carte VIEW | P2 | manquant | S | 2 | ✅ fait (quatrième colonne) |
 | UI-20 | La boucle suit le mode, pas la vue | P1 | cohérence | S | 1 | ✅ fait (option A) |
 
-Ordre conseillé : **UI-01, UI-02, UI-03, UI-04 et UI-20 sont faits** (toute la vague 1), ainsi que **UI-05**, **UI-06**, **UI-07**, **UI-10**, **UI-11**, **UI-18** et **UI-19**. Reprendre à **8**,
-puis 9 (plus structurants), enfin la vague 3. Les tickets à
+Ordre conseillé : **UI-01, UI-02, UI-03, UI-04 et UI-20 sont faits** (toute la vague 1), ainsi que **UI-05**, **UI-06**, **UI-07**, **UI-08**, **UI-10**, **UI-11**, **UI-18** et **UI-19**. Reprendre à **9**
+(plus structurant), enfin la vague 3. Les tickets à
 arbitrage (UI-05, UI-08, UI-13, UI-14, UI-15, UI-16) se tranchent ensemble : plusieurs
-touchent la règle « aucun décalage de mise en page ». D1 (option A) et D2 (badges) sont tranchées.
+touchent la règle « aucun décalage de mise en page ». D1 (option A), D2 (badges) et D7 (option A) sont tranchées.
 
 ## Definition of done (commune)
 
@@ -326,6 +326,13 @@ touchent la règle « aucun décalage de mise en page ». D1 (option A) et D2 (b
   message/aide ; scénario « action puis survol ».
 - **Risques** : les toasts sont désactivables (View > Toasts) ; l'option A doit laisser une trace
   quand ils sont coupés.
+- **Fait (option A)** : `Flash::shown` (`session_toast.rs`) ne donne une échéance au message du pied de page
+  que toasts coupés ; toasts actifs, `message_shown` est vide et le pied de page montre l'aide dès l'action.
+  Rallumer les toasts rend le pied de page à l'aide. Seul canal du message, un toast reste 2 s (`FLASH`, 1 s avant). Le journal d'actions garde tous les messages ; les bandes
+  d'erreurs de démarrage ne changent pas.
+  - Tests : `with_toasts_on_a_message_leaves_the_footer_to_the_help`,
+    `with_toasts_off_a_message_only_goes_on_the_status_line` (`ui/tests.rs`).
+  - Docs : `docs/user-manual.html` (§ 6, View > Toasts), `CHANGELOG.md`, `DEVELOPMENT.md`.
 
 ### UI-09 — Sélecteurs de performance + filtre de liste
 
@@ -640,8 +647,8 @@ Ces points conditionnent plusieurs tickets ; les trancher avant de coder évite 
   assumée avec tooltips partout.
 - **D6 — Groove** (UI-05) : **tranchée** — groove de motif (liste + bouton GRV dans la carte GENERATE),
   override par piste dans l'onglet Loop (entrée *Pattern* par défaut) (option A).
-- **D7 — Feedback** (UI-08) : pied de page réservé à l'aide (messages en toasts), ou pied de page qui
-  garde le message mais rend l'aide au premier mouvement de pointeur.
+- **D7 — Feedback** (UI-08) : **tranchée** — pied de page réservé à l'aide (et à la chanson), messages en
+  toasts ; toasts coupés, le message reprend le pied de page 4 s (option A).
 
 ## Ce qui n'est pas un ticket
 
