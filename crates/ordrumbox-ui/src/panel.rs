@@ -251,6 +251,10 @@ pub enum Id {
     /// The scale and the key the pattern's lines are generated in.
     PatternScale,
     PatternKey,
+    /// The pattern's groove, which its tracks play unless they have their
+    /// own, and its amount.
+    PatternGroove,
+    PatternGrooveAmount,
     /// A view button (the song's slot has no button).
     View(ViewButton),
     /// The mode switch.

@@ -5,6 +5,7 @@
 
 use super::session_selection::DetachedNote;
 use ordrumbox_core::arp::ArpDirection;
+use ordrumbox_core::groove::PICKED_GROOVE_AMOUNT;
 use ordrumbox_core::json::{Object, Value};
 use ordrumbox_core::{Groove, SetField, Track};
 use ordrumbox_logic::UndoStep;
@@ -64,6 +65,9 @@ impl Session {
         }
         if let Id::Macro(key) = id {
             return self.set_macro(key, value);
+        }
+        if let Id::PatternGrooveAmount = id {
+            return self.set_pattern_groove_amount(value);
         }
         if let Id::Master(key) = id {
             return self.set_master_value(key, value);
@@ -294,6 +298,7 @@ impl Session {
             }
             Id::StyleList => self.choose_style(value),
             Id::PatternScale | Id::PatternKey => self.set_harmony(id, value),
+            Id::PatternGroove => self.set_pattern_groove(value),
             Id::Beats => {
                 if let Some(beats) = self.offered(id, value) {
                     self.set_length(beats);
@@ -484,12 +489,13 @@ impl Session {
     }
 }
 
-/// Amount a groove picked on a track that had none plays at, so the pick is heard.
-const PICKED_GROOVE_AMOUNT: f64 = 0.5;
-
-/// The updates the groove select `name` makes to `track`: the preset's table, and an
-/// amount when the track had none; `None` for a name that is no preset (`Custom`).
+/// The updates the groove select `name` makes to `track`: none of its own
+/// for `Pattern`, else the preset's table, and an amount when the track had
+/// none; `None` for a name that is no preset (`Custom`).
 fn groove_updates(track: &Track, name: &str) -> Option<Vec<(&'static str, Value)>> {
+    if name == editors::PATTERN_GROOVE {
+        return Some(vec![("groove", Value::Null)]);
+    }
     let groove = Groove::preset(name)?;
     let mut updates = vec![("groove", groove.to_value())];
     if track.groove_amount == 0.0 && !groove.is_straight() {

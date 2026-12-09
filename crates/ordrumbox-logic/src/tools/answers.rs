@@ -64,6 +64,13 @@ pub fn pattern_summary(index: usize, pattern: &Pattern) -> Value {
     ])
 }
 
+/// The groove of `pattern` as a tool shows it: its preset (`custom` for a
+/// table of its own) and its amount.
+pub fn groove_json(pattern: &Pattern) -> Value {
+    let name = pattern.groove.preset_name().unwrap_or("custom");
+    object([("groove", Value::from(name)), ("grooveAmount", Value::from(pattern.groove_amount))])
+}
+
 /// Song `s` as a tool shows it: its settings and its clips.
 pub fn song_json(library: &Library, s: usize) -> Value {
     let song = &library.songs[s];

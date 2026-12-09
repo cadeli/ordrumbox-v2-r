@@ -23,7 +23,7 @@ un ordre.
 | UI-02 | En-tête : mode explicite, pas de réaffectation silencieuse | P1 | cohérence | M | 1 | ✅ fait (badges) |
 | UI-03 | Carte VIEW complète et sans trou | P1 | manquant | S | 1 | ✅ fait (SONG) |
 | UI-04 | Contrôles de live toujours accessibles | P1 | manquant | M | 1 | ✅ fait |
-| UI-05 | Groove global au niveau du motif | P2 | manquant | L | 2 | à faire |
+| UI-05 | Groove global au niveau du motif | P2 | manquant | L | 2 | ✅ fait (option A) |
 | UI-06 | Cases M/S/A/L et touches cohérentes | P2 | cohérence | S | 2 | à faire |
 | UI-07 | Lever les homonymes « Auto » | P2 | cohérence | S | 2 | à faire |
 | UI-08 | Un seul canal pour message, aide et toast | P2 | redondance | M | 2 | à faire |
@@ -40,7 +40,7 @@ un ordre.
 | UI-19 | Boutons NOTE et TRACK dans la carte VIEW | P2 | manquant | S | 2 | à faire |
 | UI-20 | La boucle suit le mode, pas la vue | P1 | cohérence | S | 1 | ✅ fait (option A) |
 
-Ordre conseillé : **UI-01, UI-02, UI-03, UI-04 et UI-20 sont faits** (toute la vague 1). Reprendre à **6**, puis 7, 10, 11, 19
+Ordre conseillé : **UI-01, UI-02, UI-03, UI-04 et UI-20 sont faits** (toute la vague 1), ainsi que **UI-05**. Reprendre à **6**, puis 7, 10, 11, 19
 (petits et sans arbitrage), puis 8, 9 et 5 (plus structurants), enfin la vague 3. Les tickets à
 arbitrage (UI-05, UI-08, UI-13, UI-14, UI-15, UI-16) se tranchent ensemble : plusieurs
 touchent la règle « aucun décalage de mise en page ». D1 (option A) et D2 (badges) sont tranchées.
@@ -226,6 +226,17 @@ touchent la règle « aucun décalage de mise en page ». D1 (option A) et D2 (b
   si le rendu change (le noter dans `DEVELOPMENT.md`).
 - **Risques** : changement de comportement (nouveau champ de motif) = format de fichier et snapshots ;
   à faire seul, jamais mêlé à un autre ticket.
+- **Fait** (option A) : `Pattern::groove` / `groove_amount` (clés `groove`, `grooveAmount`) et
+  `Pattern::groove_of` ; le groove de piste devient `Option<Groove>` (absent = celui du motif). Carte GENERATE :
+  liste de groove + bouton `GRV` (`view/header.rs`, `session_groove.rs`) ; onglet Loop : entrée `Pattern` en tête,
+  et bouger l'Amount d'une piste qui suit le motif lui donne ce groove en propre (`Editor::update_track`).
+  Outil MCP `setPatternGroove`. Sept presets ajoutés (Pushed, Ghost notes, Funk 16th, House 16th, Samba, Loose,
+  Drunk). Aucun snapshot n'a changé. Tests : `a_track_plays_its_own_groove_else_the_pattern_s` (core),
+  `a_track_plays_the_pattern_s_groove_unless_it_has_its_own` (engine),
+  `the_pattern_groove_is_set_in_one_step_and_a_track_amount_makes_it_its_own` (logic),
+  `the_header_sets_the_pattern_groove_which_a_track_plays_until_it_has_its_own` (ui, rects inchangés).
+- **Reste** : les captures `docs/images/screenshots/header.png` et `window-grid.png` ne montrent pas encore la
+  liste de groove ni le bouton GRV.
 
 ### UI-06 — Cases M/S/A/L et touches cohérentes
 
@@ -538,8 +549,8 @@ Ces points conditionnent plusieurs tickets ; les trancher avant de coder évite 
 - **D4 — Largeur** (UI-14) : en-tête à deux rangées (recommandé) ou cartes repliables.
 - **D5 — Typographie** (UI-15) : taille de texte réglable, seconde taille de police, ou pixel font
   assumée avec tooltips partout.
-- **D6 — Groove** (UI-05) : groove de motif avec override par piste (recommandé), ou groove par piste
-  seulement, mais sorti de l'onglet Loop et rendu visible.
+- **D6 — Groove** (UI-05) : **tranchée** — groove de motif (liste + bouton GRV dans la carte GENERATE),
+  override par piste dans l'onglet Loop (entrée *Pattern* par défaut) (option A).
 - **D7 — Feedback** (UI-08) : pied de page réservé à l'aide (messages en toasts), ou pied de page qui
   garde le message mais rend l'aide au premier mouvement de pointeur.
 

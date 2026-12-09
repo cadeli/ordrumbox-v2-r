@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### New
+- **Pattern groove**: the GENERATE card has a groove list and a **GRV** knob, the swing (or any groove) of the
+  whole pattern. Every track plays it unless it has a groove of its own: its Loop tab's groove list starts with
+  **Pattern**, and moving its Amount makes the pattern's groove its own. The MCP tool `setPatternGroove` sets it.
+- **Grooves**: seven new presets: Pushed, Ghost notes, Funk 16th, House 16th, Samba, Loose and Drunk.
+
 ### Fixed
 - **Perform**: the moves pick notes by their step on the grid, not by when they sound: a swung or shifted
   note is no longer doubled or lost by **Reverse** and **Shuffle**. On a grid of 5 or 7 steps a beat,

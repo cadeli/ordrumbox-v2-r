@@ -96,15 +96,56 @@ fn a_groove_is_picked_by_name_and_keeps_the_amount_set() {
         let track = &s.pattern().unwrap().tracks[0];
         (track.groove.clone(), track.groove_amount)
     };
+    assert_eq!(groove(&s).0, None, "a new track plays its pattern's groove");
     s.select(Id::TrackSelect("groove"), "Swing 16th");
-    assert_eq!(groove(&s), (Groove::swing(2), 0.5), "an amount, so that the pick is heard");
+    assert_eq!(groove(&s), (Groove::preset("Swing 16th"), 0.5), "an amount, so that the pick is heard");
     s.set_value(Id::Loop("grooveAmount"), 0.2);
     s.select(Id::TrackSelect("groove"), "Accent");
-    assert_eq!(groove(&s), (Groove::preset("Accent").unwrap(), 0.2), "the amount set is kept");
+    assert_eq!(groove(&s), (Groove::preset("Accent"), 0.2), "the amount set is kept");
     s.select(Id::TrackSelect("groove"), "Custom");
-    assert_eq!(groove(&s).0, Groove::preset("Accent").unwrap(), "Custom shows a table of its own, it is not a pick");
+    assert_eq!(groove(&s).0, Groove::preset("Accent"), "Custom shows a table of its own, it is not a pick");
     s.select(Id::TrackSelect("groove"), "Straight");
-    assert_eq!(groove(&s), (Groove::default(), 0.2));
+    assert_eq!(groove(&s), (Some(Groove::default()), 0.2), "straight of its own, whatever the pattern plays");
+    s.select(Id::TrackSelect("groove"), "Pattern");
+    assert_eq!(groove(&s).0, None, "back on the pattern's groove");
+}
+
+#[test]
+fn the_header_sets_the_pattern_groove_which_a_track_plays_until_it_has_its_own() {
+    use crate::panel::{EditorTab, Item, Kind};
+    use crate::test_support::SIZE;
+    let mut s = session();
+    s.activate(Id::Tab(EditorTab::Loop));
+    let items = |s: &Session| s.panel_layout(SIZE.0, SIZE.1, SIZE.2).items;
+    let value = |items: &[Item], id: Id| match crate::panel::find(items, id).map(|i| &i.kind) {
+        Some(Kind::Value { value, .. }) => Some(*value),
+        _ => None,
+    };
+    let selected = |items: &[Item], id: Id| match crate::panel::find(items, id).map(|i| &i.kind) {
+        Some(Kind::Select { values, selected, .. }) => values.get(*selected).cloned(),
+        _ => None,
+    };
+    let before = items(&s);
+    assert_eq!(selected(&before, Id::PatternGroove).as_deref(), Some("Straight"));
+    assert_eq!(selected(&before, Id::TrackSelect("groove")).as_deref(), Some("Pattern"));
+
+    s.select(Id::PatternGroove, "Swing 8th");
+    s.set_value(Id::PatternGrooveAmount, 0.3);
+    let pattern = s.pattern().unwrap();
+    assert_eq!((&pattern.groove, pattern.groove_amount), (&Groove::preset("Swing 8th").unwrap(), 0.3));
+    let after = items(&s);
+    assert_eq!(selected(&after, Id::PatternGroove).as_deref(), Some("Swing 8th"));
+    assert_eq!(value(&after, Id::PatternGrooveAmount), Some(0.3));
+    assert_eq!(value(&after, Id::Loop("grooveAmount")), Some(0.3), "the track shows the amount it plays");
+    let rects = |items: &[Item]| items.iter().filter(|i| i.id.is_some()).map(|i| (i.id, i.rect)).collect::<Vec<_>>();
+    assert_eq!(rects(&before), rects(&after), "nothing moves");
+
+    // The track's amount moved: the pattern's groove becomes its own, the pattern's stays.
+    s.set_value(Id::Loop("grooveAmount"), 0.1);
+    let pattern = s.pattern().unwrap();
+    assert_eq!(pattern.tracks[0].groove, Groove::preset("Swing 8th"));
+    assert_eq!((pattern.groove_amount, pattern.tracks[0].groove_amount), (0.3, 0.1));
+    assert_eq!(selected(&items(&s), Id::TrackSelect("groove")).as_deref(), Some("Swing 8th"));
 }
 
 #[test]

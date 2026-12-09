@@ -12,7 +12,7 @@ use ordrumbox_core::names::normalize_name;
 use ordrumbox_core::num::non_negative;
 use ordrumbox_core::tags;
 use ordrumbox_core::track::{DEFAULT_STEPS_PER_BEAT, MAX_STEPS_PER_BEAT};
-use ordrumbox_core::{Pattern, Style, StylePart, Styles, Track};
+use ordrumbox_core::{Groove, Pattern, Style, StylePart, Styles, Track};
 
 /// Measures a learned style needs at least.
 pub const MIN_MEASURES: usize = 4;
@@ -126,18 +126,21 @@ fn usual_steps_per_beat(patterns: &[&Pattern]) -> i32 {
         .unwrap_or(DEFAULT_STEPS_PER_BEAT)
 }
 
-/// The swing the drum tracks of `patterns` play, `None` without one: the
-/// mean amount of the grooves that are a swing (any other groove, a laid
-/// back one say, counts as none), and the grid of the first one swung
-/// (1, straight, when none is).
+/// The swing the drum tracks of `patterns` play (their own groove, or
+/// their pattern's), `None` without one: the mean amount of the grooves
+/// that are a swing (any other groove, a laid back one say, counts as
+/// none), and the grid of the first one swung (1, straight, when none is).
 fn learned_swing(patterns: &[&Pattern]) -> Option<(f64, i32)> {
-    let drums: Vec<&Track> = drum_tracks(patterns).collect();
-    if drums.is_empty() {
+    let grooves: Vec<(&Groove, f64)> = patterns
+        .iter()
+        .flat_map(|p| p.tracks.iter().filter(|t| instrument_family(&t.name).is_drum()).map(|t| p.groove_of(t)))
+        .collect();
+    if grooves.is_empty() {
         return None;
     }
-    let swing_of = |t: &&Track| t.groove.swing_resolution().filter(|resolution| *resolution > 1);
-    let amount = drums.iter().map(|t| if swing_of(t).is_some() { t.groove_amount } else { 0.0 }).sum::<f64>();
-    Some((amount / drums.len() as f64, drums.iter().find_map(swing_of).unwrap_or(1)))
+    let swing_of = |(groove, _): &(&Groove, f64)| groove.swing_resolution().filter(|resolution| *resolution > 1);
+    let amount = grooves.iter().map(|g| if swing_of(g).is_some() { g.1 } else { 0.0 }).sum::<f64>();
+    Some((amount / grooves.len() as f64, grooves.iter().find_map(swing_of).unwrap_or(1)))
 }
 
 fn drum_tracks<'a>(patterns: &'a [&Pattern]) -> impl Iterator<Item = &'a Track> {
@@ -268,11 +271,13 @@ mod tests {
     #[test]
     fn only_a_swing_groove_teaches_a_swing() {
         let mut laid_back = pattern("mine", &[0, 6, 10], 8);
-        laid_back.tracks[0].groove = ordrumbox_core::Groove::preset("Laid back").unwrap();
+        laid_back.tracks[0].groove = ordrumbox_core::Groove::preset("Laid back");
         laid_back.tracks[0].groove_amount = 0.8;
         let mut swung = laid_back.clone();
-        swung.tracks[0].groove = ordrumbox_core::Groove::swing(2);
-        swung.tracks[0].groove_amount = 0.4;
+        // The pattern's swing, which its track plays.
+        swung.tracks[0].groove = None;
+        swung.groove = ordrumbox_core::Groove::swing(2);
+        swung.groove_amount = 0.4;
         let styles = learn(&Styles::default(), &[laid_back.clone(), laid_back.clone()]);
         let mine = styles.get("mine").unwrap();
         assert_eq!((mine.swing_amount, mine.swing_resolution), (0.0, 1), "a laid-back groove is no swing");

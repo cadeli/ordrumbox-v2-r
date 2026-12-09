@@ -5,7 +5,7 @@
 // audit: allow(duplicates): the tool schemas repeat their parameter shapes.
 
 use ordrumbox_core::json::{self, Object, Value};
-use ordrumbox_core::{Note, Track};
+use ordrumbox_core::{Groove, Note, Track};
 use ordrumbox_dsp::ReturnSettings;
 use ordrumbox_engine::synth_model;
 use ordrumbox_logic::tools::object;
@@ -84,6 +84,8 @@ const TOOLS: &str = r#"[
    "inputSchema": {"type": "object", "properties": {"patternName": {"type": "string"}, "tags": {"type": "array", "items": {"type": "string"}}}, "required": ["patternName", "tags"]}},
   {"name": "setPatternDescription", "description": "The description of a pattern.",
    "inputSchema": {"type": "object", "properties": {"patternName": {"type": "string"}, "description": {"type": "string"}}, "required": ["patternName", "description"]}},
+  {"name": "setPatternGroove", "description": "The groove of a pattern (which steps of each beat play late or hard) and its amount, either or both: every track without a groove of its own plays it (updateTrack {groove: null} puts a track back on it). A groove picked where none played is heard at once (amount 0.5).",
+   "inputSchema": {"type": "object", "properties": {"patternName": {"type": "string"}, "groove": {"type": "string"}, "amount": {"type": "number", "minimum": 0, "maximum": 1, "description": "The delay, in beats, of the groove's latest step"}}, "required": ["patternName"]}},
   {"name": "renamePattern", "description": "Renames a pattern; its id, which songs refer to, stays.",
    "inputSchema": {"type": "object", "properties": {"patternName": {"type": "string"}, "newName": {"type": "string", "minLength": 1}}, "required": ["patternName", "newName"]}},
   {"name": "duplicatePattern", "description": "Adds a copy of a pattern at the end of the library, named newName (default: \"<name> copy\").",
@@ -400,6 +402,12 @@ fn synth_properties() -> Value {
     object(knobs.chain(lists).chain(flags))
 }
 
+/// The pattern groove a tool sets: one of the presets, by name.
+fn groove_properties() -> Value {
+    let names = Groove::preset_names().map(Value::from).collect();
+    object([("groove", object([("type", Value::from("string")), ("enum", Value::Array(names))]))])
+}
+
 /// Merge `properties` into the object at `path` of `value`.
 #[expect(clippy::expect_used, reason = "paths of the tool list of this file, which a test builds")]
 fn add_properties(value: &mut Value, path: &[&str], properties: &Value) {
@@ -437,6 +445,7 @@ pub fn tools() -> Value {
             "setReturns" => {
                 add_properties(tool, &[schema[0], schema[1], "settings", "properties"], &returns_properties())
             }
+            "setPatternGroove" => add_properties(tool, &[schema[0], schema[1]], &groove_properties()),
             name if GENERATION_TOOLS.contains(&name) => mark_generation(tool),
             _ => {}
         }
@@ -453,7 +462,13 @@ mod tests {
     fn the_tool_list_parses_with_the_settings() {
         let tools = tools();
         let tools = tools.as_array().unwrap();
-        assert_eq!(tools.len(), 76);
+        assert_eq!(tools.len(), 77);
+        let groove = tools.iter().find(|t| t.get("name").and_then(Value::as_str) == Some("setPatternGroove")).unwrap();
+        let names = groove.get("inputSchema").unwrap().get("properties").unwrap().get("groove").unwrap();
+        assert_eq!(
+            names.get("enum").and_then(Value::as_array).map(<[Value]>::len),
+            Some(Groove::preset_names().count())
+        );
         let update = tools.iter().find(|t| t.get("name").and_then(Value::as_str) == Some("updateTrack")).unwrap();
         let updates = &update.get("inputSchema").unwrap().get("properties").unwrap().get("updates").unwrap();
         let properties = updates.get("properties").unwrap();

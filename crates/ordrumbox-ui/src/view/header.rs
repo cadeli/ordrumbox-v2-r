@@ -1,6 +1,6 @@
 //! Where the header's controls sit: from the window's margin, a strip of
 //! metal with a row of cards in the note editor's hardware look — the transport, the
-//! pattern, its editing, its generation, what plays live (Evolve, Perform
+//! pattern, its editing, its generation and groove, what plays live (Evolve, Perform
 //! and its twelve triggers), the kit and the views. A card holds
 //! two rows of buttons and lists, then its knobs or spins; it keeps its place
 //! and its size whatever it shows (the song mode, no pattern).
@@ -134,6 +134,8 @@ const KNOB_H: i32 = 48;
 const KNOB_W: i32 = 40;
 /// The macro knobs' narrowest column: their labels are short, their values two digits.
 const MACRO_KNOB_W: i32 = 36;
+/// The groove amount knob's label, short as the macros'.
+pub const GROOVE_AMOUNT_LABEL: &str = "GRV";
 
 /// The PLAY card's live controls in its title band, after the title: PANIC,
 /// the metronome, tap tempo. Their height, where the first starts, and their
@@ -172,12 +174,14 @@ pub struct HeaderControls {
     /// Quantize, humanize, clear, compact.
     pub edit_buttons: [Rect; 4],
     /// The generation: the style list, ♫; drums, bass, chords; the scale
-    /// and the key.
+    /// and the key; the pattern's groove list and its amount knob.
     pub style: Rect,
     pub generate: Rect,
     pub parts: [Rect; 3],
     pub scale: Rect,
     pub key: Rect,
+    pub groove: Rect,
+    pub groove_amount: Rect,
     /// The macros, as [`MACROS`] lists them: energy and complexity in the
     /// generation card, variation in the live card.
     pub macros: [Rect; 3],
@@ -316,6 +320,9 @@ pub fn header_controls(scale: Scale) -> HeaderControls {
     c.open();
     let ([style, generate], parts) = c.rows([124, 20], [46, 46, 48]);
     let ([scale_spin], [key]) = c.rows([86], [86]);
+    // The groove list over nothing: its knob is beside it, as the macros'.
+    let ([groove], []) = c.rows([86], []);
+    let groove_amount = c.knob(GROOVE_AMOUNT_LABEL, MACRO_KNOB_W);
     let [(_, energy), (_, complexity), (_, variation)] = MACROS;
     let (energy, complexity) = (c.knob(energy, MACRO_KNOB_W), c.knob(complexity, MACRO_KNOB_W));
     c.close();
@@ -373,6 +380,8 @@ pub fn header_controls(scale: Scale) -> HeaderControls {
         parts,
         scale: scale_spin,
         key,
+        groove,
+        groove_amount,
         macros: [energy, complexity, variation],
         evolve,
         perform,

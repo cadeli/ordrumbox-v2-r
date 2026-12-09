@@ -1,5 +1,6 @@
-//! A track's groove: how late each step of a beat plays and how hard it hits,
-//! the swing being one groove among others.
+//! A groove: how late each step of a beat plays and how hard it hits, the
+//! swing being one groove among others. A pattern has one, which its tracks
+//! play unless a track has its own ([`crate::Pattern::groove_of`]).
 
 use crate::json::{Object, Value};
 use crate::record::JsonField;
@@ -7,6 +8,9 @@ use crate::song::BEATS_PER_MEASURE;
 
 /// Longest table of a groove: one entry per step of a beat of the finest grid.
 pub const MAX_GROOVE_STEPS: usize = 8;
+/// The amount a groove picked where none played (amount 0) plays at, so the
+/// pick is heard.
+pub const PICKED_GROOVE_AMOUNT: f64 = 0.5;
 
 /// What a step of the grid does to its notes, at full amount: its delay, in
 /// beats, and the velocity it adds (negative: takes off).
@@ -17,7 +21,8 @@ pub struct GrooveStep {
 }
 
 /// A groove: a table repeated over the steps of each beat, scaled by the
-/// track's `grooveAmount`. An empty table is straight time.
+/// `grooveAmount` of the pattern or the track that plays it. An empty table
+/// is straight time.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Groove {
     steps: Vec<GrooveStep>,
@@ -30,14 +35,30 @@ struct Preset {
     velocity: &'static [f64],
 }
 
-/// The grooves the editor offers, straight time first.
-const PRESETS: [Preset; 6] = [
+/// The grooves the editor offers, straight time first. Those that move the
+/// time and the velocity together keep their delays short, so that the
+/// amount that makes their accents heard swings without blurring the grid.
+const PRESETS: [Preset; 13] = [
     Preset { name: "Straight", timing: &[], velocity: &[] },
     Preset { name: "Swing 16th", timing: &[0.0, 1.0], velocity: &[] },
     Preset { name: "Swing 8th", timing: &[0.0, 0.0, 1.0, 0.0], velocity: &[] },
     Preset { name: "Shuffle", timing: &[0.0, 1.0, 0.0], velocity: &[] },
     Preset { name: "Laid back", timing: &[0.0, 0.25, 0.5, 0.25], velocity: &[] },
+    // Laid back's mirror: the off-steps rush ahead of the beat.
+    Preset { name: "Pushed", timing: &[0.0, -0.25, -0.5, -0.25], velocity: &[] },
     Preset { name: "Accent", timing: &[], velocity: &[0.5, -0.3, 0.2, -0.3] },
+    // The off-steps soft, the 8th between them half way: hi-hats and shakers.
+    Preset { name: "Ghost notes", timing: &[], velocity: &[0.0, -0.6, -0.3, -0.6] },
+    // A light 16th swing with soft off-steps.
+    Preset { name: "Funk 16th", timing: &[0.0, 0.25, 0.0, 0.25], velocity: &[0.2, -0.5, 0.0, -0.5] },
+    // A 16th swing that lifts the off-beat 8th.
+    Preset { name: "House 16th", timing: &[0.0, 0.3, 0.0, 0.3], velocity: &[0.0, -0.3, 0.3, -0.3] },
+    // The second 16th late, the third early, the first and the last leaned on.
+    Preset { name: "Samba", timing: &[0.0, 0.2, -0.1, 0.1], velocity: &[0.3, -0.2, 0.0, 0.2] },
+    // Small, uneven pushes and pulls, as a player's hands.
+    Preset { name: "Loose", timing: &[0.0, 0.12, -0.08, 0.2], velocity: &[0.1, -0.2, 0.05, -0.15] },
+    // Every step late but the third, the beat itself too: a dragging feel.
+    Preset { name: "Drunk", timing: &[0.15, 0.35, -0.1, 0.3], velocity: &[0.0, -0.1, 0.1, -0.2] },
 ];
 
 impl Groove {
@@ -68,6 +89,20 @@ impl Groove {
         }
         let timing: Vec<f64> = (0..count).map(|i| f64::from(u8::from(i == 1))).collect();
         Self::from_tables(&timing, &[])
+    }
+
+    /// A track's own swing of `resolution` at `amount`, as the generators set
+    /// it: `None`, the pattern's groove, when it does not swing.
+    #[must_use]
+    pub fn track_swing(resolution: i32, amount: f64) -> Option<Self> {
+        Some(Self::swing(resolution)).filter(|swing| amount > 0.0 && !swing.is_straight())
+    }
+
+    /// Whether a track's groove `own` is one the generators may set: none of
+    /// its own, or a swing ([`Self::track_swing`]), not one the user chose.
+    #[must_use]
+    pub fn is_generated(own: Option<&Self>) -> bool {
+        own.is_none_or(|groove| groove.swing_resolution().is_some())
     }
 
     /// The resolution of the swing this groove is ([`Self::swing`]; 1 when

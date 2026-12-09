@@ -1,16 +1,54 @@
-//! Editing patterns and the song settings: add, move, rename, tempo, length, tags.
+//! Editing patterns and the song settings: add, move, rename, tempo, length,
+//! tags, groove.
 
 use ordrumbox_core::steps::MAX_BEATS;
 
 use super::{Editor, UndoStep};
 use crate::history::Change;
-use ordrumbox_core::Pattern;
+use ordrumbox_core::groove::PICKED_GROOVE_AMOUNT;
 use ordrumbox_core::ids::{slugify, unique_id};
-use ordrumbox_core::pattern::DEFAULT_BEAT_COUNT;
+use ordrumbox_core::pattern::{DEFAULT_BEAT_COUNT, GROOVE_AMOUNT_RANGE};
 use ordrumbox_core::song::{DEFAULT_BPM, clamp_bpm};
+use ordrumbox_core::{Groove, Pattern, num};
 use std::collections::HashSet;
 
 impl Editor {
+    /// The groove of pattern `p` set to `groove`, which its tracks without
+    /// one of their own play, at [`PICKED_GROOVE_AMOUNT`] when it played
+    /// none; whether it changed (one undo step).
+    pub fn set_pattern_groove(&mut self, p: usize, groove: Groove) -> bool {
+        let name = groove.preset_name().unwrap_or("custom");
+        self.edit_changes(
+            p,
+            |_| format!("Set groove → {name}"),
+            |pattern| {
+                if pattern.groove_amount == 0.0 && !groove.is_straight() {
+                    pattern.groove_amount = PICKED_GROOVE_AMOUNT;
+                }
+                pattern.groove = groove;
+            },
+        )
+    }
+
+    /// The amount of the groove of pattern `p` set to `amount`, kept within
+    /// its range; a drag is one undo step. Whether it changed.
+    pub fn set_pattern_groove_amount(&mut self, p: usize, amount: f64) -> bool {
+        if !amount.is_finite() {
+            return false;
+        }
+        let (min, max) = GROOVE_AMOUNT_RANGE;
+        let amount = amount.clamp(min, max);
+        let revision = self.revision;
+        let coalesce = Some(format!("pattern:{p}:grooveAmount"));
+        self.edit(
+            p,
+            |_| format!("Set groove amount → {}", num::text(amount)),
+            coalesce,
+            |pattern| pattern.groove_amount = amount,
+        );
+        self.revision != revision
+    }
+
     /// A new empty pattern named `name` (a name taken gets a number:
     /// `Verse 2`; none: [`Editor::new_pattern_name`]), with an id no pattern
     /// of the library has.

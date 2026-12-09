@@ -95,14 +95,30 @@ impl Editor {
         let mut keys: Vec<&str> = updates.iter().map(|(k, _)| *k).filter(|k| Track::is_setting(k)).collect();
         keys.sort_unstable();
         let coalesce = undo.join_key(|| format!("track:{p}:{t}:{}", keys.join(",")));
+        let updates = self.with_own_groove(p, t, updates);
         self.edit_track(
             p,
             t,
             |track| desc.map_or_else(|| format!("Update {}", track.name), str::to_owned),
             coalesce,
-            |track| apply_updates(track, updates),
+            |track| apply_updates(track, &updates),
         )
         .is_some()
+    }
+
+    /// `updates` of track `t` of pattern `p`, with the pattern's groove as
+    /// the track's own when they set the groove amount of a track that plays
+    /// the pattern's: the amount moved is the track's, and the groove heard
+    /// stays the same.
+    fn with_own_groove<'u>(&self, p: usize, t: usize, updates: &'u [(&'u str, Value)]) -> Vec<(&'u str, Value)> {
+        let sets = |key: &str| updates.iter().any(|(k, _)| Track::canonical_key(k) == Some(key));
+        let mut updates_with = updates.to_vec();
+        let Some(pattern) = self.library.patterns.get(p) else { return updates_with };
+        if sets("grooveAmount") && !sets("groove") && pattern.tracks.get(t).is_some_and(|track| track.groove.is_none())
+        {
+            updates_with.push(("groove", pattern.groove.to_value()));
+        }
+        updates_with
     }
 
     /// [`Self::update_track`] on every track of pattern `p`, `updates(t, track)`

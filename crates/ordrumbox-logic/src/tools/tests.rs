@@ -173,6 +173,23 @@ fn a_track_is_updated_or_added() {
 }
 
 #[test]
+fn the_pattern_groove_is_set_by_name_and_amount() {
+    let mut b = bench();
+    let set = call(&mut b, "setPatternGroove", r#"{"patternName":"rock","groove":"Swing 16th"}"#).unwrap();
+    assert_eq!(set.to_json(), r#"{"groove":"Swing 16th","grooveAmount":0.5}"#, "heard at once");
+    let set = call(&mut b, "setPatternGroove", r#"{"patternName":"rock","amount":0.1}"#).unwrap();
+    assert_eq!(set.to_json(), r#"{"groove":"Swing 16th","grooveAmount":0.1}"#);
+    let loaded = call(&mut b, "loadPattern", r#"{"patternName":"rock"}"#).unwrap();
+    assert_eq!(get(&loaded, &["grooveAmount"]).as_f64(), Some(0.1));
+    let mut error = |args: &str| call(&mut b, "setPatternGroove", args).unwrap_err();
+    assert!(
+        error(r#"{"patternName":"rock","groove":"Wobble"}"#).starts_with("groove: \"Wobble\" is none of Straight,")
+    );
+    assert_eq!(error(r#"{"patternName":"rock","amount":2}"#), "amount: 2 is outside 0 to 1");
+    assert_eq!(error(r#"{"patternName":"rock"}"#), "give a groove, an amount, or both");
+}
+
+#[test]
 fn patterns_are_listed_and_set() {
     let mut b = bench();
     let created = call(&mut b, "createNewPattern", r#"{"patternName":"house"}"#).unwrap();

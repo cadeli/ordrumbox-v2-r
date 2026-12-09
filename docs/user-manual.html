@@ -474,11 +474,13 @@ empty.</p>
 <tr><td><strong>HUMAN</strong></td><td>Humanize: the same notes played a little off, as by hand (<strong>Edit › Humanize...</strong>).</td></tr>
 <tr><td><strong>CLEAR</strong></td><td>Every note of the pattern removed, its tracks kept.</td></tr>
 <tr><td><strong>COMPACT</strong></td><td>Each track's loop cut to the part it repeats.</td></tr>
-<tr><td rowspan="7"><strong>GENERATE</strong></td><td>Style list</td><td>The 14 styles, the learned styles, or random: the style <strong>♫</strong> makes the pattern in. Picking one changes no note.</td></tr>
+<tr><td rowspan="9"><strong>GENERATE</strong></td><td>Style list</td><td>The 14 styles, the learned styles, or random: the style <strong>♫</strong> makes the pattern in. Picking one changes no note.</td></tr>
 <tr><td><strong>♫</strong> (<kbd>Shift</kbd>+<kbd>B</kbd>)</td><td>Make the pattern again in its style: its tracks, meter and lines, and the session's tempo. A track the style names keeps its sound and settings; the others go. Draws a new seed.</td></tr>
 <tr><td><strong>DRUMS</strong> <strong>BASS</strong> <strong>CHORDS</strong></td><td>New drum, bass or chord lines in the style, once: auto mode stays as it is (<strong>Generate › Generate drums / bass / chords</strong>).</td></tr>
 <tr><td>Scale spinner</td><td>The scale the pattern's generated bass and chord lines are in (<em>minor</em> until one is chosen).</td></tr>
 <tr><td>Key spinner, +0 to +11</td><td>The semitones the pattern's generated lines move up.</td></tr>
+<tr><td>Groove list</td><td>The pattern's groove: which steps of each beat play late or hard (the presets of the track's Loop tab). Every track whose Loop tab says <em>Pattern</em> plays it; picked while the amount is 0, it plays at 0.5. It changes no note, and plays at once.</td></tr>
+<tr><td><strong>GRV</strong> knob, 0–1</td><td>How much of the pattern's groove plays: its delays, in beats, and its accents. One undo step per drag.</td></tr>
 <tr><td><strong>Energy</strong> knob, 0–100 (50 = unchanged)</td><td>Scales the hits and densities of all lines, ×0.5 to ×1.5.</td></tr>
 <tr><td><strong>Complexity</strong> knob, 0–100 (50 = unchanged)</td><td>Shifts the complexity and syncopation of every drum part, −100 to +100.</td></tr>
 <tr><td rowspan="4"><strong>LIVE</strong></td><td><strong>EVOLVE</strong> LED, at the right of the title band</td><td>Lit while the pattern's tracks are in auto mode; a click puts every unlocked track in auto mode, or out of it. A track in auto gets new lines as it plays.</td></tr>
@@ -697,8 +699,8 @@ after). An LFO that is off shows <em>sine</em>, the wave its LED turns it on at;
 <tr><th>Control</th><th>Range</th><th>What it does</th></tr>
 <tr><td><strong>Steps per Beat</strong></td><td>1–8</td><td>The track's grid (<kbd>Ctrl</kbd>+<kbd>G</kbd> steps through it). Tracks may differ: 3 for triplets, 4 for sixteenths…</td></tr>
 <tr><td><strong>Loop Length</strong></td><td>1 step to the track's length</td><td>The track loops after this many steps (<strong>Pattern › Loop one step shorter</strong>: one shorter). Polyrhythms come from tracks of different lengths.</td></tr>
-<tr><td><strong>Groove</strong></td><td>a list</td><td>Which steps of each beat play late or hard: Straight, Swing 16th, Swing 8th, Shuffle (for triplets), Laid back, Accent. A table of its own, loaded from a file, shows as Custom. Swing 16th and Swing 8th are for a grid of 4 steps a beat. Picking one on a track whose amount is 0 sets the amount to 0.5.</td></tr>
-<tr><td><strong>Amount</strong></td><td>0–1</td><td>How much of the groove plays: its delays, in beats, and its accents. 0.33 on Shuffle is a triplet feel.</td></tr>
+<tr><td><strong>Groove</strong></td><td>a list</td><td>Which steps of each beat play late or hard. <em>Pattern</em> (a new track's): the pattern's groove, set in the header's GENERATE card. Else the track's own, which it plays whatever the pattern's: Straight; Swing 16th, Swing 8th, Shuffle (for triplets); Laid back and Pushed (the off-steps behind or ahead of the beat); Accent and Ghost notes (velocity only); Funk 16th and House 16th (a light swing with soft off-steps); Samba; Loose and Drunk (uneven, as played by hand). A table of its own, loaded from a file, shows as Custom. They are made for a grid of 4 steps a beat. Picking one on a track whose amount is 0 sets the amount to 0.5.</td></tr>
+<tr><td><strong>Amount</strong></td><td>0–1</td><td>How much of the groove plays: its delays, in beats, and its accents. 0.33 on Shuffle is a triplet feel. On a track that plays the pattern's groove it shows the pattern's amount; moving it gives the track that groove as its own, at the amount set.</td></tr>
 </table>
 
 <h3>Generate tab</h3>

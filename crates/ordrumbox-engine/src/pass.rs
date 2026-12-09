@@ -145,8 +145,8 @@ pub struct PassContext<'a> {
     pub first_tick: u64,
 }
 
-/// How late a note plays, in ticks, at its groove's `own_beats` (its track's,
-/// or a song lane's).
+/// How late a note plays, in ticks, at its groove's `own_beats` (its track's
+/// or its pattern's, at its amount or a song lane's).
 fn groove_ticks(own_beats: f64) -> f64 {
     own_beats * f64::from(TICK)
 }
@@ -265,8 +265,9 @@ pub fn build_pass(pattern: &Pattern, number: u64, rng: &mut Rng, context: PassCo
                 continue;
             }
             let track = &pattern.tracks[note.track];
-            let frame = note_frame(tick, groove_ticks(note.groove_beats(track, track.groove_amount)), per_tick, frames);
-            let note = &note.grooved(track, track.groove_amount);
+            let (groove, amount) = pattern.groove_of(track);
+            let frame = note_frame(tick, groove_ticks(note.groove_beats(groove, amount)), per_tick, frames);
+            let note = &note.grooved(groove, amount);
             let lfo_tick = context.first_tick + u64::from(tick);
             let Some(assigned) = context.sounds.get(note.track) else { continue };
             let voice = Voice { strip: note.track, lfo_tick, bpm };
@@ -525,6 +526,32 @@ mod tests {
         assert_eq!(events(2, &mut cache), [(1, 0), (2, 2)]);
         // The song is 3 measures long: measure 3 is measure 0 again.
         assert_eq!(events(3, &mut cache), [(0, 0), (1, 1), (2, 0)]);
+    }
+
+    #[test]
+    fn a_track_plays_the_pattern_s_groove_unless_it_has_its_own() {
+        // A 16th on step 1 on each track; the pattern swings a quarter beat.
+        let (library, _) = Library::parse(
+            r#"{"patterns":[{"id":"a","name":"a","groove":{"timing":[0,1]},"grooveAmount":0.25,"tracks":[
+                {"name":"HAT","notes":[{"beat":0,"step":1}]},
+                {"name":"KICK","groove":{},"notes":[{"beat":0,"step":1}]}]}]}"#,
+        )
+        .unwrap();
+        let bank = one_sample_bank(None);
+        let sounds = [TrackSound::Sample(0), TrackSound::Sample(0)];
+        let (scales, synths) = (Scales::default(), SynthPresets::default());
+        let context = PassContext {
+            bank: &bank,
+            sounds: &sounds,
+            scales: &scales,
+            synths: &synths,
+            sample_rate: 48_000.0,
+            first_tick: 0,
+        };
+        let pass = build_pass(&library.patterns[0], 0, &mut Rng::new(1), context, 120.0);
+        let frames: Vec<(usize, u64)> = pass.events.iter().map(|e| (e.sound.track(), e.frame)).collect();
+        // 24 000 frames a beat at 120 bpm: the 16th at 6 000, swung by 6 000 more.
+        assert_eq!(frames, [(1, 6_000), (0, 12_000)], "KICK straight of its own, HAT on the pattern's swing");
     }
 
     /// A one-track pattern of two notes (beats 0 and 2) with `lfo` as its transpose LFO, played by `sound`:

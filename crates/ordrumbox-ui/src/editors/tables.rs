@@ -146,6 +146,20 @@ pub const NUMERIC_SELECTS: [&str; 3] = ["delayBeats", "filterSlope", "chokeGroup
 
 /// What the groove select shows for a groove that is none of the presets.
 pub const CUSTOM_GROOVE: &str = "Custom";
+/// What a track's groove select shows when the track plays its pattern's groove.
+pub const PATTERN_GROOVE: &str = "Pattern";
+
+/// The groove presets, then `Custom`: what the pattern's groove select offers.
+#[must_use]
+pub fn groove_names() -> Vec<String> {
+    Groove::preset_names().chain(std::iter::once(CUSTOM_GROOVE)).map(str::to_owned).collect()
+}
+
+/// What groove select shows for `groove`: its preset, else `Custom`.
+#[must_use]
+pub fn groove_name(groove: &Groove) -> &'static str {
+    groove.preset_name().unwrap_or(CUSTOM_GROOVE)
+}
 
 /// What a select of a track setting offers: values and labels.
 pub fn track_select_options(key: &str) -> (Vec<String>, Vec<String>) {
@@ -166,10 +180,8 @@ pub fn track_select_options(key: &str) -> (Vec<String>, Vec<String>) {
             let values = std::iter::once(String::new()).chain(groups.clone()).collect();
             (values, std::iter::once("off".to_owned()).chain(groups).collect())
         }
-        "groove" => {
-            let names: Vec<String> = Groove::preset_names().map(str::to_owned).collect();
-            (names.iter().cloned().chain(std::iter::once(CUSTOM_GROOVE.to_owned())).collect(), Vec::new())
-        }
+        // The pattern's groove first: what a track plays without one of its own.
+        "groove" => (std::iter::once(PATTERN_GROOVE.to_owned()).chain(groove_names()).collect(), Vec::new()),
         "autoVariant" => {
             // Every melodic variant (a bass track plays the bass ones, a chord track the others).
             let mut names = vec![String::new()];

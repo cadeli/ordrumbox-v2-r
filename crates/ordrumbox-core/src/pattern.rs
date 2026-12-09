@@ -1,9 +1,10 @@
-//! A pattern: length, tags and tracks,
+//! A pattern: length, tags, groove and tracks,
 //! loaded and saved.
 
+use crate::groove::Groove;
 use crate::json::{Object, Value};
 use crate::pattern_macros::{Macro, Macros};
-use crate::record::{Issue, refusal};
+use crate::record::{Issue, JsonField, refusal};
 use crate::steps::MAX_LOADED_BEATS;
 use crate::track::{MAX_TRACKS, Track};
 
@@ -30,6 +31,11 @@ pub struct Pattern {
     pub description: String,
     pub tags: Vec<String>,
     pub tracks: Vec<Track>,
+    /// The groove every track plays unless it has its own; straight time by default.
+    pub groove: Groove,
+    /// How much of the pattern's groove plays, 0–1 ([`GROOVE_AMOUNT_RANGE`]): the delay, in beats,
+    /// of its latest step.
+    pub groove_amount: f64,
     /// The generation macros (`composeEnergy`…).
     pub macros: Macros,
     /// Other keys (`autoGenre`, `autoKeyOffset`, `autoScale`…), kept and written back.
@@ -38,6 +44,8 @@ pub struct Pattern {
 
 /// Beats of a new pattern or track: one measure of 4/4.
 pub const DEFAULT_BEAT_COUNT: i32 = 4;
+/// The amounts a groove plays at, the pattern's as a track's (`grooveAmount`).
+pub const GROOVE_AMOUNT_RANGE: (f64, f64) = (0.0, 1.0);
 
 impl Default for Pattern {
     fn default() -> Self {
@@ -48,6 +56,8 @@ impl Default for Pattern {
             description: String::new(),
             tags: Vec::new(),
             tracks: Vec::new(),
+            groove: Groove::default(),
+            groove_amount: 0.0,
             macros: Macros::default(),
             extra: Object::new(),
         }
@@ -77,6 +87,16 @@ impl Pattern {
     #[must_use]
     pub fn style_tag(&self) -> Option<&str> {
         self.tags.iter().map(|tag| tag.trim()).find(|tag| !tag.is_empty() && !crate::tags::is_feature(tag))
+    }
+
+    /// The groove `track` plays and how much of it: its own when it has one,
+    /// else the pattern's.
+    #[must_use]
+    pub fn groove_of<'a>(&'a self, track: &'a Track) -> (&'a Groove, f64) {
+        match &track.groove {
+            Some(own) => (own, track.groove_amount),
+            None => (&self.groove, self.groove_amount),
+        }
     }
 
     /// The current name of a pattern key (a web-version name read as its current one).
@@ -119,6 +139,17 @@ impl Pattern {
                     Some(tags) => pattern.tags = tags,
                     None => issue(key, refusal(value)),
                 },
+                "groove" => match Groove::from_json(value) {
+                    Some(groove) => pattern.groove = groove,
+                    None => issue(key, Groove::refusal(value)),
+                },
+                "grooveAmount" => {
+                    let (min, max) = GROOVE_AMOUNT_RANGE;
+                    match value.as_f64().filter(|n| (min..=max).contains(n)) {
+                        Some(amount) => pattern.groove_amount = amount,
+                        None => issue(key, refusal(value)),
+                    }
+                }
                 "tracks" => {}
                 key if let Some(m) = Macro::from_key(key) => {
                     if let Err(message) = pattern.macros.read(m, value) {
@@ -167,6 +198,12 @@ impl Pattern {
         }
         if !self.tags.is_empty() {
             object.insert("tags", Value::Array(self.tags.iter().map(|t| Value::from(t.as_str())).collect()));
+        }
+        if self.groove != defaults.groove {
+            object.insert("groove", self.groove.to_value());
+        }
+        if self.groove_amount != defaults.groove_amount {
+            object.insert("grooveAmount", Value::Number(self.groove_amount));
         }
         self.macros.write(&mut object);
         for (key, value) in self.extra.iter() {
@@ -253,6 +290,25 @@ mod tests {
         let (pattern, issues) = load(&format!(r#"{{"tracks":[{tracks}]}}"#));
         assert_eq!(pattern.tracks.len(), MAX_TRACKS + 1);
         assert_eq!(issues, [Issue::new("p.tracks", "65 tracks, only the first 64 play")]);
+    }
+
+    #[test]
+    fn a_track_plays_its_own_groove_else_the_pattern_s() {
+        let (pattern, issues) = load(
+            r#"{"groove":{"timing":[0,1]},"grooveAmount":0.2,
+                "tracks":[{"name":"HAT"},{"name":"KICK","groove":{},"grooveAmount":0.5}]}"#,
+        );
+        assert!(issues.is_empty(), "{issues:?}");
+        let [hat, kick] = [&pattern.tracks[0], &pattern.tracks[1]];
+        assert_eq!(pattern.groove_of(hat), (&Groove::swing(2), 0.2), "no groove of its own: the pattern's");
+        assert_eq!(pattern.groove_of(kick), (&Groove::default(), 0.5), "straight of its own");
+        assert_eq!(
+            pattern.to_json().to_json(),
+            r#"{"groove":{"timing":[0,1]},"grooveAmount":0.2,"tracks":[{"name":"HAT"},{"name":"KICK","groove":{},"grooveAmount":0.5}]}"#
+        );
+        let (pattern, issues) = load(r#"{"groove":{"timing":[9]},"grooveAmount":2}"#);
+        assert_eq!((pattern.groove, pattern.groove_amount), (Groove::default(), 0.0));
+        assert_eq!(issues.iter().map(|i| i.at.as_str()).collect::<Vec<_>>(), ["p.groove", "p.grooveAmount"]);
     }
 
     #[test]

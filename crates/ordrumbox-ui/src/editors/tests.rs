@@ -175,6 +175,7 @@ fn view(track: &Track) -> TrackView<'_> {
         synths: Choice { values: vec!["none".into()], labels: Vec::new(), selected: 0 },
         lfo: Vec::new(),
         bpm: 120.0,
+        pattern_groove_amount: 0.0,
         compose: Some(ComposeView {
             style: "house".into(),
             shown: ordrumbox_logic::compose::TrackCompose {

@@ -248,8 +248,8 @@ pub(crate) fn set_meter(track: &mut Track, style: &Style) {
         track.notes.clear();
     }
     track.loop_steps = Some(track.beat_count * track.steps_per_beat);
-    if track.groove.swing_resolution().is_some() {
-        track.groove = if style.swing_amount > 0.0 { Groove::swing(style.swing_resolution) } else { Groove::default() };
+    if Groove::is_generated(track.groove.as_ref()) {
+        track.groove = Groove::track_swing(style.swing_resolution, style.swing_amount);
         track.groove_amount = style.swing_amount;
     }
 }

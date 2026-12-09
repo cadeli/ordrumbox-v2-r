@@ -1,13 +1,14 @@
 //! The header's widgets, on the metal and cards of `view/header.rs`: the
 //! transport and tempo, the pattern (its list, its length, its name, notes
 //! and tags), its editing, its generation (style, the drum, bass and chord
-//! lines, scale, key, energy and complexity), what plays live (Evolve,
+//! lines, scale, key, groove, energy and complexity), what plays live (Evolve,
 //! Perform, the variation macro, the triggers), the kit and the views. Every
 //! control that acts on the whole pattern is here; the menus keep them too.
 //! In the song view, a spectrum of the sound playing takes the place of the
 //! edit and generation cards, and the song's buttons that of the pattern's
 //! and the live card's (`session_song_cards.rs`).
 
+use ordrumbox_core::pattern::GROOVE_AMOUNT_RANGE;
 use ordrumbox_core::pattern_macros::{MACRO_MAX, MACRO_NEUTRAL};
 use ordrumbox_core::scales::OCTAVE;
 use ordrumbox_core::steps::MAX_BEATS;
@@ -20,6 +21,7 @@ use super::session_panel::PanelLayout;
 use super::session_types::{PlayMode, Workspace};
 use crate::canvas::{Canvas, Rgb, fit};
 use crate::control::{Spec, Style};
+use crate::editors;
 use crate::font;
 use crate::menu::Command;
 use crate::panel::hardware::CARD_HEAD;
@@ -285,7 +287,8 @@ impl Session {
     }
 
     /// The generation card: the pattern's style, ♫, the line buttons, its
-    /// scale and key; the macros (variation in the live card).
+    /// scale and key, its groove and the groove's amount; the macros
+    /// (variation in the live card).
     fn generation_items(&self, layout: &mut PanelLayout, pattern: &Pattern, c: &HeaderControls) {
         let styles = self.generators.shown_styles();
         let style = pattern.extra.get(generate::STYLE_KEY).and_then(|g| g.as_str()).unwrap_or_default();
@@ -300,6 +303,16 @@ impl Session {
         command_buttons(layout, &PART_BUTTONS, c.parts);
         layout.items.push(Item::new(Some(Id::PatternScale), c.scale, scale_spin(pattern)));
         layout.items.push(Item::new(Some(Id::PatternKey), c.key, key_spin(pattern)));
+        let values = editors::groove_names();
+        let selected = values.iter().position(|v| v == editors::groove_name(&pattern.groove)).unwrap_or(0);
+        let groove = Kind::Select { labels: values.clone(), values, selected };
+        layout.items.push(Item::new(Some(Id::PatternGroove), c.groove, groove));
+        let (min, max) = GROOVE_AMOUNT_RANGE;
+        let spec = Spec::knob(min, max, 0.01, min);
+        let amount = pattern.groove_amount;
+        let label = Some(view::GROOVE_AMOUNT_LABEL.into());
+        let kind = Kind::Value { spec, value: amount, label, text: crate::control::fmt(amount), lfo: false };
+        layout.items.push(Item::new(Some(Id::PatternGrooveAmount), c.groove_amount, kind));
         for (rect, (m, label)) in c.macros.iter().zip(view::MACROS) {
             let value = pattern.macros.get(m);
             let spec = Spec::knob(0.0, MACRO_MAX, 1.0, MACRO_NEUTRAL);

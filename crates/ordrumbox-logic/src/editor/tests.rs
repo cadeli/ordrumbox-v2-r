@@ -2,9 +2,10 @@ use super::*;
 use crate::UndoStep;
 use crate::generate::MelodicKind;
 use ordrumbox_core::drum_taxonomy::HAT_CHOKE_GROUP;
+use ordrumbox_core::groove::PICKED_GROOVE_AMOUNT;
 use ordrumbox_core::note::ACCENTED_VELOCITY;
 use ordrumbox_core::track::MAX_TRACKS;
-use ordrumbox_core::{Note, Scales, Styles};
+use ordrumbox_core::{Groove, Note, Scales, Styles};
 
 #[test]
 fn an_accent_toggles_on_the_notes_of_a_step_in_one_undo_step() {
@@ -136,6 +137,32 @@ fn update_track_clamps_and_filters() {
     assert_eq!(e.history().undo_len(), 1);
     assert!(e.toggle_track(0, 1, "mute"));
     assert!(pattern(&e).tracks[1].mute);
+}
+
+#[test]
+fn the_pattern_groove_is_set_in_one_step_and_a_track_amount_makes_it_its_own() {
+    let mut e = editor();
+    let swing = Groove::preset("Swing 16th").unwrap();
+    assert!(e.set_pattern_groove(0, swing.clone()));
+    assert_eq!((&pattern(&e).groove, pattern(&e).groove_amount), (&swing, PICKED_GROOVE_AMOUNT), "heard at once");
+    assert!(!e.set_pattern_groove(0, swing.clone()), "no change, no step");
+    for (i, amount) in [0.1, 0.2, 7.0].into_iter().enumerate() {
+        e.set_clock(Some(i as f64 * 100.0));
+        assert!(e.set_pattern_groove_amount(0, amount));
+    }
+    assert_eq!(pattern(&e).groove_amount, 1.0, "kept within its range");
+    assert_eq!(e.history().undo_len(), 2, "the drag is one step");
+    assert!(!e.set_pattern_groove_amount(0, f64::NAN));
+    let kick = &pattern(&e).tracks[0];
+    assert_eq!(pattern(&e).groove_of(kick), (&swing, 1.0), "a track plays the pattern's groove");
+
+    // The amount moved on a track that plays the pattern's groove: that groove becomes its own.
+    e.update_track(0, 0, &[("grooveAmount", Value::Number(0.3))], None, UndoStep::Own);
+    let kick = &pattern(&e).tracks[0];
+    assert_eq!((kick.groove.as_ref(), kick.groove_amount), (Some(&swing), 0.3));
+    assert!(e.set_pattern_groove(0, Groove::default()));
+    assert_eq!(pattern(&e).groove_of(&pattern(&e).tracks[0]), (&swing, 0.3), "its own stays");
+    assert_eq!(pattern(&e).groove_of(&pattern(&e).tracks[1]), (&Groove::default(), 1.0));
 }
 
 #[test]

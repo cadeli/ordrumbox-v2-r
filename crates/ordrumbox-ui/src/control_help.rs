@@ -95,6 +95,10 @@ pub fn help(id: Id) -> Option<Help> {
         Id::Command(command) => command_help(command)?,
         Id::PatternScale => ["Scale", "the scale the next bass and chord lines are generated in"],
         Id::PatternKey => ["Key", "semitones the next generated lines move up"],
+        Id::PatternGroove => {
+            ["Groove", "which steps of the beat play late or hard, on every track without a groove of its own"]
+        }
+        Id::PatternGrooveAmount => ["Groove amount", "how much of the pattern's groove plays: its delays, in beats"],
         Id::View(view) => view_help(view),
         Id::Mode(PlayMode::Pattern) => ["Pattern", "Space plays one pattern, over and over, whatever the view"],
         Id::Mode(PlayMode::Song) => {

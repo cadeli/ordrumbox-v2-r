@@ -154,13 +154,13 @@ pub(super) fn random_density(g: &mut AutoGenerator<'_>, track: &Track) -> f64 {
 
 /// The style's swing on a melodic track, ±0.08 when it swings at all.
 fn apply_style_swing(g: &mut AutoGenerator<'_>, track: &mut Track, style: &Style) {
-    if track.groove.swing_resolution().is_none() {
+    if !Groove::is_generated(track.groove.as_ref()) {
         return; // a groove of the user's own
     }
     let jitter = (g.random() * 2.0 - 1.0) * 0.08;
     let amount = if style.swing_amount > 0.0 { style.swing_amount + jitter } else { 0.0 };
     track.groove_amount = round2(clamp(amount, 0.0, 0.45));
-    track.groove = if track.groove_amount > 0.0 { Groove::swing(style.swing_resolution) } else { Groove::default() };
+    track.groove = Groove::track_swing(style.swing_resolution, track.groove_amount);
 }
 
 /// The variation amounts of a generated track, when it has

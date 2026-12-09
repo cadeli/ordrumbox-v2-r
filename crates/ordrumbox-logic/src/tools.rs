@@ -9,9 +9,10 @@
 use crate::UndoStep;
 use ordrumbox_core::json::{Object, Value};
 use ordrumbox_core::names::normalize_name;
+use ordrumbox_core::pattern::GROOVE_AMOUNT_RANGE;
 use ordrumbox_core::song::{MAX_BPM, MIN_BPM, clamp_bpm};
 use ordrumbox_core::track::DEFAULT_STEPS_PER_BEAT;
-use ordrumbox_core::{Library, Note, Rng, Scales, SetField, Styles, Track};
+use ordrumbox_core::{Groove, Library, Note, Rng, Scales, SetField, Styles, Track};
 
 use crate::compose;
 use ordrumbox_core::steps::MAX_BEATS;
@@ -58,6 +59,7 @@ impl Tools<'_> {
             "setPatternBeatCount" => self.set_beat_count(args),
             "setPatternTags" => self.set_tags(args),
             "setPatternDescription" => self.set_description(args),
+            "setPatternGroove" => self.set_groove(args),
             "compactPattern" => self.compact_pattern(args),
             "listStyles" => Ok(self.list_styles()),
             "listScales" => Ok(self.list_scales()),
@@ -110,6 +112,11 @@ impl Tools<'_> {
         let mut json = pattern_summary(p, pattern);
         if let Some(object) = json.as_object_mut() {
             object.insert("description", Value::from(pattern.description.as_str()));
+            if let Some(groove) = groove_json(pattern).as_object() {
+                for (key, value) in groove.iter() {
+                    object.insert(key, value.clone());
+                }
+            }
             object.insert("tracks", Value::Array(pattern.tracks.iter().map(track_json).collect()));
         }
         Ok(json)
@@ -400,6 +407,34 @@ impl Tools<'_> {
         let description = text(args, "description")?;
         self.editor.set_pattern_description(p, description);
         Ok(object([("description", Value::from(description))]))
+    }
+
+    /// The pattern's groove (a preset, by name) and its amount, either or
+    /// both: what its tracks without a groove of their own play.
+    fn set_groove(&mut self, args: &Value) -> Result<Value, String> {
+        let p = self.pattern_arg(args)?;
+        let groove = match optional_text(args, "groove")? {
+            Some(name) => Some(Groove::preset(name).ok_or_else(|| {
+                let names: Vec<&str> = Groove::preset_names().collect();
+                format!("groove: \"{name}\" is none of {}", names.join(", "))
+            })?),
+            None => None,
+        };
+        let amount = optional_number(args, "amount")?;
+        let (min, max) = GROOVE_AMOUNT_RANGE;
+        if let Some(amount) = amount.filter(|a| !(min..=max).contains(a)) {
+            return Err(format!("amount: {amount} is outside {min} to {max}"));
+        }
+        if groove.is_none() && amount.is_none() {
+            return Err("give a groove, an amount, or both".into());
+        }
+        if let Some(groove) = groove {
+            self.editor.set_pattern_groove(p, groove);
+        }
+        if let Some(amount) = amount {
+            self.editor.set_pattern_groove_amount(p, amount);
+        }
+        Ok(groove_json(&self.library().patterns[p]))
     }
 
     fn compact_pattern(&mut self, args: &Value) -> Result<Value, String> {

@@ -264,17 +264,20 @@ pub(super) fn lfo_strip(rows: &mut Rows, track: &Track, i: u8, target: &LfoTarge
     rows.y += knob_row_h(s) + FX_STRIP_GAP * s;
 }
 
-/// The loop tab of `track`, its groove amount at the value `moved` gives it
-/// (a song lane's, while it plays) when it gives one.
-pub(super) fn loop_tab(rows: &mut Rows, track: &Track, moved: &[(&'static str, f64)], state: &EditorState) {
+/// The loop tab of the track of `view`, its groove amount at the value its
+/// `lfo` gives it (a song lane's, while it plays) when it gives one, else the
+/// amount of the groove it plays (its own, or its pattern's).
+pub(super) fn loop_tab(rows: &mut Rows, view: &TrackView<'_>, state: &EditorState) {
     let (timing, groove) = LOOP_PROPS.split_at(2);
     for (title, props) in [("TIMING", timing), ("GROOVE", groove)] {
-        rows.group(title, |rows| loop_rows(rows, track, props, moved, state));
+        rows.group(title, |rows| loop_rows(rows, view, props, state));
     }
 }
 
 /// The rows of the loop tab's props `props`.
-fn loop_rows(rows: &mut Rows, track: &Track, props: &[Prop], moved: &[(&'static str, f64)], state: &EditorState) {
+fn loop_rows(rows: &mut Rows, view: &TrackView<'_>, props: &[Prop], state: &EditorState) {
+    let (track, moved) = (view.track, view.lfo.as_slice());
+    let amount = if track.groove.is_some() { track.groove_amount } else { view.pattern_groove_amount };
     let spb = track.steps_per_beat;
     let max_steps = f64::from(track.beat_count * spb);
     for p in props {
@@ -287,7 +290,7 @@ fn loop_rows(rows: &mut Rows, track: &Track, props: &[Prop], moved: &[(&'static 
                 value_spec(&Prop { max: max_steps, ..*p }, p.min, false),
                 Format::LoopLength(spb),
             ),
-            key => (moved_value(moved, key).unwrap_or(track.groove_amount), value_spec(p, default, false), p.format),
+            key => (moved_value(moved, key).unwrap_or(amount), value_spec(p, default, false), p.format),
         };
         if p.key == "grooveAmount" {
             groove_select(rows, track, state);
@@ -297,7 +300,8 @@ fn loop_rows(rows: &mut Rows, track: &Track, props: &[Prop], moved: &[(&'static 
     }
 }
 
-/// The loop tab's groove: a preset of its table (`Custom` for one of the file's own).
+/// The loop tab's groove: the pattern's, or a preset of its table (`Custom`
+/// for one of the file's own).
 fn groove_select(rows: &mut Rows, track: &Track, state: &EditorState) {
     let key = "groove";
     let choice = select_choice(track, key, state);

@@ -231,6 +231,19 @@ Each change of behaviour, with the snapshots it rewrote, or "No snapshot changed
 says what was true when it was written; when a later change undoes part of it, that part is taken out of it, so that
 no two entries contradict each other.
 
+Pattern groove (UI-05); no snapshot changed:
+
+- A pattern has a groove and an amount (`groove`, `grooveAmount` in its JSON, written only when set), which the
+  header's GENERATE card sets (groove list, GRV knob). A track plays it unless it has a groove of its own: a
+  track's `groove` is now optional, absent meaning the pattern's. A file's track with a groove written keeps it as
+  its own; one with none, or an old straight `swingResolution`, plays the pattern's, straight in those files.
+- The track's groove list starts with *Pattern*. Its Amount shows the amount the track plays; moved on a track
+  that plays the pattern's groove, it makes that groove the track's own (`Editor::update_track`).
+- The generators set a swing as the track's own only when the style swings; otherwise the track plays the
+  pattern's groove (it was straight of its own). Style learning reads the groove each drum track plays.
+- New groove presets: Pushed, Ghost notes, Funk 16th, House 16th, Samba, Loose, Drunk.
+- MCP: `setPatternGroove`; `loadPattern` answers the pattern's `groove` and `grooveAmount`.
+
 Grid (clicks as in the piano roll); no snapshot changed:
 
 - A click on an empty step adds a note and selects it; on a note it selects it, a double-click deletes it, a drag

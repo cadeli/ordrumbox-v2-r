@@ -13,7 +13,7 @@ use crate::json_record;
 use crate::lfo;
 use crate::note::{Note, decode_notes, encode_notes};
 use crate::num::round2;
-use crate::pattern::DEFAULT_BEAT_COUNT;
+use crate::pattern::{DEFAULT_BEAT_COUNT, GROOVE_AMOUNT_RANGE};
 use crate::record::{Issue, JsonField, SetField, check_duplicate, past_max};
 use crate::steps::{MAX_BEATS, MAX_LOADED_BEATS, MAX_LOADED_STEPS, MAX_LOADED_STEPS_PER_BEAT};
 
@@ -36,9 +36,11 @@ json_record! {
         steps_per_beat: i32 = DEFAULT_STEPS_PER_BEAT => "stepsPerBeat",
         /// Loop point in steps; `None` loops over the track length.
         loop_steps: Option<i32> = None => "loopLength" | "loopAtStep",
-        /// Timing and velocity of each step of a beat; straight time when empty.
-        groove: Groove = Groove::default() => "groove",
-        /// How much of the groove plays, 0–1: the delay, in beats, of its latest step.
+        /// The track's own groove, which it plays in place of its pattern's
+        /// (`Pattern::groove_of`); `None`: it plays the pattern's.
+        groove: Option<Groove> = None => "groove",
+        /// How much of its own groove plays, 0–1: the delay, in beats, of its
+        /// latest step. Without a groove of its own, the pattern's amount plays.
         groove_amount: f64 = 0.0 => "grooveAmount" | "swingAmount",
         volume: f64 = 1.0 => "volume" | "velocity",
         /// LFO objects (`{freq, min, max, phase, type}`) are kept as written
@@ -172,7 +174,7 @@ const VALUE_RANGES: [(&str, f64, f64); 50] = [
     ("stepsPerBeat", 1.0, MAX_STEPS_PER_BEAT as f64),
     ("loopLength", 0.0, 1024.0),
     ("chokeGroup", 1.0, MAX_CHOKE_GROUPS as f64),
-    ("grooveAmount", 0.0, 1.0),
+    ("grooveAmount", GROOVE_AMOUNT_RANGE.0, GROOVE_AMOUNT_RANGE.1),
     ("filterCutoff", MIN_FILTER_FREQ, MAX_FILTER_FREQ),
     ("filterQ", MIN_FILTER_Q, MAX_FILTER_Q),
     ("filterSlope", 12.0, 24.0),
@@ -394,8 +396,9 @@ impl Track {
             }
         }
         track.auto_mode |= toolbar_auto;
+        // A straight swing plays the pattern's groove, straight in those files.
         if let Some(resolution) = swing_resolution.filter(|_| !object.contains_key("groove")) {
-            track.groove = Groove::swing(resolution);
+            track.groove = Some(Groove::swing(resolution)).filter(|groove| !groove.is_straight());
         }
         if !object.get("pan").is_some_and(|pan| pan.as_f64().is_some()) {
             track.pan = pan_from_track_name(&track.name);
@@ -619,7 +622,7 @@ mod tests {
     fn an_old_swing_is_read_as_a_groove() {
         let (track, issues) = load(r#"{"name":"HAT","swingResolution":2,"swingAmount":0.3}"#);
         assert!(issues.is_empty(), "{issues:?}");
-        assert_eq!((track.groove.clone(), track.groove_amount), (Groove::swing(2), 0.3));
+        assert_eq!((track.groove.clone(), track.groove_amount), (Some(Groove::swing(2)), 0.3));
         assert!(track.extra.is_empty(), "no key kept as unknown");
         assert_eq!(
             track.to_json().to_json(),
@@ -627,7 +630,9 @@ mod tests {
             "written as a groove only"
         );
         let (track, _) = load(r#"{"name":"HAT","swingResolution":3,"groove":{"timing":[0,0.5]},"grooveAmount":0.3}"#);
-        assert_eq!(track.groove.swing_resolution(), None, "the groove written wins over the old grid");
+        assert_eq!(track.groove.and_then(|g| g.swing_resolution()), None, "the groove written wins over the old grid");
+        let (track, _) = load(r#"{"name":"HAT","swingResolution":1,"swingAmount":0.3}"#);
+        assert_eq!(track.groove, None, "a straight swing plays the pattern's groove");
         let (_, issues) = load(r#"{"swingResolution":"two"}"#);
         assert_eq!(issues.len(), 1);
         assert_eq!(issues[0].at, "t.swingResolution");

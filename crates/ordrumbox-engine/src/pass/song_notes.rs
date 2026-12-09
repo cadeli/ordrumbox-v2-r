@@ -1,6 +1,6 @@
 //! What a song's automation lanes do to its notes as they start: a
-//! transpose lane sets their pitch, a groove lane how much of the track's groove
-//! plays (a swing in pairs of steps on a straight track), a probability lane whether they play. A note takes the
+//! transpose lane sets their pitch, a groove lane how much of the groove the track
+//! plays (its own or its pattern's; a swing in pairs of steps when it is straight), a probability lane whether they play. A note takes the
 //! lanes' values on its step; the track's own where they set nothing.
 
 use std::borrow::Cow;
@@ -58,23 +58,24 @@ impl NoteLanes {
     }
 
     /// `note` of `track` with the lanes' transpose in place of the track's and
-    /// the velocity the groove, at the lane's amount, gives its step.
-    pub(super) fn apply(&self, note: &Hit, track: &Track) -> Hit {
-        let mut note = note.grooved(track, self.groove.unwrap_or(track.groove_amount));
+    /// the velocity the groove it plays (`groove`, at its amount) gives its
+    /// step at the lane's amount.
+    pub(super) fn apply(&self, note: &Hit, track: &Track, (groove, amount): (&Groove, f64)) -> Hit {
+        let mut note = note.grooved(groove, self.groove.unwrap_or(amount));
         if let Some(transpose) = self.transpose {
             note.pitch += transpose - track.transpose;
         }
         note
     }
 
-    /// How late `note` of `track` plays, in beats. The lane's value is a
-    /// groove amount, as the track's own: the track's groove at that amount,
-    /// or a swing in pairs of steps when the track is straight; without a
-    /// lane, the track's amount.
-    pub(super) fn groove_beats(&self, note: &Hit, track: &Track) -> f64 {
+    /// How late `note` plays, in beats, its track playing `groove` at its
+    /// amount (its own or its pattern's). The lane's value is a groove
+    /// amount: the groove at that amount, or a swing in pairs of steps when
+    /// the groove is straight; without a lane, the groove's own amount.
+    pub(super) fn groove_beats(&self, note: &Hit, (groove, own_amount): (&Groove, f64)) -> f64 {
         match self.groove {
-            Some(amount) if track.groove.is_straight() => Groove::swing(SWING_PAIR).timing_beats(note.step, amount),
-            amount => note.groove_beats(track, amount.unwrap_or(track.groove_amount)),
+            Some(amount) if groove.is_straight() => Groove::swing(SWING_PAIR).timing_beats(note.step, amount),
+            amount => note.groove_beats(groove, amount.unwrap_or(own_amount)),
         }
     }
 }
@@ -128,14 +129,15 @@ mod tests {
         let track = Track { name: "BASS".into(), transpose: 5.0, ..Track::default() };
         let lanes =
             [lane("BASS", AutomationTarget::Transpose, 8, 0.75), lane("BASS", AutomationTarget::Groove, 8, 0.25)];
+        let straight = (&Groove::default(), 0.0);
         let before = NoteLanes::at(&lanes, &track, 7);
-        assert_eq!(before.apply(&hit(1, 2.0), &track).pitch, 2.0, "the track's transpose kept");
-        assert_eq!(before.groove_beats(&hit(1, 0.0), &track), 0.0, "a straight track");
+        assert_eq!(before.apply(&hit(1, 2.0), &track, straight).pitch, 2.0, "the track's transpose kept");
+        assert_eq!(before.groove_beats(&hit(1, 0.0), straight), 0.0, "a straight track");
         let after = NoteLanes::at(&lanes, &track, 8);
-        assert_eq!(after.apply(&hit(1, 2.0), &track).pitch + track.transpose, 14.0, "+12 in place of +5");
-        let swing = [0, 1, 2, 3].map(|step| after.groove_beats(&hit(step, 0.0), &track));
+        assert_eq!(after.apply(&hit(1, 2.0), &track, straight).pitch + track.transpose, 14.0, "+12 in place of +5");
+        let swing = [0, 1, 2, 3].map(|step| after.groove_beats(&hit(step, 0.0), straight));
         assert_eq!(swing, [0.0, 0.25, 0.0, 0.25], "a straight track swung in pairs");
-        let triplets = Track { groove: Groove::swing(3), ..track };
-        assert_eq!([1, 2, 4].map(|step| after.groove_beats(&hit(step, 0.0), &triplets)), [0.25, 0.0, 0.25]);
+        let triplets = (&Groove::swing(3), 0.5);
+        assert_eq!([1, 2, 4].map(|step| after.groove_beats(&hit(step, 0.0), triplets)), [0.25, 0.0, 0.25]);
     }
 }

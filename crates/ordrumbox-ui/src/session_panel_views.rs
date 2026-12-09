@@ -225,6 +225,7 @@ impl Session {
         self.show_lanes_on_knobs(t, &mut lfo);
         let bpm = self.playing_bpm();
         let compose = self.compose_view(track);
+        let pattern_groove_amount = self.pattern().map_or(0.0, |p| p.groove_amount);
         Some(TrackView {
             track,
             title,
@@ -237,6 +238,7 @@ impl Session {
             synths,
             lfo,
             bpm,
+            pattern_groove_amount,
             compose,
         })
     }

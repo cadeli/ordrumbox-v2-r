@@ -188,8 +188,9 @@ impl SongPassParts<'_> {
             if !lanes.plays(rng) {
                 continue;
             }
-            let note = &lanes.apply(note, track);
-            let groove = groove_ticks(lanes.groove_beats(note, track));
+            let groove = pattern.groove_of(track);
+            let note = &lanes.apply(note, track, groove);
+            let groove = groove_ticks(lanes.groove_beats(note, groove));
             let frame = note_frame(t, groove, self.per_tick, self.frames);
             let voice = Voice { strip, lfo_tick: tick, bpm: self.bpm };
             if let Some(sound) = sound_for(pattern, note, assigned, voice, &pass_context, patches) {

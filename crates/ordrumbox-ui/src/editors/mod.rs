@@ -80,6 +80,8 @@ pub struct TrackView<'a> {
     pub lfo: Vec<(&'static str, f64)>,
     /// Tempo the track plays at (the delay's beats may not fit at it).
     pub bpm: f64,
+    /// The amount of the pattern's groove, which the track plays without a groove of its own.
+    pub pattern_groove_amount: f64,
     /// A drum track: how it plays its pattern's style.
     pub compose: Option<ComposeView>,
 }
