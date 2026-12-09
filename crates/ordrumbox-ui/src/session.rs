@@ -225,6 +225,8 @@ mod session_song_mouse;
 mod session_song_value;
 #[path = "session_song_zoom.rs"]
 mod session_song_zoom;
+#[path = "session_spin.rs"]
+mod session_spin;
 #[path = "session_start_view.rs"]
 mod session_start_view;
 #[path = "session_synth.rs"]

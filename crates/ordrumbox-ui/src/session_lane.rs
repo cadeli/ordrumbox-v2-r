@@ -72,7 +72,7 @@ impl Session {
 
     /// The lane's setting (velocity, chance...).
     pub(super) fn lane_prop(&self) -> Option<&'static Prop> {
-        LANES.get(usize::from(self.editors.lane)).and_then(|(key, _)| editors::note_prop(key))
+        editors::lane_prop(usize::from(self.editors.lane))
     }
 
     /// Pick the lane's setting from the list's value.

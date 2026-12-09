@@ -225,9 +225,7 @@ fn draw_zone(canvas: &mut Canvas, view: &RollView, layout: &RollLayout, zone: &R
 /// The lane under the grid: one setting of each note of the page, a bar per
 /// note, side by side when several notes share a step.
 fn draw_lane(canvas: &mut Canvas, view: &RollView, layout: &RollLayout) {
-    let Some(prop) = crate::editors::LANES.get(view.lane).and_then(|(key, _)| crate::editors::note_prop(key)) else {
-        return;
-    };
+    let Some(prop) = crate::editors::lane_prop(view.lane) else { return };
     let bars = LaneBars { track: view.track, prop, selected: view.selected, color: view.color };
     crate::view::draw_lane(canvas, &layout.lane_geometry(view), Some(bars));
 }

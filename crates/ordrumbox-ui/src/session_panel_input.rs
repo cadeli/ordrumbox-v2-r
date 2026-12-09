@@ -84,9 +84,9 @@ impl Session {
                 self.chrome.widgets.focus = Some(id);
                 self.open_select(id, item.rect, values, labels, selected);
             }
-            Kind::Spin { values, labels, selected, .. } => {
+            Kind::Spin { values, selected, .. } => {
                 self.chrome.widgets.focus = Some(id);
-                self.press_spin(item.rect, (id, values, labels, selected), (x, y), scale);
+                self.press_spin(item.rect, (id, values, selected), (x, y), (scale, shift));
             }
             Kind::TwoState { values, selected, .. } => {
                 self.chrome.widgets.focus = Some(id);
@@ -101,13 +101,14 @@ impl Session {
     }
 
     /// A press on choice spin `rect` (`id`, its options and the one shown) at
-    /// `(x, y)`: its ▲ or ▼ steps, its screen opens its list.
+    /// `(x, y)`: its ▲ or ▼ steps, its screen is held (a drag steps, a
+    /// click opens its list: `session_spin.rs`).
     fn press_spin(
         &mut self,
         rect: panel::Rect,
-        (id, values, labels, selected): (Id, Vec<String>, Vec<String>, usize),
+        (id, values, selected): (Id, Vec<String>, usize),
         (x, y): (i32, i32),
-        scale: Scale,
+        (scale, shift): (Scale, bool),
     ) {
         let [down, screen, up] = panel::spin_parts(rect, scale);
         // A button is one step a click, however fast the clicks.
@@ -117,7 +118,7 @@ impl Session {
                 self.select(id, value);
             }
         } else if screen.contains(x, y) {
-            self.open_select(id, screen, values, labels, selected);
+            self.hold_spin(id, selected, y, shift);
         }
     }
 
@@ -273,6 +274,9 @@ impl Session {
         if let Some(drag) = self.song_panel.held_bar() {
             return self.song_bar_held(size, drag, x, y);
         }
+        if self.chrome.widgets.spin_drag.is_some() {
+            return self.spin_drag_move(size, y, shift);
+        }
         let (width, height, scale) = size;
         if let Some(dropdown) = self.chrome.widgets.dropdown_mut() {
             if dropdown.is_bar_held() {
@@ -315,7 +319,7 @@ impl Session {
 
     /// The mouse over the grid: the step or the track name it is on, for its tooltip; whether it changed.
     pub fn grid_hover(&mut self, size: (i32, i32, Scale), x: i32, y: i32) -> bool {
-        let is_held = self.chrome.widgets.drag.is_some()
+        let is_held = self.chrome.widgets.is_held()
             || matches!(self.chrome.grid_hold, Some(GridHold::Track(_) | GridHold::Zone(_) | GridHold::Cell(_)));
         let hover = match self.grid_spot_at(size, x, y) {
             spot @ Some(view::Spot::Cell { .. } | view::Spot::Name(_)) if !is_held => spot,
@@ -330,7 +334,7 @@ impl Session {
     /// (none while a control is dragged); whether it changed.
     pub fn control_hover(&mut self, size: (i32, i32, Scale), x: i32, y: i32) -> bool {
         let (width, height, scale) = size;
-        let hover = if self.chrome.widgets.drag.is_some() || self.chrome.covered() {
+        let hover = if self.chrome.widgets.is_held() || self.chrome.covered() {
             None
         } else {
             let layout = self.panel_layout(width, height, scale);
@@ -424,6 +428,7 @@ impl Session {
         }
         self.roll_release();
         self.release_wave_handle();
+        self.release_spin();
     }
 
     /// The right-click menu of a knob or a slider: type a value, its

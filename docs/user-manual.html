@@ -736,7 +736,7 @@ The header's VAR knob scales them.</p>
 It shows the selected note (a click in the grid or the piano roll), else the step under the
 cursor, else the track's first note. Everything is on one screen, in the synth editor's look: a card for the note's
 knobs, then a card for each group of settings. A whole number or a choice is a spinner (▲ and ▼ step, a click on its
-screen opens the list, the wheel turns it); a value that runs on is a vertical fader.</p>
+screen opens the list, a drag up or down on it steps through it, finer with Shift, the wheel turns it); a value that runs on is a vertical fader.</p>
 <figure>
   <img src="images/screenshots/note-editor.png" alt="The note editor: velocity, pitch, pan and length knobs, then the Trigger, Retrigger, Euclidean, Arpeggio and Timing cards">
   <figcaption>The note editor on the first KICK note.</figcaption>
@@ -748,7 +748,7 @@ screen opens the list, the wheel turns it); a value that runs on is a vertical f
 <tr><td><strong>Velocity</strong></td><td>0–100 %</td><td>How hard the note is hit. From 90 % it counts as an accent (<kbd>L</kbd>).</td></tr>
 <tr><td><strong>Pitch</strong></td><td>−24 to +24 st</td><td>Semitones from the track's pitch.</td></tr>
 <tr><td><strong>Pan</strong></td><td>−1 to +1</td><td>The note's stereo position.</td></tr>
-<tr><td><strong>Length</strong></td><td>0.25–16 steps (default 1)</td><td>How long the note is held: a synth note before its release, the MIDI note sent or exported. A sample plays to its own end. The piano roll draws a note out further.</td></tr>
+<tr><td><strong>Length</strong></td><td>0.25–1024 steps (default 1)</td><td>How long the note is held: a synth note before its release, the MIDI note sent or exported. A sample plays to its own end. The knob turns on a logarithmic scale (the short lengths stay fine); right-click it and type a value for an exact one. The lane sets up to 16 steps, a longer note filling its bar; the piano roll draws a note out too.</td></tr>
 </table>
 
 <h3>Cards</h3>

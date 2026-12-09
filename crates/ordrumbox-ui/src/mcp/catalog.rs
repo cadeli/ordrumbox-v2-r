@@ -488,6 +488,10 @@ mod tests {
         let cycle = notes.get("properties").unwrap().get("cycle").unwrap();
         assert_eq!(cycle.to_json(), r#"{"type":"number","minimum":1,"maximum":16}"#);
         assert!(notes.get("properties").unwrap().get("beat").is_none());
+        // The length the knob sets is the one the tools take, what the model plays.
+        let length = notes.get("properties").unwrap().get("lengthSteps").unwrap();
+        let (min, max) = (crate::editors::MIN_LENGTH_SLIDER, ordrumbox_core::note::MAX_LENGTH_STEPS);
+        assert_eq!(length.to_json(), format!(r#"{{"type":"number","minimum":{min},"maximum":{max}}}"#));
     }
 
     #[test]

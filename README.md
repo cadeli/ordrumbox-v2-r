@@ -101,7 +101,7 @@ the beats: drag its thumb, or the wheel with Shift held. The two ends of the thu
 one: the other stays), as does Ctrl+wheel around the pointer; down to one beat across. Under the
 rows, the **lane** shows one setting of the track editor's track, a bar per note (side by side
 when several notes share a step): **VELOCITY**, **CHANCE** (its probability), **RETRIG**
-(how many times it plays), **PAN**, **PITCH** (whole semitones, the middle is no change), **LENGTH** (how long it is held, in steps) or **SHIFT**
+(how many times it plays), **PAN**, **PITCH** (whole semitones, the middle is no change), **LENGTH** (how long it is held, in steps, up to 16 in the lane: a longer note fills its bar) or **SHIFT**
 (how early or late it plays, off the grid), picked by the list on its left. Click a bar to set
 its value at that height, or drag across the bars to draw them; a drag is one undo step. A bubble gives the
 value as you draw and when the pointer rests on a bar. Right-click a bar for a menu: **Reset this step** or
@@ -117,10 +117,13 @@ off (a lowpass filter, a room reverb); a delay of type none stays off.
 The **note editor** (the selected note's velocity, pitch, pan, trigger, retrigger,
 euclidean, arpeggio and timing settings) is a strip under the grid and under the piano roll, the
 views that edit notes: one card a group, all on one screen, in the synth editor's look (knobs for
-the note, spinners for whole numbers and choices, vertical faders for the rest). The track
+the note, spinners for whole numbers and choices, vertical faders for the rest). A spinner's
+screen is dragged up or down to step through it (Shift: finer); a click on it opens its list. The track
 editor, on the right, holds the track's settings only.
 
-A note's **Length** (a knob beside Velocity, Pitch and Pan, 1 step by default, a quarter of a step at least) is how
+A note's **Length** (a knob beside Velocity, Pitch and Pan, 1 step by default, from a quarter of a step to 1024
+steps; the knob turns on a logarithmic scale, so the short lengths stay fine, and right-click > type a value sets
+any of them) is how
 long a synth note is held before its release, and how long the MIDI note sent or exported
 lasts; a sample plays to its own end whatever the length. In the piano roll a note is as wide
 as it is long: drag its right edge to draw it out. The bar under the piano roll scrolls and

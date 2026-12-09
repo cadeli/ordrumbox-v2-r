@@ -28,8 +28,8 @@ un ordre.
 | UI-07 | Lever les homonymes « Auto » | P2 | cohérence | S | 2 | ✅ fait |
 | UI-08 | Un seul canal pour message, aide et toast | P2 | redondance | M | 2 | à faire |
 | UI-09 | Sélecteurs de performance + filtre de liste | P2 | inadapté | M | 2 | à faire |
-| UI-10 | Spins de compteurs remplacés ou draguables | P2 | inadapté | S | 2 | à faire |
-| UI-11 | Plage de Length cohérente avec le modèle | P2 | inadapté | S | 2 | à faire |
+| UI-10 | Spins de compteurs remplacés ou draguables | P2 | inadapté | S | 2 | ✅ fait (écran draguable) |
+| UI-11 | Plage de Length cohérente avec le modèle | P2 | inadapté | S | 2 | ✅ fait (knob log 0,25–1024) |
 | UI-12 | Retirer le logo en double | P3 | esthétique | S | 3 | à faire |
 | UI-13 | Zones réservées vides (note editor, synthé) | P3 | esthétique | M | 3 | à faire |
 | UI-14 | Largeur plancher de l'en-tête / reflow | P3 | esthétique | L | 3 | à faire |
@@ -40,8 +40,8 @@ un ordre.
 | UI-19 | Boutons NOTE et TRACK dans la carte VIEW | P2 | manquant | S | 2 | à faire |
 | UI-20 | La boucle suit le mode, pas la vue | P1 | cohérence | S | 1 | ✅ fait (option A) |
 
-Ordre conseillé : **UI-01, UI-02, UI-03, UI-04 et UI-20 sont faits** (toute la vague 1), ainsi que **UI-05**, **UI-06**, **UI-07** et **UI-18**. Reprendre à **10**, puis 11, 19
-(petits et sans arbitrage), puis 8, 9 et 5 (plus structurants), enfin la vague 3. Les tickets à
+Ordre conseillé : **UI-01, UI-02, UI-03, UI-04 et UI-20 sont faits** (toute la vague 1), ainsi que **UI-05**, **UI-06**, **UI-07**, **UI-10**, **UI-11** et **UI-18**. Reprendre à **19**
+(petit et sans arbitrage), puis 8, 9 et 5 (plus structurants), enfin la vague 3. Les tickets à
 arbitrage (UI-05, UI-08, UI-13, UI-14, UI-15, UI-16) se tranchent ensemble : plusieurs
 touchent la règle « aucun décalage de mise en page ». D1 (option A) et D2 (badges) sont tranchées.
 
@@ -362,6 +362,21 @@ touchent la règle « aucun décalage de mise en page ». D1 (option A) et D2 (b
 - **Acceptation** : un compteur se règle à 12 en un glissement ; les flèches et la molette marchent
   toujours ; rien ne bouge dans la carte.
 - **Tests** : tests de `control` sur le drag d'un spin ; `editors/tests.rs` sur les items.
+- **Ce qui a changé** : l'écran de **tout** spin (note editor, synthé) se drague : un pas tous les 8 px
+  vers le haut ou le bas (24 px avec Shift ; changer Shift en cours de geste repart du choix atteint,
+  sans saut), tenu aux deux bouts. Un clic sans pas ouvre la liste au relâchement (et non plus à
+  l'appui). Flèches, molette et touches inchangées ; les knobs n'ont pas été retenus (place, et rien
+  ne bouge dans la carte).
+  - Code : `session_spin.rs` (nouveau : `SpinDrag`, `hold_spin`, `spin_drag_move`, `release_spin`,
+    `stepped_choice`), `session_panel_input.rs` (`press_spin` tient l'écran, `mouse_move`,
+    `mouse_up`), `session_chrome.rs` (`Widgets::spin_drag`, `is_held` : pas de tooltip ni de survol
+    de grille pendant le geste), `session_hints.rs` (le hint du spin dit le drag).
+  - Un drag d'un compteur de note est un seul pas d'undo (`UndoStep::Joined`) ; sur un spin du
+    synthé ou une liste de piste, chaque pas en est un, comme à la molette.
+  - Docs : `README.md`, `docs/user-manual.html`, `CHANGELOG.md`.
+- **Tests** (faits) : `stepped_choice` en table ; `a_spin_dragged_by_its_screen_reaches_twelve_in_one_gesture`
+  (12 en un glissement, rect inchangé, un pas d'undo, Shift plus fin) ;
+  `a_spin_screen_clicked_without_a_drag_opens_its_list` (liste au clic, flèches et molette intactes).
 
 ### UI-11 — Plage de Length cohérente avec le modèle
 
@@ -379,6 +394,19 @@ touchent la règle « aucun décalage de mise en page ». D1 (option A) et D2 (b
   documentée ; une note longue reste éditable.
 - **Tests** : `editors/tests.rs` sur la plage ; test du catalogue MCP (`mcp/catalog.rs`) sur
   `lengthSteps`.
+- **Ce qui a changé** (première option) : le knob Length va de 0,25 à `MAX_LENGTH_STEPS` (1024),
+  en logarithmique (`Spec::log`, 1 pas au sixième de l'arc) ; la saisie au clic droit (« type a
+  value ») prend toute la plage. Avant, une note de 64 pas étirée au piano roll affichait 64 mais
+  revenait à 16 au moindre geste sur le knob. `note_range` (MCP) n'a plus de cas particulier : c'est
+  la plage du knob. La lane LENGTH reste linéaire de 0,25 à 16 (`MAX_LENGTH_LANE`, ex-
+  `MAX_LENGTH_SLIDER`) : une note plus longue remplit sa barre.
+  - Code : `editors/tables.rs` (`LENGTH_KEY`, `MAX_LENGTH_LANE`, `is_log_knob`, `lane_prop` : la
+    plage des barres de chaque lane, qui remplace trois copies de `LANES.get(..).and_then(note_prop)`
+    dans `session_lane.rs`, `view/grid.rs`, `piano_roll/draw.rs`), `editors/note.rs` (knob log).
+  - Docs : `README.md`, `docs/user-manual.html`, `CHANGELOG.md`.
+- **Tests** (faits) : `the_length_knob_sets_what_the_model_plays_and_its_lane_keeps_its_scale`
+  (plage, note de 64 affichée telle quelle, arc log, saisie bornée à 1024, rects inchangés, lane à
+  16) ; `the_tool_list_parses_with_the_settings` vérifie `lengthSteps` 0,25–1024 dans le schéma MCP.
 
 ### UI-12 — Retirer le logo en double
 

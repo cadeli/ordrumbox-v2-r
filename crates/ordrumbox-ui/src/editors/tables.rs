@@ -367,8 +367,8 @@ pub const NOTE_KNOBS: [(Prop, &str); 4] = [
     (prop("velocity", "Velocity", 0.0, 1.0, 0.01, Format::Percent), "%"),
     (prop("pitch", "Pitch", -24.0, 24.0, 1.0, Format::SignedPlain), "st"),
     (prop("pan", "Pan", -1.0, 1.0, 0.01, Format::Fmt), ""),
-    // In steps of the track: longer notes are drawn out in the piano roll.
-    (prop("lengthSteps", "Length", MIN_LENGTH_SLIDER, MAX_LENGTH_SLIDER, 0.25, Format::Fmt), ""),
+    // In steps of the track, as far as a note may last: a logarithmic knob (`note.rs`).
+    (prop(LENGTH_KEY, "Length", MIN_LENGTH_SLIDER, MAX_LENGTH_STEPS, 0.25, Format::Fmt), ""),
 ];
 
 /// A control of a note editor card: a fader for a value that runs on, a
@@ -441,17 +441,32 @@ pub const NOTE_GROUPS: [&[NoteRow]; NOTE_CARDS.len()] = [
     &[NoteRow::Fader(prop("shiftSteps", "Shift", -MAX_SHIFT_STEPS, MAX_SHIFT_STEPS, 0.01, Format::Percent))],
 ];
 
-/// The shortest and the longest note the note editor's slider and the lane
-/// set, in steps; the piano roll draws a note out further.
-pub const MIN_LENGTH_SLIDER: f64 = 0.25;
-pub const MAX_LENGTH_SLIDER: f64 = 16.0;
+/// The key of a note's length, in steps.
+pub const LENGTH_KEY: &str = "lengthSteps";
 
-/// The range of a note setting. Not the pitch: the knob spans two octaves,
-/// the piano roll more. The length goes past its slider, as far as the piano
-/// roll draws a note out.
+/// The shortest note the note editor's knob, the lane and the piano roll set,
+/// in steps; the knob goes up to the longest the model plays ([`MAX_LENGTH_STEPS`]).
+pub const MIN_LENGTH_SLIDER: f64 = 0.25;
+
+/// The longest note the lane sets, in steps: its bars are linear, and a
+/// longer note fills its bar (the knob and the piano roll set it).
+pub const MAX_LENGTH_LANE: f64 = 16.0;
+
+/// The lane's length: the knob's, on a shorter linear range.
+const LENGTH_LANE: Prop = prop(LENGTH_KEY, "Length", MIN_LENGTH_SLIDER, MAX_LENGTH_LANE, 0.25, Format::Fmt);
+
+/// Whether the knob of `prop` turns on a logarithmic scale: the length's,
+/// whose range spans twelve octaves.
+#[must_use]
+pub fn is_log_knob(prop: &Prop) -> bool {
+    prop.key == LENGTH_KEY
+}
+
+/// The range of a note setting, the note editor's. Not the pitch: the knob
+/// spans two octaves, the piano roll more.
 pub fn note_range(key: &str) -> Option<(f64, f64)> {
     let prop = note_prop(key).filter(|_| key != "pitch")?;
-    Some((prop.min, if key == "lengthSteps" { MAX_LENGTH_STEPS } else { prop.max }))
+    Some((prop.min, prop.max))
 }
 
 /// The note editor's setting of key `key`: a knob's, a fader's or a spin's.
@@ -462,6 +477,13 @@ pub fn note_prop(key: &str) -> Option<&'static Prop> {
     knobs.chain(rows).chain(LOCK_PROPS.iter()).find(|prop| prop.key == key)
 }
 
+/// The setting of lane `lane` of [`LANES`], with the range its bars span.
+#[must_use]
+pub fn lane_prop(lane: usize) -> Option<&'static Prop> {
+    let (key, _) = LANES.get(lane)?;
+    if *key == LENGTH_KEY { Some(&LENGTH_LANE) } else { note_prop(key) }
+}
+
 /// The note settings the grid's lane shows, one bar per step: their keys
 /// (settings of the note editor) and the labels of their tabs.
 pub const LANES: [(&str, &str); 10] = [
@@ -470,7 +492,7 @@ pub const LANES: [(&str, &str); 10] = [
     ("retriggerCount", "RETRIG"),
     ("pan", "PAN"),
     ("pitch", "PITCH"),
-    ("lengthSteps", "LENGTH"),
+    (LENGTH_KEY, "LENGTH"),
     ("shiftSteps", "SHIFT"),
     ("filterLock", "FILTER"),
     ("reverbLock", "REVERB"),

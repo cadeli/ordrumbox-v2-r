@@ -9,6 +9,11 @@
 - **Grooves**: seven new presets: Pushed, Ghost notes, Funk 16th, House 16th, Samba, Loose and Drunk.
 
 ### Changed
+- **Note length**: the note editor's Length knob goes from a quarter of a step to 1024 steps, as far as a note
+  may last (and as the MCP tools take it), on a logarithmic scale. A note drawn out in the piano roll is no longer
+  cut to 16 steps when its knob is touched. The lane still sets up to 16 steps; a longer note fills its bar.
+- **Spinners**: drag a spinner's screen up or down to step through it (Shift: finer), as a knob: a cycle of 12 is
+  one gesture. A click on the screen still opens its list; the arrows and the wheel still step one at a time.
 - **One word per concept, no more "Auto" for five things**: a track's auto mode is now **Evolve** (the Generate
   tab's switch, the grid's ↻ box, **Pattern > Track in Evolve**); the sample found by the track's name is
   **Auto sample** (the Sound tab's LED, **Auto sample on every track**, Shift+J); the kit editor's button that

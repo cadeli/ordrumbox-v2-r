@@ -166,6 +166,7 @@ fn knob(k: usize, note: &Note, slot: Rect, s: Scale) -> Item {
     let value = note.field(p.key).and_then(|v| v.as_f64()).unwrap_or(p.min);
     let spec = Spec::knob(p.min, p.max, p.step, note_default(p.key, p.min));
     let spec = if p.format == Format::Percent { spec.percent() } else { spec };
+    let spec = if super::is_log_knob(p) { spec.log() } else { spec };
     let kind =
         Kind::Value { spec, value, label: Some(p.label.to_owned()), text: p.format.value(value, unit), lfo: false };
     let w = Column::Knob(k).width(s);

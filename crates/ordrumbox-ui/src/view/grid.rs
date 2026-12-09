@@ -261,7 +261,7 @@ pub(super) fn draw_lane(canvas: &mut Canvas, pattern: &Pattern, view: &View, lay
     let track = lane_track.and_then(|t| pattern.tracks.get(t).map(|track| (t, track)));
     let spb = track.map_or(PAGE_STEPS_PER_BEAT, |(_, track)| track.steps_per_beat());
     let bars = track.and_then(|(t, track)| {
-        let prop = editors::LANES.get(lane).and_then(|(key, _)| editors::note_prop(key))?;
+        let prop = editors::lane_prop(lane)?;
         let selected = view.selected.filter(|&(st, _)| st == t).map(|(_, n)| n);
         Some(LaneBars { track, prop, selected, color: theme::track(t) })
     });

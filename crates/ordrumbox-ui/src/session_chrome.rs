@@ -7,7 +7,9 @@ use crate::scale::Scale;
 use std::path::PathBuf;
 
 use super::session_overlay::Overlay;
-use super::{menu, session_grid, session_grid_cell, session_lane, session_roll_lane, session_zone, session_zoom};
+use super::{
+    menu, session_grid, session_grid_cell, session_lane, session_roll_lane, session_spin, session_zone, session_zoom,
+};
 use crate::panel::{Dropdown, Entry, Id};
 use std::time::Instant;
 
@@ -33,6 +35,8 @@ pub(super) struct Widgets {
     pub(super) focus: Option<Id>,
     /// A knob or slider being dragged.
     pub(super) drag: Option<Drag>,
+    /// A spin held by its screen.
+    pub(super) spin_drag: Option<session_spin::SpinDrag>,
     /// The drop-down list or the text entry open over the panels.
     popup: Option<Popup>,
     /// The mouse, at its last move or press: where a text entry opens.
@@ -53,6 +57,11 @@ enum Popup {
 }
 
 impl Widgets {
+    /// Whether a control is held by the mouse: a knob, a slider, a spin.
+    pub(super) const fn is_held(&self) -> bool {
+        self.drag.is_some() || self.spin_drag.is_some()
+    }
+
     /// The drop-down list open.
     pub(super) const fn dropdown(&self) -> Option<&Dropdown> {
         match &self.popup {
