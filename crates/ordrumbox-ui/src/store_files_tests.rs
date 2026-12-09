@@ -5,29 +5,17 @@
 //! the first one's bytes and every value is the one written.
 
 use std::fs;
-use std::path::{Path, PathBuf};
 
 use ordrumbox_core::Library;
 use ordrumbox_core::json::{self, Object, Value};
 use ordrumbox_dsp::MasterSettings;
+use ordrumbox_engine::kits_from_json;
 use ordrumbox_engine::synth_model as model;
-use ordrumbox_engine::{SynthPresets, kits_from_json};
 
+use ordrumbox_test_support::{asset_text, scratch_dir};
+
+use crate::test_support::factory_synths;
 use crate::{master, store, update};
-
-/// A folder of its own for test `name`, empty.
-fn folder(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("ordrumbox-files-{name}-{}", std::process::id()));
-    if dir.exists() {
-        fs::remove_dir_all(&dir).unwrap();
-    }
-    dir
-}
-
-fn asset(name: &str) -> String {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/data").join(name);
-    fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
-}
 
 /// The text settings a synth preset takes, beside its numeric controls.
 const PRESET_TEXTS: [(&str, &str); 9] = [
@@ -71,10 +59,10 @@ fn full_preset() -> (Object, Vec<(String, Value)>) {
 
 #[test]
 fn every_synth_control_survives_saving() {
-    let dir = folder("synths");
+    let dir = scratch_dir("files-synths");
     let path = dir.join("synth_presets.json");
     let (draft, values) = full_preset();
-    let mut presets = SynthPresets::from_json(&json::parse(&asset("synth_presets.json")).unwrap()).unwrap();
+    let mut presets = factory_synths();
     presets.set("FULL", Value::Object(draft.clone()));
 
     store::save_synths(&path, &presets).unwrap();
@@ -115,7 +103,7 @@ fn full_master() -> MasterSettings {
 
 #[test]
 fn every_setting_survives_saving() {
-    let dir = folder("settings");
+    let dir = scratch_dir("files-settings");
     let path = dir.join("settings.json");
     // A key the master and update settings do not own, kept.
     fs::create_dir_all(&dir).unwrap();
@@ -151,29 +139,28 @@ fn every_setting_survives_saving() {
 
 #[test]
 fn the_shipped_files_are_written_again_unchanged() {
-    let dir = folder("shipped");
+    let dir = scratch_dir("files-shipped");
 
     let path = dir.join("library.json");
-    let (library, _) = Library::parse(&asset("library.json")).unwrap();
+    let (library, _) = Library::parse(&asset_text("library.json")).unwrap();
     store::save(&path, &library).unwrap();
     let first = fs::read_to_string(&path).unwrap();
     store::save(&path, &store::load(&path).unwrap().expect("saved").0).unwrap();
     assert_eq!(fs::read_to_string(&path).unwrap(), first, "library.json");
 
     let path = dir.join("kits.json");
-    store::save_kits(&path, &kits_from_json(&json::parse(&asset("kits.json")).unwrap()).unwrap().0).unwrap();
+    store::save_kits(&path, &kits_from_json(&json::parse(&asset_text("kits.json")).unwrap()).unwrap().0).unwrap();
     let first = fs::read_to_string(&path).unwrap();
     store::save_kits(&path, &store::load_kits(&path).unwrap().expect("saved").0).unwrap();
     assert_eq!(fs::read_to_string(&path).unwrap(), first, "kits.json");
 
     let path = dir.join("synth_presets.json");
-    store::save_synths(&path, &SynthPresets::from_json(&json::parse(&asset("synth_presets.json")).unwrap()).unwrap())
-        .unwrap();
+    store::save_synths(&path, &factory_synths()).unwrap();
     let first = fs::read_to_string(&path).unwrap();
     store::save_synths(&path, &store::load_synths(&path).unwrap().expect("saved")).unwrap();
     assert_eq!(fs::read_to_string(&path).unwrap(), first, "synth_presets.json");
     // The shipped presets are written as they are shipped.
-    assert_eq!(json::parse(&first).unwrap(), json::parse(&asset("synth_presets.json")).unwrap());
+    assert_eq!(json::parse(&first).unwrap(), json::parse(&asset_text("synth_presets.json")).unwrap());
 
     fs::remove_dir_all(dir).unwrap();
 }
@@ -182,7 +169,7 @@ fn the_shipped_files_are_written_again_unchanged() {
 /// the assets hold a preset for each base sound of the kits.
 #[test]
 fn a_factory_reset_leaves_the_shipped_presets() {
-    let dir = folder("reset-presets");
+    let dir = scratch_dir("files-reset-presets");
     fs::create_dir_all(&dir).unwrap();
     let path = dir.join("synth_presets.json");
     fs::write(&path, r#"{"OLD":{"masterVolume":0.5}}"#).unwrap();
@@ -191,7 +178,7 @@ fn a_factory_reset_leaves_the_shipped_presets() {
     assert!(aside.names.contains(&"synth_presets.json".to_owned()));
     assert_eq!(store::load_synths(&path).unwrap(), None);
 
-    let shipped = SynthPresets::from_json(&json::parse(&asset("synth_presets.json")).unwrap()).unwrap();
+    let shipped = factory_synths();
     for key in [
         "KICK_SYNTH",
         "SNARE_SYNTH",

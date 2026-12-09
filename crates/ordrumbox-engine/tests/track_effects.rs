@@ -25,7 +25,9 @@ use ordrumbox_engine::offline::{self, EXPORT_RATE, RenderSetup};
 use ordrumbox_engine::{SampleBank, SynthPresets};
 
 mod signals;
-use signals::{RATE, Wav, amplitude_at, brightness, db, edge, energy, frame, rms, span, through_wav};
+use ordrumbox_core::num::gain_to_db;
+use ordrumbox_test_support::rms;
+use signals::{RATE, Wav, amplitude_at, brightness, edge, energy, frame, span, through_wav};
 /// Length of the KICK burst.
 const BURST_SECONDS: f64 = 0.05;
 /// Length of each level of the SNARE and TOM tones, their frequency, and the
@@ -197,7 +199,7 @@ fn a_slap_delay_repeats_the_burst_once_after_its_time() {
     let source = span(&dry.left, 0.0, BURST_SECONDS + 0.01);
     let shape = correlation(echo, source);
     assert!(shape > 0.9, "the echo is the burst: correlation {shape}");
-    let level = db((energy(echo) / energy(source)).sqrt());
+    let level = gain_to_db((energy(echo) / energy(source)).sqrt());
     assert!(level > -12.0 && level < 0.0, "echo at {level:.1} dB");
     // Between the burst and the echo, and after the echo: silence (a slap has one echo).
     for (from, to) in [(0.1, 0.24), (0.35, 2.0)] {
@@ -276,7 +278,7 @@ fn the_compressor_divides_a_level_step_by_its_ratio() {
     let step = |wav: &Wav| {
         let first = rms(span(&wav.left, TONE_START + 0.2, TONE_START + TONE_SECONDS));
         let second = rms(span(&wav.left, TONE_START + TONE_SECONDS + 0.2, TONE_START + 2.0 * TONE_SECONDS));
-        db(second / first)
+        gain_to_db(second / first)
     };
     let dry = step(&snare(""));
     // Twice the level (6.02 dB), less the sample's decay over 0.4 s (0.24 dB).

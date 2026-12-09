@@ -10,16 +10,13 @@
     reason = "a test: a failed expectation fails the test"
 )]
 
-mod common;
-
-use common::scratch_dir;
-
 use std::io::{BufRead, BufReader, Write};
 use std::process::{Command, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
 
 use ordrumbox_core::json::{self, Value};
+use ordrumbox_test_support::scratch_dir;
 use ordrumbox_ui::{LibrarySource, Session, Waker, handed_output};
 
 /// The library the session starts with: held in memory, never saved.

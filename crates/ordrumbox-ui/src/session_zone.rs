@@ -283,13 +283,6 @@ mod tests {
     const CONTROL: Modifiers = Modifiers { shift: false, control: true, alt: false, logo: false };
     const NONE: Modifiers = Modifiers { shift: false, control: false, alt: false, logo: false };
 
-    /// Pick the line labelled `label` of the open menu, as a click does.
-    fn pick(s: &mut Session, label: &str) {
-        let d = s.chrome.widgets.dropdown().expect("a menu");
-        let i = d.labels.iter().position(|l| l == label).unwrap_or_else(|| panic!("{label} in {:?}", d.labels));
-        s.pick(i);
-    }
-
     fn labels(s: &Session) -> Vec<String> {
         s.chrome.widgets.dropdown().map(|d| d.labels.clone()).unwrap_or_default()
     }
@@ -436,7 +429,7 @@ mod tests {
         point(&mut ui, size, (2, 2, 0));
         assert!(ui.pointer_pressed(Button::Right));
         assert_eq!(labels(&ui.session)[..3], ["Copy notes", "Paste notes", "Add random note"]);
-        pick(&mut ui.session, "Paste notes");
+        ui.session.pick_labelled("Paste notes");
         assert_eq!(beats(&ui.session, 2), [2, 3], "KICK's row, past HAT the SNARE row is dropped");
         assert_eq!(beats(&ui.session, 1), [1, 3], "SNARE unchanged");
         let pasted = ui.session.selection.zone.expect("the zone shows the pasted notes");
@@ -446,7 +439,7 @@ mod tests {
         // The block stays in the clipboard: pasted again elsewhere.
         point(&mut ui, size, (1, 2, 0));
         assert!(ui.pointer_pressed(Button::Right));
-        pick(&mut ui.session, "Paste notes");
+        ui.session.pick_labelled("Paste notes");
         assert_eq!((beats(&ui.session, 1), beats(&ui.session, 2)), (vec![1, 2, 3], vec![3]));
     }
 
@@ -458,21 +451,21 @@ mod tests {
         point(&mut ui, size, (1, 0, 2));
         assert!(ui.pointer_pressed(Button::Right));
         assert_eq!(labels(&ui.session)[..4], ["Copy zone", "Cut zone", "Delete zone", "Add random note"]);
-        pick(&mut ui.session, "Copy zone");
+        ui.session.pick_labelled("Copy zone");
         assert!(matches!(&ui.session.selection.clipboard, Some(Clipboard::Block(b)) if b.note_count() == 3));
         assert!(ui.session.selection.zone.is_some(), "the zone stays");
         // Outside it, the step's own menu, with the zone to paste.
         point(&mut ui, size, (1, 2, 0));
         assert!(ui.pointer_pressed(Button::Right));
         assert_eq!(labels(&ui.session)[..3], ["Copy notes", "Paste notes", "Add random note"]);
-        pick(&mut ui.session, "Paste notes");
+        ui.session.pick_labelled("Paste notes");
         assert_eq!((beats(&ui.session, 1), beats(&ui.session, 2)), (vec![1, 2, 3], vec![3]));
         press(&mut ui, CONTROL, Key::Letter('Z'));
 
         drag_zone(&mut ui, size, (0, 0, 0), (1, 1, 3));
         point(&mut ui, size, (0, 1, 0));
         assert!(ui.pointer_pressed(Button::Right));
-        pick(&mut ui.session, "Cut zone");
+        ui.session.pick_labelled("Cut zone");
         assert_eq!((beats(&ui.session, 0), beats(&ui.session, 1)), (vec![2, 3], vec![3]));
         assert!(matches!(&ui.session.selection.clipboard, Some(Clipboard::Block(b)) if b.note_count() == 3));
         press(&mut ui, CONTROL, Key::Letter('Z'));
@@ -480,7 +473,7 @@ mod tests {
 
         point(&mut ui, size, (0, 0, 0));
         assert!(ui.pointer_pressed(Button::Right));
-        pick(&mut ui.session, "Delete zone");
+        ui.session.pick_labelled("Delete zone");
         assert_eq!((beats(&ui.session, 0), beats(&ui.session, 1)), (vec![2, 3], vec![3]));
         press(&mut ui, CONTROL, Key::Letter('Z'));
         assert_eq!((beats(&ui.session, 0), beats(&ui.session, 1)), (vec![0, 1, 2, 3], vec![1, 3]), "one undo step");

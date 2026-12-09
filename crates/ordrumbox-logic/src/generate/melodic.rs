@@ -434,21 +434,4 @@ mod tests {
             }
         }
     }
-
-    #[test]
-    fn the_random_table_holds_its_numbers() {
-        let config = table("random");
-        for key in ["densityMin", "densitySpread", "pitchMin", "pitchRange", "velocityMin", "velocitySpread"] {
-            assert!(config.get(key).and_then(Value::as_f64).is_some(), "random.{key}");
-        }
-    }
-
-    #[test]
-    fn a_list_with_a_non_number_is_no_list() {
-        let config = ordrumbox_core::json::parse(r#"{"a":[1,2],"b":[1,"x"],"c":3}"#).unwrap();
-        assert_eq!(nums(&config, "a"), Some(vec![1.0, 2.0]));
-        assert_eq!(nums(&config, "b"), None);
-        assert_eq!(nums(&config, "c"), None);
-        assert_eq!(nums(&config, "d"), None);
-    }
 }

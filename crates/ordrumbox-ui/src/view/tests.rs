@@ -8,7 +8,8 @@ use crate::panel::ViewButton;
 use crate::panel::hardware::CARD_HEAD;
 use crate::sample_overlay::{Overlay, Shape};
 use crate::scale::Scale;
-use ordrumbox_core::Note;
+use ordrumbox_core::{Library, Note};
+
 #[test]
 fn a_wide_grid_shows_more_beats_a_page() {
     let one = Scale::ONE;
@@ -16,7 +17,7 @@ fn a_wide_grid_shows_more_beats_a_page() {
     assert_eq!(page_beats(900, one), 8);
     assert_eq!(page_beats(1600, one), 16);
     assert_eq!(page_beats(1600, Scale::whole(2)), 8, "the same steps at twice the scale");
-    assert!(page_beats(-10, one) == BEATS_PER_PAGE);
+    assert_eq!(page_beats(-10, one), BEATS_PER_PAGE);
 }
 
 #[test]
@@ -177,8 +178,6 @@ fn the_logo_sits_right_of_the_live_card_or_not_at_all() {
         assert_eq!(narrow.logo, None, "{scale}: no room, no logo");
     }
 }
-
-use ordrumbox_core::Library;
 
 fn library() -> Library {
     Library::parse(

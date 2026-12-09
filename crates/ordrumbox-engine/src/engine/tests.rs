@@ -24,10 +24,11 @@ fn bank() -> Arc<SampleBank> {
     }]))
 }
 
-fn sample_event(frame: u64) -> Event {
-    let voice = VoiceStart {
+/// The bank's sample started at full level on `track`.
+fn sample_voice(track: usize) -> VoiceStart {
+    VoiceStart {
         sample: 0,
-        track: 0,
+        track,
         ratio: 1.0,
         peak: 1.0,
         decay: 10.0,
@@ -35,10 +36,13 @@ fn sample_event(frame: u64) -> Event {
         delay: 0,
         length: 0.0,
         shape: Default::default(),
-    };
+    }
+}
+
+fn sample_event(frame: u64) -> Event {
     Event {
         frame,
-        sound: Sound::Sample(voice),
+        sound: Sound::Sample(sample_voice(0)),
         mono: true,
         choke_group: None,
         velocity: 1.0,
@@ -107,12 +111,7 @@ fn late_next_pass_replays_the_current_one() {
 
 #[test]
 fn stop_releases_the_voices() {
-    let mut engine = engine();
-    let long = SampleBuffer::mono(vec![1.0; 48_000], 48_000);
-    engine.bank = Arc::new(SampleBank::from_samples(vec![crate::kit::BankSample {
-        buffer: long.into(),
-        ..engine.bank.samples()[0].clone()
-    }]));
+    let mut engine = long_sample_engine();
     engine.play(pass(0, &[0], 48_000));
     render(&mut engine, 1000);
     engine.stop();
@@ -149,23 +148,9 @@ fn a_silent_strip_outputs_nothing() {
 /// strips, the second of which ducks fully by the key `keys` gives it. The
 /// left output's level, once the ducking has settled.
 fn ducked_level(playing: &[usize], keys: Vec<Option<usize>>) -> f32 {
-    let mut engine = engine();
-    engine.bank = Arc::new(SampleBank::from_samples(vec![crate::kit::BankSample {
-        buffer: SampleBuffer::mono(vec![1.0; 48_000], 48_000).into(),
-        ..engine.bank.samples()[0].clone()
-    }]));
-    let voice = |track| VoiceStart {
-        sample: 0,
-        track,
-        ratio: 1.0,
-        peak: 1.0,
-        decay: 10.0,
-        pan: 0.0,
-        delay: 0,
-        length: 0.0,
-        shape: Default::default(),
-    };
-    let events = playing.iter().map(|&track| Event { sound: Sound::Sample(voice(track)), ..sample_event(0) }).collect();
+    let mut engine = long_sample_engine();
+    let events =
+        playing.iter().map(|&track| Event { sound: Sound::Sample(sample_voice(track)), ..sample_event(0) }).collect();
     let ducked = StripSettings { duck_amount: 1.0, ..StripSettings::default() };
     engine.play(Arc::new(Pass {
         frames: 48_000,
@@ -175,8 +160,7 @@ fn ducked_level(playing: &[usize], keys: Vec<Option<usize>>) -> f32 {
         keys,
         ..Pass::default()
     }));
-    let signal = render(&mut engine, 9_600);
-    signal[9_000..].iter().fold(0.0_f32, |peak, s| peak.max(s.abs()))
+    peak(&render(&mut engine, 9_600)[9_000..])
 }
 
 /// An engine whose one sample is a second at full scale: a note of it sounds
@@ -254,6 +238,7 @@ fn synth_choke_note(choke_group: Option<u8>) -> Event {
     }
 }
 
+/// The loudest sample of `signal`.
 fn peak(signal: &[f32]) -> f32 {
     signal.iter().fold(0.0_f32, |peak, s| peak.max(s.abs()))
 }
@@ -311,18 +296,12 @@ fn a_strip_ducks_by_the_key_track_it_is_given() {
 
 #[test]
 fn the_host_mix_mutes_scales_and_pans_tracks_and_scales_the_master() {
-    let long = || SampleBuffer::mono(vec![1.0; 48_000], 48_000);
     // The peak of the left output once `settle` frames are past.
     let level = |mix: HostMix, settle: usize| {
-        let mut engine = engine();
-        engine.bank = Arc::new(SampleBank::from_samples(vec![crate::kit::BankSample {
-            buffer: long().into(),
-            ..engine.bank.samples()[0].clone()
-        }]));
+        let mut engine = long_sample_engine();
         engine.set_host_mix(mix);
         engine.play(pass(0, &[0], 48_000));
-        let signal = render(&mut engine, settle + 128);
-        signal[settle..].iter().fold(0.0_f32, |peak, s| peak.max(s.abs()))
+        peak(&render(&mut engine, settle + 128)[settle..])
     };
     let mixed = |change: fn(&mut HostMix)| {
         let mut mix = HostMix::default();
@@ -379,21 +358,20 @@ fn the_live_mix_moves_the_cutoff_and_sends_of_its_tracks_and_leaves_the_rest() {
     assert_eq!(live.strip(&target, 0, 8.0_f32.exp2()).cutoff, MAX_CUTOFF);
 }
 
+/// A note of synth patch 0 on track 0 at `frame`, `length` seconds long.
+fn synth_event(frame: u64, length: f64) -> Event {
+    Event {
+        sound: Sound::Synth(SynthStart { track: 0, patch: 0, length, sample: None }),
+        mono: false,
+        ..sample_event(frame)
+    }
+}
+
 #[test]
 fn synth_notes_play_for_their_length() {
     let mut engine = engine();
     let patch = SynthPatch { peak: 0.5, volume: 1.0, ..SynthPatch::default() };
-    let event = Event {
-        frame: 64,
-        sound: Sound::Synth(SynthStart { track: 0, patch: 0, length: 0.01, sample: None }),
-        mono: false,
-        choke_group: None,
-        velocity: 1.0,
-        note: None,
-        note_frames: 0,
-        lock: None,
-        place: None,
-    };
+    let event = synth_event(64, 0.01);
     let pass = Pass {
         frames: 48_000,
         ticks: 128,
@@ -414,21 +392,10 @@ fn synth_notes_play_for_their_length() {
 /// `first_seconds` long: the engine after 9600 frames, and the signal.
 fn two_notes(patch: SynthPatch, first_seconds: f64) -> (Engine, Vec<f32>) {
     let mut engine = engine();
-    let note = |frame, length| Event {
-        frame,
-        sound: Sound::Synth(SynthStart { track: 0, patch: 0, length, sample: None }),
-        mono: false,
-        choke_group: None,
-        velocity: 1.0,
-        note: None,
-        note_frames: 0,
-        lock: None,
-        place: None,
-    };
     let pass = Pass {
         frames: 48_000,
         ticks: 128,
-        events: vec![note(64, first_seconds), note(4_800, 1.0)],
+        events: vec![synth_event(64, first_seconds), synth_event(4_800, 1.0)],
         strips: vec![StripSettings::default()],
         patches: vec![patch],
         ..Pass::default()
@@ -452,7 +419,6 @@ fn a_legato_note_touching_the_one_before_does_not_attack_again() {
     use ordrumbox_dsp::synth::patch::{Adsr, VoiceMode};
     let envelope = Adsr { attack: 0.0, decay: 0.01, sustain: 0.2, release: 0.05 };
     let patch = SynthPatch { peak: 0.5, volume: 1.0, voice_mode: VoiceMode::Legato, envelope, ..SynthPatch::default() };
-    let peak = |signal: &[f32]| signal.iter().fold(0.0_f32, |peak, s| peak.max(s.abs()));
     // The first note ends a fraction of a frame before or after the second starts.
     for off_frames in [-0.4, 0.0, 0.4] {
         let first_seconds = (4_800.0 - 64.0 + off_frames) / f64::from(RATE);
@@ -708,11 +674,6 @@ fn echo_pass(echo_send: f32) -> Arc<Pass> {
     Arc::new(pass)
 }
 
-/// The loudest sample of `signal` within `range`.
-fn loudest_in(signal: &[f32], range: std::ops::Range<usize>) -> f32 {
-    signal[range].iter().fold(0.0_f32, |m, s| m.max(s.abs()))
-}
-
 /// Where the echo of the hit at frame 0 sounds, before the next pass.
 const ECHO_WINDOW: std::ops::Range<usize> = 3_500..4_700;
 
@@ -720,12 +681,12 @@ const ECHO_WINDOW: std::ops::Range<usize> = 3_500..4_700;
 fn a_send_plays_the_echo_of_a_hit_and_none_without_it() {
     let mut dry = engine();
     dry.play(echo_pass(0.0));
-    assert!(loudest_in(&render(&mut dry, 4_700), ECHO_WINDOW) < 1e-4, "no send, no echo");
+    assert!(peak(&render(&mut dry, 4_700)[ECHO_WINDOW]) < 1e-4, "no send, no echo");
     let mut sent = engine();
     sent.play(echo_pass(1.0));
     let signal = render(&mut sent, 4_700);
-    assert!(loudest_in(&signal, ECHO_WINDOW) > 1e-2, "an echo 0.75 beat later");
-    assert!(loudest_in(&signal, 3_000..3_500) < 1e-4, "not before");
+    assert!(peak(&signal[ECHO_WINDOW]) > 1e-2, "an echo 0.75 beat later");
+    assert!(peak(&signal[3_000..3_500]) < 1e-4, "not before");
 }
 
 #[test]
@@ -739,7 +700,7 @@ fn a_send_opened_for_a_moment_lets_the_echo_play_on() {
     let mut signal = render(&mut engine, 1_024);
     engine.set_host_mix(HostMix::default());
     signal.extend(render(&mut engine, 4_700 - 1_024));
-    assert!(loudest_in(&signal, ECHO_WINDOW) > 1e-2, "the echo plays after the send closed");
+    assert!(peak(&signal[ECHO_WINDOW]) > 1e-2, "the echo plays after the send closed");
 }
 
 #[test]
@@ -747,5 +708,5 @@ fn a_muted_track_sends_nothing() {
     let mut engine = engine();
     engine.set_host_mix(HostMix { muted: 1, ..HostMix::default() });
     engine.play(echo_pass(1.0));
-    assert!(loudest_in(&render(&mut engine, 4_700), 0..4_700) < 1e-4);
+    assert!(peak(&render(&mut engine, 4_700)[0..4_700]) < 1e-4);
 }

@@ -205,6 +205,7 @@ mod tests {
 
     use super::super::SynthVoice;
     use super::super::patch::{SynthBypass, SynthPatch};
+    use ordrumbox_test_support::rms;
 
     /// A held saw of oscillator 1 at 100 Hz, unfiltered, 1 s at 48 kHz: left and right.
     fn saw(unison_count: usize, unison_detune: f64, unison_spread: f64) -> [Vec<f32>; 2] {
@@ -224,10 +225,6 @@ mod tests {
         let (mut left, mut right) = (vec![0.0; 48_000], vec![0.0; 48_000]);
         voice.render(48_000.0, 0, &[], &mut left, &mut right);
         [left, right]
-    }
-
-    fn rms(signal: &[f32]) -> f64 {
-        (signal.iter().map(|&x| f64::from(x).powi(2)).sum::<f64>() / signal.len() as f64).sqrt()
     }
 
     #[test]

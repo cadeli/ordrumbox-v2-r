@@ -412,6 +412,17 @@ mod tests {
         layout.items.into_iter().find(|i| pick(i)).expect("an item")
     }
 
+    /// The draft of the preset open in the synth editor.
+    fn draft(s: &Session) -> &Object {
+        &s.synth_editor.edit.as_ref().expect("the synth editor is open").draft
+    }
+
+    /// Where `field` is among the synth editor's fields.
+    fn field_index(s: &Session, field: &str) -> u16 {
+        let fields = synth_view::all_fields(draft(s));
+        u16::try_from(fields.iter().position(|f| f == field).expect(field)).expect("few fields")
+    }
+
     fn center(r: Rect) -> (i32, i32) {
         (r.x + r.w / 2, r.y + r.h / 2)
     }
@@ -422,8 +433,7 @@ mod tests {
         s.toggle_synth();
         assert_eq!(s.synth_editor.edit.as_ref().map(|e| e.key.as_str()), Some("b"));
         // VCO2's wave, two clicks on its ▲: VCO2 switches on (gain 0.5), the preset follows.
-        let fields = synth_view::all_fields(&s.synth_editor.edit.as_ref().unwrap().draft);
-        let wave = fields.iter().position(|f| f == "vco2.wave").unwrap() as u16;
+        let wave = field_index(&s, "vco2.wave");
         let spin = item(&s, |i| i.id == Some(Id::SynthField(wave)));
         assert!(matches!(spin.kind, Kind::Spin { selected: 0, .. }), "{:?}", spin.kind);
         let up = crate::panel::spin_parts(spin.rect, Scale::ONE)[2];
@@ -435,7 +445,7 @@ mod tests {
         assert_eq!(model::number(preset.as_object().unwrap(), "vco2.gain"), Some(0.5));
         assert!(s.saving.library.pending(), "saved with the library");
         // A knob: VCO1's gain, with the wheel.
-        let fi = fields.iter().position(|f| f == "vco1.gain").unwrap() as u16;
+        let fi = field_index(&s, "vco1.gain");
         let knob = item(&s, |i| i.id == Some(Id::SynthField(fi)));
         let (x, y) = center(knob.rect);
         s.wheel(SIZE, x, y, 2, false, false);
@@ -443,7 +453,7 @@ mod tests {
         // Revert: as it was.
         s.synth_button(SynthButton::Revert);
         assert_eq!(s.synths.presets.get("b").unwrap().to_json(), r#"{"vco1":{"gain":0.5}}"#);
-        assert_eq!(model::number(&s.synth_editor.edit.as_ref().unwrap().draft, "vco2.gain"), Some(0.0));
+        assert_eq!(model::number(draft(&s), "vco2.gain"), Some(0.0));
     }
 
     #[test]
@@ -456,7 +466,7 @@ mod tests {
             s.set_size((w, h, scale));
             let (built, layout) = s.synth_built((w, h, scale)).expect("the editor");
             let (bottom, right) = (layout.area.y + layout.area.h, layout.area.x + layout.area.w);
-            for group in model::groups(&s.synth_editor.edit.as_ref().unwrap().draft) {
+            for group in model::groups(draft(&s)) {
                 assert!(built.cards.iter().any(|c| c.group == group), "scale {scale}: {group} shown");
             }
             for card in &built.cards {
@@ -474,8 +484,7 @@ mod tests {
         let mut s = session();
         s.toggle_synth();
         let preset = |s: &Session| s.synths.presets.get("b").unwrap().as_object().unwrap().clone();
-        let fields = synth_view::all_fields(&s.synth_editor.edit.as_ref().unwrap().draft);
-        let fi = fields.iter().position(|f| f == "lfo.retrigger").unwrap() as u16;
+        let fi = field_index(&s, "lfo.retrigger");
         assert_eq!(model::get(&preset(&s), "lfo.retrigger"), None);
         s.synth_activate(Id::SynthField(fi));
         assert_eq!(model::get(&preset(&s), "lfo.retrigger"), Some(&Value::Bool(true)));
@@ -485,7 +494,7 @@ mod tests {
     fn the_lfo_sync_is_a_spin_wide_enough_for_its_longest_option() {
         let mut s = session();
         s.toggle_synth();
-        let fields = synth_view::all_fields(&s.synth_editor.edit.as_ref().unwrap().draft);
+        let fields = synth_view::all_fields(draft(&s));
         for lfo in ["lfo", "lfo2"] {
             let fi = fields.iter().position(|f| *f == format!("{lfo}.sync")).unwrap() as u16;
             let spin = item(&s, |i| i.id == Some(Id::SynthField(fi)));
@@ -495,7 +504,7 @@ mod tests {
             assert!(crate::canvas::text_width("1/16T", Scale::ONE) <= screen.w - 2, "{lfo}: {screen:?}");
         }
         // Three clicks up: the fourth option, as the preset writes it.
-        let fi = fields.iter().position(|f| f == "lfo2.sync").unwrap() as u16;
+        let fi = field_index(&s, "lfo2.sync");
         let spin = item(&s, |i| i.id == Some(Id::SynthField(fi)));
         let (x, y) = center(crate::panel::spin_parts(spin.rect, Scale::ONE)[2]);
         for _ in 0..3 {
@@ -509,8 +518,7 @@ mod tests {
     fn an_lfo_wave_is_a_spin_that_draws_it() {
         let mut s = session();
         s.toggle_synth();
-        let fields = synth_view::all_fields(&s.synth_editor.edit.as_ref().unwrap().draft);
-        let fi = fields.iter().position(|f| f == "lfo.wave").unwrap() as u16;
+        let fi = field_index(&s, "lfo.wave");
         let spin = item(&s, |i| i.id == Some(Id::SynthField(fi)));
         assert!(matches!(&spin.kind, Kind::Spin { selected: 0, curve, .. } if !curve.is_empty()), "{:?}", spin.kind);
         let up = crate::panel::spin_parts(spin.rect, Scale::ONE)[2];
@@ -524,8 +532,7 @@ mod tests {
     fn the_filter_slope_is_a_spin() {
         let mut s = session();
         s.toggle_synth();
-        let fields = synth_view::all_fields(&s.synth_editor.edit.as_ref().unwrap().draft);
-        let fi = fields.iter().position(|f| f == "filter.slope").unwrap() as u16;
+        let fi = field_index(&s, "filter.slope");
         let spin = item(&s, |i| i.id == Some(Id::SynthField(fi)));
         assert!(matches!(spin.kind, Kind::Spin { selected: 0, .. }), "{:?}", spin.kind);
         // Its ▲: 24 dB, written as a number; ▲ again goes no further.
@@ -596,10 +603,10 @@ mod tests {
         s.synth_button(SynthButton::Duplicate);
         assert_eq!(s.synth_keys(), ["a", "b", "new_preset", "new_preset_copy", "new_preset_copy_1"]);
         // The power button of the envelope.
-        let groups = model::groups(&s.synth_editor.edit.as_ref().unwrap().draft);
+        let groups = model::groups(draft(&s));
         let env = groups.iter().position(|g| g == "envelope").unwrap() as u8;
         s.synth_activate(Id::SynthPower(env));
-        assert!(model::bypassed(&s.synth_editor.edit.as_ref().unwrap().draft, "envelope"));
+        assert!(model::bypassed(draft(&s), "envelope"));
         s.toggle_synth();
         assert!(s.synth_editor.edit.is_none() && s.workspace == Workspace::Grid);
     }
@@ -610,10 +617,7 @@ mod tests {
         s.toggle_synth();
         let gain = |s: &Session| model::number(s.synths.presets.get("b").unwrap().as_object().unwrap(), "vco1.gain");
         let revision = s.library_revision();
-        let fi = synth_view::all_fields(&s.synth_editor.edit.as_ref().unwrap().draft)
-            .iter()
-            .position(|f| f == "vco1.gain")
-            .unwrap() as u16;
+        let fi = field_index(&s, "vco1.gain");
         s.synth_value(fi, 0.3);
         assert_eq!(gain(&s), Some(0.3));
         assert_ne!(s.library_revision(), revision, "a library edit, saved with it");
@@ -621,7 +625,7 @@ mod tests {
         // Undo: as the assets hold it, the editor showing it.
         s.undo();
         assert_eq!(gain(&s), Some(0.5));
-        assert_eq!(model::number(&s.synth_editor.edit.as_ref().unwrap().draft, "vco1.gain"), Some(0.5));
+        assert_eq!(model::number(draft(&s), "vco1.gain"), Some(0.5));
         assert_eq!(s.editor.library().synths, None, "nothing of its own");
         s.redo();
         assert_eq!(gain(&s), Some(0.3));

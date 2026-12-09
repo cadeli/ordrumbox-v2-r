@@ -409,3 +409,18 @@ pub(crate) struct Phrases<'f> {
     /// The accented notes hold the groove: the density never drops them.
     pub keep_accents: bool,
 }
+
+#[cfg(test)]
+mod tests {
+    use super::nums;
+    use ordrumbox_core::json;
+
+    #[test]
+    fn a_list_with_a_non_number_is_no_list() {
+        let config = json::parse(r#"{"a":[1,2],"b":[1,"x"],"c":3}"#).unwrap();
+        assert_eq!(nums(&config, "a"), Some(vec![1.0, 2.0]));
+        assert_eq!(nums(&config, "b"), None);
+        assert_eq!(nums(&config, "c"), None);
+        assert_eq!(nums(&config, "d"), None);
+    }
+}

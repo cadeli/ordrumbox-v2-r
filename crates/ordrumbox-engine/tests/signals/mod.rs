@@ -38,14 +38,6 @@ pub fn energy(signal: &[f32]) -> f64 {
     signal.iter().map(|&s| f64::from(s).powi(2)).sum()
 }
 
-pub fn rms(signal: &[f32]) -> f64 {
-    (energy(signal) / signal.len().max(1) as f64).sqrt()
-}
-
-pub fn db(ratio: f64) -> f64 {
-    20.0 * ratio.log10()
-}
-
 /// The signal between two times, seconds.
 pub fn span(signal: &[f32], from: f64, to: f64) -> &[f32] {
     &signal[frame(from)..frame(to)]

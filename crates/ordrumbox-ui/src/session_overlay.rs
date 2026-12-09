@@ -427,3 +427,40 @@ fn scrolled(key: &OverlayKey, scroll: usize, max: usize) -> Option<usize> {
 fn shown_path(path: Option<&std::path::Path>) -> String {
     path.map_or_else(|| "-".to_owned(), |p| p.display().to_string())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::scroll_thumb::Edge;
+    use crate::test_support::SIZE;
+    use ordrumbox_core::Library;
+
+    #[test]
+    fn the_history_panel_scrolls_and_closes() {
+        let library = Library::parse(r#"{"patterns":[{"name":"p","tracks":[{"name":"KICK"}]}]}"#).unwrap().0;
+        let mut s = Session::for_tests(library);
+        s.set_size(SIZE);
+        for i in 0..200 {
+            s.message = format!("action {i}");
+            s.note_actions();
+        }
+        s.open_history();
+        let scroll = |s: &Session| match s.chrome.overlay {
+            Some(Overlay::History { scroll }) => scroll,
+            _ => panic!("the history panel is open"),
+        };
+        s.overlay_key(OverlayKey::Move(-3));
+        assert_eq!(scroll(&s), 0);
+        s.overlay_key(OverlayKey::Move(3));
+        assert_eq!(scroll(&s), 3);
+        s.overlay_key(OverlayKey::Edge(Edge::End));
+        let last = scroll(&s);
+        assert!(last > 0);
+        s.overlay_key(OverlayKey::Move(1));
+        assert_eq!(scroll(&s), last);
+        s.overlay_click(SIZE.0, SIZE.1, SIZE.2, SIZE.0 / 2, SIZE.1 / 2);
+        assert!(s.overlay_open(), "a click inside keeps it open");
+        s.overlay_click(SIZE.0, SIZE.1, SIZE.2, 1, 1);
+        assert!(!s.overlay_open());
+    }
+}

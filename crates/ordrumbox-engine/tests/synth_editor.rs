@@ -14,12 +14,12 @@
 )]
 
 use std::fmt::Write as _;
-use std::fs;
-use std::path::{Path, PathBuf};
 
 use ordrumbox_core::json::{self, Object, Value};
 use ordrumbox_engine::synth_model::{bypassed, groups, has_power, hydrate, lfo_scale, lfo_value, matrix_targets};
 use ordrumbox_engine::synth_preset::LFO_WAVES;
+use ordrumbox_test_support::TextSnapshot;
+use ordrumbox_test_support::fixture_text;
 
 /// Presets the web version does not have: empty, partial and broken, bypassed.
 const HAND_PRESETS: [(&str, &str); 3] = [
@@ -35,10 +35,6 @@ const BPM: f64 = 120.0;
 /// that do nothing.
 const LFO_SETTINGS: [(f64, &str); 3] = [(1.3, "off"), (0.25, "1/8T"), (0.0, "off")];
 
-fn fixtures() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("fixtures")
-}
-
 fn object(text: &str) -> Object {
     json::parse(text).expect("parses").as_object().cloned().expect("an object")
 }
@@ -50,7 +46,7 @@ fn modulation(value: f64) -> f64 {
 }
 
 fn rust_snapshot() -> Vec<String> {
-    let text = fs::read_to_string(fixtures().join("generated_sounds.json")).expect("generated_sounds.json");
+    let text = fixture_text(env!("CARGO_MANIFEST_DIR"), "generated_sounds.json");
     let mut presets: Vec<(String, Object)> = object(&text)
         .iter()
         .map(|(key, preset)| (key.to_owned(), preset.as_object().cloned().expect("an object")))
@@ -86,8 +82,8 @@ fn rust_snapshot() -> Vec<String> {
     lines
 }
 
-fn snapshot_path() -> PathBuf {
-    fixtures().join("synth_editor_rust.txt")
+fn snapshot_file() -> TextSnapshot {
+    TextSnapshot::new(env!("CARGO_MANIFEST_DIR"), "synth_editor_rust.txt")
 }
 
 /// Writes `synth_editor_rust.txt` from the code as it is: `cargo test -p
@@ -96,16 +92,10 @@ fn snapshot_path() -> PathBuf {
 #[test]
 #[ignore = "writes the snapshot"]
 fn write_the_snapshot() {
-    fs::write(snapshot_path(), rust_snapshot().join("\n") + "\n").expect("written");
+    snapshot_file().write(&rust_snapshot());
 }
 
 #[test]
 fn synth_editor_matches_its_snapshot() {
-    let text = fs::read_to_string(snapshot_path()).expect("tests/fixtures/synth_editor_rust.txt");
-    let expected: Vec<&str> = text.lines().collect();
-    let actual = rust_snapshot();
-    assert_eq!(actual.len(), expected.len(), "snapshot lines");
-    for (actual, expected) in actual.iter().zip(expected) {
-        assert_eq!(actual, expected);
-    }
+    snapshot_file().check(&rust_snapshot());
 }

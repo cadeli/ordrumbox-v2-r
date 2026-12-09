@@ -11,10 +11,9 @@
 )]
 
 use std::fmt::Write as _;
-use std::fs;
-use std::path::PathBuf;
 
 use ordrumbox_logic::composition::{PROGRESSIONS, progression, progression_notes};
+use ordrumbox_test_support::TextSnapshot;
 
 const TONICS: [f64; 3] = [0.0, -5.0, 7.0];
 const BEAT_COUNTS: [i32; 7] = [0, 1, 3, 4, 7, 8, 16];
@@ -39,8 +38,8 @@ fn rust_snapshot() -> Vec<String> {
     lines
 }
 
-fn snapshot_path() -> PathBuf {
-    std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/composition_rust.txt")
+fn snapshot_file() -> TextSnapshot {
+    TextSnapshot::new(env!("CARGO_MANIFEST_DIR"), "composition_rust.txt")
 }
 
 /// Writes `composition_rust.txt` from the progressions as they are: `cargo
@@ -49,16 +48,10 @@ fn snapshot_path() -> PathBuf {
 #[test]
 #[ignore = "writes the snapshot"]
 fn write_the_snapshot() {
-    fs::write(snapshot_path(), rust_snapshot().join("\n") + "\n").expect("written");
+    snapshot_file().write(&rust_snapshot());
 }
 
 #[test]
 fn progressions_match_their_snapshot() {
-    let text = fs::read_to_string(snapshot_path()).expect("tests/fixtures/composition_rust.txt");
-    let expected: Vec<&str> = text.lines().collect();
-    let actual = rust_snapshot();
-    assert_eq!(actual.len(), expected.len(), "snapshot lines");
-    for (actual, expected) in actual.iter().zip(expected) {
-        assert_eq!(actual, expected);
-    }
+    snapshot_file().check(&rust_snapshot());
 }

@@ -150,8 +150,8 @@ mod session_kit;
 #[path = "session_kit_list.rs"]
 mod session_kit_list;
 #[cfg(test)]
-#[path = "session_library_file.rs"]
-mod session_library_file;
+#[path = "session_library_file_tests.rs"]
+mod session_library_file_tests;
 #[path = "session_live_bar.rs"]
 mod session_live_bar;
 #[path = "session_mcp.rs"]

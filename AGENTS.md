@@ -33,6 +33,7 @@ ordrumbox-engine  kits, WAV format, passes, engine, UI ↔ audio link → core, 
 ordrumbox-probe   sound measurements (command line, not shipped)    → core, dsp, engine
 ordrumbox-ui      session, views, input, MCP link, update check     → core, dsp, logic, engine, fontdue
 ordrumbox-app     window, input translation, audio output, MIDI     → core, engine, ui, winit, softbuffer, cpal, midir, rfd
+ordrumbox-test-support  what the tests share (dev-dependency only)  no deps
 xtask             `cargo xtask audit` (rules of this file)          no deps
 assets/           data/*.json and kits/**.wav, read at runtime; fonts/, built in
 ```

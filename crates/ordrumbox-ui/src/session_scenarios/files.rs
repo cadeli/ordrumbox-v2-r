@@ -10,10 +10,10 @@ use crate::picker::Outcome;
 use crate::session::WavDrop;
 use crate::store;
 use crate::synth_bar::SynthButton;
-use crate::test_support::scratch_dir;
 use ordrumbox_core::json;
 use ordrumbox_dsp::SampleBuffer;
 use ordrumbox_engine::{AudioSide, SynthPresets, wav};
+use ordrumbox_test_support::scratch_dir;
 use std::path::Path;
 
 // ─── Files out and back in ──────────────────────────────────────────────────
@@ -301,4 +301,5 @@ fn native_dialogs_replace_the_picker_and_a_save_names_the_file_itself() {
     s.write_midi(s.pattern_index, 1, &one_loop).unwrap();
     let size = |p: &std::path::Path| std::fs::metadata(p).unwrap().len();
     assert!(size(&path) > size(&one_loop), "two loops are longer than one");
+    std::fs::remove_dir_all(&dir).unwrap();
 }

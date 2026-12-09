@@ -441,7 +441,7 @@ mod tests {
 
     #[test]
     fn browses_and_picks() {
-        let dir = crate::test_support::scratch_dir("picker");
+        let dir = ordrumbox_test_support::scratch_dir("picker");
         fs::create_dir_all(dir.join("Beats")).unwrap();
         fs::create_dir_all(dir.join("alpha")).unwrap();
         for name in ["b.mid", "A.MID", "notes.txt", ".hidden.mid"] {

@@ -269,10 +269,7 @@ mod tests {
 
     #[test]
     fn edits_and_files() {
-        let dir = std::env::temp_dir().join(format!("ordrumbox-kitset-{}", std::process::id()));
-        if dir.exists() {
-            fs::remove_dir_all(&dir).unwrap();
-        }
+        let dir = ordrumbox_test_support::scratch_dir("kitset");
         let mut kits = set(&dir);
         // The edits themselves are `kit::edit`'s; here, that they reach the saved kits.
         assert!(kits.sample_mut(0, 0).unwrap().set_value(SampleField::Gain, -3.0).is_some());
@@ -317,10 +314,7 @@ mod tests {
 
     #[test]
     fn imported_files_of_the_same_name_stay_apart() {
-        let dir = std::env::temp_dir().join(format!("ordrumbox-kitset-import-{}", std::process::id()));
-        if dir.exists() {
-            fs::remove_dir_all(&dir).unwrap();
-        }
+        let dir = ordrumbox_test_support::scratch_dir("kitset-import");
         let mut kits = set(&dir);
         for (folder, level) in [("808", 0.25), ("909", -0.5)] {
             let source = dir.join("sources").join(folder);
@@ -344,7 +338,7 @@ mod tests {
 
     #[test]
     fn a_second_file_of_the_same_name_does_not_write_over_the_first() {
-        let dir = crate::test_support::scratch_dir("kitset-same-name");
+        let dir = ordrumbox_test_support::scratch_dir("kitset-same-name");
         let mut kits = set(&dir);
         let wav_file = |folder: &str, level: f32| {
             let source = dir.join("sources").join(folder);
@@ -377,7 +371,7 @@ mod tests {
 
     #[test]
     fn a_folder_with_nothing_readable_leaves_the_kit_of_its_name() {
-        let dir = crate::test_support::scratch_dir("kitset-unreadable");
+        let dir = ordrumbox_test_support::scratch_dir("kitset-unreadable");
         let mut kits = set(&dir);
         let folder = dir.join("a");
         fs::create_dir_all(&folder).unwrap();
@@ -390,10 +384,7 @@ mod tests {
 
     #[test]
     fn a_kit_goes_out_to_a_folder_with_its_samples_and_comes_back() {
-        let dir = std::env::temp_dir().join(format!("ordrumbox-kit-folder-{}", std::process::id()));
-        if dir.exists() {
-            fs::remove_dir_all(&dir).unwrap();
-        }
+        let dir = ordrumbox_test_support::scratch_dir("kit-folder");
         let mut kits = set(&dir);
         // A second sample of the same file name, from another folder, and the first one twice.
         let snare = Arc::new(SampleBuffer::mono(vec![0.5, -0.25], 8000));

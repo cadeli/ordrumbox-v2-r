@@ -18,6 +18,7 @@ use ordrumbox_core::drum_taxonomy::instrument_family;
 use ordrumbox_core::{Macros, Pattern, Rng, Scales, Style, Styles, Track};
 use ordrumbox_logic::compose::{drum_line, track_settings};
 use ordrumbox_logic::generate::{AutoGenerator, Options, generate_pattern};
+use ordrumbox_test_support::TextSnapshot;
 
 fn style<'s>(styles: &'s Styles, name: &str) -> &'s Style {
     styles.get(name).unwrap_or_else(|| panic!("no style {name}"))
@@ -183,8 +184,8 @@ fn rust_snapshot() -> Vec<String> {
     lines
 }
 
-fn snapshot_path() -> std::path::PathBuf {
-    std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/compose_rust.txt")
+fn snapshot_file() -> TextSnapshot {
+    TextSnapshot::new(env!("CARGO_MANIFEST_DIR"), "compose_rust.txt")
 }
 
 /// Writes `compose_rust.txt`: `cargo test -p ordrumbox-logic --test compose
@@ -192,16 +193,10 @@ fn snapshot_path() -> std::path::PathBuf {
 #[test]
 #[ignore = "writes the snapshot"]
 fn write_the_snapshot() {
-    std::fs::write(snapshot_path(), rust_snapshot().join("\n") + "\n").expect("written");
+    snapshot_file().write(&rust_snapshot());
 }
 
 #[test]
 fn every_style_matches_its_snapshot() {
-    let text = std::fs::read_to_string(snapshot_path()).expect("tests/fixtures/compose_rust.txt");
-    let expected: Vec<&str> = text.lines().collect();
-    let actual = rust_snapshot();
-    assert_eq!(actual.len(), expected.len(), "snapshot lines");
-    for (actual, expected) in actual.iter().zip(expected) {
-        assert_eq!(actual, expected);
-    }
+    snapshot_file().check(&rust_snapshot());
 }

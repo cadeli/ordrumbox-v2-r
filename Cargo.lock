@@ -1318,6 +1318,7 @@ dependencies = [
  "midir",
  "ordrumbox-core",
  "ordrumbox-engine",
+ "ordrumbox-test-support",
  "ordrumbox-ui",
  "png",
  "rfd",
@@ -1329,10 +1330,16 @@ dependencies = [
 [[package]]
 name = "ordrumbox-core"
 version = "0.1.5"
+dependencies = [
+ "ordrumbox-test-support",
+]
 
 [[package]]
 name = "ordrumbox-dsp"
 version = "0.1.5"
+dependencies = [
+ "ordrumbox-test-support",
+]
 
 [[package]]
 name = "ordrumbox-engine"
@@ -1340,6 +1347,7 @@ version = "0.1.5"
 dependencies = [
  "ordrumbox-core",
  "ordrumbox-dsp",
+ "ordrumbox-test-support",
 ]
 
 [[package]]
@@ -1347,6 +1355,7 @@ name = "ordrumbox-logic"
 version = "0.1.5"
 dependencies = [
  "ordrumbox-core",
+ "ordrumbox-test-support",
 ]
 
 [[package]]
@@ -1356,7 +1365,12 @@ dependencies = [
  "ordrumbox-core",
  "ordrumbox-dsp",
  "ordrumbox-engine",
+ "ordrumbox-test-support",
 ]
+
+[[package]]
+name = "ordrumbox-test-support"
+version = "0.1.5"
 
 [[package]]
 name = "ordrumbox-ui"
@@ -1367,6 +1381,7 @@ dependencies = [
  "ordrumbox-dsp",
  "ordrumbox-engine",
  "ordrumbox-logic",
+ "ordrumbox-test-support",
  "png",
 ]
 

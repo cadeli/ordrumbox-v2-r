@@ -8,18 +8,8 @@
     reason = "a test: a failed expectation fails the test"
 )]
 
-use std::fs;
-use std::path::{Path, PathBuf};
-
 use ordrumbox_core::json::{self, Value};
-
-fn fixtures() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("fixtures")
-}
-
-fn read(name: &str) -> String {
-    fs::read_to_string(fixtures().join(name)).unwrap_or_else(|e| panic!("{name}: {e}"))
-}
+use ordrumbox_test_support::fixture_text;
 
 /// Byte-for-byte comparison that reports where the texts part, instead of
 /// dumping two 200 KB strings. A CRLF checkout shows up as `"\r\n"` vs `"\n"`.
@@ -58,7 +48,7 @@ fn char_boundary(s: &str, i: usize) -> usize {
 #[test]
 fn song_json_pretty_round_trip_is_byte_identical() {
     // song.json is written by the app as JSON.stringify(lib, null, 2) + "\n".
-    let raw = read("song.json");
+    let raw = fixture_text(env!("CARGO_MANIFEST_DIR"), "song.json");
     let value = json::parse(&raw).expect("song.json parses");
     assert_same_text(&value.to_file_text(), &raw, "song.json");
 }
@@ -68,7 +58,8 @@ fn song_json_pretty_round_trip_is_byte_identical() {
 #[test]
 fn writing_is_idempotent() {
     for name in ["song.json", "edge_library.json"] {
-        let value = json::parse(&read(name)).unwrap_or_else(|e| panic!("{name}: {e}"));
+        let value =
+            json::parse(&fixture_text(env!("CARGO_MANIFEST_DIR"), name)).unwrap_or_else(|e| panic!("{name}: {e}"));
         for (form, write) in [("compact", Value::to_json as fn(&Value) -> String), ("pretty", |v| v.to_json_pretty(2))]
         {
             let first = write(&value);

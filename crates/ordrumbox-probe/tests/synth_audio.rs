@@ -11,7 +11,6 @@
 )]
 
 use std::f64::consts::PI;
-use std::path::Path;
 
 use std::sync::Arc;
 
@@ -23,7 +22,9 @@ use ordrumbox_engine::offline::{RenderSetup, render_pattern};
 use ordrumbox_engine::synth_preset::{SynthNote, synth_patch};
 use ordrumbox_engine::{SampleBank, SynthPresets, wav};
 use ordrumbox_probe::fft::power_spectrum;
+use ordrumbox_probe::measure::rms;
 use ordrumbox_probe::render::{NoteSettings, Repeat, render_note, repeat_difference_db};
+use ordrumbox_test_support::{asset_text, fixture_text};
 
 const RATE: f64 = 48_000.0;
 /// The pitch of ratio 1, Hz.
@@ -63,12 +64,17 @@ fn render(preset: &Value, settings: &NoteSettings) -> SampleBuffer {
 }
 
 fn left(preset: &Value, ratio: f64) -> Vec<f64> {
-    render(preset, &at(ratio, 0.8, GATE)).left().iter().map(|&s| f64::from(s)).collect()
+    to_f64(render(preset, &at(ratio, 0.8, GATE)).left())
+}
+
+/// The samples of one side, `f64`, as the measures take them.
+fn to_f64(side: &[f32]) -> Vec<f64> {
+    side.iter().map(|&s| f64::from(s)).collect()
 }
 
 // ─── Measures ────────────────────────────────────────────────────────────────
 
-fn db(power: f64) -> f64 {
+fn power_db(power: f64) -> f64 {
     10.0 * power.max(1e-30).log10()
 }
 
@@ -79,16 +85,12 @@ fn spectrum(samples: &[f64]) -> Vec<f64> {
 /// The level, dB, of the strongest bin within two of `hz`.
 fn level(power: &[f64], hz: f64) -> f64 {
     let bin = (hz * WINDOW as f64 / RATE).round() as usize;
-    db(power[bin.saturating_sub(2)..=(bin + 2).min(power.len() - 1)].iter().fold(0.0, |m, &p| m.max(p)))
+    power_db(power[bin.saturating_sub(2)..=(bin + 2).min(power.len() - 1)].iter().fold(0.0, |m, &p| m.max(p)))
 }
 
 /// Level of harmonic `k` of a note at `ratio`.
 fn harmonic(power: &[f64], ratio: f64, k: usize) -> f64 {
     level(power, C3 * ratio * k as f64)
-}
-
-fn rms(samples: &[f64]) -> f64 {
-    (samples.iter().map(|s| s * s).sum::<f64>() / samples.len().max(1) as f64).sqrt()
 }
 
 /// The level of `samples` in windows of `seconds`, each at its start.
@@ -127,14 +129,13 @@ fn cycles(samples: &[f64]) -> Vec<(f64, f64)> {
 
 // ─── Every preset ────────────────────────────────────────────────────────────
 
-/// The presets of `path`, from this crate's folder.
-fn presets_at(path: &str) -> SynthPresets {
-    let text = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join(path)).expect(path);
-    SynthPresets::from_json(&json::parse(&text).expect("parses")).expect("an object")
+/// The presets of the text of a presets file.
+fn presets_of(text: &str) -> SynthPresets {
+    SynthPresets::from_json(&json::parse(text).expect("parses")).expect("an object")
 }
 
 fn factory_presets() -> SynthPresets {
-    presets_at("../../assets/data/synth_presets.json")
+    presets_of(&asset_text("synth_presets.json"))
 }
 
 /// Every preset of `presets` plays a finite note at three pitches, neither
@@ -167,7 +168,7 @@ fn every_factory_preset_plays_a_sane_note_at_every_pitch() {
 /// They need not sound as they did then.
 #[test]
 fn the_presets_of_an_earlier_release_still_load_and_play() {
-    let presets = presets_at("tests/fixtures/synth_presets_0_1_4.json");
+    let presets = presets_of(&fixture_text(env!("CARGO_MANIFEST_DIR"), "synth_presets_0_1_4.json"));
     assert_eq!(presets.issues(), Vec::new());
     assert_sane_notes(&presets);
 }
@@ -282,7 +283,7 @@ fn off_harmonic_db(samples: &[f64], fundamental: f64) -> f64 {
             between += p;
         }
     }
-    db(between / total)
+    power_db(between / total)
 }
 
 #[test]
@@ -372,7 +373,7 @@ fn resonance_raises_the_cutoff() {
 fn the_envelope_attacks_decays_sustains_and_releases() {
     let envelope = r#","envelope":{"attack":0.2,"decay":0.2,"sustain":0.5,"release":0.3}"#;
     let note = render(&tone("sine", OPEN, envelope), &at(4.0, 0.8, 1.0));
-    let samples: Vec<f64> = note.left().iter().map(|&s| f64::from(s)).collect();
+    let samples = to_f64(note.left());
     let series = rms_series(&samples, 0.01);
     let (peak_index, peak) = series.iter().enumerate().fold((0, 0.0), |m, (i, &r)| if r > m.1 { (i, r) } else { m });
     let peak_seconds = peak_index as f64 * 0.01;
@@ -392,7 +393,7 @@ fn the_envelope_attacks_decays_sustains_and_releases() {
 fn an_lfo_on_the_pitch_is_a_vibrato_at_its_rate_and_depth() {
     let lfo = format!(r#"{FLAT},"lfo":{{"target":"VCO1","wave":"sine","freq":5,"depth":0.1}}"#);
     let note = render(&tone("sine", OPEN, &lfo), &at(4.0, 0.8, 1.0));
-    let samples: Vec<f64> = note.left().iter().map(|&s| f64::from(s)).collect();
+    let samples = to_f64(note.left());
     let steady: Vec<f64> =
         cycles(&samples).into_iter().filter(|(start, _)| (0.05..1.0).contains(start)).map(|(_, hz)| hz).collect();
     let (low, high) = steady.iter().fold((f64::MAX, 0.0f64), |(l, h), &hz| (l.min(hz), h.max(hz)));
@@ -429,10 +430,9 @@ fn unison_layers_are_lines_apart_and_the_spread_is_stereo() {
     let centred = render(&preset(r#"{"count":5,"detune":30,"spread":0}"#), &at(1.0, 0.8, GATE));
     assert_eq!(Some(&centred.left()), centred.right().as_ref(), "no spread: the same on both sides");
     let wide = render(&preset(r#"{"count":5,"detune":30,"spread":1}"#), &at(1.0, 0.8, GATE));
-    let to_f64 = |side: &[f32]| side.iter().map(|&s| f64::from(s)).collect::<Vec<_>>();
     let (l, r) = (to_f64(wide.left()), to_f64(wide.right().as_ref().unwrap()));
     assert!(correlation(&l, &r) < 0.95, "the sides are alike: {}", correlation(&l, &r));
-    assert!((db(rms(&l).powi(2)) - db(rms(&r).powi(2))).abs() < 3.0, "the sides differ in level");
+    assert!((power_db(rms(&l).powi(2)) - power_db(rms(&r).powi(2))).abs() < 3.0, "the sides differ in level");
 }
 
 // ─── Modulation matrix ───────────────────────────────────────────────────────
@@ -454,7 +454,7 @@ fn opening_db(hz: f64, from: f64, to: f64) -> f64 {
 fn gain_over(matrixed: &Value, plain: &Value, ratio: f64, velocity: f64, k: usize) -> f64 {
     let level_of = |preset: &Value| {
         let note = render(preset, &at(ratio, velocity, GATE));
-        harmonic(&spectrum(&note.left().iter().map(|&s| f64::from(s)).collect::<Vec<_>>()), ratio, k)
+        harmonic(&spectrum(&to_f64(note.left())), ratio, k)
     };
     level_of(matrixed) - level_of(plain)
 }
@@ -495,7 +495,7 @@ fn an_lfo_through_the_matrix_swings_the_volume_by_its_amount() {
     let lfo = format!(r#"{FLAT},"lfo":{{"target":"NOT","wave":"sine","freq":4,"depth":0}}"#);
     let series_of = |amount: f64| {
         let note = render(&with_matrix("sine", OPEN, &lfo, &line("lfo1", "masterVolume", amount)), &at(4.0, 0.8, 1.0));
-        let samples: Vec<f64> = note.left().iter().map(|&s| f64::from(s)).collect();
+        let samples = to_f64(note.left());
         rms_series(&samples[2_400..], 0.02)[..45].to_vec()
     };
     let down = series_of(-0.5);
@@ -516,7 +516,7 @@ fn an_lfo_through_the_matrix_swings_the_volume_by_its_amount() {
 fn the_envelopes_through_the_matrix_close_the_volume_while_they_hold() {
     let sustained = |source: &str, extra: &str| {
         let note = render(&with_matrix("sine", OPEN, extra, &line(source, "masterVolume", -1.0)), &at(4.0, 0.8, 1.0));
-        rms(&note.left()[12_000..36_000].iter().map(|&s| f64::from(s)).collect::<Vec<_>>())
+        rms(&to_f64(&note.left()[12_000..36_000]))
     };
     let open = rms(&left(&tone("sine", OPEN, FLAT), 4.0)[12_000..24_000]);
     // The envelope holds at 1: the volume of 1 falls to 0.
@@ -610,7 +610,7 @@ fn preset_of(key: &str, without_matrix: bool) -> Value {
 /// The share of a steady note's energy above 800 Hz.
 fn brightness(preset: &Value, velocity: f64) -> f64 {
     let note = render(preset, &at(0.5, velocity, GATE));
-    let samples: Vec<f64> = note.left().iter().map(|&s| f64::from(s)).collect();
+    let samples = to_f64(note.left());
     let power = spectrum(&samples);
     let from = (800.0 * WINDOW as f64 / RATE) as usize;
     power[from..].iter().sum::<f64>() / power.iter().sum::<f64>()
@@ -621,10 +621,7 @@ fn the_matrix_presets_sound_unlike_themselves_without_the_matrix() {
     for key in MATRIX_PRESETS {
         let with = render(&preset_of(key, false), &at(1.0, 0.8, GATE));
         let without = render(&preset_of(key, true), &at(1.0, 0.8, GATE));
-        let (a, b): (Vec<f64>, Vec<f64>) = (
-            with.left().iter().map(|&s| f64::from(s)).collect(),
-            without.left().iter().map(|&s| f64::from(s)).collect(),
-        );
+        let (a, b) = (to_f64(with.left()), to_f64(without.left()));
         let alike = correlation(&a, &b);
         assert!(alike < 0.995, "{key}: the matrix changes nothing (correlation {alike})");
     }
@@ -650,7 +647,7 @@ fn a_drifting_pad_is_not_the_same_on_every_note() {
         voice.start(&synth_patch(&preset, note), 0, 0.0, serial);
         let (mut left, mut right) = (vec![0.0f32; 24_000], vec![0.0f32; 24_000]);
         voice.render(RATE as f32, 0, &[], &mut left, &mut right);
-        left.iter().map(|&s| f64::from(s)).collect::<Vec<f64>>()
+        to_f64(&left)
     };
     assert!(correlation(&note(1), &note(2)) < 0.999, "two notes are alike");
     assert_eq!(note(1), note(1), "a note is not the same twice");

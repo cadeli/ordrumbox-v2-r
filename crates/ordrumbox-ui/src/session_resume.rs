@@ -232,8 +232,8 @@ impl Session {
 mod tests {
     use super::*;
     use crate::kits::KitSet;
-    use crate::test_support::scratch_dir;
     use ordrumbox_core::Library;
+    use ordrumbox_test_support::scratch_dir;
     use std::path::PathBuf;
 
     /// Three patterns, two songs, its settings in `path`, read as they are now.

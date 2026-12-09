@@ -13,13 +13,14 @@
 )]
 
 use std::f64::consts::{PI, TAU};
-use std::fs;
-use std::path::{Path, PathBuf};
 
 use ordrumbox_core::Rng;
+use ordrumbox_core::num::gain_to_db;
 use ordrumbox_dsp::SampleBuffer;
 use ordrumbox_engine::analysis::{Analysis, analyze, hz_to_note};
 use ordrumbox_engine::wav;
+use ordrumbox_test_support::TextSnapshot;
+use ordrumbox_test_support::fixture_bytes;
 
 /// `frames` samples of a sine of `hz` at `rate`, of peak `amp`, decaying by
 /// `decay` per second (e^-decay·t).
@@ -30,10 +31,6 @@ fn tone(hz: f64, rate: u32, frames: usize, amp: f64, decay: f64) -> Vec<f64> {
 
 fn as_f32(samples: &[f64]) -> Vec<f32> {
     samples.iter().map(|&s| s as f32).collect()
-}
-
-fn to_db(linear: f64) -> f64 {
-    20.0 * linear.log10()
 }
 
 // ─── Sines: what theory gives ────────────────────────────────────────────────
@@ -65,10 +62,10 @@ fn check_sine(name: &str, a: &Analysis, sine: &Sine) {
     let lowest_peak = sine.amp * (PI * sine.hz / rate).cos();
     let rounding = 1e-6 * sine.amp;
     assert!((lowest_peak - rounding..=sine.amp + rounding).contains(&a.peak_linear), "{name}: peak {}", a.peak_linear);
-    assert!((a.peak_db - to_db(a.peak_linear)).abs() <= 5e-4, "{name}: peak dB {}", a.peak_db);
+    assert!((a.peak_db - gain_to_db(a.peak_linear)).abs() <= 5e-4, "{name}: peak dB {}", a.peak_db);
     // A sine's RMS is its peak over √2; a part period at the end moves it a
     // little, by less than 1/(2N·sin(ωT)) of the power.
-    let expected_rms_db = to_db(sine.amp / 2f64.sqrt());
+    let expected_rms_db = gain_to_db(sine.amp / 2f64.sqrt());
     assert!((a.rms_db - expected_rms_db).abs() < 0.05, "{name}: RMS {} dB, expected {expected_rms_db}", a.rms_db);
     assert!((a.rms_linear - sine.amp / 2f64.sqrt()).abs() < 0.006 * sine.amp, "{name}: RMS {}", a.rms_linear);
     // The fundamental is a whole lag of the autocorrelation: within one sample
@@ -117,7 +114,7 @@ fn levels_follow_the_amplitude() {
     let base = analyze(&SampleBuffer::mono(as_f32(&tone(hz, rate, frames, 0.8, 0.0)), rate));
     for gain in [0.5, 0.1, 0.01] {
         let a = analyze(&SampleBuffer::mono(as_f32(&tone(hz, rate, frames, 0.8 * gain, 0.0)), rate));
-        let db = to_db(gain);
+        let db = gain_to_db(gain);
         assert!((a.peak_db - base.peak_db - db).abs() < 2e-3, "peak at {gain}: {}", a.peak_db);
         assert!((a.rms_db - base.rms_db - db).abs() < 2e-3, "RMS at {gain}: {}", a.rms_db);
         assert_eq!(a.fundamental_hz, base.fundamental_hz, "fundamental at {gain}");
@@ -198,10 +195,6 @@ fn noise(rng: &mut Rng, frames: usize, amp: f64) -> Vec<f64> {
     (0..frames).map(|_| (rng.next_f64() * 2.0 - 1.0) * amp).collect()
 }
 
-fn fixtures() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("fixtures")
-}
-
 /// The edge cases, as WAV files: the quantization keeps the last bit of the
 /// platform's sine out of the snapshot.
 fn edge_cases() -> Vec<(&'static str, Vec<u8>)> {
@@ -223,7 +216,7 @@ fn edge_cases() -> Vec<(&'static str, Vec<u8>)> {
         ("very-short", wav_file(&[vec![0.1, -0.5, 0.25, 0.9, -0.2]], 44_100, 1, 16)),
         ("shorter-than-envelope", wav_file(&[tone(1000.0, 8_000, 100, 0.5, 0.0)], 8_000, 3, 32)),
         ("dc-offset", wav_file(&[dc], 44_100, 1, 16)),
-        ("kick.wav", fs::read(fixtures().join("kick.wav")).expect("kick.wav")),
+        ("kick.wav", fixture_bytes(env!("CARGO_MANIFEST_DIR"), "kick.wav")),
     ]
 }
 
@@ -243,8 +236,8 @@ fn rust_snapshot() -> Vec<String> {
     lines
 }
 
-fn snapshot_path() -> PathBuf {
-    fixtures().join("analysis_rust.txt")
+fn snapshot_file() -> TextSnapshot {
+    TextSnapshot::new(env!("CARGO_MANIFEST_DIR"), "analysis_rust.txt")
 }
 
 /// Writes `analysis_rust.txt` from the code as it is: `cargo test -p
@@ -253,16 +246,10 @@ fn snapshot_path() -> PathBuf {
 #[test]
 #[ignore = "writes the snapshot"]
 fn write_the_snapshot() {
-    fs::write(snapshot_path(), rust_snapshot().join("\n") + "\n").expect("written");
+    snapshot_file().write(&rust_snapshot());
 }
 
 #[test]
 fn edge_cases_match_their_snapshot() {
-    let text = fs::read_to_string(snapshot_path()).expect("tests/fixtures/analysis_rust.txt");
-    let expected: Vec<&str> = text.lines().collect();
-    let actual = rust_snapshot();
-    assert_eq!(actual.len(), expected.len(), "snapshot lines");
-    for (actual, expected) in actual.iter().zip(expected) {
-        assert_eq!(actual, expected);
-    }
+    snapshot_file().check(&rust_snapshot());
 }

@@ -16,24 +16,19 @@
 )]
 
 use std::fmt::Write as _;
-use std::fs;
-use std::path::{Path, PathBuf};
 
 use ordrumbox_core::json::{self, Value};
 use ordrumbox_core::{Hits, Library, Pattern, Rng, Scales, expand_hits};
+use ordrumbox_test_support::TextSnapshot;
+use ordrumbox_test_support::fixture_text;
 
 /// Passes of each pattern in the snapshot.
 const PASS_COUNT: u32 = 4;
 /// The seed of the snapshot.
 const SEED: u64 = 7;
 
-fn fixtures() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("fixtures")
-}
-
-fn read_json(path: &Path) -> Value {
-    let text = fs::read_to_string(path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    json::parse(&text).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
+fn read_json(name: &str) -> Value {
+    json::parse(&fixture_text(env!("CARGO_MANIFEST_DIR"), name)).unwrap_or_else(|e| panic!("{name}: {e}"))
 }
 
 /// Patterns of song.json and engine_cases.json, loaded like the app does.
@@ -41,7 +36,7 @@ fn patterns() -> Vec<Pattern> {
     ["song.json", "engine_cases.json"]
         .iter()
         .flat_map(|name| {
-            let (library, report) = Library::from_json(&read_json(&fixtures().join(name)));
+            let (library, report) = Library::from_json(&read_json(name));
             // engine_cases.json plays an arpeggio with an interval "x", left out on purpose,
             // and an arpeggio "nothing", no arpeggio.
             let expected: &[&str] = if *name == "engine_cases.json" {
@@ -95,8 +90,8 @@ fn rust_snapshot() -> Vec<String> {
     patterns().iter().flat_map(|p| (0..PASS_COUNT).map(move |pass| pass_line(p, pass))).collect()
 }
 
-fn snapshot_path() -> PathBuf {
-    fixtures().join("flat_notes_rust.txt")
+fn snapshot_file() -> TextSnapshot {
+    TextSnapshot::new(env!("CARGO_MANIFEST_DIR"), "flat_notes_rust.txt")
 }
 
 /// Writes `flat_notes_rust.txt` from the engine as it is: `cargo test -p
@@ -105,18 +100,13 @@ fn snapshot_path() -> PathBuf {
 #[test]
 #[ignore = "writes the snapshot"]
 fn write_the_snapshot() {
-    fs::write(snapshot_path(), rust_snapshot().join("\n") + "\n").expect("written");
+    snapshot_file().write(&rust_snapshot());
 }
 
 #[test]
 fn every_pass_matches_its_snapshot() {
-    let text = fs::read_to_string(snapshot_path()).expect("tests/fixtures/flat_notes_rust.txt");
-    let expected: Vec<&str> = text.lines().collect();
     let actual = rust_snapshot();
-    assert_eq!(actual.len(), expected.len(), "snapshot lines");
-    for (actual, expected) in actual.iter().zip(expected) {
-        assert_eq!(actual, expected);
-    }
+    snapshot_file().check(&actual);
     assert_eq!(actual.iter().filter(|line| line.contains(" fixed:")).count(), 184);
 }
 

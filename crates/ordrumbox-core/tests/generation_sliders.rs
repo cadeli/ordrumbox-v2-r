@@ -17,15 +17,15 @@ use ordrumbox_core::json::Value;
 use ordrumbox_core::{Hit, Library, Note, Pattern, Rng, Scales, SetField, Track, expand_hits};
 
 const GATES: [&str; 9] = [
-    "prob_pitch",
-    "prob_velocity",
-    "prob_silence",
-    "prob_fill",
-    "prob_ghost",
-    "prob_retrig",
-    "prob_euclid",
-    "prob_note",
-    "prob_arp",
+    "autoPitchChance",
+    "autoVelocityChance",
+    "autoSilenceChance",
+    "autoFillChance",
+    "autoGhostChance",
+    "autoRetriggerChance",
+    "autoEuclideanChance",
+    "autoNoteProbabilityChance",
+    "autoArpChance",
 ];
 
 /// One note every 4 steps: each has a free step beside it (fill, ghost).
@@ -42,7 +42,7 @@ fn dense_grid() -> Vec<Note> {
 /// gate closed but `keep`, both variation amounts at 100.
 fn pattern(notes: Vec<Note>, keep: &str) -> Pattern {
     let (mut library, _) =
-        Library::parse(r#"{"patterns":[{"name":"gen","beatCount":4,"tracks":[{"name":"BASS","auto":true}]}]}"#)
+        Library::parse(r#"{"patterns":[{"name":"variations","beatCount":4,"tracks":[{"name":"BASS","auto":true}]}]}"#)
             .unwrap();
     let mut pattern = library.patterns.remove(0);
     let track = &mut pattern.tracks[0];
@@ -78,58 +78,58 @@ fn at_0_and_100(mut pattern: Pattern, slider: &str, rolls: u32) -> (Vec<Hit>, Ve
 // ─── Groove panel ───────────────────────────────────────────────────────────
 
 #[test]
-fn prob_pitch_never_moves_a_pitch_at_0_always_one_at_100() {
-    let (base, varied) = at_0_and_100(pattern(sparse_grid(), "prob_pitch"), "prob_pitch", 8);
+fn auto_pitch_chance_never_moves_a_pitch_at_0_always_one_at_100() {
+    let (base, varied) = at_0_and_100(pattern(sparse_grid(), "autoPitchChance"), "autoPitchChance", 8);
     assert!(!base.is_empty());
     assert!(base.iter().all(|n| n.pitch == 0.0));
     assert!(varied.iter().any(|n| n.pitch != 0.0));
 }
 
 #[test]
-fn prob_velocity_never_moves_a_velocity_at_0_always_one_at_100() {
-    let (base, varied) = at_0_and_100(pattern(sparse_grid(), "prob_velocity"), "prob_velocity", 8);
+fn auto_velocity_chance_never_moves_a_velocity_at_0_always_one_at_100() {
+    let (base, varied) = at_0_and_100(pattern(sparse_grid(), "autoVelocityChance"), "autoVelocityChance", 8);
     assert!(base.iter().all(|n| n.velocity == 0.8));
     assert!(varied.iter().any(|n| n.velocity != 0.8));
 }
 
 #[test]
-fn prob_silence_never_removes_a_note_at_0_always_one_at_100() {
-    let (base, varied) = at_0_and_100(pattern(dense_grid(), "prob_silence"), "prob_silence", 4);
+fn auto_silence_chance_never_removes_a_note_at_0_always_one_at_100() {
+    let (base, varied) = at_0_and_100(pattern(dense_grid(), "autoSilenceChance"), "autoSilenceChance", 4);
     assert_eq!(base.len(), 4 * 16);
     assert!(varied.len() < base.len(), "a Silence of 100 must drop notes");
 }
 
 #[test]
-fn prob_fill_never_adds_a_note_at_0_always_one_at_100() {
-    let (base, varied) = at_0_and_100(pattern(sparse_grid(), "prob_fill"), "prob_fill", 4);
+fn auto_fill_chance_never_adds_a_note_at_0_always_one_at_100() {
+    let (base, varied) = at_0_and_100(pattern(sparse_grid(), "autoFillChance"), "autoFillChance", 4);
     assert_eq!(base.len(), 4 * 4);
     assert!(varied.len() > base.len(), "a Fill of 100 must add notes");
 }
 
 #[test]
-fn prob_ghost_never_adds_a_soft_note_at_0_always_one_at_100() {
-    let (base, varied) = at_0_and_100(pattern(sparse_grid(), "prob_ghost"), "prob_ghost", 8);
+fn auto_ghost_chance_never_adds_a_soft_note_at_0_always_one_at_100() {
+    let (base, varied) = at_0_and_100(pattern(sparse_grid(), "autoGhostChance"), "autoGhostChance", 8);
     assert!(base.iter().all(|n| n.velocity == 0.8 && n.source.is_some()));
     assert!(varied.iter().any(|n| n.source.is_none() && n.velocity < 0.8));
 }
 
 #[test]
 fn pitch_range_bounds_how_far_a_pitch_can_travel() {
-    let mut pattern = pattern(sparse_grid(), "prob_pitch");
+    let mut pattern = pattern(sparse_grid(), "autoPitchChance");
     let mut rng = Rng::new(5);
-    set(&mut pattern.tracks[0], "pitch_range", 1.0);
+    set(&mut pattern.tracks[0], "pitchRange", 1.0);
     let tight = roll(&pattern, 8, &mut rng);
     assert!(!tight.is_empty());
-    assert!(tight.iter().all(|n| n.pitch.abs() <= 1.0), "a Pitch Rng of 1 keeps every pitch inside ±1");
-    set(&mut pattern.tracks[0], "pitch_range", 24.0);
+    assert!(tight.iter().all(|n| n.pitch.abs() <= 1.0), "a pitch range of 1 keeps every pitch inside ±1");
+    set(&mut pattern.tracks[0], "pitchRange", 24.0);
     let wide = roll(&pattern, 8, &mut rng);
-    assert!(wide.iter().any(|n| n.pitch.abs() > 12.0), "a Pitch Rng of 24 throws pitches past an octave");
+    assert!(wide.iter().any(|n| n.pitch.abs() > 12.0), "a pitch range of 24 throws pitches past an octave");
 }
 
 #[test]
 fn pitch_scale_lock_keeps_every_varied_pitch_inside_the_scale() {
-    let mut pattern = pattern(sparse_grid(), "prob_pitch");
-    set(&mut pattern.tracks[0], "pitch_range", 24.0);
+    let mut pattern = pattern(sparse_grid(), "autoPitchChance");
+    set(&mut pattern.tracks[0], "pitchRange", 24.0);
     // No scale named: the major scale, below the root too (-1 is B).
     let on_scale = |pitch: f64| [0.0, 2.0, 4.0, 5.0, 7.0, 9.0, 11.0].contains(&pitch.rem_euclid(12.0));
     let mut rng = Rng::new(9);
@@ -145,8 +145,8 @@ fn pitch_scale_lock_keeps_every_varied_pitch_inside_the_scale() {
 // ─── Engine panel ───────────────────────────────────────────────────────────
 
 #[test]
-fn prob_retrig_never_retriggers_at_0_always_at_100() {
-    let (base, varied) = at_0_and_100(pattern(sparse_grid(), "prob_retrig"), "prob_retrig", 8);
+fn auto_retrigger_chance_never_retriggers_at_0_always_at_100() {
+    let (base, varied) = at_0_and_100(pattern(sparse_grid(), "autoRetriggerChance"), "autoRetriggerChance", 8);
     assert_eq!(base.len(), 8 * 4, "each written note once");
     // More notes, all from the written ones: repeats.
     assert!(varied.len() > base.len());
@@ -154,26 +154,27 @@ fn prob_retrig_never_retriggers_at_0_always_at_100() {
 }
 
 #[test]
-fn prob_euclid_never_fills_a_beat_at_0_always_one_at_100() {
-    let (base, varied) = at_0_and_100(pattern(sparse_grid(), "prob_euclid"), "prob_euclid", 8);
+fn auto_euclidean_chance_never_fills_a_beat_at_0_always_one_at_100() {
+    let (base, varied) = at_0_and_100(pattern(sparse_grid(), "autoEuclideanChance"), "autoEuclideanChance", 8);
     assert_eq!(base.len(), 8 * 4);
     assert!(varied.len() > base.len(), "an Euclid of 100 adds fill pulses");
 }
 
 #[test]
-fn prob_note_never_randomizes_a_play_probability_at_0_always_at_100() {
+fn auto_note_probability_chance_never_randomizes_a_play_probability_at_0_always_at_100() {
     // A probability below 1 shows as notes left out of a pass.
-    let (base, varied) = at_0_and_100(pattern(sparse_grid(), "prob_note"), "prob_note", 8);
+    let (base, varied) =
+        at_0_and_100(pattern(sparse_grid(), "autoNoteProbabilityChance"), "autoNoteProbabilityChance", 8);
     assert_eq!(base.len(), 8 * 4);
     assert!(varied.len() < base.len());
 }
 
 #[test]
-fn prob_note_depth_stretches_how_far_the_draw_can_fall() {
-    let mut pattern = pattern(sparse_grid(), "prob_note");
+fn auto_note_probability_range_stretches_how_far_the_draw_can_fall() {
+    let mut pattern = pattern(sparse_grid(), "autoNoteProbabilityChance");
     let mut rng = Rng::new(4);
-    set(&mut pattern.tracks[0], "prob_note_depth", 0.0);
-    assert_eq!(roll(&pattern, 8, &mut rng).len(), 8 * 4, "a Depth of 0 leaves the notes alone");
-    set(&mut pattern.tracks[0], "prob_note_depth", 100.0);
+    set(&mut pattern.tracks[0], "autoNoteProbabilityRange", 0.0);
+    assert_eq!(roll(&pattern, 8, &mut rng).len(), 8 * 4, "a range of 0 leaves the notes alone");
+    set(&mut pattern.tracks[0], "autoNoteProbabilityRange", 100.0);
     assert!(roll(&pattern, 8, &mut rng).len() < 8 * 4);
 }

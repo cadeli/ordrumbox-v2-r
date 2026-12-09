@@ -8,11 +8,11 @@ use crate::panel::{EditorTab, GenerationTab, Id, Kind, Rect, Step};
 use crate::picker::Export;
 use crate::scroll_thumb::Edge;
 use crate::session::WavDrop;
-use crate::test_support::scratch_dir;
 use crate::ui_input::Button;
 use crate::view::Spot;
 use ordrumbox_core::{Library, json};
 use ordrumbox_logic::history::MAX_STEPS;
+use ordrumbox_test_support::scratch_dir;
 use std::path::Path;
 
 // ─── A whole session ────────────────────────────────────────────────────────
@@ -200,7 +200,9 @@ fn a_session_through_the_menus_draws_every_step() {
     // Export pattern as WAV: 4 loops chosen in its modal, then the folder;
     // the file is four times as long as one loop, and the count is kept.
     let wav = exports.join(s.export_file_name(Export::PatternWav).unwrap());
-    let one_loop = std::fs::metadata(&wav).unwrap().len() - 44;
+    let frames =
+        |path: &std::path::Path| ordrumbox_engine::wav::decode(&std::fs::read(path).unwrap()).unwrap().frames();
+    let one_loop = frames(&wav);
     s.run(Command::ExportWav);
     draw(&mut s);
     for key in [
@@ -217,9 +219,9 @@ fn a_session_through_the_menus_draws_every_step() {
     std::fs::remove_file(&wav).unwrap();
     s.export_to(Export::PatternWav, &exports);
     assert!(s.message.contains("4 loops"), "{}", s.message);
-    let four_loops = std::fs::metadata(&wav).unwrap().len() - 44;
+    let four_loops = frames(&wav);
     // Within rounding: the length is taken in frames of the four loops whole.
-    assert!(four_loops.abs_diff(4 * one_loop) <= one_loop / 1000, "{four_loops} bytes for 4 × {one_loop}");
+    assert!(four_loops.abs_diff(4 * one_loop) <= one_loop / 1000, "{four_loops} frames for 4 × {one_loop}");
     s.run(Command::ExportWav);
     assert!(s.overlay_open());
     s.overlay_key(OverlayKey::Escape);

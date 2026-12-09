@@ -31,9 +31,10 @@ impl Session {
 mod tests {
     use super::*;
     use crate::kits::KitSet;
-    use crate::test_support::{SIZE, scratch_dir};
+    use crate::test_support::SIZE;
     use ordrumbox_core::Library;
     use ordrumbox_engine::synth_preset::SynthPresets;
+    use ordrumbox_test_support::scratch_dir;
 
     fn session(settings: &std::path::Path) -> Session {
         let (library, _) = Library::parse(

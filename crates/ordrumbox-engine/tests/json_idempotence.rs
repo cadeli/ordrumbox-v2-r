@@ -10,32 +10,21 @@
     reason = "a test: a failed expectation fails the test"
 )]
 
-use std::path::Path;
-
 use ordrumbox_core::json::{self, Value};
 use ordrumbox_engine::{Kit, KitSample, SynthPresets, kits_from_json, kits_to_json};
+use ordrumbox_test_support::asset_text;
 
 fn parse(text: &str) -> Value {
     json::parse(text).unwrap_or_else(|e| panic!("{text}: {e}"))
-}
-
-fn asset(name: &str) -> Value {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/data").join(name);
-    parse(&std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display())))
-}
-
-/// The file text, as `store::save_kits` writes it.
-fn kits_text(kits: &[Kit]) -> String {
-    kits_to_json(kits).to_file_text()
 }
 
 /// Read `value`, save, read and save again: the same text, the same kits.
 /// The kits read back from the first save.
 fn kits_saved_twice(value: &Value) -> Vec<Kit> {
     let kits = kits_from_json(value).unwrap().0;
-    let first = kits_text(&kits);
+    let first = kits_to_json(&kits).to_file_text();
     let reloaded = kits_from_json(&parse(&first)).unwrap().0;
-    assert_eq!(kits_text(&reloaded), first, "a second save changes the file");
+    assert_eq!(kits_to_json(&reloaded).to_file_text(), first, "a second save changes the file");
     assert_eq!(reloaded, kits, "the file does not hold the whole kits");
     reloaded
 }
@@ -90,7 +79,7 @@ fn the_web_kit_keys_are_saved_under_their_current_name() {
     );
     let from_web = kits_saved_twice(&web);
     assert_eq!(from_web, kits_saved_twice(&current));
-    let text = kits_text(&from_web);
+    let text = kits_to_json(&from_web).to_file_text();
     for key in ["infos", "instruments", "display_name", "url", "tune"] {
         assert!(!text.contains(&format!("\"{key}\"")), "{key} written back");
     }
@@ -98,14 +87,14 @@ fn the_web_kit_keys_are_saved_under_their_current_name() {
 
 #[test]
 fn the_shipped_kits_are_saved_as_they_were_read() {
-    let kits = kits_saved_twice(&asset("kits.json"));
+    let kits = kits_saved_twice(&parse(&asset_text("kits.json")));
     assert!(!kits.is_empty());
 }
 
 #[test]
 fn the_synth_presets_are_saved_as_they_were_read() {
     // Presets are kept as written: every key of every preset, in its order.
-    let value = asset("synth_presets.json");
+    let value = parse(&asset_text("synth_presets.json"));
     let presets = SynthPresets::from_json(&value).unwrap();
     assert!(!presets.is_empty());
     let first = presets.to_json().to_file_text();

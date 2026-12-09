@@ -26,7 +26,9 @@ use ordrumbox_engine::offline::{self, EXPORT_RATE, RenderSetup};
 use ordrumbox_engine::{SampleBank, SynthPresets};
 
 mod signals;
-use signals::{RATE, Wav, amplitude_at, brightness, db, edge, energy, frame, rms, span, through_wav};
+use ordrumbox_core::num::gain_to_db;
+use ordrumbox_test_support::rms;
+use signals::{RATE, Wav, amplitude_at, brightness, edge, energy, frame, span, through_wav};
 
 /// Where the second measure, and every lane, starts: seconds, and steps.
 const MEASURE_SECONDS: f64 = 2.0;
@@ -168,7 +170,7 @@ fn a_solo_lane_silences_the_other_instruments() {
     let (first, second) = measures(&solo.left, 1.625, 1.625 + BURST_SECONDS);
     let (snare_first, snare_second) = measures(&solo.left, 0.05, 0.9);
     assert!(energy(second) < energy(first) * 1e-3, "the KICK silenced: {} of {}", energy(second), energy(first));
-    let change = db(rms(snare_second) / rms(snare_first));
+    let change = gain_to_db(rms(snare_second) / rms(snare_first));
     assert!(change.abs() < 0.1, "the SNARE soloed plays on: {change:.2} dB");
 }
 
@@ -177,7 +179,7 @@ fn a_volume_lane_sets_the_level_in_decibels() {
     // A level of 0.5 is -15 dB (`volume_db`).
     let quieter = render(&[("SNARE", ON_THE_ONE, "")], &[lane("SNARE", "volume", 0.5)]);
     let (first, second) = measures(&quieter.left, 0.05, 1.45);
-    let change = db(rms(second) / rms(first));
+    let change = gain_to_db(rms(second) / rms(first));
     assert!((change + 15.0).abs() < 0.2, "-15 dB: {change:.2} dB");
 }
 
@@ -187,7 +189,7 @@ fn a_pan_lane_moves_the_sound_to_one_side() {
     let left = render(&[("SNARE", ON_THE_ONE, r#","pan":0"#)], &[lane("SNARE", "pan", 0.0)]);
     let (first_left, second_left) = measures(&left.left, 0.05, 1.45);
     let (first_right, second_right) = measures(&left.right, 0.05, 1.45);
-    assert!(db(rms(first_left) / rms(first_right)).abs() < 0.01, "centred before the lane");
+    assert!(gain_to_db(rms(first_left) / rms(first_right)).abs() < 0.01, "centred before the lane");
     assert!(energy(second_right) < energy(second_left) * 1e-6, "all to the left: right {}", energy(second_right));
 }
 

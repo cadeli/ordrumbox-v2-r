@@ -198,6 +198,12 @@ a meant change of behaviour, and note that change below).
 | logic | `compose_rust.txt`, `composition_rust.txt`, `generators_rust.txt`, `midi_rust.txt` | `generator_cases.json`, `midi/`, `midi_exports.json` |
 | probe | | `synth_presets_0_1_4.json` |
 
+What the tests of several crates share is `ordrumbox-test-support`, a dev-dependency only (nothing that ships
+depends on it): a crate's fixtures (`fixture_text`, `fixture_bytes`), the files of `assets/data/`
+(`asset_text`), the text snapshots (`TextSnapshot`: the lines are compared before their count, so a failure shows
+the first line that differs) and the render snapshots (`RenderSnapshot`, `thin`, within `AUDIO_TOLERANCE`), a
+scratch folder of its own for each test (`scratch_dir`) and `rms`. A test adds no copy of these.
+
 ### The synth, measured
 
 A snapshot says the sound did not change, not that it is right. `ordrumbox-probe/tests/synth_audio.rs`

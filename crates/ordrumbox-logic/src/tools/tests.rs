@@ -36,17 +36,22 @@ fn note_range(key: &str) -> Option<(f64, f64)> {
     }
 }
 
-fn call(b: &mut Bench, name: &str, args: &str) -> Result<Value, String> {
-    let mut tools = Tools {
+/// The tools on the bench, with the synth presets `synth_presets`.
+fn tools<'a>(b: &'a mut Bench, synth_presets: &'a [&'a str]) -> Tools<'a> {
+    Tools {
         editor: &mut b.editor,
         scales: &b.scales,
         styles: &b.styles,
         learned_styles: &mut b.learned_styles,
         rng: &mut b.rng,
-        synth_presets: &["acid"],
+        synth_presets,
         note_range,
-    };
-    tools.call(name, &json::parse(args).unwrap()).unwrap_or_else(|| panic!("{name} is not a library tool"))
+    }
+}
+
+fn call(b: &mut Bench, name: &str, args: &str) -> Result<Value, String> {
+    let result = tools(b, &["acid"]).call(name, &json::parse(args).unwrap());
+    result.unwrap_or_else(|| panic!("{name} is not a library tool"))
 }
 
 fn get<'a>(value: &'a Value, path: &[&str]) -> &'a Value {
@@ -368,15 +373,7 @@ fn patterns_are_generated() {
 #[test]
 fn other_tools_are_left_to_the_app() {
     let mut b = bench();
-    let mut tools = Tools {
-        editor: &mut b.editor,
-        scales: &b.scales,
-        styles: &b.styles,
-        learned_styles: &mut b.learned_styles,
-        rng: &mut b.rng,
-        synth_presets: &[],
-        note_range,
-    };
+    let mut tools = tools(&mut b, &[]);
     for name in ["play", "selectPattern", "removePattern", "getSynthPreset", "setColorScheme"] {
         assert!(tools.call(name, &Value::Object(Object::new())).is_none(), "{name}");
     }

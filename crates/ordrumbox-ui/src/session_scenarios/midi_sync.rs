@@ -7,7 +7,7 @@ use super::{CALLBACK, LIBRARY, RATE, assert_pass_frames, position, run, session}
 use crate::menu::Command;
 use crate::panel::Step;
 use crate::session::OverlayKey;
-use crate::test_support::scratch_dir;
+use ordrumbox_test_support::scratch_dir;
 
 /// Bind controller `controller` (channel 1) to the control `moves` choices
 /// along the modal's list (the master is the first, the echo's feedback next).

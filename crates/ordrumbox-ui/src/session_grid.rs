@@ -443,13 +443,10 @@ impl Session {
 
 #[cfg(test)]
 mod tests {
-    use super::super::OverlayKey;
-    use super::super::session_overlay::Overlay;
     use super::super::session_panel::PanelKey;
     use super::*;
     use crate::kits::KitSet;
     use crate::menu::Command;
-    use crate::scroll_thumb::Edge;
     use ordrumbox_core::Library;
 
     use crate::test_support::{SIZE, click};
@@ -478,57 +475,9 @@ mod tests {
         }
     }
 
-    #[test]
-    fn the_history_panel_scrolls_and_closes() {
-        let mut s = session();
-        for i in 0..200 {
-            s.message = format!("action {i}");
-            s.note_actions();
-        }
-        s.open_history();
-        let scroll = |s: &Session| match s.chrome.overlay {
-            Some(Overlay::History { scroll }) => scroll,
-            _ => panic!("the history panel is open"),
-        };
-        s.overlay_key(OverlayKey::Move(-3));
-        assert_eq!(scroll(&s), 0);
-        s.overlay_key(OverlayKey::Move(3));
-        assert_eq!(scroll(&s), 3);
-        s.overlay_key(OverlayKey::Edge(Edge::End));
-        let last = scroll(&s);
-        assert!(last > 0);
-        s.overlay_key(OverlayKey::Move(1));
-        assert_eq!(scroll(&s), last);
-        s.overlay_click(SIZE.0, SIZE.1, SIZE.2, SIZE.0 / 2, SIZE.1 / 2);
-        assert!(s.overlay_open(), "a click inside keeps it open");
-        s.overlay_click(SIZE.0, SIZE.1, SIZE.2, 1, 1);
-        assert!(!s.overlay_open());
-    }
-
-    #[test]
-    fn no_control_is_on_the_info_line() {
-        let s = session();
-        let (width, height, scale) = SIZE;
-        let layout = s.panel_layout(width, height, scale);
-        let y = crate::frame::info_line(height, scale);
-        for y in y..y + 10 * scale {
-            assert!(crate::frame::on_info_line(y, height, scale));
-            for x in 0..width {
-                assert!(crate::panel::item_at(&layout.items, x, y).is_none(), "a control at {x}, {y}");
-            }
-        }
-    }
-
     /// The menu open, its labels.
     fn labels(s: &Session) -> Vec<String> {
         s.chrome.widgets.dropdown().map(|d| d.labels.clone()).unwrap_or_default()
-    }
-
-    /// Pick the line labelled `label` of the open menu, as a click does.
-    fn pick(s: &mut Session, label: &str) {
-        let d = s.chrome.widgets.dropdown().expect("a menu");
-        let i = d.labels.iter().position(|l| l == label).unwrap_or_else(|| panic!("{label} in {:?}", d.labels));
-        s.pick(i);
     }
 
     /// The titles of the menus shown, the top one last.
@@ -552,10 +501,10 @@ mod tests {
         let before = s.pattern().unwrap().tracks.len();
         s.add_track_menu(30, 40);
         assert_eq!(labels(&s).len(), catalog().categories.len());
-        pick(&mut s, "Hats & cymbals >");
+        s.pick_labelled("Hats & cymbals >");
         assert_eq!(labels(&s), ["CHH", "CHHK", "OHH", "CYM", "CRASH", "RIDE"]);
         assert_eq!(menu_titles(&s), ["Add track", "Hats & cymbals"], "the categories stay shown");
-        pick(&mut s, "OHH");
+        s.pick_labelled("OHH");
         assert!(s.chrome.widgets.dropdown().is_none(), "every menu closes");
         assert_eq!(track_names(&s).len(), before + 1);
         assert_eq!(track_names(&s)[before], "OHH");
@@ -567,7 +516,7 @@ mod tests {
         let mut s = session();
         let (width, height, scale) = SIZE;
         s.add_track_menu(30, 40);
-        pick(&mut s, "Toms >");
+        s.pick_labelled("Toms >");
         let d = s.chrome.widgets.dropdown().unwrap();
         let (parent, child) = (d.parent.as_ref().unwrap().rect(width, height, scale), d.rect(width, height, scale));
         assert_eq!(child.x, parent.x + parent.w, "on the right of the categories");
@@ -586,7 +535,7 @@ mod tests {
         assert!(s.chrome.widgets.dropdown().is_none());
         // Near the right edge, it opens on the left.
         s.add_track_menu(width, 40);
-        pick(&mut s, "Toms >");
+        s.pick_labelled("Toms >");
         let d = s.chrome.widgets.dropdown().unwrap();
         let (parent, child) = (d.parent.as_ref().unwrap().rect(width, height, scale), d.rect(width, height, scale));
         assert_eq!(child.x + child.w, parent.x);
@@ -597,13 +546,13 @@ mod tests {
         let mut s = session();
         let before = s.pattern().unwrap().tracks.len();
         s.track_menu(0, 10, 10);
-        pick(&mut s, "Add track >");
-        pick(&mut s, "Toms >");
+        s.pick_labelled("Add track >");
+        s.pick_labelled("Toms >");
         assert_eq!(menu_titles(&s), ["KICK", "Add track", "Toms"]);
-        pick(&mut s, "LO_TOM");
+        s.pick_labelled("LO_TOM");
         s.run(Command::ChooseTrack);
-        pick(&mut s, "Bass & keys >");
-        pick(&mut s, "PIANO");
+        s.pick_labelled("Bass & keys >");
+        s.pick_labelled("PIANO");
         s.run(Command::AddTrack);
         assert!(s.chrome.widgets.dropdown().is_none(), "the shortcut asks nothing");
         assert_eq!(track_names(&s)[before..], ["LO_TOM", "PIANO", "KICK 2"], "a name taken gets a number");
@@ -614,15 +563,15 @@ mod tests {
         let mut s = session();
         let before = s.pattern().unwrap().tracks.len();
         s.track_menu(1, 10, 10);
-        pick(&mut s, "Rename track >");
+        s.pick_labelled("Rename track >");
         assert_eq!(labels(&s).last().map(String::as_str), Some("Free name..."));
-        pick(&mut s, "Percussion >");
-        pick(&mut s, "COWBELL");
+        s.pick_labelled("Percussion >");
+        s.pick_labelled("COWBELL");
         assert_eq!(track_names(&s)[1], "COWBELL");
         assert_eq!(track_names(&s).len(), before, "renamed, not added");
         s.track_menu(1, 10, 10);
-        pick(&mut s, "Rename track >");
-        pick(&mut s, "Free name...");
+        s.pick_labelled("Rename track >");
+        s.pick_labelled("Free name...");
         assert!(s.chrome.widgets.dropdown().is_none());
         assert_eq!(s.chrome.widgets.entry().map(|e| (e.id, e.text())), Some((Id::TrackName(1), "COWBELL")));
     }
@@ -633,16 +582,16 @@ mod tests {
         let count = s.pattern().unwrap().tracks.len();
         s.track_menu(0, 10, 10);
         assert!(!labels(&s).contains(&"Paste track".to_owned()), "nothing copied yet");
-        pick(&mut s, "Duplicate track");
+        s.pick_labelled("Duplicate track");
         assert_eq!(s.pattern().unwrap().tracks.len(), count + 1);
         assert!(s.message.starts_with("Duplicated track as"), "{}", s.message);
         s.track_menu(0, 10, 10);
-        pick(&mut s, "Copy track");
+        s.pick_labelled("Copy track");
         s.track_menu(0, 10, 10);
-        pick(&mut s, "Paste track");
+        s.pick_labelled("Paste track");
         assert_eq!(s.pattern().unwrap().tracks.len(), count + 2);
         s.track_menu(1, 10, 10);
-        pick(&mut s, "Delete track");
+        s.pick_labelled("Delete track");
         assert_eq!(s.pattern().unwrap().tracks.len(), count + 1);
     }
 
@@ -653,13 +602,13 @@ mod tests {
         s.track_menu(0, 10, 10);
         assert!(!labels(&s).contains(&"Move up".to_owned()), "the first track goes no higher");
         s.selection.cursor = Some(StepAt { track: 0, beat: 1, step: 0 });
-        pick(&mut s, "Move down");
+        s.pick_labelled("Move down");
         assert_eq!(names(&s), ["SNARE", "KICK"]);
         assert_eq!(s.selection.cursor.map(|c| c.track), Some(1), "the cursor follows the track");
         assert_eq!(s.message, "Move track KICK");
         s.track_menu(1, 10, 10);
         assert!(!labels(&s).contains(&"Move down".to_owned()), "the last track goes no lower");
-        pick(&mut s, "Move up");
+        s.pick_labelled("Move up");
         assert_eq!(names(&s), ["KICK", "SNARE"]);
     }
 
@@ -698,8 +647,8 @@ mod tests {
         assert_eq!(spot, Some(Spot::AddTrack));
         s.click(Spot::AddTrack);
         assert_eq!(s.pattern().unwrap().tracks.len(), before, "it asks for the instrument first");
-        pick(&mut s, "Kick & snare >");
-        pick(&mut s, "SNARE");
+        s.pick_labelled("Kick & snare >");
+        s.pick_labelled("SNARE");
         assert_eq!(s.pattern().unwrap().tracks.len(), before + 1);
         assert_eq!(s.selection.cursor.map(|c| c.track), Some(before), "the cursor goes to the new track");
         let rect = s.grid_layout(SIZE).unwrap().add_track_rect();
@@ -758,18 +707,18 @@ mod tests {
         s.step_menu(0, 1, 0, 10, 10);
         assert_eq!(labels(&s)[..2], ["Copy notes", "Add random note"]);
         assert_eq!(labels(&s).len(), 2 + Chord::ALL.len());
-        pick(&mut s, "Add random note");
+        s.pick_labelled("Add random note");
         let note = s.track(0).unwrap().notes[0].clone();
         assert_eq!((note.beat, note.step), (1, 0));
         let range = s.track(0).unwrap().pitch_range.max(1.0);
         assert!(note.pitch.abs() <= range, "{}", note.pitch);
         s.step_menu(0, 1, 0, 10, 10);
-        pick(&mut s, "Copy notes");
+        s.pick_labelled("Copy notes");
         s.step_menu(0, 2, 0, 10, 10);
-        pick(&mut s, "Paste notes");
+        s.pick_labelled("Paste notes");
         assert_eq!(s.track(0).unwrap().notes.len(), 2);
         s.step_menu(0, 1, 0, 10, 10);
-        pick(&mut s, "Delete notes");
+        s.pick_labelled("Delete notes");
         assert_eq!(s.track(0).unwrap().notes.len(), 1);
         assert_eq!(s.message, format!("Deleted 1 note - KICK @ beat 2.1 ({}+Z: undo)", crate::menu::command_label()));
     }
@@ -778,14 +727,14 @@ mod tests {
     fn the_track_menu_sets_the_steps_per_beat_and_the_loop_length() {
         let mut s = session();
         s.track_menu(0, 10, 10);
-        pick(&mut s, "Steps per beat >");
+        s.pick_labelled("Steps per beat >");
         assert!(labels(&s).contains(&"4 (16ths) *".to_owned()), "the current one is marked: {:?}", labels(&s));
-        pick(&mut s, "3 (triplets)");
+        s.pick_labelled("3 (triplets)");
         assert_eq!(s.track(0).unwrap().steps_per_beat, 3);
         s.track_menu(0, 10, 10);
-        pick(&mut s, "Loop length >");
+        s.pick_labelled("Loop length >");
         assert_eq!(labels(&s)[0], "Whole track (12 steps) *");
-        pick(&mut s, "5 steps");
+        s.pick_labelled("5 steps");
         assert_eq!(s.track(0).unwrap().loop_steps, Some(5));
         s.undo();
         assert_eq!(s.track(0).unwrap().loop_steps, None, "one undo step");

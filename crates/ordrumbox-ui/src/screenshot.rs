@@ -62,10 +62,11 @@ mod tests {
 
     #[test]
     fn the_file_is_saved_where_asked() {
-        let path = std::env::temp_dir().join(format!("ordrumbox_screenshot_{}.bmp", std::process::id()));
+        let dir = ordrumbox_test_support::scratch_dir("screenshot");
+        let path = dir.join("screenshot.bmp");
         save(&path, &[0], 1, 1).unwrap();
         let bytes = std::fs::read(&path).unwrap();
-        std::fs::remove_file(&path).unwrap();
+        std::fs::remove_dir_all(&dir).unwrap();
         assert_eq!(bytes.len(), 54 + 4);
     }
 }

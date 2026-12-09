@@ -5,13 +5,13 @@ use crate::kits::KitSet;
 use crate::session::session_confirm::Pending;
 use crate::session::session_files::NOTHING_TO_RENDER;
 use crate::session::session_playback::Playback;
-use crate::test_support::scratch_dir;
 use ordrumbox_core::json;
 use ordrumbox_core::{Library, Rng, Scales};
 use ordrumbox_dsp::SampleBuffer;
 use ordrumbox_engine::kit::{BankSample, Kit, KitSample};
 use ordrumbox_engine::{Controller, SampleBank};
 use ordrumbox_engine::{SynthPresets, wav};
+use ordrumbox_test_support::scratch_dir;
 use std::sync::Arc;
 
 fn session() -> Session {
@@ -143,11 +143,12 @@ fn lists_exports_and_imports() {
             assert!(call(&mut s, tool, &args).is_err_and(|e| e.starts_with("loopCount")), "{tool} {bad}");
         }
     }
-    let path = std::env::temp_dir().join(format!("ordrumbox_mcp_{}.mid", std::process::id()));
+    let dir = scratch_dir("mcp-midi");
+    let path = dir.join("pattern.mid");
     s.write_midi(0, 1, &path).unwrap();
     let args = object([("filePath", Value::from(path.display().to_string()))]);
     let imported = s.mcp_call("importMidi", &args).unwrap();
-    std::fs::remove_file(&path).unwrap();
+    std::fs::remove_dir_all(&dir).unwrap();
     let patterns = get(&imported, &["patterns"]).as_array().unwrap();
     assert_eq!(get(&patterns[0], &["index"]).as_f64(), Some(2.0));
     assert_eq!(s.pattern_index, s.editor.library().patterns.len() - 1);
@@ -157,8 +158,7 @@ fn lists_exports_and_imports() {
 #[test]
 fn a_synth_preset_takes_unison_settings_even_copied_from_one_without() {
     let mut s = session();
-    let plain =
-        ordrumbox_core::json::parse(r#"{"vco1":{"gain":0.6,"wave":"sawtooth"},"filter":{"freq":3500}}"#).unwrap();
+    let plain = json::parse(r#"{"vco1":{"gain":0.6,"wave":"sawtooth"},"filter":{"freq":3500}}"#).unwrap();
     s.synths.presets.set("PLAIN", plain);
     let args =
         r#"{"preset":"saws","from":"PLAIN","settings":{"unison.count":7,"unison.detune":30,"unison.spread":0.8}}"#;
@@ -248,6 +248,7 @@ fn synth_presets_are_designed() {
     assert!(call(&mut s, "removeSynthPreset", r#"{"preset":"acid 2"}"#).is_err(), "the last preset stays");
     assert_eq!(s.synths.presets.keys(), ["acid 2"]);
 }
+
 #[test]
 fn songs_kits_and_playback_without_files_or_sound() {
     let mut s = session();
@@ -271,12 +272,13 @@ fn songs_kits_and_playback_without_files_or_sound() {
 #[test]
 fn a_song_file_is_loaded_by_path() {
     let mut s = session();
-    let path = std::env::temp_dir().join(format!("ordrumbox_mcp_{}.odbox", std::process::id()));
+    let dir = scratch_dir("mcp-project");
+    let path = dir.join("song.odbox");
     store::save_project(&path, &s.project_record("savedAt")).unwrap();
     call(&mut s, "removePattern", r#"{"patternName":"jazz"}"#).unwrap();
     let args = object([("filePath", Value::from(path.display().to_string()))]);
     let loaded = s.mcp_call("openProject", &args).unwrap();
-    std::fs::remove_file(&path).unwrap();
+    std::fs::remove_dir_all(&dir).unwrap();
     assert_eq!(get(&loaded, &["patterns"]).as_f64(), Some(2.0));
     assert_eq!(s.editor.library().patterns.len(), 2);
 }

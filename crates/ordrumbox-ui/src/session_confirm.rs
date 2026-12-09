@@ -143,24 +143,17 @@ impl Session {
 
 #[cfg(test)]
 mod tests {
+    use ordrumbox_core::Library;
     use ordrumbox_core::json::Value;
-
-    use super::*;
-
-    use crate::kits::KitSet;
-
-    use crate::menu::Command;
-
-    use crate::scale::Scale;
-
-    use crate::view;
-
-    use crate::view::NoticeButton;
     use ordrumbox_logic::block::StepAt;
 
-    use ordrumbox_core::Library;
-
     use super::super::OverlayKey;
+    use super::*;
+    use crate::kits::KitSet;
+    use crate::menu::Command;
+    use crate::scale::Scale;
+    use crate::view;
+    use crate::view::NoticeButton;
 
     fn session() -> Session {
         let (library, _) =

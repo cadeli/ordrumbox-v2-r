@@ -502,12 +502,6 @@ mod tests {
         (item.rect.x + item.rect.w / 2, item.rect.y + item.rect.h / 2)
     }
 
-    fn pick(s: &mut Session, label: &str) {
-        let d = s.chrome.widgets.dropdown().expect("a menu");
-        let i = d.labels.iter().position(|l| l == label).unwrap_or_else(|| panic!("{label} in {:?}", d.labels));
-        s.pick(i);
-    }
-
     #[test]
     fn the_playback_controls_set_the_samples_start_reverse_and_loop() {
         let mut s = session();
@@ -622,8 +616,8 @@ mod tests {
         let (x, y) = item_at(&s, Id::KitSampleInstrument(1));
         assert!(click(&mut s, x, y));
         assert_eq!(s.chrome.widgets.dropdown().map(|d| d.id), Some(Id::KitInstrumentMenu(1)));
-        pick(&mut s, "Percussion >");
-        pick(&mut s, "COWBELL");
+        s.pick_labelled("Percussion >");
+        s.pick_labelled("COWBELL");
         assert_eq!(s.kits.sample(0, 1).and_then(|i| i.key.as_deref()), Some("COWBELL"));
         assert_eq!(s.kits.sample(0, 0).and_then(|i| i.key.as_deref()), Some("KICK"), "only that sample");
     }
@@ -639,10 +633,10 @@ mod tests {
         assert_eq!(menu.id, Id::InstrumentMenu);
         assert_eq!(menu.title.as_deref(), Some("Instrument: KICK"));
         assert!(!menu.labels.contains(&"Toms >".to_owned()), "no tom sampled: {:?}", menu.labels);
-        pick(&mut s, "Percussion >");
+        s.pick_labelled("Percussion >");
         let labels = &s.chrome.widgets.dropdown().expect("the submenu").labels;
         assert_eq!(labels, &["COWBELL"], "only the sampled ones");
-        pick(&mut s, "COWBELL");
+        s.pick_labelled("COWBELL");
         assert!(s.chrome.widgets.dropdown().is_none());
         assert_eq!(s.pattern().unwrap().tracks[0].sample_path.as_deref(), Some("real/bell.wav"));
     }

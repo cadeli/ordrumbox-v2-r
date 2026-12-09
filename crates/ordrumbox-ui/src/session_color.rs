@@ -47,8 +47,8 @@ mod tests {
     use super::*;
     use crate::kits::KitSet;
     use crate::menu::Command;
-    use crate::test_support::scratch_dir;
     use ordrumbox_core::Library;
+    use ordrumbox_test_support::scratch_dir;
 
     #[test]
     fn c_cycles_the_schemes_and_saves_the_choice() {

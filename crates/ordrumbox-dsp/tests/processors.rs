@@ -10,18 +10,12 @@
 
 mod render_cases;
 
-use std::path::{Path, PathBuf};
-
 use ordrumbox_dsp::{MasterBus, MasterSettings, Strip, StripSettings, SynthVoice};
+use ordrumbox_test_support::{RenderSnapshot, thin};
 use render_cases::{MASTER_CASES, MasterCase, STRIP_CASES, StripCase, SynthCase, synth_cases};
 
 const QUANTUM: usize = 128;
-/// Largest difference allowed with a snapshot (math functions of the
-/// platforms may differ in their last bit).
-const TOLERANCE: f32 = 2e-5;
-/// Every frame below this one is kept in the snapshots, then one in
-/// `SNAPSHOT_STRIDE`.
-const FULL_FRAMES: usize = 1024;
+/// One frame in this many is kept in the snapshots, past `FULL_FRAMES`.
 const SNAPSHOT_STRIDE: usize = 4;
 
 /// The snapshots: the synth voice's cases, then the strip's and master bus's.
@@ -97,24 +91,17 @@ fn render_synth(case: &SynthCase) -> (Vec<f32>, Vec<f32>) {
     (l, r)
 }
 
-/// The frames a snapshot keeps of a render, left then right.
-fn thin((l, r): (Vec<f32>, Vec<f32>)) -> Vec<f32> {
-    let kept = |(i, _): &(usize, f32)| *i < FULL_FRAMES || i % SNAPSHOT_STRIDE == 0;
-    let side = |s: Vec<f32>| s.into_iter().enumerate().filter(kept).map(|(_, x)| x);
-    side(l).chain(side(r)).collect()
-}
-
 /// Every case of a snapshot, rendered by the processors as they are.
 fn renders(file: &str) -> Vec<(&'static str, Vec<f32>)> {
     if file == SYNTH_SNAPSHOT {
-        return synth_cases().iter().map(|case| (case.name, thin(render_synth(case)))).collect();
+        return synth_cases().iter().map(|case| (case.name, thin(render_synth(case), SNAPSHOT_STRIDE))).collect();
     }
-    let strips = STRIP_CASES.iter().map(|case| (case.name, thin(render_strip(case))));
-    strips.chain(MASTER_CASES.iter().map(|case| (case.name, thin(render_master(case))))).collect()
+    let strips = STRIP_CASES.iter().map(|case| (case.name, thin(render_strip(case), SNAPSHOT_STRIDE)));
+    strips.chain(MASTER_CASES.iter().map(|case| (case.name, thin(render_master(case), SNAPSHOT_STRIDE)))).collect()
 }
 
-fn snapshot_path(file: &str) -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures").join(file)
+fn snapshot(file: &str) -> RenderSnapshot {
+    RenderSnapshot::new(env!("CARGO_MANIFEST_DIR"), file)
 }
 
 /// Writes the snapshots from the processors as they are: `cargo test -p
@@ -124,35 +111,16 @@ fn snapshot_path(file: &str) -> PathBuf {
 #[ignore = "writes the snapshots"]
 fn write_the_snapshots() {
     for file in [SYNTH_SNAPSHOT, EFFECT_SNAPSHOT] {
-        let bytes: Vec<u8> = renders(file).iter().flat_map(|(_, s)| s).flat_map(|x| x.to_le_bytes()).collect();
-        std::fs::write(snapshot_path(file), bytes).expect("written");
+        snapshot(file).write(&renders(file));
     }
 }
 
 #[test]
 fn the_synth_voice_matches_its_snapshot() {
-    check_snapshot(SYNTH_SNAPSHOT);
+    snapshot(SYNTH_SNAPSHOT).check(&renders(SYNTH_SNAPSHOT));
 }
 
 #[test]
 fn the_strip_and_master_bus_match_their_snapshot() {
-    check_snapshot(EFFECT_SNAPSHOT);
-}
-
-fn check_snapshot(file: &str) {
-    let bytes = std::fs::read(snapshot_path(file)).expect(file);
-    let stored: Vec<f32> = bytes.as_chunks::<4>().0.iter().map(|b| f32::from_le_bytes(*b)).collect();
-    let cases = renders(file);
-    assert_eq!(stored.len(), cases.iter().map(|(_, s)| s.len()).sum::<usize>(), "{file}: frames stored");
-    let mut rest = stored.as_slice();
-    let mut failures = Vec::new();
-    for (name, samples) in &cases {
-        let (expected, after) = rest.split_at(samples.len());
-        rest = after;
-        let worst = samples.iter().zip(expected).map(|(got, want)| (got - want).abs()).fold(0.0_f32, f32::max);
-        if worst.is_nan() || worst > TOLERANCE || samples.iter().any(|x| x.is_nan()) {
-            failures.push(format!("{name}: max error {worst:.1e}"));
-        }
-    }
-    assert!(failures.is_empty(), "{file}:\n{}", failures.join("\n"));
+    snapshot(EFFECT_SNAPSHOT).check(&renders(EFFECT_SNAPSHOT));
 }

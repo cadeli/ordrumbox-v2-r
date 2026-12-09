@@ -18,8 +18,11 @@ fn style(name: &str, patterns: usize, songs: bool) -> DemoStyle {
     DemoStyle::new(Library::parse(&text).unwrap().0, name)
 }
 
+/// The styles of the tests: more than fit in two pages of tiles.
+const STYLE_COUNT: usize = 14;
+
 fn styles() -> Vec<DemoStyle> {
-    (0..14).map(|i| style(&format!("s{i}"), 3, i == 1)).collect()
+    (0..STYLE_COUNT).map(|i| style(&format!("s{i}"), 3, i == 1)).collect()
 }
 
 fn layout() -> DemoLayout {
@@ -76,7 +79,7 @@ fn the_row_scrolls_to_the_tile_chosen() {
     assert_eq!((b.tile, b.first_tile), (VISIBLE_TILES, 1), "one tile further");
     b.key(&OverlayKey::Edge(Edge::End), &styles);
     b.follow(&layout);
-    assert_eq!(b.first_tile, 14 - VISIBLE_TILES, "the last tile at the right end");
+    assert_eq!(b.first_tile, STYLE_COUNT - VISIBLE_TILES, "the last tile at the right end");
     b.key(&OverlayKey::Edge(Edge::Start), &styles);
     b.follow(&layout);
     assert_eq!(b.first_tile, 0);
@@ -94,13 +97,13 @@ fn the_arrows_scroll_a_page_as_far_as_the_row_goes() {
     for page in 1..=3 {
         assert_eq!(b.click(&layout, &styles, x, y), Outcome::Browsing);
         b.follow(&layout);
-        let first = (page * VISIBLE_TILES).min(14 - VISIBLE_TILES);
+        let first = (page * VISIBLE_TILES).min(STYLE_COUNT - VISIBLE_TILES);
         assert_eq!((b.first_tile, b.tile), (first, first), "page {page}: the choice comes along");
     }
     let (x, y) = inside(layout.previous);
     b.click(&layout, &styles, x, y);
     b.follow(&layout);
-    assert_eq!(b.first_tile, 14 - 2 * VISIBLE_TILES);
+    assert_eq!(b.first_tile, STYLE_COUNT - 2 * VISIBLE_TILES);
     assert!(b.tile < b.first_tile + VISIBLE_TILES, "the choice stays in sight");
     assert_eq!(b.style, None, "an arrow opens nothing");
 }
@@ -110,17 +113,17 @@ fn the_bar_pages_on_either_side_of_its_thumb() {
     let styles = styles();
     let layout = layout();
     let mut b = DemoBrowser::new();
-    let thumb = layout.thumb(0, 14);
+    let thumb = layout.thumb(0, STYLE_COUNT);
     assert_eq!(thumb.x, layout.bar.x);
     assert!(thumb.w < layout.bar.w / 2, "the share of the tiles shown");
     b.click(&layout, &styles, layout.bar.x + layout.bar.w - 2, layout.bar.y + 1);
     assert_eq!(b.first_tile, VISIBLE_TILES);
-    let thumb = layout.thumb(b.first_tile, 14);
+    let thumb = layout.thumb(b.first_tile, STYLE_COUNT);
     b.click(&layout, &styles, thumb.x + 1, thumb.y + 1);
     assert_eq!(b.first_tile, VISIBLE_TILES, "on the thumb: no move");
     b.click(&layout, &styles, layout.bar.x + 1, layout.bar.y + 1);
     assert_eq!(b.first_tile, 0);
-    let last = layout.thumb(14 - VISIBLE_TILES, 14);
+    let last = layout.thumb(STYLE_COUNT - VISIBLE_TILES, STYLE_COUNT);
     assert_eq!(last.x + last.w, layout.bar.x + layout.bar.w, "at the end of the bar at the end of the row");
     assert_eq!(layout.thumb(0, 3), layout.bar, "all shown: the whole bar");
 }

@@ -11,13 +11,13 @@
 )]
 
 use std::panic::catch_unwind;
-use std::path::Path;
 use std::sync::Arc;
 
 use ordrumbox_core::json::{self, Object, Value};
 use ordrumbox_core::{Library, Rng, Scales};
 use ordrumbox_engine::offline::{self, RenderSetup};
 use ordrumbox_engine::{SampleBank, SynthPresets, kits_from_json, wav};
+use ordrumbox_test_support::{fixture_bytes, fixture_text};
 
 /// The bytes put in place of each byte of a WAV file's first chunks.
 const HOSTILE_BYTES: [u8; 4] = [0x00, 0x01, 0x7f, 0xff];
@@ -25,11 +25,6 @@ const HOSTILE_BYTES: [u8; 4] = [0x00, 0x01, 0x7f, 0xff];
 const HEADER_BYTES: usize = 64;
 /// Random damages of the whole file.
 const RANDOM_CASES: usize = 2000;
-
-fn fixture(name: &str) -> Vec<u8> {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures").join(name);
-    std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
-}
 
 /// The values put in place of each value of a file: other types, and numbers
 /// out of the range of most settings.
@@ -102,7 +97,7 @@ fn damages(value: &Value) -> Vec<(String, Value)> {
 
 #[test]
 fn a_damaged_wav_file_is_decoded_or_refused_never_a_panic() {
-    let bytes = fixture("kick.wav");
+    let bytes = fixture_bytes(env!("CARGO_MANIFEST_DIR"), "kick.wav");
     let mut damaged: Vec<Vec<u8>> = (0..HEADER_BYTES).map(|n| bytes[..n].to_vec()).collect();
     // Cut in its samples, on and off a frame.
     damaged.extend((HEADER_BYTES..bytes.len()).step_by(997).map(|n| bytes[..n].to_vec()));
@@ -117,7 +112,7 @@ fn a_damaged_wav_file_is_decoded_or_refused_never_a_panic() {
     for _ in 0..RANDOM_CASES {
         let mut copy = bytes.clone();
         for _ in 0..4 {
-            let at = (rng.next_u64() % HEADER_BYTES as u64) as usize;
+            let at = rng.below(HEADER_BYTES as u64) as usize;
             copy[at] = rng.next_u64() as u8;
         }
         damaged.push(copy);
@@ -162,7 +157,7 @@ fn damaged_kits_are_read_or_refused_never_a_panic() {
 
 #[test]
 fn a_damaged_synth_preset_plays_numbers_or_is_refused_never_a_panic() {
-    let presets = json::parse(&String::from_utf8(fixture("generated_sounds.json")).unwrap()).unwrap();
+    let presets = json::parse(&fixture_text(env!("CARGO_MANIFEST_DIR"), "generated_sounds.json")).unwrap();
     let (library, _) = Library::parse(
         r#"{"patterns":[{"bpm":120,"beatCount":1,"tracks":[
             {"name":"BASS","useSynth":true,"synthPreset":"P","notes":[{},{"step":2,"pitch":7}]}]}]}"#,

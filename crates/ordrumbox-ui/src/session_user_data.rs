@@ -311,7 +311,7 @@ mod tests {
 
     use super::super::OverlayKey;
 
-    use crate::test_support::scratch_dir;
+    use ordrumbox_test_support::scratch_dir;
 
     const MINE: &str = r#"{"patterns":[{"name":"mine","tracks":[{"name":"KICK","notes":[{}]}]}]}"#;
 

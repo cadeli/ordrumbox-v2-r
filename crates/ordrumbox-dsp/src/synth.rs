@@ -520,10 +520,21 @@ mod tests {
     use super::*;
     use crate::slope::FilterSlope;
 
+    /// The left side of `frames` frames of `voice` from the start of the clock.
     fn render(voice: &mut SynthVoice, frames: usize) -> Vec<f32> {
+        render_from(voice, 0, frames)
+    }
+
+    /// The left side of `frames` frames of `voice` from clock frame `first_frame`.
+    fn render_from(voice: &mut SynthVoice, first_frame: u64, frames: usize) -> Vec<f32> {
         let (mut l, mut r) = (vec![0.0; frames], vec![0.0; frames]);
-        voice.render(48_000.0, 0, &[], &mut l, &mut r);
+        voice.render(48_000.0, first_frame, &[], &mut l, &mut r);
         l
+    }
+
+    /// No filter and no amplitude envelope: the oscillators as they are.
+    fn raw_bypass() -> SynthBypass {
+        SynthBypass { filter: true, env: true, ..SynthBypass::default() }
     }
 
     #[test]
@@ -722,7 +733,7 @@ mod tests {
         // The carrier goes well below zero on every cycle of its modulator.
         let spectrum = |freq: f64| {
             let mut voice = SynthVoice::default();
-            let bypass = SynthBypass { filter: true, env: true, ..SynthBypass::default() };
+            let bypass = raw_bypass();
             let patch = SynthPatch {
                 osc_freq: [freq, freq * 2.0, freq],
                 osc_gain: [1.0, 0.0, 0.0],
@@ -828,28 +839,14 @@ mod tests {
     fn an_lfo_sweeps_the_pulse_width_and_the_noise_clock() {
         let lfo = SynthLfo::free(Wave::Square, 2.0);
         let route = MatrixRoute { source: MatrixSource::Lfo1, target: MatrixTarget::Osc1Width, amount: 1.0 };
-        let held = |patch: SynthPatch| {
-            let mut voice = SynthVoice::default();
-            voice.start(&patch, 0, 0.0, 1);
-            let (mut l, mut r) = (vec![0.0; 24_000], vec![0.0; 24_000]);
-            voice.render(48_000.0, 0, &[], &mut l, &mut r);
-            l
-        };
-        let base = SynthPatch {
-            osc_freq: [100.0; 3],
-            osc_gain: [1.0, 0.0, 0.0],
-            osc_wave: [Wave::Square; 3],
-            volume: 1.0,
-            bypass: SynthBypass { filter: true, env: true, ..SynthBypass::default() },
-            ..SynthPatch::default()
-        };
+        let base = SynthPatch { osc_gain: [1.0, 0.0, 0.0], osc_wave: [Wave::Square; 3], ..SynthPatch::default() };
         // Share of the samples above zero: the width follows a square LFO: its floor, then its ceiling.
         let high = |out: &[f32]| out.iter().filter(|x| **x > 0.0).count() as f64 / out.len() as f64;
-        let swept = held(SynthPatch { lfo1: lfo, matrix: [route; MATRIX_SIZE], ..base });
+        let swept = held(SynthPatch { lfo1: lfo, matrix: [route; MATRIX_SIZE], ..base }, 24_000);
         // The LFO reads a quarter cycle late: low for the first 6000 samples, then high for 12000.
         assert!(high(&swept[..5000]) < 0.05, "{}", high(&swept[..5000]));
         assert!(high(&swept[8000..16_000]) > 0.9, "{}", high(&swept[8000..16_000]));
-        assert!((high(&held(base)) - 0.5).abs() < 0.02);
+        assert!((high(&held(base, 24_000)) - 0.5).abs() < 0.02);
     }
 
     /// A sawtooth at 100 Hz through a lowpass at 200 Hz, opened all the way
@@ -975,7 +972,7 @@ mod tests {
         let note = |is_retriggered, start: f64| {
             let lfo1 = SynthLfo { is_retriggered, ..SynthLfo::free(Wave::Sine, 3.0) };
             let mut voice = SynthVoice::default();
-            let bypass = SynthBypass { filter: true, env: true, ..SynthBypass::default() };
+            let bypass = raw_bypass();
             voice.start(&SynthPatch { osc_freq: [100.0; 3], volume: 1.0, bypass, lfo1, ..base }, 0, start, 1);
             let start_frame = (start * 48_000.0) as usize;
             let out = render(&mut voice, start_frame + 4_800);
@@ -989,7 +986,7 @@ mod tests {
     fn a_note_played_over_glides_from_the_pitch_before() {
         let play = |how: Retrigger, glide_seconds: f64| {
             let mut voice = SynthVoice::default();
-            let bypass = SynthBypass { filter: true, env: true, ..SynthBypass::default() };
+            let bypass = raw_bypass();
             let low = SynthPatch {
                 osc_freq: [100.0; 3],
                 osc_gain: [1.0, 0.0, 0.0],
@@ -999,11 +996,9 @@ mod tests {
                 ..SynthPatch::default()
             };
             voice.start(&low, 0, 0.0, 1);
-            let (mut l, mut r) = (vec![0.0; 4_800], vec![0.0; 4_800]);
-            voice.render(48_000.0, 0, &[], &mut l, &mut r);
+            render(&mut voice, 4_800);
             voice.retrigger(&SynthPatch { osc_freq: [400.0; 3], ..low }, 0.1, 2, how);
-            let (mut l, mut r) = (vec![0.0; 9_600], vec![0.0; 9_600]);
-            voice.render(48_000.0, 4_800, &[], &mut l, &mut r);
+            let l = render_from(&mut voice, 4_800, 9_600);
             // Cycles in the first and the last 20 ms after the new note.
             (cycles(&l[..960]), cycles(&l[8_640..]))
         };

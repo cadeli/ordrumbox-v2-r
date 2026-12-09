@@ -12,13 +12,13 @@
 )]
 
 use std::fmt::Write as _;
-use std::fs;
-use std::path::{Path, PathBuf};
 
 use ordrumbox_core::json;
 use ordrumbox_core::note_positions::{SubKind, sub_positions};
 use ordrumbox_core::pattern_engine::SpanResolver;
 use ordrumbox_core::{Library, Rng, Track};
+use ordrumbox_test_support::TextSnapshot;
+use ordrumbox_test_support::fixture_text;
 
 /// The seed a `random` arpeggio draws its order from.
 const SEED: u64 = 1;
@@ -36,10 +36,6 @@ const HAND_TRACKS: [&str; 10] = [
     r#"{"stepsPerBeat":4,"beatCount":4,"notes":[{"arp":"random","retriggerCount":4,"retriggerRate":2}]}"#,
     r#"{"stepsPerBeat":4,"beatCount":4,"notes":[{"arp":"nonsense","retriggerCount":3,"retriggerRate":2}]}"#,
 ];
-
-fn fixtures() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("fixtures")
-}
 
 /// One line a note: `<at> note <n>:` then each sub-position, its step, `r`
 /// (retrigger or arpeggio step) or `e` (euclidean fill), and its pitch offset.
@@ -60,7 +56,7 @@ fn track_lines(track: &Track, at: &str, lines: &mut Vec<String>) {
 }
 
 fn rust_snapshot() -> Vec<String> {
-    let text = fs::read_to_string(fixtures().join("song.json")).expect("song.json");
+    let text = fixture_text(env!("CARGO_MANIFEST_DIR"), "song.json");
     let (library, _) = Library::from_json(&json::parse(&text).expect("song.json parses"));
     let mut lines = Vec::new();
     for (p, pattern) in library.patterns.iter().enumerate() {
@@ -79,8 +75,8 @@ fn rust_snapshot() -> Vec<String> {
     lines
 }
 
-fn snapshot_path() -> PathBuf {
-    fixtures().join("sub_positions_rust.txt")
+fn snapshot_file() -> TextSnapshot {
+    TextSnapshot::new(env!("CARGO_MANIFEST_DIR"), "sub_positions_rust.txt")
 }
 
 /// Writes `sub_positions_rust.txt` from the code as it is: `cargo test -p
@@ -89,16 +85,10 @@ fn snapshot_path() -> PathBuf {
 #[test]
 #[ignore = "writes the snapshot"]
 fn write_the_snapshot() {
-    fs::write(snapshot_path(), rust_snapshot().join("\n") + "\n").expect("written");
+    snapshot_file().write(&rust_snapshot());
 }
 
 #[test]
 fn sub_positions_match_their_snapshot() {
-    let text = fs::read_to_string(snapshot_path()).expect("tests/fixtures/sub_positions_rust.txt");
-    let expected: Vec<&str> = text.lines().collect();
-    let actual = rust_snapshot();
-    assert_eq!(actual.len(), expected.len(), "snapshot lines");
-    for (actual, expected) in actual.iter().zip(expected) {
-        assert_eq!(actual, expected);
-    }
+    snapshot_file().check(&rust_snapshot());
 }

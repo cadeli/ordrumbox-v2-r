@@ -21,6 +21,9 @@ softbuffer.workspace = true
 cpal.workspace = true
 midir.workspace = true
 
+[dev-dependencies]
+ordrumbox-test-support.workspace = true
+
 [lints]
 workspace = true
 

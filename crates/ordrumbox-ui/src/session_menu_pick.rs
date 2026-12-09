@@ -7,6 +7,15 @@ use crate::menu_action::MenuAction;
 use crate::panel::{Choices, Dropdown, Id};
 
 impl Session {
+    /// The line labelled `label` of the open list picked, as a click does.
+    #[cfg(test)]
+    pub(crate) fn pick_labelled(&mut self, label: &str) {
+        let dropdown = self.chrome.widgets.dropdown().expect("a menu");
+        let labels = &dropdown.labels;
+        let index = labels.iter().position(|l| l == label).unwrap_or_else(|| panic!("{label} in {labels:?}"));
+        self.pick(index);
+    }
+
     /// Option `index` of the open list picked.
     pub(super) fn pick(&mut self, index: usize) {
         let Some(mut dropdown) = self.chrome.widgets.take_dropdown() else { return };

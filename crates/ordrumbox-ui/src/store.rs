@@ -335,7 +335,7 @@ mod tests {
 
     #[test]
     fn save_then_load() {
-        let dir = env::temp_dir().join(format!("ordrumbox-store-{}", std::process::id()));
+        let dir = ordrumbox_test_support::scratch_dir("store");
         let path = dir.join("sub").join(FILE_NAME);
         assert_eq!(load(&path), Ok(None));
         let (library, _) = Library::parse(r#"{"bpm":99,"patterns":[{"name":"p"}]}"#).unwrap();
@@ -348,7 +348,7 @@ mod tests {
 
     #[test]
     fn a_write_that_fails_leaves_no_temporary_file() {
-        let dir = crate::test_support::scratch_dir("write-atomic");
+        let dir = ordrumbox_test_support::scratch_dir("write-atomic");
         let path = dir.join("library.json");
         // A folder in the way: the rename fails, the file written is cleaned up.
         fs::create_dir_all(&path).unwrap();
@@ -364,7 +364,7 @@ mod tests {
     #[test]
     fn song_files() {
         assert_eq!(safe_name("My song #1 é"), "My_song__1__");
-        let dir = env::temp_dir().join(format!("ordrumbox-songs-{}", std::process::id()));
+        let dir = ordrumbox_test_support::scratch_dir("songs");
         assert!(list_projects(&dir).unwrap().is_empty());
         save_project(&dir.join("b.odbox"), &json::parse(r#"{"name":"b"}"#).unwrap()).unwrap();
         save_project(&dir.join("a.odbox"), &json::parse(r#"{"name":"a"}"#).unwrap()).unwrap();
@@ -375,7 +375,7 @@ mod tests {
 
     #[test]
     fn a_setting_keeps_the_other_settings() {
-        let dir = env::temp_dir().join(format!("ordrumbox-settings-{}", std::process::id()));
+        let dir = ordrumbox_test_support::scratch_dir("settings");
         let path = dir.join("settings.json");
         assert_eq!(load_setting(&path, "master"), Ok(None));
         fs::create_dir_all(&dir).unwrap();
@@ -404,7 +404,7 @@ mod tests {
 
     #[test]
     fn the_folder_chosen_is_noted_in_the_default_one() {
-        let default = env::temp_dir().join(format!("ordrumbox-location-{}", std::process::id()));
+        let default = ordrumbox_test_support::scratch_dir("location");
         let chosen = default.join("elsewhere");
         fs::create_dir_all(&chosen).unwrap();
         assert_eq!(chosen_dir_in(&default), Ok(None));
@@ -424,5 +424,5 @@ mod tests {
 }
 
 #[cfg(test)]
-#[path = "store_files.rs"]
-mod store_files;
+#[path = "store_files_tests.rs"]
+mod store_files_tests;

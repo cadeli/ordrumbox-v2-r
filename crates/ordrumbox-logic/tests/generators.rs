@@ -21,6 +21,7 @@ use ordrumbox_logic::generate::{
     AutoGenerator, Harmony, MelodicKind, Options, generate_pattern, instrument_line, random_track, recompose,
     restyle_pattern, run_loop, toggle_auto, toggle_drums, toggle_melodic,
 };
+use ordrumbox_test_support::TextSnapshot;
 
 /// The random source of a case, from its seed.
 fn seeded(seed: f64) -> Rng {
@@ -162,8 +163,8 @@ fn snapshot() -> Vec<String> {
     lines
 }
 
-fn snapshot_path() -> std::path::PathBuf {
-    std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/generators_rust.txt")
+fn snapshot_file() -> TextSnapshot {
+    TextSnapshot::new(env!("CARGO_MANIFEST_DIR"), "generators_rust.txt")
 }
 
 /// Writes `generators_rust.txt` from the generators as they are: `cargo test
@@ -172,18 +173,12 @@ fn snapshot_path() -> std::path::PathBuf {
 #[test]
 #[ignore = "writes the snapshot"]
 fn write_the_snapshot() {
-    std::fs::write(snapshot_path(), snapshot().join("\n") + "\n").expect("written");
+    snapshot_file().write(&snapshot());
 }
 
 #[test]
 fn the_generators_match_their_snapshot() {
-    let text = std::fs::read_to_string(snapshot_path()).expect("tests/fixtures/generators_rust.txt");
-    let expected: Vec<&str> = text.lines().collect();
-    let actual = snapshot();
-    assert_eq!(actual.len(), expected.len(), "snapshot lines");
-    for (actual, expected) in actual.iter().zip(expected) {
-        assert_eq!(actual, expected);
-    }
+    snapshot_file().check(&snapshot());
 }
 
 // ─── Patterns in a style ─────────────────────────────────────────────────────

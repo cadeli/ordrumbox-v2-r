@@ -12,27 +12,20 @@ use ordrumbox_engine::assign::{TrackSound, assign_track, substitute_for};
 use ordrumbox_engine::kit::BankSample;
 use ordrumbox_engine::{SampleBank, SynthPresets, kits_from_folders, kits_from_json, wav};
 
+use ordrumbox_test_support::{asset_text, scratch_dir};
+
 use crate::assets::kit_folders;
 use crate::kits::KitSet;
+use crate::test_support::factory_synths;
 
 #[path = "assign_tests/data.rs"]
 mod data;
 use data::*;
-/// The synth presets the app starts with.
-fn presets() -> SynthPresets {
-    SynthPresets::from_json(&asset("synth_presets.json")).unwrap()
-}
-
-fn asset(name: &str) -> json::Value {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/data").join(name);
-    json::parse(&fs::read_to_string(path).unwrap()).unwrap()
-}
-
 /// The kits the app ships with (its kit folders, as `kits.json` describes
 /// them), in one bank: a kit lacking an instrument borrows it from another.
 fn shipped() -> (SampleBank, Vec<String>) {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/kits");
-    let described = kits_from_json(&asset("kits.json")).unwrap().0;
+    let described = kits_from_json(&json::parse(&asset_text("kits.json")).unwrap()).unwrap().0;
     let (kits, issues) =
         kits_from_folders(&kit_folders(&folder).unwrap(), &described, &[], |path| folder.join(path).is_file());
     assert!(issues.is_empty(), "{issues:#?}");
@@ -79,10 +72,7 @@ fn import(dir: &Path, pack: &str, files: &[&str]) -> KitSet {
 
 #[test]
 fn each_kit_plays_each_track_with_its_sample() {
-    let dir = std::env::temp_dir().join(format!("ordrumbox-pack-import-{}", std::process::id()));
-    if dir.exists() {
-        fs::remove_dir_all(&dir).unwrap();
-    }
+    let dir = scratch_dir("pack-import");
     let mut banks = Vec::new();
     for (pack, files) in PACKS {
         let (bank, errors) = import(&dir, pack, files).bank();
@@ -92,7 +82,7 @@ fn each_kit_plays_each_track_with_its_sample() {
     fs::remove_dir_all(dir).unwrap();
     let (shipped, kit_names) = shipped();
     assert_eq!(kit_names, SHIPPED);
-    let synths = presets();
+    let synths = factory_synths();
     // Every row that differs, written as the row would be, so a change shows whole.
     let mut changed = Vec::new();
     for &(kit, track, first, last, stands_in) in EXPECTED {

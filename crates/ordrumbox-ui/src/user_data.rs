@@ -176,20 +176,11 @@ fn civil_date(days: i64) -> (i64, u32, u32) {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    /// A folder of its own for test `name`, empty.
-    fn folder(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("ordrumbox-user-data-{name}-{}", std::process::id()));
-        if dir.exists() {
-            fs::remove_dir_all(&dir).unwrap();
-        }
-        fs::create_dir_all(&dir).unwrap();
-        dir
-    }
+    use ordrumbox_test_support::scratch_dir;
 
     /// A user data folder with every kind of file, and what is not the user's work.
     fn user_folder(name: &str) -> PathBuf {
-        let dir = folder(name);
+        let dir = scratch_dir(&format!("user-data-{name}"));
         fs::create_dir_all(dir.join("samples").join("imported").join("a")).unwrap();
         fs::create_dir_all(dir.join("songs")).unwrap();
         fs::create_dir_all(dir.join("exports")).unwrap();
@@ -230,7 +221,7 @@ mod tests {
         assert_eq!(present(&dir), names);
         // Never over another backup, never an empty one.
         assert_eq!(back_up(&dir, &to).unwrap_err().kind(), io::ErrorKind::AlreadyExists);
-        let empty = folder("backup-empty");
+        let empty = scratch_dir("user-data-backup-empty");
         assert_eq!(back_up(&empty, &empty.join("b")).unwrap_err().kind(), io::ErrorKind::NotFound);
         assert!(!empty.join("b").exists());
         fs::remove_dir_all(dir).unwrap();
@@ -280,7 +271,7 @@ mod tests {
     #[test]
     fn a_restore_puts_the_backup_in_place_and_keeps_what_was_there() {
         let dir = user_folder("restore");
-        let backup = folder("restore-backup");
+        let backup = scratch_dir("user-data-restore-backup");
         fs::write(backup.join("library.json"), "{\"backup\":1}").unwrap();
         fs::create_dir_all(backup.join("songs")).unwrap();
         fs::write(backup.join("songs").join("b.odbox"), "{}").unwrap();
@@ -296,7 +287,7 @@ mod tests {
         assert_eq!(fs::read_to_string(aside.folder.join("library.json")).unwrap(), "{\"mine\":1}");
 
         // Not a backup, or the folder itself: refused, nothing moved.
-        let empty = folder("restore-empty");
+        let empty = scratch_dir("user-data-restore-empty");
         assert!(restore(&empty, &dir, "x").unwrap_err().starts_with("no orDrumbox user files"));
         assert!(restore(&dir, &dir, "x").is_err());
         assert_eq!(fs::read_to_string(dir.join("library.json")).unwrap(), "{\"backup\":1}");
@@ -308,7 +299,7 @@ mod tests {
     #[test]
     fn copied_files_replace_those_of_the_same_name_only() {
         let from = user_folder("copy-from");
-        let to = folder("copy-to");
+        let to = scratch_dir("user-data-copy-to");
         fs::write(to.join("kits.json"), "old").unwrap();
         fs::write(to.join("notes.txt"), "mine").unwrap();
         assert_eq!(copy_files(&from, &to).unwrap().len(), 6);

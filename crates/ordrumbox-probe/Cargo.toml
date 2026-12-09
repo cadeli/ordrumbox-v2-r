@@ -12,5 +12,8 @@ ordrumbox-core.workspace = true
 ordrumbox-dsp.workspace = true
 ordrumbox-engine.workspace = true
 
+[dev-dependencies]
+ordrumbox-test-support.workspace = true
+
 [lints]
 workspace = true

@@ -191,16 +191,20 @@ fn view(track: &Track) -> TrackView<'_> {
 #[test]
 fn the_rows_stay_put_without_a_sample() {
     let track = Track { name: "BASS".into(), ..Track::default() };
-    let tab_rect = |sample: bool| {
-        let mut view = view(&track);
-        if !sample {
-            view.sample = None;
-        }
-        let TrackEditor { items, bottom, .. } =
-            track_editor(&view, &EditorState::default(), Rect::new(0, 0, 360, 600), Scale::ONE);
-        (items.into_iter().find(|i| i.id == Some(Id::Tab(EditorTab::Fx))).map(|i| i.rect), bottom)
-    };
-    assert_eq!(tab_rect(true), tab_rect(false));
+    // Every control, on every tab, keeps its place (a text with no sample may go: nothing moves for it).
+    for tab in EditorTab::ALL {
+        let rects = |sample: bool| {
+            let mut view = view(&track);
+            if !sample {
+                view.sample = None;
+            }
+            let state = EditorState { tab, ..EditorState::default() };
+            let TrackEditor { items, bottom, .. } = track_editor(&view, &state, Rect::new(0, 0, 360, 600), Scale::ONE);
+            let controls: Vec<_> = items.into_iter().filter_map(|i| Some((i.id?, i.rect))).collect();
+            (controls, bottom)
+        };
+        assert_eq!(rects(true), rects(false), "{tab:?}");
+    }
 }
 
 #[test]
@@ -233,18 +237,20 @@ fn every_tab_builds() {
     let mut track = Track { name: "KICK".into(), ..Track::default() };
     for auto in [false, true] {
         track.auto_mode = auto;
-        for tab in EditorTab::ALL {
-            for sub in 0..6 {
-                let state = EditorState {
+        let states = EditorTab::ALL.into_iter().flat_map(|tab| {
+            GenerationTab::ALL.into_iter().flat_map(move |generation_tab| {
+                [false, true].map(|generation_advanced| EditorState {
                     tab,
-                    generation_tab: GenerationTab::cycled(sub),
-                    generation_advanced: sub >= 3,
+                    generation_tab,
+                    generation_advanced,
                     ..EditorState::default()
-                };
-                let TrackEditor { items, bottom, .. } =
-                    track_editor(&view(&track), &state, Rect::new(700, 30, 360, 600), Scale::ONE);
-                assert!(bottom > 30 && items.iter().any(|i| i.id == Some(Id::Decay)));
-            }
+                })
+            })
+        });
+        for state in states {
+            let TrackEditor { items, bottom, .. } =
+                track_editor(&view(&track), &state, Rect::new(700, 30, 360, 600), Scale::ONE);
+            assert!(bottom > 30 && items.iter().any(|i| i.id == Some(Id::Decay)));
         }
     }
     // Folded: the simple view only.
@@ -524,14 +530,14 @@ fn no_control_moves_whatever_the_tab_and_the_settings() {
             if !sample {
                 view.sample = None;
             }
-            for (tab, sub, advanced, selected) in EditorTab::ALL.into_iter().flat_map(|tab| {
-                (0..5).flat_map(move |sub| {
+            for (tab, generation_tab, advanced, selected) in EditorTab::ALL.into_iter().flat_map(|tab| {
+                GenerationTab::ALL.into_iter().flat_map(move |sub| {
                     [false, true].into_iter().flat_map(move |a| [None, Some("autoMode")].map(|p| (tab, sub, a, p)))
                 })
             }) {
                 let state = EditorState {
                     tab,
-                    generation_tab: GenerationTab::cycled(sub),
+                    generation_tab,
                     generation_advanced: advanced,
                     selected_prop: selected,
                     ..EditorState::default()

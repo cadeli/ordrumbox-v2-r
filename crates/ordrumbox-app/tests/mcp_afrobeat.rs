@@ -13,10 +13,6 @@
     reason = "a test: a failed expectation fails the test"
 )]
 
-mod common;
-
-use common::scratch_dir;
-
 use std::collections::BTreeSet;
 use std::io::{BufRead, BufReader, Write};
 use std::process::{Child, ChildStdin, Command, Stdio};
@@ -26,6 +22,7 @@ use std::time::{Duration, Instant};
 
 use ordrumbox_core::json::{self, Value};
 use ordrumbox_core::{Library, Pattern};
+use ordrumbox_test_support::scratch_dir;
 use ordrumbox_ui::{LibrarySource, Session, Waker, handed_output};
 
 /// The library the session starts with: held in memory, never saved.
@@ -42,18 +39,9 @@ const VERSE_CHORDS: &str = "afro verse chords";
 const CHORUS_CHORDS: &str = "afro chorus chords";
 const FILL: &str = "afro fill";
 const STOP: &str = "afro stop";
-/// The tools of orDrumbox's automatic generation: the request does not ask
-/// for it, so the client calls none.
-const GENERATION_TOOLS: [&str; 8] = [
-    "generatePattern",
-    "regeneratePattern",
-    "regenerateTrack",
-    "randomizeTrack",
-    "toggleGeneration",
-    "togglePatternAuto",
-    "togglePatternPerform",
-    "setPatternMacro",
-];
+/// How the server opens the description of each tool of its automatic
+/// generation: the request does not ask for it, so the client calls none.
+const GENERATION_MARK: &str = "Automatic generation:";
 /// Measures of each harmony pattern: 16 beats.
 const HARMONY_MEASURES: u32 = 4;
 
@@ -171,6 +159,16 @@ impl Client {
             thread::sleep(Duration::from_millis(1));
         }
         assert!(self.bridge.wait().unwrap().success());
+    }
+}
+
+impl Drop for Client {
+    /// A test that fails leaves no bridge running: it is killed.
+    fn drop(&mut self) {
+        if matches!(self.bridge.try_wait(), Ok(None)) {
+            self.bridge.kill().expect("the bridge is killed");
+            self.bridge.wait().expect("the bridge ends");
+        }
     }
 }
 
@@ -293,6 +291,12 @@ fn a_client_composes_an_afrobeat_song_of_64_measures() {
     let tools = client.request(&mut session, "tools/list", "{}");
     let tools = tools.get("result").and_then(|r| r.get("tools")).and_then(Value::as_array).unwrap();
     let names: BTreeSet<&str> = tools.iter().filter_map(|t| t.get("name").and_then(Value::as_str)).collect();
+    // The generation tools, as the server marks them: a new one is marked too.
+    let is_generation =
+        |t: &&Value| t.get("description").and_then(Value::as_str).is_some_and(|d| d.starts_with(GENERATION_MARK));
+    let generation_tools: BTreeSet<String> =
+        tools.iter().filter(is_generation).map(|t| str_field(t, "name").to_owned()).collect();
+    assert!(generation_tools.contains("generatePattern"), "{generation_tools:?}");
     for needed in ["createNewPattern", "addNotesToPattern", "createSong", "addPatternToSong"] {
         assert!(names.contains(needed), "no tool {needed}");
     }
@@ -368,7 +372,7 @@ fn a_client_composes_an_afrobeat_song_of_64_measures() {
     let state = client.call(&mut session, "getPlaybackState", "{}");
     assert_eq!(str_field(&state, "song"), SONG, "{state}");
     client.call(&mut session, "stop", "{}");
-    let generated: Vec<&String> = client.called.iter().filter(|c| GENERATION_TOOLS.contains(&c.as_str())).collect();
+    let generated: Vec<&String> = client.called.iter().filter(|c| generation_tools.contains(*c)).collect();
     assert!(generated.is_empty(), "generation was not asked for: {generated:?}");
     client.finish();
     std::fs::remove_dir_all(&dir).unwrap();

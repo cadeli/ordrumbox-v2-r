@@ -23,15 +23,16 @@ use ordrumbox_dsp::SampleBuffer;
 use ordrumbox_engine::kit::{BankSample, KitSample};
 use ordrumbox_engine::offline::{self, EXPORT_RATE, RenderSetup};
 use ordrumbox_engine::{AudioSide, Controller, Mode, SampleBank, SynthPresets, TrackSound, wav};
+use ordrumbox_test_support::{fixture_text, rms};
 
 const KEYS: [&str; 8] = ["KICK", "SNARE", "TOM", "CLAP", "COWBELL", "CHH", "OHH", "CRASH"];
 
-fn fixture(path: &str) -> String {
-    std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join(path)).expect(path)
-}
-
 fn library() -> Library {
-    Library::from_json(&json::parse(&fixture("../ordrumbox-core/tests/fixtures/song.json")).expect("parses")).0
+    Library::from_json(
+        &json::parse(&fixture_text(concat!(env!("CARGO_MANIFEST_DIR"), "/../ordrumbox-core"), "song.json"))
+            .expect("parses"),
+    )
+    .0
 }
 
 /// Kits `a` and `b`, each with every drum key of the demo: kick.wav in `a`,
@@ -62,7 +63,7 @@ fn bank() -> Arc<SampleBank> {
 
 /// The web version's `BASS0` (`generated_sounds.json`).
 fn synths() -> SynthPresets {
-    let presets = json::parse(&fixture("tests/fixtures/generated_sounds.json")).expect("parses");
+    let presets = json::parse(&fixture_text(env!("CARGO_MANIFEST_DIR"), "generated_sounds.json")).expect("parses");
     let preset = presets.get("BASS0").cloned().expect("a preset");
     let mut presets = Object::new();
     presets.insert("BASS0", preset);
@@ -81,12 +82,23 @@ fn setup(seed: u64) -> RenderSetup {
     }
 }
 
-fn rms(signal: &[f32]) -> f64 {
-    (signal.iter().map(|&s| f64::from(s).powi(2)).sum::<f64>() / signal.len().max(1) as f64).sqrt()
-}
-
 fn peak(signal: &[f32]) -> f32 {
     signal.iter().fold(0.0, |m, s| m.max(s.abs()))
+}
+
+/// The frames of an audio callback of the live tests.
+const CALLBACK_FRAMES: usize = 256;
+
+/// `frames` frames of playback in callbacks of `chunk`, the UI's update
+/// before each, as the UI thread and the audio thread do; the left channel.
+fn run(controller: &mut Controller, audio: &mut AudioSide, library: &Library, frames: usize, chunk: usize) -> Vec<f32> {
+    let (mut left, mut right) = (vec![0.0; frames], vec![0.0; frames]);
+    for from in (0..frames).step_by(chunk) {
+        let to = (from + chunk).min(frames);
+        controller.update(library);
+        audio.render(&mut left[from..to], &mut right[from..to]);
+    }
+    left
 }
 
 /// What playback gives: a controller and its audio side, updated before each
@@ -101,13 +113,7 @@ fn play_live(library: &Library, mode: Mode, frames: usize, chunk: usize, setup: 
     );
     controller.set_kit(&setup.kit);
     controller.play(library, mode);
-    let (mut left, mut right) = (vec![0.0; frames], vec![0.0; frames]);
-    for from in (0..frames).step_by(chunk) {
-        let to = (from + chunk).min(frames);
-        controller.update(library);
-        audio.render(&mut left[from..to], &mut right[from..to]);
-    }
-    left
+    run(&mut controller, &mut audio, library, frames, chunk)
 }
 
 /// A library of the demo patterns and one song made of `clips`
@@ -265,23 +271,14 @@ fn a_kit_change_while_playing_reassigns_every_auto_track() {
         assert_eq!(sample_of(&bank, &controller.track_sound(&library, p, t)).map(|s| s.0).as_deref(), Some("a"));
     }
     controller.play(&library, Mode::Pattern(p));
-    let (mut l, mut r) = (vec![0.0; 256], vec![0.0; 256]);
-    let mut run = |controller: &mut Controller, callbacks: usize| {
-        let mut energy = 0.0;
-        for _ in 0..callbacks {
-            controller.update(&library);
-            audio.render(&mut l, &mut r);
-            energy += l.iter().map(|&s| f64::from(s).powi(2)).sum::<f64>();
-        }
-        energy
-    };
     // A beat at 115 bpm is about 4200 frames: the first pass sounds.
-    assert!(run(&mut controller, 40) > 0.0);
+    let frames = |callbacks: usize| callbacks * CALLBACK_FRAMES;
+    assert!(rms(&run(&mut controller, &mut audio, &library, frames(40), CALLBACK_FRAMES)) > 0.0);
     let before = controller.position().expect("playing");
 
     controller.set_kit("b");
     // Two passes later (4 beats each, about 66 callbacks), still playing, on.
-    assert!(run(&mut controller, 140) > 0.0);
+    assert!(rms(&run(&mut controller, &mut audio, &library, frames(140), CALLBACK_FRAMES)) > 0.0);
     assert!(controller.is_playing());
     assert!(controller.position().expect("playing").pass > before.pass);
     for (t, track) in pattern.tracks.iter().enumerate() {
@@ -302,14 +299,7 @@ fn starting_a_song_makes_every_pattern_it_plays_audible() {
     controller.set_kit("a");
     controller.play(&library, Mode::Song(0));
     // A measure at 120 bpm = 16000 frames: two measures.
-    let (mut l, mut r) = (vec![0.0; 256], vec![0.0; 256]);
-    let mut energy = 0.0;
-    for _ in 0..32_000 / 256 {
-        controller.update(&library);
-        audio.render(&mut l, &mut r);
-        energy += l.iter().map(|&s| f64::from(s).powi(2)).sum::<f64>();
-    }
-    assert!(energy > 0.0);
+    assert!(rms(&run(&mut controller, &mut audio, &library, 32_000, CALLBACK_FRAMES)) > 0.0);
     assert_eq!(controller.mode(), Mode::Song(0));
     assert!(controller.position().expect("playing").pass >= 1, "the song advances");
     // Every pattern of the song, not only the selected one, has its sounds.
@@ -323,19 +313,6 @@ fn starting_a_song_makes_every_pattern_it_plays_audible() {
 }
 
 // ─── a live session ─────────────────────────────────────────────────────────
-
-/// `frames` frames of playback in callbacks of 256, the UI's update before
-/// each; the left channel.
-fn run(controller: &mut Controller, audio: &mut AudioSide, library: &Library, frames: usize) -> Vec<f32> {
-    let mut left = vec![0.0; frames];
-    let mut right = vec![0.0; frames];
-    for from in (0..frames).step_by(256) {
-        let to = (from + 256).min(frames);
-        controller.update(library);
-        audio.render(&mut left[from..to], &mut right[from..to]);
-    }
-    left
-}
 
 /// Every key of kit `a`, silent.
 fn silent_bank() -> Arc<SampleBank> {
@@ -366,14 +343,14 @@ fn a_live_session_from_audition_to_stop() {
     // Stopped: a sample of the kit browser sounds, the transport does not move.
     controller.audition_sample(0, 0.0);
     controller.audition_sample(999, 0.0); // no such sample: nothing
-    assert!(peak(&run(&mut controller, &mut audio, &library, 2048)) > 0.05);
+    assert!(peak(&run(&mut controller, &mut audio, &library, 2048, CALLBACK_FRAMES)) > 0.05);
     assert_eq!(controller.position(), None);
     assert_eq!(controller.tick(), None);
 
     // Playing: the meters and the scope follow the sound.
     controller.play(&library, Mode::Pattern(rock));
     assert!(controller.is_playing());
-    let playing = run(&mut controller, &mut audio, &library, 8000);
+    let playing = run(&mut controller, &mut audio, &library, 8000, CALLBACK_FRAMES);
     assert!(rms(&playing) > 0.001);
     assert!(controller.levels().iter().any(|&level| level > 0.0));
     let mut scope = [0.0; ordrumbox_engine::SCOPE_SIZE];
@@ -384,15 +361,15 @@ fn a_live_session_from_audition_to_stop() {
     // a second); back to 1, it sounds again.
     controller.set_master(MasterSettings { master: 0.0, ..MasterSettings::default() });
     assert_eq!(controller.master().master, 0.0);
-    run(&mut controller, &mut audio, &library, 8000);
-    assert!(peak(&run(&mut controller, &mut audio, &library, 8000)) < peak(&playing) * 1e-3);
+    run(&mut controller, &mut audio, &library, 8000, CALLBACK_FRAMES);
+    assert!(peak(&run(&mut controller, &mut audio, &library, 8000, CALLBACK_FRAMES)) < peak(&playing) * 1e-3);
     controller.set_master(MasterSettings::default());
-    assert!(rms(&run(&mut controller, &mut audio, &library, 16_000)) > 0.001);
+    assert!(rms(&run(&mut controller, &mut audio, &library, 16_000, CALLBACK_FRAMES)) > 0.001);
 
     // A synth edit rebuilds the pass playing: it goes on from where it was.
     let before = controller.position().expect("playing");
     controller.set_synths(&library, synths());
-    run(&mut controller, &mut audio, &library, 256);
+    run(&mut controller, &mut audio, &library, 256, CALLBACK_FRAMES);
     let after = controller.position().expect("playing");
     assert_eq!(after.pass, before.pass);
     assert_eq!(after.frame, before.frame + 256);
@@ -402,26 +379,26 @@ fn a_live_session_from_audition_to_stop() {
     assert_eq!(controller.mode(), Mode::Pattern(slrock));
     let pass = after.pass;
     while controller.position().expect("playing").pass == pass {
-        run(&mut controller, &mut audio, &library, 256);
+        run(&mut controller, &mut audio, &library, 256, CALLBACK_FRAMES);
     }
     let tick = controller.tick().expect("playing");
-    run(&mut controller, &mut audio, &library, 2048);
+    run(&mut controller, &mut audio, &library, 2048, CALLBACK_FRAMES);
     assert!(controller.tick().expect("playing") > tick, "the transport moves on");
 
     // A reload of the samples: the engine switches on its next callback, and the
     // UI lets the bank it played go at the update after.
     controller.set_bank(silent_bank());
-    run(&mut controller, &mut audio, &library, 256);
+    run(&mut controller, &mut audio, &library, 256, CALLBACK_FRAMES);
     assert!(first_bank.upgrade().is_some(), "dropped before the engine switched");
-    run(&mut controller, &mut audio, &library, 256);
+    run(&mut controller, &mut audio, &library, 256, CALLBACK_FRAMES);
     assert!(first_bank.upgrade().is_none(), "the replaced bank is still held");
     // Only the tails of the strips are left, and they die out.
-    run(&mut controller, &mut audio, &library, 8000);
-    assert!(peak(&run(&mut controller, &mut audio, &library, 8000)) < peak(&playing) * 1e-3);
+    run(&mut controller, &mut audio, &library, 8000, CALLBACK_FRAMES);
+    assert!(peak(&run(&mut controller, &mut audio, &library, 8000, CALLBACK_FRAMES)) < peak(&playing) * 1e-3);
 
     // Stopped: nothing is posted any more.
     controller.stop();
-    run(&mut controller, &mut audio, &library, 256);
+    run(&mut controller, &mut audio, &library, 256, CALLBACK_FRAMES);
     assert!(!controller.is_playing());
     assert_eq!(controller.position(), None);
     assert_eq!(controller.pending_pass(), None);

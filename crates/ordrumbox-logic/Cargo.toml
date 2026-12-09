@@ -10,5 +10,8 @@ repository.workspace = true
 [dependencies]
 ordrumbox-core.workspace = true
 
+[dev-dependencies]
+ordrumbox-test-support.workspace = true
+
 [lints]
 workspace = true

@@ -16,7 +16,7 @@
 use std::collections::HashSet;
 use std::fmt::Write as _;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use ordrumbox_core::json::{self, Object, Value};
 use ordrumbox_core::steps::TICK;
@@ -25,6 +25,8 @@ use ordrumbox_dsp::synth::patch::MatrixSource;
 use ordrumbox_dsp::{StripSettings, SynthPatch};
 use ordrumbox_engine::strip_settings::strip_settings;
 use ordrumbox_engine::synth_preset::{SynthNote, synth_patch};
+use ordrumbox_test_support::TextSnapshot;
+use ordrumbox_test_support::fixture_text;
 
 /// The tempo of the hand-made tracks.
 const EDGE_BPM: f64 = 97.0;
@@ -117,10 +119,6 @@ const LFO_TARGETS: [&str; 32] = [
 ];
 const WAVES: [&str; 5] = ["sine", "triangle", "sawtooth", "square", "random"];
 const MOD_TARGETS: [&str; 5] = ["off", "filter", "pitch", "fm", "shape"];
-
-fn fixtures() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("fixtures")
-}
 
 fn parse(text: &str) -> Value {
     json::parse(text).expect("parses")
@@ -270,7 +268,7 @@ fn patch_fields(p: &SynthPatch) -> Vec<(String, f64)> {
 
 /// The web version's presets (`generated_sounds.json`), in file order.
 fn web_presets() -> Object {
-    let text = fs::read_to_string(fixtures().join("generated_sounds.json")).expect("generated_sounds.json");
+    let text = fixture_text(env!("CARGO_MANIFEST_DIR"), "generated_sounds.json");
     parse(&text).as_object().cloned().expect("an object")
 }
 
@@ -361,8 +359,8 @@ fn rust_snapshot() -> Vec<String> {
     lines
 }
 
-fn snapshot_path() -> PathBuf {
-    fixtures().join("mapping_rust.txt")
+fn snapshot_file() -> TextSnapshot {
+    TextSnapshot::new(env!("CARGO_MANIFEST_DIR"), "mapping_rust.txt")
 }
 
 /// Writes `mapping_rust.txt` from the code as it is: `cargo test -p
@@ -372,18 +370,12 @@ fn snapshot_path() -> PathBuf {
 #[test]
 #[ignore = "writes the snapshot"]
 fn write_the_snapshot() {
-    fs::write(snapshot_path(), rust_snapshot().join("\n") + "\n").expect("written");
+    snapshot_file().write(&rust_snapshot());
 }
 
 #[test]
 fn mapping_matches_its_snapshot() {
-    let text = fs::read_to_string(snapshot_path()).expect("tests/fixtures/mapping_rust.txt");
-    let expected: Vec<&str> = text.lines().collect();
-    let actual = rust_snapshot();
-    assert_eq!(actual.len(), expected.len(), "snapshot lines");
-    for (actual, expected) in actual.iter().zip(expected) {
-        assert_eq!(actual, expected);
-    }
+    snapshot_file().check(&rust_snapshot());
 }
 
 #[test]

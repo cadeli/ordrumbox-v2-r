@@ -228,7 +228,7 @@ mod tests {
     }
 
     #[test]
-    fn a_drag_on_the_ruler_sets_a_loop_whose_ends_move_and_a_click_clears_it() {
+    fn a_drag_on_the_ruler_sets_a_loop_whose_ends_move_and_a_click_keeps_it() {
         let mut s = session();
         s.set_size(SIZE);
         // Steps shown: a drag selects whole steps.

@@ -111,7 +111,7 @@ mod tests {
 
     #[test]
     fn a_second_claim_waits_for_the_first_to_end() {
-        let path = std::env::temp_dir().join(format!("ordrumbox_lock_{}/{FILE_NAME}", std::process::id()));
+        let path = ordrumbox_test_support::scratch_dir("lock").join(FILE_NAME);
         let first = claim(&path).unwrap();
         assert!(first.is_some());
         assert!(claim(&path).unwrap().is_none(), "held: the second finds it taken");

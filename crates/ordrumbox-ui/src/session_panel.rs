@@ -361,6 +361,20 @@ mod tests {
         assert_eq!(s.chrome.control_hover, None);
     }
 
+    #[test]
+    fn no_control_is_on_the_info_line() {
+        let s = session();
+        let (width, height, scale) = SIZE;
+        let layout = s.panel_layout(width, height, scale);
+        let y = crate::frame::info_line(height, scale);
+        for y in y..y + 10 * scale {
+            assert!(crate::frame::on_info_line(y, height, scale));
+            for x in 0..width {
+                assert!(crate::panel::item_at(&layout.items, x, y).is_none(), "a control at {x}, {y}");
+            }
+        }
+    }
+
     fn session() -> Session {
         let (library, _) = Library::parse(
             r#"{"patterns":[{"name":"p","bpm":100,"beatCount":4,"tracks":[{"name":"KICK","notes":[{}]},{"name":"SNARE"}]}]}"#,

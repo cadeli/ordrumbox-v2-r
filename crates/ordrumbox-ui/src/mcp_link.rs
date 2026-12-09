@@ -313,7 +313,7 @@ mod tests {
 
     #[test]
     fn a_call_goes_to_the_window_and_back() {
-        let endpoint = std::env::temp_dir().join(format!("ordrumbox_mcp_{}.json", std::process::id()));
+        let endpoint = ordrumbox_test_support::scratch_dir("mcp-link").join("mcp.json");
         let server = Server::start(&endpoint, Waker::new(|| {})).unwrap();
         // The window: answers each call with its name and arguments.
         let window = thread::spawn(move || {
@@ -361,7 +361,7 @@ mod tests {
         // An app that answers the first call and garbles the answer of the next.
         let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
         let port = listener.local_addr().unwrap().port();
-        let endpoint = std::env::temp_dir().join(format!("ordrumbox_mcp_twice_{}.json", std::process::id()));
+        let endpoint = ordrumbox_test_support::scratch_dir("mcp-link-twice").join("mcp.json");
         std::fs::write(&endpoint, format!(r#"{{"port": {port}, "token": "t"}}"#)).unwrap();
         let calls = Arc::new(AtomicUsize::new(0));
         let taken = Arc::clone(&calls);

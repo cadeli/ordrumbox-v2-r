@@ -276,7 +276,7 @@ fn opening_the_song_view_lets_a_pattern_play_on_and_says_how_to_hear_the_song() 
 
 #[test]
 fn a_new_pattern_has_a_track_for_each_instrument_of_the_kit() {
-    let (mut s, _audio) = demo_session(&crate::test_support::scratch_dir("new-pattern-kit").join("samples"));
+    let (mut s, _audio) = demo_session(&ordrumbox_test_support::scratch_dir("new-pattern-kit").join("samples"));
     s.new_pattern();
     let names: Vec<&str> = s.pattern().unwrap().tracks.iter().map(|t| t.name.as_str()).collect();
     assert_eq!(names, KIT_KEYS);
@@ -311,16 +311,16 @@ fn a_pattern_built_in_the_grid_is_saved_reloaded_and_exported() {
     assert!(pattern.tracks[1].solo);
 
     // T2: saved and loaded again, nothing lost.
-    let dir = std::env::temp_dir().join(format!("ordrumbox-lifecycle-{}", std::process::id()));
+    let dir = ordrumbox_test_support::scratch_dir("lifecycle");
     let path = dir.join("library.json");
     store::save(&path, s.editor.library()).unwrap();
     let (reloaded, _) = store::load(&path).unwrap().expect("saved");
-    std::fs::remove_dir_all(&dir).ok();
+    std::fs::remove_dir_all(&dir).unwrap();
     // (`step_percent` is an editing aid, never saved: the files are compared.)
     assert_eq!(reloaded.to_file_text(), s.editor.library().to_file_text());
     assert_eq!(reloaded.patterns[1].tracks[1].notes.len(), 2);
 
-    // T4: MIDI, only the soloed track, after the conductor track.
+    // T3: MIDI, only the soloed track, after the conductor track.
     let bytes = midi::export(&pattern, s.editor.library().bpm, 1, &[], &mut Rng::new(1), &Scales::default(), |_, _| {});
     let file = smf::parse(&bytes);
     assert_eq!((file.header.format, file.header.track_count, file.header.division), (1, 2, PPQN as u16));
@@ -346,7 +346,7 @@ fn a_pattern_built_in_the_grid_is_saved_reloaded_and_exported() {
     }
     assert_eq!((ons, offs), (2, 2), "every note-on has its note-off");
 
-    // T5: WAV, one loop of the pattern at its tempo, with sound (the soloed track).
+    // T4: WAV, one loop of the pattern at its tempo, with sound (the soloed track).
     let setup = RenderSetup {
         bank: bank(EXPORT_RATE),
         scales: Scales::default(),

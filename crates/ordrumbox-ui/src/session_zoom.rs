@@ -229,7 +229,7 @@ mod tests {
 
     #[test]
     fn the_zoom_is_saved_and_read_back() {
-        let dir = crate::test_support::scratch_dir("zoom");
+        let dir = ordrumbox_test_support::scratch_dir("zoom");
         let path = dir.join("settings.json");
         std::fs::write(&path, r#"{"colorScheme":2}"#).unwrap();
         let mut s = session(Scale::ONE);
@@ -264,7 +264,7 @@ mod tests {
 
     #[test]
     fn the_text_size_is_the_base_the_zoom_adds_to_and_comes_back_to() {
-        let dir = crate::test_support::scratch_dir("text-size");
+        let dir = ordrumbox_test_support::scratch_dir("text-size");
         let path = dir.join("settings.json");
         let mut s = session(Scale::ONE);
         s.open_settings(Some(path.clone()));

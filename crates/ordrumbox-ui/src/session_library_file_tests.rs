@@ -15,8 +15,8 @@ use ordrumbox_core::Library;
 use super::Session;
 use crate::kits::KitSet;
 use crate::menu::LibraryState;
-use crate::test_support::scratch_dir;
 use crate::view::Spot;
+use ordrumbox_test_support::scratch_dir;
 
 const DEMO: &str = r#"{"patterns":[{"name":"demo","tracks":[{"name":"KICK","notes":[{}]}]}]}"#;
 

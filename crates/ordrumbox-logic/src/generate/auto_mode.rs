@@ -325,3 +325,18 @@ fn is_all_auto(pattern: &Pattern) -> bool {
 pub fn plays_auto(pattern: &Pattern) -> bool {
     is_all_auto(pattern) || pattern.tracks.iter().any(|t| t.auto_mode)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::super::table;
+    use ordrumbox_core::json::Value;
+
+    /// The numbers the auto mode reads from `generators.json`'s `random` table.
+    #[test]
+    fn the_random_table_holds_its_numbers() {
+        let config = table("random");
+        for key in ["densityMin", "densitySpread", "pitchMin", "pitchRange", "velocityMin", "velocitySpread"] {
+            assert!(config.get(key).and_then(Value::as_f64).is_some(), "random.{key}");
+        }
+    }
+}

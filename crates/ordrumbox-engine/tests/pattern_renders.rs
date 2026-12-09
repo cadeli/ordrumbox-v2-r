@@ -14,7 +14,6 @@
     reason = "a test: a failed expectation fails the test"
 )]
 
-use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use ordrumbox_core::json::{self, Object, Value};
@@ -23,13 +22,9 @@ use ordrumbox_dsp::SampleBuffer;
 use ordrumbox_engine::kit::{BankSample, KitSample};
 use ordrumbox_engine::offline::{self, RenderSetup};
 use ordrumbox_engine::{SampleBank, SynthPresets, wav};
+use ordrumbox_test_support::{RenderSnapshot, fixture_bytes, fixture_text, thin};
 
-/// Largest difference allowed with the snapshot (math functions of the
-/// platforms may differ in their last bit).
-const TOLERANCE: f32 = 2e-5;
-/// Every frame below this one is kept in the snapshot, then one in
-/// `SNAPSHOT_STRIDE`.
-const FULL_FRAMES: usize = 1024;
+/// One frame in this many is kept in the snapshot, past `FULL_FRAMES`.
 const SNAPSHOT_STRIDE: usize = 8;
 const SNAPSHOT: &str = "pattern_renders.bin";
 /// The seed of the renders.
@@ -102,10 +97,6 @@ const CASES: &[Case] = &[
     },
 ];
 
-fn fixture(name: &str) -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures").join(name)
-}
-
 /// Decaying noise, from integer arithmetic only: the same on every platform.
 fn noise(frames: usize, seed: u32, decay: f64) -> Vec<f32> {
     let mut s = seed;
@@ -123,7 +114,7 @@ fn noise(frames: usize, seed: u32, decay: f64) -> Vec<f32> {
 /// One kit: a recorded kick (24-bit, 44.1 kHz), a mono snare, a hi-hat
 /// recorded at 22.05 kHz and a stereo open hi-hat.
 fn bank() -> Arc<SampleBank> {
-    let kick = wav::decode(&std::fs::read(fixture("kick.wav")).expect("kick.wav")).expect("decodes");
+    let kick = wav::decode(&fixture_bytes(env!("CARGO_MANIFEST_DIR"), "kick.wav")).expect("decodes");
     let stereo = SampleBuffer::from_channels(noise(6000, 5, 0.9992), Some(noise(6000, 6, 0.9990)), 44_100);
     let buffers = [
         ("KICK", kick),
@@ -149,7 +140,7 @@ fn bank() -> Arc<SampleBank> {
 
 /// The `BASS0` preset of `generated_sounds.json`.
 fn synths() -> SynthPresets {
-    let text = std::fs::read_to_string(fixture("generated_sounds.json")).expect("generated_sounds.json");
+    let text = fixture_text(env!("CARGO_MANIFEST_DIR"), "generated_sounds.json");
     let preset = json::parse(&text).expect("parses").get("BASS0").cloned().expect("a preset");
     let mut presets = Object::new();
     presets.insert("BASS0", preset);
@@ -176,15 +167,8 @@ fn render(case: &Case) -> (Vec<f32>, Vec<f32>) {
     rendered.unwrap_or_else(|| panic!("{}: nothing to render", case.name))
 }
 
-/// The frames the snapshot keeps of a render, left then right.
-fn thin((l, r): (Vec<f32>, Vec<f32>)) -> Vec<f32> {
-    let kept = |(i, _): &(usize, f32)| *i < FULL_FRAMES || i % SNAPSHOT_STRIDE == 0;
-    let side = |s: Vec<f32>| s.into_iter().enumerate().filter(kept).map(|(_, x)| x);
-    side(l).chain(side(r)).collect()
-}
-
 fn renders() -> Vec<(&'static str, Vec<f32>)> {
-    CASES.iter().map(|case| (case.name, thin(render(case)))).collect()
+    CASES.iter().map(|case| (case.name, thin(render(case), SNAPSHOT_STRIDE))).collect()
 }
 
 /// Writes the snapshot from the engine as it is: `cargo test -p
@@ -193,27 +177,12 @@ fn renders() -> Vec<(&'static str, Vec<f32>)> {
 #[test]
 #[ignore = "writes the snapshot"]
 fn write_the_snapshot() {
-    let bytes: Vec<u8> = renders().iter().flat_map(|(_, s)| s).flat_map(|x| x.to_le_bytes()).collect();
-    std::fs::write(fixture(SNAPSHOT), bytes).expect("written");
+    RenderSnapshot::new(env!("CARGO_MANIFEST_DIR"), SNAPSHOT).write(&renders());
 }
 
 #[test]
 fn the_renders_match_their_snapshot() {
-    let bytes = std::fs::read(fixture(SNAPSHOT)).expect(SNAPSHOT);
-    let stored: Vec<f32> = bytes.as_chunks::<4>().0.iter().map(|b| f32::from_le_bytes(*b)).collect();
-    let cases = renders();
-    assert_eq!(stored.len(), cases.iter().map(|(_, s)| s.len()).sum::<usize>(), "frames stored");
-    let mut rest = stored.as_slice();
-    let mut failures = Vec::new();
-    for (name, samples) in &cases {
-        let (expected, after) = rest.split_at(samples.len());
-        rest = after;
-        let worst = samples.iter().zip(expected).map(|(got, want)| (got - want).abs()).fold(0.0_f32, f32::max);
-        if worst.is_nan() || worst > TOLERANCE || samples.iter().any(|x| x.is_nan()) {
-            failures.push(format!("{name}: max error {worst:.1e}"));
-        }
-    }
-    assert!(failures.is_empty(), "{}", failures.join("\n"));
+    RenderSnapshot::new(env!("CARGO_MANIFEST_DIR"), SNAPSHOT).check(&renders());
 }
 
 /// A snapshot of silence would hold nothing: every case sounds on both

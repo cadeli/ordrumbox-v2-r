@@ -322,6 +322,11 @@ mod tests {
     use ordrumbox_core::json;
     use ordrumbox_dsp::synth::patch::NOISE_RATE_DEFAULT;
 
+    /// A note at `ratio` and `velocity`, in the centre, at 120 bpm.
+    fn centred_note(ratio: f64, velocity: f64) -> SynthNote {
+        SynthNote { ratio, velocity, pan: 0.0, bpm: 120.0 }
+    }
+
     #[test]
     fn the_sub_waves_are_named_as_the_oscillators_are() {
         for (name, wave) in SUB_WAVES.iter().zip(SUB_WAVE_CHOICES) {
@@ -336,7 +341,7 @@ mod tests {
                 r#"{"masterVolume":1e308,"subGain":-3,"vco1":{"gain":2},"vco2":{"gain":-1e308},"noise":{"mix":7}}"#,
             )
             .unwrap(),
-            SynthNote { ratio: 1.0, velocity: 0.4, pan: 0.0, bpm: 120.0 },
+            centred_note(1.0, 0.4),
         );
         assert_eq!((patch.osc_gain, patch.noise_mix, patch.sub_gain), ([1.0, 0.0, 0.0], 1.0, 0.0));
         // All noise at full mix: the note's velocity at a master volume of 1, trimmed.
@@ -347,7 +352,7 @@ mod tests {
     fn missing_sections_fall_back() {
         let patch = synth_patch(
             &json::parse(r#"{"vco1":{"gain":0.5,"wave":"square","octave":-1}}"#).unwrap(),
-            SynthNote { ratio: 2.0, velocity: 0.8, pan: 0.0, bpm: 120.0 },
+            centred_note(2.0, 0.8),
         );
         assert_eq!(patch.osc_freq, [C3_FREQ, 0.0, 0.0]);
         assert_eq!(patch.osc_wave, [Wave::Square, Wave::Sine, Wave::Sine]);
@@ -358,7 +363,7 @@ mod tests {
 
     #[test]
     fn the_chip_controls_are_read_and_bounded() {
-        let note = SynthNote { ratio: 1.0, velocity: 0.5, pan: 0.0, bpm: 120.0 };
+        let note = centred_note(1.0, 0.5);
         let patch = synth_patch(
             &json::parse(
                 r#"{"vco1":{"wave":"square","width":0.125},"vco2":{"width":9},"noise":{"mode":"short","rate":1}}"#,
@@ -374,7 +379,7 @@ mod tests {
 
     #[test]
     fn the_pitch_envelope_ring_and_sync_are_read_and_bounded() {
-        let note = SynthNote { ratio: 1.0, velocity: 0.5, pan: 0.0, bpm: 120.0 };
+        let note = centred_note(1.0, 0.5);
         let patch = synth_patch(
             &json::parse(r#"{"pitchEnv":{"amount":-99,"decay":0},"vco2":{"ring":0.25,"sync":"vco1"}}"#).unwrap(),
             note,
@@ -410,10 +415,7 @@ mod tests {
 
     #[test]
     fn the_level_counts_the_noise_in_the_mix() {
-        let velocity = |preset: &str| {
-            synth_patch(&json::parse(preset).unwrap(), SynthNote { ratio: 1.0, velocity: 0.8, pan: 0.0, bpm: 120.0 })
-                .peak
-        };
+        let velocity = |preset: &str| synth_patch(&json::parse(preset).unwrap(), centred_note(1.0, 0.8)).peak;
         // Oscillators at 0.4 for 20% of the mix, noise for 80%: 0.88 in all.
         let noisy = velocity(r#"{"masterVolume":1,"vco1":{"gain":0.4},"noise":{"mix":0.8}}"#);
         assert!((noisy - 0.8 / 0.88 * 1.25 * SYNTH_TRIM).abs() < 1e-12, "{noisy}");
@@ -428,7 +430,7 @@ mod tests {
             r#"{"vco1":{"wave":"fold"},"vco2":{"wave":"warp"},"vco3":{"wave":"skew"},"lfo":{"wave":"fold"}}"#,
         )
         .unwrap();
-        let patch = synth_patch(&preset, SynthNote { ratio: 1.0, velocity: 0.5, pan: 0.0, bpm: 90.0 });
+        let patch = synth_patch(&preset, SynthNote { bpm: 90.0, ..centred_note(1.0, 0.5) });
         assert_eq!(patch.osc_wave, [Wave::Fold, Wave::Warp, Wave::Skew]);
         assert_eq!(patch.lfo1.wave, Wave::default());
     }
@@ -439,7 +441,7 @@ mod tests {
             r#"{"lfo":{"target":"filter.Q","depth":0.3,"wave":"random","freq":3,"sync":"1/8"},"lfo2":{"target":"x"}}"#,
         )
         .unwrap();
-        let patch = synth_patch(&preset, SynthNote { ratio: 1.0, velocity: 0.5, pan: 0.0, bpm: 90.0 });
+        let patch = synth_patch(&preset, SynthNote { bpm: 90.0, ..centred_note(1.0, 0.5) });
         assert_eq!((patch.lfo1.wave, patch.lfo1.freq), (Wave::Random, 3.0));
         // An older LFO target is a line of the matrix; one without depth plays nothing.
         let mut routes = [MatrixRoute::default(); MATRIX_SIZE];
@@ -450,7 +452,7 @@ mod tests {
 
     #[test]
     fn the_filter_envelope_filter_2_and_voice_are_read() {
-        let note = SynthNote { ratio: 1.0, velocity: 0.5, pan: 0.0, bpm: 120.0 };
+        let note = centred_note(1.0, 0.5);
         let read = |text: &str| synth_patch(&json::parse(text).unwrap(), note);
         let plain = read(r#"{"envelope":{"attack":0.02,"decay":0.3,"release":0.4}}"#);
         assert_eq!(plain.filter_env, FilterEnv::default());
@@ -484,7 +486,7 @@ mod tests {
     fn the_accent_opens_the_filter_envelope_and_raises_the_level() {
         let at = |accent: f64, velocity: f64| {
             let text = format!(r#"{{"filterEnv":{{"filterEnvelopeAmount":0.2}},"voice":{{"accent":{accent}}}}}"#);
-            synth_patch(&json::parse(&text).unwrap(), SynthNote { ratio: 1.0, velocity, pan: 0.0, bpm: 120.0 })
+            synth_patch(&json::parse(&text).unwrap(), centred_note(1.0, velocity))
         };
         assert_eq!(at(0.0, 1.0).filter_env_amount, 0.2);
         assert!((at(1.0, 1.0).filter_env_amount - 1.0).abs() < 1e-12);
@@ -495,7 +497,7 @@ mod tests {
     #[test]
     fn a_velocity_out_of_range_is_read_as_its_bound_everywhere() {
         let preset = json::parse(r#"{"voice":{"accent":1}}"#).unwrap();
-        let at = |velocity: f64| synth_patch(&preset, SynthNote { ratio: 1.0, velocity, pan: 0.0, bpm: 120.0 });
+        let at = |velocity: f64| synth_patch(&preset, centred_note(1.0, velocity));
         let (over, full) = (at(1.5), at(1.0));
         assert_eq!((over.peak, over.velocity), (full.peak, full.velocity));
         assert_eq!(at(-0.5).peak, at(0.0).peak);
@@ -506,7 +508,7 @@ mod tests {
 
     #[test]
     fn a_missing_value_plays_as_the_default_patch() {
-        let note = SynthNote { ratio: 1.0, velocity: 0.5, pan: 0.0, bpm: 120.0 };
+        let note = centred_note(1.0, 0.5);
         let patch = synth_patch(&json::parse(r#"{"vco1":{}}"#).unwrap(), note);
         let base = SynthPatch::default();
         assert_eq!(
@@ -522,7 +524,7 @@ mod tests {
     fn a_matrix_is_read_line_by_line() {
         let preset = r#"{"matrix":{"source2":"lfo2","target2":"filter.freq","amount2":0.5,
             "source3":"nope","target3":"nope","amount3":9,"amount4":"-0.25"}}"#;
-        let note = SynthNote { ratio: 4.0, velocity: 0.5, pan: 0.0, bpm: 120.0 };
+        let note = centred_note(4.0, 0.5);
         let patch = synth_patch(&json::parse(preset).unwrap(), note);
         let mut routes = [MatrixRoute::default(); MATRIX_SIZE];
         routes[1] = MatrixRoute { source: MatrixSource::Lfo2, target: MatrixTarget::FilterFreq, amount: 0.5 };

@@ -13,25 +13,17 @@
 )]
 
 use std::fs;
-use std::path::{Path, PathBuf};
 
 use ordrumbox_core::json::{self, Object, Value};
 use ordrumbox_core::{DroppedClip, Library, LoadReport};
+use ordrumbox_test_support::{fixture_text, fixtures};
 
 /// Each input and the snapshot of its save.
 const SNAPSHOTS: [(&str, &str); 2] =
     [("song.json", "library_rust.json"), ("edge_library.json", "edge_library_rust.json")];
 
-fn fixtures() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("fixtures")
-}
-
-fn read(name: &str) -> String {
-    fs::read_to_string(fixtures().join(name)).unwrap_or_else(|e| panic!("{name}: {e}"))
-}
-
 fn read_json(name: &str) -> Value {
-    json::parse(&read(name)).unwrap_or_else(|e| panic!("{name}: {e}"))
+    json::parse(&fixture_text(env!("CARGO_MANIFEST_DIR"), name)).unwrap_or_else(|e| panic!("{name}: {e}"))
 }
 
 fn load(name: &str) -> (Library, LoadReport) {
@@ -63,7 +55,7 @@ fn diff(actual: &Value, expected: &Value, at: &str) -> Option<String> {
 #[ignore = "writes the snapshots"]
 fn write_the_snapshots() {
     for (input, snapshot) in SNAPSHOTS {
-        fs::write(fixtures().join(snapshot), load(input).0.to_file_text()).expect("written");
+        fs::write(fixtures(env!("CARGO_MANIFEST_DIR")).join(snapshot), load(input).0.to_file_text()).expect("written");
     }
 }
 
@@ -71,7 +63,7 @@ fn write_the_snapshots() {
 fn a_loaded_library_saves_its_snapshot() {
     for (input, snapshot) in SNAPSHOTS {
         let saved = load(input).0.to_file_text();
-        let expected = read(snapshot);
+        let expected = fixture_text(env!("CARGO_MANIFEST_DIR"), snapshot);
         if saved != expected {
             let difference = diff(&json::parse(&saved).expect("saved text parses"), &read_json(snapshot), "");
             panic!("{input} against {snapshot}: {}", difference.as_deref().unwrap_or("same values, other text"));

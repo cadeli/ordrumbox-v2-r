@@ -11,22 +11,16 @@
     reason = "a test: a failed expectation fails the test"
 )]
 
-use std::fs;
 use std::panic::catch_unwind;
-use std::path::Path;
 
 use ordrumbox_core::json::{self, Object, Value};
 use ordrumbox_core::{Library, Rng, Scales, expand_hits};
+use ordrumbox_test_support::fixture_text;
 
 /// The characters put in place of each character of a file.
 const HOSTILE_CHARS: [char; 8] = ['"', '{', ']', ',', ':', '-', '9', 'e'];
 /// Passes played of each pattern of a damaged library.
 const PASS_COUNT: u32 = 2;
-
-fn fixture(name: &str) -> String {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures").join(name);
-    fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
-}
 
 /// The values put in place of each value of a file: other types, and numbers
 /// out of the range of most settings.
@@ -109,7 +103,7 @@ fn a_value_of_another_type_or_out_of_range_is_repaired_or_reported_never_a_panic
     let mut cases = 0;
     let mut failures = Vec::new();
     for name in ["edge_library.json", "engine_cases.json"] {
-        let value = json::parse(&fixture(name)).expect("parses");
+        let value = json::parse(&fixture_text(env!("CARGO_MANIFEST_DIR"), name)).expect("parses");
         let mut found = Vec::new();
         paths(&value, &mut Vec::new(), &mut found);
         for path in &found {
@@ -128,7 +122,7 @@ fn a_value_of_another_type_or_out_of_range_is_repaired_or_reported_never_a_panic
 
 #[test]
 fn a_cut_or_mistyped_file_is_refused_or_loaded_never_a_panic() {
-    let text = fixture("edge_library.json");
+    let text = fixture_text(env!("CARGO_MANIFEST_DIR"), "edge_library.json");
     let cuts = text.char_indices().map(|(at, _)| text[..at].to_owned());
     let typos = text.char_indices().flat_map(|(at, c)| {
         let (before, after) = (&text[..at], &text[at + c.len_utf8()..]);

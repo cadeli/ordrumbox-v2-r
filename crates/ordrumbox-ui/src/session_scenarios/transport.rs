@@ -258,19 +258,15 @@ fn the_preferences_list_the_devices_and_ports_the_program_offers() {
     s.offer_devices(|| Ok(vec!["Speakers".into()]));
     s.offer_midi_inputs(|| Ok(vec!["Pad".into(), "Keys".into()]));
     s.run(Command::Preferences);
-    let lines = match &s.chrome.overlay {
+    let lines = |s: &Session| match &s.chrome.overlay {
         Some(crate::session::session_overlay::Overlay::Preferences(prefs)) => prefs.lines(),
         _ => panic!("not open"),
     };
-    assert!(lines[0].starts_with("> Audio output"), "{lines:?}");
-    assert!(lines[1].contains("MIDI input"), "{lines:?}");
+    let first = lines(&s);
+    assert!(first[0].starts_with("> Audio output"), "{first:?}");
+    assert!(first[1].contains("MIDI input"), "{first:?}");
     // The modal keeps its width whichever value is shown.
-    let width = |s: &Session| match &s.chrome.overlay {
-        Some(crate::session::session_overlay::Overlay::Preferences(prefs)) => {
-            prefs.lines().iter().map(|l| l.chars().count()).collect::<Vec<_>>()
-        }
-        _ => vec![],
-    };
+    let width = |s: &Session| lines(s).iter().map(|l| l.chars().count()).collect::<Vec<_>>();
     let before = width(&s);
     s.overlay_key(OverlayKey::Move(1));
     for _ in 0..4 {
