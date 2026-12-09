@@ -349,7 +349,7 @@ Song panel:
   pattern's, whatever the mode. Play > Loop the song is now Play > Loop, enabled without a song. No snapshot
   changed.
 
-Sound fixes of the review (lot 3, `REVIEW_LOTS.md`):
+Sound fixes of the review:
 
 - A song loops on its loop length as it is, fractional (`Song::length_measures` no longer floors it), for the sound,
   the screen and the exports alike, and a fractional `loopMeasures` loads as it was saved: a song ending on a clip of
@@ -374,7 +374,7 @@ Sound fixes of the review (lot 3, `REVIEW_LOTS.md`):
 - An edit made before the engine takes a Play is heard in the first pass: the waiting Play is built again.
 - `normalizeKit` (and Normalize kit) brings the samples to −3 dB, the kits' peak (`KIT_PEAK_DB`), not 0 dB.
 
-Types for choices (review, lot 13):
+Types for choices (review):
 
 - The legacy `_toolbarAuto` flag of a track is read as `autoMode` and never written again. This rewrote
   `generators_rust.txt`, by its `--ignored` test (`_toolbarAuto` dropped, or `_toolbarAuto:true` made
@@ -391,7 +391,7 @@ Types for choices (review, lot 13):
   focused.
 - No snapshot changed but `generators_rust.txt`; the audio snapshots match.
 
-Synth editor and presets (review, lot 11); no snapshot changed:
+Synth editor and presets (review); no snapshot changed:
 
 - A control that switches a route on (an LFO, the mod envelope touched with nowhere to go) takes the first line of the
   matrix in use by neither a source nor a target, the free line the editor lists: a target chosen there, its source
@@ -407,7 +407,7 @@ Synth editor and presets (review, lot 11); no snapshot changed:
   pan that is not a number plays as its fallback (1, 0, 0), not as NaN.
 - The texts say "synth preset(s)" where they said "synth sound(s)", and "No synth presets loaded" everywhere.
 
-UI interaction (review, lot 10); no snapshot changed:
+UI interaction (review); no snapshot changed:
 
 - A knob, a slider, a fader and a stepper keep one step grid, from their minimum, whatever the gesture (drag, fine
   drag, key, wheel, typed number, click on a slider): the filter's Q (0.707, step 0.01) goes 0.717, 0.727… where a
@@ -420,7 +420,7 @@ UI interaction (review, lot 10); no snapshot changed:
 - A letter in a menu skips greyed-out commands and matches in any case; one in the file picker jumps to a drive.
 - An arpeggio written as a list shows its range and scale in the note editor, as in its tooltip.
 
-The generation (review, lot 9):
+The generation (review):
 
 - The variation of a loop adds one note at most on a step: an anticipation, a double and a ghost may aim at the
   same one. A pitch snapped to the scale (Scale Lock) is the nearest pitch of the scale within ±`pitch_range`, below
@@ -433,7 +433,7 @@ The generation (review, lot 9):
   is melodic: it plays the chords' line, not a drum line.
 - A learned style's swing counts only the drum grooves that are a swing; a laid-back groove counts as none.
 
-Transport and song (review, lot 5):
+Transport and song (review):
 
 - `Editor::repeat_song_clip` (and `repeat_pattern_at_measure`) places the copy at `ceil(start + length)`, not the
   floor: a clip never lands on itself. The tests of the editor and of the song menu that said otherwise were changed.
@@ -441,7 +441,7 @@ Transport and song (review, lot 5):
 - The loop and the play cursor of a pattern (`Transport`) hold its id, not its index; `Controller::move_pattern`
   and `Controller::remove_song` keep what plays the same item (`controller/library_order.rs`).
 
-One command, one undo step (review, lot 6):
+One command, one undo step (review):
 
 - `Editor::compact_pattern` is one undo step (it was one per track); the property test `compacting_keeps_what_plays`
   checks one step.
@@ -463,7 +463,7 @@ past the end of a track declared longer than the file (no byte of theirs is in i
 read are the same. This rewrote one line of `midi_rust.txt`, by its `--ignored` test: `truncated.mid` says "1
 event(s) cut short" where it said 4.
 
-Single sources in `core` (lot 12, `REVIEW_LOTS.md`); no snapshot changed:
+Single sources in `core` (review); no snapshot changed:
 
 - The grid, the piano roll and their lanes count a track's steps per beat as it plays (`Track::steps_per_beat`, at
   least 1): a track of a file at 12 steps per beat is drawn at 12, where the views stopped at 8.
@@ -473,7 +473,7 @@ Single sources in `core` (lot 12, `REVIEW_LOTS.md`); no snapshot changed:
 - The MCP answer of a clip (`addPatternToSong`, `repeatClip`) gives `patternName`, as the song's clips do.
 - The modals' help ends with "Esc: leave" (Preferences said "leave as it was", the controls "close").
 
-MIDI fixes of the review (lot 4, `REVIEW_LOTS.md`):
+MIDI fixes of the review:
 
 - A pattern's MIDI export writes its time signature from its beats (`beat_count`): a measure of 3/4 for 3 beats,
   5/4 for 5, 4/4 for a multiple of 4; it always wrote 4/4. This rewrote four lines of `midi_rust.txt`, by its
@@ -1241,14 +1241,14 @@ keeps its own copy in the library, and a kit of the user's `kits.json`, its own 
 A sample's pitch analysis (`analysis.rs`, `fundamental`) correlates the frame centred in `f64`: each centred value was
 rounded to `f32` first, a step kept from the web version. No snapshot changed (`tests/analysis.rs`).
 
-Decoupling and file size (review, lot 16): a kit sample is read and written through its `json_record!` table
+Decoupling and file size (review): a kit sample is read and written through its `json_record!` table
 (`kit.rs`), as tracks and notes are; a field that cannot be read is an issue with its JSON path, as in a pattern.
 `kits.json` writes, as before, `displayName`, `key` and `path`, then the fields away from their defaults. A kit
 mapping exported from the kit editor (or `exportKitMapping`) now lists every field of each sample, in the order of
 `kits.json` (`displayName`, `key`, `path`, then the sound), where it listed some of them in another order. No snapshot
 changed.
 
-Docs, web-version heritage and small things (review, lot 20). `mapping_rust.txt` lists every field of the synth
+Docs, web-version heritage and small things (review). `mapping_rust.txt` lists every field of the synth
 patch (the LFO delays and retriggers, the bypass flags, the oscillators' widths, ring, sync, the noise rate, the sub's
 wave, glide, unison, and the enums written as their Rust name): the earlier columns are unchanged, the new ones are
 appended (`tests/mapping.rs`, rewritten with its `--ignored` test). The fields a synth edit turns on
