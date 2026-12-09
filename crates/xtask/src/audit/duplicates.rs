@@ -31,20 +31,20 @@ pub(super) fn check(files: &[Source]) -> Vec<Finding> {
             }
         }
     }
-    let mut shared: BTreeMap<Vec<&str>, (usize, usize)> = BTreeMap::new();
+    let mut shared: BTreeMap<Vec<&str>, (usize, (&str, usize))> = BTreeMap::new();
     for places in seen.values().filter(|p| p.len() > 1) {
         let mut paths: Vec<&str> = places.iter().map(|(path, _)| *path).collect();
         paths.sort_unstable();
         paths.dedup();
-        let entry = shared.entry(paths).or_insert((0, places[0].1));
+        let entry = shared.entry(paths).or_insert((0, places[0]));
         entry.0 += 1;
     }
     let mut ranked: Vec<_> = shared.into_iter().collect();
     ranked.sort_by_key(|(_, (count, _))| std::cmp::Reverse(*count));
     ranked
         .into_iter()
-        .map(|(paths, (count, line))| {
-            let message = format!("{count} shared block(s) of {BLOCK_LINES} lines (the first from line {line})");
+        .map(|(paths, (count, (path, line)))| {
+            let message = format!("{count} shared block(s) of {BLOCK_LINES} lines (one at {path}:{line})");
             Finding::new(Level::Warning, "duplicates", paths.join(" + "), message)
         })
         .collect()

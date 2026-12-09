@@ -133,11 +133,7 @@ fn parse_track(bytes: &[u8], start: usize, length: usize, faults: &mut Faults) -
                 None => {
                     // A data byte with no status to read it by.
                     pos += 2;
-                    if pos <= bytes.len() {
-                        faults.ignored_count += 1;
-                    } else if is_in_file {
-                        faults.truncated_count += 1;
-                    }
+                    count_skipped(pos, bytes.len(), is_in_file, faults);
                     continue;
                 }
             },
@@ -154,6 +150,16 @@ fn parse_track(bytes: &[u8], start: usize, length: usize, faults: &mut Faults) -
         }
     }
     events
+}
+
+/// Data skipped for want of a status, up to `pos`: ignored inside the file,
+/// a truncation when the track ends past it.
+fn count_skipped(pos: usize, file_length: usize, is_in_file: bool, faults: &mut Faults) {
+    if pos <= file_length {
+        faults.ignored_count += 1;
+    } else if is_in_file {
+        faults.truncated_count += 1;
+    }
 }
 
 /// The event of `status` whose data starts at `pos`, `None` for a sysex

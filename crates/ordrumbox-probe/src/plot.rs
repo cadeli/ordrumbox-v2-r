@@ -1,6 +1,8 @@
 //! A sound's measurements as one SVG picture: envelope, spectrogram with its
 //! pitch and centroid, average spectrum.
 
+use std::fmt::{self, Write as _};
+
 use crate::measure::{Measures, SPECTROGRAM_BANDS, SPECTROGRAM_MIN_HZ, TimePoint, band_hz};
 
 const WIDTH: f64 = 960.0;
@@ -36,21 +38,31 @@ fn heat(level: f64) -> String {
     format!("#{:02x}{:02x}{:02x}", channel(0), channel(1), channel(2))
 }
 
-fn label(svg: &mut String, x: f64, y: f64, text: &str) {
-    *svg += &format!("<text x=\"{x:.1}\" y=\"{y:.1}\" fill=\"{TEXT}\" font-size=\"11\">{text}</text>\n");
+fn label(svg: &mut String, x: f64, y: f64, text: impl fmt::Display) -> fmt::Result {
+    writeln!(svg, "<text x=\"{x:.1}\" y=\"{y:.1}\" fill=\"{TEXT}\" font-size=\"11\">{text}</text>")
 }
 
-fn line(svg: &mut String, from: (f64, f64), to: (f64, f64)) {
-    *svg += &format!(
-        "<line x1=\"{:.1}\" y1=\"{:.1}\" x2=\"{:.1}\" y2=\"{:.1}\" stroke=\"{GRID}\"/>\n",
+fn line(svg: &mut String, from: (f64, f64), to: (f64, f64)) -> fmt::Result {
+    writeln!(
+        svg,
+        "<line x1=\"{:.1}\" y1=\"{:.1}\" x2=\"{:.1}\" y2=\"{:.1}\" stroke=\"{GRID}\"/>",
         from.0, from.1, to.0, to.1
-    );
+    )
 }
 
-fn polyline(svg: &mut String, points: &[(f64, f64)], color: &str) {
-    let list: Vec<String> = points.iter().map(|(x, y)| format!("{x:.1},{y:.1}")).collect();
-    *svg +=
-        &format!("<polyline points=\"{}\" fill=\"none\" stroke=\"{color}\" stroke-width=\"1.5\"/>\n", list.join(" "));
+fn polyline(svg: &mut String, points: &[(f64, f64)], color: &str) -> fmt::Result {
+    svg.push_str("<polyline points=\"");
+    for (i, (x, y)) in points.iter().enumerate() {
+        let gap = if i == 0 { "" } else { " " };
+        write!(svg, "{gap}{x:.1},{y:.1}")?;
+    }
+    writeln!(svg, "\" fill=\"none\" stroke=\"{color}\" stroke-width=\"1.5\"/>")
+}
+
+/// The levels at the top (0 dB) and the bottom ([`RANGE_DB`] below) of a plot.
+fn draw_level_labels(svg: &mut String, top: f64, height: f64) -> fmt::Result {
+    label(svg, 4.0, top + 10.0, "0 dB")?;
+    label(svg, 4.0, top + height, -RANGE_DB)
 }
 
 /// Keep `<`, `&` and quotes of a sound's name out of the markup.
@@ -74,37 +86,35 @@ fn log_share(hz: f64, nyquist: f64) -> f64 {
 }
 
 /// The envelope of `m`, 0 dB at the top, over a time axis in ms.
-fn plot_envelope(svg: &mut String, m: &Measures) {
+fn plot_envelope(svg: &mut String, m: &Measures) -> fmt::Result {
     let duration = m.duration_ms.max(1.0);
     let time_x = |ms: f64| time_to_x(ms, duration);
 
-    label(svg, 4.0, ENVELOPE_TOP + 10.0, "0 dB");
-    label(svg, 4.0, ENVELOPE_TOP + ENVELOPE_HEIGHT, "-80");
-    line(svg, (LEFT, ENVELOPE_TOP), (LEFT + PLOT_WIDTH, ENVELOPE_TOP));
-    line(svg, (LEFT, ENVELOPE_TOP + ENVELOPE_HEIGHT), (LEFT + PLOT_WIDTH, ENVELOPE_TOP + ENVELOPE_HEIGHT));
+    draw_level_labels(svg, ENVELOPE_TOP, ENVELOPE_HEIGHT)?;
+    line(svg, (LEFT, ENVELOPE_TOP), (LEFT + PLOT_WIDTH, ENVELOPE_TOP))?;
+    line(svg, (LEFT, ENVELOPE_TOP + ENVELOPE_HEIGHT), (LEFT + PLOT_WIDTH, ENVELOPE_TOP + ENVELOPE_HEIGHT))?;
     let envelope: Vec<(f64, f64)> = m
         .envelope_db
         .iter()
         .step_by((m.envelope_db.len() / ENVELOPE_POINTS).max(1))
         .map(|p| (time_x(p.ms), db_y(p.value.max(-RANGE_DB), ENVELOPE_TOP, ENVELOPE_HEIGHT)))
         .collect();
-    polyline(svg, &envelope, ENVELOPE_COLOR);
+    polyline(svg, &envelope, ENVELOPE_COLOR)?;
     let tick_count = 8;
     for tick in 0..=tick_count {
         let ms = duration * f64::from(tick) / f64::from(tick_count);
-        label(svg, time_x(ms) - 10.0, ENVELOPE_TOP + ENVELOPE_HEIGHT + 14.0, &format!("{ms:.0}"));
+        label(svg, time_x(ms) - 10.0, ENVELOPE_TOP + ENVELOPE_HEIGHT + 14.0, format_args!("{ms:.0}"))?;
     }
-    label(svg, LEFT + PLOT_WIDTH - 20.0, ENVELOPE_TOP - 4.0, "ms");
+    label(svg, LEFT + PLOT_WIDTH - 20.0, ENVELOPE_TOP - 4.0, "ms")
 }
 
 /// The average spectrum of `m`, log frequency.
-fn plot_spectrum(svg: &mut String, m: &Measures) {
+fn plot_spectrum(svg: &mut String, m: &Measures) -> fmt::Result {
     let nyquist = f64::from(m.sample_rate) / 2.0;
     let spectrum_x = |hz: f64| LEFT + log_share(hz, nyquist).clamp(0.0, 1.0) * PLOT_WIDTH;
-    line(svg, (LEFT, SPECTRUM_TOP), (LEFT + PLOT_WIDTH, SPECTRUM_TOP));
-    line(svg, (LEFT, SPECTRUM_TOP + SPECTRUM_HEIGHT), (LEFT + PLOT_WIDTH, SPECTRUM_TOP + SPECTRUM_HEIGHT));
-    label(svg, 4.0, SPECTRUM_TOP + 10.0, "0 dB");
-    label(svg, 4.0, SPECTRUM_TOP + SPECTRUM_HEIGHT, "-80");
+    line(svg, (LEFT, SPECTRUM_TOP), (LEFT + PLOT_WIDTH, SPECTRUM_TOP))?;
+    line(svg, (LEFT, SPECTRUM_TOP + SPECTRUM_HEIGHT), (LEFT + PLOT_WIDTH, SPECTRUM_TOP + SPECTRUM_HEIGHT))?;
+    draw_level_labels(svg, SPECTRUM_TOP, SPECTRUM_HEIGHT)?;
     let spectrum: Vec<(f64, f64)> = m
         .spectrum_db
         .iter()
@@ -113,26 +123,36 @@ fn plot_spectrum(svg: &mut String, m: &Measures) {
         .filter(|(hz, _)| *hz >= SPECTROGRAM_MIN_HZ)
         .map(|(hz, db)| (spectrum_x(hz), db_y(db.max(-RANGE_DB), SPECTRUM_TOP, SPECTRUM_HEIGHT)))
         .collect();
-    polyline(svg, &spectrum, SPECTRUM_COLOR);
+    polyline(svg, &spectrum, SPECTRUM_COLOR)?;
     for hz in FREQUENCY_TICKS.iter().filter(|&&hz| hz < nyquist) {
-        label(svg, spectrum_x(*hz) - 10.0, SPECTRUM_TOP + SPECTRUM_HEIGHT + 14.0, &format!("{hz:.0}"));
+        label(svg, spectrum_x(*hz) - 10.0, SPECTRUM_TOP + SPECTRUM_HEIGHT + 14.0, format_args!("{hz:.0}"))?;
     }
-    label(svg, LEFT + PLOT_WIDTH - 20.0, SPECTRUM_TOP - 4.0, "Hz");
+    label(svg, LEFT + PLOT_WIDTH - 20.0, SPECTRUM_TOP - 4.0, "Hz")
 }
 
 /// The picture of `m`, titled `name`.
+#[expect(clippy::expect_used, reason = "writing to a `String` cannot fail")]
+#[must_use]
 pub fn to_svg(name: &str, m: &Measures) -> String {
-    let mut svg = format!(
+    let mut svg = String::new();
+    write_svg(&mut svg, name, m).expect("a String takes any text");
+    svg
+}
+
+fn write_svg(svg: &mut String, name: &str, m: &Measures) -> fmt::Result {
+    writeln!(
+        svg,
         "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{WIDTH}\" height=\"{HEIGHT}\" viewBox=\"0 0 {WIDTH} {HEIGHT}\" \
-         font-family=\"monospace\">\n<rect width=\"{WIDTH}\" height=\"{HEIGHT}\" fill=\"{BACKGROUND}\"/>\n"
-    );
+         font-family=\"monospace\">\n<rect width=\"{WIDTH}\" height=\"{HEIGHT}\" fill=\"{BACKGROUND}\"/>"
+    )?;
     let note = m.note.as_deref().unwrap_or("no note");
-    svg += &format!(
-        "<text x=\"{LEFT}\" y=\"22\" fill=\"{TEXT}\" font-size=\"14\">{} | peak {:.3} | {note}</text>\n",
+    writeln!(
+        svg,
+        "<text x=\"{LEFT}\" y=\"22\" fill=\"{TEXT}\" font-size=\"14\">{} | peak {:.3} | {note}</text>",
         escape(name),
         m.peak
-    );
-    plot_envelope(&mut svg, m);
+    )?;
+    plot_envelope(svg, m)?;
     let duration = m.duration_ms.max(1.0);
     let time_x = |ms: f64| time_to_x(ms, duration);
 
@@ -144,26 +164,28 @@ pub fn to_svg(name: &str, m: &Measures) -> String {
     for (c, column) in m.spectrogram_db.iter().enumerate() {
         for (band, &db) in column.iter().enumerate() {
             let (y_low, y_high) = (gram_y(band_hz(band, nyquist)), gram_y(band_hz(band + 1, nyquist)));
-            svg += &format!(
-                "<rect x=\"{:.1}\" y=\"{y_high:.1}\" width=\"{:.2}\" height=\"{:.2}\" fill=\"{}\"/>\n",
+            writeln!(
+                svg,
+                "<rect x=\"{:.1}\" y=\"{y_high:.1}\" width=\"{:.2}\" height=\"{:.2}\" fill=\"{}\"/>",
                 LEFT + c as f64 * cell_width,
                 cell_width + 0.5,
                 y_low - y_high + 0.5,
                 heat(1.0 + db / RANGE_DB)
-            );
+            )?;
         }
     }
     debug_assert!(m.spectrogram_db.iter().all(|column| column.len() == SPECTROGRAM_BANDS));
     for hz in FREQUENCY_TICKS.iter().filter(|&&hz| hz < nyquist) {
-        label(&mut svg, 4.0, gram_y(*hz) + 4.0, &format!("{hz:.0}"));
+        label(svg, 4.0, gram_y(*hz) + 4.0, format_args!("{hz:.0}"))?;
     }
     let track_points = |track: &[TimePoint]| track.iter().map(|p| (time_x(p.ms), gram_y(p.value))).collect::<Vec<_>>();
-    polyline(&mut svg, &track_points(&m.centroid_track), CENTROID_COLOR);
-    polyline(&mut svg, &track_points(&m.pitch_track), PITCH_COLOR);
-    label(&mut svg, LEFT, SPECTROGRAM_TOP - 6.0, "Hz | white: pitch | orange: centroid");
+    polyline(svg, &track_points(&m.centroid_track), CENTROID_COLOR)?;
+    polyline(svg, &track_points(&m.pitch_track), PITCH_COLOR)?;
+    label(svg, LEFT, SPECTROGRAM_TOP - 6.0, "Hz | white: pitch | orange: centroid")?;
 
-    plot_spectrum(&mut svg, m);
-    svg + "</svg>\n"
+    plot_spectrum(svg, m)?;
+    svg.push_str("</svg>\n");
+    Ok(())
 }
 
 #[cfg(test)]

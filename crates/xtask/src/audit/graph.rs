@@ -47,10 +47,10 @@ pub(super) fn check(root: &Path) -> io::Result<Vec<Finding>> {
     for entry in fs::read_dir(root.join("crates"))? {
         let dir = entry?.path();
         let manifest = dir.join("Cargo.toml");
-        let Some(folder) = dir.file_name().and_then(|n| n.to_str()) else { continue };
         if !manifest.is_file() {
             continue;
         }
+        let folder = super::sources::file_name(&dir)?;
         let place = format!("crates/{folder}/Cargo.toml");
         let Some(allowed) = ALLOWED.iter().find(|a| a.name == folder) else {
             let message = "a crate that AGENTS.md's table does not list: add it there and to the audit";
@@ -73,19 +73,82 @@ pub(super) fn check(root: &Path) -> io::Result<Vec<Finding>> {
 }
 
 /// The names under the `[dependencies]` tables of a manifest (target-specific
-/// ones too; dev and build dependencies do not ship).
+/// ones too; dev and build dependencies do not ship), and those declared as
+/// a table of their own (`[dependencies.foo]`).
 fn dependencies(manifest: &str) -> Vec<String> {
     let mut names = Vec::new();
     let mut in_dependencies = false;
     for line in manifest.lines().map(str::trim) {
         if let Some(header) = line.strip_prefix('[') {
-            let header = header.trim_end_matches(']');
-            in_dependencies =
-                header == "dependencies" || (header.starts_with("target.") && header.ends_with(".dependencies"));
+            in_dependencies = false;
+            match dependency_header(header.trim_end_matches(']')) {
+                Some(DependencyHeader::Table) => in_dependencies = true,
+                Some(DependencyHeader::One(name)) => names.push(name.to_owned()),
+                None => {}
+            }
         } else if in_dependencies && !line.is_empty() && !line.starts_with('#') {
             let end = line.find(|c: char| c == '=' || c == '.' || c.is_whitespace()).unwrap_or(line.len());
-            names.push(line[..end].to_owned());
+            names.push(line[..end].trim_matches('"').to_owned());
         }
     }
     names
+}
+
+/// What a manifest's table header declares of the shipped dependencies.
+#[derive(Debug, PartialEq)]
+enum DependencyHeader<'a> {
+    /// `[dependencies]`: one dependency per line below.
+    Table,
+    /// `[dependencies.foo]`: the dependency `foo`, its keys below.
+    One(&'a str),
+}
+
+/// `header` (without its brackets) as a [`DependencyHeader`], the
+/// `target.<cfg>.` prefix aside; `None` for any other table.
+fn dependency_header(header: &str) -> Option<DependencyHeader<'_>> {
+    let rest = match header.strip_prefix("target.") {
+        Some(target) => target.rsplit_once(".dependencies").map(|(_, rest)| rest)?,
+        None => header.strip_prefix("dependencies")?,
+    };
+    if rest.is_empty() {
+        return Some(DependencyHeader::Table);
+    }
+    let name = rest.strip_prefix('.')?.trim().trim_matches('"');
+    Some(DependencyHeader::One(name))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_way_to_declare_a_dependency_is_read() {
+        let manifest = r#"
+[package]
+name = "x"
+
+[dependencies]
+fontdue = "0.9"
+ordrumbox-core.workspace = true
+
+[dependencies.winit]
+version = "0.30"
+
+[target.'cfg(windows)'.dependencies]
+windows = "0.58"
+
+[target.'cfg(unix)'.dependencies."libc"]
+version = "0.2"
+
+[dev-dependencies]
+proptest = "1"
+
+[dev-dependencies.criterion]
+version = "0.5"
+
+[target.'cfg(unix)'.build-dependencies.cc]
+version = "1"
+"#;
+        assert_eq!(dependencies(manifest), ["fontdue", "ordrumbox-core", "winit", "windows", "libc"]);
+    }
 }

@@ -42,7 +42,7 @@ pub(super) fn load(root: &Path) -> io::Result<Vec<Source>> {
         fs::read_dir(root.join("crates"))?.map(|e| e.map(|e| e.path())).collect::<Result<_, _>>()?;
     crates.sort();
     for dir in crates {
-        let name = dir.file_name().and_then(|n| n.to_str()).unwrap_or_default().to_owned();
+        let name = file_name(&dir)?.to_owned();
         let src = dir.join("src");
         if src.is_dir() {
             collect(root, &src, &name, &mut found)?;
@@ -55,7 +55,7 @@ fn collect(root: &Path, dir: &Path, crate_name: &str, found: &mut Vec<Source>) -
     let mut entries: Vec<PathBuf> = fs::read_dir(dir)?.map(|e| e.map(|e| e.path())).collect::<Result<_, _>>()?;
     entries.sort();
     for path in entries {
-        let name = path.file_name().and_then(|n| n.to_str()).unwrap_or_default();
+        let name = file_name(&path)?;
         if path.is_dir() {
             if !name.ends_with("_tests") && name != "tests" {
                 collect(root, &path, crate_name, found)?;
@@ -67,6 +67,13 @@ fn collect(root: &Path, dir: &Path, crate_name: &str, found: &mut Vec<Source>) -
         }
     }
     Ok(())
+}
+
+/// The last part of `path`, refused when it is not UTF-8: the audit would
+/// otherwise skip the file without saying so.
+pub(super) fn file_name(path: &Path) -> io::Result<&str> {
+    let name = path.file_name().ok_or_else(|| io::Error::other(format!("{}: no file name", path.display())))?;
+    name.to_str().ok_or_else(|| io::Error::other(format!("{}: a file name that is not UTF-8", path.display())))
 }
 
 /// The files that are too long.

@@ -63,15 +63,32 @@ pub fn sample_flags(name: &str, m: &Measures, kit_peak_db: f64) -> Vec<String> {
     flags
 }
 
+/// The lowest and highest of a set of levels, dB.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct DbRange {
+    pub min: f64,
+    pub max: f64,
+}
+
+impl DbRange {
+    /// The span of `values`; `None` when there is none (a silent kit).
+    #[must_use]
+    pub fn of(values: &[f64]) -> Option<Self> {
+        let min = values.iter().copied().min_by(f64::total_cmp)?;
+        let max = values.iter().copied().max_by(f64::total_cmp)?;
+        Some(Self { min, max })
+    }
+}
+
 /// One kit's summary.
 #[derive(Debug, Clone, PartialEq)]
 pub struct KitSummary {
     pub name: String,
     pub sample_count: usize,
-    pub peak_min_db: f64,
-    pub peak_max_db: f64,
-    pub rms_min_db: f64,
-    pub rms_max_db: f64,
+    /// The span of the samples' peaks; `None` when all are silent.
+    pub peak_db: Option<DbRange>,
+    /// The span of the samples' RMS levels; `None` when all are silent.
+    pub rms_db: Option<DbRange>,
     pub sample_rates: Vec<u32>,
     /// Sample name and what is worth a look in it.
     pub flagged: Vec<(String, Vec<String>)>,
@@ -82,8 +99,6 @@ pub fn summarize(name: &str, samples: &[(String, Measures)]) -> KitSummary {
     let peaks: Vec<f64> = samples.iter().filter(|(_, m)| m.peak > 0.0).map(|(_, m)| amplitude_db(m.peak)).collect();
     let rms: Vec<f64> = samples.iter().map(|(_, m)| m.rms_db).filter(|db| db.is_finite()).collect();
     let kit_peak_db = median(&peaks).unwrap_or(0.0);
-    let low = |values: &[f64]| values.iter().copied().fold(f64::INFINITY, f64::min);
-    let high = |values: &[f64]| values.iter().copied().fold(f64::NEG_INFINITY, f64::max);
     let mut sample_rates: Vec<u32> = samples.iter().map(|(_, m)| m.sample_rate).collect();
     sample_rates.sort_unstable();
     sample_rates.dedup();
@@ -95,10 +110,8 @@ pub fn summarize(name: &str, samples: &[(String, Measures)]) -> KitSummary {
     KitSummary {
         name: name.to_owned(),
         sample_count: samples.len(),
-        peak_min_db: low(&peaks),
-        peak_max_db: high(&peaks),
-        rms_min_db: low(&rms),
-        rms_max_db: high(&rms),
+        peak_db: DbRange::of(&peaks),
+        rms_db: DbRange::of(&rms),
         sample_rates,
         flagged,
     }
@@ -156,10 +169,18 @@ mod tests {
         ];
         let summary = summarize("kit", &samples);
         assert_eq!(summary.sample_count, 3);
-        assert!((summary.peak_max_db - summary.peak_min_db - 13.98).abs() < 0.01);
-        assert_eq!((summary.rms_min_db, summary.rms_max_db), (-40.0, -20.0));
+        let peak = summary.peak_db.expect("the kit has a peak");
+        assert!((peak.max - peak.min - 13.98).abs() < 0.01);
+        assert_eq!(summary.rms_db, Some(DbRange { min: -40.0, max: -20.0 }));
         assert_eq!(summary.sample_rates, [44_100, 48_000]);
         assert_eq!(summary.flagged.len(), 1);
         assert_eq!(summary.flagged[0].0, "c");
+    }
+
+    #[test]
+    fn a_silent_kit_has_no_level_span() {
+        let silent = Measures { peak: 0.0, rms_db: f64::NEG_INFINITY, ..clean() };
+        let summary = summarize("kit", &[("a".to_owned(), silent)]);
+        assert_eq!((summary.peak_db, summary.rms_db), (None, None));
     }
 }

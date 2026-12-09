@@ -107,6 +107,13 @@ fn new_token() -> String {
     format!("{a:016x}{b:016x}")
 }
 
+/// Tell the window that a connection failed to open, and wake it.
+fn report_failed_accept(sender: &Sender<Incoming>, waker: &Waker, e: &io::Error) -> Result<(), SendError<Incoming>> {
+    sender.send(Incoming::Failed(format!("MCP: a connection failed to open: {e}")))?;
+    waker.wake();
+    Ok(())
+}
+
 /// Serve each connection on a thread of its own. A failure to accept is
 /// passed to the window once, until a connection opens again.
 fn accept(listener: &TcpListener, token: &str, sender: &Sender<Incoming>, waker: &Waker) {
@@ -115,13 +122,10 @@ fn accept(listener: &TcpListener, token: &str, sender: &Sender<Incoming>, waker:
         let stream = match stream {
             Ok(stream) => stream,
             Err(e) => {
-                if !failing {
-                    failing = true;
-                    if sender.send(Incoming::Failed(format!("MCP: a connection failed to open: {e}"))).is_err() {
-                        // The window is gone: so is whoever would call.
-                        return;
-                    }
-                    waker.wake();
+                let was_failing = std::mem::replace(&mut failing, true);
+                if !was_failing && report_failed_accept(sender, waker, &e).is_err() {
+                    // The window is gone: so is whoever would call.
+                    return;
                 }
                 thread::sleep(ACCEPT_RETRY);
                 continue;

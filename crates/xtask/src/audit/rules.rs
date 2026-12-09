@@ -99,7 +99,8 @@ fn is_js_reference(line: &str) -> bool {
     cites_file || identifiers(line).any(|word| word == "JS")
 }
 
-/// `line` without its comment and the inside of its string literals.
+/// `line` without its comment and the inside of its string literals, raw
+/// ones (`r#"…"#`) too.
 fn strip(line: &str) -> String {
     let mut out = String::with_capacity(line.len());
     let chars: Vec<char> = line.chars().collect();
@@ -112,6 +113,11 @@ fn strip(line: &str) -> String {
                 '"' => in_string = false,
                 _ => {}
             }
+        } else if let Some(hashes) = raw_string_hashes(&chars, i) {
+            // Past the closing quote and its hashes; a raw string still open
+            // at the end of the line takes the rest of it.
+            let Some(end) = raw_string_end(&chars, i + hashes + 2, hashes) else { break };
+            i = end;
         } else if c == '\'' && chars.get(i + 1) == Some(&'"') && chars.get(i + 2) == Some(&'\'') {
             i += 2;
         } else if c == '"' {
@@ -124,6 +130,27 @@ fn strip(line: &str) -> String {
         i += 1;
     }
     out
+}
+
+/// The number of `#` of a raw string literal that opens at `i` (`r"`,
+/// `r#"`, `br##"`…), `None` if none does.
+fn raw_string_hashes(chars: &[char], i: usize) -> Option<usize> {
+    let is_word = |c: &char| c.is_alphanumeric() || *c == '_';
+    let before = i.checked_sub(1).and_then(|b| chars.get(b));
+    let after_byte_prefix = before == Some(&'b') && !i.checked_sub(2).and_then(|b| chars.get(b)).is_some_and(is_word);
+    if chars.get(i) != Some(&'r') || (before.is_some_and(is_word) && !after_byte_prefix) {
+        return None;
+    }
+    let hashes = chars[i + 1..].iter().take_while(|&&c| c == '#').count();
+    (chars.get(i + 1 + hashes) == Some(&'"')).then_some(hashes)
+}
+
+/// The index of the last `#` (or of the quote) that closes a raw string of
+/// `hashes` hashes, searched from `from`.
+fn raw_string_end(chars: &[char], from: usize, hashes: usize) -> Option<usize> {
+    (from..chars.len())
+        .find(|&q| chars[q] == '"' && chars.get(q + 1..q + 1 + hashes).is_some_and(|h| h.iter().all(|&c| c == '#')))
+        .map(|q| q + hashes)
 }
 
 /// The identifiers of `code`.
@@ -209,10 +236,67 @@ fn is_function(text: &str) -> bool {
     ["fn ", "const fn ", "async fn ", "unsafe fn "].iter().any(|p| text.starts_with(p))
 }
 
+/// Keywords that open a block whose depth counts.
+const BLOCK_KEYWORDS: [&str; 5] = ["if ", "match ", "for ", "while ", "loop {"];
+
+/// A line that opens an `if`, a `match` or a loop: at its start, or as the
+/// value of a `let` (`let x = match …`) or of a match arm (`… => if …`).
 fn opens_block(text: &str) -> bool {
-    ["if ", "match ", "for ", "while ", "loop"].iter().any(|k| text.starts_with(k))
+    let starts_block = |part: &str| BLOCK_KEYWORDS.iter().any(|k| part.trim_start().starts_with(k));
+    starts_block(text) || [" = ", "=> "].iter().any(|separator| text.split(separator).skip(1).any(starts_block))
 }
 
 fn shorten(text: &str) -> String {
     text.chars().take(40).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn strings_and_comments_are_stripped() {
+        assert_eq!(strip(r#"let a = "x // y"; // z"#), "let a = ; ");
+        assert_eq!(strip(r#"let c = '"'; f(c)"#), "let c = ; f(c)");
+    }
+
+    #[test]
+    fn a_raw_string_hides_its_quotes_and_slashes() {
+        assert_eq!(strip(r###"let j = r#"{"a":"http://x"}"#; let nb_x = 1;"###), "let j = ; let nb_x = 1;");
+        assert_eq!(strip(r#"let b = br"//"; g()"#), "let b = b; g()");
+        assert_eq!(strip(r##"let o = r#"open"##), "let o = ");
+        // `r` ending a word opens nothing.
+        assert_eq!(strip(r#"for"x""#), "for");
+    }
+
+    #[test]
+    fn blocks_open_at_the_start_and_as_a_value() {
+        for line in ["if a {", "match x {", "loop {", "let x = match y {", "Some(v) => if v {", "x = for_each"] {
+            assert_eq!(opens_block(line), !line.ends_with("for_each"), "{line}");
+        }
+        assert!(!opens_block("let loop_steps = 4;"));
+        assert!(!opens_block("if_else(a);"));
+    }
+
+    #[test]
+    fn a_match_as_a_value_counts_in_the_depth() {
+        let lines = [
+            "fn f() {",
+            "    for a in b {",
+            "        if c {",
+            "            let d = match e {",
+            "                F => if g {",
+            "                    h();",
+        ];
+        let file = Source {
+            path: "a.rs".to_owned(),
+            crate_name: "x".to_owned(),
+            lines: lines.map(str::to_owned).to_vec(),
+            code_end: lines.len(),
+        };
+        let mut findings = Vec::new();
+        nesting(&file, &mut findings);
+        let places: Vec<&str> = findings.iter().map(|f| f.place.as_str()).collect();
+        assert_eq!(places, ["a.rs:5"]);
+    }
 }

@@ -264,10 +264,11 @@ impl Engine {
                 let slot = match mono_voice {
                     Some((slot, how)) => {
                         // One voice plays the track: any other ends.
-                        for (i, other) in self.synths.iter_mut().enumerate() {
-                            if i != slot && other.is_active() && other.track() == track {
-                                other.release_at(now_seconds);
-                            }
+                        let playing = |(i, other): &(usize, &mut SynthVoice)| {
+                            *i != slot && other.is_active() && other.track() == track
+                        };
+                        for (_, other) in self.synths.iter_mut().enumerate().filter(playing) {
+                            other.release_at(now_seconds);
                         }
                         self.synths[slot].retrigger(&patch, now_seconds, self.serial, how);
                         slot

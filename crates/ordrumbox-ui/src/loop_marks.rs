@@ -16,8 +16,7 @@ const END_WIDTH: i32 = 2;
 const LOOP: Rgb = theme::LIVE;
 const LOOP_ALPHA: u8 = 90;
 
-/// The loop whose ends are at `ends` (x of its start, x of its end) over
-/// `ruler`: the part in sight tinted, and the marks of the ends in sight.
+/// The loop from x `from` to x `to` over `ruler`: the part in sight tinted, and the marks of the ends in sight.
 pub fn draw(canvas: &mut Canvas, ruler: Rect, (from, to): (i32, i32), is_on: bool, scale: Scale) {
     let shown = ruler.x..=ruler.x + ruler.w;
     let color = if is_on { LOOP } else { theme::muted() };
@@ -32,7 +31,7 @@ pub fn draw(canvas: &mut Canvas, ruler: Rect, (from, to): (i32, i32), is_on: boo
     }
 }
 
-/// The end of the loop whose ends are at `ends` that `x` is near enough to
+/// The end of the loop from x `from` to x `to` that `x` is near enough to
 /// take, the nearer one when both are close.
 #[must_use]
 pub fn end_near((from, to): (i32, i32), x: i32, scale: Scale) -> Option<Edge> {

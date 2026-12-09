@@ -2,7 +2,7 @@
 
 use ordrumbox_core::json::{Object, Value};
 
-use crate::kit::KitSummary;
+use crate::kit::{DbRange, KitSummary};
 use crate::measure::{BandLevel, Measures, TimePoint};
 use crate::mix::MixMeasures;
 use crate::render::Repeat;
@@ -235,10 +235,10 @@ pub fn kit_to_json(summary: &KitSummary) -> Value {
     let mut o = Object::new();
     o.insert("name", Value::from(summary.name.as_str()));
     o.insert("sampleCount", number(summary.sample_count as f64));
-    o.insert("peakMinDb", number(summary.peak_min_db));
-    o.insert("peakMaxDb", number(summary.peak_max_db));
-    o.insert("rmsMinDb", number(summary.rms_min_db));
-    o.insert("rmsMaxDb", number(summary.rms_max_db));
+    o.insert("peakMinDb", optional(summary.peak_db.map(|r| r.min)));
+    o.insert("peakMaxDb", optional(summary.peak_db.map(|r| r.max)));
+    o.insert("rmsMinDb", optional(summary.rms_db.map(|r| r.min)));
+    o.insert("rmsMaxDb", optional(summary.rms_db.map(|r| r.max)));
     let rates: Vec<Value> = summary.sample_rates.iter().map(|&rate| Value::from(rate)).collect();
     o.insert("sampleRates", Value::from(rates));
     let mut flagged = Object::new();
@@ -250,17 +250,20 @@ pub fn kit_to_json(summary: &KitSummary) -> Value {
     Value::from(o)
 }
 
+/// A span of levels for the terminal, `none` for a silent kit.
+fn db_range_to_text(range: Option<DbRange>) -> String {
+    range.map_or_else(|| "none".to_owned(), |r| format!("{:.1} to {:.1} dB", r.min, r.max))
+}
+
 /// A kit's summary and what is worth a look in it, for the terminal.
 pub fn kit_to_text(summary: &KitSummary) -> String {
     let rates: Vec<String> = summary.sample_rates.iter().map(u32::to_string).collect();
     let mut text = format!(
-        "{}: {} samples  peak {:.1} to {:.1} dB  rms {:.1} to {:.1} dB  {} Hz\n",
+        "{}: {} samples  peak {}  rms {}  {} Hz\n",
         summary.name,
         summary.sample_count,
-        summary.peak_min_db,
-        summary.peak_max_db,
-        summary.rms_min_db,
-        summary.rms_max_db,
+        db_range_to_text(summary.peak_db),
+        db_range_to_text(summary.rms_db),
         rates.join(", ")
     );
     for (sample, flags) in &summary.flagged {

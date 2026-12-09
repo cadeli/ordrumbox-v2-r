@@ -48,15 +48,19 @@ impl NoteSettings {
     }
 }
 
-/// Render the note from its start to the end of its release, the voice's
-/// clock at `start_frame`.
-fn render_from(preset: &Value, settings: &NoteSettings, start_frame: u64) -> Result<SampleBuffer, String> {
+/// The serial number of the first note, then of the second: the engine
+/// numbers its notes from 1, and each serial seeds a note's own noise.
+const FIRST_NOTE_SERIAL: u64 = 1;
+const SECOND_NOTE_SERIAL: u64 = 2;
+
+/// Render the note numbered `serial` from its start to the end of its
+/// release, the voice's clock at `start_frame`.
+fn render_from(preset: &Value, settings: &NoteSettings, start_frame: u64, serial: u64) -> Result<SampleBuffer, String> {
     let note = SynthNote { ratio: settings.ratio, velocity: settings.velocity, pan: settings.pan, bpm: settings.bpm };
     let rate = f64::from(settings.sample_rate);
     let start = start_frame as f64 / rate;
     let mut voice = SynthVoice::default();
-    // Numbered as the engine numbers its notes: each has its own noise.
-    voice.start(&synth_patch(preset, note), 0, start, 1 + u64::from(start_frame > 0));
+    voice.start(&synth_patch(preset, note), 0, start, serial);
     voice.release_at(start + settings.gate());
 
     let max_frames = ((settings.gate() + MAX_TAIL_SECONDS) * rate) as usize;
@@ -81,7 +85,7 @@ fn render_from(preset: &Value, settings: &NoteSettings, start_frame: u64) -> Res
 
 /// The note of `preset` for `settings`.
 pub fn render_note(preset: &Value, settings: &NoteSettings) -> Result<SampleBuffer, String> {
-    render_from(preset, settings, 0)
+    render_from(preset, settings, 0, FIRST_NOTE_SERIAL)
 }
 
 /// How a second, later note compares with the first.
@@ -95,7 +99,7 @@ pub enum Repeat {
 
 /// How far a second, later note differs from `first`.
 pub fn repeat_difference_db(preset: &Value, settings: &NoteSettings, first: &SampleBuffer) -> Result<Repeat, String> {
-    let second = render_from(preset, settings, REPEAT_START_FRAME)?;
+    let second = render_from(preset, settings, REPEAT_START_FRAME, SECOND_NOTE_SERIAL)?;
     let frames = first.left().len().min(second.left().len());
     let (mut difference, mut energy) = (0.0, 0.0);
     for (a, b) in first.left()[..frames].iter().zip(&second.left()[..frames]) {
