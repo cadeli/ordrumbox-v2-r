@@ -8,7 +8,6 @@ use super::{
     mute_live_color,
 };
 use crate::canvas::{Canvas, Rgb, char_width, fit, text_width};
-use crate::image;
 use crate::panel::{MENU_MARK, Rect, stroke};
 use crate::scale::Scale;
 use crate::scroll_thumb;
@@ -74,7 +73,6 @@ pub(super) fn draw_grid(canvas: &mut Canvas, pattern: &Pattern, view: &View, lay
     if let Some(bar) = layout.row_bar() {
         scroll_thumb::draw(canvas, bar, layout.row_thumb(bar), scale);
     }
-    draw_lane_logo(canvas, layout);
     draw_lane_name(canvas, pattern, view, layout);
 
     if let Some(zone) = view.zone {
@@ -228,13 +226,6 @@ fn draw_scroll_bar(canvas: &mut Canvas, layout: &Layout) {
     let color = if layout.beats < layout.total_beats { theme::muted() } else { theme::line() };
     canvas.fill_rect(thumb.0, bar.y + layout.scale.px(), thumb.1, bar.h - 2 * layout.scale.px(), color);
     scroll_thumb::draw_handles(canvas, bar, thumb, layout.scale);
-}
-
-/// The orDrumbox logo above the lane's list, left of its bars, fitted to its
-/// rect with its aspect at every scale.
-fn draw_lane_logo(canvas: &mut Canvas, layout: &Layout) {
-    let r = layout.lane_logo_rect();
-    canvas.draw_image_fit(r.x, r.y, r.w, r.h, &image::LOGO, layout.scale);
 }
 
 /// The name of the track the lane shows, above its list, in its colour.

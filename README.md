@@ -106,7 +106,7 @@ when several notes share a step): **VELOCITY**, **CHANCE** (its probability), **
 its value at that height, or drag across the bars to draw them; a drag is one undo step. A bubble gives the
 value as you draw and when the pointer rests on a bar. Right-click a bar for a menu: **Reset this step** or
 **Reset all notes** puts the notes back to the setting's default (a lock is cleared). Drag the lane's top edge (the strip just above the bars) to set its height; **Automatic height** in the same menu gives back the default, which fills the room the rows leave.
-The orDrumbox logo sits just above the list, left of the bars, so the bars take all the height under **+ NEW TRACK**. The lane grows up to 480 px tall (or the height you drag it to, up to 960 px), and the list stays at its bottom.
+The track's name and the list sit left of the bars, so the bars take all the height under **+ NEW TRACK**. The lane grows up to 480 px tall (or the height you drag it to, up to 960 px), and the list stays at its bottom.
 
 The last three settings in the list are **parameter locks**: **FILTER** (the track's filter cutoff, 20 Hz to
 20 kHz), **REVERB** and **DELAY** (the track's reverb and delay mix) while the note plays. A note

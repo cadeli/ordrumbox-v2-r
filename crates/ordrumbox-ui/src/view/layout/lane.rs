@@ -1,5 +1,5 @@
-//! The lane under the grid's rows: its list of settings with the logo above
-//! it, its bars, and the strip that sets its height, in the grid's [`Layout`].
+//! The lane under the grid's rows: its list of settings with the track's
+//! name above it, its bars, and the strip that sets its height, in the grid's [`Layout`].
 
 use super::{Layout, VOLUME_WIDTH};
 use crate::panel::Rect;
@@ -8,11 +8,6 @@ use crate::view::LaneGeometry;
 /// Height of the lane's list box, per scale unit: the list keeps the bottom
 /// of the grid, whatever the bars' height.
 pub const LANE_LIST_HEIGHT: i32 = 14;
-/// Height of the logo above the lane's list, per scale unit: `logo2.png` at
-/// half its natural size, fitted to the list's width.
-pub(super) const LANE_LOGO_HEIGHT: i32 = 32;
-/// The gap between the logo and the lane's list, per scale unit.
-pub(super) const LANE_LOGO_GAP: i32 = 4;
 /// Height of the line above the lane's list that names the track shown, per
 /// scale unit.
 pub(super) const LANE_NAME_HEIGHT: i32 = 12;
@@ -24,11 +19,11 @@ pub(super) const MAX_LANE: i32 = 480;
 /// The tallest the lane can be set to, per scale unit.
 pub const MAX_LANE_SET: i32 = 960;
 
-/// Height of the lane under the rows at its smallest, per scale unit: the
-/// logo and the list box left of its bars.
-pub const fn lane_height() -> i32 {
-    LANE_LOGO_HEIGHT + LANE_LOGO_GAP + LANE_NAME_HEIGHT + LANE_LIST_HEIGHT
-}
+/// Height of the lane under the rows at its smallest, per scale unit: its bars
+/// stay tall enough to set a value with the mouse, and the track's name and
+/// the list box fit left of them.
+pub const MIN_LANE: i32 = 62;
+const _: () = assert!(MIN_LANE >= LANE_NAME_HEIGHT + LANE_LIST_HEIGHT, "the name and the list fit beside the bars");
 
 impl Layout {
     /// The lane's bars: under the steps, as wide as they are.
@@ -61,15 +56,7 @@ impl Layout {
         Rect::new(self.left, list.y - h, self.list_width(), h)
     }
 
-    /// The logo above the lane's track name, as wide as the list: the lane is never
-    /// shorter than the two, so the logo keeps its place whatever the bars' height.
-    #[must_use]
-    pub fn lane_logo_rect(&self) -> Rect {
-        let h = LANE_LOGO_HEIGHT * self.scale;
-        Rect::new(self.left, self.lane_name_rect().y - LANE_LOGO_GAP * self.scale - h, self.list_width(), h)
-    }
-
-    /// The width of the lane's list and logo: the add-track button's.
+    /// The width of the lane's list and track name: the add-track button's.
     fn list_width(&self) -> i32 {
         self.volume_x + VOLUME_WIDTH * self.scale - self.left
     }

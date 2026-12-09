@@ -187,7 +187,7 @@ mod tests {
         let s = session();
         let layout = s.roll_layout(SIZE);
         assert!(layout.lane.y >= layout.bar.y + layout.bar.h, "under the bar");
-        assert_eq!(layout.lane.h, crate::view::lane_height() * SIZE.2);
+        assert_eq!(layout.lane.h, crate::view::MIN_LANE * SIZE.2);
         assert!(layout.lane_edge.y + layout.lane_edge.h == layout.lane.y);
         let view = s.roll_view(&layout).unwrap();
         let (x, y) = bar(&s, 0, 2, 0.5);

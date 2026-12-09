@@ -64,7 +64,7 @@ impl Session {
             return false;
         };
         let moved = scale.units(from - y);
-        let wanted = Some((height + moved).clamp(view::lane_height(), view::MAX_LANE_SET));
+        let wanted = Some((height + moved).clamp(view::MIN_LANE, view::MAX_LANE_SET));
         let changed = wanted != self.chrome.lane_height;
         self.chrome.lane_height = wanted;
         changed
@@ -396,9 +396,9 @@ mod tests {
         let mut s = session();
         let before = s.grid_layout(SIZE).expect("the grid is shown");
         let list = before.lane_list_rect();
-        let logo = before.lane_logo_rect();
+        let name = before.lane_name_rect();
         let lane = before.lane_rect();
-        assert!(logo.y >= lane.y && logo.y + logo.h < list.y, "above the list, beside the bars");
+        assert!(name.y >= lane.y && name.y + name.h == list.y, "above the list, beside the bars");
         assert!(lane.y >= before.add_track_rect().y + before.add_track_rect().h, "under the add-track button");
         assert!(lane.y <= list.y && lane.y + lane.h == list.y + list.h);
         for _ in 0..12 {
@@ -406,7 +406,7 @@ mod tests {
         }
         let after = s.grid_layout(SIZE).expect("the grid is shown");
         assert_eq!(list, after.lane_list_rect(), "the list never moves");
-        assert_eq!(logo, after.lane_logo_rect(), "the logo never moves");
+        assert_eq!(name, after.lane_name_rect(), "the name never moves");
         assert!(after.lane_rect().h <= lane.h && after.lane_rect().h >= list.h);
         assert!(after.lane_rect().y >= after.add_track_rect().y + after.add_track_rect().h);
     }
@@ -510,8 +510,8 @@ mod tests {
         assert!(s.grid_lane_resize_press(SIZE, x, after.lane_edge_rect().y + 1));
         s.grid_lane_resize_move(5000);
         s.mouse_up();
-        assert_eq!(s.chrome.lane_height, Some(view::lane_height()));
-        assert!(s.grid_layout(SIZE).unwrap().lane_rect().h <= view::lane_height() * SIZE.2);
+        assert_eq!(s.chrome.lane_height, Some(view::MIN_LANE));
+        assert!(s.grid_layout(SIZE).unwrap().lane_rect().h <= view::MIN_LANE * SIZE.2);
         let (x, y) = bar(&s, 1, 0.5);
         assert!(s.grid_lane_menu(SIZE, x, y));
         choose(&mut s, 2);

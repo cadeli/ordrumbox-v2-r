@@ -231,6 +231,16 @@ Each change of behaviour, with the snapshots it rewrote, or "No snapshot changed
 says what was true when it was written; when a later change undoes part of it, that part is taken out of it, so that
 no two entries contradict each other.
 
+No logo in the editors (UI-12); no snapshot changed:
+
+- The grid's lane draws no logo: `Layout::lane_logo_rect`, `LANE_LOGO_HEIGHT`, `LANE_LOGO_GAP` and
+  `Canvas::draw_image_fit` are gone. `lane_height()` became the constant `MIN_LANE` (62 at scale 1, unchanged): the
+  bars keep their smallest height, and the track's name and the list sit left of them. The piano roll's lane and
+  `min_window_size` are unchanged.
+- The synth editor draws no logo right of its preset bar (`logo_place`, `SynthLayout::head`, `Bar::right` are gone)
+  and has no emblem card (`EMBLEM_GROUP`, `image::EMBLEM`; `build.rs` no longer decodes `assets/images/logo.png`):
+  the master is the last card and its row fills to the right edge. Controls, ids and sound are unchanged.
+
 List filter and pattern selector (UI-09); no snapshot changed:
 
 - A letter typed in an open list filters it (`Dropdown::type_char`, `panel/dropdown/filter.rs`) instead of jumping
@@ -983,9 +993,7 @@ unchanged. No snapshot changed.
 
 The synth editor is drawn as a hardware panel, in every colour scheme (`panel/hardware.rs`, `synth_paint.rs`): brushed
 metal, cards with a title band (a family's card has none), black knobs ringed with ticks, faders with a light cap,
-round green LEDs, dark buttons (yellow when on) and green-on-black screens; the orDrumbox logo sits right of the
-preset bar, at half size, when it fits. The emblem of the last card is drawn on the metal: the card keeps its place in
-the row (and its height), but has no painted background. Each `panel::Item` has a `Skin` (`Flat` everywhere else).
+round green LEDs, dark buttons (yellow when on) and green-on-black screens. Each `panel::Item` has a `Skin` (`Flat` everywhere else).
 Gradients and soft edges are computed as it draws (`Canvas::fill_disc`). Layout, controls, ids and sound are unchanged.
 No snapshot changed.
 
@@ -999,8 +1007,7 @@ snapshot changed.
 A synth preset's key makes a card of the synth editor only when its value is an object of fields
 (`synth_model::groups`): a stray text or number (a `"profile": "bass"` left in a preset) is kept in the file but no
 longer shows as an empty card. `synth_editor_rust.txt` changed for it (the `partial` preset's `"zeta": 3` is no longer
-a card). The last card, at the right edge, as wide as FM, shows the orDrumbox emblem (`assets/images/logo.png`,
-192 × 192, transparent around the emblem, decoded by `build.rs`); the master takes its own width left of it.
+a card).
 
 The filters' faders and Filter 1's curve take the height of their card's row when it is taller than they need (beside the
 noise card, about twice a knob's height at scale 1): `Block::grows_down`, set by `synth_filters.rs` only. The spins,
@@ -1094,12 +1101,9 @@ is gone). The header is 52 px taller at scale 1 (`frame::HEADER_CONTROLS_HEIGHT`
 
 The grid lane's tabs are one list box on the left of the bars (`Id::LaneList`, a `Kind::Select` whose values are
 indices in `editors::LANES`): it opens the same list, and Up / Down step through it. The rows of tabs are gone, so
-`lane_height()` is now the lane at its smallest: the one-line list at the grid's bottom (`LANE_LIST_HEIGHT`) and,
-just above it and as wide, the built-in `image::LOGO` (`assets/images/logo2.png`) at half its natural size
-(`LANE_LOGO_HEIGHT`, 32 px at scale 1), which `Canvas::draw_image_fit` fits centred and with its aspect, without
-allocating. No strip above the bars holds it: the bars take all the height under the add-track button. The lane's
-automatic maximum is 480 px (`MAX_LANE`) and a drag can set it to 960 px (`MAX_LANE_SET`), three times the old 160
-and 320. `Layout::lane_logo_rect` keeps the logo left of the bars, in the lane's smallest height, so it never moves.
+the lane at its smallest holds the one-line list at the grid's bottom (`LANE_LIST_HEIGHT`). No strip above the bars
+holds it: the bars take all the height under the add-track button. The lane's automatic maximum is 480 px
+(`MAX_LANE`) and a drag can set it to 960 px (`MAX_LANE_SET`), three times the old 160 and 320.
 No snapshot changed.
 
 The mixer wears the synth editor's hardware look, as the note editor does (`mixer.rs`, `session_mixer.rs`): the
@@ -1160,7 +1164,7 @@ The synth editor's first row holds the oscillators' card, then the scope in a sq
 as tall as the row), then the voice, the unison and FM, which keep their widths at the right edge. FM is a narrow
 card of one column (`synth_column.rs`) instead of a column beside the filters and the envelopes, which now take the
 full width; `synth_rows::place` lost its `Column`. The oscillators' controls spread across their card when it is
-widened, each strip's band reaching its right edge. The emblem is as wide as the voice and the unison. Controls, ids
+widened, each strip's band reaching its right edge. Controls, ids
 and sound are unchanged. No snapshot changed.
 
 The header's metal runs from edge to edge, from the menu bar down to the body, with no dark margin around it, and

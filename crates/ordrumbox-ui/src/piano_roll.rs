@@ -261,8 +261,7 @@ impl RollLayout {
         let bar_h = BAR_HEIGHT * s;
         let gap = BAR_GAP * s;
         let lane_gap = LANE_GAP * s;
-        let wanted = lane
-            .map_or_else(crate::view::lane_height, |h| h.clamp(crate::view::lane_height(), crate::view::MAX_LANE_SET));
+        let wanted = lane.map_or(crate::view::MIN_LANE, |h| h.clamp(crate::view::MIN_LANE, crate::view::MAX_LANE_SET));
         let lane_h = (wanted * s).min((bottom - grid_top - bar_h - gap - lane_gap).max(0));
         let lane_top = bottom - lane_h;
         let bar_top = (lane_top - lane_gap - bar_h).max(grid_top);

@@ -15,7 +15,7 @@ use ordrumbox_logic::block::{BEAT_UNITS, Zone};
 mod lane;
 mod rows;
 use lane::{LANE_GAP, MAX_LANE};
-pub use lane::{LANE_LIST_HEIGHT, MAX_LANE_SET, lane_height};
+pub use lane::{LANE_LIST_HEIGHT, MAX_LANE_SET, MIN_LANE};
 
 /// What is under the mouse.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -146,7 +146,7 @@ pub struct Layout {
     pub(super) first_track: usize,
     pub(super) total_tracks: usize,
     /// Top of the lane's bars under the rows (their bottom is `bottom`), the
-    /// logo's top or higher.
+    /// track name's top or higher.
     pub(super) lane_top: i32,
 }
 
@@ -185,7 +185,7 @@ pub(super) const MIN_ROW: i32 = 10;
 /// the pixel as [`Layout::new`] rounds it.
 pub(super) fn compact_grid_height(scale: Scale) -> i32 {
     let rows = COMPACT_ROWS * (MIN_ROW * scale);
-    RULER_HEIGHT * scale + rows + (ADD_TRACK_GAP + ADD_TRACK_HEIGHT + LANE_GAP) * scale + lane_height() * scale
+    RULER_HEIGHT * scale + rows + (ADD_TRACK_GAP + ADD_TRACK_HEIGHT + LANE_GAP) * scale + MIN_LANE * scale
 }
 
 /// What the window shows that sets the room the layout needs.
@@ -296,14 +296,14 @@ impl Layout {
         let tracks = pattern.tracks.len();
         // The lane keeps the bottom of the grid; the rows share the height
         // left above the add-track button, and the lane's bars take what the
-        // rows leave. The list of settings stays at the bottom, the logo
-        // above it; the lane is never shorter than the two.
-        let list_top = bottom - lane_height() * scale;
+        // rows leave. The list of settings stays at the bottom, the track's
+        // name above it; the lane is never shorter than the two.
+        let list_top = bottom - MIN_LANE * scale;
         let fixed = (ADD_TRACK_HEIGHT + ADD_TRACK_GAP + LANE_GAP) * scale;
         // A lane set by the user (`lane`, in scale units) is as tall as it
         // asks, within what leaves the rows their smallest size.
-        let tallest = (bottom - top - fixed - tracks.max(1) as i32 * MIN_ROW * scale).max(lane_height() * scale);
-        let set_height = lane.map(|h| (h.clamp(lane_height(), MAX_LANE_SET) * scale).min(tallest));
+        let tallest = (bottom - top - fixed - tracks.max(1) as i32 * MIN_ROW * scale).max(MIN_LANE * scale);
+        let set_height = lane.map(|h| (h.clamp(MIN_LANE, MAX_LANE_SET) * scale).min(tallest));
         let lane_edge = set_height.map_or(list_top, |h| bottom - h);
         let rows_h = lane_edge - top - fixed;
         let row = (rows_h / tracks.max(1) as i32).clamp(MIN_ROW * scale, MAX_ROW * scale);

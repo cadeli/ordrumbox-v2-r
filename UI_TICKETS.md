@@ -30,7 +30,7 @@ un ordre.
 | UI-09 | Sélecteurs de performance + filtre de liste | P2 | inadapté | M | 2 | ✅ fait (◄ ►, filtre) |
 | UI-10 | Spins de compteurs remplacés ou draguables | P2 | inadapté | S | 2 | ✅ fait (écran draguable) |
 | UI-11 | Plage de Length cohérente avec le modèle | P2 | inadapté | S | 2 | ✅ fait (knob log 0,25–1024) |
-| UI-12 | Retirer le logo en double | P3 | esthétique | S | 3 | à faire |
+| UI-12 | Retirer le logo en double | P3 | esthétique | S | 3 | ✅ fait (captures à refaire) |
 | UI-13 | Zones réservées vides (note editor, synthé) | P3 | esthétique | M | 3 | à faire |
 | UI-14 | Largeur plancher de l'en-tête / reflow | P3 | esthétique | L | 3 | à faire |
 | UI-15 | Lisibilité typographique à ×1 | P3 | esthétique | L | 3 | à faire |
@@ -41,7 +41,7 @@ un ordre.
 | UI-20 | La boucle suit le mode, pas la vue | P1 | cohérence | S | 1 | ✅ fait (option A) |
 
 Ordre conseillé : **UI-01, UI-02, UI-03, UI-04 et UI-20 sont faits** (toute la vague 1), ainsi que **UI-05**, **UI-06**, **UI-07**, **UI-08**, **UI-09**, **UI-10**, **UI-11**, **UI-18** et **UI-19** : toute
-la vague 2. Reprendre à la vague 3. Les tickets à
+la vague 2. Vague 3 : **UI-12** fait ; reprendre à UI-13. Les tickets à
 arbitrage (UI-05, UI-08, UI-13, UI-14, UI-15, UI-16) se tranchent ensemble : plusieurs
 touchent la règle « aucun décalage de mise en page ». D1 (option A), D2 (badges) et D7 (option A) sont tranchées.
 
@@ -432,7 +432,12 @@ touchent la règle « aucun décalage de mise en page ». D1 (option A), D2 (bad
   (plage, note de 64 affichée telle quelle, arc log, saisie bornée à 1024, rects inchangés, lane à
   16) ; `the_tool_list_parses_with_the_settings` vérifie `lengthSteps` 0,25–1024 dans le schéma MCP.
 
-### UI-12 — Retirer le logo en double
+### UI-12 — Retirer le logo en double — ✅ fait
+
+- **Fait** : plus de logo dans la lane de la grille ni dans la tête du synthé, plus de carte à
+  l'emblème (la carte Master finit sa rangée). La lane garde sa hauteur minimale (62, `MIN_LANE`) :
+  à 26 (nom + liste seuls) ses barres et celles du piano roll devenaient trop basses pour la souris ;
+  `min_window_size` ne change pas. Reste : régénérer `grid.png` et `synth-editor.png` depuis l'app.
 
 - **Priorité** : P3 — **Type** : esthétique — **Effort** : S
 - **Où** : `crates/ordrumbox-ui/src/view/grid.rs` (`draw_lane_logo`),

@@ -47,8 +47,6 @@ pub(crate) const PAD_X: i32 = 6;
 pub(crate) const PAD_Y: i32 = 4;
 /// The space between two cards (at scale 1).
 const CARD_GAP: i32 = 8;
-/// The card of the orDrumbox emblem, the last, which is no group of the preset.
-pub(crate) const EMBLEM_GROUP: &str = "emblem";
 /// The height of a card's head, the space under it included (at scale 1).
 pub(crate) const HEAD_H: i32 = 18;
 /// A plot's width left of its card's controls, and the space right of it (at scale 1).
@@ -173,9 +171,8 @@ pub const MIN_HEIGHT: i32 = AREA_TOP + CARDS_H;
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SynthLayout {
     scale: Scale,
-    /// The whole editor, and its head: the preset bar, the track's line, the logo.
+    /// The whole editor.
     panel: Rect,
-    head: Rect,
     pub bar: Bar,
     /// The line under the preset bar: what the track edited plays.
     pub track_line: Rect,
@@ -196,7 +193,6 @@ impl SynthLayout {
         Self {
             scale,
             panel: Rect::new(0, top, width.max(0), (frame::panels_bottom(height, scale, status_count) - top).max(0)),
-            head: Rect::new(margin, head_top, (width - 2 * margin).max(0), (AREA_TOP - HEAD_TOP - 6) * s),
             bar: Bar::new(margin, head_top, s),
             track_line,
             area: Rect::new(margin, area_top, (width - 2 * margin).max(0), (bottom - area_top).max(0)),
@@ -213,17 +209,10 @@ impl SynthLayout {
     pub fn panel(&self) -> Rect {
         self.panel
     }
-
-    /// The editor's head, above the cards.
-    #[must_use]
-    pub fn head(&self) -> Rect {
-        self.head
-    }
 }
 
 /// A card as built: its place, whether it is bypassed, its plot; `framed`:
-/// as tall as its row, with a border except for the emblem, which is painted
-/// on the metal (an oscillator's strip is a band of the oscillators' card,
+/// as tall as its row, with a border (an oscillator's strip is a band of the oscillators' card,
 /// shaded only when bypassed).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Card {
@@ -382,8 +371,7 @@ pub fn build(
         blocks.push(block);
     }
     blocks.extend(scope);
-    blocks.push(emblem_block(s));
-    let sizes = sizes_of(&blocks, CARD_GAP * s);
+    let sizes = sizes_of(&blocks);
     for (block, rect) in blocks.into_iter().zip(synth_rows::place(&sizes, layout.area, CARD_GAP * s)) {
         built.place(block, rect, s);
     }
@@ -404,9 +392,8 @@ const RIGHT_GROUPS: [&str; 3] = ["voice", "unison", "fm"];
 
 /// The sizes the rows place `blocks` at: the scope square, as tall as the
 /// tallest card of its row (the oscillators', the voice, the unison, FM); the
-/// voice, the unison and FM at their own widths, and the emblem as wide as
-/// the voice and the unison, which they keep.
-fn sizes_of(blocks: &[Block], gap: i32) -> Vec<Size> {
+/// voice, the unison and FM at their own widths, which they keep.
+fn sizes_of(blocks: &[Block]) -> Vec<Size> {
     let mut sizes: Vec<Size> = blocks.iter().map(|block| Size::from(block.size)).collect();
     let at = |group: &str| blocks.iter().position(|block| block.cards.first().is_some_and(|card| card.group == group));
     let right: Vec<usize> = RIGHT_GROUPS.into_iter().filter_map(at).collect();
@@ -418,25 +405,7 @@ fn sizes_of(blocks: &[Block], gap: i32) -> Vec<Size> {
     for i in right {
         sizes[i].is_fixed = true;
     }
-    let pair_w = at("voice").zip(at("unison")).map_or(0, |(v, u)| sizes[v].w + gap + sizes[u].w);
-    if let Some(emblem) = at(EMBLEM_GROUP) {
-        sizes[emblem] = Size { w: pair_w, h: sizes[emblem].h, is_fixed: true };
-    }
     sizes
-}
-
-/// The emblem's place, last, at the right edge: no controls, no painted card,
-/// as wide as the voice and the unison ([`sizes_of`]), as tall as its row, a knob's height at least.
-fn emblem_block(s: Scale) -> Block {
-    let size = (0, (HEAD_H + KNOB_H) * s);
-    let card = Card {
-        group: EMBLEM_GROUP.into(),
-        rect: Rect::new(0, 0, 0, size.1),
-        bypassed: false,
-        plot: None,
-        framed: true,
-    };
-    Block { items: Vec::new(), size, cards: vec![card], matrix: None, controls: None, grows_down: false }
 }
 
 /// Whether the card of `group` is bypassed.
@@ -631,7 +600,7 @@ mod tests {
         // (its flag unset), the noise, the filter with the second filter beside
         // it (off until the preset has one), the envelopes' card (the three side
         // by side, the main envelope's curve after its own), the pitch envelope,
-        // the LFOs' card (off: at 0 Hz), the matrix, the master and the emblem.
+        // the LFOs' card (off: at 0 Hz), the matrix and the master.
         let groups: Vec<_> = built.cards.iter().map(|c| (c.group.as_str(), c.bypassed)).collect();
         assert_eq!(
             groups,
@@ -658,8 +627,7 @@ mod tests {
                 ("lfo", true),
                 ("lfo2", true),
                 ("matrix", false),
-                ("master", false),
-                (EMBLEM_GROUP, false)
+                ("master", false)
             ]
         );
         // The filter's plot left of its controls.
@@ -702,17 +670,13 @@ mod tests {
     }
 
     #[test]
-    fn the_emblem_is_as_wide_as_the_voice_and_the_unison_and_the_envelopes_faders_are_the_filters_height() {
+    fn the_master_ends_its_row_and_the_envelopes_faders_are_the_filters_height() {
         let d = draft();
-        let built = build(&d, (&[], ""), &SynthLayout::new(912, 680, Scale::ONE, 0), 0, &|_| None);
-        let card = |group: &str| {
-            built.cards.iter().find(|c| c.framed && c.group == group).unwrap_or_else(|| panic!("{group}")).rect
-        };
-        let (voice, unison, emblem, master) = (card("voice"), card("unison"), card(EMBLEM_GROUP), card("master"));
-        assert_eq!(emblem.w, voice.w + CARD_GAP + unison.w);
-        assert_eq!(emblem.x + emblem.w, card("fm").x + card("fm").w, "at the right edge");
-        assert_eq!((emblem.y, emblem.h), (master.y, master.h), "the emblem ends the master's row");
-        assert_eq!(master.x + master.w + CARD_GAP, emblem.x, "the master left of it");
+        let layout = SynthLayout::new(912, 680, Scale::ONE, 0);
+        let built = build(&d, (&[], ""), &layout, 0, &|_| None);
+        let master = built.cards.iter().rev().find(|c| c.framed).expect("a card");
+        assert_eq!(master.group, "master", "the last card: no emblem after it");
+        assert_eq!(master.rect.x + master.rect.w, layout.area.x + layout.area.w, "the master takes the row's end");
         let fields = all_fields(&d);
         let height = |path: &str| field_item(&built.items, &fields, path).rect.h;
         for path in ["envelope.attack", "filterEnv.release", "filter.freq", "filter2.Q"] {
