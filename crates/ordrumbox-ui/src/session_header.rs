@@ -1,12 +1,11 @@
 //! The header's widgets, on the metal and cards of `view/header.rs`: the
 //! transport and tempo, the pattern (its list, its length, its name, notes
 //! and tags), its generation (style, the drum, bass and chord lines, scale,
-//! key, quantize, clear, groove, energy and complexity), what plays live (Evolve,
-//! Perform, the variation macro, the triggers), the kit and the views. Every
-//! control that acts on the whole pattern is here; the menus keep them too.
-//! In the song view, a spectrum of the sound playing takes the place of the
-//! generation card, and the song's buttons that of the pattern's
-//! and the live card's (`session_song_cards.rs`).
+//! key, quantize, clear, groove, energy and complexity), the kit and the
+//! views. Every control that acts on the whole pattern is here or in the live
+//! bar (`session_live_bar.rs`); the menus keep them too. In the song view, a
+//! spectrum of the sound playing takes the place of the generation card, and
+//! the song's buttons that of the pattern's (`session_song_cards.rs`).
 
 use ordrumbox_core::pattern::GROOVE_AMOUNT_RANGE;
 use ordrumbox_core::pattern_macros::{MACRO_MAX, MACRO_NEUTRAL};
@@ -80,7 +79,6 @@ impl Session {
             if self.workspace != Workspace::Song {
                 self.pattern_items(layout, pattern, &c);
                 self.generation_items(layout, pattern, &c);
-                self.live_items(layout, &c, scale);
             }
         } else {
             let at = c.card(HeaderCard::Transport);
@@ -111,7 +109,7 @@ impl Session {
         let waiting = self.waiting_blink().filter(|_| !song_view);
         for (r, card) in self.shown_cards(c) {
             let y = r.y + (CARD_HEAD * s - 8 * s) / 2 + s.px();
-            let mut x = c.title_x(card, TITLE_PAD * s, s);
+            let mut x = c.title_x(card, TITLE_PAD * s);
             let (is_song_card, title) = card_head(card, song_view);
             if is_song_card {
                 push_badge(layout, (x, y), view::SONG_BADGE, Some(theme::ACCENT), s);
@@ -272,25 +270,6 @@ impl Session {
         layout.items.push(Item::new(Some(Id::Command(Command::TapTempo)), c.tap, tap));
     }
 
-    /// The live card: the LEDs of Evolve (the tracks in auto get new lines
-    /// as they play) and Perform (the pattern plays its moves by itself, in
-    /// the title band left of LIVE), a click turns one on or off; the
-    /// triggers, lit while armed and while their loop plays, in the
-    /// transport's green while their move is heard.
-    fn live_items(&self, layout: &mut PanelLayout, c: &HeaderControls, s: Scale) {
-        layout.items.push(Item::new(Some(Id::AutoAll), c.evolve, Kind::Led { on: self.pattern_auto() }));
-        let y = c.evolve.y + (c.evolve.h - 8 * s) / 2;
-        let text = Item::text(view::led_label_x(c.evolve, s), y, view::EVOLVE_LABEL, theme::text(), s);
-        layout.items.push(text.skinned(Skin::Card));
-        let perform =
-            Item::new(Some(Id::Command(Command::PerformAuto)), c.perform, Kind::Led { on: self.perform_auto() });
-        layout.items.push(perform);
-        for (&trigger, &rect) in view::TRIGGER_ROWS.as_flattened().iter().zip(c.triggers.as_flattened()) {
-            let kind = Kind::Trigger { label: trigger.label().into(), light: self.trigger_light(trigger) };
-            layout.items.push(Item::new(Some(Id::Command(Command::Perform(trigger))), rect, kind));
-        }
-    }
-
     /// The pattern's length and its buttons.
     fn pattern_items(&self, layout: &mut PanelLayout, pattern: &Pattern, c: &HeaderControls) {
         let (values, selected) = beat_choices(pattern.beat_count);
@@ -300,8 +279,8 @@ impl Session {
     }
 
     /// The generation card: the pattern's style, ♫, the line buttons, its
-    /// scale and key, quantize and clear, its groove and the groove's amount; the macros
-    /// (variation in the live card).
+    /// scale and key, quantize and clear, its groove and the groove's amount;
+    /// energy and complexity (variation is in the live bar).
     fn generation_items(&self, layout: &mut PanelLayout, pattern: &Pattern, c: &HeaderControls) {
         let styles = self.generators.shown_styles();
         let style = pattern.extra.get(generate::STYLE_KEY).and_then(|g| g.as_str()).unwrap_or_default();
@@ -343,14 +322,13 @@ const fn card_head(card: Option<HeaderCard>, song_view: bool) -> (bool, &'static
     match card {
         None => (true, view::SPECTRUM_TITLE),
         Some(HeaderCard::Pattern) if song_view => (true, ""),
-        Some(HeaderCard::Live) if song_view => (true, view::ARRANGE_TITLE),
         Some(card) => (false, card.title()),
     }
 }
 
 /// A badge: `word` at `at` on its chip, filled with `fill` (the word in the
 /// panel's colour on it), or hollow, the word muted.
-fn push_badge(layout: &mut PanelLayout, at: (i32, i32), word: &str, fill: Option<Rgb>, s: Scale) {
+pub(super) fn push_badge(layout: &mut PanelLayout, at: (i32, i32), word: &str, fill: Option<Rgb>, s: Scale) {
     let color = match fill {
         Some(fill) => {
             layout.items.push(Item::new(None, view::badge_chip(at.0, at.1, word, s), Kind::Mark { color: fill }));
@@ -457,7 +435,8 @@ mod tests {
         assert_eq!(band_words(&s, c.card(HeaderCard::Transport)), ["PLAY", "PATT"]);
         assert_eq!(band_words(&s, c.card(HeaderCard::Pattern)), [view::SONG_BADGE]);
         assert_eq!(band_words(&s, c.spectrum_card()), [view::SONG_BADGE, view::SPECTRUM_TITLE]);
-        assert_eq!(band_words(&s, c.card(HeaderCard::Live)), [view::SONG_BADGE, view::ARRANGE_TITLE]);
+        let bar = view::live_bar(SIZE.0, SIZE.1, SIZE.2).card;
+        assert_eq!(band_words(&s, bar), [view::SONG_BADGE, view::ARRANGE_TITLE]);
         assert_eq!(band_words(&s, c.card(HeaderCard::Kit)), ["KIT"]);
         s.show_mode(PlayMode::Song);
         assert_eq!(band_words(&s, c.card(HeaderCard::Transport)), ["PLAY", "SONG"]);
@@ -465,7 +444,7 @@ mod tests {
         assert!(s.is_song_mode(), "the view leaves the mode");
         assert_eq!(band_words(&s, c.card(HeaderCard::Transport)), ["PLAY", "SONG"]);
         assert_eq!(band_words(&s, c.card(HeaderCard::Pattern)), ["PATTERN"]);
-        assert_eq!(band_words(&s, c.card(HeaderCard::Live)), ["LIVE", view::EVOLVE_LABEL]);
+        assert_eq!(band_words(&s, bar), [view::LIVE_TITLE, view::MACROS[2].1, view::EVOLVE_LABEL]);
     }
 
     #[test]
@@ -509,13 +488,9 @@ mod tests {
             let y_of = |r: Rect| r.y + (CARD_HEAD * s - 8 * s) / 2 + s.px();
             let band = |r: Rect| Rect::new(r.x, r.y, r.w, CARD_HEAD * s);
             // Left badges, then their titles: SONG before ARRANGE, SPECTRUM, nothing.
-            for (card, title) in [
-                (Some(HeaderCard::Pattern), ""),
-                (Some(HeaderCard::Live), view::ARRANGE_TITLE),
-                (None, view::SPECTRUM_TITLE),
-            ] {
+            for (card, title) in [(Some(HeaderCard::Pattern), ""), (None, view::SPECTRUM_TITLE)] {
                 let r = card.map_or(c.spectrum_card(), |card| c.card(card));
-                let x = c.title_x(card, TITLE_PAD * s, s);
+                let x = c.title_x(card, TITLE_PAD * s);
                 let chip = view::badge_chip(x, y_of(r), view::SONG_BADGE, s);
                 assert!(inside(chip, band(r)), "scale {s}: {card:?}");
                 let after = view::after_badge(x, view::SONG_BADGE, s);
@@ -527,7 +502,7 @@ mod tests {
                 [(HeaderCard::Transport, &view::MODES[..]), (HeaderCard::Pattern, &[view::WAITING_BADGE][..])]
             {
                 let r = c.card(card);
-                let title_end = c.title_x(Some(card), TITLE_PAD * s, s) + text_width(card.title(), s);
+                let title_end = c.title_x(Some(card), TITLE_PAD * s) + text_width(card.title(), s);
                 for word in words {
                     let x = view::right_badge_x(r.x + r.w - TITLE_PAD * s, word, s);
                     let chip = view::badge_chip(x, y_of(r), word, s);

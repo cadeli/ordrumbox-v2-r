@@ -248,7 +248,8 @@ fn a_click_on_the_toast_hides_it_at_once() {
     });
     assert!(ui.session.flash_until().is_some());
     let (width, height, scale) = ui.size();
-    let toast = view::toast_rect(width, "select a track first", height - 2 * frame::margin(scale), scale);
+    let bottom = frame::live_bar_top(height, scale) - frame::margin(scale) / 2;
+    let toast = view::toast_rect(width, "select a track first", bottom, scale);
     // Off the toast: it stays.
     assert!(!ui.session.toast_click((width, height, scale), toast.x - 1, toast.y));
     assert!(ui.session.flash_until().is_some());
@@ -287,7 +288,8 @@ fn toasts_stack_upwards_up_to_five_and_a_click_hides_one() {
 
     // The newest at the bottom, the older ones above it, apart.
     let (width, height, scale) = ui.size();
-    let bottom = height - 2 * frame::margin(scale);
+    // Above the live bar, whose triggers they never hide.
+    let bottom = frame::live_bar_top(height, scale) - frame::margin(scale) / 2;
     let newest = view::toast_rect(width, "five", bottom, scale);
     let above = view::toast_rect(width, "six", newest.y - view::toast_gap(scale), scale);
     assert_eq!(newest.y + newest.h, bottom);

@@ -1,0 +1,73 @@
+//! The live bar's widgets, on the metal and card of `view/live_bar.rs`, at
+//! the window's foot. Over a pattern: the LEDs of Perform (the pattern plays
+//! its moves by itself) and Evolve (the tracks in auto get new lines as they
+//! play), a click turns one on or off; the twelve triggers, lit while armed
+//! and while their loop plays, in the transport's green while their move is
+//! heard; the variation macro. In the song view, the arrangement's buttons
+//! (`session_song_cards.rs`).
+
+use ordrumbox_core::pattern_macros::{MACRO_MAX, MACRO_NEUTRAL};
+use ordrumbox_core::{Pattern, num};
+
+use super::Session;
+use super::session_header::push_badge;
+use super::session_panel::PanelLayout;
+use super::session_types::Workspace;
+use crate::control::{Spec, Style};
+use crate::menu::Command;
+use crate::panel::{Id, Item, Kind, Skin};
+use crate::scale::Scale;
+use crate::song_button::SongButton;
+use crate::theme;
+use crate::view::{self, LiveBar};
+
+impl Session {
+    /// The live bar of a `width` × `height` window: its metal across the
+    /// window, its card and its controls.
+    pub(super) fn live_bar_items(&self, layout: &mut PanelLayout, width: i32, height: i32, s: Scale) {
+        let bar = view::live_bar(width, height, s);
+        layout.items.push(Item::new(None, bar.metal, Kind::Panel).skinned(Skin::Metal));
+        layout.items.push(Item::new(None, bar.card, Kind::Cartridge { on: true }).skinned(Skin::Card));
+        let first = layout.items.len();
+        if self.workspace == Workspace::Song {
+            push_badge(layout, (bar.title_x, bar.text_y), view::SONG_BADGE, Some(theme::ACCENT), s);
+            let x = view::after_badge(bar.title_x, view::SONG_BADGE, s);
+            layout.items.push(Item::text(x, bar.text_y, view::ARRANGE_TITLE, theme::text(), s));
+            for (id, rect) in SongButton::ARRANGE.as_flattened().iter().zip(bar.arrange.as_flattened()) {
+                layout.items.push(self.arrange_item(*id, *rect));
+            }
+        } else if let Some(pattern) = self.pattern() {
+            self.live_items(layout, pattern, &bar, s);
+        }
+        // The controls in the cards' look; the texts keep their own colours.
+        for item in &mut layout.items[first..] {
+            if !matches!(item.kind, Kind::Text { .. } | Kind::Mark { .. }) {
+                item.skin = Skin::Card;
+            }
+        }
+    }
+
+    /// Perform's LED and the title, the triggers, the variation macro and
+    /// Evolve's LED.
+    fn live_items(&self, layout: &mut PanelLayout, pattern: &Pattern, bar: &LiveBar, s: Scale) {
+        let perform =
+            Item::new(Some(Id::Command(Command::PerformAuto)), bar.perform, Kind::Led { on: self.perform_auto() });
+        layout.items.push(perform);
+        layout.items.push(Item::text(bar.title_x, bar.text_y, view::LIVE_TITLE, theme::text(), s));
+        for (&trigger, &rect) in view::TRIGGER_GROUPS.as_flattened().iter().zip(bar.triggers.as_flattened()) {
+            let kind = Kind::Trigger { label: trigger.label().into(), light: self.trigger_light(trigger) };
+            layout.items.push(Item::new(Some(Id::Command(Command::Perform(trigger))), rect, kind));
+        }
+        let [_, _, (m, label)] = view::MACROS;
+        let text = Item::text(bar.variation_label_x, bar.text_y, label, theme::text(), s);
+        layout.items.push(text.skinned(Skin::Card));
+        let value = pattern.macros.get(m);
+        let spec = Spec::knob(0.0, MACRO_MAX, 1.0, MACRO_NEUTRAL).styled(Style::Slider);
+        let kind = Kind::Value { spec, value, label: None, text: num::text(value), lfo: false };
+        layout.items.push(Item::new(Some(Id::Macro(m)), bar.variation, kind));
+        layout.items.push(Item::new(Some(Id::AutoAll), bar.evolve, Kind::Led { on: self.pattern_auto() }));
+        let x = view::led_label_x(bar.evolve, s);
+        let text = Item::text(x, bar.text_y, view::EVOLVE_LABEL, theme::text(), s);
+        layout.items.push(text.skinned(Skin::Card));
+    }
+}

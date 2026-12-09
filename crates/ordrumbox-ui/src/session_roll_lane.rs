@@ -14,7 +14,7 @@ use ordrumbox_logic::UndoStep;
 
 use super::Session;
 use super::session_chrome::GridHold;
-use super::session_lane::{draw_lane_value_tooltip, lane_setting, lane_value};
+use super::session_lane::{LaneEdge, draw_lane_value_tooltip, lane_setting, lane_value};
 
 /// A press on the piano roll's lane, held: the track and the setting it
 /// paints, the step under the pointer, and its value.
@@ -112,7 +112,7 @@ impl Session {
         if !layout.lane_edge.contains(x, y) {
             return false;
         }
-        self.lane_resize_hold(y, size.2.units(layout.lane.h), size.2);
+        self.lane_resize_hold(LaneEdge::Top, y, size.2.units(layout.lane.h), size.2);
         true
     }
 

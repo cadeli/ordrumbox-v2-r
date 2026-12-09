@@ -1,7 +1,7 @@
 //! The song panel's widgets: in the header, the song's own buttons (new,
-//! duplicate, rename, delete) under its list and the arrangement's (loop,
-//! view, exports, measures) in the place of the live card; under the song,
-//! the strip of its description.
+//! duplicate, rename, delete) under its list; the arrangement's (loop, view,
+//! exports, measures), which the live bar holds in the song view
+//! (`session_live_bar.rs`); under the song, the strip of its description.
 
 use super::Session;
 use super::session_panel::PanelLayout;
@@ -20,26 +20,18 @@ const LABEL_W: i32 = 96;
 const BUTTON_GAP: i32 = 4;
 
 impl Session {
-    /// The song's buttons and the arrangement's in the header, in song mode's cards.
+    /// The song's buttons in the header, under its list.
     pub(super) fn song_card_items(&self, layout: &mut PanelLayout, c: &HeaderControls) {
         let [first, .., last] = c.pattern_buttons;
         let row = Rect::new(first.x, first.y, last.x + last.w - first.x, first.h);
         for (id, rect) in SongButton::SONG.into_iter().zip(columns(row, first.x - row.x, c)) {
             layout.items.push(button(id, false, rect).skinned(Skin::Card));
         }
-        // Across the whole card: the room the live card gives the variation knob too.
-        let (left, [.., end]) = (c.macros[2].x, c.triggers[0]);
-        for (buttons, triggers) in SongButton::ARRANGE.into_iter().zip(c.triggers) {
-            let row = Rect::new(left, triggers[0].y, end.x + end.w - left, triggers[0].h);
-            for (id, rect) in buttons.into_iter().zip(columns(row, 0, c)) {
-                layout.items.push(self.arrange_item(id, rect).skinned(Skin::Card));
-            }
-        }
     }
 
-    /// The button `id` of the arrangement card: lit when what it switches is
-    /// on, greyed out when there is nothing for it to do.
-    fn arrange_item(&self, id: SongButton, rect: Rect) -> Item {
+    /// The arrangement's button `id`: lit when what it switches is on,
+    /// greyed out when there is nothing for it to do.
+    pub(super) fn arrange_item(&self, id: SongButton, rect: Rect) -> Item {
         let is_on = match id {
             SongButton::Loop => self.song_loop_region().is_some(),
             SongButton::Follow => !self.song_panel.is_scroll_free,

@@ -1,6 +1,6 @@
 use super::grid::draw_note_cell;
 use super::*;
-use crate::canvas::Canvas;
+use crate::canvas::{Canvas, text_width};
 use crate::frame::{body_top, footer_top, margin};
 use crate::menu;
 use crate::panel::Rect;
@@ -47,8 +47,8 @@ fn whole_scales_need_whole_multiples_of_the_smallest_window() {
 }
 
 #[test]
-fn every_trigger_has_one_button_in_the_live_card() {
-    let mut shown = TRIGGER_ROWS.as_flattened().to_vec();
+fn every_trigger_has_one_button_in_the_live_bar() {
+    let mut shown = TRIGGER_GROUPS.as_flattened().to_vec();
     shown.sort_by_key(|&t| t as usize);
     assert_eq!(shown, ordrumbox_core::Trigger::ALL);
 }
@@ -98,24 +98,56 @@ fn the_header_cards_are_apart_on_the_metal_and_hold_their_controls() {
         in_card(HeaderCard::Generate, &c.edit_buttons);
         in_card(HeaderCard::Generate, &[c.style, c.generate, c.scale, c.key]);
         in_card(HeaderCard::Generate, &c.parts);
-        in_card(HeaderCard::Generate, &c.macros[..2]);
-        in_card(HeaderCard::Live, &[c.evolve, c.perform]);
-        in_card(HeaderCard::Live, &[c.macros[2]]);
-        in_card(HeaderCard::Live, c.triggers.as_flattened());
-        let band = |r: Rect| r.y + r.h <= c.card(HeaderCard::Live).y + CARD_HEAD * scale;
-        assert!(band(c.perform) && band(c.evolve), "scale {scale}: the LEDs in the title band");
+        in_card(HeaderCard::Generate, &c.macros);
         let transport = c.card(HeaderCard::Transport);
         let in_band = |r: Rect| r.y >= transport.y && r.y + r.h <= transport.y + CARD_HEAD * scale;
         assert!(in_band(c.panic) && in_band(c.metronome) && in_band(c.tap), "scale {scale}: the live buttons");
-        for (i, a) in c.triggers.as_flattened().iter().enumerate() {
-            for b in &c.triggers.as_flattened()[i + 1..] {
-                assert!(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y, "scale {scale}");
-            }
-        }
         in_card(HeaderCard::Kit, &[c.kit]);
         in_card(HeaderCard::View, &c.views);
     }
 }
+#[test]
+fn the_live_bar_sits_between_the_footer_bands_and_the_info_line_and_holds_its_controls() {
+    let inside = |inner: Rect, outer: Rect| {
+        inner.x >= outer.x
+            && inner.y >= outer.y
+            && inner.x + inner.w <= outer.x + outer.w
+            && inner.y + inner.h <= outer.y + outer.h
+    };
+    for quarters in 4..=Scale::MAX.quarters() {
+        let scale = Scale::from_quarters(quarters);
+        let (width, height) = min_window_size(scale, Shown::all());
+        let bar = live_bar(width, height, scale);
+        assert_eq!(bar.metal.w, width, "scale {scale}: across the window");
+        assert!(bar.width(scale) <= width, "scale {scale}: the card fits the smallest window");
+        for status_count in 0..3 {
+            let body = Body::new(width, height, scale, 0, status_count, true);
+            assert!(body.panels_bottom < bar.metal.y, "scale {scale}: under the panels");
+            assert!(footer_top(height, scale, status_count) < bar.metal.y, "scale {scale}: under the bands");
+        }
+        assert!(bar.metal.y + bar.metal.h <= crate::frame::info_line(height, scale), "scale {scale}: the info line");
+        assert!(inside(bar.card, bar.metal), "scale {scale}");
+        let controls: Vec<Rect> =
+            [bar.perform, bar.variation, bar.evolve].into_iter().chain(bar.triggers.into_iter().flatten()).collect();
+        for (i, a) in controls.iter().enumerate() {
+            assert!(inside(*a, bar.card), "scale {scale}: {a:?}");
+            for b in &controls[i + 1..] {
+                assert!(a.x + a.w <= b.x || b.x + b.w <= a.x, "scale {scale}: {a:?} {b:?}");
+            }
+        }
+        // The song view's title: the SONG badge, then ARRANGE, before its buttons.
+        assert!(inside(badge_chip(bar.title_x, bar.text_y, SONG_BADGE, scale), bar.card), "scale {scale}");
+        let title_end = after_badge(bar.title_x, SONG_BADGE, scale) + text_width(ARRANGE_TITLE, scale);
+        for a in bar.arrange.as_flattened() {
+            assert!(inside(*a, bar.card) && a.x > title_end, "scale {scale}: {a:?}");
+        }
+        assert!(bar.triggers[0][0].x > bar.title_x + text_width(LIVE_TITLE, scale), "scale {scale}");
+        // Only its height moves the bar, and only down.
+        let taller = live_bar(width + 100, height + 100, scale);
+        assert_eq!((taller.card.x, taller.card.w, taller.card.y), (bar.card.x, bar.card.w, bar.card.y + 100));
+    }
+}
+
 use ordrumbox_core::Library;
 
 fn library() -> Library {
@@ -212,7 +244,7 @@ fn the_ruler_sits_above_the_rows_and_its_beats_start_their_cells() {
 }
 
 #[test]
-fn the_lane_name_and_list_keep_their_places() {
+fn the_lane_hangs_under_the_rows_with_its_name_and_list_at_its_foot() {
     let library = library();
     let pattern = library.patterns.first().unwrap();
     for scale in [Scale::ONE, Scale::from_quarters(5), Scale::whole(2)] {
@@ -224,14 +256,28 @@ fn the_lane_name_and_list_keep_their_places() {
         assert_eq!((name.x, name.w), (list.x, list.w), "scale {scale}: as wide as the list");
         assert_eq!(name.y + name.h, list.y, "scale {scale}: just above the list");
         assert!(name.x + name.w <= lane.x, "scale {scale}: left of the bars");
-        assert_eq!(list.y + list.h, automatic.bottom, "scale {scale}: at the grid's bottom");
+        assert_eq!(list.y + list.h, lane.y + lane.h, "scale {scale}: at the bars' foot");
         assert_eq!(list.w, add.w, "scale {scale}: as wide as the add-track button");
-        assert!(lane.y >= add.y + add.h, "scale {scale}: under the add-track button");
-        assert_eq!(lane.y + lane.h, automatic.bottom, "scale {scale}: the bars fill the lane");
-        assert_eq!(set.lane_name_rect(), name, "scale {scale}: the name does not move with the lane");
-        assert_eq!(set.lane_list_rect(), list, "scale {scale}: the list does not move with the lane");
-        assert_eq!(short.lane_name_rect(), name, "scale {scale}: the shortest lane keeps the name");
-        assert!(short.lane_rect().y <= name.y, "scale {scale}: the shortest lane holds the name");
+        let under = add.y + add.h;
+        assert!(lane.y >= under && lane.y - under < 10 * scale, "scale {scale}: just under the add-track button");
+        assert_eq!(lane.h, MAX_LANE * scale, "scale {scale}: no taller than its cap by itself");
+        assert!(lane.y + lane.h < automatic.bottom, "scale {scale}: the room left stays under it");
+        let edge = automatic.lane_edge_rect();
+        assert_eq!(edge.y, lane.y + lane.h, "scale {scale}: the edge under the bars");
+        assert_eq!(set.lane_rect(), Rect::new(lane.x, lane.y, lane.w, 200 * scale), "scale {scale}: as tall as set");
+        assert_eq!(set.lane_list_rect().y + list.h, lane.y + 200 * scale, "scale {scale}: the list follows the foot");
+        assert_eq!(short.lane_rect().h, MIN_LANE * scale, "scale {scale}: the shortest lane");
+        assert!(short.lane_rect().y <= short.lane_name_rect().y, "scale {scale}: the shortest lane holds the name");
+        // At the grid's bottom, the edge stays clear of the note editor and the footer.
+        for note_editor in [false, true] {
+            let body = Body::new(1100 * scale, 700 * scale, scale, 0, 0, note_editor);
+            let tallest =
+                Layout::new(body.main_w, body.editor_h, scale, pattern, 0, BeatWindow::default(), Some(MAX_LANE_SET));
+            let edge = tallest.lane_edge_rect();
+            assert!(tallest.lane_rect().y + tallest.lane_rect().h <= tallest.bottom, "scale {scale}");
+            let below = if note_editor { body.note.y } else { body.main_bottom + margin(scale) };
+            assert!(edge.y + edge.h <= below, "scale {scale}, note editor {note_editor}: {edge:?}");
+        }
     }
 }
 

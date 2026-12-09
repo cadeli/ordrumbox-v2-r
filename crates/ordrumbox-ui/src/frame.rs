@@ -1,5 +1,6 @@
 //! The window's fixed bands, shared by every view: the margin, the header
-//! under the menu bar, where the body starts, and where the footer starts.
+//! under the menu bar, where the body starts, the live bar and where the
+//! footer starts.
 
 use crate::menu;
 use crate::scale::Scale;
@@ -47,15 +48,27 @@ pub fn on_info_line(y: i32, height: i32, scale: Scale) -> bool {
     (info_line(height, scale)..info_line(height, scale) + LINE_HEIGHT * scale).contains(&y)
 }
 
-/// Top of the footer: the problems at start, each a band, then the info line.
+/// Height of the live bar at scale 1: its metal strip and its card
+/// (`view/live_bar.rs`).
+pub const LIVE_BAR_HEIGHT: i32 = 28;
+
+/// Top of the live bar: right above the info line, at the same place
+/// whatever the problems shown above it.
+#[must_use]
+pub fn live_bar_top(height: i32, scale: Scale) -> i32 {
+    info_line(height, scale) - LIVE_BAR_HEIGHT * scale
+}
+
+/// Top of the footer: the problems at start, each a band, then the live
+/// bar, then the info line.
 #[must_use]
 pub fn footer_top(height: i32, scale: Scale, status_count: usize) -> i32 {
     let bands = i32::try_from(status_count).unwrap_or(i32::MAX).saturating_mul(LINE_HEIGHT * scale);
-    info_line(height, scale) - bands - 4 * scale
+    live_bar_top(height, scale) - bands - 4 * scale
 }
 
-/// Bottom of the panels' metal: down to the footer's first line, with no
-/// dark band between them.
+/// Bottom of the panels' metal: down to the footer's first line (a band or
+/// the live bar's metal), with no dark band between them.
 #[must_use]
 pub fn panels_bottom(height: i32, scale: Scale, status_count: usize) -> i32 {
     footer_top(height, scale, status_count) + 4 * scale - scale.px()

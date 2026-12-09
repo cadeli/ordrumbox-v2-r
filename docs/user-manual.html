@@ -63,7 +63,7 @@ and one window. orDrumbox online is a demo of it and does less: files here are s
 <div class="note">
 <strong>New in 0.1.5</strong>
 <ul>
-  <li><strong>Perform</strong>: twelve triggers to play a pattern live without touching its notes, and <strong>Evolve</strong>, in the new LIVE card of the <a href="#header">header</a> and the <strong>Live</strong> menu.</li>
+  <li><strong>Perform</strong>: twelve triggers to play a pattern live without touching its notes, and <strong>Evolve</strong>, in the live bar at the window's foot (<a href="#header">header</a>) and the <strong>Live</strong> menu.</li>
   <li>The <a href="#song">song panel</a> redone: clips resized, selected and moved together, copied and pasted; <strong>+ NEW PATTERN</strong>; automation lanes bypassed and reordered; a spectrum in the header.</li>
   <li>The <a href="#synth">synth</a>: three new oscillator waves, eleven wavetables, a filter envelope in octaves, three sub-oscillator waves; the factory presets rewritten.</li>
   <li>Four new kits (metallic, formant, industrial, glitch) and new demo songs.</li>
@@ -381,8 +381,8 @@ use <kbd>←</kbd> <kbd>→</kbd> between menus, <kbd>↑</kbd> <kbd>↓</kbd> b
 <h3>Live</h3>
 <table>
 <tr><th>Command</th><th>Shortcut</th><th>What it does</th></tr>
-<tr><td>Evolve (every track)</td><td></td><td>Every unlocked track in Evolve, or out of it: they get new lines as the pattern plays (same as the header's EVOLVE LED).</td></tr>
-<tr><td>Perform auto</td><td></td><td>The pattern plays Perform's moves by itself, loop after loop (same as the Perform LED left of the LIVE card's title).</td></tr>
+<tr><td>Evolve (every track)</td><td></td><td>Every unlocked track in Evolve, or out of it: they get new lines as the pattern plays (same as the live bar's EVOLVE LED).</td></tr>
+<tr><td>Perform auto</td><td></td><td>The pattern plays Perform's moves by itself, loop after loop (same as the Perform LED left of LIVE in the live bar).</td></tr>
 <tr><td><em>Trigger</em> on the next loop</td><td><kbd>Shift</kbd>+<kbd>F5</kbd>–<kbd>F9</kbd></td><td>Fill, Drop, Sweep, Echo, Swap (the header's buttons), then Octave, Double, Shuffle, Percs, Repeat, Half and Reverse, on the next loop only (pressed in the last tenth of a second of a loop: on the one after).</td></tr>
 </table>
 
@@ -482,9 +482,9 @@ empty.</p>
 <tr><td><strong>GRV</strong> knob, 0–1</td><td>How much of the pattern's groove plays: its delays, in beats, and its accents. One undo step per drag.</td></tr>
 <tr><td><strong>Energy</strong> knob, 0–100 (50 = unchanged)</td><td>Scales the hits and densities of all lines, ×0.5 to ×1.5.</td></tr>
 <tr><td><strong>Complexity</strong> knob, 0–100 (50 = unchanged)</td><td>Shifts the complexity and syncopation of every drum part, −100 to +100.</td></tr>
-<tr><td rowspan="4"><strong>LIVE</strong></td><td><strong>EVOLVE</strong> LED, at the right of the title band</td><td>Lit while the pattern's tracks are in Evolve; a click puts every unlocked track in Evolve, or out of it. A track in Evolve gets new lines as it plays.</td></tr>
-<tr><td>Perform LED, in the title band left of <strong>LIVE</strong></td><td>Lit while the pattern plays Perform's moves by itself; a click turns it on or off.</td></tr>
-<tr><td><strong>VAR</strong> knob, 0–100 (50 = unchanged)</td><td>How much Evolve and Perform change from loop to loop: the variation of the lines, from none to twice, and how often Perform moves (never at 0).</td></tr>
+<tr><td rowspan="4"><strong>LIVE</strong> (the live bar, at the window's foot)</td><td><strong>EVOLVE</strong> LED, at the bar's right end</td><td>Lit while the pattern's tracks are in Evolve; a click puts every unlocked track in Evolve, or out of it. A track in Evolve gets new lines as it plays.</td></tr>
+<tr><td>Perform LED, left of <strong>LIVE</strong></td><td>Lit while the pattern plays Perform's moves by itself; a click turns it on or off.</td></tr>
+<tr><td><strong>VAR</strong> slider, 0–100 (50 = unchanged)</td><td>How much Evolve and Perform change from loop to loop: the variation of the lines, from none to twice, and how often Perform moves (never at 0).</td></tr>
 <tr><td><strong>FILL</strong> <strong>DROP</strong> <strong>SWEEP</strong> <strong>ECHO</strong> <strong>SWAP</strong> <strong>REPEAT</strong> <strong>HALF</strong> <strong>PERCS</strong> <strong>OCTAVE</strong> <strong>DOUBLE</strong> <strong>SHUFFLE</strong> <strong>REVERSE</strong></td><td>Perform's twelve triggers, on the next loop; the first five also on <kbd>Shift</kbd>+<kbd>F5</kbd>–<kbd>F9</kbd>, all in the <strong>Live</strong> menu.</td></tr>
 <tr><td rowspan="5"><strong>KIT</strong></td><td>Kit list</td><td>The kit the tracks draw their samples from. It is kept with the library and its projects (one undo step), and comes back at the next start and with a project loaded.</td></tr>
 <tr><td><strong>RND</strong></td><td>A kit picked at random (<kbd>Shift</kbd>+<kbd>G</kbd>).</td></tr>
@@ -493,7 +493,7 @@ empty.</p>
 <tr><td><strong>SHUF</strong></td><td>A random sample of the kit on every track (<kbd>Shift</kbd>+<kbd>K</kbd>).</td></tr>
 <tr><td><strong>VIEW</strong></td><td><strong>GRID</strong> <strong>ROLL</strong> <strong>SYNTH</strong> <strong>MIX</strong> <strong>KIT</strong> <strong>SONG</strong> <strong>TRACK</strong> <strong>NOTE</strong></td><td>The main editor shown (lit), the song panel included; opening it does not change the mode. <strong>KIT</strong> toggles the kit editor. <strong>TRACK</strong> and <strong>NOTE</strong>, in the last column, show or fold the track editor and the note editor, lit while shown, in every view.</td></tr>
 </table>
-<p>The style list, the scale, the key and the three knobs change no note: they are kept with the pattern and wait for the next click on <strong>♫</strong>, <strong>DRUMS</strong>, <strong>BASS</strong> or <strong>CHORDS</strong> (VAR for the next loop of Evolve and Perform). Only a button writes notes. In the song view the <strong>ARRANGE</strong> card, after a <strong>SONG</strong> badge like every card that acts on the song, takes the place of LIVE: the loop, the view, the exports and the measures (<a href="#song">section 11</a>).</p>
+<p>The style list, the scale, the key, the knobs and the VAR slider change no note: they are kept with the pattern and wait for the next click on <strong>♫</strong>, <strong>DRUMS</strong>, <strong>BASS</strong> or <strong>CHORDS</strong> (VAR for the next loop of Evolve and Perform). Only a button writes notes. In the song view the live bar holds <strong>ARRANGE</strong>, after a <strong>SONG</strong> badge like every card that acts on the song, in the place of LIVE: the loop, the view, the exports and the measures (<a href="#song">section 11</a>).</p>
 
 <!-- ───────────────────────────────────────────────────────────── -->
 <h2 id="status">6. Status line and action log</h2>

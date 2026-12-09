@@ -88,6 +88,7 @@ impl Session {
     pub(super) fn panel_layout(&self, width: i32, height: i32, scale: Scale) -> PanelLayout {
         let mut layout = PanelLayout::default();
         self.header_items(&mut layout, width, scale);
+        self.live_bar_items(&mut layout, width, height, scale);
         // The window split: the main editor top-left, the track editor down the right.
         let right = self.track_editor_width(width, scale);
         let body = self.body((width, height, scale));
@@ -462,7 +463,9 @@ mod tests {
                 s.editors.generation_tab = sub;
                 s.editors.generation_advanced = advanced;
                 s.selection.cursor = Some(ordrumbox_logic::block::StepAt { track, beat: 0, step: 0 });
-                let layout = s.panel_layout(width, height, scale);
+                let mut layout = s.panel_layout(width, height, scale);
+                // The live bar under the panels is not theirs.
+                layout.items.retain(|i| i.rect.y < body.panels_bottom);
                 let bottom = (layout.items.iter())
                     .filter(|i| i.rect.x >= width - layout.right)
                     .filter(|i| !matches!(i.kind, Kind::Panel | Kind::Card))
@@ -639,7 +642,7 @@ mod tests {
         s.panel_key(SIZE, PanelKey::Enter, false, false);
         assert_eq!(s.pattern().unwrap().beat_count, 8);
         // EVOLVE's LED: every track in auto mode, the LED lit.
-        let (x, y) = center(c.evolve);
+        let (x, y) = center(view::live_bar(SIZE.0, SIZE.1, Scale::ONE).evolve);
         click(&mut s, x, y);
         assert!(s.pattern().unwrap().tracks.iter().all(|t| t.auto_mode));
         let layout = s.panel_layout(SIZE.0, SIZE.1, Scale::ONE);
@@ -692,16 +695,14 @@ mod tests {
     #[test]
     fn the_perform_led_shows_and_turns_perform_on_and_off() {
         let mut s = session();
-        let c = view::header_controls(Scale::ONE);
+        let bar = view::live_bar(SIZE.0, SIZE.1, Scale::ONE);
         let led = |s: &Session| {
             panel::find(&s.panel_layout(SIZE.0, SIZE.1, SIZE.2).items, Id::Command(Command::PerformAuto))
                 .map(|i| i.kind.clone())
         };
         assert_eq!(led(&s), Some(Kind::Led { on: false }));
-        let perform = c.perform;
-        let live = c.card(view::HeaderCard::Live);
-        assert!(perform.y + perform.h <= live.y + crate::panel::hardware::CARD_HEAD, "in the title band");
-        assert!(perform.x + perform.w < c.title_x(Some(view::HeaderCard::Live), 0, Scale::ONE), "left of LIVE");
+        let perform = bar.perform;
+        assert!(perform.x + perform.w < bar.title_x, "left of LIVE");
         click(&mut s, center(perform).0, center(perform).1);
         s.mouse_up();
         assert!(s.perform_auto());

@@ -14,8 +14,8 @@ use ordrumbox_logic::block::{BEAT_UNITS, Zone};
 
 mod lane;
 mod rows;
-use lane::{LANE_GAP, MAX_LANE};
-pub use lane::{LANE_LIST_HEIGHT, MAX_LANE_SET, MIN_LANE};
+use lane::LANE_GAP;
+pub use lane::{LANE_LIST_HEIGHT, MAX_LANE, MAX_LANE_SET, MIN_LANE};
 
 /// What is under the mouse.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -145,9 +145,10 @@ pub struct Layout {
     /// The first track shown, of the pattern's `total_tracks`.
     pub(super) first_track: usize,
     pub(super) total_tracks: usize,
-    /// Top of the lane's bars under the rows (their bottom is `bottom`), the
-    /// track name's top or higher.
+    /// Top of the lane's bars under the rows, the track name's top or higher.
     pub(super) lane_top: i32,
+    /// Bottom of the lane's bars and of its list, `bottom` at the lowest.
+    pub(super) lane_bottom: i32,
 }
 
 /// The room between the main editor and the note editor under it, per scale unit.
@@ -219,7 +220,8 @@ impl Shown {
 /// grid without the track editor, the grid and its note editor) and a footer
 /// of one status line.
 pub fn min_window_size(scale: Scale, shown: Shown) -> (i32, i32) {
-    let width = super::header::header_controls(scale).width(scale);
+    let header = super::header::header_controls(scale).width(scale);
+    let width = header.max(super::live_bar::live_bar(0, 0, scale).width(scale));
     // `Body::new` places the editors' bottom at a fixed distance above the
     // window's bottom edge: at a height of 0 it is minus that distance.
     let below = -Body::new(0, 0, scale, 0, MIN_STATUS_LINES, false).main_bottom;
@@ -294,10 +296,11 @@ impl Layout {
         let top = body_top(scale) + RULER_HEIGHT * scale;
         let bottom = footer_top(height, scale, status_count) - margin / 2;
         let tracks = pattern.tracks.len();
-        // The lane keeps the bottom of the grid; the rows share the height
-        // left above the add-track button, and the lane's bars take what the
-        // rows leave. The list of settings stays at the bottom, the track's
-        // name above it; the lane is never shorter than the two.
+        // The rows share the height left above the add-track button and the
+        // lane, which hangs under them: its bars take what the rows leave, up
+        // to MAX_LANE (or the height set), the rest stays empty under it. The
+        // list of settings stays at its foot, the track's name above it; the
+        // lane is never shorter than the two.
         let list_top = bottom - MIN_LANE * scale;
         let fixed = (ADD_TRACK_HEIGHT + ADD_TRACK_GAP + LANE_GAP) * scale;
         // A lane set by the user (`lane`, in scale units) is as tall as it
@@ -317,10 +320,9 @@ impl Layout {
         let beats = (total_beats - start_beat).clamp(1, shown_beats);
         let shown = usize::try_from(rows_h.max(0) / row.max(1)).unwrap_or(0).min(tracks);
         let under_rows = top + shown as i32 * row + fixed;
-        let lane_top = match set_height {
-            Some(h) => (bottom - h).max(under_rows).min(list_top),
-            None => under_rows.max(bottom - MAX_LANE * scale).min(list_top),
-        };
+        let lane_top = under_rows.min(list_top);
+        let lane_h = set_height.unwrap_or(MAX_LANE * scale).max(MIN_LANE * scale);
+        let lane_bottom = (lane_top + lane_h).min(bottom);
         Self {
             scale,
             top,
@@ -339,6 +341,7 @@ impl Layout {
             first_track: 0,
             total_tracks: tracks,
             lane_top,
+            lane_bottom,
         }
     }
 
@@ -360,11 +363,11 @@ impl Layout {
         self.total_beats
     }
 
-    /// The steps' area: the ruler and the rows' width, down to the lane.
+    /// The steps' area: the ruler and the rows' width, down to the lane's foot.
     #[must_use]
     pub fn beats_area(&self) -> Rect {
         let top = self.top - RULER_HEIGHT * self.scale;
-        Rect::new(self.grid_left, top, self.grid_width, self.bottom - top)
+        Rect::new(self.grid_left, top, self.grid_width, self.lane_bottom - top)
     }
 
     /// The ruler's beats and steps (those of a track of `steps_per_beat`),

@@ -31,39 +31,53 @@ pub(super) struct LaneDrag {
     value: f64,
 }
 
-/// The lane's top edge pressed: where, and how tall the lane was (scale units).
+/// The edge of a lane that a drag takes to set its height: the grid's
+/// lane hangs under the rows and grows down from its bottom edge, the piano
+/// roll's keeps the bottom and grows up from its top edge.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum LaneEdge {
+    Top,
+    Bottom,
+}
+
+/// A lane's edge pressed: which, where, and how tall the lane was (scale units).
 #[derive(Debug, Clone, Copy)]
 pub(super) struct LaneResize {
+    edge: LaneEdge,
     y: i32,
     height: i32,
     scale: Scale,
 }
 
 impl Session {
-    /// A press at `(x, y)` on the strip above the lane takes its top edge,
-    /// which sets its height; whether it was there.
+    /// A press at `(x, y)` on the strip under the lane takes its bottom
+    /// edge, which sets its height; whether it was there.
     pub fn grid_lane_resize_press(&mut self, size: (i32, i32, Scale), x: i32, y: i32) -> bool {
         let Some(layout) = self.grid_layout(size) else { return false };
         if !layout.lane_edge_rect().contains(x, y) {
             return false;
         }
         let scale = size.2;
-        self.lane_resize_hold(y, scale.units(layout.lane_rect().h), scale);
+        self.lane_resize_hold(LaneEdge::Bottom, y, scale.units(layout.lane_rect().h), scale);
         true
     }
 
-    /// The lane's top edge pressed at `y`, with `height` its bars' height now.
-    pub(super) fn lane_resize_hold(&mut self, y: i32, height: i32, scale: Scale) {
-        self.chrome.grid_hold = Some(GridHold::LaneResize(LaneResize { y, height, scale }));
+    /// A lane's `edge` pressed at `y`, with `height` its bars' height now.
+    pub(super) fn lane_resize_hold(&mut self, edge: LaneEdge, y: i32, height: i32, scale: Scale) {
+        self.chrome.grid_hold = Some(GridHold::LaneResize(LaneResize { edge, y, height, scale }));
     }
 
-    /// The mouse moved to `y` with the lane's top edge held: the lane as
-    /// much taller as the pointer went up; whether to redraw.
+    /// The mouse moved to `y` with a lane's edge held: the lane as much
+    /// taller as the pointer went away from it (up from the top edge, down
+    /// from the bottom one); whether to redraw.
     pub(super) fn grid_lane_resize_move(&mut self, y: i32) -> bool {
-        let Some(GridHold::LaneResize(LaneResize { y: from, height, scale })) = self.chrome.grid_hold else {
+        let Some(GridHold::LaneResize(LaneResize { edge, y: from, height, scale })) = self.chrome.grid_hold else {
             return false;
         };
-        let moved = scale.units(from - y);
+        let moved = match edge {
+            LaneEdge::Top => scale.units(from - y),
+            LaneEdge::Bottom => scale.units(y - from),
+        };
         let wanted = Some((height + moved).clamp(view::MIN_LANE, view::MAX_LANE_SET));
         let changed = wanted != self.chrome.lane_height;
         self.chrome.lane_height = wanted;
@@ -392,7 +406,7 @@ mod tests {
     }
 
     #[test]
-    fn the_list_stays_put_and_the_bars_take_the_room_left() {
+    fn the_lane_follows_the_rows_with_its_list_at_its_foot() {
         let mut s = session();
         let before = s.grid_layout(SIZE).expect("the grid is shown");
         let list = before.lane_list_rect();
@@ -405,10 +419,24 @@ mod tests {
             s.add_track_named("CLAP");
         }
         let after = s.grid_layout(SIZE).expect("the grid is shown");
-        assert_eq!(list, after.lane_list_rect(), "the list never moves");
-        assert_eq!(name, after.lane_name_rect(), "the name never moves");
-        assert!(after.lane_rect().h <= lane.h && after.lane_rect().h >= list.h);
-        assert!(after.lane_rect().y >= after.add_track_rect().y + after.add_track_rect().h);
+        let (lane_after, list_after) = (after.lane_rect(), after.lane_list_rect());
+        assert!(lane_after.y > lane.y, "down with the rows");
+        assert_eq!(list_after.y + list_after.h, lane_after.y + lane_after.h, "the list at the bars' foot");
+        assert_eq!(after.lane_name_rect().y + name.h, list_after.y, "the name above the list");
+        assert!(lane_after.h <= lane.h && lane_after.h >= list.h);
+        assert!(lane_after.y >= after.add_track_rect().y + after.add_track_rect().h);
+    }
+
+    #[test]
+    fn the_lane_stays_short_by_itself_in_a_tall_window() {
+        let s = session();
+        let (width, height, scale) = (SIZE.0, 3 * SIZE.1, SIZE.2);
+        let layout = s.grid_layout((width, height, scale)).expect("the grid is shown");
+        let lane = layout.lane_rect();
+        assert_eq!(lane.h, crate::view::MAX_LANE * scale, "no taller than its cap");
+        assert_eq!(lane.y + lane.h, layout.lane_list_rect().y + layout.lane_list_rect().h, "the list at its foot");
+        let under = layout.add_track_rect().y + layout.add_track_rect().h;
+        assert!(lane.y >= under && lane.y - under < 10 * scale, "just under the add-track button");
     }
 
     /// Option `i` of the open menu.
@@ -493,22 +521,23 @@ mod tests {
     }
 
     #[test]
-    fn a_drag_of_the_top_edge_sets_the_lane_height_and_the_menu_resets_it() {
+    fn a_drag_of_the_bottom_edge_sets_the_lane_height_and_the_menu_resets_it() {
         let mut s = session();
         let before = s.grid_layout(SIZE).unwrap();
         let edge = before.lane_edge_rect();
         let (x, y) = (edge.x + edge.w / 2, edge.y + edge.h / 2);
         assert!(s.grid_lane_resize_press(SIZE, x, y));
-        assert!(s.grid_lane_resize_move(y - 40), "going up makes it taller");
+        assert!(s.grid_lane_resize_move(y + 40), "going down makes it taller");
         s.mouse_up();
         let after = s.grid_layout(SIZE).unwrap();
         let (b, a) = (before.lane_rect().h, after.lane_rect().h);
         assert!(a > b || a == b && s.chrome.lane_height.is_some(), "taller, or already as tall as the room allows");
-        // The list keeps its place whatever the bars' height.
-        assert_eq!(before.lane_list_rect(), after.lane_list_rect());
-        // Down as far as it goes: the tabs' height.
+        // The bars keep their top; the list follows their foot.
+        assert_eq!(before.lane_rect().y, after.lane_rect().y);
+        assert_eq!(after.lane_list_rect().y - before.lane_list_rect().y, a - b);
+        // Up as far as it goes: the tabs' height.
         assert!(s.grid_lane_resize_press(SIZE, x, after.lane_edge_rect().y + 1));
-        s.grid_lane_resize_move(5000);
+        s.grid_lane_resize_move(-5000);
         s.mouse_up();
         assert_eq!(s.chrome.lane_height, Some(view::MIN_LANE));
         assert!(s.grid_layout(SIZE).unwrap().lane_rect().h <= view::MIN_LANE * SIZE.2);

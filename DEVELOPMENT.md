@@ -231,6 +231,26 @@ Each change of behaviour, with the snapshots it rewrote, or "No snapshot changed
 says what was true when it was written; when a later change undoes part of it, that part is taken out of it, so that
 no two entries contradict each other.
 
+The grid's lane hangs under the rows, no taller than 128 px by itself; no snapshot changed:
+
+- `MAX_LANE`, the tallest the lane's bars get without a drag, is 128 at scale 1 (was 480). The lane hangs just
+  under the add-track button (`Layout::lane_bottom`, its foot, `bottom` at the lowest) instead of keeping the grid's
+  bottom; the room left stays empty under it. Its name and list sit at its foot and move with it, as the rows
+  grow or shrink. The strip that sets its height is under the bars (`lane_edge_rect`), and a drag down makes them
+  taller (`LaneEdge::Bottom`); the piano roll's lane keeps its top edge (`LaneEdge::Top`). A height set by a drag
+  still goes up to `MAX_LANE_SET` (960).
+
+The live bar at the window's foot (UI-14, first step); no snapshot changed:
+
+- The header's LIVE card is gone (`HeaderCard` has five cards): the header is 1 236 px wide at scale 1 (was 1 504),
+  and `min_window_size` takes the wider of the header and the live bar. The live bar (`view/live_bar.rs`,
+  `session_live_bar.rs`) is a metal strip `LIVE_BAR_HEIGHT` (28) high at scale 1, at `frame::live_bar_top`, right
+  above the info line, under the footer's problem bands; `footer_top` is that much higher, so every view is 28 px
+  shorter and the smallest window 28 px taller. Its card holds one row: Perform's LED before LIVE, the twelve
+  triggers in three groups of four (`TRIGGER_GROUPS`, was `TRIGGER_ROWS`), the VAR macro as a slider (was a knob)
+  and Evolve's LED at the right end; in the song view, the SONG badge, ARRANGE and its twelve buttons in one row.
+  Ids, commands and keys are unchanged. Toasts stand above the live bar (`toast_bottom`).
+
 One logo, in the menu bar (UI-12); no snapshot changed:
 
 - The menu bar draws `image::LOGO` 10 px high at scale 1, 16 px left of the library field (`menu::logo_rect`,

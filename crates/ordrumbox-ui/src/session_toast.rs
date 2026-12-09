@@ -7,9 +7,10 @@ use crate::scale::Scale;
 use crate::view;
 use std::time::{Duration, Instant};
 
-/// The lower edge of the toast in a window `height` high.
+/// The lower edge of the toast in a window `height` high: above the live
+/// bar, whose triggers it never hides.
 pub(super) fn toast_bottom(height: i32, scale: Scale) -> i32 {
-    height - 2 * crate::frame::margin(scale)
+    crate::frame::live_bar_top(height, scale) - crate::frame::margin(scale) / 2
 }
 
 /// How long a new message is shown as a toast.

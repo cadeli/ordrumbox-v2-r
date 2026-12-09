@@ -7,7 +7,7 @@ use super::{
     HELP, KIT_HELP, MIXER_HELP, MainView, PLAYING, ROLL_HELP, SONG_HELP, SYNTH_HELP, View, WARNING, background_color,
 };
 use crate::canvas::{Canvas, char_width, chars_in};
-use crate::frame::{footer_top, info_line, margin};
+use crate::frame::{footer_top, info_line, live_bar_top, margin};
 use crate::piano_roll::RollLayout;
 use crate::scale::Scale;
 use crate::song_view::SongLayout;
@@ -69,9 +69,9 @@ pub fn draw(canvas: &mut Canvas, view: &View, scale: Scale) {
 const SONG_CHARS: usize = 36;
 
 /// The footer: the problems at start, each a band of its own, hard to miss
-/// until quit; then one line: the help of what is under the pointer or of
-/// the view (or, toasts off, the last message while it is news), and the
-/// song at the right.
+/// until quit; under them the live bar (`view/live_bar.rs`); then one
+/// line: the help of what is under the pointer or of the view (or, toasts
+/// off, the last message while it is news), and the song at the right.
 fn draw_footer(canvas: &mut Canvas, view: &View, scale: Scale) {
     let margin = margin(scale);
     let mut footer_y = footer_top(canvas.height(), scale, view.status.len()) + 4 * scale;
@@ -81,7 +81,9 @@ fn draw_footer(canvas: &mut Canvas, view: &View, scale: Scale) {
         canvas.text(margin, footer_y, &text, scale, background_color());
         footer_y += 10 * scale;
     }
-    debug_assert_eq!(footer_y, info_line(canvas.height(), scale));
+    debug_assert_eq!(footer_y, live_bar_top(canvas.height(), scale));
+    // The live bar (the panel's items) lies between the bands and the line.
+    let footer_y = info_line(canvas.height(), scale);
     let song_width = i32::try_from(SONG_CHARS).unwrap_or(0) * char_width(scale);
     let song_x = canvas.width() - margin - song_width;
     if let Some(song) = view.song {

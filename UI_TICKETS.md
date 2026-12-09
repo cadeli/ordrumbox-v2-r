@@ -32,7 +32,7 @@ un ordre.
 | UI-11 | Plage de Length cohérente avec le modèle | P2 | inadapté | S | 2 | ✅ fait (knob log 0,25–1024) |
 | UI-12 | Retirer le logo en double | P3 | esthétique | S | 3 | ✅ fait (barre de menu ; captures à refaire) |
 | UI-13 | Zones réservées vides (note editor, synthé) | P3 | esthétique | M | 3 | à faire |
-| UI-14 | Largeur plancher de l'en-tête / reflow | P3 | esthétique | L | 3 | à faire |
+| UI-14 | Largeur plancher de l'en-tête / reflow | P3 | esthétique | L | 3 | ✅ fait (barre LIVE en bas, 1 236 px ; captures à refaire) |
 | UI-15 | Lisibilité typographique à ×1 | P3 | esthétique | L | 3 | à faire |
 | UI-16 | Générer un motif depuis le mode chanson | P3 | flux | M | 3 | à faire |
 | UI-17 | État de sauvegarde visible au premier regard | P3 | manquant | S | 3 | à faire |
@@ -479,7 +479,13 @@ touchent la règle « aucun décalage de mise en page ». D1 (option A), D2 (bad
 - **Tests** : conserver `the_rows_stay_put_without_a_sample` ; ajouter le test du mode compact ;
   captures régénérées si la mise en page change.
 
-### UI-14 — Largeur plancher de l'en-tête / reflow
+### UI-14 — Largeur plancher de l'en-tête / reflow — ✅ fait (barre LIVE en bas)
+
+- **Fait** : la carte LIVE a quitté l'en-tête pour une **barre live** d'une rangée au pied de la fenêtre,
+  au-dessus de la ligne d'aide (`view/live_bar.rs`, `session_live_bar.rs`) : LED Perform, LIVE, les douze
+  triggers en trois groupes, VAR en slider, LED Evolve ; ARRANGE et ses boutons en vue chanson. L'en-tête
+  passe de 1 504 à 1 236 px à ×1 : la fenêtre tient en 1 280 sans scroll horizontal, sans deuxième rangée
+  de cartes. La barre coûte 28 px de haut. Captures de `docs/images/screenshots/` à refaire.
 
 - **Priorité** : P3 — **Type** : esthétique — **Effort** : L — **Décision**
 - **Où** : `crates/ordrumbox-ui/src/view/header.rs` (`Cards`, `header_controls`,
@@ -665,7 +671,8 @@ Ces points conditionnent plusieurs tickets ; les trancher avant de coder évite 
   cartes de la chanson, le mode au bout de la bande PLAY, `NEXT` en badge d'état), sans bande dédiée.
 - **D3 — Espace réservé** (UI-13, UI-14) : garder la règle « aucun décalage » et remplir les zones
   vides, ou ajouter un mode compact par panneau.
-- **D4 — Largeur** (UI-14) : en-tête à deux rangées (recommandé) ou cartes repliables.
+- **D4 — Largeur** (UI-14) : **tranchée** — la carte LIVE descend dans une barre live au pied de la fenêtre,
+  ni deuxième rangée ni cartes repliables.
 - **D5 — Typographie** (UI-15) : taille de texte réglable, seconde taille de police, ou pixel font
   assumée avec tooltips partout.
 - **D6 — Groove** (UI-05) : **tranchée** — groove de motif (liste + bouton GRV dans la carte GENERATE),

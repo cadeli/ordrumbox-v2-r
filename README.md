@@ -105,8 +105,8 @@ when several notes share a step): **VELOCITY**, **CHANCE** (its probability), **
 (how early or late it plays, off the grid), picked by the list on its left. Click a bar to set
 its value at that height, or drag across the bars to draw them; a drag is one undo step. A bubble gives the
 value as you draw and when the pointer rests on a bar. Right-click a bar for a menu: **Reset this step** or
-**Reset all notes** puts the notes back to the setting's default (a lock is cleared). Drag the lane's top edge (the strip just above the bars) to set its height; **Automatic height** in the same menu gives back the default, which fills the room the rows leave.
-The track's name and the list sit left of the bars, so the bars take all the height under **+ NEW TRACK**. The lane grows up to 480 px tall (or the height you drag it to, up to 960 px), and the list stays at its bottom.
+**Reset all notes** puts the notes back to the setting's default (a lock is cleared). Drag the lane's bottom edge (the strip just under the bars) to set its height; **Automatic height** in the same menu gives back the default.
+The lane hangs just under **+ NEW TRACK**, the track's name and the list left of the bars, at their foot. By itself it takes the room the rows leave up to 128 px tall (or the height you drag it to, up to 960 px); the rest stays empty under it.
 
 The last three settings in the list are **parameter locks**: **FILTER** (the track's filter cutoff, 20 Hz to
 20 kHz), **REVERB** and **DELAY** (the track's reverb and delay mix) while the note plays. A note
@@ -142,10 +142,11 @@ that play: 1–9 (mute, Shift: solo) and Q–P (hear a track) are read by their 
 - **The header** is a row of cards, in the note editor's look: PLAY (mode, play, record,
   tempo, the master volume, and in its title **PANIC**, **CLICK** and **TAP**), PATTERN (the pattern list, its length, ◄ ► the pattern before and after, new, duplicate, and INFO: its name, description and tags in one form),
   GENERATE (style, ♫, the drum, bass and chord
-  lines, scale, key, QUANT and CLEAR (humanize and compact are in the Edit menu), the groove, the NRG and CPLX macros), LIVE (the Perform LED left of its title and the EVOLVE LED at its right, the VAR macro
-  and the twelve triggers below; **ARRANGE** in the song view), KIT and VIEW (the views, then **TRACK** and **NOTE**, which show or fold
-  the track editor and the note editor). Everything that acts on the
-  whole pattern is there; the menus keep it too. In the song view, a SPECTRUM card takes
+  lines, scale, key, QUANT and CLEAR (humanize and compact are in the Edit menu), the groove, the NRG and CPLX macros), KIT and VIEW (the views, then **TRACK** and **NOTE**, which show or fold
+  the track editor and the note editor). **The live bar**, at the window's foot above the help
+  line, is one row: the Perform LED left of **LIVE**, the twelve triggers, the **VAR** macro and the
+  **EVOLVE** LED; in the song view, **ARRANGE** and its buttons. Everything that acts on the
+  whole pattern is in the header or the live bar; the menus keep it too. In the song view, a SPECTRUM card takes
   the place of GENERATE: the sound playing in 32 bands, from 30 Hz to 16 kHz. A pink **SONG**
   badge starts the title of every card that acts on the song, and the mode (**PATT** or **SONG**, what
   Space plays) ends the PLAY card's title, whatever the view.
@@ -153,9 +154,9 @@ that play: 1–9 (mute, Shift: solo) and Q–P (hear a track) are read by their 
   notes once, on a click, one undo step: the GENERATE card and the **Generate** menu (DRUMS,
   BASS and CHORDS, **Shift D**, **Shift S**, write that part alone); its style list, scale, key and
   knobs change no note, they wait for the next click. **Evolve** writes new lines
-  loop after loop on the tracks in Evolve: the EVOLVE LED of the LIVE card (or **Live >
+  loop after loop on the tracks in Evolve: the EVOLVE LED of the live bar (or **Live >
   Evolve (every track)**) puts every unlocked track in Evolve, or out of it. **Perform** (below) plays moves
-  over the notes without changing them. The **VAR** knob of the LIVE card sets how much Evolve and
+  over the notes without changing them. The **VAR** slider of the live bar sets how much Evolve and
   Perform change from loop to loop. A track is **manual** (generation and Perform may change it),
   in **Evolve** (Evolve too; its **↻** box lit) or **locked** (nothing changes it; its padlock box
   lit): a click on the **↻** or padlock box under **M** / **S** in the grid, the track editor's
@@ -181,8 +182,8 @@ that play: 1–9 (mute, Shift: solo) and Q–P (hear a track) are read by their 
   **Reverse**, the steps of a drum played back to front. Each draws its track, or its notes,
   anew at each loop. Several can be armed for the same loop. A button lights in yellow
   while armed and while its loop plays, in green while its move is heard (the last beat for
-  FILL, ECHO and REPEAT, the whole loop for the others). They are in the LIVE card and the **Live** menu;
-  not in song mode. The Perform LED in the LIVE card's title, left of LIVE (lit while on), or **Live > Perform auto**,
+  FILL, ECHO and REPEAT, the whole loop for the others). They are in the live bar and the **Live** menu;
+  not in song mode. The Perform LED of the live bar, left of LIVE (lit while on), or **Live > Perform auto**,
   lets the pattern do it alone as it
   plays, following the song form of Evolve: the melodic tracks wait in the first half of
   the intro, a break section drops the kick and the bass, the last loop before a new section
