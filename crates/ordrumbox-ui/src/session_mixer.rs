@@ -5,17 +5,18 @@
 use super::Session;
 use super::Switch;
 use super::session_automation_live::MixerMove;
-use super::session_panel::{PanelLayout, number};
+use super::session_panel::PanelLayout;
 use super::session_types::{MainEditor, Workspace};
 use crate::canvas::{Canvas, fit, text_width};
 use crate::control::{Format, Spec};
 use crate::mixer::{self, MixerLayout, MixerView, TRACK_KNOBS, TrackKnob};
 use crate::output::{self, Param};
-use crate::panel::{self, Id, Item, Kind, Rect, Skin, Step};
+use crate::panel::{Id, Item, Kind, Rect, Skin, Step};
 use crate::scale::Scale;
 use crate::view::{MuteSolo, Spot};
 use crate::{frame, master, returns, theme};
 use ordrumbox_core::automation::switch_value;
+use ordrumbox_core::json::Value;
 use ordrumbox_core::{AutomationTarget, num};
 use ordrumbox_dsp::MasterSettings;
 use ordrumbox_engine::SCOPE_SIZE;
@@ -101,8 +102,7 @@ impl Session {
     }
 
     fn return_items(&self, mixer: &MixerLayout, scale: Scale, items: &mut Vec<Item>) {
-        let (echo, reverb) = output::RETURNS.split_at(output::ECHO_CONTROLS);
-        for ((strip, params), name) in mixer.returns.iter().zip([echo, reverb]).zip(["ECHO", "REVERB"]) {
+        for ((strip, params), name) in mixer.returns.iter().zip(output::return_controls()).zip(["ECHO", "REVERB"]) {
             items.push(Item::text(strip.name.x, strip.name.y, name, theme::ACCENT, scale));
             let Some((level, knobs)) = params.split_last() else { continue };
             for (param, &rect) in knobs.iter().zip(&strip.knobs) {
@@ -155,7 +155,7 @@ impl Session {
             return;
         }
         let desc = format!("{} on {}", target.label(), self.track_name(t));
-        self.update_track(t, &[(target.track_key(), number(value))], &desc, UndoStep::Joined);
+        self.update_track(t, &[(target.track_key(), Value::Number(value))], &desc, UndoStep::Joined);
         if moved == MixerMove::TakenBack {
             self.say_taken_back(t, target);
         }
@@ -168,7 +168,7 @@ impl Session {
         }
         let label = TrackKnob::of(key).map_or(key, |knob| knob.label);
         let description = format!("{label} on {}", self.track_name(t));
-        self.update_track(t, &[(key, number(value))], &description, UndoStep::Joined);
+        self.update_track(t, &[(key, Value::Number(value))], &description, UndoStep::Joined);
     }
 
     /// The track strips one further on or back, held at the ends.
@@ -297,7 +297,7 @@ fn master_items(settings: &MasterSettings, mixer: &MixerLayout, scale: Scale, it
     let (volume, text) = item(&output::VOLUME, strip.fader);
     fader(items, volume, &text, scale);
     // The compressor's on/off button (lit: on), named above it.
-    let comp = Item::text(strip.bypass.x, strip.bypass.y - 11 * scale, "Comp", panel::dim(), scale);
+    let comp = Item::text(strip.bypass.x, strip.bypass.y - 11 * scale, "Comp", theme::muted(), scale);
     items.push(comp.skinned(Skin::Card));
     let kind = Kind::Toggle { on: !settings.is_bypassed() };
     items.push(Item::new(Some(Id::Master("compBypass")), strip.bypass, kind).skinned(Skin::Card));
@@ -307,6 +307,7 @@ fn master_items(settings: &MasterSettings, mixer: &MixerLayout, scale: Scale, it
 mod tests {
     use super::*;
     use crate::kits::KitSet;
+    use crate::panel;
     use crate::test_support::{SIZE, click};
     use ordrumbox_core::Library;
 

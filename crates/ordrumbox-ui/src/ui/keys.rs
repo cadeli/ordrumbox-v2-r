@@ -4,19 +4,30 @@ use crate::menu::Command;
 use crate::ui_input::{Key, MACOS, Modifiers};
 use ordrumbox_core::Trigger;
 
-/// What a letter that changes every track says when pressed without Shift.
+/// The letters that run their command only with Shift, what they run, and
+/// what they say pressed alone. What changes every track wants Shift: a slip
+/// off the play keys (Q-P, 1-9) does nothing. No letter that some layout puts
+/// on the play keys (A and Z on AZERTY).
+const SHIFT_LETTERS: [(char, Command, &str); 8] = [
+    ('B', Command::GeneratePattern, "Shift+B: the pattern again in its style"),
+    ('C', Command::NextColorScheme, "Shift+C: the next colour scheme"),
+    ('D', Command::GenerateDrums, "Shift+D: new drum lines in the style"),
+    ('G', Command::SelectRandomDrumkit, "Shift+G: a random kit"),
+    ('H', Command::ConvertToSynth, "Shift+H: every track on a synth sound"),
+    ('J', Command::AutoAssignAll, "Shift+J: every track back on Auto sample"),
+    ('K', Command::RandomSamples, "Shift+K: a random sample on every track"),
+    ('X', Command::RandomTrack, "Shift+X: random notes on the track"),
+];
+
+/// The entry of [`SHIFT_LETTERS`] of `code`, when it is one of them.
+fn shift_letter(code: Key) -> Option<&'static (char, Command, &'static str)> {
+    let letter = code.letter()?;
+    SHIFT_LETTERS.iter().find(|(l, ..)| *l == letter)
+}
+
+/// What a letter that runs its command only with Shift says when pressed without it.
 pub(super) fn shift_hint(code: Key) -> Option<&'static str> {
-    Some(match code {
-        Key::Letter('B') => "Shift+B: the pattern again in its style",
-        Key::Letter('C') => "Shift+C: the next colour scheme",
-        Key::Letter('D') => "Shift+D: new drum lines in the style",
-        Key::Letter('G') => "Shift+G: a random kit",
-        Key::Letter('H') => "Shift+H: every track on a synth sound",
-        Key::Letter('J') => "Shift+J: every track back on Auto sample",
-        Key::Letter('K') => "Shift+K: a random sample on every track",
-        Key::Letter('X') => "Shift+X: random notes on the track",
-        _ => return None,
-    })
+    shift_letter(code).map(|&(.., hint)| hint)
 }
 
 /// The command a key runs with `modifiers` held, when the menus list it
@@ -71,16 +82,13 @@ fn control_shortcut(code: Key, shift: bool) -> Option<Command> {
 /// The command a key alone (or with Shift) runs.
 fn plain_shortcut(code: Key, shift: bool) -> Option<Command> {
     use Command as C;
+    if shift && let Some(&(_, command, _)) = shift_letter(code) {
+        return Some(command);
+    }
     Some(match code {
         // Perform's triggers: the keys of the views, with Shift.
         Key::F(n @ 5..=9) if shift => C::Perform(Trigger::KEYED[usize::from(n - 5)]),
-        Key::F(1) => C::Shortcuts,
-        Key::F(2) => C::TrackEditor,
-        Key::F(3) => C::SongView,
-        Key::F(4) => C::PianoRoll,
-        Key::F(5) => C::Grid,
-        Key::F(6) => C::SynthEditor,
-        Key::F(7) => C::NoteEditor,
+        Key::F(n @ 1..=7) => view_command(n),
         Key::F(8) => C::TapTempo,
         Key::F(11) => C::Fullscreen,
         Key::F(12) => C::Mixer,
@@ -91,21 +99,11 @@ fn plain_shortcut(code: Key, shift: bool) -> Option<Command> {
         Key::BracketRight | Key::PageDown => C::NextPattern,
         Key::Comma => C::PreviousKit,
         Key::Period => C::NextKit,
-        Key::Letter('B') if shift => C::GeneratePattern,
         Key::Letter('F') => C::SelectRandomPattern,
-        // What changes every track wants Shift: a slip off the play keys (Q-P, 1-9) does nothing.
-        // No letter that some layout puts on the play keys (A and Z on AZERTY).
-        Key::Letter('G') if shift => C::SelectRandomDrumkit,
-        Key::Letter('C') if shift => C::NextColorScheme,
-        Key::Letter('H') if shift => C::ConvertToSynth,
-        Key::Letter('J') if shift => C::AutoAssignAll,
-        Key::Letter('K') if shift => C::RandomSamples,
-        Key::Letter('D') if shift => C::GenerateDrums,
-        // Solo and mute of the track under the cursor, as every DAW spells them.
         Key::Letter('S') if shift => C::GenerateBass,
+        // Solo and mute of the track under the cursor, as every DAW spells them.
         Key::Letter('S') => C::Solo,
         Key::Letter('M') => C::Mute,
-        Key::Letter('X') if shift => C::RandomTrack,
         Key::Letter('L') => C::ToggleAccent,
         _ => return None,
     })

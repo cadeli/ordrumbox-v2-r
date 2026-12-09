@@ -237,7 +237,7 @@ fn every_tab_builds() {
             for sub in 0..6 {
                 let state = EditorState {
                     tab,
-                    generation_tab: GenerationTab::ALL[sub % 3],
+                    generation_tab: GenerationTab::cycled(sub),
                     generation_advanced: sub >= 3,
                     ..EditorState::default()
                 };
@@ -531,7 +531,7 @@ fn no_control_moves_whatever_the_tab_and_the_settings() {
             }) {
                 let state = EditorState {
                     tab,
-                    generation_tab: GenerationTab::ALL[sub % 3],
+                    generation_tab: GenerationTab::cycled(sub),
                     generation_advanced: advanced,
                     selected_prop: selected,
                     ..EditorState::default()

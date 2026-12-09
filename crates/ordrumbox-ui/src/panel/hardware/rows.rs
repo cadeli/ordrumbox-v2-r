@@ -3,6 +3,7 @@
 //! sample's waveform, in the parts of the knobs' and the buttons' look.
 
 use super::*;
+use crate::panel::shapes::draw_mirrored;
 
 /// A slider's cap: its width and its height at most (at scale 1).
 const SLIDER_CAP_W: i32 = 7;
@@ -98,13 +99,7 @@ pub(super) fn draw_waveform(canvas: &mut Canvas, r: Rect, points: &[f64], overla
     draw_screen(canvas, r, s);
     let t = s.px();
     let inside = Rect::new(r.x + 2 * t, r.y + 2 * t, r.w - 4 * t, r.h - 4 * t);
-    let peak = points.iter().fold(0.0f64, |m, v| m.max(v.abs()));
-    let gain = if peak > 0.0 { 1.0 / peak } else { 0.0 };
-    let mid = inside.y + inside.h / 2;
-    canvas.fill_rect(inside.x, mid, inside.w, t, LCD_GRID);
-    for direction in [Direction::Up, Direction::Down] {
-        canvas.draw_profile((inside.x, mid, inside.w), inside.h / 2, (points, gain), direction, LCD_TEXT);
-    }
+    draw_mirrored(canvas, inside, points, (LCD_GRID, LCD_TEXT), t);
     if let Some(overlay) = overlay {
         overlay.draw(canvas, (inside.x, inside.y, inside.w, inside.h), s);
     }

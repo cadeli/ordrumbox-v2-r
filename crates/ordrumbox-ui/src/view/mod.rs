@@ -26,38 +26,20 @@ use crate::piano_roll::RollView;
 use crate::song_view::SongView;
 use crate::theme;
 
-fn background_color() -> Rgb {
-    theme::bg()
-}
-fn cell_color() -> Rgb {
-    theme::cell()
-}
-fn cell_beat_color() -> Rgb {
-    theme::cell_beat()
-}
 /// A sample's envelope in the kit editor: the sound's shape.
 const ENVELOPE: Rgb = theme::LIVE;
-const ACCENT: Rgb = theme::ACCENT;
 const PLAYING: Rgb = theme::LIVE;
 /// A track in auto mode (a new line every loop).
 const AUTO: Rgb = theme::CHANCE;
-const WARNING: Rgb = theme::ALERT;
-const PLAYHEAD: Rgb = theme::LIVE;
 const LOOP_MARK: Rgb = theme::VALUE;
 const CURSOR: Rgb = theme::FOCUS;
 const SELECTED: Rgb = theme::WHITE;
-fn focus_row_color() -> Rgb {
-    theme::selected_row()
-}
 const MUTE_ON: Rgb = theme::ALERT;
 /// A track the MIDI controls mute: a mute, dimmed.
 fn mute_live_color() -> Rgb {
     theme::mix(theme::ALERT, theme::bg(), 0.5)
 }
 const SOLO_ON: Rgb = theme::VALUE;
-fn box_off_color() -> Rgb {
-    theme::line()
-}
 
 /// The key help line under the grid (every command is in the menus, with
 /// its shortcut; Help > Keyboard shortcuts lists them all).
@@ -153,10 +135,8 @@ pub struct View<'a> {
     pub sounds: Vec<SoundLabel>,
     /// Width kept on the right (for the track editor).
     pub right: i32,
-    /// The beats of the pattern the grid shows.
-    pub beat_window: BeatWindow,
-    /// The first track row the grid shows.
-    pub first_row: usize,
+    /// Where the grid is: its beats, its lane's height, its first track row.
+    pub grid: GridPlace,
     /// The step a note dragged in the grid would go to.
     pub note_drop: Option<StepAt>,
     /// The loop and the play cursor on the ruler.
@@ -166,8 +146,6 @@ pub struct View<'a> {
     /// The track the lane under the grid shows, and the lane (an index in
     /// `editors::LANES`).
     pub lane: (Option<usize>, usize),
-    /// The lane's height the user set, in scale units; `None`: automatic.
-    pub lane_height: Option<i32>,
     /// Per-track levels (0–1) for the VU meter stripe, when playing.
     pub levels: Vec<f32>,
     /// A track being dragged by its name: from which row to which.
@@ -188,6 +166,7 @@ pub struct View<'a> {
 mod beat_window;
 mod draw;
 mod grid;
+mod grid_place;
 mod header;
 mod kit;
 mod lane;
@@ -201,6 +180,7 @@ mod tests;
 
 pub use beat_window::{BarHold, BeatWindow};
 pub use draw::*;
+pub use grid_place::GridPlace;
 pub use header::*;
 pub use kit::*;
 pub(crate) use lane::{LaneBars, LaneGeometry, draw_lane, notes_at};

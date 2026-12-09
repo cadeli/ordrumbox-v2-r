@@ -23,7 +23,7 @@ pub fn draw(canvas: &mut Canvas, ruler: Rect, (from, to): (i32, i32), is_on: boo
     let color = if is_on { LOOP } else { theme::muted() };
     let (left, right) = (from.clamp(*shown.start(), *shown.end()), to.clamp(*shown.start(), *shown.end()));
     if right > left {
-        canvas.tint_rect(left, ruler.y, right - left, ruler.h, color, LOOP_ALPHA);
+        canvas.shade_rect(left, ruler.y, right - left, ruler.h, color, LOOP_ALPHA);
     }
     for x in [from, to - END_WIDTH * scale] {
         if shown.contains(&x) {

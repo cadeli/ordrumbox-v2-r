@@ -56,7 +56,7 @@ pub(super) fn draw_add_buttons(canvas: &mut Canvas, view: &SongView, layout: &So
 /// A button at `r`: its frame, its label centred.
 fn draw_button(canvas: &mut Canvas, r: Rect, label: &str, layout: &SongLayout) {
     let s = layout.scale;
-    canvas.fill_rect(r.x, r.y, r.w, r.h, line_color());
+    canvas.fill_rect(r.x, r.y, r.w, r.h, theme::line());
     let label = fit(label, r.w, s);
     let x = r.x + (r.w - text_width(&label, s)).max(0) / 2;
     canvas.text(x, r.y + (r.h - 8 * s) / 2, &label, s, theme::text());

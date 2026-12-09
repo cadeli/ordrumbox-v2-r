@@ -44,16 +44,6 @@ impl<'a> Canvas<'a> {
         self.pixels.fill(color);
     }
 
-    /// Cover the rectangle at `(x, y)` of size `w × h` with `color`, `alpha`
-    /// of 255 opaque, letting what is under it show through the rest.
-    pub fn tint_rect(&mut self, x: i32, y: i32, w: i32, h: i32, color: Rgb, alpha: u8) {
-        for row in y.max(0)..y.saturating_add(h).min(self.height as i32) {
-            for col in x.max(0)..x.saturating_add(w).min(self.width as i32) {
-                self.blend(col, row, color, alpha);
-            }
-        }
-    }
-
     /// Fill the rectangle at `(x, y)` of size `w × h`; parts outside the
     /// canvas are dropped.
     pub fn fill_rect(&mut self, x: i32, y: i32, w: i32, h: i32, color: Rgb) {
@@ -133,6 +123,23 @@ impl<'a> Canvas<'a> {
     pub fn line(&mut self, (x0, y0): (i32, i32), (x1, y1): (i32, i32), t: i32, color: Rgb) {
         let steps = (x1 - x0).abs().max((y1 - y0).abs()).max(1);
         for i in 0..=steps {
+            self.fill_rect(x0 + (x1 - x0) * i / steps - t / 2, y0 + (y1 - y0) * i / steps - t / 2, t, t, color);
+        }
+    }
+
+    /// A dashed line from `(x0, y0)` to `(x1, y1)`, `t` thick: `on` pixels
+    /// drawn, then `off` left out, along it.
+    pub fn dashed_line(
+        &mut self,
+        (x0, y0): (i32, i32),
+        (x1, y1): (i32, i32),
+        t: i32,
+        color: Rgb,
+        (on, off): (i32, i32),
+    ) {
+        let steps = (x1 - x0).abs().max((y1 - y0).abs()).max(1);
+        let period = (on + off).max(1);
+        for i in (0..=steps).filter(|i| i % period < on) {
             self.fill_rect(x0 + (x1 - x0) * i / steps - t / 2, y0 + (y1 - y0) * i / steps - t / 2, t, t, color);
         }
     }
@@ -312,6 +319,19 @@ pub fn char_width(scale: Scale) -> i32 {
 /// `text` cut to `width` pixels at `scale`.
 pub fn fit(text: &str, width: i32, scale: Scale) -> String {
     text.chars().take(chars_in(width, scale)).collect()
+}
+
+/// `text` fitted to `width` by its end: a path too long keeps the file and
+/// the folders nearest to it, after `...`.
+#[must_use]
+pub fn fit_end(text: &str, width: i32, scale: Scale) -> String {
+    let room = chars_in(width, scale);
+    let count = text.chars().count();
+    if count <= room {
+        return text.to_owned();
+    }
+    let tail: String = text.chars().skip(count - room.saturating_sub(3)).collect();
+    format!("...{tail}")
 }
 
 /// How many characters fit in `width` pixels at `scale`.

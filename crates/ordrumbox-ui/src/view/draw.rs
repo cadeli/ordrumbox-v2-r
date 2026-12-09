@@ -2,10 +2,8 @@
 
 use super::grid::draw_grid;
 use super::kit::{KitLayout, draw_kit};
-use super::layout::{Body, Layout};
-use super::{
-    HELP, KIT_HELP, MIXER_HELP, MainView, PLAYING, ROLL_HELP, SONG_HELP, SYNTH_HELP, View, WARNING, background_color,
-};
+use super::layout::Body;
+use super::{HELP, KIT_HELP, MIXER_HELP, MainView, PLAYING, ROLL_HELP, SONG_HELP, SYNTH_HELP, View};
 use crate::canvas::{Canvas, char_width, chars_in};
 use crate::frame::{footer_top, info_line, live_bar_top, margin};
 use crate::piano_roll::RollLayout;
@@ -15,7 +13,7 @@ use crate::{piano_roll, song_view, theme};
 
 /// Draw `view`; `scale` is the integer UI scale (1 on a standard display, 2 on HiDPI).
 pub fn draw(canvas: &mut Canvas, view: &View, scale: Scale) {
-    canvas.clear(background_color());
+    canvas.clear(theme::bg());
     draw_footer(canvas, view, scale);
 
     // The window split: one main editor top-left, the track editor down the right.
@@ -42,22 +40,13 @@ pub fn draw(canvas: &mut Canvas, view: &View, scale: Scale) {
                 scale,
                 view.status.len(),
                 (spb, roll.shown_beats),
-                view.lane_height,
+                view.grid.lane_height,
             );
             piano_roll::draw(canvas, roll, &layout, title);
         }
         MainView::Grid => {
             if let Some(pattern) = view.pattern {
-                let layout = Layout::new(
-                    body.main_w,
-                    body.editor_h,
-                    scale,
-                    pattern,
-                    view.status.len(),
-                    view.beat_window,
-                    view.lane_height,
-                )
-                .scrolled(view.first_row);
+                let layout = view.grid.layout(&body, scale, pattern, view.status.len());
                 draw_grid(canvas, pattern, view, &layout);
             }
         }
@@ -76,9 +65,9 @@ fn draw_footer(canvas: &mut Canvas, view: &View, scale: Scale) {
     let margin = margin(scale);
     let mut footer_y = footer_top(canvas.height(), scale, view.status.len()) + 4 * scale;
     for message in view.status {
-        canvas.fill_rect(0, footer_y - scale.px(), canvas.width(), 10 * scale, WARNING);
+        canvas.fill_rect(0, footer_y - scale.px(), canvas.width(), 10 * scale, theme::ALERT);
         let text: String = format!("! {message}").chars().take(chars_in(canvas.width() - 2 * margin, scale)).collect();
-        canvas.text(margin, footer_y, &text, scale, background_color());
+        canvas.text(margin, footer_y, &text, scale, theme::bg());
         footer_y += 10 * scale;
     }
     debug_assert_eq!(footer_y, live_bar_top(canvas.height(), scale));

@@ -82,20 +82,17 @@ impl Session {
         if self.workspace != Workspace::Grid || self.kit_editor.is_open() {
             return None;
         }
-        let body = self.body(size);
         let pattern = self.pattern()?;
-        Some(
-            view::Layout::new(
-                body.main_w,
-                body.editor_h,
-                size.2,
-                pattern,
-                self.status.len(),
-                self.chrome.beat_window,
-                self.chrome.lane_height,
-            )
-            .scrolled(self.chrome.row_window.first()),
-        )
+        Some(self.grid_place().layout(&self.body(size), size.2, pattern, self.status.len()))
+    }
+
+    /// Where the grid is: its beats, its lane's height, its first track row.
+    pub(super) fn grid_place(&self) -> view::GridPlace {
+        view::GridPlace {
+            beat_window: self.chrome.beat_window,
+            lane_height: self.chrome.lane_height,
+            first_row: self.chrome.row_window.first(),
+        }
     }
 
     /// What of the grid is at `(x, y)`.
@@ -723,7 +720,7 @@ mod tests {
         s.click(Spot::Name(1));
         s.press_track_name(1, 10, 10);
         assert!(s.piano_roll_open());
-        assert_eq!(s.roll_track(), Some(1));
+        assert_eq!(s.editor_track(), Some(1));
         assert!(s.chrome.grid_hold.is_none(), "no drag starts");
     }
 

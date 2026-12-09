@@ -29,7 +29,7 @@ pub(super) struct RollLaneDrag {
 impl Session {
     /// The lane's geometry and track, when the roll shows a track.
     fn roll_lane(&self, layout: &RollLayout) -> Option<(LaneGeometry, usize)> {
-        let t = self.roll_track()?;
+        let t = self.editor_track()?;
         let track = self.track(t)?;
         let beat_count = self.pattern()?.beat_count();
         let geometry = layout.lane_geometry_at(

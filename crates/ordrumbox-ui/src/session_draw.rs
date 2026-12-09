@@ -82,8 +82,8 @@ impl Session {
     pub fn draw(&self, canvas: &mut Canvas, scale: Scale) {
         // The scheme is per thread (`theme.rs`): set where the frame is drawn.
         theme::set_scheme(self.chrome.color_scheme);
-        let layout = self.panel_layout(canvas.width(), canvas.height(), scale);
         let size = (canvas.width(), canvas.height(), scale);
+        let layout = self.panel_layout(size.0, size.1, scale);
         let played = self.played_fraction(self.waiting_blink());
         let shown_beats = self.shown_beats(size);
         let library = self.editor.library();
@@ -94,17 +94,17 @@ impl Session {
         let preview = self.drag_preview();
         let pattern = preview.as_ref().map(|preview| &preview.pattern).or_else(|| self.pattern());
         let selected = preview.as_ref().map_or(self.selection.selected, |preview| preview.selected);
-        let song_layout = self.song_layout((canvas.width(), canvas.height(), scale));
+        let song_layout = self.song_layout(size);
         let rows = if self.workspace == Workspace::Song { self.song_rows() } else { Vec::new() };
-        let kit_first = self.kit_first(&self.kit_layout((canvas.width(), canvas.height(), scale)));
-        let roll_layout = self.roll_layout((canvas.width(), canvas.height(), scale));
+        let kit_first = self.kit_first(&self.kit_layout(size));
+        let roll_layout = self.roll_layout(size);
         let main = match self.main_editor() {
             MainEditor::Kit => self.kit_view(kit_first).map(MainView::Kit),
             MainEditor::Song => Some(MainView::Song(self.song_view_data(&rows, &song_layout))),
             MainEditor::PianoRoll => pattern.and_then(|shown| {
                 let mut view = self.roll_view_of(&roll_layout, shown)?;
                 if preview.is_some() {
-                    view.selected = selected.filter(|&(t, _)| Some(t) == self.roll_track()).map(|(_, n)| n);
+                    view.selected = selected.filter(|&(t, _)| Some(t) == self.editor_track()).map(|(_, n)| n);
                 }
                 Some(MainView::PianoRoll(view, self.roll_title()))
             }),
@@ -117,12 +117,10 @@ impl Session {
             sounds: pattern.map_or_else(Vec::new, |p| (0..p.tracks.len()).map(|t| self.track_sound_lines(t)).collect()),
             main: main.unwrap_or(MainView::Grid),
             right: layout.right,
-            beat_window: self.chrome.beat_window,
-            first_row: self.chrome.row_window.first(),
+            grid: self.grid_place(),
             note_drop: self.grid_note_drop(),
             ruler_marks: self.ruler_marks(),
             lane: (self.editor_track(), usize::from(self.editors.lane)),
-            lane_height: self.chrome.lane_height,
             note_editor: self.note_editor_shown(),
             levels: levels.clone(),
             live_muted: self.followed.muted,
@@ -130,7 +128,7 @@ impl Session {
             switches_taken_back: self.switches_taken_back(),
             hint: self.hint(),
             hovered_track: self.hovered_track(),
-            track_drop: self.track_drop((canvas.width(), canvas.height(), scale)),
+            track_drop: self.track_drop(size),
             playhead: played.map(|played| self.playhead(played, shown_beats)),
             song: song.as_ref(),
             cursor: self.selection.cursor,

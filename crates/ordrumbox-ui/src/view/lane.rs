@@ -10,7 +10,7 @@ use crate::theme;
 use ordrumbox_core::Track;
 use ordrumbox_core::steps::absolute_step;
 
-use super::{SELECTED, cell_beat_color, cell_color};
+use super::SELECTED;
 
 /// Where the lane's bars are and which step each column is.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -127,7 +127,7 @@ pub(crate) fn draw_lane(canvas: &mut Canvas, geometry: &LaneGeometry, bars: Opti
     canvas.fill_rect(r.x - gap, r.y - gap, r.w + gap, r.h + 2 * gap, theme::panel());
     for local in 0..geometry.steps {
         let (x, w) = geometry.cell(local);
-        let color = if local % i64::from(geometry.spb) == 0 { cell_beat_color() } else { cell_color() };
+        let color = if local % i64::from(geometry.spb) == 0 { theme::cell_beat() } else { theme::cell() };
         canvas.fill_rect(x, r.y, w, r.h, color);
     }
     let Some(bars) = bars else { return };

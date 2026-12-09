@@ -6,7 +6,7 @@
 
 use super::Session;
 use super::session_files::NO_SYNTHS;
-use super::session_panel::{filter_on, number};
+use super::session_panel::filter_on;
 use super::session_panel_views::synth_choice;
 use crate::editors::{self, EditorState, FxDef};
 use crate::panel::{Id, Step};
@@ -90,7 +90,7 @@ pub(super) fn fx_switch(track: &Track, fx: &FxDef, state: &mut EditorState) -> V
             state.prev_filter_type = Some(track.filter_type);
             return vec![(fx.key, Value::from(FilterType::Allpass.name()))];
         }
-        return vec![(fx.key, number(0.0))];
+        return vec![(fx.key, Value::Number(0.0))];
     }
     if let Some(key) = fx.type_key() {
         let shown = editors::shown_value(track, key, state);
@@ -98,7 +98,7 @@ pub(super) fn fx_switch(track: &Track, fx: &FxDef, state: &mut EditorState) -> V
             return fx_type_updates(track, fx, &shown);
         }
     }
-    vec![(fx.key, number(fx.on_value))]
+    vec![(fx.key, Value::Number(fx.on_value))]
 }
 
 /// What choosing type `value` of effect `fx` writes: the type and, for a
@@ -112,7 +112,7 @@ pub(super) fn fx_type_updates(track: &Track, fx: &FxDef, value: &str) -> Vec<(&'
     let mut updates = vec![(key, Value::String(value.to_owned()))];
     let offered = editors::track_select_options(key).0.iter().any(|v| v == value);
     if offered && editors::number(track, fx.key) <= 0.0 {
-        updates.push((fx.key, number(fx.on_value)));
+        updates.push((fx.key, Value::Number(fx.on_value)));
     }
     updates
 }

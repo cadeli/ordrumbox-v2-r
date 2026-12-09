@@ -316,6 +316,13 @@ impl Track {
         self.beat_count.max(1)
     }
 
+    /// Steps in the whole track, its beats by its steps per beat, as they
+    /// play and are drawn.
+    #[must_use]
+    pub fn step_count(&self) -> i64 {
+        i64::from(self.beat_count()) * i64::from(self.steps_per_beat())
+    }
+
     /// The hit variation amount (0–100) of a track in auto mode: its own, else the fallback.
     pub fn auto_hit_amount(&self) -> f64 {
         self.auto_hit_variation.unwrap_or(AUTO_HIT_VARIATION_FALLBACK)
@@ -553,6 +560,14 @@ impl Track {
 mod tests {
     use super::*;
     use crate::json;
+
+    #[test]
+    fn step_count_reads_the_clamped_steps_per_beat_and_beats() {
+        let track = Track::new("KICK", 4, 4);
+        assert_eq!(track.step_count(), 16);
+        let damaged = Track { steps_per_beat: 0, beat_count: -2, ..track };
+        assert_eq!(damaged.step_count(), 1);
+    }
 
     fn load(text: &str) -> (Track, Vec<Issue>) {
         let mut issues = Vec::new();

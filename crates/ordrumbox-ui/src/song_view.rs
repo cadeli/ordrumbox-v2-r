@@ -22,6 +22,8 @@ use crate::theme;
 pub const LABEL_WIDTH: i32 = 162;
 const ROW_HEIGHT: i32 = 22;
 const HEADER_HEIGHT: i32 = 18;
+/// The song's title line, over the ruler.
+const TITLE_LINE: i32 = 14;
 /// Gap a clip leaves to its neighbours (1 px on each side).
 const CLIP_INSET: i32 = 2;
 /// Thickness of the song's rows' scroll bar.
@@ -37,16 +39,6 @@ const STRIP_HEIGHT: i32 = 20;
 /// Gap between the song and the strip.
 const GAP: i32 = 8;
 
-fn cell_color() -> Rgb {
-    theme::panel_2()
-}
-fn major_color() -> Rgb {
-    theme::cell_beat()
-}
-fn line_color() -> Rgb {
-    theme::line()
-}
-const ACCENT: Rgb = theme::ACCENT;
 const ORPHAN: Rgb = theme::ALERT;
 /// The song cursor: where it plays, else where it will start.
 const CURSOR: Rgb = theme::LIVE;
@@ -256,11 +248,11 @@ impl SongLayout {
 
     /// Top of the ruler, under the title line.
     fn ruler_top(&self) -> i32 {
-        self.grid.y + 14 * self.scale
+        self.grid.y + TITLE_LINE * self.scale
     }
 
     /// Top of the first row.
-    fn body_top(&self) -> i32 {
+    pub(crate) fn body_top(&self) -> i32 {
         self.ruler_top() + HEADER_HEIGHT * self.scale
     }
 

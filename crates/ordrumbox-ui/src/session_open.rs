@@ -67,7 +67,7 @@ impl Opened {
 }
 
 /// The root note of each sample of `bank` that has one (key, MIDI note), for MIDI files.
-fn root_notes(bank: &SampleBank) -> Vec<(String, f64)> {
+pub(super) fn root_notes(bank: &SampleBank) -> Vec<(String, f64)> {
     bank.samples().iter().filter_map(|s| Some((s.sample.key.clone()?, s.sample.root_midi?))).collect()
 }
 
@@ -75,12 +75,9 @@ fn root_notes(bank: &SampleBank) -> Vec<(String, f64)> {
 const STARTER_NOT_SAVED: &str = "starter library: edits are not saved";
 
 impl Session {
-    pub fn load(start_output: StartOutput) -> Self {
-        Self::load_from(start_output, LibrarySource::UserFile)
-    }
-
-    /// The same with its library from `source`.
-    pub fn load_from(start_output: StartOutput, source: LibrarySource) -> Self {
+    /// The session at start: the assets, the kits, and the library from
+    /// `source` (the user's file, or a text for the tests).
+    pub fn load(start_output: StartOutput, source: LibrarySource) -> Self {
         let Some(dir) = assets::find() else { return Self::without_assets() };
         let assets = match assets::load(&dir) {
             Ok(assets) => assets,

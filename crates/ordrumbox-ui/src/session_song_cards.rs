@@ -7,7 +7,7 @@ use super::Session;
 use super::session_panel::PanelLayout;
 use crate::canvas::fit;
 use crate::control::Style;
-use crate::panel::{self, Id, Item, Kind, Rect, Skin};
+use crate::panel::{Id, Item, Kind, Rect, Skin};
 use crate::scale::Scale;
 use crate::song_button::SongButton;
 use crate::theme;
@@ -64,8 +64,8 @@ impl Session {
         let description = self.song().map(|song| song.description.replace('\n', " "));
         let (text, color) = match description {
             Some(description) if !description.is_empty() => (description, theme::text()),
-            Some(_) => ("(click to describe the song)".to_owned(), panel::dim()),
-            None => (String::new(), panel::dim()),
+            Some(_) => ("(click to describe the song)".to_owned(), theme::muted()),
+            None => (String::new(), theme::muted()),
         };
         let text = fit(&text, rect.w, s);
         let id = self.song().map(|_| Id::SongDescription);

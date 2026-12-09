@@ -75,6 +75,14 @@ pub const RETURNS: [Param; 9] = [
 /// The echo's controls, the first of [`RETURNS`]: its knobs, then its level.
 pub const ECHO_CONTROLS: usize = 5;
 
+/// Each return's controls, the echo's then the reverb's: its knobs, then
+/// its level.
+#[must_use]
+pub fn return_controls() -> [&'static [Param]; 2] {
+    let (echo, reverb) = RETURNS.split_at(ECHO_CONTROLS);
+    [echo, reverb]
+}
+
 pub fn find_return(key: &str) -> Option<&'static Param> {
     RETURNS.iter().find(|p| p.key == key)
 }
@@ -86,8 +94,7 @@ pub fn transfer(master: &MasterSettings, input: f64) -> f64 {
     if master.is_bypassed() {
         return input;
     }
-    let (threshold, ratio, knee) =
-        (f64::from(master.threshold), f64::from(master.ratio).max(1.0), f64::from(master.knee).max(0.0));
+    let (threshold, ratio, knee) = (f64::from(master.threshold), f64::from(master.ratio), f64::from(master.knee));
     input - gain_reduction(input, threshold, ratio, knee) + f64::from(master.makeup)
 }
 
@@ -95,103 +102,64 @@ pub fn transfer(master: &MasterSettings, input: f64) -> f64 {
 const CURVE_X: (f64, f64) = (-60.0, 0.0);
 const CURVE_Y: (f64, f64) = (-60.0, 12.0);
 
-fn surface_color() -> Rgb {
-    theme::panel_2()
-}
-fn grid_color() -> Rgb {
-    theme::line()
-}
-fn muted_color() -> Rgb {
-    theme::muted()
-}
-const ACCENT: Rgb = theme::ACCENT;
 /// The compressor's threshold, a value the user set.
 const THRESHOLD: Rgb = theme::VALUE;
-fn scope_bg_color() -> Rgb {
-    theme::screen()
-}
-fn scope_grid_color() -> Rgb {
-    theme::panel_2()
-}
 /// The scope's and the spectrum's trace: the sound playing.
 const PHOSPHOR: Rgb = theme::LIVE;
-
-/// A line from `(x0, y0)` to `(x1, y1)`, `t` thick; `dash`: on and off lengths.
-fn line(canvas: &mut Canvas, (x0, y0): (i32, i32), (x1, y1): (i32, i32), t: i32, color: Rgb, dash: Option<(i32, i32)>) {
-    let steps = (x1 - x0).abs().max((y1 - y0).abs()).max(1);
-    for i in 0..=steps {
-        if let Some((on, off)) = dash
-            && i % (on + off) >= on
-        {
-            continue;
-        }
-        let x = x0 + (x1 - x0) * i / steps;
-        let y = y0 + (y1 - y0) * i / steps;
-        canvas.fill_rect(x - t / 2, y - t / 2, t, t, color);
-    }
-}
 
 /// The compressor's transfer curve: -60 to 0 dB in, -60 to
 /// +12 dB out, the unity line, the threshold, the curve.
 pub fn draw_curve(canvas: &mut Canvas, master: &MasterSettings, r: Rect, s: Scale) {
-    canvas.fill_rect(r.x, r.y, r.w, r.h, surface_color());
+    canvas.fill_rect(r.x, r.y, r.w, r.h, theme::panel_2());
     let x_px = |db: f64| r.x + ((db - CURVE_X.0) / (CURVE_X.1 - CURVE_X.0) * f64::from(r.w)) as i32;
     let y_px = |db: f64| r.y + r.h - ((db - CURVE_Y.0) / (CURVE_Y.1 - CURVE_Y.0) * f64::from(r.h)) as i32;
     for db in [-60.0, -40.0, -20.0, 0.0] {
         let (x, y) = (x_px(db).min(r.x + r.w - 1), y_px(db));
-        canvas.fill_rect(x, r.y, s.px(), r.h, grid_color());
-        canvas.fill_rect(r.x, y, r.w, s.px(), grid_color());
+        canvas.fill_rect(x, r.y, s.px(), r.h, theme::line());
+        canvas.fill_rect(r.x, y, r.w, s.px(), theme::line());
     }
     let (from, to) = (CURVE_X.0.max(CURVE_Y.0), CURVE_X.1.min(CURVE_Y.1));
-    line(canvas, (x_px(from), y_px(from)), (x_px(to), y_px(to)), s.px(), muted_color(), Some((6 * s, 6 * s)));
+    canvas.dashed_line((x_px(from), y_px(from)), (x_px(to), y_px(to)), s.px(), theme::muted(), (6 * s, 6 * s));
     let bypass = master.is_bypassed();
     let threshold = f64::from(master.threshold);
     if !bypass && (CURVE_X.0..=CURVE_X.1).contains(&threshold) {
         let x = x_px(threshold).min(r.x + r.w - 1);
-        line(canvas, (x, r.y), (x, r.y + r.h - 1), s.px(), THRESHOLD, Some((4 * s, 4 * s)));
+        canvas.dashed_line((x, r.y), (x, r.y + r.h - 1), s.px(), THRESHOLD, (4 * s, 4 * s));
     }
-    let color = if bypass { muted_color() } else { ACCENT };
-    let mut previous = None;
-    for px in 0..=r.w {
+    let color = if bypass { theme::muted() } else { theme::ACCENT };
+    let curve = (0..=r.w).map(|px| {
         let db = CURVE_X.0 + f64::from(px) / f64::from(r.w) * (CURVE_X.1 - CURVE_X.0);
-        let y = y_px(transfer(master, db)).clamp(r.y, r.y + r.h - 1);
-        let point = (r.x + px.min(r.w - 1), y);
-        if let Some(p) = previous {
-            line(canvas, p, point, 2 * s, color, None);
-        }
-        previous = Some(point);
-    }
+        (r.x + px.min(r.w - 1), y_px(transfer(master, db)).clamp(r.y, r.y + r.h - 1))
+    });
+    canvas.polyline(curve, 2 * s, color);
     // The scale's ends, when they fit side by side.
     if text_width("-60 dB", s) + text_width("0 dB", s) + 16 * s <= r.w {
-        canvas.text(r.x + 4 * s, r.y + 4 * s, "12 dB", s, muted_color());
-        canvas.text(r.x + 4 * s, r.y + r.h - 12 * s, "-60 dB", s, muted_color());
-        canvas.text(r.x + r.w - 4 * s - text_width("0 dB", s), r.y + r.h - 12 * s, "0 dB", s, muted_color());
+        canvas.text(r.x + 4 * s, r.y + 4 * s, "12 dB", s, theme::muted());
+        canvas.text(r.x + 4 * s, r.y + r.h - 12 * s, "-60 dB", s, theme::muted());
+        canvas.text(r.x + r.w - 4 * s - text_width("0 dB", s), r.y + r.h - 12 * s, "0 dB", s, theme::muted());
     }
     if bypass {
         let label = "BYPASSED";
-        canvas.text(r.x + (r.w - text_width(label, s)) / 2, r.y + r.h / 2 - 4 * s, label, s, muted_color());
+        canvas.text(r.x + (r.w - text_width(label, s)) / 2, r.y + r.h / 2 - 4 * s, label, s, theme::muted());
     }
 }
 
 /// The spectrum: a grid, then the first 256 bins as a line, louder higher.
 pub fn draw_spectrum(canvas: &mut Canvas, bins: &[u8], r: Rect, s: Scale) {
-    canvas.fill_rect(r.x, r.y, r.w, r.h, scope_bg_color());
+    canvas.fill_rect(r.x, r.y, r.w, r.h, theme::screen());
     for i in 1..8 {
-        canvas.fill_rect(r.x + r.w * i / 8, r.y, s.px(), r.h, scope_grid_color());
+        canvas.fill_rect(r.x + r.w * i / 8, r.y, s.px(), r.h, theme::panel_2());
     }
     for i in 1..4 {
-        canvas.fill_rect(r.x, r.y + r.h * i / 4, r.w, s.px(), scope_grid_color());
+        canvas.fill_rect(r.x, r.y + r.h * i / 4, r.w, s.px(), theme::panel_2());
     }
     let count = bins.len().min(256);
-    let mut previous = None;
-    for (i, &v) in bins.iter().take(count).enumerate() {
-        let x = r.x + (i as i32 * r.w) / count as i32;
-        let y = r.y + r.h - 1 - (i32::from(v) * (r.h - 1)) / 255;
-        if let Some(p) = previous {
-            line(canvas, p, (x, y), 2 * s, PHOSPHOR, None);
-        }
-        previous = Some((x, y));
-    }
+    let trace = bins
+        .iter()
+        .take(count)
+        .enumerate()
+        .map(|(i, &v)| (r.x + (i as i32 * r.w) / count as i32, r.y + r.h - 1 - (i32::from(v) * (r.h - 1)) / 255));
+    canvas.polyline(trace, 2 * s, PHOSPHOR);
 }
 
 #[cfg(test)]
@@ -207,19 +175,7 @@ mod tests {
 
     /// The master bus setting a control sets.
     fn setting(settings: &MasterSettings, key: &str) -> f32 {
-        match key {
-            "volume" => settings.master,
-            "preGain" => settings.pre_gain,
-            "threshold" => settings.threshold,
-            "ratio" => settings.ratio,
-            "attack" => settings.attack,
-            "release" => settings.release,
-            "knee" => settings.knee,
-            "makeup" => settings.makeup,
-            "lowcut" => settings.lowcut,
-            "hicut" => settings.hicut,
-            other => panic!("no setting for {other}"),
-        }
+        crate::master::SECTION.get(settings, key) as f32
     }
 
     #[test]

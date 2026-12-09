@@ -43,7 +43,7 @@ impl Session {
 
     /// An action of a piano roll menu.
     pub(super) fn roll_menu_pick(&mut self, action: RollAction) {
-        let Some(t) = self.roll_track() else { return };
+        let Some(t) = self.editor_track() else { return };
         let Some(name) = self.track(t).map(|track| track.name.clone()) else { return };
         match action {
             RollAction::AddNote { step, pitch } => {

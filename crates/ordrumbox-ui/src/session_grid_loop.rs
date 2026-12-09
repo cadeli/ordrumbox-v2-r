@@ -2,10 +2,10 @@
 //! loop length from the grid, without going to the track editor's Loop tab.
 
 use super::Session;
-use super::session_panel::number;
 use crate::menu_action::{GridAction, TrackAction};
 use crate::panel::{Dropdown, Id};
 use ordrumbox_core::Track;
+use ordrumbox_core::json::Value;
 use ordrumbox_core::track::MAX_STEPS_PER_BEAT;
 use ordrumbox_logic::UndoStep;
 
@@ -78,7 +78,7 @@ impl Session {
     /// Track `t`'s loop set to `steps` steps, one undo step.
     pub(super) fn set_track_loop_length(&mut self, t: usize, steps: i32) {
         let desc = format!("Loop length on {}", self.track_name(t));
-        self.update_track(t, &[("loopLength", number(f64::from(steps)))], &desc, UndoStep::Own);
+        self.update_track(t, &[("loopLength", Value::Number(f64::from(steps)))], &desc, UndoStep::Own);
     }
 }
 

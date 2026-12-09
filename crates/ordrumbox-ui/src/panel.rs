@@ -5,7 +5,7 @@
 //! finding what is under the mouse both use it. The open drop-down list and the number entry
 //! are drawn over everything.
 
-use crate::canvas::{Canvas, Direction, Rgb, char_width, fit, text_width};
+use crate::canvas::{Canvas, Rgb, char_width, fit, text_width};
 use crate::control::{Spec, Style};
 use crate::menu::Command;
 use crate::sample_overlay::Overlay;
@@ -16,46 +16,15 @@ use crate::theme;
 use ordrumbox_core::Macro;
 use ordrumbox_engine::kit::edit::{KitText, SampleField};
 
-pub fn background_color() -> Rgb {
-    theme::panel()
-}
-pub fn border_color() -> Rgb {
-    theme::line()
-}
-pub fn field_color() -> Rgb {
-    theme::cell()
-}
-/// Labels and secondary text.
-pub fn dim() -> Rgb {
-    theme::muted()
-}
-/// A knob's or a slider's arc, its handle and its value: neutral, so the
-/// accents keep their meaning ([`theme::control`], [`theme::text`]).
-fn arc_color() -> Rgb {
-    theme::control()
-}
-fn handle_color() -> Rgb {
-    theme::text()
-}
-fn value_color() -> Rgb {
-    theme::text()
-}
 /// A text field's caret.
 const CARET: Rgb = theme::FOCUS;
 pub const ON: Rgb = theme::LIVE;
-const FOCUS: Rgb = theme::FOCUS;
 /// A button or a segment that is on.
 const ACTIVE: Rgb = theme::VALUE;
 /// The frame round the active tab, view or mode.
 const NAV_FRAME: Rgb = theme::ACCENT;
 const TITLE: Rgb = theme::ACCENT;
 const LFO: Rgb = theme::CHANCE;
-fn disc_color() -> Rgb {
-    theme::panel_2()
-}
-fn selected_row_color() -> Rgb {
-    theme::selected_row()
-}
 const ENVELOPE: Rgb = theme::LIVE;
 
 /// The row of a list under `y`, rows `row_height` high from `top`; `None`
@@ -686,6 +655,8 @@ mod dropdown;
 mod entry;
 #[path = "panel/hardware.rs"]
 pub(crate) mod hardware;
+#[path = "panel/shapes.rs"]
+mod shapes;
 #[path = "panel/tabs.rs"]
 mod tabs;
 pub use draw::draw;
@@ -794,7 +765,7 @@ mod tests {
                 Kind::Value {
                     spec: Spec::slider(0.0, 100.0, 1.0, 0.0),
                     value: 30.0,
-                    label: Some("Spot Variation".into()),
+                    label: Some("Hit Variation".into()),
                     text: "30".into(),
                     lfo: false,
                 },

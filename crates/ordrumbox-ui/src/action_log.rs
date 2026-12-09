@@ -106,16 +106,28 @@ pub struct LogLayout {
     scale: Scale,
 }
 
+/// The space around the log's panel in the window (at scale 1).
+const LOG_MARGIN: i32 = 40;
+/// The smallest side of the panel (at scale 1).
+const LOG_MIN_SIDE: i32 = 80;
+/// The height of a line of the log (at scale 1).
+const LOG_ROW: i32 = 12;
+/// The title's band over the list, and the space under it (at scale 1).
+const LOG_HEAD: i32 = 24;
+const LOG_FOOT: i32 = 20;
+/// The width the margins and the scroll bar take beside the text (at scale 1).
+const LOG_SIDES: i32 = 32;
+
 impl LogLayout {
     pub fn new(width: i32, height: i32, scale: Scale) -> Self {
-        let margin = 40 * scale;
-        let (w, h) = ((width - 2 * margin).max(80 * scale), (height - 2 * margin).max(80 * scale));
+        let margin = LOG_MARGIN * scale;
+        let min_side = LOG_MIN_SIDE * scale;
+        let (w, h) = ((width - 2 * margin).max(min_side), (height - 2 * margin).max(min_side));
         let (x, y) = ((width - w) / 2, (height - h) / 2);
-        let row = 12 * scale;
-        let list_top = y + 24 * scale;
-        let rows = usize::try_from((y + h - 20 * scale - list_top) / row).unwrap_or(0).max(1);
-        // Room for the margins and the scroll bar.
-        let chars_per_row = ((w - 32 * scale) / text_width("W", scale).max(1)).max(4) as usize;
+        let row = LOG_ROW * scale;
+        let list_top = y + LOG_HEAD * scale;
+        let rows = usize::try_from((y + h - LOG_FOOT * scale - list_top) / row).unwrap_or(0).max(1);
+        let chars_per_row = ((w - LOG_SIDES * scale) / text_width("W", scale).max(1)).max(4) as usize;
         Self { panel: Rect { x, y, w, h }, list_top, row, rows, chars_per_row, scale }
     }
 

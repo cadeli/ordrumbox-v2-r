@@ -23,7 +23,7 @@ use std::rc::Rc;
 use std::sync::mpsc::{Receiver, Sender};
 
 use ordrumbox_ui::ui_input::{Button, KeyEvent, PointerShape, ScrollDelta, single_char};
-use ordrumbox_ui::{Scale, Session, Ui};
+use ordrumbox_ui::{LibrarySource, Scale, Session, Ui};
 use winit::application::ApplicationHandler;
 use winit::dpi::LogicalSize;
 use winit::event::{ElementState, MouseButton, MouseScrollDelta, WindowEvent};
@@ -417,10 +417,13 @@ fn open_window() -> Result<(), Box<dyn std::error::Error>> {
     };
     let event_loop = EventLoop::new()?;
     let midi_links = audio::MidiLinks::default();
-    let mut session = Session::load(Box::new({
-        let midi_links = midi_links.clone();
-        move |bank, scales, synths| audio::start(&midi_links, bank, scales, synths)
-    }));
+    let mut session = Session::load(
+        Box::new({
+            let midi_links = midi_links.clone();
+            move |bank, scales, synths| audio::start(&midi_links, bank, scales, synths)
+        }),
+        LibrarySource::UserFile,
+    );
     let proxy = event_loop.create_proxy();
     let waker = ordrumbox_ui::Waker::new(move || match proxy.send_event(()) {
         // Closed: the app is quitting, there is nothing to wake.

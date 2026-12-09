@@ -43,6 +43,12 @@ pub enum GenerationTab {
 impl GenerationTab {
     /// The sub-tabs, left to right.
     pub const ALL: [Self; 3] = [Self::Groovy, Self::Engine, Self::Compose];
+
+    /// The sub-tab `index` stands for, counting round them.
+    #[must_use]
+    pub const fn cycled(index: usize) -> Self {
+        Self::ALL[index % Self::ALL.len()]
+    }
 }
 
 /// A view button of the header: a view of the main editor, or the kit

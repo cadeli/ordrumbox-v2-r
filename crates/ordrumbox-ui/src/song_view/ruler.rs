@@ -26,6 +26,8 @@ const NUMBER_PAD: i32 = 3;
 /// Heights of the ticks, at the bottom of the ruler.
 const BEAT_TICK_HEIGHT: i32 = 5;
 const STEP_TICK_HEIGHT: i32 = 3;
+/// Every this many measures, a phrase starts: its cell and its number are brighter.
+const PHRASE_MEASURES: u32 = 4;
 
 impl SongLayout {
     /// What the ruler shows inside a measure at this zoom: the most whose
@@ -34,8 +36,9 @@ impl SongLayout {
         let s = self.scale;
         let beat = self.measure_width() / BEATS_PER_MEASURE as i32;
         let step = self.measure_width() / STEPS_PER_MEASURE as i32;
-        // The widest number: a beat's of a late measure.
-        let beat_number = text_width("999.4", s) + 2 * NUMBER_PAD * s;
+        // The widest number: the last beat's of the last measure a song can have.
+        let widest = format!("{}.{BEATS_PER_MEASURE}", ordrumbox_core::song::MAX_LOADED_MEASURES);
+        let beat_number = text_width(&widest, s) + 2 * NUMBER_PAD * s;
         if beat >= beat_number {
             RulerDetail::BeatNumbers
         } else if step >= STEP_TICK * s {
@@ -66,10 +69,10 @@ pub(super) fn draw(canvas: &mut Canvas, view: &SongView, layout: &SongLayout, pa
     for m in page.first_measure..page.first_measure + page.shown_measures {
         let x = layout.measure_x(f64::from(m), page.first_measure);
         // Past the song's end the cells are faint: room, not song.
-        let color = match (m < page.song_total, m % 4 == 0) {
+        let color = match (m < page.song_total, m % PHRASE_MEASURES == 0) {
             (false, _) => theme::panel(),
-            (true, true) => major_color(),
-            (true, false) => cell_color(),
+            (true, true) => theme::cell_beat(),
+            (true, false) => theme::panel_2(),
         };
         canvas.fill_rect(x, layout.ruler_top(), layout.measure_width() - s.px(), HEADER_HEIGHT * s - s.px(), color);
     }
@@ -102,7 +105,7 @@ fn draw_ticks(canvas: &mut Canvas, layout: &SongLayout, page: &Page, detail: Rul
 /// tick, none over another.
 fn draw_numbers(canvas: &mut Canvas, layout: &SongLayout, page: &Page, detail: RulerDetail) {
     let s = layout.scale;
-    let y = layout.ruler_top() + (HEADER_HEIGHT * s - 8 * s) / 2;
+    let y = layout.ruler_top() + (HEADER_HEIGHT * s - crate::font::SIZE * s) / 2;
     let end = layout.body_left() + page.body_w;
     let label_step = layout.label_step(page.grid_total);
     let mut free_from = i32::MIN;
@@ -112,7 +115,7 @@ fn draw_numbers(canvas: &mut Canvas, layout: &SongLayout, page: &Page, detail: R
         let x = layout.step_x(step, page.first_measure);
         let (label, color) = match beat {
             0 if m % label_step == 0 => {
-                let color = if m % 4 == 0 { theme::text() } else { theme::muted() };
+                let color = if m % PHRASE_MEASURES == 0 { theme::text() } else { theme::muted() };
                 ((m + 1).to_string(), color)
             }
             1.. if detail >= RulerDetail::BeatNumbers => (format!("{}.{}", m + 1, beat + 1), theme::muted()),

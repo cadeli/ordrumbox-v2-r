@@ -9,7 +9,7 @@ use ordrumbox_logic::block::step_units;
 use ordrumbox_logic::roll_block::{RollBlock, RollShift, RollZone, ZoneEdge, note_key};
 
 use super::Session;
-use super::session_labels::moved_message;
+use super::session_labels::{ZoneEdit, placed_message};
 use super::session_song::is_drag_start;
 use crate::piano_roll::row_key;
 use crate::zone_grips::{self, Grip};
@@ -174,6 +174,6 @@ impl Session {
         }
         self.selection.selected = None;
         self.selection.roll_zone = moved.zone;
-        self.message = moved_message(moved.placed, moved.dropped, "past the pattern or the keyboard");
+        self.message = placed_message(ZoneEdit::Moved, moved.placed, moved.dropped, "past the pattern or the keyboard");
     }
 }

@@ -358,24 +358,24 @@ impl Dropdown {
             parent.draw(canvas, scale);
         }
         let r = self.rect(canvas.width(), canvas.height(), scale);
-        canvas.fill_rect(r.x, r.y, r.w, r.h, border_color());
-        canvas.fill_rect(r.x + scale.px(), r.y + scale.px(), r.w - 2 * scale, r.h - 2 * scale, background_color());
+        canvas.fill_rect(r.x, r.y, r.w, r.h, theme::line());
+        canvas.fill_rect(r.x + scale.px(), r.y + scale.px(), r.w - 2 * scale, r.h - 2 * scale, theme::panel());
         let row = row_height(scale);
         if let Some(title) = &self.title {
             let y = r.y + 2 * scale + (row - 8 * scale) / 2;
-            canvas.text(r.x + 6 * scale, y, &fit(title, r.w - 12 * scale, scale), scale, dim());
+            canvas.text(r.x + 6 * scale, y, &fit(title, r.w - 12 * scale, scale), scale, theme::muted());
         }
         let top = r.y + 2 * scale + self.head() as i32 * row;
         let rows_w = r.w - self.bar_width(scale);
         for (place, &k) in self.matches.iter().enumerate().skip(self.first).take(self.shown()) {
             let y = top + (place - self.first) as i32 * row;
             if k == self.at {
-                canvas.fill_rect(r.x + scale.px(), y, rows_w - 2 * scale, row, selected_row_color());
+                canvas.fill_rect(r.x + scale.px(), y, rows_w - 2 * scale, row, theme::selected_row());
             }
             let color = if k == self.at { TITLE } else { theme::text() };
             let text_y = y + (row - 8 * scale) / 2;
             let tail = match self.shortcuts.get(k).filter(|s| !s.is_empty()) {
-                Some(shortcut) => Some((shortcut.as_str(), dim())),
+                Some(shortcut) => Some((shortcut.as_str(), theme::muted())),
                 None => (self.marked == Some(k)).then_some((font::NEXT, theme::LIVE)),
             };
             let room = rows_w - 12 * scale - tail.map_or(0, |_| self.shortcut_width(scale));

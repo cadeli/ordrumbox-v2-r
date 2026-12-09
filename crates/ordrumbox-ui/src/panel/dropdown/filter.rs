@@ -116,15 +116,15 @@ impl Dropdown {
             self.title.as_ref().map(|_| Rect::new(list.x + scale.px(), list.y + scale.px(), list.w - 2 * scale, row))
         };
         if let Some(field) = field {
-            canvas.fill_rect(field.x, field.y, field.w, field.h, border_color());
+            canvas.fill_rect(field.x, field.y, field.w, field.h, theme::line());
             let inner = Rect::new(field.x + scale.px(), field.y + scale.px(), field.w - 2 * scale, field.h - 2 * scale);
-            canvas.fill_rect(inner.x, inner.y, inner.w, inner.h, background_color());
+            canvas.fill_rect(inner.x, inner.y, inner.w, inner.h, theme::panel());
             let text = format!("{}_", self.filter);
             let text = fit_end(&text, inner.w - 8 * scale, scale);
             canvas.text(inner.x + 4 * scale, field.y + (field.h - 8 * scale) / 2, &text, scale, TITLE);
         }
         if self.matches.is_empty() {
-            canvas.text(list.x + 6 * scale, top + (row - 8 * scale) / 2, NO_MATCH, scale, dim());
+            canvas.text(list.x + 6 * scale, top + (row - 8 * scale) / 2, NO_MATCH, scale, theme::muted());
         }
     }
 }

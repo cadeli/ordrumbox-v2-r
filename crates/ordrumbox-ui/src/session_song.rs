@@ -8,6 +8,7 @@
 //! lead to in `session_song_menu.rs`, project files in `session_project_files.rs`.
 
 use crate::scale::Scale;
+use crate::theme;
 use ordrumbox_core::Song;
 use ordrumbox_core::json::Value;
 use ordrumbox_core::steps::TICK;
@@ -19,7 +20,7 @@ use super::session_song_loop::LoopDrag;
 use super::session_song_zoom::BarDrag;
 use super::session_types::{MainEditor, Workspace};
 use crate::panel::Id;
-use crate::panel::{self, Item, Kind, Rect};
+use crate::panel::{Item, Kind, Rect};
 use crate::song_button::SongButton;
 use crate::song_view::{self, MeasureZoom, Row, SongLayout, SongView};
 use ordrumbox_engine::Mode;
@@ -304,7 +305,7 @@ impl Session {
     pub(super) fn song_select(&self, layout: &mut PanelLayout, rect: Rect) {
         let songs = &self.editor.library().songs;
         if songs.is_empty() {
-            let text = Kind::Text { text: "No song".into(), color: panel::dim() };
+            let text = Kind::Text { text: "No song".into(), color: theme::muted() };
             layout.items.push(Item::new(None, rect, text));
             return;
         }

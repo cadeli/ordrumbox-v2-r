@@ -16,7 +16,7 @@ use crate::canvas::{Canvas, Rgb, fit};
 use crate::control::{Spec, Style};
 use crate::font;
 use crate::menu::Command;
-use crate::panel::hardware::CARD_HEAD;
+use crate::panel::hardware::card_title_y;
 use crate::panel::{Id, Item, Kind, Rect, Skin, ViewButton};
 use crate::scale::Scale;
 use crate::spectrum::FFT_SIZE;
@@ -94,7 +94,7 @@ impl Session {
         let song_view = self.workspace == Workspace::Song;
         let waiting = self.waiting_blink().filter(|_| !song_view);
         for (r, card) in c.cards.into_iter().zip(HeaderCard::ALL) {
-            let y = r.y + (CARD_HEAD * s - 8 * s) / 2 + s.px();
+            let y = card_title_y(r.y, s);
             let mut x = c.title_x(card, TITLE_PAD * s);
             let (is_song_card, title) = card_head(card, song_view);
             if is_song_card {
@@ -262,7 +262,7 @@ pub(super) fn push_badge(layout: &mut PanelLayout, at: (i32, i32), word: &str, f
     let color = match fill {
         Some(fill) => {
             layout.items.push(Item::new(None, view::badge_chip(at.0, at.1, word, s), Kind::Mark { color: fill }));
-            crate::panel::background_color()
+            theme::panel()
         }
         None => theme::muted(),
     };
@@ -298,6 +298,7 @@ mod tests {
     use super::super::session_song::tests::{SIZE, session};
     use super::*;
     use crate::canvas::text_width;
+    use crate::panel::hardware::CARD_HEAD;
 
     /// The header's texts in the title band of `card`: their words, left to right.
     fn band_words(s: &Session, card: Rect) -> Vec<String> {
@@ -390,7 +391,7 @@ mod tests {
         for quarters in 4..=Scale::MAX.quarters() {
             let s = Scale::from_quarters(quarters);
             let c = view::header_controls(s);
-            let y_of = |r: Rect| r.y + (CARD_HEAD * s - 8 * s) / 2 + s.px();
+            let y_of = |r: Rect| card_title_y(r.y, s);
             let band = |r: Rect| Rect::new(r.x, r.y, r.w, CARD_HEAD * s);
             // The pattern card's left badge in the song view: SONG, alone (the song list).
             let r = c.card(HeaderCard::Pattern);

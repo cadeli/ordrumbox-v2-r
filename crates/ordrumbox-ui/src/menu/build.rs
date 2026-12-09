@@ -312,7 +312,7 @@ fn song_menu(s: &MenuState) -> Menu {
     Menu {
         title: "Song",
         items: vec![
-            check("Song view", "F3", C::SongView, true, s.song_view),
+            check("Song view", "F3, Ctrl+3", C::SongView, true, s.song_view),
             Item::Separator,
             command("New song...", "", C::NewSong, true),
             command("Duplicate song", "", C::DuplicateSong, s.has_songs),

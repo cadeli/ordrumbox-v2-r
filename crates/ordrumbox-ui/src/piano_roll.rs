@@ -44,43 +44,18 @@ pub const BEATS_PER_PAGE: i32 = 4;
 /// The black keys, by pitch class.
 const BLACK_KEYS: [i32; 5] = [1, 3, 6, 8, 10];
 
-fn background_color() -> Rgb {
-    theme::bg()
-}
-fn row_white_color() -> Rgb {
-    theme::cell()
-}
-fn row_black_color() -> Rgb {
-    theme::panel_2()
-}
 /// The row of a C: the white row tinted, so each octave stands out.
 fn row_c_color() -> Rgb {
     theme::mix(theme::cell(), theme::FOCUS, 0.22)
 }
-fn column_beat_color() -> Rgb {
-    theme::line()
-}
-fn column_half_color() -> Rgb {
-    theme::cell_beat()
-}
-fn column_step_color() -> Rgb {
-    theme::panel_2()
-}
 fn octave_color() -> Rgb {
     theme::mix(theme::line(), theme::FOCUS, 0.6)
-}
-fn key_white_color() -> Rgb {
-    theme::text()
-}
-fn key_black_color() -> Rgb {
-    theme::panel()
 }
 
 const PLAYING: Rgb = theme::LIVE;
 const SELECTED: Rgb = theme::WHITE;
 const CURSOR: Rgb = theme::FOCUS;
 const LOOP_MARK: Rgb = theme::VALUE;
-const PLAYHEAD: Rgb = theme::LIVE;
 const TRIG_RAND: Rgb = theme::CHANCE;
 const TRIG_FIXED: Rgb = theme::VALUE;
 /// How much lighter the top of a note is than its colour, and how much darker the bottom.

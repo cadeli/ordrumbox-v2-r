@@ -18,6 +18,9 @@ use crate::song_view::{Axis, Row, SongSpot};
 use crate::ui_input::Button;
 use crate::view;
 
+/// The measures one line of the wheel scrolls the song across.
+const WHEEL_MEASURES: i64 = 4;
+
 impl Session {
     /// A click on the song panel's list or song; whether it was theirs.
     pub fn song_click(&mut self, size: (i32, i32, Scale), x: i32, y: i32, button: Button) -> bool {
@@ -231,7 +234,7 @@ impl Session {
             sy = (sy as isize - lines).clamp(0, last as isize) as usize;
         } else {
             let last = self.song_measure_total(&layout).saturating_sub(layout.visible_measures());
-            sx = (i64::from(sx) - 4 * lines as i64).clamp(0, i64::from(last)) as u32;
+            sx = (i64::from(sx) - WHEEL_MEASURES * lines as i64).clamp(0, i64::from(last)) as u32;
             self.song_panel.is_scroll_free |= self.song_playing();
         }
         self.song_panel.scroll = (sx, sy);
@@ -354,7 +357,7 @@ mod tests {
     fn a_double_click_on_a_clip_opens_its_pattern() {
         let mut s = session();
         let l = s.song_layout(SIZE);
-        let clip = (l.grid.x + song_view::LABEL_WIDTH + 12, l.grid.y + 14 + 18 + 11);
+        let clip = (l.grid.x + song_view::LABEL_WIDTH + 12, l.body_top() + 11);
         assert_eq!((s.pattern_index, s.workspace), (0, Workspace::Song));
 
         // The first click selects the clip; the second, on it, opens pattern b.

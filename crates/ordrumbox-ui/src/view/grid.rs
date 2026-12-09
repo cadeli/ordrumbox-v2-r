@@ -3,9 +3,8 @@
 
 use super::layout::{ADD_TRACK_LABEL, Layout, RULER_HEIGHT, TrackBox};
 use super::{
-    ACCENT, AUTO, CURSOR, LABEL_CHARS, LOOP_MARK, LaneBars, MUTE_ON, MuteSolo, PAGE_STEPS_PER_BEAT, PLAYHEAD, PLAYING,
-    SELECTED, SOLO_ON, View, background_color, box_off_color, cell_beat_color, cell_color, focus_row_color,
-    mute_live_color,
+    AUTO, CURSOR, LABEL_CHARS, LOOP_MARK, LaneBars, MUTE_ON, MuteSolo, PAGE_STEPS_PER_BEAT, PLAYING, SELECTED, SOLO_ON,
+    View, mute_live_color,
 };
 use crate::canvas::{Canvas, Rgb, char_width, fit, text_width};
 use crate::panel::{MENU_MARK, Rect, stroke};
@@ -65,7 +64,7 @@ pub(super) fn draw_grid(canvas: &mut Canvas, pattern: &Pattern, view: &View, lay
     }
 
     let add = layout.add_track_rect();
-    canvas.fill_rect(add.x, add.y, add.w, add.h, box_off_color());
+    canvas.fill_rect(add.x, add.y, add.w, add.h, theme::line());
     let label_x = add.x + (add.w - text_width(ADD_TRACK_LABEL, scale)) / 2;
     canvas.text(label_x, add.y + (add.h - 8 * scale) / 2, ADD_TRACK_LABEL, scale, theme::text());
 
@@ -84,16 +83,22 @@ pub(super) fn draw_grid(canvas: &mut Canvas, pattern: &Pattern, view: &View, lay
         // Where the track lands: above the row it takes moving up, below it moving down.
         let y = layout.row_top(if to > from { to + 1 } else { to });
         let right = layout.grid_left + layout.grid_width;
-        canvas.fill_rect(layout.left - 4 * scale, y - scale.px(), right - layout.left + 4 * scale, 2 * scale, ACCENT);
+        canvas.fill_rect(
+            layout.left - 4 * scale,
+            y - scale.px(),
+            right - layout.left + 4 * scale,
+            2 * scale,
+            theme::ACCENT,
+        );
     }
 
     draw_lane(canvas, pattern, view, layout);
 
     if let Some(fraction) = view.playhead {
         let x = layout.grid_left + (fraction.clamp(0.0, 1.0) * f64::from(layout.grid_width)) as i32;
-        canvas.fill_rect(x - scale.px(), layout.top, 2 * scale, rows_h, PLAYHEAD);
+        canvas.fill_rect(x - scale.px(), layout.top, 2 * scale, rows_h, PLAYING);
         let lane = layout.lane_rect();
-        canvas.fill_rect(x - scale.px(), lane.y, 2 * scale, lane.h, PLAYHEAD);
+        canvas.fill_rect(x - scale.px(), lane.y, 2 * scale, lane.h, PLAYING);
     }
 }
 
@@ -107,7 +112,7 @@ fn draw_track_row(canvas: &mut Canvas, track: &Track, i: usize, view: &View, lay
         // The whole row, its steps included.
         let right = layout.grid_left + layout.grid_width;
         let band = Rect::new(layout.left - 4 * scale, y, right - layout.left + 4 * scale, layout.row - scale.px());
-        canvas.fill_rect(band.x, band.y, band.w, band.h, focus_row_color());
+        canvas.fill_rect(band.x, band.y, band.w, band.h, theme::selected_row());
     }
     draw_vu_stripe(canvas, i, y, view, layout);
     let mute = draw_switches(canvas, track, i, view, layout);
@@ -165,11 +170,11 @@ fn draw_switches(canvas: &mut Canvas, track: &Track, i: usize, view: &View, layo
 /// One switch box: filled with `lit` when on, its label centred when it fits,
 /// and a corner mark when its lane's control took it back.
 fn draw_switch_box(canvas: &mut Canvas, r: Rect, label: &str, lit: Option<Rgb>, is_taken_back: bool) {
-    canvas.fill_rect(r.x, r.y, r.w, r.h, lit.unwrap_or_else(box_off_color));
+    canvas.fill_rect(r.x, r.y, r.w, r.h, lit.unwrap_or_else(theme::line));
     let letter_scale = Scale::whole((r.w / 10).max(1));
     let inset = (r.w - 8 * letter_scale) / 2;
     if inset >= 0 {
-        let letter_color = if lit.is_some() { background_color() } else { theme::muted() };
+        let letter_color = if lit.is_some() { theme::bg() } else { theme::muted() };
         canvas.text(r.x + inset, r.y + inset, label, letter_scale, letter_color);
     }
     if is_taken_back {
@@ -222,7 +227,7 @@ fn draw_track_name(canvas: &mut Canvas, track: &Track, i: usize, y: i32, color: 
 fn draw_scroll_bar(canvas: &mut Canvas, layout: &Layout) {
     let bar = layout.scroll_bar();
     let thumb = layout.bar_thumb();
-    canvas.fill_rect(bar.x, bar.y, bar.w, bar.h, cell_color());
+    canvas.fill_rect(bar.x, bar.y, bar.w, bar.h, theme::cell());
     let color = if layout.beats < layout.total_beats { theme::muted() } else { theme::line() };
     canvas.fill_rect(thumb.0, bar.y + layout.scale.px(), thumb.1, bar.h - 2 * layout.scale.px(), color);
     scroll_thumb::draw_handles(canvas, bar, thumb, layout.scale);
@@ -356,7 +361,7 @@ fn notes_by_step(track: &Track, grid: &TrackSteps) -> Vec<Vec<usize>> {
 /// The sub-events (retriggers, arpeggio steps, euclidean fills) that the
 /// notes produce on the page, by page step.
 fn sub_note_ghosts<'a>(track: &'a Track, grid: &TrackSteps) -> Vec<(i64, SubKind, &'a Note)> {
-    let track_total = i64::from(track.steps_per_beat) * i64::from(track.beat_count);
+    let track_total = track.step_count();
     let span = ordrumbox_core::pattern_engine::SpanResolver::new(track);
     let mut rng = ordrumbox_core::Rng::new(0);
     let mut ghosts = Vec::new();
@@ -374,7 +379,7 @@ fn sub_note_ghosts<'a>(track: &'a Track, grid: &TrackSteps) -> Vec<(i64, SubKind
 /// The notes that re-trigger when the track loops at its `loop_steps`, by
 /// page step.
 fn loop_ghosts<'a>(track: &'a Track, grid: &TrackSteps) -> Vec<(i64, &'a Note)> {
-    let track_total = i64::from(track.steps_per_beat) * i64::from(track.beat_count);
+    let track_total = track.step_count();
     let Some(loop_steps) = track.loop_steps.map(i64::from).filter(|&l| l > 0) else { return Vec::new() };
     let mut ghosts = Vec::new();
     for note in &track.notes {
@@ -413,7 +418,7 @@ pub(super) fn draw_track_steps(canvas: &mut Canvas, track: &Track, index: usize,
         let step = step as i64;
         let cell = grid.cell(step);
         let is_beat = step % i64::from(grid.steps_per_beat) == 0;
-        canvas.fill_rect(cell.x, cell.y, cell.w, cell.h, if is_beat { cell_beat_color() } else { cell_color() });
+        canvas.fill_rect(cell.x, cell.y, cell.w, cell.h, if is_beat { theme::cell_beat() } else { theme::cell() });
         for (i, note) in notes.iter().filter_map(|&n| track.notes.get(n)).enumerate() {
             let slice = note_slice(cell, i, notes.len(), gap);
             draw_note_cell(canvas, slice, note, gap);
@@ -483,7 +488,7 @@ fn flash_playing(
         canvas.fill_rounded_gradient(r.x, r.y, r.w, r.h, note_gradient(flash, true), 2 * gap);
     };
     if notes.is_empty() {
-        return flash(canvas, cell, cell_color());
+        return flash(canvas, cell, theme::cell());
     }
     for (i, note) in notes.iter().enumerate() {
         flash(canvas, note_slice(cell, i, notes.len(), gap), theme::note(note_color(note), note.velocity));
@@ -492,7 +497,7 @@ fn flash_playing(
 
 /// A line where the track's loop starts over, when it is on the page.
 fn draw_loop_mark(canvas: &mut Canvas, track: &Track, grid: &TrackSteps) {
-    let total = i64::from(track.steps_per_beat) * i64::from(track.beat_count);
+    let total = track.step_count();
     let Some(loop_steps) = track.loop_steps.map(i64::from).filter(|&l| l > 0 && l < total) else { return };
     let local = grid.local(loop_steps);
     if grid.on_page(local) {

@@ -120,13 +120,13 @@ impl Entry {
     pub fn draw(&self, canvas: &mut Canvas, scale: Scale) {
         let r = self.rect(canvas.width(), canvas.height(), scale);
         canvas.fill_rect(r.x - 4 * scale, r.y - 4 * scale, r.w + 8 * scale, r.h + 8 * scale, theme::shade());
-        canvas.fill_rect(r.x, r.y, r.w, r.h, border_color());
-        canvas.fill_rect(r.x + scale.px(), r.y + scale.px(), r.w - 2 * scale, r.h - 2 * scale, background_color());
+        canvas.fill_rect(r.x, r.y, r.w, r.h, theme::line());
+        canvas.fill_rect(r.x + scale.px(), r.y + scale.px(), r.w - 2 * scale, r.h - 2 * scale, theme::panel());
         canvas.text(r.x + 12 * scale, r.y + 8 * scale, &self.title, scale, TITLE);
         for (i, f) in self.fields.iter().enumerate() {
             let field = self.field_rect(r, i, scale);
-            canvas.text(r.x + ENTRY_FIELD.0 * scale, field.y + 2 * scale, &f.label, scale, dim());
-            canvas.fill_rect(field.x, field.y, field.w, field.h, field_color());
+            canvas.text(r.x + ENTRY_FIELD.0 * scale, field.y + 2 * scale, &f.label, scale, theme::muted());
+            canvas.fill_rect(field.x, field.y, field.w, field.h, theme::cell());
             let shown = tail(&f.text, field.w - 8 * scale, scale);
             let x = canvas.text(field.x + 4 * scale, field.y + 2 * scale, shown, scale, theme::text());
             if i == self.active {
@@ -136,7 +136,7 @@ impl Entry {
         let hint =
             if self.is_form() { "TAB: next field   ENTER: set   ESC: cancel" } else { "ENTER: set   ESC: cancel" };
         let hint_y = r.y + (40 + self.extra_rows() * FIELD_STEP) * scale;
-        canvas.text(r.x + 12 * scale, hint_y, hint, scale, dim());
+        canvas.text(r.x + 12 * scale, hint_y, hint, scale, theme::muted());
     }
 }
 

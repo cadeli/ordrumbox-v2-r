@@ -112,7 +112,7 @@ fn draw_measure_lines(canvas: &mut Canvas, layout: &SongLayout, page: &Page) {
             continue;
         }
         let x = layout.measure_x(f64::from(m), page.first_measure);
-        let color = if m % 4 == 0 { major_color() } else { cell_color() };
+        let color = if m % 4 == 0 { theme::cell_beat() } else { theme::panel_2() };
         canvas.fill_rect(x - s.px(), layout.body_top(), s.px(), layout.rows_height(), color);
     }
 }
@@ -182,7 +182,7 @@ fn draw_clip(canvas: &mut Canvas, view: &SongView, song: &Song, layout: &SongLay
         draw_clip_name(canvas, r, &row.name, color, s);
     }
     if view.selected_clips.contains(&i) {
-        draw_outline(canvas, r, 2 * s.px(), ACCENT);
+        draw_outline(canvas, r, 2 * s.px(), theme::ACCENT);
     }
     if is_hovered {
         canvas.fill_rect(r.x + r.w - 3 * s, r.y + 3 * s, s.px(), r.h - 6 * s, theme::mix(color, 0x0000_0000, 0.8));
@@ -237,7 +237,7 @@ fn draw_row_drop(canvas: &mut Canvas, view: &SongView, layout: &SongLayout, page
     if (page.first_row..=page.first_row + page.shown_rows).contains(&edge) {
         let s = layout.scale;
         let y = layout.row_y(edge, page.first_row) - s.px();
-        canvas.fill_rect(layout.grid.x, y, layout.label_width() + page.body_w, 2 * s, ACCENT);
+        canvas.fill_rect(layout.grid.x, y, layout.label_width() + page.body_w, 2 * s, theme::ACCENT);
     }
 }
 
@@ -250,9 +250,9 @@ fn draw_scroll_bars(canvas: &mut Canvas, view: &SongView, layout: &SongLayout, p
     ];
     for (axis, shown, total) in bars {
         let r = layout.scroll_bar(axis);
-        canvas.fill_rect(r.x, r.y, r.w, r.h, cell_color());
+        canvas.fill_rect(r.x, r.y, r.w, r.h, theme::panel_2());
         let (start, len) = layout.bar_thumb(view, axis);
-        let color = if total > shown { theme::muted() } else { line_color() };
+        let color = if total > shown { theme::muted() } else { theme::line() };
         match axis {
             Axis::Measures => canvas.fill_rect(start, r.y + s.px(), len, r.h - 2 * s, color),
             Axis::Rows => canvas.fill_rect(r.x + s.px(), start, r.w - 2 * s, len, color),

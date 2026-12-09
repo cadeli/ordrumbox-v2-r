@@ -2,7 +2,7 @@
 //! tab is `generation_tab.rs`.
 
 use super::tables::{FX_DEFS, FX_KNOBS, FxDef};
-use super::tables::{LFO_TARGETS, LOOP_PROPS, LfoTarget, Prop, fx_label, track_select_options};
+use super::tables::{LFO_TARGETS, LOOP_PROPS, LfoTarget, Prop, fx_label, switch_label, track_select_options};
 use super::values::{
     EditorState, fx_on, has_lfo, index_of, lfo_wave_choice, loop_steps, moved_value, number, select_choice, text_of,
 };
@@ -140,9 +140,9 @@ pub(super) fn sound_tab(rows: &mut Rows, view: &TrackView) {
     let s = rows.scale;
     let track = view.track;
     rows.group("VOICE", |rows| {
-        for (key, label, on) in [("mono", "Mono", track.mono), ("legato", "Legato", track.legato)] {
+        for (key, on) in [("mono", track.mono), ("legato", track.legato)] {
             let r = rows.row();
-            rows.label(r, label, None, false);
+            rows.label(r, switch_label(key).unwrap_or(key), None, false);
             let field = rows.field(r, 36 * s);
             rows.items.push(Item::new(Some(Id::Toggle(key)), field, Kind::Toggle { on }));
         }
@@ -238,20 +238,20 @@ pub(super) fn lfo_strip(rows: &mut Rows, track: &Track, i: u8, target: &LfoTarge
     // Off: the target's own defaults; on: what the LFO plays.
     let get = |key: &str, fallback: f64| lfo.as_ref().map_or(fallback, |o| ordrumbox_core::lfo::setting(o, key));
     let on = lfo.is_some();
-    let line = strip_cartridge(rows, (Id::LfoPower(i), on), target.label, 1);
+    let line = strip_cartridge(rows, (Id::LfoPower(i), on), target.prop.label, 1);
     let choice = lfo_wave_choice(track, target);
     rows.screen_arrows(line, (Id::LfoType(i), choice.screen(on)), |step| Id::LfoTypeStep(i, step));
 
     // The knobs right of the label column; min and max: the target's range,
     // its own end the default of each.
     let range = |default: f64| {
-        let spec = Spec::knob(target.min, target.max, target.step, default);
-        if target.key == "filterCutoff" { spec.log_full_travel() } else { spec }
+        let spec = Spec::knob(target.prop.min, target.prop.max, target.prop.step, default);
+        if target.prop.key == "filterCutoff" { spec.log_full_travel() } else { spec }
     };
     let knobs = [
         (LfoParam::Freq, Spec::knob(0.1, 2.0, 0.1, 1.0), get("freq", 1.0)),
-        (LfoParam::Min, range(target.min), get("min", target.min)),
-        (LfoParam::Max, range(target.max), get("max", target.max)),
+        (LfoParam::Min, range(target.prop.min), get("min", target.prop.min)),
+        (LfoParam::Max, range(target.prop.max), get("max", target.prop.max)),
         (LfoParam::Phase, Spec::knob(0.0, 1.0, 0.01, 0.0), get("phase", 0.0)),
     ];
     rows.right_of_labels(|rows| {
@@ -305,5 +305,9 @@ fn loop_rows(rows: &mut Rows, view: &TrackView<'_>, props: &[Prop], state: &Edit
 fn groove_select(rows: &mut Rows, track: &Track, state: &EditorState) {
     let key = "groove";
     let choice = select_choice(track, key, state);
-    rows.select_row("Groove", (Some(key), state.selected_prop == Some(key)), (key, 120, choice.kind()));
+    rows.select_row(
+        switch_label(key).unwrap_or(key),
+        (Some(key), state.selected_prop == Some(key)),
+        (key, 120, choice.kind()),
+    );
 }

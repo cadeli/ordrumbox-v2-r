@@ -57,7 +57,7 @@ pub fn pattern_ticks(pattern: &Pattern) -> i64 {
 pub fn track_loop_steps(track: &Track) -> i64 {
     match track.loop_steps {
         Some(steps) if steps > 0 => i64::from(steps),
-        _ => i64::from(track.beat_count) * i64::from(track.steps_per_beat),
+        _ => track.step_count(),
     }
 }
 

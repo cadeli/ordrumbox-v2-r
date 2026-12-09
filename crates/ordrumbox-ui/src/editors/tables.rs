@@ -11,7 +11,7 @@ use ordrumbox_core::track::{
     COMP_ATTACK_MS_RANGE, COMP_RATIO_RANGE, COMP_RELEASE_MS_RANGE, COMP_THRESHOLD_DB_RANGE, DUCK_RELEASE_MS_RANGE,
     MAX_CHOKE_GROUPS, MAX_STEPS_PER_BEAT,
 };
-use ordrumbox_core::{Groove, Note, ReverbType, SaturationType};
+use ordrumbox_core::{DelayType, FilterType, Groove, LineSeed, Note, ReverbType, SaturationType};
 use ordrumbox_logic::generate;
 
 /// An effect: the setting its on / off button reads and writes, its name,
@@ -125,7 +125,6 @@ pub static FX_DEFS: [FxDef; 6] = [
     },
 ];
 
-use ordrumbox_engine::synth_preset::FILTER_TYPES;
 /// The filter types as their buttons are labelled (the font has no curves).
 pub const FILTER_ICONS: [&str; 4] = ["LP", "HP", "BP", "NT"];
 /// Cutoff a filter gets when switched on from its 20 Hz default, Hz (a
@@ -161,19 +160,21 @@ pub fn groove_name(groove: &Groove) -> &'static str {
     groove.preset_name().unwrap_or(CUSTOM_GROOVE)
 }
 
+/// The names of `types` but `off`, the one the panel's switch stands for.
+fn names<T: Copy + PartialEq>(types: &[T], off: T, name: fn(T) -> &'static str) -> Vec<String> {
+    types.iter().filter(|t| **t != off).map(|t| name(*t).to_owned()).collect()
+}
+
 /// What a select of a track setting offers: values and labels.
 pub fn track_select_options(key: &str) -> (Vec<String>, Vec<String>) {
     let list = |v: &[&str]| v.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>();
     match key {
-        // "none" is the panel's switch, not a type.
-        "reverbType" => {
-            let types = ReverbType::ALL.iter().filter(|t| **t != ReverbType::None);
-            (types.map(|t| t.name().to_owned()).collect(), Vec::new())
-        }
+        "reverbType" => (names(ReverbType::ALL, ReverbType::None, ReverbType::name), Vec::new()),
         "delayBeats" => (list(&DELAY_TIME_VALUES), list(&DELAY_TIME_LABELS)),
         "filterSlope" => (list(&FILTER_SLOPE_VALUES), list(&FILTER_SLOPE_LABELS)),
-        "filterType" => (list(&FILTER_TYPES), Vec::new()),
-        "delayType" => (list(&["slap", "tape", "pingpong"]), Vec::new()),
+        // Allpass and none are the panel's switch, not a type.
+        "filterType" => (names(FilterType::ALL, FilterType::Allpass, FilterType::name), Vec::new()),
+        "delayType" => (names(DelayType::ALL, DelayType::None, DelayType::name), Vec::new()),
         "saturationType" => (SaturationType::ALL.iter().map(|t| t.name().to_owned()).collect(), Vec::new()),
         "chokeGroup" => {
             let groups = (1..=MAX_CHOKE_GROUPS).map(|g| g.to_string());
@@ -196,16 +197,12 @@ pub fn track_select_options(key: &str) -> (Vec<String>, Vec<String>) {
     }
 }
 
-/// A target of the modulation tab: the setting, its label, its LFO's key,
-/// its range and step.
+/// A target of the modulation tab: the setting (its key, label, range and
+/// step) and its LFO's key.
 #[derive(Debug)]
 pub struct LfoTarget {
-    pub key: &'static str,
-    pub label: &'static str,
+    pub prop: Prop,
     pub lfo_key: &'static str,
-    pub min: f64,
-    pub max: f64,
-    pub step: f64,
 }
 
 /// The settings that take an LFO (track props, then the knob bar's).
@@ -216,16 +213,16 @@ pub fn lfo_target(i: u8) -> Option<&'static LfoTarget> {
 }
 
 pub static LFO_TARGETS: [LfoTarget; 5] = [
-    LfoTarget { key: "filterCutoff", label: "Cutoff", lfo_key: "filterCutoffLfo", min: 20.0, max: 20_000.0, step: 1.0 },
-    LfoTarget { key: "filterQ", label: "Q", lfo_key: "filterQLfo", min: 0.707, max: 18.707, step: 0.01 },
-    LfoTarget { key: "volume", label: "Volume", lfo_key: "volumeLfo", min: 0.0, max: 1.0, step: 0.01 },
-    LfoTarget { key: "pan", label: "Pan", lfo_key: "panLfo", min: -1.0, max: 1.0, step: 0.01 },
-    LfoTarget { key: "transpose", label: "Transpose", lfo_key: "transposeLfo", min: -24.0, max: 24.0, step: 1.0 },
+    LfoTarget { prop: CUTOFF, lfo_key: "filterCutoffLfo" },
+    LfoTarget { prop: RESONANCE, lfo_key: "filterQLfo" },
+    LfoTarget { prop: VOLUME, lfo_key: "volumeLfo" },
+    LfoTarget { prop: PAN, lfo_key: "panLfo" },
+    LfoTarget { prop: TRANSPOSE, lfo_key: "transposeLfo" },
 ];
 
 /// The LFO key of a setting, if it takes one.
 pub fn lfo_key(key: &str) -> Option<&'static str> {
-    LFO_TARGETS.iter().find(|t| t.key == key).map(|t| t.lfo_key)
+    LFO_TARGETS.iter().find(|t| t.prop.key == key).map(|t| t.lfo_key)
 }
 
 /// A value setting of the track editor: key, label, range, step, format,
@@ -272,29 +269,53 @@ pub const FX_KNOBS: [Prop; 15] = [
     prop("compReleaseMs", "Release", COMP_RELEASE_MS_RANGE.0, COMP_RELEASE_MS_RANGE.1, 1.0, Format::FineMillis),
     prop("duckAmount", "Duck", 0.0, 1.0, 0.01, Format::Plain),
     prop("duckReleaseMs", "Release", DUCK_RELEASE_MS_RANGE.0, DUCK_RELEASE_MS_RANGE.1, 1.0, Format::FineMillis),
-    prop("filterCutoff", "Cutoff", 20.0, 20_000.0, 1.0, Format::Freq),
-    prop("filterQ", "Q", 0.707, 18.707, 0.01, Format::Fixed2),
+    CUTOFF,
+    RESONANCE,
 ];
 
+/// The settings an LFO also moves, in their tables: the filter's, then the knob bar's.
+const CUTOFF: Prop = prop("filterCutoff", "Cutoff", 20.0, 20_000.0, 1.0, Format::Freq);
+const RESONANCE: Prop = prop("filterQ", "Q", 0.707, 18.707, 0.01, Format::Fixed2);
+const VOLUME: Prop = prop("volume", "Volume", 0.0, 1.0, 0.01, Format::Percent);
+const PAN: Prop = prop("pan", "Pan", -1.0, 1.0, 0.01, Format::Fmt);
+const TRANSPOSE: Prop = prop("transpose", "Transpose", -24.0, 24.0, 1.0, Format::SignedPlain);
+
 /// Labels of the effect rows that are not knobs: an effect's type is
-/// "Type"; a key with no label shows itself.
+/// "Type"; a switch or a select shows its [`switch_label`]; a key with no
+/// label shows itself.
 pub fn fx_label(key: &'static str) -> &'static str {
     match key {
         "delayBeats" => "Beats",
         "filterSlope" => "Slope",
         "sidechainSource" => "Key",
         "chokeGroup" => "Choke",
-        "groove" => "Groove",
         _ if fx_of_type(key).is_some() => "Type",
-        _ => key,
+        _ => switch_label(key).unwrap_or(key),
     }
+}
+
+/// The track's switches and selects that are no row of the generation
+/// tables, and their labels.
+pub const SWITCH_LABELS: [(&str, &str); 5] =
+    [("mono", "Mono"), ("legato", "Legato"), ("autoMode", "Evolve"), ("composeLock", "Lock"), ("groove", "Groove")];
+
+/// The label of the track's switch or select `key`, of [`SWITCH_LABELS`] or
+/// of the generation tables: what its row, its entry's title and the
+/// history say.
+#[must_use]
+pub fn switch_label(key: &str) -> Option<&'static str> {
+    let rows = GENERATION_GROOVY.iter().chain(&GENERATION_ENGINE).filter_map(|row| match row {
+        GenerationRow::Toggle(k, label) | GenerationRow::Select(k, label) => Some((*k, *label)),
+        GenerationRow::Slider(_) => None,
+    });
+    SWITCH_LABELS.into_iter().chain(rows).find_map(|(k, label)| (k == key).then_some(label))
 }
 
 /// The knob bar (volume, pan, pitch, decay) and its units.
 pub const KNOB_BAR: [(Prop, &str); 4] = [
-    (prop("volume", "Volume", 0.0, 1.0, 0.01, Format::Percent), "%"),
-    (prop("pan", "Pan", -1.0, 1.0, 0.01, Format::Fmt), ""),
-    (prop("transpose", "Transpose", -24.0, 24.0, 1.0, Format::SignedPlain), "st"),
+    (VOLUME, "%"),
+    (PAN, ""),
+    (TRANSPOSE, "st"),
     (prop(DECAY_KEY, "Decay", DECAY_RANGE.0, DECAY_RANGE.1, 10.0, Format::Millis), ""),
 ];
 
@@ -302,11 +323,11 @@ pub const KNOB_BAR: [(Prop, &str); 4] = [
 pub const DECAY_KEY: &str = "decay";
 
 /// Decay a double-click restores (the knob bar's default).
-pub const DEFAULT_DECAY: f64 = 500.0;
+pub const DEFAULT_DECAY: f64 = ordrumbox_engine::kit::DEFAULT_DECAY_MS;
 
 /// Generation tab, shown while auto is off.
 pub const GENERATION_MANUAL: [Prop; 3] = [
-    prop("hitVariation", "Spot Variation", 0.0, 100.0, 1.0, Format::Chance),
+    prop("hitVariation", "Hit Variation", 0.0, 100.0, 1.0, Format::Chance),
     prop("noteVariation", "Note Variation", 0.0, 100.0, 1.0, Format::Chance),
     prop("probability", "Probability", 0.0, 1.0, 0.01, Format::Percent),
 ];
@@ -320,7 +341,7 @@ pub enum GenerationRow {
 }
 
 pub const GENERATION_GROOVY: [GenerationRow; 8] = [
-    GenerationRow::Slider(prop("autoHitVariation", "Spot Variation", 0.0, 100.0, 1.0, Format::Chance)),
+    GenerationRow::Slider(prop("autoHitVariation", "Hit Variation", 0.0, 100.0, 1.0, Format::Chance)),
     GenerationRow::Slider(prop("autoPitchChance", "Pitch", 0.0, 100.0, 1.0, Format::Chance)),
     GenerationRow::Slider(prop("autoVelocityChance", "Velocity", 0.0, 100.0, 1.0, Format::Chance)),
     GenerationRow::Slider(prop("autoSilenceChance", "Silence", 0.0, 100.0, 1.0, Format::Chance)),
@@ -349,7 +370,7 @@ pub const GENERATION_COMPOSE: [Prop; 7] = [
     prop("composeCoupling", "Coupling", -100.0, 100.0, 1.0, Format::Plain),
     prop("composeVariation", "Drift", 0.0, 100.0, 1.0, Format::Plain),
     prop("composeStyleWeight", "Style Weight", 0.0, 100.0, 1.0, Format::Plain),
-    count("composeSeed", "Seed", 0.0, 9999.0, Format::Seed),
+    count("composeSeed", "Seed", 0.0, LineSeed::MAX as f64, Format::Seed),
 ];
 
 /// The loop tab.

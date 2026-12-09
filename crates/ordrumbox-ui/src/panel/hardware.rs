@@ -5,6 +5,7 @@
 //! scheme ([`Cards`]); the metal and the controls are the same in every one.
 //! Gradients and soft edges are computed as it draws: nothing is an image.
 
+use super::shapes::{draw_arrow, draw_label_in, draw_label_under, draw_wave};
 use super::*;
 use crate::control::Style;
 
@@ -48,6 +49,24 @@ const LED_OFF: (Rgb, Rgb) = (0x002E_5A32, 0x0016_3519);
 const LED_RIM: Rgb = 0x0008_1A0A;
 /// A card's title band (at scale 1).
 pub(crate) const CARD_HEAD: i32 = 14;
+/// The space between a card's title band and its controls (at scale 1).
+pub(crate) const CARD_HEAD_GAP: i32 = 4;
+/// The space inside a card around its controls (at scale 1).
+pub(crate) const CARD_PAD: i32 = 6;
+
+/// The width of a card's column for a control `min_w` wide at least (at
+/// scale 1) and its `label`: the control's, or the label's when wider.
+#[must_use]
+pub(crate) fn column_width(min_w: i32, label: &str, s: Scale) -> i32 {
+    (min_w * s).max(text_width(label, s) + 4 * s)
+}
+
+/// The top of the title of a card whose top is `card_top`: its text centred
+/// in the title band.
+#[must_use]
+pub(crate) fn card_title_y(card_top: i32, s: Scale) -> i32 {
+    card_top + (CARD_HEAD - crate::font::SIZE) * s / 2 + s.px()
+}
 /// The 11 ticks around a knob's 270°.
 const TICKS: i32 = 11;
 const KNOB_START: f64 = 135.0;
@@ -249,11 +268,11 @@ fn draw_knob(
     canvas.line(a, b, (s * 3 / 2).max(1), pointer);
     let mut y = r.y + size + 3 * s;
     if let Some(label) = label {
-        label_under(canvas, r, y, label, cards.label, s);
+        draw_label_under(canvas, r, y, label, cards.label, s);
         y += 10 * s;
     }
     if !text.is_empty() {
-        label_under(canvas, r, y, text, cards.label, s);
+        draw_label_under(canvas, r, y, text, cards.label, s);
     }
 }
 
@@ -262,7 +281,7 @@ fn draw_knob_off(canvas: &mut Canvas, r: Rect, label: &str, s: Scale) {
     let (size, cards) = (knob_size(r, s), Cards::current());
     let centre = (f64::from(r.x) + f64::from(r.w) / 2.0, f64::from(r.y) + f64::from(size) / 2.0);
     canvas.fill_disc(centre, f64::from(size) / 2.0 - f64::from(4 * s), cards.knob_off);
-    label_under(canvas, r, r.y + size + 3 * s, label, cards.label_dim, s);
+    draw_label_under(canvas, r, r.y + size + 3 * s, label, cards.label_dim, s);
 }
 
 /// A fader greyed out: its slot, dim and without a cap, its label dim under it.
@@ -271,13 +290,7 @@ fn draw_fader_off(canvas: &mut Canvas, r: Rect, label: &str, s: Scale) {
     let slot_w = 4 * s;
     let x = r.x + r.w / 2 - slot_w / 2;
     canvas.fill_rounded_gradient(x, top - 2 * s, slot_w, height + 4 * s, cards.knob_off, slot_w / 2);
-    label_under(canvas, r, top + height + 8 * s, label, cards.label_dim, s);
-}
-
-/// `label` centred across `r` at `y`, cut to its width.
-fn label_under(canvas: &mut Canvas, r: Rect, y: i32, label: &str, color: Rgb, s: Scale) {
-    let label = fit(label, r.w, s);
-    canvas.text(r.x + (r.w - text_width(&label, s)) / 2, y, &label, s, color);
+    draw_label_under(canvas, r, top + height + 8 * s, label, cards.label_dim, s);
 }
 
 /// A fader: a dark slot, lit under its cap, the cap at `fraction`, its label under it.
@@ -304,7 +317,7 @@ fn draw_fader(canvas: &mut Canvas, r: Rect, (fraction, lfo): (f64, bool), label:
     canvas.fill_rounded_gradient(cx - cap_w / 2 + t, cap_y + t, cap_w - 2 * t, cap_h - 2 * t, CAP, s.px());
     canvas.fill_rect(cx - cap_w / 2 + 2 * t, cap_y + cap_h / 2, cap_w - 4 * t, t, CAP_LINE);
     if let Some(label) = label {
-        label_under(canvas, r, top + height + 8 * s, label, cards.label, s);
+        draw_label_under(canvas, r, top + height + 8 * s, label, cards.label, s);
     }
 }
 
@@ -317,35 +330,15 @@ fn draw_spin(canvas: &mut Canvas, r: Rect, (labels, selected): (&[String], usize
     let inside = Rect::new(screen.x + 2 * t, screen.y + 2 * t, screen.w - 4 * t, screen.h - 4 * t);
     if curve.is_empty() {
         let label = labels.get(selected).map_or("", String::as_str);
-        let label = fit(label, inside.w, s);
-        let x = inside.x + (inside.w - text_width(&label, s)) / 2;
-        canvas.text(x, inside.y + (inside.h - 8 * s) / 2, &label, s, LCD_TEXT);
+        draw_label_under(canvas, inside, inside.y + (inside.h - crate::font::SIZE * s) / 2, label, LCD_TEXT, s);
     } else {
-        let mid = inside.y + inside.h / 2;
-        let reach = f64::from(inside.h / 2 - t);
-        let last = curve.len().saturating_sub(1).max(1) as i32;
-        // Pixels: truncating is meant.
-        let points = curve
-            .iter()
-            .enumerate()
-            .map(|(i, v)| (inside.x + i as i32 * (inside.w - 1) / last, mid - (v * reach) as i32));
-        canvas.polyline(points, t, LCD_TEXT);
+        draw_wave(canvas, inside, curve, t, LCD_TEXT);
     }
     let live = [(up, true, selected + 1 < labels.len()), (down, false, selected > 0)];
     for (button, points_up, live) in live {
         let b = Rect::new(button.x + t, button.y + t, button.w - t, button.h - 2 * t);
         canvas.fill_rounded_gradient(b.x, b.y, b.w, b.h, BUTTON, t);
         draw_arrow(canvas, b, points_up, if live { BUTTON_TEXT } else { Cards::current().label_dim }, s);
-    }
-}
-
-/// A small triangle in the middle of `r`, pointing up or down.
-fn draw_arrow(canvas: &mut Canvas, r: Rect, points_up: bool, color: Rgb, s: Scale) {
-    let rows = 3 * s;
-    let (cx, top) = (r.x + r.w / 2, r.y + (r.h - rows) / 2);
-    for row in 0..rows {
-        let half = if points_up { row } else { rows - 1 - row };
-        canvas.fill_rect(cx - half, top + row, 2 * half + 1, 1, color);
     }
 }
 
@@ -370,8 +363,7 @@ fn draw_key(canvas: &mut Canvas, r: Rect, label: &str, (fill, text): ((Rgb, Rgb)
     let t = s.px();
     canvas.fill_rounded_gradient(r.x, r.y, r.w, r.h, (BUTTON_EDGE, BUTTON_EDGE), 3 * s);
     canvas.fill_rounded_gradient(r.x + t, r.y + t, r.w - 2 * t, r.h - 2 * t, fill, 3 * s - t);
-    let label = fit(label, r.w - 2 * s, s);
-    canvas.text(r.x + (r.w - text_width(&label, s)) / 2, r.y + (r.h - 8 * s) / 2, &label, s, text);
+    draw_label_in(canvas, r, label, text, s);
 }
 
 /// A round LED in the middle of `r`: green and glinting when `on`.

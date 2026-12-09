@@ -324,3 +324,63 @@ fn a_toast_differing_only_by_a_number_goes_at_once() {
     say(&mut ui, "tempo 121.5");
     assert_eq!(ui.session.toast_texts(), ["one", "tempo 121.5", "tempo 121.5 (×2)"]);
 }
+
+/// The key and modifiers a menu writes as `text` (`Ctrl+Shift+B`, `F3`, `[`);
+/// `None` for a range of keys (`1-9`, `Q-P`).
+fn written_key(text: &str) -> Option<(Key, Modifiers)> {
+    let mut modifiers = Modifiers::default();
+    let mut rest = text;
+    loop {
+        if let Some(after) = rest.strip_prefix("Ctrl+") {
+            modifiers.control = true;
+            rest = after;
+        } else if let Some(after) = rest.strip_prefix("Shift+") {
+            modifiers.shift = true;
+            rest = after;
+        } else {
+            break;
+        }
+    }
+    let key = match rest {
+        "Backspace" => Key::Backspace,
+        "Delete" => Key::Delete,
+        "Space" => Key::Space,
+        "Esc" => Key::Escape,
+        "Home" => Key::Home,
+        "[" => Key::BracketLeft,
+        "]" => Key::BracketRight,
+        "," => Key::Comma,
+        "." => Key::Period,
+        "-" => Key::Minus,
+        "=" => Key::Equal,
+        _ if rest.len() > 1 && rest.starts_with('F') => Key::F(rest[1..].parse().ok()?),
+        _ => match rest.chars().collect::<Vec<_>>()[..] {
+            [c] if c.is_ascii_uppercase() => Key::Letter(c),
+            [c] => Key::Digit(u8::try_from(c.to_digit(10)?).ok()?),
+            _ => return None,
+        },
+    };
+    Some((key, modifiers))
+}
+
+#[test]
+fn every_shortcut_a_menu_shows_runs_its_command() {
+    // The keys the views and the transport take before or after the shortcuts (`key_input.rs`).
+    let elsewhere = [Key::Space, Key::Escape, Key::Home, Key::Delete, Key::Minus, Key::Equal];
+    let mut checked = 0;
+    for menu in crate::menu::menus(&crate::menu::MenuState::default()) {
+        for item in &menu.items {
+            let crate::menu::Item::Command { label, shortcut: shown, command, .. } = item else { continue };
+            // The sources write Ctrl; macOS shows Cmd.
+            let written = shown.replace("Cmd+", "Ctrl+");
+            for (key, modifiers) in written.split(", ").filter_map(written_key) {
+                match shortcut(key, modifiers) {
+                    Some(run) => assert_eq!(run, *command, "{} > {label}: {written}", menu.title),
+                    None => assert!(elsewhere.contains(&key), "{} > {label}: {written} runs nothing", menu.title),
+                }
+                checked += 1;
+            }
+        }
+    }
+    assert!(checked > 50, "{checked} shortcuts read from the menus");
+}

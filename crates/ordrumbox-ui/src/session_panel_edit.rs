@@ -11,7 +11,7 @@ use ordrumbox_core::{Groove, SetField, Track};
 use ordrumbox_logic::UndoStep;
 
 use super::session_cartridge::{fx_switch, fx_type_updates};
-use super::session_panel::{NoteTarget, history_label, number};
+use super::session_panel::{NoteTarget, history_label};
 use super::{Session, session_grid};
 use crate::editors::{self, KNOB_BAR};
 use crate::menu::Command;
@@ -98,17 +98,17 @@ impl Session {
         match id {
             Id::KnobBar(key) => {
                 let label = KNOB_BAR.iter().find(|(p, _)| p.key == key).map_or(key, |(p, _)| p.label);
-                self.update_track(t, &[(key, number(value))], &format!("{label} on {name}"), UndoStep::Joined);
+                self.update_track(t, &[(key, Value::Number(value))], &format!("{label} on {name}"), UndoStep::Joined);
             }
             Id::Fx(key) | Id::Generation(key) => self.update_track(
                 t,
-                &[(key, number(value))],
+                &[(key, Value::Number(value))],
                 &format!("{} on {name}", history_label(id)),
                 UndoStep::Joined,
             ),
             Id::Compose(key) => self.update_track(
                 t,
-                &[(key, number(value))],
+                &[(key, Value::Number(value))],
                 &format!("{} on {name}", history_label(id)),
                 UndoStep::Joined,
             ),
@@ -141,8 +141,10 @@ impl Session {
                     self.edited();
                 }
             }
-            "loopLength" => self.update_track(t, &[(key, number(value.min(max_steps)))], &desc, UndoStep::Joined),
-            _ => self.update_track(t, &[(key, number(value))], &desc, UndoStep::Joined),
+            "loopLength" => {
+                self.update_track(t, &[(key, Value::Number(value.min(max_steps)))], &desc, UndoStep::Joined)
+            }
+            _ => self.update_track(t, &[(key, Value::Number(value))], &desc, UndoStep::Joined),
         }
     }
 
@@ -154,10 +156,10 @@ impl Session {
         let object = current.unwrap_or_else(|| {
             let mut o = Object::new();
             o.insert("type", Value::String(kind.to_owned()));
-            o.insert("freq", number(1.0));
-            o.insert("min", number(target.min));
-            o.insert("max", number(target.max));
-            o.insert("phase", number(0.0));
+            o.insert("freq", Value::Number(1.0));
+            o.insert("min", Value::Number(target.prop.min));
+            o.insert("max", Value::Number(target.prop.max));
+            o.insert("phase", Value::Number(0.0));
             o
         });
         Some((object, target, created))
@@ -165,7 +167,7 @@ impl Session {
 
     fn lfo_value(&mut self, t: usize, i: u8, param: LfoParam, value: f64) {
         let Some((mut object, target, _)) = self.lfo_object(t, i, "sine") else { return };
-        object.insert(param.key(), number(value));
+        object.insert(param.key(), Value::Number(value));
         let desc = format!("LFO {} on {}", param.key(), self.track_name(t));
         self.update_track(t, &[(target.lfo_key, Value::Object(object))], &desc, UndoStep::Joined);
     }
@@ -183,7 +185,7 @@ impl Session {
                 "arp octaves".to_owned(),
             )
         } else {
-            (vec![(key, number(value))], history_label(Id::NoteFader(key)))
+            (vec![(key, Value::Number(value))], history_label(Id::NoteFader(key)))
         };
         let desc = format!("Edit note {what} on {}", self.track_name(t));
         self.update_note(t, &updates, &desc, UndoStep::Joined);
@@ -344,7 +346,7 @@ impl Session {
                         None => return,
                     },
                     None if editors::NUMERIC_SELECTS.contains(&key) => {
-                        vec![(key, Value::from(value).to_number().map_or(Value::Null, number))]
+                        vec![(key, Value::from(value).to_number().map_or(Value::Null, Value::Number))]
                     }
                     None => vec![(key, Value::String(value.to_owned()))],
                 };
@@ -450,7 +452,7 @@ impl Session {
                 self.update_track(
                     t,
                     &[(target.lfo_key, value)],
-                    &format!("LFO {} on {name}", target.label),
+                    &format!("LFO {} on {name}", target.prop.label),
                     UndoStep::Own,
                 );
             }
@@ -500,7 +502,7 @@ fn groove_updates(track: &Track, name: &str) -> Option<Vec<(&'static str, Value)
     let groove = Groove::preset(name)?;
     let mut updates = vec![("groove", groove.to_value())];
     if track.groove_amount == 0.0 && !groove.is_straight() {
-        updates.push(("grooveAmount", number(PICKED_GROOVE_AMOUNT)));
+        updates.push(("grooveAmount", Value::Number(PICKED_GROOVE_AMOUNT)));
     }
     Some(updates)
 }

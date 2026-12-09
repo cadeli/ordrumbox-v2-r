@@ -18,7 +18,9 @@ const TARGET_W: i32 = 120;
 const AMOUNT_W: i32 = 96;
 const GAP: i32 = 4;
 /// A line's height, with the space under it.
-const LINE_H: i32 = 16;
+const LINE_H: i32 = 18;
+/// The height of a line's controls.
+const SLOT_H: i32 = 13;
 
 /// The spin of list field `path`: its options as (value, label), `NOT` shown as "off".
 fn spin(draft: &Object, path: &str, options: &[&str]) -> Kind {
@@ -104,10 +106,10 @@ pub(super) fn push_lines(
     let amount_x = x + (SOURCE_W + TARGET_W + 2 * GAP) * s;
     let spec = Spec::slider(-1.0, 1.0, 0.01, 0.0);
     for (slot, n) in listed.iter().skip(first).take(LINES_SHOWN).enumerate() {
-        let top = y + slot as i32 * (LINE_H + 2) * s;
-        let source = Rect::new(x, top, SOURCE_W * s, 13 * s);
-        let target = Rect::new(x + (SOURCE_W + GAP) * s, top, TARGET_W * s, 13 * s);
-        let amount = Rect::new(amount_x, top, AMOUNT_W * s, 13 * s);
+        let top = y + slot as i32 * LINE_H * s;
+        let source = Rect::new(x, top, SOURCE_W * s, SLOT_H * s);
+        let target = Rect::new(x + (SOURCE_W + GAP) * s, top, TARGET_W * s, SLOT_H * s);
+        let amount = Rect::new(amount_x, top, AMOUNT_W * s, SLOT_H * s);
         items.push(Item::new(
             field_id("source", *n),
             source,
@@ -122,8 +124,8 @@ pub(super) fn push_lines(
             Kind::Value { spec, value, label: None, text, lfo: false },
         ));
     }
-    let lines_h = LINES_SHOWN as i32 * (LINE_H + 2) * s;
-    let bar = Rect::new(amount_x + (AMOUNT_W + BAR_GAP) * s, y, BAR_W * s, lines_h - (LINE_H + 2 - 13) * s);
+    let lines_h = LINES_SHOWN as i32 * LINE_H * s;
+    let bar = Rect::new(amount_x + (AMOUNT_W + BAR_GAP) * s, y, BAR_W * s, lines_h - (LINE_H - SLOT_H) * s);
     let list = MatrixList { bar, first, total: listed.len(), scale: s };
     (bar.x + bar.w, y + lines_h, list)
 }

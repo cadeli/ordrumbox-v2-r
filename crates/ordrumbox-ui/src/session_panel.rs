@@ -21,7 +21,6 @@ use crate::frame;
 use crate::panel::{EditorTab, Id};
 use crate::panel::{Item, Kind, Rect, Skin};
 use crate::view;
-use crate::view::Layout;
 use ordrumbox_core::{FilterType, Pattern, Track};
 use std::time::Duration;
 
@@ -70,10 +69,6 @@ pub(super) enum NoteTarget {
 /// Width of the track editor on a `width`-wide window.
 fn panel_width(width: i32, scale: Scale) -> i32 {
     (view::TRACK_EDITOR_WIDTH * scale).min(width / 2)
-}
-
-pub(super) fn number(v: f64) -> Value {
-    Value::Number(v)
 }
 
 impl Session {
@@ -179,16 +174,7 @@ impl Session {
 
     /// The grid in the main region: the lane's list and the tracks' volume sliders.
     fn grid_items(&self, layout: &mut PanelLayout, pattern: &Pattern, body: &view::Body, scale: Scale) {
-        let grid = Layout::new(
-            body.main_w,
-            body.editor_h,
-            scale,
-            pattern,
-            self.status.len(),
-            self.chrome.beat_window,
-            self.chrome.lane_height,
-        )
-        .scrolled(self.chrome.row_window.first());
+        let grid = self.grid_place().layout(body, scale, pattern, self.status.len());
         layout.items.push(Item::new(Some(Id::LaneList), grid.lane_list_rect(), self.lane_kind()));
         let spec = Spec::slider(0.0, 1.0, 0.01, 1.0);
         for (t, track) in pattern.tracks.iter().enumerate().skip(grid.rows().start).take(grid.tracks()) {
@@ -271,21 +257,8 @@ pub(super) fn control_name(id: Id) -> (&'static str, &'static str) {
             .map(|(_, p, u, _)| (p.label, *u))
             .or_else(|| editors::SHAPE_KNOBS.iter().find(|(f, ..)| *f == field).map(|(_, label, _)| (*label, "ms")))
             .unwrap_or(("", "")),
-        Id::TrackSelect("autoVariant") => ("Variant", ""),
-        Id::TrackSelect("groove") => ("Groove", ""),
         Id::TrackSelect(key) => (editors::fx_label(key), ""),
-        Id::Toggle("mono") => ("Mono", ""),
-        Id::Toggle("legato") => ("Legato", ""),
-        Id::Toggle("autoMode") => ("Evolve", ""),
-        Id::Toggle("composeLock") => ("Lock", ""),
-        Id::Toggle(key) => {
-            let mut rows = GENERATION_GROOVY.iter().chain(GENERATION_ENGINE.iter());
-            let label = rows.find_map(|r| match r {
-                GenerationRow::Toggle(k, label) if *k == key => Some(*label),
-                _ => None,
-            });
-            (label.unwrap_or(""), "")
-        }
+        Id::Toggle(key) => (editors::switch_label(key).unwrap_or(""), ""),
         Id::TrackVolume(_) => ("Volume", ""),
         Id::MixerKnob(_, key) => crate::mixer::TrackKnob::of(key).map_or(("", ""), |knob| (knob.label, "")),
         _ => ("", ""),
@@ -310,7 +283,7 @@ fn note_row_label(key: &str) -> Option<&'static str> {
 pub(super) fn filter_on(track: &Track, filter_type: String) -> Vec<(&'static str, Value)> {
     let mut updates = vec![("filterType", Value::String(filter_type))];
     if track.filter_type == FilterType::Allpass && track.filter_cutoff <= Track::default().filter_cutoff {
-        updates.push(("filterCutoff", number(editors::FILTER_ON_CUTOFF)));
+        updates.push(("filterCutoff", Value::Number(editors::FILTER_ON_CUTOFF)));
     }
     updates
 }
@@ -356,7 +329,7 @@ mod tests {
         assert_eq!(history_label(Id::TrackSelect("delayBeats")), "Delay Beats");
         assert_eq!(history_label(Id::TrackSelect("autoVariant")), "Variant");
         assert_eq!(history_label(Id::Generation("autoPitchChance")), "Pitch");
-        assert_eq!(history_label(Id::Generation("hitVariation")), "Spot Variation");
+        assert_eq!(history_label(Id::Generation("hitVariation")), "Hit Variation");
         assert_eq!(history_label(Id::Compose("composeSyncopation")), "Syncopation");
         assert_eq!(history_label(Id::Loop("loopLength")), "Loop Length");
         assert_eq!(history_label(Id::Toggle("pitchScaleLock")), "Scale Lock");

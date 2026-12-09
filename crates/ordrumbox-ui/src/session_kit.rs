@@ -21,7 +21,7 @@ use std::sync::Arc;
 
 use crate::canvas::{chars_in, text_width};
 use crate::editors::Choice;
-use crate::panel::{self, Item, Kind, Rect};
+use crate::panel::{Item, Kind, Rect};
 use crate::sample_overlay::{Overlay, Shape};
 use crate::song_view;
 use crate::view::KitLayout;
@@ -113,7 +113,7 @@ impl Session {
         self.saving.kits.clear();
         self.track_analysis.borrow_mut().clear();
         let (bank, errors) = self.kits.bank();
-        self.roots = bank.samples().iter().filter_map(|s| Some((s.sample.key.clone()?, s.sample.root_midi?))).collect();
+        self.roots = super::session_open::root_notes(&bank);
         let bank = Arc::new(bank);
         if let Some(controller) = self.playback.controller_mut() {
             controller.set_bank(bank.clone());
@@ -205,7 +205,7 @@ impl Session {
         let title = layout.title_rect();
         let (shown, color) = match text(kit.text(KitText::Title).to_owned()) {
             Some(t) => (t, theme::text()),
-            None => ("(click to name it)".to_owned(), panel::dim()),
+            None => ("(click to name it)".to_owned(), theme::muted()),
         };
         items.push(Item::new(
             Some(Id::KitText(KitText::Title)),
@@ -215,7 +215,7 @@ impl Session {
         let desc = layout.desc_rect(0);
         let lines = match text(kit.text(KitText::Description).to_owned()) {
             Some(d) => song_view::wrap(&d, chars_in(desc.w, scale)).into_iter().map(|l| (l, theme::text())).collect(),
-            None => vec![("(click to write about the kit)".to_owned(), panel::dim())],
+            None => vec![("(click to write about the kit)".to_owned(), theme::muted())],
         };
         let last = view::KIT_DESC_LINES - 1;
         for (line, (mut text, color)) in lines.iter().cloned().enumerate().take(view::KIT_DESC_LINES) {

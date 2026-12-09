@@ -39,7 +39,7 @@ pub fn draw(canvas: &mut Canvas, view: &RollView, layout: &RollLayout, title: &s
         stroke(canvas, r, 2 * s, CURSOR);
     }
     if let Some(step) = view.playhead.filter(|&p| p >= start && p < end) {
-        canvas.fill_rect(layout.step_x(view, step), layout.grid.y, 2 * s, grid_h, PLAYHEAD);
+        canvas.fill_rect(layout.step_x(view, step), layout.grid.y, 2 * s, grid_h, PLAYING);
     }
     draw_lane(canvas, view, layout);
     draw_lane_name(canvas, view, layout);
@@ -54,7 +54,7 @@ pub fn draw(canvas: &mut Canvas, view: &RollView, layout: &RollLayout, title: &s
 fn draw_scroll_bar(canvas: &mut Canvas, view: &RollView, layout: &RollLayout) {
     let s = layout.scale;
     let (bar, thumb) = (layout.bar, layout.bar_thumb(view));
-    canvas.fill_rect(bar.x, bar.y, bar.w, bar.h, column_half_color());
+    canvas.fill_rect(bar.x, bar.y, bar.w, bar.h, theme::cell_beat());
     let shown = layout.shown(view) as i32;
     let color = if shown < view.beat_count { theme::muted() } else { theme::line() };
     canvas.fill_rect(thumb.0, bar.y + s.px(), thumb.1, bar.h - 2 * s.px(), color);
@@ -75,7 +75,7 @@ fn draw_ruler(canvas: &mut Canvas, view: &RollView, layout: &RollLayout) {
     let (start, end) = view.page_steps();
     let beats = (start / spb) as i32..((end + spb - 1) / spb) as i32;
     let playing = view.playhead.map(|p| (p / spb) as i32);
-    ruler.draw_beats(canvas, beats, view.beat_count, (playing, PLAYHEAD));
+    ruler.draw_beats(canvas, beats, view.beat_count, (playing, PLAYING));
 }
 
 /// The keys and the row backgrounds, an octave line under each C.
@@ -89,21 +89,15 @@ fn draw_rows(canvas: &mut Canvas, view: &RollView, layout: &RollLayout) {
         let black = BLACK_KEYS.contains(&midi.rem_euclid(12));
         let c = midi.rem_euclid(12) == 0;
         let k = layout.keys;
-        canvas.fill_rect(
-            k.x,
-            y,
-            k.w - s.px(),
-            layout.row - s.px(),
-            if black { key_black_color() } else { key_white_color() },
-        );
+        canvas.fill_rect(k.x, y, k.w - s.px(), layout.row - s.px(), if black { theme::panel() } else { theme::text() });
         if c {
             let name = key_name(midi);
             canvas.text(
                 k.x + k.w - 8 * s - text_width(&name, s),
-                y + (layout.row - 8 * s) / 2,
+                y + (layout.row - crate::font::SIZE * s) / 2,
                 &name,
                 s,
-                background_color(),
+                theme::bg(),
             );
         }
         canvas.fill_rect(
@@ -112,11 +106,11 @@ fn draw_rows(canvas: &mut Canvas, view: &RollView, layout: &RollLayout) {
             width,
             layout.row,
             if black {
-                row_black_color()
+                theme::panel_2()
             } else if c {
                 row_c_color()
             } else {
-                row_white_color()
+                theme::cell()
             },
         );
         if c {
@@ -132,11 +126,11 @@ fn draw_columns(canvas: &mut Canvas, view: &RollView, layout: &RollLayout, grid_
     for step in start..end {
         let in_beat = (step % i64::from(spb)) as i32;
         let color = if in_beat == 0 {
-            column_beat_color()
+            theme::line()
         } else if spb >= 4 && in_beat * 2 == spb {
-            column_half_color()
+            theme::cell_beat()
         } else {
-            column_step_color()
+            theme::panel_2()
         };
         canvas.fill_rect(layout.step_x(view, step), layout.grid.y, layout.scale.px(), grid_h, color);
     }
@@ -169,11 +163,8 @@ fn draw_ghosts(canvas: &mut Canvas, view: &RollView, layout: &RollLayout) {
 fn draw_note(canvas: &mut Canvas, view: &RollView, n: usize, r: Rect, s: Scale) {
     let note = &view.track.notes[n];
     let lit = view.playhead.is_some_and(|step| view.sounding(n, step));
-    let color = theme::mix(
-        background_color(),
-        if lit { PLAYING } else { view.color },
-        note_opacity(note.velocity.clamp(0.0, 1.0)),
-    );
+    let color =
+        theme::mix(theme::bg(), if lit { PLAYING } else { view.color }, note_opacity(note.velocity.clamp(0.0, 1.0)));
     let radius = (2 * s.px()).min(r.w / 2).min(r.h / 2);
     let selected = view.selected == Some(n);
     // A playing note glows in the margin around it.

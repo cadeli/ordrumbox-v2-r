@@ -43,7 +43,7 @@ pub(super) fn draw(canvas: &mut Canvas, view: &SongView, layout: &SongLayout, pa
     let line_w = layout.label_width() + page.body_w;
     let line = |canvas: &mut Canvas, k: usize| {
         let y = layout.row_y(k, page.first_row) + layout.row_height() - s.px();
-        canvas.fill_rect(layout.grid.x, y, line_w, s.px(), line_color());
+        canvas.fill_rect(layout.grid.x, y, line_w, s.px(), theme::line());
     };
     for (k, row) in view.rows.iter().enumerate().skip(page.first_row).take(page.shown_rows) {
         let y = layout.row_y(k, page.first_row);
@@ -57,11 +57,11 @@ pub(super) fn draw(canvas: &mut Canvas, view: &SongView, layout: &SongLayout, pa
         let is_current = view.current_pattern == Some(row.id.as_str());
         if is_current {
             // In the margin left of the names: nothing moves.
-            canvas.fill_rect(layout.grid.x - 6 * s, y + 2 * s, 2 * s, layout.row_height() - 5 * s, ACCENT);
+            canvas.fill_rect(layout.grid.x - 6 * s, y + 2 * s, 2 * s, layout.row_height() - 5 * s, theme::ACCENT);
         }
         let color = match (row.orphan, is_current) {
             (true, _) => ORPHAN,
-            (false, true) => ACCENT,
+            (false, true) => theme::ACCENT,
             (false, false) => theme::text(),
         };
         canvas.text(layout.grid.x, text_y, &name, s, color);
@@ -99,7 +99,7 @@ fn draw_switches(canvas: &mut Canvas, view: &SongView, layout: &SongLayout, (k, 
         let back = match (is_on, is_hovered) {
             (true, _) => lit,
             (false, true) => theme::highlight(),
-            (false, false) => line_color(),
+            (false, false) => theme::line(),
         };
         canvas.fill_rect(r.x, r.y, r.w, r.h, back);
         let ink = if is_on { theme::bg() } else { theme::muted() };

@@ -10,13 +10,13 @@
 //! the live card, the orDrumbox logo, when the window leaves room for it.
 
 use super::header::{
-    CARD_PAD, CONTROL_GAP, Cards, GROOVE_AMOUNT_LABEL, MACRO_KNOB_W, MACROS, METAL_PAD, ROW_H, SONG_BADGE, after_badge,
+    CONTROL_GAP, Cards, GROOVE_AMOUNT_LABEL, MACRO_KNOB_W, MACROS, METAL_PAD, ROW_H, SONG_BADGE, after_badge,
 };
 use crate::canvas::text_width;
 use crate::frame::{LIVE_BAR_HEIGHT, live_bar_top, margin};
 use crate::image::LOGO;
 use crate::panel::Rect;
-use crate::panel::hardware::CARD_HEAD;
+use crate::panel::hardware::{CARD_HEAD, CARD_PAD, card_title_y};
 use crate::scale::Scale;
 use crate::song_button::SongButton;
 use ordrumbox_core::Trigger;
@@ -200,7 +200,7 @@ pub fn live_bar(width: i32, height: i32, scale: Scale) -> LiveBar {
         generate_card,
         generate,
         card,
-        text_y: card_y + (CARD_HEAD * s - 8 * s) / 2 + s.px(),
+        text_y: card_title_y(card_y, s),
         title_x,
         perform,
         triggers: [first, second, third],

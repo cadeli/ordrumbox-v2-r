@@ -1,7 +1,7 @@
 //! The kit editor: its view, its layout and its drawing.
 
-use super::{ACCENT, ENVELOPE, focus_row_color};
-use crate::canvas::{Canvas, Direction, chars_in, text_width};
+use super::ENVELOPE;
+use crate::canvas::{Canvas, Direction, fit, fit_end, text_width};
 use crate::frame::{body_top, footer_top, margin, panels_bottom};
 use crate::panel::hardware::{self, CARD_HEAD, LCD_DIM, LCD_TEXT};
 use crate::panel::{Rect, row_at};
@@ -374,23 +374,6 @@ impl KitLayout {
     }
 }
 
-/// The start of `text` that fits `width`.
-fn fit_start(text: &str, width: i32, scale: Scale) -> String {
-    text.chars().take(chars_in(width, scale)).collect()
-}
-
-/// `text` fitted to `width` by its end: a path too long keeps the file and
-/// the folders nearest to it.
-fn fit_end(text: &str, width: i32, scale: Scale) -> String {
-    let room = chars_in(width, scale);
-    let count = text.chars().count();
-    if count <= room {
-        return text.to_owned();
-    }
-    let tail: String = text.chars().skip(count - room.saturating_sub(3)).collect();
-    format!("...{tail}")
-}
-
 /// The kit editor's table, on its card: column titles in the band, then a
 /// row per sample shown, its number, file and the tracks that play it; the
 /// scroll bar when they do not fit.
@@ -413,15 +396,21 @@ fn draw_kit_samples(canvas: &mut Canvas, kit: &KitView, layout: &KitLayout) {
         let text_y = y + (layout.row - 8 * scale) / 2;
         let selected = i == kit.selected;
         if selected {
-            canvas.fill_rect(layout.left - 2 * scale, y, layout.list_width + 4 * scale, layout.row, focus_row_color());
+            canvas.fill_rect(
+                layout.left - 2 * scale,
+                y,
+                layout.list_width + 4 * scale,
+                layout.row,
+                theme::selected_row(),
+            );
         }
         canvas.text(layout.left, text_y, &(i + 1).to_string(), scale, theme::muted());
         canvas.text(
             layout.name_x,
             text_y,
-            &fit_start(name, name_w, scale),
+            &fit(name, name_w, scale),
             scale,
-            if selected { ACCENT } else { theme::text() },
+            if selected { theme::ACCENT } else { theme::text() },
         );
         let (users, color) = match kit.users.get(i).filter(|u| !u.is_empty()) {
             Some(users) => (users.join(", "), theme::text()),
@@ -430,7 +419,7 @@ fn draw_kit_samples(canvas: &mut Canvas, kit: &KitView, layout: &KitLayout) {
         canvas.text(
             layout.users_x,
             text_y,
-            &fit_start(&users, layout.text_right(count) - layout.users_x, scale),
+            &fit(&users, layout.text_right(count) - layout.users_x, scale),
             scale,
             color,
         );
@@ -446,7 +435,7 @@ fn draw_kit_samples(canvas: &mut Canvas, kit: &KitView, layout: &KitLayout) {
 /// panel items; its measurements on a screen), then the waveform's card.
 pub(super) fn draw_kit(canvas: &mut Canvas, kit: &KitView, layout: &KitLayout) {
     let scale = layout.scale;
-    let fitted = |text: &str, width: i32| fit_start(text, width, scale);
+    let fitted = |text: &str, width: i32| fit(text, width, scale);
     let fitted_end = |text: &str, width: i32| fit_end(text, width, scale);
     let right = layout.left + layout.inner_width;
     let sample_right = layout.sample_x + layout.sample_width;
@@ -461,7 +450,7 @@ pub(super) fn draw_kit(canvas: &mut Canvas, kit: &KitView, layout: &KitLayout) {
     let head_y = layout.head_text_y(layout.kit_y);
     canvas.text(layout.left, head_y, "KIT", scale, theme::text());
     let name = fitted(kit.kit, counts_x - layout.head_x - 8 * scale);
-    canvas.text(layout.head_x, head_y, &name, scale, ACCENT);
+    canvas.text(layout.head_x, head_y, &name, scale, theme::ACCENT);
     canvas.text(counts_x.max(layout.head_x), head_y, &counts, scale, theme::text());
     for (label, y) in [("Folder", layout.folder_y), ("Title", layout.title_y), ("Notes", layout.desc_y)] {
         canvas.text(layout.left, y, label, scale, theme::muted());

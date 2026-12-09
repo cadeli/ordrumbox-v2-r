@@ -233,7 +233,7 @@ impl<'a> Generator<'a> {
 
     /// The scale's degrees, or the major scale.
     pub fn scale_steps(&self, name: Option<&str>) -> Vec<f64> {
-        let steps = name.and_then(|n| self.scales.get(n)).unwrap_or(&[0, 2, 4, 5, 7, 9, 11]);
+        let steps = name.and_then(|n| self.scales.get(n)).unwrap_or(&ordrumbox_core::scales::MAJOR);
         steps.iter().map(|&s| f64::from(s)).collect()
     }
 

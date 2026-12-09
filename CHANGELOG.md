@@ -38,6 +38,14 @@
   hints say what the keys do: new lines in the style, once.
 
 ### Fixed
+- **Names**: the Generate tab's **Spot Variation** is **Hit Variation**, as in its tooltip and the manual; the
+  tooltip of **Measure Hits** says the same name.
+- **Menus**: **Song > Song view** shows **Ctrl+3** too, as **View > Song** does. A test now checks that every
+  shortcut a menu shows runs its command.
+- **Window scroll bars**: drawn as the bars of the lists, so the window and its lists look alike.
+- **Song panel**: the ruler keeps room for a beat number of any measure a song can have (past 999 they overlapped).
+- **Grid**: a track whose steps per beat or beats are out of range in a damaged file has its loop mark and
+  ghosts where its notes are drawn.
 - **Perform**: the moves pick notes by their step on the grid, not by when they sound: a swung or shifted
   note is no longer doubled or lost by **Reverse** and **Shuffle**. On a grid of 5 or 7 steps a beat,
   **Octave**, **Shuffle**, **Reverse** and **Half** reach the steps the track plays, up to the end of the loop.

@@ -1,6 +1,5 @@
 //! Tooltips, toasts and notices drawn over the screen.
 
-use super::ACCENT;
 use crate::canvas::{Canvas, chars_in, text_width};
 use crate::frame::margin;
 use crate::image::Image;
@@ -146,29 +145,101 @@ fn image_room(image: Option<&Image>, scale: Scale) -> i32 {
     image.map_or(0, |image| image.height_at(scale) + NOTICE_LINE * scale)
 }
 
-/// Where a notice of `lines` is in a window of `window` pixels: its left,
-/// top, width and height. `image` goes above the lines; `buttons_width` is
-/// the width of its line of buttons, when it has one.
-pub fn notice_box(
-    window: (i32, i32),
-    title: &str,
-    image: Option<&Image>,
-    lines: &[String],
-    buttons_width: i32,
-    has_buttons: bool,
-    scale: Scale,
-) -> (i32, i32, i32, i32) {
-    let line_h = NOTICE_LINE * scale;
-    let close = "ESC or click: close";
-    // The title shares its line with `close`.
-    let title_width = text_width(title, scale.title()) + 16 * scale + text_width(close, scale);
-    let lines_width = lines.iter().map(|l| text_width(l, scale)).max().unwrap_or(0).max(buttons_width);
-    let image_width = image.map_or(0, |image| image.width_at(scale));
-    let width = lines_width.max(title_width).max(image_width) + 32 * scale;
-    let height = (lines.len() as i32 + 3 + i32::from(has_buttons)) * line_h + 16 * scale + image_room(image, scale);
-    let x = ((window.0 - width) / 2).max(0);
-    let y = ((window.1 - height) / 2).max(menu::bar_height(scale));
-    (x, y, width, height)
+/// What a notice says on its title line, at its right.
+const CLOSE_HINT: &str = "ESC or click: close";
+
+/// The two buttons of a choice notice, as drawn: the one ENTER would run in
+/// brackets.
+#[derive(Debug)]
+struct ButtonTexts {
+    first: String,
+    second: String,
+    focus: NoticeButton,
+}
+
+impl ButtonTexts {
+    fn new(buttons: [&str; 2], focus: NoticeButton) -> Self {
+        let [a, b] = buttons;
+        let (first, second) = match focus {
+            NoticeButton::Keep => (format!("[ {a} ]"), b.to_owned()),
+            NoticeButton::Run => (a.to_owned(), format!("[ {b} ]")),
+        };
+        Self { first, second, focus }
+    }
+
+    /// The width of the line the two buttons share.
+    fn width(&self, scale: Scale) -> i32 {
+        text_width(&format!("{}   {}", self.first, self.second), scale)
+    }
+}
+
+/// Where the parts of a notice go in the window: what its hit tests and its
+/// drawing share.
+#[derive(Debug)]
+struct NoticeLayout {
+    /// The notice's frame.
+    rect: Rect,
+    /// The left of its title, lines and buttons.
+    text_x: i32,
+    /// The top of its title.
+    title_y: i32,
+    /// The top of its first line, under the image when there is one.
+    lines_y: i32,
+    line_h: i32,
+}
+
+impl NoticeLayout {
+    /// The notice of `lines` in a window of `window` pixels, with `image`
+    /// above its lines and `buttons` under them.
+    fn new(
+        window: (i32, i32),
+        title: &str,
+        image: Option<&Image>,
+        lines: &[String],
+        buttons: Option<&ButtonTexts>,
+        scale: Scale,
+    ) -> Self {
+        let line_h = NOTICE_LINE * scale;
+        // The title shares its line with the close hint.
+        let title_width = text_width(title, scale.title()) + 16 * scale + text_width(CLOSE_HINT, scale);
+        let buttons_width = buttons.map_or(0, |b| b.width(scale));
+        let lines_width = lines.iter().map(|l| text_width(l, scale)).max().unwrap_or(0).max(buttons_width);
+        let image_width = image.map_or(0, |image| image.width_at(scale));
+        let width = lines_width.max(title_width).max(image_width) + 32 * scale;
+        let row_count = lines.len() as i32 + 3 + i32::from(buttons.is_some());
+        let height = row_count * line_h + 16 * scale + image_room(image, scale);
+        let x = ((window.0 - width) / 2).max(0);
+        let y = ((window.1 - height) / 2).max(menu::bar_height(scale));
+        let title_y = y + 10 * scale;
+        Self {
+            rect: Rect::new(x, y, width, height),
+            text_x: x + 16 * scale,
+            title_y,
+            lines_y: title_y + 2 * line_h + image_room(image, scale),
+            line_h,
+        }
+    }
+
+    /// The top of the line of buttons, under `line_count` lines.
+    fn buttons_y(&self, line_count: usize) -> i32 {
+        self.lines_y + line_count as i32 * self.line_h
+    }
+
+    /// The rectangles of the two buttons, under `line_count` lines.
+    fn button_rects(&self, texts: &ButtonTexts, line_count: usize, scale: Scale) -> [(NoticeButton, Rect); 2] {
+        let y = self.buttons_y(line_count);
+        let first_w = text_width(&texts.first, scale);
+        let second_x = self.text_x + first_w + 3 * scale;
+        [
+            (NoticeButton::Keep, Rect::new(self.text_x, y, first_w, self.line_h)),
+            (NoticeButton::Run, Rect::new(second_x, y, text_width(&texts.second, scale), self.line_h)),
+        ]
+    }
+
+    /// The line of `line_count` lines that `y` is on.
+    fn line_at(&self, line_count: usize, y: i32) -> Option<usize> {
+        crate::panel::row_at(y, self.lines_y, self.line_h).filter(|&i| i < line_count)
+    }
 }
 
 /// The line of a notice's `lines` that `(px, py)` is on, in a window of
@@ -181,30 +252,13 @@ pub fn notice_line_at(
     px: i32,
     py: i32,
 ) -> Option<usize> {
-    let (x, y, width, height) = notice_box(window, title, None, lines, 0, false, scale);
-    if px < x || px >= x + width || py < y || py >= y + height {
-        return None;
-    }
-    let line_h = NOTICE_LINE * scale;
-    let first = y + 10 * scale + 2 * line_h;
-    usize::try_from((py - first).div_euclid(line_h)).ok().filter(|&i| py >= first && i < lines.len())
+    let layout = NoticeLayout::new(window, title, None, lines, None, scale);
+    layout.rect.contains(px, py).then(|| layout.line_at(lines.len(), py)).flatten()
 }
 
 /// Whether `(px, py)` is inside a notice of `lines`.
 pub fn notice_contains(window: (i32, i32), title: &str, lines: &[String], scale: Scale, px: i32, py: i32) -> bool {
-    let (x, y, width, height) = notice_box(window, title, None, lines, 0, false, scale);
-    (x..x + width).contains(&px) && (y..y + height).contains(&py)
-}
-
-/// The two buttons of a choice notice, as drawn: the one ENTER would run
-/// (`focus`) in brackets, with the whole line they share.
-fn button_texts(buttons: [&str; 2], focus: NoticeButton) -> (String, String, String) {
-    let (a, b) = (buttons[0], buttons[1]);
-    let (first, second) = match focus {
-        NoticeButton::Keep => (format!("[ {a} ]"), b.to_owned()),
-        NoticeButton::Run => (a.to_owned(), format!("[ {b} ]")),
-    };
-    (format!("{first}   {second}"), first, second)
+    NoticeLayout::new(window, title, None, lines, None, scale).rect.contains(px, py)
 }
 
 /// The button of a choice notice that `(px, py)` is on; `None` elsewhere,
@@ -218,20 +272,10 @@ pub fn notice_button_at(
     scale: Scale,
     at: (i32, i32),
 ) -> Option<NoticeButton> {
-    let (line, first, second) = button_texts(buttons, focus);
-    let (x, y, ..) = notice_box(window, title, None, lines, text_width(&line, scale), true, scale);
-    let line_h = NOTICE_LINE * scale;
-    let button_y = y + 10 * scale + (lines.len() as i32 + 2) * line_h;
-    let first_w = text_width(&first, scale);
-    [
-        (NoticeButton::Keep, Rect::new(x + 16 * scale, button_y, first_w, line_h)),
-        (
-            NoticeButton::Run,
-            Rect::new(x + 16 * scale + first_w + 3 * scale, button_y, text_width(&second, scale), line_h),
-        ),
-    ]
-    .into_iter()
-    .find_map(|(button, rect)| rect.contains(at.0, at.1).then_some(button))
+    let texts = ButtonTexts::new(buttons, focus);
+    let layout = NoticeLayout::new(window, title, None, lines, Some(&texts), scale);
+    let rects = layout.button_rects(&texts, lines.len(), scale);
+    rects.into_iter().find_map(|(button, rect)| rect.contains(at.0, at.1).then_some(button))
 }
 
 /// A notice showing `image` (when there is one) then `lines`, as wide as the
@@ -244,35 +288,29 @@ pub(super) fn draw_notice_part(
     scale: Scale,
     choice: Option<([&str; 2], NoticeButton)>,
 ) {
-    let line_h = NOTICE_LINE * scale;
-    let close = "ESC or click: close";
     // The buttons share one line, the one ENTER runs in brackets.
-    let buttons = choice.map(|(buttons, focus)| {
-        let (line, first, second) = button_texts(buttons, focus);
-        (line, first, second, focus)
-    });
-    let buttons_width = buttons.as_ref().map_or(0, |(line, ..)| text_width(line, scale));
-    let (x, y, width, height) =
-        notice_box((canvas.width(), canvas.height()), title, image, lines, buttons_width, buttons.is_some(), scale);
+    let buttons = choice.map(|(buttons, focus)| ButtonTexts::new(buttons, focus));
+    let layout = NoticeLayout::new((canvas.width(), canvas.height()), title, image, lines, buttons.as_ref(), scale);
+    let Rect { x, y, w: width, h: height } = layout.rect;
     canvas.fill_rect(x - 4 * scale, y - 4 * scale, width + 8 * scale, height + 8 * scale, theme::shade());
     canvas.fill_rect(x, y, width, height, theme::line());
     canvas.fill_rect(x + scale.px(), y + scale.px(), width - 2 * scale, height - 2 * scale, theme::panel());
-    canvas.text(x + 16 * scale, y + 10 * scale, title, scale.title(), ACCENT);
+    canvas.text(layout.text_x, layout.title_y, title, scale.title(), theme::ACCENT);
     if let Some(image) = image {
-        canvas.draw_image(x + (width - image.width_at(scale)) / 2, y + 10 * scale + 2 * line_h, image, scale);
+        canvas.draw_image(x + (width - image.width_at(scale)) / 2, layout.title_y + 2 * layout.line_h, image, scale);
     }
-    let lines_y = y + 10 * scale + 2 * line_h + image_room(image, scale);
     for (i, line) in lines.iter().enumerate() {
-        canvas.text(x + 16 * scale, lines_y + i as i32 * line_h, line, scale, theme::text());
+        canvas.text(layout.text_x, layout.lines_y + i as i32 * layout.line_h, line, scale, theme::text());
     }
-    if let Some((_, first, second, focus)) = &buttons {
-        let y = lines_y + lines.len() as i32 * line_h;
-        let (first_color, second_color) = match focus {
-            NoticeButton::Keep => (ACCENT, theme::muted()),
-            NoticeButton::Run => (theme::muted(), ACCENT),
+    if let Some(texts) = &buttons {
+        let (first_color, second_color) = match texts.focus {
+            NoticeButton::Keep => (theme::ACCENT, theme::muted()),
+            NoticeButton::Run => (theme::muted(), theme::ACCENT),
         };
-        canvas.text(x + 16 * scale, y, first, scale, first_color);
-        canvas.text(x + 16 * scale + text_width(first, scale) + 3 * scale, y, second, scale, second_color);
+        let [(_, first), (_, second)] = layout.button_rects(texts, lines.len(), scale);
+        canvas.text(first.x, first.y, &texts.first, scale, first_color);
+        canvas.text(second.x, second.y, &texts.second, scale, second_color);
     }
-    canvas.text(x + width - 16 * scale - text_width(close, scale), y + 10 * scale, close, scale, theme::muted());
+    let close_x = x + width - 16 * scale - text_width(CLOSE_HINT, scale);
+    canvas.text(close_x, layout.title_y, CLOSE_HINT, scale, theme::muted());
 }

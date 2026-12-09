@@ -11,7 +11,7 @@ use ordrumbox_logic::block::step_units;
 use ordrumbox_logic::roll_block::{RollBlock, RollZone, note_key};
 
 use super::Session;
-use super::session_labels::{copied_message, deleted_message, pasted_message};
+use super::session_labels::{ZoneEdit, placed_message, zone_message};
 use super::session_selection::Clipboard;
 use super::session_song::is_drag_start;
 use super::session_zone::beats_label;
@@ -37,7 +37,7 @@ pub(super) struct RollZoneDrag {
 impl Session {
     /// The zone drawn over the piano roll, when it is on the roll's track.
     pub(super) fn roll_zone(&self) -> Option<RollZone> {
-        self.selection.roll_zone.filter(|z| Some(z.track()) == self.roll_track())
+        self.selection.roll_zone.filter(|z| Some(z.track()) == self.editor_track())
     }
 
     /// Where `zone` is on the roll of `track`: its steps and rows.
@@ -59,7 +59,7 @@ impl Session {
         let Some(RollSpot::Cell { step, row }) = layout.spot_at(&view, x, y) else {
             return self.roll_click(size, x, y, Button::Left);
         };
-        let Some(t) = self.roll_track() else { return false };
+        let Some(t) = self.editor_track() else { return false };
         self.selection.roll_zone = None;
         if let Some(n) = self.roll_note_at(t, step, row) {
             self.roll_select(t, n);
@@ -81,7 +81,7 @@ impl Session {
         if !drag.adds_note || drag.started || drag.revision != self.editor.revision() {
             return;
         }
-        let Some(t) = self.roll_track() else { return };
+        let Some(t) = self.editor_track() else { return };
         let (step, row) = drag.anchor;
         if let Some(n) = self.roll_add(t, step, row) {
             self.audition(t, Some(n));
@@ -101,7 +101,7 @@ impl Session {
         if !drag.started {
             return false;
         }
-        let (Some(t), Some(pattern)) = (self.roll_track(), self.pattern()) else { return false };
+        let (Some(t), Some(pattern)) = (self.editor_track(), self.pattern()) else { return false };
         let layout = self.roll_layout(size);
         let Some((step, row)) = self.roll_view(&layout).and_then(|v| layout.nearest_cell(&v, x, y)) else {
             return false;
@@ -117,7 +117,7 @@ impl Session {
 
     /// The zone of the roll's selected note alone.
     fn roll_note_zone(&self) -> Option<RollZone> {
-        let t = self.roll_track()?;
+        let t = self.editor_track()?;
         let (st, n) = self.selection.selected.filter(|&(st, _)| st == t)?;
         let track = self.track(st)?;
         let note = track.notes.get(n)?;
@@ -133,7 +133,7 @@ impl Session {
         };
         let Some(pattern) = self.pattern() else { return };
         let block = RollBlock::copy(pattern, &zone);
-        self.message = copied_message(block.note_count(), &self.roll_zone_label(&zone));
+        self.message = zone_message(ZoneEdit::Copied, block.note_count(), &self.roll_zone_label(&zone));
         self.selection.clipboard = Some(Clipboard::Roll(block));
     }
 
@@ -155,14 +155,14 @@ impl Session {
             self.edited();
         }
         self.selection.selected = None;
-        self.message = deleted_message(removed, &self.roll_zone_label(zone));
+        self.message = zone_message(ZoneEdit::Deleted, removed, &self.roll_zone_label(zone));
     }
 
     /// Ctrl+V in the piano roll: `block` with its top left corner on the
     /// roll's cursor (else the selected note). The zone then shows where its
     /// notes went.
     pub(super) fn roll_paste(&mut self, block: &RollBlock) {
-        let Some(t) = self.roll_track() else { return };
+        let Some(t) = self.editor_track() else { return };
         let at = self.roll.cursor.or_else(|| {
             let zone = self.roll_note_zone()?;
             let track = self.track(t)?;
@@ -179,7 +179,8 @@ impl Session {
         }
         self.selection.selected = None;
         self.selection.roll_zone = pasted.zone;
-        self.message = pasted_message(pasted.placed, pasted.dropped, "past the pattern or the keyboard");
+        self.message =
+            placed_message(ZoneEdit::Pasted, pasted.placed, pasted.dropped, "past the pattern or the keyboard");
     }
 
     /// `BASS, beats 1-2, C2-G2`: the track, the time and the keys of a zone.

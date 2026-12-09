@@ -13,7 +13,7 @@ use ordrumbox_logic::block::{BEAT_UNITS, Block, StepAt, Zone, note_units, step_u
 
 use super::Session;
 use super::session_chrome::GridHold;
-use super::session_labels::{beat_label, moved_message};
+use super::session_labels::{ZoneEdit, beat_label, placed_message};
 use super::session_panel::DOUBLE_CLICK;
 use super::session_selection::NoteFocus;
 use super::session_song::is_drag_start;
@@ -330,7 +330,7 @@ impl Session {
         self.selection.selected = None;
         self.selection.zone = moved.zone;
         self.selection.zone_anchor = None;
-        self.message = moved_message(moved.placed, moved.dropped, "past the pattern");
+        self.message = placed_message(ZoneEdit::Moved, moved.placed, moved.dropped, "past the pattern");
     }
 }
 

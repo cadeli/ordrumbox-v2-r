@@ -9,6 +9,7 @@
 //! was when it was opened.
 
 use crate::scale::Scale;
+use crate::theme;
 use std::time::Instant;
 
 use ordrumbox_core::json::{Object, Value};
@@ -21,7 +22,7 @@ use super::{Session, session_panel};
 use crate::canvas::{Canvas, text_width};
 use crate::frame;
 use crate::panel::Id;
-use crate::panel::{Item, Kind, Rect, Skin, dim};
+use crate::panel::{Item, Kind, Rect, Skin};
 use crate::picker::{Export, Purpose};
 use crate::synth_bar::SynthButton;
 use crate::synth_view::{self, Built, SynthLayout};
@@ -159,7 +160,7 @@ impl Session {
                 format!("{name} {plays}")
             }
         };
-        items.push(Item::text(x, line.y + 3 * scale, text, dim(), scale).skinned(Skin::Metal));
+        items.push(Item::text(x, line.y + 3 * scale, text, theme::muted(), scale).skinned(Skin::Metal));
     }
 
     /// The presets' keys, sorted.
@@ -246,7 +247,7 @@ impl Session {
         }
         let Some(edit) = &self.synth_editor.edit else {
             let s = scale;
-            canvas.text(16 * s, frame::body_top(scale), NO_SYNTHS, s, crate::panel::dim());
+            canvas.text(16 * s, frame::body_top(scale), NO_SYNTHS, s, theme::muted());
             return;
         };
         let Some((built, layout)) = self.synth_built((canvas.width(), canvas.height(), scale)) else { return };

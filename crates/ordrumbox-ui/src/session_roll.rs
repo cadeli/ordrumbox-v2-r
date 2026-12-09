@@ -109,14 +109,9 @@ impl Session {
         self.selection.roll_zone = None;
     }
 
-    /// The track the piano roll shows (the track editor's).
-    pub(super) fn roll_track(&self) -> Option<usize> {
-        self.editor_track()
-    }
-
     pub(super) fn roll_layout(&self, size: (i32, i32, Scale)) -> RollLayout {
         let body = self.body(size);
-        let spb = self.roll_track().and_then(|t| self.track(t)).map_or(DEFAULT_STEPS_PER_BEAT, Track::steps_per_beat);
+        let spb = self.editor_track().and_then(|t| self.track(t)).map_or(DEFAULT_STEPS_PER_BEAT, Track::steps_per_beat);
         RollLayout::new(
             body.main_w,
             body.editor_h,
@@ -135,7 +130,7 @@ impl Session {
     /// The step playing on the roll's track, while the pattern plays (alone
     /// or in a song's clip).
     pub(super) fn roll_playhead(&self) -> Option<i64> {
-        let track = self.track(self.roll_track()?)?;
+        let track = self.track(self.editor_track()?)?;
         let tick = if self.playback.plays(Mode::Pattern(self.pattern_index)) {
             u64::from(self.playback.pattern_tick()?)
         } else {
@@ -153,7 +148,7 @@ impl Session {
 
     /// The same of `pattern`, the pattern shown or the one a drag would leave.
     pub(super) fn roll_view_of<'a>(&'a self, layout: &RollLayout, pattern: &'a Pattern) -> Option<RollView<'a>> {
-        let t = self.roll_track()?;
+        let t = self.editor_track()?;
         let track = pattern.tracks.get(t)?;
         let playhead = self.roll_playhead();
         let mut view = RollView {
@@ -182,7 +177,7 @@ impl Session {
 
     /// The title line (`Piano Roll — TRACK`).
     pub(super) fn roll_title(&self) -> String {
-        match self.roll_track().and_then(|t| self.track(t)) {
+        match self.editor_track().and_then(|t| self.track(t)) {
             Some(track) => format!("Piano Roll - {}", track.name),
             None => "Piano Roll".into(),
         }
@@ -197,7 +192,7 @@ impl Session {
         let rect = Rect::new(x, roll.title.y - 2 * s, 140 * s, 12 * s);
         let labels = pattern.tracks.iter().map(|t| t.name.clone()).collect();
         let values = (0..pattern.tracks.len()).map(|i| i.to_string()).collect();
-        let selected = self.roll_track().unwrap_or(0);
+        let selected = self.editor_track().unwrap_or(0);
         layout.items.push(Item::new(Some(Id::RollTrack), rect, Kind::Select { values, labels, selected }));
         if roll.lane.h > 0 {
             layout.items.push(Item::new(Some(Id::LaneList), roll.lane_select_rect(), self.lane_kind()));
@@ -309,7 +304,7 @@ impl Session {
         let Some(spot) = layout.spot_at(&view, x, y) else { return false };
         // A note drawn out covers the cells after its own: the note under the pointer first.
         let drawn = layout.note_at(&view, x, y);
-        let Some(t) = self.roll_track() else { return false };
+        let Some(t) = self.editor_track() else { return false };
         match (spot, button) {
             (RollSpot::Ruler, Button::Left) => return self.press_pattern_ruler(size, x, y),
             (RollSpot::Ruler, Button::Right) => return self.pattern_ruler_menu(size, x, y),
@@ -465,7 +460,7 @@ impl Session {
     /// An arrow: the cursor (wrapping, the page following), or with Shift the
     /// selected note's pitch (↑↓) and its time (←→).
     pub fn roll_arrow(&mut self, direction: Move, shift: bool) {
-        let Some(t) = self.roll_track() else { return };
+        let Some(t) = self.editor_track() else { return };
         if shift && self.selection.selected.is_some_and(|(st, _)| st == t) {
             self.nudge(direction);
             self.roll_follow();
@@ -514,7 +509,7 @@ impl Session {
     /// Enter: at the cursor, add a note, select the one there, or delete it
     /// when it is selected.
     pub fn roll_enter(&mut self) {
-        let (Some(t), Some((step, row))) = (self.roll_track(), self.roll.cursor) else { return };
+        let (Some(t), Some((step, row))) = (self.editor_track(), self.roll.cursor) else { return };
         match self.roll_note_at(t, step, row) {
             Some(n) if self.selection.selected == Some((t, n)) => {
                 self.roll_delete_note(t, n);

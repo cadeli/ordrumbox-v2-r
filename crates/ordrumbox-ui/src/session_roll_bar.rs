@@ -28,7 +28,7 @@ impl Session {
     /// Bring the playhead in sight of the roll when it moves on to another
     /// page of the beats shown.
     pub(super) fn roll_follow_playhead(&mut self) {
-        let Some(spb) = self.roll_track().and_then(|t| self.track(t)).map(Track::steps_per_beat) else {
+        let Some(spb) = self.editor_track().and_then(|t| self.track(t)).map(Track::steps_per_beat) else {
             return;
         };
         let beat = self.roll_playhead().map(|step| (step / i64::from(spb)) as i32);

@@ -8,22 +8,31 @@ use super::layout::knob_row_h;
 use super::tables::{NOTE_CARDS, NOTE_GROUPS, NOTE_KNOBS, NoteRow};
 use crate::canvas::{fit, text_width};
 use crate::control::{Format, Spec};
-use crate::panel::hardware::CARD_HEAD;
+use crate::panel::hardware::{CARD_HEAD, CARD_HEAD_GAP, CARD_PAD, card_title_y, column_width};
 use crate::panel::{Id, Item, Kind, Rect, SPIN_SCREEN_H, Skin, spin_width};
 use crate::scale::Scale;
 use crate::theme;
 use ordrumbox_core::Note;
 
+/// The value of the setting `key` of `note`; `min` when it has none.
+fn note_value(note: &Note, key: &str, min: f64) -> f64 {
+    note.field(key).and_then(|v| v.as_f64()).unwrap_or(min)
+}
+
 /// `NOTE_DEFAULTS[key]`, what a double-click restores.
-pub(super) fn note_default(key: &str, min: f64) -> f64 {
-    Note::default().field(key).and_then(|v| v.as_f64()).unwrap_or(min)
+pub(crate) fn note_default(key: &str, min: f64) -> f64 {
+    note_value(&Note::default(), key, min)
+}
+
+/// The share of `extra` pixels that part `i` of `n` gets: the parts add up
+/// to `extra` exactly.
+fn share(extra: i32, i: i32, n: i32) -> i32 {
+    extra * (i + 1) / n - extra * i / n
 }
 
 /// The space inside a card around its controls, and between two cards (at scale 1).
-const PAD: i32 = 6;
 const GAP: i32 = 8;
-/// The space under a card's title band, and the height of its controls (at scale 1).
-const HEAD_GAP: i32 = 4;
+/// The height of a card's controls (at scale 1).
 const CONTENT_H: i32 = 66;
 /// The width of a knob's column and of a fader's (at scale 1).
 const KNOB_W: i32 = 46;
@@ -52,8 +61,8 @@ impl Column {
     /// Its width at `s`: its control's, or its widest label's.
     fn width(self, s: Scale) -> i32 {
         match self {
-            Self::Knob(k) => (KNOB_W * s).max(NOTE_KNOBS.get(k).map_or(0, |(p, _)| text_width(p.label, s) + 4 * s)),
-            Self::Fader(row) => (FADER_W * s).max(text_width(row.label(), s) + 4 * s),
+            Self::Knob(k) => column_width(KNOB_W, NOTE_KNOBS.get(k).map_or("", |(p, _)| p.label), s),
+            Self::Fader(row) => column_width(FADER_W, row.label(), s),
             Self::Spins(rows) => {
                 rows.iter().map(|row| spin_w(row, s).max(text_width(row.label(), s))).max().unwrap_or(0)
             }
@@ -96,7 +105,7 @@ fn cards() -> Vec<(Option<&'static str>, Vec<Column>)> {
 /// The narrowest a card is: its columns, or its title.
 fn card_width(title: Option<&str>, columns: &[Column], s: Scale) -> i32 {
     let content: i32 = columns.iter().map(|c| c.width(s)).sum();
-    (content + 2 * PAD * s).max(title.map_or(0, |t| text_width(t, s) + 2 * PAD * s))
+    (content + 2 * CARD_PAD * s).max(title.map_or(0, |t| text_width(t, s) + 2 * CARD_PAD * s))
 }
 
 /// The note editor in `area`, a strip under the grid or the piano roll: its
@@ -111,12 +120,12 @@ pub fn note_editor(view: &NoteView, area: Rect, scale: Scale) -> Vec<Item> {
     let mut items = Vec::new();
     let mut x = area.x;
     for (i, ((title, columns), natural)) in (0..n).zip(cards.iter().zip(widths)) {
-        let w = natural + extra * (i + 1) / n - extra * i / n;
+        let w = natural + share(extra, i, n);
         let card = Rect::new(x, area.y, w, area.h);
         items.push(Item::new(None, card, Kind::Card).skinned(Skin::Card));
         let title = title.unwrap_or(&view.title);
-        let title_y = area.y + (CARD_HEAD * s - 8 * s) / 2 + s.px();
-        items.push(Item::text(x + PAD * s, title_y, fit(title, w - 2 * PAD * s, s), theme::text(), s));
+        let title_y = card_title_y(area.y, s);
+        items.push(Item::text(x + CARD_PAD * s, title_y, fit(title, w - 2 * CARD_PAD * s, s), theme::text(), s));
         if let Some(note) = &view.note {
             card_controls(&mut items, (view, note), columns, card, s);
         }
@@ -128,12 +137,17 @@ pub fn note_editor(view: &NoteView, area: Rect, scale: Scale) -> Vec<Item> {
 /// The controls of `columns` across `card`, each centred in its share of the
 /// card's width.
 fn card_controls(items: &mut Vec<Item>, shown: (&NoteView, &Note), columns: &[Column], card: Rect, s: Scale) {
-    let inner = Rect::new(card.x + PAD * s, card.y + (CARD_HEAD + HEAD_GAP) * s, card.w - 2 * PAD * s, CONTENT_H * s);
+    let inner = Rect::new(
+        card.x + CARD_PAD * s,
+        card.y + (CARD_HEAD + CARD_HEAD_GAP) * s,
+        card.w - 2 * CARD_PAD * s,
+        CONTENT_H * s,
+    );
     let natural: i32 = columns.iter().map(|c| c.width(s)).sum();
     let (extra, n) = ((inner.w - natural).max(0), columns.len().max(1) as i32);
     let mut x = inner.x;
     for (i, column) in (0..n).zip(columns) {
-        let w = column.width(s) + extra * (i + 1) / n - extra * i / n;
+        let w = column.width(s) + share(extra, i, n);
         let slot = Rect::new(x, inner.y, w, inner.h);
         match *column {
             Column::Knob(k) => items.push(knob(k, shown.1, slot, s)),
@@ -163,7 +177,7 @@ fn card_controls(items: &mut Vec<Item>, shown: (&NoteView, &Note), columns: &[Co
 /// Knob `k` of [`NOTE_KNOBS`], at the middle of `slot`.
 fn knob(k: usize, note: &Note, slot: Rect, s: Scale) -> Item {
     let (p, unit) = &NOTE_KNOBS[k.min(NOTE_KNOBS.len() - 1)];
-    let value = note.field(p.key).and_then(|v| v.as_f64()).unwrap_or(p.min);
+    let value = note_value(note, p.key, p.min);
     let spec = Spec::knob(p.min, p.max, p.step, note_default(p.key, p.min));
     let spec = if p.format == Format::Percent { spec.percent() } else { spec };
     let spec = if super::is_log_knob(p) { spec.log() } else { spec };
@@ -177,7 +191,7 @@ fn knob(k: usize, note: &Note, slot: Rect, s: Scale) -> Item {
 /// The fader of `row` down `slot`, its label under it, then its value.
 fn fader(items: &mut Vec<Item>, row: NoteRow, note: &Note, slot: Rect, s: Scale) {
     let Some(p) = row.prop() else { return };
-    let value = note.field(p.key).and_then(|v| v.as_f64()).unwrap_or(p.min);
+    let value = note_value(note, p.key, p.min);
     let spec = Spec::fader(p.min, p.max, p.step, note_default(p.key, p.min));
     let spec = if p.format == Format::Percent { spec.percent() } else { spec };
     let kind = Kind::Value { spec, value, label: Some(p.label.to_owned()), text: String::new(), lfo: false };
@@ -204,7 +218,7 @@ fn spin_kind(row: &NoteRow, (view, note): (&NoteView, &Note)) -> Kind {
             let value = match p.key {
                 "arpRange" => view.arp_range as f64,
                 "arpOctaves" => view.arp_octaves as f64,
-                key => note.field(key).and_then(|v| v.as_f64()).unwrap_or(p.min),
+                key => note_value(note, key, p.min),
             };
             // Whole numbers of a short range: rounding is meant.
             let (low, high) = (p.min.round() as i32, p.max.round() as i32);
@@ -218,7 +232,7 @@ fn spin_kind(row: &NoteRow, (view, note): (&NoteView, &Note)) -> Kind {
 /// The height of the note editor: a card's title band over its controls.
 #[must_use]
 pub fn note_strip_height(scale: Scale) -> i32 {
-    (CARD_HEAD + HEAD_GAP + CONTENT_H + PAD) * scale
+    (CARD_HEAD + CARD_HEAD_GAP + CONTENT_H + CARD_PAD) * scale
 }
 
 /// The narrowest the note editor's cards fit in, side by side.

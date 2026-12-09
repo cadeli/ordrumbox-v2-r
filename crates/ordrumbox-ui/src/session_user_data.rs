@@ -7,7 +7,7 @@
 //! again from the files, as at start.
 
 use super::session_confirm::Pending;
-use super::{Session, no_output};
+use super::{LibrarySource, Session, no_output};
 use crate::picker::Purpose;
 use crate::{assets, store, user_data};
 use ordrumbox_core::Library;
@@ -112,7 +112,7 @@ impl Session {
         let mcp = self.mcp.take();
         let start_output = self.playback.take_start_output().unwrap_or_else(|| Box::new(no_output));
         let offers = self.playback.offers();
-        *self = Self::load(start_output);
+        *self = Self::load(start_output, LibrarySource::UserFile);
         *self.playback.offers_mut() = offers;
         self.action_log = action_log;
         if let Some(waker) = waker {

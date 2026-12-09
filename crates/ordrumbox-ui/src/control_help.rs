@@ -314,7 +314,7 @@ fn setting_help(key: &str) -> Option<Help> {
         "autoVariant" => ["Variant", "the kind of bass, chord or melody line"],
         "autoDensity" => ["Density", "how full the line plays, 0 to 1; Form: the section of the song form decides"],
         // Compose.
-        "composeHitsPerMeasure" => ["Hits per measure", "how many hits a measure gets"],
+        "composeHitsPerMeasure" => ["Measure hits", "how many hits a measure gets"],
         "composeComplexity" => ["Complexity", "hits moved toward the weak steps"],
         "composeSyncopation" => ["Syncopation", "hits off the beat"],
         "composeCoupling" => ["Coupling", "avoids (-) or follows (+) the style's partner part"],

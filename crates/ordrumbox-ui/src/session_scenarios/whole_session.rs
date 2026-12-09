@@ -265,7 +265,7 @@ fn every_knob_of_the_editors_is_undone() {
     for tab in EditorTab::ALL {
         for sub_tab in 0..4u8 {
             s.editors.tab = tab;
-            s.editors.generation_tab = GenerationTab::ALL[usize::from(sub_tab) % 3];
+            s.editors.generation_tab = GenerationTab::cycled(usize::from(sub_tab));
             let knobs: Vec<Id> = s
                 .panel_layout(width, height, scale)
                 .items

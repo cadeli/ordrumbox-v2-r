@@ -233,7 +233,7 @@ fn draw_lane(canvas: &mut Rows, shown: &LaneShown, layout: &SongLayout, (y, rows
     let lane = shown.lane;
     let color = shown.color();
     let bottom = y + rows as i32 * rh;
-    canvas.fill_rect(layout.grid.x, bottom - s.px(), layout.label_width() + page.body_w, s.px(), line_color());
+    canvas.fill_rect(layout.grid.x, bottom - s.px(), layout.label_width() + page.body_w, s.px(), theme::line());
     // Its name in the first of its rows shown.
     let hidden = ((canvas.top - y).max(0) + rh - 1) / rh.max(1);
     let text_y = y + hidden * rh + (rh - 8 * s) / 2;
@@ -265,12 +265,12 @@ fn draw_lane(canvas: &mut Rows, shown: &LaneShown, layout: &SongLayout, (y, rows
     if layout.measure_width() >= MeasureZoom::STEPS * s {
         let tick_h = band_h / 4;
         for step in (first_step..end_step).filter(|s| s % STEPS_PER_BEAT != 0) {
-            canvas.fill_rect(x_of(step) - s.px(), band_y + band_h - tick_h, s.px(), tick_h, cell_color());
+            canvas.fill_rect(x_of(step) - s.px(), band_y + band_h - tick_h, s.px(), tick_h, theme::panel_2());
         }
     }
     if layout.measure_width() >= BEAT_LINES * s {
         for step in (first_step..end_step).step_by(STEPS_PER_BEAT as usize).filter(|s| s % STEPS_PER_MEASURE != 0) {
-            canvas.fill_rect(x_of(step) - s.px(), band_y, s.px(), band_h, cell_color());
+            canvas.fill_rect(x_of(step) - s.px(), band_y, s.px(), band_h, theme::panel_2());
         }
     }
 }
@@ -361,7 +361,7 @@ fn draw_switch(canvas: &mut Rows, shown: &LaneShown, layout: &SongLayout, (top, 
         let mark = match point.value.map(is_on) {
             Some(true) => color,
             Some(false) => theme::muted(),
-            None => line_color(),
+            None => theme::line(),
         };
         canvas.fill_rect(x_of(point.step), top, 2 * s, height, mark);
     }

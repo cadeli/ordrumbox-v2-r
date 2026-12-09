@@ -4,6 +4,7 @@
 //! scrollbars choose.
 
 use crate::canvas::Canvas;
+use crate::panel::Rect;
 use crate::scale::Scale;
 use crate::scroll_thumb;
 use crate::theme;
@@ -49,6 +50,8 @@ pub struct Viewport {
     horizontal: bool,
     vertical: bool,
     thickness: i32,
+    /// The display's scale, which the bars are drawn at.
+    display: Scale,
 }
 
 impl Viewport {
@@ -77,7 +80,7 @@ impl Viewport {
         let horizontal = horizontal || needed.0 > width - less(vertical);
         let vertical = needed.1 > height - less(horizontal);
         let view = ((width - less(vertical)).max(0), (height - less(horizontal)).max(0));
-        Self { content: (needed.0.max(view.0), needed.1.max(view.1)), view, horizontal, vertical, thickness }
+        Self { content: (needed.0.max(view.0), needed.1.max(view.1)), view, horizontal, vertical, thickness, display }
     }
 
     /// The window shows only a part of the UI.
@@ -107,12 +110,10 @@ impl Viewport {
     /// The thumb on `axis`'s bar for `offset`: where it starts along the
     /// bar, and its length.
     fn thumb(&self, axis: Axis, offset: i32) -> (i32, i32) {
-        let (track, content, range) = (self.track(axis), axis.of(self.content), self.range(axis));
-        if range == 0 || content == 0 {
-            return (0, track);
-        }
-        let length = (track * track / content).max(MIN_THUMB * self.thickness).min(track);
-        (((track - length) * offset).checked_div(range).unwrap_or(0), length)
+        // The pixels of the content are the rows of a list.
+        let pixels = |length: i32| usize::try_from(length).unwrap_or(0);
+        let (track, content) = (self.track(axis), axis.of(self.content));
+        scroll_thumb::thumb((0, track), pixels(offset), pixels(track), pixels(content), MIN_THUMB * self.thickness)
     }
 
     /// The bar under the window's `(x, y)` and the place along it; `None`
@@ -268,23 +269,19 @@ impl Scroll {
         let mut canvas = Canvas::new(pixels, width, height);
         let t = viewport.thickness;
         let (view_w, view_h) = viewport.view;
+        // Drawn as the bars of the lists are; the pointer shows a held thumb.
         for axis in [Axis::Horizontal, Axis::Vertical] {
             if !viewport.shows(axis) {
                 continue;
             }
-            let (start, length) = viewport.thumb(axis, axis.of(self.offset));
-            let held = self.drag.is_some_and(|d| d.axis == axis);
-            let thumb = if held { theme::text() } else { theme::muted() };
-            let inset = (t / 4).max(1);
+            let thumb = viewport.thumb(axis, axis.of(self.offset));
             let track = viewport.track(axis);
             match axis {
                 Axis::Horizontal => {
-                    canvas.fill_rect(0, view_h, track, t, theme::panel());
-                    canvas.fill_rect(start, view_h + inset, length, t - 2 * inset, thumb);
+                    scroll_thumb::draw_across(&mut canvas, Rect::new(0, view_h, track, t), thumb, viewport.display)
                 }
                 Axis::Vertical => {
-                    canvas.fill_rect(view_w, 0, t, track, theme::panel());
-                    canvas.fill_rect(view_w + inset, start, t - 2 * inset, length, thumb);
+                    scroll_thumb::draw(&mut canvas, Rect::new(view_w, 0, t, track), thumb, viewport.display)
                 }
             }
         }

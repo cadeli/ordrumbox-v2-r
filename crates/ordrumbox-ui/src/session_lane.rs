@@ -10,7 +10,7 @@
 
 use crate::canvas::Canvas;
 use crate::scale::Scale;
-use ordrumbox_core::Note;
+use ordrumbox_core::num;
 use ordrumbox_core::steps::absolute_step;
 use ordrumbox_logic::UndoStep;
 
@@ -237,11 +237,7 @@ impl Session {
 
 /// The default of lane setting `prop`: a parameter lock has none (`None`).
 fn lane_default(prop: &Prop) -> Option<f64> {
-    if editors::is_lock(prop) {
-        None
-    } else {
-        Some(Note::default().field(prop.key).and_then(|v| v.as_f64()).unwrap_or(prop.min))
-    }
+    if editors::is_lock(prop) { None } else { Some(editors::note_default(prop.key, prop.min)) }
 }
 
 /// `1 note`, `3 notes`.
@@ -281,7 +277,7 @@ pub(super) fn draw_lane_value_tooltip(
 fn snap(prop: &Prop, value: f64) -> f64 {
     let stepped = if prop.step > 0.0 { (value / prop.step).round() * prop.step } else { value };
     // Two decimals at most, as the note's settings are saved.
-    ((stepped * 100.0).round() / 100.0).clamp(prop.min, prop.max)
+    num::round2(stepped).clamp(prop.min, prop.max)
 }
 
 /// The value at `step` on the line from `from` to `to` (step, value).

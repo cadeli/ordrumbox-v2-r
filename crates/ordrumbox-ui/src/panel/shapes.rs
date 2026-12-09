@@ -1,0 +1,53 @@
+//! Shapes both looks of the panel draw, flat (`draw.rs`) and hardware
+//! (`hardware.rs`): centred labels, the arrows of a spin, waves.
+
+use super::Rect;
+use crate::canvas::{Canvas, Direction, Rgb, fit, text_width};
+use crate::font;
+use crate::scale::Scale;
+
+/// `label` centred across `r` with its top at `y`, cut to the width of `r`.
+pub(super) fn draw_label_under(canvas: &mut Canvas, r: Rect, y: i32, label: &str, color: Rgb, s: Scale) {
+    let label = fit(label, r.w, s);
+    canvas.text(r.x + (r.w - text_width(&label, s)) / 2, y, &label, s, color);
+}
+
+/// `label` centred in `r`, cut so that it never spills out of it.
+pub(super) fn draw_label_in(canvas: &mut Canvas, r: Rect, label: &str, color: Rgb, s: Scale) {
+    let label = fit(label, r.w - 2 * s, s);
+    let x = r.x + (r.w - text_width(&label, s)) / 2;
+    canvas.text(x, r.y + (r.h - font::SIZE * s) / 2, &label, s, color);
+}
+
+/// A small triangle in the middle of `r`, pointing up or down.
+pub(super) fn draw_arrow(canvas: &mut Canvas, r: Rect, points_up: bool, color: Rgb, s: Scale) {
+    let rows = 3 * s;
+    let (cx, top) = (r.x + r.w / 2, r.y + (r.h - rows) / 2);
+    for row in 0..rows {
+        let half = if points_up { row } else { rows - 1 - row };
+        canvas.fill_rect(cx - half, top + row, 2 * half + 1, 1, color);
+    }
+}
+
+/// `values` (-1 to 1) across `r` as a line `t` thick, 0 in the middle.
+pub(super) fn draw_wave(canvas: &mut Canvas, r: Rect, values: &[f64], t: i32, color: Rgb) {
+    let mid = r.y + r.h / 2;
+    let reach = f64::from(r.h / 2 - t);
+    let last = values.len().saturating_sub(1).max(1) as i32;
+    // Pixels: truncating is meant.
+    let points = values.iter().enumerate().map(|(i, v)| (r.x + i as i32 * (r.w - 1) / last, mid - (v * reach) as i32));
+    canvas.polyline(points, t, color);
+}
+
+/// A sample's waveform `points` across `r`, mirrored around its middle line
+/// (`t` thick, in `line`) and scaled to its own peak, in `wave`: a quiet
+/// sample shows its shape as well as a loud one.
+pub(super) fn draw_mirrored(canvas: &mut Canvas, r: Rect, points: &[f64], (line, wave): (Rgb, Rgb), t: i32) {
+    let peak = points.iter().fold(0.0f64, |m, v| m.max(v.abs()));
+    let gain = if peak > 0.0 { 1.0 / peak } else { 0.0 };
+    let mid = r.y + r.h / 2;
+    canvas.fill_rect(r.x, mid, r.w, t, line);
+    for direction in [Direction::Up, Direction::Down] {
+        canvas.draw_profile((r.x, mid, r.w), r.h / 2, (points, gain), direction, wave);
+    }
+}

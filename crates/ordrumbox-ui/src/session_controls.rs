@@ -10,7 +10,7 @@ use ordrumbox_engine::{Control, ControlMap, Knob};
 
 use super::Session;
 use super::session_overlay::Overlay;
-use super::session_types::OverlayKey;
+use super::session_types::{OverlayKey, RowKey};
 use crate::scale::Scale;
 use crate::{store, view};
 
@@ -170,11 +170,12 @@ impl Session {
         let count = draft.controls.len();
         match key {
             OverlayKey::Escape => self.chrome.overlay = None,
-            OverlayKey::Move(delta) => {
-                draft.row = (draft.row as isize + delta).clamp(0, ROWS.len() as isize - 1) as usize;
+            OverlayKey::Move(_) | OverlayKey::Edge(_) => {
+                if let RowKey::Row(row) = key.row_key(draft.row, ROWS.len() - 1) {
+                    draft.row = row;
+                }
                 draft.learning = false;
             }
-            OverlayKey::Edge(edge) => draft.row = edge.index_in(ROWS.len()),
             OverlayKey::Side(step) => {
                 draft.at = step.target_index(draft.at, count).unwrap_or(draft.at);
                 draft.learning = false;

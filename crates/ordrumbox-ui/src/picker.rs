@@ -8,7 +8,7 @@ use crate::scroll_thumb::Edge;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use crate::canvas::{Canvas, Rgb, text_width};
+use crate::canvas::{Canvas, fit_end};
 use crate::panel::{Rect, next_matching, row_at};
 use crate::theme;
 use ordrumbox_logic::midi;
@@ -347,21 +347,6 @@ impl Picker {
 
 // ─── Drawing ─────────────────────────────────────────────────────────────────
 
-fn shade_color() -> Rgb {
-    theme::shade()
-}
-fn panel_color() -> Rgb {
-    theme::panel()
-}
-fn border_color() -> Rgb {
-    theme::line()
-}
-fn highlight_color() -> Rgb {
-    theme::highlight()
-}
-const ACCENT: Rgb = theme::ACCENT;
-const WARNING: Rgb = theme::ALERT;
-
 /// Where the picker's list is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PickerLayout {
@@ -411,27 +396,24 @@ pub fn draw(canvas: &mut Canvas, picker: &Picker, layout: &PickerLayout) {
         layout.panel.y - 4 * s,
         layout.panel.w + 8 * s,
         layout.panel.h + 8 * s,
-        shade_color(),
+        theme::shade(),
     );
-    canvas.fill_rect(layout.panel.x, layout.panel.y, layout.panel.w, layout.panel.h, border_color());
+    canvas.fill_rect(layout.panel.x, layout.panel.y, layout.panel.w, layout.panel.h, theme::line());
     canvas.fill_rect(
         layout.panel.x + s.px(),
         layout.panel.y + s.px(),
         layout.panel.w - 2 * s,
         layout.panel.h - 2 * s,
-        panel_color(),
+        theme::panel(),
     );
     let x = layout.panel.x + 10 * s;
-    canvas.text(x, layout.panel.y + 8 * s, picker.purpose.title(), s, ACCENT);
+    canvas.text(x, layout.panel.y + 8 * s, picker.purpose.title(), s, theme::ACCENT);
     let place = picker.dir.as_ref().map_or_else(|| "Drives".to_owned(), |d| d.display().to_string());
     // Keep the end of a long path visible.
-    let room = ((layout.panel.w - 20 * s) / text_width("W", s)).max(4) as usize;
-    let count = place.chars().count();
-    let place =
-        if count > room { format!("...{}", place.chars().skip(count - room + 3).collect::<String>()) } else { place };
+    let place = fit_end(&place, layout.panel.w - 20 * s, s);
     canvas.text(x, layout.panel.y + 20 * s, &place, s, theme::muted());
     if let Some(error) = &picker.error {
-        canvas.text(x, layout.list_top, error, s, WARNING);
+        canvas.text(x, layout.list_top, error, s, theme::ALERT);
     } else if picker.entries.is_empty() {
         canvas.text(x, layout.list_top, "(nothing to open here)", s, theme::muted());
     }
@@ -440,10 +422,10 @@ pub fn draw(canvas: &mut Canvas, picker: &Picker, layout: &PickerLayout) {
         let y = layout.list_top + row as i32 * layout.row;
         let selected = i == picker.selected;
         if selected {
-            canvas.fill_rect(layout.panel.x + 4 * s, y - 2 * s, layout.panel.w - 8 * s, layout.row, highlight_color());
+            canvas.fill_rect(layout.panel.x + 4 * s, y - 2 * s, layout.panel.w - 8 * s, layout.row, theme::highlight());
         }
         let color = match entry {
-            _ if selected => ACCENT,
+            _ if selected => theme::ACCENT,
             Entry::File(_) => theme::text(),
             _ => theme::muted(),
         };

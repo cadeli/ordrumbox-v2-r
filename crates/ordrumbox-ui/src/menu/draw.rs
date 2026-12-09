@@ -3,30 +3,12 @@
 
 use super::{Item, Menu, Open};
 use crate::canvas::{Canvas, Rgb, char_width, fit, text_width};
+use crate::font;
+use crate::panel::Rect;
 use crate::scale::Scale;
-use crate::theme;
+use crate::theme::{self, ACCENT};
 
 // ─── Geometry ────────────────────────────────────────────────────────────────
-
-pub(super) fn bar_background_color() -> Rgb {
-    theme::panel()
-}
-pub(super) fn panel_color() -> Rgb {
-    theme::panel_2()
-}
-pub(super) fn border_color() -> Rgb {
-    theme::line()
-}
-pub(super) fn highlight_color() -> Rgb {
-    theme::highlight()
-}
-pub(super) fn dim() -> Rgb {
-    theme::muted()
-}
-pub(super) fn disabled_color() -> Rgb {
-    theme::disabled()
-}
-pub(super) const ACCENT: Rgb = theme::ACCENT;
 
 /// Height of the menu bar.
 pub fn bar_height(scale: Scale) -> i32 {
@@ -55,30 +37,39 @@ pub(super) fn titles(menus: &[Menu], scale: Scale) -> Vec<(i32, i32)> {
         .collect()
 }
 
-/// The open menu's panel: left, top, width, and each item's top.
-pub(super) fn panel(menus: &[Menu], open: Open, scale: Scale) -> (i32, i32, i32, Vec<i32>) {
-    let (x, _) = titles(menus, scale)[open.menu];
-    let menu = &menus[open.menu];
-    let mut label_w = 0;
-    let mut shortcut_w = 0;
-    for item in &menu.items {
-        if let Item::Command { label, shortcut, .. } = item {
-            label_w = label_w.max(text_width(label, scale));
-            shortcut_w = shortcut_w.max(text_width(shortcut, scale));
-        }
+/// Where the open menu's panel goes: what its hit test and its drawing share.
+#[derive(Debug)]
+pub(super) struct MenuPanel {
+    /// The panel's frame, its border included.
+    pub(super) rect: Rect,
+    /// Each item's row, separators included.
+    pub(super) rows: Vec<Rect>,
+}
+
+impl MenuPanel {
+    /// The panel of the open menu, under its title.
+    pub(super) fn new(menus: &[Menu], open: Open, scale: Scale) -> Self {
+        let (x, _) = titles(menus, scale)[open.menu];
+        let items = &menus[open.menu].items;
+        let commands = items.iter().filter_map(|item| match item {
+            Item::Command { label, shortcut, .. } => Some((text_width(label, scale), text_width(shortcut, scale))),
+            Item::Separator => None,
+        });
+        let (label_w, shortcut_w) = commands.fold((0, 0), |(l, s), (lw, sw)| (l.max(lw), s.max(sw)));
+        let width = 18 * scale + label_w + 24 * scale + shortcut_w + 8 * scale;
+        let top = bar_height(scale);
+        let mut y = top + 2 * scale;
+        let rows = items
+            .iter()
+            .map(|item| {
+                let h = if matches!(item, Item::Separator) { separator_height(scale) } else { item_height(scale) };
+                let row = Rect::new(x, y, width, h);
+                y += h;
+                row
+            })
+            .collect();
+        Self { rect: Rect::new(x, top, width, y + 2 * scale - top), rows }
     }
-    let width = 18 * scale + label_w + 24 * scale + shortcut_w + 8 * scale;
-    let mut y = bar_height(scale) + 2 * scale;
-    let tops = menu
-        .items
-        .iter()
-        .map(|item| {
-            let top = y;
-            y += if matches!(item, Item::Separator) { separator_height(scale) } else { item_height(scale) };
-            top
-        })
-        .collect();
-    (x, bar_height(scale), width, tops)
 }
 
 /// What the mouse is over.
@@ -98,16 +89,12 @@ pub fn spot_at(menus: &[Menu], open: Option<Open>, scale: Scale, x: i32, y: i32)
         return Some(title.map_or(Spot::Bar, Spot::Title));
     }
     let open = open?;
-    let (px, py, width, tops) = panel(menus, open, scale);
-    let items = &menus[open.menu].items;
-    let bottom = tops.last().map_or(py, |&t| t + item_height(scale)) + 2 * scale;
-    if !(px..px + width).contains(&x) || !(py..bottom).contains(&y) {
+    let panel = MenuPanel::new(menus, open, scale);
+    if !panel.rect.contains(x, y) {
         return None;
     }
-    let found = tops.iter().zip(items).position(|(&top, item)| {
-        let h = if matches!(item, Item::Separator) { separator_height(scale) } else { item_height(scale) };
-        (top..top + h).contains(&y)
-    });
+    let items = &menus[open.menu].items;
+    let found = panel.rows.iter().position(|row| row.contains(x, y));
     Some(found.filter(|&i| !matches!(items[i], Item::Separator)).map_or(Spot::Panel, Spot::Item))
 }
 
@@ -158,7 +145,7 @@ impl LibraryState {
             Self::Saved => theme::LIVE,
             Self::Modified => theme::VALUE,
             Self::Failed | Self::NotSaved => theme::ALERT,
-            Self::New => dim(),
+            Self::New => theme::muted(),
         }
     }
 }
@@ -186,7 +173,7 @@ pub fn draw_library(canvas: &mut Canvas, menus: &[Menu], name: &str, state: Libr
     if name_w <= 0 {
         return;
     }
-    let text_y = (bar_height(scale) - 8 * scale) / 2;
+    let text_y = (bar_height(scale) - font::SIZE * scale) / 2;
     canvas.text(x, text_y, &fit(name, name_w, scale), scale, theme::text());
     let state_x = x + field - state_w;
     canvas.fill_rect(state_x, text_y + 2 * scale, dot, dot, state.color());
@@ -200,11 +187,11 @@ pub fn draw_library(canvas: &mut Canvas, menus: &[Menu], name: &str, state: Libr
 fn draw_check(canvas: &mut Canvas, (x, y): (i32, i32), on: bool, enabled: bool, scale: Scale) {
     let b = 6 * scale;
     if on {
-        canvas.fill_rect(x, y, b, b, if enabled { ACCENT } else { disabled_color() });
+        canvas.fill_rect(x, y, b, b, if enabled { ACCENT } else { theme::disabled() });
         return;
     }
     let line = scale.px();
-    let c = if enabled { dim() } else { disabled_color() };
+    let c = if enabled { theme::muted() } else { theme::disabled() };
     canvas.fill_rect(x, y, b, line, c);
     canvas.fill_rect(x, y + b - line, b, line, c);
     canvas.fill_rect(x, y, line, b, c);
@@ -214,59 +201,58 @@ fn draw_check(canvas: &mut Canvas, (x, y): (i32, i32), on: bool, enabled: bool, 
 /// The bar, and the open menu over everything.
 pub fn draw(canvas: &mut Canvas, menus: &[Menu], open: Option<Open>, scale: Scale) {
     let bar = bar_height(scale);
-    canvas.fill_rect(0, 0, canvas.width(), bar, bar_background_color());
-    canvas.fill_rect(0, bar - scale.px(), canvas.width(), scale.px(), border_color());
-    let text_y = (bar - 8 * scale) / 2;
+    canvas.fill_rect(0, 0, canvas.width(), bar, theme::panel());
+    canvas.fill_rect(0, bar - scale.px(), canvas.width(), scale.px(), theme::line());
+    let text_y = (bar - font::SIZE * scale) / 2;
     for (i, (menu, (x, w))) in menus.iter().zip(titles(menus, scale)).enumerate() {
         let is_open = open.is_some_and(|o| o.menu == i);
         if is_open {
-            canvas.fill_rect(x, 0, w, bar - scale.px(), highlight_color());
+            canvas.fill_rect(x, 0, w, bar - scale.px(), theme::highlight());
         }
         canvas.text(x + 8 * scale, text_y, menu.title, scale, if is_open { ACCENT } else { theme::text() });
     }
     let Some(open) = open else { return };
-    let (px, py, width, tops) = panel(menus, open, scale);
-    let items = &menus[open.menu].items;
-    let bottom = tops.last().map_or(py, |&t| t + item_height(scale)) + 2 * scale;
-    canvas.fill_rect(px, py, width, bottom - py, border_color());
-    canvas.fill_rect(px + scale.px(), py, width - 2 * scale, bottom - py - scale.px(), panel_color());
-    for (i, (item, &top)) in items.iter().zip(&tops).enumerate() {
+    let panel = MenuPanel::new(menus, open, scale);
+    let Rect { x: px, y: py, w: width, h: height } = panel.rect;
+    canvas.fill_rect(px, py, width, height, theme::line());
+    canvas.fill_rect(px + scale.px(), py, width - 2 * scale, height - scale.px(), theme::panel_2());
+    for (i, (item, row)) in menus[open.menu].items.iter().zip(&panel.rows).enumerate() {
         match item {
             Item::Separator => {
-                canvas.fill_rect(
-                    px + 6 * scale,
-                    top + separator_height(scale) / 2,
-                    width - 12 * scale,
-                    scale.px(),
-                    border_color(),
-                );
+                canvas.fill_rect(px + 6 * scale, row.y + row.h / 2, width - 12 * scale, scale.px(), theme::line());
             }
             Item::Command { label, shortcut, enabled, checked, .. } => {
-                let h = item_height(scale);
-                if open.item == Some(i) && *enabled {
-                    canvas.fill_rect(px + scale.px(), top, width - 2 * scale, h, highlight_color());
-                }
-                let ty = top + (h - 8 * scale) / 2;
-                if let Some(on) = checked {
-                    draw_check(canvas, (px + 5 * scale, ty + scale.px()), *on, *enabled, scale);
-                }
-                let color = if !enabled {
-                    disabled_color()
-                } else if open.item == Some(i) {
-                    ACCENT
-                } else {
-                    theme::text()
-                };
-                canvas.text(px + 18 * scale, ty, label, scale, color);
-                let sw = text_width(shortcut, scale);
-                canvas.text(
-                    px + width - 8 * scale - sw,
-                    ty,
-                    shortcut,
-                    scale,
-                    if *enabled { dim() } else { disabled_color() },
-                );
+                let is_hovered = open.item == Some(i);
+                draw_command(canvas, *row, (label, shortcut), *checked, *enabled, is_hovered, scale);
             }
         }
     }
+}
+
+/// A command's row: its check box, its label and its shortcut, highlighted
+/// when hovered and greyed out when not enabled.
+fn draw_command(
+    canvas: &mut Canvas,
+    row: Rect,
+    (label, shortcut): (&str, &str),
+    checked: Option<bool>,
+    enabled: bool,
+    is_hovered: bool,
+    scale: Scale,
+) {
+    if is_hovered && enabled {
+        canvas.fill_rect(row.x + scale.px(), row.y, row.w - 2 * scale, row.h, theme::highlight());
+    }
+    let ty = row.y + (row.h - font::SIZE * scale) / 2;
+    if let Some(on) = checked {
+        draw_check(canvas, (row.x + 5 * scale, ty + scale.px()), on, enabled, scale);
+    }
+    let color = match (enabled, is_hovered) {
+        (false, _) => theme::disabled(),
+        (true, true) => ACCENT,
+        (true, false) => theme::text(),
+    };
+    canvas.text(row.x + 18 * scale, ty, label, scale, color);
+    let shortcut_x = row.x + row.w - 8 * scale - text_width(shortcut, scale);
+    canvas.text(shortcut_x, ty, shortcut, scale, if enabled { theme::muted() } else { theme::disabled() });
 }

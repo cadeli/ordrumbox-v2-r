@@ -395,7 +395,7 @@ fn lfo_now(track: &Track, tick: Option<u64>) -> Vec<(&'static str, f64)> {
             .iter()
             .filter_map(|target| {
                 let object = track.field(target.lfo_key)?;
-                Some((target.key, ordrumbox_core::lfo::value(object.as_object()?, tick as f64)))
+                Some((target.prop.key, ordrumbox_core::lfo::value(object.as_object()?, tick as f64)))
             })
             .collect(),
         None => Vec::new(),

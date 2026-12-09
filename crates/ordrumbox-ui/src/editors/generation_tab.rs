@@ -3,14 +3,16 @@
 
 use super::tables::{FX_DEFS, GENERATION_COMPOSE};
 use super::tables::{
-    GENERATION_ENGINE, GENERATION_GROOVY, GENERATION_MANUAL, GenerationRow, Prop, prop, track_select_options,
+    GENERATION_ENGINE, GENERATION_GROOVY, GENERATION_MANUAL, GenerationRow, Prop, prop, switch_label,
+    track_select_options,
 };
 use super::values::{EditorState, flag, index_of, moved_value, number, text_of};
 use super::{Choice, ComposeView};
 use crate::control::Format;
 use crate::font;
-use crate::panel::{GenerationTab, Id, Item, Kind, Rect, dim};
+use crate::panel::{GenerationTab, Id, Item, Kind, Rect};
 use crate::scale::Scale;
+use crate::theme;
 use crate::track_state::TrackState;
 use ordrumbox_core::drum_taxonomy::{InstrumentFamily, instrument_family};
 use ordrumbox_core::{Track, num};
@@ -56,8 +58,8 @@ fn simple_generation(
     let s = rows.scale;
     // Evolve and Lock exclude each other: a locked track shows Evolve off.
     let track_state = TrackState::of(track);
-    generation_toggle(rows, ("autoMode", "Evolve"), track_state == TrackState::Auto, state);
-    generation_toggle(rows, ("composeLock", "Lock"), track_state == TrackState::Locked, state);
+    generation_toggle(rows, "autoMode", track_state == TrackState::Auto, state);
+    generation_toggle(rows, "composeLock", track_state == TrackState::Locked, state);
     let r = rows.row();
     rows.label(r, "New line", None, false);
     let button = Kind::Button { label: font::REGENERATE.into(), on: false };
@@ -68,7 +70,7 @@ fn simple_generation(
     let simple_bottom = simple_part_bottom(rows.y, s);
     match compose {
         Some(view) => {
-            rows.text(&format!("{} / {}  (* = style)", view.style, view.shown.part), dim());
+            rows.text(&format!("{} / {}  (* = style)", view.style, view.shown.part), theme::muted());
             for p in GENERATION_COMPOSE.iter().filter(|p| SIMPLE_COMPOSE.contains(&p.key)) {
                 compose_slider(rows, track, view, p, state);
             }
@@ -77,15 +79,15 @@ fn simple_generation(
             variant_select(rows, track, state);
             generation_slider(rows, (track, moved), &GENERATION_DENSITY, state);
         }
-        None => rows.text("no part for this track in the pattern's style", dim()),
+        None => rows.text("no part for this track in the pattern's style", theme::muted()),
     }
     rows.y = rows.y.max(simple_bottom);
 }
 
 /// A yes/no setting `key` of the generation tab, shown as `label`.
-fn generation_toggle(rows: &mut Rows, (key, label): (&'static str, &str), on: bool, state: &EditorState) {
+fn generation_toggle(rows: &mut Rows, key: &'static str, on: bool, state: &EditorState) {
     let r = rows.row();
-    rows.label(r, label, Some(key), state.selected_prop == Some(key));
+    rows.label(r, switch_label(key).unwrap_or(key), Some(key), state.selected_prop == Some(key));
     rows.items.push(Item::new(Some(Id::Toggle(key)), rows.field(r, 36 * rows.scale), Kind::Toggle { on }));
 }
 
@@ -141,7 +143,7 @@ fn advanced_generation(
             // A drum line comes from its style (Compose); a melodic one has them above.
             GenerationRow::Select("autoVariant", _) | GenerationRow::Slider(Prop { key: "autoDensity", .. }) => {}
             GenerationRow::Slider(p) => generation_slider(rows, (track, moved), p, state),
-            GenerationRow::Toggle(key, label) => generation_toggle(rows, (key, label), flag(track, key), state),
+            GenerationRow::Toggle(key, _) => generation_toggle(rows, key, flag(track, key), state),
             GenerationRow::Select(key, label) => {
                 let values = track_select_options(key).0;
                 let selected = index_of(&values, &text_of(track, key));
@@ -239,7 +241,11 @@ pub(super) fn variant_select(rows: &mut Rows, track: &Track, state: &EditorState
     let values = variant_options(track);
     let selected = index_of(&values, &text_of(track, key));
     let choice = Choice { values, labels: Vec::new(), selected };
-    rows.select_row("Variant", (Some(key), state.selected_prop == Some(key)), (key, 120, choice.kind()));
+    rows.select_row(
+        switch_label(key).unwrap_or(key),
+        (Some(key), state.selected_prop == Some(key)),
+        (key, 120, choice.kind()),
+    );
 }
 
 /// The variants a melodic track can play (`""`: its style's).

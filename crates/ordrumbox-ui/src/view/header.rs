@@ -8,7 +8,7 @@
 
 use crate::canvas::text_width;
 use crate::frame::{HEADER_CONTROLS_HEIGHT, content_top, margin};
-use crate::panel::hardware::CARD_HEAD;
+use crate::panel::hardware::{CARD_HEAD, CARD_HEAD_GAP, CARD_PAD, column_width};
 use crate::panel::{Rect, ViewButton};
 use crate::scale::Scale;
 use ordrumbox_core::Macro;
@@ -91,14 +91,9 @@ impl HeaderCard {
 
 /// The space between the metal's edge and the cards (at scale 1).
 pub(super) const METAL_PAD: i32 = 4;
-/// The space inside a card around its controls, between two cards, between
-/// two columns of a card and two controls of a row (at scale 1).
-pub(super) const CARD_PAD: i32 = 6;
 const CARD_GAP: i32 = 6;
 pub(super) const COLUMN_GAP: i32 = 6;
 pub(super) const CONTROL_GAP: i32 = 4;
-/// The space under a card's title band (at scale 1).
-const HEAD_GAP: i32 = 4;
 /// A row of buttons or lists: its height, and where the two rows start
 /// under the title band (at scale 1).
 pub(super) const ROW_H: i32 = 20;
@@ -208,7 +203,7 @@ impl Cards {
 
     /// Where a card's controls start: under its title band.
     fn content_top(&self) -> i32 {
-        self.top + (CARD_HEAD + HEAD_GAP) * self.s
+        self.top + (CARD_HEAD + CARD_HEAD_GAP) * self.s
     }
 
     /// A row of controls `widths` wide (at scale 1) at the column's left,
@@ -239,7 +234,7 @@ impl Cards {
     /// A knob's column, `min_w` wide at least (at scale 1), and as wide as its label.
     pub(super) fn knob(&mut self, label: &str, min_w: i32) -> Rect {
         let s = self.s;
-        let w = (min_w * s).max(text_width(label, s) + 4 * s);
+        let w = column_width(min_w, label, s);
         let rect = Rect::new(self.x, self.content_top(), w, KNOB_H * s);
         self.x += w + COLUMN_GAP * s;
         rect
@@ -349,7 +344,7 @@ impl HeaderControls {
     #[must_use]
     pub fn spectrum(&self, s: Scale) -> Rect {
         let card = self.card(HeaderCard::Spectrum);
-        let top = card.y + (CARD_HEAD + HEAD_GAP) * s;
+        let top = card.y + (CARD_HEAD + CARD_HEAD_GAP) * s;
         let bottom = card.y + card.h - CARD_PAD * s;
         Rect::new(card.x + CARD_PAD * s, top, (card.w - 2 * CARD_PAD * s).max(0), (bottom - top).max(0))
     }

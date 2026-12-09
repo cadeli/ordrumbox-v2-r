@@ -16,7 +16,7 @@ use crate::canvas::{Canvas, Rgb};
 use crate::control::Spec;
 use crate::output;
 use crate::panel::Rect;
-use crate::panel::hardware::{self, CARD_HEAD};
+use crate::panel::hardware::{self, CARD_HEAD, card_title_y};
 use crate::scale::Scale;
 use crate::{scroll_thumb, theme};
 use ordrumbox_core::Track;
@@ -93,40 +93,40 @@ impl TrackKnob {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TrackStrip {
     /// The track it shows.
-    pub track: usize,
-    pub back: Rect,
-    pub name: Rect,
+    pub(crate) track: usize,
+    pub(crate) back: Rect,
+    pub(crate) name: Rect,
     /// The knobs, in the order of [`TRACK_KNOBS`].
-    pub knobs: [Rect; 3],
-    pub mute: Rect,
-    pub solo: Rect,
-    pub fader: Rect,
-    pub meter: Rect,
+    pub(crate) knobs: [Rect; 3],
+    pub(crate) mute: Rect,
+    pub(crate) solo: Rect,
+    pub(crate) fader: Rect,
+    pub(crate) meter: Rect,
 }
 
 /// Where a return's strip parts are: its knobs, then its level fader.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReturnStrip {
-    pub back: Rect,
-    pub name: Rect,
-    pub knobs: Vec<Rect>,
-    pub fader: Rect,
+    pub(crate) back: Rect,
+    pub(crate) name: Rect,
+    pub(crate) knobs: Vec<Rect>,
+    pub(crate) fader: Rect,
 }
 
 /// Where the master's parts are.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct MasterStrip {
     /// The strip, down to the others' foot.
-    pub back: Rect,
+    pub(crate) back: Rect,
     /// The fader's card at the mixer's foot, beside the spectrum and as high.
-    pub fader_back: Rect,
-    pub name: Rect,
+    pub(crate) fader_back: Rect,
+    pub(crate) name: Rect,
     /// Pre-gain, the compressor's six knobs, the two filters.
-    pub knobs: [Rect; 9],
-    pub bypass: Rect,
-    pub curve: Rect,
-    pub fader: Rect,
-    pub meter: Rect,
+    pub(crate) knobs: [Rect; 9],
+    pub(crate) bypass: Rect,
+    pub(crate) curve: Rect,
+    pub(crate) fader: Rect,
+    pub(crate) meter: Rect,
 }
 
 /// Where everything of the mixer is, in the main editor's region.
@@ -134,19 +134,19 @@ pub struct MasterStrip {
 pub struct MixerLayout {
     scale: Scale,
     /// The track strips shown, from the first one scrolled to.
-    pub tracks: Vec<TrackStrip>,
+    pub(crate) tracks: Vec<TrackStrip>,
     /// How many track strips fit across.
-    pub fits: usize,
+    pub(crate) fits: usize,
     /// The track strips' scroll bar, under them (drawn when they do not all fit).
-    pub scroll_bar: Rect,
+    pub(crate) scroll_bar: Rect,
     /// The first track strip shown, and the tracks.
     first: usize,
     track_count: usize,
     /// The echo's strip, then the reverb's.
-    pub returns: [ReturnStrip; 2],
-    pub master: MasterStrip,
+    pub(crate) returns: [ReturnStrip; 2],
+    pub(crate) master: MasterStrip,
     /// The master's spectrum, under every strip, left of the master's fader.
-    pub spectrum: Rect,
+    pub(crate) spectrum: Rect,
     /// The region, all on the metal.
     area: Rect,
 }
@@ -185,20 +185,12 @@ impl MixerLayout {
             (tracks_right - area.x).max(0),
             SCROLL_BAR * s,
         );
-        let returns = [
-            return_strip(
-                Rect::new(echo_x, area.y, strip_w, strips_bottom - area.y),
-                output::ECHO_CONTROLS - 1,
-                fader_h,
-                s,
-            ),
-            return_strip(
-                Rect::new(reverb_x, area.y, strip_w, strips_bottom - area.y),
-                output::RETURNS.len() - output::ECHO_CONTROLS - 1,
-                fader_h,
-                s,
-            ),
-        ];
+        let [echo, reverb] = output::return_controls();
+        let returns = [(echo_x, echo), (reverb_x, reverb)].map(|(x, controls)| {
+            // Its knobs, its level on the fader.
+            let knob_count = controls.len().saturating_sub(1);
+            return_strip(Rect::new(x, area.y, strip_w, strips_bottom - area.y), knob_count, fader_h, s)
+        });
         let fader_back = Rect::new(right - strip_w, spectrum_top, strip_w, area_bottom - spectrum_top);
         let master =
             master_strip(Rect::new(master_x, area.y, master_w, strips_bottom - area.y), fader_back, fader_h, s);
@@ -278,7 +270,17 @@ pub fn value_line(fader: Rect, s: Scale) -> Rect {
 
 /// The name of a strip in `back`, in its card's title band.
 fn name_rect(back: Rect, s: Scale) -> Rect {
-    Rect::new(back.x + 4 * s, back.y + (CARD_HEAD * s - 8 * s) / 2 + s.px(), back.w - 8 * s, 10 * s)
+    Rect::new(back.x + 4 * s, card_title_y(back.y, s), back.w - 8 * s, 10 * s)
+}
+
+/// Knob row `row` of a column `w` wide at `x`, of a strip whose top is `top`.
+fn knob_rect(x: i32, w: i32, top: i32, row: i32, s: Scale) -> Rect {
+    Rect::new(x + 2 * s, knob_row(top, row, s), w - 4 * s, KNOB_HEIGHT * s - 2 * s)
+}
+
+/// The width of a fader in a column `w` wide, its meter beside it.
+fn fader_beside_meter(w: i32, s: Scale) -> i32 {
+    w - 4 * s - (METER_WIDTH + 6) * s
 }
 
 /// The meter beside a fader.
@@ -288,10 +290,10 @@ fn meter_rect(fader: Rect, s: Scale) -> Rect {
 }
 
 fn track_strip(track: usize, back: Rect, fader_h: i32, s: Scale) -> TrackStrip {
-    let knob = |row: i32| Rect::new(back.x + 2 * s, knob_row(back.y, row, s), back.w - 4 * s, KNOB_HEIGHT * s - 2 * s);
+    let knob = |row: i32| knob_rect(back.x, back.w, back.y, row, s);
     let (bw, bh) = (BUTTON_SIZE.0 * s, BUTTON_SIZE.1 * s);
     let buttons_y = knob_row(back.y, 3, s) + (KNOB_HEIGHT * s - bh) / 2;
-    let fader = fader_rect(back.x + 2 * s, back.w - 4 * s - (METER_WIDTH + 6) * s, back.y, fader_h, s);
+    let fader = fader_rect(back.x + 2 * s, fader_beside_meter(back.w, s), back.y, fader_h, s);
     TrackStrip {
         track,
         back,
@@ -305,9 +307,7 @@ fn track_strip(track: usize, back: Rect, fader_h: i32, s: Scale) -> TrackStrip {
 }
 
 fn return_strip(back: Rect, knob_count: usize, fader_h: i32, s: Scale) -> ReturnStrip {
-    let knobs = (0..knob_count as i32)
-        .map(|row| Rect::new(back.x + 2 * s, knob_row(back.y, row, s), back.w - 4 * s, KNOB_HEIGHT * s - 2 * s))
-        .collect();
+    let knobs = (0..knob_count as i32).map(|row| knob_rect(back.x, back.w, back.y, row, s)).collect();
     ReturnStrip {
         back,
         name: name_rect(back, s),
@@ -321,7 +321,7 @@ fn master_strip(back: Rect, fader_back: Rect, fader_h: i32, s: Scale) -> MasterS
     let column = STRIP_WIDTH * s;
     let knobs = std::array::from_fn(|i| {
         let (col, row) = ((i as i32) % MASTER_COLUMNS, (i as i32) / MASTER_COLUMNS);
-        Rect::new(back.x + col * column + 2 * s, knob_row(back.y, row, s), column - 4 * s, KNOB_HEIGHT * s - 2 * s)
+        knob_rect(back.x + col * column, column, back.y, row, s)
     });
     let row3 = knob_row(back.y, 3, s);
     let (bw, bh) = (BYPASS_SIZE.0 * s, BYPASS_SIZE.1 * s);
@@ -331,7 +331,7 @@ fn master_strip(back: Rect, fader_back: Rect, fader_h: i32, s: Scale) -> MasterS
     let curve_x = bypass.x + bw + 8 * s;
     let curve_h = (CURVE_SIZE.1 * s).min(back.y + back.h - 4 * s - (row3 + 2 * s)).max(0);
     let curve = Rect::new(curve_x, row3 + 2 * s, (CURVE_SIZE.0 * s).min(plots_right - curve_x).max(0), curve_h);
-    let fader_w = column - 4 * s - (METER_WIDTH + 6) * s;
+    let fader_w = fader_beside_meter(column, s);
     let fader = Rect::new(fader_back.x + 2 * s, fader_back.y + SPECTRUM_MARGIN * s, fader_w, fader_h);
     MasterStrip { back, fader_back, name: name_rect(back, s), knobs, bypass, curve, fader, meter: meter_rect(fader, s) }
 }
