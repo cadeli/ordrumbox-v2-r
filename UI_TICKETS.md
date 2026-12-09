@@ -24,7 +24,7 @@ un ordre.
 | UI-03 | Carte VIEW complète et sans trou | P1 | manquant | S | 1 | ✅ fait (SONG) |
 | UI-04 | Contrôles de live toujours accessibles | P1 | manquant | M | 1 | ✅ fait |
 | UI-05 | Groove global au niveau du motif | P2 | manquant | L | 2 | ✅ fait (option A) |
-| UI-06 | Cases M/S/A/L et touches cohérentes | P2 | cohérence | S | 2 | à faire |
+| UI-06 | Cases M/S/A/L et touches cohérentes | P2 | cohérence | S | 2 | ✅ fait (option A, symboles) |
 | UI-07 | Lever les homonymes « Auto » | P2 | cohérence | S | 2 | à faire |
 | UI-08 | Un seul canal pour message, aide et toast | P2 | redondance | M | 2 | à faire |
 | UI-09 | Sélecteurs de performance + filtre de liste | P2 | inadapté | M | 2 | à faire |
@@ -40,7 +40,7 @@ un ordre.
 | UI-19 | Boutons NOTE et TRACK dans la carte VIEW | P2 | manquant | S | 2 | à faire |
 | UI-20 | La boucle suit le mode, pas la vue | P1 | cohérence | S | 1 | ✅ fait (option A) |
 
-Ordre conseillé : **UI-01, UI-02, UI-03, UI-04 et UI-20 sont faits** (toute la vague 1), ainsi que **UI-05** et **UI-18**. Reprendre à **6**, puis 7, 10, 11, 19
+Ordre conseillé : **UI-01, UI-02, UI-03, UI-04 et UI-20 sont faits** (toute la vague 1), ainsi que **UI-05**, **UI-06** et **UI-18**. Reprendre à **7**, puis 10, 11, 19
 (petits et sans arbitrage), puis 8, 9 et 5 (plus structurants), enfin la vague 3. Les tickets à
 arbitrage (UI-05, UI-08, UI-13, UI-14, UI-15, UI-16) se tranchent ensemble : plusieurs
 touchent la règle « aucun décalage de mise en page ». D1 (option A) et D2 (badges) sont tranchées.
@@ -238,7 +238,7 @@ touchent la règle « aucun décalage de mise en page ». D1 (option A) et D2 (b
 - **Reste** : les captures `docs/images/screenshots/header.png` et `window-grid.png` ne montrent pas encore la
   liste de groove ni le bouton GRV.
 
-### UI-06 — Cases M/S/A/L et touches cohérentes
+### UI-06 — Cases M/S/A/L et touches cohérentes — ✅ fait (option A, symboles)
 
 - **Priorité** : P2 — **Type** : cohérence — **Effort** : S
 - **Où** : `crates/ordrumbox-ui/src/view/grid.rs` (`draw_switches` : cases `M`, `S`, `A`, `L`),
@@ -257,6 +257,16 @@ touchent la règle « aucun décalage de mise en page ». D1 (option A) et D2 (b
 - **Tests** : `ui/tests.rs` sur `shortcut` (M/S/A/L) ; un test de table `box_label → commande` ;
   hints de `session_hints.rs`.
 - **Risques** : AZERTY (A et Z sont des touches de jeu) ; ne pas prendre `A` sans modificateur.
+- **Correction** (option A, adaptée à la place) : les mots `AUTO` / `LOCK` ne tiennent pas dans une
+  case (au plus 14 px par unité d'échelle, une lettre de 8) ; les deux cases sans touche portent un
+  symbole, dessiné dans `font/symbols.rs` : `↻` (`font::AUTO_MODE`) pour le mode auto, un cadenas
+  (`font::LOCKED`) pour le verrou. `TrackBox::label` dit ce que montre chaque case ; `M` et `S`
+  restent des lettres, car ce sont leurs touches. `L` reste l'accent, sans case qui le contredise.
+  L'aide au survol nomme la case (`MUTE`, `SOLO`, `AUTO`, `LOCK`) et dit sa touche quand elle en a
+  une (« M: the cursor's track »).
+- **Tests** : `ui/tests.rs`, `a_letter_on_a_switch_box_is_its_key` (une lettre seule sur une case
+  est la touche de sa commande, et une case sans touche ne montre pas de lettre) ; le test des
+  symboles de `font.rs` couvre les deux nouveaux.
 
 ### UI-07 — Lever les homonymes « Auto »
 

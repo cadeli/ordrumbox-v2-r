@@ -1,5 +1,5 @@
 //! The symbols the views draw that the built-in font lacks (arrows,
-//! triangles, a note), drawn here in pixels on the font's cell and scaled
+//! triangles, a note, a loop, a padlock), drawn here in pixels on the font's cell and scaled
 //! like its glyphs. A font that has one draws its own.
 
 use super::{Glyph, SIZE, advance};
@@ -14,6 +14,8 @@ const SYMBOLS: &[(char, [&str; SIZE as usize])] = &[
     ('◄', ["......", "...#..", "..##..", ".###..", "..##..", "...#..", "......", "......"]),
     ('▼', ["......", "......", "#####.", ".###..", "..#...", "......", "......", "......"]),
     ('♫', [".####.", ".#..#.", ".#..#.", ".#..#.", "##.##.", "##.##.", "......", "......"]),
+    ('↻', ["......", ".##.#.", "#..##.", "#.###.", "#...#.", "#...#.", ".###..", "......"]),
+    ('🔒', ["......", ".###..", ".#.#..", "#####.", "##.##.", "##.##.", "#####.", "......"]),
 ];
 
 /// The glyph of `c` in cells of `quarters` quarters of a scale unit, if it

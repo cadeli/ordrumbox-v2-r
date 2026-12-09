@@ -40,6 +40,10 @@ pub const NEXT: &str = "\u{25ba}";
 pub const UNFOLDED: &str = "\u{25bc}";
 /// Between a value set and the value it plays as.
 pub const PLAYS_AS: &str = "\u{2192}";
+/// A track in auto mode: a new line every loop.
+pub const AUTO_MODE: &str = "\u{21bb}";
+/// A locked track: nothing changes its notes.
+pub const LOCKED: &str = "\u{1f512}";
 
 /// A rasterised glyph: coverage (0–255) rows, and where they go in the cell.
 #[derive(Debug)]
@@ -159,7 +163,7 @@ mod tests {
     #[test]
     fn the_built_in_font_has_every_character_the_views_draw() {
         let font = Loaded::built_in().font;
-        let symbols = [REGENERATE, PREVIOUS, NEXT, UNFOLDED, PLAYS_AS].concat();
+        let symbols = [REGENERATE, PREVIOUS, NEXT, UNFOLDED, PLAYS_AS, AUTO_MODE, LOCKED].concat();
         let text = (' '..='~').chain("→←↔—–×±·…°µéÉàç".chars()).chain(symbols.chars());
         let missing: String =
             text.filter(|&c| font.lookup_glyph_index(c) == 0 && symbols::glyph(c, 4).is_none()).collect();

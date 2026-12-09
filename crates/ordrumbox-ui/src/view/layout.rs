@@ -3,6 +3,7 @@
 use super::{BEATS_PER_PAGE, BeatWindow, LABEL_CHARS, MIN_STEP_WIDTH, PAGE_BEATS, PAGE_STEPS_PER_BEAT, VOLUME_WIDTH};
 use crate::canvas::text_width;
 use crate::editors;
+use crate::font;
 use crate::frame::{body_top, footer_top, margin};
 use crate::panel::{Rect, row_at};
 use crate::pattern_ruler::PatternRuler;
@@ -94,6 +95,18 @@ impl TrackBox {
             Self::Solo => (1, 0),
             Self::Auto => (0, 1),
             Self::Lock => (1, 1),
+        }
+    }
+
+    /// What it shows: a letter only where that letter is the key of the box
+    /// (M, S), a symbol where the box has no key.
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Mute => "M",
+            Self::Solo => "S",
+            Self::Auto => font::AUTO_MODE,
+            Self::Lock => font::LOCKED,
         }
     }
 

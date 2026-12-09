@@ -11,6 +11,26 @@ fn standalone_ui(library: ordrumbox_core::Library) -> Ui {
 }
 
 #[test]
+fn a_letter_on_a_switch_box_is_its_key() {
+    use crate::view::TrackBox;
+    let boxes = [
+        (TrackBox::Mute, Some(Command::Mute)),
+        (TrackBox::Solo, Some(Command::Solo)),
+        (TrackBox::Auto, None),
+        (TrackBox::Lock, None),
+    ];
+    for (b, command) in boxes {
+        let mut chars = b.label().chars();
+        let letter = chars.next().filter(|c| c.is_ascii_uppercase() && chars.next().is_none());
+        match (letter, command) {
+            (Some(c), Some(_)) => assert_eq!(shortcut(Key::Letter(c), Modifiers::default()), command, "{b:?}"),
+            (None, None) => {}
+            _ => panic!("{b:?} shows {:?}: a letter only where it is the box's key", b.label()),
+        }
+    }
+}
+
+#[test]
 fn shortcuts_follow_the_command_modifier() {
     let shortcut = |key, shift, control| shortcut(key, Modifiers { shift, control, ..Modifiers::default() });
     assert_eq!(shortcut(Key::Letter('Z'), false, true), Some(Command::Undo));

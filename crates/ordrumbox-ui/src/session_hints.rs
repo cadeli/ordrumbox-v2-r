@@ -54,10 +54,10 @@ const BYPASSED_HINT: &str = "BYP   click: play this lane again (it was bypassed)
 /// What the mouse does on `spot`, in the grid.
 const fn grid_hint(spot: Spot) -> &'static str {
     match spot {
-        Spot::Mute(_) => "M   click: mute the track   right-click: track menu",
-        Spot::Solo(_) => "S   click: solo the track   right-click: track menu",
-        Spot::Auto(_) => "A   click: auto mode (Evolve writes it a new line every loop)   right-click: track menu",
-        Spot::Lock(_) => "L   click: lock the track (nothing changes its notes)   right-click: track menu",
+        Spot::Mute(_) => "MUTE   click: mute the track   M: the cursor's track   right-click: track menu",
+        Spot::Solo(_) => "SOLO   click: solo the track   S: the cursor's track   right-click: track menu",
+        Spot::Auto(_) => "AUTO   click: auto mode (Evolve writes it a new line every loop)   right-click: track menu",
+        Spot::Lock(_) => "LOCK   click: lock the track (nothing changes its notes)   right-click: track menu",
         Spot::Name(_) => {
             "TRACK   click: edit it   double-click: piano roll   drag: move the row   right-click: rename, copy, delete..."
         }

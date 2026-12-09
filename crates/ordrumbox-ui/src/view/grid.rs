@@ -153,26 +153,26 @@ fn draw_switches(canvas: &mut Canvas, track: &Track, i: usize, view: &View, layo
     let mute_color = if shown.mute { MUTE_ON } else { mute_live_color() };
     let state = TrackState::of(track);
     let boxes = [
-        (TrackBox::Mute, "M", mute.then_some(mute_color), taken.mute),
-        (TrackBox::Solo, "S", shown.solo.then_some(SOLO_ON), taken.solo),
-        (TrackBox::Auto, "A", (state == TrackState::Auto).then_some(AUTO), false),
-        (TrackBox::Lock, "L", (state == TrackState::Locked).then(theme::muted), false),
+        (TrackBox::Mute, mute.then_some(mute_color), taken.mute),
+        (TrackBox::Solo, shown.solo.then_some(SOLO_ON), taken.solo),
+        (TrackBox::Auto, (state == TrackState::Auto).then_some(AUTO), false),
+        (TrackBox::Lock, (state == TrackState::Locked).then(theme::muted), false),
     ];
-    for (b, letter, lit, is_taken_back) in boxes {
-        draw_switch_box(canvas, layout.box_rect(i, b), letter, lit, is_taken_back);
+    for (b, lit, is_taken_back) in boxes {
+        draw_switch_box(canvas, layout.box_rect(i, b), b.label(), lit, is_taken_back);
     }
     mute
 }
 
-/// One switch box: filled with `lit` when on, its letter centred when it fits,
+/// One switch box: filled with `lit` when on, its label centred when it fits,
 /// and a corner mark when its lane's control took it back.
-fn draw_switch_box(canvas: &mut Canvas, r: Rect, letter: &str, lit: Option<Rgb>, is_taken_back: bool) {
+fn draw_switch_box(canvas: &mut Canvas, r: Rect, label: &str, lit: Option<Rgb>, is_taken_back: bool) {
     canvas.fill_rect(r.x, r.y, r.w, r.h, lit.unwrap_or_else(box_off_color));
     let letter_scale = Scale::whole((r.w / 10).max(1));
     let inset = (r.w - 8 * letter_scale) / 2;
     if inset >= 0 {
         let letter_color = if lit.is_some() { background_color() } else { theme::muted() };
-        canvas.text(r.x + inset, r.y + inset, letter, letter_scale, letter_color);
+        canvas.text(r.x + inset, r.y + inset, label, letter_scale, letter_color);
     }
     if is_taken_back {
         // Taken back from its lane: a corner mark, as on the panels' controls.
