@@ -353,6 +353,11 @@ impl SynthVoice {
         }
     }
 
+    /// Stop now (a PANIC): the voice makes no sound from the next block on.
+    pub fn silence(&mut self) {
+        self.active = false;
+    }
+
     /// ADD the next `left.len()` frames to `left`/`right`; `first_frame` is
     /// the clock position of the first one (in frames at `sample_rate`).
     /// The random wave of the oscillators holds frames of `source`, one a

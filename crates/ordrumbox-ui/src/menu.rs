@@ -87,6 +87,8 @@ pub enum Command {
     TapTempo,
     /// F9: a click on every beat.
     Metronome,
+    /// Every voice cut now, without stopping the transport.
+    Panic,
     /// Shift+F5–F9: a Perform trigger armed for the next loop.
     Perform(ordrumbox_core::Trigger),
     /// Perform mode played by itself, loop after loop, on the pattern.

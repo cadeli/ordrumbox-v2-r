@@ -93,6 +93,13 @@ impl Spec {
         Self::new(Style::Stepper, min, max, step, default)
     }
 
+    /// The same control shown another way: its range, step and default kept,
+    /// its style (a knob, a slider…) changed.
+    #[must_use]
+    pub const fn styled(self, style: Style) -> Self {
+        Self { style, ..self }
+    }
+
     /// No default: a double-click unsets the setting (a compose setting
     /// then follows its style).
     pub const fn unset_by_default(self) -> Self {

@@ -364,8 +364,16 @@ mod tests {
     #[test]
     fn every_fader_has_the_same_height() {
         let s = mixer_session(3);
-        let ids = [Id::TrackVolume(0), Id::Returns("echoLevel"), Id::Returns("reverbLevel"), Id::Master("volume")];
-        let heights: Vec<i32> = ids.iter().map(|id| rect_of(&s, *id).h).collect();
+        // The header's master is a knob: the mixer's faders are the tracks'
+        // volumes, the two returns and the master.
+        let heights: Vec<i32> = s
+            .panel_layout(SIZE.0, SIZE.1, SIZE.2)
+            .items
+            .iter()
+            .filter(|item| matches!(&item.kind, Kind::Value { spec, .. } if spec.style == crate::control::Style::Fader))
+            .map(|item| item.rect.h)
+            .collect();
+        assert!(!heights.is_empty(), "the mixer's faders are found");
         assert!(heights.iter().all(|&h| h == heights[0]), "one height for every fader: {heights:?}");
     }
 

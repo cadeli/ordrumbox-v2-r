@@ -263,6 +263,11 @@ impl SampleVoice {
         };
     }
 
+    /// Stop now (a PANIC): the voice makes no sound from the next block on.
+    pub fn silence(&mut self) {
+        self.stage = Stage::Idle;
+    }
+
     /// Fade out quickly (15 ms to -60 dB) and stop.
     pub fn release(&mut self, sample_rate: f32) {
         if !self.is_active() || self.stage == Stage::Release {

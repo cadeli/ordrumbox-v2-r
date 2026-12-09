@@ -453,6 +453,24 @@ impl Engine {
         self.end_notes(None);
     }
 
+    /// Cut every voice now (a PANIC), without touching the pass: the sample
+    /// and synth voices stop, the live notes queued wait no more, and the
+    /// MIDI notes held are ended, the master bus's filters
+    /// forget the cut sound. The effect tails ring on.
+    pub fn panic(&mut self) {
+        for voice in &mut self.voices {
+            voice.silence();
+        }
+        for synth in &mut self.synths {
+            synth.silence();
+        }
+        self.end_notes(None);
+        self.live.clear();
+        self.live_next = 0;
+        // The bus's low cut would turn the drop to silence into a thump.
+        self.master.clear();
+    }
+
     pub fn is_playing(&self) -> bool {
         self.current.is_some()
     }

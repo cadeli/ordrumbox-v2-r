@@ -19,7 +19,7 @@ use super::session_labels::style_label;
 use super::session_panel::PanelLayout;
 use super::session_types::{PlayMode, Workspace};
 use crate::canvas::{Canvas, Rgb, fit};
-use crate::control::Spec;
+use crate::control::{Spec, Style};
 use crate::font;
 use crate::menu::Command;
 use crate::panel::hardware::CARD_HEAD;
@@ -220,7 +220,8 @@ impl Session {
         }
     }
 
-    /// The mode switch, PLAY, REC and the tempo knob.
+    /// The mode switch, PLAY, REC, the tempo knob and the master volume; in
+    /// the band, PANIC, the metronome and tap tempo.
     fn transport_items(&self, layout: &mut PanelLayout, c: &HeaderControls) {
         let song = self.is_song_mode();
         let modes = [PlayMode::Pattern, PlayMode::Song];
@@ -241,6 +242,18 @@ impl Session {
         let bpm = self.tempo();
         let kind = Kind::Value { spec, value: bpm, label: Some("BPM".into()), text: num::text(bpm), lfo: false };
         layout.items.push(Item::new(Some(Id::Bpm), c.bpm, kind));
+        let volume = crate::output::VOLUME;
+        let master = f64::from(self.output_panel.master().master);
+        let spec = volume.spec.styled(Style::Knob);
+        let text = volume.format.value(master, volume.unit);
+        let kind = Kind::Value { spec, value: master, label: Some("MASTER".into()), text, lfo: false };
+        layout.items.push(Item::new(Some(Id::Master(volume.key)), c.master, kind));
+        let panic = Kind::Button { label: "PANIC".into(), on: false };
+        layout.items.push(Item::new(Some(Id::Panic), c.panic, panic));
+        let click = Kind::Button { label: "CLICK".into(), on: self.transport.is_metronome_on };
+        layout.items.push(Item::new(Some(Id::Command(Command::Metronome)), c.metronome, click));
+        let tap = Kind::Button { label: "TAP".into(), on: false };
+        layout.items.push(Item::new(Some(Id::Command(Command::TapTempo)), c.tap, tap));
     }
 
     /// The live card: the LEDs of Evolve (the tracks in auto get new lines
@@ -429,6 +442,33 @@ mod tests {
     }
 
     #[test]
+    fn the_live_controls_stay_in_the_header_in_every_view() {
+        let mut s = session();
+        for song_view in [false, true] {
+            if song_view {
+                s.toggle_song_view();
+            }
+            let items = s.panel_layout(SIZE.0, SIZE.1, SIZE.2).items;
+            for id in [Id::Master("volume"), Id::Panic, Id::Command(Command::Metronome), Id::Command(Command::TapTempo)]
+            {
+                assert!(items.iter().any(|item| item.id == Some(id)), "song view {song_view}: {id:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_header_master_is_the_mixer_master_a_setting_not_an_undo_step() {
+        let mut s = session();
+        let rect = crate::panel::find(&s.panel_layout(SIZE.0, SIZE.1, SIZE.2).items, Id::Master("volume"))
+            .map(|item| item.rect)
+            .unwrap();
+        assert!(s.wheel(SIZE, rect.x + rect.w / 2, rect.y + 10, -10, false, false));
+        assert!((s.output_panel.master().master - 0.9).abs() < 1e-6, "one value, the mixer's");
+        assert!(s.saving.master.pending(), "saved with the master settings");
+        assert!(s.message.ends_with("(not undoable)"), "a setting, as in the mixer: {}", s.message);
+    }
+
+    #[test]
     fn the_badges_fit_their_bands_beside_the_titles() {
         let inside = |inner: Rect, outer: Rect| {
             inner.x >= outer.x
@@ -466,6 +506,12 @@ mod tests {
                     let chip = view::badge_chip(x, y_of(r), word, s);
                     assert!(inside(chip, band(r)), "scale {s}: {card:?} {word}");
                     assert!(chip.x > title_end, "scale {s}: {card:?} {word}");
+                    // The mode badge leaves the live buttons their room.
+                    if card == HeaderCard::Transport {
+                        for control in [c.panic, c.metronome, c.tap] {
+                            assert!(control.x + control.w <= chip.x, "scale {s}: {control:?} under {word}");
+                        }
+                    }
                 }
             }
         }

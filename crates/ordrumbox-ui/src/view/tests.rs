@@ -91,7 +91,8 @@ fn the_header_cards_are_apart_on_the_metal_and_hold_their_controls() {
                 assert!(inside(*r, c.card(card)), "scale {scale}: {card:?} {r:?}");
             }
         };
-        in_card(HeaderCard::Transport, &[c.mode[0], c.mode[1], c.play, c.record, c.bpm]);
+        in_card(HeaderCard::Transport, &[c.mode[0], c.mode[1], c.play, c.record, c.bpm, c.master]);
+        in_card(HeaderCard::Transport, &[c.panic, c.metronome, c.tap]);
         in_card(HeaderCard::Pattern, &[c.pattern, c.beats, c.song()]);
         in_card(HeaderCard::Pattern, &c.pattern_buttons);
         in_card(HeaderCard::Edit, &c.edit_buttons);
@@ -103,6 +104,9 @@ fn the_header_cards_are_apart_on_the_metal_and_hold_their_controls() {
         in_card(HeaderCard::Live, c.triggers.as_flattened());
         let band = |r: Rect| r.y + r.h <= c.card(HeaderCard::Live).y + CARD_HEAD * scale;
         assert!(band(c.perform) && band(c.evolve), "scale {scale}: the LEDs in the title band");
+        let transport = c.card(HeaderCard::Transport);
+        let in_band = |r: Rect| r.y >= transport.y && r.y + r.h <= transport.y + CARD_HEAD * scale;
+        assert!(in_band(c.panic) && in_band(c.metronome) && in_band(c.tap), "scale {scale}: the live buttons");
         for (i, a) in c.triggers.as_flattened().iter().enumerate() {
             for b in &c.triggers.as_flattened()[i + 1..] {
                 assert!(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y, "scale {scale}");

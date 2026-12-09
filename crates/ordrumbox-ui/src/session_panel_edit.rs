@@ -393,6 +393,7 @@ impl Session {
             Id::LoadSample => self.open_picker(Purpose::ReplaceTrackSample),
             Id::SongButton(button) => self.song_button(button),
             Id::Transport => self.toggle_play(),
+            Id::Panic => self.panic(),
             Id::RecordAutomation => self.toggle_automation_recording(),
             Id::View(i) => self.show_view(i),
             Id::Mode(mode) => self.switch_mode(mode),

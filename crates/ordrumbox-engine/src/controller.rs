@@ -575,6 +575,11 @@ impl Controller {
         self.varied_next = None;
     }
 
+    /// Cut every voice now, leaving the transport and the pass alone (a PANIC).
+    pub fn panic(&mut self) {
+        lock(&self.link.inbox).panic = true;
+    }
+
     pub fn is_playing(&self) -> bool {
         self.playing
     }

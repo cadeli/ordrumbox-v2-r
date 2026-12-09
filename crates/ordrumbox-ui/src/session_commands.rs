@@ -222,6 +222,7 @@ impl Session {
             C::Fullscreen => self.toggle_fullscreen(),
             C::TapTempo => self.tap_tempo(),
             C::Metronome => self.toggle_metronome(),
+            C::Panic => self.panic(),
             C::Perform(trigger) => self.trigger_perform(trigger),
             C::PerformAuto => self.toggle_perform_auto(),
             C::ClearLoop => self.clear_loop(self.mode_loop()),

@@ -122,6 +122,21 @@ fn stop_releases_the_voices() {
 }
 
 #[test]
+fn panic_cuts_every_voice_and_the_pass_plays_on() {
+    let mut engine = long_sample_engine();
+    engine.play(pass(0, &[0], 48_000));
+    assert!(peak(&render(&mut engine, 1000)) > 0.5, "the sample sounds");
+    engine.panic();
+    let after = render(&mut engine, 1000);
+    assert_eq!(engine.voices.iter().filter(|v| v.is_active()).count(), 0);
+    // The strip filter rings under a millisecond after the cut, then nothing.
+    let ring = 64;
+    assert!(peak(&after[ring..]) < 1e-6, "silent at once: {}", peak(&after[ring..]));
+    assert!(engine.is_playing(), "the pass is untouched");
+    assert_eq!(engine.position().map(|p| p.pass), Some(0));
+}
+
+#[test]
 fn a_silent_strip_outputs_nothing() {
     let mut engine = engine();
     let mut muted = (*pass(0, &[0], 1000)).clone();

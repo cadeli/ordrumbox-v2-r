@@ -779,10 +779,11 @@ mod tests {
     #[test]
     fn the_track_editor_stays_with_every_main_editor() {
         let mut s = session();
-        // The grid: its volume sliders and the track editor together; the master is the mixer's.
+        // The grid: its volume sliders and the track editor together; the
+        // master now sits in the header, in every view.
         let layout = s.panel_layout(SIZE.0, SIZE.1, SIZE.2);
         assert!(layout.items.iter().any(|i| matches!(i.id, Some(Id::TrackVolume(_)))));
-        assert!(!layout.items.iter().any(|i| matches!(i.id, Some(Id::Master(_)))));
+        assert!(layout.items.iter().any(|i| matches!(i.id, Some(Id::Master("volume")))));
         assert!(layout.right > 0);
         // The song panel folds its own, closed until asked for.
         s.toggle_song_view();
@@ -797,10 +798,10 @@ mod tests {
         let layout = s.panel_layout(SIZE.0, SIZE.1, SIZE.2);
         assert!(layout.items.iter().any(|i| matches!(i.id, Some(Id::Master(_)))));
         assert!(layout.right > 0);
-        // The kit editor opens over the main editor.
+        // The kit editor opens over the main editor, the header's master stays.
         s.toggle_kit_editor();
         let layout = s.panel_layout(SIZE.0, SIZE.1, SIZE.2);
-        assert!(!layout.items.iter().any(|i| matches!(i.id, Some(Id::Master(_)))));
+        assert!(layout.items.iter().any(|i| matches!(i.id, Some(Id::Master("volume")))));
         assert!(layout.right > 0);
     }
 

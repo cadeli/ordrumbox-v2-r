@@ -32,6 +32,8 @@ pub(super) struct Inbox {
     /// Under a stopped transport followed: the pass it would start in, for the
     /// engine to start on the block it starts ([`Controller::update`]).
     pub(super) cue: Option<Arc<Pass>>,
+    /// Cut every voice now (a PANIC), once taken.
+    pub(super) panic: bool,
 }
 
 /// Samples the scope keeps.

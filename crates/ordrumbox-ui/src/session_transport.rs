@@ -53,6 +53,15 @@ impl Session {
         self.playback.is_playing()
     }
 
+    /// PANIC: every voice cut now, the transport and the pass untouched
+    /// (effect tails ring out).
+    pub fn panic(&mut self) {
+        if let Some(controller) = self.playback.controller_mut() {
+            controller.panic();
+        }
+        self.message = "panic: every voice cut".into();
+    }
+
     // ─── Transport ───────────────────────────────────────────────────────────
 
     /// Space: play or stop the selected pattern (in song mode: the song).

@@ -125,6 +125,10 @@ impl AudioSide {
 /// What the controller posted into `inbox`, taken by `engine`; under a
 /// transport followed that starts, the cue it posted when it is at its pass.
 pub(super) fn take(engine: &mut Engine, inbox: &mut Inbox, host: Option<HostTransport>) {
+    // Before the commands: a Play posted after the PANIC starts again.
+    if std::mem::take(&mut inbox.panic) {
+        engine.panic();
+    }
     if let Some(bank) = inbox.bank.take() {
         engine.set_bank(bank);
     }

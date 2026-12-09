@@ -22,7 +22,7 @@ un ordre.
 | UI-01 | Séparer « changer de vue » et « changer de mode » | P1 | cohérence | S | 1 | ✅ fait (option A) |
 | UI-02 | En-tête : mode explicite, pas de réaffectation silencieuse | P1 | cohérence | M | 1 | ✅ fait (badges) |
 | UI-03 | Carte VIEW complète et sans trou | P1 | manquant | S | 1 | ✅ fait (SONG) |
-| UI-04 | Contrôles de live toujours accessibles | P1 | manquant | M | 1 | à faire |
+| UI-04 | Contrôles de live toujours accessibles | P1 | manquant | M | 1 | ✅ fait |
 | UI-05 | Groove global au niveau du motif | P2 | manquant | L | 2 | à faire |
 | UI-06 | Cases M/S/A/L et touches cohérentes | P2 | cohérence | S | 2 | à faire |
 | UI-07 | Lever les homonymes « Auto » | P2 | cohérence | S | 2 | à faire |
@@ -40,7 +40,7 @@ un ordre.
 | UI-19 | Boutons NOTE et TRACK dans la carte VIEW | P2 | manquant | S | 2 | à faire |
 | UI-20 | La boucle suit le mode, pas la vue | P1 | cohérence | S | 1 | ✅ fait (option A) |
 
-Ordre conseillé : **UI-01, UI-02, UI-03 et UI-20 sont faits**. Reprendre à **4**, puis 6, 7, 10, 11, 19
+Ordre conseillé : **UI-01, UI-02, UI-03, UI-04 et UI-20 sont faits** (toute la vague 1). Reprendre à **6**, puis 7, 10, 11, 19
 (petits et sans arbitrage), puis 8, 9 et 5 (plus structurants), enfin la vague 3. Les tickets à
 arbitrage (UI-05, UI-08, UI-13, UI-14, UI-15, UI-16) se tranchent ensemble : plusieurs
 touchent la règle « aucun décalage de mise en page ». D1 (option A) et D2 (badges) sont tranchées.
@@ -161,7 +161,7 @@ touchent la règle « aucun décalage de mise en page ». D1 (option A) et D2 (b
 - **Captures** : le bouton SONG apparaît dans `header.png`, `window-grid.png` et toutes les vues qui
   montrent l'en-tête ; les captures sont à régénérer (aucune géométrie n'a bougé).
 
-### UI-04 — Contrôles de live toujours accessibles
+### UI-04 — Contrôles de live toujours accessibles — ✅ fait
 
 - **Priorité** : P1 — **Type** : manquant — **Effort** : M
 - **Où** : `crates/ordrumbox-ui/src/mixer.rs` (master, seul endroit),
@@ -184,6 +184,23 @@ touchent la règle « aucun décalage de mise en page ». D1 (option A) et D2 (b
   le documenter comme réglage).
 - **Risques** : largeur de l'en-tête (UI-14) ; ne pas ajouter de contrôle qui allonge la rangée sans
   repli.
+- **Ce qui a changé** :
+  - Carte PLAY : un knob **MASTER** à côté du BPM (`Id::Master("volume")`, la valeur du mixer, même
+    spec en style knob : `Spec::styled`) ; dans la bande de titre, **PANIC**, **CLICK** (métronome,
+    allumé quand il joue) et **TAP**, à des rects fixes (`HeaderControls::panic/metronome/tap`) que
+    le badge de mode ne recouvre pas. `KNOB_W` passe de 46 à 40 pour garder la largeur de la carte.
+  - Panic : `Session::panic` (bouton, menu **Play > Panic**, `Command::Panic`) → `Controller::panic`
+    → drapeau de l'`Inbox`, pris avant les commandes du bloc → `Engine::panic` : voix samples et
+    synthé coupées net (`silence`), notes live en attente oubliées, notes MIDI tenues terminées, filtres
+    du bus master remis à zéro (`MasterBus::clear` : sans ça, le passe-haut à 35 Hz rendait la chute en
+    « thump » sur plusieurs ms). La passe, la position et les queues d'écho/réverb continuent.
+  - Le master est un **réglage** (sauvé avec le master, message « (not undoable) »), comme au mixer.
+- **Tests** : `panic_cuts_every_voice_and_the_pass_plays_on` (moteur),
+  `panic_cuts_the_sound_and_the_pass_plays_on` (scénario), `the_live_controls_stay_in_the_header_in_every_view`,
+  `the_header_master_is_the_mixer_master_a_setting_not_an_undo_step`, rects dans la bande
+  (`view/tests.rs`, `the_badges_fit_their_bands_beside_the_titles`).
+- **Reste** : la capture `docs/images/screenshots/header.png` (et `window-grid.png`) montre l'ancienne
+  carte PLAY ; à reprendre à la main.
 
 ---
 

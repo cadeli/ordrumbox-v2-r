@@ -91,6 +91,17 @@ impl MasterBus {
         Self { sample_rate: f64::from(sample_rate), ..Self::default() }
     }
 
+    /// Forget the low cut's and the high cut's state, so that a sound cut
+    /// dead (a PANIC) leaves no thump behind.
+    pub fn clear(&mut self) {
+        self.hp_x_prev_l = 0.0;
+        self.hp_y_l = 0.0;
+        self.hp_x_prev_r = 0.0;
+        self.hp_y_r = 0.0;
+        self.lp_y_l = 0.0;
+        self.lp_y_r = 0.0;
+    }
+
     /// Process the stereo bus in place.
     pub fn process(&mut self, settings: &MasterSettings, left: &mut [f32], right: &mut [f32]) {
         let s = settings.clamped();

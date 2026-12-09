@@ -131,9 +131,18 @@ const ROW_TOPS: [i32; 2] = [2, 2 + ROW_H + CONTROL_GAP];
 /// A knob's height, with its label and value under it, and its narrowest
 /// column (at scale 1).
 const KNOB_H: i32 = 48;
-const KNOB_W: i32 = 46;
+const KNOB_W: i32 = 40;
 /// The macro knobs' narrowest column: their labels are short, their values two digits.
 const MACRO_KNOB_W: i32 = 36;
+
+/// The PLAY card's live controls in its title band, after the title: PANIC,
+/// the metronome, tap tempo. Their height, where the first starts, and their
+/// widths (at scale 1). They stay put whatever the mode badge says.
+const BAND_CONTROL_H: i32 = 12;
+const BAND_CONTROLS_X: i32 = 34;
+const PANIC_W: i32 = 32;
+const METRONOME_W: i32 = 32;
+const TAP_W: i32 = 22;
 
 /// Where the header's controls are.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -148,6 +157,13 @@ pub struct HeaderControls {
     /// REC beside PLAY: records the notes played, in song mode the mixer's
     /// moves into the song's automation.
     pub record: Rect,
+    /// In the PLAY card's band, after its title: PANIC (every voice cut now),
+    /// the metronome, tap tempo. The same rects in every view and mode.
+    pub panic: Rect,
+    pub metronome: Rect,
+    pub tap: Rect,
+    /// The master volume, the mixer's value, beside the tempo.
+    pub master: Rect,
     pub bpm: Rect,
     pub pattern: Rect,
     pub beats: Rect,
@@ -285,6 +301,7 @@ pub fn header_controls(scale: Scale) -> HeaderControls {
     // PLAY twice as wide as REC, to stand out; both as wide as the mode switch.
     let (mode, [play, record]) = c.rows([36, 36], [48, 24]);
     let bpm = c.knob("BPM", KNOB_W);
+    let master = c.knob("MASTER", KNOB_W);
     c.close();
 
     c.open();
@@ -327,12 +344,25 @@ pub fn header_controls(scale: Scale) -> HeaderControls {
     let band_led = |x| Rect::new(x, live.y + (CARD_HEAD - LED_SIZE) / 2 * s, LED_SIZE * s, LED_SIZE * s);
     let perform = band_led(live.x + CARD_PAD * s);
     let evolve = band_led(live.x + live.w - CARD_PAD * s - text_width(EVOLVE_LABEL, s) - (LED_SIZE + LED_GAP) * s);
+    let transport = cards[HeaderCard::Transport as usize];
+    let band_y = transport.y + (CARD_HEAD - BAND_CONTROL_H) / 2 * s;
+    let mut band_x = transport.x + BAND_CONTROLS_X * s;
+    let mut band = |width: i32| {
+        let rect = Rect::new(band_x, band_y, width * s, BAND_CONTROL_H * s);
+        band_x += (width + CONTROL_GAP) * s;
+        rect
+    };
+    let (panic, metronome, tap) = (band(PANIC_W), band(METRONOME_W), band(TAP_W));
     HeaderControls {
         metal,
         cards,
         mode,
         play,
         record,
+        panic,
+        metronome,
+        tap,
+        master,
         bpm,
         pattern,
         beats,

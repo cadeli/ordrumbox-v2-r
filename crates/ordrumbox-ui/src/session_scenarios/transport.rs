@@ -114,6 +114,20 @@ fn the_metronome_clicks_an_empty_pattern_and_stops_when_off() {
 }
 
 #[test]
+fn panic_cuts_the_sound_and_the_pass_plays_on() {
+    let (mut s, mut audio) =
+        session(r#"{"patterns":[{"name":"p","bpm":120,"tracks":[{"name":"KICK","notes":[{}]}]}]}"#);
+    s.toggle_play();
+    assert!(run(&mut s, &mut audio, 128) > 0.0, "the note sounds");
+    let before = position(&s).expect("playing");
+    s.panic();
+    assert_eq!(s.message, "panic: every voice cut");
+    assert!(s.is_playing(), "the transport is untouched");
+    assert_eq!(run(&mut s, &mut audio, 2048), 0.0, "silent at once");
+    assert!(position(&s).expect("still playing").frame > before.frame, "the pass plays on");
+}
+
+#[test]
 fn recording_puts_a_note_on_the_step_the_pattern_plays() {
     let (mut s, mut audio) = session(r#"{"patterns":[{"name":"p","bpm":120,"tracks":[{"name":"KICK"}]}]}"#);
     // Not playing: told, nothing recorded.

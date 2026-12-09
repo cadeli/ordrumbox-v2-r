@@ -298,6 +298,7 @@ fn play_menu(s: &MenuState) -> Menu {
             check("Record off the grid", "", C::RecordTiming, p, s.record_timing),
             check("Metronome", "F9", C::Metronome, true, s.metronome),
             command("Tap tempo", "F8", C::TapTempo, true),
+            command("Panic", "", C::Panic, true),
             Item::Separator,
             check("Mute track", "M, 1-9", C::Mute, track, mute),
             check("Solo track", "S, Shift+1-9", C::Solo, track, solo),

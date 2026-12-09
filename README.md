@@ -137,7 +137,7 @@ keyboard's layout marks (Ctrl Z is the key marked Z on AZERTY too), except the t
 that play: 1–9 (mute, Shift: solo) and Q–P (hear a track) are read by their place. Common keys:
 
 - **The header** is a row of cards, in the note editor's look: PLAY (mode, play, record,
-  tempo), PATTERN (the pattern list, its length, new, duplicate, and INFO: its name, description and tags in one form),
+  tempo, the master volume, and in its title **PANIC**, **CLICK** and **TAP**), PATTERN (the pattern list, its length, new, duplicate, and INFO: its name, description and tags in one form),
   EDIT (quantize, humanize, clear, compact), GENERATE (style, ♫, the drum, bass and chord
   lines, scale, key, the NRG and CPLX macros), LIVE (the Perform LED left of its title and the EVOLVE LED at its right, the VAR macro
   and the twelve triggers below; **ARRANGE** in the song view), KIT and VIEW. Everything that acts on the
@@ -318,6 +318,10 @@ that play: 1–9 (mute, Shift: solo) and Q–P (hear a track) are read by their 
   handles.
 - **F9**: metronome (a click on every beat, the first of a measure higher), **F8**: tap
   the tempo (tap on the beat; a pause of 2 seconds starts the count again)
+- **The live controls** stay in the PLAY card in every view: **MASTER** is the mixer's master
+  volume (the same value, saved with the master settings, not an undo step), **PANIC** (or
+  **Play > Panic**) cuts every sound at once while the pattern or the song plays on (the echo and
+  reverb tails ring out), **CLICK** is the metronome (lit when on), **TAP** taps the tempo
 - **Ctrl R** (or **REC** beside PLAY, in pattern mode): record. While the pattern plays, **Q–P** also put a note on their track, on
   the step nearest to the playhead (one undo step each; a step that has a note keeps it).
   With **Play > Record off the grid** on, a recorded note also keeps how early or late it
