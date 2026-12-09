@@ -161,6 +161,10 @@ const fn tab_help(tab: EditorTab) -> Help {
 /// A header button that runs a command of the menus.
 const fn command_help(command: Command) -> Option<Help> {
     Some(match command {
+        Command::PreviousPattern => {
+            ["Previous pattern ([)", "the pattern before it shown, played once the loop playing ends"]
+        }
+        Command::NextPattern => ["Next pattern (])", "the pattern after it shown, played once the loop playing ends"],
         Command::NewPattern => ["New pattern (Ctrl+N)", "an empty pattern after the last one"],
         Command::DuplicatePattern => ["Duplicate (Ctrl+D)", "a copy of the pattern after it"],
         Command::RenamePattern => ["Name", "the pattern's name, typed"],
@@ -377,6 +381,8 @@ mod tests {
             assert!(help(Id::FxPower(fx)).is_some(), "effect {fx}");
         }
         for command in [
+            Command::PreviousPattern,
+            Command::NextPattern,
             Command::NewPattern,
             Command::Quantize,
             Command::GenerateChords,

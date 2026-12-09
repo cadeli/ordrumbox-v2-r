@@ -1,8 +1,14 @@
 //! The open drop-down list (and the right-click menu), drawn over everything.
 
 use super::*;
+use crate::font;
 use crate::menu_action::MenuAction;
 use crate::scroll_thumb;
+
+#[path = "dropdown/filter.rs"]
+mod filter;
+
+use filter::Lines;
 
 /// Rows a drop-down list shows at once.
 pub(super) const LIST_ROWS: usize = 14;
@@ -37,6 +43,16 @@ pub struct Dropdown {
     pub shortcuts: Vec<String>,
     /// The scroll bar's thumb is held by the mouse.
     bar_held: bool,
+    /// The line marked as playing (`font::NEXT` at its right end).
+    marked: Option<usize>,
+    /// The text typed to filter the lines; empty: every line is shown.
+    filter: String,
+    /// The lines shown, as indices of `labels`: those whose label holds the
+    /// filter, in their order.
+    matches: Vec<usize>,
+    /// The lines a typed filter searches instead of the list's own (a menu's
+    /// every leaf, flat); while a filter is typed, the list's own lines.
+    other: Option<Box<Lines>>,
 }
 
 /// What the options of an open list stand for, one each.
@@ -87,8 +103,12 @@ impl Dropdown {
             control: None,
             shortcuts: Vec::new(),
             bar_held: false,
+            marked: None,
+            filter: String::new(),
+            matches: Vec::new(),
+            other: None,
         };
-        d.show_at();
+        d.show_all();
         d
     }
 
@@ -126,6 +146,24 @@ impl Dropdown {
         self.at
     }
 
+    /// The highlighted option, if it is shown: the one Enter picks (none
+    /// when the filter keeps no line).
+    #[must_use]
+    pub fn picked(&self) -> Option<usize> {
+        self.place().map(|_| self.at)
+    }
+
+    /// The same with line `marked` marked as playing.
+    #[must_use]
+    pub fn with_marked(self, marked: Option<usize>) -> Self {
+        Self { marked, ..self }
+    }
+
+    /// The place of the highlighted option among the lines shown.
+    fn place(&self) -> Option<usize> {
+        self.matches.iter().position(|&i| i == self.at)
+    }
+
     /// The first option shown.
     #[cfg(test)]
     pub(super) fn first(&self) -> usize {
@@ -150,9 +188,11 @@ impl Dropdown {
         Self { shortcuts, ..self }
     }
 
-    /// The width of the widest shortcut, with the gap before it; 0 without one.
+    /// The width of the widest shortcut (or of the playing mark), with the
+    /// gap before it; 0 without one.
     fn shortcut_width(&self, scale: Scale) -> i32 {
-        let widest = self.shortcuts.iter().map(|s| text_width(s, scale)).max().unwrap_or(0);
+        let mark = self.marked.map(|_| text_width(font::NEXT, scale));
+        let widest = self.shortcuts.iter().map(|s| text_width(s, scale)).chain(mark).max().unwrap_or(0);
         if widest > 0 { widest + 16 * scale } else { 0 }
     }
 
@@ -169,7 +209,7 @@ impl Dropdown {
         let mut menu = Self::menu(id, 0, 0, title, lines);
         let beside = parent.rect(width, height, scale);
         let w = menu.rect(width, height, scale).w;
-        let row = parent.at.saturating_sub(parent.first) + parent.head();
+        let row = parent.place().unwrap_or(0).saturating_sub(parent.first) + parent.head();
         let y = beside.y + 2 * scale + row as i32 * row_height(scale) - 2 * scale;
         let right = beside.x + beside.w;
         let x = if right + w <= width { right } else { (beside.x - w).max(0) };
@@ -180,7 +220,7 @@ impl Dropdown {
 
     /// Whether the highlighted line opens a submenu.
     pub fn opens_submenu(&self) -> bool {
-        self.labels.get(self.at).is_some_and(|l| l.ends_with(SUBMENU_MARK))
+        self.picked().and_then(|at| self.labels.get(at)).is_some_and(|l| l.ends_with(SUBMENU_MARK))
     }
 
     /// Back to the menu above, `None` when there is none.
@@ -207,13 +247,15 @@ impl Dropdown {
         usize::from(self.title.is_some())
     }
 
+    /// The rows of options: as many as the lines, up to `LIST_ROWS`. A
+    /// filter does not shrink them: the list keeps its place as one types.
     fn shown(&self) -> usize {
         self.labels.len().min(LIST_ROWS)
     }
 
-    /// Whether the options are more than the rows: the list has a scroll bar.
+    /// Whether the options shown are more than the rows: the list has a scroll bar.
     fn scrolls(&self) -> bool {
-        self.labels.len() > self.shown()
+        self.matches.len() > self.shown()
     }
 
     /// The width the scroll bar takes at the right of the rows; 0 without one.
@@ -236,7 +278,7 @@ impl Dropdown {
 
     /// Start and length of the thumb on the scroll `bar`.
     pub fn thumb(&self, bar: Rect, scale: Scale) -> (i32, i32) {
-        scroll_thumb::thumb((bar.y, bar.h), self.first, self.shown(), self.labels.len(), MIN_THUMB * scale)
+        scroll_thumb::thumb((bar.y, bar.h), self.first, self.shown(), self.matches.len(), MIN_THUMB * scale)
     }
 
     /// The thumb centred on height `y`, the highlight kept in view; whether
@@ -244,7 +286,7 @@ impl Dropdown {
     pub fn bar_to(&mut self, size: (i32, i32, Scale), y: i32) -> bool {
         let (width, height, scale) = size;
         let Some(bar) = self.scroll_bar(width, height, scale) else { return false };
-        let first = scroll_thumb::first_at((bar.y, bar.h), y, self.shown(), self.labels.len(), MIN_THUMB * scale);
+        let first = scroll_thumb::first_at((bar.y, bar.h), y, self.shown(), self.matches.len(), MIN_THUMB * scale);
         let moved = first != self.first;
         self.scroll(first as isize - self.first as isize);
         moved
@@ -257,42 +299,40 @@ impl Dropdown {
     }
 
     fn show_at(&mut self) {
-        if self.at < self.first {
-            self.first = self.at;
-        } else if self.at >= self.first + self.shown() {
-            self.first = self.at + 1 - self.shown();
+        let Some(place) = self.place() else { return };
+        if place < self.first {
+            self.first = place;
+        } else if place >= self.first + self.shown() {
+            self.first = place + 1 - self.shown();
         }
     }
 
+    /// The highlight moved by `delta` lines among those shown.
     pub fn step(&mut self, delta: isize) {
-        if self.labels.is_empty() {
-            return;
-        }
-        self.at = (self.at as isize + delta).clamp(0, self.labels.len() as isize - 1) as usize;
+        let Some(last) = self.matches.len().checked_sub(1) else { return };
+        let place = self.place().unwrap_or(0);
+        let place = (place as isize).saturating_add(delta).clamp(0, last as isize) as usize;
+        self.at = self.matches[place];
         self.show_at();
     }
 
     /// Scroll by `delta` rows (the wheel), the highlight kept in view.
     pub fn scroll(&mut self, delta: isize) {
-        let max = self.labels.len().saturating_sub(self.shown());
+        let max = self.matches.len().saturating_sub(self.shown());
         self.first = (self.first as isize + delta).clamp(0, max as isize) as usize;
-        self.at = self.at.clamp(self.first, self.first + self.shown().saturating_sub(1));
-    }
-
-    /// The next option starting with `letter` (case-insensitive), after the highlighted one.
-    pub fn jump(&mut self, letter: char) {
-        let letter = letter.to_ascii_lowercase();
-        let starts = |i: usize| self.labels[i].chars().next().is_some_and(|c| c.to_ascii_lowercase() == letter);
-        if let Some(i) = next_matching(self.labels.len(), self.at, starts) {
-            self.at = i;
-            self.show_at();
+        if let Some(place) = self.place() {
+            let place = place.clamp(self.first, self.first + self.shown().saturating_sub(1));
+            self.at = self.matches[place];
         }
     }
 
     /// The list's place in a `width` × `height` window.
     pub fn rect(&self, width: i32, height: i32, scale: Scale) -> Rect {
         let row = row_height(scale);
-        let label = self.labels.iter().map(|l| text_width(l, scale)).max().unwrap_or(0) + self.shortcut_width(scale);
+        // As wide as the lines a filter swaps in: the list stays put as one types.
+        let others = self.other.iter().flat_map(|other| other.labels());
+        let label = self.labels.iter().chain(others).map(|l| text_width(l, scale)).max().unwrap_or(0)
+            + self.shortcut_width(scale);
         let longest = self.title.iter().map(|t| text_width(t, scale)).fold(label, i32::max);
         let w = (longest + 20 * scale + self.bar_width(scale)).max(self.anchor.w).min(width);
         let h = (self.shown() + self.head()) as i32 * row + 4 * scale;
@@ -309,8 +349,7 @@ impl Dropdown {
             return None;
         }
         let row = row_at(y, r.y + 2 * scale, row_height(scale))?.checked_sub(self.head())?;
-        let i = self.first + row;
-        (i < self.labels.len()).then_some(i)
+        self.matches.get(self.first + row).copied()
     }
 
     /// The menus above first, then this one over them.
@@ -328,20 +367,26 @@ impl Dropdown {
         }
         let top = r.y + 2 * scale + self.head() as i32 * row;
         let rows_w = r.w - self.bar_width(scale);
-        for (k, label) in self.labels.iter().enumerate().skip(self.first).take(self.shown()) {
-            let y = top + (k - self.first) as i32 * row;
+        for (place, &k) in self.matches.iter().enumerate().skip(self.first).take(self.shown()) {
+            let y = top + (place - self.first) as i32 * row;
             if k == self.at {
                 canvas.fill_rect(r.x + scale.px(), y, rows_w - 2 * scale, row, selected_row_color());
             }
             let color = if k == self.at { TITLE } else { theme::text() };
             let text_y = y + (row - 8 * scale) / 2;
-            let shortcut = self.shortcuts.get(k).filter(|s| !s.is_empty());
-            let room = rows_w - 12 * scale - shortcut.map_or(0, |_| self.shortcut_width(scale));
-            canvas.text(r.x + 6 * scale, text_y, &fit(label, room, scale), scale, color);
-            if let Some(shortcut) = shortcut {
-                let x = r.x + rows_w - 6 * scale - text_width(shortcut, scale);
-                canvas.text(x, text_y, shortcut, scale, dim());
+            let tail = match self.shortcuts.get(k).filter(|s| !s.is_empty()) {
+                Some(shortcut) => Some((shortcut.as_str(), dim())),
+                None => (self.marked == Some(k)).then_some((font::NEXT, theme::LIVE)),
+            };
+            let room = rows_w - 12 * scale - tail.map_or(0, |_| self.shortcut_width(scale));
+            canvas.text(r.x + 6 * scale, text_y, &fit(&self.labels[k], room, scale), scale, color);
+            if let Some((tail, tail_color)) = tail {
+                let x = r.x + rows_w - 6 * scale - text_width(tail, scale);
+                canvas.text(x, text_y, tail, scale, tail_color);
             }
+        }
+        if !self.filter.is_empty() {
+            self.draw_filter(canvas, (r, top), scale);
         }
         if let Some(bar) = self.scroll_bar(canvas.width(), canvas.height(), scale) {
             scroll_thumb::draw(canvas, bar, self.thumb(bar, scale), scale);

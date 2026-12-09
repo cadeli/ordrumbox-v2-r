@@ -276,7 +276,8 @@ impl Session {
         let Some(s) = self.kits.sample(self.kit_index, sample) else { return };
         let lines = session_grid::category_lines();
         let title = format!("{}: {}", sample_file_name(&s.path), s.key.as_deref().unwrap_or(NO_INSTRUMENT));
-        let menu = Dropdown::menu(Id::KitInstrumentMenu(sample), rect.x, rect.y + rect.h, title, lines);
+        let menu = Dropdown::menu(Id::KitInstrumentMenu(sample), rect.x, rect.y + rect.h, title, lines)
+            .with_search(session_grid::instrument_lines_where(|_| true), None);
         self.chrome.widgets.open_dropdown(menu);
     }
 

@@ -56,6 +56,13 @@ pub(super) fn category_lines_where(keep: impl Fn(&str) -> bool) -> Vec<(Instrume
         .collect()
 }
 
+/// Every instrument that `keep` keeps, one line each, whatever its category:
+/// what a filter typed in the instrument menus searches.
+pub(super) fn instrument_lines_where(keep: impl Fn(&str) -> bool) -> Vec<(InstrumentAction, String)> {
+    let ids = catalog().categories.iter().flat_map(|(_, ids)| ids.iter());
+    ids.filter(|id| keep(id)).map(|id| (InstrumentAction::Instrument(id.clone()), id.clone())).collect()
+}
+
 /// The grid menu's line that adds `chord`.
 const fn chord_label(chord: Chord) -> &'static str {
     match chord {
@@ -154,7 +161,8 @@ impl Session {
             }
             None => "Add track".to_owned(),
         };
-        self.chrome.widgets.open_dropdown(open(Id::TrackNameMenu(target), title, lines));
+        let menu = open(Id::TrackNameMenu(target), title, lines).with_search(instrument_lines_where(|_| true), None);
+        self.chrome.widgets.open_dropdown(menu);
     }
 
     /// A line of the instrument menus, picked in `menu`: a category opens the

@@ -741,8 +741,6 @@ mod tests {
         assert_eq!(d.at(), LIST_ROWS - 1);
         let r = d.rect(800, 600, Scale::ONE);
         assert_eq!(d.option_at(800, 600, Scale::ONE, r.x + 5, r.y + 2 + 12 * 3 + 1), Some(3));
-        d.jump('i');
-        assert_eq!(d.at(), LIST_ROWS);
         // A menu: its title row takes no click.
         let lines =
             [LoopAction::Toggle(LoopTarget::Song), LoopAction::Clear(LoopTarget::Song)].map(|a| (a, format!("{a:?}")));

@@ -140,7 +140,7 @@ keyboard's layout marks (Ctrl Z is the key marked Z on AZERTY too), except the t
 that play: 1–9 (mute, Shift: solo) and Q–P (hear a track) are read by their place. Common keys:
 
 - **The header** is a row of cards, in the note editor's look: PLAY (mode, play, record,
-  tempo, the master volume, and in its title **PANIC**, **CLICK** and **TAP**), PATTERN (the pattern list, its length, new, duplicate, and INFO: its name, description and tags in one form),
+  tempo, the master volume, and in its title **PANIC**, **CLICK** and **TAP**), PATTERN (the pattern list, its length, ◄ ► the pattern before and after, new, duplicate, and INFO: its name, description and tags in one form),
   GENERATE (style, ♫, the drum, bass and chord
   lines, scale, key, QUANT and CLEAR (humanize and compact are in the Edit menu), the groove, the NRG and CPLX macros), LIVE (the Perform LED left of its title and the EVOLVE LED at its right, the VAR macro
   and the twelve triggers below; **ARRANGE** in the song view), KIT and VIEW (the views, then **TRACK** and **NOTE**, which show or fold
@@ -200,7 +200,8 @@ that play: 1–9 (mute, Shift: solo) and Q–P (hear a track) are read by their 
   the piano roll show the pattern the song is playing, with its playhead. Back from the
   song to the pattern, the pattern keeps the song's tempo.
 - **The PATTERN list** of the header opens on the styles, each with how many patterns it
-  has; a style opens its patterns. A pattern's style is its first tag that is not a feature
+  has; a style opens its patterns. Typing searches every pattern by name; the pattern playing
+  is marked ► in green. A pattern's style is its first tag that is not a feature
   (bass, chords, lead, pad, synth, organ, strings, brass, piano, clavinet, arpeggio,
   polyrhythm, polymeter). Its tags are edited in the header's INFO form, or with Pattern > Tags...: `funk, bass, chords`, the style first. Style tags teach the
   learned styles; features do not.

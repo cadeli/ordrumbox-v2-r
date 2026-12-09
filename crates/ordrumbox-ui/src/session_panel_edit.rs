@@ -251,7 +251,8 @@ impl Session {
         let sampled = self.sampled_instruments();
         let lines = session_grid::category_lines_where(|id| sampled.contains(id));
         let title = format!("Instrument: {current}");
-        let menu = Dropdown::menu(Id::InstrumentMenu, rect.x, rect.y + rect.h, title, lines);
+        let search = session_grid::instrument_lines_where(|id| sampled.contains(id));
+        let menu = Dropdown::menu(Id::InstrumentMenu, rect.x, rect.y + rect.h, title, lines).with_search(search, None);
         self.chrome.widgets.open_dropdown(menu);
     }
 

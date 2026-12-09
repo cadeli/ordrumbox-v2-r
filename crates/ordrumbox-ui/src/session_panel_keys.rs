@@ -63,14 +63,19 @@ impl Session {
             PanelKey::Home => dropdown.step(isize::MIN / 2),
             PanelKey::End => dropdown.step(isize::MAX / 2),
             PanelKey::Enter | PanelKey::Space => {
-                let at = dropdown.at();
-                self.pick(at);
+                if let Some(at) = dropdown.picked() {
+                    self.pick(at);
+                }
             }
             PanelKey::Right if dropdown.opens_submenu() => {
-                let at = dropdown.at();
-                self.pick(at);
+                if let Some(at) = dropdown.picked() {
+                    self.pick(at);
+                }
             }
-            // Back to the menu above (Escape closes the last one).
+            // The filter's last character first, then back to the menu above.
+            PanelKey::Backspace if dropdown.erase() => {}
+            // The filter cleared first, then back (Escape closes the last one).
+            PanelKey::Escape if dropdown.clear_filter() => {}
             PanelKey::Left | PanelKey::Backspace if dropdown.parent.is_some() => {
                 self.chrome.widgets.dropdown_back();
             }
@@ -174,7 +179,7 @@ impl Session {
         }
     }
 
-    /// A typed character (the number entry, the open list's letter jump).
+    /// A typed character (the number entry, the open list's filter).
     pub fn panel_text(&mut self, c: char) -> bool {
         if let Some(entry) = self.chrome.widgets.entry_mut() {
             let accepted = match entry.spec {
@@ -187,8 +192,8 @@ impl Session {
             return true;
         }
         if let Some(dropdown) = self.chrome.widgets.dropdown_mut() {
-            if c.is_alphanumeric() {
-                dropdown.jump(c);
+            if !c.is_control() {
+                dropdown.type_char(c);
             }
             return true;
         }

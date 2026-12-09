@@ -27,7 +27,7 @@ un ordre.
 | UI-06 | Cases M/S/A/L et touches cohérentes | P2 | cohérence | S | 2 | ✅ fait (option A, symboles) |
 | UI-07 | Lever les homonymes « Auto » | P2 | cohérence | S | 2 | ✅ fait |
 | UI-08 | Un seul canal pour message, aide et toast | P2 | redondance | M | 2 | ✅ fait (option A) |
-| UI-09 | Sélecteurs de performance + filtre de liste | P2 | inadapté | M | 2 | à faire |
+| UI-09 | Sélecteurs de performance + filtre de liste | P2 | inadapté | M | 2 | ✅ fait (◄ ►, filtre) |
 | UI-10 | Spins de compteurs remplacés ou draguables | P2 | inadapté | S | 2 | ✅ fait (écran draguable) |
 | UI-11 | Plage de Length cohérente avec le modèle | P2 | inadapté | S | 2 | ✅ fait (knob log 0,25–1024) |
 | UI-12 | Retirer le logo en double | P3 | esthétique | S | 3 | à faire |
@@ -40,8 +40,8 @@ un ordre.
 | UI-19 | Boutons NOTE et TRACK dans la carte VIEW | P2 | manquant | S | 2 | ✅ fait (quatrième colonne) |
 | UI-20 | La boucle suit le mode, pas la vue | P1 | cohérence | S | 1 | ✅ fait (option A) |
 
-Ordre conseillé : **UI-01, UI-02, UI-03, UI-04 et UI-20 sont faits** (toute la vague 1), ainsi que **UI-05**, **UI-06**, **UI-07**, **UI-08**, **UI-10**, **UI-11**, **UI-18** et **UI-19**. Reprendre à **9**
-(plus structurant), enfin la vague 3. Les tickets à
+Ordre conseillé : **UI-01, UI-02, UI-03, UI-04 et UI-20 sont faits** (toute la vague 1), ainsi que **UI-05**, **UI-06**, **UI-07**, **UI-08**, **UI-09**, **UI-10**, **UI-11**, **UI-18** et **UI-19** : toute
+la vague 2. Reprendre à la vague 3. Les tickets à
 arbitrage (UI-05, UI-08, UI-13, UI-14, UI-15, UI-16) se tranchent ensemble : plusieurs
 touchent la règle « aucun décalage de mise en page ». D1 (option A), D2 (badges) et D7 (option A) sont tranchées.
 
@@ -334,7 +334,7 @@ touchent la règle « aucun décalage de mise en page ». D1 (option A), D2 (bad
     `with_toasts_off_a_message_only_goes_on_the_status_line` (`ui/tests.rs`).
   - Docs : `docs/user-manual.html` (§ 6, View > Toasts), `CHANGELOG.md`, `DEVELOPMENT.md`.
 
-### UI-09 — Sélecteurs de performance + filtre de liste
+### UI-09 — Sélecteurs de performance + filtre de liste — ✅ fait (◄ ►, filtre)
 
 - **Priorité** : P2 — **Type** : inadapté — **Effort** : M
 - **Où** : `crates/ordrumbox-ui/src/session_header.rs` (`header_selects` : motif, kit en
@@ -354,6 +354,23 @@ touchent la règle « aucun décalage de mise en page ». D1 (option A), D2 (bad
 - **Tests** : test du sélecteur (rects stables, élément joué marqué) ; tests de `Dropdown` sur le
   filtre (clavier, sélection, échap) ; captures de `grid.png` / `header.png`.
 - **Risques** : espace dans l'en-tête (UI-14) ; ne pas dupliquer la source de vérité du motif.
+- **Fait** :
+  - **Filtre** (`panel/dropdown/filter.rs`) : dans toute liste ouverte, taper garde les lignes qui contiennent le
+    texte (casse ignorée), la première surlignée ; le texte s'affiche sur le contrôle qui a ouvert la liste (ou sur
+    le titre d'un menu) ; Backspace retire une lettre, Échap efface, un second Échap ferme ; « no match » quand rien
+    ne reste. La liste garde ses rangées : rien ne bouge en tapant. Remplace le saut à la première lettre.
+  - **Recherche à plat** (`Dropdown::with_search`) : les listes à groupes (motifs par style, instruments par
+    catégorie, presets de synthé par instrument et style) cherchent dans tous les motifs, instruments ou presets.
+  - **Sélecteur** : boutons **◄ ►** dans la carte PATTERN (motif précédent / suivant en un clic, comme `[` `]`),
+    sous la liste, à largeur d'en-tête égale (NEW, DUP, INFO rétrécis). Le motif qui joue est marqué d'un ►
+    vert dans la liste PATTERN, sur son style et sur sa ligne (`with_marked`).
+  - Tests : `typing_keeps_the_lines_that_hold_it_whatever_the_case`,
+    `a_long_list_filtered_scrolls_among_its_matches`, `a_menu_of_submenus_searches_its_every_leaf` (`filter.rs`),
+    `typing_in_the_pattern_list_searches_every_pattern` (`session_pattern_tags.rs`), ◄ ► dans
+    `the_header_cards_run_the_pattern_commands_and_set_its_key_and_scale` (`session_panel.rs`).
+  - Docs : `README.md`, `docs/user-manual.html` (listes, carte PATTERN), `CHANGELOG.md`, `DEVELOPMENT.md`.
+- **Reste** : pas de rangée de pads de motifs (place dans l'en-tête, UI-14) ; la capture `header.png` ne montre pas
+  ◄ ►.
 
 ### UI-10 — Spins de compteurs remplacés ou draguables
 

@@ -85,7 +85,19 @@ impl Session {
             let label = format!("{} ({}){SUBMENU_MARK}", style.unwrap_or(NO_STYLE), indices.len());
             (pick.style_action(i), label)
         });
-        self.chrome.widgets.open_dropdown(Dropdown::from_actions(Id::PatternMenu, rect, lines, at));
+        let playing = self.playing_pattern();
+        let marked = playing.and_then(|p| groups.iter().position(|(_, indices)| indices.contains(&p)));
+        // Typed letters search every pattern, whatever its style.
+        let patterns = &self.editor.library().patterns;
+        let search = patterns.iter().enumerate().map(|(i, p)| (pick.action(i), p.display_name().to_owned()));
+        let menu =
+            Dropdown::from_actions(Id::PatternMenu, rect, lines, at).with_marked(marked).with_search(search, playing);
+        self.chrome.widgets.open_dropdown(menu);
+    }
+
+    /// The pattern playing (pattern mode): the one its lists mark.
+    fn playing_pattern(&self) -> Option<usize> {
+        self.playback.controller()?.playing_pattern()
     }
 
     /// A line of the PATTERN menus picked in `menu`: a style opens its
@@ -111,7 +123,9 @@ impl Session {
             PatternPick::Show => indices.iter().position(|&i| i == self.pattern_index),
             PatternPick::Add => None,
         };
-        let mut submenu = Dropdown::submenu(menu, self.chrome.panel_size, Id::PatternMenu, title, lines);
+        let marked = self.playing_pattern().and_then(|p| indices.iter().position(|&i| i == p));
+        let submenu = Dropdown::submenu(menu, self.chrome.panel_size, Id::PatternMenu, title, lines);
+        let mut submenu = submenu.with_marked(marked);
         if let Some(at) = at {
             submenu.highlight(at);
         }
@@ -160,6 +174,30 @@ mod tests {
         assert_eq!(menu(&s), [PatternAction::Pattern(0).into()]);
         choose(&mut s, 0);
         assert_eq!(s.pattern_index, 0);
+    }
+
+    #[test]
+    fn typing_in_the_pattern_list_searches_every_pattern() {
+        use super::super::session_panel::PanelKey;
+        let mut s = session();
+        let layout = s.panel_layout(SIZE.0, SIZE.1, SIZE.2);
+        let list = panel::find(&layout.items, Id::PatternList).expect("the header's list").rect;
+        s.mouse_down(SIZE, list.x + 2, list.y + 2, Button::Left, false);
+        assert!(s.panel_text('C'));
+        assert_eq!(s.chrome.widgets.dropdown().unwrap().labels, ["a", "b", "c"], "the patterns, flat");
+        assert_eq!(menu(&s)[2], PatternAction::Pattern(2).into());
+        s.panel_key(SIZE, PanelKey::Enter, false, false);
+        assert_eq!(s.pattern_index, 2, "the one that holds it");
+        assert!(s.chrome.widgets.dropdown().is_none());
+        // Escape clears the filter first, then closes the list.
+        s.mouse_down(SIZE, list.x + 2, list.y + 2, Button::Left, false);
+        s.panel_text('z');
+        s.panel_key(SIZE, PanelKey::Enter, false, false);
+        assert_eq!(s.pattern_index, 2, "no pattern holds it: Enter picks none");
+        s.panel_key(SIZE, PanelKey::Escape, false, false);
+        assert_eq!(s.chrome.widgets.dropdown().map(|d| d.labels.len()), Some(3), "the styles again");
+        s.panel_key(SIZE, PanelKey::Escape, false, false);
+        assert!(s.chrome.widgets.dropdown().is_none());
     }
 
     #[test]

@@ -36,10 +36,15 @@ const EVERY_BEAT_UP_TO: i32 = 16;
 /// ...then every length this many beats apart, up to the longest.
 const LONG_BEAT_STEP: usize = 4;
 
-/// The pattern card's buttons: new, duplicate, and the form of its name,
-/// description and tags.
-const PATTERN_BUTTONS: [(&str, Command); 3] =
-    [("NEW", Command::NewPattern), ("DUP", Command::DuplicatePattern), ("INFO", Command::PatternInfo)];
+/// The pattern card's buttons: the previous and the next pattern, new,
+/// duplicate, and the form of its name, description and tags.
+const PATTERN_BUTTONS: [(&str, Command); 5] = [
+    (font::PREVIOUS, Command::PreviousPattern),
+    (font::NEXT, Command::NextPattern),
+    ("NEW", Command::NewPattern),
+    ("DUP", Command::DuplicatePattern),
+    ("INFO", Command::PatternInfo),
+];
 /// The view card's panel buttons: the track editor, the note editor.
 const PANEL_BUTTONS: [(&str, Command); 2] = [("TRACK", Command::TrackEditor), ("NOTE", Command::NoteEditor)];
 /// The generation card's edit buttons (humanize and compact are in the Edit

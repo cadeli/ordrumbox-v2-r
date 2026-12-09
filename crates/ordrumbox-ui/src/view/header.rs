@@ -167,7 +167,7 @@ pub struct HeaderControls {
     pub pattern: Rect,
     pub beats: Rect,
     /// New, duplicate, and the form of the name, description and tags.
-    pub pattern_buttons: [Rect; 3],
+    pub pattern_buttons: [Rect; 5],
     /// The generation: the style list, ♫; drums, bass, chords; the scale
     /// and the key; quantize over clear (humanize and compact are in the
     /// Edit menu); the pattern's groove list and its amount knob.
@@ -310,8 +310,9 @@ pub fn header_controls(scale: Scale) -> HeaderControls {
     c.close();
 
     c.open();
-    // INFO under the beats.
-    let ([pattern, beats], pattern_buttons) = c.rows([104, 68], [50, 50, 68]);
+    // The previous and next patterns, one click each, then NEW and DUP under
+    // the list; INFO under the beats.
+    let ([pattern, beats], pattern_buttons) = c.rows([104, 68], [20, 20, 36, 36, 48]);
     c.close();
 
     c.open();

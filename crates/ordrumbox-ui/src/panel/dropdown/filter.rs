@@ -1,0 +1,224 @@
+//! The filter of an open list: the text typed keeps the lines whose label
+//! holds it, whatever the case; a menu of submenus searches its every leaf,
+//! flat, instead of its own lines.
+
+use super::*;
+use crate::canvas::chars_in;
+
+/// A list's lines, kept aside while the other set is shown: what each one
+/// stands for, its label, its key, the one marked and the one highlighted.
+#[derive(Debug, Clone, PartialEq)]
+pub(in crate::panel) struct Lines {
+    choices: Choices,
+    labels: Vec<String>,
+    shortcuts: Vec<String>,
+    marked: Option<usize>,
+    at: usize,
+}
+
+impl Lines {
+    /// The labels of the lines.
+    pub(super) fn labels(&self) -> &[String] {
+        &self.labels
+    }
+}
+
+impl Dropdown {
+    /// The same, searching `lines` (a menu's every leaf, flat), line
+    /// `marked` marked as playing, while a filter is typed.
+    #[must_use]
+    pub fn with_search(
+        self,
+        lines: impl IntoIterator<Item = (impl Into<MenuAction>, String)>,
+        marked: Option<usize>,
+    ) -> Self {
+        let (actions, labels) = lines.into_iter().map(|(action, label)| (action.into(), label)).unzip();
+        let lines = Lines { choices: Choices::Actions(actions), labels, shortcuts: Vec::new(), marked, at: 0 };
+        Self { other: Some(Box::new(lines)), ..self }
+    }
+
+    /// The text typed to filter the lines.
+    #[cfg(test)]
+    #[must_use]
+    pub fn filter(&self) -> &str {
+        &self.filter
+    }
+
+    /// `c` typed: added to the filter, the first line that holds it highlighted.
+    pub fn type_char(&mut self, c: char) {
+        if self.filter.is_empty() {
+            self.swap_lines();
+        }
+        self.filter.push(c);
+        self.refilter();
+    }
+
+    /// Backspace: the filter's last character taken off; whether it had one.
+    pub fn erase(&mut self) -> bool {
+        if self.filter.pop().is_none() {
+            return false;
+        }
+        if self.filter.is_empty() {
+            self.swap_lines();
+            self.show_all();
+        } else {
+            self.refilter();
+        }
+        true
+    }
+
+    /// Escape: the filter cleared, every line shown again; whether it had one.
+    pub fn clear_filter(&mut self) -> bool {
+        if self.filter.is_empty() {
+            return false;
+        }
+        self.filter.clear();
+        self.swap_lines();
+        self.show_all();
+        true
+    }
+
+    /// Every line shown, the highlighted one in view.
+    pub(super) fn show_all(&mut self) {
+        self.matches = (0..self.labels.len()).collect();
+        self.first = 0;
+        self.show_at();
+    }
+
+    /// The lines that hold the filter shown, the first of them highlighted.
+    fn refilter(&mut self) {
+        let needle = self.filter.to_lowercase();
+        self.matches = (0..self.labels.len()).filter(|&i| self.labels[i].to_lowercase().contains(&needle)).collect();
+        self.first = 0;
+        if let Some(&first) = self.matches.first() {
+            self.at = first;
+        }
+    }
+
+    /// The search lines in the place of the list's own, or back.
+    fn swap_lines(&mut self) {
+        let Some(other) = self.other.as_deref_mut() else { return };
+        std::mem::swap(&mut self.choices, &mut other.choices);
+        std::mem::swap(&mut self.labels, &mut other.labels);
+        std::mem::swap(&mut self.shortcuts, &mut other.shortcuts);
+        std::mem::swap(&mut self.marked, &mut other.marked);
+        std::mem::swap(&mut self.at, &mut other.at);
+    }
+
+    /// The filter typed, over the select that opened the list (`anchor`),
+    /// else over the title; `top` is where the lines start in `list`. Under
+    /// it, "no match" when it keeps no line.
+    pub(super) fn draw_filter(&self, canvas: &mut Canvas, (list, top): (Rect, i32), scale: Scale) {
+        let row = row_height(scale);
+        let field = if self.anchor.w > 0 && self.anchor.h > 0 {
+            Some(self.anchor)
+        } else {
+            self.title.as_ref().map(|_| Rect::new(list.x + scale.px(), list.y + scale.px(), list.w - 2 * scale, row))
+        };
+        if let Some(field) = field {
+            canvas.fill_rect(field.x, field.y, field.w, field.h, border_color());
+            let inner = Rect::new(field.x + scale.px(), field.y + scale.px(), field.w - 2 * scale, field.h - 2 * scale);
+            canvas.fill_rect(inner.x, inner.y, inner.w, inner.h, background_color());
+            let text = format!("{}_", self.filter);
+            let text = fit_end(&text, inner.w - 8 * scale, scale);
+            canvas.text(inner.x + 4 * scale, field.y + (field.h - 8 * scale) / 2, &text, scale, TITLE);
+        }
+        if self.matches.is_empty() {
+            canvas.text(list.x + 6 * scale, top + (row - 8 * scale) / 2, NO_MATCH, scale, dim());
+        }
+    }
+}
+
+/// What an open list shows when its filter keeps no line.
+const NO_MATCH: &str = "no match";
+
+/// The end of `text` that fits in `width` pixels at `scale`: what was typed last.
+fn fit_end(text: &str, width: i32, scale: Scale) -> String {
+    let count = text.chars().count();
+    text.chars().skip(count.saturating_sub(chars_in(width, scale))).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::menu_action::{InstrumentAction, PatternAction};
+
+    const SIZE: (i32, i32) = (800, 600);
+
+    fn list(labels: &[&str], selected: usize) -> Dropdown {
+        let labels: Vec<String> = labels.iter().map(|&l| l.to_owned()).collect();
+        Dropdown::new(Id::KitList, Rect::new(10, 10, 100, 12), labels.clone(), labels, selected)
+    }
+
+    fn typed(d: &mut Dropdown, text: &str) {
+        text.chars().for_each(|c| d.type_char(c));
+    }
+
+    #[test]
+    fn typing_keeps_the_lines_that_hold_it_whatever_the_case() {
+        let mut d = list(&["Rock 1", "funk", "Hard rock", "dub"], 3);
+        let before = d.rect(SIZE.0, SIZE.1, Scale::ONE);
+        typed(&mut d, "ROC");
+        assert_eq!(d.filter(), "ROC");
+        assert_eq!(d.matches, [0, 2]);
+        assert_eq!(d.picked(), Some(0), "the first line that holds it");
+        assert_eq!(d.rect(SIZE.0, SIZE.1, Scale::ONE), before, "the list keeps its place and size");
+        // The second row shown is "Hard rock", line 2.
+        let r = d.rect(SIZE.0, SIZE.1, Scale::ONE);
+        assert_eq!(d.option_at(SIZE.0, SIZE.1, Scale::ONE, r.x + 5, r.y + 2 + 12 + 1), Some(2));
+        assert_eq!(d.option_at(SIZE.0, SIZE.1, Scale::ONE, r.x + 5, r.y + 2 + 24 + 1), None, "no line under");
+        d.step(1);
+        assert_eq!(d.picked(), Some(2));
+        d.step(1);
+        assert_eq!(d.picked(), Some(2), "the last line shown");
+        typed(&mut d, "x");
+        assert_eq!(d.picked(), None, "no line holds it: Enter picks nothing");
+        assert!(d.erase());
+        assert_eq!(d.matches, [0, 2]);
+        assert!(d.clear_filter());
+        assert_eq!(d.matches, [0, 1, 2, 3]);
+        assert!(!d.clear_filter() && !d.erase(), "nothing left to clear: Escape and Backspace go on");
+    }
+
+    #[test]
+    fn a_long_list_filtered_scrolls_among_its_matches() {
+        let labels: Vec<String> = (0..40).map(|i| format!("item{i}")).collect();
+        let mut d = Dropdown::new(Id::Sample, Rect::new(10, 10, 100, 12), labels.clone(), labels, 0);
+        typed(&mut d, "1");
+        // item1, item10…item19, item21, item31: 13 lines, fewer than the rows.
+        assert_eq!(d.matches.len(), 13);
+        assert_eq!(d.scroll_bar(SIZE.0, SIZE.1, Scale::ONE), None);
+        d.step(isize::MAX / 2);
+        assert_eq!(d.picked(), Some(31));
+        d.clear_filter();
+        assert!(d.scroll_bar(SIZE.0, SIZE.1, Scale::ONE).is_some());
+        assert_eq!(d.picked(), Some(31), "the line highlighted stays, in view");
+        assert!((d.first..d.first + LIST_ROWS).contains(&31));
+    }
+
+    #[test]
+    fn a_menu_of_submenus_searches_its_every_leaf() {
+        let styles =
+            [(PatternAction::Style(0), "funk (2) >".to_owned()), (PatternAction::Style(1), "rock (1) >".into())];
+        let patterns = ["Groove", "Slap", "Stadium"].map(|n| n.to_owned());
+        let search = patterns.iter().enumerate().map(|(i, n)| (PatternAction::Pattern(i), n.clone()));
+        let mut d = Dropdown::from_actions(Id::PatternMenu, Rect::new(10, 10, 100, 12), styles, 1)
+            .with_marked(Some(1))
+            .with_search(search, Some(2));
+        typed(&mut d, "sta");
+        assert_eq!(d.labels, patterns, "the patterns, flat");
+        assert_eq!(d.actions(), [0, 1, 2].map(PatternAction::Pattern).map(MenuAction::from));
+        assert_eq!((d.picked(), d.marked), (Some(2), Some(2)), "Stadium, playing");
+        d.erase();
+        d.erase();
+        assert_eq!(d.labels, patterns, "still searching");
+        d.erase();
+        assert_eq!(d.labels, ["funk (2) >", "rock (1) >"], "the styles again");
+        assert_eq!((d.picked(), d.marked), (Some(1), Some(1)), "as they were");
+        // A filter without search lines keeps to the menu's own.
+        let lines = [(InstrumentAction::FreeName, "Free name...".to_owned())];
+        let mut m = Dropdown::menu(Id::InstrumentMenu, 0, 0, "Instrument".into(), lines);
+        typed(&mut m, "free");
+        assert_eq!(m.picked(), Some(0));
+    }
+}

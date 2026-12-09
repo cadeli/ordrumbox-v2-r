@@ -31,7 +31,10 @@ impl Session {
             Some((SynthPresetAction::Group(Facet::Style, i), label))
         });
         let lines = instrument_lines.chain(style_lines);
-        let mut menu = Dropdown::from_actions(Id::SynthPresetMenu, rect, lines, at);
+        // Typed letters search every preset: each one is under one instrument.
+        let keys = instruments.iter().flat_map(|(_, keys)| keys.iter());
+        let search = keys.map(|key| (SynthPresetAction::Preset((*key).to_owned()), (*key).to_owned()));
+        let mut menu = Dropdown::from_actions(Id::SynthPresetMenu, rect, lines, at).with_search(search, None);
         menu.control = Some(control);
         self.chrome.widgets.open_dropdown(menu);
     }

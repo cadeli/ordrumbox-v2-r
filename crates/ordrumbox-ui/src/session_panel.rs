@@ -651,12 +651,20 @@ mod tests {
         let mut s = session();
         let c = view::header_controls(Scale::ONE);
         // NEW, then DUP: two patterns more, the copy shown.
-        let [new, dup, ..] = c.pattern_buttons;
+        let [.., new, dup, _] = c.pattern_buttons;
         click(&mut s, center(new).0, center(new).1);
         s.mouse_up();
         click(&mut s, center(dup).0, center(dup).1);
         s.mouse_up();
         assert_eq!((s.editor.library().patterns.len(), s.pattern_index), (3, 2));
+        // ◄ and ►: the pattern before, the one after, one click each.
+        let [previous, next, ..] = c.pattern_buttons;
+        click(&mut s, center(previous).0, center(previous).1);
+        s.mouse_up();
+        assert_eq!(s.pattern_index, 1);
+        click(&mut s, center(next).0, center(next).1);
+        s.mouse_up();
+        assert_eq!(s.pattern_index, 2);
         s.step_pattern(-2);
         // QUANT opens the quantize card over the whole pattern.
         let quantize = c.edit_buttons[0];

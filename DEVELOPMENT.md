@@ -231,6 +231,15 @@ Each change of behaviour, with the snapshots it rewrote, or "No snapshot changed
 says what was true when it was written; when a later change undoes part of it, that part is taken out of it, so that
 no two entries contradict each other.
 
+List filter and pattern selector (UI-09); no snapshot changed:
+
+- A letter typed in an open list filters it (`Dropdown::type_char`, `panel/dropdown/filter.rs`) instead of jumping
+  to the next line starting with it; Backspace and Escape take the filter off before they go back or close. A list
+  keeps its rows while filtered. A menu given search lines (`with_search`: the PATTERN list, the instrument and
+  synth preset menus) swaps them in while a filter is typed.
+- The pattern card's second row is `[20, 20, 36, 36, 48]`: ◄ and ► (`PreviousPattern`, `NextPattern`) before NEW,
+  DUP and INFO, same width as before. The PATTERN menus mark the pattern playing (`with_marked`).
+
 One channel per message (UI-08); no snapshot changed:
 
 - A message is shown in a toast only, for `FLASH` (2 s, was 1 s); the footer's line shows the help, never the

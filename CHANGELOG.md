@@ -6,6 +6,13 @@
 - **Pattern groove**: the GENERATE card has a groove list and a **GRV** knob, the swing (or any groove) of the
   whole pattern. Every track plays it unless it has a groove of its own: its Loop tab's groove list starts with
   **Pattern**, and moving its Amount makes the pattern's groove its own. The MCP tool `setPatternGroove` sets it.
+- **Filter in every list**: typing in an open list keeps only the lines that hold what is typed, shown over its
+  control; Backspace takes off a letter, Esc clears it. The lists that open on groups (patterns by style,
+  instruments by category, synth presets by instrument and style) search every pattern, instrument or preset at
+  once. It replaces the jump to the first letter.
+- **Previous and next pattern**: the PATTERN card has **◄** and **►** buttons, the pattern before and after in
+  one click (as `[` and `]`). NEW, DUP and INFO are narrower; the header keeps its width.
+- **Pattern playing**: the PATTERN list marks the pattern playing with a green ►, on its style and on its line.
 - **Grooves**: seven new presets: Pushed, Ghost notes, Funk 16th, House 16th, Samba, Loose and Drunk.
 
 ### Changed
