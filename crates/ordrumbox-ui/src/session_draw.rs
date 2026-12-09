@@ -178,6 +178,7 @@ impl Session {
         let menus = self.menus();
         menu::draw(canvas, &menus, self.chrome.menu, scale);
         // In the bar, which the open menu's panel hangs under.
+        menu::draw_logo(canvas, &menus, scale);
         menu::draw_library(canvas, &menus, &self.project_name(), self.library_state(), scale);
         if let Some(dropdown) = self.chrome.widgets.dropdown() {
             dropdown.draw(canvas, scale);

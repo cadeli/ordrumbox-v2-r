@@ -16,8 +16,9 @@
 - **Grooves**: seven new presets: Pushed, Ghost notes, Funk 16th, House 16th, Samba, Loose and Drunk.
 
 ### Changed
-- **No logo in the editors**: the orDrumbox logo left the grid's lane and the synth editor's head, and the emblem
-  card left the synth editor, whose master card now reaches the right edge. The logo stays in **Help > About**.
+- **One logo, in the menu bar**: the orDrumbox logo sits at the right of the menu bar, before the library's name,
+  in every view. It left the grid's lane and the synth editor's head, and the emblem card left the synth editor,
+  whose master card now reaches the right edge.
 - **One place per message**: the outcome of an action is said once, in its toast, which now stays two seconds (it
   was one); the status line no longer repeats
   it for four seconds, so the help of what is under the pointer is there right after a click. With toasts hidden

@@ -11,10 +11,24 @@ pub struct Image {
     rgba: &'static [u8],
 }
 
-/// The orDrumbox logo (`assets/images/logo2.png`), at the top of Help > About.
+/// The orDrumbox logo (`assets/images/logo2.png`), at the top of Help > About
+/// and at the right of the menu bar.
 pub const LOGO: Image = Image { width: 320, height: 64, rgba: include_bytes!(concat!(env!("OUT_DIR"), "/logo.rgba")) };
 
 impl Image {
+    /// Its size in source pixels.
+    #[must_use]
+    pub const fn size(&self) -> (usize, usize) {
+        (self.width, self.height)
+    }
+
+    /// Its width when drawn `height` pixels high, its aspect kept.
+    #[must_use]
+    pub fn width_for(&self, height: i32) -> i32 {
+        let (Ok(w), Ok(h)) = (i32::try_from(self.width), i32::try_from(self.height)) else { return 0 };
+        if h == 0 { 0 } else { height.saturating_mul(w) / h }
+    }
+
     /// Its width in pixels at `scale`.
     #[must_use]
     pub fn width_at(&self, scale: Scale) -> i32 {
@@ -62,5 +76,6 @@ mod tests {
         assert_eq!((LOGO.width_at(Scale::ONE), LOGO.height_at(Scale::ONE)), (320, 64));
         assert_eq!((LOGO.width_at(Scale::whole(2)), LOGO.height_at(Scale::whole(2))), (640, 128));
         assert_eq!(LOGO.width_at(Scale::from_quarters(5)), 400);
+        assert_eq!(LOGO.width_for(10), 50, "its aspect kept");
     }
 }

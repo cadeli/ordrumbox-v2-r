@@ -30,7 +30,7 @@ un ordre.
 | UI-09 | Sélecteurs de performance + filtre de liste | P2 | inadapté | M | 2 | ✅ fait (◄ ►, filtre) |
 | UI-10 | Spins de compteurs remplacés ou draguables | P2 | inadapté | S | 2 | ✅ fait (écran draguable) |
 | UI-11 | Plage de Length cohérente avec le modèle | P2 | inadapté | S | 2 | ✅ fait (knob log 0,25–1024) |
-| UI-12 | Retirer le logo en double | P3 | esthétique | S | 3 | ✅ fait (captures à refaire) |
+| UI-12 | Retirer le logo en double | P3 | esthétique | S | 3 | ✅ fait (barre de menu ; captures à refaire) |
 | UI-13 | Zones réservées vides (note editor, synthé) | P3 | esthétique | M | 3 | à faire |
 | UI-14 | Largeur plancher de l'en-tête / reflow | P3 | esthétique | L | 3 | à faire |
 | UI-15 | Lisibilité typographique à ×1 | P3 | esthétique | L | 3 | à faire |
@@ -434,10 +434,11 @@ touchent la règle « aucun décalage de mise en page ». D1 (option A), D2 (bad
 
 ### UI-12 — Retirer le logo en double — ✅ fait
 
-- **Fait** : plus de logo dans la lane de la grille ni dans la tête du synthé, plus de carte à
-  l'emblème (la carte Master finit sa rangée). La lane garde sa hauteur minimale (62, `MIN_LANE`) :
+- **Fait** : un seul logo, dans la barre de menu à gauche de la bibliothèque, visible dans toutes
+  les vues (sinon la marque n'apparaissait plus que dans About). Plus de logo dans la lane de la
+  grille ni dans la tête du synthé, plus de carte à l'emblème (la carte Master finit sa rangée). La lane garde sa hauteur minimale (62, `MIN_LANE`) :
   à 26 (nom + liste seuls) ses barres et celles du piano roll devenaient trop basses pour la souris ;
-  `min_window_size` ne change pas. Reste : régénérer `grid.png` et `synth-editor.png` depuis l'app.
+  `min_window_size` ne change pas. Reste : régénérer `grid.png`, `synth-editor.png`, `header.png` et `window-grid.png` depuis l'app.
 
 - **Priorité** : P3 — **Type** : esthétique — **Effort** : S
 - **Où** : `crates/ordrumbox-ui/src/view/grid.rs` (`draw_lane_logo`),
@@ -454,7 +455,7 @@ touchent la règle « aucun décalage de mise en page ». D1 (option A), D2 (bad
   lane et la tête du synthé gagnent l'espace ; la mise en page ne bouge pas au changement d'état.
 - **Tests** : réécrire `the_lane_logo_and_list_keep_their_places` (view/tests.rs) et
   `the_list_stays_put_and_the_bars_take_the_room_left` (`session_lane.rs`) ; captures `grid.png`,
-  `synth-editor.png` régénérées ; `min_window_size`
+  `synth-editor.png` (et `header.png`, `window-grid.png` pour la barre de menu) régénérées ; `min_window_size`
   éventuellement modifié.
 
 ### UI-13 — Zones réservées vides (note editor, synthé)

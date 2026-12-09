@@ -235,6 +235,32 @@ impl<'a> Canvas<'a> {
         }
     }
 
+    /// Draw `image` `height` pixels high with its top-left corner at `(x, y)`,
+    /// its aspect kept: each pixel drawn is the average of the source pixels
+    /// it covers (weighted by their opacity), so that a logo shrunk to a few
+    /// pixels stays smooth. Parts outside the canvas are dropped; nothing is
+    /// allocated.
+    pub fn draw_image_scaled(&mut self, x: i32, y: i32, height: i32, image: &Image) {
+        let (source_w, source_h) = image.size();
+        let (Ok(w), Ok(h)) = (usize::try_from(image.width_for(height)), usize::try_from(height)) else { return };
+        if w == 0 || h == 0 {
+            return;
+        }
+        // The source pixels `[from, to)` that drawn pixel `i` of `n` covers, one at least.
+        let span = |i: usize, n: usize, source: usize| {
+            let from = i * source / n;
+            (from, ((i + 1) * source / n).max(from + 1))
+        };
+        for row in 0..h {
+            let rows = span(row, h, source_h);
+            for col in 0..w {
+                if let Some((color, alpha)) = average(image, span(col, w, source_w), rows) {
+                    self.blend(x + col as i32, y + row as i32, color, alpha);
+                }
+            }
+        }
+    }
+
     /// `color` over the pixel at `(x, y)` at `coverage` (0–255), if inside.
     fn blend(&mut self, x: i32, y: i32, color: Rgb, coverage: u8) {
         if coverage == 0 || !(0..self.width as i32).contains(&x) || !(0..self.height as i32).contains(&y) {
@@ -306,6 +332,30 @@ pub fn small_char_width(scale: Scale) -> i32 {
 /// The scale of the small font's cells at `scale`.
 fn small(scale: Scale) -> Scale {
     scale.part(font::SMALL_QUARTERS)
+}
+
+/// The colour and opacity of the source pixels of `image` in columns
+/// `[x0, x1)` and rows `[y0, y1)`: the colour averaged by opacity, the
+/// opacity averaged; none when every one is transparent.
+fn average(image: &Image, (x0, x1): (usize, usize), (y0, y1): (usize, usize)) -> Option<(Rgb, u8)> {
+    let (mut sum, mut red, mut green, mut blue, mut count) = (0u64, 0u64, 0u64, 0u64, 0u64);
+    for y in y0..y1 {
+        for x in x0..x1 {
+            count += 1;
+            let Some((color, alpha)) = image.pixel(x, y) else { continue };
+            let a = u64::from(alpha);
+            sum += a;
+            red += a * u64::from(color >> 16 & 0xff);
+            green += a * u64::from(color >> 8 & 0xff);
+            blue += a * u64::from(color & 0xff);
+        }
+    }
+    if sum == 0 {
+        return None;
+    }
+    let channel = |c: u64| u32::try_from(c / sum).unwrap_or(0xff).min(0xff);
+    let alpha = u8::try_from(sum / count).unwrap_or(u8::MAX);
+    Some((channel(red) << 16 | channel(green) << 8 | channel(blue), alpha))
 }
 
 #[cfg(test)]

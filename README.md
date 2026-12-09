@@ -59,7 +59,7 @@ User data is saved under the OS user data folder
 macOS, `~/.local/share/ordrumbox` elsewhere).
 
 The library's name and whether its edits are saved show at the right of the
-menu bar: *saved*, *modified* (saved a moment after the last edit), *new*
+menu bar, after the orDrumbox logo: *saved*, *modified* (saved a moment after the last edit), *new*
 (a copy of the starter library, written at the first edit), *save failed*, *not saved*
 (no user data folder). Help > About gives
 the file's path.

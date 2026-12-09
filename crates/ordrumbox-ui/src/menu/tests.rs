@@ -2,7 +2,7 @@
 
 use super::*;
 
-use crate::canvas::char_width;
+use crate::canvas::{Canvas, char_width};
 
 use crate::scale::Scale;
 
@@ -27,6 +27,32 @@ fn the_library_keeps_its_place_right_of_the_titles() {
     // Wide enough: the full field, whatever the name and the state.
     let (_, field) = library_field(&menus, 1100, Scale::ONE);
     assert_eq!(field, LIBRARY_CHARS * char_width(Scale::ONE));
+}
+
+#[test]
+fn the_logo_sits_in_the_bar_left_of_the_library_or_not_at_all() {
+    let menus = menus(&state());
+    for scale in [Scale::ONE, Scale::from_quarters(5), Scale::whole(2)] {
+        let titles_end = titles(&menus, scale).last().map(|&(x, w)| x + w).unwrap();
+        let (library_x, _) = library_field(&menus, 1600 * scale, scale);
+        let logo = logo_rect(&menus, 1600 * scale, scale).expect("room for the logo");
+        assert!(logo.x > titles_end && logo.x + logo.w < library_x, "{scale}: between the titles and the library");
+        assert!(logo.y >= 0 && logo.y + logo.h <= bar_height(scale), "{scale}: inside the bar");
+        assert_eq!(logo.w, crate::image::LOGO.width_for(logo.h), "{scale}: its aspect kept");
+    }
+    assert_eq!(logo_rect(&menus, 400, Scale::ONE), None, "no room: no logo");
+}
+
+#[test]
+fn the_logo_is_drawn_inside_its_place() {
+    let menus = menus(&state());
+    let (w, h) = (1600usize, 14usize);
+    let mut pixels = vec![0; w * h];
+    draw_logo(&mut Canvas::new(&mut pixels, w, h), &menus, Scale::ONE);
+    let r = logo_rect(&menus, 1600, Scale::ONE).unwrap();
+    let drawn: Vec<_> = (0..w * h).filter(|&i| pixels[i] != 0).map(|i| ((i % w) as i32, (i / w) as i32)).collect();
+    assert!(!drawn.is_empty(), "the logo is drawn");
+    assert!(drawn.iter().all(|&(x, y)| x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h));
 }
 
 #[test]

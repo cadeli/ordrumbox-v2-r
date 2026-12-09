@@ -1,7 +1,10 @@
-//! Where the menu bar goes and how it is drawn, the library field included.
+//! Where the menu bar goes and how it is drawn, the library field and the
+//! logo included.
 
 use super::{Item, Menu, Open};
 use crate::canvas::{Canvas, Rgb, char_width, fit, text_width};
+use crate::image::LOGO;
+use crate::panel::Rect;
 use crate::scale::Scale;
 use crate::theme;
 
@@ -180,6 +183,34 @@ pub fn draw_library(canvas: &mut Canvas, menus: &[Menu], name: &str, state: Libr
     let state_x = x + field - state_w;
     canvas.fill_rect(state_x, text_y + 2 * scale, dot, dot, state.color());
     canvas.text(state_x + dot + 4 * scale, text_y, state.label(), scale, state.color());
+}
+
+// ─── The logo ────────────────────────────────────────────────────────────────
+
+/// Height of the logo in the bar, per scale unit: a pixel of room above and
+/// below it at the least.
+const LOGO_HEIGHT: i32 = 10;
+/// The room between the logo and the library, and between the titles and the
+/// logo at the least, per scale unit.
+const LOGO_GAP: i32 = 16;
+
+/// The logo's place in the bar, just left of the library: it depends only on
+/// the window's width, so it never moves; none when the titles leave no room.
+#[must_use]
+pub fn logo_rect(menus: &[Menu], width: i32, scale: Scale) -> Option<Rect> {
+    let titles_end = titles(menus, scale).last().map_or(0, |&(x, w)| x + w);
+    let (library_x, _) = library_field(menus, width, scale);
+    let h = LOGO_HEIGHT * scale;
+    let w = LOGO.width_for(h);
+    let x = library_x - LOGO_GAP * scale - w;
+    (x >= titles_end + LOGO_GAP * scale).then(|| Rect::new(x, (bar_height(scale) - h) / 2, w, h))
+}
+
+/// The orDrumbox logo in the bar, left of the library, when it fits.
+pub fn draw_logo(canvas: &mut Canvas, menus: &[Menu], scale: Scale) {
+    if let Some(r) = logo_rect(menus, canvas.width(), scale) {
+        canvas.draw_image_scaled(r.x, r.y, r.h, &LOGO);
+    }
 }
 
 // ─── Drawing ─────────────────────────────────────────────────────────────────

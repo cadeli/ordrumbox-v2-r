@@ -231,10 +231,14 @@ Each change of behaviour, with the snapshots it rewrote, or "No snapshot changed
 says what was true when it was written; when a later change undoes part of it, that part is taken out of it, so that
 no two entries contradict each other.
 
-No logo in the editors (UI-12); no snapshot changed:
+One logo, in the menu bar (UI-12); no snapshot changed:
+
+- The menu bar draws `image::LOGO` 10 px high at scale 1, 16 px left of the library field (`menu::logo_rect`,
+  `menu::draw_logo`), only when the titles leave room. `Canvas::draw_image_scaled` shrinks it by averaging the source
+  pixels each drawn pixel covers, weighted by opacity, without allocating.
 
 - The grid's lane draws no logo: `Layout::lane_logo_rect`, `LANE_LOGO_HEIGHT`, `LANE_LOGO_GAP` and
-  `Canvas::draw_image_fit` are gone. `lane_height()` became the constant `MIN_LANE` (62 at scale 1, unchanged): the
+  `Canvas::draw_image_fit` (nearest sampling) are gone. `lane_height()` became the constant `MIN_LANE` (62 at scale 1, unchanged): the
   bars keep their smallest height, and the track's name and the list sit left of them. The piano roll's lane and
   `min_window_size` are unchanged.
 - The synth editor draws no logo right of its preset bar (`logo_place`, `SynthLayout::head`, `Bar::right` are gone)
