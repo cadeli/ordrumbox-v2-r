@@ -17,7 +17,7 @@ pub(crate) fn scratch_dir(name: &str) -> PathBuf {
 }
 
 /// The window size of the session tests.
-pub(crate) const SIZE: (i32, i32, Scale) = (1100, 680, Scale::ONE);
+pub(crate) const SIZE: (i32, i32, Scale) = (1100, 732, Scale::ONE);
 
 /// A press of the left button at `x`, `y` in a window of `SIZE`; whether the session took it.
 pub(crate) fn click(session: &mut Session, x: i32, y: i32) -> bool {

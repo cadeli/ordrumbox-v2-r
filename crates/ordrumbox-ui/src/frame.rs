@@ -48,9 +48,9 @@ pub fn on_info_line(y: i32, height: i32, scale: Scale) -> bool {
     (info_line(height, scale)..info_line(height, scale) + LINE_HEIGHT * scale).contains(&y)
 }
 
-/// Height of the live bar at scale 1: its metal strip and its card
-/// (`view/live_bar.rs`).
-pub const LIVE_BAR_HEIGHT: i32 = 28;
+/// Height of the live bar at scale 1: its metal strip and its cards, as
+/// high as the header's (`view/live_bar.rs`).
+pub const LIVE_BAR_HEIGHT: i32 = HEADER_CONTROLS_HEIGHT;
 
 /// Top of the live bar: right above the info line, at the same place
 /// whatever the problems shown above it.

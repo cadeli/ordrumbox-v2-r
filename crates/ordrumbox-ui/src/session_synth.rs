@@ -37,17 +37,29 @@ pub(super) struct SynthEdit {
 }
 
 /// The synth editor: the preset edited, when the session
-/// started (the LFO clock), and where the matrix list is scrolled to.
+/// started (the LFO clock), where the matrix list is scrolled to, and the
+/// cards the user folded (by their key, `synth_fold.rs`), whatever the preset.
 #[derive(Debug)]
 pub(super) struct SynthEditor {
     edit: Option<SynthEdit>,
     started: Instant,
     pub(super) matrix: MatrixScroll,
+    pub(super) folded: Vec<String>,
 }
 
 impl SynthEditor {
     pub(super) fn new() -> Self {
-        Self { edit: None, started: Instant::now(), matrix: MatrixScroll::default() }
+        Self { edit: None, started: Instant::now(), matrix: MatrixScroll::default(), folded: Vec::new() }
+    }
+
+    /// The card of `key` folded if it was not, unfolded if it was.
+    pub(super) fn toggle_fold(&mut self, key: &str) {
+        match self.folded.iter().position(|k| k == key) {
+            Some(at) => {
+                self.folded.remove(at);
+            }
+            None => self.folded.push(key.to_owned()),
+        }
     }
 
     /// Preset `key` is the one edited.
@@ -215,7 +227,8 @@ impl Session {
         };
         let keys = self.synth_keys();
         let first = self.synth_editor.matrix.first;
-        let built = synth_view::build(&edit.draft, (&keys, &edit.key), &layout, first, &lfo);
+        let built =
+            synth_view::build(&edit.draft, (&keys, &edit.key), &layout, (first, &self.synth_editor.folded), &lfo);
         Some((built, layout))
     }
 
@@ -284,6 +297,7 @@ impl Session {
                     self.edit_synth(&path, model::choice_value(&path, value));
                 }
             }
+            Id::SynthCards => self.fold_synth_card(value),
             _ => {}
         }
     }
@@ -360,6 +374,7 @@ impl Session {
                 self.message = format!("{} plays \"{key}\"", self.track_name(t));
             }
             SynthButton::Tags => self.synth_tags_entry(),
+            SynthButton::Cards => self.open_synth_cards(),
             SynthButton::Export => self.open_export(Export::Synths),
             SynthButton::Import => self.open_picker(Purpose::ImportSynth),
         }

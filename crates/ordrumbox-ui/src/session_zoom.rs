@@ -1,15 +1,16 @@
 //! The zoom of the UI: Ctrl++ and Ctrl+- show it a quarter of a scale unit
 //! bigger or smaller (×1, ×1.25, ×1.5… up to [`Scale::MAX`]), Ctrl+0 at the
-//! display's scale again, View > Zoom: fit to window at the biggest scale
+//! display's scale with the text size again (`text_size.rs`), View > Zoom: fit to window at the biggest scale
 //! the window shows whole. The zoom does not depend on the window's size: a
 //! window too small for the layout scrolls (`scroll.rs`). The choice is kept
-//! in `settings.json` (`uiZoom`, the scale units added to the display's:
-//! `0.5`, `-1`).
+//! in `settings.json` (`uiZoom`, the scale units added to the display's
+//! and the text size's: `0.5`, `-1`), the text size too (`textSize`).
 
 use super::Session;
 use crate::{store, view};
 
 use crate::scale::Scale;
+use crate::text_size::{self, TextSize};
 use ordrumbox_core::json;
 
 /// The key of the zoom in `settings.json`.
@@ -18,12 +19,14 @@ const KEY: &str = "uiZoom";
 /// Quarters in a scale unit, as `uiZoom` counts them.
 const QUARTERS: f64 = 4.0;
 
-/// The zoom: the display's scale, what Ctrl++ and Ctrl+- add to it, and
-/// the window "Zoom: fit to window" fits.
+/// The zoom: the display's scale, the text size over it, what Ctrl++ and
+/// Ctrl+- add to them, and the window "Zoom: fit to window" fits.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Zoom {
     /// The display's scale factor (at least ×1), to the nearest quarter.
     display: Scale,
+    /// The text size the user chose.
+    text: TextSize,
     /// Quarters of a scale unit added to the display's.
     quarters: i32,
     /// The window's size in physical pixels.
@@ -32,20 +35,51 @@ pub(super) struct Zoom {
 
 impl Default for Zoom {
     fn default() -> Self {
-        Self { display: Scale::ONE, quarters: 0, window: (0, 0) }
+        Self { display: Scale::ONE, text: TextSize::Normal, quarters: 0, window: (0, 0) }
     }
 }
 
 impl Zoom {
-    /// The scale the UI shows at: the display's with the zoom, from ×1 to [`Scale::MAX`].
+    /// The scale Ctrl+0 comes back to: the display's with the text size.
+    fn base(self) -> Scale {
+        self.display.step(self.text.quarters(), Scale::ONE, Scale::MAX)
+    }
+
+    /// The scale the UI shows at: the base with the zoom, from ×1 to [`Scale::MAX`].
     fn scale(self) -> Scale {
-        self.display.step(self.quarters, Scale::ONE, Scale::MAX)
+        self.base().step(self.quarters, Scale::ONE, Scale::MAX)
     }
 }
 
 impl Session {
-    /// The zoom of the settings file, if it has one.
+    /// The text size the user chose.
+    pub(super) fn text_size(&self) -> TextSize {
+        self.chrome.zoom.text
+    }
+
+    /// The text size `text`, the zoom over it kept; saved. A message says it.
+    pub(super) fn set_text_size(&mut self, text: TextSize) {
+        self.chrome.zoom.text = text;
+        self.message = format!("text size: {}, zoom x{}", text.label(), self.wanted_scale());
+        if let Some(path) = &self.saving.settings_file
+            && let Err(e) = store::save_setting(path, text_size::KEY, json::Value::from(text.setting()))
+        {
+            self.message = format!("text size not saved: {}: {e}", path.display());
+        }
+    }
+
+    /// The zoom and the text size of the settings file, if it has them.
     pub(super) fn load_zoom(&mut self) {
+        if let Some(value) = self.saving.setting(text_size::KEY) {
+            match value.as_str().and_then(TextSize::from_setting) {
+                Some(text) => self.chrome.zoom.text = text,
+                None => self.status.push(format!(
+                    "settings.json: {}: {} is not a text size (normal, large, larger), normal used",
+                    text_size::KEY,
+                    value.to_json()
+                )),
+            }
+        }
         if let Some(value) = self.saving.setting(KEY) {
             let top = Scale::MAX.quarters() - Scale::ONE.quarters();
             let quarters =
@@ -82,7 +116,7 @@ impl Session {
     /// zoom a quarter at a time, say the scale, and save the zoom.
     pub(super) fn zoom(&mut self, step: i32) {
         let before = self.wanted_scale();
-        let wanted = if step == 0 { self.chrome.zoom.display } else { before.step(step, Scale::ONE, Scale::MAX) };
+        let wanted = if step == 0 { self.chrome.zoom.base() } else { before.step(step, Scale::ONE, Scale::MAX) };
         let limit = if step != 0 && wanted == before { ", the limit" } else { "" };
         self.set_zoom(wanted, format!("zoom x{wanted}{limit}"));
     }
@@ -105,7 +139,7 @@ impl Session {
 
     /// Show the UI at `wanted`, say `message`, and save the zoom.
     fn set_zoom(&mut self, wanted: Scale, message: String) {
-        self.chrome.zoom.quarters = wanted.quarters() - self.chrome.zoom.display.quarters();
+        self.chrome.zoom.quarters = wanted.quarters() - self.chrome.zoom.base().quarters();
         self.message = message;
         let units = f64::from(self.chrome.zoom.quarters) / QUARTERS;
         if let Some(path) = &self.saving.settings_file
@@ -225,6 +259,37 @@ mod tests {
             assert_eq!(s.status, [expected]);
             assert_eq!(s.wanted_scale(), Scale::ONE);
         }
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn the_text_size_is_the_base_the_zoom_adds_to_and_comes_back_to() {
+        let dir = crate::test_support::scratch_dir("text-size");
+        let path = dir.join("settings.json");
+        let mut s = session(Scale::ONE);
+        s.open_settings(Some(path.clone()));
+        s.set_text_size(TextSize::Large);
+        assert_eq!(
+            (s.message.as_str(), s.wanted_scale()),
+            ("text size: large (+25%), zoom x1.25", Scale::from_quarters(5))
+        );
+        s.run(Command::ZoomIn);
+        assert_eq!(s.wanted_scale(), Scale::from_quarters(6), "the zoom over it");
+        s.run(Command::ZoomReset);
+        assert_eq!(s.wanted_scale(), Scale::from_quarters(5), "Ctrl+0: back to the text size");
+        let mut again = session(Scale::whole(2));
+        again.open_settings(Some(path.clone()));
+        again.load_zoom();
+        assert_eq!((again.text_size(), again.wanted_scale()), (TextSize::Large, Scale::from_quarters(9)));
+        std::fs::write(&path, r#"{"textSize":"huge"}"#).unwrap();
+        let mut wrong = session(Scale::ONE);
+        wrong.open_settings(Some(path.clone()));
+        wrong.load_zoom();
+        assert_eq!(
+            wrong.status,
+            [r#"settings.json: textSize: "huge" is not a text size (normal, large, larger), normal used"#]
+        );
+        assert_eq!(wrong.wanted_scale(), Scale::ONE);
         std::fs::remove_dir_all(dir).unwrap();
     }
 }

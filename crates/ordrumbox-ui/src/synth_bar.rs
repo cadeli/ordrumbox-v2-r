@@ -1,5 +1,6 @@
 //! The synth editor's preset bar, above the cards: the preset list, its
-//! buttons (delete, new, duplicate, revert, tags, export, import).
+//! buttons (delete, new, duplicate, revert, tags, export, import), and the
+//! list of the cards to fold or unfold.
 
 use crate::panel::{Id, Item, Kind, Rect};
 use crate::scale::Scale;
@@ -15,12 +16,14 @@ pub enum SynthButton {
     Tags,
     Export,
     Import,
+    /// Opens the list of the cards, to fold or unfold one.
+    Cards,
     /// Puts the track editor's track on the preset shown.
     Use,
 }
 
 /// The bar's buttons: id, label, width (scale units).
-pub const BUTTONS: [(SynthButton, &str, i32); 7] = [
+pub const BUTTONS: [(SynthButton, &str, i32); 8] = [
     (SynthButton::Delete, "x", 20),
     (SynthButton::New, "+", 20),
     (SynthButton::Duplicate, "Duplicate", 60),
@@ -28,6 +31,7 @@ pub const BUTTONS: [(SynthButton, &str, i32); 7] = [
     (SynthButton::Tags, "Tags", 44),
     (SynthButton::Export, "Export", 56),
     (SynthButton::Import, "Import", 56),
+    (SynthButton::Cards, "Cards", 50),
 ];
 
 /// The heights of the bar's controls, the width of the preset list, and the

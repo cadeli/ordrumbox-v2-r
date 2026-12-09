@@ -243,7 +243,8 @@ fn the_preferences_keep_what_ok_applies_and_esc_leaves() {
     s.overlay_key(OverlayKey::Enter);
     s.overlay_key(OverlayKey::Move(1));
     s.overlay_key(OverlayKey::Enter);
-    s.overlay_key(OverlayKey::Move(1));
+    // Past the text size, left as it is, to OK.
+    s.overlay_key(OverlayKey::Move(2));
     s.overlay_key(OverlayKey::Enter);
     assert!(!s.overlay_open());
     assert!(s.transport.is_metronome_on && s.flash.hidden);

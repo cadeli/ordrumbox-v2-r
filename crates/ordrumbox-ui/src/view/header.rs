@@ -1,9 +1,10 @@
 //! Where the header's controls sit: from the window's margin, a strip of
 //! metal with a row of cards in the note editor's hardware look — the transport, the
-//! pattern, its generation, quantize, clear and groove, the kit and the views (what
-//! plays live is in the live bar at the window's foot, `live_bar.rs`). A card holds
-//! two rows of buttons and lists, then its knobs or spins; it keeps its place
-//! and its size whatever it shows (the song mode, no pattern).
+//! pattern, the spectrum of the sound playing, the kit and the views (the pattern's
+//! generation and what plays live are in the live bar at the window's foot,
+//! `live_bar.rs`, laid out by the same [`Cards`]). A card holds two rows of
+//! buttons and lists, then its knobs or spins; it keeps its place and its size
+//! whatever it shows (the song mode, no pattern).
 
 use crate::canvas::text_width;
 use crate::frame::{HEADER_CONTROLS_HEIGHT, content_top, margin};
@@ -18,15 +19,17 @@ use ordrumbox_core::Macro;
 pub const MACROS: [(Macro, &str); 3] = [(Macro::Energy, "NRG"), (Macro::Complexity, "CPLX"), (Macro::Variation, "VAR")];
 
 /// The badge before the title of every card that acts on the song (in the
-/// song view): the song list in the pattern card's place, the spectrum, the
-/// arrangement. A card never changes its domain without it.
+/// song view): the song list in the pattern card's place, the arrangement. A card never changes its domain without it.
 pub const SONG_BADGE: &str = "SONG";
 /// The badge at the right end of the pattern card's band while the pattern
 /// shown waits for the one playing to end its loop. A state, never a title.
 pub const WAITING_BADGE: &str = "NEXT";
-/// The title of the card that takes the place of the generation card in the
-/// song view, where they have nothing to act on.
+/// The title of the spectrum's card.
 pub const SPECTRUM_TITLE: &str = "SPECTRUM";
+/// The spectrum's card: its bars' width (at scale 1), wide enough that the
+/// header keeps the 1 280 pixels the editors under it are laid out for (the
+/// synth editor's cards, the note editor's).
+const SPECTRUM_W: i32 = 512;
 
 /// The mode switch's labels: what the window edits and plays. The one
 /// chosen is also the badge at the right end of the PLAY card's band: what
@@ -65,13 +68,13 @@ pub fn right_badge_x(right: i32, word: &str, s: Scale) -> i32 {
 pub enum HeaderCard {
     Transport,
     Pattern,
-    Generate,
+    Spectrum,
     Kit,
     View,
 }
 
 impl HeaderCard {
-    pub const ALL: [Self; 5] = [Self::Transport, Self::Pattern, Self::Generate, Self::Kit, Self::View];
+    pub const ALL: [Self; 5] = [Self::Transport, Self::Pattern, Self::Spectrum, Self::Kit, Self::View];
 
     /// The title in its band.
     #[must_use]
@@ -79,7 +82,7 @@ impl HeaderCard {
         match self {
             Self::Transport => "PLAY",
             Self::Pattern => "PATTERN",
-            Self::Generate => "GENERATE",
+            Self::Spectrum => SPECTRUM_TITLE,
             Self::Kit => "KIT",
             Self::View => "VIEW",
         }
@@ -92,20 +95,20 @@ pub(super) const METAL_PAD: i32 = 4;
 /// two columns of a card and two controls of a row (at scale 1).
 pub(super) const CARD_PAD: i32 = 6;
 const CARD_GAP: i32 = 6;
-const COLUMN_GAP: i32 = 6;
+pub(super) const COLUMN_GAP: i32 = 6;
 pub(super) const CONTROL_GAP: i32 = 4;
 /// The space under a card's title band (at scale 1).
 const HEAD_GAP: i32 = 4;
 /// A row of buttons or lists: its height, and where the two rows start
 /// under the title band (at scale 1).
-const ROW_H: i32 = 20;
+pub(super) const ROW_H: i32 = 20;
 const ROW_TOPS: [i32; 2] = [2, 2 + ROW_H + CONTROL_GAP];
 /// A knob's height, with its label and value under it, and its narrowest
 /// column (at scale 1).
 const KNOB_H: i32 = 48;
 const KNOB_W: i32 = 40;
 /// The macro knobs' narrowest column: their labels are short, their values two digits.
-const MACRO_KNOB_W: i32 = 36;
+pub(super) const MACRO_KNOB_W: i32 = 36;
 /// The groove amount knob's label, short as the macros'.
 pub const GROOVE_AMOUNT_LABEL: &str = "GRV";
 
@@ -143,20 +146,6 @@ pub struct HeaderControls {
     pub beats: Rect,
     /// New, duplicate, and the form of the name, description and tags.
     pub pattern_buttons: [Rect; 5],
-    /// The generation: the style list, ♫; drums, bass, chords; the scale
-    /// and the key; quantize over clear (humanize and compact are in the
-    /// Edit menu); the pattern's groove list and its amount knob.
-    pub style: Rect,
-    pub generate: Rect,
-    pub parts: [Rect; 3],
-    pub scale: Rect,
-    pub key: Rect,
-    pub edit_buttons: [Rect; 2],
-    pub groove: Rect,
-    pub groove_amount: Rect,
-    /// The generation card's macros, energy and complexity: the first two
-    /// of [`MACROS`].
-    pub macros: [Rect; 2],
     pub kit: Rect,
     /// Every track on a synth sound, every track back on auto-assign, a
     /// random sample on every track.
@@ -170,7 +159,7 @@ pub struct HeaderControls {
 }
 
 /// Lays out the cards left to right, a column at a time.
-struct Cards {
+pub(super) struct Cards {
     s: Scale,
     x: i32,
     top: i32,
@@ -180,12 +169,37 @@ struct Cards {
 }
 
 impl Cards {
-    fn open(&mut self) {
+    /// No card yet; the first starts at `x`, every card's top at `top`.
+    pub(super) const fn new(s: Scale, x: i32, top: i32) -> Self {
+        Self { s, x, top, card_x: x, cards: Vec::new() }
+    }
+
+    /// The cards laid out, left to right.
+    pub(super) fn cards(&self) -> &[Rect] {
+        &self.cards
+    }
+
+    /// Where the next column starts.
+    pub(super) const fn x(&self) -> i32 {
+        self.x
+    }
+
+    /// The top of row `line` (0 or 1) of controls.
+    pub(super) fn row_y(&self, line: usize) -> i32 {
+        self.content_top() + ROW_TOPS[line.min(1)] * self.s
+    }
+
+    /// A column whose controls end at `right`.
+    pub(super) fn end_column(&mut self, right: i32) {
+        self.x = right + COLUMN_GAP * self.s;
+    }
+
+    pub(super) fn open(&mut self) {
         self.card_x = self.x;
         self.x += CARD_PAD * self.s;
     }
 
-    fn close(&mut self) {
+    pub(super) fn close(&mut self) {
         // The last column's gap is the card's padding.
         self.x += (CARD_PAD - COLUMN_GAP) * self.s;
         self.cards.push(Rect::new(self.card_x, self.top, self.x - self.card_x, card_height(self.s)));
@@ -201,7 +215,7 @@ impl Cards {
     /// on row `line` (0 or 1).
     fn row<const N: usize>(&self, line: usize, widths: [i32; N]) -> [Rect; N] {
         let s = self.s;
-        let y = self.content_top() + ROW_TOPS[line.min(1)] * s;
+        let y = self.row_y(line);
         let mut x = self.x;
         widths.map(|w| {
             let rect = Rect::new(x, y, w * s, ROW_H * s);
@@ -211,15 +225,19 @@ impl Cards {
     }
 
     /// A column of two rows of controls; the column is as wide as the wider.
-    fn rows<const A: usize, const B: usize>(&mut self, top: [i32; A], bottom: [i32; B]) -> ([Rect; A], [Rect; B]) {
+    pub(super) fn rows<const A: usize, const B: usize>(
+        &mut self,
+        top: [i32; A],
+        bottom: [i32; B],
+    ) -> ([Rect; A], [Rect; B]) {
         let (top, bottom) = (self.row(0, top), self.row(1, bottom));
         let right = top.iter().chain(&bottom).map(|r| r.x + r.w).max().unwrap_or(self.x);
-        self.x = right + COLUMN_GAP * self.s;
+        self.end_column(right);
         (top, bottom)
     }
 
     /// A knob's column, `min_w` wide at least (at scale 1), and as wide as its label.
-    fn knob(&mut self, label: &str, min_w: i32) -> Rect {
+    pub(super) fn knob(&mut self, label: &str, min_w: i32) -> Rect {
         let s = self.s;
         let w = (min_w * s).max(text_width(label, s) + 4 * s);
         let rect = Rect::new(self.x, self.content_top(), w, KNOB_H * s);
@@ -229,7 +247,7 @@ impl Cards {
 }
 
 /// A card's height: its title band, its controls, its padding.
-fn card_height(scale: Scale) -> i32 {
+pub(super) fn card_height(scale: Scale) -> i32 {
     (HEADER_CONTROLS_HEIGHT - 2 * METAL_PAD) * scale
 }
 
@@ -240,7 +258,7 @@ pub fn header_controls(scale: Scale) -> HeaderControls {
     let top = content_top(s);
     let metal_x = margin(s);
     let x = metal_x + METAL_PAD * s;
-    let mut c = Cards { s, x, top: top + METAL_PAD * s, card_x: x, cards: Vec::new() };
+    let mut c = Cards::new(s, x, top + METAL_PAD * s);
 
     c.open();
     // PLAY twice as wide as REC, to stand out; both as wide as the mode switch.
@@ -256,14 +274,8 @@ pub fn header_controls(scale: Scale) -> HeaderControls {
     c.close();
 
     c.open();
-    let ([style, generate], parts) = c.rows([124, 20], [46, 46, 48]);
-    let ([scale_spin], [key]) = c.rows([86], [86]);
-    let ([quantize], [clear]) = c.rows([48], [48]);
-    // The groove list over nothing: its knob is beside it, as the macros'.
-    let ([groove], []) = c.rows([86], []);
-    let groove_amount = c.knob(GROOVE_AMOUNT_LABEL, MACRO_KNOB_W);
-    let [(_, energy), (_, complexity), _] = MACROS;
-    let (energy, complexity) = (c.knob(energy, MACRO_KNOB_W), c.knob(complexity, MACRO_KNOB_W));
+    // The spectrum's bars, drawn under the band.
+    c.end_column(c.x() + SPECTRUM_W * s);
     c.close();
 
     c.open();
@@ -305,15 +317,6 @@ pub fn header_controls(scale: Scale) -> HeaderControls {
         pattern,
         beats,
         pattern_buttons,
-        edit_buttons: [quantize, clear],
-        style,
-        generate,
-        parts,
-        scale: scale_spin,
-        key,
-        groove,
-        groove_amount,
-        macros: [energy, complexity],
         kit,
         kit_buttons,
         views: [grid, roll, song, synth, mixer, kit_view],
@@ -330,11 +333,10 @@ impl HeaderControls {
         Rect::new(self.pattern.x, self.pattern.y, self.beats.x + self.beats.w - self.pattern.x, self.pattern.h)
     }
 
-    /// Where the title of `card` (`None`: the spectrum's) starts: `pad`
-    /// into the card.
+    /// Where the title of `card` starts: `pad` into the card.
     #[must_use]
-    pub fn title_x(&self, card: Option<HeaderCard>, pad: i32) -> i32 {
-        card.map_or(self.spectrum_card(), |card| self.card(card)).x + pad
+    pub fn title_x(&self, card: HeaderCard, pad: i32) -> i32 {
+        self.card(card).x + pad
     }
 
     /// The card `card`.
@@ -343,16 +345,10 @@ impl HeaderControls {
         self.cards[card as usize]
     }
 
-    /// The song mode's spectrum card: the generation card's place.
-    #[must_use]
-    pub fn spectrum_card(&self) -> Rect {
-        self.card(HeaderCard::Generate)
-    }
-
     /// The spectrum's bars in their card, under its title band.
     #[must_use]
     pub fn spectrum(&self, s: Scale) -> Rect {
-        let card = self.spectrum_card();
+        let card = self.card(HeaderCard::Spectrum);
         let top = card.y + (CARD_HEAD + HEAD_GAP) * s;
         let bottom = card.y + card.h - CARD_PAD * s;
         Rect::new(card.x + CARD_PAD * s, top, (card.w - 2 * CARD_PAD * s).max(0), (bottom - top).max(0))

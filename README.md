@@ -142,13 +142,14 @@ that play: 1–9 (mute, Shift: solo) and Q–P (hear a track) are read by their 
 
 - **The header** is a row of cards, in the note editor's look: PLAY (mode, play, record,
   tempo, the master volume, and in its title **PANIC**, **CLICK** and **TAP**), PATTERN (the pattern list, its length, ◄ ► the pattern before and after, new, duplicate, and INFO: its name, description and tags in one form),
-  GENERATE (style, ♫, the drum, bass and chord
-  lines, scale, key, QUANT and CLEAR (humanize and compact are in the Edit menu), the groove, the NRG and CPLX macros), KIT and VIEW (the views, then **TRACK** and **NOTE**, which show or fold
+  SPECTRUM (the sound playing in 32 bands, from 30 Hz to 16 kHz), KIT and VIEW (the views, then **TRACK** and **NOTE**, which show or fold
   the track editor and the note editor). **The live bar**, at the window's foot above the help
-  line, is one row: the Perform LED left of **LIVE**, the twelve triggers, the **VAR** macro and the
-  **EVOLVE** LED; in the song view, **ARRANGE** and its buttons. Everything that acts on the
-  whole pattern is in the header or the live bar; the menus keep it too. In the song view, a SPECTRUM card takes
-  the place of GENERATE: the sound playing in 32 bands, from 30 Hz to 16 kHz. A pink **SONG**
+  line, holds two cards in every view: GENERATE (style, ♫, the drum, bass and chord lines, scale,
+  key, QUANT and CLEAR (humanize and compact are in the Edit menu), the groove, the NRG and CPLX
+  macros), so a pattern is generated from the song view too, and LIVE: the Perform LED left of its
+  title, the **EVOLVE** LED at its right end, the twelve triggers on two rows and the **VAR** macro;
+  in the song view, **ARRANGE** and its buttons instead. Everything that acts on the
+  whole pattern is in the header or the live bar; the menus keep it too. A pink **SONG**
   badge starts the title of every card that acts on the song, and the mode (**PATT** or **SONG**, what
   Space plays) ends the PLAY card's title, whatever the view.
 - **Generate, Evolve, Perform**: three ways the app writes or plays for you. **Generate** writes
@@ -334,10 +335,17 @@ that play: 1–9 (mute, Shift: solo) and Q–P (hear a track) are read by their 
   With **Play > Record off the grid** on, a recorded note also keeps how early or late it
   was played, as its Shift
 - **F11**: full screen, **Ctrl W**: close the window (as **Ctrl Q**)
+- **Ctrl =** / **Ctrl -**: zoom a quarter at a time, **Ctrl 0** back to the display's scale with the text
+  size. **Edit > Preferences > Text size** (normal, large +25%, larger +50%) sets the scale the UI starts
+  from: the whole layout grows with its text, so no label is cut short. At normal size the layout needs a
+  1280×852 window; a smaller one scrolls.
 - **F1–F7** (also **Ctrl 1–7**, for the keyboards whose F keys want Fn): the shortcut list,
   track editor, song panel, piano roll, grid, synth editor, note editor (shown or folded)
 - **View > Simple view**: the grid alone, both editors folded (again: both shown). The first
   start opens in it; later starts open as the window was left.
+- **Cards**, in the synth editor's preset bar: the list of its cards, ▼ shown, ► folded; a pick
+  folds a card down to its power LED and title, or unfolds it. Only you fold a card, and the
+  cards folded stay folded at the next start.
 - **F12**: the mixer (View > Mixer, the **MIX** button): a strip a track with its echo and
   reverb sends, pan, mute, solo and fader, then the shared echo and reverb, then the master
   bus. **Left**/**Right** go from track to track; when the strips do not all fit, a scroll

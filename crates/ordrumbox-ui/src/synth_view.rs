@@ -37,6 +37,7 @@ use crate::synth_column::{COLUMN_GROUPS, column_block};
 use crate::synth_faders;
 use crate::synth_family::{Family, family_block};
 use crate::synth_filters::{MERGED_GROUP, filter_block};
+use crate::synth_fold;
 use crate::synth_matrix::MatrixList;
 use crate::synth_rows::{self, Size};
 use crate::synth_spread;
@@ -230,12 +231,13 @@ impl Card {
 }
 
 /// What the editor shows, as built: the panel items, the cards, the
-/// matrix's list.
+/// matrix's list, and the key of each card, in order (`synth_fold.rs`).
 #[derive(Debug, Default)]
 pub struct Built {
     pub items: Vec<Item>,
     pub cards: Vec<Card>,
     pub matrix: Option<MatrixList>,
+    pub folds: Vec<String>,
 }
 
 /// A card (or a family's card) built from (0, 0), before the rows place it.
@@ -310,13 +312,14 @@ pub(crate) struct Source<'a, L: Fn(&str) -> Option<f64>> {
 }
 
 /// The editor for `draft` (preset `current` of `presets`), its matrix
-/// scrolled to line `matrix_first` of those listed;
+/// scrolled to line `matrix_first` of those listed, the cards whose key is
+/// in `folded` folded (`synth_fold.rs`);
 /// `lfo`: the value an LFO gives a control now, if it moves it.
 pub fn build(
     draft: &Object,
     (presets, current): (&[String], &str),
     layout: &SynthLayout,
-    matrix_first: usize,
+    (matrix_first, folded): (usize, &[String]),
     lfo: &impl Fn(&str) -> Option<f64>,
 ) -> Built {
     let s = layout.scale;
@@ -371,10 +374,19 @@ pub fn build(
         blocks.push(block);
     }
     blocks.extend(scope);
+    let keys: Vec<String> = blocks.iter().map(|block| synth_fold::key(block).unwrap_or_default().to_owned()).collect();
+    let is_folded: Vec<bool> = keys.iter().map(|key| folded.contains(key)).collect();
+    let blocks: Vec<Block> = blocks
+        .into_iter()
+        .zip(&is_folded)
+        .map(|(block, &is_folded)| if is_folded { synth_fold::fold(block, s) } else { block })
+        .collect();
     let sizes = sizes_of(&blocks);
-    for (block, rect) in blocks.into_iter().zip(synth_rows::place(&sizes, layout.area, CARD_GAP * s)) {
+    let rects = synth_rows::place(&sizes, layout.area, CARD_GAP * s);
+    for (block, rect) in blocks.into_iter().zip(rects) {
         built.place(block, rect, s);
     }
+    built.folds = keys;
     for (i, item) in built.items.iter_mut().enumerate() {
         item.skin = if i < bar_count { Skin::Metal } else { Skin::Card };
     }
@@ -574,7 +586,7 @@ mod tests {
         let fields = all_fields(&d);
         let names = ["a".to_owned(), "b".to_owned()];
         let mut knobs = 0;
-        let built = build(&d, (&names, "b"), &layout, 0, &|_| None);
+        let built = build(&d, (&names, "b"), &layout, (0, &[]), &|_| None);
         for item in &built.items {
             if let (Some(Id::SynthField(fi)), Kind::Value { .. }) = (item.id, &item.kind) {
                 let path = &fields[usize::from(fi)];
@@ -650,7 +662,7 @@ mod tests {
     fn the_first_row_holds_the_oscillators_a_square_scope_the_voice_the_unison_and_fm() {
         // The smallest window's editor.
         let layout = SynthLayout::new(912, 680, Scale::ONE, 0);
-        let built = build(&draft(), (&[], ""), &layout, 0, &|_| None);
+        let built = build(&draft(), (&[], ""), &layout, (0, &[]), &|_| None);
         let card = |group: &str| {
             built.cards.iter().find(|c| c.framed && c.group == group).unwrap_or_else(|| panic!("{group}")).rect
         };
@@ -673,7 +685,7 @@ mod tests {
     fn the_master_ends_its_row_and_the_envelopes_faders_are_the_filters_height() {
         let d = draft();
         let layout = SynthLayout::new(912, 680, Scale::ONE, 0);
-        let built = build(&d, (&[], ""), &layout, 0, &|_| None);
+        let built = build(&d, (&[], ""), &layout, (0, &[]), &|_| None);
         let master = built.cards.iter().rev().find(|c| c.framed).expect("a card");
         assert_eq!(master.group, "master", "the last card: no emblem after it");
         assert_eq!(master.rect.x + master.rect.w, layout.area.x + layout.area.w, "the master takes the row's end");
@@ -693,7 +705,7 @@ mod tests {
     fn the_filters_slope_is_under_its_type_and_its_knobs_are_faders() {
         let d = draft();
         let layout = SynthLayout::new(740, 680, Scale::ONE, 0);
-        let built = build(&d, (&[], ""), &layout, 0, &|_| None);
+        let built = build(&d, (&[], ""), &layout, (0, &[]), &|_| None);
         let fields = all_fields(&d);
         let rect = |path: &str| field_item(&built.items, &fields, path);
         let (kind, slope) = (rect("filter.type").rect, rect("filter.slope").rect);
@@ -720,7 +732,7 @@ mod tests {
         let layout = SynthLayout::new(912, 680, Scale::ONE, 0);
         let bottom = layout.area.y + CARDS_H * Scale::ONE;
         let names = ["presets".to_owned()];
-        let built = |d: &Object, first: usize| build(d, (&names, "presets"), &layout, first, &|_| None);
+        let built = |d: &Object, first: usize| build(d, (&names, "presets"), &layout, (first, &[]), &|_| None);
         let lines = |d: &Object, built: &Built| {
             let fields = all_fields(d);
             let paths: Vec<_> = built
@@ -768,7 +780,7 @@ mod tests {
     fn the_knobs_keep_their_value_to_their_tooltip_and_the_noise_mode_is_beside_its_filter_type() {
         let d = draft();
         let layout = SynthLayout::new(912, 680, Scale::ONE, 0);
-        let built = build(&d, (&["p".to_owned()], "p"), &layout, 0, &|_| None);
+        let built = build(&d, (&["p".to_owned()], "p"), &layout, (0, &[]), &|_| None);
         let fields = all_fields(&d);
         let item = |path: &str| field_item(&built.items, &fields, path);
         let text = |path: &str| match &item(path).kind {

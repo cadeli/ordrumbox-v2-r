@@ -161,7 +161,7 @@ noted in <code>location.json</code> in the default folder. <strong>Help › Abou
 <tr><td><code>library.json</code></td><td>Patterns, songs and the synth presets edited.</td></tr>
 <tr><td><code>kits.json</code></td><td>The kits and their sample settings, as edited in the kit editor.</td></tr>
 <tr><td><code>samples/</code></td><td>Audio of added, replaced, imported or normalized samples.</td></tr>
-<tr><td><code>settings.json</code></td><td>The master bus and the shared returns, the colour scheme, the zoom, the sound output, the MIDI ports, clock and controls, the update check, and where you left off (<code>resume</code>, below).</td></tr>
+<tr><td><code>settings.json</code></td><td>The master bus and the shared returns, the colour scheme, the zoom, the text size, the sound output, the MIDI ports, clock and controls, the update check, and where you left off (<code>resume</code>, below).</td></tr>
 <tr><td><code>songs/</code></td><td>Projects saved with <strong>File › Save project</strong> (<code>.odbox</code>). The folder keeps the name it had when they were called songs.</td></tr>
 <tr><td><code>exports/</code></td><td>The first folder offered to exports.</td></tr>
 <tr><td><code>backups/</code></td><td>Files moved aside by a factory reset or a restore.</td></tr>
@@ -216,11 +216,14 @@ an empty part keeps its place.</p>
 <table>
 <tr><th>Command</th><th>Shortcut</th><th>What it does</th></tr>
 <tr><td>View › Zoom in / Zoom out</td><td><kbd>Ctrl</kbd>+<kbd>=</kbd> / <kbd>Ctrl</kbd>+<kbd>-</kbd> (also the keypad's <kbd>+</kbd> <kbd>-</kbd> with <kbd>Ctrl</kbd>)</td><td>A quarter at a time: ×1, ×1.25, ×1.5… up to ×4.</td></tr>
-<tr><td>View › Actual size</td><td><kbd>Ctrl</kbd>+<kbd>0</kbd></td><td>Back to the display's scale (a display at 150 % shows at ×1.5).</td></tr>
+<tr><td>View › Actual size</td><td><kbd>Ctrl</kbd>+<kbd>0</kbd></td><td>Back to the display's scale (a display at 150 % shows at ×1.5) with the text size.</td></tr>
+<tr><td>Edit › Preferences › Text size</td><td></td><td><em>normal</em>, <em>large (+25%)</em> or <em>larger (+50%)</em>: the scale the UI starts from, above the display's; the zoom adds to it. The text is a pixel font drawn with the layout, so a bigger text makes every control bigger with it: no label is cut short.</td></tr>
 <tr><td>View › Zoom: fit to window</td><td></td><td>The biggest of these scales at which the window shows the whole layout.</td></tr>
 </table>
 <p>A window too small for its zoom gets scrollbars: drag them, click beside the thumb, or turn the wheel where
-nothing else takes it. The zoom is saved in <code>settings.json</code>.</p>
+nothing else takes it. The zoom and the text size are saved in <code>settings.json</code>. At normal size the
+whole layout needs a window of 1280×852 (more on a display at 125 % or over, or with a bigger text); a smaller
+screen shows it with scrollbars, or at a bigger text size with more scrolling.</p>
 
 <h3>Colours</h3>
 <p>A deep ground with neon accents, each one meaning one thing: pink for the app itself (panel titles, the selection); cyan for the keyboard focus; lime for what sounds (play, what is on, the
@@ -455,7 +458,7 @@ slip off the play keys changes nothing; pressed alone, they say so on the status
 </figure>
 <p>Under the menu bar, a strip of metal holds a row of cards, in the look of the note editor
 and the synth editor: each card has its title in its band, then two rows of buttons and lists, then its
-knobs or spinners. Everything that acts on the whole pattern is in the PATTERN and GENERATE cards (the
+knobs or spinners. The SPECTRUM card shows the sound playing, in every view. Everything that acts on the whole pattern is in the PATTERN card and in the GENERATE card of the live bar, at the window's foot (the
 <strong>Pattern</strong>, <strong>Edit</strong> and <strong>Generate</strong> menus keep them too). The cards keep
 their place whatever they show: in song mode, or without a pattern, the cards that have nothing to show stay
 empty.</p>
@@ -471,7 +474,7 @@ empty.</p>
 <tr><td><strong>NEW</strong></td><td>A new, empty pattern (<kbd>Ctrl</kbd>+<kbd>N</kbd>).</td></tr>
 <tr><td><strong>DUP</strong></td><td>A copy of the pattern (<kbd>Ctrl</kbd>+<kbd>D</kbd>).</td></tr>
 <tr><td><strong>INFO</strong></td><td>One form for the pattern's name, description and tags (its style first): <kbd>Tab</kbd> (or a click) goes to the next field, <kbd>Shift</kbd>+<kbd>Tab</kbd> back, <kbd>Enter</kbd> sets the three in one undo step, <kbd>Esc</kbd> cancels. An empty name keeps the old one.</td></tr>
-<tr><td rowspan="11"><strong>GENERATE</strong></td><td>Style list</td><td>The 14 styles, the learned styles, or random: the style <strong>♫</strong> makes the pattern in. Picking one changes no note.</td></tr>
+<tr><td rowspan="11"><strong>GENERATE</strong> (the live bar, at the window's foot, in every view)</td><td>Style list</td><td>The 14 styles, the learned styles, or random: the style <strong>♫</strong> makes the pattern in. Picking one changes no note.</td></tr>
 <tr><td><strong>♫</strong> (<kbd>Shift</kbd>+<kbd>B</kbd>)</td><td>Make the pattern again in its style: its tracks, meter and lines, and the session's tempo. A track the style names keeps its sound and settings; the others go. Draws a new seed.</td></tr>
 <tr><td><strong>DRUMS</strong> <strong>BASS</strong> <strong>CHORDS</strong></td><td>New drum, bass or chord lines in the style, once: Evolve stays as it is (<strong>Generate › Generate drums / bass / chords</strong>).</td></tr>
 <tr><td>Scale spinner</td><td>The scale the pattern's generated bass and chord lines are in (<em>minor</em> until one is chosen).</td></tr>
@@ -482,7 +485,7 @@ empty.</p>
 <tr><td><strong>GRV</strong> knob, 0–1</td><td>How much of the pattern's groove plays: its delays, in beats, and its accents. One undo step per drag.</td></tr>
 <tr><td><strong>Energy</strong> knob, 0–100 (50 = unchanged)</td><td>Scales the hits and densities of all lines, ×0.5 to ×1.5.</td></tr>
 <tr><td><strong>Complexity</strong> knob, 0–100 (50 = unchanged)</td><td>Shifts the complexity and syncopation of every drum part, −100 to +100.</td></tr>
-<tr><td rowspan="4"><strong>LIVE</strong> (the live bar, at the window's foot)</td><td><strong>EVOLVE</strong> LED, at the bar's right end</td><td>Lit while the pattern's tracks are in Evolve; a click puts every unlocked track in Evolve, or out of it. A track in Evolve gets new lines as it plays.</td></tr>
+<tr><td rowspan="4"><strong>LIVE</strong> (the live bar, right of GENERATE)</td><td><strong>EVOLVE</strong> LED, at the right end of the card's title band</td><td>Lit while the pattern's tracks are in Evolve; a click puts every unlocked track in Evolve, or out of it. A track in Evolve gets new lines as it plays.</td></tr>
 <tr><td>Perform LED, left of <strong>LIVE</strong></td><td>Lit while the pattern plays Perform's moves by itself; a click turns it on or off.</td></tr>
 <tr><td><strong>VAR</strong> slider, 0–100 (50 = unchanged)</td><td>How much Evolve and Perform change from loop to loop: the variation of the lines, from none to twice, and how often Perform moves (never at 0).</td></tr>
 <tr><td><strong>FILL</strong> <strong>DROP</strong> <strong>SWEEP</strong> <strong>ECHO</strong> <strong>SWAP</strong> <strong>REPEAT</strong> <strong>HALF</strong> <strong>PERCS</strong> <strong>OCTAVE</strong> <strong>DOUBLE</strong> <strong>SHUFFLE</strong> <strong>REVERSE</strong></td><td>Perform's twelve triggers, on the next loop; the first five also on <kbd>Shift</kbd>+<kbd>F5</kbd>–<kbd>F9</kbd>, all in the <strong>Live</strong> menu.</td></tr>
@@ -493,7 +496,7 @@ empty.</p>
 <tr><td><strong>SHUF</strong></td><td>A random sample of the kit on every track (<kbd>Shift</kbd>+<kbd>K</kbd>).</td></tr>
 <tr><td><strong>VIEW</strong></td><td><strong>GRID</strong> <strong>ROLL</strong> <strong>SYNTH</strong> <strong>MIX</strong> <strong>KIT</strong> <strong>SONG</strong> <strong>TRACK</strong> <strong>NOTE</strong></td><td>The main editor shown (lit), the song panel included; opening it does not change the mode. <strong>KIT</strong> toggles the kit editor. <strong>TRACK</strong> and <strong>NOTE</strong>, in the last column, show or fold the track editor and the note editor, lit while shown, in every view.</td></tr>
 </table>
-<p>The style list, the scale, the key, the knobs and the VAR slider change no note: they are kept with the pattern and wait for the next click on <strong>♫</strong>, <strong>DRUMS</strong>, <strong>BASS</strong> or <strong>CHORDS</strong> (VAR for the next loop of Evolve and Perform). Only a button writes notes. In the song view the live bar holds <strong>ARRANGE</strong>, after a <strong>SONG</strong> badge like every card that acts on the song, in the place of LIVE: the loop, the view, the exports and the measures (<a href="#song">section 11</a>).</p>
+<p>The style list, the scale, the key, the knobs and the VAR slider change no note: they are kept with the pattern and wait for the next click on <strong>♫</strong>, <strong>DRUMS</strong>, <strong>BASS</strong> or <strong>CHORDS</strong> (VAR for the next loop of Evolve and Perform). Only a button writes notes. In the song view the live bar holds <strong>ARRANGE</strong>, after a <strong>SONG</strong> badge like every card that acts on the song, in the place of LIVE: the loop, the view, the exports and the measures (<a href="#song">section 11</a>). GENERATE stays beside it and acts on the pattern selected in the song: a line is generated again without leaving the song view.</p>
 
 <!-- ───────────────────────────────────────────────────────────── -->
 <h2 id="status">6. Status line and action log</h2>
@@ -700,7 +703,7 @@ after). An LFO that is off shows <em>sine</em>, the wave its LED turns it on at;
 <tr><th>Control</th><th>Range</th><th>What it does</th></tr>
 <tr><td><strong>Steps per Beat</strong></td><td>1–8</td><td>The track's grid (<kbd>Ctrl</kbd>+<kbd>G</kbd> steps through it). Tracks may differ: 3 for triplets, 4 for sixteenths…</td></tr>
 <tr><td><strong>Loop Length</strong></td><td>1 step to the track's length</td><td>The track loops after this many steps (<strong>Pattern › Loop one step shorter</strong>: one shorter). Polyrhythms come from tracks of different lengths.</td></tr>
-<tr><td><strong>Groove</strong></td><td>a list</td><td>Which steps of each beat play late or hard. <em>Pattern</em> (a new track's): the pattern's groove, set in the header's GENERATE card. Else the track's own, which it plays whatever the pattern's: Straight; Swing 16th, Swing 8th, Shuffle (for triplets); Laid back and Pushed (the off-steps behind or ahead of the beat); Accent and Ghost notes (velocity only); Funk 16th and House 16th (a light swing with soft off-steps); Samba; Loose and Drunk (uneven, as played by hand). A table of its own, loaded from a file, shows as Custom. They are made for a grid of 4 steps a beat. Picking one on a track whose amount is 0 sets the amount to 0.5.</td></tr>
+<tr><td><strong>Groove</strong></td><td>a list</td><td>Which steps of each beat play late or hard. <em>Pattern</em> (a new track's): the pattern's groove, set in the live bar's GENERATE card. Else the track's own, which it plays whatever the pattern's: Straight; Swing 16th, Swing 8th, Shuffle (for triplets); Laid back and Pushed (the off-steps behind or ahead of the beat); Accent and Ghost notes (velocity only); Funk 16th and House 16th (a light swing with soft off-steps); Samba; Loose and Drunk (uneven, as played by hand). A table of its own, loaded from a file, shows as Custom. They are made for a grid of 4 steps a beat. Picking one on a track whose amount is 0 sets the amount to 0.5.</td></tr>
 <tr><td><strong>Amount</strong></td><td>0–1</td><td>How much of the groove plays: its delays, in beats, and its accents. 0.33 on Shuffle is a triplet feel. On a track that plays the pattern's groove it shows the pattern's amount; moving it gives the track that groove as its own, at the amount set.</td></tr>
 </table>
 
@@ -827,7 +830,7 @@ The note editor stays under it.</p>
 saved under a name as an <code>.odbox</code> file. A song places patterns as <strong>clips</strong>
 on a timeline of measures.</p>
 <figure>
-  <img src="images/screenshots/song-panel.png" alt="The song panel: the SONG, SPECTRUM and ARRANGE cards, the song grid, the automation lanes and the description">
+  <img src="images/screenshots/song-panel.png" alt="The song panel: the SONG and SPECTRUM cards, GENERATE and ARRANGE in the live bar, the song grid, the automation lanes and the description">
   <figcaption>The song panel: the song (one row per pattern, one bar per clip), its automation lanes and its description; in the header, the SONG, SPECTRUM and ARRANGE cards.</figcaption>
 </figure>
 
@@ -1032,6 +1035,7 @@ octaves each way); the status line shows it.</p>
 <tr><td><strong>Revert</strong></td><td>Back to the preset as it was when opened.</td></tr>
 <tr><td><strong>Export</strong></td><td>Write <code>ordrumbox-synth-sounds.json</code> to a folder you pick.</td></tr>
 <tr><td><strong>Import</strong></td><td>Read presets from a file.</td></tr>
+<tr><td><strong>Cards</strong></td><td>The list of the editor's cards, ▼ shown, ► folded: a pick folds a card down to its power LED and title (the oscillators, the LFOs and the envelopes to their family's name), or unfolds it. A row whose cards are all folded gives its height up. Only you fold a card, whatever the preset; the cards folded are kept for the next start. No undo step.</td></tr>
 <tr><td><strong>USE ON &lt;track&gt;</strong></td><td>Shown when the track editor's track plays something else (a sample, another preset): puts the preset shown on it. Beside it, what the track plays.</td></tr>
 </table>
 <p>The built-in presets include one per base sound of the kits: <code>KICK_SYNTH</code>, <code>SNARE_SYNTH</code>,

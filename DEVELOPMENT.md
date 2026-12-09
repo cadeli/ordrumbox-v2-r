@@ -240,6 +240,28 @@ The grid's lane hangs under the rows, no taller than 128 px by itself; no snapsh
   taller (`LaneEdge::Bottom`); the piano roll's lane keeps its top edge (`LaneEdge::Top`). A height set by a drag
   still goes up to `MAX_LANE_SET` (960).
 
+The text size (UI-15); no snapshot changed:
+
+- `Zoom` has a `TextSize` (`text_size.rs`, `textSize` in `settings.json`): `Zoom::base` is the display's scale plus
+  its quarters (0, 1, 2); `uiZoom` now counts from that base, and Ctrl+0 comes back to it. Preferences has a Text
+  size row before OK.
+
+Synth cards folded by the user (UI-13); no snapshot changed:
+
+- `synth_view::build` takes the keys of the cards folded (`(matrix_first, folded)`); a folded block is its head
+  alone (`synth_fold::fold`), `Built::folds` lists every card's key. The preset bar has a Cards button
+  (`SynthButton::Cards`, `Id::SynthCards`); `resume.synthFolded` keeps the keys.
+
+GENERATE in the live bar, in every view (UI-16); no snapshot changed:
+
+- The header's GENERATE card is gone: `HeaderCard::Spectrum` takes its place, a fixed card shown in every view
+  (`SPECTRUM_W`, 512 at scale 1, keeps the header at 1 280 px), the spectrum updated and drawn in every view.
+  `LIVE_BAR_HEIGHT` is `HEADER_CONTROLS_HEIGHT` (80, was 28): every view is 52 px shorter and the smallest window
+  1 280 × 852 (was 800). The live bar lays out two cards with the header's `Cards`: GENERATE
+  (`GenerateControls`, the same controls, `session_generate_card.rs`), then LIVE on two rows (Perform's LED and
+  the title, Evolve's LED at the band's right end; triggers 8 + 4, VAR after the last four) or ARRANGE (8 + 4).
+  In the song view the generation acts on the pattern selected. `test_support::SIZE` is 1100 × 732 (was 680).
+
 The live bar at the window's foot (UI-14, first step); no snapshot changed:
 
 - The header's LIVE card is gone (`HeaderCard` has five cards): the header is 1 236 px wide at scale 1 (was 1 504),

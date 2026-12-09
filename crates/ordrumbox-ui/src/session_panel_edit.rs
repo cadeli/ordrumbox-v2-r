@@ -310,7 +310,7 @@ impl Session {
                     self.select_roll_track(t);
                 }
             }
-            Id::SynthPreset | Id::SynthField(_) => self.synth_select(id, value),
+            Id::SynthPreset | Id::SynthField(_) | Id::SynthCards => self.synth_select(id, value),
             Id::LaneList => self.set_lane(value),
             Id::KitKit => {
                 let target = self.kits.kits().iter().position(|k| k.name == value);

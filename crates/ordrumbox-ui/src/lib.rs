@@ -57,6 +57,7 @@ mod synth_column;
 mod synth_faders;
 mod synth_family;
 mod synth_filters;
+mod synth_fold;
 mod synth_matrix;
 mod synth_paint;
 mod synth_rows;
@@ -65,6 +66,7 @@ mod synth_strip;
 mod synth_view;
 #[cfg(test)]
 mod test_support;
+mod text_size;
 mod theme;
 mod track_state;
 mod ui;

@@ -103,7 +103,7 @@ mod tests {
         model::hydrate(&mut d);
         // The smallest window's editor.
         let layout = SynthLayout::new(912, 680, Scale::ONE, 0);
-        let built = build(&d, (&[], ""), &layout, 0, &|_| None);
+        let built = build(&d, (&[], ""), &layout, (0, &[]), &|_| None);
         let fields = all_fields(&d);
         let card =
             |group: &str| built.cards.iter().find(|c| c.group == group).unwrap_or_else(|| panic!("{group}")).rect;
@@ -131,7 +131,7 @@ mod tests {
         let mut d = model::defaults();
         model::hydrate(&mut d);
         let layout = SynthLayout::new(912, 680, Scale::ONE, 0);
-        let built = build(&d, (&[], ""), &layout, 0, &|_| None);
+        let built = build(&d, (&[], ""), &layout, (0, &[]), &|_| None);
         let fields = all_fields(&d);
         let card = built.cards.iter().find(|c| c.group == "noise").expect("the noise card").rect;
         assert!(card.w < 250, "narrower than the filter's row, {card:?}");

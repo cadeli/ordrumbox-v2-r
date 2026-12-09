@@ -218,7 +218,7 @@ mod tests {
         let mut d = model::defaults();
         model::hydrate(&mut d);
         let layout = SynthLayout::new(912, 680, Scale::ONE, 0);
-        let built = build(&d, (&[], ""), &layout, 0, &|_| None);
+        let built = build(&d, (&[], ""), &layout, (0, &[]), &|_| None);
         (d, built)
     }
 

@@ -72,7 +72,7 @@ mod tests {
         let mut d = model::defaults();
         model::hydrate(&mut d);
         let layout = SynthLayout::new(912, 680, Scale::ONE, 0);
-        let built = build(&d, (&[], ""), &layout, 0, &|_| None);
+        let built = build(&d, (&[], ""), &layout, (0, &[]), &|_| None);
         let fields = all_fields(&d);
         let rect = |path: &str| field_item(&built.items, &fields, path).rect;
         let frame = built.cards.iter().find(|c| c.group == "filter" && c.framed).expect("the filter card").rect;
@@ -100,7 +100,7 @@ mod tests {
         }
         assert!(merged.y + merged.h <= frame.y + frame.h, "Filter 2's strip in the card");
         // In a row no taller than it (narrow, the noise has a row of its own), they keep a knob's height.
-        let narrow = build(&d, (&[], ""), &SynthLayout::new(740, 680, Scale::ONE, 0), 0, &|_| None);
+        let narrow = build(&d, (&[], ""), &SynthLayout::new(740, 680, Scale::ONE, 0), (0, &[]), &|_| None);
         let (_, curve) =
             narrow.cards.iter().find_map(|c| c.plot.filter(|(plot, _)| *plot == Plot::Filter)).expect("curve");
         assert_eq!(curve.h, KNOB_H);

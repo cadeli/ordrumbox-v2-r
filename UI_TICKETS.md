@@ -31,17 +31,17 @@ un ordre.
 | UI-10 | Spins de compteurs remplacés ou draguables | P2 | inadapté | S | 2 | ✅ fait (écran draguable) |
 | UI-11 | Plage de Length cohérente avec le modèle | P2 | inadapté | S | 2 | ✅ fait (knob log 0,25–1024) |
 | UI-12 | Retirer le logo en double | P3 | esthétique | S | 3 | ✅ fait (barre de menu ; captures à refaire) |
-| UI-13 | Zones réservées vides (note editor, synthé) | P3 | esthétique | M | 3 | à faire |
+| UI-13 | Zones réservées vides (note editor, synthé) | P3 | esthétique | M | 3 | ✅ fait (option B : NOTE, Cards du synthé) |
 | UI-14 | Largeur plancher de l'en-tête / reflow | P3 | esthétique | L | 3 | ✅ fait (barre LIVE en bas, 1 236 px ; captures à refaire) |
-| UI-15 | Lisibilité typographique à ×1 | P3 | esthétique | L | 3 | à faire |
-| UI-16 | Générer un motif depuis le mode chanson | P3 | flux | M | 3 | à faire |
+| UI-15 | Lisibilité typographique à ×1 | P3 | esthétique | L | 3 | ✅ fait (paliers de taille du texte) |
+| UI-16 | Générer un motif depuis le mode chanson | P3 | flux | M | 3 | ✅ fait (GENERATE dans la barre du bas) |
 | UI-17 | État de sauvegarde visible au premier regard | P3 | manquant | S | 3 | ✅ fait (titre de fenêtre) |
 | UI-18 | Priorité du bouton Compact | P3 | flux | S | 3 | ✅ fait (carte EDIT fondue dans GENERATE) |
 | UI-19 | Boutons NOTE et TRACK dans la carte VIEW | P2 | manquant | S | 2 | ✅ fait (quatrième colonne) |
 | UI-20 | La boucle suit le mode, pas la vue | P1 | cohérence | S | 1 | ✅ fait (option A) |
 
 Ordre conseillé : **UI-01, UI-02, UI-03, UI-04 et UI-20 sont faits** (toute la vague 1), ainsi que **UI-05**, **UI-06**, **UI-07**, **UI-08**, **UI-09**, **UI-10**, **UI-11**, **UI-18** et **UI-19** : toute
-la vague 2. Vague 3 : **UI-12**, **UI-14** et **UI-17** faits ; restent UI-13, UI-15 et UI-16, à arbitrer (D3, D5). Les tickets à
+la vague 2. Vague 3 : **UI-12**, **UI-14** et **UI-17** faits ; UI-13, UI-15 et UI-16 faits : toute la vague 3 est faite. Les tickets à
 arbitrage (UI-05, UI-08, UI-13, UI-14, UI-15, UI-16) se tranchent ensemble : plusieurs
 touchent la règle « aucun décalage de mise en page ». D1 (option A), D2 (badges) et D7 (option A) sont tranchées.
 
@@ -458,7 +458,17 @@ touchent la règle « aucun décalage de mise en page ». D1 (option A), D2 (bad
   `synth-editor.png` (et `header.png`, `window-grid.png` pour la barre de menu) régénérées ; `min_window_size`
   éventuellement modifié.
 
-### UI-13 — Zones réservées vides (note editor, synthé)
+### UI-13 — Zones réservées vides (note editor, synthé) — ✅ fait (option B, D3)
+
+- **Fait** : le note editor se repliait déjà par l'utilisateur (bouton NOTE, F7, UI-19), mémorisé dans
+  `resume`. Le synthé a maintenant un bouton **Cards** dans sa barre de preset : la liste de ses cartes
+  (▼ montrée, ► repliée), un choix replie la carte jusqu'à sa tête (LED et titre ; les familles
+  oscillateurs, LFO et enveloppes à leur nom), ou la déplie (`synth_fold.rs`, `session_synth_fold.rs`).
+  Une rangée toute repliée rend sa hauteur ; une carte repliée dans une rangée d'autres reste aussi haute
+  qu'elle. Choix de vue, pas d'étape d'annulation ; mémorisé dans `resume.synthFolded`. Aucun état du
+  preset ne replie une carte. Un bouton ▼ dans la tête de chaque carte a été écarté : les familles n'ont
+  pas de tête libre (les contrôles de VCO1 vont jusqu'au coin). `min_window_size` couvre toujours le
+  synthé déplié. Tests : `synth_fold.rs`, `session_synth_fold.rs`.
 
 - **Priorité** : P3 — **Type** : esthétique — **Effort** : M — **Décision**
 - **Où** : `crates/ordrumbox-ui/src/editors/note.rs` (doc de `card_width` : « without one, they
@@ -509,7 +519,19 @@ touchent la règle « aucun décalage de mise en page ». D1 (option A), D2 (bad
 - **Risques** : tous les calculs de `body_top`, `HEADER_CONTROLS_HEIGHT` et des captures ; à faire
   seul.
 
-### UI-15 — Lisibilité typographique à ×1
+### UI-15 — Lisibilité typographique à ×1 — ✅ fait (paliers de taille du texte, D5)
+
+- **Fait** : préférence **Text size** (Edit › Preferences) : *normal*, *large* (+25 %), *larger* (+50 %), gardée
+  dans `settings.json` (`textSize`, `text_size.rs`). Elle fixe l'échelle de départ au-dessus de celle de l'écran ;
+  le zoom (Ctrl±, `uiZoom`) s'y ajoute et Ctrl+0 y revient (`session_zoom.rs`). Le texte n'est donc pas
+  indépendant de la structure : la police pixel est dessinée avec la mise en page, et environ 230 appels de
+  texte et 55 tailles fixes en dépendent ; les découpler (l'option A à la lettre) voulait dire réécrire presque
+  toutes les mises en page. Arbitrage du 2026-12-09 : des paliers, toute la mise en page grandit avec le texte,
+  rien n'est tronqué. Tooltips ajoutés aux contrôles de l'en-tête et de la barre du bas qui n'en avaient pas
+  (PLAY, REC, MASTER, PANIC, CLICK, TAP, la liste des motifs). Taille minimale documentée (1 280 × 852 à
+  normal). Tests : `the_text_size_is_the_base_the_zoom_adds_to_and_comes_back_to`,
+  `no_label_of_the_header_or_the_live_bar_is_cut_short_at_any_scale`,
+  `every_control_of_the_header_and_the_live_bar_has_a_tooltip`.
 
 - **Priorité** : P3 — **Type** : esthétique — **Effort** : L — **Décision**
 - **Où** : `crates/ordrumbox-ui/src/font.rs` (`WIDTH = 6`, capitale 7 px),
@@ -529,7 +551,16 @@ touchent la règle « aucun décalage de mise en page ». D1 (option A), D2 (bad
 - **Tests** : `fit`/`text_width` sur les nouvelles tailles ; captures ; un test de non-troncature des
   libellés de l'en-tête.
 
-### UI-16 — Générer un motif depuis le mode chanson
+### UI-16 — Générer un motif depuis le mode chanson — ✅ fait (GENERATE dans la barre du bas, D8)
+
+- **Fait** : la barre live prend la hauteur de l'en-tête (80 px à ×1) et tient deux cartes dans toutes les
+  vues : GENERATE (inchangée, `session_generate_card.rs`) puis LIVE sur deux rangées (LED Perform et titre,
+  LED Evolve au bout de la bande ; triggers 8 + 4, VAR) ou ARRANGE en vue chanson. L'en-tête garde une carte
+  SPECTRUM fixe, dans toutes les vues, assez large pour que l'en-tête reste à 1 280 px (les éditeurs du
+  corps sont mis en page pour cette largeur). En vue chanson, GENERATE agit sur le motif sélectionné.
+  Coût : la fenêtre minimale passe de 1 280 × 800 à 1 280 × 852 ; la taille des tests de session passe de
+  680 à 732 de haut. Captures de `docs/images/screenshots/` à refaire (en-tête, barre, chanson).
+  Test : `the_song_view_generates_the_pattern_selected_without_leaving_it`.
 
 - **Priorité** : P3 — **Type** : flux — **Effort** : M — **Décision**
 - **Où** : `crates/ordrumbox-ui/src/session_header.rs` (`shown_cards` : la vue chanson remplace
@@ -676,12 +707,15 @@ Ces points conditionnent plusieurs tickets ; les trancher avant de coder évite 
   PATT/SONG est la seule autorité (option A) ; UI-02 rend ce mode lisible (badge de la carte PLAY).
 - **D2 — Identité de l'en-tête** (UI-02, UI-16) : **tranchée** — badges (`SONG` avant le titre des
   cartes de la chanson, le mode au bout de la bande PLAY, `NEXT` en badge d'état), sans bande dédiée.
-- **D3 — Espace réservé** (UI-13, UI-14) : garder la règle « aucun décalage » et remplir les zones
-  vides, ou ajouter un mode compact par panneau.
+- **D3 — Espace réservé** (UI-13, UI-14) : **tranchée** — un mode compact par panneau (option B) : c'est
+  l'utilisateur qui replie le note editor ou le synthé, jamais l'état ; le repli est mémorisé.
 - **D4 — Largeur** (UI-14) : **tranchée** — la carte LIVE descend dans une barre live au pied de la fenêtre,
   ni deuxième rangée ni cartes repliables.
-- **D5 — Typographie** (UI-15) : taille de texte réglable, seconde taille de police, ou pixel font
-  assumée avec tooltips partout.
+- **D5 — Typographie** (UI-15) : **tranchée** — une préférence « taille du texte » (option A), faite en
+  paliers (normal / large / larger) qui fixent l'échelle de départ du zoom : la mise en page grandit avec le texte.
+- **D8 — Génération en vue chanson** (UI-16) : **tranchée** — la carte GENERATE quitte l'en-tête pour la
+  barre du bas, à côté de LIVE / ARRANGE, dans toutes les vues ; la barre prend la hauteur de l'en-tête ; le
+  spectre garde une carte fixe dans l'en-tête, dans toutes les vues.
 - **D6 — Groove** (UI-05) : **tranchée** — groove de motif (liste + bouton GRV dans la carte GENERATE),
   override par piste dans l'onglet Loop (entrée *Pattern* par défaut) (option A).
 - **D7 — Feedback** (UI-08) : **tranchée** — pied de page réservé à l'aide (et à la chanson), messages en

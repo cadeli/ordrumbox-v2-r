@@ -95,10 +95,6 @@ fn the_header_cards_are_apart_on_the_metal_and_hold_their_controls() {
         in_card(HeaderCard::Transport, &[c.panic, c.metronome, c.tap]);
         in_card(HeaderCard::Pattern, &[c.pattern, c.beats, c.song()]);
         in_card(HeaderCard::Pattern, &c.pattern_buttons);
-        in_card(HeaderCard::Generate, &c.edit_buttons);
-        in_card(HeaderCard::Generate, &[c.style, c.generate, c.scale, c.key]);
-        in_card(HeaderCard::Generate, &c.parts);
-        in_card(HeaderCard::Generate, &c.macros);
         let transport = c.card(HeaderCard::Transport);
         let in_band = |r: Rect| r.y >= transport.y && r.y + r.h <= transport.y + CARD_HEAD * scale;
         assert!(in_band(c.panic) && in_band(c.metronome) && in_band(c.tap), "scale {scale}: the live buttons");
@@ -126,22 +122,40 @@ fn the_live_bar_sits_between_the_footer_bands_and_the_info_line_and_holds_its_co
             assert!(footer_top(height, scale, status_count) < bar.metal.y, "scale {scale}: under the bands");
         }
         assert!(bar.metal.y + bar.metal.h <= crate::frame::info_line(height, scale), "scale {scale}: the info line");
-        assert!(inside(bar.card, bar.metal), "scale {scale}");
-        let controls: Vec<Rect> =
+        assert!(inside(bar.card, bar.metal) && inside(bar.generate_card, bar.metal), "scale {scale}");
+        assert!(bar.generate_card.x + bar.generate_card.w < bar.card.x, "scale {scale}: the cards apart");
+        let apart = |a: &Rect, b: &Rect| a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y;
+        let g = bar.generate;
+        let generation: Vec<Rect> = [g.style, g.generate, g.scale, g.key, g.groove, g.groove_amount]
+            .into_iter()
+            .chain(g.parts)
+            .chain(g.edit_buttons)
+            .chain(g.macros)
+            .collect();
+        let live: Vec<Rect> =
             [bar.perform, bar.variation, bar.evolve].into_iter().chain(bar.triggers.into_iter().flatten()).collect();
-        for (i, a) in controls.iter().enumerate() {
-            assert!(inside(*a, bar.card), "scale {scale}: {a:?}");
-            for b in &controls[i + 1..] {
-                assert!(a.x + a.w <= b.x || b.x + b.w <= a.x, "scale {scale}: {a:?} {b:?}");
+        for (card, controls) in [(bar.generate_card, &generation), (bar.card, &live)] {
+            for (i, a) in controls.iter().enumerate() {
+                assert!(inside(*a, card), "scale {scale}: {a:?}");
+                for b in &controls[i + 1..] {
+                    assert!(apart(a, b), "scale {scale}: {a:?} {b:?}");
+                }
             }
         }
-        // The song view's title: the SONG badge, then ARRANGE, before its buttons.
+        let band = |r: Rect| r.y + r.h <= bar.card.y + CARD_HEAD * scale;
+        assert!(band(bar.perform) && band(bar.evolve), "scale {scale}: the LEDs in the band");
+        assert!(bar.perform.x + bar.perform.w < bar.evolve.x, "scale {scale}");
+        // The song view's title in the band: the SONG badge, then ARRANGE,
+        // clear of Evolve's LED; its buttons under the band.
         assert!(inside(badge_chip(bar.title_x, bar.text_y, SONG_BADGE, scale), bar.card), "scale {scale}");
         let title_end = after_badge(bar.title_x, SONG_BADGE, scale) + text_width(ARRANGE_TITLE, scale);
+        assert!(title_end < bar.evolve.x, "scale {scale}");
+        let under_band = |r: &Rect| r.y >= bar.card.y + CARD_HEAD * scale;
         for a in bar.arrange.as_flattened() {
-            assert!(inside(*a, bar.card) && a.x > title_end, "scale {scale}: {a:?}");
+            assert!(inside(*a, bar.card) && under_band(a), "scale {scale}: {a:?}");
         }
-        assert!(bar.triggers[0][0].x > bar.title_x + text_width(LIVE_TITLE, scale), "scale {scale}");
+        assert!(bar.triggers.as_flattened().iter().all(under_band), "scale {scale}: the triggers");
+        assert!(bar.title_x + text_width(LIVE_TITLE, scale) < bar.evolve.x, "scale {scale}");
         // Only its height moves the bar, and only down.
         let taller = live_bar(width + 100, height + 100, scale);
         assert_eq!((taller.card.x, taller.card.w, taller.card.y), (bar.card.x, bar.card.w, bar.card.y + 100));
@@ -388,4 +402,15 @@ fn spots_match_the_drawing() {
     assert_eq!(layout.spot_at(pattern, layout.grid_left + layout.grid_width + 5, y), None);
     assert_eq!(layout.spot_at(pattern, x, layout.row_top(3) + 1), None);
     assert_eq!(layout.spot_at(pattern, x, layout.top - 1), None);
+}
+
+#[test]
+fn tmp_print_sizes() {
+    let s = Scale::ONE;
+    println!(
+        "min {:?} header {} bar {}",
+        min_window_size(s, Shown::all()),
+        header_controls(s).width(s),
+        live_bar(0, 0, s).width(s)
+    );
 }

@@ -670,7 +670,8 @@ mod tests {
         assert_eq!(s.pattern_index, 2);
         s.step_pattern(-2);
         // QUANT opens the quantize card over the whole pattern.
-        let quantize = c.edit_buttons[0];
+        let g = view::live_bar(SIZE.0, SIZE.1, Scale::ONE).generate;
+        let quantize = g.edit_buttons[0];
         click(&mut s, center(quantize).0, center(quantize).1);
         s.mouse_up();
         assert!(matches!(s.chrome.overlay, Some(super::super::session_overlay::Overlay::NoteTool(_))));
@@ -678,14 +679,14 @@ mod tests {
         // The key spin's ▲ and the scale chosen: written to the pattern, one
         // undo step each, no note changed.
         let lines = s.pattern().unwrap().tracks.clone();
-        s.wheel(SIZE, center(c.key).0, center(c.key).1, 1, false, false);
+        s.wheel(SIZE, center(g.key).0, center(g.key).1, 1, false, false);
         assert_eq!(generate::pattern_key(s.pattern().unwrap()), 1.0);
         assert_eq!(s.editor.history().next_undo(), Some("Set key → +1"));
         s.select(Id::PatternScale, "dorian");
         assert_eq!(generate::pattern_scale(s.pattern().unwrap()).as_deref(), Some("dorian"));
         assert_eq!(s.pattern().unwrap().tracks, lines);
         // DRUMS: new drum lines, once: no track goes into auto mode.
-        let drums = c.parts[0];
+        let drums = g.parts[0];
         click(&mut s, center(drums).0, center(drums).1);
         s.mouse_up();
         assert_eq!(s.editor.history().next_undo(), Some("Generate drums"));

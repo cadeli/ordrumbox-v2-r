@@ -1,5 +1,6 @@
 //! Where the user left off: the pattern shown, the song selected, the
-//! view under the header, the play mode and the panels shown or folded. They are kept in `settings.json` (`resume`) at quit, and before
+//! view under the header, the play mode, the panels shown or folded and
+//! the synth editor's cards folded. They are kept in `settings.json` (`resume`) at quit, and before
 //! the session is loaded again, and are read back at start. The pattern and
 //! the song are kept by id, so they are found again after a reorder.
 
@@ -12,6 +13,8 @@ use ordrumbox_core::json::{Object, Value};
 
 /// The key of the place in `settings.json`.
 const KEY: &str = "resume";
+/// The key, in `resume`, of the synth editor's cards folded.
+const SYNTH_FOLDED_KEY: &str = "synthFolded";
 
 impl Workspace {
     /// The name of the view in `settings.json`.
@@ -91,6 +94,7 @@ impl Session {
         self.resume_pattern(place, &mut wrong);
         self.resume_song(place, &mut wrong);
         self.resume_panels(place, &mut wrong);
+        self.resume_synth_folded(place, &mut wrong);
         self.resume_view(place, &mut wrong);
         self.resume_mode(place, &mut wrong);
         self.message = message;
@@ -135,6 +139,16 @@ impl Session {
                     EditorPanel::Kit => self.toggle_kit_editor(),
                 }
             }
+        }
+    }
+
+    fn resume_synth_folded(&mut self, place: &Object, wrong: &mut Vec<String>) {
+        let Some(value) = place.get(SYNTH_FOLDED_KEY) else { return };
+        let keys: Option<Vec<String>> =
+            value.as_array().and_then(|keys| keys.iter().map(|k| k.as_str().map(str::to_owned)).collect());
+        match keys {
+            Some(keys) => self.synth_editor.folded = keys,
+            None => wrong.push(format!("{SYNTH_FOLDED_KEY}: {} is not a list of cards, none folded", value.to_json())),
         }
     }
 
@@ -198,6 +212,8 @@ impl Session {
         for panel in EditorPanel::ALL {
             place.insert(panel.key(), Value::from(self.panel_shown(panel)));
         }
+        let folded = self.synth_editor.folded.iter().map(|key| Value::from(key.as_str())).collect();
+        place.insert(SYNTH_FOLDED_KEY, Value::Array(folded));
         Value::from(place)
     }
 

@@ -42,6 +42,7 @@ pub fn help(id: Id) -> Option<Help> {
         Id::Instrument => ["Instrument", "the kind of sound the track asks the kit for (a click: by category)"],
         Id::Sample => ["Sample", "the audio file the track plays"],
         Id::Synth => ["Synth preset", "the soft-synth sound the track plays instead of a sample"],
+        Id::SynthCards => ["Cards", "fold a card down to its head (►), or unfold it (▼); kept for next time"],
         Id::SynthOn => ["Synth", "on: the track plays its synth preset instead of its sample"],
         Id::SynthStep(Step::Previous) => ["Previous synth preset", "the preset before the one shown"],
         Id::SynthStep(Step::Next) => ["Next synth preset", "the preset after the one shown"],
@@ -86,6 +87,10 @@ pub fn help(id: Id) -> Option<Help> {
         Id::RecordAutomation => {
             ["Record automation", "while the song plays, the mixer's faders, M and S write its automation lanes"]
         }
+        Id::Transport => ["Play / Stop (Space)", "the pattern in a loop, or the song in song mode"],
+        Id::Master("volume") => ["Master volume", "the whole mix's level, the mixer's master (not undoable)"],
+        Id::Panic => ["Panic", "every voice cut at once, the notes held let go"],
+        Id::PatternList => ["Pattern", "the pattern shown, by style; typing searches every pattern by name"],
         Id::Bpm => ["Tempo", "beats per minute: every pattern's; in the song panel, the song's"],
         Id::Beats => ["Beats", "the pattern's length, in beats"],
         Id::StyleList => ["Style", "the style ♫ makes the pattern in; picking one changes no note"],
@@ -165,6 +170,9 @@ const fn command_help(command: Command) -> Option<Help> {
             ["Previous pattern ([)", "the pattern before it shown, played once the loop playing ends"]
         }
         Command::NextPattern => ["Next pattern (])", "the pattern after it shown, played once the loop playing ends"],
+        Command::Record => ["Record (Ctrl+R)", "the notes played, written into the pattern as it plays"],
+        Command::Metronome => ["Click", "the metronome: a click on every beat while playing"],
+        Command::TapTempo => ["Tap tempo", "a click on each beat sets the tempo"],
         Command::NewPattern => ["New pattern (Ctrl+N)", "an empty pattern after the last one"],
         Command::DuplicatePattern => ["Duplicate (Ctrl+D)", "a copy of the pattern after it"],
         Command::RenamePattern => ["Name", "the pattern's name, typed"],

@@ -305,6 +305,9 @@ pub enum Id {
     /// A card's power button: by the card's index in
     /// `ordrumbox_engine::synth_model::groups`.
     SynthPower(u8),
+    /// The synth editor's list of its cards, to fold or unfold one: a value
+    /// is a card's key (`synth_fold.rs`).
+    SynthCards,
     /// A control, by its index in `synth_view::all_fields`.
     SynthField(u16),
     // Piano roll.

@@ -1,5 +1,5 @@
 //! Edit > Preferences: one modal that gathers what the user chooses: the
-//! sound output, the MIDI input, the metronome and the toasts.
+//! sound output, the MIDI input, the metronome, the toasts and the text size.
 //! The choices are kept in a draft; OK applies them, Esc leaves them all. The
 //! sound output and the MIDI input are settings (`audioDevice`, `midiInput`):
 //! a new sound output starts the sound again, which reloads the session as
@@ -16,6 +16,7 @@ use crate::audio_output::{DEVICE_KEY, DeviceList, chosen_device};
 use crate::midi_settings::{CLOCK_IN_KEY, CLOCK_OUT_KEY, MIDI_KEY, MIDI_OUT_KEY, MidiPort, MidiSettings};
 use crate::panel::Step;
 use crate::scale::Scale;
+use crate::text_size::TextSize;
 use crate::{store, view};
 
 /// The longest a device's name is shown (the modal keeps its width).
@@ -31,6 +32,7 @@ enum Row {
     ClockOut,
     Metronome,
     Toasts,
+    TextSize,
     Ok,
 }
 
@@ -100,6 +102,7 @@ pub(super) struct Prefs {
     clock_out: Toggle,
     metronome: bool,
     toasts: bool,
+    text_size: TextSize,
 }
 
 impl Prefs {
@@ -117,6 +120,7 @@ impl Prefs {
             Row::ClockOut => ("MIDI clock out", on(self.clock_out.is_on)),
             Row::Metronome => ("Metronome", on(self.metronome)),
             Row::Toasts => ("Toasts", on(self.toasts)),
+            Row::TextSize => ("Text size", self.text_size.label().to_owned()),
             Row::Ok => ("OK", String::new()),
         }
     }
@@ -150,6 +154,11 @@ impl Prefs {
             Row::ClockOut => self.clock_out.flip(),
             Row::Metronome => self.metronome = !self.metronome,
             Row::Toasts => self.toasts = !self.toasts,
+            Row::TextSize => {
+                let sizes = TextSize::ALL;
+                let at = sizes.iter().position(|&size| size == self.text_size).unwrap_or(0);
+                self.text_size = sizes[wrap(at, sizes.len())];
+            }
             Row::Ok => {}
         }
     }
@@ -188,7 +197,7 @@ impl Session {
         if offers.midi_outputs().is_some() {
             rows.extend([Row::MidiOut, Row::ClockOut]);
         }
-        rows.extend([Row::Metronome, Row::Toasts, Row::Ok]);
+        rows.extend([Row::Metronome, Row::Toasts, Row::TextSize, Row::Ok]);
         self.chrome.overlay = Some(Overlay::Preferences(Prefs {
             rows,
             row: 0,
@@ -199,6 +208,7 @@ impl Session {
             clock_out: Toggle::new(clock_out),
             metronome: self.transport.is_metronome_on,
             toasts: !self.flash.hidden,
+            text_size: self.text_size(),
         }));
         if !unlisted.is_empty() {
             self.message = format!("preferences: {}", unlisted.join("; "));
@@ -274,6 +284,9 @@ impl Session {
             self.toggle_toasts();
         }
         self.message = "preferences kept".into();
+        if prefs.text_size != self.text_size() {
+            self.set_text_size(prefs.text_size);
+        }
         self.apply_midi_preferences(&prefs);
         if prefs.rows.contains(&Row::Audio) && prefs.audio.changed() {
             if let Err(e) = self.save_setting_value(DEVICE_KEY, Value::from(prefs.audio.value())) {

@@ -67,6 +67,8 @@ mod session_edit;
 mod session_files;
 #[path = "session_generate.rs"]
 mod session_generate;
+#[path = "session_generate_card.rs"]
+mod session_generate_card;
 #[path = "session_generators.rs"]
 mod session_generators;
 #[path = "session_grid.rs"]
@@ -233,6 +235,8 @@ mod session_spin;
 mod session_start_view;
 #[path = "session_synth.rs"]
 mod session_synth;
+#[path = "session_synth_fold.rs"]
+mod session_synth_fold;
 #[path = "session_synth_matrix.rs"]
 mod session_synth_matrix;
 #[path = "session_synth_presets.rs"]

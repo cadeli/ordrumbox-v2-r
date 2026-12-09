@@ -111,7 +111,7 @@ mod tests {
             let mut pixels = vec![0; w * h];
             let mut canvas = Canvas::new(&mut pixels, w, h);
             let layout = SynthLayout::new(w as i32, h as i32, Scale::ONE, 0);
-            let built = build(&d, (&[], ""), &layout, 0, &|_| None);
+            let built = build(&d, (&[], ""), &layout, (0, &[]), &|_| None);
             draw(&mut canvas, &d, &built, &layout, 0.3, 120.0);
         }
     }
