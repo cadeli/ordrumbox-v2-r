@@ -63,7 +63,7 @@ impl Session {
         command_buttons(layout, &KIT_BUTTONS, c.kit_buttons);
         if let Some(pattern) = self.pattern() {
             self.transport_items(layout, &c);
-            if self.workspace != Workspace::Song {
+            if !self.shows_song_card() {
                 self.pattern_items(layout, pattern, &c);
             }
         } else {
@@ -71,7 +71,7 @@ impl Session {
             let y = c.play.y + (c.play.h - 8 * scale) / 2;
             layout.items.push(Item::text(at.x + TITLE_PAD * scale, y, "no pattern", theme::muted(), scale));
         }
-        if self.workspace == Workspace::Song {
+        if self.shows_song_card() {
             self.song_card_items(layout, &c);
         }
         self.view_buttons(layout, &c);
@@ -83,20 +83,26 @@ impl Session {
         }
     }
 
+    /// The header's pattern card holds the song (its list and buttons) in the
+    /// song view and in song mode, whatever the view: what PLAY plays.
+    pub(super) fn shows_song_card(&self) -> bool {
+        self.workspace == Workspace::Song || self.is_song_mode()
+    }
+
     /// The cards' titles in their bands, each one what the card holds; the
-    /// badges say the rest without renaming a card. In the song view, a SONG
+    /// badges say the rest without renaming a card. With the song card, a SONG
     /// badge before the title of every card that acts on the song; the PLAY
     /// card's band ends with the mode's badge (what PLAY and Space play,
     /// whatever the view); the pattern card's with NEXT (blinking) while the
     /// pattern shown waits for the one playing to end its loop, the list
     /// framed.
     fn card_titles(&self, layout: &mut PanelLayout, c: &HeaderControls, s: Scale) {
-        let song_view = self.workspace == Workspace::Song;
-        let waiting = self.waiting_blink().filter(|_| !song_view);
+        let song_card = self.shows_song_card();
+        let waiting = self.waiting_blink().filter(|_| !song_card);
         for (r, card) in c.cards.into_iter().zip(HeaderCard::ALL) {
             let y = card_title_y(r.y, s);
             let mut x = c.title_x(card, TITLE_PAD * s);
-            let (is_song_card, title) = card_head(card, song_view);
+            let (is_song_card, title) = card_head(card, song_card);
             if is_song_card {
                 push_badge(layout, (x, y), view::SONG_BADGE, Some(theme::ACCENT), s);
                 x = view::after_badge(x, view::SONG_BADGE, s);
@@ -157,7 +163,7 @@ impl Session {
     /// The pattern (or, in song mode, the song) and kit lists.
     fn header_selects(&self, layout: &mut PanelLayout, c: &HeaderControls) {
         let library = self.editor.library();
-        if self.workspace == Workspace::Song {
+        if self.shows_song_card() {
             self.song_select(layout, c.song());
         } else if !library.patterns.is_empty() {
             let labels = library.patterns.iter().map(|p| p.display_name().to_owned()).collect();
@@ -247,11 +253,11 @@ impl Session {
 }
 
 /// Whether a card acts on the song (its SONG badge), and its title: what
-/// it holds. The pattern card holds the song list in the song view, which
+/// it holds. The pattern card holds the song list with the song card, which
 /// its badge says alone.
-const fn card_head(card: HeaderCard, song_view: bool) -> (bool, &'static str) {
+const fn card_head(card: HeaderCard, song_card: bool) -> (bool, &'static str) {
     match card {
-        HeaderCard::Pattern if song_view => (true, ""),
+        HeaderCard::Pattern if song_card => (true, ""),
         card => (false, card.title()),
     }
 }
@@ -348,9 +354,14 @@ mod tests {
         s.toggle_song_view();
         assert!(s.is_song_mode(), "the view leaves the mode");
         assert_eq!(band_words(&s, c.card(HeaderCard::Transport)), ["PLAY", "SONG"]);
-        assert_eq!(band_words(&s, c.card(HeaderCard::Pattern)), ["PATTERN"]);
+        assert_eq!(band_words(&s, c.card(HeaderCard::Pattern)), [view::SONG_BADGE], "the song card in song mode");
         assert_eq!(band_words(&s, bar.card), [view::LIVE_TITLE, view::STUTTER_LABEL, view::EVOLVE_LABEL]);
         assert_eq!(band_words(&s, c.card(HeaderCard::Spectrum)), [view::SPECTRUM_TITLE], "in every view");
+        let items = s.panel_layout(SIZE.0, SIZE.1, SIZE.2).items;
+        assert!(items.iter().any(|item| item.id == Some(Id::SongList)), "the song list in song mode");
+        assert!(!items.iter().any(|item| item.id == Some(Id::Beats)), "not the pattern's controls");
+        s.show_mode(PlayMode::Pattern);
+        assert_eq!(band_words(&s, c.card(HeaderCard::Pattern)), ["PATTERN"], "the pattern card in pattern mode");
     }
 
     #[test]
