@@ -147,7 +147,7 @@ that play: 1–9 (mute, Shift: solo) and Q–P (hear a track) are read by their 
   line, holds two cards in every view: GENERATE (style, ♫, the drum, bass and chord lines, scale,
   key, QUANT and CLEAR (humanize and compact are in the Edit menu), the groove, the NRG and CPLX
   macros), so a pattern is generated from the song view too, and LIVE: the Perform LED left of its
-  title, the **EVOLVE** LED at its right end, the twelve triggers on two rows and the **VAR** macro;
+  title, the **EVOLVE** LED at its right end, the thirteen triggers on two rows and the **VAR** macro;
   in the song view, **ARRANGE** and its buttons instead. Everything that acts on the
   whole pattern is in the header or the live bar; the menus keep it too. A pink **SONG**
   badge starts the title of every card that acts on the song, and the mode (**PATT** or **SONG**, what
@@ -164,7 +164,7 @@ that play: 1–9 (mute, Shift: solo) and Q–P (hear a track) are read by their 
   lit): a click on the **↻** or padlock box under **M** / **S** in the grid, the track editor's
   Generate tab (**Evolve**, **Lock**, one turning the other off) or **Pattern > Track in
   Evolve** / **Lock the track** set it.
-- **Perform**: twelve triggers to play the pattern live, without touching its notes. One
+- **Perform**: thirteen triggers to play the pattern live, without touching its notes. One
   pressed while a pattern plays starts on the next beat, in time, and plays to the end of the
   loop (a tenth of a second before a beat, it waits for the beat after). One whose move falls
   on a beat already past (FILL, ECHO and REPEAT on the last beat, pressed during it) plays on
@@ -179,13 +179,15 @@ that play: 1–9 (mute, Shift: solo) and Q–P (hear a track) are read by their 
   echo, kick and bass aside. **SWAP** (**Shift F9**): two, four or six notes of the bass or of the
   lead (one of them, drawn, never both) traded two by two: the last note of a beat plays the pitch,
   velocity and length of the last note of another beat, the rhythm unchanged; never two notes of one
-  pitch, nor a track playing chords. Seven more have a button but no key: **Octave**, every other note of the bass or of the lead an octave up;
+  pitch, nor a track playing chords. Eight more have a button but no key: **Octave**, every other note of the bass or of the lead an octave up;
   **Double**, the notes of a drum (never the kick) doubled half a step later, softer;
   **Shuffle**, the steps of a hat, a clap, a cowbell or a percussion shuffled, as many notes
   on other steps; **Percs**, ghost notes now and then on the empty steps of the percussions,
   claps and cowbells; **Repeat**, the loop's first beat played again on its last, on every
   track; **Half**, the drums at half time, the first half of the loop stretched over it;
-  **Reverse**, the steps of a drum played back to front. Each draws its track, or its notes,
+  **Reverse**, the steps of a drum played back to front; **Gate**, the hats and the melodic tracks
+  (bass, piano, organ) cut every other sixteenth, a trance gate, a long note still heard between
+  the cuts. Each draws its track, or its notes,
   anew at each loop. Several can be armed for the same loop. A button lights in yellow
   while it waits for its beat or its loop, in green while its move is heard (the last beat for
   FILL, ECHO and REPEAT, the whole loop for the others). They are in the live bar and the **Live** menu;

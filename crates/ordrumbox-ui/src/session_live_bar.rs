@@ -2,7 +2,7 @@
 //! the window's foot. In every view, the generation card
 //! (`session_generate_card.rs`). Over a pattern: the LEDs of Perform (the pattern plays
 //! its moves by itself) and Evolve (the tracks in auto get new lines as they
-//! play), a click turns one on or off; the twelve triggers, lit while armed
+//! play), a click turns one on or off; the thirteen triggers, lit while armed
 //! and while their loop plays, in the transport's green while their move is
 //! heard; the stutters, lit the same way while held; the variation macro. In the song view, the arrangement's buttons
 //! (`session_song_cards.rs`).
@@ -62,7 +62,9 @@ impl Session {
             Item::new(Some(Id::Command(Command::PerformAuto)), bar.perform, Kind::Led { on: self.perform_auto() });
         layout.items.push(perform);
         layout.items.push(Item::text(bar.title_x, bar.text_y, view::LIVE_TITLE, theme::text(), s));
-        for (&trigger, &rect) in view::TRIGGER_GROUPS.as_flattened().iter().zip(bar.triggers.as_flattened()) {
+        let shown =
+            view::TRIGGER_GROUPS.as_flattened().iter().copied().zip(bar.triggers.as_flattened().iter().copied());
+        for (trigger, rect) in shown.chain([(view::GATE, bar.gate)]) {
             let kind = Kind::Trigger { label: trigger.label().into(), light: self.trigger_light(trigger) };
             layout.items.push(Item::new(Some(Id::Command(Command::Perform(trigger))), rect, kind));
         }

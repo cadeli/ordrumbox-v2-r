@@ -217,6 +217,9 @@ const fn command_help(command: Command) -> Option<Help> {
         Command::Perform(Trigger::Reverse) => {
             ["Reverse", "from the next beat: the steps of a drum played back to front"]
         }
+        Command::Perform(Trigger::Gate) => {
+            ["Gate", "from the next beat: the hats and the melodic tracks cut every other sixteenth"]
+        }
         Command::GenerateChords => ["Chords", "new chords in the style, once"],
         Command::SelectRandomDrumkit => ["Random kit (Shift+G)", "a kit picked at random"],
         Command::ConvertToSynth => {

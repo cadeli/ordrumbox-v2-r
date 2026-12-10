@@ -50,6 +50,7 @@ fn whole_scales_need_whole_multiples_of_the_smallest_window() {
 #[test]
 fn every_trigger_has_one_button_in_the_live_bar() {
     let mut shown = TRIGGER_GROUPS.as_flattened().to_vec();
+    shown.push(GATE);
     shown.sort_by_key(|&t| t as usize);
     assert_eq!(shown, ordrumbox_core::Trigger::ALL);
 }
@@ -136,6 +137,7 @@ fn the_live_bar_sits_between_the_footer_bands_and_the_info_line_and_holds_its_co
         let live: Vec<Rect> = [bar.perform, bar.variation, bar.evolve]
             .into_iter()
             .chain(bar.triggers.into_iter().flatten())
+            .chain([bar.gate])
             .chain(bar.stutters)
             .collect();
         for (card, controls) in [(bar.generate_card, &generation), (bar.card, &live)] {
@@ -158,7 +160,7 @@ fn the_live_bar_sits_between_the_footer_bands_and_the_info_line_and_holds_its_co
         for a in bar.arrange.as_flattened() {
             assert!(inside(*a, bar.card) && under_band(a), "scale {scale}: {a:?}");
         }
-        assert!(bar.triggers.as_flattened().iter().all(under_band), "scale {scale}: the triggers");
+        assert!(bar.triggers.as_flattened().iter().chain([&bar.gate]).all(under_band), "scale {scale}: the triggers");
         assert!(bar.title_x + text_width(LIVE_TITLE, scale) < bar.evolve.x, "scale {scale}");
         // Only its height moves the bar, and only down.
         let taller = live_bar(width + 100, height + 100, scale);

@@ -4,8 +4,8 @@
 //! pattern's generation, in every view: style, ♫, the drum, bass and chord
 //! lines, scale and key, quantize and clear, groove, energy and complexity.
 //! Then, over a pattern, what plays live: Perform's LED before LIVE and
-//! Evolve's at the band's right end, the twelve triggers on two rows, the
-//! stutters after the first, the variation macro after the second; in the song view, the arrangement's buttons instead.
+//! Evolve's at the band's right end, the thirteen triggers on two rows, the
+//! stutters after the first, GATE and the variation macro after the second; in the song view, the arrangement's buttons instead.
 //! The cards keep their place and their size whatever they show. Right of
 //! the live card, the orDrumbox logo, when the window leaves room for it.
 
@@ -34,12 +34,16 @@ pub const STUTTER_LABEL: &str = "STUTTER";
 
 /// Perform's triggers in three groups of four: those with a key first
 /// (Shift+F5–F9), then the moves over the notes. The first two groups make
-/// the first row, the third starts the second.
+/// the first row, the third starts the second, [`GATE`] after it.
 pub const TRIGGER_GROUPS: [[Trigger; 4]; 3] = [
     [Trigger::Fill, Trigger::Drop, Trigger::Sweep, Trigger::Echo],
     [Trigger::Swap, Trigger::Repeat, Trigger::Half, Trigger::Percs],
     [Trigger::Octave, Trigger::Double, Trigger::Shuffle, Trigger::Reverse],
 ];
+
+/// The trigger alone after the second row's group: it cuts the strips, as
+/// those of the first group do, but has no key.
+pub const GATE: Trigger = Trigger::Gate;
 
 /// An LED's size and the space before its label (at scale 1).
 const LED_SIZE: i32 = 10;
@@ -91,8 +95,9 @@ pub struct LiveBar {
     pub title_x: i32,
     /// Perform's LED, left of LIVE: the pattern plays its moves by itself.
     pub perform: Rect,
-    /// Perform's triggers, as [`TRIGGER_GROUPS`] lists them.
+    /// Perform's triggers, as [`TRIGGER_GROUPS`] lists them, and [`GATE`]'s.
     pub triggers: [[Rect; 4]; 3],
+    pub gate: Rect,
     /// The stutters' buttons, as [`Stutter::ALL`] lists them, right of the
     /// triggers' first row; their label over them, in the card's band.
     pub stutters: [Rect; 4],
@@ -142,7 +147,7 @@ fn generate_controls(c: &mut Cards) -> GenerateControls {
 
 /// Buttons `widths` wide left to right from `x` at `y`, `ROW_H` high; the
 /// groups [`GROUP_GAP`] apart. Returns them and where the row ends.
-fn groups<const G: usize>(x: i32, y: i32, widths: [[i32; 4]; G], s: Scale) -> ([[Rect; 4]; G], i32) {
+fn groups<const N: usize, const G: usize>(x: i32, y: i32, widths: [[i32; N]; G], s: Scale) -> ([[Rect; N]; G], i32) {
     let mut x = x;
     let rects = widths.map(|group| {
         let rects = group.map(|w| {
@@ -175,6 +180,7 @@ pub fn live_bar(width: i32, height: i32, scale: Scale) -> LiveBar {
     let [first, second, third] = TRIGGER_GROUPS.map(|group| group.map(|t| label_width(t.label())));
     let ([first, second], first_end) = groups(left, row_0, [first, second], s);
     let ([third], third_end) = groups(left, row_1, [third], s);
+    let ([[gate]], gate_end) = groups(third_end + GROUP_GAP * s, row_1, [[label_width(GATE.label())]], s);
     // One segmented control: its buttons side by side, no gap between them.
     let mut stutters_end = first_end + GROUP_GAP * s;
     let stutters = Stutter::ALL.map(|t| {
@@ -182,7 +188,7 @@ pub fn live_bar(width: i32, height: i32, scale: Scale) -> LiveBar {
         stutters_end += rect.w;
         rect
     });
-    let variation_label_x = third_end + GROUP_GAP * s;
+    let variation_label_x = gate_end + GROUP_GAP * s;
     let [_, _, (_, variation_label)] = MACROS;
     let slider_x = variation_label_x + text_width(variation_label, s) + CONTROL_GAP * s;
     let variation = Rect::new(slider_x, row_1, SLIDER_W * s, ROW_H * s);
@@ -216,6 +222,7 @@ pub fn live_bar(width: i32, height: i32, scale: Scale) -> LiveBar {
         title_x,
         perform,
         triggers: [first, second, third],
+        gate,
         stutters,
         variation,
         variation_label_x,

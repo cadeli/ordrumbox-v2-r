@@ -7,6 +7,8 @@
 //! - **Sweep**: a low-pass filter opening over the loop, on the tracks that
 //!   have no filter of their own or a low-pass.
 //! - **Echo**: the last beat thrown into the echo return, kick and bass aside.
+//! - **Gate**: the hats and the melodic tracks cut every other sixteenth
+//!   over the loop, a trance gate.
 //! - **Swap**: two to six notes of the bass or of the lead traded two by two,
 //!   the last of their beats ([`super::swap`]).
 //! - **Octave**, **Double**, **Shuffle**, **Percs**, **Repeat**, **Half** and
@@ -37,6 +39,8 @@ const ECHO_SEND: f64 = 0.8;
 const FILL_HITS: u32 = 8;
 /// The velocity of a fill's first hit and of its last, as shares of the track's.
 const FILL_VELOCITY: (f64, f64) = (0.35, 1.0);
+/// The length of a gate's cut, and of the sound between two: a sixteenth.
+const GATE_TICKS: u32 = TICK / 4;
 /// The drums a fill rolls, the first heard with notes chosen.
 const FILL_FAMILIES: [InstrumentFamily; 6] = [
     InstrumentFamily::Snare,
@@ -62,10 +66,11 @@ pub enum Trigger {
     Repeat,
     Half,
     Reverse,
+    Gate,
 }
 
 impl Trigger {
-    pub const ALL: [Self; 12] = [
+    pub const ALL: [Self; 13] = [
         Self::Fill,
         Self::Drop,
         Self::Sweep,
@@ -78,6 +83,7 @@ impl Trigger {
         Self::Repeat,
         Self::Half,
         Self::Reverse,
+        Self::Gate,
     ];
     /// Those with a key (Shift+F5 to Shift+F9); every one has a button.
     pub const KEYED: [Self; 5] = [Self::Fill, Self::Drop, Self::Sweep, Self::Echo, Self::Swap];
@@ -103,6 +109,7 @@ impl Trigger {
             Self::Repeat => "REPEAT",
             Self::Half => "HALF",
             Self::Reverse => "REVERSE",
+            Self::Gate => "GATE",
         }
     }
 
@@ -122,6 +129,7 @@ impl Trigger {
             Self::Repeat => "the first beat played again on the last",
             Self::Half => "the drums at half time",
             Self::Reverse => "the steps of a drum played back to front",
+            Self::Gate => "the hats and the melodic tracks cut every other sixteenth",
         }
     }
 
@@ -139,7 +147,8 @@ impl Trigger {
             | Self::Shuffle
             | Self::Percs
             | Self::Half
-            | Self::Reverse => 0..ticks,
+            | Self::Reverse
+            | Self::Gate => 0..ticks,
         }
     }
 
@@ -157,6 +166,7 @@ impl Trigger {
             Self::Repeat => repeat_moves(pattern, &span),
             Self::Half => half_moves(pattern),
             Self::Reverse => reverse_moves(pattern, rng),
+            Self::Gate => gate_moves(pattern, &span),
             Self::Fill | Self::Drop | Self::Sweep | Self::Echo => {
                 return self.add_strip_moves(pattern, &span, variation);
             }
@@ -223,6 +233,26 @@ fn fill_track(pattern: &Pattern) -> Option<usize> {
         .enumerate()
         .filter(|&(t, track)| !track.notes.is_empty() && !is_silent(&pattern.tracks, t, &[], 0));
     heard.filter_map(|(t, track)| Some((rank(track)?, t))).min().map(|(_, t)| t)
+}
+
+/// The moves of a gate over `span` of one loop of `pattern`: the second
+/// sixteenth of each eighth muted, on the hats and the melodic tracks. A
+/// mute only silences the strip, so a long note still sounds on the
+/// sixteenths between.
+fn gate_moves(pattern: &Pattern, span: &Range<u32>) -> Vec<Move> {
+    let eighths = std::iter::successors(Some(span.start), |start| start.checked_add(2 * GATE_TICKS));
+    let cuts: Vec<Range<u32>> = eighths
+        .take_while(|&start| start < span.end)
+        .map(|start| start.saturating_add(GATE_TICKS).min(span.end)..start.saturating_add(2 * GATE_TICKS).min(span.end))
+        .filter(|cut| !cut.is_empty())
+        .collect();
+    let gated = pattern.tracks.iter().enumerate().filter(|(_, track)| is_gated(instrument_family(&track.name)));
+    gated.flat_map(|(t, _)| cuts.iter().map(move |cut| Move::mute(t, cut.clone()))).collect()
+}
+
+/// The hats and the melodic tracks: what a gate cuts.
+fn is_gated(family: InstrumentFamily) -> bool {
+    family == InstrumentFamily::Hat || family.is_melodic()
 }
 
 /// Kick and bass: what a drop takes out, and an echo leaves dry.
@@ -300,6 +330,18 @@ mod tests {
     }
 
     #[test]
+    fn a_gate_cuts_every_other_sixteenth_of_the_hat_and_the_bass() {
+        let sixteenth = TICK / 4;
+        let cuts: Vec<std::ops::Range<u32>> =
+            (0..8).map(|i| (2 * i + 1) * sixteenth..(2 * i + 2) * sixteenth).collect();
+        let expected: Vec<(usize, std::ops::Range<u32>)> =
+            [2, 3].into_iter().flat_map(|t| cuts.iter().map(move |cut| (t, cut.clone()))).collect();
+        assert_eq!(moved(Trigger::Gate), expected, "the kick and the snare play on");
+        let variation = Trigger::variation(&[Trigger::Gate], &pattern(), &mut Rng::new(1));
+        assert!(variation.moves().iter().all(|m| m.kind() == MoveKind::Mute));
+    }
+
+    #[test]
     fn each_trigger_acts_on_its_span_of_the_loop() {
         let loop_ticks = 4 * TICK;
         assert_eq!(Trigger::Fill.span(loop_ticks), 3 * TICK..loop_ticks);
@@ -309,6 +351,7 @@ mod tests {
         assert_eq!(Trigger::Swap.span(loop_ticks), 0..loop_ticks);
         assert_eq!(Trigger::Repeat.span(loop_ticks), 3 * TICK..loop_ticks);
         assert_eq!(Trigger::Half.span(loop_ticks), 0..loop_ticks);
+        assert_eq!(Trigger::Gate.span(loop_ticks), 0..loop_ticks);
     }
 
     #[test]

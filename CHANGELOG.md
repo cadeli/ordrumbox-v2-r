@@ -18,6 +18,9 @@
   roll as on DJ decks. Held while a pattern plays, every track plays the last beat, or that fraction of one, heard
   again and again from the next one, across the loop's end if need be; let go, it stops on the next one and the
   pattern plays on where it would have been. The logo beside the card is a little smaller, so it still fits.
+- **Gate**: a thirteenth trigger in the LIVE card, **GATE**, after REVERSE: from the next beat, the hats and the
+  melodic tracks are cut every other sixteenth, a trance gate; a long note is still heard between the cuts. It
+  has a button and a line in the Live menu, no key, and can be held as the others.
 - **Triggers held**: a trigger held, by the mouse or by its key, past the first beat its move is heard stops on
   the next beat once let go (hold DROP, let go on the one). A click still leaves it on to the end of the loop.
   The keyboard's repeat no longer presses Shift+F5 to Shift+F9 again and again.
