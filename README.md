@@ -414,8 +414,10 @@ that play: 1–9 (mute, Shift: solo) and Q–P (hear a track) are read by their 
   right one step in time (in the piano roll, **Shift + arrows**, and its drag follows the
   same axes: up / down the pitch, sideways the time).
 - **Edit > Preferences...** (**Ctrl ,**) gathers the sound output, the MIDI ports and clock,
-  the metronome and the toasts in one window. Up / Down choose a line, Enter or
-  Left / Right change it, **OK** applies and **Esc** leaves everything as it was. The sound
+  the metronome and the toasts in one window. Up / Down go from one setting to the next,
+  Left / Right or a list's arrows change it, Enter or a click on a list goes round its
+  options and flips an ON/OFF button; **OK** applies, **Cancel** or **Esc** leaves everything
+  as it was. The sound
   output and the MIDI input are kept in `settings.json` (`audioDevice`, `midiInput`: empty
   is the system's device or the first port, `"off"` no MIDI). A new output starts the sound
   again; a device gone gives way to the system's, and the status line names the one in use.
@@ -436,11 +438,11 @@ that play: 1–9 (mute, Shift: solo) and Q–P (hear a track) are read by their 
   plays, **Start** from the first beat, and **Song position** then **Continue** when a song
   plays from a later measure, and **Stop**: a drum machine or a synth set to an external clock
   plays along. The clock follows the tempo, the pattern's length and the swing.
-- **MIDI clock in** (with a MIDI input): with *MIDI clock in: follow*, the machine
+- **MIDI clock in** (with a MIDI input): with *Follow MIDI clock* ON, the machine
   sending to the input is the master. Its **Start**, **Continue**, **Stop** and **Song position**
   start, stop and place the transport; its pulses set the tempo, to a tenth of a beat a
   minute, and keep the playing in step with it. Nothing plays until it starts, so Space does
-  nothing while following: choose *ignore* to play on its own again. A master that stops
+  nothing while following: turn it OFF to play on its own again. A master that stops
   sending pulses for a second stops the transport.
 - **Edit > MIDI controls...** binds the knobs of a MIDI controller. Choose a control with Left / Right (the master volume, the shared echo's
   **feedback** (from the one set up to 0.99: a knob to make the echo build up), then each track

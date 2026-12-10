@@ -10,9 +10,10 @@ use ordrumbox_engine::{Control, ControlMap, Knob};
 
 use super::Session;
 use super::session_overlay::Overlay;
-use super::session_types::{OverlayKey, RowKey};
+use super::session_types::OverlayKey;
 use crate::scale::Scale;
-use crate::{store, view};
+use crate::store;
+use crate::view::{Modal, ModalHit, Press};
 
 /// The key of the bindings in `settings.json`.
 const KEY: &str = "midiControls";
@@ -20,8 +21,10 @@ const KEY: &str = "midiControls";
 const NAME_CHARS: usize = 10;
 /// The modal's title.
 const TITLE: &str = "MIDI controls";
+/// The widest text of the Knob row, `CC 127, channel 16`: the modal keeps its width.
+const KNOB_CHARS: usize = 18;
 
-/// A line of the modal.
+/// A control of the modal: the choice of a control, then its buttons.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Row {
     Control,
@@ -62,37 +65,29 @@ impl Draft {
         }
     }
 
-    /// The lines the modal shows; its width does not change with what is chosen.
-    pub(super) fn lines(&self, map: &ControlMap) -> Vec<String> {
-        let width = self.controls.iter().map(|&c| self.label(c).chars().count()).max().unwrap_or(0);
-        let knob = match map.knob_of(self.selected()) {
-            Some(Knob { channel, controller }) => format!("CC {controller}, channel {}", channel + 1),
-            None => "not bound".to_owned(),
+    /// The modal: the control chosen, its knob, then Learn (lit while it
+    /// waits for a knob), Clear and Close.
+    pub(super) fn modal(&self, map: &ControlMap) -> Modal {
+        let labels = self.controls.iter().map(|&c| self.label(c)).collect();
+        let knob = match (self.learning, map.knob_of(self.selected())) {
+            (true, _) => "turn a knob...".to_owned(),
+            (false, Some(Knob { channel, controller })) => format!("CC {controller}, channel {}", channel + 1),
+            (false, None) => "not bound".to_owned(),
         };
-        let texts = [
-            format!("Control {:<width$}  {:>2}/{:>2}", self.label(self.selected()), self.at + 1, self.controls.len()),
-            if self.learning { "[ Turn a knob... ]".into() } else { "[ Learn ]".to_owned() },
-            "[ Clear ]".to_owned(),
-            "[ Close ]".to_owned(),
-        ];
-        let mut lines: Vec<String> = texts
-            .iter()
-            .enumerate()
-            .map(|(i, text)| format!("{} {text}", if i == self.row { ">" } else { " " }))
-            .collect();
-        lines.insert(1, format!("  Knob    {knob:<width$}", width = width + 8));
-        lines.push(String::new());
-        lines.push(modal_help(&[("Left Right", "control"), ("Enter", "run")]));
-        lines
+        Modal::new(TITLE)
+            .choice("Control", labels, self.at)
+            .text("Knob", format!("{knob:<KNOB_CHARS$}"))
+            .button("Learn", self.learning)
+            .button("Clear", false)
+            .button("Close", false)
+            .help(modal_help(&[("Left Right", "control"), ("Enter", "run")]))
+            .focus(self.row)
     }
 
-    /// The draft's line `row` (the Knob line, which no key reaches, is not one).
-    fn row_of_line(line: usize) -> Option<usize> {
-        match line {
-            0 => Some(0),
-            2..=4 => Some(line - 1),
-            _ => None,
-        }
+    /// The control chosen moved by `press`; a knob awaited no longer is.
+    fn change(&mut self, press: Press) {
+        self.at = press.index(self.at, self.controls.len());
+        self.learning = false;
     }
 }
 
@@ -167,30 +162,29 @@ impl Session {
     /// A key while the modal is open; whether it was.
     pub(super) fn controls_key(&mut self, key: &OverlayKey) -> bool {
         let Some(Overlay::Controls(draft)) = &mut self.chrome.overlay else { return false };
-        let count = draft.controls.len();
+        let last = ROWS.len() - 1;
         match key {
             OverlayKey::Escape => self.chrome.overlay = None,
-            OverlayKey::Move(_) | OverlayKey::Edge(_) => {
-                if let RowKey::Row(row) = key.row_key(draft.row, ROWS.len() - 1) {
-                    draft.row = row;
-                }
+            OverlayKey::Move(delta) => {
+                draft.row = draft.row.saturating_add_signed(*delta).min(last);
                 draft.learning = false;
             }
-            OverlayKey::Side(step) => {
-                draft.at = step.target_index(draft.at, count).unwrap_or(draft.at);
+            OverlayKey::Edge(edge) => {
+                draft.row = edge.index_in(last + 1);
                 draft.learning = false;
             }
-            OverlayKey::Enter => self.run_controls_row(),
+            OverlayKey::Side(step) => draft.change(Press::Step(*step)),
+            OverlayKey::Enter => self.run_controls_row(Press::Activate),
             OverlayKey::Back | OverlayKey::Letter(_) => {}
         }
         true
     }
 
-    /// Enter on the chosen line.
-    fn run_controls_row(&mut self) {
+    /// `press` on the focused control.
+    fn run_controls_row(&mut self, press: Press) {
         let Some(Overlay::Controls(draft)) = &mut self.chrome.overlay else { return };
         match ROWS[draft.row] {
-            Row::Control => draft.at = (draft.at + 1) % draft.controls.len(),
+            Row::Control => draft.change(press),
             Row::Learn => draft.learning = !draft.learning,
             Row::Clear => {
                 let (control, label) = (draft.selected(), draft.label(draft.selected()));
@@ -205,25 +199,22 @@ impl Session {
         }
     }
 
-    /// A click while the modal is open: outside it leaves it, on a line
-    /// chooses it and runs it; whether it was open.
+    /// A click while the modal is open: outside it leaves it, on a control
+    /// focuses it and presses it; whether it was open.
     pub(super) fn controls_click(&mut self, width: i32, height: i32, scale: Scale, x: i32, y: i32) -> bool {
         let Some(Overlay::Controls(draft)) = &mut self.chrome.overlay else { return false };
-        let lines = draft.lines(&self.controls);
-        let window = (width, height);
-        if !view::notice_contains(window, TITLE, &lines, scale, x, y) {
-            self.chrome.overlay = None;
-        } else if let Some(row) = view::notice_line_at(window, TITLE, &lines, scale, x, y).and_then(Draft::row_of_line)
-        {
-            draft.row = row;
-            draft.learning = false;
-            self.run_controls_row();
+        match draft.modal(&self.controls).hit((width, height), scale, (x, y)) {
+            ModalHit::Outside => self.chrome.overlay = None,
+            ModalHit::Control { index, press } if index < ROWS.len() => {
+                // A click on Learn while it waits stops waiting, as ENTER does.
+                if ROWS[index] != Row::Learn {
+                    draft.learning = false;
+                }
+                draft.row = index;
+                self.run_controls_row(press);
+            }
+            ModalHit::Control { .. } | ModalHit::Inside => {}
         }
         true
-    }
-
-    /// The modal, drawn.
-    pub(super) fn draw_controls(&self, canvas: &mut crate::canvas::Canvas, draft: &Draft, scale: Scale) {
-        view::draw_notice(canvas, TITLE, &draft.lines(&self.controls), scale);
     }
 }

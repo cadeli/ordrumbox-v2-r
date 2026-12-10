@@ -238,12 +238,10 @@ impl Session {
             Some(Overlay::About(lines)) => {
                 view::draw_notice_with_image(canvas, "About orDrumbox", &image::LOGO, lines, scale);
             }
-            Some(Overlay::Preferences(prefs)) => {
-                view::draw_notice(canvas, "Preferences", &prefs.lines(), scale);
-            }
-            Some(Overlay::Controls(draft)) => self.draw_controls(canvas, draft, scale),
-            Some(Overlay::NoteTool(draft)) => Self::draw_note_tool(canvas, draft, scale),
-            Some(Overlay::LoopExport(draft)) => Self::draw_loop_export(canvas, draft, scale),
+            Some(Overlay::Preferences(prefs)) => prefs.modal().draw(canvas, scale),
+            Some(Overlay::Controls(draft)) => draft.modal(&self.controls).draw(canvas, scale),
+            Some(Overlay::NoteTool(draft)) => draft.modal().draw(canvas, scale),
+            Some(Overlay::LoopExport(draft)) => draft.modal().draw(canvas, scale),
             Some(Overlay::Demos(browser)) => {
                 let layout = DemoLayout::new(canvas.width(), canvas.height(), scale);
                 demo_browser::draw(canvas, browser, &self.demo_styles, &layout);
@@ -256,14 +254,7 @@ impl Session {
             // its two buttons.
             Some(Overlay::FactoryReset { .. } | Overlay::ConfirmOverwrite { .. } | Overlay::Confirm { .. }) => {
                 if let Some(choice) = self.notice_choice() {
-                    view::draw_notice_choice(
-                        canvas,
-                        &choice.title,
-                        &choice.lines,
-                        [&choice.buttons[0], &choice.buttons[1]],
-                        choice.focus,
-                        scale,
-                    );
+                    choice.modal().draw(canvas, scale);
                 }
             }
             None => {}

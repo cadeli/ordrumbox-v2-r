@@ -11,19 +11,21 @@ use ordrumbox_core::json::Value;
 use super::Session;
 use super::session_overlay::Overlay;
 use super::session_playback::Offers;
-use super::session_types::OverlayKey;
+use super::session_types::{OverlayKey, RowKey};
 use super::session_user_data::NO_USER_FOLDER;
 use crate::audio_output::{DEVICE_KEY, DeviceList, chosen_device};
 use crate::midi_settings::{CLOCK_IN_KEY, CLOCK_OUT_KEY, MIDI_KEY, MIDI_OUT_KEY, MidiPort, MidiSettings};
-use crate::panel::Step;
 use crate::scale::Scale;
+use crate::store;
 use crate::text_size::TextSize;
-use crate::{store, view};
+use crate::view::{Modal, Press};
 
 /// The longest a device's name is shown (the modal keeps its width).
 const NAME_CHARS: usize = 36;
+/// The modal's title.
+const TITLE: &str = "Preferences";
 
-/// A line of the modal.
+/// A setting of the modal; Cancel and OK follow them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Row {
     Audio,
@@ -34,7 +36,6 @@ enum Row {
     Metronome,
     Toasts,
     TextSize,
-    Ok,
 }
 
 /// A setting with a list of values: each is its text in the settings file and its label.
@@ -65,8 +66,13 @@ impl Choice {
         &self.options[self.at].0
     }
 
-    fn label_width(&self) -> usize {
-        self.options.iter().map(|(_, label)| label.chars().count().min(NAME_CHARS)).max().unwrap_or(0)
+    /// The labels of the options, as the modal shows them.
+    fn labels(&self) -> Vec<String> {
+        self.options.iter().map(|(_, label)| label.chars().take(NAME_CHARS).collect()).collect()
+    }
+
+    fn change(&mut self, press: Press) {
+        self.at = press.index(self.at, self.options.len());
     }
 }
 
@@ -107,60 +113,43 @@ pub(super) struct Prefs {
 }
 
 impl Prefs {
-    fn text(&self, row: Row) -> (&'static str, String) {
-        let on = |on: bool| if on { "on" } else { "off" }.to_owned();
-        let choice = |c: &Choice| {
-            let label: String = c.options[c.at].1.chars().take(NAME_CHARS).collect();
-            format!("{label:<width$}", width = c.label_width())
-        };
+    /// The modal: a row of each setting, then Cancel and OK.
+    pub(super) fn modal(&self) -> Modal {
+        let sizes: Vec<String> = TextSize::ALL.iter().map(|size| size.label().to_owned()).collect();
+        let size_at = TextSize::ALL.iter().position(|&size| size == self.text_size).unwrap_or(0);
+        let modal = self.rows.iter().fold(Modal::new(TITLE), |modal, row| match row {
+            Row::Audio => modal.choice("Audio output", self.audio.labels(), self.audio.at),
+            Row::Midi => modal.choice("MIDI input", self.midi.labels(), self.midi.at),
+            Row::ClockIn => modal.toggle("Follow MIDI clock", self.clock_in.is_on),
+            Row::MidiOut => modal.choice("MIDI output", self.midi_out.labels(), self.midi_out.at),
+            Row::ClockOut => modal.toggle("Send MIDI clock", self.clock_out.is_on),
+            Row::Metronome => modal.toggle("Metronome", self.metronome),
+            Row::Toasts => modal.toggle("Toasts", self.toasts),
+            Row::TextSize => modal.choice("Text size", sizes.clone(), size_at),
+        });
+        modal
+            .button("Cancel", false)
+            .button("OK", true)
+            .help(modal_help(&[("Left Right, Enter", "change")]))
+            .focus(self.row)
+    }
+
+    /// The focused setting moved by `press`: a choice stepped, a toggle flipped.
+    fn change(&mut self, press: Press) {
+        let Some(row) = self.rows.get(self.row) else { return };
         match row {
-            Row::Audio => ("Audio output", choice(&self.audio)),
-            Row::Midi => ("MIDI input", choice(&self.midi)),
-            Row::ClockIn => ("MIDI clock in", if self.clock_in.is_on { "follow" } else { "ignore" }.to_owned()),
-            Row::MidiOut => ("MIDI output", choice(&self.midi_out)),
-            Row::ClockOut => ("MIDI clock out", on(self.clock_out.is_on)),
-            Row::Metronome => ("Metronome", on(self.metronome)),
-            Row::Toasts => ("Toasts", on(self.toasts)),
-            Row::TextSize => ("Text size", self.text_size.label().to_owned()),
-            Row::Ok => ("OK", String::new()),
-        }
-    }
-
-    /// The lines the modal shows: a row each, the one chosen marked.
-    pub(super) fn lines(&self) -> Vec<String> {
-        let mut lines: Vec<String> = self
-            .rows
-            .iter()
-            .enumerate()
-            .map(|(i, &row)| {
-                let mark = if i == self.row { ">" } else { " " };
-                match self.text(row) {
-                    (label, value) if row == Row::Ok => format!("{mark} [ {label} ]{value}"),
-                    (label, value) => format!("{mark} {label:<15} {value}"),
-                }
-            })
-            .collect();
-        lines.push(String::new());
-        lines.push(modal_help(&[("Enter, Left Right", "change")]));
-        lines
-    }
-
-    fn change(&mut self, step: Step) {
-        let wrap = |at: usize, len: usize| step.target_index(at, len).unwrap_or(at);
-        match self.rows[self.row] {
-            Row::Audio => self.audio.at = wrap(self.audio.at, self.audio.options.len()),
-            Row::Midi => self.midi.at = wrap(self.midi.at, self.midi.options.len()),
+            Row::Audio => self.audio.change(press),
+            Row::Midi => self.midi.change(press),
             Row::ClockIn => self.clock_in.flip(),
-            Row::MidiOut => self.midi_out.at = wrap(self.midi_out.at, self.midi_out.options.len()),
+            Row::MidiOut => self.midi_out.change(press),
             Row::ClockOut => self.clock_out.flip(),
             Row::Metronome => self.metronome = !self.metronome,
             Row::Toasts => self.toasts = !self.toasts,
             Row::TextSize => {
                 let sizes = TextSize::ALL;
                 let at = sizes.iter().position(|&size| size == self.text_size).unwrap_or(0);
-                self.text_size = sizes[wrap(at, sizes.len())];
+                self.text_size = sizes[press.index(at, sizes.len())];
             }
-            Row::Ok => {}
         }
     }
 }
@@ -220,7 +209,7 @@ impl Session {
         if offers.midi_outputs().is_some() {
             rows.extend([Row::MidiOut, Row::ClockOut]);
         }
-        rows.extend([Row::Metronome, Row::Toasts, Row::TextSize, Row::Ok]);
+        rows.extend([Row::Metronome, Row::Toasts, Row::TextSize]);
         self.chrome.overlay = Some(Overlay::Preferences(Prefs {
             rows,
             row: 0,
@@ -240,39 +229,30 @@ impl Session {
 
     /// A key while the modal is open; whether it was.
     pub(super) fn prefs_key(&mut self, key: &OverlayKey) -> bool {
-        let Some(Overlay::Preferences(prefs)) = &mut self.chrome.overlay else { return false };
-        let count = prefs.rows.len();
-        match key {
-            OverlayKey::Escape => self.chrome.overlay = None,
-            OverlayKey::Move(delta) => prefs.row = (prefs.row as isize + delta).clamp(0, count as isize - 1) as usize,
-            OverlayKey::Edge(edge) => prefs.row = edge.index_in(count),
-            OverlayKey::Side(step) => prefs.change(*step),
-            OverlayKey::Enter if prefs.rows[prefs.row] == Row::Ok => self.apply_preferences(),
-            OverlayKey::Enter => prefs.change(Step::Next),
-            OverlayKey::Back | OverlayKey::Letter(_) => {}
-        }
+        let Some(Overlay::Preferences(prefs)) = &self.chrome.overlay else { return false };
+        let action = key.row_key(prefs.row, prefs.rows.len());
+        self.prefs_action(None, action);
         true
     }
 
-    /// A click while the modal is open: outside it leaves it, on a line
-    /// chooses it and changes it (OK applies); whether it was open.
+    /// A click while the modal is open: outside it leaves it, on a control
+    /// presses it (OK applies); whether it was open.
     pub(super) fn prefs_click(&mut self, width: i32, height: i32, scale: Scale, x: i32, y: i32) -> bool {
-        let Some(Overlay::Preferences(prefs)) = &mut self.chrome.overlay else { return false };
-        let lines = prefs.lines();
-        let window = (width, height);
-        if !view::notice_contains(window, "Preferences", &lines, scale, x, y) {
-            self.chrome.overlay = None;
-        } else if let Some(i) = view::notice_line_at(window, "Preferences", &lines, scale, x, y)
-            && i < prefs.rows.len()
-        {
-            prefs.row = i;
-            if prefs.rows[i] == Row::Ok {
-                self.apply_preferences();
-            } else {
-                prefs.change(Step::Next);
-            }
-        }
+        let Some(Overlay::Preferences(prefs)) = &self.chrome.overlay else { return false };
+        let hit = prefs.modal().hit((width, height), scale, (x, y));
+        let (focus, action) = RowKey::from_hit(hit, prefs.rows.len());
+        self.prefs_action(focus, action);
         true
+    }
+
+    /// `action` on the modal, `focus` focused first.
+    fn prefs_action(&mut self, focus: Option<usize>, action: RowKey) {
+        let Some(Overlay::Preferences(prefs)) = &mut self.chrome.overlay else { return };
+        match action.apply(focus, prefs, |d| &mut d.row, Prefs::change) {
+            RowKey::Close => self.chrome.overlay = None,
+            RowKey::Run => self.apply_preferences(),
+            _ => {}
+        }
     }
 
     /// OK: the draft applied. The sound output last: it reloads the session.

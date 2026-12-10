@@ -6,19 +6,17 @@ use super::Session;
 use super::session_files::NOTHING_TO_RENDER;
 use super::session_labels::modal_help;
 use super::session_overlay::Overlay;
-use super::session_types::{OverlayKey, RowClick, RowKey};
-use crate::panel::Step;
+use super::session_types::{OverlayKey, RowKey};
 use crate::picker::Export;
 use crate::scale::Scale;
-use crate::view;
+use crate::view::{Modal, Press};
 
 use ordrumbox_core::steps::MAX_LOOP_COUNT;
 
-/// The lines a key reaches: the loop count, then the button.
-const ROW_COUNT: usize = 2;
-const EXPORT_ROW: usize = 1;
+/// The rows of settings: the loop count; then Cancel and Export.
+const SETTINGS: usize = 1;
 
-/// The modal's state: which export, of which pattern, how many loops, the line chosen.
+/// The modal's state: which export, of which pattern, how many loops, the control focused.
 #[derive(Debug, Clone)]
 pub(super) struct Draft {
     export: Export,
@@ -32,28 +30,28 @@ impl Draft {
         if self.export == Export::PatternMidi { "Export pattern as MIDI" } else { "Export pattern as WAV" }
     }
 
-    pub(super) fn lines(&self) -> Vec<String> {
-        let mark = |row: usize| if row == self.row { ">" } else { " " };
-        let loops = if self.loop_count == 1 { "loop " } else { "loops" };
-        vec![
-            format!("  Pattern   {}", self.pattern_name),
-            format!("{} Length    {:>2} {loops}", mark(0), self.loop_count),
-            format!("{} [ Export... ]", mark(EXPORT_ROW)),
-            String::new(),
-            modal_help(&[("Left Right", "change"), ("Enter", "run")]),
-        ]
+    /// The modal: the pattern, the loop count, Cancel and Export.
+    pub(super) fn modal(&self) -> Modal {
+        let lengths = (1..=MAX_LOOP_COUNT).map(|n| format!("{n} loop{}", if n == 1 { "" } else { "s" })).collect();
+        Modal::new(self.title())
+            .text("Pattern", &self.pattern_name)
+            .choice("Length", lengths, self.loop_index())
+            .button("Cancel", false)
+            .button("Export...", true)
+            .help(modal_help(&[("Left Right", "change"), ("Enter", "run")]))
+            .focus(self.row)
     }
 
-    /// The loop count one `step` away, from 1 to [`MAX_LOOP_COUNT`] and round.
-    fn change(&mut self, step: Step) {
-        if self.row != 0 {
-            return;
-        }
-        let max = MAX_LOOP_COUNT;
-        self.loop_count = match step {
-            Step::Next => self.loop_count % max + 1,
-            Step::Previous => (self.loop_count + max - 2) % max + 1,
-        };
+    /// The loop count's place among the lengths offered.
+    fn loop_index(&self) -> usize {
+        usize::try_from(self.loop_count.clamp(1, MAX_LOOP_COUNT) - 1).unwrap_or(0)
+    }
+
+    /// The loop count `press` leads to, from 1 to [`MAX_LOOP_COUNT`].
+    fn change(&mut self, press: Press) {
+        let count = usize::try_from(MAX_LOOP_COUNT).unwrap_or(usize::MAX);
+        let index = press.index(self.loop_index(), count);
+        self.loop_count = u32::try_from(index + 1).unwrap_or(MAX_LOOP_COUNT);
     }
 }
 
@@ -76,31 +74,29 @@ impl Session {
 
     /// A key while the modal is open; whether it was.
     pub(super) fn loop_export_key(&mut self, key: &OverlayKey) -> bool {
-        let Some(Overlay::LoopExport(draft)) = &mut self.chrome.overlay else { return false };
-        match key.row_key(draft.row, EXPORT_ROW) {
-            RowKey::Close => self.chrome.overlay = None,
-            RowKey::Row(row) => draft.row = row,
-            RowKey::Change(step) => draft.change(step),
-            RowKey::Run => self.confirm_loop_export(),
-            RowKey::Ignored => {}
-        }
+        let Some(Overlay::LoopExport(draft)) = &self.chrome.overlay else { return false };
+        let action = key.row_key(draft.row, SETTINGS);
+        self.loop_export_action(None, action);
         true
     }
 
-    /// A click while the modal is open: outside it leaves it, on a line
-    /// chooses it and changes it; whether it was open.
+    /// A click while the modal is open: outside it leaves it, on a control
+    /// presses it; whether it was open.
     pub(super) fn loop_export_click(&mut self, width: i32, height: i32, scale: Scale, x: i32, y: i32) -> bool {
-        let Some(Overlay::LoopExport(draft)) = &mut self.chrome.overlay else { return false };
-        match RowClick::at((width, height), (draft.title(), &draft.lines()), scale, (x, y), ROW_COUNT) {
-            RowClick::Outside => self.chrome.overlay = None,
-            // A click on a row is Enter on it.
-            RowClick::Row(row) => {
-                draft.row = row;
-                self.loop_export_key(&OverlayKey::Enter);
-            }
-            RowClick::Elsewhere => {}
-        }
+        let Some(Overlay::LoopExport(draft)) = &self.chrome.overlay else { return false };
+        let (focus, action) = RowKey::from_hit(draft.modal().hit((width, height), scale, (x, y)), SETTINGS);
+        self.loop_export_action(focus, action);
         true
+    }
+
+    /// `action` on the modal, `focus` focused first.
+    fn loop_export_action(&mut self, focus: Option<usize>, action: RowKey) {
+        let Some(Overlay::LoopExport(draft)) = &mut self.chrome.overlay else { return };
+        match action.apply(focus, draft, |d| &mut d.row, Draft::change) {
+            RowKey::Close => self.chrome.overlay = None,
+            RowKey::Run => self.confirm_loop_export(),
+            _ => {}
+        }
     }
 
     /// The count chosen is kept, and the folder asked for.
@@ -109,44 +105,40 @@ impl Session {
         self.chrome.export_loop_count = draft.loop_count;
         self.open_export(draft.export);
     }
-
-    /// The modal, drawn.
-    pub(super) fn draw_loop_export(canvas: &mut crate::canvas::Canvas, draft: &Draft, scale: Scale) {
-        view::draw_notice(canvas, draft.title(), &draft.lines(), scale);
-    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::panel::Step;
 
     fn draft(loop_count: u32) -> Draft {
         Draft { export: Export::PatternWav, pattern_name: "p".into(), loop_count, row: 0 }
     }
 
     #[test]
-    fn the_loop_count_goes_round_from_1_to_the_most() {
+    fn the_loop_count_steps_from_1_to_the_most() {
         let mut d = draft(1);
-        // ← from 1 goes to the most.
-        d.change(Step::Previous);
-        assert_eq!(d.loop_count, MAX_LOOP_COUNT);
-        d.change(Step::Previous);
-        assert_eq!(d.loop_count, MAX_LOOP_COUNT - 1);
-        d.change(Step::Next);
-        d.change(Step::Next);
+        d.change(Press::Step(Step::Previous));
+        assert_eq!(d.loop_count, 1, "an arrow stops at 1");
+        // ENTER or a click on the screen goes round.
+        d.loop_count = MAX_LOOP_COUNT;
+        d.change(Press::Activate);
         assert_eq!(d.loop_count, 1);
         for _ in 0..3 {
-            d.change(Step::Next);
+            d.change(Press::Step(Step::Next));
         }
         assert_eq!(d.loop_count, 4);
-        d.row = EXPORT_ROW;
-        d.change(Step::Next);
-        assert_eq!(d.loop_count, 4, "the button changes nothing");
+        d.loop_count = MAX_LOOP_COUNT;
+        d.change(Press::Step(Step::Next));
+        assert_eq!(d.loop_count, MAX_LOOP_COUNT, "an arrow stops at the most");
     }
 
     #[test]
-    fn the_lines_keep_their_width() {
-        let widths = |n: u32| draft(n).lines().iter().map(String::len).collect::<Vec<_>>();
-        assert_eq!(widths(1), widths(64));
+    fn enter_on_cancel_closes_and_on_export_asks_for_the_folder() {
+        let key = |row| OverlayKey::Enter.row_key(row, SETTINGS);
+        assert_eq!(key(0), RowKey::Change(Press::Activate));
+        assert_eq!(key(1), RowKey::Close);
+        assert_eq!(key(2), RowKey::Run);
     }
 }

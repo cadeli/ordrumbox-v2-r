@@ -6,10 +6,11 @@ use super::session_confirm::Pending;
 use super::session_types::OverlayKey;
 use super::{Session, session_controls, session_loop_export, session_note_tool, session_prefs};
 use crate::action_log::{LogLayout, Seen};
+use crate::panel::Step;
 use crate::picker::{Export, Picker};
 use crate::picker::{Outcome, PickerLayout};
 use crate::scale::Scale;
-use crate::view::NoticeButton;
+use crate::view::{Modal, ModalHit, NoticeButton};
 use crate::{store, view};
 use std::path::PathBuf;
 
@@ -65,6 +66,19 @@ pub(super) struct NoticeChoice {
     pub(super) lines: Vec<String>,
     pub(super) buttons: [String; 2],
     pub(super) focus: NoticeButton,
+}
+
+impl NoticeChoice {
+    /// The notice as a modal: its lines, then its two buttons, the one ENTER would run focused.
+    pub(super) fn modal(&self) -> Modal {
+        let [keep, run] = &self.buttons;
+        let modal = self.lines.iter().fold(Modal::new(&self.title), |modal, line| modal.text("", line));
+        modal
+            .button(keep, false)
+            .button(run, false)
+            .help("Left Right: choose   Enter: the button outlined   Esc: keep")
+            .focus(self.focus.index())
+    }
 }
 
 /// Every key, for Help > Keyboard shortcuts.
@@ -244,6 +258,7 @@ impl Session {
             let mut yes = self.confirm_yes();
             match key {
                 OverlayKey::Move(_) => yes = !yes,
+                OverlayKey::Side(step) => yes = step == Step::Next,
                 OverlayKey::Enter if yes => {
                     self.run_confirm();
                     return;
@@ -301,21 +316,12 @@ impl Session {
             return;
         }
         // A choice notice: its buttons take the click as ENTER takes the
-        // focused one, the rest of it closes as its title says.
+        // focused one; outside it, it closes.
         if let Some(choice) = self.notice_choice() {
-            let pressed = view::notice_button_at(
-                (width, height),
-                &choice.title,
-                &choice.lines,
-                [&choice.buttons[0], &choice.buttons[1]],
-                choice.focus,
-                scale,
-                (x, y),
-            );
-            if pressed == Some(NoticeButton::Run) {
-                self.run_confirm();
-            } else {
-                self.chrome.overlay = None;
+            match choice.modal().hit((width, height), scale, (x, y)) {
+                ModalHit::Control { index, .. } if index == NoticeButton::Run.index() => self.run_confirm(),
+                ModalHit::Control { .. } | ModalHit::Outside => self.chrome.overlay = None,
+                ModalHit::Inside => {}
             }
             return;
         }
@@ -380,8 +386,6 @@ impl Session {
             "File > Restore user data brings them back.".into(),
             String::new(),
             format!("folder: {}", shown_path(self.user_folder().as_deref())),
-            String::new(),
-            "← →: choose   ENTER: the chosen".into(),
         ]
     }
 
@@ -399,7 +403,7 @@ impl Session {
                 let name = path.file_name().unwrap_or(path.as_os_str()).to_string_lossy();
                 Some(NoticeChoice {
                     title: "Replace the file?".into(),
-                    lines: vec![format!("{name} already exists in this folder."), String::new()],
+                    lines: vec![format!("{name} already exists in this folder.")],
                     buttons: ["Keep it".into(), "Replace it".into()],
                     focus: NoticeButton::focused(*yes),
                 })

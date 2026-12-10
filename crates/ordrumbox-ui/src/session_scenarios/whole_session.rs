@@ -209,7 +209,7 @@ fn a_session_through_the_menus_draws_every_step() {
         OverlayKey::Side(Step::Next),
         OverlayKey::Side(Step::Next),
         OverlayKey::Side(Step::Next),
-        OverlayKey::Move(1),
+        OverlayKey::Edge(Edge::End),
         OverlayKey::Enter,
     ] {
         s.overlay_key(key);

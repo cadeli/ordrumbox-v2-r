@@ -10,11 +10,10 @@ use ordrumbox_logic::quantize::{Quantize, Scope};
 use super::Session;
 use super::session_labels::{modal_help, notes_label};
 use super::session_overlay::Overlay;
-use super::session_types::{OverlayKey, RowClick, RowKey};
+use super::session_types::{OverlayKey, RowKey};
 use super::session_zone::zone_label;
-use crate::panel::Step;
 use crate::scale::Scale;
-use crate::view;
+use crate::view::{Modal, Press};
 
 /// The grids offered: lines to a beat, and how they are called.
 const GRIDS: [(u32, &str); 4] = [(1, "1/4"), (2, "1/8"), (4, "1/16"), (8, "1/32")];
@@ -55,23 +54,21 @@ impl Tool {
         }
     }
 
-    /// The two setting lines, unmarked, for values `values`.
-    fn setting_lines(self, values: [usize; 2]) -> [String; 2] {
+    /// The two settings: their labels and the options of each.
+    fn settings(self) -> [(&'static str, Vec<String>); 2] {
+        let spreads = |of: &str| SPREADS.iter().map(|p| format!("±{p}%{of}")).collect();
         match self {
-            Self::Quantize => {
-                [format!("Grid      {:<5}", GRIDS[values[0]].1), format!("Strength  {:>3}%", STRENGTHS[values[1]])]
-            }
-            Self::Humanize => [
-                format!("Timing   ±{:>3}% of a step", SPREADS[values[0]]),
-                format!("Velocity ±{:>3}%", SPREADS[values[1]]),
+            Self::Quantize => [
+                ("Grid", GRIDS.iter().map(|(_, name)| (*name).to_owned()).collect()),
+                ("Strength", STRENGTHS.iter().map(|p| format!("{p}%")).collect()),
             ],
+            Self::Humanize => [("Timing", spreads(" of a step")), ("Velocity", spreads(""))],
         }
     }
 }
 
-/// The lines a key reaches: the two settings, then the button.
-const ROW_COUNT: usize = 3;
-const APPLY_ROW: usize = 2;
+/// The rows of settings; then Cancel, and the button that runs the tool.
+const SETTINGS: usize = 2;
 
 /// The modal's state: which tool, which notes, and how.
 #[derive(Debug, Clone)]
@@ -94,24 +91,24 @@ impl Draft {
         Humanize { timing_steps: share(self.values[0]), velocity: share(self.values[1]) }
     }
 
-    pub(super) fn lines(&self) -> Vec<String> {
-        let mark = |row: usize| if row == self.row { ">" } else { " " };
-        let [first, second] = self.tool.setting_lines(self.values);
-        vec![
-            format!("  Notes     {}", self.what),
-            format!("{} {first}", mark(0)),
-            format!("{} {second}", mark(1)),
-            format!("{} [ {} ]", mark(APPLY_ROW), self.tool.title()),
-            String::new(),
-            modal_help(&[("Left Right", "change"), ("Enter", "run")]),
-        ]
+    /// The modal: the notes, the two settings, Cancel and the tool's button.
+    pub(super) fn modal(&self) -> Modal {
+        let [(first, first_options), (second, second_options)] = self.tool.settings();
+        Modal::new(self.tool.title())
+            .text("Notes", &self.what)
+            .choice(first, first_options, self.values[0])
+            .choice(second, second_options, self.values[1])
+            .button("Cancel", false)
+            .button(self.tool.title(), true)
+            .help(modal_help(&[("Left Right", "change"), ("Enter", "run")]))
+            .focus(self.row)
     }
 
-    /// The value of the chosen line one `step` away, round its choices.
-    fn change(&mut self, step: Step) {
+    /// The value of the focused setting that `press` leads to.
+    fn change(&mut self, press: Press) {
         let Some(count) = self.tool.value_counts().get(self.row).copied() else { return };
         let value = &mut self.values[self.row];
-        *value = step.target_index(*value, count).unwrap_or(*value);
+        *value = press.index(*value, count);
     }
 }
 
@@ -136,31 +133,29 @@ impl Session {
 
     /// A key while the modal is open; whether it was.
     pub(super) fn note_tool_key(&mut self, key: &OverlayKey) -> bool {
-        let Some(Overlay::NoteTool(draft)) = &mut self.chrome.overlay else { return false };
-        match key.row_key(draft.row, APPLY_ROW) {
-            RowKey::Close => self.chrome.overlay = None,
-            RowKey::Row(row) => draft.row = row,
-            RowKey::Change(step) => draft.change(step),
-            RowKey::Run => self.apply_note_tool(),
-            RowKey::Ignored => {}
-        }
+        let Some(Overlay::NoteTool(draft)) = &self.chrome.overlay else { return false };
+        let action = key.row_key(draft.row, SETTINGS);
+        self.note_tool_action(None, action);
         true
     }
 
-    /// A click while the modal is open: outside it leaves it, on a line
-    /// chooses it and changes it; whether it was open.
+    /// A click while the modal is open: outside it leaves it, on a control
+    /// presses it; whether it was open.
     pub(super) fn note_tool_click(&mut self, width: i32, height: i32, scale: Scale, x: i32, y: i32) -> bool {
-        let Some(Overlay::NoteTool(draft)) = &mut self.chrome.overlay else { return false };
-        match RowClick::at((width, height), (draft.tool.title(), &draft.lines()), scale, (x, y), ROW_COUNT) {
-            RowClick::Outside => self.chrome.overlay = None,
-            // A click on a row is Enter on it.
-            RowClick::Row(row) => {
-                draft.row = row;
-                self.note_tool_key(&OverlayKey::Enter);
-            }
-            RowClick::Elsewhere => {}
-        }
+        let Some(Overlay::NoteTool(draft)) = &self.chrome.overlay else { return false };
+        let (focus, action) = RowKey::from_hit(draft.modal().hit((width, height), scale, (x, y)), SETTINGS);
+        self.note_tool_action(focus, action);
         true
+    }
+
+    /// `action` on the modal, `focus` focused first.
+    fn note_tool_action(&mut self, focus: Option<usize>, action: RowKey) {
+        let Some(Overlay::NoteTool(draft)) = &mut self.chrome.overlay else { return };
+        match action.apply(focus, draft, |d| &mut d.row, Draft::change) {
+            RowKey::Close => self.chrome.overlay = None,
+            RowKey::Run => self.apply_note_tool(),
+            _ => {}
+        }
     }
 
     fn apply_note_tool(&mut self) {
@@ -186,10 +181,5 @@ impl Session {
             }
             s.message = format!("{done} — {}", draft.what);
         });
-    }
-
-    /// The modal, drawn.
-    pub(super) fn draw_note_tool(canvas: &mut crate::canvas::Canvas, draft: &Draft, scale: Scale) {
-        view::draw_notice(canvas, draft.tool.title(), &draft.lines(), scale);
     }
 }

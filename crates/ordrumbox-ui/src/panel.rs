@@ -116,6 +116,17 @@ impl Step {
             Self::Next => from + 1,
         })
     }
+
+    /// The index one step from `from` in a list of `count`, held at its
+    /// ends (`None` in an empty list).
+    #[must_use]
+    pub fn held_index(self, from: usize, count: usize) -> Option<usize> {
+        let last = count.checked_sub(1)?;
+        Some(match self {
+            Self::Previous => from.min(last).saturating_sub(1),
+            Self::Next => (from + 1).min(last),
+        })
+    }
 }
 
 /// What a widget is (and does).
@@ -312,6 +323,9 @@ pub enum Id {
     /// The right-click menu of a knob or a slider: the control it is for is
     /// the dropdown's `control`.
     ControlMenu,
+    // Modals.
+    /// A control of a modal (`view/modal.rs`): its rows' controls, then its buttons, by index.
+    ModalControl(usize),
 }
 
 impl Id {
@@ -675,6 +689,15 @@ mod tests {
         assert_eq!(Step::Previous.target_index(9, 3), Some(1));
         assert_eq!(Step::Next.target_index(0, 1), Some(0));
         assert_eq!(Step::Next.target_index(0, 0), None);
+    }
+
+    #[test]
+    fn a_held_step_stops_at_the_ends() {
+        assert_eq!(Step::Next.held_index(2, 3), Some(2));
+        assert_eq!(Step::Previous.held_index(0, 3), Some(0));
+        assert_eq!(Step::Next.held_index(0, 3), Some(1));
+        assert_eq!(Step::Previous.held_index(9, 3), Some(1));
+        assert_eq!(Step::Next.held_index(0, 0), None);
     }
 
     #[test]

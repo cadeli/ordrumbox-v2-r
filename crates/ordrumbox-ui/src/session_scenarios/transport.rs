@@ -243,8 +243,8 @@ fn the_preferences_keep_what_ok_applies_and_esc_leaves() {
     s.overlay_key(OverlayKey::Enter);
     s.overlay_key(OverlayKey::Move(1));
     s.overlay_key(OverlayKey::Enter);
-    // Past the text size, left as it is, to OK.
-    s.overlay_key(OverlayKey::Move(2));
+    // Past the text size, left as it is, and Cancel, to OK.
+    s.overlay_key(OverlayKey::Move(3));
     s.overlay_key(OverlayKey::Enter);
     assert!(!s.overlay_open());
     assert!(s.transport.is_metronome_on && s.flash.hidden);
@@ -258,20 +258,27 @@ fn the_preferences_list_the_devices_and_ports_the_program_offers() {
     s.offer_devices(|| Ok(vec!["Speakers".into()]));
     s.offer_midi_inputs(|| Ok(vec!["Pad".into(), "Keys".into()]));
     s.run(Command::Preferences);
-    let lines = |s: &Session| match &s.chrome.overlay {
-        Some(crate::session::session_overlay::Overlay::Preferences(prefs)) => prefs.lines(),
+    let items = |s: &Session| match &s.chrome.overlay {
+        Some(crate::session::session_overlay::Overlay::Preferences(prefs)) => {
+            prefs.modal().items((800, 600), crate::scale::Scale::ONE).1
+        }
         _ => panic!("not open"),
     };
-    let first = lines(&s);
-    assert!(first[0].starts_with("> Audio output"), "{first:?}");
-    assert!(first[1].contains("MIDI input"), "{first:?}");
-    // The modal keeps its width whichever value is shown.
-    let width = |s: &Session| lines(s).iter().map(|l| l.chars().count()).collect::<Vec<_>>();
-    let before = width(&s);
+    let texts: Vec<String> = items(&s)
+        .into_iter()
+        .filter_map(|item| match item.kind {
+            crate::panel::Kind::Text { text, .. } => Some(text),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(texts[1..3], ["Audio output", "MIDI input"], "{texts:?}");
+    // The modal keeps its layout whichever value is shown.
+    let rects = |s: &Session| items(s).iter().map(|item| item.rect).collect::<Vec<_>>();
+    let before = rects(&s);
     s.overlay_key(OverlayKey::Move(1));
     for _ in 0..4 {
         s.overlay_key(OverlayKey::Side(Step::Next));
-        assert_eq!(width(&s), before, "no layout shift");
+        assert_eq!(rects(&s), before, "no layout shift");
     }
     s.overlay_key(OverlayKey::Escape);
 }
@@ -310,7 +317,8 @@ fn quantize_takes_the_shift_off_the_notes_of_the_zone_or_track_and_undo_puts_it_
     s.run(Command::Quantize);
     s.overlay_key(OverlayKey::Move(1));
     s.overlay_key(OverlayKey::Side(Step::Previous));
-    s.overlay_key(OverlayKey::Move(1));
+    // Past Cancel, to Quantize.
+    s.overlay_key(OverlayKey::Move(2));
     s.overlay_key(OverlayKey::Enter);
     assert!(!s.overlay_open());
     assert!(s.message.contains("at 75%"), "{}", s.message);
@@ -318,7 +326,7 @@ fn quantize_takes_the_shift_off_the_notes_of_the_zone_or_track_and_undo_puts_it_
     // Then all the way, on the cursor's track only.
     s.selection.put_cursor(ordrumbox_logic::block::StepAt::FIRST);
     s.run(Command::Quantize);
-    s.overlay_key(OverlayKey::Move(2));
+    s.overlay_key(OverlayKey::Move(3));
     s.overlay_key(OverlayKey::Enter);
     assert_eq!(shifts(&s, 0), [0.0, 0.0]);
     assert_eq!(shifts(&s, 1), [0.05], "the other track is left");
@@ -337,9 +345,9 @@ fn humanize_moves_the_cursor_track_within_its_ranges_and_undo_puts_it_back() {
     let notes = |s: &Session, t: usize| s.pattern().unwrap().tracks[t].notes.clone();
     let (kick, snare) = (notes(&s, 0), notes(&s, 1));
     s.selection.put_cursor(ordrumbox_logic::block::StepAt::FIRST);
-    // The defaults, ±10 % and ±10 %: straight to the button.
+    // The defaults, ±10 % and ±10 %: straight to the button, past Cancel.
     s.run(Command::Humanize);
-    s.overlay_key(OverlayKey::Move(2));
+    s.overlay_key(OverlayKey::Move(3));
     s.overlay_key(OverlayKey::Enter);
     assert!(!s.overlay_open());
     assert!(s.message.contains("Humanized") && s.message.contains("track 1 KICK"), "{}", s.message);

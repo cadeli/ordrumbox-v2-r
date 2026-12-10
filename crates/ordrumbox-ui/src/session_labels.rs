@@ -5,11 +5,11 @@ pub fn beat_label(beat: i32, step: i32) -> String {
     format!("beat {}.{}", beat + 1, step + 1)
 }
 
-/// The help line at the foot of a modal: `Up Down: line`, its own keys as
+/// The help line at the foot of a modal: `Up Down: move`, its own keys as
 /// `(keys, what they do)`, then `Esc: leave` (without applying anything).
 pub fn modal_help(keys: &[(&str, &str)]) -> String {
     let own = keys.iter().map(|(key, action)| format!("{key}: {action}"));
-    std::iter::once("Up Down: line".to_owned())
+    std::iter::once("Up Down: move".to_owned())
         .chain(own)
         .chain(["Esc: leave".to_owned()])
         .collect::<Vec<_>>()

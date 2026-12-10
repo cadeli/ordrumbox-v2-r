@@ -54,9 +54,9 @@ impl Pending {
             }
             Pending::UserFolder(path) => ("Change the user data folder?", Session::user_folder_text(path), "change"),
         };
-        // The default is to keep: ← → moves the buttons, ENTER runs the chosen.
+        // The default is to keep: ← → moves between the buttons, ENTER runs the one focused.
         let action = format!("{} it", verb[..1].to_uppercase() + &verb[1..]);
-        (title, vec![what, String::new(), "← →: choose   ENTER: the chosen".into()], action)
+        (title, vec![what], action)
     }
 }
 
@@ -151,7 +151,6 @@ mod tests {
     use crate::kits::KitSet;
     use crate::menu::Command;
     use crate::scale::Scale;
-    use crate::view;
     use crate::view::NoticeButton;
 
     fn session() -> Session {
@@ -223,26 +222,11 @@ mod tests {
     }
 
     /// A point on `button` of the notice open (the layout is the view's:
-    /// the test finds the button where the clicks would land).
+    /// the test clicks where the button is drawn).
     fn button_point(s: &Session, button: NoticeButton) -> (i32, i32) {
-        let choice = s.notice_choice().unwrap();
-        for x in (0..800).step_by(2) {
-            for y in (0..600).step_by(2) {
-                let pressed = view::notice_button_at(
-                    (800, 600),
-                    &choice.title,
-                    &choice.lines,
-                    [&choice.buttons[0], &choice.buttons[1]],
-                    choice.focus,
-                    Scale::ONE,
-                    (x, y),
-                );
-                if pressed == Some(button) {
-                    return (x, y);
-                }
-            }
-        }
-        panic!("no button {button:?} drawn");
+        let modal = s.notice_choice().unwrap().modal();
+        let r = modal.control_rect((800, 600), Scale::ONE, button.index()).unwrap();
+        (r.x + r.w / 2, r.y + r.h / 2)
     }
 
     #[test]

@@ -1,9 +1,8 @@
 //! The small types the session's modules share: what the window shows, and the keys it reads.
 
 use crate::panel::Step;
-use crate::scale::Scale;
 use crate::scroll_thumb::Edge;
-use crate::view;
+use crate::view::{ModalHit, Press};
 
 /// What the main editor (top-left) shows under the header. The kit editor
 /// opens over any of them; the track editor (right) and the output strip
@@ -99,55 +98,77 @@ pub enum OverlayKey {
     Letter(char),
 }
 
-/// What a key does in a modal of rows whose last row runs it (Enter there;
-/// Enter elsewhere, like →, changes the row's value).
+/// What a key or a click does in a modal of `settings` rows of controls,
+/// then two buttons: Cancel, and the one that runs the modal.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum RowKey {
     Close,
-    /// The row to choose.
+    /// The row to focus.
     Row(usize),
-    Change(Step),
+    /// The focused setting moved.
+    Change(Press),
     Run,
     Ignored,
 }
 
-/// Where a click falls on a modal of rows drawn as a notice.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum RowClick {
-    Outside,
-    Row(usize),
-    /// Inside, on no row.
-    Elsewhere,
-}
-
-impl RowClick {
-    /// The click at `(x, y)` on the notice `title`, `lines` of a modal of
-    /// `row_count` rows, whose first line (what it acts on) is no row.
-    pub(super) fn at(
-        window: (i32, i32),
-        (title, lines): (&str, &[String]),
-        scale: Scale,
-        (x, y): (i32, i32),
-        row_count: usize,
-    ) -> Self {
-        if !view::notice_contains(window, title, lines, scale, x, y) {
-            return Self::Outside;
+impl RowKey {
+    /// What pressing control `index` does.
+    const fn pressed(index: usize, press: Press, settings: usize) -> Self {
+        if index < settings {
+            Self::Change(press)
+        } else if index == settings {
+            Self::Close
+        } else {
+            Self::Run
         }
-        let line = view::notice_line_at(window, title, lines, scale, x, y);
-        line.and_then(|line| line.checked_sub(1)).filter(|&row| row < row_count).map_or(Self::Elsewhere, Self::Row)
+    }
+
+    /// What a click that lands as `hit` does: the control it is on, which
+    /// takes the focus, and what it does.
+    pub(super) const fn from_hit(hit: ModalHit, settings: usize) -> (Option<usize>, Self) {
+        match hit {
+            ModalHit::Outside => (None, Self::Close),
+            ModalHit::Inside => (None, Self::Ignored),
+            ModalHit::Control { index, press } => (Some(index), Self::pressed(index, press, settings)),
+        }
+    }
+
+    /// The key or click on `draft`, whose focus `row` gives, `focus` focused
+    /// first: the focus moved, or a setting moved by `change`. What is left
+    /// for the session to do: [`Self::Close`], [`Self::Run`] or nothing.
+    pub(super) fn apply<D>(
+        self,
+        focus: Option<usize>,
+        draft: &mut D,
+        row: fn(&mut D) -> &mut usize,
+        change: fn(&mut D, Press),
+    ) -> Self {
+        if let Some(focus) = focus {
+            *row(draft) = focus;
+        }
+        match self {
+            Self::Row(to) => *row(draft) = to,
+            Self::Change(press) => change(draft, press),
+            Self::Close | Self::Run => return self,
+            Self::Ignored => {}
+        }
+        Self::Ignored
     }
 }
 
 impl OverlayKey {
-    /// What the key does in a modal of rows `0..=last_row`, `row` chosen.
-    pub(super) fn row_key(self, row: usize, last_row: usize) -> RowKey {
+    /// What the key does in a modal of `settings` rows then its two buttons,
+    /// `row` focused: ← → move a setting, or go from one button to the other.
+    pub(super) fn row_key(self, row: usize, settings: usize) -> RowKey {
+        let last = settings + 1;
         match self {
             Self::Escape => RowKey::Close,
-            Self::Move(delta) => RowKey::Row(row.saturating_add_signed(delta).min(last_row)),
-            Self::Edge(edge) => RowKey::Row(edge.index_in(last_row + 1)),
-            Self::Side(step) => RowKey::Change(step),
-            Self::Enter if row == last_row => RowKey::Run,
-            Self::Enter => RowKey::Change(Step::Next),
+            Self::Move(delta) => RowKey::Row(row.saturating_add_signed(delta).min(last)),
+            Self::Edge(edge) => RowKey::Row(edge.index_in(last + 1)),
+            Self::Side(step) if row < settings => RowKey::Change(Press::Step(step)),
+            Self::Side(Step::Previous) => RowKey::Row(settings),
+            Self::Side(Step::Next) => RowKey::Row(last),
+            Self::Enter => RowKey::pressed(row, Press::Activate, settings),
             Self::Back | Self::Letter(_) => RowKey::Ignored,
         }
     }
