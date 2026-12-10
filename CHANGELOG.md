@@ -3,6 +3,13 @@
 ## Unreleased
 
 ### New
+- **Modal kit**: a new experimental kit of struck bodies built from their own resonances: membranes for the
+  kick, snare and toms, a wood block, a small bell, metal plates for the hats and crash, and ringing hands for a
+  clap. Its ten synth presets, `MOD_*`, stay in the synth editor.
+- **FM, zap, ghost and drone kits**: four more experimental kits. **fm**, frequency-modulated drums, bright at
+  the strike; **zap**, laser drums that fall or rise several octaves; **ghost**, an acoustic kit heard through a
+  wall, made from the timbres of recorded drums; **drone**, percussion with long, wavering tails. Their presets
+  (`FM_*`, `ZAP_*`, `GHO_*`, `DRN_*`) stay in the synth editor.
 - **Pattern groove**: the GENERATE card has a groove list and a **GRV** knob, the swing (or any groove) of the
   whole pattern. Every track plays it unless it has a groove of its own: its Loop tab's groove list starts with
   **Pattern**, and moving its Amount makes the pattern's groove its own. The MCP tool `setPatternGroove` sets it.
@@ -26,6 +33,10 @@
   The keyboard's repeat no longer presses Shift+F5 to Shift+F9 again and again.
 
 ### Changed
+- **Drum presets and velocity**: most drum presets of the synth now play a softer note shorter and duller, with
+  less pitch drop, not only quieter; at full velocity they sound as before. The TOM, COWBELL and CRASH synth
+  presets add a layer made from recorded drums, and the timbales and the punch tom of the latin and punch kits
+  drop in pitch as they are struck.
 - **Perform triggers on the beat**: a trigger pressed while a pattern plays starts on the next beat of the loop
   playing, in time, and plays to the end of the loop; it no longer waits for the next loop (a fill or an echo,
   on the last beat, still does when pressed during it). Pressed again while heard, it stops on the next beat.

@@ -135,6 +135,7 @@ track's default pan is `drum_taxonomy.rs`'s). It is edited by hand; `ordrumbox-c
   | `8bits` | `CHIP_*`, plus variants not kept as presets |
   | `electro` | its presets, each played at the sample's `rootMidi` |
   | `metallic`, `formant`, `industrial`, `glitch` | `MTL_*`, `VOX_*`, `IND_*`, `GLT_*` |
+  | `modal`, `fm`, `zap`, `ghost`, `drone` | `MOD_*`, `FM_*`, `ZAP_*`, `GHO_*`, `DRN_*` |
 
   The recipe:
 
@@ -236,6 +237,44 @@ every kind of lane edit, twice over (the same library each time). No fixture, no
 Each change of behaviour, with the snapshots it rewrote, or "No snapshot changed" when it rewrote none. An entry
 says what was true when it was written; when a later change undoes part of it, that part is taken out of it, so that
 no two entries contradict each other.
+
+Four more experimental kits join the shipped ones, after `modal`; no snapshot changed but the table of
+assignments:
+
+- `fm` (`FM_*`): oscillator 1 heard, 2 and 3 silent and modulating it, the FM amount falling with the mod
+  envelope; inharmonic ratios and algorithm 3 for the hats and crash. `zap` (`ZAP_*`): pitch envelopes of two to
+  four octaves, up or down, the `short` and `long` noise modes, the `digital` wavetable swept by the mod envelope.
+  `ghost` (`GHO_*`): the `tom`, `hitom`, `crash`, `ride` and `cowbell` wavetables swept from their attack frame to
+  their tail, an inverted filter envelope, a slow LFO on the width. `drone` (`DRN_*`): unison, slow LFOs on the
+  pitch, the filter and the second filter beside it, tails of one to four seconds.
+- Ten samples each, rendered by the recipe of "Kits"; each preset plays as loud as the median of the presets of
+  its instrument, within 0.8 dB but `ghost`, up to 3.2 dB under it (its kick, snare and low tom, at full volume).
+- A track whose kit lacks a sound may now borrow it from them: `assign_tests/data.rs` rewritten, as a meant
+  change (the four kits' rows, and 153 rows of earlier kits whose last candidate is now one of their samples).
+
+The `modal` kit joins the shipped ones, after `glitch`; no snapshot changed but the table of assignments:
+
+- Ten samples (kick, snare, clap, rimshot, hats, crash, two toms, cowbell), rendered by the recipe of "Kits" from
+  ten new presets, `MOD_*`. A membrane (kick, snare, toms), a free bar (rimshot) and a bell (cowbell) are their
+  first modes as sines, the upper ones' gains following the amplitude envelope so they fade faster; the strike is
+  a few milliseconds of noise (the mod envelope on `noise.mix`) into a resonant filter. The plates (hats, crash)
+  and the clap are noise rung through three resonances at once: the noise filter, the filter, and the second
+  filter beside it. Each plays as loud as the presets of its instrument.
+- A track whose kit lacks a sound may now borrow it from `modal`: `assign_tests/data.rs` rewritten, as a meant
+  change (`modal`'s rows, and 50 rows of other kits whose last candidate is now one of its samples).
+
+The drum presets answer the velocity; no snapshot changed:
+
+- The 70 drum presets of `assets/data/synth_presets.json` that only got louder with the velocity also get shorter
+  (`envelope.decay`), and move their filter, their noise filter and their pitch drop: a lowpass or bandpass closes,
+  a highpass rises, a pitch envelope swings less, on a softer note. Each base value is lowered by what the route
+  adds at velocity 1, so a note at full velocity, and the kits rendered from these presets, sound as before.
+- `TOM_SYNTH`, `COWBELL_SYNTH` and `CRASH_SYNTH` add a third oscillator of the `tom`, `cowbell` and `crash`
+  wavetables, swept from the attack frame to the tail by the mod envelope; their `masterVolume` keeps them as loud
+  as before.
+- `LAT_HI_TIMBAL`, `LAT_LO_TIMBAL` and `PUNCH_TOM` drop in pitch as they are struck (`pitchEnv`, 3 to 7
+  semitones), less on a softer note. `latin_perc/hi_timbal.wav`, `latin_perc/lo_timbal.wav` and `punch_synth/tom.wav`
+  were rendered again from them.
 
 The grid's lane hangs under the rows, no taller than 128 px by itself; no snapshot changed:
 
