@@ -1,6 +1,7 @@
 //! The text size the user chooses (Edit > Preferences): the scale the UI
 //! starts from, a quarter of a scale unit at a time above the display's.
-//! The text is drawn in a pixel font sized with the layout, so a bigger text
+//! The text is drawn in fonts sized with the layout (`font.rs`: the pixel
+//! font in small cells, a smooth one from 12 pixels high), so a bigger text
 //! is a bigger layout: every control grows with its label and none is cut
 //! short. The zoom (Ctrl++, Ctrl+-) adds to it; Ctrl+0 comes back to it.
 //! Kept in `settings.json` (`textSize`).

@@ -1,7 +1,10 @@
-//! The text font: Pixel Operator Mono 8, built into the program and drawn
-//! with `fontdue`, so text looks the same on every system (`assets/fonts/`,
-//! CC0: `LICENSE-PixelOperator.txt` beside it). `$ORDRUMBOX_FONT` names
-//! another file. The symbols it lacks are drawn by `symbols.rs`.
+//! The text font, built into the program and drawn with `fontdue`, so text
+//! looks the same on every system (`assets/fonts/`, each license beside its
+//! file): Pixel Operator Mono 8 (CC0), a pixel font, in cells under
+//! [`SMOOTH_QUARTERS`], and Atkinson Hyperlegible Mono (OFL), a font made
+//! to be read, in larger ones (a HiDPI display), where the pixel font would
+//! only grow blocky. `$ORDRUMBOX_FONT` names another file, used at every
+//! size. The symbols a font lacks are drawn by `symbols.rs`.
 //!
 //! Text sits on a grid of [`WIDTH`] × [`SIZE`] font pixels per character, the
 //! layout's unit: glyphs are sized so a capital is 7 font pixels high on an
@@ -22,11 +25,19 @@ pub const SIZE: i32 = 8;
 pub const WIDTH: i32 = 6;
 /// Font pixels from the top of a cell to the baseline (a capital's height).
 const BASELINE: i32 = 7;
+/// Height of a line of a long text (a notice, a modal, a description), per
+/// scale unit: a line and a half, for the eye to find the next one.
+pub const READING_LINE: i32 = 12;
 /// Environment variable naming a font file to use instead.
 pub const ENV_VAR: &str = "ORDRUMBOX_FONT";
 
-/// The built-in font.
-const BUILT_IN: &[u8] = include_bytes!("../../../assets/fonts/PixelOperatorMono8.ttf");
+/// The built-in pixel font, for cells under [`SMOOTH_QUARTERS`].
+const PIXEL: &[u8] = include_bytes!("../../../assets/fonts/PixelOperatorMono8.ttf");
+/// The built-in font for cells of [`SMOOTH_QUARTERS`] and more.
+const SMOOTH: &[u8] = include_bytes!("../../../assets/fonts/AtkinsonHyperlegibleMono-Medium.ttf");
+/// The cells, in quarters of a scale unit, from which text is drawn in the
+/// smooth font: 12 pixels high, where it has the room to be read.
+pub const SMOOTH_QUARTERS: i32 = 6;
 
 // The symbols the views draw, each one in the built-in font or drawn by
 // `symbols.rs` (tested).
@@ -58,32 +69,44 @@ pub struct Glyph {
     pub top: i32,
 }
 
+/// One font, sized to the cells.
 #[derive(Debug)]
-struct Loaded {
+struct Face {
     font: Font,
     /// Pixel size per scale unit: a capital `BASELINE` font pixels high.
     px_per_scale: f32,
-    /// Glyphs drawn so far, by character and size in quarters of a scale unit.
-    glyphs: Mutex<HashMap<(char, i32), &'static Glyph>>,
 }
 
-impl Loaded {
-    /// The font of a TrueType file's bytes, sized by its capital H.
-    fn from_bytes(bytes: &[u8]) -> Result<Self, String> {
-        let font = Font::from_bytes(bytes, FontSettings::default()).map_err(str::to_owned)?;
-        // A capital's height at 1 px, from a rendering large enough that its
-        // rounding leaves a pixel font on whole pixels.
-        let cap = font.metrics('H', 1000.0).height as f32 / 1000.0;
-        if cap <= 0.0 {
-            return Err("no capital H".to_owned());
-        }
-        Ok(Self { font, px_per_scale: BASELINE as f32 / cap, glyphs: Mutex::default() })
+impl Face {
+    /// The font of a TrueType file's bytes, sized so its capital H is
+    /// `BASELINE` font pixels high: a pixel font, drawn on whole pixels.
+    fn by_capital(bytes: &[u8]) -> Result<Self, String> {
+        let (font, metrics) = Self::parse(bytes)?;
+        Ok(Self { px_per_scale: capital_px(metrics), font })
     }
 
-    /// The built-in font.
-    #[expect(clippy::expect_used, reason = "a constant of the program, read by a test")]
-    fn built_in() -> Self {
-        Self::from_bytes(BUILT_IN).expect("the built-in font")
+    /// The font of a TrueType file's bytes, sized so its advance is the
+    /// cell's width, its capital at most `BASELINE` font pixels high: letters
+    /// keep the spacing they were drawn with.
+    fn by_advance(bytes: &[u8]) -> Result<Self, String> {
+        let (font, metrics) = Self::parse(bytes)?;
+        Ok(Self { px_per_scale: capital_px(metrics).min(WIDTH as f32 * 1000.0 / metrics.advance_width), font })
+    }
+
+    /// The font of a file's bytes and its capital H's metrics at 1000 px: large
+    /// enough that their rounding leaves a pixel font on whole pixels.
+    fn parse(bytes: &[u8]) -> Result<(Font, fontdue::Metrics), String> {
+        let font = Font::from_bytes(bytes, FontSettings::default()).map_err(str::to_owned)?;
+        let metrics = font.metrics('H', 1000.0);
+        if metrics.height == 0 || metrics.advance_width <= 0.0 {
+            return Err("no capital H".to_owned());
+        }
+        Ok((font, metrics))
+    }
+
+    /// Whether the font has a glyph of `c`.
+    fn has(&self, c: char) -> bool {
+        self.font.lookup_glyph_index(c) != 0
     }
 
     /// The font's glyph of `c` (its own box for a character it lacks) in cells
@@ -95,6 +118,64 @@ impl Loaded {
         let left = (cell - metrics.advance_width.round() as i32) / 2 + metrics.xmin;
         let top = BASELINE * quarters / 4 - (metrics.ymin + metrics.height as i32);
         Glyph { width: metrics.width, coverage, left, top }
+    }
+}
+
+/// The pixel size per scale unit at which a capital of `metrics` (taken at
+/// 1000 px) is `BASELINE` font pixels high.
+fn capital_px(metrics: fontdue::Metrics) -> f32 {
+    BASELINE as f32 * 1000.0 / metrics.height as f32
+}
+
+#[derive(Debug)]
+struct Loaded {
+    /// The font of cells under [`SMOOTH_QUARTERS`].
+    pixel: Face,
+    /// The font of cells of [`SMOOTH_QUARTERS`] and more.
+    smooth: Face,
+    /// Glyphs drawn so far, by character and size in quarters of a scale unit.
+    glyphs: Mutex<HashMap<(char, i32), &'static Glyph>>,
+}
+
+impl Loaded {
+    /// One font file at every size.
+    fn from_bytes(bytes: &[u8]) -> Result<Self, String> {
+        Ok(Self { pixel: Face::by_capital(bytes)?, smooth: Face::by_advance(bytes)?, glyphs: Mutex::default() })
+    }
+
+    /// The built-in fonts.
+    #[expect(clippy::expect_used, reason = "constants of the program, read by a test")]
+    fn built_in() -> Self {
+        Self {
+            pixel: Face::by_capital(PIXEL).expect("the built-in pixel font"),
+            smooth: Face::by_advance(SMOOTH).expect("the built-in smooth font"),
+            glyphs: Mutex::default(),
+        }
+    }
+
+    /// The font of cells of `quarters` quarters of a scale unit.
+    fn face(&self, quarters: i32) -> &Face {
+        if quarters < SMOOTH_QUARTERS { &self.pixel } else { &self.smooth }
+    }
+
+    /// The glyph of `c` in cells of `quarters`: the font of that size's, else
+    /// the pixel font's (a character the smooth font lacks), else a symbol of
+    /// `symbols.rs`, else the box of the font of that size.
+    fn draw(&self, c: char, quarters: i32) -> Glyph {
+        let face = self.face(quarters);
+        if face.has(c) {
+            return face.rasterize(c, quarters);
+        }
+        if self.pixel.has(c) {
+            return self.pixel.rasterize(c, quarters);
+        }
+        symbols::glyph(c, quarters).unwrap_or_else(|| face.rasterize(c, quarters))
+    }
+
+    /// Whether `c` is drawn in cells of `quarters` (not as a box).
+    #[cfg(test)]
+    fn has(&self, c: char, quarters: i32) -> bool {
+        self.face(quarters).has(c) || self.pixel.has(c) || symbols::glyph(c, quarters).is_some()
     }
 }
 
@@ -136,17 +217,13 @@ pub fn advance(quarters: i32) -> i32 {
     (WIDTH * quarters + 2) / 4
 }
 
-/// The glyph of `c` (a symbol of `symbols.rs` the font lacks, else the font's
-/// own, or its box) in cells of `SIZE × quarters / 4` pixels: `4 * scale` is the regular font,
+/// The glyph of `c` (see `Loaded::draw`) in cells of `SIZE × quarters / 4` pixels: `4 * scale` is the regular font,
 /// `SMALL_QUARTERS * scale` the small one.
 pub fn glyph_quarters(c: char, quarters: i32) -> &'static Glyph {
     let font = loaded();
     let mut glyphs = font.glyphs.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-    glyphs.entry((c, quarters)).or_insert_with(|| {
-        let drawn = (font.font.lookup_glyph_index(c) == 0).then(|| symbols::glyph(c, quarters)).flatten();
-        // Kept for the whole run: one per character and size shown.
-        Box::leak(Box::new(drawn.unwrap_or_else(|| font.rasterize(c, quarters))))
-    })
+    // Kept for the whole run: one per character and size shown.
+    glyphs.entry((c, quarters)).or_insert_with(|| Box::leak(Box::new(font.draw(c, quarters))))
 }
 
 #[cfg(test)]
@@ -155,21 +232,44 @@ mod tests {
 
     #[test]
     fn a_capital_stands_on_the_baseline() {
-        let h = glyph_quarters('H', 8);
-        let rows = h.coverage.len() / h.width.max(1);
-        assert!(h.top >= 0 && h.top + rows as i32 <= BASELINE * 2 + 1, "{h:?}");
-        assert!(h.left >= 0 && h.left + h.width as i32 <= WIDTH * 2, "{h:?}");
-        assert!(h.coverage.iter().any(|&c| c > 128));
-        assert!(std::ptr::eq(glyph_quarters('H', 8), h), "drawn once");
+        // Scale ×1 (the pixel font) and ×2 (the smooth one).
+        for quarters in [4, 8] {
+            let h = glyph_quarters('H', quarters);
+            let rows = h.coverage.len() / h.width.max(1);
+            // The smooth font is not on whole pixels: its edge may grey one more.
+            assert!(h.top >= -1 && h.top + rows as i32 <= BASELINE * quarters / 4 + 1, "{h:?}");
+            assert!(h.left >= 0 && h.left + h.width as i32 <= WIDTH * quarters / 4, "{h:?}");
+            assert!(h.coverage.iter().any(|&c| c > 128));
+            assert!(std::ptr::eq(glyph_quarters('H', quarters), h), "drawn once");
+        }
     }
 
     #[test]
-    fn the_built_in_font_has_every_character_the_views_draw() {
-        let font = Loaded::built_in().font;
+    fn letters_stay_in_their_cell_in_the_smooth_font() {
+        // The cell's width, give or take a pixel of edge, and its height with
+        // a font pixel more above (`$`) and below (descenders).
+        for quarters in [SMOOTH_QUARTERS, 8, 16] {
+            for c in ('!'..='~').chain("…—€".chars()) {
+                let g = glyph_quarters(c, quarters);
+                let rows = (g.coverage.len() / g.width.max(1)) as i32;
+                let (cell_w, cell_h) = (advance(quarters), SIZE * quarters / 4);
+                assert!(g.left >= -1 && g.left + g.width as i32 <= cell_w + 1, "{c:?} at {quarters}: {g:?}");
+                assert!(
+                    g.top >= -quarters / 4 - 1 && g.top + rows <= cell_h + quarters / 4 + 1,
+                    "{c:?} at {quarters}: {g:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn the_built_in_fonts_have_every_character_the_views_draw() {
+        let font = Loaded::built_in();
         let symbols = [REGENERATE, PREVIOUS, NEXT, UNFOLDED, PLAYS_AS, AUTO_MODE, LOCKED, ELLIPSIS].concat();
-        let text = (' '..='~').chain("→←↔—–×±·…°µéÉàç".chars()).chain(symbols.chars());
-        let missing: String =
-            text.filter(|&c| font.lookup_glyph_index(c) == 0 && symbols::glyph(c, 4).is_none()).collect();
-        assert!(missing.is_empty(), "neither in the built-in font nor drawn: {missing}");
+        let text: Vec<char> = (' '..='~').chain("→←↔—–×±·…°µéÉàç".chars()).chain(symbols.chars()).collect();
+        for quarters in [4, 8] {
+            let missing: String = text.iter().filter(|&&c| !font.has(c, quarters)).collect();
+            assert!(missing.is_empty(), "neither in the built-in fonts nor drawn at {quarters}: {missing}");
+        }
     }
 }

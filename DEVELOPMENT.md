@@ -89,7 +89,7 @@ cargo run --release -p ordrumbox-engine --example render -- assets song:demo dem
 `THIRD-PARTY-LICENSES.txt` lists the licenses of every dependency of the program, for every
 target and feature of the releases (`about.toml`, `about.hbs`). It is generated, committed, and shipped
 in each zip, the setup and the macOS app; CI fails when it is out of date. Its last section, written in `about.hbs`,
-lists what the program holds that is not a crate (the text font of `assets/fonts/`). After a change to
+lists what the program holds that is not a crate (the text fonts of `assets/fonts/`). After a change to
 `Cargo.lock` or `about.hbs`:
 
 ```sh
@@ -1318,3 +1318,12 @@ of such a file to the project with the patterns it plays, one undo step (`Editor
 the same id and other content gets a new id, a pattern or song whose name is taken a numbered one; its synth presets
 join the library's own. The File menu says which commands act on the project and which on one song: Import project
 (replaces all), then, apart, Export selected song and Import song into project.
+
+Text in cells 12 pixels high or more (scale ×2 on a HiDPI display, or ×1.5 with Preferences > Text size larger)
+is drawn in Atkinson Hyperlegible Mono Medium (`assets/fonts/AtkinsonHyperlegibleMono-Medium.ttf`, OFL, the static
+instance of the commit Google Fonts ships), a font made to be read, instead of Pixel Operator Mono 8 grown blocky;
+smaller cells keep the pixel font (`font::SMOOTH_QUARTERS`). The grid is the same, so nothing moves: the smooth font
+is sized so its advance fills the cell (`Face::by_advance`), the pixel font still by its capital
+(`Face::by_capital`). A character the smooth font lacks (`µ`) is drawn by the pixel font. `$ORDRUMBOX_FONT` is used
+at every size. Long texts are spaced `font::READING_LINE` (12) per line: notices and the modal's lines were 11, the
+demo browser's already 12. `AGENTS.md` now accepts OFL fonts from Google Fonts. No snapshot changed.

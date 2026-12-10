@@ -7,7 +7,7 @@
 use crate::canvas::{Canvas, text_width};
 use crate::panel::{self, Id, Item, Kind, Rect, SPIN_SCREEN_H, Step};
 use crate::scale::Scale;
-use crate::{menu, theme};
+use crate::{font, menu, theme};
 
 /// What a row of a modal shows at the right of its label.
 #[derive(Debug, Clone, PartialEq)]
@@ -89,7 +89,7 @@ pub struct Modal {
 /// The height of a row of a label and a control, per scale unit.
 const ROW_H: i32 = SPIN_SCREEN_H + 4;
 /// The height of a line of text, per scale unit.
-const LINE_H: i32 = 11;
+const LINE_H: i32 = font::READING_LINE;
 /// The width of an ON/OFF button, per scale unit.
 const TOGGLE_W: i32 = 40;
 /// The height of a button, and the narrowest one, per scale unit.

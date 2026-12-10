@@ -114,13 +114,10 @@ impl NoticeButton {
     }
 }
 
-/// Height of a notice's line, per scale unit.
-pub(super) const NOTICE_LINE: i32 = 11;
-
 /// How many lines a notice shows at most in a window `height` pixels high.
 pub fn notice_rows(height: i32, scale: Scale) -> usize {
     let room = height - menu::bar_height(scale) - 24 * scale;
-    usize::try_from(room / (NOTICE_LINE * scale) - 3).unwrap_or(0).max(1)
+    usize::try_from(room / (font::READING_LINE * scale) - 3).unwrap_or(0).max(1)
 }
 
 /// A notice too long for the window, from line `scroll` on: as many lines
@@ -138,7 +135,7 @@ pub fn draw_notice_scrolled(canvas: &mut Canvas, title: &str, lines: &[String], 
 /// The height an image takes in a notice, the gap under it included: none
 /// without one.
 fn image_room(image: Option<&Image>, scale: Scale) -> i32 {
-    image.map_or(0, |image| image.height_at(scale) + NOTICE_LINE * scale)
+    image.map_or(0, |image| image.height_at(scale) + font::READING_LINE * scale)
 }
 
 /// What a notice says on its title line, at its right.
@@ -162,7 +159,7 @@ impl NoticeLayout {
     /// The notice of `lines` in a window of `window` pixels, with `image`
     /// above its lines.
     fn new(window: (i32, i32), title: &str, image: Option<&Image>, lines: &[String], scale: Scale) -> Self {
-        let line_h = NOTICE_LINE * scale;
+        let line_h = font::READING_LINE * scale;
         // The title shares its line with the close hint.
         let title_width = text_width(title, scale.title()) + 16 * scale + text_width(CLOSE_HINT, scale);
         let lines_width = lines.iter().map(|l| text_width(l, scale)).max().unwrap_or(0);

@@ -185,20 +185,33 @@ assets/           data/*.json and kits/**.wav, read at runtime; fonts/, built in
 
 ## Text font
 
-- The UI draws all its text in one font, Pixel Operator Mono 8
-  (`assets/fonts/PixelOperatorMono8.ttf`, CC0, `LICENSE-PixelOperator.txt`
-  beside it), a pixel font drawn on whole pixels (a capital is 7 high),
-  built into the program by `font.rs` (`include_bytes!`): the same text on
-  every system, and no font to find at start. `$ORDRUMBOX_FONT` names another
-  file; the system's fonts are never read.
-- A font added to `assets/fonts/` is CC0 or public domain, with its license
-  file beside it, and is listed in `about.hbs` (`THIRD-PARTY-LICENSES.txt`).
-- The font has 241 glyphs (Latin-1, dashes, quotes, `…`, `€`, `™`), no
-  arrows or symbols: `font/symbols.rs` draws those the views use (`→ ← ↔ ► ◄
-  ▼ ♫`) in pixels, on the font's cell. A symbol a view draws is a constant
-  of `font.rs` (`REGENERATE`, `PREVIOUS`, `NEXT`, `UNFOLDED`); a test checks
-  that the font or `symbols.rs` has each one, and the arrows. A new one joins
-  them, drawn in `symbols.rs` if the font lacks it.
+- The UI draws its text in two monospaced fonts on one grid of cells (6 × 8
+  font pixels), built into the program by `font.rs` (`include_bytes!`): the
+  same text on every system, and no font to find at start.
+  - Pixel Operator Mono 8 (`assets/fonts/PixelOperatorMono8.ttf`, CC0), a
+    pixel font drawn on whole pixels (a capital is 7 high), in cells under
+    `SMOOTH_QUARTERS` (12 pixels high);
+  - Atkinson Hyperlegible Mono Medium
+    (`assets/fonts/AtkinsonHyperlegibleMono-Medium.ttf`, OFL, from Google
+    Fonts), a font made to be read, in larger cells (a HiDPI display, a
+    larger text size), sized so its advance fills the cell.
+
+  Which font a cell gets never moves a control: both fill the same grid.
+  `$ORDRUMBOX_FONT` names another file, used at every size; the system's
+  fonts are never read.
+- A long text (a notice, a modal, a description) is spaced
+  `font::READING_LINE` per line, a line and a half.
+- A font added to `assets/fonts/` is CC0, public domain or OFL 1.1, taken
+  from its author or from Google Fonts (`github.com/google/fonts` or the
+  `googlefonts` repository it names), with its license file beside it, and
+  is listed in `about.hbs` (`THIRD-PARTY-LICENSES.txt`).
+- The pixel font has 241 glyphs (Latin-1, dashes, quotes, `…`, `€`, `™`), no
+  arrows or symbols. A character the smooth font lacks is drawn by the pixel
+  font, and one neither has by `font/symbols.rs`, which draws those the views
+  use (`→ ← ↔ ► ◄ ▼ ♫`) in pixels, on the font's cell. A symbol a view draws
+  is a constant of `font.rs` (`REGENERATE`, `PREVIOUS`, `NEXT`, `UNFOLDED`); a
+  test checks that each is drawn at both sizes, and the arrows. A new one
+  joins them, drawn in `symbols.rs` if the fonts lack it.
 
 ## Files
 

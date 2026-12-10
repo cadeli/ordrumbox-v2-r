@@ -203,7 +203,7 @@ impl DemoLayout {
         let w = (width - 2 * margin).clamp(160 * scale, MAX_SIZE.0 * scale);
         let h = (height - 2 * margin).clamp(160 * scale, MAX_SIZE.1 * scale);
         let panel = Rect::new((width - w) / 2, (height - h) / 2, w, h);
-        let line = 12 * scale;
+        let line = font::READING_LINE * scale;
         let pad = 12 * scale;
         let gap = 6 * scale;
         // Title, then the back line (its place kept on the tiles), then the area.
