@@ -3,13 +3,14 @@
 //! track's strip set or swept over a span (a filter rising, an echo thrown),
 //! and the notes a track plays reworked: two trading places, some an octave
 //! up, doubled, ghost notes added, a span played from another (a beat
-//! repeated, the loop reversed, shuffled or at half time). The notes of the
+//! repeated, the loop reversed, shuffled or at half time, a stutter held). The notes of the
 //! pattern stay as written; only how the loop plays changes.
 //!
 //! Ticks are the pattern's, from its start ([`crate::steps::TICK`] a beat).
 //! Levels are 0–1, as an automation lane's ([`AutomationTarget::to_control`]).
 
 mod note_moves;
+mod stutter;
 mod swap;
 mod trigger;
 
@@ -20,6 +21,7 @@ use crate::pattern_engine::{loop_occurrences, pattern_ticks, track_loop_steps};
 use crate::steps::{TICK, absolute_step, step_to_tick};
 use crate::{Note, Pattern, Track};
 
+pub use stutter::Stutter;
 pub use trigger::Trigger;
 
 /// What a [`Move`] does to its track.

@@ -5,7 +5,7 @@
 //! lines, scale and key, quantize and clear, groove, energy and complexity.
 //! Then, over a pattern, what plays live: Perform's LED before LIVE and
 //! Evolve's at the band's right end, the twelve triggers on two rows, the
-//! variation macro; in the song view, the arrangement's buttons instead.
+//! stutters after the first, the variation macro after the second; in the song view, the arrangement's buttons instead.
 //! The cards keep their place and their size whatever they show. Right of
 //! the live card, the orDrumbox logo, when the window leaves room for it.
 
@@ -19,7 +19,7 @@ use crate::panel::Rect;
 use crate::panel::hardware::{CARD_HEAD, CARD_PAD, card_title_y};
 use crate::scale::Scale;
 use crate::song_button::SongButton;
-use ordrumbox_core::Trigger;
+use ordrumbox_core::{Stutter, Trigger};
 
 /// The generation card's title.
 pub const GENERATE_TITLE: &str = "GENERATE";
@@ -29,6 +29,8 @@ pub const LIVE_TITLE: &str = "LIVE";
 pub const EVOLVE_LABEL: &str = "EVOLVE";
 /// The live card's title in the song view, after the SONG badge.
 pub const ARRANGE_TITLE: &str = "ARRANGE";
+/// The label over the stutters' buttons, in the live card's band.
+pub const STUTTER_LABEL: &str = "STUTTER";
 
 /// Perform's triggers in three groups of four: those with a key first
 /// (Shift+F5–F9), then the moves over the notes. The first two groups make
@@ -50,8 +52,8 @@ const GROUP_GAP: i32 = 12;
 /// The variation slider's width, its label beside it (at scale 1).
 const SLIDER_W: i32 = 140;
 /// The logo's height and its space after the live card (at scale 1).
-const LOGO_HEIGHT: i32 = 48;
-const LOGO_GAP: i32 = 24;
+const LOGO_HEIGHT: i32 = 44;
+const LOGO_GAP: i32 = 12;
 
 /// Where the generation card's controls are.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -91,6 +93,9 @@ pub struct LiveBar {
     pub perform: Rect,
     /// Perform's triggers, as [`TRIGGER_GROUPS`] lists them.
     pub triggers: [[Rect; 4]; 3],
+    /// The stutters' buttons, as [`Stutter::ALL`] lists them, right of the
+    /// triggers' first row; their label over them, in the card's band.
+    pub stutters: [Rect; 4],
     /// The variation macro's slider, its label left of it at
     /// (`variation_label_x`, `variation_text_y`).
     pub variation: Rect,
@@ -170,6 +175,13 @@ pub fn live_bar(width: i32, height: i32, scale: Scale) -> LiveBar {
     let [first, second, third] = TRIGGER_GROUPS.map(|group| group.map(|t| label_width(t.label())));
     let ([first, second], first_end) = groups(left, row_0, [first, second], s);
     let ([third], third_end) = groups(left, row_1, [third], s);
+    // One segmented control: its buttons side by side, no gap between them.
+    let mut stutters_end = first_end + GROUP_GAP * s;
+    let stutters = Stutter::ALL.map(|t| {
+        let rect = Rect::new(stutters_end, row_0, label_width(t.label()), ROW_H * s);
+        stutters_end += rect.w;
+        rect
+    });
     let variation_label_x = third_end + GROUP_GAP * s;
     let [_, _, (_, variation_label)] = MACROS;
     let slider_x = variation_label_x + text_width(variation_label, s) + CONTROL_GAP * s;
@@ -187,7 +199,7 @@ pub fn live_bar(width: i32, height: i32, scale: Scale) -> LiveBar {
     let title_x = led_label_x(perform, s);
     let evolve_w = (LED_SIZE + LED_GAP) * s + text_width(EVOLVE_LABEL, s);
     let band_end = after_badge(title_x, SONG_BADGE, s) + text_width(ARRANGE_TITLE, s) + GROUP_GAP * s + evolve_w;
-    let right = [first_end, variation.x + variation.w, arrange_end, band_end].into_iter().max().unwrap_or(left);
+    let right = [stutters_end, variation.x + variation.w, arrange_end, band_end].into_iter().max().unwrap_or(left);
     c.end_column(right);
     c.close();
 
@@ -204,6 +216,7 @@ pub fn live_bar(width: i32, height: i32, scale: Scale) -> LiveBar {
         title_x,
         perform,
         triggers: [first, second, third],
+        stutters,
         variation,
         variation_label_x,
         variation_text_y: variation.y + (variation.h - 8 * s) / 2,

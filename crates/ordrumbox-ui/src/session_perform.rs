@@ -11,11 +11,13 @@
 
 use std::ops::Range;
 
-use ordrumbox_core::Trigger;
 use ordrumbox_core::pattern_engine::pattern_ticks;
+use ordrumbox_core::steps::TICK;
+use ordrumbox_core::{Move, Pattern, Stutter, Trigger};
 use ordrumbox_logic::generate;
 
 use super::Session;
+use super::session_stutter::HeldStutter;
 use crate::panel::TriggerLight;
 
 /// A trigger posted with a loop, with the ticks of its pattern it plays over
@@ -27,12 +29,13 @@ pub(super) type Cue = (Trigger, Range<u32>);
 const WHOLE_LOOP: Range<u32> = 0..u32::MAX;
 
 /// Where a press falls: the pass playing, the tick of its pattern it is at,
-/// the next beat a move can start or stop on in it, and the ticks of its pattern.
+/// the next tick of its grid (the beats for a trigger, a stutter's own) a
+/// move can start or stop on in it, and the ticks of its pattern.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct PressAt {
     pub(super) pass: u64,
     pub(super) tick: u32,
-    pub(super) next_beat: Option<u32>,
+    pub(super) next_tick: Option<u32>,
     pub(super) loop_ticks: u32,
 }
 
@@ -50,8 +53,8 @@ pub(super) enum Press {
 }
 
 /// The triggers armed, those posted with a loop, and those Perform mode
-/// plays by itself in a loop, by pass number.
-#[derive(Debug, Default)]
+/// plays by itself in a loop, by pass number; the stutters held or playing.
+#[derive(Debug, Clone, Default)]
 pub(super) struct PerformQueue {
     armed: Vec<Trigger>,
     posted: Vec<(u64, Vec<Cue>)>,
@@ -59,6 +62,8 @@ pub(super) struct PerformQueue {
     planned: Vec<(u64, Vec<Trigger>)>,
     /// A trigger was called off from a loop posted: it is to be posted again.
     is_withdrawn: bool,
+    /// At most one held, the others let go and playing to where they stop.
+    stutters: Vec<HeldStutter>,
 }
 
 impl PerformQueue {
@@ -80,7 +85,7 @@ impl PerformQueue {
             return Press::CalledOff;
         }
         if let Some(at) = at
-            && let Some(beat) = at.next_beat
+            && let Some(beat) = at.next_tick
             && trigger.span(at.loop_ticks).end > beat
         {
             self.cue(at.pass, (trigger, beat..u32::MAX));
@@ -101,10 +106,62 @@ impl PerformQueue {
             cues.remove(i);
             return Some(Press::CalledOff);
         }
-        let beat = at.next_beat?;
+        let beat = at.next_tick?;
         let ticks = &mut cues[i].1;
         ticks.end = ticks.end.min(beat);
         Some(Press::Stopped)
+    }
+
+    /// `trigger` let go `at` after it was held: stopped on the next beat if
+    /// its move is heard already (`None`: it is not, or plays to its end).
+    pub(super) fn release(&mut self, trigger: Trigger, at: PressAt) -> Option<Press> {
+        let span = trigger.span(at.loop_ticks);
+        let (_, cues) = self.posted.iter_mut().find(|(n, _)| *n == at.pass)?;
+        let (_, ticks) = cues.iter_mut().find(|(t, ticks)| {
+            *t == trigger && ticks.start.max(span.start) <= at.tick && ticks.end.min(span.end) > at.tick
+        })?;
+        ticks.end = ticks.end.min(at.next_tick?);
+        Some(Press::Stopped)
+    }
+
+    /// `stutter` held from `at`: a stutter held before is let go where it starts.
+    pub(super) fn hold_stutter(&mut self, stutter: Stutter, at: PressAt) {
+        let held = HeldStutter::new(stutter, at);
+        self.stutters.retain_mut(|other| !other.is_held() || other.stop_at(held.from()));
+        self.stutters.push(held);
+    }
+
+    /// `stutter` let go `at` (`None`: no pattern plays any more): it stops
+    /// on the next tick of its grid. Whether it was held.
+    pub(super) fn let_go_stutter(&mut self, stutter: Stutter, at: Option<PressAt>) -> bool {
+        let Some(i) = self.stutters.iter().position(|s| s.is_held() && s.stutter() == stutter) else { return false };
+        if !at.is_some_and(|at| self.stutters[i].let_go(at)) {
+            self.stutters.remove(i);
+        }
+        true
+    }
+
+    /// The moves of the stutters in pass `pass` of `pattern`.
+    pub(super) fn stutter_moves(&self, pattern: &Pattern, pass: u64) -> Vec<Move> {
+        self.stutters.iter().flat_map(|held| held.moves(pattern, pass)).collect()
+    }
+
+    /// How `stutter`'s button lights, `playing` the pass and tick that play.
+    pub(super) fn stutter_light(&self, stutter: Stutter, playing: Option<(u64, u32)>) -> TriggerLight {
+        let lights = self.stutters.iter().filter(|s| s.stutter() == stutter).map(|s| s.light(playing));
+        lights
+            .max_by_key(|light| match light {
+                TriggerLight::Off => 0,
+                TriggerLight::Armed => 1,
+                TriggerLight::Heard => 2,
+            })
+            .unwrap_or(TriggerLight::Off)
+    }
+
+    /// Whether what the passes play differs from `other`'s: the triggers
+    /// posted with them, or the stutters.
+    pub(super) fn plays_unlike(&self, other: &Self) -> bool {
+        self.posted != other.posted || self.stutters != other.stutters
     }
 
     /// `cue` posted with pass `pass`, in place of one of its trigger there
@@ -132,6 +189,7 @@ impl PerformQueue {
         self.is_withdrawn = false;
         self.posted.retain(|(n, _)| playing.is_some_and(|at| *n >= at));
         self.planned.retain(|(n, _)| playing.is_some_and(|at| *n >= at));
+        self.stutters.retain(|held| playing.is_some_and(|at| !held.is_over(at)));
         for trigger in std::mem::take(&mut self.armed) {
             if !self.posted_with(pass).iter().any(|(t, _)| *t == trigger) {
                 self.cue(pass, (trigger, WHOLE_LOOP));
@@ -180,6 +238,7 @@ impl PerformQueue {
         self.armed.clear();
         self.posted.clear();
         self.planned.clear();
+        self.stutters.clear();
     }
 }
 
@@ -193,7 +252,8 @@ impl Session {
             self.tell(format!("{label}: plays from the next beat of a pattern playing (Space plays)"));
             return;
         }
-        let said = match self.playback.toggle_trigger(&self.editor, trigger) {
+        let press = self.playback.change_perform(&self.editor, TICK, |queue, at| queue.toggle(trigger, at));
+        let said = match press {
             Press::Armed => format!("{label} on the next loop: {}", trigger.description()),
             Press::Started => format!("{label} from the next beat: {}", trigger.description()),
             Press::Stopped => format!("{label} stops on the next beat"),
@@ -229,12 +289,11 @@ impl Session {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ordrumbox_core::steps::TICK;
 
     /// A press in pass `pass` of a pattern of four beats, on tick `tick`,
-    /// the next beat a move can start on `next_beat`.
-    fn at(pass: u64, tick: u32, next_beat: Option<u32>) -> Option<PressAt> {
-        Some(PressAt { pass, tick, next_beat, loop_ticks: 4 * TICK })
+    /// the next beat a move can start on `next_tick`.
+    fn at(pass: u64, tick: u32, next_tick: Option<u32>) -> Option<PressAt> {
+        Some(PressAt { pass, tick, next_tick, loop_ticks: 4 * TICK })
     }
 
     /// A press too late in pass `pass` for a beat of it.
@@ -347,6 +406,44 @@ mod tests {
         queue.plan(4, vec![Trigger::Echo]);
         queue.clear();
         assert!(!queue.is_lit(Trigger::Echo, Some((4, 0))));
+    }
+
+    #[test]
+    fn a_trigger_let_go_while_heard_stops_on_the_next_beat() {
+        let mut queue = PerformQueue::default();
+        queue.toggle(Trigger::Drop, at(0, 10, Some(TICK)));
+        assert_eq!(queue.release(Trigger::Drop, at(0, 50, Some(TICK)).unwrap()), None, "not heard yet: latched");
+        assert_eq!(queue.release(Trigger::Drop, at(0, TICK + 5, Some(2 * TICK)).unwrap()), Some(Press::Stopped));
+        assert_eq!(queue.posted_with(0), [(Trigger::Drop, TICK..2 * TICK)]);
+        queue.toggle(Trigger::Fill, at(0, 2 * TICK + 5, Some(3 * TICK)));
+        assert_eq!(
+            queue.release(Trigger::Fill, at(0, 2 * TICK + 50, Some(3 * TICK)).unwrap()),
+            None,
+            "its beat to come"
+        );
+    }
+
+    #[test]
+    fn a_stutter_held_lets_go_the_one_held_before() {
+        let mut queue = PerformQueue::default();
+        queue.hold_stutter(Stutter::Beat, at(0, 10, Some(TICK)).unwrap());
+        queue.hold_stutter(Stutter::Quarter, at(0, TICK + 5, Some(TICK + TICK / 4)).unwrap());
+        assert_eq!(queue.stutter_light(Stutter::Beat, Some((0, TICK + 10))), TriggerLight::Heard);
+        assert_eq!(queue.stutter_light(Stutter::Beat, Some((0, TICK + TICK / 4))), TriggerLight::Off);
+        assert_eq!(queue.stutter_light(Stutter::Quarter, Some((0, TICK + TICK / 4))), TriggerLight::Heard);
+        assert!(!queue.let_go_stutter(Stutter::Beat, at(0, TICK + 20, None)), "no more held");
+        assert!(queue.let_go_stutter(Stutter::Quarter, at(0, TICK + 30, Some(TICK + TICK / 2))));
+        queue.post(1, Some(1));
+        assert!(queue.stutters.is_empty(), "over with their loop");
+    }
+
+    #[test]
+    fn a_stutter_let_go_before_it_is_heard_is_forgotten() {
+        let mut queue = PerformQueue::default();
+        queue.hold_stutter(Stutter::Beat, at(0, 10, Some(TICK)).unwrap());
+        let before = queue.clone();
+        assert!(queue.let_go_stutter(Stutter::Beat, at(0, 20, Some(TICK))));
+        assert!(queue.stutters.is_empty() && queue.plays_unlike(&before));
     }
 
     #[test]

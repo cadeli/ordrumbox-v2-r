@@ -8,8 +8,9 @@ use crate::menu::{self, Command};
 use crate::panel::Step;
 use crate::scale::Scale;
 use crate::scroll_thumb::Edge;
-use crate::session::{MainEditor, Move, OverlayKey, PanelKey, Session, Switch};
+use crate::session::{Holder, MainEditor, Move, OverlayKey, PanelKey, Session, Switch};
 use crate::ui_input::{Key, KeyEvent, Modifiers};
+use std::time::Instant;
 
 impl Ui {
     /// Open the first menu from the keyboard, or close the open one.
@@ -42,6 +43,10 @@ impl Ui {
         let code = event.key;
         let is_alt = code == Key::Alt;
         if !event.pressed {
+            // A Perform control let go, with Shift or not any more.
+            if let Some(held) = perform_key(code) {
+                return self.session.release_perform(Holder::Key, Some(held), Instant::now());
+            }
             // Alt pressed and released alone opens the menus, as on Windows.
             return is_alt && std::mem::take(&mut self.alt_alone) && self.toggle_menu();
         }
@@ -63,6 +68,13 @@ impl Ui {
         }
         if self.session.overlay_open() {
             return self.overlay_key(event);
+        }
+        // Held, not repeated: let go, it stops (`session_perform_hold.rs`).
+        if let Some(held) = perform_key(code).filter(|_| shift && !control && !alt) {
+            if !event.repeat {
+                self.session.press_perform(held, Holder::Key, Instant::now());
+            }
+            return true;
         }
         // Space plays or stops wherever the focus is (a button, a knob, an open
         // list…), except while writing text: an open entry keeps it (it types a

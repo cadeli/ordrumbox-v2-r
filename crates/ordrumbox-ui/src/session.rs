@@ -187,6 +187,8 @@ mod session_pattern_loop;
 mod session_pattern_tags;
 #[path = "session_perform.rs"]
 mod session_perform;
+#[path = "session_perform_hold.rs"]
+mod session_perform_hold;
 #[path = "session_piano.rs"]
 mod session_piano;
 #[path = "session_playback.rs"]
@@ -234,6 +236,8 @@ mod session_song_zoom;
 mod session_spin;
 #[path = "session_start_view.rs"]
 mod session_start_view;
+#[path = "session_stutter.rs"]
+mod session_stutter;
 #[path = "session_synth.rs"]
 mod session_synth;
 #[path = "session_synth_fold.rs"]
@@ -258,6 +262,7 @@ pub use session_automation_live::Switch;
 pub(crate) use session_files::WavDrop;
 pub use session_open::LibrarySource;
 pub use session_panel::PanelKey;
+pub use session_perform_hold::{Holder, PerformControl};
 pub use session_types::{MainEditor, Move, OverlayKey, PlayMode, WheelMode, Workspace};
 
 pub struct Session {

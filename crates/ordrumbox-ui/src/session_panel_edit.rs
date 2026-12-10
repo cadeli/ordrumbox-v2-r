@@ -392,6 +392,8 @@ impl Session {
             Id::GeneratePattern => self.run(Command::GeneratePattern),
             Id::AutoAll => self.run(Command::AutoAll),
             Id::Command(command) => self.run(command),
+            // Played while the mouse or its key holds it (`session_perform_hold.rs`).
+            Id::Stutter(_) => {}
             Id::SongDescription | Id::PatternDescription => self.text_entry(id),
             Id::PatternTags => self.pattern_tags_entry(),
             Id::KitText(key) => self.kit_text_entry(key),

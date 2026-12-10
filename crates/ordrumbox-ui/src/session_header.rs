@@ -349,7 +349,7 @@ mod tests {
         assert!(s.is_song_mode(), "the view leaves the mode");
         assert_eq!(band_words(&s, c.card(HeaderCard::Transport)), ["PLAY", "SONG"]);
         assert_eq!(band_words(&s, c.card(HeaderCard::Pattern)), ["PATTERN"]);
-        assert_eq!(band_words(&s, bar.card), [view::LIVE_TITLE, view::EVOLVE_LABEL]);
+        assert_eq!(band_words(&s, bar.card), [view::LIVE_TITLE, view::STUTTER_LABEL, view::EVOLVE_LABEL]);
         assert_eq!(band_words(&s, c.card(HeaderCard::Spectrum)), [view::SPECTRUM_TITLE], "in every view");
     }
 

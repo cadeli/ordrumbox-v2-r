@@ -169,7 +169,9 @@ that play: 1–9 (mute, Shift: solo) and Q–P (hear a track) are read by their 
   loop (a tenth of a second before a beat, it waits for the beat after). One whose move falls
   on a beat already past (FILL, ECHO and REPEAT on the last beat, pressed during it) plays on
   the next loop. Pressed again while it is heard, it stops on the next beat; before it is
-  heard, it is called off. A SWAP pressed during the loop trades only notes still to come. **FILL** (**Shift F5**): a roll on the loop's last
+  heard, it is called off. Held (the mouse on its button, or its key) past the first beat its move is
+  heard, it stops on the next beat once let go: hold DROP, let go just before the one. A click leaves it on
+  to the end of the loop. A SWAP pressed during the loop trades only notes still to come. **FILL** (**Shift F5**): a roll on the loop's last
   beat, louder and louder, the other drums out: the snare's, else a clap's, a percussion's,
   a cowbell's, a hat's or the kick's. **DROP** (**Shift F6**): the kick and the bass out for the loop. **SWEEP**
   (**Shift F7**): a low-pass filter opening over the loop, on the tracks without a filter of
@@ -197,6 +199,13 @@ that play: 1–9 (mute, Shift: solo) and Q–P (hear a track) are read by their 
   0); a locked track never moves. The fills, drops, sweeps, echoes and swaps it plays light their
   buttons as if pressed: yellow from the loop before, green while heard. It is saved with the pattern, one undo step, and the WAV
   and stem exports play it as it was heard (not the MIDI export).
+- **STUTTER**: four buttons side by side in the live bar, right of the triggers' first row, **1**, **1/2**, **1/4** and
+  **1/8** (**Shift F1** to **Shift F4**), a loop roll as on DJ decks. Held while a pattern plays, every
+  track plays the stretch it heard last, a beat or that fraction of one, again and again, from the next
+  beat (or half, quarter, eighth of a beat); held past the loop's end, it goes on. Let go, it stops on the
+  next one and the pattern plays on where it would have been. A stutter held while another is lets that
+  one go. Its button lights in yellow while held before its first stretch, in green while heard. Being
+  held, it has no line in the menus; not in song mode.
 - **PATT** / **SONG** (the mode switch of the header): what **Space** plays, the
   pattern in a loop or the song. The switch is the only thing that chooses the mode:
   opening the song panel (F3, the header's **SONG** view) shows it without changing

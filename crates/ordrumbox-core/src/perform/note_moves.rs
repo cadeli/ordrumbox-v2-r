@@ -72,7 +72,7 @@ fn note_steps(pattern: &Pattern, track: &Track) -> Vec<u32> {
 }
 
 /// The tracks heard with notes whose family `keep` accepts.
-fn heard(pattern: &Pattern, keep: impl Fn(InstrumentFamily) -> bool) -> Vec<usize> {
+pub(super) fn heard(pattern: &Pattern, keep: impl Fn(InstrumentFamily) -> bool) -> Vec<usize> {
     let tracks = pattern.tracks.iter().enumerate();
     tracks
         .filter(|&(t, track)| {

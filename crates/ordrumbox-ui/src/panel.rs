@@ -217,6 +217,8 @@ pub enum Id {
     /// A button that runs a command of the menus (the pattern's new,
     /// duplicate, rename…, quantize…, the drum, bass and chord lines).
     Command(Command),
+    /// A stutter's button in the live bar: it plays while it is held.
+    Stutter(ordrumbox_core::Stutter),
     /// The scale and the key the pattern's lines are generated in.
     PatternScale,
     PatternKey,

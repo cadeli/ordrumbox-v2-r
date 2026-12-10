@@ -1,0 +1,153 @@
+//! A stutter held ([`Stutter`]): where it starts, the stretch of the loop it
+//! repeats, and where it stops once let go, each on its own grid (a beat, a
+//! half, a quarter or an eighth of one), from one loop to the next while held.
+
+use std::ops::Range;
+
+use ordrumbox_core::{Move, Pattern, Stutter};
+
+use super::session_perform::PressAt;
+use crate::panel::TriggerLight;
+
+/// A place in what plays: a pass, and a tick of its pattern.
+type Place = (u64, u32);
+
+/// A stutter pressed: held, or let go and playing to the tick it stops on.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct HeldStutter {
+    stutter: Stutter,
+    /// The first tick of the stretch it repeats.
+    source: u32,
+    from: Place,
+    /// Where it stops; `None` while held.
+    until: Option<Place>,
+}
+
+impl HeldStutter {
+    /// `stutter` pressed `at`: from the next tick of its grid in the loop
+    /// playing (`at.next_tick`), else from the next loop's first.
+    pub(super) fn new(stutter: Stutter, at: PressAt) -> Self {
+        let from = next_place(at);
+        Self { stutter, source: stutter.source(from.1, at.loop_ticks), from, until: None }
+    }
+
+    pub(super) const fn stutter(&self) -> Stutter {
+        self.stutter
+    }
+
+    pub(super) const fn from(&self) -> Place {
+        self.from
+    }
+
+    pub(super) const fn is_held(&self) -> bool {
+        self.until.is_none()
+    }
+
+    /// Stop it at `until`; whether it is still heard at all (it starts before).
+    pub(super) fn stop_at(&mut self, until: Place) -> bool {
+        self.until = Some(until);
+        until > self.from
+    }
+
+    /// Let go `at`: it stops on the next tick of its grid. Whether it is
+    /// still heard at all.
+    pub(super) fn let_go(&mut self, at: PressAt) -> bool {
+        self.stop_at(next_place(at))
+    }
+
+    /// Whether it is over once pass `playing` plays.
+    pub(super) fn is_over(&self, playing: u64) -> bool {
+        self.until.is_some_and(|(pass, _)| playing > pass)
+    }
+
+    /// The ticks of the pattern it plays over in pass `pass`, if any.
+    pub(super) fn ticks_in(&self, pass: u64) -> Option<Range<u32>> {
+        let start = match pass.cmp(&self.from.0) {
+            std::cmp::Ordering::Less => return None,
+            std::cmp::Ordering::Equal => self.from.1,
+            std::cmp::Ordering::Greater => 0,
+        };
+        let end = match self.until {
+            Some((until, tick)) if until == pass => tick,
+            Some((until, _)) if until < pass => return None,
+            _ => u32::MAX,
+        };
+        (start < end).then_some(start..end)
+    }
+
+    /// Its moves in pass `pass` of `pattern`.
+    pub(super) fn moves(&self, pattern: &Pattern, pass: u64) -> Vec<Move> {
+        self.ticks_in(pass).map_or_else(Vec::new, |ticks| self.stutter.moves(pattern, self.source, &ticks))
+    }
+
+    /// How its button lights, `playing` the pass and tick that play:
+    /// heard over its ticks, armed while held before them.
+    pub(super) fn light(&self, playing: Option<Place>) -> TriggerLight {
+        let is_heard = playing.is_some_and(|(pass, tick)| self.ticks_in(pass).is_some_and(|t| t.contains(&tick)));
+        match (is_heard, self.is_held()) {
+            (true, _) => TriggerLight::Heard,
+            (false, true) => TriggerLight::Armed,
+            (false, false) => TriggerLight::Off,
+        }
+    }
+}
+
+/// The next tick of the grid of a press `at`: in the loop playing, else the next loop's first.
+fn next_place(at: PressAt) -> Place {
+    at.next_tick.map_or((at.pass + 1, 0), |tick| (at.pass, tick))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ordrumbox_core::steps::TICK;
+
+    /// A press in pass `pass` of a pattern of four beats, on tick `tick`,
+    /// the next tick of the grid `next_tick`.
+    fn at(pass: u64, tick: u32, next_tick: Option<u32>) -> PressAt {
+        PressAt { pass, tick, next_tick, loop_ticks: 4 * TICK }
+    }
+
+    #[test]
+    fn held_it_plays_from_its_next_tick_through_the_loops_to_come() {
+        let held = HeldStutter::new(Stutter::Half, at(2, 100, Some(TICK + TICK / 2)));
+        assert_eq!(held.source, TICK, "the half beat heard before");
+        assert_eq!(held.ticks_in(1), None);
+        assert_eq!(held.ticks_in(2), Some(TICK + TICK / 2..u32::MAX));
+        assert_eq!(held.ticks_in(3), Some(0..u32::MAX), "held: the next loop too");
+        assert!(!held.is_over(9));
+    }
+
+    #[test]
+    fn pressed_with_no_tick_left_it_starts_the_next_loop_on_its_last_stretch() {
+        let held = HeldStutter::new(Stutter::Beat, at(0, 4 * TICK - 1, None));
+        assert_eq!((held.from, held.source), ((1, 0), 3 * TICK));
+        assert_eq!(held.ticks_in(0), None);
+    }
+
+    #[test]
+    fn let_go_it_stops_on_the_next_tick_of_its_grid() {
+        let mut held = HeldStutter::new(Stutter::Quarter, at(0, 10, Some(TICK / 4)));
+        assert!(held.let_go(at(1, 30, Some(2 * TICK / 4))));
+        assert_eq!((held.ticks_in(0), held.ticks_in(1)), (Some(TICK / 4..u32::MAX), Some(0..TICK / 2)));
+        assert_eq!(held.ticks_in(2), None);
+        assert!(!held.is_over(1) && held.is_over(2));
+    }
+
+    #[test]
+    fn let_go_before_its_first_tick_it_is_never_heard() {
+        let mut held = HeldStutter::new(Stutter::Beat, at(0, 10, Some(TICK)));
+        assert!(!held.let_go(at(0, 20, Some(TICK))));
+        assert_eq!(held.ticks_in(0), None);
+    }
+
+    #[test]
+    fn it_lights_armed_while_held_before_its_ticks_and_heard_over_them() {
+        let mut held = HeldStutter::new(Stutter::Beat, at(0, 10, Some(TICK)));
+        assert_eq!(held.light(Some((0, 50))), TriggerLight::Armed);
+        assert_eq!(held.light(Some((0, TICK))), TriggerLight::Heard);
+        held.let_go(at(0, TICK + 5, Some(2 * TICK)));
+        assert_eq!(held.light(Some((0, 2 * TICK - 1))), TriggerLight::Heard, "to the tick it stops on");
+        assert_eq!(held.light(Some((0, 2 * TICK))), TriggerLight::Off);
+    }
+}

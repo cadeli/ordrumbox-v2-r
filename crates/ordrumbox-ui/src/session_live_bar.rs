@@ -4,11 +4,11 @@
 //! its moves by itself) and Evolve (the tracks in auto get new lines as they
 //! play), a click turns one on or off; the twelve triggers, lit while armed
 //! and while their loop plays, in the transport's green while their move is
-//! heard; the variation macro. In the song view, the arrangement's buttons
+//! heard; the stutters, lit the same way while held; the variation macro. In the song view, the arrangement's buttons
 //! (`session_song_cards.rs`).
 
 use ordrumbox_core::pattern_macros::{MACRO_MAX, MACRO_NEUTRAL};
-use ordrumbox_core::{Pattern, num};
+use ordrumbox_core::{Pattern, Stutter, num};
 
 use super::Session;
 use super::session_header::{TITLE_PAD, push_badge};
@@ -65,6 +65,12 @@ impl Session {
         for (&trigger, &rect) in view::TRIGGER_GROUPS.as_flattened().iter().zip(bar.triggers.as_flattened()) {
             let kind = Kind::Trigger { label: trigger.label().into(), light: self.trigger_light(trigger) };
             layout.items.push(Item::new(Some(Id::Command(Command::Perform(trigger))), rect, kind));
+        }
+        let text = Item::text(bar.stutters[0].x, bar.text_y, view::STUTTER_LABEL, theme::text(), s);
+        layout.items.push(text.skinned(Skin::Card));
+        for (&stutter, &rect) in Stutter::ALL.iter().zip(&bar.stutters) {
+            let kind = Kind::Trigger { label: stutter.label().into(), light: self.stutter_light(stutter) };
+            layout.items.push(Item::new(Some(Id::Stutter(stutter)), rect, kind));
         }
         let [_, _, (m, label)] = view::MACROS;
         let text = Item::text(bar.variation_label_x, bar.variation_text_y, label, theme::text(), s);

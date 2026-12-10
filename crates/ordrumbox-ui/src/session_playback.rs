@@ -4,12 +4,12 @@
 //! only through it.
 
 use ordrumbox_core::pattern_engine::pattern_ticks;
-use ordrumbox_core::{AutomationTarget, Track, Trigger};
+use ordrumbox_core::{AutomationTarget, Stutter, Track, Trigger};
 use ordrumbox_engine::{Controller, HostMix, HostTransport, Mode, PatternLoop, Position, SongLoop};
 use ordrumbox_logic::Editor;
 use ordrumbox_logic::generate::{self, Structure};
 
-use super::session_perform::{PerformQueue, Press, PressAt};
+use super::session_perform::{PerformQueue, PressAt};
 use crate::audio_output::{AudioOutput, DeviceList, StartOutput};
 use crate::panel::TriggerLight;
 
@@ -332,6 +332,7 @@ impl Playback {
         let mut variation = generate::plan_loop(pattern, pass, &element);
         let cues = self.perform.posted_with(pass);
         variation.append(Trigger::variation_within(cues, pattern, &mut generate::trigger_rng(pattern, pass)));
+        self.perform.stutter_moves(pattern, pass).into_iter().for_each(|m| variation.push(m));
         controller.set_variation(pass, variation);
     }
 
@@ -341,43 +342,65 @@ impl Playback {
         Some((controller.position()?.pass, controller.playing_pattern()?))
     }
 
-    /// `trigger` pressed ([`PerformQueue::toggle`]); the pass playing is
-    /// built again when what it plays changed.
-    pub(super) fn toggle_trigger(&mut self, editor: &Editor, trigger: Trigger) -> Press {
-        let at = self.press_at(editor);
-        let before = at.map(|at| self.perform.posted_with(at.pass).to_vec());
-        let press = self.perform.toggle(trigger, at);
-        let is_changed = at.is_some_and(|at| before.as_deref() != Some(self.perform.posted_with(at.pass)));
-        if is_changed && let Some((pass, p)) = self.playing_pass() {
+    /// A press or a release of a Perform control: `change` applied to the
+    /// queue, given where it falls on the grid of `every` ticks
+    /// ([`Self::press_at`]). The pass playing, and the next one if posted,
+    /// are built again when what they play changed.
+    pub(super) fn change_perform<R>(
+        &mut self,
+        editor: &Editor,
+        every: u32,
+        change: impl FnOnce(&mut PerformQueue, Option<PressAt>) -> R,
+    ) -> R {
+        let at = self.press_at(editor, every);
+        let before = self.perform.clone();
+        let result = change(&mut self.perform, at);
+        if self.perform.plays_unlike(&before)
+            && let Some((pass, p)) = self.playing_pass()
+        {
             self.vary(editor, p, pass);
+            if let Some((next, q)) = self.varied.filter(|&(n, _)| n > pass) {
+                self.vary(editor, q, next);
+            }
             if let Some(controller) = &mut self.controller {
                 controller.refresh(editor.library());
             }
         }
-        press
+        result
     }
 
-    /// Where a press of a trigger falls in the pattern playing (`None`:
-    /// stopped, in song mode, or before its first pass).
-    fn press_at(&self, editor: &Editor) -> Option<PressAt> {
+    /// Where a press of a Perform control falls in the pattern playing, the
+    /// next tick on the grid of `every` ticks (`None`: stopped, in song
+    /// mode, or before its first pass).
+    fn press_at(&self, editor: &Editor, every: u32) -> Option<PressAt> {
         let (pass, p) = self.playing_pass()?;
         let controller = self.controller.as_ref()?;
         let pattern = editor.library().patterns.get(p)?;
         Some(PressAt {
             pass,
             tick: controller.pattern_tick()?,
-            next_beat: controller.next_beat(LATE_SECONDS),
+            next_tick: controller.next_tick(LATE_SECONDS, every),
             loop_ticks: u32::try_from(pattern_ticks(pattern)).unwrap_or(u32::MAX),
         })
+    }
+
+    /// How `stutter`'s button lights.
+    pub(super) fn stutter_light(&self, stutter: Stutter) -> TriggerLight {
+        self.perform.stutter_light(stutter, self.playing_place())
+    }
+
+    /// The pass and the tick of its pattern that play; a pass at its last
+    /// frame is over, its last tick lights nothing.
+    fn playing_place(&self) -> Option<(u64, u32)> {
+        let position = self.position().filter(|at| at.frame < at.frames);
+        position.zip(self.pattern_tick()).map(|(at, tick)| (at.pass, tick))
     }
 
     /// How `trigger`'s button lights, the pattern playing `loop_ticks`
     /// long: heard while its loop plays the span of its move over the
     /// ticks it plays, else armed while it is armed or plays ahead.
     pub(super) fn trigger_light(&self, trigger: Trigger, loop_ticks: u32) -> TriggerLight {
-        // A pass at its last frame is over: its last tick does not light it.
-        let position = self.position().filter(|at| at.frame < at.frames);
-        let playing = position.zip(self.pattern_tick()).map(|(at, tick)| (at.pass, tick));
+        let playing = self.playing_place();
         if !self.perform.is_lit(trigger, playing) {
             return TriggerLight::Off;
         }

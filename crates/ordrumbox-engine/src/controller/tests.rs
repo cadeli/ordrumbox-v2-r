@@ -387,12 +387,12 @@ fn a_pass_plays_with_the_variation_set_for_it_until_stop() {
 }
 
 #[test]
-fn the_next_beat_is_ahead_of_the_lead_and_inside_the_pass() {
+fn the_next_tick_is_ahead_of_the_lead_on_its_grid_and_inside_the_pass() {
     let (library, _) =
         Library::parse(r#"{"patterns":[{"name":"p","bpm":120,"tracks":[{"name":"KICK","notes":[{}]}]}]}"#).unwrap();
     let (mut controller, mut audio) = Controller::new(8000.0, bank(), Scales::default(), SynthPresets::default());
     let tick = ordrumbox_core::steps::TICK;
-    assert_eq!(controller.next_beat(0.1), None, "stopped");
+    assert_eq!(controller.next_tick(0.1, tick), None, "stopped");
     controller.play(&library, Mode::Pattern(0));
     let (mut l, mut r) = (vec![0.0; 256], vec![0.0; 256]);
     // A beat is 4000 frames: 16 blocks are just past beat 1.
@@ -400,12 +400,14 @@ fn the_next_beat_is_ahead_of_the_lead_and_inside_the_pass() {
         controller.update(&library);
         audio.render(&mut l, &mut r);
     }
-    assert_eq!(controller.next_beat(0.0), Some(2 * tick));
-    assert_eq!(controller.next_beat(0.5), Some(3 * tick), "beat 2 is closer than the lead");
+    assert_eq!(controller.next_tick(0.0, tick), Some(2 * tick));
+    assert_eq!(controller.next_tick(0.5, tick), Some(3 * tick), "beat 2 is closer than the lead");
+    assert_eq!(controller.next_tick(0.0, tick / 4), Some(tick + tick / 4), "a quarter beat on");
+    assert_eq!(controller.next_tick(0.0, tick / 2), Some(tick + tick / 2));
     // Past beat 3, the last: no beat left in the pass.
     for _ in 16..48 {
         controller.update(&library);
         audio.render(&mut l, &mut r);
     }
-    assert_eq!(controller.next_beat(0.0), None);
+    assert_eq!(controller.next_tick(0.0, tick), None);
 }

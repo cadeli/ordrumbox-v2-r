@@ -14,6 +14,13 @@
   one click (as `[` and `]`). NEW, DUP and INFO are narrower; the header keeps its width.
 - **Pattern playing**: the PATTERN list marks the pattern playing with a green ►, on its style and on its line.
 - **Grooves**: seven new presets: Pushed, Ghost notes, Funk 16th, House 16th, Samba, Loose and Drunk.
+- **Stutter**: the LIVE card has a STUTTER row, **1**, **1/2**, **1/4** and **1/8** (Shift+F1 to Shift+F4), a loop
+  roll as on DJ decks. Held while a pattern plays, every track plays the last beat, or that fraction of one, heard
+  again and again from the next one, across the loop's end if need be; let go, it stops on the next one and the
+  pattern plays on where it would have been. The logo beside the card is a little smaller, so it still fits.
+- **Triggers held**: a trigger held, by the mouse or by its key, past the first beat its move is heard stops on
+  the next beat once let go (hold DROP, let go on the one). A click still leaves it on to the end of the loop.
+  The keyboard's repeat no longer presses Shift+F5 to Shift+F9 again and again.
 
 ### Changed
 - **Perform triggers on the beat**: a trigger pressed while a pattern plays starts on the next beat of the loop

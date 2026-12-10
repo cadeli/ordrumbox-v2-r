@@ -8,7 +8,7 @@ use crate::menu::Command;
 use crate::panel::{EditorTab, GenerationTab, Id, LfoParam, Step, ViewButton};
 use crate::session::{PlayMode, Switch};
 use crate::song_button::SongButton;
-use ordrumbox_core::{Macro, Trigger};
+use ordrumbox_core::{Macro, Stutter, Trigger};
 use ordrumbox_engine::kit::edit::KitText;
 use ordrumbox_engine::kit::edit::SampleField;
 
@@ -98,6 +98,7 @@ pub fn help(id: Id) -> Option<Help> {
         Id::AutoAll => ["Evolve", "every unlocked track in Evolve, or out of it: a new line as they play"],
         Id::Macro(m) => macro_help(m),
         Id::Command(command) => command_help(command)?,
+        Id::Stutter(stutter) => stutter_help(stutter),
         Id::PatternScale => ["Scale", "the scale the next bass and chord lines are generated in"],
         Id::PatternKey => ["Key", "semitones the next generated lines move up"],
         Id::PatternGroove => {
@@ -354,6 +355,16 @@ fn setting_help(key: &str) -> Option<Help> {
         "delayLock" => ["Delay lock", "the track's delay mix while the note plays"],
         _ => return None,
     })
+}
+
+/// The tooltip of a stutter's button.
+const fn stutter_help(stutter: Stutter) -> Help {
+    match stutter {
+        Stutter::Beat => ["Stutter 1 (Shift+F1)", "held: the last beat again and again, then on where it was"],
+        Stutter::Half => ["Stutter 1/2 (Shift+F2)", "held: the last half beat again and again"],
+        Stutter::Quarter => ["Stutter 1/4 (Shift+F3)", "held: the last quarter beat again and again"],
+        Stutter::Eighth => ["Stutter 1/8 (Shift+F4)", "held: the last eighth of a beat again and again"],
+    }
 }
 
 #[cfg(test)]

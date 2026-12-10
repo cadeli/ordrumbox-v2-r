@@ -102,6 +102,8 @@ const SHORTCUTS: &[&str] = &[
     "  Ctrl+L                 the song's loop on / off (its ends kept; right-click the ruler to remove it)",
     "  Shift+click (ruler)    loop the song from the cursor's measure to that one",
     "  F9, F8                 metronome on/off, tap the tempo (a tap a beat)",
+    "  Shift+F5-F9            fill, drop, sweep, echo, swap (held past a beat: they stop when let go)",
+    "  Shift+F1-F4            stutter 1, 1/2, 1/4, 1/8 beat: while held, the last one heard again and again",
     "  Ctrl+R                 record: while the pattern plays, Q-P (or a MIDI keyboard) put notes on the step",
     "                         (Play > Record off the grid: they keep how early or late they were played)",
     "  [ ] / Shift+[ ]        previous / next pattern / song (also PageUp PageDown)",

@@ -8,7 +8,8 @@ use std::time::Instant;
 
 use super::session_overlay::Overlay;
 use super::{
-    menu, session_grid, session_grid_cell, session_lane, session_roll_lane, session_spin, session_zone, session_zoom,
+    menu, session_grid, session_grid_cell, session_lane, session_perform_hold, session_roll_lane, session_spin,
+    session_zone, session_zoom,
 };
 use crate::panel::{Dropdown, Entry, Id};
 use crate::scale::Scale;
@@ -44,6 +45,8 @@ pub(super) struct Widgets {
     /// A control's value copied from its right-click menu, to paste on
     /// another whose range holds it.
     pub(super) copied_value: Option<f64>,
+    /// Perform's controls held by the mouse or by their key.
+    pub(super) perform_holds: Vec<session_perform_hold::PerformHold>,
 }
 
 /// What opens over the panels, one at a time: a drop-down list (a menu

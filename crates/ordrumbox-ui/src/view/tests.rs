@@ -133,8 +133,11 @@ fn the_live_bar_sits_between_the_footer_bands_and_the_info_line_and_holds_its_co
             .chain(g.edit_buttons)
             .chain(g.macros)
             .collect();
-        let live: Vec<Rect> =
-            [bar.perform, bar.variation, bar.evolve].into_iter().chain(bar.triggers.into_iter().flatten()).collect();
+        let live: Vec<Rect> = [bar.perform, bar.variation, bar.evolve]
+            .into_iter()
+            .chain(bar.triggers.into_iter().flatten())
+            .chain(bar.stutters)
+            .collect();
         for (card, controls) in [(bar.generate_card, &generation), (bar.card, &live)] {
             for (i, a) in controls.iter().enumerate() {
                 assert!(inside(*a, card), "scale {scale}: {a:?}");
@@ -176,6 +179,11 @@ fn the_logo_sits_right_of_the_live_card_or_not_at_all() {
         assert_eq!(logo.w, crate::image::LOGO.width_for(logo.h), "{scale}: its aspect kept");
         let narrow = live_bar(bar.card.x + bar.card.w + 10 * scale, height, scale);
         assert_eq!(narrow.logo, None, "{scale}: no room, no logo");
+    }
+    for quarters in 4..=Scale::MAX.quarters() {
+        let scale = Scale::from_quarters(quarters);
+        let (width, height) = min_window_size(scale, Shown::all());
+        assert!(live_bar(width, height, scale).logo.is_some(), "scale {scale}: the smallest window shows it");
     }
 }
 

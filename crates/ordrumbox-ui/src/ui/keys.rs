@@ -1,8 +1,9 @@
 //! The keys: shortcuts, shift hints and the view commands.
 
 use crate::menu::Command;
+use crate::session::PerformControl;
 use crate::ui_input::{Key, MACOS, Modifiers};
-use ordrumbox_core::Trigger;
+use ordrumbox_core::{Stutter, Trigger};
 
 /// The letters that run their command only with Shift, what they run, and
 /// what they say pressed alone. What changes every track wants Shift: a slip
@@ -79,6 +80,17 @@ fn control_shortcut(code: Key, shift: bool) -> Option<Command> {
     })
 }
 
+/// The Perform control a function key holds with Shift: F1–F4 the
+/// stutters, F5–F9 the triggers with a key (`session_perform_hold.rs`).
+pub(super) fn perform_key(code: Key) -> Option<PerformControl> {
+    let Key::F(n) = code else { return None };
+    match n {
+        1..=4 => Stutter::ALL.get(usize::from(n - 1)).copied().map(PerformControl::Stutter),
+        5..=9 => Trigger::KEYED.get(usize::from(n - 5)).copied().map(PerformControl::Trigger),
+        _ => None,
+    }
+}
+
 /// The command a key alone (or with Shift) runs.
 fn plain_shortcut(code: Key, shift: bool) -> Option<Command> {
     use Command as C;
@@ -86,7 +98,8 @@ fn plain_shortcut(code: Key, shift: bool) -> Option<Command> {
         return Some(command);
     }
     Some(match code {
-        // Perform's triggers: the keys of the views, with Shift.
+        // Perform's triggers, as the menus show them; `key_input.rs` takes
+        // them first, held (`perform_key`).
         Key::F(n @ 5..=9) if shift => C::Perform(Trigger::KEYED[usize::from(n - 5)]),
         Key::F(n @ 1..=7) => view_command(n),
         Key::F(8) => C::TapTempo,

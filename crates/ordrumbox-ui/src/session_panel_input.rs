@@ -11,6 +11,7 @@ use super::Session;
 use super::session_chrome::{Drag, GridHold};
 use super::session_panel::{DOUBLE_CLICK, control_name, history_label};
 use super::session_panel_keys::moved_value;
+use super::session_perform_hold::{Holder, PerformControl};
 use crate::canvas::Canvas;
 use crate::control::{Spec, Stride, Style};
 use crate::menu_action::ControlAction;
@@ -67,6 +68,10 @@ impl Session {
             return true;
         }
         let now = Instant::now();
+        if let Some(control) = PerformControl::of(id) {
+            self.press_perform(control, Holder::Pointer, now);
+            return true;
+        }
         let double = self.chrome.widgets.last_click.is_some_and(|(last, at)| last == id && now - at < DOUBLE_CLICK);
         self.chrome.widgets.last_click = Some((id, now));
         match item.kind {
@@ -426,6 +431,7 @@ impl Session {
         self.roll_release();
         self.release_wave_handle();
         self.release_spin();
+        self.release_perform(Holder::Pointer, None, Instant::now());
     }
 
     /// The right-click menu of a knob or a slider: type a value, its
