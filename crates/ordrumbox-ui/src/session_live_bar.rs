@@ -1,5 +1,6 @@
 //! The live bar's widgets, on the metal and cards of `view/live_bar.rs`, at
-//! the window's foot. In every view, the generation card
+//! the window's foot, in pattern mode only (in song mode the metal stays
+//! bare, but the song view's arrangement). In every view, the generation card
 //! (`session_generate_card.rs`). Over a pattern: the LEDs of Perform (the pattern plays
 //! its moves by itself) and Evolve (the tracks in auto get new lines as they
 //! play), a click turns one on or off; the thirteen triggers, lit while armed
@@ -28,23 +29,30 @@ impl Session {
     pub(super) fn live_bar_items(&self, layout: &mut PanelLayout, width: i32, height: i32, s: Scale) {
         let bar = view::live_bar(width, height, s);
         layout.items.push(Item::new(None, bar.metal, Kind::Panel).skinned(Skin::Metal));
-        for card in [bar.generate_card, bar.card] {
+        let is_song_view = self.workspace == Workspace::Song;
+        // In song mode the generation and the live card go, their place kept
+        // on the metal; the song view keeps its arrangement's buttons.
+        let is_pattern_mode = !self.is_song_mode();
+        let cards = [(bar.generate_card, is_pattern_mode), (bar.card, is_pattern_mode || is_song_view)];
+        for (card, _) in cards.into_iter().filter(|&(_, is_shown)| is_shown) {
             layout.items.push(Item::new(None, card, Kind::Card).skinned(Skin::Card));
         }
         let first = layout.items.len();
-        let title_x = bar.generate_card.x + TITLE_PAD * s;
-        layout.items.push(Item::text(title_x, bar.text_y, view::GENERATE_TITLE, theme::text(), s));
-        if let Some(pattern) = self.pattern() {
-            self.generation_items(layout, pattern, &bar.generate);
+        if is_pattern_mode {
+            let title_x = bar.generate_card.x + TITLE_PAD * s;
+            layout.items.push(Item::text(title_x, bar.text_y, view::GENERATE_TITLE, theme::text(), s));
+            if let Some(pattern) = self.pattern() {
+                self.generation_items(layout, pattern, &bar.generate);
+            }
         }
-        if self.workspace == Workspace::Song {
+        if is_song_view {
             push_badge(layout, (bar.title_x, bar.text_y), view::SONG_BADGE, Some(theme::ACCENT), s);
             let x = view::after_badge(bar.title_x, view::SONG_BADGE, s);
             layout.items.push(Item::text(x, bar.text_y, view::ARRANGE_TITLE, theme::text(), s));
             for (id, rect) in SongButton::ARRANGE.as_flattened().iter().zip(bar.arrange.as_flattened()) {
                 layout.items.push(self.arrange_item(*id, *rect));
             }
-        } else if let Some(pattern) = self.pattern() {
+        } else if is_pattern_mode && let Some(pattern) = self.pattern() {
             self.live_items(layout, pattern, &bar, s);
         }
         // The controls in the cards' look; the texts keep their own colours.

@@ -355,13 +355,16 @@ mod tests {
         assert!(s.is_song_mode(), "the view leaves the mode");
         assert_eq!(band_words(&s, c.card(HeaderCard::Transport)), ["PLAY", "SONG"]);
         assert_eq!(band_words(&s, c.card(HeaderCard::Pattern)), [view::SONG_BADGE], "the song card in song mode");
-        assert_eq!(band_words(&s, bar.card), [view::LIVE_TITLE, view::STUTTER_LABEL, view::EVOLVE_LABEL]);
+        assert!(band_words(&s, bar.card).is_empty(), "no live card in song mode");
+        assert!(band_words(&s, bar.generate_card).is_empty(), "no generation in song mode");
         assert_eq!(band_words(&s, c.card(HeaderCard::Spectrum)), [view::SPECTRUM_TITLE], "in every view");
         let items = s.panel_layout(SIZE.0, SIZE.1, SIZE.2).items;
         assert!(items.iter().any(|item| item.id == Some(Id::SongList)), "the song list in song mode");
         assert!(!items.iter().any(|item| item.id == Some(Id::Beats)), "not the pattern's controls");
         s.show_mode(PlayMode::Pattern);
         assert_eq!(band_words(&s, c.card(HeaderCard::Pattern)), ["PATTERN"], "the pattern card in pattern mode");
+        assert_eq!(band_words(&s, bar.card), [view::LIVE_TITLE, view::STUTTER_LABEL, view::EVOLVE_LABEL]);
+        assert_eq!(band_words(&s, bar.generate_card), [view::GENERATE_TITLE], "generation in pattern mode");
     }
 
     #[test]
