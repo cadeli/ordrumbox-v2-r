@@ -238,6 +238,9 @@ Each change of behaviour, with the snapshots it rewrote, or "No snapshot changed
 says what was true when it was written; when a later change undoes part of it, that part is taken out of it, so that
 no two entries contradict each other.
 
+In the song mode, a track's edit goes to the tracks of its instrument in every pattern of the selected song
+(`ordrumbox-logic/src/editor/song_link.rs`, `AGENTS.md` "Song mode"); no snapshot changed.
+
 The hardware look (`panel/hardware.rs`: header, live bar, synth editor, mixer, track and note editors) is drawn
 flat; no snapshot changed:
 

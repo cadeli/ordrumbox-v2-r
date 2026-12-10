@@ -105,6 +105,9 @@ pub struct Editor {
     clock: Option<f64>,
     /// Inside [`Editor::batch`]: edits are not recorded one by one.
     batching: bool,
+    /// The song mode: an edit of a track goes to the tracks of the same
+    /// instrument in the selected song (`song_link.rs`).
+    is_song_linked: bool,
 }
 
 impl Editor {
@@ -117,6 +120,7 @@ impl Editor {
             started: Instant::now(),
             clock: None,
             batching: false,
+            is_song_linked: false,
         }
     }
 
@@ -198,6 +202,18 @@ impl Editor {
     ) -> Option<R> {
         let before = self.library.patterns.get(p)?.clone();
         let result = edit(&mut self.library.patterns[p]);
+        self.record_pattern(p, before, desc, coalesce);
+        Some(result)
+    }
+
+    /// Record pattern `p`, which was `before`, when it changed.
+    fn record_pattern(
+        &mut self,
+        p: usize,
+        before: Pattern,
+        desc: impl FnOnce(&Pattern) -> String,
+        coalesce: Option<String>,
+    ) {
         let after = &self.library.patterns[p];
         if *after != before {
             let change = Change::Pattern { index: p, before: Box::new(before), after: Box::new(after.clone()) };
@@ -205,7 +221,6 @@ impl Editor {
             self.record(desc, change, coalesce);
             self.revision += 1;
         }
-        Some(result)
     }
 
     /// Run `edit` on pattern `p` (see [`Self::edit`]); whether it changed
@@ -221,7 +236,9 @@ impl Editor {
         self.revision != revision
     }
 
-    /// Run `edit` on track `t` of pattern `p` (see [`Self::edit`]).
+    /// Run `edit` on track `t` of pattern `p` (see [`Self::edit`]). In the
+    /// song mode, the settings it changes go to the tracks linked to it, in
+    /// the same undo step (`song_link.rs`).
     fn edit_track<R>(
         &mut self,
         p: usize,
@@ -231,6 +248,10 @@ impl Editor {
         edit: impl FnOnce(&mut Track) -> R,
     ) -> Option<R> {
         self.library.patterns.get(p)?.tracks.get(t)?;
+        let linked = self.linked_tracks(p, t);
+        if !linked.is_empty() {
+            return Some(self.edit_linked(p, t, &linked, desc, coalesce, edit));
+        }
         self.edit(p, |pattern| desc(&pattern.tracks[t]), coalesce, |pattern| edit(&mut pattern.tracks[t]))
     }
 
@@ -294,6 +315,7 @@ mod generation;
 mod names;
 mod notes;
 mod patterns;
+mod song_link;
 mod songs;
 pub use songs::{ImportedSong, SongSettings};
 #[cfg(test)]

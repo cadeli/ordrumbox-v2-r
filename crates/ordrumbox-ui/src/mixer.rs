@@ -1,6 +1,6 @@
 //! The mixer, a main view as the grid is: a strip for each track (its
-//! name, its echo and reverb sends, its pan, mute and solo, its fader and
-//! level meter), then the shared echo and reverb returns, then the master
+//! name, its echo and reverb sends, its pan, mute and solo, an LED per
+//! effect of the track editor's FX tab, its fader and level meter), then the shared echo and reverb returns, then the master
 //! bus (its compressor and filters, the compressor's curve, its fader and
 //! meter). The spectrum runs under them all, the master's fader beside it.
 //! The track strips that do not fit scroll sideways, along a scroll bar
@@ -14,6 +14,7 @@
 
 use crate::canvas::{Canvas, Rgb};
 use crate::control::Spec;
+use crate::editors::FX_COUNT;
 use crate::output;
 use crate::panel::Rect;
 use crate::panel::hardware::{self, CARD_HEAD, card_title_y};
@@ -35,6 +36,8 @@ const KNOB_HEIGHT: i32 = 50;
 const KNOB_ROWS: i32 = 4;
 /// The mute and solo buttons.
 const BUTTON_SIZE: (i32, i32) = (24, 16);
+/// An LED of an effect, under the mute and solo buttons (the LED is a disc as high).
+const FX_LED_SIZE: (i32, i32) = (8, 6);
 /// The row of the track strips' scroll bar, under them, and the bar's thickness in it.
 const SCROLL_HEIGHT: i32 = 18;
 const SCROLL_BAR: i32 = 12;
@@ -100,6 +103,8 @@ pub struct TrackStrip {
     pub(crate) knobs: [Rect; 3],
     pub(crate) mute: Rect,
     pub(crate) solo: Rect,
+    /// An LED per effect, in the order of `editors::FX_DEFS`.
+    pub(crate) fx: [Rect; FX_COUNT],
     pub(crate) fader: Rect,
     pub(crate) meter: Rect,
 }
@@ -292,6 +297,10 @@ fn track_strip(track: usize, back: Rect, fader_h: i32, s: Scale) -> TrackStrip {
     let (bw, bh) = (BUTTON_SIZE.0 * s, BUTTON_SIZE.1 * s);
     let buttons_y = knob_row(back.y, 3, s) + (KNOB_HEIGHT * s - bh) / 2;
     let fader = fader_rect(back.x + 2 * s, fader_beside_meter(back.w, s), back.y, fader_h, s);
+    // The LEDs in a row, centred in what the buttons leave of their knob row.
+    let (led_w, led_h) = (FX_LED_SIZE.0 * s, FX_LED_SIZE.1 * s);
+    let leds_x = back.x + (back.w - FX_COUNT as i32 * led_w) / 2;
+    let leds_y = buttons_y + bh + (knob_row(back.y, 4, s) - buttons_y - bh - led_h) / 2;
     TrackStrip {
         track,
         back,
@@ -299,6 +308,7 @@ fn track_strip(track: usize, back: Rect, fader_h: i32, s: Scale) -> TrackStrip {
         knobs: [knob(0), knob(1), knob(2)],
         mute: Rect::new(back.x + back.w / 2 - bw - s.px(), buttons_y, bw, bh),
         solo: Rect::new(back.x + back.w / 2 + s.px(), buttons_y, bw, bh),
+        fx: std::array::from_fn(|i| Rect::new(leds_x + i as i32 * led_w, leds_y, led_w, led_h)),
         fader,
         meter: meter_rect(fader, s),
     }
@@ -452,6 +462,12 @@ mod tests {
             assert!((SPECTRUM_MARGIN..=SPECTRUM_MARGIN + 1).contains(&under_master), "{area:?}: {under_master}");
         }
         assert_eq!(layout.tracks[0].knobs[0].y, layout.returns[0].knobs[0].y);
+        for strip in &layout.tracks {
+            let [first, .., last] = strip.fx;
+            assert!(strip.fx.windows(2).all(|w| w[0].x + w[0].w <= w[1].x && w[0].y == w[1].y), "a row of LEDs");
+            assert!(first.x >= strip.back.x && last.x + last.w <= strip.back.x + strip.back.w, "{strip:?}");
+            assert!(first.y >= strip.mute.y + strip.mute.h && first.y + first.h < strip.fader.y, "{strip:?}");
+        }
         assert_eq!(layout.returns[0].knobs.len(), 4, "time, feedback, tone, to reverb");
         assert_eq!(layout.returns[1].knobs.len(), 3, "size, damping, spring");
         let m = layout.master;

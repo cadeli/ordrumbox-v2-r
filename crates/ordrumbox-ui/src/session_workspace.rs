@@ -99,10 +99,17 @@ impl Session {
         }
         let is_pattern_playing = matches!(self.playback.mode(), Some(Mode::Pattern(_))) && self.is_playing();
         let song_tempo = self.tempo_song().map(|_| self.tempo()).filter(|_| !is_pattern_playing);
-        self.mode = mode;
+        self.set_play_mode(mode);
         if let (PlayMode::Pattern, Some(bpm)) = (mode, song_tempo) {
             self.set_tempo(bpm);
         }
+    }
+
+    /// The play mode is `mode`, and the editor links the song's tracks in
+    /// the song mode: an edit of one goes to every track of its instrument.
+    pub(super) fn set_play_mode(&mut self, mode: PlayMode) {
+        self.mode = mode;
+        self.editor.set_song_linked(mode == PlayMode::Song);
     }
 
     /// The song mode is chosen (the mode switch), whatever the view.

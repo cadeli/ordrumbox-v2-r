@@ -1,5 +1,5 @@
-//! The song's automation lanes while it plays: shown by the mixer, written
-//! from it, taken back by it.
+//! The song in the mixer while it plays: its automation lanes shown by the
+//! mixer, written from it, taken back by it, and each strip's meter.
 
 use super::super::Session;
 use super::super::session_chrome::Drag;
@@ -272,4 +272,23 @@ fn transpose_probability_and_groove_controls_write_and_show_their_lanes() {
     assert_eq!((track.transpose, track.probability, track.groove_amount), (0.0, 1.0, 0.0), "the track is not edited");
     let lfo = &s.track_view(0).unwrap().lfo;
     assert!(lfo.contains(&("probability", 0.25)) && lfo.contains(&("grooveAmount", 0.5)));
+}
+
+#[test]
+fn a_meter_shows_its_instrument_whatever_its_place_in_the_pattern_shown() {
+    use crate::test_support::SIZE;
+    // The song's strips: KICK (from "a", played first), then SNARE (from "b").
+    let library = r#"{"songs":[{"name":"s","bpm":120,"clips":[{"pattern":"a","startMeasure":0},
+        {"pattern":"b","startMeasure":1}]}],
+        "patterns":[{"name":"a","tracks":[{"name":"KICK","notes":[{},{"beat":1},{"beat":2},{"beat":3}]}]},
+        {"name":"b","tracks":[{"name":"SNARE"},{"name":"KICK"}]}]}"#;
+    let (mut s, mut audio) = session(library);
+    s.show_mode(PlayMode::Song);
+    s.toggle_mixer();
+    s.pattern_index = 1;
+    s.toggle_play();
+    run(&mut s, &mut audio, 4 * STEP);
+    s.update_view(SIZE);
+    let levels = s.levels_of(s.editor.library(), s.pattern());
+    assert!(levels[1] > 0.0 && levels[0] == 0.0, "b's KICK meters the kick, its SNARE nothing: {levels:?}");
 }

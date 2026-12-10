@@ -1,4 +1,4 @@
-use super::grid::draw_note_cell;
+use super::grid::{draw_fx_marks, draw_note_cell};
 use super::*;
 use crate::canvas::{Canvas, text_width};
 use crate::frame::{body_top, footer_top, margin};
@@ -428,4 +428,29 @@ fn tmp_print_sizes() {
         header_controls(s).width(s),
         live_bar(0, 0, s).width(s)
     );
+}
+
+#[test]
+fn a_row_marks_its_effects_under_its_volume_lit_when_on() {
+    let json = r#"{"patterns":[{"name":"p","tracks":[{"name":"A","compMix":0.5},{"name":"B"}]}]}"#;
+    let library = Library::parse(json).unwrap().0;
+    let pattern = &library.patterns[0];
+    let (width, height, scale) = (900, 600, Scale::ONE);
+    let body = Body::new(width, height, scale, 0, MIN_STATUS_LINES, false);
+    let layout = Layout::new(body.main_w, body.editor_h, scale, pattern, MIN_STATUS_LINES, BeatWindow::default(), None);
+    let mut pixels = vec![0; (width * height) as usize];
+    let mut canvas = Canvas::new(&mut pixels, width as usize, height as usize);
+    for (i, track) in pattern.tracks.iter().enumerate() {
+        draw_fx_marks(&mut canvas, track, i, &layout);
+    }
+    let comp = crate::editors::FX_DEFS.iter().position(|fx| fx.key == "compMix").unwrap() as i32;
+    let mark = |i: usize, fx: i32| {
+        let slider = layout.volume_rect(i);
+        let (x, y) = (slider.x + fx * 7 + 2, slider.y + slider.h / 2 + 5);
+        assert!(y + 2 <= layout.row_top(i) + layout.row, "in its row");
+        pixels[(y * width + x) as usize]
+    };
+    assert_eq!(mark(0, comp), crate::theme::LIVE);
+    assert_eq!(mark(0, 0), crate::theme::line(), "the reverb is off");
+    assert_eq!(mark(1, comp), crate::theme::line());
 }

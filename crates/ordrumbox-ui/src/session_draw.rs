@@ -12,8 +12,9 @@ use crate::scale::Scale;
 use crate::view::{MainView, SongLine, View};
 use crate::{action_log, image, menu, picker, theme, view};
 use ordrumbox_core::steps::TICK;
-use ordrumbox_core::{Library, Song};
+use ordrumbox_core::{Library, Pattern, Song};
 use ordrumbox_engine::Mode;
+use ordrumbox_engine::pass::song_strips;
 
 impl Session {
     /// The window split for `size` (a real window size): the main editor
@@ -89,10 +90,10 @@ impl Session {
         let library = self.editor.library();
         let playing = self.playing_song(library).zip(self.playback.tick());
         let song = song_text(library, playing, self.editor.selected_song());
-        // Smoothed per-track levels for the VU meter stripe (peak-hold + decay).
-        let levels = self.chrome.track_levels().to_vec();
         let preview = self.drag_preview();
         let pattern = preview.as_ref().map(|preview| &preview.pattern).or_else(|| self.pattern());
+        // Smoothed per-track levels for the VU meter stripe (peak-hold + decay).
+        let levels = self.levels_of(library, pattern);
         let selected = preview.as_ref().map_or(self.selection.selected, |preview| preview.selected);
         let song_layout = self.song_layout(size);
         let rows = if self.workspace == Workspace::Song { self.song_rows() } else { Vec::new() };
@@ -147,6 +148,22 @@ impl Session {
             Some(Mode::Song(s)) => library.songs.get(s),
             _ => None,
         }
+    }
+
+    /// The smoothed levels, one per track of `pattern`. The engine meters
+    /// its strips: the tracks of the pattern playing, or while a song plays
+    /// one per instrument of the song (`song_strips`), whose level each
+    /// track of that instrument shows.
+    pub(super) fn levels_of(&self, library: &Library, pattern: Option<&Pattern>) -> Vec<f32> {
+        let levels = self.chrome.track_levels();
+        let (Some(song), Some(pattern)) = (self.playing_song(library), pattern) else { return levels.to_vec() };
+        let strips = song_strips(song, &library.patterns);
+        let strip_of = |name: &str| strips.iter().position(|&(p, t)| library.patterns[p].tracks[t].name == name);
+        pattern
+            .tracks
+            .iter()
+            .map(|track| strip_of(&track.name).and_then(|i| levels.get(i).copied()).unwrap_or(0.0))
+            .collect()
     }
 
     /// The track whose name the mouse is over.

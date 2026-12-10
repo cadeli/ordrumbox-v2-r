@@ -19,7 +19,7 @@ pub type Help = [&'static str; 2];
 pub fn help(id: Id) -> Option<Help> {
     Some(match id {
         Id::Tab(tab) => tab_help(tab),
-        Id::FxPower(fx) => editors::fx_def(fx).map(|fx| [fx.label, fx.help])?,
+        Id::FxPower(fx) | Id::MixerFx(_, fx) => editors::fx_def(fx).map(|fx| [fx.label, fx.help])?,
         Id::GenerationTab(tab) => match tab {
             GenerationTab::Groovy => ["Groovy (Manual out of Evolve)", "how the hits vary from loop to loop"],
             GenerationTab::Engine => ["Engine", "what Evolve adds to the notes"],

@@ -275,6 +275,9 @@ pub enum Id {
     MixerKnob(usize, &'static str),
     /// A track strip's mute or solo button, by its track key.
     MixerToggle(usize, Switch),
+    /// A track strip's LED of effect `i` of `editors::FX_DEFS`, lit when it is
+    /// on: the track editor edits the track, on its FX tab.
+    MixerFx(usize, u8),
     // Synth editor.
     /// The select of the synth preset edited.
     SynthPreset,

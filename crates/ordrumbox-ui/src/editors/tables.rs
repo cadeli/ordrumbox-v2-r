@@ -70,7 +70,10 @@ pub fn fx_of_type(key: &str) -> Option<&'static FxDef> {
     FX_DEFS.iter().find(|fx| fx.type_key() == Some(key))
 }
 
-pub static FX_DEFS: [FxDef; 6] = [
+/// How many effects the FX tab has.
+pub const FX_COUNT: usize = 6;
+
+pub static FX_DEFS: [FxDef; FX_COUNT] = [
     FxDef {
         key: "reverbMix",
         label: "Reverb",

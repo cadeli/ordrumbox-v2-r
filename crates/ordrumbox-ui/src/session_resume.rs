@@ -171,13 +171,13 @@ impl Session {
     fn resume_mode(&mut self, place: &Object, wrong: &mut Vec<String>) {
         let Some(value) = place.get("mode") else {
             if self.workspace == Workspace::Song {
-                self.mode = PlayMode::Song;
+                self.set_play_mode(PlayMode::Song);
             }
             return;
         };
         match value.as_str() {
-            Some(SONG_MODE) => self.mode = PlayMode::Song,
-            Some(PATTERN_MODE) => self.mode = PlayMode::Pattern,
+            Some(SONG_MODE) => self.set_play_mode(PlayMode::Song),
+            Some(PATTERN_MODE) => self.set_play_mode(PlayMode::Pattern),
             _ => wrong.push(format!("mode: {} is not a mode, the pattern mode used", value.to_json())),
         }
     }

@@ -101,6 +101,19 @@ assets/           data/*.json and kits/**.wav, read at runtime; fonts/, built in
   plays, in that kit and in the kits that borrow it: the table of
   `ordrumbox-ui/src/assign_tests/data.rs` is then rewritten, as a meant change.
 
+## Song mode
+
+- In the song mode (the header's **SONG** switch), an edit of a track, whatever
+  it is (a setting, the sample or synth, mute, solo, an effect, from any view or
+  an MCP tool), goes to every track of the same instrument (the same name) in
+  every pattern the selected song places, as one undo step. Only what the edit
+  changed goes; the other settings stay each track's own. Notes, the name and
+  the lengths (`beatCount`, `stepsPerBeat`, `loopLength`) stay each pattern's.
+- It is done once, in `Editor::edit_track` (`ordrumbox-logic/src/editor/song_link.rs`),
+  which every edit of one track goes through; the session turns it on with the mode
+  (`Session::set_play_mode`). A new track edit goes through `edit_track` too,
+  never around it.
+
 ## Audio thread
 
 - Playback runs on two threads, which share state only through

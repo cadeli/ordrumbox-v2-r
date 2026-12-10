@@ -1,6 +1,6 @@
 //! The session's side of the mixer (F12): which track strips it shows, its
 //! controls (built at every frame from the pattern, the master bus and the
-//! returns), what they do, and the meters and the spectrum it draws.
+//! returns, the LEDs of the tracks' effects among them), what they do, and the meters and the spectrum it draws.
 
 use super::Session;
 use super::Switch;
@@ -11,10 +11,10 @@ use crate::canvas::{Canvas, fit, text_width};
 use crate::control::{Format, Spec};
 use crate::mixer::{self, MixerLayout, MixerView, TRACK_KNOBS, TrackKnob};
 use crate::output::{self, Param};
-use crate::panel::{Id, Item, Kind, Rect, Skin, Step};
+use crate::panel::{EditorTab, Id, Item, Kind, Rect, Skin, Step};
 use crate::scale::Scale;
 use crate::view::{MuteSolo, Spot};
-use crate::{frame, master, returns, theme};
+use crate::{editors, frame, master, returns, theme};
 use ordrumbox_core::automation::switch_value;
 use ordrumbox_core::json::Value;
 use ordrumbox_core::{AutomationTarget, num};
@@ -94,6 +94,9 @@ impl Session {
                 let kind = Kind::Button { label: label.into(), on };
                 items.push(Item::new(Some(Id::MixerToggle(t, switch)), rect, kind).skinned(Skin::Card));
             }
+            for ((fx, &rect), on) in (0..).zip(&strip.fx).zip(editors::fx_lit(track)) {
+                items.push(Item::new(Some(Id::MixerFx(t, fx)), rect, Kind::Led { on }).skinned(Skin::Card));
+            }
             let (value, lfo) = self.shown_track_volume(t, track.volume, TRACK_FADER);
             let text = Format::Fixed2.value(value, "");
             let kind = Kind::Value { spec: TRACK_FADER, value, label: None, text: text.clone(), lfo };
@@ -137,6 +140,10 @@ impl Session {
         match id {
             Id::MixerName(t) => self.click(Spot::Name(t)),
             Id::MixerToggle(t, switch) => self.switch_track(t, switch),
+            Id::MixerFx(t, _) => {
+                self.click(Spot::Name(t));
+                self.editors.tab = EditorTab::Fx;
+            }
             Id::Master("compBypass") => {
                 let bypass = !self.output_panel.master().is_bypassed();
                 self.set_master_value("compBypass", switch_value(bypass));
@@ -305,6 +312,7 @@ fn master_items(settings: &MasterSettings, mixer: &MixerLayout, scale: Scale, it
 
 #[cfg(test)]
 mod tests {
+    use super::super::PlayMode;
     use super::*;
     use crate::kits::KitSet;
     use crate::panel;
@@ -360,6 +368,50 @@ mod tests {
         let name = rect_of(&s, Id::MixerName(2));
         click(&mut s, name.x + 2, name.y + 2);
         assert_eq!(s.editor_track(), Some(2));
+    }
+
+    #[test]
+    fn a_strip_lights_the_led_of_each_effect_on_and_a_click_opens_the_fx_tab() {
+        let mut s = mixer_session(3);
+        let lit = |s: &Session, fx: u8| {
+            let items = s.panel_layout(SIZE.0, SIZE.1, SIZE.2).items;
+            panel::find(&items, Id::MixerFx(1, fx)).map(|item| item.kind.clone())
+        };
+        let index = |key: &str| editors::FX_DEFS.iter().position(|fx| fx.key == key).and_then(|i| u8::try_from(i).ok());
+        let (comp, filter) = (index("compMix").unwrap(), index("filterType").unwrap());
+        let before: Vec<Rect> = (0..6).map(|fx| rect_of(&s, Id::MixerFx(1, fx))).collect();
+        assert_eq!(lit(&s, comp), Some(Kind::Led { on: false }));
+        let effects = [("compMix", Value::Number(0.5)), ("filterType", Value::String("highpass".into()))];
+        s.update_track(1, &effects, "Effects", UndoStep::Own);
+        assert_eq!(lit(&s, comp), Some(Kind::Led { on: true }));
+        assert_eq!(lit(&s, filter), Some(Kind::Led { on: true }));
+        assert_eq!((0..6).map(|fx| rect_of(&s, Id::MixerFx(1, fx))).collect::<Vec<_>>(), before, "nothing moves");
+        // A click on an LED: the track editor edits that track, on its FX tab.
+        s.editors.tab = EditorTab::Loop;
+        let led = rect_of(&s, Id::MixerFx(2, 0));
+        click(&mut s, led.x + led.w / 2, led.y + led.h / 2);
+        assert_eq!((s.editor_track(), s.editors.tab), (Some(2), EditorTab::Fx));
+    }
+
+    #[test]
+    fn in_the_song_mode_a_strip_sets_its_instrument_in_every_pattern_of_the_song() {
+        let pattern = |id: &str| format!(r#"{{"id":"{id}","name":"{id}","beatCount":4,"tracks":[{{"name":"KICK"}}]}}"#);
+        let clips = r#"[{"patternId":"a","startMeasure":0},{"patternId":"b","startMeasure":1}]"#;
+        let json = format!(
+            r#"{{"patterns":[{},{}],"songs":[{{"id":"s","name":"s","clips":{clips}}}]}}"#,
+            pattern("a"),
+            pattern("b")
+        );
+        let (library, _) = Library::parse(&json).unwrap();
+        let mut s = Session::new(library, KitSet::empty(), Vec::new());
+        s.set_size(SIZE);
+        let kick_b = |s: &Session| s.editor.library().patterns[1].tracks[0].clone();
+        s.switch_track(0, Switch::Solo);
+        assert!(!kick_b(&s).solo, "the pattern mode: a track is its own");
+        s.show_mode(PlayMode::Song);
+        s.switch_track(0, Switch::Mute);
+        s.set_mixer_knob(0, "pan", 0.4);
+        assert!(kick_b(&s).mute && (kick_b(&s).pan - 0.4).abs() < 1e-9, "{:?}", kick_b(&s));
     }
 
     #[test]

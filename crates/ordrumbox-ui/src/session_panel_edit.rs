@@ -385,7 +385,7 @@ impl Session {
             Id::RecordAutomation => self.toggle_automation_recording(),
             Id::View(i) => self.show_view(i),
             Id::Mode(mode) => self.switch_mode(mode),
-            Id::Master(_) | Id::MixerName(_) | Id::MixerToggle(..) => self.mixer_activate(id),
+            Id::Master(_) | Id::MixerName(_) | Id::MixerToggle(..) | Id::MixerFx(..) => self.mixer_activate(id),
             Id::SynthButton(_) | Id::SynthPower(_) | Id::SynthField(_) => {
                 self.synth_activate(id);
             }

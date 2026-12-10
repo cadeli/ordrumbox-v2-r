@@ -298,10 +298,10 @@ impl Session {
                 return Err("No song to play: createSong".into());
             }
             self.transport.song_cursor = 0;
-            self.mode = PlayMode::Song;
+            self.set_play_mode(PlayMode::Song);
             self.toggle(Mode::Song(self.editor.selected_song()), 0);
         } else {
-            self.mode = PlayMode::Pattern;
+            self.set_play_mode(PlayMode::Pattern);
             self.toggle(Mode::Pattern(self.pattern_index), 0);
         }
         let library = self.editor.library();

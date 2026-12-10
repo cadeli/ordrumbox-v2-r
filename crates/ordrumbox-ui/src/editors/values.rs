@@ -1,7 +1,7 @@
 //! What a track or a note holds, read for the editors: values, arpeggio, tooltips, ordering.
 
 use super::Choice;
-use super::tables::{FxDef, LfoTarget, fx_of_type, lfo_key, track_select_options};
+use super::tables::{FX_COUNT, FX_DEFS, FxDef, LfoTarget, fx_of_type, lfo_key, track_select_options};
 use crate::panel::{EditorTab, GenerationTab};
 use ordrumbox_core::arp::{self, ArpDirection, MAX_OCTAVES};
 use ordrumbox_core::json::Value;
@@ -66,6 +66,13 @@ pub fn fx_on(track: &Track, fx: &FxDef) -> bool {
         return track.filter_type != FilterType::Allpass;
     }
     number(track, fx.key) > 0.0 && fx.type_key().is_none_or(|key| text_of(track, key) != "none")
+}
+
+/// Which effects of [`FX_DEFS`] are on for `track`, in their order: what the
+/// mixer's strips and the grid's rows show, as the FX tab's LEDs do.
+#[must_use]
+pub fn fx_lit(track: &Track) -> [bool; FX_COUNT] {
+    FX_DEFS.each_ref().map(|fx| fx_on(track, fx))
 }
 
 /// The wave of an LFO that does not say: `Wave::default()`, the first of [`WAVE_NAMES`].

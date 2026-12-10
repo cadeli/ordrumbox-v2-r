@@ -104,8 +104,14 @@ pub(super) fn draw_grid(canvas: &mut Canvas, pattern: &Pattern, view: &View, lay
     }
 }
 
+/// A mark of an effect under a row's volume slider, its gap to the next, and
+/// its gap under the slider's centre (the handle reaches 4 under it).
+const FX_MARK: (i32, i32) = (5, 2);
+const FX_MARK_GAP: i32 = 2;
+const FX_MARK_TOP: i32 = 5;
+
 /// Row `i` of the grid: its focus band, VU stripe, switch boxes, name
-/// and sound, then its steps.
+/// and sound, the marks of its effects, then its steps.
 fn draw_track_row(canvas: &mut Canvas, track: &Track, i: usize, view: &View, layout: &Layout) {
     let scale = layout.scale;
     let y = layout.row_top(i);
@@ -128,7 +134,24 @@ fn draw_track_row(canvas: &mut Canvas, track: &Track, i: usize, view: &View, lay
         theme::text()
     };
     draw_track_name(canvas, track, i, y, color, view, layout);
+    draw_fx_marks(canvas, track, i, layout);
     draw_track_steps(canvas, track, i, view, layout);
+}
+
+/// Under the volume slider's handle, a mark per effect of the track editor's
+/// FX tab, in its order, lit when the effect is on (dim when off, so they never
+/// move); left out of a row too short for them.
+pub(super) fn draw_fx_marks(canvas: &mut Canvas, track: &Track, i: usize, layout: &Layout) {
+    let s = layout.scale;
+    let slider = layout.volume_rect(i);
+    let (w, h, step) = (FX_MARK.0 * s, FX_MARK.1 * s, (FX_MARK.0 + FX_MARK_GAP) * s);
+    let y = slider.y + slider.h / 2 + FX_MARK_TOP * s;
+    if y + h > layout.row_top(i) + layout.row - s.px() {
+        return;
+    }
+    for (x, on) in (slider.x..).step_by(usize::try_from(step).unwrap_or(1).max(1)).zip(editors::fx_lit(track)) {
+        canvas.fill_rect(x, y, w, h, if on { theme::LIVE } else { theme::line() });
+    }
 }
 
 /// The track's VU meter stripe (level from the audio engine).

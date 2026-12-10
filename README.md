@@ -213,7 +213,10 @@ that play: 1–9 (mute, Shift: solo) and Q–P (hear a track) are read by their 
   opening the song panel (F3, the header's **SONG** view) shows it without changing
   the mode, and a pattern playing plays on. The other views (grid, piano roll, synth,
   mixer, and their keys) leave the switch as it is. In song mode the grid and
-  the piano roll show the pattern the song is playing, with its playhead. Back from the
+  the piano roll show the pattern the song is playing, with its playhead. In song mode,
+  a change to a track (volume, pan, mute, solo, sound, effects, any setting) is made to
+  the track of the same instrument in every pattern of the song, in one undo step; the
+  notes and the track's length stay each pattern's own. Back from the
   song to the pattern, the pattern keeps the song's tempo.
 - **The PATTERN list** of the header opens on the styles, each with how many patterns it
   has; a style opens its patterns. Typing searches every pattern by name; the pattern playing
@@ -361,7 +364,11 @@ that play: 1–9 (mute, Shift: solo) and Q–P (hear a track) are read by their 
   cards folded stay folded at the next start.
 - **F12**: the mixer (View > Mixer, the **MIX** button): a strip a track with its echo and
   reverb sends, pan, mute, solo and fader, then the shared echo and reverb, then the master
-  bus. **Left**/**Right** go from track to track; when the strips do not all fit, a scroll
+  bus. Under a strip's **M** and **S**, six LEDs show which effects of the track editor's
+  **FX** tab are on (reverb, delay, saturation, compressor, sidechain, filter, in that
+  order; the mouse over one names it); a click on one opens the track on its FX tab. The
+  grid shows the same six marks under each track's volume slider, when its rows are tall
+  enough. **Left**/**Right** go from track to track; when the strips do not all fit, a scroll
   bar under them scrolls them (the wheel on a strip too). The master's fader is as tall as a track's, beside the
   spectrum, which keeps a margin on all four sides. **Esc** goes back to the grid
 - **Piano keyboard**: in the synth and kit editors the keys play the preset or sample selected (two
