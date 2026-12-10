@@ -100,7 +100,7 @@ impl Session {
         let kit_first = self.kit_first(&self.kit_layout(size));
         let roll_layout = self.roll_layout(size);
         let main = match self.main_editor() {
-            MainEditor::Kit => self.kit_view(kit_first).map(MainView::Kit),
+            MainEditor::Kit => self.kit_view(kit_first, &levels).map(MainView::Kit),
             MainEditor::Song => Some(MainView::Song(self.song_view_data(&rows, &song_layout))),
             MainEditor::PianoRoll => pattern.and_then(|shown| {
                 let mut view = self.roll_view_of(&roll_layout, shown)?;

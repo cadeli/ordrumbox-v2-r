@@ -2,7 +2,6 @@
 
 use super::ENVELOPE;
 use crate::canvas::{Canvas, Direction, chars_width, fit, fit_end, text_width};
-use crate::font;
 use crate::frame::{body_top, footer_top, margin, panels_bottom};
 use crate::panel::hardware::{self, CARD_HEAD, LCD_DIM, LCD_TEXT};
 use crate::panel::{Rect, row_at};
@@ -10,6 +9,7 @@ use crate::sample_overlay::Overlay;
 use crate::scale::Scale;
 use crate::scroll_thumb;
 use crate::theme;
+use crate::{font, mixer};
 
 /// What the kit editor shows.
 #[derive(Debug)]
@@ -21,6 +21,9 @@ pub struct KitView<'a> {
     pub samples: Vec<&'a str>,
     /// The pattern's tracks that play each sample, by name (empty: none).
     pub users: Vec<Vec<String>>,
+    /// The level of each sample (linear peak): the loudest of the tracks
+    /// that play it, 0 when none plays.
+    pub levels: Vec<f32>,
     pub selected: usize,
     /// The first sample of the table shown.
     pub first: usize,
@@ -74,8 +77,9 @@ pub struct KitLayout {
     pub(super) list_rows: i32,
     /// Bottom of the row the table and the sample share.
     pub(super) band_bottom: i32,
-    /// Columns: sample name, instrument select (its auto-assign button
+    /// Columns: the sample's number (its meter before it), sample name, instrument select (its auto-assign button
     /// after it), the tracks playing it.
+    pub(super) number_x: i32,
     pub(super) name_x: i32,
     pub(super) instrument_x: i32,
     pub(super) users_x: i32,
@@ -100,6 +104,9 @@ pub(super) const KIT_CONTROLS_HEIGHT: i32 = 182;
 pub(super) const KIT_LINE: i32 = 11;
 /// Width of the instrument column, per scale unit.
 pub(super) const KIT_INSTRUMENT_W: i32 = 112;
+/// Width of the meter before a row's number, and the gap after it, per scale unit.
+pub(super) const KIT_METER_W: i32 = 4;
+const KIT_METER_GAP: i32 = 4;
 /// Width of a row's NAME button, per scale unit.
 pub(super) const KIT_AUTO_W: i32 = 40;
 /// Width of the table's scroll bar, per scale unit.
@@ -166,8 +173,9 @@ impl KitLayout {
         let band_bottom = list_top + list_rows * row + 4 * s;
         let detail_y = table_y + head + 6 * s;
         let wave_y = band_bottom + gap;
-        // Columns: the number ("12"), the name, the instrument, the tracks.
-        let name_x = left + text_width("000", s);
+        // Columns: the meter, the number ("12"), the name, the instrument, the tracks.
+        let number_x = left + (KIT_METER_W + KIT_METER_GAP) * s;
+        let name_x = number_x + text_width("000", s);
         let room = list_width - (name_x - left) - (KIT_INSTRUMENT_W + KIT_AUTO_W) * s - 20 * s;
         let name_w = chars_width(KIT_NAME_CHARS, s).min(room / 2).max(0);
         let instrument_x = name_x + name_w + 8 * s;
@@ -193,6 +201,7 @@ impl KitLayout {
             row,
             list_rows,
             band_bottom,
+            number_x,
             name_x,
             instrument_x,
             users_x,
@@ -318,6 +327,13 @@ impl KitLayout {
         Rect::new(self.instrument_x, y + s.px(), KIT_INSTRUMENT_W * s, self.row - 2 * s)
     }
 
+    /// The meter before the number of the table's row `row` (from the first shown).
+    pub fn meter_rect(&self, row: usize) -> Rect {
+        let s = self.scale;
+        let y = self.list_top + row as i32 * self.row;
+        Rect::new(self.left, y + 2 * s, KIT_METER_W * s, self.row - 4 * s)
+    }
+
     /// The auto-assign button of the table's row `row`, after its select.
     pub fn auto_rect(&self, row: usize) -> Rect {
         let select = self.instrument_rect(row);
@@ -391,13 +407,13 @@ impl KitLayout {
 }
 
 /// The kit editor's table, on its card: column titles in the band, then a
-/// row per sample shown, its number, file and the tracks that play it; the
+/// row per sample shown, its meter, its number, file and the tracks that play it; the
 /// scroll bar when they do not fit.
 fn draw_kit_samples(canvas: &mut Canvas, kit: &KitView, layout: &KitLayout) {
     let scale = layout.scale;
     hardware::draw_card(canvas, layout.table_card(), Some(layout.head_h()), false, scale);
     let columns_y = layout.columns_y;
-    canvas.text(layout.left, columns_y, "#", scale, theme::text());
+    canvas.text(layout.number_x, columns_y, "#", scale, theme::text());
     canvas.text(layout.name_x, columns_y, "File", scale, theme::text());
     canvas.text(layout.instrument_x, columns_y, "Instrument", scale, theme::text());
     // "Played by track" is an item of the panel: it has a tooltip.
@@ -420,7 +436,8 @@ fn draw_kit_samples(canvas: &mut Canvas, kit: &KitView, layout: &KitLayout) {
                 theme::selected_row(),
             );
         }
-        canvas.text(layout.left, text_y, &(i + 1).to_string(), scale, theme::muted());
+        mixer::draw_meter(canvas, layout.meter_rect(row), kit.levels.get(i).copied().unwrap_or(0.0));
+        canvas.text(layout.number_x, text_y, &(i + 1).to_string(), scale, theme::muted());
         canvas.text(
             layout.name_x,
             text_y,

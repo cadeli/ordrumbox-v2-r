@@ -350,6 +350,7 @@ fn kit_editor_draws_and_finds_samples() {
             folder: "/a/very/long/folder/name/that/does/not/fit/in/the/header/line/of/the/kit/editor/real".into(),
             samples: samples.clone(),
             users: vec![vec!["KICK".into(), "CRASH".into()]],
+            levels: vec![0.5; 30],
             selected: 39,
             first: 24,
             facts: vec![("Pitch", "A4 0ct".into()); KIT_FACTS],
@@ -361,7 +362,10 @@ fn kit_editor_draws_and_finds_samples() {
     let layout = KitLayout::new(1024, 640, Scale::ONE, 0);
     // The columns in order, the instrument select inside its row, and the
     // measurements right of the controls on the sample's side of the row.
-    assert!(layout.left < layout.name_x && layout.name_x < layout.instrument_x);
+    assert!(layout.left < layout.number_x && layout.number_x < layout.name_x && layout.name_x < layout.instrument_x);
+    let meter = layout.meter_rect(1);
+    assert!(meter.x + meter.w < layout.number_x);
+    assert!(meter.y >= layout.list_top + layout.row && meter.y + meter.h <= layout.list_top + 2 * layout.row);
     let select = layout.instrument_rect(1);
     let auto = layout.auto_rect(1);
     assert!(select.x + select.w < auto.x && auto.x + auto.w < layout.users_x);

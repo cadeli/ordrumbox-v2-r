@@ -315,8 +315,9 @@ impl Session {
         }
     }
 
-    /// What the kit editor shows, from sample `first` in the table.
-    pub(super) fn kit_view(&self, first: usize) -> Option<KitView<'_>> {
+    /// What the kit editor shows, from sample `first` in the table, each
+    /// sample metered at the loudest of `levels` (one per track) that play it.
+    pub(super) fn kit_view(&self, first: usize, levels: &[f32]) -> Option<KitView<'_>> {
         let sample = self.kit_editor.sample?;
         let kit = self.kit()?;
         let samples = kit.samples.iter().map(|s| sample_file_name(&s.path)).collect();
@@ -332,20 +333,28 @@ impl Session {
             (Some(i), Some(a)) => Overlay::new(&Shape::of(i, a.duration_sec * 1000.0)),
             _ => None,
         };
-        // Which tracks of the pattern play each sample.
-        let paths: Vec<(String, String)> = (0..self.pattern().map_or(0, |p| p.tracks.len()))
-            .filter_map(|t| Some((self.track_sample_path(t)?, self.track(t)?.name.clone())))
+        // Which tracks of the pattern play each sample, and how loud.
+        let paths: Vec<(String, String, f32)> = (0..self.pattern().map_or(0, |p| p.tracks.len()))
+            .filter_map(|t| {
+                let level = levels.get(t).copied().unwrap_or(0.0);
+                Some((self.track_sample_path(t)?, self.track(t)?.name.clone(), level))
+            })
             .collect();
-        let users = kit
+        let (users, sample_levels) = kit
             .samples
             .iter()
-            .map(|s| paths.iter().filter(|(path, _)| *path == s.path).map(|(_, name)| name.clone()).collect())
-            .collect();
+            .map(|s| {
+                let players = paths.iter().filter(|(path, ..)| *path == s.path);
+                let level = players.clone().map(|&(.., level)| level).fold(0.0, f32::max);
+                (players.map(|(_, name, _)| name.clone()).collect::<Vec<_>>(), level)
+            })
+            .unzip();
         Some(KitView {
             kit: &kit.name,
             folder: self.kit_editor.files.0.clone(),
             samples,
             users,
+            levels: sample_levels,
             selected: sample,
             first,
             facts,
@@ -539,7 +548,7 @@ mod tests {
         // The sound of the cursor's track, not the first row of the table.
         s.selection.cursor = Some(cursor(1));
         s.toggle_kit_editor();
-        let shown = s.kit_view(0).unwrap();
+        let shown = s.kit_view(0, &[]).unwrap();
         assert_eq!(s.kit_list(), Some((1, 2)));
         assert_eq!(shown.selected, 1);
         assert_eq!(shown.facts.iter().find(|(label, _)| *label == "File").unwrap().1, "x.wav");
@@ -589,9 +598,22 @@ mod tests {
     }
 
     #[test]
+    fn each_sample_meters_the_loudest_track_playing_it() {
+        let library = r#"{"patterns":[{"name":"p","tracks":[{"name":"KICK"},{"name":"KICK"},{"name":"SNARE"}]}]}"#;
+        let mut s = session_with_tracks(library, &[("KICK", "real/kick.wav"), ("WEIRD", "real/x.wav")]);
+        s.toggle_kit_editor();
+        let view = s.kit_view(0, &[0.25, 0.75, 0.5]).unwrap();
+        // The kit has no snare: the SNARE plays the kick too.
+        assert_eq!(view.users, [vec!["KICK".to_owned(), "KICK".to_owned(), "SNARE".to_owned()], vec![]]);
+        assert_eq!(view.levels, [0.75, 0.0], "the loudest of the three; x.wav played by none");
+        // Silent while nothing plays.
+        assert_eq!(s.kit_view(0, &[]).unwrap().levels, [0.0, 0.0]);
+    }
+
+    #[test]
     fn the_table_names_the_files_and_the_folder() {
         let mut s = session();
-        let view = s.kit_view(0).unwrap();
+        let view = s.kit_view(0, &[]).unwrap();
         assert_eq!(view.samples, ["kick.wav", "x.wav"]);
         assert_eq!(view.folder, "real");
         assert_eq!(view.facts.iter().find(|(label, _)| *label == "File").unwrap().1, "kick.wav");
