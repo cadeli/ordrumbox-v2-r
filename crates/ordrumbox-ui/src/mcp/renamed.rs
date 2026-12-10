@@ -8,10 +8,9 @@ use ordrumbox_core::json::Value;
 /// Tools renamed: the old name, still called by clients written before, and
 /// the tool it stands for. A song file became a project file, then an
 /// arrangement became a song.
-pub(super) const RENAMED_TOOLS: [(&str, &str); 15] = [
+pub(super) const RENAMED_TOOLS: [(&str, &str); 14] = [
     ("setSongInfo", "setProjectInfo"),
     ("saveSong", "saveProject"),
-    ("exportSong", "exportProject"),
     ("listSavedSongs", "listSavedProjects"),
     ("loadSong", "openProject"),
     ("listArrangements", "listSongs"),

@@ -295,7 +295,7 @@ mod names;
 mod notes;
 mod patterns;
 mod songs;
-pub use songs::SongSettings;
+pub use songs::{ImportedSong, SongSettings};
 #[cfg(test)]
 mod tests;
 mod tracks;

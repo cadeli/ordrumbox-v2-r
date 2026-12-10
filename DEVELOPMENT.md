@@ -1303,3 +1303,18 @@ changed: it said yes for any pattern). A sample added to a kit goes to that kit 
 slider's bar is centred on its handle (it was half a line low). Lane reset says when no note changed. The track
 editor's auto-sample LED is as wide as the others. Help > About reads its paths once, when it opens. Only
 `mapping_rust.txt` changed among the snapshots.
+
+File > Export project, which wrote the same file as Save project as, is now **Export selected song** (`Command::ExportSong`,
+`Export::Song`; `Export::ProjectSaveAs` is now `Export::Project`): the selected song alone, as `<song name>.odbox`,
+with the patterns its clips play and the synth presets their synth tracks play, under `synthPresets`
+(`Library::song_record`); its rows name only those patterns. Opening a project file that holds synth presets joins
+them to the library's own (`Session::with_own_synths`) rather than replacing them. The MCP tool `exportProject` is
+replaced by `exportSong` (`song` argument), and `exportSong` is no longer the earlier name of `exportProject`. No
+snapshot changed.
+
+File > **Import song into project** (`Command::ImportSong`, `Purpose::ImportSong`, MCP `importSong`) adds the song
+of such a file to the project with the patterns it plays, one undo step (`Editor::import_song`,
+`editor/songs/import.rs`): a pattern the project holds with the same id and content is played from there, one with
+the same id and other content gets a new id, a pattern or song whose name is taken a numbered one; its synth presets
+join the library's own. The File menu says which commands act on the project and which on one song: Import project
+(replaces all), then, apart, Export selected song and Import song into project.

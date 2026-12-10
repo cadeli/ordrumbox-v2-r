@@ -255,8 +255,11 @@ const TOOLS: &str = r#"[
    "inputSchema": {"type": "object", "properties": {"name": {"type": "string", "minLength": 1}, "description": {"type": "string"}}}},
   {"name": "saveProject", "description": "Saves the project (patterns, songs) to the songs folder of the user data folder as <name>.odbox (as File > Save project).",
    "inputSchema": {"type": "object", "properties": {}}},
-  {"name": "exportProject", "description": "Exports the project as <name>.odbox to the exports folder of the user data folder (as File > Export project).",
-   "inputSchema": {"type": "object", "properties": {}}},
+  {"name": "exportSong", "description": "Exports one song alone, with the patterns it plays and the synth presets they play, as <song name>.odbox to the exports folder of the user data folder (as File > Export selected song). openProject opens it as a project of that song.",
+   "inputSchema": {"type": "object", "properties": {
+     "song": {"type": ["string", "integer"], "description": "Song name or index (default: the selected one)"}}}},
+  {"name": "importSong", "description": "Adds the song of a song file (exportSong, File > Export selected song) to the project, with the patterns it plays and its synth presets, and selects it: one undo step. The project keeps all it has; a pattern or song whose name is taken gets a numbered one. openProject instead opens the file in the place of the project.",
+   "inputSchema": {"type": "object", "properties": {"filePath": {"type": "string"}}, "required": ["filePath"]}},
   {"name": "listSavedProjects", "description": "The projects saved in the songs folder, by name.",
    "inputSchema": {"type": "object", "properties": {}}},
   {"name": "openProject", "description": "Puts a project file in the place of the library, one undo step: a saved project by name (listSavedProjects), or an .odbox file by path.",
@@ -462,7 +465,7 @@ mod tests {
     fn the_tool_list_parses_with_the_settings() {
         let tools = tools();
         let tools = tools.as_array().unwrap();
-        assert_eq!(tools.len(), 77);
+        assert_eq!(tools.len(), 78);
         let groove = tools.iter().find(|t| t.get("name").and_then(Value::as_str) == Some("setPatternGroove")).unwrap();
         let names = groove.get("inputSchema").unwrap().get("properties").unwrap().get("groove").unwrap();
         assert_eq!(

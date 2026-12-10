@@ -248,6 +248,12 @@ impl SynthPresets {
         self.0.iter()
     }
 
+    /// The presets as the object of a file, by key.
+    #[must_use]
+    pub const fn as_object(&self) -> &Object {
+        &self.0
+    }
+
     /// Preset keys, in file order.
     pub fn keys(&self) -> Vec<&str> {
         self.0.iter().map(|(k, _)| k).collect()

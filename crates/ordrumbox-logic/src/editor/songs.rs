@@ -40,8 +40,11 @@ use ordrumbox_core::{Song, SongClip};
 
 mod automation;
 mod clips;
+mod import;
 mod rows;
 mod sections;
+
+pub use import::ImportedSong;
 
 /// The loop length after a clip edit: the end of the last clip, none
 /// without clips.

@@ -463,7 +463,9 @@ that play: 1–9 (mute, Shift: solo) and Q–P (hear a track) are read by their 
 The app writes `library.json`, `kits.json`, `settings.json`, `songs/`, `samples/` and
 `exports/` in the user data folder. A **project** is the library saved under a name, as an
 `.odbox` file in `songs/` (File > Save project, Open project...); a song is one of its
-songs. Pattern and track settings use camelCase keys; old (JS)
+songs. File > Export selected song writes one song alone, with the patterns and synth
+presets it plays, as an `.odbox` file: Import song into project adds it to the project,
+Import project (replaces all) opens it in the place of the project. Pattern and track settings use camelCase keys; old (JS)
 spellings are still read.
 
 The app holds `ordrumbox.lock` there while it runs. Started a second time, it warns that

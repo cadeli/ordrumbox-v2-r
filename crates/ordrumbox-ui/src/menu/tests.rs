@@ -47,9 +47,10 @@ fn keyboard_skips_what_cannot_run() {
     assert_eq!(controls.command(&menus), Some(Command::MidiControls));
     assert_eq!(controls.step(&menus, 1).command(&menus), Some(Command::Undo));
     let file = Open::new(&menus, 0, true);
-    // Save, Open project and Save project are greyed out: the first item highlighted is Save project as.
+    // Save, Open project and Save project are greyed out: the first item highlighted is Save project as;
+    // Export song needs a song.
     assert_eq!(file.command(&menus), Some(Command::SaveProjectAs));
-    assert_eq!(file.step(&menus, 1).command(&menus), Some(Command::ExportProject));
+    assert_eq!(file.step(&menus, 1).command(&menus), Some(Command::ImportProject));
     assert_eq!(file.switch(&menus, -1).menu, menus.len() - 1);
 }
 
@@ -88,7 +89,7 @@ fn the_song_and_file_menus_have_the_song_panel_commands_and_the_project_ones() {
     }
     assert!(!song.contains(&C::PlaySong) && runnable("Play").contains(&C::PlaySong));
     for command in
-        [C::SaveProject, C::SaveProjectAs, C::ExportProject, C::ImportProject, C::RenameProject, C::ProjectDescription]
+        [C::SaveProject, C::SaveProjectAs, C::ExportSong, C::ImportProject, C::RenameProject, C::ProjectDescription]
     {
         assert!(file.contains(&command), "{command:?}");
     }
@@ -98,14 +99,15 @@ fn the_song_and_file_menus_have_the_song_panel_commands_and_the_project_ones() {
 
 #[test]
 fn every_file_command_is_in_the_file_menu() {
-    let all = MenuState { can_save_project: true, saved_projects: true, kit_sample: true, ..state() };
+    let all = MenuState { can_save_project: true, saved_projects: true, kit_sample: true, has_songs: true, ..state() };
     let menus = menus(&MenuState { has_starter: true, user_folder: true, ..all });
     use Command as C;
     let file_commands = [
         C::SaveProject,
         C::SaveProjectAs,
         C::LoadProject,
-        C::ExportProject,
+        C::ExportSong,
+        C::ImportSong,
         C::ImportProject,
         C::ImportMidi,
         C::ExportMidi,

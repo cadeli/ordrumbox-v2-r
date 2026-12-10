@@ -206,6 +206,41 @@ impl Library {
         Value::Object(object)
     }
 
+    /// A project file of song `index` alone (File > Export song): the song,
+    /// the patterns its clips play, in the library's order, and the presets
+    /// of `synths` their synth tracks play, under `synthPresets`; named after
+    /// the song. Its rows name only those patterns. `None` past the last song.
+    #[must_use]
+    pub fn song_record(&self, index: usize, synths: &Object, stamp: (&str, f64)) -> Option<Value> {
+        let mut song = self.songs.get(index)?.clone();
+        let played: HashSet<&str> = song.clips.iter().map(|c| c.pattern_id.as_str()).collect();
+        let patterns: Vec<Pattern> = self.patterns.iter().filter(|p| played.contains(p.id.as_str())).cloned().collect();
+        for rows in [&mut song.row_order, &mut song.muted_rows, &mut song.solo_rows] {
+            rows.retain(|id| played.contains(id.as_str()));
+        }
+        let mut presets = Object::new();
+        let tracks = patterns.iter().flat_map(|p| &p.tracks);
+        for key in tracks.filter(|t| t.use_synth).filter_map(|t| t.synth_preset.as_deref()) {
+            if let Some(preset) = synths.get(key) {
+                presets.insert(key, preset.clone());
+            }
+        }
+        let name = song.name.clone();
+        let alone = Self {
+            info: self.info.clone(),
+            bpm: self.bpm,
+            kit: self.kit.clone(),
+            songs: vec![song],
+            patterns,
+            synths: None,
+        };
+        let mut record = alone.project_record(&name, 0, 0, stamp);
+        if let Some(object) = record.as_object_mut() {
+            object.insert(SYNTHS_KEY, Value::Object(presets));
+        }
+        Some(record)
+    }
+
     /// Read a project file:
     /// `None` without a `patterns` array. Its name, description and date
     /// replace those of `info`, the header kept otherwise.
@@ -358,6 +393,31 @@ mod tests {
         assert_eq!(issue_paths(&report), ["patterns[3].id"]);
         assert_eq!(report.issues[0].message, r#""x" is the id of an earlier pattern: "x-2" used"#);
         assert_eq!(library.songs[0].clips[0].pattern_id, "x");
+    }
+
+    #[test]
+    fn a_song_record_holds_the_song_its_patterns_and_their_synth_presets() {
+        let (library, _) = Library::parse(
+            r#"{"bpm":97,"kit":"human","songs":[{"name":"one","clips":[{"pattern":"b"}],"rowOrder":["a","b"],"mutedRows":["a"]},
+                {"name":"two","clips":[{"pattern":"a"}]}],
+                "patterns":[{"name":"a","tracks":[{"name":"BASS","useSynth":true,"synthPreset":"other"}]},
+                {"name":"b","tracks":[{"name":"BASS","useSynth":true,"synthPreset":"lead"},
+                {"name":"KICK","synthPreset":"off"}]}]}"#,
+        )
+        .unwrap();
+        let synths = json::parse(r#"{"lead":{"vco1":{"gain":0.5}},"other":{},"off":{}}"#).unwrap();
+        let synths = synths.as_object().unwrap();
+        let record = library.song_record(0, synths, ("exportedAt", 5.0)).unwrap();
+        let read = Library::from_project_record(&record, &Object::new()).unwrap();
+        assert_eq!(read.name.as_deref(), Some("one"));
+        assert_eq!(read.library.songs.len(), 1);
+        assert_eq!(read.library.songs[0].row_order, ["b"]);
+        assert!(read.library.songs[0].muted_rows.is_empty());
+        assert_eq!(read.library.patterns, library.patterns[1..]);
+        assert_eq!((read.library.bpm, read.library.kit.as_deref()), (97.0, Some("human")));
+        let presets = read.library.synths.unwrap();
+        assert_eq!(presets.iter().map(|(k, _)| k).collect::<Vec<_>>(), ["lead"], "only those its synth tracks play");
+        assert!(library.song_record(2, synths, ("exportedAt", 5.0)).is_none());
     }
 
     #[test]

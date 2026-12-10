@@ -1,9 +1,10 @@
-//! Project files: Save to `songs/` in the user data folder, Save as and Export
-//! to a folder picked, Load and Import, as `.odbox` files.
+//! Project files: Save to `songs/` in the user data folder, Save as to a
+//! folder picked, Load and Import, as `.odbox` files; Export song, a project
+//! file of one song.
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use ordrumbox_core::json::{self, Value};
+use ordrumbox_core::json::{self, Object, Value};
 
 use super::Session;
 use super::session_confirm::Pending;
@@ -12,7 +13,7 @@ use crate::menu_action::MenuAction;
 use crate::panel::Rect;
 use crate::panel::{Dropdown, Id};
 use crate::store;
-use ordrumbox_core::Library;
+use ordrumbox_core::{Library, ProjectRecord};
 use std::path::Path;
 
 fn now_ms() -> f64 {
@@ -83,22 +84,32 @@ impl Session {
 
     /// Save as: the project to `path`.
     pub(super) fn save_project_as(&mut self, path: &Path) {
-        self.write_project(path, "savedAt", ("saved", "Save failed"));
-    }
-
-    /// Export: the project to `path`.
-    pub(super) fn export_project(&mut self, path: &Path) {
-        self.write_project(path, "exportedAt", ("exported", "not exported"));
-    }
-
-    /// The project to `path`, stamped under `stamp`; the message says it was
-    /// `done` or that `failure` happened.
-    fn write_project(&mut self, path: &Path, stamp: &str, (done, failure): (&str, &str)) {
         let name = self.project_name();
-        self.message = match store::save_project(path, &self.project_record(stamp)) {
-            Ok(()) => format!("Project \"{name}\" {done} to {}", path.display()),
-            Err(e) => format!("{failure}: {}: {e}", path.display()),
+        self.message = match store::save_project(path, &self.project_record("savedAt")) {
+            Ok(()) => format!("Project \"{name}\" saved to {}", path.display()),
+            Err(e) => format!("Save failed: {}: {e}", path.display()),
         };
+    }
+
+    /// The file of song `s` alone: the song, its patterns and the synth
+    /// presets they play (`Library::song_record`). `None` past the last song.
+    pub(super) fn song_record(&self, s: usize, stamp: &str) -> Option<Value> {
+        self.editor.library().song_record(s, self.synths.presets.as_object(), (stamp, now_ms()))
+    }
+
+    /// Export song: the selected song alone to `path`.
+    pub(super) fn export_song(&mut self, path: &Path) {
+        self.message = match self.write_song(self.editor.selected_song(), path) {
+            Ok(message) | Err(message) => message,
+        };
+    }
+
+    /// Song `s` alone to `path`; what was written, or why not.
+    pub(super) fn write_song(&self, s: usize, path: &Path) -> Result<String, String> {
+        let name = self.editor.library().songs.get(s).ok_or("no song to export")?.name.clone();
+        let record = self.song_record(s, "exportedAt").ok_or("no song to export")?;
+        store::save_project(path, &record).map_err(|e| format!("not exported: {}: {e}", path.display()))?;
+        Ok(format!("Song \"{name}\" exported to {}", path.display()))
     }
 
     /// A saved project chosen in the Open list.
@@ -139,22 +150,61 @@ impl Session {
         self.after_history(None);
     }
 
+    /// The project file at `path`, read.
+    fn project_file(&self, path: &Path) -> Result<ProjectRecord, String> {
+        let text = std::fs::read_to_string(path).map_err(|e| format!("Load failed: {}: {e}", path.display()))?;
+        let value = json::parse(&text).map_err(|e| format!("Load failed: {e}"))?;
+        Library::from_project_record(&value, &self.editor.library().info).ok_or_else(|| "Invalid project file".into())
+    }
+
+    /// Import song: the song of the song file at `path` added to the
+    /// project with its patterns, its synth presets joining the library's
+    /// own (one undo step), and selected; what was added, or why not.
+    pub(super) fn import_song(&mut self, path: &Path) -> Result<String, String> {
+        let record = self.project_file(path)?;
+        let synths = record.library.synths.clone().map(|presets| self.with_own_synths(presets));
+        let imported = self.editor.import_song(&record.library, synths)?;
+        self.after_history(None);
+        let mut message =
+            format!("Song \"{}\" imported with {} new pattern(s)", imported.name, imported.added_pattern_count);
+        if !imported.renamed.is_empty() {
+            let renamed: Vec<String> = imported.renamed.iter().map(|(from, to)| format!("{from} → {to}")).collect();
+            message += &format!("; renamed, as the project has those names: {}", renamed.join(", "));
+        }
+        if let Some(repaired) = record.report.summary(&path.file_name().unwrap_or_default().to_string_lossy()) {
+            message += &format!("; {repaired}");
+        }
+        Ok(message)
+    }
+
     /// Read a project file and put it in the place of the library
     /// (one undo step); its name, and what had to be repaired.
     pub(super) fn read_project_file(&mut self, path: &Path) -> Result<OpenedProject, String> {
-        let text = std::fs::read_to_string(path).map_err(|e| format!("Load failed: {}: {e}", path.display()))?;
-        let value = json::parse(&text).map_err(|e| format!("Load failed: {e}"))?;
-        let library_info = &self.editor.library().info;
-        let record =
-            ordrumbox_core::Library::from_project_record(&value, library_info).ok_or("Invalid project file")?;
+        let record = self.project_file(path)?;
         let fallback = path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
         let name = record.name.clone().unwrap_or(fallback);
         let mut library = record.library;
         library.info.insert("name", Value::from(name.as_str()));
+        library.synths = library.synths.map(|presets| self.with_own_synths(presets));
         self.editor.load_library(library, record.selected_song);
         self.show_library_put(record.selected_pattern);
         let repaired = record.report.summary(&path.file_name().unwrap_or_default().to_string_lossy());
         Ok(OpenedProject { name, repaired })
+    }
+
+    /// The library's own synth presets with those of a song file, `presets`,
+    /// joined or replacing them: opening a song keeps the other presets.
+    /// One the assets hold as it is stays theirs.
+    fn with_own_synths(&self, presets: Object) -> Object {
+        let mut own = self.editor.library().synths.clone().unwrap_or_default();
+        for (key, preset) in presets.iter() {
+            if self.synths.assets.get(key) == Some(preset) {
+                own.remove(key);
+            } else {
+                own.insert(key, preset.clone());
+            }
+        }
+        own
     }
 }
 
@@ -183,6 +233,7 @@ mod tests {
     use super::super::OverlayKey;
     use super::*;
     use crate::menu::Command;
+    use crate::picker::Export;
     use crate::session::session_song::tests::{clips, session};
 
     #[test]
@@ -199,13 +250,16 @@ mod tests {
         s.overlay_key(OverlayKey::Escape);
         assert!(!path.exists());
 
-        for (command, stamp) in [(Command::SaveProjectAs, "savedAt"), (Command::ExportProject, "exportedAt")] {
+        let song_path = dir.join("s.odbox");
+        for (command, path, stamp) in
+            [(Command::SaveProjectAs, &path, "savedAt"), (Command::ExportSong, &song_path, "exportedAt")]
+        {
             s.run(command);
             s.overlay_key(OverlayKey::Enter);
             assert!(!s.overlay_open());
             assert!(s.message.contains(&path.display().to_string()), "{}", s.message);
-            assert!(std::fs::read_to_string(&path).unwrap().contains(stamp), "{command:?}");
-            std::fs::remove_file(&path).unwrap();
+            assert!(std::fs::read_to_string(path).unwrap().contains(stamp), "{command:?}");
+            std::fs::remove_file(path).unwrap();
         }
         std::fs::remove_dir_all(dir).unwrap();
     }
@@ -215,11 +269,11 @@ mod tests {
         let mut s = session();
         let dir = ordrumbox_test_support::scratch_dir("song-replace");
         s.chrome.last_dir = Some(dir.clone());
-        let path = dir.join(s.project_file_name());
+        let path = dir.join(s.export_file_name(Export::Song).unwrap());
         std::fs::write(&path, "old").unwrap();
 
         // Escape keeps the file.
-        s.run(Command::ExportProject);
+        s.run(Command::ExportSong);
         s.overlay_key(OverlayKey::Enter);
         assert!(s.overlay_open());
         s.overlay_key(OverlayKey::Escape);
@@ -227,19 +281,80 @@ mod tests {
         assert_eq!(std::fs::read_to_string(&path).unwrap(), "old");
 
         // Enter is the default button: it keeps too.
-        s.run(Command::ExportProject);
+        s.run(Command::ExportSong);
         s.overlay_key(OverlayKey::Enter);
         s.overlay_key(OverlayKey::Enter);
         assert!(!s.overlay_open());
         assert_eq!(std::fs::read_to_string(&path).unwrap(), "old");
 
         // Arrows move to "Replace it", Enter runs it.
-        s.run(Command::ExportProject);
+        s.run(Command::ExportSong);
         s.overlay_key(OverlayKey::Enter);
         s.overlay_key(OverlayKey::Move(1));
         s.overlay_key(OverlayKey::Enter);
         assert!(!s.overlay_open());
         assert!(std::fs::read_to_string(&path).unwrap().contains("exportedAt"));
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn an_exported_song_opens_alone_and_keeps_the_other_synth_presets() {
+        let (library, _) = Library::parse(
+            r#"{"songs":[{"name":"s","clips":[{"pattern":"b"}]},{"name":"other","clips":[{"pattern":"a"}]}],
+                "patterns":[{"name":"a"},{"name":"b","tracks":[{"name":"BASS","useSynth":true,"synthPreset":"lead"}]}]}"#,
+        )
+        .unwrap();
+        let mut s = Session::new(library, crate::kits::KitSet::empty(), Vec::new());
+        let lead = json::parse(r#"{"vco1":{"gain":0.5}}"#).unwrap();
+        s.put_synths(&[("lead", Some(lead.clone())), ("pad", Some(lead.clone()))], "Presets".into(), None);
+        let dir = ordrumbox_test_support::scratch_dir("song-export");
+        let path = dir.join("s.odbox");
+        s.message = s.write_song(0, &path).unwrap();
+        assert_eq!(s.message, format!("Song \"s\" exported to {}", path.display()));
+
+        // Another preset under the same key, one deleted: the song's comes back, the other stays.
+        let other = json::parse(r#"{"vco1":{"gain":0.1}}"#).unwrap();
+        s.put_synths(&[("lead", Some(other))], "Other lead".into(), None);
+        s.put_synths(&[("pad", None)], "No pad".into(), None);
+        s.put_synths(&[("keep", Some(lead.clone()))], "Keep".into(), None);
+        s.load_project_file(&path);
+        assert_eq!(s.message, "Project \"s\" opened");
+        let library = s.editor.library();
+        assert_eq!(library.songs.iter().map(|song| song.name.as_str()).collect::<Vec<_>>(), ["s"]);
+        assert_eq!(library.patterns.iter().map(|p| p.id.as_str()).collect::<Vec<_>>(), ["b"]);
+        s.refresh_synths();
+        assert_eq!(s.synths.presets.get("lead"), Some(&lead));
+        assert_eq!(s.synths.presets.get("keep"), Some(&lead));
+        assert_eq!(s.synths.presets.get("pad"), None, "a preset the song does not play is not in its file");
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn an_imported_song_joins_the_project() {
+        let mut s = session();
+        let dir = ordrumbox_test_support::scratch_dir("song-import");
+        let path = dir.join("s.odbox");
+        s.write_song(0, &path).unwrap();
+        let lead = json::parse(r#"{"vco1":{"gain":0.5}}"#).unwrap();
+        let mut record = json::parse(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        record
+            .as_object_mut()
+            .unwrap()
+            .insert("synthPresets", json::parse(r#"{"lead":{"vco1":{"gain":0.5}}}"#).unwrap());
+        std::fs::write(&path, record.to_json()).unwrap();
+        s.commit_text(Id::ProjectName, "mine");
+
+        s.picked(crate::picker::Purpose::ImportSong, path.clone());
+        assert_eq!(s.message, "Song \"s 2\" imported with 0 new pattern(s)");
+        let library = s.editor.library();
+        assert_eq!(library.songs.iter().map(|song| song.name.as_str()).collect::<Vec<_>>(), ["s", "s 2"]);
+        assert_eq!(library.patterns.len(), 2, "b, the same, is played from the project");
+        assert_eq!(s.editor.selected_song(), 1);
+        assert_eq!(s.project_name(), "mine", "the project stays");
+        s.refresh_synths();
+        assert_eq!(s.synths.presets.get("lead"), Some(&lead));
+        s.undo();
+        assert_eq!(s.editor.library().songs.len(), 1);
         std::fs::remove_dir_all(dir).unwrap();
     }
 

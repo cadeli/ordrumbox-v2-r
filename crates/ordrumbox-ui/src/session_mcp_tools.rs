@@ -61,10 +61,16 @@ impl Session {
                 let path = dir.join(self.project_file_name());
                 self.mcp_write_project(&path, "savedAt")
             }
-            "exportProject" => {
-                let path =
-                    store::exports_dir().ok_or("no user data folder to export to")?.join(self.project_file_name());
-                self.mcp_write_project(&path, "exportedAt")
+            "exportSong" => {
+                let s = find_song(&self.editor, args)?;
+                let path = self.mcp_export_path(Export::Song, 0, s)?;
+                self.message = self.write_song(s, &path)?;
+                Ok(exported(&path, self.message.clone()))
+            }
+            "importSong" => {
+                let path = Path::new(text(args, "filePath")?.trim());
+                self.message = self.import_song(path)?;
+                Ok(object([("message", Value::from(self.message.clone()))]))
             }
             "listSavedProjects" => {
                 let names = self.mcp_saved_projects()?.into_iter().map(|(name, _)| Value::from(name)).collect();

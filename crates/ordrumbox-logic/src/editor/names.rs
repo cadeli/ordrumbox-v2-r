@@ -58,7 +58,7 @@ impl Editor {
 
     /// `base`, else the first free `base 2`, `base 3`… among the patterns.
     pub(super) fn free_pattern_name_from(&self, base: &str) -> String {
-        first_free(numbered(base), |name| is_pattern_name_taken(&self.library.patterns, name, None))
+        free_pattern_name_in(&self.library.patterns, base)
     }
 
     /// `base`, else the first free `base 2`, `base 3`… among the songs
@@ -66,6 +66,11 @@ impl Editor {
     pub(super) fn free_song_name_from(&self, base: &str) -> String {
         first_free(numbered(base), |name| self.library.songs.iter().any(|song| same_name(&song.name, name)))
     }
+}
+
+/// `base`, else the first free `base 2`, `base 3`… among `patterns`.
+pub(super) fn free_pattern_name_in(patterns: &[Pattern], base: &str) -> String {
+    first_free(numbered(base), |name| is_pattern_name_taken(patterns, name, None))
 }
 
 /// `base`, else the first free `base 2`, `base 3`… among `tracks`.
