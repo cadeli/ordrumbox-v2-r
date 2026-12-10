@@ -258,24 +258,24 @@ fn live_menu(s: &MenuState) -> Menu {
             check("Evolve (every track)", "", C::AutoAll, p, s.auto_all),
             check("Perform auto", "", C::PerformAuto, p, s.perform_auto),
             Item::Separator,
-            command("Fill on the next loop", "Shift+F5", C::Perform(Trigger::Fill), s.plays_pattern),
-            command("Drop on the next loop", "Shift+F6", C::Perform(Trigger::Drop), s.plays_pattern),
-            command("Sweep on the next loop", "Shift+F7", C::Perform(Trigger::Sweep), s.plays_pattern),
-            command("Echo on the next loop", "Shift+F8", C::Perform(Trigger::Echo), s.plays_pattern),
-            command("Swap on the next loop", "Shift+F9", C::Perform(Trigger::Swap), s.plays_pattern),
+            command("Fill on the beat", "Shift+F5", C::Perform(Trigger::Fill), s.plays_pattern),
+            command("Drop on the beat", "Shift+F6", C::Perform(Trigger::Drop), s.plays_pattern),
+            command("Sweep on the beat", "Shift+F7", C::Perform(Trigger::Sweep), s.plays_pattern),
+            command("Echo on the beat", "Shift+F8", C::Perform(Trigger::Echo), s.plays_pattern),
+            command("Swap on the beat", "Shift+F9", C::Perform(Trigger::Swap), s.plays_pattern),
         ],
     };
     // The triggers without a key.
     let unkeyed = Trigger::ALL.into_iter().filter(|t| !Trigger::KEYED.contains(t));
-    menu.items.extend(unkeyed.map(|t| command(on_next_loop(t), "", C::Perform(t), s.plays_pattern)));
+    menu.items.extend(unkeyed.map(|t| command(on_the_beat(t), "", C::Perform(t), s.plays_pattern)));
     menu
 }
 
-/// The menu's text for `trigger`: "Octave on the next loop".
-fn on_next_loop(trigger: Trigger) -> String {
+/// The menu's text for `trigger`: "Octave on the beat".
+fn on_the_beat(trigger: Trigger) -> String {
     let label = trigger.label();
     let (first, rest) = label.split_at(label.len().min(1));
-    format!("{first}{} on the next loop", rest.to_lowercase())
+    format!("{first}{} on the beat", rest.to_lowercase())
 }
 
 fn play_menu(s: &MenuState) -> Menu {

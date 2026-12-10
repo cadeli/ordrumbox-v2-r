@@ -335,8 +335,8 @@ pub enum TriggerLight {
     /// Neither armed nor playing.
     #[default]
     Off,
-    /// Armed for the next loop, or its loop plays outside the move's span
-    /// (a fill before its last beat).
+    /// Waiting for its beat or for the next loop, or its loop plays outside
+    /// the move's span (a fill before its last beat).
     Armed,
     /// Its move is heard now.
     Heard,

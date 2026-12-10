@@ -17,7 +17,7 @@ use std::ops::Range;
 
 use crate::automation::{AutomationKind, AutomationTarget};
 use crate::pattern_engine::{loop_occurrences, pattern_ticks, track_loop_steps};
-use crate::steps::{absolute_step, step_to_tick};
+use crate::steps::{TICK, absolute_step, step_to_tick};
 use crate::{Note, Pattern, Track};
 
 pub use trigger::Trigger;
@@ -153,6 +153,34 @@ impl Move {
         self.kind
     }
 
+    /// What it does over `ticks` only; `None` when none of it falls there.
+    /// A move over a span keeps its levels and hits over what is left of it
+    /// (a sweep opens over less time), a replay keeps its notes where they
+    /// were; a swap is kept whole, its two beats inside `ticks`, or not at all.
+    #[must_use]
+    pub fn within(&self, ticks: &Range<u32>) -> Option<Self> {
+        if let MoveKind::Swap { beats } = self.kind {
+            let is_inside = |beat: u32| {
+                let start = beat.saturating_mul(TICK);
+                ticks.start <= start && start.saturating_add(TICK) <= ticks.end
+            };
+            return beats.into_iter().all(is_inside).then(|| self.clone());
+        }
+        let (start, end) = (self.ticks.start.max(ticks.start), self.ticks.end.min(ticks.end));
+        if start >= end {
+            return None;
+        }
+        let kind = match self.kind {
+            MoveKind::Replay { from, source_ticks } => {
+                let cut = start - self.ticks.start;
+                let source_ticks = source_ticks.saturating_sub(cut).min(end - start);
+                MoveKind::Replay { from: from.saturating_add(cut), source_ticks }
+            }
+            kind => kind,
+        };
+        Some(Self { track_index: self.track_index, ticks: start..end, kind })
+    }
+
     /// The level it sets `target` of `track_index` to on `tick`, if it does.
     fn level_at(&self, track_index: usize, target: AutomationTarget, tick: u32) -> Option<f64> {
         let MoveKind::Level { target: own, from, to } = self.kind else { return None };
@@ -200,6 +228,12 @@ impl LoopVariation {
     /// Add the moves of `other` after its own.
     pub fn append(&mut self, other: Self) {
         self.moves.extend(other.moves);
+    }
+
+    /// Its moves over `ticks` only ([`Move::within`]).
+    #[must_use]
+    pub fn within(&self, ticks: &Range<u32>) -> Self {
+        Self { moves: self.moves.iter().filter_map(|m| m.within(ticks)).collect() }
     }
 
     #[must_use]
@@ -359,6 +393,39 @@ mod tests {
         assert_eq!(Move::ghost(0, 7, 2.0).kind(), MoveKind::Ghost { share: 1.0 });
         assert_eq!(Move::ghost(0, 7, 0.5).ticks(), 7..8);
         assert_eq!(Move::double(0, 0..9, 12, -1.0).kind(), MoveKind::Double { offset_ticks: 12, share: 0.0 });
+    }
+
+    #[test]
+    fn a_move_is_cut_to_the_ticks_it_plays_over() {
+        let mute = Move::mute(1, 96..384);
+        assert_eq!(mute.within(&(192..u32::MAX)).map(|m| m.ticks()), Some(192..384));
+        assert_eq!(mute.within(&(0..192)).map(|m| m.ticks()), Some(96..192));
+        assert_eq!(mute.within(&(384..u32::MAX)), None, "over before");
+        let sweep = Move::level(0, 0..384, AutomationTarget::Cutoff, 0.2, 1.0).unwrap();
+        let rest = sweep.within(&(192..u32::MAX)).unwrap();
+        assert_eq!((rest.ticks(), rest.kind()), (192..384, sweep.kind()), "the sweep opens over what is left");
+        let mut variation = LoopVariation::new();
+        variation.push(mute);
+        variation.push(Move::ghost(2, 10, 0.5));
+        let cut = variation.within(&(96..u32::MAX));
+        assert_eq!(cut.moves().len(), 1, "the ghost note before is gone");
+    }
+
+    #[test]
+    fn a_replay_cut_keeps_its_notes_where_they_were() {
+        let replay = Move::replay(0, 288..384, 0, 96);
+        let cut = replay.within(&(312..u32::MAX)).unwrap();
+        assert_eq!((cut.ticks(), cut.kind()), (312..384, MoveKind::Replay { from: 24, source_ticks: 72 }));
+        let ended = replay.within(&(0..300)).unwrap();
+        assert_eq!((ended.ticks(), ended.kind()), (288..300, MoveKind::Replay { from: 0, source_ticks: 12 }));
+    }
+
+    #[test]
+    fn a_swap_is_kept_whole_or_not_at_all() {
+        let swap = Move::swap(0, 0..4 * TICK, [1, 3]);
+        assert_eq!(swap.within(&(TICK..u32::MAX)), Some(swap.clone()), "both beats ahead");
+        assert_eq!(swap.within(&(2 * TICK..u32::MAX)), None, "beat 1 has played");
+        assert_eq!(swap.within(&(0..3 * TICK)), None, "beat 3 is cut");
     }
 
     #[test]

@@ -16,6 +16,9 @@
 - **Grooves**: seven new presets: Pushed, Ghost notes, Funk 16th, House 16th, Samba, Loose and Drunk.
 
 ### Changed
+- **Perform triggers on the beat**: a trigger pressed while a pattern plays starts on the next beat of the loop
+  playing, in time, and plays to the end of the loop; it no longer waits for the next loop (a fill or an echo,
+  on the last beat, still does when pressed during it). Pressed again while heard, it stops on the next beat.
 - **One logo, in the live bar**: the orDrumbox logo sits at the window's foot, larger, right of the LIVE card, in
   every view, when the window is wide enough; the menu bar no longer shows it. It left the grid's lane and the synth editor's head, and the emblem card left the synth editor,
   whose master card now reaches the right edge.

@@ -165,9 +165,11 @@ that play: 1–9 (mute, Shift: solo) and Q–P (hear a track) are read by their 
   Generate tab (**Evolve**, **Lock**, one turning the other off) or **Pattern > Track in
   Evolve** / **Lock the track** set it.
 - **Perform**: twelve triggers to play the pattern live, without touching its notes. One
-  pressed while a pattern plays is armed for the next loop and plays on that loop only;
-  pressed again before, it is called off (pressed in the last tenth of a second of a loop,
-  it waits for the loop after). **FILL** (**Shift F5**): a roll on the loop's last
+  pressed while a pattern plays starts on the next beat, in time, and plays to the end of the
+  loop (a tenth of a second before a beat, it waits for the beat after). One whose move falls
+  on a beat already past (FILL, ECHO and REPEAT on the last beat, pressed during it) plays on
+  the next loop. Pressed again while it is heard, it stops on the next beat; before it is
+  heard, it is called off. A SWAP pressed during the loop trades only notes still to come. **FILL** (**Shift F5**): a roll on the loop's last
   beat, louder and louder, the other drums out: the snare's, else a clap's, a percussion's,
   a cowbell's, a hat's or the kick's. **DROP** (**Shift F6**): the kick and the bass out for the loop. **SWEEP**
   (**Shift F7**): a low-pass filter opening over the loop, on the tracks without a filter of
@@ -183,7 +185,7 @@ that play: 1–9 (mute, Shift: solo) and Q–P (hear a track) are read by their 
   track; **Half**, the drums at half time, the first half of the loop stretched over it;
   **Reverse**, the steps of a drum played back to front. Each draws its track, or its notes,
   anew at each loop. Several can be armed for the same loop. A button lights in yellow
-  while armed and while its loop plays, in green while its move is heard (the last beat for
+  while it waits for its beat or its loop, in green while its move is heard (the last beat for
   FILL, ECHO and REPEAT, the whole loop for the others). They are in the live bar and the **Live** menu;
   not in song mode. The Perform LED of the live bar, left of LIVE (lit while on), or **Live > Perform auto**,
   lets the pattern do it alone as it

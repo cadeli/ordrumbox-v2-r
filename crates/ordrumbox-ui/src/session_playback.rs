@@ -3,18 +3,20 @@
 //! of a pattern in auto mode posted ahead. The session reaches the engine
 //! only through it.
 
+use ordrumbox_core::pattern_engine::pattern_ticks;
 use ordrumbox_core::{AutomationTarget, Track, Trigger};
 use ordrumbox_engine::{Controller, HostMix, HostTransport, Mode, PatternLoop, Position, SongLoop};
 use ordrumbox_logic::Editor;
 use ordrumbox_logic::generate::{self, Structure};
 
-use super::session_perform::PerformQueue;
+use super::session_perform::{PerformQueue, Press, PressAt};
 use crate::audio_output::{AudioOutput, DeviceList, StartOutput};
 use crate::panel::TriggerLight;
 
-/// A trigger is not posted with the next loop this close to it, in seconds:
-/// the engine, a block of sound ahead of the position it published, may have
-/// started that loop already and would drop it. It waits for the loop after.
+/// A trigger is not posted with the next loop, nor started or stopped on a
+/// beat, this close to it, in seconds: the engine, a block of sound ahead of
+/// the position it published, may have started it already. It waits for the
+/// loop, or the beat, after.
 const LATE_SECONDS: f64 = 0.1;
 
 /// The next loop of a pattern in auto mode, posted ahead to the engine. Its
@@ -328,8 +330,8 @@ impl Playback {
         let element = self.structure.element(pass);
         self.perform.plan(pass, generate::plan_triggers(pattern, pass, &element));
         let mut variation = generate::plan_loop(pattern, pass, &element);
-        let triggers = self.perform.posted_with(pass);
-        variation.append(Trigger::variation(triggers, pattern, &mut generate::trigger_rng(pattern, pass)));
+        let cues = self.perform.posted_with(pass);
+        variation.append(Trigger::variation_within(cues, pattern, &mut generate::trigger_rng(pattern, pass)));
         controller.set_variation(pass, variation);
     }
 
@@ -339,23 +341,51 @@ impl Playback {
         Some((controller.position()?.pass, controller.playing_pattern()?))
     }
 
-    /// `trigger` armed for the next loop, or disarmed; whether it is armed now.
-    pub(super) fn toggle_trigger(&mut self, trigger: Trigger) -> bool {
-        self.perform.toggle(trigger, self.position().map(|at| at.pass))
+    /// `trigger` pressed ([`PerformQueue::toggle`]); the pass playing is
+    /// built again when what it plays changed.
+    pub(super) fn toggle_trigger(&mut self, editor: &Editor, trigger: Trigger) -> Press {
+        let at = self.press_at(editor);
+        let before = at.map(|at| self.perform.posted_with(at.pass).to_vec());
+        let press = self.perform.toggle(trigger, at);
+        let is_changed = at.is_some_and(|at| before.as_deref() != Some(self.perform.posted_with(at.pass)));
+        if is_changed && let Some((pass, p)) = self.playing_pass() {
+            self.vary(editor, p, pass);
+            if let Some(controller) = &mut self.controller {
+                controller.refresh(editor.library());
+            }
+        }
+        press
+    }
+
+    /// Where a press of a trigger falls in the pattern playing (`None`:
+    /// stopped, in song mode, or before its first pass).
+    fn press_at(&self, editor: &Editor) -> Option<PressAt> {
+        let (pass, p) = self.playing_pass()?;
+        let controller = self.controller.as_ref()?;
+        let pattern = editor.library().patterns.get(p)?;
+        Some(PressAt {
+            pass,
+            tick: controller.pattern_tick()?,
+            next_beat: controller.next_beat(LATE_SECONDS),
+            loop_ticks: u32::try_from(pattern_ticks(pattern)).unwrap_or(u32::MAX),
+        })
     }
 
     /// How `trigger`'s button lights, the pattern playing `loop_ticks`
-    /// long: heard while its loop plays the span of its move, else armed
-    /// while it is armed or posted.
+    /// long: heard while its loop plays the span of its move over the
+    /// ticks it plays, else armed while it is armed or plays ahead.
     pub(super) fn trigger_light(&self, trigger: Trigger, loop_ticks: u32) -> TriggerLight {
-        let position = self.position();
-        if !self.perform.is_lit(trigger, position.map(|at| at.pass)) {
+        // A pass at its last frame is over: its last tick does not light it.
+        let position = self.position().filter(|at| at.frame < at.frames);
+        let playing = position.zip(self.pattern_tick()).map(|(at, tick)| (at.pass, tick));
+        if !self.perform.is_lit(trigger, playing) {
             return TriggerLight::Off;
         }
-        let is_heard = position.is_some_and(|at| {
-            let tick = at.frame * u64::from(loop_ticks) / at.frames.max(1);
+        let is_heard = playing.is_some_and(|(pass, tick)| {
             let span = trigger.span(loop_ticks);
-            self.perform.plays_in(trigger, at.pass) && (u64::from(span.start)..u64::from(span.end)).contains(&tick)
+            self.perform
+                .ticks_in(trigger, pass)
+                .is_some_and(|ticks| (span.start.max(ticks.start)..span.end.min(ticks.end)).contains(&tick))
         });
         if is_heard { TriggerLight::Heard } else { TriggerLight::Armed }
     }

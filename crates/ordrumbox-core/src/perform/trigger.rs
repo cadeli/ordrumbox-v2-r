@@ -47,7 +47,7 @@ const FILL_FAMILIES: [InstrumentFamily; 6] = [
     InstrumentFamily::Kick,
 ];
 
-/// A move played by hand, on the next loop.
+/// A move played by hand: from the next beat of the loop playing, else on the next loop.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Trigger {
     Fill,
@@ -194,9 +194,21 @@ impl Trigger {
     /// The moves of `triggers` over one loop of `pattern`, `rng` drawing those left to chance.
     #[must_use]
     pub fn variation(triggers: &[Self], pattern: &Pattern, rng: &mut Rng) -> LoopVariation {
+        let whole: Vec<(Self, Range<u32>)> = triggers.iter().map(|&trigger| (trigger, 0..u32::MAX)).collect();
+        Self::variation_within(&whole, pattern, rng)
+    }
+
+    /// The moves of each trigger of `cues` over one loop of `pattern`, kept
+    /// to its ticks ([`LoopVariation::within`]): one played from a beat of
+    /// the loop, or stopped on one. `rng` draws as for [`Self::variation`],
+    /// whatever the ticks: a trigger cut plays what it would have played.
+    #[must_use]
+    pub fn variation_within(cues: &[(Self, Range<u32>)], pattern: &Pattern, rng: &mut Rng) -> LoopVariation {
         let mut variation = LoopVariation::new();
-        for trigger in triggers {
-            trigger.add_to(pattern, rng, &mut variation);
+        for (trigger, ticks) in cues {
+            let mut moves = LoopVariation::new();
+            trigger.add_to(pattern, rng, &mut moves);
+            variation.append(moves.within(ticks));
         }
         variation
     }

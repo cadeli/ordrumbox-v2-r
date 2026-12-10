@@ -295,7 +295,7 @@ pub const LIVE: Rgb = LIME;
 /// the user is (the active tab, view or mode) is not this yellow: it is the
 /// selected ground with an [`ACCENT`] frame round it.
 pub const VALUE: Rgb = YELLOW;
-/// What waits for its moment: a Perform trigger armed for the next loop,
+/// What waits for its moment: a Perform trigger waiting for its beat or its loop,
 /// drawn hollow, then filled in [`LIVE`] green once it is heard.
 pub const ARMED: Rgb = ORANGE;
 /// What varies by itself: a note's probability or cycle, a random trig

@@ -1,10 +1,15 @@
-//! Perform mode's triggers played by hand (FILL, DROP, SWEEP, ECHO): one
-//! pressed while a pattern plays is armed, and posted at once with the next
-//! loop (built again if the engine already has it). A trigger lights while
-//! armed and while its loop plays, in another colour while its move is
-//! heard. Pressed again before its loop: called off, and that loop built
-//! again without it. In Perform mode by itself, the triggers a loop plays
-//! light the same way, from when that loop is posted.
+//! Perform mode's triggers played by hand (FILL, DROP, SWEEP, ECHO...): one
+//! pressed while a pattern plays starts on the next beat of the loop
+//! playing, which is built again with it, and plays to the loop's end; its
+//! span past (a fill's last beat started), it is armed for the next loop and
+//! posted at once with it (built again if the engine already has it).
+//! Pressed again while it plays, it stops on the next beat; before it is
+//! heard, it is called off. A trigger lights while armed and while it plays
+//! its loop, in another colour while its move is heard. In Perform mode by
+//! itself, the triggers a loop plays light the same way, from when that loop
+//! is posted.
+
+use std::ops::Range;
 
 use ordrumbox_core::Trigger;
 use ordrumbox_core::pattern_engine::pattern_ticks;
@@ -13,12 +18,43 @@ use ordrumbox_logic::generate;
 use super::Session;
 use crate::panel::TriggerLight;
 
+/// A trigger posted with a loop, with the ticks of its pattern it plays over
+/// in it: the whole loop, else from the beat it was pressed before, or up to
+/// the one it was pressed again before.
+pub(super) type Cue = (Trigger, Range<u32>);
+
+/// The ticks of a whole loop, for a cue.
+const WHOLE_LOOP: Range<u32> = 0..u32::MAX;
+
+/// Where a press falls: the pass playing, the tick of its pattern it is at,
+/// the next beat a move can start or stop on in it, and the ticks of its pattern.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct PressAt {
+    pub(super) pass: u64,
+    pub(super) tick: u32,
+    pub(super) next_beat: Option<u32>,
+    pub(super) loop_ticks: u32,
+}
+
+/// What a press of a trigger did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Press {
+    /// Armed for the next loop.
+    Armed,
+    /// Plays in the loop playing from the next beat.
+    Started,
+    /// Stops on the next beat of the loop playing.
+    Stopped,
+    /// Called off before it was heard.
+    CalledOff,
+}
+
 /// The triggers armed, those posted with a loop, and those Perform mode
 /// plays by itself in a loop, by pass number.
 #[derive(Debug, Default)]
 pub(super) struct PerformQueue {
     armed: Vec<Trigger>,
-    posted: Vec<(u64, Vec<Trigger>)>,
+    posted: Vec<(u64, Vec<Cue>)>,
     /// Drawn by Perform mode itself: lit, never called off by a press.
     planned: Vec<(u64, Vec<Trigger>)>,
     /// A trigger was called off from a loop posted: it is to be posted again.
@@ -26,21 +62,62 @@ pub(super) struct PerformQueue {
 }
 
 impl PerformQueue {
-    /// `trigger` armed, or called off when it was armed or posted with a
-    /// loop to come (pass `playing` plays); whether it is armed now.
-    pub(super) fn toggle(&mut self, trigger: Trigger, playing: Option<u64>) -> bool {
+    /// `trigger` pressed, `at` where the pattern plays (`None`: before it
+    /// does): armed, started or stopped on the next beat, or called off.
+    pub(super) fn toggle(&mut self, trigger: Trigger, at: Option<PressAt>) -> Press {
         if let Some(i) = self.armed.iter().position(|&t| t == trigger) {
             self.armed.remove(i);
-            return false;
+            return Press::CalledOff;
         }
-        let to_come = |n: u64| playing.is_some_and(|at| n > at);
-        if let Some((_, triggers)) = self.posted.iter_mut().find(|(n, t)| to_come(*n) && t.contains(&trigger)) {
-            triggers.retain(|&t| t != trigger);
+        if let Some(press) = at.and_then(|at| self.press_playing(trigger, at)) {
+            return press;
+        }
+        let to_come = |n: u64| at.is_some_and(|at| n > at.pass);
+        let posted = self.posted.iter_mut().find(|(n, cues)| to_come(*n) && cues.iter().any(|(t, _)| *t == trigger));
+        if let Some((_, cues)) = posted {
+            cues.retain(|(t, _)| *t != trigger);
             self.is_withdrawn = true;
-            return false;
+            return Press::CalledOff;
+        }
+        if let Some(at) = at
+            && let Some(beat) = at.next_beat
+            && trigger.span(at.loop_ticks).end > beat
+        {
+            self.cue(at.pass, (trigger, beat..u32::MAX));
+            return Press::Started;
         }
         self.armed.push(trigger);
-        true
+        Press::Armed
+    }
+
+    /// A press of `trigger` while its loop plays it (`None`: it does not,
+    /// or no more): called off before it is heard, else stopped on the
+    /// next beat, if the loop has one.
+    fn press_playing(&mut self, trigger: Trigger, at: PressAt) -> Option<Press> {
+        let span = trigger.span(at.loop_ticks);
+        let (_, cues) = self.posted.iter_mut().find(|(n, _)| *n == at.pass)?;
+        let i = cues.iter().position(|(t, ticks)| *t == trigger && ticks.end.min(span.end) > at.tick)?;
+        if cues[i].1.start.max(span.start) > at.tick {
+            cues.remove(i);
+            return Some(Press::CalledOff);
+        }
+        let beat = at.next_beat?;
+        let ticks = &mut cues[i].1;
+        ticks.end = ticks.end.min(beat);
+        Some(Press::Stopped)
+    }
+
+    /// `cue` posted with pass `pass`, in place of one of its trigger there
+    /// before (played out): what it draws stays the same.
+    fn cue(&mut self, pass: u64, cue: Cue) {
+        let Some((_, cues)) = self.posted.iter_mut().find(|(n, _)| *n == pass) else {
+            self.posted.push((pass, vec![cue]));
+            return;
+        };
+        match cues.iter_mut().find(|(t, _)| *t == cue.0) {
+            Some(own) => *own = cue,
+            None => cues.push(cue),
+        }
     }
 
     /// Whether the loop to come is to be posted again: a trigger armed, or one called off.
@@ -48,31 +125,24 @@ impl PerformQueue {
         !self.armed.is_empty() || self.is_withdrawn
     }
 
-    /// The triggers armed, now posted with pass `pass`, with those posted
-    /// with it before: all the triggers `pass` plays. Those of passes before
-    /// the one playing are forgotten.
+    /// The triggers armed, now posted with pass `pass` for its whole loop,
+    /// with those posted with it before: all the triggers `pass` plays.
+    /// Those of passes before the one playing are forgotten.
     pub(super) fn post(&mut self, pass: u64, playing: Option<u64>) -> Vec<Trigger> {
         self.is_withdrawn = false;
         self.posted.retain(|(n, _)| playing.is_some_and(|at| *n >= at));
         self.planned.retain(|(n, _)| playing.is_some_and(|at| *n >= at));
-        let mut triggers = match self.posted.iter().position(|(n, _)| *n == pass) {
-            Some(i) => self.posted.remove(i).1,
-            None => Vec::new(),
-        };
         for trigger in std::mem::take(&mut self.armed) {
-            if !triggers.contains(&trigger) {
-                triggers.push(trigger);
+            if !self.posted_with(pass).iter().any(|(t, _)| *t == trigger) {
+                self.cue(pass, (trigger, WHOLE_LOOP));
             }
         }
-        if !triggers.is_empty() {
-            self.posted.push((pass, triggers.clone()));
-        }
-        triggers
+        self.posted_with(pass).iter().map(|(t, _)| *t).collect()
     }
 
-    /// The triggers posted with pass `pass`.
-    pub(super) fn posted_with(&self, pass: u64) -> &[Trigger] {
-        self.posted.iter().find(|(n, _)| *n == pass).map_or(&[], |(_, triggers)| triggers)
+    /// The triggers posted with pass `pass`, and their ticks.
+    pub(super) fn posted_with(&self, pass: u64) -> &[Cue] {
+        self.posted.iter().find(|(n, _)| *n == pass).map_or(&[], |(_, cues)| cues)
     }
 
     /// Perform mode plays `triggers` by itself in pass `pass`, in place of
@@ -84,20 +154,25 @@ impl PerformQueue {
         }
     }
 
-    /// Whether `trigger` is armed, or plays in pass `playing` or a later one.
-    pub(super) fn is_lit(&self, trigger: Trigger, playing: Option<u64>) -> bool {
-        let is_ahead = |n: u64| playing.is_some_and(|at| n >= at);
-        self.armed.contains(&trigger) || self.loops().any(|(n, t)| is_ahead(*n) && t.contains(&trigger))
+    /// Whether `trigger` is armed, or plays in pass `playing` (`.0`) past
+    /// its tick `.1`, or in a later one.
+    pub(super) fn is_lit(&self, trigger: Trigger, playing: Option<(u64, u32)>) -> bool {
+        let is_ahead = |n: u64, ticks: &Range<u32>| {
+            playing.is_some_and(|(pass, tick)| n > pass || (n == pass && ticks.end > tick))
+        };
+        self.armed.contains(&trigger) || self.cues().any(|(n, cue)| cue.0 == trigger && is_ahead(n, &cue.1))
     }
 
-    /// Whether `trigger` was posted with pass `pass`, or drawn for it: it plays in it.
-    pub(super) fn plays_in(&self, trigger: Trigger, pass: u64) -> bool {
-        self.loops().any(|(n, t)| *n == pass && t.contains(&trigger))
+    /// The ticks `trigger` plays over in pass `pass`, posted with it or drawn for it.
+    pub(super) fn ticks_in(&self, trigger: Trigger, pass: u64) -> Option<Range<u32>> {
+        self.cues().find(|(n, cue)| *n == pass && cue.0 == trigger).map(|(_, (_, ticks))| ticks)
     }
 
-    /// The triggers of each loop to come or playing, pressed or drawn.
-    fn loops(&self) -> impl Iterator<Item = &(u64, Vec<Trigger>)> {
-        self.posted.iter().chain(&self.planned)
+    /// The triggers of each loop to come or playing, pressed or drawn, with their ticks.
+    fn cues(&self) -> impl Iterator<Item = (u64, Cue)> + '_ {
+        let posted = self.posted.iter().flat_map(|(n, cues)| cues.iter().map(|cue| (*n, cue.clone())));
+        let planned = self.planned.iter().flat_map(|(n, triggers)| triggers.iter().map(|&t| (*n, (t, WHOLE_LOOP))));
+        posted.chain(planned)
     }
 
     /// Nothing armed or playing: the transport stopped.
@@ -109,19 +184,20 @@ impl PerformQueue {
 }
 
 impl Session {
-    /// A trigger pressed: armed for the next loop of the pattern playing
-    /// (again, before that loop: called off). Refused, with a message, unless a pattern plays.
+    /// A trigger pressed: started on the next beat of the pattern playing,
+    /// else armed for its next loop; pressed again, stopped on the next beat,
+    /// or called off before it is heard. Refused, with a message, unless a pattern plays.
     pub(super) fn trigger_perform(&mut self, trigger: Trigger) {
         let label = trigger.label();
         if !self.is_playing() || self.is_song_mode() {
-            self.tell(format!("{label}: plays on the next loop of a pattern playing (Space plays)"));
+            self.tell(format!("{label}: plays from the next beat of a pattern playing (Space plays)"));
             return;
         }
-        let armed = self.playback.toggle_trigger(trigger);
-        let said = if armed {
-            format!("{label} on the next loop: {}", trigger.description())
-        } else {
-            format!("{label} called off")
+        let said = match self.playback.toggle_trigger(&self.editor, trigger) {
+            Press::Armed => format!("{label} on the next loop: {}", trigger.description()),
+            Press::Started => format!("{label} from the next beat: {}", trigger.description()),
+            Press::Stopped => format!("{label} stops on the next beat"),
+            Press::CalledOff => format!("{label} called off"),
         };
         self.tell(said);
     }
@@ -153,79 +229,133 @@ impl Session {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use ordrumbox_core::steps::TICK;
+
+    /// A press in pass `pass` of a pattern of four beats, on tick `tick`,
+    /// the next beat a move can start on `next_beat`.
+    fn at(pass: u64, tick: u32, next_beat: Option<u32>) -> Option<PressAt> {
+        Some(PressAt { pass, tick, next_beat, loop_ticks: 4 * TICK })
+    }
+
+    /// A press too late in pass `pass` for a beat of it.
+    fn late(pass: u64) -> Option<PressAt> {
+        at(pass, 4 * TICK - 1, None)
+    }
 
     #[test]
     fn a_trigger_pressed_twice_is_called_off() {
         let mut queue = PerformQueue::default();
-        assert!(queue.toggle(Trigger::Fill, Some(0)));
-        assert!(!queue.toggle(Trigger::Fill, Some(0)));
+        assert_eq!(queue.toggle(Trigger::Fill, late(0)), Press::Armed);
+        assert_eq!(queue.toggle(Trigger::Fill, late(0)), Press::CalledOff);
         assert!(queue.post(1, Some(0)).is_empty());
+    }
+
+    #[test]
+    fn a_trigger_starts_on_the_next_beat_of_the_loop_playing() {
+        let mut queue = PerformQueue::default();
+        assert_eq!(queue.toggle(Trigger::Drop, at(0, 10, Some(TICK))), Press::Started);
+        assert_eq!(queue.posted_with(0), [(Trigger::Drop, TICK..u32::MAX)]);
+        assert!(!queue.is_waiting(), "the next loop is not concerned");
+        assert!(queue.is_lit(Trigger::Drop, Some((0, 10))) && queue.is_lit(Trigger::Drop, Some((0, 3 * TICK))));
+        assert!(queue.post(1, Some(0)).is_empty(), "one loop only");
+        assert!(!queue.is_lit(Trigger::Drop, Some((1, 0))));
+    }
+
+    #[test]
+    fn a_trigger_whose_span_is_past_waits_for_the_next_loop() {
+        let mut queue = PerformQueue::default();
+        // No beat left in the loop: armed.
+        assert_eq!(queue.toggle(Trigger::Fill, late(0)), Press::Armed);
+        assert_eq!(queue.post(1, Some(0)), [Trigger::Fill]);
+        assert_eq!(queue.ticks_in(Trigger::Fill, 1), Some(WHOLE_LOOP));
+    }
+
+    #[test]
+    fn a_fill_pressed_again_before_its_last_beat_is_called_off() {
+        let mut queue = PerformQueue::default();
+        assert_eq!(queue.toggle(Trigger::Fill, at(0, 10, Some(TICK))), Press::Started);
+        assert_eq!(queue.toggle(Trigger::Fill, at(0, 2 * TICK, Some(3 * TICK))), Press::CalledOff);
+        assert!(queue.posted_with(0).is_empty() && !queue.is_lit(Trigger::Fill, Some((0, 2 * TICK))));
+    }
+
+    #[test]
+    fn a_trigger_pressed_again_while_heard_stops_on_the_next_beat() {
+        let mut queue = PerformQueue::default();
+        queue.toggle(Trigger::Drop, at(0, 10, Some(TICK)));
+        assert_eq!(queue.toggle(Trigger::Drop, at(0, 2 * TICK + 5, Some(3 * TICK))), Press::Stopped);
+        assert_eq!(queue.posted_with(0), [(Trigger::Drop, TICK..3 * TICK)]);
+        assert!(
+            queue.is_lit(Trigger::Drop, Some((0, 3 * TICK - 1))) && !queue.is_lit(Trigger::Drop, Some((0, 3 * TICK)))
+        );
+        // Pressed once more: from the next beat again, the same move.
+        assert_eq!(queue.toggle(Trigger::Drop, at(0, 3 * TICK + 5, Some(4 * TICK - TICK / 2))), Press::Started);
+        assert_eq!(queue.posted_with(0), [(Trigger::Drop, 4 * TICK - TICK / 2..u32::MAX)]);
     }
 
     #[test]
     fn a_trigger_posted_is_called_off_until_its_loop_plays() {
         let mut queue = PerformQueue::default();
-        queue.toggle(Trigger::Fill, Some(0));
+        queue.toggle(Trigger::Fill, late(0));
         queue.post(1, Some(0));
         assert!(!queue.is_waiting());
-        assert!(!queue.toggle(Trigger::Fill, Some(0)), "called off");
+        assert_eq!(queue.toggle(Trigger::Fill, late(0)), Press::CalledOff);
         assert!(queue.is_waiting(), "its loop to be posted again");
         assert!(queue.post(1, Some(0)).is_empty());
-        assert!(!queue.is_waiting() && !queue.is_lit(Trigger::Fill, Some(1)));
-        queue.toggle(Trigger::Drop, Some(0));
+        assert!(!queue.is_waiting() && !queue.is_lit(Trigger::Fill, Some((1, 0))));
+        queue.toggle(Trigger::Drop, late(0));
         queue.post(1, Some(0));
-        assert!(queue.toggle(Trigger::Drop, Some(1)), "its loop plays: armed for the next");
+        assert_eq!(queue.toggle(Trigger::Drop, at(1, 0, Some(TICK))), Press::Stopped, "its loop plays");
     }
 
     #[test]
     fn a_trigger_lights_while_armed_then_while_its_loop_plays() {
         let mut queue = PerformQueue::default();
-        queue.toggle(Trigger::Drop, Some(0));
-        assert!(queue.is_lit(Trigger::Drop, Some(0)), "armed");
+        queue.toggle(Trigger::Drop, late(0));
+        assert!(queue.is_lit(Trigger::Drop, Some((0, 0))), "armed");
         assert_eq!(queue.post(1, Some(0)), [Trigger::Drop]);
-        assert!(queue.is_lit(Trigger::Drop, Some(0)), "posted, still to come");
-        assert!(queue.is_lit(Trigger::Drop, Some(1)), "its loop");
-        assert!(queue.plays_in(Trigger::Drop, 1) && !queue.plays_in(Trigger::Drop, 2));
+        assert!(queue.is_lit(Trigger::Drop, Some((0, 0))), "posted, still to come");
+        assert!(queue.is_lit(Trigger::Drop, Some((1, 0))), "its loop");
+        assert!(queue.ticks_in(Trigger::Drop, 1).is_some() && queue.ticks_in(Trigger::Drop, 2).is_none());
         assert!(queue.post(2, Some(1)).is_empty());
-        assert!(!queue.is_lit(Trigger::Drop, Some(2)), "one loop only");
+        assert!(!queue.is_lit(Trigger::Drop, Some((2, 0))), "one loop only");
     }
 
     #[test]
     fn triggers_armed_for_a_loop_already_posted_join_its_own() {
         let mut queue = PerformQueue::default();
-        queue.toggle(Trigger::Sweep, Some(0));
+        queue.toggle(Trigger::Sweep, late(0));
         assert_eq!(queue.post(1, Some(0)), [Trigger::Sweep]);
-        queue.toggle(Trigger::Fill, Some(0));
+        queue.toggle(Trigger::Fill, late(0));
         assert!(queue.is_waiting());
         assert_eq!(queue.post(1, Some(0)), [Trigger::Sweep, Trigger::Fill], "posted again, together");
         assert!(!queue.is_waiting());
-        assert!(queue.is_lit(Trigger::Sweep, Some(1)) && queue.is_lit(Trigger::Fill, Some(1)));
+        assert!(queue.is_lit(Trigger::Sweep, Some((1, 0))) && queue.is_lit(Trigger::Fill, Some((1, 0))));
     }
 
     #[test]
     fn a_trigger_drawn_lights_for_its_loop_and_is_not_called_off() {
         let mut queue = PerformQueue::default();
         queue.plan(1, vec![Trigger::Fill]);
-        assert!(queue.is_lit(Trigger::Fill, Some(0)) && queue.plays_in(Trigger::Fill, 1));
-        assert!(queue.toggle(Trigger::Fill, Some(0)), "a press arms it on top");
+        assert!(queue.is_lit(Trigger::Fill, Some((0, 0))) && queue.ticks_in(Trigger::Fill, 1).is_some());
+        assert_eq!(queue.toggle(Trigger::Fill, late(0)), Press::Armed, "a press arms it on top");
         assert_eq!(queue.post(1, Some(0)), [Trigger::Fill]);
         queue.plan(1, Vec::new());
-        assert!(queue.plays_in(Trigger::Fill, 1), "still pressed");
+        assert!(queue.ticks_in(Trigger::Fill, 1).is_some(), "still pressed");
         queue.plan(2, vec![Trigger::Sweep]);
         queue.post(3, Some(3));
-        assert!(!queue.is_lit(Trigger::Sweep, Some(3)), "its loop is over");
+        assert!(!queue.is_lit(Trigger::Sweep, Some((3, 0))), "its loop is over");
         queue.plan(4, vec![Trigger::Echo]);
         queue.clear();
-        assert!(!queue.is_lit(Trigger::Echo, Some(4)));
+        assert!(!queue.is_lit(Trigger::Echo, Some((4, 0))));
     }
 
     #[test]
     fn a_stop_forgets_every_trigger() {
         let mut queue = PerformQueue::default();
-        queue.toggle(Trigger::Echo, Some(0));
+        queue.toggle(Trigger::Echo, late(0));
         queue.post(1, Some(0));
-        queue.toggle(Trigger::Sweep, Some(0));
+        queue.toggle(Trigger::Sweep, at(1, 0, Some(TICK)));
         queue.clear();
-        assert!(!queue.is_lit(Trigger::Echo, Some(1)) && !queue.is_lit(Trigger::Sweep, Some(0)));
+        assert!(!queue.is_lit(Trigger::Echo, Some((1, 0))) && !queue.is_lit(Trigger::Sweep, Some((1, 0))));
     }
 }

@@ -1,5 +1,6 @@
-//! Perform's triggers played by hand: armed while a pattern plays, heard on
-//! the next loop only, refused while stopped.
+//! Perform's triggers played by hand: heard from the next beat of the loop
+//! playing (else on the next loop) to its end, stopped on a beat when
+//! pressed again, refused while stopped.
 
 use super::{CALLBACK, session};
 use crate::menu::Command;
@@ -49,7 +50,7 @@ fn changed(heard: &[f32], played: usize, loops: std::ops::Range<usize>, from: us
 }
 
 #[test]
-fn a_fill_rolls_the_last_beat_of_the_next_loop_only() {
+fn a_fill_pressed_early_rolls_the_last_beat_of_its_own_loop_only() {
     let (mut s, mut audio) = session(KICKS);
     s.run(Command::Perform(Trigger::Fill));
     assert!(
@@ -58,9 +59,9 @@ fn a_fill_rolls_the_last_beat_of_the_next_loop_only() {
     );
 
     let heard = play_pressing(&mut s, &mut audio, 4, &[(BEAT / 2, Command::Perform(Trigger::Fill))]);
-    assert_eq!(changed(&heard, 3, 0..3, 3 * BEAT, LOOP), [1], "the next loop, and it alone");
-    assert!(changed(&heard, 3, 1..2, 0, 3 * BEAT).is_empty(), "the loop's other beats as written");
-    assert!(sounds(&heard, LOOP + 3 * BEAT + BEAT / 2, 2 * LOOP), "no blank: the roll sounds to the end");
+    assert_eq!(changed(&heard, 3, 0..3, 3 * BEAT, LOOP), [0], "the loop playing, and it alone");
+    assert!(changed(&heard, 3, 0..1, BEAT, 3 * BEAT).is_empty(), "the loop's other beats as written");
+    assert!(sounds(&heard, 3 * BEAT + BEAT / 2, LOOP), "no blank: the roll sounds to the end");
     assert!(s.trigger_light(Trigger::Fill) == TriggerLight::Off, "over after its loop");
 }
 
@@ -70,25 +71,49 @@ fn a_fill_lights_armed_then_heard_on_its_last_beat_only() {
     s.toggle_play();
     super::run(&mut s, &mut audio, CALLBACK);
     s.run(Command::Perform(Trigger::Fill));
+    assert!(s.message().contains("next beat"));
     assert_eq!(s.trigger_light(Trigger::Fill), TriggerLight::Armed, "armed");
-    // Into the next loop, before its last beat: still armed.
-    super::run(&mut s, &mut audio, LOOP + BEAT);
-    assert_eq!(s.trigger_light(Trigger::Fill), TriggerLight::Armed, "its loop, before the roll");
-    // On its last beat: heard.
-    super::run(&mut s, &mut audio, 2 * BEAT + BEAT / 2);
+    super::run(&mut s, &mut audio, 2 * BEAT);
+    assert_eq!(s.trigger_light(Trigger::Fill), TriggerLight::Armed, "before the roll");
+    super::run(&mut s, &mut audio, BEAT);
     assert_eq!(s.trigger_light(Trigger::Fill), TriggerLight::Heard, "the roll");
     super::run(&mut s, &mut audio, BEAT);
     assert_eq!(s.trigger_light(Trigger::Fill), TriggerLight::Off, "over after its loop");
 }
 
 #[test]
-fn a_drop_is_heard_over_its_whole_loop() {
+fn a_drop_is_heard_from_the_next_beat_to_the_loop_s_end() {
+    let (mut s, mut audio) = session(KICKS);
+    let heard = play_pressing(&mut s, &mut audio, 2, &[(CALLBACK, Command::Perform(Trigger::Drop))]);
+    assert!(sounds(&heard, 0, BEAT / 2), "the beat it was pressed on plays");
+    assert!(!sounds(&heard, BEAT, LOOP), "the kick out from the next beat");
+    assert!(sounds(&heard, LOOP, LOOP + BEAT / 2), "back on the next loop");
+
     let (mut s, mut audio) = session(KICKS);
     s.toggle_play();
     super::run(&mut s, &mut audio, CALLBACK);
     s.run(Command::Perform(Trigger::Drop));
-    super::run(&mut s, &mut audio, LOOP);
+    super::run(&mut s, &mut audio, BEAT);
     assert_eq!(s.trigger_light(Trigger::Drop), TriggerLight::Heard);
+}
+
+#[test]
+fn a_drop_pressed_again_stops_on_the_next_beat() {
+    let (mut s, mut audio) = session(KICKS);
+    let drop = Command::Perform(Trigger::Drop);
+    let heard = play_pressing(&mut s, &mut audio, 1, &[(BEAT / 2, drop), (BEAT + BEAT / 2, drop)]);
+    assert!(s.message().contains("stops"));
+    assert!(!sounds(&heard, BEAT, 2 * BEAT), "beat 1 dropped");
+    assert!(sounds(&heard, 2 * BEAT, 2 * BEAT + BEAT / 2) && sounds(&heard, 3 * BEAT, 3 * BEAT + BEAT / 2));
+}
+
+#[test]
+fn a_fill_called_off_before_its_last_beat_is_not_heard() {
+    let (mut s, mut audio) = session(KICKS);
+    let fill = Command::Perform(Trigger::Fill);
+    let heard = play_pressing(&mut s, &mut audio, 3, &[(BEAT / 2, fill), (BEAT + BEAT / 2, fill)]);
+    assert!(s.message().contains("called off"));
+    assert!(changed(&heard, 2, 0..2, 3 * BEAT, LOOP).is_empty(), "every last beat as written");
 }
 
 #[test]
@@ -99,17 +124,6 @@ fn a_trigger_pressed_late_in_a_loop_still_plays_on_the_next() {
     let heard = play_pressing(&mut s, &mut audio, 4, &[(LOOP + 3 * BEAT + BEAT / 2, drop)]);
     let dropped: Vec<usize> = (0..4).filter(|&k| !sounds(&heard, k * LOOP, (k + 1) * LOOP)).collect();
     assert_eq!(dropped, [2]);
-}
-
-#[test]
-fn a_trigger_called_off_after_it_was_posted_is_not_heard() {
-    let (mut s, mut audio) = session(KICKS);
-    // Posted with the second loop at the first press, called off a beat later.
-    let drop = Command::Perform(Trigger::Drop);
-    let heard = play_pressing(&mut s, &mut audio, 3, &[(BEAT / 2, drop), (BEAT + BEAT / 2, drop)]);
-    assert!(s.message().contains("called off"));
-    let dropped: Vec<usize> = (0..3).filter(|&k| !sounds(&heard, k * LOOP, (k + 1) * LOOP)).collect();
-    assert!(dropped.is_empty(), "dropped: {dropped:?}");
 }
 
 #[test]

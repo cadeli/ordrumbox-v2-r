@@ -191,23 +191,31 @@ const fn command_help(command: Command) -> Option<Help> {
             ["Perform", "fills, drops, sweeps and mutes drawn loop after loop, as much as VAR says"]
         }
         Command::Perform(Trigger::Fill) => {
-            ["Fill (Shift+F5)", "next loop: a snare roll on its last beat, the other drums out"]
+            ["Fill (Shift+F5)", "a snare roll on the loop's last beat, the other drums out"]
         }
-        Command::Perform(Trigger::Drop) => ["Drop (Shift+F6)", "next loop: the kick and the bass out"],
-        Command::Perform(Trigger::Sweep) => ["Sweep (Shift+F7)", "next loop: a low-pass filter opening over it"],
-        Command::Perform(Trigger::Echo) => ["Echo (Shift+F8)", "next loop: its last beat thrown into the echo"],
+        Command::Perform(Trigger::Drop) => ["Drop (Shift+F6)", "from the next beat: the kick and the bass out"],
+        Command::Perform(Trigger::Sweep) => ["Sweep (Shift+F7)", "from the next beat: a low-pass filter opening"],
+        Command::Perform(Trigger::Echo) => ["Echo (Shift+F8)", "the loop's last beat thrown into the echo"],
         Command::Perform(Trigger::Swap) => {
-            ["Swap (Shift+F9)", "next loop: 2 to 6 notes of the bass or the lead traded, the last of their beats"]
+            ["Swap (Shift+F9)", "next beats: 2 to 6 notes of the bass or the lead traded, the last of their beats"]
         }
         Command::Perform(Trigger::Octave) => {
-            ["Octave", "next loop: every other note of the bass or the lead an octave up"]
+            ["Octave", "from the next beat: every other note of the bass or the lead an octave up"]
         }
-        Command::Perform(Trigger::Double) => ["Double", "next loop: the notes of a drum doubled half a step later"],
-        Command::Perform(Trigger::Shuffle) => ["Shuffle", "next loop: the steps of a hat or a percussion shuffled"],
-        Command::Perform(Trigger::Percs) => ["Percs", "next loop: ghost notes on the empty steps of the percussions"],
-        Command::Perform(Trigger::Repeat) => ["Repeat", "next loop: its first beat played again on the last"],
-        Command::Perform(Trigger::Half) => ["Half", "next loop: the drums at half time"],
-        Command::Perform(Trigger::Reverse) => ["Reverse", "next loop: the steps of a drum played back to front"],
+        Command::Perform(Trigger::Double) => {
+            ["Double", "from the next beat: the notes of a drum doubled half a step later"]
+        }
+        Command::Perform(Trigger::Shuffle) => {
+            ["Shuffle", "from the next beat: the steps of a hat or a percussion shuffled"]
+        }
+        Command::Perform(Trigger::Percs) => {
+            ["Percs", "from the next beat: ghost notes on the empty steps of the percussions"]
+        }
+        Command::Perform(Trigger::Repeat) => ["Repeat", "the loop's first beat played again on its last"],
+        Command::Perform(Trigger::Half) => ["Half", "from the next beat: the drums at half time"],
+        Command::Perform(Trigger::Reverse) => {
+            ["Reverse", "from the next beat: the steps of a drum played back to front"]
+        }
         Command::GenerateChords => ["Chords", "new chords in the style, once"],
         Command::SelectRandomDrumkit => ["Random kit (Shift+G)", "a kit picked at random"],
         Command::ConvertToSynth => {
