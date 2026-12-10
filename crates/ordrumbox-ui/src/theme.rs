@@ -7,8 +7,8 @@
 //! [`GENERATED`], [`TAKEN_BACK`]). Tracks have colours
 //! of their own, softer than the accents ([`track`]). Labels are muted,
 //! values and the controls that hold them are plain text colour: an accent
-//! marks a state, not a number. Flat colours only: no glow, no gradient — but
-//! in the synth editor, drawn as a hardware panel (`panel/hardware.rs`).
+//! marks a state, not a number. Flat colours only, everywhere: no glow, no
+//! gradient, the hardware look of `panel/hardware.rs` included.
 
 use std::cell::Cell;
 
@@ -42,6 +42,14 @@ pub struct Scheme {
     pub text: Rgb,
     pub muted: Rgb,
     pub disabled: Rgb,
+}
+
+impl Scheme {
+    /// A knob's arc and a slider's lit part in this scheme ([`control`]).
+    #[must_use]
+    pub fn control(&self) -> Rgb {
+        mix(self.text, self.panel, 0.25)
+    }
 }
 
 /// The colour schemes, numbered from 1 as in `settings.json`
@@ -258,7 +266,7 @@ pub fn toast_edge() -> Rgb {
 /// A knob's arc and a slider's lit part: the text colour, a step towards
 /// the panel, so a value reads before its control.
 pub fn control() -> Rgb {
-    mix(text(), panel(), 0.25)
+    scheme().control()
 }
 
 // ─── Shared ──────────────────────────────────────────────────────────────────

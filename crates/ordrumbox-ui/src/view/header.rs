@@ -1,5 +1,6 @@
 //! Where the header's controls sit: from the window's margin, a strip of
-//! metal with a row of cards in the note editor's hardware look — the transport, the
+//! metal with the orDrumbox logo, small, then a row of cards in the note
+//! editor's hardware look — the transport, the
 //! pattern, the spectrum of the sound playing, the kit and the views (the pattern's
 //! generation and what plays live are in the live bar at the window's foot,
 //! `live_bar.rs`, laid out by the same [`Cards`]). A card holds two rows of
@@ -8,6 +9,7 @@
 
 use crate::canvas::text_width;
 use crate::frame::{HEADER_CONTROLS_HEIGHT, content_top, margin};
+use crate::image::LOGO;
 use crate::panel::hardware::{CARD_HEAD, CARD_HEAD_GAP, CARD_PAD, column_width};
 use crate::panel::{Rect, ViewButton};
 use crate::scale::Scale;
@@ -26,10 +28,9 @@ pub const SONG_BADGE: &str = "SONG";
 pub const WAITING_BADGE: &str = "NEXT";
 /// The title of the spectrum's card.
 pub const SPECTRUM_TITLE: &str = "SPECTRUM";
-/// The spectrum's card: its bars' width (at scale 1), wide enough that the
-/// header keeps the 1 280 pixels the editors under it are laid out for (the
-/// synth editor's cards, the note editor's).
-const SPECTRUM_W: i32 = 512;
+/// The spectrum's card: its bars' width (at scale 1), three pixels a band
+/// (`spectrum_bars.rs`), a compact meter beside the other cards.
+const SPECTRUM_W: i32 = 96;
 
 /// The mode switch's labels: what the window edits and plays. The one
 /// chosen is also the badge at the right end of the PLAY card's band: what
@@ -91,6 +92,12 @@ impl HeaderCard {
 
 /// The space between the metal's edge and the cards (at scale 1).
 pub(super) const METAL_PAD: i32 = 4;
+/// The logo's height and the space after it, before the PLAY card (at
+/// scale 1): small, a signature on the metal rather than a title.
+const LOGO_HEIGHT: i32 = 20;
+const LOGO_GAP: i32 = 8;
+/// How opaque the logo is drawn (0–255): faded into the metal.
+pub const LOGO_OPACITY: u8 = 150;
 const CARD_GAP: i32 = 6;
 pub(super) const COLUMN_GAP: i32 = 6;
 pub(super) const CONTROL_GAP: i32 = 4;
@@ -121,6 +128,8 @@ const TAP_W: i32 = 22;
 pub struct HeaderControls {
     /// The metal behind the cards.
     pub metal: Rect,
+    /// The orDrumbox logo, on the metal before the PLAY card, centred on it.
+    pub logo: Rect,
     /// The cards, as [`HeaderCard::ALL`] lists them.
     pub cards: [Rect; HeaderCard::ALL.len()],
     /// The mode switch: the pattern, the song.
@@ -252,7 +261,10 @@ pub fn header_controls(scale: Scale) -> HeaderControls {
     let s = scale;
     let top = content_top(s);
     let metal_x = margin(s);
-    let x = metal_x + METAL_PAD * s;
+    let logo_h = LOGO_HEIGHT * s;
+    let logo_y = top + METAL_PAD * s + (card_height(s) - logo_h) / 2;
+    let logo = Rect::new(metal_x + METAL_PAD * s, logo_y, LOGO.width_for(logo_h), logo_h);
+    let x = logo.x + logo.w + LOGO_GAP * s;
     let mut c = Cards::new(s, x, top + METAL_PAD * s);
 
     c.open();
@@ -300,6 +312,7 @@ pub fn header_controls(scale: Scale) -> HeaderControls {
     let (panic, metronome, tap) = (band(PANIC_W), band(METRONOME_W), band(TAP_W));
     HeaderControls {
         metal,
+        logo,
         cards,
         mode,
         play,

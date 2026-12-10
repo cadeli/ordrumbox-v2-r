@@ -6,15 +6,13 @@
 //! Then, over a pattern, what plays live: Perform's LED before LIVE and
 //! Evolve's at the band's right end, the thirteen triggers on two rows, the
 //! stutters after the first, GATE and the variation macro after the second; in the song view, the arrangement's buttons instead.
-//! The cards keep their place and their size whatever they show. Right of
-//! the live card, the orDrumbox logo, when the window leaves room for it.
+//! The cards keep their place and their size whatever they show.
 
 use super::header::{
     CONTROL_GAP, Cards, GROOVE_AMOUNT_LABEL, MACRO_KNOB_W, MACROS, METAL_PAD, ROW_H, SONG_BADGE, after_badge,
 };
 use crate::canvas::text_width;
 use crate::frame::{LIVE_BAR_HEIGHT, live_bar_top, margin};
-use crate::image::LOGO;
 use crate::panel::Rect;
 use crate::panel::hardware::{CARD_HEAD, CARD_PAD, card_title_y};
 use crate::scale::Scale;
@@ -55,9 +53,6 @@ const BUTTON_PAD: i32 = 10;
 const GROUP_GAP: i32 = 12;
 /// The variation slider's width, its label beside it (at scale 1).
 const SLIDER_W: i32 = 140;
-/// The logo's height and its space after the live card (at scale 1).
-const LOGO_HEIGHT: i32 = 44;
-const LOGO_GAP: i32 = 12;
 
 /// Where the generation card's controls are.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -111,9 +106,6 @@ pub struct LiveBar {
     /// The arrangement's buttons in the song view, as
     /// [`SongButton::ARRANGE`] lists them.
     pub arrange: [[Rect; 4]; 3],
-    /// The orDrumbox logo, right of the live card and centred on it; none
-    /// when the window is too narrow for it.
-    pub logo: Option<Rect>,
 }
 
 /// Where the label of the LED `led` starts.
@@ -212,7 +204,6 @@ pub fn live_bar(width: i32, height: i32, scale: Scale) -> LiveBar {
     let [generate_card, card] = [0, 1].map(|i| c.cards().get(i).copied().unwrap_or_default());
     let evolve = Rect::new(card.x + card.w - CARD_PAD * s - evolve_w, led_y, LED_SIZE * s, LED_SIZE * s);
     let metal_w = width.max(card.x + card.w + METAL_PAD * s + margin(s));
-    let logo = logo_rect(card, width, s);
     LiveBar {
         metal: Rect::new(0, top, metal_w, metal_h),
         generate_card,
@@ -229,19 +220,7 @@ pub fn live_bar(width: i32, height: i32, scale: Scale) -> LiveBar {
         variation_text_y: variation.y + (variation.h - 8 * s) / 2,
         evolve,
         arrange: [arrange_0, arrange_1, arrange_2],
-        logo,
     }
-}
-
-/// The logo's place right of the live `card`, in a window `width` wide: it
-/// depends only on the card, so it never moves; none when it does not fit
-/// before the metal's padding and the margin.
-fn logo_rect(card: Rect, width: i32, s: Scale) -> Option<Rect> {
-    let h = (LOGO_HEIGHT * s).min(card.h);
-    let w = LOGO.width_for(h);
-    let x = card.x + card.w + LOGO_GAP * s;
-    let rect = Rect::new(x, card.y + (card.h - h) / 2, w, h);
-    (x + w <= width - METAL_PAD * s - margin(s)).then_some(rect)
 }
 
 impl LiveBar {

@@ -12,7 +12,7 @@ use crate::theme;
 const PEAK_FALL: u8 = 3;
 /// The space between two bars, and the height of a segment and of the
 /// space under it (at scale 1).
-const BAR_GAP: i32 = 2;
+const BAR_GAP: i32 = 1;
 const SEGMENT: i32 = 2;
 const SEGMENT_GAP: i32 = 1;
 

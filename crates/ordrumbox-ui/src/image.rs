@@ -12,7 +12,7 @@ pub struct Image {
 }
 
 /// The orDrumbox logo (`assets/images/logo2.png`), at the top of Help > About
-/// and right of the live bar's LIVE card.
+/// and, small, on the header's metal before the PLAY card.
 pub const LOGO: Image = Image { width: 320, height: 64, rgba: include_bytes!(concat!(env!("OUT_DIR"), "/logo.rgba")) };
 
 impl Image {

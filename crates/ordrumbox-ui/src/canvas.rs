@@ -246,9 +246,9 @@ impl<'a> Canvas<'a> {
     /// Draw `image` `height` pixels high with its top-left corner at `(x, y)`,
     /// its aspect kept: each pixel drawn is the average of the source pixels
     /// it covers (weighted by their opacity), so that a logo shrunk to a few
-    /// pixels stays smooth. Parts outside the canvas are dropped; nothing is
-    /// allocated.
-    pub fn draw_image_scaled(&mut self, x: i32, y: i32, height: i32, image: &Image) {
+    /// pixels stays smooth; `opacity` (0–255) fades it as a whole. Parts
+    /// outside the canvas are dropped; nothing is allocated.
+    pub fn draw_image_scaled(&mut self, x: i32, y: i32, height: i32, image: &Image, opacity: u8) {
         let (source_w, source_h) = image.size();
         let (Ok(w), Ok(h)) = (usize::try_from(image.width_for(height)), usize::try_from(height)) else { return };
         if w == 0 || h == 0 {
@@ -263,7 +263,8 @@ impl<'a> Canvas<'a> {
             let rows = span(row, h, source_h);
             for col in 0..w {
                 if let Some((color, alpha)) = average(image, span(col, w, source_w), rows) {
-                    self.blend(x + col as i32, y + row as i32, color, alpha);
+                    let faded = u16::from(alpha) * u16::from(opacity) / 255;
+                    self.blend(x + col as i32, y + row as i32, color, u8::try_from(faded).unwrap_or(u8::MAX));
                 }
             }
         }

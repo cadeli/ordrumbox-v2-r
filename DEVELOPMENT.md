@@ -238,6 +238,27 @@ Each change of behaviour, with the snapshots it rewrote, or "No snapshot changed
 says what was true when it was written; when a later change undoes part of it, that part is taken out of it, so that
 no two entries contradict each other.
 
+The hardware look (`panel/hardware.rs`: header, live bar, synth editor, mixer, track and note editors) is drawn
+flat; no snapshot changed:
+
+- The metal is the window's ground a step darker (`Cards::metal`) under a line, not a brushed grey gradient; its
+  labels are muted text, not dark grey.
+- A card is the scheme's panel colour in a hairline frame, a line under its title instead of a darker band. Buttons,
+  screens, knobs, faders and LEDs take every colour from the scheme (`Cards`) or the accents: no gradient, no glint,
+  no green-on-teal screen (`LCD_TEXT` is light grey on the scheme's `screen`).
+- A knob is a ring lit up to its value (`theme::Scheme::control`) round a flat body; a fader or a slider is a thin
+  rail with a flat cap. An active view, mode or tab button is underlined in `ACCENT` on the highlight colour (was
+  framed); the others show their label muted.
+
+The header's spectrum is a compact meter; no snapshot changed:
+
+- `SPECTRUM_W` is 96 at scale 1 (was 512, a shim that kept the header 1 280 px wide), three pixels a band
+  (`spectrum_bars::BAR_GAP` 1, was 2). The smallest window keeps its 1 280 px through `layout::EDITORS_WIDTH`, the
+  width the synth editor's cards and the track editor's tabs are laid out for.
+- The logo leaves the live bar for the header: `HeaderControls::logo`, on the metal before the PLAY card, 20 px high
+  at scale 1 (was 44) and drawn at `LOGO_OPACITY` (`Canvas::draw_image_scaled` takes an opacity); the header's cards
+  start after it. `LiveBar::logo` is gone.
+
 Four more experimental kits join the shipped ones, after `modal`; no snapshot changed but the table of
 assignments:
 
@@ -300,7 +321,7 @@ Synth cards folded by the user (UI-13); no snapshot changed:
 GENERATE in the live bar, in every view (UI-16); no snapshot changed:
 
 - The header's GENERATE card is gone: `HeaderCard::Spectrum` takes its place, a fixed card shown in every view
-  (`SPECTRUM_W`, 512 at scale 1, keeps the header at 1 280 px), the spectrum updated and drawn in every view.
+  (`SPECTRUM_W`), the spectrum updated and drawn in every view.
   `LIVE_BAR_HEIGHT` is `HEADER_CONTROLS_HEIGHT` (80, was 28): every view is 52 px shorter and the smallest window
   1 280 × 852 (was 800). The live bar lays out two cards with the header's `Cards`: GENERATE
   (`GenerateControls`, the same controls, `session_generate_card.rs`), then LIVE on two rows (Perform's LED and
@@ -318,13 +339,10 @@ The live bar at the window's foot (UI-14, first step); no snapshot changed:
   and Evolve's LED at the right end; in the song view, the SONG badge, ARRANGE and its twelve buttons in one row.
   Ids, commands and keys are unchanged. Toasts stand above the live bar (`toast_bottom`).
 
-One logo, in the live bar (UI-12); no snapshot changed:
+One logo (UI-12); no snapshot changed:
 
-- The live bar draws `image::LOGO` 48 px high at scale 1 (at most the card's height), centred on the LIVE card and
-  24 px right of it (`LiveBar::logo`, `view/live_bar.rs`), only when the window leaves room before the metal's
-  padding and the margin; `min_window_size` is unchanged. The menu bar draws no logo (`menu::logo_rect` and
-  `menu::draw_logo` are gone). `Canvas::draw_image_scaled` shrinks it by averaging the source
-  pixels each drawn pixel covers, weighted by opacity, without allocating.
+- The menu bar draws no logo (`menu::logo_rect` and `menu::draw_logo` are gone). `Canvas::draw_image_scaled`
+  shrinks it by averaging the source pixels each drawn pixel covers, weighted by opacity, without allocating.
 
 - The grid's lane draws no logo: `Layout::lane_logo_rect`, `LANE_LOGO_HEIGHT`, `LANE_LOGO_GAP` and
   `Canvas::draw_image_fit` (nearest sampling) are gone. `lane_height()` became the constant `MIN_LANE` (62 at scale 1, unchanged): the

@@ -170,6 +170,11 @@ pub const TRACK_EDITOR_HEIGHT: i32 = 513;
 /// [`Scale::MAX`].
 pub(super) const TRACK_EDITOR_ROUNDING: i32 = 9;
 
+/// The width (at scale 1) the editors under the header are laid out for: the
+/// synth editor's cards in five rows, the track editor's tabs. The smallest
+/// window is this wide even where the header and the live bar are narrower.
+const EDITORS_WIDTH: i32 = 1280;
+
 /// The footer status lines the smallest window leaves room for.
 pub(super) const MIN_STATUS_LINES: usize = 1;
 
@@ -221,7 +226,7 @@ impl Shown {
 /// of one status line.
 pub fn min_window_size(scale: Scale, shown: Shown) -> (i32, i32) {
     let header = super::header::header_controls(scale).width(scale);
-    let width = header.max(super::live_bar::live_bar(0, 0, scale).width(scale));
+    let width = header.max(super::live_bar::live_bar(0, 0, scale).width(scale)).max(EDITORS_WIDTH * scale);
     // `Body::new` places the editors' bottom at a fixed distance above the
     // window's bottom edge: at a height of 0 it is minus that distance.
     let below = -Body::new(0, 0, scale, 0, MIN_STATUS_LINES, false).main_bottom;

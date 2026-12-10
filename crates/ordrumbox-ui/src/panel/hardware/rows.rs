@@ -1,4 +1,5 @@
-//! The hardware look of the controls that sit in a row (the track editor's):
+//! The hardware look of the controls that sit in a row (the track editor's),
+//! flat:
 //! sliders, steppers, two-state buttons, tabs, one-line screens and a
 //! sample's waveform, in the parts of the knobs' and the buttons' look.
 
@@ -6,11 +7,11 @@ use super::*;
 use crate::panel::shapes::draw_mirrored;
 
 /// A slider's cap: its width and its height at most (at scale 1).
-const SLIDER_CAP_W: i32 = 7;
+const SLIDER_CAP_W: i32 = 4;
 const SLIDER_CAP_H: i32 = 11;
 
-/// A slider: its label in the label column, a dark slot lit up to `fraction`
-/// (in the LFO's colour when `lfo` moves it), a light cap there, its value.
+/// A slider: its label in the label column, a rail lit up to `fraction`
+/// (in the LFO's colour when `lfo` moves it), a flat cap there, its value.
 pub(super) fn draw_slider(
     canvas: &mut Canvas,
     r: Rect,
@@ -18,24 +19,20 @@ pub(super) fn draw_slider(
     (label, text): (Option<&str>, &str),
     s: Scale,
 ) {
-    let (t, cards) = (s.px(), Cards::current());
+    let cards = Cards::current();
     let ty = r.y + (r.h - 8 * s) / 2;
     if let Some(label) = label {
         canvas.text(r.x, ty, &fit(label, label_width(s) - 4 * s, s), s, cards.label);
     }
     let (left, width) = slider_bar(r, label.is_some(), !text.is_empty(), s);
-    let slot_h = 4 * s;
-    let mid = r.y + r.h / 2;
-    canvas.fill_rounded_gradient(left, mid - slot_h / 2, width, slot_h, (cards.slot, cards.slot), slot_h / 2);
-    // The value's place along the slot: truncating to a pixel is meant.
+    let (mid, t) = (r.y + r.h / 2, s.px());
+    canvas.fill_rect(left, mid - t, width, 2 * t, cards.rail);
+    // The value's place along the rail: truncating to a pixel is meant.
     let filled = (fraction * f64::from(width)) as i32;
-    let lit = if lfo { theme::CHANCE } else { cards.slot_lit };
+    let lit = if lfo { theme::CHANCE } else { cards.lit };
     canvas.fill_rect(left, mid - t, filled, 2 * t, lit);
     let (cap_w, cap_h) = (SLIDER_CAP_W * s, (SLIDER_CAP_H * s).min(r.h));
-    let cap = Rect::new(left + filled - cap_w / 2, mid - cap_h / 2, cap_w, cap_h);
-    canvas.fill_rounded_gradient(cap.x, cap.y, cap.w, cap.h, (BUTTON_EDGE, BUTTON_EDGE), 2 * s);
-    canvas.fill_rounded_gradient(cap.x + t, cap.y + t, cap.w - 2 * t, cap.h - 2 * t, CAP, t);
-    canvas.fill_rect(cap.x + cap.w / 2, cap.y + 2 * t, t, cap.h - 4 * t, CAP_LINE);
+    canvas.fill_rect(left + filled - cap_w / 2, mid - cap_h / 2, cap_w, cap_h, cards.label);
     let x = left + width + 6 * s;
     canvas.text(x, ty, &fit(text, r.x + r.w - x, s), s, cards.label);
 }
@@ -56,8 +53,8 @@ pub(super) fn draw_stepper(
     }
     let [down, field, up] = stepper_parts(r, label.is_some(), s);
     for (button, glyph, live) in [(down, "-", down_room), (up, "+", up_room)] {
-        let text = if live { BUTTON_TEXT } else { cards.label_dim };
-        draw_key(canvas, button, glyph, (BUTTON, text), s);
+        let text = if live { cards.label } else { cards.label_dim };
+        draw_key(canvas, button, glyph, (cards.key, text), s);
     }
     let screen = Rect::new(field.x + s.px(), field.y, field.w - 2 * s.px(), field.h);
     draw_screen(canvas, screen, s);

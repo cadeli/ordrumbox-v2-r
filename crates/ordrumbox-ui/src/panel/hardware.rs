@@ -1,10 +1,11 @@
 //! The hardware look of the synth editor, the mixer, the track editor and
-//! the note editor: brushed metal around cards in the
-//! colour scheme's hue, each with a darker title band; black knobs ringed
-//! with ticks, faders with a light cap, round LEDs, dark buttons (yellow when
-//! on) and green-on-black screens. The cards take their colours from the
-//! scheme ([`Cards`]); the metal and the controls are the same in every one.
-//! Gradients and soft edges are computed as it draws: nothing is an image.
+//! the note editor, drawn flat: cards in the colour scheme's panel colour,
+//! framed by a hairline and titled over a line, on a strip a step darker than
+//! the window (the "metal", the name of its first, brushed look); knobs as a
+//! ring lit up to their value, faders and sliders as a thin rail with a flat
+//! cap, round LEDs, buttons of one colour (yellow when on) and screens in the
+//! scheme's plot colour. Every colour comes from the scheme ([`Cards`]) or
+//! from the accents of `theme.rs`: no gradient, no glint, nothing is an image.
 
 use super::shapes::{draw_arrow, draw_label_in, draw_label_under, draw_wave};
 use super::*;
@@ -12,41 +13,24 @@ use crate::control::Style;
 
 mod rows;
 
-/// The metal around the cards, top to bottom.
-const METAL: (Rgb, Rgb) = (0x00C6_CCCF, 0x009C_A4A8);
-/// Text on the metal.
-const METAL_TEXT: Rgb = 0x0022_3036;
-/// A screen: its glass, its frame, what it shows and its grid.
-const LCD: Rgb = 0x0008_2329;
-const LCD_EDGE: Rgb = 0x0003_1215;
-pub(crate) const LCD_TEXT: Rgb = 0x008C_F5D2;
-pub(crate) const LCD_DIM: Rgb = 0x0034_7A70;
-pub(crate) const LCD_GRID: Rgb = 0x0013_3D43;
-/// A knob: its body, the ring around it, its pointer and the ticks of its travel.
-const KNOB: (Rgb, Rgb) = (0x0062_6B70, 0x000A_0C0E);
-const KNOB_RIM: Rgb = 0x0004_0506;
-const POINTER: Rgb = 0x00F4_F6F7;
-/// A fader's cap and its line.
-const CAP: (Rgb, Rgb) = (0x00F5_F7F8, 0x0096_A0A4);
-const CAP_LINE: Rgb = 0x0028_3236;
-/// A button, a button that is on (and a switch), their frame and text.
-const BUTTON: (Rgb, Rgb) = (0x003C_5156, 0x0013_2227);
-const BUTTON_ON: (Rgb, Rgb) = (0x00F8_F592, 0x00D6_D056);
-const BUTTON_EDGE: Rgb = 0x0007_1114;
-const BUTTON_TEXT: Rgb = 0x00EE_F6F7;
+/// What a screen shows, in every scheme: its text, a dimmed text, its grid.
+pub(crate) const LCD_TEXT: Rgb = 0x00E4_E7F2;
+pub(crate) const LCD_DIM: Rgb = 0x0078_7E96;
+pub(crate) const LCD_GRID: Rgb = 0x0022_2638;
+/// Text on a button that is on, yellow ([`theme::VALUE`]).
 const BUTTON_ON_TEXT: Rgb = 0x001E_1E10;
-/// A view, mode or tab button that is active: lighter than a dark button,
-/// not yellow, with the accent frame round it.
-const NAV_ON: (Rgb, Rgb) = (0x004A_666E, 0x0028_3D43);
-/// The transport's button, green: stopped, and lit while playing.
-const PLAY: (Rgb, Rgb) = (0x0040_A830, 0x0018_5C14);
-const PLAY_ON: (Rgb, Rgb) = (0x00C8_FFAE, 0x0036_C824);
+/// The transport's button, a dark green while stopped, and its text.
+const PLAY: Rgb = 0x0024_5A2A;
 const PLAY_TEXT: Rgb = 0x00F2_FFEE;
+/// Text on the transport's lit green ([`theme::LIVE`]), and on a trigger heard.
 const PLAY_ON_TEXT: Rgb = 0x000C_2A08;
-/// A LED, lit and dark, and the glint on a lit one.
-const LED_ON: (Rgb, Rgb) = (0x00C8_FFAE, 0x0036_C824);
-const LED_OFF: (Rgb, Rgb) = (0x002E_5A32, 0x0016_3519);
-const LED_RIM: Rgb = 0x0008_1A0A;
+/// The segments of a knob's ring.
+const RING_SEGMENTS: i32 = 48;
+/// A card's corner radius, and a button's (at scale 1).
+const CARD_RADIUS: i32 = 3;
+const KEY_RADIUS: i32 = 2;
+/// A card's title line: how far it stops from the card's sides (at scale 1).
+const HEAD_LINE_INSET: i32 = 6;
 /// A card's title band (at scale 1).
 pub(crate) const CARD_HEAD: i32 = 14;
 /// The space between a card's title band and its controls (at scale 1).
@@ -67,51 +51,56 @@ pub(crate) fn column_width(min_w: i32, label: &str, s: Scale) -> i32 {
 pub(crate) fn card_title_y(card_top: i32, s: Scale) -> i32 {
     card_top + (CARD_HEAD - crate::font::SIZE) * s / 2 + s.px()
 }
-/// The 11 ticks around a knob's 270°.
-const TICKS: i32 = 11;
+/// Where a knob's travel starts, and how far it turns, in degrees.
 const KNOB_START: f64 = 135.0;
 const KNOB_SWEEP: f64 = 270.0;
 
-/// The colours of the cards and of what is drawn in the card's hue, from a
-/// colour scheme: its line colour, the scheme's middle tone, makes the body.
+/// The colours of the hardware look, from a colour scheme.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Cards {
-    /// A card, top to bottom, and a card switched off.
-    body: (Rgb, Rgb),
-    body_off: (Rgb, Rgb),
+    /// The strip under the cards, and its top line.
+    metal: Rgb,
+    metal_edge: Rgb,
+    /// A card, a card switched off, and its frame (also the line under its title).
+    body: Rgb,
+    body_off: Rgb,
     edge: Rgb,
-    /// A card's title band, and the line under it.
-    head: (Rgb, Rgb),
-    head_line: Rgb,
-    /// Text on a card, and a greyed-out one.
+    /// Text on a card, and a label or a greyed-out text.
     label: Rgb,
     label_dim: Rgb,
-    /// The ticks around a knob, a fader's slot and the part of it under the cap.
-    tick: Rgb,
-    slot: Rgb,
-    slot_lit: Rgb,
-    /// A knob greyed out: its body.
-    knob_off: (Rgb, Rgb),
+    /// A button, and an active view, mode or tab button.
+    key: Rgb,
+    nav_on: Rgb,
+    /// A knob's ring, a fader's or a slider's rail, and their lit part.
+    rail: Rgb,
+    lit: Rgb,
+    /// A knob greyed out, and a LED that is off.
+    knob_off: Rgb,
+    led_off: Rgb,
+    /// A screen's ground.
+    screen: Rgb,
 }
 
 impl Cards {
     /// The cards of `scheme`.
     #[must_use]
     pub(crate) fn from_scheme(scheme: &theme::Scheme) -> Self {
-        let tone = theme::mix(scheme.line, scheme.panel_2, 0.25);
-        let dark = theme::mix(scheme.panel, scheme.bg, 0.5);
+        let key = theme::mix(scheme.panel_2, scheme.line, 0.45);
         Self {
-            body: (theme::mix(tone, scheme.text, 0.06), theme::mix(tone, scheme.panel_2, 0.35)),
-            body_off: (theme::mix(tone, scheme.bg, 0.4), theme::mix(tone, scheme.bg, 0.55)),
-            edge: dark,
-            head: (theme::mix(tone, scheme.panel_2, 0.3), theme::mix(tone, scheme.panel_2, 0.55)),
-            head_line: dark,
+            metal: theme::mix(scheme.bg, theme::BLACK, 0.3),
+            metal_edge: theme::mix(scheme.line, scheme.bg, 0.5),
+            body: scheme.panel,
+            body_off: theme::mix(scheme.panel, scheme.bg, 0.6),
+            edge: theme::mix(scheme.line, scheme.panel, 0.45),
             label: scheme.text,
             label_dim: scheme.muted,
-            tick: theme::mix(tone, scheme.bg, 0.6),
-            slot: scheme.screen,
-            slot_lit: scheme.muted,
-            knob_off: (theme::mix(tone, scheme.text, 0.12), theme::mix(tone, scheme.bg, 0.2)),
+            key,
+            nav_on: scheme.highlight,
+            rail: theme::mix(scheme.line, scheme.panel, 0.2),
+            lit: scheme.control(),
+            knob_off: theme::mix(key, scheme.bg, 0.4),
+            led_off: scheme.line,
+            screen: scheme.screen,
         }
     }
 
@@ -121,59 +110,55 @@ impl Cards {
     }
 }
 
-/// Paint the metal over `r`: a vertical gradient, brushed across.
+/// Paint the metal over `r`: the window's ground a step darker, a line on top.
 pub(crate) fn draw_metal(canvas: &mut Canvas, r: Rect) {
-    for row in 0..r.h.max(0) {
-        let base = theme::mix(METAL.0, METAL.1, f64::from(row) / f64::from(r.h.max(1)));
-        // A fixed scatter of light and dark rows: the brushing.
-        let grain = (row.wrapping_mul(7919) ^ row.wrapping_mul(104_729) >> 3).rem_euclid(9) - 4;
-        let color = if grain >= 0 {
-            theme::mix(base, 0x00FF_FFFF, f64::from(grain) * 0.015)
-        } else {
-            theme::mix(base, 0, f64::from(-grain) * 0.015)
-        };
-        canvas.fill_rect(r.x, r.y + row, r.w, 1, color);
-    }
+    let cards = Cards::current();
+    canvas.fill_rect(r.x, r.y, r.w, r.h, cards.metal);
+    canvas.fill_rect(r.x, r.y, r.w, 1, cards.metal_edge);
 }
 
-/// Paint a card over `r`: its frame and body (darker when `bypassed`), and,
-/// `head_h` high, its title band.
+/// Paint a card over `r`: its frame and body (darker when `bypassed`) and,
+/// `head_h` under its top, the line under its title.
 pub(crate) fn draw_card(canvas: &mut Canvas, r: Rect, head_h: Option<i32>, bypassed: bool, s: Scale) {
     let (t, cards) = (s.px(), Cards::current());
-    let radius = 4 * s;
-    canvas.fill_rounded_gradient(r.x, r.y, r.w, r.h, (cards.edge, cards.edge), radius);
     let body = if bypassed { cards.body_off } else { cards.body };
-    canvas.fill_rounded_gradient(r.x + t, r.y + t, r.w - 2 * t, r.h - 2 * t, body, radius - t);
+    fill_rounded(canvas, r, cards.edge, CARD_RADIUS * s);
+    fill_rounded(canvas, inset(r, t), body, CARD_RADIUS * s - t);
     if let Some(h) = head_h {
-        canvas.fill_rounded_gradient(r.x + t, r.y + t, r.w - 2 * t, h, cards.head, radius - t);
-        // The band's foot is square: only its top corners are rounded.
-        canvas.fill_rect(r.x + t, r.y + t + h / 2, r.w - 2 * t, h - h / 2, cards.head.1);
-        canvas.fill_rect(r.x + t, r.y + t + h, r.w - 2 * t, t, cards.head_line);
+        let inset_x = HEAD_LINE_INSET * s;
+        canvas.fill_rect(r.x + inset_x, r.y + t + h, r.w - 2 * inset_x, t, cards.edge);
     }
 }
 
 /// Shade `r`, a strip of a card that is switched off.
 pub(crate) fn shade_strip(canvas: &mut Canvas, r: Rect) {
-    canvas.shade_rect(r.x, r.y, r.w, r.h, Cards::current().body_off.1, 170);
+    canvas.shade_rect(r.x, r.y, r.w, r.h, Cards::current().body_off, 170);
 }
 
-/// Paint a screen's glass over `r`, framed.
+/// Paint a screen's ground over `r`.
 pub(crate) fn draw_screen(canvas: &mut Canvas, r: Rect, s: Scale) {
-    let t = s.px();
-    canvas.fill_rounded_gradient(r.x, r.y, r.w, r.h, (LCD_EDGE, LCD_EDGE), 2 * s);
-    canvas.fill_rounded_gradient(r.x + t, r.y + t, r.w - 2 * t, r.h - 2 * t, (LCD, LCD), s.px());
+    fill_rounded(canvas, r, Cards::current().screen, KEY_RADIUS * s);
+}
+
+/// `r` filled in `color`, its corners rounded by `radius`.
+fn fill_rounded(canvas: &mut Canvas, r: Rect, color: Rgb, radius: i32) {
+    canvas.fill_rounded_gradient(r.x, r.y, r.w, r.h, (color, color), radius);
+}
+
+/// `r` shrunk by `t` on every side.
+fn inset(r: Rect, t: i32) -> Rect {
+    Rect::new(r.x + t, r.y + t, r.w - 2 * t, r.h - 2 * t)
 }
 
 /// Draw `item` in its hardware skin; false for a kind the skin leaves to
 /// the flat look.
 pub(super) fn draw_item(canvas: &mut Canvas, item: &Item, s: Scale) -> bool {
-    let r = item.rect;
+    let (r, cards) = (item.rect, Cards::current());
     match &item.kind {
         Kind::Panel if item.skin == Skin::Metal => draw_metal(canvas, r),
         Kind::Text { text, .. } => {
-            let color = if item.skin == Skin::Metal { METAL_TEXT } else { Cards::current().label };
             // Drawn whole: a label is never cut, even past its rect.
-            canvas.text(r.x, r.y, text, s, color);
+            canvas.text(r.x, r.y, text, s, cards.label_dim);
         }
         Kind::Card if item.skin == Skin::Card => draw_card(canvas, r, Some(CARD_HEAD * s), false, s),
         Kind::Cartridge { on } => draw_card(canvas, r, None, !on, s),
@@ -205,11 +190,11 @@ pub(super) fn draw_item(canvas: &mut Canvas, item: &Item, s: Scale) -> bool {
         Kind::Button { label, on } => draw_button(canvas, r, label, *on, s),
         Kind::Trigger { label, light } => {
             let colors = match light {
-                TriggerLight::Off => (BUTTON, BUTTON_TEXT),
+                TriggerLight::Off => (cards.key, cards.label),
                 // Hollow, in the armed colour: it waits, and sounds nothing yet.
-                TriggerLight::Armed => (BUTTON, theme::ARMED),
+                TriggerLight::Armed => (cards.key, theme::ARMED),
                 // The transport's green: the move is heard, as PLAY plays.
-                TriggerLight::Heard => (PLAY_ON, PLAY_ON_TEXT),
+                TriggerLight::Heard => (theme::LIVE, PLAY_ON_TEXT),
             };
             draw_key(canvas, r, label, colors, s);
             if *light == TriggerLight::Armed {
@@ -217,7 +202,7 @@ pub(super) fn draw_item(canvas: &mut Canvas, item: &Item, s: Scale) -> bool {
             }
         }
         Kind::Transport { playing } => {
-            let colors = if *playing { (PLAY_ON, PLAY_ON_TEXT) } else { (PLAY, PLAY_TEXT) };
+            let colors = if *playing { (theme::LIVE, PLAY_ON_TEXT) } else { (PLAY, PLAY_TEXT) };
             draw_key(canvas, r, transport_label(*playing), colors, s);
         }
         Kind::Led { on } => draw_led(canvas, r, *on, s),
@@ -242,8 +227,8 @@ fn knob_point((cx, cy): (f64, f64), radius: f64, fraction: f64) -> (i32, i32) {
 
 /// A knob at the top of `r`, its label under it, then its value `text` when
 /// it has one (the kit editor's knobs do, the synth editor's say it in their
-/// tooltip): ticks around, a black body, its pointer at `fraction` (in the
-/// LFO's colour, with the ticks it has passed, when `lfo` moves it).
+/// tooltip): a ring lit up to `fraction` (in the LFO's colour when `lfo`
+/// moves it) around a flat body with its pointer.
 fn draw_knob(
     canvas: &mut Canvas,
     r: Rect,
@@ -253,23 +238,20 @@ fn draw_knob(
 ) {
     let (size, cards) = (knob_size(r, s), Cards::current());
     let centre = (f64::from(r.x) + f64::from(r.w) / 2.0, f64::from(r.y) + f64::from(size) / 2.0);
-    let outer = f64::from(size) / 2.0;
-    let tick_len = f64::from(3 * s);
-    for i in 0..TICKS {
-        let f = f64::from(i) / f64::from(TICKS - 1);
-        let color = if lfo && f <= fraction { theme::CHANCE } else { cards.tick };
-        let (a, b) = (knob_point(centre, outer - tick_len, f), knob_point(centre, outer, f));
-        canvas.line(a, b, s.px(), color);
+    let ring = f64::from(size) / 2.0 - f64::from(2 * s);
+    let lit = if lfo { theme::CHANCE } else { cards.lit };
+    for i in 0..RING_SEGMENTS {
+        let (from, to) = (f64::from(i) / f64::from(RING_SEGMENTS), f64::from(i + 1) / f64::from(RING_SEGMENTS));
+        let color = if to <= fraction { lit } else { cards.rail };
+        canvas.line(knob_point(centre, ring, from), knob_point(centre, ring, to), 2 * s.px(), color);
     }
-    let body = outer - tick_len - f64::from(s.px());
-    canvas.fill_disc(centre, body, (KNOB_RIM, KNOB_RIM));
-    canvas.fill_disc(centre, body - f64::from(s.px()), KNOB);
-    let pointer = if lfo { theme::CHANCE } else { POINTER };
-    let (a, b) = (knob_point(centre, body * 0.3, fraction), knob_point(centre, body * 0.85, fraction));
-    canvas.line(a, b, (s * 3 / 2).max(1), pointer);
+    let body = ring - f64::from(4 * s);
+    canvas.fill_disc(centre, body, (cards.key, cards.key));
+    let (a, b) = (knob_point(centre, body * 0.25, fraction), knob_point(centre, body * 0.9, fraction));
+    canvas.line(a, b, 2 * s.px(), cards.label);
     let mut y = r.y + size + 3 * s;
     if let Some(label) = label {
-        draw_label_under(canvas, r, y, label, cards.label, s);
+        draw_label_under(canvas, r, y, label, cards.label_dim, s);
         y += 10 * s;
     }
     if !text.is_empty() {
@@ -277,58 +259,51 @@ fn draw_knob(
     }
 }
 
-/// A knob greyed out: a flat body without a pointer, its label dimmed.
+/// A knob greyed out: its body without a ring or a pointer, its label dimmed.
 fn draw_knob_off(canvas: &mut Canvas, r: Rect, label: &str, s: Scale) {
     let (size, cards) = (knob_size(r, s), Cards::current());
     let centre = (f64::from(r.x) + f64::from(r.w) / 2.0, f64::from(r.y) + f64::from(size) / 2.0);
-    canvas.fill_disc(centre, f64::from(size) / 2.0 - f64::from(4 * s), cards.knob_off);
+    let body = f64::from(size) / 2.0 - f64::from(6 * s);
+    canvas.fill_disc(centre, body, (cards.knob_off, cards.knob_off));
     draw_label_under(canvas, r, r.y + size + 3 * s, label, cards.label_dim, s);
 }
 
-/// A fader greyed out: its slot, dim and without a cap, its label dim under it.
+/// The rail of a fader in `r` (`top`, `height`), centred, in `color`.
+fn draw_fader_rail(canvas: &mut Canvas, r: Rect, (top, height): (i32, i32), color: Rgb, s: Scale) {
+    let t = s.px();
+    canvas.fill_rect(r.x + r.w / 2 - t, top, 2 * t, height, color);
+}
+
+/// A fader greyed out: its rail, dim and without a cap, its label dim under it.
 fn draw_fader_off(canvas: &mut Canvas, r: Rect, label: &str, s: Scale) {
     let ((top, height), cards) = (fader_bar(r, s), Cards::current());
-    let slot_w = 4 * s;
-    let x = r.x + r.w / 2 - slot_w / 2;
-    canvas.fill_rounded_gradient(x, top - 2 * s, slot_w, height + 4 * s, cards.knob_off, slot_w / 2);
+    draw_fader_rail(canvas, r, (top, height), cards.knob_off, s);
     draw_label_under(canvas, r, top + height + 8 * s, label, cards.label_dim, s);
 }
 
-/// A fader: a dark slot, lit under its cap, the cap at `fraction`, its label under it.
+/// A fader: a rail, lit under its cap, the cap at `fraction`, its label under it.
 fn draw_fader(canvas: &mut Canvas, r: Rect, (fraction, lfo): (f64, bool), label: Option<&str>, s: Scale) {
     let ((top, height), cards) = (fader_bar(r, s), Cards::current());
-    let cx = r.x + r.w / 2;
-    let slot_w = 4 * s;
-    canvas.fill_rounded_gradient(
-        cx - slot_w / 2,
-        top - 2 * s,
-        slot_w,
-        height + 4 * s,
-        (cards.slot, cards.slot),
-        slot_w / 2,
-    );
-    // The value's place in the slot: truncating to a pixel is meant.
+    draw_fader_rail(canvas, r, (top, height), cards.rail, s);
+    // The value's place on the rail: truncating to a pixel is meant.
     let filled = (fraction * f64::from(height)) as i32;
-    let lit = if lfo { theme::CHANCE } else { cards.slot_lit };
-    canvas.fill_rect(cx - s.px(), top + height - filled, 2 * s.px(), filled, lit);
-    let (cap_w, cap_h) = ((r.w - 4 * s).min(16 * s), 9 * s);
+    let lit = if lfo { theme::CHANCE } else { cards.lit };
+    draw_fader_rail(canvas, r, (top + height - filled, filled), lit, s);
+    let (cap_w, cap_h) = ((r.w - 4 * s).min(14 * s), 4 * s);
     let cap_y = top + height - filled - cap_h / 2;
-    canvas.fill_rounded_gradient(cx - cap_w / 2, cap_y, cap_w, cap_h, (BUTTON_EDGE, BUTTON_EDGE), 2 * s);
-    let t = s.px();
-    canvas.fill_rounded_gradient(cx - cap_w / 2 + t, cap_y + t, cap_w - 2 * t, cap_h - 2 * t, CAP, s.px());
-    canvas.fill_rect(cx - cap_w / 2 + 2 * t, cap_y + cap_h / 2, cap_w - 4 * t, t, CAP_LINE);
+    canvas.fill_rect(r.x + r.w / 2 - cap_w / 2, cap_y, cap_w, cap_h, cards.label);
     if let Some(label) = label {
-        draw_label_under(canvas, r, top + height + 8 * s, label, cards.label, s);
+        draw_label_under(canvas, r, top + height + 8 * s, label, cards.label_dim, s);
     }
 }
 
 /// A spin: its screen (option `selected` of `labels`, or the wave of
 /// `curve`), its ▲ over its ▼, each dimmed at its end of the list.
 fn draw_spin(canvas: &mut Canvas, r: Rect, (labels, selected): (&[String], usize), curve: &[f64], s: Scale) {
-    let t = s.px();
+    let (t, cards) = (s.px(), Cards::current());
     let [down, screen, up] = spin_parts(r, s);
     draw_screen(canvas, screen, s);
-    let inside = Rect::new(screen.x + 2 * t, screen.y + 2 * t, screen.w - 4 * t, screen.h - 4 * t);
+    let inside = inset(screen, 2 * t);
     if curve.is_empty() {
         let label = labels.get(selected).map_or("", String::as_str);
         draw_label_under(canvas, inside, inside.y + (inside.h - crate::font::SIZE * s) / 2, label, LCD_TEXT, s);
@@ -338,45 +313,42 @@ fn draw_spin(canvas: &mut Canvas, r: Rect, (labels, selected): (&[String], usize
     let live = [(up, true, selected + 1 < labels.len()), (down, false, selected > 0)];
     for (button, points_up, live) in live {
         let b = Rect::new(button.x + t, button.y + t, button.w - t, button.h - 2 * t);
-        canvas.fill_rounded_gradient(b.x, b.y, b.w, b.h, BUTTON, t);
-        draw_arrow(canvas, b, points_up, if live { BUTTON_TEXT } else { Cards::current().label_dim }, s);
+        fill_rounded(canvas, b, cards.key, t);
+        draw_arrow(canvas, b, points_up, if live { cards.label } else { cards.label_dim }, s);
     }
 }
 
-/// A button (or a switch) with `label`: dark, yellow when `on`.
+/// A button (or a switch) with `label`: plain, yellow when `on`.
 fn draw_button(canvas: &mut Canvas, r: Rect, label: &str, on: bool, s: Scale) {
-    let colors = if on { (BUTTON_ON, BUTTON_ON_TEXT) } else { (BUTTON, BUTTON_TEXT) };
+    let cards = Cards::current();
+    let colors = if on { (theme::VALUE, BUTTON_ON_TEXT) } else { (cards.key, cards.label) };
     draw_key(canvas, r, label, colors, s);
 }
 
-/// A view, mode or tab button with `label`: dark, lighter with an accent frame
-/// when `active`.
+/// A view, mode or tab button with `label`: its label dimmed, or, when
+/// `active`, on the highlight colour and underlined in the accent.
 fn draw_nav(canvas: &mut Canvas, r: Rect, label: &str, active: bool, s: Scale) {
-    let colors = if active { (NAV_ON, BUTTON_TEXT) } else { (BUTTON, BUTTON_TEXT) };
+    let cards = Cards::current();
+    let colors = if active { (cards.nav_on, cards.label) } else { (cards.key, cards.label_dim) };
     draw_key(canvas, r, label, colors, s);
     if active {
-        stroke(canvas, r, 2 * s.px(), theme::ACCENT);
+        let (t, inset_x) = (s.px(), 3 * s);
+        canvas.fill_rect(r.x + inset_x, r.y + r.h - 2 * t, r.w - 2 * inset_x, 2 * t, theme::ACCENT);
     }
 }
 
-/// A button's body in `fill` (top to bottom) in its frame, `label` on it in `text`.
-fn draw_key(canvas: &mut Canvas, r: Rect, label: &str, (fill, text): ((Rgb, Rgb), Rgb), s: Scale) {
-    let t = s.px();
-    canvas.fill_rounded_gradient(r.x, r.y, r.w, r.h, (BUTTON_EDGE, BUTTON_EDGE), 3 * s);
-    canvas.fill_rounded_gradient(r.x + t, r.y + t, r.w - 2 * t, r.h - 2 * t, fill, 3 * s - t);
+/// A button's body in `fill`, `label` on it in `text`.
+fn draw_key(canvas: &mut Canvas, r: Rect, label: &str, (fill, text): (Rgb, Rgb), s: Scale) {
+    fill_rounded(canvas, r, fill, KEY_RADIUS * s);
     draw_label_in(canvas, r, label, text, s);
 }
 
-/// A round LED in the middle of `r`: green and glinting when `on`.
+/// A round LED in the middle of `r`: green when `on`.
 fn draw_led(canvas: &mut Canvas, r: Rect, on: bool, s: Scale) {
-    let radius = f64::from(r.w.min(r.h).min(10 * s)) / 2.0;
+    let radius = f64::from(r.w.min(r.h).min(8 * s)) / 2.0;
     let centre = (f64::from(r.x) + f64::from(r.w) / 2.0, f64::from(r.y) + f64::from(r.h) / 2.0);
-    canvas.fill_disc(centre, radius, (LED_RIM, LED_RIM));
-    canvas.fill_disc(centre, radius - f64::from(s.px()), if on { LED_ON } else { LED_OFF });
-    if on {
-        let glint = (centre.0 - radius * 0.3, centre.1 - radius * 0.3);
-        canvas.fill_disc(glint, radius * 0.28, (0x00FF_FFFF, 0x00E8_FFE0));
-    }
+    let color = if on { theme::LIVE } else { Cards::current().led_off };
+    canvas.fill_disc(centre, radius, (color, color));
 }
 
 #[cfg(test)]
@@ -384,13 +356,15 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_cards_take_the_schemes_hue_and_their_labels_read_on_them() {
+    fn the_cards_take_the_schemes_colours_and_their_labels_read_on_them() {
         let all: Vec<Cards> = theme::SCHEMES.iter().map(Cards::from_scheme).collect();
         for (scheme, cards) in theme::SCHEMES.iter().zip(&all) {
-            for ground in [cards.body.0, cards.body.1, cards.head.0, cards.head.1] {
-                assert!(theme::contrast(cards.label, ground) >= 4.5, "{}: label on {ground:06X}", scheme.name);
+            for ground in [cards.body, cards.key, cards.nav_on, cards.metal] {
+                assert!(theme::contrast(cards.label, ground) >= 4.5, "{}: text on {ground:06X}", scheme.name);
             }
-            assert!(theme::contrast(cards.label_dim, cards.body.1) >= 2.0, "{}: greyed out", scheme.name);
+            assert!(theme::contrast(cards.label_dim, cards.body) >= 3.0, "{}: labels", scheme.name);
+            assert!(theme::contrast(cards.key, cards.body) >= 1.25, "{}: a button on its card", scheme.name);
+            assert!(theme::contrast(LCD_TEXT, cards.screen) >= 7.0, "{}: a screen", scheme.name);
         }
         assert!(all.windows(2).all(|pair| pair[0].body != pair[1].body), "one look per scheme");
     }

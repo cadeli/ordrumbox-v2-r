@@ -171,9 +171,8 @@ impl Session {
         self.draw_synth(canvas, scale);
         self.draw_mixer(canvas, scale, levels);
         crate::panel::draw(canvas, items, self.chrome.widgets.focus, scale);
-        if let Some(r) = view::live_bar(canvas.width(), canvas.height(), scale).logo {
-            canvas.draw_image_scaled(r.x, r.y, r.h, &image::LOGO);
-        }
+        let logo = view::header_controls(scale).logo;
+        canvas.draw_image_scaled(logo.x, logo.y, logo.h, &image::LOGO, view::LOGO_OPACITY);
         self.draw_spectrum(canvas, scale);
         self.draw_tooltip(canvas, scale);
         let menus = self.menus();

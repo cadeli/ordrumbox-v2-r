@@ -169,23 +169,15 @@ fn the_live_bar_sits_between_the_footer_bands_and_the_info_line_and_holds_its_co
 }
 
 #[test]
-fn the_logo_sits_right_of_the_live_card_or_not_at_all() {
-    for scale in [Scale::ONE, Scale::from_quarters(5), Scale::whole(2)] {
-        let (_, height) = min_window_size(scale, Shown::all());
-        let width = 2400 * scale;
-        let bar = live_bar(width, height, scale);
-        let logo = bar.logo.expect("room for the logo");
-        assert!(logo.x > bar.card.x + bar.card.w && logo.x + logo.w <= width, "{scale}: right of the card");
-        assert!(logo.y >= bar.card.y && logo.y + logo.h <= bar.card.y + bar.card.h, "{scale}: within its height");
-        assert!(logo.h > 10 * scale, "{scale}: larger than it was in the menu bar");
-        assert_eq!(logo.w, crate::image::LOGO.width_for(logo.h), "{scale}: its aspect kept");
-        let narrow = live_bar(bar.card.x + bar.card.w + 10 * scale, height, scale);
-        assert_eq!(narrow.logo, None, "{scale}: no room, no logo");
-    }
+fn the_logo_sits_small_on_the_metal_before_the_play_card() {
     for quarters in 4..=Scale::MAX.quarters() {
         let scale = Scale::from_quarters(quarters);
-        let (width, height) = min_window_size(scale, Shown::all());
-        assert!(live_bar(width, height, scale).logo.is_some(), "scale {scale}: the smallest window shows it");
+        let c = header_controls(scale);
+        let (logo, play) = (c.logo, c.card(HeaderCard::Transport));
+        assert!(logo.x >= c.metal.x && logo.x + logo.w < play.x, "{scale}: on the metal, left of PLAY");
+        assert!(logo.y >= play.y && logo.y + logo.h <= play.y + play.h, "{scale}: within the card's height");
+        assert!(logo.h <= play.h / 2, "{scale}: discreet, at most half the card's height");
+        assert_eq!(logo.w, crate::image::LOGO.width_for(logo.h), "{scale}: its aspect kept");
     }
 }
 
