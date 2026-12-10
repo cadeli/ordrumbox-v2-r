@@ -71,6 +71,15 @@ fn panel_width(width: i32, scale: Scale) -> i32 {
     (view::TRACK_EDITOR_WIDTH * scale).min(width / 2)
 }
 
+/// Width the track editor takes on the right of a `width`-wide window when
+/// it is shown (0: the window is too narrow for it).
+#[must_use]
+pub(super) fn track_editor_room(width: i32, scale: Scale) -> i32 {
+    /// The narrowest window (at scale 1) with room for the track editor.
+    const TRACK_EDITOR_MIN_WINDOW: i32 = 480;
+    if width >= TRACK_EDITOR_MIN_WINDOW * scale { panel_width(width, scale) } else { 0 }
+}
+
 impl Session {
     // ─── What is shown ───────────────────────────────────────────────────────
 
@@ -206,13 +215,7 @@ impl Session {
     /// none). It is shown for every main editor (grid, piano roll, song, synth,
     /// the kit editor) whenever it is toggled on and the window is wide enough.
     pub fn track_editor_width(&self, width: i32, scale: Scale) -> i32 {
-        /// The narrowest window (at scale 1) with room for the track editor.
-        const TRACK_EDITOR_MIN_WINDOW: i32 = 480;
-        if self.is_track_editor_shown() && width >= TRACK_EDITOR_MIN_WINDOW * scale {
-            panel_width(width, scale)
-        } else {
-            0
-        }
+        if self.is_track_editor_shown() { track_editor_room(width, scale) } else { 0 }
     }
 
     /// The track editor is not folded in the view shown (the song panel folds

@@ -206,10 +206,12 @@ impl Session {
 
     // ─── What is shown ───────────────────────────────────────────────────────
 
-    /// The synth editor's layout in a `size` window.
+    /// The synth editor's layout in a `size` window. It is as wide with the
+    /// track editor folded as shown: its controls never move when it is toggled.
     fn synth_layout(&self, size: (i32, i32, Scale)) -> SynthLayout {
         let body = self.body(size);
-        SynthLayout::new(body.main_w, body.editor_h, size.2, self.status.len())
+        let width = (size.0 - session_panel::track_editor_room(size.0, size.2)).max(1);
+        SynthLayout::new(width, body.editor_h, size.2, self.status.len())
     }
 
     /// Seconds the LFOs are at, and the tempo they sync to.
@@ -455,6 +457,21 @@ mod tests {
         s.synth_button(SynthButton::Revert);
         assert_eq!(s.synths.presets.get("b").unwrap().to_json(), r#"{"vco1":{"gain":0.5}}"#);
         assert_eq!(model::number(draft(&s), "vco2.gain"), Some(0.0));
+    }
+
+    #[test]
+    fn the_cards_stay_put_when_the_track_editor_is_toggled() {
+        let mut s = session();
+        s.toggle_synth();
+        let rects = |s: &Session| {
+            let (built, _) = s.synth_built(SIZE).expect("the editor");
+            built.items.into_iter().map(|i| (i.id, i.rect)).collect::<Vec<_>>()
+        };
+        let before = rects(&s);
+        let shown = s.is_track_editor_shown();
+        s.toggle_track_editor();
+        assert_ne!(s.is_track_editor_shown(), shown);
+        assert_eq!(rects(&s), before);
     }
 
     #[test]
