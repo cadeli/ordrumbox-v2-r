@@ -132,8 +132,8 @@ track's default pan is `drum_taxonomy.rs`'s). It is edited by hand; `ordrumbox-c
   | `trap_808`, `minimal` | `TRAP_*`, `MIN_*` |
   | `vintage60` | `SR601_*` (`SR601_BRUSH`, a second snare, is a preset only) |
   | `punch_synth` | `PUNCH_*` (tuned with `ordrumbox-probe wav` against the former `punchy` samples) |
-  | `8bits` | `CHIP_*`, plus variants not kept as presets |
-  | `electro` | its presets, each played at the sample's `rootMidi` |
+  | `8bits` | `CHIP_*` |
+  | `electro` | `ELEC_*`, each played at the sample's `rootMidi` |
   | `metallic`, `formant`, `industrial`, `glitch` | `MTL_*`, `VOX_*`, `IND_*`, `GLT_*` |
   | `modal`, `fm`, `zap`, `ghost`, `drone` | `MOD_*`, `FM_*`, `ZAP_*`, `GHO_*`, `DRN_*` |
 
@@ -151,8 +151,9 @@ track's default pan is `drum_taxonomy.rs`'s). It is edited by hand; `ordrumbox-c
   at C3 with `--gate 0.5`, a lead at C4 with `--gate 0.6`, a pad at C4 with `--gate 1.2`. Pulse waves carry DC:
   add `--highpass 30` to `fix`. `ordrumbox-probe/tests/synth_audio.rs` checks every factory preset.
 
-  `8bits` and `electro` were rendered from presets that were not kept: they still sound as the synth of release
-  0.1.4 did. Every other kit of the table is rendered from the presets as they are now.
+  Every kit of the table is rendered from the presets as they are now. Two files take another gate: the Rhodes of
+  `electro` (`rhodes-c4.wav`) `--gate 1.5`, the brass of `8bits` (`brass-c4.wav`) `--gate 0.8`. `8bits` adds
+  `--highpass 30` to the pulse waves (snare, cowbell, bass and the melodic sounds).
 - **Wavetables made from samples.** The synth's `crash`, `cowbell`, `tom`, `hitom` and `ride` waves are spectra
   measured on recorded kit samples (`SOURCES` of `ordrumbox-probe/src/sample_tables.rs`), never on kits rendered by
   the synth, which would only freeze sounds it already makes: eight frames from the attack to where the sound falls
@@ -237,6 +238,14 @@ every kind of lane edit, twice over (the same library each time). No fixture, no
 Each change of behaviour, with the snapshots it rewrote, or "No snapshot changed" when it rewrote none. An entry
 says what was true when it was written; when a later change undoes part of it, that part is taken out of it, so that
 no two entries contradict each other.
+
+`electro` and `8bits` are rendered from factory presets, by the recipe of "Kits", instead of presets that were
+not kept. `electro` has thirteen new presets, `ELEC_*` (808-style drums, rototoms, an acid bass and synth, a
+Rhodes), tuned with `ordrumbox-probe wav` against its former samples; `8bits` keeps `CHIP_KICK`, `CHIP_SNARE`,
+`CHIP_TOM`, `CHIP_HAT`, `CHIP_BASS`, `CHIP_LEAD` and `CHIP_PULSE`, and has seven new ones for the rest
+(`CHIP_OHH`, `CHIP_CLAP`, `CHIP_COWBELL`, `CHIP_CRASH`, `CHIP_KEYS`, `CHIP_BRASS`, `CHIP_PAD`). The 27 files keep
+their names and `kits.json` is unchanged, so `assign_tests/data.rs` is too; each is cut 30 ms after its end at
+−60 dB, so most are shorter than before. No snapshot changed.
 
 In the song mode, a track's edit goes to the tracks of its instrument in every pattern of the selected song
 (`ordrumbox-logic/src/editor/song_link.rs`, `AGENTS.md` "Song mode"); no snapshot changed.
@@ -1261,9 +1270,8 @@ A library keeps only the presets its user edited: the others follow the new ones
 The kits rendered by the synth are rendered again from these presets, by the recipe of "Kits" (each file under its
 name: no sample added or removed, `assign_tests/data.rs` unchanged): `808_like`, `909_like`, `606_like`,
 `cr78_like`, `simmons_like`, `latin_perc`, `trap_808`, `minimal`, `vintage60` and `punch_synth`, 121 samples, each as
-long as before within a few milliseconds (an open hi-hat, a cowbell or a crash up to 40 ms longer). `8bits` and
-`electro` keep their samples, `matt`, `human`, `delagrange` and `generated` are recordings or older renders, left
-as they are. No snapshot changed.
+long as before within a few milliseconds (an open hi-hat, a cowbell or a crash up to 40 ms longer). `matt`, `human`,
+`delagrange` and `generated` are recordings or older renders, left as they are. No snapshot changed.
 
 Four experimental kits join the shipped ones, after `vintage60`: `metallic` (`MTL_*`: the metal wavetable, FM and
 ring modulation), `formant` (`VOX_*`: the vowel wavetable, two filters in parallel as formants), `industrial`

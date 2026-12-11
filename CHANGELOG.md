@@ -33,6 +33,9 @@
   The keyboard's repeat no longer presses Shift+F5 to Shift+F9 again and again.
 
 ### Changed
+- **Electro and 8bits kits**: rendered again by the synth, from presets you can open in the synth editor:
+  `ELEC_*` for electro (thirteen new ones) and `CHIP_*` for 8bits (seven new ones beside the former seven). They
+  sound as before, a little cleaner, and end sooner.
 - **Drum presets and velocity**: most drum presets of the synth now play a softer note shorter and duller, with
   less pitch drop, not only quieter; at full velocity they sound as before. The TOM, COWBELL and CRASH synth
   presets add a layer made from recorded drums, and the timbales and the punch tom of the latin and punch kits
