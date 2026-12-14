@@ -17,6 +17,7 @@ const PRE_ROLL_MS: f64 = 1.0;
 const PEAK_TOLERANCE_DB: f64 = 0.05;
 /// A fade-out takes at most this share of what is left of the sample.
 const MAX_FADE_OUT_SHARE: f64 = 0.5;
+/// The Q of a 2nd-order Butterworth filter: the flattest pass band.
 const BUTTERWORTH_Q: f64 = std::f64::consts::FRAC_1_SQRT_2;
 
 /// What `fix` does beyond the flagged problems, and how.
@@ -45,8 +46,14 @@ pub struct Fixed {
     pub changes: Vec<String>,
 }
 
+/// The frames of `ms` milliseconds at `rate`, rounded.
 fn frames_of(ms: f64, rate: f64) -> usize {
     (ms * rate / 1000.0).round() as usize
+}
+
+/// The milliseconds of `frames` frames at `rate`.
+fn ms_of(frames: usize, rate: f64) -> f64 {
+    frames as f64 * 1000.0 / rate
 }
 
 /// The channels' mean, as `measure` hears the sample.
@@ -89,7 +96,7 @@ fn trim_start(channels: &mut [Vec<f64>], shape: &mut Vec<f64>, rate: f64) -> Opt
     let samples = mono(channels);
     let mono_peak = peak(&samples);
     let onset = samples.iter().position(|s| s.abs() >= LEAD_IN_LEVEL * mono_peak).unwrap_or(0);
-    let lead_in_ms = onset as f64 * 1000.0 / rate;
+    let lead_in_ms = ms_of(onset, rate);
     let is_late = lead_in_ms > LEAD_IN_LIMIT_MS;
     if !is_late {
         return None;
@@ -116,7 +123,10 @@ fn fade_end(
     let samples = mono(channels);
     let frames = samples.len();
     let window = frames_of(END_WINDOW_MS, rate).clamp(1, frames);
-    let end_level_db = amplitude_db(rms(&samples[frames - window..]) / peak(&samples));
+    let level = peak(&samples);
+    // Silent (a cut in the silence before the sound): no end is loud.
+    let end_level_db =
+        if level > 0.0 { amplitude_db(rms(&samples[frames - window..]) / level) } else { f64::NEG_INFINITY };
     let is_fading = cut || end_level_db > END_LEVEL_LIMIT_DB;
     if !is_fading {
         return None;
@@ -127,7 +137,7 @@ fn fade_end(
             *sample *= rise(fade - frame, fade).powi(2);
         }
     }
-    let fade_ms = fade as f64 * 1000.0 / rate;
+    let fade_ms = ms_of(fade, rate);
     Some(if cut {
         format!("faded out over its last {fade_ms:.0} ms")
     } else {
@@ -153,9 +163,13 @@ fn remove_dc(channels: &mut [Vec<f64>], shape: &[f64]) -> Option<String> {
 }
 
 /// The peak of `channels` set to `target_db`, unless it is within
-/// [`PEAK_TOLERANCE_DB`]; what was done.
+/// [`PEAK_TOLERANCE_DB`]; what was done. A silent sample (cut before its
+/// sound) has no peak to set: it is left as it is, and that is said.
 fn set_peak(channels: &mut [Vec<f64>], target_db: f64) -> Option<String> {
     let level = channels.iter().map(|channel| peak(channel)).fold(0.0, f64::max);
+    if level == 0.0 {
+        return Some("silent once cut: peak left as it is".to_owned());
+    }
     let level_db = amplitude_db(level);
     let is_off = (level_db - target_db).abs() > PEAK_TOLERANCE_DB;
     if !is_off {
@@ -212,7 +226,7 @@ pub fn fix(buffer: &SampleBuffer, settings: &FixSettings) -> Fixed {
     let narrow = |channel: &[f64]| channel.iter().map(|&s| s as f32).collect::<Vec<f32>>();
     let fixed = SampleBuffer::from_channels(
         narrow(&channels[0]),
-        channels.get(1).map(|channel| narrow(channel)),
+        channels.get(1).map(Vec::as_slice).map(&narrow),
         buffer.sample_rate(),
     );
     if changes.is_empty() {
@@ -247,12 +261,21 @@ mod tests {
 
     #[test]
     fn a_clean_sample_is_left_as_it_is() {
-        let samples = hit(0.0, 300.0, 10f64.powf(KIT_PEAK_DB / 20.0), 40.0);
+        let samples = hit(0.0, 300.0, db_to_gain(KIT_PEAK_DB), 40.0);
         let peak = samples.iter().fold(0.0f32, |m, s| m.max(s.abs()));
-        let samples: Vec<f32> = samples.iter().map(|s| s * 10f32.powf(-3.0 / 20.0) / peak).collect();
+        let samples: Vec<f32> = samples.iter().map(|s| s * db_to_gain(KIT_PEAK_DB) as f32 / peak).collect();
         let (result, _) = fixed(samples.clone(), &FixSettings::default());
         assert_eq!(result.changes, Vec::<String>::new());
         assert_eq!(result.buffer.left(), samples);
+    }
+
+    #[test]
+    fn a_cut_in_the_silence_before_the_sound_gives_no_nan() {
+        let settings = FixSettings { length_ms: Some(1.0), ..FixSettings::default() };
+        let (result, _) = fixed(hit(20.0, 300.0, 0.7, 40.0), &settings);
+        assert!(result.buffer.left().iter().all(|s| s.is_finite()), "{:?}", result.changes);
+        assert!(result.changes.iter().any(|c| c.starts_with("silent")), "{:?}", result.changes);
+        assert!(result.changes.iter().all(|c| !c.contains("inf") && !c.contains("NaN")), "{:?}", result.changes);
     }
 
     #[test]
