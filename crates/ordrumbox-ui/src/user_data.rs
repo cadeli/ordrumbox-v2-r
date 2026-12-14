@@ -13,7 +13,8 @@ use std::{fs, io};
 use crate::store;
 
 /// The files of the user's work, in the user data folder.
-pub const FILES: [&str; 5] = ["library.json", "kits.json", "settings.json", store::SYNTHS_FILE, store::OLD_SYNTHS_FILE];
+pub const FILES: [&str; 5] =
+    [store::FILE_NAME, store::KITS_FILE, store::SETTINGS_FILE, store::SYNTHS_FILE, store::OLD_SYNTHS_FILE];
 /// The folders of the user's work, in the user data folder.
 pub const FOLDERS: [&str; 2] = ["samples", "songs"];
 /// Where, in the user data folder, the files moved aside go.
@@ -29,27 +30,63 @@ pub fn present(dir: &Path) -> Vec<String> {
 }
 
 /// Copy the user's files of `from` into `to` (made if needed), over the
-/// ones of the same name; their names.
+/// ones of the same name; their names. A `to` inside one of the folders
+/// copied is refused before anything is copied: it would copy itself.
 pub fn copy_files(from: &Path, to: &Path) -> io::Result<Vec<String>> {
     let names = present(from);
+    let target = resolved(to)?;
+    for name in names.iter().filter_map(|name| name.strip_suffix('/')) {
+        let folder = from.join(name).canonicalize()?;
+        if target.starts_with(&folder) {
+            let message = format!("{} is inside {}, which is copied", to.display(), folder.display());
+            return Err(io::Error::new(io::ErrorKind::InvalidInput, message));
+        }
+    }
     for name in &names {
         let name = name.trim_end_matches('/');
-        copy(&from.join(name), &to.join(name))?;
+        copy(&from.join(name), &to.join(name), &mut Vec::new())?;
     }
     Ok(names)
 }
 
 /// Copy file or folder `from` to `to`, folders with everything inside.
-fn copy(from: &Path, to: &Path) -> io::Result<()> {
-    if from.is_dir() {
-        fs::create_dir_all(to)?;
-        for entry in fs::read_dir(from)? {
-            let entry = entry?;
-            copy(&entry.path(), &to.join(entry.file_name()))?;
+/// `copying` holds the folders being copied, resolved, from the top down: a
+/// link that leads back to one of them is an error, not a copy without end.
+fn copy(from: &Path, to: &Path, copying: &mut Vec<PathBuf>) -> io::Result<()> {
+    if !from.is_dir() {
+        return store::write_atomic(to, fs::read(from)?);
+    }
+    let folder = from.canonicalize()?;
+    if copying.contains(&folder) {
+        let message = format!("{}: a link back to {}, which is being copied", from.display(), folder.display());
+        return Err(io::Error::new(io::ErrorKind::InvalidInput, message));
+    }
+    copying.push(folder);
+    fs::create_dir_all(to)?;
+    for entry in fs::read_dir(from)? {
+        let entry = entry?;
+        copy(&entry.path(), &to.join(entry.file_name()), copying)?;
+    }
+    copying.pop();
+    Ok(())
+}
+
+/// `path` with links and `..` resolved, as far as it exists: the part that
+/// does not exist yet is added as written.
+fn resolved(path: &Path) -> io::Result<PathBuf> {
+    let mut existing = path;
+    let mut missing = Vec::new();
+    loop {
+        match existing.canonicalize() {
+            Ok(found) => return Ok(missing.iter().rev().fold(found, |path, part| path.join(part))),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+            Err(e) => return Err(io::Error::new(e.kind(), format!("{}: {e}", existing.display()))),
         }
-        Ok(())
-    } else {
-        store::write_atomic(to, fs::read(from)?)
+        let (Some(parent), Some(name)) = (existing.parent(), existing.file_name()) else {
+            return Ok(path.to_path_buf());
+        };
+        missing.push(name);
+        existing = parent;
     }
 }
 
@@ -294,6 +331,29 @@ mod tests {
         for d in [dir, backup, empty] {
             fs::remove_dir_all(d).unwrap();
         }
+    }
+
+    #[test]
+    fn a_copy_into_a_folder_it_copies_is_refused() {
+        let dir = user_folder("copy-inside");
+        let inside = dir.join("songs").join("backup");
+        assert_eq!(back_up(&dir, &inside).unwrap_err().kind(), io::ErrorKind::InvalidInput);
+        assert!(!inside.exists());
+        // Next to the folders copied, in the user data folder itself, is fine.
+        assert_eq!(back_up(&dir, &dir.join("my-backup")).unwrap().len(), 6);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_link_back_to_a_folder_being_copied_is_an_error() {
+        let dir = user_folder("copy-loop");
+        std::os::unix::fs::symlink(&dir, dir.join("samples").join("loop")).unwrap();
+        let to = scratch_dir("user-data-copy-loop-to").join("b");
+        let error = back_up(&dir, &to).unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::InvalidInput, "{error}");
+        fs::remove_dir_all(dir).unwrap();
+        fs::remove_dir_all(to.parent().unwrap()).unwrap();
     }
 
     #[test]

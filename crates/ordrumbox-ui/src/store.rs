@@ -14,7 +14,11 @@ use ordrumbox_engine::{Kit, KitsRead, SynthPresets, kits_from_json, kits_to_json
 
 /// Environment variable naming the library file (overrides the default place).
 pub const ENV_VAR: &str = "ORDRUMBOX_LIBRARY";
-const FILE_NAME: &str = "library.json";
+pub const FILE_NAME: &str = "library.json";
+/// The settings file's name, in the user data folder.
+pub const SETTINGS_FILE: &str = "settings.json";
+/// The edited kits' file name, in the user data folder.
+pub const KITS_FILE: &str = "kits.json";
 
 /// The default user data folder, where the folder chosen in the app is noted:
 /// `%APPDATA%\orDrumbox` (Windows), `~/Library/Application Support/orDrumbox`
@@ -188,7 +192,7 @@ pub fn save_project(path: &Path, record: &json::Value) -> io::Result<()> {
 /// The app settings (`settings.json`: `master`, the master bus; `updates`,
 /// the update check).
 pub fn settings_path() -> Option<PathBuf> {
-    Some(user_dir()?.join("settings.json"))
+    Some(user_dir()?.join(SETTINGS_FILE))
 }
 
 /// The settings of the settings file at `path`; none when it does not
@@ -263,7 +267,7 @@ pub fn save_synths(path: &Path, synths: &SynthPresets) -> io::Result<()> {
 
 /// The kits, once edited.
 pub fn kits_path() -> Option<PathBuf> {
-    Some(user_dir()?.join("kits.json"))
+    Some(user_dir()?.join(KITS_FILE))
 }
 
 /// Samples added, replaced or normalized, by url (they win over the assets').
