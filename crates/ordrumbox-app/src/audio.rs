@@ -2,6 +2,7 @@
 //! CoreAudio on macOS), fed by the engine's [`AudioSide`]. The session gets it
 //! as an [`AudioOutput`].
 
+use std::num::NonZeroUsize;
 use std::sync::{Arc, Mutex};
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
@@ -17,6 +18,9 @@ use crate::midi_sync::Clock;
 
 /// Frames rendered per engine call inside a callback (scratch size).
 const SCRATCH_FRAMES: usize = 4096;
+/// Where, in the next block, a note played on the MIDI keyboard starts: at
+/// once, its beginning.
+const AT_ONCE: u32 = 0;
 
 /// What the sound output shares with the MIDI threads and the UI thread:
 /// the notes played on the input, the messages for the output, the clock
@@ -101,14 +105,15 @@ pub fn start(midi: &MidiLinks, bank: Arc<SampleBank>, scales: Scales, synths: Sy
     };
     let supported = device.default_output_config().map_err(|e| format!("{name}: {e}"))?;
     let config: StreamConfig = supported.config();
+    let channels = output_channels(&config).map_err(|e| format!("{name}: {e}"))?;
     let (controller, audio) = Controller::new(config.sample_rate as f32, bank, scales, synths);
 
     let error = Arc::new(Mutex::new(None));
     let stream = match supported.sample_format() {
-        SampleFormat::F32 => build::<f32>(&device, &config, audio, midi.clone(), error.clone()),
-        SampleFormat::I16 => build::<i16>(&device, &config, audio, midi.clone(), error.clone()),
-        SampleFormat::I32 => build::<i32>(&device, &config, audio, midi.clone(), error.clone()),
-        SampleFormat::U16 => build::<u16>(&device, &config, audio, midi.clone(), error.clone()),
+        SampleFormat::F32 => build::<f32>(&device, &config, channels, audio, midi.clone(), error.clone()),
+        SampleFormat::I16 => build::<i16>(&device, &config, channels, audio, midi.clone(), error.clone()),
+        SampleFormat::I32 => build::<i32>(&device, &config, channels, audio, midi.clone(), error.clone()),
+        SampleFormat::U16 => build::<u16>(&device, &config, channels, audio, midi.clone(), error.clone()),
         other => return Err(format!("{name}: unsupported sample format {other}")),
     }
     .map_err(|e| format!("{name}: {e}"))?;
@@ -119,18 +124,23 @@ pub fn start(midi: &MidiLinks, bank: Arc<SampleBank>, scales: Scales, synths: Sy
     Ok((Box::new(Output { _stream: stream, notes, device: name, sample_rate: config.sample_rate, error }), controller))
 }
 
+/// The channels of a stream of `config`; none is refused, before the stream
+/// starts: the callback divides by it.
+fn output_channels(config: &StreamConfig) -> Result<NonZeroUsize, String> {
+    NonZeroUsize::new(usize::from(config.channels)).ok_or_else(|| "no output channel".to_owned())
+}
+
 /// `left` and `right` written into `out`, interleaved on `channels`
 /// channels: their mean on one, else the first two, the others silent. The
 /// case is chosen once for the block.
-fn interleave<T: SizedSample + FromSample<f32>>(out: &mut [T], channels: usize, left: &[f32], right: &[f32]) {
-    match channels {
-        0 => {}
+fn interleave<T: SizedSample + FromSample<f32>>(out: &mut [T], channels: NonZeroUsize, left: &[f32], right: &[f32]) {
+    match channels.get() {
         1 => {
             for ((mono, l), r) in out.iter_mut().zip(left).zip(right) {
                 *mono = T::from_sample((l + r) * 0.5);
             }
         }
-        _ => {
+        channels => {
             for ((frame, &l), &r) in out.chunks_exact_mut(channels).zip(left).zip(right) {
                 if let [first, second, rest @ ..] = frame {
                     *first = T::from_sample(l);
@@ -142,9 +152,12 @@ fn interleave<T: SizedSample + FromSample<f32>>(out: &mut [T], channels: usize, 
     }
 }
 
+/// The output stream of `device` in `config`, on `channels` channels,
+/// rendered by `audio`.
 fn build<T>(
     device: &cpal::Device,
     config: &StreamConfig,
+    channels: NonZeroUsize,
     mut audio: AudioSide,
     midi: MidiLinks,
     error: Arc<Mutex<Option<String>>>,
@@ -152,7 +165,6 @@ fn build<T>(
 where
     T: SizedSample + FromSample<f32>,
 {
-    let channels = usize::from(config.channels);
     let rate = config.sample_rate;
     // The transport the last block followed, kept when the MIDI thread holds the clock.
     let mut followed = HostTransport { playing: false, bpm: DEFAULT_BPM, beat: 0.0 };
@@ -170,10 +182,10 @@ where
             }
             // The notes played on the MIDI keyboard since the last callback.
             while let Some(note) = midi.notes.pop() {
-                audio.trigger(note.channel, note.key, note.velocity, 0);
+                audio.trigger(note.channel, note.key, note.velocity, AT_ONCE);
             }
             let mut done = 0;
-            for chunk in data.chunks_mut(SCRATCH_FRAMES * channels) {
+            for chunk in data.chunks_mut(SCRATCH_FRAMES * channels.get()) {
                 let frames = chunk.len() / channels;
                 if midi.clock.is_following() {
                     // The MIDI clock's transport, where it is when this chunk plays.
@@ -198,17 +210,28 @@ where
 mod tests {
     use super::*;
 
+    fn channels(count: usize) -> NonZeroUsize {
+        NonZeroUsize::new(count).unwrap()
+    }
+
+    #[test]
+    fn a_stream_without_a_channel_is_refused() {
+        let config = |channels| StreamConfig { channels, sample_rate: 44_100, buffer_size: cpal::BufferSize::Default };
+        assert_eq!(output_channels(&config(0)), Err("no output channel".to_owned()));
+        assert_eq!(output_channels(&config(2)), Ok(channels(2)));
+    }
+
     #[test]
     fn a_block_is_interleaved_on_one_two_or_more_channels() {
         let (left, right) = ([0.5, -1.0], [0.25, 1.0]);
         let mut mono = [9.0_f32; 2];
-        interleave(&mut mono, 1, &left, &right);
+        interleave(&mut mono, channels(1), &left, &right);
         assert_eq!(mono, [0.375, 0.0]);
         let mut stereo = [9.0_f32; 4];
-        interleave(&mut stereo, 2, &left, &right);
+        interleave(&mut stereo, channels(2), &left, &right);
         assert_eq!(stereo, [0.5, 0.25, -1.0, 1.0]);
         let mut quad = [9.0_f32; 8];
-        interleave(&mut quad, 4, &left, &right);
+        interleave(&mut quad, channels(4), &left, &right);
         assert_eq!(quad, [0.5, 0.25, 0.0, 0.0, -1.0, 1.0, 0.0, 0.0]);
     }
 }
