@@ -5,10 +5,14 @@ use std::fmt;
 
 use ordrumbox_dsp::SampleBuffer;
 
+/// Why a WAV file cannot be read or written.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum WavError {
+    /// Not a RIFF/WAVE file.
     NotWave,
+    /// A chunk the file must have (`fmt `, `data`) is not there.
     MissingChunk(&'static str),
+    /// A format, or a value of the `fmt ` chunk, that cannot be read or written.
     Unsupported(String),
     /// More samples than the 4 GiB a WAV file can hold.
     TooLong,
@@ -30,6 +34,14 @@ impl std::error::Error for WavError {}
 const FORMAT_PCM: u16 = 1;
 const FORMAT_FLOAT: u16 = 3;
 const FORMAT_EXTENSIBLE: u16 = 0xFFFE;
+
+/// The bytes of the header written before the samples.
+const HEADER_BYTES: usize = 44;
+/// The bytes of the `RIFF` chunk's id and size, not counted in its size.
+const CHUNK_HEAD_BYTES: usize = 8;
+/// The bytes of the signature chunk before its text: `LIST`, its size,
+/// `INFO`, `ISFT` and its size.
+const SIGNATURE_HEAD_BYTES: usize = 20;
 
 struct Format {
     code: u16,
@@ -122,7 +134,7 @@ fn signature_chunk() -> Vec<u8> {
     if text.len() % 2 == 1 {
         text.push(0);
     }
-    let mut out = Vec::with_capacity(20 + text.len());
+    let mut out = Vec::with_capacity(SIGNATURE_HEAD_BYTES + text.len());
     out.extend_from_slice(b"LIST");
     out.extend_from_slice(&(4 + 8 + text.len() as u32).to_le_bytes());
     out.extend_from_slice(b"INFOISFT");
@@ -149,6 +161,29 @@ pub fn encode(left: &[f32], right: &[f32], sample_rate: u32) -> Result<Vec<u8>, 
 /// `encode`.
 pub fn encode_pcm16(buffer: &SampleBuffer) -> Result<Vec<u8>, WavError> {
     encode_buffer(buffer, Encoding::Pcm16, pcm16)
+}
+
+/// A 32-bit float WAV of `buffer` (mono or stereo, its sample rate): what a
+/// processed sample is saved as, without losing precision.
+pub fn encode_float(buffer: &SampleBuffer) -> Result<Vec<u8>, WavError> {
+    encode_buffer(buffer, Encoding::Float32, f32::to_le_bytes)
+}
+
+/// How the samples of a WAV file written are stored.
+#[derive(Debug, Clone, Copy)]
+enum Encoding {
+    Pcm16,
+    Float32,
+}
+
+impl Encoding {
+    /// The format code and the bits of a sample.
+    const fn format(self) -> (u16, u16) {
+        match self {
+            Self::Pcm16 => (FORMAT_PCM, 16),
+            Self::Float32 => (FORMAT_FLOAT, 32),
+        }
+    }
 }
 
 /// The WAV file of `buffer` in `encoding`, each sample written by `bytes`.
@@ -190,30 +225,14 @@ fn pcm16(sample: f32) -> [u8; 2] {
 /// frames of `block` bytes, followed by `trailer_len` bytes of other chunks.
 fn chunk_sizes(frames: usize, block: usize, trailer_len: usize) -> Result<(u32, u32), WavError> {
     let data_len = frames.checked_mul(block).ok_or(WavError::TooLong)?;
-    let riff_len = data_len.checked_add(36 + trailer_len).ok_or(WavError::TooLong)?;
+    let riff_len = data_len.checked_add(HEADER_BYTES - CHUNK_HEAD_BYTES + trailer_len).ok_or(WavError::TooLong)?;
     let too_long = |_| WavError::TooLong;
     Ok((u32::try_from(riff_len).map_err(too_long)?, u32::try_from(data_len).map_err(too_long)?))
 }
 
-/// How the samples of a WAV file written are stored.
-#[derive(Debug, Clone, Copy)]
-enum Encoding {
-    Pcm16,
-    Float32,
-}
-
-impl Encoding {
-    /// The format code and the bits of a sample.
-    const fn format(self) -> (u16, u16) {
-        match self {
-            Self::Pcm16 => (FORMAT_PCM, 16),
-            Self::Float32 => (FORMAT_FLOAT, 32),
-        }
-    }
-}
-
 /// The 44-byte header of a WAV file of `frames` frames in `encoding`,
-/// followed by `trailer_len` bytes of other chunks; the samples come next.
+/// followed by `trailer_len` bytes of other chunks; the samples come next. A
+/// sample rate whose bytes a second a header cannot hold is refused.
 fn header(
     encoding: Encoding,
     channels: u16,
@@ -224,7 +243,10 @@ fn header(
     let (format, bits) = encoding.format();
     let block = channels * bits / 8;
     let (riff_len, data_len) = chunk_sizes(frames, usize::from(block), trailer_len)?;
-    let mut out = Vec::with_capacity(44 + frames * usize::from(block) + trailer_len);
+    let byte_rate = sample_rate
+        .checked_mul(u32::from(block))
+        .ok_or_else(|| WavError::Unsupported(format!("sample rate {sample_rate} Hz")))?;
+    let mut out = Vec::with_capacity(HEADER_BYTES + frames * usize::from(block) + trailer_len);
     out.extend_from_slice(b"RIFF");
     out.extend_from_slice(&riff_len.to_le_bytes());
     out.extend_from_slice(b"WAVEfmt ");
@@ -232,18 +254,12 @@ fn header(
     out.extend_from_slice(&format.to_le_bytes());
     out.extend_from_slice(&channels.to_le_bytes());
     out.extend_from_slice(&sample_rate.to_le_bytes());
-    out.extend_from_slice(&(sample_rate * u32::from(block)).to_le_bytes());
+    out.extend_from_slice(&byte_rate.to_le_bytes());
     out.extend_from_slice(&block.to_le_bytes());
     out.extend_from_slice(&bits.to_le_bytes());
     out.extend_from_slice(b"data");
     out.extend_from_slice(&data_len.to_le_bytes());
     Ok(out)
-}
-
-/// A 32-bit float WAV of `buffer` (mono or stereo, its sample rate): what a
-/// processed sample is saved as, without losing precision.
-pub fn encode_float(buffer: &SampleBuffer) -> Result<Vec<u8>, WavError> {
-    encode_buffer(buffer, Encoding::Float32, f32::to_le_bytes)
 }
 
 #[cfg(test)]
@@ -265,7 +281,7 @@ pub(crate) mod tests {
         out.extend(code.to_le_bytes());
         out.extend(channels.to_le_bytes());
         out.extend(rate.to_le_bytes());
-        out.extend((rate * u32::from(block)).to_le_bytes());
+        out.extend(rate.checked_mul(u32::from(block)).unwrap().to_le_bytes());
         out.extend(block.to_le_bytes());
         out.extend(bits.to_le_bytes());
         out.extend(b"data");
@@ -300,6 +316,14 @@ pub(crate) mod tests {
         assert_eq!(buffer.right(), Some(&vec![-1.0, 0.25][..]));
         let data: Vec<u8> = [0.25f32, -1.0].iter().flat_map(|s| s.to_le_bytes()).collect();
         assert_eq!(decode(&wav(3, 1, 8_000, 32, &data)).unwrap().left(), [0.25, -1.0]);
+    }
+
+    #[test]
+    fn a_sample_rate_past_what_a_header_holds_is_refused() {
+        let buffer = SampleBuffer::from_channels(vec![0.0], Some(vec![0.0]), u32::MAX / 2);
+        assert!(matches!(encode_pcm16(&buffer), Err(WavError::Unsupported(_))));
+        assert!(matches!(encode_float(&buffer), Err(WavError::Unsupported(_))));
+        assert!(matches!(encode(&[0.0], &[0.0], u32::MAX), Err(WavError::Unsupported(_))));
     }
 
     #[test]
