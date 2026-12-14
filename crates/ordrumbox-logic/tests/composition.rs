@@ -12,7 +12,7 @@
 
 use std::fmt::Write as _;
 
-use ordrumbox_logic::composition::{PROGRESSIONS, progression, progression_notes};
+use ordrumbox_logic::composition::{PROGRESSIONS, Progression, progression, progression_notes};
 use ordrumbox_test_support::TextSnapshot;
 
 const TONICS: [f64; 3] = [0.0, -5.0, 7.0];
@@ -21,7 +21,7 @@ const BEAT_COUNTS: [i32; 7] = [0, 1, 3, 4, 7, 8, 16];
 /// One line a case: `<index> <id> <name> tonic <t> beats <b>:` then each
 /// note, `beat:pitch`.
 fn rust_snapshot() -> Vec<String> {
-    let len = PROGRESSIONS.len() as i64;
+    let len = isize::try_from(PROGRESSIONS.len()).unwrap();
     let mut lines = Vec::new();
     for index in -2..len + 2 {
         let s = progression(index);
@@ -54,4 +54,10 @@ fn write_the_snapshot() {
 #[test]
 fn progressions_match_their_snapshot() {
     snapshot_file().check(&rust_snapshot());
+}
+
+#[test]
+fn a_progression_without_a_chord_has_no_note() {
+    let empty = Progression { id: "empty", name: "", chords: &[] };
+    assert!(progression_notes(&empty, 0.0, 16).is_empty());
 }

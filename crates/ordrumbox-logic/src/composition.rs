@@ -3,6 +3,7 @@
 //! per 4/4 measure.
 
 use Chord::{Major, Minor};
+use ordrumbox_core::num::step_index;
 use ordrumbox_core::song::BEATS_PER_MEASURE;
 
 /// A chord: the piano roll's grid menu adds one, a progression is made of them.
@@ -75,17 +76,19 @@ pub const PROGRESSIONS: [Progression; 6] = [
 ];
 
 /// Progression `index`, wrapping both ways.
-pub fn progression(index: i64) -> &'static Progression {
-    &PROGRESSIONS[index.rem_euclid(PROGRESSIONS.len() as i64) as usize]
+#[must_use]
+pub fn progression(index: isize) -> &'static Progression {
+    &PROGRESSIONS[step_index(0, index, PROGRESSIONS.len())]
 }
 
 /// The notes of `progression` from `tonic` (a pitch relative to the track)
 /// over `beat_count` beats: each chord's notes on the first step of its
-/// measure, as (beat, pitch).
+/// measure, as (beat, pitch). A progression without a chord has no note.
+#[must_use]
 pub fn progression_notes(progression: &Progression, tonic: f64, beat_count: i32) -> Vec<(i32, f64)> {
     let mut notes = Vec::new();
-    for (measure, beat) in (0..beat_count.max(0)).step_by(BEATS_PER_MEASURE as usize).enumerate() {
-        let (chord, root) = progression.chords[measure % progression.chords.len()];
+    let measures = (0..beat_count.max(0)).step_by(BEATS_PER_MEASURE as usize);
+    for (beat, &(chord, root)) in measures.zip(progression.chords.iter().cycle()) {
         let root = tonic + f64::from(root);
         notes.extend(chord.intervals().iter().map(|interval| (beat, root + interval)));
     }

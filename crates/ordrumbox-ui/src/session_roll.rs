@@ -52,7 +52,7 @@ pub(super) struct RollState {
     /// The edited value shown over the note.
     pub(super) gauge: Option<String>,
     /// The next chord progression.
-    pub(super) sequence: i64,
+    pub(super) sequence: isize,
     /// The note under the mouse.
     hover: Option<usize>,
     /// A Shift+press on a cell, which may become a zone.
