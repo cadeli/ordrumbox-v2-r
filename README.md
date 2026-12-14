@@ -205,9 +205,10 @@ that play: 1–9 (mute, Shift: solo) and Q–P (hear a track) are read by their 
   **1/8** (**Shift F1** to **Shift F4**), a loop roll as on DJ decks. Held while a pattern plays, every
   track plays the stretch it heard last, a beat or that fraction of one, again and again, from the next
   beat (or half, quarter, eighth of a beat); held past the loop's end, it goes on. Let go, it stops on the
-  next one and the pattern plays on where it would have been. A stutter held while another is lets that
-  one go. Its button lights in yellow while held before its first stretch, in green while heard. Being
-  held, it has no line in the menus; not in song mode.
+  next one and the pattern plays on where it would have been; **clicked**, it goes on to the start of the
+  loop, where the pattern plays again. A stutter held while another is lets that one go. Its button lights
+  in yellow while it waits for its first stretch, in green while heard. Clicked or held, it has no line in
+  the menus; not in song mode.
 - **PATT** / **SONG** (the mode switch of the header): what **Space** plays, the
   pattern in a loop or the song. The switch is the only thing that chooses the mode:
   opening the song panel (F3, the header's **SONG** view) shows it without changing

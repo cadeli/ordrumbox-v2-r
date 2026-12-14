@@ -1,7 +1,7 @@
 //! Perform's controls held: a stutter repeats the stretch heard last while
-//! it is held, then the pattern plays on where it would have been; a trigger
-//! held past its first beat stops on the next beat once let go, a click
-//! leaves it on.
+//! it is held, or to the loop's start when clicked, then the pattern plays on
+//! where it would have been; a trigger held past its first beat stops on the
+//! next beat once let go, a click leaves it on.
 
 use std::time::{Duration, Instant};
 
@@ -84,13 +84,25 @@ fn a_stutter_held_across_the_loop_s_end_goes_on_then_lets_the_pattern_play_where
 }
 
 #[test]
-fn a_stutter_let_go_before_its_first_stretch_is_not_heard() {
-    let (mut s, mut audio) = session(KICKS);
+fn a_stutter_clicked_before_its_first_stretch_plays_to_the_start_of_the_loop() {
+    let (mut s, mut audio) = session(ONE_KICK);
     let beat = PerformControl::Stutter(Stutter::Beat);
+    // Pressed between two beats: it starts on the next one, repeating the kick before it.
     let acts = [(BEAT / 2, Act::Hold(beat)), (BEAT / 2 + CALLBACK, Act::LetGo(beat))];
-    let heard = play_holding(&mut s, &mut audio, 1, &acts);
-    assert!((0..4).all(|b| beat_sounds(&heard, b)), "every kick as written");
-    assert_eq!(s.stutter_light(Stutter::Beat), TriggerLight::Off);
+    let heard = play_holding(&mut s, &mut audio, 2, &acts);
+    let kicks: Vec<usize> = (0..8).filter(|&b| beat_sounds(&heard, b)).collect();
+    assert_eq!(kicks, [0, 1, 2, 3, 4], "the loop stutters to its start, then plays as written");
+    assert!(s.message().contains("start of the loop"));
+}
+
+#[test]
+fn a_stutter_clicked_at_a_beat_rolls_to_the_start_of_the_loop() {
+    let (mut s, mut audio) = session(KICKS);
+    let eighth = PerformControl::Stutter(Stutter::Eighth);
+    let acts = [(BEAT, Act::Hold(eighth)), (BEAT + CALLBACK, Act::LetGo(eighth))];
+    let heard = play_holding(&mut s, &mut audio, 2, &acts);
+    let kicks: Vec<usize> = (0..8).filter(|&b| beat_sounds(&heard, b)).collect();
+    assert_eq!(kicks, [0, 1, 4, 5, 6, 7], "the silent eighth rolled to the loop's start; the next loop as written");
 }
 
 #[test]

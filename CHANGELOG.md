@@ -24,7 +24,8 @@
 - **Stutter**: the LIVE card has a STUTTER row, **1**, **1/2**, **1/4** and **1/8** (Shift+F1 to Shift+F4), a loop
   roll as on DJ decks. Held while a pattern plays, every track plays the last beat, or that fraction of one, heard
   again and again from the next one, across the loop's end if need be; let go, it stops on the next one and the
-  pattern plays on where it would have been. The logo beside the card is a little smaller, so it still fits.
+  pattern plays on where it would have been; clicked, it goes on to the start of the loop. The logo beside the
+  card is a little smaller, so it still fits.
 - **Gate**: a thirteenth trigger in the LIVE card, **GATE**, after REVERSE: from the next beat, the hats and the
   melodic tracks are cut every other sixteenth, a trance gate; a long note is still heard between the cuts. It
   has a button and a line in the Live menu, no key, and can be held as the others.

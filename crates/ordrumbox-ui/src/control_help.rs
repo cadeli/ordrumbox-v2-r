@@ -363,10 +363,16 @@ fn setting_help(key: &str) -> Option<Help> {
 /// The tooltip of a stutter's button.
 const fn stutter_help(stutter: Stutter) -> Help {
     match stutter {
-        Stutter::Beat => ["Stutter 1 (Shift+F1)", "held: the last beat again and again, then on where it was"],
-        Stutter::Half => ["Stutter 1/2 (Shift+F2)", "held: the last half beat again and again"],
-        Stutter::Quarter => ["Stutter 1/4 (Shift+F3)", "held: the last quarter beat again and again"],
-        Stutter::Eighth => ["Stutter 1/8 (Shift+F4)", "held: the last eighth of a beat again and again"],
+        Stutter::Beat => ["Stutter 1 (Shift+F1)", "held: the last beat again and again; a click: to the loop's start"],
+        Stutter::Half => {
+            ["Stutter 1/2 (Shift+F2)", "held: the last half beat again and again; a click: to the loop's start"]
+        }
+        Stutter::Quarter => {
+            ["Stutter 1/4 (Shift+F3)", "held: the last quarter beat again and again; a click: to the loop's start"]
+        }
+        Stutter::Eighth => {
+            ["Stutter 1/8 (Shift+F4)", "held: the last eighth of a beat again and again; a click: to the loop's start"]
+        }
     }
 }
 

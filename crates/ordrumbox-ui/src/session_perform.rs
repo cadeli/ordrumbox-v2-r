@@ -124,11 +124,22 @@ impl PerformQueue {
         Some(Press::Stopped)
     }
 
-    /// `stutter` held from `at`: a stutter held before is let go where it starts.
+    /// `stutter` held from `at`: a stutter played before (held or clicked)
+    /// is let go where it starts.
     pub(super) fn hold_stutter(&mut self, stutter: Stutter, at: PressAt) {
         let held = HeldStutter::new(stutter, at);
-        self.stutters.retain_mut(|other| !other.is_held() || other.stop_at(held.from()));
+        self.stutters.retain_mut(|other| other.stop_at(held.from()));
         self.stutters.push(held);
+    }
+
+    /// `stutter` clicked: it stops at the start of the next loop, where the
+    /// pattern plays again. Whether it was the one playing.
+    pub(super) fn click_stutter(&mut self, stutter: Stutter) -> bool {
+        let Some(i) = self.stutters.iter().position(|s| s.is_held() && s.stutter() == stutter) else {
+            return false;
+        };
+        self.stutters[i].stop_at_loop_start();
+        true
     }
 
     /// `stutter` let go `at` (`None`: no pattern plays any more): it stops
@@ -435,6 +446,27 @@ mod tests {
         assert!(queue.let_go_stutter(Stutter::Quarter, at(0, TICK + 30, Some(TICK + TICK / 2))));
         queue.post(1, Some(1));
         assert!(queue.stutters.is_empty(), "over with their loop");
+    }
+
+    #[test]
+    fn a_stutter_clicked_plays_to_the_start_of_the_loop() {
+        let mut queue = PerformQueue::default();
+        queue.hold_stutter(Stutter::Eighth, at(0, 10, Some(TICK / 8)).unwrap());
+        assert!(queue.click_stutter(Stutter::Eighth));
+        assert_eq!(queue.stutter_light(Stutter::Eighth, Some((0, 10))), TriggerLight::Armed, "before its first tick");
+        assert_eq!(queue.stutter_light(Stutter::Eighth, Some((0, TICK / 8))), TriggerLight::Heard);
+        assert_eq!(queue.stutter_light(Stutter::Eighth, Some((0, 4 * TICK - 1))), TriggerLight::Heard);
+        assert_eq!(queue.stutter_light(Stutter::Eighth, Some((1, 0))), TriggerLight::Off, "the loop starts again");
+    }
+
+    #[test]
+    fn a_stutter_held_stops_a_clicked_one_where_it_starts() {
+        let mut queue = PerformQueue::default();
+        queue.hold_stutter(Stutter::Eighth, at(0, 10, Some(TICK / 8)).unwrap());
+        queue.click_stutter(Stutter::Eighth);
+        queue.hold_stutter(Stutter::Quarter, at(0, TICK / 2, Some(3 * TICK / 4)).unwrap());
+        assert_eq!(queue.stutter_light(Stutter::Eighth, Some((0, 3 * TICK / 4))), TriggerLight::Off);
+        assert_eq!(queue.stutter_light(Stutter::Quarter, Some((0, 3 * TICK / 4))), TriggerLight::Heard);
     }
 
     #[test]

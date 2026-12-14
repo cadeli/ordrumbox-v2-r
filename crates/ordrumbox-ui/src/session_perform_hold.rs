@@ -1,8 +1,9 @@
 //! Perform's controls held, by the mouse on their button or by their key:
-//! a stutter plays while it is held, from the next tick of its grid, and
-//! stops on the next one once let go; a trigger held past its first beat
-//! heard, and longer than a click, stops on the next beat once let go,
-//! where a quick press leaves it playing to the end of its loop.
+//! a stutter plays while it is held, from the next tick of its grid, stops on
+//! the next one once let go, or plays to the loop's start when clicked; a
+//! trigger held past its first beat heard, and longer than a click, stops on
+//! the next beat once let go, where a quick press leaves it playing to the end
+//! of its loop.
 
 use std::time::{Duration, Instant};
 
@@ -13,7 +14,8 @@ use super::Session;
 use crate::menu::Command;
 use crate::panel::{Id, TriggerLight};
 
-/// A press shorter than this is a click: the trigger stays on once let go.
+/// A press shorter than this is a click: the trigger stays on once let go,
+/// the stutter plays to the start of the loop.
 const HOLD: Duration = Duration::from_millis(350);
 
 /// A control of the live bar that can be held.
@@ -77,7 +79,10 @@ impl Session {
                     self.release_trigger(trigger);
                 }
                 PerformControl::Trigger(_) => {}
-                PerformControl::Stutter(stutter) => self.let_go_stutter(stutter),
+                PerformControl::Stutter(stutter) if now.duration_since(hold.since) >= HOLD => {
+                    self.let_go_stutter(stutter);
+                }
+                PerformControl::Stutter(stutter) => self.click_stutter(stutter),
             }
         }
         !released.is_empty()
@@ -96,7 +101,10 @@ impl Session {
             at.inspect(|&at| queue.hold_stutter(stutter, at)).is_some()
         });
         if is_held {
-            self.tell(format!("Stutter {label}: {} again and again, while held", stutter.description()));
+            self.tell(format!(
+                "Stutter {label}: {} again and again, while held; a click, to the loop's start",
+                stutter.description()
+            ));
         }
     }
 
@@ -104,6 +112,16 @@ impl Session {
     fn let_go_stutter(&mut self, stutter: Stutter) {
         let every = stutter.length_ticks();
         self.playback.change_perform(&self.editor, every, |queue, at| queue.let_go_stutter(stutter, at));
+    }
+
+    /// `stutter` clicked: it stops where the loop starts again.
+    fn click_stutter(&mut self, stutter: Stutter) {
+        let label = stutter.label();
+        let every = stutter.length_ticks();
+        let clicked = self.playback.change_perform(&self.editor, every, |queue, _| queue.click_stutter(stutter));
+        if clicked {
+            self.tell(format!("Stutter {label}: {} again and again, to the start of the loop", stutter.description()));
+        }
     }
 
     /// `trigger` let go after it was held: stopped on the next beat if its move is heard.
@@ -115,7 +133,7 @@ impl Session {
         }
     }
 
-    /// How `stutter`'s button lights: armed while held before its first
+    /// How `stutter`'s button lights: armed while it waits for its first
     /// tick, heard while it plays.
     pub(super) fn stutter_light(&self, stutter: Stutter) -> TriggerLight {
         self.playback.stutter_light(stutter)

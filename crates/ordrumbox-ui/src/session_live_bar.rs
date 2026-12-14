@@ -5,7 +5,7 @@
 //! its moves by itself) and Evolve (the tracks in auto get new lines as they
 //! play), a click turns one on or off; the thirteen triggers, lit while armed
 //! and while their loop plays, in the transport's green while their move is
-//! heard; the stutters, lit the same way while held; the variation macro. In the song view, the arrangement's buttons
+//! heard; the stutters, lit the same way; the variation macro. In the song view, the arrangement's buttons
 //! (`session_song_cards.rs`).
 
 use ordrumbox_core::pattern_macros::{MACRO_MAX, MACRO_NEUTRAL};
