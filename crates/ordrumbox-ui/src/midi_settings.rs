@@ -9,14 +9,16 @@ use std::path::Path;
 /// The `settings.json` key of the MIDI input chosen: absent or empty, the
 /// first port there is; `"off"`, none; else the name of a port.
 pub const MIDI_KEY: &str = "midiInput";
-/// The key of the MIDI output chosen: absent or `"off"`, none; else the name of a port.
+/// The key of the MIDI output chosen: absent or `"off"`, none; else the name
+/// of a port. Empty is refused (an issue, none): the output is never opened on
+/// a port the user did not name.
 pub const MIDI_OUT_KEY: &str = "midiOutput";
 /// The key of the clock sent through the MIDI output (`true`; absent: not sent).
 pub const CLOCK_OUT_KEY: &str = "midiClockOut";
 /// The key of the clock followed from the MIDI input (`true`; absent: not followed).
 pub const CLOCK_IN_KEY: &str = "midiClockIn";
 
-/// The value of [`MIDI_KEY`] that turns the MIDI input off.
+/// The value of [`MIDI_KEY`] and [`MIDI_OUT_KEY`] that turns the MIDI input or output off.
 pub const MIDI_OFF: &str = "off";
 
 /// Which MIDI port the program opens.
@@ -77,7 +79,7 @@ impl MidiSettings {
         let mut issues = Vec::new();
         let chosen = Self {
             input: port(settings, MIDI_KEY, MidiPort::First, &mut issues),
-            output: port(settings, MIDI_OUT_KEY, MidiPort::Off, &mut issues),
+            output: output_port(settings, &mut issues),
             clock_in: flag(settings, CLOCK_IN_KEY, &mut issues),
             clock_out: flag(settings, CLOCK_OUT_KEY, &mut issues),
         };
@@ -95,6 +97,18 @@ fn port(settings: &json::Object, key: &str, absent: MidiPort, issues: &mut Vec<S
             issues.push(format!("settings.json: {key}: {} is not a port name, not used", value.to_json()));
             absent
         }
+    }
+}
+
+/// The port of [`MIDI_OUT_KEY`]: as [`port`], but the first port there is
+/// is not a choice of the output (an issue, none).
+fn output_port(settings: &json::Object, issues: &mut Vec<String>) -> MidiPort {
+    match port(settings, MIDI_OUT_KEY, MidiPort::Off, issues) {
+        MidiPort::First => {
+            issues.push(format!("settings.json: {MIDI_OUT_KEY}: \"\" names no port, off used"));
+            MidiPort::Off
+        }
+        chosen => chosen,
     }
 }
 
@@ -132,5 +146,15 @@ mod tests {
         assert!(!chosen.clock_out);
         assert_eq!(issues.len(), 2, "{issues:?}");
         assert!(issues[0].contains("midiInput") && issues[1].contains("midiClockOut"), "{issues:?}");
+    }
+
+    #[test]
+    fn an_empty_output_is_refused_not_the_first_port() {
+        let settings = json::parse(r#"{"midiInput":"","midiOutput":""}"#).unwrap();
+        let (chosen, issues) = MidiSettings::from_settings(settings.as_object().unwrap());
+        assert_eq!(chosen.input, MidiPort::First);
+        assert_eq!(chosen.output, MidiPort::Off);
+        assert_eq!(issues.len(), 1, "{issues:?}");
+        assert!(issues[0].contains("midiOutput"), "{issues:?}");
     }
 }

@@ -51,7 +51,7 @@ fn known_to_json(known: &KnownDemos) -> Value {
     Value::from(object)
 }
 
-/// "3 new demos added: A, B, C" (the names of the first few).
+/// "new demos added: A, B, C, D and 2 more" (the names of the first few).
 fn added_line(added: &new_demos::AddedDemos) -> String {
     const SHOWN: usize = 4;
     let names: Vec<&str> = added.song_names.iter().chain(&added.pattern_names).map(String::as_str).collect();
