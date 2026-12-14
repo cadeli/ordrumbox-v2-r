@@ -84,7 +84,7 @@ pub fn devices() -> Result<Vec<String>, String> {
 /// the notes of `midi`, follows its clock and sends to its output.
 pub fn start(midi: &MidiLinks, bank: Arc<SampleBank>, scales: Scales, synths: SynthPresets) -> StartedOutput {
     let host = cpal::default_host();
-    let wanted = ordrumbox_ui::chosen_device()?;
+    let wanted = ordrumbox_ui::chosen_device(ordrumbox_ui::settings_path().as_deref())?;
     let chosen = match wanted.as_deref() {
         Some(wanted) => host
             .output_devices()

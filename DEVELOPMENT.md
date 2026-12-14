@@ -239,6 +239,16 @@ Each change of behaviour, with the snapshots it rewrote, or "No snapshot changed
 says what was true when it was written; when a later change undoes part of it, that part is taken out of it, so that
 no two entries contradict each other.
 
+`CHIP_BRASS` (`masterVolume` 0.31 → 0.25), `ELEC_BASS` and `ELEC_LEAD` (0.6 → 0.55) play about 2 dB and 0.8 dB
+softer, and the bass of `8bits` (`bass-c3.wav`, `gainDb` −5.4 → −7.6) 2.2 dB softer: every melodic preset and kit
+sample is again under the ceiling of `ordrumbox-probe/tests/shipped.rs` (−24 dB). No sample added or removed,
+`assign_tests/data.rs` unchanged. No snapshot changed.
+
+A session that holds its library in memory (`LibrarySource::Text`) reads and writes no file of the user data folder:
+no settings, kits, samples or synth presets read, no project or export written. The settings are read and written
+through the session's own settings file only (`Saving::settings_file`), the MIDI and audio device choices included
+(`MidiSettings::load`, `chosen_device` take it). No snapshot changed.
+
 `electro` and `8bits` are rendered from factory presets, by the recipe of "Kits", instead of presets that were
 not kept. `electro` has thirteen new presets, `ELEC_*` (808-style drums, rototoms, an acid bass and synth, a
 Rhodes), tuned with `ordrumbox-probe wav` against its former samples; `8bits` keeps `CHIP_KICK`, `CHIP_SNARE`,

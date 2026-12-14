@@ -95,6 +95,7 @@ pub use scroll::MIN_WINDOW;
 pub use session::{LibrarySource, Session};
 pub use single_instance::{Entry as InstanceEntry, enter as enter_single_instance};
 pub use startup_error::report as report_startup_error;
+pub use store::settings_path;
 pub use ui::{Idle, Ui};
 pub use view::{Shown, min_window_size};
 pub use waker::Waker;

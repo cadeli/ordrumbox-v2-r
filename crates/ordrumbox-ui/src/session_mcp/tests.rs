@@ -131,6 +131,7 @@ fn the_returns_are_read_and_set() {
 #[test]
 fn lists_exports_and_imports() {
     let mut s = session();
+    s.saving.exports_dir = Some(scratch_dir("mcp-exports"));
     assert_eq!(call(&mut s, "listSynthPresets", "{}").unwrap().to_json(), r#"{"count":0,"presets":[]}"#);
     let preset = r#"{"patternName":"rock","trackName":"KICK","updates":{"useSynth":true,"synthPreset":"B1"}}"#;
     assert!(call(&mut s, "updateTrack", preset).is_err(), "no such preset");

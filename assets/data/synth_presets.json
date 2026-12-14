@@ -3821,7 +3821,7 @@
   "CHIP_BRASS": {
     "instrument": "BRASS",
     "style": "chiptune",
-    "masterVolume": 0.31,
+    "masterVolume": 0.25,
     "vco1": {
       "gain": 0.7,
       "octave": 0,
@@ -15454,7 +15454,7 @@
   "ELEC_BASS": {
     "instrument": "BASS",
     "style": "electro",
-    "masterVolume": 0.6,
+    "masterVolume": 0.55,
     "vco1": {
       "gain": 0.9,
       "octave": 0,
@@ -15535,7 +15535,7 @@
   "ELEC_LEAD": {
     "instrument": "SYNTHLEAD",
     "style": "electro",
-    "masterVolume": 0.6,
+    "masterVolume": 0.55,
     "vco1": {
       "gain": 0.9,
       "octave": 0,

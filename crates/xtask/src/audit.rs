@@ -40,11 +40,19 @@ impl Finding {
     }
 }
 
+/// The options of `audit`.
+const OPTIONS: [&str; 3] = ["--strict", "--all", "--no-clippy"];
+/// What `cargo xtask` says when it is given what it does not take.
+pub const USAGE: &str = "usage: cargo xtask audit [--strict] [--all] [--no-clippy]";
+
 /// How many findings of a rule the report lists, without `--all`.
 const LISTED: usize = 8;
 
 /// Run the audit with the arguments after `audit`.
 pub fn run(args: &[String]) -> io::Result<()> {
+    if let Some(unknown) = args.iter().find(|a| !OPTIONS.contains(&a.as_str())) {
+        return Err(io::Error::other(format!("unknown option {unknown}\n{USAGE}")));
+    }
     let has = |flag: &str| args.iter().any(|a| a == flag);
     let (strict, all) = (has("--strict"), has("--all"));
     let root = workspace_root()?;
@@ -76,12 +84,18 @@ fn exempt(files: &[sources::Source], finding: &Finding) -> bool {
     finding.place.split(" + ").all(|place| allows(place.split(':').next().unwrap_or_default()))
 }
 
-/// The folder that holds the workspace's `Cargo.toml`, from the current one up.
+/// The folder that holds the workspace's `Cargo.toml`, from the current one
+/// up. Only a folder with no `Cargo.toml` is passed over: one that cannot be
+/// read is an error.
 fn workspace_root() -> io::Result<PathBuf> {
     let mut dir = std::env::current_dir()?;
     loop {
-        if std::fs::read_to_string(dir.join("Cargo.toml")).is_ok_and(|manifest| manifest.contains("[workspace]")) {
-            return Ok(dir);
+        let path = dir.join("Cargo.toml");
+        match std::fs::read_to_string(&path) {
+            Ok(manifest) if manifest.contains("[workspace]") => return Ok(dir),
+            Ok(_) => {}
+            Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+            Err(e) => return Err(io::Error::other(format!("{}: {e}", path.display()))),
         }
         if !dir.pop() {
             return Err(io::Error::other("no workspace found above the current folder"));

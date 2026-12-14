@@ -228,15 +228,10 @@ pub fn kit_folders(kits: &Path) -> io::Result<Vec<KitFolder>> {
     Ok(folders)
 }
 
-/// Load everything, the user's kits and samples first; only an unreadable
-/// `library.json` is fatal.
-pub fn load(dir: &Path) -> Result<Assets, String> {
-    load_with(dir, store::kits_path(), store::samples_dir())
-}
-
-/// [`load`] with the user's `kits.json` and samples folder given (`None`:
-/// the assets' only).
-fn load_with(dir: &Path, user_kits: Option<PathBuf>, user_samples: Option<PathBuf>) -> Result<Assets, String> {
+/// Load everything, the user's `kits.json` and samples folder first when
+/// given (`None`: the assets' only); only an unreadable `library.json` is
+/// fatal.
+pub fn load(dir: &Path, user_kits: Option<PathBuf>, user_samples: Option<PathBuf>) -> Result<Assets, String> {
     let data = dir.join("data");
     let (library, report) = Library::from_json(&read_json(&data.join(LIBRARY))?);
     let mut errors = Vec::new();
@@ -280,7 +275,7 @@ mod tests {
 
     /// This repository's `assets/`, without the user's kits and samples.
     fn repository_assets() -> Assets {
-        load_with(&checkout_assets(), None, None).unwrap()
+        load(&checkout_assets(), None, None).unwrap()
     }
 
     #[test]

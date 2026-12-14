@@ -87,7 +87,7 @@ impl App {
         {
             self.ui.session.say(&e);
         }
-        let chosen = match ordrumbox_ui::MidiSettings::load() {
+        let chosen = match ordrumbox_ui::MidiSettings::load(ordrumbox_ui::settings_path().as_deref()) {
             Ok((chosen, issues)) => {
                 issues.iter().for_each(|issue| self.ui.session.say(issue));
                 chosen

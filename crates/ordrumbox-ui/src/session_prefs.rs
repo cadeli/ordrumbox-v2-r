@@ -19,6 +19,7 @@ use crate::scale::Scale;
 use crate::store;
 use crate::text_size::TextSize;
 use crate::view::{Modal, Press};
+use std::path::Path;
 
 /// The longest a device's name is shown (the modal keeps its width).
 const NAME_CHARS: usize = 36;
@@ -164,9 +165,10 @@ struct DeviceChoices {
 }
 
 impl DeviceChoices {
-    /// Reads the settings; `unlisted` gets why devices or ports could not be listed, if they could not.
-    fn load(offers: Offers, unlisted: &mut Vec<String>) -> Result<Self, String> {
-        let (midi, issues) = MidiSettings::load()?;
+    /// Reads the settings file at `settings_file`; `unlisted` gets why
+    /// devices or ports could not be listed, if they could not.
+    fn load(offers: Offers, settings_file: Option<&Path>, unlisted: &mut Vec<String>) -> Result<Self, String> {
+        let (midi, issues) = MidiSettings::load(settings_file)?;
         unlisted.extend(issues);
         let mut audio = vec![(String::new(), "System default".to_owned())];
         audio.extend(listed(offers.devices(), unlisted));
@@ -178,7 +180,7 @@ impl DeviceChoices {
         let mut midi_out = vec![(MidiPort::Off.setting().to_owned(), "None".to_owned())];
         midi_out.extend(listed(offers.midi_outputs(), unlisted));
         Ok(Self {
-            audio: Choice::new(audio, chosen_device()?.as_deref().unwrap_or_default()),
+            audio: Choice::new(audio, chosen_device(settings_file)?.as_deref().unwrap_or_default()),
             midi: Choice::new(midi_in, midi.input.setting()),
             midi_out: Choice::new(midi_out, midi.output.setting()),
             clock_in: midi.clock_in,
@@ -192,7 +194,7 @@ impl Session {
     pub fn open_preferences(&mut self) {
         let offers = self.playback.offers();
         let mut unlisted = Vec::new();
-        let chosen = match DeviceChoices::load(offers, &mut unlisted) {
+        let chosen = match DeviceChoices::load(offers, self.saving.settings_file.as_deref(), &mut unlisted) {
             Ok(chosen) => chosen,
             Err(e) => {
                 self.message = format!("preferences: {e}");
@@ -300,8 +302,8 @@ impl Session {
 
     /// Setting `key` of `settings.json` at `value`.
     fn save_setting_value(&self, key: &str, value: Value) -> Result<(), String> {
-        let path = store::settings_path().ok_or(NO_USER_FOLDER)?;
-        store::save_setting(&path, key, value).map_err(|e| e.to_string())
+        let path = self.saving.settings_file.as_ref().ok_or(NO_USER_FOLDER)?;
+        store::save_setting(path, key, value).map_err(|e| e.to_string())
     }
 }
 

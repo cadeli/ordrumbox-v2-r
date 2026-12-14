@@ -90,6 +90,8 @@ pub(super) struct Saving {
     pub(super) first_start: bool,
     /// Where projects are saved (`songs/`); `None`: no user data folder.
     pub(super) projects_dir: Option<PathBuf>,
+    /// Where the MCP tools write their exports; `None`: no user data folder.
+    pub(super) exports_dir: Option<PathBuf>,
     /// `projects_dir` held projects when last looked into (a menu opened, a
     /// project saved): the menus are drawn every frame, the folder is not read then.
     pub(super) saved_projects: bool,
@@ -113,6 +115,7 @@ impl Default for Saving {
             settings: Some(json::Object::new()),
             first_start: false,
             projects_dir: None,
+            exports_dir: None,
             saved_projects: false,
             failures: Vec::new(),
         }
@@ -126,9 +129,15 @@ impl Saving {
         self.on_disk = is_on_disk;
     }
 
-    /// Where projects are saved, and whether the program starts for the first time.
-    pub(super) fn set_start(&mut self, projects_dir: Option<PathBuf>, is_first_start: bool) {
+    /// Where projects and exports are saved, and whether the program starts for the first time.
+    pub(super) fn set_start(
+        &mut self,
+        projects_dir: Option<PathBuf>,
+        exports_dir: Option<PathBuf>,
+        is_first_start: bool,
+    ) {
         self.projects_dir = projects_dir;
+        self.exports_dir = exports_dir;
         self.first_start = is_first_start;
     }
 

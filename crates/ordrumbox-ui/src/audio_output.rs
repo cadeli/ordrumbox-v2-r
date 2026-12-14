@@ -2,6 +2,7 @@
 //! app, or none in a test that renders itself. The session renders nothing itself: it drives
 //! the [`Controller`] the output was started with and shows its errors.
 
+use std::path::Path;
 use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver};
 
@@ -33,11 +34,12 @@ pub type DeviceList = fn() -> Result<Vec<String>, String>;
 /// The `settings.json` key of the output device chosen (a name; absent: the system's default).
 pub const DEVICE_KEY: &str = "audioDevice";
 
-/// The output device chosen in File > Audio output, by name; `None`: the
-/// system's default. The program reads it each time it starts the sound.
-pub fn chosen_device() -> Result<Option<String>, String> {
-    let Some(path) = crate::store::settings_path() else { return Ok(None) };
-    let value = crate::store::load_setting(&path, DEVICE_KEY)?;
+/// The output device chosen in File > Audio output, by name, in the settings
+/// file at `settings_file`; `None`: the system's default. The program reads
+/// it each time it starts the sound.
+pub fn chosen_device(settings_file: Option<&Path>) -> Result<Option<String>, String> {
+    let Some(path) = settings_file else { return Ok(None) };
+    let value = crate::store::load_setting(path, DEVICE_KEY)?;
     Ok(value.and_then(|v| v.as_str().map(str::to_owned)).filter(|name| !name.is_empty()))
 }
 

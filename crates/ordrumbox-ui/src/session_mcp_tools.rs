@@ -12,7 +12,7 @@ use super::Session;
 use super::session_files::WavSource;
 use super::session_mcp::{NO_AUDIO, Settings, exported, mcp_analyze, synth_settings};
 use crate::picker::Export;
-use crate::{master, returns, store};
+use crate::{master, returns};
 use ordrumbox_core::steps::MAX_LOOP_COUNT;
 use ordrumbox_dsp::ReturnSettings;
 use ordrumbox_engine::Mode;
@@ -202,7 +202,7 @@ impl Session {
             "exportKitMapping" => {
                 let k = self.mcp_kit(args)?;
                 let name = self.kits.mapping_file_name(k).ok_or("nothing to export")?;
-                let path = store::exports_dir().ok_or("no user data folder to export to")?.join(name);
+                let path = self.saving.exports_dir.as_ref().ok_or("no user data folder to export to")?.join(name);
                 Ok(exported(&path, self.kits.export_mapping(k, &path)?))
             }
             _ => return Ok(None),

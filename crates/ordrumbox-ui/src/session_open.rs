@@ -34,10 +34,42 @@ pub enum LibrarySource {
     /// The user's `library.json` (else the starter library), saved a moment after each edit.
     UserFile,
     /// A library given as text (the starter library when it cannot be
-    /// parsed), held in memory: never saved to a file, and the user's
-    /// settings (master, where the user was) left alone. For tests and tools,
+    /// parsed), held in memory: never saved to a file, and no file of the
+    /// user data folder read or written (settings, kits, samples, synth
+    /// presets, projects, exports). For tests and tools,
     /// which read it back with [`Session::library_text`].
     Text(String),
+}
+
+/// The files of the user data folder a session reads and writes, and where
+/// it saves projects and exports. A library held in memory has none: it
+/// touches no file of the user's.
+#[derive(Debug, Default)]
+struct UserFiles {
+    settings: Option<PathBuf>,
+    kits: Option<PathBuf>,
+    samples: Option<PathBuf>,
+    synths: Option<PathBuf>,
+    projects: Option<PathBuf>,
+    exports: Option<PathBuf>,
+}
+
+impl UserFiles {
+    /// The files of `source`: those of the user data folder for the user's
+    /// library, none for a library held in memory.
+    fn of(source: &LibrarySource) -> Self {
+        match source {
+            LibrarySource::UserFile => Self {
+                settings: store::settings_path(),
+                kits: store::kits_path(),
+                samples: store::samples_dir(),
+                synths: store::saved_synths_path(),
+                projects: store::projects_dir(),
+                exports: store::exports_dir(),
+            },
+            LibrarySource::Text(_) => Self::default(),
+        }
+    }
 }
 
 /// A library opened at start.
@@ -79,13 +111,13 @@ impl Session {
     /// `source` (the user's file, or a text for the tests).
     pub fn load(start_output: StartOutput, source: LibrarySource) -> Self {
         let Some(dir) = assets::find() else { return Self::without_assets() };
-        let assets = match assets::load(&dir) {
+        let user = UserFiles::of(&source);
+        let assets = match assets::load(&dir, user.kits.clone(), user.samples.clone()) {
             Ok(assets) => assets,
             Err(e) => return Self::new(Library::default(), KitSet::empty(), vec![e]),
         };
         let mut status = loading_status(&assets);
 
-        let in_memory = matches!(source, LibrarySource::Text(_));
         let Opened { mut library, file: library_path, on_disk, message, starter } = match source {
             LibrarySource::UserFile => {
                 if let Some(problem) = store::location_problem() {
@@ -102,18 +134,17 @@ impl Session {
         if let Some(e) = &assets.kits_error {
             status.push(format!("kits.json not loaded, kit edits not saved: {e}"));
         }
-        let kits_file = if assets.kits_error.is_none() { store::kits_path() } else { None };
-        let kits =
-            KitSet::new(assets.kits, &assets.bank, Some(assets.sources.clone()), kits_file, store::samples_dir());
+        let kits_file = if assets.kits_error.is_none() { user.kits } else { None };
+        let kits = KitSet::new(assets.kits, &assets.bank, Some(assets.sources.clone()), kits_file, user.samples);
         // A library saved before the synth presets were saved with it takes
         // those of the presets file.
         if library.synths.is_none() {
-            library.synths = Self::read_user_synths(store::saved_synths_path(), &assets.synths, &mut status);
+            library.synths = Self::read_user_synths(user.synths, &assets.synths, &mut status);
         }
         let synths = session_synth_presets::merged_synths(library.synths.as_ref(), &assets.synths);
         let mut session = Self::new(library, kits, status);
-        let is_first_start = !in_memory && is_first_start(store::settings_path().as_deref());
-        session.saving.set_start(store::projects_dir(), is_first_start);
+        let is_first_start = is_first_start(user.settings.as_deref());
+        session.saving.set_start(user.projects, user.exports, is_first_start);
         session.saving.set_library_file(library_path, on_disk);
         session.synths = Synths::new(synths.clone(), assets.synths, session.editor.revision());
         session.generators.set_sources(assets.scales.clone(), assets.styles.clone());
@@ -122,17 +153,13 @@ impl Session {
         session.roots = root_notes(&assets.bank);
         session.message = message;
         session.attach_sound(assets.bank, assets.scales, synths, start_output);
-        session.open_settings(store::settings_path());
-        if !in_memory {
-            session.load_master();
-        }
+        session.open_settings(user.settings);
+        session.load_master();
         session.load_update_settings();
         session.load_color_scheme();
         session.load_controls();
         session.load_zoom();
-        if !in_memory {
-            session.load_resume();
-        }
+        session.load_resume();
         session
     }
 

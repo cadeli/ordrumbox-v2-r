@@ -4,6 +4,7 @@
 
 use crate::store;
 use ordrumbox_core::json;
+use std::path::Path;
 
 /// The `settings.json` key of the MIDI input chosen: absent or empty, the
 /// first port there is; `"off"`, none; else the name of a port.
@@ -61,12 +62,12 @@ impl MidiSettings {
     /// No port opened, no clock: what a settings file that cannot be read gives.
     pub const OFF: Self = Self { input: MidiPort::Off, output: MidiPort::Off, clock_in: false, clock_out: false };
 
-    /// The MIDI settings of `settings.json`, read once, and what is wrong in
-    /// them: a value of the wrong type takes its default. A file that cannot
-    /// be read is an error.
-    pub fn load() -> Result<(Self, Vec<String>), String> {
-        let settings = match store::settings_path() {
-            Some(path) => store::load_settings(&path)?,
+    /// The MIDI settings of the settings file at `settings_file` (`None`:
+    /// none, the defaults), read once, and what is wrong in them: a value of
+    /// the wrong type takes its default. A file that cannot be read is an error.
+    pub fn load(settings_file: Option<&Path>) -> Result<(Self, Vec<String>), String> {
+        let settings = match settings_file {
+            Some(path) => store::load_settings(path)?,
             None => json::Object::new(),
         };
         Ok(Self::from_settings(&settings))

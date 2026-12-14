@@ -292,7 +292,7 @@ mod tests {
             path: "a.rs".to_owned(),
             crate_name: "x".to_owned(),
             lines: lines.map(str::to_owned).to_vec(),
-            code_end: lines.len(),
+            code: lines.map(str::to_owned).to_vec(),
         };
         let mut findings = Vec::new();
         nesting(&file, &mut findings);

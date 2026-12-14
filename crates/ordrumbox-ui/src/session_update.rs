@@ -57,8 +57,8 @@ impl Session {
         let now = update::now_secs();
         if self.updates.settings.due(now) {
             self.updates.settings.last_check = Some(now);
-            if let Some(path) = store::settings_path()
-                && let Err(e) = store::save_setting(&path, "updates", self.updates.settings.to_json())
+            if let Some(path) = &self.saving.settings_file
+                && let Err(e) = store::save_setting(path, "updates", self.updates.settings.to_json())
             {
                 self.status.push(format!("settings not saved: {}: {e}", path.display()));
             }

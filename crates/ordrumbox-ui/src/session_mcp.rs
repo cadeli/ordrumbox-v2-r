@@ -158,7 +158,7 @@ impl Session {
     /// Where a tool writes `export` of pattern `p` or song `s`: the
     /// exports folder, under the name the window would give.
     pub(super) fn mcp_export_path(&self, export: Export, p: usize, s: usize) -> Result<PathBuf, String> {
-        let dir = store::exports_dir().ok_or("no user data folder to export to")?;
+        let dir = self.saving.exports_dir.as_ref().ok_or("no user data folder to export to")?;
         let name = self.export_file_name_of(export, p, s).ok_or("nothing to export")?;
         Ok(dir.join(name))
     }

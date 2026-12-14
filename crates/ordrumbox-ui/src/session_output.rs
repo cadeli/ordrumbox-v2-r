@@ -116,7 +116,7 @@ impl Session {
         if let Err(next) = self.saving.master.ready() {
             return next;
         }
-        let path = store::settings_path()?;
+        let path = self.saving.settings_file.clone()?;
         let panel = &self.output_panel;
         let saved = store::save_setting(&path, master::SECTION.name(), master::SECTION.to_json(&panel.master))
             .and_then(|()| {

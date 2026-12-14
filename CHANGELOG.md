@@ -65,6 +65,8 @@
   hints say what the keys do: new lines in the style, once.
 
 ### Fixed
+- **Electro and 8bits**: the 8bits bass and brass and the electro bass and lead were a little louder than the
+  other basses and leads; they now sit with them.
 - **Names**: the Generate tab's **Spot Variation** is **Hit Variation**, as in its tooltip and the manual; the
   tooltip of **Measure Hits** says the same name.
 - **Menus**: **Song > Song view** shows **Ctrl+3** too, as **View > Song** does. A test now checks that every
