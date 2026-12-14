@@ -28,6 +28,11 @@ const MAX_LINE_BYTES: u64 = 16 << 20;
 /// How long the bridge waits for the app to accept, and to answer a call.
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(2);
 const REPLY_TIMEOUT: Duration = Duration::from_secs(60);
+/// How long the app waits for the token of a new connection: one that says
+/// nothing does not keep its thread for ever.
+const TOKEN_TIMEOUT: Duration = Duration::from_secs(10);
+/// What the bridge says when the app did not answer a call.
+const NO_ANSWER: &str = "orDrumbox did not answer";
 /// The pause after a connection the system failed to accept, so that a
 /// lasting failure (no file handle left) does not spin the listener.
 const ACCEPT_RETRY: Duration = Duration::from_millis(200);
@@ -84,9 +89,10 @@ impl Server {
     }
 
     /// Write the port and the token to `endpoint` (again, when the user
-    /// data folder changed: `ordrumbox --mcp` reads them there).
+    /// data folder changed: `ordrumbox --mcp` reads them there). Only the
+    /// user may read the file: the token lets whoever has it drive the app.
     pub fn announce(&self, endpoint: &Path) -> Result<(), String> {
-        store::write_atomic(endpoint, &self.endpoint_text).map_err(|e| format!("{}: {e}", endpoint.display()))
+        store::write_private(endpoint, &self.endpoint_text).map_err(|e| format!("{}: {e}", endpoint.display()))
     }
 
     /// The next call or failure waiting, if any.
@@ -182,6 +188,7 @@ fn parse_call(line: &str) -> Result<(String, Value), String> {
 fn serve(stream: TcpStream, token: &str, sender: &Sender<Incoming>, waker: &Waker) -> io::Result<()> {
     let mut reader = BufReader::new(stream.try_clone()?);
     let mut writer = stream;
+    writer.set_read_timeout(Some(TOKEN_TIMEOUT))?;
     let Some(hello) = read_line(&mut reader)? else { return Ok(()) };
     let given = match json::parse(&hello) {
         Ok(value) => value.get("token").and_then(Value::as_str).map(str::to_owned),
@@ -190,6 +197,8 @@ fn serve(stream: TcpStream, token: &str, sender: &Sender<Incoming>, waker: &Wake
     if given.as_deref() != Some(token) {
         return write_line(&mut writer, &outcome_json(Err("wrong token: start orDrumbox again".into())));
     }
+    // A bridge waits for its client between calls, as long as it likes.
+    writer.set_read_timeout(None)?;
     write_line(&mut writer, &outcome_json(Ok(Value::from(crate::version::CURRENT))))?;
     while let Some(line) = read_line(&mut reader)? {
         let outcome = match parse_call(&line) {
@@ -220,8 +229,7 @@ struct Connection {
 impl Connection {
     /// Connect to the app `endpoint` names, and give its token.
     fn open(endpoint: &Path) -> Result<Self, String> {
-        let text = std::fs::read_to_string(endpoint).map_err(|e| format!("{}: {e}", endpoint.display()))?;
-        let value = json::parse(&text).map_err(|e| format!("{}: {e}", endpoint.display()))?;
+        let value = store::load_mcp_endpoint(endpoint)?;
         let port = value.get("port").and_then(Value::as_f64).and_then(num::whole).and_then(|p| u16::try_from(p).ok());
         let port = port.filter(|&p| p > 0);
         let token = value.get("token").and_then(Value::as_str);
@@ -270,14 +278,14 @@ impl Link {
                 Ok(outcome) => return outcome,
                 Err(e) if may_have_run(&e) => {
                     self.connection = None;
-                    return Err(format!("orDrumbox did not answer: {e}; the call may still be running"));
+                    return Err(format!("{NO_ANSWER}: {e}; the call may still be running"));
                 }
                 Err(_stale) => self.connection = None,
             }
         }
         let not_running = |e: String| format!("orDrumbox is not running: start it, then call the tool again ({e})");
         let mut connection = Connection::open(&self.endpoint).map_err(not_running)?;
-        let outcome = connection.exchange(&message).map_err(|e| format!("orDrumbox did not answer: {e}"))?;
+        let outcome = connection.exchange(&message).map_err(|e| format!("{NO_ANSWER}: {e}"))?;
         self.connection = Some(connection);
         outcome
     }

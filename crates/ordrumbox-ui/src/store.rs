@@ -101,6 +101,14 @@ fn read_if_present(path: &Path) -> Result<Option<String>, String> {
     }
 }
 
+/// The JSON of the MCP endpoint file (`mcp.json`: port and token), which
+/// the app writes at start. A file missing, unreadable or not JSON is an
+/// error naming it.
+pub fn load_mcp_endpoint(path: &Path) -> Result<json::Value, String> {
+    let text = fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    json::parse(&text).map_err(|e| format!("{}: {e}", path.display()))
+}
+
 /// `a` and `b` are the same folder (compared as written when one cannot be resolved).
 pub fn same_folder(a: &Path, b: &Path) -> bool {
     match (a.canonicalize(), b.canonicalize()) {
@@ -294,13 +302,34 @@ pub fn save_kits(path: &Path, kits: &[Kit]) -> io::Result<()> {
 /// written. The folder is made if needed. On a failure the temporary file is
 /// removed, and the error says if it could not be.
 pub fn write_atomic(path: &Path, contents: impl AsRef<[u8]>) -> io::Result<()> {
+    write_through(path, contents.as_ref(), Access::Shared)
+}
+
+/// [`write_atomic`], for a file that only the user may read (a secret, such
+/// as the MCP token): `0600` on Unix. On Windows the file takes the rights of
+/// its folder; the user data folder, under `%APPDATA%`, is the user's own.
+pub fn write_private(path: &Path, contents: impl AsRef<[u8]>) -> io::Result<()> {
+    write_through(path, contents.as_ref(), Access::Private)
+}
+
+/// Who may read a file written by [`write_through`].
+#[derive(Clone, Copy, Debug)]
+enum Access {
+    /// The system's default rights.
+    Shared,
+    /// The user alone.
+    Private,
+}
+
+/// What [`write_atomic`] and [`write_private`] do.
+fn write_through(path: &Path, contents: &[u8], access: Access) -> io::Result<()> {
     if let Some(dir) = path.parent() {
         fs::create_dir_all(dir)?;
     }
     let mut temporary = path.as_os_str().to_owned();
     temporary.push(".tmp");
     let temporary = PathBuf::from(temporary);
-    let written = write_synced(&temporary, contents.as_ref()).and_then(|()| fs::rename(&temporary, path));
+    let written = write_synced(&temporary, contents, access).and_then(|()| fs::rename(&temporary, path));
     written.map_err(|error| match fs::remove_file(&temporary) {
         Ok(()) => error,
         Err(cleanup) if cleanup.kind() == io::ErrorKind::NotFound => error,
@@ -309,11 +338,34 @@ pub fn write_atomic(path: &Path, contents: impl AsRef<[u8]>) -> io::Result<()> {
 }
 
 /// Write `bytes` to a new file at `path`, and wait until they are on the disk.
-fn write_synced(path: &Path, bytes: &[u8]) -> io::Result<()> {
+fn write_synced(path: &Path, bytes: &[u8], access: Access) -> io::Result<()> {
     let mut file = fs::File::create(path)?;
+    restrict(&file, access)?;
     file.write_all(bytes)?;
     file.sync_all()
 }
+
+/// Give `file` the rights `access` asks, before anything is written to it
+/// (set on the open file: a temporary file left behind keeps no wider rights).
+#[cfg(unix)]
+fn restrict(file: &fs::File, access: Access) -> io::Result<()> {
+    use std::os::unix::fs::PermissionsExt as _;
+    match access {
+        Access::Shared => Ok(()),
+        Access::Private => file.set_permissions(fs::Permissions::from_mode(PRIVATE_MODE)),
+    }
+}
+
+/// Windows: the file takes the rights of its folder ([`write_private`]).
+#[cfg(not(unix))]
+#[expect(unused_variables, reason = "the same signature as on Unix, where both are read")]
+fn restrict(file: &fs::File, access: Access) -> io::Result<()> {
+    Ok(())
+}
+
+/// Read and write for the user, nothing for the others.
+#[cfg(unix)]
+const PRIVATE_MODE: u32 = 0o600;
 
 /// The saved library, if there is one, with what loading it repaired (to be
 /// shown). A file that cannot be read or parsed is an error (the caller must
@@ -360,6 +412,22 @@ mod tests {
         write_atomic(&path, "{}").unwrap();
         assert_eq!(fs::read_to_string(&path).unwrap(), "{}");
         assert!(!dir.join("library.json.tmp").exists());
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_private_file_is_the_users_alone() {
+        use std::os::unix::fs::PermissionsExt as _;
+        let dir = ordrumbox_test_support::scratch_dir("write-private");
+        let path = dir.join("mcp.json");
+        let mode = |path: &Path| fs::metadata(path).unwrap().permissions().mode() & 0o777;
+        write_private(&path, "{}").unwrap();
+        assert_eq!(mode(&path), 0o600);
+        // Written again over a file anyone could read: the new one is private.
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o644)).unwrap();
+        write_private(&path, "{}").unwrap();
+        assert_eq!(mode(&path), 0o600);
         fs::remove_dir_all(dir).unwrap();
     }
 
