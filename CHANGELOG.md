@@ -65,6 +65,19 @@
   hints say what the keys do: new lines in the style, once.
 
 ### Fixed
+- **MCP token**: `mcp.json`, which holds the port and the secret token of the MCP link, can be read by your
+  account only (on macOS and Linux); before, another account of the computer could read it and drive the app.
+- **Backups**: a backup or a copy of the user data folder into its own `samples` or `songs` folder is refused,
+  and a link that leads back into a folder being copied is an error, instead of copying itself until the path
+  is too long.
+- **Kits**: a kit folder that cannot be read is left out with a message, and the other kits stay; before, every
+  kit was gone and every track silent.
+- **MIDI output**: a `midiOutput` setting left empty in `settings.json` opens no port (with a message), instead
+  of sending notes and the clock to the first port there is.
+- **Crashes**: saving a kit sample whose WAV file gives an absurd sample rate, an audio device that reports no
+  channel, and a chord progression without a chord are refused or play nothing, instead of crashing the app.
+- **Startup**: when no assets folder is found, the message says why a place could not be searched;
+  `ORDRUMBOX_SCREENSHOT` takes any path, UTF-8 or not.
 - **Electro and 8bits**: the 8bits bass and brass and the electro bass and lead were a little louder than the
   other basses and leads; they now sit with them.
 - **Names**: the Generate tab's **Spot Variation** is **Hit Variation**, as in its tooltip and the manual; the
