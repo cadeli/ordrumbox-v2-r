@@ -75,10 +75,11 @@ pub fn sound_to_json(name: &str, m: &Measures, repeat: Option<Repeat>) -> Value 
     o.insert("brightnessRangeOctaves", optional(m.brightness_range_octaves));
     if let Some(repeat) = repeat {
         let difference = match repeat {
-            Repeat::Identical => None,
+            Repeat::Identical | Repeat::FirstSilent => None,
             Repeat::Differs(db) => Some(db),
         };
         o.insert("repeatDifferenceDb", optional(difference));
+        o.insert("repeatFirstSilent", Value::from(repeat == Repeat::FirstSilent));
     }
     let peak = |p: &crate::measure::SpectralPeak| Value::from(vec![number(p.hz), number(p.db)]);
     o.insert("peaks", Value::from(m.peaks.iter().map(peak).collect::<Vec<Value>>()));
@@ -143,6 +144,7 @@ pub fn sound_to_text(name: &str, m: &Measures, repeat: Option<Repeat>) -> String
         let text_of = match repeat {
             Repeat::Identical => "identical".to_owned(),
             Repeat::Differs(db) => format!("{db:.1} dB of difference"),
+            Repeat::FirstSilent => "sounds, the first note was silent".to_owned(),
         };
         text += &format!("  repeat    a later note: {text_of}\n");
     }

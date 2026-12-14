@@ -12,6 +12,10 @@ const MAX_TAIL_SECONDS: f64 = 10.0;
 /// Clock position of the second note of [`repeat_difference_db`]: a time that
 /// falls on no simple cycle of an LFO.
 const REPEAT_START_FRAME: u64 = 65_761;
+/// The serial number of the first note, then of the second: the engine
+/// numbers its notes from 1, and each serial seeds a note's own noise.
+const FIRST_NOTE_SERIAL: u64 = 1;
+const SECOND_NOTE_SERIAL: u64 = 2;
 
 /// The note to render and the context the app would play it in.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -43,15 +47,11 @@ impl Default for NoteSettings {
 
 impl NoteSettings {
     /// Seconds the note is held.
+    #[must_use]
     pub fn gate(&self) -> f64 {
         self.gate_seconds.unwrap_or_else(|| note_seconds(self.bpm, self.steps_per_beat))
     }
 }
-
-/// The serial number of the first note, then of the second: the engine
-/// numbers its notes from 1, and each serial seeds a note's own noise.
-const FIRST_NOTE_SERIAL: u64 = 1;
-const SECOND_NOTE_SERIAL: u64 = 2;
 
 /// Render the note numbered `serial` from its start to the end of its
 /// release, the voice's clock at `start_frame`.
@@ -95,20 +95,47 @@ pub enum Repeat {
     Identical,
     /// Their difference, dB relative to the first note.
     Differs(f64),
+    /// The first note is silent and the second is not: no ratio in dB.
+    FirstSilent,
 }
 
-/// How far a second, later note differs from `first`.
+/// How far a second, later note differs from `first`, on both channels (a
+/// preset spread by unison or pan may differ on one only).
 pub fn repeat_difference_db(preset: &Value, settings: &NoteSettings, first: &SampleBuffer) -> Result<Repeat, String> {
     let second = render_from(preset, settings, REPEAT_START_FRAME, SECOND_NOTE_SERIAL)?;
-    let frames = first.left().len().min(second.left().len());
-    let (mut difference, mut energy) = (0.0, 0.0);
-    for (a, b) in first.left()[..frames].iter().zip(&second.left()[..frames]) {
-        let (a, b) = (f64::from(*a), f64::from(*b));
-        difference += (a - b) * (a - b);
-        energy += a * a;
+    let (left_difference, left_energy) = difference_energy(first.left(), second.left());
+    let (right_difference, right_energy) = match (first.right(), second.right()) {
+        (Some(a), Some(b)) => difference_energy(a, b),
+        _ => (0.0, 0.0),
+    };
+    let (difference, energy) = (left_difference + right_difference, left_energy + right_energy);
+    Ok(if difference == 0.0 {
+        Repeat::Identical
+    } else if energy == 0.0 {
+        Repeat::FirstSilent
+    } else {
+        Repeat::Differs(10.0 * (difference / energy).log10())
+    })
+}
+
+/// The energy of the difference of `a` and `b`, and the energy of `a`, over
+/// their common length.
+fn difference_energy(a: &[f32], b: &[f32]) -> (f64, f64) {
+    a.iter().zip(b).fold((0.0, 0.0), |(difference, energy), (&a, &b)| {
+        let (a, b) = (f64::from(a), f64::from(b));
+        (difference + (a - b) * (a - b), energy + a * a)
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_silent_first_note_is_not_identical_and_the_right_channel_counts() {
+        let (difference, energy) = difference_energy(&[0.0, 0.0], &[0.5, 0.0]);
+        assert!(difference > 0.0 && energy == 0.0);
+        assert_eq!(difference_energy(&[0.5, 0.5], &[0.5, 0.5]), (0.0, 0.5));
+        assert_eq!(difference_energy(&[1.0], &[0.0, 1.0]), (1.0, 1.0), "over the common length");
     }
-    if difference == 0.0 || energy == 0.0 {
-        return Ok(Repeat::Identical);
-    }
-    Ok(Repeat::Differs(10.0 * (difference / energy).log10()))
 }
