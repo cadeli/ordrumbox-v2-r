@@ -17,6 +17,9 @@ use crate::store;
 /// Environment variable naming the assets folder.
 pub const ENV_VAR: &str = "ORDRUMBOX_ASSETS";
 
+/// What the assets folder holds, loaded: the starter library, the demos,
+/// the kits and their samples, the scales, styles and synth presets, and
+/// what went wrong reading them.
 #[derive(Debug)]
 pub struct Assets {
     pub(crate) library: Library,
@@ -61,10 +64,12 @@ pub struct SampleSources {
 }
 
 impl SampleSources {
-    pub fn read(&self, url: &str) -> std::io::Result<Vec<u8>> {
+    /// The bytes of sample `url` ([`Self::file`]); a path outside both
+    /// folders is refused.
+    pub fn read(&self, url: &str) -> io::Result<Vec<u8>> {
         match self.file(url) {
             Some(path) => fs::read(path),
-            None => Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, "unsafe sample path")),
+            None => Err(io::Error::new(io::ErrorKind::InvalidInput, "unsafe sample path")),
         }
     }
 
@@ -82,20 +87,24 @@ impl SampleSources {
 
 /// Folders searched, in order: `$ORDRUMBOX_ASSETS`, `assets/` next
 /// to the program, `assets/` in the working folder, and this repository's
-/// `assets/` (for `cargo run` from anywhere in the checkout).
-pub fn candidates() -> Vec<PathBuf> {
+/// `assets/` (for `cargo run` from anywhere in the checkout); and why a
+/// place could not be searched (the program's or the working folder unknown).
+pub fn candidates() -> (Vec<PathBuf>, Vec<String>) {
     let mut dirs = Vec::new();
+    let mut errors = Vec::new();
     if let Some(dir) = env::var_os(ENV_VAR) {
         dirs.push(PathBuf::from(dir));
     }
-    if let Some(exe_dir) = env::current_exe().ok().and_then(|exe| exe.parent().map(Path::to_path_buf)) {
-        dirs.push(exe_dir.join("assets"));
+    match env::current_exe() {
+        Ok(exe) => dirs.extend(exe.parent().map(|dir| dir.join("assets"))),
+        Err(e) => errors.push(format!("the program's folder: {e}")),
     }
-    if let Ok(cwd) = env::current_dir() {
-        dirs.push(cwd.join("assets"));
+    match env::current_dir() {
+        Ok(cwd) => dirs.push(cwd.join("assets")),
+        Err(e) => errors.push(format!("the working folder: {e}")),
     }
     dirs.push(checkout_assets());
-    dirs
+    (dirs, errors)
 }
 
 /// The `assets/` of the checkout this crate was built from.
@@ -107,7 +116,7 @@ fn checkout_assets() -> PathBuf {
 
 /// The first candidate holding `data/library.json`.
 pub fn find() -> Option<PathBuf> {
-    candidates().into_iter().find(|dir| dir.join("data").join(LIBRARY).is_file())
+    candidates().0.into_iter().find(|dir| dir.join("data").join(LIBRARY).is_file())
 }
 
 fn read_json(path: &Path) -> Result<json::Value, String> {
@@ -132,6 +141,13 @@ fn read_asset<T>(
 
 /// The starter library, the starting point of the user's.
 pub const LIBRARY: &str = "library.json";
+
+/// The files of `data` describing the kits, and holding the scales, the
+/// synth presets and the styles.
+const KITS: &str = "kits.json";
+const SCALES: &str = "scales.json";
+const SYNTHS: &str = "synth_presets.json";
+const STYLES: &str = "styles.json";
 
 /// The folder of `data` holding the demos, a style per file.
 pub const DEMOS: &str = "demos";
@@ -186,46 +202,58 @@ fn load_kits(data: &Path, user_kits: Option<PathBuf>, sources: &SampleSources, e
         Some((Err(e), _)) => (Vec::new(), Some(e)),
         _ => (Vec::new(), None),
     };
-    let shipped =
-        read_asset(data, "kits.json", errors, |v| kits_from_json(&v)).map_or_else(Vec::new, |(kits, issues)| {
-            kit_issues.push(("kits.json".to_owned(), issues));
-            kits
-        });
-    let folders = kit_folders(&sources.assets).unwrap_or_else(|e| {
+    let shipped = read_asset(data, KITS, errors, |v| kits_from_json(&v)).map_or_else(Vec::new, |(kits, issues)| {
+        kit_issues.push((KITS.to_owned(), issues));
+        kits
+    });
+    let (folders, mut unreadable) = kit_folders(&sources.assets).unwrap_or_else(|e| {
         errors.push(format!("{}: {e}", sources.assets.display()));
-        Vec::new()
+        (Vec::new(), Vec::new())
     });
     let exists = |url: &str| sources.file(url).is_some_and(|path| path.is_file());
     let (kits, left_out) = kits_from_folders(&folders, &shipped, &edited, exists);
-    kit_issues.push(("kits/".to_owned(), left_out));
+    unreadable.extend(left_out);
+    kit_issues.push(("kits/".to_owned(), unreadable));
     LoadedKits { kits, kits_error, kit_issues }
 }
 
 /// The folders of `kits` (hidden ones aside), by name, each with its WAV
-/// files as sample paths (`kit/file.wav`), by name.
-pub fn kit_folders(kits: &Path) -> io::Result<Vec<KitFolder>> {
+/// files as sample paths (`kit/file.wav`), by name; a folder that cannot be
+/// read is left out, with an issue named after it, and the others kept. Only
+/// a `kits` that cannot be read is an error.
+pub fn kit_folders(kits: &Path) -> io::Result<(Vec<KitFolder>, Vec<Issue>)> {
     let mut folders = Vec::new();
+    let mut issues = Vec::new();
     for entry in fs::read_dir(kits)? {
         let path = entry?.path();
         let name = path.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned());
         if !path.is_dir() || name.starts_with('.') {
             continue;
         }
-        let mut paths = Vec::new();
-        for file in fs::read_dir(&path)? {
-            let file = file?.path();
-            if file.is_file()
-                && is_wav(&file)
-                && let Some(file_name) = file.file_name()
-            {
-                paths.push(format!("{name}/{}", file_name.to_string_lossy()));
-            }
+        match wav_paths(&path, &name) {
+            Ok(paths) => folders.push(KitFolder { name, paths }),
+            Err(e) => issues.push(Issue::new(name, format!("cannot be read: {e}"))),
         }
-        paths.sort();
-        folders.push(KitFolder { name, paths });
     }
     folders.sort_by(|a, b| a.name.cmp(&b.name));
-    Ok(folders)
+    Ok((folders, issues))
+}
+
+/// The WAV files of kit folder `path`, named `name`, as sample paths
+/// (`name/file.wav`), by name.
+fn wav_paths(path: &Path, name: &str) -> io::Result<Vec<String>> {
+    let mut paths = Vec::new();
+    for file in fs::read_dir(path)? {
+        let file = file?.path();
+        if file.is_file()
+            && is_wav(&file)
+            && let Some(file_name) = file.file_name()
+        {
+            paths.push(format!("{name}/{}", file_name.to_string_lossy()));
+        }
+    }
+    paths.sort();
+    Ok(paths)
 }
 
 /// Load everything, the user's `kits.json` and samples folder first when
@@ -238,13 +266,12 @@ pub fn load(dir: &Path, user_kits: Option<PathBuf>, user_samples: Option<PathBuf
     let demos = load_demos(&data, &mut errors);
     let sources = SampleSources { assets: dir.join("kits"), user: user_samples };
     let LoadedKits { kits, kits_error, kit_issues } = load_kits(&data, user_kits, &sources, &mut errors);
-    let scales_json = read_asset(&data, "scales.json", &mut errors, Ok);
-    let synths =
-        read_asset(&data, "synth_presets.json", &mut errors, |v| SynthPresets::from_json(&v)).unwrap_or_default();
+    let scales_json = read_asset(&data, SCALES, &mut errors, Ok);
+    let synths = read_asset(&data, SYNTHS, &mut errors, |v| SynthPresets::from_json(&v)).unwrap_or_default();
     let synth_issues = synths.issues();
     let (scales, scale_issues) = scales_json.as_ref().map(Scales::from_json).unwrap_or_default();
     let (styles, style_issues) =
-        read_asset(&data, "styles.json", &mut errors, |v| Ok(Styles::from_json(&v))).unwrap_or_default();
+        read_asset(&data, STYLES, &mut errors, |v| Ok(Styles::from_json(&v))).unwrap_or_default();
     let (bank, sample_errors) = SampleBank::load(&kits, |url| sources.read(url));
     Ok(Assets {
         library,
@@ -294,6 +321,25 @@ mod tests {
         assert!(!assets.demos.is_empty() && !assets.kits.is_empty());
         assert!(!assets.synths.is_empty());
         assert!(assets.scales.names().next().is_some());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_kit_folder_that_cannot_be_read_leaves_the_others() {
+        use std::os::unix::fs::PermissionsExt as _;
+        let kits = ordrumbox_test_support::scratch_dir("kit-folders-unreadable");
+        for name in ["a", "b"] {
+            fs::create_dir_all(kits.join(name)).unwrap();
+            fs::write(kits.join(name).join("kick.wav"), "wav").unwrap();
+        }
+        fs::set_permissions(kits.join("b"), fs::Permissions::from_mode(0o000)).unwrap();
+        let (folders, issues) = kit_folders(&kits).unwrap();
+        fs::set_permissions(kits.join("b"), fs::Permissions::from_mode(0o755)).unwrap();
+        assert_eq!(folders.iter().map(|f| f.name.as_str()).collect::<Vec<_>>(), ["a"]);
+        assert_eq!(folders[0].paths, ["a/kick.wav"]);
+        assert_eq!(issues.len(), 1);
+        assert_eq!(issues[0].at, "b");
+        fs::remove_dir_all(kits).unwrap();
     }
 
     #[test]

@@ -25,8 +25,9 @@ use data::*;
 fn shipped() -> (SampleBank, Vec<String>) {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/kits");
     let described = kits_from_json(&json::parse(&asset_text("kits.json")).unwrap()).unwrap().0;
-    let (kits, issues) =
-        kits_from_folders(&kit_folders(&folder).unwrap(), &described, &[], |path| folder.join(path).is_file());
+    let (folders, unreadable) = kit_folders(&folder).unwrap();
+    assert!(unreadable.is_empty(), "{unreadable:#?}");
+    let (kits, issues) = kits_from_folders(&folders, &described, &[], |path| folder.join(path).is_file());
     assert!(issues.is_empty(), "{issues:#?}");
     let samples = kits
         .iter()

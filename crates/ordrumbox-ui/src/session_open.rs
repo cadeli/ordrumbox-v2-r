@@ -181,18 +181,17 @@ impl Session {
     /// The session of a program that found no assets folder: an empty
     /// library, and what was searched.
     fn without_assets() -> Self {
-        let searched: Vec<String> = assets::candidates().iter().map(|d| d.display().to_string()).collect();
-        Self::new(
-            Library::default(),
-            KitSet::empty(),
-            vec![
-                format!(
-                    "assets folder not found: copy this repository's assets folder next to the program, or set {}",
-                    assets::ENV_VAR
-                ),
-                format!("searched: {}", searched.join(", ")),
-            ],
-        )
+        let (dirs, errors) = assets::candidates();
+        let searched: Vec<String> = dirs.iter().map(|d| d.display().to_string()).collect();
+        let mut status = vec![
+            format!(
+                "assets folder not found: copy this repository's assets folder next to the program, or set {}",
+                assets::ENV_VAR
+            ),
+            format!("searched: {}", searched.join(", ")),
+        ];
+        status.extend(errors.iter().map(|e| format!("not searched: {e}")));
+        Self::new(Library::default(), KitSet::empty(), status)
     }
 
     /// The sound output on `bank`, and the offline renders' setup (none
