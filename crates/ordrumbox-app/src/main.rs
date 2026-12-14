@@ -19,6 +19,7 @@ mod ring;
 mod window_icon;
 
 use std::num::NonZeroU32;
+use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::mpsc::{Receiver, Sender};
 
@@ -60,7 +61,7 @@ struct App {
     title: String,
     /// `ORDRUMBOX_SCREENSHOT=path`: keep the first frame as a BMP there and
     /// quit, to check the layout without a screen capture.
-    screenshot: Option<String>,
+    screenshot: Option<PathBuf>,
 }
 
 impl App {
@@ -202,7 +203,8 @@ impl App {
         };
         gfx.surface.resize(width, height).map_err(|e| format!("resize surface: {e}"))?;
         let mut buffer = gfx.surface.buffer_mut().map_err(|e| format!("get frame buffer: {e}"))?;
-        self.ui.draw(&mut buffer, width.get() as usize, height.get() as usize);
+        let (width, height) = (pixel_count(width), pixel_count(height));
+        self.ui.draw(&mut buffer, width, height);
         // Every change of the project's name or saving state is drawn: the title follows the frame.
         let title = self.ui.session.window_title();
         if title != self.title {
@@ -211,8 +213,8 @@ impl App {
         }
         // A failed write exits with an error: whoever asked for the file reads it next.
         if let Some(path) = &self.screenshot {
-            if let Err(e) = ordrumbox_ui::save_screenshot(path, &buffer, width.get() as usize, height.get() as usize) {
-                eprintln!("{path}: {e}");
+            if let Err(e) = ordrumbox_ui::save_screenshot(path, &buffer, width, height) {
+                eprintln!("{}: {e}", path.display());
                 std::process::exit(1);
             }
             std::process::exit(0);
@@ -386,6 +388,12 @@ impl App {
     }
 }
 
+/// A side of the window, in pixels, as a buffer's index: a `u32` always
+/// fits in the `usize` of the systems the program runs on (32 or 64 bits).
+const fn pixel_count(side: NonZeroU32) -> usize {
+    side.get() as usize
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     // `ordrumbox --mcp`, started by an MCP client: the bridge to the window.
     if std::env::args_os().nth(1).is_some_and(|arg| arg == "--mcp") {
@@ -458,7 +466,8 @@ fn open_window() -> Result<(), Box<dyn std::error::Error>> {
         dialog: None,
         pointer_shape: PointerShape::Arrow,
         title,
-        screenshot: std::env::var("ORDRUMBOX_SCREENSHOT").ok(),
+        // A path, which need not be UTF-8.
+        screenshot: std::env::var_os("ORDRUMBOX_SCREENSHOT").filter(|v| !v.is_empty()).map(PathBuf::from),
     };
     app.open_midi();
     event_loop.run_app(&mut app)?;
