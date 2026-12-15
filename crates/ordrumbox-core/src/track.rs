@@ -2,6 +2,7 @@
 //! notes, and how it is loaded and saved.
 
 use std::collections::HashMap;
+use std::ops::RangeInclusive;
 
 use crate::auto_values::{AutoDensity, LineSeed};
 use crate::chance::Chance;
@@ -14,7 +15,7 @@ use crate::lfo;
 use crate::note::{Note, decode_notes, encode_notes};
 use crate::num::round2;
 use crate::pattern::{DEFAULT_BEAT_COUNT, GROOVE_AMOUNT_RANGE};
-use crate::record::{Issue, JsonField, SetField, check_duplicate, past_max};
+use crate::record::{Issue, JsonField, SetField, check_duplicate, out_of_range};
 use crate::steps::{MAX_BEATS, MAX_LOADED_BEATS, MAX_LOADED_STEPS, MAX_LOADED_STEPS_PER_BEAT};
 
 json_record! {
@@ -263,13 +264,13 @@ const ROUND_2D: [&str; 17] = [
 /// Tracks a pattern plays, each through its own strip: an edit adds no
 /// track past them, a load reports the tracks beyond.
 pub const MAX_TRACKS: usize = 64;
-/// The most a file may give for a track's lengths, by key; a value past it
+/// What a file may give for a track's lengths, by key; a value out of it
 /// is reported and the default kept.
-const LOADED_MAX: [(&str, i32); 4] = [
-    ("beatCount", MAX_LOADED_BEATS),
-    ("stepsPerBeat", MAX_LOADED_STEPS_PER_BEAT),
-    ("loopLength", MAX_LOADED_STEPS),
-    ("chokeGroup", MAX_CHOKE_GROUPS),
+const LOADED_RANGES: [(&str, RangeInclusive<i32>); 4] = [
+    ("beatCount", 1..=MAX_LOADED_BEATS),
+    ("stepsPerBeat", 1..=MAX_LOADED_STEPS_PER_BEAT),
+    ("loopLength", 0..=MAX_LOADED_STEPS),
+    ("chokeGroup", 0..=MAX_CHOKE_GROUPS),
 ];
 /// Choke groups a track can be in, numbered from 1.
 pub const MAX_CHOKE_GROUPS: i32 = 8;
@@ -398,8 +399,8 @@ impl Track {
                 // `autoMode`; either one on is auto mode.
                 "_toolbarAuto" => toolbar_auto = value.is_true(),
                 _ if Self::canonical_key(key)
-                    .and_then(|field| LOADED_MAX.iter().find(|(k, _)| *k == field))
-                    .is_some_and(|&(_, max)| past_max(value, max, format!("{at}.{key}"), issues)) => {}
+                    .and_then(|field| LOADED_RANGES.iter().find(|(k, _)| *k == field))
+                    .is_some_and(|(_, range)| out_of_range(value, range, format!("{at}.{key}"), issues)) => {}
                 _ => match track.set_field(key, value) {
                     SetField::Set => {}
                     SetField::WrongType if key == "pan" => {

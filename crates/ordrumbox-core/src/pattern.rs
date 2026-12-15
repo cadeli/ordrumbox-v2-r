@@ -270,8 +270,8 @@ mod tests {
                 "p.beatCount: out of range (1025), default kept",
                 "p.tracks[0].beatCount: past 1024 (1000000000), default kept",
                 "p.tracks[0].stepsPerBeat: past 96 (97), default kept",
-                "p.tracks[0].loopLength: past 98304 (-98305), default kept",
-                "p.tracks[0].notes[0].beat: past 1024 (-1025), default kept",
+                "p.tracks[0].loopLength: below 0 (-98305), default kept",
+                "p.tracks[0].notes[0].beat: below 0 (-1025), default kept",
                 "p.tracks[0].notes[0].step: past 98304 (98305), default kept",
                 "p.tracks[0].notes[0].retriggerCount: past 64 (65), default kept",
                 "p.tracks[0].notes[0].velocity: out of range (1e+308), default kept",
@@ -282,6 +282,29 @@ mod tests {
             load(r#"{"beatCount":1024,"tracks":[{"beatCount":1024,"stepsPerBeat":96,"loopLength":98304}]}"#);
         assert!(issues.is_empty(), "{issues:#?}");
         assert_eq!((pattern.beat_count, pattern.tracks[0].loop_steps), (1024, Some(98304)));
+    }
+
+    #[test]
+    fn a_place_before_the_first_beat_or_a_length_of_none_is_reported() {
+        let (pattern, issues) = load(
+            r#"{"tracks":[{"beatCount":0,"stepsPerBeat":-2,"loopLength":0,
+                "notes":[{"beat":-2},{"beat":1,"step":-1},{"retriggerCount":-3}]}]}"#,
+        );
+        let track = &pattern.tracks[0];
+        assert_eq!((track.beat_count, track.steps_per_beat, track.loop_steps), (4, 4, Some(0)));
+        let places: Vec<_> = track.notes.iter().map(|n| (n.beat, n.step, n.retrigger_count)).collect();
+        assert_eq!(places, [(0, 0, 1), (1, 0, 1), (0, 0, 1)]);
+        let issues: Vec<_> = issues.iter().map(|issue| format!("{}: {}", issue.at, issue.message)).collect();
+        assert_eq!(
+            issues,
+            [
+                "p.tracks[0].beatCount: below 1 (0), default kept",
+                "p.tracks[0].stepsPerBeat: below 1 (-2), default kept",
+                "p.tracks[0].notes[0].beat: below 0 (-2), default kept",
+                "p.tracks[0].notes[1].step: below 0 (-1), default kept",
+                "p.tracks[0].notes[2].retriggerCount: below 0 (-3), default kept",
+            ]
+        );
     }
 
     #[test]

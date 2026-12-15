@@ -8,6 +8,7 @@
 //! `=> "newKey" | "oldKey"`. Both are read; only the first is written.
 
 use crate::json::{Object, Value};
+use std::ops::RangeInclusive;
 
 /// A Rust type that one JSON field maps to.
 pub trait JsonField: Sized {
@@ -145,14 +146,19 @@ pub fn refusal(value: &Value) -> String {
     format!("{what} ({}), default kept", value.to_json())
 }
 
-/// Report `value` at `at` when it is a number past `max` either side of 0,
-/// the most a file may give for this length, count or position. Whether it was.
-pub(crate) fn past_max(value: &Value, max: i32, at: String, issues: &mut Vec<Issue>) -> bool {
-    let past = value.as_f64().is_some_and(|n| n.abs() > f64::from(max));
-    if past {
-        issues.push(Issue::new(at, format!("past {max} ({}), default kept", value.to_json())));
-    }
-    past
+/// Report `value` at `at` when it is a number out of `range`, what a file
+/// may give for this length, count or position. Whether it was.
+pub(crate) fn out_of_range(value: &Value, range: &RangeInclusive<i32>, at: String, issues: &mut Vec<Issue>) -> bool {
+    let Some(n) = value.as_f64() else { return false };
+    let bound = if n > f64::from(*range.end()) {
+        format!("past {}", range.end())
+    } else if n < f64::from(*range.start()) {
+        format!("below {}", range.start())
+    } else {
+        return false;
+    };
+    issues.push(Issue::new(at, format!("{bound} ({}), default kept", value.to_json())));
+    true
 }
 
 /// Report `key` when an earlier key of the same object named the same

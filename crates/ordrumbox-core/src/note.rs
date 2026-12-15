@@ -4,21 +4,27 @@
 //! header (`noteKeys: ["velocity", "beat"]`, `notes: [[0.4], [0.9, 1]]`);
 //! trailing values at their default are left out.
 
+use std::ops::RangeInclusive;
+
 use crate::arp::{self, ArpDirection};
 use crate::json::{Object, Value};
 use crate::json_record;
 use crate::num::round2;
-use crate::record::{Issue, SetField, check_duplicate, past_max};
+use crate::record::{Issue, SetField, check_duplicate, out_of_range};
 use crate::retrigger_spacing::RetriggerSpacing;
 use crate::steps::{MAX_LOADED_BEATS, MAX_LOADED_STEPS};
 use crate::track::{MAX_FILTER_FREQ, MIN_FILTER_FREQ};
 
 /// The most hits a file may give a note's retrigger: each one is a note played.
 pub const MAX_LOADED_RETRIGGER_COUNT: i32 = 64;
-/// The most a file may give for a note's place and counts, by key; a value
-/// past it is reported and the default kept.
-const LOADED_MAX: [(&str, i32); 3] =
-    [("beat", MAX_LOADED_BEATS), ("step", MAX_LOADED_STEPS), ("retriggerCount", MAX_LOADED_RETRIGGER_COUNT)];
+/// What a file may give for a note's place and counts, by key; a value out
+/// of it (past the end, or before the first beat) is reported and the
+/// default kept.
+const LOADED_RANGES: [(&str, RangeInclusive<i32>); 3] = [
+    ("beat", 0..=MAX_LOADED_BEATS),
+    ("step", 0..=MAX_LOADED_STEPS),
+    ("retriggerCount", 0..=MAX_LOADED_RETRIGGER_COUNT),
+];
 
 /// The velocity of a new note.
 pub const DEFAULT_VELOCITY: f64 = 0.8;
@@ -147,8 +153,8 @@ impl Note {
                 )),
             }
         } else if !Self::canonical_key(key)
-            .and_then(|field| LOADED_MAX.iter().find(|(k, _)| *k == field))
-            .is_some_and(|&(_, max)| past_max(value, max, format!("{at}.{key}"), issues))
+            .and_then(|field| LOADED_RANGES.iter().find(|(k, _)| *k == field))
+            .is_some_and(|(_, range)| out_of_range(value, range, format!("{at}.{key}"), issues))
             && self.set_field(key, value) == SetField::WrongType
         {
             issues.push(Issue::new(format!("{at}.{key}"), Self::refusal(key, value)));
