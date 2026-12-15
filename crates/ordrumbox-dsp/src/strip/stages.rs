@@ -7,6 +7,16 @@ use super::curves::{Saturation, clip_adaa, shape};
 use super::{CLIP_CEILING, GATE_KEY, Strip, WOW_HZ, flush};
 use crate::svf::output;
 
+/// Freeverb's input gain: the reverb takes the sum of both sides at it.
+const REVERB_INPUT_GAIN: f64 = 0.0075;
+/// The saturation of the delay's feedback: drive, curve, mix, output.
+const FEEDBACK_DRIVE: f64 = 1.5;
+const FEEDBACK_CURVE: Saturation = Saturation::Tanh;
+const FEEDBACK_MIX: f64 = 0.5;
+const FEEDBACK_OUTPUT: f64 = 1.0;
+/// Level a strip's output is clamped to, either side of 0.
+const OUTPUT_LIMIT: f64 = 2.0;
+
 impl Strip {
     /// 1. The filter: one stage, or two in series.
     #[inline]
@@ -15,7 +25,9 @@ impl Strip {
             l = output(self.filter[0].step(l, &f.stage_1), f.mode);
             r = output(self.filter[1].step(r, &f.stage_1), f.mode);
         }
-        if let (true, Some(stage_2)) = (f.on, &f.stage_2) {
+        if f.on
+            && let Some(stage_2) = &f.stage_2
+        {
             l = output(self.filter_2[0].step(l, stage_2), f.mode) * f.gain_2;
             r = output(self.filter_2[1].step(r, stage_2), f.mode) * f.gain_2;
         }
@@ -45,7 +57,7 @@ impl Strip {
     /// 4. The reverb's wet signal for the saturated input `l`, `r`.
     #[inline]
     pub(super) fn reverb_stage(&mut self, v: &ReverbBlock, l: f64, r: f64) -> (f64, f64) {
-        let mut input = (l + r) * 0.0075;
+        let mut input = (l + r) * REVERB_INPUT_GAIN;
         if v.predelay_frames > 0.0 {
             self.predelay.write(input);
             input = self.predelay.read(v.predelay_frames + 1.0);
@@ -104,8 +116,8 @@ impl Strip {
         self.delay_filter_r += d.tone * (delayed_r - self.delay_filter_r);
         flush(&mut self.delay_filter_l);
         flush(&mut self.delay_filter_r);
-        let fb_l = shape(self.delay_filter_l * d.feedback, 1.5, Saturation::Tanh, 0.5, 1.0);
-        let fb_r = shape(self.delay_filter_r * d.feedback, 1.5, Saturation::Tanh, 0.5, 1.0);
+        let fb_l = feedback(self.delay_filter_l * d.feedback);
+        let fb_r = feedback(self.delay_filter_r * d.feedback);
         if d.ping_pong {
             self.delay_l.write(send_l + fb_r);
             self.delay_r.write(send_r + fb_l);
@@ -123,13 +135,25 @@ pub(super) fn saturate(sat: Option<&SaturationBlock>, x: f64) -> f64 {
     sat.map_or(x, |s| shape(x, s.drive, s.curve, s.mix, s.output))
 }
 
-/// The mix of the dry, reverb and delay signals, with volume and pan, kept
-/// out of denormals and clamped.
+/// The delay's feedback, saturated so that it never runs away.
 #[inline]
-pub(super) fn mix_out(pan: &PanBlock, volume: f64, dry: (f64, f64), rev: (f64, f64), wet: (f64, f64)) -> (f32, f32) {
-    let mut left = (dry.0 + rev.0 + wet.0) * volume * pan.left * pan.compensation;
-    let mut right = (dry.1 + rev.1 + wet.1) * volume * pan.right * pan.compensation;
+fn feedback(x: f64) -> f64 {
+    shape(x, FEEDBACK_DRIVE, FEEDBACK_CURVE, FEEDBACK_MIX, FEEDBACK_OUTPUT)
+}
+
+/// The mix of the `dry`, `reverb` and `echo` signals, with volume and pan,
+/// kept out of denormals and clamped.
+#[inline]
+pub(super) fn mix_out(
+    pan: &PanBlock,
+    volume: f64,
+    dry: (f64, f64),
+    reverb: (f64, f64),
+    echo: (f64, f64),
+) -> (f32, f32) {
+    let mut left = (dry.0 + reverb.0 + echo.0) * volume * pan.left * pan.compensation;
+    let mut right = (dry.1 + reverb.1 + echo.1) * volume * pan.right * pan.compensation;
     flush(&mut left);
     flush(&mut right);
-    (left.clamp(-2.0, 2.0) as f32, right.clamp(-2.0, 2.0) as f32)
+    (left.clamp(-OUTPUT_LIMIT, OUTPUT_LIMIT) as f32, right.clamp(-OUTPUT_LIMIT, OUTPUT_LIMIT) as f32)
 }

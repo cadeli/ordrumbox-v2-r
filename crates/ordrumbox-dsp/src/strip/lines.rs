@@ -8,27 +8,27 @@ use crate::denormal::flush;
 /// is the one written next.
 #[derive(Debug, Clone)]
 struct Ring {
-    buf: Vec<f32>,
+    samples: Vec<f32>,
     index: usize,
 }
 
 impl Ring {
     fn new(len: usize) -> Self {
-        Self { buf: vec![0.0; len], index: 0 }
+        Self { samples: vec![0.0; len], index: 0 }
     }
 
     /// The oldest sample, the one [`Ring::push`] writes over.
     #[inline]
     fn oldest(&self) -> f64 {
-        f64::from(self.buf[self.index])
+        f64::from(self.samples[self.index])
     }
 
     /// Write `value` over the oldest sample, and move on to the next slot.
     #[inline]
     fn push(&mut self, value: f64) {
-        self.buf[self.index] = value as f32;
+        self.samples[self.index] = value as f32;
         self.index += 1;
-        if self.index >= self.buf.len() {
+        if self.index >= self.samples.len() {
             self.index = 0;
         }
     }
@@ -48,7 +48,7 @@ impl Comb {
     /// Frames the comb holds.
     #[cfg(test)]
     pub(super) fn len(&self) -> usize {
-        self.ring.buf.len()
+        self.ring.samples.len()
     }
 
     /// One sample through the comb: its feedback low-passed, `damping` of
@@ -80,9 +80,9 @@ impl Allpass {
 
     #[inline]
     pub(super) fn process(&mut self, input: f64) -> f64 {
-        let bout = self.ring.oldest();
-        let out = -input + bout;
-        let mut write = input + bout * ALLPASS_FEEDBACK;
+        let delayed = self.ring.oldest();
+        let out = -input + delayed;
+        let mut write = input + delayed * ALLPASS_FEEDBACK;
         flush(&mut write);
         self.ring.push(write);
         out
@@ -107,13 +107,13 @@ impl DelayLine {
     /// oldest of the line, not the newest.
     #[inline]
     pub(super) fn read(&self, delay: f64) -> f64 {
-        let Ring { buf, index } = &self.ring;
-        let len = buf.len() as f64;
+        let Ring { samples, index } = &self.ring;
+        let len = samples.len() as f64;
         let position = crate::wrap(*index as f64 - delay.max(MIN_DELAY_FRAMES), len);
         let i = position as usize;
         let fraction = position - i as f64;
-        let next = if i + 1 >= buf.len() { 0 } else { i + 1 };
-        f64::from(buf[i]) * (1.0 - fraction) + f64::from(buf[next]) * fraction
+        let next = if i + 1 >= samples.len() { 0 } else { i + 1 };
+        f64::from(samples[i]) * (1.0 - fraction) + f64::from(samples[next]) * fraction
     }
 
     /// Push `value`, flushed to 0 when it is tiny: a line that feeds back
