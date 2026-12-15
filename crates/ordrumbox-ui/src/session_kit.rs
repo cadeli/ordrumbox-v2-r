@@ -109,8 +109,19 @@ impl Session {
     }
 
     /// The kits changed: a new bank for playback and exports, the root
-    /// notes, the kits saved, the selection kept inside.
+    /// notes, the kits saved, the selection kept inside. `message` tells
+    /// the user, or what went wrong instead (see [`Self::kits_changed_told`]).
     pub(super) fn kits_changed(&mut self, message: String) {
+        match self.kits_changed_told(message) {
+            // Either is the action's message already, which the window shows.
+            Ok(_) | Err(_) => {}
+        }
+    }
+
+    /// As [`Self::kits_changed`], for a tool, which must not answer "done"
+    /// when it was not: what the action's message now tells, `Err` when the
+    /// kits were not saved or samples were not loaded.
+    pub(super) fn kits_changed_told(&mut self, message: String) -> Result<String, String> {
         self.saving.kits.clear();
         self.track_analysis.borrow_mut().clear();
         let (bank, errors) = self.kits.bank();
@@ -122,16 +133,21 @@ impl Session {
         }
         let kit = self.kit().map(|k| k.name.clone()).unwrap_or_default();
         self.render = self.render_setup(&bank, kit);
-        match (self.kits.save(), errors.first()) {
-            (Err(e), _) => self.save_failed(e),
-            (Ok(()), Some(first)) => {
-                self.message = format!("{message} ({} sample(s) not loaded, first: {first})", errors.len());
+        let told = match (self.kits.save(), errors.first()) {
+            (Err(e), _) => {
+                self.save_failed(e.clone());
+                Err(e)
             }
-            (Ok(()), None) => self.message = message,
-        }
+            (Ok(()), Some(first)) => Err(format!("{message} ({} sample(s) not loaded, first: {first})", errors.len())),
+            (Ok(()), None) => Ok(message),
+        };
         self.kit_index = self.kit_index.min(self.kits.kits().len().saturating_sub(1));
         self.kit_editor.analysis = None;
         self.select_kit(self.kit_index);
+        self.message = match &told {
+            Ok(text) | Err(text) => text.clone(),
+        };
+        told
     }
 
     /// ↑↓: the previous / next sample of the kit.

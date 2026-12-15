@@ -436,18 +436,19 @@ impl Session {
         }
     }
 
-    /// Kit `k`, read from a folder or a mapping: the kits saved, its samples told.
-    pub(super) fn mcp_kit_added(&mut self, k: usize, message: String) -> Value {
-        self.kits_changed(message);
+    /// Kit `k`, read from a folder or a mapping: the kits saved, its samples
+    /// told; `Err` when the kits were not saved or samples not loaded.
+    pub(super) fn mcp_kit_added(&mut self, k: usize, message: String) -> Result<Value, String> {
+        let told = self.kits_changed_told(message)?;
         let kit = &self.kits.kits()[k];
         let samples = kit.samples.iter().map(|s| {
             object([("key", s.key.as_deref().map_or(Value::Null, Value::from)), ("path", Value::from(s.path.as_str()))])
         });
-        object([
+        Ok(object([
             ("kit", Value::from(kit.name.as_str())),
             ("samples", Value::Array(samples.collect())),
-            ("message", Value::from(self.message.as_str())),
-        ])
+            ("message", Value::from(told)),
+        ]))
     }
 }
 

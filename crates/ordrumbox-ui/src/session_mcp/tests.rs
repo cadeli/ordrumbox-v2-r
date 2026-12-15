@@ -320,6 +320,21 @@ fn a_kit_change_keeps_the_returns_of_the_renders() {
 }
 
 #[test]
+fn a_kit_tool_whose_kits_are_not_saved_fails() {
+    let dir = scratch_dir("kits-unsaved");
+    let mut s = session_with_kits(&dir);
+    // A folder where kits.json goes: the kits cannot be written.
+    let kits_file = dir.join("kits.json");
+    if kits_file.is_file() {
+        std::fs::remove_file(&kits_file).unwrap();
+    }
+    std::fs::create_dir_all(&kits_file).unwrap();
+    let error = call(&mut s, "normalizeKit", r#"{"kit":"a"}"#).unwrap_err();
+    assert!(error.contains("kits.json"), "{error}");
+    assert_eq!(s.message, error, "the window says it too");
+}
+
+#[test]
 fn kits_are_listed_chosen_and_changed() {
     let dir = scratch_dir("kits");
     let mut s = session_with_kits(&dir);

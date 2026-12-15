@@ -167,13 +167,13 @@ impl Session {
             "normalizeKit" => {
                 let k = self.mcp_kit(args)?;
                 let n = self.kits.normalize(k)?;
-                self.kits_changed(format!("Normalized {n} sample(s)"));
+                self.kits_changed_told(format!("Normalized {n} sample(s)"))?;
                 Ok(object([("kit", Value::from(self.kits.kits()[k].name.as_str())), ("normalized", count(n))]))
             }
             "addSampleToKit" => {
                 let k = self.mcp_kit(args)?;
                 let (sample, message) = self.kits.add_sample(k, Path::new(text(args, "filePath")?.trim()))?;
-                self.kits_changed(message);
+                self.kits_changed_told(message)?;
                 let added = &self.kits.kits()[k].samples[sample];
                 Ok(object([
                     ("kit", Value::from(self.kits.kits()[k].name.as_str())),
@@ -188,16 +188,16 @@ impl Session {
                 let sample =
                     sample.ok_or_else(|| format!("No sample \"{path}\" in that kit (listKitSamples gives them)"))?;
                 let message = self.kits.replace_sample(k, sample, Path::new(text(args, "filePath")?.trim()))?;
-                self.kits_changed(message);
-                Ok(object([("message", Value::from(self.message.as_str()))]))
+                let told = self.kits_changed_told(message)?;
+                Ok(object([("message", Value::from(told))]))
             }
             "importKitFolder" => {
                 let (k, message) = self.kits.import_folder(Path::new(text(args, "folderPath")?.trim()))?;
-                Ok(self.mcp_kit_added(k, message))
+                self.mcp_kit_added(k, message)
             }
             "loadKitMapping" => {
                 let (k, message) = self.kits.load_mapping(Path::new(text(args, "filePath")?.trim()))?;
-                Ok(self.mcp_kit_added(k, message))
+                self.mcp_kit_added(k, message)
             }
             "exportKitMapping" => {
                 let k = self.mcp_kit(args)?;
