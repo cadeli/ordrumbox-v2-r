@@ -3,7 +3,7 @@
 //! which multiplies the two.
 
 use super::MAX_UNISON;
-use super::oscillator::phase_step;
+use super::oscillator::layer_step;
 use super::unison::Layer;
 
 /// Where the layers of an oscillator stood before a sample and stand after it.
@@ -26,12 +26,13 @@ pub(super) fn cycle_starts(
     sample_rate: f64,
 ) -> [Option<f64>; MAX_UNISON] {
     let mut starts = [None; MAX_UNISON];
+    let oscillator_cycles = frequency / sample_rate;
     let moved = osc1.phases.iter().zip(osc1.cycles).zip(osc1.cycles_before);
     for ((start, ((&phase, &cycle), &before)), layer) in starts.iter_mut().zip(moved).zip(layers) {
         if cycle == before {
             continue;
         }
-        let dt = phase_step(frequency * layer.ratio, sample_rate).abs();
+        let dt = layer_step(oscillator_cycles, layer.ratio).abs();
         // Forwards, the cycle began `phase` ago; backwards (through-zero FM), `1 - phase` ago.
         let since = if cycle > before { phase } else { 1.0 - phase };
         *start = Some(if dt > 0.0 { (since / dt).min(1.0) } else { 0.0 });
@@ -50,9 +51,10 @@ pub(super) fn restart(
     frequency: f64,
     sample_rate: f64,
 ) {
+    let oscillator_cycles = frequency / sample_rate;
     for (((phase, cycle), start), layer) in phases.iter_mut().zip(cycles.iter_mut()).zip(starts).zip(layers) {
         if let Some(since) = *start {
-            let dt = phase_step(frequency * layer.ratio, sample_rate);
+            let dt = layer_step(oscillator_cycles, layer.ratio);
             *phase = (since - 1.0) * dt;
             *cycle += 1.0;
         }

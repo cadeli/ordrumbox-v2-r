@@ -3,7 +3,7 @@
 
 use std::f64::consts::SQRT_2;
 
-use super::oscillator::{WaveTables, fold, held_value, phase_step, pulse, sawtooth, sin_lookup, triangle, warp};
+use super::oscillator::{WaveTables, fold, held_value, layer_step, pulse, sawtooth, sin_lookup, triangle, warp};
 use super::wavetable::table_index;
 use super::{cents_ratio, within};
 use crate::lfo::{self, Wave};
@@ -68,8 +68,9 @@ fn sum_layers(
     wave: impl Fn(f64, f64, f64) -> f64,
 ) -> [f64; 2] {
     let mut sum = [0.0; 2];
+    let oscillator_cycles = frequency / sample_rate;
     for ((phase, cycle), layer) in phases.iter_mut().zip(cycles.iter_mut()).zip(layers) {
-        let dt = phase_step(frequency * layer.ratio, sample_rate);
+        let dt = layer_step(oscillator_cycles, layer.ratio);
         let advanced = *phase + dt;
         *cycle += advanced.floor();
         *phase = advanced.rem_euclid(1.0);
