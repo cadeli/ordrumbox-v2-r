@@ -225,7 +225,7 @@ pub(crate) fn apply(
     if budget <= 0 || steps_in_loop <= 0 {
         return;
     }
-    let spb = track.steps_per_beat;
+    let spb = track.steps_per_beat();
     let loop_ticks = steps_in_loop as f64 * f64::from(TICK) / f64::from(spb);
     let loop_count = ((pattern_ticks as f64 / loop_ticks).ceil() as i64).max(1);
     let budget = loop_budget(budget, loop_count);

@@ -67,7 +67,7 @@ pub fn rows(song: &Song, patterns: &[Pattern]) -> Vec<Row> {
             id: p.id.clone(),
             name: p.display_name().to_owned(),
             orphan: false,
-            repeat_measures: measures_for_pattern(p.beat_count),
+            repeat_measures: measures_for_pattern(p.beat_count()),
         })
         .collect();
     // A stable sort: the rows the song does not name keep the library's order.

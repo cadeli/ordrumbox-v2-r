@@ -39,8 +39,8 @@ impl Zone {
     pub fn between(pattern: &Pattern, a: StepAt, b: StepAt) -> Option<Self> {
         let span = |at: StepAt| {
             let track = pattern.tracks.get(at.track)?;
-            let start = step_start_units(at.beat, at.step, track.steps_per_beat);
-            Some((start, start + step_units(track.steps_per_beat)))
+            let start = step_start_units(at.beat, at.step, track.steps_per_beat());
+            Some((start, start + step_units(track.steps_per_beat())))
         };
         let (a_start, a_end) = span(a)?;
         let (b_start, b_end) = span(b)?;
@@ -109,7 +109,7 @@ impl Block {
                     .notes
                     .iter()
                     .filter_map(|n| {
-                        let units = note_units(n, track.steps_per_beat);
+                        let units = note_units(n, track.steps_per_beat());
                         zone.holds(t, units).then(|| (units - zone.start_units, n.clone()))
                     })
                     .collect()
@@ -145,7 +145,7 @@ impl<Z> Default for Pasted<Z> {
 pub fn delete_zone(pattern: &mut Pattern, zone: &Zone) -> usize {
     let mut removed = 0;
     for (t, track) in pattern.tracks.iter_mut().enumerate() {
-        let spb = track.steps_per_beat;
+        let spb = track.steps_per_beat();
         let count = track.notes.len();
         track.notes.retain(|n| !zone.holds(t, note_units(n, spb)));
         removed += count - track.notes.len();
@@ -161,7 +161,7 @@ pub fn paste_block(pattern: &mut Pattern, at: StepAt, block: &Block) -> Pasted {
     let Some(anchor) = pattern.tracks.get(at.track) else {
         return Pasted { dropped: block.note_count(), ..Pasted::default() };
     };
-    let start = step_start_units(at.beat, at.step, anchor.steps_per_beat);
+    let start = step_start_units(at.beat, at.step, anchor.steps_per_beat());
     paste_at(pattern, at.track, start, block)
 }
 
@@ -180,8 +180,8 @@ pub fn move_zone(pattern: &mut Pattern, zone: &Zone, (units, rows): (i64, isize)
 pub fn move_note(pattern: &mut Pattern, (from, n): (usize, usize), to: StepAt) -> Option<usize> {
     let note = pattern.tracks.get(from)?.notes.get(n)?;
     let target = pattern.tracks.get(to.track)?;
-    let units = step_start_units(to.beat, to.step, target.steps_per_beat);
-    let placed = place_note(note, units, target.steps_per_beat, target.beat_count)?;
+    let units = step_start_units(to.beat, to.step, target.steps_per_beat());
+    let placed = place_note(note, units, target.steps_per_beat(), target.beat_count())?;
     let is_taken = target.notes.iter().enumerate().any(|(i, other)| {
         (to.track, i) != (from, n) && (other.beat, other.step, other.pitch) == (placed.beat, placed.step, placed.pitch)
     });
@@ -209,10 +209,10 @@ fn paste_at(pattern: &mut Pattern, first: usize, start: i64, block: &Block) -> P
             continue;
         };
         last_track = Some(first + r);
-        let steps_per_beat = track.steps_per_beat;
+        let steps_per_beat = track.steps_per_beat();
         track.notes.retain(|n| !(start..end).contains(&note_units(n, steps_per_beat)));
         for (offset, note) in row {
-            let Some(placed) = place_note(note, start + offset, steps_per_beat, track.beat_count) else {
+            let Some(placed) = place_note(note, start + offset, steps_per_beat, track.beat_count()) else {
                 pasted.dropped += 1;
                 continue;
             };

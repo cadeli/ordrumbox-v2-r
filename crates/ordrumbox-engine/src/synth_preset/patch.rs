@@ -347,7 +347,8 @@ fn unison_count(value: Option<&Value>) -> usize {
     count as usize
 }
 
-/// Note length of a synth note: one grid step (`60 / bpm / stepsPerBeat`).
+/// Note length of a synth note: one grid step (`60 / bpm / stepsPerBeat`),
+/// on a grid of at least one step a beat ([`ordrumbox_core::Track::steps_per_beat`]).
 pub fn note_seconds(bpm: f64, steps_per_beat: i32) -> f64 {
-    60.0 / bpm / f64::from(steps_per_beat.max(1))
+    60.0 / bpm / f64::from(steps_per_beat)
 }

@@ -61,7 +61,7 @@ impl CellDrag {
 
 /// The length, in units, of a step of track `t`.
 fn step_length(pattern: &Pattern, t: usize) -> i64 {
-    pattern.tracks.get(t).map_or(BEAT_UNITS, |track| step_units(track.steps_per_beat))
+    pattern.tracks.get(t).map_or(BEAT_UNITS, |track| step_units(track.steps_per_beat()))
 }
 
 /// The units and rows `zone`, held by `drag`, moved by with the pointer at
@@ -167,7 +167,7 @@ impl Session {
 
     fn zone_holds_note(&self, zone: &Zone, t: usize, n: usize) -> bool {
         let Some(track) = self.track(t) else { return false };
-        track.notes.get(n).is_some_and(|note| zone.holds(t, note_units(note, track.steps_per_beat)))
+        track.notes.get(n).is_some_and(|note| zone.holds(t, note_units(note, track.steps_per_beat())))
     }
 
     fn hold_cell(&mut self, grab: Grab, anchor: StepAt, press: (i32, i32)) {

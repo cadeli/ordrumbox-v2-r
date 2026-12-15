@@ -78,7 +78,7 @@ impl Session {
         let unit = if drag.is_fine {
             measures_for_pattern(1)
         } else {
-            pattern.map_or(1.0, |p| measures_for_pattern(p.beat_count))
+            pattern.map_or(1.0, |p| measures_for_pattern(p.beat_count()))
         };
         let first = self.song_scroll(layout, row_count).0;
         let under = layout.measure_under(drag.x, first) - f64::from(clip.start_measure);

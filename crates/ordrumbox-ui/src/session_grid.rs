@@ -223,7 +223,7 @@ impl Session {
         let Some(track) = self.track(t) else { return };
         let mut title = format!("{} @ {}.{}", track.name, beat + 1, step + 1);
         let has_notes = track.notes.iter().any(|n| n.beat == beat && n.step == step);
-        let units = step_start_units(beat, step, track.steps_per_beat);
+        let units = step_start_units(beat, step, track.steps_per_beat());
         let zone = self.selection.zone.filter(|z| z.holds(t, units));
         let mut items = match zone {
             Some(zone) => {

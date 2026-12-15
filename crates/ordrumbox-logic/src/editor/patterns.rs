@@ -180,7 +180,7 @@ impl Editor {
             |_| format!("Set pattern length → {applied} beats"),
             |pattern| {
                 for track in &mut pattern.tracks {
-                    let max_steps = applied * track.steps_per_beat;
+                    let max_steps = applied * track.steps_per_beat();
                     if track.loop_steps.is_some_and(|l| l > max_steps) {
                         track.loop_steps = Some(max_steps);
                     }

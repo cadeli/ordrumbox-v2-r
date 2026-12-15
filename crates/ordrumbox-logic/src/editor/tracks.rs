@@ -25,7 +25,7 @@ impl Editor {
             |_| desc,
             None,
             |pattern| {
-                let track = Track::new(&name, pattern.beat_count, steps_per_beat);
+                let track = Track::new(&name, pattern.beat_count(), steps_per_beat);
                 pattern.tracks.push(Track { choke_group: choke_group_from_track_name(&name), ..track });
                 pattern.tracks.len() - 1
             },
@@ -154,7 +154,7 @@ impl Editor {
     pub fn set_steps_per_beat(&mut self, p: usize, t: usize, value: f64, undo: UndoStep) -> bool {
         let target = value.clamp(1.0, MAX_STEPS_PER_BEAT as f64).round() as i32;
         let Some(track) = self.library.patterns.get(p).and_then(|p| p.tracks.get(t)) else { return false };
-        if !value.is_finite() || target == track.steps_per_beat {
+        if !value.is_finite() || target == track.steps_per_beat() {
             return false;
         }
         let coalesce = undo.join_key(|| format!("track:{p}:{t}:stepsPerBeat"));
@@ -164,14 +164,14 @@ impl Editor {
             |track| format!("Steps per beat on {}", track.name),
             coalesce,
             |track| {
-                let old = track.steps_per_beat;
+                let old = track.steps_per_beat();
                 track.steps_per_beat = target;
                 for note in &mut track.notes {
                     let percent = note.step_percent(old);
                     note.step_percent = Some(percent);
                     note.step = ((percent / 100.0 * f64::from(target)).round() as i32).min(target - 1);
                 }
-                let max_steps = track.beat_count * target;
+                let max_steps = track.beat_count() * target;
                 if track.loop_steps.is_some_and(|l| l > max_steps) {
                     track.loop_steps = Some(max_steps);
                 }
@@ -183,7 +183,7 @@ impl Editor {
     /// Next grid: 1 → 2 … 8 → 1.
     pub fn incr_steps_per_beat(&mut self, p: usize, t: usize) -> bool {
         let Some(track) = self.library.patterns.get(p).and_then(|p| p.tracks.get(t)) else { return false };
-        let next = if track.steps_per_beat >= MAX_STEPS_PER_BEAT { 1 } else { track.steps_per_beat + 1 };
+        let next = if track.steps_per_beat() >= MAX_STEPS_PER_BEAT { 1 } else { track.steps_per_beat() + 1 };
         self.set_steps_per_beat(p, t, f64::from(next), UndoStep::Own)
     }
 
@@ -195,7 +195,7 @@ impl Editor {
             |track| format!("Shorten loop on {}", track.name),
             None,
             |track| {
-                let full = track.steps_per_beat * track.beat_count;
+                let full = track.whole_loop_steps();
                 let next = track.loop_steps.unwrap_or(full) - 1;
                 track.loop_steps = Some(if next < 1 { full } else { next });
             },

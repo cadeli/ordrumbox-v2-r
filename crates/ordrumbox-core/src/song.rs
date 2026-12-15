@@ -367,7 +367,7 @@ impl Song {
             }
             // The last pattern with that id: a later one wins.
             let Some(pattern) = patterns.iter().rposition(|p| p.id == clip.pattern_id) else { continue };
-            let beats = measures_for_pattern(patterns[pattern].beat_count) * f64::from(BEATS_PER_MEASURE);
+            let beats = measures_for_pattern(patterns[pattern].beat_count()) * f64::from(BEATS_PER_MEASURE);
             let pattern_ticks = beats * f64::from(ticks_per_beat);
             let elapsed = (tick_f - start * per_measure).max(0.0) + clip.offset_measures * per_measure;
             sources.push(ActiveClip {

@@ -322,6 +322,7 @@ fn sound_for(
     let Voice { strip, lfo_semitones, bpm } = voice;
     let lfo_ratio = semitone_ratio(lfo_semitones);
     let track = &pattern.tracks[note.track];
+    let length_seconds = note_seconds(bpm, track.steps_per_beat()) * note.length_steps;
     let sample = match assigned {
         TrackSound::None => return None,
         TrackSound::Synth { key, sample } => {
@@ -336,7 +337,7 @@ fn sound_for(
             return Some(Sound::Synth(SynthStart {
                 track: strip,
                 patch: patches.len() - 1,
-                length: note_seconds(bpm, track.steps_per_beat) * note.length_steps,
+                length: length_seconds,
                 sample: *sample,
             }));
         }
@@ -344,7 +345,6 @@ fn sound_for(
     };
     let bank_sample = context.bank.get(sample)?;
     let ratio = note.playback_ratio(track) * lfo_ratio;
-    let length_seconds = note_seconds(bpm, track.steps_per_beat) * note.length_steps;
     let start = bank_sample.sample.voice_start(sample, ratio, note.velocity, length_seconds);
     Some(Sound::Sample(VoiceStart { track: strip, pan: note.playback_pan(track) as f32, ..start }))
 }

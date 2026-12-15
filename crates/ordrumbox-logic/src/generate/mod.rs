@@ -83,7 +83,7 @@ pub(crate) fn cycle<T: Copy>(items: &[T], i: usize) -> Option<T> {
 /// A note added with the generator's velocity: a default note at
 /// `beat`/`beat_step` with its `stepPercent` on the track's current grid.
 pub(crate) fn add_note(track: &mut Track, beat: i32, beat_step: i32, pitch: f64, velocity: f64) -> &mut Note {
-    let step_percent = ordrumbox_core::steps::step_percent(beat_step, track.steps_per_beat);
+    let step_percent = ordrumbox_core::steps::step_percent(beat_step, track.steps_per_beat());
     track.notes.push(Note {
         velocity,
         beat,
@@ -301,7 +301,7 @@ impl<'a> Generator<'a> {
     /// `chance`; `step: "random"` takes a free step of its beat.
     pub fn phrases(&mut self, track: &mut Track, config: &Value, density: f64, phrasing: Phrases<'_>) {
         let loop_point = loop_point(track, config, phrasing.default_loop_beats);
-        let spb = track.steps_per_beat;
+        let spb = track.steps_per_beat();
         let phrases: &[Value] = match list(config, "phraseSets") {
             Some(sets) => self.pick(sets).and_then(Value::as_array).unwrap_or_default(),
             None => list(config, "phrases").unwrap_or_default(),
@@ -383,13 +383,13 @@ impl<'a> Generator<'a> {
 
 /// The loop length in steps (`loopBeats` beats).
 pub(crate) fn loop_point(track: &Track, config: &Value, default_beats: f64) -> i32 {
-    (num(config, "loopBeats").unwrap_or(default_beats) * f64::from(track.steps_per_beat)) as i32
+    (num(config, "loopBeats").unwrap_or(default_beats) * f64::from(track.steps_per_beat())) as i32
 }
 
 /// The track loops after `loopBeats` beats (its length by default).
 pub(crate) fn apply_loop_point(track: &mut Track, config: &Value) {
-    let beats = num(config, "loopBeats").unwrap_or(f64::from(track.beat_count));
-    track.loop_steps = Some((beats * f64::from(track.steps_per_beat)) as i32);
+    let beats = num(config, "loopBeats").unwrap_or(f64::from(track.beat_count()));
+    track.loop_steps = Some((beats * f64::from(track.steps_per_beat())) as i32);
 }
 
 /// A test on a phrase and the step it lands on.

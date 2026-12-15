@@ -287,8 +287,8 @@ pub fn track_tooltip(track: &Track, sound: &str) -> Vec<String> {
     }
     let mut length = vec![
         format!("notes:{}", track.notes.len()),
-        format!("beats:{}", track.beat_count),
-        format!("steps/beat:{}", track.steps_per_beat),
+        format!("beats:{}", track.beat_count()),
+        format!("steps/beat:{}", track.steps_per_beat()),
     ];
     if let Some(steps) = track.loop_steps {
         length.push(format!("loop:{steps}"));

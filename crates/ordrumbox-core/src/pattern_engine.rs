@@ -11,6 +11,7 @@ use std::collections::{BTreeMap, HashSet};
 use crate::arp;
 use crate::euclidean;
 use crate::note::{MIN_LENGTH_STEPS, Note};
+use crate::num::non_negative;
 use crate::pattern::Pattern;
 use crate::rng::Rng;
 use crate::scales::Scales;
@@ -98,7 +99,7 @@ pub fn fires_on_pass(offset: i32, cycle: i32, pass: u32) -> bool {
         return false;
     }
     let cycle = i64::from(cycle);
-    (i64::from(pass) + i64::from(offset) % cycle) % cycle == 0
+    (i64::from(pass) + i64::from(offset)).rem_euclid(cycle) == 0
 }
 
 /// Compute pass `pass` (0-based, it selects the notes by `cycle`/`cycle_offset`) of a
@@ -109,11 +110,8 @@ pub fn expand_hits(pattern: &Pattern, pass: u32, rng: &mut Rng, scales: &Scales)
     let pattern_ticks = pattern_ticks(pattern);
     let macro_factor = pattern.macros.variation_factor();
     for (track_index, track) in pattern.tracks.iter().enumerate() {
-        if track.steps_per_beat <= 0 {
-            continue; // no grid: no tick to place a note on
-        }
         let varied = variation::vary_notes(track, macro_factor, rng);
-        let span_end = SpanResolver::new(track);
+        let spans = SpanResolver::new(track);
         // In auto mode only note.probability gates.
         let track_probability = track.effective_probability();
 
@@ -123,19 +121,19 @@ pub fn expand_hits(pattern: &Pattern, pass: u32, rng: &mut Rng, scales: &Scales)
             {
                 continue;
             }
-            let step = absolute_step(note.beat, note.step, track.steps_per_beat);
-            let late_ticks = position_to_tick(note.late_steps(), track.steps_per_beat);
+            let step = absolute_step(note.beat, note.step, track.steps_per_beat());
+            let late_ticks = position_to_tick(note.late_steps(), track.steps_per_beat());
             let note_context = NoteContext { track_index, track, note, note_index, pattern_ticks, late_ticks };
             for at in played_steps(track, step, pattern_ticks) {
                 note_context.add_sub_notes(&mut flat, at, rng);
-                note_context.add_euclidean_fill(&mut flat, at, &span_end, rng);
+                note_context.add_euclidean_fill(&mut flat, at, &spans, rng);
             }
         }
         let loop_steps = track_loop_steps(track);
         variation::apply(&mut flat, track_index, track, (loop_steps, pattern_ticks), macro_factor, rng, scales);
     }
-    for (track_index, track) in pattern.tracks.iter().enumerate().filter(|(_, t)| t.legato && t.steps_per_beat > 0) {
-        extend_to_next_note(&mut flat, track_index, track.steps_per_beat, pattern_ticks);
+    for (track_index, track) in pattern.tracks.iter().enumerate().filter(|(_, t)| t.legato) {
+        extend_to_next_note(&mut flat, track_index, track.steps_per_beat(), pattern_ticks);
     }
     flat
 }
@@ -183,10 +181,10 @@ pub struct SpanResolver {
 impl SpanResolver {
     /// The resolver of `track`'s notes.
     pub fn new(track: &Track) -> Self {
-        let spb = track.steps_per_beat;
+        let spb = track.steps_per_beat();
         Self {
             occupied: track.notes.iter().map(|n| absolute_step(n.beat, n.step, spb)).collect(),
-            last: i64::from(spb) * i64::from(track.beat_count),
+            last: track.step_count(),
             loop_at: track.loop_steps.map(i64::from),
             steps_per_beat: spb,
         }
@@ -247,12 +245,12 @@ impl NoteContext<'_> {
     /// their spacing where a step is a fractional number of ticks.
     fn repeat_tick(&self, at: i64, i: usize) -> i64 {
         let offset = i as f64 * self.note.retrigger_spacing.steps();
-        position_to_tick(at as f64 + offset, self.track.steps_per_beat)
+        position_to_tick(at as f64 + offset, self.track.steps_per_beat())
     }
 
     /// The note sounding at absolute step `at` and its repeats, or its
     /// arpeggio. Every arpeggio note, the first included, and every repeat
-    /// after the first pass `arpTriggerProbability`; the repeats fade by
+    /// after the first pass `retriggerProbability`; the repeats fade by
     /// `retriggerFade`.
     fn add_sub_notes(&self, flat: &mut Hits, at: i64, rng: &mut Rng) {
         let note = self.note;
@@ -265,8 +263,8 @@ impl NoteContext<'_> {
                 }
             }
         } else {
-            self.push(flat, step_to_tick(at, self.track.steps_per_beat), 0.0, false);
-            for i in 1..note.retrigger_count.max(1) as usize {
+            self.push(flat, step_to_tick(at, self.track.steps_per_beat()), 0.0, false);
+            for i in 1..non_negative(note.retrigger_count) {
                 let tick = self.repeat_tick(at, i);
                 if rng.chance(trigger) && tick < self.pattern_ticks {
                     self.push_at(flat, tick, 0.0, note.velocity * note.retrigger_gain(i), true);
@@ -278,20 +276,16 @@ impl NoteContext<'_> {
     /// Euclidean onsets over the span to the next note, for the note sounding
     /// at absolute step `at`; with an arpeggio they continue its sequence
     /// after the arpeggio notes.
-    fn add_euclidean_fill(&self, flat: &mut Hits, at: i64, span_end: &SpanResolver, rng: &mut Rng) {
+    fn add_euclidean_fill(&self, flat: &mut Hits, at: i64, spans: &SpanResolver, rng: &mut Rng) {
         let note = self.note;
         if note.euclidean_pulses <= 0 {
             return;
         }
         let sequence = arp::sequence(&note.arp, rng);
-        let spb = self.track.steps_per_beat;
+        let spb = self.track.steps_per_beat();
         let start = absolute_step(note.beat, note.step, spb);
-        let positions = euclidean::fill_positions(
-            start,
-            span_end.end(note) - start,
-            note.euclidean_pulses,
-            note.euclidean_rotation,
-        );
+        let positions =
+            euclidean::fill_positions(start, spans.end(note) - start, note.euclidean_pulses, note.euclidean_rotation);
         for (i, step) in positions.into_iter().enumerate() {
             // From the onset's own step, as a note written there would be.
             let tick = step_to_tick(at + step - start, spb);

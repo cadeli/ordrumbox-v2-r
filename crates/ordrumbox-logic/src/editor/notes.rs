@@ -15,7 +15,7 @@ use std::ops::RangeInclusive;
 
 /// A note of `track` with the defaults at `beat`/`beat_step`, at `pitch`.
 pub(super) fn new_note(track: &Track, beat: i32, beat_step: i32, pitch: f64) -> Note {
-    let percent = step_percent(beat_step, track.steps_per_beat);
+    let percent = step_percent(beat_step, track.steps_per_beat());
     Note { beat, step: beat_step, pitch, step_percent: Some(percent), ..Note::default() }
 }
 
@@ -210,7 +210,7 @@ impl Editor {
             None,
             |track| {
                 track.notes.retain(|n| !(n.beat == beat && n.step == beat_step));
-                let percent = step_percent(beat_step, track.steps_per_beat);
+                let percent = step_percent(beat_step, track.steps_per_beat());
                 track.notes.extend(notes.iter().map(|n| Note {
                     beat,
                     step: beat_step,

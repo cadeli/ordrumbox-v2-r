@@ -77,7 +77,7 @@ fn stats(patterns: &[&Pattern], steps_per_beat: usize, beat_count: usize) -> Vec
     let mut parts: Vec<(String, PartStats)> = Vec::new();
     for track in drum_tracks(patterns) {
         let tspb = non_negative(track.steps_per_beat());
-        let measures = non_negative(track.beat_count) / beat_count;
+        let measures = non_negative(track.beat_count()) / beat_count;
         if measures == 0 {
             continue;
         }
@@ -119,7 +119,7 @@ fn stats(patterns: &[&Pattern], steps_per_beat: usize, beat_count: usize) -> Vec
 fn usual_steps_per_beat(patterns: &[&Pattern]) -> i32 {
     let mut counts = [0usize; MAX_STEPS_PER_BEAT as usize + 1];
     for track in drum_tracks(patterns) {
-        counts[track.steps_per_beat.clamp(1, MAX_STEPS_PER_BEAT) as usize] += 1;
+        counts[track.steps_per_beat().min(MAX_STEPS_PER_BEAT) as usize] += 1;
     }
     (1..=MAX_STEPS_PER_BEAT)
         .max_by_key(|&s| (counts[s as usize], s == DEFAULT_STEPS_PER_BEAT))

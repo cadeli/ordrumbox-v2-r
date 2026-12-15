@@ -51,7 +51,7 @@ impl Session {
     pub(super) fn roll_zone_holds_note(&self, zone: &RollZone, n: usize) -> bool {
         let Some(track) = self.track(zone.track()) else { return false };
         let Some(note) = track.notes.get(n) else { return false };
-        let units = absolute_step(note.beat, note.step, track.steps_per_beat()) * step_units(track.steps_per_beat);
+        let units = absolute_step(note.beat, note.step, track.steps_per_beat()) * step_units(track.steps_per_beat());
         zone.holds(units, note_key(note, track))
     }
 
@@ -102,7 +102,7 @@ impl Session {
         let Some((step, row)) = self.roll_view(&layout).and_then(|v| layout.nearest_cell(&v, x, y)) else {
             return false;
         };
-        let Some(length) = self.track(zone.track()).map(|t| step_units(t.steps_per_beat)) else { return false };
+        let Some(length) = self.track(zone.track()).map(|t| step_units(t.steps_per_beat())) else { return false };
         let (start, key) = (step * length, row_key(row));
         let resized = match grip {
             Grip::Left => zone.with_edge(ZoneEdge::Start, start, key, length),
@@ -134,7 +134,7 @@ impl Session {
         };
         let (anchor_step, anchor_row) = drag.anchor;
         drag.shift = RollShift { steps: step - anchor_step, keys: row_key(row) - row_key(anchor_row) };
-        let Some(step_length) = self.track(drag.zone.track()).map(|t| step_units(t.steps_per_beat)) else {
+        let Some(step_length) = self.track(drag.zone.track()).map(|t| step_units(t.steps_per_beat())) else {
             return false;
         };
         let units = drag.shift.steps * step_length;

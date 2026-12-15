@@ -43,7 +43,7 @@ impl Session {
 
     /// Where `zone` is on the roll of `track`: its steps and rows.
     pub(super) fn roll_span(&self, zone: &RollZone, track: &Track) -> RollSpan {
-        let step_length = step_units(track.steps_per_beat);
+        let step_length = step_units(track.steps_per_beat());
         RollSpan {
             start_step: zone.start_units().div_euclid(step_length),
             end_step: (zone.end_units() + step_length - 1).div_euclid(step_length),
@@ -167,7 +167,7 @@ impl Session {
         let at = self.roll.cursor.or_else(|| {
             let zone = self.roll_note_zone()?;
             let track = self.track(t)?;
-            Some((zone.start_units().div_euclid(step_units(track.steps_per_beat)), key_row(zone.high_key())))
+            Some((zone.start_units().div_euclid(step_units(track.steps_per_beat())), key_row(zone.high_key())))
         });
         let Some((step, row)) = at else {
             self.message = "put the cursor (arrows) or select a note where to paste".into();

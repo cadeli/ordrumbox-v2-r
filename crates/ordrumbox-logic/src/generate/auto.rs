@@ -362,7 +362,7 @@ pub fn generate_pattern(g: &mut AutoGenerator<'_>, pattern: &mut Pattern, option
     }
 
     if !pattern.tracks.iter().any(|t| instrument_family(&t.name) == InstrumentFamily::Bass) {
-        let mut bass = Track::new(InstrumentFamily::Bass.name(), pattern.beat_count, MELODIC_STEPS_PER_BEAT);
+        let mut bass = Track::new(InstrumentFamily::Bass.name(), pattern.beat_count(), MELODIC_STEPS_PER_BEAT);
         bass.use_synth = false;
         bass.auto_assign = true;
         bass.synth_preset = Some(BASS_PRESET.into());

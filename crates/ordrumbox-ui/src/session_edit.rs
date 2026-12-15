@@ -274,7 +274,7 @@ impl Session {
     }
 
     pub fn change_length(&mut self, delta: i32) {
-        let Some(beats) = self.pattern().map(|p| p.beat_count) else { return };
+        let Some(beats) = self.pattern().map(|p| p.beat_count()) else { return };
         self.set_length(beats + delta);
     }
 

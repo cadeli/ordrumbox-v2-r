@@ -401,7 +401,7 @@ fn item_kind_and_length(style: &DemoStyle, item: DemoItem) -> (&'static str, Str
             ("song", format!("{measures} measures"))
         }
         DemoItem::Pattern(i) => {
-            let beats = library.patterns.get(i).map_or(0, |pattern| pattern.beat_count);
+            let beats = library.patterns.get(i).map_or(0, |pattern| pattern.beat_count());
             ("pattern", format!("{beats} beats"))
         }
         DemoItem::AllPatterns => ("group", format!("{} patterns", library.patterns.len())),

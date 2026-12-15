@@ -74,7 +74,7 @@ pub(crate) fn bass(
 /// step with its probability (one row of `probabilitySets`).
 fn bass_step_grid(g: &mut Generator<'_>, track: &mut Track, tones: &[f64], config: &Value, density: f64, root: f64) {
     let loop_point = loop_point(track, config, 2.0);
-    let spb = track.steps_per_beat;
+    let spb = track.steps_per_beat();
     let beat = num(config, "beat").unwrap_or(0.0) as i32;
     // A row of the sets drawn (one draw, as the sets' own order), else the
     // single list, else the default; a row with a non-number is no row.
@@ -138,7 +138,7 @@ fn bass_arpeggio(g: &mut Generator<'_>, track: &mut Track, scale: &[f64], config
     };
     let add = |g: &mut Generator<'_>, track: &mut Track, note: Walked| {
         let downbeat = note.step == 0;
-        let spb = f64::from(track.steps_per_beat);
+        let spb = f64::from(track.steps_per_beat());
         let fade = if downbeat { 1.0 } else { 1.0 - decay * (f64::from(note.step) / spb) };
         let context =
             VelocitySpec { variation: note.is_variation, scale: fade, ..VelocitySpec::accent(downbeat, false) };
@@ -179,11 +179,11 @@ fn groove_line(
     mut voice: GrooveVoice<impl Fn(i32) -> f64, impl Fn(i32, i32) -> bool, impl FnMut(&mut Generator<'_>, f64) -> f64>,
 ) {
     let loop_point = loop_point(track, config, 2.0);
-    let spb = track.steps_per_beat;
+    let spb = track.steps_per_beat();
     let note_density = num(config, "density").unwrap_or(GROOVE_DENSITY);
     let variation = num(config, "variation").unwrap_or(GROOVE_VARIATION);
     let max_leap = num(config, "maxLeap").unwrap_or(GROOVE_MAX_LEAP);
-    for beat in 0..track.beat_count {
+    for beat in 0..track.beat_count() {
         let root_pitch = (voice.root_of)(beat);
         let mut last = root_pitch;
         for step in (0..spb).filter(|step| beat * spb + step < loop_point) {
@@ -230,13 +230,13 @@ fn contour_line(
     mut add: impl FnMut(&mut Generator<'_>, &mut Track, Walked),
 ) {
     let loop_point = loop_point(track, config, 2.0);
-    let spb = track.steps_per_beat;
+    let spb = track.steps_per_beat();
     let length = num(config, "phraseLength").unwrap_or(scale.len() as f64).max(2.0) as usize;
     let contour = text(config, "contour").unwrap_or("updown");
     let sequence = Generator::contour(scale, length, contour, start, fallback);
     let average = num(config, "noteSpacing").unwrap_or(2.0).max(1.0) as i32;
     let jitter = num(config, "spacingJitter").unwrap_or(0.0).max(0.0) as i32;
-    for beat in 0..track.beat_count {
+    for beat in 0..track.beat_count() {
         let (mut step, mut index) = (0, 0usize);
         while step < spb && beat * spb + step < loop_point {
             if plays(g, step) {

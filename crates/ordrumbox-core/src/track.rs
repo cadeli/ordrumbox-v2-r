@@ -16,7 +16,7 @@ use crate::note::{Note, decode_notes, encode_notes};
 use crate::num::round2;
 use crate::pattern::{DEFAULT_BEAT_COUNT, GROOVE_AMOUNT_RANGE};
 use crate::record::{Issue, JsonField, SetField, check_duplicate, out_of_range};
-use crate::steps::{MAX_BEATS, MAX_LOADED_BEATS, MAX_LOADED_STEPS, MAX_LOADED_STEPS_PER_BEAT};
+use crate::steps::{MAX_BEATS, MAX_LOADED_BEATS, MAX_LOADED_STEPS, MAX_LOADED_STEPS_PER_BEAT, absolute_step};
 
 json_record! {
     /// One track. Table fields are saved only when they differ from their
@@ -436,8 +436,9 @@ impl Track {
             Some(Value::Null) | None => {}
             Some(_) => issues.push(Issue::new(format!("{at}.notes"), "notes is not an array, skipped")),
         }
+        let spb = track.steps_per_beat();
         for note in &mut track.notes {
-            note.wrap_grid_position(track.steps_per_beat);
+            note.wrap_grid_position(spb);
         }
         Some(track)
     }
@@ -478,7 +479,7 @@ impl Track {
             object.insert(key, value.clone());
         }
         if !self.notes.is_empty() {
-            let (header, notes) = encode_notes(&self.notes, self.steps_per_beat);
+            let (header, notes) = encode_notes(&self.notes, self.steps_per_beat());
             object.insert("noteKeys", Value::Array(header));
             object.insert("notes", Value::Array(notes));
         }
@@ -510,10 +511,9 @@ impl Track {
 
     /// Steps the track spans: its beats, widened to its last note.
     fn step_length(&self) -> i64 {
-        let spb = i64::from(self.steps_per_beat);
-        let declared = (i64::from(self.beat_count) * spb).max(0);
-        let last = self.notes.iter().map(|n| i64::from(n.beat) * spb + i64::from(n.step) + 1).max().unwrap_or(0);
-        declared.max(last)
+        let spb = self.steps_per_beat();
+        let last = self.notes.iter().map(|n| absolute_step(n.beat, n.step, spb) + 1).max().unwrap_or(0);
+        self.step_count().max(last)
     }
 
     /// The signatures of the notes on each step, `map` folding the steps.
@@ -524,7 +524,7 @@ impl Track {
     ) -> HashMap<i64, String> {
         let mut steps: HashMap<i64, Vec<String>> = HashMap::new();
         for note in notes {
-            let step = map(i64::from(note.beat) * i64::from(spb) + i64::from(note.step));
+            let step = map(absolute_step(note.beat, note.step, spb));
             if step >= 0 {
                 steps.entry(step).or_default().push(audible_signature(note, spb));
             }
@@ -543,13 +543,13 @@ impl Track {
     /// loop point set, the notes past it removed, the rest sorted by step.
     /// The loop is taken only when it removes a note. Whether it changed.
     pub fn compact_loop(&mut self) -> bool {
-        let spb = self.steps_per_beat;
+        let spb = self.steps_per_beat();
         let total = self.step_length();
-        if spb <= 0 || total <= 1 || self.notes.is_empty() {
+        if total <= 1 || self.notes.is_empty() {
             return false;
         }
         let current = self.loop_steps.map(i64::from).filter(|&l| l > 0).unwrap_or(total);
-        let step_of = |n: &Note| i64::from(n.beat) * i64::from(spb) + i64::from(n.step);
+        let step_of = |n: &Note| absolute_step(n.beat, n.step, spb);
         let original = Self::step_signatures(self.notes.iter(), spb, |s| s);
         let Some(loop_at) = (1..current).find(|&loop_at| {
             let looped =

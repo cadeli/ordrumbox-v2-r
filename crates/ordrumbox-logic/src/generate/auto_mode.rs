@@ -171,7 +171,7 @@ fn add_melodic_track(g: &mut AutoGenerator<'_>, pattern: &mut Pattern, kind: Mel
     let style = pattern_style(g, pattern);
     let first = g.structure().element(0);
     let (root, scale) = section_harmony(&style.progression, &first.name, first.loop_in_element);
-    let mut track = Track::new(wanted.name(), pattern.beat_count, 4);
+    let mut track = Track::new(wanted.name(), pattern.beat_count(), 4);
     track.use_synth = true;
     track.auto_assign = false;
     track.synth_preset = Some(kind.preset().to_owned());

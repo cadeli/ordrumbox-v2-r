@@ -11,7 +11,7 @@ use super::{Settings, add_hit, sample, steps, track_steps, velocity};
 const SAME_STRENGTH: f64 = 4.0;
 
 fn onset(track: &Track, beat: i32, step: i32) -> usize {
-    (beat.max(0) * track.steps_per_beat + step.max(0)) as usize
+    (beat.max(0) * track.steps_per_beat() + step.max(0)) as usize
 }
 
 /// Move `variation`% of the hits of `track` (its part of `style`, coupled to
@@ -21,7 +21,7 @@ pub fn vary_line(track: &mut Track, style: &Style, macros: Macros, partner: Opti
     let Some((_, part)) = style.part_for(&track.name) else { return false };
     let part = part.clone();
     let probe = Settings::of(track, &part, usize::MAX, macros);
-    let steps = steps(style, &part, probe, track.steps_per_beat);
+    let steps = steps(style, &part, probe, track.steps_per_beat());
     let settings = Settings::of(track, &part, steps.len(), macros);
     let moves = (settings.variation / 100.0 * track.notes.len() as f64).round() as usize;
     if moves == 0 || steps.is_empty() {
@@ -72,7 +72,7 @@ pub fn fill(track: &mut Track, style: &Style, macros: Macros, rng: &mut Rng) -> 
     }
     let part = part.clone();
     let probe = Settings::of(track, &part, usize::MAX, macros);
-    let steps = steps(style, &part, probe, track.steps_per_beat);
+    let steps = steps(style, &part, probe, track.steps_per_beat());
     let settings = Settings::of(track, &part, steps.len(), macros);
     let (spb, total, n) = (track.steps_per_beat() as usize, track_steps(track), steps.len());
     let len = ((style.fill.beats * spb as f64).round() as usize).min(total);

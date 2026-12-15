@@ -49,7 +49,7 @@ pub(super) fn track_json(track: &Track) -> Value {
     for &key in Track::KEYS {
         object.insert(key, track.field(key).unwrap_or_default());
     }
-    let notes = track.notes.iter().map(|n| note_json(n, track.steps_per_beat)).collect();
+    let notes = track.notes.iter().map(|n| note_json(n, track.steps_per_beat())).collect();
     object.insert("notes", Value::Array(notes));
     Value::Object(object)
 }
@@ -60,7 +60,7 @@ pub fn pattern_summary(index: usize, pattern: &Pattern) -> Value {
         ("index", count(index)),
         ("id", Value::from(pattern.id.as_str())),
         ("name", pattern.name.as_deref().map_or(Value::Null, Value::from)),
-        ("beatCount", Value::from(pattern.beat_count)),
+        ("beatCount", Value::from(pattern.beat_count())),
         ("trackCount", count(pattern.tracks.len())),
         ("tags", strings(&pattern.tags)),
     ])

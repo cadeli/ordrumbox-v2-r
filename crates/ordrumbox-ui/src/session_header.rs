@@ -245,7 +245,7 @@ impl Session {
 
     /// The pattern's length and its buttons.
     fn pattern_items(&self, layout: &mut PanelLayout, pattern: &Pattern, c: &HeaderControls) {
-        let (values, selected) = beat_choices(pattern.beat_count);
+        let (values, selected) = beat_choices(pattern.beat_count());
         let labels = values.iter().map(|v| format!("{v} beats")).collect();
         layout.items.push(Item::new(Some(Id::Beats), c.beats, Kind::Select { values, labels, selected }));
         command_buttons(layout, &PATTERN_BUTTONS, c.pattern_buttons);

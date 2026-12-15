@@ -107,7 +107,7 @@ pub(crate) struct Step {
 /// The steps of a measure of `part` for `track`, under `macros`: the settings
 /// before the steps are known (`usize::MAX` hits at most) pick them.
 fn part_steps(track: &Track, style: &Style, part: &StylePart, macros: Macros) -> Vec<Step> {
-    steps(style, part, Settings::of(track, part, usize::MAX, macros), track.steps_per_beat)
+    steps(style, part, Settings::of(track, part, usize::MAX, macros), track.steps_per_beat())
 }
 
 /// The steps of a measure of `style` on a grid of `steps_per_beat`.
@@ -190,7 +190,7 @@ fn line_weights(
 
 /// The track's length in steps.
 pub(crate) fn track_steps(track: &Track) -> usize {
-    non_negative(track.beat_count()) * non_negative(track.steps_per_beat())
+    non_negative(track.whole_loop_steps())
 }
 
 /// One candidate line: per measure, the required steps then `hits` drawn.
@@ -249,7 +249,7 @@ pub(crate) fn add_hit(track: &mut Track, a: usize, step: &Step, part: &StylePart
 
 /// The style's grid and swing on `track`: its notes cleared when the grid changes.
 pub(crate) fn set_meter(track: &mut Track, style: &Style) {
-    if track.steps_per_beat != style.steps_per_beat {
+    if track.steps_per_beat() != style.steps_per_beat {
         track.steps_per_beat = style.steps_per_beat;
         track.notes.clear();
     }

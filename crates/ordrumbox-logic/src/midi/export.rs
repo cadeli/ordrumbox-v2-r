@@ -217,7 +217,7 @@ pub fn export(
     scales: &Scales,
     mut before_pass: impl FnMut(&mut Pattern, u64),
 ) -> Vec<u8> {
-    let pattern_ticks = f64::from(TICK) * f64::from(pattern.beat_count);
+    let pattern_ticks = f64::from(TICK) * f64::from(pattern.beat_count());
     let any_solo = pattern.tracks.iter().any(|t| t.solo);
     let plays = |t: &ordrumbox_core::Track| if any_solo { t.solo } else { !t.mute };
     let names: Vec<&str> = pattern.tracks.iter().filter(|t| plays(t)).map(|t| t.name.as_str()).collect();
@@ -255,7 +255,7 @@ pub fn export(
     // Microseconds per beat, on the 24 bits of the tempo event (NaN is 0).
     let us = (60_000_000.0 / bpm).round().clamp(0.0, MAX_TEMPO_US) as u32;
     // The signature: beats a measure, a quarter note a beat, 24 clocks a beat, 8 32nds a quarter.
-    let mut tempo = meta(0, 0x58, &[signature_beats(pattern.beat_count), 0x02, 0x18, 0x08]);
+    let mut tempo = meta(0, 0x58, &[signature_beats(pattern.beat_count()), 0x02, 0x18, 0x08]);
     tempo.extend(meta(0, 0x51, &[(us >> 16) as u8, (us >> 8) as u8, us as u8]));
     tempo.extend(meta(0, 0x03, b"orDrumbox Pattern"));
     tempo.extend(meta(0, 0x01, SIGNATURE.as_bytes()));

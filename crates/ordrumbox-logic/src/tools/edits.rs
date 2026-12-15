@@ -17,7 +17,7 @@ pub(super) fn beat_and_step(step: u32, steps_per_beat: i32) -> Option<(i32, i32)
 /// `MAX_BEATS`). A track that looped over its whole length still does.
 pub(super) fn grow_pattern(editor: &mut Editor, p: usize, beats: i32) -> Result<(), String> {
     let pattern = &editor.library().patterns[p];
-    if beats <= pattern.beat_count {
+    if beats <= pattern.beat_count() {
         return Ok(());
     }
     let whole: Vec<usize> = (0..pattern.tracks.len()).filter(|&t| pattern.tracks[t].loops_whole()).collect();

@@ -214,7 +214,7 @@ impl Tools<'_> {
                     Some(t) => t,
                     None => editor.add_track(p, track, DEFAULT_STEPS_PER_BEAT)?,
                 };
-                let (beat, beat_step) = beat_and_step(*step, editor.library().patterns[p].tracks[t].steps_per_beat)
+                let (beat, beat_step) = beat_and_step(*step, editor.library().patterns[p].tracks[t].steps_per_beat())
                     .ok_or("the step is past the pattern")?;
                 grow_pattern(editor, p, beat + 1)?;
                 let notes = &editor.library().patterns[p].tracks[t].notes;
@@ -237,7 +237,7 @@ impl Tools<'_> {
             ("created", count(created)),
             ("updated", count(updated)),
             ("tracksAdded", strings(&new_tracks)),
-            ("beatCount", Value::from(pattern.beat_count)),
+            ("beatCount", Value::from(pattern.beat_count())),
         ]))
     }
 
@@ -252,7 +252,7 @@ impl Tools<'_> {
                 .ok_or_else(|| format!("{at}.trackName: the pattern has no track \"{}\"", track.trim()))?;
             let step = optional_whole(item, "step").map_err(|e| format!("{at}.{e}"))?;
             let step = step.ok_or_else(|| format!("{at}.step is required"))?;
-            let (beat, beat_step) = beat_and_step(step, pattern.tracks[t].steps_per_beat)
+            let (beat, beat_step) = beat_and_step(step, pattern.tracks[t].steps_per_beat())
                 .ok_or_else(|| format!("{at}.step: {step} is past any pattern"))?;
             if !planned.contains(&(t, beat, beat_step)) {
                 planned.push((t, beat, beat_step));
@@ -389,7 +389,7 @@ impl Tools<'_> {
         let refused = |e: String| format!("beatCount: {e}");
         let beats = i32::try_from(beats).map_err(|_| refused(format!("{beats} is too big")))?;
         self.editor.set_pattern_beat_count(p, beats).map_err(refused)?;
-        Ok(object([("beatCount", Value::from(self.library().patterns[p].beat_count))]))
+        Ok(object([("beatCount", Value::from(self.library().patterns[p].beat_count()))]))
     }
 
     fn set_tags(&mut self, args: &Value) -> Result<Value, String> {
