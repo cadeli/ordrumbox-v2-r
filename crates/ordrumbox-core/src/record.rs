@@ -147,12 +147,17 @@ pub fn refusal(value: &Value) -> String {
 }
 
 /// Report `value` at `at` when it is a number out of `range`, what a file
-/// may give for this length, count or position. Whether it was.
-pub(crate) fn out_of_range(value: &Value, range: &RangeInclusive<i32>, at: String, issues: &mut Vec<Issue>) -> bool {
+/// may give for this length, count, position or amount. Whether it was.
+pub(crate) fn out_of_range<T: Copy + Into<f64> + std::fmt::Display>(
+    value: &Value,
+    range: &RangeInclusive<T>,
+    at: String,
+    issues: &mut Vec<Issue>,
+) -> bool {
     let Some(n) = value.as_f64() else { return false };
-    let bound = if n > f64::from(*range.end()) {
+    let bound = if n > (*range.end()).into() {
         format!("past {}", range.end())
-    } else if n < f64::from(*range.start()) {
+    } else if n < (*range.start()).into() {
         format!("below {}", range.start())
     } else {
         return false;

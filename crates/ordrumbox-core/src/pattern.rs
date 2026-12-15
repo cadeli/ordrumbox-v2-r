@@ -1,10 +1,12 @@
-//! A pattern: length, tags, groove and tracks,
-//! loaded and saved.
+//! A pattern: its length, tags, groove and tracks, loaded and saved.
+
+use std::ops::RangeInclusive;
 
 use crate::groove::Groove;
 use crate::json::{Object, Value};
+use crate::json_record;
 use crate::pattern_macros::{Macro, Macros};
-use crate::record::{Issue, JsonField, refusal};
+use crate::record::{Issue, JsonField, SetField, out_of_range};
 use crate::steps::MAX_LOADED_BEATS;
 use crate::track::{MAX_TRACKS, Track};
 
@@ -18,49 +20,44 @@ const DROPPED_KEYS: [&str; 4] = ["_revision", "application", "url", "bpm"];
 const WEB_KEYS: [(&str, &str); 3] =
     [("_autoGenGenre", "autoGenre"), ("_autoGenKeyOffset", "autoKeyOffset"), ("_autoGenScale", "autoScale")];
 
-#[derive(Debug, Clone, PartialEq)]
-pub struct Pattern {
-    /// Stable id: song clips reference it, a rename never changes it. Empty
-    /// until the library assigns one (see `Library`).
-    pub id: String,
-    pub name: Option<String>,
-    /// Beats in the pattern (a measure is 4): 1 to [`crate::steps::MAX_BEATS`]
-    /// as the editor sets them; a file may hold up to [`MAX_LOADED_BEATS`],
-    /// loaded and played as it is.
-    pub beat_count: i32,
-    pub description: String,
-    pub tags: Vec<String>,
-    pub tracks: Vec<Track>,
-    /// The groove every track plays unless it has its own; straight time by default.
-    pub groove: Groove,
-    /// How much of the pattern's groove plays, 0–1 ([`GROOVE_AMOUNT_RANGE`]): the delay, in beats,
-    /// of its latest step.
-    pub groove_amount: f64,
-    /// The generation macros (`composeEnergy`…).
-    pub macros: Macros,
-    /// Other keys (`autoGenre`, `autoKeyOffset`, `autoScale`…), kept and written back.
-    pub extra: Object,
-}
-
 /// Beats of a new pattern or track: one measure of 4/4.
 pub const DEFAULT_BEAT_COUNT: i32 = 4;
 /// The amounts a groove plays at, the pattern's as a track's (`grooveAmount`).
 pub const GROOVE_AMOUNT_RANGE: (f64, f64) = (0.0, 1.0);
+/// What a file may give for a pattern's length; a value out of it is
+/// reported and the default kept.
+const LOADED_BEATS: RangeInclusive<i32> = 1..=MAX_LOADED_BEATS;
 
-impl Default for Pattern {
-    fn default() -> Self {
-        Self {
-            id: String::new(),
-            name: None,
-            beat_count: DEFAULT_BEAT_COUNT,
-            description: String::new(),
-            tags: Vec::new(),
-            tracks: Vec::new(),
-            groove: Groove::default(),
-            groove_amount: 0.0,
-            macros: Macros::default(),
-            extra: Object::new(),
-        }
+json_record! {
+    /// A pattern: tracks of notes played together, over `beat_count` beats.
+    /// Table fields are saved only when they differ from their default, in
+    /// this order, before the macros, the other keys and the tracks.
+    pub struct Pattern {
+        /// Stable id: song clips reference it, a rename never changes it. Empty
+        /// until the library assigns one (see `Library`); read trimmed.
+        id: String = String::new() => "id",
+        /// The name it is shown by; none shows the id.
+        name: Option<String> = None => "name",
+        /// Beats in the pattern (a measure is 4): 1 to [`crate::steps::MAX_BEATS`]
+        /// as the editor sets them; a file may hold up to [`MAX_LOADED_BEATS`],
+        /// loaded and played as it is.
+        beat_count: i32 = DEFAULT_BEAT_COUNT => "beatCount",
+        /// What the pattern is, in a sentence.
+        description: String = String::new() => "description",
+        /// Its style first ([`Pattern::style_tag`]), then features.
+        tags: Vec<String> = Vec::<String>::new() => "tags",
+        /// The groove every track plays unless it has its own; straight time by default.
+        groove: Groove = Groove::default() => "groove",
+        /// How much of the pattern's groove plays, 0–1 ([`GROOVE_AMOUNT_RANGE`]): the delay, in beats,
+        /// of its latest step.
+        groove_amount: f64 = 0.0 => "grooveAmount",
+    }
+    other_fields {
+        tracks: Vec<Track> = Vec::new(),
+        /// The generation macros (`composeEnergy`…).
+        macros: Macros = Macros::default(),
+        /// Other keys (`autoGenre`, `autoKeyOffset`, `autoScale`…), kept and written back.
+        extra: Object = Object::new(),
     }
 }
 
@@ -99,11 +96,6 @@ impl Pattern {
         }
     }
 
-    /// The current name of a pattern key (a web-version name read as its current one).
-    pub fn canonical_key(key: &str) -> &str {
-        WEB_KEYS.iter().find(|(web, _)| *web == key).map_or(key, |(_, current)| current)
-    }
-
     /// Load one pattern; the id is left empty when the file has none (the
     /// library assigns ids across all its patterns).
     pub(crate) fn from_json(value: &Value, at: &str, issues: &mut Vec<Issue>) -> Option<Self> {
@@ -112,56 +104,11 @@ impl Pattern {
             return None;
         };
         let mut pattern = Self::default();
-        let mut issue = |key: &str, message: String| issues.push(Issue::new(format!("{at}.{key}"), message));
         for (key, value) in object.iter() {
-            match key {
-                // A blank or non-string id is replaced by one made from the name.
-                "id" => match value.as_str() {
-                    Some(id) => pattern.id = id.trim().to_owned(),
-                    None => issue(key, refusal(value)),
-                },
-                "name" => match value.as_str() {
-                    Some(name) => pattern.name = Some(name.to_owned()),
-                    None => issue(key, refusal(value)),
-                },
-                "beatCount" => {
-                    match value.as_f64().filter(|n| n.fract() == 0.0 && (1.0..=f64::from(MAX_LOADED_BEATS)).contains(n))
-                    {
-                        Some(n) => pattern.beat_count = n as i32,
-                        None => issue(key, refusal(value)),
-                    }
-                }
-                "description" => match value.as_str() {
-                    Some(text) => pattern.description = text.to_owned(),
-                    None => issue(key, refusal(value)),
-                },
-                "tags" => match tags_from_json(value) {
-                    Some(tags) => pattern.tags = tags,
-                    None => issue(key, refusal(value)),
-                },
-                "groove" => match Groove::from_json(value) {
-                    Some(groove) => pattern.groove = groove,
-                    None => issue(key, Groove::refusal(value)),
-                },
-                "grooveAmount" => {
-                    let (min, max) = GROOVE_AMOUNT_RANGE;
-                    match value.as_f64().filter(|n| (min..=max).contains(n)) {
-                        Some(amount) => pattern.groove_amount = amount,
-                        None => issue(key, refusal(value)),
-                    }
-                }
-                "tracks" => {}
-                key if let Some(m) = Macro::from_key(key) => {
-                    if let Err(message) = pattern.macros.read(m, value) {
-                        issue(key, message);
-                    }
-                }
-                key if DROPPED_KEYS.contains(&key) => {}
-                _ => {
-                    pattern.extra.insert(Self::canonical_key(key), value.clone());
-                }
-            }
+            pattern.read_key(key, value, &format!("{at}.{key}"), issues);
         }
+        // A blank id is replaced by one made from the name.
+        pattern.id = pattern.id.trim().to_owned();
         match object.get("tracks") {
             Some(Value::Array(tracks)) => {
                 pattern.tracks = tracks
@@ -180,30 +127,37 @@ impl Pattern {
         Some(pattern)
     }
 
+    /// Read `value`, the file's `key` (said at `at`): a table field, a macro,
+    /// a key dropped, or another key kept; the tracks are read apart.
+    fn read_key(&mut self, key: &str, value: &Value, at: &str, issues: &mut Vec<Issue>) {
+        let (min, max) = GROOVE_AMOUNT_RANGE;
+        match key {
+            "tracks" => {}
+            "beatCount" if out_of_range(value, &LOADED_BEATS, at.to_owned(), issues) => {}
+            "grooveAmount" if out_of_range(value, &(min..=max), at.to_owned(), issues) => {}
+            key if let Some(m) = Macro::from_key(key) => {
+                if let Err(message) = self.macros.read(m, value) {
+                    issues.push(Issue::new(at, message));
+                }
+            }
+            key if DROPPED_KEYS.contains(&key) => {}
+            _ => match self.set_field(key, value) {
+                SetField::Set => {}
+                SetField::WrongType => issues.push(Issue::new(at, Self::refusal(key, value))),
+                SetField::Unknown => {
+                    self.extra.insert(current_key(key), value.clone());
+                }
+            },
+        }
+    }
+
     /// Save the non-default fields, the other keys, and the tracks last.
     pub fn to_json(&self) -> Value {
         let mut object = Object::new();
-        if !self.id.is_empty() {
-            object.insert("id", Value::from(self.id.as_str()));
-        }
-        if let Some(name) = &self.name {
-            object.insert("name", Value::from(name.as_str()));
-        }
-        let defaults = Self::default();
-        if self.beat_count != defaults.beat_count {
-            object.insert("beatCount", Value::from(self.beat_count));
-        }
-        if !self.description.is_empty() {
-            object.insert("description", Value::from(self.description.as_str()));
-        }
-        if !self.tags.is_empty() {
-            object.insert("tags", Value::Array(self.tags.iter().map(|t| Value::from(t.as_str())).collect()));
-        }
-        if self.groove != defaults.groove {
-            object.insert("groove", self.groove.to_value());
-        }
-        if self.groove_amount != defaults.groove_amount {
-            object.insert("grooveAmount", Value::Number(self.groove_amount));
+        for (key, value, is_default) in self.table_fields() {
+            if !is_default {
+                object.insert(key, value);
+            }
         }
         self.macros.write(&mut object);
         for (key, value) in self.extra.iter() {
@@ -216,16 +170,27 @@ impl Pattern {
     }
 }
 
-/// Tags as an array of strings, or the `{"0": "rock", "1": "70s"}` object an
+/// The current name of a pattern key kept as it came (a web-version name
+/// read as its current one).
+fn current_key(key: &str) -> &str {
+    WEB_KEYS.iter().find(|(web, _)| *web == key).map_or(key, |(_, current)| current)
+}
+
+/// Tags: an array of strings, or the `{"0": "rock", "1": "70s"}` object an
 /// older save wrote by mistake (39 of the 42 demo patterns): written back as
 /// an array, which the web version reads as well.
-fn tags_from_json(value: &Value) -> Option<Vec<String>> {
-    let items: Vec<&Value> = match value {
-        Value::Array(items) => items.iter().collect(),
-        Value::Object(object) => object.iter().map(|(_, item)| item).collect(),
-        _ => return None,
-    };
-    items.into_iter().map(|item| item.as_str().map(str::to_owned)).collect()
+impl JsonField for Vec<String> {
+    fn from_json(value: &Value) -> Option<Self> {
+        let items: Vec<&Value> = match value {
+            Value::Array(items) => items.iter().collect(),
+            Value::Object(object) => object.iter().map(|(_, item)| item).collect(),
+            _ => return None,
+        };
+        items.into_iter().map(|item| item.as_str().map(str::to_owned)).collect()
+    }
+    fn to_json(&self) -> Value {
+        Value::Array(self.iter().map(|t| Value::from(t.as_str())).collect())
+    }
 }
 
 #[cfg(test)]
@@ -267,7 +232,7 @@ mod tests {
         assert_eq!(
             issues,
             [
-                "p.beatCount: out of range (1025), default kept",
+                "p.beatCount: past 1024 (1025), default kept",
                 "p.tracks[0].beatCount: past 1024 (1000000000), default kept",
                 "p.tracks[0].stepsPerBeat: past 96 (97), default kept",
                 "p.tracks[0].loopLength: below 0 (-98305), default kept",
