@@ -3,11 +3,21 @@
 //! steps per beat, so a zone spans time in [`BEAT_UNITS`], not steps.
 
 use ordrumbox_core::track::MAX_STEPS_PER_BEAT;
-use ordrumbox_core::{Note, Pattern};
+use ordrumbox_core::{Note, Pattern, Track};
 
 /// Units in a beat: a multiple of every steps per beat (1 to 8), so that
 /// every step of every track starts on a whole unit.
 pub const BEAT_UNITS: i64 = 840;
+
+// The invariant of `BEAT_UNITS`, checked at build: a steps per beat it does
+// not divide would make the steps drift, with no error.
+const _: () = {
+    let mut steps_per_beat = 1;
+    while steps_per_beat <= MAX_STEPS_PER_BEAT {
+        assert!(BEAT_UNITS % (steps_per_beat as i64) == 0, "BEAT_UNITS is a multiple of every steps per beat");
+        steps_per_beat += 1;
+    }
+};
 
 /// A step of a track: the corner of a zone, or where a block is pasted.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -156,7 +166,8 @@ pub fn delete_zone(pattern: &mut Pattern, zone: &Zone) -> usize {
 /// Paste `block` with its first row on track `at.track` and its start at
 /// the start of step `at`: row `r` goes to track `at.track + r`, replacing
 /// what that track had under the block. A note between two steps of its new
-/// track goes to the nearest one.
+/// track goes to the nearest one; one that lands where a note of its pitch
+/// already is, is dropped.
 pub fn paste_block(pattern: &mut Pattern, at: StepAt, block: &Block) -> Pasted {
     let Some(anchor) = pattern.tracks.get(at.track) else {
         return Pasted { dropped: block.note_count(), ..Pasted::default() };
@@ -182,9 +193,8 @@ pub fn move_note(pattern: &mut Pattern, (from, n): (usize, usize), to: StepAt) -
     let target = pattern.tracks.get(to.track)?;
     let units = step_start_units(to.beat, to.step, target.steps_per_beat());
     let placed = place_note(note, units, target.steps_per_beat(), target.beat_count())?;
-    let is_taken = target.notes.iter().enumerate().any(|(i, other)| {
-        (to.track, i) != (from, n) && (other.beat, other.step, other.pitch) == (placed.beat, placed.step, placed.pitch)
-    });
+    let is_taken =
+        target.notes.iter().enumerate().any(|(i, other)| (to.track, i) != (from, n) && is_same_place(other, &placed));
     if is_taken {
         return None;
     }
@@ -212,7 +222,7 @@ fn paste_at(pattern: &mut Pattern, first: usize, start: i64, block: &Block) -> P
         let steps_per_beat = track.steps_per_beat();
         track.notes.retain(|n| !(start..end).contains(&note_units(n, steps_per_beat)));
         for (offset, note) in row {
-            let Some(placed) = place_note(note, start + offset, steps_per_beat, track.beat_count()) else {
+            let Some(placed) = place_free(note, start + offset, track) else {
                 pasted.dropped += 1;
                 continue;
             };
@@ -223,6 +233,19 @@ fn paste_at(pattern: &mut Pattern, first: usize, start: i64, block: &Block) -> P
     pasted.zone =
         last_track.map(|last_track| Zone { first_track: first, last_track, start_units: start, end_units: end });
     pasted
+}
+
+/// `note` placed on `track` by [`place_note`], unless a note of its pitch
+/// is on that step already (two notes of the block that land on one step:
+/// the first stays).
+pub(crate) fn place_free(note: &Note, units: i64, track: &Track) -> Option<Note> {
+    let placed = place_note(note, units, track.steps_per_beat(), track.beat_count())?;
+    (!track.notes.iter().any(|other| is_same_place(other, &placed))).then_some(placed)
+}
+
+/// Whether two notes are on the same step at the same pitch.
+fn is_same_place(a: &Note, b: &Note) -> bool {
+    (a.beat, a.step, a.pitch) == (b.beat, b.step, b.pitch)
 }
 
 /// `note` moved to the step of a track (`steps_per_beat`, `beat_count`)
@@ -243,7 +266,6 @@ pub(crate) fn place_note(note: &Note, units: i64, steps_per_beat: i32, beat_coun
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ordrumbox_core::Track;
 
     /// Two tracks of 4 beats: KICK at 4 steps a beat, HAT at 3.
     fn pattern() -> Pattern {
@@ -324,6 +346,19 @@ mod tests {
         assert_eq!(pasted.placed, 2, "the KICK notes of beat 1 fit in beat 4, not the one of beat 2");
         assert_eq!(pasted.dropped, 1 + 2);
         assert_eq!(pasted.zone.map(|z| (z.first_track, z.last_track)), Some((1, 1)));
+    }
+
+    #[test]
+    fn two_notes_that_land_on_one_step_paste_as_one() {
+        let mut p = pattern();
+        // KICK's steps 2 and 3 of beat 1 (420 and 630 units) both round to HAT's step 2 (560).
+        p.tracks[0].notes =
+            vec![Note { beat: 0, step: 2, ..Note::default() }, Note { beat: 0, step: 3, ..Note::default() }];
+        let zone = Zone::between(&p, at(0, 0, 0), at(0, 0, 3)).unwrap();
+        let block = Block::copy(&p, &zone);
+        let pasted = paste_block(&mut p, at(1, 0, 0), &block);
+        assert_eq!((pasted.placed, pasted.dropped), (1, 1));
+        assert_eq!(places(&p.tracks[1]), [(0, 2), (1, 2), (3, 0)], "one note on step 2, not two");
     }
 
     #[test]

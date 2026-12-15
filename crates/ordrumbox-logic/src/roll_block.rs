@@ -7,7 +7,7 @@ use std::ops::RangeInclusive;
 
 use ordrumbox_core::{Note, Pattern, Track};
 
-use crate::block::{Pasted, note_units, place_note, step_units};
+use crate::block::{Pasted, note_units, place_free, step_units};
 
 /// The key a note of `track` shows on: semitones from middle C, the track's
 /// transposition included.
@@ -28,10 +28,13 @@ pub fn pitch_key(pitch: f64) -> i32 {
 /// `high_key` (both included).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RollZone {
+    /// The track whose notes it holds.
     track: usize,
     start_units: i64,
     end_units: i64,
+    /// The lowest key, semitones from middle C.
     low_key: i32,
+    /// The highest key, semitones from middle C.
     high_key: i32,
 }
 
@@ -110,13 +113,13 @@ impl RollZone {
     }
 
     /// The zone with `edge` moved to the step that starts at `units` (`Start`,
-    /// `End`) or to key `key` (`Top`, `Bottom`), steps of `step_units`; it
-    /// keeps at least one step and one key.
+    /// `End`) or to key `key` (`Top`, `Bottom`), steps of `step_length`
+    /// units; it keeps at least one step and one key.
     #[must_use]
-    pub fn with_edge(self, edge: ZoneEdge, units: i64, key: i32, step_units: i64) -> Self {
+    pub fn with_edge(self, edge: ZoneEdge, units: i64, key: i32, step_length: i64) -> Self {
         match edge {
-            ZoneEdge::Start => Self { start_units: units.min(self.end_units - step_units), ..self },
-            ZoneEdge::End => Self { end_units: (units + step_units).max(self.start_units + step_units), ..self },
+            ZoneEdge::Start => Self { start_units: units.min(self.end_units - step_length), ..self },
+            ZoneEdge::End => Self { end_units: (units + step_length).max(self.start_units + step_length), ..self },
             ZoneEdge::Top => Self { high_key: key.max(self.low_key), ..self },
             ZoneEdge::Bottom => Self { low_key: key.min(self.high_key), ..self },
         }
@@ -189,9 +192,9 @@ impl RollShift {
     }
 }
 
-/// Move the notes of `zone` by `shift`, replacing what they land on: the zone's notes are copied, cleared,
-/// and pasted again. The zone at its new place (cut to `keys`), `None` when
-/// it left them.
+/// Move the notes of `zone` by `shift`, replacing what they land on: the
+/// zone's notes are copied, cleared, and pasted again. The zone at its new
+/// place (cut to `keys`), `None` when it left them.
 pub fn move_roll_zone(
     pattern: &mut Pattern,
     zone: &RollZone,
@@ -210,7 +213,8 @@ pub fn move_roll_zone(
 /// Paste `block` on track `t` with its start at the start of the track's
 /// (absolute) step `step` and its top on key `top_key`, replacing what the
 /// track had under it. A note between two steps of the track goes to the
-/// nearest one; a note past the track's end or off `keys` is left out.
+/// nearest one; a note past the track's end, off `keys`, or where a note of
+/// its pitch already is, is left out.
 pub fn paste_roll_block(
     pattern: &mut Pattern,
     t: usize,
@@ -235,8 +239,8 @@ pub fn paste_roll_block(
     let mut pasted = Pasted::default();
     for (offset, note) in &block.notes {
         let moved = Note { pitch: f64::from(top_key) + note.pitch - transpose, ..note.clone() };
-        let placed = place_note(&moved, start + offset, spb, track.beat_count())
-            .filter(|n| keys.contains(&(pitch_key(transpose + n.pitch))));
+        let placed =
+            place_free(&moved, start + offset, track).filter(|n| keys.contains(&(pitch_key(transpose + n.pitch))));
         let Some(placed) = placed else {
             pasted.dropped += 1;
             continue;
