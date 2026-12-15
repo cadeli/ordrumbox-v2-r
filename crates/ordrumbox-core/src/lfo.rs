@@ -1,5 +1,6 @@
 //! Track LFOs: an object
-//! `{freq, min, max, phase, type}` read leniently (numbers or numeric strings,
+//! `{freq, min, max, phase, type}` (`waveform` for `type` in the web
+//! version's files) read leniently (numbers or numeric strings,
 //! defaults), evaluated on the transport tick. The engine samples it once per tick.
 // audit: allow(duplicates): `Wave` and `wave` are also in `ordrumbox_dsp::lfo`, under the same
 // names: `core` and `dsp` share no crate (AGENTS.md, "Reuse").
@@ -71,36 +72,43 @@ pub fn setting(lfo: &Object, key: &str) -> f64 {
 /// it does not know.
 #[must_use]
 pub fn problems(lfo: &Object) -> Vec<Issue> {
-    let present = |key: &str| lfo.get(key).filter(|v| !v.is_null());
     let mut issues: Vec<Issue> = SETTINGS
         .into_iter()
         .filter_map(|key| {
-            let value = present(key).filter(|v| v.to_number().is_none())?;
+            let value = present(lfo, key).filter(|v| v.to_number().is_none())?;
             Some(Issue::new(key, format!("not a number ({}), {} played", value.to_json(), default_of(key))))
         })
         .collect();
-    for key in ["type", "waveform"] {
-        if let Some(shape) = present(key)
-            && shape.as_str().is_none_or(|name| Wave::from_name(name).is_none())
-            && shape.to_number().is_none()
-        {
-            let message =
-                format!("unknown waveform ({}), sine played; one of {}", shape.to_json(), WAVE_NAMES.join(", "));
-            issues.push(Issue::new(key, message));
-        }
+    if let Some((key, shape)) = wave_setting(lfo)
+        && shape.as_str().is_none_or(|name| Wave::from_name(name).is_none())
+        && shape.to_number().is_none()
+    {
+        let message = format!("unknown waveform ({}), sine played; one of {}", shape.to_json(), WAVE_NAMES.join(", "));
+        issues.push(Issue::new(key, message));
     }
     issues
 }
 
+/// Setting `key` of `lfo`, unless it is missing or null.
+fn present<'a>(lfo: &'a Object, key: &str) -> Option<&'a Value> {
+    lfo.get(key).filter(|v| !v.is_null())
+}
+
+/// The waveform setting of `lfo` and its key: `type`, else `waveform` (the
+/// web version's key); `None` when neither is set.
+fn wave_setting(lfo: &Object) -> Option<(&'static str, &Value)> {
+    ["type", "waveform"].into_iter().find_map(|key| present(lfo, key).map(|shape| (key, shape)))
+}
+
 /// Value of `lfo` at transport tick `tick`, rounded to 2 decimals, between
 /// its `min` and `max`.
+#[must_use]
 pub fn value(lfo: &Object, tick: f64) -> f64 {
     let freq = setting(lfo, "freq");
     let min = setting(lfo, "min");
     let max = setting(lfo, "max");
     let phase = setting(lfo, "phase");
-    let present = |key: &str| lfo.get(key).filter(|v| !v.is_null());
-    let shape = match present("type").or_else(|| present("waveform")) {
+    let shape = match wave_setting(lfo).map(|(_, shape)| shape) {
         None => Wave::Sine,
         Some(Value::String(name)) if let Some(shape) = Wave::from_name(name) => shape,
         Some(other) => Wave::from_code(lenient(Some(other), 0.0)),
@@ -174,6 +182,15 @@ mod tests {
         assert_eq!(value(&l, 4.0 * f64::from(TICK)), 2.0); // half a cycle at freq 0.5
         assert_eq!(value(&lfo("{}"), 0.0), 0.0);
         assert_eq!(value(&lfo(r#"{"type":"2"}"#), 2.0 * f64::from(TICK)), 0.25); // sawtooth by code
+    }
+
+    #[test]
+    fn the_waveform_reported_is_the_one_played() {
+        let both = lfo(r#"{"freq":1,"min":0,"max":1,"type":"square","waveform":"zigzag"}"#);
+        assert!(problems(&both).is_empty(), "the square plays: {:?}", problems(&both));
+        let unknown = lfo(r#"{"waveform":"zigzag"}"#);
+        let at: Vec<String> = problems(&unknown).into_iter().map(|issue| issue.at).collect();
+        assert_eq!(at, ["waveform"]);
     }
 
     #[test]
