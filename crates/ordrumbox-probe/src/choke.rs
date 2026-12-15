@@ -7,6 +7,8 @@ use ordrumbox_engine::offline::{self, RenderSetup, Stereo};
 
 use crate::measure::{amplitude_db, peak};
 
+/// The track of the open hi-hat, cut by the closed one.
+const OPEN_HAT: &str = "OHH";
 /// The choke group both hi-hats are in, when they are in one.
 pub const HAT_GROUP: i32 = 1;
 /// Tempo of the pattern; each beat is an open hi-hat, then a closed one half a beat later.
@@ -37,8 +39,7 @@ pub struct ChokeRender {
 fn library(group: Option<i32>) -> Result<Library, String> {
     let choke = group.map_or(String::new(), |g| format!(r#","chokeGroup":{g}"#));
     let notes = |step: usize| {
-        let notes: Vec<String> =
-            (0..BEAT_COUNT).map(|beat| format!(r#"{{"beat":{beat},"beatStep":{step}}}"#)).collect();
+        let notes: Vec<String> = (0..BEAT_COUNT).map(|beat| format!(r#"{{"beat":{beat},"step":{step}}}"#)).collect();
         notes.join(",")
     };
     let track = |name: &str, step: usize| {
@@ -46,7 +47,7 @@ fn library(group: Option<i32>) -> Result<Library, String> {
     };
     let text = format!(
         r#"{{"bpm":{BPM},"patterns":[{{"id":"choke","name":"Choke","bpm":{BPM},"beatCount":{BEAT_COUNT},"tracks":[{},{}]}}]}}"#,
-        track("OHH", 0),
+        track(OPEN_HAT, 0),
         track("CHH", CLOSED_STEP)
     );
     let (library, _) = Library::parse(&text).map_err(|e| format!("the choke pattern: {e}"))?;
@@ -73,7 +74,8 @@ fn open_levels(open: &[f32], sample_rate: u32) -> (f64, f64) {
 pub fn render_choke(setup: &RenderSetup, group: Option<i32>) -> Result<ChokeRender, String> {
     let library = library(group)?;
     let stems = offline::render_pattern_stems(&library, 0, setup, None).ok_or("the choke pattern renders nothing")?;
-    let (open, _) = stems.first().ok_or("the choke pattern has no OHH stem")?;
+    let open_index = library.patterns.first().and_then(|p| p.tracks.iter().position(|t| t.name == OPEN_HAT));
+    let (open, _) = open_index.and_then(|i| stems.get(i)).ok_or("the choke pattern has no OHH stem")?;
     let (before, after) = open_levels(open, setup.sample_rate);
     if before == 0.0 {
         return Err(format!("kit {}: the open hi-hat is silent", setup.kit));

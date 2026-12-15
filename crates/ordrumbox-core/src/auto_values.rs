@@ -61,10 +61,10 @@ impl AutoDensity {
     }
 }
 
-/// A number: 0–1, negative for none.
+/// A number: 0–1, negative for none; above 1 is refused, not bounded.
 impl JsonField for AutoDensity {
     fn from_json(value: &Value) -> Option<Self> {
-        value.as_f64().filter(|n| n.abs() <= MAX_NUMBER).map(Self::new)
+        value.as_f64().filter(|n| (-MAX_NUMBER..=1.0).contains(n)).map(Self::new)
     }
     fn to_json(&self) -> Value {
         Value::Number(self.0.unwrap_or(Self::NONE))
@@ -90,6 +90,8 @@ mod tests {
     fn a_negative_density_is_none() {
         assert_eq!(AutoDensity::from_json(&Value::Number(-0.5)), Some(AutoDensity::default()));
         assert_eq!(AutoDensity::from_json(&Value::Number(0.25)).and_then(AutoDensity::get), Some(0.25));
+        assert_eq!(AutoDensity::from_json(&Value::Number(1.0)).and_then(AutoDensity::get), Some(1.0));
+        assert_eq!(AutoDensity::from_json(&Value::Number(1.5)), None, "refused, so the load says it");
         assert_eq!(AutoDensity::default().to_json(), Value::Number(-1.0));
         assert_eq!(AutoDensity::new(0.25).to_json(), Value::Number(0.25));
     }
