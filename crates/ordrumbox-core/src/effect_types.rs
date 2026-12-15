@@ -83,7 +83,8 @@ named_types! {
 named_types! {
     /// A track's delay: `None` skips it, `Slap` plays one echo, `Tape` has
     /// wow and a darker feedback, `PingPong` starts on the left and
-    /// alternates.
+    /// alternates. A track that does not say plays `Tape` (its `delayMix`
+    /// turns it on).
     pub enum DelayType {
         None => "none",
         Slap => "slap",
@@ -118,7 +119,8 @@ named_types! {
 }
 
 /// How steeply a track's filter cuts. A file writes it in dB per octave:
-/// 12, or 24 (two stages); a number between reads as the nearer.
+/// 12, or 24 (two stages); a number between reads as the nearer, one
+/// outside is refused.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum FilterSlope {
     #[default]
@@ -143,7 +145,8 @@ impl FilterSlope {
 /// A number of dB per octave.
 impl JsonField for FilterSlope {
     fn from_json(value: &Value) -> Option<Self> {
-        let db = value.as_f64().filter(|db| db.is_finite())?;
+        let range = Self::Db12.db_per_octave()..=Self::Db24.db_per_octave();
+        let db = value.as_f64().filter(|db| range.contains(db))?;
         Some(if db < Self::DB24_FROM { Self::Db12 } else { Self::Db24 })
     }
     fn to_json(&self) -> Value {
@@ -164,6 +167,9 @@ mod tests {
         );
         assert_eq!(FilterSlope::Db24.to_json(), Value::Number(24.0));
         assert_eq!(FilterSlope::from_json(&Value::from("24")), None);
+        for refused in [0.0, -5.0, 6.0, 96.0] {
+            assert_eq!(read(refused), None, "{refused}: refused, so the load says it");
+        }
     }
 
     #[test]

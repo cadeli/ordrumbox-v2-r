@@ -19,8 +19,8 @@ pub struct Scales {
 
 impl Scales {
     /// Read `scales.json`: every scale named, with its degrees when its
-    /// `scaleSteps` is a list of whole numbers, else none (and an issue, the
-    /// scale not used). A file that is not an object holds no scale, which
+    /// `scaleSteps` is a list of whole numbers within an octave, going up,
+    /// else none (and an issue, the scale not used). A file that is not an object holds no scale, which
     /// is an issue too.
     pub fn from_json(value: &Value) -> (Self, Vec<Issue>) {
         let mut issues = Vec::new();
@@ -61,12 +61,12 @@ impl Scales {
     #[must_use]
     pub fn intervals(&self, name: &str, range: usize) -> Vec<i32> {
         let Some(steps) = self.get(name) else { return vec![0] };
-        steps.iter().cycle().zip(0..range).map(|(step, i)| step + (i / steps.len()) as i32 * OCTAVE).collect()
+        (0..).flat_map(|octave| steps.iter().map(move |step| step + octave * OCTAVE)).take(range).collect()
     }
 }
 
-/// The degrees of `scale` (its `scaleSteps`, whole numbers), or `None`,
-/// said at `name`, when they cannot be read.
+/// The degrees of `scale` (its `scaleSteps`, whole numbers of
+/// `0..OCTAVE`, going up), or `None`, said at `name`, when they cannot be read.
 fn scale_steps(scale: &Value, name: &str, issues: &mut Vec<Issue>) -> Option<Vec<i32>> {
     let Some(raw) = scale.get("scaleSteps") else {
         issues.push(Issue::new(name, "no scaleSteps, scale not used"));
@@ -77,11 +77,16 @@ fn scale_steps(scale: &Value, name: &str, issues: &mut Vec<Issue>) -> Option<Vec
         issues.push(Issue::new(at, format!("not a list of degrees ({}), scale not used", raw.to_json())));
         return None;
     };
-    let steps: Option<Vec<i32>> = items.iter().map(i32::from_json).collect();
-    if steps.is_none() {
+    let Some(steps) = items.iter().map(i32::from_json).collect::<Option<Vec<i32>>>() else {
         issues.push(Issue::new(at, format!("not whole numbers ({}), scale not used", raw.to_json())));
+        return None;
+    };
+    if !steps.iter().all(|step| (0..OCTAVE).contains(step)) || !steps.is_sorted_by(|a, b| a < b) {
+        let text = format!("not degrees of 0–{} going up ({}), scale not used", OCTAVE - 1, raw.to_json());
+        issues.push(Issue::new(at, text));
+        return None;
     }
-    steps
+    Some(steps)
 }
 
 #[cfg(test)]
@@ -111,6 +116,20 @@ mod tests {
         assert_eq!(scales.readable().count(), 0);
         assert_eq!(scales.intervals("a", 3), [0]);
         assert_eq!(scales.get("a"), None);
+    }
+
+    #[test]
+    fn degrees_outside_an_octave_or_not_going_up_are_refused() {
+        let (scales, issues) = Scales::from_json(
+            &json::parse(
+                r#"{"wide":{"scaleSteps":[0,4,14]},"down":{"scaleSteps":[0,7,4]},"twice":{"scaleSteps":[0,4,4]}}"#,
+            )
+            .unwrap(),
+        );
+        assert_eq!(scales.readable().count(), 0);
+        let at: Vec<&str> = issues.iter().map(|i| i.at.as_str()).collect();
+        assert_eq!(at, ["wide.scaleSteps", "down.scaleSteps", "twice.scaleSteps"]);
+        assert_eq!(issues[0].message, "not degrees of 0–11 going up ([0,4,14]), scale not used");
     }
 
     #[test]
