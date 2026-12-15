@@ -35,17 +35,20 @@ impl SynthVoice {
             within(modulated(mods, p.fm_algorithm.round(), Slot::FmAlgorithm).round(), 0.0, super::FM_ALGORITHM_MAX);
         let carriers = (detuned[0], detuned[1]);
         let [mut f1, mut f2, mut f3] = detuned;
-        if !p.bypass.fm && fm_amount > SILENT {
-            (f1, f2) = fm_frequencies(fm_amount, algorithm, carriers, self.raw_oscillators(p, b, detuned));
+        let boost = fm_amount * late[Late::FmBoost];
+        let (is_fm, is_boosted) = (!p.bypass.fm && fm_amount > SILENT, !p.bypass.fm && boost > SILENT);
+        // The FM and its boost modulate with the same oscillators: read them once.
+        let raw = if is_fm || is_boosted { self.raw_oscillators(p, b, detuned) } else { [0.0; 3] };
+        if is_fm {
+            (f1, f2) = fm_frequencies(fm_amount, algorithm, carriers, raw);
         }
         let pitch = late[Late::Pitch];
         if pitch.abs() > SILENT {
             let ratio = cents_ratio(pitch * 1200.0);
             [f1, f2, f3] = [f1 * ratio, f2 * ratio, f3 * ratio];
         }
-        let boost = fm_amount * late[Late::FmBoost];
-        if !p.bypass.fm && boost > SILENT {
-            let (a, b) = fm_frequencies(boost, algorithm, carriers, self.raw_oscillators(p, b, detuned));
+        if is_boosted {
+            let (a, b) = fm_frequencies(boost, algorithm, carriers, raw);
             f1 += a - carriers.0;
             f2 += b - carriers.1;
         }
