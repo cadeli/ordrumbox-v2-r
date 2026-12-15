@@ -236,6 +236,21 @@ impl Editor {
         Some(result)
     }
 
+    /// Run `edit` on pattern `p`, as [`Self::edit`], the undo step named
+    /// after what `edit` returns (a switch: what it is now), not after the
+    /// pattern.
+    fn edit_named_by_result<R>(
+        &mut self,
+        p: usize,
+        desc: impl FnOnce(&R) -> String,
+        edit: impl FnOnce(&mut Pattern) -> R,
+    ) -> Option<R> {
+        let before = self.library.patterns.get(p)?.clone();
+        let result = edit(&mut self.library.patterns[p]);
+        self.record_pattern(p, before, |_| desc(&result), None);
+        Some(result)
+    }
+
     /// Record pattern `p`, which was `before`, when it changed.
     fn record_pattern(
         &mut self,

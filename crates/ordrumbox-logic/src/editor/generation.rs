@@ -6,9 +6,9 @@ use crate::generate::{AutoGenerator, MelodicKind, Options};
 use crate::{generate, midi};
 use ordrumbox_core::Macro;
 use ordrumbox_core::Rng;
-use ordrumbox_core::drum_taxonomy::instrument_family;
 use ordrumbox_core::ids::{slugify, unique_id};
 use ordrumbox_core::pattern_macros::{MACRO_MAX, MACRO_NEUTRAL};
+use ordrumbox_core::scales::OCTAVE;
 use ordrumbox_core::{Pattern, Scales, Styles, Track};
 use std::collections::HashSet;
 
@@ -23,9 +23,9 @@ impl Editor {
         generate::restyle_pattern(&mut g, &mut pattern, &options);
         let tempo = g.tempo();
         let desc = format!("Generate pattern \"{}\"", pattern.display_name());
-        self.batch(&desc.clone(), |e| {
+        self.batch(&desc, |e| {
             e.set_style_tempo(tempo);
-            e.edit_patterns(desc, |patterns| {
+            e.edit_patterns(desc.clone(), |patterns| {
                 patterns.push(pattern);
                 patterns.len() - 1
             })
@@ -55,14 +55,7 @@ impl Editor {
         let desc = format!("Generate \"{}\"", pattern.display_name());
         self.batch(&desc, |e| {
             let mut g = AutoGenerator::new(scales, styles, rng);
-            e.edit(
-                p,
-                |pattern| format!("Generate \"{}\"", pattern.display_name()),
-                None,
-                |pattern| {
-                    generate::restyle_pattern(&mut g, pattern, &options);
-                },
-            );
+            e.edit(p, |_| desc.clone(), None, |pattern| generate::restyle_pattern(&mut g, pattern, &options));
             let tempo = g.tempo();
             e.set_style_tempo(tempo);
         });
@@ -111,7 +104,7 @@ impl Editor {
     /// The key of pattern `p` set to `offset` semitones (0–11), the notes as
     /// they are: the next generation is in it; one undo step.
     pub fn set_pattern_key(&mut self, p: usize, offset: i32) -> bool {
-        let offset = offset.rem_euclid(ordrumbox_core::scales::OCTAVE);
+        let offset = offset.rem_euclid(OCTAVE);
         self.edit(p, |_| format!("Set key → +{offset}"), None, |pattern| generate::set_key(pattern, f64::from(offset)))
             .is_some()
     }
@@ -132,18 +125,14 @@ impl Editor {
     /// EVOLVE: every unlocked track of pattern `p` in auto mode, or all out of
     /// it; whether auto mode is now on.
     pub fn toggle_pattern_auto(&mut self, p: usize) -> Option<bool> {
-        let desc = |pattern: &Pattern| {
-            let on = pattern.tracks.iter().any(|t| t.auto_mode);
-            if on { "Auto on" } else { "Auto off" }.to_owned()
-        };
-        self.edit(p, desc, None, generate::toggle_auto)
+        let desc = |on: &bool| if *on { "Auto on" } else { "Auto off" }.to_owned();
+        self.edit_named_by_result(p, desc, generate::toggle_auto)
     }
 
     /// Perform mode on pattern `p` on or off; whether it is now on.
     pub fn toggle_pattern_perform(&mut self, p: usize) -> Option<bool> {
-        let desc =
-            |pattern: &Pattern| if generate::plays_perform(pattern) { "Perform on" } else { "Perform off" }.to_owned();
-        self.edit(p, desc, None, generate::toggle_perform)
+        let desc = |on: &bool| if *on { "Perform on" } else { "Perform off" }.to_owned();
+        self.edit_named_by_result(p, desc, generate::toggle_perform)
     }
 
     /// ♫ Drum on pattern `p` (in style `style`, else the pattern's): whether
@@ -156,12 +145,9 @@ impl Editor {
         style: Option<&str>,
         rng: &mut Rng,
     ) -> Option<bool> {
-        let desc = |pattern: &Pattern| {
-            let on = pattern.tracks.iter().any(|t| instrument_family(&t.name).is_drum() && t.auto_mode);
-            if on { "Generate drums" } else { "Drums auto off" }.to_owned()
-        };
+        let desc = |on: &bool| if *on { "Generate drums" } else { "Drums auto off" }.to_owned();
         let options = Options::in_style(style);
-        self.edit(p, desc, None, |pattern| {
+        self.edit_named_by_result(p, desc, |pattern| {
             generate::toggle_drums(&mut AutoGenerator::new(scales, styles, rng), pattern, &options)
         })
     }
@@ -252,12 +238,12 @@ impl Editor {
         styles: &Styles,
         rng: &mut Rng,
     ) -> Option<bool> {
-        let (part, wanted) = (kind.name(), kind.track_type());
-        let desc = |pattern: &Pattern| {
-            let on = pattern.tracks.iter().any(|t| instrument_family(&t.name) == wanted && t.auto_mode);
-            if on { format!("Generate {part}") } else { format!("{part} auto off") }
+        let off = match kind {
+            MelodicKind::Bass => "Bass auto off",
+            MelodicKind::Chords => "Chords auto off",
         };
-        self.edit(p, desc, None, |pattern| {
+        let desc = |on: &bool| if *on { format!("Generate {}", kind.name()) } else { off.to_owned() };
+        self.edit_named_by_result(p, desc, |pattern| {
             generate::toggle_melodic(&mut AutoGenerator::new(scales, styles, rng), pattern, kind)
         })
     }

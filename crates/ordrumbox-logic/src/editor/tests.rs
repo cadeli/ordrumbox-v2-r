@@ -268,6 +268,21 @@ fn loop_point_and_clean() {
 }
 
 #[test]
+fn evolve_names_its_step_after_what_it_did() {
+    let (library, _) = Library::parse(
+        r#"{"patterns":[{"name":"p","tracks":[
+            {"name":"KICK","autoMode":true,"composeLock":true},{"name":"SNARE"}]}]}"#,
+    )
+    .unwrap();
+    let mut e = Editor::new(library);
+    assert_eq!(e.toggle_pattern_auto(0), Some(true));
+    assert_eq!(e.history().next_undo(), Some("Auto on"));
+    assert_eq!(e.toggle_pattern_auto(0), Some(false));
+    assert!(pattern(&e).tracks[0].auto_mode, "a locked track stays in auto mode");
+    assert_eq!(e.history().next_undo(), Some("Auto off"), "what EVOLVE did, not what the pattern has");
+}
+
+#[test]
 fn a_full_pattern_takes_no_more_tracks() {
     let mut e = editor();
     while e.room_for_tracks(0, 1).is_ok() {
