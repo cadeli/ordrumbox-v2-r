@@ -9,8 +9,9 @@ use super::{Event, GridPlace, Pass, Sound};
 
 impl Pass {
     /// `events`, as the pass was built, reworked by the moves of `variation`
-    /// on the tracks `heard`: replays first, then transpositions, doubles
-    /// and ghost notes, each on what the one before left.
+    /// on the tracks `heard`: replays first, then ghost notes, transpositions
+    /// (of the notes and ghosts over their span) and doubles, each on what
+    /// the one before left.
     pub(super) fn rework_notes(
         &mut self,
         events: Vec<Event>,
@@ -34,22 +35,26 @@ impl Pass {
                 reworked.extend(self.replayed(&events, m, from, source_ticks));
             }
         }
+        let mut ghosts = Vec::new();
+        for m in &moves {
+            if let MoveKind::Ghost { share } = m.kind() {
+                ghosts.extend(self.ghost(&events, m, share));
+            }
+        }
         for m in &moves {
             if let MoveKind::Transpose { semitones } = m.kind() {
                 self.transpose(&mut reworked, m, semitones);
+                self.transpose(&mut ghosts, m, semitones);
             }
         }
-        let mut added = Vec::new();
+        let mut doubles = Vec::new();
         for m in &moves {
-            match m.kind() {
-                MoveKind::Double { offset_ticks, share } => {
-                    added.extend(self.doubled(&reworked, m, offset_ticks, share))
-                }
-                MoveKind::Ghost { share } => added.extend(self.ghost(&events, m, share)),
-                _ => {}
+            if let MoveKind::Double { offset_ticks, share } = m.kind() {
+                doubles.extend(self.doubled(&reworked, m, offset_ticks, share));
             }
         }
-        reworked.extend(added);
+        reworked.extend(doubles);
+        reworked.extend(ghosts);
         reworked
     }
 
@@ -124,8 +129,9 @@ impl Pass {
     }
 
     /// A ghost note of the track of `ghost` on its first tick, a copy of the
-    /// track's first note in `events` at `share` of its velocity; none
-    /// without a note to copy.
+    /// track's first note in `events` at `share` of its velocity (a
+    /// transposition over its tick moves it after); none without a note to
+    /// copy.
     fn ghost(&mut self, events: &[Event], ghost: &Move, share: f64) -> Option<Event> {
         let played = *events.iter().find(|e| e.sound.track() == ghost.track_index())?;
         let frame = self.frame_of_tick(ghost.ticks().start);
@@ -253,6 +259,19 @@ mod tests {
         assert_eq!(kicks.len(), 5);
         assert_eq!(kicks[1].frame, pass.frame_of_tick(TICK / 2));
         assert_eq!(kicks[1].velocity, kicks[0].velocity * 0.25);
+    }
+
+    #[test]
+    fn a_ghost_takes_the_pitch_of_the_span_it_falls_in() {
+        let ratio = |pass: &Pass| match track(pass, 0)[1].sound {
+            Sound::Sample(voice) => voice.ratio,
+            Sound::Synth(_) => panic!("a sample"),
+        };
+        let plain = ratio(&with(vec![Move::ghost(0, TICK / 2, 0.25)]));
+        let up = ratio(&with(vec![Move::transpose(0, 0..TICK, 12), Move::ghost(0, TICK / 2, 0.25)]));
+        assert_eq!(up / plain, 2.0, "an octave up, as the notes of its span");
+        let elsewhere = ratio(&with(vec![Move::transpose(0, 2 * TICK..3 * TICK, 12), Move::ghost(0, TICK / 2, 0.25)]));
+        assert_eq!(elsewhere, plain);
     }
 
     #[test]

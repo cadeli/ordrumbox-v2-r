@@ -239,6 +239,9 @@ Each change of behaviour, with the snapshots it rewrote, or "No snapshot changed
 says what was true when it was written; when a later change undoes part of it, that part is taken out of it, so that
 no two entries contradict each other.
 
+A Perform ghost note takes the pitch of the span it falls in: a transposition whose span holds its tick moves it, as
+it moves the notes there (`Pass::rework_notes`); it played at the pitch of the note it copies. No snapshot changed.
+
 The metronome counts a pattern's beats from the pattern's start each time round (`Pass::offset_ticks`), a song's
 from the song's start, as before: a pattern of 3 beats has its accent on its first beat every round (it moved by a
 beat each round), and a loop cut between beats clicks on the pattern's beats. No snapshot changed.
