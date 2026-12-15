@@ -428,12 +428,14 @@ impl Tools<'_> {
         if groove.is_none() && amount.is_none() {
             return Err("give a groove, an amount, or both".into());
         }
-        if let Some(groove) = groove {
-            self.editor.set_pattern_groove(p, groove);
-        }
-        if let Some(amount) = amount {
-            self.editor.set_pattern_groove_amount(p, amount);
-        }
+        self.editor.batch("Set groove", |editor| {
+            if let Some(groove) = groove {
+                editor.set_pattern_groove(p, groove);
+            }
+            if let Some(amount) = amount {
+                editor.set_pattern_groove_amount(p, amount);
+            }
+        });
         Ok(groove_json(&self.library().patterns[p]))
     }
 

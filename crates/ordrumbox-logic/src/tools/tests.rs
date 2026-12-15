@@ -195,6 +195,17 @@ fn the_pattern_groove_is_set_by_name_and_amount() {
 }
 
 #[test]
+fn a_groove_and_its_amount_are_one_undo_step() {
+    let mut b = bench();
+    let before = undo_len(&b);
+    call(&mut b, "setPatternGroove", r#"{"patternName":"rock","groove":"Swing 16th","amount":0.3}"#).unwrap();
+    assert_eq!(undo_len(&b), before + 1);
+    b.editor.undo();
+    let loaded = call(&mut b, "loadPattern", r#"{"patternName":"rock"}"#).unwrap();
+    assert_eq!(get(&loaded, &["groove"]).as_str(), Some("Straight"), "one undo takes both back");
+}
+
+#[test]
 fn patterns_are_listed_and_set() {
     let mut b = bench();
     let created = call(&mut b, "createNewPattern", r#"{"patternName":"house"}"#).unwrap();
