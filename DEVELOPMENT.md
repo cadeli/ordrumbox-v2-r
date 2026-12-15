@@ -239,6 +239,10 @@ Each change of behaviour, with the snapshots it rewrote, or "No snapshot changed
 says what was true when it was written; when a later change undoes part of it, that part is taken out of it, so that
 no two entries contradict each other.
 
+The metronome counts a pattern's beats from the pattern's start each time round (`Pass::offset_ticks`), a song's
+from the song's start, as before: a pattern of 3 beats has its accent on its first beat every round (it moved by a
+beat each round), and a loop cut between beats clicks on the pattern's beats. No snapshot changed.
+
 The synth mixes its oscillators and its noise by one mix (`SynthVoice::noise_mix`): 0 when the Noise card is off,
 else the preset's mix with what the matrix adds, kept in 0–1. A preset with its noise off and a mix above 0 no longer
 plays its oscillators softer, and a matrix route to the noise mix now lowers the oscillators as it raises the noise.

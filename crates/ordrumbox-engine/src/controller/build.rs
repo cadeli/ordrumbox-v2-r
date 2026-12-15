@@ -123,7 +123,12 @@ impl Controller {
             }
         };
         if self.metronome {
-            crate::metronome::add_clicks(&mut pass);
+            // The beats of a song count from its start, a pattern's from its own.
+            let grid_tick = match mode {
+                Mode::Pattern(_) => u64::from(pass.offset_ticks),
+                Mode::Song(_) => pass.first_tick,
+            };
+            crate::metronome::add_clicks(&mut pass, grid_tick);
         }
         let pass = Arc::new(pass);
         self.sent.push_back(pass.clone());

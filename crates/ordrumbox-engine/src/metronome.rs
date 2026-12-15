@@ -1,5 +1,7 @@
 //! The metronome: a short click on every beat of a pass, the first of each
-//! measure higher. It is built into the pass on the UI side, on a strip of its
+//! measure higher. Beats and measures (4 beats) count from the start of the
+//! song, or of the pattern each time round: a pattern of 3 beats has its
+//! accent on its first beat every round. It is built into the pass on the UI side, on a strip of its
 //! own after the tracks' (a synth voice, so no sample is needed), and the audio
 //! thread plays it like any note.
 
@@ -30,9 +32,11 @@ fn click_patch(hz: f64) -> SynthPatch {
     }
 }
 
-/// Add a click on every beat of `pass`. Nothing is added when every strip is
-/// taken by a track.
-pub fn add_clicks(pass: &mut Pass) {
+/// Add a click on every beat of `pass`, which starts at tick `grid_tick` of
+/// what the beats count from: the song's tick, or its pattern's
+/// (`Pass::offset_ticks`). Nothing is added when every strip is taken by a
+/// track.
+pub fn add_clicks(pass: &mut Pass, grid_tick: u64) {
     let strip = pass.strips.len();
     if strip >= MAX_TRACKS || pass.ticks == 0 {
         return;
@@ -41,11 +45,11 @@ pub fn add_clicks(pass: &mut Pass) {
     let patch_base = pass.patches.len();
     pass.patches.extend([click_patch(ACCENT_HZ), click_patch(BEAT_HZ)]);
     let tick = u64::from(TICK);
-    // A pass of a song loop can start and end between beats.
-    let end = pass.first_tick + u64::from(pass.ticks);
-    for beat in pass.first_tick.div_ceil(tick)..end.div_ceil(tick) {
+    // A pass of a loop can start and end between beats.
+    let end = grid_tick + u64::from(pass.ticks);
+    for beat in grid_tick.div_ceil(tick)..end.div_ceil(tick) {
         let accent = beat.is_multiple_of(u64::from(BEATS_PER_MEASURE));
-        let offset = beat * tick - pass.first_tick;
+        let offset = beat * tick - grid_tick;
         let frame = u128::from(offset) * u128::from(pass.frames) / u128::from(pass.ticks);
         pass.events.push(Event {
             frame: u64::try_from(frame).unwrap_or(u64::MAX),
@@ -75,7 +79,7 @@ mod tests {
     #[test]
     fn a_click_falls_on_every_beat_and_the_first_of_a_measure_is_higher() {
         let mut pass = Pass { ticks: TICK * 8, frames: 8000, first_tick: u64::from(TICK) * 4, ..Pass::default() };
-        add_clicks(&mut pass);
+        add_clicks(&mut pass, u64::from(TICK) * 4);
         assert_eq!(pass.strips.len(), 1);
         let frames: Vec<u64> = pass.events.iter().map(|e| e.frame).collect();
         assert_eq!(frames, [0, 1000, 2000, 3000, 4000, 5000, 6000, 7000]);
@@ -95,7 +99,34 @@ mod tests {
     fn no_click_without_a_free_strip() {
         let mut pass =
             Pass { ticks: TICK, frames: 100, strips: vec![StripSettings::default(); MAX_TRACKS], ..Pass::default() };
-        add_clicks(&mut pass);
+        add_clicks(&mut pass, 0);
         assert!(pass.events.is_empty());
+    }
+
+    /// The frame and the patch (0 the accent) of each click of a pass of
+    /// `beats` beats at 1000 frames a beat, from `grid_tick`.
+    fn clicks(beats: u32, grid_tick: u64) -> Vec<(u64, usize)> {
+        let mut pass = Pass { ticks: TICK * beats, frames: u64::from(beats) * 1000, ..Pass::default() };
+        add_clicks(&mut pass, grid_tick);
+        let patch = |sound: &Sound| match sound {
+            Sound::Synth(s) => s.patch,
+            Sound::Sample(_) => usize::MAX,
+        };
+        pass.events.iter().map(|e| (e.frame, patch(&e.sound))).collect()
+    }
+
+    #[test]
+    fn a_pattern_of_three_beats_has_its_accent_on_its_first_beat_every_round() {
+        // Each round of the pattern is a pass that starts at its tick 0.
+        assert_eq!(clicks(3, 0), [(0, 0), (1000, 1), (2000, 1)]);
+    }
+
+    #[test]
+    fn a_pass_cut_between_beats_clicks_on_its_patterns_beats() {
+        // A loop from a beat and a half: the next beats of the pattern are 2 and 3.
+        let half = u64::from(TICK / 2);
+        assert_eq!(clicks(2, 3 * half), [(500, 1), (1500, 1)]);
+        // From beat 3 and a half: beat 4 starts a measure.
+        assert_eq!(clicks(1, 7 * half), [(500, 0)]);
     }
 }
