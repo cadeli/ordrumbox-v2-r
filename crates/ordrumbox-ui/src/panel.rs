@@ -177,6 +177,10 @@ pub enum Id {
     Synth,
     SynthOn,
     SynthStep(Step),
+    /// The sound tab's BASS panel: its preset (BASS presets only), and a
+    /// knob of the preset, by its path (`filter.freq`).
+    BassPreset,
+    BassKnob(&'static str),
     /// The sample bar's load button.
     LoadSample,
     /// A row's label: selects the row.

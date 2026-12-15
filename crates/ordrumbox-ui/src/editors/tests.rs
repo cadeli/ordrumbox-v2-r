@@ -185,6 +185,7 @@ fn view(track: &Track) -> TrackView<'_> {
                 open_hits: 16,
             },
         }),
+        bass: BassView::default(),
     }
 }
 

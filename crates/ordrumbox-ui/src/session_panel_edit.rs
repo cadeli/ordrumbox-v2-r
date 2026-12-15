@@ -106,6 +106,7 @@ impl Session {
             }
             Id::Lfo(i, param) => self.lfo_value(t, i, param, value),
             Id::NoteKnob(key) | Id::NoteFader(key) => self.note_value(t, key, value),
+            Id::BassKnob(path) => self.set_bass_value(t, path, value),
             _ => {}
         }
     }
@@ -352,6 +353,7 @@ impl Session {
                 }
             }
             Id::Synth => self.pick_synth(t, value),
+            Id::BassPreset => self.pick_bass(t, value),
             Id::NoteSpin(key) => match value.parse::<f64>() {
                 Ok(number) => self.note_value(t, key, number),
                 Err(e) => self.message = format!("{}: {value}: {e}", history_label(id)),

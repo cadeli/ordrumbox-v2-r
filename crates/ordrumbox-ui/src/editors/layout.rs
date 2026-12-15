@@ -353,7 +353,10 @@ pub fn track_editor(view: &TrackView, state: &EditorState, area: Rect, scale: Sc
 
     // No card under the tabs: the tab bar already names the tab, and the metal shows.
     rows.y += (TAB_BAR_GAP + CARD_HEAD_GAP) * s;
-    let bottom = tallest_tab_bottom(rows.y, s);
+    // The Sound tab's height is the same whatever its track: laid out here on its own.
+    let mut sound = Rows { x: area.x, w: area.w, y: rows.y, scale: s, items: Vec::new() };
+    sound_tab(&mut sound, view);
+    let bottom = tallest_tab_bottom(rows.y, s).max(sound.y);
     match state.tab {
         EditorTab::Fx => fx_tab(&mut rows, view, state),
         EditorTab::Sound => sound_tab(&mut rows, view),

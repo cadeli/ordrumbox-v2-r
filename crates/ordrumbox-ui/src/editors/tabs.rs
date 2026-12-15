@@ -17,6 +17,7 @@ use crate::theme;
 use ordrumbox_core::{DelayType, Track, num};
 use ordrumbox_engine::strip_settings::delay_beats_used;
 
+use super::bass::bass_panel;
 use super::kit::shape_controls;
 use super::layout::{LED_W, Rows, default_of, grey_out, knob_row_h, row_h, value_spec};
 
@@ -155,6 +156,7 @@ pub(super) fn sound_tab(rows: &mut Rows, view: &TrackView) {
     });
     rows.group("SAMPLE", |rows| sample_group(rows, view));
     synth_cartridge(rows, view);
+    bass_panel(rows, view);
 }
 
 /// The Sound tab's sample card: its shape, Auto sample, the instrument and the sample.

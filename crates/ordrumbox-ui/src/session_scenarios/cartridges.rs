@@ -251,3 +251,52 @@ fn an_arpeggio_s_spin_steps_through_its_directions() {
     let directions = s.note_view(0).arp_direction.values;
     assert_eq!(shown(&s), directions[directions.len() - 1], "from the first, the previous is the last");
 }
+
+/// The session, two of its presets BASS ones.
+fn bass_session() -> Session {
+    let mut s = session();
+    let presets = r#"{"a":{},"sub":{"instrument":"BASS","filter":{"freq":300}},"c":{},"acid":{"instrument":"BASS"}}"#;
+    s.set_asset_synths(SynthPresets::from_json(&json::parse(presets).unwrap()).unwrap());
+    s
+}
+
+#[test]
+fn the_bass_panel_offers_the_bass_presets_and_plays_one() {
+    let mut s = bass_session();
+    // A sample track: the BASS presets after `—`, the knobs out.
+    let bass = s.track_view(0).unwrap().bass;
+    assert_eq!(
+        (bass.presets.values, bass.presets.selected, bass.lit),
+        (vec![String::new(), "sub".into(), "acid".into()], 0, false)
+    );
+    s.set_value(Id::BassKnob("filter.freq"), 900.0);
+    assert!(s.message.contains("no BASS preset"), "{}", s.message);
+    // A pick plays it on the track.
+    s.select(Id::BassPreset, "acid");
+    assert_eq!(plays(&s), (true, Some("acid".into())));
+    let bass = s.track_view(0).unwrap().bass;
+    assert_eq!((bass.presets.values, bass.presets.selected, bass.lit), (vec!["sub".into(), "acid".into()], 1, true));
+    // A preset of another instrument: the panel out again.
+    s.select(Id::Synth, "c");
+    assert!(!s.track_view(0).unwrap().bass.lit);
+}
+
+#[test]
+fn a_bass_knob_edits_the_preset_in_one_undo_step() {
+    let mut s = bass_session();
+    s.select(Id::BassPreset, "sub");
+    let freq = |s: &Session| ordrumbox_engine::synth_model::number(&s.track_view(0).unwrap().bass.draft, "filter.freq");
+    assert_eq!(freq(&s), Some(300.0));
+    // A knob turned: the preset changes, the drag one step.
+    s.set_value(Id::BassKnob("filter.freq"), 500.0);
+    s.set_value(Id::BassKnob("filter.freq"), 800.0);
+    assert_eq!(freq(&s), Some(800.0));
+    let preset = s.synths.presets.get("sub").unwrap().as_object().unwrap().clone();
+    assert_eq!(ordrumbox_engine::synth_model::number(&preset, "filter.freq"), Some(800.0));
+    // The glide lives in a group the preset lacks: it is made.
+    s.set_value(Id::BassKnob("voice.glide"), 0.1);
+    assert_eq!(ordrumbox_engine::synth_model::number(&s.track_view(0).unwrap().bass.draft, "voice.glide"), Some(0.1));
+    s.undo();
+    s.undo();
+    assert_eq!(freq(&s), Some(300.0));
+}

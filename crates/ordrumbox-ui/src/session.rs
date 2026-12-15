@@ -142,6 +142,8 @@ mod session_zoom;
 
 #[path = "session_automation_live.rs"]
 mod session_automation_live;
+#[path = "session_bass.rs"]
+mod session_bass;
 #[path = "session_cartridge.rs"]
 mod session_cartridge;
 #[path = "session_demo_browser.rs"]

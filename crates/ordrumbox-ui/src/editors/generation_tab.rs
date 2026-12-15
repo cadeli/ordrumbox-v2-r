@@ -181,9 +181,9 @@ pub(super) const fn max_len(lens: &[usize]) -> usize {
     max
 }
 
-/// The y under the tallest tab (from `top`, under the main tabs): the Gen
-/// tab's Advanced settings, or the FX tab's strips. The note editor starts
-/// there whatever the tab, so it never moves.
+/// The y under the Gen tab's Advanced settings or the FX tab's strips,
+/// whichever is lower (from `top`, under the main tabs); with the Sound
+/// tab's, where the note editor starts whatever the tab, so it never moves.
 pub(super) fn tallest_tab_bottom(top: i32, scale: Scale) -> i32 {
     let mut rows = Rows { x: 0, w: 0, y: top, scale, items: Vec::new() };
     // The Generate tab: the simple card (Auto, Lock, New line, the part), then Advanced.

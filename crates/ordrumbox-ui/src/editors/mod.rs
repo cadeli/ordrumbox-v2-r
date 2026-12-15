@@ -84,6 +84,8 @@ pub struct TrackView<'a> {
     pub pattern_groove_amount: f64,
     /// A drum track: how it plays its pattern's style.
     pub compose: Option<ComposeView>,
+    /// The Sound tab's BASS panel.
+    pub bass: BassView,
 }
 
 /// What the Compose sub-tab shows of a drum track.
@@ -135,6 +137,7 @@ pub struct KitControls {
     pub shape: Shape,
 }
 
+mod bass;
 mod generation_tab;
 mod kit;
 mod layout;
@@ -145,6 +148,7 @@ mod tabs;
 mod tests;
 mod values;
 
+pub use bass::{BassView, bass_control};
 pub use kit::*;
 pub use layout::*;
 pub use note::*;

@@ -3,6 +3,9 @@
 ## Unreleased
 
 ### New
+- **BASS panel**: the track editor's Sound tab has a BASS panel under the SYNTH cartridge: the BASS synth
+  presets (a pick plays one on the track), then Octave, Glide and Sub, and under them Cutoff, Q, Env, Release
+  and Sat. The knobs edit the preset, as the synth editor does. The track editor is a little taller for it.
 - **Modal kit**: a new experimental kit of struck bodies built from their own resonances: membranes for the
   kick, snare and toms, a wood block, a small bell, metal plates for the hats and crash, and ringing hands for a
   clap. Its ten synth presets, `MOD_*`, stay in the synth editor.

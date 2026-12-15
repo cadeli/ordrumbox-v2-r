@@ -12,7 +12,7 @@ use ordrumbox_engine::{SampleBank, SynthPresets};
 use super::Session;
 use super::session_panel::NoteTarget;
 use super::session_selection::NoteFocus;
-use crate::editors::{self, Choice, ComposeView, KitControls, LFO_TARGETS, NoteView, SampleBar, TrackView};
+use crate::editors::{self, BassView, Choice, ComposeView, KitControls, LFO_TARGETS, NoteView, SampleBar, TrackView};
 use crate::sample_overlay::{Overlay, Shape};
 use crate::view::SoundLabel;
 use ordrumbox_core::drum_taxonomy::instrument_family;
@@ -220,6 +220,7 @@ impl Session {
             self.sample_choice(track, &current_id, &path.or_else(|| track.sample_path.clone()).unwrap_or_default());
 
         let synths = synth_choice(&self.synths.presets, track);
+        let bass = bass_view(&self.synths.presets, track);
 
         let mut lfo = lfo_now(track, self.playback.tick());
         self.show_lanes_on_knobs(t, &mut lfo);
@@ -240,6 +241,7 @@ impl Session {
             bpm,
             pattern_groove_amount,
             compose,
+            bass,
         })
     }
 
@@ -374,16 +376,26 @@ impl Session {
 /// none; whether it plays it is the cartridge's LED).
 pub(super) fn synth_choice(presets: &SynthPresets, track: &Track) -> Choice {
     let mut values: Vec<String> = presets.keys().into_iter().map(str::to_owned).collect();
-    let current = match &track.synth_preset {
-        Some(preset) => Some(preset.clone()),
-        None if track.use_synth => Some(ordrumbox_logic::generate::BASS_PRESET.to_owned()),
-        None => None,
-    };
-    let Some(current) = current else { return Choice { selected: 0, values, labels: Vec::new() } };
-    if !values.contains(&current) {
-        values.push(current.clone());
+    let Some(current) = shown_preset(track) else { return Choice { selected: 0, values, labels: Vec::new() } };
+    if !values.iter().any(|value| value == current) {
+        values.push(current.to_owned());
     }
-    Choice { selected: editors::index_of(&values, &current), values, labels: Vec::new() }
+    Choice { selected: editors::index_of(&values, current), values, labels: Vec::new() }
+}
+
+/// The preset the track's synth cartridge shows: its own, else the bass
+/// preset a synth track without one plays; `None` for a sample track without one.
+fn shown_preset(track: &Track) -> Option<&str> {
+    match &track.synth_preset {
+        Some(preset) => Some(preset),
+        None if track.use_synth => Some(ordrumbox_logic::generate::BASS_PRESET),
+        None => None,
+    }
+}
+
+/// The BASS panel of `track`: lit while it plays a BASS preset.
+pub(super) fn bass_view(presets: &SynthPresets, track: &Track) -> BassView {
+    BassView::of(presets, shown_preset(track).filter(|_| track.use_synth))
 }
 
 /// The values of the track's LFOs at `tick`, the playback's (the LFO step
