@@ -4,7 +4,7 @@
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use ordrumbox_core::json::{self, Object, Value};
+use ordrumbox_core::json::{Object, Value};
 
 use super::Session;
 use super::session_confirm::Pending;
@@ -16,8 +16,12 @@ use crate::store;
 use ordrumbox_core::{Library, ProjectRecord};
 use std::path::Path;
 
+/// The time now, in milliseconds since 1970 (negative for a clock set before).
 fn now_ms() -> f64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0.0, |d| d.as_millis() as f64)
+    match SystemTime::now().duration_since(UNIX_EPOCH) {
+        Ok(since) => since.as_secs_f64() * 1000.0,
+        Err(before) => -before.duration().as_secs_f64() * 1000.0,
+    }
 }
 
 impl Session {
@@ -152,9 +156,9 @@ impl Session {
 
     /// The project file at `path`, read.
     fn project_file(&self, path: &Path) -> Result<ProjectRecord, String> {
-        let text = std::fs::read_to_string(path).map_err(|e| format!("Load failed: {}: {e}", path.display()))?;
-        let value = json::parse(&text).map_err(|e| format!("Load failed: {e}"))?;
-        Library::from_project_record(&value, &self.editor.library().info).ok_or_else(|| "Invalid project file".into())
+        let value = store::load_json(path).map_err(|e| format!("Load failed: {e}"))?;
+        Library::from_project_record(&value, &self.editor.library().info)
+            .ok_or_else(|| format!("Load failed: {}: not a project file", path.display()))
     }
 
     /// Import song: the song of the song file at `path` added to the
@@ -235,6 +239,7 @@ mod tests {
     use crate::menu::Command;
     use crate::picker::Export;
     use crate::session::session_song::tests::{clips, session};
+    use ordrumbox_core::json;
 
     #[test]
     fn save_as_and_export_write_to_the_folder_picked() {
@@ -382,7 +387,11 @@ mod tests {
         s.import_project(&path);
         s.overlay_key(OverlayKey::Move(1));
         s.overlay_key(OverlayKey::Enter);
-        assert_eq!(s.message, "Invalid project file");
+        assert_eq!(s.message, format!("Load failed: {}: not a project file", path.display()));
+        // A file that is not JSON: its path, then why.
+        std::fs::write(&path, "{").unwrap();
+        s.load_project_file(&path);
+        assert!(s.message.starts_with(&format!("Load failed: {}: ", path.display())), "{}", s.message);
         std::fs::remove_dir_all(dir).unwrap();
     }
 
