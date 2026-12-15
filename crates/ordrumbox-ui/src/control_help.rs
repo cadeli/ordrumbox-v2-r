@@ -135,7 +135,11 @@ pub fn help(id: Id) -> Option<Help> {
             ["Record automation", "while the song plays, the mixer's faders, M and S write its automation lanes"]
         }
         Id::Transport => ["Play / Stop", "the pattern in a loop, or the song in song mode"],
-        Id::Master("volume") => ["Master volume", "the whole mix's level, the mixer's master (not undoable)"],
+        Id::Master(crate::master::COMP_BYPASS) => {
+            ["Compressor", "lit: the mix goes through the master's compressor; off: around it"]
+        }
+        Id::Master(key) => crate::output::find(key)?.help,
+        Id::Returns(key) => crate::output::find_return(key)?.help,
         Id::Panic => ["Panic", "every voice cut at once, the notes held let go"],
         Id::PatternList => ["Pattern", "the pattern shown, by style; typing searches every pattern by name"],
         Id::Bpm => ["Tempo", "beats per minute: every pattern's; in the song panel, the song's"],
@@ -203,7 +207,7 @@ const fn song_button_help(button: SongButton) -> Help {
 
 const fn tab_help(tab: EditorTab) -> Help {
     match tab {
-        EditorTab::Fx => ["Effects", "reverb, delay, saturation, filter"],
+        EditorTab::Fx => ["Effects", "reverb, delay, saturation, filter, compressor, ducking, the sends"],
         EditorTab::Sound => ["Sound", "the sample or synth the track plays"],
         EditorTab::Lfo => ["LFO", "a setting moved up and down as it plays"],
         EditorTab::Loop => ["Loop", "steps per beat, loop length, groove"],
@@ -352,7 +356,7 @@ fn setting_help(key: &str) -> Option<Help> {
         "composeLock" => ["Lock", "nothing changes this track: no generation, Evolve or Perform"],
         "hitVariation" | "autoHitVariation" => ["Hit variation", "how much the hits change from loop to loop"],
         "noteVariation" | "autoNoteVariation" => ["Note variation", "how much the notes change from loop to loop"],
-        "probability" => ["Probability", "the chance a note plays, 0 to 1"],
+        "probability" => ["Probability", "the chance a note plays, in %"],
         // Groovy.
         "autoPitchChance" => ["Pitch chance", "a hit changes pitch"],
         "autoVelocityChance" => ["Velocity chance", "a hit gets louder or softer"],

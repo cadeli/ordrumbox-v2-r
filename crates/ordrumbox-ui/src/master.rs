@@ -4,15 +4,18 @@ use ordrumbox_dsp::MasterSettings;
 
 use crate::settings_section::Section;
 
-/// The numeric settings' keys (`compBypass`, a boolean, is apart).
+/// The key of the compressor's bypass, a boolean apart from [`KEYS`].
+pub const COMP_BYPASS: &str = "compBypass";
+
+/// The numeric settings' keys ([`COMP_BYPASS`] is apart).
 pub const KEYS: [&str; 10] =
     ["volume", "preGain", "threshold", "ratio", "attack", "release", "knee", "makeup", "lowcut", "hicut"];
 
 /// `settings.master`.
 pub const SECTION: Section<MasterSettings> =
-    Section::new("master", (&KEYS, &["compBypass"]), field, MasterSettings::clamped);
+    Section::new("master", (&KEYS, &[COMP_BYPASS]), field, MasterSettings::clamped);
 
-/// The field holding setting `key`; `key` is one of [`KEYS`] or `compBypass`.
+/// The field holding setting `key`; `key` is one of [`KEYS`] or [`COMP_BYPASS`].
 #[expect(clippy::panic, reason = "an invariant: `SECTION` asks only for its own keys, each tested")]
 fn field<'a>(master: &'a mut MasterSettings, key: &str) -> &'a mut f32 {
     match key {
@@ -26,7 +29,7 @@ fn field<'a>(master: &'a mut MasterSettings, key: &str) -> &'a mut f32 {
         "makeup" => &mut master.makeup,
         "lowcut" => &mut master.lowcut,
         "hicut" => &mut master.hicut,
-        "compBypass" => &mut master.bypass,
+        COMP_BYPASS => &mut master.bypass,
         _ => panic!("no master setting {key:?}"),
     }
 }

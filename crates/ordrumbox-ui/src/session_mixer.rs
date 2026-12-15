@@ -144,9 +144,9 @@ impl Session {
                 self.click(Spot::Name(t));
                 self.editors.tab = EditorTab::Fx;
             }
-            Id::Master("compBypass") => {
+            Id::Master(master::COMP_BYPASS) => {
                 let bypass = !self.output_panel.master().is_bypassed();
-                self.set_master_value("compBypass", switch_value(bypass));
+                self.set_master_value(master::COMP_BYPASS, switch_value(bypass));
             }
             _ => {}
         }
@@ -307,7 +307,7 @@ fn master_items(settings: &MasterSettings, mixer: &MixerLayout, scale: Scale, it
     let comp = Item::text(strip.bypass.x, strip.bypass.y - 11 * scale, "Comp", theme::muted(), scale);
     items.push(comp.skinned(Skin::Card));
     let kind = Kind::Toggle { on: !settings.is_bypassed() };
-    items.push(Item::new(Some(Id::Master("compBypass")), strip.bypass, kind).skinned(Skin::Card));
+    items.push(Item::new(Some(Id::Master(master::COMP_BYPASS)), strip.bypass, kind).skinned(Skin::Card));
 }
 
 #[cfg(test)]
@@ -329,6 +329,18 @@ mod tests {
         s.toggle_mixer();
         assert!(s.mixer_open());
         s
+    }
+
+    #[test]
+    fn every_control_of_the_mixer_has_a_tooltip() {
+        let s = mixer_session(3);
+        let items = s.panel_layout(SIZE.0, SIZE.1, SIZE.2).items;
+        let ids = items.iter().filter_map(|item| item.id);
+        let mixer =
+            ids.filter(|id| matches!(id, Id::Master(_) | Id::Returns(_) | Id::MixerKnob(..) | Id::MixerToggle(..)));
+        let missing: Vec<Id> = mixer.filter(|&id| crate::control_help::help(id).is_none()).collect();
+        assert!(missing.is_empty(), "no tooltip for {missing:?}");
+        assert!(items.iter().any(|item| item.id == Some(Id::Returns("reverbSpring"))));
     }
 
     fn rect_of(s: &Session, id: Id) -> Rect {
@@ -438,7 +450,7 @@ mod tests {
         wheel_on(&mut s, Id::Master("volume"), -10);
         assert!((s.output_panel.master().master - 0.9).abs() < 1e-6);
         assert!(s.saving.master.pending());
-        let bypass = rect_of(&s, Id::Master("compBypass"));
+        let bypass = rect_of(&s, Id::Master(master::COMP_BYPASS));
         click(&mut s, bypass.x + 2, bypass.y + 2);
         assert_eq!(s.output_panel.master().bypass, 1.0);
         // The levels are faders.

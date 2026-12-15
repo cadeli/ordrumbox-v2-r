@@ -180,7 +180,7 @@ impl Session {
         let mut changed = self.output_panel.master();
         for (key, value) in settings.iter() {
             let at = format!("settings.{key}");
-            if key == "compBypass" {
+            if key == master::COMP_BYPASS {
                 let bypass = value.as_bool().ok_or_else(|| format!("{at}: not true or false ({value})"))?;
                 changed = master::SECTION.set(changed, key, switch_value(bypass));
                 continue;
