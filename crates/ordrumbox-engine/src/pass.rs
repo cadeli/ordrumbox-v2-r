@@ -347,19 +347,10 @@ fn sound_for(
         TrackSound::Sample(sample) => *sample,
     };
     let bank_sample = context.bank.get(sample)?;
-    // The sample's tune and gain trim (`sample.tune`, `sample.gainDb`).
-    let ratio = note.playback_ratio(track) * semitone_ratio(bank_sample.sample.transpose) * lfo_ratio;
-    Some(Sound::Sample(VoiceStart {
-        sample,
-        track: strip,
-        ratio,
-        peak: (note.velocity * bank_sample.sample.gain()) as f32,
-        decay: (bank_sample.sample.used_decay_ms() / 1000.0) as f32,
-        pan: note.playback_pan(track) as f32,
-        delay: 0,
-        length: (note_seconds(bpm, track.steps_per_beat) * note.length_steps) as f32,
-        shape: bank_sample.sample.shape(),
-    }))
+    let ratio = note.playback_ratio(track) * lfo_ratio;
+    let length_seconds = note_seconds(bpm, track.steps_per_beat) * note.length_steps;
+    let start = bank_sample.sample.voice_start(sample, ratio, note.velocity, length_seconds);
+    Some(Sound::Sample(VoiceStart { track: strip, pan: note.playback_pan(track) as f32, ..start }))
 }
 
 /// A one-note pass to audition track `t` at tempo `bpm`: `note` as written,

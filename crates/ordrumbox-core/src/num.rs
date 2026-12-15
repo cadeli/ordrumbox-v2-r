@@ -101,6 +101,14 @@ pub fn db_to_gain(db: f64) -> f64 {
     10f64.powf(db / 20.0)
 }
 
+/// The seconds of `ms` milliseconds, as the audio side reads a duration
+/// (`f32`: `as` rounds to the nearest, which a duration can take).
+#[must_use]
+#[inline]
+pub fn ms_to_seconds(ms: f64) -> f32 {
+    (ms / 1000.0) as f32
+}
+
 /// The decibels of the linear gain (amplitude ratio) `gain`: 1 is 0 dB, 0 is
 /// minus infinity, a negative gain NaN. The caller guards what it cannot take.
 #[must_use]

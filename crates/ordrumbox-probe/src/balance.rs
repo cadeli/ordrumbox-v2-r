@@ -6,7 +6,7 @@
 use ordrumbox_core::instruments::catalog;
 use ordrumbox_core::json::Value;
 use ordrumbox_core::note::DEFAULT_VELOCITY;
-use ordrumbox_dsp::{SampleBuffer, SampleVoice, VoiceStart};
+use ordrumbox_dsp::{SampleBuffer, SampleVoice};
 use ordrumbox_engine::KitSample;
 use ordrumbox_engine::engine::QUANTUM;
 
@@ -38,23 +38,13 @@ pub fn preset_energy_db(preset: &Value) -> Result<f64, String> {
 }
 
 /// The energy of a note of kit sample `sample`, whose sound is `buffer`, at
-/// the default velocity and its gain trim, held [`GATE_SECONDS`].
+/// its tune, the default velocity and its gain trim, held [`GATE_SECONDS`].
 #[must_use]
 pub fn sample_energy_db(sample: &KitSample, buffer: &SampleBuffer) -> f64 {
     let frames = (WINDOW_SECONDS * f64::from(SAMPLE_VOICE_RATE)).round() as usize;
     let (mut left, mut right) = (vec![0.0; frames], vec![0.0; frames]);
     let mut voice = SampleVoice::default();
-    let start = VoiceStart {
-        sample: 0,
-        track: 0,
-        ratio: 1.0,
-        peak: (DEFAULT_VELOCITY * sample.gain()) as f32,
-        decay: (sample.used_decay_ms() / 1000.0) as f32,
-        pan: 0.0,
-        delay: 0,
-        length: GATE_SECONDS as f32,
-        shape: sample.shape(),
-    };
+    let start = sample.voice_start(0, 1.0, DEFAULT_VELOCITY, GATE_SECONDS);
     voice.start(&start, buffer, SAMPLE_VOICE_RATE as f32, 1);
     for (l, r) in left.chunks_mut(QUANTUM).zip(right.chunks_mut(QUANTUM)) {
         voice.render(buffer, l, r);

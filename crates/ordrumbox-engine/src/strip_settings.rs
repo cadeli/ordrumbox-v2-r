@@ -10,6 +10,7 @@
 
 use ordrumbox_core::json::Object;
 use ordrumbox_core::lfo;
+use ordrumbox_core::num::ms_to_seconds;
 use ordrumbox_core::{AutomationTarget, DelayType, FilterType, Note, ReverbType, SaturationType, Track};
 use ordrumbox_dsp::slope::FilterMode;
 use ordrumbox_dsp::strip::{DelayMode, Saturation};
@@ -113,12 +114,12 @@ pub fn strip_settings(track: &Track, bpm: f64) -> StripSettings {
     s.comp_mix = fraction(track.comp_mix) as f32;
     s.comp_threshold_db = finite_or(track.comp_threshold_db, defaults.comp_threshold_db) as f32;
     s.comp_ratio = finite_or(track.comp_ratio, defaults.comp_ratio) as f32;
-    s.comp_attack_seconds = (finite_or(track.comp_attack_ms, defaults.comp_attack_ms) / 1000.0) as f32;
-    s.comp_release_seconds = (finite_or(track.comp_release_ms, defaults.comp_release_ms) / 1000.0) as f32;
+    s.comp_attack_seconds = ms_to_seconds(finite_or(track.comp_attack_ms, defaults.comp_attack_ms));
+    s.comp_release_seconds = ms_to_seconds(finite_or(track.comp_release_ms, defaults.comp_release_ms));
 
     // Sidechain ducking (the engine gives the strip its key).
     s.duck_amount = fraction(track.duck_amount) as f32;
-    s.duck_release_seconds = (finite_or(track.duck_release_ms, defaults.duck_release_ms) / 1000.0) as f32;
+    s.duck_release_seconds = ms_to_seconds(finite_or(track.duck_release_ms, defaults.duck_release_ms));
 
     // Saturation.
     let amount = if track.saturation_on { fraction(track.saturation_mix) } else { 0.0 };

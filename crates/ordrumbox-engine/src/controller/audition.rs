@@ -3,6 +3,8 @@
 
 use ordrumbox_core::json::Value;
 use ordrumbox_core::steps::semitone_ratio;
+use ordrumbox_dsp::synth::patch::SynthPatch;
+use ordrumbox_dsp::{StripSettings, VoiceStart};
 
 use super::Controller;
 use crate::pass::{Event, Pass, Sound, SynthStart};
@@ -24,22 +26,9 @@ impl Controller {
     /// centred, through a neutral strip (the first track's while playing).
     pub fn audition_sample(&mut self, index: usize, semitones: f64) {
         let Some(sample) = self.sources.bank.get(index) else { return };
-        let voice = ordrumbox_dsp::VoiceStart {
-            sample: index,
-            track: 0,
-            ratio: semitone_ratio(sample.sample.transpose + semitones),
-            peak: sample.sample.gain() as f32,
-            // No decay envelope, but for a loop, which only the decay ends.
-            decay: if sample.sample.looping {
-                (sample.sample.used_decay_ms() / 1000.0) as f32
-            } else {
-                NO_DECAY_SECONDS
-            },
-            pan: 0.0,
-            delay: 0,
-            length: 0.0,
-            shape: sample.sample.shape(),
-        };
+        let start = sample.sample.voice_start(index, semitone_ratio(semitones), 1.0, 0.0);
+        // No decay envelope, but for a loop, which only the decay ends.
+        let voice = if sample.sample.looping { start } else { VoiceStart { decay: NO_DECAY_SECONDS, ..start } };
         self.post_preview(single_event_pass(Sound::Sample(voice), Vec::new()));
     }
 
@@ -53,7 +42,7 @@ impl Controller {
 }
 
 /// A one-frame pass that starts `sound` at once on a neutral strip.
-fn single_event_pass(sound: Sound, patches: Vec<ordrumbox_dsp::synth::patch::SynthPatch>) -> Pass {
+fn single_event_pass(sound: Sound, patches: Vec<SynthPatch>) -> Pass {
     Pass {
         frames: 1,
         ticks: 1,
@@ -68,7 +57,7 @@ fn single_event_pass(sound: Sound, patches: Vec<ordrumbox_dsp::synth::patch::Syn
             lock: None,
             place: None,
         }],
-        strips: vec![ordrumbox_dsp::StripSettings::default()],
+        strips: vec![StripSettings::default()],
         patches,
         ..Pass::default()
     }

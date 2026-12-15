@@ -5,9 +5,10 @@ use std::sync::Arc;
 
 use ordrumbox_core::instruments::{NOT_FOUND, catalog};
 use ordrumbox_core::json::{Object, Value};
-use ordrumbox_core::num::db_to_gain;
+use ordrumbox_core::num::{db_to_gain, ms_to_seconds};
+use ordrumbox_core::steps::semitone_ratio;
 use ordrumbox_core::{Issue, SetField, json_record};
-use ordrumbox_dsp::{SampleBuffer, SampleShape};
+use ordrumbox_dsp::{SampleBuffer, SampleShape, VoiceStart};
 
 use crate::wav;
 
@@ -109,21 +110,42 @@ impl KitSample {
     }
 
     /// How the sample is read and shaped.
+    #[must_use]
     pub fn shape(&self) -> SampleShape {
         SampleShape {
-            start: (self.start_ms / 1000.0) as f32,
-            end: self.end_ms.map(|end| (end / 1000.0) as f32),
+            start: ms_to_seconds(self.start_ms),
+            end: self.end_ms.map(ms_to_seconds),
             reverse: self.reverse,
             looping: self.looping,
-            loop_start: self.loop_start_ms.map(|ms| (ms / 1000.0) as f32),
-            loop_end: self.loop_end_ms.map(|ms| (ms / 1000.0) as f32),
-            attack: (self.used_attack_ms() / 1000.0) as f32,
-            hold: (self.hold_ms / 1000.0) as f32,
+            loop_start: self.loop_start_ms.map(ms_to_seconds),
+            loop_end: self.loop_end_ms.map(ms_to_seconds),
+            attack: ms_to_seconds(self.used_attack_ms()),
+            hold: ms_to_seconds(self.hold_ms),
             gated: self.gated,
         }
     }
 
+    /// The voice that plays this sample, `index` in the bank: at `ratio`
+    /// times its tune (`transpose`), at `velocity` times its gain trim, held
+    /// `length_seconds` (a gated shape reads it), with its decay and shape;
+    /// into the first strip, centred, at once.
+    #[must_use]
+    pub fn voice_start(&self, index: usize, ratio: f64, velocity: f64, length_seconds: f64) -> VoiceStart {
+        VoiceStart {
+            sample: index,
+            track: 0,
+            ratio: ratio * semitone_ratio(self.transpose),
+            peak: (velocity * self.gain()) as f32,
+            decay: ms_to_seconds(self.used_decay_ms()),
+            pan: 0.0,
+            delay: 0,
+            length: length_seconds as f32,
+            shape: self.shape(),
+        }
+    }
+
     /// Linear gain of the trim.
+    #[must_use]
     pub fn gain(&self) -> f64 {
         db_to_gain(self.gain_db)
     }
@@ -146,6 +168,7 @@ impl KitSample {
 
     /// The entry as kits.json holds it: name, key and path, then the values
     /// that differ from their default.
+    #[must_use]
     pub fn to_json(&self) -> Value {
         let mut o = Object::new();
         for (key, value, is_default) in self.table_fields() {
@@ -181,6 +204,7 @@ fn sample_entries(value: &Value) -> Option<&[Value]> {
     ["samples", "instruments"].iter().find_map(|key| value.get(key).and_then(Value::as_array))
 }
 
+/// A kit of kits.json: its name and its samples.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Kit {
     pub name: String,
@@ -254,6 +278,8 @@ impl Kit {
         Some(Self { name, samples, removed, extra })
     }
 
+    /// The kit as kits.json holds it: its name, the keys it was read with, its samples.
+    #[must_use]
     pub fn to_json(&self) -> Value {
         let mut o = Object::new();
         o.insert("name", Value::from(self.name.as_str()));
@@ -329,6 +355,7 @@ pub fn kits_from_json(value: &Value) -> Result<KitsRead, String> {
 }
 
 /// kits.json from kits.
+#[must_use]
 pub fn kits_to_json(kits: &[Kit]) -> Value {
     Value::Array(kits.iter().map(Kit::to_json).collect())
 }
@@ -400,6 +427,7 @@ impl SampleBank {
         self.samples.iter().position(|s| s.sample.path == path)
     }
 
+    /// The sample at `index` of the bank; `None` past its end.
     #[must_use]
     pub fn get(&self, index: usize) -> Option<&BankSample> {
         self.samples.get(index)
@@ -410,6 +438,16 @@ impl SampleBank {
 mod tests {
     use super::*;
     use ordrumbox_core::json;
+
+    #[test]
+    fn a_voice_plays_the_sample_at_its_tune_gain_and_decay() {
+        let sample = KitSample { transpose: 12.0, gain_db: -6.0, decay_ms: Some(250.0), ..KitSample::default() };
+        let start = sample.voice_start(3, 1.5, 0.5, 0.2);
+        assert_eq!((start.sample, start.track, start.pan, start.delay), (3, 0, 0.0, 0));
+        assert!((start.ratio - 3.0).abs() < 1e-12, "an octave up, times 1.5: {}", start.ratio);
+        assert!((f64::from(start.peak) - 0.5 * db_to_gain(-6.0)).abs() < 1e-6);
+        assert_eq!((start.decay, start.length), (0.25, 0.2));
+    }
 
     #[test]
     fn a_sample_value_of_the_wrong_type_takes_its_default_and_is_said() {
