@@ -229,18 +229,27 @@ impl SynthVoice {
         self.noise_held
     }
 
-    /// The next sample of filtered noise, at its level in the mix.
+    /// The noise's level in the mix this sample, 0–1: 0 when the noise is
+    /// off, else its mix with what the matrix adds. The oscillators take
+    /// the rest, so the two always sum to one.
     #[inline]
-    pub(super) fn noise(&mut self, p: &SynthPatch, b: &Block, mods: &Mods) -> f64 {
+    pub(super) fn noise_mix(p: &SynthPatch, mods: &Mods) -> f64 {
+        if p.bypass.noise { 0.0 } else { within(modulated(mods, p.noise_mix, Slot::NoiseMix), 0.0, 1.0) }
+    }
+
+    /// The next sample of filtered noise, at its level `mix` in the mix
+    /// (`noise_mix`). The filter's coefficients are the block's unless the
+    /// matrix moves its cutoff or its Q this sample.
+    #[inline]
+    pub(super) fn noise(&mut self, p: &SynthPatch, b: &Block, mods: &Mods, mix: f64) -> f64 {
         self.rng = xorshift32(self.rng);
         if p.bypass.noise {
             return 0.0;
         }
-        let level = within(modulated(mods, p.noise_mix, Slot::NoiseMix), 0.0, 1.0);
-        let raw = self.noise_source(p, b, mods) * level;
-        let freq = modulated(mods, p.noise_filter_freq, Slot::NoiseFreq);
-        let q = within(modulated(mods, p.noise_filter_q, Slot::NoiseQ), crate::SYNTH_MIN_Q, crate::SYNTH_MAX_Q);
-        let coefficients = if freq != p.noise_filter_freq || q != p.noise_filter_q {
+        let raw = self.noise_source(p, b, mods) * mix;
+        let coefficients = if is_moved(mods, Slot::NoiseFreq) || is_moved(mods, Slot::NoiseQ) {
+            let freq = modulated(mods, p.noise_filter_freq, Slot::NoiseFreq);
+            let q = within(modulated(mods, p.noise_filter_q, Slot::NoiseQ), crate::SYNTH_MIN_Q, crate::SYNTH_MAX_Q);
             coefficients(cutoff_coefficient(freq, b.sample_rate), 1.0 / q)
         } else {
             b.noise_coefficients

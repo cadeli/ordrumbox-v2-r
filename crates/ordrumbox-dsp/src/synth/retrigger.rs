@@ -47,7 +47,7 @@ impl SynthVoice {
         self.pitch_fall = PitchFall::START;
         self.note_start = time;
         // Seeded again: an LFO that restarts with each note starts with this one.
-        self.lfo_seeded = false;
+        self.is_lfo_seeded = false;
     }
 
     /// Semitones from the pitch of `patch` to the one this voice sounds now

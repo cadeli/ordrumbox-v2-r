@@ -239,6 +239,13 @@ Each change of behaviour, with the snapshots it rewrote, or "No snapshot changed
 says what was true when it was written; when a later change undoes part of it, that part is taken out of it, so that
 no two entries contradict each other.
 
+The synth mixes its oscillators and its noise by one mix (`SynthVoice::noise_mix`): 0 when the Noise card is off,
+else the preset's mix with what the matrix adds, kept in 0–1. A preset with its noise off and a mix above 0 no longer
+plays its oscillators softer, and a matrix route to the noise mix now lowers the oscillators as it raises the noise.
+Of the factory presets, the 18 with such a route (congas, bongos, `MTL_RIMSHOT`, `MOD_*`…) play up to 1 dB softer
+(RMS, `ordrumbox-probe preset --all`); the kits rendered from them are unchanged. Rewrote
+`ordrumbox-dsp/tests/fixtures/synth_renders.bin` (PIANO, PIANO_variant, busy_17, bypassed).
+
 `CHIP_BRASS` (`masterVolume` 0.31 → 0.25), `ELEC_BASS` and `ELEC_LEAD` (0.6 → 0.55) play about 2 dB and 0.8 dB
 softer, and the bass of `8bits` (`bass-c3.wav`, `gainDb` −5.4 → −7.6) 2.2 dB softer: every melodic preset and kit
 sample is again under the ceiling of `ordrumbox-probe/tests/shipped.rs` (−24 dB). No sample added or removed,

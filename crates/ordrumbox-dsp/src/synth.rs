@@ -209,7 +209,7 @@ impl<'a> Block<'a> {
 /// One playing synth note.
 #[derive(Debug, Clone)]
 pub struct SynthVoice {
-    active: bool,
+    is_active: bool,
     track: usize,
     serial: u64,
     patch: SynthPatch,
@@ -241,7 +241,7 @@ pub struct SynthVoice {
     /// envelopes' last levels, and the value drawn for the note.
     sources: SourceValues,
     lfo_phase: [f64; 2],
-    lfo_seeded: bool,
+    is_lfo_seeded: bool,
     filter: Svf,
     /// Second filter stage (24 dB/oct only).
     filter_2: Svf,
@@ -265,7 +265,7 @@ impl Default for SynthVoice {
         sine_table();
         wavetables();
         Self {
-            active: false,
+            is_active: false,
             track: 0,
             serial: 0,
             patch: SynthPatch::default(),
@@ -284,7 +284,7 @@ impl Default for SynthVoice {
             noise_held: 0.0,
             sources: SourceValues::default(),
             lfo_phase: [0.0; 2],
-            lfo_seeded: false,
+            is_lfo_seeded: false,
             filter: Svf::default(),
             filter_2: Svf::default(),
             filter_right: Svf::default(),
@@ -304,7 +304,7 @@ impl SynthVoice {
     /// Whether the voice is playing (an idle one is a free slot).
     #[must_use]
     pub fn is_active(&self) -> bool {
-        self.active
+        self.is_active
     }
 
     /// The track the voice plays for.
@@ -323,7 +323,7 @@ impl SynthVoice {
     /// is given), on a fresh voice.
     pub fn start(&mut self, patch: &SynthPatch, track: usize, start_time: f64, serial: u64) {
         *self = Self {
-            active: true,
+            is_active: true,
             track,
             serial,
             patch: *patch,
@@ -354,14 +354,14 @@ impl SynthVoice {
     /// Release the note at `time` (seconds, same clock), replacing any release
     /// already set.
     pub fn release_at(&mut self, time: f64) {
-        if self.active {
+        if self.is_active {
             self.release_time = Some(time);
         }
     }
 
     /// Stop now (a PANIC): the voice makes no sound from the next block on.
     pub fn silence(&mut self) {
-        self.active = false;
+        self.is_active = false;
     }
 
     /// ADD the next `left.len()` frames to `left`/`right`; `first_frame` is
@@ -369,7 +369,7 @@ impl SynthVoice {
     /// The random wave of the oscillators holds frames of `source`, one a
     /// cycle; with no frame, it draws pseudo-random values.
     pub fn render(&mut self, sample_rate: f32, first_frame: u64, source: &[f32], left: &mut [f32], right: &mut [f32]) {
-        if !self.active {
+        if !self.is_active {
             return;
         }
         let patch = self.patch;
@@ -390,7 +390,7 @@ impl SynthVoice {
             *out_right += (y[1] * block.pan_right) as f32;
         }
         if self.env.is_idle() {
-            self.active = false;
+            self.is_active = false;
         }
     }
 
@@ -398,7 +398,7 @@ impl SynthVoice {
     /// them, faded in over their delay.
     #[inline]
     fn step_lfos(&mut self, p: &SynthPatch, b: &Block, time: f64) {
-        if self.lfo_seeded {
+        if self.is_lfo_seeded {
             self.lfo_phase[0] += b.lfo_steps[0];
             self.lfo_phase[1] += b.lfo_steps[1];
         } else {
@@ -406,7 +406,7 @@ impl SynthVoice {
             let since_note = time - self.note_start;
             let seed = |lfo: &SynthLfo| if lfo.is_retriggered { since_note * lfo.freq } else { time * lfo.freq };
             self.lfo_phase = [seed(&p.lfo1), seed(&p.lfo2)];
-            self.lfo_seeded = true;
+            self.is_lfo_seeded = true;
         }
         for ((wave, phase), value) in b.matrix_lfo_waves.iter().zip(self.lfo_phase).zip(&mut self.sources.lfo) {
             *value = wave.map_or(0.0, |wave| lfo::wave(phase, wave));
@@ -424,7 +424,7 @@ impl SynthVoice {
     /// Whether the voice plays a note not yet released at `time` (seconds on the engine clock).
     #[must_use]
     pub fn is_held(&self, time: f64) -> bool {
-        self.active && !self.is_released(time)
+        self.is_active && !self.is_released(time)
     }
 
     /// Whether the note's release has come at `time`.
@@ -464,8 +464,10 @@ impl SynthVoice {
             }
         }
         let oscillators = self.oscillators(p, b, mods, frequencies, gains);
-        let noise = self.noise(p, b, mods);
-        let mut dry = [oscillators[0] * (1.0 - p.noise_mix) + noise, oscillators[1] * (1.0 - p.noise_mix) + noise];
+        let noise_mix = Self::noise_mix(p, mods);
+        let noise = self.noise(p, b, mods, noise_mix);
+        let oscillator_mix = 1.0 - noise_mix;
+        let mut dry = [oscillators[0] * oscillator_mix + noise, oscillators[1] * oscillator_mix + noise];
 
         let drive = within(modulated(mods, p.drive, Slot::Drive), 0.0, 1.0);
         if drive > SILENT {
@@ -771,12 +773,14 @@ mod tests {
         assert_ne!(note(3), note(4));
     }
 
+    /// A patch of one oscillator with `route` in the matrix.
     fn routed(route: MatrixRoute) -> SynthPatch {
         let mut matrix = [MatrixRoute::default(); MATRIX_SIZE];
         matrix[3] = route;
         SynthPatch { osc_gain: [1.0, 0.0, 0.0], matrix, ..SynthPatch::default() }
     }
 
+    /// The largest magnitude of `out`.
     fn peak(out: &[f32]) -> f32 {
         out.iter().fold(0.0, |peak, s| peak.max(s.abs()))
     }
@@ -787,6 +791,26 @@ mod tests {
         let silent_routes =
             routed(MatrixRoute { source: MatrixSource::Lfo1, target: MatrixTarget::Volume, amount: 0.0 });
         assert_eq!(held(plain, 2_000), held(silent_routes, 2_000));
+    }
+
+    #[test]
+    fn a_noise_turned_off_leaves_the_oscillators_whole() {
+        let noise_off = SynthBypass { noise: true, ..SynthBypass::default() };
+        let tone = |noise_mix| {
+            held(SynthPatch { osc_gain: [1.0, 0.0, 0.0], noise_mix, bypass: noise_off, ..SynthPatch::default() }, 2_000)
+        };
+        assert_eq!(tone(0.5), tone(0.0));
+    }
+
+    #[test]
+    fn the_matrix_raises_the_noise_and_lowers_the_oscillators() {
+        let all_noise = held(
+            SynthPatch { osc_gain: [1.0, 0.0, 0.0], noise_mix: 1.0, velocity: 1.0, ..SynthPatch::default() },
+            2_000,
+        );
+        let route = MatrixRoute { source: MatrixSource::Velocity, target: MatrixTarget::NoiseMix, amount: 1.0 };
+        let routed_noise = held(SynthPatch { noise_mix: 0.0, velocity: 1.0, ..routed(route) }, 2_000);
+        assert_eq!(routed_noise, all_noise);
     }
 
     #[test]
