@@ -735,8 +735,8 @@ mod tests {
         s.track_menu(0, 10, 10);
         s.pick_labelled("Loop length >");
         assert_eq!(labels(&s)[0], "Whole track (12 steps) *");
-        s.pick_labelled("5 steps");
-        assert_eq!(s.track(0).unwrap().loop_steps, Some(5));
+        s.pick_labelled("2 beats (6 steps)");
+        assert_eq!(s.track(0).unwrap().loop_steps, Some(6));
         s.undo();
         assert_eq!(s.track(0).unwrap().loop_steps, None, "one undo step");
         s.undo();
