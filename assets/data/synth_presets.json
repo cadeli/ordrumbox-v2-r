@@ -2,7 +2,7 @@
   "BASS_ANALOG": {
     "instrument": "BASS",
     "style": "funk",
-    "masterVolume": 0.46,
+    "masterVolume": 0.41,
     "vco1": {
       "gain": 0.7,
       "octave": -1,
@@ -90,7 +90,7 @@
   "BASS_SQUARE": {
     "instrument": "BASS",
     "style": "electro",
-    "masterVolume": 0.44,
+    "masterVolume": 0.35,
     "vco1": {
       "gain": 0.8,
       "octave": -1,
@@ -259,7 +259,7 @@
   "BASS_PLUCK": {
     "instrument": "BASS",
     "style": "house",
-    "masterVolume": 0.78,
+    "masterVolume": 0.7,
     "vco1": {
       "gain": 0.7,
       "octave": -1,
@@ -428,7 +428,7 @@
   "BASS_FM": {
     "instrument": "BASS",
     "style": "pop",
-    "masterVolume": 0.39,
+    "masterVolume": 0.31,
     "vco1": {
       "gain": 0.9,
       "octave": -1,
@@ -514,7 +514,7 @@
   "SYNTHLEAD_SAW": {
     "instrument": "SYNTHLEAD",
     "style": "electro",
-    "masterVolume": 0.5,
+    "masterVolume": 0.46,
     "vco1": {
       "gain": 0.6,
       "octave": 0,
@@ -1123,7 +1123,7 @@
   "ORGAN_DRAWBAR": {
     "instrument": "ORGAN",
     "style": "jazz",
-    "masterVolume": 0.53,
+    "masterVolume": 0.47,
     "vco1": {
       "gain": 0.6,
       "octave": 0,
@@ -13662,7 +13662,7 @@
   "SR601_BASS": {
     "instrument": "BASS",
     "style": "60s",
-    "masterVolume": 0.55,
+    "masterVolume": 0.41,
     "vco1": {
       "gain": 0.8,
       "octave": -1,
@@ -13749,7 +13749,7 @@
   "SR601_LEAD": {
     "instrument": "SYNTHLEAD",
     "style": "60s",
-    "masterVolume": 0.32,
+    "masterVolume": 0.26,
     "vco1": {
       "gain": 0.6,
       "octave": 0,

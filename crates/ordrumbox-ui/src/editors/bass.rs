@@ -1,5 +1,5 @@
-//! The Sound tab's BASS panel: the track's bass preset on a screen, then its
-//! pitch and body on one row, its timbre and dynamics on the next. Every
+//! The Sound tab's BASS panel: the track's bass preset on a screen, then how
+//! it is played (octave, glide, accent) on one row, its filter on the next. Every
 //! control edits the preset, which every track that plays it hears.
 
 use super::layout::{Rows, grey_out, knob_row_h};
@@ -10,7 +10,7 @@ use ordrumbox_core::json::Object;
 use ordrumbox_engine::synth_model as model;
 use ordrumbox_engine::synth_preset::SynthPresets;
 use ordrumbox_engine::synth_preset::tags::Facet;
-use ordrumbox_engine::synth_preset::{GLIDE_MAX, RELEASE_MAX};
+use ordrumbox_engine::synth_preset::{DECAY_MAX, GLIDE_MAX};
 
 /// The instrument tag of the presets the panel offers.
 pub const BASS_TAG: &str = "BASS";
@@ -65,12 +65,12 @@ pub struct BassControl {
 }
 
 const OCTAVE: BassControl = BassControl {
-    path: "vco1.octave",
+    path: model::PRESET_OCTAVE,
     label: "Octave",
-    format: Format::Plain,
+    format: Format::SignedPlain,
     spec: Spec::knob(-2.0, 2.0, 1.0, 0.0),
     unit: "",
-    help: "the main oscillator's octave, -2 to +2",
+    help: "the preset's octave, -2 to +2: every oscillator moves with the first",
 };
 
 const GLIDE: BassControl = BassControl {
@@ -82,13 +82,13 @@ const GLIDE: BassControl = BassControl {
     help: "how long a note takes to slide from the one before it (a mono or legato preset)",
 };
 
-const SUB: BassControl = BassControl {
-    path: "subGain",
-    label: "Sub",
+const ACCENT: BassControl = BassControl {
+    path: "voice.accent",
+    label: "Accent",
     format: Format::Fmt,
     spec: Spec::knob(0.0, 1.0, 0.01, 0.0),
     unit: "",
-    help: "the level of the sub-oscillator under the main one",
+    help: "how much louder and brighter a loud note plays: the filter opens with the velocity",
 };
 
 const CUTOFF: BassControl = BassControl {
@@ -118,13 +118,13 @@ const ENV: BassControl = BassControl {
     help: "how far the filter envelope opens the filter",
 };
 
-const RELEASE: BassControl = BassControl {
-    path: "envelope.release",
-    label: "Release",
+const DECAY: BassControl = BassControl {
+    path: "filterEnv.decay",
+    label: "Decay",
     format: Format::Fmt,
-    spec: Spec::knob(0.001, RELEASE_MAX, 0.001, 0.05).log_full_travel(),
+    spec: Spec::knob(0.001, DECAY_MAX, 0.001, 0.2).log_full_travel(),
     unit: "s",
-    help: "how long the note rings after it is let go",
+    help: "how fast the filter envelope closes the filter after the attack: short, a pluck",
 };
 
 const SAT: BassControl = BassControl {
@@ -136,11 +136,11 @@ const SAT: BassControl = BassControl {
     help: "the filter's drive: how hard the sound is pushed into it",
 };
 
-/// The first row, after the preset: the pitch and the body.
-pub(super) const BASS_ROW_1: [BassControl; 3] = [OCTAVE, GLIDE, SUB];
+/// The first row, after the preset: how the preset is played.
+pub(super) const BASS_ROW_1: [BassControl; 3] = [OCTAVE, GLIDE, ACCENT];
 
-/// The second row: the timbre and the dynamics.
-pub(super) const BASS_ROW_2: [BassControl; 5] = [CUTOFF, RESONANCE, ENV, RELEASE, SAT];
+/// The second row: the filter, its envelope and its drive.
+pub(super) const BASS_ROW_2: [BassControl; 5] = [CUTOFF, RESONANCE, ENV, DECAY, SAT];
 
 /// Knobs of a row of the BASS panel: the preset's screen takes two.
 const BASS_SLOTS: i32 = 5;

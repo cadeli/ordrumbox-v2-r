@@ -239,6 +239,17 @@ Each change of behaviour, with the snapshots it rewrote, or "No snapshot changed
 says what was true when it was written; when a later change undoes part of it, that part is taken out of it, so that
 no two entries contradict each other.
 
+The synth's drive (`filter.drive`, `ordrumbox-dsp/src/synth/drive.rs`) has two stages. Before the filter, a soft
+clipper (a rational `tanh`) driven by `16^drive`, up to +24 dB; after it, a lighter and lopsided one (`4^drive`, even
+harmonics) and a DC blocker at 10 Hz. Each stage holds a signal at 0.5 where it is, and is mixed with the dry signal
+under a drive of 0.2. It replaces one soft knee before the filter (up to ×4.5), which added almost nothing to a saw or a
+square, made the voice louder as it rose, and took about 3 dB off as soon as the drive left 0. The presets with a small
+drive play at their level without that step: `BASS_ANALOG` (`masterVolume` 0.46 → 0.41), `BASS_SQUARE` (0.44 →
+0.35), `BASS_PLUCK` (0.78 → 0.7), `BASS_FM` (0.39 → 0.31), `SYNTHLEAD_SAW` (0.5 → 0.46), `ORGAN_DRAWBAR` (0.53 →
+0.47), `SR601_BASS` (0.55 → 0.41) and `SR601_LEAD` (0.32 → 0.26) are back under the ceiling of
+`ordrumbox-probe/tests/shipped.rs` (−24 dB). The kits rendered from presets are unchanged. Rewrote
+`ordrumbox-dsp/tests/fixtures/synth_renders.bin` and `ordrumbox-engine/tests/fixtures/pattern_renders.bin`.
+
 A Perform ghost note takes the pitch of the span it falls in: a transposition whose span holds its tick moves it, as
 it moves the notes there (`Pass::rework_notes`); it played at the pitch of the note it copies. No snapshot changed.
 
@@ -492,7 +503,7 @@ Synth editor and presets (review); no snapshot changed:
 - Turning the envelope back on writes no `_resetEnv` (nothing read it); a preset that holds one loses it when opened.
 - The filter curve's LFO band is the range the LFOs sweep around the cutoff set: it stays put as they move, and the
   routes of an LFO add up (two at 0.5 sweep a full swing).
-- The scope plays as the voice does: its saturation is the voice's (`dsp::synth::saturate`, the drive held to 0–1 and
+- The scope plays as the voice does: its saturation is the voice's first stage (`dsp::synth::saturate`, the drive held to 0–1 and
   moved by the LFOs), its FM the voice's routings, the algorithm rounded (2.6 is 3); a value the preset lacks plays
   as the voice plays it (an oscillator without a gain is silent, the master at 0.8), and a top-level `drive` is not
   read. The filter curve takes the voice's fallbacks too (1000 Hz, Q 0.7, 12 dB/oct).

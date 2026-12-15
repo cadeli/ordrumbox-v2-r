@@ -28,8 +28,13 @@ impl Session {
         }
         let Some(key) = view.presets.values.get(view.presets.selected).cloned() else { return };
         let mut draft = view.draft;
-        model::implicit_enable(&mut draft, path);
-        if !model::set(&mut draft, path, Value::from(value)) {
+        let changed = if path == model::PRESET_OCTAVE {
+            model::set_preset_octave(&mut draft, value)
+        } else {
+            model::implicit_enable(&mut draft, path);
+            model::set(&mut draft, path, Value::from(value))
+        };
+        if !changed {
             return;
         }
         let label = editors::bass_control(path).map_or(path, |control| control.label);

@@ -27,9 +27,11 @@ mod power;
 pub use power::*;
 mod extras;
 mod implicit;
+mod octave;
 use extras::{EXTRA_FIELDS, EXTRA_GROUPS, is_extra};
 pub use extras::{EXTRA_METAS, SHORT_LABELS, SWITCHES, extra_default, extra_value};
 pub use implicit::implicit_enable;
+pub use octave::{PRESET_OCTAVE, set_preset_octave};
 /// Each group's defaults, in order.
 const DEFAULTS: &str = r#"{"masterVolume":0.8,"subGain":0,
     "vco1":{"gain":1,"octave":0,"detune":0,"wave":"sine"},

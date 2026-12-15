@@ -4,8 +4,8 @@
 
 ### New
 - **BASS panel**: the track editor's Sound tab has a BASS panel under the SYNTH cartridge: the BASS synth
-  presets (a pick plays one on the track), then Octave, Glide and Sub, and under them Cutoff, Q, Env, Release
-  and Sat. The knobs edit the preset, as the synth editor does. The track editor is a little taller for it.
+  presets (a pick plays one on the track), then Octave (the whole preset), Glide and Accent, and under them
+  Cutoff, Q, Env, Decay (the filter envelope's) and Sat. The knobs edit the preset, as the synth editor does. The track editor is a little taller for it.
 - **Modal kit**: a new experimental kit of struck bodies built from their own resonances: membranes for the
   kick, snare and toms, a wood block, a small bell, metal plates for the hats and crash, and ringing hands for a
   clap. Its ten synth presets, `MOD_*`, stay in the synth editor.
@@ -37,6 +37,10 @@
   The keyboard's repeat no longer presses Shift+F5 to Shift+F9 again and again.
 
 ### Changed
+- **Synth drive**: the drive (the filter's D fader, the BASS panel's Sat) is much stronger and keeps the level: the
+  sound pushed up to +24 dB into the filter, and bent again after it, so that a bass filtered low still sounds
+  driven, saws and squares included. It starts from the clean sound. Eight presets with a little drive have their
+  volume set again, to play about as loud as before (BASS_SQUARE, BASS_FM, SR601_BASS…).
 - **Electro and 8bits kits**: rendered again by the synth, from presets you can open in the synth editor:
   `ELEC_*` for electro (thirteen new ones) and `CHIP_*` for 8bits (seven new ones beside the former seven). They
   sound as before, a little cleaner, and end sooner.

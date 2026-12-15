@@ -300,3 +300,22 @@ fn a_bass_knob_edits_the_preset_in_one_undo_step() {
     s.undo();
     assert_eq!(freq(&s), Some(300.0));
 }
+
+#[test]
+fn the_bass_octave_moves_every_oscillator() {
+    let mut s = bass_session();
+    s.select(Id::BassPreset, "sub");
+    let octaves = |s: &Session| {
+        let draft = s.track_view(0).unwrap().bass.draft;
+        ["vco1", "vco2", "vco3"].map(|vco| ordrumbox_engine::synth_model::number(&draft, &format!("{vco}.octave")))
+    };
+    assert_eq!(octaves(&s), [Some(0.0); 3]);
+    s.set_value(Id::BassKnob("vco1.octave"), -1.0);
+    assert_eq!(octaves(&s), [Some(-1.0); 3]);
+    // The filter envelope's decay: its stages are made, and it opens the filter.
+    s.set_value(Id::BassKnob("filterEnv.decay"), 0.15);
+    let draft = s.track_view(0).unwrap().bass.draft;
+    let number = |path| ordrumbox_engine::synth_model::number(&draft, path);
+    assert_eq!(number("filterEnv.decay"), Some(0.15));
+    assert!(number("filterEnv.attack").is_some() && number("filterEnv.filterEnvelopeAmount") > Some(0.0));
+}

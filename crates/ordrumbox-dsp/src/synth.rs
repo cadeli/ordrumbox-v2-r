@@ -39,6 +39,7 @@ mod wavetable;
 pub use cross_mod::ring;
 use cross_mod::{Moved, cycle_starts, restart};
 pub use drive::saturate;
+use drive::{DcBlocker, Drive, dc_pole};
 use envelope::{Envelope, FilterEnvelope, Segment};
 use filter::{FilterStages, coefficients, cutoff_coefficient, octaves_towards};
 use filter2::Filter2Stage;
@@ -141,6 +142,9 @@ struct Block<'a> {
     /// Whether the layers differ from one side to the other: the left and
     /// right channels are then filtered apart.
     is_stereo: bool,
+    /// The drive while nothing modulates it, and the DC blocker's pole after it.
+    drive: Drive,
+    dc_pole: f64,
 }
 
 impl<'a> Block<'a> {
@@ -202,6 +206,8 @@ impl<'a> Block<'a> {
             layers: layers(layer_count, p.unison_detune, p.unison_spread),
             layer_count,
             is_stereo: layer_count > 1 && p.unison_spread > SILENT,
+            drive: Drive::new(p.drive),
+            dc_pole: dc_pole(sample_rate),
         }
     }
 }
@@ -257,6 +263,8 @@ pub struct SynthVoice {
     filter2: Svf,
     filter2_right: Svf,
     mod_env: Envelope,
+    /// After the drive's second stage, left and right.
+    dc_blockers: [DcBlocker; 2],
 }
 
 impl Default for SynthVoice {
@@ -296,6 +304,7 @@ impl Default for SynthVoice {
             filter2: Svf::default(),
             filter2_right: Svf::default(),
             mod_env: Envelope::new(Segment::Idle),
+            dc_blockers: [DcBlocker::default(); 2],
         }
     }
 }
@@ -469,18 +478,24 @@ impl SynthVoice {
         let oscillator_mix = 1.0 - noise_mix;
         let mut dry = [oscillators[0] * oscillator_mix + noise, oscillators[1] * oscillator_mix + noise];
 
-        let drive = within(modulated(mods, p.drive, Slot::Drive), 0.0, 1.0);
-        if drive > SILENT {
-            dry[0] = saturate(dry[0], drive);
-            dry[1] = if b.is_stereo { saturate(dry[1], drive) } else { dry[0] };
+        let amount = within(modulated(mods, p.drive, Slot::Drive), 0.0, 1.0);
+        let is_driven = amount > 0.0;
+        // Worked out again only while something moves the drive.
+        let drive = if is_moved(mods, Slot::Drive) { Drive::new(amount) } else { b.drive };
+        if is_driven {
+            dry[0] = drive.pre(dry[0]);
+            dry[1] = if b.is_stereo { drive.pre(dry[1]) } else { dry[0] };
         }
 
         let is_swept = (filter_env_amount > SILENT && self.is_filter_env_running(p)) || filter_open.abs() > SILENT;
         let filtered = if p.bypass.filter { dry } else { self.filter(b, mods, dry, cutoff, is_swept) };
-        let filtered = match &b.filter2 {
+        let mut filtered = match &b.filter2 {
             Some(stage) => self.filter_2nd(b, mods, stage, filtered, dry),
             None => filtered,
         };
+        if is_driven {
+            filtered = self.drive_post(b, &drive, filtered);
+        }
 
         if self.is_released(time) {
             self.env.release(t);
