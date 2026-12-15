@@ -201,6 +201,12 @@ impl Editor {
         self.selected_song = selected_song;
     }
 
+    /// A gesture begins (a press of the mouse): its edits are a step of their
+    /// own, never joined to those of the gesture before, however soon.
+    pub fn start_gesture(&mut self) {
+        self.history.end_run();
+    }
+
     /// Undo the last step; what it did.
     pub fn undo(&mut self) -> Option<String> {
         let desc = self.history.undo(Target { library: &mut self.library, selected_song: &mut self.selected_song })?;

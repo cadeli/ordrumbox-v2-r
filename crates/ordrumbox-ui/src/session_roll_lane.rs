@@ -59,6 +59,7 @@ impl Session {
         let Some(step) = geometry.step_at(x, y) else { return false };
         let Some(note) = self.roll_lane_note(t, prop, step, &geometry, x) else { return false };
         let value = lane_value(prop, geometry.fraction(y));
+        self.editor.start_gesture();
         self.chrome.grid_hold = Some(GridHold::RollLane(RollLaneDrag { track: t, prop, step, value }));
         self.roll_lane_paint(t, prop, note, value);
         true

@@ -31,6 +31,7 @@ impl Session {
         let Some(track) = self.track(t) else { return };
         let Some(note) = track.notes.get(n) else { return };
         let from = (absolute_step(note.beat, note.step, track.steps_per_beat()), note_row(note, track));
+        self.editor.start_gesture();
         self.roll.drag = Some(RollDrag { track: t, note: n, motion: NoteMove::new((x, y), from, cell) });
     }
 

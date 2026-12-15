@@ -34,6 +34,7 @@ impl Session {
         let Some(note) = self.track(t).and_then(|track| track.notes.get(n)) else { return };
         let start_steps = note.held_steps();
         self.roll_select(t, n);
+        self.editor.start_gesture();
         self.roll.length_drag = Some(RollLengthDrag { track: t, note: n, x, start_steps, cell });
     }
 

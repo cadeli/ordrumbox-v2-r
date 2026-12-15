@@ -191,6 +191,14 @@ impl History {
         Some(desc)
     }
 
+    /// End the run of joined edits: the next edit is a step of its own,
+    /// whatever its coalescing key (a new gesture of the user).
+    pub fn end_run(&mut self) {
+        if let Some(last) = self.past.back_mut() {
+            last.coalesce_key = None;
+        }
+    }
+
     pub fn clear(&mut self) {
         self.past.clear();
         self.future.clear();
@@ -272,5 +280,16 @@ mod tests {
         assert_eq!(state.library.bpm, 120.0);
         history.redo(state.target());
         assert_eq!(state.library.bpm, 122.0);
+    }
+
+    #[test]
+    fn an_ended_run_takes_no_more_edits() {
+        let mut history = History::default();
+        let key = Some("bpm".to_owned());
+        history.record("a".into(), Change::Tempo { before: 120.0, after: 121.0 }, key.clone(), 0.0);
+        history.end_run();
+        history.record("b".into(), Change::Tempo { before: 121.0, after: 122.0 }, key.clone(), 10.0);
+        history.record("c".into(), Change::Tempo { before: 122.0, after: 123.0 }, key, 20.0);
+        assert_eq!(history.undo_len(), 2, "a new gesture, then its own run");
     }
 }

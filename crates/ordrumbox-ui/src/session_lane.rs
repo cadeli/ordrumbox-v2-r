@@ -108,6 +108,7 @@ impl Session {
         let geometry = layout.lane_geometry(spb);
         let Some(step) = geometry.step_at(x, y) else { return false };
         let value = lane_value(prop, geometry.fraction(y));
+        self.editor.start_gesture();
         self.chrome.grid_hold = Some(GridHold::Lane(LaneDrag { track: t, prop, step, value }));
         self.lane_paint(t, prop, spb, [(step, value), (step, value)]);
         true
@@ -384,8 +385,7 @@ mod tests {
         let locked = locks(&s);
         assert!(locked[1].is_some_and(|v| (v - 0.5).abs() <= 0.02), "half the lane's height: {locked:?}");
         assert_eq!([locked[0], locked[2], locked[3]], [None; 3], "only the step pressed");
-        // A second gesture, past the coalescing window: its own undo step.
-        s.editor.set_clock(Some(1000.0));
+        // A second gesture, at once: its own undo step.
         let (x, y) = bar(&s, 1, 0.0);
         assert!(s.lane_press(SIZE, x, y));
         s.mouse_up();
@@ -465,7 +465,6 @@ mod tests {
             let (x, y) = bar(&s, beat, 0.2);
             assert!(s.lane_press(SIZE, x, y));
             s.mouse_up();
-            s.editor.set_clock(Some(1000.0 * f64::from(beat + 1)));
         }
         assert!(velocities(&s, 0)[..3].iter().all(|v| *v < 0.3));
         let (x, y) = bar(&s, 1, 0.5);
