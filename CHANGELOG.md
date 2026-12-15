@@ -79,6 +79,21 @@
   channel, and a chord progression without a chord are refused or play nothing, instead of crashing the app.
 - **Startup**: when no assets folder is found, the message says why a place could not be searched;
   `ORDRUMBOX_SCREENSHOT` takes any path, UTF-8 or not.
+- **Synth noise**: a preset with its Noise card off no longer plays its oscillators softer, and a matrix route to
+  the noise mix now lowers the oscillators as it raises the noise. A few factory presets with such a route
+  (congas, bongos, `MTL_RIMSHOT`, `MOD_*`) play up to 1 dB softer.
+- **Track volume and pan**: a volume, a pan, a filter cutoff or Q that a file gives out of range (or not as a
+  number) plays at its bound or its default, as its LFO did, instead of reaching the mixer as it was.
+- **Synth tracks**: the random wave of a synth track reads a sample of its own instrument only; with none, it
+  draws its own values instead of reading the first sample of another kit.
+- **Bass drum**: a track named "BASS DRUM" or "ACOUSTIC BASS DRUM" (General MIDI names) is a kick: a drum,
+  polyphonic, generated as a kick, no longer a bass line.
+- **LFO**: a track LFO that names its waveform twice (`type` and `waveform`) is reported by the one it plays.
+- **Metronome**: the accent falls on the first beat of the pattern every time round; on a pattern of 3 beats it
+  moved by a beat each round.
+- **Perform**: a ghost note inside a transposed span plays at the span's pitch, as its notes do.
+- **Arpeggios**: the note variation that widens an arpeggio keeps its root and its notes under the new top,
+  instead of replacing its first interval.
 - **Electro and 8bits**: the 8bits bass and brass and the electro bass and lead were a little louder than the
   other basses and leads; they now sit with them.
 - **Names**: the Generate tab's **Spot Variation** is **Hit Variation**, as in its tooltip and the manual; the
