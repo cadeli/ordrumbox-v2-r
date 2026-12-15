@@ -74,6 +74,19 @@ pub fn key_from_file_name(file_name: &str) -> Option<String> {
     catalog().from_file_name(file_name).map(|i| i.id.clone())
 }
 
+/// The file name of a sample path (`real/kick.wav`: `kick.wav`).
+#[must_use]
+pub fn file_name(path: &str) -> &str {
+    path.rsplit_once('/').map_or(path, |(_, name)| name)
+}
+
+/// The folder of a sample path (`human/toms/tom.wav`: `human/toms`); empty
+/// for a path of no folder.
+#[must_use]
+pub fn folder(path: &str) -> &str {
+    path.rsplit_once('/').map_or("", |(folder, _)| folder)
+}
+
 /// The keys kits.json holds even at their default.
 const ALWAYS_WRITTEN: [&str; 3] = ["displayName", "key", "path"];
 
@@ -82,7 +95,7 @@ impl KitSample {
     /// guessed from that name, every setting at its default.
     #[must_use]
     pub fn from_file(path: &str) -> Self {
-        let file_name = path.rsplit_once('/').map_or(path, |(_, name)| name);
+        let file_name = file_name(path);
         Self {
             key: key_from_file_name(file_name),
             display_name: file_name.to_owned(),

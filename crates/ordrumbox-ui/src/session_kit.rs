@@ -15,8 +15,8 @@ use ordrumbox_core::instruments::catalog;
 use ordrumbox_core::num::step_index;
 use ordrumbox_engine::analysis;
 use ordrumbox_engine::analysis::Analysis;
-use ordrumbox_engine::kit::KitSample;
-use ordrumbox_engine::kit::edit::KitText;
+use ordrumbox_engine::kit::edit::{KitText, detected_instruments, no_instrument_message};
+use ordrumbox_engine::kit::{KitSample, file_name, folder};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -240,11 +240,13 @@ impl Session {
             Kind::Text { text: String::new(), color: theme::text() },
         ));
         let first = self.kit_first(layout);
-        for (row, (i, s)) in kit.samples.iter().enumerate().skip(first).take(layout.shown()).enumerate() {
+        let detected = detected_instruments(&kit.samples);
+        let rows = kit.samples.iter().zip(&detected).enumerate().skip(first).take(layout.shown());
+        for (row, (i, (s, detected))) in rows.enumerate() {
             let choice = instrument_choice(s.key.as_deref());
             items.push(Item::new(Some(Id::KitSampleInstrument(i)), layout.instrument_rect(row), choice.kind()));
             // Lit while the instrument is the one its file name gives.
-            let on = s.instrument_from_file_name().is_ok_and(|key| s.key.as_ref() == Some(&key));
+            let on = detected.is_some() && s.key == *detected;
             let auto = Kind::Button { label: "NAME".into(), on };
             items.push(Item::new(Some(Id::KitAutoInstrument(i)), layout.auto_rect(row), auto));
         }
@@ -277,7 +279,7 @@ impl Session {
     pub(super) fn kit_instrument_menu(&mut self, sample: usize, rect: Rect) {
         let Some(s) = self.kits.sample(self.kit_index, sample) else { return };
         let lines = session_grid::category_lines();
-        let title = format!("{}: {}", sample_file_name(&s.path), s.key.as_deref().unwrap_or(NO_INSTRUMENT));
+        let title = format!("{}: {}", file_name(&s.path), s.key.as_deref().unwrap_or(NO_INSTRUMENT));
         let menu = Dropdown::menu(Id::KitInstrumentMenu(sample), rect.x, rect.y + rect.h, title, lines)
             .with_search(session_grid::instrument_lines_where(|_| true), None);
         self.chrome.widgets.open_dropdown(menu);
@@ -305,13 +307,16 @@ impl Session {
     /// The NAME button of sample `sample`'s row: the instrument its
     /// file name gives, else a message saying it gives none.
     pub(super) fn kit_auto_instrument(&mut self, sample: usize) {
+        let Some(kit) = self.kit() else { return };
+        let Some(path) = kit.samples.get(sample).map(|s| s.path.clone()) else { return };
+        let Some(id) = detected_instruments(&kit.samples).into_iter().nth(sample).flatten() else {
+            self.message = no_instrument_message(&path);
+            return;
+        };
         let Some(s) = self.kits.sample_mut(self.kit_index, sample) else { return };
-        match s.instrument_from_file_name() {
-            Ok(id) => match s.set_instrument(&id) {
-                Some(message) => self.kits_changed(message),
-                None => self.message = format!("Already {id}"),
-            },
-            Err(message) => self.message = message,
+        match s.set_instrument(&id) {
+            Some(message) => self.kits_changed(message),
+            None => self.message = format!("Already {id}"),
         }
     }
 
@@ -320,15 +325,16 @@ impl Session {
     pub(super) fn kit_view(&self, first: usize, levels: &[f32]) -> Option<KitView<'_>> {
         let sample = self.kit_editor.sample?;
         let kit = self.kit()?;
-        let samples = kit.samples.iter().map(|s| sample_file_name(&s.path)).collect();
+        let samples = kit.samples.iter().map(|s| file_name(&s.path)).collect();
         let selected = kit.samples.get(sample);
+        let detected = detected_instruments(&kit.samples).into_iter().nth(sample).flatten();
         let analysis = self
             .kit_editor
             .analysis
             .as_ref()
             .filter(|(path, _)| selected.is_some_and(|s| s.path == *path))
             .map(|(_, a)| a);
-        let facts = kit_facts(selected, self.kit_editor.files.1.as_deref(), analysis);
+        let facts = kit_facts((selected, detected.as_deref()), self.kit_editor.files.1.as_deref(), analysis);
         let overlay = match (selected, analysis) {
             (Some(i), Some(a)) => Overlay::new(&Shape::of(i, a.duration_sec * 1000.0)),
             _ => None,
@@ -376,24 +382,18 @@ impl Session {
     }
 }
 
-/// The file name of sample path `path` (`real/kick.wav`: `kick.wav`).
-fn sample_file_name(path: &str) -> &str {
-    path.rsplit_once('/').map_or(path, |(_, name)| name)
-}
-
 /// What the kit editor shows of a sample: [`view::KIT_FACTS`] lines, label
 /// and value, `-` for what is not known (no sample, no analysis yet). The
 /// file is its name, read from `file` or the kits; its path is the field's tooltip.
+/// `detected` is the instrument the sample's file name gives.
 fn kit_facts(
-    sample: Option<&KitSample>,
+    (sample, detected): (Option<&KitSample>, Option<&str>),
     file: Option<&Path>,
     analysis: Option<&analysis::Analysis>,
 ) -> Vec<(&'static str, String)> {
     let unknown = || "-".to_owned();
     let db = |v: f64| if v.is_finite() { format!("{v:.1} dB") } else { unknown() };
-    let detected = sample.map_or_else(unknown, |s| {
-        catalog().from_file_name(s.shown_name()).map_or_else(|| "none".to_owned(), |d| d.id.clone())
-    });
+    let detected = sample.map_or_else(unknown, |_| detected.unwrap_or("none").to_owned());
     let facts = vec![
         ("Pitch", analysis.and_then(|a| a.note).map_or_else(unknown, |n| n.to_string())),
         ("Length", analysis.map_or_else(unknown, |a| format!("{:.0} ms", a.duration_sec * 1000.0))),
@@ -404,7 +404,7 @@ fn kit_facts(
             "File",
             file.and_then(Path::file_name)
                 .map(|name| name.to_string_lossy().into_owned())
-                .or_else(|| sample.map(|s| sample_file_name(&s.path).to_owned()))
+                .or_else(|| sample.map(|s| file_name(&s.path).to_owned()))
                 .unwrap_or_else(unknown),
         ),
     ];
@@ -440,7 +440,7 @@ fn kit_folder(kits: &KitSet, kit: &ordrumbox_engine::kit::Kit) -> String {
     for sample in &kit.samples {
         let folder = match kits.file(&sample.path) {
             Some(file) => file.parent().map_or_else(String::new, |p| p.display().to_string()),
-            None => sample.path.rsplit_once('/').map_or_else(String::new, |(dir, _)| dir.to_owned()),
+            None => folder(&sample.path).to_owned(),
         };
         match folders.iter_mut().find(|(f, _)| *f == folder) {
             Some((_, count)) => *count += 1,

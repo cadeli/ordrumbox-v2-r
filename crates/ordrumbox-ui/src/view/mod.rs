@@ -8,6 +8,7 @@
 //! [`Layout`] places everything; drawing and finding what is under the mouse both use it.
 
 use ordrumbox_core::Pattern;
+use ordrumbox_engine::kit::{file_name, folder};
 use ordrumbox_logic::block::{StepAt, Zone};
 
 use crate::canvas::Rgb;
@@ -80,7 +81,7 @@ impl SoundLabel {
     /// file without its extension below.
     #[must_use]
     pub fn sample(path: &str) -> Self {
-        let (kit, file) = path.rsplit_once('/').unwrap_or(("", path));
+        let (kit, file) = (folder(path), file_name(path));
         let name = file.rsplit_once('.').map_or(file, |(stem, _)| if stem.is_empty() { file } else { stem });
         Self { source: kit.to_owned(), name: name.to_owned() }
     }

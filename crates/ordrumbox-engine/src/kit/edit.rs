@@ -5,7 +5,7 @@ use ordrumbox_core::automation::is_on;
 use ordrumbox_core::instruments::catalog;
 use ordrumbox_core::json::Value;
 
-use super::{Kit, KitSample, key_from_file_name};
+use super::{Kit, KitSample, file_name};
 
 /// A setting of a kit sample that a knob or a switch changes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -142,20 +142,27 @@ impl KitSample {
             format!("Set \"{}\" to instrument \"{id}\"", self.display_name)
         })
     }
-
-    /// The instrument the sample's file name gives; `Err` when it gives none.
-    pub fn instrument_from_file_name(&self) -> Result<String, String> {
-        let file = self.path.rsplit_once('/').map_or(self.path.as_str(), |(_, name)| name);
-        key_from_file_name(file).ok_or_else(|| format!("No instrument in the name \"{file}\""))
-    }
 }
 
-/// The instruments of `samples` from their names, each read beside the
-/// others: a Roland CL is the claves next to its RS.
+/// The instruments the file names of a kit's `samples` give, each read
+/// beside the others (a Roland CL is the claves next to its RS): what a
+/// sample is detected as, which the import sets, the kit editor shows and
+/// its NAME button sets.
+#[must_use]
+pub fn detected_instruments(samples: &[KitSample]) -> Vec<Option<String>> {
+    let names: Vec<&str> = samples.iter().map(|s| file_name(&s.path)).collect();
+    catalog().from_kit_file_names(&names).iter().map(|i| i.map(|i| i.id.clone())).collect()
+}
+
+/// Why a sample at `path` has no detected instrument.
+#[must_use]
+pub fn no_instrument_message(path: &str) -> String {
+    format!("No instrument in the name \"{}\"", file_name(path))
+}
+
+/// The instruments of `samples` set to those their file names give ([`detected_instruments`]).
 pub fn set_instruments_from_names(samples: &mut [KitSample]) {
-    let names: Vec<&str> = samples.iter().map(|s| s.display_name.as_str()).collect();
-    let keys: Vec<Option<String>> =
-        catalog().from_kit_file_names(&names).iter().map(|i| i.map(|i| i.id.clone())).collect();
+    let keys = detected_instruments(samples);
     for (sample, key) in samples.iter_mut().zip(keys) {
         sample.key = key;
     }
@@ -293,9 +300,23 @@ mod tests {
         assert!(s.set_instrument("SNARE").is_some());
         assert_eq!(s.key.as_deref(), Some("SNARE"));
         s.path = "drums/SnareDrum.wav".into();
-        assert_eq!(s.instrument_from_file_name().as_deref(), Ok("SNARE"));
-        s.path = "drums/x.wav".into();
-        assert_eq!(s.instrument_from_file_name(), Err("No instrument in the name \"x.wav\"".into()));
+        assert_eq!(detected_instruments(&[s.clone()]), [Some("SNARE".to_owned())]);
+        assert_eq!(no_instrument_message("drums/x.wav"), "No instrument in the name \"x.wav\"");
+    }
+
+    #[test]
+    fn the_instruments_are_detected_from_the_file_names_in_their_kit() {
+        let sample = |path: &str, display_name: &str| KitSample {
+            path: path.into(),
+            display_name: display_name.into(),
+            ..KitSample::default()
+        };
+        // The file name, not the name shown; a CL beside an RS is the claves.
+        let samples = [sample("tr/RS.wav", "RS"), sample("tr/CL.wav", "CL"), sample("tr/x.wav", "Snare")];
+        let detected = detected_instruments(&samples);
+        assert_eq!(detected[0].as_deref(), Some("RIMSHOT"));
+        assert_eq!(detected[1].as_deref(), Some("CLAVES"));
+        assert_eq!(detected[2], None);
     }
 
     #[test]
