@@ -408,7 +408,8 @@ impl Session {
         self.status.len()
     }
 
-    /// Show `text` on the status line.
+    /// Say `text` as the outcome of the last action (the message, not the
+    /// startup `status`).
     pub fn say(&mut self, text: &str) {
         self.message = text.into();
     }

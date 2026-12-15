@@ -34,19 +34,20 @@ impl StartView {
 
 impl Session {
     /// Show the view `ORDRUMBOX_VIEW` names, if it names one; a name it
-    /// does not know is said in the status line.
+    /// does not know, or a value that is not text, is a startup problem (the
+    /// `status` list).
     pub fn show_start_view(&mut self) {
         match std::env::var("ORDRUMBOX_VIEW") {
             Ok(name) => self.show_start_view_named(&name),
             Err(std::env::VarError::NotPresent) => {}
-            Err(e) => self.say(&format!("ORDRUMBOX_VIEW: {e}")),
+            Err(e) => self.status.push(format!("ORDRUMBOX_VIEW: {e}")),
         }
     }
 
     fn show_start_view_named(&mut self, name: &str) {
         let Some(view) = StartView::from_name(name) else {
             let names: Vec<&str> = StartView::NAMES.iter().map(|(n, _)| *n).collect();
-            return self.say(&format!("ORDRUMBOX_VIEW={name}: not a view ({})", names.join(", ")));
+            return self.status.push(format!("ORDRUMBOX_VIEW={name}: not a view ({})", names.join(", ")));
         };
         match view {
             StartView::PianoRoll => self.toggle_piano_roll(),
@@ -69,5 +70,13 @@ mod tests {
         assert_eq!(StartView::from_name("reset"), Some(StartView::Reset));
         assert_eq!(StartView::from_name("Roll"), None);
         assert_eq!(StartView::from_name(""), None);
+    }
+
+    #[test]
+    fn a_name_that_is_no_view_is_a_startup_problem() {
+        let mut s = Session::new(ordrumbox_core::Library::default(), crate::kits::KitSet::empty(), Vec::new());
+        s.show_start_view_named("rol");
+        assert_eq!(s.status, ["ORDRUMBOX_VIEW=rol: not a view (roll, song, synth, kit, gen, reset)"]);
+        assert_eq!(s.message(), "", "not the line of an action");
     }
 }
