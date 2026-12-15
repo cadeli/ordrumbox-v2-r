@@ -80,6 +80,19 @@ fn a_drag_moves_a_note_to_another_step_and_track_in_one_undo_step() {
 }
 
 #[test]
+fn a_note_held_is_no_longer_drawn_at_its_target_after_an_edit() {
+    let mut s = session();
+    let (from, to) = (middle(cell(&s, 0, 1, 0)), middle(cell(&s, 1, 2, 1)));
+    assert!(s.grid_press(SIZE, from.0, from.1));
+    s.mouse_move(SIZE, to.0, to.1, false);
+    assert!(s.grid_note_drop().is_some(), "drawn where it would go");
+    // An edit during the press (a key, a tool): the drag is of a pattern that is gone.
+    s.editor.set_bpm(90.0, ordrumbox_logic::UndoStep::Own);
+    assert_eq!(s.grid_note_drop(), None, "no target drawn, as no move is made");
+    s.mouse_up();
+}
+
+#[test]
 fn the_zone_moves_by_its_icon_and_resizes_by_its_edges() {
     let mut s = session();
     let (from, to) = (middle(cell(&s, 0, 1, 0)), middle(cell(&s, 0, 1, 1)));

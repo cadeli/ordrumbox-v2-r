@@ -238,10 +238,7 @@ impl Session {
 
     /// The step a note being dragged would go to, to draw there.
     pub(super) fn grid_note_drop(&self) -> Option<StepAt> {
-        match self.chrome.grid_hold {
-            Some(GridHold::Cell(drag)) if drag.started && matches!(drag.grab, Grab::Note { .. }) => Some(drag.target),
-            _ => None,
-        }
+        self.held_cell().filter(|drag| matches!(drag.grab, Grab::Note { .. })).map(|drag| drag.target)
     }
 
     /// The press on a note or a grip ended.
