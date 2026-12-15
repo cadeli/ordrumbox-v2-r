@@ -28,8 +28,16 @@ pub fn humanize(pattern: &mut Pattern, scope: Scope, how: Humanize, rng: &mut Rn
     for (t, track) in pattern.tracks.iter_mut().enumerate() {
         let spb = track.steps_per_beat();
         for note in track.notes.iter_mut().filter(|n| scope.holds(t, n, spb)) {
-            let shift = round2((note.late_steps() + timing * spread(rng)).clamp(-MAX_SHIFT_STEPS, MAX_SHIFT_STEPS));
-            let gain = round2((note.velocity * (1.0 + velocity * spread(rng))).clamp(0.0, 1.0));
+            // Only the draw is rounded, to 2 decimals: a draw of 0 leaves the
+            // note as it was, a velocity played on a MIDI keyboard included.
+            let shift_moved = round2(timing * spread(rng));
+            let gain_moved = round2(note.velocity * velocity * spread(rng));
+            let shift = if shift_moved == 0.0 {
+                note.shift_steps
+            } else {
+                (note.late_steps() + shift_moved).clamp(-MAX_SHIFT_STEPS, MAX_SHIFT_STEPS)
+            };
+            let gain = if gain_moved == 0.0 { note.velocity } else { (note.velocity + gain_moved).clamp(0.0, 1.0) };
             if shift != note.shift_steps || gain != note.velocity {
                 note.shift_steps = shift;
                 note.velocity = gain;
@@ -82,6 +90,16 @@ mod tests {
         humanize(&mut p, Scope::Pattern, HOW, &mut Rng::new(3));
         humanize(&mut q, Scope::Pattern, HOW, &mut Rng::new(3));
         assert_eq!(p.tracks[0].notes, q.tracks[0].notes);
+    }
+
+    #[test]
+    fn a_note_played_off_the_hundredths_is_left_alone_at_zero() {
+        let mut p = pattern(&[(0, 100.0 / 127.0)]);
+        p.tracks[0].notes[0].shift_steps = 0.013;
+        let before = p.clone();
+        let none = Humanize { timing_steps: 0.0, velocity: 0.0 };
+        assert_eq!(humanize(&mut p, Scope::Pattern, none, &mut Rng::new(1)), 0);
+        assert_eq!(p, before, "nothing rounded");
     }
 
     #[test]
