@@ -36,18 +36,17 @@ enum Sounding {
 }
 
 impl Session {
-    /// What track `t` plays: what the player assigned it, else its first pick.
-    fn track_sound(&self, t: usize) -> TrackSound {
+    /// What track `t` plays: what the player assigned it, else its first
+    /// pick (from no sample before the kits are loaded).
+    pub(super) fn track_sound(&self, t: usize) -> TrackSound {
         let Some(track) = self.track(t) else { return TrackSound::None };
-        let library = self.editor.library();
-        match (self.playback.controller(), &self.render) {
-            (Some(c), _) => c.track_sound(library, self.pattern_index, t),
-            (None, Some(render)) => {
-                let kit = self.kit().map_or("", |k| k.name.as_str());
-                assign_track(track, &render.bank, kit, &self.synths.presets, &mut |_| 0)
-            }
-            (None, None) => TrackSound::None,
+        if let Some(c) = self.playback.controller() {
+            return c.track_sound(self.editor.library(), self.pattern_index, t);
         }
+        let no_samples = SampleBank::default();
+        let bank = self.render.as_ref().map_or(&no_samples, |render| &*render.bank);
+        let kit = self.kit().map_or("", |k| k.name.as_str());
+        assign_track(track, bank, kit, &self.synths.presets, &mut |_| 0)
     }
 
     /// The bank the tracks play from: the playback's, else the render's.
@@ -179,7 +178,7 @@ impl Session {
 
         // What the track plays: its synth preset or its sample.
         let sound_name = if track.use_synth {
-            track.synth_preset.clone()
+            self.shown_preset(t)
         } else {
             kit_sample.map(|s| {
                 let name = s.shown_name();
@@ -219,8 +218,8 @@ impl Session {
         let samples =
             self.sample_choice(track, &current_id, &path.or_else(|| track.sample_path.clone()).unwrap_or_default());
 
-        let synths = synth_choice(&self.synths.presets, track);
-        let bass = bass_view(&self.synths.presets, track);
+        let synths = self.synth_choice(t);
+        let bass = self.bass_view(t);
 
         let mut lfo = lfo_now(track, self.playback.tick());
         self.show_lanes_on_knobs(t, &mut lfo);
@@ -372,30 +371,40 @@ impl Session {
     }
 }
 
-/// The synth presets, the track's the one shown (the first when it has
-/// none; whether it plays it is the cartridge's LED).
-pub(super) fn synth_choice(presets: &SynthPresets, track: &Track) -> Choice {
+/// The synth presets, `current` the one shown (the first when there is
+/// none; whether the track plays it is the cartridge's LED). A current key
+/// no preset has is listed after them.
+fn synth_choice(presets: &SynthPresets, current: Option<&str>) -> Choice {
     let mut values: Vec<String> = presets.keys().into_iter().map(str::to_owned).collect();
-    let Some(current) = shown_preset(track) else { return Choice { selected: 0, values, labels: Vec::new() } };
+    let Some(current) = current else { return Choice { selected: 0, values, labels: Vec::new() } };
     if !values.iter().any(|value| value == current) {
         values.push(current.to_owned());
     }
     Choice { selected: editors::index_of(&values, current), values, labels: Vec::new() }
 }
 
-/// The preset the track's synth cartridge shows: its own, else the bass
-/// preset a synth track without one plays; `None` for a sample track without one.
-fn shown_preset(track: &Track) -> Option<&str> {
-    match &track.synth_preset {
-        Some(preset) => Some(preset),
-        None if track.use_synth => Some(ordrumbox_logic::generate::BASS_PRESET),
-        None => None,
+impl Session {
+    /// The preset track `t`'s synth cartridge shows: for a synth track, the
+    /// one it plays (the player's pick when it names none, or one that is
+    /// gone); else its own; `None` for a sample track without one.
+    pub(super) fn shown_preset(&self, t: usize) -> Option<String> {
+        let track = self.track(t)?;
+        match self.track_sound(t) {
+            TrackSound::Synth { key, .. } if track.use_synth => Some(key),
+            _ => track.synth_preset.clone(),
+        }
     }
-}
 
-/// The BASS panel of `track`: lit while it plays a BASS preset.
-pub(super) fn bass_view(presets: &SynthPresets, track: &Track) -> BassView {
-    BassView::of(presets, shown_preset(track).filter(|_| track.use_synth))
+    /// The synth presets of track `t`'s cartridge, the one it shows selected.
+    pub(super) fn synth_choice(&self, t: usize) -> Choice {
+        synth_choice(&self.synths.presets, self.shown_preset(t).as_deref())
+    }
+
+    /// The BASS panel of track `t`: lit while it plays a BASS preset.
+    pub(super) fn bass_view(&self, t: usize) -> BassView {
+        let playing = self.shown_preset(t).filter(|_| self.track(t).is_some_and(|track| track.use_synth));
+        BassView::of(&self.synths.presets, playing.as_deref())
+    }
 }
 
 /// The values of the track's LFOs at `tick`, the playback's (the LFO step

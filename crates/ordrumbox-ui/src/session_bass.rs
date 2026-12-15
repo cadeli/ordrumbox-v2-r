@@ -3,7 +3,6 @@
 //! track that plays it hears. A knob turned is one undo step of the library.
 
 use super::Session;
-use super::session_panel_views::bass_view;
 use crate::editors;
 use ordrumbox_core::json::Value;
 use ordrumbox_engine::synth_model as model;
@@ -20,8 +19,7 @@ impl Session {
     /// A knob of the BASS panel set to `value`: the setting at `path` of the
     /// BASS preset track `t` plays.
     pub(super) fn set_bass_value(&mut self, t: usize, path: &'static str, value: f64) {
-        let Some(track) = self.track(t) else { return };
-        let view = bass_view(&self.synths.presets, track);
+        let view = self.bass_view(t);
         if !view.lit {
             self.message = "The track plays no BASS preset: pick one first.".into();
             return;

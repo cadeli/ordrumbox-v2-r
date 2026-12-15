@@ -7,7 +7,6 @@
 use super::Session;
 use super::session_files::NO_SYNTHS;
 use super::session_panel::filter_on;
-use super::session_panel_views::synth_choice;
 use crate::editors::{self, EditorState, FxDef};
 use crate::panel::{Id, Step};
 use ordrumbox_core::json::Value;
@@ -50,7 +49,7 @@ impl Session {
                 UndoStep::Own,
             );
         }
-        let choice = synth_choice(&self.synths.presets, track);
+        let choice = self.synth_choice(t);
         match choice.values.get(choice.selected).cloned() {
             Some(key) => self.assign_synth(t, &key),
             None => self.message = NO_SYNTHS.into(),
@@ -73,7 +72,7 @@ impl Session {
     fn screen_choice(&self, t: usize, id: Id) -> Option<editors::Choice> {
         let track = self.track(t)?;
         match id {
-            Id::Synth => Some(synth_choice(&self.synths.presets, track)),
+            Id::Synth => Some(self.synth_choice(t)),
             Id::LfoType(i) => editors::lfo_target(i).map(|target| editors::lfo_wave_choice(track, target)),
             Id::TrackSelect(key) => Some(editors::select_choice(track, key, &self.editors)),
             _ => None,

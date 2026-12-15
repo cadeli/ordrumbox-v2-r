@@ -319,3 +319,17 @@ fn the_bass_octave_moves_every_oscillator() {
     assert_eq!(number("filterEnv.decay"), Some(0.15));
     assert!(number("filterEnv.attack").is_some() && number("filterEnv.filterEnvelopeAmount") > Some(0.0));
 }
+
+#[test]
+fn a_synth_track_shows_the_preset_it_plays() {
+    for preset in ["", r#","synthPreset":"gone""#] {
+        let text = format!(r#"{{"patterns":[{{"name":"p","tracks":[{{"name":"KICK","useSynth":true{preset}}}]}}]}}"#);
+        let (library, _) = Library::parse(&text).unwrap();
+        let mut s = Session::new(library, KitSet::empty(), Vec::new());
+        let presets = json::parse(r#"{"a":{},"b":{},"c":{}}"#).unwrap();
+        s.set_asset_synths(SynthPresets::from_json(&presets).unwrap());
+        let ordrumbox_engine::TrackSound::Synth { key, .. } = s.track_sound(0) else { panic!("{preset}: a synth") };
+        assert_eq!(shown(&s), key, "{preset}: the screen shows what plays");
+        assert_eq!(s.track_view(0).unwrap().synths.values, ["a", "b", "c"], "{preset}: no preset that is not");
+    }
+}
