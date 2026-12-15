@@ -348,7 +348,8 @@ that play: 1–9 (mute, Shift: solo) and Q–P (hear a track) are read by their 
   **Play > Panic**) cuts every sound at once while the pattern or the song plays on (the echo and
   reverb tails ring out), **CLICK** is the metronome (lit when on), **TAP** taps the tempo
 - **Ctrl R** (or **REC** beside PLAY, in pattern mode): record. While the pattern plays, **Q–P** also put a note on their track, on
-  the step nearest to the playhead (one undo step each; a step that has a note keeps it).
+  the step nearest to the playhead, in the track's loop when it loops sooner than the pattern (one undo step
+  each; a step that has a note keeps it).
   With **Play > Record off the grid** on, a recorded note also keeps how early or late it
   was played, as its Shift
 - **F11**: full screen, **Ctrl W**: close the window (as **Ctrl Q**)
@@ -434,8 +435,8 @@ that play: 1–9 (mute, Shift: solo) and Q–P (hear a track) are read by their 
 - **MIDI keyboard or pad**: the notes it plays sound
   the pattern's tracks, drums by their General MIDI key (kick 36, snare 38…), a melodic
   track on its own channel at the note's pitch. With **Ctrl R** on and the pattern playing,
-  each note is also written to its track, on the step nearest to the playhead, at the
-  velocity played (one undo step each).
+  each note is also written to its track, on the step nearest to the playhead (in the
+  track's loop, as **Q–P**), at the velocity played (one undo step each).
 - **MIDI output**: the notes the pattern plays go out of the port chosen in the
   Preferences ("MIDI"): drums on channel 10 at their GM key, any other track
   on a channel of its own at its pitch, as long as the note. They leave when the block that

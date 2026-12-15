@@ -101,6 +101,18 @@
 - **Perform**: a ghost note inside a transposed span plays at the span's pitch, as its notes do.
 - **Arpeggios**: the note variation that widens an arpeggio keeps its root and its notes under the new top,
   instead of replacing its first interval.
+- **Loops on screen**: the grid and the piano roll light the notes as they play: a track shorter than its pattern
+  shows its repeats, a note past the loop point lights once, a loop length of 0 no longer lights every step, and
+  the repeats stop at the pattern's end.
+- **Recording**: a note played while a shorter track loops goes into its loop and plays every time round; on a
+  loop of 2 beats in a pattern of 4, a note played on the second time round played once a pass.
+- **Loop length menu**: the track menu's loop lengths are the whole track, each whole number of beats, the
+  lengths under a beat and the current one; on a long track some useful lengths could not be picked.
+- **Damaged files**: a note before the first beat, or a track of 0 beats or 0 steps a beat, is reported and
+  loads at its default. A pattern of 0 beats exports a MIDI file of one beat, as it plays.
+- **Synth screen**: a synth track without a preset, or whose preset is gone, shows the preset it plays.
+- **Kit editor**: "Detected" and the NAME button read the same instrument: the one the sample's file name
+  gives in its kit.
 - **Electro and 8bits**: the 8bits bass and brass and the electro bass and lead were a little louder than the
   other basses and leads; they now sit with them.
 - **Names**: the Generate tab's **Spot Variation** is **Hit Variation**, as in its tooltip and the manual; the
