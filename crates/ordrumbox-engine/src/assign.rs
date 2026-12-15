@@ -99,11 +99,7 @@ impl<'a, P: FnMut(usize) -> usize> AutoAssign<'a, P> {
     }
 
     fn pick_from(&mut self, candidates: &[usize]) -> Option<usize> {
-        if candidates.is_empty() {
-            return None;
-        }
-        let i = (self.pick)(candidates.len());
-        candidates.get(i.min(candidates.len() - 1)).copied()
+        pick_in(candidates, &mut *self.pick).copied()
     }
 
     /// Candidates of `kit` (`Some`), of every kit but `exclude` (`exclude`), or all;
@@ -123,9 +119,9 @@ impl<'a, P: FnMut(usize) -> usize> AutoAssign<'a, P> {
             .collect()
     }
 
-    /// The candidate for a track named `name`, from any kit when the
-    /// selected one has none; `None` when there is no candidate or no kit is
-    /// selected (an empty name).
+    /// The candidate for a track named `name`: the one that matches it
+    /// (`sample_matching`), else any; `None` when there is no candidate or no
+    /// kit is selected (an empty name).
     pub fn sample_for(&mut self, name: &str) -> Option<usize> {
         if self.kit.is_empty() {
             return None; // no kit selected: the track keeps no sample
@@ -135,6 +131,16 @@ impl<'a, P: FnMut(usize) -> usize> AutoAssign<'a, P> {
         }
         let all: Vec<usize> = (0..self.candidates.len()).collect();
         self.pick_from(&all)
+    }
+
+    /// The candidate that matches a track named `name`, from any kit when the
+    /// selected one has none; `None` when nothing matches it or no kit is
+    /// selected.
+    pub fn sample_matching(&mut self, name: &str) -> Option<usize> {
+        if self.kit.is_empty() {
+            return None;
+        }
+        self.matching(name)
     }
 
     /// The names a track named `name` is matched by: its own, and its catalog id when it differs.
@@ -299,6 +305,9 @@ pub fn assign_pattern(
     pattern.tracks.iter().map(|track| assign_track(track, bank, kit, synths, pick)).collect()
 }
 
+/// What `track` plays in kit `kit`: its sample, or its synth preset with
+/// the sample its random wave reads (`track_sample`); `pick` draws among
+/// equal candidates.
 pub fn assign_track(
     track: &Track,
     bank: &SampleBank,
@@ -313,8 +322,10 @@ pub fn assign_track(
 }
 
 /// The sample of `track` when it plays a synth: the one its `samplePath`
-/// names, else the first sample of its instrument in kit `kit`, as the
-/// auto-assignment finds it; `None` when there is none.
+/// names, else the first sample of its instrument, in kit `kit` or another,
+/// as the auto-assignment finds it; `None` when no sample matches it (the
+/// synth's random wave then draws its own values), never a sample of
+/// another instrument.
 pub fn track_sample(track: &Track, bank: &SampleBank, kit: &str) -> Option<usize> {
     if !track.auto_assign
         && let Some(i) = track.sample_path.as_deref().and_then(|path| bank.find_path(path))
@@ -322,7 +333,16 @@ pub fn track_sample(track: &Track, bank: &SampleBank, kit: &str) -> Option<usize
         return Some(i);
     }
     // Its own draw: the assignment's picks stay as they were.
-    AutoAssign::new(bank, kit, &mut |_| 0).sample_for(&track.name)
+    AutoAssign::new(bank, kit, &mut |_| 0).sample_matching(&track.name)
+}
+
+/// The item of `items` that `pick` draws (an index under `items.len()`,
+/// kept to the last); `None` when there is none.
+fn pick_in<'t, T>(items: &'t [T], pick: &mut impl FnMut(usize) -> usize) -> Option<&'t T> {
+    if items.is_empty() {
+        return None;
+    }
+    items.get(pick(items.len()).min(items.len() - 1))
 }
 
 /// What `track` plays, a synth's sample left out.
@@ -337,11 +357,7 @@ fn assign_sound(
         let key = track.synth_preset.as_deref().filter(|k| synths.get(k).is_some()).map(str::to_owned);
         return match key {
             Some(key) => synth(key),
-            None if synths.is_empty() => TrackSound::None,
-            None => {
-                let keys = synths.keys();
-                synth(keys[pick(keys.len()).min(keys.len() - 1)].to_owned())
-            }
+            None => pick_in(&synths.keys(), pick).map_or(TrackSound::None, |key| synth((*key).to_owned())),
         };
     }
     if !track.auto_assign {
@@ -508,6 +524,9 @@ mod tests {
         let lost = Track { sample_path: Some("gone.wav".into()), ..own };
         assert_eq!(track_sample(&lost, &bank, "a"), Some(0));
         assert_eq!(track_sample(&lost, &bank, ""), None);
+        // Its instrument in another kit, and no sample of another instrument.
+        assert_eq!(track_sample(&synth_track("SNARE"), &bank, "c"), Some(1));
+        assert_eq!(track_sample(&synth_track("ZZZ"), &bank, "a"), None);
     }
 
     #[test]
