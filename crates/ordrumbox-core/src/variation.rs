@@ -6,12 +6,13 @@
 //!   re-velocitied, re-pitched, or anticipations, doubles and ghosts are added
 //!   ([`apply`]).
 //!
-//! Each candidate operation first passes its own chance (a `prob_*` slider in
+//! Each candidate operation first passes its own chance (an `auto*Chance` slider in
 //! auto mode, 50 % otherwise); the survivors are shuffled and applied while the
 //! budget bought by the amount slider lasts.
 
 use std::collections::HashMap;
 
+use crate::arp::spanned;
 use crate::chance::Chance;
 use crate::drum_taxonomy::instrument_family;
 use crate::json::Value;
@@ -32,7 +33,7 @@ const DEFAULT_CHANCE: Chance = Chance::new(0.5);
 const DRUM_VELOCITY_FLOOR: f64 = 0.75;
 
 /// Lowest play probability the note-probability operation can draw (at depth 100).
-const NOTE_PROB_FLOOR: f64 = 0.2;
+const NOTE_PROBABILITY_FLOOR: f64 = 0.2;
 
 /// Budget (cost units, 16 at 100) bought by an amount slider (0–100). Any
 /// non-zero amount buys at least one unit.
@@ -56,18 +57,22 @@ fn select<T>(candidates: Vec<T>, chance: impl Fn(&T) -> Chance, rng: &mut Rng) -
 // ── Notes layer (`note_variation`) ────────────────────────────────────────────
 
 enum NoteOp {
-    RetrigRate { retrigger_count: i32, rate: f64 },
+    RetriggerRate {
+        retrigger_count: i32,
+        rate: f64,
+    },
     EuclideanFill(i32),
-    Prob(f64),
+    Probability(f64),
+    /// The arpeggio made to span this many semitones (`arp::spanned`).
     ArpSpan(f64),
 }
 
 impl NoteOp {
     fn cost(&self, budget: i32) -> i32 {
         match self {
-            Self::RetrigRate { .. } => 2,
+            Self::RetriggerRate { .. } => 2,
             Self::EuclideanFill(fill) => (*fill).min(budget),
-            Self::Prob(_) | Self::ArpSpan(_) => 1,
+            Self::Probability(_) | Self::ArpSpan(_) => 1,
         }
     }
 
@@ -76,9 +81,9 @@ impl NoteOp {
             return DEFAULT_CHANCE;
         }
         match self {
-            Self::RetrigRate { .. } => track.auto_retrigger_chance,
+            Self::RetriggerRate { .. } => track.auto_retrigger_chance,
             Self::EuclideanFill(_) => track.auto_euclidean_chance,
-            Self::Prob(_) => track.auto_note_probability_chance,
+            Self::Probability(_) => track.auto_note_probability_chance,
             Self::ArpSpan(_) => track.auto_arp_chance,
         }
     }
@@ -101,12 +106,12 @@ pub(crate) fn vary_notes(track: &Track, macro_factor: f64, rng: &mut Rng) -> Has
         let retrigger_count = rng.below(4) as i32 + 1;
         let max_rate = (4 - retrigger_count).max(1);
         let rate = (rng.below(max_rate as u64) + 1) as f64;
-        candidates.push((index, NoteOp::RetrigRate { retrigger_count, rate }));
+        candidates.push((index, NoteOp::RetriggerRate { retrigger_count, rate }));
         candidates.push((index, NoteOp::EuclideanFill(rng.below(2) as i32 + 1)));
         // Depth 0 cannot move the probability: not offered, its cost stays free.
         if depth > 0.0 {
-            let floor = 1.0 - (1.0 - NOTE_PROB_FLOOR) * depth / 100.0;
-            candidates.push((index, NoteOp::Prob(round2(floor + rng.next_f64() * (1.0 - floor)))));
+            let floor = 1.0 - (1.0 - NOTE_PROBABILITY_FLOOR) * depth / 100.0;
+            candidates.push((index, NoteOp::Probability(round2(floor + rng.next_f64() * (1.0 - floor)))));
         }
         if note.arp.as_array().is_some_and(|intervals| intervals.len() >= 2) {
             candidates.push((index, NoteOp::ArpSpan((rng.below(7) + 6) as f64)));
@@ -122,15 +127,15 @@ pub(crate) fn vary_notes(track: &Track, macro_factor: f64, rng: &mut Rng) -> Has
         remaining -= cost;
         let note = varied.entry(index).or_insert_with(|| track.notes[index].clone());
         match op {
-            NoteOp::RetrigRate { retrigger_count, rate } => {
+            NoteOp::RetriggerRate { retrigger_count, rate } => {
                 note.retrigger_count = retrigger_count;
                 note.retrigger_spacing = RetriggerSpacing::Eighths(rate);
             }
             NoteOp::EuclideanFill(fill) => note.euclidean_pulses = fill,
-            NoteOp::Prob(prob) => note.probability = prob,
+            NoteOp::Probability(prob) => note.probability = prob,
             NoteOp::ArpSpan(span) => {
-                if let Value::Array(intervals) = &mut note.arp {
-                    intervals[0] = Value::Number(span);
+                if let Value::Array(intervals) = &note.arp {
+                    note.arp = Value::Array(spanned(intervals, span));
                 }
             }
         }
@@ -200,7 +205,7 @@ impl HitOp {
 struct Line<'a> {
     index: usize,
     track: &'a Track,
-    drum: bool,
+    is_drum: bool,
 }
 
 /// Apply the flat-notes layer of one track, loop by loop.
@@ -224,11 +229,11 @@ pub(crate) fn apply(
     let loop_ticks = steps_in_loop as f64 * f64::from(TICK) / f64::from(spb);
     let loop_count = ((pattern_ticks as f64 / loop_ticks).ceil() as i64).max(1);
     let budget = loop_budget(budget, loop_count);
-    let line = Line { index: track_index, track, drum: track.auto_mode && instrument_family(&track.name).is_drum() };
+    let line = Line { index: track_index, track, is_drum: track.auto_mode && instrument_family(&track.name).is_drum() };
 
-    for lp in 0..loop_count {
+    for loop_index in 0..loop_count {
         // Rounded from the step itself, as the engine places the repeats.
-        let tick_of = |step: i64| step_to_tick(lp * steps_in_loop + step, spb);
+        let tick_of = |step: i64| step_to_tick(loop_index * steps_in_loop + step, spb);
         let target = |step: i64| {
             let (beat, beat_step) = step_to_beat(step, spb);
             Some(Target {
@@ -241,7 +246,7 @@ pub(crate) fn apply(
         if played.is_empty() {
             continue;
         }
-        let ops = candidate_ops(&played, steps_in_loop, line.drum, target);
+        let ops = candidate_ops(&played, steps_in_loop, line.is_drum, target);
         run_ops(flat, &line, ops, budget, rng, scales);
     }
 }
@@ -274,7 +279,7 @@ fn played_steps(
 fn candidate_ops(
     played: &[(i64, Slot)],
     steps_in_loop: i64,
-    drum_line: bool,
+    is_drum_line: bool,
     target: impl Fn(i64) -> Option<Target>,
 ) -> Vec<HitOp> {
     let is_played = |step: i64| played.iter().any(|&(s, _)| s == step);
@@ -292,7 +297,7 @@ fn candidate_ops(
             ops.push(HitOp::Silence(slot));
         }
         ops.push(HitOp::Velocity(slot));
-        if !drum_line {
+        if !is_drum_line {
             ops.push(HitOp::Pitch(slot));
         }
         if let Some(next) = next_free
@@ -332,7 +337,7 @@ fn run_ops(flat: &mut Hits, line: &Line, ops: Vec<HitOp>, budget: i32, rng: &mut
             HitOp::Silence(slot) => silenced.push(slot),
             HitOp::Velocity((tick, index)) => {
                 let note = &mut flat.get_mut(&tick).expect("scanned tick")[index];
-                note.velocity = if line.drum {
+                note.velocity = if line.is_drum {
                     round2(note.velocity * (DRUM_VELOCITY_FLOOR + rng.next_f64() * (1.0 - DRUM_VELOCITY_FLOOR)))
                 } else {
                     round2(rng.next_f64())
@@ -482,7 +487,7 @@ mod tests {
         let target = Target { tick: 12, beat: 0, beat_step: 1 };
         let ops =
             vec![HitOp::Anticipation((0, 0), target), HitOp::Double((0, 0), target), HitOp::Ghost((0, 0), target)];
-        let line = Line { index: 0, track: &track, drum: false };
+        let line = Line { index: 0, track: &track, is_drum: false };
         run_ops(&mut flat, &line, ops, 16, &mut Rng::new(1), &Scales::default());
         assert_eq!(flat[&12].len(), 1, "one copy on the step, not three");
     }
@@ -503,7 +508,7 @@ mod tests {
         let probs: Vec<f64> =
             (0..50).flat_map(|_| vary_notes(&track, 1.0, &mut rng).into_values().map(|n| n.probability)).collect();
         assert!(probs.iter().any(|&p| p < 0.5));
-        assert!(probs.iter().all(|&p| (NOTE_PROB_FLOOR..=1.0).contains(&p)), "{probs:?}");
+        assert!(probs.iter().all(|&p| (NOTE_PROBABILITY_FLOOR..=1.0).contains(&p)), "{probs:?}");
     }
 
     #[test]

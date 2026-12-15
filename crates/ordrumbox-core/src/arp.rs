@@ -168,6 +168,15 @@ pub fn intervals(arp: &Value) -> Option<&[Value]> {
     }
 }
 
+/// `intervals` made to span `span` semitones: those under it kept, in their
+/// order, then `span` on top. The root stays (`[0, 4, 7]` over 9 is
+/// `[0, 4, 7, 9]`, over 6 `[0, 4, 6]`); a value that is not a number goes.
+#[must_use]
+pub fn spanned(intervals: &[Value], span: f64) -> Vec<Value> {
+    let under = intervals.iter().filter(|v| v.to_number().is_some_and(|n| n < span)).cloned();
+    under.chain([Value::Number(span)]).collect()
+}
+
 /// An `octaves` value as a count, 1–[`MAX_OCTAVES`].
 fn octave_count(octaves: f64) -> usize {
     octaves.round().clamp(1.0, MAX_OCTAVES as f64) as usize
@@ -205,6 +214,17 @@ mod tests {
 
     fn seq(text: &str) -> Option<Vec<f64>> {
         sequence(&json::parse(text).unwrap(), &mut Rng::new(1))
+    }
+
+    #[test]
+    fn a_span_keeps_the_root_and_ends_on_its_top() {
+        let spanned_seq = |text: &str, span| {
+            let intervals = json::parse(text).unwrap().as_array().unwrap().to_vec();
+            sequence(&Value::Array(spanned(&intervals, span)), &mut Rng::new(1))
+        };
+        assert_eq!(spanned_seq("[0, 4, 7]", 9.0), Some(vec![0.0, 4.0, 7.0, 9.0]));
+        assert_eq!(spanned_seq("[0, 4, 7, 11]", 6.0), Some(vec![0.0, 4.0, 6.0]));
+        assert_eq!(spanned_seq(r#"[4, "7", "x"]"#, 12.0), Some(vec![0.0, 4.0, 7.0, 12.0]));
     }
 
     #[test]
