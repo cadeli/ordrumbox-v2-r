@@ -31,9 +31,9 @@ use ordrumbox_engine::synth_preset::tags::{self, Facet};
 /// The preset being edited.
 #[derive(Debug, Clone)]
 pub(super) struct SynthEdit {
-    pub(super) key: String,
+    key: String,
     /// As it was when opened (Revert).
-    original: Value,
+    original: Object,
     draft: Object,
 }
 
@@ -165,7 +165,7 @@ impl Session {
     /// The presets' keys, sorted.
     pub(super) fn synth_keys(&self) -> Vec<String> {
         let mut keys: Vec<String> = self.synths.presets.keys().into_iter().map(str::to_owned).collect();
-        keys.sort_by(|a, b| a.to_lowercase().cmp(&b.to_lowercase()).then_with(|| a.cmp(b)));
+        keys.sort_by(|a, b| crate::editors::locale_cmp(a, b));
         keys
     }
 
@@ -178,12 +178,16 @@ impl Session {
         }
     }
 
-    /// Edit preset `key`.
+    /// Edit preset `key`; one that is not an object is not opened, and said.
     pub(super) fn load_synth(&mut self, key: &str) {
-        let Some(preset) = self.synths.presets.get(key).cloned() else { return };
-        let mut draft = preset.as_object().cloned().unwrap_or_default();
+        let Some(preset) = self.synths.presets.get(key) else { return };
+        let Some(original) = preset.as_object().cloned() else {
+            self.message = format!("Synth preset \"{key}\" is not an object: not opened");
+            return;
+        };
+        let mut draft = original.clone();
         model::hydrate(&mut draft);
-        self.synth_editor.edit = Some(SynthEdit { key: key.to_owned(), original: preset, draft });
+        self.synth_editor.edit = Some(SynthEdit { key: key.to_owned(), original, draft });
     }
 
     /// The draft into its preset (`commit`): a knob turned is one undo step.
@@ -281,10 +285,13 @@ impl Session {
         Some(tip.unwrap_or_else(|| crate::synth_cells::field_tip(draft, &path)))
     }
 
-    /// A knob, a fader or a slider of the editor moved.
+    /// A knob, a fader or a slider of the editor moved (a value that is not
+    /// a number changes nothing).
     pub(super) fn synth_value(&mut self, fi: u16, value: f64) {
+        if !value.is_finite() {
+            return;
+        }
         let Some(path) = self.synth_field(fi) else { return };
-        let value = if value.is_nan() { 0.0 } else { value };
         self.edit_synth(&path, Value::from(value));
     }
 
@@ -360,15 +367,15 @@ impl Session {
                 let key = model::free_preset_name(&copy_of, &self.synths.presets.keys());
                 let Some(edit) = &mut self.synth_editor.edit else { return };
                 edit.key = key.clone();
-                edit.original = Value::Object(edit.draft.clone());
-                let preset = edit.original.clone();
+                edit.original = edit.draft.clone();
+                let preset = Value::Object(edit.original.clone());
                 self.put_synths(&[(&key, Some(preset))], format!("Duplicate synth preset as \"{key}\""), None);
             }
             SynthButton::Revert => {
                 let Some(edit) = &mut self.synth_editor.edit else { return };
-                edit.draft = edit.original.as_object().cloned().unwrap_or_default();
+                edit.draft = edit.original.clone();
                 model::hydrate(&mut edit.draft);
-                let (key, original) = (edit.key.clone(), edit.original.clone());
+                let (key, original) = (edit.key.clone(), Value::Object(edit.original.clone()));
                 self.put_synths(&[(&key, Some(original))], format!("Revert synth preset \"{key}\""), None);
             }
             SynthButton::Use => {
@@ -460,6 +467,28 @@ mod tests {
     }
 
     #[test]
+    fn a_preset_that_is_not_an_object_is_not_opened() {
+        let mut s = session();
+        s.set_asset_synths(
+            SynthPresets::from_json(&ordrumbox_core::json::parse(r#"{"b":{"vco1":{"gain":0.5}},"x":5}"#).unwrap())
+                .unwrap(),
+        );
+        s.load_synth("b");
+        s.load_synth("x");
+        assert_eq!(s.synth_editor.key(), Some("b"), "the preset open stays");
+        assert_eq!(s.message, r#"Synth preset "x" is not an object: not opened"#);
+    }
+
+    #[test]
+    fn a_value_that_is_not_a_number_changes_nothing() {
+        let mut s = session();
+        s.toggle_synth();
+        let fi = field_index(&s, "vco1.gain");
+        s.synth_value(fi, f64::NAN);
+        assert_eq!(model::number(draft(&s), "vco1.gain"), Some(0.5));
+    }
+
+    #[test]
     fn the_cards_stay_put_when_the_track_editor_is_toggled() {
         let mut s = session();
         s.toggle_synth();
@@ -512,9 +541,8 @@ mod tests {
     fn the_lfo_sync_is_a_spin_wide_enough_for_its_longest_option() {
         let mut s = session();
         s.toggle_synth();
-        let fields = synth_fields::all_fields(draft(&s));
         for lfo in ["lfo", "lfo2"] {
-            let fi = fields.iter().position(|f| *f == format!("{lfo}.sync")).unwrap() as u16;
+            let fi = field_index(&s, &format!("{lfo}.sync"));
             let spin = item(&s, |i| i.id == Some(Id::SynthField(fi)));
             let Kind::Spin { labels, selected: 0, .. } = &spin.kind else { panic!("{lfo}: {:?}", spin.kind) };
             assert_eq!(labels[0], "free");
@@ -622,7 +650,7 @@ mod tests {
         assert_eq!(s.synth_keys(), ["a", "b", "new_preset", "new_preset_copy", "new_preset_copy_1"]);
         // The power button of the envelope.
         let groups = model::groups(draft(&s));
-        let env = groups.iter().position(|g| g == "envelope").unwrap() as u8;
+        let env = u8::try_from(groups.iter().position(|g| g == "envelope").unwrap()).unwrap();
         s.synth_activate(Id::SynthPower(env));
         assert!(model::bypassed(draft(&s), "envelope"));
         s.toggle_synth();
