@@ -15,7 +15,7 @@ use ordrumbox_dsp::slope::FilterMode;
 use ordrumbox_dsp::strip::{DelayMode, Saturation};
 use ordrumbox_dsp::{StripSettings, is_on, switch_value};
 
-/// A reverb type's settings: room, damp and width (`REVERB_PRESETS`), then
+/// A reverb type's settings: room, damp and width (`reverb_preset`), then
 /// pre-delay (seconds), dispersion and gate (seconds).
 #[derive(Debug, Clone, Copy)]
 struct ReverbPreset {
@@ -58,6 +58,7 @@ const TAPE_TONE: f32 = 0.3;
 
 /// The beats a delay of `beats` plays at `bpm`: halved until it fits the
 /// delay line (the editor shows the value used).
+#[must_use]
 pub fn delay_beats_used(beats: f64, bpm: f64) -> f64 {
     // The longest delay the strip holds, seconds: its `delay_time_*` range.
     let max_seconds = f64::from(StripSettings::MAX.delay_time_l);
@@ -86,9 +87,9 @@ pub fn is_slap(s: &StripSettings) -> bool {
     DelayMode::from_setting(f64::from(s.delay_mode)) == DelayMode::Slap
 }
 
-/// The strip parameters set for `track` on a new strip
-/// at `bpm`. An unknown reverb type falls back to none. Solo is not a track setting: the caller silences
-/// the other tracks.
+/// The strip parameters set for `track` on a new strip at `bpm`. Solo is not
+/// a track setting: the caller silences the other tracks.
+#[must_use]
 pub fn strip_settings(track: &Track, bpm: f64) -> StripSettings {
     let mut s = StripSettings::default();
 
@@ -96,10 +97,10 @@ pub fn strip_settings(track: &Track, bpm: f64) -> StripSettings {
     if let Some(mode) = filter_mode(track.filter_type) {
         s.filter_mode = f32::from(mode.code());
         if track.filter_cutoff_lfo.is_none() {
-            s.cutoff = finite_or(track.filter_cutoff, ordrumbox_dsp::MIN_FILTER_FREQ) as f32;
+            s.cutoff = guarded(track.filter_cutoff, ordrumbox_dsp::MIN_FILTER_FREQ, |s| s.cutoff);
         }
         if track.filter_q_lfo.is_none() {
-            s.q = finite_or(track.filter_q, ordrumbox_dsp::MIN_FILTER_Q) as f32;
+            s.q = guarded(track.filter_q, ordrumbox_dsp::MIN_FILTER_Q, |s| s.q);
         }
         s.filter_slope = track.filter_slope.db_per_octave() as f32;
     } else {
@@ -109,18 +110,18 @@ pub fn strip_settings(track: &Track, bpm: f64) -> StripSettings {
 
     // Compressor: its mix is its amount, 0 skips it.
     let defaults = Track::default();
-    s.comp_mix = finite_or(track.comp_mix, 0.0).clamp(0.0, 1.0) as f32;
+    s.comp_mix = fraction(track.comp_mix) as f32;
     s.comp_threshold_db = finite_or(track.comp_threshold_db, defaults.comp_threshold_db) as f32;
     s.comp_ratio = finite_or(track.comp_ratio, defaults.comp_ratio) as f32;
     s.comp_attack_seconds = (finite_or(track.comp_attack_ms, defaults.comp_attack_ms) / 1000.0) as f32;
     s.comp_release_seconds = (finite_or(track.comp_release_ms, defaults.comp_release_ms) / 1000.0) as f32;
 
     // Sidechain ducking (the engine gives the strip its key).
-    s.duck_amount = finite_or(track.duck_amount, 0.0).clamp(0.0, 1.0) as f32;
+    s.duck_amount = fraction(track.duck_amount) as f32;
     s.duck_release_seconds = (finite_or(track.duck_release_ms, defaults.duck_release_ms) / 1000.0) as f32;
 
     // Saturation.
-    let amount = if track.saturation_on { finite_or(track.saturation_mix, 0.0).clamp(0.0, 1.0) } else { 0.0 };
+    let amount = if track.saturation_on { fraction(track.saturation_mix) } else { 0.0 };
     let curve = match track.saturation_type {
         SaturationType::Soft => Saturation::Tanh,
         SaturationType::Hard => Saturation::HardClip,
@@ -129,12 +130,12 @@ pub fn strip_settings(track: &Track, bpm: f64) -> StripSettings {
     s.saturation_type = f32::from(curve.code());
     set_saturation(&mut s, amount);
     // Bitcrusher and hard clipper, in the saturation's panel: its LED counts.
-    let in_panel = |amount: f64| if track.saturation_on { finite_or(amount, 0.0).clamp(0.0, 1.0) as f32 } else { 0.0 };
+    let in_panel = |amount: f64| if track.saturation_on { fraction(amount) as f32 } else { 0.0 };
     s.crush = in_panel(track.bitcrush);
     s.clip = in_panel(track.hard_clip);
 
     // Reverb.
-    let amount = if track.reverb_on { finite_or(track.reverb_mix, 0.0).clamp(0.0, 1.0) } else { 0.0 };
+    let amount = if track.reverb_on { fraction(track.reverb_mix) } else { 0.0 };
     let p = reverb_preset(track.reverb_type);
     s.reverb_room = p.room;
     s.reverb_damping = p.damping;
@@ -151,7 +152,7 @@ pub fn strip_settings(track: &Track, bpm: f64) -> StripSettings {
 
     // Delay: 'none' skips it. Without an amount it is still set up, silent,
     // for an automation lane to raise.
-    let amount = if track.delay_on { finite_or(track.delay_mix, 0.0).clamp(0.0, 1.0) } else { 0.0 };
+    let amount = if track.delay_on { fraction(track.delay_mix) } else { 0.0 };
     match track.delay_type {
         DelayType::None => {
             s.delay_on = switch_value(false);
@@ -173,14 +174,14 @@ pub fn strip_settings(track: &Track, bpm: f64) -> StripSettings {
         }
     }
 
-    s.echo_send = finite_or(track.echo_send, 0.0).clamp(0.0, 1.0) as f32;
-    s.reverb_send = finite_or(track.reverb_send, 0.0).clamp(0.0, 1.0) as f32;
+    s.echo_send = fraction(track.echo_send) as f32;
+    s.reverb_send = fraction(track.reverb_send) as f32;
 
     if track.volume_lfo.is_none() {
-        s.volume = track.volume as f32;
+        s.volume = guarded(track.volume, defaults.volume, |s| s.volume);
     }
     if track.pan_lfo.is_none() {
-        s.pan = track.pan as f32;
+        s.pan = guarded(track.pan, defaults.pan, |s| s.pan);
     }
     if track.mute {
         s.volume = 0.0;
@@ -258,6 +259,18 @@ pub fn set_strip_control(s: &mut StripSettings, target: AutomationTarget, value:
 /// a strip never takes one, which would silence it for good.
 fn finite_or(x: f64, fallback: f64) -> f64 {
     if x.is_finite() { x } else { fallback }
+}
+
+/// `x` as a fraction, 0–1: 0 when not finite.
+fn fraction(x: f64) -> f64 {
+    finite_or(x, 0.0).clamp(0.0, 1.0)
+}
+
+/// `x` as the strip plays it in the parameter `field` reads: `fallback` when
+/// not finite, kept within that parameter's range (`StripSettings::MIN`,
+/// `MAX`). A track's setting and its LFO's values both go through it.
+fn guarded(x: f64, fallback: f64, field: fn(&StripSettings) -> f32) -> f32 {
+    (finite_or(x, fallback) as f32).clamp(field(&StripSettings::MIN), field(&StripSettings::MAX))
 }
 
 /// What a note's parameter locks set on its track's strip while it plays: a
@@ -385,16 +398,18 @@ impl StripLfo {
 
 /// The strip LFO values of `track` for `ticks` ticks from transport tick
 /// `first_tick`; `None` when the track has no strip LFO.
+#[must_use]
 pub fn strip_lfo(index: usize, track: &Track, first_tick: u64, ticks: u32) -> Option<StripLfo> {
+    let defaults = Track::default();
     let result = StripLfo {
         track: index,
-        volume: lfo_values(&track.volume_lfo, first_tick, ticks, |v| v.clamp(0.0, 2.0)),
-        pan: lfo_values(&track.pan_lfo, first_tick, ticks, |v| (track.pan + v).clamp(-1.0, 1.0)),
-        cutoff: lfo_values(&track.filter_cutoff_lfo, first_tick, ticks, |v| {
-            (track.filter_cutoff + v).clamp(ordrumbox_dsp::MIN_FILTER_FREQ, ordrumbox_dsp::MAX_FILTER_FREQ)
+        volume: lfo_values(track.volume_lfo.as_ref(), first_tick, ticks, |v| guarded(v, defaults.volume, |s| s.volume)),
+        pan: lfo_values(track.pan_lfo.as_ref(), first_tick, ticks, |v| guarded(track.pan + v, defaults.pan, |s| s.pan)),
+        cutoff: lfo_values(track.filter_cutoff_lfo.as_ref(), first_tick, ticks, |v| {
+            guarded(track.filter_cutoff + v, ordrumbox_dsp::MIN_FILTER_FREQ, |s| s.cutoff)
         }),
-        q: lfo_values(&track.filter_q_lfo, first_tick, ticks, |v| {
-            (track.filter_q + v).clamp(ordrumbox_dsp::MIN_FILTER_Q, ordrumbox_dsp::MAX_FILTER_Q)
+        q: lfo_values(track.filter_q_lfo.as_ref(), first_tick, ticks, |v| {
+            guarded(track.filter_q + v, ordrumbox_dsp::MIN_FILTER_Q, |s| s.q)
         }),
         controls: Vec::new(),
     };
@@ -402,9 +417,9 @@ pub fn strip_lfo(index: usize, track: &Track, first_tick: u64, ticks: u32) -> Op
 }
 
 /// The values of `lfo` (none when off) for `ticks` ticks from `first_tick`, through `map`.
-fn lfo_values(lfo: &Option<Object>, first_tick: u64, ticks: u32, map: impl Fn(f64) -> f64) -> Vec<f32> {
-    lfo.as_ref().map_or_else(Vec::new, |lfo| {
-        (0..u64::from(ticks)).map(|t| map(lfo::value(lfo, (first_tick + t) as f64)) as f32).collect()
+fn lfo_values(lfo: Option<&Object>, first_tick: u64, ticks: u32, map: impl Fn(f64) -> f32) -> Vec<f32> {
+    lfo.map_or_else(Vec::new, |lfo| {
+        (0..u64::from(ticks)).map(|t| map(lfo::value(lfo, (first_tick + t) as f64))).collect()
     })
 }
 
@@ -516,6 +531,34 @@ mod tests {
         assert!(reverb(Spring).reverb_dispersion > 0.0 && reverb(Plate).reverb_dispersion == 0.0);
         assert!(reverb(Hall).reverb_predelay > reverb(Plate).reverb_predelay);
         assert_eq!(strip_settings(&Track::default(), 120.0).filter_on, 0.0);
+    }
+
+    #[test]
+    fn volume_pan_cutoff_and_q_are_finite_and_in_range() {
+        let wild = |volume, pan, filter_cutoff, filter_q| {
+            let track =
+                Track { volume, pan, filter_cutoff, filter_q, filter_type: FilterType::Lowpass, ..Track::default() };
+            let s = strip_settings(&track, 120.0);
+            [s.volume, s.pan, s.cutoff, s.q]
+        };
+        let (min, max) = (StripSettings::MIN, StripSettings::MAX);
+        assert_eq!(wild(f64::NAN, f64::NAN, f64::NAN, f64::INFINITY), [1.0, 0.0, min.cutoff, min.q]);
+        assert_eq!(wild(3.0, 2.0, 5.0, 50.0), [max.volume, max.pan, min.cutoff, max.q]);
+        assert_eq!(wild(-1.0, -2.0, 90_000.0, 0.1), [min.volume, min.pan, max.cutoff, min.q]);
+    }
+
+    #[test]
+    fn an_lfo_on_a_wild_setting_stays_in_range() {
+        let lfo = ordrumbox_core::json::parse(r#"{"freq":1,"min":0,"max":0,"type":"sine"}"#).unwrap();
+        let track = Track {
+            pan: f64::NAN,
+            filter_cutoff: 1.0,
+            pan_lfo: lfo.as_object().cloned(),
+            filter_cutoff_lfo: lfo.as_object().cloned(),
+            ..Track::default()
+        };
+        let l = strip_lfo(0, &track, 0, 1).unwrap();
+        assert_eq!((l.pan[0], l.cutoff[0]), (0.0, StripSettings::MIN.cutoff));
     }
 
     #[test]
