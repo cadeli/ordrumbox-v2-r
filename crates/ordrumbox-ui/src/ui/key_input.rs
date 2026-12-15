@@ -1,7 +1,7 @@
 //! The keyboard: where a key goes, in order the menus, the overlay, the play
 //! key, the focused widget, the track rows, the shortcuts and the open view.
 
-use super::keys::*;
+use super::keys::{menu_letter, perform_key, shift_hint, shortcut};
 use super::piano::piano_key;
 use super::{PAGE, ROW_DIGITS, ROW_LETTERS, Ui};
 use crate::menu::{self, Command};
@@ -99,7 +99,8 @@ impl Ui {
             return true;
         }
         let size = self.size();
-        session_key(&mut self.session, event, (code, key, row_key), self.modifiers, size)
+        let pressed = Pressed { code, key, is_row_key: row_key };
+        session_key(&mut self.session, event, pressed, self.modifiers, size)
     }
 
     /// Keys for the editors' widgets: an open list or number entry takes
@@ -189,14 +190,23 @@ impl Ui {
     }
 }
 
+/// A key pressed, read two ways.
+#[derive(Debug, Clone, Copy)]
+struct Pressed {
+    /// The key by its place.
+    code: Key,
+    /// The key as the layout marks it.
+    key: Key,
+    /// Whether it is read as a row's key (1-9, Q-P), by its place.
+    is_row_key: bool,
+}
+
 /// A key no menu, overlay or widget took: a row's mute, solo or note, a
-/// shortcut, a Shift hint, the rewind, else the open view's. `code` is the
-/// key by its place, `key` as the layout marks it; `row_key` whether it is
-/// read as a row's.
+/// shortcut, a Shift hint, the rewind, else the open view's.
 fn session_key(
     s: &mut Session,
     event: &KeyEvent,
-    (code, key, row_key): (Key, Key, bool),
+    Pressed { code, key, is_row_key: row_key }: Pressed,
     modifiers: Modifiers,
     size: (i32, i32, Scale),
 ) -> bool {
@@ -230,8 +240,8 @@ fn session_key(
     if control {
         return false;
     }
-    if let Some(hint) = shift_hint(key).filter(|_| !shift && !s.kit_editor_open()) {
-        s.say(hint);
+    if let Some(hint) = shift_hint(key).filter(|_| !shift && !alt && !s.kit_editor_open()) {
+        s.say(&hint);
         return true;
     }
     // Home and the keypad's Enter rewind the transport (the kit editor's Enter hears a sample).
@@ -292,12 +302,12 @@ fn mixer_key(s: &mut Session, size: (i32, i32, Scale), key: Key) -> bool {
 }
 
 fn piano_roll_key(s: &mut Session, key: Key, shift: bool) -> bool {
+    if let Some(to) = arrow_move(key) {
+        s.roll_arrow(to, shift);
+        return true;
+    }
     match key {
         Key::Escape => s.roll_escape(),
-        Key::ArrowLeft => s.roll_arrow(Move::Left, shift),
-        Key::ArrowRight => s.roll_arrow(Move::Right, shift),
-        Key::ArrowUp => s.roll_arrow(Move::Up, shift),
-        Key::ArrowDown => s.roll_arrow(Move::Down, shift),
         Key::Enter | Key::NumpadEnter => s.roll_enter(),
         Key::Delete | Key::Backspace => s.roll_delete(),
         _ => return false,
@@ -305,12 +315,32 @@ fn piano_roll_key(s: &mut Session, key: Key, shift: bool) -> bool {
     true
 }
 
-/// What `-` and `=` change the tempo by.
-const fn tempo_step(shift: bool) -> f64 {
-    if shift { 10.0 } else { 1.0 }
+/// The way an arrow key moves.
+const fn arrow_move(key: Key) -> Option<Move> {
+    Some(match key {
+        Key::ArrowLeft => Move::Left,
+        Key::ArrowRight => Move::Right,
+        Key::ArrowUp => Move::Up,
+        Key::ArrowDown => Move::Down,
+        _ => return None,
+    })
+}
+
+/// `-` and `=` (the keypad's too) step the tempo, by 10 with Shift: whether `key` was one of them.
+fn tempo_key(s: &mut Session, key: Key, shift: bool) -> bool {
+    let step = if shift { 10.0 } else { 1.0 };
+    match key {
+        Key::Minus | Key::NumpadSubtract => s.step_tempo(-step),
+        Key::Equal | Key::NumpadAdd => s.step_tempo(step),
+        _ => return false,
+    }
+    true
 }
 
 fn song_view_key(s: &mut Session, key: Key, shift: bool, alt: bool) -> bool {
+    if tempo_key(s, key, shift) {
+        return true;
+    }
     match key {
         // Escape lets the clips selected go before it leaves the song.
         Key::Escape => {
@@ -324,8 +354,6 @@ fn song_view_key(s: &mut Session, key: Key, shift: bool, alt: bool) -> bool {
         Key::ArrowRight => s.move_song_cursor(1),
         Key::ArrowUp => s.scroll_song_rows(-1),
         Key::ArrowDown => s.scroll_song_rows(1),
-        Key::Minus | Key::NumpadSubtract => s.step_tempo(-tempo_step(shift)),
-        Key::Equal | Key::NumpadAdd => s.step_tempo(tempo_step(shift)),
         Key::Delete | Key::Backspace => return s.remove_selected_clips(),
         _ => return false,
     }
@@ -333,22 +361,18 @@ fn song_view_key(s: &mut Session, key: Key, shift: bool, alt: bool) -> bool {
 }
 
 fn grid_key(s: &mut Session, key: Key, shift: bool, alt: bool) -> bool {
-    let tempo = tempo_step(shift);
+    if tempo_key(s, key, shift) {
+        return true;
+    }
+    if let Some(to) = arrow_move(key) {
+        match (alt, shift) {
+            (true, _) => s.nudge(to),
+            (false, true) => s.extend_zone(to),
+            (false, false) => s.move_cursor(to),
+        }
+        return true;
+    }
     match key {
-        Key::Minus | Key::NumpadSubtract => s.step_tempo(-tempo),
-        Key::Equal | Key::NumpadAdd => s.step_tempo(tempo),
-        Key::ArrowLeft if alt => s.nudge(Move::Left),
-        Key::ArrowRight if alt => s.nudge(Move::Right),
-        Key::ArrowUp if alt => s.nudge(Move::Up),
-        Key::ArrowDown if alt => s.nudge(Move::Down),
-        Key::ArrowLeft if shift => s.extend_zone(Move::Left),
-        Key::ArrowRight if shift => s.extend_zone(Move::Right),
-        Key::ArrowUp if shift => s.extend_zone(Move::Up),
-        Key::ArrowDown if shift => s.extend_zone(Move::Down),
-        Key::ArrowLeft => s.move_cursor(Move::Left),
-        Key::ArrowRight => s.move_cursor(Move::Right),
-        Key::ArrowUp => s.move_cursor(Move::Up),
-        Key::ArrowDown => s.move_cursor(Move::Down),
         Key::Enter | Key::NumpadEnter => s.enter(),
         Key::Delete | Key::Backspace => s.delete_selection(),
         Key::Escape => s.deselect(),

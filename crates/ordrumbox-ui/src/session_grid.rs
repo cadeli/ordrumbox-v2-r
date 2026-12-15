@@ -18,10 +18,11 @@ use super::session_selection::Clipboard;
 use super::session_song::DRAG_START_PX;
 use super::session_types::Workspace;
 use super::session_zone::zone_label;
+use crate::menu::{self, Command};
 use crate::menu_action::{GridAction, InstrumentAction, StepAction, TrackAction};
 use crate::panel::{Dropdown, Id};
+use crate::view;
 use crate::view::Spot;
-use crate::{menu, view};
 use ordrumbox_logic::block::{StepAt, step_start_units};
 use ordrumbox_logic::composition::Chord;
 use std::time::Instant;
@@ -191,27 +192,28 @@ impl Session {
     /// delete, randomize, clear; add a track.
     fn track_menu(&mut self, t: usize, x: i32, y: i32) {
         let Some(track) = self.track(t) else { return };
+        use Command as C;
         let title = track.name.clone();
         let count = self.pattern().map_or(0, |p| p.tracks.len());
         let mut items =
-            vec![(TrackAction::Rename, "Rename track >", ""), (TrackAction::Copy, "Copy track", "Ctrl+Shift+C")];
+            vec![(TrackAction::Rename, "Rename track >", None), (TrackAction::Copy, "Copy track", Some(C::CopyTrack))];
         if matches!(self.selection.clipboard, Some(Clipboard::Track(_))) {
-            items.push((TrackAction::Paste, "Paste track", "Ctrl+Shift+V"));
+            items.push((TrackAction::Paste, "Paste track", Some(C::PasteTrack)));
         }
         if t > 0 {
-            items.push((TrackAction::MoveUp, "Move up", ""));
+            items.push((TrackAction::MoveUp, "Move up", None));
         }
         if t + 1 < count {
-            items.push((TrackAction::MoveDown, "Move down", ""));
+            items.push((TrackAction::MoveDown, "Move down", None));
         }
         items.extend([
-            (TrackAction::Duplicate, "Duplicate track", ""),
-            (TrackAction::Delete, "Delete track", "Ctrl+Backspace"),
-            (TrackAction::StepsPerBeatMenu, "Steps per beat >", ""),
-            (TrackAction::LoopMenu, "Loop length >", ""),
-            (TrackAction::Randomize, "Randomize", "Shift+X"),
-            (TrackAction::Clear, "Clear notes", ""),
-            (TrackAction::AddTrack, "Add track >", ""),
+            (TrackAction::Duplicate, "Duplicate track", None),
+            (TrackAction::Delete, "Delete track", Some(C::RemoveTrack)),
+            (TrackAction::StepsPerBeatMenu, "Steps per beat >", None),
+            (TrackAction::LoopMenu, "Loop length >", None),
+            (TrackAction::Randomize, "Randomize", Some(C::RandomTrack)),
+            (TrackAction::Clear, "Clear notes", None),
+            (TrackAction::AddTrack, "Add track >", None),
         ]);
         let lines = items.into_iter().map(|(action, label, key)| (GridAction::Track(t, action), label, key));
         self.open_grid_menu(title, lines, (x, y));
@@ -221,6 +223,7 @@ impl Session {
     /// Inside the zone drawn, copy, cut and delete take the whole zone.
     fn step_menu(&mut self, t: usize, beat: i32, step: i32, x: i32, y: i32) {
         let Some(track) = self.track(t) else { return };
+        use Command as C;
         let mut title = format!("{} @ {}.{}", track.name, beat + 1, step + 1);
         let has_notes = track.notes.iter().any(|n| n.is_at(beat, step));
         let units = step_start_units(beat, step, track.steps_per_beat());
@@ -229,12 +232,12 @@ impl Session {
             Some(zone) => {
                 title = format!("Zone — {}", zone_label(&zone));
                 vec![
-                    (StepAction::CopyZone, "Copy zone", "Ctrl+C"),
-                    (StepAction::CutZone, "Cut zone", "Ctrl+X"),
-                    (StepAction::DeleteZone, "Delete zone", "Delete"),
+                    (StepAction::CopyZone, "Copy zone", Some(C::CopyStep)),
+                    (StepAction::CutZone, "Cut zone", Some(C::Cut)),
+                    (StepAction::DeleteZone, "Delete zone", Some(C::ClearStep)),
                 ]
             }
-            None => vec![(StepAction::CopyNotes, "Copy notes", "Ctrl+C")],
+            None => vec![(StepAction::CopyNotes, "Copy notes", Some(C::CopyStep))],
         };
         let pasteable = match &self.selection.clipboard {
             Some(Clipboard::Step(notes)) => !notes.is_empty(),
@@ -242,13 +245,13 @@ impl Session {
             Some(Clipboard::Track(_) | Clipboard::Roll(_)) | None => false,
         };
         if pasteable {
-            items.push((StepAction::PasteNotes, "Paste notes", "Ctrl+V"));
+            items.push((StepAction::PasteNotes, "Paste notes", Some(C::Paste)));
         }
         if has_notes && zone.is_none() {
-            items.push((StepAction::DeleteNotes, "Delete notes", "Delete"));
+            items.push((StepAction::DeleteNotes, "Delete notes", Some(C::ClearStep)));
         }
-        items.push((StepAction::RandomNote, "Add random note", ""));
-        items.extend(Chord::ALL.map(|chord| (StepAction::AddChord(chord), chord_label(chord), "")));
+        items.push((StepAction::RandomNote, "Add random note", None));
+        items.extend(Chord::ALL.map(|chord| (StepAction::AddChord(chord), chord_label(chord), None)));
         let at = StepAt { track: t, beat, step };
         let lines = items.into_iter().map(|(action, label, key)| (GridAction::Step(at, action), label, key));
         self.open_grid_menu(title, lines, (x, y));
@@ -271,16 +274,19 @@ impl Session {
     }
 
     /// A grid menu under `title` at `(x, y)`: its lines, each an action, a
-    /// label and the key that does the same (empty: none).
+    /// label and the command of the menus that does the same, whose key it shows.
     fn open_grid_menu(
         &mut self,
         title: String,
-        lines: impl Iterator<Item = (GridAction, &'static str, &'static str)>,
+        lines: impl Iterator<Item = (GridAction, &'static str, Option<Command>)>,
         (x, y): (i32, i32),
     ) {
-        let (lines, keys): (Vec<_>, Vec<_>) =
-            lines.map(|(action, label, key)| ((action, label.to_owned()), key)).unzip();
-        let shortcuts = menu::shown_shortcuts(&keys);
+        let (lines, shortcuts): (Vec<_>, Vec<_>) = lines
+            .map(|(action, label, command)| {
+                let key = command.map(menu::shortcut).unwrap_or_default().into_owned();
+                ((action, label.to_owned()), key)
+            })
+            .unzip();
         let menu = Dropdown::menu(Id::GridMenu, x, y, title, lines).with_shortcuts(shortcuts);
         self.chrome.widgets.open_dropdown(menu);
     }

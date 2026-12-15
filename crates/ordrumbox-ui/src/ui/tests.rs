@@ -3,6 +3,7 @@
 use super::keys::*;
 use super::*;
 use crate::menu::Command;
+use crate::session::PerformControl;
 use crate::ui_input::{KeyEvent, Modifiers};
 
 /// A `Ui` on a library of one pattern with one KICK track.
@@ -358,6 +359,13 @@ fn every_shortcut_a_menu_shows_runs_its_command() {
             // The sources write Ctrl; macOS shows Cmd.
             let written = shown.replace("Cmd+", "Ctrl+");
             for (key, modifiers) in written.split(", ").filter_map(written_key) {
+                // Perform's triggers are held, read before the shortcuts.
+                if let Command::Perform(trigger) = command {
+                    assert!(modifiers.shift, "{written}");
+                    assert_eq!(perform_key(key), Some(PerformControl::Trigger(*trigger)), "{written}");
+                    checked += 1;
+                    continue;
+                }
                 match shortcut(key, modifiers) {
                     Some(run) => assert_eq!(run, *command, "{} > {label}: {written}", menu.title),
                     None => assert!(elsewhere.contains(&key), "{} > {label}: {written} runs nothing", menu.title),

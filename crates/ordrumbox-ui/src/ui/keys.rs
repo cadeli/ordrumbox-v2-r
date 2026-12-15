@@ -1,40 +1,48 @@
 //! The keys: shortcuts, shift hints and the view commands.
 
-use crate::menu::{Command, STUTTER_F, TRIGGER_F};
+use crate::menu::{Command, STUTTER_F, TRIGGER_F, written};
 use crate::session::PerformControl;
 use crate::ui_input::{Key, MACOS, Modifiers};
 use ordrumbox_core::{Stutter, Trigger};
 
-/// The letters that run their command only with Shift, what they run, and
-/// what they say pressed alone. What changes every track wants Shift: a slip
-/// off the play keys (Q-P, 1-9) does nothing. No letter that some layout puts
-/// on the play keys (A and Z on AZERTY).
-const SHIFT_LETTERS: [(char, Command, &str); 8] = [
-    ('B', Command::GeneratePattern, "Shift+B: the pattern again in its style"),
-    ('C', Command::NextColorScheme, "Shift+C: the next colour scheme"),
-    ('D', Command::GenerateDrums, "Shift+D: new drum lines in the style"),
-    ('G', Command::SelectRandomDrumkit, "Shift+G: a random kit"),
-    ('H', Command::ConvertToSynth, "Shift+H: every track on a synth sound"),
-    ('J', Command::AutoAssignAll, "Shift+J: every track back on Auto sample"),
-    ('K', Command::RandomSamples, "Shift+K: a random sample on every track"),
-    ('X', Command::RandomTrack, "Shift+X: random notes on the track"),
+/// The commands of a letter that run only with Shift (their key in the
+/// table of shortcuts), and what they say pressed alone. What changes every
+/// track wants Shift: a slip off the play keys (Q-P, 1-9) does nothing. No
+/// letter that some layout puts on the play keys (A and Z on AZERTY).
+const SHIFT_LETTERS: [(Command, &str); 8] = [
+    (Command::GeneratePattern, "the pattern again in its style"),
+    (Command::NextColorScheme, "the next colour scheme"),
+    (Command::GenerateDrums, "new drum lines in the style"),
+    (Command::SelectRandomDrumkit, "a random kit"),
+    (Command::ConvertToSynth, "every track on a synth sound"),
+    (Command::AutoAssignAll, "every track back on Auto sample"),
+    (Command::RandomSamples, "a random sample on every track"),
+    (Command::RandomTrack, "random notes on the track"),
 ];
 
 /// The entry of [`SHIFT_LETTERS`] of `code`, when it is one of them.
-fn shift_letter(code: Key) -> Option<&'static (char, Command, &'static str)> {
+fn shift_letter(code: Key) -> Option<&'static (Command, &'static str)> {
     let letter = code.letter()?;
-    SHIFT_LETTERS.iter().find(|(l, ..)| *l == letter)
+    let mut keys = [0; 4];
+    let letter = letter.encode_utf8(&mut keys);
+    SHIFT_LETTERS.iter().find(|(command, _)| written(*command).strip_prefix("Shift+") == Some(letter))
 }
 
 /// What a letter that runs its command only with Shift says when pressed without it.
-pub(super) fn shift_hint(code: Key) -> Option<&'static str> {
-    shift_letter(code).map(|&(.., hint)| hint)
+pub(super) fn shift_hint(code: Key) -> Option<String> {
+    shift_letter(code).map(|&(command, hint)| format!("{}: {hint}", written(command)))
 }
 
 /// The command a key runs with `modifiers` held, when the menus list it
-/// (`view::HELP`); Ctrl and Cmd alike.
+/// (`view::HELP`); Ctrl and Cmd alike. Alt with a key that opens no menu runs nothing.
 pub(super) fn shortcut(code: Key, modifiers: Modifiers) -> Option<Command> {
-    if modifiers.command() { control_shortcut(code, modifiers.shift) } else { plain_shortcut(code, modifiers.shift) }
+    if modifiers.command() {
+        control_shortcut(code, modifiers.shift)
+    } else if modifiers.alt {
+        None
+    } else {
+        plain_shortcut(code, modifiers.shift)
+    }
 }
 
 /// The command Ctrl (Cmd on macOS) plus a key runs.
@@ -93,13 +101,14 @@ pub(super) fn perform_key(code: Key) -> Option<PerformControl> {
 /// The command a key alone (or with Shift) runs.
 fn plain_shortcut(code: Key, shift: bool) -> Option<Command> {
     use Command as C;
-    if shift && let Some(&(_, command, _)) = shift_letter(code) {
+    // With Shift, the F keys of Perform are held, read before (`perform_key`).
+    if shift && perform_key(code).is_some() {
+        return None;
+    }
+    if shift && let Some(&(command, _)) = shift_letter(code) {
         return Some(command);
     }
     Some(match code {
-        // Perform's triggers, as the menus show them; `key_input.rs` takes
-        // them first, held (`perform_key`).
-        Key::F(n @ 5..=9) if shift => C::Perform(Trigger::KEYED[usize::from(n - 5)]),
         Key::F(n @ 1..=7) => view_command(n),
         Key::F(8) => C::TapTempo,
         Key::F(11) => C::Fullscreen,
@@ -144,55 +153,22 @@ pub(super) fn view_command(n: u8) -> Command {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::menu::{Item, MenuState, menus, written};
-
-    /// The keys the views read themselves (`key_input.rs`), not [`shortcut`].
-    const VIEW_KEYS: [&str; 10] =
-        ["Delete", "Esc", "Space", "Shift+Space", "Home", "-", "=", "Q-P", "1-9", "Shift+1-9"];
-
-    /// A key as the table of shortcuts writes it ("Ctrl+Shift+S"), pressed.
-    fn pressed(written: &str) -> (Key, Modifiers) {
-        let (mods, name) = written.rsplit_once('+').filter(|(_, name)| !name.is_empty()).unwrap_or(("", written));
-        let modifiers =
-            Modifiers { shift: mods.contains("Shift"), control: mods.contains("Ctrl"), ..Modifiers::default() };
-        let key = match name {
-            "[" => Key::BracketLeft,
-            "]" => Key::BracketRight,
-            "," => Key::Comma,
-            "." => Key::Period,
-            "-" => Key::Minus,
-            "=" => Key::Equal,
-            "Backspace" => Key::Backspace,
-            _ if name.len() > 1 && name.starts_with('F') => Key::F(name[1..].parse().unwrap()),
-            _ => match name.chars().next().unwrap() {
-                d @ '0'..='9' => Key::Digit(d.to_digit(10).unwrap() as u8),
-                c => Key::Letter(c),
-            },
-        };
-        (key, modifiers)
+    #[test]
+    fn alt_runs_no_plain_shortcut_and_shift_f5_is_only_held() {
+        let alt = Modifiers { alt: true, ..Modifiers::default() };
+        assert_eq!(shortcut(Key::Letter('M'), Modifiers::default()), Some(Command::Mute));
+        assert_eq!(shortcut(Key::Letter('M'), alt), None);
+        let shift = Modifiers { shift: true, ..Modifiers::default() };
+        assert_eq!(shortcut(Key::F(5), shift), None);
+        assert_eq!(shortcut(Key::F(5), Modifiers { shift: true, ..alt }), None);
+        assert_eq!(perform_key(Key::F(5)), Some(PerformControl::Trigger(Trigger::Fill)));
+        assert_eq!(perform_key(Key::F(4)), Some(PerformControl::Stutter(Stutter::Eighth)));
+        assert_eq!(perform_key(Key::F(10)), None);
     }
 
     #[test]
-    fn every_key_the_menus_show_runs_its_command() {
-        let state = MenuState { has_pattern: true, ..MenuState::default() };
-        let commands = menus(&state).into_iter().flat_map(|m| m.items).filter_map(|item| match item {
-            Item::Command { command, .. } => Some(command),
-            _ => None,
-        });
-        let mut checked = 0;
-        for command in commands {
-            let keys = written(command);
-            for written in keys.split(", ").filter(|w| !w.is_empty() && !VIEW_KEYS.contains(w)) {
-                let (key, modifiers) = pressed(written);
-                if let Command::Perform(trigger) = command {
-                    assert!(modifiers.shift, "{written}");
-                    assert_eq!(perform_key(key), Some(PerformControl::Trigger(trigger)), "{written}");
-                } else {
-                    assert_eq!(shortcut(key, modifiers), Some(command), "{written}");
-                }
-                checked += 1;
-            }
-        }
-        assert!(checked > 50, "{checked}");
+    fn a_shift_letter_says_the_key_of_the_menus() {
+        assert_eq!(shift_hint(Key::Letter('B')).as_deref(), Some("Shift+B: the pattern again in its style"));
+        assert_eq!(shift_hint(Key::Letter('Q')), None);
     }
 }
