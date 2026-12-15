@@ -475,15 +475,14 @@ impl Session {
         let total = self.roll_step_count(spb);
         let page_start = i64::from(self.roll.window.first() * spb);
         let middle = ROLL_KEY_COUNT - 1 - ROLL_KEY_COUNT / 2;
-        let (step, row) = match (direction, self.roll.cursor) {
-            (Move::Left, None) => ((page_start - 1).rem_euclid(total), middle),
-            (Move::Right, None) => ((page_start + 1).rem_euclid(total), middle),
-            (Move::Up, None) => (page_start, 0),
-            (Move::Down, None) => (page_start, ROLL_KEY_COUNT - 1),
-            (Move::Left, Some((s, r))) => ((s - 1).rem_euclid(total), r),
-            (Move::Right, Some((s, r))) => ((s + 1).rem_euclid(total), r),
-            (Move::Up, Some((s, r))) => (s, (r + 1).rem_euclid(ROLL_KEY_COUNT)),
-            (Move::Down, Some((s, r))) => (s, (r - 1).rem_euclid(ROLL_KEY_COUNT)),
+        // Without a cursor, every arrow moves from the page's start, in the
+        // middle of the keyboard.
+        let (s, r) = self.roll.cursor.unwrap_or((page_start, middle));
+        let (step, row) = match direction {
+            Move::Left => ((s - 1).rem_euclid(total), r),
+            Move::Right => ((s + 1).rem_euclid(total), r),
+            Move::Up => (s, (r + 1).rem_euclid(ROLL_KEY_COUNT)),
+            Move::Down => (s, (r - 1).rem_euclid(ROLL_KEY_COUNT)),
         };
         self.roll.cursor = Some((step, row));
         // The page follows, the note there is selected.
@@ -643,6 +642,17 @@ mod tests {
         s.roll.cursor = Some((0, 40));
         s.roll_arrow(Move::Left, false);
         assert_eq!((s.roll.cursor, s.roll.window.first()), (Some((31, 40)), 4));
+    }
+
+    #[test]
+    fn up_and_down_without_a_cursor_start_from_the_middle_of_the_keyboard() {
+        let middle = ROLL_KEY_COUNT - 1 - ROLL_KEY_COUNT / 2;
+        let mut s = session();
+        s.roll_arrow(Move::Up, false);
+        assert_eq!(s.roll.cursor, Some((0, middle + 1)), "a key above the middle, not the lowest");
+        let mut s = session();
+        s.roll_arrow(Move::Down, false);
+        assert_eq!(s.roll.cursor, Some((0, middle - 1)), "a key below the middle, not the highest");
     }
 
     #[test]
