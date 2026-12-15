@@ -4,7 +4,7 @@
 
 use std::sync::OnceLock;
 
-use super::oscillator::{WIDTH_MAX, WIDTH_MIN};
+use super::oscillator::{WIDTH_MAX, WIDTH_MIN, cycle_lookup, sine_cycle};
 use crate::lfo::Wave;
 
 mod recipes;
@@ -72,15 +72,6 @@ fn level(dt: f64) -> usize {
     (LEVEL_COUNT - 1).saturating_sub(harmonics.ilog2() as usize)
 }
 
-/// `cycle` at `phase` (wrapped to 0–1), linearly interpolated.
-#[inline]
-fn lookup(cycle: &Cycle, phase: f64) -> f64 {
-    let index = crate::wrap(phase, 1.0) * CYCLE_SIZE as f64;
-    let i = index as usize;
-    let fraction = index - i as f64;
-    f64::from(cycle[i & (CYCLE_SIZE - 1)]) * (1.0 - fraction) + f64::from(cycle[(i + 1) & (CYCLE_SIZE - 1)]) * fraction
-}
-
 impl Wavetables {
     /// Table `table` at `phase` (0–1), for an oscillator moving by `dt` a
     /// sample, between its frames where `width` puts it.
@@ -95,8 +86,8 @@ impl Wavetables {
         // `as` truncates a place in 0..=7: the frame before it.
         let frame = (place as usize).min(FRAME_COUNT - 2);
         let mix = place - frame as f64;
-        let before = lookup(self.cycle(table, frame, level), phase);
-        let after = lookup(self.cycle(table, frame + 1, level), phase);
+        let before = cycle_lookup(self.cycle(table, frame, level), phase);
+        let after = cycle_lookup(self.cycle(table, frame + 1, level), phase);
         before + (after - before) * mix
     }
 
@@ -108,8 +99,7 @@ impl Wavetables {
     /// Every table, each frame's levels summed harmonic by harmonic from its
     /// recipe, and scaled together so that none peaks over 1.
     fn build() -> Self {
-        let sine: Box<[f64; CYCLE_SIZE]> =
-            Box::new(std::array::from_fn(|i| (std::f64::consts::TAU * i as f64 / CYCLE_SIZE as f64).sin()));
+        let sine: Box<[f64; CYCLE_SIZE]> = Box::new(sine_cycle());
         let mut cycles = vec![SILENT_CYCLE; TABLE_COUNT * FRAME_COUNT * LEVEL_COUNT].into_boxed_slice();
         let tables = cycles.as_chunks_mut::<{ FRAME_COUNT * LEVEL_COUNT }>().0;
         for (recipe, frames) in RECIPES.iter().zip(tables) {

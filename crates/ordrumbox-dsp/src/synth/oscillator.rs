@@ -10,9 +10,8 @@ use crate::lfo::{self, Wave};
 pub(super) const SINE_TABLE_SIZE: usize = 4096;
 pub(super) type SineTable = [f32; SINE_TABLE_SIZE];
 
-/// What the oscillators read their waves from: the sine table, the
-/// factory wavetables, and the
-/// sample whose frames the random wave holds, one a cycle.
+/// What the oscillators read their waves from: the sine table, the factory
+/// wavetables, and the sample whose frames the random wave holds, one a cycle.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct WaveTables<'a> {
     pub sine: &'static SineTable,
@@ -62,13 +61,14 @@ const FM_ROUTINGS: [[[f64; 3]; 2]; 5] = [
 
 /// The FM algorithms: they run from 0 to [`FM_ALGORITHM_MAX`].
 pub const FM_ALGORITHM_COUNT: usize = FM_ROUTINGS.len();
-// A handful of routings: the conversion is exact.
+/// The last FM algorithm, as a setting reads it (a handful of routings: the
+/// conversion is exact).
 pub const FM_ALGORITHM_MAX: f64 = (FM_ALGORITHM_COUNT - 1) as f64;
 
 /// Which oscillators modulate another under FM `algorithm` (0 to 4).
 #[must_use]
 pub fn fm_modulators(algorithm: usize) -> [bool; 3] {
-    let [to_1, to_2] = FM_ROUTINGS[algorithm.min(FM_ROUTINGS.len() - 1)];
+    let [to_1, to_2] = fm_routing(algorithm);
     std::array::from_fn(|n| to_1[n] != 0.0 || to_2[n] != 0.0)
 }
 
@@ -80,13 +80,19 @@ pub(super) fn noise_seed(serial: u64) -> u32 {
     if seed == 0 { NOISE_SEED } else { seed }
 }
 
+/// The routing of FM `algorithm`, the last one past it.
+#[inline]
+fn fm_routing(algorithm: usize) -> [[f64; 3]; 2] {
+    FM_ROUTINGS[algorithm.min(FM_ROUTINGS.len() - 1)]
+}
+
 /// Frequencies of oscillators 1 and 2 under FM of `amount`, routed by
 /// `algorithm` (0 to 4, already rounded) from the raw `oscillators`.
 #[inline]
 #[must_use]
 pub fn fm_frequencies(amount: f64, algorithm: f64, (f1, f2): (f64, f64), [o1, o2, o3]: [f64; 3]) -> (f64, f64) {
     // `as` saturates and maps NaN to 0: the first routing.
-    let [to_1, to_2] = FM_ROUTINGS[(algorithm as usize).min(FM_ROUTINGS.len() - 1)];
+    let [to_1, to_2] = fm_routing(algorithm as usize);
     let (d1, d2) = (f1 * amount * FM_DEVIATION, f2 * amount * FM_DEVIATION);
     (f1 + (to_1[0] * o1 + to_1[1] * o2 + to_1[2] * o3) * d1, f2 + (to_2[0] * o1 + to_2[1] * o2 + to_2[2] * o3) * d2)
 }
@@ -97,24 +103,34 @@ pub fn fm_frequencies(amount: f64, algorithm: f64, (f1, f2): (f64, f64), [o1, o2
 /// for it, so the audio thread only reads it.
 pub(super) fn sine_table() -> &'static SineTable {
     static TABLE: OnceLock<SineTable> = OnceLock::new();
-    TABLE.get_or_init(|| std::array::from_fn(|i| (TAU * i as f64 / SINE_TABLE_SIZE as f64).sin() as f32))
+    TABLE.get_or_init(|| sine_cycle().map(|value| value as f32))
 }
 
-/// Sine of `phase` cycles from the 4096-entry table, linearly interpolated.
+/// One cycle of the sine in `N` samples: the sine table, and what the
+/// factory wavetables are summed from.
+pub(super) fn sine_cycle<const N: usize>() -> [f64; N] {
+    std::array::from_fn(|i| (TAU * i as f64 / N as f64).sin())
+}
+
+/// `cycle`, `N` samples (a power of two), at `phase` cycles (wrapped to
+/// 0–1), linearly interpolated: the sine table and the wavetables' cycles.
 #[inline]
-pub(super) fn sin_lookup(table: &SineTable, phase: f64) -> f64 {
-    let p = crate::wrap(phase, 1.0);
-    let index = p * SINE_TABLE_SIZE as f64;
+pub(super) fn cycle_lookup<const N: usize>(cycle: &[f32; N], phase: f64) -> f64 {
+    const { assert!(N.is_power_of_two()) };
+    let index = crate::wrap(phase, 1.0) * N as f64;
     let i = index as usize;
     let fraction = index - i as f64;
-    f64::from(table[i & (SINE_TABLE_SIZE - 1)]) * (1.0 - fraction)
-        + f64::from(table[(i + 1) & (SINE_TABLE_SIZE - 1)]) * fraction
+    f64::from(cycle[i & (N - 1)]) * (1.0 - fraction) + f64::from(cycle[(i + 1) & (N - 1)]) * fraction
 }
+
+/// The phase step under which PolyBLEP corrects nothing: an edge that slow
+/// does not alias.
+const MIN_BLEP_STEP: f64 = 0.00001;
 
 /// PolyBLEP correction at phase `t` for a phase increment `dt`.
 #[inline]
 fn poly_blep(t: f64, dt: f64) -> f64 {
-    if dt <= 0.00001 || dt >= 0.5 {
+    if dt <= MIN_BLEP_STEP || dt >= 0.5 {
         return 0.0;
     }
     if t < dt {
@@ -220,13 +236,13 @@ pub(super) fn layer_step(cycles: f64, ratio: f64) -> f64 {
 /// into its range ([`lfo::fold_phase`]).
 #[inline]
 pub(super) fn fold(table: &SineTable, phase: f64, width: f64) -> f64 {
-    sin_lookup(table, lfo::fold_phase(sin_lookup(table, phase), width))
+    cycle_lookup(table, lfo::fold_phase(cycle_lookup(table, phase), width))
 }
 
 /// The sine at `phase` read at the phase a warp of `width` bends it to.
 #[inline]
 pub(super) fn warp(table: &SineTable, phase: f64, width: f64) -> f64 {
-    sin_lookup(table, lfo::warp_phase(phase, width))
+    cycle_lookup(table, lfo::warp_phase(phase, width))
 }
 
 /// An oscillator of `wave` at `phase` (0–1) of its cycle number `cycle`,
@@ -239,7 +255,7 @@ pub(super) fn warp(table: &SineTable, phase: f64, width: f64) -> f64 {
 #[inline]
 pub(super) fn oscillator(tables: WaveTables, wave: Wave, phase: f64, dt: f64, cycle: f64, width: f64) -> f64 {
     match wave {
-        Wave::Sine => sin_lookup(tables.sine, phase),
+        Wave::Sine => cycle_lookup(tables.sine, phase),
         Wave::Triangle => triangle(phase),
         Wave::Sawtooth => sawtooth(phase, dt),
         Wave::Square => pulse(phase, dt, width),
@@ -282,8 +298,8 @@ mod tests {
     #[test]
     fn sine_table_lookup() {
         let table = sine_table();
-        assert!((sin_lookup(table, 0.25) - 1.0).abs() < 1e-6);
-        assert!((sin_lookup(table, -0.25) + 1.0).abs() < 1e-6);
+        assert!((cycle_lookup(table, 0.25) - 1.0).abs() < 1e-6);
+        assert!((cycle_lookup(table, -0.25) + 1.0).abs() < 1e-6);
     }
 
     #[test]

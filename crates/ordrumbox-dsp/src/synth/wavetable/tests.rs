@@ -79,7 +79,7 @@ fn the_width_moves_through_the_frames() {
     let bank = wavetables();
     let vowel = table_index(Wave::Vowel);
     let at = |width: f64| bank.read_level(vowel, 0.1, 0, width);
-    let frame = |frame: usize| lookup(bank.cycle(vowel, frame, 0), 0.1);
+    let frame = |frame: usize| cycle_lookup(bank.cycle(vowel, frame, 0), 0.1);
     assert!((at(WIDTH_MIN) - frame(0)).abs() < 1e-12);
     assert!((at(WIDTH_MAX) - frame(FRAME_COUNT - 1)).abs() < 1e-12);
     let middle = (frame(3) + frame(4)) * 0.5;

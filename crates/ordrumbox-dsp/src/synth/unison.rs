@@ -3,7 +3,7 @@
 
 use std::f64::consts::SQRT_2;
 
-use super::oscillator::{WaveTables, fold, held_value, layer_step, pulse, sawtooth, sin_lookup, triangle, warp};
+use super::oscillator::{WaveTables, cycle_lookup, fold, held_value, layer_step, pulse, sawtooth, triangle, warp};
 use super::wavetable::table_index;
 use super::{cents_ratio, within};
 use crate::lfo::{self, Wave};
@@ -81,8 +81,8 @@ fn sum_layers(
     sum
 }
 
-/// The layers of an oscillator of `wave` (and `width`, [`super::oscillator::oscillator`]) moved on by a sample at `frequency`
-/// Hz: `phases` and `cycles` hold one entry per layer of `layers`. The wave
+/// The layers of an oscillator of `wave` (and `width`, [`super::oscillator::oscillator`])
+/// moved on by a sample at `frequency` Hz: `phases` and `cycles` hold one entry per layer of `layers`. The wave
 /// is chosen once a sample, and each choice runs its own tight loop over the
 /// layers; a square is high for `width` of its cycle. The voice moves its
 /// oscillators on together, a sample at a time (FM, sync and ring couple
@@ -99,7 +99,9 @@ pub(super) fn unison_oscillator(
     sample_rate: f64,
 ) -> [f64; 2] {
     match wave {
-        Wave::Sine => sum_layers(phases, cycles, layers, frequency, sample_rate, |p, _, _| sin_lookup(tables.sine, p)),
+        Wave::Sine => {
+            sum_layers(phases, cycles, layers, frequency, sample_rate, |p, _, _| cycle_lookup(tables.sine, p))
+        }
         Wave::Triangle => sum_layers(phases, cycles, layers, frequency, sample_rate, |p, _, _| triangle(p)),
         Wave::Sawtooth => sum_layers(phases, cycles, layers, frequency, sample_rate, |p, dt, _| sawtooth(p, dt)),
         Wave::Square => sum_layers(phases, cycles, layers, frequency, sample_rate, |p, dt, _| pulse(p, dt, width)),
@@ -141,7 +143,10 @@ pub(super) fn start_phases(seed: u32) -> [f64; MAX_UNISON] {
 
 #[cfg(test)]
 mod tests {
+    use super::super::SynthVoice;
+    use super::super::patch::{SynthBypass, SynthPatch};
     use super::*;
+    use ordrumbox_test_support::rms;
 
     #[test]
     fn one_layer_is_the_oscillator_itself() {
@@ -188,7 +193,7 @@ mod tests {
 
     #[test]
     fn no_spread_is_the_same_on_both_sides() {
-        for layer in layers(MAX_UNISON, 50.0, 0.0).iter() {
+        for layer in layers(MAX_UNISON, 50.0, 0.0) {
             assert!((layer.left - layer.right).abs() < 1e-12);
         }
     }
@@ -200,10 +205,6 @@ mod tests {
         assert_eq!(start_phases(5)[0], 0.0);
         assert!(start_phases(5).iter().all(|p| (0.0..1.0).contains(p)));
     }
-
-    use super::super::SynthVoice;
-    use super::super::patch::{SynthBypass, SynthPatch};
-    use ordrumbox_test_support::rms;
 
     /// A held saw of oscillator 1 at 100 Hz, unfiltered, 1 s at 48 kHz: left and right.
     fn saw(unison_count: usize, unison_detune: f64, unison_spread: f64) -> [Vec<f32>; 2] {
