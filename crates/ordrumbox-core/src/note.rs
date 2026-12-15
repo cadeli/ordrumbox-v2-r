@@ -130,6 +130,12 @@ pub const MAX_LENGTH_STEPS: f64 = 1024.0;
 pub const MAX_SHIFT_STEPS: f64 = 0.5;
 
 impl Note {
+    /// Whether the note is on step `step` of beat `beat`.
+    #[must_use]
+    pub const fn is_at(&self, beat: i32, step: i32) -> bool {
+        self.beat == beat && self.step == step
+    }
+
     /// A note from its object form (`{"beat": 1, "velocity": 0.5}`). Unknown
     /// keys are ignored: the compact format the app writes cannot hold them.
     pub(crate) fn from_object(object: &Object, at: &str, issues: &mut Vec<Issue>) -> Self {

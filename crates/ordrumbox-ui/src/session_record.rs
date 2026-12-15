@@ -78,7 +78,7 @@ impl Session {
         let total_steps = i64::from(pattern.beat_count()) * i64::from(spb);
         let (nearest, late_steps) = playhead_step(position.frame, position.frames, total_steps);
         let (beat, step) = beat_and_step(in_loop(nearest, track, pattern_ticks(pattern)), spb);
-        if track.notes.iter().any(|n| n.beat == beat && n.step == step && n.pitch == pitch) {
+        if track.notes.iter().any(|n| n.is_at(beat, step) && n.pitch == pitch) {
             self.message = format!("{} @ {}: a note is there already", track.name, beat_label(beat, step));
             return;
         }

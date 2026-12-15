@@ -71,7 +71,7 @@ impl Editor {
             None,
             |track| {
                 let count = track.notes.len();
-                track.notes.retain(|n| !(n.beat == beat && n.step == beat_step));
+                track.notes.retain(|n| !n.is_at(beat, beat_step));
                 track.notes.len() != count
             },
         )
@@ -152,7 +152,7 @@ impl Editor {
     /// `Some(true)` accented, `None` when the step has no note.
     pub fn toggle_accent(&mut self, p: usize, t: usize, beat: i32, beat_step: i32) -> Option<bool> {
         let track = self.library.patterns.get(p)?.tracks.get(t)?;
-        let at = |n: &Note| n.beat == beat && n.step == beat_step;
+        let at = |n: &Note| n.is_at(beat, beat_step);
         let notes: Vec<&Note> = track.notes.iter().filter(|n| at(n)).collect();
         if notes.is_empty() {
             return None;
@@ -209,7 +209,7 @@ impl Editor {
             |track| format!("Paste step on {} in \"{pattern}\"", track.name),
             None,
             |track| {
-                track.notes.retain(|n| !(n.beat == beat && n.step == beat_step));
+                track.notes.retain(|n| !n.is_at(beat, beat_step));
                 let percent = step_percent(beat_step, track.steps_per_beat());
                 track.notes.extend(notes.iter().map(|n| Note {
                     beat,

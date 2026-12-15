@@ -22,7 +22,7 @@ impl Editor {
                 let mut added = Vec::new();
                 for interval in chord.intervals() {
                     let pitch = root + interval;
-                    let present = track.notes.iter().any(|n| n.beat == beat && n.step == beat_step && n.pitch == pitch);
+                    let present = track.notes.iter().any(|n| n.is_at(beat, beat_step) && n.pitch == pitch);
                     if !present {
                         track.notes.push(new_note(track, beat, beat_step, pitch));
                         added.push(track.notes.len() - 1);

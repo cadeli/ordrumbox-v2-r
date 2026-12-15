@@ -215,7 +215,7 @@ impl Tools<'_> {
                     .ok_or("the step is past the pattern")?;
                 grow_pattern(editor, p, beat + 1)?;
                 let notes = &editor.library().patterns[p].tracks[t].notes;
-                let n = match notes.iter().position(|n| n.beat == beat && n.step == beat_step) {
+                let n = match notes.iter().position(|n| n.is_at(beat, beat_step)) {
                     Some(n) => {
                         updated += 1;
                         n
@@ -255,7 +255,7 @@ impl Tools<'_> {
             }
         }
         let at_step = |&(t, beat, beat_step): &(usize, i32, i32)| {
-            pattern.tracks[t].notes.iter().filter(|n| n.beat == beat && n.step == beat_step).count()
+            pattern.tracks[t].notes.iter().filter(|n| n.is_at(beat, beat_step)).count()
         };
         let deleted: usize = planned.iter().map(at_step).sum();
         if deleted == 0 {

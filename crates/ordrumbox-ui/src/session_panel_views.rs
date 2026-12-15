@@ -293,7 +293,7 @@ impl Session {
         }
         match self.selection.note_focus {
             Some(NoteFocus::Step { track: ft, beat, step }) if ft == t => {
-                match track.notes.iter().position(|n| n.beat == beat && n.step == step) {
+                match track.notes.iter().position(|n| n.is_at(beat, step)) {
                     Some(n) => NoteTarget::Note(n),
                     None => NoteTarget::Empty { beat, step },
                 }

@@ -72,7 +72,7 @@ impl Session {
     /// is selected for the note editor, and heard; nothing is added or deleted.
     pub fn select_step_note(&mut self, t: usize, beat: i32, step: i32) {
         let Some(track) = self.track(t) else { return };
-        let at_step = track.notes.iter().position(|n| n.beat == beat && n.step == step);
+        let at_step = track.notes.iter().position(|n| n.is_at(beat, step));
         self.selection.cursor = Some(StepAt { track: t, beat, step });
         self.selection.note_focus = Some(NoteFocus::Step { track: t, beat, step });
         self.selection.selected = at_step.map(|n| (t, n));
@@ -99,7 +99,7 @@ impl Session {
     fn selected_at(&self, c: StepAt) -> Option<usize> {
         let (_, n) = self.selection.selected.filter(|&(t, _)| t == c.track)?;
         let note = self.track(c.track)?.notes.get(n)?;
-        (note.beat == c.beat && note.step == c.step).then_some(n)
+        note.is_at(c.beat, c.step).then_some(n)
     }
 
     pub fn move_cursor(&mut self, direction: Move) {
@@ -137,7 +137,7 @@ impl Session {
         self.selection.cursor = Some(c);
         self.selection.zone_anchor = None;
         self.selection.note_focus = Some(NoteFocus::Step { track: c.track, beat: c.beat, step: c.step });
-        let note = pattern.tracks[c.track].notes.iter().position(|n| n.beat == c.beat && n.step == c.step);
+        let note = pattern.tracks[c.track].notes.iter().position(|n| n.is_at(c.beat, c.step));
         self.selection.selected = note.map(|n| (c.track, n));
         if let Some(n) = note {
             self.audition(c.track, Some(n));
@@ -243,8 +243,7 @@ impl Session {
 
     /// How many notes step `c` holds.
     pub(super) fn step_note_count(&self, c: StepAt) -> usize {
-        self.track(c.track)
-            .map_or(0, |track| track.notes.iter().filter(|n| n.beat == c.beat && n.step == c.step).count())
+        self.track(c.track).map_or(0, |track| track.notes.iter().filter(|n| n.is_at(c.beat, c.step)).count())
     }
 
     fn delete_step_now(&mut self) {
@@ -405,8 +404,7 @@ impl Session {
             self.message = format!("copied track \"{name}\" ({})", notes_label(source.notes.len()));
             self.selection.clipboard = Some(Clipboard::Track(Box::new(source)));
         } else if let Some(c) = self.selection.cursor {
-            let notes: Vec<Note> =
-                source.notes.iter().filter(|n| n.beat == c.beat && n.step == c.step).cloned().collect();
+            let notes: Vec<Note> = source.notes.iter().filter(|n| n.is_at(c.beat, c.step)).cloned().collect();
             self.message = format!("copied {} - {name} @ {}", notes_label(notes.len()), beat_label(c.beat, c.step));
             self.selection.clipboard = Some(Clipboard::Step(notes));
         }

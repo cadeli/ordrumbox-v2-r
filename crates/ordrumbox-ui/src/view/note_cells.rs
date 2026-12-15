@@ -8,7 +8,7 @@ use ordrumbox_core::{Note, Track};
 /// The notes of `track` on step `step` of beat `beat`: their indices.
 #[must_use]
 pub fn step_notes(track: &Track, beat: i32, step: i32) -> Vec<usize> {
-    track.notes.iter().enumerate().filter(|(_, n)| n.beat == beat && n.step == step).map(|(i, _)| i).collect()
+    track.notes.iter().enumerate().filter(|(_, n)| n.is_at(beat, step)).map(|(i, _)| i).collect()
 }
 
 /// The share of `cell` of note `index` of the `count` on its step, `gap`
