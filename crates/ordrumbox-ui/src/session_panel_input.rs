@@ -357,7 +357,7 @@ impl Session {
         if id == Id::KitSampleFile {
             return self.kit_file_tip().map(|path| [Cow::Borrowed("File"), Cow::Owned(path)]);
         }
-        control_help::help(id).map(|lines| lines.map(Into::into))
+        control_help::tip(id)
     }
 
     /// The control of the synth editor held, whose tooltip says its value:

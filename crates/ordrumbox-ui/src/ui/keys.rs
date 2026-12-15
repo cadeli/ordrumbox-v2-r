@@ -1,6 +1,6 @@
 //! The keys: shortcuts, shift hints and the view commands.
 
-use crate::menu::Command;
+use crate::menu::{Command, STUTTER_F, TRIGGER_F};
 use crate::session::PerformControl;
 use crate::ui_input::{Key, MACOS, Modifiers};
 use ordrumbox_core::{Stutter, Trigger};
@@ -80,15 +80,14 @@ fn control_shortcut(code: Key, shift: bool) -> Option<Command> {
     })
 }
 
-/// The Perform control a function key holds with Shift: F1–F4 the
-/// stutters, F5–F9 the triggers with a key (`session_perform_hold.rs`).
+/// The Perform control a function key holds with Shift: from
+/// [`STUTTER_F`] the stutters, from [`TRIGGER_F`] the triggers with a key
+/// (`session_perform_hold.rs`).
 pub(super) fn perform_key(code: Key) -> Option<PerformControl> {
     let Key::F(n) = code else { return None };
-    match n {
-        1..=4 => Stutter::ALL.get(usize::from(n - 1)).copied().map(PerformControl::Stutter),
-        5..=9 => Trigger::KEYED.get(usize::from(n - 5)).copied().map(PerformControl::Trigger),
-        _ => None,
-    }
+    let index = |first: u8| n.checked_sub(first).map(usize::from);
+    let stutter = index(STUTTER_F).and_then(|i| Stutter::ALL.get(i)).copied().map(PerformControl::Stutter);
+    stutter.or_else(|| index(TRIGGER_F).and_then(|i| Trigger::KEYED.get(i)).copied().map(PerformControl::Trigger))
 }
 
 /// The command a key alone (or with Shift) runs.
@@ -139,5 +138,61 @@ pub(super) fn view_command(n: u8) -> Command {
         6 => Command::SynthEditor,
         7 => Command::NoteEditor,
         _ => Command::Shortcuts,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::menu::{Item, MenuState, menus, written};
+
+    /// The keys the views read themselves (`key_input.rs`), not [`shortcut`].
+    const VIEW_KEYS: [&str; 10] =
+        ["Delete", "Esc", "Space", "Shift+Space", "Home", "-", "=", "Q-P", "1-9", "Shift+1-9"];
+
+    /// A key as the table of shortcuts writes it ("Ctrl+Shift+S"), pressed.
+    fn pressed(written: &str) -> (Key, Modifiers) {
+        let (mods, name) = written.rsplit_once('+').filter(|(_, name)| !name.is_empty()).unwrap_or(("", written));
+        let modifiers =
+            Modifiers { shift: mods.contains("Shift"), control: mods.contains("Ctrl"), ..Modifiers::default() };
+        let key = match name {
+            "[" => Key::BracketLeft,
+            "]" => Key::BracketRight,
+            "," => Key::Comma,
+            "." => Key::Period,
+            "-" => Key::Minus,
+            "=" => Key::Equal,
+            "Backspace" => Key::Backspace,
+            _ if name.len() > 1 && name.starts_with('F') => Key::F(name[1..].parse().unwrap()),
+            _ => match name.chars().next().unwrap() {
+                d @ '0'..='9' => Key::Digit(d.to_digit(10).unwrap() as u8),
+                c => Key::Letter(c),
+            },
+        };
+        (key, modifiers)
+    }
+
+    #[test]
+    fn every_key_the_menus_show_runs_its_command() {
+        let state = MenuState { has_pattern: true, ..MenuState::default() };
+        let commands = menus(&state).into_iter().flat_map(|m| m.items).filter_map(|item| match item {
+            Item::Command { command, .. } => Some(command),
+            _ => None,
+        });
+        let mut checked = 0;
+        for command in commands {
+            let keys = written(command);
+            for written in keys.split(", ").filter(|w| !w.is_empty() && !VIEW_KEYS.contains(w)) {
+                let (key, modifiers) = pressed(written);
+                if let Command::Perform(trigger) = command {
+                    assert!(modifiers.shift, "{written}");
+                    assert_eq!(perform_key(key), Some(PerformControl::Trigger(trigger)), "{written}");
+                } else {
+                    assert_eq!(shortcut(key, modifiers), Some(command), "{written}");
+                }
+                checked += 1;
+            }
+        }
+        assert!(checked > 50, "{checked}");
     }
 }

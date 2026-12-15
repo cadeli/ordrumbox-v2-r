@@ -378,8 +378,11 @@ fn first_runnable(menu: &Menu) -> Option<usize> {
 mod build;
 #[path = "menu/draw.rs"]
 mod draw;
-pub use build::{command_label, menus, platform_shortcuts, shown_shortcuts};
+#[path = "menu/shortcut.rs"]
+mod shortcut;
+pub use build::menus;
 pub use draw::{LibraryState, Spot, bar_height, draw, draw_library, spot_at};
+pub use shortcut::{STUTTER_F, TRIGGER_F, command_label, shown, shown_shortcuts, stutter_written, written};
 
 #[cfg(test)]
 #[path = "menu/tests.rs"]

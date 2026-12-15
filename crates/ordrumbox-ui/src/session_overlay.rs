@@ -211,7 +211,7 @@ impl Session {
     /// The lines of the keyboard shortcuts panel, as the platform shows them
     /// (Cmd in place of Ctrl on macOS).
     pub(super) fn shortcut_lines(&self) -> Vec<String> {
-        SHORTCUTS.iter().map(|line| crate::menu::platform_shortcuts(line).into_owned()).collect()
+        SHORTCUTS.iter().map(|line| crate::menu::shown(*line).into_owned()).collect()
     }
 
     /// Scroll the shortcuts panel, if open, for `key`; whether it was.

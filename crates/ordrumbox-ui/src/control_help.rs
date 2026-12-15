@@ -4,18 +4,60 @@
 // audit: allow(function size): tables of tooltip texts, one line a control.
 
 use crate::editors;
-use crate::menu::Command;
+use crate::menu::{self, Command};
 use crate::panel::{EditorTab, GenerationTab, Id, LfoParam, Step, ViewButton};
 use crate::session::{PlayMode, Switch};
 use crate::song_button::SongButton;
 use ordrumbox_core::{Macro, Stutter, Trigger};
 use ordrumbox_engine::kit::edit::KitText;
 use ordrumbox_engine::kit::edit::SampleField;
+use std::borrow::Cow;
 
 /// A control's tooltip: its whole name and what it does.
 pub type Help = [&'static str; 2];
 
-/// The tooltip of control `id` (or of the row label of a setting), if it has one.
+/// The tooltip of control `id` as the window shows it: its title followed by
+/// its key from the table of shortcuts, Cmd for Ctrl on macOS.
+pub fn tip(id: Id) -> Option<[Cow<'static, str>; 2]> {
+    let [title, text] = help(id)?;
+    let title = match key(id).filter(|key| !key.is_empty()) {
+        Some(key) => format!("{title} ({})", menu::shown(key)).into(),
+        None => title.into(),
+    };
+    Some([title, menu::shown(text)])
+}
+
+/// The key of control `id`: that of the command it runs, or of its stutter.
+fn key(id: Id) -> Option<Cow<'static, str>> {
+    let command = match id {
+        Id::Command(command) => command,
+        Id::Transport => Command::PlayPattern,
+        Id::GeneratePattern => Command::GeneratePattern,
+        Id::View(view) => view_command(view),
+        Id::SongButton(SongButton::Loop) => Command::ToggleLoop,
+        Id::SongButton(SongButton::Rewind) => Command::Rewind,
+        Id::MixerToggle(_, Switch::Mute) => Command::Mute,
+        Id::MixerToggle(_, Switch::Solo) => Command::Solo,
+        Id::Stutter(stutter) => return Some(menu::stutter_written(stutter)),
+        _ => return None,
+    };
+    Some(menu::written(command))
+}
+
+/// The command a view button runs.
+const fn view_command(view: ViewButton) -> Command {
+    match view {
+        ViewButton::Grid => Command::Grid,
+        ViewButton::PianoRoll => Command::PianoRoll,
+        ViewButton::Song => Command::SongView,
+        ViewButton::Synth => Command::SynthEditor,
+        ViewButton::Mixer => Command::Mixer,
+        ViewButton::Kit => Command::KitEditor,
+    }
+}
+
+/// The tooltip of control `id` (or of the row label of a setting), if it
+/// has one, without its key.
 pub fn help(id: Id) -> Option<Help> {
     Some(match id {
         Id::Tab(tab) => tab_help(tab),
@@ -66,7 +108,10 @@ pub fn help(id: Id) -> Option<Help> {
             SampleField::Reverse => ["Reverse", "play the sample backwards, from its end to its start"],
             SampleField::Gate => [
                 "Gate",
-                "hold the sound for the note's length, then let it decay: with a loop, a note lasts as long as it is written",
+                concat!(
+                    "hold the sound for the note's length, then let it decay: ",
+                    "with a loop, a note lasts as long as it is written",
+                ),
             ],
             SampleField::Loop => ["Loop", "play between loop in and loop out over and over, until the decay ends it"],
         },
@@ -89,14 +134,14 @@ pub fn help(id: Id) -> Option<Help> {
         Id::RecordAutomation => {
             ["Record automation", "while the song plays, the mixer's faders, M and S write its automation lanes"]
         }
-        Id::Transport => ["Play / Stop (Space)", "the pattern in a loop, or the song in song mode"],
+        Id::Transport => ["Play / Stop", "the pattern in a loop, or the song in song mode"],
         Id::Master("volume") => ["Master volume", "the whole mix's level, the mixer's master (not undoable)"],
         Id::Panic => ["Panic", "every voice cut at once, the notes held let go"],
         Id::PatternList => ["Pattern", "the pattern shown, by style; typing searches every pattern by name"],
         Id::Bpm => ["Tempo", "beats per minute: every pattern's; in the song panel, the song's"],
         Id::Beats => ["Beats", "the pattern's length, in beats"],
         Id::StyleList => ["Style", "the style ♫ makes the pattern in; picking one changes no note"],
-        Id::GeneratePattern => ["Make again (Shift+B)", "the pattern made again in its style"],
+        Id::GeneratePattern => ["Make again", "the pattern made again in its style"],
         Id::AutoAll => ["Evolve", "every unlocked track in Evolve, or out of it: a new line as they play"],
         Id::Macro(m) => macro_help(m),
         Id::Command(command) => command_help(command)?,
@@ -115,8 +160,8 @@ pub fn help(id: Id) -> Option<Help> {
         Id::TrackVolume(_) => ["Volume", "the track's level: the track editor's Volume knob too"],
         Id::MixerKnob(_, key) => setting_help(key)?,
         Id::MixerName(_) => ["Track", "a click: the track editor edits it (Left, Right: the track before, after)"],
-        Id::MixerToggle(_, Switch::Mute) => ["Mute (M)", "the track plays nothing"],
-        Id::MixerToggle(_, Switch::Solo) => ["Solo (S)", "only the soloed tracks play"],
+        Id::MixerToggle(_, Switch::Mute) => ["Mute", "the track plays nothing"],
+        Id::MixerToggle(_, Switch::Solo) => ["Solo", "only the soloed tracks play"],
         Id::Decay => setting_help("decay")?,
         Id::KnobBar(key)
         | Id::Fx(key)
@@ -141,9 +186,9 @@ const fn song_button_help(button: SongButton) -> Help {
         SongButton::Duplicate => ["Duplicate song", "a copy of the song, added and selected"],
         SongButton::Rename => ["Rename song", "the song's name, typed"],
         SongButton::Delete => ["Delete song", "the song removed (undo brings it back)"],
-        SongButton::Loop => ["Loop (Ctrl+L)", "the song's loop on or off; without one, over the clips selected"],
+        SongButton::Loop => ["Loop", "the song's loop on or off; without one, over the clips selected"],
         SongButton::ClearLoop => ["Clear the loop", "the loop removed"],
-        SongButton::Rewind => ["Rewind (Home)", "back to the start of the song or of its loop"],
+        SongButton::Rewind => ["Rewind", "back to the start of the song or of its loop"],
         SongButton::Follow => ["Follow", "the view turns its pages with the playhead; scrolling turns it off"],
         SongButton::ZoomOut => ["Zoom out", "more measures across (Ctrl+wheel)"],
         SongButton::ZoomIn => ["Zoom in", "fewer measures across (Ctrl+wheel)"],
@@ -170,14 +215,14 @@ const fn tab_help(tab: EditorTab) -> Help {
 const fn command_help(command: Command) -> Option<Help> {
     Some(match command {
         Command::PreviousPattern => {
-            ["Previous pattern ([)", "the pattern before it shown, played once the loop playing ends"]
+            ["Previous pattern", "the pattern before it shown, played once the loop playing ends"]
         }
-        Command::NextPattern => ["Next pattern (])", "the pattern after it shown, played once the loop playing ends"],
-        Command::Record => ["Record (Ctrl+R)", "the notes played, written into the pattern as it plays"],
+        Command::NextPattern => ["Next pattern", "the pattern after it shown, played once the loop playing ends"],
+        Command::Record => ["Record", "the notes played, written into the pattern as it plays"],
         Command::Metronome => ["Click", "the metronome: a click on every beat while playing"],
         Command::TapTempo => ["Tap tempo", "a click on each beat sets the tempo"],
-        Command::NewPattern => ["New pattern (Ctrl+N)", "an empty pattern after the last one"],
-        Command::DuplicatePattern => ["Duplicate (Ctrl+D)", "a copy of the pattern after it"],
+        Command::NewPattern => ["New pattern", "an empty pattern after the last one"],
+        Command::DuplicatePattern => ["Duplicate", "a copy of the pattern after it"],
         Command::RenamePattern => ["Name", "the pattern's name, typed"],
         Command::PatternDescription => ["Description", "what the pattern is, typed"],
         Command::PatternTags => ["Tags", "the pattern's style then its features, typed"],
@@ -188,19 +233,17 @@ const fn command_help(command: Command) -> Option<Help> {
         }
         Command::ClearPattern => ["Clear", "every note of the pattern removed, its tracks kept"],
         Command::CompactTracks => ["Compact", "each track's loop cut to the part it repeats"],
-        Command::GenerateDrums => ["Drums (Shift+D)", "new drum lines in the style, once"],
-        Command::GenerateBass => ["Bass (Shift+S)", "a new bass line in the style, once"],
+        Command::GenerateDrums => ["Drums", "new drum lines in the style, once"],
+        Command::GenerateBass => ["Bass", "a new bass line in the style, once"],
         Command::PerformAuto => {
             ["Perform", "fills, drops, sweeps and mutes drawn loop after loop, as much as VAR says"]
         }
-        Command::Perform(Trigger::Fill) => {
-            ["Fill (Shift+F5)", "a snare roll on the loop's last beat, the other drums out"]
-        }
-        Command::Perform(Trigger::Drop) => ["Drop (Shift+F6)", "from the next beat: the kick and the bass out"],
-        Command::Perform(Trigger::Sweep) => ["Sweep (Shift+F7)", "from the next beat: a low-pass filter opening"],
-        Command::Perform(Trigger::Echo) => ["Echo (Shift+F8)", "the loop's last beat thrown into the echo"],
+        Command::Perform(Trigger::Fill) => ["Fill", "a snare roll on the loop's last beat, the other drums out"],
+        Command::Perform(Trigger::Drop) => ["Drop", "from the next beat: the kick and the bass out"],
+        Command::Perform(Trigger::Sweep) => ["Sweep", "from the next beat: a low-pass filter opening"],
+        Command::Perform(Trigger::Echo) => ["Echo", "the loop's last beat thrown into the echo"],
         Command::Perform(Trigger::Swap) => {
-            ["Swap (Shift+F9)", "next beats: 2 to 6 notes of the bass or the lead traded, the last of their beats"]
+            ["Swap", "next beats: 2 to 6 notes of the bass or the lead traded, the last of their beats"]
         }
         Command::Perform(Trigger::Octave) => {
             ["Octave", "from the next beat: every other note of the bass or the lead an octave up"]
@@ -223,19 +266,18 @@ const fn command_help(command: Command) -> Option<Help> {
             ["Gate", "from the next beat: the hats and the melodic tracks cut every other sixteenth"]
         }
         Command::GenerateChords => ["Chords", "new chords in the style, once"],
-        Command::SelectRandomDrumkit => ["Random kit (Shift+G)", "a kit picked at random"],
+        Command::SelectRandomDrumkit => ["Random kit", "a kit picked at random"],
         Command::ConvertToSynth => {
-            ["Synth (Shift+H)", "every track on a synth sound (in the song panel: of every pattern of the song)"]
+            ["Synth", "every track on a synth sound (in the song panel: of every pattern of the song)"]
         }
-        Command::AutoAssignAll => [
-            "Assign (Shift+J)",
-            "every track back on Auto sample: its instrument's kit sample (song panel: in all its patterns)",
-        ],
+        Command::AutoAssignAll => {
+            ["Assign", "every track back on Auto sample: its instrument's kit sample (song panel: in all its patterns)"]
+        }
         Command::RandomSamples => {
-            ["Shuffle (Shift+K)", "a random sample of the kit on every track (song panel: of all its patterns)"]
+            ["Shuffle", "a random sample of the kit on every track (song panel: of all its patterns)"]
         }
-        Command::TrackEditor => ["Track editor (F2)", "the focused track's settings, shown or folded away"],
-        Command::NoteEditor => ["Note editor (F7)", "the selected note's settings, shown or folded away"],
+        Command::TrackEditor => ["Track editor", "the focused track's settings, shown or folded away"],
+        Command::NoteEditor => ["Note editor", "the selected note's settings, shown or folded away"],
         _ => return None,
     })
 }
@@ -250,14 +292,14 @@ const fn macro_help(m: Macro) -> Help {
 
 const fn view_help(view: ViewButton) -> Help {
     match view {
-        ViewButton::Grid => ["Grid (F5)", "the step grid"],
-        ViewButton::PianoRoll => ["Piano roll (F4)", "the focused track's notes by pitch"],
-        ViewButton::Song => ["Song (F3)", "patterns arranged into a song"],
-        ViewButton::Synth => ["Synth (F6)", "the soft-synth presets"],
+        ViewButton::Grid => ["Grid", "the step grid"],
+        ViewButton::PianoRoll => ["Piano roll", "the focused track's notes by pitch"],
+        ViewButton::Song => ["Song", "patterns arranged into a song"],
+        ViewButton::Synth => ["Synth", "the soft-synth presets"],
         ViewButton::Mixer => {
-            ["Mixer (F12)", "every track's level, pan and sends, the shared echo and reverb, the master bus"]
+            ["Mixer", "every track's level, pan and sends, the shared echo and reverb, the master bus"]
         }
-        ViewButton::Kit => ["Kit editor (Ctrl+K)", "the kit's samples and their settings"],
+        ViewButton::Kit => ["Kit editor", "the kit's samples and their settings"],
     }
 }
 
@@ -354,7 +396,10 @@ fn setting_help(key: &str) -> Option<Help> {
         "shiftSteps" => ["Shift", "the note off the grid, in % of a step: below 0 early, above late"],
         "filterLock" => [
             "Filter lock",
-            "the filter cutoff while the note plays: 0 % is 20 Hz, 100 % is 20 kHz, by octaves; its own bar, none clears it",
+            concat!(
+                "the filter cutoff while the note plays: 0 % is 20 Hz, 100 % is 20 kHz, by octaves; ",
+                "its own bar, none clears it",
+            ),
         ],
         "reverbLock" => ["Reverb lock", "the track's reverb mix while the note plays: a room if the track has none"],
         "delayLock" => ["Delay lock", "the track's delay mix while the note plays"],
@@ -365,15 +410,13 @@ fn setting_help(key: &str) -> Option<Help> {
 /// The tooltip of a stutter's button.
 const fn stutter_help(stutter: Stutter) -> Help {
     match stutter {
-        Stutter::Beat => ["Stutter 1 (Shift+F1)", "held: the last beat again and again; a click: to the loop's start"],
-        Stutter::Half => {
-            ["Stutter 1/2 (Shift+F2)", "held: the last half beat again and again; a click: to the loop's start"]
-        }
+        Stutter::Beat => ["Stutter 1", "held: the last beat again and again; a click: to the loop's start"],
+        Stutter::Half => ["Stutter 1/2", "held: the last half beat again and again; a click: to the loop's start"],
         Stutter::Quarter => {
-            ["Stutter 1/4 (Shift+F3)", "held: the last quarter beat again and again; a click: to the loop's start"]
+            ["Stutter 1/4", "held: the last quarter beat again and again; a click: to the loop's start"]
         }
         Stutter::Eighth => {
-            ["Stutter 1/8 (Shift+F4)", "held: the last eighth of a beat again and again; a click: to the loop's start"]
+            ["Stutter 1/8", "held: the last eighth of a beat again and again; a click: to the loop's start"]
         }
     }
 }
@@ -434,6 +477,26 @@ mod tests {
             assert!(help(Id::Macro(m)).is_some(), "{m:?}");
         }
         assert_eq!(help(Id::Fx("transpose")).map(|h| h[0]), Some("Transpose"));
+    }
+
+    #[test]
+    fn a_tooltip_shows_the_key_of_the_menus_as_the_platform_writes_it() {
+        let title = |id| tip(id).map(|[title, _]| title.into_owned());
+        let record = menu::shown(menu::written(Command::Record)).into_owned();
+        assert_eq!(title(Id::Command(Command::Record)), Some(format!("Record ({record})")));
+        assert_eq!(title(Id::Command(Command::Perform(Trigger::Fill))).as_deref(), Some("Fill (Shift+F5)"));
+        assert_eq!(title(Id::Stutter(Stutter::Half)).as_deref(), Some("Stutter 1/2 (Shift+F2)"));
+        assert_eq!(title(Id::Command(Command::Perform(Trigger::Octave))).as_deref(), Some("Octave"));
+        let kit = menu::shown("Ctrl+K").into_owned();
+        assert_eq!(title(Id::View(ViewButton::Kit)), Some(format!("Kit editor ({kit})")));
+        // No title writes a key of its own: the table gives them all.
+        let views = [ViewButton::Grid, ViewButton::PianoRoll, ViewButton::Song, ViewButton::Synth, ViewButton::Mixer];
+        let commands = [Command::Record, Command::NewPattern, Command::GenerateDrums, Command::TrackEditor];
+        let ids = views.map(Id::View).into_iter().chain(commands.map(Id::Command)).chain([Id::Transport]);
+        for id in ids {
+            let [own, _] = help(id).unwrap();
+            assert!(!own.contains('('), "{own}");
+        }
     }
 
     /// One word per concept: Evolve (a track's new line every loop), Auto
