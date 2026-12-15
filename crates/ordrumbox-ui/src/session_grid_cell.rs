@@ -18,6 +18,7 @@ use super::session_panel::DOUBLE_CLICK;
 use super::session_selection::NoteFocus;
 use super::session_song::is_drag_start;
 use crate::scale::Scale;
+use crate::ui_input::PointerShape;
 use crate::view::{self, Layout, Spot};
 use crate::zone_grips::{self, Grip};
 
@@ -51,10 +52,10 @@ pub(super) struct CellDrag {
 
 impl CellDrag {
     /// The pointer's shape while it is held.
-    pub(super) fn pointer_shape(self) -> crate::ui_input::PointerShape {
+    pub(super) fn pointer_shape(self) -> PointerShape {
         match self.grab {
             Grab::Edge(grip, _) => grip.pointer_shape(),
-            Grab::Note { .. } | Grab::Zone(_) => crate::ui_input::PointerShape::Move,
+            Grab::Note { .. } | Grab::Zone(_) => PointerShape::Move,
         }
     }
 }
@@ -160,7 +161,7 @@ impl Session {
     /// The cursor on `at`, note `note` of its track selected.
     pub(super) fn select_cell(&mut self, at: StepAt, note: Option<usize>) {
         let StepAt { track, beat, step } = at;
-        self.selection.cursor = Some(StepAt { track, beat, step });
+        self.selection.cursor = Some(at);
         self.selection.note_focus = Some(NoteFocus::Step { track, beat, step });
         self.selection.selected = note.map(|n| (track, n));
     }
@@ -307,7 +308,7 @@ impl Session {
             return;
         }
         let Some(moved) = self.editor.move_note(self.pattern_index, (from.track, n), to) else {
-            self.message = "a note of that pitch is there already".into();
+            self.message = "A note of that pitch is there already".into();
             return;
         };
         self.edited();
