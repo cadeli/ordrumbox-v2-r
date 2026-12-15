@@ -15,6 +15,7 @@ use ordrumbox_core::steps::TICK;
 use ordrumbox_core::{Library, Pattern, Song};
 use ordrumbox_engine::Mode;
 use ordrumbox_engine::pass::song_strips;
+use std::time::Instant;
 
 impl Session {
     /// The window split for `size` (a real window size): the main editor
@@ -60,23 +61,22 @@ impl Session {
         self.chrome.panel_size = size;
     }
 
-    /// Before a frame of `size` is drawn: the actions and messages noted
-    /// (toasts), the grid and the piano roll brought to the playhead or the
-    /// cursor, the meters and the spectrums fallen by one frame.
-    pub fn update_view(&mut self, size: (i32, i32, Scale)) {
+    /// Before a frame of `size` is drawn at `now`: the actions and messages
+    /// noted (toasts), the grid and the piano roll brought to the playhead or
+    /// the cursor, the meters and the spectrums fallen by the time since the
+    /// last frame.
+    pub fn update_view(&mut self, size: (i32, i32, Scale), now: Instant) {
         self.note_actions();
         self.note_message();
-        self.update_spectrum();
+        let elapsed = self.chrome.frame_elapsed(now);
+        self.update_scope(elapsed);
         self.follow_beats(size, self.played_fraction(self.waiting_blink()));
         if self.piano_roll_open() {
             self.roll_follow_playhead();
         }
         self.follow_rows(size);
         let levels = self.playback.levels();
-        self.chrome.smooth_levels(&levels);
-        if self.mixer_open() {
-            self.update_master_meter();
-        }
+        self.chrome.smooth_levels(&levels, elapsed);
     }
 
     /// Draw the window as [`Self::update_view`] left it.

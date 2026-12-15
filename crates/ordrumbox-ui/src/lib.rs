@@ -27,6 +27,7 @@ mod mcp;
 mod mcp_link;
 mod menu;
 mod menu_action;
+mod meter;
 mod midi_settings;
 mod mixer;
 mod note_drag;

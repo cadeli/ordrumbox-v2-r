@@ -346,14 +346,14 @@ fn master_strip(back: Rect, fader_back: Rect, fader_h: i32, s: Scale) -> MasterS
 
 /// What the mixer draws besides its controls.
 #[derive(Debug)]
-pub struct MixerView {
+pub struct MixerView<'a> {
     /// The level of each track, linear peak (by track index).
-    pub levels: Vec<f32>,
+    pub levels: &'a [f32],
     /// The track the track editor edits: its strip is lit.
     pub edited: Option<usize>,
     /// The master's settings, its level (linear peak) and the spectrum's
     /// bytes, one a bin.
-    pub master: (MasterSettings, f32, Vec<u8>),
+    pub master: (MasterSettings, f32, &'a [u8]),
 }
 
 const EDITED_EDGE: Rgb = theme::ACCENT;
@@ -364,7 +364,7 @@ const METER_HOT_DB: f64 = -3.0;
 
 /// The metal over `metal`, the strips' cards (the edited track's marked in its
 /// band), the meters, the curve and the spectrum.
-pub fn draw(canvas: &mut Canvas, view: &MixerView, layout: &MixerLayout, metal: Rect) {
+pub fn draw(canvas: &mut Canvas, view: &MixerView<'_>, layout: &MixerLayout, metal: Rect) {
     let s = layout.scale;
     hardware::draw_metal(canvas, metal);
     let card = |canvas: &mut Canvas, r: Rect| hardware::draw_card(canvas, r, Some(CARD_HEAD * s), false, s);
@@ -529,8 +529,8 @@ mod tests {
             let mut pixels = vec![0; w * h];
             let mut canvas = Canvas::new(&mut pixels, w, h);
             let layout = MixerLayout::new(Rect::new(0, 0, w as i32, h as i32), 12, 3, Scale::ONE);
-            let master = (MasterSettings::default(), 0.9, vec![128; 256]);
-            let view = MixerView { levels: vec![0.5; 12], edited: Some(4), master };
+            let master = (MasterSettings::default(), 0.9, &[128; 256][..]);
+            let view = MixerView { levels: &[0.5; 12], edited: Some(4), master };
             draw(&mut canvas, &view, &layout, Rect::new(0, 0, w as i32, h as i32));
         }
     }

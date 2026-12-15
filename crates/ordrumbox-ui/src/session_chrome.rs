@@ -4,22 +4,27 @@
 //! touch it.
 
 use std::path::PathBuf;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use super::session_overlay::Overlay;
 use super::{
     menu, session_grid, session_grid_cell, session_lane, session_perform_hold, session_roll_lane, session_spin,
     session_zone, session_zoom,
 };
+use crate::meter;
 use crate::panel::{Dropdown, Entry, Id};
 use crate::scale::Scale;
 
 /// A drag in progress.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct Drag {
+    /// The control dragged.
     pub(super) id: Id,
+    /// Its range and step.
     pub(super) spec: crate::control::Spec,
+    /// Its value when the drag started.
     pub(super) start: f64,
+    /// Where the pointer pressed it.
     pub(super) x: i32,
     pub(super) y: i32,
     /// A slider's bar (left, width), or a fader's groove (top, height),
@@ -167,7 +172,7 @@ pub(super) enum GridHold {
     Zone(session_zone::ZoneDrag),
     /// A note or a grip of the zone, pressed.
     Cell(session_grid_cell::CellDrag),
-    /// The grid's vertical scroll bar.
+    /// The grid's vertical scroll bar, beside the tracks (the rows).
     Rows,
     /// The lane under the grid, pressed and painted.
     Lane(session_lane::LaneDrag),
@@ -175,7 +180,7 @@ pub(super) enum GridHold {
     RollLane(session_roll_lane::RollLaneDrag),
     /// The lane's top edge: where, and how tall the lane was.
     LaneResize(session_lane::LaneResize),
-    /// The grid's scroll bar.
+    /// The grid's horizontal scroll bar, under the tracks (the beats).
     Bar(crate::view::BarHold),
 }
 
@@ -246,8 +251,6 @@ impl Panes {
     }
 }
 
-/// How fast a VU level falls, per frame drawn.
-const LEVEL_DECAY: f32 = 0.88;
 /// A VU level below this is silence.
 const LEVEL_FLOOR: f32 = 0.001;
 
@@ -270,7 +273,7 @@ pub(super) struct Chrome {
     /// What the help line says for what is under the pointer (`session_hints.rs`); `None`: the view's keys.
     pub(super) hint: Option<&'static str>,
     /// The control of a panel under the mouse that has a tooltip, and where it is.
-    pub(super) control_hover: Option<(crate::panel::Id, crate::panel::Rect)>,
+    pub(super) control_hover: Option<(Id, crate::panel::Rect)>,
     /// What the mouse holds on the grid.
     pub(super) grid_hold: Option<GridHold>,
     /// The last press on a track's name and when: a second one soon after opens the piano roll.
@@ -294,6 +297,8 @@ pub(super) struct Chrome {
     pub(super) color_scheme: usize,
     /// Smoothed per-track levels for the VU meter stripe.
     track_levels: Vec<f32>,
+    /// When the last frame was brought up to date: the meters fall by the time since.
+    last_frame: Option<Instant>,
 }
 
 impl Default for Chrome {
@@ -318,6 +323,7 @@ impl Default for Chrome {
             zoom: session_zoom::Zoom::default(),
             color_scheme: 1,
             track_levels: Vec::new(),
+            last_frame: None,
         }
     }
 }
@@ -343,24 +349,58 @@ impl Chrome {
         self.widgets.close_popup();
     }
 
-    /// The VU levels after a frame that heard `raw`: each holds its peak and falls.
-    pub(super) fn smooth_levels(&mut self, raw: &[f32]) {
+    /// The time since the last frame, the frame at `now` noted: a
+    /// reference frame for the first.
+    pub(super) fn frame_elapsed(&mut self, now: Instant) -> Duration {
+        let elapsed = self.last_frame.map_or(meter::REFERENCE_FRAME, |last| now.saturating_duration_since(last));
+        self.last_frame = Some(now);
+        elapsed
+    }
+
+    /// The VU levels after a frame that heard `raw`, `elapsed` after the
+    /// last one: each holds its peak and falls for the time elapsed.
+    pub(super) fn smooth_levels(&mut self, raw: &[f32], elapsed: Duration) {
         if self.track_levels.len() < raw.len() {
             self.track_levels.resize(raw.len(), 0.0);
         }
         // A track the engine gave no level for only decays.
         let raw = raw.iter().copied().chain(std::iter::repeat(0.0));
         for (level, raw) in self.track_levels.iter_mut().zip(raw) {
-            *level *= LEVEL_DECAY;
-            if *level < LEVEL_FLOOR {
-                *level = 0.0;
-            }
-            *level = level.max(raw.abs());
+            let fallen = meter::fall(*level, 0.0, elapsed);
+            *level = if fallen < LEVEL_FLOOR { 0.0 } else { fallen }.max(raw.abs());
         }
     }
 
     /// The VU levels, smoothed ([`Self::smooth_levels`]).
     pub(super) fn track_levels(&self) -> &[f32] {
         &self.track_levels
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_vu_levels_fall_by_the_time_elapsed_not_by_the_frames() {
+        let (mut at_60, mut at_120) = (Chrome::default(), Chrome::default());
+        at_60.smooth_levels(&[1.0], meter::REFERENCE_FRAME);
+        at_120.smooth_levels(&[1.0], meter::REFERENCE_FRAME);
+        for _ in 0..10 {
+            at_60.smooth_levels(&[], meter::REFERENCE_FRAME);
+        }
+        for _ in 0..20 {
+            at_120.smooth_levels(&[], meter::REFERENCE_FRAME / 2);
+        }
+        let (slow, fast) = (at_60.track_levels()[0], at_120.track_levels()[0]);
+        assert!(slow > 0.0 && (slow - fast).abs() < 1e-5, "{slow} {fast}");
+    }
+
+    #[test]
+    fn the_first_frame_counts_one_reference_frame_then_the_time_between() {
+        let mut chrome = Chrome::default();
+        let start = Instant::now();
+        assert_eq!(chrome.frame_elapsed(start), meter::REFERENCE_FRAME);
+        assert_eq!(chrome.frame_elapsed(start + Duration::from_millis(8)), Duration::from_millis(8));
     }
 }

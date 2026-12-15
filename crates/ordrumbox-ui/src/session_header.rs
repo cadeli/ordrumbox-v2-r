@@ -22,6 +22,7 @@ use crate::scale::Scale;
 use crate::spectrum::FFT_SIZE;
 use crate::theme;
 use crate::view::{self, HeaderCard, HeaderControls};
+use std::time::Duration;
 
 /// The pattern list offers every length up to this one, in beats...
 const EVERY_BEAT_UP_TO: i32 = 16;
@@ -140,14 +141,19 @@ impl Session {
         }
     }
 
-    /// Take the last samples played into the spectrum; it keeps falling
-    /// once they are silence.
-    pub(super) fn update_spectrum(&mut self) {
-        let Some(controller) = self.playback.controller() else { return };
+    /// Read the last samples played once, `elapsed` after the last frame:
+    /// the header's spectrum (whose bins the mixer shows) and the master's
+    /// meter take them, and keep falling once they are silence.
+    pub(super) fn update_scope(&mut self, elapsed: Duration) {
+        let Some(controller) = self.playback.controller() else {
+            self.mixer.hear(0.0, elapsed);
+            return;
+        };
         let mut samples = [0.0f32; FFT_SIZE];
         controller.scope(&mut samples);
         let rate = controller.sample_rate();
-        self.spectrum.update(&samples, rate);
+        self.spectrum.update(&samples, rate, elapsed);
+        self.mixer.hear(samples.iter().fold(0.0, |m, v| m.max(v.abs())), elapsed);
     }
 
     /// The spectrum still moves: the window redraws until it is down.

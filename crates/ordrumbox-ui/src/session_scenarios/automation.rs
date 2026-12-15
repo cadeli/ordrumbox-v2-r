@@ -288,7 +288,7 @@ fn a_meter_shows_its_instrument_whatever_its_place_in_the_pattern_shown() {
     s.pattern_index = 1;
     s.toggle_play();
     run(&mut s, &mut audio, 4 * STEP);
-    s.update_view(SIZE);
+    s.update_view(SIZE, std::time::Instant::now());
     let levels = s.levels_of(s.editor.library(), s.pattern());
     assert!(levels[1] > 0.0 && levels[0] == 0.0, "b's KICK meters the kick, its SNARE nothing: {levels:?}");
 }

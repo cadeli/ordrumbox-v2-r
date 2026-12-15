@@ -1,6 +1,7 @@
 //! The session's side of the mixer (F12): which track strips it shows, its
 //! controls (built at every frame from the pattern, the master bus and the
-//! returns, the LEDs of the tracks' effects among them), what they do, and the meters and the spectrum it draws.
+//! returns, the LEDs of the tracks' effects among them), what they do, and
+//! the meters and the spectrum it draws.
 
 use super::Session;
 use super::Switch;
@@ -14,29 +15,36 @@ use crate::output::{self, Param};
 use crate::panel::{EditorTab, Id, Item, Kind, Rect, Skin, Step};
 use crate::scale::Scale;
 use crate::view::{MuteSolo, Spot};
-use crate::{editors, frame, master, returns, theme};
+use crate::{editors, frame, master, meter, returns, theme};
 use ordrumbox_core::automation::switch_value;
 use ordrumbox_core::json::Value;
 use ordrumbox_core::{AutomationTarget, num};
 use ordrumbox_dsp::MasterSettings;
-use ordrumbox_engine::SCOPE_SIZE;
 use ordrumbox_engine::strip_settings::delay_beats_used;
 use ordrumbox_logic::UndoStep;
+use std::time::Duration;
 
 /// A track's fader: its volume.
 const TRACK_FADER: Spec = Spec::fader(0.0, 1.0, 0.01, 1.0);
-/// How much of the master's meter is kept from one frame to the next.
-const METER_DECAY: f32 = 0.88;
+/// How far above the compressor's button its name sits (at scale 1).
+const COMP_LABEL_RISE: i32 = 11;
 
 /// The mixer's state: the first track strip shown, its scroll bar held or
-/// not; the master's meter, the spectrum's analyser and its last bins.
+/// not; the master's meter. Its spectrum is the header's analysis
+/// (`Session::update_scope`).
 #[derive(Debug, Default)]
 pub(super) struct Mixer {
     first: usize,
     bar_held: bool,
     level: f32,
-    analyser: crate::spectrum::Analyser,
-    spectrum: Vec<u8>,
+}
+
+impl Mixer {
+    /// The master's meter after a frame, `elapsed` after the last, whose
+    /// samples peaked at `peak`.
+    pub(super) fn hear(&mut self, peak: f32, elapsed: Duration) {
+        self.level = meter::fall(self.level, peak, elapsed);
+    }
 }
 
 impl Session {
@@ -254,24 +262,11 @@ impl Session {
         }
         let size = (canvas.width(), canvas.height(), scale);
         let layout = self.mixer_layout(size);
-        let master = (self.output_panel.master(), self.mixer.level, self.mixer.spectrum.clone());
-        let view = MixerView { levels: levels.to_vec(), edited: self.editor_track(), master };
+        let master = (self.output_panel.master(), self.mixer.level, self.spectrum.bins());
+        let view = MixerView { levels, edited: self.editor_track(), master };
         let (body, top) = (self.body(size), frame::body_top(scale));
         let metal = Rect::new(0, top, body.main_w, body.panels_bottom - top);
         mixer::draw(canvas, &view, &layout, metal);
-    }
-
-    /// After a frame: the master's level falls to the peak of the last
-    /// samples played, and the spectrum is taken from them.
-    pub(super) fn update_master_meter(&mut self) {
-        let mut peak = 0.0f32;
-        if let Some(controller) = self.playback.controller() {
-            let mut samples = [0.0f32; SCOPE_SIZE];
-            controller.scope(&mut samples);
-            peak = samples.iter().fold(0.0, |m, v| m.max(v.abs()));
-            self.mixer.spectrum = self.mixer.analyser.bytes(&samples);
-        }
-        self.mixer.level = (self.mixer.level * METER_DECAY).max(peak);
     }
 }
 
@@ -304,7 +299,7 @@ fn master_items(settings: &MasterSettings, mixer: &MixerLayout, scale: Scale, it
     let (volume, text) = item(&output::VOLUME, strip.fader);
     fader(items, volume, &text, scale);
     // The compressor's on/off button (lit: on), named above it.
-    let comp = Item::text(strip.bypass.x, strip.bypass.y - 11 * scale, "Comp", theme::muted(), scale);
+    let comp = Item::text(strip.bypass.x, strip.bypass.y - COMP_LABEL_RISE * scale, "Comp", theme::muted(), scale);
     items.push(comp.skinned(Skin::Card));
     let kind = Kind::Toggle { on: !settings.is_bypassed() };
     items.push(Item::new(Some(Id::Master(master::COMP_BYPASS)), strip.bypass, kind).skinned(Skin::Card));
@@ -314,6 +309,7 @@ fn master_items(settings: &MasterSettings, mixer: &MixerLayout, scale: Scale, it
 mod tests {
     use super::super::PlayMode;
     use super::*;
+    use crate::editors::FX_COUNT;
     use crate::kits::KitSet;
     use crate::panel;
     use crate::test_support::{SIZE, click};
@@ -391,13 +387,17 @@ mod tests {
         };
         let index = |key: &str| editors::FX_DEFS.iter().position(|fx| fx.key == key).and_then(|i| u8::try_from(i).ok());
         let (comp, filter) = (index("compMix").unwrap(), index("filterType").unwrap());
-        let before: Vec<Rect> = (0..6).map(|fx| rect_of(&s, Id::MixerFx(1, fx))).collect();
+        let before: Vec<Rect> = (0..FX_COUNT as u8).map(|fx| rect_of(&s, Id::MixerFx(1, fx))).collect();
         assert_eq!(lit(&s, comp), Some(Kind::Led { on: false }));
         let effects = [("compMix", Value::Number(0.5)), ("filterType", Value::String("highpass".into()))];
         s.update_track(1, &effects, "Effects", UndoStep::Own);
         assert_eq!(lit(&s, comp), Some(Kind::Led { on: true }));
         assert_eq!(lit(&s, filter), Some(Kind::Led { on: true }));
-        assert_eq!((0..6).map(|fx| rect_of(&s, Id::MixerFx(1, fx))).collect::<Vec<_>>(), before, "nothing moves");
+        assert_eq!(
+            (0..FX_COUNT as u8).map(|fx| rect_of(&s, Id::MixerFx(1, fx))).collect::<Vec<_>>(),
+            before,
+            "nothing moves"
+        );
         // A click on an LED: the track editor edits that track, on its FX tab.
         s.editors.tab = EditorTab::Loop;
         let led = rect_of(&s, Id::MixerFx(2, 0));

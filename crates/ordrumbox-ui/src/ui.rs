@@ -141,7 +141,7 @@ impl Ui {
         self.scroll.fit(&viewport);
         let (content_w, content_h) = viewport.content();
         self.session.set_size((content_w, content_h, scale));
-        self.session.update_view((content_w, content_h, scale));
+        self.session.update_view((content_w, content_h, scale), Instant::now());
         if !viewport.scrolls() {
             self.session.draw(&mut Canvas::new(pixels, width, height), scale);
             return;
