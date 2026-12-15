@@ -2,9 +2,9 @@
 //! name sits in the stereo field, and which coarse type a track name belongs to.
 
 use crate::instruments::catalog;
-use crate::names::{normalize_name, same_name};
+use crate::names::normalize_name;
 
-/// Coarse instrument type of a track.
+/// Coarse instrument family of a track.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum InstrumentFamily {
     Kick,
@@ -20,7 +20,8 @@ pub enum InstrumentFamily {
 
 impl InstrumentFamily {
     /// BASS, PIANO and ORGAN tracks are melodic (auto-generation, empty-track pruning).
-    pub fn is_melodic(self) -> bool {
+    #[must_use]
+    pub const fn is_melodic(self) -> bool {
         matches!(self, Self::Bass | Self::Piano | Self::Organ)
     }
 
@@ -32,12 +33,14 @@ impl InstrumentFamily {
     }
 
     /// KICK, SNARE, HAT, CLAP, COWBELL and PERC: what the drum generation covers (`DRUM_TYPES`).
-    pub fn is_drum(self) -> bool {
+    #[must_use]
+    pub const fn is_drum(self) -> bool {
         !self.is_melodic()
     }
 
     /// The family's name in files (`"KICK"`, `"HAT"`…).
-    pub fn name(self) -> &'static str {
+    #[must_use]
+    pub const fn name(self) -> &'static str {
         match self {
             Self::Kick => "KICK",
             Self::Snare => "SNARE",
@@ -52,8 +55,8 @@ impl InstrumentFamily {
     }
 }
 
-/// Canonical names: `(name, default pan, type)`.
-const TRACK_KINDS: [(&str, f64, InstrumentFamily); 8] = [
+/// Canonical names: `(name, default pan, family)`.
+const TRACK_FAMILIES: [(&str, f64, InstrumentFamily); 8] = [
     ("KICK", 0.0, InstrumentFamily::Kick),
     ("SNARE", 0.3, InstrumentFamily::Snare),
     ("TOM", 0.5, InstrumentFamily::Perc),
@@ -67,7 +70,8 @@ const TRACK_KINDS: [(&str, f64, InstrumentFamily); 8] = [
 /// Default pan of a track from its name (`"KICK"`, `"OHH"`…, trimmed, in
 /// any case), 0 for any other name.
 pub fn pan_from_track_name(name: &str) -> f64 {
-    TRACK_KINDS.iter().find(|(kind, _, _)| same_name(kind, name)).map_or(0.0, |&(_, pan, _)| pan)
+    let name = normalize_name(name);
+    TRACK_FAMILIES.iter().find(|(canonical, _, _)| *canonical == name).map_or(0.0, |&(_, pan, _)| pan)
 }
 
 /// Whether a track named `name` starts mono: a bass line plays one note at a time.
@@ -84,34 +88,44 @@ pub fn choke_group_from_track_name(name: &str) -> Option<i32> {
     (instrument_family(name) == InstrumentFamily::Hat).then_some(HAT_CHOKE_GROUP)
 }
 
-/// Coarse type of a track: the canonical names first, then substring rules for
+/// The substring rules of [`instrument_family`], in order: a name that holds
+/// one of the parts, or as whole words one of the words the instrument
+/// catalog gives the id (`BASS DRUM` for `KICK`, `RHODES` for `PIANO`), is of
+/// the family.
+const FAMILY_RULES: [(&str, &[&str], InstrumentFamily); 9] = [
+    ("KICK", &["KICK", "BD"], InstrumentFamily::Kick),
+    ("SNARE", &["SNARE", "SD"], InstrumentFamily::Snare),
+    ("CHH", &["OHH", "HAT", "CHH"], InstrumentFamily::Hat),
+    ("CLAP", &["CLAP", "CLP", "CP"], InstrumentFamily::Clap),
+    ("BASS", &["BASS"], InstrumentFamily::Bass),
+    ("PIANO", &["PIANO"], InstrumentFamily::Piano),
+    ("COWBELL", &["COWBELL", "COW"], InstrumentFamily::Cowbell),
+    ("ORGAN", &["ORGAN"], InstrumentFamily::Organ),
+    ("SYNTH", &["SYNTH"], InstrumentFamily::Bass),
+];
+
+/// Coarse family of a track: the canonical names first, then substring rules for
 /// names like `"808 KICK"` or `"SYNTH BASS"`. A name none of them knows is a
 /// percussion, unless the instrument catalog says it plays notes (`STRINGS`,
 /// `BRASS`, `GUITAR`…): it then plays the chords' line, as a piano.
 pub fn instrument_family(name: &str) -> InstrumentFamily {
     let name = normalize_name(name);
-    if let Some(&(_, _, kind)) = TRACK_KINDS.iter().find(|(kind, _, _)| *kind == name) {
-        return kind;
+    if let Some(&(_, _, family)) = TRACK_FAMILIES.iter().find(|(canonical, _, _)| *canonical == name) {
+        return family;
     }
-    let has = |parts: &[&str]| parts.iter().any(|part| name.contains(part));
-    if has(&["KICK", "BD"]) {
-        InstrumentFamily::Kick
-    } else if has(&["SNARE", "SD"]) {
-        InstrumentFamily::Snare
-    } else if has(&["OHH", "HAT", "CHH"]) {
-        InstrumentFamily::Hat
-    } else if has(&["CLAP", "CLP", "CP"]) {
-        InstrumentFamily::Clap
-    } else if has(&["BASS"]) {
-        InstrumentFamily::Bass
-    } else if has(&["PIANO"]) {
-        InstrumentFamily::Piano
-    } else if has(&["COWBELL", "COW"]) {
-        InstrumentFamily::Cowbell
-    } else if has(&["ORGAN"]) {
-        InstrumentFamily::Organ
-    } else if has(&["SYNTH"]) {
-        InstrumentFamily::Bass
+    // The name's words, each between spaces: a catalog word matches whole
+    // words only (`CLAV` is not in `CLAVES`).
+    let spaced = format!(
+        " {} ",
+        name.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).collect::<Vec<_>>().join(" ")
+    );
+    let has_word = |word: &String| spaced.contains(&format!(" {word} "));
+    let words = |id: &str| catalog().by_exact_id(id).map_or(&[][..], |instrument| instrument.words.as_slice());
+    let rule = FAMILY_RULES
+        .iter()
+        .find(|(id, parts, _)| parts.iter().any(|part| name.contains(part)) || words(id).iter().any(has_word));
+    if let Some(&(_, _, family)) = rule {
+        family
     } else if catalog().by_name(&name).is_some_and(|instrument| instrument.melodic) {
         InstrumentFamily::Piano
     } else {
@@ -138,6 +152,12 @@ mod tests {
         assert_eq!(instrument_family("Synth Bass"), InstrumentFamily::Bass);
         assert_eq!(instrument_family("SYNTH LEAD"), InstrumentFamily::Bass);
         assert_eq!(instrument_family("RIDE"), InstrumentFamily::Perc);
+        assert_eq!(instrument_family("BASS DRUM"), InstrumentFamily::Kick);
+        assert_eq!(instrument_family("Acoustic Bass Drum"), InstrumentFamily::Kick);
+        assert_eq!(instrument_family("BASSDRUM 2"), InstrumentFamily::Kick);
+        assert!(!mono_from_track_name("BASS DRUM"));
+        assert_eq!(instrument_family("RHODES"), InstrumentFamily::Piano);
+        assert_eq!(instrument_family("CLAVES"), InstrumentFamily::Perc, "CLAV is a word of PIANO, not a part");
         for melodic in ["STRINGS", "BRASS", "GUITAR", "SAX", "Flute"] {
             assert!(instrument_family(melodic).is_melodic(), "{melodic}: the catalog says it plays notes");
         }
