@@ -17,8 +17,8 @@ mod trigger;
 use std::ops::Range;
 
 use crate::automation::{AutomationKind, AutomationTarget};
-use crate::pattern_engine::{loop_occurrences, pattern_ticks, track_loop_steps};
-use crate::steps::{TICK, absolute_step, step_to_tick};
+use crate::pattern_engine::{pattern_ticks, played_steps};
+use crate::steps::{TICK, absolute_step};
 use crate::{Note, Pattern, Track};
 
 pub use stutter::Stutter;
@@ -294,19 +294,13 @@ impl LoopVariation {
 /// the pattern it plays on: written ones, and those its loop repeats.
 fn played_notes<'a>(pattern: &Pattern, track: &'a Track) -> Vec<(u32, &'a Note)> {
     let steps_per_beat = track.steps_per_beat();
-    let loop_steps = track_loop_steps(track);
     let ticks = pattern_ticks(pattern);
     track
         .notes
         .iter()
         .flat_map(|note| {
             let step = absolute_step(note.beat, note.step, steps_per_beat);
-            let played = if step_to_tick(step, steps_per_beat) < ticks {
-                loop_occurrences(step, loop_steps, steps_per_beat, ticks)
-            } else {
-                Vec::new()
-            };
-            played.into_iter().filter_map(move |at| Some((u32::try_from(at).ok()?, note)))
+            played_steps(track, step, ticks).into_iter().filter_map(move |at| Some((u32::try_from(at).ok()?, note)))
         })
         .collect()
 }

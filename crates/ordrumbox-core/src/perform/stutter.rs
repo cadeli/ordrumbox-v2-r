@@ -6,7 +6,7 @@
 use std::ops::Range;
 
 use crate::Pattern;
-use crate::pattern_engine::pattern_ticks;
+use crate::pattern_engine::pattern_pass_ticks;
 use crate::steps::TICK;
 
 use super::Move;
@@ -73,7 +73,7 @@ impl Stutter {
     #[must_use]
     pub fn moves(self, pattern: &Pattern, source: u32, ticks: &Range<u32>) -> Vec<Move> {
         let length = self.length_ticks();
-        let end = ticks.end.min(u32::try_from(pattern_ticks(pattern)).unwrap_or(u32::MAX));
+        let end = ticks.end.min(pattern_pass_ticks(pattern));
         let starts: Vec<u32> = (ticks.start..end).step_by(usize::try_from(length).unwrap_or(1)).collect();
         let mut moves = Vec::new();
         for t in heard(pattern, |_| true) {

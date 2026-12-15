@@ -11,7 +11,7 @@
 
 use std::ops::Range;
 
-use ordrumbox_core::pattern_engine::pattern_ticks;
+use ordrumbox_core::pattern_engine::pattern_pass_ticks;
 use ordrumbox_core::steps::TICK;
 use ordrumbox_core::{Move, Pattern, Stutter, Trigger};
 use ordrumbox_logic::generate;
@@ -292,7 +292,7 @@ impl Session {
     /// How `trigger`'s button lights: armed, posted or playing in this
     /// loop; heard while the loop plays the span of its move.
     pub(super) fn trigger_light(&self, trigger: Trigger) -> TriggerLight {
-        let loop_ticks = self.pattern().map_or(0, |p| u32::try_from(pattern_ticks(p)).unwrap_or(u32::MAX));
+        let loop_ticks = self.pattern().map_or(0, pattern_pass_ticks);
         self.playback.trigger_light(trigger, loop_ticks)
     }
 }

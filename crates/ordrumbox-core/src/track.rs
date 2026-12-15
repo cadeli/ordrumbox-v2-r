@@ -323,6 +323,19 @@ impl Track {
         i64::from(self.beat_count()) * i64::from(self.steps_per_beat())
     }
 
+    /// The loop point at the track's end, where it loops over its whole
+    /// length: [`Track::step_count`] as a loop length.
+    #[must_use]
+    pub fn whole_loop_steps(&self) -> i32 {
+        self.beat_count().saturating_mul(self.steps_per_beat())
+    }
+
+    /// Whether its loop point is set at its end ([`Track::whole_loop_steps`]).
+    #[must_use]
+    pub fn loops_whole(&self) -> bool {
+        self.loop_steps == Some(self.whole_loop_steps())
+    }
+
     /// The hit variation amount (0–100) of a track in auto mode: its own, else the fallback.
     pub fn auto_hit_amount(&self) -> f64 {
         self.auto_hit_variation.unwrap_or(AUTO_HIT_VARIATION_FALLBACK)

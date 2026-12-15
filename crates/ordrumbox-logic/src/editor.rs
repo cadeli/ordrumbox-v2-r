@@ -290,7 +290,7 @@ impl Editor {
 /// A track cleaned: its notes removed, its loop its whole length.
 fn clean(track: &mut Track) {
     track.notes.clear();
-    track.loop_steps = Some(track.beat_count * track.steps_per_beat);
+    track.loop_steps = Some(track.whole_loop_steps());
 }
 
 /// How an edit takes its place in the undo history.

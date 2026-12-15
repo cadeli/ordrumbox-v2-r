@@ -10,7 +10,8 @@
 use crate::scale::Scale;
 use crate::scroll_thumb::{self, Edge};
 use ordrumbox_core::note_positions::{SubKind, SubPosition};
-use ordrumbox_core::steps::absolute_step;
+use ordrumbox_core::pattern_engine::played_steps;
+use ordrumbox_core::steps::{absolute_step, beat_ticks};
 use ordrumbox_core::{Note, Track};
 
 use crate::canvas::{Canvas, Rgb, fit, text_width};
@@ -158,20 +159,15 @@ impl RollView<'_> {
         (start, (start + i64::from(self.shown_beats) * spb).min(self.total_steps()))
     }
 
-    /// Where the track loops: its loop point, else its end.
-    fn played_loop_steps(&self) -> i64 {
-        self.track.loop_steps.map_or(self.total_steps(), i64::from).max(1)
-    }
-
-    /// Whether note `n` sounds on `step`.
+    /// Whether note `n`, or one of its sub-positions, sounds on `step`: on
+    /// each step the engine plays it ([`played_steps`]).
     fn sounding(&self, n: usize, step: i64) -> bool {
         let note = &self.track.notes[n];
-        let loop_steps = self.played_loop_steps();
         let base = absolute_step(note.beat, note.step, self.track.steps_per_beat());
-        if base >= loop_steps {
-            return false;
-        }
-        step % loop_steps == base || self.subs[n].iter().any(|s| s.step < loop_steps && step % loop_steps == s.step)
+        let subs = self.subs.get(n).map_or(&[][..], Vec::as_slice);
+        played_steps(self.track, base, beat_ticks(self.beat_count))
+            .into_iter()
+            .any(|at| at == step || subs.iter().any(|s| s.step - base + at == step))
     }
 }
 
@@ -548,8 +544,32 @@ mod tests {
         let library = library();
         let track = &library.patterns[0].tracks[0];
         let v = view(track, 0, 60);
-        // Loop at step 20: step 20 plays step 0 again; note 2 (step 16) at 16 and 36.
-        assert!(v.sounding(0, 20) && v.sounding(2, 16) && v.sounding(2, 36) && !v.sounding(1, 20));
+        // Loop at step 20 of a 24-step pass: step 20 plays step 0 again; note 2
+        // (step 16) once, its next loop (36) past the pass.
+        assert!(v.sounding(0, 20) && v.sounding(2, 16) && !v.sounding(2, 36) && !v.sounding(1, 20));
+    }
+
+    /// The steps where the roll lights `track`'s first note in a pass of `beat_count` beats.
+    fn lit_steps(track: &Track, beat_count: i32) -> Vec<i64> {
+        let v = RollView { beat_count, subs: vec![Vec::new(); track.notes.len()], ..view(track, 0, 60) };
+        (0..v.total_steps()).filter(|&step| v.sounding(0, step)).collect()
+    }
+
+    #[test]
+    fn the_lit_notes_are_the_played_ones() {
+        let note = |beat| Note { beat, ..Note::default() };
+        // A track of 3 beats in a pattern of 4, no loop point: it starts over at step 12.
+        let short = Track { beat_count: 3, steps_per_beat: 4, notes: vec![note(0)], ..Track::default() };
+        assert_eq!(lit_steps(&short, 4), [0, 12]);
+        // A loop length of 0 plays the whole track, once in a pass as long.
+        let unset = Track { loop_steps: Some(0), ..short.clone() };
+        assert_eq!(lit_steps(&Track { beat_count: 4, ..unset }, 4), [0]);
+        // A loop of 2 beats in a pattern of 4: twice.
+        let two = Track { beat_count: 4, loop_steps: Some(8), ..short.clone() };
+        assert_eq!(lit_steps(&two, 4), [0, 8]);
+        // A note past the loop point plays once, and is lit once.
+        let past = Track { notes: vec![note(3)], ..two };
+        assert_eq!(lit_steps(&past, 4), [12]);
     }
 
     #[test]

@@ -5,8 +5,7 @@ use super::tables::{
     FX_DEFS, FX_KNOBS, FxDef, LFO_TARGETS, LOOP_PROPS, LfoTarget, Prop, fx_label, switch_label, track_select_options,
 };
 use super::values::{
-    EditorState, fx_on, has_lfo, index_of, lfo_wave_choice, moved_value, number, played_loop_steps, select_choice,
-    text_of,
+    EditorState, fx_on, has_lfo, index_of, lfo_wave_choice, moved_value, number, select_choice, text_of,
 };
 use super::{Choice, TrackView};
 use crate::control::{Format, Spec, Style, fmt};
@@ -14,6 +13,7 @@ use crate::font;
 use crate::panel::{Id, Item, Kind, LfoParam, Rect, label_width};
 use crate::scale::Scale;
 use crate::theme;
+use ordrumbox_core::pattern_engine::track_loop_steps;
 use ordrumbox_core::{DelayType, Track, num};
 use ordrumbox_engine::strip_settings::delay_beats_used;
 
@@ -286,15 +286,15 @@ pub(super) fn loop_tab(rows: &mut Rows, view: &TrackView<'_>, state: &EditorStat
 fn loop_rows(rows: &mut Rows, view: &TrackView<'_>, props: &[Prop], state: &EditorState) {
     let (track, moved) = (view.track, view.lfo.as_slice());
     let amount = if track.groove.is_some() { track.groove_amount } else { view.pattern_groove_amount };
-    let spb = track.steps_per_beat;
-    let max_steps = f64::from(track.beat_count * spb);
+    let spb = track.steps_per_beat();
+    let max_steps = f64::from(track.whole_loop_steps());
     for p in props {
         let default = default_of(p.key, p.min);
         let (value, spec, format) = match p.key {
             "stepsPerBeat" => (f64::from(spb), value_spec(p, default, false), p.format),
             // The loop length ends at the track's length.
             "loopLength" => (
-                played_loop_steps(track).min(max_steps),
+                (track_loop_steps(track) as f64).min(max_steps),
                 value_spec(&Prop { max: max_steps, ..*p }, p.min, false),
                 Format::LoopLength(spb),
             ),

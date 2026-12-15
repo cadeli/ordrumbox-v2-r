@@ -8,7 +8,8 @@ use ordrumbox_core::song::clamp_bpm;
 use super::link::{Command, Snapshot, lock};
 use super::{Controller, CueKey, Mode, TEMPO_EPSILON};
 use crate::engine::{HostTransport, host_pass};
-use crate::pass::{SONG_PASS_TICKS, pattern_pass_ticks};
+use crate::pass::SONG_PASS_TICKS;
+use ordrumbox_core::pattern_engine::pattern_pass_ticks;
 
 impl Controller {
     /// The transport seen by the last callback, if it followed one.

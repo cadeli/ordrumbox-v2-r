@@ -14,7 +14,7 @@ use crate::note::{MIN_LENGTH_STEPS, Note};
 use crate::pattern::Pattern;
 use crate::rng::Rng;
 use crate::scales::Scales;
-use crate::steps::{TICK, absolute_step, position_to_tick, step_to_tick};
+use crate::steps::{TICK, absolute_step, beat_ticks, position_to_tick, step_to_tick};
 use crate::track::Track;
 use crate::variation;
 
@@ -47,18 +47,47 @@ pub struct Hit {
 /// The hits of one pass (the notes expanded into what plays), by tick (a beat is [`TICK`] ticks).
 pub type Hits = BTreeMap<u32, Vec<Hit>>;
 
-/// Length of one pattern pass, in ticks.
+/// Length of one pattern pass, in ticks: its beats, at least one.
+#[must_use]
 pub fn pattern_ticks(pattern: &Pattern) -> i64 {
-    i64::from(TICK) * i64::from(pattern.beat_count)
+    beat_ticks(pattern.beat_count())
+}
+
+/// [`pattern_ticks`] as the player counts ticks, in a `u32`.
+#[must_use]
+pub fn pattern_pass_ticks(pattern: &Pattern) -> u32 {
+    TICK.saturating_mul(pattern.beat_count().unsigned_abs())
 }
 
 /// Length of one loop of a track, in steps: `loopAtStep` when set, else the
 /// track's own `beatCount`.
+#[must_use]
 pub fn track_loop_steps(track: &Track) -> i64 {
     match track.loop_steps {
         Some(steps) if steps > 0 => i64::from(steps),
         _ => track.step_count(),
     }
+}
+
+/// The step where `track` starts over in a pass of `pattern_ticks`; `None`
+/// when its loop is as long as the pass or longer, and it plays once.
+#[must_use]
+pub fn loop_restart_step(track: &Track, pattern_ticks: i64) -> Option<i64> {
+    let loop_steps = track_loop_steps(track);
+    (step_to_tick(loop_steps, track.steps_per_beat()) < pattern_ticks).then_some(loop_steps)
+}
+
+/// Absolute steps where a note written at `step` of `track` plays in a pass
+/// of `pattern_ticks`: none past the pass end, every loop when it sits
+/// inside the loop, once otherwise. What plays, and what the grid and the
+/// piano roll light.
+#[must_use]
+pub fn played_steps(track: &Track, step: i64, pattern_ticks: i64) -> Vec<i64> {
+    let steps_per_beat = track.steps_per_beat();
+    if step_to_tick(step, steps_per_beat) >= pattern_ticks {
+        return Vec::new();
+    }
+    loop_occurrences(step, track_loop_steps(track), steps_per_beat, pattern_ticks)
 }
 
 /// Does a note with this `cycle`/`cycle_offset` fire on pass `pass`? It fires
@@ -83,7 +112,6 @@ pub fn expand_hits(pattern: &Pattern, pass: u32, rng: &mut Rng, scales: &Scales)
         if track.steps_per_beat <= 0 {
             continue; // no grid: no tick to place a note on
         }
-        let loop_steps = track_loop_steps(track);
         let varied = variation::vary_notes(track, macro_factor, rng);
         let span_end = SpanResolver::new(track);
         // In auto mode only note.probability gates.
@@ -96,16 +124,14 @@ pub fn expand_hits(pattern: &Pattern, pass: u32, rng: &mut Rng, scales: &Scales)
                 continue;
             }
             let step = absolute_step(note.beat, note.step, track.steps_per_beat);
-            if step_to_tick(step, track.steps_per_beat) >= pattern_ticks {
-                continue;
-            }
             let late_ticks = position_to_tick(note.late_steps(), track.steps_per_beat);
             let note_context = NoteContext { track_index, track, note, note_index, pattern_ticks, late_ticks };
-            for at in loop_occurrences(step, loop_steps, track.steps_per_beat, pattern_ticks) {
+            for at in played_steps(track, step, pattern_ticks) {
                 note_context.add_sub_notes(&mut flat, at, rng);
                 note_context.add_euclidean_fill(&mut flat, at, &span_end, rng);
             }
         }
+        let loop_steps = track_loop_steps(track);
         variation::apply(&mut flat, track_index, track, (loop_steps, pattern_ticks), macro_factor, rng, scales);
     }
     for (track_index, track) in pattern.tracks.iter().enumerate().filter(|(_, t)| t.legato && t.steps_per_beat > 0) {
@@ -135,7 +161,7 @@ fn extend_to_next_note(flat: &mut Hits, track_index: usize, steps_per_beat: i32,
 /// sits inside the loop, once otherwise. Each one is turned into a tick from
 /// its own step, so a loop of a fractional tick length (4 steps at 5 a beat,
 /// 76.8 ticks) does not drift.
-pub(crate) fn loop_occurrences(step: i64, loop_steps: i64, steps_per_beat: i32, pattern_ticks: i64) -> Vec<i64> {
+fn loop_occurrences(step: i64, loop_steps: i64, steps_per_beat: i32, pattern_ticks: i64) -> Vec<i64> {
     let tick = |step: i64| step_to_tick(step, steps_per_beat);
     if step >= loop_steps || loop_steps <= 0 || tick(loop_steps) >= pattern_ticks {
         return vec![step];
@@ -334,6 +360,32 @@ mod tests {
     fn notes_inside_the_loop_repeat() {
         let p = pattern(r#"{"tracks":[{"loopAtStep":4,"notes":[{"beatStep":1},{"beat":2}]}]}"#);
         assert_eq!(ticks(&p, 0), [(24, 0.0), (120, 0.0), (192, 0.0), (216, 0.0), (312, 0.0)]);
+    }
+
+    #[test]
+    fn a_loop_of_two_beats_plays_twice_in_a_pattern_of_four() {
+        let p = pattern(r#"{"beatCount":4,"tracks":[{"loopLength":8,"notes":[{"beat":1},{"beat":3}]}]}"#);
+        let track = &p.tracks[0];
+        let ticks_of = pattern_ticks(&p);
+        assert_eq!(loop_restart_step(track, ticks_of), Some(8));
+        // Inside the loop: every loop; past it: once.
+        assert_eq!(played_steps(track, 4, ticks_of), [4, 12]);
+        assert_eq!(played_steps(track, 12, ticks_of), [12]);
+        assert_eq!(ticks(&p, 0), [(96, 0.0), (288, 0.0), (288, 0.0)]);
+        // A track of 3 beats, no loop point, starts over at its end; one of 4 does not.
+        let short = Track { beat_count: 3, loop_steps: None, ..track.clone() };
+        assert_eq!(loop_restart_step(&short, ticks_of), Some(12));
+        assert_eq!(loop_restart_step(&Track { beat_count: 4, ..short.clone() }, ticks_of), None);
+        // Past the pass end: nothing.
+        assert_eq!(played_steps(&short, 16, ticks_of), []);
+    }
+
+    #[test]
+    fn a_damaged_beat_count_plays_one_beat() {
+        let mut p = pattern(r#"{"tracks":[{"notes":[{}]}]}"#);
+        p.beat_count = 0;
+        assert_eq!((pattern_ticks(&p), pattern_pass_ticks(&p)), (96, 96));
+        assert_eq!(ticks(&p, 0), [(0, 0.0)]);
     }
 
     #[test]

@@ -202,9 +202,9 @@ pub fn random_track(track: &mut Track, rng: &mut Rng) {
         config.get(key).and_then(Value::as_f64).unwrap_or(default)
     };
     track.notes.clear();
-    let spb = track.steps_per_beat;
-    track.loop_steps = Some(track.beat_count * spb);
-    let total = track.beat_count * spb;
+    let spb = track.steps_per_beat();
+    let total = track.whole_loop_steps();
+    track.loop_steps = Some(total);
     let count =
         ((f64::from(total) * (get("densityMin") + rng.next_f64() * get("densitySpread"))).floor() as i32).max(1);
     let mut used: Vec<i32> = Vec::new();

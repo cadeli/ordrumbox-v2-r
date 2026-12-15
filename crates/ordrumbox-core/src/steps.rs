@@ -20,6 +20,12 @@ pub const MAX_LOADED_STEPS_PER_BEAT: i32 = TICK as i32;
 /// Steps of the longest track a file may hold.
 pub const MAX_LOADED_STEPS: i32 = MAX_LOADED_BEATS * MAX_LOADED_STEPS_PER_BEAT;
 
+/// Ticks in `beat_count` beats.
+#[must_use]
+pub fn beat_ticks(beat_count: i32) -> i64 {
+    i64::from(TICK) * i64::from(beat_count)
+}
+
 /// Absolute step of a note in its track: `beat * stepsPerBeat + beatStep`.
 pub fn absolute_step(beat: i32, beat_step: i32, steps_per_beat: i32) -> i64 {
     i64::from(beat) * i64::from(steps_per_beat) + i64::from(beat_step)

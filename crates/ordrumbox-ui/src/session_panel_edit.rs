@@ -115,7 +115,7 @@ impl Session {
     fn loop_slider(&mut self, t: usize, key: &'static str, value: f64) {
         let Some(track) = self.track(t) else { return };
         let desc = format!("{} on {}", history_label(Id::Loop(key)), track.name);
-        let max_steps = f64::from(track.beat_count * track.steps_per_beat);
+        let max_steps = f64::from(track.whole_loop_steps());
         match key {
             "stepsPerBeat" => {
                 if self.editor.set_steps_per_beat(self.pattern_index, t, value, UndoStep::Joined) {

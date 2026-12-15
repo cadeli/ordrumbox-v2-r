@@ -122,23 +122,6 @@ pub fn shown_value(track: &Track, key: &str, state: &EditorState) -> String {
     }
 }
 
-/// The loop length, else the track's length in steps.
-pub fn played_loop_steps(track: &Track) -> f64 {
-    if let Some(l) = track.loop_steps.filter(|&l| l > 0) {
-        return f64::from(l);
-    }
-    let spb = track.steps_per_beat;
-    let declared = if track.beat_count > 0 && spb > 0 { track.beat_count * spb } else { 0 };
-    let last = track
-        .notes
-        .iter()
-        .map(|n| ordrumbox_core::steps::absolute_step(n.beat, n.step, spb) + 1)
-        .max()
-        .unwrap_or(0)
-        .max(0);
-    f64::from(declared).max(last as f64)
-}
-
 /// The index of `current` in `values`, else 0 (a select with no match shows its first option).
 pub fn index_of(values: &[String], current: &str) -> usize {
     values.iter().position(|v| v == current).unwrap_or(0)

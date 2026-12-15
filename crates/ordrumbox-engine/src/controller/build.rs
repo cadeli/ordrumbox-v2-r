@@ -8,8 +8,9 @@ use ordrumbox_core::{Library, Pattern, Scales};
 use super::{Controller, Mode, SoundKey, pattern_span, song_span};
 use crate::assign::{TrackSound, assign_track};
 use crate::kit::SampleBank;
-use crate::pass::{Pass, PassContext, SongContext, build_pass, build_song_pass_at, pattern_pass_ticks};
+use crate::pass::{Pass, PassContext, SongContext, build_pass, build_song_pass_at};
 use crate::synth_preset::SynthPresets;
+use ordrumbox_core::pattern_engine::pattern_pass_ticks;
 
 /// What every pass is built from: the stream's rate, the samples, the scales
 /// and the synth presets.

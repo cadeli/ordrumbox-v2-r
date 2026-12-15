@@ -16,7 +16,7 @@
 
 use ordrumbox_core::drum_taxonomy::{InstrumentFamily, instrument_family};
 use ordrumbox_core::json::Value;
-use ordrumbox_core::pattern_engine::pattern_ticks;
+use ordrumbox_core::pattern_engine::pattern_pass_ticks;
 use ordrumbox_core::pattern_macros::MACRO_MAX;
 use ordrumbox_core::{AutomationTarget, LoopVariation, Move, Pattern, Rng, Trigger};
 
@@ -134,7 +134,7 @@ fn is_free(pattern: &Pattern, m: &Move) -> bool {
 fn section_moves(pattern: &Pattern, element: &SectionElement) -> LoopVariation {
     let mut variation = LoopVariation::new();
     let second_half = element.loop_in_element * 2 >= element.element_loops;
-    let whole = 0..u32::try_from(pattern_ticks(pattern)).unwrap_or(u32::MAX);
+    let whole = 0..pattern_pass_ticks(pattern);
     let wanted = |family: InstrumentFamily| match element.name.as_str() {
         "intro" => !second_half && family.is_melodic(),
         "outro" => second_half && family == InstrumentFamily::Kick,
@@ -155,7 +155,7 @@ fn section_moves(pattern: &Pattern, element: &SectionElement) -> LoopVariation {
 /// A loop inside a section: now and then a secondary drum out, or a track coloured.
 fn passing_moves(pattern: &Pattern, intensity: f64, rng: &mut Rng) -> LoopVariation {
     let mut variation = LoopVariation::new();
-    let whole = 0..u32::try_from(pattern_ticks(pattern)).unwrap_or(u32::MAX);
+    let whole = 0..pattern_pass_ticks(pattern);
     let tracks_of = |keep: fn(InstrumentFamily) -> bool| -> Vec<usize> {
         let free = pattern.tracks.iter().enumerate().filter(|(_, t)| !t.compose_lock && !t.notes.is_empty());
         free.filter(|(_, t)| keep(instrument_family(&t.name))).map(|(i, _)| i).collect()

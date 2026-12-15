@@ -19,7 +19,7 @@ use std::ops::Range;
 use crate::automation::is_silent;
 use crate::drum_taxonomy::{InstrumentFamily, instrument_family};
 use crate::effect_types::FilterType;
-use crate::pattern_engine::pattern_ticks;
+use crate::pattern_engine::pattern_pass_ticks;
 use crate::steps::TICK;
 use crate::{AutomationTarget, Pattern, Rng, Track};
 
@@ -156,7 +156,7 @@ impl Trigger {
     /// draws those left to chance (the track a double plays on, the notes a
     /// swap trades...).
     pub fn add_to(self, pattern: &Pattern, rng: &mut Rng, variation: &mut LoopVariation) {
-        let span = self.span(u32::try_from(pattern_ticks(pattern)).unwrap_or(u32::MAX));
+        let span = self.span(pattern_pass_ticks(pattern));
         let note_moves = match self {
             Self::Swap => swap_moves(pattern, &span, rng),
             Self::Octave => octave_moves(pattern, rng),

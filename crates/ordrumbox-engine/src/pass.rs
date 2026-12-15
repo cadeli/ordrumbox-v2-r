@@ -5,6 +5,7 @@
 //! Built on the UI side (it allocates); the audio thread only reads it.
 
 use ordrumbox_core::midi_keys::C3_KEY;
+use ordrumbox_core::pattern_engine::pattern_pass_ticks;
 use ordrumbox_core::steps::{TICK, semitone_ratio};
 
 use ordrumbox_core::{Hit, Note, Pattern, Rng, Scales, Track, expand_hits, lfo};
@@ -232,11 +233,6 @@ fn heard_strips(pattern: &Pattern, bpm: f64) -> Vec<StripSettings> {
 
 /// Ticks in one song pass: a measure of four beats.
 pub const SONG_PASS_TICKS: u32 = TICK * 4;
-
-/// Ticks in one pass of `pattern`: the whole pattern, at least one.
-pub fn pattern_pass_ticks(pattern: &Pattern) -> u32 {
-    u32::try_from(ordrumbox_core::pattern_engine::pattern_ticks(pattern).max(1)).unwrap_or(u32::MAX)
-}
 
 /// Build pass `number` of `pattern` at tempo `bpm` (the library's, or a
 /// followed clock's). Notes of muted tracks (or of tracks another track's solo

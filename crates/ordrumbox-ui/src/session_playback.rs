@@ -3,7 +3,7 @@
 //! of a pattern in auto mode posted ahead. The session reaches the engine
 //! only through it.
 
-use ordrumbox_core::pattern_engine::pattern_ticks;
+use ordrumbox_core::pattern_engine::pattern_pass_ticks;
 use ordrumbox_core::{AutomationTarget, Stutter, Track, Trigger};
 use ordrumbox_engine::{Controller, HostMix, HostTransport, Mode, PatternLoop, Position, SongLoop};
 use ordrumbox_logic::Editor;
@@ -380,7 +380,7 @@ impl Playback {
             pass,
             tick: controller.pattern_tick()?,
             next_tick: controller.next_tick(LATE_SECONDS, every),
-            loop_ticks: u32::try_from(pattern_ticks(pattern)).unwrap_or(u32::MAX),
+            loop_ticks: pattern_pass_ticks(pattern),
         })
     }
 

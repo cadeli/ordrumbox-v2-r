@@ -20,16 +20,11 @@ pub(super) fn grow_pattern(editor: &mut Editor, p: usize, beats: i32) -> Result<
     if beats <= pattern.beat_count {
         return Ok(());
     }
-    let whole: Vec<usize> = (0..pattern.tracks.len())
-        .filter(|&t| {
-            let track = &pattern.tracks[t];
-            track.loop_steps == Some(track.beat_count * track.steps_per_beat)
-        })
-        .collect();
+    let whole: Vec<usize> = (0..pattern.tracks.len()).filter(|&t| pattern.tracks[t].loops_whole()).collect();
     let beats = ((beats + 3) / 4 * 4).min(MAX_BEATS);
     editor.set_pattern_beat_count(p, beats)?;
     for t in whole {
-        let length = beats * editor.library().patterns[p].tracks[t].steps_per_beat;
+        let length = beats * editor.library().patterns[p].tracks[t].steps_per_beat();
         editor.update_track(p, t, &[("loopLength", Value::from(length))], None, UndoStep::Own);
     }
     Ok(())

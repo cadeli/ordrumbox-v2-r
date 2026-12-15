@@ -16,7 +16,8 @@ use crate::view::{lock_marks, note_slice};
 use crate::zone_grips;
 use crate::{editors, piano_roll, theme};
 use ordrumbox_core::note_positions::SubKind;
-use ordrumbox_core::steps::absolute_step;
+use ordrumbox_core::pattern_engine::{loop_restart_step, played_steps};
+use ordrumbox_core::steps::{absolute_step, beat_ticks};
 use ordrumbox_core::track::DEFAULT_STEPS_PER_BEAT;
 use ordrumbox_core::{Note, Pattern, RetriggerSpacing, Track};
 use ordrumbox_logic::block::Zone;
@@ -354,6 +355,11 @@ impl<'a> TrackSteps<'a> {
         self.layout.scale.px()
     }
 
+    /// Ticks in a pass of the pattern, as the engine plays it.
+    fn pattern_ticks(&self) -> i64 {
+        beat_ticks(self.layout.total_beats)
+    }
+
     /// The step of the page that the absolute step `absolute` is.
     fn local(&self, absolute: i64) -> i64 {
         absolute - self.start
@@ -404,22 +410,11 @@ fn sub_note_ghosts<'a>(track: &'a Track, grid: &TrackSteps) -> Vec<(i64, SubKind
 /// The notes that re-trigger when the track loops at its `loop_steps`, by
 /// page step.
 fn loop_ghosts<'a>(track: &'a Track, grid: &TrackSteps) -> Vec<(i64, &'a Note)> {
-    let track_total = track.step_count();
-    let Some(loop_steps) = track.loop_steps.map(i64::from).filter(|&l| l > 0) else { return Vec::new() };
     let mut ghosts = Vec::new();
     for note in &track.notes {
         let base = absolute_step(note.beat, note.step, grid.steps_per_beat);
-        if base >= loop_steps {
-            continue;
-        }
-        let mut pos = base + loop_steps;
-        while pos < track_total {
-            let local = grid.local(pos);
-            if grid.on_page(local) {
-                ghosts.push((local, note));
-            }
-            pos += loop_steps;
-        }
+        let repeats = played_steps(track, base, grid.pattern_ticks()).into_iter().filter(|&at| at != base);
+        ghosts.extend(repeats.map(|at| grid.local(at)).filter(|&local| grid.on_page(local)).map(|local| (local, note)));
     }
     ghosts
 }
@@ -522,8 +517,7 @@ fn flash_playing(
 
 /// A line where the track's loop starts over, when it is on the page.
 fn draw_loop_mark(canvas: &mut Canvas, track: &Track, grid: &TrackSteps) {
-    let total = track.step_count();
-    let Some(loop_steps) = track.loop_steps.map(i64::from).filter(|&l| l > 0 && l < total) else { return };
+    let Some(loop_steps) = loop_restart_step(track, grid.pattern_ticks()) else { return };
     let local = grid.local(loop_steps);
     if grid.on_page(local) {
         let gap = grid.gap();
