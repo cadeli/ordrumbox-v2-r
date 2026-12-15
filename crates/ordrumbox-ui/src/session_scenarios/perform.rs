@@ -229,7 +229,7 @@ fn a_track_removed_while_a_drop_plays_leaves_the_drop_on_its_own_tracks() {
     super::run(&mut s, &mut audio, CALLBACK);
     s.run(Command::Perform(Trigger::Drop));
     super::run(&mut s, &mut audio, LOOP);
-    assert!(s.editor.remove_track(0, 0));
+    assert_eq!(s.editor.remove_track(0, 0), Ok(()));
     s.edited();
     // The rest of the drop's loop: the snare of beats 1 and 3.
     assert!(super::run(&mut s, &mut audio, 3 * BEAT) > 1.0, "the snare plays on");

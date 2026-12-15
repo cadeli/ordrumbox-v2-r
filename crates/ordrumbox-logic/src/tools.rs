@@ -272,12 +272,8 @@ impl Tools<'_> {
 
     fn remove_track(&mut self, args: &Value) -> Result<Value, String> {
         let (p, t) = find_track(self.library(), args)?;
-        // As the window: a pattern keeps a track.
-        if self.library().patterns[p].tracks.len() <= 1 {
-            return Err("The last track of a pattern stays".into());
-        }
         let name = self.library().patterns[p].tracks[t].name.clone();
-        self.editor.remove_track(p, t);
+        self.editor.remove_track(p, t)?;
         Ok(object([("removed", Value::from(name)), ("tracks", self.track_names(p))]))
     }
 

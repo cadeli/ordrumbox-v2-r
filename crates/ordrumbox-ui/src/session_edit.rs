@@ -327,19 +327,21 @@ impl Session {
     /// Remove the focused track, never the last one.
     pub fn remove_track(&mut self) {
         let Some(t) = self.focus_track() else { return };
-        if self.pattern().is_some_and(|p| p.tracks.len() <= 1) {
-            self.message = "Cannot delete the last track".into();
-        } else {
-            self.undoable(|s| s.remove_track_now(t));
+        match self.editor.can_remove_track(self.pattern_index) {
+            Ok(()) => self.undoable(|s| s.remove_track_now(t)),
+            Err(e) => self.message = format!("Cannot delete the track: {e}"),
         }
     }
 
     fn remove_track_now(&mut self, t: usize) {
-        if self.editor.remove_track(self.pattern_index, t) {
-            self.selection.selected = None;
-            self.edited();
-            self.clamp_selection();
-            self.message = "Track deleted".into();
+        match self.editor.remove_track(self.pattern_index, t) {
+            Ok(()) => {
+                self.selection.selected = None;
+                self.edited();
+                self.clamp_selection();
+                self.message = "Track deleted".into();
+            }
+            Err(e) => self.message = format!("Cannot delete the track: {e}"),
         }
     }
 

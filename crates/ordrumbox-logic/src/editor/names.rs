@@ -20,6 +20,16 @@ impl Editor {
         Ok(())
     }
 
+    /// `Ok` when pattern `p` can lose a track: it keeps its last one; else
+    /// the message that says why not.
+    pub fn can_remove_track(&self, p: usize) -> Result<(), String> {
+        let track_count = self.library.patterns.get(p).ok_or("No such pattern")?.tracks.len();
+        if track_count <= 1 {
+            return Err("the last track of a pattern stays".into());
+        }
+        Ok(())
+    }
+
     /// `name` as the name of a track of pattern `p`, normalized: refused
     /// when empty or another track's (`renamed`, the track that takes it).
     pub fn free_track_name(&self, p: usize, name: &str, renamed: Option<usize>) -> Result<String, String> {

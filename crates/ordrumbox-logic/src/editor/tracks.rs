@@ -33,11 +33,13 @@ impl Editor {
         .ok_or_else(|| "No such pattern".into())
     }
 
-    pub fn remove_track(&mut self, p: usize, t: usize) -> bool {
-        let Some(name) = self.library.patterns.get(p).and_then(|p| p.tracks.get(t)).map(|t| t.name.clone()) else {
-            return false;
-        };
-        self.edit(p, |_| format!("Remove track {name}"), None, |pattern| pattern.tracks.remove(t)).is_some()
+    /// Remove track `t` of pattern `p`: refused for the last one, which a
+    /// pattern keeps ([`Self::can_remove_track`]).
+    pub fn remove_track(&mut self, p: usize, t: usize) -> Result<(), String> {
+        self.can_remove_track(p)?;
+        let name = self.library.patterns[p].tracks.get(t).ok_or("No such track")?.name.clone();
+        self.edit(p, |_| format!("Remove track {name}"), None, |pattern| pattern.tracks.remove(t));
+        Ok(())
     }
 
     /// Move track `from` so that it ends at index `to` (clamped), the others

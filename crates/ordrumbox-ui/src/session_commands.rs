@@ -55,7 +55,7 @@ impl Session {
             selected_clip_count: self.selected_clips().len(),
             has_clip_clipboard: !self.song_panel.clipboard.is_empty(),
             focus_track: focus,
-            can_remove_track: focus.is_some() && pattern.is_some_and(|p| p.tracks.len() > 1),
+            can_remove_track: focus.is_some() && self.editor.can_remove_track(self.pattern_index).is_ok(),
             clipboard_step: matches!(self.selection.clipboard, Some(Clipboard::Step(_))),
             clipboard_track: matches!(self.selection.clipboard, Some(Clipboard::Track(_))),
             clipboard_block: matches!(self.selection.clipboard, Some(Clipboard::Block(_) | Clipboard::Roll(_))),

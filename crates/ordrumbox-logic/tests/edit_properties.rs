@@ -249,7 +249,7 @@ impl Fuzz {
                 Outcome::new("add_track", false)
             }
             10 => {
-                self.editor.remove_track(p, t);
+                self.editor.remove_track(p, t).ok();
                 Outcome::new("remove_track", false)
             }
             11 => {

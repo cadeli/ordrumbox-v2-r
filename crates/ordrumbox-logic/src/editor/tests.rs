@@ -315,6 +315,16 @@ fn a_batch_that_fails_leaves_the_library_as_it_was() {
 }
 
 #[test]
+fn a_pattern_keeps_its_last_track() {
+    let mut e = editor();
+    assert_eq!(e.remove_track(0, 1), Ok(()));
+    let undo_len = e.history().undo_len();
+    assert_eq!(e.can_remove_track(0), Err("the last track of a pattern stays".into()));
+    assert_eq!(e.remove_track(0, 0), Err("the last track of a pattern stays".into()));
+    assert_eq!((pattern(&e).tracks.len(), e.history().undo_len()), (1, undo_len));
+}
+
+#[test]
 fn tracks_paste_and_remove() {
     let mut e = editor();
     let kick = pattern(&e).tracks[0].clone();
@@ -322,7 +332,7 @@ fn tracks_paste_and_remove() {
     assert_eq!(e.paste_track(0, 99, &kick), Ok(3));
     let names: Vec<_> = pattern(&e).tracks.iter().map(|t| t.name.as_str()).collect();
     assert_eq!(names, ["KICK", "KICK copy", "SNARE", "KICK copy 2"]);
-    assert!(e.remove_track(0, 0));
+    assert_eq!(e.remove_track(0, 0), Ok(()));
     assert_eq!(e.add_track(0, "CHH", 4), Ok(3));
     let chh = &pattern(&e).tracks[3];
     assert_eq!(
@@ -409,7 +419,7 @@ fn note_edits_survive_track_level_undo() {
     let mut e = editor();
     e.update_note(0, 1, 0, &[("velocity", Value::Number(0.3))], None, UndoStep::Own);
     e.set_steps_per_beat(0, 1, 4.0, UndoStep::Own);
-    e.remove_track(0, 1);
+    e.remove_track(0, 1).unwrap();
     while e.undo().is_some() {}
     assert_eq!(pattern(&e).tracks[1].notes[0].velocity, 0.8);
     while e.redo().is_some() {}
