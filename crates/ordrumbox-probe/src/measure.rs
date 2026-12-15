@@ -131,6 +131,8 @@ pub struct TimePoint {
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Measures {
     pub sample_rate: u32,
+    /// Whether the file has a right channel.
+    pub is_stereo: bool,
     pub duration_ms: f64,
     /// Highest absolute sample, either channel.
     pub peak: f64,
@@ -482,6 +484,7 @@ pub fn measure(buffer: &SampleBuffer) -> Measures {
     let samples: Vec<f64> = (0..frames).map(|i| (f64::from(left[i]) + f64::from(right[i])) * 0.5).collect();
     let mut result = Measures {
         sample_rate: buffer.sample_rate(),
+        is_stereo: buffer.right().is_some(),
         duration_ms: frames as f64 * 1000.0 / rate,
         ..Measures::default()
     };

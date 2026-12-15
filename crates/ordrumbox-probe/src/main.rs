@@ -268,7 +268,7 @@ fn run_fix(arguments: &[String]) -> Result<(), String> {
         let name = file.display().to_string();
         let m = measure(&fixed.buffer);
         let level_db = options.fix.peak_db.unwrap_or_else(|| amplitude_db(m.peak));
-        let remaining = sample_flags(&name, &m, level_db);
+        let remaining = sample_flags(&name, &m, level_db, options.fix.peak_db);
         if fixed.changes.is_empty() && remaining.is_empty() {
             continue;
         }
