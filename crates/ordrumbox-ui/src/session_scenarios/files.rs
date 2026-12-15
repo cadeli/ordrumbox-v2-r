@@ -102,6 +102,29 @@ fn a_folder_dropped_becomes_a_kit_and_a_wav_dropped_with_shift_replaces_a_sample
 }
 
 #[test]
+fn a_json_dropped_is_read_as_a_project_or_a_kit_mapping() {
+    let dir = scratch_dir("json-drop");
+    let (mut s, _audio) = demo_session(&dir.join("samples"));
+    let kit_count = s.kits.kits().len();
+    // A project: the import asks first, as from its picker.
+    let project = dir.join("song.json");
+    std::fs::write(&project, r#"{"name":"song","patterns":[{"name":"verse","tracks":[{"name":"KICK"}]}]}"#).unwrap();
+    s.drop_path(&project, WavDrop::Add);
+    assert!(s.confirm_open(), "a project, not a kit mapping: {}", s.message);
+    s.set_confirm_yes(true);
+    s.run_confirm();
+    assert_eq!(s.pattern().and_then(|p| p.name.as_deref()), Some("verse"));
+    // Anything else: a kit mapping, refused here as one.
+    let mapping = dir.join("kit.json");
+    std::fs::write(&mapping, r#"{"name":"dropped","samples":[]}"#).unwrap();
+    s.drop_path(&mapping, WavDrop::Add);
+    assert!(!s.confirm_open());
+    assert!(s.message.starts_with("Invalid drumkit JSON"), "{}", s.message);
+    assert_eq!(s.kits.kits().len(), kit_count);
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
 fn synth_presets_exported_are_imported_and_saved_ones_read_at_start() {
     let dir = scratch_dir("synth-files");
     let (mut s, _audio) = demo_session(&dir.join("samples"));

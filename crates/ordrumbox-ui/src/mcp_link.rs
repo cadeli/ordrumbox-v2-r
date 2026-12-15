@@ -229,7 +229,7 @@ struct Connection {
 impl Connection {
     /// Connect to the app `endpoint` names, and give its token.
     fn open(endpoint: &Path) -> Result<Self, String> {
-        let value = store::load_mcp_endpoint(endpoint)?;
+        let value = store::load_json(endpoint)?;
         let port = value.get("port").and_then(Value::as_f64).and_then(num::whole).and_then(|p| u16::try_from(p).ok());
         let port = port.filter(|&p| p > 0);
         let token = value.get("token").and_then(Value::as_str);

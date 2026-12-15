@@ -241,11 +241,19 @@ impl Library {
         Some(record)
     }
 
+    /// Whether `value` is a project file's: it has a `patterns` array.
+    #[must_use]
+    pub fn is_project_record(value: &Value) -> bool {
+        value.get("patterns").is_some_and(|patterns| patterns.as_array().is_some())
+    }
+
     /// Read a project file:
     /// `None` without a `patterns` array. Its name, description and date
     /// replace those of `info`, the header kept otherwise.
     pub fn from_project_record(value: &Value, info: &Object) -> Option<ProjectRecord> {
-        value.get("patterns").and_then(Value::as_array)?;
+        if !Self::is_project_record(value) {
+            return None;
+        }
         let (mut library, mut report) = Self::from_json(value);
         let text = |key: &str| value.get(key).and_then(Value::to_text);
         let name = text("name");

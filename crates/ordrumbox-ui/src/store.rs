@@ -105,10 +105,15 @@ fn read_if_present(path: &Path) -> Result<Option<String>, String> {
     }
 }
 
-/// The JSON of the MCP endpoint file (`mcp.json`: port and token), which
-/// the app writes at start. A file missing, unreadable or not JSON is an
-/// error naming it.
-pub fn load_mcp_endpoint(path: &Path) -> Result<json::Value, String> {
+/// Whether the JSON file at `path` is a project (a kit mapping is not); a
+/// file unreadable or not JSON is an error naming it.
+pub fn is_project_file(path: &Path) -> Result<bool, String> {
+    load_json(path).map(|value| Library::is_project_record(&value))
+}
+
+/// The JSON of the file at `path` (the MCP endpoint file, `mcp.json`, for
+/// one); an error naming it when it is missing or cannot be read or parsed.
+pub fn load_json(path: &Path) -> Result<json::Value, String> {
     let text = fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
     json::parse(&text).map_err(|e| format!("{}: {e}", path.display()))
 }

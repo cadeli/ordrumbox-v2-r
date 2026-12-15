@@ -225,7 +225,12 @@ impl Session {
             match ext.as_str() {
                 ext if midi::is_midi_extension(ext) => return self.import_midi(path),
                 "odbox" => return self.import_project(path),
-                "json" => self.kits.load_mapping(path).map(|(kit, message)| (kit, 0, message)),
+                // A project, as the import pickers take it, else a kit mapping.
+                "json" => match store::is_project_file(path) {
+                    Ok(true) => return self.import_project(path),
+                    Ok(false) => self.kits.load_mapping(path).map(|(kit, message)| (kit, 0, message)),
+                    Err(e) => Err(e),
+                },
                 "wav" => match self.kit_editor.sample {
                     Some(sample) if wav == WavDrop::Replace => self
                         .kits
