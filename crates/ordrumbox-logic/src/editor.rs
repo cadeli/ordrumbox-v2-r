@@ -177,6 +177,30 @@ impl Editor {
         result
     }
 
+    /// Run `edits` as one undo step named `desc`, as [`Editor::batch`]; when
+    /// they fail, the library and the selected song go back to what they
+    /// were before them, and nothing is recorded: no edit is left half done.
+    pub fn try_batch<T, E>(&mut self, desc: &str, edits: impl FnOnce(&mut Self) -> Result<T, E>) -> Result<T, E> {
+        let library_before = self.library.clone();
+        let selected_before = self.selected_song;
+        self.batch(desc, move |editor| {
+            let result = edits(editor);
+            if result.is_err() {
+                editor.restore(library_before, selected_before);
+            }
+            result
+        })
+    }
+
+    /// Put back `library` and `selected_song`, as they were before edits that failed.
+    fn restore(&mut self, library: Library, selected_song: usize) {
+        if self.library != library {
+            self.library = library;
+            self.revision += 1;
+        }
+        self.selected_song = selected_song;
+    }
+
     /// Undo the last step; what it did.
     pub fn undo(&mut self) -> Option<String> {
         let desc = self.history.undo(Target { library: &mut self.library, selected_song: &mut self.selected_song })?;

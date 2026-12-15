@@ -281,6 +281,25 @@ fn a_full_pattern_takes_no_more_tracks() {
 }
 
 #[test]
+fn a_batch_that_fails_leaves_the_library_as_it_was() {
+    let mut e = editor();
+    let before = e.library().clone();
+    let undo_len = e.history().undo_len();
+    let added = e.try_batch("Add pattern", |editor| {
+        let p = editor.add_pattern(Some("full"));
+        for _ in 0..=MAX_TRACKS {
+            editor.add_track(p, "T", 4)?;
+        }
+        Ok(p)
+    });
+    assert_eq!(added, Err(format!("a pattern holds at most {MAX_TRACKS} tracks")));
+    assert!(*e.library() == before, "no pattern of {MAX_TRACKS} tracks is left");
+    assert_eq!(e.history().undo_len(), undo_len, "nothing to undo");
+    assert_eq!(e.try_batch("Rename", |editor| editor.rename_pattern(0, "kept")), Ok(true));
+    assert_eq!(e.history().undo_len(), undo_len + 1);
+}
+
+#[test]
 fn tracks_paste_and_remove() {
     let mut e = editor();
     let kick = pattern(&e).tracks[0].clone();

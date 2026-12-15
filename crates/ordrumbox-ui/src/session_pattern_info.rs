@@ -45,7 +45,7 @@ impl Session {
         }
         let shown = if rename { name.to_owned() } else { pattern.display_name().to_owned() };
         let revision = self.editor.revision();
-        let done = self.editor.batch(&format!("Edit pattern info \"{shown}\""), |editor| {
+        let done = self.editor.try_batch(&format!("Edit pattern info \"{shown}\""), |editor| {
             if rename {
                 editor.rename_pattern(p, name)?;
             }

@@ -360,7 +360,7 @@ impl Session {
             _ => DEFAULT_TRACK_NAMES.map(str::to_owned).to_vec(),
         };
         let name = self.editor.new_pattern_name();
-        let added = self.editor.batch(&format!("Add pattern \"{name}\""), |editor| {
+        let added = self.editor.try_batch(&format!("Add pattern \"{name}\""), |editor| {
             let p = editor.add_pattern(Some(&name));
             for track in &names {
                 editor.add_track(p, track, DEFAULT_STEPS_PER_BEAT)?;
@@ -368,12 +368,14 @@ impl Session {
             Ok::<_, String>(p)
         });
         match added {
-            Ok(p) => self.pattern_index = p,
-            Err(e) => self.message = e,
+            Ok(p) => {
+                self.pattern_index = p;
+                self.deselect();
+                self.edited();
+                self.chrome.beat_window.rewind();
+            }
+            Err(e) => self.message = format!("No new pattern: {e}"),
         }
-        self.deselect();
-        self.edited();
-        self.chrome.beat_window.rewind();
     }
 
     pub fn duplicate_pattern(&mut self) {

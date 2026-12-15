@@ -148,7 +148,7 @@ impl Tools<'_> {
             None => None,
         };
         let desc = format!("Duplicate pattern \"{}\"", self.library().patterns[p].display_name());
-        let copy = self.editor.batch(&desc, |editor| {
+        let copy = self.editor.try_batch(&desc, |editor| {
             let copy = editor.duplicate_pattern(p).ok_or("the pattern was not copied")?;
             if let Some(name) = name {
                 editor.rename_pattern(copy, name)?;
@@ -208,7 +208,7 @@ impl Tools<'_> {
         self.editor.room_for_tracks(p, new_tracks.len())?;
         let desc = format!("Add {} notes to \"{}\"", planned.len(), pattern.display_name());
         let (mut created, mut updated) = (0, 0);
-        self.editor.batch(&desc, |editor| {
+        self.editor.try_batch(&desc, |editor| {
             for (track, step, fields) in &planned {
                 let t = match track_index(&editor.library().patterns[p], track) {
                     Some(t) => t,
@@ -305,7 +305,7 @@ impl Tools<'_> {
         let destination = library.patterns[to].display_name().to_owned();
         self.editor.room_for_tracks(to, 1)?;
         let desc = format!("Copy track {} to \"{destination}\"", source.name);
-        let copy = self.editor.batch(&desc, |editor| {
+        let copy = self.editor.try_batch(&desc, |editor| {
             let copy = editor.paste_track(to, usize::MAX, &source)?;
             editor.change_track_name(to, copy, &new_name)?;
             Ok::<_, String>(copy)
@@ -339,7 +339,7 @@ impl Tools<'_> {
             self.editor.room_for_tracks(p, 1)?;
         }
         let desc = format!("Update {name} in \"{}\"", pattern.display_name());
-        let (t, notes) = self.editor.batch(&desc, |editor| {
+        let (t, notes) = self.editor.try_batch(&desc, |editor| {
             let t = match existing {
                 Some(t) => t,
                 None => editor.add_track(p, &name, DEFAULT_STEPS_PER_BEAT)?,

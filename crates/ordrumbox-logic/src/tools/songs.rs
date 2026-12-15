@@ -39,7 +39,7 @@ impl Tools<'_> {
                 items.map(|(i, item)| self.clip(item, &format!("clips[{i}]"))).collect::<Result<_, _>>()?
             }
         };
-        let s = self.editor.batch(&format!("Add song \"{name}\""), |editor| {
+        let s = self.editor.try_batch(&format!("Add song \"{name}\""), |editor| {
             let s = editor.add_song(name);
             for (id, start, length) in &clips {
                 editor.add_pattern_at_measure(id, *start, *length, Some(s))?;
@@ -81,7 +81,7 @@ impl Tools<'_> {
             return Err("Give startMeasure, patternName, or both".into());
         }
         let id = self.optional_pattern_id(pattern)?;
-        let removed = self.editor.batch("Remove clips", |editor| {
+        let removed = self.editor.try_batch("Remove clips", |editor| {
             let at = editor.library().songs[s].clips.iter().filter(|c| Some(c.start_measure) == start).count();
             let mut removed = 0;
             if let Some(start) = start.filter(|_| at > 0) {

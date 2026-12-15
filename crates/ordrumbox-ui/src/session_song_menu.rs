@@ -117,7 +117,7 @@ impl Session {
             return Err(format!("No pattern {}", p + 1));
         };
         let (name, songs) = (self.pattern_label(&id), library.songs.len());
-        let clips = self.editor.batch(&format!("Remove pattern \"{name}\""), |editor| {
+        let clips = self.editor.try_batch(&format!("Remove pattern \"{name}\""), |editor| {
             let mut clips = 0;
             for s in 0..songs {
                 clips += editor.remove_pattern_clips(&id, Some(s))?.len();
