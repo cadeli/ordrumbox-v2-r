@@ -73,6 +73,19 @@
   hints say what the keys do: new lines in the style, once.
 
 ### Fixed
+- **Keys shown**: the tooltips, the menus and the list of keys (**F1**) read one table of keys. On macOS the
+  tooltips said Ctrl where the key is Cmd (New pattern, Record, Loop, Kit editor…), and the menus showed
+  "Cmd+Q, Ctrl+W" and "F2, Ctrl+2". The list of keys gave **N** and **E** for the kit editor's **Shift N** and
+  **Shift E**, **Ctrl Shift M** off macOS for the MIDI export (**Ctrl M**), and left out **Ctrl Shift T** (the
+  toasts) and the kit editor's octave keys. Every help line spells the keys the same way (Esc, Enter,
+  Up/Down, Left/Right).
+- **Alt**: **Alt** with a key that opens no menu runs nothing (**Alt M** muted the track), and **Alt Shift F5**
+  to **F9** no longer toggle a trigger as a click.
+- **Tooltips**: the mixer's master knobs, its compressor button and the echo and reverb returns have a
+  tooltip; the track editor's Effects tab names the compressor, the ducking and the sends; a note's
+  probability is said in %, as shown.
+- **Meters**: the track meters, the master's meter and the spectrum's peaks fall by the time elapsed, as fast
+  on a 120 Hz display as on a 60 Hz one (they fell twice as fast).
 - **MCP token**: `mcp.json`, which holds the port and the secret token of the MCP link, can be read by your
   account only (on macOS and Linux); before, another account of the computer could read it and drive the app.
 - **Backups**: a backup or a copy of the user data folder into its own `samples` or `songs` folder is refused,

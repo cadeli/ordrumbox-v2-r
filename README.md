@@ -376,6 +376,11 @@ that play: 1–9 (mute, Shift: solo) and Q–P (hear a track) are read by their 
 - **Piano keyboard**: in the synth and kit editors the keys play the preset or sample selected (two
   rows, same place on every layout: **Z..M** and **Q..P**); **Left**/**Right**: octave down/up
 - **Ctrl K**: kit editor, **Ctrl M** (macOS: **Cmd Shift M**): export MIDI (**Ctrl E**: export WAV)
+- **Kit editor**: **Up**/**Down** choose the sample, **Enter** hears it, **Delete** removes it, **Shift N**
+  normalizes the kit, **Shift E** exports its mapping, **Left**/**Right** move the keyboard's octave, **Esc**
+  closes it
+- **Alt** plus a menu's first letter opens it; with any other key, **Alt** runs nothing. The tooltips, the
+  menus and **F1**'s list show the same keys, **Cmd** for **Ctrl** on macOS
 - **File > Export pattern as WAV** (**Ctrl E**) and **as MIDI** (**Ctrl M**) first ask how
   many loops of the pattern the file holds (1 to 64, **Left**/**Right**); the count is kept for
   the next export, of either. Tracks in Evolve change their line loop after loop in both
