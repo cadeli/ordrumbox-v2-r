@@ -139,7 +139,7 @@ fn image_room(image: Option<&Image>, scale: Scale) -> i32 {
 }
 
 /// What a notice says on its title line, at its right.
-const CLOSE_HINT: &str = "ESC or click: close";
+const CLOSE_HINT: &str = "Esc or click: close";
 
 /// Where the parts of a notice go in the window.
 #[derive(Debug)]

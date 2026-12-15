@@ -134,7 +134,7 @@ impl Entry {
             }
         }
         let hint =
-            if self.is_form() { "TAB: next field   ENTER: set   ESC: cancel" } else { "ENTER: set   ESC: cancel" };
+            if self.is_form() { "Tab: next field   Enter: set   Esc: cancel" } else { "Enter: set   Esc: cancel" };
         let hint_y = r.y + (40 + self.extra_rows() * FIELD_STEP) * scale;
         canvas.text(r.x + 12 * scale, hint_y, hint, scale, theme::muted());
     }

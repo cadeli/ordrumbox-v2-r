@@ -44,6 +44,7 @@ mod scroll;
 mod scroll_thumb;
 mod session;
 mod settings_section;
+mod shortcut_list;
 mod single_instance;
 mod song_button;
 mod song_view;

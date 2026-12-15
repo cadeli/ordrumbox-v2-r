@@ -100,7 +100,7 @@ impl Draft {
             .choice(second, second_options, self.values[1])
             .button("Cancel", false)
             .button(self.tool.title(), true)
-            .help(modal_help(&[("Left Right", "change"), ("Enter", "run")]))
+            .help(modal_help(&[("Left/Right", "change"), ("Enter", "run")]))
             .focus(self.row)
     }
 

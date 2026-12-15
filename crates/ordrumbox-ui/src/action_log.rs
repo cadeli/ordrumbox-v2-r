@@ -175,7 +175,7 @@ pub fn draw(canvas: &mut Canvas, log: &ActionLog, scroll: usize, layout: &LogLay
         canvas.fill_rect(bar_x, layout.list_top, 3 * s, track, theme::line());
         canvas.fill_rect(bar_x, layout.list_top + top, 3 * s, thumb, theme::ACCENT);
     }
-    let hint = "wheel, arrows, PAGE UP/DOWN, HOME/END: scroll   ESC or click outside: close";
+    let hint = "wheel, Arrows, PageUp/PageDown, Home/End: scroll   Esc or click outside: close";
     canvas.text(text_x, y + h - 14 * s, hint, s, theme::muted());
 }
 

@@ -80,7 +80,7 @@ impl Draft {
             .button("Learn", self.learning)
             .button("Clear", false)
             .button("Close", false)
-            .help(modal_help(&[("Left Right", "control"), ("Enter", "run")]))
+            .help(modal_help(&[("Left/Right", "control"), ("Enter", "run")]))
             .focus(self.row)
     }
 

@@ -46,19 +46,31 @@ const SOLO_ON: Rgb = theme::VALUE;
 
 /// The key help line under the grid (every command is in the menus, with
 /// its shortcut; Help > Keyboard shortcuts lists them all).
-const HELP: &str = "F10 or ALT: menus   ARROWS: cursor   ENTER or click: add / select   double-click: delete   SHIFT+ARROWS: select   ALT+ARROWS: nudge note   TAB: track editor   F1: all keys";
+const HELP: &str = concat!(
+    "F10 or Alt: menus   Arrows: cursor   Enter or click: add / select   double-click: delete   ",
+    "Shift+Arrows: select   Alt+Arrows: nudge note   Tab: track editor   F1: all keys",
+);
 /// The same in the song panel.
-const SONG_HELP: &str = "SONG   click: act   right-click: menu   SPACE: play   ARROWS: cursor, rows   - =: tempo   DELETE: the clips selected   F3 or ESC: grid";
+const SONG_HELP: &str = concat!(
+    "SONG   click: act   right-click: menu   Space: play   Arrows: cursor, rows   - =: tempo   ",
+    "Delete: the clips selected   F3 or Esc: grid",
+);
 /// The same in the piano roll.
 const ROLL_HELP: &str =
-    "PIANO ROLL   click: add / select   double-click: delete   drag: move   right-click: menu   F4 or ESC: grid";
+    "PIANO ROLL   click: add / select   double-click: delete   drag: move   right-click: menu   F4 or Esc: grid";
 /// The same in the synth editor.
-const SYNTH_HELP: &str = "SYNTH   KEYBOARD: play   LEFT RIGHT: octave   TAB: controls   drag, wheel: knobs   click: waves, lists, power   ESC: grid";
+const SYNTH_HELP: &str = concat!(
+    "SYNTH   keyboard: play   Left/Right: octave   Tab: controls   drag, wheel: knobs   ",
+    "click: waves, lists, power   Esc: grid",
+);
 /// The same in the mixer.
 const MIXER_HELP: &str =
-    "MIXER   drag, wheel: knobs and faders   wheel on a strip: scroll   click a name: track editor   F12 or ESC: grid";
+    "MIXER   drag, wheel: knobs and faders   wheel on a strip: scroll   click a name: track editor   F12 or Esc: grid";
 /// The same in the kit editor.
-const KIT_HELP: &str = "KIT EDITOR   UP DOWN: sample   KEYBOARD: play   LEFT RIGHT: octave   ENTER: hear   DEL: remove   SHIFT+N: normalize   ESC: close";
+const KIT_HELP: &str = concat!(
+    "KIT EDITOR   Up/Down: sample   keyboard: play   Left/Right: octave   Enter: hear   Delete: remove   ",
+    "Shift+N: normalize   Shift+E: export mapping   Esc: close",
+);
 
 /// Characters of a track name shown.
 const LABEL_CHARS: usize = 10;
@@ -183,14 +195,30 @@ mod row_window;
 mod tests;
 
 pub use beat_window::{BarHold, BeatWindow};
-pub use draw::*;
+pub use draw::draw;
 pub use grid_place::GridPlace;
-pub use header::*;
-pub use kit::*;
+#[cfg(test)]
+pub use header::SPECTRUM_TITLE;
+pub use header::{
+    GROOVE_AMOUNT_LABEL, HeaderCard, HeaderControls, LOGO_OPACITY, MACROS, MODES, SONG_BADGE, WAITING_BADGE,
+    after_badge, badge_chip, header_controls, right_badge_x,
+};
+pub use kit::{KIT_DESC_LINES, KIT_FACTS, KitLayout, KitView};
 pub(crate) use lane::{LaneBars, LaneGeometry, draw_lane, notes_at};
-pub use layout::*;
-pub use live_bar::*;
+pub use layout::{
+    Body, LANE_LIST_HEIGHT, Layout, MAX_LANE_SET, MIN_LANE, Shown, Spot, TRACK_EDITOR_WIDTH, min_window_size,
+    page_beats,
+};
+#[cfg(test)]
+pub use layout::{MAX_LANE, TRACK_EDITOR_HEIGHT, TrackBox};
+pub use live_bar::{
+    ARRANGE_TITLE, EVOLVE_LABEL, GATE, GENERATE_TITLE, GenerateControls, LIVE_TITLE, LiveBar, STUTTER_LABEL,
+    TRIGGER_GROUPS, led_label_x, live_bar,
+};
 pub use modal::{Hit as ModalHit, Modal, Press};
 pub use note_cells::{lock_marks, note_slice, slice_at, step_notes};
-pub use notice::*;
+pub use notice::{
+    NoticeButton, draw_notice_scrolled, draw_notice_with_image, draw_toast, draw_tooltip, draw_tooltip_lines,
+    notice_rows, toast_gap, toast_rect,
+};
 pub use row_window::RowWindow;

@@ -38,7 +38,7 @@ impl Draft {
             .choice("Length", lengths, self.loop_index())
             .button("Cancel", false)
             .button("Export...", true)
-            .help(modal_help(&[("Left Right", "change"), ("Enter", "run")]))
+            .help(modal_help(&[("Left/Right", "change"), ("Enter", "run")]))
             .focus(self.row)
     }
 

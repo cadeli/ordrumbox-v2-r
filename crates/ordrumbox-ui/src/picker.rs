@@ -435,7 +435,7 @@ pub fn draw(canvas: &mut Canvas, picker: &Picker, layout: &PickerLayout) {
         };
         canvas.text(x, y, &entry.label(), s, color);
     }
-    let hint = "ENTER or click again: open / choose   BACKSPACE: up   a letter: jump   ESC: cancel";
+    let hint = "Enter or click again: open / choose   Backspace: up   a letter: jump   Esc: cancel";
     canvas.text(x, layout.panel.y + layout.panel.h - 14 * s, hint, s, theme::muted());
 }
 

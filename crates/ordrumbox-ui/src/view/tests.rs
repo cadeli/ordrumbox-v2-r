@@ -1,4 +1,6 @@
 use super::grid::{draw_fx_marks, draw_note_cell};
+use super::kit::draw_kit;
+use super::layout::{COMPACT_ROWS, MAX_LANE, MIN_STATUS_LINES, NOTE_GAP, RULER_HEIGHT};
 use super::*;
 use crate::canvas::{Canvas, text_width};
 use crate::frame::{body_top, footer_top, margin};

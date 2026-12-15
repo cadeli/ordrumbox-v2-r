@@ -1,6 +1,5 @@
 //! The overlays drawn over the window: the keyboard shortcuts, the edit
 //! history, About, the factory reset, and the keys and clicks they take.
-// audit: allow(duplicates): the help text repeats its own layout lines.
 
 use super::session_confirm::Pending;
 use super::session_types::OverlayKey;
@@ -76,109 +75,10 @@ impl NoticeChoice {
         modal
             .button(keep, false)
             .button(run, false)
-            .help("Left Right: choose   Enter: the button outlined   Esc: keep")
+            .help("Left/Right: choose   Enter: the button outlined   Esc: keep")
             .focus(self.focus.index())
     }
 }
-
-/// Every key, for Help > Keyboard shortcuts.
-const SHORTCUTS: &[&str] = &[
-    "MENUS",
-    "  F10 or Alt             open the menus: Arrows move, Enter runs, Esc closes",
-    "  F1-F7, Ctrl+1-7        this list, track editor, song, piano roll, grid, synth, note editor",
-    "  F12                    the mixer",
-    "                         (Ctrl+K: kit editor)",
-    "GRID",
-    "  Arrows                 move the cursor",
-    "  click / double-click   add or select a note / delete it       Enter  the same at the cursor",
-    "  drag                   from a note: move it; from an empty step: a zone (Ctrl+C, Ctrl+X, Delete)",
-    "  zone corner / edges    drag the move icon: its notes; an edge: resize the selection",
-    "  Shift+click            select the step's note for the note editor, adding none",
-    "  Shift+Arrows           grow a zone from the cursor     Ctrl+click  take a step into it",
-    "  Ctrl+A                 select the whole pattern as a zone",
-    "  Alt+Arrows             pitch (up/down) of the selected note, one step in time (left/right)",
-    "  Delete                 clear the zone, the selected note or the step   Esc  deselect",
-    "  wheel                  scroll the tracks, when they do not all fit",
-    "  L                      accent the cursor step's notes, or take the accent off",
-    "  right-click            a track's name: track menu   a step: notes menu",
-    "  double-click a name    the piano roll on that track",
-    "  bar under the tracks   drag: scroll the beats; its ends zoom   Ctrl+wheel: zoom   Shift+wheel: scroll",
-    "  F, Shift+G             random pattern, random drumkit",
-    "  Shift+C                next colour scheme",
-    "  Shift+H, J, K          every track: synth sounds, Auto sample, random samples",
-    "PLAY",
-    "  M, S                   mute / solo the track under the cursor",
-    "  1-9 / Shift+1-9        mute / solo track 1-9        Q-P  hear track 1-10 (any view)",
-    "                         (these two rows by their place; other keys as the layout marks them)",
-    "  Space / Shift+Space    play or stop the pattern / the song (a song stops where it is: Space goes on)",
-    "  Home, keypad Enter     back to the first beat / measure (the loop's first measure)",
-    "  drag (song ruler)      the song's loop, on the zoom's lines; drag its ends to move them",
-    "  Ctrl+L                 the song's loop on / off (its ends kept; right-click the ruler to remove it)",
-    "  Shift+click (ruler)    loop the song from the cursor's measure to that one",
-    "  F9, F8                 metronome on/off, tap the tempo (a tap a beat)",
-    "  Shift+F5-F9            fill, drop, sweep, echo, swap (held past a beat: they stop when let go)",
-    "  Shift+F1-F4            stutter 1, 1/2, 1/4, 1/8 beat: held, the last one heard again and again;",
-    "                         a click: to the start of the loop",
-    "  Ctrl+R                 record: while the pattern plays, Q-P (or a MIDI keyboard) put notes on the step",
-    "                         (Play > Record off the grid: they keep how early or late they were played)",
-    "  [ ] / Shift+[ ]        previous / next pattern / song (also PageUp PageDown)",
-    "  - = (Shift: x10)       tempo (every pattern's; the song's in the song panel)",
-    "  , .                    previous / next kit",
-    "SONG PANEL",
-    "  double-click           an empty cell: add the row's pattern there; a clip: open its pattern",
-    "  drag a clip            move it (with the others selected); its right edge: repeat it longer",
-    "  Shift+click, Ctrl+A    select more clips, all of them     Esc  select none, then leave",
-    "  Delete, Ctrl+D         remove, repeat the clips selected",
-    "  Ctrl+C, Ctrl+X, Ctrl+V copy, cut, paste them (at the measure under the pointer, else the cursor)",
-    "FILE AND EDIT",
-    "  Ctrl+S                 save the library now (it is also saved on its own)",
-    "  Ctrl+Shift+S           export the pattern as JSON",
-    "  Ctrl+O, Ctrl+Q         open a project, quit (Ctrl+W too)       F11  full screen",
-    "  Ctrl+E, Ctrl+Shift+M   export WAV (Shift: the song), export MIDI",
-    "  Ctrl+Z, Ctrl+Shift+Z   undo, redo (also Ctrl+Y)",
-    "  (Edit menu)            Quantize: the zone, track or pattern onto a grid, fully or by a strength",
-    "  (Edit menu)            Humanize: the zone, track or pattern a little early or late, softer or louder",
-    "  Ctrl+,                 preferences: sound output, MIDI ports and clock, metronome, toasts",
-    "  (Edit menu)            MIDI controls: bind the knobs of a MIDI controller to volumes, pans, cutoffs, mutes",
-    "  Ctrl+C, Ctrl+X, Ctrl+V copy, cut, paste the zone or the step (Shift: the track)",
-    "  Ctrl+N, Ctrl+D         new pattern, duplicate pattern",
-    "  Ctrl+T, Ctrl+Backspace add a KICK track, remove a track",
-    "  Ctrl+G                 next grid (loop one step shorter: the Pattern menu)",
-    "  Ctrl+- Ctrl+= Ctrl+0   zoom out, in, back to the display's size (also the keypad's - +)",
-    "GENERATE",
-    "  Shift+B, Ctrl+Shift+B  the pattern again in its style, a new pattern in the style",
-    "  Shift+D, Shift+S       new drum lines, a new bass line, in the style",
-    "  Shift+X                random notes on the track",
-    "KNOBS, SLIDERS, LISTS (track editor, note editor, kit editor, volumes)",
-    "  Tab / Shift+Tab        focus the next / previous control      Esc  back to the grid",
-    "  Arrows, - =, wheel     change (Shift or Alt: finely, Ctrl: x10); a list: next option",
-    "  drag                   a knob up / down, a slider along (Shift: finely)",
-    "  double-click           default value     right-click or Enter: type a value",
-    "  Enter or Space         open a list, press a button",
-    "PIANO ROLL (F4)",
-    "  click / double-click / drag / right-click a cell: add or select, delete, move the note; menu",
-    "  drag a note's right edge                its length, by quarters of a step",
-    "  Arrows, Shift+Arrows   the cursor; the note's pitch (up/down), time (left/right)   Enter, Delete",
-    "  Shift+drag             a zone of steps and keys: Ctrl+C, Ctrl+X, Delete; Ctrl+V at the cursor",
-    "  zone corner / edges    drag the move icon: its notes; an edge: resize the selection",
-    "  a key: hear it, right-click: clear, chord progression     wheel (Shift: beats, Ctrl: zoom)",
-    "SYNTH EDITOR (F6)",
-    "  OSC, FLT, MOD, ENV     the track's preset: knobs, waves, lists, power buttons (saved)",
-    "MIXER (F12)",
-    "  Left Right             the track before / after (the track editor's)",
-    "  drag, wheel            sends, pan, faders; the wheel on a strip scrolls the strips",
-    "  M S, a name            mute, solo; the track editor edits it      Esc  the grid",
-    "SONG PANEL (F3)",
-    "  click / right-click    the ruler: aim the cursor; a pattern, row, clip, the grid: menu",
-    "  double-click a clip    open its pattern in the grid (pattern mode)",
-    "  Left Right, Up Down    the cursor a measure back / on, previous / next pattern",
-    "  Space, wheel           play the song from the cursor; scroll (Shift: the rows), or drag the bars",
-    "KIT EDITOR (Ctrl+K)",
-    "  Up Down                sample      Enter  hear      Delete  remove",
-    "  N, E                   normalize, export the mapping",
-    "  drop files             a .wav joins the kit (Shift: replaces the sample), a folder",
-    "                         becomes a kit, a .json mapping loads, a .mid imports",
-];
 
 impl Session {
     /// A panel (file picker, key list, about) is over the window.
@@ -211,7 +111,7 @@ impl Session {
     /// The lines of the keyboard shortcuts panel, as the platform shows them
     /// (Cmd in place of Ctrl on macOS).
     pub(super) fn shortcut_lines(&self) -> Vec<String> {
-        SHORTCUTS.iter().map(|line| crate::menu::shown(*line).into_owned()).collect()
+        crate::shortcut_list::lines()
     }
 
     /// Scroll the shortcuts panel, if open, for `key`; whether it was.

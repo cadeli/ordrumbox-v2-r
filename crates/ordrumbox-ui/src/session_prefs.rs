@@ -131,7 +131,7 @@ impl Prefs {
         modal
             .button("Cancel", false)
             .button("OK", true)
-            .help(modal_help(&[("Left Right, Enter", "change")]))
+            .help(modal_help(&[("Left/Right, Enter", "change")]))
             .focus(self.row)
     }
 

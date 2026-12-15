@@ -303,9 +303,9 @@ pub fn draw(canvas: &mut Canvas, browser: &DemoBrowser, styles: &[DemoStyle], la
     let (name, detail, description) = summary.unwrap_or(("", String::new(), ""));
     draw_summary(canvas, (name, &detail, description), layout);
     let hint = if open.is_some() {
-        "Up/Down: choose   ENTER or click: load into your library   BACKSPACE: styles   ESC: close"
+        "Up/Down: choose   Enter or click: load into your library   Backspace: styles   Esc: close"
     } else {
-        "Left/Right: choose   ENTER or click: open   arrows, bar: scroll   ESC: close"
+        "Left/Right: choose   Enter or click: open   Arrows, bar: scroll   Esc: close"
     };
     canvas.text(x, p.y + p.h - 12 * s - layout.line / 2, &fit(hint, layout.area.w, s), s, theme::muted());
 }
