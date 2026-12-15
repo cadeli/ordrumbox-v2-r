@@ -391,3 +391,17 @@ fn other_tools_are_left_to_the_app() {
         assert!(tools.call(name, &Value::Object(Object::new())).is_none(), "{name}");
     }
 }
+
+#[test]
+fn a_required_argument_and_a_range_have_one_wording() {
+    let args = json::parse(r#"{"step":2,"bpm":"fast"}"#).unwrap();
+    assert_eq!(whole(&args, "step"), Ok(2));
+    assert_eq!(whole(&args, "measure"), Err("measure is required".into()));
+    assert_eq!(number(&args, "amount"), Err("amount is required".into()));
+    assert!(number(&args, "bpm").unwrap_err().starts_with("bpm: not a number"));
+    assert_eq!(within("loopCount", 3.0, (1.0, 64.0)), Ok(3.0));
+    assert_eq!(within("loopCount", 0.0, (1.0, 64.0)), Err("loopCount: 0 is outside 1 to 64".into()));
+    let mut b = bench();
+    let refused = call(&mut b, "addNotesToPattern", r#"{"patternName":"rock","notes":[{"trackName":"KICK"}]}"#);
+    assert_eq!(refused.unwrap_err(), "notes[0].step is required");
+}

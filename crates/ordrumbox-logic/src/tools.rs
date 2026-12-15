@@ -169,10 +169,8 @@ impl Tools<'_> {
             if Note::default().set_field(key, value) == SetField::WrongType {
                 return Err(format!("{at}.{key}: wrong type ({value})"));
             }
-            if let (Some(n), Some((min, max))) = (value.as_f64(), (self.note_range)(canonical))
-                && !(min..=max).contains(&n)
-            {
-                return Err(format!("{at}.{key}: {n} is outside {min} to {max}"));
+            if let (Some(n), Some(range)) = (value.as_f64(), (self.note_range)(canonical)) {
+                within(&format!("{at}.{key}"), n, range)?;
             }
             checked.push((canonical, value.clone()));
         }
@@ -191,8 +189,7 @@ impl Tools<'_> {
             if track.is_empty() {
                 return Err(format!("{at}.trackName: a track name cannot be empty"));
             }
-            let step = optional_whole(item, "step").map_err(|e| format!("{at}.{e}"))?;
-            let step = step.ok_or_else(|| format!("{at}.step is required"))?;
+            let step = whole(item, "step").map_err(|e| format!("{at}.{e}"))?;
             let existing = track_index(pattern, &track).map(|t| &pattern.tracks[t]);
             if existing.is_none() && !new_tracks.contains(&track) {
                 new_tracks.push(track.clone());
@@ -250,8 +247,7 @@ impl Tools<'_> {
             let track = text(item, "trackName").map_err(|e| format!("{at}.{e}"))?;
             let t = track_index(pattern, track)
                 .ok_or_else(|| format!("{at}.trackName: the pattern has no track \"{}\"", track.trim()))?;
-            let step = optional_whole(item, "step").map_err(|e| format!("{at}.{e}"))?;
-            let step = step.ok_or_else(|| format!("{at}.step is required"))?;
+            let step = whole(item, "step").map_err(|e| format!("{at}.{e}"))?;
             let (beat, beat_step) = beat_and_step(step, pattern.tracks[t].steps_per_beat())
                 .ok_or_else(|| format!("{at}.step: {step} is past any pattern"))?;
             if !planned.contains(&(t, beat, beat_step)) {
@@ -370,7 +366,7 @@ impl Tools<'_> {
     }
 
     fn set_bpm(&mut self, args: &Value) -> Result<Value, String> {
-        let asked = optional_number(args, "bpm")?.ok_or("bpm is required")?;
+        let asked = number(args, "bpm")?;
         // As the tempo field: whole, inside the bounds.
         let bpm = clamp_bpm(asked.round());
         self.editor.set_bpm(bpm, UndoStep::Own);
@@ -385,7 +381,7 @@ impl Tools<'_> {
 
     fn set_beat_count(&mut self, args: &Value) -> Result<Value, String> {
         let p = self.pattern_arg(args)?;
-        let beats = optional_whole(args, "beatCount")?.ok_or("beatCount is required")?;
+        let beats = whole(args, "beatCount")?;
         let refused = |e: String| format!("beatCount: {e}");
         let beats = i32::try_from(beats).map_err(|_| refused(format!("{beats} is too big")))?;
         self.editor.set_pattern_beat_count(p, beats).map_err(refused)?;
@@ -420,11 +416,7 @@ impl Tools<'_> {
             })?),
             None => None,
         };
-        let amount = optional_number(args, "amount")?;
-        let (min, max) = GROOVE_AMOUNT_RANGE;
-        if let Some(amount) = amount.filter(|a| !(min..=max).contains(a)) {
-            return Err(format!("amount: {amount} is outside {min} to {max}"));
-        }
+        let amount = optional_number(args, "amount")?.map(|a| within("amount", a, GROOVE_AMOUNT_RANGE)).transpose()?;
         if groove.is_none() && amount.is_none() {
             return Err("give a groove, an amount, or both".into());
         }

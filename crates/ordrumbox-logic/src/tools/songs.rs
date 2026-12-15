@@ -113,8 +113,8 @@ impl Tools<'_> {
 
     pub(super) fn move_clip(&mut self, args: &Value) -> Result<Value, String> {
         let s = find_song(self.editor, args)?;
-        let start = optional_whole(args, "startMeasure")?.ok_or("startMeasure is required")?;
-        let to = optional_whole(args, "toMeasure")?.ok_or("toMeasure is required")?;
+        let start = whole(args, "startMeasure")?;
+        let to = whole(args, "toMeasure")?;
         let pattern = optional_text(args, "patternName")?.filter(|n| !n.trim().is_empty());
         let id = self.optional_pattern_id(pattern)?;
         let clips = &self.library().songs[s].clips;
@@ -132,7 +132,7 @@ impl Tools<'_> {
 
     pub(super) fn repeat_clip(&mut self, args: &Value) -> Result<Value, String> {
         let s = find_song(self.editor, args)?;
-        let start = optional_whole(args, "startMeasure")?.ok_or("startMeasure is required")?;
+        let start = whole(args, "startMeasure")?;
         let clip = self.editor.repeat_pattern_at_measure(start, Some(s))?;
         Ok(object([("clip", clip_json(self.library(), &clip)), ("song", song_json(self.library(), s))]))
     }

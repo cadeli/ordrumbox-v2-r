@@ -6,7 +6,7 @@ use ordrumbox_core::names::same_name;
 
 use crate::editor::{Editor, SongSettings};
 use ordrumbox_core::json::{Object, Value};
-use ordrumbox_core::num::whole;
+use ordrumbox_core::num;
 use ordrumbox_core::{Library, Pattern, SetField, Track};
 
 /// Argument `key`, which must be a string.
@@ -22,6 +22,11 @@ pub fn optional_text<'a>(args: &'a Value, key: &str) -> Result<Option<&'a str>, 
     }
 }
 
+/// Argument `key`, which must be a finite number.
+pub fn number(args: &Value, key: &str) -> Result<f64, String> {
+    optional_number(args, key)?.ok_or_else(|| format!("{key} is required"))
+}
+
 pub fn optional_number(args: &Value, key: &str) -> Result<Option<f64>, String> {
     match args.get(key) {
         None | Some(Value::Null) => Ok(None),
@@ -30,13 +35,24 @@ pub fn optional_number(args: &Value, key: &str) -> Result<Option<f64>, String> {
     }
 }
 
+/// Argument `key`, a whole number from 0 (a step, a measure, an index).
+pub fn whole(args: &Value, key: &str) -> Result<u32, String> {
+    optional_whole(args, key)?.ok_or_else(|| format!("{key} is required"))
+}
+
 /// A whole number from 0 (a step, a measure, an index).
 pub fn optional_whole(args: &Value, key: &str) -> Result<Option<u32>, String> {
     let Some(n) = optional_number(args, key)? else { return Ok(None) };
-    match whole(n).and_then(|n| u32::try_from(n).ok()) {
+    match num::whole(n).and_then(|n| u32::try_from(n).ok()) {
         Some(n) => Ok(Some(n)),
         None => Err(format!("{key}: {n} is not a whole number from 0")),
     }
+}
+
+/// `value`, given as `at` (an argument, or a path in one): refused outside
+/// `min` to `max`, both included. The one wording of that refusal.
+pub fn within(at: &str, value: f64, (min, max): (f64, f64)) -> Result<f64, String> {
+    if (min..=max).contains(&value) { Ok(value) } else { Err(format!("{at}: {value} is outside {min} to {max}")) }
 }
 
 pub fn optional_bool(args: &Value, key: &str) -> Result<Option<bool>, String> {

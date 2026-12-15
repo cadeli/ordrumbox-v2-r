@@ -6,7 +6,7 @@ use ordrumbox_core::json::Value;
 use ordrumbox_core::names::same_name;
 use ordrumbox_engine::synth_model as model;
 use ordrumbox_engine::synth_preset::tags::Facet;
-use ordrumbox_logic::tools::{count, find_song, find_track, object, optional_whole, song_json, text};
+use ordrumbox_logic::tools::{count, find_song, find_track, object, optional_whole, song_json, text, within};
 
 use super::Session;
 use super::session_files::WavSource;
@@ -246,10 +246,8 @@ impl Session {
             let key =
                 returns::KEYS.iter().find(|k| **k == key).ok_or_else(|| format!("{at}: not a returns setting"))?;
             let number = value.as_f64().ok_or_else(|| format!("{at}: not a number ({value})"))?;
-            let (min, max) = (section.get(&ReturnSettings::MIN, key), section.get(&ReturnSettings::MAX, key));
-            if !(min..=max).contains(&number) {
-                return Err(format!("{at}: {number} is outside {min} to {max}"));
-            }
+            let range = (section.get(&ReturnSettings::MIN, key), section.get(&ReturnSettings::MAX, key));
+            within(&at, number, range)?;
             changed = section.set(changed, key, number);
         }
         self.set_returns(changed);
@@ -261,9 +259,6 @@ impl Session {
 /// Argument `loopCount` of the pattern exports: from 1 to [`MAX_LOOP_COUNT`], 1 when not given.
 fn loop_count(args: &Value) -> Result<u32, String> {
     let loop_count = optional_whole(args, "loopCount")?.unwrap_or(1);
-    if (1..=MAX_LOOP_COUNT).contains(&loop_count) {
-        Ok(loop_count)
-    } else {
-        Err(format!("loopCount: {loop_count} is not from 1 to {MAX_LOOP_COUNT}"))
-    }
+    within("loopCount", f64::from(loop_count), (1.0, f64::from(MAX_LOOP_COUNT)))?;
+    Ok(loop_count)
 }

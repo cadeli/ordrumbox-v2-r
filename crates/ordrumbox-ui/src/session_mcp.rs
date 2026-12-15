@@ -12,7 +12,7 @@ use ordrumbox_engine::synth_model as model;
 use ordrumbox_engine::synth_preset::tags::Facet;
 use ordrumbox_logic::tools::{
     Tools, count, find_pattern, find_song, list, object, optional_bool, optional_text, optional_whole, pattern_summary,
-    strings, text,
+    strings, text, within,
 };
 
 use super::Session;
@@ -187,10 +187,7 @@ impl Session {
             }
             let param = output::find(key).ok_or_else(|| format!("{at}: not a master setting"))?;
             let number = value.as_f64().ok_or_else(|| format!("{at}: not a number ({value})"))?;
-            let (min, max) = (param.spec.min, param.spec.max);
-            if !(min..=max).contains(&number) {
-                return Err(format!("{at}: {number} is outside {min} to {max}"));
-            }
+            within(&at, number, (param.spec.min, param.spec.max))?;
             changed = master::SECTION.set(changed, key, number);
         }
         self.set_master(changed);
@@ -478,9 +475,7 @@ pub(super) fn synth_settings(args: &Value, settings: Settings) -> Result<Vec<(St
         let at = format!("settings.{path}");
         let value = if let Some(meta) = model::find_meta(path) {
             let n = value.as_f64().filter(|n| n.is_finite()).ok_or_else(|| format!("{at}: not a number ({value})"))?;
-            if !(meta.min..=meta.max).contains(&n) {
-                return Err(format!("{at}: {n} is outside {} to {}", meta.min, meta.max));
-            }
+            within(&at, n, (meta.min, meta.max))?;
             if meta.step >= 1.0 && n.fract() != 0.0 {
                 return Err(format!("{at}: {n} is not a whole number"));
             }

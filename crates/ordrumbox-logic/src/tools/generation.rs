@@ -117,10 +117,7 @@ impl Tools<'_> {
         let name = text(args, "macro")?;
         let m = Macro::from_name(name)
             .ok_or_else(|| format!("macro: \"{name}\" is not energy, complexity or variation"))?;
-        let value = optional_number(args, "value")?.ok_or("value is required")?;
-        if !(0.0..=MACRO_MAX).contains(&value) {
-            return Err(format!("value: {value} is outside 0 to {MACRO_MAX}"));
-        }
+        let value = within("value", number(args, "value")?, (0.0, MACRO_MAX))?;
         let styles = self.learned_styles.update(self.styles, self.editor);
         let rng = &mut *self.rng;
         self.editor.recompose_pattern_macro(p, m, value, (self.scales, styles), rng);
