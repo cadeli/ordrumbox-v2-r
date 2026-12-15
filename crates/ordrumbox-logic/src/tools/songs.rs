@@ -5,7 +5,6 @@ use super::Tools;
 use super::answers::*;
 use super::arguments::*;
 use ordrumbox_core::json::Value;
-use ordrumbox_core::names::same_name;
 use ordrumbox_core::song::{MAX_BPM, MIN_BPM};
 
 impl Tools<'_> {
@@ -27,10 +26,7 @@ impl Tools<'_> {
     }
 
     pub(super) fn create_song(&mut self, args: &Value) -> Result<Value, String> {
-        let name = text(args, "name")?.trim();
-        if name.is_empty() {
-            return Err("name is empty".into());
-        }
+        let name = self.editor.free_song_name(text(args, "name")?, None).map_err(|e| format!("name: {e}"))?;
         let settings = song_settings(args)?;
         let clips = match args.get("clips") {
             None | Some(Value::Null) => Vec::new(),
@@ -110,14 +106,7 @@ impl Tools<'_> {
 
     pub(super) fn rename_song(&mut self, args: &Value) -> Result<Value, String> {
         let s = find_song(self.editor, args)?;
-        let name = text(args, "newName")?.trim();
-        if name.is_empty() {
-            return Err("newName is empty".into());
-        }
-        let songs = &self.library().songs;
-        if songs.iter().enumerate().any(|(other, song)| other != s && same_name(&song.name, name)) {
-            return Err(format!("The library has a song named \"{name}\" already"));
-        }
+        let name = self.editor.free_song_name(text(args, "newName")?, Some(s)).map_err(|e| format!("newName: {e}"))?;
         self.editor.rename_song(Some(s), name)?;
         Ok(song_json(self.library(), s))
     }

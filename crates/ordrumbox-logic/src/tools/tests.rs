@@ -348,6 +348,8 @@ fn clips_are_moved_and_repeated() {
     );
     assert!(call(&mut b, "repeatClip", r#"{"startMeasure":1}"#).is_err());
     call(&mut b, "createSong", r#"{"name":"Other"}"#).unwrap();
+    let taken = call(&mut b, "createSong", r#"{"name":" OTHER "}"#).unwrap_err();
+    assert_eq!(taken, "name: The library has a song named \"OTHER\" already", "as renameSong refuses it");
     assert!(call(&mut b, "renameSong", r#"{"song":"other","newName":"song"}"#).is_err());
     let renamed = call(&mut b, "renameSong", r#"{"song":0,"newName":"Verse"}"#).unwrap();
     assert_eq!((get(&renamed, &["name"]).as_str(), get(&renamed, &["id"]).as_str()), (Some("Verse"), Some("song")));

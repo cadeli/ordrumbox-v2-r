@@ -47,6 +47,21 @@ impl Editor {
         Ok(name)
     }
 
+    /// `name` as the name of a song, trimmed: refused when empty, or another
+    /// song's name, any case (`renamed`, the song that takes it), since a
+    /// tool finds a song by its name.
+    pub fn free_song_name<'a>(&self, name: &'a str, renamed: Option<usize>) -> Result<&'a str, String> {
+        let name = name.trim();
+        if name.is_empty() {
+            return Err("a song name cannot be empty".into());
+        }
+        let songs = self.library.songs.iter().enumerate();
+        if songs.filter(|(s, _)| Some(*s) != renamed).any(|(_, song)| same_name(&song.name, name)) {
+            return Err(format!("The library has a song named \"{name}\" already"));
+        }
+        Ok(name)
+    }
+
     /// The name of a new pattern: the first free `NewPat_<n>`, from the
     /// pattern count up.
     #[must_use]
