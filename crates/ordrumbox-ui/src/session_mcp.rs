@@ -144,7 +144,12 @@ impl Session {
         let count = self.editor.library().patterns.len();
         let target = match (optional_text(args, "patternName")?, optional_whole(args, "index")?) {
             (Some(name), _) if !name.trim().is_empty() => Some(self.mcp_pattern(name)?),
-            (_, Some(index)) if (index as usize) < count => Some(index as usize),
+            (_, Some(index))
+                if let Ok(at) = usize::try_from(index)
+                    && at < count =>
+            {
+                Some(at)
+            }
             (_, Some(index)) => return Err(format!("index: {index}, the library has {count} patterns")),
             _ => None,
         };
@@ -309,6 +314,7 @@ impl Session {
         self.message = format!("playing {}", playing.as_deref().unwrap_or_default());
         Ok(object([("playing", playing.map_or(Value::Null, Value::from))]))
     }
+
     pub(super) fn mcp_assign_sounds(&mut self, args: &Value) -> Result<Value, String> {
         let p = self.mcp_pattern(text(args, "patternName")?)?;
         // What the window says in its message is refused here.
@@ -374,14 +380,12 @@ impl Session {
         if name.is_none() && description.is_none() {
             return Err("Give name, description, or both".into());
         }
-        let changed = self.editor.batch("Project info", |editor| {
+        // An edit is saved by `mcp_call`, which sees the revision move.
+        self.editor.batch("Project info", |editor| {
             let named = name.is_some_and(|name| editor.set_library_info("name", name));
             let described = description.is_some_and(|text| editor.set_library_info("description", text));
             named || described
         });
-        if changed {
-            self.edited();
-        }
         Ok(object([("name", Value::from(self.project_name())), ("description", Value::from(self.info("description")))]))
     }
 
