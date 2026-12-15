@@ -51,8 +51,14 @@ impl Session {
         // To the end of the pattern at most: a note does not outlast the loop it is in.
         let room = (pattern_steps - absolute_step(note.beat, note.step, spb)) as f64;
         let dragged = f64::from(x - press_x) / f64::from(cell.max(1));
-        let snapped = ((start_steps + dragged) / LENGTH_SNAP_STEPS).round() * LENGTH_SNAP_STEPS;
-        let length = snapped.clamp(MIN_LENGTH_SLIDER, room.max(MIN_LENGTH_SLIDER));
+        // Less than a quarter step dragged: the length pressed, as it was (a
+        // note off the quarters, or shorter than the slider's least, included).
+        let length = if (dragged / LENGTH_SNAP_STEPS).round() == 0.0 {
+            start_steps
+        } else {
+            let snapped = ((start_steps + dragged) / LENGTH_SNAP_STEPS).round() * LENGTH_SNAP_STEPS;
+            snapped.clamp(MIN_LENGTH_SLIDER, room.max(MIN_LENGTH_SLIDER))
+        };
         if length == note.length_steps {
             return false;
         }
@@ -119,6 +125,20 @@ mod tests {
         assert_eq!((s.selection.selected, lengths(&s).len()), (Some((0, 0)), 2));
         s.undo();
         assert_eq!(lengths(&s), [1.0, 2.0]);
+    }
+
+    #[test]
+    fn a_short_note_keeps_its_length_until_its_edge_is_drawn() {
+        let mut s = session();
+        let updates = [("lengthSteps", ordrumbox_core::json::Value::Number(0.1))];
+        s.editor.update_note(0, 0, 0, &updates, None, UndoStep::Own);
+        let (edge, _, _, cell) = note_points(&s, 0);
+        s.roll_length_press(0, 0, edge, cell);
+        s.roll_length_move(edge + 1);
+        assert_eq!(lengths(&s)[0], 0.1, "a pixel is no drag");
+        s.roll_length_move(edge + cell);
+        s.mouse_up();
+        assert_eq!(lengths(&s)[0], 1.0, "a step drawn out, on the quarters");
     }
 
     #[test]
