@@ -113,6 +113,22 @@
 - **Synth screen**: a synth track without a preset, or whose preset is gone, shows the preset it plays.
 - **Kit editor**: "Detected" and the NAME button read the same instrument: the one the sample's file name
   gives in its kit.
+- **Undo**: two quick presses on a lane, or on a note's edge in the piano roll, are two undo steps, not one; the
+  undo step of EVOLVE, ♫ Drum, ♫ Bass and ♫ Chords is named after what it did ("Auto off", not "Auto on", when a
+  locked track stays in auto mode); Humanize at ±0 % no longer rounds the notes played on a MIDI keyboard and
+  makes an undo step.
+- **New pattern**: Ctrl+N with a kit of more than 64 instruments is refused and leaves nothing, instead of a
+  pattern of 64 tracks.
+- **Paste**: a block pasted or moved onto a track of coarser steps keeps one note of a pitch on a step, not two.
+- **Piano roll**: a note shorter than a quarter step keeps its length until its edge is drawn out; without a
+  cursor, ↑ and ↓ start from the middle of the keyboard, as ← and → do; a note dragged is no longer drawn at its
+  target after an edit made during the drag.
+- **Files dropped**: a project `.json` dropped on the window is imported as a project (after the same question as
+  Import project), no longer read as a kit mapping.
+- **MCP**: `setPatternGroove` with a groove and an amount is one undo step; a tool refused halfway leaves nothing
+  behind; `createSong` refuses a name another song has, as `renameSong` does; the kit tools answer an error when
+  the kits could not be saved or samples not loaded; a value out of range and a missing argument are refused in
+  one wording.
 - **Electro and 8bits**: the 8bits bass and brass and the electro bass and lead were a little louder than the
   other basses and leads; they now sit with them.
 - **Names**: the Generate tab's **Spot Variation** is **Hit Variation**, as in its tooltip and the manual; the
