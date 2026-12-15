@@ -11,6 +11,9 @@ const MAJOR_SCALE: [f64; 8] = [0.0, 2.0, 4.0, 5.0, 7.0, 9.0, 11.0, 12.0];
 /// The most octaves an arpeggio spans.
 pub const MAX_OCTAVES: usize = 4;
 
+/// The most notes an arpeggio plays.
+pub const MAX_ARP_NOTES: i32 = 16;
+
 /// The semitone offsets an arpeggio steps through, or `None` when `arp` does
 /// not describe one. Accepted forms:
 /// - `[0, 4, 7]`: intervals, ascending;
@@ -38,8 +41,7 @@ pub fn sequence(arp: &Value, rng: &mut Rng) -> Option<Vec<f64>> {
         },
         Value::Object(object) => {
             let intervals = intervals(arp).unwrap_or_default();
-            let direction = object.get("direction").and_then(Value::to_text);
-            let direction = direction.and_then(|text| ArpDirection::from_name(&text)).unwrap_or_default();
+            let direction = object.get("direction").and_then(ArpDirection::from_json).unwrap_or_default();
             let octaves = object.get("octaves").and_then(Value::to_number).map_or(1, octave_count);
             (intervals.iter().filter_map(Value::to_number).collect(), direction, octaves)
         }
@@ -69,21 +71,19 @@ pub fn sequence(arp: &Value, rng: &mut Rng) -> Option<Vec<f64>> {
 }
 
 /// What an arpeggio [`sequence`] leaves out of `arp` or reads as another
-/// thing, for the load report: `intervals` that are not a list, intervals
-/// that are not numbers, a keyword or a `direction` it does not know, an
-/// `octaves` that is not a number. `None` when it reads `arp` whole (or
-/// `arp` is no arpeggio at all: null, or an empty text).
+/// thing, for the load report: no `intervals`, `intervals` that are not a
+/// list, intervals that are not numbers, a keyword or a `direction` it does
+/// not know, an `octaves` that is not a number or not a whole count of
+/// 1–[`MAX_OCTAVES`], a number or a yes/no. `None` when it reads `arp` whole
+/// (or `arp` is no arpeggio at all: null, or an empty text).
 #[must_use]
 pub fn problem(arp: &Value) -> Option<String> {
-    let unreadable = |items: &mut dyn Iterator<Item = Value>| {
-        let count = items.filter(|v| v.to_number().is_none_or(|n| !n.is_finite())).count();
-        (count > 0).then(|| format!("{count} interval(s) not a number, left out"))
-    };
     let mut parts = Vec::new();
     match arp {
-        Value::Array(items) => parts.extend(unreadable(&mut items.iter().cloned())),
+        Value::Null => {}
+        Value::Array(items) => parts.extend(unreadable(items.iter().cloned())),
         Value::String(text) if text.contains(|c: char| c.is_ascii_digit()) => {
-            parts.extend(unreadable(&mut text.split(',').map(Value::from)));
+            parts.extend(unreadable(text.split(',').map(Value::from)));
         }
         Value::String(text) if !text.trim().is_empty() && ArpDirection::from_name(text).is_none() => {
             let names: Vec<&str> = ArpDirection::ALL.iter().map(|d| d.name()).collect();
@@ -91,24 +91,38 @@ pub fn problem(arp: &Value) -> Option<String> {
         }
         Value::Object(object) => {
             match object.get("intervals") {
-                None => {}
-                Some(Value::Array(items)) => parts.extend(unreadable(&mut items.iter().cloned())),
+                None => parts.push("no intervals, no arpeggio".to_owned()),
+                Some(Value::Array(items)) => parts.extend(unreadable(items.iter().cloned())),
                 Some(other) => parts.push(format!("intervals: not a list ({}), no arpeggio", other.to_json())),
             }
             if let Some(direction) = object.get("direction")
-                && direction.to_text().and_then(|text| ArpDirection::from_name(&text)).is_none()
+                && ArpDirection::from_json(direction).is_none()
             {
                 parts.push(format!("direction: unknown ({}), up played", direction.to_json()));
             }
-            if let Some(octaves) = object.get("octaves")
-                && octaves.to_number().is_none()
-            {
-                parts.push(format!("octaves: not a number ({}), 1 played", octaves.to_json()));
-            }
+            parts.extend(object.get("octaves").and_then(octaves_problem));
         }
-        _ => {}
+        // An empty text, or a keyword.
+        Value::String(_) => {}
+        Value::Number(_) | Value::Bool(_) => parts.push(format!("not an arpeggio ({}), none played", arp.to_json())),
     }
     (!parts.is_empty()).then(|| parts.join("; "))
+}
+
+/// How many of `items` are not numbers, said, if any.
+fn unreadable(items: impl Iterator<Item = Value>) -> Option<String> {
+    let count = items.filter(|v| v.to_number().is_none_or(|n| !n.is_finite())).count();
+    (count > 0).then(|| format!("{count} interval(s) not a number, left out"))
+}
+
+/// What of an object's `octaves` [`sequence`] does not play as written:
+/// not a number, or not a whole count of 1–[`MAX_OCTAVES`].
+fn octaves_problem(octaves: &Value) -> Option<String> {
+    let Some(count) = octaves.to_number() else {
+        return Some(format!("octaves: not a number ({}), 1 played", octaves.to_json()));
+    };
+    let is_count = count.fract() == 0.0 && (1.0..=MAX_OCTAVES as f64).contains(&count);
+    (!is_count).then(|| format!("octaves: {count} is not 1–{MAX_OCTAVES}, {} played", octave_count(count)))
 }
 
 /// The order an arpeggio plays in: its keyword, or an object's `direction`;
@@ -197,9 +211,6 @@ fn add_octaves(steps: &mut Vec<f64>, octaves: usize) {
     }
 }
 
-/// The most notes an arpeggio plays.
-pub const MAX_ARP_NOTES: i32 = 16;
-
 /// Notes an arpeggio plays: the note's `retriggerCount`, 1–[`MAX_ARP_NOTES`].
 #[must_use]
 pub fn note_count(retrigger_count: i32) -> usize {
@@ -255,6 +266,19 @@ mod tests {
             problem(r#"{"intervals":[0,4],"direction":"sideways","octaves":"two"}"#).as_deref(),
             Some(r#"direction: unknown ("sideways"), up played; octaves: not a number ("two"), 1 played"#)
         );
+        // What `sequence` does not play is said.
+        assert_eq!(problem(r#"{"direction":"up"}"#).as_deref(), Some("no intervals, no arpeggio"));
+        assert_eq!(problem("5").as_deref(), Some("not an arpeggio (5), none played"));
+        assert_eq!(problem("true").as_deref(), Some("not an arpeggio (true), none played"));
+        assert_eq!(problem("null"), None);
+        // An `octaves` played as another count is said.
+        assert_eq!(problem(r#"{"intervals":[0,4],"octaves":9}"#).as_deref(), Some("octaves: 9 is not 1–4, 4 played"));
+        assert_eq!(problem(r#"{"intervals":[0,4],"octaves":0}"#).as_deref(), Some("octaves: 0 is not 1–4, 1 played"));
+        assert_eq!(
+            problem(r#"{"intervals":[0,4],"octaves":2.4}"#).as_deref(),
+            Some("octaves: 2.4 is not 1–4, 2 played")
+        );
+        assert_eq!(problem(r#"{"intervals":[0,4],"octaves":4}"#), None);
     }
 
     #[test]
