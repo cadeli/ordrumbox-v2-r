@@ -73,6 +73,13 @@
   hints say what the keys do: new lines in the style, once.
 
 ### Fixed
+- **Load report**: what a file gives that plays otherwise than written is said when it loads: an arpeggio with
+  no intervals, or a number or yes/no in its place (none played), and an `octaves` outside 1–4 or not whole (the
+  count played); a melodic density above 1 and a filter slope outside 12–24 dB per octave (their default
+  played); a scale whose degrees are not 0–11 going up (not used).
+- **Synth presets**: a preset that is not an object is not opened in the synth editor, with a message, instead of
+  opening empty and saving the empty one on Revert.
+- **Projects**: a project that cannot be opened is named in the message, with why (not JSON, not a project).
 - **Keys shown**: the tooltips, the menus and the list of keys (**F1**) read one table of keys. On macOS the
   tooltips said Ctrl where the key is Cmd (New pattern, Record, Loop, Kit editor…), and the menus showed
   "Cmd+Q, Ctrl+W" and "F2, Ctrl+2". The list of keys gave **N** and **E** for the kit editor's **Shift N** and
