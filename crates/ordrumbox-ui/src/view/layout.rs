@@ -9,6 +9,7 @@ use crate::panel::{Rect, row_at};
 use crate::pattern_ruler::PatternRuler;
 use crate::scale::Scale;
 use crate::scroll_thumb::{self, BarSpot};
+use ordrumbox_core::num::non_negative;
 use ordrumbox_core::{Pattern, Track};
 use ordrumbox_logic::block::{BEAT_UNITS, Zone};
 
@@ -310,11 +311,12 @@ impl Layout {
         let fixed = (ADD_TRACK_HEIGHT + ADD_TRACK_GAP + LANE_GAP) * scale;
         // A lane set by the user (`lane`, in scale units) is as tall as it
         // asks, within what leaves the rows their smallest size.
-        let tallest = (bottom - top - fixed - tracks.max(1) as i32 * MIN_ROW * scale).max(MIN_LANE * scale);
+        let row_count = i32::try_from(tracks).unwrap_or(i32::MAX);
+        let tallest = (bottom - top - fixed - row_count.max(1).saturating_mul(MIN_ROW * scale)).max(MIN_LANE * scale);
         let set_height = lane.map(|h| (h.clamp(MIN_LANE, MAX_LANE_SET) * scale).min(tallest));
         let lane_edge = set_height.map_or(list_top, |h| bottom - h);
         let rows_h = lane_edge - top - fixed;
-        let row = (rows_h / tracks.max(1) as i32).clamp(MIN_ROW * scale, MAX_ROW * scale);
+        let row = (rows_h / row_count.max(1)).clamp(MIN_ROW * scale, MAX_ROW * scale);
         // Two boxes down the row, a pixel of room above and below them.
         let box_size = ((row - (BOX_GAP + 2) * scale) / 2).clamp(3 * scale, MAX_BOX * scale);
         let left = margin;
@@ -323,8 +325,9 @@ impl Layout {
         let shown_beats = window.shown(page_beats(width, scale), total_beats);
         let start_beat = window.first().clamp(0, total_beats - 1);
         let beats = (total_beats - start_beat).clamp(1, shown_beats);
-        let shown = usize::try_from(rows_h.max(0) / row.max(1)).unwrap_or(0).min(tracks);
-        let under_rows = top + shown as i32 * row + fixed;
+        let shown_rows = (rows_h.max(0) / row.max(1)).min(row_count);
+        let shown = non_negative(shown_rows);
+        let under_rows = top + shown_rows * row + fixed;
         let lane_top = under_rows.min(list_top);
         let lane_h = set_height.unwrap_or(MAX_LANE * scale).max(MIN_LANE * scale);
         let lane_bottom = (lane_top + lane_h).min(bottom);
@@ -401,20 +404,16 @@ impl Layout {
     #[must_use]
     pub fn bar_thumb(&self) -> (i32, i32) {
         let (first, shown, total) = (self.start_beat, self.beats, self.total_beats);
-        scroll_thumb::thumb(
-            self.bar_track(),
-            first as usize,
-            shown as usize,
-            total as usize,
-            BAR_MIN_THUMB * self.scale,
-        )
+        let [first, shown, total] = [first, shown, total].map(non_negative);
+        scroll_thumb::thumb(self.bar_track(), first, shown, total, BAR_MIN_THUMB * self.scale)
     }
 
     /// The first beat that puts the thumb centred on `x`.
     #[must_use]
     pub fn first_beat_at(&self, x: i32) -> i32 {
-        let (shown, total) = (self.beats as usize, self.total_beats as usize);
-        scroll_thumb::first_at(self.bar_track(), x, shown, total, BAR_MIN_THUMB * self.scale) as i32
+        let (shown, total) = (non_negative(self.beats), non_negative(self.total_beats));
+        let first = scroll_thumb::first_at(self.bar_track(), x, shown, total, BAR_MIN_THUMB * self.scale);
+        i32::try_from(first).unwrap_or(i32::MAX)
     }
 
     /// The beat (fractional) the bar's track puts at `x`.
@@ -440,7 +439,8 @@ impl Layout {
 
     /// The top of row `track` (above the window when scrolled past).
     pub(crate) fn row_top(&self, track: usize) -> i32 {
-        self.top + (track as i32 - self.first_track as i32) * self.row
+        let index = |n: usize| i32::try_from(n).unwrap_or(i32::MAX);
+        self.top + index(track).saturating_sub(index(self.first_track)).saturating_mul(self.row)
     }
 
     /// The cell of a step of track `track` (`track_data` gives its steps per
@@ -560,12 +560,9 @@ impl Layout {
             return (x >= self.name_x && x < self.volume_x).then_some(Spot::Name(track));
         }
         let spb = pattern.tracks.get(track)?.steps_per_beat();
-        let step = ((f64::from(x - self.grid_left) * f64::from(spb)) / self.beat_width()) as i64;
-        let steps = i64::from(self.beats) * i64::from(spb);
-        (step < steps).then(|| Spot::Cell {
-            track,
-            beat: self.start_beat + (step / i64::from(spb)) as i32,
-            step: (step % i64::from(spb)) as i32,
-        })
+        // The step whose cell holds `x`: the cast drops the fraction.
+        let step = ((f64::from(x - self.grid_left) * f64::from(spb)) / self.beat_width()) as i32;
+        let steps = self.beats.saturating_mul(spb);
+        (step < steps).then(|| Spot::Cell { track, beat: self.start_beat + step / spb, step: step % spb })
     }
 }
