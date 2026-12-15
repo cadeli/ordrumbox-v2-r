@@ -198,8 +198,8 @@ impl Chain {
             pre_gain: db_to_gain(f64::from(s.pre_gain)),
             hp_a: hp_rc / (hp_rc + 1.0 / sr),
             lp_a: (1.0 / sr) / (lp_rc + 1.0 / sr),
-            att_coeff: (-1.0 / (attack * sr)).exp(),
-            rel_coeff: (-1.0 / (release * sr)).exp(),
+            att_coeff: crate::pole_keep(attack, sr),
+            rel_coeff: crate::pole_keep(release, sr),
         }
     }
 }

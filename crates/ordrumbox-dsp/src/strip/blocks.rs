@@ -12,7 +12,7 @@ use super::{
 use crate::denormal::flush;
 use crate::slope::{self, FilterMode};
 use crate::svf::SvfCoeffs;
-use crate::{db_to_gain, gain_to_db, is_on};
+use crate::{db_to_gain, equal_power_pan, gain_to_db, is_on, pole_step};
 
 /// The filter's stages: one, or two in series for 24 dB/oct.
 #[derive(Debug, Clone, Copy)]
@@ -93,6 +93,9 @@ impl ClipBlock {
     }
 }
 
+/// The mix of a reverb or a delay at or under which it is off.
+const MIN_WET_MIX: f64 = 0.001;
+
 /// The reverb, when it is on and mixed in.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct ReverbBlock {
@@ -118,7 +121,7 @@ const REVERB_ROOM_OFFSET: f64 = 0.7;
 impl ReverbBlock {
     pub fn new(s: &StripSettings, sample_rate: f64) -> Option<Self> {
         let mix = f64::from(s.reverb_mix);
-        if !is_on(s.reverb_on) || mix <= 0.001 {
+        if !is_on(s.reverb_on) || mix <= MIN_WET_MIX {
             return None;
         }
         let damping = f64::from(s.reverb_damping) * REVERB_DAMPING_SCALE;
@@ -133,8 +136,8 @@ impl ReverbBlock {
             width2: (1.0 - width) * 0.5,
             mix,
             gate_frames: f64::from(s.reverb_gate) * sample_rate,
-            gate_open: 1.0 - (-1.0 / (GATE_OPEN_SECONDS * sample_rate)).exp(),
-            gate_close: 1.0 - (-1.0 / (GATE_CLOSE_SECONDS * sample_rate)).exp(),
+            gate_open: pole_step(GATE_OPEN_SECONDS, sample_rate),
+            gate_close: pole_step(GATE_CLOSE_SECONDS, sample_rate),
         })
     }
 }
@@ -192,7 +195,7 @@ impl DelayBlock {
     pub fn new(s: &StripSettings, sample_rate: f64) -> Self {
         let mix = f64::from(s.delay_mix);
         Self {
-            on: is_on(s.delay_on) && mix > 0.001,
+            on: is_on(s.delay_on) && mix > MIN_WET_MIX,
             mono_in: is_on(s.delay_mono_in),
             ping_pong: DelayMode::from_setting(f64::from(s.delay_mode)) == DelayMode::PingPong,
             sample_rate,
@@ -206,6 +209,9 @@ impl DelayBlock {
     }
 }
 
+/// The louder side's gain under which the pan is not compensated.
+const MIN_PAN_GAIN: f64 = 0.001;
+
 /// Compensated equal-power pan.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct PanBlock {
@@ -216,10 +222,9 @@ pub(super) struct PanBlock {
 
 impl PanBlock {
     pub fn new(pan: f64) -> Self {
-        let left = ((pan + 1.0) * PI / 4.0).cos();
-        let right = ((pan + 1.0) * PI / 4.0).sin();
+        let (left, right) = equal_power_pan(pan);
         let max = left.max(right);
-        Self { left, right, compensation: if max > 0.001 { 1.0 / max } else { 1.0 } }
+        Self { left, right, compensation: if max > MIN_PAN_GAIN { 1.0 / max } else { 1.0 } }
     }
 }
 
@@ -249,22 +254,20 @@ pub(super) struct Compressor {
 }
 
 impl Compressor {
-    /// The compressor of `s` at `sr`, `None` when it is off.
-    pub(super) fn new(s: &StripSettings, sr: f64) -> Option<Self> {
+    /// The compressor of `s` at `sample_rate`, `None` when it is off.
+    pub(super) fn new(s: &StripSettings, sample_rate: f64) -> Option<Self> {
         let mix = f64::from(s.comp_mix);
         if mix <= 0.0 {
             return None;
         }
         let threshold_db = f64::from(s.comp_threshold_db);
         let slope = 1.0 - 1.0 / f64::from(s.comp_ratio);
-        // One-pole coefficients: the share of the way to the target per sample.
-        let coefficient = |seconds: f32| 1.0 - (-1.0 / (f64::from(seconds) * sr)).exp();
         let makeup_db = -threshold_db * slope * COMP_MAKEUP_SHARE;
         Some(Self {
             threshold_db,
             slope,
-            attack: coefficient(s.comp_attack_seconds),
-            release: coefficient(s.comp_release_seconds),
+            attack: pole_step(f64::from(s.comp_attack_seconds), sample_rate),
+            release: pole_step(f64::from(s.comp_release_seconds), sample_rate),
             makeup: db_to_gain(makeup_db),
             mix,
         })
@@ -310,17 +313,16 @@ pub(super) struct Ducker {
 }
 
 impl Ducker {
-    /// The ducker of `s` at `sr`, `None` when it is off.
-    pub(super) fn new(s: &StripSettings, sr: f64) -> Option<Self> {
+    /// The ducker of `s` at `sample_rate`, `None` when it is off.
+    pub(super) fn new(s: &StripSettings, sample_rate: f64) -> Option<Self> {
         let amount = f64::from(s.duck_amount);
         if amount <= 0.0 {
             return None;
         }
-        let coefficient = |seconds: f64| 1.0 - (-1.0 / (seconds * sr)).exp();
         Some(Self {
             amount,
-            attack: coefficient(DUCK_ATTACK_SECONDS),
-            release: coefficient(f64::from(s.duck_release_seconds)),
+            attack: pole_step(DUCK_ATTACK_SECONDS, sample_rate),
+            release: pole_step(f64::from(s.duck_release_seconds), sample_rate),
         })
     }
 

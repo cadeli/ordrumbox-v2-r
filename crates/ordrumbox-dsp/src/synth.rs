@@ -15,8 +15,6 @@
 //! reaches two octaves, FM follows the note and goes through zero, each note
 //! has its own noise, and the filter opens up to 0.45 × the sample rate.
 
-use std::f64::consts::PI;
-
 use crate::lfo::{self, Wave};
 use crate::slope::FilterMode;
 use crate::svf::{Svf, SvfCoeffs, tap, tap_weights};
@@ -149,7 +147,7 @@ struct Block<'a> {
 
 impl<'a> Block<'a> {
     fn new(p: &SynthPatch, sample_rate: f64, source: &'a [f32]) -> Self {
-        let pan = within(p.pan, -1.0, 1.0);
+        let (pan_left, pan_right) = crate::equal_power_pan(within(p.pan, -1.0, 1.0));
         let q = within(p.filter_q, crate::SYNTH_MIN_Q, crate::SYNTH_MAX_Q);
         let layer_count = p.unison_count.clamp(1, MAX_UNISON);
         let matrix = Matrix::new(&p.matrix);
@@ -201,8 +199,8 @@ impl<'a> Block<'a> {
             detune_ratios: p.osc_detune.map(cents_ratio),
             envelope: modulated_adsr(&at_rest, p.envelope, ENV_SLOTS),
             mod_envelope: modulated_adsr(&at_rest, p.mod_envelope, MOD_ENV_SLOTS),
-            pan_left: ((pan + 1.0) * PI / 4.0).cos(),
-            pan_right: ((pan + 1.0) * PI / 4.0).sin(),
+            pan_left,
+            pan_right,
             layers: layers(layer_count, p.unison_detune, p.unison_spread),
             layer_count,
             is_stereo: layer_count > 1 && p.unison_spread > SILENT,

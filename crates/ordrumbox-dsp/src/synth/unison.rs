@@ -1,7 +1,7 @@
 //! Unison: each oscillator of a note sounds as several detuned layers, each
 //! with its own phase and its place in the stereo field.
 
-use std::f64::consts::{PI, SQRT_2};
+use std::f64::consts::SQRT_2;
 
 use super::oscillator::{WaveTables, fold, held_value, phase_step, pulse, sawtooth, sin_lookup, triangle, warp};
 use super::wavetable::table_index;
@@ -47,12 +47,9 @@ pub(super) fn layers(count: usize, detune: f64, spread: f64) -> [Layer; MAX_UNIS
     for (index, layer) in layers.iter_mut().enumerate().take(count).skip(1) {
         let rank = index.div_ceil(2) as f64;
         let position = (if index % 2 == 1 { rank } else { -rank }) / outermost;
-        let angle = (position * within(spread, 0.0, 1.0) + 1.0) * PI / 4.0;
-        *layer = Layer {
-            ratio: cents_ratio(position * detune),
-            left: angle.cos() * SQRT_2 * level,
-            right: angle.sin() * SQRT_2 * level,
-        };
+        let (left, right) = crate::equal_power_pan(position * within(spread, 0.0, 1.0));
+        *layer =
+            Layer { ratio: cents_ratio(position * detune), left: left * SQRT_2 * level, right: right * SQRT_2 * level };
     }
     layers[0] = Layer { left: level, right: level, ..Layer::SINGLE };
     layers

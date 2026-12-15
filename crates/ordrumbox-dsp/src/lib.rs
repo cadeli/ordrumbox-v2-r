@@ -94,6 +94,31 @@ pub const fn switch_value(is_on: bool) -> f32 {
     if is_on { 1.0 } else { 0.0 }
 }
 
+/// The share of its value a one-pole smoother keeps each sample when its
+/// time constant is `seconds` at `sample_rate`: `exp(-1 / (seconds * rate))`.
+#[inline]
+#[must_use]
+pub(crate) fn pole_keep(seconds: f64, sample_rate: f64) -> f64 {
+    (-1.0 / (seconds * sample_rate)).exp()
+}
+
+/// The share of the way to its target a one-pole smoother of time constant
+/// `seconds` covers each sample at `sample_rate`: `1 -` [`pole_keep`].
+#[inline]
+#[must_use]
+pub(crate) fn pole_step(seconds: f64, sample_rate: f64) -> f64 {
+    1.0 - pole_keep(seconds, sample_rate)
+}
+
+/// The gains, left and right, of the equal-power pan law at `pan` (-1
+/// left, 1 right): the cosine and sine of a quarter turn from the left.
+#[inline]
+#[must_use]
+pub(crate) fn equal_power_pan(pan: f64) -> (f64, f64) {
+    let angle = (pan + 1.0) * std::f64::consts::PI / 4.0;
+    (angle.cos(), angle.sin())
+}
+
 /// `x` wrapped into `[0, period)` ([`f64::rem_euclid`]); a tiny negative `x`,
 /// which `rem_euclid` rounds up to `period`, is `0`, so the result can index
 /// a buffer of `period` frames. NaN stays NaN.
