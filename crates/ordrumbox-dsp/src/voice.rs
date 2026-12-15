@@ -129,11 +129,11 @@ pub struct SampleVoice {
     gain: f32,
     peak: f32,
     /// Output frames left in the current stage.
-    stage_left: u32,
+    stage_left: usize,
     attack_step: f32,
     decay_factor: f32,
-    hold_frames: u32,
-    decay_frames: u32,
+    hold_frames: usize,
+    decay_frames: usize,
     release_factor: f32,
     /// `[in_left → out_left, in_right → out_left, in_left → out_right, in_right → out_right]`.
     pan: [f32; 4],
@@ -173,6 +173,7 @@ impl Default for SampleVoice {
 
 /// Gains of an equal-power panner of a mono input, as
 /// [`stereo_panner`] gives them (the right input's are 0).
+#[must_use]
 pub fn mono_panner(pan: f32) -> [f32; 4] {
     let x = (pan.clamp(-1.0, 1.0) + 1.0) / 2.0 * FRAC_PI_2;
     [x.cos(), 0.0, x.sin(), 0.0]
@@ -182,6 +183,7 @@ pub fn mono_panner(pan: f32) -> [f32; 4] {
 /// out_left, in_right → out_left, in_left → out_right, in_right → out_right]`.
 /// Panned left, the right input joins the left output; panned right, the left
 /// input joins the right one.
+#[must_use]
 pub fn stereo_panner(pan: f32) -> [f32; 4] {
     let pan = pan.clamp(-1.0, 1.0);
     if pan <= 0.0 {
@@ -226,10 +228,10 @@ impl SampleVoice {
             return;
         }
         let shape = &params.shape;
-        let attack_frames = (shape.attack.max(0.0) * sample_rate).round().max(1.0) as u32;
+        let attack_frames = (shape.attack.max(0.0) * sample_rate).round().max(1.0) as usize;
         // A gated voice holds until its note ends, then decays.
         let held = if shape.gated { shape.hold.max(params.length - shape.attack) } else { shape.hold };
-        let hold_frames = (held.max(0.0) * sample_rate).round() as u32;
+        let hold_frames = (held.max(0.0) * sample_rate).round() as usize;
         let frames = buffer.frames() as f64;
         let per_second = f64::from(buffer.sample_rate());
         let low = (f64::from(shape.start.max(0.0)) * per_second).min(frames - 1.0).floor();
@@ -244,7 +246,7 @@ impl SampleVoice {
             (true, false) => (low, loop_high),
             (true, true) => (loop_low, high),
         };
-        let decay_frames = (params.decay.max(MIN_DECAY_SECONDS) * sample_rate).round().max(1.0) as u32;
+        let decay_frames = (params.decay.max(MIN_DECAY_SECONDS) * sample_rate).round().max(1.0) as usize;
         *self = Self {
             stage: Stage::Attack,
             sample: params.sample,
@@ -281,7 +283,7 @@ impl SampleVoice {
         if !self.is_active() || self.stage == Stage::Release {
             return;
         }
-        let frames = (RELEASE_SECONDS * sample_rate).round().max(1.0) as u32;
+        let frames = (RELEASE_SECONDS * sample_rate).round().max(1.0) as usize;
         let from = self.gain.max(MIN_GAIN);
         self.release_factor = (MIN_GAIN / from).powf(1.0 / frames as f32);
         self.gain = from;
@@ -290,64 +292,109 @@ impl SampleVoice {
     }
 
     /// Add the next `left.len()` frames into `left`/`right`.
+    ///
+    /// The block is rendered a stage at a time: within a stage the gain moves
+    /// by one rule, and the direction and the loop's crossfade are chosen once
+    /// per stretch ([`Self::render_stretch`]), not tested per frame.
     pub fn render(&mut self, buffer: &SampleBuffer, left: &mut [f32], right: &mut [f32]) {
         let frames = left.len().min(right.len());
         let start = self.delay.min(frames);
         self.delay -= start;
+        let (mut left, mut right) = (&mut left[start..frames], &mut right[start..frames]);
+        while !left.is_empty() {
+            let Some(gain_step) = self.gain_step() else {
+                return;
+            };
+            let count = left.len().min(self.stage_left);
+            let (stretch_l, rest_l) = left.split_at_mut(count);
+            let (stretch_r, rest_r) = right.split_at_mut(count);
+            let forward = self.step > 0.0;
+            let rendered = match (forward, self.fade > 0.0) {
+                (true, true) => self.render_stretch::<true, true>(buffer, stretch_l, stretch_r, gain_step),
+                (true, false) => self.render_stretch::<true, false>(buffer, stretch_l, stretch_r, gain_step),
+                (false, true) => self.render_stretch::<false, true>(buffer, stretch_l, stretch_r, gain_step),
+                (false, false) => self.render_stretch::<false, false>(buffer, stretch_l, stretch_r, gain_step),
+            };
+            if rendered < count {
+                self.stage = Stage::Idle;
+                return;
+            }
+            self.stage_left -= count;
+            if self.stage_left == 0 {
+                self.next_stage();
+            }
+            (left, right) = (rest_l, rest_r);
+        }
+    }
+
+    /// The gain's move per frame in the current stage, `(factor, step)`:
+    /// `gain * factor + step` (exact for a factor of 1 or a step of 0);
+    /// `None` when the voice is idle.
+    fn gain_step(&self) -> Option<(f32, f32)> {
+        match self.stage {
+            Stage::Idle => None,
+            Stage::Attack => Some((1.0, self.attack_step)),
+            Stage::Hold => Some((1.0, 0.0)),
+            Stage::Decay => Some((self.decay_factor, 0.0)),
+            Stage::Release => Some((self.release_factor, 0.0)),
+        }
+    }
+
+    /// Add `left.len()` frames of the current stage, read `FORWARD` or back,
+    /// through the loop's crossfade when there is one (`FADE`); the gain moves
+    /// by `(factor, step)` a frame. Returns the frames rendered: fewer when a
+    /// voice that does not loop runs off its region.
+    #[inline]
+    fn render_stretch<const FORWARD: bool, const FADE: bool>(
+        &mut self,
+        buffer: &SampleBuffer,
+        left: &mut [f32],
+        right: &mut [f32],
+        (factor, step): (f32, f32),
+    ) -> usize {
         let right_channel = buffer.right().unwrap_or(buffer.left());
         let [ll, rl, lr, rr] = self.pan;
         let (low, high) = (self.low, self.high);
         let span = LoopSpan { low: self.loop_low, high: self.loop_high, fade: self.fade };
-
-        let outputs = left[start..frames].iter_mut().zip(&mut right[start..frames]);
-        for (out_l, out_r) in outputs {
-            if self.stage == Stage::Idle {
-                return;
-            }
-            if self.position >= high || self.position < low {
+        let (mut position, mut gain) = (self.position, self.gain);
+        let mut rendered = 0;
+        for (out_l, out_r) in left.iter_mut().zip(right.iter_mut()) {
+            if position >= high || position < low {
                 if !self.looping {
-                    self.stage = Stage::Idle;
-                    return;
+                    break;
                 }
-                self.position = span.wrap(self.position, self.step > 0.0);
+                position = span.wrap(position, FORWARD);
             }
             let (mut in_l, mut in_r) =
-                (SampleBuffer::read(buffer.left(), self.position), SampleBuffer::read(right_channel, self.position));
-            if let Some((partner, mix)) = span.crossfade(self.position, self.step > 0.0) {
+                (SampleBuffer::read(buffer.left(), position), SampleBuffer::read(right_channel, position));
+            if FADE && let Some((partner, mix)) = span.crossfade(position, FORWARD) {
                 in_l += (SampleBuffer::read(buffer.left(), partner) - in_l) * mix;
                 in_r += (SampleBuffer::read(right_channel, partner) - in_r) * mix;
             }
-            let (in_l, in_r) = (in_l * self.gain, in_r * self.gain);
+            let (in_l, in_r) = (in_l * gain, in_r * gain);
             *out_l += ll * in_l + rl * in_r;
             *out_r += lr * in_l + rr * in_r;
-            self.position += self.step;
-            self.advance_envelope();
+            position += self.step;
+            gain = gain * factor + step;
+            rendered += 1;
         }
+        (self.position, self.gain) = (position, gain);
+        rendered
     }
 
-    #[inline]
-    fn advance_envelope(&mut self) {
+    /// The stage after the current one, once its frames are played.
+    fn next_stage(&mut self) {
         match self.stage {
-            Stage::Attack => self.gain += self.attack_step,
-            Stage::Hold => {}
-            Stage::Decay => self.gain *= self.decay_factor,
-            Stage::Release => self.gain *= self.release_factor,
-            Stage::Idle => return,
-        }
-        self.stage_left = self.stage_left.saturating_sub(1);
-        if self.stage_left == 0 {
-            match self.stage {
-                Stage::Attack if self.hold_frames > 0 => {
-                    self.stage = Stage::Hold;
-                    self.stage_left = self.hold_frames;
-                    self.gain = self.peak;
-                }
-                Stage::Attack | Stage::Hold => {
-                    self.stage = Stage::Decay;
-                    self.stage_left = self.decay_frames;
-                }
-                _ => self.stage = Stage::Idle,
+            Stage::Attack if self.hold_frames > 0 => {
+                self.stage = Stage::Hold;
+                self.stage_left = self.hold_frames;
+                self.gain = self.peak;
             }
+            Stage::Attack | Stage::Hold => {
+                self.stage = Stage::Decay;
+                self.stage_left = self.decay_frames;
+            }
+            _ => self.stage = Stage::Idle,
         }
     }
 }
@@ -368,19 +415,17 @@ impl LoopSpan {
     fn wrap(self, position: f64, forward: bool) -> f64 {
         let length = self.high - self.low - self.fade;
         if forward {
-            self.low + self.fade + (position - self.low - self.fade).rem_euclid(length)
+            self.low + self.fade + crate::wrap(position - self.low - self.fade, length)
         } else {
-            self.high - self.fade - (self.high - self.fade - position).rem_euclid(length)
+            self.high - self.fade - crate::wrap(self.high - self.fade - position, length)
         }
     }
 
     /// Near the edge the voice is heading to, the loop's other end fading
-    /// in: where to read it, and how much of it.
+    /// in: where to read it, and how much of it. Only for a loop with a
+    /// crossfade (`fade` above 0).
     #[inline]
     fn crossfade(self, position: f64, forward: bool) -> Option<(f64, f32)> {
-        if self.fade <= 0.0 {
-            return None;
-        }
         let distance = if forward { self.high - position } else { position - self.low };
         if distance >= self.fade {
             return None;
@@ -401,9 +446,16 @@ mod tests {
     use super::*;
 
     const RATE: f32 = 1000.0;
+    /// [`RATE`], as a sample's own rate.
+    const SAMPLE_RATE: u32 = 1000;
+
+    /// The gain of each side of a voice panned to the middle.
+    fn center() -> f32 {
+        std::f32::consts::FRAC_PI_4.cos()
+    }
 
     fn ones(frames: usize) -> SampleBuffer {
-        SampleBuffer::mono(vec![1.0; frames], 1000)
+        SampleBuffer::mono(vec![1.0; frames], SAMPLE_RATE)
     }
 
     fn params() -> VoiceStart {
@@ -432,7 +484,7 @@ mod tests {
         let mut voice = SampleVoice::default();
         voice.start(&params(), &buffer, RATE, 1);
         let (l, _) = render(&mut voice, &buffer, 200);
-        let center = (std::f32::consts::FRAC_PI_4).cos();
+        let center = center();
         assert_eq!(l[0], 0.0); // attack starts from silence
         assert!((l[5] / center - 1.0).abs() < 1e-3, "peak after 5 ms: {}", l[5]);
         // Last frame of the 100 ms decay, one step above -60 dB.
@@ -475,7 +527,7 @@ mod tests {
 
     /// A ramp of `frames` frames, 0, 1, 2…: each frame says where it was read.
     fn ramp(frames: usize) -> SampleBuffer {
-        SampleBuffer::mono((0..frames).map(|i| i as f32).collect(), 1000)
+        SampleBuffer::mono((0..frames).map(|i| i as f32).collect(), SAMPLE_RATE)
     }
 
     fn shaped(shape: SampleShape) -> VoiceStart {
@@ -572,7 +624,7 @@ mod tests {
         let shape = SampleShape { hold: 0.1, ..SampleShape::default() };
         voice.start(&VoiceStart { decay: 0.1, shape, ..params() }, &buffer, RATE, 1);
         let (l, _) = render(&mut voice, &buffer, 300);
-        let center = (std::f32::consts::FRAC_PI_4).cos();
+        let center = center();
         assert!((l[50] / center - 1.0).abs() < 1e-3 && (l[100] / center - 1.0).abs() < 1e-3, "{} {}", l[50], l[100]);
         assert!(l[150] < l[100] * 0.5, "the decay has begun: {}", l[150]);
     }
@@ -584,7 +636,7 @@ mod tests {
         let shape = SampleShape { gated: true, looping: true, ..SampleShape::default() };
         voice.start(&VoiceStart { decay: 0.1, length: 0.3, shape, ..params() }, &buffer, RATE, 1);
         let (l, _) = render(&mut voice, &buffer, 600);
-        let center = (std::f32::consts::FRAC_PI_4).cos();
+        let center = center();
         assert!((l[290] / center - 1.0).abs() < 1e-3, "still at the peak just before the note ends: {}", l[290]);
         assert!(l[350] < l[290] * 0.5, "the decay follows the note end: {}", l[350]);
         assert!(!voice.is_active());
@@ -599,7 +651,7 @@ mod tests {
             let shape = SampleShape { looping: true, reverse, ..SampleShape::default() };
             voice.start(&shaped(shape), &buffer, RATE, 1);
             let (l, _) = render(&mut voice, &buffer, 600);
-            let center = (std::f32::consts::FRAC_PI_4).cos();
+            let center = center();
             let jump = l[20..500].windows(2).map(|w| (w[1] - w[0]).abs() / center).fold(0.0, f32::max);
             assert!(jump < 10.0, "reverse {reverse}: the loop seam jumps by {jump}");
         }
