@@ -1,11 +1,15 @@
 //! Recording notes while the pattern plays: with recording on, a row key
 //! (Q-P, the keys that hear the tracks) or a note played on a MIDI keyboard
-//! also puts a note on its track, on the step the playhead is nearest to;
+//! also puts a note on its track, on the step the playhead is nearest to
+//! (folded into the track's loop when the track starts over within the pass);
 //! with "Record off the grid" on, the note keeps how early or late it was
 //! played (its shift). Each note is one undo step.
 
 use super::Session;
 use super::session_labels::beat_label;
+use ordrumbox_core::Track;
+use ordrumbox_core::pattern_engine::{loop_restart_step, pattern_ticks};
+use ordrumbox_core::steps::step_to_beat;
 use ordrumbox_engine::Mode;
 use ordrumbox_logic::Played;
 
@@ -70,12 +74,10 @@ impl Session {
         let Some(Mode::Pattern(p)) = self.playback.mode() else { return };
         let Some(pattern) = self.editor.library().patterns.get(p) else { return };
         let Some(track) = pattern.tracks.get(t) else { return };
-        let ((beat, step), late_steps) = playhead_step(
-            position.frame,
-            position.frames,
-            i64::from(pattern.beat_count()),
-            i64::from(track.steps_per_beat()),
-        );
+        let spb = track.steps_per_beat();
+        let total_steps = i64::from(pattern.beat_count()) * i64::from(spb);
+        let (nearest, late_steps) = playhead_step(position.frame, position.frames, total_steps);
+        let (beat, step) = beat_and_step(in_loop(nearest, track, pattern_ticks(pattern)), spb);
         if track.notes.iter().any(|n| n.beat == beat && n.step == step && n.pitch == pitch) {
             self.message = format!("{} @ {}: a note is there already", track.name, beat_label(beat, step));
             return;
@@ -89,41 +91,63 @@ impl Session {
     }
 }
 
-/// The beat and the step of a track (`steps_per_beat` a beat) nearest to
-/// `frame` of a pass of `frames` over `beats` beats, and how late `frame` is
-/// on that step, in steps (below 0: early): the end of the pass is the first
-/// step of the next one.
-fn playhead_step(frame: u64, frames: u64, beats: i64, steps_per_beat: i64) -> ((i32, i32), f64) {
-    let total = beats * steps_per_beat;
-    let (nearest, late_steps) = if frames == 0 {
-        (0, 0.0)
-    } else {
-        // Rounded to the nearest step, in integers: (2·frame·total + frames) / 2·frames.
-        let scaled = (2 * u128::from(frame) * total as u128 + u128::from(frames)) / (2 * u128::from(frames));
-        let nearest = i64::try_from(scaled).unwrap_or(0);
-        let late_steps = frame as f64 * total as f64 / frames as f64 - nearest as f64;
-        (nearest.rem_euclid(total), late_steps)
-    };
-    let place =
-        (i32::try_from(nearest / steps_per_beat).unwrap_or(0), i32::try_from(nearest % steps_per_beat).unwrap_or(0));
-    (place, late_steps)
+/// The step of a track nearest to `frame` of a pass of `frames` over `total`
+/// steps, and how late `frame` is on that step, in steps (below 0: early):
+/// the end of the pass is the first step of the next one.
+fn playhead_step(frame: u64, frames: u64, total: i64) -> (i64, f64) {
+    if frames == 0 {
+        return (0, 0.0);
+    }
+    // Rounded to the nearest step, in integers: (2·frame·total + frames) / 2·frames.
+    let scaled = (2 * u128::from(frame) * total as u128 + u128::from(frames)) / (2 * u128::from(frames));
+    let nearest = i64::try_from(scaled).unwrap_or(0);
+    let late_steps = frame as f64 * total as f64 / frames as f64 - nearest as f64;
+    (nearest.rem_euclid(total), late_steps)
+}
+
+/// `step` of a pass of `pattern_ticks` taken into `track`'s loop when the
+/// track starts over within the pass: written there, every loop plays it.
+fn in_loop(step: i64, track: &Track, pattern_ticks: i64) -> i64 {
+    loop_restart_step(track, pattern_ticks).map_or(step, |loop_steps| step.rem_euclid(loop_steps))
+}
+
+/// The beat and the step in its beat of absolute `step`, on a grid of `steps_per_beat`.
+fn beat_and_step(step: i64, steps_per_beat: i32) -> (i32, i32) {
+    let (beat, beat_step) = step_to_beat(step, steps_per_beat);
+    (i32::try_from(beat).unwrap_or(0), i32::try_from(beat_step).unwrap_or(0))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use ordrumbox_core::steps::beat_ticks;
 
     #[test]
     fn the_playhead_snaps_to_the_nearest_step_and_the_end_wraps() {
         // 4 beats of 4 steps over 1600 frames: a step is 100 frames.
-        assert_eq!(playhead_step(0, 1600, 4, 4), ((0, 0), 0.0));
-        assert_eq!(playhead_step(49, 1600, 4, 4), ((0, 0), 0.49));
-        assert_eq!(playhead_step(51, 1600, 4, 4), ((0, 1), -0.49));
-        assert_eq!(playhead_step(1000, 1600, 4, 4), ((2, 2), 0.0));
-        assert_eq!(playhead_step(1590, 1600, 4, 4).0, (0, 0), "nearer the next loop's start");
-        assert!((playhead_step(1590, 1600, 4, 4).1 + 0.1).abs() < 1e-9, "a tenth of a step early");
-        assert_eq!(playhead_step(100, 0, 4, 4), ((0, 0), 0.0));
+        assert_eq!(playhead_step(0, 1600, 16), (0, 0.0));
+        assert_eq!(playhead_step(49, 1600, 16), (0, 0.49));
+        assert_eq!(playhead_step(51, 1600, 16), (1, -0.49));
+        assert_eq!(playhead_step(1000, 1600, 16), (10, 0.0));
+        assert_eq!(beat_and_step(10, 4), (2, 2));
+        assert_eq!(playhead_step(1590, 1600, 16).0, 0, "nearer the next loop's start");
+        assert!((playhead_step(1590, 1600, 16).1 + 0.1).abs() < 1e-9, "a tenth of a step early");
+        assert_eq!(playhead_step(100, 0, 16), (0, 0.0));
         // Another track's steps: three to a beat.
-        assert_eq!(playhead_step(700, 1600, 4, 3).0, (1, 2));
+        assert_eq!(beat_and_step(playhead_step(700, 1600, 12).0, 3), (1, 2));
+    }
+
+    #[test]
+    fn a_note_played_past_a_short_loop_goes_into_it() {
+        let ticks = beat_ticks(4);
+        // A loop of 2 beats in a pattern of 4: step 13 (beat 3) is step 5 of the loop.
+        let two = Track { beat_count: 4, steps_per_beat: 4, loop_steps: Some(8), ..Track::default() };
+        assert_eq!(in_loop(13, &two, ticks), 5);
+        // A track of 3 beats, no loop point: it starts over at step 12.
+        let short = Track { beat_count: 3, loop_steps: None, ..two.clone() };
+        assert_eq!(in_loop(13, &short, ticks), 1);
+        // A loop over the whole pattern keeps the step.
+        let whole = Track { loop_steps: Some(16), ..two };
+        assert_eq!(in_loop(13, &whole, ticks), 13);
     }
 }
