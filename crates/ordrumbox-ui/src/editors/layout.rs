@@ -29,6 +29,9 @@ pub(super) fn knob_row_h(scale: Scale) -> i32 {
 /// Height of a row of tabs.
 pub(super) const TAB_H: i32 = 14;
 
+/// Height of a line of text among the rows ([`Rows::text`]), per scale unit.
+pub(super) const TEXT_LINE: i32 = 12;
+
 /// Height of the track editor's main tab bar: taller than a row of sub-tabs,
 /// so it reads as the row of buttons that picks what its second card shows.
 pub(super) const MAIN_TAB_H: i32 = 18;
@@ -235,7 +238,7 @@ impl Rows {
     pub(super) fn text(&mut self, text: &str, color: u32) {
         let s = self.scale;
         self.items.push(Item::text(self.x, self.y, fit(text, self.w, s), color, s));
-        self.y += 12 * s;
+        self.y += TEXT_LINE * s;
     }
 }
 

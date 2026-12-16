@@ -1,10 +1,9 @@
 //! The track editor's generation tab as rows: its simple part (a style and
 //! the compose sliders) and its advanced one (the generator's settings).
 
-use super::tables::{FX_DEFS, GENERATION_COMPOSE};
 use super::tables::{
-    GENERATION_ENGINE, GENERATION_GROOVY, GENERATION_MANUAL, GenerationRow, Prop, prop, switch_label,
-    track_select_options,
+    FX_DEFS, GENERATION_COMPOSE, GENERATION_ENGINE, GENERATION_GROOVY, GENERATION_MANUAL, GenerationRow, Prop, prop,
+    switch_label, track_select_options,
 };
 use super::values::{EditorState, flag, index_of, moved_value, number, text_of};
 use super::{Choice, ComposeView};
@@ -18,8 +17,7 @@ use ordrumbox_core::drum_taxonomy::{InstrumentFamily, instrument_family};
 use ordrumbox_core::{Track, num};
 use ordrumbox_logic::generate;
 
-use super::layout::*;
-
+use super::layout::{Rows, TEXT_LINE, default_of, value_spec};
 use super::tabs::fx_strip_bottom;
 
 /// The generation tab of a track (`moved`: values a song lane gives its sliders while it plays).
@@ -56,14 +54,7 @@ fn simple_generation(
     state: &EditorState,
 ) {
     let s = rows.scale;
-    // Evolve and Lock exclude each other: a locked track shows Evolve off.
-    let track_state = TrackState::of(track);
-    generation_toggle(rows, "autoMode", track_state == TrackState::Auto, state);
-    generation_toggle(rows, "composeLock", track_state == TrackState::Locked, state);
-    let r = rows.row();
-    rows.label(r, "New line", None, false);
-    let button = Kind::Button { label: font::REGENERATE.into(), on: false };
-    rows.items.push(Item::new(Some(Id::Regenerate), rows.field(r, 36 * s), button));
+    simple_head(rows, track, state);
     let melodic = instrument_family(&track.name).is_melodic();
     // The part above Advanced takes the compose view's height whatever the
     // track: Advanced stays put when the sound changes.
@@ -82,6 +73,19 @@ fn simple_generation(
         None => rows.text("no part for this track in the pattern's style", theme::muted()),
     }
     rows.y = rows.y.max(simple_bottom);
+}
+
+/// The head of the Generate tab's simple view: the track's state (Evolve,
+/// Lock) and a new line. The height kept for the tab lays it out too.
+fn simple_head(rows: &mut Rows, track: &Track, state: &EditorState) {
+    // Evolve and Lock exclude each other: a locked track shows Evolve off.
+    let track_state = TrackState::of(track);
+    generation_toggle(rows, "autoMode", track_state == TrackState::Auto, state);
+    generation_toggle(rows, "composeLock", track_state == TrackState::Locked, state);
+    let r = rows.row();
+    rows.label(r, "New line", None, false);
+    let button = Kind::Button { label: font::REGENERATE.into(), on: false };
+    rows.items.push(Item::new(Some(Id::Regenerate), rows.field(r, 36 * rows.scale), button));
 }
 
 /// A yes/no setting `key` of the generation tab, shown as `label`.
@@ -126,7 +130,7 @@ fn advanced_generation(
     let compose_slot =
         compose.map(|_| (Id::GenerationTab(GenerationTab::Compose), None, "Compose", compose_tab, false));
     rows.tabs(&[first, second, compose_slot]);
-    if let (true, Some(view)) = (compose_tab, compose) {
+    if compose_tab && let Some(view) = compose {
         for p in &GENERATION_COMPOSE {
             compose_slider(rows, track, view, p, state);
         }
@@ -158,7 +162,7 @@ fn advanced_generation(
 /// line and its compose sliders.
 pub(super) fn simple_part_bottom(top: i32, scale: Scale) -> i32 {
     let mut rows = Rows { x: 0, w: 0, y: top, scale, items: Vec::new() };
-    rows.y += 12 * scale;
+    rows.y += TEXT_LINE * scale;
     for _ in SIMPLE_COMPOSE {
         rows.row();
     }
@@ -169,7 +173,8 @@ pub(super) fn simple_part_bottom(top: i32, scale: Scale) -> i32 {
 pub(super) const GENERATION_ROWS: usize =
     max_len(&[GENERATION_GROOVY.len(), GENERATION_ENGINE.len(), GENERATION_COMPOSE.len(), GENERATION_MANUAL.len()]);
 
-pub(super) const fn max_len(lens: &[usize]) -> usize {
+/// The longest of `lens` (0 for none), in a `const`.
+const fn max_len(lens: &[usize]) -> usize {
     let mut max = 0;
     let mut i = 0;
     while i < lens.len() {
@@ -186,11 +191,9 @@ pub(super) const fn max_len(lens: &[usize]) -> usize {
 /// tab's, where the note editor starts whatever the tab, so it never moves.
 pub(super) fn tallest_tab_bottom(top: i32, scale: Scale) -> i32 {
     let mut rows = Rows { x: 0, w: 0, y: top, scale, items: Vec::new() };
-    // The Generate tab: the simple card (Auto, Lock, New line, the part), then Advanced.
+    // The Generate tab: the simple card (its head, laid out as it is drawn, then the part), then Advanced.
     rows.group("", |rows| {
-        for _ in 0..3 {
-            rows.row();
-        }
+        simple_head(rows, &Track::default(), &EditorState::default());
         rows.y = simple_part_bottom(rows.y, scale);
     });
     rows.group("", |rows| {
@@ -251,7 +254,7 @@ pub(super) fn variant_select(rows: &mut Rows, track: &Track, state: &EditorState
 }
 
 /// The variants a melodic track can play (`""`: its style's).
-pub fn variant_options(track: &Track) -> Vec<String> {
+pub(super) fn variant_options(track: &Track) -> Vec<String> {
     let kind = if instrument_family(&track.name) == InstrumentFamily::Bass { "bass" } else { "melody" };
     std::iter::once(String::new()).chain(generate::variant_names(kind).into_iter().map(str::to_owned)).collect()
 }
