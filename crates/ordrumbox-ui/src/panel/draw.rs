@@ -95,7 +95,7 @@ fn draw_item(canvas: &mut Canvas, item: &Item, scale: Scale) {
             canvas.fill_rect(r.x, r.y, r.w, r.h, if *on { ON } else { theme::cell() });
             let text = if *on { "ON" } else { "OFF" };
             let color = if *on { theme::panel() } else { theme::muted() };
-            canvas.text(r.x + (r.w - text_width(text, scale)) / 2, r.y + (r.h - 8 * scale) / 2, text, scale, color);
+            canvas.text(r.x + (r.w - text_width(text, scale)) / 2, r.text_top(scale), text, scale, color);
         }
         Kind::Led { on } => {
             let s = 6 * scale;
@@ -181,9 +181,9 @@ fn draw_value_item(
 fn draw_select_item(canvas: &mut Canvas, r: Rect, labels: &[String], selected: usize, scale: Scale) {
     canvas.fill_rect(r.x, r.y, r.w, r.h, theme::cell());
     let label = labels.get(selected).map_or("", String::as_str);
-    let ty = r.y + (r.h - 8 * scale) / 2;
+    let ty = r.text_top(scale);
     canvas.text(r.x + 4 * scale, ty, &fit(label, r.w - 16 * scale, scale), scale, theme::text());
-    canvas.text(r.x + r.w - 10 * scale, ty, MENU_MARK, scale, theme::muted());
+    canvas.text(r.right() - 10 * scale, ty, MENU_MARK, scale, theme::muted());
 }
 
 /// A one-line screen: dark glass in a frame, the label of `selected` lit or dimmed.
@@ -193,7 +193,7 @@ fn draw_screen(canvas: &mut Canvas, r: Rect, labels: &[String], selected: usize,
     canvas.fill_rect(r.x + t, r.y + t, r.w - 2 * t, r.h - 2 * t, theme::screen());
     let label = labels.get(selected).map_or("", String::as_str);
     let color = if lit { ON } else { theme::muted() };
-    let ty = r.y + (r.h - 8 * scale) / 2;
+    let ty = r.text_top(scale);
     canvas.text(r.x + 3 * scale, ty, &fit(label, r.w - 6 * scale, scale), scale, color);
 }
 
@@ -211,7 +211,7 @@ fn draw_knob_item(
     if r.h < 40 * scale {
         draw_knob(canvas, r.x + size / 2, r.y + r.h / 2, size, fraction, color, scale);
         let x = r.x + size + 6 * scale;
-        canvas.text(x, r.y + (r.h - 8 * scale) / 2, &fit(text, r.x + r.w - x, scale), scale, theme::text());
+        canvas.text(x, r.text_top(scale), &fit(text, r.right() - x, scale), scale, theme::text());
         return;
     }
     let cx = r.x + r.w / 2;
@@ -237,7 +237,7 @@ fn draw_slider_item(
     scale: Scale,
 ) {
     let t = scale.px();
-    let ty = r.y + (r.h - 8 * scale) / 2;
+    let ty = r.text_top(scale);
     if let Some(label) = label {
         canvas.text(r.x, ty, &fit(label, label_width(scale) - 4 * scale, scale), scale, theme::muted());
     }
@@ -250,7 +250,7 @@ fn draw_slider_item(
     let thumb = left + filled - 4 * scale;
     canvas.fill_rect(thumb, r.y + r.h / 2 - 4 * scale, 8 * scale, 8 * scale, theme::text());
     let x = left + width + 6 * scale;
-    canvas.text(x, ty, &fit(text, r.x + r.w - x, scale), scale, theme::text());
+    canvas.text(x, ty, &fit(text, r.right() - x, scale), scale, theme::text());
 }
 
 /// A fader: a groove lit from the foot up to the value, a wide handle, the
@@ -290,7 +290,7 @@ struct StepperRoom {
 /// out at its end of the range.
 fn draw_stepper_item(canvas: &mut Canvas, r: Rect, room: StepperRoom, label: Option<&str>, text: &str, scale: Scale) {
     let t = scale.px();
-    let ty = r.y + (r.h - 8 * scale) / 2;
+    let ty = r.text_top(scale);
     if let Some(label) = label {
         canvas.text(r.x, ty, &fit(label, label_width(scale) - 4 * scale, scale), scale, theme::muted());
     }

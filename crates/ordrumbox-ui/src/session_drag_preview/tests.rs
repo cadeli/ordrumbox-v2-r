@@ -25,7 +25,7 @@ fn the_notes_follow_the_zone_dragged_before_the_mouse_is_let_go() {
     let layout = s.grid_layout(SIZE).unwrap();
     let middle = |t: usize, beat: i32, step: i32| {
         let r = layout.cell_rect(t, beat, step, s.track(t).unwrap()).unwrap();
-        (r.x + r.w / 2, r.y + r.h / 2)
+        r.center()
     };
     let (from, to, down) = (middle(0, 1, 0), middle(0, 1, 1), middle(1, 1, 0));
     assert!(s.grid_shift_press(SIZE, from.0, from.1));
@@ -56,7 +56,7 @@ fn the_window_s_mouse_adds_a_note_and_moves_a_zone_with_its_notes() {
     let middle = |ui: &Ui, t: usize, beat: i32, step: i32| {
         let layout = ui.session.grid_layout(size).unwrap();
         let r = layout.cell_rect(t, beat, step, ui.session.track(t).unwrap()).unwrap();
-        (r.x + r.w / 2, r.y + r.h / 2)
+        r.center()
     };
     let drag = |ui: &mut Ui, from: (i32, i32), to: (i32, i32)| {
         ui.pointer_moved(f64::from(from.0), f64::from(from.1));

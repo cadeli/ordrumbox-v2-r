@@ -70,7 +70,7 @@ impl LaneGeometry {
     /// on its top one.
     pub(crate) fn fraction(&self, y: i32) -> f64 {
         let h = (self.bars.h - 1).max(1);
-        (f64::from(self.bars.y + self.bars.h - 1 - y) / f64::from(h)).clamp(0.0, 1.0)
+        (f64::from(self.bars.bottom() - 1 - y) / f64::from(h)).clamp(0.0, 1.0)
     }
 
     /// The left edge of page step `local`.
@@ -136,10 +136,10 @@ pub(crate) fn draw_lane(canvas: &mut Canvas, geometry: &LaneGeometry, bars: Opti
         return;
     }
     let y_of = |v: f64| {
-        r.y + r.h - ((v.clamp(bars.prop.min, bars.prop.max) - bars.prop.min) / span * f64::from(r.h)).round() as i32
+        r.bottom() - ((v.clamp(bars.prop.min, bars.prop.max) - bars.prop.min) / span * f64::from(r.h)).round() as i32
     };
     let base_y = y_of(if bars.prop.min < 0.0 && bars.prop.max > 0.0 { 0.0 } else { bars.prop.min });
-    if base_y < r.y + r.h {
+    if base_y < r.bottom() {
         canvas.fill_rect(r.x, base_y, r.w, gap, theme::muted());
     }
     for local in 0..geometry.steps {
@@ -150,11 +150,11 @@ pub(crate) fn draw_lane(canvas: &mut Canvas, geometry: &LaneGeometry, bars: Opti
             let (bx, bw) = bar_span(x, w, i, notes.len(), gap);
             let y = y_of(value);
             let (top, h) = if y < base_y { (y, base_y - y) } else { (base_y, y - base_y) };
-            let bar = Rect::new(bx, top.min(r.y + r.h - 2 * gap), bw, h.max(2 * gap));
+            let bar = Rect::new(bx, top.min(r.bottom() - 2 * gap), bw, h.max(2 * gap));
             // A selected note's bar is ringed in white, like the note in the grid.
             if bars.selected == Some(n) {
                 let top = (bar.y - gap).max(r.y);
-                let bottom = (bar.y + bar.h + gap).min(r.y + r.h);
+                let bottom = (bar.bottom() + gap).min(r.bottom());
                 canvas.fill_rect(bar.x - gap, top, bar.w + 2 * gap, bottom - top, SELECTED);
             }
             canvas.fill_rect(bar.x, bar.y, bar.w, bar.h, bars.color);

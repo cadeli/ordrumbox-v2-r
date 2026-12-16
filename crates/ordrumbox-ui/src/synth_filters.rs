@@ -25,7 +25,7 @@ pub(crate) fn filter_block(source: &Source<'_, impl Fn(&str) -> Option<f64>>, (f
     let top = y + HEAD_H * s;
     let head_right = push_head(&mut items, source.draft, ("filter", fi), (x, y), s);
     let plot = Rect::new(x, top, PLOT_W * s, KNOB_H * s);
-    let left = plot.x + plot.w + PLOT_GAP * s;
+    let left = plot.right() + PLOT_GAP * s;
     let first_right =
         push_row(&mut items, field_cells(source.draft, "filter", source.fields, source.lfo), (left, top), KNOB_H, s);
     let beside = first_right.max(head_right) + BESIDE_GAP * s;
@@ -81,26 +81,26 @@ mod tests {
         let merged = built.cards.iter().find(|c| c.group == MERGED_GROUP).expect("Filter 2's strip").rect;
         let (_, curve) =
             built.cards.iter().find_map(|c| c.plot.filter(|(plot, _)| *plot == Plot::Filter)).expect("curve");
-        assert!(merged.x > frame.x && merged.x + merged.w <= frame.x + frame.w, "in the filter's card");
-        assert!(merged.y >= frame.y && merged.y + merged.h <= frame.y + frame.h);
+        assert!(merged.x > frame.x && merged.right() <= frame.right(), "in the filter's card");
+        assert!(merged.y >= frame.y && merged.bottom() <= frame.bottom());
         assert!(rect("filter2.type").x > rect("filter.drive").x + rect("filter.drive").w, "beside Filter 1");
         assert_eq!(rect("filter2.type").y, rect("filter.type").y, "same row");
-        assert!(curve.x + curve.w < rect("filter.type").x, "left of the controls");
+        assert!(curve.right() < rect("filter.type").x, "left of the controls");
         for path in ["filter2.freq", "filter2.Q", "filter2.balance"] {
             assert!(rect(path).x >= merged.x, "{path}: in its strip");
         }
         // The routing in Filter 2's head, over its controls, inside its strip.
         let routing = rect(HEAD_FIELD);
-        assert!(routing.y + routing.h <= rect("filter2.type").y, "in the head: {routing:?}");
-        assert!(routing.x > merged.x && routing.x + routing.w <= merged.x + merged.w, "{routing:?} {merged:?}");
+        assert!(routing.bottom() <= rect("filter2.type").y, "in the head: {routing:?}");
+        assert!(routing.x > merged.x && routing.right() <= merged.right(), "{routing:?} {merged:?}");
         // The row is as tall as the noise card: the faders and the curve take its height.
-        let foot = frame.y + frame.h - PAD_Y;
+        let foot = frame.bottom() - PAD_Y;
         assert!(curve.h > KNOB_H, "{curve:?}");
-        assert_eq!(curve.y + curve.h, foot, "the curve");
+        assert_eq!(curve.bottom(), foot, "the curve");
         for path in ["filter.freq", "filter.Q", "filter.drive", "filter2.freq", "filter2.Q"] {
             assert_eq!((rect(path).y, rect(path).y + rect(path).h), (curve.y, foot), "{path}");
         }
-        assert!(merged.y + merged.h <= frame.y + frame.h, "Filter 2's strip in the card");
+        assert!(merged.bottom() <= frame.bottom(), "Filter 2's strip in the card");
         // In a row no taller than it (narrow, the noise has a row of its own), they keep a knob's height.
         let narrow = build(&d, (&[], ""), &SynthLayout::new(740, 680, Scale::ONE, 0), (0, &[]), &|_| None);
         let (_, curve) =

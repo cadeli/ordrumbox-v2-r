@@ -83,7 +83,7 @@ mod tests {
         let s = long_roll();
         let layout = s.roll_layout(SIZE);
         assert_eq!(state(&s), (0, 4));
-        assert!(layout.bar.y >= layout.grid.y + layout.grid.h, "under the rows");
+        assert!(layout.bar.y >= layout.grid.bottom(), "under the rows");
         let view = s.roll_view(&layout).unwrap();
         let (start, len) = layout.bar_thumb(&view);
         assert_eq!(layout.spot_at(&view, start + len / 2, layout.bar.y + 1), Some(RollSpot::ScrollBar(None)));

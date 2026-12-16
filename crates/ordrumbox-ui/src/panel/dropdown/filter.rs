@@ -121,7 +121,7 @@ impl Dropdown {
             canvas.fill_rect(inner.x, inner.y, inner.w, inner.h, theme::panel());
             let text = format!("{}_", self.filter);
             let text = fit_end(&text, inner.w - 8 * scale, scale);
-            canvas.text(inner.x + 4 * scale, field.y + (field.h - 8 * scale) / 2, &text, scale, TITLE);
+            canvas.text(inner.x + 4 * scale, field.text_top(scale), &text, scale, TITLE);
         }
         if self.matches.is_empty() {
             canvas.text(list.x + 6 * scale, top + (row - 8 * scale) / 2, NO_MATCH, scale, theme::muted());

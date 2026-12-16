@@ -202,7 +202,7 @@ impl Session {
             entry.draw(canvas, scale);
         }
         for (rect, toast) in self.flash.rects(canvas.width(), canvas.height(), scale) {
-            view::draw_toast(canvas, &toast.text, rect.y + rect.h, scale);
+            view::draw_toast(canvas, &toast.text, rect.bottom(), scale);
         }
         self.draw_overlay(canvas, scale);
     }

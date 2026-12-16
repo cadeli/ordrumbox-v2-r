@@ -8,7 +8,7 @@ use super::layout::knob_row_h;
 use super::tables::{NOTE_CARDS, NOTE_GROUPS, NOTE_KNOBS, NoteRow};
 use crate::canvas::{fit, text_width};
 use crate::control::{Format, Spec};
-use crate::panel::hardware::{CARD_HEAD, CARD_HEAD_GAP, CARD_PAD, card_title_y, column_width};
+use crate::panel::hardware::{CARD_HEAD, CARD_HEAD_GAP, CARD_PAD, card_content_top, card_title_y, column_width};
 use crate::panel::{Id, Item, Kind, Rect, SPIN_SCREEN_H, Skin, spin_width};
 use crate::scale::Scale;
 use crate::theme;
@@ -137,12 +137,7 @@ pub fn note_editor(view: &NoteView, area: Rect, scale: Scale) -> Vec<Item> {
 /// The controls of `columns` across `card`, each centred in its share of the
 /// card's width.
 fn card_controls(items: &mut Vec<Item>, shown: (&NoteView, &Note), columns: &[Column], card: Rect, s: Scale) {
-    let inner = Rect::new(
-        card.x + CARD_PAD * s,
-        card.y + (CARD_HEAD + CARD_HEAD_GAP) * s,
-        card.w - 2 * CARD_PAD * s,
-        CONTENT_H * s,
-    );
+    let inner = Rect::new(card.x + CARD_PAD * s, card_content_top(card.y, s), card.w - 2 * CARD_PAD * s, CONTENT_H * s);
     let natural: i32 = columns.iter().map(|c| c.width(s)).sum();
     let (extra, n) = ((inner.w - natural).max(0), columns.len().max(1) as i32);
     let mut x = inner.x;
@@ -199,7 +194,7 @@ fn fader(items: &mut Vec<Item>, row: NoteRow, note: &Note, slot: Rect, s: Scale)
     items.push(Item::new(Some(Id::NoteFader(p.key)), rect, kind).skinned(Skin::Card));
     let text = fit(&p.format.value(value, ""), slot.w, s);
     let text_x = slot.x + (slot.w - text_width(&text, s)) / 2;
-    items.push(Item::text(text_x, slot.y + slot.h - 8 * s, text, theme::text(), s));
+    items.push(Item::text(text_x, slot.bottom() - 8 * s, text, theme::text(), s));
 }
 
 /// The id of the spin of `row`: a count's, or a choice's.

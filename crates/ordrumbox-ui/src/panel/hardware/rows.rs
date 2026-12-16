@@ -20,7 +20,7 @@ pub(super) fn draw_slider(
     s: Scale,
 ) {
     let cards = Cards::current();
-    let ty = r.y + (r.h - 8 * s) / 2;
+    let ty = r.text_top(s);
     if let Some(label) = label {
         canvas.text(r.x, ty, &fit(label, label_width(s) - 4 * s, s), s, cards.label);
     }
@@ -34,7 +34,7 @@ pub(super) fn draw_slider(
     let (cap_w, cap_h) = (SLIDER_CAP_W * s, (SLIDER_CAP_H * s).min(r.h));
     canvas.fill_rect(left + filled - cap_w / 2, mid - cap_h / 2, cap_w, cap_h, cards.label);
     let x = left + width + 6 * s;
-    canvas.text(x, ty, &fit(text, r.x + r.w - x, s), s, cards.label);
+    canvas.text(x, ty, &fit(text, r.right() - x, s), s, cards.label);
 }
 
 /// A stepper: its label, then − and + buttons around its value on a screen;
@@ -48,7 +48,7 @@ pub(super) fn draw_stepper(
 ) {
     let cards = Cards::current();
     if let Some(label) = label {
-        let ty = r.y + (r.h - 8 * s) / 2;
+        let ty = r.text_top(s);
         canvas.text(r.x, ty, &fit(label, label_width(s) - 4 * s, s), s, cards.label);
     }
     let [down, field, up] = stepper_parts(r, label.is_some(), s);
@@ -59,13 +59,7 @@ pub(super) fn draw_stepper(
     let screen = Rect::new(field.x + s.px(), field.y, field.w - 2 * s.px(), field.h);
     draw_screen(canvas, screen, s);
     let text = fit(text, screen.w - 4 * s, s);
-    canvas.text(
-        screen.x + (screen.w - text_width(&text, s)) / 2,
-        screen.y + (screen.h - 8 * s) / 2,
-        &text,
-        s,
-        LCD_TEXT,
-    );
+    canvas.text(screen.x + (screen.w - text_width(&text, s)) / 2, screen.text_top(s), &text, s, LCD_TEXT);
 }
 
 /// A two-state button: its two options side by side as buttons, the
@@ -86,7 +80,7 @@ pub(super) fn draw_line_screen(
 ) {
     draw_screen(canvas, r, s);
     let label = labels.get(selected).map_or("", String::as_str);
-    let ty = r.y + (r.h - 8 * s) / 2;
+    let ty = r.text_top(s);
     canvas.text(r.x + 4 * s, ty, &fit(label, r.w - 8 * s, s), s, if lit { LCD_TEXT } else { LCD_DIM });
 }
 
@@ -95,7 +89,7 @@ pub(super) fn draw_line_screen(
 pub(super) fn draw_waveform(canvas: &mut Canvas, r: Rect, points: &[f64], overlay: Option<&Overlay>, s: Scale) {
     draw_screen(canvas, r, s);
     let t = s.px();
-    let inside = Rect::new(r.x + 2 * t, r.y + 2 * t, r.w - 4 * t, r.h - 4 * t);
+    let inside = r.inset(2 * t);
     draw_mirrored(canvas, inside, points, (LCD_GRID, LCD_TEXT), t);
     if let Some(overlay) = overlay {
         overlay.draw(canvas, (inside.x, inside.y, inside.w, inside.h), s);

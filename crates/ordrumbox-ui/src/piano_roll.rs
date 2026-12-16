@@ -243,7 +243,7 @@ impl RollLayout {
         let bar_top = (lane_top - lane_gap - bar_h).max(grid_top);
         let h = (bar_top - grid_top - gap).max(0);
         let keys = Rect::new(margin, grid_top, KEYS_WIDTH * s, h);
-        let grid_x = keys.x + keys.w;
+        let grid_x = keys.right();
         let grid_w = (width - margin - grid_x).max(0);
         let cell = (grid_w / (shown_beats.max(1) * spb.max(1))).max(1);
         Self {
@@ -402,7 +402,7 @@ impl RollLayout {
         (0..view.track.notes.len()).rev().find_map(|n| {
             let r = self.note_rect(view, n).filter(|r| r.contains(x, y))?;
             let edge = (NOTE_EDGE * self.scale).min(r.w / 3);
-            Some((n, x >= r.x + r.w - edge))
+            Some((n, x >= r.right() - edge))
         })
     }
 
@@ -443,7 +443,7 @@ impl RollLayout {
             let handle = scroll_thumb::ZOOM_HANDLE * self.scale;
             return Some(RollSpot::ScrollBar(scroll_thumb::handle_at(x, self.bar_thumb(view), handle)));
         }
-        if y < self.grid.y || y >= self.grid.y + self.grid.h {
+        if y < self.grid.y || y >= self.grid.bottom() {
             return None;
         }
         let row = view.top_row - (y - self.grid.y) / self.row;
@@ -531,7 +531,7 @@ mod tests {
         let y = layout.bar.y + 2;
         assert_eq!(layout.spot_at(&v2, start + len / 2, y), Some(RollSpot::ScrollBar(None)));
         assert_eq!(layout.spot_at(&v2, start + len - 1, y), Some(RollSpot::ScrollBar(Some(Edge::End))));
-        assert!(start + len <= layout.bar.x + layout.bar.w);
+        assert!(start + len <= layout.bar.right());
     }
 
     #[test]

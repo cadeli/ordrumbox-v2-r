@@ -52,7 +52,7 @@ impl Bar {
     #[must_use]
     pub fn new(x: i32, top: i32, s: Scale) -> Self {
         let preset = Rect::new(x, top, PRESET_W * s, BAR_H * s);
-        let mut x = preset.x + preset.w + 2 * GAP * s;
+        let mut x = preset.right() + 2 * GAP * s;
         let buttons = BUTTONS.map(|(_, _, w)| {
             let r = Rect::new(x, top, w * s, BAR_H * s);
             x += (w + GAP) * s;

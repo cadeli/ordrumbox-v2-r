@@ -18,7 +18,7 @@ const LOOP_ALPHA: u8 = 90;
 
 /// The loop from x `from` to x `to` over `ruler`: the part in sight tinted, and the marks of the ends in sight.
 pub fn draw(canvas: &mut Canvas, ruler: Rect, (from, to): (i32, i32), is_on: bool, scale: Scale) {
-    let shown = ruler.x..=ruler.x + ruler.w;
+    let shown = ruler.x..=ruler.right();
     let color = if is_on { LOOP } else { theme::muted() };
     let (left, right) = (from.clamp(*shown.start(), *shown.end()), to.clamp(*shown.start(), *shown.end()));
     if right > left {

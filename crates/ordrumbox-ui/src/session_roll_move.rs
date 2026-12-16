@@ -121,7 +121,7 @@ mod tests {
         let layout = s.roll_layout(SIZE);
         let view = s.roll_view(&layout).unwrap();
         let r = layout.note_rect(&view, n).unwrap();
-        ((r.x + r.w / 2, r.y + r.h / 2), (layout.cell, layout.row))
+        (r.center(), (layout.cell, layout.row))
     }
 
     #[test]
@@ -159,7 +159,7 @@ mod tests {
         let layout = s.roll_layout(SIZE);
         let view = s.roll_view(&layout).unwrap();
         let r = layout.note_rect(&view, 0).unwrap();
-        let (edge, (x, y)) = (r.x + r.w - 1, (r.x + 2, r.y + r.h / 2));
+        let (edge, (x, y)) = (r.right() - 1, (r.x + 2, r.y + r.h / 2));
         assert_eq!(s.pointer_shape(SIZE, x, y), Move, "the body: a drag moves it");
         assert_eq!(s.pointer_shape(SIZE, edge, y), ResizeHorizontal, "the right edge: its length");
         assert_eq!(s.pointer_shape(SIZE, x, y + 3 * layout.row), Arrow, "an empty cell");

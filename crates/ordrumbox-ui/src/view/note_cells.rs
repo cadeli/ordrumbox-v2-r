@@ -57,7 +57,7 @@ mod tests {
         for pair in slices.windows(2) {
             assert!(pair[0].x + pair[0].w < pair[1].x, "apart: {pair:?}");
         }
-        assert_eq!(slices[2].x + slices[2].w, cell.x + cell.w);
+        assert_eq!(slices[2].x + slices[2].w, cell.right());
         for (i, slice) in slices.iter().enumerate() {
             assert_eq!(slice_at(cell, slice.x + slice.w / 2, 3), i);
         }

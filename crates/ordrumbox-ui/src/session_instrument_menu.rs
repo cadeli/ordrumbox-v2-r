@@ -47,7 +47,7 @@ impl Session {
         let scale = size.2;
         let (x, y) = self.grid_layout(size).map_or((8 * scale, menu::bar_height(scale) + 2 * scale), |layout| {
             let button = layout.add_track_rect();
-            (button.x, button.y + button.h)
+            (button.x, button.bottom())
         });
         self.add_track_menu(x, y);
     }

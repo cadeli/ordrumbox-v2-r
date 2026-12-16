@@ -20,7 +20,7 @@ pub fn draw_tooltip_lines<S: AsRef<str>>(canvas: &mut Canvas, lines: &[S], cell:
     let (w, h) = (widest + 12 * scale, lines.len() as i32 * line_h + 4 * scale);
     let x = (cell.x + cell.w / 2 - w / 2).clamp(0, (canvas.width() - w).max(0));
     let above = cell.y - h - 4 * scale;
-    let y = if above >= 0 { above } else { (cell.y + cell.h + 4 * scale).min((canvas.height() - h).max(0)) };
+    let y = if above >= 0 { above } else { (cell.bottom() + 4 * scale).min((canvas.height() - h).max(0)) };
     canvas.fill_rect(x, y, w, h, theme::line());
     canvas.fill_rect(x + scale.px(), y + scale.px(), w - 2 * scale, h - 2 * scale, theme::shade());
     for (i, line) in lines.iter().enumerate() {

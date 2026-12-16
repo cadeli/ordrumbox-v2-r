@@ -276,7 +276,7 @@ impl SongLayout {
     /// Rows that fit down, over the measures' scroll bar and the
     /// add-automation button.
     pub fn visible_rows(&self) -> usize {
-        let h = self.grid.y + self.grid.h - self.measure_bar() - self.body_top() - self.add_automation_height();
+        let h = self.grid.bottom() - self.measure_bar() - self.body_top() - self.add_automation_height();
         usize::try_from(h.max(0) / self.row_height()).unwrap_or(0).max(1)
     }
 
@@ -288,12 +288,12 @@ impl SongLayout {
     /// The scroll bar along `axis`: under the measures, or right of the rows.
     pub fn scroll_bar(&self, axis: Axis) -> Rect {
         let (g, bar) = (self.grid, self.grid_bar());
-        let bottom = g.y + g.h - self.measure_bar();
+        let bottom = g.bottom() - self.measure_bar();
         match axis {
             Axis::Measures => {
-                Rect::new(self.body_left(), bottom, (g.x + g.w - bar - self.body_left()).max(0), self.measure_bar())
+                Rect::new(self.body_left(), bottom, (g.right() - bar - self.body_left()).max(0), self.measure_bar())
             }
-            Axis::Rows => Rect::new(g.x + g.w - bar, self.body_top(), bar, (bottom - self.body_top()).max(0)),
+            Axis::Rows => Rect::new(g.right() - bar, self.body_top(), bar, (bottom - self.body_top()).max(0)),
         }
     }
 
@@ -364,7 +364,7 @@ impl SongLayout {
         let grab = CLIP_EDGE * self.scale;
         let (start, length) = view.shown_span(index, view.song?.clips.get(index)?);
         let end = self.measure_x(f64::from(start) + length, view.scroll.0) - CLIP_INSET * self.scale;
-        (r.w >= 3 * grab && r.x + r.w >= end).then(|| Rect::new(r.x + r.w - grab, r.y, grab, r.h))
+        (r.w >= 3 * grab && r.right() >= end).then(|| Rect::new(r.right() - grab, r.y, grab, r.h))
     }
 
     /// Where `length_measures` measures from `start` on `row` are drawn.

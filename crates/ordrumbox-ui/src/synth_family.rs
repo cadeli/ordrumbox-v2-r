@@ -250,7 +250,7 @@ mod tests {
         let curves: Vec<_> = built.cards.iter().filter_map(|c| c.plot).filter(|(p, _)| *p == Plot::Envelope).collect();
         assert_eq!(curves.len(), 1, "only the main envelope's curve");
         let (_, curve) = curves[0];
-        assert!(curve.x + curve.w <= frame.x + frame.w, "in the card");
+        assert!(curve.right() <= frame.right(), "in the card");
         let groups = Family::Envelopes.groups();
         let bands: Vec<Rect> = groups.iter().map(|g| card(g).rect).collect();
         for pair in bands.windows(2) {
@@ -258,8 +258,8 @@ mod tests {
             assert!(pair[0].x + pair[0].w <= pair[1].x, "side by side");
         }
         let main = bands[0];
-        assert!(curve.x >= main.x + main.w, "right of the main envelope");
-        assert!(curve.x + curve.w <= bands[1].x, "before the filter envelope");
+        assert!(curve.x >= main.right(), "right of the main envelope");
+        assert!(curve.right() <= bands[1].x, "before the filter envelope");
         assert!(curve.w >= CURVE_MIN_W * Scale::ONE, "wide enough for the curve");
         assert_eq!(
             (curve.y, curve.h),
@@ -267,7 +267,7 @@ mod tests {
             "as tall"
         );
         for (group, band) in groups.iter().zip(&bands) {
-            assert!(band.y >= frame.y && band.y + band.h <= frame.y + frame.h, "{group}: in the card");
+            assert!(band.y >= frame.y && band.bottom() <= frame.bottom(), "{group}: in the card");
             let title = built
                 .items
                 .iter()
@@ -275,7 +275,7 @@ mod tests {
                 .unwrap_or_else(|| panic!("{group}: its title"))
                 .rect;
             let attack = rect(&format!("{group}.attack"));
-            assert!(attack.y >= title.y + title.h, "{group}: its title over its faders");
+            assert!(attack.y >= title.bottom(), "{group}: its title over its faders");
             assert_eq!(attack.x, band.x, "{group}: its faders under its title");
         }
         for stage in ["attack", "decay", "sustain", "release"] {
@@ -296,7 +296,7 @@ mod tests {
         let frame = built.cards.iter().find(|c| c.group == Family::Lfos.name()).expect("the LFOs' card").rect;
         let bands: Vec<_> = built.cards.iter().filter(|c| c.group == "lfo" || c.group == "lfo2").collect();
         assert_eq!(bands.len(), 2);
-        assert!(bands.iter().all(|b| !b.framed && b.rect.y >= frame.y && b.rect.y + b.rect.h <= frame.y + frame.h));
+        assert!(bands.iter().all(|b| !b.framed && b.rect.y >= frame.y && b.rect.bottom() <= frame.bottom()));
         assert!(bands[0].rect.y + bands[0].rect.h <= bands[1].rect.y, "one under the other");
         assert_eq!(bands[0].rect.h, bands[1].rect.h, "the last band keeps its height");
     }

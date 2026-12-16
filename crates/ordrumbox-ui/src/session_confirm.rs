@@ -226,7 +226,7 @@ mod tests {
     fn button_point(s: &Session, button: NoticeButton) -> (i32, i32) {
         let modal = s.notice_choice().unwrap().modal();
         let r = modal.control_rect((800, 600), Scale::ONE, button.index()).unwrap();
-        (r.x + r.w / 2, r.y + r.h / 2)
+        r.center()
     }
 
     #[test]

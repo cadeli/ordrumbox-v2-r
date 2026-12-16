@@ -300,7 +300,7 @@ impl Session {
         let Some(s) = self.kits.sample(self.kit_index, sample) else { return };
         let lines = session_instrument_menu::category_lines();
         let title = format!("{}: {}", file_name(&s.path), s.key.as_deref().unwrap_or(NO_INSTRUMENT));
-        let menu = Dropdown::menu(Id::KitInstrumentMenu(sample), rect.x, rect.y + rect.h, title, lines)
+        let menu = Dropdown::menu(Id::KitInstrumentMenu(sample), rect.x, rect.bottom(), title, lines)
             .with_search(session_instrument_menu::instrument_lines_where(|_| true), None);
         self.chrome.widgets.open_dropdown(menu);
     }
@@ -526,7 +526,7 @@ mod tests {
     fn item_at(s: &Session, id: Id) -> (i32, i32) {
         let layout = s.panel_layout(SIZE.0, SIZE.1, SIZE.2);
         let item = layout.items.iter().find(|i| i.id == Some(id)).expect("the item");
-        (item.rect.x + item.rect.w / 2, item.rect.y + item.rect.h / 2)
+        item.rect.center()
     }
 
     #[test]
@@ -608,7 +608,7 @@ mod tests {
         assert!(s.kit_wheel(SIZE, x, y, 1000));
         assert_eq!(s.kit_first(&layout), 0);
         // The bar held at its foot shows the last rows, at its head the first.
-        assert!(s.kit_bar_press(SIZE, bar.x + 1, bar.y + bar.h - 1));
+        assert!(s.kit_bar_press(SIZE, bar.x + 1, bar.bottom() - 1));
         assert_eq!(s.kit_first(&layout), 40 - shown);
         assert!(s.kit_bar_to(SIZE, bar.y));
         assert_eq!(s.kit_first(&layout), 0);
@@ -740,6 +740,6 @@ mod tests {
         s.chrome.widgets.pointer = (SIZE.0 - 2, SIZE.1 - 2);
         s.kit_text_entry(KitText::Title);
         let r = s.chrome.widgets.entry().unwrap().rect(SIZE.0, SIZE.1, SIZE.2);
-        assert!(r.x + r.w <= SIZE.0 && r.y + r.h <= SIZE.1);
+        assert!(r.right() <= SIZE.0 && r.bottom() <= SIZE.1);
     }
 }

@@ -70,29 +70,23 @@ fn every_view_has_a_button_of_its_own() {
 
 #[test]
 fn the_header_cards_are_apart_on_the_metal_and_hold_their_controls() {
-    let inside = |inner: Rect, outer: Rect| {
-        inner.x >= outer.x
-            && inner.y >= outer.y
-            && inner.x + inner.w <= outer.x + outer.w
-            && inner.y + inner.h <= outer.y + outer.h
-    };
     for quarters in 4..=Scale::MAX.quarters() {
         let scale = Scale::from_quarters(quarters);
         let c = header_controls(scale);
         let (width, _) = min_window_size(scale, Shown::all());
         assert!(c.metal.x >= margin(scale), "scale {scale}: the margin");
-        assert!(c.metal.x + c.metal.w <= width, "scale {scale}: the window's edge");
+        assert!(c.metal.right() <= width, "scale {scale}: the window's edge");
         assert!(c.metal.y >= menu::bar_height(scale), "scale {scale}: the menu bar");
-        assert!(c.metal.y + c.metal.h <= body_top(scale), "scale {scale}: the body");
+        assert!(c.metal.bottom() <= body_top(scale), "scale {scale}: the body");
         for pair in c.cards.windows(2) {
             assert!(pair[0].x + pair[0].w < pair[1].x, "scale {scale}: {pair:?}");
         }
         for card in c.cards {
-            assert!(inside(card, c.metal), "scale {scale}: {card:?}");
+            assert!(c.metal.contains_rect(card), "scale {scale}: {card:?}");
         }
         let in_card = |card: HeaderCard, rects: &[Rect]| {
             for r in rects {
-                assert!(inside(*r, c.card(card)), "scale {scale}: {card:?} {r:?}");
+                assert!(c.card(card).contains_rect(*r), "scale {scale}: {card:?} {r:?}");
             }
         };
         in_card(HeaderCard::Transport, &[c.mode[0], c.mode[1], c.play, c.record, c.bpm, c.master]);
@@ -100,7 +94,7 @@ fn the_header_cards_are_apart_on_the_metal_and_hold_their_controls() {
         in_card(HeaderCard::Pattern, &[c.pattern, c.beats, c.song()]);
         in_card(HeaderCard::Pattern, &c.pattern_buttons);
         let transport = c.card(HeaderCard::Transport);
-        let in_band = |r: Rect| r.y >= transport.y && r.y + r.h <= transport.y + CARD_HEAD * scale;
+        let in_band = |r: Rect| r.y >= transport.y && r.bottom() <= transport.y + CARD_HEAD * scale;
         assert!(in_band(c.panic) && in_band(c.metronome) && in_band(c.tap), "scale {scale}: the live buttons");
         in_card(HeaderCard::Kit, &[c.kit]);
         in_card(HeaderCard::View, &c.views);
@@ -109,12 +103,6 @@ fn the_header_cards_are_apart_on_the_metal_and_hold_their_controls() {
 
 #[test]
 fn the_live_bar_sits_between_the_footer_bands_and_the_info_line_and_holds_its_controls() {
-    let inside = |inner: Rect, outer: Rect| {
-        inner.x >= outer.x
-            && inner.y >= outer.y
-            && inner.x + inner.w <= outer.x + outer.w
-            && inner.y + inner.h <= outer.y + outer.h
-    };
     for quarters in 4..=Scale::MAX.quarters() {
         let scale = Scale::from_quarters(quarters);
         let (width, height) = min_window_size(scale, Shown::all());
@@ -126,10 +114,10 @@ fn the_live_bar_sits_between_the_footer_bands_and_the_info_line_and_holds_its_co
             assert!(body.panels_bottom < bar.metal.y, "scale {scale}: under the panels");
             assert!(footer_top(height, scale, status_count) < bar.metal.y, "scale {scale}: under the bands");
         }
-        assert!(bar.metal.y + bar.metal.h <= crate::frame::info_line(height, scale), "scale {scale}: the info line");
-        assert!(inside(bar.card, bar.metal) && inside(bar.generate_card, bar.metal), "scale {scale}");
-        assert!(bar.generate_card.x + bar.generate_card.w < bar.card.x, "scale {scale}: the cards apart");
-        let apart = |a: &Rect, b: &Rect| a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y;
+        assert!(bar.metal.bottom() <= crate::frame::info_line(height, scale), "scale {scale}: the info line");
+        assert!(bar.metal.contains_rect(bar.card) && bar.metal.contains_rect(bar.generate_card), "scale {scale}");
+        assert!(bar.generate_card.right() < bar.card.x, "scale {scale}: the cards apart");
+        let apart = |a: &Rect, b: &Rect| a.right() <= b.x || b.right() <= a.x || a.bottom() <= b.y || b.bottom() <= a.y;
         let g = bar.generate;
         let generation: Vec<Rect> = [g.style, g.generate, g.scale, g.key, g.groove, g.groove_amount]
             .into_iter()
@@ -145,23 +133,23 @@ fn the_live_bar_sits_between_the_footer_bands_and_the_info_line_and_holds_its_co
             .collect();
         for (card, controls) in [(bar.generate_card, &generation), (bar.card, &live)] {
             for (i, a) in controls.iter().enumerate() {
-                assert!(inside(*a, card), "scale {scale}: {a:?}");
+                assert!(card.contains_rect(*a), "scale {scale}: {a:?}");
                 for b in &controls[i + 1..] {
                     assert!(apart(a, b), "scale {scale}: {a:?} {b:?}");
                 }
             }
         }
-        let band = |r: Rect| r.y + r.h <= bar.card.y + CARD_HEAD * scale;
+        let band = |r: Rect| r.bottom() <= bar.card.y + CARD_HEAD * scale;
         assert!(band(bar.perform) && band(bar.evolve), "scale {scale}: the LEDs in the band");
-        assert!(bar.perform.x + bar.perform.w < bar.evolve.x, "scale {scale}");
+        assert!(bar.perform.right() < bar.evolve.x, "scale {scale}");
         // The song view's title in the band: the SONG badge, then ARRANGE,
         // clear of Evolve's LED; its buttons under the band.
-        assert!(inside(badge_chip(bar.title_x, bar.text_y, SONG_BADGE, scale), bar.card), "scale {scale}");
+        assert!(bar.card.contains_rect(badge_chip(bar.title_x, bar.text_y, SONG_BADGE, scale)), "scale {scale}");
         let title_end = after_badge(bar.title_x, SONG_BADGE, scale) + text_width(ARRANGE_TITLE, scale);
         assert!(title_end < bar.evolve.x, "scale {scale}");
         let under_band = |r: &Rect| r.y >= bar.card.y + CARD_HEAD * scale;
         for a in bar.arrange.as_flattened() {
-            assert!(inside(*a, bar.card) && under_band(a), "scale {scale}: {a:?}");
+            assert!(bar.card.contains_rect(*a) && under_band(a), "scale {scale}: {a:?}");
         }
         assert!(bar.triggers.as_flattened().iter().chain([&bar.gate]).all(under_band), "scale {scale}: the triggers");
         assert!(bar.title_x + text_width(LIVE_TITLE, scale) < bar.evolve.x, "scale {scale}");
@@ -177,8 +165,8 @@ fn the_logo_sits_small_on_the_metal_before_the_play_card() {
         let scale = Scale::from_quarters(quarters);
         let c = header_controls(scale);
         let (logo, play) = (c.logo, c.card(HeaderCard::Transport));
-        assert!(logo.x >= c.metal.x && logo.x + logo.w < play.x, "{scale}: on the metal, left of PLAY");
-        assert!(logo.y >= play.y && logo.y + logo.h <= play.y + play.h, "{scale}: within the card's height");
+        assert!(logo.x >= c.metal.x && logo.right() < play.x, "{scale}: on the metal, left of PLAY");
+        assert!(logo.y >= play.y && logo.bottom() <= play.bottom(), "{scale}: within the card's height");
         assert!(logo.h <= play.h / 2, "{scale}: discreet, at most half the card's height");
         assert_eq!(logo.w, crate::image::LOGO.width_for(logo.h), "{scale}: its aspect kept");
     }
@@ -286,16 +274,16 @@ fn the_lane_hangs_under_the_rows_with_its_name_and_list_at_its_foot() {
         let (add, name, lane, list) =
             (automatic.add_track_rect(), automatic.lane_name_rect(), automatic.lane_rect(), automatic.lane_list_rect());
         assert_eq!((name.x, name.w), (list.x, list.w), "scale {scale}: as wide as the list");
-        assert_eq!(name.y + name.h, list.y, "scale {scale}: just above the list");
-        assert!(name.x + name.w <= lane.x, "scale {scale}: left of the bars");
-        assert_eq!(list.y + list.h, lane.y + lane.h, "scale {scale}: at the bars' foot");
+        assert_eq!(name.bottom(), list.y, "scale {scale}: just above the list");
+        assert!(name.right() <= lane.x, "scale {scale}: left of the bars");
+        assert_eq!(list.bottom(), lane.bottom(), "scale {scale}: at the bars' foot");
         assert_eq!(list.w, add.w, "scale {scale}: as wide as the add-track button");
-        let under = add.y + add.h;
+        let under = add.bottom();
         assert!(lane.y >= under && lane.y - under < 10 * scale, "scale {scale}: just under the add-track button");
         assert_eq!(lane.h, MAX_LANE * scale, "scale {scale}: no taller than its cap by itself");
-        assert!(lane.y + lane.h < automatic.bottom, "scale {scale}: the room left stays under it");
+        assert!(lane.bottom() < automatic.bottom, "scale {scale}: the room left stays under it");
         let edge = automatic.lane_edge_rect();
-        assert_eq!(edge.y, lane.y + lane.h, "scale {scale}: the edge under the bars");
+        assert_eq!(edge.y, lane.bottom(), "scale {scale}: the edge under the bars");
         assert_eq!(set.lane_rect(), Rect::new(lane.x, lane.y, lane.w, 200 * scale), "scale {scale}: as tall as set");
         assert_eq!(set.lane_list_rect().y + list.h, lane.y + 200 * scale, "scale {scale}: the list follows the foot");
         assert_eq!(short.lane_rect().h, MIN_LANE * scale, "scale {scale}: the shortest lane");
@@ -308,7 +296,7 @@ fn the_lane_hangs_under_the_rows_with_its_name_and_list_at_its_foot() {
             let edge = tallest.lane_edge_rect();
             assert!(tallest.lane_rect().y + tallest.lane_rect().h <= tallest.bottom, "scale {scale}");
             let below = if note_editor { body.note.y } else { body.main_bottom + margin(scale) };
-            assert!(edge.y + edge.h <= below, "scale {scale}, note editor {note_editor}: {edge:?}");
+            assert!(edge.bottom() <= below, "scale {scale}, note editor {note_editor}: {edge:?}");
         }
     }
 }
@@ -330,7 +318,7 @@ fn body_splits_the_window_above_the_footer() {
                     let grid =
                         Layout::new(body.main_w, body.editor_h, scale, pattern, status, BeatWindow::default(), None);
                     assert_eq!(grid.bottom, body.note.y - NOTE_GAP * scale);
-                    assert_eq!(body.note.y + body.note.h, body.main_bottom);
+                    assert_eq!(body.note.bottom(), body.main_bottom);
                     let alone = Body::new(w, h, scale, right, status, false);
                     let grid =
                         Layout::new(alone.main_w, alone.editor_h, scale, pattern, status, BeatWindow::default(), None);
@@ -367,15 +355,15 @@ fn kit_editor_draws_and_finds_samples() {
     // measurements right of the controls on the sample's side of the row.
     assert!(layout.left < layout.number_x && layout.number_x < layout.name_x && layout.name_x < layout.instrument_x);
     let meter = layout.meter_rect(1);
-    assert!(meter.x + meter.w < layout.number_x);
-    assert!(meter.y >= layout.list_top + layout.row && meter.y + meter.h <= layout.list_top + 2 * layout.row);
+    assert!(meter.right() < layout.number_x);
+    assert!(meter.y >= layout.list_top + layout.row && meter.bottom() <= layout.list_top + 2 * layout.row);
     let select = layout.instrument_rect(1);
     let auto = layout.auto_rect(1);
-    assert!(select.x + select.w < auto.x && auto.x + auto.w < layout.users_x);
-    assert!(select.y >= layout.list_top + layout.row && select.y + select.h <= layout.list_top + 2 * layout.row);
+    assert!(select.right() < auto.x && auto.right() < layout.users_x);
+    assert!(select.y >= layout.list_top + layout.row && select.bottom() <= layout.list_top + 2 * layout.row);
     assert!(layout.desc_rect(KIT_DESC_LINES - 1).y < layout.table_card().y);
     let controls = layout.controls_area();
-    assert!(layout.table_card().x < controls.x && controls.x + controls.w < layout.facts_x);
+    assert!(layout.table_card().x < controls.x && controls.right() < layout.facts_x);
     assert!(layout.facts_bottom() <= layout.table_card().y + layout.table_card().h);
     assert_eq!(layout.sample_at(0, 40, layout.left + 2, layout.list_top + 1), Some(0));
     assert_eq!(layout.sample_at(0, 1, layout.left + 2, layout.list_top + layout.row + 1), None);
@@ -384,19 +372,19 @@ fn kit_editor_draws_and_finds_samples() {
     // waveform's card below it; the rows and the sample's screen inside theirs.
     let (kit_card, table_card, sample_card, wave_card) =
         (layout.kit_card(), layout.table_card(), layout.sample_card(), layout.wave_card());
-    assert!(kit_card.y + kit_card.h < table_card.y);
+    assert!(kit_card.bottom() < table_card.y);
     assert_eq!(table_card.y, sample_card.y);
-    assert_eq!(table_card.y + table_card.h, sample_card.y + sample_card.h);
-    assert!(table_card.x + table_card.w < sample_card.x);
-    assert!(wave_card.y > table_card.y + table_card.h && wave_card.w > table_card.w);
-    assert!(wave_card.y + wave_card.h <= layout.bottom);
+    assert_eq!(table_card.bottom(), sample_card.bottom());
+    assert!(table_card.right() < sample_card.x);
+    assert!(wave_card.y > table_card.bottom() && wave_card.w > table_card.w);
+    assert!(wave_card.bottom() <= layout.bottom);
     assert!(table_card.y + layout.head_h() < layout.list_top);
-    assert!(layout.list_top + layout.list_rows * layout.row <= table_card.y + table_card.h);
+    assert!(layout.list_top + layout.list_rows * layout.row <= table_card.bottom());
     assert!(sample_card.y + layout.head_h() < layout.detail_y);
     let (facts, wave) = (layout.facts_screen(), layout.envelope_rect());
-    assert!(facts.x + facts.w <= sample_card.x + sample_card.w && facts.y + facts.h <= sample_card.y + sample_card.h);
-    assert!(facts.y + facts.h < wave.y);
-    assert!(wave.y >= wave_card.y && wave.y + wave.h <= wave_card.y + wave_card.h);
+    assert!(facts.right() <= sample_card.right() && facts.bottom() <= sample_card.bottom());
+    assert!(facts.bottom() < wave.y);
+    assert!(wave.y >= wave_card.y && wave.bottom() <= wave_card.bottom());
 }
 
 #[test]
@@ -448,10 +436,10 @@ fn spots_match_the_drawing() {
     for (b, spot) in TrackBox::ALL.into_iter().zip(spots) {
         let r = layout.box_rect(2, b);
         assert_eq!(layout.spot_at(pattern, r.x + 1, r.y + 1), Some(spot));
-        assert!(r.y >= layout.row_top(2) && r.y + r.h <= layout.row_top(3), "{b:?} inside its row");
+        assert!(r.y >= layout.row_top(2) && r.bottom() <= layout.row_top(3), "{b:?} inside its row");
     }
     let (mute, auto) = (layout.box_rect(2, TrackBox::Mute), layout.box_rect(2, TrackBox::Auto));
-    assert!(auto.x == mute.x && auto.y > mute.y + mute.h, "auto under mute");
+    assert!(auto.x == mute.x && auto.y > mute.bottom(), "auto under mute");
     assert_eq!(layout.spot_at(pattern, layout.name_x + 2, y), Some(Spot::Name(2)));
     assert_eq!(layout.spot_at(pattern, layout.volume_x + 2, y), None);
     assert!(layout.volume_rect(2).contains(layout.volume_x + 2, y));

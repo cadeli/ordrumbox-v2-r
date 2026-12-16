@@ -168,8 +168,8 @@ impl Block {
         let (old_w, old_h) = self.size;
         let (dw, dh) = ((w - old_w).max(0), (h - old_h).max(0));
         let grow = |r: Rect, framed: bool| {
-            let wide = r.x + r.w >= old_w - PAD_X * s;
-            let tall = framed && r.y + r.h >= old_h - PAD_Y * s;
+            let wide = r.right() >= old_w - PAD_X * s;
+            let tall = framed && r.bottom() >= old_h - PAD_Y * s;
             Rect::new(r.x, r.y, r.w + if wide { dw } else { 0 }, r.h + if tall { dh } else { 0 })
         };
         for card in &mut self.cards {
@@ -365,7 +365,7 @@ fn card_block(source: &Source<'_, impl Fn(&str) -> Option<f64>>, (group, gi): (&
         matrix = Some(list);
         (right, bottom)
     } else {
-        let left = plot.map_or(x, |(_, r)| r.x + r.w + PLOT_GAP * s);
+        let left = plot.map_or(x, |(_, r)| r.right() + PLOT_GAP * s);
         controls = Some((left, top));
         let cells = field_cells(source.draft, group, source.fields, source.lfo);
         let bottom = if cells.is_empty() && plot.is_none() { top } else { top + KNOB_H * s };
@@ -421,7 +421,7 @@ mod tests {
                     knobs += 1;
                 }
             }
-            assert!(item.rect.x + item.rect.w <= layout.area.x + layout.area.w + 1, "{item:?}");
+            assert!(item.rect.right() <= layout.area.right() + 1, "{item:?}");
         }
         // Every numeric control but the algorithm, the unison's layers and the
         // three octaves (spins) is a knob or a fader, greyed out where it does nothing (the
@@ -473,14 +473,10 @@ mod tests {
         let card = built.cards.iter().find(|c| c.group == group && c.plot.is_some()).unwrap();
         let (_, plot) = card.plot.unwrap();
         assert_eq!(frame.rect.h, (HEAD_H + KNOB_H + 2 * PAD_Y) * Scale::ONE, "{group}: one row");
-        let inside = |r: Rect| {
-            r.x >= frame.rect.x
-                && r.x < frame.rect.x + frame.rect.w
-                && r.y >= plot.y
-                && r.y < frame.rect.y + frame.rect.h
-        };
+        let inside =
+            |r: Rect| r.x >= frame.rect.x && r.x < frame.rect.right() && r.y >= plot.y && r.y < frame.rect.bottom();
         let controls = built.items.iter().filter(|i| matches!(i.id, Some(Id::SynthField(_))) && inside(i.rect));
-        assert!(controls.into_iter().all(|i| i.rect.x > plot.x + plot.w), "{group}");
+        assert!(controls.into_iter().all(|i| i.rect.x > plot.right()), "{group}");
     }
 
     #[test]
@@ -497,12 +493,12 @@ mod tests {
             assert_eq!(pair[0].x + pair[0].w + CARD_GAP, pair[1].x, "in this order: {pair:?}");
         }
         assert_eq!(row[0].x, layout.area.x);
-        assert_eq!(row[4].x + row[4].w, layout.area.x + layout.area.w, "FM at the right edge");
+        assert_eq!(row[4].x + row[4].w, layout.area.right(), "FM at the right edge");
         let scope = row[1];
         assert_eq!(scope.w, scope.h, "the scope's card is square");
         assert!(scope_card_has_title(&built), "with its title");
         let (_, plot) = built.cards.iter().find_map(|c| c.plot.filter(|(p, _)| *p == Plot::Scope)).expect("the scope");
-        assert!(plot.x >= scope.x && plot.x + plot.w <= scope.x + scope.w && plot.y + plot.h <= scope.y + scope.h);
+        assert!(plot.x >= scope.x && plot.right() <= scope.right() && plot.bottom() <= scope.bottom());
         assert!(card("noise").y > row[0].y + row[0].h, "the next row under it");
     }
 
@@ -513,7 +509,7 @@ mod tests {
         let built = build(&d, (&[], ""), &layout, (0, &[]), &|_| None);
         let master = built.cards.iter().rev().find(|c| c.framed).expect("a card");
         assert_eq!(master.group, "master", "the last card: no emblem after it");
-        assert_eq!(master.rect.x + master.rect.w, layout.area.x + layout.area.w, "the master takes the row's end");
+        assert_eq!(master.rect.right(), layout.area.right(), "the master takes the row's end");
         let fields = all_fields(&d);
         let height = |path: &str| field_item(&built.items, &fields, path).rect.h;
         for path in ["envelope.attack", "filterEnv.release", "filter.freq", "filter2.Q"] {
@@ -535,9 +531,9 @@ mod tests {
         let rect = |path: &str| field_item(&built.items, &fields, path);
         let (kind, slope) = (rect("filter.type").rect, rect("filter.slope").rect);
         assert_eq!(kind.x, slope.x, "one column");
-        assert!(slope.y >= kind.y + kind.h, "the slope under the type");
+        assert!(slope.y >= kind.bottom(), "the slope under the type");
         let card = built.cards.iter().find(|c| c.group == "filter").unwrap().rect;
-        assert!(slope.y + slope.h <= card.y + card.h);
+        assert!(slope.bottom() <= card.bottom());
         for (path, letter) in [("filter.freq", "F"), ("filter.Q", "Q"), ("filter.drive", "D")] {
             let item = rect(path);
             assert!(
@@ -546,7 +542,7 @@ mod tests {
                 "{path}: {:?}",
                 item.kind
             );
-            assert!(item.rect.x > slope.x + slope.w, "{path}: right of the spins");
+            assert!(item.rect.x > slope.right(), "{path}: right of the spins");
         }
     }
 
@@ -597,7 +593,7 @@ mod tests {
             |i: &&Item| matches!(i.id, Some(Id::SynthField(fi)) if fields[usize::from(fi)].starts_with("matrix."));
         for item in end.items.iter().filter(is_matrix) {
             let (r, c) = (item.rect, card(&end));
-            assert!(r.x >= c.x && r.x + r.w <= c.x + c.w && r.y + r.h <= c.y + c.h, "{item:?}");
+            assert!(r.x >= c.x && r.right() <= c.right() && r.bottom() <= c.bottom(), "{item:?}");
         }
     }
 
@@ -622,6 +618,6 @@ mod tests {
         assert_eq!(model::choice_value("unison.count", "3"), Value::from(3.0), "a number, as a preset holds it");
         let (kind, mode) = (item("noise.filterType").rect, item("noise.mode").rect);
         assert_eq!(mode.y, kind.y, "in its line");
-        assert!(mode.x >= kind.x + kind.w, "beside it");
+        assert!(mode.x >= kind.right(), "beside it");
     }
 }

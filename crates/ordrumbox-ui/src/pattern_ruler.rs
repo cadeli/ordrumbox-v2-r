@@ -100,7 +100,7 @@ impl PatternRuler {
     /// `playing` in `playing_color`.
     pub fn draw_beats(&self, canvas: &mut Canvas, beats: Range<i32>, total_beats: i32, playing: (Option<i32>, Rgb)) {
         let (r, s) = (self.rect, self.scale);
-        let right = r.x + r.w;
+        let right = r.right();
         let every = label_every(self.beat_px, &total_beats.to_string(), s, total_beats);
         for beat in beats {
             let x = self.x_of(u32::try_from(beat).unwrap_or(0) * TICK);
@@ -109,7 +109,7 @@ impl PatternRuler {
                 let at = u32::try_from(absolute_step(beat, step, self.steps_per_beat)).unwrap_or(0);
                 let dot = self.x_of(step_tick(at, self.steps_per_beat));
                 if dot < right {
-                    canvas.fill_rect(dot, r.y + r.h - 3 * s, s.px(), s.px(), theme::muted());
+                    canvas.fill_rect(dot, r.bottom() - 3 * s, s.px(), s.px(), theme::muted());
                 }
             }
             if beat % every == 0 {
@@ -122,7 +122,7 @@ impl PatternRuler {
     /// The loop, then the play cursor, over the ruler.
     pub fn draw_marks(&self, canvas: &mut Canvas, marks: &RulerMarks) {
         let (r, s) = (self.rect, self.scale);
-        let shown = r.x..=r.x + r.w;
+        let shown = r.x..=r.right();
         if let Some(LoopMarks { first, end, is_on }) = marks.marks {
             loop_marks::draw(canvas, r, (self.x_of(first), self.x_of(end)), is_on, s);
         }

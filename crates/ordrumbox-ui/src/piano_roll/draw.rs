@@ -62,7 +62,7 @@ fn draw_scroll_bar(canvas: &mut Canvas, view: &RollView, layout: &RollLayout) {
     if shown < view.beat_count {
         let first = view.page_steps().0 / i64::from(view.track.steps_per_beat()) + 1;
         let beats_shown = format!("{first}-{}/{}", first - 1 + i64::from(shown), view.beat_count);
-        let x = layout.title.x + layout.title.w - text_width(&beats_shown, s);
+        let x = layout.title.right() - text_width(&beats_shown, s);
         canvas.text(x, layout.title.y, &beats_shown, s, theme::text());
     }
 }
@@ -93,7 +93,7 @@ fn draw_rows(canvas: &mut Canvas, view: &RollView, layout: &RollLayout) {
         if c {
             let name = key_name(midi);
             canvas.text(
-                k.x + k.w - 8 * s - text_width(&name, s),
+                k.right() - 8 * s - text_width(&name, s),
                 y + (layout.row - crate::font::SIZE * s) / 2,
                 &name,
                 s,
@@ -172,7 +172,7 @@ fn draw_note(canvas: &mut Canvas, view: &RollView, n: usize, r: Rect, s: Scale) 
         canvas.shade_rect(r.x - s.px(), r.y - s.px(), r.w + 2 * s, r.h + 2 * s, PLAYING, NOTE_GLOW);
     }
     // Relief: a soft shadow in the margin below, a gradient, a light top edge.
-    canvas.shade_rect(r.x + radius, r.y + r.h, r.w - 2 * radius, s.px(), 0x00_00_00, NOTE_SHADOW);
+    canvas.shade_rect(r.x + radius, r.bottom(), r.w - 2 * radius, s.px(), 0x00_00_00, NOTE_SHADOW);
     // A selected note is ringed: a white rounded shape, the note drawn inside it.
     let body = if selected {
         let ring = s.px();
@@ -193,10 +193,10 @@ fn draw_note(canvas: &mut Canvas, view: &RollView, n: usize, r: Rect, s: Scale) 
     canvas.shade_rect(body.x + radius, body.y, body.w - 2 * radius, s.px(), 0xff_ff_ff, NOTE_SHEEN);
     // The velocity, as a bar along the bottom edge.
     let bar = ((f64::from(body.w - 2 * radius) * note.velocity.clamp(0.0, 1.0)).round() as i32).max(s.px());
-    canvas.shade_rect(body.x + radius, body.y + body.h - 2 * s, bar, s.px(), 0xff_ff_ff, VELOCITY_BAR);
+    canvas.shade_rect(body.x + radius, body.bottom() - 2 * s, bar, s.px(), 0xff_ff_ff, VELOCITY_BAR);
     // The trigger kind, a marker in the top right corner: probability wins over the cycle.
     let size = 3 * s.px();
-    let (mx, my) = (body.x + body.w - size - s.px(), body.y + s.px());
+    let (mx, my) = (body.right() - size - s.px(), body.y + s.px());
     if note.probability < 1.0 {
         canvas.fill_rounded_gradient(mx, my, size, size, (TRIG_RAND, TRIG_RAND), size / 2);
     } else if note.cycle > 1 {
@@ -226,7 +226,7 @@ fn draw_lane_name(canvas: &mut Canvas, view: &RollView, layout: &RollLayout) {
     let (list, s) = (layout.lane_select_rect(), layout.scale);
     if layout.lane.h >= list.h + 12 * s {
         let name = fit(&view.track.name, list.w, s);
-        canvas.text(list.x, list.y + list.h + 4 * s, &name, s, view.color);
+        canvas.text(list.x, list.bottom() + 4 * s, &name, s, view.color);
     }
 }
 

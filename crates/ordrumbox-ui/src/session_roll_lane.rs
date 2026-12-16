@@ -170,9 +170,9 @@ mod tests {
         let geometry = layout.lane_geometry(&view);
         let (bar, count) = (bar as i32, count as i32);
         let x = layout.lane.x + (2 * bar + 1) * layout.cell / (2 * count);
-        let y = layout.lane.y + layout.lane.h - (fraction * f64::from(layout.lane.h)) as i32;
+        let y = layout.lane.bottom() - (fraction * f64::from(layout.lane.h)) as i32;
         assert_eq!(geometry.bar_at(x, count as usize), bar as usize, "the middle of bar {bar}");
-        (x, y.min(layout.lane.y + layout.lane.h - 1))
+        (x, y.min(layout.lane.bottom() - 1))
     }
 
     /// Option `i` of the open menu.
@@ -187,9 +187,9 @@ mod tests {
     fn the_lane_sits_under_the_scroll_bar() {
         let s = session();
         let layout = s.roll_layout(SIZE);
-        assert!(layout.lane.y >= layout.bar.y + layout.bar.h, "under the bar");
+        assert!(layout.lane.y >= layout.bar.bottom(), "under the bar");
         assert_eq!(layout.lane.h, crate::view::MIN_LANE * SIZE.2);
-        assert!(layout.lane_edge.y + layout.lane_edge.h == layout.lane.y);
+        assert!(layout.lane_edge.bottom() == layout.lane.y);
         let view = s.roll_view(&layout).unwrap();
         let (x, y) = bar(&s, 0, 2, 0.5);
         assert_eq!(layout.spot_at(&view, x, y), Some(RollSpot::Lane(0)));
@@ -263,13 +263,13 @@ mod tests {
         let mut s = session();
         let before = s.roll_layout(SIZE);
         let edge = before.lane_edge;
-        let (x, y) = (edge.x + edge.w / 2, edge.y + edge.h / 2);
+        let (x, y) = edge.center();
         assert!(s.roll_click(SIZE, x, y, Button::Left));
         s.mouse_move(SIZE, x, y - 40, false);
         s.mouse_up();
         let after = s.roll_layout(SIZE);
         assert!(after.lane.h > before.lane.h, "taller");
         assert_eq!(after.lane_select_rect().x, before.lane_select_rect().x, "the list keeps its column");
-        assert!(after.bar.y >= after.grid.y + after.grid.h, "the bar stays under the grid");
+        assert!(after.bar.y >= after.grid.bottom(), "the bar stays under the grid");
     }
 }

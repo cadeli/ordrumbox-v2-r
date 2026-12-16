@@ -29,11 +29,6 @@ fn layout() -> DemoLayout {
     DemoLayout::new(1000, 700, Scale::ONE)
 }
 
-/// A point inside `r`.
-fn inside(r: Rect) -> (i32, i32) {
-    (r.x + r.w / 2, r.y + r.h / 2)
-}
-
 #[test]
 fn the_keys_open_a_style_and_load_an_item() {
     let styles = styles();
@@ -90,17 +85,17 @@ fn the_arrows_scroll_a_page_as_far_as_the_row_goes() {
     let styles = styles();
     let layout = layout();
     let mut b = DemoBrowser::new();
-    let (x, y) = inside(layout.previous);
+    let (x, y) = layout.previous.center();
     b.click(&layout, &styles, x, y);
     assert_eq!((b.first_tile, b.tile), (0, 0), "nothing before the first");
-    let (x, y) = inside(layout.next);
+    let (x, y) = layout.next.center();
     for page in 1..=3 {
         assert_eq!(b.click(&layout, &styles, x, y), Outcome::Browsing);
         b.follow(&layout);
         let first = (page * VISIBLE_TILES).min(STYLE_COUNT - VISIBLE_TILES);
         assert_eq!((b.first_tile, b.tile), (first, first), "page {page}: the choice comes along");
     }
-    let (x, y) = inside(layout.previous);
+    let (x, y) = layout.previous.center();
     b.click(&layout, &styles, x, y);
     b.follow(&layout);
     assert_eq!(b.first_tile, STYLE_COUNT - 2 * VISIBLE_TILES);
@@ -116,7 +111,7 @@ fn the_bar_pages_on_either_side_of_its_thumb() {
     let thumb = layout.thumb(0, STYLE_COUNT);
     assert_eq!(thumb.x, layout.bar.x);
     assert!(thumb.w < layout.bar.w / 2, "the share of the tiles shown");
-    b.click(&layout, &styles, layout.bar.x + layout.bar.w - 2, layout.bar.y + 1);
+    b.click(&layout, &styles, layout.bar.right() - 2, layout.bar.y + 1);
     assert_eq!(b.first_tile, VISIBLE_TILES);
     let thumb = layout.thumb(b.first_tile, STYLE_COUNT);
     b.click(&layout, &styles, thumb.x + 1, thumb.y + 1);
@@ -124,7 +119,7 @@ fn the_bar_pages_on_either_side_of_its_thumb() {
     b.click(&layout, &styles, layout.bar.x + 1, layout.bar.y + 1);
     assert_eq!(b.first_tile, 0);
     let last = layout.thumb(STYLE_COUNT - VISIBLE_TILES, STYLE_COUNT);
-    assert_eq!(last.x + last.w, layout.bar.x + layout.bar.w, "at the end of the bar at the end of the row");
+    assert_eq!(last.right(), layout.bar.right(), "at the end of the bar at the end of the row");
     assert_eq!(layout.thumb(0, 3), layout.bar, "all shown: the whole bar");
 }
 
@@ -134,7 +129,7 @@ fn a_click_opens_a_tile_goes_back_and_loads_a_row() {
     let layout = layout();
     let mut b = DemoBrowser::new();
     b.first_tile = 3;
-    let (x, y) = inside(layout.tile_rect(2));
+    let (x, y) = layout.tile_rect(2).center();
     assert_eq!(b.click(&layout, &styles, x, y), Outcome::Browsing);
     assert_eq!(b.style, Some(5));
     let row = (layout.area.x + 2, layout.area.y + 2 * layout.line + 2);
@@ -151,12 +146,12 @@ fn a_click_opens_a_tile_goes_back_and_loads_a_row() {
 fn the_parts_sit_side_by_side_inside_the_panel() {
     for (width, height) in [(1000, 700), (600, 400), (2000, 1400)] {
         let l = DemoLayout::new(width, height, Scale::ONE);
-        assert!(l.previous.x + l.previous.w < l.row.x && l.row.x + l.row.w < l.next.x, "{width}x{height}");
-        assert!(l.row.y + l.row.h < l.bar.y && l.bar.y + l.bar.h < l.summary.y, "{width}x{height}");
+        assert!(l.previous.right() < l.row.x && l.row.right() < l.next.x, "{width}x{height}");
+        assert!(l.row.bottom() < l.bar.y && l.bar.bottom() < l.summary.y, "{width}x{height}");
         let last = l.tile_rect(VISIBLE_TILES - 1);
-        assert!(last.x + last.w <= l.row.x + l.row.w, "{width}x{height}");
-        let bottom = l.summary.y + l.summary.h;
-        assert!(bottom <= l.panel.y + l.panel.h - l.line, "{width}x{height}: the hint below");
+        assert!(last.right() <= l.row.right(), "{width}x{height}");
+        let bottom = l.summary.bottom();
+        assert!(bottom <= l.panel.bottom() - l.line, "{width}x{height}: the hint below");
     }
 }
 

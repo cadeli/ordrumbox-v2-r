@@ -14,15 +14,15 @@ pub(super) fn draw(canvas: &mut Canvas, view: &SongView, song: &Song, layout: &S
         let others = song.clips.iter().enumerate().skip(i + 1).filter(|(_, b)| b.pattern_id == a.pattern_id);
         for r in others.filter_map(|(j, _)| intersection(over, layout.clip_rect(view, j)?)) {
             canvas.fill_rect(r.x, r.y, s.px(), r.h, ORPHAN);
-            canvas.fill_rect(r.x + r.w - s.px(), r.y, s.px(), r.h, ORPHAN);
-            canvas.fill_rect(r.x, r.y + r.h - MARK * s, r.w, MARK * s, ORPHAN);
+            canvas.fill_rect(r.right() - s.px(), r.y, s.px(), r.h, ORPHAN);
+            canvas.fill_rect(r.x, r.bottom() - MARK * s, r.w, MARK * s, ORPHAN);
         }
     }
 }
 
 /// What `a` and `b`, of one row, share across.
 fn intersection(a: Rect, b: Rect) -> Option<Rect> {
-    let (left, right) = (a.x.max(b.x), (a.x + a.w).min(b.x + b.w));
+    let (left, right) = (a.x.max(b.x), (a.right()).min(b.right()));
     (a.y == b.y && right > left).then(|| Rect::new(left, a.y, right - left, a.h))
 }
 

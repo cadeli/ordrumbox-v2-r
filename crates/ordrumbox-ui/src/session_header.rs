@@ -69,7 +69,7 @@ impl Session {
             }
         } else {
             let at = c.card(HeaderCard::Transport);
-            let y = c.play.y + (c.play.h - 8 * scale) / 2;
+            let y = c.play.text_top(scale);
             layout.items.push(Item::text(at.x + TITLE_PAD * scale, y, "no pattern", theme::muted(), scale));
         }
         if self.shows_song_card() {
@@ -109,10 +109,10 @@ impl Session {
                 x = view::after_badge(x, view::SONG_BADGE, s);
             }
             if !title.is_empty() {
-                let title = fit(title, r.x + r.w - TITLE_PAD * s - x, s);
+                let title = fit(title, r.right() - TITLE_PAD * s - x, s);
                 layout.items.push(Item::text(x, y, title, theme::text(), s));
             }
-            let right = r.x + r.w - TITLE_PAD * s;
+            let right = r.right() - TITLE_PAD * s;
             match card {
                 HeaderCard::Transport => {
                     let word = view::MODES[usize::from(self.is_song_mode())];
@@ -131,9 +131,9 @@ impl Session {
             let (t, o) = (s.px(), 2 * s.px());
             let sides = [
                 Rect::new(r.x - o, r.y - o, r.w + 2 * o, t),
-                Rect::new(r.x - o, r.y + r.h + o - t, r.w + 2 * o, t),
+                Rect::new(r.x - o, r.bottom() + o - t, r.w + 2 * o, t),
                 Rect::new(r.x - o, r.y - o, t, r.h + 2 * o),
-                Rect::new(r.x + r.w + o - t, r.y - o, t, r.h + 2 * o),
+                Rect::new(r.right() + o - t, r.y - o, t, r.h + 2 * o),
             ];
             for side in sides {
                 layout.items.push(Item::new(None, side, Kind::Mark { color: theme::LIVE }));
@@ -402,12 +402,6 @@ mod tests {
 
     #[test]
     fn the_badges_fit_their_bands_beside_the_titles() {
-        let inside = |inner: Rect, outer: Rect| {
-            inner.x >= outer.x
-                && inner.y >= outer.y
-                && inner.x + inner.w <= outer.x + outer.w
-                && inner.y + inner.h <= outer.y + outer.h
-        };
         for quarters in 4..=Scale::MAX.quarters() {
             let s = Scale::from_quarters(quarters);
             let c = view::header_controls(s);
@@ -417,8 +411,8 @@ mod tests {
             let r = c.card(HeaderCard::Pattern);
             let x = c.title_x(HeaderCard::Pattern, TITLE_PAD * s);
             let chip = view::badge_chip(x, y_of(r), view::SONG_BADGE, s);
-            assert!(inside(chip, band(r)), "scale {s}");
-            assert!(view::after_badge(x, view::SONG_BADGE, s) > chip.x + chip.w, "scale {s}");
+            assert!(band(r).contains_rect(chip), "scale {s}");
+            assert!(view::after_badge(x, view::SONG_BADGE, s) > chip.right(), "scale {s}");
             // Right badges, clear of the titles they share a band with.
             for (card, words) in
                 [(HeaderCard::Transport, &view::MODES[..]), (HeaderCard::Pattern, &[view::WAITING_BADGE][..])]
@@ -426,14 +420,14 @@ mod tests {
                 let r = c.card(card);
                 let title_end = c.title_x(card, TITLE_PAD * s) + text_width(card.title(), s);
                 for word in words {
-                    let x = view::right_badge_x(r.x + r.w - TITLE_PAD * s, word, s);
+                    let x = view::right_badge_x(r.right() - TITLE_PAD * s, word, s);
                     let chip = view::badge_chip(x, y_of(r), word, s);
-                    assert!(inside(chip, band(r)), "scale {s}: {card:?} {word}");
+                    assert!(band(r).contains_rect(chip), "scale {s}: {card:?} {word}");
                     assert!(chip.x > title_end, "scale {s}: {card:?} {word}");
                     // The mode badge leaves the live buttons their room.
                     if card == HeaderCard::Transport {
                         for control in [c.panic, c.metronome, c.tap] {
-                            assert!(control.x + control.w <= chip.x, "scale {s}: {control:?} under {word}");
+                            assert!(control.right() <= chip.x, "scale {s}: {control:?} under {word}");
                         }
                     }
                 }

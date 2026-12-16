@@ -280,7 +280,7 @@ fn every_knob_of_the_editors_is_undone() {
                 let Some(item) = panel::find(&s.panel_layout(width, height, scale).items, id).cloned() else {
                     continue;
                 };
-                let (x, y) = (item.rect.x + item.rect.w / 2, item.rect.y + item.rect.h / 2);
+                let (x, y) = item.rect.center();
                 // The mouse over it (the tooltip), the wheel, then a drag.
                 s.grid_hover(WINDOW, x, y);
                 assert!(s.wheel(WINDOW, x, y, 1, false, false));

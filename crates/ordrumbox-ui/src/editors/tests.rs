@@ -360,12 +360,8 @@ fn the_note_editor_shows_every_setting_on_one_screen() {
     // Every control inside the strip, none over another.
     let controls: Vec<Rect> = items.iter().filter(|item| item.id.is_some()).map(|item| item.rect).collect();
     for (i, r) in controls.iter().enumerate() {
-        assert!(
-            r.x >= area.x && r.x + r.w <= area.x + area.w && r.y >= area.y && r.y + r.h <= area.y + area.h,
-            "{r:?}"
-        );
-        let overlaps = |o: &Rect| r.x < o.x + o.w && o.x < r.x + r.w && r.y < o.y + o.h && o.y < r.y + r.h;
-        assert!(!controls[i + 1..].iter().any(overlaps), "{r:?}");
+        assert!(area.contains_rect(*r), "{r:?}");
+        assert!(!controls[i + 1..].iter().any(|o| r.overlaps(*o)), "{r:?}");
     }
 }
 
@@ -446,7 +442,7 @@ fn the_fx_tab_shows_every_effect_and_moves_nothing_when_one_goes_on() {
         let knobs = items.iter().filter(|item| matches!(item.id, Some(Id::Fx(_))));
         for item in knobs {
             assert_eq!(item.rect.h, knob_row_h(Scale::ONE), "{:?}", item.id);
-            assert!(item.rect.y + item.rect.h <= bottom, "{:?}", item.id);
+            assert!(item.rect.bottom() <= bottom, "{:?}", item.id);
         }
     }
 }
@@ -489,7 +485,7 @@ fn the_lfo_tab_shows_every_target_and_moves_nothing_when_one_goes_on() {
         assert_eq!(knobs.len(), LFO_TARGETS.len() * 4);
         for item in knobs {
             assert_eq!(item.rect.h, knob_row_h(Scale::ONE), "{:?}", item.id);
-            assert!(item.rect.y + item.rect.h <= bottom, "{:?}", item.id);
+            assert!(item.rect.bottom() <= bottom, "{:?}", item.id);
         }
     }
 }
@@ -549,7 +545,7 @@ fn no_control_moves_whatever_the_tab_and_the_settings() {
                 // card runs down to the editor's bottom).
                 let content = (items.iter())
                     .filter(|i| i.rect.y > area.y + 120 && !matches!(i.kind, Kind::Card))
-                    .map(|i| i.rect.y + i.rect.h);
+                    .map(|i| i.rect.bottom());
                 assert!(content.max().is_some_and(|y| y <= bottom), "{shown}");
                 bottoms.push(bottom);
             }
@@ -557,7 +553,7 @@ fn no_control_moves_whatever_the_tab_and_the_settings() {
     }
     // The note editor starts at one y whatever the tab: under the tallest, and no lower.
     assert!(bottoms.windows(2).all(|w| w[0] == w[1]));
-    let tallest = places.iter().map(|(_, _, r)| r.y + r.h).max().unwrap();
+    let tallest = places.iter().map(|(_, _, r)| r.bottom()).max().unwrap();
     assert!(bottoms[0] - tallest < row_h(Scale::ONE) + 2, "{} under {tallest}", bottoms[0]);
 
     let mut places = Vec::new();

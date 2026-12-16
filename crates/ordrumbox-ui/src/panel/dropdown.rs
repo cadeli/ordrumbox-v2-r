@@ -260,7 +260,7 @@ impl Dropdown {
         let w = menu.rect(width, height, scale).w;
         let row = parent.place().unwrap_or(0).saturating_sub(parent.first) + parent.head();
         let y = beside.y + row as i32 * row_height(scale);
-        let right = beside.x + beside.w;
+        let right = beside.right();
         let x = if right + w <= width { right } else { (beside.x - w).max(0) };
         menu.anchor = Rect::new(x, y, 0, 0);
         menu.parent = Some(Box::new(parent));
@@ -322,7 +322,7 @@ impl Dropdown {
         let row = row_height(scale);
         let w = BAR * scale;
         let top = r.y + 2 * scale + self.head() as i32 * row;
-        Some(Rect::new(r.x + r.w - scale.px() - w, top, w, self.shown() as i32 * row))
+        Some(Rect::new(r.right() - scale.px() - w, top, w, self.shown() as i32 * row))
     }
 
     /// Start and length of the thumb on the scroll `bar`.
@@ -405,7 +405,7 @@ impl Dropdown {
         let w = (longest + 20 * scale + self.bar_width(scale)).max(self.anchor.w).min(width);
         let h = (self.shown() + self.head()) as i32 * row + 4 * scale;
         let x = self.anchor.x.min(width - w).max(0);
-        let below = self.anchor.y + self.anchor.h;
+        let below = self.anchor.bottom();
         let y = if below + h <= height { below } else { (self.anchor.y - h).max(0) };
         Rect::new(x, y, w, h)
     }

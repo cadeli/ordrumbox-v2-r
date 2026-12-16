@@ -127,5 +127,5 @@ pub(super) fn push_lines(
     let lines_h = LINES_SHOWN as i32 * LINE_H * s;
     let bar = Rect::new(amount_x + (AMOUNT_W + BAR_GAP) * s, y, BAR_W * s, lines_h - (LINE_H - SLOT_H) * s);
     let list = MatrixList { bar, first, total: listed.len(), scale: s };
-    (bar.x + bar.w, y + lines_h, list)
+    (bar.right(), y + lines_h, list)
 }

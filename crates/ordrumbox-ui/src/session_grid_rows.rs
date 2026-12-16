@@ -74,7 +74,7 @@ mod tests {
         let mut s = session();
         let layout = s.grid_layout(SIZE).unwrap();
         let bar = layout.row_bar().expect("a bar");
-        assert!(bar.x + bar.w <= s.body(SIZE).main_w, "in the margin");
+        assert!(bar.right() <= s.body(SIZE).main_w, "in the margin");
         let area = layout.rows_area();
         assert!(s.grid_wheel(SIZE, (area.x + 2, area.y + 2), (0, -3), WheelMode::Plain));
         let scrolled = s.grid_layout(SIZE).unwrap();
@@ -82,7 +82,7 @@ mod tests {
         assert_eq!(scrolled.add_track_rect(), layout.add_track_rect(), "nothing moves");
         let name = scrolled.name_rect(3);
         assert_eq!(s.grid_spot_at(SIZE, name.x + 1, name.y + 1), Some(Spot::Name(3)));
-        assert!(s.grid_rows_press(SIZE, bar.x + 1, bar.y + bar.h - 1));
+        assert!(s.grid_rows_press(SIZE, bar.x + 1, bar.bottom() - 1));
         s.mouse_up();
         assert_eq!(s.grid_layout(SIZE).unwrap().rows().end, 64);
         s.selection.cursor = Some(ordrumbox_logic::block::StepAt { track: 1, beat: 0, step: 0 });

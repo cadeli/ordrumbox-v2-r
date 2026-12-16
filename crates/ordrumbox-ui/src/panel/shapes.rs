@@ -3,7 +3,6 @@
 
 use super::Rect;
 use crate::canvas::{Canvas, Direction, Rgb, fit, text_width};
-use crate::font;
 use crate::scale::Scale;
 
 /// `label` centred across `r` with its top at `y`, cut to the width of `r`.
@@ -16,7 +15,7 @@ pub(super) fn draw_label_under(canvas: &mut Canvas, r: Rect, y: i32, label: &str
 pub(super) fn draw_label_in(canvas: &mut Canvas, r: Rect, label: &str, color: Rgb, s: Scale) {
     let label = fit(label, r.w - 2 * s, s);
     let x = r.x + (r.w - text_width(&label, s)) / 2;
-    canvas.text(x, r.y + (r.h - font::SIZE * s) / 2, &label, s, color);
+    canvas.text(x, r.text_top(s), &label, s, color);
 }
 
 /// A small triangle in the middle of `r`, pointing up or down.

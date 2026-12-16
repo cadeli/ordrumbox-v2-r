@@ -473,14 +473,14 @@ mod tests {
         assert!(layout.scrolls());
         assert!(s.mixer_bar_press(SIZE, start + len / 2, bar.y + 2));
         assert_eq!(s.pointer_shape(SIZE, 0, 0), crate::ui_input::PointerShape::Grabbing);
-        assert!(s.mouse_move(SIZE, bar.x + bar.w + 50, bar.y, false));
+        assert!(s.mouse_move(SIZE, bar.right() + 50, bar.y, false));
         assert_eq!(s.mixer_layout(SIZE).tracks.last().map(|t| t.track), Some(19));
         s.mouse_move(SIZE, bar.x - 50, bar.y, false);
         s.mouse_up();
         assert!(!s.is_mixer_bar_held());
         assert_eq!(rect_of(&s, Id::MixerName(0)), first);
         assert_eq!(s.pointer_shape(SIZE, start + len / 2, bar.y + 2), crate::ui_input::PointerShape::Grab);
-        assert!(s.mixer_bar_press(SIZE, bar.x + bar.w - 1, bar.y + 2));
+        assert!(s.mixer_bar_press(SIZE, bar.right() - 1, bar.y + 2));
         s.mouse_up();
         assert_eq!(s.mixer_layout(SIZE).tracks.last().map(|t| t.track), Some(19));
         // Not past the bar, nor with every strip shown.
@@ -488,7 +488,7 @@ mod tests {
         s.mixer.first = 0;
         // The wheel on a strip's background scrolls on, held at the end.
         let strip = s.mixer_layout(SIZE).tracks[0].back;
-        assert!(s.wheel(SIZE, strip.x + 2, strip.y + strip.h - 2, -100, false, false));
+        assert!(s.wheel(SIZE, strip.x + 2, strip.bottom() - 2, -100, false, false));
         assert_eq!(rect_of(&s, Id::MixerName(19)).x, s.mixer_layout(SIZE).tracks[fits - 1].back.x + 4);
         assert_eq!(rect_of(&s, Id::Master("volume")), master);
         // Left goes back to the first track, its strip scrolled into sight.

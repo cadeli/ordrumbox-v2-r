@@ -187,7 +187,7 @@ fn push_cell(
     let w = control_w.max(label_w);
     let screen = Rect::new(next + (w - control_w) / 2, top + SCREEN_TOP * s, control_w, SPIN_SCREEN_H * s);
     items.push(Item::new(Some(id), screen, kind));
-    items.push(Item::text(next + (w - label_w) / 2, screen.y + screen.h + 4 * s, label, theme::muted(), s));
+    items.push(Item::text(next + (w - label_w) / 2, screen.bottom() + 4 * s, label, theme::muted(), s));
     w
 }
 

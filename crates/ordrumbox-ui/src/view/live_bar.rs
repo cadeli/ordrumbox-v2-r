@@ -111,7 +111,7 @@ pub struct LiveBar {
 /// Where the label of the LED `led` starts.
 #[must_use]
 pub fn led_label_x(led: Rect, s: Scale) -> i32 {
-    led.x + led.w + LED_GAP * s
+    led.right() + LED_GAP * s
 }
 
 /// The generation card's columns, in the card `c` has opened.
@@ -197,13 +197,13 @@ pub fn live_bar(width: i32, height: i32, scale: Scale) -> LiveBar {
     let title_x = led_label_x(perform, s);
     let evolve_w = (LED_SIZE + LED_GAP) * s + text_width(EVOLVE_LABEL, s);
     let band_end = after_badge(title_x, SONG_BADGE, s) + text_width(ARRANGE_TITLE, s) + GROUP_GAP * s + evolve_w;
-    let right = [stutters_end, variation.x + variation.w, arrange_end, band_end].into_iter().max().unwrap_or(left);
+    let right = [stutters_end, variation.right(), arrange_end, band_end].into_iter().max().unwrap_or(left);
     c.end_column(right);
     c.close();
 
     let [generate_card, card] = [0, 1].map(|i| c.cards().get(i).copied().unwrap_or_default());
-    let evolve = Rect::new(card.x + card.w - CARD_PAD * s - evolve_w, led_y, LED_SIZE * s, LED_SIZE * s);
-    let metal_w = width.max(card.x + card.w + METAL_PAD * s + margin(s));
+    let evolve = Rect::new(card.right() - CARD_PAD * s - evolve_w, led_y, LED_SIZE * s, LED_SIZE * s);
+    let metal_w = width.max(card.right() + METAL_PAD * s + margin(s));
     LiveBar {
         metal: Rect::new(0, top, metal_w, metal_h),
         generate_card,
@@ -217,7 +217,7 @@ pub fn live_bar(width: i32, height: i32, scale: Scale) -> LiveBar {
         stutters,
         variation,
         variation_label_x,
-        variation_text_y: variation.y + (variation.h - 8 * s) / 2,
+        variation_text_y: variation.text_top(s),
         evolve,
         arrange: [arrange_0, arrange_1, arrange_2],
     }
@@ -228,6 +228,6 @@ impl LiveBar {
     /// metal's padding and the margin.
     #[must_use]
     pub fn width(&self, scale: Scale) -> i32 {
-        self.card.x + self.card.w + METAL_PAD * scale + margin(scale)
+        self.card.right() + METAL_PAD * scale + margin(scale)
     }
 }

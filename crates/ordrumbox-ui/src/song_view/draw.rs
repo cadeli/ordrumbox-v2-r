@@ -72,7 +72,7 @@ fn draw_song(canvas: &mut Canvas, view: &SongView, layout: &SongLayout) {
     let bpm = ordrumbox_core::num::text(song.bpm);
     let plural = if total == 1 { "" } else { "s" };
     let meta = format!("{}  {total} measure{plural}  plays at {bpm} BPM", song.name);
-    canvas.text(title, g.y, &fit(&meta, g.x + g.w - title, s), s, theme::text());
+    canvas.text(title, g.y, &fit(&meta, g.right() - title, s), s, theme::text());
     let page = Page::new(view, layout, total);
     super::ruler::draw(canvas, view, layout, &page);
     super::row_names::draw(canvas, view, layout, &page);
@@ -135,7 +135,7 @@ fn draw_empty_hint(canvas: &mut Canvas, view: &SongView, layout: &SongLayout) {
         let x = layout.body_left() + 6 * s;
         let text = "No clips yet: + NEW PATTERN adds one.";
         let fitted = fit(text, layout.measures_width() - 12 * s, s);
-        canvas.text(x, button.y + (button.h - 8 * s) / 2, &fitted, s, theme::text());
+        canvas.text(x, button.text_top(s), &fitted, s, theme::text());
     }
 }
 
@@ -145,7 +145,7 @@ fn draw_clip_name(canvas: &mut Canvas, r: Rect, name: &str, color: Rgb, s: Scale
     let width = r.w - 6 * s;
     if width >= SHORTEST * s {
         let ink = theme::mix(color, 0x0000_0000, 0.8);
-        canvas.text(r.x + 4 * s, r.y + (r.h - 8 * s) / 2, &fit(name, width, s), s, ink);
+        canvas.text(r.x + 4 * s, r.text_top(s), &fit(name, width, s), s, ink);
     }
 }
 
@@ -185,7 +185,7 @@ fn draw_clip(canvas: &mut Canvas, view: &SongView, song: &Song, layout: &SongLay
         draw_outline(canvas, r, 2 * s.px(), theme::ACCENT);
     }
     if is_hovered {
-        canvas.fill_rect(r.x + r.w - 3 * s, r.y + 3 * s, s.px(), r.h - 6 * s, theme::mix(color, 0x0000_0000, 0.8));
+        canvas.fill_rect(r.right() - 3 * s, r.y + 3 * s, s.px(), r.h - 6 * s, theme::mix(color, 0x0000_0000, 0.8));
     }
 }
 
@@ -214,9 +214,9 @@ fn draw_repeats(
     let repeats = (1..).map(|k| f64::from(k) * unit - phase).take_while(|&at| at < length);
     for at in repeats {
         let x = layout.measure_x(f64::from(start) + at, view.scroll.0) - CLIP_INSET * s / 2;
-        if x > r.x && x < r.x + r.w {
+        if x > r.x && x < r.right() {
             canvas.fill_rect(x, r.y, s.px(), notch, ink);
-            canvas.fill_rect(x, r.y + r.h - notch, s.px(), notch, ink);
+            canvas.fill_rect(x, r.bottom() - notch, s.px(), notch, ink);
         }
     }
 }
@@ -225,9 +225,9 @@ fn draw_repeats(
 pub(super) fn draw_outline(canvas: &mut Canvas, r: Rect, thickness: i32, color: Rgb) {
     let t = thickness.min(r.w / 2).min(r.h / 2).max(1);
     canvas.fill_rect(r.x, r.y, r.w, t, color);
-    canvas.fill_rect(r.x, r.y + r.h - t, r.w, t, color);
+    canvas.fill_rect(r.x, r.bottom() - t, r.w, t, color);
     canvas.fill_rect(r.x, r.y, t, r.h, color);
-    canvas.fill_rect(r.x + r.w - t, r.y, t, r.h, color);
+    canvas.fill_rect(r.right() - t, r.y, t, r.h, color);
 }
 
 /// A row dragged by its name: a line where it would go, above or below the row it takes.

@@ -323,21 +323,21 @@ mod tests {
         let bar = l.scroll_bar(Axis::Measures);
         let (start, len) = l.thumb(Axis::Measures, 0, l.visible_measures() as usize, 201 + TAIL_MEASURES as usize);
         assert!(s.song_click(SIZE, start + len / 2, bar.y + 1, Button::Left));
-        assert!(s.mouse_move(SIZE, bar.x + bar.w + 50, bar.y, false));
+        assert!(s.mouse_move(SIZE, bar.right() + 50, bar.y, false));
         assert_eq!(scroll(&s), (last_measure, 0));
         s.mouse_move(SIZE, bar.x - 50, bar.y, false);
         assert_eq!(scroll(&s).0, 0);
         s.mouse_up();
-        assert!(!s.mouse_move(SIZE, bar.x + bar.w, bar.y, false));
+        assert!(!s.mouse_move(SIZE, bar.right(), bar.y, false));
 
         // The rows' bar: a click on its end.
         let bar = l.scroll_bar(Axis::Rows);
-        assert!(s.song_click(SIZE, bar.x + 1, bar.y + bar.h - 1, Button::Left));
+        assert!(s.song_click(SIZE, bar.x + 1, bar.bottom() - 1, Button::Left));
         s.mouse_up();
         assert_eq!(scroll(&s), (0, last_row));
 
         // The wheel: sideways notches scroll the measures, Shift the rows.
-        let inside = (l.grid.x + l.grid.w / 2, l.grid.y + l.grid.h / 2);
+        let inside = l.grid.center();
         assert!(s.song_wheel(SIZE, inside.0, inside.1, (-1000, 0), false));
         assert_eq!(scroll(&s), (last_measure, last_row));
         assert!(s.song_wheel(SIZE, inside.0, inside.1, (1000, 0), true));

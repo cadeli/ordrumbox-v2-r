@@ -103,6 +103,6 @@ fn draw_switches(canvas: &mut Canvas, view: &SongView, layout: &SongLayout, (k, 
         };
         canvas.fill_rect(r.x, r.y, r.w, r.h, back);
         let ink = if is_on { theme::bg() } else { theme::muted() };
-        canvas.text(r.x + (r.w - text_width(label, s)) / 2, r.y + (r.h - 8 * s) / 2, label, s, ink);
+        canvas.text(r.x + (r.w - text_width(label, s)) / 2, r.text_top(s), label, s, ink);
     }
 }

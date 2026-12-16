@@ -85,7 +85,7 @@ fn zone_delta(pattern: &Pattern, layout: &Layout, zone: &Zone, drag: CellDrag, x
 fn zone_resized(pattern: &Pattern, layout: &Layout, (grip, zone): (Grip, Zone), at: StepAt, x: i32) -> Zone {
     let length = step_length(pattern, zone.first_track);
     let area = layout.beats_area();
-    let units = (layout.beat_under(x.min(area.x + area.w - 1)) * BEAT_UNITS as f64).floor() as i64;
+    let units = (layout.beat_under(x.min(area.right() - 1)) * BEAT_UNITS as f64).floor() as i64;
     let start = units.div_euclid(length) * length;
     match grip {
         Grip::Left => Zone { start_units: start.min(zone.end_units - length).max(0), ..zone },

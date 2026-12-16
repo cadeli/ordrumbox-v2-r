@@ -103,7 +103,7 @@ mod tests {
         let layout = s.roll_layout(SIZE);
         let view = s.roll_view(&layout).unwrap();
         let r = layout.note_rect(&view, n).unwrap();
-        (r.x + r.w - 1, r.x + r.w / 2, r.y + r.h / 2, layout.cell)
+        (r.right() - 1, r.x + r.w / 2, r.y + r.h / 2, layout.cell)
     }
 
     #[test]

@@ -140,9 +140,9 @@ const PHOSPHOR: Rgb = theme::LIVE;
 pub fn draw_curve(canvas: &mut Canvas, master: &MasterSettings, r: Rect, s: Scale) {
     canvas.fill_rect(r.x, r.y, r.w, r.h, theme::panel_2());
     let x_px = |db: f64| r.x + ((db - CURVE_X.0) / (CURVE_X.1 - CURVE_X.0) * f64::from(r.w)) as i32;
-    let y_px = |db: f64| r.y + r.h - ((db - CURVE_Y.0) / (CURVE_Y.1 - CURVE_Y.0) * f64::from(r.h)) as i32;
+    let y_px = |db: f64| r.bottom() - ((db - CURVE_Y.0) / (CURVE_Y.1 - CURVE_Y.0) * f64::from(r.h)) as i32;
     for db in [-60.0, -40.0, -20.0, 0.0] {
-        let (x, y) = (x_px(db).min(r.x + r.w - 1), y_px(db));
+        let (x, y) = (x_px(db).min(r.right() - 1), y_px(db));
         canvas.fill_rect(x, r.y, s.px(), r.h, theme::line());
         canvas.fill_rect(r.x, y, r.w, s.px(), theme::line());
     }
@@ -151,20 +151,20 @@ pub fn draw_curve(canvas: &mut Canvas, master: &MasterSettings, r: Rect, s: Scal
     let bypass = master.is_bypassed();
     let threshold = f64::from(master.threshold);
     if !bypass && (CURVE_X.0..=CURVE_X.1).contains(&threshold) {
-        let x = x_px(threshold).min(r.x + r.w - 1);
-        canvas.dashed_line((x, r.y), (x, r.y + r.h - 1), s.px(), THRESHOLD, (4 * s, 4 * s));
+        let x = x_px(threshold).min(r.right() - 1);
+        canvas.dashed_line((x, r.y), (x, r.bottom() - 1), s.px(), THRESHOLD, (4 * s, 4 * s));
     }
     let color = if bypass { theme::muted() } else { theme::ACCENT };
     let curve = (0..=r.w).map(|px| {
         let db = CURVE_X.0 + f64::from(px) / f64::from(r.w) * (CURVE_X.1 - CURVE_X.0);
-        (r.x + px.min(r.w - 1), y_px(transfer(master, db)).clamp(r.y, r.y + r.h - 1))
+        (r.x + px.min(r.w - 1), y_px(transfer(master, db)).clamp(r.y, r.bottom() - 1))
     });
     canvas.polyline(curve, 2 * s, color);
     // The scale's ends, when they fit side by side.
     if text_width("-60 dB", s) + text_width("0 dB", s) + 16 * s <= r.w {
         canvas.text(r.x + 4 * s, r.y + 4 * s, "12 dB", s, theme::muted());
-        canvas.text(r.x + 4 * s, r.y + r.h - 12 * s, "-60 dB", s, theme::muted());
-        canvas.text(r.x + r.w - 4 * s - text_width("0 dB", s), r.y + r.h - 12 * s, "0 dB", s, theme::muted());
+        canvas.text(r.x + 4 * s, r.bottom() - 12 * s, "-60 dB", s, theme::muted());
+        canvas.text(r.right() - 4 * s - text_width("0 dB", s), r.bottom() - 12 * s, "0 dB", s, theme::muted());
     }
     if bypass {
         let label = "BYPASSED";
@@ -186,7 +186,7 @@ pub fn draw_spectrum(canvas: &mut Canvas, bins: &[u8], r: Rect, s: Scale) {
         .iter()
         .take(count)
         .enumerate()
-        .map(|(i, &v)| (r.x + (i as i32 * r.w) / count as i32, r.y + r.h - 1 - (i32::from(v) * (r.h - 1)) / 255));
+        .map(|(i, &v)| (r.x + (i as i32 * r.w) / count as i32, r.bottom() - 1 - (i32::from(v) * (r.h - 1)) / 255));
     canvas.polyline(trace, 2 * s, PHOSPHOR);
 }
 

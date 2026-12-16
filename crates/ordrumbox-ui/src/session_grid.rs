@@ -421,7 +421,7 @@ mod tests {
         s.pick_labelled("Toms >");
         let d = s.chrome.widgets.dropdown().unwrap();
         let (parent, child) = (d.parent().unwrap().rect(width, height, scale), d.rect(width, height, scale));
-        assert_eq!(child.x, parent.x + parent.w, "on the right of the categories");
+        assert_eq!(child.x, parent.right(), "on the right of the categories");
         // A click on another category of the menu above: its instruments instead.
         let hats = catalog().categories.iter().position(|(c, _)| c == "Hats & cymbals").unwrap();
         let y = parent.y + 2 * scale + (hats as i32 + 1) * 12 * scale + scale.px();
@@ -440,7 +440,7 @@ mod tests {
         s.pick_labelled("Toms >");
         let d = s.chrome.widgets.dropdown().unwrap();
         let (parent, child) = (d.parent().unwrap().rect(width, height, scale), d.rect(width, height, scale));
-        assert_eq!(child.x + child.w, parent.x);
+        assert_eq!(child.right(), parent.x);
     }
 
     #[test]

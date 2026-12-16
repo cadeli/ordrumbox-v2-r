@@ -8,7 +8,7 @@ use super::values::{EditorState, has_lfo, moved_value, number};
 use crate::canvas::{fit, text_width};
 use crate::control::{Format, Spec, Style};
 use crate::font;
-use crate::panel::hardware::{CARD_HEAD, CARD_HEAD_GAP, CARD_PAD, card_title_y};
+use crate::panel::hardware::{CARD_HEAD_GAP, CARD_PAD, card_content_top, card_title_y};
 use crate::panel::{EditorTab, Id, Item, KNOB_SIZE, Kind, Rect, Step, label_width};
 use crate::scale::Scale;
 use crate::theme;
@@ -72,7 +72,7 @@ impl Rows {
         if selected {
             self.highlight(r);
         }
-        let rect = Rect::new(r.x, r.y + (r.h - 8 * s) / 2, label_width(s) - 4 * s, 8 * s);
+        let rect = Rect::new(r.x, r.text_top(s), label_width(s) - 4 * s, 8 * s);
         self.items.push(Item::new(None, rect, Kind::Text { text: text.to_owned(), color: theme::text() }));
         if let Some(key) = key {
             // The row id goes under the label only, with no look of its own.
@@ -123,7 +123,7 @@ impl Rows {
         self.items.push(Item::new(None, frame, Kind::Cartridge { on }));
         self.items.push(Item::new(Some(led), Rect::new(line.x, line.y, LED_W * s, line.h), Kind::Led { on }));
         let color = if on { theme::text() } else { theme::muted() };
-        self.items.push(Item::text(line.x + (LED_W + 2) * s, line.y + (line.h - 8 * s) / 2, name, color, s));
+        self.items.push(Item::text(line.x + (LED_W + 2) * s, line.text_top(s), name, color, s));
     }
 
     /// A one-line `screen` (its id and its kind) between the arrows that step
@@ -132,7 +132,7 @@ impl Rows {
         let s = self.scale;
         let arrow = ARROW_W * s;
         let previous = Rect::new(r.x, r.y, arrow, r.h);
-        let next = Rect::new(r.x + r.w - arrow, r.y, arrow, r.h);
+        let next = Rect::new(r.right() - arrow, r.y, arrow, r.h);
         for (direction, rect, glyph) in [(Step::Previous, previous, font::PREVIOUS), (Step::Next, next, font::NEXT)] {
             let kind = Kind::Button { label: glyph.into(), on: false };
             self.items.push(Item::new(Some(step(direction)), rect, kind));
@@ -145,7 +145,7 @@ impl Rows {
     pub(super) fn field(&self, r: Rect, w: i32) -> Rect {
         let s = self.scale;
         let x = r.x + label_width(s);
-        Rect::new(x, r.y + 2 * s, w.min(r.x + r.w - x), r.h - 4 * s)
+        Rect::new(x, r.y + 2 * s, w.min(r.right() - x), r.h - 4 * s)
     }
 
     /// A row of tabs, one slot each; an empty slot (`None`) keeps its place,
@@ -225,7 +225,7 @@ impl Rows {
     pub(super) fn group(&mut self, title: &str, body: impl FnOnce(&mut Self)) {
         let s = self.scale;
         let (first, top) = (self.items.len(), self.y);
-        self.y += (CARD_HEAD + CARD_HEAD_GAP) * s;
+        self.y = card_content_top(self.y, s);
         body(self);
         let area = Rect::new(self.x, top, self.w, 0);
         let mut head = Vec::new();
@@ -299,7 +299,7 @@ fn card(items: &mut Vec<Item>, area: Rect, (top, bottom): (i32, i32), title: &st
     items.push(Item::new(None, rect, Kind::Card));
     let title_y = card_title_y(top, s);
     items.push(Item::text(area.x, title_y, fit(title, area.w, s), theme::text(), s));
-    top + (CARD_HEAD + CARD_HEAD_GAP) * s
+    card_content_top(top, s)
 }
 
 /// The track editor in `area`.
@@ -310,8 +310,7 @@ pub fn track_editor(view: &TrackView, state: &EditorState, area: Rect, scale: Sc
     // The cards go first, under their rows: the sound card's bottom is known
     // once its rows are placed.
     let mut cards = Vec::new();
-    let mut rows =
-        Rows { x: area.x, w: area.w, y: sound_top + (CARD_HEAD + CARD_HEAD_GAP) * s, scale: s, items: Vec::new() };
+    let mut rows = Rows { x: area.x, w: area.w, y: card_content_top(sound_top, s), scale: s, items: Vec::new() };
 
     // Sample bar: analysis, envelope with the decay end. Its place is kept
     // without a sample (a synth track), so the rows under it stay put when
@@ -374,6 +373,6 @@ pub fn track_editor(view: &TrackView, state: &EditorState, area: Rect, scale: Sc
 /// The track editor in `area` without a track: one card that says so.
 pub fn empty_track_editor(area: Rect, scale: Scale) -> Vec<Item> {
     let mut items = Vec::new();
-    card(&mut items, area, (area.y - CARD_TOP_PAD * scale, area.y + area.h + 2 * scale), "No track", scale);
+    card(&mut items, area, (area.y - CARD_TOP_PAD * scale, area.bottom() + 2 * scale), "No track", scale);
     items
 }

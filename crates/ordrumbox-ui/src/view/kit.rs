@@ -349,7 +349,7 @@ impl KitLayout {
     /// The auto-assign button of the table's row `row`, after its select.
     pub fn auto_rect(&self, row: usize) -> Rect {
         let select = self.instrument_rect(row);
-        Rect { x: select.x + select.w + 4 * self.scale, w: KIT_AUTO_W * self.scale, ..select }
+        Rect { x: select.right() + 4 * self.scale, w: KIT_AUTO_W * self.scale, ..select }
     }
 
     pub fn shown(&self) -> usize {

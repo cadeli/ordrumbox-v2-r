@@ -50,12 +50,12 @@ pub fn move_icon(zone: Rect, s: Scale) -> Rect {
 
 /// The resize icon in the middle of each edge of `zone`.
 fn edge_icons(zone: Rect, s: Scale) -> [(Grip, Rect); 4] {
-    let (mx, my) = (zone.x + zone.w / 2, zone.y + zone.h / 2);
+    let (mx, my) = zone.center();
     [
         (Grip::Left, (zone.x, my)),
-        (Grip::Right, (zone.x + zone.w, my)),
+        (Grip::Right, (zone.right(), my)),
         (Grip::Top, (mx, zone.y)),
-        (Grip::Bottom, (mx, zone.y + zone.h)),
+        (Grip::Bottom, (mx, zone.bottom())),
     ]
     .map(|(grip, at)| (grip, square(at, EDGE_SIDE * s)))
 }
@@ -71,14 +71,14 @@ pub fn grip_at(zone: Rect, x: i32, y: i32, s: Scale) -> Option<Grip> {
         return Some(grip);
     }
     let reach = EDGE_REACH * s;
-    let along_x = (zone.x - reach..=zone.x + zone.w + reach).contains(&x);
-    let along_y = (zone.y - reach..=zone.y + zone.h + reach).contains(&y);
+    let along_x = (zone.x - reach..=zone.right() + reach).contains(&x);
+    let along_y = (zone.y - reach..=zone.bottom() + reach).contains(&y);
     let near = |edge: i32, at: i32| (at - edge).abs() <= reach;
     // The far edges first: on a zone narrower than the reach, a drag grows it.
     [
-        (Grip::Right, along_y && near(zone.x + zone.w, x)),
+        (Grip::Right, along_y && near(zone.right(), x)),
         (Grip::Left, along_y && near(zone.x, x)),
-        (Grip::Bottom, along_x && near(zone.y + zone.h, y)),
+        (Grip::Bottom, along_x && near(zone.bottom(), y)),
         (Grip::Top, along_x && near(zone.y, y)),
     ]
     .into_iter()
@@ -102,7 +102,7 @@ fn draw_icon(canvas: &mut Canvas, r: Rect, s: Scale, paint: impl FnOnce(&mut Can
     canvas.fill_rect(r.x, r.y, r.w, r.h, theme::ZONE);
     let t = s.px();
     canvas.fill_rect(r.x + t, r.y + t, r.w - 2 * t, r.h - 2 * t, theme::bg());
-    paint(canvas, (r.x + r.w / 2, r.y + r.h / 2));
+    paint(canvas, r.center());
 }
 
 /// A two-headed arrow of half length `reach` (per scale unit) centred on

@@ -356,7 +356,7 @@ mod tests {
         let (width, height, scale) = SIZE;
         let center = |s: &Session, id: Id| {
             let item = panel::find(&s.panel_layout(width, height, scale).items, id).cloned().expect("shown");
-            (item.rect.x + item.rect.w / 2, item.rect.y + item.rect.h / 2)
+            item.rect.center()
         };
         let (x, y) = center(&s, Id::Tab(EditorTab::Loop));
         assert!(s.control_hover(SIZE, x, y));
@@ -393,10 +393,6 @@ mod tests {
         let mut session = Session::new(library, KitSet::empty(), Vec::new());
         session.set_size(SIZE);
         session
-    }
-
-    fn center(r: Rect) -> (i32, i32) {
-        (r.x + r.w / 2, r.y + r.h / 2)
     }
 
     #[test]
@@ -468,7 +464,7 @@ mod tests {
                 let bottom = (layout.items.iter())
                     .filter(|i| i.rect.x >= width - layout.right)
                     .filter(|i| !matches!(i.kind, Kind::Panel | Kind::Card))
-                    .map(|i| i.rect.y + i.rect.h)
+                    .map(|i| i.rect.bottom())
                     .max()
                     .unwrap();
                 assert!(bottom <= body.main_bottom, "scale {scale} tab {tab:?}/{sub:?}: {bottom}");
@@ -482,12 +478,12 @@ mod tests {
                         continue;
                     }
                     let r = item.rect;
-                    assert!(r.y + r.h <= body.main_bottom, "scale {scale}: {r:?}");
-                    assert!(r.x + r.w <= strip.x + strip.w, "scale {scale}: {r:?}");
+                    assert!(r.bottom() <= body.main_bottom, "scale {scale}: {r:?}");
+                    assert!(r.right() <= strip.right(), "scale {scale}: {r:?}");
                 }
             }
             let c = view::header_controls(scale);
-            let right = |r: panel::Rect| r.x + r.w;
+            let right = |r: panel::Rect| r.right();
             assert!(right(c.track_editor) <= width && right(c.note_editor) <= width, "scale {scale}");
         }
         // The constant is the tallest tab, not more: the window is no taller than it needs.
@@ -597,7 +593,7 @@ mod tests {
     #[test]
     fn the_tempo_knob_is_the_songs_in_song_mode_else_the_sessions() {
         let mut s = session();
-        let (x, y) = center(view::header_controls(Scale::ONE).bpm);
+        let (x, y) = view::header_controls(Scale::ONE).bpm.center();
         s.show_mode(PlayMode::Song);
         s.run(crate::menu::Command::NewSong);
         *s.chrome.widgets.entry_mut().unwrap().text_mut().unwrap() = "verse".into();
@@ -624,7 +620,7 @@ mod tests {
         let c = view::header_controls(Scale::ONE);
         // The tempo knob: the wheel steps it, a typed number sets it (its
         // right-click menu's "Type a value...").
-        let (x, y) = center(c.bpm);
+        let (x, y) = c.bpm.center();
         assert!(s.wheel(SIZE, x, y, 3, false, false));
         assert_eq!(s.editor.library().bpm, 103.0);
         s.mouse_down(SIZE, x, y, Button::Right, false);
@@ -633,7 +629,7 @@ mod tests {
         s.panel_key(SIZE, PanelKey::Enter, false, false);
         assert_eq!(s.editor.library().bpm, 140.0);
         // The beats list: 8.
-        let (x, y) = center(c.beats);
+        let (x, y) = c.beats.center();
         click(&mut s, x, y);
         for _ in 0..4 {
             s.panel_key(SIZE, PanelKey::Down, false, false);
@@ -641,7 +637,7 @@ mod tests {
         s.panel_key(SIZE, PanelKey::Enter, false, false);
         assert_eq!(s.pattern().unwrap().beat_count, 8);
         // EVOLVE's LED: every track in auto mode, the LED lit.
-        let (x, y) = center(view::live_bar(SIZE.0, SIZE.1, Scale::ONE).evolve);
+        let (x, y) = view::live_bar(SIZE.0, SIZE.1, Scale::ONE).evolve.center();
         click(&mut s, x, y);
         assert!(s.pattern().unwrap().tracks.iter().all(|t| t.auto_mode));
         let layout = s.panel_layout(SIZE.0, SIZE.1, Scale::ONE);
@@ -654,31 +650,31 @@ mod tests {
         let c = view::header_controls(Scale::ONE);
         // NEW, then DUP: two patterns more, the copy shown.
         let [.., new, dup, _] = c.pattern_buttons;
-        click(&mut s, center(new).0, center(new).1);
+        click(&mut s, new.center().0, new.center().1);
         s.mouse_up();
-        click(&mut s, center(dup).0, center(dup).1);
+        click(&mut s, dup.center().0, dup.center().1);
         s.mouse_up();
         assert_eq!((s.editor.library().patterns.len(), s.pattern_index), (3, 2));
         // ◄ and ►: the pattern before, the one after, one click each.
         let [previous, next, ..] = c.pattern_buttons;
-        click(&mut s, center(previous).0, center(previous).1);
+        click(&mut s, previous.center().0, previous.center().1);
         s.mouse_up();
         assert_eq!(s.pattern_index, 1);
-        click(&mut s, center(next).0, center(next).1);
+        click(&mut s, next.center().0, next.center().1);
         s.mouse_up();
         assert_eq!(s.pattern_index, 2);
         s.step_pattern(-2);
         // QUANT opens the quantize card over the whole pattern.
         let g = view::live_bar(SIZE.0, SIZE.1, Scale::ONE).generate;
         let quantize = g.edit_buttons[0];
-        click(&mut s, center(quantize).0, center(quantize).1);
+        click(&mut s, quantize.center().0, quantize.center().1);
         s.mouse_up();
         assert!(matches!(s.chrome.overlay, Some(super::super::session_overlay::Overlay::NoteTool(_))));
         s.chrome.overlay = None;
         // The key spin's ▲ and the scale chosen: written to the pattern, one
         // undo step each, no note changed.
         let lines = s.pattern().unwrap().tracks.clone();
-        s.wheel(SIZE, center(g.key).0, center(g.key).1, 1, false, false);
+        s.wheel(SIZE, g.key.center().0, g.key.center().1, 1, false, false);
         assert_eq!(generate::pattern_key(s.pattern().unwrap()), 1.0);
         assert_eq!(s.editor.history().next_undo(), Some("Set key → +1"));
         s.select(Id::PatternScale, "dorian");
@@ -686,7 +682,7 @@ mod tests {
         assert_eq!(s.pattern().unwrap().tracks, lines);
         // DRUMS: new drum lines, once: no track goes into auto mode.
         let drums = g.parts[0];
-        click(&mut s, center(drums).0, center(drums).1);
+        click(&mut s, drums.center().0, drums.center().1);
         s.mouse_up();
         assert_eq!(s.editor.history().next_undo(), Some("Generate drums"));
         assert!(s.pattern().unwrap().tracks.iter().all(|t| !t.auto_mode));
@@ -702,8 +698,8 @@ mod tests {
         };
         assert_eq!(led(&s), Some(Kind::Led { on: false }));
         let perform = bar.perform;
-        assert!(perform.x + perform.w < bar.title_x, "left of LIVE");
-        click(&mut s, center(perform).0, center(perform).1);
+        assert!(perform.right() < bar.title_x, "left of LIVE");
+        click(&mut s, perform.center().0, perform.center().1);
         s.mouse_up();
         assert!(s.perform_auto());
         assert_eq!(led(&s), Some(Kind::Led { on: true }));
@@ -753,7 +749,7 @@ mod tests {
         assert_eq!(s.pattern().unwrap().tracks, before);
         assert_eq!(s.editor.history().next_undo(), Some("Set style → reggae"));
         let (x, y) =
-            center(panel::find(&s.panel_layout(SIZE.0, SIZE.1, Scale::ONE).items, Id::GeneratePattern).unwrap().rect);
+            panel::find(&s.panel_layout(SIZE.0, SIZE.1, Scale::ONE).items, Id::GeneratePattern).unwrap().rect.center();
         click(&mut s, x, y);
         assert_eq!(s.message, "generated in reggae");
         let pattern = s.pattern().unwrap();
@@ -772,7 +768,7 @@ mod tests {
         assert_eq!(s.editor.history().next_undo(), Some("Measure Hits on KICK"));
         // ♫: a new line with three kicks, the third beat among them.
         let regenerate = panel::find(&s.panel_layout(SIZE.0, SIZE.1, Scale::ONE).items, Id::Regenerate).unwrap().rect;
-        let (x, y) = center(regenerate);
+        let (x, y) = regenerate.center();
         click(&mut s, x, y);
         let kick = s.track(0).unwrap();
         assert_eq!(kick.notes.len(), 3);
@@ -802,7 +798,7 @@ mod tests {
         assert!(s.track(0).unwrap().compose_lock);
         let kick = s.track(0).unwrap().clone();
         let (x, y) =
-            center(panel::find(&s.panel_layout(SIZE.0, SIZE.1, Scale::ONE).items, Id::GeneratePattern).unwrap().rect);
+            panel::find(&s.panel_layout(SIZE.0, SIZE.1, Scale::ONE).items, Id::GeneratePattern).unwrap().rect.center();
         click(&mut s, x, y);
         assert_eq!(s.pattern().unwrap().tracks.iter().find(|t| t.name == "KICK"), Some(&kick));
         assert_eq!(s.editor.history().next_undo(), Some("Generate \"p\""));

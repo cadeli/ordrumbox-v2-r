@@ -238,7 +238,7 @@ impl Modal {
             y += h;
         }
         y += LINE_H * scale;
-        let mut x = frame.x + frame.w - PAD * scale - self.buttons_width(scale);
+        let mut x = frame.right() - PAD * scale - self.buttons_width(scale);
         for button in &self.buttons {
             let w = Self::button_width(button, scale);
             let kind = Kind::Button { label: button.label.clone(), on: button.is_lit };
@@ -316,16 +316,12 @@ mod tests {
             .focus(focus)
     }
 
-    fn center(r: Rect) -> (i32, i32) {
-        (r.x + r.w / 2, r.y + r.h / 2)
-    }
-
     #[test]
     fn the_controls_are_numbered_rows_then_buttons() {
         let m = modal(0, 0);
         for index in 0..4 {
             let rect = m.control_rect(WINDOW, Scale::ONE, index).unwrap();
-            assert!(matches!(m.hit(WINDOW, Scale::ONE, center(rect)), Hit::Control { index: i, .. } if i == index));
+            assert!(matches!(m.hit(WINDOW, Scale::ONE, rect.center()), Hit::Control { index: i, .. } if i == index));
         }
         assert_eq!(m.control_rect(WINDOW, Scale::ONE, 4), None, "the text row is no control");
         assert_eq!(m.hit(WINDOW, Scale::ONE, (1, 1)), Hit::Outside);
@@ -336,7 +332,7 @@ mod tests {
         let m = modal(0, 0);
         let rect = m.control_rect(WINDOW, Scale::ONE, 0).unwrap();
         let [down, screen, up] = panel::spin_parts(rect, Scale::ONE);
-        let press = |r| match m.hit(WINDOW, Scale::ONE, center(r)) {
+        let press = |r: Rect| match m.hit(WINDOW, Scale::ONE, r.center()) {
             Hit::Control { press, .. } => press,
             hit => panic!("{hit:?}"),
         };

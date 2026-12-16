@@ -379,7 +379,7 @@ impl PickerLayout {
 
     /// The entry under `(x, y)`.
     pub fn entry_at(&self, picker: &Picker, x: i32, y: i32) -> Option<usize> {
-        if y < self.list_top || x < self.panel.x || x >= self.panel.x + self.panel.w {
+        if y < self.list_top || x < self.panel.x || x >= self.panel.right() {
             return None;
         }
         let row = row_at(y, self.list_top, self.row)?;
@@ -436,7 +436,7 @@ pub fn draw(canvas: &mut Canvas, picker: &Picker, layout: &PickerLayout) {
         canvas.text(x, y, &entry.label(), s, color);
     }
     let hint = "Enter or click again: open / choose   Backspace: up   a letter: jump   Esc: cancel";
-    canvas.text(x, layout.panel.y + layout.panel.h - 14 * s, hint, s, theme::muted());
+    canvas.text(x, layout.panel.bottom() - 14 * s, hint, s, theme::muted());
 }
 
 #[cfg(test)]

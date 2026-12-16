@@ -166,7 +166,7 @@ impl Session {
             }
         };
         items.push(button.skinned(Skin::Metal));
-        let x = rect.x + rect.w + 8 * scale;
+        let x = rect.right() + 8 * scale;
         items.push(Item::text(x, line.y + 3 * scale, text, theme::muted(), scale).skinned(Skin::Metal));
     }
 
@@ -441,10 +441,6 @@ mod tests {
         u16::try_from(fields.iter().position(|f| f == field).expect(field)).expect("few fields")
     }
 
-    fn center(r: Rect) -> (i32, i32) {
-        (r.x + r.w / 2, r.y + r.h / 2)
-    }
-
     #[test]
     fn opens_on_the_track_preset_and_edits_it() {
         let mut s = session();
@@ -455,7 +451,7 @@ mod tests {
         let spin = item(&s, |i| i.id == Some(Id::SynthField(wave)));
         assert!(matches!(spin.kind, Kind::Spin { selected: 0, .. }), "{:?}", spin.kind);
         let up = crate::panel::spin_parts(spin.rect, Scale::ONE)[2];
-        let (x, y) = center(up);
+        let (x, y) = up.center();
         click(&mut s, x, y);
         click(&mut s, x, y);
         let preset = s.synths.presets.get("b").unwrap();
@@ -465,7 +461,7 @@ mod tests {
         // A knob: VCO1's gain, with the wheel.
         let fi = field_index(&s, "vco1.gain");
         let knob = item(&s, |i| i.id == Some(Id::SynthField(fi)));
-        let (x, y) = center(knob.rect);
+        let (x, y) = knob.rect.center();
         s.wheel(SIZE, x, y, 2, false, false);
         assert_eq!(model::number(s.synths.presets.get("b").unwrap().as_object().unwrap(), "vco1.gain"), Some(0.52));
         // Revert: as it was.
@@ -520,17 +516,17 @@ mod tests {
             let (w, h) = crate::view::min_window_size(scale, crate::view::Shown::all());
             s.set_size((w, h, scale));
             let (built, layout) = s.synth_built((w, h, scale)).expect("the editor");
-            let (bottom, right) = (layout.area.y + layout.area.h, layout.area.x + layout.area.w);
+            let (bottom, right) = (layout.area.bottom(), layout.area.right());
             for group in model::groups(draft(&s)) {
                 assert!(built.cards.iter().any(|c| c.group == group), "scale {scale}: {group} shown");
             }
             for card in &built.cards {
-                let (end, side) = (card.rect.y + card.rect.h, card.rect.x + card.rect.w);
+                let (end, side) = (card.rect.bottom(), card.rect.right());
                 let at = format!("scale {scale}: {} ends at {end}, {side}", card.group);
                 assert!(end <= bottom && side <= right, "{at}");
             }
             let last = built.items.iter().rfind(|i| matches!(i.id, Some(Id::SynthButton(_)))).expect("the buttons");
-            assert!(last.rect.x + last.rect.w <= w, "the bar fits");
+            assert!(last.rect.right() <= w, "the bar fits");
         }
     }
 
@@ -560,7 +556,7 @@ mod tests {
         // Three clicks up: the fourth option, as the preset writes it.
         let fi = field_index(&s, "lfo2.sync");
         let spin = item(&s, |i| i.id == Some(Id::SynthField(fi)));
-        let (x, y) = center(crate::panel::spin_parts(spin.rect, Scale::ONE)[2]);
+        let (x, y) = crate::panel::spin_parts(spin.rect, Scale::ONE)[2].center();
         for _ in 0..3 {
             click(&mut s, x, y);
         }
@@ -576,7 +572,7 @@ mod tests {
         let spin = item(&s, |i| i.id == Some(Id::SynthField(fi)));
         assert!(matches!(&spin.kind, Kind::Spin { selected: 0, curve, .. } if !curve.is_empty()), "{:?}", spin.kind);
         let up = crate::panel::spin_parts(spin.rect, Scale::ONE)[2];
-        let (x, y) = center(up);
+        let (x, y) = up.center();
         click(&mut s, x, y);
         let preset = s.synths.presets.get("b").unwrap();
         assert_eq!(model::get(preset.as_object().unwrap(), "lfo.wave"), Some(&Value::from("triangle")));
@@ -591,7 +587,7 @@ mod tests {
         assert!(matches!(spin.kind, Kind::Spin { selected: 0, .. }), "{:?}", spin.kind);
         // Its ▲: 24 dB, written as a number; ▲ again goes no further.
         let up = crate::panel::spin_parts(spin.rect, Scale::ONE)[2];
-        let (x, y) = center(up);
+        let (x, y) = up.center();
         click(&mut s, x, y);
         click(&mut s, x, y);
         let preset = s.synths.presets.get("b").unwrap();
@@ -630,7 +626,7 @@ mod tests {
         };
         let shown_x = text_x(&s);
         let button = item(&s, |i| i.id == Some(Id::SynthButton(SynthButton::Use)));
-        let (x, y) = center(button.rect);
+        let (x, y) = button.rect.center();
         click(&mut s, x, y);
         let track = s.track(0).unwrap();
         assert!(track.use_synth && track.synth_preset.as_deref() == Some("a"));

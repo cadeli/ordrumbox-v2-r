@@ -133,7 +133,7 @@ mod tests {
         let (rect, selected) = cycle(&s);
         assert_eq!(selected, 0, "cycle 1");
         let screen = panel::spin_parts(rect, SIZE.2)[1];
-        let (x, y) = (screen.x + screen.w / 2, screen.y + screen.h / 2);
+        let (x, y) = screen.center();
         let steps_before = s.editor.history().undo_len();
         assert!(s.mouse_down(SIZE, x, y, Button::Left, false));
         assert!(s.chrome.widgets.dropdown().is_none(), "a press alone opens nothing yet");
@@ -158,7 +158,7 @@ mod tests {
         let mut s = session_on_the_note_editor();
         let (rect, _) = cycle(&s);
         let screen = panel::spin_parts(rect, SIZE.2)[1];
-        let (x, y) = (screen.x + screen.w / 2, screen.y + screen.h / 2);
+        let (x, y) = screen.center();
         s.mouse_down(SIZE, x, y, Button::Left, false);
         s.mouse_move(SIZE, x, y - 3, false);
         s.mouse_up();

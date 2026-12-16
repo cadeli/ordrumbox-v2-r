@@ -66,7 +66,7 @@ impl SpectrumBars {
         let count = BAND_COUNT as i32;
         let (gap, step) = (BAR_GAP * s, (SEGMENT + SEGMENT_GAP) * s);
         let segment_count = r.h / step.max(1);
-        let top = r.y + r.h - segment_count * step;
+        let top = r.bottom() - segment_count * step;
         for (i, (&band, &peak)) in (0..count).zip(self.bands.iter().zip(&self.peaks)) {
             let x = r.x + gap + i * (r.w - gap) / count;
             let w = r.x + gap + (i + 1) * (r.w - gap) / count - x - gap;

@@ -14,7 +14,7 @@ use crate::theme::{ZONE, ZONE_OPACITY};
 use crate::track_state::TrackState;
 use crate::view::{lock_marks, note_slice};
 use crate::zone_grips;
-use crate::{editors, piano_roll, theme};
+use crate::{editors, font, piano_roll, theme};
 use ordrumbox_core::note_positions::SubKind;
 use ordrumbox_core::pattern_engine::{loop_restart_step, played_steps};
 use ordrumbox_core::steps::{absolute_step, beat_ticks};
@@ -69,7 +69,7 @@ pub(super) fn draw_grid(canvas: &mut Canvas, pattern: &Pattern, view: &View, lay
     let add = layout.add_track_rect();
     canvas.fill_rect(add.x, add.y, add.w, add.h, theme::line());
     let label_x = add.x + (add.w - text_width(ADD_TRACK_LABEL, scale)) / 2;
-    canvas.text(label_x, add.y + (add.h - 8 * scale) / 2, ADD_TRACK_LABEL, scale, theme::text());
+    canvas.text(label_x, add.text_top(scale), ADD_TRACK_LABEL, scale, theme::text());
 
     draw_scroll_bar(canvas, layout);
     if let Some(bar) = layout.row_bar() {
@@ -206,7 +206,7 @@ fn draw_switch_box(canvas: &mut Canvas, r: Rect, label: &str, lit: Option<Rgb>, 
     if is_taken_back {
         // Taken back from its lane: a corner mark, as on the panels' controls.
         let mark = (r.w / 3).max(1);
-        canvas.fill_rect(r.x + r.w - mark, r.y, mark, mark, theme::TAKEN_BACK);
+        canvas.fill_rect(r.right() - mark, r.y, mark, mark, theme::TAKEN_BACK);
     }
 }
 
@@ -216,16 +216,17 @@ fn draw_switch_box(canvas: &mut Canvas, r: Rect, label: &str, lit: Option<Rgb>, 
 /// sets the lines, so the name never moves with the sound.
 fn draw_track_name(canvas: &mut Canvas, track: &Track, i: usize, y: i32, color: Rgb, view: &View, layout: &Layout) {
     let scale = layout.scale;
-    let sound_h = 8 * scale + 2 * scale;
-    let lines = usize::try_from((layout.row - 8 * layout.scale) / sound_h.max(1)).unwrap_or(0).min(2);
-    let label_y = y + (layout.row - 8 * layout.scale - lines as i32 * sound_h) / 2;
+    let text_h = font::SIZE * scale;
+    let sound_h = text_h + 2 * scale;
+    let lines = usize::try_from((layout.row - text_h) / sound_h.max(1)).unwrap_or(0).min(2);
+    let label_y = y + (layout.row - text_h - lines as i32 * sound_h) / 2;
     if let Some(sound) = view.sounds.get(i) {
         let width = layout.volume_x - layout.name_x - 4 * scale;
         let chars = usize::try_from(width / char_width(scale).max(1)).unwrap_or(0);
         let shown = [(&sound.source, theme::disabled()), (&sound.name, theme::muted())];
         for (line, (text, color)) in shown[2 - lines..].iter().enumerate() {
             let text: String = text.chars().take(chars).collect();
-            let line_y = label_y + 8 * layout.scale + 2 * scale + line as i32 * sound_h;
+            let line_y = label_y + sound_h + line as i32 * sound_h;
             canvas.text(layout.name_x, line_y, &text, scale, *color);
         }
     }
@@ -300,7 +301,7 @@ pub(super) fn draw_note_cell(canvas: &mut Canvas, cell: Rect, note: &Note, gap: 
     let fill = ((f64::from(cell.h) * velocity.max(MIN_NOTE_FILL)).round() as i32).clamp(1, cell.h);
     let color = theme::note(note_color(note), velocity);
     let radius = 2 * gap;
-    canvas.fill_rounded_gradient(cell.x, cell.y + cell.h - fill, cell.w, fill, note_gradient(color, false), radius);
+    canvas.fill_rounded_gradient(cell.x, cell.bottom() - fill, cell.w, fill, note_gradient(color, false), radius);
 }
 
 /// The light-to-dark gradient of a note of `color`, lighter while it plays;

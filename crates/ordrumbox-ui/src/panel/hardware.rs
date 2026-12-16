@@ -51,6 +51,13 @@ pub(crate) fn column_width(min_w: i32, label: &str, s: Scale) -> i32 {
 pub(crate) fn card_title_y(card_top: i32, s: Scale) -> i32 {
     card_top + (CARD_HEAD - crate::font::SIZE) * s / 2 + s.px()
 }
+
+/// Where the controls of a card whose top is `card_top` start: under its
+/// title band and the gap after it.
+#[must_use]
+pub(crate) fn card_content_top(card_top: i32, s: Scale) -> i32 {
+    card_top + (CARD_HEAD + CARD_HEAD_GAP) * s
+}
 /// Where a knob's travel starts, and how far it turns, in degrees.
 const KNOB_START: f64 = 135.0;
 const KNOB_SWEEP: f64 = 270.0;
@@ -123,7 +130,7 @@ pub(crate) fn draw_card(canvas: &mut Canvas, r: Rect, head_h: Option<i32>, bypas
     let (t, cards) = (s.px(), Cards::current());
     let body = if bypassed { cards.body_off } else { cards.body };
     fill_rounded(canvas, r, cards.edge, CARD_RADIUS * s);
-    fill_rounded(canvas, inset(r, t), body, CARD_RADIUS * s - t);
+    fill_rounded(canvas, r.inset(t), body, CARD_RADIUS * s - t);
     if let Some(h) = head_h {
         let inset_x = HEAD_LINE_INSET * s;
         canvas.fill_rect(r.x + inset_x, r.y + t + h, r.w - 2 * inset_x, t, cards.edge);
@@ -143,11 +150,6 @@ pub(crate) fn draw_screen(canvas: &mut Canvas, r: Rect, s: Scale) {
 /// `r` filled in `color`, its corners rounded by `radius`.
 fn fill_rounded(canvas: &mut Canvas, r: Rect, color: Rgb, radius: i32) {
     canvas.fill_rounded_gradient(r.x, r.y, r.w, r.h, (color, color), radius);
-}
-
-/// `r` shrunk by `t` on every side.
-fn inset(r: Rect, t: i32) -> Rect {
-    Rect::new(r.x + t, r.y + t, r.w - 2 * t, r.h - 2 * t)
 }
 
 /// Draw `item` in its hardware skin; false for a kind the skin leaves to
@@ -209,9 +211,9 @@ pub(super) fn draw_item(canvas: &mut Canvas, item: &Item, s: Scale) -> bool {
         Kind::Select { labels, selected, .. } => {
             draw_screen(canvas, r, s);
             let label = labels.get(*selected).map_or("", String::as_str);
-            let ty = r.y + (r.h - 8 * s) / 2;
+            let ty = r.text_top(s);
             canvas.text(r.x + 4 * s, ty, &fit(label, r.w - 16 * s, s), s, LCD_TEXT);
-            canvas.text(r.x + r.w - 10 * s, ty, MENU_MARK, s, LCD_DIM);
+            canvas.text(r.right() - 10 * s, ty, MENU_MARK, s, LCD_DIM);
         }
         _ => return false,
     }
@@ -303,7 +305,7 @@ fn draw_spin(canvas: &mut Canvas, r: Rect, (labels, selected): (&[String], usize
     let (t, cards) = (s.px(), Cards::current());
     let [down, screen, up] = spin_parts(r, s);
     draw_screen(canvas, screen, s);
-    let inside = inset(screen, 2 * t);
+    let inside = screen.inset(2 * t);
     if curve.is_empty() {
         let label = labels.get(selected).map_or("", String::as_str);
         draw_label_under(canvas, inside, inside.y + (inside.h - crate::font::SIZE * s) / 2, label, LCD_TEXT, s);
@@ -333,7 +335,7 @@ fn draw_nav(canvas: &mut Canvas, r: Rect, label: &str, active: bool, s: Scale) {
     draw_key(canvas, r, label, colors, s);
     if active {
         let (t, inset_x) = (s.px(), 3 * s);
-        canvas.fill_rect(r.x + inset_x, r.y + r.h - 2 * t, r.w - 2 * inset_x, 2 * t, theme::ACCENT);
+        canvas.fill_rect(r.x + inset_x, r.bottom() - 2 * t, r.w - 2 * inset_x, 2 * t, theme::ACCENT);
     }
 }
 

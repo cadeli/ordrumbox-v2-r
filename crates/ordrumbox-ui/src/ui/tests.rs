@@ -243,7 +243,7 @@ fn a_click_on_the_toast_hides_it_at_once() {
     assert!(!ui.session.toast_click((width, height, scale), toast.x - 1, toast.y));
     assert!(ui.session.flash_until().is_some());
     // On it: it goes, the message stays on the status line.
-    let at = (toast.x + toast.w / 2, toast.y + toast.h / 2);
+    let at = toast.center();
     assert!(ui.input(|ui| ui.session.toast_click((width, height, scale), at.0, at.1)));
     assert_eq!(ui.session.flash_until(), None);
     assert_eq!(ui.session.message(), "select a track first");
@@ -279,11 +279,11 @@ fn toasts_stack_upwards_up_to_five_and_a_click_hides_one() {
     let bottom = frame::live_bar_top(height, scale) - frame::margin(scale) / 2;
     let newest = view::toast_rect(width, "five", bottom, scale);
     let above = view::toast_rect(width, "six", newest.y - view::toast_gap(scale), scale);
-    assert_eq!(newest.y + newest.h, bottom);
-    assert!(above.y + above.h < newest.y);
+    assert_eq!(newest.bottom(), bottom);
+    assert!(above.bottom() < newest.y);
 
     // A click on the one above hides it alone.
-    let at = (above.x + above.w / 2, above.y + above.h / 2);
+    let at = above.center();
     assert!(ui.input(|ui| ui.session.toast_click((width, height, scale), at.0, at.1)));
     assert_eq!(ui.session.toast_texts(), ["three", "four", "five", "five"]);
 

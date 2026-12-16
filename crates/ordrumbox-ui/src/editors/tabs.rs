@@ -138,7 +138,7 @@ fn strip_cartridge(rows: &mut Rows, (led, on): (Id, bool), name: &str, knob_rows
     let frame = Rect::new(rows.x - pad, rows.y - s.px(), rows.w + 2 * pad, knob_rows * knob_row_h(s) + 2 * s);
     let head = Rect::new(rows.x, rows.y + 2 * s, label_width(s) - 4 * s, CARTRIDGE_LINE_H * s);
     rows.cartridge_head(frame, head, (led, on), name);
-    Rect::new(head.x, head.y + head.h + 4 * s, head.w, head.h)
+    Rect::new(head.x, head.bottom() + 4 * s, head.w, head.h)
 }
 
 /// The sound tab: the voice's switches, then the sample's or the synth's controls.
@@ -175,7 +175,7 @@ fn sample_group(rows: &mut Rows, view: &TrackView) {
         Rect::new(r.x, r.y, LED_W * s, r.h),
         Kind::Led { on: track.auto_assign },
     ));
-    rows.items.push(Item::text(r.x + (LED_W + 2) * s, r.y + (r.h - 8 * s) / 2, "auto sample", theme::text(), s));
+    rows.items.push(Item::text(r.x + (LED_W + 2) * s, r.text_top(s), "auto sample", theme::text(), s));
     let r = rows.row();
     rows.label(r, "Instrument", None, false);
     rows.items.push(Item::new(Some(Id::Instrument), rows.field(r, r.w), view.instruments.kind()));
@@ -183,7 +183,7 @@ fn sample_group(rows: &mut Rows, view: &TrackView) {
     let r = rows.row();
     rows.label(r, "Sample", None, false);
     let field = rows.field(r, r.w);
-    let load = Rect::new(field.x + field.w - LOAD_W * s, field.y, LOAD_W * s, field.h);
+    let load = Rect::new(field.right() - LOAD_W * s, field.y, LOAD_W * s, field.h);
     let choice_field = Rect::new(field.x, field.y, field.w - (LOAD_W + 4) * s, field.h);
     rows.items.push(Item::new(Some(Id::Sample), choice_field, view.samples.kind()));
     let button = Kind::Button { label: format!("File{}", font::ELLIPSIS), on: false };
@@ -222,9 +222,9 @@ fn synth_cartridge(rows: &mut Rows, view: &TrackView) {
     rows.cartridge_head(frame, r, (Id::SynthOn, on), "SYNTH");
     // The screen and its arrows line up with the fields of the rows above.
     let x = frame.x + label_width(s);
-    let line = Rect::new(x, r.y + s.px(), r.x + r.w - x, r.h - 2 * s);
+    let line = Rect::new(x, r.y + s.px(), r.right() - x, r.h - 2 * s);
     rows.screen_arrows(line, (Id::Synth, view.synths.screen(on)), Id::SynthStep);
-    rows.y = frame.y + frame.h + 2 * s;
+    rows.y = frame.bottom() + 2 * s;
 }
 
 /// The LFO tab: the five targets one under the other, each a cartridge of

@@ -110,12 +110,12 @@ mod tests {
         let card =
             |group: &str| built.cards.iter().find(|c| c.group == group).unwrap_or_else(|| panic!("{group}")).rect;
         let oscillators = card(Family::Oscillators.name());
-        let mut left = oscillators.x + oscillators.w;
+        let mut left = oscillators.right();
         for group in COLUMN_GROUPS.iter().take(2).map(|(group, _)| *group) {
             let r = card(group);
             assert_eq!((r.y, r.h), (oscillators.y, oscillators.h), "{group}: in the oscillators' row");
             assert!(r.x > left, "{group}: right of the card before");
-            left = r.x + r.w;
+            left = r.right();
             let controls: Vec<Rect> =
                 model::fields(&d, group).iter().map(|path| field_item(&built.items, &fields, path).rect).collect();
             assert_eq!(controls.len(), 3, "{group}");
@@ -124,7 +124,10 @@ mod tests {
                 let middle = |c: Rect| 2 * c.x + c.w;
                 assert!((middle(pair[0]) - middle(pair[1])).abs() <= 2, "{group}: centred in one column");
             }
-            assert!(controls.iter().all(|c| c.x >= r.x && c.x + c.w <= r.x + r.w && c.y + c.h <= r.y + r.h), "{group}");
+            assert!(
+                controls.iter().all(|c| c.x >= r.x && c.right() <= r.right() && c.bottom() <= r.bottom()),
+                "{group}"
+            );
         }
     }
 
@@ -140,10 +143,10 @@ mod tests {
         let rect = |path: &str| field_item(&built.items, &fields, path).rect;
         let (mix, freq, q) = (rect("noise.mix"), rect("noise.filterFreq"), rect("noise.filterQ"));
         assert_eq!((freq.y, q.y), (mix.y, mix.y), "one line: the level, the frequency, the resonance");
-        assert!(mix.x + mix.w < freq.x && freq.x + freq.w < q.x, "in this order");
+        assert!(mix.right() < freq.x && freq.right() < q.x, "in this order");
         let (kind, mode, rate) = (rect("noise.filterType"), rect("noise.mode"), rect("noise.rate"));
-        assert!(kind.y >= mix.y + mix.h, "the second line");
-        assert!(kind.x + kind.w <= mode.x && mode.x + mode.w <= rate.x, "the filter's type, the mode, the rate");
+        assert!(kind.y >= mix.bottom(), "the second line");
+        assert!(kind.right() <= mode.x && mode.right() <= rate.x, "the filter's type, the mode, the rate");
         assert!(card.h <= HEAD_H + 2 * QUIET_H + 2 * PAD_Y, "two lines high, {card:?}");
     }
 }

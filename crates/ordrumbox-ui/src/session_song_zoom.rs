@@ -123,7 +123,7 @@ mod tests {
         let total = s.song_measure_total(&layout);
         let end = bar.x + bar.w * shown as i32 / total as i32 - 1;
         assert!(s.song_click(SIZE, end, bar.y + 2, Button::Left));
-        assert!(s.mouse_move(SIZE, bar.x + bar.w, bar.y + 2, false));
+        assert!(s.mouse_move(SIZE, bar.right(), bar.y + 2, false));
         let layout = s.song_layout(SIZE);
         assert!(layout.visible_measures() >= 64, "{}", layout.visible_measures());
         assert_eq!(s.song_panel.scroll.0, 0);

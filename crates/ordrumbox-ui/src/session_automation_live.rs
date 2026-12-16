@@ -157,7 +157,7 @@ impl Session {
                 };
                 self.is_track_taken_back(t, target).then(|| {
                     let r = item.rect;
-                    Item::new(None, Rect::new(r.x + r.w - size, r.y, size, size), Kind::Mark { color: TAKEN_BACK })
+                    Item::new(None, Rect::new(r.right() - size, r.y, size, size), Kind::Mark { color: TAKEN_BACK })
                 })
             })
             .collect();

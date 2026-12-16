@@ -321,8 +321,8 @@ mod tests {
         let layout = s.grid_layout(SIZE).expect("the grid is shown");
         let lane = layout.lane_rect();
         let x = layout.cell_rect(0, beat, 0, s.track(0).unwrap()).unwrap().x + 2;
-        let y = lane.y + lane.h - (fraction * f64::from(lane.h)) as i32;
-        (x, y.min(lane.y + lane.h - 1))
+        let y = lane.bottom() - (fraction * f64::from(lane.h)) as i32;
+        (x, y.min(lane.bottom() - 1))
     }
 
     fn velocities(s: &Session, t: usize) -> Vec<f64> {
@@ -411,16 +411,16 @@ mod tests {
         let list = before.lane_list_rect();
         let name = before.lane_name_rect();
         let lane = before.lane_rect();
-        assert!(name.y >= lane.y && name.y + name.h == list.y, "above the list, beside the bars");
+        assert!(name.y >= lane.y && name.bottom() == list.y, "above the list, beside the bars");
         assert!(lane.y >= before.add_track_rect().y + before.add_track_rect().h, "under the add-track button");
-        assert!(lane.y <= list.y && lane.y + lane.h == list.y + list.h);
+        assert!(lane.y <= list.y && lane.bottom() == list.bottom());
         for _ in 0..12 {
             s.add_track_named("CLAP");
         }
         let after = s.grid_layout(SIZE).expect("the grid is shown");
         let (lane_after, list_after) = (after.lane_rect(), after.lane_list_rect());
         assert!(lane_after.y > lane.y, "down with the rows");
-        assert_eq!(list_after.y + list_after.h, lane_after.y + lane_after.h, "the list at the bars' foot");
+        assert_eq!(list_after.bottom(), lane_after.bottom(), "the list at the bars' foot");
         assert_eq!(after.lane_name_rect().y + name.h, list_after.y, "the name above the list");
         assert!(lane_after.h <= lane.h && lane_after.h >= list.h);
         assert!(lane_after.y >= after.add_track_rect().y + after.add_track_rect().h);
@@ -433,7 +433,7 @@ mod tests {
         let layout = s.grid_layout((width, height, scale)).expect("the grid is shown");
         let lane = layout.lane_rect();
         assert_eq!(lane.h, crate::view::MAX_LANE * scale, "no taller than its cap");
-        assert_eq!(lane.y + lane.h, layout.lane_list_rect().y + layout.lane_list_rect().h, "the list at its foot");
+        assert_eq!(lane.bottom(), layout.lane_list_rect().y + layout.lane_list_rect().h, "the list at its foot");
         let under = layout.add_track_rect().y + layout.add_track_rect().h;
         assert!(lane.y >= under && lane.y - under < 10 * scale, "just under the add-track button");
     }
@@ -523,7 +523,7 @@ mod tests {
         let mut s = session();
         let before = s.grid_layout(SIZE).unwrap();
         let edge = before.lane_edge_rect();
-        let (x, y) = (edge.x + edge.w / 2, edge.y + edge.h / 2);
+        let (x, y) = edge.center();
         assert!(s.grid_lane_resize_press(SIZE, x, y));
         assert!(s.grid_lane_resize_move(y + 40), "going down makes it taller");
         s.mouse_up();

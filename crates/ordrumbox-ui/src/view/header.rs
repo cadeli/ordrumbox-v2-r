@@ -10,7 +10,7 @@
 use crate::canvas::text_width;
 use crate::frame::{HEADER_CONTROLS_HEIGHT, content_top, margin};
 use crate::image::LOGO;
-use crate::panel::hardware::{CARD_HEAD, CARD_HEAD_GAP, CARD_PAD, column_width};
+use crate::panel::hardware::{CARD_HEAD, CARD_PAD, card_content_top, column_width};
 use crate::panel::{Rect, ViewButton};
 use crate::scale::Scale;
 use ordrumbox_core::Macro;
@@ -190,7 +190,7 @@ impl Cards {
 
     /// The top of row `line` (0 or 1) of controls.
     pub(super) fn row_y(&self, line: usize) -> i32 {
-        self.content_top() + ROW_TOPS[line.min(1)] * self.s
+        card_content_top(self.top, self.s) + ROW_TOPS[line.min(1)] * self.s
     }
 
     /// A column whose controls end at `right`.
@@ -208,11 +208,6 @@ impl Cards {
         self.x += (CARD_PAD - COLUMN_GAP) * self.s;
         self.cards.push(Rect::new(self.card_x, self.top, self.x - self.card_x, card_height(self.s)));
         self.x += CARD_GAP * self.s;
-    }
-
-    /// Where a card's controls start: under its title band.
-    fn content_top(&self) -> i32 {
-        self.top + (CARD_HEAD + CARD_HEAD_GAP) * self.s
     }
 
     /// A row of controls `widths` wide (at scale 1) at the column's left,
@@ -235,7 +230,7 @@ impl Cards {
         bottom: [i32; B],
     ) -> ([Rect; A], [Rect; B]) {
         let (top, bottom) = (self.row(0, top), self.row(1, bottom));
-        let right = top.iter().chain(&bottom).map(|r| r.x + r.w).max().unwrap_or(self.x);
+        let right = top.iter().chain(&bottom).map(|r| r.right()).max().unwrap_or(self.x);
         self.end_column(right);
         (top, bottom)
     }
@@ -244,7 +239,7 @@ impl Cards {
     pub(super) fn knob(&mut self, label: &str, min_w: i32) -> Rect {
         let s = self.s;
         let w = column_width(min_w, label, s);
-        let rect = Rect::new(self.x, self.content_top(), w, KNOB_H * s);
+        let rect = Rect::new(self.x, card_content_top(self.top, self.s), w, KNOB_H * s);
         self.x += w + COLUMN_GAP * s;
         rect
     }
@@ -264,7 +259,7 @@ pub fn header_controls(scale: Scale) -> HeaderControls {
     let logo_h = LOGO_HEIGHT * s;
     let logo_y = top + METAL_PAD * s + (card_height(s) - logo_h) / 2;
     let logo = Rect::new(metal_x + METAL_PAD * s, logo_y, LOGO.width_for(logo_h), logo_h);
-    let x = logo.x + logo.w + LOGO_GAP * s;
+    let x = logo.right() + LOGO_GAP * s;
     let mut c = Cards::new(s, x, top + METAL_PAD * s);
 
     c.open();
@@ -299,7 +294,7 @@ pub fn header_controls(scale: Scale) -> HeaderControls {
 
     let cards: [Rect; HeaderCard::ALL.len()] = std::array::from_fn(|i| c.cards.get(i).copied().unwrap_or_default());
     let last = cards[cards.len() - 1];
-    let right = last.x + last.w + METAL_PAD * s;
+    let right = last.right() + METAL_PAD * s;
     let metal = Rect::new(metal_x, top, right - metal_x, HEADER_CONTROLS_HEIGHT * s);
     let transport = cards[HeaderCard::Transport as usize];
     let band_y = transport.y + (CARD_HEAD - BAND_CONTROL_H) / 2 * s;
@@ -345,7 +340,7 @@ impl HeaderControls {
     /// list and the beats.
     #[must_use]
     pub fn song(&self) -> Rect {
-        Rect::new(self.pattern.x, self.pattern.y, self.beats.x + self.beats.w - self.pattern.x, self.pattern.h)
+        Rect::new(self.pattern.x, self.pattern.y, self.beats.right() - self.pattern.x, self.pattern.h)
     }
 
     /// Where the title of `card` starts: `pad` into the card.
@@ -364,8 +359,8 @@ impl HeaderControls {
     #[must_use]
     pub fn spectrum(&self, s: Scale) -> Rect {
         let card = self.card(HeaderCard::Spectrum);
-        let top = card.y + (CARD_HEAD + CARD_HEAD_GAP) * s;
-        let bottom = card.y + card.h - CARD_PAD * s;
+        let top = card_content_top(card.y, s);
+        let bottom = card.bottom() - CARD_PAD * s;
         Rect::new(card.x + CARD_PAD * s, top, (card.w - 2 * CARD_PAD * s).max(0), (bottom - top).max(0))
     }
 
@@ -373,6 +368,6 @@ impl HeaderControls {
     /// the margin.
     #[must_use]
     pub fn width(&self, scale: Scale) -> i32 {
-        self.metal.x + self.metal.w + margin(scale)
+        self.metal.right() + margin(scale)
     }
 }

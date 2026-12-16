@@ -59,5 +59,5 @@ fn draw_button(canvas: &mut Canvas, r: Rect, label: &str, layout: &SongLayout) {
     canvas.fill_rect(r.x, r.y, r.w, r.h, theme::line());
     let label = fit(label, r.w, s);
     let x = r.x + (r.w - text_width(&label, s)).max(0) / 2;
-    canvas.text(x, r.y + (r.h - 8 * s) / 2, &label, s, theme::text());
+    canvas.text(x, r.text_top(s), &label, s, theme::text());
 }

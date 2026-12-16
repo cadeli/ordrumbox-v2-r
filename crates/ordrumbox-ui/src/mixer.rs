@@ -163,13 +163,13 @@ impl MixerLayout {
         let edge = EDGE_MARGIN * s;
         let area = Rect::new(region.x + edge, region.y + edge, (region.w - 2 * edge).max(0), (region.h - edge).max(0));
         let (strip_w, gap, section_gap) = (STRIP_WIDTH * s, STRIP_GAP * s, SECTION_GAP * s);
-        let area_bottom = area.y + area.h;
+        let area_bottom = area.bottom();
         let spectrum_top = area_bottom - spectrum_height(area.h, s);
         let strips_bottom = spectrum_top - SPECTRUM_GAP * s - SCROLL_HEIGHT * s;
         let fader_h = fader_height(area.y, strips_bottom, spectrum_top, area_bottom, s);
         // From the right: the master, the reverb, the echo, then the tracks in what is left.
         let master_w = MASTER_COLUMNS * strip_w;
-        let right = area.x + area.w;
+        let right = area.right();
         let master_x = right - master_w;
         let reverb_x = master_x - section_gap - strip_w;
         let echo_x = reverb_x - gap - strip_w;
@@ -268,7 +268,7 @@ fn fader_rect(x: i32, w: i32, top: i32, h: i32, s: Scale) -> Rect {
 /// The line of the value of `fader`, under it.
 #[must_use]
 pub fn value_line(fader: Rect, s: Scale) -> Rect {
-    Rect::new(fader.x, fader.y + fader.h, fader.w, VALUE_LINE * s)
+    Rect::new(fader.x, fader.bottom(), fader.w, VALUE_LINE * s)
 }
 
 /// The name of a strip in `back`, in its card's title band.
@@ -289,7 +289,7 @@ fn fader_beside_meter(w: i32, s: Scale) -> i32 {
 /// The meter beside a fader.
 fn meter_rect(fader: Rect, s: Scale) -> Rect {
     let (top, h) = crate::panel::fader_bar(fader, s);
-    Rect::new(fader.x + fader.w, top, METER_WIDTH * s, h)
+    Rect::new(fader.right(), top, METER_WIDTH * s, h)
 }
 
 fn track_strip(track: usize, back: Rect, fader_h: i32, s: Scale) -> TrackStrip {
@@ -337,7 +337,7 @@ fn master_strip(back: Rect, fader_back: Rect, fader_h: i32, s: Scale) -> MasterS
     // Under the knobs, the curve beside the button.
     let plots_right = back.x + MASTER_COLUMNS * column - 4 * s;
     let curve_x = bypass.x + bw + 8 * s;
-    let curve_h = (CURVE_SIZE.1 * s).min(back.y + back.h - 4 * s - (row3 + 2 * s)).max(0);
+    let curve_h = (CURVE_SIZE.1 * s).min(back.bottom() - 4 * s - (row3 + 2 * s)).max(0);
     let curve = Rect::new(curve_x, row3 + 2 * s, (CURVE_SIZE.0 * s).min(plots_right - curve_x).max(0), curve_h);
     let fader_w = fader_beside_meter(column, s);
     let fader = Rect::new(fader_back.x + 2 * s, fader_back.y + SPECTRUM_MARGIN * s, fader_w, fader_h);
@@ -404,9 +404,9 @@ pub(crate) fn draw_meter(canvas: &mut Canvas, r: Rect, level: f32) {
         return;
     }
     let hot = (meter_fraction(db_to_gain(METER_HOT_DB)) * f64::from(r.h)) as i32;
-    canvas.fill_rect(r.x, r.y + r.h - lit, r.w, lit, METER);
+    canvas.fill_rect(r.x, r.bottom() - lit, r.w, lit, METER);
     if lit > hot {
-        canvas.fill_rect(r.x, r.y + r.h - lit, r.w, lit - hot, METER_HOT);
+        canvas.fill_rect(r.x, r.bottom() - lit, r.w, lit - hot, METER_HOT);
     }
 }
 
@@ -437,7 +437,7 @@ mod tests {
             .chain([layout.master.back])
             .collect();
         assert!(backs.windows(2).all(|w| w[0].x + w[0].w <= w[1].x), "no strip over another");
-        assert!(backs.iter().all(|b| b.x >= AREA.x && b.x + b.w <= AREA.x + AREA.w && b.y + b.h <= AREA.y + AREA.h));
+        assert!(backs.iter().all(|b| b.x >= AREA.x && b.right() <= AREA.right() && b.bottom() <= AREA.bottom()));
         // Every fader starts at the same height, and is as tall as the master's.
         let faders: Vec<i32> =
             layout.tracks.iter().map(|t| t.fader.y).chain(layout.returns.iter().map(|r| r.fader.y)).collect();
@@ -456,8 +456,8 @@ mod tests {
             let layout = MixerLayout::new(area, 20, 0, Scale::ONE);
             let strip = value_line(layout.tracks[0].fader, Scale::ONE);
             let master = value_line(layout.master.fader, Scale::ONE);
-            let under_strip = layout.tracks[0].back.y + layout.tracks[0].back.h - (strip.y + strip.h);
-            let under_master = layout.master.fader_back.y + layout.master.fader_back.h - (master.y + master.h);
+            let under_strip = layout.tracks[0].back.y + layout.tracks[0].back.h - (strip.bottom());
+            let under_master = layout.master.fader_back.bottom() - (master.bottom());
             assert!((4..=5).contains(&under_strip), "{area:?}: {under_strip}");
             assert!((SPECTRUM_MARGIN..=SPECTRUM_MARGIN + 1).contains(&under_master), "{area:?}: {under_master}");
         }
@@ -465,37 +465,37 @@ mod tests {
         for strip in &layout.tracks {
             let [first, .., last] = strip.fx;
             assert!(strip.fx.windows(2).all(|w| w[0].x + w[0].w <= w[1].x && w[0].y == w[1].y), "a row of LEDs");
-            assert!(first.x >= strip.back.x && last.x + last.w <= strip.back.x + strip.back.w, "{strip:?}");
-            assert!(first.y >= strip.mute.y + strip.mute.h && first.y + first.h < strip.fader.y, "{strip:?}");
+            assert!(first.x >= strip.back.x && last.right() <= strip.back.right(), "{strip:?}");
+            assert!(first.y >= strip.mute.bottom() && first.bottom() < strip.fader.y, "{strip:?}");
         }
         assert_eq!(layout.returns[0].knobs.len(), 4, "time, feedback, tone, to reverb");
         assert_eq!(layout.returns[1].knobs.len(), 3, "size, damping, spring");
         let m = layout.master;
         let spectrum = layout.spectrum;
         assert!(m.curve.w > 40 && m.curve.h > 40 && spectrum.h > 90, "{m:?}");
-        assert!(m.curve.y + m.curve.h <= m.back.y + m.back.h, "the curve in the master strip");
+        assert!(m.curve.bottom() <= m.back.bottom(), "the curve in the master strip");
         // The taller graph, inset on all four sides, under every strip and the scroll row.
         let margin = SPECTRUM_MARGIN;
         assert_eq!(spectrum.x, AREA.x + EDGE_MARGIN + margin, "a margin at the left");
         assert_eq!(spectrum.y, m.fader_back.y + margin);
-        assert_eq!(spectrum.x + spectrum.w, m.fader_back.x - STRIP_GAP - margin);
-        assert_eq!(spectrum.y + spectrum.h, AREA.y + AREA.h - margin);
+        assert_eq!(spectrum.right(), m.fader_back.x - STRIP_GAP - margin);
+        assert_eq!(spectrum.bottom(), AREA.bottom() - margin);
         let bar = layout.scroll_bar;
-        assert!(backs.iter().all(|b| b.y + b.h <= bar.y) && bar.y + bar.h <= spectrum.y);
+        assert!(backs.iter().all(|b| b.bottom() <= bar.y) && bar.bottom() <= spectrum.y);
         assert_eq!(
-            (bar.x, bar.x + bar.w),
+            (bar.x, bar.right()),
             (AREA.x + EDGE_MARGIN, layout.returns[0].back.x - SECTION_GAP),
             "under the track strips"
         );
-        assert!(spectrum.x + spectrum.w <= m.fader.x && m.fader.y + m.fader.h > spectrum.y, "{m:?}");
+        assert!(spectrum.right() <= m.fader.x && m.fader.bottom() > spectrum.y, "{m:?}");
         let value = value_line(m.fader, Scale::ONE);
         assert_eq!(m.fader.y, spectrum.y, "the master's fader at the graph's top");
-        assert!(value.y + value.h <= spectrum.y + spectrum.h, "its value inside the graph's margin");
-        assert_eq!(m.fader_back.x + m.fader_back.w, AREA.x + AREA.w - EDGE_MARGIN, "a margin at the right");
+        assert!(value.bottom() <= spectrum.bottom(), "its value inside the graph's margin");
+        assert_eq!(m.fader_back.right(), AREA.right() - EDGE_MARGIN, "a margin at the right");
         assert!(backs.iter().all(|b| b.y == AREA.y + EDGE_MARGIN), "a margin over the strips");
-        assert_eq!(m.back.x + m.back.w, m.fader_back.x + m.fader_back.w);
-        assert!(m.knobs.iter().chain([&m.curve]).all(|r| r.x + r.w <= m.back.x + m.back.w));
-        assert!(m.knobs.iter().all(|k| k.y + k.h <= m.curve.y), "the plots under the knobs");
+        assert_eq!(m.back.right(), m.fader_back.right());
+        assert!(m.knobs.iter().chain([&m.curve]).all(|r| r.right() <= m.back.right()));
+        assert!(m.knobs.iter().all(|k| k.bottom() <= m.curve.y), "the plots under the knobs");
     }
 
     #[test]

@@ -123,7 +123,7 @@ mod tests {
         // The bar pressed at its top, dragged to its foot, let go.
         assert!(s.synth_matrix_bar_press(SIZE, x, list.bar.y));
         assert_eq!(s.synth_matrix_list(SIZE).unwrap().first, 0);
-        assert!(s.mouse_move(SIZE, x, list.bar.y + list.bar.h, false));
+        assert!(s.mouse_move(SIZE, x, list.bar.bottom(), false));
         assert_eq!(s.synth_matrix_list(SIZE).unwrap().first, list.last_first());
         s.mouse_up();
         assert!(!s.is_synth_matrix_bar_held());

@@ -74,7 +74,7 @@ fn draw_envelope(canvas: &mut Canvas, draft: &Object, group: &str, r: Rect, s: S
 /// band an LFO on the frequency sweeps, at `time` and `bpm`.
 fn draw_filter(canvas: &mut Canvas, draft: &Object, r: Rect, s: Scale, (time, bpm): (f64, f64)) {
     let to_x = |f: f64| r.x + (((f.log10() - 20f64.log10()) / 3.0) * f64::from(r.w)) as i32;
-    let to_y = |db: f64| r.y + r.h - 1 - (((db + 30.0) / 42.0) * f64::from(r.h - 1)) as i32;
+    let to_y = |db: f64| r.bottom() - 1 - (((db + 30.0) / 42.0) * f64::from(r.h - 1)) as i32;
     for f in [100.0, 1000.0, 10_000.0] {
         canvas.fill_rect(to_x(f), r.y, s.px(), r.h, LCD_GRID);
     }

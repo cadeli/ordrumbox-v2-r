@@ -7,6 +7,7 @@
 
 use crate::canvas::{Canvas, Rgb, char_width, fit, text_width};
 use crate::control::{Spec, Style};
+use crate::font;
 use crate::menu::Command;
 use crate::sample_overlay::Overlay;
 use crate::scale::Scale;
@@ -40,31 +41,6 @@ pub fn row_at(y: i32, top: i32, row_height: i32) -> Option<usize> {
 /// satisfies `matches` (a typed letter jumps to the next name that starts with it).
 pub fn next_matching(count: usize, from: usize, matches: impl Fn(usize) -> bool) -> Option<usize> {
     (1..=count).map(|k| (from + k) % count).find(|&i| matches(i))
-}
-
-/// A rectangle of the window.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub struct Rect {
-    pub x: i32,
-    pub y: i32,
-    pub w: i32,
-    pub h: i32,
-}
-
-impl Rect {
-    pub const fn new(x: i32, y: i32, w: i32, h: i32) -> Self {
-        Self { x, y, w, h }
-    }
-
-    pub fn contains(&self, x: i32, y: i32) -> bool {
-        (self.x..self.x + self.w).contains(&x) && (self.y..self.y + self.h).contains(&y)
-    }
-
-    /// The same rectangle, `dx` to the right and `dy` down.
-    #[must_use]
-    pub const fn moved(self, dx: i32, dy: i32) -> Self {
-        Self::new(self.x + dx, self.y + dy, self.w, self.h)
-    }
 }
 
 /// An LFO parameter of the modulation tab.
@@ -533,7 +509,7 @@ impl Item {
 
     pub fn text(x: i32, y: i32, text: impl Into<String>, color: Rgb, scale: Scale) -> Self {
         let text = text.into();
-        let rect = Rect::new(x, y, text_width(&text, scale), 8 * scale);
+        let rect = Rect::new(x, y, text_width(&text, scale), font::SIZE * scale);
         Self::new(None, rect, Kind::Text { text, color })
     }
 
@@ -596,7 +572,7 @@ fn value_width(scale: Scale) -> i32 {
 /// The bar of a slider item (with a label, with a value text): left edge and width.
 pub fn slider_bar(rect: Rect, labelled: bool, valued: bool, scale: Scale) -> (i32, i32) {
     let left = rect.x + if labelled { label_width(scale) } else { 0 } + 4 * scale;
-    let right = rect.x + rect.w - if valued { value_width(scale) + 6 * scale } else { 2 * scale };
+    let right = rect.right() - if valued { value_width(scale) + 6 * scale } else { 2 * scale };
     (left, (right - left).max(8 * scale))
 }
 
@@ -604,7 +580,7 @@ pub fn slider_bar(rect: Rect, labelled: bool, valued: bool, scale: Scale) -> (i3
 /// at the item's foot.
 pub fn fader_bar(rect: Rect, scale: Scale) -> (i32, i32) {
     let top = rect.y + 6 * scale;
-    (top, (rect.y + rect.h - 18 * scale - top).max(8 * scale))
+    (top, (rect.bottom() - 18 * scale - top).max(8 * scale))
 }
 
 /// The two halves of a [`Kind::TwoState`] button.
@@ -627,7 +603,7 @@ pub fn stepper_parts(rect: Rect, labelled: bool, scale: Scale) -> [Rect; 3] {
     let left = rect.x + if labelled { label_width(scale) } else { 0 } + 4 * scale;
     let button = rect.h;
     let value = Rect::new(left + button, rect.y, value_width(scale), rect.h);
-    [Rect::new(left, rect.y, button, rect.h), value, Rect::new(value.x + value.w, rect.y, button, rect.h)]
+    [Rect::new(left, rect.y, button, rect.h), value, Rect::new(value.right(), rect.y, button, rect.h)]
 }
 
 /// The height of a spin's screen (at scale 1).
@@ -649,7 +625,7 @@ pub fn spin_width(chars: i32, scale: Scale) -> i32 {
 pub fn spin_parts(rect: Rect, scale: Scale) -> [Rect; 3] {
     let (arrow_w, screen_h) = (SPIN_ARROW_W * scale, rect.h.min(SPIN_SCREEN_H * scale));
     let screen = Rect::new(rect.x, rect.y, (rect.w - arrow_w).max(0), screen_h);
-    let x = screen.x + screen.w;
+    let x = screen.right();
     let half = screen_h / 2;
     [Rect::new(x, rect.y + half, arrow_w, screen_h - half), screen, Rect::new(x, rect.y, arrow_w, half)]
 }
@@ -665,20 +641,22 @@ fn knob_size(rect: Rect, scale: Scale) -> i32 {
 /// Rectangle outline, `t` wide, inside `r`.
 pub fn stroke(canvas: &mut Canvas, r: Rect, t: i32, color: Rgb) {
     canvas.fill_rect(r.x, r.y, r.w, t, color);
-    canvas.fill_rect(r.x, r.y + r.h - t, r.w, t, color);
+    canvas.fill_rect(r.x, r.bottom() - t, r.w, t, color);
     canvas.fill_rect(r.x, r.y, t, r.h, color);
-    canvas.fill_rect(r.x + r.w - t, r.y, t, r.h, color);
+    canvas.fill_rect(r.right() - t, r.y, t, r.h, color);
 }
 
 mod draw;
 mod dropdown;
 mod entry;
 pub(crate) mod hardware;
+mod rect;
 mod shapes;
 mod tabs;
 pub use draw::draw;
 pub use dropdown::{Choices, Dropdown, MENU_MARK, SUBMENU_MARK};
 pub use entry::{Entry, Field};
+pub use rect::Rect;
 pub use tabs::{EditorTab, GenerationTab, ViewButton};
 
 #[cfg(test)]
@@ -758,13 +736,13 @@ mod tests {
         let bar = d.scroll_bar(800, 600, Scale::ONE).expect("40 options: a bar");
         assert_eq!(bar.w, 8);
         let r = d.rect(800, 600, Scale::ONE);
-        assert_eq!(bar.x + bar.w, r.x + r.w - 1, "at the right of the rows");
+        assert_eq!(bar.right(), r.right() - 1, "at the right of the rows");
         assert_eq!(d.option_at(800, 600, Scale::ONE, bar.x + 2, bar.y + 30), None, "the bar picks no option");
-        assert!(d.bar_to((800, 600, Scale::ONE), bar.y + bar.h));
+        assert!(d.bar_to((800, 600, Scale::ONE), bar.bottom()));
         assert_eq!(d.first(), 40 - LIST_ROWS, "the thumb at the bottom: the last options");
         assert!((d.first()..d.first() + LIST_ROWS).contains(&d.at()), "the highlight kept in view");
         let (start, len) = d.thumb(bar, Scale::ONE);
-        assert_eq!(start + len, bar.y + bar.h);
+        assert_eq!(start + len, bar.bottom());
         let short = Dropdown::new(Id::KitList, Rect::new(10, 10, 100, 12), vec!["x".into(); 3], vec!["x".into(); 3], 0);
         assert_eq!(short.scroll_bar(800, 600, Scale::ONE), None);
     }

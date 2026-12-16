@@ -176,12 +176,16 @@ mod tests {
         }
         for strip in strips {
             let r = strip.rect;
-            assert!(r.x >= card.x && r.x + r.w <= card.x + card.w && r.y >= card.y && r.y + r.h <= card.y + card.h);
-            let in_card = |i: crate::panel::Rect| i.x >= card.x && i.x < card.x + card.w;
-            let inside = plain.items.iter().filter(|i| in_card(i.rect) && i.rect.y >= r.y && i.rect.y < r.y + r.h);
+            assert!(r.x >= card.x && r.right() <= card.right() && r.y >= card.y && r.bottom() <= card.bottom());
+            let in_card = |i: crate::panel::Rect| i.x >= card.x && i.x < card.right();
+            let inside = plain.items.iter().filter(|i| in_card(i.rect) && i.rect.y >= r.y && i.rect.y < r.bottom());
             for item in inside {
                 let i = item.rect;
-                assert!(i.x >= r.x && i.x + i.w <= r.x + r.w && i.y + i.h <= r.y + r.h, "{item:?} in {}", strip.group);
+                assert!(
+                    i.x >= r.x && i.right() <= r.right() && i.bottom() <= r.bottom(),
+                    "{item:?} in {}",
+                    strip.group
+                );
             }
         }
     }

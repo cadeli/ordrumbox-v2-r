@@ -23,7 +23,7 @@ impl Session {
     /// The song's buttons in the header, under its list.
     pub(super) fn song_card_items(&self, layout: &mut PanelLayout, c: &HeaderControls) {
         let [first, .., last] = c.pattern_buttons;
-        let row = Rect::new(first.x, first.y, last.x + last.w - first.x, first.h);
+        let row = Rect::new(first.x, first.y, last.right() - first.x, first.h);
         for (id, rect) in SongButton::SONG.into_iter().zip(columns(row, first.x - row.x, c)) {
             layout.items.push(button(id, false, rect).skinned(Skin::Card));
         }
@@ -57,10 +57,10 @@ impl Session {
             return;
         }
         layout.items.push(Item::new(None, area, Kind::Card).skinned(Skin::Card));
-        let y = area.y + (area.h - 8 * s) / 2;
+        let y = area.text_top(s);
         layout.items.push(Item::text(area.x + STRIP_PAD * s, y, "Description", theme::text(), s));
         let left = area.x + LABEL_W * s;
-        let rect = Rect::new(left, y, (area.x + area.w - STRIP_PAD * s - left).max(0), 12 * s);
+        let rect = Rect::new(left, y, (area.right() - STRIP_PAD * s - left).max(0), 12 * s);
         let description = self.song().map(|song| song.description.replace('\n', " "));
         let (text, color) = match description {
             Some(description) if !description.is_empty() => (description, theme::text()),

@@ -4,7 +4,7 @@
 use super::{Item, Menu, Open};
 use crate::canvas::{Canvas, Rgb, char_width, fit, text_width};
 use crate::font;
-use crate::panel::Rect;
+use crate::panel::{Rect, stroke};
 use crate::scale::Scale;
 use crate::theme::{self, ACCENT};
 
@@ -192,10 +192,7 @@ fn draw_check(canvas: &mut Canvas, (x, y): (i32, i32), on: bool, enabled: bool, 
     }
     let line = scale.px();
     let c = if enabled { theme::muted() } else { theme::disabled() };
-    canvas.fill_rect(x, y, b, line, c);
-    canvas.fill_rect(x, y + b - line, b, line, c);
-    canvas.fill_rect(x, y, line, b, c);
-    canvas.fill_rect(x + b - line, y, line, b, c);
+    stroke(canvas, Rect::new(x, y, b, b), line, c);
 }
 
 /// The bar, and the open menu over everything.
@@ -243,7 +240,7 @@ fn draw_command(
     if is_hovered && enabled {
         canvas.fill_rect(row.x + scale.px(), row.y, row.w - 2 * scale, row.h, theme::highlight());
     }
-    let ty = row.y + (row.h - font::SIZE * scale) / 2;
+    let ty = row.text_top(scale);
     if let Some(on) = checked {
         draw_check(canvas, (row.x + 5 * scale, ty + scale.px()), on, enabled, scale);
     }
@@ -253,6 +250,6 @@ fn draw_command(
         (true, false) => theme::text(),
     };
     canvas.text(row.x + 18 * scale, ty, label, scale, color);
-    let shortcut_x = row.x + row.w - 8 * scale - text_width(shortcut, scale);
+    let shortcut_x = row.right() - 8 * scale - text_width(shortcut, scale);
     canvas.text(shortcut_x, ty, shortcut, scale, if enabled { theme::muted() } else { theme::disabled() });
 }

@@ -145,7 +145,7 @@ impl DemoBrowser {
             let thumb = layout.thumb(self.first_tile, count);
             if x < thumb.x {
                 self.page(-1, count);
-            } else if x >= thumb.x + thumb.w {
+            } else if x >= thumb.right() {
                 self.page(1, count);
             }
         } else if let Some(tile) = layout.tile_at(self.first_tile, x, y).filter(|&t| t < count) {
@@ -211,13 +211,13 @@ impl DemoLayout {
         let summary_h = (2 + DESCRIPTION_LINES as i32) * line;
         let area_h = (bottom - summary_h - 2 * gap - area_top).max(line);
         let area = Rect::new(panel.x + pad, area_top, w - 2 * pad, area_h);
-        let summary = Rect::new(area.x, area.y + area.h + 2 * gap, area.w, summary_h);
+        let summary = Rect::new(area.x, area.bottom() + 2 * gap, area.w, summary_h);
         let (arrow_w, bar_h) = (ARROW_WIDTH * scale, BAR_HEIGHT * scale);
         let row_h = (area.h - bar_h - gap).max(line);
         let row = Rect::new(area.x + arrow_w + gap, area.y, area.w - 2 * (arrow_w + gap), row_h);
         let previous = Rect::new(area.x, row.y, arrow_w, row.h);
-        let next = Rect::new(area.x + area.w - arrow_w, row.y, arrow_w, row.h);
-        let bar = Rect::new(row.x, row.y + row.h + gap, row.w, bar_h);
+        let next = Rect::new(area.right() - arrow_w, row.y, arrow_w, row.h);
+        let bar = Rect::new(row.x, row.bottom() + gap, row.w, bar_h);
         let list_rows = usize::try_from(area_h / line).unwrap_or(1).max(1);
         Self { panel, area, row, previous, next, bar, summary, list_rows, line, scale }
     }
@@ -306,7 +306,7 @@ pub fn draw(canvas: &mut Canvas, browser: &DemoBrowser, styles: &[DemoStyle], la
     } else {
         "Left/Right: choose   Enter or click: open   Arrows, bar: scroll   Esc: close"
     };
-    canvas.text(x, p.y + p.h - 12 * s - layout.line / 2, &fit(hint, layout.area.w, s), s, theme::muted());
+    canvas.text(x, p.bottom() - 12 * s - layout.line / 2, &fit(hint, layout.area.w, s), s, theme::muted());
 }
 
 /// How many songs and patterns `style` holds.
@@ -371,7 +371,7 @@ fn draw_tile(canvas: &mut Canvas, r: Rect, (index, style): (usize, &DemoStyle), 
     canvas.text(left, r.y + 14 * s, &fit(style.name(), room, s.title()), s.title(), name_color);
     // What it holds, as many names as fit above its counts.
     let small_line = canvas::small_cell(s) + 2 * s;
-    let counts_y = r.y + r.h - layout.line - 2 * s;
+    let counts_y = r.bottom() - layout.line - 2 * s;
     let names = (0..style.item_count()).filter_map(|i| style.item(i)).map(|item| style.item_name(item));
     let mut y = r.y + 14 * s + layout.line + 4 * s;
     for name in names {
