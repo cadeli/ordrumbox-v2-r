@@ -283,7 +283,7 @@ mod tests {
     const NONE: Modifiers = Modifiers { shift: false, control: false, alt: false, logo: false };
 
     fn labels(s: &Session) -> Vec<String> {
-        s.chrome.widgets.dropdown().map(|d| d.labels.clone()).unwrap_or_default()
+        s.chrome.widgets.dropdown().map(|d| d.labels().to_vec()).unwrap_or_default()
     }
 
     /// Shift+drag from one step to another.

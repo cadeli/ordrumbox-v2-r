@@ -484,7 +484,7 @@ mod tests {
 
     /// The menu open, its labels.
     fn labels(s: &Session) -> Vec<String> {
-        s.chrome.widgets.dropdown().map(|d| d.labels.clone()).unwrap_or_default()
+        s.chrome.widgets.dropdown().map(|d| d.labels().to_vec()).unwrap_or_default()
     }
 
     /// The titles of the menus shown, the top one last.
@@ -492,8 +492,8 @@ mod tests {
         let mut titles = Vec::new();
         let mut menu = s.chrome.widgets.dropdown();
         while let Some(m) = menu {
-            titles.insert(0, m.title.clone().unwrap_or_default());
-            menu = m.parent.as_deref();
+            titles.insert(0, m.title().unwrap_or_default().to_owned());
+            menu = m.parent();
         }
         titles
     }
@@ -525,7 +525,7 @@ mod tests {
         s.add_track_menu(30, 40);
         s.pick_labelled("Toms >");
         let d = s.chrome.widgets.dropdown().unwrap();
-        let (parent, child) = (d.parent.as_ref().unwrap().rect(width, height, scale), d.rect(width, height, scale));
+        let (parent, child) = (d.parent().unwrap().rect(width, height, scale), d.rect(width, height, scale));
         assert_eq!(child.x, parent.x + parent.w, "on the right of the categories");
         // A click on another category of the menu above: its instruments instead.
         let hats = catalog().categories.iter().position(|(c, _)| c == "Hats & cymbals").unwrap();
@@ -544,7 +544,7 @@ mod tests {
         s.add_track_menu(width, 40);
         s.pick_labelled("Toms >");
         let d = s.chrome.widgets.dropdown().unwrap();
-        let (parent, child) = (d.parent.as_ref().unwrap().rect(width, height, scale), d.rect(width, height, scale));
+        let (parent, child) = (d.parent().unwrap().rect(width, height, scale), d.rect(width, height, scale));
         assert_eq!(child.x + child.w, parent.x);
     }
 
@@ -766,7 +766,10 @@ mod tests {
         }
         let (x, y) = name.expect("a track name");
         assert!(s.grid_menu(SIZE, x, y));
-        assert_eq!(s.chrome.widgets.dropdown().and_then(|d| d.title.clone()), Some(pattern.tracks[0].name.clone()));
+        assert_eq!(
+            s.chrome.widgets.dropdown().and_then(|d| d.title().map(str::to_owned)),
+            Some(pattern.tracks[0].name.clone())
+        );
         let (x, y) = cell.expect("a step");
         assert!(s.grid_menu(SIZE, x, y));
         assert!(labels(&s).contains(&"Add random note".to_owned()));

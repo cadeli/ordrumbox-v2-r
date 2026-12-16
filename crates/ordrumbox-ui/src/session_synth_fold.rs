@@ -56,7 +56,7 @@ mod tests {
         let path = dir.join("settings.json");
         let mut s = session(&path);
         s.synth_button(SynthButton::Cards);
-        let lines = s.chrome.widgets.dropdown().map(|d| d.labels.clone()).unwrap_or_default();
+        let lines = s.chrome.widgets.dropdown().map(|d| d.labels().to_vec()).unwrap_or_default();
         assert!(lines.iter().any(|l| l.ends_with("LFOs")), "{lines:?}");
         let undo = s.editor.history().next_undo().map(str::to_owned);
         s.synth_select(Id::SynthCards, "lfos");

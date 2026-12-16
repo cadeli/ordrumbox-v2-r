@@ -11,7 +11,7 @@ impl Session {
     #[cfg(test)]
     pub(crate) fn pick_labelled(&mut self, label: &str) {
         let dropdown = self.chrome.widgets.dropdown().expect("a menu");
-        let labels = &dropdown.labels;
+        let labels = dropdown.labels();
         let index = labels.iter().position(|l| l == label).unwrap_or_else(|| panic!("{label} in {labels:?}"));
         self.pick(index);
     }
@@ -21,10 +21,10 @@ impl Session {
         let Some(mut dropdown) = self.chrome.widgets.take_dropdown() else { return };
         // A menu that opens another stays shown beside it, this line highlighted.
         dropdown.highlight(index);
-        match &dropdown.choices {
+        match dropdown.choices() {
             Choices::Values(values) => {
                 if let Some(value) = values.get(index).cloned() {
-                    self.select(dropdown.id, &value);
+                    self.select(dropdown.id(), &value);
                 }
             }
             Choices::Actions(actions) => {
@@ -45,13 +45,13 @@ impl Session {
             MenuAction::Lane(action) => self.lane_menu_pick(action),
             MenuAction::Automation(action) => self.automation_menu_pick(action, menu),
             MenuAction::Grid(action) => self.grid_menu_pick(action, menu),
-            MenuAction::Instrument(action) => match menu.id {
+            MenuAction::Instrument(action) => match menu.id() {
                 Id::TrackNameMenu(target) => self.track_name_menu_pick(target, action, menu),
                 Id::KitInstrumentMenu(sample) => self.kit_instrument_menu_pick(sample, action, menu),
                 Id::InstrumentMenu => self.instrument_menu_pick(action, menu),
                 _ => {}
             },
-            MenuAction::Control(action) => self.control_menu_pick(action, menu.control),
+            MenuAction::Control(action) => self.control_menu_pick(action, menu.control()),
             MenuAction::Pattern(action) => self.pattern_menu_pick(action, menu),
             MenuAction::SynthPreset(action) => self.synth_preset_menu_pick(action, menu),
         }

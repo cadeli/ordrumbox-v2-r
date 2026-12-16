@@ -445,8 +445,7 @@ impl Session {
         ]
         .map(|(action, label)| (action, label.to_owned()));
         let (label, _) = control_name(id);
-        let mut menu = Dropdown::menu(Id::ControlMenu, x, y, label.to_owned(), lines);
-        menu.control = Some(id);
+        let menu = Dropdown::menu(Id::ControlMenu, x, y, label.to_owned(), lines).with_control(id);
         self.chrome.widgets.open_dropdown(menu);
     }
 

@@ -33,15 +33,16 @@ impl Session {
         // Typed letters search every preset: each one is under one instrument.
         let keys = instruments.iter().flat_map(|(_, keys)| keys.iter());
         let search = keys.map(|key| (SynthPresetAction::Preset((*key).to_owned()), (*key).to_owned()));
-        let mut menu = Dropdown::from_actions(Id::SynthPresetMenu, rect, lines, at).with_search(search, None);
-        menu.control = Some(control);
+        let menu = Dropdown::from_actions(Id::SynthPresetMenu, rect, lines, at)
+            .with_search(search, None)
+            .with_control(control);
         self.chrome.widgets.open_dropdown(menu);
     }
 
     /// A line of the preset menus picked in `menu`: a group opens its
     /// presets beside it, a preset is set as its select sets it.
     pub(super) fn synth_preset_menu_pick(&mut self, action: SynthPresetAction, menu: Dropdown) {
-        let Some(control) = menu.control else { return };
+        let Some(control) = menu.control() else { return };
         let (facet, index) = match action {
             SynthPresetAction::Preset(key) => return self.select(control, &key),
             SynthPresetAction::Group(facet, index) => (facet, index),
@@ -53,8 +54,7 @@ impl Session {
         let at = keys.iter().position(|key| Some(*key) == current.as_deref());
         let lines = keys.iter().map(|key| (SynthPresetAction::Preset((*key).to_owned()), (*key).to_owned()));
         let size = self.chrome.panel_size;
-        let mut submenu = Dropdown::submenu(menu, size, Id::SynthPresetMenu, title, lines);
-        submenu.control = Some(control);
+        let mut submenu = Dropdown::submenu(menu, size, Id::SynthPresetMenu, title, lines).with_control(control);
         if let Some(at) = at {
             submenu.highlight(at);
         }
@@ -138,7 +138,7 @@ mod tests {
         let list = panel::find(&layout.items, Id::SynthPreset).expect("the preset list").rect;
         s.mouse_down(SIZE, list.x + 2, list.y + 2, Button::Left, false);
         let open = s.chrome.widgets.dropdown().expect("the groups");
-        assert_eq!(open.labels, ["BASS (2) >", "SYNTHLEAD (1) >", "style: acid (1) >", "style: dub (1) >"]);
+        assert_eq!(open.labels(), ["BASS (2) >", "SYNTHLEAD (1) >", "style: acid (1) >", "style: dub (1) >"]);
         assert_eq!(open.at(), 0, "the instrument of the preset edited");
         // BASS, then its presets, the one edited highlighted: ACID picked.
         choose(&mut s, 0);

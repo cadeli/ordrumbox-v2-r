@@ -167,7 +167,7 @@ mod tests {
         let list = panel::find(&layout.items, Id::PatternList).expect("the header's list").rect;
         s.mouse_down(SIZE, list.x + 2, list.y + 2, Button::Left, false);
         let open = s.chrome.widgets.dropdown().expect("the styles");
-        assert_eq!(open.labels, ["funk (1) >", "rock (1) >", "other (1) >"]);
+        assert_eq!(open.labels(), ["funk (1) >", "rock (1) >", "other (1) >"]);
         assert_eq!(open.at(), 0, "the style of the pattern shown");
         // rock, then its pattern: `a` shown.
         choose(&mut s, 1);
@@ -184,7 +184,7 @@ mod tests {
         let list = panel::find(&layout.items, Id::PatternList).expect("the header's list").rect;
         s.mouse_down(SIZE, list.x + 2, list.y + 2, Button::Left, false);
         assert!(s.panel_text('C'));
-        assert_eq!(s.chrome.widgets.dropdown().unwrap().labels, ["a", "b", "c"], "the patterns, flat");
+        assert_eq!(s.chrome.widgets.dropdown().unwrap().labels(), ["a", "b", "c"], "the patterns, flat");
         assert_eq!(menu(&s)[2], PatternAction::Pattern(2).into());
         s.panel_key(SIZE, PanelKey::Enter, false, false);
         assert_eq!(s.pattern_index, 2, "the one that holds it");
@@ -195,7 +195,7 @@ mod tests {
         s.panel_key(SIZE, PanelKey::Enter, false, false);
         assert_eq!(s.pattern_index, 2, "no pattern holds it: Enter picks none");
         s.panel_key(SIZE, PanelKey::Escape, false, false);
-        assert_eq!(s.chrome.widgets.dropdown().map(|d| d.labels.len()), Some(3), "the styles again");
+        assert_eq!(s.chrome.widgets.dropdown().map(|d| d.labels().len()), Some(3), "the styles again");
         s.panel_key(SIZE, PanelKey::Escape, false, false);
         assert!(s.chrome.widgets.dropdown().is_none());
     }
@@ -213,7 +213,7 @@ mod tests {
         let (x, y) = find_spot(&s, |spot| spot == SongSpot::AddPattern);
         assert!(s.song_click(SIZE, x, y, Button::Left));
         assert_eq!(menu(&s), [PatternAction::AddStyle(0).into(), PatternAction::AddStyle(1).into()]);
-        assert_eq!(s.chrome.widgets.dropdown().unwrap().labels, ["funk (2) >", "rock (1) >"]);
+        assert_eq!(s.chrome.widgets.dropdown().unwrap().labels(), ["funk (2) >", "rock (1) >"]);
         choose(&mut s, 0);
         assert_eq!(menu(&s), [PatternAction::Add(1).into(), PatternAction::Add(2).into()]);
         choose(&mut s, 1);

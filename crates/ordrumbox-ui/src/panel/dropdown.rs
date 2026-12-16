@@ -22,25 +22,25 @@ const MIN_THUMB: i32 = 12;
 /// An open drop-down list (or a right-click menu, with a title).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Dropdown {
-    pub id: Id,
+    id: Id,
     /// A line over the options (`ContextMenu`'s title).
-    pub title: Option<String>,
+    title: Option<String>,
     /// The select's place: the list opens under it (or over it near the bottom).
-    pub anchor: Rect,
-    pub choices: Choices,
-    pub labels: Vec<String>,
+    anchor: Rect,
+    choices: Choices,
+    labels: Vec<String>,
     /// Highlighted option.
     at: usize,
     /// First option shown.
     first: usize,
     /// The menu this one is a submenu of, still shown, its line that opened
     /// this one highlighted.
-    pub parent: Option<Box<Dropdown>>,
+    parent: Option<Box<Dropdown>>,
     /// The control a `ControlMenu` is for.
-    pub control: Option<Id>,
+    control: Option<Id>,
     /// The key of each line that has one, shown at its right end (a menu's
     /// lines only; empty: none).
-    pub shortcuts: Vec<String>,
+    shortcuts: Vec<String>,
     /// The scroll bar's thumb is held by the mouse.
     bar_held: bool,
     /// The line marked as playing (`font::NEXT` at its right end).
@@ -134,6 +134,50 @@ impl Dropdown {
         }
     }
 
+    /// The select or menu this list is for.
+    #[must_use]
+    pub fn id(&self) -> Id {
+        self.id
+    }
+
+    /// The line over the options, if any.
+    #[cfg(test)]
+    #[must_use]
+    pub fn title(&self) -> Option<&str> {
+        self.title.as_deref()
+    }
+
+    /// What the options stand for.
+    #[must_use]
+    pub fn choices(&self) -> &Choices {
+        &self.choices
+    }
+
+    /// The label of each option.
+    #[cfg(test)]
+    #[must_use]
+    pub fn labels(&self) -> &[String] {
+        &self.labels
+    }
+
+    /// The control a `ControlMenu` is for.
+    #[must_use]
+    pub fn control(&self) -> Option<Id> {
+        self.control
+    }
+
+    /// The same for control `control`.
+    #[must_use]
+    pub fn with_control(self, control: Id) -> Self {
+        Self { control: Some(control), ..self }
+    }
+
+    /// The menu this one is a submenu of, still shown.
+    #[must_use]
+    pub fn parent(&self) -> Option<&Dropdown> {
+        self.parent.as_deref()
+    }
+
     /// The same under the title `title`.
     #[must_use]
     pub fn with_title(self, title: impl Into<String>) -> Self {
@@ -179,6 +223,13 @@ impl Dropdown {
     /// The mouse holds the scroll bar's thumb, or lets it go.
     pub fn hold_bar(&mut self, held: bool) {
         self.bar_held = held;
+    }
+
+    /// The key of each line that has one.
+    #[cfg(test)]
+    #[must_use]
+    pub fn shortcuts(&self) -> &[String] {
+        &self.shortcuts
     }
 
     /// The menu with `shortcuts`, the key of each line (empty: none), shown

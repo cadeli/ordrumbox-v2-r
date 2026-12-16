@@ -651,7 +651,7 @@ mod tests {
         let mut s = session();
         let (x, y) = item_at(&s, Id::KitSampleInstrument(1));
         assert!(click(&mut s, x, y));
-        assert_eq!(s.chrome.widgets.dropdown().map(|d| d.id), Some(Id::KitInstrumentMenu(1)));
+        assert_eq!(s.chrome.widgets.dropdown().map(|d| d.id()), Some(Id::KitInstrumentMenu(1)));
         s.pick_labelled("Percussion >");
         s.pick_labelled("COWBELL");
         assert_eq!(s.kits.sample(0, 1).and_then(|i| i.key.as_deref()), Some("COWBELL"));
@@ -666,11 +666,11 @@ mod tests {
         let (x, y) = item_at(&s, Id::Instrument);
         assert!(click(&mut s, x, y));
         let menu = s.chrome.widgets.dropdown().expect("a menu");
-        assert_eq!(menu.id, Id::InstrumentMenu);
-        assert_eq!(menu.title.as_deref(), Some("Instrument: KICK"));
-        assert!(!menu.labels.contains(&"Toms >".to_owned()), "no tom sampled: {:?}", menu.labels);
+        assert_eq!(menu.id(), Id::InstrumentMenu);
+        assert_eq!(menu.title(), Some("Instrument: KICK"));
+        assert!(!menu.labels().contains(&"Toms >".to_owned()), "no tom sampled: {:?}", menu.labels());
         s.pick_labelled("Percussion >");
-        let labels = &s.chrome.widgets.dropdown().expect("the submenu").labels;
+        let labels = &s.chrome.widgets.dropdown().expect("the submenu").labels();
         assert_eq!(labels, &["COWBELL"], "only the sampled ones");
         s.pick_labelled("COWBELL");
         assert!(s.chrome.widgets.dropdown().is_none());

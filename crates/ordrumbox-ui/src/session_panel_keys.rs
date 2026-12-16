@@ -77,7 +77,7 @@ impl Session {
             PanelKey::Backspace if dropdown.erase() => {}
             // The filter cleared first, then back (Escape closes the last one).
             PanelKey::Escape if dropdown.clear_filter() => {}
-            PanelKey::Left | PanelKey::Backspace if dropdown.parent.is_some() => {
+            PanelKey::Left | PanelKey::Backspace if dropdown.parent().is_some() => {
                 self.chrome.widgets.dropdown_back();
             }
             PanelKey::Escape => {
