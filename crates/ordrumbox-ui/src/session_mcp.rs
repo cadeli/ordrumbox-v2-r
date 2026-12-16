@@ -5,6 +5,7 @@
 //! change what the window shows. A tool that edits is one undo step and is
 //! saved like any edit; its arguments are checked before anything changes.
 
+use ordrumbox_core::SoundChoice;
 use ordrumbox_core::automation::switch_value;
 use ordrumbox_core::json::{Object, Value};
 use ordrumbox_core::names::same_name;
@@ -328,10 +329,10 @@ impl Session {
         }
         let message = self.message.clone();
         let tracks = self.editor.library().patterns[p].tracks.iter().map(|track| {
-            let sound = match (track.use_synth, track.auto_assign) {
-                (true, _) => track.synth_preset.as_deref().map_or(Value::Null, |k| Value::from(format!("synth:{k}"))),
-                (false, true) => Value::from("kit"),
-                (false, false) => track.sample_path.as_deref().map_or(Value::Null, Value::from),
+            let sound = match SoundChoice::of(track) {
+                SoundChoice::Synth(key) => key.map_or(Value::Null, |k| Value::from(format!("synth:{k}"))),
+                SoundChoice::AutoSample => Value::from("kit"),
+                SoundChoice::Sample(path) => path.map_or(Value::Null, |p| Value::from(p.as_str())),
             };
             object([("trackName", Value::from(track.name.as_str())), ("sound", sound)])
         });

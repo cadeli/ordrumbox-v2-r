@@ -10,17 +10,13 @@ use super::session_panel::filter_on;
 use crate::editors::{self, EditorState, FxDef};
 use crate::panel::{Id, Step};
 use ordrumbox_core::json::Value;
-use ordrumbox_core::{FilterType, Track};
+use ordrumbox_core::{FilterType, SoundChoice, Track};
 use ordrumbox_logic::UndoStep;
 
 impl Session {
     /// Track `t` on synth preset `key`, one undo step.
     pub(super) fn assign_synth(&mut self, t: usize, key: &str) {
-        let updates = [
-            ("useSynth", Value::Bool(true)),
-            ("autoAssign", Value::Bool(false)),
-            ("synthPreset", Value::String(key.to_owned())),
-        ];
+        let updates = SoundChoice::Synth(Some(key.to_owned())).updates();
         let name = self.track_name(t);
         self.update_track(t, &updates, &format!("Synth on {name}"), UndoStep::Own);
     }
@@ -42,12 +38,8 @@ impl Session {
         let Some(track) = self.track(t) else { return };
         if track.use_synth {
             let name = self.track_name(t);
-            return self.update_track(
-                t,
-                &[("useSynth", Value::Bool(false))],
-                &format!("Synth off on {name}"),
-                UndoStep::Own,
-            );
+            let updates = SoundChoice::Sample(track.sample_path.clone()).updates();
+            return self.update_track(t, &updates, &format!("Synth off on {name}"), UndoStep::Own);
         }
         let choice = self.synth_choice(t);
         match choice.values.get(choice.selected).cloned() {

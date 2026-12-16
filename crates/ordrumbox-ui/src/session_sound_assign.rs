@@ -2,8 +2,8 @@
 //! patches, back on auto-assign, or on random samples. In the song panel
 //! the patterns are the song's (the KIT card, the Kit menu, Shift+H, J, K).
 
-use ordrumbox_core::Track;
 use ordrumbox_core::json::Value;
+use ordrumbox_core::{SoundChoice, Track};
 use ordrumbox_engine::assign::synth_for;
 use ordrumbox_logic::Editor;
 
@@ -68,11 +68,7 @@ impl Session {
                 }
                 keys[pick(keys.len())].clone()
             });
-            vec![
-                ("useSynth", Value::Bool(true)),
-                ("autoAssign", Value::Bool(false)),
-                ("synthPreset", Value::String(key)),
-            ]
+            SoundChoice::Synth(Some(key)).updates()
         });
         if !changed {
             self.message = "Every track already plays its synth patch".into();
@@ -92,9 +88,8 @@ impl Session {
         if !self.check_patterns(patterns) {
             return;
         }
-        let changed = update_all(&mut self.editor, patterns, "Auto sample on every track", |_| {
-            vec![("autoAssign", Value::Bool(true)), ("useSynth", Value::Bool(false))]
-        });
+        let changed =
+            update_all(&mut self.editor, patterns, "Auto sample on every track", |_| SoundChoice::AutoSample.updates());
         if changed {
             self.edited();
         }
@@ -117,11 +112,7 @@ impl Session {
         let rng = &mut self.generators.rng;
         let changed = update_all(&mut self.editor, patterns, "Random samples on all tracks", |_| {
             let path = paths[rng.below(paths.len() as u64) as usize].clone();
-            vec![
-                ("autoAssign", Value::Bool(false)),
-                ("useSynth", Value::Bool(false)),
-                ("samplePath", Value::String(path)),
-            ]
+            SoundChoice::Sample(Some(path)).updates()
         });
         if changed {
             self.edited();

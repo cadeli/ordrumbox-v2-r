@@ -12,6 +12,7 @@ use crate::scale::Scale;
 use crate::theme;
 use std::time::Instant;
 
+use ordrumbox_core::SoundChoice;
 use ordrumbox_core::json::{Object, Value};
 use ordrumbox_engine::synth_model as model;
 
@@ -137,9 +138,9 @@ impl Session {
     fn track_plays(&self) -> Option<(String, Option<String>)> {
         let track = self.track(self.editor_track()?)?;
         let key = self.synth_editor.edit.as_ref().map(|e| e.key.as_str());
-        let plays = match &track.synth_preset {
-            Some(preset) if track.use_synth && Some(preset.as_str()) == key => None,
-            Some(preset) if track.use_synth => Some(format!("plays synth \"{preset}\"")),
+        let plays = match SoundChoice::of(track) {
+            SoundChoice::Synth(Some(preset)) if Some(preset.as_str()) == key => None,
+            SoundChoice::Synth(Some(preset)) => Some(format!("plays synth \"{preset}\"")),
             _ => Some("plays a sample".to_owned()),
         };
         Some((track.name.clone(), plays))

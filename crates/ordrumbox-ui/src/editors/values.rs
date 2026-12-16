@@ -3,6 +3,7 @@
 use super::Choice;
 use super::tables::{FX_COUNT, FX_DEFS, FxDef, LfoTarget, fx_of_type, lfo_key, track_select_options};
 use crate::panel::{EditorTab, GenerationTab};
+use ordrumbox_core::SoundChoice;
 use ordrumbox_core::arp::{self, ArpDirection, MAX_OCTAVES};
 use ordrumbox_core::json::Value;
 use ordrumbox_core::lfo::WAVE_NAMES;
@@ -271,7 +272,7 @@ pub fn track_tooltip(track: &Track, sound: &str) -> Vec<String> {
         (track.auto_mode, "evolve"),
         (track.mono, "mono"),
         (track.legato, "legato"),
-        (track.auto_assign && !track.use_synth, "auto sample"),
+        (SoundChoice::of(track) == SoundChoice::AutoSample, "auto sample"),
     ];
     let mut title = track.name.clone();
     for (_, state) in states.iter().filter(|(on, _)| *on) {

@@ -4,6 +4,7 @@
 //! its control.
 
 use super::session_selection::DetachedNote;
+use ordrumbox_core::SoundChoice;
 use ordrumbox_core::arp::ArpDirection;
 use ordrumbox_core::groove::PICKED_GROOVE_AMOUNT;
 use ordrumbox_core::json::{Object, Value};
@@ -447,12 +448,13 @@ impl Session {
             Id::LfoTypeStep(i, step) => self.step_screen(t, Id::LfoType(i), step),
             Id::AutoAssign => {
                 // Auto sample back on: the synth goes and the sample is picked by name.
-                let on = !track.auto_assign;
-                let mut updates = vec![("autoAssign", Value::Bool(on))];
-                if on {
-                    updates.push(("useSynth", Value::Bool(false)));
+                let updates = if track.auto_assign {
+                    SoundChoice::Sample(track.sample_path.clone()).updates()
+                } else {
+                    let mut updates = SoundChoice::AutoSample.updates();
                     updates.push(("synthPreset", Value::Null));
-                }
+                    updates
+                };
                 self.update_track(t, &updates, &format!("Auto sample on {name}"), UndoStep::Own);
             }
             _ => {}
