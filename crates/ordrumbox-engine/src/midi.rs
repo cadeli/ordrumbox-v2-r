@@ -10,21 +10,32 @@
 //! Built on the UI side (it allocates); the audio thread only reads it.
 
 use ordrumbox_core::instruments::catalog;
+use ordrumbox_core::midi_bytes::{CHANNEL_COUNT, KEY_COUNT};
 use ordrumbox_core::midi_keys::DRUM_CHANNEL;
 use ordrumbox_core::midi_keys::semitone_ratio;
 use ordrumbox_core::names::normalize_name;
 
 use crate::pass::Pass;
 
-/// Keys a MIDI note can have.
-pub const KEY_COUNT: usize = 128;
-/// Channels a MIDI note can be on.
-pub const CHANNEL_COUNT: usize = 16;
 /// The channel whose notes choose the pattern (channel 16): key 0 is the
 /// first pattern, key 1 the second... No track is on it.
 pub const PATTERN_CHANNEL: u8 = 15;
 /// The channels given to tracks that are not drums: all 16 but the drums' and the patterns'.
-const MELODIC_CHANNELS: [u8; 14] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14];
+const MELODIC_CHANNELS: [u8; CHANNEL_COUNT - 2] = melodic_channels();
+
+/// Every channel but [`DRUM_CHANNEL`] and [`PATTERN_CHANNEL`], in order.
+const fn melodic_channels() -> [u8; CHANNEL_COUNT - 2] {
+    let mut channels = [0; CHANNEL_COUNT - 2];
+    let (mut channel, mut taken) = (0, 0);
+    while taken < channels.len() {
+        if channel != DRUM_CHANNEL && channel != PATTERN_CHANNEL {
+            channels[taken] = channel;
+            taken += 1;
+        }
+        channel += 1;
+    }
+    channels
+}
 /// The first drum-channel key given to a track with no GM drum key and no
 /// channel left: above the GM drum keys (35–81), so that none takes the place of a drum.
 pub const FIRST_SPARE_KEY: u8 = 84;

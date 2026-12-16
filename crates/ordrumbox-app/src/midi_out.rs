@@ -14,6 +14,7 @@
 //! note-offs still waiting and "All Notes Off" on every channel: no note is
 //! left held on the instrument.
 
+use ordrumbox_core::midi_bytes::{CHANNEL_MASK, CONTROL_CHANGE, DATA_MASK, NOTE_OFF, NOTE_ON, kind_of, status};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
@@ -30,10 +31,7 @@ use crate::ring::Ring;
 const RING: usize = 1024;
 /// How often the thread looks for messages and for those due.
 const POLL: Duration = Duration::from_micros(500);
-/// Channels a MIDI message can be on.
-const CHANNEL_COUNT: u8 = 16;
-/// The status of a control change, and the controller that ends every note of a channel.
-const CONTROL_CHANGE: u8 = 0xB0;
+/// The controller that ends every note of a channel.
 const ALL_NOTES_OFF: u8 = 123;
 
 /// A message and when it is due, from the start of the callback that wrote it.
@@ -203,8 +201,9 @@ fn run(mut connection: MidiOutputConnection, queue: &Queue, stop: &AtomicBool, e
 /// note-offs of `waiting` and of `queued` (what the ring still holds), then
 /// "All Notes Off" on every channel.
 fn release(waiting: &[(Instant, Timed)], queued: impl Iterator<Item = Timed>) -> Vec<[u8; 3]> {
-    let note_offs = waiting.iter().map(|(_, message)| *message).chain(queued).filter(|m| m.bytes[0] & 0xF0 == 0x80);
-    let all_off = (0..CHANNEL_COUNT).map(|channel| [CONTROL_CHANGE | channel, ALL_NOTES_OFF, 0]);
+    let note_offs =
+        waiting.iter().map(|(_, message)| *message).chain(queued).filter(|m| kind_of(m.bytes[0]) == NOTE_OFF);
+    let all_off = (0..=CHANNEL_MASK).map(|channel| [status(CONTROL_CHANGE, channel), ALL_NOTES_OFF, 0]);
     note_offs.map(|m| m.bytes).chain(all_off).collect()
 }
 
@@ -247,12 +246,12 @@ pub fn send_block(audio: &mut AudioSide, queue: &Queue, offset: usize, rate: u32
             return;
         }
         // The engine sends no note-on that rounds to 0, which would be a note off.
-        let (status, velocity) = match note.velocity {
-            Some(velocity) => (0x90, midi_velocity(velocity).unwrap_or(1)),
-            None => (0x80, 0),
+        let (kind, velocity) = match note.velocity {
+            Some(velocity) => (NOTE_ON, midi_velocity(velocity).unwrap_or(1)),
+            None => (NOTE_OFF, 0),
         };
         let MidiNote { channel, key } = note.note;
-        let bytes = [status | (channel & 0x0F), key & 0x7F, velocity];
+        let bytes = [status(kind, channel), key & DATA_MASK, velocity];
         // A message lost to a full ring is counted there, and told by `Output::take_error`.
         queue.push(Timed { micros: micros(note.timing), bytes, len: 3 });
     });

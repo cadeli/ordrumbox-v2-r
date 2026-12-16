@@ -5,6 +5,10 @@
 //! two-byte event). What the leniency reads past or leaves out is counted
 //! (`Faults`).
 
+use ordrumbox_core::midi_bytes::{
+    CHANNEL_COUNT, CHANNEL_PRESSURE, DATA_MASK, KEY_COUNT, META, META_TRACK_NAME, NOTE_OFF, NOTE_ON, PROGRAM_CHANGE,
+    SYSEX, SYSEX_ESCAPE, channel_of, kind_of,
+};
 use std::collections::VecDeque;
 
 /// Bytes read past the end of a track the file does not hold: beyond this,
@@ -169,7 +173,7 @@ fn count_skipped(pos: usize, file_length: usize, is_in_file: bool, faults: &mut 
 /// The event of `status` whose data starts at `pos`, `None` for a sysex
 /// (skipped by its length), and the position past it.
 fn event_body(bytes: &[u8], pos: usize, status: u8) -> (Option<EventKind>, usize) {
-    if status == 0xff {
+    if status == META {
         let meta_type = byte(bytes, pos);
         let (len, read) = decode_vlq(bytes, pos + 1);
         let from = pos + 1 + read;
@@ -177,14 +181,14 @@ fn event_body(bytes: &[u8], pos: usize, status: u8) -> (Option<EventKind>, usize
         let data = bytes.get(from.min(bytes.len())..to.min(bytes.len())).unwrap_or_default().to_vec();
         return (Some(EventKind::Meta { meta_type, data }), to);
     }
-    if status == 0xf0 || status == 0xf7 {
+    if status == SYSEX || status == SYSEX_ESCAPE {
         // A sysex: `F0 length data` (or `F7 length data`, a continued or
         // escaped packet).
         let (len, read) = decode_vlq(bytes, pos);
         return (None, (pos + read).saturating_add(usize::try_from(len).unwrap_or(usize::MAX)));
     }
-    let (hi, channel) = (status & 0xf0, status & 0x0f);
-    if hi == 0xc0 || hi == 0xd0 {
+    let (hi, channel) = (kind_of(status), channel_of(status));
+    if hi == PROGRAM_CHANGE || hi == CHANNEL_PRESSURE {
         let program = byte(bytes, pos);
         return (Some(EventKind::Program { status: hi, channel, program }), pos + 1);
     }
@@ -219,7 +223,7 @@ pub fn parse(bytes: &[u8]) -> Midi {
         .iter()
         .map(|events| {
             events.iter().find_map(|e| match &e.kind {
-                EventKind::Meta { meta_type: Some(0x03), data } => Some(text(data)),
+                EventKind::Meta { meta_type: Some(META_TRACK_NAME), data } => Some(text(data)),
                 _ => None,
             })
         })
@@ -246,13 +250,13 @@ impl Midi {
         let mut notes = Vec::new();
         for (track, events) in self.tracks.iter().enumerate() {
             // The note-ons of each key still waiting for their note-off.
-            let mut open: Vec<VecDeque<(usize, i64)>> = vec![VecDeque::new(); 16 * 128];
+            let mut open: Vec<VecDeque<(usize, i64)>> = vec![VecDeque::new(); CHANNEL_COUNT * KEY_COUNT];
             for event in events {
                 let EventKind::Note { status, channel, note, velocity } = event.kind else { continue };
                 let Some(note) = note else { continue };
-                let slot = usize::from(channel) * 128 + usize::from(note & 0x7f);
-                let is_off = status == 0x80 || (status == 0x90 && velocity == 0);
-                if status == 0x90 && velocity > 0 {
+                let slot = usize::from(channel) * KEY_COUNT + usize::from(note & DATA_MASK);
+                let is_off = status == NOTE_OFF || (status == NOTE_ON && velocity == 0);
+                if status == NOTE_ON && velocity > 0 {
                     notes.push(NoteOn { tick: event.tick, channel, note, velocity, track, duration: None });
                     open[slot].push_back((notes.len() - 1, event.tick));
                 } else if is_off && let Some((index, on_tick)) = open[slot].pop_front() {
@@ -269,7 +273,7 @@ impl Midi {
         let mut programs: Vec<(u8, Option<u8>)> = Vec::new();
         for events in &self.tracks {
             for event in events {
-                let EventKind::Program { status: 0xc0, channel, program } = event.kind else { continue };
+                let EventKind::Program { status: PROGRAM_CHANGE, channel, program } = event.kind else { continue };
                 match programs.iter_mut().find(|(c, _)| *c == channel) {
                     Some(slot) => slot.1 = program,
                     None => programs.push((channel, program)),

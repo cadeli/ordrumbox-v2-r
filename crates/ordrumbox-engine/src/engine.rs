@@ -9,6 +9,7 @@
 //! are never their last reference (the [`crate::Controller`] keeps one), so it
 //! never frees memory either.
 
+use ordrumbox_core::midi_bytes::{CHANNEL_COUNT, KEY_COUNT};
 use std::sync::Arc;
 
 use ordrumbox_core::track::MAX_TRACKS;
@@ -18,7 +19,7 @@ use ordrumbox_dsp::{
 
 use crate::kit::SampleBank;
 use crate::midi::midi_velocity;
-use crate::midi::{BlockNote, CHANNEL_COUNT, KEY_COUNT, KeyMap, MidiNote, NoteOut};
+use crate::midi::{BlockNote, KeyMap, MidiNote, NoteOut};
 use crate::midi_clock::BlockClock;
 use crate::pass::{Event, Pass, Sound};
 use crate::strip_settings::StripLock;

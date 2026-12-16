@@ -5,6 +5,7 @@
 //! control change goes to the UI thread (the knobs, `Session::midi_control`);
 //! the clock goes to `midi_sync` when it is followed.
 
+use ordrumbox_core::midi_bytes::{CONTROL_CHANGE, DATA_MASK, NOTE_ON, channel_of, kind_of};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::Sender;
@@ -101,8 +102,8 @@ impl Notes {
 /// The note on a MIDI message is, if it is one (a note on at velocity 0 is a note off).
 pub fn note_on(message: &[u8]) -> Option<NoteOn> {
     let [status, key, velocity, ..] = *message else { return None };
-    (status & 0xF0 == 0x90 && velocity > 0 && key < 128).then(|| NoteOn {
-        channel: status & 0x0F,
+    (kind_of(status) == NOTE_ON && velocity > 0 && key <= DATA_MASK).then(|| NoteOn {
+        channel: channel_of(status),
         key,
         velocity: f32::from(velocity.min(127)) / 127.0,
     })
@@ -112,8 +113,8 @@ pub fn note_on(message: &[u8]) -> Option<NoteOn> {
 /// 120 up are channel modes, not knobs).
 pub fn control(message: &[u8]) -> Option<Event> {
     let [status, controller, value, ..] = *message else { return None };
-    (status & 0xF0 == 0xB0 && controller < 120).then(|| Event::Control {
-        channel: status & 0x0F,
+    (kind_of(status) == CONTROL_CHANGE && controller < 120).then(|| Event::Control {
+        channel: channel_of(status),
         controller,
         value: value.min(127),
     })

@@ -18,6 +18,10 @@
 //! loop, as when it plays or is exported as WAV: the caller's `before_pass`.
 
 use ordrumbox_core::instruments::catalog;
+use ordrumbox_core::midi_bytes::{
+    DATA_MASK, META, META_END_OF_TRACK, META_TEMPO, META_TEXT, META_TIME_SIGNATURE, META_TRACK_NAME, NOTE_OFF, NOTE_ON,
+    PROGRAM_CHANGE, status,
+};
 use ordrumbox_core::names::normalize_name;
 use ordrumbox_core::steps::TICK;
 use ordrumbox_core::{Hit, expand_hits};
@@ -48,7 +52,7 @@ fn data_byte(x: f64) -> u8 {
 
 fn meta(delta: u32, kind: u8, data: &[u8]) -> Vec<u8> {
     let mut out = encode_vlq(delta);
-    out.extend([0xff, kind]);
+    out.extend([META, kind]);
     out.extend(encode_vlq(data.len() as u32));
     out.extend(data);
     out
@@ -63,7 +67,7 @@ fn chunk(tag: &[u8; 4], body: &[u8]) -> Vec<u8> {
 
 /// The events, then end of track.
 fn track_chunk(mut events: Vec<u8>) -> Vec<u8> {
-    events.extend([0x00, 0xff, 0x2f, 0x00]);
+    events.extend(meta(0, META_END_OF_TRACK, &[]));
     chunk(b"MTrk", &events)
 }
 
@@ -142,7 +146,7 @@ fn instrument_track(name: &str, target: Target, mut events: Vec<NoteEvent>) -> V
     let mut next_strike = [f64::INFINITY; 128];
     let mut ends = vec![0.0; events.len()];
     for (end, e) in ends.iter_mut().zip(&events).rev() {
-        let key = usize::from(e.key & 0x7f);
+        let key = usize::from(e.key & DATA_MASK);
         *end = (e.tick + e.length_ticks.round().max(1.0)).min(next_strike[key]);
         next_strike[key] = e.tick;
     }
@@ -155,11 +159,11 @@ fn instrument_track(name: &str, target: Target, mut events: Vec<NoteEvent>) -> V
     // By tick, the note-offs before the note-ons; the sort is stable, so the
     // ons, and the offs, of one tick keep the notes' order (by key).
     raw.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
-    let mut bytes = meta(0, 0x03, name.as_bytes());
+    let mut bytes = meta(0, META_TRACK_NAME, name.as_bytes());
     if let Some(program) = target.program {
-        bytes.extend([0x00, 0xc0 | (target.channel & 0x0f), program]);
+        bytes.extend([0x00, status(PROGRAM_CHANGE, target.channel), program]);
     }
-    let (on, off) = (0x90 | (target.channel & 0x0f), 0x80 | (target.channel & 0x0f));
+    let (on, off) = (status(NOTE_ON, target.channel), status(NOTE_OFF, target.channel));
     let mut cursor = 0.0;
     for (tick, is_on, key, velocity) in raw {
         bytes.extend(encode_vlq((tick - cursor) as u32));
@@ -255,10 +259,10 @@ pub fn export(
     // Microseconds per beat, on the 24 bits of the tempo event (NaN is 0).
     let us = (60_000_000.0 / bpm).round().clamp(0.0, MAX_TEMPO_US) as u32;
     // The signature: beats a measure, a quarter note a beat, 24 clocks a beat, 8 32nds a quarter.
-    let mut tempo = meta(0, 0x58, &[signature_beats(pattern.beat_count()), 0x02, 0x18, 0x08]);
-    tempo.extend(meta(0, 0x51, &[(us >> 16) as u8, (us >> 8) as u8, us as u8]));
-    tempo.extend(meta(0, 0x03, b"orDrumbox Pattern"));
-    tempo.extend(meta(0, 0x01, SIGNATURE.as_bytes()));
+    let mut tempo = meta(0, META_TIME_SIGNATURE, &[signature_beats(pattern.beat_count()), 0x02, 0x18, 0x08]);
+    tempo.extend(meta(0, META_TEMPO, &[(us >> 16) as u8, (us >> 8) as u8, us as u8]));
+    tempo.extend(meta(0, META_TRACK_NAME, b"orDrumbox Pattern"));
+    tempo.extend(meta(0, META_TEXT, SIGNATURE.as_bytes()));
     bytes.extend(track_chunk(tempo));
     for chunk in chunks {
         bytes.extend(chunk);
@@ -294,7 +298,7 @@ mod tests {
             .flat_map(|events| events.iter())
             .filter_map(|e| match e.kind {
                 crate::midi::smf::EventKind::Note { status, note, velocity, .. } => {
-                    note.map(|n| (e.tick, n, velocity, status == 0x90 && velocity > 0))
+                    note.map(|n| (e.tick, n, velocity, status == NOTE_ON && velocity > 0))
                 }
                 _ => None,
             })
@@ -352,7 +356,7 @@ mod tests {
         midi.tracks[0]
             .iter()
             .find_map(|e| match &e.kind {
-                crate::midi::smf::EventKind::Meta { meta_type: Some(0x58), data } => Some(data.clone()),
+                crate::midi::smf::EventKind::Meta { meta_type: Some(META_TIME_SIGNATURE), data } => Some(data.clone()),
                 _ => None,
             })
             .unwrap()

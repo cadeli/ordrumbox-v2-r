@@ -17,6 +17,7 @@ pub mod instruments;
 pub mod json;
 pub mod lfo;
 pub mod library;
+pub mod midi_bytes;
 pub mod midi_keys;
 pub mod names;
 pub mod note;
