@@ -277,7 +277,6 @@ pub fn synth_patch(preset: &Value, note: SynthNote) -> SynthPatch {
     let env = at("envelope");
     let mod_env = at("modEnvelope");
     let fm = at("fm");
-    let unison = at("unison");
     let envelope = amp_adsr(env);
     let filter_env = or_else(at("filterEnv"), filter);
     let filter_env_amount = clamp(number_or(get(filter_env, "filterEnvelopeAmount"), 0.0), 0.0, 1.0);
@@ -285,15 +284,8 @@ pub fn synth_patch(preset: &Value, note: SynthNote) -> SynthPatch {
     let mut patch = SynthPatch {
         osc_freq,
         osc_gain: gains,
-        osc_detune: vcos.map(|vco| number_or(get(vco, "detune"), 0.0)),
-        osc_wave: vcos.map(|vco| choice(get(vco, "wave"), &WAVES, &Wave::ALL)),
-        osc_width: std::array::from_fn(|n| level(get(vcos[n], "width"), base.osc_width[n])),
-        ring: level(get(vcos[1], "ring"), 0.0),
-        is_osc2_synced: get(vcos[1], "sync").and_then(Value::as_str) == Some(OSC2_SYNCS[1]),
         // Bypassed, it keeps its amount: the voice skips it (`SynthBypass::pitch_env`).
         pitch_env: pitch_env(at("pitchEnv")),
-        sub_gain: level(at("subGain"), 0.0),
-        sub_wave: choice(get(vcos[0], "subWave"), &SUB_WAVES, &SUB_WAVE_CHOICES),
         envelope,
         volume: 1.0,
         pan: finite_or(note.pan, 0.0),
@@ -308,14 +300,9 @@ pub fn synth_patch(preset: &Value, note: SynthNote) -> SynthPatch {
             curve: choice(get(at("filterEnv"), "curve"), &FILTER_ENV_CURVES, &FilterEnvCurve::ALL),
         },
         filter2: filter2(at("filter2"), is_value_flagged(preset, "filter2")),
-        voice_mode: choice(get(voice, "mode"), &VOICE_MODES, &VoiceMode::ALL),
-        glide_seconds: clamp(number_or(get(voice, "glide"), 0.0), 0.0, GLIDE_MAX),
         fm_amount: clamp(number_or(get(fm, "amount"), 0.0), 0.0, 1.0),
         fm_algorithm: clamp(number_or(get(fm, "algo"), 0.0).round(), 0.0, FM_ALGORITHM_MAX),
         mod_envelope: adsr(mod_env, base.mod_envelope),
-        unison_count: unison_count(get(unison, "count")),
-        unison_detune: clamp(number_or(get(unison, "detune"), 0.0), 0.0, UNISON_DETUNE_MAX),
-        unison_spread: clamp(number_or(get(unison, "spread"), 0.0), 0.0, 1.0),
         matrix: matrix(at("matrix")),
         velocity,
         // Two octaves each way fill the source: ratio 1 is C3.
@@ -323,9 +310,34 @@ pub fn synth_patch(preset: &Value, note: SynthNote) -> SynthPatch {
         bypass,
         ..base
     };
+    set_oscillators(&mut patch, vcos, at("subGain"));
+    set_voice(&mut patch, voice, at("unison"));
     set_noise(&mut patch, noise);
     set_filter(&mut patch, filter);
     patch
+}
+
+/// The shape of the oscillators of `patch` from a preset's oscillator
+/// groups `vcos` and its `subGain` (their pitch and gain are set apart).
+fn set_oscillators(patch: &mut SynthPatch, vcos: [Option<&Value>; 3], sub_gain: Option<&Value>) {
+    let base = SynthPatch::default();
+    patch.osc_detune = vcos.map(|vco| number_or(get(vco, "detune"), 0.0));
+    patch.osc_wave = vcos.map(|vco| choice(get(vco, "wave"), &WAVES, &Wave::ALL));
+    patch.osc_width = std::array::from_fn(|n| level(get(vcos[n], "width"), base.osc_width[n]));
+    patch.ring = level(get(vcos[1], "ring"), 0.0);
+    patch.is_osc2_synced = get(vcos[1], "sync").and_then(Value::as_str) == Some(OSC2_SYNCS[1]);
+    patch.sub_gain = level(sub_gain, 0.0);
+    patch.sub_wave = choice(get(vcos[0], "subWave"), &SUB_WAVES, &SUB_WAVE_CHOICES);
+}
+
+/// How `patch` plays its notes from a preset's `voice` and `unison` groups:
+/// its mode, its glide, its unison layers.
+fn set_voice(patch: &mut SynthPatch, voice: Option<&Value>, unison: Option<&Value>) {
+    patch.voice_mode = choice(get(voice, "mode"), &VOICE_MODES, &VoiceMode::ALL);
+    patch.glide_seconds = clamp(number_or(get(voice, "glide"), 0.0), 0.0, GLIDE_MAX);
+    patch.unison_count = unison_count(get(unison, "count"));
+    patch.unison_detune = clamp(number_or(get(unison, "detune"), 0.0), 0.0, UNISON_DETUNE_MAX);
+    patch.unison_spread = clamp(number_or(get(unison, "spread"), 0.0), 0.0, 1.0);
 }
 
 /// The noise of `patch` from a preset's `noise` group (the defaults where it has none).
