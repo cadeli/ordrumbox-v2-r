@@ -8,6 +8,7 @@ use super::session_confirm::Pending;
 use super::session_note_tool::Tool;
 use super::session_overlay::Overlay;
 use super::session_selection::Clipboard;
+use super::session_zoom::ZoomStep;
 use super::{Session, Switch};
 use crate::menu::{Command, FocusTrack, MenuState};
 use crate::panel::Id;
@@ -262,9 +263,9 @@ impl Session {
             C::SelectRandomDrumkit => self.select_random_drumkit(),
             C::ToggleToasts => self.toggle_toasts(),
             C::NextColorScheme => self.next_color_scheme(),
-            C::ZoomIn => self.zoom(1),
-            C::ZoomOut => self.zoom(-1),
-            C::ZoomReset => self.zoom(0),
+            C::ZoomIn => self.zoom(ZoomStep::In),
+            C::ZoomOut => self.zoom(ZoomStep::Out),
+            C::ZoomReset => self.zoom(ZoomStep::Reset),
             C::ZoomToFit => self.zoom_to_fit(),
             C::ExportPatternJson => self.open_export(Export::PatternJson),
             // Taken above.

@@ -105,8 +105,8 @@ pub(super) struct Published {
 pub(super) struct Snapshot {
     /// `None` when stopped.
     pub(super) position: Option<Position>,
-    /// Pass index the engine needs, plus one (0: none).
-    pub(super) wants: u64,
+    /// The pass the engine needs, if any.
+    pub(super) wants: Option<u64>,
     /// The host's transport, when the callback followed one.
     pub(super) host: Option<HostTransport>,
     /// The host was in a pass the engine does not play.
@@ -126,7 +126,7 @@ impl Published {
             self.frame.store(frame, Ordering::Relaxed);
             self.frames.store(frames, Ordering::Relaxed);
         }
-        self.wants.store(wants, Ordering::Relaxed);
+        self.wants.store(wants.map_or(0, |n| n + 1), Ordering::Relaxed);
         self.synced.store(host.is_some(), Ordering::Relaxed);
         if let Some(HostTransport { playing, bpm, beat }) = host {
             self.host_playing.store(playing, Ordering::Relaxed);
@@ -148,7 +148,7 @@ impl Published {
                     frame: self.frame.load(Ordering::Relaxed),
                     frames: self.frames.load(Ordering::Relaxed),
                 };
-                let wants = self.wants.load(Ordering::Relaxed);
+                let wants = self.wants.load(Ordering::Relaxed).checked_sub(1);
                 let host = self.synced.load(Ordering::Relaxed).then(|| HostTransport {
                     playing: self.host_playing.load(Ordering::Relaxed),
                     bpm: f64::from_bits(self.host_bpm.load(Ordering::Relaxed)),

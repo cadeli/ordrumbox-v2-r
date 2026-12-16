@@ -29,7 +29,7 @@ pub use auto_mode::{
     toggle_melodic, write_drums, write_melodic,
 };
 pub use perform::{PERFORM_KEY, plan_loop, plan_triggers, plays_perform, toggle_perform, trigger_rng};
-pub use structure::{SectionElement, Structure, scale_names};
+pub use structure::{Section, SectionElement, Structure, scale_names};
 
 /// The variant names of generator `kind` (`kick`, `hat`…).
 pub fn variant_names(kind: &str) -> Vec<&'static str> {

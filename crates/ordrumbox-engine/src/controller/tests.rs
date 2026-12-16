@@ -315,12 +315,12 @@ fn passes_are_released_only_from_their_last_holder() {
 #[test]
 fn the_position_is_read_as_written() {
     let published = Published::default();
-    let stopped = Snapshot { position: None, wants: 0, host: None, lost: false };
+    let stopped = Snapshot { position: None, wants: None, host: None, lost: false };
     assert_eq!(published.read(), stopped);
     let host = HostTransport { playing: true, bpm: 97.5, beat: 12.25 };
     let playing = Snapshot {
         position: Some(Position { pass: 3, frame: 10, frames: 100 }),
-        wants: 4,
+        wants: Some(3),
         host: Some(host),
         lost: true,
     };

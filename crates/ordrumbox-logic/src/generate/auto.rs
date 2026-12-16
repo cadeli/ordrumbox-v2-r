@@ -15,7 +15,7 @@ use ordrumbox_core::num::{clamp, round2};
 use ordrumbox_core::{Groove, Pattern, Scales, Style, Styles, Track};
 
 use super::melodic;
-use super::structure::{Structure, random_key_offset, random_scale, section_harmony};
+use super::structure::{Section, Structure, random_key_offset, random_scale, section_harmony};
 use crate::compose;
 
 /// The pattern's style key (in `Pattern::extra`).
@@ -141,7 +141,7 @@ pub(super) fn pattern_style(g: &mut AutoGenerator<'_>, pattern: &mut Pattern) ->
 }
 
 /// The section harmony moved to the pattern's key, in its scale.
-pub(super) fn pattern_harmony(pattern: &Pattern, style: &Style, section: &str, loop_in_element: u64) -> Harmony {
+pub(super) fn pattern_harmony(pattern: &Pattern, style: &Style, section: Section, loop_in_element: u64) -> Harmony {
     let (root, scale) = section_harmony(&style.progression, section, loop_in_element);
     let scale = pattern_scale(pattern).unwrap_or(scale);
     Harmony { root: ordrumbox_core::num::wrap(root + pattern_key(pattern), 12.0), scale: Some(scale) }
@@ -335,7 +335,7 @@ pub fn generate_pattern(g: &mut AutoGenerator<'_>, pattern: &mut Pattern, option
     pattern.extra.insert(STYLE_KEY, Value::from(style.name.as_str()));
     settle_key_and_scale(g, pattern, options);
     let first = g.structure.element(0);
-    let harmony = pattern_harmony(pattern, &style, &first.name, first.loop_in_element);
+    let harmony = pattern_harmony(pattern, &style, first.section, first.loop_in_element);
 
     let melodic: Vec<usize> = if pattern.tracks.is_empty() {
         pattern.beat_count = style.beat_count;
@@ -387,8 +387,9 @@ fn settle_key_and_scale(g: &mut AutoGenerator<'_>, pattern: &mut Pattern, option
         let offset = options.key_offset.unwrap_or_else(|| random_key_offset(g.rng));
         pattern.extra.insert(KEY_OFFSET, Value::Number(offset));
     }
-    if options.scale.is_some() || pattern_value(pattern, SCALE).is_none() {
-        let scale = options.scale.clone().unwrap_or_else(|| random_scale(g.rng));
+    if (options.scale.is_some() || pattern_value(pattern, SCALE).is_none())
+        && let Some(scale) = options.scale.clone().or_else(|| random_scale(g.rng))
+    {
         pattern.extra.insert(SCALE, Value::from(scale.as_str()));
     }
 }
@@ -516,10 +517,10 @@ mod tests {
         let style = Style::neutral("test");
         let mut pattern = Pattern::default();
         pattern.extra.insert(SCALE, Value::from(""));
-        let (_, section_scale) = section_harmony(&style.progression, "verse", 0);
+        let (_, section_scale) = section_harmony(&style.progression, Section::Verse, 0);
         assert_eq!(pattern_scale(&pattern), None);
-        assert_eq!(pattern_harmony(&pattern, &style, "verse", 0).scale, Some(section_scale));
+        assert_eq!(pattern_harmony(&pattern, &style, Section::Verse, 0).scale, Some(section_scale));
         pattern.extra.insert(SCALE, Value::from("dorian"));
-        assert_eq!(pattern_harmony(&pattern, &style, "verse", 0).scale.as_deref(), Some("dorian"));
+        assert_eq!(pattern_harmony(&pattern, &style, Section::Verse, 0).scale.as_deref(), Some("dorian"));
     }
 }

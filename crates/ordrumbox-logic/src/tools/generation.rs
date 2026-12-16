@@ -85,11 +85,10 @@ impl Tools<'_> {
         let style = self.style(args)?;
         let styles = self.learned_styles.update(self.styles, self.editor);
         let rng = &mut *self.rng;
-        let on = match part {
-            "drums" => self.editor.toggle_drums(p, self.scales, styles, style.as_deref(), rng),
-            "bass" => self.editor.toggle_melodic(p, MelodicKind::Bass, self.scales, styles, rng),
-            "chords" => self.editor.toggle_melodic(p, MelodicKind::Chords, self.scales, styles, rng),
-            _ => return Err(format!("part: \"{part}\" is not drums, bass or chords")),
+        let on = match GeneratedPart::from_name(part) {
+            Some(GeneratedPart::Drums) => self.editor.toggle_drums(p, self.scales, styles, style.as_deref(), rng),
+            Some(GeneratedPart::Melodic(kind)) => self.editor.toggle_melodic(p, kind, self.scales, styles, rng),
+            None => return Err(format!("part: \"{part}\" is not drums, bass or chords")),
         };
         let on = on.ok_or_else(|| format!("No {part} generated for this pattern"))?;
         let mut answer = self.generated_json(p);
@@ -146,5 +145,24 @@ impl Tools<'_> {
         let rng = &mut *self.rng;
         self.editor.randomize_track(p, t, rng)?;
         Ok(self.track_notes(p, t))
+    }
+}
+
+/// The part `toggleGeneration` puts in or out of auto mode.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum GeneratedPart {
+    Drums,
+    Melodic(MelodicKind),
+}
+
+impl GeneratedPart {
+    /// The part named `name` (`drums`, `bass`, `chords`), if any.
+    fn from_name(name: &str) -> Option<Self> {
+        match name {
+            "drums" => Some(Self::Drums),
+            "bass" => Some(Self::Melodic(MelodicKind::Bass)),
+            "chords" => Some(Self::Melodic(MelodicKind::Chords)),
+            _ => None,
+        }
     }
 }

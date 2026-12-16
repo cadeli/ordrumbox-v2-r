@@ -9,7 +9,7 @@ use super::auto::{
     AutoGenerator, BASS_PRESET, Harmony, Options, apply_variation, drum_tracks, generate_pattern, generate_track,
     melodic_variant, partner_of, pattern_harmony, pattern_style, pattern_style_name, random_density,
 };
-use super::structure::{SectionElement, section_harmony};
+use super::structure::{Section, SectionElement, section_harmony};
 use super::table;
 use crate::compose;
 use ordrumbox_core::Rng;
@@ -45,7 +45,7 @@ pub fn regenerate_track(g: &mut AutoGenerator<'_>, pattern: &mut Pattern, t: usi
         drum_tracks(g, pattern, &style, &[t], 1.0);
     } else {
         let first = g.structure().element(0);
-        let harmony = pattern_harmony(pattern, &style, &first.name, first.loop_in_element);
+        let harmony = pattern_harmony(pattern, &style, first.section, first.loop_in_element);
         let variant = melodic_variant(g, &style, &pattern.tracks[t], true);
         let density = random_density(g, &pattern.tracks[t]);
         generate_track(g, pattern, t, &variant, density, &harmony);
@@ -170,7 +170,7 @@ fn add_melodic_track(g: &mut AutoGenerator<'_>, pattern: &mut Pattern, kind: Mel
     let wanted = kind.track_type();
     let style = pattern_style(g, pattern);
     let first = g.structure().element(0);
-    let (root, scale) = section_harmony(&style.progression, &first.name, first.loop_in_element);
+    let (root, scale) = section_harmony(&style.progression, first.section, first.loop_in_element);
     let mut track = Track::new(wanted.name(), pattern.beat_count(), 4);
     track.use_synth = true;
     track.auto_assign = false;
@@ -215,21 +215,20 @@ pub fn random_track(track: &mut Track, rng: &mut Rng) {
 
 /// How full a section plays (the melodic density, and
 /// the share of its hits a drum line keeps).
-fn section_density(section: &str) -> f64 {
+fn section_density(section: Section) -> f64 {
     match section {
-        "intro" => 0.4,
-        "verse" => 0.7,
-        "chorus" => 1.0,
-        "break" => 0.2,
-        "bridge" => 0.6,
-        "outro" => 0.3,
-        _ => 0.7,
+        Section::Intro => 0.4,
+        Section::Verse => 0.7,
+        Section::Chorus => 1.0,
+        Section::Break => 0.2,
+        Section::Bridge => 0.6,
+        Section::Outro => 0.3,
     }
 }
 
 /// The share of its hits a drum line keeps in `section`: the section's
 /// fullness, never under half (a drum line thins, it does not vanish).
-fn section_hits(section: &str) -> f64 {
+fn section_hits(section: Section) -> f64 {
     0.5 + 0.5 * section_density(section)
 }
 
@@ -254,7 +253,7 @@ pub fn change_track(g: &mut AutoGenerator<'_>, index: u64, pattern: &mut Pattern
     if kind.is_drum() {
         let track = &pattern.tracks[t];
         if element.loop_in_element == 0 || track.notes.is_empty() {
-            drum_tracks(g, pattern, &style, &[t], section_hits(&element.name));
+            drum_tracks(g, pattern, &style, &[t], section_hits(element.section));
             return;
         }
         let partner = partner_of(pattern, &style, t).map(|p| pattern.tracks[p].clone());
@@ -266,9 +265,9 @@ pub fn change_track(g: &mut AutoGenerator<'_>, index: u64, pattern: &mut Pattern
         return;
     }
     let track = &pattern.tracks[t];
-    let density = track.auto_density.get().unwrap_or_else(|| section_density(&element.name));
+    let density = track.auto_density.get().unwrap_or_else(|| section_density(element.section));
     let density = density * macros.energy_factor();
-    let harmony = pattern_harmony(pattern, &style, &element.name, element.loop_in_element);
+    let harmony = pattern_harmony(pattern, &style, element.section, element.loop_in_element);
     let variant = melodic_variant(g, &style, &pattern.tracks[t], false);
     pattern.tracks[t].notes.clear();
     generate_track(g, pattern, t, &variant, density, &harmony);

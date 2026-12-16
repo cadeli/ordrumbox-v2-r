@@ -7,7 +7,7 @@ use ordrumbox_dsp::synth::SILENT;
 use ordrumbox_dsp::synth::{FM_ALGORITHM_MAX, WIDTH_MAX, WIDTH_MIN, fm_frequencies, ring, saturate};
 use ordrumbox_dsp::{CENTS_PER_OCTAVE, SEMITONES_PER_OCTAVE};
 
-use crate::synth_preset::{LFO_WAVES, SUB_WAVES, WAVES};
+use crate::synth_preset::SUB_WAVES;
 
 use super::{
     LFOS, OSCILLATORS, default_values, extra_value, is_flagged, is_osc2_synced, lfo_scale, number, routes_of, text,
@@ -30,10 +30,8 @@ pub fn lfo_value(lfo: &Object, time: f64, bpm: f64) -> f64 {
     if freq <= 0.0 {
         return 0.0;
     }
-    let name = lfo.get("wave").and_then(Value::as_str).unwrap_or("sine");
-    let shape =
-        LFO_WAVES.iter().zip(Wave::LFO).find_map(|(w, shape)| (*w == name).then_some(shape)).unwrap_or_default();
-    lfo::wave(time * freq, shape)
+    let shape = lfo.get("wave").and_then(Value::as_str).and_then(Wave::named).filter(|w| Wave::LFO.contains(w));
+    lfo::wave(time * freq, shape.unwrap_or_default())
 }
 
 /// The modulation the playing LFOs add to `path` at `time`, through the
@@ -68,6 +66,7 @@ pub fn lfo_targeted(draft: &Object, path: &str) -> bool {
 /// cycle), a random wave holding a value per cycle.
 #[must_use]
 pub fn wave_shape(wave: &str, points: usize) -> Vec<f64> {
+    let wave = Wave::named(wave).unwrap_or_default();
     let last = points.saturating_sub(1).max(1) as f64;
     (0..points)
         .map(|i| {
@@ -80,28 +79,24 @@ pub fn wave_shape(wave: &str, points: usize) -> Vec<f64> {
 
 /// A wave's value at phase `p` (0–1) of cycle `cycle`, shaped by `width`
 /// ([`ordrumbox_dsp::SynthPatch::osc_width`]).
-fn wave_at(wave: &str, p: f64, cycle: f64, width: f64) -> f64 {
+fn wave_at(wave: Wave, p: f64, cycle: f64, width: f64) -> f64 {
     use std::f64::consts::PI;
     match wave {
-        "square" => {
+        Wave::Sine => (2.0 * PI * p).sin(),
+        Wave::Square => {
             if p < width {
                 1.0
             } else {
                 -1.0
             }
         }
-        "sawtooth" => 2.0 * p - 1.0,
-        "triangle" => 4.0 * (p - 0.5).abs() - 1.0,
-        "random" => lfo::sample_and_hold((cycle + p).floor()),
-        "fold" => (2.0 * PI * lfo::fold_phase((2.0 * PI * p).sin(), width)).sin(),
-        "warp" => (2.0 * PI * lfo::warp_phase(p, width)).sin(),
-        "skew" => lfo::skew(p, width),
-        _ => match WAVES.iter().zip(Wave::ALL).find(|(w, _)| **w == wave) {
-            Some((_, table)) if table.code() >= Wave::Vowel.code() => {
-                ordrumbox_dsp::synth::table_value(table, p, width)
-            }
-            _ => (2.0 * PI * p).sin(),
-        },
+        Wave::Sawtooth => 2.0 * p - 1.0,
+        Wave::Triangle => 4.0 * (p - 0.5).abs() - 1.0,
+        Wave::Random => lfo::sample_and_hold((cycle + p).floor()),
+        Wave::Fold => (2.0 * PI * lfo::fold_phase((2.0 * PI * p).sin(), width)).sin(),
+        Wave::Warp => (2.0 * PI * lfo::warp_phase(p, width)).sin(),
+        Wave::Skew => lfo::skew(p, width),
+        table => ordrumbox_dsp::synth::table_value(table, p, width),
     }
 }
 
@@ -136,7 +131,8 @@ pub fn scope(draft: &Object, time: f64, bpm: f64) -> Vec<f64> {
     let vco = |group: &str, key: &str, default: f64| number(draft, &format!("{group}.{key}")).unwrap_or(default);
     // An oscillator's setting as the LFOs move it at `time`.
     let moved = |group: &str, key: &str, default: f64| vco(group, key, default) + modded(&format!("{group}.{key}"));
-    let waves = OSCILLATORS.map(|group| text(draft, &format!("{group}.wave")).unwrap_or("sine"));
+    let waves =
+        OSCILLATORS.map(|group| text(draft, &format!("{group}.wave")).and_then(Wave::named).unwrap_or_default());
     let is_off = OSCILLATORS.map(|group| is_flagged(draft, group));
     let width = OSCILLATORS.map(|group| moved(group, "width", 0.5).clamp(WIDTH_MIN, WIDTH_MAX));
     let ratio = OSCILLATORS.map(|group| {
@@ -157,7 +153,8 @@ pub fn scope(draft: &Object, time: f64, bpm: f64) -> Vec<f64> {
     // Rounded to a routing, as the voice does.
     let fm_algorithm = number(draft, "fm.algo").unwrap_or(0.0).round().clamp(0.0, FM_ALGORITHM_MAX);
     let sub_gain = osc1_share * number(draft, "subGain").unwrap_or(0.0);
-    let sub_wave = text(draft, "vco1.subWave").filter(|wave| SUB_WAVES.contains(wave)).unwrap_or(SUB_WAVES[0]);
+    let sub_wave = text(draft, "vco1.subWave").filter(|wave| SUB_WAVES.contains(wave)).and_then(Wave::named);
+    let sub_wave = sub_wave.unwrap_or_default();
     let drive = (number(draft, "filter.drive").unwrap_or(0.0) + modded("filter.drive")).clamp(0.0, 1.0);
     let base = 4.0 / SAMPLES as f64;
     let inc: Vec<f64> = ratio.iter().map(|r| base * r).collect();

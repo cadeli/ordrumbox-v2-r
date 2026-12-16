@@ -51,6 +51,17 @@ impl Zoom {
     }
 }
 
+/// A step of View > Zoom.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum ZoomStep {
+    /// A quarter bigger.
+    In,
+    /// A quarter smaller.
+    Out,
+    /// Back to the display's scale.
+    Reset,
+}
+
 impl Session {
     /// The text size the user chose.
     pub(super) fn text_size(&self) -> TextSize {
@@ -110,12 +121,20 @@ impl Session {
         self.chrome.zoom.window = (width, height);
     }
 
-    /// Ctrl++ (`step` 1), Ctrl+- (-1) and Ctrl+0 (0, the display's scale):
-    /// zoom a quarter at a time, say the scale, and save the zoom.
-    pub(super) fn zoom(&mut self, step: i32) {
+    /// Ctrl++, Ctrl+- and Ctrl+0 (the display's scale): zoom a quarter at a
+    /// time, say the scale, and save the zoom.
+    pub(super) fn zoom(&mut self, zoom: ZoomStep) {
         let before = self.wanted_scale();
-        let wanted = if step == 0 { self.chrome.zoom.base() } else { before.step(step, Scale::ONE, Scale::MAX) };
-        let limit = if step != 0 && wanted == before { ", the limit" } else { "" };
+        let step = match zoom {
+            ZoomStep::In => 1,
+            ZoomStep::Out => -1,
+            ZoomStep::Reset => {
+                let base = self.chrome.zoom.base();
+                return self.set_zoom(base, format!("zoom x{base}"));
+            }
+        };
+        let wanted = before.step(step, Scale::ONE, Scale::MAX);
+        let limit = if wanted == before { ", the limit" } else { "" };
         self.set_zoom(wanted, format!("zoom x{wanted}{limit}"));
     }
 

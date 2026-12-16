@@ -116,8 +116,7 @@ impl AudioSide {
 
     /// What the engine publishes now.
     pub(super) fn snapshot(&self, host: Option<HostTransport>, lost: bool) -> Snapshot {
-        let wants = self.engine.wants_pass().map_or(0, |n| n + 1);
-        Snapshot { position: self.engine.position(), wants, host, lost }
+        Snapshot { position: self.engine.position(), wants: self.engine.wants_pass(), host, lost }
     }
 }
 

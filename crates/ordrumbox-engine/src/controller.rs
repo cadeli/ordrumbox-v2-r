@@ -484,7 +484,7 @@ impl Controller {
     /// The pass [`Self::update`] builds now, if it builds one: the moment for
     /// the loop start of auto-mode tracks (a pass is a loop of the pattern).
     pub fn pending_pass(&self) -> Option<u64> {
-        let wants = self.link.published.read().wants.checked_sub(1)?;
+        let wants = self.link.published.read().wants?;
         // The pass after the last one posted: not one already sent, and not
         // one the engine asked for before a jump it has not taken yet.
         let follows = self.sent.back().is_none_or(|p| p.number + 1 == wants);

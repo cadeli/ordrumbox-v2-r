@@ -33,9 +33,9 @@ pub fn scale_names() -> Vec<&'static str> {
     names("scales")
 }
 
-/// A scale drawn from the catalog's, empty when it has none.
-pub(crate) fn random_scale(rng: &mut Rng) -> String {
-    rng.pick(&names("scales")).map_or_else(String::new, |s| (*s).to_owned())
+/// A scale drawn from the catalog's, none when it has none.
+pub(crate) fn random_scale(rng: &mut Rng) -> Option<String> {
+    rng.pick(&names("scales")).map(|s| (*s).to_owned())
 }
 
 /// The scale of a section the harmonic table leaves out.
@@ -43,23 +43,57 @@ const SECTION_SCALE: &str = "natural minor";
 
 /// The harmony of a section: its root plus the style's chord
 /// progression step (none on breaks and outros), and its scale.
-pub(crate) fn section_harmony(progression: &[f64], section: &str, loop_in_element: u64) -> (f64, String) {
-    let table = structure_table("harmonicTable").and_then(|t| t.get(section));
+pub(crate) fn section_harmony(progression: &[f64], section: Section, loop_in_element: u64) -> (f64, String) {
+    let table = structure_table("harmonicTable").and_then(|t| t.get(section.name()));
     let root = table.and_then(|t| num(t, "root")).unwrap_or(0.0);
     let scale = table.and_then(|t| text(t, "scale")).unwrap_or(SECTION_SCALE).to_owned();
-    let offset = if !progression.is_empty() && section != "break" && section != "outro" {
-        progression[(loop_in_element % progression.len() as u64) as usize]
-    } else {
+    let offset = if progression.is_empty() || matches!(section, Section::Break | Section::Outro) {
         0.0
+    } else {
+        usize::try_from(loop_in_element).ok().and_then(|i| progression.get(i % progression.len())).map_or(0.0, |v| *v)
     };
     (root + offset, scale)
+}
+
+/// A section of the song form.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Section {
+    Intro,
+    Verse,
+    Chorus,
+    /// A loop or two that drops the drums.
+    Break,
+    Bridge,
+    Outro,
+}
+
+impl Section {
+    pub const ALL: [Self; 6] = [Self::Intro, Self::Verse, Self::Chorus, Self::Break, Self::Bridge, Self::Outro];
+
+    /// Its name in `generators.json`.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Intro => "intro",
+            Self::Verse => "verse",
+            Self::Chorus => "chorus",
+            Self::Break => "break",
+            Self::Bridge => "bridge",
+            Self::Outro => "outro",
+        }
+    }
+
+    /// The section named `name`, if any.
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|s| s.name() == name)
+    }
 }
 
 /// Where a loop sits in the song form.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SectionElement {
-    /// `intro`, `chorus`, `verse`, `break`, `bridge`, `outro`.
-    pub name: String,
+    pub section: Section,
     /// Which occurrence of that section, from 1.
     pub number: u32,
     pub loop_in_element: u64,
@@ -71,18 +105,18 @@ pub struct SectionElement {
 /// The song form: sections and their lengths in loops, repeating.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Structure {
-    sections: Vec<(String, u64)>,
+    sections: Vec<(Section, u64)>,
 }
 
 impl Default for Structure {
     /// The default form: intro 4, chorus 8, verse 8, break 1, chorus 8, verse 8,
     /// break 1, bridge 4, verse 8, outro 4 (54 loops). The form is built in:
-    /// a test checks that every section has a name and loops.
+    /// a test checks that every section is known and has loops.
     fn default() -> Self {
         let sections = structure_list("sections")
             .iter()
-            .map(|s| (text(s, "name").unwrap_or_default().to_owned(), num(s, "loops").unwrap_or(0.0) as u64))
-            .filter(|(name, loops)| !name.is_empty() && *loops > 0)
+            .filter_map(|s| Some((Section::from_name(text(s, "name")?)?, num(s, "loops").unwrap_or(0.0) as u64)))
+            .filter(|(_, loops)| *loops > 0)
             .collect();
         Self { sections }
     }
@@ -99,27 +133,27 @@ impl Structure {
     pub fn element(&self, index: u64) -> SectionElement {
         let in_song = index % self.total_loops().max(1);
         let mut cursor = 0;
-        let mut counters: Vec<(&str, u32)> = Vec::new();
-        let mut elements = self.sections.iter().map(|(name, loops)| {
-            let number = match counters.iter_mut().find(|(n, _)| n == name) {
+        let mut counters: Vec<(Section, u32)> = Vec::new();
+        let mut elements = self.sections.iter().map(|&(section, loops)| {
+            let number = match counters.iter_mut().find(|(s, _)| *s == section) {
                 Some((_, c)) => {
                     *c += 1;
                     *c
                 }
                 None => {
-                    counters.push((name, 1));
+                    counters.push((section, 1));
                     1
                 }
             };
             let start = cursor;
             cursor += loops;
-            (name, number, start, *loops)
+            (section, number, start, loops)
         });
-        let (name, number, start, loops) =
+        let (section, number, start, loops) =
             elements.find(|&(_, _, start, loops)| in_song < start + loops).expect("the form has loops");
         let loop_in_element = in_song - start;
         SectionElement {
-            name: name.clone(),
+            section,
             number,
             loop_in_element,
             is_last_loop_before_change: loop_in_element + 1 == loops,
@@ -135,7 +169,7 @@ mod tests {
     #[test]
     fn the_built_in_form_has_named_sections_with_loops() {
         let structure = Structure::default();
-        let sections: Vec<_> = structure.sections.iter().map(|(name, loops)| (name.as_str(), *loops)).collect();
+        let sections: Vec<_> = structure.sections.iter().map(|(section, loops)| (section.name(), *loops)).collect();
         let expected = [
             ("intro", 4),
             ("chorus", 8),
@@ -156,9 +190,9 @@ mod tests {
     fn a_loop_falls_in_its_section_and_the_form_repeats() {
         let structure = Structure::default();
         let second_chorus = structure.element(4 + 8 + 8 + 1 + 7);
-        assert_eq!((second_chorus.name.as_str(), second_chorus.number), ("chorus", 2));
+        assert_eq!((second_chorus.section, second_chorus.number), (Section::Chorus, 2));
         assert_eq!((second_chorus.loop_in_element, second_chorus.is_last_loop_before_change), (7, true));
         assert_eq!(structure.element(54), structure.element(0));
-        assert_eq!(structure.element(0).name, "intro");
+        assert_eq!(structure.element(0).section, Section::Intro);
     }
 }

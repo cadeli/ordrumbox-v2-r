@@ -21,7 +21,7 @@ use ordrumbox_core::pattern_macros::MACRO_MAX;
 use ordrumbox_core::{AutomationTarget, LoopVariation, Move, Pattern, Rng, Trigger};
 
 use super::auto::PATTERN_SEED;
-use super::structure::SectionElement;
+use super::structure::{Section, SectionElement};
 
 /// The pattern key that turns Perform mode on.
 pub const PERFORM_KEY: &str = "autoPerform";
@@ -68,7 +68,7 @@ pub fn plan_loop(pattern: &Pattern, index: u64, element: &SectionElement) -> Loo
     let mut variation = section_moves(pattern, element);
     let drawn = drawn_triggers(pattern, index, element, intensity);
     variation.append(Trigger::variation(&drawn, pattern, &mut trigger_rng(pattern, index)));
-    if element.name != "break" && !element.is_last_loop_before_change {
+    if element.section != Section::Break && !element.is_last_loop_before_change {
         variation.append(passing_moves(pattern, intensity, &mut loop_rng(pattern, index)));
     }
     variation.retain(|m| is_free(pattern, m));
@@ -85,7 +85,7 @@ pub fn plan_triggers(pattern: &Pattern, index: u64, element: &SectionElement) ->
         return Vec::new();
     }
     let mut triggers = drawn_triggers(pattern, index, element, intensity);
-    if element.name == "break" {
+    if element.section == Section::Break {
         triggers.insert(0, Trigger::Drop);
     }
     triggers.retain(|trigger| {
@@ -100,7 +100,7 @@ pub fn plan_triggers(pattern: &Pattern, index: u64, element: &SectionElement) ->
 /// and then one that reworks the notes. A break's drop is not drawn.
 fn drawn_triggers(pattern: &Pattern, index: u64, element: &SectionElement, intensity: f64) -> Vec<Trigger> {
     let mut triggers = Vec::new();
-    if element.name == "break" {
+    if element.section == Section::Break {
         return triggers;
     }
     if !element.is_last_loop_before_change {
@@ -135,12 +135,12 @@ fn section_moves(pattern: &Pattern, element: &SectionElement) -> LoopVariation {
     let mut variation = LoopVariation::new();
     let second_half = element.loop_in_element * 2 >= element.element_loops;
     let whole = 0..pattern_pass_ticks(pattern);
-    let wanted = |family: InstrumentFamily| match element.name.as_str() {
-        "intro" => !second_half && family.is_melodic(),
-        "outro" => second_half && family == InstrumentFamily::Kick,
+    let wanted = |family: InstrumentFamily| match element.section {
+        Section::Intro => !second_half && family.is_melodic(),
+        Section::Outro => second_half && family == InstrumentFamily::Kick,
         _ => false,
     };
-    if element.name == "break" {
+    if element.section == Section::Break {
         // A drop draws nothing.
         Trigger::Drop.add_to(pattern, &mut Rng::new(0), &mut variation);
     }
@@ -217,9 +217,9 @@ mod tests {
         Library::parse(&text).unwrap().0.patterns[0].clone()
     }
 
-    fn element(name: &str, loop_in_element: u64, element_loops: u64) -> SectionElement {
+    fn element(section: Section, loop_in_element: u64, element_loops: u64) -> SectionElement {
         SectionElement {
-            name: name.into(),
+            section,
             number: 1,
             loop_in_element,
             is_last_loop_before_change: loop_in_element + 1 == element_loops,
@@ -236,27 +236,27 @@ mod tests {
         let mut off = pattern("");
         toggle_perform(&mut off);
         assert!(!plays_perform(&off));
-        assert!(plan_loop(&off, 0, &element("break", 0, 1)).is_empty());
+        assert!(plan_loop(&off, 0, &element(Section::Break, 0, 1)).is_empty());
         let still = pattern(r#","composeVariation":0"#);
-        assert!(plan_loop(&still, 0, &element("break", 0, 1)).is_empty());
+        assert!(plan_loop(&still, 0, &element(Section::Break, 0, 1)).is_empty());
     }
 
     #[test]
     fn a_break_section_drops_the_kick_and_the_bass() {
-        assert_eq!(muted(&plan_loop(&pattern(""), 0, &element("break", 0, 1))), [0, 4]);
+        assert_eq!(muted(&plan_loop(&pattern(""), 0, &element(Section::Break, 0, 1))), [0, 4]);
     }
 
     #[test]
     fn the_intro_holds_the_melodic_tracks_back_then_lets_them_in() {
         let p = pattern("");
-        assert!(muted(&plan_loop(&p, 0, &element("intro", 0, 4))).contains(&4), "the bass waits");
-        assert!(!muted(&plan_loop(&p, 2, &element("intro", 2, 4))).contains(&4));
+        assert!(muted(&plan_loop(&p, 0, &element(Section::Intro, 0, 4))).contains(&4), "the bass waits");
+        assert!(!muted(&plan_loop(&p, 2, &element(Section::Intro, 2, 4))).contains(&4));
     }
 
     #[test]
     fn the_last_loop_of_a_section_sweeps_then_fills_at_full_variation() {
         let p = pattern(r#","composeVariation":100"#);
-        let variation = plan_loop(&p, 7, &element("chorus", 7, 8));
+        let variation = plan_loop(&p, 7, &element(Section::Chorus, 7, 8));
         let sweeps = variation.moves().iter().filter(|m| matches!(m.kind(), MoveKind::Level { .. })).count();
         assert!(sweeps > 0, "a sweep, sure at full variation");
         assert!(variation.is_rolled_at(1, 4 * TICK - 1), "and the snare's fill on the last beat");
@@ -265,13 +265,13 @@ mod tests {
     #[test]
     fn the_triggers_drawn_are_those_the_loop_plays() {
         let p = pattern(r#","composeVariation":100"#);
-        let last = element("chorus", 7, 8);
+        let last = element(Section::Chorus, 7, 8);
         let triggers = plan_triggers(&p, 7, &last);
         assert_eq!(triggers.first(), Some(&Trigger::Sweep), "a sweep, sure at full variation");
         let mut expected = section_moves(&p, &last);
         expected.append(Trigger::variation(&triggers, &p, &mut trigger_rng(&p, 7)));
         assert_eq!(plan_loop(&p, 7, &last), expected);
-        assert_eq!(plan_triggers(&p, 0, &element("break", 0, 1)), [Trigger::Drop]);
+        assert_eq!(plan_triggers(&p, 0, &element(Section::Break, 0, 1)), [Trigger::Drop]);
         let mut off = p.clone();
         toggle_perform(&mut off);
         assert!(plan_triggers(&off, 7, &last).is_empty());
@@ -280,12 +280,12 @@ mod tests {
     #[test]
     fn inside_a_section_a_loop_now_and_then_reworks_its_notes() {
         let p = pattern(r#","composeVariation":100"#);
-        let drawn: Vec<Vec<Trigger>> = (0..64).map(|i| plan_triggers(&p, i, &element("chorus", 3, 8))).collect();
+        let drawn: Vec<Vec<Trigger>> = (0..64).map(|i| plan_triggers(&p, i, &element(Section::Chorus, 3, 8))).collect();
         assert!(drawn.iter().all(|t| t.len() <= 1 && t.iter().all(|t| Trigger::NOTE_TRIGGERS.contains(t))));
         let reworked = drawn.iter().filter(|t| !t.is_empty()).count();
         assert!((4..32).contains(&reworked), "about a loop in four: {reworked}");
         let still = pattern(r#","composeVariation":0"#);
-        assert!((0..64).all(|i| plan_triggers(&still, i, &element("chorus", 3, 8)).is_empty()));
+        assert!((0..64).all(|i| plan_triggers(&still, i, &element(Section::Chorus, 3, 8)).is_empty()));
     }
 
     #[test]
@@ -293,14 +293,14 @@ mod tests {
         let mut p = pattern("");
         p.tracks[0].compose_lock = true;
         p.tracks[4].compose_lock = true;
-        assert!(plan_triggers(&p, 0, &element("break", 0, 1)).is_empty(), "no drop without kick and bass");
+        assert!(plan_triggers(&p, 0, &element(Section::Break, 0, 1)).is_empty(), "no drop without kick and bass");
     }
 
     #[test]
     fn a_locked_track_never_moves() {
         let mut p = pattern("");
         p.tracks[0].compose_lock = true;
-        let variation = plan_loop(&p, 0, &element("break", 0, 1));
+        let variation = plan_loop(&p, 0, &element(Section::Break, 0, 1));
         assert_eq!(muted(&variation), [4]);
     }
 
@@ -317,7 +317,7 @@ mod tests {
                 assert!(m.track_index() < p.tracks.len() && m.ticks().end <= ticks && !m.ticks().is_empty());
             }
             let kick_and_bass = variation.is_muted_at(0, 0) && variation.is_muted_at(4, 0);
-            assert!(!kick_and_bass || element.name == "break", "loop {index}: kick and bass out together");
+            assert!(!kick_and_bass || element.section == Section::Break, "loop {index}: kick and bass out together");
         }
     }
 }
