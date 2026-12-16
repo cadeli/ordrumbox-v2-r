@@ -7,14 +7,21 @@
 //! its last clip, so the grid and the playback never show
 //! or play measures nothing is placed on.
 
-use super::Editor;
-use super::UndoStep;
-use crate::history::Change;
+mod automation;
+mod clips;
+mod import;
+mod rows;
+mod sections;
+
+pub use import::ImportedSong;
+
 use ordrumbox_core::json::Value;
 use ordrumbox_core::names::same_name;
-use ordrumbox_core::song::free_song_id;
-use ordrumbox_core::song::shown_measure;
-use ordrumbox_core::{Library, Pattern};
+use ordrumbox_core::song::{clamp_bpm, free_song_id, measures_for_pattern, shown_measure};
+use ordrumbox_core::{Library, Pattern, Song, SongClip};
+
+use super::{Editor, UndoStep};
+use crate::history::Change;
 
 /// What [`Editor::set_song_settings`] sets on a song, each when given (what
 /// is `None` stays).
@@ -34,17 +41,6 @@ impl SongSettings<'_> {
         self.description.is_none() && self.bpm.is_none() && self.loop_measures.is_none()
     }
 }
-
-use ordrumbox_core::song::{clamp_bpm, measures_for_pattern};
-use ordrumbox_core::{Song, SongClip};
-
-mod automation;
-mod clips;
-mod import;
-mod rows;
-mod sections;
-
-pub use import::ImportedSong;
 
 /// The loop length after a clip edit: the end of the last clip, none
 /// without clips.
@@ -84,12 +80,12 @@ impl Editor {
         }
         let before = self.library.info.clone();
         self.library.info.insert(key, Value::from(value));
-        let desc = match key {
+        let description = match key {
             "name" => format!("Rename project → \"{value}\""),
             "description" => "Project description".to_owned(),
             _ => format!("Project {key}"),
         };
-        self.record(desc, Change::Info { before, after: self.library.info.clone() }, None);
+        self.record(description, Change::Info { before, after: self.library.info.clone() }, None);
         self.revision += 1;
         true
     }
@@ -102,7 +98,7 @@ impl Editor {
 
     /// The song to edit, or what to tell the user.
     fn require_song(&self, song: Option<usize>) -> Result<usize, String> {
-        self.song_index(song).ok_or_else(|| "No song to edit — create a song first".to_owned())
+        self.song_index(song).ok_or_else(|| "no song to edit: create a song first".to_owned())
     }
 
     /// A pattern by id, else by name (trimmed, any case).
@@ -122,17 +118,17 @@ impl Editor {
     /// something; `select`: the song undo and redo select.
     fn edit_songs<R>(
         &mut self,
-        desc: String,
+        description: String,
         select: Option<(usize, usize)>,
         edit: impl FnOnce(&mut Vec<Song>) -> R,
     ) -> R {
-        self.edit_songs_coalesced(desc, select, None, edit)
+        self.edit_songs_coalesced(description, select, None, edit)
     }
 
     /// [`Self::edit_songs`], a run of edits under `coalesce` being one step.
     fn edit_songs_coalesced<R>(
         &mut self,
-        desc: String,
+        description: String,
         select: Option<(usize, usize)>,
         coalesce: Option<String>,
         edit: impl FnOnce(&mut Vec<Song>) -> R,
@@ -141,7 +137,7 @@ impl Editor {
         let result = edit(&mut self.library.songs);
         if self.library.songs != before {
             let change = Change::Songs { before, after: self.library.songs.clone(), select };
-            self.record(desc, change, coalesce);
+            self.record(description, change, coalesce);
             self.revision += 1;
         }
         result
@@ -158,8 +154,8 @@ impl Editor {
         }
         let length_measures = if clip.length_measures > 0.0 { clip.length_measures } else { 1.0 };
         let clip = SongClip { length_measures, ..clip };
-        let desc = add_description(&clip);
-        self.edit_songs(desc, None, |songs| {
+        let description = add_description(&clip);
+        self.edit_songs(description, None, |songs| {
             songs[s].clips.push(clip);
             follow_content(&mut songs[s]);
         });
@@ -174,12 +170,12 @@ impl Editor {
         let mut targets: Vec<usize> = indices.iter().copied().filter(|&i| i < clips.len()).collect();
         targets.sort_unstable_by(|a, b| b.cmp(a));
         targets.dedup();
-        let desc = match targets.as_slice() {
+        let description = match targets.as_slice() {
             [] => return false,
             [one] => format!("Remove clip \"{}\"", clips[*one].pattern_id),
             many => format!("Remove {} clips", many.len()),
         };
-        self.edit_songs(desc, None, |songs| {
+        self.edit_songs(description, None, |songs| {
             for &i in &targets {
                 songs[s].clips.remove(i);
             }
@@ -195,8 +191,8 @@ impl Editor {
         if clip.start_measure == start {
             return false;
         }
-        let desc = move_description(clip, start);
-        self.edit_songs(desc, None, |songs| {
+        let description = move_description(clip, start);
+        self.edit_songs(description, None, |songs| {
             songs[s].clips[index].start_measure = start;
             follow_content(&mut songs[s]);
         });
@@ -214,7 +210,7 @@ impl Editor {
     ) -> Result<SongClip, String> {
         let s = self.require_song(song)?;
         let Some(pattern) = self.pattern_by_ref(reference) else {
-            return Err(format!("No pattern named \"{}\" in the library", reference.trim()));
+            return Err(format!("no pattern named \"{}\" in the library", reference.trim()));
         };
         let duration = match length_measures {
             Some(count) if count.is_finite() && count > 0.0 => count,
@@ -234,7 +230,7 @@ impl Editor {
     pub fn repeat_pattern_at_measure(&mut self, start: u32, song: Option<usize>) -> Result<SongClip, String> {
         let s = self.require_song(song)?;
         let Some(c) = self.library.songs[s].clips.iter().position(|c| c.start_measure == start) else {
-            return Err(format!("No clip at measure {}", shown_measure(start)));
+            return Err(format!("no clip at measure {}", shown_measure(start)));
         };
         self.repeat_song_clip(c, Some(s))
     }
@@ -246,7 +242,7 @@ impl Editor {
     pub fn repeat_song_clip(&mut self, c: usize, song: Option<usize>) -> Result<SongClip, String> {
         let s = self.require_song(song)?;
         let Some(clip) = self.library.songs[s].clips.get(c).cloned() else {
-            return Err(format!("No clip {}", c + 1));
+            return Err(format!("no clip number {} in the song", c + 1));
         };
         let next = clip.end_measure().ceil().min(f64::from(u32::MAX)) as u32;
         self.add_pattern_at_measure(&clip.pattern_id, next, Some(clip.length_measures), Some(s))
@@ -259,7 +255,7 @@ impl Editor {
         let indices: Vec<usize> =
             clips.iter().enumerate().filter(|(_, c)| c.start_measure == start).map(|(i, _)| i).collect();
         if indices.is_empty() {
-            return Err(format!("No clip at measure {}", shown_measure(start)));
+            return Err(format!("no clip at measure {}", shown_measure(start)));
         }
         let removed = indices.iter().map(|&i| clips[i].clone()).collect();
         self.remove_song_clips(Some(s), &indices);
@@ -275,7 +271,7 @@ impl Editor {
             None => reference.trim().to_owned(),
         };
         if id.is_empty() {
-            return Err("No pattern given to remove".to_owned());
+            return Err("no pattern given to remove".to_owned());
         }
         let clips = &self.library.songs[s].clips;
         let indices: Vec<usize> =
@@ -297,8 +293,8 @@ impl Editor {
         let song = Song::new(free_song_id(&self.library.songs, name), name.to_owned());
         let index = self.library.songs.len();
         let previous = self.selected_song.min(index.saturating_sub(1));
-        let desc = format!("Add song \"{name}\"");
-        self.edit_songs(desc, Some((previous, index)), |songs| songs.push(song));
+        let description = format!("Add song \"{name}\"");
+        self.edit_songs(description, Some((previous, index)), |songs| songs.push(song));
         self.selected_song = index;
         index
     }
@@ -311,8 +307,8 @@ impl Editor {
         if name.is_empty() || self.library.songs[s].name == name {
             return Ok(false);
         }
-        let desc = format!("Rename song → \"{name}\"");
-        self.edit_songs(desc, None, |songs| name.clone_into(&mut songs[s].name));
+        let description = format!("Rename song → \"{name}\"");
+        self.edit_songs(description, None, |songs| name.clone_into(&mut songs[s].name));
         Ok(true)
     }
 
@@ -320,8 +316,8 @@ impl Editor {
     pub fn set_song_settings(&mut self, song: Option<usize>, settings: SongSettings<'_>) -> Result<(), String> {
         let SongSettings { description, bpm, loop_measures } = settings;
         let s = self.require_song(song)?;
-        let desc = format!("Set \"{}\"", self.library.songs[s].name);
-        self.edit_songs(desc, None, |songs| {
+        let step = format!("Set \"{}\"", self.library.songs[s].name);
+        self.edit_songs(step, None, |songs| {
             let song = &mut songs[s];
             if let Some(bpm) = bpm.and_then(clamp_bpm) {
                 song.bpm = bpm;
@@ -342,9 +338,9 @@ impl Editor {
     pub fn set_song_bpm(&mut self, s: usize, bpm: f64, undo: UndoStep) -> bool {
         let Some(song) = self.library.songs.get(s) else { return false };
         let Some(bpm) = clamp_bpm(bpm).filter(|bpm| *bpm != song.bpm) else { return false };
-        let desc = format!("Set \"{}\" BPM → {}", song.name, bpm);
+        let description = format!("Set \"{}\" BPM → {}", song.name, bpm);
         let coalesce = undo.join_key(|| format!("song:{s}:bpm"));
-        self.edit_songs_coalesced(desc, None, coalesce, |songs| songs[s].bpm = bpm);
+        self.edit_songs_coalesced(description, None, coalesce, |songs| songs[s].bpm = bpm);
         true
     }
 
@@ -375,13 +371,13 @@ impl Editor {
     pub fn remove_song(&mut self, index: Option<usize>) -> bool {
         let index = index.unwrap_or(self.selected_song);
         let Some(song) = self.library.songs.get(index) else { return false };
-        let desc = format!("Remove song \"{}\"", song.name);
+        let description = format!("Remove song \"{}\"", song.name);
         let after = if index < self.selected_song {
             self.selected_song - 1
         } else {
             self.selected_song.min(self.library.songs.len().saturating_sub(2))
         };
-        self.edit_songs(desc, Some((index, after)), |songs| songs.remove(index));
+        self.edit_songs(description, Some((index, after)), |songs| songs.remove(index));
         self.selected_song = after;
         true
     }

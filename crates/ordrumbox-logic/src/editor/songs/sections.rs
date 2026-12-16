@@ -16,8 +16,8 @@ impl Editor {
         copy.name = self.free_song_name_from(&format!("{} copy", copy.name));
         copy.id = free_song_id(&self.library.songs, &copy.name);
         let index = self.library.songs.len();
-        let desc = format!("Duplicate song \"{}\"", self.library.songs[s].name);
-        self.edit_songs(desc, Some((s, index)), |songs| songs.push(copy));
+        let description = format!("Duplicate song \"{}\"", self.library.songs[s].name);
+        self.edit_songs(description, Some((s, index)), |songs| songs.push(copy));
         self.selected_song = index;
         Ok(index)
     }
@@ -25,28 +25,28 @@ impl Editor {
     /// `count` empty measures inserted at measure `at` ([`Song::insert_measures`]);
     /// whether that changed the song.
     pub fn insert_song_measures(&mut self, song: Option<usize>, at: u32, count: u32) -> bool {
-        let desc = format!("Insert measures at {}", shown_measure(at));
-        self.arrange_song(song, desc, |song| song.insert_measures(at, count))
+        let description = format!("Insert measures at {}", shown_measure(at));
+        self.arrange_song(song, description, |song| song.insert_measures(at, count))
     }
 
     /// Measures `first..end` deleted ([`Song::delete_measures`]); whether that
     /// changed the song.
     pub fn delete_song_measures(&mut self, song: Option<usize>, first: u32, end: u32) -> bool {
-        let desc = format!("Delete measures from {}", shown_measure(first));
-        self.arrange_song(song, desc, |song| song.delete_measures(first, end))
+        let description = format!("Delete measures from {}", shown_measure(first));
+        self.arrange_song(song, description, |song| song.delete_measures(first, end))
     }
 
     /// Measures `first..end` repeated after themselves
     /// ([`Song::repeat_measures`]); whether that changed the song.
     pub fn repeat_song_measures(&mut self, song: Option<usize>, first: u32, end: u32) -> bool {
-        let desc = format!("Repeat measures from {}", shown_measure(first));
-        self.arrange_song(song, desc, |song| song.repeat_measures(first, end))
+        let description = format!("Repeat measures from {}", shown_measure(first));
+        self.arrange_song(song, description, |song| song.repeat_measures(first, end))
     }
 
     /// Clip `index` split at measure `measure`; whether it is inside it.
     pub fn split_song_clip(&mut self, song: Option<usize>, index: usize, measure: u32) -> bool {
-        let desc = format!("Split a clip at measure {}", shown_measure(measure));
-        self.arrange_song(song, desc, |song| {
+        let description = format!("Split a clip at measure {}", shown_measure(measure));
+        self.arrange_song(song, description, |song| {
             song.split_clip(index, measure);
         })
     }
@@ -65,10 +65,10 @@ impl Editor {
 
     /// `edit` of song `song`'s clips or measures, its loop then at the end of
     /// its last clip; whether it changed the song.
-    fn arrange_song(&mut self, song: Option<usize>, desc: String, edit: impl FnOnce(&mut Song)) -> bool {
+    fn arrange_song(&mut self, song: Option<usize>, description: String, edit: impl FnOnce(&mut Song)) -> bool {
         let Some(s) = self.song_index(song) else { return false };
         let before = self.revision;
-        self.edit_songs(desc, None, |songs| {
+        self.edit_songs(description, None, |songs| {
             let kept = songs[s].clone();
             edit(&mut songs[s]);
             if songs[s] != kept {

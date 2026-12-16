@@ -32,7 +32,7 @@ fn kits_saved_twice(value: &Value) -> Vec<Kit> {
 #[test]
 fn every_kit_field_survives_saving() {
     let kits = kits_saved_twice(&parse(
-        r#"[{"name":"studio","info":"a kit","desc":"recorded live","custom":{"x":1},"samples":[
+        r#"[{"name":"studio","info":"a kit","description":"recorded live","custom":{"x":1},"samples":[
               {"displayName":"kick","key":"KICK","path":"studio/kick.wav","peakDb":-3.5,"rootMidi":36,
                "decay":800,"gainDb":-2.5,"transpose":-1.5,"someFutureKey":[1,2]},
               {"displayName":"snare","key":"SNARE","path":"studio/snare.wav"}]},
@@ -41,7 +41,7 @@ fn every_kit_field_survives_saving() {
     assert_eq!(kits.len(), 2);
     let kit = &kits[0];
     assert_eq!(kit.name, "studio");
-    for (key, value) in [("info", r#""a kit""#), ("desc", r#""recorded live""#), ("custom", r#"{"x":1}"#)] {
+    for (key, value) in [("info", r#""a kit""#), ("description", r#""recorded live""#), ("custom", r#"{"x":1}"#)] {
         assert_eq!(kit.extra.get(key), Some(&parse(value)), "kit {key}");
     }
     let kick = &kit.samples[0];

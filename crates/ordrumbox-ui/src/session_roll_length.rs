@@ -62,9 +62,9 @@ impl Session {
         if length == note.length_steps {
             return false;
         }
-        let desc = format!("Edit note length on {}", track.name);
+        let description = format!("Edit note length on {}", track.name);
         let updates = [("lengthSteps", Value::Number(length))];
-        if self.editor.update_note(self.pattern_index, t, n, &updates, Some(&desc), UndoStep::Joined) {
+        if self.editor.update_note(self.pattern_index, t, n, &updates, Some(&description), UndoStep::Joined) {
             self.edited();
             self.roll.gauge = Some(format!("length {}", fmt(length)));
         }

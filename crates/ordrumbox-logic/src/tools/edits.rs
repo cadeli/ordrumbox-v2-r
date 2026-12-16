@@ -1,13 +1,14 @@
 //! The edits several tools share.
 
-use crate::UndoStep;
+use ordrumbox_core::json::Value;
 use ordrumbox_core::steps::MAX_BEAT_COUNT;
 
+use crate::UndoStep;
 use crate::editor::Editor;
-use ordrumbox_core::json::Value;
 
 /// Absolute step `step` of a track as its beat and its step in the beat;
-/// `None` past the beats a note can be on (`i32`).
+/// `None` past the beats a note can be on (`i32`). `steps_per_beat` comes
+/// from a track's getter, at least 1 (a lower one would count as 1).
 pub(super) fn beat_and_step(step: u32, steps_per_beat: i32) -> Option<(i32, i32)> {
     let steps_per_beat = u32::try_from(steps_per_beat).ok().filter(|&s| s > 0).unwrap_or(1);
     Some((i32::try_from(step / steps_per_beat).ok()?, i32::try_from(step % steps_per_beat).ok()?))

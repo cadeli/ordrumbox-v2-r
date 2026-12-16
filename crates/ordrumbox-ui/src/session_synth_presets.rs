@@ -107,16 +107,16 @@ impl Session {
     }
 
     /// Each preset `key` becomes its `preset` (`None`: deleted), one undo step
-    /// `desc` (with `coalesce`, one with the edits of that key just before).
+    /// `description` (with `coalesce`, one with the edits of that key just before).
     /// One the assets hold as it is goes back to being theirs. Whether it changed.
     pub(super) fn put_synths(
         &mut self,
         presets: &[(&str, Option<Value>)],
-        desc: String,
+        description: String,
         coalesce: Option<String>,
     ) -> bool {
         let assets = &self.synths.assets;
-        let changed = self.editor.edit_synths(desc, coalesce, |own| {
+        let changed = self.editor.edit_synths(description, coalesce, |own| {
             for (key, preset) in presets {
                 match (preset, assets.get(key)) {
                     (Some(preset), Some(asset)) if preset == asset => own.remove(key),
@@ -176,8 +176,8 @@ impl Session {
         // The issues of the presets kept: those left out are said above.
         let issues: Vec<_> =
             file.issues().into_iter().filter(|i| file.get(&i.at).is_none_or(|p| p.as_object().is_some())).collect();
-        let desc = format!("Import {} synth preset(s)", presets.len());
-        let mut message = if self.put_synths(&presets, desc, None) {
+        let description = format!("Import {} synth preset(s)", presets.len());
+        let mut message = if self.put_synths(&presets, description, None) {
             format!("Imported {} synth preset(s)", presets.len())
         } else {
             "No synth preset changed: the presets are the same".to_owned()

@@ -3,15 +3,34 @@
 //! the macros, a random track (`GENERATION_TOOLS`, used only when asked).
 
 use super::Tools;
-use super::answers::*;
-use super::arguments::*;
+use super::answers::{count, object, pattern_summary, strings};
+use super::arguments::{find_track, number, optional_text, text, within};
+use crate::editor::Editor;
 use crate::generate::{self, MelodicKind};
-use ordrumbox_core::Macro;
 use ordrumbox_core::json::Value;
 use ordrumbox_core::names::same_name;
 use ordrumbox_core::pattern_macros::MACRO_MAX;
+use ordrumbox_core::{Macro, Rng, Scales, Styles};
+
+/// What a generation tool works with, borrowed from [`Tools`] at once: the
+/// editor, the scales, the styles with the library's lessons, the random
+/// source.
+struct Generation<'t> {
+    editor: &'t mut Editor,
+    scales: &'t Scales,
+    styles: &'t Styles,
+    rng: &'t mut Rng,
+}
 
 impl Tools<'_> {
+    /// The editor and what the generators read, the learned styles brought
+    /// up to date.
+    fn generation(&mut self) -> Generation<'_> {
+        let styles = self.learned_styles.update(self.styles, self.editor);
+        Generation { editor: self.editor, scales: self.scales, styles, rng: self.rng }
+    }
+
+    /// `listStyles`: every style, learned ones included.
     pub(super) fn list_styles(&mut self) -> Value {
         let styles = self.learned_styles.update(self.styles, self.editor);
         let styles = styles.list.iter().map(|style| {
@@ -29,6 +48,7 @@ impl Tools<'_> {
         object([("styles", Value::Array(styles.collect()))])
     }
 
+    /// `listScales`: every scale and its degrees.
     pub(super) fn list_scales(&self) -> Value {
         let scales = self.scales.readable().map(|(name, steps)| {
             let steps = steps.iter().map(|&s| Value::from(s)).collect();
@@ -44,14 +64,15 @@ impl Tools<'_> {
         let style = match optional_text(args, "style")?.filter(|s| !s.trim().is_empty()) {
             Some(wanted) => {
                 let found = styles.names().into_iter().find(|name| same_name(name, wanted)).map(str::to_owned);
-                Some(found.ok_or_else(|| format!("No style \"{}\" (listStyles gives them)", wanted.trim()))?)
+                Some(found.ok_or_else(|| format!("no style \"{}\" (listStyles gives them)", wanted.trim()))?)
             }
             None => None,
         };
         Ok(style)
     }
 
-    /// A generated pattern as a tool shows it: its summary and its style.
+    /// A generated pattern as a tool shows it: its summary (an object) and
+    /// its style.
     pub(super) fn generated_json(&self, p: usize) -> Value {
         let pattern = &self.library().patterns[p];
         let mut json = pattern_summary(p, pattern);
@@ -62,35 +83,35 @@ impl Tools<'_> {
         json
     }
 
+    /// `generatePattern`: a new pattern in a style.
     pub(super) fn generate_pattern(&mut self, args: &Value) -> Result<Value, String> {
         let style = self.style(args)?;
-        let styles = self.learned_styles.update(self.styles, self.editor);
-        let rng = &mut *self.rng;
-        let p = self.editor.generate_pattern(self.scales, styles, style.as_deref(), rng);
+        let Generation { editor, scales, styles, rng } = self.generation();
+        let p = editor.generate_pattern(scales, styles, style.as_deref(), rng);
         Ok(self.generated_json(p))
     }
 
+    /// `regeneratePattern`: new lines for a pattern.
     pub(super) fn regenerate_pattern(&mut self, args: &Value) -> Result<Value, String> {
         let p = self.pattern_arg(args)?;
         let style = self.style(args)?;
-        let styles = self.learned_styles.update(self.styles, self.editor);
-        let rng = &mut *self.rng;
-        self.editor.regenerate_pattern(p, self.scales, styles, style.as_deref(), rng);
+        let Generation { editor, scales, styles, rng } = self.generation();
+        editor.regenerate_pattern(p, scales, styles, style.as_deref(), rng);
         Ok(self.generated_json(p))
     }
 
+    /// `toggleGeneration`: a part of a pattern in or out of auto mode.
     pub(super) fn toggle_generation(&mut self, args: &Value) -> Result<Value, String> {
         let p = self.pattern_arg(args)?;
         let part = text(args, "part")?;
         let style = self.style(args)?;
-        let styles = self.learned_styles.update(self.styles, self.editor);
-        let rng = &mut *self.rng;
+        let Generation { editor, scales, styles, rng } = self.generation();
         let on = match GeneratedPart::from_name(part) {
-            Some(GeneratedPart::Drums) => self.editor.toggle_drums(p, self.scales, styles, style.as_deref(), rng),
-            Some(GeneratedPart::Melodic(kind)) => self.editor.toggle_melodic(p, kind, self.scales, styles, rng),
+            Some(GeneratedPart::Drums) => editor.toggle_drums(p, scales, styles, style.as_deref(), rng),
+            Some(GeneratedPart::Melodic(kind)) => editor.toggle_melodic(p, kind, scales, styles, rng),
             None => return Err(format!("part: \"{part}\" is not drums, bass or chords")),
         };
-        let on = on.ok_or_else(|| format!("No {part} generated for this pattern"))?;
+        let on = on.ok_or_else(|| format!("no {part} generated for this pattern"))?;
         let mut answer = self.generated_json(p);
         if let Some(object) = answer.as_object_mut() {
             object.insert("part", Value::from(part));
@@ -99,28 +120,31 @@ impl Tools<'_> {
         Ok(answer)
     }
 
+    /// `togglePatternAuto`: every track of a pattern in or out of auto mode.
     pub(super) fn toggle_pattern_auto(&mut self, args: &Value) -> Result<Value, String> {
         let p = self.pattern_arg(args)?;
-        let on = self.editor.toggle_pattern_auto(p).ok_or("The pattern has no track to put in auto mode")?;
+        let on = self.editor.toggle_pattern_auto(p).ok_or("the pattern has no track to put in auto mode")?;
         Ok(object([("auto", Value::Bool(on))]))
     }
 
+    /// `togglePatternPerform`: a pattern's perform mode on or off.
     pub(super) fn toggle_pattern_perform(&mut self, args: &Value) -> Result<Value, String> {
         let p = self.pattern_arg(args)?;
-        let on = self.editor.toggle_pattern_perform(p).ok_or("No such pattern")?;
+        // `pattern_arg` found the pattern: the editor refuses no other.
+        let on = self.editor.toggle_pattern_perform(p).ok_or("no such pattern")?;
         Ok(object([("perform", Value::Bool(on))]))
     }
 
+    /// `setPatternMacro`: a macro of a pattern set, its lines recomposed.
     pub(super) fn set_macro(&mut self, args: &Value) -> Result<Value, String> {
         let p = self.pattern_arg(args)?;
         let name = text(args, "macro")?;
-        let m = Macro::from_name(name)
+        let chosen = Macro::from_name(name)
             .ok_or_else(|| format!("macro: \"{name}\" is not energy, complexity or variation"))?;
         let value = within("value", number(args, "value")?, (0.0, MACRO_MAX))?;
-        let styles = self.learned_styles.update(self.styles, self.editor);
-        let rng = &mut *self.rng;
-        self.editor.recompose_pattern_macro(p, m, value, (self.scales, styles), rng);
-        let used = self.library().patterns[p].macros.get(m);
+        let Generation { editor, scales, styles, rng } = self.generation();
+        editor.recompose_pattern_macro(p, chosen, value, (scales, styles), rng);
+        let used = self.library().patterns[p].macros.get(chosen);
         Ok(object([("macro", Value::from(name)), ("value", Value::from(used))]))
     }
 
@@ -130,20 +154,20 @@ impl Tools<'_> {
         object([("trackName", Value::from(track.name.as_str())), ("noteCount", count(track.notes.len()))])
     }
 
+    /// `regenerateTrack`: a new line for a track.
     pub(super) fn regenerate_track(&mut self, args: &Value) -> Result<Value, String> {
         let (p, t) = find_track(self.library(), args)?;
-        let styles = self.learned_styles.update(self.styles, self.editor);
-        let rng = &mut *self.rng;
-        if !self.editor.regenerate_track(p, t, self.scales, styles, rng)? {
-            return Err("No new line for this track".into());
+        let Generation { editor, scales, styles, rng } = self.generation();
+        if !editor.regenerate_track(p, t, scales, styles, rng)? {
+            return Err("no new line for this track".into());
         }
         Ok(self.track_notes(p, t))
     }
 
+    /// `randomizeTrack`: a random line for a track.
     pub(super) fn randomize_track(&mut self, args: &Value) -> Result<Value, String> {
         let (p, t) = find_track(self.library(), args)?;
-        let rng = &mut *self.rng;
-        self.editor.randomize_track(p, t, rng)?;
+        self.editor.randomize_track(p, t, self.rng)?;
         Ok(self.track_notes(p, t))
     }
 }

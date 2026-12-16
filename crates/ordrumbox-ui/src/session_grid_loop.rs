@@ -101,8 +101,8 @@ impl Session {
 
     /// Track `t`'s loop set to `steps` steps, one undo step.
     pub(super) fn set_track_loop_length(&mut self, t: usize, steps: i32) {
-        let desc = format!("Loop length on {}", self.track_name(t));
-        self.update_track(t, &[("loopLength", Value::Number(f64::from(steps)))], &desc, UndoStep::Own);
+        let description = format!("Loop length on {}", self.track_name(t));
+        self.update_track(t, &[("loopLength", Value::Number(f64::from(steps)))], &description, UndoStep::Own);
     }
 }
 

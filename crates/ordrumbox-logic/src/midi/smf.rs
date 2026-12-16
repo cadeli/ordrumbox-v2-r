@@ -6,10 +6,10 @@
 //! (`Faults`).
 
 use ordrumbox_core::midi_bytes::{
-    CHANNEL_COUNT, CHANNEL_PRESSURE, DATA_MASK, KEY_COUNT, META, META_TRACK_NAME, NOTE_OFF, NOTE_ON, PROGRAM_CHANGE,
-    SYSEX, SYSEX_ESCAPE, channel_of, kind_of,
+    CHANNEL_PRESSURE, DATA_MASK, KEY_COUNT, META, META_TRACK_NAME, NOTE_OFF, NOTE_ON, PROGRAM_CHANGE, SYSEX,
+    SYSEX_ESCAPE, channel_of, kind_of,
 };
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 
 /// Bytes read past the end of a track the file does not hold: beyond this,
 /// a declared length is taken as garbage.
@@ -122,7 +122,7 @@ fn read_u16(bytes: &[u8], at: usize) -> u16 {
 /// The events of a track chunk's `length` bytes, with what they leave
 /// unread added to `faults`.
 fn parse_track(bytes: &[u8], start: usize, length: usize, faults: &mut Faults) -> Vec<Event> {
-    let end = (start + length).min(bytes.len().max(start) + MAX_PHANTOM_BYTES);
+    let end = start.saturating_add(length).min(bytes.len().max(start) + MAX_PHANTOM_BYTES);
     let mut events = Vec::new();
     let (mut pos, mut tick, mut running) = (start, 0i64, None);
     while pos < end {
@@ -249,8 +249,8 @@ impl Midi {
     pub fn note_ons(&self) -> Vec<NoteOn> {
         let mut notes = Vec::new();
         for (track, events) in self.tracks.iter().enumerate() {
-            // The note-ons of each key still waiting for their note-off.
-            let mut open: Vec<VecDeque<(usize, i64)>> = vec![VecDeque::new(); CHANNEL_COUNT * KEY_COUNT];
+            // The note-ons of each key played still waiting for their note-off.
+            let mut open: HashMap<usize, VecDeque<(usize, i64)>> = HashMap::new();
             for event in events {
                 let EventKind::Note { status, channel, note, velocity } = event.kind else { continue };
                 let Some(note) = note else { continue };
@@ -258,8 +258,8 @@ impl Midi {
                 let is_off = status == NOTE_OFF || (status == NOTE_ON && velocity == 0);
                 if status == NOTE_ON && velocity > 0 {
                     notes.push(NoteOn { tick: event.tick, channel, note, velocity, track, duration: None });
-                    open[slot].push_back((notes.len() - 1, event.tick));
-                } else if is_off && let Some((index, on_tick)) = open[slot].pop_front() {
+                    open.entry(slot).or_default().push_back((notes.len() - 1, event.tick));
+                } else if is_off && let Some((index, on_tick)) = open.get_mut(&slot).and_then(VecDeque::pop_front) {
                     notes[index].duration = Some((event.tick - on_tick).max(0));
                 }
             }
@@ -287,7 +287,7 @@ impl Midi {
 /// 0–127 to 0–1, 2 decimals.
 #[must_use]
 pub fn velocity_to_unit(velocity: u8) -> f64 {
-    ordrumbox_core::num::round2(f64::from(velocity) / 127.0)
+    ordrumbox_core::num::round2(f64::from(velocity) / f64::from(DATA_MASK))
 }
 
 #[cfg(test)]

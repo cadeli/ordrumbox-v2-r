@@ -4,10 +4,10 @@
 //!
 //! Patterns, tracks and notes are addressed by index. An edit that changes nothing records nothing.
 
-use ordrumbox_core::midi_keys::{MIDDLE_C, ROLL_KEY_MAX, ROLL_KEY_MIN};
 use std::time::Instant;
 
 use ordrumbox_core::json::{Object, Value};
+use ordrumbox_core::midi_keys::{MIDDLE_C, ROLL_KEY_MAX, ROLL_KEY_MIN};
 use ordrumbox_core::num::{clamp, round2};
 use ordrumbox_core::{Library, Pattern, SetField, Track};
 
@@ -148,16 +148,16 @@ impl Editor {
 
     /// Record `change` as an undo step, unless a batch is under way (it
     /// records one step for all its edits at its end).
-    fn record(&mut self, desc: String, change: Change, coalesce: Option<String>) {
+    fn record(&mut self, description: String, change: Change, coalesce: Option<String>) {
         if !self.batching {
             let now = self.now();
-            self.history.record(desc, change, coalesce, now);
+            self.history.record(description, change, coalesce, now);
         }
     }
 
-    /// Run `edits` as one undo step named `desc`, whatever edits it makes;
+    /// Run `edits` as one undo step named `description`, whatever edits it makes;
     /// none when they changed nothing. A batch inside a batch is part of it.
-    pub fn batch<R>(&mut self, desc: &str, edits: impl FnOnce(&mut Self) -> R) -> R {
+    pub fn batch<R>(&mut self, description: &str, edits: impl FnOnce(&mut Self) -> R) -> R {
         if self.batching {
             return edits(self);
         }
@@ -172,18 +172,22 @@ impl Editor {
                 after: Box::new(self.library.clone()),
                 select: (selected_before, self.selected_song),
             };
-            self.record(desc.to_owned(), change, None);
+            self.record(description.to_owned(), change, None);
         }
         result
     }
 
-    /// Run `edits` as one undo step named `desc`, as [`Editor::batch`]; when
+    /// Run `edits` as one undo step named `description`, as [`Editor::batch`]; when
     /// they fail, the library and the selected song go back to what they
     /// were before them, and nothing is recorded: no edit is left half done.
-    pub fn try_batch<T, E>(&mut self, desc: &str, edits: impl FnOnce(&mut Self) -> Result<T, E>) -> Result<T, E> {
+    pub fn try_batch<T, E>(
+        &mut self,
+        description: &str,
+        edits: impl FnOnce(&mut Self) -> Result<T, E>,
+    ) -> Result<T, E> {
         let library_before = self.library.clone();
         let selected_before = self.selected_song;
-        self.batch(desc, move |editor| {
+        self.batch(description, move |editor| {
             let result = edits(editor);
             if result.is_err() {
                 editor.restore(library_before, selected_before);
@@ -209,16 +213,18 @@ impl Editor {
 
     /// Undo the last step; what it did.
     pub fn undo(&mut self) -> Option<String> {
-        let desc = self.history.undo(Target { library: &mut self.library, selected_song: &mut self.selected_song })?;
+        let description =
+            self.history.undo(Target { library: &mut self.library, selected_song: &mut self.selected_song })?;
         self.revision += 1;
-        Some(desc)
+        Some(description)
     }
 
     /// Redo the last undone step; what it does.
     pub fn redo(&mut self) -> Option<String> {
-        let desc = self.history.redo(Target { library: &mut self.library, selected_song: &mut self.selected_song })?;
+        let description =
+            self.history.redo(Target { library: &mut self.library, selected_song: &mut self.selected_song })?;
         self.revision += 1;
-        Some(desc)
+        Some(description)
     }
 
     /// Run `edit` on pattern `p` and record it when it changed something.
@@ -226,13 +232,13 @@ impl Editor {
     fn edit<R>(
         &mut self,
         p: usize,
-        desc: impl FnOnce(&Pattern) -> String,
+        description: impl FnOnce(&Pattern) -> String,
         coalesce: Option<String>,
         edit: impl FnOnce(&mut Pattern) -> R,
     ) -> Option<R> {
         let before = self.library.patterns.get(p)?.clone();
         let result = edit(&mut self.library.patterns[p]);
-        self.record_pattern(p, before, desc, coalesce);
+        self.record_pattern(p, before, description, coalesce);
         Some(result)
     }
 
@@ -242,12 +248,12 @@ impl Editor {
     fn edit_named_by_result<R>(
         &mut self,
         p: usize,
-        desc: impl FnOnce(&R) -> String,
+        description: impl FnOnce(&R) -> String,
         edit: impl FnOnce(&mut Pattern) -> R,
     ) -> Option<R> {
         let before = self.library.patterns.get(p)?.clone();
         let result = edit(&mut self.library.patterns[p]);
-        self.record_pattern(p, before, |_| desc(&result), None);
+        self.record_pattern(p, before, |_| description(&result), None);
         Some(result)
     }
 
@@ -256,14 +262,14 @@ impl Editor {
         &mut self,
         p: usize,
         before: Pattern,
-        desc: impl FnOnce(&Pattern) -> String,
+        description: impl FnOnce(&Pattern) -> String,
         coalesce: Option<String>,
     ) {
         let after = &self.library.patterns[p];
         if *after != before {
             let change = Change::Pattern { index: p, before: Box::new(before), after: Box::new(after.clone()) };
-            let desc = desc(after);
-            self.record(desc, change, coalesce);
+            let description = description(after);
+            self.record(description, change, coalesce);
             self.revision += 1;
         }
     }
@@ -273,11 +279,11 @@ impl Editor {
     fn edit_changes(
         &mut self,
         p: usize,
-        desc: impl FnOnce(&Pattern) -> String,
+        description: impl FnOnce(&Pattern) -> String,
         edit: impl FnOnce(&mut Pattern),
     ) -> bool {
         let revision = self.revision;
-        self.edit(p, desc, None, edit);
+        self.edit(p, description, None, edit);
         self.revision != revision
     }
 
@@ -288,35 +294,40 @@ impl Editor {
         &mut self,
         p: usize,
         t: usize,
-        desc: impl FnOnce(&Track) -> String,
+        description: impl FnOnce(&Track) -> String,
         coalesce: Option<String>,
         edit: impl FnOnce(&mut Track) -> R,
     ) -> Option<R> {
         self.library.patterns.get(p)?.tracks.get(t)?;
         let linked = self.linked_tracks(p, t);
         if !linked.is_empty() {
-            return Some(self.edit_linked(p, t, &linked, desc, coalesce, edit));
+            return Some(self.edit_linked(p, t, &linked, description, coalesce, edit));
         }
-        self.edit(p, |pattern| desc(&pattern.tracks[t]), coalesce, |pattern| edit(&mut pattern.tracks[t]))
+        self.edit(p, |pattern| description(&pattern.tracks[t]), coalesce, |pattern| edit(&mut pattern.tracks[t]))
     }
 
     /// Run `edit` on the pattern list and record it when it changed something.
-    fn edit_patterns<R>(&mut self, desc: String, edit: impl FnOnce(&mut Vec<Pattern>) -> R) -> R {
+    fn edit_patterns<R>(&mut self, description: String, edit: impl FnOnce(&mut Vec<Pattern>) -> R) -> R {
         let before = self.library.patterns.clone();
         let result = edit(&mut self.library.patterns);
         if self.library.patterns != before {
             let change = Change::Patterns { before, after: self.library.patterns.clone() };
-            self.record(desc, change, None);
+            self.record(description, change, None);
             self.revision += 1;
         }
         result
     }
 
     /// Run `edit` on the synth presets saved with the library (made when
-    /// there were none) and record it as step `desc` when it changed
+    /// there were none) and record it as step `description` when it changed
     /// something; edits with the same `coalesce` key close together are one
     /// step (a knob turned). Whether it changed something.
-    pub fn edit_synths(&mut self, desc: String, coalesce: Option<String>, edit: impl FnOnce(&mut Object)) -> bool {
+    pub fn edit_synths(
+        &mut self,
+        description: String,
+        coalesce: Option<String>,
+        edit: impl FnOnce(&mut Object),
+    ) -> bool {
         let before = self.library.synths.clone();
         edit(self.library.synths.get_or_insert_default());
         if before.is_none() && self.library.synths.as_ref().is_some_and(Object::is_empty) {
@@ -326,7 +337,7 @@ impl Editor {
             return false;
         }
         let change = Change::Synths { before, after: self.library.synths.clone() };
-        self.record(desc, change, coalesce);
+        self.record(description, change, coalesce);
         self.revision += 1;
         true
     }

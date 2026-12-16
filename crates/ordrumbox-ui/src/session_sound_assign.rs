@@ -121,17 +121,17 @@ impl Session {
 }
 
 /// The tracks of `patterns` updated with what `updates` gives for each, one
-/// undo step named `desc`; whether one changed.
+/// undo step named `description`; whether one changed.
 fn update_all(
     editor: &mut Editor,
     patterns: &[usize],
-    desc: &str,
+    description: &str,
     mut updates: impl FnMut(&Track) -> Vec<(&'static str, Value)>,
 ) -> bool {
-    editor.batch(desc, |editor| {
+    editor.batch(description, |editor| {
         let mut changed = false;
         for &p in patterns {
-            changed |= editor.update_tracks(p, desc, |_, track| updates(track));
+            changed |= editor.update_tracks(p, description, |_, track| updates(track));
         }
         changed
     })

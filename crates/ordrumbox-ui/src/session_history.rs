@@ -27,8 +27,8 @@ impl Session {
         self.saving.library.touch();
         self.refresh_synths();
         self.follow_kit();
-        if let Some(desc) = self.editor.history().next_undo() {
-            self.message = desc.to_owned();
+        if let Some(description) = self.editor.history().next_undo() {
+            self.message = description.to_owned();
         }
     }
 
@@ -43,7 +43,7 @@ impl Session {
     pub fn undo(&mut self) {
         let shown = self.pattern().map(|p| p.id.clone());
         self.message = match self.editor.undo() {
-            Some(desc) => format!("undone: {desc}"),
+            Some(description) => format!("undone: {description}"),
             None => "nothing to undo".into(),
         };
         self.after_history(shown);
@@ -52,7 +52,7 @@ impl Session {
     pub fn redo(&mut self) {
         let shown = self.pattern().map(|p| p.id.clone());
         self.message = match self.editor.redo() {
-            Some(desc) => format!("redone: {desc}"),
+            Some(description) => format!("redone: {description}"),
             None => "nothing to redo".into(),
         };
         self.after_history(shown);

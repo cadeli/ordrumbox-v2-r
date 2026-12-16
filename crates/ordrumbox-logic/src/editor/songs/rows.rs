@@ -10,8 +10,8 @@ impl Editor {
         let Some(s) = self.song_index(song).filter(|&s| self.library.songs[s].row_order != order) else {
             return false;
         };
-        let desc = format!("Move a row of \"{}\"", self.library.songs[s].name);
-        self.edit_songs(desc, None, |songs| songs[s].row_order = order);
+        let description = format!("Move a row of \"{}\"", self.library.songs[s].name);
+        self.edit_songs(description, None, |songs| songs[s].row_order = order);
         true
     }
 }

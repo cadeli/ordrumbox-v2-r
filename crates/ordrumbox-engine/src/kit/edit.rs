@@ -221,7 +221,7 @@ impl KitText {
     pub const fn key(self) -> &'static str {
         match self {
             Self::Title => "info",
-            Self::Description => "desc",
+            Self::Description => "description",
         }
     }
 }
@@ -390,6 +390,6 @@ mod tests {
         assert!(kit.set_text(KitText::Description, "dry").is_some());
         assert_eq!(kit.set_text(KitText::Description, "dry"), None);
         assert!(kit.set_text(KitText::Description, "").is_some());
-        assert!(kit.extra.get("desc").is_none());
+        assert!(kit.extra.get("description").is_none());
     }
 }

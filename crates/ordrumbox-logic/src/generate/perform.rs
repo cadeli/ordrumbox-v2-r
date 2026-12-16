@@ -133,7 +133,7 @@ fn is_free(pattern: &Pattern, m: &Move) -> bool {
 /// What the section itself asks: the drop of a break, the intro's entry, the outro's exit.
 fn section_moves(pattern: &Pattern, element: &SectionElement) -> LoopVariation {
     let mut variation = LoopVariation::new();
-    let second_half = element.loop_in_element * 2 >= element.element_loops;
+    let second_half = element.loop_in_element * 2 >= element.element_loop_count;
     let whole = 0..pattern_pass_ticks(pattern);
     let wanted = |family: InstrumentFamily| match element.section {
         Section::Intro => !second_half && family.is_melodic(),
@@ -189,11 +189,18 @@ pub fn trigger_rng(pattern: &Pattern, index: u64) -> Rng {
     seeded_rng(pattern, index, TRIGGER_STREAM)
 }
 
+/// The FNV-1a hash of `text`: a seed from a pattern's id.
+fn fnv1a(text: &str) -> u64 {
+    const OFFSET_BASIS: u64 = 0xcbf2_9ce4_8422_2325;
+    const PRIME: u64 = 0x100_0000_01b3;
+    text.bytes().fold(OFFSET_BASIS, |hash, byte| (hash ^ u64::from(byte)).wrapping_mul(PRIME))
+}
+
 /// Random stream `stream` of loop `index` of `pattern`: from its seed when it
 /// has one, else its id, with the loop. The same loop draws the same.
 fn seeded_rng(pattern: &Pattern, index: u64, stream: u64) -> Rng {
     let seed = pattern.extra.get(PATTERN_SEED).and_then(Value::as_f64).filter(|s| *s >= 1.0).map_or_else(
-        || pattern.id.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100_0000_01b3)),
+        || fnv1a(&pattern.id),
         // A seed is a whole number below 2^32 (`SEED_RANGE`): kept exactly.
         |s| s as u64,
     );
@@ -217,13 +224,13 @@ mod tests {
         Library::parse(&text).unwrap().0.patterns[0].clone()
     }
 
-    fn element(section: Section, loop_in_element: u64, element_loops: u64) -> SectionElement {
+    fn element(section: Section, loop_in_element: u64, element_loop_count: u64) -> SectionElement {
         SectionElement {
             section,
             number: 1,
             loop_in_element,
-            is_last_loop_before_change: loop_in_element + 1 == element_loops,
-            element_loops,
+            is_last_loop_before_change: loop_in_element + 1 == element_loop_count,
+            element_loop_count,
         }
     }
 
@@ -309,7 +316,7 @@ mod tests {
         let p = pattern(r#","composeVariation":100"#);
         let structure = Structure::default();
         let ticks = 4 * TICK;
-        for index in 0..structure.total_loops() * 2 {
+        for index in 0..structure.loop_count() * 2 {
             let element = structure.element(index);
             let variation = plan_loop(&p, index, &element);
             assert_eq!(variation, plan_loop(&p, index, &element), "loop {index}");

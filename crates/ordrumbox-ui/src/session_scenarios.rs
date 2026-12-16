@@ -348,7 +348,7 @@ fn a_pattern_built_in_the_grid_is_saved_reloaded_and_exported() {
     // T3: MIDI, only the soloed track, after the conductor track.
     let bytes = midi::export(&pattern, s.editor.library().bpm, 1, &[], &mut Rng::new(1), &Scales::default(), |_, _| {});
     let file = smf::parse(&bytes);
-    assert_eq!((file.header.format, file.header.track_count, file.header.division), (1, 2, PPQN as u16));
+    assert_eq!((file.header.format, file.header.track_count, file.header.division), (1, 2, PPQN));
     let names: Vec<Option<&str>> = file.track_names.iter().map(Option::as_deref).collect();
     assert_eq!(names, [Some("orDrumbox Pattern"), Some("SNARE")]);
     let meta = |kind: u8| {

@@ -41,9 +41,9 @@ impl Session {
 
     // ─── What the widgets do ─────────────────────────────────────────────────
 
-    /// Settings of track `t` updated, one step of history named `desc`.
-    pub(super) fn update_track(&mut self, t: usize, updates: &[(&str, Value)], desc: &str, undo: UndoStep) {
-        if self.editor.update_track(self.pattern_index, t, updates, Some(desc), undo) {
+    /// Settings of track `t` updated, one step of history named `description`.
+    pub(super) fn update_track(&mut self, t: usize, updates: &[(&str, Value)], description: &str, undo: UndoStep) {
+        if self.editor.update_track(self.pattern_index, t, updates, Some(description), undo) {
             self.edited();
         }
     }
@@ -111,7 +111,7 @@ impl Session {
     /// A loop setting of track `t` set to `value` (the loop length held to the track's length).
     fn loop_slider(&mut self, t: usize, key: &'static str, value: f64) {
         let Some(track) = self.track(t) else { return };
-        let desc = format!("{} on {}", history_label(Id::Loop(key)), track.name);
+        let description = format!("{} on {}", history_label(Id::Loop(key)), track.name);
         let max_steps = f64::from(track.whole_loop_steps());
         match key {
             "stepsPerBeat" => {
@@ -120,9 +120,9 @@ impl Session {
                 }
             }
             "loopLength" => {
-                self.update_track(t, &[(key, Value::Number(value.min(max_steps)))], &desc, UndoStep::Joined)
+                self.update_track(t, &[(key, Value::Number(value.min(max_steps)))], &description, UndoStep::Joined)
             }
-            _ => self.update_track(t, &[(key, Value::Number(value))], &desc, UndoStep::Joined),
+            _ => self.update_track(t, &[(key, Value::Number(value))], &description, UndoStep::Joined),
         }
     }
 
@@ -146,8 +146,8 @@ impl Session {
     fn lfo_value(&mut self, t: usize, i: u8, param: LfoParam, value: f64) {
         let Some((mut object, target, _)) = self.lfo_object(t, i, "sine") else { return };
         object.insert(param.key(), Value::Number(value));
-        let desc = format!("LFO {} on {}", param.key(), self.track_name(t));
-        self.update_track(t, &[(target.lfo_key, Value::Object(object))], &desc, UndoStep::Joined);
+        let description = format!("LFO {} on {}", param.key(), self.track_name(t));
+        self.update_track(t, &[(target.lfo_key, Value::Object(object))], &description, UndoStep::Joined);
     }
 
     fn note_value(&mut self, t: usize, key: &'static str, value: f64) {
@@ -165,16 +165,16 @@ impl Session {
         } else {
             (vec![(key, Value::Number(value))], history_label(Id::NoteFader(key)))
         };
-        let desc = format!("Edit note {what} on {}", self.track_name(t));
-        self.update_note(t, &updates, &desc, UndoStep::Joined);
+        let description = format!("Edit note {what} on {}", self.track_name(t));
+        self.update_note(t, &updates, &description, UndoStep::Joined);
     }
 
     /// `cmd.updateNote` on the note editor's note (a detached default note
     /// is changed in place, without history).
-    fn update_note(&mut self, t: usize, updates: &[(&str, Value)], desc: &str, undo: UndoStep) {
+    fn update_note(&mut self, t: usize, updates: &[(&str, Value)], description: &str, undo: UndoStep) {
         match self.note_target(t) {
             NoteTarget::Note(n) => {
-                if self.editor.update_note(self.pattern_index, t, n, updates, Some(desc), undo) {
+                if self.editor.update_note(self.pattern_index, t, n, updates, Some(description), undo) {
                     self.edited();
                 }
             }

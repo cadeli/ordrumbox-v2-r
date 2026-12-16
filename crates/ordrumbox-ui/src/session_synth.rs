@@ -202,8 +202,8 @@ impl Session {
     pub(super) fn commit_synth(&mut self) {
         let Some(edit) = &self.synth_editor.edit else { return };
         let (key, preset) = (edit.key.clone(), Value::Object(edit.draft.clone()));
-        let desc = format!("Edit synth preset \"{key}\"");
-        self.put_synths(&[(&key, Some(preset))], desc, Some(format!("synth:{key}")));
+        let description = format!("Edit synth preset \"{key}\"");
+        self.put_synths(&[(&key, Some(preset))], description, Some(format!("synth:{key}")));
     }
 
     /// Set `path` of the draft (a group off by default is switched on when
@@ -366,8 +366,8 @@ impl Session {
             }
             SynthButton::New => {
                 let name = model::free_preset_name(model::NEW_PRESET, &self.synths.presets.keys());
-                let desc = format!("New synth preset \"{name}\"");
-                self.put_synths(&[(&name, Some(Value::Object(model::defaults())))], desc, None);
+                let description = format!("New synth preset \"{name}\"");
+                self.put_synths(&[(&name, Some(Value::Object(model::defaults())))], description, None);
                 self.load_synth(&name);
             }
             SynthButton::Duplicate => {

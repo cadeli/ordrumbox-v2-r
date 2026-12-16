@@ -216,9 +216,9 @@ impl Session {
             .filter(|(_, note)| only.is_none_or(|at| absolute_step(note.beat, note.step, steps_per_beat) == at))
             .map(|(n, _)| (n, default))
             .collect();
-        let desc = format!("Reset note {} on {}", prop.label.to_lowercase(), track.name);
+        let description = format!("Reset note {} on {}", prop.label.to_lowercase(), track.name);
         let label = prop.label.to_lowercase();
-        if self.editor.set_note_values(self.pattern_index, t, prop.key, &values, &desc, UndoStep::Own) {
+        if self.editor.set_note_values(self.pattern_index, t, prop.key, &values, &description, UndoStep::Own) {
             self.edited();
             self.message = format!("{label} reset on {}", count_label(values.len(), "note"));
         } else {
@@ -243,8 +243,8 @@ impl Session {
         if values.is_empty() {
             return;
         }
-        let desc = format!("Edit note {} on {}", prop.label.to_lowercase(), track.name);
-        if self.editor.set_note_values(self.pattern_index, t, prop.key, &values, &desc, UndoStep::Joined) {
+        let description = format!("Edit note {} on {}", prop.label.to_lowercase(), track.name);
+        if self.editor.set_note_values(self.pattern_index, t, prop.key, &values, &description, UndoStep::Joined) {
             self.edited();
         }
     }

@@ -94,6 +94,11 @@ const COMMAND_NAMES: [&str; 52] = [
     "update_tracks",
 ];
 
+/// The arm of [`Fuzz::command`] that runs a batch; the one after it, the
+/// last, loads another library. A batch draws among the arms before it,
+/// the sequences among them all.
+const BATCH_COMMAND: usize = 54;
+
 const TRACK_NAMES: [&str; 6] = ["KICK", "SNARE", "CHH", "BASS", "PIANO", "Perc"];
 const NAMES: [&str; 5] = ["  Rock II ", "", "   ", "verse", "Untitled"];
 
@@ -195,7 +200,7 @@ impl Fuzz {
 
     /// One random command (in a batch: no batch nor library load).
     fn command(&mut self, in_batch: bool) -> Outcome {
-        let kind = self.below(if in_batch { 54 } else { 56 });
+        let kind = self.below(if in_batch { BATCH_COMMAND } else { BATCH_COMMAND + 2 });
         let p = self.pattern();
         let t = self.track(p);
         match kind {
@@ -245,12 +250,12 @@ impl Fuzz {
             }
             9 => {
                 let (name, steps_per_beat) = (self.pick(&TRACK_NAMES), 1 + self.below(4) as i32);
-                self.editor.add_track(p, name, steps_per_beat).ok();
-                Outcome::new("add_track", false)
+                let result = self.editor.add_track(p, name, steps_per_beat);
+                Outcome::new("add_track", false).refused_if(&result)
             }
             10 => {
-                self.editor.remove_track(p, t).ok();
-                Outcome::new("remove_track", false)
+                let result = self.editor.remove_track(p, t);
+                Outcome::new("remove_track", false).refused_if(&result)
             }
             11 => {
                 let to = self.track(p);
@@ -261,10 +266,11 @@ impl Fuzz {
                 let source_pattern = self.below(self.library().patterns.len());
                 let source = self.library().patterns[source_pattern].tracks.first().cloned();
                 let index = self.track(p);
-                if let Some(source) = source {
-                    self.editor.paste_track(p, Some(index), &source).ok();
-                }
-                Outcome::new("paste_track", false)
+                let result = match source {
+                    Some(source) => self.editor.paste_track(p, Some(index), &source).map(|_| ()),
+                    None => Ok(()),
+                };
+                Outcome::new("paste_track", false).refused_if(&result)
             }
             13 | 14 => {
                 let (key, min, max) = self.pick(&[
@@ -323,8 +329,8 @@ impl Fuzz {
             }
             23 => {
                 let name = self.pick(&TRACK_NAMES);
-                self.editor.change_track_name(p, t, name).ok();
-                Outcome::new("change_track_name", false)
+                let result = self.editor.change_track_name(p, t, name);
+                Outcome::new("change_track_name", false).refused_if(&result)
             }
             24 => {
                 let name = if self.coin() { None } else { Some(self.pick(&NAMES)) };
@@ -346,8 +352,8 @@ impl Fuzz {
             }
             28 => {
                 let name = self.pick(&NAMES);
-                self.editor.rename_pattern(p, name).ok();
-                Outcome::new("rename_pattern", false)
+                let result = self.editor.rename_pattern(p, name);
+                Outcome::new("rename_pattern", false).refused_if(&result)
             }
             29 => {
                 let (bpm, coalesce) = (self.pick(&[0.0, 90.0, 120.0, 174.0, f64::NAN]), self.coin());
@@ -497,7 +503,7 @@ impl Fuzz {
                 }
             }
             52 | 53 => self.drag(p, t),
-            54 => {
+            BATCH_COMMAND => {
                 let count = 1 + self.below(3);
                 self.editor_batch(count);
                 Outcome::new("batch", false)
@@ -701,6 +707,11 @@ fn the_project_header_and_the_kit_are_undo_steps() {
     assert_eq!(editor.library().kit.as_deref(), Some("human"));
 }
 
+/// The undo step of an edit drawn as joined or not.
+fn undo_step(joined: bool) -> UndoStep {
+    if joined { UndoStep::Joined } else { UndoStep::Own }
+}
+
 // ─── Compact ─────────────────────────────────────────────────────────────────
 
 /// What a pattern plays over a few passes, in a comparable order: tick,
@@ -819,9 +830,4 @@ fn compacting_keeps_what_plays() {
         while editor.undo().is_some() {}
         assert_eq!(editor.library().patterns[0], pattern, "case {case}: undone");
     }
-}
-
-/// The undo step of an edit drawn as joined or not.
-fn undo_step(joined: bool) -> UndoStep {
-    if joined { UndoStep::Joined } else { UndoStep::Own }
 }

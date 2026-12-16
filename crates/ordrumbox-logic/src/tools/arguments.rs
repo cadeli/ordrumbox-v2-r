@@ -1,14 +1,15 @@
 //! What the tools read: their arguments, checked, and the patterns, tracks and
 //! songs they name.
 
-use super::NOT_EDITED;
-use ordrumbox_core::names::same_name;
 use std::path::Path;
 
-use crate::editor::{Editor, SongSettings};
 use ordrumbox_core::json::{Object, Value};
+use ordrumbox_core::names::same_name;
 use ordrumbox_core::num;
 use ordrumbox_core::{Library, Pattern, SetField, Track};
+
+use super::NOT_EDITED;
+use crate::editor::{Editor, SongSettings};
 
 /// Argument `key`, which must be a string.
 pub fn text<'a>(args: &'a Value, key: &str) -> Result<&'a str, String> {
@@ -20,6 +21,7 @@ pub fn path<'a>(args: &'a Value, key: &str) -> Result<&'a Path, String> {
     text(args, key).map(|text| Path::new(text.trim()))
 }
 
+/// Argument `key`, a string when given (absent or null: `None`).
 pub fn optional_text<'a>(args: &'a Value, key: &str) -> Result<Option<&'a str>, String> {
     match args.get(key) {
         None | Some(Value::Null) => Ok(None),
@@ -33,6 +35,7 @@ pub fn number(args: &Value, key: &str) -> Result<f64, String> {
     optional_number(args, key)?.ok_or_else(|| format!("{key} is required"))
 }
 
+/// Argument `key`, a finite number when given (absent or null: `None`).
 pub fn optional_number(args: &Value, key: &str) -> Result<Option<f64>, String> {
     match args.get(key) {
         None | Some(Value::Null) => Ok(None),
@@ -61,6 +64,7 @@ pub fn within(at: &str, value: f64, (min, max): (f64, f64)) -> Result<f64, Strin
     if (min..=max).contains(&value) { Ok(value) } else { Err(format!("{at}: {value} is outside {min} to {max}")) }
 }
 
+/// Argument `key`, true or false when given (absent or null: `None`).
 pub fn optional_bool(args: &Value, key: &str) -> Result<Option<bool>, String> {
     match args.get(key) {
         None | Some(Value::Null) => Ok(None),
@@ -69,6 +73,7 @@ pub fn optional_bool(args: &Value, key: &str) -> Result<Option<bool>, String> {
     }
 }
 
+/// Argument `key`, which must be an array.
 pub fn list<'a>(args: &'a Value, key: &str) -> Result<&'a [Value], String> {
     match args.get(key) {
         Some(Value::Array(items)) => Ok(items),
@@ -114,15 +119,16 @@ pub fn find_pattern(library: &Library, reference: &str) -> Result<usize, String>
     library
         .pattern_index(reference.trim())
         .or_else(|| library.patterns.iter().position(|p| p.name.as_deref().is_some_and(|n| same_name(n, reference))))
-        .ok_or_else(|| format!("No pattern named \"{}\" (listPatterns gives them)", reference.trim()))
+        .ok_or_else(|| format!("no pattern named \"{}\" (listPatterns gives them)", reference.trim()))
 }
 
 /// The pattern and track of arguments `patternName` and `trackName`.
 pub fn find_track(library: &Library, args: &Value) -> Result<(usize, usize), String> {
     let p = find_pattern(library, text(args, "patternName")?)?;
     let name = text(args, "trackName")?;
-    let t = track_index(&library.patterns[p], name)
-        .ok_or_else(|| format!("The pattern has no track \"{}\"", name.trim()))?;
+    let pattern = &library.patterns[p];
+    let t = track_index(pattern, name)
+        .ok_or_else(|| format!("\"{}\" has no track \"{}\"", pattern.display_name(), name.trim()))?;
     Ok((p, t))
 }
 
@@ -131,14 +137,14 @@ pub fn find_song(editor: &Editor, args: &Value) -> Result<usize, String> {
     let songs = &editor.library().songs;
     let found = match args.get("song") {
         None | Some(Value::Null) => {
-            Some(editor.selected_song()).filter(|&s| s < songs.len()).ok_or("No song: createSong")
+            Some(editor.selected_song()).filter(|&s| s < songs.len()).ok_or("no song: createSong")
         }
-        Some(Value::String(name)) => songs.iter().position(|s| same_name(&s.name, name)).ok_or("No such song"),
+        Some(Value::String(name)) => songs.iter().position(|s| same_name(&s.name, name)).ok_or("no such song"),
         Some(Value::Number(n)) => num::whole(*n)
             .and_then(|index| usize::try_from(index).ok())
             .filter(|&index| index < songs.len())
-            .ok_or("No such song"),
-        Some(_) => Err("No such song"),
+            .ok_or("no such song"),
+        Some(_) => Err("no such song"),
     };
     found.map_err(|e| format!("{e} (listSongs gives them)"))
 }

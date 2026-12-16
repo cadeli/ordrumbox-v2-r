@@ -83,24 +83,25 @@ impl Editor {
         .unwrap_or(false)
     }
 
-    /// Set field `key` of notes of track `t`, each to its own value (`values`:
-    /// note index, value; `None` resets the field to its default) as one edit named `desc`. Joined (`undo`), a run of
-    /// them on the same field of the same track is one undo step: a lane of
-    /// the grid painted with the mouse.
+    /// Set field `key` of notes of track `t`, each to its own value
+    /// (`values`: note index, value; `None` resets the field to its default)
+    /// as one edit named `description`. Joined (`undo`), a run of them on the
+    /// same field of the same track is one undo step: a lane of the grid
+    /// painted with the mouse.
     pub fn set_note_values(
         &mut self,
         p: usize,
         t: usize,
         key: &str,
         values: &[(usize, Option<f64>)],
-        desc: &str,
+        description: &str,
         undo: UndoStep,
     ) -> bool {
         let coalesce = undo.join_key(|| format!("notes:{p}:{t}:{key}"));
         self.edit_track(
             p,
             t,
-            |_| desc.to_owned(),
+            |_| description.to_owned(),
             coalesce,
             |track| {
                 let mut changed = false;
@@ -125,7 +126,7 @@ impl Editor {
         t: usize,
         n: usize,
         updates: &[(&str, Value)],
-        desc: Option<&str>,
+        description: Option<&str>,
         undo: UndoStep,
     ) -> bool {
         let mut keys: Vec<&str> = updates.iter().map(|(k, _)| *k).collect();
@@ -134,7 +135,7 @@ impl Editor {
         self.edit_track(
             p,
             t,
-            |track| desc.map_or_else(|| format!("Edit note on {}", track.name), str::to_owned),
+            |track| description.map_or_else(|| format!("Edit note on {}", track.name), str::to_owned),
             coalesce,
             |track| {
                 let Some(note) = track.notes.get_mut(n) else { return false };
@@ -154,7 +155,8 @@ impl Editor {
 
     /// Accent the notes at a step, or, when they all are, take the accent
     /// off (back to the default velocity), as one undo step. The new state:
-    /// `Some(true)` accented, `None` when the step has no note.
+    /// `Some(true)` accented, `Some(false)` not, `None` when the step has no
+    /// note.
     pub fn toggle_accent(&mut self, p: usize, t: usize, beat: i32, beat_step: i32) -> Option<bool> {
         let track = self.library.patterns.get(p)?.tracks.get(t)?;
         let at = |n: &Note| n.is_at(beat, beat_step);
@@ -164,16 +166,18 @@ impl Editor {
         }
         let accent = notes.iter().any(|n| n.velocity < ACCENT_VELOCITY);
         let velocity = if accent { ACCENTED_VELOCITY } else { Note::default().velocity };
-        let desc = |track: &Track| format!("{} on {}", if accent { "Accent" } else { "Remove accent" }, track.name);
-        self.edit_track(p, t, desc, None, |track| {
+        let description =
+            |track: &Track| format!("{} on {}", if accent { "Accent" } else { "Remove accent" }, track.name);
+        self.edit_track(p, t, description, None, |track| {
             track.notes.iter_mut().filter(|n| at(n)).for_each(|n| n.velocity = velocity);
             true
         })?;
         Some(accent)
     }
 
-    /// Nudge note `n` (pitch ±1, one step in time; the
-    /// velocity ±0.05 stays for the note editor and the drag).
+    /// Nudge note `n`: its velocity ±0.05, its pitch ±1, or one step in
+    /// time, wrapping at the pattern's length. A run of nudges is one undo
+    /// step.
     pub fn nudge_note(&mut self, p: usize, t: usize, n: usize, nudge: Nudge) -> bool {
         let Some(track) = self.library.patterns.get(p).and_then(|p| p.tracks.get(t)) else { return false };
         let Some(note) = track.notes.get(n) else { return false };
@@ -185,22 +189,23 @@ impl Editor {
             Nudge::Later | Nudge::Earlier => None,
         };
         if let Some((key, value)) = field {
-            let desc = format!("Edit note {key} on {}", track.name);
-            return self.update_note(p, t, n, &[(key, Value::Number(value))], Some(&desc), UndoStep::Joined);
+            let description = format!("Edit note {key} on {}", track.name);
+            return self.update_note(p, t, n, &[(key, Value::Number(value))], Some(&description), UndoStep::Joined);
         }
         // One step in the pattern's time, wrapping at its length, the cursor's way.
         let steps_per_beat = i64::from(track.steps_per_beat());
         let total = i64::from(self.library.patterns.get(p).map_or(1, |p| p.beat_count())) * steps_per_beat;
         let position = i64::from(note.beat) * steps_per_beat + i64::from(note.step);
         let next = (position + if nudge == Nudge::Later { 1 } else { -1 }).rem_euclid(total);
+        // Below `total`, itself the steps of an `i32` beat count: it fits.
         let (beat, step) = ((next / steps_per_beat) as i32, (next % steps_per_beat) as i32);
-        let desc = format!("Move note on {}", track.name);
+        let description = format!("Move note on {}", track.name);
         self.update_note(
             p,
             t,
             n,
             &[("beat", Value::Number(f64::from(beat))), ("step", Value::Number(f64::from(step)))],
-            Some(&desc),
+            Some(&description),
             UndoStep::Joined,
         )
     }

@@ -22,10 +22,10 @@ impl Editor {
         let mut g = AutoGenerator::new(scales, styles, rng);
         generate::restyle_pattern(&mut g, &mut pattern, &options);
         let tempo = g.tempo();
-        let desc = format!("Generate pattern \"{}\"", pattern.display_name());
-        self.batch(&desc, |e| {
+        let description = format!("Generate pattern \"{}\"", pattern.display_name());
+        self.batch(&description, |e| {
             e.set_style_tempo(tempo);
-            e.edit_patterns(desc.clone(), |patterns| {
+            e.edit_patterns(description.clone(), |patterns| {
                 patterns.push(pattern);
                 patterns.len() - 1
             })
@@ -52,10 +52,10 @@ impl Editor {
     ) -> bool {
         let options = Options::in_style(style);
         let Some(pattern) = self.library.patterns.get(p) else { return false };
-        let desc = format!("Generate \"{}\"", pattern.display_name());
-        self.batch(&desc, |e| {
+        let description = format!("Generate \"{}\"", pattern.display_name());
+        self.batch(&description, |e| {
             let mut g = AutoGenerator::new(scales, styles, rng);
-            e.edit(p, |_| desc.clone(), None, |pattern| generate::restyle_pattern(&mut g, pattern, &options));
+            e.edit(p, |_| description.clone(), None, |pattern| generate::restyle_pattern(&mut g, pattern, &options));
             let tempo = g.tempo();
             e.set_style_tempo(tempo);
         });
@@ -118,21 +118,21 @@ impl Editor {
     /// The style of pattern `p` set to `style` (`None`: a drawn one at the
     /// next generation), the notes as they are; one undo step.
     pub fn set_pattern_style(&mut self, p: usize, style: Option<&str>) -> bool {
-        let desc = |_: &Pattern| format!("Set style → {}", style.unwrap_or("random"));
-        self.edit(p, desc, None, |pattern| generate::set_style(pattern, style)).is_some()
+        let description = |_: &Pattern| format!("Set style → {}", style.unwrap_or("random"));
+        self.edit(p, description, None, |pattern| generate::set_style(pattern, style)).is_some()
     }
 
     /// EVOLVE: every unlocked track of pattern `p` in auto mode, or all out of
     /// it; whether auto mode is now on.
     pub fn toggle_pattern_auto(&mut self, p: usize) -> Option<bool> {
-        let desc = |on: &bool| if *on { "Auto on" } else { "Auto off" }.to_owned();
-        self.edit_named_by_result(p, desc, generate::toggle_auto)
+        let description = |on: &bool| if *on { "Auto on" } else { "Auto off" }.to_owned();
+        self.edit_named_by_result(p, description, generate::toggle_auto)
     }
 
     /// Perform mode on pattern `p` on or off; whether it is now on.
     pub fn toggle_pattern_perform(&mut self, p: usize) -> Option<bool> {
-        let desc = |on: &bool| if *on { "Perform on" } else { "Perform off" }.to_owned();
-        self.edit_named_by_result(p, desc, generate::toggle_perform)
+        let description = |on: &bool| if *on { "Perform on" } else { "Perform off" }.to_owned();
+        self.edit_named_by_result(p, description, generate::toggle_perform)
     }
 
     /// ♫ Drum on pattern `p` (in style `style`, else the pattern's): whether
@@ -145,9 +145,9 @@ impl Editor {
         style: Option<&str>,
         rng: &mut Rng,
     ) -> Option<bool> {
-        let desc = |on: &bool| if *on { "Generate drums" } else { "Drums auto off" }.to_owned();
+        let description = |on: &bool| if *on { "Generate drums" } else { "Drums auto off" }.to_owned();
         let options = Options::in_style(style);
-        self.edit_named_by_result(p, desc, |pattern| {
+        self.edit_named_by_result(p, description, |pattern| {
             generate::toggle_drums(&mut AutoGenerator::new(scales, styles, rng), pattern, &options)
         })
     }
@@ -242,8 +242,8 @@ impl Editor {
             MelodicKind::Bass => "Bass auto off",
             MelodicKind::Chords => "Chords auto off",
         };
-        let desc = |on: &bool| if *on { format!("Generate {}", kind.name()) } else { off.to_owned() };
-        self.edit_named_by_result(p, desc, |pattern| {
+        let description = |on: &bool| if *on { format!("Generate {}", kind.name()) } else { off.to_owned() };
+        self.edit_named_by_result(p, description, |pattern| {
             generate::toggle_melodic(&mut AutoGenerator::new(scales, styles, rng), pattern, kind)
         })
     }

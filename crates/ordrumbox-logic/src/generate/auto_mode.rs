@@ -1,21 +1,20 @@
 //! Auto mode: turned on and off (EVOLVE on a pattern, the drum, bass and
 //! chord parts), and played; the parts written once (DRUMS, BASS, CHORDS),
-//! ♫ on one track, a random line for a track.
+//! ♫ on one track.
 //! A track in auto mode (`auto`), or any track of a pattern with `autoGen`,
 //! moves through a section of the song form: a new line at its start, the
 //! drums varying loop after loop and filling at its end.
 
 use super::auto::{
-    AutoGenerator, BASS_PRESET, Harmony, Options, apply_variation, drum_tracks, generate_pattern, generate_track,
-    melodic_variant, partner_of, pattern_harmony, pattern_style, pattern_style_name, random_density,
+    ADDED_MELODIC_VOLUME, AUTO_GEN, AutoGenerator, BASS_PRESET, CHORDS_PRESET, Harmony, MELODIC_STEPS_PER_BEAT,
+    Options, apply_variation, drum_tracks, generate_pattern, generate_track, melodic_variant, partner_of,
+    pattern_harmony, pattern_style, pattern_style_name, random_density,
 };
-use super::structure::{Section, SectionElement, section_harmony};
-use super::table;
+use super::structure::{Section, SectionElement, SectionHarmony, section_harmony};
 use crate::compose;
-use ordrumbox_core::Rng;
 use ordrumbox_core::drum_taxonomy::{InstrumentFamily, instrument_family};
 use ordrumbox_core::json::Value;
-use ordrumbox_core::{LineSeed, Macros, Note, Pattern, Style, Track};
+use ordrumbox_core::{LineSeed, Macros, Pattern, Style, Track};
 
 /// EVOLVE: every unlocked track of `pattern` in auto mode, or, when one is,
 /// all of them out of it. Whether auto mode is now on.
@@ -25,6 +24,12 @@ pub fn toggle_auto(pattern: &mut Pattern) -> bool {
         track.auto_mode = on;
     }
     on
+}
+
+/// A new line seed from `draw` (0–1): 1 to [`LineSeed::MAX`] - 1, never
+/// none; the draw's fraction is cut.
+fn drawn_seed(draw: f64) -> LineSeed {
+    LineSeed::new(1 + (draw * f64::from(LineSeed::MAX - 1)) as u32)
 }
 
 /// ♫ on one track: a new line for track `t` of `pattern` (in its style; a
@@ -38,7 +43,7 @@ pub fn regenerate_track(g: &mut AutoGenerator<'_>, pattern: &mut Pattern, t: usi
     };
     if seeded {
         let draw = g.random();
-        pattern.tracks[t].compose_seed = LineSeed::new(1 + (draw * f64::from(LineSeed::MAX - 1)) as u32);
+        pattern.tracks[t].compose_seed = drawn_seed(draw);
     }
     let style = pattern_style(g, pattern);
     if instrument_family(&pattern.tracks[t].name).is_drum() {
@@ -127,7 +132,7 @@ impl MelodicKind {
     fn preset(self) -> &'static str {
         match self {
             Self::Bass => BASS_PRESET,
-            Self::Chords => "PIANO",
+            Self::Chords => CHORDS_PRESET,
         }
     }
 }
@@ -170,12 +175,12 @@ fn add_melodic_track(g: &mut AutoGenerator<'_>, pattern: &mut Pattern, kind: Mel
     let wanted = kind.family();
     let style = pattern_style(g, pattern);
     let first = g.structure().element(0);
-    let (root, scale) = section_harmony(&style.progression, first.section, first.loop_in_element);
-    let mut track = Track::new(wanted.name(), pattern.beat_count(), 4);
+    let SectionHarmony { root, scale } = section_harmony(&style.progression, first.section, first.loop_in_element);
+    let mut track = Track::new(wanted.name(), pattern.beat_count(), MELODIC_STEPS_PER_BEAT);
     track.use_synth = true;
     track.auto_assign = false;
     track.synth_preset = Some(kind.preset().to_owned());
-    track.volume = 0.8;
+    track.volume = ADDED_MELODIC_VOLUME;
     let variant = melodic_variant(g, &style, &track, false);
     pattern.tracks.push(track);
     let t = pattern.tracks.len() - 1;
@@ -184,40 +189,6 @@ fn add_melodic_track(g: &mut AutoGenerator<'_>, pattern: &mut Pattern, kind: Mel
 }
 
 // ─── Random track ────────────────────────────────────────────────────────────
-
-/// A random track: a share of the steps, at random pitches and velocities,
-/// as the `random` table of `generators.json` sets them (15–35 % of the
-/// steps, ±6, 0.5–1), the track looping over its length.
-#[expect(clippy::expect_used, reason = "the built-in table holds these numbers (tested)")]
-pub fn random_track(track: &mut Track, rng: &mut Rng) {
-    let config = table("random");
-    let get = |key: &str| config.get(key).and_then(Value::as_f64).expect("generators.json: random holds its numbers");
-    track.notes.clear();
-    let steps_per_beat = track.steps_per_beat();
-    let total = track.whole_loop_steps();
-    track.loop_steps = Some(total);
-    let count =
-        ((f64::from(total) * (get("densityMin") + rng.next_f64() * get("densitySpread"))).floor() as i32).max(1);
-    let mut used: Vec<i32> = Vec::new();
-    for _ in 0..count.min(total) {
-        let step = loop {
-            let step = (rng.next_f64() * f64::from(total)).floor() as i32;
-            if !used.contains(&step) {
-                break step;
-            }
-        };
-        used.push(step);
-        let pitch = (rng.next_f64() * get("pitchRange")).floor() + get("pitchMin");
-        let velocity = get("velocityMin") + rng.next_f64() * get("velocitySpread");
-        track.notes.push(Note {
-            beat: step / steps_per_beat,
-            step: step % steps_per_beat,
-            pitch,
-            velocity,
-            ..Note::default()
-        });
-    }
-}
 
 /// How full a section plays (the melodic density, and
 /// the share of its hits a drum line keeps).
@@ -308,9 +279,6 @@ pub fn run_loop(g: &mut AutoGenerator<'_>, pattern: &mut Pattern, index: u64) ->
     }
     changed
 }
-
-/// The key of a pattern whose tracks all regenerate as it plays.
-const AUTO_GEN: &str = "autoGen";
 
 /// Whether all the tracks of `pattern` regenerate as it plays ([`AUTO_GEN`]).
 fn is_all_auto(pattern: &Pattern) -> bool {

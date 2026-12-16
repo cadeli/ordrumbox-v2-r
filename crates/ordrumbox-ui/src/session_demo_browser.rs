@@ -3,7 +3,7 @@
 //! chosen copied into the library as one undo step, shown and played.
 
 use ordrumbox_engine::Mode;
-use ordrumbox_logic::demo_catalog::{DemoItem, copy_demo};
+use ordrumbox_logic::demo_catalog::{CopiedPlace, DemoItem, copy_demo};
 
 use super::Session;
 use super::session_overlay::Overlay;
@@ -61,9 +61,9 @@ impl Session {
         let Some(copied) = copy_demo(&mut library, demos.library(), item) else { return };
         self.chrome.overlay = None;
         if !copied.was_there {
-            let selected_song = match copied.item {
-                DemoItem::Song(s) => s,
-                DemoItem::Pattern(_) | DemoItem::AllPatterns => self.editor.selected_song(),
+            let selected_song = match copied.place {
+                CopiedPlace::Song(s) => s,
+                CopiedPlace::Pattern(_) => self.editor.selected_song(),
             };
             self.editor.replace_library(library, selected_song, &format!("Load the demo {name}"));
             self.after_history(None);
@@ -75,10 +75,9 @@ impl Session {
             (DemoItem::Pattern(_), false, 1) => format!("{name} added to your library"),
             (_, false, count) => format!("{name} added to your library with {count} pattern(s)"),
         };
-        let played = match copied.item {
-            DemoItem::Song(s) => self.play_loaded_song(s),
-            DemoItem::Pattern(p) => self.play_loaded_pattern(p),
-            DemoItem::AllPatterns => String::new(),
+        let played = match copied.place {
+            CopiedPlace::Song(s) => self.play_loaded_song(s),
+            CopiedPlace::Pattern(p) => self.play_loaded_pattern(p),
         };
         self.message = format!("{added}{played}");
     }

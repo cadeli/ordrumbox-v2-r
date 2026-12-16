@@ -38,6 +38,7 @@ impl Editor {
         let mut new_ids = HashMap::new();
         let mut renamed = Vec::new();
         let before = library.patterns.len();
+        let mut taken: HashSet<String> = library.patterns.iter().map(|p| p.id.clone()).collect();
         for pattern in file.patterns.iter().filter(|p| source.clips.iter().any(|c| c.pattern_id == p.id)) {
             if library.pattern(&pattern.id) == Some(pattern) {
                 continue;
@@ -49,7 +50,6 @@ impl Editor {
                 renamed.push((name.to_owned(), free.clone()));
                 copy.name = Some(free);
             }
-            let mut taken: HashSet<String> = library.patterns.iter().map(|p| p.id.clone()).collect();
             copy.id = unique_id(&pattern.id, Pattern::ID_FALLBACK, &mut taken);
             if copy.id != pattern.id {
                 new_ids.insert(pattern.id.clone(), copy.id.clone());

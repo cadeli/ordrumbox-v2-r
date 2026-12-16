@@ -38,7 +38,7 @@ fn items<'a>(value: &'a Value, key: &str) -> &'a [Value] {
     value.get(key).and_then(Value::as_array).unwrap_or_else(|| panic!("no {key}"))
 }
 
-fn f(value: &Value, key: &str) -> f64 {
+fn number(value: &Value, key: &str) -> f64 {
     value.get(key).and_then(Value::as_f64).unwrap_or_else(|| panic!("no number {key} in {value}"))
 }
 
@@ -62,7 +62,7 @@ fn track_json(track: &Track) -> Value {
 fn harmony_in(value: Option<&Value>) -> Harmony {
     match value {
         Some(h) if !h.is_null() => {
-            Harmony { root: f(h, "root"), scale: h.get("scale").and_then(Value::as_str).map(str::to_owned) }
+            Harmony { root: number(h, "root"), scale: h.get("scale").and_then(Value::as_str).map(str::to_owned) }
         }
         _ => Harmony::default(),
     }
@@ -78,7 +78,7 @@ fn track_case(case: &Value) -> (Pattern, usize, InstrumentFamily) {
         other => panic!("unknown kind {other}"),
     };
     let name = case.get("name").and_then(Value::as_str).unwrap();
-    let (beats, steps_per_beat) = (f(case, "beatCount") as i32, f(case, "stepsPerBeat") as i32);
+    let (beats, steps_per_beat) = (number(case, "beatCount") as i32, number(case, "stepsPerBeat") as i32);
     let mut pattern = Pattern { tracks: vec![Track::new(name, beats, steps_per_beat)], ..Pattern::default() };
     if let Some(bass) = case.get("bass").and_then(Value::as_array) {
         let mut track = Track::new("BASS", beats, 4);
@@ -106,15 +106,23 @@ fn snapshot() -> Vec<String> {
     for (n, case) in items(&cases, "tracks").iter().enumerate() {
         let (mut pattern, t, kind) = track_case(case);
         let variant = case.get("variant").and_then(Value::as_str);
-        let mut rng = seeded(f(case, "seed"));
+        let mut rng = seeded(number(case, "seed"));
         let mut g = AutoGenerator::new(&scales, &styles, &mut rng);
-        instrument_line(&mut g, &mut pattern, t, kind, variant, f(case, "density"), &harmony_in(case.get("harmony")));
+        instrument_line(
+            &mut g,
+            &mut pattern,
+            t,
+            kind,
+            variant,
+            number(case, "density"),
+            &harmony_in(case.get("harmony")),
+        );
         drop(g);
         lines.push(snapshot_line(&format!("track {n}"), &track_json(&pattern.tracks[t])));
     }
     for (n, case) in items(&cases, "random").iter().enumerate() {
-        let mut track = Track::new("T1", f(case, "beatCount") as i32, f(case, "stepsPerBeat") as i32);
-        let mut rng = seeded(f(case, "seed"));
+        let mut track = Track::new("T1", number(case, "beatCount") as i32, number(case, "stepsPerBeat") as i32);
+        let mut rng = seeded(number(case, "seed"));
         random_track(&mut track, &mut rng);
         lines.push(snapshot_line(&format!("random {n}"), &track_json(&track)));
     }
@@ -128,7 +136,7 @@ fn snapshot() -> Vec<String> {
             },
             None => Options::default(),
         };
-        let mut rng = seeded(f(case, "seed"));
+        let mut rng = seeded(number(case, "seed"));
         let mut g = AutoGenerator::new(&scales, &styles, &mut rng);
         generate_pattern(&mut g, &mut pattern, &options);
         // The tempo drawn for the library, when the style drew one.
@@ -137,8 +145,8 @@ fn snapshot() -> Vec<String> {
     }
     for (n, case) in items(&cases, "loops").iter().enumerate() {
         let mut pattern = pattern_in(case.get("pattern").unwrap());
-        let mut rng = seeded(f(case, "seed"));
-        for index in 0..f(case, "loopCount") as usize {
+        let mut rng = seeded(number(case, "seed"));
+        for index in 0..number(case, "loopCount") as usize {
             run_loop(&mut AutoGenerator::new(&scales, &styles, &mut rng), &mut pattern, index as u64);
             let at = format!("loops {n} loop {index}");
             lines.push(snapshot_line(&at, &pattern.to_json()));
@@ -146,7 +154,7 @@ fn snapshot() -> Vec<String> {
     }
     for (n, case) in items(&cases, "toggles").iter().enumerate() {
         let mut pattern = pattern_in(case.get("pattern").unwrap());
-        let mut rng = seeded(f(case, "seed"));
+        let mut rng = seeded(number(case, "seed"));
         for (i, step) in items(case, "steps").iter().enumerate() {
             let step = step.as_str().unwrap();
             let mut g = AutoGenerator::new(&scales, &styles, &mut rng);
@@ -200,8 +208,8 @@ fn a_new_pattern_has_its_style_tracks_meter_and_tempo() {
         for _ in 0..30 {
             let (pattern, tempo) = generated(&style.name, &scales, &styles, &mut rng);
             assert_eq!(pattern.beat_count, style.beat_count, "{}", style.name);
-            let bpm = tempo.unwrap_or(f64::NAN);
-            assert!((style.tempo.0..=style.tempo.1).contains(&bpm), "{}: {bpm}", style.name);
+            let tempos = style.tempo.0..=style.tempo.1;
+            assert!(tempo.is_some_and(|bpm| tempos.contains(&bpm)), "{}: {tempo:?}", style.name);
             for track in &pattern.tracks {
                 assert!(style.tracks.contains(&track.name), "{}: {}", style.name, track.name);
                 if instrument_family(&track.name).is_drum() {

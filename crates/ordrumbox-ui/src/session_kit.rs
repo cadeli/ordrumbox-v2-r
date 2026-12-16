@@ -234,9 +234,9 @@ impl Session {
             title,
             Kind::Text { text: fitted(&shown, title), color },
         ));
-        let desc = layout.desc_rect(0);
+        let description = layout.desc_rect(0);
         let lines = match text(kit.text(KitText::Description).to_owned()) {
-            Some(d) => wrap_lines(&d, chars_in(desc.w, scale)).into_iter().map(|l| (l, theme::text())).collect(),
+            Some(d) => wrap_lines(&d, chars_in(description.w, scale)).into_iter().map(|l| (l, theme::text())).collect(),
             None => vec![("(click to write about the kit)".to_owned(), theme::muted())],
         };
         let last = view::KIT_DESC_LINES - 1;

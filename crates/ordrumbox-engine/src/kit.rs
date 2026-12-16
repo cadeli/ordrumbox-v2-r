@@ -226,7 +226,7 @@ pub struct Kit {
     /// Files of the kit's folder the user removed (`removed`): not added
     /// back when the folder is read (`kit_folders`).
     pub removed: Vec<String>,
-    /// Other keys (`info`, `desc`…), written back as they came.
+    /// Other keys (`info`, `description`…), written back as they came.
     pub extra: Object,
 }
 

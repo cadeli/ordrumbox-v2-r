@@ -140,14 +140,14 @@ impl Session {
     }
 
     /// A switch of the track editor on track `t`: Auto and Lock through the
-    /// track's state, which they share, any other flag flipped (`desc`: its undo step).
-    pub(super) fn toggle_track_switch(&mut self, (t, track): (usize, &Track), key: &'static str, desc: &str) {
+    /// track's state, which they share, any other flag flipped (`description`: its undo step).
+    pub(super) fn toggle_track_switch(&mut self, (t, track): (usize, &Track), key: &'static str, description: &str) {
         match key {
             "autoMode" => self.toggle_track_state(Some(t), TrackState::Auto),
             "composeLock" => self.toggle_track_state(Some(t), TrackState::Locked),
             _ => {
                 let on = track.field(key).and_then(|v| v.as_bool()).unwrap_or(false);
-                self.update_track(t, &[(key, Value::Bool(!on))], desc, UndoStep::Own);
+                self.update_track(t, &[(key, Value::Bool(!on))], description, UndoStep::Own);
             }
         }
     }

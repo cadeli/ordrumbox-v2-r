@@ -51,14 +51,8 @@ fn build_beat(editor: &mut Editor) -> usize {
     editor.add_note(p, 1, 3, 0, 0.0);
     for (beat, pitch, velocity) in [(0, 0.0, 1.0), (1, 7.0, 0.6), (2, 12.0, 0.4)] {
         let n = editor.add_note(p, 3, beat, 0, 0.0).expect("a note");
-        editor.update_note(
-            p,
-            3,
-            n,
-            &[("pitch", Value::from(pitch)), ("velocity", Value::from(velocity))],
-            None,
-            UndoStep::Own,
-        );
+        let fields = [("pitch", Value::from(pitch)), ("velocity", Value::from(velocity))];
+        assert!(editor.update_note(p, 3, n, &fields, None, UndoStep::Own));
     }
     p
 }
@@ -72,15 +66,10 @@ fn a_note_plays_every_second_pass_and_a_retrigger_repeats() {
     editor.add_note(p, 0, 0, 0, 0.0);
     editor.add_note(p, 1, 1, 0, 0.0);
     // The kick every second pass, the snare repeated 4 times.
-    editor.update_note(p, 0, 0, &[("every", Value::from(2.0)), ("pos", Value::from(0.0))], None, UndoStep::Own);
-    editor.update_note(
-        p,
-        1,
-        0,
-        &[("retriggerCount", Value::from(4.0)), ("rate", Value::from(2.0))],
-        None,
-        UndoStep::Own,
-    );
+    let every = [("every", Value::from(2.0)), ("pos", Value::from(0.0))];
+    assert!(editor.update_note(p, 0, 0, &every, None, UndoStep::Own));
+    let retrigger = [("retriggerCount", Value::from(4.0)), ("rate", Value::from(2.0))];
+    assert!(editor.update_note(p, 1, 0, &retrigger, None, UndoStep::Own));
     let pattern = &editor.library().patterns[p];
     let kick: Vec<usize> = (0..4).map(|pass| ticks_of(&flat(pattern, pass), 0).len()).collect();
     assert_eq!(kick, [1, 0, 1, 0]);
@@ -129,7 +118,7 @@ fn the_midi_file_of_a_beat_has_its_ticks_velocities_and_loops() {
     for (t, beat) in [(0, 0), (0, 2), (1, 1), (1, 3)] {
         editor.add_note(p, t, beat, 0, 0.0);
     }
-    editor.update_note(p, 0, 0, &[("velocity", Value::from(0.5))], None, UndoStep::Own);
+    assert!(editor.update_note(p, 0, 0, &[("velocity", Value::from(0.5))], None, UndoStep::Own));
     let pattern = &editor.library().patterns[p];
     let export = |loops| {
         midi::export(pattern, editor.library().bpm, loops, &[], &mut Rng::new(1), &Scales::default(), |_, _| {})

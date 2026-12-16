@@ -1,23 +1,46 @@
-//! Editing tracks: add, move, paste, settings, loop, sound, name.
+//! Editing tracks: add, move, paste, settings, loop, sound, name; and how
+//! many tracks a pattern holds.
+
+use std::borrow::Cow;
 
 use super::names::{free_track_name_from, track_name_given};
 use super::{Editor, UndoStep, apply_updates, clear};
 use ordrumbox_core::Track;
 use ordrumbox_core::drum_taxonomy::{choke_group_from_track_name, mono_from_track_name};
 use ordrumbox_core::json::Value;
-use ordrumbox_core::track::MAX_STEPS_PER_BEAT;
+use ordrumbox_core::track::{MAX_STEPS_PER_BEAT, MAX_TRACKS};
 
 impl Editor {
+    /// `Ok` when pattern `p` can take `count` more tracks ([`MAX_TRACKS`]),
+    /// else the message that says why not.
+    pub fn room_for_tracks(&self, p: usize, count: usize) -> Result<(), String> {
+        let track_count = self.library.patterns.get(p).ok_or("no such pattern")?.tracks.len();
+        if track_count.saturating_add(count) > MAX_TRACKS {
+            return Err(format!("a pattern holds at most {MAX_TRACKS} tracks"));
+        }
+        Ok(())
+    }
+
+    /// `Ok` when pattern `p` can lose a track: it keeps its last one; else
+    /// the message that says why not.
+    pub fn can_remove_track(&self, p: usize) -> Result<(), String> {
+        let track_count = self.library.patterns.get(p).ok_or("no such pattern")?.tracks.len();
+        if track_count <= 1 {
+            return Err("the last track of a pattern stays".into());
+        }
+        Ok(())
+    }
+
     /// Append a new track named `name` (normalized; a name taken gets a
     /// number: `KICK 2`), a hi-hat in the hats' choke group; its index.
     /// Refused when the pattern is full or the name empty.
     pub fn add_track(&mut self, p: usize, name: &str, steps_per_beat: i32) -> Result<usize, String> {
         self.room_for_tracks(p, 1)?;
         let name = free_track_name_from(&self.library.patterns[p].tracks, &track_name_given(name)?);
-        let desc = format!("Add track {name}");
+        let description = format!("Add track {name}");
         self.edit(
             p,
-            |_| desc,
+            |_| description,
             None,
             |pattern| {
                 let track = Track::new(&name, pattern.beat_count(), steps_per_beat);
@@ -25,14 +48,14 @@ impl Editor {
                 pattern.tracks.len() - 1
             },
         )
-        .ok_or_else(|| "No such pattern".into())
+        .ok_or_else(|| "no such pattern".into())
     }
 
     /// Remove track `t` of pattern `p`: refused for the last one, which a
     /// pattern keeps ([`Self::can_remove_track`]).
     pub fn remove_track(&mut self, p: usize, t: usize) -> Result<(), String> {
         self.can_remove_track(p)?;
-        let name = self.library.patterns[p].tracks.get(t).ok_or("No such track")?.name.clone();
+        let name = self.library.patterns[p].tracks.get(t).ok_or("no such track")?.name.clone();
         self.edit(p, |_| format!("Remove track {name}"), None, |pattern| pattern.tracks.remove(t));
         Ok(())
     }
@@ -64,10 +87,10 @@ impl Editor {
     pub fn paste_track(&mut self, p: usize, index: Option<usize>, source: &Track) -> Result<usize, String> {
         self.room_for_tracks(p, 1)?;
         let name = free_track_name_from(&self.library.patterns[p].tracks, &format!("{} copy", source.name));
-        let desc = format!("Paste track {name}");
+        let description = format!("Paste track {name}");
         self.edit(
             p,
-            |_| desc,
+            |_| description,
             None,
             |pattern| {
                 let index = index.map_or(pattern.tracks.len(), |i| i.min(pattern.tracks.len()));
@@ -75,7 +98,7 @@ impl Editor {
                 index
             },
         )
-        .ok_or_else(|| "No such pattern".into())
+        .ok_or_else(|| "no such pattern".into())
     }
 
     /// Set track settings by JSON key: only track settings,
@@ -87,7 +110,7 @@ impl Editor {
         p: usize,
         t: usize,
         updates: &[(&str, Value)],
-        desc: Option<&str>,
+        description: Option<&str>,
         undo: UndoStep,
     ) -> bool {
         let mut keys: Vec<&str> = updates.iter().map(|(k, _)| *k).filter(|k| Track::is_setting(k)).collect();
@@ -97,7 +120,7 @@ impl Editor {
         self.edit_track(
             p,
             t,
-            |track| desc.map_or_else(|| format!("Update {}", track.name), str::to_owned),
+            |track| description.map_or_else(|| format!("Update {}", track.name), str::to_owned),
             coalesce,
             |track| apply_updates(track, &updates),
         )
@@ -108,15 +131,16 @@ impl Editor {
     /// the track's own when they set the groove amount of a track that plays
     /// the pattern's: the amount moved is the track's, and the groove heard
     /// stays the same.
-    fn with_own_groove<'u>(&self, p: usize, t: usize, updates: &'u [(&'u str, Value)]) -> Vec<(&'u str, Value)> {
+    fn with_own_groove<'u>(&self, p: usize, t: usize, updates: &'u [(&'u str, Value)]) -> Cow<'u, [(&'u str, Value)]> {
         let sets = |key: &str| updates.iter().any(|(k, _)| Track::canonical_key(k) == Some(key));
-        let mut updates_with = updates.to_vec();
-        let Some(pattern) = self.library.patterns.get(p) else { return updates_with };
+        let Some(pattern) = self.library.patterns.get(p) else { return Cow::Borrowed(updates) };
         if sets("grooveAmount") && !sets("groove") && pattern.tracks.get(t).is_some_and(|track| track.groove.is_none())
         {
+            let mut updates_with = updates.to_vec();
             updates_with.push(("groove", pattern.groove.to_json()));
+            return Cow::Owned(updates_with);
         }
-        updates_with
+        Cow::Borrowed(updates)
     }
 
     /// [`Self::update_track`] on every track of pattern `p`, `updates(t, track)`
@@ -124,12 +148,12 @@ impl Editor {
     pub fn update_tracks(
         &mut self,
         p: usize,
-        desc: &str,
+        description: &str,
         mut updates: impl FnMut(usize, &Track) -> Vec<(&'static str, Value)>,
     ) -> bool {
         self.edit_changes(
             p,
-            |_| desc.to_owned(),
+            |_| description.to_owned(),
             |pattern| {
                 for (t, track) in pattern.tracks.iter_mut().enumerate() {
                     let updates = updates(t, track);
@@ -143,16 +167,21 @@ impl Editor {
     pub fn toggle_track(&mut self, p: usize, t: usize, key: &str) -> bool {
         let Some(track) = self.library.patterns.get(p).and_then(|p| p.tracks.get(t)) else { return false };
         let on = track.field(key).and_then(|v| v.as_bool()) != Some(true);
-        let desc = format!("{key} on {}", track.name);
-        self.update_track(p, t, &[(key, Value::Bool(on))], Some(&desc), UndoStep::Own)
+        let description = format!("{} {key} on {}", if on { "Set" } else { "Clear" }, track.name);
+        self.update_track(p, t, &[(key, Value::Bool(on))], Some(&description), UndoStep::Own)
     }
 
-    /// Set the steps per beat of a track, clamped to 1–8; notes keep their position in the
-    /// beat (by percent), the loop point stays inside the track.
+    /// Set the steps per beat of a track, clamped to 1 to
+    /// [`MAX_STEPS_PER_BEAT`] (not a number: refused); notes keep their
+    /// position in the beat (by percent), the loop point stays inside the
+    /// track.
     pub fn set_steps_per_beat(&mut self, p: usize, t: usize, value: f64, undo: UndoStep) -> bool {
+        if !value.is_finite() {
+            return false;
+        }
         let target = value.clamp(1.0, MAX_STEPS_PER_BEAT as f64).round() as i32;
         let Some(track) = self.library.patterns.get(p).and_then(|p| p.tracks.get(t)) else { return false };
-        if !value.is_finite() || target == track.steps_per_beat() {
+        if target == track.steps_per_beat() {
             return false;
         }
         let coalesce = undo.join_key(|| format!("track:{p}:{t}:stepsPerBeat"));
@@ -259,7 +288,7 @@ impl Editor {
         let name = self.free_track_name(p, name, Some(t))?;
         let name = name.as_str();
         let pattern = &self.library().patterns[p];
-        let old = pattern.tracks.get(t).map(|track| track.name.clone()).ok_or("No such track")?;
+        let old = pattern.tracks.get(t).map(|track| track.name.clone()).ok_or("no such track")?;
         if old == name {
             return Ok(false);
         }
@@ -285,7 +314,8 @@ impl Editor {
                 )
                 .is_some();
             for other in keyed {
-                editor.edit_track(p, other, |_| String::new(), None, |track| track.sidechain_source = name.to_owned());
+                let key = |track: &mut Track| track.sidechain_source = name.to_owned();
+                editor.edit_track(p, other, |track| format!("Sidechain key of {} → {name}", track.name), None, key);
             }
             renamed
         }))

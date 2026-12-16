@@ -1,9 +1,17 @@
 //! Measures of a line: how syncopated it is, how typical of its style.
 
+/// The smallest weight [`typicality`] takes the logarithm of: a step the
+/// style never plays counts as very untypical, not as minus infinity.
+const WEIGHT_FLOOR: f64 = 1e-6;
+
+/// Two distances this close are equal ([`closest`]).
+const TIE: f64 = 1e-9;
+
 /// Syncopation of the onsets `onsets` (steps of a cycle of `metric.len()`
 /// steps, increasing), after Longuet-Higgins and Lee: an onset followed by a
 /// rest on a stronger step than itself is syncopated by the difference. The
 /// mean over the onsets, 0 for none.
+#[must_use]
 pub fn syncopation(onsets: &[usize], metric: &[f64]) -> f64 {
     let n = metric.len();
     if onsets.is_empty() || n == 0 {
@@ -19,21 +27,22 @@ pub fn syncopation(onsets: &[usize], metric: &[f64]) -> f64 {
 }
 
 /// Mean log weight of the onsets: how typical of the weights a line is.
-pub fn typicality(onsets: &[usize], weights: &[f64]) -> f64 {
+#[must_use]
+pub(crate) fn typicality(onsets: &[usize], weights: &[f64]) -> f64 {
     if onsets.is_empty() {
         return 0.0;
     }
-    onsets.iter().map(|&s| weights.get(s).copied().unwrap_or(0.0).max(1e-6).ln()).sum::<f64>() / onsets.len() as f64
+    onsets.iter().map(|&s| weights.get(s).copied().unwrap_or(0.0).max(WEIGHT_FLOOR).ln()).sum::<f64>()
+        / onsets.len() as f64
 }
 
 /// The candidate whose syncopation sits at `target` (0–1) of the range the
 /// candidates span; between equals, the most typical.
-pub fn closest(syncopations: &[f64], typicalities: &[f64], target: f64) -> usize {
+#[must_use]
+pub(crate) fn closest(syncopations: &[f64], typicalities: &[f64], target: f64) -> usize {
     let low = syncopations.iter().copied().fold(f64::INFINITY, f64::min);
     let high = syncopations.iter().copied().fold(f64::NEG_INFINITY, f64::max);
     let goal = low + target.clamp(0.0, 1.0) * (high - low);
-    // Two distances this close are equal.
-    const TIE: f64 = 1e-9;
     let distance = |syncopation: f64| (syncopation - goal).abs();
     let mut best = 0;
     let candidates = syncopations.iter().zip(typicalities).enumerate().skip(1);

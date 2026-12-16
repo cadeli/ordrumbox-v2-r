@@ -2,8 +2,8 @@
 //! remove, move or repeat its clips.
 
 use super::Tools;
-use super::answers::*;
-use super::arguments::*;
+use super::answers::{clip_json, count, object, song_json};
+use super::arguments::{find_song, list, optional_number, optional_text, optional_whole, song_settings, text, whole};
 use ordrumbox_core::json::Value;
 use ordrumbox_core::song::{MAX_BPM, MIN_BPM};
 
@@ -74,7 +74,7 @@ impl Tools<'_> {
         let start = optional_whole(args, "startMeasure")?;
         let pattern = optional_text(args, "patternName")?.filter(|n| !n.trim().is_empty());
         if start.is_none() && pattern.is_none() {
-            return Err("Give startMeasure, patternName, or both".into());
+            return Err("give startMeasure, patternName, or both".into());
         }
         let id = self.optional_pattern_id(pattern)?;
         let removed = self.editor.try_batch("Remove clips", |editor| {
@@ -89,7 +89,7 @@ impl Tools<'_> {
             Ok::<_, String>(removed)
         })?;
         if removed == 0 {
-            return Err("No matching clip to remove".into());
+            return Err("no matching clip to remove".into());
         }
         Ok(object([("removed", count(removed)), ("song", song_json(self.library(), s))]))
     }
@@ -122,9 +122,9 @@ impl Tools<'_> {
             .filter(|&i| clips[i].start_measure == start && id.as_ref().is_none_or(|id| clips[i].pattern_id == *id))
             .collect();
         let index = match found.as_slice() {
-            [] => return Err(format!("No clip at measure {start}")),
+            [] => return Err(format!("no clip at measure {start}")),
             [index] => *index,
-            _ => return Err(format!("Several clips start at measure {start}: give patternName")),
+            _ => return Err(format!("several clips start at measure {start}: give patternName")),
         };
         self.editor.move_song_clip(Some(s), index, to);
         Ok(song_json(self.library(), s))

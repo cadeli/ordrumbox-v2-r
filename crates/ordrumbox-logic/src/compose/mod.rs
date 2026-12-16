@@ -20,8 +20,7 @@ pub use meter::metric_weight;
 pub use mutate::{fill, vary_line};
 pub use score::syncopation;
 
-use ordrumbox_core::num::non_negative;
-use ordrumbox_core::num::round2;
+use ordrumbox_core::num::{non_negative, round2};
 use ordrumbox_core::{Groove, Macros, RetriggerSpacing, Rng, Style, StylePart, Track};
 
 use crate::generate::add_note;
@@ -37,6 +36,15 @@ const AVOIDED: f64 = 0.0;
 /// Rolls: the hits of a rolled note, and their spacing (half a step).
 const ROLL_COUNTS: [i32; 3] = [2, 3, 4];
 const ROLL_SPACING: RetriggerSpacing = RetriggerSpacing::Eighths(4.0);
+/// Velocities of an accented hit, a ghost note and a plain hit.
+const ACCENT_VELOCITY: f64 = 0.95;
+const GHOST_VELOCITY: f64 = 0.4;
+const PLAIN_VELOCITY: f64 = 0.78;
+/// A ghost note falls on a step weaker than this (the half of a beat).
+const GHOST_METRIC: f64 = 0.5;
+/// The spread of a hit's velocity, either way, and the lowest velocity.
+const VELOCITY_SPREAD: f64 = 0.05;
+const MIN_VELOCITY: f64 = 0.25;
 
 /// A track's compose settings as they apply: its own, else its part's (in
 /// the units of the sliders: hits, then 0–100, the coupling -100–100).
@@ -143,16 +151,17 @@ pub(crate) fn steps(style: &Style, part: &StylePart, settings: Settings, steps_p
 }
 
 /// Whether `partner` plays at step `a` of a track of `steps_per_beat`
-/// (the partner's own grid and length, looping).
+/// (the partner's own grid and length, looping). `steps_per_beat` is a
+/// track's, at least 1, and so is the partner's length: the getters say so.
 fn partner_plays(partner: &Track, a: usize, steps_per_beat: usize) -> bool {
-    let pspb = non_negative(partner.steps_per_beat());
-    let numerator = a * pspb;
+    let partner_steps_per_beat = non_negative(partner.steps_per_beat());
+    let numerator = a * partner_steps_per_beat;
     if !numerator.is_multiple_of(steps_per_beat) {
         return false;
     }
-    let total = non_negative(partner.beat_count()) * pspb;
+    let total = non_negative(partner.beat_count()) * partner_steps_per_beat;
     let k = (numerator / steps_per_beat) % total;
-    partner.notes.iter().any(|n| non_negative(n.beat) * pspb + non_negative(n.step) == k)
+    partner.notes.iter().any(|n| non_negative(n.beat) * partner_steps_per_beat + non_negative(n.step) == k)
 }
 
 /// The weight of each step of the track's length, the coupling applied; and
@@ -224,15 +233,15 @@ fn candidate(steps: &[Step], weights: &[f64], blocked: &[f64], hits: f64, rng: &
 /// ghost rate, a little spread.
 pub(crate) fn velocity(step: &Step, part: &StylePart, rng: &mut Rng) -> f64 {
     let accent = if part.accents.is_empty() { step.metric >= ON_BEAT } else { step.accent };
-    let ghost = !accent && step.metric < 0.5 && rng.next_f64() < part.ghost;
+    let ghost = !accent && step.metric < GHOST_METRIC && rng.next_f64() < part.ghost;
     let base = if accent {
-        0.95
+        ACCENT_VELOCITY
     } else if ghost {
-        0.4
+        GHOST_VELOCITY
     } else {
-        0.78
+        PLAIN_VELOCITY
     };
-    round2((base + (rng.next_f64() * 2.0 - 1.0) * 0.05).clamp(0.25, 1.0))
+    round2((base + (rng.next_f64() * 2.0 - 1.0) * VELOCITY_SPREAD).clamp(MIN_VELOCITY, 1.0))
 }
 
 /// Add a hit at step `a` of `track`, a roll at the part's roll rate.
@@ -387,7 +396,7 @@ mod tests {
     #[test]
     fn more_syncopation_asked_more_syncopation_played() {
         let style = style();
-        let metric: Vec<f64> = (0..16).map(|s| metric_weight(s, 4, 4)).collect();
+        let metric = meter::measure_weights(4, 4);
         let mean = |target: f64| {
             let mut sum = 0.0;
             for seed in 0..60 {

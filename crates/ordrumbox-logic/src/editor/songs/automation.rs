@@ -39,16 +39,16 @@ impl Editor {
         let s = self.require_song(song)?;
         let instrument = instrument.trim();
         if instrument.is_empty() {
-            return Err("An automation lane needs an instrument".to_owned());
+            return Err("an automation lane needs an instrument".to_owned());
         }
         let lanes = &self.library.songs[s].automations;
         if lanes.iter().any(|lane| lane.is_for(instrument, target)) {
             return Err(format!("{instrument} already has a {} lane", target.label().to_lowercase()));
         }
         let index = lanes.len();
-        let desc = lane_description("Add", target, instrument);
+        let description = lane_description("Add", target, instrument);
         let coalesce = coalesce.map(str::to_owned);
-        self.edit_songs_coalesced(desc, None, coalesce, |songs| {
+        self.edit_songs_coalesced(description, None, coalesce, |songs| {
             let mut lane = AutomationLane::new(instrument, target);
             if target.kind() == AutomationKind::Level {
                 lane.set_row_count(LEVEL_LANE_ROWS);
@@ -74,10 +74,10 @@ impl Editor {
     ) -> Result<(), String> {
         let s = self.require_song(song)?;
         let Some(current) = self.library.songs[s].automations.get(lane) else {
-            return Err("No such automation lane".to_owned());
+            return Err("no such automation lane".to_owned());
         };
         if !current.is_for(base.instrument(), base.target()) {
-            return Err(format!("The {} {} lane has moved: not painted", base.instrument(), base.target().label()));
+            return Err(format!("the {} {} lane has moved: not painted", base.instrument(), base.target().label()));
         }
         let mut painted = base.clone();
         painted.paint(from, to, stroke);
@@ -88,8 +88,10 @@ impl Editor {
         } else {
             format!("from {} to {}", step_label(first), step_label(last))
         };
-        let desc = format!("{} {} {state} {zone}", base.instrument(), base.target().label());
-        self.edit_songs_coalesced(desc, None, Some(coalesce.to_owned()), |songs| songs[s].automations[lane] = painted);
+        let description = format!("{} {} {state} {zone}", base.instrument(), base.target().label());
+        self.edit_songs_coalesced(description, None, Some(coalesce.to_owned()), |songs| {
+            songs[s].automations[lane] = painted
+        });
         Ok(())
     }
 
@@ -102,8 +104,8 @@ impl Editor {
         let Some(current) = self.library.songs[s].automations.get(lane).filter(|l| l.row_count() != rows) else {
             return false;
         };
-        let desc = format!("{} {} lane {rows} row(s) tall", current.instrument(), current.target().label());
-        self.edit_songs_coalesced(desc, None, Some(coalesce.to_owned()), |songs| {
+        let description = format!("{} {} lane {rows} row(s) tall", current.instrument(), current.target().label());
+        self.edit_songs_coalesced(description, None, Some(coalesce.to_owned()), |songs| {
             songs[s].automations[lane].set_row_count(rows);
         });
         true
@@ -118,8 +120,8 @@ impl Editor {
             return false;
         };
         let verb = if is_bypassed { "Bypass" } else { "Play" };
-        let desc = lane_description(verb, current.target(), current.instrument());
-        self.edit_songs(desc, None, |songs| songs[s].automations[lane].set_bypassed(is_bypassed));
+        let description = lane_description(verb, current.target(), current.instrument());
+        self.edit_songs(description, None, |songs| songs[s].automations[lane].set_bypassed(is_bypassed));
         true
     }
 
@@ -129,8 +131,8 @@ impl Editor {
         let Some(s) = self.song_index(song) else { return false };
         let lanes = &self.library.songs[s].automations;
         let Some(current) = lanes.get(from).filter(|_| to < lanes.len() && from != to) else { return false };
-        let desc = lane_description("Move", current.target(), current.instrument());
-        self.edit_songs(desc, None, |songs| {
+        let description = lane_description("Move", current.target(), current.instrument());
+        self.edit_songs(description, None, |songs| {
             let lane = songs[s].automations.remove(from);
             songs[s].automations.insert(to, lane);
         });
@@ -143,8 +145,8 @@ impl Editor {
         let Some(current) = self.library.songs[s].automations.get(lane).filter(|l| !l.points().is_empty()) else {
             return false;
         };
-        let desc = lane_description("Clear", current.target(), current.instrument());
-        self.edit_songs(desc, None, |songs| songs[s].automations[lane].clear());
+        let description = lane_description("Clear", current.target(), current.instrument());
+        self.edit_songs(description, None, |songs| songs[s].automations[lane].clear());
         true
     }
 
@@ -163,8 +165,8 @@ impl Editor {
     pub fn remove_automation_lane(&mut self, song: Option<usize>, lane: usize) -> bool {
         let Some(s) = self.song_index(song) else { return false };
         let Some(current) = self.library.songs[s].automations.get(lane) else { return false };
-        let desc = lane_description("Remove", current.target(), current.instrument());
-        self.edit_songs(desc, None, |songs| songs[s].automations.remove(lane));
+        let description = lane_description("Remove", current.target(), current.instrument());
+        self.edit_songs(description, None, |songs| songs[s].automations.remove(lane));
         true
     }
 }

@@ -22,19 +22,19 @@ use ordrumbox_core::midi_bytes::{
     DATA_MASK, META, META_END_OF_TRACK, META_TEMPO, META_TEXT, META_TIME_SIGNATURE, META_TRACK_NAME, NOTE_OFF, NOTE_ON,
     PROGRAM_CHANGE, status,
 };
-use ordrumbox_core::names::normalize_name;
-use ordrumbox_core::steps::TICK;
-use ordrumbox_core::{Hit, expand_hits};
-use ordrumbox_core::{Pattern, Rng, Scales, Track, lfo};
-
 use ordrumbox_core::midi_keys::{C3_KEY, DRUM_CHANNEL};
+use ordrumbox_core::names::normalize_name;
+use ordrumbox_core::num::clamp;
 use ordrumbox_core::song::BEATS_PER_MEASURE;
+use ordrumbox_core::steps::TICK;
+use ordrumbox_core::{Hit, Pattern, Rng, Scales, Track, expand_hits, lfo};
 
 use super::Roots;
 use super::smf::encode_vlq;
 
-/// Ticks per quarter note.
-pub const PPQN: u32 = 96;
+/// Ticks per quarter note: the division of the file's header.
+pub const PPQN: u16 = 96;
+/// File ticks per pattern tick.
 const MIDI_RATIO: f64 = PPQN as f64 / TICK as f64;
 /// The channels left to melodic instruments: all 16 but the drums'.
 const MELODIC_CHANNELS: [u8; 15] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15];
@@ -50,17 +50,24 @@ fn data_byte(x: f64) -> u8 {
     x.clamp(0.0, 127.0) as u8
 }
 
+/// A length as the file holds it, on 32 bits: an event's data or a chunk,
+/// far below (a pattern's notes, a name); past it, saturated.
+fn saturated_u32(length: usize) -> u32 {
+    u32::try_from(length).unwrap_or(u32::MAX)
+}
+
+/// A meta event of `kind` holding `data`, `delta` ticks after the last one.
 fn meta(delta: u32, kind: u8, data: &[u8]) -> Vec<u8> {
     let mut out = encode_vlq(delta);
     out.extend([META, kind]);
-    out.extend(encode_vlq(data.len() as u32));
+    out.extend(encode_vlq(saturated_u32(data.len())));
     out.extend(data);
     out
 }
 
 fn chunk(tag: &[u8; 4], body: &[u8]) -> Vec<u8> {
     let mut out = tag.to_vec();
-    out.extend((body.len() as u32).to_be_bytes());
+    out.extend(saturated_u32(body.len()).to_be_bytes());
     out.extend(body);
     out
 }
@@ -98,7 +105,7 @@ fn assign(names: &[&str], roots: &[(String, f64)]) -> Vec<(String, Target)> {
         let instrument = c.by_name(&normalize_name(name)).filter(|i| !i.midi.is_empty());
         let target = match instrument {
             Some(instrument) => {
-                let mapping = &instrument.midi[0];
+                let Some(mapping) = instrument.midi.first() else { continue };
                 let channel = if instrument.is_drum {
                     DRUM_CHANNEL
                 } else {
@@ -166,6 +173,7 @@ fn instrument_track(name: &str, target: Target, mut events: Vec<NoteEvent>) -> V
     let (on, off) = (status(NOTE_ON, target.channel), status(NOTE_OFF, target.channel));
     let mut cursor = 0.0;
     for (tick, is_on, key, velocity) in raw {
+        // Ticks after the last event, whole (the ticks are), saturated.
         bytes.extend(encode_vlq((tick - cursor) as u32));
         cursor = tick;
         bytes.extend([if is_on { on } else { off }, key, velocity]);
@@ -179,13 +187,13 @@ fn instrument_track(name: &str, target: Target, mut events: Vec<NoteEvent>) -> V
 fn note_event(hit: &Hit, track: &Track, target: &Target, tick: u32, midi_tick: f64) -> Option<NoteEvent> {
     let mut velocity = hit.velocity;
     if let Some(l) = &track.volume_lfo {
-        velocity = ordrumbox_core::num::clamp(velocity * lfo::value(l, f64::from(tick)), 0.0, 1.0);
+        velocity = clamp(velocity * lfo::value(l, f64::from(tick)), 0.0, 1.0);
     }
     let mut pitch = hit.pitch + track.transpose;
     if let Some(l) = &track.transpose_lfo {
         pitch += lfo::value(l, f64::from(tick));
     }
-    let key = ordrumbox_core::num::clamp(target.note + pitch, 0.0, 127.0);
+    let key = clamp(target.note + pitch, 0.0, 127.0);
     let velocity = (velocity * 127.0).round();
     if velocity.is_nan() || velocity < 1.0 {
         return None;
@@ -223,7 +231,7 @@ pub fn export(
 ) -> Vec<u8> {
     let pattern_ticks = f64::from(TICK) * f64::from(pattern.beat_count());
     let any_solo = pattern.tracks.iter().any(|t| t.solo);
-    let plays = |t: &ordrumbox_core::Track| if any_solo { t.solo } else { !t.mute };
+    let plays = |t: &Track| if any_solo { t.solo } else { !t.mute };
     let names: Vec<&str> = pattern.tracks.iter().filter(|t| plays(t)).map(|t| t.name.as_str()).collect();
     let mut tracks: Vec<(String, Target, Vec<NoteEvent>)> =
         assign(&names, roots).into_iter().map(|(name, target)| (name, target, Vec::new())).collect();
@@ -253,14 +261,14 @@ pub fn export(
 
     // Format 1, the track count, the PPQN.
     let mut header = vec![0x00, 0x01];
-    header.extend(((1 + chunks.len()) as u16).to_be_bytes());
-    header.extend((PPQN as u16).to_be_bytes());
+    header.extend(u16::try_from(1 + chunks.len()).unwrap_or(u16::MAX).to_be_bytes());
+    header.extend(PPQN.to_be_bytes());
     let mut bytes = chunk(b"MThd", &header);
     // Microseconds per beat, on the 24 bits of the tempo event (NaN is 0).
     let us = (60_000_000.0 / bpm).round().clamp(0.0, MAX_TEMPO_US) as u32;
     // The signature: beats a measure, a quarter note a beat, 24 clocks a beat, 8 32nds a quarter.
     let mut tempo = meta(0, META_TIME_SIGNATURE, &[signature_beats(pattern.beat_count()), 0x02, 0x18, 0x08]);
-    tempo.extend(meta(0, META_TEMPO, &[(us >> 16) as u8, (us >> 8) as u8, us as u8]));
+    tempo.extend(meta(0, META_TEMPO, &us.to_be_bytes()[1..]));
     tempo.extend(meta(0, META_TRACK_NAME, b"orDrumbox Pattern"));
     tempo.extend(meta(0, META_TEXT, SIGNATURE.as_bytes()));
     bytes.extend(track_chunk(tempo));

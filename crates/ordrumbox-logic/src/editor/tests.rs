@@ -1,11 +1,32 @@
 use super::*;
 use crate::UndoStep;
 use crate::generate::MelodicKind;
-use ordrumbox_core::drum_taxonomy::HAT_CHOKE_GROUP;
+use ordrumbox_core::drum_taxonomy::{HAT_CHOKE_GROUP, pan_from_track_name};
 use ordrumbox_core::groove::PICKED_GROOVE_AMOUNT;
 use ordrumbox_core::note::ACCENTED_VELOCITY;
 use ordrumbox_core::track::MAX_TRACKS;
 use ordrumbox_core::{Groove, Note, Scales, Styles};
+
+fn editor() -> Editor {
+    let (library, _) = Library::parse(
+        r#"{"patterns":[{"name":"rock","bpm":100,"tracks":[
+            {"name":"KICK","notes":[{"beat":0},{"beat":2}]},
+            {"name":"SNARE","stepsPerBeat":8,"loopAtStep":32,"notes":[{"beat":1,"step":7}]}]}]}"#,
+    )
+    .unwrap();
+    let mut editor = Editor::new(library);
+    editor.set_clock(Some(0.0));
+    editor
+}
+
+fn pattern(editor: &Editor) -> &Pattern {
+    &editor.library().patterns[0]
+}
+
+fn styles() -> Styles {
+    let text = ordrumbox_test_support::asset_text("styles.json");
+    Styles::from_json(&ordrumbox_core::json::parse(&text).unwrap()).0
+}
 
 #[test]
 fn an_accent_toggles_on_the_notes_of_a_step_in_one_undo_step() {
@@ -62,6 +83,7 @@ fn deleting_a_note_removes_that_one_among_twins() {
     assert!(e.delete_note(0, 0, first));
     let notes = &pattern(&e).tracks[0].notes;
     assert_eq!(notes.len(), 3);
+    // The notes stay sorted by place: `first`, before `second`, gone, `second` is one lower.
     assert_eq!(notes[second - 1].velocity, Note::default().velocity, "the other twin stays");
     assert!(notes.iter().all(|n| n.velocity != 0.25), "the note asked for went");
 }
@@ -80,22 +102,6 @@ fn compacting_a_pattern_is_one_undo_step() {
     assert_eq!(e.history().undo_len(), 1);
     assert_eq!(e.undo().as_deref(), Some("Compact the tracks of \"loop\""));
     assert_eq!(*pattern(&e), before);
-}
-
-fn editor() -> Editor {
-    let (library, _) = Library::parse(
-        r#"{"patterns":[{"name":"rock","bpm":100,"tracks":[
-            {"name":"KICK","notes":[{"beat":0},{"beat":2}]},
-            {"name":"SNARE","stepsPerBeat":8,"loopAtStep":32,"notes":[{"beat":1,"step":7}]}]}]}"#,
-    )
-    .unwrap();
-    let mut editor = Editor::new(library);
-    editor.set_clock(Some(0.0));
-    editor
-}
-
-fn pattern(editor: &Editor) -> &Pattern {
-    &editor.library().patterns[0]
 }
 
 #[test]
@@ -335,10 +341,7 @@ fn tracks_paste_and_remove() {
     assert_eq!(e.remove_track(0, 0), Ok(()));
     assert_eq!(e.add_track(0, "CHH", 4), Ok(3));
     let chh = &pattern(&e).tracks[3];
-    assert_eq!(
-        (chh.beat_count, chh.loop_steps, chh.pan),
-        (4, Some(16), ordrumbox_core::drum_taxonomy::pan_from_track_name("CHH"))
-    );
+    assert_eq!((chh.beat_count, chh.loop_steps, chh.pan), (4, Some(16), pan_from_track_name("CHH")));
 }
 
 #[test]
@@ -373,7 +376,7 @@ fn patterns_move_as_one_step() {
 }
 
 #[test]
-fn patterns() {
+fn patterns_are_added_resized_renamed_and_duplicated_one_step_each() {
     let mut e = editor();
     assert!(!e.remove_pattern(0), "the last pattern stays");
     assert_eq!(e.add_pattern(None), 1);
@@ -382,7 +385,7 @@ fn patterns() {
     assert_eq!(ids, ["rock", "newpat-1", "rock-2"]);
     assert_eq!(e.set_pattern_beat_count(0, 2), Ok(true));
     assert_eq!(e.set_pattern_beat_count(0, 2), Ok(false), "the same length changes nothing");
-    assert_eq!(e.set_pattern_beat_count(9, 2), Err("No such pattern".into()));
+    assert_eq!(e.set_pattern_beat_count(9, 2), Err("no such pattern".into()));
     assert!(e.set_pattern_tags(0, &["live".into()]) && !e.set_pattern_tags(0, &[" live ".into()]));
     assert!(e.set_pattern_description(0, "intro") && !e.set_pattern_description(0, "intro"));
     assert!(!e.set_pattern_description(9, "intro"), "no such pattern");
@@ -446,13 +449,8 @@ fn nudges_and_paste_step() {
     assert!(e.delete_step(0, 1, 3, 1));
 }
 
-fn styles() -> Styles {
-    let text = ordrumbox_test_support::asset_text("styles.json");
-    Styles::from_json(&ordrumbox_core::json::parse(&text).unwrap()).0
-}
-
 #[test]
-fn generation_commands() {
+fn each_generation_command_is_one_undo_step_and_spares_a_locked_track() {
     let mut e = editor();
     let (scales, styles) = (Scales::default(), styles());
     let mut rng = ordrumbox_core::Rng::new(5);
@@ -635,7 +633,7 @@ fn a_song_is_renamed_in_one_step() {
 #[test]
 fn clips_are_placed_by_id_or_name_and_refused_with_a_reason() {
     let mut e = editor();
-    let no_song = Err("No song to edit — create a song first".to_owned());
+    let no_song = Err("no song to edit: create a song first".to_owned());
     assert_eq!(e.add_pattern_at_measure("rock", 0, None, None), no_song);
     e.add_song("verse");
 
@@ -647,13 +645,13 @@ fn clips_are_placed_by_id_or_name_and_refused_with_a_reason() {
     let steps = e.history().undo_len();
     assert_eq!(
         e.add_pattern_at_measure(" no such pattern ", 0, None, None),
-        Err("No pattern named \"no such pattern\" in the library".to_owned())
+        Err("no pattern named \"no such pattern\" in the library".to_owned())
     );
-    assert_eq!(e.add_pattern_at_measure("", 0, None, None), Err("No pattern named \"\" in the library".to_owned()));
-    assert_eq!(e.repeat_pattern_at_measure(998, None), Err("No clip at measure 999".to_owned()));
-    assert_eq!(e.remove_pattern_at_measure(998, None), Err("No clip at measure 999".to_owned()));
+    assert_eq!(e.add_pattern_at_measure("", 0, None, None), Err("no pattern named \"\" in the library".to_owned()));
+    assert_eq!(e.repeat_pattern_at_measure(998, None), Err("no clip at measure 999".to_owned()));
+    assert_eq!(e.remove_pattern_at_measure(998, None), Err("no clip at measure 999".to_owned()));
     assert_eq!(e.remove_pattern_clips("ghost", None), Ok(Vec::new()));
-    assert_eq!(e.remove_pattern_clips("  ", None), Err("No pattern given to remove".to_owned()));
+    assert_eq!(e.remove_pattern_clips("  ", None), Err("no pattern given to remove".to_owned()));
     assert_eq!(e.history().undo_len(), steps, "a refused edit is no step");
 
     // Repeated right after itself, on the next whole measure: 2 + 0.75 → measure 3, never on itself.
@@ -672,7 +670,7 @@ fn clips_are_placed_by_id_or_name_and_refused_with_a_reason() {
     let long = e.add_pattern_at_measure("rock", 10, Some(1.5), None).unwrap();
     let index = e.library().songs[0].clips.iter().position(|c| *c == long).unwrap();
     assert_eq!(e.repeat_song_clip(index, None).map(|c| c.start_measure), Ok(12));
-    assert_eq!(e.repeat_song_clip(99, None), Err("No clip 100".to_owned()));
+    assert_eq!(e.repeat_song_clip(99, None), Err("no clip number 100 in the song".to_owned()));
 }
 
 #[test]
@@ -783,8 +781,8 @@ fn a_pattern_name_is_its_own_in_the_library() {
     assert_eq!(e.duplicate_pattern(0), Some(3));
     let names: Vec<_> = e.library().patterns.iter().map(Pattern::display_name).collect();
     assert_eq!(names, ["rock", "NewPat_2", "rock copy", "rock copy 2"]);
-    assert_eq!(e.rename_pattern(1, " ROCK "), Err("The library has a pattern named \"ROCK\" already".into()));
-    assert_eq!(e.rename_pattern(1, "rock-copy"), Err("The library has a pattern named \"rock-copy\" already".into()));
+    assert_eq!(e.rename_pattern(1, " ROCK "), Err("the library has a pattern named \"ROCK\" already".into()));
+    assert_eq!(e.rename_pattern(1, "rock-copy"), Err("the library has a pattern named \"rock-copy\" already".into()));
     assert_eq!(e.add_pattern(Some("Rock")), 4);
     assert_eq!(e.library().patterns[4].display_name(), "Rock 2");
 }

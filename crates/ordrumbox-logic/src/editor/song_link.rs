@@ -53,7 +53,7 @@ impl Editor {
         p: usize,
         t: usize,
         linked: &[(usize, usize)],
-        desc: impl FnOnce(&Track) -> String,
+        description: impl FnOnce(&Track) -> String,
         coalesce: Option<String>,
         edit: impl FnOnce(&mut Track) -> R,
     ) -> R {
@@ -61,7 +61,7 @@ impl Editor {
         let result = edit(&mut self.library.patterns[p].tracks[t]);
         let changes = linked_changes(&pattern_before.tracks[t], &self.library.patterns[p].tracks[t]);
         if changes.is_empty() {
-            self.record_pattern(p, pattern_before, |pattern| desc(&pattern.tracks[t]), coalesce);
+            self.record_pattern(p, pattern_before, |pattern| description(&pattern.tracks[t]), coalesce);
             return result;
         }
         let mut before = self.library.patterns.clone();
@@ -74,9 +74,9 @@ impl Editor {
                 }
             }
         }
-        let desc = desc(&self.library.patterns[p].tracks[t]);
+        let description = description(&self.library.patterns[p].tracks[t]);
         let change = Change::Patterns { before, after: self.library.patterns.clone() };
-        self.record(desc, change, coalesce);
+        self.record(description, change, coalesce);
         self.revision += 1;
         result
     }
@@ -114,6 +114,13 @@ mod tests {
         let mut editor = Editor::new(library);
         editor.set_song_linked(true);
         editor
+    }
+
+    #[test]
+    fn the_unlinked_keys_are_keys_of_a_track() {
+        for key in UNLINKED_KEYS {
+            assert!(Track::KEYS.contains(&key), "{key}");
+        }
     }
 
     fn track(editor: &Editor, p: usize, t: usize) -> &Track {

@@ -11,6 +11,7 @@ mod auto;
 mod auto_mode;
 mod melodic;
 mod perform;
+mod random_line;
 mod structure;
 
 use ordrumbox_core::Rng;
@@ -25,13 +26,15 @@ pub use auto::{
     pattern_key, pattern_scale, pattern_style_name, recompose, restyle_pattern, set_key, set_scale, set_style,
 };
 pub use auto_mode::{
-    MelodicKind, change_track, plays_auto, random_track, regenerate_track, run_loop, toggle_auto, toggle_drums,
-    toggle_melodic, write_drums, write_melodic,
+    MelodicKind, change_track, plays_auto, regenerate_track, run_loop, toggle_auto, toggle_drums, toggle_melodic,
+    write_drums, write_melodic,
 };
 pub use perform::{PERFORM_KEY, plan_loop, plan_triggers, plays_perform, toggle_perform, trigger_rng};
+pub use random_line::random_track;
 pub use structure::{Section, SectionElement, Structure, scale_names};
 
 /// The variant names of generator `kind` (`kick`, `hat`…).
+#[must_use]
 pub fn variant_names(kind: &str) -> Vec<&'static str> {
     table(kind).iter().map(|(name, _)| name).collect()
 }
@@ -59,25 +62,32 @@ pub(crate) fn is_true(value: &Value, key: &str) -> bool {
 }
 
 /// `value[key]` when it is a number.
+#[must_use]
 pub(crate) fn num(value: &Value, key: &str) -> Option<f64> {
     value.get(key).and_then(Value::as_f64)
 }
 
+/// `value[key]` when it is a text.
+#[must_use]
 pub(crate) fn text<'a>(value: &'a Value, key: &str) -> Option<&'a str> {
     value.get(key).and_then(Value::as_str)
 }
 
+/// `value[key]` when it is a list.
+#[must_use]
 pub(crate) fn list<'a>(value: &'a Value, key: &str) -> Option<&'a [Value]> {
     value.get(key).and_then(Value::as_array)
 }
 
 /// The numbers of `value[key]`; `None` without the list, or when an item is
 /// not a number (the reader then takes its default, as for a missing list).
+#[must_use]
 pub(crate) fn nums(value: &Value, key: &str) -> Option<Vec<f64>> {
     list(value, key)?.iter().map(Value::as_f64).collect()
 }
 
 /// Item `i` of `items` taken cyclically, `None` for an empty list.
+#[must_use]
 pub(crate) fn cycle<T: Copy>(items: &[T], i: usize) -> Option<T> {
     if items.is_empty() { None } else { Some(items[i % items.len()]) }
 }
@@ -98,16 +108,25 @@ pub(crate) fn add_note(track: &mut Track, beat: i32, beat_step: i32, pitch: f64,
     &mut track.notes[last]
 }
 
+/// A whole number of the built-in tables (a count, a beat, a step): the
+/// tables hold whole numbers in range, which
+/// `the_tables_hold_whole_numbers_where_a_count_goes` checks; `as` would cut
+/// a fraction and saturate.
+#[must_use]
+pub(crate) fn table_int(n: f64) -> i32 {
+    n as i32
+}
+
 /// The engine fields a config or phrase sets on a note.
 pub(crate) fn apply_note_properties(note: &mut Note, source: &Value) {
     if let Some(n) = num(source, "retriggerCount") {
-        note.retrigger_count = n as i32;
+        note.retrigger_count = table_int(n);
     }
     if let Some(n) = num(source, "retriggerRate") {
         note.retrigger_spacing = RetriggerSpacing::from_code(n);
     }
     if let Some(n) = num(source, "euclideanPulses") {
-        note.euclidean_pulses = n as i32;
+        note.euclidean_pulses = table_int(n);
     }
     if let Some(arp) = source.get("arp").filter(|a| !a.is_null()) {
         note.arp = arp.clone();
@@ -234,6 +253,7 @@ impl<'a> Generator<'a> {
     }
 
     /// The scale's degrees, or the major scale.
+    #[must_use]
     pub fn scale_steps(&self, name: Option<&str>) -> Vec<f64> {
         let steps = name.and_then(|n| self.scales.get(n)).unwrap_or(&ordrumbox_core::scales::MAJOR);
         steps.iter().map(|&s| f64::from(s)).collect()
@@ -290,12 +310,14 @@ impl<'a> Generator<'a> {
         if jitter <= 0 {
             return average;
         }
-        let mut choices = vec![average];
-        if average - jitter >= 1 {
-            choices.push(average - jitter);
-        }
-        choices.push(average + jitter);
-        self.pick(&choices).copied().unwrap_or(average)
+        // The shorter step only when it stays one step at least.
+        let shorter = average - jitter;
+        let picked = if shorter >= 1 {
+            self.pick(&[average, shorter, average + jitter]).copied()
+        } else {
+            self.pick(&[average, average + jitter]).copied()
+        };
+        picked.unwrap_or(average)
     }
 
     /// The notes of a phrase skeleton (one of
@@ -331,9 +353,9 @@ impl<'a> Generator<'a> {
                     None => continue,
                 }
             } else {
-                num(phrase, "step").unwrap_or(0.0) as i32
+                table_int(num(phrase, "step").unwrap_or(0.0))
             };
-            let beat = beat_value as i32;
+            let beat = table_int(beat_value);
             if !phrasing.stacking && beat * steps_per_beat + step >= loop_point {
                 continue;
             }
@@ -356,7 +378,8 @@ impl<'a> Generator<'a> {
     }
 
     /// A melodic contour: `length` degrees of `scale` walked up, down, or up and down.
-    pub fn contour(scale: &[f64], length: usize, contour: &str, start: f64, default: &[f64]) -> Vec<f64> {
+    #[must_use]
+    pub fn contour(scale: &[f64], length: usize, contour: Contour, start: f64, default: &[f64]) -> Vec<f64> {
         let scale = if scale.is_empty() { default } else { scale };
         let n = scale.len() as i64;
         let mut index = clamp(start, 0.0, (n - 1) as f64) as i64;
@@ -365,10 +388,10 @@ impl<'a> Generator<'a> {
         for _ in 0..length {
             sequence.push(scale[index as usize]);
             match contour {
-                "up" => index = (index + 1) % n,
-                "down" => index = (index - 1).rem_euclid(n),
-                _ if n == 1 => {}
-                _ => {
+                Contour::Up => index = (index + 1) % n,
+                Contour::Down => index = (index - 1).rem_euclid(n),
+                Contour::UpAndDown if n == 1 => {}
+                Contour::UpAndDown => {
                     let next = index + direction;
                     if next >= n || next < 0 {
                         direction = -direction;
@@ -383,9 +406,31 @@ impl<'a> Generator<'a> {
     }
 }
 
+/// The way a contour walks a scale (`contour` of a table).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Contour {
+    Up,
+    Down,
+    /// Up to the top, then down, and again.
+    UpAndDown,
+}
+
+impl Contour {
+    /// The contour a table names: `"up"`, `"down"`; anything else, or none,
+    /// up and down.
+    #[must_use]
+    pub fn from_name(name: Option<&str>) -> Self {
+        match name {
+            Some("up") => Self::Up,
+            Some("down") => Self::Down,
+            _ => Self::UpAndDown,
+        }
+    }
+}
+
 /// The loop length in steps (`loopBeats` beats).
 pub(crate) fn loop_point(track: &Track, config: &Value, default_beats: f64) -> i32 {
-    (num(config, "loopBeats").unwrap_or(default_beats) * f64::from(track.steps_per_beat())) as i32
+    table_int(num(config, "loopBeats").unwrap_or(default_beats) * f64::from(track.steps_per_beat()))
 }
 
 /// The track loops after `loopBeats` beats (its length by default).
@@ -413,8 +458,43 @@ pub(crate) struct Phrases<'f> {
 
 #[cfg(test)]
 mod tests {
-    use super::nums;
-    use ordrumbox_core::json;
+    use super::{nums, tables};
+    use ordrumbox_core::json::{self, Value};
+
+    /// The keys whose numbers [`super::table_int`] reads.
+    const WHOLE_KEYS: [&str; 7] =
+        ["beat", "step", "retriggerCount", "euclideanPulses", "noteSpacing", "spacingJitter", "phraseLength"];
+
+    /// Every number under a key of `WHOLE_KEYS` in `value`, with its path.
+    fn whole_numbers(value: &Value, path: &str, found: &mut Vec<(String, f64)>) {
+        match value {
+            Value::Object(object) => {
+                for (key, item) in object.iter() {
+                    let at = format!("{path}.{key}");
+                    match item {
+                        Value::Number(n) if WHOLE_KEYS.contains(&key) => found.push((at, *n)),
+                        _ => whole_numbers(item, &at, found),
+                    }
+                }
+            }
+            Value::Array(items) => {
+                for (index, item) in items.iter().enumerate() {
+                    whole_numbers(item, &format!("{path}[{index}]"), found);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    #[test]
+    fn the_tables_hold_whole_numbers_where_a_count_goes() {
+        let mut found = Vec::new();
+        whole_numbers(tables(), "", &mut found);
+        assert!(found.len() > 100, "{}", found.len());
+        for (at, n) in found {
+            assert!(n.fract() == 0.0 && (0.0..=f64::from(i32::MAX)).contains(&n), "{at}: {n}");
+        }
+    }
 
     #[test]
     fn a_list_with_a_non_number_is_no_list() {

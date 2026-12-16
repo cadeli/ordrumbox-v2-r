@@ -11,21 +11,30 @@ use ordrumbox_core::Rng;
 use ordrumbox_core::drum_taxonomy::{InstrumentFamily, instrument_family};
 use ordrumbox_core::json::Value;
 use ordrumbox_core::names::same_name;
-use ordrumbox_core::num::{clamp, round2};
+use ordrumbox_core::num::{round2, whole, wrap};
 use ordrumbox_core::{Groove, Pattern, Scales, Style, Styles, Track};
 
 use super::melodic;
-use super::structure::{Section, Structure, random_key_offset, random_scale, section_harmony};
+use super::structure::{Section, SectionHarmony, Structure, random_key_offset, random_scale, section_harmony};
 use crate::compose;
 
 /// The pattern's style key (in `Pattern::extra`).
 pub const STYLE_KEY: &str = "autoGenre";
-/// The synth preset a generated bass track plays.
+/// The synth preset of a generated bass track: it plays a sample until the
+/// track is switched to the synth, then this preset.
 pub const BASS_PRESET: &str = "BASS_SQUARE";
+/// The synth preset of a CHORDS track the ♫ Chords button adds.
+pub(super) const CHORDS_PRESET: &str = "PIANO";
+/// The key of a pattern whose tracks all regenerate as it plays.
+pub(super) const AUTO_GEN: &str = "autoGen";
 /// Steps a beat of a generated melodic line: 16ths.
-const MELODIC_STEPS_PER_BEAT: i32 = 4;
+pub(super) const MELODIC_STEPS_PER_BEAT: i32 = 4;
 /// The volume of the BASS track a generated pattern gets when it has none.
 const ADDED_BASS_VOLUME: f64 = 0.5;
+/// The volume of the BASS or CHORDS track the ♫ Bass and ♫ Chords buttons
+/// add.
+pub(super) const ADDED_MELODIC_VOLUME: f64 = 0.8;
+/// The pattern's key, in semitones, and its scale (in `Pattern::extra`).
 const KEY_OFFSET: &str = "autoKeyOffset";
 const SCALE: &str = "autoScale";
 /// The seed a pattern's lines are drawn from (♫ draws a new one, the macros keep it).
@@ -45,6 +54,15 @@ pub struct Harmony {
     pub scale: Option<String>,
 }
 
+/// Choices `generate_pattern` may be given instead of drawing them.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Options {
+    /// A style name; `None`: the pattern's own, else a drawn one.
+    pub style: Option<String>,
+    pub key_offset: Option<f64>,
+    pub scale: Option<String>,
+}
+
 impl Options {
     /// Style `style` (`None`: the pattern's own, else a drawn one), the rest drawn.
     #[must_use]
@@ -54,6 +72,7 @@ impl Options {
 }
 
 /// What generates: the scales, the styles and the random source.
+#[derive(Debug)]
 pub struct AutoGenerator<'a> {
     pub(super) scales: &'a Scales,
     pub(super) styles: &'a Styles,
@@ -62,16 +81,6 @@ pub struct AutoGenerator<'a> {
     /// The tempo drawn in the style of the last pattern made, for the
     /// library to play at: a pattern has none of its own.
     tempo: Option<f64>,
-}
-
-impl std::fmt::Debug for AutoGenerator<'_> {
-    /// Everything but the random source, a closure.
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("AutoGenerator")
-            .field("structure", &self.structure)
-            .field("tempo", &self.tempo)
-            .finish_non_exhaustive()
-    }
 }
 
 impl<'a> AutoGenerator<'a> {
@@ -111,7 +120,7 @@ impl<'a> AutoGenerator<'a> {
     }
 
     /// A random source for `compose`: the track's seed, else one draw.
-    pub(super) fn line_rng(&mut self, track: &Track, salt: u64) -> ordrumbox_core::Rng {
+    pub(super) fn line_rng(&mut self, track: &Track, salt: u64) -> Rng {
         compose::line_rng(track, salt, self.rng)
     }
 }
@@ -142,17 +151,20 @@ pub(super) fn pattern_style(g: &mut AutoGenerator<'_>, pattern: &mut Pattern) ->
 
 /// The section harmony moved to the pattern's key, in its scale.
 pub(super) fn pattern_harmony(pattern: &Pattern, style: &Style, section: Section, loop_in_element: u64) -> Harmony {
-    let (root, scale) = section_harmony(&style.progression, section, loop_in_element);
+    let SectionHarmony { root, scale } = section_harmony(&style.progression, section, loop_in_element);
     let scale = pattern_scale(pattern).unwrap_or(scale);
-    Harmony { root: ordrumbox_core::num::wrap(root + pattern_key(pattern), 12.0), scale: Some(scale) }
+    Harmony { root: wrap(root + pattern_key(pattern), 12.0), scale: Some(scale) }
 }
 
 /// A random density for a melodic line: bass near full, chords vary more.
 pub(super) fn random_density(g: &mut AutoGenerator<'_>, track: &Track) -> f64 {
-    let core = instrument_family(&track.name) == InstrumentFamily::Bass;
-    let (min, max) = if core { (0.85, 1.05) } else { (0.6, 1.2) };
+    let is_bass = instrument_family(&track.name) == InstrumentFamily::Bass;
+    let (min, max) = if is_bass { (0.85, 1.05) } else { (0.6, 1.2) };
     round2(min + g.random() * (max - min))
 }
+
+/// The highest swing a style puts on a melodic track.
+const MAX_STYLE_SWING: f64 = 0.45;
 
 /// The style's swing on a melodic track, ±0.08 when it swings at all.
 fn apply_style_swing(g: &mut AutoGenerator<'_>, track: &mut Track, style: &Style) {
@@ -161,7 +173,7 @@ fn apply_style_swing(g: &mut AutoGenerator<'_>, track: &mut Track, style: &Style
     }
     let jitter = (g.random() * 2.0 - 1.0) * 0.08;
     let amount = if style.swing_amount > 0.0 { style.swing_amount + jitter } else { 0.0 };
-    track.groove_amount = round2(clamp(amount, 0.0, 0.45));
+    track.groove_amount = round2(amount.clamp(0.0, MAX_STYLE_SWING));
     track.groove = Groove::track_swing(style.swing_resolution, track.groove_amount);
 }
 
@@ -312,15 +324,6 @@ pub(super) fn drum_tracks(
         let kind = instrument_family(&track.name);
         apply_variation(g, &mut pattern.tracks[t], kind);
     }
-}
-
-/// Choices `generate_pattern` may be given instead of drawing them.
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct Options {
-    /// A style name; `None`: the pattern's own, else a drawn one.
-    pub style: Option<String>,
-    pub key_offset: Option<f64>,
-    pub scale: Option<String>,
 }
 
 /// A pattern made in a style (given, the pattern's, or drawn), a key and
@@ -497,14 +500,14 @@ pub fn set_style(pattern: &mut Pattern, style: Option<&str>) {
 
 /// The pattern's seed, if it has one: a whole number from 0.
 fn seed_of(pattern: &Pattern) -> Option<u64> {
-    pattern.extra.get(PATTERN_SEED).and_then(Value::as_f64).and_then(ordrumbox_core::num::whole)
+    pattern.extra.get(PATTERN_SEED).and_then(Value::as_f64).and_then(whole)
 }
 
 /// `generate_pattern` drawing from the pattern's seed (its callers write
 /// one first: 0 is never drawn from in practice).
 fn seeded_lines(g: &mut AutoGenerator<'_>, pattern: &mut Pattern, options: &Options) {
     let seed = seed_of(pattern).unwrap_or(0);
-    let mut rng = ordrumbox_core::Rng::new(seed);
+    let mut rng = Rng::new(seed);
     generate_pattern(&mut AutoGenerator::new(g.scales, g.styles, &mut rng), pattern, options);
 }
 
@@ -517,7 +520,7 @@ mod tests {
         let style = Style::neutral("test");
         let mut pattern = Pattern::default();
         pattern.extra.insert(SCALE, Value::from(""));
-        let (_, section_scale) = section_harmony(&style.progression, Section::Verse, 0);
+        let section_scale = section_harmony(&style.progression, Section::Verse, 0).scale;
         assert_eq!(pattern_scale(&pattern), None);
         assert_eq!(pattern_harmony(&pattern, &style, Section::Verse, 0).scale, Some(section_scale));
         pattern.extra.insert(SCALE, Value::from("dorian"));

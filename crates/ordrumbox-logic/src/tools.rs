@@ -6,18 +6,34 @@
 //! The tools that play, read or write files, or show something stay in the
 //! app, and use the lookups and the views of this module.
 
-use crate::UndoStep;
+mod answers;
+mod arguments;
+mod edits;
+mod generation;
+mod songs;
+#[cfg(test)]
+mod tests;
+
+pub use answers::{count, groove_json, object, pattern_summary, song_json, strings};
+pub use arguments::{
+    find_pattern, find_song, find_track, list, number, optional_bool, optional_number, optional_text, optional_whole,
+    path, text, whole, within,
+};
+
 use ordrumbox_core::json::{Object, Value};
 use ordrumbox_core::names::normalize_name;
 use ordrumbox_core::pattern::GROOVE_AMOUNT_RANGE;
 use ordrumbox_core::song::{MAX_BPM, MIN_BPM, clamp_bpm};
+use ordrumbox_core::steps::MAX_BEAT_COUNT;
 use ordrumbox_core::track::DEFAULT_STEPS_PER_BEAT;
 use ordrumbox_core::{Groove, Library, Note, Rng, Scales, SetField, Styles, Track};
 
+use crate::UndoStep;
 use crate::compose;
-use ordrumbox_core::steps::MAX_BEAT_COUNT;
-
 use crate::editor::Editor;
+use answers::{instruments, track_json};
+use arguments::{track_fields, track_index};
+use edits::{beat_and_step, grow_pattern};
 
 /// Track settings a tool does not set (`mcp.rs` does not offer them).
 const NOT_EDITED: [&str; 1] = ["name"];
@@ -145,8 +161,8 @@ impl Tools<'_> {
             Some(_) => Some(self.new_name(args, "newName", None)?),
             None => None,
         };
-        let desc = format!("Duplicate pattern \"{}\"", self.library().patterns[p].display_name());
-        let copy = self.editor.try_batch(&desc, |editor| {
+        let description = format!("Duplicate pattern \"{}\"", self.library().patterns[p].display_name());
+        let copy = self.editor.try_batch(&description, |editor| {
             let copy = editor.duplicate_pattern(p).ok_or("the pattern was not copied")?;
             if let Some(name) = name {
                 editor.rename_pattern(copy, name)?;
@@ -201,9 +217,9 @@ impl Tools<'_> {
             planned.push((track, step, self.note_fields(fields, &["trackName", "step"], &at)?));
         }
         self.editor.room_for_tracks(p, new_tracks.len())?;
-        let desc = format!("Add {} notes to \"{}\"", planned.len(), pattern.display_name());
+        let description = format!("Add {} notes to \"{}\"", planned.len(), pattern.display_name());
         let (mut created, mut updated) = (0, 0);
-        self.editor.try_batch(&desc, |editor| {
+        self.editor.try_batch(&description, |editor| {
             for (track, step, fields) in &planned {
                 let t = match track_index(&editor.library().patterns[p], track) {
                     Some(t) => t,
@@ -257,10 +273,10 @@ impl Tools<'_> {
         };
         let deleted: usize = planned.iter().map(at_step).sum();
         if deleted == 0 {
-            return Err("No note at those steps".into());
+            return Err("no note at those steps".into());
         }
-        let desc = format!("Delete {deleted} notes in \"{}\"", pattern.display_name());
-        self.editor.batch(&desc, |editor| {
+        let description = format!("Delete {deleted} notes in \"{}\"", pattern.display_name());
+        self.editor.batch(&description, |editor| {
             for &(t, beat, beat_step) in &planned {
                 editor.delete_step(p, t, beat, beat_step);
             }
@@ -294,8 +310,8 @@ impl Tools<'_> {
             .map_err(|e| if new_name.is_none() { format!("{e}: give newName") } else { format!("newName: {e}") })?;
         let destination = library.patterns[to].display_name().to_owned();
         self.editor.room_for_tracks(to, 1)?;
-        let desc = format!("Copy track {} to \"{destination}\"", source.name);
-        let copy = self.editor.try_batch(&desc, |editor| {
+        let description = format!("Copy track {} to \"{destination}\"", source.name);
+        let copy = self.editor.try_batch(&description, |editor| {
             let copy = editor.paste_track(to, None, &source)?;
             editor.change_track_name(to, copy, &new_name)?;
             Ok::<_, String>(copy)
@@ -328,8 +344,8 @@ impl Tools<'_> {
             self.editor.free_track_name(p, &name, None).map_err(|e| format!("trackName: {e}"))?;
             self.editor.room_for_tracks(p, 1)?;
         }
-        let desc = format!("Update {name} in \"{}\"", pattern.display_name());
-        let (t, notes) = self.editor.try_batch(&desc, |editor| {
+        let description = format!("Update {name} in \"{}\"", pattern.display_name());
+        let (t, notes) = self.editor.try_batch(&description, |editor| {
             let t = match existing {
                 Some(t) => t,
                 None => editor.add_track(p, &name, DEFAULT_STEPS_PER_BEAT)?,
@@ -458,15 +474,3 @@ impl LearnedStyles {
         self.revision.map(|_| &self.styles)
     }
 }
-
-mod answers;
-mod arguments;
-mod edits;
-mod generation;
-mod songs;
-pub use answers::*;
-pub use arguments::*;
-use edits::*;
-
-#[cfg(test)]
-mod tests;

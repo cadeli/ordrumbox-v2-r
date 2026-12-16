@@ -1,15 +1,14 @@
-//! Editing patterns and the song settings: add, move, rename, tempo, length,
-//! tags, groove.
+//! Editing patterns (add, move, rename, length, tags, groove) and the
+//! library's tempo and kit.
 
-use ordrumbox_core::pattern::free_pattern_id;
+use ordrumbox_core::groove::PICKED_GROOVE_AMOUNT;
+use ordrumbox_core::pattern::{GROOVE_AMOUNT_RANGE, free_pattern_id};
+use ordrumbox_core::song::{DEFAULT_BPM, clamp_bpm};
 use ordrumbox_core::steps::MAX_BEAT_COUNT;
+use ordrumbox_core::{Groove, Pattern, num};
 
 use super::{Editor, UndoStep};
 use crate::history::Change;
-use ordrumbox_core::groove::PICKED_GROOVE_AMOUNT;
-use ordrumbox_core::pattern::{DEFAULT_BEAT_COUNT, GROOVE_AMOUNT_RANGE};
-use ordrumbox_core::song::{DEFAULT_BPM, clamp_bpm};
-use ordrumbox_core::{Groove, Pattern, num};
 
 impl Editor {
     /// The groove of pattern `p` set to `groove`, which its tracks without
@@ -56,19 +55,14 @@ impl Editor {
             Some(name) => self.free_pattern_name_from(name),
             None => self.new_pattern_name(),
         };
-        Pattern {
-            id: free_pattern_id(&self.library.patterns, &name),
-            name: Some(name),
-            beat_count: DEFAULT_BEAT_COUNT,
-            ..Pattern::default()
-        }
+        Pattern { id: free_pattern_id(&self.library.patterns, &name), name: Some(name), ..Pattern::default() }
     }
 
     /// Append an empty pattern ([`Editor::blank_pattern`]); its index.
     pub fn add_pattern(&mut self, name: Option<&str>) -> usize {
         let pattern = self.blank_pattern(name);
-        let desc = format!("Add pattern \"{}\"", pattern.display_name());
-        self.edit_patterns(desc, |patterns| {
+        let description = format!("Add pattern \"{}\"", pattern.display_name());
+        self.edit_patterns(description, |patterns| {
             patterns.push(pattern);
             patterns.len() - 1
         })
@@ -106,8 +100,8 @@ impl Editor {
         if to == from {
             return false;
         }
-        let desc = format!("Move pattern \"{}\"", pattern.display_name());
-        self.edit_patterns(desc, |patterns| {
+        let description = format!("Move pattern \"{}\"", pattern.display_name());
+        self.edit_patterns(description, |patterns| {
             let pattern = patterns.remove(from);
             patterns.insert(to, pattern);
         });
@@ -118,7 +112,7 @@ impl Editor {
     /// pattern's ([`Editor::free_pattern_name`]); whether it changed. The id stays.
     pub fn rename_pattern(&mut self, p: usize, name: &str) -> Result<bool, String> {
         let name = self.free_pattern_name(name, Some(p))?;
-        let pattern = self.library.patterns.get(p).ok_or("No such pattern")?;
+        let pattern = self.library.patterns.get(p).ok_or("no such pattern")?;
         if pattern.name.as_deref() == Some(name) {
             return Ok(false);
         }
@@ -165,22 +159,21 @@ impl Editor {
         if !(1..=MAX_BEAT_COUNT).contains(&beats) {
             return Err(format!("a pattern has 1 to {MAX_BEAT_COUNT} beats, not {beats}"));
         }
-        let applied = beats;
         if self.library.patterns.get(p).is_none() {
-            return Err("No such pattern".to_owned());
+            return Err("no such pattern".to_owned());
         }
         let changed = self.edit_changes(
             p,
-            |_| format!("Set pattern length → {applied} beats"),
+            |_| format!("Set pattern length → {beats} beats"),
             |pattern| {
                 for track in &mut pattern.tracks {
-                    let max_steps = applied * track.steps_per_beat();
+                    let max_steps = beats * track.steps_per_beat();
                     if track.loop_steps.is_some_and(|l| l > max_steps) {
                         track.loop_steps = Some(max_steps);
                     }
-                    track.beat_count = applied;
+                    track.beat_count = beats;
                 }
-                pattern.beat_count = applied;
+                pattern.beat_count = beats;
             },
         );
         Ok(changed)

@@ -67,6 +67,16 @@ fn has_track(defs: &[TrackDef], name: &str) -> bool {
     defs.iter().any(|d| d.name == name)
 }
 
+/// The notes of one key of a drum channel, and the instrument they play:
+/// the catalog's mapping of the key (`is_mapped`), else its GM drum name.
+#[derive(Debug)]
+struct Resolved<'a> {
+    key: u8,
+    notes: Vec<NoteOn>,
+    instrument: &'a Instrument,
+    is_mapped: bool,
+}
+
 /// Notes no instrument was found for: a whole channel (`key` `None`), or one
 /// key of a drum channel.
 #[derive(Debug, Clone)]
@@ -99,25 +109,25 @@ fn drum_tracks(
         let (_, gm) = c.drum_names.iter().find(|(k, _)| *k == key)?;
         Some((c.from_file_name(gm)?, false))
     };
-    let mut resolved: Vec<(u8, Vec<NoteOn>, &Instrument, bool)> = Vec::new();
+    let mut resolved: Vec<Resolved<'_>> = Vec::new();
     let mut unplaced: Vec<Unplaced> = Vec::new();
-    for (key, group) in groups {
+    for (key, notes) in groups {
         match instrument_of(key) {
-            Some((instrument, mapped)) => resolved.push((key, group, instrument, mapped)),
-            None => unplaced.push(Unplaced { notes: group, key: Some(key) }),
+            Some((instrument, is_mapped)) => resolved.push(Resolved { key, notes, instrument, is_mapped }),
+            None => unplaced.push(Unplaced { notes, key: Some(key) }),
         }
     }
     let mut defs: Vec<TrackDef> = Vec::new();
-    for (key, group, instrument, mapped) in &resolved {
+    for Resolved { key, notes, instrument, is_mapped } in &resolved {
         // A key the mapping names claims its instrument's plain name; a key
         // named after an instrument another key plays ("Acoustic Bass Drum"
         // beside "Bass Drum 1") is another sound of it: a track of its own, numbered.
         let name = free_name(&instrument.id, |name| {
             has_track(before, name)
                 || has_track(&defs, name)
-                || (!mapped && resolved.iter().any(|(_, _, i, m)| *m && i.id == name))
+                || (!is_mapped && resolved.iter().any(|r| r.is_mapped && r.instrument.id == name))
         });
-        defs.push(TrackDef { name, notes: group.clone(), base_note: f64::from(*key) });
+        defs.push(TrackDef { name, notes: notes.clone(), base_note: f64::from(*key) });
     }
     (!defs.is_empty()).then_some((defs, unplaced))
 }
@@ -241,8 +251,19 @@ fn note_length(ticks: Option<i64>, division: f64) -> f64 {
     let Some(ticks) = ticks.filter(|&t| t > 0) else {
         return 1.0;
     };
-    let steps = ticks as f64 * f64::from(STEPS_PER_BEAT) / division;
+    let steps = tick_value(ticks) * f64::from(STEPS_PER_BEAT) / division;
     ordrumbox_core::num::round2(steps.max(0.01))
+}
+
+/// A tick as a number: exact below 2^53 ticks, far past any file.
+fn tick_value(tick: i64) -> f64 {
+    tick as f64
+}
+
+/// A step of a pattern, or its beat, as a note holds it: below
+/// `PATTERN_BEATS * STEPS_PER_BEAT`, it fits.
+fn in_pattern(step: i64) -> i32 {
+    step as i32
 }
 
 /// 32-beat patterns covering the notes, every
@@ -251,15 +272,15 @@ fn patterns_from(defs: &[TrackDef], base_name: &str, division: f64) -> (Vec<Patt
     // Each note goes to the step nearest its MIDI tick, rounded once: a note
     // just before a beat rounds to that beat's first step, never to a step
     // past the last one of the beat before.
-    let step_of = |tick: i64| (tick as f64 * f64::from(STEPS_PER_BEAT) / division).round() as i64;
+    let step_of = |tick: i64| (tick_value(tick) * f64::from(STEPS_PER_BEAT) / division).round() as i64;
     let pattern_steps = i64::from(PATTERN_BEATS * STEPS_PER_BEAT);
     let last_step = defs.iter().flat_map(|d| &d.notes).map(|n| step_of(n.tick)).fold(0, i64::max);
     let wanted = last_step / pattern_steps + 1;
-    let count = wanted.min(MAX_PATTERNS) as usize;
+    let count = wanted.min(MAX_PATTERNS);
     let cut = wanted > MAX_PATTERNS;
     let patterns = (0..count)
         .map(|p| {
-            let first_step = p as i64 * pattern_steps;
+            let first_step = p * pattern_steps;
             let suffix = if count > 1 { format!(" {}/{count}", p + 1) } else { String::new() };
             let tracks = defs
                 .iter()
@@ -271,7 +292,7 @@ fn patterns_from(defs: &[TrackDef], base_name: &str, division: f64) -> (Vec<Patt
                             continue;
                         }
                         let steps_per_beat = i64::from(STEPS_PER_BEAT);
-                        let (beat, beat_step) = ((step / steps_per_beat) as i32, (step % steps_per_beat) as i32);
+                        let (beat, beat_step) = (in_pattern(step / steps_per_beat), in_pattern(step % steps_per_beat));
                         let pitch = f64::from(note.note) - def.base_note;
                         let step_percent = ordrumbox_core::steps::step_percent(beat_step, STEPS_PER_BEAT);
                         track.notes.push(Note {

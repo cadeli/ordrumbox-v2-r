@@ -41,9 +41,18 @@ pub(crate) fn random_scale(rng: &mut Rng) -> Option<String> {
 /// The scale of a section the harmonic table leaves out.
 const SECTION_SCALE: &str = "natural minor";
 
+/// The harmony of a section of the song form.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct SectionHarmony {
+    /// Semitones off the pattern's key.
+    pub root: f64,
+    /// A scale name.
+    pub scale: String,
+}
+
 /// The harmony of a section: its root plus the style's chord
 /// progression step (none on breaks and outros), and its scale.
-pub(crate) fn section_harmony(progression: &[f64], section: Section, loop_in_element: u64) -> (f64, String) {
+pub(crate) fn section_harmony(progression: &[f64], section: Section, loop_in_element: u64) -> SectionHarmony {
     let table = structure_table("harmonicTable").and_then(|t| t.get(section.name()));
     let root = table.and_then(|t| num(t, "root")).unwrap_or(0.0);
     let scale = table.and_then(|t| text(t, "scale")).unwrap_or(SECTION_SCALE).to_owned();
@@ -52,7 +61,7 @@ pub(crate) fn section_harmony(progression: &[f64], section: Section, loop_in_ele
     } else {
         usize::try_from(loop_in_element).ok().and_then(|i| progression.get(i % progression.len())).map_or(0.0, |v| *v)
     };
-    (root + offset, scale)
+    SectionHarmony { root: root + offset, scale }
 }
 
 /// A section of the song form.
@@ -96,10 +105,12 @@ pub struct SectionElement {
     pub section: Section,
     /// Which occurrence of that section, from 1.
     pub number: u32,
+    /// Which loop of the section, from 0.
     pub loop_in_element: u64,
     /// The last loop before the next section.
     pub is_last_loop_before_change: bool,
-    pub element_loops: u64,
+    /// The loops the section lasts.
+    pub element_loop_count: u64,
 }
 
 /// The song form: sections and their lengths in loops, repeating.
@@ -123,7 +134,9 @@ impl Default for Structure {
 }
 
 impl Structure {
-    pub fn total_loops(&self) -> u64 {
+    /// The loops of the whole form.
+    #[must_use]
+    pub fn loop_count(&self) -> u64 {
         self.sections.iter().map(|(_, loops)| loops).sum()
     }
 
@@ -131,14 +144,14 @@ impl Structure {
     #[expect(clippy::expect_used, reason = "the built-in form has sections with loops (tested)")]
     #[must_use]
     pub fn element(&self, index: u64) -> SectionElement {
-        let in_song = index % self.total_loops().max(1);
+        let in_song = index % self.loop_count().max(1);
         let mut cursor = 0;
         let mut counters: Vec<(Section, u32)> = Vec::new();
         let mut elements = self.sections.iter().map(|&(section, loops)| {
             let number = match counters.iter_mut().find(|(s, _)| *s == section) {
-                Some((_, c)) => {
-                    *c += 1;
-                    *c
+                Some((_, count)) => {
+                    *count += 1;
+                    *count
                 }
                 None => {
                     counters.push((section, 1));
@@ -157,7 +170,7 @@ impl Structure {
             number,
             loop_in_element,
             is_last_loop_before_change: loop_in_element + 1 == loops,
-            element_loops: loops,
+            element_loop_count: loops,
         }
     }
 }
@@ -183,7 +196,7 @@ mod tests {
             ("outro", 4),
         ];
         assert_eq!(sections, expected);
-        assert_eq!(structure.total_loops(), 54);
+        assert_eq!(structure.loop_count(), 54);
     }
 
     #[test]

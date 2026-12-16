@@ -1,38 +1,16 @@
 //! The naming rules of the editor: a track's name is its own in its pattern,
 //! a pattern's in the library, so that a name finds one of them (the MCP
-//! tools find both by name), a song's among the songs; and a pattern has
-//! room for so many tracks.
+//! tools find both by name), a song's among the songs.
 
 use super::Editor;
 use ordrumbox_core::names::{first_free, normalize_name, numbered, same_name};
-use ordrumbox_core::track::MAX_TRACKS;
 use ordrumbox_core::{Pattern, Track};
 
 impl Editor {
-    /// `Ok` when pattern `p` can take `count` more tracks ([`MAX_TRACKS`]),
-    /// else the message that says why not.
-    pub fn room_for_tracks(&self, p: usize, count: usize) -> Result<(), String> {
-        let track_count = self.library.patterns.get(p).ok_or("No such pattern")?.tracks.len();
-        if track_count.saturating_add(count) > MAX_TRACKS {
-            return Err(format!("a pattern holds at most {MAX_TRACKS} tracks"));
-        }
-        Ok(())
-    }
-
-    /// `Ok` when pattern `p` can lose a track: it keeps its last one; else
-    /// the message that says why not.
-    pub fn can_remove_track(&self, p: usize) -> Result<(), String> {
-        let track_count = self.library.patterns.get(p).ok_or("No such pattern")?.tracks.len();
-        if track_count <= 1 {
-            return Err("the last track of a pattern stays".into());
-        }
-        Ok(())
-    }
-
     /// `name` as the name of a track of pattern `p`, normalized: refused
     /// when empty or another track's (`renamed`, the track that takes it).
     pub fn free_track_name(&self, p: usize, name: &str, renamed: Option<usize>) -> Result<String, String> {
-        let pattern = self.library.patterns.get(p).ok_or("No such pattern")?;
+        let pattern = self.library.patterns.get(p).ok_or("no such pattern")?;
         let name = track_name_given(name)?;
         if is_track_name_taken(&pattern.tracks, &name, renamed) {
             return Err(format!("\"{}\" has a track named {name} already", pattern.display_name()));
@@ -48,7 +26,7 @@ impl Editor {
             return Err("a pattern name cannot be empty".into());
         }
         if is_pattern_name_taken(&self.library.patterns, name, renamed) {
-            return Err(format!("The library has a pattern named \"{name}\" already"));
+            return Err(format!("the library has a pattern named \"{name}\" already"));
         }
         Ok(name)
     }
@@ -63,7 +41,7 @@ impl Editor {
         }
         let songs = self.library.songs.iter().enumerate();
         if songs.filter(|(s, _)| Some(*s) != renamed).any(|(_, song)| same_name(&song.name, name)) {
-            return Err(format!("The library has a song named \"{name}\" already"));
+            return Err(format!("the library has a song named \"{name}\" already"));
         }
         Ok(name)
     }

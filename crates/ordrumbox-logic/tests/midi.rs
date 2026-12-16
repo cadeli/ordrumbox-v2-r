@@ -11,11 +11,14 @@
     reason = "a test: a failed expectation fails the test"
 )]
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use ordrumbox_core::instruments::catalog;
 use ordrumbox_core::json::{self, Object, Value};
+use ordrumbox_core::midi_bytes::{META, META_TEXT, META_TRACK_NAME, NOTE_OFF, NOTE_ON, channel_of, kind_of};
 use ordrumbox_core::midi_keys::C3_KEY;
+use ordrumbox_core::names::normalize_name;
 use ordrumbox_core::steps::TICK;
 use ordrumbox_core::{Hit, Library, Pattern, Rng, Scales, Track, expand_hits, lfo};
 use ordrumbox_logic::midi::{self, PPQN, smf};
@@ -192,30 +195,8 @@ fn parser_import_and_export_match_the_snapshot() {
     }
 }
 
-#[test]
-fn the_notes_of_one_tick_are_written_offs_first_then_by_key() {
-    let exports = exports();
-    let roots = roots(&exports);
-    for (pattern, bpm, _) in export_cases(&exports) {
-        let bytes = export(&pattern, bpm, 3, &roots);
-        for events in smf::parse(&bytes).tracks {
-            // (tick, on, key) of each note event, in file order.
-            let notes: Vec<(u64, bool, u8)> = events
-                .iter()
-                .filter_map(|e| match e.kind {
-                    smf::EventKind::Note { status, note: Some(note), .. } => {
-                        Some((e.tick as u64, status & 0xf0 == 0x90, note))
-                    }
-                    _ => None,
-                })
-                .collect();
-            assert!(notes.is_sorted(), "{}: {notes:?}", pattern.id);
-        }
-    }
-}
-
-/// The export cases of `midi_exports.json`. Each one: its pattern, its tempo (the source's, which the library
-/// takes) and its loops.
+/// The export cases of `midi_exports.json`. Each one: its pattern, its
+/// tempo (the source's, which the library takes) and its loops.
 fn export_cases(exports: &Value) -> Vec<(Pattern, f64, u32)> {
     items(exports, "exports")
         .iter()
@@ -229,6 +210,28 @@ fn export_cases(exports: &Value) -> Vec<(Pattern, f64, u32)> {
         .collect()
 }
 
+#[test]
+fn the_notes_of_one_tick_are_written_offs_first_then_by_key() {
+    let exports = exports();
+    let roots = roots(&exports);
+    for (pattern, bpm, _) in export_cases(&exports) {
+        let bytes = export(&pattern, bpm, 3, &roots);
+        for events in smf::parse(&bytes).tracks {
+            // (tick, on, key) of each note event, in file order.
+            let notes: Vec<(u64, bool, u8)> = events
+                .iter()
+                .filter_map(|e| match e.kind {
+                    smf::EventKind::Note { status, note: Some(note), .. } => {
+                        Some((e.tick as u64, kind_of(status) == NOTE_ON, note))
+                    }
+                    _ => None,
+                })
+                .collect();
+            assert!(notes.is_sorted(), "{}: {notes:?}", pattern.id);
+        }
+    }
+}
+
 /// One event of a track chunk: its absolute tick and its bytes, status first
 /// (a meta event: 0xff, its type, then its data, without the length).
 type RawEvent = (u64, Vec<u8>);
@@ -240,10 +243,10 @@ type RawEvent = (u64, Vec<u8>);
 /// sounds on its channel.
 fn strict_tracks(bytes: &[u8]) -> Result<Vec<Vec<RawEvent>>, String> {
     let file = strict_smf::validate(bytes)?;
-    if (file.format, file.division) != (1, PPQN as u16) {
+    if (file.format, file.division) != (1, PPQN) {
         return Err(format!("format {}, division {}", file.format, file.division));
     }
-    let signature = strict_smf::Kind::Meta { meta_type: 0x01, data: midi::SIGNATURE.as_bytes().to_vec() };
+    let signature = strict_smf::Kind::Meta { meta_type: META_TEXT, data: midi::SIGNATURE.as_bytes().to_vec() };
     if !file.tracks[0].iter().any(|e| e.tick == 0 && e.kind == signature) {
         return Err("no orDrumbox signature at tick 0 of the tempo track".into());
     }
@@ -253,20 +256,21 @@ fn strict_tracks(bytes: &[u8]) -> Result<Vec<Vec<RawEvent>>, String> {
             .into_iter()
             .map(|e| match e.kind {
                 strict_smf::Kind::Channel(message) if index > 0 => Ok((e.tick, message)),
-                strict_smf::Kind::Meta { meta_type, data } => Ok((e.tick, [vec![0xff, meta_type], data].concat())),
+                strict_smf::Kind::Meta { meta_type, data } => Ok((e.tick, [vec![META, meta_type], data].concat())),
                 other => Err(format!("track {index}: {other:x?}")),
             })
             .collect::<Result<_, _>>()?;
-        if index > 0 && !matches!(raw.first(), Some((0, e)) if e[..2] == [0xff, 0x03]) {
+        if index > 0 && !matches!(raw.first(), Some((0, e)) if e[..2] == [META, META_TRACK_NAME]) {
             return Err(format!("track {index} does not start with its name"));
         }
         let mut sounding = [[false; 128]; 16];
-        for (tick, e) in raw.iter().filter(|(_, e)| e[0] & 0xe0 == 0x80) {
-            let key = &mut sounding[usize::from(e[0] & 0x0f)][usize::from(e[1])];
-            if e[0] & 0xf0 == 0x90 && e[2] > 0 && *key {
+        for (tick, e) in raw.iter().filter(|(_, e)| matches!(kind_of(e[0]), NOTE_ON | NOTE_OFF)) {
+            let key = &mut sounding[usize::from(channel_of(e[0]))][usize::from(e[1])];
+            let is_struck = kind_of(e[0]) == NOTE_ON && e[2] > 0;
+            if is_struck && *key {
                 return Err(format!("track {index}: key {} struck again while it sounds, at tick {tick}", e[1]));
             }
-            *key = e[0] & 0xf0 == 0x90 && e[2] > 0;
+            *key = is_struck;
         }
         tracks.push(raw);
     }
@@ -279,7 +283,7 @@ fn strict_tracks(bytes: &[u8]) -> Result<Vec<Vec<RawEvent>>, String> {
 /// the sample's root note, else its mapping's key, else C3; an unknown name a
 /// bass drum. Channel (0-based), base note.
 fn target(name: &str, roots: &[(String, f64)], melodic_count: &mut u8) -> (u8, f64) {
-    let upper = ordrumbox_core::names::normalize_name(name);
+    let upper = normalize_name(name);
     match catalog().by_name(&upper).filter(|i| !i.midi.is_empty()) {
         Some(instrument) if instrument.is_drum => (9, instrument.midi[0].key.map_or(C3_KEY, |k| k as f64)),
         Some(instrument) => {
@@ -295,9 +299,27 @@ fn target(name: &str, roots: &[(String, f64)], melodic_count: &mut u8) -> (u8, f
 /// A note as a file holds it: tick, key, velocity.
 type FileNote = (u64, u8, u8);
 /// How long the note of a key struck at a tick lasts, in ticks.
-type Lengths = std::collections::BTreeMap<(u64, u8), u64>;
-/// The notes an instrument track of a file must hold: its name, its channel, the notes, their lengths.
-type ExpectedTrack = (String, u8, Vec<FileNote>, Lengths);
+type Lengths = BTreeMap<(u64, u8), u64>;
+
+/// The notes an instrument track of a file must hold.
+struct ExpectedTrack {
+    name: String,
+    /// The channel, 0-based.
+    channel: u8,
+    notes: Vec<FileNote>,
+    lengths: Lengths,
+}
+
+/// The notes the engine plays on the tracks of one name, the file's track.
+struct Played {
+    name: String,
+    /// The channel, 0-based.
+    channel: u8,
+    /// The key of pitch 0.
+    base: f64,
+    /// The notes, with their lengths in file ticks.
+    notes: Vec<(FileNote, u64)>,
+}
 
 /// The notes each instrument track of the file must hold, straight from the
 /// pattern engine: by track name, in the order the names first come, the
@@ -309,36 +331,34 @@ fn expected_tracks(pattern: &Pattern, loops: u32, roots: &[(String, f64)]) -> Ve
     let any_solo = pattern.tracks.iter().any(|t| t.solo);
     let plays: Vec<bool> = pattern.tracks.iter().map(|t| if any_solo { t.solo } else { !t.mute }).collect();
     let mut melodic_count = 0;
-    // Name, channel, base note, and the notes with their lengths.
-    type Played = (String, u8, f64, Vec<(FileNote, u64)>);
     let mut by_name: Vec<Played> = Vec::new();
     for track in pattern.tracks.iter().zip(&plays).filter(|(_, plays)| **plays).map(|(t, _)| t) {
         // A repeated name keeps the channel it was given first.
-        if !by_name.iter().any(|(n, ..)| *n == track.name) {
+        if !by_name.iter().any(|played| played.name == track.name) {
             let (channel, base) = target(&track.name, roots, &mut melodic_count);
-            by_name.push((track.name.clone(), channel, base, Vec::new()));
+            by_name.push(Played { name: track.name.clone(), channel, base, notes: Vec::new() });
         }
     }
     let mut rng = Rng::new(1);
     let midi_ratio = u64::from(PPQN) / u64::from(TICK);
     for pass in 0..loops {
-        let offset = u64::from(pass) * u64::from(TICK) * pattern.beat_count as u64 * midi_ratio;
+        let offset = u64::from(pass) * u64::from(TICK) * u64::try_from(pattern.beat_count).unwrap() * midi_ratio;
         for (&tick, hits) in &expand_hits(pattern, pass, &mut rng, &Scales::default()) {
             for hit in hits.iter().filter(|h| plays[h.track]) {
                 let track = &pattern.tracks[hit.track];
-                let entry = by_name.iter_mut().find(|(n, ..)| *n == track.name).unwrap();
-                if let Some(((key, velocity), length)) = file_note(track, hit, tick, entry.2) {
-                    entry.3.push(((u64::from(tick) * midi_ratio + offset, key, velocity), length));
+                let played = by_name.iter_mut().find(|played| played.name == track.name).unwrap();
+                if let Some(((key, velocity), length)) = file_note(track, hit, tick, played.base) {
+                    played.notes.push(((u64::from(tick) * midi_ratio + offset, key, velocity), length));
                 }
             }
         }
     }
     by_name
         .into_iter()
-        .filter(|e| !e.3.is_empty())
-        .map(|(name, channel, _, notes)| {
+        .filter(|played| !played.notes.is_empty())
+        .map(|Played { name, channel, notes, .. }| {
             let (notes, lengths) = merged(notes);
-            (name, channel, notes, lengths)
+            ExpectedTrack { name, channel, notes, lengths }
         })
         .collect()
 }
@@ -366,7 +386,7 @@ fn file_note(track: &Track, hit: &Hit, tick: u32, base: f64) -> Option<((u8, u8)
 /// `notes` with their lengths, those of one key at one tick as one, at the
 /// loudest velocity and the longest length.
 fn merged(notes: Vec<(FileNote, u64)>) -> (Vec<FileNote>, Lengths) {
-    let mut loudest: std::collections::BTreeMap<(u64, u8), u8> = std::collections::BTreeMap::new();
+    let mut loudest: BTreeMap<(u64, u8), u8> = BTreeMap::new();
     let mut lengths = Lengths::new();
     for ((tick, key, velocity), length) in notes {
         let v = loudest.entry((tick, key)).or_default();
@@ -399,11 +419,13 @@ fn every_export_is_a_strict_file_of_the_notes_the_engine_plays() {
         let names: Vec<String> = tracks[1..]
             .iter()
             .map(|events| match events.first() {
-                Some((0, e)) if e[..2] == [0xff, 0x03] => String::from_utf8(e[2..].to_vec()).unwrap_or_default(),
+                Some((0, e)) if e[..2] == [META, META_TRACK_NAME] => {
+                    String::from_utf8(e[2..].to_vec()).unwrap_or_default()
+                }
                 _ => String::new(),
             })
             .collect();
-        let want: Vec<&String> = expected.iter().map(|e| &e.0).collect();
+        let want: Vec<&String> = expected.iter().map(|e| &e.name).collect();
         if names.iter().collect::<Vec<_>>() != want {
             failures.push(format!("{at}: tracks {names:?}, want {want:?}"));
             continue;
@@ -419,16 +441,16 @@ fn every_export_is_a_strict_file_of_the_notes_the_engine_plays() {
 /// channel, its note-ons, its note-offs; what differs goes to `failures`,
 /// said at `at`.
 fn compare_track(at: &str, events: &[RawEvent], expected: &ExpectedTrack, failures: &mut Vec<String>) {
-    let (name, channel, want, lengths) = expected;
+    let ExpectedTrack { name, channel, notes: want, lengths } = expected;
     let mut ons: Vec<FileNote> = Vec::new();
     let mut offs: Vec<(u64, u8)> = Vec::new();
-    for (tick, e) in events.iter().filter(|(_, e)| e[0] != 0xff) {
-        if e[0] & 0x0f != *channel {
-            failures.push(format!("{at} {name}: {e:x?} on channel {}, want {channel}", e[0] & 0x0f));
+    for (tick, e) in events.iter().filter(|(_, e)| e[0] != META) {
+        if channel_of(e[0]) != *channel {
+            failures.push(format!("{at} {name}: {e:x?} on channel {}, want {channel}", channel_of(e[0])));
         }
-        match e[0] & 0xf0 {
-            0x90 if e[2] > 0 => ons.push((*tick, e[1], e[2])),
-            0x90 | 0x80 => offs.push((*tick, e[1])),
+        match kind_of(e[0]) {
+            NOTE_ON if e[2] > 0 => ons.push((*tick, e[1], e[2])),
+            NOTE_ON | NOTE_OFF => offs.push((*tick, e[1])),
             _ => {}
         }
     }
@@ -505,16 +527,16 @@ fn a_file_not_timed_in_ticks_per_beat_is_refused() {
 fn notes_past_the_last_pattern_are_announced() {
     let last_beat = |imported: &midi::Imported| {
         let kicks = imported.patterns.iter().enumerate().flat_map(|(p, pattern)| {
-            pattern.tracks[0].notes.iter().map(move |n| p as i32 * pattern.beat_count + n.beat)
+            pattern.tracks[0].notes.iter().map(move |n| i32::try_from(p).unwrap() * pattern.beat_count + n.beat)
         });
         kicks.max().unwrap()
     };
-    let fits = midi::import("fits.mid", &two_kicks(PPQN as u16, 511 * PPQN), &[]).unwrap();
+    let fits = midi::import("fits.mid", &two_kicks(PPQN, 511 * u32::from(PPQN)), &[]).unwrap();
     assert_eq!(fits.patterns.len(), 16);
     assert_eq!(last_beat(&fits), 511);
     assert!(!fits.message.ends_with(CUT_NOTE), "{}", fits.message);
 
-    let cut = midi::import("cut.mid", &two_kicks(PPQN as u16, 512 * PPQN), &[]).unwrap();
+    let cut = midi::import("cut.mid", &two_kicks(PPQN, 512 * u32::from(PPQN)), &[]).unwrap();
     assert_eq!(cut.patterns.len(), 16);
     assert_eq!(last_beat(&cut), 0, "the kick on beat 512 has no pattern");
     assert_eq!(cut.message, format!("MIDI imported: 1 track(s) into 16 patterns{CUT_NOTE}"));
@@ -554,7 +576,7 @@ fn a_damaged_file_is_imported_or_refused_never_a_panic() {
 fn struck_keys(pattern: &Pattern, roots: &[(String, f64)]) -> Vec<(u64, u8)> {
     let mut keys: Vec<(u64, u8)> = expected_tracks(pattern, 1, roots)
         .into_iter()
-        .flat_map(|(_, _, notes, _)| notes)
+        .flat_map(|track| track.notes)
         .map(|(tick, key, _)| (tick, key))
         .collect();
     keys.sort_unstable();

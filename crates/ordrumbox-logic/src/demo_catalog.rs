@@ -26,12 +26,19 @@ pub enum DemoItem {
 /// The name of the item that copies all the patterns of a style.
 pub const ALL_PATTERNS_NAME: &str = "All patterns";
 
-/// What [`copy_demo`] did: the index of the song or pattern in the user's
-/// library (for all the patterns, the first of them), and the patterns it
-/// added there.
+/// Where a copied demo is in the user's library: its song, or its pattern
+/// (for all the patterns, the first of them), by index.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CopiedPlace {
+    Song(usize),
+    Pattern(usize),
+}
+
+/// What [`copy_demo`] did: where the song or pattern is in the user's
+/// library, and the patterns it added there.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Copied {
-    pub item: DemoItem,
+    pub place: CopiedPlace,
     /// The patterns added, a song's included.
     pub added_pattern_count: usize,
     /// The library already held it (same id), all of it for all the
@@ -50,16 +57,19 @@ impl DemoStyle {
         Self { name, description, library }
     }
 
+    /// The style's name.
     #[must_use]
     pub fn name(&self) -> &str {
         &self.name
     }
 
+    /// What the style is, in a sentence or two (may be empty).
     #[must_use]
     pub fn description(&self) -> &str {
         &self.description
     }
 
+    /// The demo library: the style's songs and patterns.
     #[must_use]
     pub fn library(&self) -> &Library {
         &self.library
@@ -91,12 +101,13 @@ impl DemoStyle {
         (p < self.library.patterns.len()).then_some(DemoItem::Pattern(p))
     }
 
-    /// The name of `item`; empty for an item it does not have.
+    /// The name of `item`: a song's name (which may be empty), a pattern's
+    /// display name; empty for an item it does not have.
     #[must_use]
     pub fn item_name(&self, item: DemoItem) -> &str {
         match item {
             DemoItem::Song(s) => self.library.songs.get(s).map_or("", |song| song.name.as_str()),
-            DemoItem::Pattern(p) => self.pattern_name(p),
+            DemoItem::Pattern(p) => self.library.patterns.get(p).map_or("", Pattern::display_name),
             DemoItem::AllPatterns => ALL_PATTERNS_NAME,
         }
     }
@@ -110,10 +121,6 @@ impl DemoStyle {
             DemoItem::AllPatterns => "Every pattern of the style, added to your library at once.",
         }
     }
-
-    fn pattern_name(&self, p: usize) -> &str {
-        self.library.patterns.get(p).map_or("", Pattern::display_name)
-    }
 }
 
 /// Copy `item` of `style` into `library`: a song with the patterns it plays
@@ -125,20 +132,20 @@ pub fn copy_demo(library: &mut Library, style: &Library, item: DemoItem) -> Opti
         DemoItem::Song(s) => {
             let song = style.songs.get(s)?;
             if let Some(index) = library.song_index(&song.id) {
-                return Some(Copied { item: DemoItem::Song(index), added_pattern_count: 0, was_there: true });
+                return Some(Copied { place: CopiedPlace::Song(index), added_pattern_count: 0, was_there: true });
             }
             let added_pattern_count = library.add_song_from(song, style).len();
-            let item = DemoItem::Song(library.songs.len() - 1);
-            Some(Copied { item, added_pattern_count, was_there: false })
+            let place = CopiedPlace::Song(library.songs.len() - 1);
+            Some(Copied { place, added_pattern_count, was_there: false })
         }
         DemoItem::Pattern(p) => {
             let pattern = style.patterns.get(p)?;
             if let Some(index) = library.pattern_index(&pattern.id) {
-                return Some(Copied { item: DemoItem::Pattern(index), added_pattern_count: 0, was_there: true });
+                return Some(Copied { place: CopiedPlace::Pattern(index), added_pattern_count: 0, was_there: true });
             }
             library.patterns.push(pattern.clone());
-            let item = DemoItem::Pattern(library.patterns.len() - 1);
-            Some(Copied { item, added_pattern_count: 1, was_there: false })
+            let place = CopiedPlace::Pattern(library.patterns.len() - 1);
+            Some(Copied { place, added_pattern_count: 1, was_there: false })
         }
         DemoItem::AllPatterns => {
             let first = style.patterns.first()?;
@@ -150,7 +157,11 @@ pub fn copy_demo(library: &mut Library, style: &Library, item: DemoItem) -> Opti
             }
             let added_pattern_count = library.patterns.len() - before;
             let index = library.pattern_index(&first.id)?;
-            Some(Copied { item: DemoItem::Pattern(index), added_pattern_count, was_there: added_pattern_count == 0 })
+            Some(Copied {
+                place: CopiedPlace::Pattern(index),
+                added_pattern_count,
+                was_there: added_pattern_count == 0,
+            })
         }
     }
 }
@@ -200,12 +211,12 @@ mod tests {
         let style = library(STYLE);
         let mut mine = library(r#"{"patterns":[{"id":"x"},{"id":"b","name":"My B"}]}"#);
         let copied = copy_demo(&mut mine, &style, DemoItem::AllPatterns).unwrap();
-        assert_eq!(copied, Copied { item: DemoItem::Pattern(2), added_pattern_count: 2, was_there: false });
+        assert_eq!(copied, Copied { place: CopiedPlace::Pattern(2), added_pattern_count: 2, was_there: false });
         let ids: Vec<&str> = mine.patterns.iter().map(|p| p.id.as_str()).collect();
         assert_eq!(ids, ["x", "b", "a", "c"]);
         assert_eq!(mine.pattern("b").and_then(|p| p.name.as_deref()), Some("My B"), "the user's B is kept");
         let again = copy_demo(&mut mine, &style, DemoItem::AllPatterns).unwrap();
-        assert_eq!(again, Copied { item: DemoItem::Pattern(2), added_pattern_count: 0, was_there: true });
+        assert_eq!(again, Copied { place: CopiedPlace::Pattern(2), added_pattern_count: 0, was_there: true });
         assert_eq!(copy_demo(&mut mine, &library(r#"{"patterns":[]}"#), DemoItem::AllPatterns), None);
     }
 
@@ -219,7 +230,7 @@ mod tests {
         let style = library(STYLE);
         let mut mine = library(r#"{"patterns":[{"id":"x"}]}"#);
         let copied = copy_demo(&mut mine, &style, DemoItem::Song(0)).unwrap();
-        assert_eq!(copied, Copied { item: DemoItem::Song(0), added_pattern_count: 2, was_there: false });
+        assert_eq!(copied, Copied { place: CopiedPlace::Song(0), added_pattern_count: 2, was_there: false });
         let ids: Vec<&str> = mine.patterns.iter().map(|p| p.id.as_str()).collect();
         assert_eq!(ids, ["x", "a", "b"], "c is not played by the song");
     }
@@ -229,11 +240,11 @@ mod tests {
         let style = library(STYLE);
         let mut mine = library(r#"{"patterns":[{"id":"x"},{"id":"a","name":"My A"}]}"#);
         let copied = copy_demo(&mut mine, &style, DemoItem::Pattern(0)).unwrap();
-        assert_eq!(copied, Copied { item: DemoItem::Pattern(1), added_pattern_count: 0, was_there: true });
+        assert_eq!(copied, Copied { place: CopiedPlace::Pattern(1), added_pattern_count: 0, was_there: true });
         copy_demo(&mut mine, &style, DemoItem::Song(0)).unwrap();
         assert_eq!(mine.pattern("a").and_then(|p| p.name.as_deref()), Some("My A"), "the user's A is kept");
         let again = copy_demo(&mut mine, &style, DemoItem::Song(0)).unwrap();
-        assert_eq!(again, Copied { item: DemoItem::Song(0), added_pattern_count: 0, was_there: true });
+        assert_eq!(again, Copied { place: CopiedPlace::Song(0), added_pattern_count: 0, was_there: true });
         assert_eq!(mine.songs.len(), 1);
     }
 
@@ -242,7 +253,7 @@ mod tests {
         let style = library(STYLE);
         let mut mine = library(r#"{"patterns":[{"id":"x"}]}"#);
         let copied = copy_demo(&mut mine, &style, DemoItem::Pattern(2)).unwrap();
-        assert_eq!(copied, Copied { item: DemoItem::Pattern(1), added_pattern_count: 1, was_there: false });
+        assert_eq!(copied, Copied { place: CopiedPlace::Pattern(1), added_pattern_count: 1, was_there: false });
         assert_eq!(copy_demo(&mut mine, &style, DemoItem::Pattern(3)), None);
     }
 }

@@ -8,6 +8,7 @@ use ordrumbox_core::steps::absolute_step;
 use ordrumbox_core::{Library, Note, Pattern, Track};
 
 /// `{key: value, ...}`.
+#[must_use]
 pub fn object(entries: impl IntoIterator<Item = (&'static str, Value)>) -> Value {
     let mut object = Object::new();
     for (key, value) in entries {
@@ -17,11 +18,13 @@ pub fn object(entries: impl IntoIterator<Item = (&'static str, Value)>) -> Value
 }
 
 /// A count as a JSON number.
+#[must_use]
 pub fn count(n: usize) -> Value {
     Value::from(n as f64)
 }
 
 /// `values` as a JSON array of strings.
+#[must_use]
 pub fn strings(values: &[String]) -> Value {
     Value::Array(values.iter().map(|s| Value::from(s.as_str())).collect())
 }
@@ -55,6 +58,7 @@ pub(super) fn track_json(track: &Track) -> Value {
 }
 
 /// Pattern `pattern`, at `index` in the library, as a list shows it.
+#[must_use]
 pub fn pattern_summary(index: usize, pattern: &Pattern) -> Value {
     object([
         ("index", count(index)),
@@ -68,12 +72,14 @@ pub fn pattern_summary(index: usize, pattern: &Pattern) -> Value {
 
 /// The groove of `pattern` as a tool shows it: its preset (`custom` for a
 /// table of its own) and its amount.
+#[must_use]
 pub fn groove_json(pattern: &Pattern) -> Value {
     let name = pattern.groove.preset_name().unwrap_or("custom");
     object([("groove", Value::from(name)), ("grooveAmount", Value::from(pattern.groove_amount))])
 }
 
 /// Song `s` as a tool shows it: its settings and its clips.
+#[must_use]
 pub fn song_json(library: &Library, s: usize) -> Value {
     let song = &library.songs[s];
     let clips = song.clips.iter().map(|clip| clip_json(library, clip));

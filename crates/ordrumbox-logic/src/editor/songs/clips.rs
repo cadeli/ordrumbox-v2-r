@@ -11,11 +11,11 @@ impl Editor {
     /// step; whether there was a song and a clip.
     pub fn add_song_clips(&mut self, song: Option<usize>, clips: &[SongClip]) -> bool {
         let Some(s) = self.song_index(song).filter(|_| !clips.is_empty()) else { return false };
-        let desc = match clips {
+        let description = match clips {
             [one] => add_description(one),
             many => format!("Add {} clips", many.len()),
         };
-        self.edit_songs(desc, None, |songs| {
+        self.edit_songs(description, None, |songs| {
             songs[s].clips.extend_from_slice(clips);
             follow_content(&mut songs[s]);
         });
@@ -32,12 +32,12 @@ impl Editor {
             .copied()
             .filter(|&(i, start)| clips.get(i).is_some_and(|clip| clip.start_measure != start))
             .collect();
-        let desc = match moved.as_slice() {
+        let description = match moved.as_slice() {
             [] => return false,
             [(i, start)] => move_description(&clips[*i], *start),
             many => format!("Move {} clips", many.len()),
         };
-        self.edit_songs(desc, None, |songs| {
+        self.edit_songs(description, None, |songs| {
             for &(i, start) in &moved {
                 songs[s].clips[i].start_measure = start;
             }
@@ -56,8 +56,8 @@ impl Editor {
         else {
             return false;
         };
-        let desc = format!("\"{}\" {length_measures} measure(s) long", clip.pattern_id);
-        self.edit_songs(desc, None, |songs| {
+        let description = format!("\"{}\" {length_measures} measure(s) long", clip.pattern_id);
+        self.edit_songs(description, None, |songs| {
             songs[s].clips[index].length_measures = length_measures;
             follow_content(&mut songs[s]);
         });

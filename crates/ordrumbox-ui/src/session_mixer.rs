@@ -169,8 +169,8 @@ impl Session {
         if moved.is_handled() {
             return;
         }
-        let desc = format!("{} on {}", target.label(), self.track_name(t));
-        self.update_track(t, &[(target.track_key(), Value::Number(value))], &desc, UndoStep::Joined);
+        let description = format!("{} on {}", target.label(), self.track_name(t));
+        self.update_track(t, &[(target.track_key(), Value::Number(value))], &description, UndoStep::Joined);
         if moved == MixerMove::TakenBack {
             self.say_taken_back(t, target);
         }

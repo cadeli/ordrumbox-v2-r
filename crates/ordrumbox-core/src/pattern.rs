@@ -58,7 +58,8 @@ json_record! {
         tracks: Vec<Track> = Vec::new(),
         /// The generation macros (`composeEnergy`…).
         macros: Macros = Macros::default(),
-        /// Other keys (`autoGenre`, `autoKeyOffset`, `autoScale`…), kept and written back.
+        /// Other keys (`autoGenre`, `autoKeyOffset`, `autoScale`, `autoGen`…),
+        /// kept and written back.
         extra: Object = Object::new(),
     }
 }

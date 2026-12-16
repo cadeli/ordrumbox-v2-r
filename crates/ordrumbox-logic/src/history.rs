@@ -91,7 +91,9 @@ impl Change {
         }
     }
 
-    /// Same target (same pattern, or both the whole list).
+    /// Same target: the same pattern for two pattern changes, else the same
+    /// kind of change (the pattern list, the songs, the library, the tempo,
+    /// the kit, the header, the synth presets), whose target is unique.
     fn same_target(&self, other: &Self) -> bool {
         match (self, other) {
             (Self::Pattern { index: a, .. }, Self::Pattern { index: b, .. }) => a == b,
@@ -126,13 +128,15 @@ impl Change {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Step {
     /// What the step did, for the user ("Add note on KICK in \"rock\"").
-    desc: String,
+    description: String,
     change: Change,
     coalesce_key: Option<String>,
     /// Time of the last edit merged into this step, ms.
     at: f64,
 }
 
+/// The undo steps (`past`, the newest last) and the redo steps (`future`,
+/// the next to redo last).
 #[derive(Debug, Clone, Default)]
 pub struct History {
     past: VecDeque<Step>,
@@ -140,49 +144,57 @@ pub struct History {
 }
 
 impl History {
+    /// Whether there is a step to undo.
+    #[must_use]
     pub fn can_undo(&self) -> bool {
         !self.past.is_empty()
     }
 
+    /// Whether there is a step to redo.
+    #[must_use]
     pub fn can_redo(&self) -> bool {
         !self.future.is_empty()
     }
 
+    /// The steps that can be undone.
+    #[must_use]
     pub fn undo_len(&self) -> usize {
         self.past.len()
     }
 
+    /// The steps that can be redone.
+    #[must_use]
     pub fn redo_len(&self) -> usize {
         self.future.len()
     }
 
     /// What undo would revert.
     pub fn next_undo(&self) -> Option<&str> {
-        self.past.back().map(|s| s.desc.as_str())
+        self.past.back().map(|s| s.description.as_str())
     }
 
     /// What redo would apply again.
     pub fn next_redo(&self) -> Option<&str> {
-        self.future.last().map(|s| s.desc.as_str())
+        self.future.last().map(|s| s.description.as_str())
     }
 
     /// Record a change made at `now` (ms). With the coalescing key of the last
     /// step, on the same target, within [`COALESCE_WINDOW_MS`], it extends
     /// that step instead (its description becomes the newest one). Recording
     /// drops what could be redone.
-    pub fn record(&mut self, desc: String, change: Change, coalesce_key: Option<String>, now: f64) {
+    pub fn record(&mut self, description: String, change: Change, coalesce_key: Option<String>, now: f64) {
         if let (Some(key), Some(last)) = (&coalesce_key, self.past.back_mut())
             && last.coalesce_key.as_ref() == Some(key)
             && last.change.same_target(&change)
             && now - last.at < COALESCE_WINDOW_MS
         {
             last.change.merge(change);
-            last.desc = desc;
+            last.description = description;
             last.at = now;
             self.future.clear();
             return;
         }
-        self.past.push_back(Step { desc, change, coalesce_key, at: now });
+        self.past.push_back(Step { description, change, coalesce_key, at: now });
         if self.past.len() > MAX_STEPS {
             self.past.pop_front();
         }
@@ -193,19 +205,19 @@ impl History {
     pub fn undo(&mut self, target: Target<'_>) -> Option<String> {
         let step = self.past.pop_back()?;
         step.change.apply(target, Way::Undo);
-        let desc = step.desc.clone();
+        let description = step.description.clone();
         self.future.push(step);
-        Some(desc)
+        Some(description)
     }
 
     /// Apply the last undone step again on `target`; its description.
     pub fn redo(&mut self, target: Target<'_>) -> Option<String> {
         let mut step = self.future.pop()?;
         step.change.apply(target, Way::Redo);
-        let desc = step.desc.clone();
+        let description = step.description.clone();
         step.coalesce_key = None; // a redone step never absorbs the next edit
         self.past.push_back(step);
-        Some(desc)
+        Some(description)
     }
 
     /// End the run of joined edits: the next edit is a step of its own,
@@ -216,6 +228,7 @@ impl History {
         }
     }
 
+    /// Forget every step (another library loaded).
     pub fn clear(&mut self) {
         self.past.clear();
         self.future.clear();
@@ -226,8 +239,8 @@ impl History {
 mod tests {
     use super::*;
 
-    fn pattern(beat_count: f64) -> Pattern {
-        Pattern { beat_count: beat_count as i32, ..Pattern::default() }
+    fn pattern(beat_count: i32) -> Pattern {
+        Pattern { beat_count, ..Pattern::default() }
     }
 
     /// What the tests undo and redo on.
@@ -247,16 +260,16 @@ mod tests {
         }
     }
 
-    fn change(before: f64, after: f64) -> Change {
+    fn change(before: i32, after: i32) -> Change {
         Change::Pattern { index: 0, before: Box::new(pattern(before)), after: Box::new(pattern(after)) }
     }
 
     #[test]
     fn undo_redo_and_limit() {
         let mut history = History::default();
-        let mut state = State::new(vec![pattern(1.0)]);
+        let mut state = State::new(vec![pattern(1)]);
         for i in 1..=60 {
-            history.record(format!("beats {i}"), change(f64::from(i), f64::from(i + 1)), None, f64::from(i) * 1000.0);
+            history.record(format!("beats {i}"), change(i, i + 1), None, f64::from(i) * 1000.0);
         }
         assert_eq!(history.undo_len(), MAX_STEPS);
         assert_eq!(history.undo(state.target()).as_deref(), Some("beats 60"));
@@ -264,7 +277,7 @@ mod tests {
         assert_eq!(history.redo(state.target()).as_deref(), Some("beats 60"));
         assert_eq!(state.library.patterns[0].beat_count, 61);
         history.undo(state.target());
-        history.record("new".into(), change(60.0, 3.0), None, 1e9);
+        history.record("new".into(), change(60, 3), None, 1e9);
         assert!(!history.can_redo());
     }
 
@@ -272,12 +285,12 @@ mod tests {
     fn coalescing_keeps_the_first_before() {
         let mut history = History::default();
         let key = Some("track:0:velocity".to_owned());
-        history.record("a".into(), change(1.0, 2.0), key.clone(), 0.0);
-        history.record("b".into(), change(2.0, 3.0), key.clone(), 300.0);
-        history.record("c".into(), change(3.0, 4.0), key.clone(), 600.0); // 300 ms after the last
-        history.record("d".into(), change(4.0, 5.0), key, 1100.0); // too late: a new step
+        history.record("a".into(), change(1, 2), key.clone(), 0.0);
+        history.record("b".into(), change(2, 3), key.clone(), 300.0);
+        history.record("c".into(), change(3, 4), key.clone(), 600.0); // 300 ms after the last
+        history.record("d".into(), change(4, 5), key, 1100.0); // too late: a new step
         assert_eq!(history.undo_len(), 2);
-        let mut state = State::new(vec![pattern(5.0)]);
+        let mut state = State::new(vec![pattern(5)]);
         history.undo(state.target());
         assert_eq!(state.library.patterns[0].beat_count, 4);
         assert_eq!(history.undo(state.target()).as_deref(), Some("c"));

@@ -89,8 +89,8 @@ impl Session {
     fn roll_lane_paint(&mut self, t: usize, prop: &'static Prop, n: usize, value: f64) {
         let Some(track) = self.track(t) else { return };
         let values = [(n, lane_setting(prop, value))];
-        let desc = format!("Edit note {} on {}", prop.label.to_lowercase(), track.name);
-        if self.editor.set_note_values(self.pattern_index, t, prop.key, &values, &desc, UndoStep::Joined) {
+        let description = format!("Edit note {} on {}", prop.label.to_lowercase(), track.name);
+        if self.editor.set_note_values(self.pattern_index, t, prop.key, &values, &description, UndoStep::Joined) {
             self.edited();
         }
     }

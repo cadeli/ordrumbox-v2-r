@@ -36,8 +36,8 @@ impl Session {
             return;
         }
         let label = editors::bass_control(path).map_or(path, |control| control.label);
-        let desc = format!("Bass {label} on \"{key}\"");
+        let description = format!("Bass {label} on \"{key}\"");
         // A knob's drag is one step; the next knob starts another.
-        self.put_synths(&[(&key, Some(Value::Object(draft)))], desc, Some(format!("bass:{key}:{path}")));
+        self.put_synths(&[(&key, Some(Value::Object(draft)))], description, Some(format!("bass:{key}:{path}")));
     }
 }

@@ -22,6 +22,11 @@ const LEARNING_MEASURES: f64 = 8.0;
 const REQUIRED_SHARE: f64 = 0.9;
 /// Below this velocity a hit counts as a ghost note.
 const GHOST_VELOCITY: f64 = 0.5;
+/// The weight of a step a written part gives none: even odds.
+const NEUTRAL_WEIGHT: f64 = 0.5;
+/// From this share of the measures seen on, the library outweighs the
+/// written part: its required steps replace the written ones.
+const OUTWEIGHING_SHARE: f64 = 0.5;
 
 /// What the tracks of one part taught.
 #[derive(Debug, Clone, Default)]
@@ -35,15 +40,18 @@ struct PartStats {
 }
 
 impl PartStats {
+    /// The measures seen.
     fn measures(&self) -> usize {
         self.per_measure.len()
     }
 
+    /// The share of the measures each step was played in (0–1).
     fn weights(&self) -> Vec<f64> {
         let m = self.measures().max(1) as f64;
         self.counts.iter().map(|&c| (c as f64 / m).min(1.0)).collect()
     }
 
+    /// The median hits a measure.
     fn median_hits(&self) -> f64 {
         let mut hits = self.per_measure.clone();
         hits.sort_unstable();
@@ -66,6 +74,7 @@ impl PartStats {
     }
 }
 
+/// The steps whose weight passes `test`.
 fn steps_where(weights: &[f64], test: impl Fn(f64) -> bool) -> Vec<usize> {
     weights.iter().enumerate().filter(|(_, w)| test(**w)).map(|(i, _)| i).collect()
 }
@@ -76,28 +85,28 @@ fn stats(patterns: &[&Pattern], steps_per_beat: usize, beat_count: usize) -> Vec
     let measure = steps_per_beat * beat_count;
     let mut parts: Vec<(String, PartStats)> = Vec::new();
     for track in drum_tracks(patterns) {
-        let tspb = non_negative(track.steps_per_beat());
+        let track_steps_per_beat = non_negative(track.steps_per_beat());
         let measures = non_negative(track.beat_count()) / beat_count;
         if measures == 0 {
             continue;
         }
         let name = normalize_name(&track.name);
-        let slot = match parts.iter().position(|(n, _)| *n == name) {
+        let index = match parts.iter().position(|(n, _)| *n == name) {
             Some(i) => i,
             None => {
                 parts.push((name, PartStats { counts: vec![0; measure], ..PartStats::default() }));
                 parts.len() - 1
             }
         };
-        let stats = &mut parts[slot].1;
+        let stats = &mut parts[index].1;
         let mut played = vec![vec![false; measure]; measures];
         for note in &track.notes {
-            let at = non_negative(note.beat) * tspb + non_negative(note.step);
+            let at = non_negative(note.beat) * track_steps_per_beat + non_negative(note.step);
             // On the learning grid, or not counted (a ternary hit on a binary grid).
-            if !(at * steps_per_beat).is_multiple_of(tspb) {
+            if !(at * steps_per_beat).is_multiple_of(track_steps_per_beat) {
                 continue;
             }
-            let reference = at * steps_per_beat / tspb;
+            let reference = at * steps_per_beat / track_steps_per_beat;
             let m = reference / measure;
             if m < measures && !played[m][reference % measure] {
                 played[m][reference % measure] = true;
@@ -131,10 +140,8 @@ fn usual_steps_per_beat(patterns: &[&Pattern]) -> i32 {
 /// that are a swing (any other groove, a laid back one say, counts as
 /// none), and the grid of the first one swung (1, straight, when none is).
 fn learned_swing(patterns: &[&Pattern]) -> Option<(f64, i32)> {
-    let grooves: Vec<(&Groove, f64)> = patterns
-        .iter()
-        .flat_map(|p| p.tracks.iter().filter(|t| instrument_family(&t.name).is_drum()).map(|t| p.groove_of(t)))
-        .collect();
+    let grooves: Vec<(&Groove, f64)> =
+        patterns.iter().flat_map(|p| drum_tracks_of(p).map(|t| p.groove_of(t))).collect();
     if grooves.is_empty() {
         return None;
     }
@@ -143,8 +150,14 @@ fn learned_swing(patterns: &[&Pattern]) -> Option<(f64, i32)> {
     Some((amount / grooves.len() as f64, grooves.iter().find_map(swing_of).unwrap_or(1)))
 }
 
+/// The drum tracks of `patterns`.
 fn drum_tracks<'a>(patterns: &'a [&Pattern]) -> impl Iterator<Item = &'a Track> {
-    patterns.iter().flat_map(|p| &p.tracks).filter(|t| instrument_family(&t.name).is_drum())
+    patterns.iter().flat_map(|p| drum_tracks_of(p))
+}
+
+/// The drum tracks of `pattern`.
+fn drum_tracks_of(pattern: &Pattern) -> impl Iterator<Item = &Track> {
+    pattern.tracks.iter().filter(|t| instrument_family(&t.name).is_drum())
 }
 
 /// Order of the parts in a learned style's track list: kick, snare, the others.
@@ -231,12 +244,14 @@ fn blend(style: &mut Style, patterns: &[&Pattern]) {
         let share = stats.measures() as f64 / (stats.measures() as f64 + LEARNING_MEASURES);
         match style.parts.iter_mut().find(|(n, _)| *n == name) {
             Some((_, part)) => {
-                let written =
-                    if part.weights.is_empty() { vec![0.5; lesson.weights.len()] } else { part.weights.clone() };
+                // A written profile of another length than the style's grid
+                // (or none) gives even odds to the steps it lacks.
+                let mut written = part.weights.clone();
+                written.resize(lesson.weights.len(), NEUTRAL_WEIGHT);
                 part.weights = written.iter().zip(&lesson.weights).map(|(w, l)| w + share * (l - w)).collect();
                 part.hits_per_measure =
                     (part.hits_per_measure + share * (lesson.hits_per_measure - part.hits_per_measure)).round();
-                if share >= 0.5 {
+                if share >= OUTWEIGHING_SHARE {
                     part.required = lesson.required;
                     // A step the library plays every time is no longer forbidden.
                     part.forbidden.retain(|step| !part.required.contains(step));

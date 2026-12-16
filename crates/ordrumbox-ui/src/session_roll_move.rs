@@ -55,9 +55,9 @@ impl Session {
             return false;
         }
         let name = self.track_name(t);
-        let desc = format!("Move note on {name}");
+        let description = format!("Move note on {name}");
         let updates = [("beat", Value::from(beat)), ("step", Value::from(beat_step)), ("pitch", Value::Number(pitch))];
-        if self.editor.update_note(self.pattern_index, t, n, &updates, Some(&desc), UndoStep::Joined) {
+        if self.editor.update_note(self.pattern_index, t, n, &updates, Some(&description), UndoStep::Joined) {
             self.edited();
             self.audition(t, Some(n));
         }
