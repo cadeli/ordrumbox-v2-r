@@ -1,6 +1,6 @@
 //! The pattern grid's edits: notes added, selected, moved and deleted, the
 //! cursor, the tracks added, removed and compacted, the pattern's length,
-//! new patterns, and copy and paste.
+//! new patterns and their removal, and copy and paste.
 
 use super::session_labels::{beat_label, notes_label};
 use super::session_selection::{Clipboard, NoteFocus};
@@ -386,6 +386,38 @@ impl Session {
             self.edited();
             self.chrome.beat_window.rewind();
         }
+    }
+
+    /// Remove pattern `p` and its clips of every song, in one undo
+    /// step; the pattern shown or playing stays the same one when it is
+    /// another. Its name and the clips removed.
+    pub(super) fn remove_pattern_with_clips(&mut self, p: usize) -> Result<(String, usize), String> {
+        let library = self.editor.library();
+        if library.patterns.len() <= 1 {
+            return Err("The last pattern of the library stays".into());
+        }
+        let Some(id) = library.patterns.get(p).map(|pattern| pattern.id.clone()) else {
+            return Err(format!("No pattern {}", p + 1));
+        };
+        let (name, songs) = (self.pattern_label(&id), library.songs.len());
+        let clips = self.editor.try_batch(&format!("Remove pattern \"{name}\""), |editor| {
+            let mut clips = 0;
+            for s in 0..songs {
+                clips += editor.remove_pattern_clips(&id, Some(s))?.len();
+            }
+            if !editor.remove_pattern(p) {
+                return Err("the pattern was not removed".to_owned());
+            }
+            Ok(clips)
+        })?;
+        if self.pattern_index > p {
+            self.pattern_index -= 1;
+        }
+        if let Some(controller) = self.playback.controller_mut() {
+            controller.remove_pattern(p);
+        }
+        self.clamp_selection();
+        Ok((name, clips))
     }
 
     /// Ctrl+C: the notes of the zone, else of the cursor step (with Shift,
