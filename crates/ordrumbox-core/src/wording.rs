@@ -1,5 +1,6 @@
 //! English wording the messages of every crate share: a count with its noun,
-//! and a list told by its only item, or by how many and the first.
+//! a list told by its only item, or by how many and the first, and a text
+//! begun by a capital.
 
 use std::fmt::Display;
 
@@ -21,6 +22,13 @@ pub fn first_of<T: Display>(items: &[T], noun: &str) -> Option<String> {
     }
 }
 
+/// `text` with its first character in capitals: `Master volume`.
+#[must_use]
+pub fn capitalized(text: &str) -> String {
+    let mut chars = text.chars();
+    chars.next().map(|first| first.to_uppercase().chain(chars).collect()).unwrap_or_default()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -38,5 +46,13 @@ mod tests {
         assert_eq!(first_of::<&str>(&[], "problem"), None);
         assert_eq!(first_of(&["a"], "problem").as_deref(), Some("a"));
         assert_eq!(first_of(&["a", "b"], "problem").as_deref(), Some("2 problems, first: a"));
+    }
+
+    #[test]
+    fn a_text_is_capitalized_by_its_first_character() {
+        assert_eq!(
+            (capitalized("master volume"), capitalized("élan"), capitalized("")),
+            ("Master volume".to_owned(), "Élan".to_owned(), String::new())
+        );
     }
 }

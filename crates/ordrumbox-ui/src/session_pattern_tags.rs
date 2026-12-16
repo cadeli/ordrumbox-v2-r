@@ -5,7 +5,7 @@
 
 use super::Session;
 use crate::menu_action::{PatternAction, SongAction};
-use crate::panel::{Dropdown, Id, Rect, SUBMENU_MARK};
+use crate::panel::{Dropdown, Id, Rect, group_line};
 use ordrumbox_core::tags;
 
 /// What the patterns without a style are listed under.
@@ -82,7 +82,7 @@ impl Session {
             PatternPick::Add => 0,
         };
         let lines = groups.iter().enumerate().map(|(i, (style, indices))| {
-            let label = format!("{} ({}){SUBMENU_MARK}", style.unwrap_or(NO_STYLE), indices.len());
+            let label = group_line(style.unwrap_or(NO_STYLE), indices.len());
             (pick.style_action(i), label)
         });
         let playing = self.playing_pattern();
@@ -125,10 +125,7 @@ impl Session {
         };
         let marked = self.playing_pattern().and_then(|p| indices.iter().position(|&i| i == p));
         let submenu = Dropdown::submenu(menu, self.chrome.panel_size, Id::PatternMenu, title, lines);
-        let mut submenu = submenu.with_marked(marked);
-        if let Some(at) = at {
-            submenu.highlight(at);
-        }
+        let submenu = submenu.with_marked(marked).with_highlight(at);
         self.chrome.widgets.open_dropdown(submenu);
     }
 

@@ -12,6 +12,7 @@ use crate::canvas::Canvas;
 use crate::scale::Scale;
 use ordrumbox_core::num;
 use ordrumbox_core::steps::absolute_step;
+use ordrumbox_core::wording::count_label;
 use ordrumbox_logic::UndoStep;
 
 use super::Session;
@@ -209,7 +210,7 @@ impl Session {
         let label = prop.label.to_lowercase();
         if self.editor.set_note_values(self.pattern_index, t, prop.key, &values, &desc, UndoStep::Own) {
             self.edited();
-            self.message = format!("{label} reset on {}", notes_count(values.len()));
+            self.message = format!("{label} reset on {}", count_label(values.len(), "note"));
         } else {
             self.message = format!("no note {label} to reset");
         }
@@ -242,11 +243,6 @@ impl Session {
 /// The default of lane setting `prop`: a parameter lock has none (`None`).
 fn lane_default(prop: &Prop) -> Option<f64> {
     if editors::is_lock(prop) { None } else { Some(editors::note_default(prop.key, prop.min)) }
-}
-
-/// `1 note`, `3 notes`.
-fn notes_count(count: usize) -> String {
-    if count == 1 { "1 note".to_owned() } else { format!("{count} notes") }
 }
 
 /// What a note's `prop` is set to by a painted `value`: a parameter lock at

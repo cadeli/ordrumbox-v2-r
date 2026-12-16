@@ -5,7 +5,7 @@
 
 use super::Session;
 use crate::menu_action::SynthPresetAction;
-use crate::panel::{Dropdown, Id, Rect, SUBMENU_MARK};
+use crate::panel::{Dropdown, Id, Rect, group_line};
 use ordrumbox_engine::synth_preset::tags::Facet;
 
 /// What the presets without an instrument are listed under.
@@ -20,13 +20,13 @@ impl Session {
         let instruments = presets.groups(Facet::Instrument);
         let at = instruments.iter().position(|(_, keys)| keys.contains(&current)).unwrap_or(0);
         let instrument_lines = instruments.iter().enumerate().map(|(i, (tag, keys))| {
-            let label = format!("{} ({}){SUBMENU_MARK}", tag.unwrap_or(NO_INSTRUMENT), keys.len());
+            let label = group_line(tag.unwrap_or(NO_INSTRUMENT), keys.len());
             (SynthPresetAction::Group(Facet::Instrument, i), label)
         });
         // The presets without a style are all under their instrument already.
         let styles = presets.groups(Facet::Style);
         let style_lines = styles.iter().enumerate().filter_map(|(i, (tag, keys))| {
-            let label = format!("style: {} ({}){SUBMENU_MARK}", (*tag)?, keys.len());
+            let label = group_line(&format!("style: {}", (*tag)?), keys.len());
             Some((SynthPresetAction::Group(Facet::Style, i), label))
         });
         let lines = instrument_lines.chain(style_lines);
@@ -54,10 +54,8 @@ impl Session {
         let at = keys.iter().position(|key| Some(*key) == current.as_deref());
         let lines = keys.iter().map(|key| (SynthPresetAction::Preset((*key).to_owned()), (*key).to_owned()));
         let size = self.chrome.panel_size;
-        let mut submenu = Dropdown::submenu(menu, size, Id::SynthPresetMenu, title, lines).with_control(control);
-        if let Some(at) = at {
-            submenu.highlight(at);
-        }
+        let submenu =
+            Dropdown::submenu(menu, size, Id::SynthPresetMenu, title, lines).with_control(control).with_highlight(at);
         self.chrome.widgets.open_dropdown(submenu);
     }
 

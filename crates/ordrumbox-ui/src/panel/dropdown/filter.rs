@@ -3,25 +3,7 @@
 //! flat, instead of its own lines.
 
 use super::*;
-use crate::canvas::chars_in;
-
-/// A list's lines, kept aside while the other set is shown: what each one
-/// stands for, its label, its key, the one marked and the one highlighted.
-#[derive(Debug, Clone, PartialEq)]
-pub(in crate::panel) struct Lines {
-    choices: Choices,
-    labels: Vec<String>,
-    shortcuts: Vec<String>,
-    marked: Option<usize>,
-    at: usize,
-}
-
-impl Lines {
-    /// The labels of the lines.
-    pub(super) fn labels(&self) -> &[String] {
-        &self.labels
-    }
-}
+use crate::canvas::fit_end;
 
 impl Dropdown {
     /// The same, searching `lines` (a menu's every leaf, flat), line
@@ -80,7 +62,7 @@ impl Dropdown {
 
     /// Every line shown, the highlighted one in view.
     pub(super) fn show_all(&mut self) {
-        self.matches = (0..self.labels.len()).collect();
+        self.matches = (0..self.lines.labels.len()).collect();
         self.first = 0;
         self.show_at();
     }
@@ -88,21 +70,18 @@ impl Dropdown {
     /// The lines that hold the filter shown, the first of them highlighted.
     fn refilter(&mut self) {
         let needle = self.filter.to_lowercase();
-        self.matches = (0..self.labels.len()).filter(|&i| self.labels[i].to_lowercase().contains(&needle)).collect();
+        self.matches =
+            (0..self.lines.labels.len()).filter(|&i| self.lines.labels[i].to_lowercase().contains(&needle)).collect();
         self.first = 0;
         if let Some(&first) = self.matches.first() {
-            self.at = first;
+            self.lines.at = first;
         }
     }
 
     /// The search lines in the place of the list's own, or back.
     fn swap_lines(&mut self) {
         let Some(other) = self.other.as_deref_mut() else { return };
-        std::mem::swap(&mut self.choices, &mut other.choices);
-        std::mem::swap(&mut self.labels, &mut other.labels);
-        std::mem::swap(&mut self.shortcuts, &mut other.shortcuts);
-        std::mem::swap(&mut self.marked, &mut other.marked);
-        std::mem::swap(&mut self.at, &mut other.at);
+        std::mem::swap(&mut self.lines, other);
     }
 
     /// The filter typed, over the select that opened the list (`anchor`),
@@ -131,12 +110,6 @@ impl Dropdown {
 
 /// What an open list shows when its filter keeps no line.
 const NO_MATCH: &str = "no match";
-
-/// The end of `text` that fits in `width` pixels at `scale`: what was typed last.
-fn fit_end(text: &str, width: i32, scale: Scale) -> String {
-    let count = text.chars().count();
-    text.chars().skip(count.saturating_sub(chars_in(width, scale))).collect()
-}
 
 #[cfg(test)]
 mod tests {
@@ -206,15 +179,15 @@ mod tests {
             .with_marked(Some(1))
             .with_search(search, Some(2));
         typed(&mut d, "sta");
-        assert_eq!(d.labels, patterns, "the patterns, flat");
+        assert_eq!(d.lines.labels, patterns, "the patterns, flat");
         assert_eq!(d.actions(), [0, 1, 2].map(PatternAction::Pattern).map(MenuAction::from));
-        assert_eq!((d.picked(), d.marked), (Some(2), Some(2)), "Stadium, playing");
+        assert_eq!((d.picked(), d.lines.marked), (Some(2), Some(2)), "Stadium, playing");
         d.erase();
         d.erase();
-        assert_eq!(d.labels, patterns, "still searching");
+        assert_eq!(d.lines.labels, patterns, "still searching");
         d.erase();
-        assert_eq!(d.labels, ["funk (2) >", "rock (1) >"], "the styles again");
-        assert_eq!((d.picked(), d.marked), (Some(1), Some(1)), "as they were");
+        assert_eq!(d.lines.labels, ["funk (2) >", "rock (1) >"], "the styles again");
+        assert_eq!((d.picked(), d.lines.marked), (Some(1), Some(1)), "as they were");
         // A filter without search lines keeps to the menu's own.
         let lines = [(InstrumentAction::FreeName, "Free name...".to_owned())];
         let mut m = Dropdown::menu(Id::InstrumentMenu, 0, 0, "Instrument".into(), lines);

@@ -6,6 +6,7 @@
 //! (`midiControls`); the knobs' places are not saved, nor an undo step.
 
 use super::session_labels::modal_help;
+use ordrumbox_core::wording::capitalized;
 use ordrumbox_engine::{Control, ControlMap, Knob};
 
 use super::Session;
@@ -53,10 +54,7 @@ impl Draft {
     /// What `control` is called: "Master volume", "T3 KICK cutoff".
     fn label(&self, control: Control) -> String {
         match control.track() {
-            None => {
-                let what = control.what();
-                format!("{}{}", what[..1].to_uppercase(), &what[1..])
-            }
+            None => capitalized(control.what()),
             Some(t) => {
                 let name: String = self.names.get(t).map_or("", String::as_str).chars().take(NAME_CHARS).collect();
                 format!("T{} {name} {}", t + 1, control.what())

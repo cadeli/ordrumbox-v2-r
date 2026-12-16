@@ -5,6 +5,7 @@
 //! oscillator strips and the other cards are built from them.
 
 use ordrumbox_core::json::{Object, Value};
+use ordrumbox_core::wording::capitalized;
 use ordrumbox_engine::synth_model as model;
 
 use crate::canvas::text_width;
@@ -230,9 +231,7 @@ fn tip_title(card: &str, name: &str) -> String {
     if title.eq_ignore_ascii_case(name) {
         return title;
     }
-    let mut chars = name.chars();
-    let first = chars.next().map(|c| c.to_uppercase().collect::<String>()).unwrap_or_default();
-    format!("{title} {first}{}", chars.as_str())
+    format!("{title} {}", capitalized(name))
 }
 
 /// A switch's state, as a tooltip says it.

@@ -8,6 +8,7 @@ use ordrumbox_core::Track;
 use ordrumbox_core::json::Value;
 use ordrumbox_core::song::BEATS_PER_MEASURE;
 use ordrumbox_core::track::MAX_STEPS_PER_BEAT;
+use ordrumbox_core::wording::count_label;
 use ordrumbox_logic::UndoStep;
 
 /// The most loop lengths the loop submenu lists below the whole track,
@@ -58,11 +59,10 @@ fn loop_choices(track: &Track) -> Vec<(i32, String)> {
 
 /// A loop of `steps` on a grid of `steps_per_beat`: in beats when it is a whole number of them.
 fn loop_label(steps: i32, steps_per_beat: i32) -> String {
+    let in_steps = count_label(steps, "step");
     match (steps / steps_per_beat, steps % steps_per_beat) {
-        (1, 0) => format!("1 beat ({steps} steps)"),
-        (beats, 0) => format!("{beats} beats ({steps} steps)"),
-        (_, _) if steps == 1 => "1 step".to_owned(),
-        _ => format!("{steps} steps"),
+        (beats, 0) => format!("{} ({in_steps})", count_label(beats, "beat")),
+        _ => in_steps,
     }
 }
 

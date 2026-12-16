@@ -192,6 +192,14 @@ pub enum TrackAction {
     LoopLength(i32),
 }
 
+impl TrackAction {
+    /// Whether its line opens a submenu beside the track's menu.
+    #[must_use]
+    pub const fn opens_submenu(self) -> bool {
+        matches!(self, Self::Rename | Self::AddTrack | Self::StepsPerBeatMenu | Self::LoopMenu)
+    }
+}
+
 /// An action of a step's menu in the grid; the zone's act on the zone drawn.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum StepAction {

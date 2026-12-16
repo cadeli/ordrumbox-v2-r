@@ -17,7 +17,7 @@ use super::session_zone::zone_label;
 use crate::gesture::is_drag_start;
 use crate::menu::{self, Command};
 use crate::menu_action::{GridAction, StepAction, TrackAction};
-use crate::panel::{Dropdown, Id};
+use crate::panel::{Dropdown, Id, SUBMENU_MARK};
 use crate::view;
 use crate::view::Spot;
 use ordrumbox_logic::block::{StepAt, step_start_units};
@@ -95,7 +95,7 @@ impl Session {
         let title = track.name.clone();
         let count = self.pattern().map_or(0, |p| p.tracks.len());
         let mut items =
-            vec![(TrackAction::Rename, "Rename track >", None), (TrackAction::Copy, "Copy track", Some(C::CopyTrack))];
+            vec![(TrackAction::Rename, "Rename track", None), (TrackAction::Copy, "Copy track", Some(C::CopyTrack))];
         if matches!(self.selection.clipboard, Some(Clipboard::Track(_))) {
             items.push((TrackAction::Paste, "Paste track", Some(C::PasteTrack)));
         }
@@ -108,11 +108,11 @@ impl Session {
         items.extend([
             (TrackAction::Duplicate, "Duplicate track", None),
             (TrackAction::Delete, "Delete track", Some(C::RemoveTrack)),
-            (TrackAction::StepsPerBeatMenu, "Steps per beat >", None),
-            (TrackAction::LoopMenu, "Loop length >", None),
+            (TrackAction::StepsPerBeatMenu, "Steps per beat", None),
+            (TrackAction::LoopMenu, "Loop length", None),
             (TrackAction::Randomize, "Randomize", Some(C::RandomTrack)),
             (TrackAction::Clear, "Clear notes", None),
-            (TrackAction::AddTrack, "Add track >", None),
+            (TrackAction::AddTrack, "Add track", None),
         ]);
         let lines = items.into_iter().map(|(action, label, key)| (GridAction::Track(t, action), label, key));
         self.open_grid_menu(title, lines, (x, y));
@@ -184,7 +184,11 @@ impl Session {
         let (lines, shortcuts): (Vec<_>, Vec<_>) = lines
             .map(|(action, label, command)| {
                 let key = command.map(menu::shortcut).unwrap_or_default().into_owned();
-                ((action, label.to_owned()), key)
+                let mark = match action {
+                    GridAction::Track(_, track_action) if track_action.opens_submenu() => SUBMENU_MARK,
+                    _ => "",
+                };
+                ((action, format!("{label}{mark}")), key)
             })
             .unzip();
         let menu = Dropdown::menu(Id::GridMenu, x, y, title, lines).with_shortcuts(shortcuts);

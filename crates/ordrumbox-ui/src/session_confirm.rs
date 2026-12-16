@@ -5,6 +5,7 @@
 use super::Session;
 use super::session_overlay::Overlay;
 use crate::kits::KitSet;
+use ordrumbox_core::wording::capitalized;
 use std::path::PathBuf;
 
 /// What the message of a change outside the library's history ends with.
@@ -55,7 +56,7 @@ impl Pending {
             Pending::UserFolder(path) => ("Change the user data folder?", Session::user_folder_text(path), "change"),
         };
         // The default is to keep: ← → moves between the buttons, ENTER runs the one focused.
-        let action = format!("{} it", verb[..1].to_uppercase() + &verb[1..]);
+        let action = format!("{} it", capitalized(verb));
         (title, vec![what], action)
     }
 }
