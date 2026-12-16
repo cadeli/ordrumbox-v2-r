@@ -144,10 +144,7 @@ impl Session {
         };
         // The controls in the cards' look, as the header's; the texts keep
         // their own colours.
-        layout.items.extend(items.into_iter().map(|item| match item.kind {
-            Kind::Text { .. } | Kind::Mark { .. } | Kind::Highlight => item,
-            _ => item.skinned(Skin::Card),
-        }));
+        layout.items.extend(items.into_iter().map(Item::on_card));
     }
 
     /// The note editor in `r`, its cards on the metal of the hardware look,
@@ -171,13 +168,9 @@ impl Session {
         let area = kit_layout.controls_area();
         // The controls on the cards of the hardware look, as the synth
         // editor's (`view/kit.rs`); the texts keep their own colours.
-        let on_card = |item: Item| match item.kind {
-            Kind::Text { .. } => item,
-            _ => item.skinned(Skin::Card),
-        };
-        layout.items.extend(self.kit_items(&kit_layout, scale).into_iter().map(on_card));
+        layout.items.extend(self.kit_items(&kit_layout, scale).into_iter().map(Item::on_card));
         if let Some(view) = self.kit_controls() {
-            layout.items.extend(editors::kit_controls(&view, area, scale).into_iter().map(on_card));
+            layout.items.extend(editors::kit_controls(&view, area, scale).into_iter().map(Item::on_card));
         }
     }
 

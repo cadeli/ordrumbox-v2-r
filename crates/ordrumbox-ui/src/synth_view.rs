@@ -130,6 +130,13 @@ pub struct Card {
 }
 
 impl Card {
+    /// The framed card of `group`, `size` big at the block's corner, with
+    /// its `plot`, greyed out when the draft bypasses the group.
+    pub(crate) fn framed(draft: &Object, group: &str, size: (i32, i32), plot: Option<(Plot, Rect)>) -> Self {
+        let rect = Rect::new(0, 0, size.0, size.1);
+        Self { group: group.into(), rect, bypassed: is_bypassed(draft, group), plot, framed: true }
+    }
+
     fn moved(self, x: i32, y: i32) -> Self {
         Self { rect: self.rect.moved(x, y), plot: self.plot.map(|(plot, r)| (plot, r.moved(x, y))), ..self }
     }
@@ -157,6 +164,15 @@ pub(crate) struct Block {
     /// Whether its faders, its plot and its bands grow down with it when
     /// its row is taller than it (the filters' card).
     pub(crate) grows_down: bool,
+}
+
+impl Block {
+    /// A block of one card, `items` on it, that neither has a matrix nor
+    /// spreads its controls or grows down.
+    pub(crate) fn of_card(items: Vec<Item>, card: Card) -> Self {
+        let size = (card.rect.w, card.rect.h);
+        Self { items, size, cards: vec![card], matrix: None, controls: None, grows_down: false }
+    }
 }
 
 impl Block {
@@ -338,14 +354,7 @@ fn scope_block(source: &Source<'_, impl Fn(&str) -> Option<f64>>, (group, gi): (
     let head_right = push_head(&mut items, source.draft, (group, gi), (x, y), s);
     let (w, h) = ((PLOT_W * s + 2 * x).max(head_right + x), (HEAD_H + SCOPE_H) * s + 2 * y);
     let plot = Rect::new(x, y + HEAD_H * s, w - 2 * x, SCOPE_H * s);
-    let card = Card {
-        group: group.into(),
-        rect: Rect::new(0, 0, w, h),
-        bypassed: is_bypassed(source.draft, group),
-        plot: Some((Plot::Scope, plot)),
-        framed: true,
-    };
-    Block { items, size: (w, h), cards: vec![card], matrix: None, controls: None, grows_down: false }
+    Block::of_card(items, Card::framed(source.draft, group, (w, h), Some((Plot::Scope, plot))))
 }
 
 /// Card `group` (index `gi` of the groups): its head, then its plot left of
@@ -372,14 +381,7 @@ fn card_block(source: &Source<'_, impl Fn(&str) -> Option<f64>>, (group, gi): (&
         (push_row(&mut items, cells, (left, top), KNOB_H, s), bottom)
     };
     let (w, h) = (right.max(head_right) + PAD_X * s, bottom + PAD_Y * s);
-    let card = Card {
-        group: group.into(),
-        rect: Rect::new(0, 0, w, h),
-        bypassed: is_bypassed(source.draft, group),
-        plot,
-        framed: true,
-    };
-    Block { items, size: (w, h), cards: vec![card], matrix, controls, grows_down: false }
+    Block { matrix, controls, ..Block::of_card(items, Card::framed(source.draft, group, (w, h), plot)) }
 }
 
 /// The plot a card shows left of its controls, as high as a knob (the

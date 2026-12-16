@@ -7,12 +7,15 @@
 //! [`GENERATED`], [`TAKEN_BACK`]). Tracks have colours
 //! of their own, softer than the accents ([`track`]). Labels are muted,
 //! values and the controls that hold them are plain text colour: an accent
-//! marks a state, not a number. Flat colours only, everywhere: no glow, no
-//! gradient, the hardware look of `panel/hardware.rs` included.
+//! marks a state, not a number. Flat colours, no glow and no gradient, the
+//! hardware look of `panel/hardware.rs` included; but a note of the grid and
+//! of the piano roll is shaded light to dark (`note_look.rs`), the piano
+//! roll's glows while it plays, and the demo browser's buttons and tiles fade
+//! into the panel.
 
 use std::cell::Cell;
 
-use crate::canvas::Rgb;
+use crate::canvas::{Rgb, per_channel};
 
 // ─── Schemes ─────────────────────────────────────────────────────────────────
 
@@ -336,12 +339,7 @@ pub fn track(index: usize) -> Rgb {
 /// `from` blended towards `to` by `amount` (0–1), per channel.
 pub fn mix(from: Rgb, to: Rgb, amount: f64) -> Rgb {
     let amount = amount.clamp(0.0, 1.0);
-    let channel = |shift: u32| {
-        let a = f64::from((from >> shift) & 0xFF);
-        let b = f64::from((to >> shift) & 0xFF);
-        ((a + (b - a) * amount).round() as u32) << shift
-    };
-    channel(16) | channel(8) | channel(0)
+    per_channel(from, to, |a, b| (f64::from(a) + (f64::from(b) - f64::from(a)) * amount).round() as u32)
 }
 
 /// A note of colour `color` at `velocity` (0–1): from 35 % of the way to

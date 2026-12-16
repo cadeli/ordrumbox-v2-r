@@ -519,6 +519,13 @@ impl Item {
         Self { skin, ..self }
     }
 
+    /// The item in the look of the hardware cards; a text keeps its own
+    /// colour. (A mark or a highlight draws the same in either look.)
+    #[must_use]
+    pub fn on_card(self) -> Self {
+        if matches!(self.kind, Kind::Text { .. }) { self } else { self.skinned(Skin::Card) }
+    }
+
     /// Takes the keyboard focus (Tab cycles through these).
     pub fn focusable(&self) -> bool {
         self.id.is_some()
@@ -657,6 +664,7 @@ pub use draw::draw;
 pub use dropdown::{Choices, Dropdown, MENU_MARK, SUBMENU_MARK};
 pub use entry::{Entry, Field};
 pub use rect::Rect;
+pub use shapes::{draw_label_in, draw_popup_frame};
 pub use tabs::{EditorTab, GenerationTab, ViewButton};
 
 #[cfg(test)]

@@ -32,6 +32,7 @@ mod meter;
 mod midi_settings;
 mod mixer;
 mod note_drag;
+mod note_look;
 mod output;
 mod panel;
 mod pattern_ruler;

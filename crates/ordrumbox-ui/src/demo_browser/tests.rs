@@ -186,10 +186,3 @@ fn a_long_description_ends_in_dots_on_its_last_line() {
     assert_eq!(lines.len(), DESCRIPTION_LINES);
     assert!(lines.last().is_some_and(|l| l.ends_with(font::ELLIPSIS) && l.chars().count() <= 20));
 }
-
-#[test]
-fn scrolling_moves_as_little_as_it_can() {
-    assert_eq!(scrolled_to(0, 2, 3), 0);
-    assert_eq!(scrolled_to(0, 5, 3), 3);
-    assert_eq!(scrolled_to(4, 1, 3), 1);
-}

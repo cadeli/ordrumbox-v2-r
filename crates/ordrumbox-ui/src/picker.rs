@@ -9,7 +9,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::canvas::{Canvas, fit_end};
-use crate::panel::{Rect, next_matching, row_at};
+use crate::panel::{self, Rect, next_matching, row_at};
 use crate::theme;
 use ordrumbox_logic::midi;
 
@@ -361,14 +361,26 @@ pub struct PickerLayout {
     scale: Scale,
 }
 
+/// The picker's sizes, in scale units: its margin to the window's edges and
+/// its smallest side; a row of the list, the list's top under the title and
+/// the path, the room under it for the hint, and the hint's line.
+const MARGIN: i32 = 40;
+const MIN_SIDE: i32 = 80;
+const ROW: i32 = 12;
+const LIST_TOP: i32 = 36;
+const FOOT: i32 = 20;
+const HINT_UP: i32 = 14;
+/// The texts' indent from the panel's edge, in scale units.
+const TEXT_PAD: i32 = 10;
+
 impl PickerLayout {
     pub fn new(width: i32, height: i32, scale: Scale) -> Self {
-        let margin = 40 * scale;
-        let (w, h) = ((width - 2 * margin).max(80 * scale), (height - 2 * margin).max(80 * scale));
+        let margin = MARGIN * scale;
+        let (w, h) = ((width - 2 * margin).max(MIN_SIDE * scale), (height - 2 * margin).max(MIN_SIDE * scale));
         let (x, y) = ((width - w) / 2, (height - h) / 2);
-        let row = 12 * scale;
-        let list_top = y + 36 * scale;
-        let rows = usize::try_from((y + h - 20 * scale - list_top) / row).unwrap_or(0).max(1);
+        let row = ROW * scale;
+        let list_top = y + LIST_TOP * scale;
+        let rows = usize::try_from((y + h - FOOT * scale - list_top) / row).unwrap_or(0).max(1);
         Self { panel: Rect::new(x, y, w, h), list_top, row, rows, scale }
     }
 
@@ -395,26 +407,12 @@ impl PickerLayout {
 
 pub fn draw(canvas: &mut Canvas, picker: &Picker, layout: &PickerLayout) {
     let s = layout.scale;
-    canvas.fill_rect(
-        layout.panel.x - 4 * s,
-        layout.panel.y - 4 * s,
-        layout.panel.w + 8 * s,
-        layout.panel.h + 8 * s,
-        theme::shade(),
-    );
-    canvas.fill_rect(layout.panel.x, layout.panel.y, layout.panel.w, layout.panel.h, theme::line());
-    canvas.fill_rect(
-        layout.panel.x + s.px(),
-        layout.panel.y + s.px(),
-        layout.panel.w - 2 * s,
-        layout.panel.h - 2 * s,
-        theme::panel(),
-    );
-    let x = layout.panel.x + 10 * s;
+    panel::draw_popup_frame(canvas, layout.panel, s);
+    let x = layout.panel.x + TEXT_PAD * s;
     canvas.text(x, layout.panel.y + 8 * s, picker.purpose.title(), s, theme::ACCENT);
     let place = picker.dir.as_ref().map_or_else(|| "Drives".to_owned(), |d| d.display().to_string());
     // Keep the end of a long path visible.
-    let place = fit_end(&place, layout.panel.w - 20 * s, s);
+    let place = fit_end(&place, layout.panel.w - 2 * TEXT_PAD * s, s);
     canvas.text(x, layout.panel.y + 20 * s, &place, s, theme::muted());
     if let Some(error) = &picker.error {
         canvas.text(x, layout.list_top, error, s, theme::ALERT);
@@ -422,8 +420,8 @@ pub fn draw(canvas: &mut Canvas, picker: &Picker, layout: &PickerLayout) {
         canvas.text(x, layout.list_top, "(nothing to open here)", s, theme::muted());
     }
     let first = layout.first(picker.selected);
-    for (row, (i, entry)) in picker.entries.iter().enumerate().skip(first).take(layout.rows).enumerate() {
-        let y = layout.list_top + row as i32 * layout.row;
+    let tops = std::iter::successors(Some(layout.list_top), |y| Some(y + layout.row));
+    for (y, (i, entry)) in tops.zip(picker.entries.iter().enumerate().skip(first).take(layout.rows)) {
         let selected = i == picker.selected;
         if selected {
             canvas.fill_rect(layout.panel.x + 4 * s, y - 2 * s, layout.panel.w - 8 * s, layout.row, theme::highlight());
@@ -436,7 +434,7 @@ pub fn draw(canvas: &mut Canvas, picker: &Picker, layout: &PickerLayout) {
         canvas.text(x, y, &entry.label(), s, color);
     }
     let hint = "Enter or click again: open / choose   Backspace: up   a letter: jump   Esc: cancel";
-    canvas.text(x, layout.panel.bottom() - 14 * s, hint, s, theme::muted());
+    canvas.text(x, layout.panel.bottom() - HINT_UP * s, hint, s, theme::muted());
 }
 
 #[cfg(test)]

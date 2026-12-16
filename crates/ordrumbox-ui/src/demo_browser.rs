@@ -11,10 +11,12 @@ use ordrumbox_logic::demo_catalog::{DemoItem, DemoStyle};
 
 use crate::canvas::{self, Canvas, fit, wrap_lines};
 use crate::font;
-use crate::panel::{Rect, Step};
+use crate::panel::{self, Rect, Step};
 use crate::scale::Scale;
+use crate::scroll_thumb;
 use crate::session::OverlayKey;
 use crate::theme::{self, ACCENT, FOCUS};
+use crate::view::in_sight;
 
 /// Tiles the row shows at once (more scroll).
 const VISIBLE_TILES: usize = 4;
@@ -156,20 +158,14 @@ impl DemoBrowser {
     /// The first tile and list row shown, so that the chosen ones are:
     /// after a key or a click, before the panel is drawn.
     pub fn follow(&mut self, layout: &DemoLayout) {
-        self.first_tile = scrolled_to(self.first_tile, self.tile, VISIBLE_TILES);
-        self.first_row = scrolled_to(self.first_row, self.row, layout.list_rows);
+        self.first_tile = in_sight(self.first_tile, self.tile, VISIBLE_TILES);
+        self.first_row = in_sight(self.first_row, self.row, layout.list_rows);
     }
 }
 
 /// `index` moved by `delta`, kept among `count`.
 fn moved(index: usize, delta: isize, count: usize) -> usize {
     index.saturating_add_signed(delta).min(count.saturating_sub(1))
-}
-
-/// The first of `shown` rows from `first`, moved as little as can be so
-/// that row `at` is among them.
-fn scrolled_to(first: usize, at: usize, shown: usize) -> usize {
-    first.min(at).max((at + 1).saturating_sub(shown.max(1)))
 }
 
 fn item_count(styles: &[DemoStyle], s: usize) -> usize {
@@ -239,14 +235,9 @@ impl DemoLayout {
     /// as long as the share of the tiles shown, the whole bar when all are.
     fn thumb(&self, first: usize, count: usize) -> Rect {
         let bar = self.bar;
-        let hidden = count.saturating_sub(VISIBLE_TILES);
-        if hidden == 0 {
-            return bar;
-        }
-        let count = i32::try_from(count).unwrap_or(i32::MAX);
-        let length = (bar.w * VISIBLE_TILES as i32 / count).max(MIN_THUMB * self.scale).min(bar.w);
-        let (first, hidden) = (i32::try_from(first.min(hidden)).unwrap_or(0), i32::try_from(hidden).unwrap_or(1));
-        Rect::new(bar.x + (bar.w - length) * first / hidden, bar.y, length, bar.h)
+        let first = first.min(count.saturating_sub(VISIBLE_TILES));
+        let (x, w) = scroll_thumb::thumb((bar.x, bar.w), first, VISIBLE_TILES, count, MIN_THUMB * self.scale);
+        Rect::new(x, bar.y, w, bar.h)
     }
 
     /// The line above the list that goes back to the tiles.
@@ -269,9 +260,7 @@ impl DemoLayout {
 pub fn draw(canvas: &mut Canvas, browser: &DemoBrowser, styles: &[DemoStyle], layout: &DemoLayout) {
     let s = layout.scale;
     let p = layout.panel;
-    canvas.fill_rect(p.x - 4 * s, p.y - 4 * s, p.w + 8 * s, p.h + 8 * s, theme::shade());
-    canvas.fill_rect(p.x, p.y, p.w, p.h, theme::line());
-    canvas.fill_rect(p.x + s.px(), p.y + s.px(), p.w - 2 * s, p.h - 2 * s, theme::panel());
+    panel::draw_popup_frame(canvas, p, s);
     let x = layout.area.x;
     let open = browser.style.and_then(|i| styles.get(i));
     let title = open.map_or("Demos", DemoStyle::name);

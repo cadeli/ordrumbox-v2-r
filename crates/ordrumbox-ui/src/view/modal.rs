@@ -255,10 +255,7 @@ impl Modal {
     /// The modal over the window, its focused control outlined.
     pub fn draw(&self, canvas: &mut Canvas, scale: Scale) {
         let (frame, items) = self.items((canvas.width(), canvas.height()), scale);
-        let Rect { x, y, w, h } = frame;
-        canvas.fill_rect(x - 4 * scale, y - 4 * scale, w + 8 * scale, h + 8 * scale, theme::shade());
-        canvas.fill_rect(x, y, w, h, theme::line());
-        canvas.fill_rect(x + scale.px(), y + scale.px(), w - 2 * scale, h - 2 * scale, theme::panel());
+        panel::draw_popup_frame(canvas, frame, scale);
         panel::draw(canvas, &items, Some(Id::ModalControl(self.focus)), scale);
     }
 

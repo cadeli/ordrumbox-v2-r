@@ -56,11 +56,8 @@ impl Session {
             self.live_items(layout, pattern, &bar, s);
         }
         // The controls in the cards' look; the texts keep their own colours.
-        for item in &mut layout.items[first..] {
-            if !matches!(item.kind, Kind::Text { .. } | Kind::Mark { .. }) {
-                item.skin = Skin::Card;
-            }
-        }
+        let items = layout.items.split_off(first);
+        layout.items.extend(items.into_iter().map(Item::on_card));
     }
 
     /// Perform's LED and the title, the triggers, the variation macro and

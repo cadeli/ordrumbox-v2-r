@@ -7,6 +7,7 @@ use super::{
     View, mute_live_color,
 };
 use crate::canvas::{Canvas, Rgb, char_width, fit, text_width};
+use crate::note_look::{draw_ghost, note_gradient};
 use crate::panel::{MENU_MARK, Rect, stroke};
 use crate::scale::Scale;
 use crate::scroll_thumb;
@@ -14,7 +15,7 @@ use crate::theme::{ZONE, ZONE_OPACITY};
 use crate::track_state::TrackState;
 use crate::view::{lock_marks, note_slice};
 use crate::zone_grips;
-use crate::{editors, font, piano_roll, theme};
+use crate::{editors, font, theme};
 use ordrumbox_core::note_positions::SubKind;
 use ordrumbox_core::pattern_engine::{loop_restart_step, played_steps};
 use ordrumbox_core::steps::{absolute_step, beat_ticks};
@@ -304,13 +305,6 @@ pub(super) fn draw_note_cell(canvas: &mut Canvas, cell: Rect, note: &Note, gap: 
     canvas.fill_rounded_gradient(cell.x, cell.bottom() - fill, cell.w, fill, note_gradient(color, false), radius);
 }
 
-/// The light-to-dark gradient of a note of `color`, lighter while it plays;
-/// the piano roll's, so both views shade a note alike.
-pub(super) fn note_gradient(color: Rgb, lit: bool) -> (Rgb, Rgb) {
-    let light = if lit { piano_roll::NOTE_LIGHT_PLAYING } else { piano_roll::NOTE_LIGHT };
-    (theme::mix(color, theme::WHITE, light), theme::mix(color, theme::BLACK, piano_roll::NOTE_DARK))
-}
-
 /// Base colour of a note in the grid, from its own properties rather than
 /// from its track: one that makes hits of its own (retrigger, euclidean)
 /// is [`theme::GENERATED`], one that may not play (probability, every Nth
@@ -418,14 +412,6 @@ fn loop_ghosts<'a>(track: &'a Track, grid: &TrackSteps) -> Vec<(i64, &'a Note)> 
         ghosts.extend(repeats.map(|at| grid.local(at)).filter(|&local| grid.on_page(local)).map(|local| (local, note)));
     }
     ghosts
-}
-
-/// A ghost in `cell`: smaller (half size) than a note, in its own colour.
-fn draw_ghost(canvas: &mut Canvas, cell: Rect, color: Rgb, gap: i32) {
-    let iw = ((f64::from(cell.w) * 0.5).round() as i32).max(1);
-    let ih = ((f64::from(cell.h) * 0.5).round() as i32).max(1);
-    let (gx, gy) = (cell.x + (cell.w - iw) / 2, cell.y + (cell.h - ih) / 2);
-    canvas.fill_rounded_gradient(gx, gy, iw, ih, note_gradient(color, false), gap);
 }
 
 /// One track's steps, its notes lit by velocity, the cursor and the selection.

@@ -4,6 +4,7 @@
 //! song without clips does not move the rows.
 
 use super::*;
+use crate::panel::draw_label_in;
 
 /// An add button, as the grid's add-track button.
 const ADD_HEIGHT: i32 = 14;
@@ -29,7 +30,7 @@ impl SongLayout {
         }
         let s = self.scale;
         let y = self.row_y(row, first) + (self.row_height() - ADD_HEIGHT * s) / 2;
-        Some(Rect::new(self.grid.x, y, self.label_width() - 4 * s, ADD_HEIGHT * s))
+        Some(Rect::new(self.grid.x, y, self.add_button_width(), ADD_HEIGHT * s))
     }
 
     /// The add-automation button, under the last row shown.
@@ -38,7 +39,12 @@ impl SongLayout {
         let s = self.scale;
         let shown = self.visible_rows().min(view.row_count().saturating_sub(view.scroll.1));
         let y = self.body_top() + shown as i32 * self.row_height() + ADD_GAP * s;
-        Rect::new(self.grid.x, y, self.label_width() - 4 * s, ADD_HEIGHT * s)
+        Rect::new(self.grid.x, y, self.add_button_width(), ADD_HEIGHT * s)
+    }
+
+    /// The width of an add button: the row names' column, less a margin.
+    fn add_button_width(&self) -> i32 {
+        self.label_width() - 4 * self.scale
     }
 }
 
@@ -55,9 +61,6 @@ pub(super) fn draw_add_buttons(canvas: &mut Canvas, view: &SongView, layout: &So
 
 /// A button at `r`: its frame, its label centred.
 fn draw_button(canvas: &mut Canvas, r: Rect, label: &str, layout: &SongLayout) {
-    let s = layout.scale;
     canvas.fill_rect(r.x, r.y, r.w, r.h, theme::line());
-    let label = fit(label, r.w, s);
-    let x = r.x + (r.w - text_width(&label, s)).max(0) / 2;
-    canvas.text(x, r.text_top(s), &label, s, theme::text());
+    draw_label_in(canvas, r, label, theme::text(), layout.scale);
 }

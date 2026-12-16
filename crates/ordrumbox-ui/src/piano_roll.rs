@@ -60,14 +60,10 @@ const CURSOR: Rgb = theme::FOCUS;
 const LOOP_MARK: Rgb = theme::VALUE;
 const TRIG_RAND: Rgb = theme::CHANCE;
 const TRIG_FIXED: Rgb = theme::VALUE;
-/// How much lighter the top of a note is than its colour, and how much darker the bottom.
-pub(crate) const NOTE_LIGHT: f64 = 0.18;
-pub(crate) const NOTE_DARK: f64 = 0.12;
 /// Opacity (0–255) of the shadow under a note and of the light edge on top.
 const NOTE_SHADOW: u8 = 70;
 const NOTE_SHEEN: u8 = 80;
-/// A playing note is lighter, and glows around it.
-pub(crate) const NOTE_LIGHT_PLAYING: f64 = 0.35;
+/// A playing note glows around it.
 const NOTE_GLOW: u8 = 90;
 /// Opacity of the velocity bar.
 const VELOCITY_BAR: u8 = 150;

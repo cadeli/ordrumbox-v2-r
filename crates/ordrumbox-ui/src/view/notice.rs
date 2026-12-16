@@ -3,7 +3,7 @@
 use crate::canvas::{Canvas, chars_in, text_width};
 use crate::frame::margin;
 use crate::image::Image;
-use crate::panel::Rect;
+use crate::panel::{self, Rect};
 use crate::scale::Scale;
 use crate::{font, menu, theme};
 
@@ -190,10 +190,8 @@ pub(super) fn draw_notice_part(
     scale: Scale,
 ) {
     let layout = NoticeLayout::new((canvas.width(), canvas.height()), title, image, lines, scale);
-    let Rect { x, y, w: width, h: height } = layout.rect;
-    canvas.fill_rect(x - 4 * scale, y - 4 * scale, width + 8 * scale, height + 8 * scale, theme::shade());
-    canvas.fill_rect(x, y, width, height, theme::line());
-    canvas.fill_rect(x + scale.px(), y + scale.px(), width - 2 * scale, height - 2 * scale, theme::panel());
+    let Rect { x, w: width, .. } = layout.rect;
+    panel::draw_popup_frame(canvas, layout.rect, scale);
     canvas.text(layout.text_x, layout.title_y, title, scale.title(), theme::ACCENT);
     if let Some(image) = image {
         canvas.draw_image(x + (width - image.width_at(scale)) / 2, layout.title_y + 2 * layout.line_h, image, scale);

@@ -1,9 +1,11 @@
 //! Shapes both looks of the panel draw, flat (`draw.rs`) and hardware
-//! (`hardware.rs`): centred labels, the arrows of a spin, waves.
+//! (`hardware.rs`): centred labels, the arrows of a spin, waves; and the
+//! frame of a panel drawn over the window.
 
 use super::Rect;
 use crate::canvas::{Canvas, Direction, Rgb, fit, text_width};
 use crate::scale::Scale;
+use crate::theme;
 
 /// `label` centred across `r` with its top at `y`, cut to the width of `r`.
 pub(super) fn draw_label_under(canvas: &mut Canvas, r: Rect, y: i32, label: &str, color: Rgb, s: Scale) {
@@ -12,7 +14,7 @@ pub(super) fn draw_label_under(canvas: &mut Canvas, r: Rect, y: i32, label: &str
 }
 
 /// `label` centred in `r`, cut so that it never spills out of it.
-pub(super) fn draw_label_in(canvas: &mut Canvas, r: Rect, label: &str, color: Rgb, s: Scale) {
+pub fn draw_label_in(canvas: &mut Canvas, r: Rect, label: &str, color: Rgb, s: Scale) {
     let label = fit(label, r.w - 2 * s, s);
     let x = r.x + (r.w - text_width(&label, s)) / 2;
     canvas.text(x, r.text_top(s), &label, s, color);
@@ -49,4 +51,12 @@ pub(super) fn draw_mirrored(canvas: &mut Canvas, r: Rect, points: &[f64], (line,
     for direction in [Direction::Up, Direction::Down] {
         canvas.draw_profile((r.x, mid, r.w), r.h / 2, (points, gain), direction, wave);
     }
+}
+
+/// The frame of a panel drawn over the window in `r` (a modal, a list, the
+/// file picker): a shade round it, a line, and the panel's background.
+pub fn draw_popup_frame(canvas: &mut Canvas, r: Rect, s: Scale) {
+    canvas.fill_rect(r.x - 4 * s, r.y - 4 * s, r.w + 8 * s, r.h + 8 * s, theme::shade());
+    canvas.fill_rect(r.x, r.y, r.w, r.h, theme::line());
+    canvas.fill_rect(r.x + s.px(), r.y + s.px(), r.w - 2 * s, r.h - 2 * s, theme::panel());
 }

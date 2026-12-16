@@ -2,6 +2,7 @@
 //! and their ghosts, the zone, the cursor and the playhead.
 
 use super::*;
+use crate::note_look::{draw_ghost, note_gradient};
 use crate::view::LaneBars;
 
 /// Draw the piano roll; `title` names the track.
@@ -147,13 +148,9 @@ fn draw_ghosts(canvas: &mut Canvas, view: &RollView, layout: &RollLayout) {
                 continue;
             }
             let (x, y) = (layout.step_x(view, sub.step), layout.row_y(view.top_row, ghost_row));
-            // The same small rounded square as in the pattern grid: half a cell, centred.
             let base = if sub.kind == SubKind::Euclidean { theme::GENERATED } else { theme::muted() };
-            let color = theme::note(base, note.velocity);
-            let (w, h) = ((layout.cell / 2).max(1), (layout.row / 2).max(1));
-            let (gx, gy) = (x + (layout.cell - w) / 2, y + (layout.row - h) / 2);
-            let gradient = (theme::mix(color, 0xff_ff_ff, NOTE_LIGHT), theme::mix(color, 0x00_00_00, NOTE_DARK));
-            canvas.fill_rounded_gradient(gx, gy, w, h, gradient, layout.scale.px());
+            let cell = Rect::new(x, y, layout.cell, layout.row);
+            draw_ghost(canvas, cell, theme::note(base, note.velocity), layout.scale.px());
         }
     }
 }
@@ -172,7 +169,7 @@ fn draw_note(canvas: &mut Canvas, view: &RollView, n: usize, r: Rect, s: Scale) 
         canvas.shade_rect(r.x - s.px(), r.y - s.px(), r.w + 2 * s, r.h + 2 * s, PLAYING, NOTE_GLOW);
     }
     // Relief: a soft shadow in the margin below, a gradient, a light top edge.
-    canvas.shade_rect(r.x + radius, r.bottom(), r.w - 2 * radius, s.px(), 0x00_00_00, NOTE_SHADOW);
+    canvas.shade_rect(r.x + radius, r.bottom(), r.w - 2 * radius, s.px(), theme::BLACK, NOTE_SHADOW);
     // A selected note is ringed: a white rounded shape, the note drawn inside it.
     let body = if selected {
         let ring = s.px();
@@ -181,19 +178,12 @@ fn draw_note(canvas: &mut Canvas, view: &RollView, n: usize, r: Rect, s: Scale) 
     } else {
         r
     };
-    let light = if lit { NOTE_LIGHT_PLAYING } else { NOTE_LIGHT };
-    canvas.fill_rounded_gradient(
-        body.x,
-        body.y,
-        body.w,
-        body.h,
-        (theme::mix(color, 0xff_ff_ff, light), theme::mix(color, 0x00_00_00, NOTE_DARK)),
-        (radius - if selected { s.px() } else { 0 }).max(0),
-    );
-    canvas.shade_rect(body.x + radius, body.y, body.w - 2 * radius, s.px(), 0xff_ff_ff, NOTE_SHEEN);
+    let corner = (radius - if selected { s.px() } else { 0 }).max(0);
+    canvas.fill_rounded_gradient(body.x, body.y, body.w, body.h, note_gradient(color, lit), corner);
+    canvas.shade_rect(body.x + radius, body.y, body.w - 2 * radius, s.px(), theme::WHITE, NOTE_SHEEN);
     // The velocity, as a bar along the bottom edge.
     let bar = ((f64::from(body.w - 2 * radius) * note.velocity.clamp(0.0, 1.0)).round() as i32).max(s.px());
-    canvas.shade_rect(body.x + radius, body.bottom() - 2 * s, bar, s.px(), 0xff_ff_ff, VELOCITY_BAR);
+    canvas.shade_rect(body.x + radius, body.bottom() - 2 * s, bar, s.px(), theme::WHITE, VELOCITY_BAR);
     // The trigger kind, a marker in the top right corner: probability wins over the cycle.
     let size = 3 * s.px();
     let (mx, my) = (body.right() - size - s.px(), body.y + s.px());

@@ -2,11 +2,11 @@
 //! noise: their controls in lines of one to three, each centred in its column,
 //! so that the cards stand beside the oscillators' or the filter's, in their row.
 
-use crate::panel::{Id, Item, Rect};
+use crate::panel::{Id, Item};
 use crate::scale::Scale;
 use crate::synth_cells::{Cell, GAP, Place, QUIET_H, push_head, push_row};
 use crate::synth_fields::field_cells;
-use crate::synth_view::{Block, Card, HEAD_H, PAD_X, PAD_Y, Source, is_bypassed};
+use crate::synth_view::{Block, Card, HEAD_H, PAD_X, PAD_Y, Source};
 
 /// The narrow cards and the number of columns their controls take.
 pub(crate) const COLUMN_GROUPS: [(&str, usize); 4] = [("voice", 1), ("unison", 1), ("fm", 1), ("noise", 3)];
@@ -39,15 +39,9 @@ pub(crate) fn column_block(
     }
     let line_count = i32::try_from(rows.len().div_ceil(columns).max(1)).unwrap_or(i32::MAX);
     let (w, h) = (content_right.max(head_right) + x, top + line_count * QUIET_H * s + y);
-    let card = Card {
-        group: group.into(),
-        rect: Rect::new(0, 0, w, h),
-        bypassed: is_bypassed(source.draft, group),
-        plot: None,
-        framed: true,
-    };
+    let card = Card::framed(source.draft, group, (w, h), None);
     // The columns move apart to the middle of a widened card.
-    Block { items, size: (w, h), cards: vec![card], matrix: None, controls: Some((x, top)), grows_down: false }
+    Block { controls: Some((x, top)), ..Block::of_card(items, card) }
 }
 
 /// The controls of `group` in rows, those of [`FIRST`] first: a stacked spin
@@ -93,6 +87,7 @@ fn push_column<'a>(rows: impl Iterator<Item = &'a Vec<Cell>>, (x, top): (i32, i3
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::panel::Rect;
     use crate::synth_family::Family;
     use crate::synth_fields::all_fields;
     use crate::synth_fields::field_item;

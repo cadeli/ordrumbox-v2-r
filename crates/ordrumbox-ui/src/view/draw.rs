@@ -4,7 +4,7 @@ use super::grid::draw_grid;
 use super::kit::{KitLayout, draw_kit};
 use super::layout::Body;
 use super::{HELP, KIT_HELP, MIXER_HELP, MainView, PLAYING, ROLL_HELP, SONG_HELP, SYNTH_HELP, View};
-use crate::canvas::{Canvas, chars_in, chars_width};
+use crate::canvas::{Canvas, chars_width, fit};
 use crate::frame::{footer_top, info_line, live_bar_top, margin};
 use crate::piano_roll::RollLayout;
 use crate::scale::Scale;
@@ -66,7 +66,7 @@ fn draw_footer(canvas: &mut Canvas, view: &View, scale: Scale) {
     let mut footer_y = footer_top(canvas.height(), scale, view.status.len()) + 4 * scale;
     for message in view.status {
         canvas.fill_rect(0, footer_y - scale.px(), canvas.width(), 10 * scale, theme::ALERT);
-        let text: String = format!("! {message}").chars().take(chars_in(canvas.width() - 2 * margin, scale)).collect();
+        let text = fit(&format!("! {message}"), canvas.width() - 2 * margin, scale);
         canvas.text(margin, footer_y, &text, scale, theme::bg());
         footer_y += 10 * scale;
     }
@@ -97,6 +97,6 @@ fn draw_footer(canvas: &mut Canvas, view: &View, scale: Scale) {
         };
         (help, theme::muted())
     };
-    let text: String = text.chars().take(chars_in(song_x - margin - margin, scale)).collect();
+    let text = fit(text, song_x - margin - margin, scale);
     canvas.text(margin, footer_y, &text, scale, color);
 }

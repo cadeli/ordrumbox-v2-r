@@ -4,7 +4,7 @@
 use std::collections::VecDeque;
 
 use crate::canvas::{Canvas, text_width};
-use crate::panel::Rect;
+use crate::panel::{self, Rect};
 use crate::scale::Scale;
 use crate::theme;
 
@@ -153,9 +153,7 @@ impl LogLayout {
 pub fn draw(canvas: &mut Canvas, log: &ActionLog, scroll: usize, layout: &LogLayout) {
     let s = layout.scale;
     let Rect { x, y, w, h } = layout.panel;
-    canvas.fill_rect(x - 4 * s, y - 4 * s, w + 8 * s, h + 8 * s, theme::shade());
-    canvas.fill_rect(x, y, w, h, theme::line());
-    canvas.fill_rect(x + s.px(), y + s.px(), w - 2 * s, h - 2 * s, theme::panel());
+    panel::draw_popup_frame(canvas, layout.panel, s);
     let text_x = x + 10 * s;
     canvas.text(text_x, y + 8 * s, "History", s, theme::ACCENT);
     let rows = log.rows(layout.chars_per_row);

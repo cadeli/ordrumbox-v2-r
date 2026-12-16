@@ -221,4 +221,4 @@ pub use notice::{
     NoticeButton, draw_notice_scrolled, draw_notice_with_image, draw_toast, draw_tooltip, draw_tooltip_lines,
     notice_rows, toast_gap, toast_rect,
 };
-pub use row_window::RowWindow;
+pub use row_window::{RowWindow, in_sight};

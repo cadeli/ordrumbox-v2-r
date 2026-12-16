@@ -41,13 +41,7 @@ pub(crate) fn filter_block(source: &Source<'_, impl Fn(&str) -> Option<f64>>, (f
     let (w, h) = (second_right + PAD_X * s, top + KNOB_H * s + PAD_Y * s);
     let strip_h = (HEAD_H + KNOB_H) * s;
     let half_gap = STRIP_GAP * s / 2;
-    let frame = Card {
-        group: "filter".into(),
-        rect: Rect::new(0, 0, w, h),
-        bypassed: is_bypassed(source.draft, "filter"),
-        plot: None,
-        framed: true,
-    };
+    let frame = Card::framed(source.draft, "filter", (w, h), None);
     let merged = Card {
         group: MERGED_GROUP.into(),
         rect: Rect::new(beside, y - half_gap, second_right - beside, strip_h + 2 * half_gap),

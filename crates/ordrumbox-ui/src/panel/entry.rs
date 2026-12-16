@@ -119,9 +119,7 @@ impl Entry {
 
     pub fn draw(&self, canvas: &mut Canvas, scale: Scale) {
         let r = self.rect(canvas.width(), canvas.height(), scale);
-        canvas.fill_rect(r.x - 4 * scale, r.y - 4 * scale, r.w + 8 * scale, r.h + 8 * scale, theme::shade());
-        canvas.fill_rect(r.x, r.y, r.w, r.h, theme::line());
-        canvas.fill_rect(r.x + scale.px(), r.y + scale.px(), r.w - 2 * scale, r.h - 2 * scale, theme::panel());
+        super::draw_popup_frame(canvas, r, scale);
         canvas.text(r.x + 12 * scale, r.y + 8 * scale, &self.title, scale, TITLE);
         for (i, f) in self.fields.iter().enumerate() {
             let field = self.field_rect(r, i, scale);

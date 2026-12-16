@@ -77,11 +77,8 @@ impl Session {
         }
         self.view_buttons(layout, &c);
         // The controls in the cards' look; the texts keep their own colours.
-        for item in &mut layout.items[first..] {
-            if !matches!(item.kind, Kind::Text { .. } | Kind::Mark { .. }) {
-                item.skin = Skin::Card;
-            }
-        }
+        let items = layout.items.split_off(first);
+        layout.items.extend(items.into_iter().map(Item::on_card));
     }
 
     /// The header's pattern card holds the song (its list and buttons) in the

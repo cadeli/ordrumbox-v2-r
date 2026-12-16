@@ -31,18 +31,28 @@ impl RowWindow {
     pub fn follow(&mut self, cursor: Option<usize>, shown: usize, total: usize) {
         let moved = cursor != self.seen_cursor;
         self.seen_cursor = cursor;
-        let first = match cursor.filter(|_| moved) {
-            Some(t) if t < self.first => t,
-            Some(t) if t >= self.first + shown => (t + 1).saturating_sub(shown),
-            _ => self.first,
-        };
+        let first = cursor.filter(|_| moved).map_or(self.first, |t| in_sight(self.first, t, shown));
         self.scroll_to(first, shown, total);
     }
+}
+
+/// The first row of a window `shown` rows high, now from `first`, moved
+/// the least that brings row `at` in sight.
+#[must_use]
+pub fn in_sight(first: usize, at: usize, shown: usize) -> usize {
+    first.min(at).max((at + 1).saturating_sub(shown.max(1)))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bringing_a_row_in_sight_moves_as_little_as_it_can() {
+        assert_eq!(in_sight(0, 2, 3), 0);
+        assert_eq!(in_sight(0, 5, 3), 3);
+        assert_eq!(in_sight(4, 1, 3), 1);
+    }
 
     #[test]
     fn the_window_follows_a_cursor_that_moves_and_lets_a_scroll_stay() {

@@ -121,11 +121,8 @@ impl<'a> Canvas<'a> {
     }
 
     /// A line from `a` to `b`, `t` thick.
-    pub fn line(&mut self, (x0, y0): (i32, i32), (x1, y1): (i32, i32), t: i32, color: Rgb) {
-        let steps = (x1 - x0).abs().max((y1 - y0).abs()).max(1);
-        for i in 0..=steps {
-            self.fill_rect(x0 + (x1 - x0) * i / steps - t / 2, y0 + (y1 - y0) * i / steps - t / 2, t, t, color);
-        }
+    pub fn line(&mut self, from: (i32, i32), to: (i32, i32), t: i32, color: Rgb) {
+        self.dashed_line(from, to, t, color, (1, 0));
     }
 
     /// A dashed line from `(x0, y0)` to `(x1, y1)`, `t` thick: `on` pixels
@@ -277,22 +274,24 @@ impl<'a> Canvas<'a> {
         }
         let pixel = &mut self.pixels[y as usize * self.width + x as usize];
         let a = u32::from(coverage);
-        let mix = |shift: u32| {
-            let (over, under) = ((color >> shift) & 0xff, (*pixel >> shift) & 0xff);
-            ((over * a + under * (255 - a) + 127) / 255) << shift
-        };
-        *pixel = mix(16) | mix(8) | mix(0);
+        *pixel = per_channel(color, *pixel, |over, under| (over * a + under * (255 - a) + 127) / 255);
     }
 }
 
 /// The colour `index / last` of the way from `from` to `to`.
 fn lerp(from: Rgb, to: Rgb, index: i32, last: i32) -> Rgb {
     let (index, last) = (index.max(0) as u32, last.max(1) as u32);
-    let channel = |shift: u32| {
-        let (a, b) = ((from >> shift) & 0xff, (to >> shift) & 0xff);
-        ((a * (last - index.min(last)) + b * index.min(last) + last / 2) / last) << shift
-    };
-    channel(16) | channel(8) | channel(0)
+    let index = index.min(last);
+    per_channel(from, to, |a, b| (a * (last - index) + b * index + last / 2) / last)
+}
+
+/// A colour made channel by channel (red, green, blue) by `channel` from
+/// those of `a` and `b`, each 0–255; the one rule of every colour mix.
+#[must_use]
+pub fn per_channel(a: Rgb, b: Rgb, channel: impl Fn(u32, u32) -> u32) -> Rgb {
+    [16, 8, 0]
+        .into_iter()
+        .fold(0, |rgb, shift| rgb | (channel((a >> shift) & 0xff, (b >> shift) & 0xff) & 0xff) << shift)
 }
 
 /// Every how many cells `cell_px` wide a ruler is numbered so that its
