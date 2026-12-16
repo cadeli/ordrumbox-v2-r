@@ -20,14 +20,6 @@ use crate::store;
 
 mod import_export;
 
-/// Knob ranges of the kit editor.
-pub const GAIN_RANGE: (f64, f64) = (-24.0, 6.0);
-pub const TRANSPOSE_RANGE: (f64, f64) = (-12.0, 12.0);
-pub const DECAY_RANGE: (f64, f64) = (20.0, 5000.0);
-/// Longest attack and hold a knob sets, ms.
-pub const ATTACK_RANGE: (f64, f64) = (0.0, 500.0);
-pub const HOLD_RANGE: (f64, f64) = (0.0, 2000.0);
-
 /// The kits, the decoded audio of their samples, and where they are saved.
 #[derive(Debug)]
 pub struct KitSet {

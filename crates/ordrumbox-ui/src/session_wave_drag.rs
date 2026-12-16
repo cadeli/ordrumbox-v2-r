@@ -7,7 +7,7 @@
 use super::Session;
 use ordrumbox_engine::kit::edit::SampleField;
 
-use crate::kits::{DECAY_RANGE, KitSet};
+use crate::kits::KitSet;
 use crate::panel::{Kind, Rect};
 use crate::sample_overlay::{Handle, Overlay, Shape};
 use crate::scale::Scale;
@@ -101,7 +101,7 @@ impl Session {
             value = shape.dragged(handle, snapped / shape.duration_ms);
         }
         let field = handle.field();
-        let value = if field == SampleField::Decay { value.clamp(DECAY_RANGE.0, DECAY_RANGE.1).round() } else { value };
+        let value = if field == SampleField::Decay { value.round() } else { value };
         self.set_kit_sample_value(kit, sample, field, value);
         true
     }

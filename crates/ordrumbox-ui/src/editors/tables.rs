@@ -4,7 +4,6 @@ use super::note::note_default;
 use crate::control::Format;
 use ordrumbox_engine::kit::edit::SampleField;
 
-use crate::kits::{ATTACK_RANGE, DECAY_RANGE, GAIN_RANGE, HOLD_RANGE, TRANSPOSE_RANGE};
 use ordrumbox_core::arp::MAX_OCTAVES;
 use ordrumbox_core::note::{MAX_LENGTH_STEPS, MAX_SHIFT_STEPS, MIN_EDIT_LENGTH_STEPS};
 use ordrumbox_core::track::{
@@ -12,6 +11,7 @@ use ordrumbox_core::track::{
     MAX_CHOKE_GROUPS, MAX_STEPS_PER_BEAT,
 };
 use ordrumbox_core::{DelayType, FilterType, Groove, LineSeed, Note, ReverbType, SaturationType};
+use ordrumbox_engine::kit::edit::{ATTACK_RANGE, DECAY_RANGE, GAIN_RANGE, HOLD_RANGE, TRANSPOSE_RANGE};
 use ordrumbox_logic::generate;
 
 /// An effect: the setting its on / off button reads and writes, its name,

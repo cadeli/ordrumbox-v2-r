@@ -7,6 +7,16 @@ use ordrumbox_core::json::Value;
 
 use super::{Kit, KitSample, file_name};
 
+/// The range of a sample's gain, dB.
+pub const GAIN_RANGE: (f64, f64) = (-24.0, 6.0);
+/// The range of a sample's transposition, semitones.
+pub const TRANSPOSE_RANGE: (f64, f64) = (-12.0, 12.0);
+/// The range of a sample's decay, ms.
+pub const DECAY_RANGE: (f64, f64) = (20.0, 5000.0);
+/// The longest attack and hold, ms.
+pub const ATTACK_RANGE: (f64, f64) = (0.0, 500.0);
+pub const HOLD_RANGE: (f64, f64) = (0.0, 2000.0);
+
 /// A setting of a kit sample that a knob or a switch changes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum SampleField {
@@ -39,6 +49,22 @@ pub struct SampleSwitches {
     pub gated: bool,
 }
 
+impl SampleField {
+    /// The range an edit keeps the setting within; `None` for a place in the
+    /// sample (its length bounds it) and for a switch.
+    #[must_use]
+    pub const fn range(self) -> Option<(f64, f64)> {
+        match self {
+            Self::Gain => Some(GAIN_RANGE),
+            Self::Transpose => Some(TRANSPOSE_RANGE),
+            Self::Decay => Some(DECAY_RANGE),
+            Self::Attack => Some(ATTACK_RANGE),
+            Self::Hold => Some(HOLD_RANGE),
+            Self::Start | Self::End | Self::LoopStart | Self::LoopEnd | Self::Reverse | Self::Loop | Self::Gate => None,
+        }
+    }
+}
+
 impl SampleSwitches {
     /// Whether switch `field` is on; `None` for a field that is no switch.
     #[must_use]
@@ -69,8 +95,10 @@ impl KitSample {
 
     /// Set gain (dB), tune (semitones), decay, start, end, loop start, loop
     /// end, attack or hold (ms), or the reverse, gate or loop switch (1 or
-    /// 0); the message when it changed.
+    /// 0), kept within [`SampleField::range`]; the message when it changed,
+    /// which gives the value kept.
     pub fn set_value(&mut self, field: SampleField, value: f64) -> Option<String> {
+        let value = field.range().map_or(value, |(min, max)| value.clamp(min, max));
         let name = &self.display_name;
         let ms = |what: &str| Some(format!("{name}: {what} {value} ms"));
         match field {
@@ -290,6 +318,15 @@ mod tests {
         assert_eq!(s.set_value(SampleField::Loop, 1.0).as_deref(), Some("kick: loop on"));
         assert_eq!(s.set_value(SampleField::Loop, 0.7), None);
         assert!(s.looping);
+    }
+
+    #[test]
+    fn a_value_is_kept_within_its_range() {
+        let mut s = kick();
+        assert_eq!(s.set_value(SampleField::Gain, 40.0).as_deref(), Some("kick: gain +6.0 dB"));
+        assert_eq!(s.set_value(SampleField::Decay, 1.0).as_deref(), Some("kick: decay 20 ms"));
+        assert_eq!(s.set_value(SampleField::Hold, -5.0), None, "already 0");
+        assert!(s.set_value(SampleField::Start, 9000.0).is_some(), "a place has no range of its own");
     }
 
     #[test]
