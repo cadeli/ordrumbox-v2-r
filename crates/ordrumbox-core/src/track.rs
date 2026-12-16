@@ -1,7 +1,6 @@
 //! A track of a pattern: its parameters, its
 //! notes, and how it is loaded and saved.
 
-use std::collections::HashMap;
 use std::ops::RangeInclusive;
 
 use crate::auto_values::{AutoDensity, LineSeed};
@@ -16,7 +15,9 @@ use crate::note::{Note, decode_notes, encode_notes};
 use crate::num::round2;
 use crate::pattern::{DEFAULT_BEAT_COUNT, GROOVE_AMOUNT_RANGE};
 use crate::record::{Issue, JsonField, SetField, check_duplicate, out_of_range};
-use crate::steps::{MAX_BEATS, MAX_LOADED_BEATS, MAX_LOADED_STEPS, MAX_LOADED_STEPS_PER_BEAT, absolute_step};
+use crate::steps::{MAX_BEATS, MAX_LOADED_BEATS, MAX_LOADED_STEPS, MAX_LOADED_STEPS_PER_BEAT};
+
+mod compact;
 
 json_record! {
     /// One track. Table fields are saved only when they differ from their
@@ -220,11 +221,13 @@ const VALUE_RANGES: [(&str, f64, f64); 50] = [
     ("composeSeed", 0.0, 9999.0),
 ];
 
-/// Ranges of the compressor's settings: threshold (dBFS), ratio, attack
-/// and release (ms).
+/// Range of the compressor's threshold, dBFS.
 pub const COMP_THRESHOLD_DB_RANGE: (f64, f64) = (-60.0, 0.0);
+/// Range of the compressor's ratio.
 pub const COMP_RATIO_RANGE: (f64, f64) = (1.0, 20.0);
+/// Range of the compressor's attack, ms.
 pub const COMP_ATTACK_MS_RANGE: (f64, f64) = (0.1, 200.0);
+/// Range of the compressor's release, ms.
 pub const COMP_RELEASE_MS_RANGE: (f64, f64) = (10.0, 2000.0);
 /// Range of the sidechain ducking's release, ms.
 pub const DUCK_RELEASE_MS_RANGE: (f64, f64) = (10.0, 2000.0);
@@ -300,6 +303,12 @@ impl Track {
     /// A new track: `beat_count` beats at `steps_per_beat` (1 to
     /// [`MAX_STEPS_PER_BEAT`]), looping over its whole length, panned from its name, mono when it
     /// is a bass.
+    ///
+    /// # Panics
+    ///
+    /// When `steps_per_beat` is out of that range: callers pass a constant or
+    /// a value they have bounded.
+    #[must_use]
     pub fn new(name: &str, beat_count: i32, steps_per_beat: i32) -> Self {
         assert!((1..=MAX_STEPS_PER_BEAT).contains(&steps_per_beat), "steps per beat {steps_per_beat}");
         Self {
@@ -347,11 +356,13 @@ impl Track {
     }
 
     /// The hit variation amount (0–100) of a track in auto mode: its own, else the fallback.
+    #[must_use]
     pub fn auto_hit_amount(&self) -> f64 {
         self.auto_hit_variation.unwrap_or(AUTO_HIT_VARIATION_FALLBACK)
     }
 
     /// The note variation amount (0–100) of a track in auto mode: its own, else the fallback.
+    #[must_use]
     pub fn auto_note_amount(&self) -> f64 {
         self.auto_note_variation.unwrap_or(AUTO_NOTE_VARIATION_FALLBACK)
     }
@@ -364,6 +375,7 @@ impl Track {
 
     /// Whether `key` is a track setting an edit may change.
     /// A web-version key (`prob_pitch`, `velocity`…) counts as its current one.
+    #[must_use]
     pub fn is_setting(key: &str) -> bool {
         Self::canonical_key(key).is_some_and(|key| !NOT_SETTINGS.contains(&key))
     }
@@ -376,6 +388,7 @@ impl Track {
     }
 
     /// Bounds an edit clamps the numeric setting `key` to.
+    #[must_use]
     pub fn value_range(key: &str) -> Option<(f64, f64)> {
         let key = Self::canonical_key(key)?;
         VALUE_RANGES.iter().find(|(k, _, _)| *k == key).map(|&(_, min, max)| (min, max))
@@ -494,88 +507,11 @@ impl Track {
         }
         Value::Object(object)
     }
-}
 
-/// What a note sounds like, wherever it is:
-/// every field but its beat and step — its `stepPercent` included, as in
-/// the app every note has one, so only notes on the same step
-/// of their beat compare equal.
-fn audible_signature(note: &Note, steps_per_beat: i32) -> String {
-    let mut signature: Vec<String> = note
-        .table_fields()
-        .into_iter()
-        .filter(|(key, ..)| !matches!(*key, "beat" | "step"))
-        .map(|(key, value, _)| format!("{key}={}", value.to_json()))
-        .collect();
-    signature.push(format!("stepPercent={}", Value::from(note.step_percent(steps_per_beat)).to_json()));
-    signature.join(",")
-}
-
-impl Track {
     /// Whether a note of the track locks a parameter of its strip.
     #[must_use]
     pub fn has_locks(&self) -> bool {
         self.notes.iter().any(Note::has_lock)
-    }
-
-    /// Steps the track spans: its beats, widened to its last note.
-    fn step_length(&self) -> i64 {
-        let spb = self.steps_per_beat();
-        let last = self.notes.iter().map(|n| absolute_step(n.beat, n.step, spb) + 1).max().unwrap_or(0);
-        self.step_count().max(last)
-    }
-
-    /// The signatures of the notes on each step, `map` folding the steps.
-    fn step_signatures<'a>(
-        notes: impl Iterator<Item = &'a Note>,
-        spb: i32,
-        map: impl Fn(i64) -> i64,
-    ) -> HashMap<i64, String> {
-        let mut steps: HashMap<i64, Vec<String>> = HashMap::new();
-        for note in notes {
-            let step = map(absolute_step(note.beat, note.step, spb));
-            if step >= 0 {
-                steps.entry(step).or_default().push(audible_signature(note, spb));
-            }
-        }
-        steps
-            .into_iter()
-            .map(|(step, mut signatures)| {
-                signatures.sort();
-                (step, signatures.join("|"))
-            })
-            .collect()
-    }
-
-    /// Shorten the track to its shortest loop, when its notes repeat one
-    /// (the tools panel's Compact Tracks): the
-    /// loop point set, the notes past it removed, the rest sorted by step.
-    /// The loop is taken only when it removes a note. Whether it changed.
-    pub fn compact_loop(&mut self) -> bool {
-        let spb = self.steps_per_beat();
-        let total = self.step_length();
-        if total <= 1 || self.notes.is_empty() {
-            return false;
-        }
-        let current = self.loop_steps.map(i64::from).filter(|&l| l > 0).unwrap_or(total);
-        let step_of = |n: &Note| absolute_step(n.beat, n.step, spb);
-        let original = Self::step_signatures(self.notes.iter(), spb, |s| s);
-        let Some(loop_at) = (1..current).find(|&loop_at| {
-            let looped =
-                Self::step_signatures(self.notes.iter().filter(|n| step_of(n) < loop_at), spb, |s| s % loop_at);
-            (0..total).all(|step| original.get(&step) == looped.get(&(step % loop_at)))
-        }) else {
-            return false;
-        };
-        // A loop past every note (notes gathered at the track end) would
-        // only move the loop point: nothing to compact.
-        if self.notes.iter().all(|n| step_of(n) < loop_at) {
-            return false;
-        }
-        self.notes.retain(|n| step_of(n) < loop_at);
-        self.notes.sort_by_key(step_of);
-        self.loop_steps = Some(loop_at as i32);
-        true
     }
 }
 
@@ -633,7 +569,7 @@ mod tests {
     }
 
     #[test]
-    fn a_choke_group_is_read_written_and_bounded() {
+    fn a_damaged_lfo_is_reported() {
         let (_, issues) = load(r#"{"panLfo":{"freq":"fast","type":"sinus"},"volumeLfo":{"type":2,"min":0.2}}"#);
         assert_eq!(
             issues,
@@ -645,6 +581,10 @@ mod tests {
                 ),
             ]
         );
+    }
+
+    #[test]
+    fn a_choke_group_is_read_written_and_bounded() {
         let (track, issues) = load(r#"{"name":"OHH","chokeGroup":2}"#);
         assert_eq!((track.choke(), issues.len()), (Some(2), 0));
         assert_eq!(track.to_json().as_object().and_then(|o| o.get("chokeGroup").cloned()), Some(Value::Number(2.0)));
@@ -740,34 +680,5 @@ mod tests {
     fn rounds_mix_parameters() {
         let (track, _) = load(r#"{"name":"KICK","velocity":0.876,"filterFreq":1234.567,"filterQ":0.707}"#);
         assert_eq!(track.to_json().to_json(), r#"{"name":"KICK","volume":0.88,"filterCutoff":1234.57}"#);
-    }
-
-    /// A track of `beat_count` beats on a grid of `spb`, a note on each of `steps`.
-    fn with_notes(beat_count: i32, spb: i32, steps: impl IntoIterator<Item = i32>) -> Track {
-        let mut track = Track::new("KICK", beat_count, spb);
-        track.notes = steps.into_iter().map(|s| Note { beat: s / spb, step: s % spb, ..Note::default() }).collect();
-        track
-    }
-
-    #[test]
-    fn a_loop_may_last_a_fractional_number_of_ticks() {
-        // Every 4 steps at 5 a beat repeats (one `stepPercent` for all, so
-        // swing does not tell them apart). 4 steps are 76.8 ticks: the
-        // engine rounds each repeat from its own step, so the loop is exact.
-        let mut track = with_notes(8, 5, (0..40).step_by(4));
-        track.notes.iter_mut().for_each(|n| n.step_percent = Some(0.0));
-        assert!(track.compact_loop());
-        assert_eq!(track.loop_steps, Some(4));
-        assert_eq!(track.notes.len(), 1);
-    }
-
-    #[test]
-    fn a_loop_that_removes_no_note_is_not_set() {
-        // Notes gathered at the end: a loop just past them would repeat
-        // nothing, only move the loop point.
-        let mut track = with_notes(4, 4, [12, 13]);
-        let before = track.clone();
-        assert!(!track.compact_loop());
-        assert_eq!(track, before);
     }
 }
