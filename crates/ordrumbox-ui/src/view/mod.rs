@@ -204,8 +204,8 @@ pub use grid_place::GridPlace;
 #[cfg(test)]
 pub use header::SPECTRUM_TITLE;
 pub use header::{
-    GROOVE_AMOUNT_LABEL, HeaderCard, HeaderControls, LOGO_OPACITY, MACROS, MODES, SONG_BADGE, WAITING_BADGE,
-    after_badge, badge_chip, header_controls, right_badge_x,
+    GROOVE_AMOUNT_LABEL, HeaderCard, HeaderControls, LOGO_OPACITY, MACROS, SONG_BADGE, WAITING_BADGE, after_badge,
+    badge_chip, header_controls, right_badge_x,
 };
 pub use kit::{KIT_DESC_LINES, KIT_FACTS, KitLayout, KitView};
 pub(crate) use lane::{LaneBars, LaneGeometry, draw_lane, notes_at};

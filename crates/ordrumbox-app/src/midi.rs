@@ -14,7 +14,7 @@ use midir::{MidiIO, MidiInput, MidiInputConnection};
 use ordrumbox_engine::ClockMessage;
 use ordrumbox_ui::{MidiPort, Waker};
 
-use crate::midi_sync::Clock;
+use crate::midi_sync::{Clock, ClockRun};
 use crate::ring::Ring;
 
 /// A note on: its channel, key and velocity (0–1).
@@ -37,8 +37,8 @@ pub enum Event {
         controller: u8,
         value: u8,
     },
-    /// The machine whose clock is followed started (`true`) or stopped.
-    Clock(bool),
+    /// The machine whose clock is followed started or stopped.
+    Clock(ClockRun),
 }
 
 /// Notes the ring holds; past them the oldest wait and the newest are lost.
@@ -137,7 +137,7 @@ pub struct Input {
     _connection: MidiInputConnection<()>,
     /// Where its notes go: told here when some are lost.
     notes: Arc<Notes>,
-    pub name: String,
+    pub(crate) name: String,
 }
 
 impl Input {
@@ -158,10 +158,10 @@ impl std::fmt::Debug for Input {
 /// and to `ui` (then woken by `waker`), its timing messages to the clock.
 #[derive(Debug, Clone)]
 pub struct Routes {
-    pub notes: Arc<Notes>,
-    pub clock: Arc<Clock>,
-    pub ui: Sender<Event>,
-    pub waker: Waker,
+    pub(crate) notes: Arc<Notes>,
+    pub(crate) clock: Arc<Clock>,
+    pub(crate) ui: Sender<Event>,
+    pub(crate) waker: Waker,
 }
 
 /// Open the port `choice` names, its notes going to `routes.notes` and to

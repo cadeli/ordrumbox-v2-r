@@ -1,5 +1,6 @@
 //! A whole session, through the menus, and every knob of the editors undone.
 
+use super::super::session_chrome::EditorPane;
 use super::super::{Move, OverlayKey, Session};
 use super::{CALLBACK_FRAMES, KIT_KEYS, WINDOW, demo_session, draw, run};
 use crate::edge::Edge;
@@ -106,7 +107,7 @@ fn a_session_through_the_menus_draws_every_step() {
     }
     s.run(Command::TrackEditor);
     s.show_generation_tab();
-    assert!(s.chrome.panes.track_editor(false));
+    assert!(s.chrome.panes.is_shown(EditorPane::Track));
     draw(&mut s);
 
     // The kit editor, stopped (what is heard is the sample): a sample chosen

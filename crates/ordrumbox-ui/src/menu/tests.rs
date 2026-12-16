@@ -34,7 +34,7 @@ fn the_library_keeps_its_place_right_of_the_titles() {
 fn keyboard_skips_what_cannot_run() {
     let menus = menus(&state());
     let edit = menus.iter().position(|m| m.title == "Edit").unwrap();
-    let open = Open::new(&menus, edit, true);
+    let open = Open::with_first_item(&menus, edit);
     assert_eq!(open.command(&menus), Some(Command::Undo));
     // Redo, copy and paste cannot run: Quantize is the next, then Humanize, Select all, Preferences, MIDI controls, then Undo again.
     assert_eq!(open.step(&menus, 1).command(&menus), Some(Command::Quantize));
@@ -46,7 +46,7 @@ fn keyboard_skips_what_cannot_run() {
     let controls = preferences.step(&menus, 1);
     assert_eq!(controls.command(&menus), Some(Command::MidiControls));
     assert_eq!(controls.step(&menus, 1).command(&menus), Some(Command::Undo));
-    let file = Open::new(&menus, 0, true);
+    let file = Open::with_first_item(&menus, 0);
     // Save, Open project and Save project are greyed out: the first item highlighted is Save project as;
     // Export song needs a song.
     assert_eq!(file.command(&menus), Some(Command::SaveProjectAs));
@@ -58,7 +58,7 @@ fn keyboard_skips_what_cannot_run() {
 fn home_and_end_go_to_the_first_and_the_last_runnable_item() {
     let menus = menus(&state());
     let edit = menus.iter().position(|m| m.title == "Edit").unwrap();
-    let open = Open::new(&menus, edit, true).step(&menus, 1).step(&menus, 1);
+    let open = Open::with_first_item(&menus, edit).step(&menus, 1).step(&menus, 1);
     assert_eq!(open.step_to(&menus, Edge::Start).command(&menus), Some(Command::Undo));
     assert_eq!(open.step_to(&menus, Edge::End).command(&menus), Some(Command::MidiControls));
 }
@@ -67,7 +67,7 @@ fn home_and_end_go_to_the_first_and_the_last_runnable_item() {
 fn a_letter_skips_what_cannot_run() {
     let menus = menus(&state());
     let edit = menus.iter().position(|m| m.title == "Edit").unwrap();
-    let open = Open::new(&menus, edit, true);
+    let open = Open::with_first_item(&menus, edit);
     // Paste is greyed out: P goes to Preferences, in either case.
     assert_eq!(open.jump(&menus, 'p').command(&menus), Some(Command::Preferences));
     assert_eq!(open.jump(&menus, 'P').command(&menus), Some(Command::Preferences));

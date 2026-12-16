@@ -1,6 +1,7 @@
 //! The session drawn: the window split and what it shows, and the frame.
 
 use super::Session;
+use super::session_chrome::EditorPane;
 use super::session_overlay::Overlay;
 use super::session_types::{MainEditor, Workspace};
 use crate::action_log::LogLayout;
@@ -29,7 +30,7 @@ impl Session {
     /// The note editor is shown, under the grid or the piano roll: the
     /// views that edit notes.
     pub(crate) fn note_editor_shown(&self) -> bool {
-        self.chrome.panes.note_editor()
+        self.chrome.panes.is_shown(EditorPane::Note)
             && !self.kit_editor.is_open()
             && matches!(self.workspace, Workspace::Grid | Workspace::PianoRoll)
     }
@@ -39,7 +40,7 @@ impl Session {
         view::Shown {
             track_editor: self.is_track_editor_shown(),
             grid: self.is_grid_shown(),
-            note_editor: self.chrome.panes.note_editor(),
+            note_editor: self.chrome.panes.is_shown(EditorPane::Note),
         }
     }
 

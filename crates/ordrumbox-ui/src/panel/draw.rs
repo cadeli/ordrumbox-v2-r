@@ -2,6 +2,7 @@
 
 use super::shapes::{draw_arrow, draw_label_in, draw_mirrored, draw_wave};
 use super::*;
+use crate::canvas::Direction;
 
 fn fill_circle(canvas: &mut Canvas, cx: i32, cy: i32, r: i32, color: Rgb) {
     for dy in -r..=r {
@@ -331,9 +332,9 @@ fn draw_spin(canvas: &mut Canvas, r: Rect, room: StepperRoom, scale: Scale) -> R
     let t = scale.px();
     let [down, screen, up] = spin_parts(r, scale);
     framed(canvas, screen, t, theme::screen());
-    for (button, points_up, live) in [(up, true, room.up), (down, false, room.down)] {
+    for (button, direction, live) in [(up, Direction::Up, room.up), (down, Direction::Down, room.down)] {
         fill(canvas, button.inset(t), theme::cell());
-        draw_arrow(canvas, button, points_up, if live { theme::text() } else { theme::muted() }, scale);
+        draw_arrow(canvas, button, direction, if live { theme::text() } else { theme::muted() }, scale);
     }
     screen.inset(2 * t)
 }

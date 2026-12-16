@@ -11,7 +11,7 @@ use crate::scale::Scale;
 /// A pixel colour, `0x00RRGGBB` (the softbuffer format).
 pub type Rgb = u32;
 
-/// Which way a shape grows from its baseline on the screen.
+/// Which way a shape grows from its baseline, or points, on the screen.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Direction {
     Up,

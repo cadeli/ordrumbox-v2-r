@@ -9,6 +9,7 @@
 
 use super::shapes::{draw_arrow, draw_label_in, draw_label_under, draw_wave};
 use super::*;
+use crate::canvas::Direction;
 use crate::control::Style;
 
 mod rows;
@@ -312,11 +313,11 @@ fn draw_spin(canvas: &mut Canvas, r: Rect, (labels, selected): (&[String], usize
     } else {
         draw_wave(canvas, inside, curve, t, LCD_TEXT);
     }
-    let live = [(up, true, selected + 1 < labels.len()), (down, false, selected > 0)];
-    for (button, points_up, live) in live {
+    let live = [(up, Direction::Up, selected + 1 < labels.len()), (down, Direction::Down, selected > 0)];
+    for (button, direction, live) in live {
         let b = Rect::new(button.x + t, button.y + t, button.w - t, button.h - 2 * t);
         fill_rounded(canvas, b, cards.key, t);
-        draw_arrow(canvas, b, points_up, if live { cards.label } else { cards.label_dim }, s);
+        draw_arrow(canvas, b, direction, if live { cards.label } else { cards.label_dim }, s);
     }
 }
 

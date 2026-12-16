@@ -52,16 +52,18 @@ all:
 const PRESETS_FILE: &str = "assets/data/synth_presets.json";
 const KITS_FOLDER: &str = "assets/kits";
 const KITS_FILE: &str = "assets/data/kits.json";
+
 /// The options after a command's positional arguments.
 #[derive(Debug, Default)]
 pub(crate) struct Options {
     pub(crate) positional: Vec<String>,
-    pub(crate) all: bool,
+    /// Given with `--all`: every preset rather than those named.
+    pub(crate) wants_all: bool,
     pub(crate) presets: Option<PathBuf>,
     pub(crate) kits: Option<PathBuf>,
     pub(crate) kits_file: Option<PathBuf>,
-    /// Given with `--bpm`: a mix is checked on a grid only when asked.
-    pub(crate) bpm_given: bool,
+    /// The tempo given with `--bpm`: a mix is checked on a grid only when asked.
+    pub(crate) grid_bpm: Option<f64>,
     pub(crate) json: Option<PathBuf>,
     pub(crate) svg: Option<PathBuf>,
     /// Given with `--wav`: where `preset` writes its notes.
@@ -69,7 +71,7 @@ pub(crate) struct Options {
     pub(crate) note_text: Option<String>,
     pub(crate) settings: NoteSettings,
     /// Given with `--write`: `fix` only lists its repairs unless asked.
-    pub(crate) write: bool,
+    pub(crate) wants_write: bool,
     pub(crate) fix: FixSettings,
 }
 
@@ -122,16 +124,17 @@ fn note_ratio(text: &str) -> Result<f64, String> {
     Ok(semitone_ratio(f64::from(midi) - C3_KEY))
 }
 
+/// The options of `arguments`, or what is wrong with them (with the usage).
 pub(crate) fn parse_options(arguments: &[String]) -> Result<Options, String> {
     let mut options = Options::default();
     let mut iter = arguments.iter();
     while let Some(argument) = iter.next() {
         if argument == "--all" {
-            options.all = true;
+            options.wants_all = true;
             continue;
         }
         if argument == "--write" {
-            options.write = true;
+            options.wants_write = true;
             continue;
         }
         if !argument.starts_with("--") {
@@ -155,7 +158,7 @@ pub(crate) fn parse_options(arguments: &[String]) -> Result<Options, String> {
             "--pan" => settings.pan = number_in(argument, value, -1.0..=1.0)?,
             "--bpm" => {
                 settings.bpm = number_in(argument, value, 1.0..=999.0)?;
-                options.bpm_given = true;
+                options.grid_bpm = Some(settings.bpm);
             }
             // Whole and within 1–64: the cast is exact.
             "--steps-per-beat" => settings.steps_per_beat = whole_in(argument, value, 1.0..=64.0)? as i32,
@@ -206,7 +209,7 @@ mod tests {
         assert!(parse(&["--bpm"]).is_err());
         assert!(parse(&["--nope", "1"]).is_err());
         let fix = parse(&["kits", "--write", "--peak", "keep", "--highpass", "80"]).unwrap();
-        assert!(fix.write);
+        assert!(fix.wants_write);
         assert_eq!((fix.fix.peak_db, fix.fix.highpass_hz), (None, Some(80.0)));
         assert_eq!(parse(&["--peak", "-6"]).unwrap().fix.peak_db, Some(-6.0));
         assert!(parse(&["--peak", "3"]).is_err());

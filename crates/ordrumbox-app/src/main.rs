@@ -169,8 +169,8 @@ impl App {
                 midi::Event::Control { channel, controller, value } => {
                     self.ui.session.midi_control(channel, controller, value)
                 }
-                midi::Event::Clock(running) => {
-                    self.ui.session.set_clock_running(running);
+                midi::Event::Clock(run) => {
+                    self.ui.session.set_clock_running(run == midi_sync::ClockRun::Started);
                     true
                 }
             };

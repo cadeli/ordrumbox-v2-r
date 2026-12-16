@@ -260,7 +260,7 @@ impl Session {
 
     /// The tooltip of the clip or the lane's step under the mouse.
     pub(super) fn draw_song_tooltip(&self, canvas: &mut Canvas, scale: Scale) {
-        if self.chrome.covered() {
+        if self.chrome.is_covered() {
             return;
         }
         if let Some(text) = self.lane_tooltip() {

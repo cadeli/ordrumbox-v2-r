@@ -3,6 +3,7 @@
 //! sounds assigned to a pattern's tracks. Each one is an undo step named by
 //! its control.
 
+use super::session_chrome::EditorPane;
 use super::session_selection::DetachedNote;
 use ordrumbox_core::SoundChoice;
 use ordrumbox_core::arp::ArpDirection;
@@ -26,15 +27,14 @@ use std::time::Instant;
 impl Session {
     /// View > Track editor.
     pub fn toggle_track_editor(&mut self) {
-        let in_song = self.song_view_open();
-        self.chrome.panes.toggle_track_editor(in_song);
+        self.chrome.panes.toggle(self.track_editor_pane());
         self.chrome.widgets.focus = None;
         self.chrome.widgets.close_dropdown();
     }
 
     /// View > Note editor.
     pub fn toggle_note_editor(&mut self) {
-        self.chrome.panes.toggle_note_editor();
+        self.chrome.panes.toggle(EditorPane::Note);
         self.chrome.widgets.focus = None;
         self.chrome.widgets.close_dropdown();
     }

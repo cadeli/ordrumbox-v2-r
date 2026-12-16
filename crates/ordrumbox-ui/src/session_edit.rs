@@ -3,7 +3,7 @@
 //! new patterns and their removal, and copy and paste.
 
 use super::session_labels::beat_label;
-use super::session_selection::{Clipboard, NoteFocus};
+use super::session_selection::{Clipboard, CopyScope, NoteFocus};
 use super::session_types::Move;
 use super::{Session, Switch};
 use crate::track_state::TrackState;
@@ -423,17 +423,19 @@ impl Session {
 
     /// Ctrl+C: the notes of the zone, else of the cursor step (with Shift,
     /// or no cursor: the track).
-    pub fn copy(&mut self, track: bool) {
-        if !track && self.piano_roll_open() {
+    pub fn copy(&mut self, scope: CopyScope) {
+        if scope == CopyScope::Step && self.piano_roll_open() {
             return self.roll_copy();
         }
-        if !track && let Some(zone) = self.selection.zone {
+        if scope == CopyScope::Step
+            && let Some(zone) = self.selection.zone
+        {
             return self.copy_zone(&zone);
         }
         let Some(t) = self.focus_track() else { return };
         let Some(source) = self.track(t).cloned() else { return };
         let name = source.name.clone();
-        if track || self.selection.cursor.is_none() {
+        if scope == CopyScope::Track || self.selection.cursor.is_none() {
             self.message = format!("copied track \"{name}\" ({})", count_label(source.notes.len(), "note"));
             self.selection.clipboard = Some(Clipboard::Track(Box::new(source)));
         } else if let Some(c) = self.selection.cursor {
@@ -446,7 +448,7 @@ impl Session {
 
     /// Ctrl+V: the copied step or zone at the cursor, or the copied track
     /// after the focused one (with Shift, only a track).
-    pub fn paste(&mut self, track_only: bool) {
+    pub fn paste(&mut self, scope: CopyScope) {
         let p = self.pattern_index;
         match self.selection.clipboard.clone() {
             None => self.message = "clipboard is empty".into(),
@@ -460,7 +462,7 @@ impl Session {
                     Err(e) => self.message = e,
                 }
             }
-            Some(Clipboard::Step(_) | Clipboard::Block(_) | Clipboard::Roll(_)) if track_only => {
+            Some(Clipboard::Step(_) | Clipboard::Block(_) | Clipboard::Roll(_)) if scope == CopyScope::Track => {
                 self.message = "no track copied".into();
             }
             Some(Clipboard::Roll(block)) if self.piano_roll_open() => self.roll_paste(&block),

@@ -62,18 +62,18 @@ impl Session {
             {
                 self.status.push(store::failed("settings not saved", path, e));
             }
-            self.check_updates(false);
+            self.check_updates(update::CheckOrigin::Startup);
         }
     }
 
-    /// Start a check (`manual`: asked from Help, its outcome always told).
-    pub(super) fn check_updates(&mut self, manual: bool) {
+    /// Start a check, from Help (its outcome always told) or at start.
+    pub(super) fn check_updates(&mut self, origin: update::CheckOrigin) {
         let Some(waker) = &self.updates.waker else {
             self.message = "update check not available".into();
             return;
         };
-        self.updates.check = Some(update::Check::start(manual, waker));
-        if manual {
+        self.updates.check = Some(update::Check::start(origin, waker));
+        if origin == update::CheckOrigin::Help {
             self.message = "checking for updates...".into();
         }
     }

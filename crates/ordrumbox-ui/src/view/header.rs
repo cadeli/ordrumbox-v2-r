@@ -32,11 +32,6 @@ pub const SPECTRUM_TITLE: &str = "SPECTRUM";
 /// (`spectrum_bars.rs`), a compact meter beside the other cards.
 const SPECTRUM_W: i32 = 96;
 
-/// The mode switch's labels: what the window edits and plays. The one
-/// chosen is also the badge at the right end of the PLAY card's band: what
-/// PLAY, Space, BPM and REC act on, whatever the view.
-pub const MODES: [&str; 2] = ["PATT", "SONG"];
-
 /// A badge's padding round its word, across and down, and the space after
 /// it (at scale 1).
 const BADGE_PAD_X: i32 = 3;

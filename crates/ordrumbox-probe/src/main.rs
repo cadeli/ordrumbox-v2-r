@@ -126,7 +126,7 @@ fn run_presets(arguments: &[String]) -> Result<(), String> {
     let path = options.presets_file()?;
     let value = read_json(&path)?;
     let presets = SynthPresets::from_json(&value).map_err(failed_at(&path))?;
-    let names: Vec<String> = if options.all {
+    let names: Vec<String> = if options.wants_all {
         presets.keys().iter().map(|&key| key.to_owned()).collect()
     } else {
         options.positional.clone()
@@ -220,7 +220,7 @@ fn run_mixes(arguments: &[String]) -> Result<(), String> {
         return Err(format!("give WAV files\n\n{USAGE}"));
     }
     let settings = options.settings;
-    let step_ms = options.bpm_given.then(|| note_seconds(settings.bpm, settings.steps_per_beat) * 1000.0);
+    let step_ms = options.grid_bpm.map(|bpm| note_seconds(bpm, settings.steps_per_beat) * 1000.0);
     let mut sounds = Vec::new();
     for (file, name) in options.positional.iter().zip(unique_names(&options.positional)) {
         let buffer = read_wav(Path::new(file))?;
@@ -273,12 +273,12 @@ fn run_fix(arguments: &[String]) -> Result<(), String> {
             continue;
         }
         fixed_count += 1;
-        if options.write {
+        if options.wants_write {
             let bytes = wav::encode_pcm16(&fixed.buffer).map_err(failed_at(file))?;
             fs::write(file, bytes).map_err(failed_at(file))?;
         }
     }
-    let outcome = if options.write || fixed_count == 0 { "" } else { ": give --write to save them" };
+    let outcome = if options.wants_write || fixed_count == 0 { "" } else { ": give --write to save them" };
     println!("{fixed_count} of {} files to repair{outcome}", files.len());
     Ok(())
 }
@@ -350,7 +350,7 @@ fn run_tables(arguments: &[String]) -> Result<(), String> {
     }
     let text = to_rust(&tables);
     let file = in_checkout(DATA_FOLDER, "--kits")?.join(DATA_FILE);
-    if options.write {
+    if options.wants_write {
         return fs::write(&file, text).map_err(failed_at(&file));
     }
     let current = fs::read_to_string(&file).map_err(failed_at(&file))?;

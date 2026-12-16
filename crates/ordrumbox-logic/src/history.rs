@@ -47,30 +47,47 @@ pub enum Change {
     Synths { before: Option<Object>, after: Option<Object> },
 }
 
+/// Which way a step is walked.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Way {
+    Undo,
+    Redo,
+}
+
+impl Way {
+    /// The side of a change this way leads to: `before` on undo, `after` on redo.
+    fn side<T>(self, before: T, after: T) -> T {
+        match self {
+            Self::Undo => before,
+            Self::Redo => after,
+        }
+    }
+}
+
 impl Change {
-    fn apply(&self, target: Target<'_>, undo: bool) {
+    fn apply(&self, target: Target<'_>, way: Way) {
         let Target { library, selected_song } = target;
         match self {
             Self::Pattern { index, before, after } => {
                 if let Some(slot) = library.patterns.get_mut(*index) {
-                    *slot = if undo { before } else { after }.as_ref().clone();
+                    *slot = way.side(before, after).as_ref().clone();
                 }
             }
-            Self::Patterns { before, after } => library.patterns = if undo { before } else { after }.clone(),
+            Self::Patterns { before, after } => library.patterns = way.side(before, after).clone(),
             Self::Songs { before, after, select } => {
-                library.songs = if undo { before } else { after }.clone();
+                library.songs = way.side(before, after).clone();
                 if let Some((on_undo, on_redo)) = select {
-                    *selected_song = if undo { *on_undo } else { *on_redo };
+                    *selected_song = way.side(*on_undo, *on_redo);
                 }
             }
             Self::Library { before, after, select: (on_undo, on_redo) } => {
-                *library = if undo { before } else { after }.as_ref().clone();
-                *selected_song = if undo { *on_undo } else { *on_redo };
+                *library = way.side(before, after).as_ref().clone();
+                *selected_song = way.side(*on_undo, *on_redo);
             }
-            Self::Tempo { before, after } => library.bpm = if undo { *before } else { *after },
-            Self::Kit { before, after } => library.kit = if undo { before } else { after }.clone(),
-            Self::Info { before, after } => library.info = if undo { before } else { after }.clone(),
-            Self::Synths { before, after } => library.synths = if undo { before } else { after }.clone(),
+            Self::Tempo { before, after } => library.bpm = way.side(*before, *after),
+            Self::Kit { before, after } => library.kit = way.side(before, after).clone(),
+            Self::Info { before, after } => library.info = way.side(before, after).clone(),
+            Self::Synths { before, after } => library.synths = way.side(before, after).clone(),
         }
     }
 
@@ -175,7 +192,7 @@ impl History {
     /// Revert the last step on `target`; its description.
     pub fn undo(&mut self, target: Target<'_>) -> Option<String> {
         let step = self.past.pop_back()?;
-        step.change.apply(target, true);
+        step.change.apply(target, Way::Undo);
         let desc = step.desc.clone();
         self.future.push(step);
         Some(desc)
@@ -184,7 +201,7 @@ impl History {
     /// Apply the last undone step again on `target`; its description.
     pub fn redo(&mut self, target: Target<'_>) -> Option<String> {
         let mut step = self.future.pop()?;
-        step.change.apply(target, false);
+        step.change.apply(target, Way::Redo);
         let desc = step.desc.clone();
         step.coalesce_key = None; // a redone step never absorbs the next edit
         self.past.push_back(step);

@@ -18,7 +18,7 @@ impl Ui {
         let s = &mut self.session;
         let open = s.open_menu();
         s.close_overlay();
-        s.set_menu(if open.is_some() { None } else { Some(menu::Open::new(&s.menus(), 0, true)) });
+        s.set_menu(if open.is_some() { None } else { Some(menu::Open::with_first_item(&s.menus(), 0)) });
         true
     }
 
@@ -35,7 +35,7 @@ impl Ui {
         let menus = s.menus();
         let Some(menu) = menus.iter().position(|m| menu_letter(m.title, i)) else { return false };
         s.close_overlay();
-        s.set_menu(Some(menu::Open::new(&menus, menu, true)));
+        s.set_menu(Some(menu::Open::with_first_item(&menus, menu)));
         true
     }
 

@@ -7,6 +7,7 @@
 use std::path::Path;
 
 use super::Session;
+use super::session_chrome::EditorPane;
 use super::session_types::{PlayMode, Workspace};
 use crate::store;
 use ordrumbox_core::json::{Object, Value};
@@ -134,8 +135,8 @@ impl Session {
             };
             if shown != self.panel_shown(panel) {
                 match panel {
-                    EditorPanel::Track => self.chrome.panes.toggle_track_editor(false),
-                    EditorPanel::SongTrack => self.chrome.panes.toggle_track_editor(true),
+                    EditorPanel::Track => self.chrome.panes.toggle(EditorPane::Track),
+                    EditorPanel::SongTrack => self.chrome.panes.toggle(EditorPane::SongTrack),
                     EditorPanel::Note => self.toggle_note_editor(),
                     EditorPanel::Kit => self.toggle_kit_editor(),
                 }
@@ -187,9 +188,9 @@ impl Session {
     /// Whether `panel` is shown.
     fn panel_shown(&self, panel: EditorPanel) -> bool {
         match panel {
-            EditorPanel::Track => self.chrome.panes.track_editor(false),
-            EditorPanel::SongTrack => self.chrome.panes.track_editor(true),
-            EditorPanel::Note => self.chrome.panes.note_editor(),
+            EditorPanel::Track => self.chrome.panes.is_shown(EditorPane::Track),
+            EditorPanel::SongTrack => self.chrome.panes.is_shown(EditorPane::SongTrack),
+            EditorPanel::Note => self.chrome.panes.is_shown(EditorPane::Note),
             EditorPanel::Kit => self.kit_editor.is_open(),
         }
     }
@@ -302,7 +303,7 @@ mod tests {
             ]
         );
         assert_eq!((s.pattern_index, s.editor.selected_song(), s.workspace), (0, 0, Workspace::Grid));
-        assert!(!s.chrome.panes.track_editor(false), "what is right is used");
+        assert!(!s.chrome.panes.is_shown(EditorPane::Track), "what is right is used");
         std::fs::write(&path, r#"{"resume":1}"#).unwrap();
         let mut s = session(&path);
         s.load_resume();

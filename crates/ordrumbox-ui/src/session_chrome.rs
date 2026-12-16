@@ -185,69 +185,76 @@ pub(super) enum GridHold {
     Bar(crate::view::BarHold),
 }
 
+/// A panel the window shows or folds around the main view.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum EditorPane {
+    /// The track editor, on the right.
+    Track,
+    /// The same beside the song panel, folded until asked for: it does not
+    /// act on the arrangement.
+    SongTrack,
+    /// The note editor, under the grid and the piano roll.
+    Note,
+}
+
 /// Which panels the window shows around the main view.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Panes {
-    /// The track editor, on the right.
-    track_editor: bool,
-    /// The same beside the song panel, folded until asked for: it does not
-    /// act on the arrangement.
-    song_track_editor: bool,
-    /// The note editor, under the grid and the piano roll.
-    note_editor: bool,
+    is_track_editor_shown: bool,
+    is_song_track_editor_shown: bool,
+    is_note_editor_shown: bool,
 }
 
 impl Default for Panes {
     fn default() -> Self {
-        Self { track_editor: true, song_track_editor: false, note_editor: true }
+        Self { is_track_editor_shown: true, is_song_track_editor_shown: false, is_note_editor_shown: true }
     }
 }
 
 impl Panes {
-    /// The track editor is shown (`in_song`: beside the song panel).
-    pub(super) const fn track_editor(self, in_song: bool) -> bool {
-        if in_song { self.song_track_editor } else { self.track_editor }
-    }
-
-    pub(super) const fn note_editor(self) -> bool {
-        self.note_editor
-    }
-
-    pub(super) const fn toggle_track_editor(&mut self, in_song: bool) {
-        if in_song {
-            self.song_track_editor = !self.song_track_editor;
-        } else {
-            self.track_editor = !self.track_editor;
+    const fn shown_mut(&mut self, pane: EditorPane) -> &mut bool {
+        match pane {
+            EditorPane::Track => &mut self.is_track_editor_shown,
+            EditorPane::SongTrack => &mut self.is_song_track_editor_shown,
+            EditorPane::Note => &mut self.is_note_editor_shown,
         }
     }
 
-    pub(super) const fn toggle_note_editor(&mut self) {
-        self.note_editor = !self.note_editor;
+    /// Whether `pane` is shown.
+    pub(super) const fn is_shown(self, pane: EditorPane) -> bool {
+        match pane {
+            EditorPane::Track => self.is_track_editor_shown,
+            EditorPane::SongTrack => self.is_song_track_editor_shown,
+            EditorPane::Note => self.is_note_editor_shown,
+        }
     }
 
-    pub(super) const fn show_track_editor(&mut self, in_song: bool) {
-        if in_song {
-            self.song_track_editor = true;
-        } else {
-            self.track_editor = true;
-        }
+    /// `pane` folded if shown, else shown.
+    pub(super) const fn toggle(&mut self, pane: EditorPane) {
+        let shown = self.shown_mut(pane);
+        *shown = !*shown;
+    }
+
+    /// `pane` shown.
+    pub(super) const fn show(&mut self, pane: EditorPane) {
+        *self.shown_mut(pane) = true;
     }
 
     /// The compact view: the grid alone, the track editor and the note
     /// editor folded away.
     pub(super) const fn fold_editors(&mut self) {
-        self.track_editor = false;
-        self.song_track_editor = false;
-        self.note_editor = false;
+        self.is_track_editor_shown = false;
+        self.is_song_track_editor_shown = false;
+        self.is_note_editor_shown = false;
     }
 
     /// The simple view, folded; again, both editors shown.
     const fn toggle_simple_view(&mut self) {
-        if self.track_editor || self.note_editor {
+        if self.is_track_editor_shown || self.is_note_editor_shown {
             self.fold_editors();
         } else {
-            self.track_editor = true;
-            self.note_editor = true;
+            self.is_track_editor_shown = true;
+            self.is_note_editor_shown = true;
         }
     }
 }
@@ -339,7 +346,7 @@ impl Chrome {
     }
 
     /// A menu, a popup or an overlay takes the pointer from the panels under it.
-    pub(super) fn covered(&self) -> bool {
+    pub(super) fn is_covered(&self) -> bool {
         self.menu.is_some() || self.widgets.is_popup_open() || self.overlay.is_some()
     }
 

@@ -151,7 +151,7 @@ impl Session {
     /// The bubble over the lane: the value being painted, else the value of
     /// the bar under the pointer; whether one was drawn.
     pub(super) fn draw_lane_tooltip(&self, canvas: &mut Canvas, scale: Scale) -> bool {
-        if self.chrome.covered() {
+        if self.chrome.is_covered() {
             return false;
         }
         if self.piano_roll_open() {

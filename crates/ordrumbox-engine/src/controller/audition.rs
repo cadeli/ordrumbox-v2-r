@@ -67,7 +67,7 @@ impl Controller {
     /// Post `pass` to sound at once, kept here until the engine is done with it.
     fn post_preview(&mut self, pass: Pass) {
         let pass = Arc::new(pass);
-        release(&mut self.previews, false);
+        release(&mut self.previews);
         self.previews.push_back(pass.clone());
         lock(&self.link.inbox).preview = Some(pass);
     }

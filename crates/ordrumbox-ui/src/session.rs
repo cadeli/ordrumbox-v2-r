@@ -44,6 +44,7 @@ use session_chrome::Chrome;
 use session_generators::Generators;
 use session_playback::Playback;
 use session_saving::Saving;
+pub use session_selection::CopyScope;
 use session_selection::Selection;
 
 #[path = "session_chrome.rs"]

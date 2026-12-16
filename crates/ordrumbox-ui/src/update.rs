@@ -195,17 +195,25 @@ fn fetch() -> Result<Answer, String> {
     }
 }
 
+/// Who started a check.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CheckOrigin {
+    /// Help > Check for updates: its outcome is always told.
+    Help,
+    /// The start of the program, when one is due: only a newer release is told.
+    Startup,
+}
+
 /// A check under way.
 #[derive(Debug)]
 pub struct Check {
     receiver: Receiver<Outcome>,
-    /// Asked from Help (its outcome is always told).
-    manual: bool,
+    origin: CheckOrigin,
 }
 
 impl Check {
     /// Start a check on a thread of its own.
-    pub fn start(manual: bool, waker: &Waker) -> Self {
+    pub fn start(origin: CheckOrigin, waker: &Waker) -> Self {
         let (sender, receiver) = mpsc::channel();
         let waker = waker.clone();
         thread::spawn(move || {
@@ -214,13 +222,13 @@ impl Check {
                 waker.wake();
             }
         });
-        Self { receiver, manual }
+        Self { receiver, origin }
     }
 
     /// Whether it was asked from Help.
     #[must_use]
     pub fn is_manual(&self) -> bool {
-        self.manual
+        self.origin == CheckOrigin::Help
     }
 
     /// Its outcome, once there is one.

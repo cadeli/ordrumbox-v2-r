@@ -423,7 +423,7 @@ impl Session {
     /// The bubble over a note: the drag's value (the gauge), else the hovered
     /// note's tooltip.
     pub(super) fn draw_roll_tooltip(&self, canvas: &mut Canvas, scale: Scale) {
-        if self.chrome.covered() {
+        if self.chrome.is_covered() {
             return;
         }
         let size = (canvas.width(), canvas.height(), scale);

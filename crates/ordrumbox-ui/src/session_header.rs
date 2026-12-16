@@ -10,6 +10,7 @@ use ordrumbox_core::steps::MAX_BEATS;
 use ordrumbox_core::{Pattern, num, song};
 
 use super::Session;
+use super::session_chrome::EditorPane;
 use super::session_panel::PanelLayout;
 use super::session_types::{PlayMode, Workspace};
 use crate::canvas::{Canvas, Rgb, fit};
@@ -112,7 +113,7 @@ impl Session {
             let right = r.right() - TITLE_PAD * s;
             match card {
                 HeaderCard::Transport => {
-                    let word = view::MODES[usize::from(self.is_song_mode())];
+                    let word = self.mode.label();
                     push_badge(layout, (view::right_badge_x(right, word, s), y), word, Some(theme::ACCENT), s);
                 }
                 HeaderCard::Pattern if waiting.is_some() => {
@@ -199,7 +200,7 @@ impl Session {
         }
         let panels = [
             (PANEL_BUTTONS[0], c.track_editor, self.is_track_editor_shown()),
-            (PANEL_BUTTONS[1], c.note_editor, self.chrome.panes.note_editor()),
+            (PANEL_BUTTONS[1], c.note_editor, self.chrome.panes.is_shown(EditorPane::Note)),
         ];
         for ((label, command), rect, on) in panels {
             layout.items.push(Item::new(
@@ -214,9 +215,8 @@ impl Session {
     /// the band, PANIC, the metronome and tap tempo.
     fn transport_items(&self, layout: &mut PanelLayout, c: &HeaderControls) {
         let song = self.is_song_mode();
-        let modes = [PlayMode::Pattern, PlayMode::Song];
-        for ((rect, label), mode) in c.mode.iter().zip(view::MODES).zip(modes) {
-            let kind = Kind::Nav { label: label.into(), active: song == (mode == PlayMode::Song) };
+        for (rect, mode) in c.mode.iter().zip(PlayMode::ALL) {
+            let kind = Kind::Nav { label: mode.label().into(), active: mode == self.mode };
             layout.items.push(Item::new(Some(Id::Mode(mode)), *rect, kind));
         }
         let kind = Kind::Transport { playing: self.is_playing() };
@@ -330,7 +330,7 @@ mod tests {
         for (i, title) in titles.iter().enumerate() {
             assert!(!titles[..i].contains(title), "{title} twice");
             assert!(![view::WAITING_BADGE, view::SONG_BADGE].contains(title), "{title} is a badge");
-            assert!(!view::MODES.contains(title), "{title} is a mode");
+            assert!(!PlayMode::ALL.map(PlayMode::label).contains(title), "{title} is a mode");
         }
         for song_view in [false, true] {
             for card in HeaderCard::ALL {
@@ -411,8 +411,9 @@ mod tests {
             assert!(band(r).contains_rect(chip), "scale {s}");
             assert!(view::after_badge(x, view::SONG_BADGE, s) > chip.right(), "scale {s}");
             // Right badges, clear of the titles they share a band with.
+            let modes = PlayMode::ALL.map(PlayMode::label);
             for (card, words) in
-                [(HeaderCard::Transport, &view::MODES[..]), (HeaderCard::Pattern, &[view::WAITING_BADGE][..])]
+                [(HeaderCard::Transport, &modes[..]), (HeaderCard::Pattern, &[view::WAITING_BADGE][..])]
             {
                 let r = c.card(card);
                 let title_end = c.title_x(card, TITLE_PAD * s) + text_width(card.title(), s);

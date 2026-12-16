@@ -2,6 +2,8 @@
 //! command runs.
 // audit: allow(function size): `run` is a flat `match`, a line a command, which the compiler checks is complete.
 
+use super::CopyScope;
+use super::session_chrome::EditorPane;
 use super::session_confirm::Pending;
 use super::session_note_tool::Tool;
 use super::session_overlay::Overlay;
@@ -11,6 +13,7 @@ use crate::menu::{Command, FocusTrack, MenuState};
 use crate::panel::Id;
 use crate::picker::{Export, Purpose};
 use crate::song_button::SongButton;
+use crate::view::NoticeButton;
 use crate::{menu, store};
 use ordrumbox_logic::generate::MelodicKind;
 
@@ -58,7 +61,7 @@ impl Session {
             kit_index: self.kit_index,
             kit_editor: self.kit_editor.is_open(),
             track_editor: self.is_track_editor_shown(),
-            note_editor: self.chrome.panes.note_editor(),
+            note_editor: self.chrome.panes.is_shown(EditorPane::Note),
             grid: self.is_grid_shown(),
             show_toasts: !self.flash.hidden,
             song_view: self.song_view_open(),
@@ -156,11 +159,11 @@ impl Session {
             C::Quit => self.program.quit = true,
             C::Undo => self.undo(),
             C::Redo => self.redo(),
-            C::CopyStep => self.copy(false),
-            C::CopyTrack => self.copy(true),
+            C::CopyStep => self.copy(CopyScope::Step),
+            C::CopyTrack => self.copy(CopyScope::Track),
             C::Cut => self.cut(),
-            C::Paste => self.paste(false),
-            C::PasteTrack => self.paste(true),
+            C::Paste => self.paste(CopyScope::Step),
+            C::PasteTrack => self.paste(CopyScope::Track),
             C::ClearStep => self.delete_step(),
             C::ToggleAccent => self.toggle_accent(),
             C::SelectAll => self.select_all(),
@@ -211,9 +214,14 @@ impl Session {
             C::ResumeAutomation => self.resume_automation(),
             C::PreviousSong => self.step_song(-1),
             C::NextSong => self.step_song(1),
-            C::Mute | C::Solo => {
+            C::Mute => {
                 if let Some(t) = self.focus_track() {
-                    self.switch_track(t, if command == C::Mute { Switch::Mute } else { Switch::Solo });
+                    self.switch_track(t, Switch::Mute);
+                }
+            }
+            C::Solo => {
+                if let Some(t) = self.focus_track() {
+                    self.switch_track(t, Switch::Solo);
                 }
             }
             C::NewGeneratedPattern => self.generate_pattern(),
@@ -269,7 +277,7 @@ impl Session {
             C::Shortcuts => self.chrome.overlay = Some(Overlay::Shortcuts { scroll: 0 }),
             C::About => self.chrome.overlay = Some(Overlay::About(self.about())),
             C::Manual => self.open_manual(),
-            C::FactoryReset => self.chrome.overlay = Some(Overlay::FactoryReset { yes: false }),
+            C::FactoryReset => self.chrome.overlay = Some(Overlay::FactoryReset { focus: NoticeButton::Keep }),
             C::ExportLibrary => self.open_export(Export::Library),
             C::ImportLibrary => self.open_picker(Purpose::ImportLibrary),
             C::StarterLibrary => self.ask(Pending::StarterLibrary),
@@ -279,7 +287,7 @@ impl Session {
             C::ChangeUserFolder => self.open_user_folder_picker(),
             C::DefaultUserFolder => self.use_default_user_folder(),
             C::OpenUserFolder => self.open_user_folder(),
-            C::CheckUpdates => self.check_updates(true),
+            C::CheckUpdates => self.check_updates(crate::update::CheckOrigin::Help),
             C::DownloadPage => self.open_download_page(),
         }
     }

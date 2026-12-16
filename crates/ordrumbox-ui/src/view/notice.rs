@@ -89,19 +89,23 @@ pub fn draw_notice_with_image(canvas: &mut Canvas, title: &str, image: &Image, l
 }
 
 /// A button of a choice notice, drawn as a [`super::Modal`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum NoticeButton {
-    /// The first: it closes the notice, nothing done.
+    /// The first: it closes the notice, nothing done. The one focused at first.
+    #[default]
     Keep,
     /// The second: it runs what the notice asks about.
     Run,
 }
 
 impl NoticeButton {
-    /// The button ENTER runs: [`Self::Run`] when `yes`, else [`Self::Keep`].
+    /// The other button.
     #[must_use]
-    pub const fn focused(yes: bool) -> Self {
-        if yes { Self::Run } else { Self::Keep }
+    pub const fn other(self) -> Self {
+        match self {
+            Self::Keep => Self::Run,
+            Self::Run => Self::Keep,
+        }
     }
 
     /// Its place among the modal's buttons.

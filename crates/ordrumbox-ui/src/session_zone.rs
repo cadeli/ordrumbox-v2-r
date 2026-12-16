@@ -7,11 +7,11 @@ use crate::scale::Scale;
 use ordrumbox_core::num;
 use ordrumbox_logic::block::{BEAT_UNITS, Block, StepAt, Zone};
 
-use super::Session;
 use super::session_chrome::GridHold;
 use super::session_labels::{ZoneEdit, placed_message, zone_message};
 use super::session_selection::Clipboard;
 use super::session_types::Move;
+use super::{CopyScope, Session};
 use crate::gesture::is_drag_start;
 
 /// A Shift+press on a step that may become a zone.
@@ -143,7 +143,7 @@ impl Session {
         } else if let Some(zone) = self.selection.zone {
             self.cut_zone(&zone);
         } else if self.selection.cursor.is_some() {
-            self.copy(false);
+            self.copy(CopyScope::Step);
             self.delete_step();
         }
     }

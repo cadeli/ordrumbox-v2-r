@@ -34,7 +34,7 @@ impl Session {
         self.chrome.widgets.pointer = (x, y);
         let (width, height, scale) = size;
         if let Some(dropdown) = self.chrome.widgets.take_dropdown() {
-            self.press_dropdown(dropdown, size, (x, y), button == Button::Left);
+            self.press_dropdown(dropdown, size, (x, y), button);
             return true;
         }
         if let Some(entry) = self.chrome.widgets.entry_mut() {
@@ -137,7 +137,8 @@ impl Session {
     /// A press at `at` while `dropdown` is open: on its scroll bar (its thumb
     /// follows the mouse), on one of its lines, on a menu above it, or
     /// elsewhere (it closes). A line is picked by a left click.
-    fn press_dropdown(&mut self, mut dropdown: Dropdown, size: (i32, i32, Scale), at: (i32, i32), left: bool) {
+    fn press_dropdown(&mut self, mut dropdown: Dropdown, size: (i32, i32, Scale), at: (i32, i32), button: Button) {
+        let left = button == Button::Left;
         let (width, height, scale) = size;
         let (x, y) = at;
         if dropdown.scroll_bar(width, height, scale).is_some_and(|bar| bar.contains(x, y)) {

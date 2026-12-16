@@ -63,6 +63,22 @@ pub enum PlayMode {
     Song,
 }
 
+impl PlayMode {
+    /// Both modes, in the order of the switch.
+    pub const ALL: [Self; 2] = [Self::Pattern, Self::Song];
+
+    /// Its label on the mode switch: what the window edits and plays. The
+    /// mode chosen is also the badge at the right end of the PLAY card's band:
+    /// what PLAY, Space, BPM and REC act on, whatever the view.
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Pattern => "PATT",
+            Self::Song => "SONG",
+        }
+    }
+}
+
 /// A direction (arrow key).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Move {

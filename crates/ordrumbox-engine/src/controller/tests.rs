@@ -304,11 +304,11 @@ fn the_scope_keeps_the_last_samples_in_order() {
 fn passes_are_released_only_from_their_last_holder() {
     let held = Arc::new(Pass::default()); // the engine's
     let mut sent: VecDeque<Arc<Pass>> = [held.clone(), Arc::new(Pass::default()), Arc::new(Pass::default())].into();
-    release(&mut sent, true);
+    release_but_newest(&mut sent);
     assert_eq!(sent.len(), 2);
     assert!(Arc::ptr_eq(&sent[0], &held));
     drop(held);
-    release(&mut sent, false);
+    release(&mut sent);
     assert!(sent.is_empty());
 }
 

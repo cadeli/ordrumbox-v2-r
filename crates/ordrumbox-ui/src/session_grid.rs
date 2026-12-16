@@ -9,11 +9,11 @@ use crate::scale::Scale;
 use ordrumbox_core::num;
 use ordrumbox_core::wording::count_label;
 
-use super::Session;
 use super::session_chrome::GridHold;
 use super::session_labels::beat_label;
 use super::session_selection::Clipboard;
 use super::session_zone::zone_label;
+use super::{CopyScope, Session};
 use crate::gesture::is_drag_start;
 use crate::menu::{self, Command};
 use crate::menu_action::{GridAction, StepAction, TrackAction};
@@ -217,8 +217,8 @@ impl Session {
         self.selection.cursor = Some(cursor);
         match action {
             GridAction::Track(_, track_action) => self.track_menu_pick(t, track_action, menu),
-            GridAction::Step(_, StepAction::CopyNotes) => self.copy(false),
-            GridAction::Step(_, StepAction::PasteNotes) => self.paste(false),
+            GridAction::Step(_, StepAction::CopyNotes) => self.copy(CopyScope::Step),
+            GridAction::Step(_, StepAction::PasteNotes) => self.paste(CopyScope::Step),
             GridAction::Step(_, StepAction::DeleteNotes) => self.delete_step(),
             GridAction::Step(_, StepAction::RandomNote) => self.add_random_note(t, cursor.beat, cursor.step),
             GridAction::Step(_, StepAction::AddChord(chord)) => self.grid_chord(cursor, chord),
@@ -230,8 +230,8 @@ impl Session {
     fn track_menu_pick(&mut self, t: usize, action: TrackAction, menu: Dropdown) {
         match action {
             TrackAction::Rename => self.track_name_submenu(Some(t), menu),
-            TrackAction::Copy => self.copy(true),
-            TrackAction::Paste => self.paste(true),
+            TrackAction::Copy => self.copy(CopyScope::Track),
+            TrackAction::Paste => self.paste(CopyScope::Track),
             TrackAction::MoveUp => self.move_track(t, t.saturating_sub(1)),
             TrackAction::MoveDown => self.move_track(t, t + 1),
             TrackAction::Duplicate => self.duplicate_track(t),

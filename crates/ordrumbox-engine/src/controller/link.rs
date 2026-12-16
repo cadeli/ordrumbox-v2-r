@@ -190,16 +190,17 @@ pub(super) fn try_lock<T>(mutex: &Mutex<T>) -> Option<MutexGuard<'_, T>> {
     }
 }
 
-/// Drop the references only `list` still holds; the newest is kept when
-/// `keep_last` (the next pass follows it, the engine plays the last keymap).
-pub(super) fn release<T>(list: &mut VecDeque<Arc<T>>, keep_last: bool) {
-    let last = list.len().saturating_sub(1);
-    let mut i = 0;
-    list.retain(|pass| {
-        let keep = (keep_last && i == last) || Arc::strong_count(pass) > 1;
-        i += 1;
-        keep
-    });
+/// Drop the references only `list` still holds.
+pub(super) fn release<T>(list: &mut VecDeque<Arc<T>>) {
+    list.retain(|item| Arc::strong_count(item) > 1);
+}
+
+/// Drop the references only `list` still holds, but the newest: the next
+/// pass follows it, the engine plays the last keymap.
+pub(super) fn release_but_newest<T>(list: &mut VecDeque<Arc<T>>) {
+    let newest = list.pop_back();
+    release(list);
+    list.extend(newest);
 }
 
 #[cfg(test)]

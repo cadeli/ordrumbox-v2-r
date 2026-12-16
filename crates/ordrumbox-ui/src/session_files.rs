@@ -11,6 +11,7 @@ use super::{NO_PATTERN, Session};
 use crate::file_request::FileRequest;
 use crate::picker::{Export, Outcome, Picker, Purpose};
 use crate::store;
+use crate::view::NoticeButton;
 use ordrumbox_core::{Library, LoopVariation, Pattern, Rng};
 use ordrumbox_engine::offline;
 use ordrumbox_engine::wav;
@@ -163,7 +164,7 @@ impl Session {
         if path.exists() && matches!(export, Export::KitFolder | Export::UserData) {
             self.message = format!("not exported: {} already exists", path.display());
         } else if path.exists() {
-            self.chrome.overlay = Some(Overlay::ConfirmOverwrite { export, path, yes: false });
+            self.chrome.overlay = Some(Overlay::ConfirmOverwrite { export, path, focus: NoticeButton::Keep });
         } else {
             self.write_export(export, &path);
         }

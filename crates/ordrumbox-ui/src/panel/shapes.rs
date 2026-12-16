@@ -21,11 +21,14 @@ pub fn draw_label_in(canvas: &mut Canvas, r: Rect, label: &str, color: Rgb, s: S
 }
 
 /// A small triangle in the middle of `r`, pointing up or down.
-pub(super) fn draw_arrow(canvas: &mut Canvas, r: Rect, points_up: bool, color: Rgb, s: Scale) {
+pub(super) fn draw_arrow(canvas: &mut Canvas, r: Rect, direction: Direction, color: Rgb, s: Scale) {
     let rows = 3 * s;
     let (cx, top) = (r.x + r.w / 2, r.y + (r.h - rows) / 2);
     for row in 0..rows {
-        let half = if points_up { row } else { rows - 1 - row };
+        let half = match direction {
+            Direction::Up => row,
+            Direction::Down => rows - 1 - row,
+        };
         canvas.fill_rect(cx - half, top + row, 2 * half + 1, 1, color);
     }
 }

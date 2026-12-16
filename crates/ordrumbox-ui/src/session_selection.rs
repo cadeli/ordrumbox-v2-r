@@ -6,6 +6,14 @@ use ordrumbox_core::{Note, Pattern, Track};
 use ordrumbox_logic::block::{Block, StepAt, Zone};
 use ordrumbox_logic::roll_block::{RollBlock, RollZone};
 
+/// What Ctrl+C copies and Ctrl+V pastes: the notes of the zone or the
+/// cursor's step, or (with Shift) the whole track.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CopyScope {
+    Step,
+    Track,
+}
+
 /// What Ctrl+C copied.
 #[derive(Debug, Clone)]
 pub(super) enum Clipboard {

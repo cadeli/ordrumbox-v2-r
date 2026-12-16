@@ -30,7 +30,7 @@ impl Session {
     /// (none while a control is dragged); whether it changed.
     pub fn control_hover(&mut self, size: (i32, i32, Scale), x: i32, y: i32) -> bool {
         let (width, height, scale) = size;
-        let hover = if self.chrome.widgets.is_held() || self.chrome.covered() {
+        let hover = if self.chrome.widgets.is_held() || self.chrome.is_covered() {
             None
         } else {
             let layout = self.panel_layout(width, height, scale);
@@ -70,7 +70,7 @@ impl Session {
         if let Some((lines, rect)) = self.held_control_tip(scale, (canvas.width(), canvas.height())) {
             return view::draw_tooltip_lines(canvas, &lines, rect, scale);
         }
-        if let Some((id, rect)) = self.chrome.control_hover.filter(|_| !self.chrome.covered())
+        if let Some((id, rect)) = self.chrome.control_hover.filter(|_| !self.chrome.is_covered())
             && let Some(lines) = self.control_tip(id)
         {
             return view::draw_tooltip_lines(canvas, &lines, rect, scale);
@@ -85,7 +85,7 @@ impl Session {
             return self.draw_roll_tooltip(canvas, scale);
         }
         let Some(hover) = self.chrome.hover else { return };
-        if self.chrome.covered() || self.kit_editor.is_open() {
+        if self.chrome.is_covered() || self.kit_editor.is_open() {
             return;
         }
         let size = (canvas.width(), canvas.height(), scale);

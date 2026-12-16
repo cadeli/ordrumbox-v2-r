@@ -221,7 +221,7 @@ impl Ui {
             Some(menu::Spot::Title(i)) => {
                 let same = s.open_menu().is_some_and(|o| o.menu == i);
                 s.close_overlay();
-                s.set_menu((!same).then(|| menu::Open::new(&menus, i, false)));
+                s.set_menu((!same).then(|| menu::Open::new(i)));
             }
             Some(menu::Spot::Item(i)) => {
                 if let Some(command) = s.open_menu().and_then(|o| menu::Open { item: Some(i), ..o }.command(&menus)) {
@@ -235,7 +235,7 @@ impl Ui {
             // Before the panel's: with the track editor open, its side claims the whole column.
             None if frame::on_info_line(y, height, scale) => s.open_history(),
             None if s.mouse_down(size, x, y, Button::Left, shift) => {}
-            None => return self.click_content(x, y, shift, self.modifiers.command()),
+            None => return self.click_content(x, y),
         }
         true
     }
@@ -243,7 +243,8 @@ impl Ui {
     /// A click on the grid, the song panel or the kit editor (Shift on a
     /// grid cell: select its note rather than switch the step, and a drag
     /// from it draws a zone).
-    fn click_content(&mut self, x: i32, y: i32, shift: bool, control: bool) -> bool {
+    fn click_content(&mut self, x: i32, y: i32) -> bool {
+        let (shift, control) = (self.modifiers.shift, self.modifiers.command());
         let size = self.size();
         let s = &mut self.session;
         if s.song_view_open() {
@@ -349,7 +350,7 @@ impl Ui {
         let Some(open) = s.open_menu() else { return false };
         let menus = s.menus();
         let next = match menu::spot_at(&menus, Some(open), scale, x, y) {
-            Some(menu::Spot::Title(i)) if i != open.menu => menu::Open::new(&menus, i, false),
+            Some(menu::Spot::Title(i)) if i != open.menu => menu::Open::new(i),
             Some(menu::Spot::Item(i)) => menu::Open { item: Some(i), ..open },
             Some(menu::Spot::Title(_)) => open,
             _ => menu::Open { item: None, ..open },

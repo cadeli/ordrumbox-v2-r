@@ -5,6 +5,7 @@
 use super::Session;
 use super::session_overlay::Overlay;
 use crate::kits::KitSet;
+use crate::view::NoticeButton;
 use ordrumbox_core::wording::capitalized;
 use std::path::PathBuf;
 
@@ -64,7 +65,7 @@ impl Pending {
 impl Session {
     /// Show the notice of `pending`.
     pub(super) fn ask(&mut self, pending: Pending) {
-        self.chrome.overlay = Some(Overlay::Confirm { pending, yes: false });
+        self.chrome.overlay = Some(Overlay::Confirm { pending, focus: NoticeButton::Keep });
     }
 
     /// Whether a confirmation is waiting for the user.
@@ -81,22 +82,25 @@ impl Session {
         )
     }
 
-    /// The button ENTER runs of the confirm open (`false`: keep, the default).
-    pub(super) fn confirm_yes(&self) -> bool {
+    /// The button ENTER runs of the confirm open (keep, the default).
+    pub(super) fn confirm_focus(&self) -> NoticeButton {
         match &self.chrome.overlay {
             Some(
-                Overlay::Confirm { yes, .. } | Overlay::FactoryReset { yes } | Overlay::ConfirmOverwrite { yes, .. },
-            ) => *yes,
-            _ => false,
+                Overlay::Confirm { focus, .. }
+                | Overlay::FactoryReset { focus }
+                | Overlay::ConfirmOverwrite { focus, .. },
+            ) => *focus,
+            _ => NoticeButton::Keep,
         }
     }
 
-    pub(super) fn set_confirm_yes(&mut self, chosen: bool) {
+    /// The confirm open runs `chosen` on ENTER.
+    pub(super) fn set_confirm_focus(&mut self, chosen: NoticeButton) {
         if let Some(
-            Overlay::Confirm { yes, .. } | Overlay::FactoryReset { yes } | Overlay::ConfirmOverwrite { yes, .. },
+            Overlay::Confirm { focus, .. } | Overlay::FactoryReset { focus } | Overlay::ConfirmOverwrite { focus, .. },
         ) = &mut self.chrome.overlay
         {
-            *yes = chosen;
+            *focus = chosen;
         }
     }
 

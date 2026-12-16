@@ -27,9 +27,9 @@ const AT_ONCE: u32 = 0;
 /// followed. Each output stream holds a clone.
 #[derive(Debug, Clone, Default)]
 pub struct MidiLinks {
-    pub notes: Arc<Notes>,
-    pub out: Arc<Queue>,
-    pub clock: Arc<Clock>,
+    pub(crate) notes: Arc<Notes>,
+    pub(crate) out: Arc<Queue>,
+    pub(crate) clock: Arc<Clock>,
 }
 
 /// A running output stream; dropping it stops the sound.

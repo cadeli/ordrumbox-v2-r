@@ -41,7 +41,7 @@ mod transport;
 
 pub use audio::AudioSide;
 pub use link::SCOPE_SIZE;
-use link::{Inbox, Link, Published, Scope, lock, release};
+use link::{Inbox, Link, Published, Scope, lock, release, release_but_newest};
 pub use pattern_loop::PatternLoop;
 use pattern_loop::{Seek, pattern_span};
 pub use song_loop::SongLoop;
@@ -528,14 +528,14 @@ impl Controller {
         {
             lock(&self.link.inbox).next = Some(pass);
         }
-        release(&mut self.sent, true);
+        release_but_newest(&mut self.sent);
         // The lowest number held, not the first: a jump starts the numbers again.
         if let Some(oldest) = self.sent.iter().map(|p| p.number).min() {
             self.pass_patterns.retain(|(n, _)| *n >= oldest);
             self.variations.retain(|(n, _)| *n >= oldest);
         }
-        release(&mut self.previews, false);
-        release(&mut self.keymaps, true);
+        release(&mut self.previews);
+        release_but_newest(&mut self.keymaps);
         self.old_banks.retain(|bank| Arc::strong_count(bank) > 1);
     }
 

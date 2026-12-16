@@ -10,6 +10,7 @@ use crate::picker::Outcome;
 use crate::session::WavDrop;
 use crate::store;
 use crate::synth_bar::SynthButton;
+use crate::view::NoticeButton;
 use ordrumbox_core::json;
 use ordrumbox_dsp::SampleBuffer;
 use ordrumbox_engine::{AudioSide, SynthPresets, wav};
@@ -111,7 +112,7 @@ fn a_json_dropped_is_read_as_a_project_or_a_kit_mapping() {
     std::fs::write(&project, r#"{"name":"song","patterns":[{"name":"verse","tracks":[{"name":"KICK"}]}]}"#).unwrap();
     s.drop_path(&project, WavDrop::Add);
     assert!(s.confirm_open(), "a project, not a kit mapping: {}", s.message);
-    s.set_confirm_yes(true);
+    s.set_confirm_focus(NoticeButton::Run);
     s.run_confirm();
     assert_eq!(s.pattern().and_then(|p| p.name.as_deref()), Some("verse"));
     // Anything else: a kit mapping, refused here as one.

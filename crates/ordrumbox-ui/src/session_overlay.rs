@@ -33,27 +33,27 @@ pub(super) enum Overlay {
     LoopExport(session_loop_export::Draft),
     /// File > Demos: the style or the demo being chosen.
     Demos(crate::demo_browser::DemoBrowser),
-    /// Help > Factory reset, until the user says so: `yes` is the button
-    /// ENTER would run, `false` (the default) keeps.
+    /// Help > Factory reset, until the user says so: `focus` is the button
+    /// ENTER would run.
     FactoryReset {
-        yes: bool,
+        focus: NoticeButton,
     },
     /// What was done; the first row shown.
     History {
         scroll: usize,
     },
-    /// The file an export would replace, until the user says so: `yes` is
-    /// the button ENTER would run, `false` (the default) keeps the file.
+    /// The file an export would replace, until the user says so: `focus` is
+    /// the button ENTER would run.
     ConfirmOverwrite {
         export: Export,
         path: PathBuf,
-        yes: bool,
+        focus: NoticeButton,
     },
     /// What removes or replaces the user's work, until the user says so:
-    /// `yes` is the button ENTER would run, `false` (the default) keeps.
+    /// `focus` is the button ENTER would run.
     Confirm {
         pending: Pending,
-        yes: bool,
+        focus: NoticeButton,
     },
 }
 
@@ -156,11 +156,12 @@ impl Session {
         // The confirms: the default is to keep (ENTER closes), ← → choose,
         // ENTER on the chosen button runs it.
         if self.notice_confirm_open() {
-            let mut yes = self.confirm_yes();
+            let mut focus = self.confirm_focus();
             match key {
-                OverlayKey::Move(_) => yes = !yes,
-                OverlayKey::Side(step) => yes = step == Step::Next,
-                OverlayKey::Enter if yes => {
+                OverlayKey::Move(_) => focus = focus.other(),
+                OverlayKey::Side(Step::Next) => focus = NoticeButton::Run,
+                OverlayKey::Side(Step::Previous) => focus = NoticeButton::Keep,
+                OverlayKey::Enter if focus == NoticeButton::Run => {
                     self.run_confirm();
                     return;
                 }
@@ -170,7 +171,7 @@ impl Session {
                 }
                 _ => {}
             }
-            self.set_confirm_yes(yes);
+            self.set_confirm_focus(focus);
             return;
         }
         let Some(Overlay::Picker(picker)) = &mut self.chrome.overlay else {
@@ -294,29 +295,24 @@ impl Session {
     /// of a file and the confirms show.
     pub(super) fn notice_choice(&self) -> Option<NoticeChoice> {
         match &self.chrome.overlay {
-            Some(Overlay::FactoryReset { yes }) => Some(NoticeChoice {
+            Some(Overlay::FactoryReset { focus }) => Some(NoticeChoice {
                 title: "Factory reset".into(),
                 lines: self.factory_reset_lines(),
                 buttons: ["Keep".into(), "Reset".into()],
-                focus: NoticeButton::focused(*yes),
+                focus: *focus,
             }),
-            Some(Overlay::ConfirmOverwrite { path, yes, .. }) => {
+            Some(Overlay::ConfirmOverwrite { path, focus, .. }) => {
                 let name = path.file_name().unwrap_or(path.as_os_str()).to_string_lossy();
                 Some(NoticeChoice {
                     title: "Replace the file?".into(),
                     lines: vec![format!("{name} already exists in this folder.")],
                     buttons: ["Keep it".into(), "Replace it".into()],
-                    focus: NoticeButton::focused(*yes),
+                    focus: *focus,
                 })
             }
-            Some(Overlay::Confirm { pending, yes }) => {
+            Some(Overlay::Confirm { pending, focus }) => {
                 let (title, lines, action) = pending.confirm_text(&self.kits);
-                Some(NoticeChoice {
-                    title: title.into(),
-                    lines,
-                    buttons: ["Keep".into(), action],
-                    focus: NoticeButton::focused(*yes),
-                })
+                Some(NoticeChoice { title: title.into(), lines, buttons: ["Keep".into(), action], focus: *focus })
             }
             _ => None,
         }

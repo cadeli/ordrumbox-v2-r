@@ -308,16 +308,22 @@ pub struct Open {
 }
 
 impl Open {
-    /// Menu `menu`, its first runnable item highlighted when `keyboard`.
-    pub fn new(menus: &[Menu], menu: usize, keyboard: bool) -> Self {
-        let item = keyboard.then(|| first_runnable(&menus[menu])).flatten();
-        Self { menu, item }
+    /// Menu `menu`, nothing highlighted (opened by the mouse).
+    #[must_use]
+    pub const fn new(menu: usize) -> Self {
+        Self { menu, item: None }
+    }
+
+    /// Menu `menu`, its first runnable item highlighted (opened by the keyboard).
+    #[must_use]
+    pub fn with_first_item(menus: &[Menu], menu: usize) -> Self {
+        Self { menu, item: first_runnable(&menus[menu]) }
     }
 
     /// The menu `delta` to the right (wrapping).
     pub fn switch(self, menus: &[Menu], delta: isize) -> Self {
         let menu = ordrumbox_core::num::step_index(self.menu, delta, menus.len());
-        Self::new(menus, menu, true)
+        Self::with_first_item(menus, menu)
     }
 
     /// The runnable item `delta` down (wrapping).

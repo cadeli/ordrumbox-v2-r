@@ -7,6 +7,7 @@
 //! show, `session_panel_input.rs` takes the mouse and the keys, and
 //! `session_panel_edit.rs` makes the edits.
 
+use super::session_chrome::EditorPane;
 use super::session_types::Workspace;
 use crate::scale::Scale;
 use ordrumbox_core::json::Value;
@@ -211,7 +212,12 @@ impl Session {
     /// The track editor is not folded in the view shown (the song panel folds
     /// its own, closed at first).
     pub(super) fn is_track_editor_shown(&self) -> bool {
-        self.chrome.panes.track_editor(self.song_view_open())
+        self.chrome.panes.is_shown(self.track_editor_pane())
+    }
+
+    /// The track editor of the view shown: the song panel's, or the grid's.
+    pub(super) fn track_editor_pane(&self) -> EditorPane {
+        if self.song_view_open() { EditorPane::SongTrack } else { EditorPane::Track }
     }
 
     /// The main editor shows the grid: its workspace, the kit editor closed.
@@ -232,8 +238,7 @@ impl Session {
 
     /// The track editor on its Generate tab.
     pub fn show_generation_tab(&mut self) {
-        let in_song = self.song_view_open();
-        self.chrome.panes.show_track_editor(in_song);
+        self.chrome.panes.show(self.track_editor_pane());
         self.editors.tab = EditorTab::Generate;
     }
 }
@@ -563,14 +568,18 @@ mod tests {
         };
         for view in [ViewButton::Grid, ViewButton::PianoRoll, ViewButton::Song] {
             s.show_view(view);
-            let shown = [s.is_track_editor_shown(), s.chrome.panes.note_editor()];
+            let shown = [s.is_track_editor_shown(), s.chrome.panes.is_shown(EditorPane::Note)];
             assert_eq!(lit(&s), shown, "view {view:?}");
             for (i, rect) in [c.track_editor, c.note_editor].into_iter().enumerate() {
                 click(&mut s, rect.x + 2, rect.y + 2);
                 s.mouse_up();
                 let mut toggled = shown;
                 toggled[i] = !toggled[i];
-                assert_eq!([s.is_track_editor_shown(), s.chrome.panes.note_editor()], toggled, "view {view:?}");
+                assert_eq!(
+                    [s.is_track_editor_shown(), s.chrome.panes.is_shown(EditorPane::Note)],
+                    toggled,
+                    "view {view:?}"
+                );
                 assert_eq!(lit(&s), toggled, "view {view:?}: lit as shown, in place");
                 click(&mut s, rect.x + 2, rect.y + 2);
                 s.mouse_up();

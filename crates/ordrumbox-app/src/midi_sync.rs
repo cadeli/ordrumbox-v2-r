@@ -13,6 +13,14 @@ use std::time::Instant;
 use ordrumbox_core::song::DEFAULT_BPM;
 use ordrumbox_engine::{ClockFollower, ClockMessage, HostTransport};
 
+/// What the machine whose clock is followed did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ClockRun {
+    /// It started, or continued.
+    Started,
+    Stopped,
+}
+
 /// The clock of the MIDI input, as the MIDI thread, the audio callback and
 /// the UI thread share it.
 #[derive(Debug)]
@@ -53,9 +61,9 @@ impl Clock {
         self.follower.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
-    /// A timing message came from the input (MIDI thread). `Some(true)` for a
-    /// start, `Some(false)` for a stop: the UI is told; none when the clock is not followed.
-    pub fn input(&self, message: ClockMessage) -> Option<bool> {
+    /// A timing message came from the input (MIDI thread): a start or a stop,
+    /// which the UI is told; none for the others, or when the clock is not followed.
+    pub fn input(&self, message: ClockMessage) -> Option<ClockRun> {
         let mut follower = self.lock();
         if !self.is_following() {
             return None;
@@ -63,8 +71,8 @@ impl Clock {
         follower.message(message, self.seconds());
         drop(follower);
         match message {
-            ClockMessage::Start | ClockMessage::Continue => Some(true),
-            ClockMessage::Stop => Some(false),
+            ClockMessage::Start | ClockMessage::Continue => Some(ClockRun::Started),
+            ClockMessage::Stop => Some(ClockRun::Stopped),
             ClockMessage::Pulse | ClockMessage::Position(_) => None,
         }
     }
