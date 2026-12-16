@@ -348,10 +348,11 @@ impl Session {
 
 #[cfg(test)]
 mod tests {
-    use super::super::session_song::tests::{SIZE, choose, find_spot, menu, session};
+    use super::super::session_song::tests::{SIZE, find_spot, menu, session};
     use super::Session;
     use crate::menu_action::{AutomationAction, MenuAction};
     use crate::song_view::{MeasureZoom, SongSpot};
+    use crate::test_support::choose;
     use crate::ui_input::Button;
     use ordrumbox_core::automation::AutomationTarget;
 

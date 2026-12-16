@@ -103,11 +103,12 @@ impl Session {
 
 #[cfg(test)]
 mod tests {
-    use super::super::session_song::tests::{SIZE, choose, menu, type_entry};
+    use super::super::session_song::tests::{SIZE, menu, type_entry};
     use super::*;
     use crate::kits::KitSet;
     use crate::menu_action::MenuAction;
     use crate::panel;
+    use crate::test_support::choose;
     use crate::ui_input::Button;
     use ordrumbox_core::{Library, json};
     use ordrumbox_engine::SynthPresets;

@@ -1,7 +1,7 @@
 //! A whole session, through the menus, and every knob of the editors undone.
 
 use super::super::{Move, OverlayKey, Session};
-use super::{CALLBACK, KIT_KEYS, WINDOW, demo_session, draw, run};
+use super::{CALLBACK_FRAMES, KIT_KEYS, WINDOW, demo_session, draw, run};
 use crate::edge::Edge;
 use crate::menu::Command;
 use crate::panel;
@@ -101,7 +101,7 @@ fn a_session_through_the_menus_draws_every_step() {
         Command::Mixer,
     ] {
         s.run(command);
-        run(&mut s, &mut audio, CALLBACK);
+        run(&mut s, &mut audio, CALLBACK_FRAMES);
         draw(&mut s);
     }
     s.run(Command::TrackEditor);
@@ -243,7 +243,7 @@ fn a_session_through_the_menus_draws_every_step() {
     s.run(Command::PlayPattern);
     assert!(run(&mut s, &mut audio, 4000) > 0.0);
     s.run(Command::PlayPattern);
-    run(&mut s, &mut audio, CALLBACK);
+    run(&mut s, &mut audio, CALLBACK_FRAMES);
     assert!(!s.is_playing());
     assert!(!s.quit_requested());
     s.run(Command::Quit);
@@ -289,7 +289,7 @@ fn every_knob_of_the_editors_is_undone() {
                 s.mouse_up();
                 turned += 1;
             }
-            run(&mut s, &mut audio, CALLBACK);
+            run(&mut s, &mut audio, CALLBACK_FRAMES);
             draw(&mut s);
             // Undone, the knobs of this tab leave the library as it was
             // (fewer steps than the history keeps).

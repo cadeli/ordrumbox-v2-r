@@ -1,7 +1,7 @@
 //! Pause, rewind, loop, metronome, recording, MIDI input and preferences.
 
 use super::super::Session;
-use super::{CALLBACK, LIBRARY, position, run, session};
+use super::{CALLBACK_FRAMES, LIBRARY, position, run, session};
 use crate::menu::Command;
 use crate::panel::Step;
 use crate::session::session_types::PlayMode;
@@ -23,11 +23,11 @@ fn a_song_pauses_where_it_is_and_home_goes_back() {
     assert!(s.message.starts_with("paused at measure 3"), "{}", s.message);
     // Space goes on from there.
     s.toggle_play();
-    run(&mut s, &mut audio, CALLBACK);
+    run(&mut s, &mut audio, CALLBACK_FRAMES);
     assert_eq!(position(&s).map(|p| p.pass), Some(2));
     // Home goes back to the first measure, and plays on from it.
     s.rewind();
-    run(&mut s, &mut audio, CALLBACK);
+    run(&mut s, &mut audio, CALLBACK_FRAMES);
     assert_eq!(position(&s).map(|p| p.pass), Some(0));
     assert!(s.is_playing());
     // Stopped, it only moves the cursor.
@@ -45,8 +45,8 @@ fn a_pattern_plays_again_from_its_first_beat_on_home() {
     run(&mut s, &mut audio, 6000);
     assert!(position(&s).is_some_and(|p| p.frame > 4000));
     s.rewind();
-    run(&mut s, &mut audio, CALLBACK);
-    assert!(position(&s).is_some_and(|p| p.frame <= CALLBACK as u64 + 8), "{:?}", position(&s));
+    run(&mut s, &mut audio, CALLBACK_FRAMES);
+    assert!(position(&s).is_some_and(|p| p.frame <= CALLBACK_FRAMES as u64 + 8), "{:?}", position(&s));
     assert!(s.is_playing());
 }
 
@@ -293,7 +293,7 @@ fn a_midi_note_on_the_pattern_channel_leaves_the_pattern_playing_for_the_chosen_
     run(&mut s, &mut audio, 3000);
     super::assert_pass_frames(&s, 4.0, 120.0);
     assert!(s.select_pattern_now(1));
-    run(&mut s, &mut audio, CALLBACK * 2);
+    run(&mut s, &mut audio, CALLBACK_FRAMES * 2);
     assert!(s.is_playing());
     assert_eq!(s.pattern_index, 1);
     super::assert_pass_frames(&s, 2.0, 120.0);

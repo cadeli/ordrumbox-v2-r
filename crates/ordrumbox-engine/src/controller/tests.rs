@@ -2,6 +2,7 @@ use super::link::Snapshot;
 use super::*;
 use crate::engine::HostTransport;
 use ordrumbox_core::Library;
+use ordrumbox_core::steps::TICK;
 use ordrumbox_dsp::SampleBuffer;
 
 fn bank() -> Arc<SampleBank> {
@@ -20,14 +21,24 @@ fn bank() -> Arc<SampleBank> {
     }]))
 }
 
+/// A controller at 8000 Hz playing [`bank`], and its audio side.
+fn controller() -> (Controller, AudioSide) {
+    Controller::new(8000.0, bank(), Scales::default(), SynthPresets::default())
+}
+
+/// The left and right buffers of an audio callback of 256 frames.
+fn buffers() -> (Vec<f32>, Vec<f32>) {
+    (vec![0.0; 256], vec![0.0; 256])
+}
+
 #[test]
 fn under_a_host_midi_keys_play_the_tracks_and_the_notes_go_out() {
     let (library, _) = Library::parse(
         r#"{"patterns":[{"name":"p","tracks":[{"name":"KICK","notes":[{"beat":1}]},{"name":"SNARE"}]}]}"#,
     )
     .unwrap();
-    let (mut controller, mut audio) = Controller::new(8000.0, bank(), Scales::default(), SynthPresets::default());
-    let (mut l, mut r) = (vec![0.0; 256], vec![0.0; 256]);
+    let (mut controller, mut audio) = controller();
+    let (mut l, mut r) = buffers();
     let stopped = HostTransport { playing: false, bpm: 120.0, beat: 0.0 };
     audio.render_synced(&mut l, &mut r, stopped);
     controller.update(&library);
@@ -55,7 +66,7 @@ fn under_a_host_midi_keys_play_the_tracks_and_the_notes_go_out() {
 /// beat `from` at 120 bpm (8000 Hz), with no controller update between:
 /// (frame from the first block, key, note on).
 fn host_notes(audio: &mut AudioSide, from: f64, blocks: u32) -> Vec<(u32, u8, bool)> {
-    let (mut l, mut r) = (vec![0.0; 256], vec![0.0; 256]);
+    let (mut l, mut r) = buffers();
     let mut sent = Vec::new();
     for block in 0..blocks {
         let beat = from + f64::from(block * 256) / 4000.0;
@@ -69,8 +80,8 @@ fn host_notes(audio: &mut AudioSide, from: f64, blocks: u32) -> Vec<(u32, u8, bo
 fn a_stopped_host_is_given_a_cue_that_plays_from_its_first_block() {
     let parse = |json: &str| Library::parse(json).unwrap().0;
     let library = parse(r#"{"patterns":[{"name":"p","tracks":[{"name":"KICK","notes":[{}]}]}]}"#);
-    let (mut controller, mut audio) = Controller::new(8000.0, bank(), Scales::default(), SynthPresets::default());
-    let (mut l, mut r) = (vec![0.0; 256], vec![0.0; 256]);
+    let (mut controller, mut audio) = controller();
+    let (mut l, mut r) = buffers();
     let stopped = |beat| HostTransport { playing: false, bpm: 120.0, beat };
     audio.render_synced(&mut l, &mut r, stopped(0.0));
     controller.update(&library);
@@ -104,9 +115,9 @@ fn plays_pass_after_pass_like_an_audio_callback() {
     let (library, _) =
         Library::parse(r#"{"patterns":[{"name":"p","bpm":120,"tracks":[{"name":"KICK","notes":[{},{"beat":2}]}]}]}"#)
             .unwrap();
-    let (mut controller, mut audio) = Controller::new(8000.0, bank(), Scales::default(), SynthPresets::default());
+    let (mut controller, mut audio) = controller();
     controller.play(&library, Mode::Pattern(0));
-    let (mut l, mut r) = (vec![0.0; 256], vec![0.0; 256]);
+    let (mut l, mut r) = buffers();
     let mut seen_passes = Vec::new();
     // 4 beats at 120 bpm = 2 s = 16000 frames per pass: run 3 passes.
     for _ in 0..(3 * 16_000 / 256) {
@@ -130,11 +141,11 @@ fn an_edit_before_the_engine_takes_a_play_is_heard_in_the_first_pass() {
     let parse = |text: &str| Library::parse(text).unwrap().0;
     let library = parse(r#"{"patterns":[{"name":"p","bpm":120,"tracks":[{"name":"KICK","notes":[{}]}]}]}"#);
     let silent = parse(r#"{"patterns":[{"name":"p","bpm":120,"tracks":[{"name":"KICK","notes":[]}]}]}"#);
-    let (mut controller, mut audio) = Controller::new(8000.0, bank(), Scales::default(), SynthPresets::default());
+    let (mut controller, mut audio) = controller();
     controller.play(&library, Mode::Pattern(0));
     // The note is taken out before the first callback.
     controller.refresh(&silent);
-    let (mut l, mut r) = (vec![0.0; 256], vec![0.0; 256]);
+    let (mut l, mut r) = buffers();
     controller.update(&silent);
     audio.render(&mut l, &mut r);
     assert_eq!(controller.position().map(|p| p.pass), Some(0));
@@ -148,9 +159,9 @@ fn a_pattern_selected_while_playing_waits_for_the_end_of_the_pass() {
                         {"name":"b","bpm":120,"tracks":[{"name":"KICK","notes":[{"beat":1}]}]}]}"#,
     )
     .unwrap();
-    let (mut controller, mut audio) = Controller::new(8000.0, bank(), Scales::default(), SynthPresets::default());
+    let (mut controller, mut audio) = controller();
     controller.play(&library, Mode::Pattern(0));
-    let (mut l, mut r) = (vec![0.0; 256], vec![0.0; 256]);
+    let (mut l, mut r) = buffers();
     let mut callback = |controller: &mut Controller| {
         controller.update(&library);
         audio.render(&mut l, &mut r);
@@ -180,7 +191,7 @@ fn removing_a_pattern_moves_the_later_ones_down_and_stops_on_the_one_playing() {
     let (library, _) =
         Library::parse(r#"{"patterns":[{"name":"a","tracks":[]},{"name":"b","tracks":[]},{"name":"c","tracks":[]}]}"#)
             .unwrap();
-    let (mut controller, _audio) = Controller::new(8000.0, bank(), Scales::default(), SynthPresets::default());
+    let (mut controller, _audio) = controller();
     controller.play(&library, Mode::Pattern(2));
     controller.remove_pattern(0);
     assert_eq!(controller.mode(), Mode::Pattern(1));
@@ -196,7 +207,7 @@ fn a_moved_pattern_keeps_playing_and_a_removed_song_moves_the_later_ones_down() 
             "patterns":[{"name":"a","tracks":[]},{"name":"b","tracks":[]},{"name":"c","tracks":[]}]}"#,
     )
     .unwrap();
-    let (mut controller, _audio) = Controller::new(8000.0, bank(), Scales::default(), SynthPresets::default());
+    let (mut controller, _audio) = controller();
     controller.play(&library, Mode::Pattern(2));
     controller.move_pattern(2, 0);
     assert_eq!(controller.mode(), Mode::Pattern(0));
@@ -221,12 +232,12 @@ fn a_song_starts_at_a_measure_and_jumps() {
             "patterns":[{"name":"p","tracks":[{"name":"KICK","notes":[{}]}]}]}"#,
     )
     .unwrap();
-    let (mut controller, mut audio) = Controller::new(8000.0, bank(), Scales::default(), SynthPresets::default());
+    let (mut controller, mut audio) = controller();
     controller.play_from(&library, Mode::Song(0), 3);
     let mut seen = Vec::new();
     // One callback (with the UI's update first, or not); the passes met.
     let mut step = |controller: &mut Controller, update: bool, seen: &mut Vec<u64>| {
-        let (mut l, mut r) = (vec![0.0; 256], vec![0.0; 256]);
+        let (mut l, mut r) = buffers();
         if update {
             controller.update(&library);
         }
@@ -241,7 +252,7 @@ fn a_song_starts_at_a_measure_and_jumps() {
         step(&mut controller, true, &mut seen);
     }
     assert_eq!(seen, [3, 4]);
-    assert_eq!(controller.tick().map(|t| t / (u64::from(ordrumbox_core::steps::TICK) * 4)), Some(4));
+    assert_eq!(controller.tick().map(|t| t / (u64::from(TICK) * 4)), Some(4));
     // Into measure 5 without the UI: the engine now asks for measure 6.
     while seen.last() == Some(&4) {
         step(&mut controller, false, &mut seen);
@@ -258,7 +269,7 @@ fn a_song_starts_at_a_measure_and_jumps() {
 
 #[test]
 fn a_midi_key_finds_the_track_that_plays_it_and_its_pitch() {
-    let (mut controller, _audio) = Controller::new(8000.0, bank(), Scales::default(), SynthPresets::default());
+    let (mut controller, _audio) = controller();
     let (library, _) =
         Library::parse(r#"{"patterns":[{"name":"p","tracks":[{"name":"KICK"},{"name":"SNARE"}]}]}"#).unwrap();
     assert_eq!(controller.midi_track(&library, 9, 36), Some((0, 0.0)), "GM kick");
@@ -271,7 +282,7 @@ fn a_midi_key_finds_the_track_that_plays_it_and_its_pitch() {
 
 #[test]
 fn the_scope_keeps_the_last_samples_in_order() {
-    let (controller, mut audio) = Controller::new(8000.0, bank(), Scales::default(), SynthPresets::default());
+    let (controller, mut audio) = controller();
     let mut out = [1.0; SCOPE_SIZE];
     controller.scope(&mut out);
     assert!(out.iter().all(|&s| s == 0.0));
@@ -322,10 +333,10 @@ fn the_position_is_read_as_written() {
 #[test]
 fn preview_sounds_while_stopped() {
     let (library, _) = Library::parse(r#"{"patterns":[{"name":"p","tracks":[{"name":"KICK","notes":[]}]}]}"#).unwrap();
-    let (mut controller, mut audio) = Controller::new(8000.0, bank(), Scales::default(), SynthPresets::default());
+    let (mut controller, mut audio) = controller();
     controller.preview(&library, 0, 0, None);
     controller.preview(&library, 0, 5, None); // no such track: nothing
-    let (mut l, mut r) = (vec![0.0; 256], vec![0.0; 256]);
+    let (mut l, mut r) = buffers();
     audio.render(&mut l, &mut r);
     assert!(l.iter().any(|s| s.abs() > 0.01));
     assert_eq!(controller.position(), None);
@@ -334,32 +345,32 @@ fn preview_sounds_while_stopped() {
 #[test]
 fn a_pattern_loop_cuts_the_passes_and_a_seek_starts_inside_them() {
     let (library, _) = Library::parse(
-        r#"{"patterns":[{"name":"p","beatCount":4,"tracks":[{"name":"KICK","notes":[{"beat":0},{"beat":1},{"beat":2}]}]}]}"#,
+        r#"{"patterns":[{"name":"p","beatCount":4,"tracks":[
+            {"name":"KICK","notes":[{"beat":0},{"beat":1},{"beat":2}]}]}]}"#,
     )
     .unwrap();
-    let (mut controller, _audio) = Controller::new(8000.0, bank(), Scales::default(), SynthPresets::default());
+    let (mut controller, _audio) = controller();
     let last = |c: &Controller| c.sent.back().map(|p| (p.offset_ticks, p.ticks, p.events.len())).expect("a pass");
-    let tick = ordrumbox_core::steps::TICK;
 
     controller.play(&library, Mode::Pattern(0));
-    assert_eq!(last(&controller), (0, 4 * tick, 3), "the whole pattern");
+    assert_eq!(last(&controller), (0, 4 * TICK, 3), "the whole pattern");
 
     // Beats 2 and 3 only: the note of beat 1 is out, the pass starts at its beat.
-    controller.set_pattern_loop(&library, PatternLoop::new(0, tick, 3 * tick));
+    controller.set_pattern_loop(&library, PatternLoop::new(0, TICK, 3 * TICK));
     controller.play(&library, Mode::Pattern(0));
-    assert_eq!(last(&controller), (tick, 2 * tick, 2));
+    assert_eq!(last(&controller), (TICK, 2 * TICK, 2));
 
     // A loop of another pattern is not this one's.
-    controller.set_pattern_loop(&library, PatternLoop::new(1, tick, 3 * tick));
+    controller.set_pattern_loop(&library, PatternLoop::new(1, TICK, 3 * TICK));
     controller.play(&library, Mode::Pattern(0));
-    assert_eq!(last(&controller), (0, 4 * tick, 3));
+    assert_eq!(last(&controller), (0, 4 * TICK, 3));
 
     // A seek inside the loop: from there to its end, then the loop.
-    controller.set_pattern_loop(&library, PatternLoop::new(0, tick, 3 * tick));
-    controller.seek_pattern(&library, 2 * tick);
-    assert_eq!(last(&controller), (2 * tick, tick, 1));
+    controller.set_pattern_loop(&library, PatternLoop::new(0, TICK, 3 * TICK));
+    controller.seek_pattern(&library, 2 * TICK);
+    assert_eq!(last(&controller), (2 * TICK, TICK, 1));
     controller.jump(&library, 0);
-    assert_eq!(last(&controller), (tick, 2 * tick, 2), "a jump forgets the seek");
+    assert_eq!(last(&controller), (TICK, 2 * TICK, 2), "a jump forgets the seek");
 }
 
 #[test]
@@ -367,11 +378,10 @@ fn a_pass_plays_with_the_variation_set_for_it_until_stop() {
     let (library, _) =
         Library::parse(r#"{"patterns":[{"name":"p","tracks":[{"name":"KICK","notes":[{"beat":0},{"beat":2}]}]}]}"#)
             .unwrap();
-    let (mut controller, _audio) = Controller::new(8000.0, bank(), Scales::default(), SynthPresets::default());
+    let (mut controller, _audio) = controller();
     let events = |c: &Controller| c.sent.back().map(|p| p.events.len()).expect("a pass");
-    let tick = ordrumbox_core::steps::TICK;
     let mut variation = LoopVariation::new();
-    variation.push(ordrumbox_core::Move::mute(0, 0..2 * tick));
+    variation.push(ordrumbox_core::Move::mute(0, 0..2 * TICK));
 
     controller.set_variation(1, variation.clone());
     controller.play(&library, Mode::Pattern(0));
@@ -390,24 +400,23 @@ fn a_pass_plays_with_the_variation_set_for_it_until_stop() {
 fn the_next_tick_is_ahead_of_the_lead_on_its_grid_and_inside_the_pass() {
     let (library, _) =
         Library::parse(r#"{"patterns":[{"name":"p","bpm":120,"tracks":[{"name":"KICK","notes":[{}]}]}]}"#).unwrap();
-    let (mut controller, mut audio) = Controller::new(8000.0, bank(), Scales::default(), SynthPresets::default());
-    let tick = ordrumbox_core::steps::TICK;
-    assert_eq!(controller.next_tick(0.1, tick), None, "stopped");
+    let (mut controller, mut audio) = controller();
+    assert_eq!(controller.next_tick(0.1, TICK), None, "stopped");
     controller.play(&library, Mode::Pattern(0));
-    let (mut l, mut r) = (vec![0.0; 256], vec![0.0; 256]);
+    let (mut l, mut r) = buffers();
     // A beat is 4000 frames: 16 blocks are just past beat 1.
     for _ in 0..16 {
         controller.update(&library);
         audio.render(&mut l, &mut r);
     }
-    assert_eq!(controller.next_tick(0.0, tick), Some(2 * tick));
-    assert_eq!(controller.next_tick(0.5, tick), Some(3 * tick), "beat 2 is closer than the lead");
-    assert_eq!(controller.next_tick(0.0, tick / 4), Some(tick + tick / 4), "a quarter beat on");
-    assert_eq!(controller.next_tick(0.0, tick / 2), Some(tick + tick / 2));
+    assert_eq!(controller.next_tick(0.0, TICK), Some(2 * TICK));
+    assert_eq!(controller.next_tick(0.5, TICK), Some(3 * TICK), "beat 2 is closer than the lead");
+    assert_eq!(controller.next_tick(0.0, TICK / 4), Some(TICK + TICK / 4), "a quarter beat on");
+    assert_eq!(controller.next_tick(0.0, TICK / 2), Some(TICK + TICK / 2));
     // Past beat 3, the last: no beat left in the pass.
     for _ in 16..48 {
         controller.update(&library);
         audio.render(&mut l, &mut r);
     }
-    assert_eq!(controller.next_tick(0.0, tick), None);
+    assert_eq!(controller.next_tick(0.0, TICK), None);
 }

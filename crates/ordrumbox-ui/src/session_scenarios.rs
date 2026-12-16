@@ -26,9 +26,16 @@ use crate::panel::ViewButton;
 use crate::store;
 use crate::view::Spot;
 
+/// The frames of a second.
 const RATE: f32 = 8000.0;
 /// Frames per audio callback.
-const CALLBACK: usize = 256;
+const CALLBACK_FRAMES: usize = 256;
+/// The frames of a loop of 4 beats at 120 bpm ([`pass_frames`]), and of a beat.
+const LOOP_FRAMES: usize = 16_000;
+const BEAT_FRAMES: usize = LOOP_FRAMES / 4;
+/// A kick on every beat.
+const KICKS: &str = r#"{"patterns":[{"name":"p","bpm":120,"tracks":[
+    {"name":"KICK","notes":[{"beat":0},{"beat":1},{"beat":2},{"beat":3}]}]}]}"#;
 
 fn bank(rate: u32) -> Arc<SampleBank> {
     let instrument = KitSample {
@@ -52,16 +59,29 @@ pub(super) fn session(json: &str) -> (Session, AudioSide) {
     (session, audio)
 }
 
+/// At least `frames` of playback, a callback at a time, the UI's `update`
+/// before each, and `before_each` before that, given the frames heard so
+/// far; the left channel heard.
+fn listen(
+    session: &mut Session,
+    audio: &mut AudioSide,
+    frames: usize,
+    mut before_each: impl FnMut(&mut Session, usize),
+) -> Vec<f32> {
+    let (mut left, mut right) = (vec![0.0; CALLBACK_FRAMES], vec![0.0; CALLBACK_FRAMES]);
+    let mut heard = Vec::with_capacity(frames.next_multiple_of(CALLBACK_FRAMES));
+    while heard.len() < frames {
+        before_each(session, heard.len());
+        session.update();
+        audio.render(&mut left, &mut right);
+        heard.extend_from_slice(&left);
+    }
+    heard
+}
+
 /// `frames` of playback; the energy heard.
 fn run(session: &mut Session, audio: &mut AudioSide, frames: usize) -> f64 {
-    let (mut l, mut r) = (vec![0.0; CALLBACK], vec![0.0; CALLBACK]);
-    let mut energy = 0.0;
-    for _ in 0..frames.div_ceil(CALLBACK) {
-        session.update();
-        audio.render(&mut l, &mut r);
-        energy += l.iter().map(|&s| f64::from(s).powi(2)).sum::<f64>();
-    }
-    energy
+    listen(session, audio, frames, |_, _| {}).iter().map(|&s| f64::from(s).powi(2)).sum()
 }
 
 fn position(session: &Session) -> Option<Position> {
@@ -83,6 +103,11 @@ fn assert_pass_frames(session: &Session, beats: f64, bpm: f64) {
     assert!(frames.abs_diff(expected) <= 1, "{frames} frames a pass, {expected} at {bpm} bpm");
 }
 
+#[test]
+fn a_loop_of_the_scenarios_is_4_beats_at_120_bpm() {
+    assert_eq!(pass_frames(4.0, 120.0), LOOP_FRAMES as u64);
+}
+
 const LIBRARY: &str = r#"{"songs":[{"name":"s","bpm":120,"clips":[{"pattern":"p","startMeasure":0,"measureCount":4}]}],
     "patterns":[{"name":"p","bpm":140,"tracks":[{"name":"KICK","notes":[{},{"beat":2}]}]}]}"#;
 
@@ -101,7 +126,7 @@ fn space_plays_the_playhead_advances_and_space_stops() {
     assert!((later.pass, later.frame) > (first.pass, first.frame), "the playhead advances");
     s.toggle_play();
     assert!(!s.is_playing());
-    run(&mut s, &mut audio, CALLBACK);
+    run(&mut s, &mut audio, CALLBACK_FRAMES);
     assert_eq!(position(&s), None);
 }
 
@@ -138,7 +163,7 @@ fn the_tempo_and_what_plays_follow_the_mode_not_the_view() {
 
     // The tempo changed while playing (the header's tempo control).
     s.set_tempo(100.0);
-    run(&mut s, &mut audio, CALLBACK);
+    run(&mut s, &mut audio, CALLBACK_FRAMES);
     assert_pass_frames(&s, 4.0, 100.0);
 
     // Every view, the song panel too: the same mode, neither the tempo nor the loop restarts.
@@ -147,7 +172,7 @@ fn the_tempo_and_what_plays_follow_the_mode_not_the_view() {
         let before = position(&s).expect("playing");
         s.show_view(view.view_button());
         assert_eq!(s.workspace, view);
-        run(&mut s, &mut audio, CALLBACK);
+        run(&mut s, &mut audio, CALLBACK_FRAMES);
         let after = position(&s).expect("playing");
         assert_eq!(mode(&s), Mode::Pattern(0), "{view:?}");
         assert!((after.pass, after.frame) > (before.pass, before.frame), "{view:?}: the loop goes on");
@@ -156,7 +181,7 @@ fn the_tempo_and_what_plays_follow_the_mode_not_the_view() {
 
     // The song mode plays the song, from its start, at the song's tempo.
     s.show_mode(PlayMode::Song);
-    run(&mut s, &mut audio, CALLBACK);
+    run(&mut s, &mut audio, CALLBACK_FRAMES);
     assert_eq!((mode(&s), s.workspace), (Mode::Song(0), Workspace::Song));
     assert_eq!(position(&s).expect("playing").pass, 0);
     assert_pass_frames(&s, 4.0, 120.0);
@@ -168,7 +193,7 @@ fn the_tempo_and_what_plays_follow_the_mode_not_the_view() {
 
     // Back to the pattern mode: the pattern again, in the grid, at the song's tempo.
     s.show_mode(PlayMode::Pattern);
-    run(&mut s, &mut audio, CALLBACK);
+    run(&mut s, &mut audio, CALLBACK_FRAMES);
     assert_eq!((mode(&s), s.workspace), (Mode::Pattern(0), Workspace::Grid));
     assert_pass_frames(&s, 4.0, 120.0);
     assert_eq!(s.tempo(), 120.0);
@@ -213,7 +238,7 @@ fn from_the_song_to_the_pattern_mode_the_pattern_playing_is_shown_and_played() {
     run(&mut s, &mut audio, measure + measure / 2);
     assert_eq!((mode(&s), s.pattern_index), (Mode::Song(0), 0), "the song panel keeps its pattern");
     s.switch_mode(PlayMode::Pattern);
-    run(&mut s, &mut audio, CALLBACK);
+    run(&mut s, &mut audio, CALLBACK_FRAMES);
     assert_eq!((mode(&s), s.pattern_index, s.workspace), (Mode::Pattern(1), 1, Workspace::Grid));
     s.toggle_play();
     // Stopped, the pattern shown stays.
@@ -235,7 +260,7 @@ fn a_pattern_chosen_while_playing_waits_for_the_loop_to_end_and_says_so() {
     s.step_pattern(1);
     assert_eq!(s.pattern_index(), 1);
     assert_eq!(s.message, "pattern b - next, after a");
-    run(&mut s, &mut audio, CALLBACK);
+    run(&mut s, &mut audio, CALLBACK_FRAMES);
     let at = position(&s).expect("playing");
     assert_eq!((at.pass, s.playback.controller().and_then(|c| c.playing_pattern())), (0, Some(0)));
     assert!(s.waiting_blink().is_some(), "b waits for a to end its loop");
@@ -367,9 +392,7 @@ fn a_pattern_built_in_the_grid_is_saved_reloaded_and_exported() {
 #[test]
 fn the_grid_shows_the_loop_being_heard_in_auto_mode() {
     const LOOP_COUNT: usize = 8;
-    // 4 beats at 120 bpm: 16000 frames a loop, 1000 a step.
-    const LOOP_FRAMES: usize = 16_000;
-    const STEP_FRAMES: usize = 1000;
+    const STEP_FRAMES: usize = BEAT_FRAMES / 4;
     // No variation: the passes play the lines as they are.
     let (mut s, mut audio) = session(
         r#"{"patterns":[{"name":"p","bpm":120,"tracks":[
@@ -377,18 +400,13 @@ fn the_grid_shows_the_loop_being_heard_in_auto_mode() {
     );
     s.generators.rng = Rng::new(7);
     s.toggle_play();
-    let (mut left, mut right) = (vec![0.0; CALLBACK], vec![0.0; CALLBACK]);
-    let mut heard = Vec::new();
     let mut shown = Vec::new();
-    while heard.len() < LOOP_COUNT * LOOP_FRAMES {
-        s.update();
-        audio.render(&mut left, &mut right);
-        heard.extend_from_slice(&left);
+    let heard = listen(&mut s, &mut audio, LOOP_COUNT * LOOP_FRAMES, |s, at| {
         // In the middle of each loop.
-        if heard.len() / LOOP_FRAMES == shown.len() && heard.len() % LOOP_FRAMES >= LOOP_FRAMES / 2 {
+        if at / LOOP_FRAMES == shown.len() && at % LOOP_FRAMES >= LOOP_FRAMES / 2 {
             shown.push(s.pattern().unwrap().tracks[0].notes.clone());
         }
-    }
+    });
     assert!(shown.windows(2).any(|w| w[0] != w[1]), "the lines change");
     for (index, notes) in shown.iter().enumerate() {
         for note in notes {

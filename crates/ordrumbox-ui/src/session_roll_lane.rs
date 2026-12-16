@@ -139,12 +139,11 @@ impl Session {
 
 #[cfg(test)]
 mod tests {
-    use super::super::session_panel::PanelKey;
     use super::*;
     use crate::kits::KitSet;
     use crate::panel::Id;
     use crate::piano_roll::RollSpot;
-    use crate::test_support::{SIZE, click};
+    use crate::test_support::{SIZE, choose, click};
     use crate::ui_input::Button;
     use ordrumbox_core::Library;
 
@@ -173,14 +172,6 @@ mod tests {
         let y = layout.lane.bottom() - (fraction * f64::from(layout.lane.h)) as i32;
         assert_eq!(geometry.bar_at(x, count as usize), bar as usize, "the middle of bar {bar}");
         (x, y.min(layout.lane.bottom() - 1))
-    }
-
-    /// Option `i` of the open menu.
-    fn choose(s: &mut Session, i: usize) {
-        for _ in 0..i {
-            s.panel_key(SIZE, PanelKey::Down, false, false);
-        }
-        s.panel_key(SIZE, PanelKey::Enter, false, false);
     }
 
     #[test]

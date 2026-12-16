@@ -91,6 +91,7 @@ mod tests {
     use crate::panel::Id;
     use crate::scale::Scale;
     use crate::session::Session;
+    use crate::synth_fields::field_item;
     use crate::test_support::SIZE;
     use ordrumbox_core::Library;
     use ordrumbox_engine::SynthPresets;
@@ -131,15 +132,18 @@ mod tests {
         assert!(!s.synth_matrix_bar_press(SIZE, list.bar.x - 20, list.bar.y), "off the bar");
     }
 
+    /// The fields of the session's preset `b`, as the editor lists them.
+    fn fields(s: &Session) -> Vec<String> {
+        let mut draft = s.synths.presets.get("b").unwrap().as_object().unwrap().clone();
+        ordrumbox_engine::synth_model::hydrate(&mut draft);
+        crate::synth_fields::all_fields(&draft)
+    }
+
     #[test]
     fn a_target_list_offers_every_oscillator_width() {
         let s = session();
-        let mut draft = s.synths.presets.get("b").unwrap().as_object().unwrap().clone();
-        ordrumbox_engine::synth_model::hydrate(&mut draft);
-        let fields = crate::synth_fields::all_fields(&draft);
-        let fi = fields.iter().position(|f| f == "matrix.target1").unwrap() as u16;
         let layout = s.panel_layout(SIZE.0, SIZE.1, Scale::ONE);
-        let spin = crate::panel::find(&layout.items, Id::SynthField(fi)).expect("the first line's target");
+        let spin = field_item(&layout.items, &fields(&s), "matrix.target1");
         let crate::panel::Kind::Spin { values, .. } = &spin.kind else { panic!("{:?}", spin.kind) };
         for vco in ["vco1", "vco2", "vco3"] {
             let at = |key: &str| values.iter().position(|v| *v == format!("{vco}.{key}"));
@@ -150,9 +154,7 @@ mod tests {
     #[test]
     fn every_control_of_the_synth_editor_has_a_tooltip() {
         let s = session();
-        let mut draft = s.synths.presets.get("b").unwrap().as_object().unwrap().clone();
-        ordrumbox_engine::synth_model::hydrate(&mut draft);
-        let paths = crate::synth_fields::all_fields(&draft);
+        let paths = fields(&s);
         let layout = s.panel_layout(SIZE.0, SIZE.1, Scale::ONE);
         let fields: Vec<_> =
             layout.items.iter().filter_map(|i| i.id).filter(|id| matches!(id, Id::SynthField(_))).collect();
@@ -167,20 +169,16 @@ mod tests {
     #[test]
     fn an_envelope_fader_says_its_value_in_its_tooltip() {
         let mut s = session();
-        let mut draft = s.synths.presets.get("b").unwrap().as_object().unwrap().clone();
-        ordrumbox_engine::synth_model::hydrate(&mut draft);
-        let fields = crate::synth_fields::all_fields(&draft);
-        let fi = fields.iter().position(|f| f == "envelope.attack").unwrap() as u16;
-        let tip = s.control_tip(Id::SynthField(fi)).expect("a tooltip");
+        let fields = fields(&s);
+        let id = |path: &str| Id::synth_field(fields.iter().position(|f| f == path).unwrap());
+        let tip = s.control_tip(id("envelope.attack")).expect("a tooltip");
         assert_eq!(tip.map(|line| line.into_owned()), ["Envelope Attack".to_owned(), "0 s".to_owned()]);
-        let knob = fields.iter().position(|f| f == "fm.amount").unwrap() as u16;
-        let tip = s.control_tip(Id::SynthField(knob)).expect("a knob says its value in its tooltip");
+        let tip = s.control_tip(id("fm.amount")).expect("a knob says its value in its tooltip");
         assert_eq!(tip.map(|line| line.into_owned()), ["FM".to_owned(), "0".to_owned()]);
-        let gain = fields.iter().position(|f| f == "vco1.gain").unwrap() as u16;
-        let tip = s.control_tip(Id::SynthField(gain)).expect("an oscillator's knob says it in its tooltip");
+        let tip = s.control_tip(id("vco1.gain")).expect("an oscillator's knob says it in its tooltip");
         assert_eq!(tip[0], "VCO1 Gain");
         let layout = s.panel_layout(SIZE.0, SIZE.1, Scale::ONE);
-        let fader = crate::panel::find(&layout.items, Id::SynthField(fi)).unwrap().rect;
+        let fader = field_item(&layout.items, &fields, "envelope.attack").rect;
         assert!(s.control_hover((SIZE.0, SIZE.1, Scale::ONE), fader.x + fader.w / 2, fader.y + 10));
     }
 }

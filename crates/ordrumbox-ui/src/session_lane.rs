@@ -306,7 +306,7 @@ mod tests {
     use ordrumbox_core::Library;
     use ordrumbox_logic::block::StepAt;
 
-    use crate::test_support::{SIZE, click};
+    use crate::test_support::{SIZE, choose, click};
 
     fn session() -> Session {
         let (library, _) = Library::parse(
@@ -442,15 +442,6 @@ mod tests {
         assert_eq!(lane.bottom(), layout.lane_list_rect().y + layout.lane_list_rect().h, "the list at its foot");
         let under = layout.add_track_rect().y + layout.add_track_rect().h;
         assert!(lane.y >= under && lane.y - under < 10 * scale, "just under the add-track button");
-    }
-
-    /// Option `i` of the open menu.
-    fn choose(s: &mut Session, i: usize) {
-        use super::super::session_panel::PanelKey;
-        for _ in 0..i {
-            s.panel_key(SIZE, PanelKey::Down, false, false);
-        }
-        s.panel_key(SIZE, PanelKey::Enter, false, false);
     }
 
     #[test]

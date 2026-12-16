@@ -115,15 +115,21 @@ impl Session {
         (scale, shift): (Scale, bool),
     ) {
         let [down, screen, up] = panel::spin_parts(rect, scale);
-        // A button is one step a click, however fast the clicks.
-        if let Some(delta) = [(down, -1), (up, 1)].iter().find(|(r, _)| r.contains(x, y)).map(|p| p.1) {
-            self.chrome.widgets.last_click.forget();
+        if let Some(delta) = self.step_button([(down, -1), (up, 1)], x, y) {
             if let Some(value) = moved_value(&values, selected, delta) {
                 self.select(id, value);
             }
         } else if screen.contains(x, y) {
             self.hold_spin(id, selected, y, shift);
         }
+    }
+
+    /// The value of the button of `buttons` at `(x, y)`, if any: a button is
+    /// one step a click, however fast the clicks, never a double-click.
+    fn step_button<T: Copy>(&mut self, buttons: [(panel::Rect, T); 2], x: i32, y: i32) -> Option<T> {
+        let (_, value) = buttons.into_iter().find(|(r, _)| r.contains(x, y))?;
+        self.chrome.widgets.last_click.forget();
+        Some(value)
     }
 
     /// A press at `at` while `dropdown` is open: on its scroll bar (its thumb
@@ -176,13 +182,11 @@ impl Session {
     ) {
         if spec.style == Style::Stepper {
             let [down, field, up] = panel::stepper_parts(item.rect, labelled, scale);
-            if x < down.x - 2 * scale {
+            if is_on_label(x, down.x, scale) {
                 self.select_row(id);
                 return;
             }
-            // A button is one step a click, however fast the clicks.
-            if let Some(up) = [(down, false), (up, true)].iter().find(|(r, _)| r.contains(x, y)).map(|p| p.1) {
-                self.chrome.widgets.last_click.forget();
+            if let Some(up) = self.step_button([(down, false), (up, true)], x, y) {
                 self.set_value(id, spec.nudge(value, up, Stride::Normal));
                 return;
             }
@@ -197,29 +201,29 @@ impl Session {
             return;
         }
         let mut drag = Drag { id, spec, start: value, x, y, bar: None };
-        if spec.style == Style::Slider {
-            let (left, w) = panel::slider_bar(item.rect, labelled, valued, scale);
-            if x < left - 2 * scale {
-                // The label: selects the row.
-                self.select_row(id);
-                return;
+        // A slider's or a fader's bar, and where along it the press is.
+        let pressed = match spec.style {
+            Style::Slider => {
+                let (left, w) = panel::slider_bar(item.rect, labelled, valued, scale);
+                if is_on_label(x, left, scale) {
+                    self.select_row(id);
+                    return;
+                }
+                Some(((left, w), slider_fraction(x, left, w)))
             }
-            // Shift drags finely, from the value: the bar does not follow the mouse.
-            if !shift {
-                drag.bar = Some((left, w));
-                let v = spec.slider_at(slider_fraction(x, left, w));
-                drag.start = v;
-                self.set_value(id, v);
+            Style::Fader => {
+                let (top, h) = panel::fader_bar(item.rect, scale);
+                Some(((top, h), fader_fraction(y, top, h)))
             }
-        }
-        if spec.style == Style::Fader {
-            let (top, h) = panel::fader_bar(item.rect, scale);
-            if !shift {
-                drag.bar = Some((top, h));
-                let v = spec.slider_at(fader_fraction(y, top, h));
-                drag.start = v;
-                self.set_value(id, v);
-            }
+            _ => None,
+        };
+        // Shift drags finely, from the value: the bar does not follow the mouse.
+        if let Some((bar, fraction)) = pressed
+            && !shift
+        {
+            drag.bar = Some(bar);
+            drag.start = spec.slider_at(fraction);
+            self.set_value(id, drag.start);
         }
         self.chrome.widgets.drag = Some(drag);
     }
@@ -555,6 +559,15 @@ fn slider_fraction(x: i32, left: i32, width: i32) -> f64 {
 /// Where `y` is up a fader's groove `height` high from `top`, 0 at its foot to 1 at its top.
 fn fader_fraction(y: i32, top: i32, height: i32) -> f64 {
     1.0 - f64::from(y - top) / f64::from(height.max(1))
+}
+
+/// The gap between a control's label and its control, per scale unit.
+const LABEL_GAP: i32 = 2;
+
+/// Whether `x` is on the label left of a control that starts at `start`:
+/// a press there selects the row.
+fn is_on_label(x: i32, start: i32, scale: Scale) -> bool {
+    x < start - LABEL_GAP * scale
 }
 
 #[cfg(test)]

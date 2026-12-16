@@ -546,12 +546,11 @@ impl Session {
 #[cfg(test)]
 mod tests {
     use super::super::OverlayKey;
-    use super::super::session_panel::PanelKey;
     use super::*;
     use crate::kits::KitSet;
     use ordrumbox_core::Library;
 
-    use crate::test_support::SIZE;
+    use crate::test_support::{SIZE, choose};
 
     fn session() -> Session {
         session_with_pitch(3.0)
@@ -583,14 +582,6 @@ mod tests {
 
     fn notes(s: &Session) -> Vec<(i32, i32, f64, f64)> {
         s.track(1).unwrap().notes.iter().map(|n| (n.beat, n.step, n.pitch, n.velocity)).collect()
-    }
-
-    /// Option `i` of the open menu.
-    fn choose(s: &mut Session, i: usize) {
-        for _ in 0..i {
-            s.panel_key(SIZE, PanelKey::Down, false, false);
-        }
-        s.panel_key(SIZE, PanelKey::Enter, false, false);
     }
 
     #[test]

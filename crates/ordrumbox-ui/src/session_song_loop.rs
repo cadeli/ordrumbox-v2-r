@@ -141,10 +141,11 @@ impl Session {
 
 #[cfg(test)]
 mod tests {
-    use super::super::session_song::tests::{SIZE, choose, menu, session};
+    use super::super::session_song::tests::{SIZE, menu, session};
     use super::Session;
     use crate::menu_action::{LoopAction, LoopTarget};
     use crate::song_view::{MeasureZoom, SongSpot};
+    use crate::test_support::choose;
     use crate::ui_input::Button;
 
     #[test]

@@ -9,6 +9,35 @@ use ordrumbox_core::json::Value;
 use ordrumbox_core::{DelayType, FilterType, RetriggerSpacing, Scales, json};
 use ordrumbox_engine::kit::edit::SampleField;
 
+/// The track editor's area, at the window's left, and beside the grid.
+const COLUMN: Rect = Rect::new(0, 0, 360, 600);
+const BESIDE: Rect = Rect::new(700, 30, 360, 600);
+
+/// The item of `id` among `items`, if there is one.
+fn item(items: &[Item], id: Id) -> Option<&Item> {
+    items.iter().find(|i| i.id == Some(id))
+}
+
+/// Whether `items` hold one of `id`.
+fn has(items: &[Item], id: Id) -> bool {
+    item(items, id).is_some()
+}
+
+/// Every view of the track editor: each tab, each generation tab, folded
+/// and unfolded.
+fn every_tab() -> impl Iterator<Item = EditorState> {
+    EditorTab::ALL.into_iter().flat_map(|tab| {
+        GenerationTab::ALL.into_iter().flat_map(move |generation_tab| {
+            [false, true].map(|generation_advanced| EditorState {
+                tab,
+                generation_tab,
+                generation_advanced,
+                ..EditorState::default()
+            })
+        })
+    })
+}
+
 fn scales() -> Scales {
     Scales::from_json(
         &json::parse(r#"{"major":{"scaleSteps":[0,2,4,5,7,9,11]},"minor":{"scaleSteps":[0,2,3,5,7,8,10]},"odd":{}}"#)
@@ -190,7 +219,7 @@ fn the_rows_stay_put_without_a_sample() {
                 view.sample = None;
             }
             let state = EditorState { tab, ..EditorState::default() };
-            let TrackEditor { items, bottom, .. } = track_editor(&view, &state, Rect::new(0, 0, 360, 600), Scale::ONE);
+            let TrackEditor { items, bottom, .. } = track_editor(&view, &state, COLUMN, Scale::ONE);
             let controls: Vec<_> = items.into_iter().filter_map(|i| Some((i.id?, i.rect))).collect();
             (controls, bottom)
         };
@@ -203,7 +232,7 @@ fn a_synth_track_greys_out_the_sample_controls_in_place() {
     let controls = |use_synth: bool| {
         let track = Track { name: "BASS".into(), use_synth, ..Track::default() };
         let state = EditorState { tab: EditorTab::Sound, ..EditorState::default() };
-        let items = track_editor(&view(&track), &state, Rect::new(0, 0, 360, 600), Scale::ONE).items;
+        let items = track_editor(&view(&track), &state, COLUMN, Scale::ONE).items;
         let ids = [
             Id::Decay,
             Id::SampleKnob(SampleField::Start),
@@ -212,7 +241,7 @@ fn a_synth_track_greys_out_the_sample_controls_in_place() {
             Id::Sample,
         ];
         ids.map(|id| {
-            let item = items.iter().find(|i| i.id == Some(id)).unwrap();
+            let item = item(&items, id).unwrap();
             (item.rect, matches!(item.kind, Kind::Disabled { .. }))
         })
     };
@@ -228,32 +257,21 @@ fn every_tab_builds() {
     let mut track = Track { name: "KICK".into(), ..Track::default() };
     for auto in [false, true] {
         track.auto_mode = auto;
-        let states = EditorTab::ALL.into_iter().flat_map(|tab| {
-            GenerationTab::ALL.into_iter().flat_map(move |generation_tab| {
-                [false, true].map(|generation_advanced| EditorState {
-                    tab,
-                    generation_tab,
-                    generation_advanced,
-                    ..EditorState::default()
-                })
-            })
-        });
-        for state in states {
-            let TrackEditor { items, bottom, .. } =
-                track_editor(&view(&track), &state, Rect::new(700, 30, 360, 600), Scale::ONE);
-            assert!(bottom > 30 && items.iter().any(|i| i.id == Some(Id::Decay)));
+        for state in every_tab() {
+            let TrackEditor { items, bottom, .. } = track_editor(&view(&track), &state, BESIDE, Scale::ONE);
+            assert!(bottom > 30 && has(&items, Id::Decay));
         }
     }
     // Folded: the simple view only.
     let state = EditorState { tab: EditorTab::Generate, ..EditorState::default() };
-    let TrackEditor { items, .. } = track_editor(&view(&track), &state, Rect::new(0, 0, 360, 600), Scale::ONE);
-    assert!(items.iter().any(|i| i.id == Some(Id::Toggle("composeLock"))));
-    assert!(items.iter().any(|i| i.id == Some(Id::GenerationAdvanced)));
-    assert!(!items.iter().any(|i| i.id == Some(Id::Generation("autoPitchChance"))));
+    let TrackEditor { items, .. } = track_editor(&view(&track), &state, COLUMN, Scale::ONE);
+    assert!(has(&items, Id::Toggle("composeLock")));
+    assert!(has(&items, Id::GenerationAdvanced));
+    assert!(!has(&items, Id::Generation("autoPitchChance")));
     let state = EditorState { generation_advanced: true, ..state };
-    let TrackEditor { items, .. } = track_editor(&view(&track), &state, Rect::new(0, 0, 360, 600), Scale::ONE);
-    assert!(items.iter().any(|i| i.id == Some(Id::Generation("autoPitchChance"))));
-    assert!(!items.iter().any(|i| i.id == Some(Id::Generation("hitVariation"))));
+    let TrackEditor { items, .. } = track_editor(&view(&track), &state, COLUMN, Scale::ONE);
+    assert!(has(&items, Id::Generation("autoPitchChance")));
+    assert!(!has(&items, Id::Generation("hitVariation")));
 }
 
 #[test]
@@ -269,22 +287,22 @@ fn the_engine_tab_shows_the_amounts_and_the_variants_a_track_can_use() {
         if instrument_family(&track.name).is_melodic() {
             view.compose = None;
         }
-        track_editor(&view, &state, Rect::new(0, 0, 360, 600), Scale::ONE).items
+        track_editor(&view, &state, COLUMN, Scale::ONE).items
     };
     let kick = Track { name: "KICK".into(), auto_mode: true, auto_hit_variation: Some(20.0), ..Track::default() };
     let groove = ids(&kick, GenerationTab::Groovy);
-    let hits = groove.iter().find(|i| i.id == Some(Id::Generation("autoHitVariation"))).unwrap();
+    let hits = item(&groove, Id::Generation("autoHitVariation")).unwrap();
     assert!(matches!(&hits.kind, Kind::Value { value, .. } if *value == 20.0));
     // A drum line: no variant, no density; the note amount unset shows the one used.
     let engine = ids(&kick, GenerationTab::Engine);
-    assert!(!engine.iter().any(|i| i.id == Some(Id::TrackSelect("autoVariant"))));
-    assert!(!engine.iter().any(|i| i.id == Some(Id::Generation("autoDensity"))));
-    let notes = engine.iter().find(|i| i.id == Some(Id::Generation("autoNoteVariation"))).unwrap();
+    assert!(!has(&engine, Id::TrackSelect("autoVariant")));
+    assert!(!has(&engine, Id::Generation("autoDensity")));
+    let notes = item(&engine, Id::Generation("autoNoteVariation")).unwrap();
     assert!(matches!(&notes.kind, Kind::Value { value, .. } if *value == kick.auto_note_amount()));
     // A bass line: its own variants, in the simple view.
     let bass = Track { name: "BASS".into(), auto_mode: true, ..Track::default() };
-    assert!(ids(&bass, GenerationTab::Engine).iter().any(|i| i.id == Some(Id::TrackSelect("autoVariant"))));
-    assert!(ids(&bass, GenerationTab::Engine).iter().any(|i| i.id == Some(Id::Generation("autoDensity"))));
+    assert!(has(&ids(&bass, GenerationTab::Engine), Id::TrackSelect("autoVariant")));
+    assert!(has(&ids(&bass, GenerationTab::Engine), Id::Generation("autoDensity")));
     let variants = variant_options(&bass);
     assert!(variants.contains(&"groove".to_owned()) && !variants.contains(&"chordStab".to_owned()));
     assert!(variant_options(&Track { name: "PIANO".into(), ..Track::default() }).contains(&"chordStab".to_owned()));
@@ -300,9 +318,9 @@ fn the_compose_tab_shows_the_style_values_until_set() {
         generation_advanced: true,
         ..EditorState::default()
     };
-    let TrackEditor { items, .. } = track_editor(&view(&track), &state, Rect::new(0, 0, 360, 600), Scale::ONE);
+    let TrackEditor { items, .. } = track_editor(&view(&track), &state, COLUMN, Scale::ONE);
     let shown = |key: &'static str| {
-        items.iter().find(|i| i.id == Some(Id::Compose(key))).and_then(|i| match &i.kind {
+        item(&items, Id::Compose(key)).and_then(|i| match &i.kind {
             Kind::Value { value, text, spec, .. } => Some((*value, text.clone(), spec.default)),
             _ => None,
         })
@@ -311,12 +329,12 @@ fn the_compose_tab_shows_the_style_values_until_set() {
     assert_eq!(shown("composeHitsPerMeasure"), Some((4.0, "4\u{2192}6*".to_owned(), None)));
     assert_eq!(shown("composeSyncopation"), Some((70.0, "70".to_owned(), None)));
     assert_eq!(shown("composeSeed"), Some((0.0, "new".to_owned(), Some(0.0))));
-    assert!(items.iter().any(|i| i.id == Some(Id::Regenerate)));
+    assert!(has(&items, Id::Regenerate));
     // A melodic track has no Compose tab: the manual sliders show.
     let mut bass = view(&track);
     bass.compose = None;
-    let TrackEditor { items, .. } = track_editor(&bass, &state, Rect::new(0, 0, 360, 600), Scale::ONE);
-    assert!(items.iter().any(|i| i.id == Some(Id::Generation("hitVariation"))));
+    let TrackEditor { items, .. } = track_editor(&bass, &state, COLUMN, Scale::ONE);
+    assert!(has(&items, Id::Generation("hitVariation")));
 }
 
 /// A view of `note`, with `range` notes of arpeggio.
@@ -403,7 +421,7 @@ fn the_length_knob_sets_what_the_model_plays_and_its_lane_keeps_its_scale() {
 
 #[test]
 fn the_fx_tab_shows_every_effect_and_moves_nothing_when_one_goes_on() {
-    let area = Rect::new(700, 30, 360, 600);
+    let area = BESIDE;
     let state = EditorState { tab: EditorTab::Fx, ..EditorState::default() };
     let off = Track { name: "KICK".into(), filter_type: FilterType::Allpass, ..Track::default() };
     let on = Track {
@@ -449,7 +467,7 @@ fn the_fx_tab_shows_every_effect_and_moves_nothing_when_one_goes_on() {
 
 #[test]
 fn the_lfo_tab_shows_every_target_and_moves_nothing_when_one_goes_on() {
-    let area = Rect::new(700, 30, 360, 600);
+    let area = BESIDE;
     let state = EditorState { tab: EditorTab::Lfo, ..EditorState::default() };
     let off = Track { name: "KICK".into(), ..Track::default() };
     let lfo = ordrumbox_core::json::parse(r#"{"type":"square","freq":1.5,"min":0.2,"max":0.8,"phase":0}"#).unwrap();
@@ -506,7 +524,7 @@ fn assert_put(places: &mut Vec<(Id, usize, Rect)>, items: &[Item], state: &str) 
 
 #[test]
 fn no_control_moves_whatever_the_tab_and_the_settings() {
-    let area = Rect::new(700, 30, 360, 600);
+    let area = BESIDE;
     let lfo = ordrumbox_core::json::parse(r#"{"freq":1.5,"min":20,"max":19999.5}"#).unwrap();
     let mut places = Vec::new();
     let mut bottoms = Vec::new();
@@ -526,18 +544,10 @@ fn no_control_moves_whatever_the_tab_and_the_settings() {
             if !sample {
                 view.sample = None;
             }
-            for (tab, generation_tab, advanced, selected) in EditorTab::ALL.into_iter().flat_map(|tab| {
-                GenerationTab::ALL.into_iter().flat_map(move |sub| {
-                    [false, true].into_iter().flat_map(move |a| [None, Some("autoMode")].map(|p| (tab, sub, a, p)))
-                })
-            }) {
-                let state = EditorState {
-                    tab,
-                    generation_tab,
-                    generation_advanced: advanced,
-                    selected_prop: selected,
-                    ..EditorState::default()
-                };
+            let states = every_tab().flat_map(|state| {
+                [None, Some("autoMode")].map(|selected_prop| EditorState { selected_prop, ..state.clone() })
+            });
+            for state in states {
                 let TrackEditor { items, bottom, .. } = track_editor(&view, &state, area, Scale::ONE);
                 let shown = format!("{name} auto {auto} slap {slap} lfo {with_lfo} compose {compose} {state:?}");
                 assert_put(&mut places, &items, &shown);

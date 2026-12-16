@@ -3,7 +3,7 @@
 use ordrumbox_engine::{AudioSide, HostTransport};
 
 use super::super::Session;
-use super::{CALLBACK, LIBRARY, RATE, assert_pass_frames, position, run, session};
+use super::{CALLBACK_FRAMES, LIBRARY, RATE, assert_pass_frames, position, run, session};
 use crate::menu::Command;
 use crate::panel::Step;
 use crate::session::OverlayKey;
@@ -93,13 +93,13 @@ fn clear_lets_a_knob_go_and_a_bad_setting_is_reported() {
 /// `frames` of playback to the transport of a MIDI clock at `bpm`, from
 /// `beat`, playing or not; the beat it ends on.
 fn follow(s: &mut Session, audio: &mut AudioSide, frames: usize, bpm: f64, beat: f64, playing: bool) -> f64 {
-    let (mut l, mut r) = (vec![0.0; CALLBACK], vec![0.0; CALLBACK]);
+    let (mut l, mut r) = (vec![0.0; CALLBACK_FRAMES], vec![0.0; CALLBACK_FRAMES]);
     let mut beat = beat;
-    for _ in 0..frames.div_ceil(CALLBACK) {
+    for _ in 0..frames.div_ceil(CALLBACK_FRAMES) {
         s.update();
         audio.render_synced(&mut l, &mut r, HostTransport { playing, bpm, beat });
         if playing {
-            beat += CALLBACK as f64 / f64::from(RATE) * bpm / 60.0;
+            beat += CALLBACK_FRAMES as f64 / f64::from(RATE) * bpm / 60.0;
         }
     }
     beat
@@ -127,7 +127,7 @@ fn the_transport_follows_a_midi_clock_and_goes_back_to_its_own_tempo_after() {
     s.set_clock_follow(false);
     assert!(!s.follows_clock());
     s.toggle_play();
-    run(&mut s, &mut audio, CALLBACK * 2);
+    run(&mut s, &mut audio, CALLBACK_FRAMES * 2);
     assert!(s.is_playing());
     assert_pass_frames(&s, 4.0, 140.0);
 }

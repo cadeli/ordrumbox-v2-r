@@ -1,7 +1,8 @@
 use crate::menu_action::{AutomationAction, LoopAction, SongAction};
-use crate::session::session_song::tests::{SIZE, choose, clips, find_spot, menu, session, type_entry};
+use crate::session::session_song::tests::{SIZE, clips, find_spot, menu, session, type_entry};
 use crate::song_button::SongButton;
 use crate::song_view::{MeasureZoom, SongSpot};
+use crate::test_support::choose;
 use crate::ui_input::Button;
 use ordrumbox_core::RowSwitch;
 use ordrumbox_core::automation::AutomationTarget;

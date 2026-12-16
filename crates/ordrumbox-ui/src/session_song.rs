@@ -464,14 +464,6 @@ pub(super) mod tests {
         session.chrome.widgets.dropdown().map(|d| d.actions().to_vec()).unwrap_or_default()
     }
 
-    /// Option `i` of the open menu chosen with the keys.
-    pub(crate) fn choose(session: &mut Session, i: usize) {
-        for _ in 0..i {
-            session.panel_key(SIZE, PanelKey::Down, false, false);
-        }
-        session.panel_key(SIZE, PanelKey::Enter, false, false);
-    }
-
     /// `text` typed in the open entry, then Enter.
     pub(crate) fn type_entry(session: &mut Session, text: &str) {
         *session.chrome.widgets.entry_mut().expect("an entry").text_mut().unwrap() = text.into();
