@@ -109,75 +109,73 @@ impl Session {
             self.chrome.widgets.focus = None;
             return true;
         }
+        self.widget_key(item, key, Stride::held(shift, ctrl), size.2)
+    }
+
+    /// A key for the focused widget `item`, by what it is; whether it was its.
+    fn widget_key(&mut self, item: Item, key: PanelKey, stride: Stride, scale: Scale) -> bool {
+        let Some(id) = item.id else { return false };
+        let opens = matches!(key, PanelKey::Enter | PanelKey::Space);
         match item.kind {
             Kind::Value { spec, value, .. } => {
-                let up = match key {
-                    PanelKey::Up | PanelKey::Right | PanelKey::Plus => true,
-                    PanelKey::Down | PanelKey::Left | PanelKey::Minus => false,
-                    PanelKey::Enter => {
-                        self.open_entry(id, spec, value);
-                        return true;
-                    }
-                    _ => return false,
-                };
-                let v = spec.nudge(value, up, Stride::held(shift, ctrl));
+                if key == PanelKey::Enter {
+                    self.open_entry(id, spec, value);
+                    return true;
+                }
+                let Some(delta) = arrow_delta(key, UpKey::Raises) else { return false };
+                let v = spec.nudge(value, delta > 0, stride);
                 if v != value {
                     self.set_value(id, v);
                 }
                 true
             }
             Kind::Select { values, labels, selected } | Kind::Screen { values, labels, selected, .. } => {
-                let delta = match key {
-                    PanelKey::Up | PanelKey::Left | PanelKey::Minus => -1,
-                    PanelKey::Down | PanelKey::Right | PanelKey::Plus => 1,
-                    PanelKey::Enter | PanelKey::Space => {
-                        self.open_select(id, item.rect, values, labels, selected);
-                        return true;
-                    }
-                    _ => return false,
-                };
-                if let Some(value) = moved_value(&values, selected, delta) {
-                    self.select(id, value);
-                }
-                true
+                self.list_key(id, item.rect, (values, labels, selected), key, UpKey::Previous)
             }
+            // As its ▲ and ▼: up is the next one; Enter opens the list on its screen.
             Kind::Spin { values, labels, selected, .. } => {
-                // As its ▲ and ▼: up is the next one.
-                let delta = match key {
-                    PanelKey::Up | PanelKey::Right | PanelKey::Plus => 1,
-                    PanelKey::Down | PanelKey::Left | PanelKey::Minus => -1,
-                    PanelKey::Enter | PanelKey::Space => {
-                        let screen = panel::spin_parts(item.rect, size.2)[1];
-                        self.open_select(id, screen, values, labels, selected);
-                        return true;
-                    }
-                    _ => return false,
-                };
-                if let Some(value) = moved_value(&values, selected, delta) {
-                    self.select(id, value);
-                }
-                true
+                let screen = panel::spin_parts(item.rect, scale)[1];
+                self.list_key(id, screen, (values, labels, selected), key, UpKey::Raises)
             }
             Kind::TwoState { values, selected, .. } => {
-                let to = match key {
-                    PanelKey::Up | PanelKey::Left | PanelKey::Minus => 0,
-                    PanelKey::Down | PanelKey::Right | PanelKey::Plus => 1,
-                    PanelKey::Enter | PanelKey::Space => 1 - selected.min(1),
-                    _ => return false,
+                let to = match arrow_delta(key, UpKey::Previous) {
+                    Some(delta) => usize::from(delta > 0),
+                    None if opens => 1 - selected.min(1),
+                    None => return false,
                 };
                 if to != selected {
                     self.select(id, &values[to]);
                 }
                 true
             }
-            _ => {
-                if matches!(key, PanelKey::Enter | PanelKey::Space) {
-                    self.activate(id);
-                    return true;
-                }
-                false
+            _ if opens => {
+                self.activate(id);
+                true
             }
+            _ => false,
         }
+    }
+
+    /// A key for a list widget `id` (a select, a screen, a spin box): an
+    /// arrow moves through its `values`, Enter or Space opens them under
+    /// `rect`; whether it was its.
+    fn list_key(
+        &mut self,
+        id: Id,
+        rect: panel::Rect,
+        (values, labels, selected): (Vec<String>, Vec<String>, usize),
+        key: PanelKey,
+        up: UpKey,
+    ) -> bool {
+        if matches!(key, PanelKey::Enter | PanelKey::Space) {
+            self.open_select(id, rect, values, labels, selected);
+            return true;
+        }
+        let Some(delta) = arrow_delta(key, up) else { return false };
+        if let Some(value) = moved_value(&values, selected, delta) {
+            self.select(id, value);
+        }
+        true
     }
 
     /// A typed character (the number entry, the open list's filter).
@@ -260,6 +258,31 @@ impl Session {
     }
 }
 
+/// What the Up key does on a widget: raise its value (a knob, a spin box, as
+/// their ▲), or go to the item above in a list drawn top down.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum UpKey {
+    Raises,
+    Previous,
+}
+
+/// The way an arrow, + or − moves a widget whose Up key does `up`: +1 toward
+/// its end, −1 toward its start; `None` for another key. Right and + always
+/// go forward.
+fn arrow_delta(key: PanelKey, up: UpKey) -> Option<isize> {
+    let up_delta = match up {
+        UpKey::Raises => 1,
+        UpKey::Previous => -1,
+    };
+    match key {
+        PanelKey::Right | PanelKey::Plus => Some(1),
+        PanelKey::Left | PanelKey::Minus => Some(-1),
+        PanelKey::Up => Some(up_delta),
+        PanelKey::Down => Some(-up_delta),
+        _ => None,
+    }
+}
+
 /// The value of a select `delta` lines from `selected`, held at its ends;
 /// `None` when that is the one selected, or the select is empty.
 pub(super) fn moved_value(values: &[String], selected: usize, delta: isize) -> Option<&String> {
@@ -270,7 +293,16 @@ pub(super) fn moved_value(values: &[String], selected: usize, delta: isize) -> O
 
 #[cfg(test)]
 mod tests {
-    use super::moved_value;
+    use super::{PanelKey, UpKey, arrow_delta, moved_value};
+
+    #[test]
+    fn up_raises_a_knob_and_goes_back_in_a_list() {
+        let keys = [PanelKey::Up, PanelKey::Down, PanelKey::Left, PanelKey::Right, PanelKey::Minus, PanelKey::Plus];
+        let deltas = |up| keys.map(|key| arrow_delta(key, up));
+        assert_eq!(deltas(UpKey::Raises), [1, -1, -1, 1, -1, 1].map(Some));
+        assert_eq!(deltas(UpKey::Previous), [-1, 1, -1, 1, -1, 1].map(Some));
+        assert_eq!(arrow_delta(PanelKey::Enter, UpKey::Raises), None);
+    }
 
     #[test]
     fn a_select_moves_and_stops_at_its_ends() {
