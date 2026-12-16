@@ -44,8 +44,7 @@ const ALLOWED: [Allowed; 9] = [
 /// of `crates/` that is not.
 pub(super) fn check(root: &Path) -> io::Result<Vec<Finding>> {
     let mut findings = Vec::new();
-    for entry in fs::read_dir(root.join("crates"))? {
-        let dir = entry?.path();
+    for dir in super::sources::sorted_entries(&root.join("crates"))? {
         let manifest = dir.join("Cargo.toml");
         if !manifest.is_file() {
             continue;

@@ -25,14 +25,14 @@ pub(super) fn check(files: &[Source]) -> Vec<Finding> {
                 findings.push(Finding::new(Level::Error, "js reference", place, message));
             }
         }
-        for (index, line) in file.code().iter().enumerate() {
+        let code = strip_lines(file.code());
+        for (index, line) in code.iter().enumerate() {
             let place = format!("{}:{}", file.path, index + 1);
-            let code = strip(line);
-            names(file, &code, &place, &mut findings);
-            attributes(&code, &place, &mut findings);
+            names(file, line, &place, &mut findings);
+            attributes(line, &place, &mut findings);
         }
-        re_exports(file, &mut findings);
-        nesting(file, &mut findings);
+        re_exports(file, &code, &mut findings);
+        nesting(&file.path, &code, &mut findings);
     }
     findings
 }
@@ -40,12 +40,12 @@ pub(super) fn check(files: &[Source]) -> Vec<Finding> {
 /// A `pub use` outside `lib.rs` that gives a second home to something of
 /// another module or crate. A parent re-exporting its own parts (`mod draw;`
 /// then `pub use draw::draw;`, a folder module's public surface) and a
-/// `macro_rules!` made importable by path are fine.
-fn re_exports(file: &Source, findings: &mut Vec<Finding>) {
+/// `macro_rules!` made importable by path are fine. `code` is the file's
+/// code, stripped.
+fn re_exports(file: &Source, code: &[String], findings: &mut Vec<Finding>) {
     if file.path.ends_with("/lib.rs") {
         return;
     }
-    let code: Vec<String> = file.code().iter().map(|line| strip(line)).collect();
     let declared = |keyword: &str| -> Vec<String> {
         let names = code.iter().filter_map(|line| {
             let line = line.trim_start();
@@ -99,29 +99,56 @@ fn is_js_reference(line: &str) -> bool {
     cites_file || identifiers(line).any(|word| word == "JS")
 }
 
-/// `line` without its comment and the inside of its string literals, raw
-/// ones (`r#"…"#`) too.
-fn strip(line: &str) -> String {
+/// A string literal left open at the end of a line, so that the next line
+/// starts inside it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum OpenString {
+    None,
+    Plain,
+    /// A raw string of this many `#`.
+    Raw(usize),
+}
+
+/// The lines of `lines` without their comments and the inside of their
+/// string literals, raw ones (`r#"…"#`) too; a literal that spans lines
+/// (a usage text) blanks the lines it covers.
+fn strip_lines(lines: &[String]) -> Vec<String> {
+    let mut open = OpenString::None;
+    lines.iter().map(|line| strip(line, &mut open)).collect()
+}
+
+/// `line` without its comment and the inside of its string literals, from
+/// inside the literal `open` when the line before left one open; `open` is
+/// the literal this line leaves open.
+fn strip(line: &str, open: &mut OpenString) -> String {
     let mut out = String::with_capacity(line.len());
     let chars: Vec<char> = line.chars().collect();
-    let (mut in_string, mut i) = (false, 0);
+    let mut i = 0;
+    if let OpenString::Raw(hashes) = *open {
+        let Some(end) = raw_string_end(&chars, 0, hashes) else { return out };
+        *open = OpenString::None;
+        i = end + 1;
+    }
     while i < chars.len() {
         let c = chars[i];
-        if in_string {
+        if *open == OpenString::Plain {
             match c {
                 '\\' => i += 1,
-                '"' => in_string = false,
+                '"' => *open = OpenString::None,
                 _ => {}
             }
         } else if let Some(hashes) = raw_string_hashes(&chars, i) {
             // Past the closing quote and its hashes; a raw string still open
-            // at the end of the line takes the rest of it.
-            let Some(end) = raw_string_end(&chars, i + hashes + 2, hashes) else { break };
+            // at the end of the line goes on on the next one.
+            let Some(end) = raw_string_end(&chars, i + hashes + 2, hashes) else {
+                *open = OpenString::Raw(hashes);
+                break;
+            };
             i = end;
         } else if c == '\'' && chars.get(i + 1) == Some(&'"') && chars.get(i + 2) == Some(&'\'') {
             i += 2;
         } else if c == '"' {
-            in_string = true;
+            *open = OpenString::Plain;
         } else if c == '/' && chars.get(i + 1) == Some(&'/') {
             break;
         } else {
@@ -159,6 +186,8 @@ fn identifiers(code: &str) -> impl Iterator<Item = &str> {
         .filter(|w| w.starts_with(|c: char| c.is_alphabetic() || c == '_'))
 }
 
+/// The names of one stripped line of code that AGENTS.md ("Naming", "Code
+/// conventions") bans.
 fn names(file: &Source, code: &str, place: &str, findings: &mut Vec<Finding>) {
     let mut push = |message: String| findings.push(Finding::new(Level::Error, "naming", place, message));
     let words: Vec<&str> = identifiers(code).collect();
@@ -177,6 +206,7 @@ fn names(file: &Source, code: &str, place: &str, findings: &mut Vec<Finding>) {
     }
 }
 
+/// A bare `#[allow]` or a global that changes, on one stripped line.
 fn attributes(code: &str, place: &str, findings: &mut Vec<Finding>) {
     let mut push = |rule: &'static str, message: &str| findings.push(Finding::new(Level::Error, rule, place, message));
     if code.contains("#[allow(") || code.contains("#![allow(") {
@@ -203,11 +233,11 @@ fn is_mutable_static(code: &str) -> bool {
 
 /// Lines that open an `if`, a `match` or a loop deeper than [`MAX_NESTING`]
 /// levels. Read from the indentation, which rustfmt fixes: a block ends at
-/// the next line that is no deeper than the line that opened it.
-fn nesting(file: &Source, findings: &mut Vec<Finding>) {
+/// the next line that is no deeper than the line that opened it. `code` is
+/// the stripped code of the file at `path`.
+fn nesting(path: &str, code: &[String], findings: &mut Vec<Finding>) {
     let mut open: Vec<usize> = Vec::new();
-    for (index, line) in file.code().iter().enumerate() {
-        let code = strip(line);
+    for (index, code) in code.iter().enumerate() {
         let text = code.trim();
         if text.is_empty() {
             continue;
@@ -224,13 +254,14 @@ fn nesting(file: &Source, findings: &mut Vec<Finding>) {
             if open.len() >= MAX_NESTING && !is_else {
                 let message =
                     format!("`{}` is nested {} levels deep (limit {MAX_NESTING})", shorten(text), open.len() + 1);
-                findings.push(Finding::new(Level::Warning, "nesting", format!("{}:{}", file.path, index + 1), message));
+                findings.push(Finding::new(Level::Warning, "nesting", format!("{path}:{}", index + 1), message));
             }
             open.push(indent);
         }
     }
 }
 
+/// A line that opens a function, where the depth starts again.
 fn is_function(text: &str) -> bool {
     let text = text.strip_prefix("pub").map_or(text, |rest| rest.trim_start_matches(|c| c != ' ').trim_start());
     ["fn ", "const fn ", "async fn ", "unsafe fn "].iter().any(|p| text.starts_with(p))
@@ -246,6 +277,7 @@ fn opens_block(text: &str) -> bool {
     starts_block(text) || [" = ", "=> "].iter().any(|separator| text.split(separator).skip(1).any(starts_block))
 }
 
+/// The start of `text`, for a message.
 fn shorten(text: &str) -> String {
     text.chars().take(40).collect()
 }
@@ -254,19 +286,32 @@ fn shorten(text: &str) -> String {
 mod tests {
     use super::*;
 
+    /// One line, stripped as the first of a file.
+    fn stripped(line: &str) -> String {
+        strip(line, &mut OpenString::None)
+    }
+
     #[test]
     fn strings_and_comments_are_stripped() {
-        assert_eq!(strip(r#"let a = "x // y"; // z"#), "let a = ; ");
-        assert_eq!(strip(r#"let c = '"'; f(c)"#), "let c = ; f(c)");
+        assert_eq!(stripped(r#"let a = "x // y"; // z"#), "let a = ; ");
+        assert_eq!(stripped(r#"let c = '"'; f(c)"#), "let c = ; f(c)");
     }
 
     #[test]
     fn a_raw_string_hides_its_quotes_and_slashes() {
-        assert_eq!(strip(r###"let j = r#"{"a":"http://x"}"#; let nb_x = 1;"###), "let j = ; let nb_x = 1;");
-        assert_eq!(strip(r#"let b = br"//"; g()"#), "let b = b; g()");
-        assert_eq!(strip(r##"let o = r#"open"##), "let o = ");
+        assert_eq!(stripped(r###"let j = r#"{"a":"http://x"}"#; let nb_x = 1;"###), "let j = ; let nb_x = 1;");
+        assert_eq!(stripped(r#"let b = br"//"; g()"#), "let b = b; g()");
+        assert_eq!(stripped(r##"let o = r#"open"##), "let o = ");
         // `r` ending a word opens nothing.
-        assert_eq!(strip(r#"for"x""#), "for");
+        assert_eq!(stripped(r#"for"x""#), "for");
+    }
+
+    #[test]
+    fn a_string_over_several_lines_is_no_code() {
+        let lines =
+            ["const USAGE: &str = \"usage:", "  let nb_x = tmp;", "\"; let a = 1;", "let r = r#\"a", "b\"# ; f()"];
+        let code = strip_lines(&lines.map(str::to_owned));
+        assert_eq!(code, ["const USAGE: &str = ", "", "; let a = 1;", "let r = ", " ; f()"]);
     }
 
     #[test]
@@ -288,14 +333,8 @@ mod tests {
             "                F => if g {",
             "                    h();",
         ];
-        let file = Source {
-            path: "a.rs".to_owned(),
-            crate_name: "x".to_owned(),
-            lines: lines.map(str::to_owned).to_vec(),
-            code: lines.map(str::to_owned).to_vec(),
-        };
         let mut findings = Vec::new();
-        nesting(&file, &mut findings);
+        nesting("a.rs", &lines.map(str::to_owned), &mut findings);
         let places: Vec<&str> = findings.iter().map(|f| f.place.as_str()).collect();
         assert_eq!(places, ["a.rs:5"]);
     }

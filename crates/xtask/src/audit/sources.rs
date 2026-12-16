@@ -7,19 +7,20 @@ use std::path::{Path, PathBuf};
 use super::{Finding, Level, shown};
 
 /// A file of more code lines than this is a warning.
-const FILE_LINES: usize = 500;
+const FILE_LINE_COUNT: usize = 500;
 /// A file of more code lines than this must be split before it grows.
-const FILE_LINES_MAX: usize = 800;
+const MAX_FILE_LINE_COUNT: usize = 800;
 
 /// One source file of a crate's `src/`, tests apart.
 #[derive(Debug)]
 pub(super) struct Source {
-    pub path: String,
-    pub crate_name: String,
-    pub lines: Vec<String>,
+    /// The path from the workspace's root.
+    pub(super) path: String,
+    pub(super) crate_name: String,
+    pub(super) lines: Vec<String>,
     /// The lines without the tests: those of each item marked `#[cfg(test)]`
     /// blank, so that a line keeps its number.
-    pub code: Vec<String>,
+    code: Vec<String>,
 }
 
 impl Source {
@@ -39,10 +40,7 @@ impl Source {
 /// literal tables.
 pub(super) fn load(root: &Path) -> io::Result<Vec<Source>> {
     let mut found = Vec::new();
-    let mut crates: Vec<PathBuf> =
-        fs::read_dir(root.join("crates"))?.map(|e| e.map(|e| e.path())).collect::<Result<_, _>>()?;
-    crates.sort();
-    for dir in crates {
+    for dir in sorted_entries(&root.join("crates"))? {
         let name = file_name(&dir)?.to_owned();
         let src = dir.join("src");
         if src.is_dir() {
@@ -52,10 +50,18 @@ pub(super) fn load(root: &Path) -> io::Result<Vec<Source>> {
     Ok(found)
 }
 
-fn collect(root: &Path, dir: &Path, crate_name: &str, found: &mut Vec<Source>) -> io::Result<()> {
+/// The paths in `dir`, sorted, so that the report keeps its order on every
+/// system.
+pub(super) fn sorted_entries(dir: &Path) -> io::Result<Vec<PathBuf>> {
     let mut entries: Vec<PathBuf> = fs::read_dir(dir)?.map(|e| e.map(|e| e.path())).collect::<Result<_, _>>()?;
     entries.sort();
-    for path in entries {
+    Ok(entries)
+}
+
+/// The sources under `dir`, a folder of the crate `crate_name`, added to
+/// `found`; test folders and files are left out.
+fn collect(root: &Path, dir: &Path, crate_name: &str, found: &mut Vec<Source>) -> io::Result<()> {
+    for path in sorted_entries(dir)? {
         let name = file_name(&path)?;
         if path.is_dir() {
             if !name.ends_with("_tests") && name != "tests" {
@@ -121,11 +127,11 @@ pub(super) fn size_findings(files: &[Source]) -> Vec<Finding> {
     let mut findings = Vec::new();
     for file in files {
         let count = file.code_line_count();
-        if count > FILE_LINES_MAX {
-            let message = format!("{count} lines of code: split it before adding to it (limit {FILE_LINES_MAX})");
+        if count > MAX_FILE_LINE_COUNT {
+            let message = format!("{count} lines of code: split it before adding to it (limit {MAX_FILE_LINE_COUNT})");
             findings.push(Finding::new(Level::Error, "file size", file.path.clone(), message));
-        } else if count > FILE_LINES {
-            let message = format!("{count} lines of code (about {FILE_LINES} is the size)");
+        } else if count > FILE_LINE_COUNT {
+            let message = format!("{count} lines of code (about {FILE_LINE_COUNT} is the size)");
             findings.push(Finding::new(Level::Warning, "file size", file.path.clone(), message));
         }
     }

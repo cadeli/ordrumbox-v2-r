@@ -5,7 +5,7 @@
 //! graph, the names, `#[allow]`); it fails the audit. A *warning* is a
 //! measure with known exceptions (a file or function that is too long, deep
 //! nesting, duplicated code); it fails only with `--strict`. A file that
-//! is exempt from a rule on purpose when it carries the line
+//! is exempt from a rule on purpose carries the line
 //! `// audit: allow(<rule>): <why>` (the rule is the name the report gives).
 
 mod clippy;
@@ -46,7 +46,7 @@ const OPTIONS: [&str; 3] = ["--strict", "--all", "--no-clippy"];
 pub const USAGE: &str = "usage: cargo xtask audit [--strict] [--all] [--no-clippy]";
 
 /// How many findings of a rule the report lists, without `--all`.
-const LISTED: usize = 8;
+const LISTED_COUNT: usize = 8;
 
 /// Run the audit with the arguments after `audit`.
 pub fn run(args: &[String]) -> io::Result<()> {
@@ -81,7 +81,7 @@ fn exempt(files: &[sources::Source], finding: &Finding) -> bool {
             .iter()
             .any(|f| f.path == path && f.lines.iter().any(|l| l.trim_start().starts_with("//") && l.contains(&marker)))
     };
-    finding.place.split(" + ").all(|place| allows(place.split(':').next().unwrap_or_default()))
+    finding.place.split(" + ").all(|place| allows(place.split_once(':').map_or(place, |(path, _)| path)))
 }
 
 /// The folder that holds the workspace's `Cargo.toml`, from the current one
@@ -120,11 +120,11 @@ fn report(findings: &[Finding], all: bool) {
     for (rule, list) in &by_rule {
         let label = if list.iter().any(|f| f.level == Level::Error) { "ERROR" } else { "warn " };
         println!("\n[{label}] {rule}: {}", list.len());
-        for finding in list.iter().take(if all { usize::MAX } else { LISTED }) {
+        for finding in list.iter().take(if all { usize::MAX } else { LISTED_COUNT }) {
             println!("  {}  {}", finding.place, finding.message);
         }
-        if !all && list.len() > LISTED {
-            println!("  … {} more (--all lists them)", list.len() - LISTED);
+        if !all && list.len() > LISTED_COUNT {
+            println!("  … {} more (--all lists them)", list.len() - LISTED_COUNT);
         }
     }
     let count = |level| findings.iter().filter(|f| f.level == level).count();
