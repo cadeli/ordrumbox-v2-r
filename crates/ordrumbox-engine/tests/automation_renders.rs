@@ -17,80 +17,31 @@
     reason = "a test: a failed expectation fails the test"
 )]
 
-use std::sync::Arc;
-
-use ordrumbox_core::{Library, Scales};
-use ordrumbox_dsp::SampleBuffer;
-use ordrumbox_engine::kit::{BankSample, KitSample};
-use ordrumbox_engine::offline::{self, EXPORT_RATE, RenderSetup};
-use ordrumbox_engine::{SampleBank, SynthPresets};
+use ordrumbox_core::Library;
+use ordrumbox_engine::offline::{self, RenderSetup};
 
 mod signals;
 use ordrumbox_core::num::gain_to_db;
 use ordrumbox_test_support::rms;
-use signals::{RATE, Wav, amplitude_at, brightness, edge, energy, frame, span, through_wav};
+use signals::{RATE, TONE_HZ, Wav, amplitude_at, brightness, energy, frame, noise, sine, span, through_wav};
 
 /// Where the second measure, and every lane, starts: seconds, and steps.
 const MEASURE_SECONDS: f64 = 2.0;
 const LANE_STEP: u32 = 16;
 const BURST_SECONDS: f64 = 0.05;
 const TONE_SECONDS: f64 = 1.5;
-const TONE_HZ: f64 = 440.0;
 const QUIET: f64 = 0.05;
 const LOUD: f64 = 0.5;
 
-/// Noise from a fixed linear congruential generator, `seconds` long at
-/// `level`, with 1 ms fades.
-fn noise(seconds: f64, level: f64) -> Vec<f32> {
-    let frames = frame(seconds);
-    let mut state: u32 = 0x1234_5678;
-    (0..frames)
-        .map(|i| {
-            state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
-            let white = f64::from(state >> 8) / f64::from(1u32 << 24) * 2.0 - 1.0;
-            (white * level * edge(i, frames, frame(0.001))) as f32
-        })
-        .collect()
-}
-
-/// A sine of `TONE_HZ`, `TONE_SECONDS` long at `level`, with 2 ms fades.
-fn tone(level: f64) -> Vec<f32> {
-    let frames = frame(TONE_SECONDS);
-    (0..frames)
-        .map(|i| {
-            let phase = std::f64::consts::TAU * TONE_HZ * i as f64 / RATE;
-            (phase.sin() * level * edge(i, frames, frame(0.002))) as f32
-        })
-        .collect()
-}
-
+/// The KICK's burst, the SNARE's tone, the HAT's noise and the TOM's loud tone.
 fn setup() -> RenderSetup {
-    let sample = |key: &str, buffer: Vec<f32>| BankSample {
-        kit: "t".into(),
-        sample: KitSample {
-            key: Some(key.into()),
-            display_name: key.to_lowercase(),
-            path: format!("t/{key}.wav"),
-            // To -60 dB in 100 s: flat over a measure.
-            decay_ms: Some(100_000.0),
-            ..Default::default()
-        },
-        buffer: SampleBuffer::mono(buffer, EXPORT_RATE).into(),
-    };
-    RenderSetup {
-        bank: Arc::new(SampleBank::from_samples(vec![
-            sample("KICK", noise(BURST_SECONDS, QUIET)),
-            sample("SNARE", tone(QUIET)),
-            sample("HAT", noise(TONE_SECONDS, QUIET)),
-            sample("TOM", tone(LOUD)),
-        ])),
-        scales: Scales::default(),
-        synths: SynthPresets::default(),
-        kit: "t".into(),
-        sample_rate: EXPORT_RATE,
-        seed: 1,
-        returns: Default::default(),
-    }
+    let tone = |level| sine(frame(TONE_SECONDS), (level, level));
+    signals::setup(vec![
+        ("KICK", noise(BURST_SECONDS, QUIET)),
+        ("SNARE", tone(QUIET)),
+        ("HAT", noise(TONE_SECONDS, QUIET)),
+        ("TOM", tone(LOUD)),
+    ])
 }
 
 /// A track of the pattern: its instrument, its notes and its settings (JSON

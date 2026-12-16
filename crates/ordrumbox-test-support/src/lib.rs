@@ -1,5 +1,6 @@
 //! What the tests of the orDrumbox crates share: the folder of a crate's
-//! fixtures, its text snapshots, a scratch folder, the level of a signal.
+//! fixtures, its text snapshots, a scratch folder, measures of a signal
+//! (level, peak, correlation, range), a noise burst and a MIDI file.
 //! A dev-dependency only: nothing that ships depends on it.
 
 #![expect(
@@ -39,6 +40,18 @@ pub fn asset_text(name: &str) -> String {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/data").join(name);
     fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
 }
+
+/// The text of the demo library the tests of several crates play: `song.json`
+/// of `ordrumbox-core`'s fixtures.
+#[must_use]
+pub fn demo_song_text() -> String {
+    fixture_text(concat!(env!("CARGO_MANIFEST_DIR"), "/../ordrumbox-core"), "song.json")
+}
+
+/// The synth presets `synth_presets.json` ships for the kit's sounds, one
+/// each: a synth track of these instruments plays one.
+pub const KIT_SOUND_PRESETS: [&str; 8] =
+    ["KICK_SYNTH", "SNARE_SYNTH", "TOM_SYNTH", "CLAP_SYNTH", "COWBELL_SYNTH", "CHH_SYNTH", "OHH_SYNTH", "CRASH_SYNTH"];
 
 /// A text snapshot of `tests/fixtures/`, one line of output a line of the file.
 #[derive(Debug, Clone)]
@@ -164,6 +177,76 @@ pub fn rms(signal: &[f32]) -> f64 {
     (energy / signal.len().max(1) as f64).sqrt()
 }
 
+/// The largest magnitude of `signal`, 0 when it is empty.
+#[must_use]
+pub fn peak(signal: &[f32]) -> f32 {
+    signal.iter().fold(0.0, |peak, s| peak.max(s.abs()))
+}
+
+/// The Pearson correlation of `a` and `b`, over the length of the shorter:
+/// 1 when they move together, -1 when they move apart.
+#[must_use]
+pub fn correlation(a: &[f64], b: &[f64]) -> f64 {
+    let n = a.len().min(b.len());
+    let (a, b) = (&a[..n], &b[..n]);
+    let mean = |v: &[f64]| v.iter().sum::<f64>() / n as f64;
+    let (mean_a, mean_b) = (mean(a), mean(b));
+    let (mut cov, mut var_a, mut var_b) = (0.0, 0.0, 0.0);
+    for (x, y) in a.iter().zip(b) {
+        cov += (x - mean_a) * (y - mean_b);
+        var_a += (x - mean_a).powi(2);
+        var_b += (y - mean_b).powi(2);
+    }
+    cov / (var_a * var_b).sqrt()
+}
+
+/// The lowest and the highest of `series`.
+#[must_use]
+pub fn min_max(series: &[f64]) -> (f64, f64) {
+    series.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(low, high), &x| (low.min(x), high.max(x)))
+}
+
+/// A repeatable white noise, -1 to 1 (1 excluded), from `seed`: the same numbers on
+/// every system (a linear congruential generator).
+#[derive(Debug, Clone)]
+pub struct Noise {
+    state: u32,
+}
+
+impl Noise {
+    #[must_use]
+    pub const fn new(seed: u32) -> Self {
+        Self { state: seed }
+    }
+}
+
+impl Iterator for Noise {
+    type Item = f64;
+
+    fn next(&mut self) -> Option<f64> {
+        self.state = self.state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        // The top 24 bits, which the generator mixes best.
+        Some(f64::from(self.state >> 8) / f64::from(1u32 << 24) * 2.0 - 1.0)
+    }
+}
+
+/// A Standard MIDI File: its header (`format`, `track_count` tracks,
+/// `division` ticks a beat), then a track chunk for each of `bodies`. The
+/// header may count tracks the file does not hold.
+#[must_use]
+pub fn smf(format: u16, track_count: u16, division: u16, bodies: &[&[u8]]) -> Vec<u8> {
+    let mut bytes = b"MThd\0\0\0\x06".to_vec();
+    for n in [format, track_count, division] {
+        bytes.extend(n.to_be_bytes());
+    }
+    for body in bodies {
+        bytes.extend(b"MTrk");
+        bytes.extend(u32::try_from(body.len()).expect("a track under 4 GB").to_be_bytes());
+        bytes.extend(*body);
+    }
+    bytes
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -186,5 +269,26 @@ mod tests {
     fn the_rms_of_a_square_is_its_level() {
         assert_eq!(rms(&[0.5, -0.5, 0.5, -0.5]), 0.5);
         assert_eq!(rms(&[]), 0.0);
+    }
+
+    #[test]
+    fn a_peak_a_range_and_a_correlation_are_measured() {
+        assert_eq!(peak(&[0.1, -0.7, 0.3]), 0.7);
+        assert_eq!(min_max(&[3.0, 1.0, 2.0]), (1.0, 3.0));
+        assert!((correlation(&[1.0, 2.0, 3.0], &[2.0, 4.0, 6.0]) - 1.0).abs() < 1e-12);
+        assert!((correlation(&[1.0, 2.0, 3.0], &[3.0, 2.0, 1.0]) + 1.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn a_noise_is_the_same_from_the_same_seed() {
+        let a: Vec<f64> = Noise::new(7).take(64).collect();
+        assert_eq!(a, Noise::new(7).take(64).collect::<Vec<_>>());
+        assert!(a.iter().all(|x| (-1.0..1.0).contains(x)));
+    }
+
+    #[test]
+    fn a_midi_file_holds_its_header_and_its_tracks() {
+        let file = smf(0, 1, 96, &[&[0x00, 0xff, 0x2f, 0x00]]);
+        assert_eq!(file, b"MThd\0\0\0\x06\0\0\0\x01\0\x60MTrk\0\0\0\x04\0\xff\x2f\0");
     }
 }

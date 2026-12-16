@@ -1,12 +1,67 @@
-//! What the end-to-end render tests share: a render written to a 16-bit WAV
-//! file and read back, and the measurements made on it.
+//! What the end-to-end render tests share: their synthetic sources (a noise,
+//! a sine) in a kit of their own, a render written to a 16-bit WAV file and
+//! read back, and the measurements made on it.
 
 #![allow(clippy::expect_used, reason = "a test: a failed expectation fails the test")]
 
-use ordrumbox_engine::offline::EXPORT_RATE;
-use ordrumbox_engine::wav;
+use std::sync::Arc;
+
+use ordrumbox_core::Scales;
+use ordrumbox_dsp::SampleBuffer;
+use ordrumbox_engine::kit::{BankSample, KitSample};
+use ordrumbox_engine::offline::{EXPORT_RATE, RenderSetup};
+use ordrumbox_engine::{SampleBank, SynthPresets, wav};
+use ordrumbox_test_support::Noise;
 
 pub const RATE: f64 = EXPORT_RATE as f64;
+
+/// The frequency of the sines.
+pub const TONE_HZ: f64 = 440.0;
+
+/// White noise `seconds` long at `level`, the same at every run, with 1 ms
+/// fades so that it has no click of its own.
+pub fn noise(seconds: f64, level: f64) -> Vec<f32> {
+    let frames = frame(seconds);
+    let white = Noise::new(0x1234_5678);
+    white.take(frames).enumerate().map(|(i, x)| (x * level * edge(i, frames, frame(0.001))) as f32).collect()
+}
+
+/// A sine of `TONE_HZ`, `frames` long, at `first` for its first half and
+/// `second` for the other, with 2 ms fades.
+pub fn sine(frames: usize, (first, second): (f64, f64)) -> Vec<f32> {
+    (0..frames)
+        .map(|i| {
+            let level = if i < frames / 2 { first } else { second };
+            let phase = std::f64::consts::TAU * TONE_HZ * i as f64 / RATE;
+            (phase.sin() * level * edge(i, frames, frame(0.002))) as f32
+        })
+        .collect()
+}
+
+/// A render of kit `t`, whose `samples` are named by their instrument; each
+/// one decays to -60 dB in 100 s, flat over a render.
+pub fn setup(samples: Vec<(&str, Vec<f32>)>) -> RenderSetup {
+    let sample = |(key, buffer): (&str, Vec<f32>)| BankSample {
+        kit: "t".into(),
+        sample: KitSample {
+            key: Some(key.into()),
+            display_name: key.to_lowercase(),
+            path: format!("t/{key}.wav"),
+            decay_ms: Some(100_000.0),
+            ..Default::default()
+        },
+        buffer: SampleBuffer::mono(buffer, EXPORT_RATE).into(),
+    };
+    RenderSetup {
+        bank: Arc::new(SampleBank::from_samples(samples.into_iter().map(sample).collect())),
+        scales: Scales::default(),
+        synths: SynthPresets::default(),
+        kit: "t".into(),
+        sample_rate: EXPORT_RATE,
+        seed: 1,
+        returns: Default::default(),
+    }
+}
 
 /// The frame `seconds` into a render.
 pub fn frame(seconds: f64) -> usize {

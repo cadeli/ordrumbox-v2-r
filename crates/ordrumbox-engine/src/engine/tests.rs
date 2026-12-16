@@ -5,6 +5,7 @@ use crate::pass::SynthStart;
 use ordrumbox_core::midi_keys::DRUM_CHANNEL;
 use ordrumbox_core::steps::TICK;
 use ordrumbox_dsp::{SampleBuffer, SynthPatch, VoiceStart};
+use ordrumbox_test_support::peak;
 
 const RATE: f32 = 48_000.0;
 
@@ -236,11 +237,6 @@ fn synth_choke_note(choke_group: Option<u8>) -> Event {
         sound: Sound::Synth(SynthStart { track: 0, patch: 0, length: 1.0, sample: None }),
         ..choke_note(0, 0, choke_group)
     }
-}
-
-/// The loudest sample of `signal`.
-fn peak(signal: &[f32]) -> f32 {
-    signal.iter().fold(0.0_f32, |peak, s| peak.max(s.abs()))
 }
 
 /// The largest step from one frame to the next in `signal`: a click is a big one.

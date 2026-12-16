@@ -11,7 +11,7 @@
 mod render_cases;
 
 use ordrumbox_dsp::{MasterBus, MasterSettings, Strip, StripSettings, SynthVoice};
-use ordrumbox_test_support::{RenderSnapshot, thin};
+use ordrumbox_test_support::{Noise, RenderSnapshot, thin};
 use render_cases::{MASTER_CASES, MasterCase, STRIP_CASES, StripCase, SynthCase, synth_cases};
 
 const QUANTUM: usize = 128;
@@ -25,15 +25,14 @@ const EFFECT_SNAPSHOT: &str = "effect_renders.bin";
 /// Bursts of decaying noise with a click every 3000 frames, from integer
 /// arithmetic only.
 fn burst(frames: usize, seed: u32, gain: f64) -> Vec<f32> {
-    let mut s = seed;
     let mut env = 0.0_f64;
-    (0..frames)
-        .map(|i| {
-            s = s.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+    Noise::new(seed)
+        .take(frames)
+        .enumerate()
+        .map(|(i, noise)| {
             if i % 3000 == 0 {
                 env = 1.0;
             }
-            let noise = f64::from(s >> 8) / 16_777_216.0 * 2.0 - 1.0;
             let mut x = noise * env * 0.6;
             if i % 3000 == 0 {
                 x += 0.9;

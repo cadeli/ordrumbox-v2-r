@@ -340,10 +340,7 @@ mod tests {
             0x00, 0x90, 40, 100, 0x00, 0x91, 43, 100, //
             0x00, 0xff, 0x2f, 0x00,
         ];
-        let mut bytes = b"MThd\0\0\0\x06\0\0\0\x01\0\x60MTrk".to_vec();
-        bytes.extend(u32::try_from(events.len()).unwrap().to_be_bytes());
-        bytes.extend(events);
-        let imported = import("two.mid", &bytes, &[]).unwrap();
+        let imported = import("two.mid", &file(&events), &[]).unwrap();
         let names: Vec<&str> = imported.patterns[0].tracks.iter().map(|t| t.name.as_str()).collect();
         assert_eq!(names.len(), 2, "{names:?}");
         assert_eq!(names[1], format!("{} 2", names[0]));
@@ -407,20 +404,14 @@ mod tests {
             0x60, 0x90, 40, 0, //
             0x00, 0xff, 0x2f, 0x00,
         ];
-        let mut file = b"MThd\0\0\0\x06\0\0\0\x01\0\x60MTrk".to_vec();
-        file.extend(u32::try_from(bytes.len()).unwrap().to_be_bytes());
-        file.extend(bytes);
-        let imported = import("off.mid", &file, &[]).unwrap();
+        let imported = import("off.mid", &file(&bytes), &[]).unwrap();
         let lengths: Vec<f64> = imported.patterns[0].tracks[0].notes.iter().map(|n| n.length_steps).collect();
         assert_eq!(lengths, [4.0]);
     }
 
     /// A format 0 file of one track of `events`, 96 ticks a beat.
     fn file(events: &[u8]) -> Vec<u8> {
-        let mut bytes = b"MThd\0\0\0\x06\0\0\0\x01\0\x60MTrk".to_vec();
-        bytes.extend(u32::try_from(events.len()).unwrap().to_be_bytes());
-        bytes.extend(events);
-        bytes
+        ordrumbox_test_support::smf(0, 1, 96, &[events])
     }
 
     #[test]

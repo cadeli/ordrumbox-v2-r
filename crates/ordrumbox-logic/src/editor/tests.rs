@@ -447,8 +447,8 @@ fn nudges_and_paste_step() {
 }
 
 fn styles() -> Styles {
-    let text = include_str!("../../../../assets/data/styles.json");
-    Styles::from_json(&ordrumbox_core::json::parse(text).unwrap()).0
+    let text = ordrumbox_test_support::asset_text("styles.json");
+    Styles::from_json(&ordrumbox_core::json::parse(&text).unwrap()).0
 }
 
 #[test]
@@ -560,9 +560,7 @@ fn midi_import_is_one_step() {
     // Format 0, 96 PPQN: a kick (channel 10, note 36) on beats 1 and 3.
     let mut track = vec![0x00, 0x99, 36, 100, 0x18, 0x89, 36, 0, 0x81, 0x28, 0x99, 36, 64, 0x18, 0x89, 36, 0];
     track.extend([0x00, 0xff, 0x2f, 0x00]);
-    let mut file = b"MThd\x00\x00\x00\x06\x00\x00\x00\x01\x00\x60MTrk".to_vec();
-    file.extend((track.len() as u32).to_be_bytes());
-    file.extend(track);
+    let file = ordrumbox_test_support::smf(0, 1, 96, &[&track]);
     let (index, message) = e.import_midi("groove.mid", &file, &[]).unwrap();
     assert_eq!((index, message.as_str()), (1, "MIDI imported: 1 track(s)"));
     let pattern = &e.library().patterns[1];

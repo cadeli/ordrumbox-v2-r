@@ -328,6 +328,11 @@ mod tests {
     use ordrumbox_engine::SynthPresets;
     use ordrumbox_logic::generate;
 
+    /// The styles the program ships.
+    fn factory_styles() -> Styles {
+        Styles::from_json(&ordrumbox_core::json::parse(&ordrumbox_test_support::asset_text("styles.json")).unwrap()).0
+    }
+
     #[test]
     fn history_names_an_edit_by_its_label() {
         assert_eq!(history_label(Id::Fx("delayMix")), "Delay Mix");
@@ -725,8 +730,7 @@ mod tests {
             Library::parse(r#"{"patterns":[{"name":"p","autoGenre":"","tracks":[{"name":"KICK"},{"name":"SNARE"}]}]}"#)
                 .unwrap();
         let mut s = Session::new(library, KitSet::empty(), Vec::new());
-        let text = include_str!("../../../assets/data/styles.json");
-        s.generators.styles = Styles::from_json(&ordrumbox_core::json::parse(text).unwrap()).0;
+        s.generators.styles = factory_styles();
         s.generators.style = Some("reggae".to_owned());
         s.regenerate_pattern();
         assert_eq!(s.message, "generated in reggae", "not a style drawn at random");
@@ -735,8 +739,7 @@ mod tests {
     #[test]
     fn a_pattern_in_the_chosen_style_and_its_drum_track_composed_from_the_gen_tab() {
         let mut s = session();
-        let text = include_str!("../../../assets/data/styles.json");
-        s.generators.styles = Styles::from_json(&ordrumbox_core::json::parse(text).unwrap()).0;
+        s.generators.styles = factory_styles();
         s.update();
         // The header's style list keeps reggae, no note changed; ♫ makes the pattern in it.
         let before = s.pattern().unwrap().tracks.clone();

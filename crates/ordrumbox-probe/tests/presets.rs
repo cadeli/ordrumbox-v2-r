@@ -12,10 +12,10 @@ use ordrumbox_engine::SynthPresets;
 use ordrumbox_probe::measure::measure;
 use ordrumbox_probe::render::{NoteSettings, render_note};
 use ordrumbox_probe::report::{report_to_json, sound_to_json};
+use ordrumbox_test_support::{KIT_SOUND_PRESETS, asset_text};
 
 fn presets() -> SynthPresets {
-    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/data/synth_presets.json");
-    SynthPresets::from_json(&json::parse(&std::fs::read_to_string(path).unwrap()).unwrap()).unwrap()
+    SynthPresets::from_json(&json::parse(&asset_text("synth_presets.json")).unwrap()).unwrap()
 }
 
 #[test]
@@ -35,16 +35,7 @@ fn every_preset_sounds_ends_and_does_not_clip() {
 #[test]
 fn every_kit_sound_has_a_preset() {
     let presets = presets();
-    for key in [
-        "KICK_SYNTH",
-        "SNARE_SYNTH",
-        "TOM_SYNTH",
-        "CLAP_SYNTH",
-        "COWBELL_SYNTH",
-        "CHH_SYNTH",
-        "OHH_SYNTH",
-        "CRASH_SYNTH",
-    ] {
+    for key in KIT_SOUND_PRESETS {
         assert!(presets.get(key).is_some(), "{key}");
     }
 }

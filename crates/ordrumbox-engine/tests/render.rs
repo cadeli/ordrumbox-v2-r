@@ -22,9 +22,7 @@ use ordrumbox_engine::{Engine, SampleBank, SynthPresets, wav};
 const RATE: f64 = 48_000.0;
 
 fn library() -> Library {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../ordrumbox-core/tests/fixtures/song.json");
-    let text = std::fs::read_to_string(path).expect("song.json");
-    Library::from_json(&json::parse(&text).expect("parses")).0
+    Library::from_json(&json::parse(&ordrumbox_test_support::demo_song_text()).expect("parses")).0
 }
 
 /// Every drum key of the demo kits played by the same kick sample.

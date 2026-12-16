@@ -18,7 +18,7 @@ use ordrumbox_core::drum_taxonomy::instrument_family;
 use ordrumbox_core::{Macros, Pattern, Rng, Scales, Style, Styles, Track};
 use ordrumbox_logic::compose::{drum_line, track_settings};
 use ordrumbox_logic::generate::{AutoGenerator, Options, generate_pattern};
-use ordrumbox_test_support::TextSnapshot;
+use ordrumbox_test_support::{TextSnapshot, correlation};
 
 fn style<'s>(styles: &'s Styles, name: &str) -> &'s Style {
     styles.get(name).unwrap_or_else(|| panic!("no style {name}"))
@@ -135,15 +135,6 @@ fn at_full_style_weight_the_steps_played_follow_the_weights() {
         let r = correlation(&counts, &part.weights);
         assert!(r > 0.7, "{name} {part_name}: correlation {r}");
     }
-}
-
-fn correlation(a: &[f64], b: &[f64]) -> f64 {
-    let mean = |v: &[f64]| v.iter().sum::<f64>() / v.len() as f64;
-    let (ma, mb) = (mean(a), mean(b));
-    let cov: f64 = a.iter().zip(b).map(|(x, y)| (x - ma) * (y - mb)).sum();
-    let va: f64 = a.iter().map(|x| (x - ma).powi(2)).sum();
-    let vb: f64 = b.iter().map(|y| (y - mb).powi(2)).sum();
-    cov / (va * vb).sqrt()
 }
 
 #[test]

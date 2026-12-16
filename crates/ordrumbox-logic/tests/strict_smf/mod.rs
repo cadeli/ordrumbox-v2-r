@@ -351,28 +351,14 @@ fn meta(meta_type: u8, data: &[u8]) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    /// A file of `format` at 96 PPQN, of these track bodies; `track_count`
-    /// in the header.
-    fn smf(format: u16, track_count: u16, bodies: &[&[u8]]) -> Vec<u8> {
-        let mut bytes = b"MThd\0\0\0\x06".to_vec();
-        for n in [format, track_count, 96] {
-            bytes.extend(n.to_be_bytes());
-        }
-        for body in bodies {
-            bytes.extend(b"MTrk");
-            bytes.extend((body.len() as u32).to_be_bytes());
-            bytes.extend(*body);
-        }
-        bytes
-    }
+    use ordrumbox_test_support::smf;
 
     const END: &[u8] = &[0x00, 0xff, 0x2f, 0x00];
 
     fn one(body: &[u8]) -> Vec<u8> {
         let mut body = body.to_vec();
         body.extend(END);
-        smf(0, 1, &[&body])
+        smf(0, 1, 96, &[&body])
     }
 
     fn refused(bytes: &[u8], wants: &str) {
@@ -416,28 +402,28 @@ mod tests {
     fn every_fault_is_refused() {
         let note = [0x00, 0x90, 60, 100, 0x18, 0x80, 60, 0];
         refused(b"MThd\0\0\0\x06\0\0\0\x01", "cut in the division");
-        refused(&smf(0, 1, &[])[..13], "cut in the division");
-        let mut long_header = smf(0, 1, &[END]);
+        refused(&smf(0, 1, 96, &[])[..13], "cut in the division");
+        let mut long_header = smf(0, 1, 96, &[END]);
         long_header[7] = 8;
         refused(&long_header, "header of 8 bytes");
-        refused(&smf(3, 1, &[END]), "format 3");
-        refused(&smf(0, 2, &[END, END]), "format 0 with 2 tracks");
-        refused(&smf(1, 0, &[]), "format 1 with 0 tracks");
-        refused(&smf(1, 2, &[END]), "1 track chunks, 2 in the header");
-        refused(&smf(1, 1, &[END, END]), "2 track chunks, 1 in the header");
-        let mut zero_division = smf(0, 1, &[END]);
+        refused(&smf(3, 1, 96, &[END]), "format 3");
+        refused(&smf(0, 2, 96, &[END, END]), "format 0 with 2 tracks");
+        refused(&smf(1, 0, 96, &[]), "format 1 with 0 tracks");
+        refused(&smf(1, 2, 96, &[END]), "1 track chunks, 2 in the header");
+        refused(&smf(1, 1, 96, &[END, END]), "2 track chunks, 1 in the header");
+        let mut zero_division = smf(0, 1, 96, &[END]);
         zero_division[12..14].copy_from_slice(&[0, 0]);
         refused(&zero_division, "division of 0");
         zero_division[12..14].copy_from_slice(&[0xe5, 40]);
         refused(&zero_division, "SMPTE division");
-        let mut alien = smf(0, 1, &[END]);
+        let mut alien = smf(0, 1, 96, &[END]);
         alien[14..18].copy_from_slice(b"MTrx");
         refused(&alien, "not MTrk");
-        let mut past = smf(0, 1, &[END]);
+        let mut past = smf(0, 1, 96, &[END]);
         past[21] = 5;
         refused(&past, "runs past the file");
-        refused(&smf(0, 1, &[&[0x00, 0x90, 60, 100]]), "no end of track");
-        refused(&smf(0, 1, &[&[0x00, 0xff, 0x2f, 0x00, 0x00]]), "bytes after the end of track");
+        refused(&smf(0, 1, 96, &[&[0x00, 0x90, 60, 100]]), "no end of track");
+        refused(&smf(0, 1, 96, &[&[0x00, 0xff, 0x2f, 0x00, 0x00]]), "bytes after the end of track");
         refused(&one(&[0x80, 0x80, 0x80, 0x80, 0x00]), "longer than 4 bytes");
         refused(&one(&[0x00, 60, 100]), "no running status");
         refused(&one(&[0x00, 0x90, 60, 0x80]), "data byte 0x80");
@@ -452,13 +438,13 @@ mod tests {
         refused(&one(&[0x00, 0xff, 0x60, 0x00]), "undefined");
         refused(&one(&[0x00, 0xff, 0x80, 0x00]), "undefined");
         refused(&one(&[0x00, 0xff, 0x01, 0x80, 0x80, 0x80, 0x80, 0x00]), "longer than 4 bytes");
-        refused(&smf(0, 1, &[&[0x00, 0xff, 0x03, 0x05, b'a']]), "cut in a meta event");
+        refused(&smf(0, 1, 96, &[&[0x00, 0xff, 0x03, 0x05, b'a']]), "cut in a meta event");
         refused(&one(&[0x00, 0xff, 0x20, 0x01, 16]), "meta 0x20 of value 16");
         refused(&one(&[0x01, 0xff, 0x00, 0x00]), "past tick 0");
         refused(&one(&[0x00, 0xc0, 0x01, 0x00, 0xff, 0x54, 0x05, 0, 0, 0, 0, 0]), "after a MIDI event");
         let tempo = [0x00, 0xff, 0x51, 0x03, 0x07, 0xa1, 0x20, 0x00, 0xff, 0x2f, 0x00];
-        refused(&smf(1, 2, &[END, &tempo]), "off the first track");
-        assert!(validate(&smf(2, 2, &[END, &tempo])).is_ok(), "format 2 tracks have their own tempo");
+        refused(&smf(1, 2, 96, &[END, &tempo]), "off the first track");
+        assert!(validate(&smf(2, 2, 96, &[END, &tempo])).is_ok(), "format 2 tracks have their own tempo");
         refused(&one(&[0x00, 0xb0, 123, 1]), "channel mode message 123");
         refused(&one(&[0x00, 0xf0, 0x02, 0x7e, 0x7f]), "a meta event at 6 inside an open sysex");
         refused(&one(&[0x00, 0xf0, 0x01, 0x7e, 0x00, 0x90, 60, 100]), "inside an open sysex");

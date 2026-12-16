@@ -23,16 +23,12 @@ use ordrumbox_dsp::SampleBuffer;
 use ordrumbox_engine::kit::{BankSample, KitSample};
 use ordrumbox_engine::offline::{self, EXPORT_RATE, RenderSetup};
 use ordrumbox_engine::{AudioSide, Controller, Mode, SampleBank, SynthPresets, TrackSound, wav};
-use ordrumbox_test_support::{fixture_text, rms};
+use ordrumbox_test_support::{correlation, demo_song_text, fixture_text, peak, rms};
 
 const KEYS: [&str; 8] = ["KICK", "SNARE", "TOM", "CLAP", "COWBELL", "CHH", "OHH", "CRASH"];
 
 fn library() -> Library {
-    Library::from_json(
-        &json::parse(&fixture_text(concat!(env!("CARGO_MANIFEST_DIR"), "/../ordrumbox-core"), "song.json"))
-            .expect("parses"),
-    )
-    .0
+    Library::from_json(&json::parse(&demo_song_text()).expect("parses")).0
 }
 
 /// Kits `a` and `b`, each with every drum key of the demo: kick.wav in `a`,
@@ -80,10 +76,6 @@ fn setup(seed: u64) -> RenderSetup {
         seed,
         returns: Default::default(),
     }
-}
-
-fn peak(signal: &[f32]) -> f32 {
-    signal.iter().fold(0.0, |m, s| m.max(s.abs()))
 }
 
 /// The frames of an audio callback of the live tests.
@@ -139,19 +131,6 @@ fn with_song(bpm: f64, loop_measures: u32, clips: &[(&str, u32, f64)]) -> Librar
 /// RMS of each block of 1024 frames.
 fn envelope(signal: &[f32]) -> Vec<f64> {
     signal.chunks(1024).map(rms).collect()
-}
-
-/// Pearson correlation of two envelopes.
-fn correlation(a: &[f64], b: &[f64]) -> f64 {
-    let n = a.len().min(b.len()) as f64;
-    let (mean_a, mean_b) = (a.iter().sum::<f64>() / n, b.iter().sum::<f64>() / n);
-    let (mut cov, mut var_a, mut var_b) = (0.0, 0.0, 0.0);
-    for (x, y) in a.iter().zip(b) {
-        cov += (x - mean_a) * (y - mean_b);
-        var_a += (x - mean_a).powi(2);
-        var_b += (y - mean_b).powi(2);
-    }
-    cov / (var_a * var_b).sqrt()
 }
 
 #[test]

@@ -179,16 +179,7 @@ fn a_factory_reset_leaves_the_shipped_presets() {
     assert_eq!(store::load_synths(&path).unwrap(), None);
 
     let shipped = factory_synths();
-    for key in [
-        "KICK_SYNTH",
-        "SNARE_SYNTH",
-        "TOM_SYNTH",
-        "CLAP_SYNTH",
-        "COWBELL_SYNTH",
-        "CHH_SYNTH",
-        "OHH_SYNTH",
-        "CRASH_SYNTH",
-    ] {
+    for key in ordrumbox_test_support::KIT_SOUND_PRESETS {
         assert!(shipped.get(key).is_some(), "{key}");
     }
     fs::remove_dir_all(dir).unwrap();

@@ -22,7 +22,7 @@ use ordrumbox_dsp::SampleBuffer;
 use ordrumbox_engine::kit::{BankSample, KitSample};
 use ordrumbox_engine::offline::{self, RenderSetup};
 use ordrumbox_engine::{SampleBank, SynthPresets, wav};
-use ordrumbox_test_support::{RenderSnapshot, fixture_bytes, fixture_text, thin};
+use ordrumbox_test_support::{Noise, RenderSnapshot, fixture_bytes, fixture_text, thin};
 
 /// One frame in this many is kept in the snapshot, past `FULL_FRAMES`.
 const SNAPSHOT_STRIDE: usize = 8;
@@ -99,12 +99,11 @@ const CASES: &[Case] = &[
 
 /// Decaying noise, from integer arithmetic only: the same on every platform.
 fn noise(frames: usize, seed: u32, decay: f64) -> Vec<f32> {
-    let mut s = seed;
     let mut level = 0.5_f64;
-    (0..frames)
-        .map(|_| {
-            s = s.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
-            let x = (f64::from(s >> 8) / 16_777_216.0 * 2.0 - 1.0) * level;
+    Noise::new(seed)
+        .take(frames)
+        .map(|white| {
+            let x = white * level;
             level *= decay;
             x as f32
         })

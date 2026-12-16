@@ -25,7 +25,7 @@ use ordrumbox_engine::{SampleBank, SynthPresets, wav};
 use ordrumbox_probe::fft::power_spectrum;
 use ordrumbox_probe::measure::rms;
 use ordrumbox_probe::render::{NoteSettings, Repeat, render_note, repeat_difference_db};
-use ordrumbox_test_support::{asset_text, fixture_text};
+use ordrumbox_test_support::{asset_text, correlation, fixture_text, min_max, peak};
 
 const RATE: f64 = 48_000.0;
 /// The pitch of ratio 1, Hz.
@@ -99,17 +99,6 @@ fn rms_series(samples: &[f64], seconds: f64) -> Vec<f64> {
     samples.chunks_exact((seconds * RATE) as usize).map(rms).collect()
 }
 
-fn correlation(a: &[f64], b: &[f64]) -> f64 {
-    let (mean_a, mean_b) = (a.iter().sum::<f64>() / a.len() as f64, b.iter().sum::<f64>() / b.len() as f64);
-    let (mut ab, mut aa, mut bb) = (0.0, 0.0, 0.0);
-    for (x, y) in a.iter().zip(b) {
-        ab += (x - mean_a) * (y - mean_b);
-        aa += (x - mean_a).powi(2);
-        bb += (y - mean_b).powi(2);
-    }
-    ab / (aa * bb).sqrt()
-}
-
 /// How many times `series` crosses its own mean.
 fn mean_crossings(series: &[f64]) -> usize {
     let mean = series.iter().sum::<f64>() / series.len() as f64;
@@ -150,9 +139,9 @@ fn assert_sane_notes(presets: &SynthPresets) {
             let left = &note.left();
             let what = format!("{key} at ratio {ratio}");
             assert!(left.iter().all(|s| s.is_finite()), "{what}: not a number");
-            let peak = left.iter().fold(0.0f32, |m, s| m.max(s.abs()));
-            assert!(peak > 1e-3, "{what}: silent ({peak})");
-            assert!(peak < 4.0, "{what}: peak {peak}");
+            let loudest = peak(left);
+            assert!(loudest > 1e-3, "{what}: silent ({loudest})");
+            assert!(loudest < 4.0, "{what}: peak {loudest}");
             assert!(left[left.len() - 8..].iter().all(|s| s.abs() < 1e-3), "{what}: does not end in silence");
         }
     }
@@ -184,11 +173,18 @@ fn a_note_is_the_same_every_time_it_is_rendered() {
     }
 }
 
-/// `preset` rendered in blocks of `block` frames, for `frames`.
-fn in_blocks(preset: &Value, block: usize, frames: usize) -> Vec<f32> {
+/// A voice of `preset` started on a note at its own pitch, at 120 bpm;
+/// `serial` tells one note from the next.
+fn started(preset: &Value, serial: u64) -> SynthVoice {
     let note = SynthNote { ratio: 1.0, velocity: 0.8, pan: 0.0, bpm: 120.0 };
     let mut voice = SynthVoice::default();
-    voice.start(&synth_patch(preset, note), 0, 0.0, 1);
+    voice.start(&synth_patch(preset, note), 0, 0.0, serial);
+    voice
+}
+
+/// `preset` rendered in blocks of `block` frames, for `frames`.
+fn in_blocks(preset: &Value, block: usize, frames: usize) -> Vec<f32> {
+    let mut voice = started(preset, 1);
     voice.release_at(0.125);
     let (mut out, mut right) = (vec![0.0; frames], vec![0.0; frames]);
     for from in (0..frames).step_by(block) {
@@ -397,7 +393,7 @@ fn an_lfo_on_the_pitch_is_a_vibrato_at_its_rate_and_depth() {
     let samples = to_f64(note.left());
     let steady: Vec<f64> =
         cycles(&samples).into_iter().filter(|(start, _)| (0.05..1.0).contains(start)).map(|(_, hz)| hz).collect();
-    let (low, high) = steady.iter().fold((f64::MAX, 0.0f64), |(l, h), &hz| (l.min(hz), h.max(hz)));
+    let (low, high) = min_max(&steady);
     // A depth of 0.1 swings 100 cents each way.
     let swing = 1200.0 * (high / low).log2();
     assert!((swing - 200.0).abs() < 20.0, "swings {swing:.0} cents, not 200");
@@ -500,7 +496,7 @@ fn an_lfo_through_the_matrix_swings_the_volume_by_its_amount() {
         rms_series(&samples[2_400..], 0.02)[..45].to_vec()
     };
     let down = series_of(-0.5);
-    let (low, high) = down.iter().fold((f64::MAX, 0.0f64), |(l, h), &r| (l.min(r), h.max(r)));
+    let (low, high) = min_max(&down);
     // The volume of 1 swings between 0.5 and 1.5.
     assert!((high / low - 3.0).abs() < 0.6, "swings {} times", high / low);
     // 4 cycles a second over 0.9 s.
@@ -509,7 +505,7 @@ fn an_lfo_through_the_matrix_swings_the_volume_by_its_amount() {
     // A positive amount is the same swing the other way round.
     assert!(correlation(&down, &series_of(0.5)) < -0.95);
     let shallow = series_of(-0.25);
-    let (low, high) = shallow.iter().fold((f64::MAX, 0.0f64), |(l, h), &r| (l.min(r), h.max(r)));
+    let (low, high) = min_max(&shallow);
     assert!((high / low - 5.0 / 3.0).abs() < 0.3, "a quarter swings {} times", high / low);
 }
 
@@ -645,9 +641,7 @@ fn a_touch_sensitive_bass_is_brighter_when_hit_harder() {
 fn a_drifting_pad_is_not_the_same_on_every_note() {
     let preset = preset_of(&factory_presets(), "SYNTHPAD_DRIFT", false);
     let note = |serial: u64| {
-        let mut voice = SynthVoice::default();
-        let note = SynthNote { ratio: 1.0, velocity: 0.8, pan: 0.0, bpm: 120.0 };
-        voice.start(&synth_patch(&preset, note), 0, 0.0, serial);
+        let mut voice = started(&preset, serial);
         let (mut left, mut right) = (vec![0.0f32; 24_000], vec![0.0f32; 24_000]);
         voice.render(RATE as f32, 0, &[], &mut left, &mut right);
         to_f64(&left)

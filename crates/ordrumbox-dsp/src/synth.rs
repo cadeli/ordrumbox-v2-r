@@ -536,6 +536,7 @@ mod tests {
     use super::patch::{MATRIX_SIZE, MatrixRoute, MatrixTarget, SynthBypass};
     use super::*;
     use crate::slope::FilterSlope;
+    use ordrumbox_test_support::peak;
 
     /// The left side of `frames` frames of `voice` from the start of the clock.
     fn render(voice: &mut SynthVoice, frames: usize) -> Vec<f32> {
@@ -787,11 +788,6 @@ mod tests {
         let mut matrix = [MatrixRoute::default(); MATRIX_SIZE];
         matrix[3] = route;
         SynthPatch { osc_gain: [1.0, 0.0, 0.0], matrix, ..SynthPatch::default() }
-    }
-
-    /// The largest magnitude of `out`.
-    fn peak(out: &[f32]) -> f32 {
-        out.iter().fold(0.0, |peak, s| peak.max(s.abs()))
     }
 
     #[test]

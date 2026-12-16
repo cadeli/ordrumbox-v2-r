@@ -15,8 +15,6 @@
 
 use std::collections::HashSet;
 use std::fmt::Write as _;
-use std::fs;
-use std::path::Path;
 
 use ordrumbox_core::json::{self, Object, Value};
 use ordrumbox_core::steps::TICK;
@@ -375,10 +373,7 @@ fn synth_lines(lines: &mut Vec<String>) {
 }
 
 fn rust_snapshot() -> Vec<String> {
-    let text =
-        fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../ordrumbox-core/tests/fixtures/song.json"))
-            .expect("song.json");
-    let (library, _) = Library::from_json(&parse(&text));
+    let (library, _) = Library::from_json(&parse(&ordrumbox_test_support::demo_song_text()));
     let mut lines = Vec::new();
     strip_lines(&library, &mut lines);
     lfo_lines(&library, &mut lines);

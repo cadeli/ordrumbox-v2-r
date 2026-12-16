@@ -305,13 +305,8 @@ mod tests {
     }
 
     /// A file of one track of `events`, in `format`.
-    fn file(format: u8, events: &[u8]) -> Vec<u8> {
-        let mut bytes = b"MThd\0\0\0\x06\0".to_vec();
-        bytes.extend([format, 0, 1, 0, 96]);
-        bytes.extend(b"MTrk");
-        bytes.extend(u32::try_from(events.len()).unwrap().to_be_bytes());
-        bytes.extend(events);
-        bytes
+    fn file(format: u16, events: &[u8]) -> Vec<u8> {
+        ordrumbox_test_support::smf(format, 1, 96, &[events])
     }
 
     #[test]

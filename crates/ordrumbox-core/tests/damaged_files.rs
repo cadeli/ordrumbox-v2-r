@@ -13,73 +13,17 @@
 
 use std::panic::catch_unwind;
 
-use ordrumbox_core::json::{self, Object, Value};
+use ordrumbox_core::json;
 use ordrumbox_core::{Library, Rng, Scales, expand_hits};
 use ordrumbox_test_support::fixture_text;
+
+mod hostile;
+use hostile::damages;
 
 /// The characters put in place of each character of a file.
 const HOSTILE_CHARS: [char; 8] = ['"', '{', ']', ',', ':', '-', '9', 'e'];
 /// Passes played of each pattern of a damaged library.
 const PASS_COUNT: u32 = 2;
-
-/// The values put in place of each value of a file: other types, and numbers
-/// out of the range of most settings.
-fn hostile_values() -> Vec<Value> {
-    let mut nested = Object::new();
-    nested.insert("0", Value::from("a"));
-    let numbers = [-1.0, 0.0, 0.5, 300.0, 1e9, -1e9, 1e308, -1e308].map(Value::from);
-    let others = [
-        Value::Null,
-        Value::Bool(true),
-        Value::from(""),
-        Value::from("NaN"),
-        Value::Array(Vec::new()),
-        Value::Array(vec![Value::Null]),
-        Value::Object(Object::new()),
-        Value::Object(nested),
-    ];
-    numbers.into_iter().chain(others).collect()
-}
-
-/// The path to every value of `value`, itself first: keys and indices from the root.
-fn paths(value: &Value, at: &mut Vec<String>, found: &mut Vec<Vec<String>>) {
-    found.push(at.clone());
-    let children: Vec<(String, &Value)> = match value {
-        Value::Object(object) => object.iter().map(|(k, v)| (k.to_owned(), v)).collect(),
-        Value::Array(items) => items.iter().enumerate().map(|(i, v)| (i.to_string(), v)).collect(),
-        _ => Vec::new(),
-    };
-    for (key, child) in children {
-        at.push(key);
-        paths(child, at, found);
-        at.pop();
-    }
-}
-
-/// `value` with the value at `path` replaced.
-fn replaced(value: &Value, path: &[String], with: &Value) -> Value {
-    let Some((key, rest)) = path.split_first() else { return with.clone() };
-    match value {
-        Value::Object(object) => {
-            let mut copy = Object::new();
-            for (k, v) in object.iter() {
-                copy.insert(k, if k == key { replaced(v, rest, with) } else { v.clone() });
-            }
-            Value::Object(copy)
-        }
-        Value::Array(items) => {
-            let index: usize = key.parse().expect("an index");
-            Value::Array(
-                items
-                    .iter()
-                    .enumerate()
-                    .map(|(i, v)| if i == index { replaced(v, rest, with) } else { v.clone() })
-                    .collect(),
-            )
-        }
-        _ => unreachable!("a path goes through objects and arrays"),
-    }
-}
 
 /// Everything the app does with a library it loaded: play it, save it, load its save.
 fn use_library(library: &Library) {
@@ -99,21 +43,15 @@ fn use_library(library: &Library) {
 
 #[test]
 fn a_value_of_another_type_or_out_of_range_is_repaired_or_reported_never_a_panic() {
-    let hostile = hostile_values();
     let mut cases = 0;
     let mut failures = Vec::new();
     for name in ["edge_library.json", "engine_cases.json"] {
         let value = json::parse(&fixture_text(env!("CARGO_MANIFEST_DIR"), name)).expect("parses");
-        let mut found = Vec::new();
-        paths(&value, &mut Vec::new(), &mut found);
-        for path in &found {
-            for with in &hostile {
-                let damaged = replaced(&value, path, with);
-                if catch_unwind(|| use_library(&Library::from_json(&damaged).0)).is_err() {
-                    failures.push(format!("{name}: {} replaced by {with}", path.join(".")));
-                }
-                cases += 1;
+        for (what, damaged) in damages(&value) {
+            if catch_unwind(|| use_library(&Library::from_json(&damaged).0)).is_err() {
+                failures.push(format!("{name}: {what}"));
             }
+            cases += 1;
         }
     }
     assert!(cases > 5000, "{cases} cases");
