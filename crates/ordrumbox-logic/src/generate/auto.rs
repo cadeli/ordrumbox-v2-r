@@ -438,10 +438,15 @@ pub fn restyle_pattern(g: &mut AutoGenerator<'_>, pattern: &mut Pattern, options
     pattern.tracks.extend(old.into_iter().filter(|t| t.compose_lock));
     // The key and scale drawn here: the seed then draws the lines only.
     settle_key_and_scale(g, pattern, options);
-    let seed = (g.random() * SEED_RANGE).floor();
-    pattern.extra.insert(PATTERN_SEED, Value::Number(seed));
+    draw_seed(g, pattern);
     let options = Options { style: Some(style.name.clone()), ..options.clone() };
     seeded_lines(g, pattern, &options);
+}
+
+/// A new seed drawn for the lines of `pattern`.
+fn draw_seed(g: &mut AutoGenerator<'_>, pattern: &mut Pattern) {
+    let seed = (g.random() * SEED_RANGE).floor();
+    pattern.extra.insert(PATTERN_SEED, Value::Number(seed));
 }
 
 /// The macros moved: the lines of `pattern` again from its seed, in its
@@ -449,8 +454,7 @@ pub fn restyle_pattern(g: &mut AutoGenerator<'_>, pattern: &mut Pattern, options
 /// same lines.
 pub fn recompose(g: &mut AutoGenerator<'_>, pattern: &mut Pattern) {
     if seed_of(pattern).is_none() {
-        let seed = (g.random() * SEED_RANGE).floor();
-        pattern.extra.insert(PATTERN_SEED, Value::Number(seed));
+        draw_seed(g, pattern);
     }
     seeded_lines(g, pattern, &Options::default());
 }

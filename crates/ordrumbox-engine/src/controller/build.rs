@@ -53,7 +53,7 @@ impl Controller {
     pub(super) fn sounds(&mut self, library: &Library, p: usize) -> Vec<TrackSound> {
         let Some(pattern) = library.patterns.get(p) else { return Vec::new() };
         let rng = &mut self.rng;
-        let mut pick = |n: usize| rng.below(n as u64) as usize;
+        let mut pick = |n: usize| rng.index_below(n);
         let slots = self.assigned.entry(pattern.id.clone()).or_default();
         if slots.len() < pattern.tracks.len() {
             slots.resize(pattern.tracks.len(), None);

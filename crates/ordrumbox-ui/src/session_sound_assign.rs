@@ -59,7 +59,7 @@ impl Session {
         let (rng, synths) = (&mut self.generators.rng, &self.synths.presets);
         let mut random = Vec::new();
         let changed = update_all(&mut self.editor, patterns, "Convert tracks to generated sounds", |track| {
-            let mut pick = |n: usize| rng.below(n as u64) as usize;
+            let mut pick = |n: usize| rng.index_below(n);
             let matched = synth_for(&track.name, synths, &mut pick);
             // A name nothing matches is told once, however many patterns hold it.
             let key = matched.unwrap_or_else(|| {
@@ -111,8 +111,7 @@ impl Session {
         }
         let rng = &mut self.generators.rng;
         let changed = update_all(&mut self.editor, patterns, "Random samples on all tracks", |_| {
-            let path = paths[rng.below(paths.len() as u64) as usize].clone();
-            SoundChoice::Sample(Some(path)).updates()
+            SoundChoice::Sample(rng.pick(&paths).cloned()).updates()
         });
         if changed {
             self.edited();

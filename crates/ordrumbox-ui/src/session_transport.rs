@@ -351,7 +351,7 @@ impl Session {
         if count == 0 {
             return;
         }
-        let index = self.generators.rng.below(count as u64) as usize;
+        let index = self.generators.rng.index_below(count);
         self.show_pattern(index);
     }
 
@@ -361,7 +361,7 @@ impl Session {
         if count == 0 {
             return;
         }
-        let index = self.generators.rng.below(count as u64) as usize;
+        let index = self.generators.rng.index_below(count);
         self.use_kit(index);
     }
 

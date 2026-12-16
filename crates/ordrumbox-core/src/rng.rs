@@ -54,6 +54,13 @@ impl Rng {
         }
     }
 
+    /// An index in `0..count`, uniformly ([`Self::below`]). `count` must be > 0.
+    pub fn index_below(&mut self, count: usize) -> usize {
+        let drawn = self.below(u64::try_from(count).unwrap_or(u64::MAX));
+        // Below `count`, so it fits.
+        usize::try_from(drawn).unwrap_or(count - 1)
+    }
+
     /// A whole number from `-range` to `range`, uniformly; `range` is taken
     /// whole, and 0 below 0 (or NaN): 0 then.
     pub fn whole_within(&mut self, range: f64) -> f64 {
@@ -79,13 +86,13 @@ impl Rng {
         if items.is_empty() {
             return None;
         }
-        items.get(self.below(items.len() as u64) as usize)
+        items.get(self.index_below(items.len()))
     }
 
     /// Unbiased in-place shuffle (Fisher-Yates).
     pub fn shuffle<T>(&mut self, items: &mut [T]) {
         for i in (1..items.len()).rev() {
-            let j = self.below(i as u64 + 1) as usize;
+            let j = self.index_below(i + 1);
             items.swap(i, j);
         }
     }
