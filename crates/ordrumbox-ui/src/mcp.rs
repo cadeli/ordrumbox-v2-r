@@ -9,7 +9,7 @@
 use ordrumbox_core::json::{self, Object, Value};
 use ordrumbox_logic::tools::object;
 
-pub use catalog::tools;
+pub use catalog::{GENERATION_RULE, tools};
 use renamed::{tool_arguments, tool_name};
 
 mod catalog;

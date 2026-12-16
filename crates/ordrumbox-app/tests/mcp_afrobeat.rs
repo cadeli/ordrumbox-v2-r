@@ -13,9 +13,12 @@
     reason = "a test: a failed expectation fails the test"
 )]
 
+mod common;
+
 use std::collections::BTreeSet;
 use std::io::{BufRead, BufReader, Write};
-use std::process::{Child, ChildStdin, Command, Stdio};
+use std::path::Path;
+use std::process::{Child, ChildStdin};
 use std::sync::mpsc::{self, Receiver};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -24,12 +27,9 @@ use ordrumbox_core::json::{self, Value};
 use ordrumbox_core::steps::TICK;
 use ordrumbox_core::{Library, Pattern};
 use ordrumbox_test_support::scratch_dir;
-use ordrumbox_ui::{LibrarySource, Session, Waker, handed_output};
+use ordrumbox_ui::{GENERATION_RULE, LibrarySource, Session, Waker, handed_output};
 
-/// The library the session starts with: held in memory, never saved.
-const LIBRARY: &str = r#"{"patterns":[{"name":"rock","bpm":100,"tracks":[{"name":"KICK","notes":[{"beat":0}]}]}]}"#;
-/// How long one answer may take.
-const DEADLINE: Duration = Duration::from_secs(30);
+use common::{DEADLINE, LIBRARY, start_bridge, tool_text};
 
 const SONG: &str = "afro song";
 const MEASURE_COUNT: u32 = 64;
@@ -40,9 +40,6 @@ const VERSE_CHORDS: &str = "afro verse chords";
 const CHORUS_CHORDS: &str = "afro chorus chords";
 const FILL: &str = "afro fill";
 const STOP: &str = "afro stop";
-/// How the server opens the description of each tool of its automatic
-/// generation: the request does not ask for it, so the client calls none.
-const GENERATION_MARK: &str = "Automatic generation:";
 /// Measures of each harmony pattern: 16 beats.
 const HARMONY_MEASURES: u32 = 4;
 
@@ -90,14 +87,8 @@ struct Client {
 }
 
 impl Client {
-    fn start(dir: &std::path::Path) -> Self {
-        let mut bridge = Command::new(env!("CARGO_BIN_EXE_ordrumbox"))
-            .arg("--mcp")
-            .env("ORDRUMBOX_LIBRARY", dir.join("library.json"))
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .spawn()
-            .unwrap();
+    fn start(dir: &Path) -> Self {
+        let mut bridge = start_bridge(dir);
         let stdin = bridge.stdin.take();
         let stdout = bridge.stdout.take().unwrap();
         let (sender, answers) = mpsc::channel();
@@ -144,11 +135,9 @@ impl Client {
         json::parse(arguments).unwrap_or_else(|e| panic!("{name}: arguments not JSON ({e}): {arguments}"));
         self.called.push(name.to_owned());
         let answer = self.request(session, "tools/call", &format!(r#"{{"name":"{name}","arguments":{arguments}}}"#));
-        let result = answer.get("result").unwrap_or_else(|| panic!("{name}: no result in {answer}"));
-        let content = result.get("content").and_then(Value::as_array).unwrap();
-        let text = content[0].get("text").and_then(Value::as_str).unwrap();
-        assert_eq!(result.get("isError").and_then(Value::as_bool), Some(false), "{name} {arguments}: {text}");
-        json::parse(text).unwrap_or_else(|e| panic!("{name}: answer not JSON ({e}): {text}"))
+        let (text, is_error) = tool_text(&answer);
+        assert!(!is_error, "{name} {arguments}: {text}");
+        json::parse(&text).unwrap_or_else(|e| panic!("{name}: answer not JSON ({e}): {text}"))
     }
 
     /// Close the bridge's input: it stops once it has answered.
@@ -166,9 +155,13 @@ impl Client {
 impl Drop for Client {
     /// A test that fails leaves no bridge running: it is killed.
     fn drop(&mut self) {
-        if matches!(self.bridge.try_wait(), Ok(None)) {
-            self.bridge.kill().expect("the bridge is killed");
-            self.bridge.wait().expect("the bridge ends");
+        if !matches!(self.bridge.try_wait(), Ok(None)) {
+            return;
+        }
+        if let Err(error) = self.bridge.kill().and_then(|()| self.bridge.wait()) {
+            // While a failed test unwinds, a second panic would abort the run
+            // and hide the failure, which is reported already.
+            assert!(thread::panicking(), "the bridge was not stopped: {error}");
         }
     }
 }
@@ -294,7 +287,7 @@ fn a_client_composes_an_afrobeat_song_of_64_measures() {
     let names: BTreeSet<&str> = tools.iter().filter_map(|t| t.get("name").and_then(Value::as_str)).collect();
     // The generation tools, as the server marks them: a new one is marked too.
     let is_generation =
-        |t: &&Value| t.get("description").and_then(Value::as_str).is_some_and(|d| d.starts_with(GENERATION_MARK));
+        |t: &&Value| t.get("description").and_then(Value::as_str).is_some_and(|d| d.starts_with(GENERATION_RULE));
     let generation_tools: BTreeSet<String> =
         tools.iter().filter(is_generation).map(|t| str_field(t, "name").to_owned()).collect();
     assert!(generation_tools.contains("generatePattern"), "{generation_tools:?}");

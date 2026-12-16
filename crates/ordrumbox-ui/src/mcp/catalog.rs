@@ -26,7 +26,7 @@ const GENERATION_TOOLS: [&str; 8] = [
 ];
 /// What the description of each generation tool, and of a track's
 /// `autoMode`, starts with.
-const GENERATION_RULE: &str = "Automatic generation: call only when the user explicitly asks for generation, \
+pub const GENERATION_RULE: &str = "Automatic generation: call only when the user explicitly asks for generation, \
 auto mode or random notes, never to fulfil a request for a style, a groove or a song (write the notes instead).";
 
 /// Track settings a tool may not set: the track is named by `trackName`.

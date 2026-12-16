@@ -10,8 +10,9 @@
     reason = "a test: a failed expectation fails the test"
 )]
 
+mod common;
+
 use std::io::{BufRead, BufReader, Write};
-use std::process::{Command, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -19,22 +20,12 @@ use ordrumbox_core::json::{self, Value};
 use ordrumbox_test_support::scratch_dir;
 use ordrumbox_ui::{LibrarySource, Session, Waker, handed_output};
 
-/// The library the session starts with: held in memory, never saved.
-const LIBRARY: &str = r#"{"patterns":[{"name":"rock","bpm":100,"tracks":[{"name":"KICK","notes":[{"beat":0}]}]}]}"#;
-/// How long the bridge may take for the whole exchange.
-const DEADLINE: Duration = Duration::from_secs(30);
+use common::{DEADLINE, LIBRARY, start_bridge, tool_text};
 
 fn call(id: u32, name: &str, arguments: &str) -> String {
     format!(
         r#"{{"jsonrpc":"2.0","id":{id},"method":"tools/call","params":{{"name":"{name}","arguments":{arguments}}}}}"#
     )
-}
-
-/// The text of tool answer `answer`, and whether it is an error.
-fn tool_text(answer: &Value) -> (String, bool) {
-    let result = answer.get("result").unwrap_or_else(|| panic!("no result in {answer}"));
-    let text = result.get("content").and_then(Value::as_array).and_then(|c| c[0].get("text")).and_then(Value::as_str);
-    (text.unwrap().to_owned(), result.get("isError").and_then(Value::as_bool).unwrap())
 }
 
 #[test]
@@ -45,13 +36,7 @@ fn a_client_edits_the_session_through_the_bridge() {
     // The bridge finds the window by the file next to the library.
     session.start_mcp_at(&dir.join("mcp.json"), Waker::new(|| {}));
 
-    let mut bridge = Command::new(env!("CARGO_BIN_EXE_ordrumbox"))
-        .arg("--mcp")
-        .env("ORDRUMBOX_LIBRARY", dir.join("library.json"))
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .spawn()
-        .unwrap();
+    let mut bridge = start_bridge(&dir);
     let lines = [
         r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05"}}"#.to_owned(),
         r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#.to_owned(),

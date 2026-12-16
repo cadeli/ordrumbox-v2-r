@@ -121,7 +121,7 @@ impl App {
     fn open_midi_out(&mut self, chosen: &ordrumbox_ui::MidiSettings) {
         match midi_out::open(&chosen.output, self.midi_links.out.clone()) {
             Ok(Some(output)) => {
-                self.ui.session.say(format!("MIDI output: {}", output.name));
+                self.ui.session.say(format!("MIDI output: {}", output.name()));
                 self.midi_out = Some(output);
             }
             Ok(None) => {}

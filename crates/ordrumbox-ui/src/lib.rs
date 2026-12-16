@@ -90,6 +90,7 @@ pub use audio_output::{
 };
 pub use file_request::{FileKind, FileRequest};
 pub use font::load as load_font;
+pub use mcp::GENERATION_RULE;
 pub use mcp_link::run_bridge as run_mcp_bridge;
 pub use menu::Command;
 pub use midi_settings::{MidiPort, MidiSettings};

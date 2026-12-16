@@ -6,7 +6,9 @@
 //! The audio callback writes each message with its place in the block to a
 //! ring it never waits on; a thread of its own reads the ring every half
 //! millisecond, holds each message until its time, and sends it, so that a
-//! note lands where the block put it, not where the callback ran. The
+//! note lands where the block put it, not where the callback ran. Its time
+//! counts from when the thread reads it: a block's messages read in two
+//! turns of the thread drift apart by up to [`POLL`]. The
 //! messages are not delayed by the sound device's latency: a device that
 //! plays late by a few milliseconds hears them a few milliseconds early.
 //!
@@ -25,6 +27,7 @@ use ordrumbox_engine::AudioSide;
 use ordrumbox_engine::midi::{MidiNote, midi_velocity};
 use ordrumbox_ui::MidiPort;
 
+use crate::midi::CLIENT_NAME;
 use crate::ring::Ring;
 
 /// Messages the ring holds; past them the newest are lost.
@@ -34,7 +37,8 @@ const POLL: Duration = Duration::from_micros(500);
 /// The controller that ends every note of a channel.
 const ALL_NOTES_OFF: u8 = 123;
 
-/// A message and when it is due, from the start of the callback that wrote it.
+/// A message and when it is due, from the start of the callback that wrote
+/// it (counted from when the thread reads it: up to [`POLL`] late).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Timed {
     micros: u32,
@@ -90,7 +94,7 @@ impl Queue {
 
 /// The names of the MIDI output ports, for Edit > Preferences.
 pub fn ports() -> Result<Vec<String>, String> {
-    let output = MidiOutput::new("orDrumbox ports").map_err(|e| format!("MIDI out: {e}"))?;
+    let output = MidiOutput::new(CLIENT_NAME).map_err(|e| format!("MIDI out: {e}"))?;
     crate::midi::port_names(&output).map_err(|e| format!("MIDI out: {e}"))
 }
 
@@ -102,7 +106,7 @@ pub struct Output {
     thread: Option<JoinHandle<()>>,
     /// The send error that ended the thread (a device unplugged...), until the UI takes it.
     error: Arc<Mutex<Option<String>>>,
-    pub name: String,
+    name: String,
 }
 
 impl std::fmt::Debug for Output {
@@ -112,6 +116,11 @@ impl std::fmt::Debug for Output {
 }
 
 impl Output {
+    /// The port's name.
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
     /// The error that closed the port since the last call, if any, else the
     /// messages lost to a full ring since then.
     pub fn take_error(&self) -> Option<String> {
@@ -121,9 +130,7 @@ impl Output {
         let lost = self.queue.messages.take_lost();
         (lost > 0).then(|| format!("MIDI out: {lost} messages lost, too many at once"))
     }
-}
 
-impl Output {
     /// Close the port, its held notes released; what went wrong since the
     /// last [`Self::take_error`], releasing them included.
     pub fn close(mut self) -> Result<(), String> {
@@ -154,7 +161,7 @@ impl Drop for Output {
 /// writes to `queue`. `Ok(None)`: no port to open (none chosen, or none
 /// connected); the port chosen by its name and not connected is an error.
 pub fn open(choice: &MidiPort, queue: Arc<Queue>) -> Result<Option<Output>, String> {
-    let output = MidiOutput::new("orDrumbox").map_err(|e| format!("MIDI out: {e}"))?;
+    let output = MidiOutput::new(CLIENT_NAME).map_err(|e| format!("MIDI out: {e}"))?;
     let ports = output.ports();
     let port = match choice {
         MidiPort::Off => return Ok(None),
@@ -163,7 +170,7 @@ pub fn open(choice: &MidiPort, queue: Arc<Queue>) -> Result<Option<Output>, Stri
     };
     let Some(port) = port else {
         return match choice {
-            MidiPort::Named(wanted) => Err(format!("MIDI output: \"{wanted}\" not found")),
+            MidiPort::Named(wanted) => Err(format!("MIDI out: \"{wanted}\" not found")),
             _ => Ok(None),
         };
     };

@@ -120,9 +120,12 @@ pub fn control(message: &[u8]) -> Option<Event> {
     })
 }
 
+/// The name the program's MIDI clients give the system, inputs and outputs.
+pub(crate) const CLIENT_NAME: &str = "orDrumbox";
+
 /// The names of the MIDI input ports, for Edit > Preferences.
 pub fn ports() -> Result<Vec<String>, String> {
-    let input = MidiInput::new("orDrumbox ports").map_err(|e| format!("MIDI in: {e}"))?;
+    let input = MidiInput::new(CLIENT_NAME).map_err(|e| format!("MIDI in: {e}"))?;
     port_names(&input).map_err(|e| format!("MIDI in: {e}"))
 }
 
@@ -169,7 +172,7 @@ pub struct Routes {
 /// followed. `Ok(None)`: no port to open (none chosen, or none connected);
 /// the port chosen by its name and not connected is an error.
 pub fn open(choice: &MidiPort, routes: Routes) -> Result<Option<Input>, String> {
-    let input = MidiInput::new("orDrumbox").map_err(|e| format!("MIDI: {e}"))?;
+    let input = MidiInput::new(CLIENT_NAME).map_err(|e| format!("MIDI in: {e}"))?;
     let ports = input.ports();
     let port = match choice {
         MidiPort::Off => return Ok(None),
@@ -178,7 +181,7 @@ pub fn open(choice: &MidiPort, routes: Routes) -> Result<Option<Input>, String> 
     };
     let Some(port) = port else {
         return match choice {
-            MidiPort::Named(wanted) => Err(format!("MIDI input: \"{wanted}\" not found")),
+            MidiPort::Named(wanted) => Err(format!("MIDI in: \"{wanted}\" not found")),
             _ => Ok(None),
         };
     };
