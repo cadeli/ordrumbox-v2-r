@@ -265,8 +265,10 @@ pub fn build(
             Some((first, family_block(&source, family, &strips)))
         })
         .collect();
-    let mut scope =
-        shown.iter().find(|(_, group)| *group == "scope").map(|&(gi, group)| scope_block(&source, (group, gi)));
+    let mut scope = shown
+        .iter()
+        .find(|(_, group)| *group == model::SCOPE_GROUP)
+        .map(|&(gi, group)| scope_block(&source, (group, gi)));
     let mut blocks = Vec::with_capacity(shown.len());
     for &(gi, group) in &shown {
         let block = if Family::of(group).is_some() {
@@ -279,10 +281,10 @@ pub fn build(
                 continue;
             }
             block
-        } else if group == "scope" || group == MERGED_GROUP {
+        } else if group == model::SCOPE_GROUP || group == MERGED_GROUP {
             // Placed with the oscillators' card, and in the filter's.
             continue;
-        } else if group == "filter" {
+        } else if group == model::FILTER_GROUP {
             match shown.iter().find(|(_, g)| *g == MERGED_GROUP) {
                 Some(&(f2i, _)) => filter_block(&source, (gi, f2i)),
                 None => card_block(&source, (group, gi)),
@@ -330,7 +332,7 @@ fn sizes_of(blocks: &[Block]) -> Vec<Size> {
     let mut sizes: Vec<Size> = blocks.iter().map(|block| Size::from(block.size)).collect();
     let at = |group: &str| blocks.iter().position(|block| block.cards.first().is_some_and(|card| card.group == group));
     let right: Vec<usize> = RIGHT_GROUPS.into_iter().filter_map(at).collect();
-    if let Some(scope) = at("scope") {
+    if let Some(scope) = at(model::SCOPE_GROUP) {
         let row = right.iter().copied().chain(at(Family::Oscillators.name()));
         let side = row.map(|i| sizes[i].h).fold(sizes[scope].h, i32::max);
         sizes[scope] = Size { w: side.max(sizes[scope].w), h: side, is_fixed: true };
@@ -368,7 +370,7 @@ fn card_block(source: &Source<'_, impl Fn(&str) -> Option<f64>>, (group, gi): (&
     let mut matrix = None;
     let plot = card_plot(group).map(|plot| (plot, Rect::new(x, top, PLOT_W * s, KNOB_H * s)));
     let mut controls = None;
-    let (right, bottom) = if group == "matrix" {
+    let (right, bottom) = if group == model::MATRIX_GROUP {
         let (right, bottom, list) =
             crate::synth_matrix::push_lines(&mut items, source.draft, source.fields, (x, top, source.matrix_first), s);
         matrix = Some(list);
@@ -388,7 +390,7 @@ fn card_block(source: &Source<'_, impl Fn(&str) -> Option<f64>>, (group, gi): (&
 /// scope's card: [`scope_block`]).
 fn card_plot(group: &str) -> Option<Plot> {
     match group {
-        "filter" => Some(Plot::Filter),
+        model::FILTER_GROUP => Some(Plot::Filter),
         _ => None,
     }
 }

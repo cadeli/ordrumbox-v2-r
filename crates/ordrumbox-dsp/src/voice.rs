@@ -8,6 +8,7 @@
 
 use std::f32::consts::FRAC_PI_2;
 
+use crate::region::{Grid, Points, Region};
 use crate::sample::SampleBuffer;
 
 /// Attack ramp.
@@ -234,12 +235,16 @@ impl SampleVoice {
         let hold_frames = (held.max(0.0) * sample_rate).round() as usize;
         let frames = buffer.frames() as f64;
         let per_second = f64::from(buffer.sample_rate());
-        let low = (f64::from(shape.start.max(0.0)) * per_second).min(frames - 1.0).floor();
-        let high = shape.end.map_or(frames, |end| (f64::from(end) * per_second).min(frames).ceil()).max(low + 1.0);
+        let frame_of = |seconds: f32| f64::from(seconds) * per_second;
+        let points = Points {
+            start: frame_of(shape.start),
+            end: shape.end.map(frame_of),
+            loop_start: shape.loop_start.map(frame_of),
+            loop_end: shape.loop_end.map(frame_of),
+        };
+        let region = Region::resolve(points, frames, Grid::FRAMES);
+        let (low, high, loop_low, loop_high) = (region.start, region.end, region.loop_start, region.loop_end);
         let step = params.ratio * per_second / f64::from(sample_rate);
-        let frame_of = |seconds: Option<f32>| seconds.map(|s| f64::from(s.max(0.0)) * per_second);
-        let loop_low = frame_of(shape.loop_start).map_or(low, |f| f.floor().clamp(low, high - 1.0));
-        let loop_high = frame_of(shape.loop_end).map_or(high, |f| f.ceil().clamp(loop_low + 1.0, high));
         // Looping, the voice wraps at the loop's edge ahead of it.
         let (stop_low, stop_high) = match (shape.looping, shape.reverse) {
             (false, _) => (low, high),

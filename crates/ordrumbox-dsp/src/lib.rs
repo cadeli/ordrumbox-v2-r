@@ -131,6 +131,7 @@ pub(crate) fn wrap(x: f64, period: f64) -> f64 {
 mod denormal;
 pub mod lfo;
 pub mod master_bus;
+pub mod region;
 pub mod returns;
 pub mod sample;
 pub mod slope;

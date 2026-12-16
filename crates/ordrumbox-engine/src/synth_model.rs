@@ -225,9 +225,16 @@ pub fn lfo_scale(target: &str) -> f64 {
     }
 }
 
+/// The groups that the synth view places by name: the scope, the filter,
+/// the second filter (drawn in the filter's card) and the matrix.
+pub const SCOPE_GROUP: &str = "scope";
+pub const FILTER_GROUP: &str = "filter";
+pub const FILTER2_GROUP: &str = "filter2";
+pub const MATRIX_GROUP: &str = "matrix";
+
 /// The cards in order, and the master card's controls.
 pub const GROUP_ORDER: [&str; 18] = [
-    "scope",
+    SCOPE_GROUP,
     "vco1",
     "vco2",
     "vco3",
@@ -235,15 +242,15 @@ pub const GROUP_ORDER: [&str; 18] = [
     "unison",
     "fm",
     "noise",
-    "filter",
+    FILTER_GROUP,
     "filterEnv",
-    "filter2",
+    FILTER2_GROUP,
     "envelope",
     "pitchEnv",
     "lfo",
     "lfo2",
     "modEnvelope",
-    "matrix",
+    MATRIX_GROUP,
     "master",
 ];
 pub const MASTER_KEYS: [&str; 1] = ["masterVolume"];

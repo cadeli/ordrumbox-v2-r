@@ -3,6 +3,7 @@
 //! decay) the voice follows. Shared by the kit editor and the track editor.
 
 use ordrumbox_core::midi_keys::semitone_ratio;
+use ordrumbox_dsp::region::{Grid, Points, Region};
 use ordrumbox_dsp::voice::envelope_level;
 use ordrumbox_engine::kit::KitSample;
 use ordrumbox_engine::kit::edit::SampleSwitches;
@@ -115,18 +116,21 @@ impl Overlay {
             return None;
         }
         let speed = semitone_ratio(shape.transpose);
-        let fraction = |ms: f64| (ms / shape.duration_ms).clamp(0.0, 1.0);
         let length = |ms: f64| ms * speed / shape.duration_ms;
-        let start = fraction(shape.start_ms);
-        let end = fraction(shape.end_ms).max(start);
-        // As the voice keeps them: inside the region, the end after the start.
-        let loop_start = fraction(shape.loop_start_ms).clamp(start, end);
-        let loop_end = fraction(shape.loop_end_ms).clamp(loop_start, end);
+        // As the voice keeps them: inside the sample, the loop inside the region.
+        let points = Points {
+            start: shape.start_ms,
+            end: Some(shape.end_ms),
+            loop_start: Some(shape.loop_start_ms),
+            loop_end: Some(shape.loop_end_ms),
+        };
+        let region = Region::resolve(points, shape.duration_ms, Grid::EXACT);
+        let fraction = |ms: f64| ms / shape.duration_ms;
         Some(Self {
-            start,
-            end,
-            loop_start,
-            loop_end,
+            start: fraction(region.start),
+            end: fraction(region.end),
+            loop_start: fraction(region.loop_start),
+            loop_end: fraction(region.loop_end),
             reverse: shape.switches.reverse,
             looping: shape.switches.looping,
             attack: length(shape.attack_ms),

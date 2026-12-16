@@ -11,9 +11,10 @@ use crate::synth_family::BESIDE_GAP;
 use crate::synth_fields::field_cells;
 use crate::synth_strip::STRIP_GAP;
 use crate::synth_view::{Block, Card, HEAD_H, PAD_X, PAD_Y, PLOT_GAP, PLOT_W, Plot, Source, is_bypassed};
+use ordrumbox_engine::synth_model as model;
 
 /// The group merged into Filter's card; [`crate::synth_view::build`] skips its own.
-pub(crate) const MERGED_GROUP: &str = "filter2";
+pub(crate) const MERGED_GROUP: &str = model::FILTER2_GROUP;
 /// The field of Filter 2 whose spin stands in its head, not in its row.
 const HEAD_FIELD: &str = "filter2.routing";
 
@@ -23,11 +24,16 @@ pub(crate) fn filter_block(source: &Source<'_, impl Fn(&str) -> Option<f64>>, (f
     let mut items = Vec::new();
     let (x, y) = (PAD_X * s, PAD_Y * s);
     let top = y + HEAD_H * s;
-    let head_right = push_head(&mut items, source.draft, ("filter", fi), (x, y), s);
+    let head_right = push_head(&mut items, source.draft, (model::FILTER_GROUP, fi), (x, y), s);
     let plot = Rect::new(x, top, PLOT_W * s, KNOB_H * s);
     let left = plot.right() + PLOT_GAP * s;
-    let first_right =
-        push_row(&mut items, field_cells(source.draft, "filter", source.fields, source.lfo), (left, top), KNOB_H, s);
+    let first_right = push_row(
+        &mut items,
+        field_cells(source.draft, model::FILTER_GROUP, source.fields, source.lfo),
+        (left, top),
+        KNOB_H,
+        s,
+    );
     let beside = first_right.max(head_right) + BESIDE_GAP * s;
     let mut second_head = push_head(&mut items, source.draft, (MERGED_GROUP, f2i), (beside, y), s);
     let head_id = source.fields.iter().position(|f| f == HEAD_FIELD).map(Id::synth_field);
@@ -41,7 +47,7 @@ pub(crate) fn filter_block(source: &Source<'_, impl Fn(&str) -> Option<f64>>, (f
     let (w, h) = (second_right + PAD_X * s, top + KNOB_H * s + PAD_Y * s);
     let strip_h = (HEAD_H + KNOB_H) * s;
     let half_gap = STRIP_GAP * s / 2;
-    let frame = Card::framed(source.draft, "filter", (w, h), None);
+    let frame = Card::framed(source.draft, model::FILTER_GROUP, (w, h), None);
     let merged = Card {
         group: MERGED_GROUP.into(),
         rect: Rect::new(beside, y - half_gap, second_right - beside, strip_h + 2 * half_gap),
@@ -49,8 +55,13 @@ pub(crate) fn filter_block(source: &Source<'_, impl Fn(&str) -> Option<f64>>, (f
         plot: None,
         framed: false,
     };
-    let curve =
-        Card { group: "filter".into(), rect: plot, bypassed: false, plot: Some((Plot::Filter, plot)), framed: false };
+    let curve = Card {
+        group: model::FILTER_GROUP.into(),
+        rect: plot,
+        bypassed: false,
+        plot: Some((Plot::Filter, plot)),
+        framed: false,
+    };
     Block { items, size: (w, h), cards: vec![frame, merged, curve], matrix: None, controls: None, grows_down: true }
 }
 
@@ -61,7 +72,6 @@ mod tests {
     use crate::synth_fields::all_fields;
     use crate::synth_fields::field_item;
     use crate::synth_view::{SynthLayout, build};
-    use ordrumbox_engine::synth_model as model;
 
     #[test]
     fn filter_2_is_beside_filter_1_in_its_card_the_curve_left_of_its_controls() {

@@ -6,6 +6,7 @@ use crate::scale::Scale;
 use crate::scroll_thumb;
 use crate::synth_matrix::MatrixList;
 use crate::ui_input::PointerShape;
+use ordrumbox_engine::synth_model as model;
 
 use super::Session;
 
@@ -59,9 +60,9 @@ impl Session {
     /// lines scroll, held at the ends; whether it was the matrix's.
     pub(super) fn synth_matrix_wheel(&mut self, size: (i32, i32, Scale), x: i32, y: i32, lines: isize) -> bool {
         let Some(list) = self.synth_matrix_list(size) else { return false };
-        let over_card = self
-            .synth_built(size)
-            .is_some_and(|(built, _)| built.cards.iter().any(|c| c.group == "matrix" && c.rect.contains(x, y)));
+        let over_card = self.synth_built(size).is_some_and(|(built, _)| {
+            built.cards.iter().any(|c| c.group == model::MATRIX_GROUP && c.rect.contains(x, y))
+        });
         if !over_card {
             return false;
         }
