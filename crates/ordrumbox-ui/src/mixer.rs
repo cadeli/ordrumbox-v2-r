@@ -155,8 +155,6 @@ pub struct MixerLayout {
     pub(crate) master: MasterStrip,
     /// The master's spectrum, under every strip, left of the master's fader.
     pub(crate) spectrum: Rect,
-    /// The region, all on the metal.
-    region: Rect,
 }
 
 impl MixerLayout {
@@ -209,7 +207,7 @@ impl MixerLayout {
             (spectrum_right - area.x - 2 * SPECTRUM_MARGIN * s).max(0),
             (area_bottom - spectrum_top - 2 * SPECTRUM_MARGIN * s).max(0),
         );
-        Self { scale, tracks, fits, scroll_bar, first, track_count, returns, master, spectrum, region }
+        Self { scale, tracks, fits, scroll_bar, first, track_count, returns, master, spectrum }
     }
 
     /// More track strips than fit: the scroll bar is there.

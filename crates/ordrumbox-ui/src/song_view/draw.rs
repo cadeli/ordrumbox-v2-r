@@ -5,11 +5,6 @@ use crate::scale::Scale;
 use ordrumbox_core::automation::STEPS_PER_MEASURE;
 use ordrumbox_core::wording::count_label;
 
-/// Draw the song (the strip is panel items).
-pub fn draw(canvas: &mut Canvas, view: &SongView, layout: &SongLayout) {
-    draw_song(canvas, view, layout);
-}
-
 /// What of the song is on the page: the first measure and row shown,
 /// how many of each, the size of the body and where the cursor is.
 #[derive(Clone, Copy)]
@@ -60,7 +55,8 @@ impl Page {
     }
 }
 
-fn draw_song(canvas: &mut Canvas, view: &SongView, layout: &SongLayout) {
+/// Draw the song (the strip is panel items).
+pub fn draw(canvas: &mut Canvas, view: &SongView, layout: &SongLayout) {
     let s = layout.scale;
     let g = layout.grid;
     let Some(song) = view.song else {

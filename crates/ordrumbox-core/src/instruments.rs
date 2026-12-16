@@ -32,7 +32,6 @@ pub struct MidiMapping {
     pub key: Option<u8>,
     /// GM program, 0-based (melodic mapping).
     pub program: Option<u8>,
-    pub key_based: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -173,7 +172,6 @@ impl Catalog {
                             name: str_of(m, "name").unwrap_or_default(),
                             key: midi_byte(m.get("key")),
                             program: midi_byte(m.get("program")),
-                            key_based: m.get("keyBased").and_then(Value::as_bool),
                         })
                         .collect(),
                 })

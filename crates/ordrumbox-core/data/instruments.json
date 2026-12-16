@@ -124,7 +124,7 @@
       "patchPrefixes": ["BA", "BS", "BAS"],
       "subst": ["HI_TOM"],
       "midi": [
-        {"channel": 9, "name": "Acoustic Bass", "key": null, "program": 32, "keyBased": false}
+        {"channel": 9, "name": "Acoustic Bass", "key": null, "program": 32}
       ]
     },
     {
@@ -133,7 +133,7 @@
       "synonyms": [".*BNG.*", ".*BONG.*"],
       "subst": ["HI_CONGAS", "CONGAS", "RIMSHOT"],
       "midi": [
-        {"channel": 9, "name": "Hi Bongo", "key": 60, "program": null, "keyBased": true}
+        {"channel": 9, "name": "Hi Bongo", "key": 60, "program": null}
       ]
     },
     {
@@ -143,7 +143,7 @@
       "synonyms": [".*BRASS.*", ".*TRUMPET.*", ".*TROMBONE.*", ".*TUBA.*", ".*FRENCH.*HORN.*", ".*HORN.*"],
       "subst": ["SYNTH", "MELO", "ORGAN"],
       "midi": [
-        {"channel": 9, "name": "Synth Brass 1", "key": null, "program": 62, "keyBased": false}
+        {"channel": 9, "name": "Synth Brass 1", "key": null, "program": 62}
       ]
     },
     {
@@ -152,7 +152,7 @@
       "synonyms": ["CABASA"],
       "subst": ["HI_CONGAS"],
       "midi": [
-        {"channel": 9, "name": "Cabasa", "key": 69, "program": null, "keyBased": true}
+        {"channel": 9, "name": "Cabasa", "key": 69, "program": null}
       ]
     },
     {
@@ -162,7 +162,7 @@
       "words": ["CASTANET", "CASTANETS"],
       "subst": ["CLAP"],
       "midi": [
-        {"channel": 9, "name": "Synth Drum", "key": null, "program": 118, "keyBased": false}
+        {"channel": 9, "name": "Synth Drum", "key": null, "program": 118}
       ]
     },
     {
@@ -171,7 +171,7 @@
       "synonyms": [".*CLAVE.*", ".*CLAV.*"],
       "subst": ["RIMSHOT", "CLAP"],
       "midi": [
-        {"channel": 9, "name": "Claves", "key": 75, "program": null, "keyBased": true}
+        {"channel": 9, "name": "Claves", "key": 75, "program": null}
       ]
     },
     {
@@ -180,7 +180,7 @@
       "synonyms": [".*OHAT.*", ".*OHH.*", ".*OHT.*", ".*HHO.*", ".*OPHAT.*", "OH"],
       "subst": ["CHH"],
       "midi": [
-        {"channel": 9, "name": "Open Hi-Hat", "key": 46, "program": null, "keyBased": true}
+        {"channel": 9, "name": "Open Hi-Hat", "key": 46, "program": null}
       ]
     },
     {
@@ -189,7 +189,7 @@
       "synonyms": [".*HAT.*", ".*CHT.*", ".*HHC.*", "CHAT", ".*HH.*", ".*CHH.*", "CH"],
       "subst": ["SNARE"],
       "midi": [
-        {"channel": 9, "name": "Closed Hi-Hat", "key": 42, "program": null, "keyBased": true}
+        {"channel": 9, "name": "Closed Hi-Hat", "key": 42, "program": null}
       ]
     },
     {
@@ -199,7 +199,7 @@
       "words": ["PEDAL"],
       "subst": ["CHH"],
       "midi": [
-        {"channel": 9, "name": "Closed Hi-Hat", "key": 42, "program": null, "keyBased": true}
+        {"channel": 9, "name": "Closed Hi-Hat", "key": 42, "program": null}
       ]
     },
     {
@@ -208,7 +208,7 @@
       "synonyms": [".*CLOSEDCONGA.*"],
       "subst": ["HI_CONGAS"],
       "midi": [
-        {"channel": 9, "name": "Mute Hi Conga", "key": 62, "program": null, "keyBased": true}
+        {"channel": 9, "name": "Mute Hi Conga", "key": 62, "program": null}
       ]
     },
     {
@@ -217,7 +217,7 @@
       "synonyms": [".*CLAP.*", ".*CLP.*", "CP", ".*HAND.*", ".*SNAP.*"],
       "subst": ["SNARE"],
       "midi": [
-        {"channel": 9, "name": "Hand Clap", "key": 39, "program": null, "keyBased": true}
+        {"channel": 9, "name": "Hand Clap", "key": 39, "program": null}
       ]
     },
     {
@@ -226,7 +226,7 @@
       "synonyms": [".*CON.*", ".*CNG.*", ".*PER.*", "MC"],
       "subst": ["HI_CONGAS", "LO_CONGAS", "BONGOS", "HI_BONGOS", "HI_TOM", "TOM"],
       "midi": [
-        {"channel": 9, "name": "Open Hi Conga", "key": 63, "program": null, "keyBased": true}
+        {"channel": 9, "name": "Open Hi Conga", "key": 63, "program": null}
       ]
     },
     {
@@ -236,7 +236,7 @@
       "words": ["AGOGO", "CWB", "CWBL"],
       "subst": ["RIDE"],
       "midi": [
-        {"channel": 9, "name": "Cowbell", "key": 56, "program": null, "keyBased": true}
+        {"channel": 9, "name": "Cowbell", "key": 56, "program": null}
       ]
     },
     {
@@ -246,7 +246,7 @@
       "words": ["CRSH", "CRS", "SPLASH", "CHINESE"],
       "subst": ["CYM"],
       "midi": [
-        {"channel": 9, "name": "Crash Cymbal 1", "key": 49, "program": null, "keyBased": true}
+        {"channel": 9, "name": "Crash Cymbal 1", "key": 49, "program": null}
       ]
     },
     {
@@ -268,7 +268,7 @@
       ],
       "subst": ["PIANO", "MELO"],
       "midi": [
-        {"channel": 9, "name": "Marimba", "key": null, "program": 12, "keyBased": false}
+        {"channel": 9, "name": "Marimba", "key": null, "program": 12}
       ]
     },
     {
@@ -286,7 +286,7 @@
       "words": ["CHOIR", "VOX", "VOCAL", "VOICE"],
       "subst": ["BRASS", "PIANO", "MELO"],
       "midi": [
-        {"channel": 9, "name": "String Ensemble 1", "key": null, "program": 48, "keyBased": false}
+        {"channel": 9, "name": "String Ensemble 1", "key": null, "program": 48}
       ]
     },
     {
@@ -306,7 +306,7 @@
       ],
       "subst": ["BASS", "RIMSHOT", "HI_TOM"],
       "midi": [
-        {"channel": 9, "name": "Sitar", "key": null, "program": 104, "keyBased": false}
+        {"channel": 9, "name": "Sitar", "key": null, "program": 104}
       ]
     },
     {
@@ -317,7 +317,7 @@
       "patchPrefixes": ["GT"],
       "subst": ["BASS"],
       "midi": [
-        {"channel": 9, "name": "Distortion Guitar", "key": null, "program": 30, "keyBased": false}
+        {"channel": 9, "name": "Distortion Guitar", "key": null, "program": 30}
       ]
     },
     {
@@ -326,8 +326,8 @@
       "synonyms": [".*GUIRO.*", ".*GURO.*"],
       "subst": ["MARACAS", "SHAKER"],
       "midi": [
-        {"channel": 9, "name": "Short Guiro", "key": 73, "program": null, "keyBased": true},
-        {"channel": 9, "name": "Long Guiro", "key": 74, "program": null, "keyBased": true}
+        {"channel": 9, "name": "Short Guiro", "key": 73, "program": null},
+        {"channel": 9, "name": "Long Guiro", "key": 74, "program": null}
       ]
     },
     {
@@ -336,8 +336,8 @@
       "synonyms": [".*CUICA.*", ".*CUCA.*"],
       "subst": ["CONGAS", "HI_TOM"],
       "midi": [
-        {"channel": 9, "name": "Mute Cuica", "key": 78, "program": null, "keyBased": true},
-        {"channel": 9, "name": "Open Cuica", "key": 79, "program": null, "keyBased": true}
+        {"channel": 9, "name": "Mute Cuica", "key": 78, "program": null},
+        {"channel": 9, "name": "Open Cuica", "key": 79, "program": null}
       ]
     },
     {
@@ -348,7 +348,7 @@
       "synonyms": [".*HBONGO.*", ".*HIGH.*BONGO.*"],
       "subst": ["HI_CONGAS", "CONGAS", "RIMSHOT"],
       "midi": [
-        {"channel": 9, "name": "Hi Bongo", "key": 60, "program": null, "keyBased": true}
+        {"channel": 9, "name": "Hi Bongo", "key": 60, "program": null}
       ]
     },
     {
@@ -359,7 +359,7 @@
       "synonyms": [".*HCONGA.*", ".*CONGA.*HIGH.*", "HC"],
       "subst": ["CONGAS", "HI_TOM", "TOM"],
       "midi": [
-        {"channel": 9, "name": "Open Hi Conga", "key": 63, "program": null, "keyBased": true}
+        {"channel": 9, "name": "Open Hi Conga", "key": 63, "program": null}
       ]
     },
     {
@@ -370,7 +370,7 @@
       "synonyms": [".*HI_TIMBAL.*", ".*HIGH.*TIMBAL.*"],
       "subst": ["SNARE"],
       "midi": [
-        {"channel": 9, "name": "High Timbale", "key": 65, "program": null, "keyBased": true}
+        {"channel": 9, "name": "High Timbale", "key": 65, "program": null}
       ]
     },
     {
@@ -381,7 +381,7 @@
       "synonyms": ["HT", ".*HITOM.*", ".*HTOM.*", ".*TOMH.*", ".*TOM.*HI.*", ".*HI_TOM.*"],
       "subst": ["TOM"],
       "midi": [
-        {"channel": 9, "name": "High Tom", "key": 50, "program": null, "keyBased": true}
+        {"channel": 9, "name": "High Tom", "key": 50, "program": null}
       ]
     },
     {
@@ -392,7 +392,7 @@
       "synonyms": ["HWOOD"],
       "subst": ["LO_WOODBLOCK", "RIMSHOT"],
       "midi": [
-        {"channel": 9, "name": "Hi Wood Block", "key": 76, "program": null, "keyBased": true}
+        {"channel": 9, "name": "Hi Wood Block", "key": 76, "program": null}
       ]
     },
     {
@@ -401,7 +401,7 @@
       "synonyms": [".*BEEP.*", ".*BIP.*", ".*ZAP.*", ".*POP.*", ".*SHOT.*", ".*LASER.*", ".*GUN.*"],
       "subst": ["SNARE"],
       "midi": [
-        {"channel": 9, "name": "Synth Drum", "key": null, "program": 118, "keyBased": false}
+        {"channel": 9, "name": "Synth Drum", "key": null, "program": 118}
       ]
     },
     {
@@ -411,7 +411,7 @@
       "words": ["BASSDRUM", "BASS DRUM"],
       "subst": ["KICK"],
       "midi": [
-        {"channel": 9, "name": "Bass Drum 1", "key": 36, "program": null, "keyBased": true}
+        {"channel": 9, "name": "Bass Drum 1", "key": 36, "program": null}
       ]
     },
     {
@@ -422,7 +422,7 @@
       "synonyms": [".*LBONGO.*"],
       "subst": ["SNARE"],
       "midi": [
-        {"channel": 9, "name": "Low Bongo", "key": 61, "program": null, "keyBased": true}
+        {"channel": 9, "name": "Low Bongo", "key": 61, "program": null}
       ]
     },
     {
@@ -433,7 +433,7 @@
       "synonyms": ["LCONGA.*", ".*CONGA.*LOW.*", "LC"],
       "subst": ["CONGAS", "LO_TOM", "TOM"],
       "midi": [
-        {"channel": 9, "name": "Low Conga", "key": 64, "program": null, "keyBased": true}
+        {"channel": 9, "name": "Low Conga", "key": 64, "program": null}
       ]
     },
     {
@@ -444,7 +444,7 @@
       "synonyms": [".*LO_TIMBAL.*", ".*LOW.*TIMBAL.*"],
       "subst": ["SNARE"],
       "midi": [
-        {"channel": 9, "name": "Low Timbale", "key": 66, "program": null, "keyBased": true}
+        {"channel": 9, "name": "Low Timbale", "key": 66, "program": null}
       ]
     },
     {
@@ -455,8 +455,8 @@
       "synonyms": [".*LTOM.*", "LT.*", ".*LOWTOM.*", ".*TOMLOW.*", ".*TOM.*LO.*", ".*LO_TOM.*"],
       "subst": ["TOM"],
       "midi": [
-        {"channel": 9, "name": "Low Tom", "key": 45, "program": null, "keyBased": true},
-        {"channel": 9, "name": "Low Floor Tom", "key": 41, "program": null, "keyBased": true}
+        {"channel": 9, "name": "Low Tom", "key": 45, "program": null},
+        {"channel": 9, "name": "Low Floor Tom", "key": 41, "program": null}
       ]
     },
     {
@@ -468,7 +468,7 @@
       "words": ["WDBLK"],
       "subst": ["RIMSHOT"],
       "midi": [
-        {"channel": 9, "name": "Low Wood Block", "key": 77, "program": null, "keyBased": true}
+        {"channel": 9, "name": "Low Wood Block", "key": 77, "program": null}
       ]
     },
     {
@@ -480,7 +480,7 @@
       "synonyms": [".*LONG.*BRASS.*"],
       "subst": ["SHORTBRASS", "BRASS", "MELO"],
       "midi": [
-        {"channel": 9, "name": "Brass Section", "key": null, "program": 61, "keyBased": false}
+        {"channel": 9, "name": "Brass Section", "key": null, "program": 61}
       ]
     },
     {
@@ -489,7 +489,7 @@
       "synonyms": [".*LOOP.*"],
       "subst": [],
       "midi": [
-        {"channel": 9, "name": "Applause", "key": null, "program": null, "keyBased": true}
+        {"channel": 9, "name": "Applause", "key": null, "program": null}
       ]
     },
     {
@@ -499,7 +499,7 @@
       "words": ["MRCS"],
       "subst": ["CHH"],
       "midi": [
-        {"channel": 9, "name": "Maracas", "key": 70, "program": null, "keyBased": true}
+        {"channel": 9, "name": "Maracas", "key": 70, "program": null}
       ]
     },
     {
@@ -509,7 +509,7 @@
       "synonyms": [".*MELO.*", ".*MELODIC.*"],
       "subst": ["PIANO", "SYNTH", "TOM"],
       "midi": [
-        {"channel": 9, "name": "Percussive Organ", "key": null, "program": 17, "keyBased": false}
+        {"channel": 9, "name": "Percussive Organ", "key": null, "program": 17}
       ]
     },
     {
@@ -520,7 +520,7 @@
       "synonyms": ["MTOM.*", "MT", "DRUM"],
       "subst": ["TOM"],
       "midi": [
-        {"channel": 9, "name": "Hi-Mid Tom", "key": 48, "program": null, "keyBased": true}
+        {"channel": 9, "name": "Hi-Mid Tom", "key": 48, "program": null}
       ]
     },
     {
@@ -529,7 +529,7 @@
       "synonyms": [".*OHCONGA.*", ".*OPEN.*CONGA.*"],
       "subst": ["HI_CONGAS"],
       "midi": [
-        {"channel": 9, "name": "Open Hi Conga", "key": 63, "program": null, "keyBased": true}
+        {"channel": 9, "name": "Open Hi Conga", "key": 63, "program": null}
       ]
     },
     {
@@ -540,7 +540,7 @@
       "patchPrefixes": ["ORG"],
       "subst": ["PIANO", "MELO", "HI_TOM"],
       "midi": [
-        {"channel": 9, "name": "Drawbar Organ", "key": null, "program": 16, "keyBased": false}
+        {"channel": 9, "name": "Drawbar Organ", "key": null, "program": 16}
       ]
     },
     {
@@ -550,21 +550,21 @@
       "words": ["PRC"],
       "subst": ["CONGAS"],
       "midi": [
-        {"channel": 9, "name": "High Floor Tom", "key": 43, "program": null, "keyBased": true},
-        {"channel": 9, "name": "High Agogo", "key": 67, "program": null, "keyBased": true},
-        {"channel": 9, "name": "Low Agogo", "key": 68, "program": null, "keyBased": true},
-        {"channel": 9, "name": "Low-Mid Tom", "key": 47, "program": null, "keyBased": true},
-        {"channel": 9, "name": "Long Whistle", "key": 72, "program": null, "keyBased": true},
-        {"channel": 9, "name": "Short Guiro", "key": 73, "program": null, "keyBased": true},
-        {"channel": 9, "name": "Long Guiro", "key": 74, "program": null, "keyBased": true},
-        {"channel": 9, "name": "Claves", "key": 75, "program": null, "keyBased": true},
-        {"channel": 9, "name": "Chinese Cymbal", "key": 52, "program": null, "keyBased": true},
-        {"channel": 9, "name": "Hi Wood Block", "key": 76, "program": null, "keyBased": true},
-        {"channel": 9, "name": "Ride Bell", "key": 53, "program": null, "keyBased": true},
-        {"channel": 9, "name": "Mute Cuica", "key": 78, "program": null, "keyBased": true},
-        {"channel": 9, "name": "Splash Cymbal", "key": 55, "program": null, "keyBased": true},
-        {"channel": 9, "name": "Open Cuica", "key": 79, "program": null, "keyBased": true},
-        {"channel": 9, "name": "Vibraslap", "key": 58, "program": null, "keyBased": true}
+        {"channel": 9, "name": "High Floor Tom", "key": 43, "program": null},
+        {"channel": 9, "name": "High Agogo", "key": 67, "program": null},
+        {"channel": 9, "name": "Low Agogo", "key": 68, "program": null},
+        {"channel": 9, "name": "Low-Mid Tom", "key": 47, "program": null},
+        {"channel": 9, "name": "Long Whistle", "key": 72, "program": null},
+        {"channel": 9, "name": "Short Guiro", "key": 73, "program": null},
+        {"channel": 9, "name": "Long Guiro", "key": 74, "program": null},
+        {"channel": 9, "name": "Claves", "key": 75, "program": null},
+        {"channel": 9, "name": "Chinese Cymbal", "key": 52, "program": null},
+        {"channel": 9, "name": "Hi Wood Block", "key": 76, "program": null},
+        {"channel": 9, "name": "Ride Bell", "key": 53, "program": null},
+        {"channel": 9, "name": "Mute Cuica", "key": 78, "program": null},
+        {"channel": 9, "name": "Splash Cymbal", "key": 55, "program": null},
+        {"channel": 9, "name": "Open Cuica", "key": 79, "program": null},
+        {"channel": 9, "name": "Vibraslap", "key": 58, "program": null}
       ]
     },
     {
@@ -573,7 +573,7 @@
       "synonyms": [".*PERCUSS.*", ".*STEEL.*DRUM.*", ".*TAIKO.*", ".*MELODIC.*TOM.*", ".*SYNTH.*DRUM.*"],
       "subst": ["HI_CONGAS", "HI_TOM", "RIMSHOT"],
       "midi": [
-        {"channel": 9, "name": "Steel Drums", "key": null, "program": 114, "keyBased": false}
+        {"channel": 9, "name": "Steel Drums", "key": null, "program": 114}
       ]
     },
     {
@@ -585,7 +585,7 @@
       "patchPrefixes": ["KY", "KEY", "KB", "EP", "PN", "PNO"],
       "subst": ["MELO", "MTOM", "HI_TOM"],
       "midi": [
-        {"channel": 9, "name": "Acoustic Grand Piano", "key": null, "program": 0, "keyBased": false}
+        {"channel": 9, "name": "Acoustic Grand Piano", "key": null, "program": 0}
       ]
     },
     {
@@ -605,7 +605,7 @@
       ],
       "subst": ["PIANO", "MELO", "HI_TOM"],
       "midi": [
-        {"channel": 9, "name": "Flute", "key": null, "program": 73, "keyBased": false}
+        {"channel": 9, "name": "Flute", "key": null, "program": 73}
       ]
     },
     {
@@ -614,7 +614,7 @@
       "synonyms": ["RAZ", ".*RAZOR.*"],
       "subst": ["HIT"],
       "midi": [
-        {"channel": 9, "name": "Gunshot", "key": null, "program": null, "keyBased": true}
+        {"channel": 9, "name": "Gunshot", "key": null, "program": null}
       ]
     },
     {
@@ -624,7 +624,7 @@
       "synonyms": [".*REED.*", ".*OBOE.*", ".*CLARINET.*", ".*BASSOON.*", ".*ENGLISH.*HORN.*"],
       "subst": ["PIANO", "MELO", "HI_TOM"],
       "midi": [
-        {"channel": 9, "name": "Oboe", "key": null, "program": 68, "keyBased": false}
+        {"channel": 9, "name": "Oboe", "key": null, "program": 68}
       ]
     },
     {
@@ -634,7 +634,7 @@
       "words": ["RD", "RDE"],
       "subst": ["CYM", "CRASH", "CHH"],
       "midi": [
-        {"channel": 9, "name": "Ride Cymbal 1", "key": 51, "program": null, "keyBased": true}
+        {"channel": 9, "name": "Ride Cymbal 1", "key": 51, "program": null}
       ]
     },
     {
@@ -657,7 +657,7 @@
       "articulations": ["RIM", "STICK", "SIDESTICK", "CROSSSTICK"],
       "subst": ["SNARE"],
       "midi": [
-        {"channel": 9, "name": "Side Stick", "key": 37, "program": null, "keyBased": true}
+        {"channel": 9, "name": "Side Stick", "key": 37, "program": null}
       ]
     },
     {
@@ -667,7 +667,7 @@
       "synonyms": ["saxophone", "saxo", ".*SAX.*"],
       "subst": ["PIANO"],
       "midi": [
-        {"channel": 9, "name": "Soprano Sax", "key": null, "program": 64, "keyBased": false}
+        {"channel": 9, "name": "Soprano Sax", "key": null, "program": 64}
       ]
     },
     {
@@ -676,7 +676,7 @@
       "synonyms": [".*SCRATCH.*"],
       "subst": ["SOUNDEFFECT", "HIT", "CRASH"],
       "midi": [
-        {"channel": 9, "name": "Reverse Cymbal", "key": null, "program": 119, "keyBased": false}
+        {"channel": 9, "name": "Reverse Cymbal", "key": null, "program": 119}
       ]
     },
     {
@@ -686,7 +686,7 @@
       "words": ["SHKR", "SHK"],
       "subst": ["MARACAS", "RIMSHOT", "COWBELL"],
       "midi": [
-        {"channel": 9, "name": "Maracas", "key": 70, "program": null, "keyBased": true}
+        {"channel": 9, "name": "Maracas", "key": 70, "program": null}
       ]
     },
     {
@@ -698,7 +698,7 @@
       "synonyms": [".*SHORT.*BRASS.*"],
       "subst": ["LONGBRASS", "BRASS", "MELO"],
       "midi": [
-        {"channel": 9, "name": "Synth Brass 2", "key": null, "program": 63, "keyBased": false}
+        {"channel": 9, "name": "Synth Brass 2", "key": null, "program": 63}
       ]
     },
     {
@@ -707,8 +707,8 @@
       "synonyms": ["SN", ".*SNAR.*", ".*SD.*", "SN", "SNR", "ACC AC", "AC", ".*BRUSH.*"],
       "subst": ["SNARE"],
       "midi": [
-        {"channel": 9, "name": "Acoustic Snare", "key": 38, "program": null, "keyBased": true},
-        {"channel": 9, "name": "Electric Snare", "key": 40, "program": null, "keyBased": true}
+        {"channel": 9, "name": "Acoustic Snare", "key": 38, "program": null},
+        {"channel": 9, "name": "Electric Snare", "key": 40, "program": null}
       ]
     },
     {
@@ -745,7 +745,7 @@
       "weakWords": ["SWEEP", "RISER", "NOISE", "IMPACT", "DOWNLIFTER"],
       "subst": ["CRASH", "HIT", "SCRATCH"],
       "midi": [
-        {"channel": 9, "name": "Seashore", "key": null, "program": null, "keyBased": true}
+        {"channel": 9, "name": "Seashore", "key": null, "program": null}
       ]
     },
     {
@@ -766,7 +766,7 @@
       "patchPrefixes": ["STR"],
       "subst": ["BRASS", "PIANO", "MELO"],
       "midi": [
-        {"channel": 9, "name": "String Ensemble 1", "key": null, "program": 48, "keyBased": false}
+        {"channel": 9, "name": "String Ensemble 1", "key": null, "program": 48}
       ]
     },
     {
@@ -784,7 +784,7 @@
       "synonyms": [".*SYNTH.*EFFECT.*", ".*FX.*"],
       "subst": ["HIT", "CRASH", "RIMSHOT"],
       "midi": [
-        {"channel": 9, "name": "Reverse Cymbal", "key": null, "program": 119, "keyBased": false}
+        {"channel": 9, "name": "Reverse Cymbal", "key": null, "program": 119}
       ]
     },
     {
@@ -806,7 +806,7 @@
       "patchPrefixes": ["LD", "PL", "PLK", "ARP", "SQ", "SEQ", "CHD"],
       "subst": ["SYNTH", "SYNTHPAD", "PIANO", "MELO"],
       "midi": [
-        {"channel": 9, "name": "Lead 1 (square)", "key": null, "program": 80, "keyBased": false}
+        {"channel": 9, "name": "Lead 1 (square)", "key": null, "program": 80}
       ]
     },
     {
@@ -827,7 +827,7 @@
       "patchPrefixes": ["PD"],
       "subst": ["SYNTH", "STRINGS", "ENSEMBLE", "ORGAN"],
       "midi": [
-        {"channel": 9, "name": "Pad 1 (new age)", "key": null, "program": 88, "keyBased": false}
+        {"channel": 9, "name": "Pad 1 (new age)", "key": null, "program": 88}
       ]
     },
     {
@@ -837,7 +837,7 @@
       "words": ["TAMB", "TMB", "TMBR"],
       "subst": ["SHAKER", "MARACAS", "OHH", "CHH"],
       "midi": [
-        {"channel": 9, "name": "Tambourine", "key": 54, "program": null, "keyBased": true}
+        {"channel": 9, "name": "Tambourine", "key": 54, "program": null}
       ]
     },
     {
@@ -847,7 +847,7 @@
       "words": ["TMBL"],
       "subst": ["LO_TOM", "CRASH", "SNARE"],
       "midi": [
-        {"channel": 9, "name": "High Timbale", "key": 65, "program": null, "keyBased": true}
+        {"channel": 9, "name": "High Timbale", "key": 65, "program": null}
       ]
     },
     {
@@ -856,7 +856,7 @@
       "synonyms": [".*TOM.*"],
       "subst": ["MTOM", "HI_TOM", "LO_TOM", "CHH"],
       "midi": [
-        {"channel": 9, "name": "Hi-Mid Tom", "key": 48, "program": null, "keyBased": true}
+        {"channel": 9, "name": "Hi-Mid Tom", "key": 48, "program": null}
       ]
     },
     {
@@ -866,8 +866,8 @@
       "words": ["TRNGL"],
       "subst": ["TAMBOURINE", "RIMSHOT", "SNARE"],
       "midi": [
-        {"channel": 9, "name": "Open Triangle", "key": 81, "program": null, "keyBased": true},
-        {"channel": 9, "name": "Mute Triangle", "key": 80, "program": null, "keyBased": true}
+        {"channel": 9, "name": "Open Triangle", "key": 81, "program": null},
+        {"channel": 9, "name": "Mute Triangle", "key": 80, "program": null}
       ]
     },
     {
@@ -877,7 +877,7 @@
       "words": ["VIBRASLAP"],
       "subst": ["HIT", "CRASH", "RIMSHOT"],
       "midi": [
-        {"channel": 9, "name": "Vibraslap", "key": 58, "program": null, "keyBased": true}
+        {"channel": 9, "name": "Vibraslap", "key": 58, "program": null}
       ]
     },
     {
@@ -887,7 +887,7 @@
       "words": ["WSTL"],
       "subst": ["MARACAS", "RIMSHOT", "HIT"],
       "midi": [
-        {"channel": 9, "name": "Short Whistle", "key": 71, "program": null, "keyBased": true}
+        {"channel": 9, "name": "Short Whistle", "key": 71, "program": null}
       ]
     }
   ],

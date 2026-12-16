@@ -36,9 +36,6 @@ pub fn variant_names(kind: &str) -> Vec<&'static str> {
     table(kind).iter().map(|(name, _)| name).collect()
 }
 
-/// A random source, uniform in `[0, 1)`.
-pub type Random<'a> = &'a mut Rng;
-
 // audit: allow(globals): the tables are constants, parsed once from a file built into
 // the program and only read after; `const` cannot parse them.
 /// The tables of `data/generators.json` (parsed once).

@@ -71,12 +71,6 @@ impl ClockFollower {
         }
     }
 
-    /// Whether the other machine plays (and its clock is there).
-    #[must_use]
-    pub fn is_running(&self) -> bool {
-        self.running
-    }
-
     /// The transport at `now` seconds: its tempo (`fallback_bpm` until two
     /// pulses gave one) and its place in beats from the song's start. It
     /// plays from the first pulse after a Start until a Stop, or until the
