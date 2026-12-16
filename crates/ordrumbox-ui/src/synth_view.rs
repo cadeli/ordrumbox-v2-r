@@ -252,57 +252,12 @@ pub fn build(
     let fields = all_fields(draft);
     let source = Source { draft, fields: &fields, s, lfo, matrix_first };
     let shown: Vec<(usize, &str)> = groups.iter().enumerate().map(|(gi, group)| (gi, group.as_str())).collect();
-    // Each family's card, in the place of its first strip.
-    let mut families: Vec<(&str, Block)> = Family::ALL
-        .into_iter()
-        .filter_map(|family| {
-            let strips: Vec<(&str, usize)> = family
-                .groups()
-                .iter()
-                .filter_map(|g| shown.iter().find(|(_, group)| group == g).map(|&(gi, group)| (group, gi)))
-                .collect();
-            let first = strips.first()?.0;
-            Some((first, family_block(&source, family, &strips)))
-        })
-        .collect();
-    let mut scope = shown
-        .iter()
-        .find(|(_, group)| *group == model::SCOPE_GROUP)
-        .map(|&(gi, group)| scope_block(&source, (group, gi)));
-    let mut blocks = Vec::with_capacity(shown.len());
-    for &(gi, group) in &shown {
-        let block = if Family::of(group).is_some() {
-            let Some(at) = families.iter().position(|(first, _)| *first == group) else { continue };
-            let block = families.swap_remove(at).1;
-            // The scope right of the oscillators' card.
-            if family_of_block(&block) == Some(Family::Oscillators) {
-                blocks.push(block);
-                blocks.extend(scope.take());
-                continue;
-            }
-            block
-        } else if group == model::SCOPE_GROUP || group == MERGED_GROUP {
-            // Placed with the oscillators' card, and in the filter's.
-            continue;
-        } else if group == model::FILTER_GROUP {
-            match shown.iter().find(|(_, g)| *g == MERGED_GROUP) {
-                Some(&(f2i, _)) => filter_block(&source, (gi, f2i)),
-                None => card_block(&source, (group, gi)),
-            }
-        } else if let Some(&(_, columns)) = COLUMN_GROUPS.iter().find(|(g, _)| *g == group) {
-            column_block(&source, (group, gi), columns)
-        } else {
-            card_block(&source, (group, gi))
-        };
-        blocks.push(block);
-    }
-    blocks.extend(scope);
+    let blocks = blocks_in_order(&source, &shown);
     let keys: Vec<String> = blocks.iter().map(|block| synth_fold::key(block).unwrap_or_default().to_owned()).collect();
-    let is_folded: Vec<bool> = keys.iter().map(|key| folded.contains(key)).collect();
     let blocks: Vec<Block> = blocks
         .into_iter()
-        .zip(&is_folded)
-        .map(|(block, &is_folded)| if is_folded { synth_fold::fold(block, s) } else { block })
+        .zip(&keys)
+        .map(|(block, key)| if folded.contains(key) { synth_fold::fold(block, s) } else { block })
         .collect();
     let sizes = sizes_of(&blocks);
     let rects = synth_rows::place(&sizes, layout.area, CARD_GAP * s);
@@ -346,6 +301,58 @@ fn sizes_of(blocks: &[Block]) -> Vec<Size> {
 /// Whether the card of `group` is bypassed.
 pub(crate) fn is_bypassed(draft: &Object, group: &str) -> bool {
     model::has_power(group) && model::bypassed(draft, group)
+}
+
+/// The blocks of the `shown` groups (their index and key), in the order the
+/// editor places them: each family's card where its first strip is, the
+/// scope right of the oscillators' card, the second filter in the first's.
+fn blocks_in_order(source: &Source<'_, impl Fn(&str) -> Option<f64>>, shown: &[(usize, &str)]) -> Vec<Block> {
+    // Each family's card, in the place of its first strip.
+    let mut families: Vec<(&str, Block)> = Family::ALL
+        .into_iter()
+        .filter_map(|family| {
+            let strips: Vec<(&str, usize)> = family
+                .groups()
+                .iter()
+                .filter_map(|g| shown.iter().find(|(_, group)| group == g).map(|&(gi, group)| (group, gi)))
+                .collect();
+            let first = strips.first()?.0;
+            Some((first, family_block(source, family, &strips)))
+        })
+        .collect();
+    let mut scope = shown
+        .iter()
+        .find(|(_, group)| *group == model::SCOPE_GROUP)
+        .map(|&(gi, group)| scope_block(source, (group, gi)));
+    let mut blocks = Vec::with_capacity(shown.len());
+    for &(gi, group) in shown {
+        let block = if Family::of(group).is_some() {
+            let Some(at) = families.iter().position(|(first, _)| *first == group) else { continue };
+            let block = families.swap_remove(at).1;
+            // The scope right of the oscillators' card.
+            if family_of_block(&block) == Some(Family::Oscillators) {
+                blocks.push(block);
+                blocks.extend(scope.take());
+                continue;
+            }
+            block
+        } else if group == model::SCOPE_GROUP || group == MERGED_GROUP {
+            // Placed with the oscillators' card, and in the filter's.
+            continue;
+        } else if group == model::FILTER_GROUP {
+            match shown.iter().find(|(_, g)| *g == MERGED_GROUP) {
+                Some(&(f2i, _)) => filter_block(source, (gi, f2i)),
+                None => card_block(source, (group, gi)),
+            }
+        } else if let Some(&(_, columns)) = COLUMN_GROUPS.iter().find(|(g, _)| *g == group) {
+            column_block(source, (group, gi), columns)
+        } else {
+            card_block(source, (group, gi))
+        };
+        blocks.push(block);
+    }
+    blocks.extend(scope);
+    blocks
 }
 
 /// The scope's card, right of the oscillators': its plot grows with it.
