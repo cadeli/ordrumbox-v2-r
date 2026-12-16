@@ -99,8 +99,7 @@ impl Controller {
         if self.cue == Some(key) && lock(&self.link.inbox).cue.is_some() {
             return;
         }
-        self.song_notes.clear();
-        self.pass_patterns.clear();
+        self.forget_built_passes();
         let Some(pass) = self.build(library, number) else { return };
         lock(&self.link.inbox).cue = Some(pass);
         self.cue = Some(key);

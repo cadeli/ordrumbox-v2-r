@@ -14,6 +14,7 @@ use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex};
 
 use ordrumbox_core::song::playing_bpm;
+use ordrumbox_core::track::MAX_TRACKS;
 use ordrumbox_core::{AutomationTarget, Library, LoopVariation, Rng, Scales, Track};
 use ordrumbox_dsp::{MasterSettings, ReturnSettings};
 
@@ -21,10 +22,9 @@ use crate::assign::{TrackSound, assign_track};
 use crate::engine::{Engine, HostMix, Position};
 use crate::kit::SampleBank;
 use crate::midi::{KeyMap, Target};
-use crate::pass::{HitsCache, Pass, build_keymap, build_preview};
+use crate::pass::{HitsCache, Pass, build_keymap, keymap_targets};
 use crate::synth_preset::SynthPresets;
 use build::Sources;
-use ordrumbox_core::track::MAX_TRACKS;
 
 mod audio;
 mod audition;
@@ -37,10 +37,11 @@ mod perform;
 mod song_loop;
 #[cfg(test)]
 mod tests;
+mod transport;
 
 pub use audio::AudioSide;
 pub use link::SCOPE_SIZE;
-use link::{Command, Inbox, Link, Published, Scope, lock, release};
+use link::{Inbox, Link, Published, Scope, lock, release};
 pub use pattern_loop::PatternLoop;
 use pattern_loop::{Seek, pattern_span};
 pub use song_loop::SongLoop;
@@ -213,6 +214,7 @@ impl Controller {
         (controller, audio)
     }
 
+    #[must_use]
     pub fn kit(&self) -> &str {
         &self.kit
     }
@@ -224,10 +226,12 @@ impl Controller {
         self.cue = None;
     }
 
+    #[must_use]
     pub fn bank(&self) -> &Arc<SampleBank> {
         &self.sources.bank
     }
 
+    #[must_use]
     pub fn mode(&self) -> Mode {
         self.mode
     }
@@ -242,6 +246,7 @@ impl Controller {
 
     /// The pattern of the pass playing now (pattern mode); `None` when
     /// stopped, in song mode, or before the first pass has started.
+    #[must_use]
     pub fn playing_pattern(&self) -> Option<usize> {
         if !self.playing || !matches!(self.mode, Mode::Pattern(_)) {
             return None;
@@ -255,6 +260,7 @@ impl Controller {
     }
 
     /// Master bus settings.
+    #[must_use]
     pub fn master(&self) -> MasterSettings {
         self.master
     }
@@ -265,6 +271,7 @@ impl Controller {
     }
 
     /// The shared echo and reverb returns' settings.
+    #[must_use]
     pub fn returns(&self) -> ReturnSettings {
         self.returns
     }
@@ -281,6 +288,7 @@ impl Controller {
     }
 
     /// Per-track peak of the last rendered quantum (0–1), for VU meters.
+    #[must_use]
     pub fn levels(&self) -> Vec<f32> {
         lock(&self.link.levels).clone()
     }
@@ -312,6 +320,7 @@ impl Controller {
     }
 
     /// The transport tick playing now (what the track LFOs are at); `None` when stopped.
+    #[must_use]
     pub fn tick(&self) -> Option<u64> {
         let (pass, at) = self.playing_pass()?;
         Some(pass.first_tick + pass.tick_in(at.frame, at.frames))
@@ -388,6 +397,7 @@ impl Controller {
 
     /// The tick of its pattern the playing pass is at; `None` when stopped.
     /// Only a pattern's passes are about this.
+    #[must_use]
     pub fn pattern_tick(&self) -> Option<u32> {
         let (pass, at) = self.playing_pass()?;
         let in_pass = u32::try_from(pass.tick_in(at.frame, at.frames)).unwrap_or(u32::MAX);
@@ -428,7 +438,7 @@ impl Controller {
         let p = self.shown_pattern()?;
         let pattern = library.patterns.get(p)?;
         let sounds = self.sounds(library, p);
-        let targets = crate::pass::keymap_targets(pattern, &sounds, &self.sources.bank);
+        let targets = keymap_targets(pattern, &sounds, &self.sources.bank);
         let melodic =
             targets.iter().position(|t| matches!(t, Some(Target::Melodic { channel: c, .. }) if *c == channel));
         if let Some(t) = melodic
@@ -439,27 +449,9 @@ impl Controller {
         targets.iter().position(|t| matches!(t, Some(Target::Drum(k)) if *k == key)).map(|t| (t, 0.0))
     }
 
+    #[must_use]
     pub fn metronome(&self) -> bool {
         self.metronome
-    }
-
-    /// Audition track `t` of pattern `p`: `note` (an index in
-    /// its notes) or a default note, through the track's strip.
-    pub fn preview(&mut self, library: &Library, p: usize, t: usize, note: Option<usize>) {
-        let note = note.and_then(|n| library.patterns.get(p)?.tracks.get(t)?.notes.get(n)).cloned();
-        self.preview_note(library, p, t, note.as_ref());
-    }
-
-    /// Audition `note` (else a default note) on track `t` of pattern `p`,
-    /// whether the track has it or not (a piano roll key).
-    pub fn preview_note(&mut self, library: &Library, p: usize, t: usize, note: Option<&ordrumbox_core::Note>) {
-        let Some(pattern) = library.patterns.get(p) else { return };
-        let sounds = self.sounds(library, p);
-        let context = self.sources.context(&sounds, 0);
-        let pass = build_preview(pattern, t, note, context, self.bpm_of(library, self.mode));
-        if !pass.events.is_empty() {
-            self.post_preview(pass);
-        }
     }
 
     /// Post what MIDI keys play now (the pattern playing, else the one
@@ -479,107 +471,12 @@ impl Controller {
         lock(&self.link.inbox).keymap = Some(keymap);
     }
 
-    /// Post `pass` to sound at once, kept here until the engine is done with it.
-    fn post_preview(&mut self, pass: Pass) {
-        let pass = Arc::new(pass);
-        release(&mut self.previews, false);
-        self.previews.push_back(pass.clone());
-        lock(&self.link.inbox).preview = Some(pass);
-    }
-
-    /// Start `mode` from its beginning; sounds are assigned afresh.
-    pub fn play(&mut self, library: &Library, mode: Mode) {
-        self.play_from(library, mode, 0);
-    }
-
-    /// Start `mode` from pass `first` (a song: from measure `first`, as from
-    /// the song cursor); sounds are assigned afresh.
-    pub fn play_from(&mut self, library: &Library, mode: Mode, first: u64) {
-        self.mode = mode;
-        self.assigned.clear();
-        self.jump(library, first);
-    }
-
-    /// Go on from pass `first` at once (the measure clicked while
-    /// playing sounds right away), with the sounds already assigned.
-    pub fn jump(&mut self, library: &Library, first: u64) {
-        self.pattern_seek = None;
-        self.start_pass(library, first);
-    }
-
-    /// Post pass `first` to play at once.
-    fn start_pass(&mut self, library: &Library, first: u64) {
-        self.song_notes.clear();
-        self.pass_patterns.clear();
-        let Some(pass) = self.build(library, first) else { return };
-        let mut inbox = lock(&self.link.inbox);
-        inbox.command = Some(Command::Play(pass));
-        inbox.next = None;
-        inbox.cue = None;
-        drop(inbox);
-        self.playing = true;
-        self.cue = None;
-    }
-
-    /// The library was edited: rebuild the pass playing now (it goes on from
-    /// the same place), or the one a Play the engine has not taken yet
-    /// starts, and the next ones follow the edit.
-    pub fn refresh(&mut self, library: &Library) {
-        // A cue posted is built again from the edit.
-        self.cue = None;
-        if !self.playing {
-            return;
-        }
-        if let Some(first) = self.waiting_play() {
-            self.rebuild_waiting_play(library, first);
-            return;
-        }
-        let Some(Position { pass: number, .. }) = self.position() else { return };
-        self.song_notes.clear();
-        // The pass playing keeps its pattern: a pattern selected meanwhile waits for the next.
-        let mode = match self.mode {
-            Mode::Pattern(p) => Mode::Pattern(self.pattern_of(number).unwrap_or(p)),
-            song => song,
-        };
-        let Some(pass) = self.build_of(library, number, mode) else { return };
-        let mut inbox = lock(&self.link.inbox);
-        inbox.command = Some(Command::Replace(pass));
-        inbox.next = None;
-    }
-
-    /// The pass a Play posted and not yet taken by the engine starts with.
-    fn waiting_play(&self) -> Option<u64> {
-        match &lock(&self.link.inbox).command {
-            Some(Command::Play(pass)) => Some(pass.number),
-            _ => None,
-        }
-    }
-
-    /// Build pass `first` of a waiting Play again from the edit. Should the
-    /// engine take the Play meanwhile, the rebuild replaces the pass it
-    /// plays (only this thread posts, so no other Play appears).
-    fn rebuild_waiting_play(&mut self, library: &Library, first: u64) {
-        self.song_notes.clear();
-        self.pass_patterns.clear();
-        let Some(pass) = self.build(library, first) else { return };
-        let mut inbox = lock(&self.link.inbox);
-        let still_waiting = matches!(inbox.command, Some(Command::Play(_)));
-        inbox.command = Some(if still_waiting { Command::Play(pass) } else { Command::Replace(pass) });
-        inbox.next = None;
-    }
-
-    pub fn stop(&mut self) {
-        lock(&self.link.inbox).command = Some(Command::Stop);
-        self.playing = false;
-        self.variations.clear();
-        self.varied_next = None;
-    }
-
     /// Cut every voice now, leaving the transport and the pass alone (a PANIC).
     pub fn panic(&mut self) {
         lock(&self.link.inbox).panic = true;
     }
 
+    #[must_use]
     pub fn is_playing(&self) -> bool {
         self.playing
     }
@@ -658,6 +555,7 @@ impl Controller {
     }
 
     /// Playback position, `None` when stopped.
+    #[must_use]
     pub fn position(&self) -> Option<Position> {
         self.link.published.read().position
     }

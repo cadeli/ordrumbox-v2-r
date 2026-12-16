@@ -1,13 +1,18 @@
 //! Hearing one sound outside the transport: a kit sample or a synth preset,
 //! at the pitch of a key of the keyboard.
 
+use std::sync::Arc;
+
 use ordrumbox_core::json::Value;
 use ordrumbox_core::midi_keys::semitone_ratio;
 use ordrumbox_dsp::synth::patch::SynthPatch;
 use ordrumbox_dsp::{StripSettings, VoiceStart};
 
+use ordrumbox_core::{Library, Note};
+
 use super::Controller;
-use crate::pass::{Event, Pass, Sound, SynthStart};
+use super::link::{lock, release};
+use crate::pass::{Event, Pass, Sound, SynthStart, build_preview};
 use crate::synth_preset::{SynthNote, synth_patch};
 
 /// A decay that outlasts any sample: it plays whole, at its level.
@@ -38,6 +43,33 @@ impl Controller {
         let note = SynthNote { ratio: semitone_ratio(semitones), velocity: SYNTH_VELOCITY, pan: 0.0, bpm: SYNTH_BPM };
         let start = SynthStart { track: 0, patch: 0, length: SYNTH_HOLD_SECONDS, sample: None };
         self.post_preview(single_event_pass(Sound::Synth(start), vec![synth_patch(preset, note)]));
+    }
+
+    /// Audition track `t` of pattern `p`: `note` (an index in
+    /// its notes) or a default note, through the track's strip.
+    pub fn preview(&mut self, library: &Library, p: usize, t: usize, note: Option<usize>) {
+        let note = note.and_then(|n| library.patterns.get(p)?.tracks.get(t)?.notes.get(n)).cloned();
+        self.preview_note(library, p, t, note.as_ref());
+    }
+
+    /// Audition `note` (else a default note) on track `t` of pattern `p`,
+    /// whether the track has it or not (a piano roll key).
+    pub fn preview_note(&mut self, library: &Library, p: usize, t: usize, note: Option<&Note>) {
+        let Some(pattern) = library.patterns.get(p) else { return };
+        let sounds = self.sounds(library, p);
+        let context = self.sources.context(&sounds, 0);
+        let pass = build_preview(pattern, t, note, context, self.bpm_of(library, self.mode));
+        if !pass.events.is_empty() {
+            self.post_preview(pass);
+        }
+    }
+
+    /// Post `pass` to sound at once, kept here until the engine is done with it.
+    fn post_preview(&mut self, pass: Pass) {
+        let pass = Arc::new(pass);
+        release(&mut self.previews, false);
+        self.previews.push_back(pass.clone());
+        lock(&self.link.inbox).preview = Some(pass);
     }
 }
 
