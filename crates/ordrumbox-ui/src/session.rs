@@ -86,6 +86,8 @@ mod session_grid_rows;
 mod session_groove;
 #[path = "session_header.rs"]
 mod session_header;
+#[path = "session_held.rs"]
+mod session_held;
 #[path = "session_hints.rs"]
 mod session_hints;
 #[path = "session_history.rs"]
@@ -256,6 +258,8 @@ mod session_synth_matrix;
 mod session_synth_presets;
 #[path = "session_synth_tags.rs"]
 mod session_synth_tags;
+#[path = "session_tooltip.rs"]
+mod session_tooltip;
 #[path = "session_transport.rs"]
 mod session_transport;
 #[path = "session_types.rs"]
