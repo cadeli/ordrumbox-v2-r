@@ -1,13 +1,13 @@
 //! The drum kits and their editing: a sample's instrument, kit, gain, tune
-//! and decay; samples added, replaced, removed, normalized. A kit's files in
-//! and out (folders, mapping files) are in `import_export`.
+//! and decay; samples removed, normalized. A kit's files in and out (a WAV
+//! file added or put in place of a sample, folders, mapping files) are in
+//! `import_export`.
 //!
 //! Every change is saved: the kits to `kits.json`, the
 //! audio of added, replaced or normalized samples to the user's `samples/`
 //! folder, which wins over the assets' `kits/`.
 
 use std::collections::{HashMap, HashSet};
-use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -183,58 +183,12 @@ impl KitSet {
     }
 
     // ─── Files ───────────────────────────────────────────────────────────────
-
-    /// The bytes and the audio of WAV file `path`; an error names the file.
-    fn decode(path: &Path) -> Result<(Vec<u8>, SampleBuffer), String> {
-        let name = file_name(path);
-        let bytes = fs::read(path).map_err(|e| format!("{name}: {e}"))?;
-        let buffer = wav::decode(&bytes).map_err(|e| format!("{name}: Failed to decode WAV: {e}"))?;
-        Ok((bytes, buffer))
-    }
-
-    /// WAV file `path` copied to the user's samples as `url`, its audio kept.
-    fn import_file(&mut self, path: &Path, url: &str) -> Result<(), String> {
-        let (bytes, buffer) = Self::decode(path)?;
-        self.store_bytes(url, &bytes)?;
-        self.buffers.insert(url.to_owned(), Arc::new(buffer));
-        Ok(())
-    }
-
-    /// A WAV file into kit `kit`, its instrument guessed from
-    /// its name; the index of the sample. A file of the name of one already
-    /// there is a new sample, beside it.
-    pub fn add_sample(&mut self, kit: usize, path: &Path) -> Result<(usize, String), String> {
-        let name = file_name(path);
-        let kit_name = self.kits.get(kit).map_or_else(|| "imported".to_owned(), |k| k.name.clone());
-        let url = free_imported_url(&mut taken_urls(&self.kits), &kit_name, &name);
-        self.import_file(path, &url)?;
-        let kit = if kit < self.kits.len() {
-            kit
-        } else {
-            self.kits.push(Kit { name: kit_name.clone(), ..Kit::default() });
-            self.kits.len() - 1
-        };
-        let index = self.kits[kit].put_sample(KitSample::from_file(&url));
-        Ok((index, format!("Added \"{name}\" to kit \"{kit_name}\"")))
-    }
-
-    /// New audio for sample `sample`, same url.
-    pub fn replace_sample(&mut self, kit: usize, sample: usize, path: &Path) -> Result<String, String> {
-        let url = self.sample(kit, sample).ok_or("no sample selected")?.path.clone();
-        let (_, buffer) = Self::decode(path)?;
-        self.store_audio(&url, &buffer)?;
-        self.buffers.insert(url, Arc::new(buffer));
-        let name = file_name(path);
-        if let Some(kit_sample) = self.kits[kit].samples.get_mut(sample) {
-            kit_sample.display_name.clone_from(&name);
-        }
-        Ok(format!("Replaced with \"{name}\""))
-    }
 }
 
 #[cfg(test)]
 mod tests {
     use ordrumbox_engine::kit::edit::{SampleField, move_sample};
+    use std::fs;
 
     use super::import_export::KIT_FILE;
     use super::*;
