@@ -105,7 +105,7 @@ impl Session {
             self.import_midi(path);
         } else {
             let extensions: Vec<String> = midi::EXTENSIONS.iter().map(|e| format!(".{e}")).collect();
-            self.say(&format!("{}: not a MIDI file ({}), not opened", path.display(), extensions.join(", ")));
+            self.say(format!("{}: not a MIDI file ({}), not opened", path.display(), extensions.join(", ")));
         }
     }
 

@@ -106,7 +106,7 @@ impl App {
         };
         match midi::open(&chosen.input, routes) {
             Ok(Some(input)) => {
-                self.ui.session.say(&format!("MIDI input: {}", input.name));
+                self.ui.session.say(format!("MIDI input: {}", input.name));
                 self.midi = Some(input);
             }
             Ok(None) => {}
@@ -121,7 +121,7 @@ impl App {
     fn open_midi_out(&mut self, chosen: &ordrumbox_ui::MidiSettings) {
         match midi_out::open(&chosen.output, self.midi_links.out.clone()) {
             Ok(Some(output)) => {
-                self.ui.session.say(&format!("MIDI output: {}", output.name));
+                self.ui.session.say(format!("MIDI output: {}", output.name));
                 self.midi_out = Some(output);
             }
             Ok(None) => {}
@@ -356,7 +356,7 @@ impl App {
         }
         match dialog::Open::show(request, self.waker.clone()) {
             Ok(open) => self.dialog = Some(open),
-            Err(e) => self.ui.session.say(&format!("file dialog not shown: {e}")),
+            Err(e) => self.ui.session.say(format!("file dialog not shown: {e}")),
         }
         self.request_redraw();
     }

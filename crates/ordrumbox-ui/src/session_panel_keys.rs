@@ -253,7 +253,7 @@ impl Session {
         }
         match Value::from(entry.text()).to_number() {
             Some(number) => self.set_value(entry.id, spec.typed(spec.typed_shown(number))),
-            None => self.tell(format!("\"{}\" is not a number", entry.text().trim())),
+            None => self.say(format!("\"{}\" is not a number", entry.text().trim())),
         }
     }
 }

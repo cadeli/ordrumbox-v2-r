@@ -7,11 +7,8 @@ use std::ops::Range;
 
 use ordrumbox_core::{Move, Pattern, Stutter};
 
-use super::session_perform::PressAt;
+use super::session_perform::{Place, PressAt};
 use crate::panel::TriggerLight;
-
-/// A place in what plays: a pass, and a tick of its pattern.
-type Place = (u64, u32);
 
 /// A stutter pressed: held, clicked to the loop's start, or let go and
 /// playing to the tick it stops on.
@@ -30,7 +27,7 @@ impl HeldStutter {
     /// playing (`at.next_tick`), else from the next loop's first.
     pub(super) fn new(stutter: Stutter, at: PressAt) -> Self {
         let from = next_place(at);
-        Self { stutter, source: stutter.source(from.1, at.loop_ticks), from, until: None }
+        Self { stutter, source: stutter.source(from.tick, at.loop_ticks), from, until: None }
     }
 
     pub(super) const fn stutter(&self) -> Stutter {
@@ -60,24 +57,24 @@ impl HeldStutter {
     /// Clicked: it stops where the loop after the one it starts in starts,
     /// the pattern playing again there. Whether it is still heard at all.
     pub(super) fn stop_at_loop_start(&mut self) -> bool {
-        self.stop_at((self.from.0 + 1, 0))
+        self.stop_at(Place::new(self.from.pass + 1, 0))
     }
 
     /// Whether it is over once pass `playing` plays.
     pub(super) fn is_over(&self, playing: u64) -> bool {
-        self.until.is_some_and(|(pass, _)| playing > pass)
+        self.until.is_some_and(|until| playing > until.pass)
     }
 
     /// The ticks of the pattern it plays over in pass `pass`, if any.
     pub(super) fn ticks_in(&self, pass: u64) -> Option<Range<u32>> {
-        let start = match pass.cmp(&self.from.0) {
+        let start = match pass.cmp(&self.from.pass) {
             std::cmp::Ordering::Less => return None,
-            std::cmp::Ordering::Equal => self.from.1,
+            std::cmp::Ordering::Equal => self.from.tick,
             std::cmp::Ordering::Greater => 0,
         };
         let end = match self.until {
-            Some((until, tick)) if until == pass => tick,
-            Some((until, _)) if until < pass => return None,
+            Some(until) if until.pass == pass => until.tick,
+            Some(until) if until.pass < pass => return None,
             _ => u32::MAX,
         };
         (start < end).then_some(start..end)
@@ -91,8 +88,8 @@ impl HeldStutter {
     /// How its button lights, `playing` the pass and tick that play:
     /// heard over its ticks, armed while it waits for them.
     pub(super) fn light(&self, playing: Option<Place>) -> TriggerLight {
-        let Some((pass, tick)) = playing else { return TriggerLight::Off };
-        if pass < self.from.0 {
+        let Some(Place { pass, tick }) = playing else { return TriggerLight::Off };
+        if pass < self.from.pass {
             return TriggerLight::Armed;
         }
         match self.ticks_in(pass) {
@@ -105,7 +102,7 @@ impl HeldStutter {
 
 /// The next tick of the grid of a press `at`: in the loop playing, else the next loop's first.
 fn next_place(at: PressAt) -> Place {
-    at.next_tick.map_or((at.pass + 1, 0), |tick| (at.pass, tick))
+    at.next_tick.map_or(Place::new(at.place.pass + 1, 0), |tick| Place::new(at.place.pass, tick))
 }
 
 #[cfg(test)]
@@ -116,7 +113,7 @@ mod tests {
     /// A press in pass `pass` of a pattern of four beats, on tick `tick`,
     /// the next tick of the grid `next_tick`.
     fn at(pass: u64, tick: u32, next_tick: Option<u32>) -> PressAt {
-        PressAt { pass, tick, next_tick, loop_ticks: 4 * TICK }
+        PressAt { place: Place::new(pass, tick), next_tick, loop_ticks: 4 * TICK }
     }
 
     #[test]
@@ -132,7 +129,7 @@ mod tests {
     #[test]
     fn pressed_with_no_tick_left_it_starts_the_next_loop_on_its_last_stretch() {
         let held = HeldStutter::new(Stutter::Beat, at(0, 4 * TICK - 1, None));
-        assert_eq!((held.from, held.source), ((1, 0), 3 * TICK));
+        assert_eq!((held.from, held.source), (Place::new(1, 0), 3 * TICK));
         assert_eq!(held.ticks_in(0), None);
     }
 
@@ -160,27 +157,27 @@ mod tests {
         assert_eq!(held.ticks_in(1), Some(2 * TICK + TICK / 8..u32::MAX));
         assert_eq!(held.ticks_in(2), None, "the loop after starts the pattern anew");
         assert!(!held.is_over(1) && held.is_over(3));
-        assert_eq!(held.light(Some((0, 4 * TICK - 1))), TriggerLight::Armed, "it waits for the next loop");
-        assert_eq!(held.light(Some((1, 2 * TICK + TICK / 8))), TriggerLight::Heard);
+        assert_eq!(held.light(Some(Place::new(0, 4 * TICK - 1))), TriggerLight::Armed, "it waits for the next loop");
+        assert_eq!(held.light(Some(Place::new(1, 2 * TICK + TICK / 8))), TriggerLight::Heard);
     }
 
     #[test]
     fn a_click_lights_armed_then_heard_to_the_start_of_the_loop() {
         let mut held = HeldStutter::new(Stutter::Quarter, at(0, 10, Some(TICK / 4)));
         held.stop_at_loop_start();
-        assert_eq!(held.light(Some((0, 10))), TriggerLight::Armed, "before its first tick");
-        assert_eq!(held.light(Some((0, TICK / 4))), TriggerLight::Heard);
-        assert_eq!(held.light(Some((0, 4 * TICK - 1))), TriggerLight::Heard, "to the loop's end");
-        assert_eq!(held.light(Some((1, 0))), TriggerLight::Off);
+        assert_eq!(held.light(Some(Place::new(0, 10))), TriggerLight::Armed, "before its first tick");
+        assert_eq!(held.light(Some(Place::new(0, TICK / 4))), TriggerLight::Heard);
+        assert_eq!(held.light(Some(Place::new(0, 4 * TICK - 1))), TriggerLight::Heard, "to the loop's end");
+        assert_eq!(held.light(Some(Place::new(1, 0))), TriggerLight::Off);
     }
 
     #[test]
     fn it_lights_armed_while_held_before_its_ticks_and_heard_over_them() {
         let mut held = HeldStutter::new(Stutter::Beat, at(0, 10, Some(TICK)));
-        assert_eq!(held.light(Some((0, 50))), TriggerLight::Armed);
-        assert_eq!(held.light(Some((0, TICK))), TriggerLight::Heard);
+        assert_eq!(held.light(Some(Place::new(0, 50))), TriggerLight::Armed);
+        assert_eq!(held.light(Some(Place::new(0, TICK))), TriggerLight::Heard);
         held.let_go(at(0, TICK + 5, Some(2 * TICK)));
-        assert_eq!(held.light(Some((0, 2 * TICK - 1))), TriggerLight::Heard, "to the tick it stops on");
-        assert_eq!(held.light(Some((0, 2 * TICK))), TriggerLight::Off);
+        assert_eq!(held.light(Some(Place::new(0, 2 * TICK - 1))), TriggerLight::Heard, "to the tick it stops on");
+        assert_eq!(held.light(Some(Place::new(0, 2 * TICK))), TriggerLight::Off);
     }
 }

@@ -2,7 +2,7 @@
 //! state.
 
 use super::shortcut::shortcut;
-use super::{Command, FocusTrack, Item, Menu, MenuState};
+use super::{Command, Copied, FocusTrack, Item, Menu, MenuState};
 use ordrumbox_core::Trigger;
 
 /// A line that runs `command`, with its key from the table of shortcuts.
@@ -39,7 +39,7 @@ fn file_menu(s: &MenuState) -> Menu {
         items: vec![
             command("Save", C::Save, s.can_save),
             Item::Separator,
-            command("Open project...", C::LoadProject, s.saved_projects),
+            command("Open project...", C::LoadProject, s.has_saved_projects),
             command("Save project", C::SaveProject, s.can_save_project),
             command("Save project as...", C::SaveProjectAs, true),
             command("Import project (replaces all)...", C::ImportProject, true),
@@ -62,11 +62,11 @@ fn file_menu(s: &MenuState) -> Menu {
             command("Export pattern stems...", C::ExportStems, p && s.can_render),
             command("Export song stems...", C::ExportSongStems, s.has_songs && s.can_render),
             Item::Separator,
-            command("Back up user data...", C::BackUpUserData, s.user_folder),
-            command("Restore user data...", C::RestoreUserData, s.user_folder),
-            command("Change user data folder...", C::ChangeUserFolder, s.user_folder),
-            command("Use the default user data folder...", C::DefaultUserFolder, s.user_folder),
-            command("Open user data folder", C::OpenUserFolder, s.user_folder),
+            command("Back up user data...", C::BackUpUserData, s.has_user_folder),
+            command("Restore user data...", C::RestoreUserData, s.has_user_folder),
+            command("Change user data folder...", C::ChangeUserFolder, s.has_user_folder),
+            command("Use the default user data folder...", C::DefaultUserFolder, s.has_user_folder),
+            command("Open user data folder", C::OpenUserFolder, s.has_user_folder),
             Item::Separator,
             command("Quit", C::Quit, true),
         ],
@@ -79,7 +79,7 @@ fn edit_menu(s: &MenuState) -> Menu {
     let redo = s.redo.as_ref().map_or_else(|| "Redo".to_owned(), |d| format!("Redo: {d}"));
     let mut items =
         vec![command(undo, C::Undo, s.undo.is_some()), command(redo, C::Redo, s.redo.is_some()), Item::Separator];
-    items.extend(if s.song_view { clip_edit_items(s) } else { note_edit_items(s) });
+    items.extend(if s.is_song_view_open { clip_edit_items(s) } else { note_edit_items(s) });
     items.extend([
         Item::Separator,
         command("Preferences...", C::Preferences, true),
@@ -98,8 +98,8 @@ fn note_edit_items(s: &MenuState) -> Vec<Item> {
         command(if zone { "Copy zone" } else { "Copy step" }, C::CopyStep, s.has_cursor || zone),
         command(if zone { "Cut zone" } else { "Cut step" }, C::Cut, s.has_cursor || zone),
         command("Copy track", C::CopyTrack, track),
-        command("Paste", C::Paste, p && (s.clipboard_step || s.clipboard_track || s.clipboard_block)),
-        command("Paste track", C::PasteTrack, p && s.clipboard_track),
+        command("Paste", C::Paste, p && s.copied.is_some()),
+        command("Paste track", C::PasteTrack, p && s.copied == Some(Copied::Track)),
         Item::Separator,
         command(if zone { "Clear zone" } else { "Clear step" }, C::ClearStep, s.has_cursor || zone),
         command("Accent on / off", C::ToggleAccent, s.has_cursor),
@@ -136,18 +136,18 @@ fn view_menu(s: &MenuState) -> Menu {
     Menu {
         title: "View",
         items: vec![
-            check("Track editor", C::TrackEditor, true, s.track_editor),
-            check("Note editor", C::NoteEditor, true, s.note_editor),
-            check("Simple view", C::SimpleView, true, !s.track_editor && !s.note_editor),
+            check("Track editor", C::TrackEditor, true, s.is_track_editor_shown),
+            check("Note editor", C::NoteEditor, true, s.is_note_editor_shown),
+            check("Simple view", C::SimpleView, true, !s.is_track_editor_shown && !s.is_note_editor_shown),
             Item::Separator,
-            check("Grid", C::Grid, true, s.grid),
-            check("Piano roll", C::PianoRoll, true, s.piano_roll),
-            check("Song", C::SongView, true, s.song_view),
-            check("Synth", C::SynthEditor, true, s.synth),
-            check("Mixer", C::Mixer, true, s.mixer),
-            check("Kit editor", C::KitEditor, true, s.kit_editor),
+            check("Grid", C::Grid, true, s.is_grid_shown),
+            check("Piano roll", C::PianoRoll, true, s.is_piano_roll_open),
+            check("Song", C::SongView, true, s.is_song_view_open),
+            check("Synth", C::SynthEditor, true, s.is_synth_open),
+            check("Mixer", C::Mixer, true, s.is_mixer_open),
+            check("Kit editor", C::KitEditor, true, s.is_kit_editor_open),
             Item::Separator,
-            check("Toasts", C::ToggleToasts, true, s.show_toasts),
+            check("Toasts", C::ToggleToasts, true, s.shows_toasts),
             command("Next colour scheme", C::NextColorScheme, true),
             Item::Separator,
             command("Zoom in", C::ZoomIn, true),
@@ -163,7 +163,7 @@ fn pattern_menu(s: &MenuState) -> Menu {
     use Command as C;
     let p = s.has_pattern;
     let track = s.focus_track.is_some();
-    let FocusTrack { auto_mode: auto, locked, .. } = s.focus_track.unwrap_or_default();
+    let FocusTrack { auto_mode: auto, is_locked: locked, .. } = s.focus_track.unwrap_or_default();
     Menu {
         title: "Pattern",
         items: vec![
@@ -224,15 +224,15 @@ fn live_menu(s: &MenuState) -> Menu {
     let mut menu = Menu {
         title: "Live",
         items: vec![
-            check("Evolve (every track)", C::AutoAll, p, s.auto_all),
-            check("Perform auto", C::PerformAuto, p, s.perform_auto),
+            check("Evolve (every track)", C::AutoAll, p, s.is_auto_all),
+            check("Perform auto", C::PerformAuto, p, s.is_perform_auto),
             Item::Separator,
         ],
     };
     // The triggers with a key first, in the order of their keys.
     let unkeyed = Trigger::ALL.into_iter().filter(|t| !Trigger::KEYED.contains(t));
     let triggers = Trigger::KEYED.into_iter().chain(unkeyed);
-    menu.items.extend(triggers.map(|t| command(on_the_beat(t), C::Perform(t), s.plays_pattern)));
+    menu.items.extend(triggers.map(|t| command(on_the_beat(t), C::Perform(t), s.is_pattern_playing)));
     menu
 }
 
@@ -260,7 +260,7 @@ fn play_menu(s: &MenuState) -> Menu {
             command("Resume automation", C::ResumeAutomation, s.has_overridden),
             Item::Separator,
             check("Record notes", C::Record, p, s.is_recording),
-            check("Record off the grid", C::RecordTiming, p, s.record_timing),
+            check("Record off the grid", C::RecordTiming, p, s.keeps_record_timing),
             check("Metronome", C::Metronome, true, s.is_metronome_on),
             command("Tap tempo", C::TapTempo, true),
             command("Panic", C::Panic, true),
@@ -277,7 +277,7 @@ fn song_menu(s: &MenuState) -> Menu {
     Menu {
         title: "Song",
         items: vec![
-            check("Song view", C::SongView, true, s.song_view),
+            check("Song view", C::SongView, true, s.is_song_view_open),
             Item::Separator,
             command("New song...", C::NewSong, true),
             command("Duplicate song", C::DuplicateSong, s.has_songs),
@@ -297,7 +297,7 @@ fn help_menu(s: &MenuState) -> Menu {
             command("Keyboard shortcuts", C::Shortcuts, true),
             command("About orDrumbox", C::About, true),
             command("User manual...", C::Manual, true),
-            command("Check for updates", C::CheckUpdates, !s.checking_updates),
+            command("Check for updates", C::CheckUpdates, !s.is_checking_updates),
             match &s.newer_release {
                 Some(version) => command(format!("Download orDrumbox {version}..."), C::DownloadPage, true),
                 None => command("Download page...", C::DownloadPage, false),
@@ -314,22 +314,22 @@ fn kit_menu(s: &MenuState) -> Menu {
     Menu {
         title: "Kit",
         items: vec![
-            command("Previous kit", C::PreviousKit, s.kits.len() > 1),
-            command("Next kit", C::NextKit, s.kits.len() > 1),
-            command("Random kit", C::SelectRandomDrumkit, s.kits.len() > 1),
+            command("Previous kit", C::PreviousKit, s.kit_count > 1),
+            command("Next kit", C::NextKit, s.kit_count > 1),
+            command("Random kit", C::SelectRandomDrumkit, s.kit_count > 1),
             Item::Separator,
             command("Auto sample on every track", C::AutoAssignAll, p),
             command("Use synth kit", C::ConvertToSynth, p),
-            command("Random samples on all tracks", C::RandomSamples, p && !s.kits.is_empty()),
+            command("Random samples on all tracks", C::RandomSamples, p && s.kit_count > 0),
             Item::Separator,
-            check("Kit editor", C::KitEditor, true, s.kit_editor),
-            command("Normalize kit", C::NormalizeKit, !s.kits.is_empty()),
+            check("Kit editor", C::KitEditor, true, s.is_kit_editor_open),
+            command("Normalize kit", C::NormalizeKit, s.kit_count > 0),
             Item::Separator,
-            command("Add sample...", C::AddSample, !s.kits.is_empty()),
-            command("Replace sample...", C::ReplaceSample, s.kit_sample),
+            command("Add sample...", C::AddSample, s.kit_count > 0),
+            command("Replace sample...", C::ReplaceSample, s.has_kit_sample),
             command("Load kit mapping...", C::LoadMapping, true),
-            command("Export kit mapping...", C::ExportMapping, !s.kits.is_empty()),
-            command("Export kit with its samples...", C::ExportKitFolder, !s.kits.is_empty()),
+            command("Export kit mapping...", C::ExportMapping, s.kit_count > 0),
+            command("Export kit with its samples...", C::ExportKitFolder, s.kit_count > 0),
             Item::Separator,
             command("Import folder as kit...", C::ImportFolder, true),
         ],

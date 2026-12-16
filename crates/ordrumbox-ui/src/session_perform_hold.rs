@@ -100,7 +100,7 @@ impl Session {
             at.inspect(|&at| queue.hold_stutter(stutter, at)).is_some()
         });
         // Before the first pass is heard there is no stretch to repeat yet.
-        self.tell(if is_held {
+        self.say(if is_held {
             format!(
                 "Stutter {label}: {} again and again, while held; a click, to the loop's start",
                 stutter.description()
@@ -122,7 +122,7 @@ impl Session {
         let every = stutter.length_ticks();
         let clicked = self.playback.change_perform(&self.editor, every, |queue, _| queue.click_stutter(stutter));
         if clicked {
-            self.tell(format!("Stutter {label}: {} again and again, to the start of the loop", stutter.description()));
+            self.say(format!("Stutter {label}: {} again and again, to the start of the loop", stutter.description()));
         }
     }
 
@@ -131,7 +131,7 @@ impl Session {
         let stopped =
             self.playback.change_perform(&self.editor, TICK, |queue, at| at.and_then(|at| queue.release(trigger, at)));
         if stopped.is_some() {
-            self.tell(format!("{} let go: stops on the next beat", trigger.label()));
+            self.say(format!("{} let go: stops on the next beat", trigger.label()));
         }
     }
 

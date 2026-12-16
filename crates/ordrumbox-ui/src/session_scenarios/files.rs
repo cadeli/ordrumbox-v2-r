@@ -223,7 +223,7 @@ fn a_project_saved_comes_back_from_the_open_menu() {
     assert_eq!(s.message, "No user data folder: no saved projects");
 
     s.saving.projects_dir = Some(songs.clone());
-    assert!(s.menu_state().can_save_project && !s.menu_state().saved_projects);
+    assert!(s.menu_state().can_save_project && !s.menu_state().has_saved_projects);
     s.run(Command::LoadProject);
     assert_eq!(s.message, "No saved projects found");
 
@@ -233,7 +233,7 @@ fn a_project_saved_comes_back_from_the_open_menu() {
     assert!(s.message.starts_with("Project \"") && s.message.ends_with("\" saved"), "{}", s.message);
     let files = store::list_projects(&songs).unwrap();
     assert_eq!(files.len(), 1);
-    assert!(s.menu_state().saved_projects);
+    assert!(s.menu_state().has_saved_projects);
 
     // Changed, then loaded back from the list, once confirmed: one undo step.
     let count = s.editor.library().patterns.len();

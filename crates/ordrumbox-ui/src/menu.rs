@@ -223,7 +223,15 @@ pub struct FocusTrack {
     pub mute: bool,
     pub solo: bool,
     /// Locked: nothing changes its notes or its sound.
-    pub locked: bool,
+    pub is_locked: bool,
+}
+
+/// What Ctrl+C copied, as the Edit menu sees it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Copied {
+    /// Notes: of a step, a zone or the piano roll.
+    Notes,
+    Track,
 }
 
 /// What the menus depend on.
@@ -243,18 +251,16 @@ pub struct MenuState {
     /// The track the cursor or selection is on.
     pub focus_track: Option<FocusTrack>,
     pub can_remove_track: bool,
-    pub clipboard_step: bool,
-    pub clipboard_track: bool,
-    /// A zone's notes copied.
-    pub clipboard_block: bool,
+    /// What Ctrl+C copied, if anything.
+    pub copied: Option<Copied>,
     /// A zone drawn over the grid (Shift+drag).
     pub has_zone: bool,
     pub has_selection: bool,
     pub is_playing: bool,
     /// A pattern plays (not a song): Perform's triggers can be armed.
-    pub plays_pattern: bool,
+    pub is_pattern_playing: bool,
     /// The pattern plays in Perform mode by itself.
-    pub perform_auto: bool,
+    pub is_perform_auto: bool,
     pub is_metronome_on: bool,
     /// The song's loop plays.
     pub is_loop_on: bool,
@@ -263,31 +269,30 @@ pub struct MenuState {
     /// Some automation lanes were taken back by a control.
     pub has_overridden: bool,
     pub is_recording: bool,
-    pub record_timing: bool,
+    pub keeps_record_timing: bool,
     pub is_fullscreen: bool,
     pub has_songs: bool,
     /// EVOLVE lit: the pattern's unlocked tracks play in auto mode.
-    pub auto_all: bool,
-    pub kits: Vec<String>,
-    pub kit_index: usize,
-    pub kit_editor: bool,
-    pub track_editor: bool,
-    pub note_editor: bool,
-    pub grid: bool,
+    pub is_auto_all: bool,
+    pub kit_count: usize,
+    pub is_kit_editor_open: bool,
+    pub is_track_editor_shown: bool,
+    pub is_note_editor_shown: bool,
+    pub is_grid_shown: bool,
     /// Messages pop up as toasts (View > Toasts).
-    pub show_toasts: bool,
-    pub song_view: bool,
-    pub piano_roll: bool,
-    pub synth: bool,
-    pub mixer: bool,
+    pub shows_toasts: bool,
+    pub is_song_view_open: bool,
+    pub is_piano_roll_open: bool,
+    pub is_synth_open: bool,
+    pub is_mixer_open: bool,
     /// A folder to save projects in (Save project).
     pub can_save_project: bool,
     /// Project files saved (Open project).
-    pub saved_projects: bool,
+    pub has_saved_projects: bool,
     /// The kit editor has a sample selected.
-    pub kit_sample: bool,
+    pub has_kit_sample: bool,
     /// An update check under way.
-    pub checking_updates: bool,
+    pub is_checking_updates: bool,
     /// The version of a newer release found.
     pub newer_release: Option<String>,
     /// The assets' starter library can be loaded (Load the starter library).
@@ -295,7 +300,7 @@ pub struct MenuState {
     /// Demo styles to browse (Demos).
     pub has_demos: bool,
     /// A user data folder to back up, restore, change or open.
-    pub user_folder: bool,
+    pub has_user_folder: bool,
 }
 
 // ─── Open menu ───────────────────────────────────────────────────────────────

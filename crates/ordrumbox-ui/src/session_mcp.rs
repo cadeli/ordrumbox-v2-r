@@ -59,10 +59,10 @@ impl Session {
                     let outcome = self.mcp_call(&request.name, &request.arguments);
                     request.answer(outcome);
                 }
-                mcp_link::Incoming::Failed(message) => self.tell(message),
+                mcp_link::Incoming::Failed(message) => self.say(message),
                 mcp_link::Incoming::Stopped => {
                     self.mcp = None;
-                    self.tell("MCP: the link stopped; start orDrumbox again to use it".to_owned());
+                    self.say("MCP: the link stopped; start orDrumbox again to use it");
                 }
             }
             called = true;

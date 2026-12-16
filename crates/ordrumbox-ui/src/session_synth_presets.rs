@@ -85,7 +85,7 @@ impl Session {
         }
         // The preset edited changed from elsewhere (an undo, an import):
         // opened again, Revert goes back to it; gone, the first one.
-        let Some((key, draft)) = self.synth_editor.edited() else { return };
+        let Some((key, draft)) = self.synth_editor.draft() else { return };
         let is_same = self.synths.presets.get(key).map(|preset| preset.as_object() == Some(draft));
         let key = key.to_owned();
         match is_same {

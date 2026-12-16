@@ -436,9 +436,9 @@ fn nudges_and_paste_step() {
     assert!(e.nudge_note(0, 0, 0, Nudge::VelocityUp));
     assert_eq!(pattern(&e).tracks[0].notes[0].velocity, 0.9);
     assert_eq!(e.history().undo_len(), 1, "held nudges coalesce");
-    assert_eq!(nudge_velocity(1.0, Direction::Up), 1.0);
-    assert_eq!(nudge_pitch(48.0, Direction::Up, 0.0), 48.0);
-    assert_eq!(nudge_pitch(2.4, Direction::Down, 0.0), 1.0);
+    assert_eq!(nudge_velocity(1.0, NudgeDirection::Up), 1.0);
+    assert_eq!(nudge_pitch(48.0, NudgeDirection::Up, 0.0), 48.0);
+    assert_eq!(nudge_pitch(2.4, NudgeDirection::Down, 0.0), 1.0);
     let notes = pattern(&e).tracks[0].notes[..1].to_vec();
     assert!(e.paste_step_notes(0, 1, 3, 1, &notes));
     let pasted = pattern(&e).tracks[1].notes.last().unwrap().clone();

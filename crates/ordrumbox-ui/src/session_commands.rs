@@ -10,7 +10,7 @@ use super::session_overlay::Overlay;
 use super::session_selection::Clipboard;
 use super::session_zoom::ZoomStep;
 use super::{Session, Switch};
-use crate::menu::{Command, FocusTrack, MenuState};
+use crate::menu::{Command, Copied, FocusTrack, MenuState};
 use crate::panel::Id;
 use crate::picker::{Export, Purpose};
 use crate::song_button::SongButton;
@@ -27,7 +27,7 @@ impl Session {
             auto_mode: t.auto_mode && !t.compose_lock,
             mute: t.mute,
             solo: t.solo,
-            locked: t.compose_lock,
+            is_locked: t.compose_lock,
         });
         MenuState {
             can_save: self.saving.library_path.is_some(),
@@ -41,42 +41,42 @@ impl Session {
             has_clip_clipboard: !self.song_panel.clipboard.is_empty(),
             focus_track: focus,
             can_remove_track: focus.is_some() && self.editor.can_remove_track(self.pattern_index).is_ok(),
-            clipboard_step: matches!(self.selection.clipboard, Some(Clipboard::Step(_))),
-            clipboard_track: matches!(self.selection.clipboard, Some(Clipboard::Track(_))),
-            clipboard_block: matches!(self.selection.clipboard, Some(Clipboard::Block(_) | Clipboard::Roll(_))),
+            copied: self.selection.clipboard.as_ref().map(|clipboard| match clipboard {
+                Clipboard::Track(_) => Copied::Track,
+                Clipboard::Step(_) | Clipboard::Block(_) | Clipboard::Roll(_) => Copied::Notes,
+            }),
             has_zone: self.selection.zone.is_some() || self.roll_zone().is_some(),
             has_selection: self.selection.selected.is_some(),
             is_playing: self.is_playing(),
-            plays_pattern: self.is_playing() && !self.is_song_mode(),
-            perform_auto: self.perform_auto(),
+            is_pattern_playing: self.is_playing() && !self.is_song_mode(),
+            is_perform_auto: self.perform_auto(),
             is_metronome_on: self.transport.is_metronome_on,
             is_loop_on: self.is_loop_playing(self.mode_loop()),
             is_recording_automation: self.is_recording_automation(),
             has_overridden: !self.overridden_lanes().is_empty(),
             is_recording: self.transport.is_recording,
-            record_timing: self.transport.keeps_record_timing,
+            keeps_record_timing: self.transport.keeps_record_timing,
             is_fullscreen: self.program.fullscreen,
             has_songs: !self.editor.library().songs.is_empty(),
-            auto_all: self.pattern_auto(),
-            kits: self.kits.kits().iter().map(|k| k.name.clone()).collect(),
-            kit_index: self.kit_index,
-            kit_editor: self.kit_editor.is_open(),
-            track_editor: self.is_track_editor_shown(),
-            note_editor: self.chrome.panes.is_shown(EditorPane::Note),
-            grid: self.is_grid_shown(),
-            show_toasts: !self.flash.hidden,
-            song_view: self.song_view_open(),
-            piano_roll: self.piano_roll_open(),
-            synth: self.synth_open(),
-            mixer: self.mixer_open(),
+            is_auto_all: self.pattern_auto(),
+            kit_count: self.kits.kits().len(),
+            is_kit_editor_open: self.kit_editor.is_open(),
+            is_track_editor_shown: self.is_track_editor_shown(),
+            is_note_editor_shown: self.chrome.panes.is_shown(EditorPane::Note),
+            is_grid_shown: self.is_grid_shown(),
+            shows_toasts: !self.flash.hidden,
+            is_song_view_open: self.song_view_open(),
+            is_piano_roll_open: self.piano_roll_open(),
+            is_synth_open: self.synth_open(),
+            is_mixer_open: self.mixer_open(),
             can_save_project: self.saving.projects_dir.is_some(),
-            saved_projects: self.saving.saved_projects,
-            kit_sample: self.kit_list().is_some_and(|(s, n)| s < n),
-            checking_updates: self.updates.checking(),
+            has_saved_projects: self.saving.saved_projects,
+            has_kit_sample: self.kit_list().is_some_and(|(s, n)| s < n),
+            is_checking_updates: self.updates.checking(),
             newer_release: self.updates.newer_release().map(|r| r.version.clone()),
             has_starter: self.has_starter(),
             has_demos: !self.demo_styles.is_empty(),
-            user_folder: self.user_folder().is_some(),
+            has_user_folder: self.user_folder().is_some(),
         }
     }
 

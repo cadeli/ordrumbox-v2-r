@@ -426,7 +426,7 @@ impl Session {
 
     /// Say `text` as the outcome of the last action (the message, not the
     /// startup `status`).
-    pub fn say(&mut self, text: &str) {
+    pub fn say(&mut self, text: impl Into<String>) {
         self.message = text.into();
     }
 

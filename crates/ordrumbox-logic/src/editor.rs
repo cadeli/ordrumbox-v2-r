@@ -41,12 +41,12 @@ pub enum Nudge {
 
 /// Which way a value is nudged.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Direction {
+pub enum NudgeDirection {
     Up,
     Down,
 }
 
-impl Direction {
+impl NudgeDirection {
     /// 1 up, -1 down.
     #[must_use]
     pub const fn sign(self) -> f64 {
@@ -59,7 +59,7 @@ impl Direction {
 
 /// A velocity nudged: ±0.05, rounded to 2 decimals, unchanged past 0–1.
 #[must_use]
-pub fn nudge_velocity(velocity: f64, direction: Direction) -> f64 {
+pub fn nudge_velocity(velocity: f64, direction: NudgeDirection) -> f64 {
     let next = round2(velocity + direction.sign() * VELOCITY_STEP);
     if (0.0..=1.0).contains(&next) { next } else { velocity }
 }
@@ -67,7 +67,7 @@ pub fn nudge_velocity(velocity: f64, direction: Direction) -> f64 {
 /// A pitch nudged: ±1 semitone (rounded first), unchanged past the piano
 /// roll's range once the track transposition is added.
 #[must_use]
-pub fn nudge_pitch(pitch: f64, direction: Direction, track_pitch: f64) -> f64 {
+pub fn nudge_pitch(pitch: f64, direction: NudgeDirection, track_pitch: f64) -> f64 {
     let current = if pitch.is_finite() { pitch.round() } else { 0.0 };
     let next = current + direction.sign();
     let (min, max) = (MIDI_MIN - MIDDLE_C - track_pitch, MIDI_MAX - MIDDLE_C - track_pitch);

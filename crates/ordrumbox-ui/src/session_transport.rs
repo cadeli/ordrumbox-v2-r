@@ -280,11 +280,6 @@ impl Session {
         true
     }
 
-    /// Show `message` as the outcome of the last action.
-    pub fn tell(&mut self, message: String) {
-        self.message = message;
-    }
-
     /// Use kit `index`, the library's from now on, and say so.
     pub(super) fn use_kit(&mut self, index: usize) {
         let Some(name) = self.kits.kits().get(index).map(|kit| kit.name.clone()) else { return };

@@ -13,28 +13,36 @@ use std::ops::Range;
 
 use ordrumbox_core::pattern_engine::pattern_pass_ticks;
 use ordrumbox_core::steps::TICK;
-use ordrumbox_core::{Move, Pattern, Stutter, Trigger};
+use ordrumbox_core::{Cue, Move, Pattern, Stutter, Trigger};
 use ordrumbox_logic::generate;
 
 use super::Session;
 use super::session_stutter::HeldStutter;
 use crate::panel::TriggerLight;
 
-/// A trigger posted with a loop, with the ticks of its pattern it plays over
-/// in it: the whole loop, else from the beat it was pressed before, or up to
-/// the one it was pressed again before.
-pub(super) type Cue = (Trigger, Range<u32>);
-
 /// The ticks of a whole loop, for a cue.
 const WHOLE_LOOP: Range<u32> = 0..u32::MAX;
 
-/// Where a press falls: the pass playing, the tick of its pattern it is at,
-/// the next tick of its grid (the beats for a trigger, a stutter's own) a
-/// move can start or stop on in it, and the ticks of its pattern.
-#[derive(Debug, Clone, Copy)]
-pub(super) struct PressAt {
+/// A place in what plays: a pass, and a tick of its pattern. Ordered by the
+/// pass, then the tick.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub(super) struct Place {
     pub(super) pass: u64,
     pub(super) tick: u32,
+}
+
+impl Place {
+    pub(super) const fn new(pass: u64, tick: u32) -> Self {
+        Self { pass, tick }
+    }
+}
+
+/// Where a press falls: the place playing, the next tick of its grid (the
+/// beats for a trigger, a stutter's own) a move can start or stop on in its
+/// pass, and the ticks of its pattern.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct PressAt {
+    pub(super) place: Place,
     pub(super) next_tick: Option<u32>,
     pub(super) loop_ticks: u32,
 }
@@ -77,10 +85,10 @@ impl PerformQueue {
         if let Some(press) = at.and_then(|at| self.press_playing(trigger, at)) {
             return press;
         }
-        let to_come = |n: u64| at.is_some_and(|at| n > at.pass);
-        let posted = self.posted.iter_mut().find(|(n, cues)| to_come(*n) && cues.iter().any(|(t, _)| *t == trigger));
+        let to_come = |n: u64| at.is_some_and(|at| n > at.place.pass);
+        let posted = self.posted.iter_mut().find(|(n, cues)| to_come(*n) && cues.iter().any(|c| c.trigger == trigger));
         if let Some((_, cues)) = posted {
-            cues.retain(|(t, _)| *t != trigger);
+            cues.retain(|c| c.trigger != trigger);
             self.is_withdrawn = true;
             return Press::CalledOff;
         }
@@ -88,7 +96,7 @@ impl PerformQueue {
             && let Some(beat) = at.next_tick
             && trigger.span(at.loop_ticks).end > beat
         {
-            self.cue(at.pass, (trigger, beat..u32::MAX));
+            self.cue(at.place.pass, Cue { trigger, ticks: beat..u32::MAX });
             return Press::Started;
         }
         self.armed.push(trigger);
@@ -100,14 +108,15 @@ impl PerformQueue {
     /// next beat, if the loop has one.
     fn press_playing(&mut self, trigger: Trigger, at: PressAt) -> Option<Press> {
         let span = trigger.span(at.loop_ticks);
-        let (_, cues) = self.posted.iter_mut().find(|(n, _)| *n == at.pass)?;
-        let i = cues.iter().position(|(t, ticks)| *t == trigger && ticks.end.min(span.end) > at.tick)?;
-        if cues[i].1.start.max(span.start) > at.tick {
+        let tick = at.place.tick;
+        let (_, cues) = self.posted.iter_mut().find(|(n, _)| *n == at.place.pass)?;
+        let i = cues.iter().position(|c| c.trigger == trigger && c.ticks.end.min(span.end) > tick)?;
+        if cues[i].ticks.start.max(span.start) > tick {
             cues.remove(i);
             return Some(Press::CalledOff);
         }
         let beat = at.next_tick?;
-        let ticks = &mut cues[i].1;
+        let ticks = &mut cues[i].ticks;
         ticks.end = ticks.end.min(beat);
         Some(Press::Stopped)
     }
@@ -116,11 +125,12 @@ impl PerformQueue {
     /// its move is heard already (`None`: it is not, or plays to its end).
     pub(super) fn release(&mut self, trigger: Trigger, at: PressAt) -> Option<Press> {
         let span = trigger.span(at.loop_ticks);
-        let (_, cues) = self.posted.iter_mut().find(|(n, _)| *n == at.pass)?;
-        let (_, ticks) = cues.iter_mut().find(|(t, ticks)| {
-            *t == trigger && ticks.start.max(span.start) <= at.tick && ticks.end.min(span.end) > at.tick
+        let tick = at.place.tick;
+        let (_, cues) = self.posted.iter_mut().find(|(n, _)| *n == at.place.pass)?;
+        let cue = cues.iter_mut().find(|c| {
+            c.trigger == trigger && c.ticks.start.max(span.start) <= tick && c.ticks.end.min(span.end) > tick
         })?;
-        ticks.end = ticks.end.min(at.next_tick?);
+        cue.ticks.end = cue.ticks.end.min(at.next_tick?);
         Some(Press::Stopped)
     }
 
@@ -158,15 +168,9 @@ impl PerformQueue {
     }
 
     /// How `stutter`'s button lights, `playing` the pass and tick that play.
-    pub(super) fn stutter_light(&self, stutter: Stutter, playing: Option<(u64, u32)>) -> TriggerLight {
+    pub(super) fn stutter_light(&self, stutter: Stutter, playing: Option<Place>) -> TriggerLight {
         let lights = self.stutters.iter().filter(|s| s.stutter() == stutter).map(|s| s.light(playing));
-        lights
-            .max_by_key(|light| match light {
-                TriggerLight::Off => 0,
-                TriggerLight::Armed => 1,
-                TriggerLight::Heard => 2,
-            })
-            .unwrap_or(TriggerLight::Off)
+        lights.max().unwrap_or(TriggerLight::Off)
     }
 
     /// Whether what the passes play differs from `other`'s: the triggers
@@ -182,7 +186,7 @@ impl PerformQueue {
             self.posted.push((pass, vec![cue]));
             return;
         };
-        match cues.iter_mut().find(|(t, _)| *t == cue.0) {
+        match cues.iter_mut().find(|c| c.trigger == cue.trigger) {
             Some(own) => *own = cue,
             None => cues.push(cue),
         }
@@ -198,15 +202,16 @@ impl PerformQueue {
     /// Those of passes before the one playing are forgotten.
     pub(super) fn post(&mut self, pass: u64, playing: Option<u64>) -> Vec<Trigger> {
         self.is_withdrawn = false;
-        self.posted.retain(|(n, _)| playing.is_some_and(|at| *n >= at));
-        self.planned.retain(|(n, _)| playing.is_some_and(|at| *n >= at));
+        let is_current = |n: u64| playing.is_some_and(|at| n >= at);
+        self.posted.retain(|(n, _)| is_current(*n));
+        self.planned.retain(|(n, _)| is_current(*n));
         self.stutters.retain(|held| playing.is_some_and(|at| !held.is_over(at)));
         for trigger in std::mem::take(&mut self.armed) {
-            if !self.posted_with(pass).iter().any(|(t, _)| *t == trigger) {
-                self.cue(pass, (trigger, WHOLE_LOOP));
+            if !self.posted_with(pass).iter().any(|c| c.trigger == trigger) {
+                self.cue(pass, Cue { trigger, ticks: WHOLE_LOOP });
             }
         }
-        self.posted_with(pass).iter().map(|(t, _)| *t).collect()
+        self.posted_with(pass).iter().map(|c| c.trigger).collect()
     }
 
     /// The triggers posted with pass `pass`, and their ticks.
@@ -223,24 +228,26 @@ impl PerformQueue {
         }
     }
 
-    /// Whether `trigger` is armed, or plays in pass `playing` (`.0`) past
-    /// its tick `.1`, or in a later one.
-    pub(super) fn is_lit(&self, trigger: Trigger, playing: Option<(u64, u32)>) -> bool {
-        let is_ahead = |n: u64, ticks: &Range<u32>| {
-            playing.is_some_and(|(pass, tick)| n > pass || (n == pass && ticks.end > tick))
-        };
-        self.armed.contains(&trigger) || self.cues().any(|(n, cue)| cue.0 == trigger && is_ahead(n, &cue.1))
+    /// Whether `trigger` is armed, or plays in the pass of `playing` past
+    /// its tick, or in a later pass.
+    pub(super) fn is_lit(&self, trigger: Trigger, playing: Option<Place>) -> bool {
+        let is_ahead =
+            |n: u64, ticks: &Range<u32>| playing.is_some_and(|at| n > at.pass || (n == at.pass && ticks.end > at.tick));
+        self.armed.contains(&trigger) || self.cues().any(|(n, cue)| cue.trigger == trigger && is_ahead(n, &cue.ticks))
     }
 
     /// The ticks `trigger` plays over in pass `pass`, posted with it or drawn for it.
     pub(super) fn ticks_in(&self, trigger: Trigger, pass: u64) -> Option<Range<u32>> {
-        self.cues().find(|(n, cue)| *n == pass && cue.0 == trigger).map(|(_, (_, ticks))| ticks)
+        self.cues().find(|(n, cue)| *n == pass && cue.trigger == trigger).map(|(_, cue)| cue.ticks)
     }
 
     /// The triggers of each loop to come or playing, pressed or drawn, with their ticks.
     fn cues(&self) -> impl Iterator<Item = (u64, Cue)> + '_ {
         let posted = self.posted.iter().flat_map(|(n, cues)| cues.iter().map(|cue| (*n, cue.clone())));
-        let planned = self.planned.iter().flat_map(|(n, triggers)| triggers.iter().map(|&t| (*n, (t, WHOLE_LOOP))));
+        let planned = self
+            .planned
+            .iter()
+            .flat_map(|(n, triggers)| triggers.iter().map(|&trigger| (*n, Cue { trigger, ticks: WHOLE_LOOP })));
         posted.chain(planned)
     }
 
@@ -259,7 +266,7 @@ impl Session {
     pub(super) fn is_perform_live(&mut self, refusal: impl FnOnce() -> String) -> bool {
         let is_live = self.is_playing() && !self.is_song_mode();
         if !is_live {
-            self.tell(format!("{} (Space plays)", refusal()));
+            self.say(format!("{} (Space plays)", refusal()));
         }
         is_live
     }
@@ -279,7 +286,7 @@ impl Session {
             Press::Stopped => format!("{label} stops on the next beat"),
             Press::CalledOff => format!("{label} called off"),
         };
-        self.tell(said);
+        self.say(said);
     }
 
     /// Whether the pattern plays in Perform mode by itself.
@@ -313,7 +320,7 @@ mod tests {
     /// A press in pass `pass` of a pattern of four beats, on tick `tick`,
     /// the next beat a move can start on `next_tick`.
     fn at(pass: u64, tick: u32, next_tick: Option<u32>) -> Option<PressAt> {
-        Some(PressAt { pass, tick, next_tick, loop_ticks: 4 * TICK })
+        Some(PressAt { place: Place::new(pass, tick), next_tick, loop_ticks: 4 * TICK })
     }
 
     /// A press too late in pass `pass` for a beat of it.
@@ -333,11 +340,14 @@ mod tests {
     fn a_trigger_starts_on_the_next_beat_of_the_loop_playing() {
         let mut queue = PerformQueue::default();
         assert_eq!(queue.toggle(Trigger::Drop, at(0, 10, Some(TICK))), Press::Started);
-        assert_eq!(queue.posted_with(0), [(Trigger::Drop, TICK..u32::MAX)]);
+        assert_eq!(queue.posted_with(0), [Cue { trigger: Trigger::Drop, ticks: TICK..u32::MAX }]);
         assert!(!queue.is_waiting(), "the next loop is not concerned");
-        assert!(queue.is_lit(Trigger::Drop, Some((0, 10))) && queue.is_lit(Trigger::Drop, Some((0, 3 * TICK))));
+        assert!(
+            queue.is_lit(Trigger::Drop, Some(Place::new(0, 10)))
+                && queue.is_lit(Trigger::Drop, Some(Place::new(0, 3 * TICK)))
+        );
         assert!(queue.post(1, Some(0)).is_empty(), "one loop only");
-        assert!(!queue.is_lit(Trigger::Drop, Some((1, 0))));
+        assert!(!queue.is_lit(Trigger::Drop, Some(Place::new(1, 0))));
     }
 
     #[test]
@@ -354,7 +364,7 @@ mod tests {
         let mut queue = PerformQueue::default();
         assert_eq!(queue.toggle(Trigger::Fill, at(0, 10, Some(TICK))), Press::Started);
         assert_eq!(queue.toggle(Trigger::Fill, at(0, 2 * TICK, Some(3 * TICK))), Press::CalledOff);
-        assert!(queue.posted_with(0).is_empty() && !queue.is_lit(Trigger::Fill, Some((0, 2 * TICK))));
+        assert!(queue.posted_with(0).is_empty() && !queue.is_lit(Trigger::Fill, Some(Place::new(0, 2 * TICK))));
     }
 
     #[test]
@@ -362,13 +372,14 @@ mod tests {
         let mut queue = PerformQueue::default();
         queue.toggle(Trigger::Drop, at(0, 10, Some(TICK)));
         assert_eq!(queue.toggle(Trigger::Drop, at(0, 2 * TICK + 5, Some(3 * TICK))), Press::Stopped);
-        assert_eq!(queue.posted_with(0), [(Trigger::Drop, TICK..3 * TICK)]);
+        assert_eq!(queue.posted_with(0), [Cue { trigger: Trigger::Drop, ticks: TICK..3 * TICK }]);
         assert!(
-            queue.is_lit(Trigger::Drop, Some((0, 3 * TICK - 1))) && !queue.is_lit(Trigger::Drop, Some((0, 3 * TICK)))
+            queue.is_lit(Trigger::Drop, Some(Place::new(0, 3 * TICK - 1)))
+                && !queue.is_lit(Trigger::Drop, Some(Place::new(0, 3 * TICK)))
         );
         // Pressed once more: from the next beat again, the same move.
         assert_eq!(queue.toggle(Trigger::Drop, at(0, 3 * TICK + 5, Some(4 * TICK - TICK / 2))), Press::Started);
-        assert_eq!(queue.posted_with(0), [(Trigger::Drop, 4 * TICK - TICK / 2..u32::MAX)]);
+        assert_eq!(queue.posted_with(0), [Cue { trigger: Trigger::Drop, ticks: 4 * TICK - TICK / 2..u32::MAX }]);
     }
 
     #[test]
@@ -380,7 +391,7 @@ mod tests {
         assert_eq!(queue.toggle(Trigger::Fill, late(0)), Press::CalledOff);
         assert!(queue.is_waiting(), "its loop to be posted again");
         assert!(queue.post(1, Some(0)).is_empty());
-        assert!(!queue.is_waiting() && !queue.is_lit(Trigger::Fill, Some((1, 0))));
+        assert!(!queue.is_waiting() && !queue.is_lit(Trigger::Fill, Some(Place::new(1, 0))));
         queue.toggle(Trigger::Drop, late(0));
         queue.post(1, Some(0));
         assert_eq!(queue.toggle(Trigger::Drop, at(1, 0, Some(TICK))), Press::Stopped, "its loop plays");
@@ -390,13 +401,13 @@ mod tests {
     fn a_trigger_lights_while_armed_then_while_its_loop_plays() {
         let mut queue = PerformQueue::default();
         queue.toggle(Trigger::Drop, late(0));
-        assert!(queue.is_lit(Trigger::Drop, Some((0, 0))), "armed");
+        assert!(queue.is_lit(Trigger::Drop, Some(Place::new(0, 0))), "armed");
         assert_eq!(queue.post(1, Some(0)), [Trigger::Drop]);
-        assert!(queue.is_lit(Trigger::Drop, Some((0, 0))), "posted, still to come");
-        assert!(queue.is_lit(Trigger::Drop, Some((1, 0))), "its loop");
+        assert!(queue.is_lit(Trigger::Drop, Some(Place::new(0, 0))), "posted, still to come");
+        assert!(queue.is_lit(Trigger::Drop, Some(Place::new(1, 0))), "its loop");
         assert!(queue.ticks_in(Trigger::Drop, 1).is_some() && queue.ticks_in(Trigger::Drop, 2).is_none());
         assert!(queue.post(2, Some(1)).is_empty());
-        assert!(!queue.is_lit(Trigger::Drop, Some((2, 0))), "one loop only");
+        assert!(!queue.is_lit(Trigger::Drop, Some(Place::new(2, 0))), "one loop only");
     }
 
     #[test]
@@ -408,24 +419,26 @@ mod tests {
         assert!(queue.is_waiting());
         assert_eq!(queue.post(1, Some(0)), [Trigger::Sweep, Trigger::Fill], "posted again, together");
         assert!(!queue.is_waiting());
-        assert!(queue.is_lit(Trigger::Sweep, Some((1, 0))) && queue.is_lit(Trigger::Fill, Some((1, 0))));
+        assert!(
+            queue.is_lit(Trigger::Sweep, Some(Place::new(1, 0))) && queue.is_lit(Trigger::Fill, Some(Place::new(1, 0)))
+        );
     }
 
     #[test]
     fn a_trigger_drawn_lights_for_its_loop_and_is_not_called_off() {
         let mut queue = PerformQueue::default();
         queue.plan(1, vec![Trigger::Fill]);
-        assert!(queue.is_lit(Trigger::Fill, Some((0, 0))) && queue.ticks_in(Trigger::Fill, 1).is_some());
+        assert!(queue.is_lit(Trigger::Fill, Some(Place::new(0, 0))) && queue.ticks_in(Trigger::Fill, 1).is_some());
         assert_eq!(queue.toggle(Trigger::Fill, late(0)), Press::Armed, "a press arms it on top");
         assert_eq!(queue.post(1, Some(0)), [Trigger::Fill]);
         queue.plan(1, Vec::new());
         assert!(queue.ticks_in(Trigger::Fill, 1).is_some(), "still pressed");
         queue.plan(2, vec![Trigger::Sweep]);
         queue.post(3, Some(3));
-        assert!(!queue.is_lit(Trigger::Sweep, Some((3, 0))), "its loop is over");
+        assert!(!queue.is_lit(Trigger::Sweep, Some(Place::new(3, 0))), "its loop is over");
         queue.plan(4, vec![Trigger::Echo]);
         queue.clear();
-        assert!(!queue.is_lit(Trigger::Echo, Some((4, 0))));
+        assert!(!queue.is_lit(Trigger::Echo, Some(Place::new(4, 0))));
     }
 
     #[test]
@@ -434,7 +447,7 @@ mod tests {
         queue.toggle(Trigger::Drop, at(0, 10, Some(TICK)));
         assert_eq!(queue.release(Trigger::Drop, at(0, 50, Some(TICK)).unwrap()), None, "not heard yet: latched");
         assert_eq!(queue.release(Trigger::Drop, at(0, TICK + 5, Some(2 * TICK)).unwrap()), Some(Press::Stopped));
-        assert_eq!(queue.posted_with(0), [(Trigger::Drop, TICK..2 * TICK)]);
+        assert_eq!(queue.posted_with(0), [Cue { trigger: Trigger::Drop, ticks: TICK..2 * TICK }]);
         queue.toggle(Trigger::Fill, at(0, 2 * TICK + 5, Some(3 * TICK)));
         assert_eq!(
             queue.release(Trigger::Fill, at(0, 2 * TICK + 50, Some(3 * TICK)).unwrap()),
@@ -448,9 +461,9 @@ mod tests {
         let mut queue = PerformQueue::default();
         queue.hold_stutter(Stutter::Beat, at(0, 10, Some(TICK)).unwrap());
         queue.hold_stutter(Stutter::Quarter, at(0, TICK + 5, Some(TICK + TICK / 4)).unwrap());
-        assert_eq!(queue.stutter_light(Stutter::Beat, Some((0, TICK + 10))), TriggerLight::Heard);
-        assert_eq!(queue.stutter_light(Stutter::Beat, Some((0, TICK + TICK / 4))), TriggerLight::Off);
-        assert_eq!(queue.stutter_light(Stutter::Quarter, Some((0, TICK + TICK / 4))), TriggerLight::Heard);
+        assert_eq!(queue.stutter_light(Stutter::Beat, Some(Place::new(0, TICK + 10))), TriggerLight::Heard);
+        assert_eq!(queue.stutter_light(Stutter::Beat, Some(Place::new(0, TICK + TICK / 4))), TriggerLight::Off);
+        assert_eq!(queue.stutter_light(Stutter::Quarter, Some(Place::new(0, TICK + TICK / 4))), TriggerLight::Heard);
         assert!(!queue.let_go_stutter(Stutter::Beat, at(0, TICK + 20, None)), "no more held");
         assert!(queue.let_go_stutter(Stutter::Quarter, at(0, TICK + 30, Some(TICK + TICK / 2))));
         queue.post(1, Some(1));
@@ -462,10 +475,18 @@ mod tests {
         let mut queue = PerformQueue::default();
         queue.hold_stutter(Stutter::Eighth, at(0, 10, Some(TICK / 8)).unwrap());
         assert!(queue.click_stutter(Stutter::Eighth));
-        assert_eq!(queue.stutter_light(Stutter::Eighth, Some((0, 10))), TriggerLight::Armed, "before its first tick");
-        assert_eq!(queue.stutter_light(Stutter::Eighth, Some((0, TICK / 8))), TriggerLight::Heard);
-        assert_eq!(queue.stutter_light(Stutter::Eighth, Some((0, 4 * TICK - 1))), TriggerLight::Heard);
-        assert_eq!(queue.stutter_light(Stutter::Eighth, Some((1, 0))), TriggerLight::Off, "the loop starts again");
+        assert_eq!(
+            queue.stutter_light(Stutter::Eighth, Some(Place::new(0, 10))),
+            TriggerLight::Armed,
+            "before its first tick"
+        );
+        assert_eq!(queue.stutter_light(Stutter::Eighth, Some(Place::new(0, TICK / 8))), TriggerLight::Heard);
+        assert_eq!(queue.stutter_light(Stutter::Eighth, Some(Place::new(0, 4 * TICK - 1))), TriggerLight::Heard);
+        assert_eq!(
+            queue.stutter_light(Stutter::Eighth, Some(Place::new(1, 0))),
+            TriggerLight::Off,
+            "the loop starts again"
+        );
     }
 
     #[test]
@@ -474,8 +495,8 @@ mod tests {
         queue.hold_stutter(Stutter::Eighth, at(0, 10, Some(TICK / 8)).unwrap());
         queue.click_stutter(Stutter::Eighth);
         queue.hold_stutter(Stutter::Quarter, at(0, TICK / 2, Some(3 * TICK / 4)).unwrap());
-        assert_eq!(queue.stutter_light(Stutter::Eighth, Some((0, 3 * TICK / 4))), TriggerLight::Off);
-        assert_eq!(queue.stutter_light(Stutter::Quarter, Some((0, 3 * TICK / 4))), TriggerLight::Heard);
+        assert_eq!(queue.stutter_light(Stutter::Eighth, Some(Place::new(0, 3 * TICK / 4))), TriggerLight::Off);
+        assert_eq!(queue.stutter_light(Stutter::Quarter, Some(Place::new(0, 3 * TICK / 4))), TriggerLight::Heard);
     }
 
     #[test]
@@ -494,6 +515,9 @@ mod tests {
         queue.post(1, Some(0));
         queue.toggle(Trigger::Sweep, at(1, 0, Some(TICK)));
         queue.clear();
-        assert!(!queue.is_lit(Trigger::Echo, Some((1, 0))) && !queue.is_lit(Trigger::Sweep, Some((1, 0))));
+        assert!(
+            !queue.is_lit(Trigger::Echo, Some(Place::new(1, 0)))
+                && !queue.is_lit(Trigger::Sweep, Some(Place::new(1, 0)))
+        );
     }
 }

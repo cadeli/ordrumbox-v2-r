@@ -204,7 +204,7 @@ impl Trigger {
     /// The moves of `triggers` over one loop of `pattern`, `rng` drawing those left to chance.
     #[must_use]
     pub fn variation(triggers: &[Self], pattern: &Pattern, rng: &mut Rng) -> LoopVariation {
-        let whole: Vec<(Self, Range<u32>)> = triggers.iter().map(|&trigger| (trigger, 0..u32::MAX)).collect();
+        let whole: Vec<Cue> = triggers.iter().map(|&trigger| Cue { trigger, ticks: 0..u32::MAX }).collect();
         Self::variation_within(&whole, pattern, rng)
     }
 
@@ -213,15 +213,24 @@ impl Trigger {
     /// the loop, or stopped on one. `rng` draws as for [`Self::variation`],
     /// whatever the ticks: a trigger cut plays what it would have played.
     #[must_use]
-    pub fn variation_within(cues: &[(Self, Range<u32>)], pattern: &Pattern, rng: &mut Rng) -> LoopVariation {
+    pub fn variation_within(cues: &[Cue], pattern: &Pattern, rng: &mut Rng) -> LoopVariation {
         let mut variation = LoopVariation::new();
-        for (trigger, ticks) in cues {
+        for Cue { trigger, ticks } in cues {
             let mut moves = LoopVariation::new();
             trigger.add_to(pattern, rng, &mut moves);
             variation.append(moves.within(ticks));
         }
         variation
     }
+}
+
+/// A trigger posted with a loop, with the ticks of its pattern it plays over
+/// in it: the whole loop, else from the beat it was pressed before, or up to
+/// the one it was pressed again before.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Cue {
+    pub trigger: Trigger,
+    pub ticks: Range<u32>,
 }
 
 /// The track a fill rolls: the first of [`FILL_FAMILIES`] heard with notes.

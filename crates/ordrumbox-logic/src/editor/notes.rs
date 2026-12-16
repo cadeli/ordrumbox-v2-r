@@ -1,6 +1,6 @@
 //! Editing notes: add, delete, nudge, paste, zones.
 
-use super::{Direction, Editor, Nudge, Played, UndoStep, nudge_pitch, nudge_velocity};
+use super::{Editor, Nudge, NudgeDirection, Played, UndoStep, nudge_pitch, nudge_velocity};
 use crate::block::{Block, Pasted, StepAt, Zone};
 use crate::humanize::{self, Humanize};
 use crate::quantize::{self, Quantize, Scope};
@@ -178,10 +178,10 @@ impl Editor {
         let Some(track) = self.library.patterns.get(p).and_then(|p| p.tracks.get(t)) else { return false };
         let Some(note) = track.notes.get(n) else { return false };
         let field = match nudge {
-            Nudge::VelocityUp => Some(("velocity", nudge_velocity(note.velocity, Direction::Up))),
-            Nudge::VelocityDown => Some(("velocity", nudge_velocity(note.velocity, Direction::Down))),
-            Nudge::PitchUp => Some(("pitch", nudge_pitch(note.pitch, Direction::Up, track.transpose))),
-            Nudge::PitchDown => Some(("pitch", nudge_pitch(note.pitch, Direction::Down, track.transpose))),
+            Nudge::VelocityUp => Some(("velocity", nudge_velocity(note.velocity, NudgeDirection::Up))),
+            Nudge::VelocityDown => Some(("velocity", nudge_velocity(note.velocity, NudgeDirection::Down))),
+            Nudge::PitchUp => Some(("pitch", nudge_pitch(note.pitch, NudgeDirection::Up, track.transpose))),
+            Nudge::PitchDown => Some(("pitch", nudge_pitch(note.pitch, NudgeDirection::Down, track.transpose))),
             Nudge::Later | Nudge::Earlier => None,
         };
         if let Some((key, value)) = field {

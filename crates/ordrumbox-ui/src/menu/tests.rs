@@ -8,12 +8,7 @@ use crate::canvas::char_width;
 use crate::scale::Scale;
 
 fn state() -> MenuState {
-    MenuState {
-        has_pattern: true,
-        kits: vec!["real".into(), "808".into()],
-        undo: Some("Add note".into()),
-        ..MenuState::default()
-    }
+    MenuState { has_pattern: true, kit_count: 2, undo: Some("Add note".into()), ..MenuState::default() }
 }
 
 #[test]
@@ -99,8 +94,14 @@ fn the_song_and_file_menus_have_the_song_panel_commands_and_the_project_ones() {
 
 #[test]
 fn every_file_command_is_in_the_file_menu() {
-    let all = MenuState { can_save_project: true, saved_projects: true, kit_sample: true, has_songs: true, ..state() };
-    let menus = menus(&MenuState { has_starter: true, user_folder: true, ..all });
+    let all = MenuState {
+        can_save_project: true,
+        has_saved_projects: true,
+        has_kit_sample: true,
+        has_songs: true,
+        ..state()
+    };
+    let menus = menus(&MenuState { has_starter: true, has_user_folder: true, ..all });
     use Command as C;
     let file_commands = [
         C::SaveProject,
@@ -148,7 +149,7 @@ fn the_kit_menu_has_the_track_sound_commands() {
 
 #[test]
 fn the_kit_menu_has_the_sample_and_mapping_commands() {
-    let all = MenuState { kit_sample: true, ..state() };
+    let all = MenuState { has_kit_sample: true, ..state() };
     let kit = menus(&all).into_iter().find(|m| m.title == "Kit").unwrap();
     let commands: Vec<Command> = kit.items.iter().filter_map(Item::runnable).collect();
     use Command as C;

@@ -10,7 +10,7 @@ use ordrumbox_logic::Editor;
 use ordrumbox_logic::generate::{self, Structure};
 
 use super::session_offers::Offers;
-use super::session_perform::{PerformQueue, PressAt};
+use super::session_perform::{PerformQueue, Place, PressAt};
 use crate::audio_output::{AudioOutput, StartOutput};
 use crate::panel::TriggerLight;
 
@@ -304,8 +304,7 @@ impl Playback {
         let controller = self.controller.as_ref()?;
         let pattern = editor.library().patterns.get(p)?;
         Some(PressAt {
-            pass,
-            tick: controller.pattern_tick()?,
+            place: Place::new(pass, controller.pattern_tick()?),
             next_tick: controller.next_tick(LATE_SECONDS, every),
             loop_ticks: pattern_pass_ticks(pattern),
         })
@@ -318,9 +317,9 @@ impl Playback {
 
     /// The pass and the tick of its pattern that play; a pass at its last
     /// frame is over, its last tick lights nothing.
-    fn playing_place(&self) -> Option<(u64, u32)> {
+    fn playing_place(&self) -> Option<Place> {
         let position = self.position().filter(|at| at.frame < at.frames);
-        position.zip(self.pattern_tick()).map(|(at, tick)| (at.pass, tick))
+        position.zip(self.pattern_tick()).map(|(at, tick)| Place::new(at.pass, tick))
     }
 
     /// How `trigger`'s button lights, the pattern playing `loop_ticks`
@@ -331,7 +330,7 @@ impl Playback {
         if !self.perform.is_lit(trigger, playing) {
             return TriggerLight::Off;
         }
-        let is_heard = playing.is_some_and(|(pass, tick)| {
+        let is_heard = playing.is_some_and(|Place { pass, tick }| {
             let span = trigger.span(loop_ticks);
             self.perform
                 .ticks_in(trigger, pass)

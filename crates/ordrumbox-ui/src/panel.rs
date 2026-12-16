@@ -39,8 +39,8 @@ pub fn next_matching(count: usize, from: usize, matches: impl Fn(usize) -> bool)
     (1..=count).map(|k| (from + k) % count).find(|&i| matches(i))
 }
 
-/// How a Perform trigger's button is lit.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+/// How a Perform trigger's button is lit, from the dimmest.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default)]
 pub enum TriggerLight {
     /// Neither armed nor playing.
     #[default]

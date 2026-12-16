@@ -77,7 +77,7 @@ impl SynthEditor {
     }
 
     /// The key and the draft of the preset edited.
-    pub(super) fn edited(&self) -> Option<(&str, &Object)> {
+    pub(super) fn draft(&self) -> Option<(&str, &Object)> {
         self.edit.as_ref().map(|edit| (edit.key.as_str(), &edit.draft))
     }
 
