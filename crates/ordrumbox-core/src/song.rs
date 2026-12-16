@@ -263,7 +263,9 @@ impl Song {
             issues.push(Issue::new(format!("{at}.loopMeasures"), message));
         }
         let id = match text("id").trim() {
-            "" => Some(slugify(&text("name"))).filter(|slug| !slug.is_empty()).unwrap_or_else(|| "song".to_owned()),
+            "" => Some(slugify(&text("name")))
+                .filter(|slug| !slug.is_empty())
+                .unwrap_or_else(|| Song::ID_FALLBACK.to_owned()),
             id => id.to_owned(),
         };
         let song = Self {

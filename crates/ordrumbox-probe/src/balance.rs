@@ -6,6 +6,7 @@
 use ordrumbox_core::instruments::catalog;
 use ordrumbox_core::json::Value;
 use ordrumbox_core::note::DEFAULT_VELOCITY;
+use ordrumbox_core::num::power_to_db;
 use ordrumbox_dsp::{SampleBuffer, SampleVoice};
 use ordrumbox_engine::KitSample;
 use ordrumbox_engine::engine::QUANTUM;
@@ -28,7 +29,7 @@ pub fn energy_db(buffer: &SampleBuffer, window_seconds: f64) -> f64 {
     let squares = |channel: &[f32]| channel.iter().take(frames).map(|s| f64::from(*s).powi(2)).sum::<f64>();
     let right = buffer.right().unwrap_or(buffer.left());
     let mean = (squares(buffer.left()) + squares(right)) / (2.0 * frames as f64);
-    10.0 * mean.max(f64::MIN_POSITIVE).log10()
+    power_to_db(mean.max(f64::MIN_POSITIVE))
 }
 
 /// The energy of a note of `preset` at the default velocity, held [`GATE_SECONDS`].

@@ -249,6 +249,14 @@ impl Note {
         self.filter_lock.is_some() || self.reverb_lock.is_some() || self.delay_lock.is_some()
     }
 
+    /// The note moved to step `step` of beat `beat`, on a grid of
+    /// `steps_per_beat`: its `stepPercent` follows, so the three agree.
+    pub fn place_at(&mut self, beat: i32, step: i32, steps_per_beat: i32) {
+        self.beat = beat;
+        self.step = step;
+        self.step_percent = Some(crate::steps::step_percent(step, steps_per_beat));
+    }
+
     /// `stepPercent` at `steps_per_beat` steps per beat.
     pub fn step_percent(&self, steps_per_beat: i32) -> f64 {
         self.step_percent.filter(|p| p.is_finite()).unwrap_or_else(|| self.derived_step_percent(steps_per_beat))

@@ -1,7 +1,8 @@
-//! What a song's automation lanes do to its notes as they start: a
-//! transpose lane sets their pitch, a groove lane how much of the groove the track
-//! plays (its own or its pattern's; a swing in pairs of steps when it is straight), a probability lane whether they play. A note takes the
-//! lanes' values on its step; the track's own where they set nothing.
+//! What a song's automation lanes do to its notes as they start: a transpose
+//! lane sets their pitch, a groove lane how much of the groove the track plays
+//! (its own or its pattern's; a swing in pairs of steps when it is straight),
+//! a probability lane whether they play. A note takes the lanes' values on
+//! its step; the track's own where they set nothing.
 
 use std::borrow::Cow;
 
@@ -15,7 +16,7 @@ const SWING_PAIR: i32 = 2;
 /// lane plays every note its own probability would, the lane then deciding
 /// note by note ([`NoteLanes::plays`]); as it is without one.
 pub(super) fn lane_pattern<'a>(lanes: &[AutomationLane], pattern: &'a Pattern) -> Cow<'a, Pattern> {
-    let has_lane = |track: &Track| lanes.iter().any(|lane| lane.plays_for(&track.name, AutomationTarget::Probability));
+    let has_lane = |track: &Track| has_probability_lane(lanes, track);
     if !pattern.tracks.iter().any(has_lane) {
         return Cow::Borrowed(pattern);
     }
@@ -24,6 +25,13 @@ pub(super) fn lane_pattern<'a>(lanes: &[AutomationLane], pattern: &'a Pattern) -
         track.probability = 1.0;
     }
     Cow::Owned(pattern)
+}
+
+/// Whether a lane of `lanes` sets the probability of `track`: then the
+/// pattern plays all its notes ([`lane_pattern`]) and the lane draws each
+/// ([`NoteLanes::at`]); both must agree, or a note is drawn twice or never.
+fn has_probability_lane(lanes: &[AutomationLane], track: &Track) -> bool {
+    lanes.iter().any(|lane| lane.plays_for(&track.name, AutomationTarget::Probability))
 }
 
 /// What the lanes set on a note of a track at a step, in their controls' units.
@@ -43,7 +51,7 @@ impl NoteLanes {
         let value = |target: AutomationTarget| {
             lanes_value_at(lanes, &track.name, target, step).map(|value| target.to_control(value))
         };
-        let has_probability = lanes.iter().any(|lane| lane.plays_for(&track.name, AutomationTarget::Probability));
+        let has_probability = has_probability_lane(lanes, track);
         let own_probability = track.effective_probability();
         Self {
             transpose: value(AutomationTarget::Transpose),

@@ -1,6 +1,7 @@
 //! Measurements of a whole mix, where a note's attack or pitch mean nothing:
 //! loudness (ITU-R BS.1770, EBU R128), true peak, and each hit found in it.
 
+use ordrumbox_core::num::power_to_db;
 use std::f64::consts::PI;
 
 use ordrumbox_core::num::db_to_gain;
@@ -141,7 +142,7 @@ fn block_energies(weighted: &[Vec<f64>], rate: f64, seconds: f64) -> Vec<f64> {
 }
 
 fn lufs(energy: f64) -> f64 {
-    if energy > 0.0 { LOUDNESS_OFFSET + 10.0 * energy.log10() } else { f64::NEG_INFINITY }
+    if energy > 0.0 { LOUDNESS_OFFSET + power_to_db(energy) } else { f64::NEG_INFINITY }
 }
 
 fn mean(values: &[f64]) -> Option<f64> {

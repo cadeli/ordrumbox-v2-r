@@ -4,9 +4,13 @@
 use crate::json::Value;
 use crate::record::JsonField;
 use crate::rng::Rng;
+use crate::scales::{MAJOR, OCTAVE};
 
-/// Intervals used by the mode keywords (`"up"`, `"random"`…): a major scale.
-const MAJOR_SCALE: [f64; 8] = [0.0, 2.0, 4.0, 5.0, 7.0, 9.0, 11.0, 12.0];
+/// Intervals used by the mode keywords (`"up"`, `"random"`…): a major
+/// scale ([`MAJOR`]) and its octave.
+fn major_scale() -> Vec<f64> {
+    MAJOR.iter().chain(&[OCTAVE]).map(|&degree| f64::from(degree)).collect()
+}
 
 /// The most octaves an arpeggio spans.
 pub const MAX_OCTAVES: usize = 4;
@@ -32,7 +36,7 @@ pub fn sequence(arp: &Value, rng: &mut Rng) -> Option<Vec<f64>> {
     let (intervals, direction, octaves): (Vec<f64>, ArpDirection, usize) = match arp {
         Value::Array(items) => (items.iter().filter_map(Value::to_number).collect(), ArpDirection::default(), 1),
         Value::String(text) => match ArpDirection::from_name(text) {
-            Some(direction) => (MAJOR_SCALE.to_vec(), direction, 1),
+            Some(direction) => (major_scale(), direction, 1),
             None if !text.contains(|c: char| c.is_ascii_digit()) => return None,
             None => {
                 let intervals = text.split(',').filter_map(|part| Value::from(part).to_number()).collect();
@@ -201,7 +205,7 @@ fn octave_count(octaves: f64) -> usize {
 fn add_octaves(steps: &mut Vec<f64>, octaves: usize) {
     let base = steps.clone();
     for octave in 1..octaves {
-        let shift = 12.0 * octave as f64;
+        let shift = f64::from(OCTAVE) * octave as f64;
         for step in &base {
             let shifted = step + shift;
             if !steps.contains(&shifted) {
@@ -307,7 +311,7 @@ mod tests {
         let a = sequence(&arp, &mut Rng::new(5)).unwrap();
         let mut sorted = a.clone();
         sorted.sort_by(f64::total_cmp);
-        assert_eq!(sorted, MAJOR_SCALE);
+        assert_eq!(sorted, major_scale());
         assert_eq!(sequence(&arp, &mut Rng::new(5)).unwrap(), a);
     }
 

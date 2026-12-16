@@ -123,6 +123,14 @@ pub fn gain_to_db(gain: f64) -> f64 {
     20.0 * gain.log10()
 }
 
+/// The decibels of the power ratio `power` (an energy, a mean square): 1 is
+/// 0 dB, 0 is minus infinity. The caller sets its own floor.
+#[must_use]
+#[inline]
+pub fn power_to_db(power: f64) -> f64 {
+    10.0 * power.log10()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

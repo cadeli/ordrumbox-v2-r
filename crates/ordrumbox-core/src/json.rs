@@ -214,6 +214,12 @@ impl Value {
         self.as_object()?.get(key)
     }
 
+    /// The first of `keys` that `self` has, with its value: a key and the
+    /// spellings files of earlier versions used for it.
+    pub fn first_of<'k>(&self, keys: impl IntoIterator<Item = &'k str>) -> Option<(&'k str, &Value)> {
+        keys.into_iter().find_map(|key| self.get(key).map(|value| (key, value)))
+    }
+
     /// Compact text, as `JSON.stringify(value)`.
     pub fn to_json(&self) -> String {
         let mut out = String::new();

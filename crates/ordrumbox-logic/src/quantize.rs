@@ -61,10 +61,8 @@ pub fn quantize(pattern: &mut Pattern, scope: Scope, how: Quantize) -> usize {
             let nearest = (nearest as i64).rem_euclid(total);
             let (beat, step) = (nearest.div_euclid(i64::from(spb)) as i32, nearest.rem_euclid(i64::from(spb)) as i32);
             if (beat, step) != (note.beat, note.step) || shift != note.shift_steps {
-                note.beat = beat;
-                note.step = step;
+                note.place_at(beat, step, spb);
                 note.shift_steps = shift;
-                note.step_percent = Some(ordrumbox_core::steps::step_percent(step, spb));
                 moved += 1;
             }
         }

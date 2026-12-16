@@ -2,6 +2,7 @@
 
 use ordrumbox_core::json::Value;
 use ordrumbox_core::note::DEFAULT_VELOCITY;
+use ordrumbox_core::num::power_to_db;
 use ordrumbox_core::song::DEFAULT_BPM;
 use ordrumbox_dsp::{SampleBuffer, SynthVoice};
 use ordrumbox_engine::engine::QUANTUM;
@@ -114,7 +115,7 @@ pub fn repeat_difference_db(preset: &Value, settings: &NoteSettings, first: &Sam
     } else if energy == 0.0 {
         Repeat::FirstSilent
     } else {
-        Repeat::Differs(10.0 * (difference / energy).log10())
+        Repeat::Differs(power_to_db(difference / energy))
     })
 }
 

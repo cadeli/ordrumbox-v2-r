@@ -271,7 +271,7 @@ impl Library {
 /// A library's header: `info`, or `infos` in files from the web version and
 /// older saves; empty (and said) when the one found is not an object.
 fn info_from_json(value: &Value, issues: &mut Vec<Issue>) -> Object {
-    let Some((key, raw)) = ["info", "infos"].into_iter().find_map(|key| value.get(key).map(|raw| (key, raw))) else {
+    let Some((key, raw)) = value.first_of(["info", "infos"]) else {
         return Object::new();
     };
     raw.as_object().cloned().unwrap_or_else(|| {
@@ -283,7 +283,7 @@ fn info_from_json(value: &Value, issues: &mut Vec<Issue>) -> Object {
 /// The pattern or song a project file selects, under the first of `keys` it
 /// has: a whole number from 0, else 0 (and said).
 fn selected_index(value: &Value, keys: [&str; 2], issues: &mut Vec<Issue>) -> usize {
-    let Some((key, raw)) = keys.into_iter().find_map(|key| value.get(key).map(|raw| (key, raw))) else { return 0 };
+    let Some((key, raw)) = value.first_of(keys) else { return 0 };
     // Past `u32::MAX` is no list's index: refused like a fraction.
     let index = raw.to_number().filter(|n| n.fract() == 0.0 && (0.0..=f64::from(u32::MAX)).contains(n));
     index.map_or_else(

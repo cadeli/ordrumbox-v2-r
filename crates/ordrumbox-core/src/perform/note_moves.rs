@@ -9,6 +9,7 @@
 //! - **Half**: the drums at half time, the loop's first half stretched over it;
 //! - **Reverse**: the steps of a drum played back to front.
 
+use crate::scales::OCTAVE;
 use std::ops::Range;
 
 use crate::automation::is_silent;
@@ -19,8 +20,6 @@ use crate::{Pattern, Rng, Track};
 use super::swap::is_line;
 use super::{Move, played_notes};
 
-/// An octave, in semitones.
-const OCTAVE: i32 = 12;
 /// The velocity of a doubled note's copy, as a share of the note's.
 const DOUBLE_SHARE: f64 = 0.6;
 /// The chance of a ghost note on an empty step of a percussion.

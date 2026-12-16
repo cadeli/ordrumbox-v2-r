@@ -234,7 +234,13 @@ impl AutomationLane {
     /// for them, not bypassed.
     #[must_use]
     pub fn plays_for(&self, instrument: &str, target: AutomationTarget) -> bool {
-        !self.is_bypassed && self.is_for(instrument, target)
+        self.plays(target) && self.instrument == instrument
+    }
+
+    /// Whether it sets `target`, of whichever instrument, as the song plays: not bypassed.
+    #[must_use]
+    pub fn plays(&self, target: AutomationTarget) -> bool {
+        !self.is_bypassed && self.target == target
     }
 
     /// Its points, by step.
@@ -356,9 +362,7 @@ pub fn is_silent(tracks: &[Track], t: usize, lanes: &[AutomationLane], step: u32
     let Some(track) = tracks.get(t) else { return true };
     let switch = |track: &Track, target| lanes_value_at(lanes, &track.name, target, step).map(is_on);
     let solo = |track: &Track| switch(track, AutomationTarget::Solo).unwrap_or(track.solo);
-    let song_solo = lanes
-        .iter()
-        .any(|lane| lane.target == AutomationTarget::Solo && !lane.is_bypassed && lane.is_on_at(step) == Some(true));
+    let song_solo = lanes.iter().any(|lane| lane.plays(AutomationTarget::Solo) && lane.is_on_at(step) == Some(true));
     if song_solo || tracks.iter().any(solo) {
         !solo(track)
     } else {

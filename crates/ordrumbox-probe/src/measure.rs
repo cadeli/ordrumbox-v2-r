@@ -1,6 +1,7 @@
 //! The measurements of one sound.
 
 use ordrumbox_core::num::gain_to_db;
+use ordrumbox_core::num::power_to_db;
 use ordrumbox_dsp::SampleBuffer;
 use ordrumbox_engine::analysis::hz_to_note;
 
@@ -196,7 +197,7 @@ pub fn amplitude_db(value: f64) -> f64 {
 }
 
 fn power_db(power: f64, reference: f64) -> f64 {
-    if power > 0.0 && reference > 0.0 { (10.0 * (power / reference).log10()).max(FLOOR_DB) } else { FLOOR_DB }
+    if power > 0.0 && reference > 0.0 { power_to_db(power / reference).max(FLOOR_DB) } else { FLOOR_DB }
 }
 
 /// Largest absolute value of `samples`, 0 when there are none.

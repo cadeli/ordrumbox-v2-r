@@ -335,7 +335,7 @@ fn read_part(part: &Object, at: &str, measure: usize, issues: &mut Vec<Issue>) -
         complexity: number(part, "complexity", at, (0.0, 100.0), d.complexity, issues),
         syncopation: number(part, "syncopation", at, (0.0, 100.0), d.syncopation, issues),
         coupling: number(part, "coupling", at, (-100.0, 100.0), d.coupling, issues),
-        coupling_to: text(part, "couplingTo", at, issues).map(|t| t.to_uppercase()),
+        coupling_to: text(part, "couplingTo", at, issues).map(|t| normalize_name(&t)),
         variation: number(part, "variation", at, (0.0, 100.0), d.variation, issues),
         ghost: number(part, "ghost", at, (0.0, 1.0), d.ghost, issues),
         rolls: number(part, "rolls", at, (0.0, 1.0), d.rolls, issues),
@@ -365,7 +365,7 @@ fn read_style(name: &str, style: &Object, at: &str, issues: &mut Vec<Issue>) -> 
         }
     }
     if style.get("tracks").is_some() {
-        s.tracks = list(style, "tracks", at, issues, |v| v.as_str().map(str::to_uppercase));
+        s.tracks = list(style, "tracks", at, issues, |v| v.as_str().map(normalize_name));
     }
     let measure = s.measure_steps();
     // A written style plays its own parts only.
@@ -374,7 +374,7 @@ fn read_style(name: &str, style: &Object, at: &str, issues: &mut Vec<Issue>) -> 
         for (part_name, part) in parts.iter() {
             let at = format!("{}.{part_name}", join(at, "parts"));
             match part.as_object() {
-                Some(part) => s.parts.push((part_name.to_uppercase(), read_part(part, &at, measure, issues))),
+                Some(part) => s.parts.push((normalize_name(part_name), read_part(part, &at, measure, issues))),
                 None => issues.push(Issue::new(at, "not an object, skipped")),
             }
         }
@@ -383,14 +383,14 @@ fn read_style(name: &str, style: &Object, at: &str, issues: &mut Vec<Issue>) -> 
         let at = join(at, "melodic");
         for (track, _) in melodic.iter() {
             let variants = list(melodic, track, &at, issues, |v| v.as_str().map(str::to_owned));
-            s.melodic.push((track.to_uppercase(), variants));
+            s.melodic.push((normalize_name(track), variants));
         }
     }
     s.progression = list(style, "progression", at, issues, |v| v.as_f64().filter(|n| n.is_finite()));
     if let Some(fill) = object(style, "fill", at, issues) {
         let at = join(at, "fill");
         if let Some(part) = text(fill, "part", &at, issues) {
-            s.fill.part = part.to_uppercase();
+            s.fill.part = normalize_name(&part);
         }
         s.fill.beats = number(fill, "beats", &at, (0.0, f64::from(s.beat_count)), s.fill.beats, issues);
         s.fill.boost = number(fill, "boost", &at, (0.0, 8.0), s.fill.boost, issues);

@@ -54,14 +54,14 @@ impl AudioSide {
 
     /// Render one callback's worth of stereo frames.
     pub fn render(&mut self, left: &mut [f32], right: &mut [f32]) {
-        self.render_split(left, right, |_, _, _, _| {});
+        self.render_split(left, right, no_split);
     }
 
     /// [`Self::render`], the tracks the mix splits given to `aux` instead of
     /// the mix ([`Engine::render_split`]).
     pub fn render_split(&mut self, left: &mut [f32], right: &mut [f32], aux: impl FnMut(usize, usize, &[f32], &[f32])) {
         (self.block_start, self.block_frames) = (self.engine.clock(), left.len().min(right.len()));
-        self.take_inbox();
+        self.take_inbox(None);
         self.engine.render_split(left, right, aux);
         self.publish(left, right, None, false);
     }
@@ -72,11 +72,9 @@ impl AudioSide {
     /// controller posts that pass ([`crate::Controller::update`]).
     pub fn render_synced(&mut self, left: &mut [f32], right: &mut [f32], host: HostTransport) {
         (self.block_start, self.block_frames) = (self.engine.clock(), left.len().min(right.len()));
-        if let Some(mut inbox) = try_lock(&self.link.inbox) {
-            take(&mut self.engine, &mut inbox, Some(host));
-        }
+        self.take_inbox(Some(host));
         let lost = self.follow(host);
-        self.engine.render_split(left, right, |_, _, _, _| {});
+        self.engine.render_split(left, right, no_split);
         self.publish(left, right, Some(host), lost);
     }
 
@@ -92,10 +90,11 @@ impl AudioSide {
         false
     }
 
-    /// Take what the controller posted, if the lock is free.
-    pub(super) fn take_inbox(&mut self) {
+    /// Take what the controller posted, if the lock is free; `host`, the
+    /// transport the engine follows, if any.
+    fn take_inbox(&mut self, host: Option<HostTransport>) {
         if let Some(mut inbox) = try_lock(&self.link.inbox) {
-            take(&mut self.engine, &mut inbox, None);
+            take(&mut self.engine, &mut inbox, host);
         }
     }
 
@@ -164,3 +163,6 @@ pub(super) fn take(engine: &mut Engine, inbox: &mut Inbox, host: Option<HostTran
         engine.play(cue);
     }
 }
+
+/// The `aux` of a render that splits no track off the mix.
+fn no_split(_: usize, _: usize, _: &[f32], _: &[f32]) {}

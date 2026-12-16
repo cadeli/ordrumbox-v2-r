@@ -3,6 +3,7 @@
 //! style; on the last loop of a section the fill part plays a fill.
 
 use ordrumbox_core::num::round2;
+use ordrumbox_core::steps::absolute_step;
 use ordrumbox_core::{Macros, Rng, Style, Track};
 
 use super::{Settings, add_hit, sample, steps, track_steps, velocity};
@@ -10,8 +11,9 @@ use super::{Settings, add_hit, sample, steps, track_steps, velocity};
 /// How much a move prefers a step as strong as the one it leaves.
 const SAME_STRENGTH: f64 = 4.0;
 
+/// The absolute step of step `step` of beat `beat` of `track`, from 0.
 fn onset(track: &Track, beat: i32, step: i32) -> usize {
-    (beat.max(0) * track.steps_per_beat() + step.max(0)) as usize
+    usize::try_from(absolute_step(beat.max(0), step.max(0), track.steps_per_beat())).unwrap_or(0)
 }
 
 /// Move `variation`% of the hits of `track` (its part of `style`, coupled to
@@ -53,9 +55,7 @@ pub fn vary_line(track: &mut Track, style: &Style, macros: Macros, partner: Opti
         let Some(to) = sample::pick(&choices, rng) else { continue };
         let grid = track.steps_per_beat();
         let note = &mut track.notes[i];
-        note.beat = (to / spb) as i32;
-        note.step = (to % spb) as i32;
-        note.step_percent = Some(ordrumbox_core::steps::step_percent(note.step, grid));
+        note.place_at((to / spb) as i32, (to % spb) as i32, grid);
         note.velocity = velocity(&steps[to % n], &part, rng);
         moved = true;
     }

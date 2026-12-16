@@ -31,7 +31,8 @@ const C3_FREQ: f64 = 130.812_782_650_299_3;
 /// The lowest pitch ratio a note plays at: none at 0 or below.
 const MIN_NOTE_RATIO: f64 = 0.0001;
 /// The synth's level against a kit sample's: −3 dB, the peak a kit sample is
-/// normalised to, so a synth note at full velocity peaks where a sample does.
+/// normalised to ([`crate::kit::KIT_PEAK_DB`], which a test ties it to), so a
+/// synth note at full velocity peaks where a sample does.
 const SYNTH_TRIM: f64 = 0.707_945_784_384_137_9;
 
 /// The oscillator waves, by code.
@@ -358,6 +359,12 @@ mod tests {
     use super::*;
     use ordrumbox_core::json;
     use ordrumbox_dsp::synth::patch::NOISE_RATE_DEFAULT;
+
+    #[test]
+    fn a_synth_note_peaks_where_a_kit_sample_does() {
+        let kit_peak = ordrumbox_core::num::db_to_gain(crate::kit::KIT_PEAK_DB);
+        assert!((SYNTH_TRIM - kit_peak).abs() < 1e-15, "{SYNTH_TRIM} against {kit_peak}");
+    }
 
     /// A note at `ratio` and `velocity`, in the centre, at 120 bpm.
     fn centred_note(ratio: f64, velocity: f64) -> SynthNote {

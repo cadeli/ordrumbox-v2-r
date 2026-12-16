@@ -212,11 +212,16 @@ impl Catalog {
 
     /// The instrument whose most specific pattern matches `word`: `.*CLAVINET.*` wins over `.*CLAV.*`.
     fn by_specific_name(&self, word: &str) -> Option<&Instrument> {
-        let literal_count = |pattern: &str| pattern.chars().filter(|c| !matches!(c, '.' | '*' | '?')).count();
+        self.most_specific(|pattern| pattern_matches(pattern, word))
+    }
+
+    /// The instrument of the most specific synonym pattern that `accept`
+    /// takes: the one with the most letters, the first on a tie.
+    fn most_specific(&self, accept: impl Fn(&str) -> bool) -> Option<&Instrument> {
         let mut best: Option<(&Instrument, usize)> = None;
         for i in &self.instruments {
-            for pattern in i.synonyms.iter().filter(|p| pattern_matches(p, word)) {
-                let count = literal_count(pattern);
+            for pattern in i.synonyms.iter().filter(|p| accept(p)) {
+                let count = pattern_parts(pattern).map(str::len).sum();
                 if best.is_none_or(|(_, b)| count > b) {
                     best = Some((i, count));
                 }
@@ -238,17 +243,9 @@ impl Catalog {
             };
             parts.len() >= 2 && parts.iter().all(|p| p.len() >= 2 && !qualifier(p))
         };
-        let mut best: Option<(&Instrument, usize)> = None;
-        for i in &self.instruments {
-            for pattern in &i.synonyms {
-                let parts: Vec<&str> = pattern_parts(pattern).collect();
-                let count = parts.iter().map(|p| p.len()).sum();
-                if usable(&parts) && pattern_matches(pattern, &text) && best.is_none_or(|(_, b)| count > b) {
-                    best = Some((i, count));
-                }
-            }
-        }
-        best.map(|(i, _)| i)
+        self.most_specific(|pattern| {
+            usable(&pattern_parts(pattern).collect::<Vec<_>>()) && pattern_matches(pattern, &text)
+        })
     }
 
     /// What `words` find, in order: an articulation, an id word, the GM name with

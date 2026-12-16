@@ -10,6 +10,7 @@
     reason = "a test: a failed expectation fails the test"
 )]
 
+use ordrumbox_core::num::power_to_db;
 use std::f64::consts::PI;
 
 use std::sync::Arc;
@@ -75,7 +76,7 @@ fn to_f64(side: &[f32]) -> Vec<f64> {
 // ─── Measures ────────────────────────────────────────────────────────────────
 
 fn power_db(power: f64) -> f64 {
-    10.0 * power.max(1e-30).log10()
+    power_to_db(power.max(1e-30))
 }
 
 fn spectrum(samples: &[f64]) -> Vec<f64> {
