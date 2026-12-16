@@ -125,11 +125,18 @@ pub struct Pass {
 
 impl Pass {
     /// Tick playing at `frame`.
+    #[inline]
+    #[must_use]
     pub fn tick_at(&self, frame: u64) -> usize {
-        if self.frames == 0 {
-            0
-        } else {
-            (u128::from(frame) * u128::from(self.ticks) / u128::from(self.frames)) as usize
+        usize::try_from(self.tick_in(frame, self.frames)).unwrap_or(usize::MAX)
+    }
+
+    /// Tick playing at `frame` of the pass played `frames` long (0 when it is empty).
+    #[must_use]
+    pub fn tick_in(&self, frame: u64, frames: u64) -> u64 {
+        match u128::from(frames) {
+            0 => 0,
+            frames => u64::try_from(u128::from(frame) * u128::from(self.ticks) / frames).unwrap_or(u64::MAX),
         }
     }
 }
@@ -156,6 +163,14 @@ fn groove_ticks(own_beats: f64) -> f64 {
 /// Frames in one tick at `bpm`.
 pub fn frames_per_tick(bpm: f64, sample_rate: f64) -> f64 {
     sample_rate * 60.0 / (bpm * f64::from(TICK))
+}
+
+/// Frames of a pass `ticks` long at `per_tick` frames per tick: rounded,
+/// at least one.
+#[must_use]
+pub(crate) fn pass_frames(ticks: u32, per_tick: f64) -> u64 {
+    // Positive and far below `u64::MAX`: the cast is exact.
+    (f64::from(ticks) * per_tick).round().max(1.0) as u64
 }
 
 /// Frames the MIDI note of `note` of `track` lasts at `per_tick` frames per
@@ -241,7 +256,7 @@ pub const SONG_PASS_TICKS: u32 = TICK * 4;
 pub fn build_pass(pattern: &Pattern, number: u64, rng: &mut Rng, context: PassContext<'_>, bpm: f64) -> Pass {
     let per_tick = frames_per_tick(bpm, context.sample_rate);
     let ticks = pattern_pass_ticks(pattern);
-    let frames = (f64::from(ticks) * per_tick).round().max(1.0) as u64;
+    let frames = pass_frames(ticks, per_tick);
     let pass_index = u32::try_from(number).unwrap_or(u32::MAX);
     let flat = expand_hits(pattern, pass_index, rng, context.scales);
     let silent = |i: usize| is_silent(pattern, i);

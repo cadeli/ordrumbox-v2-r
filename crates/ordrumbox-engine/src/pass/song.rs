@@ -13,7 +13,7 @@ use ordrumbox_dsp::SynthPatch;
 use super::keymap::key_strips;
 use super::{
     Event, Pass, PassContext, SONG_PASS_TICKS, Voice, event_for, frames_per_tick, groove_ticks, lfo_semitones,
-    midi_note, note_frame, root_key, song_notes, sound_for,
+    midi_note, note_frame, pass_frames, root_key, song_notes, sound_for,
 };
 use crate::assign::TrackSound;
 use crate::kit::SampleBank;
@@ -88,7 +88,7 @@ pub fn build_song_pass_at(
     bpm: f64,
 ) -> Pass {
     let per_tick = frames_per_tick(bpm, context.sample_rate);
-    let frames = (f64::from(ticks) * per_tick).round().max(1.0) as u64;
+    let frames = pass_frames(ticks, per_tick);
     let strips = song_strips(song, context.patterns);
     let targets = track_targets(strips.iter().map(|&(p, t)| {
         let sounds = context.sounds.get(p).map_or(&[][..], Vec::as_slice);

@@ -388,8 +388,7 @@ pub(crate) fn loop_point(track: &Track, config: &Value, default_beats: f64) -> i
 
 /// The track loops after `loopBeats` beats (its length by default).
 pub(crate) fn apply_loop_point(track: &mut Track, config: &Value) {
-    let beats = num(config, "loopBeats").unwrap_or(f64::from(track.beat_count()));
-    track.loop_steps = Some((beats * f64::from(track.steps_per_beat())) as i32);
+    track.loop_steps = Some(loop_point(track, config, f64::from(track.beat_count())));
 }
 
 /// A test on a phrase and the step it lands on.

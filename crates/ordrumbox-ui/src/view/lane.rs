@@ -167,15 +167,18 @@ fn bar_span(x: i32, w: i32, index: usize, count: usize, gap: i32) -> (i32, i32) 
     if count <= 1 {
         return (x + gap, (w - 2 * gap).max(1));
     }
-    let inner = (w - 2 * gap).max(1);
-    let slot = (inner / count as i32).max(1);
+    let slot = bar_slot(w, count, gap);
     (x + gap + index as i32 * slot, (slot - gap).max(1))
+}
+
+/// The width of the slot of each of `count` bars in a cell `w` wide.
+fn bar_slot(w: i32, count: usize, gap: i32) -> i32 {
+    let inner = (w - 2 * gap).max(1);
+    (inner / count as i32).max(1)
 }
 
 /// The index of the bar under `pointer_x`, of `count` in the cell at `x`, `w` wide.
 fn bar_index(x: i32, w: i32, pointer_x: i32, count: usize, gap: i32) -> usize {
-    let inner = (w - 2 * gap).max(1);
-    let slot = (inner / count as i32).max(1);
-    let index = ((pointer_x - x - gap).max(0) / slot) as usize;
+    let index = ((pointer_x - x - gap).max(0) / bar_slot(w, count, gap)) as usize;
     index.min(count - 1)
 }

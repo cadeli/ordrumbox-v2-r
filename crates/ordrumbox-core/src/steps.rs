@@ -40,6 +40,21 @@ pub fn step_to_beat(step: i64, steps_per_beat: i32) -> (i64, i64) {
     (step.div_euclid(spb), step.rem_euclid(spb))
 }
 
+/// The beat absolute step `step` is in, floored as [`step_to_beat`] does,
+/// held to the `i32` a view counts beats in.
+#[must_use]
+pub fn beat_of_step(step: i64, steps_per_beat: i32) -> i32 {
+    let (beat, _) = step_to_beat(step, steps_per_beat);
+    i32::try_from(beat).unwrap_or(if beat < 0 { i32::MIN } else { i32::MAX })
+}
+
+/// The step `tick` falls in, on a grid of `steps_per_beat` steps per beat:
+/// floored, before the first beat too. `steps_per_beat > 0`.
+#[must_use]
+pub fn tick_to_step(tick: i64, steps_per_beat: i32) -> i64 {
+    (tick * i64::from(steps_per_beat)).div_euclid(i64::from(TICK))
+}
+
 /// Place of `beat_step` in its beat, in percent, rounded: the `stepPercent`
 /// of a note. A grid below one step per beat (a damaged file) counts as one.
 #[must_use]
@@ -50,7 +65,7 @@ pub fn step_percent(beat_step: i32, steps_per_beat: i32) -> f64 {
 /// Tick of an absolute step: `beat * TICK + round(beatStep * TICK / stepsPerBeat)`.
 pub fn step_to_tick(step: i64, steps_per_beat: i32) -> i64 {
     let (beat, beat_step) = step_to_beat(step, steps_per_beat);
-    beat * i64::from(TICK) + (beat_step as f64 * f64::from(TICK) / f64::from(steps_per_beat)).round() as i64
+    beat * i64::from(TICK) + position_to_tick(beat_step as f64, steps_per_beat)
 }
 
 /// Tick nearest a position counted in steps, which may fall between steps (a
@@ -82,6 +97,12 @@ mod tests {
             let (beat, beat_step) = step_to_beat(step, 4);
             assert_eq!(beat * 4 + beat_step, step);
         }
+    }
+
+    #[test]
+    fn a_tick_falls_in_the_step_under_it_and_a_step_in_its_beat() {
+        assert_eq!((tick_to_step(0, 4), tick_to_step(23, 4), tick_to_step(24, 4), tick_to_step(-1, 4)), (0, 0, 1, -1));
+        assert_eq!((beat_of_step(7, 4), beat_of_step(8, 4), beat_of_step(-1, 4)), (1, 2, -1));
     }
 
     #[test]

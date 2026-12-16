@@ -12,6 +12,7 @@ use ordrumbox_core::{Library, LoopVariation, Rng, Scales, song::BEATS_PER_MEASUR
 use crate::controller::{Controller, Mode};
 use crate::engine::HostMix;
 use crate::kit::SampleBank;
+use crate::pass::frames_per_tick;
 use crate::synth_preset::SynthPresets;
 use ordrumbox_core::track::MAX_TRACKS;
 use ordrumbox_dsp::ReturnSettings;
@@ -39,7 +40,7 @@ pub struct RenderSetup {
 /// Frames of `ticks` ticks at `bpm`, not rounded: a pattern takes the
 /// whole frames under it, a song the frames that cover it.
 fn exact_frames(ticks: f64, bpm: f64, rate: u32) -> f64 {
-    f64::from(rate) * ticks * 60.0 / (bpm * f64::from(TICK))
+    ticks * frames_per_tick(bpm, f64::from(rate))
 }
 
 /// Called before each pass of a pattern render is built, with its number:

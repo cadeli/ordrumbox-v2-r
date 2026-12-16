@@ -4,7 +4,7 @@
 //! one undo step when the mouse is let go. The zone follows the pointer.
 
 use crate::scale::Scale;
-use ordrumbox_core::steps::absolute_step;
+use ordrumbox_logic::block::note_units;
 use ordrumbox_logic::block::step_units;
 use ordrumbox_logic::roll_block::{RollBlock, RollShift, RollZone, ZoneEdge, note_key};
 
@@ -50,8 +50,7 @@ impl Session {
     pub(super) fn roll_zone_holds_note(&self, zone: &RollZone, n: usize) -> bool {
         let Some(track) = self.track(zone.track()) else { return false };
         let Some(note) = track.notes.get(n) else { return false };
-        let units = absolute_step(note.beat, note.step, track.steps_per_beat()) * step_units(track.steps_per_beat());
-        zone.holds(units, note_key(note, track))
+        zone.holds(note_units(note, track.steps_per_beat()), note_key(note, track))
     }
 
     /// A press on note `n` of the roll's track at the cell `anchor`: when the

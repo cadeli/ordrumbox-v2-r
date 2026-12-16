@@ -313,10 +313,23 @@ impl Controller {
 
     /// The transport tick playing now (what the track LFOs are at); `None` when stopped.
     pub fn tick(&self) -> Option<u64> {
+        let (pass, at) = self.playing_pass()?;
+        Some(pass.first_tick + pass.tick_in(at.frame, at.frames))
+    }
+
+    /// The pass the engine plays and where it is in it. The latest build of
+    /// that pass: a rebuild replaced the earlier ones.
+    fn playing_pass(&self) -> Option<(&Pass, Position)> {
         let position = self.position()?;
-        // The latest build of that pass: a rebuild replaced the earlier ones.
         let pass = self.sent.iter().rev().find(|p| p.number == position.pass)?;
-        Some(pass.first_tick + position.frame * u64::from(pass.ticks) / position.frames.max(1))
+        Some((pass, position))
+    }
+
+    /// The pattern MIDI keys play in pattern mode: the one playing, else
+    /// the one selected; `None` in song mode.
+    fn shown_pattern(&self) -> Option<usize> {
+        let Mode::Pattern(selected) = self.mode else { return None };
+        Some(self.playing_pattern().unwrap_or(selected))
     }
 
     /// The transport tick pass `number` starts at: after the previous pass.
@@ -376,10 +389,9 @@ impl Controller {
     /// The tick of its pattern the playing pass is at; `None` when stopped.
     /// Only a pattern's passes are about this.
     pub fn pattern_tick(&self) -> Option<u32> {
-        let position = self.position()?;
-        let pass = self.sent.iter().rev().find(|p| p.number == position.pass)?;
-        let in_pass = u128::from(position.frame) * u128::from(pass.ticks) / u128::from(position.frames.max(1));
-        Some(pass.offset_ticks + u32::try_from(in_pass).unwrap_or(u32::MAX).min(pass.ticks.saturating_sub(1)))
+        let (pass, at) = self.playing_pass()?;
+        let in_pass = u32::try_from(pass.tick_in(at.frame, at.frames)).unwrap_or(u32::MAX);
+        Some(pass.offset_ticks + in_pass.min(pass.ticks.saturating_sub(1)))
     }
 
     /// The lanes a control was taken back from (an instrument and its
@@ -413,8 +425,7 @@ impl Controller {
     /// engine's key map: a channel with a melodic track plays it, any other
     /// channel the drum keys.
     pub fn midi_track(&mut self, library: &Library, channel: u8, key: u8) -> Option<(usize, f64)> {
-        let Mode::Pattern(selected) = self.mode else { return None };
-        let p = self.playing_pattern().unwrap_or(selected);
+        let p = self.shown_pattern()?;
         let pattern = library.patterns.get(p)?;
         let sounds = self.sounds(library, p);
         let targets = crate::pass::keymap_targets(pattern, &sounds, &self.sources.bank);
@@ -455,8 +466,7 @@ impl Controller {
     /// selected), when it is not what the engine has already: an edit, a
     /// new kit or tempo, another pattern. Nothing in song mode.
     fn post_keymap(&mut self, library: &Library) {
-        let Mode::Pattern(selected) = self.mode else { return };
-        let p = self.playing_pattern().unwrap_or(selected);
+        let Some(p) = self.shown_pattern() else { return };
         let Some(pattern) = library.patterns.get(p) else { return };
         let sounds = self.sounds(library, p);
         let context = self.sources.context(&sounds, 0);

@@ -12,7 +12,7 @@
 use crate::scale::Scale;
 use ordrumbox_core::note_positions::sub_positions;
 use ordrumbox_core::pattern_engine::SpanResolver;
-use ordrumbox_core::steps::{TICK, absolute_step};
+use ordrumbox_core::steps::{absolute_step, beat_of_step, step_to_beat, tick_to_step};
 
 use super::session_labels::beat_label;
 use super::session_roll_bar::{bar_at, bar_hold};
@@ -136,9 +136,7 @@ impl Session {
         } else {
             self.song_clip_playing().filter(|clip| clip.pattern == self.pattern_index)?.local_tick
         };
-        let spb = track.steps_per_beat();
-        let in_beat = (tick % u64::from(TICK)) as f64 / (f64::from(TICK) / f64::from(spb));
-        Some((tick / u64::from(TICK)) as i64 * i64::from(spb) + in_beat.floor() as i64)
+        Some(tick_to_step(i64::try_from(tick).ok()?, track.steps_per_beat()))
     }
 
     /// What the piano roll shows.
@@ -232,8 +230,9 @@ impl Session {
     }
 
     pub(super) fn roll_beat(&self, t: usize, step: i64) -> (i32, i32) {
-        let spb = i64::from(self.track(t).map_or(DEFAULT_STEPS_PER_BEAT, Track::steps_per_beat));
-        ((step / spb) as i32, (step % spb) as i32)
+        let spb = self.track(t).map_or(DEFAULT_STEPS_PER_BEAT, Track::steps_per_beat);
+        let (_, in_beat) = step_to_beat(step, spb);
+        (beat_of_step(step, spb), i32::try_from(in_beat).unwrap_or(0))
     }
 
     /// Select note `n` of track `t`, the cursor on it.
@@ -262,8 +261,7 @@ impl Session {
 
     /// Bring `step` of a track of `spb` steps per beat in sight.
     fn roll_reveal(&mut self, step: i64, spb: i32) {
-        let beat = (step / i64::from(spb)) as i32;
-        self.roll.window.reveal(self.roll_shown_beats(), beat);
+        self.roll.window.reveal(self.roll_shown_beats(), beat_of_step(step, spb));
     }
 
     /// Add a note at `step`, `row` and select it.

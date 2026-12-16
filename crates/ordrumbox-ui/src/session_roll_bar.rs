@@ -8,6 +8,7 @@ use crate::piano_roll::{RollLayout, RollView};
 use crate::scale::Scale;
 use crate::view::BarHold;
 use ordrumbox_core::Track;
+use ordrumbox_core::steps::beat_of_step;
 
 /// What the pointer at `x` puts on the bar: the first beat that centres the
 /// thumb on it, the beat of the track under it, and the pattern's beats.
@@ -20,8 +21,8 @@ pub(super) fn bar_at(layout: &RollLayout, view: &RollView, x: i32) -> BarAt {
 
 /// The hold a press on the bar takes: of a handle (`Some`) or the rest.
 pub(super) fn bar_hold(layout: &RollLayout, view: &RollView, edge: Option<Edge>) -> BarHold {
-    let first = view.page_steps().0 / i64::from(view.track.steps_per_beat());
-    edge.map_or(BarHold::Scroll, |edge| BarHold::zoom(edge, first as i32, layout.shown(view) as i32))
+    let first = beat_of_step(view.page_steps().0, view.track.steps_per_beat());
+    edge.map_or(BarHold::Scroll, |edge| BarHold::zoom(edge, first, layout.shown(view) as i32))
 }
 
 impl Session {
@@ -31,7 +32,7 @@ impl Session {
         let Some(spb) = self.editor_track().and_then(|t| self.track(t)).map(Track::steps_per_beat) else {
             return;
         };
-        let beat = self.roll_playhead().map(|step| (step / i64::from(spb)) as i32);
+        let beat = self.roll_playhead().map(|step| beat_of_step(step, spb));
         let shown = self.roll_shown_beats();
         self.roll.window.follow(shown, beat, None);
     }
@@ -75,7 +76,7 @@ mod tests {
     fn state(s: &Session) -> (i32, i32) {
         let layout = s.roll_layout(SIZE);
         let view = s.roll_view(&layout).expect("a roll");
-        (i32::try_from(view.page_steps().0 / 4).unwrap(), layout.shown(&view) as i32)
+        (beat_of_step(view.page_steps().0, view.track.steps_per_beat()), layout.shown(&view) as i32)
     }
 
     #[test]
