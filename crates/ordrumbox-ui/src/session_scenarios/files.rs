@@ -49,7 +49,7 @@ fn a_folder_dropped_becomes_a_kit_and_a_wav_dropped_with_shift_replaces_a_sample
     s.drop_path(&folder, WavDrop::Add);
     assert_eq!(
         s.message,
-        "Imported 2 files into kit \"my kit\" (1 not imported, broken.wav: Failed to decode WAV: not a RIFF/WAVE file)"
+        "Imported 2 files into kit \"my kit\" (not imported: broken.wav: Failed to decode WAV: not a RIFF/WAVE file)"
     );
     assert_eq!(s.kits.kits().len(), kit_count + 1);
     assert_eq!(s.kit_index, kit_count);

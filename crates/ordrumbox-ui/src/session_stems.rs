@@ -71,8 +71,8 @@ impl Session {
         for (index, stem) in stems.iter().enumerate().filter(|(_, stem)| audible(stem)) {
             let path = dir.join(stem_file_name(index, names.get(index).map_or("", String::as_str)));
             let bytes = wav::encode(&stem.0, &stem.1, setup.sample_rate)
-                .map_err(|e| format!("not exported: {}: {e}", path.display()))?;
-            store::write_atomic(&path, bytes).map_err(|e| format!("not exported: {}: {e}", path.display()))?;
+                .map_err(|e| store::failed("not exported", &path, e))?;
+            store::write_atomic(&path, bytes).map_err(|e| store::failed("not exported", &path, e))?;
             written += 1;
         }
         if written == 0 {

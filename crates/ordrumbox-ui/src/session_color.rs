@@ -2,7 +2,6 @@
 //! is kept in `settings.json` (`colorScheme`, numbered from 1).
 
 use super::Session;
-use crate::store;
 
 use crate::theme;
 use ordrumbox_core::json;
@@ -33,10 +32,8 @@ impl Session {
         theme::set_scheme(number);
         self.chrome.color_scheme = number;
         self.message = format!("colour scheme {number}: {}", theme::scheme().name);
-        if let Some(path) = &self.saving.settings_file
-            && let Err(e) = store::save_setting(path, KEY, json::Value::from(number as u32))
-        {
-            self.message = format!("colour scheme not saved: {}: {e}", path.display());
+        if let Err(e) = self.saving.save_setting("colour scheme", KEY, json::Value::from(number as u32)) {
+            self.message = e;
         }
     }
 }
@@ -46,6 +43,7 @@ mod tests {
     use super::*;
     use crate::kits::KitSet;
     use crate::menu::Command;
+    use crate::store;
     use ordrumbox_core::Library;
     use ordrumbox_test_support::scratch_dir;
 

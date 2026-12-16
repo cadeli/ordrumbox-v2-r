@@ -60,7 +60,7 @@ impl Session {
             if let Some(path) = &self.saving.settings_file
                 && let Err(e) = store::save_setting(path, "updates", self.updates.settings.to_json())
             {
-                self.status.push(format!("settings not saved: {}: {e}", path.display()));
+                self.status.push(store::failed("settings not saved", path, e));
             }
             self.check_updates(false);
         }

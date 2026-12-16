@@ -7,6 +7,7 @@
 //! another song never leaves another clip selected in its place.
 
 use ordrumbox_core::SongClip;
+use ordrumbox_core::wording::count_label;
 
 use super::Session;
 use crate::menu::Command;
@@ -71,7 +72,7 @@ impl Session {
             Command::SelectAll => {
                 let count = self.song().map_or(0, |song| song.clips.len());
                 self.select_clips(&(0..count).collect::<Vec<_>>());
-                self.message = format!("{} selected", clip_count(count));
+                self.message = format!("{} selected", count_label(count, "clip"));
             }
             Command::Deselect => {
                 self.clear_clip_selection();
@@ -112,7 +113,7 @@ impl Session {
                 let many = many.to_vec();
                 self.undoable(|s| {
                     s.editor.remove_song_clips(None, &many);
-                    s.song_edit_result(Ok(format!("Removed {}", clip_count(many.len()))));
+                    s.song_edit_result(Ok(format!("Removed {}", count_label(many.len(), "clip"))));
                 });
             }
         }
@@ -164,7 +165,7 @@ impl Session {
         for clip in &mut block {
             clip.start_measure -= first;
         }
-        self.message = format!("{} copied", clip_count(block.len()));
+        self.message = format!("{} copied", count_label(block.len(), "clip"));
         self.song_panel.clipboard = block;
         true
     }
@@ -207,7 +208,7 @@ impl Session {
             return;
         }
         self.song_panel.selected_clips = copies.iter().map(clip_key).collect();
-        self.song_edit_result(Ok(format!("{} {verb}", clip_count(copies.len()))));
+        self.song_edit_result(Ok(format!("{} {verb}", count_label(copies.len(), "clip"))));
     }
 
     /// The clips at `indices` of the song shown.
@@ -219,11 +220,6 @@ impl Session {
 /// What a clip is known by: its pattern and its first measure.
 fn clip_key(clip: &SongClip) -> (String, u32) {
     (clip.pattern_id.clone(), clip.start_measure)
-}
-
-/// `1 clip`, `3 clips`.
-fn clip_count(count: usize) -> String {
-    format!("{count} clip{}", if count == 1 { "" } else { "s" })
 }
 
 #[cfg(test)]

@@ -41,7 +41,7 @@ impl Session {
         if saved != Some(crate::version::CURRENT)
             && let Err(e) = store::save_setting(&path, VERSION_KEY, Value::from(crate::version::CURRENT))
         {
-            self.status.push(format!("settings not saved: {}: {e}", path.display()));
+            self.status.push(store::failed("settings not saved", &path, e));
         }
     }
 }

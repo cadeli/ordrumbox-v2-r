@@ -2,6 +2,7 @@
 //! the synth presets saved with it) a moment after each edit, kit knobs and
 //! the master once the edits have settled.
 
+use crate::store;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
@@ -123,6 +124,13 @@ impl Default for Saving {
 }
 
 impl Saving {
+    /// `value` written under `key` of the settings file, when the session
+    /// has one; the message of a failure names the setting, `what`.
+    pub(super) fn save_setting(&self, what: &str, key: &str, value: json::Value) -> Result<(), String> {
+        let Some(path) = &self.settings_file else { return Ok(()) };
+        store::save_setting(path, key, value).map_err(|e| store::failed(&format!("{what} not saved"), path, e))
+    }
+
     /// The library file read at start, `None`: not saved; whether it exists.
     pub(super) fn set_library_file(&mut self, path: Option<PathBuf>, is_on_disk: bool) {
         self.library_path = path;

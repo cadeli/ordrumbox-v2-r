@@ -2,7 +2,7 @@
 //! cursor, the tracks added, removed and compacted, the pattern's length,
 //! new patterns and their removal, and copy and paste.
 
-use super::session_labels::{beat_label, notes_label};
+use super::session_labels::beat_label;
 use super::session_selection::{Clipboard, NoteFocus};
 use super::session_types::Move;
 use super::{Session, Switch};
@@ -10,6 +10,7 @@ use crate::track_state::TrackState;
 use crate::view::{self, Spot};
 use ordrumbox_core::Note;
 use ordrumbox_core::track::DEFAULT_STEPS_PER_BEAT;
+use ordrumbox_core::wording::count_label;
 use ordrumbox_engine::kit::Kit;
 use ordrumbox_logic::Nudge;
 use ordrumbox_logic::block::StepAt;
@@ -186,7 +187,7 @@ impl Session {
         self.selection.selected = None;
         self.clamp_selection();
         self.edited();
-        self.message = format!("compacted {count} track{}", if count == 1 { "" } else { "s" });
+        self.message = format!("compacted {}", count_label(count, "track"));
     }
 
     /// Pattern > Clear pattern: every track's notes removed, the tracks and
@@ -252,7 +253,7 @@ impl Session {
         let name = self.track(c.track).map(|track| track.name.clone()).unwrap_or_default();
         if self.editor.delete_step(self.pattern_index, c.track, c.beat, c.step) {
             self.edited();
-            self.message = format!("Deleted {} - {name} @ {}", notes_label(count), beat_label(c.beat, c.step));
+            self.message = format!("Deleted {} - {name} @ {}", count_label(count, "note"), beat_label(c.beat, c.step));
         }
         self.selection.selected = None;
     }
@@ -433,11 +434,12 @@ impl Session {
         let Some(source) = self.track(t).cloned() else { return };
         let name = source.name.clone();
         if track || self.selection.cursor.is_none() {
-            self.message = format!("copied track \"{name}\" ({})", notes_label(source.notes.len()));
+            self.message = format!("copied track \"{name}\" ({})", count_label(source.notes.len(), "note"));
             self.selection.clipboard = Some(Clipboard::Track(Box::new(source)));
         } else if let Some(c) = self.selection.cursor {
             let notes: Vec<Note> = source.notes.iter().filter(|n| n.is_at(c.beat, c.step)).cloned().collect();
-            self.message = format!("copied {} - {name} @ {}", notes_label(notes.len()), beat_label(c.beat, c.step));
+            self.message =
+                format!("copied {} - {name} @ {}", count_label(notes.len(), "note"), beat_label(c.beat, c.step));
             self.selection.clipboard = Some(Clipboard::Step(notes));
         }
     }
@@ -479,13 +481,9 @@ impl Session {
 
     /// The pattern `beats` long (1 to [`ordrumbox_core::steps::MAX_BEATS`], else refused with a message).
     pub(super) fn set_length(&mut self, beats: i32) {
-        match self.editor.set_pattern_beat_count(self.pattern_index, beats) {
-            Ok(true) => {
-                self.edited();
-                self.clamp_cursor_to_grid();
-            }
-            Ok(false) => {}
-            Err(e) => self.message = e,
+        let outcome = self.editor.set_pattern_beat_count(self.pattern_index, beats);
+        if self.edit_outcome(outcome) {
+            self.clamp_cursor_to_grid();
         }
     }
 

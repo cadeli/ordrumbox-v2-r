@@ -190,13 +190,9 @@ impl Session {
         let styles = self.generation_styles();
         let name = self.track(t).map(|tr| tr.name.clone()).unwrap_or_default();
         let rng = &mut self.generators.rng;
-        match self.editor.regenerate_track(self.pattern_index, t, &self.generators.scales, &styles, rng) {
-            Ok(true) => {
-                self.edited();
-                self.message = format!("new line on {name}");
-            }
-            Ok(false) => {}
-            Err(e) => self.message = e,
+        let outcome = self.editor.regenerate_track(self.pattern_index, t, &self.generators.scales, &styles, rng);
+        if self.edit_outcome(outcome) {
+            self.message = format!("new line on {name}");
         }
     }
 
@@ -211,15 +207,11 @@ impl Session {
 
     fn randomize_track_now(&mut self, t: usize) {
         let rng = &mut self.generators.rng;
-        match self.editor.randomize_track(self.pattern_index, t, rng) {
-            Ok(true) => {
-                self.selection.selected = None;
-                self.edited();
-                let name = self.track(t).map(|track| track.name.clone()).unwrap_or_default();
-                self.message = format!("Randomized \"{name}\"");
-            }
-            Ok(false) => {}
-            Err(e) => self.message = e,
+        let outcome = self.editor.randomize_track(self.pattern_index, t, rng);
+        if self.edit_outcome(outcome) {
+            self.selection.selected = None;
+            let name = self.track(t).map(|track| track.name.clone()).unwrap_or_default();
+            self.message = format!("Randomized \"{name}\"");
         }
     }
 }

@@ -37,6 +37,7 @@ pub mod style;
 pub mod tags;
 pub mod track;
 mod variation;
+pub mod wording;
 
 pub use auto_values::{AutoDensity, LineSeed};
 pub use automation::{AutomationKind, AutomationLane, AutomationPoint, AutomationStroke, AutomationTarget};

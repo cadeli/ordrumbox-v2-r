@@ -265,6 +265,13 @@ pub fn load_synths(path: &Path) -> Result<Option<SynthPresets>, String> {
         .map_err(|e| format!("{}: {e}", path.display()))
 }
 
+/// The message of a file that could not be read or written: `what`, the
+/// file, then why (`not exported: /a/b.wav: …`).
+#[must_use]
+pub fn failed(what: &str, path: &Path, e: impl std::fmt::Display) -> String {
+    format!("{what}: {}: {e}", path.display())
+}
+
 /// Write a presets file (the synth editor's export).
 pub fn save_synths(path: &Path, synths: &SynthPresets) -> io::Result<()> {
     write_atomic(path, synths.to_json().to_file_text())

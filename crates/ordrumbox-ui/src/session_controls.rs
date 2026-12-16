@@ -12,7 +12,6 @@ use super::Session;
 use super::session_overlay::Overlay;
 use super::session_types::OverlayKey;
 use crate::scale::Scale;
-use crate::store;
 use crate::view::{Modal, ModalHit, Press};
 
 /// The key of the bindings in `settings.json`.
@@ -118,12 +117,10 @@ impl Session {
     }
 
     fn save_controls(&mut self) {
-        let Some(path) = &self.saving.settings_file else {
+        if self.saving.settings_file.is_none() {
             self.message = "MIDI controls not saved: no user data folder".into();
-            return;
-        };
-        if let Err(e) = store::save_setting(path, KEY, self.controls.to_json()) {
-            self.message = format!("MIDI controls not saved: {}: {e}", path.display());
+        } else if let Err(e) = self.saving.save_setting("MIDI controls", KEY, self.controls.to_json()) {
+            self.message = e;
         }
     }
 

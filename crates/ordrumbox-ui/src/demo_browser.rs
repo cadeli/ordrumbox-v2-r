@@ -7,6 +7,7 @@
 //! The panel keeps one size and one place whatever it shows: the row and
 //! the list share the same area, the summary its fixed lines.
 
+use ordrumbox_core::wording::count_label;
 use ordrumbox_logic::demo_catalog::{DemoItem, DemoStyle};
 
 use crate::canvas::{self, Canvas, fit, wrap_lines};
@@ -304,7 +305,7 @@ fn counts(style: &DemoStyle) -> String {
     let patterns = library.patterns.len();
     match library.songs.len() {
         0 => format!("{patterns} patterns"),
-        n => format!("{n} song{}, {patterns} patterns", if n == 1 { "" } else { "s" }),
+        n => format!("{}, {patterns} patterns", count_label(n, "song")),
     }
 }
 

@@ -13,6 +13,7 @@ use crate::view::KitView;
 use crate::{theme, view};
 use ordrumbox_core::instruments::catalog;
 use ordrumbox_core::num::step_index;
+use ordrumbox_core::wording::count_label;
 use ordrumbox_engine::analysis;
 use ordrumbox_engine::analysis::Analysis;
 use ordrumbox_engine::kit::edit::{KitText, detected_instruments, no_instrument_message};
@@ -472,7 +473,7 @@ fn kit_folder(kits: &KitSet, kit: &ordrumbox_engine::kit::Kit) -> String {
     let Some((main, _)) = folders.iter().find(|(_, count)| *count == most) else { return "-".to_owned() };
     match folders.len() - 1 {
         0 => main.clone(),
-        others => format!("{main} (and {others} other folder{})", if others == 1 { "" } else { "s" }),
+        others => format!("{main} (and {})", count_label(others, "other folder")),
     }
 }
 

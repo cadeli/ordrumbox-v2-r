@@ -103,7 +103,7 @@ impl Session {
         self.saving.saved_projects = match store::list_projects(dir) {
             Ok(projects) => !projects.is_empty(),
             Err(e) => {
-                self.message = format!("projects folder not read: {}: {e}", dir.display());
+                self.message = store::failed("projects folder not read", dir, e);
                 false
             }
         };

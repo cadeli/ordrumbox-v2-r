@@ -123,7 +123,7 @@ impl Session {
                 store::save_setting(&path, returns::SECTION.name(), returns::SECTION.to_json(&panel.returns))
             });
         if let Err(e) = saved {
-            self.save_failed(format!("settings not saved: {}: {e}", path.display()));
+            self.save_failed(store::failed("settings not saved", &path, e));
         }
         None
     }

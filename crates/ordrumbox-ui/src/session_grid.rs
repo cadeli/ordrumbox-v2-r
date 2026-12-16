@@ -7,10 +7,11 @@
 
 use crate::scale::Scale;
 use ordrumbox_core::num;
+use ordrumbox_core::wording::count_label;
 
 use super::Session;
 use super::session_chrome::GridHold;
-use super::session_labels::{beat_label, notes_label};
+use super::session_labels::beat_label;
 use super::session_selection::Clipboard;
 use super::session_types::Workspace;
 use super::session_zone::zone_label;
@@ -169,7 +170,8 @@ impl Session {
         self.audition(at.track, Some(first));
         let name = self.track(at.track).map(|track| track.name.clone()).unwrap_or_default();
         let place = beat_label(at.beat, at.step);
-        self.message = format!("Added {} chord ({}) - {name} @ {place}", chord.name(), notes_label(added.len()));
+        self.message =
+            format!("Added {} chord ({}) - {name} @ {place}", chord.name(), count_label(added.len(), "note"));
     }
 
     /// A grid menu under `title` at `(x, y)`: its lines, each an action, a

@@ -10,6 +10,7 @@ use super::session_types::{OverlayKey, RowKey};
 use crate::picker::Export;
 use crate::scale::Scale;
 use crate::view::{Modal, Press};
+use ordrumbox_core::wording::count_label;
 
 use ordrumbox_core::steps::MAX_LOOP_COUNT;
 
@@ -32,7 +33,7 @@ impl Draft {
 
     /// The modal: the pattern, the loop count, Cancel and Export.
     pub(super) fn modal(&self) -> Modal {
-        let lengths = (1..=MAX_LOOP_COUNT).map(|n| format!("{n} loop{}", if n == 1 { "" } else { "s" })).collect();
+        let lengths = (1..=MAX_LOOP_COUNT).map(|n| count_label(n, "loop")).collect();
         Modal::new(self.title())
             .text("Pattern", &self.pattern_name)
             .choice("Length", lengths, self.loop_index())

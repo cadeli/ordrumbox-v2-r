@@ -44,7 +44,7 @@ impl Session {
                 self.saving.saved_projects = true;
                 format!("Project \"{name}\" saved")
             }
-            Err(e) => format!("Save failed: {}: {e}", path.display()),
+            Err(e) => store::failed("Save failed", &path, e),
         };
     }
 
@@ -57,7 +57,7 @@ impl Session {
         let files = match store::list_projects(dir) {
             Ok(files) => files,
             Err(e) => {
-                self.message = format!("Projects not listed: {}: {e}", dir.display());
+                self.message = store::failed("Projects not listed", dir, e);
                 return;
             }
         };
@@ -91,7 +91,7 @@ impl Session {
         let name = self.project_name();
         self.message = match store::save_project(path, &self.project_record("savedAt")) {
             Ok(()) => format!("Project \"{name}\" saved to {}", path.display()),
-            Err(e) => format!("Save failed: {}: {e}", path.display()),
+            Err(e) => store::failed("Save failed", path, e),
         };
     }
 
@@ -103,16 +103,14 @@ impl Session {
 
     /// Export song: the selected song alone to `path`.
     pub(super) fn export_song(&mut self, path: &Path) {
-        self.message = match self.write_song(self.editor.selected_song(), path) {
-            Ok(message) | Err(message) => message,
-        };
+        self.message = self.write_song(self.editor.selected_song(), path).unwrap_or_else(|e| e);
     }
 
     /// Song `s` alone to `path`; what was written, or why not.
     pub(super) fn write_song(&self, s: usize, path: &Path) -> Result<String, String> {
         let name = self.editor.library().songs.get(s).ok_or("no song to export")?.name.clone();
         let record = self.song_record(s, "exportedAt").ok_or("no song to export")?;
-        store::save_project(path, &record).map_err(|e| format!("not exported: {}: {e}", path.display()))?;
+        store::save_project(path, &record).map_err(|e| store::failed("not exported", path, e))?;
         Ok(format!("Song \"{name}\" exported to {}", path.display()))
     }
 

@@ -51,7 +51,7 @@ impl Session {
     pub(super) fn export_library(&mut self, path: &Path) {
         self.message = match store::save(path, self.editor.library()) {
             Ok(()) => format!("library exported to {}", path.display()),
-            Err(e) => format!("not exported: {}: {e}", path.display()),
+            Err(e) => store::failed("not exported", path, e),
         };
     }
 
@@ -244,7 +244,7 @@ impl Session {
             Some(current) => match user_data::copy_files(&current, dir) {
                 Ok(names) => names,
                 Err(e) => {
-                    self.message = format!("folder not changed: {}: {e}", dir.display());
+                    self.message = store::failed("folder not changed", dir, e);
                     return;
                 }
             },

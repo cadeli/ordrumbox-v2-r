@@ -4,11 +4,12 @@
 //! chooses two settings, then runs the tool as one undo step. Notes recorded
 //! off the grid (`shiftSteps`) come back to their step with a full strength.
 
+use ordrumbox_core::wording::count_label;
 use ordrumbox_logic::humanize::Humanize;
 use ordrumbox_logic::quantize::{Quantize, Scope};
 
 use super::Session;
-use super::session_labels::{modal_help, notes_label};
+use super::session_labels::modal_help;
 use super::session_overlay::Overlay;
 use super::session_types::{OverlayKey, RowKey};
 use super::session_zone::zone_label;
@@ -165,14 +166,16 @@ impl Session {
                 Tool::Quantize => {
                     let moved = s.editor.quantize(s.pattern_index, draft.scope, draft.quantize());
                     let (grid, strength) = (GRIDS[draft.values[0]].1, STRENGTHS[draft.values[1]]);
-                    (moved, format!("Quantized {} to {grid} at {strength}%", notes_label(moved)))
+                    (moved, format!("Quantized {} to {grid} at {strength}%", count_label(moved, "note")))
                 }
                 Tool::Humanize => {
                     let how = draft.humanize();
                     let changed = s.editor.humanize(s.pattern_index, draft.scope, how, &mut s.generators.rng);
                     let (timing, velocity) = (SPREADS[draft.values[0]], SPREADS[draft.values[1]]);
-                    let done =
-                        format!("Humanized {} by ±{timing}% of a step, ±{velocity}% velocity", notes_label(changed));
+                    let done = format!(
+                        "Humanized {} by ±{timing}% of a step, ±{velocity}% velocity",
+                        count_label(changed, "note")
+                    );
                     (changed, done)
                 }
             };

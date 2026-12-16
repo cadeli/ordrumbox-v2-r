@@ -151,7 +151,7 @@ impl Session {
         }
         self.message = match store::save_synths(path, &self.synths.presets) {
             Ok(()) => format!("Synth presets exported to {}", path.display()),
-            Err(e) => format!("Export failed: {}: {e}", path.display()),
+            Err(e) => store::failed("Export failed", path, e),
         };
     }
 

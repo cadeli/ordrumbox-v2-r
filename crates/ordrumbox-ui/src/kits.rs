@@ -119,7 +119,7 @@ impl KitSet {
     /// Save the kits (when they may be).
     pub fn save(&self) -> Result<(), String> {
         let Some(path) = &self.save_to else { return Ok(()) };
-        store::save_kits(path, &self.kits).map_err(|e| format!("kits not saved: {}: {e}", path.display()))
+        store::save_kits(path, &self.kits).map_err(|e| store::failed("kits not saved", path, e))
     }
 
     pub fn buffer(&self, url: &str) -> Option<&Arc<SampleBuffer>> {
@@ -336,7 +336,7 @@ mod tests {
         fs::create_dir_all(&folder).unwrap();
         fs::write(folder.join("kick.wav"), b"not a wav").unwrap();
         let error = kits.import_folder(&folder).unwrap_err();
-        assert!(error.contains("no sample could be read (1 not imported, kick.wav: "), "{error}");
+        assert!(error.contains("no sample could be read (not imported: kick.wav: "), "{error}");
         assert_eq!(kits.kits[0].samples.len(), 1, "kit \"a\" kept");
         fs::remove_dir_all(dir).unwrap();
     }

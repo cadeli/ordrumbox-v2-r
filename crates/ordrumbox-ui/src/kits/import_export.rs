@@ -3,6 +3,7 @@
 //! samples to a folder of its own and imported back, and kit mapping files
 //! (no audio).
 
+use ordrumbox_core::wording::first_of;
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Component, Path};
@@ -34,11 +35,7 @@ fn plain_file_name(path: &str) -> Option<&str> {
 /// What a message adds for the values of a kit file that could not be read
 /// (their defaults used): the first, and how many.
 fn unread_values(issues: &[Issue]) -> String {
-    match issues {
-        [] => String::new(),
-        [only] => format!(" ({only})"),
-        [first, ..] => format!(" ({} problems, first: {first})", issues.len()),
-    }
+    first_of(issues, "problem").map_or_else(String::new, |told| format!(" ({told})"))
 }
 
 /// A file name for the sample of `url` in a kit folder, not one of `taken`
@@ -81,11 +78,7 @@ impl KitSet {
                 Err(e) => failed.push(e),
             }
         }
-        let skipped = match failed.as_slice() {
-            [] => String::new(),
-            [only] => format!(" (1 not imported, {only})"),
-            [first, ..] => format!(" ({} not imported, first {first})", failed.len()),
-        };
+        let skipped = first_of(&failed, "file").map_or_else(String::new, |told| format!(" (not imported: {told})"));
         // Nothing read leaves the kit of this name as it was.
         if instruments.is_empty() {
             return Err(format!("{}: no sample could be read{skipped}", dir.display()));

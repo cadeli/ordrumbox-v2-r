@@ -16,7 +16,7 @@ use ordrumbox_engine::{SampleBank, kits_from_json, wav};
 use ordrumbox_probe::choke::{HAT_GROUP, left_to_text, render_choke};
 use ordrumbox_probe::fix::fix;
 use ordrumbox_probe::kit::{sample_flags, summarize};
-use ordrumbox_probe::kit_files::read_kits;
+use ordrumbox_probe::kit_files::{failed_at, read_kits};
 use ordrumbox_probe::measure::{Measures, amplitude_db, measure};
 use ordrumbox_probe::mix::measure_mix;
 use ordrumbox_probe::plot::to_svg;
@@ -51,9 +51,9 @@ fn wav_files(folder: &Path) -> Result<Vec<PathBuf>, String> {
 
 /// Adds the WAV files of `folder` and its subfolders to `files`, in the order the system lists them.
 fn collect_wav_files(folder: &Path, files: &mut Vec<PathBuf>) -> Result<(), String> {
-    let entries = fs::read_dir(folder).map_err(|e| format!("{}: {e}", folder.display()))?;
+    let entries = fs::read_dir(folder).map_err(failed_at(folder))?;
     for entry in entries {
-        let path = entry.map_err(|e| format!("{}: {e}", folder.display()))?.path();
+        let path = entry.map_err(failed_at(folder))?.path();
         if path.is_dir() {
             collect_wav_files(&path, files)?;
         } else if path.extension().is_some_and(|extension| extension.eq_ignore_ascii_case(WAV_EXTENSION)) {
@@ -82,26 +82,26 @@ fn unique_names(files: &[String]) -> Vec<String> {
 }
 
 fn read_wav(path: &Path) -> Result<SampleBuffer, String> {
-    let bytes = fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    wav::decode(&bytes).map_err(|e| format!("{}: {e}", path.display()))
+    let bytes = fs::read(path).map_err(failed_at(path))?;
+    wav::decode(&bytes).map_err(failed_at(path))
 }
 
 fn write_svg(name: &str, m: &Measures, options: &Options) -> Result<(), String> {
     let Some(folder) = &options.svg else { return Ok(()) };
-    fs::create_dir_all(folder).map_err(|e| format!("{}: {e}", folder.display()))?;
+    fs::create_dir_all(folder).map_err(failed_at(folder))?;
     let file: String = name.chars().map(|c| if c.is_alphanumeric() || c == '-' { c } else { '_' }).collect();
     let path = folder.join(format!("{file}.svg"));
-    fs::write(&path, to_svg(name, m)).map_err(|e| format!("{}: {e}", path.display()))
+    fs::write(&path, to_svg(name, m)).map_err(failed_at(&path))
 }
 
 fn write_report(report: &Value, options: &Options) -> Result<(), String> {
     let Some(path) = &options.json else { return Ok(()) };
-    fs::write(path, report.to_json_pretty(MAX_INDENT)).map_err(|e| format!("{}: {e}", path.display()))
+    fs::write(path, report.to_json_pretty(MAX_INDENT)).map_err(failed_at(path))
 }
 
 fn read_json(path: &Path) -> Result<Value, String> {
-    let text = fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    json::parse(&text).map_err(|e| format!("{}: {e}", path.display()))
+    let text = fs::read_to_string(path).map_err(failed_at(path))?;
+    json::parse(&text).map_err(failed_at(path))
 }
 
 /// Write what the options ask for and print the sound.
@@ -126,7 +126,7 @@ fn run_presets(arguments: &[String]) -> Result<(), String> {
     let options = parse_options(arguments)?;
     let path = options.presets_file()?;
     let value = read_json(&path)?;
-    let presets = SynthPresets::from_json(&value).map_err(|e| format!("{}: {e}", path.display()))?;
+    let presets = SynthPresets::from_json(&value).map_err(failed_at(&path))?;
     let names: Vec<String> = if options.all {
         presets.keys().iter().map(|&key| key.to_owned()).collect()
     } else {
@@ -145,8 +145,8 @@ fn run_presets(arguments: &[String]) -> Result<(), String> {
         let repeat = repeat_difference_db(preset, &settings, &buffer).map_err(|e| format!("{name}: {e}"))?;
         if let Some(folder) = &options.wav {
             let path = folder.join(format!("{}.{WAV_EXTENSION}", name.to_lowercase()));
-            let bytes = wav::encode_pcm16(&mono(&buffer)).map_err(|e| format!("{}: {e}", path.display()))?;
-            fs::write(&path, bytes).map_err(|e| format!("{}: {e}", path.display()))?;
+            let bytes = wav::encode_pcm16(&mono(&buffer)).map_err(failed_at(&path))?;
+            fs::write(&path, bytes).map_err(failed_at(&path))?;
         }
         outputs.add(name, &measure(&buffer), Some(repeat), &options)?;
     }
@@ -177,10 +177,10 @@ fn run_wavs(arguments: &[String]) -> Result<(), String> {
 fn run_kits(arguments: &[String]) -> Result<(), String> {
     let options = parse_options(arguments)?;
     let root = options.kits_folder()?;
-    let entries = fs::read_dir(&root).map_err(|e| format!("{}: {e}", root.display()))?;
+    let entries = fs::read_dir(&root).map_err(failed_at(&root))?;
     let mut folders = Vec::new();
     for entry in entries {
-        let path = entry.map_err(|e| format!("{}: {e}", root.display()))?.path();
+        let path = entry.map_err(failed_at(&root))?.path();
         if path.is_dir() {
             folders.push(path);
         }
@@ -284,8 +284,8 @@ fn run_fix(arguments: &[String]) -> Result<(), String> {
         }
         fixed_count += 1;
         if options.write {
-            let bytes = wav::encode_pcm16(&fixed.buffer).map_err(|e| format!("{}: {e}", file.display()))?;
-            fs::write(file, bytes).map_err(|e| format!("{}: {e}", file.display()))?;
+            let bytes = wav::encode_pcm16(&fixed.buffer).map_err(failed_at(file))?;
+            fs::write(file, bytes).map_err(failed_at(file))?;
         }
     }
     let outcome = if options.write || fixed_count == 0 { "" } else { ": give --write to save them" };
@@ -300,8 +300,7 @@ fn run_choke(arguments: &[String]) -> Result<(), String> {
     let options = parse_options(arguments)?;
     let root = options.kits_folder()?;
     let kits_file = options.kits_file()?;
-    let (described, _) =
-        kits_from_json(&read_json(&kits_file)?).map_err(|e| format!("{}: {e}", kits_file.display()))?;
+    let (described, _) = kits_from_json(&read_json(&kits_file)?).map_err(failed_at(&kits_file))?;
     let (kits, issues) = read_kits(&root, &described)?;
     for issue in &issues {
         println!("{}: {}: {}", root.display(), issue.at, issue.message);
@@ -318,7 +317,7 @@ fn run_choke(arguments: &[String]) -> Result<(), String> {
     let mut setup = RenderSetup {
         bank: std::sync::Arc::new(bank),
         scales: Default::default(),
-        synths: SynthPresets::from_json(&read_json(&presets)?).map_err(|e| format!("{}: {e}", presets.display()))?,
+        synths: SynthPresets::from_json(&read_json(&presets)?).map_err(failed_at(&presets))?,
         kit: String::new(),
         sample_rate: EXPORT_RATE,
         seed: 1,
@@ -338,12 +337,11 @@ fn run_choke(arguments: &[String]) -> Result<(), String> {
             left_to_text(off.left_db)
         );
         let Some(folder) = &options.wav else { continue };
-        fs::create_dir_all(folder).map_err(|e| format!("{}: {e}", folder.display()))?;
+        fs::create_dir_all(folder).map_err(failed_at(folder))?;
         for (render, state) in [(&on, "on"), (&off, "off")] {
             let path = folder.join(format!("choke-{name}-{state}.{WAV_EXTENSION}"));
-            let bytes = wav::encode(&render.mix.0, &render.mix.1, EXPORT_RATE)
-                .map_err(|e| format!("{}: {e}", path.display()))?;
-            fs::write(&path, bytes).map_err(|e| format!("{}: {e}", path.display()))?;
+            let bytes = wav::encode(&render.mix.0, &render.mix.1, EXPORT_RATE).map_err(failed_at(&path))?;
+            fs::write(&path, bytes).map_err(failed_at(&path))?;
         }
     }
     Ok(())
@@ -363,9 +361,9 @@ fn run_tables(arguments: &[String]) -> Result<(), String> {
     let text = to_rust(&tables);
     let file = in_checkout(DATA_FOLDER, "--kits")?.join(DATA_FILE);
     if options.write {
-        return fs::write(&file, text).map_err(|e| format!("{}: {e}", file.display()));
+        return fs::write(&file, text).map_err(failed_at(&file));
     }
-    let current = fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
+    let current = fs::read_to_string(&file).map_err(failed_at(&file))?;
     let state = if current == text { "up to date" } else { "differs: give --write to write it" };
     println!("{}: {state}", file.display());
     Ok(())

@@ -7,7 +7,7 @@
 //! and the text size's: `0.5`, `-1`), the text size too (`textSize`).
 
 use super::Session;
-use crate::{store, view};
+use crate::view;
 
 use crate::scale::Scale;
 use crate::text_size::{self, TextSize};
@@ -61,10 +61,8 @@ impl Session {
     pub(super) fn set_text_size(&mut self, text: TextSize) {
         self.chrome.zoom.text = text;
         self.message = format!("text size: {}, zoom x{}", text.label(), self.wanted_scale());
-        if let Some(path) = &self.saving.settings_file
-            && let Err(e) = store::save_setting(path, text_size::KEY, json::Value::from(text.setting()))
-        {
-            self.message = format!("text size not saved: {}: {e}", path.display());
+        if let Err(e) = self.saving.save_setting("text size", text_size::KEY, json::Value::from(text.setting())) {
+            self.message = e;
         }
     }
 
@@ -142,10 +140,8 @@ impl Session {
         self.chrome.zoom.quarters = wanted.quarters() - self.chrome.zoom.base().quarters();
         self.message = message;
         let units = f64::from(self.chrome.zoom.quarters) / QUARTERS;
-        if let Some(path) = &self.saving.settings_file
-            && let Err(e) = store::save_setting(path, KEY, json::Value::from(units))
-        {
-            self.message = format!("zoom not saved: {}: {e}", path.display());
+        if let Err(e) = self.saving.save_setting("zoom", KEY, json::Value::from(units)) {
+            self.message = e;
         }
     }
 }
@@ -155,6 +151,7 @@ mod tests {
     use super::*;
     use crate::kits::KitSet;
     use crate::menu::Command;
+    use crate::store;
     use ordrumbox_core::Library;
 
     fn session(display: Scale) -> Session {

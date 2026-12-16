@@ -3,12 +3,13 @@
 //! there.
 
 use super::Session;
-use super::session_labels::{beat_label, notes_label};
+use super::session_labels::beat_label;
 use crate::menu_action::RollAction;
 use crate::panel::{Dropdown, Id};
 use crate::piano_roll::pitch_row;
 use ordrumbox_core::midi_keys::{MIDI_MIN, key_name};
 use ordrumbox_core::num;
+use ordrumbox_core::wording::count_label;
 use ordrumbox_logic::composition::{self, Chord};
 
 impl Session {
@@ -84,7 +85,7 @@ impl Session {
         self.message = format!(
             "Added {} chord ({}) - {name} @ {}",
             chord.name(),
-            notes_label(added.len()),
+            count_label(added.len(), "note"),
             beat_label(beat, beat_step)
         );
     }
@@ -106,7 +107,7 @@ impl Session {
         self.message = format!(
             "Replaced with sequence \"{}\" ({}, 1 chord/measure) - {name}",
             progression.name,
-            notes_label(count)
+            count_label(count, "note")
         );
     }
 }

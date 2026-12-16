@@ -62,7 +62,7 @@ pub(super) const SYNTHS_FILE_NAME: &str = "ordrumbox-synth-sounds.json";
 
 /// The file a pattern is exported to as JSON (`ordrumbox-<name>.json`).
 fn pattern_json_file_name(pattern: &Pattern) -> String {
-    format!("ordrumbox-{}.json", store::safe_name(pattern.name.as_deref().unwrap_or("pattern")))
+    format!("ordrumbox-{}.json", store::safe_name(pattern.display_name()))
 }
 
 impl Session {
@@ -82,7 +82,7 @@ impl Session {
         self.message = match self.write_pattern_json(self.pattern_index, path) {
             Ok(()) => format!(
                 "Pattern \"{}\" exported to {}",
-                self.pattern().and_then(|p| p.name.as_deref()).unwrap_or("pattern"),
+                self.pattern().map_or("pattern", Pattern::display_name),
                 path.display()
             ),
             Err(e) => e,
@@ -274,9 +274,9 @@ impl Session {
             }),
         };
         let (left, right) = rendered.ok_or("nothing to export (no playable clip)")?;
-        let bytes = wav::encode(&left, &right, setup.sample_rate)
-            .map_err(|e| format!("not exported: {}: {e}", path.display()))?;
-        store::write_atomic(path, bytes).map_err(|e| format!("not exported: {}: {e}", path.display()))?;
+        let bytes =
+            wav::encode(&left, &right, setup.sample_rate).map_err(|e| store::failed("not exported", path, e))?;
+        store::write_atomic(path, bytes).map_err(|e| store::failed("not exported", path, e))?;
         let loops = match source {
             WavSource::Pattern { loop_count: 1, .. } => "1 loop, ".to_owned(),
             WavSource::Pattern { loop_count, .. } => format!("{loop_count} loops, "),
@@ -325,7 +325,7 @@ impl Session {
                 next_lines,
             )
         });
-        store::write_atomic(path, &bytes).map_err(|e| format!("not exported: {}: {e}", path.display()))?;
+        store::write_atomic(path, &bytes).map_err(|e| store::failed("not exported", path, e))?;
         Ok(format!("exported {} ({} bytes)", path.display(), bytes.len()))
     }
 
@@ -333,14 +333,14 @@ impl Session {
     pub(super) fn write_pattern_json(&self, p: usize, path: &Path) -> Result<(), String> {
         let pattern = self.editor.library().patterns.get(p).ok_or(NO_PATTERN)?;
         let text = pattern.to_json().to_file_text();
-        store::write_atomic(path, text).map_err(|e| format!("not exported: {}: {e}", path.display()))
+        store::write_atomic(path, text).map_err(|e| store::failed("not exported", path, e))
     }
 
     /// New patterns from the MIDI file at `path`, the last one shown; what
     /// the import says.
     pub(super) fn import_midi_file(&mut self, path: &Path) -> Result<String, String> {
         let name = path.file_name().map_or_else(|| "midi".into(), |n| n.to_string_lossy().into_owned());
-        let bytes = std::fs::read(path).map_err(|e| format!("not imported: {}: {e}", path.display()))?;
+        let bytes = std::fs::read(path).map_err(|e| store::failed("not imported", path, e))?;
         let (index, message) =
             self.editor.import_midi(&name, &bytes, &self.roots).map_err(|reason| format!("{name}: {reason}"))?;
         self.pattern_index = index;

@@ -49,34 +49,29 @@ impl Session {
             }
             Id::SongDescription => self.commit_song_description(text),
             Id::LaneValue(lane, step) => self.commit_lane_value(lane, step, text),
-            Id::SongPattern(p) => match self.editor.rename_pattern(p, text) {
-                Ok(true) => self.edited(),
-                Ok(false) => {}
-                Err(e) => self.message = e,
-            },
+            Id::SongPattern(p) => {
+                let outcome = self.editor.rename_pattern(p, text);
+                self.edit_outcome(outcome);
+            }
             Id::PatternTags => self.commit_pattern_tags(text),
             Id::SynthTags => self.commit_synth_tags(text),
             Id::PatternDescription => {
-                let changed = self.pattern().is_some_and(|p| p.description != text);
-                if changed && self.editor.set_pattern_description(self.pattern_index, text) {
+                if self.editor.set_pattern_description(self.pattern_index, text) {
                     self.edited();
                 }
             }
-            Id::TrackName(t) => match self.editor.change_track_name(self.pattern_index, t, text) {
-                Ok(true) => {
-                    self.edited();
+            Id::TrackName(t) => {
+                let outcome = self.editor.change_track_name(self.pattern_index, t, text);
+                if self.edit_outcome(outcome) {
                     let name = self.track(t).map(|track| track.name.clone()).unwrap_or_default();
                     self.message = format!("Renamed track to \"{name}\"");
                 }
-                Ok(false) => {}
-                Err(e) => self.message = e,
-            },
+            }
             Id::SongButton(SongButton::New) => self.add_song(text),
-            Id::SongButton(SongButton::Rename) => match self.editor.rename_song(None, text) {
-                Ok(true) => self.edited(),
-                Ok(false) => {}
-                Err(e) => self.message = e,
-            },
+            Id::SongButton(SongButton::Rename) => {
+                let outcome = self.editor.rename_song(None, text);
+                self.edit_outcome(outcome);
+            }
             Id::KitText(key) => self.commit_kit_text(key, text),
             _ => {}
         }

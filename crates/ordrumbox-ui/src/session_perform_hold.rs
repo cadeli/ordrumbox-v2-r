@@ -92,20 +92,22 @@ impl Session {
     /// last again and again. Refused, with a message, unless a pattern plays.
     fn hold_stutter(&mut self, stutter: Stutter) {
         let label = stutter.label();
-        if !self.is_playing() || self.is_song_mode() {
-            self.tell(format!("Stutter {label}: held while a pattern plays (Space plays)"));
+        if !self.is_perform_live(|| format!("Stutter {label}: held while a pattern plays")) {
             return;
         }
         let every = stutter.length_ticks();
         let is_held = self.playback.change_perform(&self.editor, every, |queue, at| {
             at.inspect(|&at| queue.hold_stutter(stutter, at)).is_some()
         });
-        if is_held {
-            self.tell(format!(
+        // Before the first pass is heard there is no stretch to repeat yet.
+        self.tell(if is_held {
+            format!(
                 "Stutter {label}: {} again and again, while held; a click, to the loop's start",
                 stutter.description()
-            ));
-        }
+            )
+        } else {
+            format!("Stutter {label}: the pattern is only starting, hold it again")
+        });
     }
 
     /// `stutter` let go: it stops on the next tick of its grid.

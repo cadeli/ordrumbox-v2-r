@@ -8,6 +8,7 @@
 //! `=> "newKey" | "oldKey"`. Both are read; only the first is written.
 
 use crate::json::{Object, Value};
+use crate::wording::first_of;
 use std::ops::RangeInclusive;
 
 /// A Rust type that one JSON field maps to.
@@ -133,11 +134,7 @@ impl std::fmt::Display for Issue {
 /// there is one, else how many and the first; `None` when there is none.
 #[must_use]
 pub fn issues_line(file: &str, issues: &[Issue]) -> Option<String> {
-    match issues {
-        [] => None,
-        [only] => Some(format!("{file}: {only}")),
-        [first, ..] => Some(format!("{file}: {} problems, first: {first}", issues.len())),
-    }
+    first_of(issues, "problem").map(|told| format!("{file}: {told}"))
 }
 
 /// Why a record did not take `value` for a field: a number it cannot hold, or another type.

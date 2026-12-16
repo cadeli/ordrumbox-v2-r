@@ -6,6 +6,23 @@ use std::time::Instant;
 
 impl Session {
     /// After an edit: remember to save, show what happened.
+    /// What an edit of the library came to: marked edited when it changed
+    /// something, its refusal said; whether it changed something.
+    pub(super) fn edit_outcome(&mut self, outcome: Result<bool, String>) -> bool {
+        match outcome {
+            Ok(changed) => {
+                if changed {
+                    self.edited();
+                }
+                changed
+            }
+            Err(e) => {
+                self.message = e;
+                false
+            }
+        }
+    }
+
     pub(super) fn edited(&mut self) {
         self.saving.library.touch();
         self.refresh_synths();
@@ -76,7 +93,7 @@ impl Session {
             }
             Err(e) => {
                 self.saving.library_failed();
-                self.save_failed(format!("library not saved: {}: {e}", path.display()));
+                self.save_failed(store::failed("library not saved", &path, e));
                 false
             }
         }

@@ -254,13 +254,22 @@ impl PerformQueue {
 }
 
 impl Session {
+    /// Whether a Perform control acts: only while a pattern plays (not a
+    /// song). Else what it would do, `refusal`, is said with how to start one.
+    pub(super) fn is_perform_live(&mut self, refusal: impl FnOnce() -> String) -> bool {
+        let is_live = self.is_playing() && !self.is_song_mode();
+        if !is_live {
+            self.tell(format!("{} (Space plays)", refusal()));
+        }
+        is_live
+    }
+
     /// A trigger pressed: started on the next beat of the pattern playing,
     /// else armed for its next loop; pressed again, stopped on the next beat,
     /// or called off before it is heard. Refused, with a message, unless a pattern plays.
     pub(super) fn trigger_perform(&mut self, trigger: Trigger) {
         let label = trigger.label();
-        if !self.is_playing() || self.is_song_mode() {
-            self.tell(format!("{label}: plays from the next beat of a pattern playing (Space plays)"));
+        if !self.is_perform_live(|| format!("{label}: plays from the next beat of a pattern playing")) {
             return;
         }
         let press = self.playback.change_perform(&self.editor, TICK, |queue, at| queue.toggle(trigger, at));

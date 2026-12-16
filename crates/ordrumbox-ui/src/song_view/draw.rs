@@ -3,6 +3,7 @@
 use super::*;
 use crate::scale::Scale;
 use ordrumbox_core::automation::STEPS_PER_MEASURE;
+use ordrumbox_core::wording::count_label;
 
 /// Draw the song (the strip is panel items).
 pub fn draw(canvas: &mut Canvas, view: &SongView, layout: &SongLayout) {
@@ -70,8 +71,8 @@ fn draw_song(canvas: &mut Canvas, view: &SongView, layout: &SongLayout) {
     let total = view.song_measures();
     // The song's own tempo, which it plays at (the header's knob in this panel).
     let bpm = ordrumbox_core::num::text(song.bpm);
-    let plural = if total == 1 { "" } else { "s" };
-    let meta = format!("{}  {total} measure{plural}  plays at {bpm} BPM", song.name);
+    let measures = count_label(total, "measure");
+    let meta = format!("{}  {measures}  plays at {bpm} BPM", song.name);
     canvas.text(title, g.y, &fit(&meta, g.right() - title, s), s, theme::text());
     let page = Page::new(view, layout, total);
     super::ruler::draw(canvas, view, layout, &page);

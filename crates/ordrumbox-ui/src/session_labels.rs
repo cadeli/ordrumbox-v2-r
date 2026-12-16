@@ -1,5 +1,7 @@
 //! Short texts the session's modules put in menus and toasts.
 
+use ordrumbox_core::wording::count_label;
+
 /// `beat 2.3`: a cursor position.
 pub fn beat_label(beat: i32, step: i32) -> String {
     format!("beat {}.{}", beat + 1, step + 1)
@@ -16,23 +18,18 @@ pub fn modal_help(keys: &[(&str, &str)]) -> String {
         .join("   ")
 }
 
-/// `3 notes`.
-pub fn notes_label(count: usize) -> String {
-    format!("{count} note{}", if count == 1 { "" } else { "s" })
-}
-
 /// What an edit of a zone did: `copied 3 notes — tracks 1-2, beats 1-2`,
 /// `deleted 3 notes — …`, with `zone` saying where.
 pub fn zone_message(done: ZoneEdit, count: usize, zone: &str) -> String {
-    format!("{} {} — {zone}", done.verb(), notes_label(count))
+    format!("{} {} — {zone}", done.verb(), count_label(count, "note"))
 }
 
 /// What a paste or a move placed: `pasted 3 notes`, or what was left out
 /// and why (`left_out`: `past the pattern`).
 pub fn placed_message(done: ZoneEdit, placed: usize, dropped: usize, left_out: &str) -> String {
     match dropped {
-        0 => format!("{} {}", done.verb(), notes_label(placed)),
-        dropped => format!("{} {}, {dropped} {left_out} left out", done.verb(), notes_label(placed)),
+        0 => format!("{} {}", done.verb(), count_label(placed, "note")),
+        dropped => format!("{} {}, {dropped} {left_out} left out", done.verb(), count_label(placed, "note")),
     }
 }
 

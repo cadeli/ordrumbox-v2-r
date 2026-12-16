@@ -96,7 +96,7 @@ impl Session {
         if known.as_ref() != Some(&all)
             && let Err(e) = store::save_setting(&settings, DEMOS_KEY, known_to_json(&all))
         {
-            self.status.push(format!("settings not saved: {}: {e}", settings.display()));
+            self.status.push(store::failed("settings not saved", &settings, e));
         }
     }
 }
