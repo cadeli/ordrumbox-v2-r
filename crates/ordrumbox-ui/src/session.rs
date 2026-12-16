@@ -90,6 +90,8 @@ mod session_header;
 mod session_hints;
 #[path = "session_history.rs"]
 mod session_history;
+#[path = "session_instrument_menu.rs"]
+mod session_instrument_menu;
 #[path = "session_labels.rs"]
 mod session_labels;
 #[path = "session_lane.rs"]

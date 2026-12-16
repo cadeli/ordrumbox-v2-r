@@ -13,7 +13,7 @@ use ordrumbox_logic::UndoStep;
 
 use super::session_cartridge::{fx_switch, fx_type_updates};
 use super::session_panel::{NoteTarget, history_label};
-use super::{Session, session_grid};
+use super::{Session, session_instrument_menu};
 use crate::editors::{self, KNOB_BAR};
 use crate::menu::Command;
 use crate::menu_action::InstrumentAction;
@@ -233,9 +233,9 @@ impl Session {
     /// track's instrument): the categories of the instruments that have samples.
     pub(super) fn instrument_menu(&mut self, current: &str, rect: crate::panel::Rect) {
         let sampled = self.sampled_instruments();
-        let lines = session_grid::category_lines_where(|id| sampled.contains(id));
+        let lines = session_instrument_menu::category_lines_where(|id| sampled.contains(id));
         let title = format!("Instrument: {current}");
-        let search = session_grid::instrument_lines_where(|id| sampled.contains(id));
+        let search = session_instrument_menu::instrument_lines_where(|id| sampled.contains(id));
         let menu = Dropdown::menu(Id::InstrumentMenu, rect.x, rect.y + rect.h, title, lines).with_search(search, None);
         self.chrome.widgets.open_dropdown(menu);
     }

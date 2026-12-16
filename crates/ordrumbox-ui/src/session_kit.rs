@@ -3,7 +3,7 @@
 
 use super::session_confirm::Pending;
 use super::session_types::MainEditor;
-use super::{Session, session_grid};
+use super::{Session, session_instrument_menu};
 use crate::font;
 use crate::kits::KitSet;
 use crate::menu_action::InstrumentAction;
@@ -293,10 +293,10 @@ impl Session {
     /// categories, as the track's Rename menu has them.
     pub(super) fn kit_instrument_menu(&mut self, sample: usize, rect: Rect) {
         let Some(s) = self.kits.sample(self.kit_index, sample) else { return };
-        let lines = session_grid::category_lines();
+        let lines = session_instrument_menu::category_lines();
         let title = format!("{}: {}", file_name(&s.path), s.key.as_deref().unwrap_or(NO_INSTRUMENT));
         let menu = Dropdown::menu(Id::KitInstrumentMenu(sample), rect.x, rect.y + rect.h, title, lines)
-            .with_search(session_grid::instrument_lines_where(|_| true), None);
+            .with_search(session_instrument_menu::instrument_lines_where(|_| true), None);
         self.chrome.widgets.open_dropdown(menu);
     }
 
