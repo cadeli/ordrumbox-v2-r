@@ -149,7 +149,7 @@ struct Block<'a> {
 impl<'a> Block<'a> {
     fn new(p: &SynthPatch, sample_rate: f64, source: &'a [f32]) -> Self {
         let (pan_left, pan_right) = crate::equal_power_pan(within(p.pan, -1.0, 1.0));
-        let q = within(p.filter_q, crate::SYNTH_MIN_Q, crate::SYNTH_MAX_Q);
+        let q = within(p.filter_q, crate::MIN_SYNTH_Q, crate::MAX_SYNTH_Q);
         let layer_count = p.unison_count.clamp(1, MAX_UNISON);
         let matrix = Matrix::new(&p.matrix);
         let lfo_wave = |lfo: &SynthLfo, is_bypassed: bool, source| {
@@ -195,7 +195,7 @@ impl<'a> Block<'a> {
             noise_weights: tap_weights(p.noise_filter_type),
             noise_coefficients: coefficients(
                 cutoff_coefficient(p.noise_filter_freq, sample_rate),
-                1.0 / within(p.noise_filter_q, crate::SYNTH_MIN_Q, crate::SYNTH_MAX_Q),
+                1.0 / within(p.noise_filter_q, crate::MIN_SYNTH_Q, crate::MAX_SYNTH_Q),
             ),
             detune_ratios: p.osc_detune.map(cents_ratio),
             envelope: modulated_adsr(&at_rest, p.envelope, ENV_SLOTS),
@@ -445,7 +445,8 @@ impl SynthVoice {
         let late = if b.has_late { b.matrix.late(&self.sources) } else { LateMods::default() };
         let filter_open = late[Late::FilterOpen];
         let filter_env_amount = modulated(mods, p.filter_env_amount, Slot::FilterEnvAmount).max(0.0);
-        let cutoff = self.cutoff(p, mods, &env, (filter_env_amount, filter_open), (time, t));
+        let opening = filter_path::Opening { envelope_amount: filter_env_amount, open: filter_open };
+        let cutoff = self.cutoff(p, mods, &env, opening, filter_path::NoteClock { time, since_start: t });
 
         let mut gains = [0.0; 3];
         for ((gain, base), slot) in gains.iter_mut().zip(p.osc_gain).zip(GAIN_SLOTS) {
@@ -459,7 +460,7 @@ impl SynthVoice {
                 self.glide_semitones = 0.0;
             }
         }
-        let frequencies = self.frequencies(p, b, mods, &mut gains, (&late, bend));
+        let frequencies = self.frequencies(p, b, mods, &mut gains, sources::Bend { late: &late, ratio: bend });
         // After the matrix and the shape, which may raise a gain: off stays silent.
         for (gain, is_off) in gains.iter_mut().zip(p.bypass.osc) {
             if is_off {

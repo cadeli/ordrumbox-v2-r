@@ -195,6 +195,7 @@ pub fn wave(phase: f64, wave: Wave) -> f64 {
 /// Deterministic pseudo-random value in [-1, 1) for cycle index `cycle`: the
 /// splitmix64 finalizer of the integer cycle (saturated to i64; NaN is cycle 0),
 /// its top 32 bits scaled to the range.
+#[must_use]
 pub fn sample_and_hold(cycle: f64) -> f64 {
     // `as` saturates and maps NaN to 0; the cast to u64 keeps the bits.
     let mut x = (cycle as i64) as u64;

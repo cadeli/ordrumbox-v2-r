@@ -117,7 +117,7 @@ mod tests {
 
     #[test]
     fn the_pitch_is_c3() {
-        assert!((table_pitch() - 130.812_782_650_299_3).abs() < 1e-9);
+        assert!((table_pitch() - ordrumbox_dsp::C3_HZ).abs() < 1e-9);
     }
 
     #[test]

@@ -123,6 +123,7 @@ pub(crate) fn equal_power_pan(pan: f64) -> (f64, f64) {
 /// which `rem_euclid` rounds up to `period`, is `0`, so the result can index
 /// a buffer of `period` frames. NaN stays NaN.
 #[inline]
+#[must_use]
 pub(crate) fn wrap(x: f64, period: f64) -> f64 {
     let r = x.rem_euclid(period);
     if r == period { 0.0 } else { r }
@@ -157,11 +158,37 @@ pub const SEMITONES_PER_OCTAVE: f64 = 12.0;
 pub const CENTS_PER_OCTAVE: f64 = 1200.0;
 /// Highest frequency a filter cutoff can take, in Hz.
 pub const MAX_FILTER_FREQ: f64 = 20_000.0;
-/// Lowest and highest Q (resonance) of a synth's filters: the knob's range,
+/// Lowest Q (resonance) of a synth's filters: the bottom of the knob's
+/// range, and what the sound uses.
+pub const MIN_SYNTH_Q: f64 = 0.1;
+/// Highest Q (resonance) of a synth's filters: the top of the knob's range,
 /// and what the sound uses.
-pub const SYNTH_MIN_Q: f64 = 0.1;
-pub const SYNTH_MAX_Q: f64 = 24.0;
+pub const MAX_SYNTH_Q: f64 = 24.0;
 /// Lowest Q (resonance) a filter can take.
 pub const MIN_FILTER_Q: f64 = 0.707;
 /// Highest Q (resonance) a filter can take.
 pub const MAX_FILTER_Q: f64 = 18.707;
+/// The peak a kit sample is normalised to, dBFS: −3 dB. The engine's kits,
+/// the synth's level and the strip's clipper share it.
+pub const PEAK_DB: f64 = -3.0;
+/// [`PEAK_DB`] as a linear gain, `10^(−3 / 20)` (a `const` cannot call
+/// `powf`; a test ties the two).
+pub const PEAK_GAIN: f64 = 0.707_945_784_384_137_9;
+/// The pitch of C3, Hz: a synth note's ratio 1, and the pitch the
+/// wavetables and the vowels are made for.
+pub const C3_HZ: f64 = 130.812_782_650_299_3;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_peak_gain_is_the_peak_in_decibels() {
+        assert!((PEAK_GAIN - db_to_gain(PEAK_DB)).abs() < 1e-15);
+    }
+
+    #[test]
+    fn c3_is_nine_semitones_and_an_octave_under_a4() {
+        assert!((C3_HZ - 440.0 * 2f64.powf(-21.0 / 12.0)).abs() < 1e-9);
+    }
+}

@@ -4,7 +4,9 @@
 use crate::lfo::Wave;
 use crate::slope::{FilterMode, FilterSlope};
 
-/// What a line of the matrix modulates: one control each.
+/// What a line of the matrix modulates: one control each. What a full
+/// depth moves a target by, which some docs below give, is the table of
+/// depths of the synth's modulation (`synth/modulation.rs`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum MatrixTarget {
     #[default]
@@ -37,14 +39,17 @@ pub enum MatrixTarget {
     ModEnvDecay,
     ModEnvSustain,
     ModEnvRelease,
-    /// The width of an oscillator ([`SynthPatch::osc_width`]; half a cycle at full depth).
+    /// The width of oscillator 1 ([`SynthPatch::osc_width`]; half a cycle at full depth).
     Osc1Width,
+    /// The width of oscillator 2.
     Osc2Width,
+    /// The width of oscillator 3.
     Osc3Width,
     /// The clock of the console noise (8 kHz at full depth).
     NoiseRate,
-    /// The pitch envelope's offset (24 semitones at full depth) and its decay (0.25 s).
+    /// The pitch envelope's offset (24 semitones at full depth).
     PitchEnvAmount,
+    /// The pitch envelope's decay (0.25 s at full depth).
     PitchEnvDecay,
     /// How far oscillator 1 ring-modulates oscillator 2.
     Osc2Ring,
@@ -151,8 +156,9 @@ pub enum MatrixSource {
     /// The route is empty.
     #[default]
     Off,
-    /// LFO 1 and 2 at their own rate and wave, from -1 to 1, whatever they target.
+    /// LFO 1 at its own rate and wave, from -1 to 1, whatever it targets.
     Lfo1,
+    /// LFO 2, as LFO 1.
     Lfo2,
     /// The amplitude envelope, 0 to 1 (as it stood one sample ago).
     Envelope,
@@ -259,6 +265,12 @@ pub enum FilterEnvCurve {
 impl FilterEnvCurve {
     /// Every curve, each at its code.
     pub const ALL: [Self; 2] = [Self::Linear, Self::Octaves];
+
+    /// Its code: its place in [`Self::ALL`].
+    #[must_use]
+    pub const fn code(self) -> u8 {
+        self as u8
+    }
 }
 
 /// The second filter: a 12 dB/oct stage of its own, after the first or beside it.
@@ -287,6 +299,12 @@ pub enum Filter2Routing {
 impl Filter2Routing {
     /// Every routing, each at its code.
     pub const ALL: [Self; 2] = [Self::Serial, Self::Parallel];
+
+    /// Its code: its place in [`Self::ALL`].
+    #[must_use]
+    pub const fn code(self) -> u8 {
+        self as u8
+    }
 }
 
 /// How a track's notes share a voice.
@@ -305,6 +323,12 @@ pub enum VoiceMode {
 impl VoiceMode {
     /// Every mode, each at its code.
     pub const ALL: [Self; 3] = [Self::Poly, Self::Mono, Self::Legato];
+
+    /// Its code: its place in [`Self::ALL`].
+    #[must_use]
+    pub const fn code(self) -> u8 {
+        self as u8
+    }
 }
 
 /// Stages switched off (`bypass*` of the preset).
@@ -460,6 +484,15 @@ mod tests {
             assert_eq!(usize::from(source.code()), code);
         }
         for (code, mode) in NoiseMode::ALL.iter().enumerate() {
+            assert_eq!(usize::from(mode.code()), code);
+        }
+        for (code, curve) in FilterEnvCurve::ALL.iter().enumerate() {
+            assert_eq!(usize::from(curve.code()), code);
+        }
+        for (code, routing) in Filter2Routing::ALL.iter().enumerate() {
+            assert_eq!(usize::from(routing.code()), code);
+        }
+        for (code, mode) in VoiceMode::ALL.iter().enumerate() {
             assert_eq!(usize::from(mode.code()), code);
         }
     }

@@ -24,7 +24,7 @@ pub(super) struct Filter2Stage {
 impl Filter2Stage {
     pub(super) fn new(filter: &Filter2, sample_rate: f64) -> Self {
         let g = cutoff_coefficient(filter.freq, sample_rate);
-        let k = 1.0 / within(filter.q, crate::SYNTH_MIN_Q, crate::SYNTH_MAX_Q);
+        let k = 1.0 / within(filter.q, crate::MIN_SYNTH_Q, crate::MAX_SYNTH_Q);
         Self {
             weights: tap_weights(filter.mode),
             freq: filter.freq,

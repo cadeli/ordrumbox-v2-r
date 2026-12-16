@@ -121,7 +121,7 @@ fn osc_frequencies(vcos: [Option<&Value>; 3], note_ratio: f64) -> [f64; 3] {
         }
         let octave = clamp(number_or(get(vco, "octave"), 0.0), OCTAVE_RANGE.0, OCTAVE_RANGE.1);
         let semitones = clamp(number_or(get(vco, "semitone"), 0.0), SEMITONE_RANGE.0, SEMITONE_RANGE.1);
-        C3_FREQ * note_ratio.max(MIN_NOTE_RATIO) * 2.0_f64.powf(octave + semitones / SEMITONES_PER_OCTAVE)
+        ordrumbox_dsp::C3_HZ * note_ratio.max(MIN_NOTE_RATIO) * 2.0_f64.powf(octave + semitones / SEMITONES_PER_OCTAVE)
     })
 }
 

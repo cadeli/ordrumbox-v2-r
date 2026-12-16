@@ -70,7 +70,7 @@ impl Stage {
         Self {
             mode: filter_mode(Some(kind)),
             fc,
-            k: 1.0 / q.clamp(ordrumbox_dsp::SYNTH_MIN_Q, ordrumbox_dsp::SYNTH_MAX_Q),
+            k: 1.0 / q.clamp(ordrumbox_dsp::MIN_SYNTH_Q, ordrumbox_dsp::MAX_SYNTH_Q),
             is_steep: slope.is_steep(),
         }
     }
@@ -160,7 +160,7 @@ pub fn filters_response(
 pub fn filter_now(draft: &Object, time: f64, bpm: f64) -> (String, f64, f64, FilterSlope, Option<(f64, f64)>) {
     let base = SynthPatch::default();
     let freq_range = |f: f64| f.clamp(ordrumbox_dsp::MIN_FILTER_FREQ, ordrumbox_dsp::MAX_FILTER_FREQ);
-    let q_range = |q: f64| q.clamp(ordrumbox_dsp::SYNTH_MIN_Q, ordrumbox_dsp::SYNTH_MAX_Q);
+    let q_range = |q: f64| q.clamp(ordrumbox_dsp::MIN_SYNTH_Q, ordrumbox_dsp::MAX_SYNTH_Q);
     let kind = text(draft, "filter.type").unwrap_or(FILTER_TYPES[0]).to_owned();
     let slope = number(draft, "filter.slope").map_or(base.filter_slope, FilterSlope::from_db_per_octave);
     let cutoff = freq_range(number(draft, "filter.freq").unwrap_or(base.filter_freq));

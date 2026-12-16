@@ -45,7 +45,7 @@ pub(super) const RECIPES: [Recipe; 11] = [
 
 /// The pitch the vowels' formants are placed for, Hz: C3. A note played
 /// higher moves its formants up with it, as a wavetable does.
-const VOWEL_PITCH: f64 = 130.812_782_650_299_3;
+const VOWEL_PITCH: f64 = crate::C3_HZ;
 /// The formants F1, F2 and F3 of a, e, i, o and u, Hz.
 const VOWELS: [[f64; 3]; 5] = [
     [730.0, 1090.0, 2440.0],

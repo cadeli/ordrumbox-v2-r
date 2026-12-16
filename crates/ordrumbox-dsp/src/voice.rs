@@ -9,7 +9,7 @@
 use std::f32::consts::FRAC_PI_2;
 
 use crate::region::{Grid, Points, Region};
-use crate::sample::SampleBuffer;
+use crate::sample::{SampleBuffer, cubic_read};
 
 /// Attack ramp.
 const ATTACK_SECONDS: f32 = 0.005;
@@ -374,11 +374,10 @@ impl SampleVoice {
                 }
                 position = span.wrap(position, FORWARD);
             }
-            let (mut in_l, mut in_r) =
-                (SampleBuffer::read(buffer.left(), position), SampleBuffer::read(right_channel, position));
+            let (mut in_l, mut in_r) = (cubic_read(buffer.left(), position), cubic_read(right_channel, position));
             if FADE && let Some((partner, mix)) = span.crossfade(position, FORWARD) {
-                in_l += (SampleBuffer::read(buffer.left(), partner) - in_l) * mix;
-                in_r += (SampleBuffer::read(right_channel, partner) - in_r) * mix;
+                in_l += (cubic_read(buffer.left(), partner) - in_l) * mix;
+                in_r += (cubic_read(right_channel, partner) - in_r) * mix;
             }
             let (in_l, in_r) = (in_l * gain, in_r * gain);
             *out_l += ll * in_l + rl * in_r;

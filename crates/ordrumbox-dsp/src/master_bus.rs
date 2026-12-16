@@ -1,14 +1,23 @@
-//! The master bus: pre-gain, a
-//! peak compressor with soft knee and make-up gain, a one-pole low cut and
-//! high cut, the master gain, then a soft limit to ±1:
-//! untouched under 0.9, rounded above.
+//! The master bus: pre-gain, a peak compressor with soft knee and make-up
+//! gain, a one-pole low cut and high cut, the master gain, then a soft limit
+//! to ±1: untouched under 0.9, rounded above.
 
 use std::f64::consts::PI;
 
 use crate::denormal::FLUSH;
 use crate::{db_to_gain, gain_to_db};
+
 /// Level from which the output limit bends toward ±1.
 const LIMIT_KNEE: f64 = 0.9;
+/// A peak under this is silence to the compressor, which reads it as
+/// [`SILENCE_DB`] (the logarithm of 0 is minus infinity).
+const SILENCE_PEAK: f64 = 1e-10;
+/// The level the compressor gives silence, dB.
+const SILENCE_DB: f64 = -100.0;
+/// The highest cutoff of the low cut and the high cut, as a share of the
+/// sample rate (under Nyquist), and their lowest, Hz.
+const CUTOFF_SHARE_MAX: f64 = 0.45;
+const CUTOFF_MIN_HZ: f64 = 0.1;
 
 /// `x` unchanged within ±[`LIMIT_KNEE`], then bent smoothly (same slope at
 /// the knee) toward ±1, never reached.
@@ -58,16 +67,17 @@ impl MasterSettings {
     }
 }
 
+/// The state of the master bus. A pair is `[left, right]`.
 #[derive(Debug, Clone, Default)]
 pub struct MasterBus {
     sample_rate: f64,
-    env_db: f64,
-    hp_y_l: f64,
-    hp_x_prev_l: f64,
-    hp_y_r: f64,
-    hp_x_prev_r: f64,
-    lp_y_l: f64,
-    lp_y_r: f64,
+    /// The compressor's gain, dB (0 or less).
+    envelope_db: f64,
+    /// The low cut's last output and last input.
+    low_cut_y: [f64; 2],
+    low_cut_x: [f64; 2],
+    /// The high cut's last output.
+    high_cut_y: [f64; 2],
 }
 
 /// The compressor's gain reduction in dB (positive) for a level `input_db`:
@@ -87,6 +97,8 @@ pub fn gain_reduction(input_db: f64, threshold: f64, ratio: f64, knee: f64) -> f
 }
 
 impl MasterBus {
+    /// A silent bus at `sample_rate`.
+    #[must_use]
     pub fn new(sample_rate: f32) -> Self {
         Self { sample_rate: f64::from(sample_rate), ..Self::default() }
     }
@@ -94,12 +106,9 @@ impl MasterBus {
     /// Forget the low cut's and the high cut's state, so that a sound cut
     /// dead (a PANIC) leaves no thump behind.
     pub fn clear(&mut self) {
-        self.hp_x_prev_l = 0.0;
-        self.hp_y_l = 0.0;
-        self.hp_x_prev_r = 0.0;
-        self.hp_y_r = 0.0;
-        self.lp_y_l = 0.0;
-        self.lp_y_r = 0.0;
+        self.low_cut_x = [0.0; 2];
+        self.low_cut_y = [0.0; 2];
+        self.high_cut_y = [0.0; 2];
     }
 
     /// Process the stereo bus in place.
@@ -123,29 +132,25 @@ impl MasterBus {
 
     /// Pre-gain, compressor, low cut and high cut on one frame.
     #[inline]
-    fn chain(&mut self, c: &Chain, mut x_l: f64, mut x_r: f64) -> (f64, f64) {
-        x_l *= c.pre_gain;
-        x_r *= c.pre_gain;
+    fn chain(&mut self, c: &Chain, x_l: f64, x_r: f64) -> (f64, f64) {
+        let mut x = [x_l * c.pre_gain, x_r * c.pre_gain];
 
-        let peak = x_l.abs().max(x_r.abs());
-        let peak_db = if peak > 1e-10 { gain_to_db(peak) } else { -100.0 };
+        let peak = x[0].abs().max(x[1].abs());
+        let peak_db = if peak > SILENCE_PEAK { gain_to_db(peak) } else { SILENCE_DB };
         let target = -gain_reduction(peak_db, c.threshold, c.ratio, c.knee);
-        let coeff = if target < self.env_db { c.att_coeff } else { c.rel_coeff };
-        self.env_db = coeff * self.env_db + (1.0 - coeff) * target;
-        let comp = db_to_gain(self.env_db);
-        x_l *= comp * c.makeup;
-        x_r *= comp * c.makeup;
+        let keep = if target < self.envelope_db { c.attack_keep } else { c.release_keep };
+        self.envelope_db = keep * self.envelope_db + (1.0 - keep) * target;
+        let gain = db_to_gain(self.envelope_db) * c.makeup;
 
-        self.hp_y_l = c.hp_a * (self.hp_y_l + x_l - self.hp_x_prev_l);
-        self.hp_x_prev_l = x_l;
-        x_l = self.hp_y_l;
-        self.hp_y_r = c.hp_a * (self.hp_y_r + x_r - self.hp_x_prev_r);
-        self.hp_x_prev_r = x_r;
-        x_r = self.hp_y_r;
-
-        self.lp_y_l = c.lp_a * x_l + (1.0 - c.lp_a) * self.lp_y_l;
-        self.lp_y_r = c.lp_a * x_r + (1.0 - c.lp_a) * self.lp_y_r;
-        (self.lp_y_l, self.lp_y_r)
+        for (((x, low_y), low_x), high_y) in
+            x.iter_mut().zip(&mut self.low_cut_y).zip(&mut self.low_cut_x).zip(&mut self.high_cut_y)
+        {
+            *x *= gain;
+            *low_y = c.low_cut_a * (*low_y + *x - *low_x);
+            *low_x = *x;
+            *high_y = c.high_cut_a * *low_y + (1.0 - c.high_cut_a) * *high_y;
+        }
+        (self.high_cut_y[0], self.high_cut_y[1])
     }
 
     /// The end of every frame, bypassed or not: denormals flushed, the
@@ -154,13 +159,13 @@ impl MasterBus {
     fn output(&mut self, mut x_l: f64, mut x_r: f64, master: f64, l: &mut f32, r: &mut f32) {
         if x_l.abs() < FLUSH {
             x_l = 0.0;
-            self.hp_y_l = 0.0;
-            self.lp_y_l = 0.0;
+            self.low_cut_y[0] = 0.0;
+            self.high_cut_y[0] = 0.0;
         }
         if x_r.abs() < FLUSH {
             x_r = 0.0;
-            self.hp_y_r = 0.0;
-            self.lp_y_r = 0.0;
+            self.low_cut_y[1] = 0.0;
+            self.high_cut_y[1] = 0.0;
         }
         *l = soft_limit(x_l * master) as f32;
         *r = soft_limit(x_r * master) as f32;
@@ -176,30 +181,33 @@ struct Chain {
     knee: f64,
     makeup: f64,
     pre_gain: f64,
-    hp_a: f64,
-    lp_a: f64,
-    att_coeff: f64,
-    rel_coeff: f64,
+    /// The one-pole coefficients of the low cut and the high cut.
+    low_cut_a: f64,
+    high_cut_a: f64,
+    /// The share of the compressor's gain kept each sample, falling
+    /// (attack) and rising (release).
+    attack_keep: f64,
+    release_keep: f64,
 }
 
 impl Chain {
-    fn new(s: &MasterSettings, sr: f64) -> Self {
-        let attack = f64::from(s.attack).max(0.0001);
-        let release = f64::from(s.release).max(0.001);
-        let lowcut = f64::from(s.lowcut).min(sr * 0.45).max(0.1);
-        let hp_rc = 1.0 / (2.0 * PI * lowcut);
-        let hicut = f64::from(s.hicut).min(sr * 0.45).max(0.1);
-        let lp_rc = 1.0 / (2.0 * PI * hicut);
+    /// The chain of `s`, already [`MasterSettings::clamped`], at
+    /// `sample_rate`.
+    fn new(s: &MasterSettings, sample_rate: f64) -> Self {
+        let period = 1.0 / sample_rate;
+        let time_constant =
+            |hz: f32| 1.0 / (2.0 * PI * f64::from(hz).clamp(CUTOFF_MIN_HZ, sample_rate * CUTOFF_SHARE_MAX));
+        let (low_cut_rc, high_cut_rc) = (time_constant(s.lowcut), time_constant(s.hicut));
         Self {
             threshold: f64::from(s.threshold),
-            ratio: f64::from(s.ratio).max(1.0),
-            knee: f64::from(s.knee).max(0.0),
+            ratio: f64::from(s.ratio),
+            knee: f64::from(s.knee),
             makeup: db_to_gain(f64::from(s.makeup)),
             pre_gain: db_to_gain(f64::from(s.pre_gain)),
-            hp_a: hp_rc / (hp_rc + 1.0 / sr),
-            lp_a: (1.0 / sr) / (lp_rc + 1.0 / sr),
-            att_coeff: crate::pole_keep(attack, sr),
-            rel_coeff: crate::pole_keep(release, sr),
+            low_cut_a: low_cut_rc / (low_cut_rc + period),
+            high_cut_a: period / (high_cut_rc + period),
+            attack_keep: crate::pole_keep(f64::from(s.attack), sample_rate),
+            release_keep: crate::pole_keep(f64::from(s.release), sample_rate),
         }
     }
 }

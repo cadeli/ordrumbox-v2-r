@@ -3,10 +3,12 @@
 
 use std::f64::consts::FRAC_1_SQRT_2;
 
-/// Q of the two stages of a 4-pole Butterworth: at the default Q (0.707)
+/// Q of the first stage of a 4-pole Butterworth: at the default Q (0.707)
 /// the 24 dB/oct lowpass and highpass are flat up to the cutoff.
 const BUTTERWORTH_Q1: f64 = 0.541_196_100_146_197;
+/// Q of the second stage of a 4-pole Butterworth.
 const BUTTERWORTH_Q2: f64 = 1.306_562_964_876_376_5;
+
 /// How steeply a filter cuts: 12 dB per octave (one stage), or 24 (two in
 /// series). The same as `ordrumbox_core::FilterSlope`, which a track's file
 /// holds; this one a synth preset's.
@@ -65,7 +67,7 @@ impl FilterMode {
     }
 
     /// The mode a strip's `filter_mode` setting stands for: the nearest code,
-    /// the notch above the last.
+    /// the notch above the last (NaN is the notch).
     #[must_use]
     pub fn from_setting(setting: f64) -> Self {
         if setting < 0.5 {

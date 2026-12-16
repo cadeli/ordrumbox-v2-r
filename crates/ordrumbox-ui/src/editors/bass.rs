@@ -104,7 +104,7 @@ const RESONANCE: BassControl = BassControl {
     path: "filter.Q",
     label: "Q",
     format: Format::Fmt,
-    spec: Spec::knob(ordrumbox_dsp::SYNTH_MIN_Q, ordrumbox_dsp::SYNTH_MAX_Q, 0.1, 1.0),
+    spec: Spec::knob(ordrumbox_dsp::MIN_SYNTH_Q, ordrumbox_dsp::MAX_SYNTH_Q, 0.1, 1.0),
     unit: "",
     help: "how much the filter rings at its cutoff",
 };

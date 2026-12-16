@@ -1,12 +1,13 @@
-//! A track's channel strip: a stereo
-//! TPT state-variable filter (12 dB/oct, or two in series for 24 dB/oct),
-//! a compressor, saturation, a bitcrusher, a hard clipper, a Freeverb reverb (with a pre-delay, a spring's dispersion and a
-//! gate), a delay (tape wow, ping-pong), then volume and compensated
-//! equal-power pan.
+//! A track's channel strip: a stereo TPT state-variable filter (12 dB/oct,
+//! or two in series for 24 dB/oct), a compressor, saturation, a bitcrusher,
+//! a hard clipper, a Freeverb reverb (with a pre-delay, a spring's
+//! dispersion and a gate), a delay (tape wow, ping-pong), then volume and
+//! compensated equal-power pan.
 //!
 //! The settings added since the first version default to what it did, so
-//! the fixtures play them unset. The reverb's tunings follow the sample rate (Freeverb's lengths are
-//! given at 44.1 kHz), and the `tape` saturation is asymmetric.
+//! the fixtures play them unset. The reverb's tunings follow the sample rate
+//! (Freeverb's lengths are given at 44.1 kHz), and the `tape` saturation is
+//! asymmetric.
 //!
 //! The reverb and delay memories are allocated by [`Strip::new`];
 //! [`Strip::process`] never allocates.
@@ -22,16 +23,19 @@ use stages::{mix_out, saturate};
 
 mod blocks;
 mod curves;
-
-pub use blocks::DelayMode;
-pub use curves::Saturation;
 mod lines;
 mod stages;
 
-const COMB_TUNINGS_L: [usize; 8] = [1116, 1188, 1277, 1356, 1422, 1491, 1557, 1617];
-const COMB_TUNINGS_R: [usize; 8] = [1139, 1211, 1300, 1379, 1445, 1514, 1580, 1640];
-const ALLPASS_TUNINGS_L: [usize; 4] = [556, 441, 341, 225];
-const ALLPASS_TUNINGS_R: [usize; 4] = [579, 464, 364, 248];
+pub use blocks::DelayMode;
+pub use curves::Saturation;
+
+/// The lengths of Freeverb's eight comb filters, frames at
+/// [`TUNING_RATE`], left then right (the right a little longer, for width).
+const COMB_TUNINGS: [[usize; 8]; 2] =
+    [[1116, 1188, 1277, 1356, 1422, 1491, 1557, 1617], [1139, 1211, 1300, 1379, 1445, 1514, 1580, 1640]];
+/// The lengths of Freeverb's four allpass filters, frames at
+/// [`TUNING_RATE`], left then right.
+const ALLPASS_TUNINGS: [[usize; 4]; 2] = [[556, 441, 341, 225], [579, 464, 364, 248]];
 /// Rate the Freeverb tunings are given at.
 const TUNING_RATE: f64 = 44_100.0;
 /// Longest reverb pre-delay, seconds.
@@ -56,7 +60,7 @@ const CRUSH_OCTAVES: f64 = 5.0;
 const CLIP_DRIVE_DB: f64 = 18.0;
 /// The hard clipper's ceiling: −3 dBFS, the peak of a kit sample, so the
 /// clipper adds density, not peak level.
-const CLIP_CEILING: f64 = 0.707_945_784_384_137_9;
+const CLIP_CEILING: f64 = crate::PEAK_GAIN;
 /// Longest delay the line holds, seconds: the `delay_*_seconds` range and a
 /// tenth of a second more (`as` widens an `f32`: exact).
 const DELAY_SECONDS: f64 = StripSettings::MAX.delay_left_seconds as f64 + 0.1;
@@ -143,7 +147,7 @@ audio_params! {
     }
 }
 
-/// State of one strip.
+/// State of one strip. A pair is `[left, right]`.
 #[derive(Debug, Clone)]
 pub struct Strip {
     sample_rate: f64,
@@ -151,19 +155,16 @@ pub struct Strip {
     /// (24 dB/oct only).
     filter: [Svf; 2],
     filter_steep: [Svf; 2],
-    combs_l: [Comb; 8],
-    combs_r: [Comb; 8],
-    allpass_l: [Allpass; 4],
-    allpass_r: [Allpass; 4],
+    combs: [[Comb; COMB_TUNINGS[0].len()]; 2],
+    allpasses: [[Allpass; ALLPASS_TUNINGS[0].len()]; 2],
     predelay: DelayLine,
     dispersion: [Dispersion; DISPERSION_STAGES],
     /// Frames the gate stays open, and its gain.
     gate_hold_frames: f64,
     gate_gain: f64,
-    delay_l: DelayLine,
-    delay_r: DelayLine,
-    delay_filter_l: f64,
-    delay_filter_r: f64,
+    delay: [DelayLine; 2],
+    /// The one-pole lowpass of each delay line's feedback.
+    delay_filter: [f64; 2],
     /// Phase of the wow, cycles.
     wow_phase: f64,
     /// Phase of the bitcrusher's sample and hold, samples (a new one at 1),
@@ -182,25 +183,21 @@ impl Strip {
     /// A silent strip at `sample_rate` (allocates its reverb and delay memories).
     pub fn new(sample_rate: f32) -> Self {
         let sample_rate = f64::from(sample_rate);
-        let delay_len = (DELAY_SECONDS * sample_rate.max(DELAY_MIN_RATE)).ceil() as usize;
+        let delay_len = whole_frames((DELAY_SECONDS * sample_rate.max(DELAY_MIN_RATE)).ceil());
         // The same reverb times at any rate.
-        let tuned = |len: usize| ((len as f64 * sample_rate / TUNING_RATE).round() as usize).max(1);
+        let tuned = |len: usize| whole_frames((len as f64 * sample_rate / TUNING_RATE).round()).max(1);
         Self {
             sample_rate,
             filter: [Svf::default(); 2],
             filter_steep: [Svf::default(); 2],
-            combs_l: COMB_TUNINGS_L.map(|len| Comb::new(tuned(len))),
-            combs_r: COMB_TUNINGS_R.map(|len| Comb::new(tuned(len))),
-            allpass_l: ALLPASS_TUNINGS_L.map(|len| Allpass::new(tuned(len))),
-            allpass_r: ALLPASS_TUNINGS_R.map(|len| Allpass::new(tuned(len))),
-            predelay: DelayLine::new((PREDELAY_SECONDS * sample_rate).ceil() as usize + 2),
+            combs: COMB_TUNINGS.map(|side| side.map(|len| Comb::new(tuned(len)))),
+            allpasses: ALLPASS_TUNINGS.map(|side| side.map(|len| Allpass::new(tuned(len)))),
+            predelay: DelayLine::new(whole_frames((PREDELAY_SECONDS * sample_rate).ceil()) + 2),
             dispersion: [Dispersion::default(); DISPERSION_STAGES],
             gate_hold_frames: 0.0,
             gate_gain: 0.0,
-            delay_l: DelayLine::new(delay_len),
-            delay_r: DelayLine::new(delay_len),
-            delay_filter_l: 0.0,
-            delay_filter_r: 0.0,
+            delay: [DelayLine::new(delay_len), DelayLine::new(delay_len)],
+            delay_filter: [0.0; 2],
             wow_phase: 0.0,
             crush_phase: 1.0,
             crush_hold: [0.0; 2],
@@ -299,6 +296,13 @@ impl Strip {
     }
 }
 
+/// A number of frames, already rounded, as a length: `as` saturates a
+/// negative or NaN value to 0, which `new` never gives (a rate and the
+/// tunings are positive).
+fn whole_frames(frames: f64) -> usize {
+    frames as usize
+}
+
 #[cfg(test)]
 mod tests {
     use std::f64::consts::TAU;
@@ -306,8 +310,16 @@ mod tests {
     use super::blocks::COMP_MAKEUP_SHARE;
     use super::*;
 
+    /// The sample rate of the tests.
+    const RATE: f32 = 48_000.0;
+
+    /// The energy of `s`, the sum of its squares.
+    fn energy(s: &[f32]) -> f64 {
+        s.iter().map(|x| f64::from(*x).powi(2)).sum()
+    }
+
     fn run(settings: &StripSettings, input: &[f32]) -> (Vec<f32>, Vec<f32>) {
-        let mut strip = Strip::new(48_000.0);
+        let mut strip = Strip::new(RATE);
         let (mut l, mut r) = (vec![0.0; input.len()], vec![0.0; input.len()]);
         strip.process(settings, None, input, input, &mut l, &mut r);
         (l, r)
@@ -319,16 +331,14 @@ mod tests {
         let (l, r) = run(&StripSettings::default(), &input);
         assert_eq!(l, r);
         // 20 kHz lowpass at 48 kHz: the energy stays.
-        let energy = |s: &[f32]| s.iter().map(|x| x * x).sum::<f32>();
         assert!((energy(&l) / energy(&input) - 1.0).abs() < 0.2);
     }
 
     /// Gain in dB of the strip on a sine of `freq` Hz, measured once settled.
     fn gain_db(settings: &StripSettings, freq: f64) -> f64 {
-        let input: Vec<f32> = (0..24_000).map(|i| (TAU * freq * f64::from(i) / 48_000.0).sin() as f32).collect();
+        let input: Vec<f32> = (0..24_000).map(|i| (TAU * freq * f64::from(i) / f64::from(RATE)).sin() as f32).collect();
         let (l, _) = run(settings, &input);
-        let energy = |s: &[f32]| s[12_000..].iter().map(|x| f64::from(*x).powi(2)).sum::<f64>();
-        10.0 * (energy(&l) / energy(&input)).log10()
+        crate::gain_to_db((energy(&l[12_000..]) / energy(&input[12_000..])).sqrt())
     }
 
     #[test]
@@ -405,7 +415,7 @@ mod tests {
     #[test]
     fn the_clipper_holds_its_ceiling_and_aliases_less_than_a_plain_clip() {
         // A loud 5 kHz sine, driven 18 dB into the ceiling.
-        let rate = 48_000.0;
+        let rate = f64::from(RATE);
         let frames = 4_800;
         let freq = 5_000.0;
         let input: Vec<f32> = (0..frames).map(|i| (0.7 * (TAU * freq * f64::from(i) / rate).sin()) as f32).collect();
@@ -417,7 +427,7 @@ mod tests {
 
         // Energy away from the harmonics of 5 kHz (odd ones fold back
         // between them), against a plain clip of the same drive.
-        let gain = 10_f64.powf(CLIP_DRIVE_DB / 20.0) / CLIP_CEILING;
+        let gain = crate::db_to_gain(CLIP_DRIVE_DB) / CLIP_CEILING;
         let plain: Vec<f64> = input.iter().map(|&x| (f64::from(x) * gain).clamp(-1.0, 1.0) * CLIP_CEILING).collect();
         let ours: Vec<f64> = l.iter().map(|&x| f64::from(x)).collect();
         let alias = |signal: &[f64]| -> f64 {
@@ -439,9 +449,9 @@ mod tests {
 
     #[test]
     fn reverb_times_follow_the_sample_rate() {
-        let at = |rate: f32| Strip::new(rate).combs_l[0].len();
-        assert_eq!(at(44_100.0), COMB_TUNINGS_L[0]);
-        assert_eq!(at(88_200.0), 2 * COMB_TUNINGS_L[0]);
+        let at = |rate: f32| Strip::new(rate).combs[0][0].len();
+        assert_eq!(at(44_100.0), COMB_TUNINGS[0][0]);
+        assert_eq!(at(88_200.0), 2 * COMB_TUNINGS[0][0]);
     }
 
     #[test]
@@ -491,9 +501,7 @@ mod tests {
             delay_mix: 1.0,
             ..StripSettings::default()
         };
-        let mut strip = Strip::new(48_000.0);
-        let (mut l, mut r) = (vec![0.0; input.len()], vec![0.0; input.len()]);
-        strip.process(&settings, None, &input, &input, &mut l, &mut r);
+        let (l, r) = run(&settings, &input);
         // The dry hit is on both sides; then 480 left, 960 right, 1440 left.
         let echo = |s: &[f32], at: usize| s[at - 5..at + 5].iter().fold(0.0f32, |m, x| m.max(x.abs()));
         assert!(echo(&l, 480) > 0.1 && echo(&r, 480) < 1e-6);
@@ -521,7 +529,7 @@ mod tests {
 
     /// `input` through a fresh strip with `key` as its sidechain.
     fn run_keyed(settings: &StripSettings, key: &[f32], input: &[f32]) -> Vec<f32> {
-        let mut strip = Strip::new(48_000.0);
+        let mut strip = Strip::new(RATE);
         let (mut l, mut r) = (vec![0.0; input.len()], vec![0.0; input.len()]);
         strip.process(settings, Some(key), input, input, &mut l, &mut r);
         l
@@ -580,7 +588,7 @@ mod tests {
             StripSettings { filter_on: 0.0, comp_mix: 1.0, comp_threshold_db: -12.0, ..StripSettings::default() };
         let (l, _) = run(&comp, &quiet);
         // -40 dBFS is far under the knee: only the make-up gain (4.5 dB).
-        let makeup = 10_f64.powf(12.0 * 0.75 * COMP_MAKEUP_SHARE / 20.0);
+        let makeup = crate::db_to_gain(12.0 * 0.75 * COMP_MAKEUP_SHARE);
         assert!((f64::from(l[4_799]) / 0.01 - makeup).abs() < 1e-4, "{}", l[4_799]);
 
         let loud = vec![1.0_f32; 48_000];

@@ -29,7 +29,7 @@ use ordrumbox_test_support::{asset_text, correlation, fixture_text, min_max, pea
 
 const RATE: f64 = 48_000.0;
 /// The pitch of ratio 1, Hz.
-const C3: f64 = 130.812_782_650_299_3;
+const C3: f64 = ordrumbox_dsp::C3_HZ;
 /// Frames of the spectra: 0.34 s, 2.9 Hz a bin.
 const WINDOW: usize = 16_384;
 /// Where the steady part of a held note starts, frames.

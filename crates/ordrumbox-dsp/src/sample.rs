@@ -1,5 +1,6 @@
 //! A decoded sample: one or two channels of `f32` at the file's sample rate.
 
+/// The channels of a sample and its rate.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct SampleBuffer {
     left: Vec<f32>,
@@ -10,6 +11,7 @@ pub struct SampleBuffer {
 }
 
 impl SampleBuffer {
+    /// A mono buffer of `samples`.
     #[must_use]
     pub fn mono(samples: Vec<f32>, sample_rate: u32) -> Self {
         Self { left: samples, right: None, sample_rate }
@@ -53,11 +55,13 @@ impl SampleBuffer {
         (self.left, self.right, self.sample_rate)
     }
 
+    /// The number of frames, the length of each channel.
     #[must_use]
     pub fn frames(&self) -> usize {
         self.left.len()
     }
 
+    /// Whether the sample has a right channel of its own.
     #[must_use]
     pub fn is_stereo(&self) -> bool {
         self.right.is_some()
@@ -91,29 +95,29 @@ impl SampleBuffer {
             .find(|&i| crosses(i))
             .map_or(seconds, |i| i as f64 / rate)
     }
+}
 
-    /// Value at a fractional frame position, 4-point cubic (Catmull-Rom)
-    /// interpolation; silence outside the buffer.
-    #[inline]
-    pub(crate) fn read(channel: &[f32], position: f64) -> f32 {
-        let index = position.floor();
-        let frac = (position - index) as f32;
-        // Saturating: a position far out of the buffer reads silence.
-        let first = (index as i64).saturating_sub(1);
-        let [y0, y1, y2, y3] = match usize::try_from(first).map(|first| channel.get(first..first.saturating_add(4))) {
-            // Inside the buffer, the four points in one slice.
-            Ok(Some(&[y0, y1, y2, y3])) => [y0, y1, y2, y3],
-            // At its edges (or before it), silence where there is no frame.
-            _ => std::array::from_fn(|offset| {
-                let i = first.saturating_add(offset as i64);
-                usize::try_from(i).map_or(0.0, |i| channel.get(i).copied().unwrap_or(0.0))
-            }),
-        };
-        let c1 = 0.5 * (y2 - y0);
-        let c2 = y0 - 2.5 * y1 + 2.0 * y2 - 0.5 * y3;
-        let c3 = 0.5 * (y3 - y0) + 1.5 * (y1 - y2);
-        ((c3 * frac + c2) * frac + c1) * frac + y1
-    }
+/// The value of `channel` at a fractional frame position, 4-point cubic
+/// (Catmull-Rom) interpolation; silence outside the channel.
+#[inline]
+pub(crate) fn cubic_read(channel: &[f32], position: f64) -> f32 {
+    let index = position.floor();
+    let frac = (position - index) as f32;
+    // Saturating: a position far out of the buffer reads silence.
+    let first = (index as i64).saturating_sub(1);
+    let [y0, y1, y2, y3] = match usize::try_from(first).map(|first| channel.get(first..first.saturating_add(4))) {
+        // Inside the buffer, the four points in one slice.
+        Ok(Some(&[y0, y1, y2, y3])) => [y0, y1, y2, y3],
+        // At its edges (or before it), silence where there is no frame.
+        _ => std::array::from_fn(|offset| {
+            let i = first.saturating_add(offset as i64);
+            usize::try_from(i).map_or(0.0, |i| channel.get(i).copied().unwrap_or(0.0))
+        }),
+    };
+    let c1 = 0.5 * (y2 - y0);
+    let c2 = y0 - 2.5 * y1 + 2.0 * y2 - 0.5 * y3;
+    let c3 = 0.5 * (y3 - y0) + 1.5 * (y1 - y2);
+    ((c3 * frac + c2) * frac + c1) * frac + y1
 }
 
 #[cfg(test)]
@@ -137,23 +141,25 @@ mod tests {
     #[test]
     fn cubic_read_hits_the_samples_and_stays_smooth() {
         let line = [0.0, 1.0, 2.0, 3.0, 4.0];
-        assert_eq!(SampleBuffer::read(&line, 2.0), 2.0);
-        assert!((SampleBuffer::read(&line, 2.5) - 2.5).abs() < 1e-6);
-        assert_eq!(SampleBuffer::read(&line, 10.0), 0.0);
-        assert_eq!(SampleBuffer::read(&line, -3.0), 0.0);
-        // Inside and at the edges, as reading each point apart, silence outside.
-        let point = |i: i64| usize::try_from(i).map_or(0.0, |i| line.get(i).copied().unwrap_or(0.0));
-        for tenth in -30..70 {
+        assert_eq!(cubic_read(&line, 2.0), 2.0);
+        assert!((cubic_read(&line, 2.5) - 2.5).abs() < 1e-6);
+        assert_eq!(cubic_read(&line, 10.0), 0.0);
+        assert_eq!(cubic_read(&line, -3.0), 0.0);
+        assert_eq!(cubic_read(&line, f64::MAX), 0.0);
+        assert_eq!(cubic_read(&line, f64::MIN), 0.0);
+        // Catmull-Rom's tangents are exact for a parabola, so between frames
+        // that have their four points it draws the parabola itself.
+        let parabola: Vec<f32> = (0..6_u8).map(|i| f32::from(i * i)).collect();
+        for tenth in 10..40 {
             let position = f64::from(tenth) / 10.0;
-            let index = position.floor() as i64;
-            let [y0, y1, y2, y3] = [point(index - 1), point(index), point(index + 1), point(index + 2)];
-            let frac = (position - position.floor()) as f32;
-            let c1 = 0.5 * (y2 - y0);
-            let c2 = y0 - 2.5 * y1 + 2.0 * y2 - 0.5 * y3;
-            let c3 = 0.5 * (y3 - y0) + 1.5 * (y1 - y2);
-            assert_eq!(SampleBuffer::read(&line, position), ((c3 * frac + c2) * frac + c1) * frac + y1, "{position}");
+            let exact = (position * position) as f32;
+            assert!((cubic_read(&parabola, position) - exact).abs() < 1e-4, "{position}");
         }
-        assert_eq!(SampleBuffer::read(&line, f64::MAX), 0.0);
-        assert_eq!(SampleBuffer::read(&line, f64::MIN), 0.0);
+        // No step at a frame, the edges included, where silence takes over.
+        for frame in -1..=6_i32 {
+            let at = f64::from(frame);
+            let (before, after) = (cubic_read(&parabola, at - 1e-9), cubic_read(&parabola, at));
+            assert!((before - after).abs() < 1e-4, "{frame}: {before} then {after}");
+        }
     }
 }

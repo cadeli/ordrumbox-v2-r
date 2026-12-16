@@ -4,20 +4,39 @@
 
 use super::*;
 
+/// What opens a voice's filter this sample, besides the matrix.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Opening {
+    /// The depth of the filter envelope, 0 or more.
+    pub(super) envelope_amount: f64,
+    /// `filter.open`: a share of the way to the top.
+    pub(super) open: f64,
+}
+
+/// When a sample of a note plays, seconds.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct NoteClock {
+    /// On the engine clock.
+    pub(super) time: f64,
+    /// From the note's start.
+    pub(super) since_start: f64,
+}
+
 impl SynthVoice {
     /// The filter cutoff of this sample, Hz: the patch's, moved by the matrix,
-    /// opened (or closed, inverted) by the filter envelope at `filter_env_amount`,
-    /// and opened by `filter_open` (a share of the way to the top); `time` on
-    /// the engine clock, `t` from the note's start.
+    /// opened (or closed, inverted) by the filter envelope and opened by
+    /// `filter.open` ([`Opening`]).
     #[inline]
     pub(super) fn cutoff(
         &mut self,
         p: &SynthPatch,
         mods: &Mods,
         env: &Adsr,
-        (filter_env_amount, filter_open): (f64, f64),
-        (time, t): (f64, f64),
+        opening: Opening,
+        clock: NoteClock,
     ) -> f64 {
+        let Opening { envelope_amount: filter_env_amount, open: filter_open } = opening;
+        let NoteClock { time, since_start: t } = clock;
         let mut cutoff = modulated(mods, p.filter_freq, Slot::Filter);
         if !p.bypass.filter_env
             && filter_env_amount > SILENT
@@ -103,7 +122,7 @@ impl SynthVoice {
     pub(super) fn filter(&mut self, b: &Block, mods: &Mods, x: [f64; 2], cutoff: f64, is_swept: bool) -> [f64; 2] {
         let is_modulated = is_swept || is_moved(mods, Slot::Filter) || is_moved(mods, Slot::FilterQ);
         let stages = if is_modulated {
-            let q = within(modulated(mods, b.q, Slot::FilterQ), crate::SYNTH_MIN_Q, crate::SYNTH_MAX_Q);
+            let q = within(modulated(mods, b.q, Slot::FilterQ), crate::MIN_SYNTH_Q, crate::MAX_SYNTH_Q);
             FilterStages::new(cutoff_coefficient(cutoff, b.sample_rate), 1.0 / q, b.filter_mode, b.is_steep)
         } else {
             b.filter_stages

@@ -4,8 +4,19 @@
 
 use ordrumbox_dsp::lfo::Wave;
 use ordrumbox_dsp::slope::{FilterMode, FilterSlope};
+use ordrumbox_dsp::strip::{DelayMode, Saturation};
 use ordrumbox_dsp::synth::patch::{Adsr, MATRIX_SIZE, MatrixRoute, MatrixSource, MatrixTarget, SynthBypass, SynthLfo};
 use ordrumbox_dsp::{MasterSettings, StripSettings, SynthPatch};
+
+/// A strip setting's value for the code of a mode (`FilterMode::code`…).
+fn code(code: u8) -> f32 {
+    f32::from(code)
+}
+
+/// The depth of an LFO route to an oscillator's octave: 300 cents, as a
+/// share of the 1200 cents ([`ordrumbox_dsp::CENTS_PER_OCTAVE`]) an amount
+/// of 1 moves.
+const OCTAVE_WOBBLE: f64 = 0.3 * 1000.0 / 1200.0;
 
 /// Settings changed from a quantum on: `(quantum, change)`.
 pub type StripChange = (usize, fn(&mut StripSettings));
@@ -53,7 +64,7 @@ pub const STRIP_CASES: &[StripCase] = &[
         changes: &[(0, |s| {
             s.cutoff = 800.0;
             s.q = 2.0;
-            s.filter_mode = 0.0;
+            s.filter_mode = code(FilterMode::Lowpass.code());
         })],
     },
     StripCase {
@@ -64,7 +75,7 @@ pub const STRIP_CASES: &[StripCase] = &[
         changes: &[(0, |s| {
             s.cutoff = 2000.0;
             s.q = 0.707;
-            s.filter_mode = 1.0;
+            s.filter_mode = code(FilterMode::Highpass.code());
         })],
     },
     StripCase {
@@ -75,7 +86,7 @@ pub const STRIP_CASES: &[StripCase] = &[
         changes: &[(0, |s| {
             s.cutoff = 1000.0;
             s.q = 5.0;
-            s.filter_mode = 2.0;
+            s.filter_mode = code(FilterMode::Bandpass.code());
         })],
     },
     StripCase {
@@ -86,7 +97,7 @@ pub const STRIP_CASES: &[StripCase] = &[
         changes: &[(0, |s| {
             s.cutoff = 1000.0;
             s.q = 1.0;
-            s.filter_mode = 3.0;
+            s.filter_mode = code(FilterMode::Notch.code());
         })],
     },
     StripCase {
@@ -95,7 +106,7 @@ pub const STRIP_CASES: &[StripCase] = &[
         frames: 8192,
         input: (1, 2, 1.0),
         changes: &[(0, |s| {
-            s.saturation_type = 0.0;
+            s.saturation_type = code(Saturation::Tanh.code());
             s.saturation_drive = 4.0;
             s.saturation_output = 0.925;
             s.saturation_mix = 1.0;
@@ -107,7 +118,7 @@ pub const STRIP_CASES: &[StripCase] = &[
         frames: 8192,
         input: (1, 2, 1.0),
         changes: &[(0, |s| {
-            s.saturation_type = 1.0;
+            s.saturation_type = code(Saturation::HardClip.code());
             s.saturation_drive = 7.0;
             s.saturation_output = 0.85;
             s.saturation_mix = 1.0;
@@ -119,7 +130,7 @@ pub const STRIP_CASES: &[StripCase] = &[
         frames: 8192,
         input: (1, 2, 1.0),
         changes: &[(0, |s| {
-            s.saturation_type = 2.0;
+            s.saturation_type = code(Saturation::Tape.code());
             s.saturation_drive = 2.2;
             s.saturation_output = 0.97;
             s.saturation_mix = 1.0;
@@ -157,7 +168,7 @@ pub const STRIP_CASES: &[StripCase] = &[
         changes: &[(0, |s| {
             s.delay_left_seconds = 0.03;
             s.delay_right_seconds = 0.03;
-            s.delay_mode = 0.0;
+            s.delay_mode = code(DelayMode::Slap.code());
             s.delay_mix = 0.5;
         })],
     },
@@ -169,7 +180,7 @@ pub const STRIP_CASES: &[StripCase] = &[
         changes: &[(0, |s| {
             s.delay_left_seconds = 0.02001;
             s.delay_right_seconds = 0.03;
-            s.delay_mode = 2.0;
+            s.delay_mode = code(DelayMode::PingPong.code());
             s.delay_mix = 0.7;
         })],
     },
@@ -207,8 +218,8 @@ pub const STRIP_CASES: &[StripCase] = &[
         changes: &[(0, |s| {
             s.cutoff = 3000.0;
             s.q = 4.0;
-            s.filter_mode = 0.0;
-            s.saturation_type = 0.0;
+            s.filter_mode = code(FilterMode::Lowpass.code());
+            s.saturation_type = code(Saturation::Tanh.code());
             s.saturation_drive = 2.5;
             s.saturation_output = 0.96;
             s.saturation_mix = 1.0;
@@ -218,7 +229,7 @@ pub const STRIP_CASES: &[StripCase] = &[
             s.reverb_mix = 0.5;
             s.delay_left_seconds = 0.025;
             s.delay_right_seconds = 0.0375;
-            s.delay_mode = 1.0;
+            s.delay_mode = code(DelayMode::Tape.code());
             s.delay_mix = 0.4;
             s.volume = 1.5;
             s.pan = 0.5;
@@ -253,7 +264,7 @@ pub const STRIP_CASES: &[StripCase] = &[
                 s.delay_mix = 0.6;
             }),
             (40, |s| {
-                s.filter_mode = 1.0;
+                s.filter_mode = code(FilterMode::Highpass.code());
                 s.cutoff = 4000.0;
                 s.pan = 0.3;
                 s.delay_mix = 0.0;
@@ -366,7 +377,6 @@ fn base() -> SynthPatch {
         fm_amount: 0.0,
         fm_algorithm: 0.0,
         mod_envelope: Adsr { attack: 0.01, decay: 0.05, sustain: 0.3, release: 0.05 },
-        bypass: SynthBypass::default(),
         ..SynthPatch::default()
     }
 }
@@ -882,7 +892,7 @@ pub fn synth_cases() -> Vec<SynthCase> {
                 fm_amount: 0.1,
                 fm_algorithm: 1.0,
                 matrix: lfo_routes(&[
-                    (MatrixSource::Lfo1, MatrixTarget::Osc1Octave, 0.3 * 1000.0 / 1200.0),
+                    (MatrixSource::Lfo1, MatrixTarget::Osc1Octave, OCTAVE_WOBBLE),
                     (MatrixSource::Lfo2, MatrixTarget::Osc2Gain, 0.5),
                     (MatrixSource::ModEnvelope, MatrixTarget::FilterOpen, 1.0),
                 ]),
@@ -899,7 +909,7 @@ pub fn synth_cases() -> Vec<SynthCase> {
                 fm_amount: 0.2,
                 fm_algorithm: 2.0,
                 matrix: lfo_routes(&[
-                    (MatrixSource::Lfo1, MatrixTarget::Osc2Octave, 0.3 * 1000.0 / 1200.0),
+                    (MatrixSource::Lfo1, MatrixTarget::Osc2Octave, OCTAVE_WOBBLE),
                     (MatrixSource::Lfo2, MatrixTarget::Osc2Detune, 0.5),
                     (MatrixSource::ModEnvelope, MatrixTarget::Pitch, 1.0),
                 ]),
@@ -916,7 +926,7 @@ pub fn synth_cases() -> Vec<SynthCase> {
                 fm_amount: 0.30000000000000004,
                 fm_algorithm: 3.0,
                 matrix: lfo_routes(&[
-                    (MatrixSource::Lfo1, MatrixTarget::Osc3Octave, 0.3 * 1000.0 / 1200.0),
+                    (MatrixSource::Lfo1, MatrixTarget::Osc3Octave, OCTAVE_WOBBLE),
                     (MatrixSource::Lfo2, MatrixTarget::Osc2Octave, 0.5),
                     (MatrixSource::ModEnvelope, MatrixTarget::FmBoost, 1.0),
                 ]),

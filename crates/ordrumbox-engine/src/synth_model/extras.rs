@@ -78,7 +78,7 @@ pub const EXTRA_METAS: [Meta; 16] = [
     },
     Meta {
         default: FILTER2_Q_DEFAULT,
-        ..meta("filter2.Q", ordrumbox_dsp::SYNTH_MIN_Q, ordrumbox_dsp::SYNTH_MAX_Q, 0.1, "")
+        ..meta("filter2.Q", ordrumbox_dsp::MIN_SYNTH_Q, ordrumbox_dsp::MAX_SYNTH_Q, 0.1, "")
     },
     Meta { default: FILTER2_BALANCE_DEFAULT, ..meta("filter2.balance", 0.0, 1.0, 0.01, "") },
     Meta { label: Some("Delay"), ..meta("lfo.delay", 0.0, LFO_DELAY_MAX_SECONDS, 0.01, "s") },

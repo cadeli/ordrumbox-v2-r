@@ -26,11 +26,17 @@ pub(super) fn octaves_towards(cutoff: f64, end: f64, depth: f64) -> f64 {
     from * (depth * (end / from).ln()).exp()
 }
 
+/// The range a stage's coefficient `g` is kept in: past it the filter
+/// blows up or stops passing anything.
+const G_RANGE: (f64, f64) = (0.0001, 10.0);
+/// The range a stage's damping `k` is kept in (a Q of 20 to 0.1).
+const K_RANGE: (f64, f64) = (0.05, 10.0);
+
 /// The coefficients of a stage at coefficient `g` and damping `k`, which a
 /// modulation may have pushed out of range.
 #[inline]
 pub(super) fn coefficients(g: f64, k: f64) -> SvfCoeffs {
-    SvfCoeffs::new(within(g, 0.0001, 10.0), within(k, 0.05, 10.0))
+    SvfCoeffs::new(within(g, G_RANGE.0, G_RANGE.1), within(k, K_RANGE.0, K_RANGE.1))
 }
 
 /// The coefficients of the main filter's stages at one cutoff and damping:

@@ -5,10 +5,19 @@
 use super::*;
 use crate::CENTS_PER_OCTAVE;
 
+/// What moves the pitch of a voice this sample, besides detune and FM.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Bend<'a> {
+    /// The late values of the matrix (pitch, more FM).
+    pub(super) late: &'a LateMods,
+    /// The ratio of the pitch envelope and the glide.
+    pub(super) ratio: f64,
+}
+
 impl SynthVoice {
     /// The frequencies of the three oscillators for this sample, Hz: detune,
-    /// the ratio of the pitch envelope and the glide (`pitch_env`), FM and what the `late` values
-    /// of the matrix add (pitch, more FM), which also raise `gains` (shape).
+    /// the [`Bend`], FM and what the late values of the matrix add, which also
+    /// raise `gains` (shape).
     #[inline]
     pub(super) fn frequencies(
         &self,
@@ -16,8 +25,9 @@ impl SynthVoice {
         b: &Block,
         mods: &Mods,
         gains: &mut [f64; 3],
-        (late, pitch_env): (&LateMods, f64),
+        bend: Bend,
     ) -> [f64; 3] {
+        let Bend { late, ratio: pitch_env } = bend;
         let mut detuned = [0.0; 3];
         for (n, frequency) in detuned.iter_mut().enumerate() {
             let ratio = if is_moved(mods, DETUNE_SLOTS[n]) {
@@ -253,7 +263,7 @@ impl SynthVoice {
         let raw = self.noise_source(p, b, mods) * mix;
         let coefficients = if is_moved(mods, Slot::NoiseFreq) || is_moved(mods, Slot::NoiseQ) {
             let freq = modulated(mods, p.noise_filter_freq, Slot::NoiseFreq);
-            let q = within(modulated(mods, p.noise_filter_q, Slot::NoiseQ), crate::SYNTH_MIN_Q, crate::SYNTH_MAX_Q);
+            let q = within(modulated(mods, p.noise_filter_q, Slot::NoiseQ), crate::MIN_SYNTH_Q, crate::MAX_SYNTH_Q);
             coefficients(cutoff_coefficient(freq, b.sample_rate), 1.0 / q)
         } else {
             b.noise_coefficients

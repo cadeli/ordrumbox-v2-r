@@ -68,11 +68,13 @@ impl Strip {
             }
         }
         let (mut comb_l, mut comb_r) = (0.0, 0.0);
-        for (left, right) in self.combs_l.iter_mut().zip(&mut self.combs_r) {
+        let [combs_l, combs_r] = &mut self.combs;
+        for (left, right) in combs_l.iter_mut().zip(combs_r) {
             comb_l += left.process(input, v.damping, v.undamped, v.room);
             comb_r += right.process(input, v.damping, v.undamped, v.room);
         }
-        for (left, right) in self.allpass_l.iter_mut().zip(&mut self.allpass_r) {
+        let [allpasses_l, allpasses_r] = &mut self.allpasses;
+        for (left, right) in allpasses_l.iter_mut().zip(allpasses_r) {
             comb_l = left.process(comb_l);
             comb_r = right.process(comb_r);
         }
@@ -99,9 +101,10 @@ impl Strip {
     #[inline]
     pub(super) fn delay_stage(&mut self, d: &DelayBlock, l: f64, r: f64) -> (f64, f64) {
         let (send_l, send_r) = if d.mono_in { ((l + r) * 0.5, 0.0) } else { (l, r) };
+        let [delay_l, delay_r] = &mut self.delay;
         if !d.on {
-            self.delay_l.write(send_l);
-            self.delay_r.write(send_r);
+            delay_l.write(send_l);
+            delay_r.write(send_r);
             return (0.0, 0.0);
         }
         let wow = if d.wow_frames > 0.0 {
@@ -110,20 +113,21 @@ impl Strip {
         } else {
             0.0
         };
-        let delayed_l = self.delay_l.read(d.time_l_frames + wow);
-        let delayed_r = self.delay_r.read(d.time_r_frames + wow);
-        self.delay_filter_l += d.tone * (delayed_l - self.delay_filter_l);
-        self.delay_filter_r += d.tone * (delayed_r - self.delay_filter_r);
-        flush(&mut self.delay_filter_l);
-        flush(&mut self.delay_filter_r);
-        let fb_l = feedback(self.delay_filter_l * d.feedback);
-        let fb_r = feedback(self.delay_filter_r * d.feedback);
+        let delayed_l = delay_l.read(d.time_l_frames + wow);
+        let delayed_r = delay_r.read(d.time_r_frames + wow);
+        let [filter_l, filter_r] = &mut self.delay_filter;
+        *filter_l += d.tone * (delayed_l - *filter_l);
+        *filter_r += d.tone * (delayed_r - *filter_r);
+        flush(filter_l);
+        flush(filter_r);
+        let fb_l = feedback(*filter_l * d.feedback);
+        let fb_r = feedback(*filter_r * d.feedback);
         if d.ping_pong {
-            self.delay_l.write(send_l + fb_r);
-            self.delay_r.write(send_r + fb_l);
+            delay_l.write(send_l + fb_r);
+            delay_r.write(send_r + fb_l);
         } else {
-            self.delay_l.write(send_l + fb_l);
-            self.delay_r.write(send_r + fb_r);
+            delay_l.write(send_l + fb_l);
+            delay_r.write(send_r + fb_r);
         }
         (delayed_l * d.mix, delayed_r * d.mix)
     }

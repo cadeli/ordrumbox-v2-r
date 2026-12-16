@@ -161,7 +161,7 @@ impl DelayMode {
     }
 
     /// The mode a `delay_mode` setting stands for: the nearest code, the
-    /// ping-pong above the last.
+    /// ping-pong above the last (NaN is the ping-pong).
     #[must_use]
     pub fn from_setting(setting: f64) -> Self {
         if setting < 0.5 {

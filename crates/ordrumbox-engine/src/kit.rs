@@ -14,8 +14,9 @@ use crate::wav;
 
 pub mod edit;
 
-/// The peak level of a kit's samples, dB.
-pub const KIT_PEAK_DB: f64 = -3.0;
+/// The peak level of a kit's samples, dB: the dsp's peak, which the synth
+/// and the strip's clipper share.
+pub const KIT_PEAK_DB: f64 = ordrumbox_dsp::PEAK_DB;
 /// Decay used when a kit gives none, ms.
 pub const DEFAULT_DECAY_MS: f64 = 500.0;
 /// Attack used when a kit gives none, ms.

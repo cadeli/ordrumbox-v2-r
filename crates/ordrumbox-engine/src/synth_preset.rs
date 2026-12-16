@@ -26,14 +26,12 @@ pub use patch::{
 };
 pub(crate) use patch::{amp_adsr, filter_mode, filter2_routing};
 
-/// The pitch of ratio 1, Hz: C3.
-const C3_FREQ: f64 = 130.812_782_650_299_3;
 /// The lowest pitch ratio a note plays at: none at 0 or below.
 const MIN_NOTE_RATIO: f64 = 0.0001;
 /// The synth's level against a kit sample's: −3 dB, the peak a kit sample is
-/// normalised to ([`crate::kit::KIT_PEAK_DB`], which a test ties it to), so a
-/// synth note at full velocity peaks where a sample does.
-const SYNTH_TRIM: f64 = 0.707_945_784_384_137_9;
+/// normalised to ([`crate::kit::KIT_PEAK_DB`]), so a synth note at full
+/// velocity peaks where a sample does.
+const SYNTH_TRIM: f64 = ordrumbox_dsp::PEAK_GAIN;
 
 /// The oscillator waves, by code.
 pub const WAVES: [&str; 19] = ordrumbox_dsp::lfo::WAVE_NAMES;
@@ -367,12 +365,6 @@ mod tests {
     use ordrumbox_core::json;
     use ordrumbox_dsp::synth::patch::NOISE_RATE_DEFAULT;
 
-    #[test]
-    fn a_synth_note_peaks_where_a_kit_sample_does() {
-        let kit_peak = ordrumbox_core::num::db_to_gain(crate::kit::KIT_PEAK_DB);
-        assert!((SYNTH_TRIM - kit_peak).abs() < 1e-15, "{SYNTH_TRIM} against {kit_peak}");
-    }
-
     /// A note at `ratio` and `velocity`, in the centre, at 120 bpm.
     fn centred_note(ratio: f64, velocity: f64) -> SynthNote {
         SynthNote { ratio, velocity, pan: 0.0, bpm: 120.0 }
@@ -405,7 +397,7 @@ mod tests {
             &json::parse(r#"{"vco1":{"gain":0.5,"wave":"square","octave":-1}}"#).unwrap(),
             centred_note(2.0, 0.8),
         );
-        assert_eq!(patch.osc_freq, [C3_FREQ, 0.0, 0.0]);
+        assert_eq!(patch.osc_freq, [ordrumbox_dsp::C3_HZ, 0.0, 0.0]);
         assert_eq!(patch.osc_wave, [Wave::Square, Wave::Sine, Wave::Sine]);
         // 0.8 / 0.5 = 1.6, accented (×1.25), master volume 0.8, trimmed.
         assert!((patch.peak - 1.6 * 0.8 * 1.25 * SYNTH_TRIM).abs() < 1e-12);

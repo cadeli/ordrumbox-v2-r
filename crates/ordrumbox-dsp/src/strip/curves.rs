@@ -28,7 +28,7 @@ impl Saturation {
     }
 
     /// The curve a `saturation_type` setting stands for: the nearest code,
-    /// the tape above the last.
+    /// the tape above the last (NaN is the tape).
     #[must_use]
     pub fn from_setting(setting: f64) -> Self {
         if setting < 0.5 {
@@ -41,7 +41,7 @@ impl Saturation {
     }
 }
 
-/// `#shape`: drive, waveshape, dry/wet, output gain.
+/// The saturation of one sample: drive, waveshape, dry/wet, output gain.
 ///
 /// The `match` runs for every sample: the curve of a block never changes, so
 /// the branch is always the same one, and a loop per curve would triple the
