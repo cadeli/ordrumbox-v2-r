@@ -103,10 +103,15 @@ impl Session {
         let open = self.workspace == Workspace::PianoRoll;
         self.set_workspace(if open { Workspace::Grid } else { Workspace::PianoRoll });
         self.roll.top = None;
+        self.clear_roll_marks();
+    }
+
+    /// No zone, no selected note, no cursor and no gauge in the roll.
+    fn clear_roll_marks(&mut self) {
+        self.selection.roll_zone = None;
+        self.selection.selected = None;
         self.roll.cursor = None;
         self.roll.gauge = None;
-        self.selection.selected = None;
-        self.selection.roll_zone = None;
     }
 
     pub(super) fn roll_layout(&self, size: (i32, i32, Scale)) -> RollLayout {
@@ -203,12 +208,9 @@ impl Session {
             return;
         }
         self.selection.cursor = Some(StepAt { track: t, beat: 0, step: 0 });
-        self.selection.selected = None;
-        self.selection.roll_zone = None;
         self.selection.note_focus = Some(NoteFocus::Track(t));
-        self.roll.cursor = None;
         self.roll.top = None;
-        self.roll.gauge = None;
+        self.clear_roll_marks();
     }
 
     /// The note of track `t` at `step` on `row`.
@@ -317,11 +319,15 @@ impl Session {
         if button == Button::Left && self.roll_grip_press(size, x, y) {
             return true;
         }
+        // The note pressed, and whether on its right edge.
+        let pressed = match spot {
+            RollSpot::Cell { step, row } => drawn.or_else(|| self.roll_note_at(t, step, row).map(|n| (n, false))),
+            _ => None,
+        };
         // A press on a note of the zone may drag it: the zone stays.
         let on_zone_note = button == Button::Left
-            && matches!(spot, RollSpot::Cell { step, row } if drawn
-                .or_else(|| self.roll_note_at(t, step, row).map(|n| (n, false)))
-                .is_some_and(|(n, edge)| !edge && self.roll_zone().is_some_and(|z| self.roll_zone_holds_note(&z, n))));
+            && pressed
+                .is_some_and(|(n, edge)| !edge && self.roll_zone().is_some_and(|z| self.roll_zone_holds_note(&z, n)));
         if matches!(spot, RollSpot::Cell { .. }) && !on_zone_note {
             self.selection.roll_zone = None;
         }
@@ -333,7 +339,7 @@ impl Session {
             (RollSpot::Key(midi), Button::Left) => self.roll_play_key(t, midi),
             (RollSpot::Key(midi), Button::Right) => self.roll_key_menu(t, midi, x, y),
             (RollSpot::Cell { step, row }, Button::Left) => {
-                match drawn.or_else(|| self.roll_note_at(t, step, row).map(|n| (n, false))) {
+                match pressed {
                     // A press on the right edge of a note draws it out.
                     Some((n, true)) => self.roll_length_press(t, n, x, layout.cell),
                     // A press on a note: a drag, or a click when it does not move.
@@ -521,10 +527,7 @@ impl Session {
     /// Esc: no zone, no selection and no cursor, else back to the grid.
     pub fn roll_escape(&mut self) {
         if self.selection.selected.is_some() || self.roll.cursor.is_some() || self.selection.roll_zone.is_some() {
-            self.selection.roll_zone = None;
-            self.selection.selected = None;
-            self.roll.cursor = None;
-            self.roll.gauge = None;
+            self.clear_roll_marks();
         } else {
             self.toggle_piano_roll();
         }

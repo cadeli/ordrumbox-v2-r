@@ -20,7 +20,15 @@ use super::session_chrome::GridHold;
 use crate::editors::{self, LANES, Prop};
 use crate::menu_action::LaneAction;
 use crate::panel::{Dropdown, Id, Rect};
-use crate::view;
+use crate::view::{self, LaneGeometry};
+
+/// Where the lane of a track is: the grid's layout, the track's steps per
+/// beat and the lane's bars.
+struct LaneOf {
+    layout: view::Layout,
+    spb: i32,
+    geometry: LaneGeometry,
+}
 
 /// A press on the lane, held: the track and the setting it paints, and the
 /// last step painted and its value.
@@ -99,14 +107,24 @@ impl Session {
         }
     }
 
+    /// The lane the track editor shows in a window of `size`: its track,
+    /// the setting it paints, and where it is.
+    fn lane_target(&self, size: (i32, i32, Scale)) -> Option<(usize, &'static Prop, LaneOf)> {
+        let (t, prop) = (self.editor_track()?, self.lane_prop()?);
+        Some((t, prop, self.lane_of(size, t)?))
+    }
+
+    /// The lane of track `t` in a window of `size`, when the grid is shown.
+    fn lane_of(&self, size: (i32, i32, Scale), t: usize) -> Option<LaneOf> {
+        let layout = self.grid_layout(size)?;
+        let spb = self.track(t)?.steps_per_beat();
+        Some(LaneOf { geometry: layout.lane_geometry(spb), layout, spb })
+    }
+
     /// A press at `(x, y)` on the lane's bars: their notes take the value
     /// pressed, and a drag begins; whether it was the lane's.
     pub fn lane_press(&mut self, size: (i32, i32, Scale), x: i32, y: i32) -> bool {
-        let Some(layout) = self.grid_layout(size) else { return false };
-        let (Some(t), Some(prop)) = (self.editor_track(), self.lane_prop()) else { return false };
-        let Some(track) = self.track(t) else { return false };
-        let spb = track.steps_per_beat();
-        let geometry = layout.lane_geometry(spb);
+        let Some((t, prop, LaneOf { spb, geometry, .. })) = self.lane_target(size) else { return false };
         let Some(step) = geometry.step_at(x, y) else { return false };
         let value = lane_value(prop, geometry.fraction(y));
         self.editor.start_gesture();
@@ -119,10 +137,7 @@ impl Session {
     /// painted to the one under `(x, y)`; whether to redraw.
     pub(super) fn lane_drag_move(&mut self, size: (i32, i32, Scale), x: i32, y: i32) -> bool {
         let Some(GridHold::Lane(drag)) = self.chrome.grid_hold else { return false };
-        let Some(layout) = self.grid_layout(size) else { return false };
-        let Some(track) = self.track(drag.track) else { return false };
-        let spb = track.steps_per_beat();
-        let geometry = layout.lane_geometry(spb);
+        let Some(LaneOf { spb, geometry, .. }) = self.lane_of(size, drag.track) else { return false };
         let step = geometry.step_clamped(x);
         let value = lane_value(drag.prop, geometry.fraction(y));
         if (step, value) == (drag.step, drag.value) {
@@ -142,15 +157,13 @@ impl Session {
         if self.piano_roll_open() {
             return self.draw_roll_lane_tooltip(canvas, scale);
         }
-        let Some(layout) = self.grid_layout((canvas.width(), canvas.height(), scale)) else { return false };
-        let (Some(t), Some(prop)) = (self.editor_track(), self.lane_prop()) else { return false };
+        let size = (canvas.width(), canvas.height(), scale);
+        let Some((t, prop, LaneOf { layout, spb, geometry })) = self.lane_target(size) else { return false };
         let Some(track) = self.track(t) else { return false };
         let (x, y) = self.chrome.widgets.pointer;
-        let spb = track.steps_per_beat();
         let value = if let Some(GridHold::Lane(drag)) = self.chrome.grid_hold {
             lane_setting(prop, drag.value)
         } else {
-            let geometry = layout.lane_geometry(spb);
             let Some(step) = geometry.step_at(x, y) else { return false };
             let note = track.notes.iter().find(|n| absolute_step(n.beat, n.step, spb) == step);
             let Some(note) = note else { return false };
@@ -163,11 +176,8 @@ impl Session {
     /// A right press at `(x, y)` on the lane's bars: its menu opens; whether
     /// it was the lane's.
     pub fn grid_lane_menu(&mut self, size: (i32, i32, Scale), x: i32, y: i32) -> bool {
-        let Some(layout) = self.grid_layout(size) else { return false };
-        let (Some(t), Some(prop)) = (self.editor_track(), self.lane_prop()) else { return false };
-        let Some(track) = self.track(t) else { return false };
-        let spb = track.steps_per_beat();
-        let Some(step) = layout.lane_geometry(spb).step_at(x, y) else { return false };
+        let Some((t, prop, LaneOf { geometry, .. })) = self.lane_target(size) else { return false };
+        let Some(step) = geometry.step_at(x, y) else { return false };
         self.open_lane_menu(t, prop, step, x, y);
         true
     }

@@ -138,6 +138,15 @@ pub struct RollView<'a> {
     pub(crate) lane: usize,
 }
 
+/// The first step a page shows and the step after its last: `shown_beats`
+/// from beat `first_beat` (kept in the pattern), on a grid of `spb` steps
+/// per beat, ending with the pattern's `beat_count` beats.
+fn page_steps(spb: i32, first_beat: i32, shown_beats: i32, beat_count: i32) -> (i64, i64) {
+    let (spb, beat_count) = (i64::from(spb.max(1)), beat_count.max(1));
+    let start = i64::from(first_beat.clamp(0, beat_count - 1)) * spb;
+    (start, (start + i64::from(shown_beats) * spb).min(i64::from(beat_count) * spb))
+}
+
 /// A zone of the roll: steps `start_step..end_step`, rows `low_row..=high_row`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RollSpan {
@@ -155,9 +164,7 @@ impl RollView<'_> {
 
     /// First step shown, and the step after the last.
     pub fn page_steps(&self) -> (i64, i64) {
-        let spb = i64::from(self.track.steps_per_beat());
-        let start = i64::from(self.first_beat.clamp(0, self.beat_count - 1)) * spb;
-        (start, (start + i64::from(self.shown_beats) * spb).min(self.total_steps()))
+        page_steps(self.track.steps_per_beat(), self.first_beat, self.shown_beats, self.beat_count)
     }
 
     /// Whether note `n`, or one of its sub-positions, sounds on `step`: on
@@ -271,9 +278,7 @@ impl RollLayout {
         beat_count: i32,
     ) -> LaneGeometry {
         let spb = spb.max(1);
-        let beat_count = beat_count.max(1);
-        let start = i64::from(first_beat.clamp(0, beat_count - 1)) * i64::from(spb);
-        let end = (start + i64::from(shown_beats) * i64::from(spb)).min(i64::from(beat_count) * i64::from(spb));
+        let (start, end) = page_steps(spb, first_beat, shown_beats, beat_count);
         LaneGeometry::new(
             self.lane,
             self.lane_edge,
