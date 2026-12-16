@@ -37,6 +37,8 @@
   The keyboard's repeat no longer presses Shift+F5 to Shift+F9 again and again.
 
 ### Changed
+- **Second start**: the question asked when another orDrumbox is running is the system's own Yes/No dialog,
+  on Windows and macOS; on macOS its buttons were **Quit** and **Continue anyway**.
 - **Synth drive**: the drive (the filter's D fader, the BASS panel's Sat) is much stronger and keeps the level: the
   sound pushed up to +24 dB into the filter, and bent again after it, so that a bass filtered low still sounds
   driven, saws and squares included. It starts from the clean sound. Eight presets with a little drive have their
@@ -73,6 +75,8 @@
   hints say what the keys do: new lines in the style, once.
 
 ### Fixed
+- **Generation**: a pattern whose file holds an empty style (`"autoGenre": ""`) is made again (♫, **B**) in the
+  header's style, as one with no style, instead of a style drawn at random.
 - **Kit editor**: the kit's name in its title band keeps its width whatever the counts beside it say; it no
   longer grows or shrinks when a track changes sample.
 - **Synth editor**: the **USE ON** button keeps its width and its place, greyed out once the track plays the
