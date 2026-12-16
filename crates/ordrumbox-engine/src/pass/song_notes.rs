@@ -75,7 +75,7 @@ impl NoteLanes {
     pub(super) fn groove_beats(&self, note: &Hit, (groove, own_amount): (&Groove, f64)) -> f64 {
         match self.groove {
             Some(amount) if groove.is_straight() => Groove::swing(SWING_PAIR).timing_beats(note.step, amount),
-            amount => note.groove_beats(groove, amount.unwrap_or(own_amount)),
+            amount => groove.timing_beats(note.step, amount.unwrap_or(own_amount)),
         }
     }
 }
@@ -92,18 +92,7 @@ mod tests {
     }
 
     fn hit(step: i32, pitch: f64) -> Hit {
-        Hit {
-            track: 0,
-            source: Some(0),
-            beat: 0,
-            step,
-            grid_tick: 0,
-            is_repeat: false,
-            pitch,
-            velocity: 0.8,
-            pan: 0.0,
-            length_steps: 1.0,
-        }
+        Hit { source: Some(0), step, pitch, velocity: 0.8, ..Hit::default() }
     }
 
     #[test]

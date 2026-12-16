@@ -19,8 +19,8 @@
 
 use ordrumbox_core::instruments::catalog;
 use ordrumbox_core::names::normalize_name;
-use ordrumbox_core::pattern_engine::{Hit, expand_hits};
 use ordrumbox_core::steps::TICK;
+use ordrumbox_core::{Hit, expand_hits};
 use ordrumbox_core::{Pattern, Rng, Scales, Track, lfo};
 
 use ordrumbox_core::midi_keys::{C3_KEY, DRUM_CHANNEL};

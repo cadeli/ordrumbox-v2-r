@@ -78,7 +78,7 @@ fn every_note_becomes_an_event_on_its_frame() {
                     move |n| {
                         let track = &pattern.tracks[n.track];
                         let (groove, amount) = pattern.groove_of(track);
-                        let late = n.groove_beats(groove, amount) * f64::from(TICK);
+                        let late = groove.timing_beats(n.step, amount) * f64::from(TICK);
                         (((f64::from(tick) + late) * per_tick).round() as u64).min(pass.frames - 1)
                     },
                 )

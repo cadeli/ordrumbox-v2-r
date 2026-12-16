@@ -1,9 +1,54 @@
-//! What a hit sounds like once its track is applied: stereo position, playback ratio, groove.
+//! A hit: one note to play, and what it sounds like once its track is applied
+//! (stereo position, playback ratio, groove).
 
 use crate::groove::Groove;
 use crate::midi_keys::semitone_ratio;
-use crate::pattern_engine::Hit;
 use crate::track::Track;
+
+/// One note to play, as the player and the exporters read it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Hit {
+    /// Index of the track in `pattern.tracks`.
+    pub track: usize,
+    /// Index of the written note in `track.notes` that produced it; `None` for
+    /// a note the variation layer added.
+    pub source: Option<usize>,
+    /// Grid position of that note (a repeat or an arpeggio note keeps the
+    /// position of its source note: swing is decided by it).
+    pub beat: i32,
+    pub step: i32,
+    /// The tick of its place on the grid, before its note's shift and the
+    /// groove: where Perform's moves find it.
+    pub grid_tick: u32,
+    /// A repeat, an arpeggio note after the first or a euclidean onset of its
+    /// note, not the note itself.
+    pub is_repeat: bool,
+    /// Semitones, arpeggio offset included (track pitch not included).
+    pub pitch: f64,
+    pub velocity: f64,
+    pub pan: f64,
+    /// How long it is held, in steps of its track ([`Note::held_steps`]).
+    pub length_steps: f64,
+}
+
+impl Default for Hit {
+    /// A hit of the first track on the first step, as written by no note: pitch 0, full velocity, centred, one
+    /// step long.
+    fn default() -> Self {
+        Self {
+            track: 0,
+            source: None,
+            beat: 0,
+            step: 0,
+            grid_tick: 0,
+            is_repeat: false,
+            pitch: 0.0,
+            velocity: 1.0,
+            pan: 0.0,
+            length_steps: 1.0,
+        }
+    }
+}
 
 impl Hit {
     /// Stereo position: the mean of the note and track pans, floored to 0.01.
@@ -22,13 +67,6 @@ impl Hit {
         semitone_ratio(self.pitch + track.transpose)
     }
 
-    /// How late `groove` (the one its track plays, [`crate::Pattern::groove_of`]) plays the hit at
-    /// `amount`, in beats.
-    #[must_use]
-    pub fn groove_beats(&self, groove: &Groove, amount: f64) -> f64 {
-        groove.timing_beats(self.step, amount)
-    }
-
     /// The hit with the velocity `groove` gives its step at `amount`, kept within 0–1.
     #[must_use]
     pub fn grooved(&self, groove: &Groove, amount: f64) -> Self {
@@ -41,19 +79,8 @@ impl Hit {
 mod tests {
     use super::*;
 
-    fn note(beat_step: i32, pitch: f64, pan: f64) -> Hit {
-        Hit {
-            track: 0,
-            source: Some(0),
-            beat: 0,
-            step: beat_step,
-            grid_tick: 0,
-            is_repeat: false,
-            pitch,
-            velocity: 0.8,
-            pan,
-            length_steps: 1.0,
-        }
+    fn note(step: i32, pitch: f64, pan: f64) -> Hit {
+        Hit { source: Some(0), step, pitch, velocity: 0.8, pan, ..Hit::default() }
     }
 
     #[test]
@@ -72,12 +99,7 @@ mod tests {
     }
 
     #[test]
-    fn the_groove_pushes_and_accents_its_steps() {
-        let swung = Groove::swing(2);
-        assert_eq!(note(1, 0.0, 0.0).groove_beats(&swung, 0.33), 0.33);
-        assert_eq!(note(3, 0.0, 0.0).groove_beats(&swung, 0.33), 0.33);
-        assert_eq!(note(2, 0.0, 0.0).groove_beats(&swung, 0.33), 0.0);
-        assert_eq!(note(1, 0.0, 0.0).groove_beats(&Groove::default(), 0.5), 0.0);
+    fn the_groove_accents_its_steps() {
         let accent = Groove::preset("Accent").unwrap();
         assert_eq!(note(0, 0.0, 0.0).grooved(&accent, 1.0).velocity, 1.0, "0.8 + 0.5, kept to 1");
         assert!((note(1, 0.0, 0.0).grooved(&accent, 0.5).velocity - 0.65).abs() < 1e-12);

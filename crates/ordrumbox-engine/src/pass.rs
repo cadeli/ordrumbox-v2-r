@@ -262,7 +262,7 @@ pub fn build_pass(pattern: &Pattern, number: u64, rng: &mut Rng, context: PassCo
             }
             let track = &pattern.tracks[note.track];
             let (groove, amount) = pattern.groove_of(track);
-            let frame = note_frame(tick, groove_ticks(note.groove_beats(groove, amount)), per_tick, frames);
+            let frame = note_frame(tick, groove_ticks(groove.timing_beats(note.step, amount)), per_tick, frames);
             let note = &note.grooved(groove, amount);
             let lfo_semitones = lfo_semitones(track, context.first_tick + u64::from(tick));
             let Some(assigned) = context.sounds.get(note.track) else { continue };
@@ -357,15 +357,11 @@ pub fn build_preview(pattern: &Pattern, t: usize, note: Option<&Note>, context: 
     let Some(track) = pattern.tracks.get(t) else { return Pass::default() };
     let flat = Hit {
         track: t,
-        source: None,
-        beat: 0,
-        step: 0,
-        grid_tick: 0,
-        is_repeat: false,
         pitch: note.map_or(0.0, |n| n.pitch),
         velocity: note.map_or(track.volume, |n| n.velocity),
         pan: note.map_or(track.pan, |n| n.pan),
         length_steps: note.map_or(1.0, Note::held_steps),
+        ..Hit::default()
     };
     let mut patches = Vec::new();
     let voice = Voice { strip: t, lfo_semitones: lfo_semitones(track, context.first_tick), bpm };
@@ -409,18 +405,7 @@ mod tests {
 
     #[test]
     fn a_midi_note_lasts_the_steps_its_note_is_held() {
-        let hit = |length_steps| Hit {
-            track: 0,
-            source: Some(0),
-            beat: 0,
-            step: 0,
-            grid_tick: 0,
-            is_repeat: false,
-            pitch: 0.0,
-            velocity: 0.8,
-            pan: 0.0,
-            length_steps,
-        };
+        let hit = |length_steps| Hit { source: Some(0), velocity: 0.8, length_steps, ..Hit::default() };
         // 100 frames a tick: a step of 4 a beat is 24 ticks, of 3 a beat 32.
         let sixteenths = Track { steps_per_beat: 4, ..Track::default() };
         let triplets = Track { steps_per_beat: 3, ..Track::default() };

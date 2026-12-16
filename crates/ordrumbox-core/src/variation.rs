@@ -15,10 +15,11 @@ use std::collections::HashMap;
 use crate::arp::spanned;
 use crate::chance::Chance;
 use crate::drum_taxonomy::instrument_family;
+use crate::hit::Hit;
 use crate::json::Value;
 use crate::note::Note;
 use crate::num::round2;
-use crate::pattern_engine::{Hit, Hits};
+use crate::pattern_engine::Hits;
 use crate::retrigger_spacing::RetriggerSpacing;
 use crate::rng::Rng;
 use crate::scales::Scales;
@@ -381,15 +382,14 @@ fn remove_silenced(flat: &mut Hits, mut silenced: Vec<Slot>) {
 fn add(flat: &mut Hits, track_index: usize, from: &Hit, target: Target, velocity: f64) {
     flat.entry(target.tick).or_default().push(Hit {
         track: track_index,
-        source: None,
         beat: target.beat,
         step: target.beat_step,
         grid_tick: target.tick,
-        is_repeat: false,
         pitch: from.pitch,
         velocity,
         pan: from.pan,
         length_steps: from.length_steps,
+        ..Hit::default()
     });
 }
 
@@ -471,18 +471,7 @@ mod tests {
             auto_ghost_chance: Chance::new(1.0),
             ..Track::default()
         };
-        let hit = Hit {
-            track: 0,
-            source: Some(0),
-            beat: 0,
-            step: 0,
-            grid_tick: 0,
-            is_repeat: false,
-            pitch: 0.0,
-            velocity: 1.0,
-            pan: 0.0,
-            length_steps: 1.0,
-        };
+        let hit = Hit { source: Some(0), ..Hit::default() };
         let mut flat = Hits::from([(0, vec![hit])]);
         let target = Target { tick: 12, beat: 0, beat_step: 1 };
         let ops =

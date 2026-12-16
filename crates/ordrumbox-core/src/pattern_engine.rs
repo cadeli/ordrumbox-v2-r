@@ -10,6 +10,7 @@ use std::collections::{BTreeMap, HashSet};
 
 use crate::arp;
 use crate::euclidean;
+use crate::hit::Hit;
 use crate::note::{MIN_LENGTH_STEPS, Note};
 use crate::num::non_negative;
 use crate::pattern::Pattern;
@@ -18,32 +19,6 @@ use crate::scales::Scales;
 use crate::steps::{TICK, absolute_step, beat_ticks, position_to_tick, step_to_tick};
 use crate::track::Track;
 use crate::variation;
-
-/// One note to play, as the player and the exporters read it.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Hit {
-    /// Index of the track in `pattern.tracks`.
-    pub track: usize,
-    /// Index of the written note in `track.notes` that produced it; `None` for
-    /// a note the variation layer added.
-    pub source: Option<usize>,
-    /// Grid position of that note (a repeat or an arpeggio note keeps the
-    /// position of its source note: swing is decided by it).
-    pub beat: i32,
-    pub step: i32,
-    /// The tick of its place on the grid, before its note's shift and the
-    /// groove: where Perform's moves find it.
-    pub grid_tick: u32,
-    /// A repeat, an arpeggio note after the first or a euclidean onset of its
-    /// note, not the note itself.
-    pub is_repeat: bool,
-    /// Semitones, arpeggio offset included (track pitch not included).
-    pub pitch: f64,
-    pub velocity: f64,
-    pub pan: f64,
-    /// How long it is held, in steps of its track ([`Note::held_steps`]).
-    pub length_steps: f64,
-}
 
 /// The hits of one pass (the notes expanded into what plays), by tick (a beat is [`TICK`] ticks).
 pub type Hits = BTreeMap<u32, Vec<Hit>>;
