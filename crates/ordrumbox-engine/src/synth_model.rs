@@ -3,40 +3,44 @@
 //! one on or off does; the groups a control quietly switches on; the LFO
 //! modulation; and what the scope, the envelope and the filter curve plot.
 
-use crate::synth_preset::{MATRIX_SOURCE_LFO1, MATRIX_SOURCE_LFO2};
+mod choices;
+mod extras;
+mod filter_curve;
+mod implicit;
+mod matrix_lines;
+mod octave;
+mod power;
+mod preview;
+
+pub use choices::{
+    CHOICE_PATHS, FILTER_ENV_CURVE_LABELS, FILTER_SLOPES, FILTER2_ROUTING_LABELS, FM_ALGORITHM_LABELS, LFO_SYNCS,
+    NOISE_MODE_LABELS, VOICE_MODE_LABELS, choice_labels, choice_value, choices,
+};
+pub use extras::{EXTRA_METAS, SHORT_LABELS, SWITCHES, extra_default, extra_value};
+pub use filter_curve::{FilterNow, filter_now, filters_response};
+pub use implicit::implicit_enable;
+pub use matrix_lines::{first_free_line, is_matrix_line_used, matrix_lines_listed};
+pub use octave::{PRESET_OCTAVE, set_preset_octave};
+pub use power::{bypassed, has_power, is_inert, toggle_card};
+pub use preview::{
+    EnvelopePlot, SCOPE_POINTS, envelope, is_any_lfo_routed, is_lfo_targeted, lfo_mod_on, lfo_value, scope, wave_shape,
+};
+
 use ordrumbox_core::json::{self, Object, Value};
 use ordrumbox_core::names::first_free;
-use ordrumbox_dsp::CENTS_PER_OCTAVE;
-
-use crate::synth_preset::tags::TAG_KEYS;
-use ordrumbox_dsp::slope;
 use ordrumbox_dsp::synth::FM_ALGORITHM_MAX;
 use ordrumbox_dsp::synth::patch::{MATRIX_SIZE, MatrixTarget, PITCH_ENV_DECAY_DEFAULT};
+use ordrumbox_dsp::{CENTS_PER_OCTAVE, slope};
 
+use crate::synth_preset::tags::TAG_KEYS;
 use crate::synth_preset::{
-    ATTACK_MAX_SECONDS, DECAY_MAX_SECONDS, LFO_FREQ_MAX_HZ, OCTAVE_RANGE, RELEASE_MAX_SECONDS, UNISON_DETUNE_MAX,
+    ATTACK_MAX_SECONDS, DECAY_MAX_SECONDS, FILTER_TYPES, LFO_FREQ_MAX_HZ, MATRIX_SOURCE_LFO1, MATRIX_SOURCE_LFO2,
+    MATRIX_SOURCE_OFF, MATRIX_SOURCES, MATRIX_TARGET_OFF, MatrixField, NOISE_MODES, OCTAVE_RANGE, OSC2_SYNCS,
+    OSCILLATORS, PITCH_ENV_AMOUNT_RANGE, PITCH_ENV_DECAY_RANGE, RELEASE_MAX_SECONDS, UNISON_DETUNE_MAX, WAVES,
+    bypass_flag, is_flagged,
 };
-use crate::synth_preset::{FILTER_TYPES, MATRIX_SOURCES, NOISE_MODES, OSC2_SYNCS, OSCILLATORS, WAVES};
-use crate::synth_preset::{MATRIX_SOURCE_OFF, MATRIX_TARGET_OFF, MatrixField, bypass_flag, is_flagged};
-use crate::synth_preset::{PITCH_ENV_AMOUNT_RANGE, PITCH_ENV_DECAY_RANGE};
-
-mod choices;
-pub use choices::*;
-mod matrix_lines;
-pub use matrix_lines::*;
-mod filter_curve;
-pub use filter_curve::*;
-mod preview;
-pub use preview::*;
-mod power;
-pub use power::*;
-mod extras;
-mod implicit;
-mod octave;
 use extras::{EXTRA_FIELDS, EXTRA_GROUPS, is_extra};
-pub use extras::{EXTRA_METAS, SHORT_LABELS, SWITCHES, extra_default, extra_value};
-pub use implicit::implicit_enable;
-pub use octave::{PRESET_OCTAVE, set_preset_octave};
+
 /// Each group's defaults, in order.
 const DEFAULTS: &str = r#"{"masterVolume":0.8,"subGain":0,
     "vco1":{"gain":1,"octave":0,"detune":0,"wave":"sine"},
@@ -187,6 +191,7 @@ pub fn metas() -> impl Iterator<Item = &'static Meta> {
     METAS.iter().chain(std::iter::once(&MOD_RELEASE)).chain(&MATRIX_AMOUNTS).chain(&EXTRA_METAS).chain(&PITCH_ENV_METAS)
 }
 
+#[must_use]
 pub fn find_meta(path: &str) -> Option<&'static Meta> {
     metas().find(|m| m.path == path)
 }
@@ -204,11 +209,12 @@ pub fn field_label(path: &str) -> &str {
 /// a target (not the LFOs', the unison's, the matrix's, the voice's nor the filter envelope's
 /// stages), each with the others of its card (an oscillator's width and ring with its gain),
 /// then the effects on several ([`crate::synth_preset::EFFECT_TARGETS`]).
+#[must_use]
 pub fn matrix_targets() -> Vec<&'static str> {
     let mut controls: Vec<&'static str> =
         metas().map(|m| m.path).filter(|p| crate::synth_preset::matrix_target_named(p) != MatrixTarget::Off).collect();
-    let group = |path: &str| path.split_once('.').map_or(path, |(group, _)| group).to_owned();
-    let groups: Vec<String> = controls.iter().map(|p| group(p)).collect();
+    let group = |path: &'static str| path.split_once('.').map_or(path, |(group, _)| group);
+    let groups: Vec<&str> = controls.iter().map(|p| group(p)).collect();
     // A stable sort: the cards in the order they first come, their controls in theirs.
     controls.sort_by_key(|p| groups.iter().position(|g| *g == group(p)));
     std::iter::once(MATRIX_TARGET_OFF).chain(controls).chain(crate::synth_preset::EFFECT_TARGETS).collect()
@@ -258,7 +264,7 @@ pub const GROUP_ORDER: [&str; 18] = [
 pub const MASTER_KEYS: [&str; 1] = ["masterVolume"];
 
 /// The keys of a preset that hold one number (each shown in a card: the
-/// master's, or one of [`BORROWED_FIELDS`]).
+/// master's, or one of [`BORROWED_FIELDS`]); a test checks it against them.
 const NUMBER_KEYS: [&str; 2] = ["masterVolume", "subGain"];
 
 /// The fields shown last in another card than their group's: the card, the
@@ -279,6 +285,7 @@ pub fn borrowing_card(path: &str) -> Option<&'static str> {
 }
 
 /// A card's title.
+#[must_use]
 pub fn group_label(group: &str) -> String {
     match group {
         "scope" => "Scope".into(),
@@ -314,6 +321,7 @@ pub fn chosen_index<'a>(draft: &Object, path: &str, mut values: impl Iterator<It
 }
 
 /// The value at a dotted `path` of `draft`.
+#[must_use]
 pub fn get<'a>(draft: &'a Object, path: &str) -> Option<&'a Value> {
     let mut parts = path.split('.');
     let mut value = draft.get(parts.next()?)?;
@@ -323,6 +331,7 @@ pub fn get<'a>(draft: &'a Object, path: &str) -> Option<&'a Value> {
     Some(value)
 }
 
+#[must_use]
 pub fn number(draft: &Object, path: &str) -> Option<f64> {
     get(draft, path).and_then(Value::as_f64)
 }
@@ -399,6 +408,7 @@ pub fn hydrate(draft: &mut Object) {
 /// then any other group it has (an object of fields, not a tag), by name. A
 /// key of another kind (a bypass flag, a text such as a stray `profile`) is
 /// kept in the preset but makes no card.
+#[must_use]
 pub fn groups(draft: &Object) -> Vec<String> {
     let mut groups: Vec<String> = GROUP_ORDER.iter().map(|g| (*g).to_owned()).collect();
     for (key, value) in draft.iter() {
@@ -407,19 +417,16 @@ pub fn groups(draft: &Object) -> Vec<String> {
             groups.push(key.to_owned());
         }
     }
-    let rank = |g: &str| GROUP_ORDER.iter().position(|o| *o == g);
-    groups.sort_by(|a, b| match (rank(a), rank(b)) {
-        (Some(x), Some(y)) => x.cmp(&y),
-        (Some(_), None) => std::cmp::Ordering::Less,
-        (None, Some(_)) => std::cmp::Ordering::Greater,
-        (None, None) => a.cmp(b),
-    });
+    // The known cards in order, then the others by name.
+    let rank = |g: &str| GROUP_ORDER.iter().position(|o| *o == g).unwrap_or(usize::MAX);
+    groups.sort_by(|a, b| rank(a).cmp(&rank(b)).then_with(|| a.cmp(b)));
     groups
 }
 
 /// A card's fields: the master keys, a group's own
 /// keys known to its defaults but those another card shows (then its extra
 /// fields, then those it borrows), or the value itself.
+#[must_use]
 pub fn fields(draft: &Object, group: &str) -> Vec<String> {
     if group == "master" {
         return MASTER_KEYS.iter().map(|k| (*k).to_owned()).collect();
@@ -484,6 +491,7 @@ pub fn free_preset_name(base: &str, keys: &[&str]) -> String {
 
 /// The preset to show after deleting `deleted` from `keys` (sorted, before
 /// the deletion): the next one, else the previous.
+#[must_use]
 pub fn after_delete<'a>(keys: &[&'a str], deleted: &str) -> Option<&'a str> {
     let index = keys.iter().position(|k| *k == deleted)?;
     keys.get(index + 1).or_else(|| keys.get(index.checked_sub(1)?)).copied()

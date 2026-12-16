@@ -17,7 +17,8 @@ use ordrumbox_engine::engine::SEEK_TOLERANCE_FRAMES;
 use ordrumbox_engine::kit::{BankSample, KitSample};
 use ordrumbox_engine::{AudioSide, Controller, HostTransport, Mode, SampleBank, SynthPresets};
 
-const RATE: f64 = 8000.0;
+const RATE_HZ: u32 = 8000;
+const RATE: f64 = RATE_HZ as f64;
 const BLOCK: usize = 256;
 
 fn bank() -> Arc<SampleBank> {
@@ -28,19 +29,19 @@ fn bank() -> Arc<SampleBank> {
         decay_ms: Some(100.0),
         ..Default::default()
     };
-    let buffer = SampleBuffer::mono(vec![0.5; 400], 8000);
+    let buffer = SampleBuffer::mono(vec![0.5; 400], RATE_HZ);
     Arc::new(SampleBank::from_samples(vec![BankSample { kit: "x".into(), sample, buffer: buffer.into() }]))
 }
 
 /// A transport and the playback that follows it.
-struct Session {
+struct Playback {
     library: Library,
     controller: Controller,
     audio: AudioSide,
     host: HostTransport,
 }
 
-impl Session {
+impl Playback {
     fn new() -> Self {
         Self::with_notes(r#"[{},{"beat":2}]"#)
     }
@@ -70,7 +71,9 @@ impl Session {
     }
 
     fn blocks(&mut self, count: usize) {
-        self.audio_of(count);
+        for _ in 0..count {
+            self.block();
+        }
     }
 
     /// The left side of `count` blocks.
@@ -94,77 +97,78 @@ impl Session {
 
 #[test]
 fn playback_follows_the_host_transport() {
-    let mut session = Session::new();
-    assert_eq!(session.controller.mode(), Mode::Pattern(0));
+    let mut playback = Playback::new();
+    assert_eq!(playback.controller.mode(), Mode::Pattern(0));
 
     // Stopped host: nothing plays, the tempo is the host's.
-    session.blocks(4);
-    assert!(!session.controller.is_playing() && session.controller.position().is_none());
-    assert_eq!(session.controller.host().map(|h| h.bpm), Some(60.0));
+    playback.blocks(4);
+    assert!(!playback.controller.is_playing() && playback.controller.position().is_none());
+    assert_eq!(playback.controller.host().map(|h| h.bpm), Some(60.0));
 
     // The host plays from beat 0 at 60 bpm: four beats are 32000 frames, not
     // the 16000 of the pattern's 120 bpm.
-    session.host.playing = true;
-    session.blocks(2);
-    assert_eq!(session.controller.position().map(|p| p.frames), Some(32_000));
-    session.blocks(300);
-    assert_eq!(session.controller.position().map(|p| p.pass), Some(2));
-    session.assert_in_step();
+    playback.host.playing = true;
+    playback.blocks(2);
+    assert_eq!(playback.controller.position().map(|p| p.frames), Some(32_000));
+    playback.blocks(300);
+    assert_eq!(playback.controller.position().map(|p| p.pass), Some(2));
+    playback.assert_in_step();
 
     // A jump back into the first pass (a loop), then forward into pass 5.
-    session.host.beat = 1.5;
-    session.blocks(3);
-    assert_eq!(session.controller.position().map(|p| p.pass), Some(0));
-    session.assert_in_step();
-    session.host.beat = 21.0;
-    session.blocks(3);
-    assert_eq!(session.controller.position().map(|p| p.pass), Some(5));
-    session.assert_in_step();
+    playback.host.beat = 1.5;
+    playback.blocks(3);
+    assert_eq!(playback.controller.position().map(|p| p.pass), Some(0));
+    playback.assert_in_step();
+    playback.host.beat = 21.0;
+    playback.blocks(3);
+    assert_eq!(playback.controller.position().map(|p| p.pass), Some(5));
+    playback.assert_in_step();
 
     // The host's tempo doubles: the pass playing is rebuilt at 120 bpm.
-    session.host.bpm = 120.0;
-    session.blocks(3);
-    assert_eq!(session.controller.position().map(|p| p.frames), Some(16_000));
-    session.assert_in_step();
-    session.blocks(200);
-    session.assert_in_step();
+    playback.host.bpm = 120.0;
+    playback.blocks(3);
+    assert_eq!(playback.controller.position().map(|p| p.frames), Some(16_000));
+    playback.assert_in_step();
+    playback.blocks(200);
+    playback.assert_in_step();
 
     // The host stops: so does playback, at once.
-    session.host.playing = false;
-    session.blocks(1);
-    assert!(session.controller.position().is_none());
-    session.blocks(1);
-    assert!(!session.controller.is_playing());
+    playback.host.playing = false;
+    playback.blocks(1);
+    assert!(playback.controller.position().is_none());
+    playback.blocks(1);
+    assert!(!playback.controller.is_playing());
 
     // A pre-roll before beat 0 plays nothing; beat 0 starts pass 0.
-    session.host = HostTransport { playing: true, bpm: 120.0, beat: -1.0 };
-    session.blocks(3);
-    assert!(session.controller.position().is_none());
-    session.blocks(60);
-    assert_eq!(session.controller.position().map(|p| p.pass), Some(0));
-    session.assert_in_step();
+    playback.host = HostTransport { playing: true, bpm: 120.0, beat: -1.0 };
+    playback.blocks(3);
+    assert!(playback.controller.position().is_none());
+    playback.blocks(60);
+    assert_eq!(playback.controller.position().map(|p| p.pass), Some(0));
+    playback.assert_in_step();
 }
 
 /// The frame a note starts on, from the first frame that sounds: a voice's
 /// envelope rises from 0, so its own first frame is silent.
 fn onset(audio: &[f32]) -> usize {
-    audio.iter().position(|sample| sample.abs() > 1e-4).expect("some sound") - 1
+    let first = audio.iter().position(|sample| sample.abs() > 1e-4).expect("some sound");
+    first.checked_sub(1).expect("a sound that starts after the first frame")
 }
 
 #[test]
 fn the_first_rolling_block_plays_the_pass_from_its_first_frame() {
-    let mut session = Session::new();
+    let mut playback = Playback::new();
     // The host is stopped: the pass it would start in waits, nothing sounds.
-    assert!(session.audio_of(4).iter().all(|&sample| sample == 0.0));
-    assert!(session.controller.position().is_none());
+    assert!(playback.audio_of(4).iter().all(|&sample| sample == 0.0));
+    assert!(playback.controller.position().is_none());
 
     // The host rolls: the block it starts with holds the kick of beat 0, with
     // no block lost waiting for the UI side.
-    session.host.playing = true;
-    let first = session.block();
+    playback.host.playing = true;
+    let first = playback.block();
     assert_eq!(onset(&first), 0);
-    session.block();
-    let position = session.controller.position().expect("playing");
+    playback.block();
+    let position = playback.controller.position().expect("playing");
     assert_eq!((position.pass, position.frame), (0, 2 * BLOCK as u64));
-    session.assert_in_step();
+    playback.assert_in_step();
 }

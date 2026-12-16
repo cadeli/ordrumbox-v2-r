@@ -1,8 +1,7 @@
 //! The strips of a song pass: each instrument's settings and LFOs, its
 //! volume, pan, filter, sends and effect amounts set by the song's
-//! automation lanes (silent where
-//! its pattern's mute and solo, or the lanes, say so; at a volume lane's
-//! level, in decibels). A value that changes inside the pass is set tick by
+//! automation lanes (silent where its pattern's mute and solo, or the
+//! lanes, say so; at a volume lane's level, in decibels). A value that changes inside the pass is set tick by
 //! tick (as its LFO), so a mute cuts the sound at its step, tails included,
 //! and a drawn level glides.
 
@@ -11,7 +10,7 @@ use ordrumbox_core::{Pattern, Song, Track};
 use ordrumbox_dsp::StripSettings;
 
 use super::strip_levels::{set_levels, set_per_tick};
-use crate::strip_settings::{StripLfo, strip_lfo, strip_settings};
+use crate::strip_settings::{StripLfo, strip_lfo, strip_settings, unmuted_volume};
 
 /// The ticks a pass spans, and its tempo.
 #[derive(Debug, Clone, Copy)]
@@ -43,7 +42,7 @@ pub(super) fn settings_and_lfos(
         let mut strip = strip_settings(track, span.bpm);
         // The track's mute is `volume_at`'s: a lane can switch it off.
         if track.mute && track.volume_lfo.is_none() {
-            strip.volume = track.volume as f32;
+            strip.volume = unmuted_volume(track);
         }
         let mut lfo =
             strip_lfo(i, track, span.first_tick, span.ticks).unwrap_or(StripLfo { track: i, ..StripLfo::default() });
@@ -52,7 +51,9 @@ pub(super) fn settings_and_lfos(
             set_lanes(song, &track.name, &positions, &mut strip, &mut lfo);
         }
         settings.push(strip);
-        lfos.extend((!lfo.is_empty()).then_some(lfo));
+        if !lfo.is_empty() {
+            lfos.push(lfo);
+        }
     }
     (settings, lfos)
 }

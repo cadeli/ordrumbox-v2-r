@@ -54,10 +54,10 @@ const SINES: [Sine; 7] = [
     Sine { hz: 392.0, rate: 96_000, frames: 12_000, amp: 0.01, note: "G4" },
 ];
 
-/// Checks the analysis of a sine of `hz` at `rate` and peak `amp`.
+/// Checks the analysis `a` of the file `name` made of `sine`: its pitch, note and peak.
 fn check_sine(name: &str, a: &Analysis, sine: &Sine) {
     let rate = f64::from(sine.rate);
-    assert_eq!(a.duration_sec, sine.frames as f64 / rate, "{name}: duration");
+    assert_eq!(a.duration_seconds, sine.frames as f64 / rate, "{name}: duration");
     // The samples miss the crest by at most half a sample's phase.
     let lowest_peak = sine.amp * (PI * sine.hz / rate).cos();
     let rounding = 1e-6 * sine.amp;
@@ -158,7 +158,9 @@ fn silence_has_no_level_and_no_pitch() {
 
 // ─── Edge cases: the snapshot ────────────────────────────────────────────────
 
-/// A WAV file of `channels` (-1..1) as `format` 1 (PCM) or 3 (float), `bits` deep.
+/// A WAV file of `channels` (-1..1) as `format` 1 (PCM) or 3 (float), `bits`
+/// deep: written here, not by `wav::encode`, which writes 16-bit PCM only,
+/// to cover the 8-, 24- and 32-bit and float files the decoder reads.
 fn wav_file(channels: &[Vec<f64>], rate: u32, format: u16, bits: u16) -> Vec<u8> {
     let mut data = Vec::new();
     for i in 0..channels[0].len() {
@@ -191,6 +193,7 @@ fn wav_file(channels: &[Vec<f64>], rate: u32, format: u16, bits: u16) -> Vec<u8>
     out
 }
 
+/// `frames` of white noise of amplitude `amp`.
 fn noise(rng: &mut Rng, frames: usize, amp: f64) -> Vec<f64> {
     (0..frames).map(|_| (rng.next_f64() * 2.0 - 1.0) * amp).collect()
 }
@@ -199,7 +202,8 @@ fn noise(rng: &mut Rng, frames: usize, amp: f64) -> Vec<f64> {
 /// platform's sine out of the snapshot.
 fn edge_cases() -> Vec<(&'static str, Vec<u8>)> {
     let mut rng = Rng::new(3);
-    let noisy: Vec<f64> = tone(196.0, 44_100, 9_000, 0.5, 0.0).iter().map(|v| v + noise(&mut rng, 1, 0.2)[0]).collect();
+    let noisy: Vec<f64> =
+        tone(196.0, 44_100, 9_000, 0.5, 0.0).iter().map(|v| v + (rng.next_f64() * 2.0 - 1.0) * 0.2).collect();
     let dc: Vec<f64> = tone(100.0, 44_100, 6_000, 0.3, 0.0).iter().map(|v| v + 0.4).collect();
     vec![
         ("c2-decay-24bit", wav_file(&[tone(65.41, 44_100, 20_000, 0.9, 6.0)], 44_100, 1, 24)),
@@ -224,11 +228,11 @@ fn rust_snapshot() -> Vec<String> {
     let mut lines = Vec::new();
     for (name, bytes) in edge_cases() {
         let a = analyze(&wav::decode(&bytes).unwrap());
-        let fundamental = a.fundamental_hz.map_or("none".to_owned(), |f| f.to_string());
-        let note = a.note.map_or("none".to_owned(), |n| n.to_string());
+        let fundamental = a.fundamental_hz.map_or_else(|| "none".to_owned(), |f| f.to_string());
+        let note = a.note.map_or_else(|| "none".to_owned(), |n| n.to_string());
         lines.push(format!(
             "{name}: duration={} peak={} peakDb={} rms={} rmsDb={} fundamental={fundamental} confidence={} note={note}",
-            a.duration_sec, a.peak_linear, a.peak_db, a.rms_linear, a.rms_db, a.pitch_confidence
+            a.duration_seconds, a.peak_linear, a.peak_db, a.rms_linear, a.rms_db, a.pitch_confidence
         ));
         let envelope: Vec<String> = a.envelope.iter().map(f64::to_string).collect();
         lines.push(format!("{name} envelope: {}", envelope.join(" ")));

@@ -4,12 +4,13 @@
 
 use ordrumbox_core::json::Object;
 use ordrumbox_core::num::gain_to_db;
-use ordrumbox_dsp::SynthPatch;
 use ordrumbox_dsp::slope::FilterSlope;
 use ordrumbox_dsp::synth::balance_gains;
 use ordrumbox_dsp::synth::patch::Filter2Routing;
+use ordrumbox_dsp::{MAX_FILTER_FREQ, MAX_SYNTH_Q, MIN_FILTER_FREQ, MIN_SYNTH_Q, SynthPatch};
 
-use super::{is_flagged, lfo_mod_on, lfo_scale, number, playing_lfos, routes_of, slope, text};
+use super::preview::playing_lfos;
+use super::{is_flagged, lfo_mod_on, lfo_scale, number, routes_of, slope, text};
 use crate::synth_preset::{
     FILTER_TYPES, FILTER2_BALANCE_DEFAULT, FILTER2_FREQ_DEFAULT, FILTER2_Q_DEFAULT, FILTER2_TYPE_DEFAULT, filter_mode,
     filter2_routing,
@@ -18,6 +19,24 @@ use crate::synth_preset::{
 /// The lowest and highest gain the curve shows, dB.
 const FLOOR_DB: f64 = -30.0;
 const CEILING_DB: f64 = 12.0;
+/// The curve's lowest frequency, Hz, and how many times higher its highest is (20 kHz).
+const LOWEST_HZ: f64 = 20.0;
+const SPAN: f64 = 1000.0;
+/// The magnitude under which the curve does not look (far under [`FLOOR_DB`]):
+/// keeps a zero of a notch out of the logarithm.
+const MIN_MAGNITUDE: f64 = 1e-10;
+
+/// The first filter as the curve draws it now: its type, its cutoff and Q
+/// with the LFOs at a time, its slope, and the band the LFOs sweep its
+/// cutoff over (`None` without one).
+#[derive(Debug, Clone, PartialEq)]
+pub struct FilterNow {
+    pub kind: String,
+    pub cutoff: f64,
+    pub q: f64,
+    pub slope: FilterSlope,
+    pub band: Option<(f64, f64)>,
+}
 
 /// A complex gain: a filter's response at one frequency, its phase included,
 /// so that two filters in parallel add up as they sound.
@@ -70,7 +89,7 @@ impl Stage {
         Self {
             mode: filter_mode(Some(kind)),
             fc,
-            k: 1.0 / q.clamp(ordrumbox_dsp::MIN_SYNTH_Q, ordrumbox_dsp::MAX_SYNTH_Q),
+            k: 1.0 / q.clamp(MIN_SYNTH_Q, MAX_SYNTH_Q),
             is_steep: slope.is_steep(),
         }
     }
@@ -107,16 +126,15 @@ enum Second {
 
 /// The second filter of `draft` with the LFOs at `time`; `None` when it is off.
 fn second_filter(draft: &Object, (time, bpm): (f64, f64)) -> Option<Second> {
-    draft.get("filter2")?.as_object()?;
-    if is_flagged(draft, "filter2") {
+    let has_group = draft.get("filter2").is_some_and(|group| group.as_object().is_some());
+    if !has_group || is_flagged(draft, "filter2") {
         return None;
     }
-    let range = (ordrumbox_dsp::MIN_FILTER_FREQ, ordrumbox_dsp::MAX_FILTER_FREQ);
     let fc =
         number(draft, "filter2.freq").unwrap_or(FILTER2_FREQ_DEFAULT) + lfo_mod_on(draft, "filter2.freq", time, bpm);
     let q = number(draft, "filter2.Q").unwrap_or(FILTER2_Q_DEFAULT);
     let kind = text(draft, "filter2.type").unwrap_or(FILTER2_TYPE_DEFAULT);
-    let stage = Stage::new(kind, fc.clamp(range.0, range.1), q, FilterSlope::Db12);
+    let stage = Stage::new(kind, fc.clamp(MIN_FILTER_FREQ, MAX_FILTER_FREQ), q, FilterSlope::Db12);
     if filter2_routing(text(draft, "filter2.routing")) == Filter2Routing::Serial {
         return Some(Second::Serial(stage));
     }
@@ -126,50 +144,52 @@ fn second_filter(draft: &Object, (time, bpm): (f64, f64)) -> Option<Second> {
 }
 
 /// The response of the filters of `draft`, dB at `points + 1` frequencies
-/// from 20 Hz to 20 kHz (log): the filter (`kind`, Q `q`, `slope`,
-/// flat when bypassed) at cutoff `fc`, with the second filter after it or
-/// mixed with it, as the LFOs move it at `time`.
+/// from 20 Hz to 20 kHz (log): the filter (the type, Q and slope of
+/// `filter`, flat when bypassed) at cutoff `fc`, with the second filter
+/// after it or mixed with it, as the LFOs move it at `time`.
 #[must_use]
 pub fn filters_response(
     draft: &Object,
-    (kind, q, slope): (&str, f64, FilterSlope),
+    filter: &FilterNow,
     fc: f64,
     (time, bpm): (f64, f64),
     points: usize,
 ) -> Vec<f64> {
     let is_bypassed = is_flagged(draft, "filter");
-    let first = Stage::new(kind, fc, q, slope);
+    let first = Stage::new(&filter.kind, fc, filter.q, filter.slope);
     let second = second_filter(draft, (time, bpm));
     (0..=points)
         .map(|i| {
-            let f = 20.0 * 1000f64.powf(i as f64 / points.max(1) as f64);
+            let f = LOWEST_HZ * SPAN.powf(i as f64 / points.max(1) as f64);
             let one = if is_bypassed { Gain::ONE } else { first.at(f) };
             let gain = match second {
                 None => one,
                 Some(Second::Serial(stage)) => one.times(stage.at(f)),
                 Some(Second::Parallel(stage, [g1, g2])) => one.scaled(g1).plus(stage.at(f).scaled(g2)),
             };
-            gain_to_db(gain.magnitude().max(1e-10)).clamp(FLOOR_DB, CEILING_DB)
+            gain_to_db(gain.magnitude().max(MIN_MAGNITUDE)).clamp(FLOOR_DB, CEILING_DB)
         })
         .collect()
 }
 
-/// The filter curve's type, centre, Q with the LFOs at `time` and slope, and
-/// the band the LFOs on the frequency sweep, around the cutoff they move; a
-/// value the draft lacks plays as the voice plays it.
-pub fn filter_now(draft: &Object, time: f64, bpm: f64) -> (String, f64, f64, FilterSlope, Option<(f64, f64)>) {
+/// The first filter of `draft` with the LFOs at `time`, and the band the
+/// LFOs on its frequency sweep, around the cutoff they move; a value the
+/// draft lacks plays as the voice plays it (the type's default,
+/// `FILTER_TYPES[0]`, is the voice's: a test checks it).
+#[must_use]
+pub fn filter_now(draft: &Object, time: f64, bpm: f64) -> FilterNow {
     let base = SynthPatch::default();
-    let freq_range = |f: f64| f.clamp(ordrumbox_dsp::MIN_FILTER_FREQ, ordrumbox_dsp::MAX_FILTER_FREQ);
-    let q_range = |q: f64| q.clamp(ordrumbox_dsp::MIN_SYNTH_Q, ordrumbox_dsp::MAX_SYNTH_Q);
+    let freq_range = |f: f64| f.clamp(MIN_FILTER_FREQ, MAX_FILTER_FREQ);
+    let q_range = |q: f64| q.clamp(MIN_SYNTH_Q, MAX_SYNTH_Q);
     let kind = text(draft, "filter.type").unwrap_or(FILTER_TYPES[0]).to_owned();
     let slope = number(draft, "filter.slope").map_or(base.filter_slope, FilterSlope::from_db_per_octave);
     let cutoff = freq_range(number(draft, "filter.freq").unwrap_or(base.filter_freq));
     let q = q_range(number(draft, "filter.Q").unwrap_or(base.filter_q));
-    let fc = freq_range(cutoff + lfo_mod_on(draft, "filter.freq", time, bpm));
     let q = q_range(q + lfo_mod_on(draft, "filter.Q", time, bpm));
     let swing = sweep(draft, "filter.freq");
     let band = (swing > 0.0).then(|| (freq_range(cutoff - swing), freq_range(cutoff + swing)));
-    (kind, fc, q, slope, band)
+    let cutoff = freq_range(cutoff + lfo_mod_on(draft, "filter.freq", time, bpm));
+    FilterNow { kind, cutoff, q, slope, band }
 }
 
 /// How far the playing LFOs can move `path` either way, in its units: the
@@ -194,7 +214,13 @@ mod tests {
     }
 
     fn response(draft: &Object, kind: &str, q: f64, slope: FilterSlope) -> Vec<f64> {
-        filters_response(draft, (kind, q, slope), 1000.0, (0.0, 120.0), 200)
+        let filter = FilterNow { kind: kind.into(), cutoff: 1000.0, q, slope, band: None };
+        filters_response(draft, &filter, filter.cutoff, (0.0, 120.0), 200)
+    }
+
+    #[test]
+    fn the_default_type_is_the_voice_s() {
+        assert_eq!(filter_mode(Some(FILTER_TYPES[0])), SynthPatch::default().filter_type);
     }
 
     #[test]
@@ -223,12 +249,12 @@ mod tests {
             set(&mut d, &format!("matrix.amount{n}"), Value::from(amount));
         }
         let swing = lfo_scale("filter.freq");
-        let band = |time: f64| filter_now(&d, time, 120.0).4;
+        let band = |time: f64| filter_now(&d, time, 120.0).band;
         // Two routes at half: a full swing either way, wherever the LFO stands.
         assert_eq!(band(0.0), Some((4000.0 - swing, 4000.0 + swing)));
         // The LFO's sine peaks half a cycle in.
         assert_eq!(band(0.5), band(0.0), "the band stays put as the LFO moves");
-        let (_, fc, ..) = filter_now(&d, 0.5, 120.0);
+        let fc = filter_now(&d, 0.5, 120.0).cutoff;
         assert!((fc - (4000.0 + swing)).abs() < 1e-6, "at its crest, the cutoff at the band's edge: {fc}");
     }
 

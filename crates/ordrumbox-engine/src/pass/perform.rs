@@ -11,7 +11,7 @@ use ordrumbox_core::steps::TICK;
 use ordrumbox_core::{AutomationTarget, LoopVariation, Move, MoveKind, Pattern};
 
 use super::strip_levels::{set_levels, set_per_tick};
-use super::{Event, GridPlace, Pass, Sound, is_silent};
+use super::{Event, GridPlace, Pass, Sound, is_track_silent};
 use crate::strip_settings::StripLfo;
 
 impl Pass {
@@ -23,7 +23,7 @@ impl Pass {
         let heard: Vec<usize> = variation
             .track_indices()
             .into_iter()
-            .filter(|&t| t < self.strips.len() && !is_silent(pattern, t))
+            .filter(|&t| t < self.strips.len() && !is_track_silent(pattern, t))
             .collect();
         let built = std::mem::take(&mut self.events);
         let mut events = self.rework_notes(built, variation, &heard);
@@ -57,15 +57,6 @@ impl Pass {
         u32::try_from(self.tick_at(frame)).unwrap_or(u32::MAX)
     }
 
-    /// The frame tick `tick` of its pattern starts at.
-    fn frame_of_tick(&self, tick: u32) -> u64 {
-        if self.ticks == 0 {
-            return 0;
-        }
-        // Below `frames` for a tick of the pass: fits.
-        (u128::from(tick) * u128::from(self.frames) / u128::from(self.ticks)) as u64
-    }
-
     /// The events of roll `roll` (none for another move), each a copy of the
     /// last note of its track before the roll ends in `events` (else its
     /// first), at the velocity of its hit; a hit `variation` mutes is left out.
@@ -90,8 +81,8 @@ impl Pass {
 
     /// The swaps of `variation` on the tracks `heard` played in `events`: the
     /// last written notes of the two beats of each trade all but their frames
-    /// and places. A
-    /// pair one of whose beats has no note left (cut, muted) is skipped.
+    /// and places. A pair one of whose beats has no note left (cut, muted) is
+    /// skipped.
     fn swap_notes(&self, events: &mut [Event], variation: &LoopVariation, heard: &[usize]) {
         for m in variation.moves().iter().filter(|m| heard.contains(&m.track_index())) {
             let MoveKind::Swap { beats } = m.kind() else { continue };
@@ -152,7 +143,8 @@ mod tests {
     use super::*;
     use crate::assign::TrackSound;
     use crate::kit::{BankSample, KitSample, SampleBank};
-    use crate::pass::{PassContext, SynthStart, build_pass};
+    use crate::pass::tests::context;
+    use crate::pass::{SynthStart, build_pass};
     use crate::synth_preset::SynthPresets;
     use ordrumbox_core::steps::TICK;
     use ordrumbox_core::{Library, Move, Rng, Scales};
@@ -178,14 +170,7 @@ mod tests {
         let bank = SampleBank::from_samples(vec![BankSample { kit: "k".into(), sample, buffer }]);
         let sounds = vec![TrackSound::Sample(0); pattern.tracks.len()];
         let (scales, synths) = (Scales::default(), SynthPresets::default());
-        let context = PassContext {
-            bank: &bank,
-            sounds: &sounds,
-            scales: &scales,
-            synths: &synths,
-            sample_rate: 48_000.0,
-            first_tick: 0,
-        };
+        let context = context(&bank, &sounds, &scales, &synths);
         let mut pass = build_pass(pattern, 0, &mut Rng::new(1), context, 120.0);
         pass.apply_variation(pattern, variation);
         pass

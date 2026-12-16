@@ -20,8 +20,11 @@ pub const HOLD_RANGE: (f64, f64) = (0.0, 2000.0);
 /// A setting of a kit sample that a knob or a switch changes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum SampleField {
+    /// The gain, dB.
     Gain,
+    /// The transposition, semitones.
     Transpose,
+    /// How long it sounds, ms.
     Decay,
     /// Where reading starts and ends, ms into the sample.
     Start,
@@ -29,7 +32,9 @@ pub enum SampleField {
     /// Where the loop starts and ends, ms into the sample.
     LoopStart,
     LoopEnd,
+    /// The fade-in, ms.
     Attack,
+    /// How long it holds before decaying, ms.
     Hold,
     /// On / off, set to 1 or 0.
     Reverse,
@@ -37,6 +42,7 @@ pub enum SampleField {
     Gate,
 }
 
+/// A switch's state, as a message says it.
 fn on_off(on: bool) -> &'static str {
     if on { "on" } else { "off" }
 }
@@ -224,6 +230,30 @@ impl KitText {
             Self::Description => "description",
         }
     }
+
+    /// What the user calls it, in a message.
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Title => "title",
+            Self::Description => "description",
+        }
+    }
+}
+
+/// `item` in the place of the item of `list` that `is_same` matches, else
+/// added; its index.
+fn put<T>(list: &mut Vec<T>, item: T, is_same: impl Fn(&T) -> bool) -> usize {
+    match list.iter().position(is_same) {
+        Some(i) => {
+            list[i] = item;
+            i
+        }
+        None => {
+            list.push(item);
+            list.len() - 1
+        }
+    }
 }
 
 impl Kit {
@@ -245,21 +275,13 @@ impl Kit {
         } else {
             self.extra.insert(key, Value::from(text));
         }
-        Some(format!("Kit \"{}\": {key} changed", self.name))
+        Some(format!("Kit \"{}\": {} changed", self.name, which.label()))
     }
 
     /// `sample` in the place of the sample of its path, else added; its index.
     pub fn put_sample(&mut self, sample: KitSample) -> usize {
-        match self.samples.iter().position(|s| s.path == sample.path) {
-            Some(i) => {
-                self.samples[i] = sample;
-                i
-            }
-            None => {
-                self.samples.push(sample);
-                self.samples.len() - 1
-            }
-        }
+        let path = sample.path.clone();
+        put(&mut self.samples, sample, |s| s.path == path)
     }
 
     /// Sample `sample` removed; its path is kept as removed, so that a file
@@ -295,16 +317,8 @@ pub fn move_sample(kits: &mut [Kit], kit: usize, sample: usize, target: usize) -
 
 /// `kit` in the place of the kit of its name, else added; its index.
 pub fn put_kit(kits: &mut Vec<Kit>, kit: Kit) -> usize {
-    match kits.iter().position(|k| k.name == kit.name) {
-        Some(i) => {
-            kits[i] = kit;
-            i
-        }
-        None => {
-            kits.push(kit);
-            kits.len() - 1
-        }
-    }
+    let name = kit.name.clone();
+    put(kits, kit, |k| k.name == name)
 }
 
 #[cfg(test)]

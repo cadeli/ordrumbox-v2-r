@@ -20,6 +20,8 @@ pub struct AudioSide {
 }
 
 impl AudioSide {
+    /// The output's sample rate.
+    #[must_use]
     pub fn sample_rate(&self) -> f32 {
         self.engine.sample_rate()
     }

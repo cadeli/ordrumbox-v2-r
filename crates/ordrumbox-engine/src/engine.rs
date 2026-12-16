@@ -50,10 +50,10 @@ const _: () = assert!(
 );
 
 /// Notes played live (MIDI in) one block can hold; more are not played.
-pub const LIVE_NOTES: usize = 256;
+pub const LIVE_NOTES_CAPACITY: usize = 256;
 /// MIDI notes (on and off) one block can send; more are not sent. A block
 /// would need hundreds of notes on one frame range to fill it.
-pub const NOTES_OUT: usize = 1024;
+pub const NOTES_OUT_CAPACITY: usize = 1024;
 
 /// Frames the transport may drift from the host's position before it seeks.
 pub const SEEK_TOLERANCE_FRAMES: u64 = 32;
@@ -64,8 +64,8 @@ fn held_index(note: MidiNote) -> Option<usize> {
     (channel < CHANNEL_COUNT && key < KEY_COUNT).then_some(channel * KEY_COUNT + key)
 }
 
-/// Queue a MIDI note on `notes_out`, unless [`NOTES_OUT`] are waiting already.
-fn queue(notes_out: &mut Vec<NoteOut>, note: NoteOut) {
+/// Queue a MIDI note on `notes_out`, unless [`NOTES_OUT_CAPACITY`] are waiting already.
+fn push_note_out(notes_out: &mut Vec<NoteOut>, note: NoteOut) {
     if notes_out.len() < notes_out.capacity() {
         notes_out.push(note);
     }
@@ -158,6 +158,10 @@ impl Channel {
     }
 }
 
+/// The audio side of playback: plays the passes it is given, frame by
+/// frame, through the voices, the strips, the returns and the master bus,
+/// and sends the MIDI notes and clock they hold. Every method reached from
+/// `render` runs on the audio thread.
 #[derive(Debug)]
 pub struct Engine {
     sample_rate: f32,
@@ -253,14 +257,16 @@ impl Engine {
             },
             idle_quanta: (IDLE_SECONDS / quantum_seconds).ceil() as u32,
             keymap: None,
-            live: Vec::with_capacity(LIVE_NOTES),
+            live: Vec::with_capacity(LIVE_NOTES_CAPACITY),
             live_next: 0,
-            notes_out: Vec::with_capacity(NOTES_OUT),
+            notes_out: Vec::with_capacity(NOTES_OUT_CAPACITY),
             held: vec![None; CHANNEL_COUNT * KEY_COUNT],
             clock_out: ClockSender::new(),
         }
     }
 
+    /// The output's sample rate.
+    #[must_use]
     pub fn sample_rate(&self) -> f32 {
         self.sample_rate
     }
@@ -277,6 +283,8 @@ impl Engine {
         self.master_target = settings;
     }
 
+    /// The master bus settings it is going to.
+    #[must_use]
     pub fn master(&self) -> MasterSettings {
         self.master_target
     }
@@ -286,6 +294,8 @@ impl Engine {
         self.returns.set_settings(settings);
     }
 
+    /// The shared returns' settings.
+    #[must_use]
     pub fn returns(&self) -> ReturnSettings {
         self.returns.settings()
     }
@@ -330,7 +340,7 @@ impl Engine {
         }
     }
 
-    /// The strips of `strips`, at once, when the transport is stopped (a
+    /// The strips of `pass`, at once, when the transport is stopped (a
     /// playing pass keeps its own).
     fn take_strips_when_stopped(&mut self, pass: &Pass) {
         if self.current.is_some() {
@@ -361,7 +371,7 @@ impl Engine {
     /// Play key `key` of channel `channel` live at `velocity` (0–1),
     /// `offset` frames into the next rendered block, with the keymap the
     /// engine has then: nothing when no track has the note, or when the
-    /// block already holds [`LIVE_NOTES`] notes.
+    /// block already holds [`LIVE_NOTES_CAPACITY`] notes.
     pub fn trigger(&mut self, channel: u8, key: u8, velocity: f32, offset: u32) {
         if self.live.len() == self.live.capacity() {
             return;
@@ -373,6 +383,7 @@ impl Engine {
     }
 
     /// Frames rendered since the engine was made.
+    #[must_use]
     pub fn clock(&self) -> u64 {
         self.clock
     }
@@ -384,8 +395,8 @@ impl Engine {
         self.notes_out.sort_unstable_by_key(|n| (n.clock, n.velocity.is_some()));
         let last = u32::try_from(block_frames.saturating_sub(1)).unwrap_or(u32::MAX);
         for note in self.notes_out.drain(..) {
-            let timing = u32::try_from(note.clock.saturating_sub(block_start)).unwrap_or(u32::MAX).min(last);
-            send(BlockNote { timing, note: note.note, velocity: note.velocity });
+            let frame = u32::try_from(note.clock.saturating_sub(block_start)).unwrap_or(u32::MAX).min(last);
+            send(BlockNote { frame, note: note.note, velocity: note.velocity });
         }
     }
 
@@ -414,11 +425,13 @@ impl Engine {
         let Some(index) = held_index(note) else { return };
         match self.held[index] {
             Some(Held { on, .. }) if on == now => return,
-            Some(Held { off, .. }) => queue(&mut self.notes_out, NoteOut { clock: off.min(now), note, velocity: None }),
+            Some(Held { off, .. }) => {
+                push_note_out(&mut self.notes_out, NoteOut { clock: off.min(now), note, velocity: None })
+            }
             None => {}
         }
         self.held[index] = Some(Held { note, on: now, off: now + event.note_frames });
-        queue(&mut self.notes_out, NoteOut { clock: now, note, velocity: Some(velocity) });
+        push_note_out(&mut self.notes_out, NoteOut { clock: now, note, velocity: Some(velocity) });
     }
 
     /// End the MIDI notes due before clock frame `until` (all of them with `None`).
@@ -428,7 +441,7 @@ impl Engine {
             if until.is_none_or(|until| off < until) {
                 *slot = None;
                 let clock = until.map_or(self.clock, |_| off);
-                queue(&mut self.notes_out, NoteOut { clock, note, velocity: None });
+                push_note_out(&mut self.notes_out, NoteOut { clock, note, velocity: None });
             }
         }
     }
@@ -493,6 +506,8 @@ impl Engine {
         self.master.clear();
     }
 
+    /// Whether a pass is playing.
+    #[must_use]
     pub fn is_playing(&self) -> bool {
         self.current.is_some()
     }
@@ -522,17 +537,21 @@ impl Engine {
         true
     }
 
+    /// Where playback is: the pass and its frame; `None` when stopped.
+    #[must_use]
     pub fn position(&self) -> Option<Position> {
         let pass = self.current.as_ref()?;
         Some(Position { pass: self.pass_number, frame: self.frame, frames: pass.frames })
     }
 
     /// Index of the pass the engine needs next, if it has none queued.
+    #[must_use]
     pub fn wants_pass(&self) -> Option<u64> {
         (self.current.is_some() && self.next.is_none()).then_some(self.pass_number + 1)
     }
 
     /// Per-track peak of the last rendered quantum (0–1), for VU meters.
+    #[must_use]
     pub fn peaks(&self) -> &[f32] {
         &self.peaks
     }
@@ -542,6 +561,8 @@ impl Engine {
     }
 
     /// The targets, sidechain keys and LFO flags of the strips of `pass`.
+    /// A strip past them (a track removed) keeps its own: it has no input
+    /// left, so nothing is heard of it.
     fn take_strips(&mut self, pass: &Pass) {
         self.strip_count = self.strip_count.max(pass.strips.len()).min(MAX_TRACKS);
         for (track, (channel, settings)) in self.channels.iter_mut().zip(&pass.strips).enumerate() {
@@ -577,4 +598,4 @@ mod returns;
 #[cfg(test)]
 mod tests;
 
-pub use host::*;
+pub use host::{EVERY_TRACK, HOST_TRACKS, HostMix, HostTrack, HostTransport, host_muted, host_pass};

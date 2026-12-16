@@ -10,7 +10,7 @@ use ordrumbox_core::steps::TICK;
 use ordrumbox_core::{Library, LoopVariation, Rng, Scales, song::BEATS_PER_MEASURE, song::playing_bpm};
 
 use crate::controller::{Controller, Mode};
-use crate::engine::HostMix;
+use crate::engine::{EVERY_TRACK, HostMix};
 use crate::kit::SampleBank;
 use crate::pass::frames_per_tick;
 use crate::synth_preset::SynthPresets;
@@ -61,6 +61,9 @@ enum Output {
     Stems { track_count: usize },
 }
 
+/// `length` frames of `library` playing `mode` from a cold start with
+/// `setup`, as playback gives them: the mix, or each track apart
+/// (`output`), with `before_pass` called before each pass of a pattern.
 fn render(
     library: &Library,
     mode: Mode,
@@ -76,6 +79,7 @@ fn render(
         }
     };
     let (mut controller, mut audio) = Controller::with_rng(
+        // A sample rate is a whole number far under 2^24: exact in an f32.
         setup.sample_rate as f32,
         setup.bank.clone(),
         setup.scales.clone(),
@@ -89,7 +93,7 @@ fn render(
         Output::Stems { track_count } => track_count.min(MAX_TRACKS),
     };
     // Every track split from the mix: each is given to `aux`.
-    audio.set_host_mix(HostMix { split: if track_count == 0 { 0 } else { u64::MAX }, ..HostMix::default() });
+    audio.set_host_mix(HostMix { split: if track_count == 0 { 0 } else { EVERY_TRACK }, ..HostMix::default() });
     loop_start(&mut library, &mut controller, 0);
     controller.play(&library, mode);
     let (mut left, mut right) = (vec![0.0; length], vec![0.0; length]);

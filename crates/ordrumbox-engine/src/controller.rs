@@ -40,7 +40,7 @@ mod tests;
 mod transport;
 
 pub use audio::AudioSide;
-pub use link::SCOPE_SIZE;
+pub use link::SCOPE_SAMPLE_COUNT;
 use link::{Inbox, Link, Published, Scope, lock, release, release_but_newest};
 pub use pattern_loop::PatternLoop;
 use pattern_loop::{Seek, pattern_span};
@@ -299,9 +299,9 @@ impl Controller {
         self.sources.sample_rate
     }
 
-    /// The last [`SCOPE_SIZE`] samples played, oldest first, mono (silence
+    /// The last [`SCOPE_SAMPLE_COUNT`] samples played, oldest first, mono (silence
     /// before anything played).
-    pub fn scope(&self, out: &mut [f32; SCOPE_SIZE]) {
+    pub fn scope(&self, out: &mut [f32; SCOPE_SAMPLE_COUNT]) {
         let scope = lock(&self.link.scope);
         let (newer, older) = scope.samples.split_at(scope.at);
         out[..older.len()].copy_from_slice(older);

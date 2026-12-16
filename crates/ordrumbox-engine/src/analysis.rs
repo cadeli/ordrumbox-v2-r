@@ -12,19 +12,27 @@ use crate::kit::KIT_PEAK_DB;
 const ENVELOPE_POINTS: usize = 128;
 /// Samples of the frame the pitch is estimated on.
 const PITCH_FRAME: usize = 4096;
+/// The range of the pitches it looks for, Hz.
 const MIN_FUNDAMENTAL_HZ: f64 = 40.0;
 const MAX_FUNDAMENTAL_HZ: f64 = 2000.0;
+/// Under this correlation, the sample has no pitch.
+const MIN_CORRELATION: f64 = 0.1;
+/// The first peak of correlation counts when it reaches this share of the
+/// best one, and at least [`MIN_PEAK_CORRELATION`]: the fundamental, not a
+/// multiple of its period.
+const NEAR_BEST: f64 = 0.9;
+const MIN_PEAK_CORRELATION: f64 = 0.6;
 
 /// The nearest note of a frequency.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct NoteInfo {
+pub struct NearestNote {
     pub name: &'static str,
     pub octave: i32,
     pub cents: i32,
     pub midi: i32,
 }
 
-impl std::fmt::Display for NoteInfo {
+impl std::fmt::Display for NearestNote {
     /// The note and its cents: "A4 +3ct".
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let sign = if self.cents > 0 { "+" } else { "" };
@@ -39,7 +47,8 @@ pub fn hz_to_midi_float(hz: f64) -> f64 {
 }
 
 /// The note `hz` sounds, and how far off it is; `None` for no pitch.
-pub fn hz_to_note(hz: f64) -> Option<NoteInfo> {
+#[must_use]
+pub fn hz_to_note(hz: f64) -> Option<NearestNote> {
     if !hz.is_finite() || hz <= 0.0 {
         return None;
     }
@@ -47,7 +56,7 @@ pub fn hz_to_note(hz: f64) -> Option<NoteInfo> {
     let midi = midi_float.round();
     let cents = ((midi_float - midi) * 100.0).round() as i32;
     let midi = midi as i32;
-    Some(NoteInfo { name: pitch_class_name(midi), octave: octave(midi), cents, midi })
+    Some(NearestNote { name: pitch_class_name(midi), octave: octave(midi), cents, midi })
 }
 
 /// A sample's analysis.
@@ -55,7 +64,7 @@ pub fn hz_to_note(hz: f64) -> Option<NoteInfo> {
 pub struct Analysis {
     /// Peak of each of 128 slices, 6 decimals.
     pub envelope: Vec<f64>,
-    pub duration_sec: f64,
+    pub duration_seconds: f64,
     pub peak_linear: f64,
     /// dB, 3 decimals; -∞ for silence.
     pub peak_db: f64,
@@ -63,7 +72,7 @@ pub struct Analysis {
     pub rms_db: f64,
     pub fundamental_hz: Option<f64>,
     pub pitch_confidence: f64,
-    pub note: Option<NoteInfo>,
+    pub note: Option<NearestNote>,
 }
 
 /// The sample in mono (the mean of its sides), in `f32`.
@@ -105,11 +114,11 @@ fn analysis_frame(samples: &[f32], target: usize) -> Vec<f32> {
 /// The lag of the best normalized autocorrelation
 /// (the first strong peak near it), as a frequency, with its confidence.
 fn fundamental(frame: &[f32], sample_rate: f64) -> (Option<f64>, f64) {
-    let mean = frame.iter().fold(0.0, |sum, &v| sum + f64::from(v)) / frame.len() as f64;
+    let mean = frame.iter().map(|&v| f64::from(v)).sum::<f64>() / frame.len() as f64;
     let normalized: Vec<f64> = frame.iter().map(|&v| f64::from(v) - mean).collect();
     let max_lag = (normalized.len() - 1).min((sample_rate / MIN_FUNDAMENTAL_HZ).floor() as usize);
     let min_lag = ((sample_rate / MAX_FUNDAMENTAL_HZ).floor() as usize).max(1);
-    let energy = normalized.iter().fold(0.0, |sum, v| sum + v * v);
+    let energy: f64 = normalized.iter().map(|v| v * v).sum();
     if energy == 0.0 || max_lag <= min_lag {
         return (None, 0.0);
     }
@@ -117,8 +126,7 @@ fn fundamental(frame: &[f32], sample_rate: f64) -> (Option<f64>, f64) {
     let mut correlations = vec![0.0f64; max_lag + 1];
     for lag in min_lag..=max_lag {
         let (mut num, mut energy_a, mut energy_b) = (0.0, 0.0, 0.0);
-        for i in 0..normalized.len() - lag {
-            let (a, b) = (normalized[i], normalized[i + lag]);
+        for (&a, &b) in normalized.iter().zip(&normalized[lag..]) {
             num += a * b;
             energy_a += a * a;
             energy_b += b * b;
@@ -131,10 +139,10 @@ fn fundamental(frame: &[f32], sample_rate: f64) -> (Option<f64>, f64) {
             best_lag = lag;
         }
     }
-    if best_lag == 0 || best < 0.1 {
+    if best_lag == 0 || best < MIN_CORRELATION {
         return (None, round_to(best.max(0.0), 4));
     }
-    let threshold = (best * 0.9).max(0.6);
+    let threshold = (best * NEAR_BEST).max(MIN_PEAK_CORRELATION);
     for lag in min_lag + 1..max_lag {
         let c = correlations[lag];
         if c >= threshold && c >= correlations[lag - 1] && c >= correlations[lag + 1] {
@@ -146,14 +154,20 @@ fn fundamental(frame: &[f32], sample_rate: f64) -> (Option<f64>, f64) {
     (Some(round_to(sample_rate / best_lag as f64, 3)), round_to(best.clamp(0.0, 1.0), 4))
 }
 
+/// The peak of `samples`, linear.
+fn peak(samples: &[f32]) -> f64 {
+    samples.iter().fold(0.0f64, |m, &s| m.max(f64::from(s.abs())))
+}
+
 /// Analyse `buffer`.
+#[must_use]
 pub fn analyze(buffer: &SampleBuffer) -> Analysis {
     let samples = mono(buffer);
     let rate = f64::from(buffer.sample_rate());
     if samples.is_empty() {
         return Analysis {
             envelope: Vec::new(),
-            duration_sec: 0.0,
+            duration_seconds: 0.0,
             peak_linear: 0.0,
             peak_db: f64::NEG_INFINITY,
             rms_linear: 0.0,
@@ -172,13 +186,13 @@ pub fn analyze(buffer: &SampleBuffer) -> Analysis {
             round_to(f64::from(peak), 6)
         })
         .collect();
-    let peak_linear = samples.iter().fold(0.0f64, |m, &s| m.max(f64::from(s.abs())));
-    let squares = samples.iter().fold(0.0, |sum, &s| sum + f64::from(s) * f64::from(s));
+    let peak_linear = peak(&samples);
+    let squares: f64 = samples.iter().map(|&s| f64::from(s) * f64::from(s)).sum();
     let rms_linear = (squares / len as f64).sqrt();
     let (fundamental_hz, pitch_confidence) = fundamental(&analysis_frame(&samples, PITCH_FRAME), rate);
     Analysis {
         envelope,
-        duration_sec: len as f64 / rate,
+        duration_seconds: len as f64 / rate,
         peak_linear,
         peak_db: to_db(peak_linear),
         rms_linear,
@@ -191,13 +205,14 @@ pub fn analyze(buffer: &SampleBuffer) -> Analysis {
 
 /// The sample scaled to the peak of a kit's samples ([`KIT_PEAK_DB`]);
 /// `None` when silent.
+#[must_use]
 pub fn normalized(buffer: &SampleBuffer) -> Option<SampleBuffer> {
-    let analysis = analyze(buffer);
-    if analysis.peak_linear <= 0.0 {
+    // The peak of the mono mix, as the analysis measures it.
+    let peak_linear = peak(&mono(buffer));
+    if peak_linear <= 0.0 {
         return None;
     }
-    // From the exact peak, not the rounded `peak_db`: the peak lands on the target.
-    let gain = db_to_gain(KIT_PEAK_DB) / analysis.peak_linear;
+    let gain = db_to_gain(KIT_PEAK_DB) / peak_linear;
     let scale = |channel: &[f32]| channel.iter().map(|&s| (f64::from(s) * gain) as f32).collect::<Vec<f32>>();
     Some(SampleBuffer::from_channels(scale(buffer.left()), buffer.right().map(scale), buffer.sample_rate()))
 }

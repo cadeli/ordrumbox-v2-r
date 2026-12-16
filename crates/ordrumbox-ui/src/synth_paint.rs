@@ -76,9 +76,9 @@ fn draw_scope(canvas: &mut Canvas, samples: &[f64], r: Rect, s: Scale) {
 /// The envelope: attack, decay, sustain, release.
 fn draw_envelope(canvas: &mut Canvas, draft: &Object, group: &str, r: Rect, s: Scale) {
     canvas.fill_rect(r.x, r.y + r.h / 2, r.w, s.px(), LCD_GRID);
-    let (points, total) = model::envelope(draft, group);
-    let point = |(t, v): (f64, f64)| (r.x + ((t / total) * f64::from(r.w - 1)) as i32, level_y(r, v, s));
-    canvas.polyline(points.into_iter().map(point), curve_thickness(s), LCD_TEXT);
+    let plot = model::envelope(draft, group);
+    let point = |(t, v): (f64, f64)| (r.x + ((t / plot.total_seconds) * f64::from(r.w - 1)) as i32, level_y(r, v, s));
+    canvas.polyline(plot.corners.into_iter().map(point), curve_thickness(s), LCD_TEXT);
 }
 
 /// The response of the filters (the second with the first), 20 Hz to 20 kHz across, -30 to +12 dB, and the
@@ -93,20 +93,20 @@ fn draw_filter(canvas: &mut Canvas, draft: &Object, r: Rect, s: Scale, (time, bp
     for db in [0.0, -20.0] {
         canvas.fill_rect(r.x, to_y(db), r.w, s.px(), LCD_GRID);
     }
-    let (kind, fc, q, slope, band) = model::filter_now(draft, time, bpm);
+    let filter = model::filter_now(draft, time, bpm);
     let curve = |canvas: &mut Canvas, fc: f64, color: Rgb, t: i32| {
-        let response = model::filters_response(draft, (&kind, q, slope), fc, (time, bpm), FILTER_POINTS);
+        let response = model::filters_response(draft, &filter, fc, (time, bpm), FILTER_POINTS);
         canvas.polyline(
             response.iter().enumerate().map(|(i, db)| (r.x + (i as i32 * (r.w - 1)) / FILTER_POINTS as i32, to_y(*db))),
             t,
             color,
         );
     };
-    if let Some((low, high)) = band {
+    if let Some((low, high)) = filter.band {
         curve(canvas, low, LCD_DIM, s.px());
         curve(canvas, high, LCD_DIM, s.px());
     }
-    curve(canvas, fc, LCD_TEXT, curve_thickness(s));
+    curve(canvas, filter.cutoff, LCD_TEXT, curve_thickness(s));
 }
 
 #[cfg(test)]

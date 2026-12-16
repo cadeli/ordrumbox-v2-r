@@ -246,7 +246,7 @@ mod tests {
         let pass = with(vec![Move::double(0, 0..4 * TICK, 12, 0.5)]);
         let kicks = track(&pass, 0);
         assert_eq!(kicks.len(), 8);
-        let offset = pass.frame_of_tick(12);
+        let offset = pass.frame_of_tick(12_u32);
         assert_eq!(kicks[1].frame, kicks[0].frame + offset);
         assert_eq!(kicks[1].velocity, kicks[0].velocity * 0.5);
         assert!(kicks[1].note_frames <= offset);

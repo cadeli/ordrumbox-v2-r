@@ -59,7 +59,9 @@ pub const UNISON_DETUNE_MAX: f64 = 100.0;
 /// The master volume of a preset that gives none.
 pub const MASTER_VOLUME_DEFAULT: f64 = 0.8;
 /// What oscillator 2 restarts its cycle with (`vco2.sync`), by code: nothing, or oscillator 1.
-pub const OSC2_SYNCS: [&str; 2] = ["off", "vco1"];
+pub const OSC2_SYNCS: [&str; 2] = [SYNC_OFF, OSC2_SYNC_VCO1];
+/// Oscillator 2's `sync` when it restarts with oscillator 1.
+pub const OSC2_SYNC_VCO1: &str = "vco1";
 /// The pitch envelope's offset, semitones: its range.
 pub const PITCH_ENV_AMOUNT_RANGE: (f64, f64) = (-MAX_PITCH_ENV_SEMITONES, MAX_PITCH_ENV_SEMITONES);
 /// The pitch envelope's decay, seconds: its range.
@@ -285,6 +287,7 @@ impl SynthPresets {
     }
 
     /// Preset keys, in file order.
+    #[must_use]
     pub fn keys(&self) -> Vec<&str> {
         self.0.iter().map(|(k, _)| k).collect()
     }
@@ -307,16 +310,15 @@ impl SynthPresets {
 
     /// Add the presets of `other` this one does not hold, leaving its own as they are.
     pub fn add_missing(&mut self, other: &Self) {
-        for key in other.keys() {
-            if self.get(key).is_none()
-                && let Some(preset) = other.get(key)
-            {
+        for (key, preset) in other.iter() {
+            if self.get(key).is_none() {
                 self.set(key, preset.clone());
             }
         }
     }
 
     /// The presets as `generated_sounds.json` holds them.
+    #[must_use]
     pub fn to_json(&self) -> Value {
         Value::Object(self.0.clone())
     }

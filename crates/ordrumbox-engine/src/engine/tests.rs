@@ -1,3 +1,4 @@
+use super::host::MAX_CUTOFF;
 use super::*;
 use crate::midi::Target;
 use crate::midi_clock::ClockMessage;
@@ -64,6 +65,40 @@ fn pass(number: u64, frames: &[u64], length: u64) -> Arc<Pass> {
         strips: vec![StripSettings::default()],
         ..Pass::default()
     })
+}
+
+/// An engine whose one sample is a second at full scale: a note of it sounds
+/// at one level until it is cut.
+fn long_sample_engine() -> Engine {
+    let mut engine = engine();
+    engine.bank = Arc::new(SampleBank::from_samples(vec![crate::kit::BankSample {
+        buffer: SampleBuffer::mono(vec![1.0; 48_000], 48_000).into(),
+        ..engine.bank.samples()[0].clone()
+    }]));
+    engine
+}
+
+/// A note of the long sample on `track`, in `choke_group`, not mono.
+fn choke_note(frame: u64, track: usize, choke_group: Option<u8>) -> Event {
+    let mut event = Event { mono: false, choke_group, ..sample_event(frame) };
+    if let Sound::Sample(voice) = &mut event.sound {
+        voice.track = track;
+    }
+    event
+}
+
+/// A note of synth patch 0 on track 0 at `frame`, `length` seconds long.
+fn synth_event(frame: u64, length: f64) -> Event {
+    Event {
+        sound: Sound::Synth(SynthStart { track: 0, patch: 0, length_seconds: length, sample: None }),
+        mono: false,
+        ..sample_event(frame)
+    }
+}
+
+/// A second-long pass of `events` on `strips`, a beat of ticks.
+fn second_pass(events: Vec<Event>, strips: Vec<StripSettings>) -> Pass {
+    Pass { frames: 48_000, ticks: TICK, events, strips, ..Pass::default() }
 }
 
 /// An engine with the master bus out of the way (bypassed, unity gain).
@@ -153,48 +188,16 @@ fn ducked_level(playing: &[usize], keys: Vec<Option<usize>>) -> f32 {
     let events =
         playing.iter().map(|&track| Event { sound: Sound::Sample(sample_voice(track)), ..sample_event(0) }).collect();
     let ducked = StripSettings { duck_amount: 1.0, ..StripSettings::default() };
-    engine.play(Arc::new(Pass {
-        frames: 48_000,
-        ticks: TICK,
-        events,
-        strips: vec![StripSettings::default(), ducked],
-        keys,
-        ..Pass::default()
-    }));
+    engine.play(Arc::new(Pass { keys, ..second_pass(events, vec![StripSettings::default(), ducked]) }));
     peak(&render(&mut engine, 9_600)[9_000..])
-}
-
-/// An engine whose one sample is a second at full scale: a note of it sounds
-/// at one level until it is cut.
-fn long_sample_engine() -> Engine {
-    let mut engine = engine();
-    engine.bank = Arc::new(SampleBank::from_samples(vec![crate::kit::BankSample {
-        buffer: SampleBuffer::mono(vec![1.0; 48_000], 48_000).into(),
-        ..engine.bank.samples()[0].clone()
-    }]));
-    engine
-}
-
-/// A note of the long sample on `track`, in `choke_group`, not mono.
-fn choke_note(frame: u64, track: usize, choke_group: Option<u8>) -> Event {
-    let mut event = Event { mono: false, choke_group, ..sample_event(frame) };
-    if let Sound::Sample(voice) = &mut event.sound {
-        voice.track = track;
-    }
-    event
 }
 
 /// The tracks whose voices still sound once track 0 (in `first`'s choke group)
 /// started a long sample at frame 0 and track 1 (in `second`'s) another at frame 1000.
 fn sounding_after(first: Option<u8>, second: Option<u8>) -> Vec<usize> {
     let mut engine = long_sample_engine();
-    engine.play(Arc::new(Pass {
-        frames: 48_000,
-        ticks: TICK,
-        events: vec![choke_note(0, 0, first), choke_note(1000, 1, second)],
-        strips: vec![StripSettings::default(); 2],
-        ..Pass::default()
-    }));
+    let events = vec![choke_note(0, 0, first), choke_note(1000, 1, second)];
+    engine.play(Arc::new(second_pass(events, vec![StripSettings::default(); 2])));
     render(&mut engine, 4000);
     let mut tracks: Vec<usize> = engine.voices.iter().filter(|v| v.is_active()).map(SampleVoice::track).collect();
     tracks.sort_unstable();
@@ -215,28 +218,20 @@ const CUT_FRAME: u64 = 2400;
 const CHOKE_RENDER_FRAMES: usize = 12_000;
 
 /// What is heard when track 0 plays `first` (a long sample or a long synth
-/// note) at frame 0 in choke group `group`, and track 1, in `cutting`, a note
+/// note, in its choke group) at frame 0, and track 1, in `cutting`, a note
 /// on a silent strip at [`CUT_FRAME`]: the output is track 0's alone.
 fn choke_render(first: Event, cutting: Option<u8>) -> Vec<f32> {
     let mut engine = long_sample_engine();
     let silent = StripSettings { volume: 0.0, ..StripSettings::default() };
-    engine.play(Arc::new(Pass {
-        frames: 48_000,
-        ticks: TICK,
-        events: vec![first, choke_note(CUT_FRAME, 1, cutting)],
-        strips: vec![StripSettings::default(), silent],
-        patches: vec![SynthPatch { peak: 0.5, volume: 1.0, ..SynthPatch::default() }],
-        ..Pass::default()
-    }));
+    let events = vec![first, choke_note(CUT_FRAME, 1, cutting)];
+    let patches = vec![SynthPatch { peak: 0.5, volume: 1.0, ..SynthPatch::default() }];
+    engine.play(Arc::new(Pass { patches, ..second_pass(events, vec![StripSettings::default(), silent]) }));
     render(&mut engine, CHOKE_RENDER_FRAMES)
 }
 
 /// A synth note of track 0 held a second, in `choke_group`.
 fn synth_choke_note(choke_group: Option<u8>) -> Event {
-    Event {
-        sound: Sound::Synth(SynthStart { track: 0, patch: 0, length_seconds: 1.0, sample: None }),
-        ..choke_note(0, 0, choke_group)
-    }
+    Event { choke_group, ..synth_event(0, 1.0) }
 }
 
 /// The largest step from one frame to the next in `signal`: a click is a big one.
@@ -354,28 +349,12 @@ fn the_live_mix_moves_the_cutoff_and_sends_of_its_tracks_and_leaves_the_rest() {
     assert_eq!(live.strip(&target, 0, 8.0_f32.exp2()).cutoff, MAX_CUTOFF);
 }
 
-/// A note of synth patch 0 on track 0 at `frame`, `length` seconds long.
-fn synth_event(frame: u64, length: f64) -> Event {
-    Event {
-        sound: Sound::Synth(SynthStart { track: 0, patch: 0, length_seconds: length, sample: None }),
-        mono: false,
-        ..sample_event(frame)
-    }
-}
-
 #[test]
 fn synth_notes_play_for_their_length() {
     let mut engine = engine();
     let patch = SynthPatch { peak: 0.5, volume: 1.0, ..SynthPatch::default() };
     let event = synth_event(64, 0.01);
-    let pass = Pass {
-        frames: 48_000,
-        ticks: 128,
-        events: vec![event],
-        strips: vec![StripSettings::default()],
-        patches: vec![patch],
-        ..Pass::default()
-    };
+    let pass = Pass { patches: vec![patch], ..second_pass(vec![event], vec![StripSettings::default()]) };
     engine.play(Arc::new(pass));
     let signal = render(&mut engine, 24_000);
     assert!(signal[..64].iter().all(|&s| s == 0.0) && signal[65] != 0.0, "starts on frame 64");
@@ -388,14 +367,8 @@ fn synth_notes_play_for_their_length() {
 /// `first_seconds` long: the engine after 9600 frames, and the signal.
 fn two_notes(patch: SynthPatch, first_seconds: f64) -> (Engine, Vec<f32>) {
     let mut engine = engine();
-    let pass = Pass {
-        frames: 48_000,
-        ticks: 128,
-        events: vec![synth_event(64, first_seconds), synth_event(4_800, 1.0)],
-        strips: vec![StripSettings::default()],
-        patches: vec![patch],
-        ..Pass::default()
-    };
+    let events = vec![synth_event(64, first_seconds), synth_event(4_800, 1.0)];
+    let pass = Pass { patches: vec![patch], ..second_pass(events, vec![StripSettings::default()]) };
     engine.play(Arc::new(pass));
     let signal = render(&mut engine, 9_600);
     (engine, signal)
@@ -463,7 +436,7 @@ fn notes(engine: &mut Engine, block_start: u64, frames: usize) -> Vec<(u32, u8, 
     let mut notes = Vec::new();
     engine.take_notes(block_start, frames, |n| {
         assert_eq!(n.note.channel, DRUM_CHANNEL);
-        notes.push((n.timing, n.note.key, n.velocity));
+        notes.push((n.frame, n.note.key, n.velocity));
     });
     notes
 }
@@ -544,7 +517,7 @@ fn notes_go_out_on_their_channel_and_pitch_each_held_on_its_own() {
     engine.play(sending(pass(0, &[0, 10, 20, 30], 1000), &[c, e, d, c]));
     render(&mut engine, 256);
     let mut sent = Vec::new();
-    engine.take_notes(0, 256, |n| sent.push((n.timing, n.note.channel, n.note.key, n.velocity.is_some())));
+    engine.take_notes(0, 256, |n| sent.push((n.frame, n.note.channel, n.note.key, n.velocity.is_some())));
     assert_eq!(
         sent,
         [(0, 2, 48, true), (10, 2, 52, true), (20, 3, 48, true), (30, 2, 48, false), (30, 2, 48, true),]
@@ -605,7 +578,7 @@ fn replace_keeps_the_position_and_plays_what_is_ahead() {
 
 fn clock(engine: &mut Engine, block_start: u64, frames: usize) -> Vec<(u32, ClockMessage)> {
     let mut sent = Vec::new();
-    engine.take_clock(block_start, frames, |c| sent.push((c.timing, c.message)));
+    engine.take_clock(block_start, frames, |c| sent.push((c.frame, c.message)));
     sent
 }
 
@@ -623,7 +596,7 @@ fn the_clock_goes_out_as_a_start_24_pulses_a_beat_and_a_stop() {
     let sent = clock(&mut engine, 1000, 1000);
     assert_eq!(sent[0], (0, ClockMessage::Start));
     assert!(sent[1..].iter().all(|&(_, m)| m == ClockMessage::Pulse));
-    let pulses: Vec<u32> = sent[1..].iter().map(|&(timing, _)| timing).collect();
+    let pulses: Vec<u32> = sent[1..].iter().map(|&(frame, _)| frame).collect();
     assert_eq!(pulses.len(), 24, "a pass is a beat");
     assert_eq!(pulses[..3], [0, 42, 84], "a pulse every 1000 / 24 frames, rounded up");
     assert_eq!(pulses[23], 959);
@@ -702,7 +675,7 @@ fn a_send_opened_for_a_moment_lets_the_echo_play_on() {
 #[test]
 fn a_muted_track_sends_nothing() {
     let mut engine = engine();
-    engine.set_host_mix(HostMix { muted: 1, ..HostMix::default() });
+    engine.set_host_mix(HostMix { muted: 0b1, ..HostMix::default() });
     engine.play(echo_pass(1.0));
-    assert!(peak(&render(&mut engine, 4_700)[0..4_700]) < 1e-4);
+    assert!(peak(&render(&mut engine, 4_700)) < 1e-4);
 }

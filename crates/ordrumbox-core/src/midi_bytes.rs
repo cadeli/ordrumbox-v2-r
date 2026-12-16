@@ -13,6 +13,8 @@ pub const CHANNEL_MASK: u8 = 0x0f;
 pub const KIND_MASK: u8 = 0xf0;
 /// The seven bits a data byte carries.
 pub const DATA_MASK: u8 = 0x7f;
+/// The highest value of a data byte: the highest key, the loudest velocity.
+pub const MAX_DATA: u8 = DATA_MASK;
 
 /// A key released.
 pub const NOTE_OFF: u8 = 0x80;

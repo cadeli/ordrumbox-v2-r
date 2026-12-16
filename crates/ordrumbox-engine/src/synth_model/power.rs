@@ -9,9 +9,22 @@ use ordrumbox_dsp::lfo::Wave;
 use super::{LFOS, NOISE_MODES, OSCILLATORS, WAVES, bypass_flag, is_flagged, number, set, text};
 use crate::synth_preset::{FILTER2_ROUTINGS, SYNC_OFF};
 
+/// The rate an LFO turned on at 0 Hz takes, Hz.
+pub(super) const LFO_ON_HZ: f64 = 1.0;
+
+/// Where an oscillator kept its gain when older versions switched it off by
+/// setting it to 0.
+pub(super) const SAVED_GAIN: &str = "_savedGain";
+/// The gain an oscillator off by default takes when one of its controls is touched.
+pub(super) const IMPLICIT_GAIN: f64 = 0.5;
+
+/// The gain oscillator 1, on by default, takes back when turned on: its default's.
+const FIRST_OSCILLATOR_GAIN: f64 = 1.0;
+
 /// Which cards show bypassed: a card whose bypass flag is set, an
 /// oscillator at gain 0 that modulates nothing either, an LFO at 0 Hz, the
 /// second filter while the preset has none.
+#[must_use]
 pub fn bypassed(draft: &Object, group: &str) -> bool {
     if group == "filter2" && draft.get(group).is_none() {
         return true;
@@ -28,42 +41,33 @@ fn is_still_lfo(draft: &Object, group: &str) -> bool {
         && number(draft, &format!("{group}.freq")).is_none_or(|freq| freq <= 0.0)
 }
 
-/// The rate an LFO turned on at 0 Hz takes, Hz.
-pub(super) const LFO_ON_HZ: f64 = 1.0;
-
 /// Whether a card has a bypass state (a power button).
+#[must_use]
 pub fn has_power(group: &str) -> bool {
     bypass_flag(group).is_some()
 }
 
 /// A card turned on or off by its power button: a flagged card sets its
-/// flag; an oscillator turned on that
-/// would still be silent and modulate nothing gets its gain back, an LFO
-/// at 0 Hz a rate.
+/// flag; an oscillator turned on that would still be silent and modulate
+/// nothing gets its gain back, an LFO at 0 Hz a rate.
 pub fn toggle_card(draft: &mut Object, group: &str) {
     let off = !bypassed(draft, group);
     let Some(flag) = bypass_flag(group) else { return };
     draft.insert(flag, Value::Bool(off));
     if group == "filter2" && draft.get(group).is_none() {
-        draft.insert(group, super::extras::filter2_defaults());
+        draft.insert(group, Value::Object(super::extras::filter2_defaults()));
     }
     if !off && is_still_lfo(draft, group) {
         set(draft, &format!("{group}.freq"), Value::from(LFO_ON_HZ));
     }
     if !off && vco_index(group).is_some() && bypassed(draft, group) {
-        let gain = if group == "vco1" { 1.0 } else { IMPLICIT_GAIN };
+        let gain = if group == OSCILLATORS[0] { FIRST_OSCILLATOR_GAIN } else { IMPLICIT_GAIN };
         if let Some(Value::Object(vco)) = draft.get_mut(group) {
             let saved = vco.remove(SAVED_GAIN).and_then(|v| v.as_f64()).filter(|g| *g > 0.0);
             vco.insert("gain", Value::from(saved.unwrap_or(gain)));
         }
     }
 }
-
-/// Where an oscillator kept its gain when older versions switched it off by
-/// setting it to 0.
-pub(super) const SAVED_GAIN: &str = "_savedGain";
-/// The gain an oscillator off by default takes when one of its controls is touched.
-pub(super) const IMPLICIT_GAIN: f64 = 0.5;
 
 /// The index of oscillator `group` (`vco1` to `vco3`), 0 to 2.
 pub(super) fn vco_index(group: &str) -> Option<usize> {

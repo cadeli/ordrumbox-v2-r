@@ -520,7 +520,7 @@ pub(super) fn mcp_analyze(kits: &KitSet, args: &Value) -> Result<Value, String> 
                 let a = analysis::analyze(buffer);
                 object([
                     ("samplePath", Value::from(path)),
-                    ("durationSec", Value::from(a.duration_sec)),
+                    ("durationSec", Value::from(a.duration_seconds)),
                     ("peakDb", Value::from(a.peak_db)),
                     ("rmsDb", Value::from(a.rms_db)),
                     ("fundamentalHz", a.fundamental_hz.map_or(Value::Null, Value::from)),

@@ -1,9 +1,9 @@
 //! The metronome: a short click on every beat of a pass, the first of each
 //! measure higher. Beats and measures (4 beats) count from the start of the
 //! song, or of the pattern each time round: a pattern of 3 beats has its
-//! accent on its first beat every round. It is built into the pass on the UI side, on a strip of its
-//! own after the tracks' (a synth voice, so no sample is needed), and the audio
-//! thread plays it like any note.
+//! accent on its first beat every round. It is built into the pass on the
+//! UI side, on a strip of its own after the tracks' (a synth voice, so no
+//! sample is needed), and the audio thread plays it like any note.
 
 use ordrumbox_core::song::BEATS_PER_MEASURE;
 use ordrumbox_core::steps::TICK;
@@ -13,19 +13,29 @@ use ordrumbox_dsp::{StripSettings, SynthPatch};
 
 use crate::pass::{Event, Pass, Sound, SynthStart};
 
-/// Pitch of the click, Hz: on the first beat of a measure, and on the others.
+/// Pitch of the click on the first beat of a measure, Hz.
 const ACCENT_HZ: f64 = 1760.0;
+/// Pitch of the click on the other beats, Hz.
 const BEAT_HZ: f64 = 1175.0;
 /// How long the click lasts, seconds.
 const CLICK_SECONDS: f64 = 0.03;
 /// The click's level, 0–1.
 const CLICK_LEVEL: f64 = 0.6;
+/// The click's attack and release, seconds: short, without a click of their own.
+const CLICK_ATTACK_SECONDS: f64 = 0.0005;
+const CLICK_RELEASE_SECONDS: f64 = 0.01;
 
+/// The synth patch of a click at `hz`: one oscillator, a short decay.
 fn click_patch(hz: f64) -> SynthPatch {
     SynthPatch {
         osc_freq: [hz; 3],
         osc_gain: [1.0, 0.0, 0.0],
-        envelope: Adsr { attack: 0.0005, decay: CLICK_SECONDS, sustain: 0.0, release: 0.01 },
+        envelope: Adsr {
+            attack: CLICK_ATTACK_SECONDS,
+            decay: CLICK_SECONDS,
+            sustain: 0.0,
+            release: CLICK_RELEASE_SECONDS,
+        },
         volume: CLICK_LEVEL,
         peak: CLICK_LEVEL,
         ..SynthPatch::default()
@@ -49,24 +59,14 @@ pub fn add_clicks(pass: &mut Pass, grid_tick: u64) {
     let end = grid_tick + u64::from(pass.ticks);
     for beat in grid_tick.div_ceil(tick)..end.div_ceil(tick) {
         let accent = beat.is_multiple_of(u64::from(BEATS_PER_MEASURE));
-        let offset = beat * tick - grid_tick;
-        let frame = u128::from(offset) * u128::from(pass.frames) / u128::from(pass.ticks);
-        pass.events.push(Event {
-            frame: u64::try_from(frame).unwrap_or(u64::MAX),
-            sound: Sound::Synth(SynthStart {
-                track: strip,
-                patch: patch_base + usize::from(!accent),
-                length_seconds: CLICK_SECONDS,
-                sample: None,
-            }),
-            mono: false,
-            choke_group: None,
-            velocity: CLICK_LEVEL as f32,
-            note: None,
-            note_frames: 0,
-            lock: None,
-            place: None,
+        let frame = pass.frame_of_tick(beat * tick - grid_tick);
+        let sound = Sound::Synth(SynthStart {
+            track: strip,
+            patch: patch_base + usize::from(!accent),
+            length_seconds: CLICK_SECONDS,
+            sample: None,
         });
+        pass.events.push(Event { velocity: CLICK_LEVEL as f32, ..Event::plain(frame, sound) });
     }
     // Stable: a note and a click on the same frame keep their order.
     pass.events.sort_by_key(|event| event.frame);

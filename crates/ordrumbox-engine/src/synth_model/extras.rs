@@ -12,7 +12,9 @@ use crate::synth_preset::{
     FILTER2_Q_DEFAULT, FILTER2_TYPE_DEFAULT, GLIDE_MAX_SECONDS, LFO_DELAY_MAX_SECONDS, NOISE_RATE_RANGE,
     RELEASE_MAX_SECONDS,
 };
+use ordrumbox_dsp::synth::patch::NOISE_RATE_DEFAULT;
 use ordrumbox_dsp::synth::{WIDTH_MAX, WIDTH_MIN};
+use ordrumbox_dsp::{MAX_FILTER_FREQ, MAX_SYNTH_Q, MIN_FILTER_FREQ, MIN_SYNTH_Q};
 
 /// Fields added since the first presets, shown last in their card and written
 /// only once set (absent, the engine's default applies): kept out of
@@ -63,7 +65,7 @@ pub const EXTRA_METAS: [Meta; 16] = [
     Meta { label: Some("Ring"), ..meta("vco2.ring", 0.0, 1.0, 0.01, "") },
     Meta {
         log: true,
-        default: ordrumbox_dsp::synth::patch::NOISE_RATE_DEFAULT,
+        default: NOISE_RATE_DEFAULT,
         label: Some("Rate"),
         ..meta("noise.rate", NOISE_RATE_RANGE.0, NOISE_RATE_RANGE.1, 1.0, "Hz")
     },
@@ -74,12 +76,9 @@ pub const EXTRA_METAS: [Meta; 16] = [
     Meta {
         log: true,
         default: FILTER2_FREQ_DEFAULT,
-        ..meta("filter2.freq", ordrumbox_dsp::MIN_FILTER_FREQ, ordrumbox_dsp::MAX_FILTER_FREQ, 1.0, "Hz")
+        ..meta("filter2.freq", MIN_FILTER_FREQ, MAX_FILTER_FREQ, 1.0, "Hz")
     },
-    Meta {
-        default: FILTER2_Q_DEFAULT,
-        ..meta("filter2.Q", ordrumbox_dsp::MIN_SYNTH_Q, ordrumbox_dsp::MAX_SYNTH_Q, 0.1, "")
-    },
+    Meta { default: FILTER2_Q_DEFAULT, ..meta("filter2.Q", MIN_SYNTH_Q, MAX_SYNTH_Q, 0.1, "") },
     Meta { default: FILTER2_BALANCE_DEFAULT, ..meta("filter2.balance", 0.0, 1.0, 0.01, "") },
     Meta { label: Some("Delay"), ..meta("lfo.delay", 0.0, LFO_DELAY_MAX_SECONDS, 0.01, "s") },
     Meta { label: Some("Delay"), ..meta("lfo2.delay", 0.0, LFO_DELAY_MAX_SECONDS, 0.01, "s") },
@@ -93,9 +92,12 @@ pub const SWITCHES: [&str; 3] = ["filterEnv.invert", "lfo.retrigger", "lfo2.retr
 /// The controls named shorter than their key, for their strips to fit: the
 /// LFOs' restart, the second filter's routing.
 pub const SHORT_LABELS: [(&str, &str); 3] =
-    [("lfo.retrigger", "Retrig"), ("lfo2.retrigger", "Retrig"), ("filter2.routing", "route")];
+    [("lfo.retrigger", "Retrig"), ("lfo2.retrigger", "Retrig"), ("filter2.routing", "Route")];
 
-/// The value of an extra control `draft` has not set, if `path` is one.
+/// The groups made of extra fields alone (`filter2`, `voice`): absent from a preset until one is set.
+pub(super) const EXTRA_GROUPS: [&str; 2] = ["filter2", "voice"];
+
+/// The value of extra control `path` while a preset does not set it, if `path` is one.
 pub fn extra_default(path: &str) -> Option<f64> {
     EXTRA_METAS.iter().find(|m| m.path == path).map(|m| m.default)
 }
@@ -113,7 +115,8 @@ pub fn extra_value(draft: &Object, path: &str) -> Option<f64> {
         "attack" => adsr.attack,
         "decay" => adsr.decay,
         "sustain" => adsr.sustain,
-        _ => adsr.release,
+        "release" => adsr.release,
+        _ => return None,
     })
 }
 
@@ -122,16 +125,13 @@ pub(super) fn is_extra(path: &str) -> bool {
     path.split_once('.').is_some_and(|(group, key)| EXTRA_FIELDS.contains(&(group, key)))
 }
 
-/// The groups made of extra fields alone (`filter2`, `voice`): absent from a preset until one is set.
-pub(super) const EXTRA_GROUPS: [&str; 2] = ["filter2", "voice"];
-
 /// The second filter a power button turns on: its type, cutoff and resonance.
-pub(super) fn filter2_defaults() -> Value {
+pub(super) fn filter2_defaults() -> Object {
     let mut group = Object::default();
     group.insert("type", Value::from(FILTER2_TYPE_DEFAULT));
     group.insert("freq", Value::from(FILTER2_FREQ_DEFAULT));
     group.insert("Q", Value::from(FILTER2_Q_DEFAULT));
-    Value::Object(group)
+    group
 }
 
 /// The amount of the filter envelope its stages switch on when it has none.
@@ -163,10 +163,8 @@ pub(super) fn implicit_enable_extra(draft: &mut Object, group: &str, key: &str) 
     if group == "filter2" {
         if draft.get(group).is_none() {
             let defaults = filter2_defaults();
-            if let Value::Object(fields) = &defaults {
-                changed.extend(fields.iter().map(|(key, _)| format!("{group}.{key}")));
-            }
-            draft.insert(group, defaults);
+            changed.extend(defaults.iter().map(|(key, _)| format!("{group}.{key}")));
+            draft.insert(group, Value::Object(defaults));
         }
         switch_on(draft, group, &mut changed);
         return Some(changed);

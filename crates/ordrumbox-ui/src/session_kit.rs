@@ -357,7 +357,7 @@ impl Session {
             .map(|(_, a)| a);
         let facts = kit_facts((selected, detected.as_deref()), self.kit_editor.files.1.as_deref(), analysis);
         let overlay = match (selected, analysis) {
-            (Some(i), Some(a)) => Overlay::new(&Shape::of(i, a.duration_sec * 1000.0)),
+            (Some(i), Some(a)) => Overlay::new(&Shape::of(i, a.duration_seconds * 1000.0)),
             _ => None,
         };
         // Which tracks of the pattern play each sample, and how loud.
@@ -417,7 +417,7 @@ fn kit_facts(
     let detected = sample.map_or_else(unknown, |_| detected.unwrap_or("none").to_owned());
     let facts = vec![
         ("Pitch", analysis.and_then(|a| a.note).map_or_else(unknown, |n| n.to_string())),
-        ("Length", analysis.map_or_else(unknown, |a| format!("{:.0} ms", a.duration_sec * 1000.0))),
+        ("Length", analysis.map_or_else(unknown, |a| format!("{:.0} ms", a.duration_seconds * 1000.0))),
         ("Peak", analysis.map_or_else(unknown, |a| db(a.peak_db))),
         ("RMS", analysis.map_or_else(unknown, |a| db(a.rms_db))),
         ("Detected", detected),

@@ -67,11 +67,7 @@ impl Pass {
         if (first, end) == (0, self.ticks) {
             return;
         }
-        let frame_at = |tick: u32| {
-            u64::try_from(u128::from(self.frames) * u128::from(tick) / u128::from(self.ticks.max(1)))
-                .unwrap_or(u64::MAX)
-        };
-        let (from, to) = (frame_at(first), frame_at(end));
+        let (from, to) = (self.frame_of_tick(first), self.frame_of_tick(end));
         self.events.retain(|e| (from..to).contains(&e.frame));
         for event in &mut self.events {
             event.frame -= from;

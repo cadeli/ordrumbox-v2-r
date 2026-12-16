@@ -44,6 +44,9 @@ pub fn host_muted(muted: u64, track: usize) -> bool {
 /// Tracks the live mix changes ([`HostTrack`]), from the first.
 pub const HOST_TRACKS: usize = 16;
 
+/// A mask of [`HostMix::muted`] or [`HostMix::split`] with every track's bit.
+pub const EVERY_TRACK: u64 = u64::MAX;
+
 /// The live mix, on top of the pattern's, reached through the
 /// strips' ramps.
 #[derive(Debug, Clone, Copy, PartialEq)]

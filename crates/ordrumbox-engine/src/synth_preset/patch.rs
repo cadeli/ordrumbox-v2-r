@@ -73,6 +73,7 @@ pub fn matrix_target_named(name: &str) -> MatrixTarget {
 }
 
 /// The rate, Hz, of `sync` (a note value) at `bpm`: `None` when off, unknown, or without a tempo.
+#[must_use]
 pub fn sync_to_hz(sync: Option<&Value>, bpm: f64) -> Option<f64> {
     let sync = sync?.as_str()?;
     if sync == SYNC_OFF || bpm.is_nan() || bpm <= 0.0 {
@@ -98,7 +99,7 @@ fn or_else<'a>(a: Option<&'a Value>, b: Option<&'a Value>) -> Option<&'a Value> 
 /// to the level of the kit samples.
 fn peak_level(preset: &Value, gains: [f64; 3], velocity: f64, accent: f64) -> f64 {
     let at = |key: &str| get(Some(preset), key);
-    let total_gain = gains[0] + gains[1] + gains[2];
+    let total_gain: f64 = gains.iter().sum();
     // The voice mixes oscillators and noise by `noise.mix`: both count, or a
     // sound mostly made of noise would be raised by its quiet oscillators.
     let noise_mix = if is_value_flagged(preset, "noise") { 0.0 } else { level(get(at("noise"), "mix"), 0.0) };
@@ -125,14 +126,20 @@ fn osc_frequencies(vcos: [Option<&Value>; 3], note_ratio: f64) -> [f64; 3] {
     })
 }
 
+/// The shortest attack of the amplitude envelope, seconds: shorter clicks.
+const ATTACK_MIN_SECONDS: f64 = 0.003;
+/// The shortest release of the amplitude envelope, seconds: shorter clicks.
+const RELEASE_MIN_SECONDS: f64 = 0.008;
+
 /// An envelope from `env`'s attack, decay, sustain and release, a stage
-/// absent from it at its value in `fallback`.
+/// absent from it at its value in `fallback`. The voice bounds the sustain
+/// (`modulated_adsr`).
 fn adsr(env: Option<&Value>, fallback: Adsr) -> Adsr {
     Adsr {
-        attack: clamp(number_or(get(env, "attack"), fallback.attack), 0.003, ATTACK_MAX_SECONDS),
+        attack: clamp(number_or(get(env, "attack"), fallback.attack), ATTACK_MIN_SECONDS, ATTACK_MAX_SECONDS),
         decay: number_or(get(env, "decay"), fallback.decay).min(DECAY_MAX_SECONDS),
         sustain: number_or(get(env, "sustain"), fallback.sustain),
-        release: clamp(number_or(get(env, "release"), fallback.release), 0.008, RELEASE_MAX_SECONDS),
+        release: clamp(number_or(get(env, "release"), fallback.release), RELEASE_MIN_SECONDS, RELEASE_MAX_SECONDS),
     }
 }
 
@@ -254,6 +261,7 @@ fn pitch_env(pitch_env: Option<&Value>) -> PitchEnv {
 
 /// The patch a note `note` of `preset` plays with: what the preset does not
 /// set, or sets to what cannot be read, at the value of [`SynthPatch::default`].
+#[must_use]
 pub fn synth_patch(preset: &Value, note: SynthNote) -> SynthPatch {
     let preset = legacy_modulation::upgraded(preset);
     let preset = preset.as_ref();
@@ -310,22 +318,21 @@ pub fn synth_patch(preset: &Value, note: SynthNote) -> SynthPatch {
         bypass,
         ..base
     };
-    set_oscillators(&mut patch, vcos, at("subGain"));
+    set_oscillators(&mut patch, &base, vcos, at("subGain"));
     set_voice(&mut patch, voice, at("unison"));
-    set_noise(&mut patch, noise);
-    set_filter(&mut patch, filter);
+    set_noise(&mut patch, &base, noise);
+    set_filter(&mut patch, &base, filter);
     patch
 }
 
 /// The shape of the oscillators of `patch` from a preset's oscillator
 /// groups `vcos` and its `subGain` (their pitch and gain are set apart).
-fn set_oscillators(patch: &mut SynthPatch, vcos: [Option<&Value>; 3], sub_gain: Option<&Value>) {
-    let base = SynthPatch::default();
+fn set_oscillators(patch: &mut SynthPatch, base: &SynthPatch, vcos: [Option<&Value>; 3], sub_gain: Option<&Value>) {
     patch.osc_detune = vcos.map(|vco| number_or(get(vco, "detune"), 0.0));
     patch.osc_wave = vcos.map(|vco| choice(get(vco, "wave"), &WAVES, &Wave::ALL));
     patch.osc_width = std::array::from_fn(|n| level(get(vcos[n], "width"), base.osc_width[n]));
     patch.ring = level(get(vcos[1], "ring"), 0.0);
-    patch.is_osc2_synced = get(vcos[1], "sync").and_then(Value::as_str) == Some(OSC2_SYNCS[1]);
+    patch.is_osc2_synced = get(vcos[1], "sync").and_then(Value::as_str) == Some(OSC2_SYNC_VCO1);
     patch.sub_gain = level(sub_gain, 0.0);
     patch.sub_wave = choice(get(vcos[0], "subWave"), &SUB_WAVES, &SUB_WAVE_CHOICES);
 }
@@ -341,8 +348,7 @@ fn set_voice(patch: &mut SynthPatch, voice: Option<&Value>, unison: Option<&Valu
 }
 
 /// The noise of `patch` from a preset's `noise` group (the defaults where it has none).
-fn set_noise(patch: &mut SynthPatch, noise: Option<&Value>) {
-    let base = SynthPatch::default();
+fn set_noise(patch: &mut SynthPatch, base: &SynthPatch, noise: Option<&Value>) {
     patch.noise_mix = level(get(noise, "mix"), 0.0);
     patch.noise_mode = choice(get(noise, "mode"), &NOISE_MODES, &NoiseMode::ALL);
     patch.noise_rate = clamp(number_or(get(noise, "rate"), base.noise_rate), NOISE_RATE_RANGE.0, NOISE_RATE_RANGE.1);
@@ -352,8 +358,7 @@ fn set_noise(patch: &mut SynthPatch, noise: Option<&Value>) {
 }
 
 /// The main filter of `patch` from a preset's `filter` group (the defaults where it has none).
-fn set_filter(patch: &mut SynthPatch, filter: Option<&Value>) {
-    let base = SynthPatch::default();
+fn set_filter(patch: &mut SynthPatch, base: &SynthPatch, filter: Option<&Value>) {
     patch.filter_type = filter_mode(get(filter, "type").and_then(Value::as_str));
     patch.filter_freq = number_or(get(filter, "freq"), base.filter_freq);
     patch.filter_q = number_or(get(filter, "Q"), base.filter_q);
@@ -371,6 +376,7 @@ fn unison_count(value: Option<&Value>) -> usize {
 
 /// Note length of a synth note: one grid step (`60 / bpm / stepsPerBeat`),
 /// on a grid of at least one step a beat ([`ordrumbox_core::Track::steps_per_beat`]).
+#[must_use]
 pub fn note_seconds(bpm: f64, steps_per_beat: i32) -> f64 {
     beat_seconds(bpm) / f64::from(steps_per_beat)
 }

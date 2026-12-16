@@ -1,8 +1,8 @@
 //! Following a MIDI clock: the pulses, Start, Continue, Stop and song
-//! positions of another machine, as the [`HostTransport`] the engine follows.
-//! A pure state machine: whoever reads the MIDI port
-//! says when each message came (seconds on any clock), and the audio callback
-//! asks where the transport is now.
+//! positions of another machine, as the [`HostTransport`] the engine
+//! follows. A pure state machine: whoever reads the MIDI port says when each
+//! message came (seconds on any clock), and the audio callback asks where
+//! the transport is now.
 
 use crate::engine::HostTransport;
 use crate::midi_clock::ClockMessage;
@@ -11,13 +11,13 @@ use ordrumbox_core::song::{SECONDS_PER_MINUTE, bpm_of_beat};
 
 /// Pulses in a beat.
 const PULSES_PER_BEAT: f64 = 24.0;
-/// Pulses in a song position unit (a sixteenth note), as a fraction of a beat.
+/// A song position unit (a sixteenth note), in beats.
 const POSITION_BEATS: f64 = 0.25;
 /// How far a pulse interval pulls the tempo estimate (0 to 1).
 const SMOOTHING: f64 = 0.05;
 /// A gap between two pulses longer than this is a pause, not a tempo (a
 /// tempo of 20 beats a minute has a pulse every 0.125 s).
-const LONGEST_INTERVAL: f64 = 0.5;
+const LONGEST_INTERVAL_SECONDS: f64 = 0.5;
 /// Without a pulse for this long, the clock is lost and the transport stops.
 const STALE_SECONDS: f64 = 1.0;
 /// The tempo reported moves only past this many beats a minute, to a tenth:
@@ -61,7 +61,7 @@ impl ClockFollower {
     fn pulse(&mut self, at: f64) {
         if let Some(last) = self.last_pulse {
             let gap = at - last;
-            if gap > 0.0 && gap < LONGEST_INTERVAL {
+            if gap > 0.0 && gap < LONGEST_INTERVAL_SECONDS {
                 self.interval = Some(self.interval.map_or(gap, |i| i + (gap - i) * SMOOTHING));
             }
         }

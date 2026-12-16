@@ -183,7 +183,7 @@ pub fn strip_settings(track: &Track, bpm: f64) -> StripSettings {
     s.reverb_send = fraction(track.reverb_send) as f32;
 
     if track.volume_lfo.is_none() {
-        s.volume = guarded(track.volume, defaults.volume, |s| s.volume);
+        s.volume = unmuted_volume(track);
     }
     if track.pan_lfo.is_none() {
         s.pan = guarded(track.pan, defaults.pan, |s| s.pan);
@@ -267,6 +267,12 @@ fn fraction(x: f64) -> f64 {
 /// `x` as the strip plays it in the parameter `field` reads: `fallback` when
 /// not finite, kept within that parameter's range (`StripSettings::MIN`,
 /// `MAX`). A track's setting and its LFO's values both go through it.
+/// The volume of `track`'s strip, its mute aside: within the strip's range,
+/// the default's when it is not a number.
+pub(crate) fn unmuted_volume(track: &Track) -> f32 {
+    guarded(track.volume, Track::default().volume, |s| s.volume)
+}
+
 fn guarded(x: f64, fallback: f64, field: fn(&StripSettings) -> f32) -> f32 {
     (finite_or(x, fallback) as f32).clamp(field(&StripSettings::MIN), field(&StripSettings::MAX))
 }

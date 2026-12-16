@@ -10,17 +10,22 @@ use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering, fence};
 use std::sync::{Arc, Mutex, MutexGuard, TryLockError};
 
+/// What the UI side tells the transport to do.
 #[derive(Debug)]
 pub(super) enum Command {
+    /// Start playing this pass.
     Play(Arc<Pass>),
     /// A rebuild of the playing pass.
     Replace(Arc<Pass>),
     Stop,
 }
 
+/// What the UI side posted and the audio side has not taken yet: the
+/// latest of each kind (a newer post replaces an older one).
 #[derive(Debug, Default)]
 pub(super) struct Inbox {
     pub(super) command: Option<Command>,
+    /// The pass to play after the current one.
     pub(super) next: Option<Arc<Pass>>,
     pub(super) bank: Option<Arc<SampleBank>>,
     pub(super) master: Option<MasterSettings>,
@@ -37,7 +42,7 @@ pub(super) struct Inbox {
 }
 
 /// Samples the scope keeps.
-pub const SCOPE_SIZE: usize = 4096;
+pub const SCOPE_SAMPLE_COUNT: usize = 4096;
 
 /// The last samples played, mono, as a ring (the analyser's input).
 #[derive(Debug)]
@@ -49,26 +54,26 @@ pub(super) struct Scope {
 
 impl Default for Scope {
     fn default() -> Self {
-        Self { samples: vec![0.0; SCOPE_SIZE], at: 0 }
+        Self { samples: vec![0.0; SCOPE_SAMPLE_COUNT], at: 0 }
     }
 }
 
 impl Scope {
     /// Write the mono mix of `left` and `right` after the samples already
     /// there: up to the ring's end, then from its start. Of a block longer
-    /// than the ring, its last [`SCOPE_SIZE`] samples stay.
+    /// than the ring, its last [`SCOPE_SAMPLE_COUNT`] samples stay.
     pub(super) fn push(&mut self, left: &[f32], right: &[f32]) {
         let frames = left.len().min(right.len());
-        let skip = frames.saturating_sub(SCOPE_SIZE);
+        let skip = frames.saturating_sub(SCOPE_SAMPLE_COUNT);
         let (left, right) = (&left[skip..frames], &right[skip..frames]);
-        let at = (self.at + skip) % SCOPE_SIZE;
-        let head = left.len().min(SCOPE_SIZE - at);
+        let at = (self.at + skip) % SCOPE_SAMPLE_COUNT;
+        let head = left.len().min(SCOPE_SAMPLE_COUNT - at);
         let (head_l, tail_l) = left.split_at(head);
         let (head_r, tail_r) = right.split_at(head);
         let (start, end) = self.samples.split_at_mut(at);
         mix_into(&mut end[..head], head_l, head_r);
         mix_into(&mut start[..tail_l.len()], tail_l, tail_r);
-        self.at = (at + left.len()) % SCOPE_SIZE;
+        self.at = (at + left.len()) % SCOPE_SAMPLE_COUNT;
     }
 }
 
@@ -211,14 +216,14 @@ mod tests {
     fn the_scope_ring_wraps_as_one_sample_at_a_time_would() {
         let (mut ring, mut reference) = (Scope::default(), Scope::default());
         let mut next = 0.0_f32;
-        for frames in [100, SCOPE_SIZE - 50, 3, SCOPE_SIZE, 0, SCOPE_SIZE * 2 + 7, 1] {
+        for frames in [100, SCOPE_SAMPLE_COUNT - 50, 3, SCOPE_SAMPLE_COUNT, 0, SCOPE_SAMPLE_COUNT * 2 + 7, 1] {
             let left: Vec<f32> = (0..frames).map(|i| next + i as f32).collect();
             let right: Vec<f32> = left.iter().map(|l| -l * 0.5).collect();
             next += frames as f32;
             ring.push(&left, &right);
             for (l, r) in left.iter().zip(&right) {
                 reference.samples[reference.at] = (l + r) * 0.5;
-                reference.at = (reference.at + 1) % SCOPE_SIZE;
+                reference.at = (reference.at + 1) % SCOPE_SAMPLE_COUNT;
             }
             assert_eq!(ring.at, reference.at, "after {frames}");
             assert_eq!(ring.samples, reference.samples, "after {frames}");

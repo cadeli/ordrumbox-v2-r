@@ -8,7 +8,6 @@
     reason = "a test: a failed expectation fails the test"
 )]
 
-use std::path::Path;
 use std::sync::Arc;
 
 use ordrumbox_core::json;
@@ -18,6 +17,7 @@ use ordrumbox_engine::assign::{TrackSound, assign_pattern};
 use ordrumbox_engine::kit::{BankSample, KitSample};
 use ordrumbox_engine::pass::{PassContext, build_pass, frames_per_tick};
 use ordrumbox_engine::{Engine, SampleBank, SynthPresets, wav};
+use ordrumbox_test_support::fixture_bytes;
 
 const RATE: f64 = 48_000.0;
 
@@ -27,7 +27,7 @@ fn library() -> Library {
 
 /// Every drum key of the demo kits played by the same kick sample.
 fn bank() -> SampleBank {
-    let bytes = std::fs::read(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/kick.wav")).expect("kick.wav");
+    let bytes = fixture_bytes(env!("CARGO_MANIFEST_DIR"), "kick.wav");
     let buffer = wav::decode(&bytes).expect("decodes");
     assert_eq!((buffer.sample_rate(), buffer.frames(), buffer.is_stereo()), (44_100, 9_802, false));
     let samples = ["KICK", "SNARE", "TOM", "CLAP", "COWBELL", "CHH", "OHH", "CRASH"]
@@ -47,6 +47,16 @@ fn bank() -> SampleBank {
     SampleBank::from_samples(samples)
 }
 
+/// A pass context at [`RATE`] from tick 0.
+fn context<'a>(
+    bank: &'a SampleBank,
+    sounds: &'a [TrackSound],
+    scales: &'a Scales,
+    synths: &'a SynthPresets,
+) -> PassContext<'a> {
+    PassContext { bank, sounds, scales, synths, sample_rate: RATE, first_tick: 0 }
+}
+
 #[test]
 fn every_note_becomes_an_event_on_its_frame() {
     let library = library();
@@ -55,21 +65,13 @@ fn every_note_becomes_an_event_on_its_frame() {
     for pattern in &library.patterns {
         let synths = SynthPresets::default();
         let sounds = assign_pattern(pattern, &bank, "test", &synths, &mut |_| 0);
-        let context = PassContext {
-            bank: &bank,
-            sounds: &sounds,
-            scales: &scales,
-            synths: &synths,
-            sample_rate: RATE,
-            first_tick: 0,
-        };
-        let pass = build_pass(pattern, 0, &mut Rng::new(1), context, library.bpm);
+        let pass = build_pass(pattern, 0, &mut Rng::new(1), context(&bank, &sounds, &scales, &synths), library.bpm);
         let flat = expand_hits(pattern, 0, &mut Rng::new(1), &scales);
         let per_tick = frames_per_tick(library.bpm, RATE);
 
         let any_solo = pattern.tracks.iter().any(|t| t.solo);
         let audible = |i: usize| if any_solo { pattern.tracks[i].solo } else { !pattern.tracks[i].mute };
-        let expected: Vec<u64> = flat
+        let mut expected: Vec<u64> = flat
             .iter()
             .flat_map(|(&tick, notes)| {
                 notes.iter().filter(|n| matches!(sounds[n.track], TrackSound::Sample(_)) && audible(n.track)).map(
@@ -82,7 +84,6 @@ fn every_note_becomes_an_event_on_its_frame() {
                 )
             })
             .collect();
-        let mut expected = expected;
         expected.sort_unstable();
         let frames: Vec<u64> = pass.events.iter().map(|e| e.frame).collect();
         assert_eq!(frames, expected, "{}", pattern.id);
@@ -97,14 +98,7 @@ fn rock_renders_clean_audio_starting_on_frame_zero() {
     let rock = library.pattern("rock").expect("rock");
     let (scales, synths) = (Scales::default(), SynthPresets::default());
     let sounds = assign_pattern(rock, &bank, "test", &synths, &mut |_| 0);
-    let context = PassContext {
-        bank: &bank,
-        sounds: &sounds,
-        scales: &scales,
-        synths: &synths,
-        sample_rate: RATE,
-        first_tick: 0,
-    };
+    let context = context(&bank, &sounds, &scales, &synths);
     let pass = Arc::new(build_pass(rock, 0, &mut Rng::new(1), context, library.bpm));
     let frames = pass.frames as usize;
 

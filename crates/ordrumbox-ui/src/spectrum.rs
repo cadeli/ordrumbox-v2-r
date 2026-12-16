@@ -9,7 +9,7 @@ use ordrumbox_engine::fft::fft;
 use std::f64::consts::PI;
 
 /// Samples per analysis (`analyser.fftSize`).
-pub const FFT_SIZE: usize = ordrumbox_engine::SCOPE_SIZE;
+pub const FFT_SIZE: usize = ordrumbox_engine::SCOPE_SAMPLE_COUNT;
 /// Bins.
 pub const BINS: usize = FFT_SIZE / 2;
 const SMOOTHING: f64 = 0.8;

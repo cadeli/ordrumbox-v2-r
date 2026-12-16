@@ -59,7 +59,7 @@ pub struct ClockEvent {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct BlockClock {
     /// Frames from the start of the block.
-    pub timing: u32,
+    pub frame: u32,
     pub message: ClockMessage,
 }
 

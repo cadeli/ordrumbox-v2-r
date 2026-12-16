@@ -6,6 +6,8 @@ use std::f64::consts::PI;
 /// In-place forward radix-2 FFT of `re` + i `im` (a power of two long).
 pub fn fft(re: &mut [f64], im: &mut [f64]) {
     let n = re.len();
+    debug_assert!(n == 0 || n.is_power_of_two(), "an FFT of {n} points: not a power of two");
+    debug_assert_eq!(im.len(), n, "the imaginary part is as long as the real one");
     let mut j = 0;
     for i in 1..n {
         let mut bit = n >> 1;

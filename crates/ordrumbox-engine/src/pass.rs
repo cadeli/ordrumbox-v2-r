@@ -4,12 +4,11 @@
 //!
 //! Built on the UI side (it allocates); the audio thread only reads it.
 
-use ordrumbox_core::midi_keys::C3_KEY;
-use ordrumbox_core::midi_keys::semitone_ratio;
+use ordrumbox_core::automation::is_silent;
+use ordrumbox_core::midi_keys::{C3_KEY, semitone_ratio};
 use ordrumbox_core::pattern_engine::pattern_pass_ticks;
 use ordrumbox_core::song::SECONDS_PER_MINUTE;
 use ordrumbox_core::steps::TICK;
-
 use ordrumbox_core::{Hit, Note, Pattern, Rng, Scales, Track, expand_hits, lfo};
 use ordrumbox_dsp::{StripSettings, SynthPatch, VoiceStart};
 
@@ -49,6 +48,8 @@ pub enum Sound {
 }
 
 impl Sound {
+    /// The track (the strip) the sound plays on.
+    #[must_use]
     pub fn track(&self) -> usize {
         match self {
             Self::Sample(v) => v.track,
@@ -79,6 +80,26 @@ pub struct Event {
     pub place: Option<GridPlace>,
 }
 
+impl Event {
+    /// `sound` at `frame`, at full velocity, sent to no MIDI port, locking
+    /// nothing, in no choke group: a sound no note of a pattern plays
+    /// (metronome, audition).
+    #[must_use]
+    pub const fn plain(frame: u64, sound: Sound) -> Self {
+        Self {
+            frame,
+            sound,
+            mono: false,
+            choke_group: None,
+            velocity: 1.0,
+            note: None,
+            note_frames: 0,
+            lock: None,
+            place: None,
+        }
+    }
+}
+
 /// Where a note sits on the grid of its pattern: Perform's moves pick notes
 /// by it, not by when they sound (shift and groove move that).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -98,6 +119,8 @@ impl GridPlace {
     }
 }
 
+/// One pass of a pattern or of a song's measure, built for the audio
+/// thread: its length, its notes as voice starts, its strips and their LFOs.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Pass {
     /// Pass index since play started (selects the notes by `cycle`/`cycle_offset`).
@@ -125,6 +148,16 @@ pub struct Pass {
 }
 
 impl Pass {
+    /// The frame tick `tick` of the pass starts at (0 in a pass of no tick).
+    #[must_use]
+    pub(crate) fn frame_of_tick(&self, tick: impl Into<u64>) -> u64 {
+        if self.ticks == 0 {
+            return 0;
+        }
+        let frame = u128::from(tick.into()) * u128::from(self.frames) / u128::from(self.ticks);
+        u64::try_from(frame).unwrap_or(u64::MAX)
+    }
+
     /// Tick playing at `frame`.
     #[inline]
     #[must_use]
@@ -162,6 +195,7 @@ fn groove_ticks(own_beats: f64) -> f64 {
 }
 
 /// Frames in one tick at `bpm`.
+#[must_use]
 pub fn frames_per_tick(bpm: f64, sample_rate: f64) -> f64 {
     sample_rate * SECONDS_PER_MINUTE / (bpm * f64::from(TICK))
 }
@@ -229,18 +263,21 @@ fn event_for(frame: u64, sound: Sound, note: &Hit, track: &Track, midi: Option<M
 }
 
 /// Whether track `t` of `pattern` is silent: muted, or silenced by another
-/// track's solo.
-fn is_silent(pattern: &Pattern, t: usize) -> bool {
-    ordrumbox_core::automation::is_silent(&pattern.tracks, t, &[], 0)
+/// track's solo (no song lane, no automation).
+fn is_track_silent(pattern: &Pattern, t: usize) -> bool {
+    is_silent(&pattern.tracks, t, &[], 0)
 }
 
 /// The strip settings of each track of `pattern` at tempo `bpm`, a silent
 /// track's at volume 0.
 fn heard_strips(pattern: &Pattern, bpm: f64) -> Vec<StripSettings> {
-    (0..pattern.tracks.len())
-        .map(|t| {
-            let mut settings = strip_settings(&pattern.tracks[t], bpm);
-            if is_silent(pattern, t) {
+    pattern
+        .tracks
+        .iter()
+        .enumerate()
+        .map(|(t, track)| {
+            let mut settings = strip_settings(track, bpm);
+            if is_track_silent(pattern, t) {
                 settings.volume = 0.0;
             }
             settings
@@ -254,13 +291,13 @@ pub const SONG_PASS_TICKS: u32 = TICK * 4;
 /// Build pass `number` of `pattern` at tempo `bpm` (the library's, or a
 /// followed clock's). Notes of muted tracks (or of tracks another track's solo
 /// silences) are left out.
+#[must_use]
 pub fn build_pass(pattern: &Pattern, number: u64, rng: &mut Rng, context: PassContext<'_>, bpm: f64) -> Pass {
     let per_tick = frames_per_tick(bpm, context.sample_rate);
     let ticks = pattern_pass_ticks(pattern);
     let frames = pass_frames(ticks, per_tick);
     let pass_index = u32::try_from(number).unwrap_or(u32::MAX);
     let flat = expand_hits(pattern, pass_index, rng, context.scales);
-    let silent = |i: usize| is_silent(pattern, i);
     let targets = track_targets(
         pattern
             .tracks
@@ -273,7 +310,7 @@ pub fn build_pass(pattern: &Pattern, number: u64, rng: &mut Rng, context: PassCo
     let mut patches = Vec::new();
     for (&tick, notes) in &flat {
         for note in notes {
-            if silent(note.track) {
+            if is_track_silent(pattern, note.track) {
                 continue;
             }
             let track = &pattern.tracks[note.track];
@@ -298,7 +335,7 @@ pub fn build_pass(pattern: &Pattern, number: u64, rng: &mut Rng, context: PassCo
         .enumerate()
         .filter_map(|(i, t)| {
             let lfo = strip_lfo(i, t, context.first_tick, ticks)?;
-            if silent(i) { lfo.silenced() } else { Some(lfo) }
+            if is_track_silent(pattern, i) { lfo.silenced() } else { Some(lfo) }
         })
         .collect();
     let keys = key_strips(pattern.tracks.iter());
@@ -369,6 +406,7 @@ fn sound_for(
 /// A one-note pass to audition track `t` at tempo `bpm`: `note` as written,
 /// or, without one, a note at the track's velocity and pan. Its strips are
 /// the pattern's.
+#[must_use]
 pub fn build_preview(pattern: &Pattern, t: usize, note: Option<&Note>, context: PassContext<'_>, bpm: f64) -> Pass {
     let Some(track) = pattern.tracks.get(t) else { return Pass::default() };
     let flat = Hit {
@@ -385,17 +423,7 @@ pub fn build_preview(pattern: &Pattern, t: usize, note: Option<&Note>, context: 
         .sounds
         .get(t)
         .and_then(|assigned| sound_for(pattern, &flat, assigned, voice, &context, &mut patches))
-        .map(|sound| Event {
-            frame: 0,
-            sound,
-            mono: track.mono,
-            choke_group: track.choke(),
-            velocity: 1.0,
-            note: None,
-            note_frames: 0,
-            lock: None,
-            place: None,
-        })
+        .map(|sound| Event { mono: track.mono, choke_group: track.choke(), ..Event::plain(0, sound) })
         .into_iter()
         .collect();
     let strips = pattern.tracks.iter().map(|t| strip_settings(t, bpm)).collect();
@@ -431,6 +459,26 @@ mod tests {
         assert_eq!(note_frames(&hit(0.0), &sixteenths, 100.0), 1, "one frame at least");
     }
 
+    /// A pass context at 48 kHz from tick 0.
+    pub(crate) fn context<'a>(
+        bank: &'a SampleBank,
+        sounds: &'a [TrackSound],
+        scales: &'a Scales,
+        synths: &'a SynthPresets,
+    ) -> PassContext<'a> {
+        PassContext { bank, sounds, scales, synths, sample_rate: 48_000.0, first_tick: 0 }
+    }
+
+    /// A song context at 48 kHz, its patterns to set.
+    fn song_context<'a>(
+        bank: &'a SampleBank,
+        sounds: &'a [Vec<TrackSound>],
+        scales: &'a Scales,
+        synths: &'a SynthPresets,
+    ) -> SongContext<'a> {
+        SongContext { bank, patterns: &[], sounds, scales, synths, sample_rate: 48_000.0 }
+    }
+
     /// A bank of one sample `X` of one frame, decaying over `decay_ms`.
     fn one_sample_bank(decay_ms: Option<f64>) -> SampleBank {
         let sample = KitSample {
@@ -457,14 +505,7 @@ mod tests {
         let bank = one_sample_bank(None);
         let sounds = vec![vec![TrackSound::Sample(0)]];
         let (scales, synths) = (Scales::default(), SynthPresets::default());
-        let context = SongContext {
-            bank: &bank,
-            patterns: &library.patterns,
-            sounds: &sounds,
-            scales: &scales,
-            synths: &synths,
-            sample_rate: 48_000.0,
-        };
+        let context = SongContext { patterns: &library.patterns, ..song_context(&bank, &sounds, &scales, &synths) };
         let (mut rng, mut cache) = (Rng::new(1), HitsCache::new());
         let mut frames = |measure| -> Vec<u64> {
             let pass = build_song_pass(&library.songs[0], measure, &mut rng, &mut cache, context);
@@ -486,14 +527,7 @@ mod tests {
         let bank = one_sample_bank(Some(100.0));
         let sounds = vec![vec![TrackSound::Sample(0); 2]; 2];
         let (scales, synths) = (Scales::default(), SynthPresets::default());
-        let context = SongContext {
-            bank: &bank,
-            patterns: &library.patterns,
-            sounds: &sounds,
-            scales: &scales,
-            synths: &synths,
-            sample_rate: 48_000.0,
-        };
+        let context = SongContext { patterns: &library.patterns, ..song_context(&bank, &sounds, &scales, &synths) };
         let song = &library.songs[0];
         let strips = song_strips(song, &library.patterns);
         assert_eq!(strips, [(0, 0), (0, 1), (1, 1)], "KICK, HAT, SNARE: one strip per name");
@@ -529,15 +563,8 @@ mod tests {
         let bank = one_sample_bank(None);
         let sounds = [TrackSound::Sample(0), TrackSound::Sample(0)];
         let (scales, synths) = (Scales::default(), SynthPresets::default());
-        let context = PassContext {
-            bank: &bank,
-            sounds: &sounds,
-            scales: &scales,
-            synths: &synths,
-            sample_rate: 48_000.0,
-            first_tick: 0,
-        };
-        let pass = build_pass(&library.patterns[0], 0, &mut Rng::new(1), context, 120.0);
+        let pass =
+            build_pass(&library.patterns[0], 0, &mut Rng::new(1), context(&bank, &sounds, &scales, &synths), 120.0);
         let frames: Vec<(usize, u64)> = pass.events.iter().map(|e| (e.sound.track(), e.frame)).collect();
         // 24 000 frames a beat at 120 bpm: the 16th at 6 000, swung by 6 000 more.
         assert_eq!(frames, [(1, 6_000), (0, 12_000)], "KICK straight of its own, HAT on the pattern's swing");
@@ -556,15 +583,8 @@ mod tests {
         synths.set("S", ordrumbox_core::json::parse(r#"{"vco1":{"gain":1,"octave":0}}"#).unwrap());
         let sounds = [sound];
         let scales = Scales::default();
-        let context = PassContext {
-            bank: &bank,
-            sounds: &sounds,
-            scales: &scales,
-            synths: &synths,
-            sample_rate: 48_000.0,
-            first_tick: 0,
-        };
-        let pass = build_pass(&library.patterns[0], 0, &mut Rng::new(1), context, 120.0);
+        let pass =
+            build_pass(&library.patterns[0], 0, &mut Rng::new(1), context(&bank, &sounds, &scales, &synths), 120.0);
         pass.events
             .iter()
             .map(|event| match event.sound {

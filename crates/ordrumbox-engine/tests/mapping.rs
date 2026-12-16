@@ -147,7 +147,7 @@ fn strip_fields(s: &StripSettings) -> [(&'static str, f32); 20] {
     ]
 }
 
-/// One line a strip setup: where it was first met, its tempo, and the
+/// One line per strip setup: where it was first met, its tempo, and the
 /// strip's parameters; every hand-made track, and each distinct setup of
 /// `song.json` at the library's tempo, [`SLOW_BPM`] and [`FAST_BPM`].
 fn strip_lines(library: &Library, lines: &mut Vec<String>) {
@@ -181,7 +181,7 @@ fn strip_lines(library: &Library, lines: &mut Vec<String>) {
     }
 }
 
-/// One line a distinct LFO: its JSON and its values at `lfo_ticks()`.
+/// One line per distinct LFO: its JSON and its values at `lfo_ticks()`.
 fn lfo_lines(library: &Library, lines: &mut Vec<String>) {
     let mut lfos: Vec<Object> = Vec::new();
     for track in library.patterns.iter().flat_map(|p| &p.tracks) {
@@ -327,16 +327,19 @@ fn synth_cases() -> Vec<(String, Value, SynthNote)> {
     let bass1 = preset("BASS1");
     let busy_note = note(1.25, 0.9, 0.2, 200.0);
     for (i, target) in LFO_TARGETS.iter().enumerate() {
-        let lfo =
-            format!(r#"{{"target":"{target}","wave":"{}","freq":{},"depth":0.3,"sync":"off"}}"#, WAVES[i % 5], 3 + i);
+        let lfo = format!(
+            r#"{{"target":"{target}","wave":"{}","freq":{},"depth":0.3,"sync":"off"}}"#,
+            WAVES[i % WAVES.len()],
+            3 + i
+        );
         let sync = if i % 3 == 0 { "1/16" } else { "off" };
         let lfo2 = format!(
             r#"{{"target":"{}","wave":"{}","freq":0,"depth":0.5,"sync":"{sync}"}}"#,
             LFO_TARGETS[(i + 7) % LFO_TARGETS.len()],
-            WAVES[(i + 2) % 5]
+            WAVES[(i + 2) % WAVES.len()]
         );
         let fm = format!(r#"{{"amount":{},"algo":{}}}"#, (i % 4) as f64 * 0.1, i % 5);
-        let preset = busy(&bass1, parse(&lfo), parse(&lfo2), parse(&fm), MOD_TARGETS[i % 5], "{}");
+        let preset = busy(&bass1, parse(&lfo), parse(&lfo2), parse(&fm), MOD_TARGETS[i % MOD_TARGETS.len()], "{}");
         cases.push((format!("busy_{i}"), preset, busy_note));
     }
     let bypassed = busy(
@@ -360,7 +363,7 @@ fn synth_cases() -> Vec<(String, Value, SynthNote)> {
     cases
 }
 
-/// One line a synth case: its name, note and patch.
+/// One line per synth case: its name, note and patch.
 fn synth_lines(lines: &mut Vec<String>) {
     for (name, preset, note) in synth_cases() {
         let mut line =
@@ -373,7 +376,8 @@ fn synth_lines(lines: &mut Vec<String>) {
 }
 
 fn rust_snapshot() -> Vec<String> {
-    let (library, _) = Library::from_json(&parse(&ordrumbox_test_support::demo_song_text()));
+    let (library, report) = Library::from_json(&parse(&ordrumbox_test_support::demo_song_text()));
+    assert_eq!(report.summary("song.json"), None, "the demo song loads whole");
     let mut lines = Vec::new();
     strip_lines(&library, &mut lines);
     lfo_lines(&library, &mut lines);
@@ -407,5 +411,6 @@ fn the_snapshot_covers_every_case() {
     assert!(count("strip ") > 100, "{}", count("strip "));
     assert_eq!(count("strip edge "), EDGE_TRACKS.len());
     assert!(count("lfo ") > 30, "{}", count("lfo "));
-    assert_eq!(count("synth "), 16 + 2 + LFO_TARGETS.len() + 2);
+    // The fixture's presets, two variants, a busy one per LFO target, `bypassed` and `no_env`.
+    assert_eq!(count("synth "), web_presets().len() + 2 + LFO_TARGETS.len() + 2);
 }

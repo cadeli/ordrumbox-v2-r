@@ -115,7 +115,7 @@ pub(crate) fn knob_kind(draft: &Object, path: &str, lfo: &impl Fn(&str) -> Optio
     let base = model::number(draft, path).or_else(|| model::extra_value(draft, path)).unwrap_or(0.0);
     let spec = meta.map_or_else(|| Spec::knob(0.0, 1.0, 0.01, 0.0), knob_spec);
     let value = lfo(path).map_or(base, |m| m.clamp(spec.min, spec.max));
-    let lfo_on = model::lfo_targeted(draft, path);
+    let lfo_on = model::is_lfo_targeted(draft, path);
     Kind::Value { spec, value, label: Some(label), text: String::new(), lfo: lfo_on }
 }
 

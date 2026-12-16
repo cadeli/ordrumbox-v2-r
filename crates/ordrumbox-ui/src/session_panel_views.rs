@@ -231,12 +231,12 @@ impl Session {
     ) -> (f64, Shape, Option<SampleBar>) {
         let decay = kit_sample.and_then(|s| s.decay_ms).unwrap_or(0.0);
         let analysis = path.filter(|_| !track.use_synth).and_then(|p| self.analysis_of(p));
-        let duration_ms = analysis.as_ref().map_or(0.0, |a| a.duration_sec * 1000.0);
+        let duration_ms = analysis.as_ref().map_or(0.0, |a| a.duration_seconds * 1000.0);
         let shape = kit_sample.map_or_else(Shape::default, |s| Shape::of(s, duration_ms));
         let overlay = Overlay::new(&shape);
         let sample = analysis.map(|a| {
             let pitch = a.note.map_or_else(|| "—".to_owned(), |n| format!("{}{}", n.name, n.octave));
-            let duration = format!("{} ms", crate::control::to_fixed_text(a.duration_sec * 1000.0, 0));
+            let duration = format!("{} ms", crate::control::to_fixed_text(a.duration_seconds * 1000.0, 0));
             let peak = format!("{} dB", crate::control::to_fixed_text(a.peak_db, 1));
             SampleBar { info: format!("{pitch} · {duration} · {peak}"), envelope: a.envelope, overlay }
         });
@@ -370,7 +370,7 @@ impl Session {
             Choice { selected: self.kit_index.min(names.len().saturating_sub(1)), values: names, labels: Vec::new() };
         let duration_ms = (self.kit_editor.analysis.as_ref())
             .filter(|(path, _)| *path == kit_sample.path)
-            .map_or(0.0, |(_, a)| a.duration_sec * 1000.0);
+            .map_or(0.0, |(_, a)| a.duration_seconds * 1000.0);
         Some(KitControls {
             kits,
             gain: kit_sample.gain_db,

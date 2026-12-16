@@ -3,14 +3,15 @@
 
 use std::sync::Arc;
 
+use ordrumbox_core::pattern_engine::pattern_pass_ticks;
 use ordrumbox_core::{Library, Pattern, Scales};
 
 use super::{Controller, Mode, SoundKey, pattern_span, song_span};
 use crate::assign::{TrackSound, assign_track};
 use crate::kit::SampleBank;
+use crate::metronome::add_clicks;
 use crate::pass::{Pass, PassContext, SongContext, build_pass, build_song_pass_at};
 use crate::synth_preset::SynthPresets;
-use ordrumbox_core::pattern_engine::pattern_pass_ticks;
 
 /// What every pass is built from: the stream's rate, the samples, the scales
 /// and the synth presets.
@@ -72,6 +73,7 @@ impl Controller {
             })
             .collect()
     }
+
     /// Pass `number` of pattern `p`: built whole, then cut to the ticks a loop or a seek keeps.
     fn build_pattern_pass(&mut self, library: &Library, number: u64, p: usize) -> Option<Pass> {
         let pattern = library.patterns.get(p)?;
@@ -91,33 +93,37 @@ impl Controller {
         Some(pass)
     }
 
+    /// Pass `number` of song `song_index`: the measure, or the part of one,
+    /// that a song loop plays there, the lanes the user overrides left out.
+    fn build_song_pass(&mut self, library: &Library, number: u64, song_index: usize) -> Option<Pass> {
+        let song = library.songs.get(song_index)?;
+        let unbound;
+        let song = if self.overridden.is_empty() {
+            song
+        } else {
+            unbound = song.without_lanes(&self.overridden);
+            &unbound
+        };
+        let used: Vec<usize> = song.clips.iter().filter_map(|c| library.pattern_index(&c.pattern_id)).collect();
+        let mut sounds = vec![Vec::new(); library.patterns.len()];
+        for &p in &used {
+            if sounds[p].is_empty() {
+                sounds[p] = self.sounds(library, p);
+            }
+        }
+        let context = self.sources.song_context(&library.patterns, &sounds);
+        let bpm = self.bpm_of(library, Mode::Song(song_index));
+        let span = song_span(number, self.song_loop);
+        let mut pass = build_song_pass_at(song, span, &mut self.rng, &mut self.song_notes, context, bpm);
+        pass.number = number;
+        Some(pass)
+    }
+
     /// Pass `number` of `mode`.
     pub(super) fn build_of(&mut self, library: &Library, number: u64, mode: Mode) -> Option<Arc<Pass>> {
         let mut pass = match mode {
             Mode::Pattern(p) => self.build_pattern_pass(library, number, p)?,
-            Mode::Song(s) => {
-                let song = library.songs.get(s)?;
-                let unbound;
-                let song = if self.overridden.is_empty() {
-                    song
-                } else {
-                    unbound = song.without_lanes(&self.overridden);
-                    &unbound
-                };
-                let used: Vec<usize> = song.clips.iter().filter_map(|c| library.pattern_index(&c.pattern_id)).collect();
-                let mut sounds = vec![Vec::new(); library.patterns.len()];
-                for &p in &used {
-                    if sounds[p].is_empty() {
-                        sounds[p] = self.sounds(library, p);
-                    }
-                }
-                let context = self.sources.song_context(&library.patterns, &sounds);
-                let bpm = self.bpm_of(library, mode);
-                let span = song_span(number, self.song_loop);
-                let mut pass = build_song_pass_at(song, span, &mut self.rng, &mut self.song_notes, context, bpm);
-                pass.number = number;
-                pass
-            }
+            Mode::Song(song_index) => self.build_song_pass(library, number, song_index)?,
         };
         if self.metronome {
             // The beats of a song count from its start, a pattern's from its own.
@@ -125,7 +131,7 @@ impl Controller {
                 Mode::Pattern(_) => u64::from(pass.offset_ticks),
                 Mode::Song(_) => pass.first_tick,
             };
-            crate::metronome::add_clicks(&mut pass, grid_tick);
+            add_clicks(&mut pass, grid_tick);
         }
         let pass = Arc::new(pass);
         self.sent.push_back(pass.clone());

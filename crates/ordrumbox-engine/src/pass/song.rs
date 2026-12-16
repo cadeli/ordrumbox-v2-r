@@ -2,15 +2,16 @@
 //! one a song loop plays), its notes shaped by the song's automation lanes,
 //! one strip per track name.
 
-use ordrumbox_core::pattern::pattern_index;
 use std::collections::HashMap;
 
 use ordrumbox_core::automation;
+use ordrumbox_core::pattern::pattern_index;
 use ordrumbox_core::song::playing_bpm;
 use ordrumbox_core::{Hit, Hits, Pattern, Rng, Scales, Song, expand_hits};
 use ordrumbox_dsp::SynthPatch;
 
 use super::keymap::key_strips;
+use super::song_strips::{Span, settings_and_lfos};
 use super::{
     Event, Pass, PassContext, SONG_PASS_TICKS, Voice, event_for, frames_per_tick, groove_ticks, lfo_semitones,
     midi_note, note_frame, pass_frames, root_key, song_notes, sound_for,
@@ -41,6 +42,20 @@ pub struct SongContext<'a> {
 /// The first strip of `strips` (pattern, track) that plays a track named `name`.
 fn strip_named(strips: &[(usize, usize)], patterns: &[Pattern], name: &str) -> Option<usize> {
     strips.iter().position(|&(p, t)| patterns[p].tracks[t].name == name)
+}
+
+/// The strip each track of each pattern `song` places plays on, by pattern
+/// index then track index ([`strip_named`]); a pattern the song does not
+/// place has none.
+fn strips_by_track(song: &Song, patterns: &[Pattern], strips: &[(usize, usize)]) -> Vec<Vec<Option<usize>>> {
+    let mut table = vec![Vec::new(); patterns.len()];
+    for clip in &song.clips {
+        let Some(p) = pattern_index(patterns, &clip.pattern_id) else { continue };
+        if table[p].is_empty() {
+            table[p] = patterns[p].tracks.iter().map(|track| strip_named(strips, patterns, &track.name)).collect();
+        }
+    }
+    table
 }
 
 /// One strip per track name over the song's patterns, in song order (the
@@ -94,7 +109,9 @@ pub fn build_song_pass_at(
         let sounds = context.sounds.get(p).map_or(&[][..], Vec::as_slice);
         (context.patterns[p].tracks[t].name.as_str(), root_key(sounds.get(t), context.bank))
     }));
-    let shared = SongPassParts { song, context, strips: &strips, targets: &targets, per_tick, frames, first_tick, bpm };
+    let strip_of = strips_by_track(song, context.patterns, &strips);
+    let shared =
+        SongPassParts { song, context, strip_of: &strip_of, targets: &targets, per_tick, frames, first_tick, bpm };
 
     let mut events = Vec::new();
     let mut patches = Vec::new();
@@ -116,8 +133,8 @@ pub fn build_song_pass_at(
     let next = song.active_clips_at(context.patterns, first_tick + u64::from(ticks));
     cache.retain(|&(clip, loop_index), _| next.iter().any(|s| s.clip_index == clip && s.loop_index <= loop_index));
 
-    let span = super::song_strips::Span { first_tick, ticks, bpm };
-    let (strip_settings, lfos) = super::song_strips::settings_and_lfos(song, context.patterns, &strips, span);
+    let span = Span { first_tick, ticks, bpm };
+    let (strip_settings, lfos) = settings_and_lfos(song, context.patterns, &strips, span);
     Pass {
         number: first_tick / u64::from(SONG_PASS_TICKS),
         first_tick,
@@ -138,7 +155,8 @@ struct SongPassParts<'a> {
     /// Its automation lanes silence notes step by step.
     song: &'a Song,
     context: SongContext<'a>,
-    strips: &'a [(usize, usize)],
+    /// The strip of each track, by pattern then track ([`strips_by_track`]).
+    strip_of: &'a [Vec<Option<usize>>],
     targets: &'a [Option<Target>],
     per_tick: f64,
     frames: u64,
@@ -149,7 +167,7 @@ struct SongPassParts<'a> {
 impl SongPassParts<'_> {
     /// The strip that track `t` of pattern `p` plays on: the first one with its name.
     fn strip_of(&self, p: usize, t: usize) -> Option<usize> {
-        strip_named(self.strips, self.context.patterns, &self.context.patterns[p].tracks[t].name)
+        self.strip_of.get(p)?.get(t).copied().flatten()
     }
 
     /// The events of `notes`, which pattern `p` plays on tick `t` of the

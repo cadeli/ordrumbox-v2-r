@@ -57,7 +57,7 @@ fn under_a_host_midi_keys_play_the_tracks_and_the_notes_go_out() {
         let beat = f64::from(block * 256) / 4000.0;
         controller.update(&library);
         audio.render_synced(&mut l, &mut r, HostTransport { playing: true, bpm: 120.0, beat });
-        audio.take_notes(|n| sent.push((block * 256 + n.timing, n.note.channel, n.note.key, n.velocity.is_some())));
+        audio.take_notes(|n| sent.push((block * 256 + n.frame, n.note.channel, n.note.key, n.velocity.is_some())));
     }
     assert_eq!(sent, [(4000, 9, 36, true), (5000, 9, 36, false)], "on channel 10, a 16th long");
 }
@@ -71,7 +71,7 @@ fn host_notes(audio: &mut AudioSide, from: f64, blocks: u32) -> Vec<(u32, u8, bo
     for block in 0..blocks {
         let beat = from + f64::from(block * 256) / 4000.0;
         audio.render_synced(&mut l, &mut r, HostTransport { playing: true, bpm: 120.0, beat });
-        audio.take_notes(|n| sent.push((block * 256 + n.timing, n.note.key, n.velocity.is_some())));
+        audio.take_notes(|n| sent.push((block * 256 + n.frame, n.note.key, n.velocity.is_some())));
     }
     sent
 }
@@ -283,7 +283,7 @@ fn a_midi_key_finds_the_track_that_plays_it_and_its_pitch() {
 #[test]
 fn the_scope_keeps_the_last_samples_in_order() {
     let (controller, mut audio) = controller();
-    let mut out = [1.0; SCOPE_SIZE];
+    let mut out = [1.0; SCOPE_SAMPLE_COUNT];
     controller.scope(&mut out);
     assert!(out.iter().all(|&s| s == 0.0));
     // Silence goes in; then the ring is read oldest first.
@@ -294,10 +294,10 @@ fn the_scope_keeps_the_last_samples_in_order() {
         let mut scope = lock(&controller.link.scope);
         let at = scope.at;
         scope.samples[at] = 7.0; // the oldest
-        scope.samples[(at + SCOPE_SIZE - 1) % SCOPE_SIZE] = 9.0; // the newest
+        scope.samples[(at + SCOPE_SAMPLE_COUNT - 1) % SCOPE_SAMPLE_COUNT] = 9.0; // the newest
     }
     controller.scope(&mut out);
-    assert_eq!((out[0], out[SCOPE_SIZE - 1]), (7.0, 9.0));
+    assert_eq!((out[0], out[SCOPE_SAMPLE_COUNT - 1]), (7.0, 9.0));
 }
 
 #[test]

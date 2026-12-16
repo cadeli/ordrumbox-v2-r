@@ -10,9 +10,8 @@
 //! Built on the UI side (it allocates); the audio thread only reads it.
 
 use ordrumbox_core::instruments::catalog;
-use ordrumbox_core::midi_bytes::{CHANNEL_COUNT, KEY_COUNT};
-use ordrumbox_core::midi_keys::DRUM_CHANNEL;
-use ordrumbox_core::midi_keys::semitone_ratio;
+use ordrumbox_core::midi_bytes::{CHANNEL_COUNT, KEY_COUNT, MAX_DATA};
+use ordrumbox_core::midi_keys::{DRUM_CHANNEL, semitone_ratio};
 use ordrumbox_core::names::normalize_name;
 
 use crate::pass::Pass;
@@ -80,7 +79,7 @@ impl Target {
 
 /// The key nearest to `key`, in 0–127 (NaN is 0).
 fn nearest_key(key: f64) -> u8 {
-    key.round().clamp(0.0, 127.0) as u8
+    key.round().clamp(0.0, f64::from(MAX_DATA)) as u8
 }
 
 /// The GM drum key of a track named `name`, if its instrument is a drum.
@@ -104,7 +103,7 @@ pub fn track_targets<'a>(tracks: impl IntoIterator<Item = (&'a str, f64)>) -> Ve
         })
         .collect();
     let mut channels = MELODIC_CHANNELS.iter();
-    let mut spare = (FIRST_SPARE_KEY..=127).chain(0..FIRST_SPARE_KEY).filter(|&k| !taken[usize::from(k)]);
+    let mut spare = (FIRST_SPARE_KEY..=MAX_DATA).chain(0..FIRST_SPARE_KEY).filter(|&k| !taken[usize::from(k)]);
     tracks
         .into_iter()
         .map(|(key, root)| match key {
@@ -160,6 +159,7 @@ impl KeyMap {
 
     /// The event key `key` on channel `channel` starts, and the pitch ratio
     /// it plays at. A channel no track has plays the drum keys.
+    #[must_use]
     pub fn event(&self, channel: u8, key: u8) -> Option<(usize, f64)> {
         if let Some(&Some((event, root))) = self.channels.get(usize::from(channel)) {
             return Some((event, semitone_ratio(f64::from(key) - root)));
@@ -188,7 +188,7 @@ pub struct NoteOut {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct BlockNote {
     /// Frames from the start of the block.
-    pub timing: u32,
+    pub frame: u32,
     pub note: MidiNote,
     /// The velocity (0–1) of a note-on; `None` for a note-off.
     pub velocity: Option<f32>,
@@ -199,7 +199,7 @@ pub struct BlockNote {
 #[inline]
 #[must_use]
 pub fn midi_velocity(velocity: f32) -> Option<u8> {
-    let scaled = (velocity.clamp(0.0, 1.0) * 127.0).round();
+    let scaled = (velocity.clamp(0.0, 1.0) * f32::from(MAX_DATA)).round();
     // Whole and in 1–127: the conversion loses nothing.
     (scaled >= 1.0).then_some(scaled as u8)
 }

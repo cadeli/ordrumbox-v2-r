@@ -27,8 +27,10 @@ use hostile::damages;
 const HOSTILE_BYTES: [u8; 4] = [0x00, 0x01, 0x7f, 0xff];
 /// The start of kick.wav damaged byte by byte: its `RIFF`, `fmt ` and `data` headers.
 const HEADER_BYTES: usize = 64;
-/// Random damages of the whole file.
+/// Random damages of the headers: four bytes of the first [`HEADER_BYTES`] each.
 const RANDOM_CASES: usize = 2000;
+/// The bytes of the headers of the smallest WAV file: `RIFF` (12), `fmt ` (24), `data` (8).
+const MIN_HEADER_BYTES: usize = 44;
 
 #[test]
 fn a_damaged_wav_file_is_decoded_or_refused_never_a_panic() {
@@ -56,7 +58,9 @@ fn a_damaged_wav_file_is_decoded_or_refused_never_a_panic() {
     for (case, file) in damaged.iter().enumerate() {
         match catch_unwind(|| wav::decode(file).map(|buffer| buffer.frames())) {
             Ok(Ok(frames)) => {
-                assert!(frames <= file.len(), "case {case}: {frames} frames out of {} bytes", file.len());
+                // A frame takes a byte at least, after the headers.
+                let data_bytes = file.len().saturating_sub(MIN_HEADER_BYTES);
+                assert!(frames <= data_bytes, "case {case}: {frames} frames out of {data_bytes} bytes of data");
                 decoded += 1;
             }
             Ok(Err(_)) => refused += 1,
@@ -98,7 +102,7 @@ fn a_damaged_synth_preset_plays_numbers_or_is_refused_never_a_panic() {
             {"name":"BASS","useSynth":true,"synthPreset":"P","notes":[{},{"step":2,"pitch":7}]}]}]}"#,
     )
     .unwrap();
-    let mut failures = Vec::new();
+    let (mut failures, mut played) = (Vec::new(), 0);
     // A bass, a drum, a bell.
     for key in ["BASS0", "SN", "BELL1"] {
         let preset = presets.get(key).unwrap_or_else(|| panic!("no preset {key}"));
@@ -106,7 +110,7 @@ fn a_damaged_synth_preset_plays_numbers_or_is_refused_never_a_panic() {
             let mut file = Object::new();
             file.insert("P", damaged);
             let outcome = catch_unwind(|| {
-                let Ok(synths) = SynthPresets::from_json(&Value::Object(file)) else { return true };
+                let Ok(synths) = SynthPresets::from_json(&Value::Object(file)) else { return None };
                 let setup = RenderSetup {
                     bank: Arc::new(SampleBank::default()),
                     scales: Scales::default(),
@@ -117,14 +121,16 @@ fn a_damaged_synth_preset_plays_numbers_or_is_refused_never_a_panic() {
                     returns: Default::default(),
                 };
                 let (left, right) = offline::render_pattern(&library, 0, 1, &setup, None).expect("a pattern");
-                left.iter().chain(&right).all(|sample| sample.is_finite())
+                Some(left.iter().chain(&right).all(|sample| sample.is_finite()))
             });
             match outcome {
-                Ok(true) => {}
-                Ok(false) => failures.push(format!("{key}: {what} plays a sample that is not a number")),
+                Ok(None) => {}
+                Ok(Some(true)) => played += 1,
+                Ok(Some(false)) => failures.push(format!("{key}: {what} plays a sample that is not a number")),
                 Err(_) => failures.push(format!("{key}: {what} panics")),
             }
         }
     }
     assert!(failures.is_empty(), "{} failures:\n{}", failures.len(), failures.join("\n"));
+    assert!(played > 100, "only {played} damaged presets read: the test plays nothing");
 }

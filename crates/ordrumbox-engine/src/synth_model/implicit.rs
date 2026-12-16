@@ -3,23 +3,26 @@
 //! modulation envelope, the filter envelope, filter 2) turns on when one of
 //! its controls is touched.
 
-use crate::synth_preset::MATRIX_SOURCE_MOD_ENV;
 use ordrumbox_core::json::{Object, Value};
 
 use super::extras::implicit_enable_extra;
 use super::power::{IMPLICIT_GAIN, SAVED_GAIN};
 use super::{LFOS, bypassed, first_free_line, is_routed, number, set, text};
-use crate::synth_preset::{MATRIX_TARGET_OFF, MatrixField, bypass_flag};
+use crate::synth_preset::{MATRIX_SOURCE_MOD_ENV, MATRIX_TARGET_OFF, MatrixField, bypass_flag};
 
-/// What a group off by default is switched on at when one of its controls
-/// is touched: FM's amount, the noise's mix, the amount of the route an LFO
-/// or a source of the matrix gets onto the filter, and the mod envelope's.
+/// FM's amount when touching its algorithm switches it on.
 const IMPLICIT_FM_AMOUNT: f64 = 0.3;
+/// The noise's mix when touching one of its controls switches it on.
 const IMPLICIT_NOISE_MIX: f64 = 0.15;
+/// The amount of the route an LFO or a source of the matrix touched with
+/// nowhere to go gets onto [`IMPLICIT_TARGET`].
 const IMPLICIT_ROUTE_AMOUNT: f64 = 0.5;
+/// The amount of the route the mod envelope gets onto [`IMPLICIT_MOD_ENV_TARGET`]: all the way.
 const IMPLICIT_MOD_ENV_AMOUNT: f64 = 1.0;
 /// Where a route switched on with nowhere to go lands.
 const IMPLICIT_TARGET: &str = "filter.freq";
+/// Where the mod envelope's route lands: the filter's opening.
+const IMPLICIT_MOD_ENV_TARGET: &str = "filter.open";
 
 /// Clear the bypass flag of card `group`, if it has one; added to `changed`
 /// when it was set.
@@ -33,9 +36,11 @@ pub(super) fn switch_on(draft: &mut Object, group: &str, changed: &mut Vec<Strin
 
 /// A group off by default switched on when one of its controls is touched:
 /// an oscillator at gain 0 to [`IMPLICIT_GAIN`], FM and the noise, an LFO
-/// onto the filter (a free line of the matrix, when no line reads it), the
-/// mod envelope opening the filter (a free line). The paths it changed, the
-/// bypass flag cleared included.
+/// onto the filter (a free line of the matrix, when no line reads it), a
+/// source of the matrix with no target onto the filter, the mod envelope
+/// opening the filter (a free line), and the extra controls'
+/// groups ([`implicit_enable_extra`]: the filter envelope, filter 2). The
+/// paths it changed, the bypass flag cleared included.
 pub fn implicit_enable(draft: &mut Object, path: &str) -> Vec<String> {
     let Some((group, key)) = path.split_once('.') else { return Vec::new() };
     if let Some(changed) = implicit_enable_extra(draft, group, key) {
@@ -51,8 +56,8 @@ pub fn implicit_enable(draft: &mut Object, path: &str) -> Vec<String> {
         if let Some(Value::Object(vco)) = draft.get_mut(group) {
             vco.insert("gain", Value::from(IMPLICIT_GAIN));
             vco.remove(SAVED_GAIN);
+            changed.push(format!("{group}.gain"));
         }
-        changed.push(format!("{group}.gain"));
         switch_on(draft, group, &mut changed);
     } else if group == "fm" && key == "algo" && number(draft, "fm.amount").unwrap_or(0.0) == 0.0 {
         set(draft, "fm.amount", Value::from(IMPLICIT_FM_AMOUNT));
@@ -90,7 +95,7 @@ pub fn implicit_enable(draft: &mut Object, path: &str) -> Vec<String> {
     {
         // Onto the filter, all the way, on the first free line.
         switch_on(draft, group, &mut changed);
-        changed.extend(add_route(draft, MATRIX_SOURCE_MOD_ENV, "filter.open", IMPLICIT_MOD_ENV_AMOUNT));
+        changed.extend(add_route(draft, MATRIX_SOURCE_MOD_ENV, IMPLICIT_MOD_ENV_TARGET, IMPLICIT_MOD_ENV_AMOUNT));
     }
     changed
 }

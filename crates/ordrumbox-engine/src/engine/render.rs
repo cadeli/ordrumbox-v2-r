@@ -92,6 +92,9 @@ impl Engine {
         out_right.fill(0.0);
         self.returns.clear();
         let (host, ratios) = (&self.host, &self.cutoff_ratios);
+        // The key is the level of another track's sound, before its strip:
+        // a strip with a key fills its first `n` frames.
+        let mut key = [0.0_f32; QUANTUM];
         for (track, channel) in self.channels[..strips].iter_mut().enumerate() {
             channel.approach(&Self::host_target(host, ratios, channel, track), self.keep);
 
@@ -104,8 +107,6 @@ impl Engine {
             }
             // Rendered on the side to measure the strip's own level.
             let (mut strip_l, mut strip_r) = ([0.0_f32; QUANTUM], [0.0_f32; QUANTUM]);
-            // The key is the level of another track's sound, before its strip.
-            let mut key = [0.0_f32; QUANTUM];
             let key = channel.key.filter(|&k| k < strips).map(|k| {
                 let range = k * QUANTUM..k * QUANTUM + n;
                 let (key_l, key_r) = (&self.input_left[range.clone()], &self.input_right[range]);
@@ -163,7 +164,7 @@ impl Engine {
             }
             let next_stop = pass.events.get(self.cursor).map_or(pass.frames, |e| e.frame);
             let next_stop = self.clock_out.due(&pass, self.frame, now).map_or(next_stop, |pulse| pulse.min(next_stop));
-            let frames_left = (next_stop - self.frame) as usize;
+            let frames_left = usize::try_from(next_stop - self.frame).unwrap_or(usize::MAX);
             self.current = Some(pass);
             return Some(frames_left);
         }
@@ -249,16 +250,17 @@ impl Engine {
         };
         self.choke_groups[track] = event.choke_group;
         self.release_cut(track, event, now_seconds);
-        self.serial += 1;
         match event.sound {
             Sound::Sample(params) => {
                 let Some(sample) = self.bank.get(params.sample) else { return };
+                self.serial += 1;
                 let slot = free_or_oldest(&self.voices, SampleVoice::is_active, SampleVoice::serial);
                 let params = VoiceStart { peak: params.peak * velocity, ratio: params.ratio * ratio, ..params };
                 self.voices[slot].start(&params, &sample.buffer, self.sample_rate, self.serial);
             }
             Sound::Synth(synth) => {
                 let Some(&patch) = patches.get(synth.patch) else { return };
+                self.serial += 1;
                 let osc_freq = patch.osc_freq.map(|f| f * ratio);
                 let patch = SynthPatch { peak: patch.peak * f64::from(velocity), osc_freq, ..patch };
                 let slot = match mono_voice {
@@ -308,6 +310,8 @@ impl Engine {
         Some((slot, how))
     }
 
+    /// Render the sample and synth voices playing, from frame `from` to `to`
+    /// of the quantum, into the input of their track's strip.
     fn render_voices(&mut self, from: usize, to: usize) {
         if from >= to {
             return;

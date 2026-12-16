@@ -1,7 +1,7 @@
 //! The MIDI clock an engine sends: Start, Continue or Stop with the
-//! transport, and 24 pulses a beat while a pass plays. Off unless asked for.
-//! Every message is timed in engine clock
-//! frames; [`ClockSender::take`] gives them to the audio callback block by block.
+//! transport, and 24 pulses a beat while a pass plays. Off unless asked
+//! for. Every message is timed in engine clock frames;
+//! [`ClockSender::take`] gives them to the audio callback block by block.
 
 use ordrumbox_core::steps::TICK;
 
@@ -9,7 +9,7 @@ use crate::midi_clock::{BlockClock, ClockEvent, ClockMessage};
 use crate::pass::Pass;
 
 /// Messages one block can hold; more are not sent.
-pub const CLOCK_OUT: usize = 512;
+pub const CLOCK_OUT_CAPACITY: usize = 512;
 
 /// Pulses in a beat.
 const PULSES_PER_BEAT: u32 = 24;
@@ -22,27 +22,28 @@ const POSITION_TICKS: u64 = PULSE_TICKS as u64 * 6;
 /// The clock being sent, and the next pulse of the pass playing.
 #[derive(Debug)]
 pub(super) struct ClockSender {
-    enabled: bool,
+    is_enabled: bool,
     /// The next pulse of the pass playing, counted from its first frame.
     next_pulse: u64,
     queue: Vec<ClockEvent>,
 }
 
 impl ClockSender {
+    /// A sender that sends nothing, its queue sized before the stream starts.
     pub(super) fn new() -> Self {
-        Self { enabled: false, next_pulse: 0, queue: Vec::with_capacity(CLOCK_OUT) }
+        Self { is_enabled: false, next_pulse: 0, queue: Vec::with_capacity(CLOCK_OUT_CAPACITY) }
     }
 
     /// Send the clock, or stop sending it (what is waiting is dropped).
     pub(super) fn set_enabled(&mut self, on: bool) {
-        self.enabled = on;
+        self.is_enabled = on;
         if !on {
             self.queue.clear();
         }
     }
 
     fn push(&mut self, clock: u64, message: ClockMessage) {
-        if self.enabled && self.queue.len() < self.queue.capacity() {
+        if self.is_enabled && self.queue.len() < self.queue.capacity() {
             self.queue.push(ClockEvent { clock, message });
         }
     }
@@ -60,6 +61,7 @@ impl ClockSender {
         }
     }
 
+    /// The transport stops at `clock`: Stop.
     pub(super) fn stopped(&mut self, clock: u64) {
         self.push(clock, ClockMessage::Stop);
     }
@@ -82,7 +84,7 @@ impl ClockSender {
     /// Send the pulses due at `frame` of `pass` (clock frame `now`); the
     /// frame of the next one, if the pass has one left.
     pub(super) fn due(&mut self, pass: &Pass, frame: u64, now: u64) -> Option<u64> {
-        if !self.enabled {
+        if !self.is_enabled {
             return None;
         }
         loop {
@@ -100,8 +102,8 @@ impl ClockSender {
     pub(super) fn take(&mut self, block_start: u64, block_frames: usize, mut send: impl FnMut(BlockClock)) {
         let last = u32::try_from(block_frames.saturating_sub(1)).unwrap_or(u32::MAX);
         for event in self.queue.drain(..) {
-            let timing = u32::try_from(event.clock.saturating_sub(block_start)).unwrap_or(u32::MAX).min(last);
-            send(BlockClock { timing, message: event.message });
+            let frame = u32::try_from(event.clock.saturating_sub(block_start)).unwrap_or(u32::MAX).min(last);
+            send(BlockClock { frame, message: event.message });
         }
     }
 }

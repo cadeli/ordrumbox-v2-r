@@ -78,6 +78,11 @@ fn setup(seed: u64) -> RenderSetup {
     }
 }
 
+/// A controller at 8 kHz on `bank` and `synths`, drawing from `seed`, and its audio side.
+fn controller_of(bank: Arc<SampleBank>, synths: SynthPresets, seed: u64) -> (Controller, AudioSide) {
+    Controller::with_rng(8000.0, bank, Scales::default(), synths, Rng::new(seed))
+}
+
 /// The frames of an audio callback of the live tests.
 const CALLBACK_FRAMES: usize = 256;
 
@@ -93,8 +98,8 @@ fn run(controller: &mut Controller, audio: &mut AudioSide, library: &Library, fr
     left
 }
 
-/// What playback gives: a controller and its audio side, updated before each
-/// callback of `chunk` frames, as the UI thread and the audio thread do.
+/// What playback of `mode` gives from a cold start with `setup`: the left
+/// channel of [`run`].
 fn play_live(library: &Library, mode: Mode, frames: usize, chunk: usize, setup: &RenderSetup) -> Vec<f32> {
     let (mut controller, mut audio) = Controller::with_rng(
         setup.sample_rate as f32,
@@ -242,8 +247,7 @@ fn a_kit_change_while_playing_reassigns_every_auto_track() {
     let p = library.patterns.iter().position(|p| p.id == "slrock").expect("slrock");
     let pattern = &library.patterns[p];
     let bank = bank();
-    let (mut controller, mut audio) =
-        Controller::with_rng(8000.0, bank.clone(), Scales::default(), SynthPresets::default(), Rng::new(5));
+    let (mut controller, mut audio) = controller_of(bank.clone(), SynthPresets::default(), 5);
     controller.set_kit("a");
     // Cold start: every track has a sound before anything played.
     for t in 0..pattern.tracks.len() {
@@ -273,8 +277,7 @@ fn a_kit_change_while_playing_reassigns_every_auto_track() {
 fn starting_a_song_makes_every_pattern_it_plays_audible() {
     let library = library();
     let bank = bank();
-    let (mut controller, mut audio) =
-        Controller::with_rng(8000.0, bank.clone(), Scales::default(), SynthPresets::default(), Rng::new(5));
+    let (mut controller, mut audio) = controller_of(bank.clone(), SynthPresets::default(), 5);
     controller.set_kit("a");
     controller.play(&library, Mode::Song(0));
     // A measure at 120 bpm = 16000 frames: two measures.
@@ -313,7 +316,7 @@ fn a_live_session_from_audition_to_stop() {
     let slrock = library.patterns.iter().position(|p| p.id == "slrock").expect("slrock");
     let loud = bank();
     let first_bank = Arc::downgrade(&loud);
-    let (mut controller, mut audio) = Controller::with_rng(8000.0, loud, Scales::default(), synths(), Rng::new(7));
+    let (mut controller, mut audio) = controller_of(loud, synths(), 7);
     assert_eq!(audio.sample_rate(), 8000.0);
     // The first kit of the bank until another is chosen.
     assert_eq!(controller.kit(), "a");
@@ -332,7 +335,7 @@ fn a_live_session_from_audition_to_stop() {
     let playing = run(&mut controller, &mut audio, &library, 8000, CALLBACK_FRAMES);
     assert!(rms(&playing) > 0.001);
     assert!(controller.levels().iter().any(|&level| level > 0.0));
-    let mut scope = [0.0; ordrumbox_engine::SCOPE_SIZE];
+    let mut scope = [0.0; ordrumbox_engine::SCOPE_SAMPLE_COUNT];
     controller.scope(&mut scope);
     assert!(scope.iter().any(|&s| s != 0.0));
 

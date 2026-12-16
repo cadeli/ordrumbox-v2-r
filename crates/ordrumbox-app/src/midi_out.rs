@@ -237,8 +237,8 @@ fn send_until_stopped(
 /// for is dropped.
 pub fn send_block(audio: &mut AudioSide, queue: &Queue, offset: usize, rate: u32) {
     let (open, clock) = (queue.is_open.load(Ordering::Relaxed), queue.sends_clock.load(Ordering::Relaxed));
-    let micros = |timing: u32| {
-        let frames = offset as u64 + u64::from(timing);
+    let micros = |frame: u32| {
+        let frames = offset as u64 + u64::from(frame);
         u32::try_from(frames * 1_000_000 / u64::from(rate.max(1))).unwrap_or(u32::MAX)
     };
     audio.take_notes(|note| {
@@ -253,12 +253,12 @@ pub fn send_block(audio: &mut AudioSide, queue: &Queue, offset: usize, rate: u32
         let MidiNote { channel, key } = note.note;
         let bytes = [status(kind, channel), key & DATA_MASK, velocity];
         // A message lost to a full ring is counted there, and told by `Output::take_error`.
-        queue.push(Timed { micros: micros(note.timing), bytes, len: 3 });
+        queue.push(Timed { micros: micros(note.frame), bytes, len: 3 });
     });
     audio.take_clock(|event| {
         if open && clock {
             let (bytes, len) = event.message.bytes();
-            queue.push(Timed { micros: micros(event.timing), bytes, len });
+            queue.push(Timed { micros: micros(event.frame), bytes, len });
         }
     });
     audio.set_clock_out(open && clock);

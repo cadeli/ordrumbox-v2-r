@@ -1,8 +1,9 @@
 //! What a MIDI controller's knobs do: each control change (a channel and a
-//! controller number) is bound to one control (the master volume, a track's
-//! volume, pan, filter cutoff, mute or sends, the echo's feedback), and moves it on top of the settings
-//! the tracks have, as a plugin host's mix does ([`HostMix`]). Nothing here
-//! is saved with the library or an undo step: it is how the set is played.
+//! controller number) is bound to one control (the master volume, a
+//! track's volume, pan, filter cutoff, mute or sends, the echo's feedback),
+//! and moves it on top of the settings the tracks have, as a plugin host's
+//! mix does ([`HostMix`]). Nothing here is saved with the library or an
+//! undo step: it is how the set is played.
 
 use ordrumbox_core::json::{Object, Value};
 
@@ -135,6 +136,7 @@ pub struct ControlMap {
 }
 
 impl ControlMap {
+    /// A map with no knob bound, the live mix at rest.
     #[must_use]
     pub fn new() -> Self {
         Self::default()
@@ -201,7 +203,7 @@ impl ControlMap {
 
     /// `control` where its track has it: no change.
     fn reset(&mut self, control: Control) {
-        let none = ControlMap::default().mix;
+        let none = HostMix::default();
         match control {
             Control::Master => self.mix.gain = none.gain,
             Control::Volume(t) => self.mix.tracks[t.index()].gain = none.tracks[t.index()].gain,
@@ -245,24 +247,38 @@ impl ControlMap {
         let Some(entries) = value.as_array() else {
             return (map, vec![format!("{}: a list of bindings expected", value.to_json())]);
         };
-        for entry in entries {
+        for (index, entry) in entries.iter().enumerate() {
             match Self::binding_of(entry) {
-                Some((knob, control)) => map.bind(knob, control),
-                None => issues.push(format!("{}: not a binding, left out", entry.to_json())),
+                Ok((knob, control)) => map.bind(knob, control),
+                Err(field) => {
+                    issues.push(format!("[{index}].{field}: not usable, binding left out ({})", entry.to_json()))
+                }
             }
         }
         (map, issues)
     }
 
-    fn binding_of(entry: &Value) -> Option<(Knob, Control)> {
-        let number = |key: &str, max: f64| {
-            let n = entry.get(key)?.as_f64().filter(|n| n.fract() == 0.0 && (0.0..=max).contains(n))?;
-            Some(n as u8)
+    /// The binding a settings file's `entry` holds; the key that cannot be
+    /// read when it holds none.
+    fn binding_of(entry: &Value) -> Result<(Knob, Control), &'static str> {
+        let number = |key: &'static str, max: f64| {
+            let n = entry.get(key).and_then(Value::as_f64).filter(|n| n.fract() == 0.0 && (0.0..=max).contains(n));
+            // Whole and in 0–`max` (at most 127): the conversion loses nothing.
+            n.map(|n| n as u8).ok_or(key)
         };
         let knob = Knob { channel: number("channel", 15.0)?, controller: number("controller", 127.0)? };
-        let track = entry.get("track").and_then(Value::as_f64).filter(|t| t.fract() == 0.0 && *t >= 0.0);
-        let control = Control::from_parts(entry.get("control")?.as_str()?, track.map(|t| t as usize))?;
-        Some((knob, control))
+        let track = match entry.get("track") {
+            None => None,
+            Some(track) => {
+                let index = track.as_f64().filter(|t| t.fract() == 0.0 && *t >= 0.0).ok_or("track")?;
+                Some(index as usize)
+            }
+        };
+        let name = entry.get("control").and_then(Value::as_str).ok_or("control")?;
+        let is_track_control = ControlTrack::new(0).into_iter().flat_map(Control::of_track).any(|c| c.key() == name);
+        // A track's control without its track, or past the live mix; a name it does not know.
+        let control = Control::from_parts(name, track).ok_or(if is_track_control { "track" } else { "control" })?;
+        Ok((knob, control))
     }
 }
 
@@ -343,6 +359,8 @@ mod tests {
         .unwrap();
         let (none, issues) = ControlMap::from_json(&bad);
         assert_eq!(issues.len(), 2);
+        assert!(issues[0].starts_with("[0].channel: not usable"), "{}", issues[0]);
+        assert!(issues[1].starts_with("[1].track: not usable"), "{}", issues[1]);
         assert_eq!(none.knob_of(Control::Master), None);
     }
 
@@ -354,6 +372,7 @@ mod tests {
             ordrumbox_core::json::parse(r#"[{"channel":0,"controller":1,"control":"mute","track":64}]"#).unwrap();
         let (map, issues) = ControlMap::from_json(&past);
         assert_eq!((map.knob_of(Control::Mute(track(0))), issues.len()), (None, 1));
+        assert!(issues[0].starts_with("[0].track: not usable"), "{}", issues[0]);
     }
 
     #[test]

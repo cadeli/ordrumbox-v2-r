@@ -7,7 +7,7 @@ use ordrumbox_dsp::synth::SILENT;
 use ordrumbox_dsp::synth::{FM_ALGORITHM_MAX, WIDTH_MAX, WIDTH_MIN, fm_frequencies, ring, saturate};
 use ordrumbox_dsp::{CENTS_PER_OCTAVE, SEMITONES_PER_OCTAVE};
 
-use crate::synth_preset::SUB_WAVES;
+use crate::synth_preset::{MASTER_VOLUME_DEFAULT, SUB_WAVES, sync_to_hz};
 
 use super::{
     LFOS, OSCILLATORS, default_values, extra_value, is_flagged, is_osc2_synced, lfo_scale, number, routes_of, text,
@@ -25,8 +25,8 @@ pub(super) fn playing_lfos(draft: &Object) -> impl Iterator<Item = (&Object, &'s
 /// sync wins over the frequency.
 #[must_use]
 pub fn lfo_value(lfo: &Object, time: f64, bpm: f64) -> f64 {
-    let freq = crate::synth_preset::sync_to_hz(lfo.get("sync"), bpm)
-        .unwrap_or_else(|| lfo.get("freq").and_then(Value::to_number).unwrap_or(0.0));
+    let freq =
+        sync_to_hz(lfo.get("sync"), bpm).unwrap_or_else(|| lfo.get("freq").and_then(Value::to_number).unwrap_or(0.0));
     if freq <= 0.0 {
         return 0.0;
     }
@@ -36,6 +36,7 @@ pub fn lfo_value(lfo: &Object, time: f64, bpm: f64) -> f64 {
 
 /// The modulation the playing LFOs add to `path` at `time`, through the
 /// lines of the matrix, in the units of `path`.
+#[must_use]
 pub fn lfo_mod_on(draft: &Object, path: &str, time: f64, bpm: f64) -> f64 {
     let scale = lfo_scale(path);
     if scale == 0.0 {
@@ -50,12 +51,14 @@ pub fn lfo_mod_on(draft: &Object, path: &str, time: f64, bpm: f64) -> f64 {
 }
 
 /// Whether a line of the matrix sends a playing LFO somewhere.
+#[must_use]
 pub fn is_any_lfo_routed(draft: &Object) -> bool {
     playing_lfos(draft).any(|(_, source)| routes_of(draft, source).next().is_some())
 }
 
 /// Whether a line of the matrix sends a playing LFO to `path`.
-pub fn lfo_targeted(draft: &Object, path: &str) -> bool {
+#[must_use]
+pub fn is_lfo_targeted(draft: &Object, path: &str) -> bool {
     playing_lfos(draft).any(|(_, source)| routes_of(draft, source).any(|(target, _)| target == path))
 }
 
@@ -119,14 +122,17 @@ fn advance(phase: &mut [f64; 3], cycle: &mut [f64; 3], steps: [f64; 3], is_synce
     }
 }
 
+/// The points of [`scope`].
+pub const SCOPE_POINTS: usize = 1024;
+
 /// Points of the scope: four cycles of the three
 /// oscillators (those switched on) with their gains, octaves, semitones, detunes, FM, the sync and ring
 /// modulation of oscillator 2, and sub, the drive's
 /// saturation, scaled to the master volume. `time`: when (the LFOs). The FM,
 /// the ring and the drive are the voice's own; a value the draft lacks
 /// plays as the voice plays it.
+#[must_use]
 pub fn scope(draft: &Object, time: f64, bpm: f64) -> Vec<f64> {
-    const SAMPLES: usize = 1024;
     let modded = |path: &str| lfo_mod_on(draft, path, time, bpm);
     let vco = |group: &str, key: &str, default: f64| number(draft, &format!("{group}.{key}")).unwrap_or(default);
     // An oscillator's setting as the LFOs move it at `time`.
@@ -156,11 +162,11 @@ pub fn scope(draft: &Object, time: f64, bpm: f64) -> Vec<f64> {
     let sub_wave = text(draft, "vco1.subWave").filter(|wave| SUB_WAVES.contains(wave)).and_then(Wave::named);
     let sub_wave = sub_wave.unwrap_or_default();
     let drive = (number(draft, "filter.drive").unwrap_or(0.0) + modded("filter.drive")).clamp(0.0, 1.0);
-    let base = 4.0 / SAMPLES as f64;
+    let base = 4.0 / SCOPE_POINTS as f64;
     let inc: Vec<f64> = ratio.iter().map(|r| base * r).collect();
     let (mut phase, mut cycle) = ([0.0f64; 3], [0.0f64; 3]);
-    let mut out = Vec::with_capacity(SAMPLES);
-    for _ in 0..SAMPLES {
+    let mut out = Vec::with_capacity(SCOPE_POINTS);
+    for _ in 0..SCOPE_POINTS {
         let wave = |i: usize| if is_off[i] { 0.0 } else { wave_at(waves[i], phase[i], cycle[i], width[i]) };
         let increments = if fm_amount > SILENT {
             let (f1, f2) = fm_frequencies(fm_amount, fm_algorithm, (inc[0], inc[1]), [0, 1, 2].map(wave));
@@ -180,7 +186,7 @@ pub fn scope(draft: &Object, time: f64, bpm: f64) -> Vec<f64> {
         out.push(if drive > 0.0 { saturate(sample, drive) } else { sample });
     }
     let peak = out.iter().fold(0.0f64, |m, s| m.max(s.abs()));
-    let master = number(draft, "masterVolume").unwrap_or(crate::synth_preset::MASTER_VOLUME_DEFAULT);
+    let master = number(draft, "masterVolume").unwrap_or(MASTER_VOLUME_DEFAULT);
     if peak > 0.0 {
         for s in &mut out {
             *s = *s / peak * master;
@@ -194,11 +200,20 @@ const PLOTTED_SUSTAIN_SECONDS: f64 = 0.3;
 /// The shortest length an envelope is plotted over, in seconds.
 const MIN_PLOTTED_SECONDS: f64 = 0.5;
 
-/// The corners of envelope `group` (`envelope`, `filterEnv`, `modEnvelope`)
-/// as (time, level), over its plotted length: a stage unset plays as its
-/// default (the filter envelope's, as the envelope's: [`extra_value`]).
+/// The plot of an envelope: its corners as (time in seconds, level 0–1),
+/// from the start, through the attack, decay, sustain and release, to the end.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct EnvelopePlot {
+    pub corners: [(f64, f64); 5],
+    /// The length plotted: the stages, the sustain held for a while, and at least a minimum.
+    pub total_seconds: f64,
+}
+
+/// The plot of envelope `group` (`envelope`, `filterEnv`, `modEnvelope`): a
+/// stage unset plays as its default (the filter envelope's, as the
+/// envelope's: [`extra_value`]).
 #[must_use]
-pub fn envelope(draft: &Object, group: &str) -> (Vec<(f64, f64)>, f64) {
+pub fn envelope(draft: &Object, group: &str) -> EnvelopePlot {
     let v = |key: &str| {
         let path = format!("{group}.{key}");
         number(draft, &path)
@@ -208,5 +223,5 @@ pub fn envelope(draft: &Object, group: &str) -> (Vec<(f64, f64)>, f64) {
     };
     let (a, d, s, r) = (v("attack"), v("decay"), v("sustain"), v("release"));
     let total = (a + d + PLOTTED_SUSTAIN_SECONDS + r).max(MIN_PLOTTED_SECONDS);
-    (vec![(0.0, 0.0), (a, 1.0), (a + d, s), (total - r, s), (total, 0.0)], total)
+    EnvelopePlot { corners: [(0.0, 0.0), (a, 1.0), (a + d, s), (total - r, s), (total, 0.0)], total_seconds: total }
 }
