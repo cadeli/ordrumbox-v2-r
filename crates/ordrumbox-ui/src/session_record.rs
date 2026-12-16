@@ -74,10 +74,10 @@ impl Session {
         let Some(Mode::Pattern(p)) = self.playback.mode() else { return };
         let Some(pattern) = self.editor.library().patterns.get(p) else { return };
         let Some(track) = pattern.tracks.get(t) else { return };
-        let spb = track.steps_per_beat();
-        let total_steps = i64::from(pattern.beat_count()) * i64::from(spb);
+        let steps_per_beat = track.steps_per_beat();
+        let total_steps = i64::from(pattern.beat_count()) * i64::from(steps_per_beat);
         let (nearest, late_steps) = playhead_step(position.frame, position.frames, total_steps);
-        let (beat, step) = beat_and_step(in_loop(nearest, track, pattern_ticks(pattern)), spb);
+        let (beat, step) = beat_and_step(in_loop(nearest, track, pattern_ticks(pattern)), steps_per_beat);
         if track.notes.iter().any(|n| n.is_at(beat, step) && n.pitch == pitch) {
             self.message = format!("{} @ {}: a note is there already", track.name, beat_label(beat, step));
             return;

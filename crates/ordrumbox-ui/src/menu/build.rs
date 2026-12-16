@@ -316,7 +316,7 @@ fn kit_menu(s: &MenuState) -> Menu {
         items: vec![
             command("Previous kit", C::PreviousKit, s.kit_count > 1),
             command("Next kit", C::NextKit, s.kit_count > 1),
-            command("Random kit", C::SelectRandomDrumkit, s.kit_count > 1),
+            command("Random kit", C::SelectRandomKit, s.kit_count > 1),
             Item::Separator,
             command("Auto sample on every track", C::AutoAssignAll, p),
             command("Use synth kit", C::ConvertToSynth, p),

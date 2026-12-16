@@ -303,7 +303,7 @@ impl<'a> Generator<'a> {
     /// `chance`; `step: "random"` takes a free step of its beat.
     pub fn phrases(&mut self, track: &mut Track, config: &Value, density: f64, phrasing: Phrases<'_>) {
         let loop_point = loop_point(track, config, phrasing.default_loop_beats);
-        let spb = track.steps_per_beat();
+        let steps_per_beat = track.steps_per_beat();
         let phrases: &[Value] = match list(config, "phraseSets") {
             Some(sets) => self.pick(sets).and_then(Value::as_array).unwrap_or_default(),
             None => list(config, "phrases").unwrap_or_default(),
@@ -325,7 +325,7 @@ impl<'a> Generator<'a> {
             let beat_value = num(phrase, "beat").unwrap_or(0.0);
             let step = if text(phrase, "step") == Some("random") {
                 let taken: &[i32] = occupied.iter().find(|(b, _)| *b == beat_value).map_or(&[], |(_, s)| s);
-                let free: Vec<i32> = (0..spb).filter(|s| !taken.contains(s)).collect();
+                let free: Vec<i32> = (0..steps_per_beat).filter(|s| !taken.contains(s)).collect();
                 match self.pick(&free) {
                     Some(&s) => s,
                     None => continue,
@@ -334,7 +334,7 @@ impl<'a> Generator<'a> {
                 num(phrase, "step").unwrap_or(0.0) as i32
             };
             let beat = beat_value as i32;
-            if !phrasing.stacking && beat * spb + step >= loop_point {
+            if !phrasing.stacking && beat * steps_per_beat + step >= loop_point {
                 continue;
             }
             let pitch = match pitch_of.as_mut() {

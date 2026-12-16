@@ -28,12 +28,12 @@ use ordrumbox_logic::block::Zone;
 pub(super) fn draw_ruler(canvas: &mut Canvas, pattern: &Pattern, view: &View, layout: &Layout) {
     let scale = layout.scale;
     let y = layout.top - RULER_HEIGHT * scale;
-    let spb = view
+    let steps_per_beat = view
         .cursor
         .and_then(|c| pattern.tracks.get(c.track))
         .or(pattern.tracks.first())
         .map_or(DEFAULT_STEPS_PER_BEAT, Track::steps_per_beat);
-    let ruler = layout.ruler(spb);
+    let ruler = layout.ruler(steps_per_beat);
     ruler.draw_marks(canvas, &view.ruler_marks);
     let playing =
         view.playhead.map(|f| layout.start_beat + (f.clamp(0.0, 1.0) * f64::from(layout.beats)).floor() as i32);
@@ -283,13 +283,13 @@ fn draw_note_drop(canvas: &mut Canvas, pattern: &Pattern, view: &View, layout: &
 pub(super) fn draw_lane(canvas: &mut Canvas, pattern: &Pattern, view: &View, layout: &Layout) {
     let (lane_track, lane) = view.lane;
     let track = lane_track.and_then(|t| pattern.tracks.get(t).map(|track| (t, track)));
-    let spb = track.map_or(PAGE_STEPS_PER_BEAT, |(_, track)| track.steps_per_beat());
+    let steps_per_beat = track.map_or(PAGE_STEPS_PER_BEAT, |(_, track)| track.steps_per_beat());
     let bars = track.and_then(|(t, track)| {
         let prop = editors::lane_prop(lane)?;
         let selected = view.selected.filter(|&(st, _)| st == t).map(|(_, n)| n);
         Some(LaneBars { track, prop, selected, color: theme::track(t) })
     });
-    crate::view::draw_lane(canvas, &layout.lane_geometry(spb), bars);
+    crate::view::draw_lane(canvas, &layout.lane_geometry(steps_per_beat), bars);
 }
 
 /// The smallest share of a cell a note fills, so the softest stays visible.

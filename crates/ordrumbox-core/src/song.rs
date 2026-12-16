@@ -410,8 +410,9 @@ impl Song {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ActiveClip {
     /// Index of the clip's pattern in the pattern list.
-    pub pattern: usize,
-    pub clip: usize,
+    pub pattern_index: usize,
+    /// Index of the clip in the song's clips.
+    pub clip_index: usize,
     /// Repetition of the pattern since the clip started.
     pub loop_index: u64,
     /// Tick within the pattern.
@@ -426,8 +427,8 @@ impl Song {
     pub fn active_clips_at(&self, patterns: &[crate::Pattern], tick: u64) -> Vec<ActiveClip> {
         let Some(measures) = self.wrapped_measures(tick) else { return Vec::new() };
         let per_measure = MEASURE_TICKS;
-        let tick_f = tick as f64;
-        let mut sources = Vec::new();
+        let transport_ticks = tick as f64;
+        let mut active = Vec::new();
         for (index, clip) in self.clips.iter().enumerate() {
             if self.is_row_silent(&clip.pattern_id) {
                 continue;
@@ -440,16 +441,16 @@ impl Song {
             let Some(pattern) = pattern_index(patterns, &clip.pattern_id) else { continue };
             let beats = measures_for_pattern(patterns[pattern].beat_count()) * f64::from(BEATS_PER_MEASURE);
             let pattern_ticks = beats * f64::from(TICK);
-            let elapsed = (tick_f - start * per_measure).max(0.0) + clip.offset_measures * per_measure;
-            sources.push(ActiveClip {
-                pattern,
-                clip: index,
+            let elapsed = (transport_ticks - start * per_measure).max(0.0) + clip.offset_measures * per_measure;
+            active.push(ActiveClip {
+                pattern_index: pattern,
+                clip_index: index,
                 loop_index: (elapsed / pattern_ticks).floor() as u64,
                 local_tick: (elapsed % pattern_ticks).floor() as u64,
                 pattern_ticks: pattern_ticks as u64,
             });
         }
-        sources
+        active
     }
 }
 
@@ -656,7 +657,7 @@ mod tests {
         song.clips = vec![clip("a", 0), clip("b", 1)];
         song.loop_measures = Some(song.content_measures());
         let at_beat = |beat: u64| {
-            song.active_clips_at(&patterns, beat * u64::from(TICK)).iter().map(|c| c.clip).collect::<Vec<_>>()
+            song.active_clips_at(&patterns, beat * u64::from(TICK)).iter().map(|c| c.clip_index).collect::<Vec<_>>()
         };
         assert_eq!(at_beat(4), [1], "the short clip sounds");
         assert_eq!(at_beat(6), [1]);

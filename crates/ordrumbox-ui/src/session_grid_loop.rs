@@ -39,12 +39,12 @@ fn marked(label: String, is_current: bool) -> String {
 /// four beats, then the shortest lengths. A damaged file's track of no beat
 /// or no step counts as one, as it plays.
 fn loop_choices(track: &Track) -> Vec<(i32, String)> {
-    let (spb, full) = (track.steps_per_beat(), track.whole_loop_steps());
+    let (steps_per_beat, full) = (track.steps_per_beat(), track.whole_loop_steps());
     let current = track.loop_steps.map_or(full, |l| l.clamp(1, full));
-    let beat = usize::try_from(spb).unwrap_or(1);
-    let mut lengths: Vec<i32> = (1..spb.min(full)).chain((spb..full).step_by(beat)).collect();
+    let beat = usize::try_from(steps_per_beat).unwrap_or(1);
+    let mut lengths: Vec<i32> = (1..steps_per_beat.min(full)).chain((steps_per_beat..full).step_by(beat)).collect();
     if lengths.len() > MAX_LOOP_CHOICES {
-        let measure = spb.saturating_mul(BEATS_PER_MEASURE.cast_signed());
+        let measure = steps_per_beat.saturating_mul(BEATS_PER_MEASURE.cast_signed());
         lengths.retain(|&n| n <= measure || n % measure == 0);
         lengths.truncate(MAX_LOOP_CHOICES);
     }
@@ -53,7 +53,7 @@ fn loop_choices(track: &Track) -> Vec<(i32, String)> {
     }
     lengths.sort_unstable_by(|a, b| b.cmp(a));
     let whole = (full, marked(format!("Whole track ({full} steps)"), current == full));
-    let shorter = lengths.into_iter().map(|n| (n, marked(loop_label(n, spb), n == current)));
+    let shorter = lengths.into_iter().map(|n| (n, marked(loop_label(n, steps_per_beat), n == current)));
     std::iter::once(whole).chain(shorter).collect()
 }
 

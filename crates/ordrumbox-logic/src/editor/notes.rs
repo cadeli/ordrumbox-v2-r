@@ -189,11 +189,11 @@ impl Editor {
             return self.update_note(p, t, n, &[(key, Value::Number(value))], Some(&desc), UndoStep::Joined);
         }
         // One step in the pattern's time, wrapping at its length, the cursor's way.
-        let spb = i64::from(track.steps_per_beat());
-        let total = i64::from(self.library.patterns.get(p).map_or(1, |p| p.beat_count())) * spb;
-        let position = i64::from(note.beat) * spb + i64::from(note.step);
+        let steps_per_beat = i64::from(track.steps_per_beat());
+        let total = i64::from(self.library.patterns.get(p).map_or(1, |p| p.beat_count())) * steps_per_beat;
+        let position = i64::from(note.beat) * steps_per_beat + i64::from(note.step);
         let next = (position + if nudge == Nudge::Later { 1 } else { -1 }).rem_euclid(total);
-        let (beat, step) = ((next / spb) as i32, (next % spb) as i32);
+        let (beat, step) = ((next / steps_per_beat) as i32, (next % steps_per_beat) as i32);
         let desc = format!("Move note on {}", track.name);
         self.update_note(
             p,

@@ -23,7 +23,7 @@ use crate::canvas::Canvas;
 use crate::editors;
 use crate::panel::Id;
 use crate::panel::{Item, Kind, Rect};
-use crate::piano_roll::{self, BEATS_PER_PAGE, RollLayout, RollSpot, RollView, note_row};
+use crate::piano_roll::{self, BEATS_PER_PAGE, NoteGrip, RollLayout, RollSpot, RollView, note_row};
 use crate::ui_input::Button;
 use crate::view;
 use ordrumbox_core::midi_keys::{MIDDLE_C, ROLL_KEY_COUNT, key_name};
@@ -116,13 +116,14 @@ impl Session {
 
     pub(super) fn roll_layout(&self, size: (i32, i32, Scale)) -> RollLayout {
         let body = self.body(size);
-        let spb = self.editor_track().and_then(|t| self.track(t)).map_or(DEFAULT_STEPS_PER_BEAT, Track::steps_per_beat);
+        let steps_per_beat =
+            self.editor_track().and_then(|t| self.track(t)).map_or(DEFAULT_STEPS_PER_BEAT, Track::steps_per_beat);
         RollLayout::new(
             body.main_w,
             body.editor_h,
             size.2,
             self.status.len(),
-            (spb, self.roll_shown_beats()),
+            (steps_per_beat, self.roll_shown_beats()),
             self.chrome.lane_height,
         )
     }
@@ -139,7 +140,7 @@ impl Session {
         let tick = if self.playback.plays(Mode::Pattern(self.pattern_index)) {
             u64::from(self.playback.pattern_tick()?)
         } else {
-            self.song_clip_playing().filter(|clip| clip.pattern == self.pattern_index)?.local_tick
+            self.song_clip_playing().filter(|clip| clip.pattern_index == self.pattern_index)?.local_tick
         };
         Some(tick_to_step(i64::try_from(tick).ok()?, track.steps_per_beat()))
     }
@@ -216,9 +217,12 @@ impl Session {
     /// The note of track `t` at `step` on `row`.
     pub(super) fn roll_note_at(&self, t: usize, step: i64, row: i32) -> Option<usize> {
         let track = self.track(t)?;
-        let spb = track.steps_per_beat();
+        let steps_per_beat = track.steps_per_beat();
         // By row, as the note is drawn: a fractional pitch is on the row it rounds to.
-        track.notes.iter().position(|n| absolute_step(n.beat, n.step, spb) == step && note_row(n, track) == row)
+        track
+            .notes
+            .iter()
+            .position(|n| absolute_step(n.beat, n.step, steps_per_beat) == step && note_row(n, track) == row)
     }
 
     /// The pitch a row has on track `t`, relative to the track.
@@ -232,9 +236,9 @@ impl Session {
     }
 
     pub(super) fn roll_beat(&self, t: usize, step: i64) -> (i32, i32) {
-        let spb = self.track(t).map_or(DEFAULT_STEPS_PER_BEAT, Track::steps_per_beat);
-        let (_, in_beat) = step_to_beat(step, spb);
-        (beat_of_step(step, spb), i32::try_from(in_beat).unwrap_or(0))
+        let steps_per_beat = self.track(t).map_or(DEFAULT_STEPS_PER_BEAT, Track::steps_per_beat);
+        let (_, in_beat) = step_to_beat(step, steps_per_beat);
+        (beat_of_step(step, steps_per_beat), i32::try_from(in_beat).unwrap_or(0))
     }
 
     /// Select note `n` of track `t`, the cursor on it.
@@ -243,9 +247,9 @@ impl Session {
         self.roll_follow();
     }
 
-    /// The steps of the pattern, on a track of `spb` steps per beat.
-    pub(super) fn roll_step_count(&self, spb: i32) -> i64 {
-        i64::from(self.pattern().map_or(DEFAULT_BEAT_COUNT, Pattern::beat_count)) * i64::from(spb)
+    /// The steps of the pattern, on a track of `steps_per_beat` steps per beat.
+    pub(super) fn roll_step_count(&self, steps_per_beat: i32) -> i64 {
+        i64::from(self.pattern().map_or(DEFAULT_BEAT_COUNT, Pattern::beat_count)) * i64::from(steps_per_beat)
     }
 
     /// The cursor and the page on the selected note (it follows its
@@ -254,16 +258,16 @@ impl Session {
         let Some((t, n)) = self.selection.selected else { return };
         let Some(track) = self.track(t) else { return };
         let Some(note) = track.notes.get(n) else { return };
-        let spb = track.steps_per_beat();
-        let step = absolute_step(note.beat, note.step, spb);
+        let steps_per_beat = track.steps_per_beat();
+        let step = absolute_step(note.beat, note.step, steps_per_beat);
         let row = note_row(note, track);
         self.roll.cursor = Some((step, row));
-        self.roll_reveal(step, spb);
+        self.roll_reveal(step, steps_per_beat);
     }
 
-    /// Bring `step` of a track of `spb` steps per beat in sight.
-    fn roll_reveal(&mut self, step: i64, spb: i32) {
-        self.roll.window.reveal(self.roll_shown_beats(), beat_of_step(step, spb));
+    /// Bring `step` of a track of `steps_per_beat` steps per beat in sight.
+    fn roll_reveal(&mut self, step: i64, steps_per_beat: i32) {
+        self.roll.window.reveal(self.roll_shown_beats(), beat_of_step(step, steps_per_beat));
     }
 
     /// Add a note at `step`, `row` and select it.
@@ -319,15 +323,18 @@ impl Session {
         if button == Button::Left && self.roll_grip_press(size, x, y) {
             return true;
         }
-        // The note pressed, and whether on its right edge.
+        // The note pressed, and the part of it pressed.
         let pressed = match spot {
-            RollSpot::Cell { step, row } => drawn.or_else(|| self.roll_note_at(t, step, row).map(|n| (n, false))),
+            RollSpot::Cell { step, row } => {
+                drawn.or_else(|| self.roll_note_at(t, step, row).map(|n| (n, NoteGrip::Body)))
+            }
             _ => None,
         };
         // A press on a note of the zone may drag it: the zone stays.
         let on_zone_note = button == Button::Left
-            && pressed
-                .is_some_and(|(n, edge)| !edge && self.roll_zone().is_some_and(|z| self.roll_zone_holds_note(&z, n)));
+            && pressed.is_some_and(|(n, grip)| {
+                grip == NoteGrip::Body && self.roll_zone().is_some_and(|z| self.roll_zone_holds_note(&z, n))
+            });
         if matches!(spot, RollSpot::Cell { .. }) && !on_zone_note {
             self.selection.roll_zone = None;
         }
@@ -341,9 +348,9 @@ impl Session {
             (RollSpot::Cell { step, row }, Button::Left) => {
                 match pressed {
                     // A press on the right edge of a note draws it out.
-                    Some((n, true)) => self.roll_length_press(t, n, x, layout.cell),
+                    Some((n, NoteGrip::RightEdge)) => self.roll_length_press(t, n, x, layout.cell),
                     // A press on a note: a drag, or a click when it does not move.
-                    Some((n, false)) => {
+                    Some((n, NoteGrip::Body)) => {
                         if !self.roll_zone_move_press(n, (step, row), (x, y)) {
                             self.roll_note_press(t, n, (x, y), (layout.cell, layout.row));
                         }
@@ -475,9 +482,9 @@ impl Session {
             return;
         }
         self.roll.gauge = None;
-        let Some(spb) = self.track(t).map(Track::steps_per_beat) else { return };
-        let total = self.roll_step_count(spb);
-        let page_start = i64::from(self.roll.window.first() * spb);
+        let Some(steps_per_beat) = self.track(t).map(Track::steps_per_beat) else { return };
+        let total = self.roll_step_count(steps_per_beat);
+        let page_start = i64::from(self.roll.window.first() * steps_per_beat);
         let middle = ROLL_KEY_COUNT - 1 - ROLL_KEY_COUNT / 2;
         // Without a cursor, every arrow moves from the page's start, in the
         // middle of the keyboard.
@@ -490,7 +497,7 @@ impl Session {
         };
         self.roll.cursor = Some((step, row));
         // The page follows, the note there is selected.
-        self.roll_reveal(step, spb);
+        self.roll_reveal(step, steps_per_beat);
         self.selection.selected = self.roll_note_at(t, step, row).map(|n| (t, n));
         self.roll_show_row(row);
         let (beat, beat_step) = self.roll_beat(t, step);

@@ -102,7 +102,7 @@ fn lookups_find_the_listed_instruments() {
     for &(name, by_id, by_name, from_file_name) in LOOKUPS {
         assert_eq!(id(c.by_id(name)), by_id, "by_id({name:?})");
         if let Some(found) = c.by_id(name) {
-            assert_eq!(found.drum, !MELODIC.contains(&found.id.as_str()), "{name:?} is a drum");
+            assert_eq!(found.is_drum, !MELODIC.contains(&found.id.as_str()), "{name:?} is a drum");
         }
         assert_eq!(id(c.by_name(name)), by_name, "by_name({name:?})");
         assert_eq!(id(c.from_file_name(name)), from_file_name, "from_file_name({name:?})");
@@ -293,11 +293,11 @@ fn midi_keys_and_programs_find_the_listed_instruments() {
     let c = catalog();
     for key in 0..128_u8 {
         let want = DRUM_KEYS.iter().find(|(k, _)| *k == key).map(|(_, id)| *id);
-        assert_eq!(id(c.from_midi(9, key)), want, "drum key {key}");
-        assert_eq!(id(c.from_midi(0, key)), None, "key {key} off the drum channel");
+        assert_eq!(id(c.by_midi_key(9, key)), want, "drum key {key}");
+        assert_eq!(id(c.by_midi_key(0, key)), None, "key {key} off the drum channel");
     }
     for (program, want) in (0..).zip(PROGRAMS) {
-        assert_eq!(id(c.from_midi_program(program)), Some(want), "program {program}");
+        assert_eq!(id(c.by_program(program)), Some(want), "program {program}");
     }
 }
 
@@ -318,7 +318,15 @@ fn check_sources(library: &Library, song: &Song, expected: &[Expected]) {
         let got: Vec<(&str, usize, u64, u64, u64)> = song
             .active_clips_at(&library.patterns, tick)
             .iter()
-            .map(|s| (library.patterns[s.pattern].id.as_str(), s.clip, s.loop_index, s.local_tick, s.pattern_ticks))
+            .map(|s| {
+                (
+                    library.patterns[s.pattern_index].id.as_str(),
+                    s.clip_index,
+                    s.loop_index,
+                    s.local_tick,
+                    s.pattern_ticks,
+                )
+            })
             .collect();
         assert_eq!(got, want, "{} at tick {tick}", song.id);
     }

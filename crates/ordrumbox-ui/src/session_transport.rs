@@ -351,7 +351,7 @@ impl Session {
     }
 
     /// Shift+G: a random kit.
-    pub fn select_random_drumkit(&mut self) {
+    pub fn select_random_kit(&mut self) {
         let count = self.kits.kits().len();
         if count == 0 {
             return;

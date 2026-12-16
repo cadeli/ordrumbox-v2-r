@@ -202,7 +202,7 @@ fn every_drum_track_of_the_demos_follows_the_kit() {
         .iter()
         .flat_map(|p| p.tracks.iter().map(move |t| (p, t)))
         .filter(|(_, t)| t.use_synth || !t.auto_assign)
-        .filter(|(_, t)| !catalog.by_id(&t.name).or_else(|| catalog.by_name(&t.name)).is_some_and(|i| i.melodic))
+        .filter(|(_, t)| !catalog.by_id(&t.name).or_else(|| catalog.by_name(&t.name)).is_some_and(|i| i.is_melodic))
         .filter(|(_, t)| in_a_kit(&t.name))
         .map(|(p, t)| format!("{} {}", p.id, t.name))
         .collect();

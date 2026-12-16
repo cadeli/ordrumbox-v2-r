@@ -112,15 +112,15 @@ fn part_steps(track: &Track, style: &Style, part: &StylePart, macros: Macros) ->
 
 /// The steps of a measure of `style` on a grid of `steps_per_beat`.
 pub(crate) fn steps(style: &Style, part: &StylePart, settings: Settings, steps_per_beat: i32) -> Vec<Step> {
-    let (spb, beats) = (non_negative(steps_per_beat.max(1)), non_negative(style.beat_count.max(1)));
-    let n = spb * beats;
+    let (steps_per_beat, beats) = (non_negative(steps_per_beat.max(1)), non_negative(style.beat_count.max(1)));
+    let n = steps_per_beat * beats;
     let grid = if part.weights.is_empty() { style.measure_steps() } else { part.weights.len() };
     let style_weight = settings.style_weight / 100.0;
     let flatten = 1.0 - 0.9 * settings.complexity / 100.0;
     let tilt = settings.syncopation / 100.0;
     (0..n)
         .map(|s| {
-            let metric = metric_weight(s, spb, beats);
+            let metric = metric_weight(s, steps_per_beat, beats);
             let read = part.read(s, n, grid);
             let style_w = match read {
                 Some(_) if part.weights.is_empty() => metric,
@@ -160,7 +160,7 @@ fn partner_plays(partner: &Track, a: usize, steps_per_beat: usize) -> bool {
 fn line_weights(
     steps: &[Step],
     total: usize,
-    spb: usize,
+    steps_per_beat: usize,
     coupling: f64,
     partner: Option<&Track>,
 ) -> (Vec<f64>, Vec<f64>) {
@@ -169,7 +169,7 @@ fn line_weights(
     let mut blocked = vec![0.0; total];
     for a in 0..total {
         let base = steps[a % steps.len()].weight;
-        let plays = partner.is_some_and(|p| partner_plays(p, a, spb));
+        let plays = partner.is_some_and(|p| partner_plays(p, a, steps_per_beat));
         let w = match plays {
             false => base,
             true if c >= 0.0 => base * (1.0 + 4.0 * c),
@@ -237,10 +237,10 @@ pub(crate) fn velocity(step: &Step, part: &StylePart, rng: &mut Rng) -> f64 {
 
 /// Add a hit at step `a` of `track`, a roll at the part's roll rate.
 pub(crate) fn add_hit(track: &mut Track, a: usize, step: &Step, part: &StylePart, rng: &mut Rng) {
-    let spb = non_negative(track.steps_per_beat());
+    let steps_per_beat = non_negative(track.steps_per_beat());
     let velocity = velocity(step, part, rng);
     let roll = rng.next_f64() < part.rolls;
-    let note = add_note(track, (a / spb) as i32, (a % spb) as i32, 0.0, velocity);
+    let note = add_note(track, (a / steps_per_beat) as i32, (a % steps_per_beat) as i32, 0.0, velocity);
     if roll {
         note.retrigger_count = ROLL_COUNTS[(a + non_negative(note.beat)) % ROLL_COUNTS.len()];
         note.retrigger_spacing = ROLL_SPACING;
@@ -274,11 +274,11 @@ pub fn drum_line(
 ) {
     let Some((_, part)) = style.part_for(&track.name) else { return };
     set_meter(track, style);
-    let spb = non_negative(track.steps_per_beat());
+    let steps_per_beat = non_negative(track.steps_per_beat());
     let steps = part_steps(track, style, part, macros);
     let settings = Settings::of(track, part, steps.len(), macros);
     let total = track_steps(track);
-    let (weights, blocked) = line_weights(&steps, total, spb, settings.coupling, partner);
+    let (weights, blocked) = line_weights(&steps, total, steps_per_beat, settings.coupling, partner);
     let hits = settings.hits_per_measure * factor;
     let metric: Vec<f64> = (0..total).map(|a| steps[a % steps.len()].metric).collect();
     let lines: Vec<Vec<usize>> = (0..CANDIDATES).map(|_| candidate(&steps, &weights, &blocked, hits, rng)).collect();

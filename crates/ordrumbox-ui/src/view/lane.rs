@@ -26,7 +26,7 @@ pub(crate) struct LaneGeometry {
     /// Width of a step, px.
     step_px: f64,
     /// Steps per beat, for the beats in the background.
-    spb: i32,
+    steps_per_beat: i32,
     scale: Scale,
 }
 
@@ -37,10 +37,10 @@ impl LaneGeometry {
         first_step: i64,
         steps: i64,
         step_px: f64,
-        spb: i32,
+        steps_per_beat: i32,
         scale: Scale,
     ) -> Self {
-        Self { bars, edge, first_step, steps, step_px, spb: spb.max(1), scale }
+        Self { bars, edge, first_step, steps, step_px, steps_per_beat: steps_per_beat.max(1), scale }
     }
 
     /// The absolute step of the bar at `(x, y)`, if any.
@@ -97,12 +97,12 @@ impl LaneGeometry {
 
 /// The notes of `track` at absolute step `at` whose lane setting `prop` has a
 /// value, in draw order (their index in the track's notes and the value).
-pub(crate) fn notes_at(track: &Track, prop: &Prop, at: i64, spb: i32) -> Vec<(usize, f64)> {
+pub(crate) fn notes_at(track: &Track, prop: &Prop, at: i64, steps_per_beat: i32) -> Vec<(usize, f64)> {
     track
         .notes
         .iter()
         .enumerate()
-        .filter(|(_, note)| absolute_step(note.beat, note.step, spb) == at)
+        .filter(|(_, note)| absolute_step(note.beat, note.step, steps_per_beat) == at)
         .filter_map(|(n, note)| editors::note_lane_value(note, prop).map(|value| (n, value)))
         .collect()
 }
@@ -127,7 +127,7 @@ pub(crate) fn draw_lane(canvas: &mut Canvas, geometry: &LaneGeometry, bars: Opti
     canvas.fill_rect(r.x - gap, r.y - gap, r.w + gap, r.h + 2 * gap, theme::panel());
     for local in 0..geometry.steps {
         let (x, w) = geometry.cell(local);
-        let color = if local % i64::from(geometry.spb) == 0 { theme::cell_beat() } else { theme::cell() };
+        let color = if local % i64::from(geometry.steps_per_beat) == 0 { theme::cell_beat() } else { theme::cell() };
         canvas.fill_rect(x, r.y, w, r.h, color);
     }
     let Some(bars) = bars else { return };
@@ -144,7 +144,7 @@ pub(crate) fn draw_lane(canvas: &mut Canvas, geometry: &LaneGeometry, bars: Opti
     }
     for local in 0..geometry.steps {
         let at = geometry.first_step + local;
-        let notes = notes_at(bars.track, bars.prop, at, geometry.spb);
+        let notes = notes_at(bars.track, bars.prop, at, geometry.steps_per_beat);
         let (x, w) = geometry.cell(local);
         for (i, &(n, value)) in notes.iter().enumerate() {
             let (bx, bw) = bar_span(x, w, i, notes.len(), gap);

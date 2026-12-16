@@ -270,7 +270,7 @@ const fn command_help(command: Command) -> Option<Help> {
             ["Gate", "from the next beat: the hats and the melodic tracks cut every other sixteenth"]
         }
         Command::GenerateChords => ["Chords", "new chords in the style, once"],
-        Command::SelectRandomDrumkit => ["Random kit", "a kit picked at random"],
+        Command::SelectRandomKit => ["Random kit", "a kit picked at random"],
         Command::ConvertToSynth => {
             ["Synth", "every track on a synth sound (in the song panel: of every pattern of the song)"]
         }

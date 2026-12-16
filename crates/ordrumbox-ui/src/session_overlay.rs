@@ -102,9 +102,9 @@ impl Session {
         self.action_log.note(Seen {
             message: &self.message,
             revision: self.editor.revision(),
-            steps: history.undo_len(),
+            step_count: history.undo_len(),
             undo: history.next_undo(),
-            dragging: self.chrome.widgets.drag.is_some(),
+            is_dragging: self.chrome.widgets.drag.is_some(),
         });
     }
 

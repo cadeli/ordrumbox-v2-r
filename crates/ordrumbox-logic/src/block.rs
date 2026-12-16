@@ -167,9 +167,9 @@ impl<Z> Default for Pasted<Z> {
 pub fn delete_zone(pattern: &mut Pattern, zone: &Zone) -> usize {
     let mut removed = 0;
     for (t, track) in pattern.tracks.iter_mut().enumerate() {
-        let spb = track.steps_per_beat();
+        let steps_per_beat = track.steps_per_beat();
         let count = track.notes.len();
-        track.notes.retain(|n| !zone.holds(t, note_units(n, spb)));
+        track.notes.retain(|n| !zone.holds(t, note_units(n, steps_per_beat)));
         removed += count - track.notes.len();
     }
     removed
@@ -264,13 +264,13 @@ fn is_same_place(a: &Note, b: &Note) -> bool {
 /// nearest to `units` (half a step rounds up); `None` past the track's end.
 pub(crate) fn place_note(note: &Note, units: i64, steps_per_beat: i32, beat_count: i32) -> Option<Note> {
     let step_length = step_units(steps_per_beat);
-    let spb = BEAT_UNITS / step_length;
+    let beat_step_count = BEAT_UNITS / step_length;
     let step = (units + step_length / 2).div_euclid(step_length);
-    if !(0..i64::from(beat_count) * spb).contains(&step) {
+    if !(0..i64::from(beat_count) * beat_step_count).contains(&step) {
         return None;
     }
-    let beat = i32::try_from(step.div_euclid(spb)).ok()?;
-    let beat_step = i32::try_from(step.rem_euclid(spb)).ok()?;
+    let beat = i32::try_from(step.div_euclid(beat_step_count)).ok()?;
+    let beat_step = i32::try_from(step.rem_euclid(beat_step_count)).ok()?;
     let percent = ordrumbox_core::steps::step_percent(beat_step, steps_per_beat);
     Some(Note { beat, step: beat_step, step_percent: Some(percent), ..note.clone() })
 }

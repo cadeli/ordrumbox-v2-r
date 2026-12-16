@@ -298,10 +298,10 @@ impl Format {
             Self::Fixed2 => to_fixed_text(v, 2),
             Self::Fixed1 => to_fixed_text(v, 1),
             Self::SignedFixed1 => format!("{}{}", if v >= 0.0 { "+" } else { "" }, to_fixed_text(v, 1)),
-            Self::LoopLength(spb) => {
-                let spb = i64::from(spb.max(1));
+            Self::LoopLength(steps_per_beat) => {
+                let steps_per_beat = i64::from(steps_per_beat.max(1));
                 let step = v as i64 - 1;
-                format!("{}.{}", step.div_euclid(spb) + 1, step.rem_euclid(spb) + 1)
+                format!("{}.{}", step.div_euclid(steps_per_beat) + 1, step.rem_euclid(steps_per_beat) + 1)
             }
             Self::Fmt3 => num::text(round_to(v, 3)),
             Self::Round => num::text(v.round()),

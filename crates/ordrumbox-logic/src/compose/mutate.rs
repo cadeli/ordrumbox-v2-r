@@ -29,8 +29,8 @@ pub fn vary_line(track: &mut Track, style: &Style, macros: Macros, partner: Opti
     if moves == 0 || steps.is_empty() {
         return false;
     }
-    let (spb, total, n) = (track.steps_per_beat() as usize, track_steps(track), steps.len());
-    let (weights, _) = super::line_weights(&steps, total, spb, settings.coupling, partner);
+    let (steps_per_beat, total, n) = (track.steps_per_beat() as usize, track_steps(track), steps.len());
+    let (weights, _) = super::line_weights(&steps, total, steps_per_beat, settings.coupling, partner);
     let mut moved = false;
     for _ in 0..moves {
         let movable: Vec<usize> = (0..track.notes.len())
@@ -55,7 +55,7 @@ pub fn vary_line(track: &mut Track, style: &Style, macros: Macros, partner: Opti
         let Some(to) = sample::pick(&choices, rng) else { continue };
         let grid = track.steps_per_beat();
         let note = &mut track.notes[i];
-        note.place_at((to / spb) as i32, (to % spb) as i32, grid);
+        note.place_at((to / steps_per_beat) as i32, (to % steps_per_beat) as i32, grid);
         note.velocity = velocity(&steps[to % n], &part, rng);
         moved = true;
     }
@@ -74,8 +74,8 @@ pub fn fill(track: &mut Track, style: &Style, macros: Macros, rng: &mut Rng) -> 
     let probe = Settings::of(track, &part, usize::MAX, macros);
     let steps = steps(style, &part, probe, track.steps_per_beat());
     let settings = Settings::of(track, &part, steps.len(), macros);
-    let (spb, total, n) = (track.steps_per_beat() as usize, track_steps(track), steps.len());
-    let len = ((style.fill.beats * spb as f64).round() as usize).min(total);
+    let (steps_per_beat, total, n) = (track.steps_per_beat() as usize, track_steps(track), steps.len());
+    let len = ((style.fill.beats * steps_per_beat as f64).round() as usize).min(total);
     let start = total - len;
     let taken: Vec<usize> = track.notes.iter().map(|n| onset(track, n.beat, n.step)).collect();
     let present = taken.iter().filter(|&&a| a >= start && a < total).count();

@@ -61,7 +61,7 @@ impl Session {
             && self.mode == PlayMode::Song
             && let Some(clip) = self.song_clip_playing()
         {
-            self.show_pattern(clip.pattern);
+            self.show_pattern(clip.pattern_index);
         }
         self.show_mode(mode);
     }
@@ -157,8 +157,10 @@ impl Session {
         if !matches!(self.workspace, Workspace::Grid | Workspace::PianoRoll) || self.song_panel.is_pattern_pinned {
             return;
         }
-        let Some(clip) = self.song_clip_playing().filter(|clip| clip.pattern != self.pattern_index) else { return };
-        self.pattern_index = clip.pattern;
+        let Some(clip) = self.song_clip_playing().filter(|clip| clip.pattern_index != self.pattern_index) else {
+            return;
+        };
+        self.pattern_index = clip.pattern_index;
         self.deselect();
         self.chrome.beat_window.rewind();
     }

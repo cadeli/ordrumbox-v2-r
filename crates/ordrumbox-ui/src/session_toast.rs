@@ -54,9 +54,10 @@ fn numberless(text: &str) -> String {
 /// A message shown as a toast, until a time.
 #[derive(Debug, Clone)]
 pub(super) struct Toast {
+    /// What it shows: the message, with its repeat count.
     pub(super) text: String,
-    /// The words without the repeat count, as sent.
-    words: String,
+    /// The message as sent, without the count.
+    message: String,
     pub(super) until: Instant,
 }
 
@@ -68,7 +69,7 @@ pub(super) struct Flash {
     repeat_count: u32,
     pub(super) toasts: VecDeque<Toast>,
     /// No toast is shown (View > Toasts unchecked); messages go on the status line instead.
-    pub(super) hidden: bool,
+    pub(super) is_hidden: bool,
     /// When the footer stops showing the message, and the help comes back;
     /// `None` while toasts are on: the footer is then the help's alone.
     message_until: Option<Instant>,
@@ -80,21 +81,21 @@ impl Flash {
     /// words again get a toast of their own too, which counts the repeats.
     /// A toast that differs from `text` by a number only goes at once.
     /// Toasts off, the footer shows `text` for [`MESSAGE_SHOWN`] instead.
-    pub(super) fn shown(&mut self, text: &str, now: Instant) {
+    pub(super) fn show(&mut self, text: &str, now: Instant) {
         self.repeat_count = if text == self.text { self.repeat_count.saturating_add(1) } else { 1 };
         self.text = text.to_owned();
-        self.message_until = (self.hidden && !text.is_empty()).then(|| now + MESSAGE_SHOWN);
-        if text.is_empty() || self.hidden {
+        self.message_until = (self.is_hidden && !text.is_empty()).then(|| now + MESSAGE_SHOWN);
+        if text.is_empty() || self.is_hidden {
             return;
         }
         let shape = numberless(text);
-        self.toasts.retain(|toast| toast.words == text || numberless(&toast.words) != shape);
+        self.toasts.retain(|toast| toast.message == text || numberless(&toast.message) != shape);
         if self.toasts.len() == TOAST_LIMIT {
             self.toasts.pop_front();
         }
-        let text_words = text.to_owned();
+        let message = text.to_owned();
         let text = toast_text(text, self.repeat_count);
-        self.toasts.push_back(Toast { text, words: text_words, until: now + FLASH });
+        self.toasts.push_back(Toast { text, message, until: now + FLASH });
     }
 
     /// Each toast with its rectangle in a window `width` × `height`: the
@@ -119,13 +120,13 @@ impl Flash {
 impl Session {
     /// View > Toasts: show or hide the messages that pop up over the window.
     pub fn toggle_toasts(&mut self) {
-        self.flash.hidden = !self.flash.hidden;
-        if self.flash.hidden {
+        self.flash.is_hidden = !self.flash.is_hidden;
+        if self.flash.is_hidden {
             self.flash.toasts.clear();
         } else {
             self.flash.message_until = None;
         }
-        self.message = if self.flash.hidden { "toasts off".into() } else { "toasts on".into() };
+        self.message = if self.flash.is_hidden { "toasts off".into() } else { "toasts on".into() };
     }
 
     /// Before an input: the message shown, taken away so that what the
@@ -141,7 +142,7 @@ impl Session {
         if self.message.is_empty() {
             self.message = before;
         } else {
-            self.flash.shown(&self.message, Instant::now());
+            self.flash.show(&self.message, Instant::now());
         }
     }
 
@@ -149,7 +150,7 @@ impl Session {
     /// update check) stands out too.
     pub(crate) fn note_message(&mut self) {
         if self.message != self.flash.text {
-            self.flash.shown(&self.message, Instant::now());
+            self.flash.show(&self.message, Instant::now());
         }
     }
 

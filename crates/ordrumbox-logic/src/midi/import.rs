@@ -93,7 +93,7 @@ fn drum_tracks(
     }
     // The catalog's mapping first: a key it maps claims its instrument's name.
     let instrument_of = |key: u8| -> Option<(&Instrument, bool)> {
-        if let Some(mapped) = c.from_midi(channel, key) {
+        if let Some(mapped) = c.by_midi_key(channel, key) {
             return Some((mapped, true));
         }
         let (_, gm) = c.drum_names.iter().find(|(k, _)| *k == key)?;
@@ -147,7 +147,7 @@ pub fn import(file_name: &str, bytes: &[u8], roots: &[(String, f64)]) -> Result<
     for (channel, list, track_name) in &channels {
         let program = programs.iter().find(|(ch, _)| ch == channel).and_then(|(_, p)| *p).unwrap_or(DEFAULT_PROGRAM);
         if *channel != DRUM_CHANNEL
-            && let Some(instrument) = c.from_midi_program(program).filter(|i| !i.drum)
+            && let Some(instrument) = c.by_program(program).filter(|i| !i.is_drum)
         {
             let name = free_name(&instrument.id, |name| has_track(&defs, name));
             defs.push(TrackDef { name, notes: list.clone(), base_note: root_or_c3(&instrument.id) });
@@ -159,7 +159,7 @@ pub fn import(file_name: &str, bytes: &[u8], roots: &[(String, f64)]) -> Result<
             continue;
         }
         if let Some(track_name) = track_name
-            && let Some(instrument) = c.by_name(track_name).filter(|i| !i.drum)
+            && let Some(instrument) = c.by_name(track_name).filter(|i| !i.is_drum)
         {
             let name = free_name(&instrument.id, |name| has_track(&defs, name));
             defs.push(TrackDef { name, notes: list.clone(), base_note: root_or_c3(&instrument.id) });
@@ -270,8 +270,8 @@ fn patterns_from(defs: &[TrackDef], base_name: &str, division: f64) -> (Vec<Patt
                         if !(0..pattern_steps).contains(&step) {
                             continue;
                         }
-                        let spb = i64::from(STEPS_PER_BEAT);
-                        let (beat, beat_step) = ((step / spb) as i32, (step % spb) as i32);
+                        let steps_per_beat = i64::from(STEPS_PER_BEAT);
+                        let (beat, beat_step) = ((step / steps_per_beat) as i32, (step % steps_per_beat) as i32);
                         let pitch = f64::from(note.note) - def.base_note;
                         let step_percent = ordrumbox_core::steps::step_percent(beat_step, STEPS_PER_BEAT);
                         track.notes.push(Note {
@@ -418,7 +418,7 @@ mod tests {
     fn a_drum_key_without_an_instrument_gets_a_track_beside_the_others() {
         // A kick (36) and a key no catalog nor GM name knows (127), on the drum channel.
         let unknown = 127;
-        assert!(catalog().from_midi(9, unknown).is_none());
+        assert!(catalog().by_midi_key(9, unknown).is_none());
         let events = [0x00, 0x99, 36, 100, 0x00, 0x99, unknown, 90, 0x00, 0xff, 0x2f, 0x00];
         let imported = import("drums.mid", &file(&events), &[]).unwrap();
         let tracks = &imported.patterns[0].tracks;

@@ -14,9 +14,9 @@ pub(super) struct Page {
     pub(super) shown_measures: u32,
     pub(super) shown_rows: usize,
     /// Measures of the song and the room to add clips after them.
-    pub(super) grid_total: u32,
+    pub(super) grid_measures: u32,
     /// Measures of the song.
-    pub(super) song_total: u32,
+    pub(super) song_measures: u32,
     pub(super) body_w: i32,
     body_h: i32,
     cursor_measure: f64,
@@ -31,14 +31,14 @@ impl Page {
     /// This page without the room past the song's end: what the lanes, as
     /// long as the song, are drawn over.
     pub(super) fn within_song(&self, layout: &SongLayout) -> Self {
-        let shown_measures = self.shown_measures.min(self.song_total.saturating_sub(self.first_measure));
+        let shown_measures = self.shown_measures.min(self.song_measures.saturating_sub(self.first_measure));
         Self { shown_measures, body_w: shown_measures as i32 * layout.measure_width(), ..*self }
     }
 
     fn new(view: &SongView, layout: &SongLayout, total: u32) -> Self {
         let (first_measure, first_row) = view.scroll;
-        let grid_total = total + view.room;
-        let shown_measures = layout.visible_measures().min(grid_total.saturating_sub(first_measure));
+        let grid_measures = total + view.room;
+        let shown_measures = layout.visible_measures().min(grid_measures.saturating_sub(first_measure));
         let shown_rows = layout.visible_rows().min(view.row_count().saturating_sub(first_row));
         let cursor_measure = view.cursor.clamp(0.0, f64::from(total.saturating_sub(1)));
         Self {
@@ -46,8 +46,8 @@ impl Page {
             first_row,
             shown_measures,
             shown_rows,
-            grid_total,
-            song_total: total,
+            grid_measures,
+            song_measures: total,
             body_w: shown_measures as i32 * layout.measure_width(),
             body_h: shown_rows as i32 * layout.row_height(),
             cursor_measure,
@@ -117,10 +117,11 @@ fn draw_measure_lines(canvas: &mut Canvas, layout: &SongLayout, page: &Page) {
 /// A line where the song ends, down the rows: what is past it is room.
 fn draw_song_end(canvas: &mut Canvas, layout: &SongLayout, page: &Page) {
     // A song without a measure has no end to show: its line would lie on the frozen column.
-    if page.song_total > 0 && (page.first_measure..=page.first_measure + page.shown_measures).contains(&page.song_total)
+    if page.song_measures > 0
+        && (page.first_measure..=page.first_measure + page.shown_measures).contains(&page.song_measures)
     {
         let s = layout.scale;
-        let x = layout.measure_x(f64::from(page.song_total), page.first_measure);
+        let x = layout.measure_x(f64::from(page.song_measures), page.first_measure);
         canvas.fill_rect(x - s.px(), layout.body_top(), 2 * s, layout.rows_height(), theme::muted());
     }
 }
@@ -247,7 +248,7 @@ fn draw_row_drop(canvas: &mut Canvas, view: &SongView, layout: &SongLayout, page
 fn draw_scroll_bars(canvas: &mut Canvas, view: &SongView, layout: &SongLayout, page: &Page) {
     let s = layout.scale;
     let bars = [
-        (Axis::Measures, layout.visible_measures() as usize, page.grid_total as usize),
+        (Axis::Measures, layout.visible_measures() as usize, page.grid_measures as usize),
         (Axis::Rows, layout.visible_rows(), view.row_count()),
     ];
     for (axis, shown, total) in bars {

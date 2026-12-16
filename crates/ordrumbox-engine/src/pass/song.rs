@@ -101,9 +101,9 @@ pub fn build_song_pass_at(
     for t in 0..ticks {
         let tick = first_tick + u64::from(t);
         for source in song.active_clips_at(context.patterns, tick) {
-            let p = source.pattern;
+            let p = source.pattern_index;
             let pattern = &context.patterns[p];
-            let flat = cache.entry((source.clip, source.loop_index)).or_insert_with(|| {
+            let flat = cache.entry((source.clip_index, source.loop_index)).or_insert_with(|| {
                 let pattern = song_notes::lane_pattern(&song.automations, pattern);
                 expand_hits(&pattern, u32::try_from(source.loop_index).unwrap_or(u32::MAX), rng, context.scales)
             });
@@ -114,7 +114,7 @@ pub fn build_song_pass_at(
     events.sort_by_key(|e| e.frame);
     // Repetitions this pass is past are not needed again.
     let next = song.active_clips_at(context.patterns, first_tick + u64::from(ticks));
-    cache.retain(|&(clip, loop_index), _| next.iter().any(|s| s.clip == clip && s.loop_index <= loop_index));
+    cache.retain(|&(clip, loop_index), _| next.iter().any(|s| s.clip_index == clip && s.loop_index <= loop_index));
 
     let span = super::song_strips::Span { first_tick, ticks, bpm };
     let (strip_settings, lfos) = super::song_strips::settings_and_lfos(song, context.patterns, &strips, span);

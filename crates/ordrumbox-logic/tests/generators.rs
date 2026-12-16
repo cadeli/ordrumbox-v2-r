@@ -78,8 +78,8 @@ fn track_case(case: &Value) -> (Pattern, usize, InstrumentFamily) {
         other => panic!("unknown kind {other}"),
     };
     let name = case.get("name").and_then(Value::as_str).unwrap();
-    let (beats, spb) = (f(case, "beatCount") as i32, f(case, "stepsPerBeat") as i32);
-    let mut pattern = Pattern { tracks: vec![Track::new(name, beats, spb)], ..Pattern::default() };
+    let (beats, steps_per_beat) = (f(case, "beatCount") as i32, f(case, "stepsPerBeat") as i32);
+    let mut pattern = Pattern { tracks: vec![Track::new(name, beats, steps_per_beat)], ..Pattern::default() };
     if let Some(bass) = case.get("bass").and_then(Value::as_array) {
         let mut track = Track::new("BASS", beats, 4);
         for (n, pitch) in bass.iter().enumerate() {

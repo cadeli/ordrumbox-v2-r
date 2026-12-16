@@ -194,10 +194,10 @@ pub fn learn(written: &Styles, patterns: &[Pattern]) -> Styles {
 
 /// A style learned from `patterns` alone, if they hold enough measures.
 fn new_style(name: &str, patterns: &[&Pattern]) -> Option<Style> {
-    let spb = usual_steps_per_beat(patterns);
+    let steps_per_beat = usual_steps_per_beat(patterns);
     let mut style = Style::neutral(name);
-    style.steps_per_beat = spb;
-    let parts = stats(patterns, non_negative(spb), non_negative(style.beat_count));
+    style.steps_per_beat = steps_per_beat;
+    let parts = stats(patterns, non_negative(steps_per_beat), non_negative(style.beat_count));
     let measures = parts.iter().map(|(_, s)| s.measures()).max().unwrap_or(0);
     if measures < MIN_MEASURES {
         return None;

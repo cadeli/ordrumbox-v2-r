@@ -57,5 +57,5 @@ pub fn sample_energy_db(sample: &KitSample, buffer: &SampleBuffer) -> f64 {
 /// notes rather than hits.
 #[must_use]
 pub fn is_melodic(instrument: &str) -> bool {
-    catalog().by_exact_id(instrument).is_some_and(|i| i.melodic)
+    catalog().by_exact_id(instrument).is_some_and(|i| i.is_melodic)
 }

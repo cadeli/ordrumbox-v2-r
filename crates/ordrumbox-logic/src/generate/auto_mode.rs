@@ -54,16 +54,16 @@ pub fn regenerate_track(g: &mut AutoGenerator<'_>, pattern: &mut Pattern, t: usi
 
 // ─── The ♫ buttons ───────────────────────────────────────────────────────────
 
-/// When a track of `kinds` is in auto mode, all of
+/// When a track of the families `is_wanted` takes is in auto mode, all of
 /// them leave it (`false`); otherwise `generate` runs (`true`).
 fn toggle(
     pattern: &mut Pattern,
-    kinds: impl Fn(InstrumentFamily) -> bool,
+    is_wanted: impl Fn(InstrumentFamily) -> bool,
     generate: impl FnOnce(&mut Pattern),
 ) -> bool {
-    let of_kind = |t: &Track| kinds(instrument_family(&t.name));
-    if pattern.tracks.iter().any(|t| t.auto_mode && of_kind(t)) {
-        for track in pattern.tracks.iter_mut().filter(|t| of_kind(t)) {
+    let is_of_family = |t: &Track| is_wanted(instrument_family(&t.name));
+    if pattern.tracks.iter().any(|t| t.auto_mode && is_of_family(t)) {
+        for track in pattern.tracks.iter_mut().filter(|t| is_of_family(t)) {
             track.auto_mode = false;
         }
         false
@@ -107,7 +107,7 @@ pub enum MelodicKind {
 impl MelodicKind {
     /// The family of the tracks it drives.
     #[must_use]
-    pub fn track_type(self) -> InstrumentFamily {
+    pub fn family(self) -> InstrumentFamily {
         match self {
             Self::Bass => InstrumentFamily::Bass,
             Self::Chords => InstrumentFamily::Piano,
@@ -136,7 +136,7 @@ impl MelodicKind {
 /// by [`add_melodic_track`] when there is none); or auto mode off. Whether
 /// generation is now on.
 pub fn toggle_melodic(g: &mut AutoGenerator<'_>, pattern: &mut Pattern, kind: MelodicKind) -> bool {
-    let wanted = kind.track_type();
+    let wanted = kind.family();
     toggle(
         pattern,
         |k| k == wanted,
@@ -155,7 +155,7 @@ pub fn toggle_melodic(g: &mut AutoGenerator<'_>, pattern: &mut Pattern, kind: Me
 /// mode stays as it is; a locked track keeps its own); the track created by
 /// [`add_melodic_track`] when there is none.
 pub fn write_melodic(g: &mut AutoGenerator<'_>, pattern: &mut Pattern, kind: MelodicKind) {
-    let wanted = kind.track_type();
+    let wanted = kind.family();
     match pattern.tracks.iter().position(|t| instrument_family(&t.name) == wanted) {
         Some(t) => regenerate_track(g, pattern, t),
         None => {
@@ -167,7 +167,7 @@ pub fn write_melodic(g: &mut AutoGenerator<'_>, pattern: &mut Pattern, kind: Mel
 /// A new BASS (PIANO) track on the pattern's synth, with a first line in
 /// the pattern's style; its index.
 fn add_melodic_track(g: &mut AutoGenerator<'_>, pattern: &mut Pattern, kind: MelodicKind) -> usize {
-    let wanted = kind.track_type();
+    let wanted = kind.family();
     let style = pattern_style(g, pattern);
     let first = g.structure().element(0);
     let (root, scale) = section_harmony(&style.progression, first.section, first.loop_in_element);
@@ -193,7 +193,7 @@ pub fn random_track(track: &mut Track, rng: &mut Rng) {
     let config = table("random");
     let get = |key: &str| config.get(key).and_then(Value::as_f64).expect("generators.json: random holds its numbers");
     track.notes.clear();
-    let spb = track.steps_per_beat();
+    let steps_per_beat = track.steps_per_beat();
     let total = track.whole_loop_steps();
     track.loop_steps = Some(total);
     let count =
@@ -209,7 +209,13 @@ pub fn random_track(track: &mut Track, rng: &mut Rng) {
         used.push(step);
         let pitch = (rng.next_f64() * get("pitchRange")).floor() + get("pitchMin");
         let velocity = get("velocityMin") + rng.next_f64() * get("velocitySpread");
-        track.notes.push(Note { beat: step / spb, step: step % spb, pitch, velocity, ..Note::default() });
+        track.notes.push(Note {
+            beat: step / steps_per_beat,
+            step: step % steps_per_beat,
+            pitch,
+            velocity,
+            ..Note::default()
+        });
     }
 }
 
@@ -243,14 +249,14 @@ fn drum_variation(track: &Track, style: &Style, macros: Macros) -> f64 {
 /// loop, varied otherwise. A melodic line: new at the section's density.
 /// A locked track stays as it is.
 pub fn change_track(g: &mut AutoGenerator<'_>, index: u64, pattern: &mut Pattern, t: usize) {
-    let Some(kind) = pattern.tracks.get(t).filter(|t| !t.compose_lock).map(|track| instrument_family(&track.name))
+    let Some(family) = pattern.tracks.get(t).filter(|t| !t.compose_lock).map(|track| instrument_family(&track.name))
     else {
         return;
     };
     let style = pattern_style(g, pattern);
     let macros = pattern.macros;
     let element = g.structure().element(index);
-    if kind.is_drum() {
+    if family.is_drum() {
         let track = &pattern.tracks[t];
         if element.loop_in_element == 0 || track.notes.is_empty() {
             drum_tracks(g, pattern, &style, &[t], section_hits(element.section));

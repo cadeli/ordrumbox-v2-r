@@ -9,8 +9,8 @@ pub(super) const ON_BEAT: f64 = 0.7;
 /// the other beats 0.7, then the subdivisions by how finely they cut the beat
 /// (the half 0.5, a third 0.45, a quarter 0.3…).
 pub fn metric_weight(step: usize, steps_per_beat: usize, beat_count: usize) -> f64 {
-    let spb = steps_per_beat.max(1);
-    let (beat, within) = (step / spb, step % spb);
+    let steps_per_beat = steps_per_beat.max(1);
+    let (beat, within) = (step / steps_per_beat, step % steps_per_beat);
     if within == 0 {
         return if beat == 0 {
             1.0
@@ -20,7 +20,7 @@ pub fn metric_weight(step: usize, steps_per_beat: usize, beat_count: usize) -> f
             ON_BEAT
         };
     }
-    match spb / gcd(within, spb) {
+    match steps_per_beat / gcd(within, steps_per_beat) {
         2 => 0.5,
         3 => 0.45,
         4 => 0.3,

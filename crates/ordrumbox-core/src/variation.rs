@@ -226,17 +226,17 @@ pub(crate) fn apply(
     if budget <= 0 || steps_in_loop <= 0 {
         return;
     }
-    let spb = track.steps_per_beat();
-    let loop_ticks = steps_in_loop as f64 * f64::from(TICK) / f64::from(spb);
+    let steps_per_beat = track.steps_per_beat();
+    let loop_ticks = steps_in_loop as f64 * f64::from(TICK) / f64::from(steps_per_beat);
     let loop_count = ((pattern_ticks as f64 / loop_ticks).ceil() as i64).max(1);
     let budget = loop_budget(budget, loop_count);
     let line = Line { index: track_index, track, is_drum: track.auto_mode && instrument_family(&track.name).is_drum() };
 
     for loop_index in 0..loop_count {
         // Rounded from the step itself, as the engine places the repeats.
-        let tick_of = |step: i64| step_to_tick(loop_index * steps_in_loop + step, spb);
+        let tick_of = |step: i64| step_to_tick(loop_index * steps_in_loop + step, steps_per_beat);
         let target = |step: i64| {
-            let (beat, beat_step) = step_to_beat(step, spb);
+            let (beat, beat_step) = step_to_beat(step, steps_per_beat);
             Some(Target {
                 tick: u32::try_from(tick_of(step)).ok()?,
                 beat: i32::try_from(beat).ok()?,

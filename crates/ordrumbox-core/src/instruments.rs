@@ -37,9 +37,10 @@ pub struct MidiMapping {
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Instrument {
     pub id: String,
-    pub drum: bool,
+    /// A drum: its own sample, on the drum channel.
+    pub is_drum: bool,
     /// Plays notes (a bass, a lead, a pitched bell): with no sample of its own, a synth preset.
-    pub melodic: bool,
+    pub is_melodic: bool,
     /// The instrument this one is a variant of (`TOM` for `HI_TOM`), and the
     /// qualifier that picks it (`HI`).
     pub variant_of: Option<String>,
@@ -56,7 +57,7 @@ pub struct Instrument {
     /// Category prefixes of synth patch names ("LD Supersaw").
     pub patch_prefixes: Vec<String>,
     /// Ids to fall back on, in order.
-    pub subst: Vec<String>,
+    pub substitutes: Vec<String>,
     pub midi: Vec<MidiMapping>,
 }
 
@@ -152,8 +153,8 @@ impl Catalog {
             .filter_map(|i| {
                 Some(Instrument {
                     id: str_of(i, "id")?,
-                    drum: i.get("drum").and_then(Value::as_bool) == Some(true),
-                    melodic: i.get("melodic").and_then(Value::as_bool) == Some(true),
+                    is_drum: i.get("drum").and_then(Value::as_bool) == Some(true),
+                    is_melodic: i.get("melodic").and_then(Value::as_bool) == Some(true),
                     variant_of: str_of(i, "variantOf"),
                     qualifier: str_of(i, "qualifier"),
                     synonyms: strings(i.get("synonyms")),
@@ -161,7 +162,7 @@ impl Catalog {
                     weak_words: strings(i.get("weakWords")),
                     articulations: strings(i.get("articulations")),
                     patch_prefixes: strings(i.get("patchPrefixes")),
-                    subst: strings(i.get("subst")),
+                    substitutes: strings(i.get("subst")),
                     midi: i
                         .get("midi")
                         .and_then(Value::as_array)
@@ -246,13 +247,13 @@ impl Catalog {
     }
 
     /// The instrument mapped to `key` on MIDI `channel`.
-    pub fn from_midi(&self, channel: u8, key: u8) -> Option<&Instrument> {
+    pub fn by_midi_key(&self, channel: u8, key: u8) -> Option<&Instrument> {
         self.instruments.iter().find(|i| i.midi.iter().any(|m| m.channel == channel && m.key == Some(key)))
     }
 
     /// The instrument for GM `program`: a direct mapping, else the program's GM
     /// name matched by pattern or by mapping name.
-    pub fn from_midi_program(&self, program: u8) -> Option<&Instrument> {
+    pub fn by_program(&self, program: u8) -> Option<&Instrument> {
         if let Some(found) = self.instruments.iter().find(|i| i.midi.iter().any(|m| m.program == Some(program))) {
             return Some(found);
         }
@@ -271,7 +272,7 @@ mod tests {
         let c = catalog();
         let exists = |id: &str| assert!(c.by_exact_id(id).is_some(), "{id}");
         for i in &c.instruments {
-            i.subst.iter().for_each(|s| exists(s));
+            i.substitutes.iter().for_each(|s| exists(s));
             if let Some(q) = &i.qualifier {
                 assert!(c.qualifiers.iter().any(|(_, v)| v == q), "{}: {q}", i.id);
             }

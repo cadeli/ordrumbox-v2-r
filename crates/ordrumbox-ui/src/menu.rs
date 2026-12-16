@@ -131,7 +131,7 @@ pub enum Command {
     ReplaceSample,
     ImportFolder,
     SelectRandomPattern,
-    SelectRandomDrumkit,
+    SelectRandomKit,
     ToggleToasts,
     NextColorScheme,
     ZoomIn,

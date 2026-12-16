@@ -71,7 +71,7 @@ pub(crate) fn bass(
 /// step with its probability (one row of `probabilitySets`).
 fn bass_step_grid(g: &mut Generator<'_>, track: &mut Track, tones: &[f64], config: &Value, density: f64, root: f64) {
     let loop_point = loop_point(track, config, 2.0);
-    let spb = track.steps_per_beat();
+    let steps_per_beat = track.steps_per_beat();
     let beat = num(config, "beat").unwrap_or(0.0) as i32;
     // A row of the sets drawn (one draw, as the sets' own order), else the
     // single list, else the default; a row with a non-number is no row.
@@ -84,13 +84,13 @@ fn bass_step_grid(g: &mut Generator<'_>, track: &mut Track, tones: &[f64], confi
         .filter(|p| !p.is_empty())
         .unwrap_or_else(|| STEP_GRID_PROBABILITIES.to_vec());
     let mut pitches = vec![tones.first().copied().unwrap_or(0.0) + root];
-    for _ in 1..spb {
+    for _ in 1..steps_per_beat {
         let tone = g.random_tone(tones);
         pitches.push(tone + root);
     }
     let accents = config.get("velocity").and_then(|v| nums(v, "accentPattern"));
-    for step in 0..spb {
-        if beat * spb + step >= loop_point {
+    for step in 0..steps_per_beat {
+        if beat * steps_per_beat + step >= loop_point {
             continue;
         }
         let probability = cycle(&probabilities, step as usize).unwrap_or(0.0);
@@ -135,8 +135,8 @@ fn bass_arpeggio(g: &mut Generator<'_>, track: &mut Track, scale: &[f64], config
     };
     let add = |g: &mut Generator<'_>, track: &mut Track, note: Walked| {
         let downbeat = note.step == 0;
-        let spb = f64::from(track.steps_per_beat());
-        let fade = if downbeat { 1.0 } else { 1.0 - decay * (f64::from(note.step) / spb) };
+        let steps_per_beat = f64::from(track.steps_per_beat());
+        let fade = if downbeat { 1.0 } else { 1.0 - decay * (f64::from(note.step) / steps_per_beat) };
         let context =
             VelocitySpec { variation: note.is_variation, scale: fade, ..VelocitySpec::accent(downbeat, false) };
         let velocity = g.velocity(config.get("velocity"), context);
@@ -176,15 +176,15 @@ fn groove_line(
     mut voice: GrooveVoice<impl Fn(i32) -> f64, impl Fn(i32, i32) -> bool, impl FnMut(&mut Generator<'_>, f64) -> f64>,
 ) {
     let loop_point = loop_point(track, config, 2.0);
-    let spb = track.steps_per_beat();
+    let steps_per_beat = track.steps_per_beat();
     let note_density = num(config, "density").unwrap_or(GROOVE_DENSITY);
     let variation = num(config, "variation").unwrap_or(GROOVE_VARIATION);
     let max_leap = num(config, "maxLeap").unwrap_or(GROOVE_MAX_LEAP);
     for beat in 0..track.beat_count() {
         let root_pitch = (voice.root_of)(beat);
         let mut last = root_pitch;
-        for step in (0..spb).filter(|step| beat * spb + step < loop_point) {
-            let strong = (voice.is_strong)(step, spb);
+        for step in (0..steps_per_beat).filter(|step| beat * steps_per_beat + step < loop_point) {
+            let strong = (voice.is_strong)(step, steps_per_beat);
             if !step_plays(g, strong, note_density * density) {
                 continue;
             }
@@ -227,7 +227,7 @@ fn contour_line(
     mut add: impl FnMut(&mut Generator<'_>, &mut Track, Walked),
 ) {
     let loop_point = loop_point(track, config, 2.0);
-    let spb = track.steps_per_beat();
+    let steps_per_beat = track.steps_per_beat();
     let length = num(config, "phraseLength").unwrap_or(scale.len() as f64).max(2.0) as usize;
     let contour = text(config, "contour").unwrap_or("updown");
     let sequence = Generator::contour(scale, length, contour, start, fallback);
@@ -235,7 +235,7 @@ fn contour_line(
     let jitter = num(config, "spacingJitter").unwrap_or(0.0).max(0.0) as i32;
     for beat in 0..track.beat_count() {
         let (mut step, mut index) = (0, 0usize);
-        while step < spb && beat * spb + step < loop_point {
+        while step < steps_per_beat && beat * steps_per_beat + step < loop_point {
             if plays(g, step) {
                 let degree = cycle(&sequence, index).unwrap_or(0.0);
                 add(g, track, Walked { beat, step, degree, is_variation: index % sequence.len() != 0 });
@@ -368,7 +368,7 @@ fn melody_groove(g: &mut Generator<'_>, track: &mut Track, scale: &[f64], config
     let intervals = nums(config, "strongBeatIntervals").unwrap_or_else(|| vec![0.0, 4.0, 7.0]);
     let voice = GrooveVoice {
         root_of: |_| bias,
-        is_strong: |step: i32, spb: i32| step == 0 || step == spb / 2,
+        is_strong: |step: i32, steps_per_beat: i32| step == 0 || step == steps_per_beat / 2,
         chord_tone: |g: &mut Generator<'_>, root_pitch: f64| root_pitch + g.pick(&intervals).copied().unwrap_or(0.0),
         marks: Marks::OffBeats,
     };

@@ -56,7 +56,7 @@ const COMMAND_NAMES: [&str; 52] = [
     "drag",
     "duplicate_pattern",
     "generate_pattern",
-    "incr_steps_per_beat",
+    "next_steps_per_beat",
     "load_library",
     "move_pattern",
     "move_song_clip",
@@ -297,8 +297,8 @@ impl Fuzz {
                 Outcome::new("set_steps_per_beat", coalesce)
             }
             18 => {
-                self.editor.incr_steps_per_beat(p, t);
-                Outcome::new("incr_steps_per_beat", false)
+                self.editor.next_steps_per_beat(p, t);
+                Outcome::new("next_steps_per_beat", false)
             }
             19 => {
                 self.editor.shorten_loop(p, t);
@@ -310,9 +310,9 @@ impl Fuzz {
             }
             21 => {
                 if self.coin() {
-                    self.editor.clean_track(p, t);
+                    self.editor.clear_track(p, t);
                 } else {
-                    self.editor.clean_pattern(p);
+                    self.editor.clear_pattern(p);
                 }
                 Outcome::new("clean", false)
             }
@@ -805,11 +805,11 @@ fn compacting_keeps_what_plays() {
             // A step's position in its beat is part of what plays (swing,
             // unless `stepPercent` is set): the loop also falls on it.
             if let Some(period) = periods[t] {
-                let spb = track.steps_per_beat;
-                let swing = if before.notes.iter().all(|n| n.step_percent.is_some()) { 1 } else { spb };
+                let steps_per_beat = track.steps_per_beat;
+                let swing = if before.notes.iter().all(|n| n.step_percent.is_some()) { 1 } else { steps_per_beat };
                 let bound = lcm(period, swing);
-                let reaches = before.notes.iter().any(|n| n.beat * spb + n.step >= bound);
-                if bound < before.beat_count * spb && reaches {
+                let reaches = before.notes.iter().any(|n| n.beat * steps_per_beat + n.step >= bound);
+                if bound < before.beat_count * steps_per_beat && reaches {
                     let loop_steps = track.loop_steps.unwrap();
                     assert!(changed && loop_steps <= bound, "case {case}, track {t}: loop {loop_steps} > {bound}");
                 }

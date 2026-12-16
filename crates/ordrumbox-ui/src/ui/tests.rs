@@ -66,7 +66,7 @@ fn shortcuts_follow_the_command_modifier() {
         ('B', Command::GeneratePattern),
         ('C', Command::NextColorScheme),
         ('D', Command::GenerateDrums),
-        ('G', Command::SelectRandomDrumkit),
+        ('G', Command::SelectRandomKit),
         ('H', Command::ConvertToSynth),
         ('J', Command::AutoAssignAll),
         ('K', Command::RandomSamples),

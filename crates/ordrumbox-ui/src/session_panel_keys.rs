@@ -172,7 +172,7 @@ impl Session {
             return true;
         }
         let Some(delta) = arrow_delta(key, up) else { return false };
-        if let Some(value) = moved_value(&values, selected, delta) {
+        if let Some(value) = select_value_at(&values, selected, delta) {
             self.select(id, value);
         }
         true
@@ -285,7 +285,7 @@ fn arrow_delta(key: PanelKey, up: UpKey) -> Option<isize> {
 
 /// The value of a select `delta` lines from `selected`, held at its ends;
 /// `None` when that is the one selected, or the select is empty.
-pub(super) fn moved_value(values: &[String], selected: usize, delta: isize) -> Option<&String> {
+pub(super) fn select_value_at(values: &[String], selected: usize, delta: isize) -> Option<&String> {
     let last = values.len().checked_sub(1)?;
     let at = selected.saturating_add_signed(delta).min(last);
     if at == selected { None } else { values.get(at) }
@@ -293,7 +293,7 @@ pub(super) fn moved_value(values: &[String], selected: usize, delta: isize) -> O
 
 #[cfg(test)]
 mod tests {
-    use super::{PanelKey, UpKey, arrow_delta, moved_value};
+    use super::{PanelKey, UpKey, arrow_delta, select_value_at};
 
     #[test]
     fn up_raises_a_knob_and_goes_back_in_a_list() {
@@ -307,10 +307,10 @@ mod tests {
     #[test]
     fn a_select_moves_and_stops_at_its_ends() {
         let values: Vec<String> = ["a", "b", "c"].map(String::from).to_vec();
-        assert_eq!(moved_value(&values, 0, 1).map(String::as_str), Some("b"));
-        assert_eq!(moved_value(&values, 1, 5).map(String::as_str), Some("c"));
-        assert_eq!(moved_value(&values, 1, -5).map(String::as_str), Some("a"));
-        assert_eq!(moved_value(&values, 2, 1), None, "held at its end");
-        assert_eq!(moved_value(&[], 0, 1), None, "an empty select (no synth preset) does not panic");
+        assert_eq!(select_value_at(&values, 0, 1).map(String::as_str), Some("b"));
+        assert_eq!(select_value_at(&values, 1, 5).map(String::as_str), Some("c"));
+        assert_eq!(select_value_at(&values, 1, -5).map(String::as_str), Some("a"));
+        assert_eq!(select_value_at(&values, 2, 1), None, "held at its end");
+        assert_eq!(select_value_at(&[], 0, 1), None, "an empty select (no synth preset) does not panic");
     }
 }

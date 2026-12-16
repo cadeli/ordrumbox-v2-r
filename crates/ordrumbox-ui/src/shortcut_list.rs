@@ -57,7 +57,7 @@ const LINES: &[Line] = &[
         Written("bar under the tracks"),
         "drag: scroll the beats; its ends zoom   Ctrl+wheel: zoom   Shift+wheel: scroll",
     ),
-    K(Of(&[C::SelectRandomPattern, C::SelectRandomDrumkit]), "random pattern, random drumkit"),
+    K(Of(&[C::SelectRandomPattern, C::SelectRandomKit]), "random pattern, random kit"),
     K(Of(&[C::NextColorScheme]), "next colour scheme"),
     K(
         Of(&[C::ConvertToSynth, C::AutoAssignAll, C::RandomSamples]),

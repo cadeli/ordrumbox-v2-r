@@ -126,7 +126,7 @@ pub fn instrument_family(name: &str) -> InstrumentFamily {
         .find(|(id, parts, _)| parts.iter().any(|part| name.contains(part)) || words(id).iter().any(has_word));
     if let Some(&(_, _, family)) = rule {
         family
-    } else if catalog().by_name(&name).is_some_and(|instrument| instrument.melodic) {
+    } else if catalog().by_name(&name).is_some_and(|instrument| instrument.is_melodic) {
         InstrumentFamily::Piano
     } else {
         InstrumentFamily::Perc

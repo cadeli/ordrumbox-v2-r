@@ -281,7 +281,7 @@ fn strict_tracks(bytes: &[u8]) -> Result<Vec<Vec<RawEvent>>, String> {
 fn target(name: &str, roots: &[(String, f64)], melodic_count: &mut u8) -> (u8, f64) {
     let upper = ordrumbox_core::names::normalize_name(name);
     match catalog().by_name(&upper).filter(|i| !i.midi.is_empty()) {
-        Some(instrument) if instrument.drum => (9, instrument.midi[0].key.map_or(C3_KEY, |k| k as f64)),
+        Some(instrument) if instrument.is_drum => (9, instrument.midi[0].key.map_or(C3_KEY, |k| k as f64)),
         Some(instrument) => {
             let channel = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15][usize::from(*melodic_count) % 15];
             *melodic_count += 1;

@@ -237,7 +237,7 @@ fn the_preferences_keep_what_ok_applies_and_esc_leaves() {
     s.overlay_key(OverlayKey::Move(1));
     s.overlay_key(OverlayKey::Side(Step::Next));
     s.overlay_key(OverlayKey::Escape);
-    assert!(!s.overlay_open() && !s.transport.is_metronome_on && !s.flash.hidden, "Esc leaves everything");
+    assert!(!s.overlay_open() && !s.transport.is_metronome_on && !s.flash.is_hidden, "Esc leaves everything");
 
     s.run(Command::Preferences);
     s.overlay_key(OverlayKey::Enter);
@@ -247,7 +247,7 @@ fn the_preferences_keep_what_ok_applies_and_esc_leaves() {
     s.overlay_key(OverlayKey::Move(3));
     s.overlay_key(OverlayKey::Enter);
     assert!(!s.overlay_open());
-    assert!(s.transport.is_metronome_on && s.flash.hidden);
+    assert!(s.transport.is_metronome_on && s.flash.is_hidden);
     assert_eq!(s.message, "preferences kept");
 }
 

@@ -99,14 +99,14 @@ fn assign(names: &[&str], roots: &[(String, f64)]) -> Vec<(String, Target)> {
         let target = match instrument {
             Some(instrument) => {
                 let mapping = &instrument.midi[0];
-                let channel = if instrument.drum {
+                let channel = if instrument.is_drum {
                     DRUM_CHANNEL
                 } else {
                     melodic_count += 1;
                     melodic_channel(melodic_count - 1)
                 };
                 let mut note = mapping.key.map_or(C3_KEY, f64::from);
-                if !instrument.drum
+                if !instrument.is_drum
                     && let Some(root) = roots.root_note(name)
                 {
                     note = root;
@@ -312,7 +312,7 @@ mod tests {
             .instruments
             .iter()
             .map(|i| i.id.as_str())
-            .find(|id| c.by_name(id).is_some_and(|i| !i.drum && !i.midi.is_empty()))
+            .find(|id| c.by_name(id).is_some_and(|i| !i.is_drum && !i.midi.is_empty()))
             .unwrap();
         let pattern = pattern(name, &[1.0, 2.5]);
         let bytes = export(&pattern, 120.0, 1, &[], &mut Rng::new(1), &Scales::default(), |_, _| {});
@@ -340,7 +340,7 @@ mod tests {
             .instruments
             .iter()
             .map(|i| i.id.as_str())
-            .filter(|id| c.by_name(id).is_some_and(|i| !i.drum && !i.midi.is_empty()))
+            .filter(|id| c.by_name(id).is_some_and(|i| !i.is_drum && !i.midi.is_empty()))
             .take(2)
             .collect();
         assert_eq!(melodic.len(), 2);

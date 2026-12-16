@@ -18,11 +18,11 @@ pub struct Seen<'a> {
     /// The editor's revision.
     pub revision: u64,
     /// Undo steps there are.
-    pub steps: usize,
+    pub step_count: usize,
     /// What undo would revert.
     pub undo: Option<&'a str>,
     /// A drag is going on: its outcomes are one line.
-    pub dragging: bool,
+    pub is_dragging: bool,
 }
 
 /// What the last line of the log is, which says whether the next one replaces it.
@@ -42,7 +42,7 @@ pub struct ActionLog {
     lines: VecDeque<String>,
     message: String,
     revision: u64,
-    steps: usize,
+    step_count: usize,
     last: LastLine,
 }
 
@@ -53,11 +53,11 @@ impl ActionLog {
         if seen.message != self.message {
             self.message = seen.message.to_owned();
             if !seen.message.is_empty() {
-                self.put(seen.message, seen.dragging && self.last == LastLine::Drag);
-                self.last = if seen.dragging { LastLine::Drag } else { LastLine::Done };
+                self.put(seen.message, seen.is_dragging && self.last == LastLine::Drag);
+                self.last = if seen.is_dragging { LastLine::Drag } else { LastLine::Done };
             }
         } else if seen.revision != self.revision {
-            match (seen.steps.cmp(&self.steps), seen.undo) {
+            match (seen.step_count.cmp(&self.step_count), seen.undo) {
                 (std::cmp::Ordering::Greater, Some(undo)) => {
                     self.put(undo, false);
                     self.last = LastLine::Step;
@@ -73,7 +73,7 @@ impl ActionLog {
             }
         }
         self.revision = seen.revision;
-        self.steps = seen.steps;
+        self.step_count = seen.step_count;
     }
 
     fn put(&mut self, line: &str, replace_last: bool) {
@@ -102,8 +102,8 @@ impl ActionLog {
 pub struct LogLayout {
     panel: Rect,
     list_top: i32,
-    row: i32,
-    rows: usize,
+    row_h: i32,
+    row_count: usize,
     chars_per_row: usize,
     scale: Scale,
 }
@@ -130,7 +130,7 @@ impl LogLayout {
         let list_top = y + LOG_HEAD * scale;
         let rows = usize::try_from((y + h - LOG_FOOT * scale - list_top) / row).unwrap_or(0).max(1);
         let chars_per_row = ((w - LOG_SIDES * scale) / text_width("W", scale).max(1)).max(4) as usize;
-        Self { panel: Rect { x, y, w, h }, list_top, row, rows, chars_per_row, scale }
+        Self { panel: Rect { x, y, w, h }, list_top, row_h: row, row_count: rows, chars_per_row, scale }
     }
 
     /// Inside the panel.
@@ -145,7 +145,7 @@ impl LogLayout {
 
     /// The largest scroll for `row_count` rows.
     fn max_scroll_of(&self, row_count: usize) -> usize {
-        row_count.saturating_sub(self.rows)
+        row_count.saturating_sub(self.row_count)
     }
 }
 
@@ -162,12 +162,12 @@ pub fn draw(canvas: &mut Canvas, log: &ActionLog, scroll: usize, layout: &LogLay
     }
     let max_scroll = layout.max_scroll_of(rows.len());
     let scroll = scroll.min(max_scroll);
-    for (i, row) in rows.iter().skip(scroll).take(layout.rows).enumerate() {
-        canvas.text(text_x, layout.list_top + i as i32 * layout.row, row, s, theme::text());
+    for (i, row) in rows.iter().skip(scroll).take(layout.row_count).enumerate() {
+        canvas.text(text_x, layout.list_top + i as i32 * layout.row_h, row, s, theme::text());
     }
-    if rows.len() > layout.rows {
-        let track = layout.rows as i32 * layout.row;
-        let thumb = (track * layout.rows as i32 / rows.len() as i32).max(8 * s);
+    if rows.len() > layout.row_count {
+        let track = layout.row_count as i32 * layout.row_h;
+        let thumb = (track * layout.row_count as i32 / rows.len() as i32).max(8 * s);
         let top = (track - thumb) * scroll as i32 / max_scroll.max(1) as i32;
         let bar_x = x + w - 8 * s;
         canvas.fill_rect(bar_x, layout.list_top, 3 * s, track, theme::line());
@@ -182,7 +182,7 @@ mod tests {
     use super::*;
 
     fn seen<'a>(message: &'a str, revision: u64, steps: usize, undo: Option<&'a str>) -> Seen<'a> {
-        Seen { message, revision, steps, undo, dragging: false }
+        Seen { message, revision, step_count: steps, undo, is_dragging: false }
     }
 
     #[test]
@@ -210,7 +210,7 @@ mod tests {
     fn a_drag_is_one_line() {
         let mut log = ActionLog::default();
         for message in ["pitch 1", "pitch 2", "pitch 3"] {
-            log.note(Seen { dragging: true, ..seen(message, 0, 0, None) });
+            log.note(Seen { is_dragging: true, ..seen(message, 0, 0, None) });
         }
         assert_eq!(log.lines, ["pitch 3"]);
         log.note(seen("pitch 4", 0, 0, None));
@@ -239,7 +239,7 @@ mod tests {
         for i in 0..200 {
             log.note(seen(&i.to_string(), 0, 0, None));
         }
-        assert_eq!(layout.max_scroll(&log), 202 - layout.rows);
+        assert_eq!(layout.max_scroll(&log), 202 - layout.row_count);
         assert!(layout.contains(400, 300));
         assert!(!layout.contains(1, 1));
         let mut pixels = vec![0; 800 * 600];

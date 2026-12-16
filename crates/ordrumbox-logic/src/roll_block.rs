@@ -171,9 +171,9 @@ impl RollBlock {
 /// Remove the notes of `pattern` inside `zone`; how many.
 pub fn delete_roll_zone(pattern: &mut Pattern, zone: &RollZone) -> usize {
     let Some(track) = pattern.tracks.get_mut(zone.track) else { return 0 };
-    let (spb, transpose) = (track.steps_per_beat(), track.transpose);
+    let (steps_per_beat, transpose) = (track.steps_per_beat(), track.transpose);
     let count = track.notes.len();
-    track.notes.retain(|n| !zone.holds(note_units(n, spb), pitch_key(transpose + n.pitch)));
+    track.notes.retain(|n| !zone.holds(note_units(n, steps_per_beat), pitch_key(transpose + n.pitch)));
     count - track.notes.len()
 }
 
@@ -226,8 +226,8 @@ pub fn paste_roll_block(
     let Some(track) = pattern.tracks.get_mut(t) else {
         return Pasted { dropped: block.note_count(), ..Pasted::default() };
     };
-    let (spb, transpose) = (track.steps_per_beat(), track.transpose);
-    let start = step * step_units(spb);
+    let (steps_per_beat, transpose) = (track.steps_per_beat(), track.transpose);
+    let start = step * step_units(steps_per_beat);
     let zone = RollZone {
         track: t,
         start_units: start,
@@ -235,7 +235,7 @@ pub fn paste_roll_block(
         low_key: top_key - block.key_count + 1,
         high_key: top_key,
     };
-    track.notes.retain(|n| !zone.holds(note_units(n, spb), pitch_key(transpose + n.pitch)));
+    track.notes.retain(|n| !zone.holds(note_units(n, steps_per_beat), pitch_key(transpose + n.pitch)));
     let mut pasted = Pasted::default();
     for (offset, note) in &block.notes {
         let moved = Note { pitch: f64::from(top_key) + note.pitch - transpose, ..note.clone() };

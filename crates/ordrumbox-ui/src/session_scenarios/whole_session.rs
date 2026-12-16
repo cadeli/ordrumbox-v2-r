@@ -37,7 +37,7 @@ fn a_session_through_the_menus_draws_every_step() {
     s.update();
     assert_eq!(s.kit_index, 1, "an undo plays the kit before");
     s.run(Command::PreviousKit);
-    s.run(Command::SelectRandomDrumkit);
+    s.run(Command::SelectRandomKit);
     s.run(Command::Kit(0));
     assert!(s.message.starts_with("kit a"), "{}", s.message);
     s.run(Command::SelectRandomPattern);
@@ -69,9 +69,9 @@ fn a_session_through_the_menus_draws_every_step() {
     }
     s.enter();
     assert_ne!(notes(&s), before, "Enter toggles the step");
-    let spb = s.pattern().unwrap().tracks[c.track].steps_per_beat;
+    let steps_per_beat = s.pattern().unwrap().tracks[c.track].steps_per_beat;
     s.run(Command::NextGrid);
-    assert_ne!(s.pattern().unwrap().tracks[c.track].steps_per_beat, spb);
+    assert_ne!(s.pattern().unwrap().tracks[c.track].steps_per_beat, steps_per_beat);
     s.run(Command::ShortenLoop);
     s.run(Command::PreviewTrack);
     draw(&mut s);

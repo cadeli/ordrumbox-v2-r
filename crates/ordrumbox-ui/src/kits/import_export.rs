@@ -63,41 +63,41 @@ impl KitSet {
             }
         }
         if files.is_empty() {
-            return Err("No audio files found in selected directory".into());
+            return Err(format!("{}: no WAV file in it", dir.display()));
         }
         files.sort();
         let kit_name = file_name(dir);
         // The kit of this name is replaced: its files may be written over, no other kit's.
         let mut taken = taken_urls(self.kits.iter().filter(|k| k.name != kit_name));
-        let mut instruments = Vec::new();
+        let mut samples = Vec::new();
         let mut failed = Vec::new();
         for path in &files {
             let url = free_imported_url(&mut taken, &kit_name, &file_name(path));
             match self.import_file(path, &url) {
-                Ok(()) => instruments.push(KitSample::from_file(&url)),
+                Ok(()) => samples.push(KitSample::from_file(&url)),
                 Err(e) => failed.push(e),
             }
         }
         let skipped = first_of(&failed, "file").map_or_else(String::new, |told| format!(" (not imported: {told})"));
         // Nothing read leaves the kit of this name as it was.
-        if instruments.is_empty() {
+        if samples.is_empty() {
             return Err(format!("{}: no sample could be read{skipped}", dir.display()));
         }
-        set_instruments_from_names(&mut instruments);
-        let count = instruments.len();
-        let index = put_kit(&mut self.kits, Kit { name: kit_name.clone(), samples: instruments, ..Kit::default() });
+        set_instruments_from_names(&mut samples);
+        let count = samples.len();
+        let index = put_kit(&mut self.kits, Kit { name: kit_name.clone(), samples, ..Kit::default() });
         Ok((index, format!("Imported {count} files into kit \"{kit_name}\"{skipped}")))
     }
 
     /// A kit mapping file, replacing the kit of its name; its index.
     pub fn load_mapping(&mut self, path: &Path) -> Result<(usize, String), String> {
         let text = fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
-        let invalid = |why: String| format!("Invalid drumkit JSON: {}: {why}", path.display());
+        let invalid = |why: String| format!("Invalid kit mapping: {}: {why}", path.display());
         let value = ordrumbox_core::json::parse(&text).map_err(|e| invalid(e.to_string()))?;
         let (kit, issues) = Kit::from_mapping_json(&value).map_err(invalid)?;
         let name = kit.name.clone();
         let index = put_kit(&mut self.kits, kit);
-        Ok((index, format!("Loaded drumkit \"{name}\"{}", unread_values(&issues))))
+        Ok((index, format!("Loaded kit \"{name}\"{}", unread_values(&issues))))
     }
 
     /// A kit folder ([`Self::export_folder`]): the kit of its [`KIT_FILE`],
@@ -165,7 +165,7 @@ impl KitSet {
     /// the samples' files, which Import folder as kit reads back. Nothing is
     /// written when a sample cannot be read; a folder half written is removed.
     pub fn export_folder(&self, kit: usize, dir: &Path) -> Result<String, String> {
-        let kit = self.kits.get(kit).ok_or("No drumkit selected")?;
+        let kit = self.kits.get(kit).ok_or("No kit selected")?;
         if dir.exists() {
             return Err(format!("{} already exists", dir.display()));
         }
@@ -209,10 +209,10 @@ impl KitSet {
 
     /// Kit `kit`'s mapping (no audio) to `path`.
     pub fn export_mapping(&self, kit: usize, path: &Path) -> Result<String, String> {
-        let kit = self.kits.get(kit).ok_or("No drumkit selected")?;
+        let kit = self.kits.get(kit).ok_or("No kit selected")?;
         store::write_atomic(path, kit.to_mapping_json().to_file_text())
             .map_err(|e| format!("{}: {e}", path.display()))?;
-        Ok(format!("Saved drumkit \"{}\" to {}", kit.name, path.display()))
+        Ok(format!("Saved kit \"{}\" to {}", kit.name, path.display()))
     }
 }
 

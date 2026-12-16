@@ -182,7 +182,7 @@ impl<'a, P: FnMut(usize) -> usize> AutoAssign<'a, P> {
 
     /// The catalog substitutes of `track_name`.
     fn equivalence(&mut self, track_name: &str) -> Option<usize> {
-        let replacements = self.catalog.by_exact_id(track_name)?.subst.clone();
+        let replacements = self.catalog.by_exact_id(track_name)?.substitutes.clone();
         let kit = self.kit;
         for target in &replacements {
             for scope in [Some(kit), None] {
@@ -234,8 +234,8 @@ impl<'a, P: FnMut(usize) -> usize> AutoAssign<'a, P> {
             None => instrument_family(key) == kind,
         };
         let wanted = normalize_name(name);
-        let drums_only = self.catalog.by_id(name).is_some_and(|i| i.drum);
-        let is_drum_sound = |key: &str| self.catalog.by_id(key).is_none_or(|i| i.drum);
+        let drums_only = self.catalog.by_id(name).is_some_and(|i| i.is_drum);
+        let is_drum_sound = |key: &str| self.catalog.by_id(key).is_none_or(|i| i.is_drum);
         let (mut exact, mut same_type) = (Vec::new(), Vec::new());
         for (i, candidate) in self.in_scope(kit, None) {
             let Some(key) = candidate.key else { continue };
@@ -405,7 +405,7 @@ fn synth(key: String) -> TrackSound {
 /// Whether a track named `name` plays a melodic instrument of the catalog (a lead, a pad, a piano).
 fn is_melodic(name: &str) -> bool {
     let id = resolve_instrument_id(instruments::catalog(), name);
-    instruments::catalog().by_exact_id(&id).is_some_and(|i| i.melodic)
+    instruments::catalog().by_exact_id(&id).is_some_and(|i| i.is_melodic)
 }
 
 #[cfg(test)]

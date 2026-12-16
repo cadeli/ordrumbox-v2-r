@@ -46,10 +46,10 @@ impl Session {
         };
         let Some(track) = self.track(t) else { return false };
         let Some(note) = track.notes.get(n) else { return false };
-        let spb = track.steps_per_beat();
-        let pattern_steps = self.pattern().map_or(1, |p| i64::from(p.beat_count())) * i64::from(spb);
+        let steps_per_beat = track.steps_per_beat();
+        let pattern_steps = self.pattern().map_or(1, |p| i64::from(p.beat_count())) * i64::from(steps_per_beat);
         // To the end of the pattern at most: a note does not outlast the loop it is in.
-        let room = (pattern_steps - absolute_step(note.beat, note.step, spb)) as f64;
+        let room = (pattern_steps - absolute_step(note.beat, note.step, steps_per_beat)) as f64;
         let dragged = f64::from(x - press_x) / f64::from(cell.max(1));
         // Less than a quarter step dragged: the length pressed, as it was (a
         // note off the quarters, or shorter than the slider's least, included).

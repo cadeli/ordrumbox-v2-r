@@ -47,11 +47,11 @@ pub fn quantize(pattern: &mut Pattern, scope: Scope, how: Quantize) -> usize {
     let beat_count = pattern.beat_count();
     let mut moved = 0;
     for (t, track) in pattern.tracks.iter_mut().enumerate() {
-        let spb = track.steps_per_beat();
-        let (spb_f, total) = (f64::from(spb), i64::from(beat_count) * i64::from(spb));
+        let steps_per_beat = track.steps_per_beat();
+        let (spb_f, total) = (f64::from(steps_per_beat), i64::from(beat_count) * i64::from(steps_per_beat));
         // A line is at least a quarter of a step: closer, a shift cannot tell them apart.
         let grid = (spb_f / f64::from(lines)).max(0.25);
-        for note in track.notes.iter_mut().filter(|n| scope.holds(t, n, spb)) {
+        for note in track.notes.iter_mut().filter(|n| scope.holds(t, n, steps_per_beat)) {
             let at = f64::from(note.beat) * spb_f + f64::from(note.step) + note.late_steps();
             let line = (at / grid).round() * grid;
             let to = at + (line - at) * strength;
@@ -59,9 +59,12 @@ pub fn quantize(pattern: &mut Pattern, scope: Scope, how: Quantize) -> usize {
             let nearest = to.round();
             let shift = round2((to - nearest).clamp(-MAX_SHIFT_STEPS, MAX_SHIFT_STEPS));
             let nearest = (nearest as i64).rem_euclid(total);
-            let (beat, step) = (nearest.div_euclid(i64::from(spb)) as i32, nearest.rem_euclid(i64::from(spb)) as i32);
+            let (beat, step) = (
+                nearest.div_euclid(i64::from(steps_per_beat)) as i32,
+                nearest.rem_euclid(i64::from(steps_per_beat)) as i32,
+            );
             if (beat, step) != (note.beat, note.step) || shift != note.shift_steps {
-                note.place_at(beat, step, spb);
+                note.place_at(beat, step, steps_per_beat);
                 note.shift_steps = shift;
                 moved += 1;
             }

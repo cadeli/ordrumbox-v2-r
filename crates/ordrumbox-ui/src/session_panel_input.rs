@@ -9,7 +9,7 @@ use ordrumbox_logic::UndoStep;
 use super::Session;
 use super::session_chrome::{Drag, GridHold};
 use super::session_panel::{control_name, history_label};
-use super::session_panel_keys::moved_value;
+use super::session_panel_keys::select_value_at;
 use super::session_perform_hold::{Holder, PerformControl};
 use crate::control::{Spec, Stride, Style};
 use crate::menu_action::ControlAction;
@@ -118,7 +118,7 @@ impl Session {
     ) {
         let [down, screen, up] = panel::spin_parts(rect, scale);
         if let Some(delta) = self.step_button([(down, -1), (up, 1)], x, y) {
-            if let Some(value) = moved_value(&values, selected, delta) {
+            if let Some(value) = select_value_at(&values, selected, delta) {
                 self.select(id, value);
             }
         } else if screen.contains(x, y) {
@@ -374,12 +374,12 @@ impl Session {
             Kind::Select { values, selected, .. }
             | Kind::Screen { values, selected, .. }
             | Kind::Spin { values, selected, .. } => {
-                if let Some(value) = moved_value(&values, selected, lines) {
+                if let Some(value) = select_value_at(&values, selected, lines) {
                     self.select(id, value);
                 }
             }
             Kind::TwoState { values, selected, .. } => {
-                if let Some(value) = moved_value(&values, selected, lines) {
+                if let Some(value) = select_value_at(&values, selected, lines) {
                     self.select(id, value);
                 }
             }

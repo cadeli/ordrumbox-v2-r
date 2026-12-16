@@ -458,9 +458,9 @@ impl Track {
             Some(Value::Null) | None => {}
             Some(_) => issues.push(Issue::new(format!("{at}.notes"), "notes is not an array, skipped")),
         }
-        let spb = track.steps_per_beat();
+        let steps_per_beat = track.steps_per_beat();
         for note in &mut track.notes {
-            note.wrap_grid_position(spb);
+            note.wrap_grid_position(steps_per_beat);
         }
         Some(track)
     }

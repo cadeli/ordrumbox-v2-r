@@ -89,8 +89,8 @@ impl Session {
             return Some(layout.pattern_ruler(&self.roll_view(&layout)?));
         }
         let layout = self.grid_layout(size)?;
-        let spb = self.selection.cursor.and_then(|c| self.track(c.track)).or(self.pattern()?.tracks.first());
-        Some(layout.ruler(spb.map_or(DEFAULT_STEPS_PER_BEAT, Track::steps_per_beat)))
+        let steps_per_beat = self.selection.cursor.and_then(|c| self.track(c.track)).or(self.pattern()?.tracks.first());
+        Some(layout.ruler(steps_per_beat.map_or(DEFAULT_STEPS_PER_BEAT, Track::steps_per_beat)))
     }
 
     /// The steps of the pattern shown, counted by the ruler's lines.
@@ -117,7 +117,7 @@ impl Session {
     pub(super) fn pattern_loop_move(&mut self, size: (i32, i32, Scale), x: i32) -> bool {
         let (Some(drag), Some(ruler)) = (self.transport.loop_drag, self.pattern_ruler(size)) else { return false };
         let step_count = self.pattern_step_count(&ruler);
-        let spb = ruler.steps_per_beat;
+        let steps_per_beat = ruler.steps_per_beat;
         let total = self.pattern().map_or(1, |p| p.beat_count()).unsigned_abs() * TICK;
         let before = self.pattern_loop_marks().map(|m| (m.first, m.end));
         let region = match drag {
@@ -129,10 +129,10 @@ impl Session {
                 }
                 let step = ruler.step_at(x, step_count);
                 let (low, high) = (anchor.min(step), anchor.max(step));
-                Some((step_tick(low, spb), step_tick(high + 1, spb).min(total)))
+                Some((step_tick(low, steps_per_beat), step_tick(high + 1, steps_per_beat).min(total)))
             }
             PatternLoopDrag::End(edge) => before.and_then(|(start, end)| {
-                let line = step_tick(ruler.line_at(x, step_count), spb).min(total);
+                let line = step_tick(ruler.line_at(x, step_count), steps_per_beat).min(total);
                 let (start, end, edge) = edge.moved_to((start, end), line);
                 self.transport.loop_drag = Some(PatternLoopDrag::End(edge));
                 (start < end).then_some((start, end))
@@ -142,7 +142,7 @@ impl Session {
         if matches!(drag, PatternLoopDrag::New { .. }) {
             self.transport.is_loop_on = true;
         }
-        self.move_pattern_loop(first, end, spb);
+        self.move_pattern_loop(first, end, steps_per_beat);
         true
     }
 
@@ -224,25 +224,28 @@ mod tests {
 
     fn ruler_loop_and_cursor(s: &mut Session) {
         let s = &mut *s;
-        let spb = s.pattern_ruler(SIZE).expect("a ruler").steps_per_beat;
+        let steps_per_beat = s.pattern_ruler(SIZE).expect("a ruler").steps_per_beat;
         let ((from, y), (to, _)) = (at_step(s, 2), at_step(s, 5));
         drag(s, (from, y), to);
         let marks = s.pattern_loop_marks().expect("a loop");
-        assert_eq!((marks.first, marks.end, marks.is_on), (step_tick(2, spb), step_tick(6, spb), true));
+        assert_eq!(
+            (marks.first, marks.end, marks.is_on),
+            (step_tick(2, steps_per_beat), step_tick(6, steps_per_beat), true)
+        );
         assert!(s.pattern_loop_region().is_some());
 
         // A click: the play cursor, the loop kept.
         let (x, y) = at_step(s, 3);
         assert!(s.press_pattern_ruler(SIZE, x, y));
         s.pattern_loop_release(SIZE);
-        assert_eq!(s.pattern_cursor(), step_tick(3, spb));
-        assert_eq!(s.pattern_loop_marks().map(|m| m.first), Some(step_tick(2, spb)));
+        assert_eq!(s.pattern_cursor(), step_tick(3, steps_per_beat));
+        assert_eq!(s.pattern_loop_marks().map(|m| m.first), Some(step_tick(2, steps_per_beat)));
 
         // Its end, dragged to another line.
-        let end_x = s.pattern_ruler(SIZE).expect("a ruler").x_of(step_tick(6, spb));
+        let end_x = s.pattern_ruler(SIZE).expect("a ruler").x_of(step_tick(6, steps_per_beat));
         let to = at_step(s, 9).0 - 2;
         drag(s, (end_x, y), to);
-        assert_eq!(s.pattern_loop_marks().map(|m| m.end), Some(step_tick(9, spb)));
+        assert_eq!(s.pattern_loop_marks().map(|m| m.end), Some(step_tick(9, steps_per_beat)));
 
         // A right-click: the loop's menu, then off.
         assert!(s.pattern_ruler_menu(SIZE, x, y));

@@ -411,7 +411,7 @@ fn a_client_composes_an_afrobeat_song_of_64_measures() {
             let sounding: BTreeSet<&str> = song
                 .active_clips_at(&library.patterns, u64::from(measure) * MEASURE_TICKS)
                 .iter()
-                .map(|clip| pattern_name(clip.pattern))
+                .map(|clip| pattern_name(clip.pattern_index))
                 .collect();
             let expected: BTreeSet<&str> = std::iter::once(s.drums).chain(s.harmony).collect();
             assert_eq!(sounding, expected, "measure {measure}");
@@ -424,6 +424,6 @@ fn a_client_composes_an_afrobeat_song_of_64_measures() {
     // The harmony loops inside its sections: a 7-measure verse plays its
     // 4 measures, then 3 of them again.
     let verse = song.active_clips_at(&library.patterns, (8 + u64::from(HARMONY_MEASURES)) * MEASURE_TICKS);
-    let harmony = verse.iter().find(|c| pattern_name(c.pattern) == VERSE_CHORDS).unwrap();
+    let harmony = verse.iter().find(|c| pattern_name(c.pattern_index) == VERSE_CHORDS).unwrap();
     assert_eq!((harmony.loop_index, harmony.local_tick), (1, 0));
 }

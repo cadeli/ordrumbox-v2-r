@@ -88,7 +88,7 @@ pub fn written(command: Command) -> Cow<'static, str> {
         C::Shortcuts => "F1",
         C::PreviousKit => ",",
         C::NextKit => ".",
-        C::SelectRandomDrumkit => "Shift+G",
+        C::SelectRandomKit => "Shift+G",
         C::ConvertToSynth => "Shift+H",
         C::AutoAssignAll => "Shift+J",
         C::RandomSamples => "Shift+K",

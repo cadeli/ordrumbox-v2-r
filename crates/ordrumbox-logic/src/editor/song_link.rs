@@ -149,7 +149,7 @@ mod tests {
     fn notes_and_lengths_stay_each_patterns_own() {
         let mut e = editor();
         assert!(e.set_steps_per_beat(0, 0, 8.0, UndoStep::Own));
-        assert!(e.clean_track(0, 1));
+        assert!(e.clear_track(0, 1));
         assert_eq!((track(&e, 0, 0).steps_per_beat, track(&e, 1, 1).steps_per_beat), (8, 4));
     }
 

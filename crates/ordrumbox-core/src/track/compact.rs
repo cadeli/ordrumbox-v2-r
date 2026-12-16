@@ -95,10 +95,13 @@ impl Track {
 mod tests {
     use super::*;
 
-    /// A track of `beat_count` beats on a grid of `spb`, a note on each of `steps`.
-    fn with_notes(beat_count: i32, spb: i32, steps: impl IntoIterator<Item = i32>) -> Track {
-        let mut track = Track::new("KICK", beat_count, spb);
-        track.notes = steps.into_iter().map(|s| Note { beat: s / spb, step: s % spb, ..Note::default() }).collect();
+    /// A track of `beat_count` beats on a grid of `steps_per_beat`, a note on each of `steps`.
+    fn with_notes(beat_count: i32, steps_per_beat: i32, steps: impl IntoIterator<Item = i32>) -> Track {
+        let mut track = Track::new("KICK", beat_count, steps_per_beat);
+        track.notes = steps
+            .into_iter()
+            .map(|s| Note { beat: s / steps_per_beat, step: s % steps_per_beat, ..Note::default() })
+            .collect();
         track
     }
 

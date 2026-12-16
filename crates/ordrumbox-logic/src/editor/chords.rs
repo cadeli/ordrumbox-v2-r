@@ -2,7 +2,7 @@
 //! its keyboard menu, each as one undo step.
 
 use super::notes::new_note;
-use super::{Editor, clean};
+use super::{Editor, clear};
 use crate::composition::{Chord, Progression, progression_notes};
 
 impl Editor {
@@ -52,7 +52,7 @@ impl Editor {
             |track| format!("Sequence \"{}\" on {} in \"{pattern}\"", progression.name, track.name),
             None,
             |track| {
-                clean(track);
+                clear(track);
                 let notes: Vec<_> = planned.iter().map(|&(beat, pitch)| new_note(track, beat, 0, pitch)).collect();
                 track.notes.extend(notes);
                 planned.len()

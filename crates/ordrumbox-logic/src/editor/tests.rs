@@ -211,7 +211,7 @@ fn steps_per_beat_keeps_positions_by_percent() {
     assert!(e.set_steps_per_beat(0, 1, 8.0, UndoStep::Own));
     assert_eq!(pattern(&e).tracks[1].notes[0].step, 7, "back to its step, as stepPercent is kept");
     assert!(!e.set_steps_per_beat(0, 1, 8.0, UndoStep::Own));
-    assert!(e.incr_steps_per_beat(0, 1));
+    assert!(e.next_steps_per_beat(0, 1));
     assert_eq!(pattern(&e).tracks[1].steps_per_beat, 1);
 }
 
@@ -235,7 +235,7 @@ fn every_step_comes_back_after_going_down_to_one_and_up_again() {
     assert!(report.issues.is_empty(), "{:?}", report.issues);
     let mut e = Editor::new(library);
     for _ in 1..8 {
-        assert!(e.incr_steps_per_beat(0, 1));
+        assert!(e.next_steps_per_beat(0, 1));
     }
     assert_eq!(pattern(&e).tracks[1].steps_per_beat, 8);
     assert_eq!(places(&e), original);
@@ -262,9 +262,9 @@ fn loop_point_and_clean() {
         e.shorten_loop(0, 0);
     }
     assert_eq!(pattern(&e).tracks[0].loop_steps, Some(4), "wrapped from 1 to the track end");
-    assert!(e.clean_pattern(0));
+    assert!(e.clear_pattern(0));
     assert!(pattern(&e).tracks.iter().all(|t| t.notes.is_empty()));
-    assert_eq!(e.history().next_undo(), Some("Clean \"rock\""));
+    assert_eq!(e.history().next_undo(), Some("Clear \"rock\""));
 }
 
 #[test]

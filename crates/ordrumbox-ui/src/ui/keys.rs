@@ -13,7 +13,7 @@ const SHIFT_LETTERS: [(Command, &str); 8] = [
     (Command::GeneratePattern, "the pattern again in its style"),
     (Command::NextColorScheme, "the next colour scheme"),
     (Command::GenerateDrums, "new drum lines in the style"),
-    (Command::SelectRandomDrumkit, "a random kit"),
+    (Command::SelectRandomKit, "a random kit"),
     (Command::ConvertToSynth, "every track on a synth sound"),
     (Command::AutoAssignAll, "every track back on Auto sample"),
     (Command::RandomSamples, "a random sample on every track"),

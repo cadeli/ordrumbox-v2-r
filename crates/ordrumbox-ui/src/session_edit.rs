@@ -114,11 +114,11 @@ impl Session {
             self.selection.cursor = Some(StepAt::FIRST);
             return;
         };
-        let spb = pattern.tracks[c.track.min(tracks - 1)].steps_per_beat();
+        let steps_per_beat = pattern.tracks[c.track.min(tracks - 1)].steps_per_beat();
         match direction {
             Move::Right => {
                 c.step += 1;
-                if c.step >= spb {
+                if c.step >= steps_per_beat {
                     c.step = 0;
                     c.beat = (c.beat + 1) % beats;
                 }
@@ -126,15 +126,15 @@ impl Session {
             Move::Left => {
                 c.step -= 1;
                 if c.step < 0 {
-                    c.step = spb - 1;
+                    c.step = steps_per_beat - 1;
                     c.beat = (c.beat - 1).rem_euclid(beats);
                 }
             }
             Move::Up => c.track = c.track.saturating_sub(1),
             Move::Down => c.track = (c.track + 1).min(tracks - 1),
         }
-        let spb = pattern.tracks[c.track].steps_per_beat();
-        c.step = c.step.min(spb - 1);
+        let steps_per_beat = pattern.tracks[c.track].steps_per_beat();
+        c.step = c.step.min(steps_per_beat - 1);
         self.selection.cursor = Some(c);
         self.selection.zone_anchor = None;
         self.selection.note_focus = Some(NoteFocus::Step { track: c.track, beat: c.beat, step: c.step });
@@ -201,7 +201,7 @@ impl Session {
             self.message = "No notes to clear".into();
             return;
         }
-        self.editor.clean_pattern(self.pattern_index);
+        self.editor.clear_pattern(self.pattern_index);
         self.selection.selected = None;
         self.clamp_selection();
         self.edited();
@@ -283,15 +283,15 @@ impl Session {
         let beats = pattern.beat_count();
         if let Some(c) = &mut self.selection.cursor {
             c.beat = c.beat.min(beats - 1);
-            let spb = pattern.tracks.get(c.track).map_or(1, |t| t.steps_per_beat());
-            c.step = c.step.min(spb - 1);
+            let steps_per_beat = pattern.tracks.get(c.track).map_or(1, |t| t.steps_per_beat());
+            c.step = c.step.min(steps_per_beat - 1);
         }
         self.clamp_selection();
     }
 
     pub fn next_grid(&mut self) {
         let Some(t) = self.focus_track() else { return };
-        if self.editor.incr_steps_per_beat(self.pattern_index, t) {
+        if self.editor.next_steps_per_beat(self.pattern_index, t) {
             self.edited();
             self.clamp_cursor_to_grid();
         }
@@ -347,7 +347,7 @@ impl Session {
 
     pub(super) fn clear_track_now(&mut self, t: usize) {
         let Some(name) = self.track(t).map(|track| track.name.clone()) else { return };
-        if self.editor.clean_track(self.pattern_index, t) {
+        if self.editor.clear_track(self.pattern_index, t) {
             self.selection.selected = None;
             self.edited();
             self.message = format!("Cleared notes on \"{name}\"");

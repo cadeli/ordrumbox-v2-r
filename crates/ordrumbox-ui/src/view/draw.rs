@@ -33,13 +33,13 @@ pub fn draw(canvas: &mut Canvas, view: &View, scale: Scale) {
         // Painted by the session (`draw_synth`, `draw_mixer`).
         MainView::Synth | MainView::Mixer => {}
         MainView::PianoRoll(roll, title) => {
-            let spb = roll.track.steps_per_beat();
+            let steps_per_beat = roll.track.steps_per_beat();
             let layout = RollLayout::new(
                 body.main_w,
                 body.editor_h,
                 scale,
                 view.status.len(),
-                (spb, roll.shown_beats),
+                (steps_per_beat, roll.shown_beats),
                 view.grid.lane_height,
             );
             piano_roll::draw(canvas, roll, &layout, title);

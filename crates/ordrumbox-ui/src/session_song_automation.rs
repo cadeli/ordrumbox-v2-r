@@ -141,10 +141,10 @@ impl Session {
         self.song_panel.paint = Some(paint);
     }
 
-    /// The pointer at `(x, y)` while a lane is pressed (`shift` held): the
+    /// The pointer at `(x, y)` while a lane is pressed (`is_fine`: Shift held): the
     /// zone from the pressed step to the one under it painted (on a level's
     /// lane, to the level at `y`); whether it changed.
-    pub(super) fn lane_paint_move(&mut self, size: (i32, i32, Scale), (x, y): (i32, i32), shift: bool) -> bool {
+    pub(super) fn lane_paint_move(&mut self, size: (i32, i32, Scale), (x, y): (i32, i32), is_fine: bool) -> bool {
         let layout = self.song_layout(size);
         let first = self.song_scroll(&layout, self.song_grid_rows()).0;
         let step = layout.step_at(x, first).min(self.song_step_count() - 1);
@@ -154,10 +154,10 @@ impl Session {
             Brush::Segment { band, zone, level, grab_y, .. } => Brush::Segment { band, zone, level, grab_y, y },
             fill @ Brush::Fill(_) => fill,
         };
-        if (step, shift, brush) == (paint.to, paint.is_fine, paint.brush) {
+        if (step, is_fine, brush) == (paint.to, paint.is_fine, paint.brush) {
             return false;
         }
-        (paint.to, paint.is_fine, paint.brush) = (step, shift, brush);
+        (paint.to, paint.is_fine, paint.brush) = (step, is_fine, brush);
         let paint = paint.clone();
         self.paint_lane(&paint);
         true

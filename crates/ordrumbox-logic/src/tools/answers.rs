@@ -107,7 +107,7 @@ pub(super) fn instruments() -> Value {
     let instruments = catalog().instruments.iter().map(|i| {
         object([
             ("id", Value::from(i.id.as_str())),
-            ("drum", Value::Bool(i.drum)),
+            ("drum", Value::Bool(i.is_drum)),
             ("pan", Value::from(pan_from_track_name(&i.id))),
         ])
     });

@@ -218,7 +218,7 @@ impl Session {
         match self.playback.mode() {
             Some(Mode::Song(_)) => self
                 .song_clip_playing()
-                .filter(|clip| clip.pattern == self.pattern_index)
+                .filter(|clip| clip.pattern_index == self.pattern_index)
                 .map(|clip| clip.local_tick as f64 / clip.pattern_ticks.max(1) as f64),
             _ => {
                 let beats = self.pattern().map_or(1, |p| p.beat_count());

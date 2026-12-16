@@ -139,12 +139,12 @@ pub struct RollView<'a> {
 }
 
 /// The first step a page shows and the step after its last: `shown_beats`
-/// from beat `first_beat` (kept in the pattern), on a grid of `spb` steps
+/// from beat `first_beat` (kept in the pattern), on a grid of `steps_per_beat` steps
 /// per beat, ending with the pattern's `beat_count` beats.
-fn page_steps(spb: i32, first_beat: i32, shown_beats: i32, beat_count: i32) -> (i64, i64) {
-    let (spb, beat_count) = (i64::from(spb.max(1)), beat_count.max(1));
-    let start = i64::from(first_beat.clamp(0, beat_count - 1)) * spb;
-    (start, (start + i64::from(shown_beats) * spb).min(i64::from(beat_count) * spb))
+fn page_steps(steps_per_beat: i32, first_beat: i32, shown_beats: i32, beat_count: i32) -> (i64, i64) {
+    let (steps_per_beat, beat_count) = (i64::from(steps_per_beat.max(1)), beat_count.max(1));
+    let start = i64::from(first_beat.clamp(0, beat_count - 1)) * steps_per_beat;
+    (start, (start + i64::from(shown_beats) * steps_per_beat).min(i64::from(beat_count) * steps_per_beat))
 }
 
 /// A zone of the roll: steps `start_step..end_step`, rows `low_row..=high_row`.
@@ -154,6 +154,15 @@ pub struct RollSpan {
     pub(crate) end_step: i64,
     pub(crate) low_row: i32,
     pub(crate) high_row: i32,
+}
+
+/// The part of a note the pointer is on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NoteGrip {
+    /// A drag moves the note.
+    Body,
+    /// A drag draws the note out.
+    RightEdge,
 }
 
 impl RollView<'_> {
@@ -169,7 +178,7 @@ impl RollView<'_> {
 
     /// Whether note `n`, or one of its sub-positions, sounds on `step`: on
     /// each step the engine plays it ([`played_steps`]).
-    fn sounding(&self, n: usize, step: i64) -> bool {
+    fn is_sounding(&self, n: usize, step: i64) -> bool {
         let note = &self.track.notes[n];
         let base = absolute_step(note.beat, note.step, self.track.steps_per_beat());
         let subs = self.subs.get(n).map_or(&[][..], Vec::as_slice);
@@ -219,7 +228,7 @@ pub struct RollLayout {
 
 impl RollLayout {
     /// The piano roll on a `width` × `height` window (`width` without the
-    /// track editor), for a track of `spb` steps per beat, `shown_beats` across,
+    /// track editor), for a track of `steps_per_beat` steps per beat, `shown_beats` across,
     /// with the lane under the scroll bar as tall as `lane` (scale units; `None`:
     /// its default height).
     pub fn new(
@@ -227,7 +236,7 @@ impl RollLayout {
         height: i32,
         scale: Scale,
         status_count: usize,
-        (spb, shown_beats): (i32, i32),
+        (steps_per_beat, shown_beats): (i32, i32),
         lane: Option<i32>,
     ) -> Self {
         let s = scale;
@@ -248,7 +257,7 @@ impl RollLayout {
         let keys = Rect::new(margin, grid_top, KEYS_WIDTH * s, h);
         let grid_x = keys.right();
         let grid_w = (width - margin - grid_x).max(0);
-        let cell = (grid_w / (shown_beats.max(1) * spb.max(1))).max(1);
+        let cell = (grid_w / (shown_beats.max(1) * steps_per_beat.max(1))).max(1);
         Self {
             scale,
             title,
@@ -268,24 +277,24 @@ impl RollLayout {
         self.lane_geometry_at(view.track.steps_per_beat(), view.first_beat, view.shown_beats, view.beat_count)
     }
 
-    /// The lane's geometry for a track of `spb` steps per beat, the
+    /// The lane's geometry for a track of `steps_per_beat` steps per beat, the
     /// `shown_beats` of the `beat_count`-beat pattern from `first_beat`.
     pub(crate) fn lane_geometry_at(
         &self,
-        spb: i32,
+        steps_per_beat: i32,
         first_beat: i32,
         shown_beats: i32,
         beat_count: i32,
     ) -> LaneGeometry {
-        let spb = spb.max(1);
-        let (start, end) = page_steps(spb, first_beat, shown_beats, beat_count);
+        let steps_per_beat = steps_per_beat.max(1);
+        let (start, end) = page_steps(steps_per_beat, first_beat, shown_beats, beat_count);
         LaneGeometry::new(
             self.lane,
             self.lane_edge,
             start,
             (end - start).max(0),
             f64::from(self.cell.max(1)),
-            spb,
+            steps_per_beat,
             self.scale,
         )
     }
@@ -325,8 +334,8 @@ impl RollLayout {
     #[must_use]
     pub fn shown(&self, view: &RollView) -> usize {
         let (start, end) = view.page_steps();
-        let spb = i64::from(view.track.steps_per_beat());
-        ((end - start + spb - 1) / spb).max(1) as usize
+        let steps_per_beat = i64::from(view.track.steps_per_beat());
+        ((end - start + steps_per_beat - 1) / steps_per_beat).max(1) as usize
     }
 
     /// The first beat that puts the thumb centred on `x`.
@@ -345,8 +354,9 @@ impl RollLayout {
     /// The beat (fractional) the grid puts at `x`.
     #[must_use]
     pub fn beat_under(&self, view: &RollView, x: i32) -> f64 {
-        let spb = f64::from(view.track.steps_per_beat());
-        view.page_steps().0 as f64 / spb + f64::from(x - self.grid.x) / (f64::from(self.cell) * spb)
+        let steps_per_beat = f64::from(view.track.steps_per_beat());
+        view.page_steps().0 as f64 / steps_per_beat
+            + f64::from(x - self.grid.x) / (f64::from(self.cell) * steps_per_beat)
     }
 
     fn row_y(&self, top_row: i32, row: i32) -> i32 {
@@ -374,7 +384,7 @@ impl RollLayout {
         Some((start + column, row))
     }
 
-    fn shown_row(&self, view: &RollView, row: i32) -> bool {
+    fn is_row_shown(&self, view: &RollView, row: i32) -> bool {
         row <= view.top_row && row > view.top_row - self.visible_rows() && (0..ROLL_KEY_COUNT).contains(&row)
     }
 
@@ -386,7 +396,7 @@ impl RollLayout {
         let step = absolute_step(note.beat, note.step, view.track.steps_per_beat());
         let (start, end) = view.page_steps();
         let row = note_row(note, view.track);
-        if step < start || step >= end || !self.shown_row(view, row) {
+        if step < start || step >= end || !self.is_row_shown(view, row) {
             return None;
         }
         let s = self.scale.px();
@@ -398,12 +408,12 @@ impl RollLayout {
     }
 
     /// The note drawn at `(x, y)` (the last one, drawn over the others), and
-    /// whether the pointer is on its right edge, where a drag draws it out.
-    pub fn note_at(&self, view: &RollView, x: i32, y: i32) -> Option<(usize, bool)> {
+    /// the part of it the pointer is on.
+    pub fn note_at(&self, view: &RollView, x: i32, y: i32) -> Option<(usize, NoteGrip)> {
         (0..view.track.notes.len()).rev().find_map(|n| {
             let r = self.note_rect(view, n).filter(|r| r.contains(x, y))?;
             let edge = (NOTE_EDGE * self.scale).min(r.w / 3);
-            Some((n, x >= r.right() - edge))
+            Some((n, if x >= r.right() - edge { NoteGrip::RightEdge } else { NoteGrip::Body }))
         })
     }
 
@@ -424,9 +434,9 @@ impl RollLayout {
     /// The ruler's beats and steps: where the grid puts them.
     #[must_use]
     pub fn pattern_ruler(&self, view: &RollView) -> PatternRuler {
-        let spb = view.track.steps_per_beat();
-        let first_beat = view.page_steps().0 as f64 / f64::from(spb);
-        PatternRuler::new(self.ruler, (first_beat, f64::from(self.cell * spb)), spb, self.scale)
+        let steps_per_beat = view.track.steps_per_beat();
+        let first_beat = view.page_steps().0 as f64 / f64::from(steps_per_beat);
+        PatternRuler::new(self.ruler, (first_beat, f64::from(self.cell * steps_per_beat)), steps_per_beat, self.scale)
     }
 
     /// What is at `(x, y)`.
@@ -552,13 +562,13 @@ mod tests {
         let v = view(track, 0, 60);
         // Loop at step 20 of a 24-step pass: step 20 plays step 0 again; note 2
         // (step 16) once, its next loop (36) past the pass.
-        assert!(v.sounding(0, 20) && v.sounding(2, 16) && !v.sounding(2, 36) && !v.sounding(1, 20));
+        assert!(v.is_sounding(0, 20) && v.is_sounding(2, 16) && !v.is_sounding(2, 36) && !v.is_sounding(1, 20));
     }
 
     /// The steps where the roll lights `track`'s first note in a pass of `beat_count` beats.
     fn lit_steps(track: &Track, beat_count: i32) -> Vec<i64> {
         let v = RollView { beat_count, subs: vec![Vec::new(); track.notes.len()], ..view(track, 0, 60) };
-        (0..v.total_steps()).filter(|&step| v.sounding(0, step)).collect()
+        (0..v.total_steps()).filter(|&step| v.is_sounding(0, step)).collect()
     }
 
     #[test]

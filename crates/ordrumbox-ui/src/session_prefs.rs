@@ -221,7 +221,7 @@ impl Session {
             clock_in: Toggle::new(chosen.clock_in),
             clock_out: Toggle::new(chosen.clock_out),
             metronome: self.transport.is_metronome_on,
-            toasts: !self.flash.hidden,
+            toasts: !self.flash.is_hidden,
             text_size: self.text_size(),
         }));
         if !unlisted.is_empty() {
@@ -261,7 +261,7 @@ impl Session {
     fn apply_preferences(&mut self) {
         let Some(Overlay::Preferences(prefs)) = self.chrome.overlay.take() else { return };
         self.transport.is_metronome_on = prefs.metronome;
-        if prefs.toasts == self.flash.hidden {
+        if prefs.toasts == self.flash.is_hidden {
             self.toggle_toasts();
         }
         self.message = "preferences kept".into();

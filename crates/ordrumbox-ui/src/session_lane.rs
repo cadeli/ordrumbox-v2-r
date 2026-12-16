@@ -26,7 +26,7 @@ use crate::view::{self, LaneGeometry};
 /// beat and the lane's bars.
 struct LaneOf {
     layout: view::Layout,
-    spb: i32,
+    steps_per_beat: i32,
     geometry: LaneGeometry,
 }
 
@@ -117,19 +117,19 @@ impl Session {
     /// The lane of track `t` in a window of `size`, when the grid is shown.
     fn lane_of(&self, size: (i32, i32, Scale), t: usize) -> Option<LaneOf> {
         let layout = self.grid_layout(size)?;
-        let spb = self.track(t)?.steps_per_beat();
-        Some(LaneOf { geometry: layout.lane_geometry(spb), layout, spb })
+        let steps_per_beat = self.track(t)?.steps_per_beat();
+        Some(LaneOf { geometry: layout.lane_geometry(steps_per_beat), layout, steps_per_beat })
     }
 
     /// A press at `(x, y)` on the lane's bars: their notes take the value
     /// pressed, and a drag begins; whether it was the lane's.
     pub fn lane_press(&mut self, size: (i32, i32, Scale), x: i32, y: i32) -> bool {
-        let Some((t, prop, LaneOf { spb, geometry, .. })) = self.lane_target(size) else { return false };
+        let Some((t, prop, LaneOf { steps_per_beat, geometry, .. })) = self.lane_target(size) else { return false };
         let Some(step) = geometry.step_at(x, y) else { return false };
         let value = lane_value(prop, geometry.fraction(y));
         self.editor.start_gesture();
         self.chrome.grid_hold = Some(GridHold::Lane(LaneDrag { track: t, prop, step, value }));
-        self.lane_paint(t, prop, spb, [(step, value), (step, value)]);
+        self.lane_paint(t, prop, steps_per_beat, [(step, value), (step, value)]);
         true
     }
 
@@ -137,14 +137,14 @@ impl Session {
     /// painted to the one under `(x, y)`; whether to redraw.
     pub(super) fn lane_drag_move(&mut self, size: (i32, i32, Scale), x: i32, y: i32) -> bool {
         let Some(GridHold::Lane(drag)) = self.chrome.grid_hold else { return false };
-        let Some(LaneOf { spb, geometry, .. }) = self.lane_of(size, drag.track) else { return false };
+        let Some(LaneOf { steps_per_beat, geometry, .. }) = self.lane_of(size, drag.track) else { return false };
         let step = geometry.step_clamped(x);
         let value = lane_value(drag.prop, geometry.fraction(y));
         if (step, value) == (drag.step, drag.value) {
             return false;
         }
         self.chrome.grid_hold = Some(GridHold::Lane(LaneDrag { step, value, ..drag }));
-        self.lane_paint(drag.track, drag.prop, spb, [(drag.step, drag.value), (step, value)]);
+        self.lane_paint(drag.track, drag.prop, steps_per_beat, [(drag.step, drag.value), (step, value)]);
         true
     }
 
@@ -158,14 +158,14 @@ impl Session {
             return self.draw_roll_lane_tooltip(canvas, scale);
         }
         let size = (canvas.width(), canvas.height(), scale);
-        let Some((t, prop, LaneOf { layout, spb, geometry })) = self.lane_target(size) else { return false };
+        let Some((t, prop, LaneOf { layout, steps_per_beat, geometry })) = self.lane_target(size) else { return false };
         let Some(track) = self.track(t) else { return false };
         let (x, y) = self.chrome.widgets.pointer;
         let value = if let Some(GridHold::Lane(drag)) = self.chrome.grid_hold {
             lane_setting(prop, drag.value)
         } else {
             let Some(step) = geometry.step_at(x, y) else { return false };
-            let note = track.notes.iter().find(|n| absolute_step(n.beat, n.step, spb) == step);
+            let note = track.notes.iter().find(|n| absolute_step(n.beat, n.step, steps_per_beat) == step);
             let Some(note) = note else { return false };
             editors::note_lane_value(note, prop)
         };
@@ -207,13 +207,13 @@ impl Session {
         };
         let (Some(t), Some(prop)) = (self.editor_track(), self.lane_prop()) else { return };
         let Some(track) = self.track(t) else { return };
-        let spb = track.steps_per_beat();
+        let steps_per_beat = track.steps_per_beat();
         let default = lane_default(prop);
         let values: Vec<(usize, Option<f64>)> = track
             .notes
             .iter()
             .enumerate()
-            .filter(|(_, note)| only.is_none_or(|at| absolute_step(note.beat, note.step, spb) == at))
+            .filter(|(_, note)| only.is_none_or(|at| absolute_step(note.beat, note.step, steps_per_beat) == at))
             .map(|(n, _)| (n, default))
             .collect();
         let desc = format!("Reset note {} on {}", prop.label.to_lowercase(), track.name);
@@ -228,7 +228,7 @@ impl Session {
 
     /// The notes of track `t` from absolute step `from` to `to` (each a step
     /// and a value) take the values between, each its step's.
-    fn lane_paint(&mut self, t: usize, prop: &'static Prop, spb: i32, [from, to]: [(i64, f64); 2]) {
+    fn lane_paint(&mut self, t: usize, prop: &'static Prop, steps_per_beat: i32, [from, to]: [(i64, f64); 2]) {
         let Some(track) = self.track(t) else { return };
         let (low, high) = (from.0.min(to.0), from.0.max(to.0));
         let values: Vec<(usize, Option<f64>)> = track
@@ -236,7 +236,7 @@ impl Session {
             .iter()
             .enumerate()
             .filter_map(|(n, note)| {
-                let step = absolute_step(note.beat, note.step, spb);
+                let step = absolute_step(note.beat, note.step, steps_per_beat);
                 (low..=high).contains(&step).then(|| (n, lane_setting(prop, between(from, to, step, prop))))
             })
             .collect();

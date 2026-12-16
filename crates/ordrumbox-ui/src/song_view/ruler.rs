@@ -69,7 +69,7 @@ pub(super) fn draw(canvas: &mut Canvas, view: &SongView, layout: &SongLayout, pa
     for m in page.first_measure..page.first_measure + page.shown_measures {
         let x = layout.measure_x(f64::from(m), page.first_measure);
         // Past the song's end the cells are faint: room, not song.
-        let color = match (m < page.song_total, m % PHRASE_MEASURES == 0) {
+        let color = match (m < page.song_measures, m % PHRASE_MEASURES == 0) {
             (false, _) => theme::panel(),
             (true, true) => theme::cell_beat(),
             (true, false) => theme::panel_2(),
@@ -107,7 +107,7 @@ fn draw_numbers(canvas: &mut Canvas, layout: &SongLayout, page: &Page, detail: R
     let s = layout.scale;
     let y = layout.ruler_top() + (HEADER_HEIGHT * s - crate::font::SIZE * s) / 2;
     let end = layout.body_left() + page.body_w;
-    let label_step = layout.label_step(page.grid_total);
+    let label_step = layout.label_step(page.grid_measures);
     let mut free_from = i32::MIN;
     for step in page.shown_steps().step_by(STEPS_PER_BEAT as usize) {
         let (m, in_measure) = (step / STEPS_PER_MEASURE, step % STEPS_PER_MEASURE);

@@ -1,7 +1,7 @@
 //! Editing tracks: add, move, paste, settings, loop, sound, name.
 
 use super::names::{free_track_name_from, track_name_given};
-use super::{Editor, UndoStep, apply_updates, clean};
+use super::{Editor, UndoStep, apply_updates, clear};
 use ordrumbox_core::Track;
 use ordrumbox_core::drum_taxonomy::{choke_group_from_track_name, mono_from_track_name};
 use ordrumbox_core::json::Value;
@@ -179,7 +179,7 @@ impl Editor {
     }
 
     /// Next grid: 1 → 2 … 8 → 1.
-    pub fn incr_steps_per_beat(&mut self, p: usize, t: usize) -> bool {
+    pub fn next_steps_per_beat(&mut self, p: usize, t: usize) -> bool {
         let Some(track) = self.library.patterns.get(p).and_then(|p| p.tracks.get(t)) else { return false };
         let next = if track.steps_per_beat() >= MAX_STEPS_PER_BEAT { 1 } else { track.steps_per_beat() + 1 };
         self.set_steps_per_beat(p, t, f64::from(next), UndoStep::Own)
@@ -218,31 +218,31 @@ impl Editor {
         .unwrap_or(0)
     }
 
-    /// Clean track `t`: no notes, loop over the whole track.
-    pub fn clean_track(&mut self, p: usize, t: usize) -> bool {
-        self.edit_track(p, t, |track| format!("Clean {}", track.name), None, clean).is_some()
+    /// Clear track `t`: no notes, loop over the whole track.
+    pub fn clear_track(&mut self, p: usize, t: usize) -> bool {
+        self.edit_track(p, t, |track| format!("Clear {}", track.name), None, clear).is_some()
     }
 
-    /// Every track cleaned, as one undo step.
-    pub fn clean_pattern(&mut self, p: usize) -> bool {
+    /// Every track cleared, as one undo step.
+    pub fn clear_pattern(&mut self, p: usize) -> bool {
         self.edit(
             p,
-            |pattern| format!("Clean \"{}\"", pattern.display_name()),
+            |pattern| format!("Clear \"{}\"", pattern.display_name()),
             None,
-            |pattern| pattern.tracks.iter_mut().for_each(clean),
+            |pattern| pattern.tracks.iter_mut().for_each(clear),
         )
         .is_some()
     }
 
-    /// Play sample `sample_id`: auto-assign and synth off.
-    pub fn change_track_sound(&mut self, p: usize, t: usize, sample_id: &str) -> bool {
+    /// Play the sample at `sample_path`: auto-assign and synth off.
+    pub fn change_track_sound(&mut self, p: usize, t: usize, sample_path: &str) -> bool {
         self.edit_track(
             p,
             t,
             |track| format!("Sound on {}", track.name),
             None,
             |track| {
-                track.sample_path = Some(sample_id.to_owned());
+                track.sample_path = Some(sample_path.to_owned());
                 track.auto_assign = false;
                 track.use_synth = false;
             },

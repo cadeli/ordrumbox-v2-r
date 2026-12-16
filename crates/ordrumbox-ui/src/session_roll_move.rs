@@ -39,9 +39,9 @@ impl Session {
     /// note is there; whether to redraw.
     pub(super) fn roll_note_move(&mut self, x: i32, y: i32) -> bool {
         let Some(RollDrag { track: t, note: n, mut motion }) = self.roll.drag else { return false };
-        let Some(spb) = self.track(t).map(Track::steps_per_beat) else { return false };
+        let Some(steps_per_beat) = self.track(t).map(Track::steps_per_beat) else { return false };
         let was_moved = motion.has_moved();
-        let (step, row) = motion.target((x, y), (self.roll_step_count(spb), ROLL_KEY_COUNT));
+        let (step, row) = motion.target((x, y), (self.roll_step_count(steps_per_beat), ROLL_KEY_COUNT));
         self.roll.drag = Some(RollDrag { track: t, note: n, motion });
         if motion.has_moved() && !was_moved {
             // A drag makes no click: the note is selected as it leaves its cell.

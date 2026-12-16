@@ -64,16 +64,16 @@ impl Layout {
         self.volume_x + VOLUME_WIDTH * self.scale - self.left
     }
 
-    /// The lane's geometry: a bar per step of a track of `spb` steps per beat.
-    pub(crate) fn lane_geometry(&self, spb: i32) -> LaneGeometry {
-        let spb = spb.max(1);
+    /// The lane's geometry: a bar per step of a track of `steps_per_beat` steps per beat.
+    pub(crate) fn lane_geometry(&self, steps_per_beat: i32) -> LaneGeometry {
+        let steps_per_beat = steps_per_beat.max(1);
         LaneGeometry::new(
             self.lane_rect(),
             self.lane_edge_rect(),
-            i64::from(self.start_beat) * i64::from(spb),
-            i64::from(self.beats) * i64::from(spb),
-            self.beat_width() / f64::from(spb),
-            spb,
+            i64::from(self.start_beat) * i64::from(steps_per_beat),
+            i64::from(self.beats) * i64::from(steps_per_beat),
+            self.beat_width() / f64::from(steps_per_beat),
+            steps_per_beat,
             self.scale,
         )
     }

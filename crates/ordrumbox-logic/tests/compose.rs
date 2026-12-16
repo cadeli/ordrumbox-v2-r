@@ -26,11 +26,11 @@ fn style<'s>(styles: &'s Styles, name: &str) -> &'s Style {
 
 /// The steps of the measure (`measure` steps long) a track plays, measure by measure.
 fn measures(track: &Track, measure: usize) -> Vec<Vec<usize>> {
-    let spb = track.steps_per_beat as usize;
-    let total = track.beat_count as usize * spb;
+    let steps_per_beat = track.steps_per_beat as usize;
+    let total = track.beat_count as usize * steps_per_beat;
     let mut out = vec![Vec::new(); total.div_ceil(measure)];
     for n in &track.notes {
-        let a = n.beat as usize * spb + n.step as usize;
+        let a = n.beat as usize * steps_per_beat + n.step as usize;
         out[a / measure].push(a % measure);
     }
     out.iter_mut().for_each(|m| m.sort_unstable());

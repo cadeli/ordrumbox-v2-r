@@ -331,14 +331,14 @@ impl Layout {
     /// beat); `None` when its beat is off the page.
     #[must_use]
     pub fn cell_rect(&self, track: usize, beat: i32, step: i32, row_track: &Track) -> Option<Rect> {
-        let spb = row_track.steps_per_beat();
+        let steps_per_beat = row_track.steps_per_beat();
         let local_beat = beat - self.start_beat;
         if local_beat < 0 || local_beat >= self.beats {
             return None;
         }
-        let at = i64::from(local_beat) * i64::from(spb) + i64::from(step);
-        let x = self.step_x(at, spb);
-        Some(Rect::new(x, self.row_top(track), self.step_x(at + 1, spb) - x, self.row))
+        let at = i64::from(local_beat) * i64::from(steps_per_beat) + i64::from(step);
+        let x = self.step_x(at, steps_per_beat);
+        Some(Rect::new(x, self.row_top(track), self.step_x(at + 1, steps_per_beat) - x, self.row))
     }
 
     /// Where `zone` is on the page: the rows shown and its time; `None` when
@@ -418,9 +418,9 @@ impl Layout {
         Rect::new(self.left + column * pitch, top + line * pitch, self.box_size, self.box_size)
     }
 
-    /// Left edge of `step` (from the track start) at `spb` steps per beat.
-    pub(super) fn step_x(&self, step: i64, spb: i32) -> i32 {
-        self.grid_left + (step as f64 * self.beat_width() / f64::from(spb)) as i32
+    /// Left edge of `step` (from the track start) at `steps_per_beat` steps per beat.
+    pub(super) fn step_x(&self, step: i64, steps_per_beat: i32) -> i32 {
+        self.grid_left + (step as f64 * self.beat_width() / f64::from(steps_per_beat)) as i32
     }
 
     /// Left edge of beat `beat` of the page (0 is its first beat).
@@ -443,10 +443,14 @@ impl Layout {
         if x < self.grid_left {
             return (x >= self.name_x && x < self.volume_x).then_some(Spot::Name(track));
         }
-        let spb = pattern.tracks.get(track)?.steps_per_beat();
+        let steps_per_beat = pattern.tracks.get(track)?.steps_per_beat();
         // The step whose cell holds `x`: the cast drops the fraction.
-        let step = ((f64::from(x - self.grid_left) * f64::from(spb)) / self.beat_width()) as i32;
-        let steps = self.beats.saturating_mul(spb);
-        (step < steps).then(|| Spot::Cell { track, beat: self.start_beat + step / spb, step: step % spb })
+        let step = ((f64::from(x - self.grid_left) * f64::from(steps_per_beat)) / self.beat_width()) as i32;
+        let steps = self.beats.saturating_mul(steps_per_beat);
+        (step < steps).then(|| Spot::Cell {
+            track,
+            beat: self.start_beat + step / steps_per_beat,
+            step: step % steps_per_beat,
+        })
     }
 }

@@ -156,12 +156,12 @@ pub struct SpanResolver {
 impl SpanResolver {
     /// The resolver of `track`'s notes.
     pub fn new(track: &Track) -> Self {
-        let spb = track.steps_per_beat();
+        let steps_per_beat = track.steps_per_beat();
         Self {
-            occupied: track.notes.iter().map(|n| absolute_step(n.beat, n.step, spb)).collect(),
+            occupied: track.notes.iter().map(|n| absolute_step(n.beat, n.step, steps_per_beat)).collect(),
             last: track.step_count(),
             loop_at: track.loop_steps.map(i64::from),
-            steps_per_beat: spb,
+            steps_per_beat,
         }
     }
 
@@ -257,13 +257,13 @@ impl NoteContext<'_> {
             return;
         }
         let sequence = arp::sequence(&note.arp, rng);
-        let spb = self.track.steps_per_beat();
-        let start = absolute_step(note.beat, note.step, spb);
+        let steps_per_beat = self.track.steps_per_beat();
+        let start = absolute_step(note.beat, note.step, steps_per_beat);
         let positions =
             euclidean::fill_positions(start, spans.end(note) - start, note.euclidean_pulses, note.euclidean_rotation);
         for (i, step) in positions.into_iter().enumerate() {
             // From the onset's own step, as a note written there would be.
-            let tick = step_to_tick(at + step - start, spb);
+            let tick = step_to_tick(at + step - start, steps_per_beat);
             if tick >= self.pattern_ticks || !rng.chance(note.retrigger_probability) {
                 continue;
             }

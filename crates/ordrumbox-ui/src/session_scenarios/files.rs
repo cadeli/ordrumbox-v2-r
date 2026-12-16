@@ -96,7 +96,7 @@ fn a_folder_dropped_becomes_a_kit_and_a_wav_dropped_with_shift_replaces_a_sample
     let empty = dir.join("empty");
     std::fs::create_dir_all(&empty).unwrap();
     s.drop_path(&empty, WavDrop::Add);
-    assert_eq!(s.message, "No audio files found in selected directory");
+    assert_eq!(s.message, format!("{}: no WAV file in it", empty.display()));
     assert_eq!(s.kits.kits().len(), kit_count + 1);
     draw(&mut s);
     std::fs::remove_dir_all(&dir).unwrap();
@@ -120,7 +120,7 @@ fn a_json_dropped_is_read_as_a_project_or_a_kit_mapping() {
     std::fs::write(&mapping, r#"{"name":"dropped","samples":[]}"#).unwrap();
     s.drop_path(&mapping, WavDrop::Add);
     assert!(!s.confirm_open());
-    assert!(s.message.starts_with("Invalid drumkit JSON"), "{}", s.message);
+    assert!(s.message.starts_with("Invalid kit mapping"), "{}", s.message);
     assert_eq!(s.kits.kits().len(), kit_count);
     std::fs::remove_dir_all(&dir).unwrap();
 }

@@ -34,7 +34,7 @@ pub fn draw(canvas: &mut Canvas, view: &RollView, layout: &RollLayout, title: &s
     if let Some((step, row)) = view.cursor.filter(|_| view.selected.is_none())
         && step >= start
         && step < end
-        && layout.shown_row(view, row)
+        && layout.is_row_shown(view, row)
     {
         let r = Rect::new(layout.step_x(view, step), layout.row_y(view.top_row, row), layout.cell, layout.row);
         stroke(canvas, r, 2 * s, CURSOR);
@@ -72,10 +72,10 @@ fn draw_scroll_bar(canvas: &mut Canvas, view: &RollView, layout: &RollLayout) {
 fn draw_ruler(canvas: &mut Canvas, view: &RollView, layout: &RollLayout) {
     let ruler = layout.pattern_ruler(view);
     ruler.draw_marks(canvas, &view.ruler_marks);
-    let spb = i64::from(view.track.steps_per_beat());
+    let steps_per_beat = i64::from(view.track.steps_per_beat());
     let (start, end) = view.page_steps();
-    let beats = (start / spb) as i32..((end + spb - 1) / spb) as i32;
-    let playing = view.playhead.map(|p| (p / spb) as i32);
+    let beats = (start / steps_per_beat) as i32..((end + steps_per_beat - 1) / steps_per_beat) as i32;
+    let playing = view.playhead.map(|p| (p / steps_per_beat) as i32);
     ruler.draw_beats(canvas, beats, view.beat_count, (playing, PLAYING));
 }
 
@@ -122,13 +122,13 @@ fn draw_rows(canvas: &mut Canvas, view: &RollView, layout: &RollLayout) {
 
 /// The step columns: beats, half beats, steps.
 fn draw_columns(canvas: &mut Canvas, view: &RollView, layout: &RollLayout, grid_h: i32) {
-    let spb = view.track.steps_per_beat();
+    let steps_per_beat = view.track.steps_per_beat();
     let (start, end) = view.page_steps();
     for step in start..end {
-        let in_beat = (step % i64::from(spb)) as i32;
+        let in_beat = (step % i64::from(steps_per_beat)) as i32;
         let color = if in_beat == 0 {
             theme::line()
-        } else if spb >= 4 && in_beat * 2 == spb {
+        } else if steps_per_beat >= 4 && in_beat * 2 == steps_per_beat {
             theme::cell_beat()
         } else {
             theme::panel_2()
@@ -144,7 +144,7 @@ fn draw_ghosts(canvas: &mut Canvas, view: &RollView, layout: &RollLayout) {
         let row = note_row(note, view.track);
         for sub in &view.subs[n] {
             let ghost_row = row + sub.pitch_offset.round() as i32;
-            if sub.step < start || sub.step >= end || !layout.shown_row(view, ghost_row) {
+            if sub.step < start || sub.step >= end || !layout.is_row_shown(view, ghost_row) {
                 continue;
             }
             let (x, y) = (layout.step_x(view, sub.step), layout.row_y(view.top_row, ghost_row));
@@ -159,7 +159,7 @@ fn draw_ghosts(canvas: &mut Canvas, view: &RollView, layout: &RollLayout) {
 /// its trigger marker.
 fn draw_note(canvas: &mut Canvas, view: &RollView, n: usize, r: Rect, s: Scale) {
     let note = &view.track.notes[n];
-    let lit = view.playhead.is_some_and(|step| view.sounding(n, step));
+    let lit = view.playhead.is_some_and(|step| view.is_sounding(n, step));
     let color =
         theme::mix(theme::bg(), if lit { PLAYING } else { view.color }, note_opacity(note.velocity.clamp(0.0, 1.0)));
     let radius = (2 * s.px()).min(r.w / 2).min(r.h / 2);

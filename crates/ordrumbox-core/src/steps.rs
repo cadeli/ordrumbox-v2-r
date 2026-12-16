@@ -36,8 +36,8 @@ pub fn absolute_step(beat: i32, beat_step: i32, steps_per_beat: i32) -> i64 {
 /// `step` back, before the first beat too. `steps_per_beat > 0`.
 #[must_use]
 pub fn step_to_beat(step: i64, steps_per_beat: i32) -> (i64, i64) {
-    let spb = i64::from(steps_per_beat);
-    (step.div_euclid(spb), step.rem_euclid(spb))
+    let steps_per_beat = i64::from(steps_per_beat);
+    (step.div_euclid(steps_per_beat), step.rem_euclid(steps_per_beat))
 }
 
 /// The beat absolute step `step` is in, floored as [`step_to_beat`] does,

@@ -11,7 +11,7 @@ use super::Session;
 use super::session_chrome::GridHold;
 use super::session_song::DragSource;
 use super::session_song_zoom::BarDrag;
-use crate::piano_roll::RollSpot;
+use crate::piano_roll::{NoteGrip, RollSpot};
 use crate::scale::Scale;
 use crate::scroll_thumb::{self, BarSpot, HELD_SHAPE};
 use crate::song_view::{Axis, SongSpot};
@@ -110,8 +110,8 @@ impl Session {
             Some(RollSpot::ScrollBar(None)) => scroll_thumb::hover_shape(layout.bar_thumb(&view), x),
             Some(RollSpot::LaneEdge) => PointerShape::ResizeVertical,
             Some(RollSpot::Cell { .. }) => match layout.note_at(&view, x, y) {
-                Some((_, true)) => PointerShape::ResizeHorizontal,
-                Some((_, false)) => PointerShape::Move,
+                Some((_, NoteGrip::RightEdge)) => PointerShape::ResizeHorizontal,
+                Some((_, NoteGrip::Body)) => PointerShape::Move,
                 None => PointerShape::Arrow,
             },
             _ => PointerShape::Arrow,
