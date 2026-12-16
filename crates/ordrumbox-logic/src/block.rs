@@ -62,6 +62,18 @@ impl Zone {
         })
     }
 
+    /// The whole of `pattern`: every track, every beat; `None` without a track.
+    #[must_use]
+    pub fn whole(pattern: &Pattern) -> Option<Self> {
+        let last_track = pattern.tracks.len().checked_sub(1)?;
+        Some(Self {
+            first_track: 0,
+            last_track,
+            start_units: 0,
+            end_units: i64::from(pattern.beat_count()) * BEAT_UNITS,
+        })
+    }
+
     /// The zone `units` later and `rows` rows down (below 0: earlier, up),
     /// kept from the first row and the pattern's start.
     #[must_use]
@@ -298,6 +310,17 @@ mod tests {
         let zone = Zone::between(&p, at(1, 1, 2), at(0, 0, 1)).unwrap();
         assert_eq!(zone, Zone { first_track: 0, last_track: 1, start_units: 210, end_units: 2 * BEAT_UNITS });
         assert_eq!(Zone::between(&p, at(0, 0, 0), at(2, 0, 0)), None, "no third track");
+    }
+
+    #[test]
+    fn the_whole_pattern_is_every_track_and_every_beat() {
+        let p = pattern();
+        let last = |t: usize| at(t, p.beat_count() - 1, p.tracks[t].steps_per_beat() - 1);
+        let corners = [Zone::between(&p, StepAt::FIRST, last(0)), Zone::between(&p, StepAt::FIRST, last(1))];
+        let whole = Zone::whole(&p).unwrap();
+        assert_eq!(whole, Zone { first_track: 0, last_track: 1, start_units: 0, end_units: 4 * BEAT_UNITS });
+        assert!(corners.iter().flatten().all(|z| z.end_units == whole.end_units), "each track ends there");
+        assert_eq!(Zone::whole(&Pattern::default()), None, "no track");
     }
 
     #[test]

@@ -81,25 +81,14 @@ impl Session {
     /// Ctrl+A: the whole pattern as a zone: every track, every beat.
     pub fn select_all(&mut self) {
         let Some(pattern) = self.pattern() else { return };
-        let Some(last_track) = pattern.tracks.len().checked_sub(1) else {
+        let Some(zone) = Zone::whole(pattern) else {
             self.message = "no track to select".into();
             return;
         };
-        let last_step = |t: usize| {
-            let track = &pattern.tracks[t];
-            StepAt { track: t, beat: pattern.beat_count() - 1, step: track.steps_per_beat() - 1 }
-        };
-        let first = StepAt::FIRST;
-        // The zone is the rectangle: the latest end of any track bounds it.
-        let zone = (0..=last_track).filter_map(|t| Zone::between(pattern, first, last_step(t))).reduce(|a, b| Zone {
-            last_track: b.last_track.max(a.last_track),
-            end_units: a.end_units.max(b.end_units),
-            ..a
-        });
-        self.selection.zone = zone;
-        self.selection.zone_anchor = Some(first);
+        self.selection.zone = Some(zone);
+        self.selection.zone_anchor = Some(StepAt::FIRST);
         self.selection.selected = None;
-        self.message = zone.map_or_else(String::new, |z| format!("selected all — {}", zone_label(&z)));
+        self.message = format!("selected all — {}", zone_label(&zone));
     }
 
     /// Shift+arrows: the zone grows by a step or a row from the cursor, which
