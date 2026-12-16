@@ -73,7 +73,7 @@ const KIT_HELP: &str = concat!(
 );
 
 /// Characters of a track name shown.
-const LABEL_CHARS: usize = 10;
+pub(crate) const LABEL_CHARS: usize = 10;
 /// Width of a row's volume slider, per scale unit.
 const VOLUME_WIDTH: i32 = 48;
 

@@ -19,13 +19,15 @@ use super::session_files::NO_SYNTHS;
 use super::session_synth_matrix::MatrixScroll;
 use super::session_types::{MainEditor, Workspace};
 use super::{Session, session_panel};
-use crate::canvas::{Canvas, text_width};
+use crate::canvas::{Canvas, chars_width, fit};
+use crate::control::Style;
 use crate::frame;
 use crate::panel::{Id, Item, Kind, Rect, Skin};
 use crate::picker::{Export, Purpose};
 use crate::synth_bar::SynthButton;
 use crate::synth_fields;
 use crate::synth_view::{self, Built, SynthLayout};
+use crate::view::LABEL_CHARS;
 use ordrumbox_engine::synth_preset::tags::{self, Facet};
 
 /// The preset being edited.
@@ -99,6 +101,9 @@ impl SynthEditor {
     }
 }
 
+/// The label of the button that puts the track on the preset shown, before the track's name.
+const USE_ON: &str = "USE ON ";
+
 impl Session {
     /// The synth editor is shown (the kit editor opens over it).
     pub fn synth_open(&self) -> bool {
@@ -120,7 +125,7 @@ impl Session {
             Some(key) => {
                 self.load_synth(&key);
                 if let Some((name, Some(plays))) = self.track_plays() {
-                    self.message = format!("{name} {plays}: \"{key}\" shown, USE ON {name} to play it");
+                    self.message = format!("{name} {plays}: \"{key}\" shown, {USE_ON}{name} to play it");
                 }
             }
             None => self.message = NO_SYNTHS.into(),
@@ -140,25 +145,27 @@ impl Session {
         Some((track.name.clone(), plays))
     }
 
-    /// The line under the preset bar: what the track
-    /// plays, and when it is not the preset shown, a button that puts it on it.
+    /// The line under the preset bar: what the track plays, after a button
+    /// that puts it on the preset shown. The button keeps its place, greyed
+    /// out, when the track plays it, so the text never moves under the mouse.
     fn track_line(&self, layout: &SynthLayout, scale: Scale, items: &mut Vec<Item>) {
         let Some((name, plays)) = self.track_plays() else { return };
         let line = layout.track_line;
-        let mut x = line.x;
-        let text = match plays {
-            None => format!("{name} plays this preset"),
+        let label = format!("{USE_ON}{}", fit(&name, chars_width(LABEL_CHARS, scale), scale));
+        let width = chars_width(USE_ON.len() + LABEL_CHARS, scale) + 12 * scale;
+        let rect = Rect::new(line.x, line.y, width, line.h);
+        let (button, text) = match plays {
+            None => {
+                let kind = Kind::Disabled { label, style: Style::Stepper };
+                (Item::new(None, rect, kind), format!("{name} plays this preset"))
+            }
             Some(plays) => {
-                let label = format!("USE ON {name}");
-                let w = text_width(&label, scale) + 12 * scale;
-                let rect = Rect::new(x, line.y, w, line.h);
-                let button =
-                    Item::new(Some(Id::SynthButton(SynthButton::Use)), rect, Kind::Button { label, on: false });
-                items.push(button.skinned(Skin::Metal));
-                x += w + 8 * scale;
-                format!("{name} {plays}")
+                let kind = Kind::Button { label, on: false };
+                (Item::new(Some(Id::SynthButton(SynthButton::Use)), rect, kind), format!("{name} {plays}"))
             }
         };
+        items.push(button.skinned(Skin::Metal));
+        let x = rect.x + rect.w + 8 * scale;
         items.push(Item::text(x, line.y + 3 * scale, text, theme::muted(), scale).skinned(Skin::Metal));
     }
 
@@ -612,6 +619,15 @@ mod tests {
             })
         };
         assert_eq!(text(&s).as_deref(), Some("KICK plays a sample"));
+        let text_x = |s: &Session| {
+            let layout = s.panel_layout(SIZE.0, SIZE.1, Scale::ONE);
+            layout
+                .items
+                .iter()
+                .find(|i| matches!(&i.kind, Kind::Text { text, .. } if text.starts_with("KICK plays")))
+                .map(|i| i.rect.x)
+        };
+        let shown_x = text_x(&s);
         let button = item(&s, |i| i.id == Some(Id::SynthButton(SynthButton::Use)));
         let (x, y) = center(button.rect);
         click(&mut s, x, y);
@@ -621,6 +637,9 @@ mod tests {
         assert_eq!(text(&s).as_deref(), Some("KICK plays this preset"));
         let layout = s.panel_layout(SIZE.0, SIZE.1, Scale::ONE);
         assert!(!layout.items.iter().any(|i| i.id == Some(Id::SynthButton(SynthButton::Use))));
+        // The button's place is kept, greyed out: the text stays under the mouse.
+        assert!(layout.items.iter().any(|i| i.rect == button.rect && matches!(i.kind, Kind::Disabled { .. })));
+        assert_eq!(text_x(&s), shown_x);
         // Another preset picked: the track still plays its own.
         s.synth_select(Id::SynthPreset, "b");
         assert_eq!(text(&s).as_deref(), Some("KICK plays synth \"a\""));
