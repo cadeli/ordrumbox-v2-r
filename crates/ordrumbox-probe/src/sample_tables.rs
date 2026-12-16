@@ -19,8 +19,9 @@ pub const SOURCES: [(&str, &str); 5] = [
     ("HI_TOM", "human/HiTom.wav"),
     ("RIDE", "matt/RIDE.wav"),
 ];
-/// Where the tables are written: this file of this folder of the checkout.
+/// The folder of the checkout the tables are written to.
 pub const DATA_FOLDER: &str = "crates/ordrumbox-dsp/src/synth/wavetable/recipes";
+/// The file of [`DATA_FOLDER`] that holds them.
 pub const DATA_FILE: &str = "data.rs";
 
 /// MIDI key of A4, the 440 Hz the pitch is counted from.

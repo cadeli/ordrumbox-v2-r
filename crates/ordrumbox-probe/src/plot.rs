@@ -26,6 +26,12 @@ const ENVELOPE_COLOR: &str = "#6fc3ff";
 const SPECTRUM_COLOR: &str = "#9be28c";
 const PITCH_COLOR: &str = "#ffffff";
 const CENTROID_COLOR: &str = "#ffb454";
+/// Where an axis's labels sit: half a number's width left of its tick, a
+/// line under the plot; the unit's label, at the right end, above it.
+const LABEL_HALF_WIDTH: f64 = 10.0;
+const LABEL_BELOW: f64 = 14.0;
+const UNIT_LABEL_WIDTH: f64 = 20.0;
+const UNIT_LABEL_ABOVE: f64 = 4.0;
 const FREQUENCY_TICKS: [f64; 7] = [50.0, 100.0, 500.0, 1000.0, 2000.0, 5000.0, 10_000.0];
 
 /// Black to violet to orange to pale yellow, for 0 (quietest) to 1 (loudest).
@@ -70,9 +76,14 @@ fn escape(text: &str) -> String {
     text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
 }
 
-/// Where time `ms` is across the plots, `duration_ms` long.
-fn time_to_x(ms: f64, duration_ms: f64) -> f64 {
-    LEFT + (ms / duration_ms).clamp(0.0, 1.0) * PLOT_WIDTH
+/// The length the time axis of `m` spans, ms: its duration, at least 1.
+fn plotted_ms(m: &Measures) -> f64 {
+    m.duration_ms.max(1.0)
+}
+
+/// Where time `ms` is across the plots of `m`.
+fn time_to_x(ms: f64, m: &Measures) -> f64 {
+    LEFT + (ms / plotted_ms(m)).clamp(0.0, 1.0) * PLOT_WIDTH
 }
 
 /// Where level `db` is in a plot from `top`, `height` high: 0 dB at the top.
@@ -87,8 +98,7 @@ fn log_share(hz: f64, nyquist: f64) -> f64 {
 
 /// The envelope of `m`, 0 dB at the top, over a time axis in ms.
 fn plot_envelope(svg: &mut String, m: &Measures) -> fmt::Result {
-    let duration = m.duration_ms.max(1.0);
-    let time_x = |ms: f64| time_to_x(ms, duration);
+    let time_x = |ms: f64| time_to_x(ms, m);
 
     draw_level_labels(svg, ENVELOPE_TOP, ENVELOPE_HEIGHT)?;
     line(svg, (LEFT, ENVELOPE_TOP), (LEFT + PLOT_WIDTH, ENVELOPE_TOP))?;
@@ -102,10 +112,11 @@ fn plot_envelope(svg: &mut String, m: &Measures) -> fmt::Result {
     polyline(svg, &envelope, ENVELOPE_COLOR)?;
     let tick_count = 8;
     for tick in 0..=tick_count {
-        let ms = duration * f64::from(tick) / f64::from(tick_count);
-        label(svg, time_x(ms) - 10.0, ENVELOPE_TOP + ENVELOPE_HEIGHT + 14.0, format_args!("{ms:.0}"))?;
+        let ms = plotted_ms(m) * f64::from(tick) / f64::from(tick_count);
+        let y = ENVELOPE_TOP + ENVELOPE_HEIGHT + LABEL_BELOW;
+        label(svg, time_x(ms) - LABEL_HALF_WIDTH, y, format_args!("{ms:.0}"))?;
     }
-    label(svg, LEFT + PLOT_WIDTH - 20.0, ENVELOPE_TOP - 4.0, "ms")
+    label(svg, LEFT + PLOT_WIDTH - UNIT_LABEL_WIDTH, ENVELOPE_TOP - UNIT_LABEL_ABOVE, "ms")
 }
 
 /// The average spectrum of `m`, log frequency.
@@ -125,9 +136,10 @@ fn plot_spectrum(svg: &mut String, m: &Measures) -> fmt::Result {
         .collect();
     polyline(svg, &spectrum, SPECTRUM_COLOR)?;
     for hz in FREQUENCY_TICKS.iter().filter(|&&hz| hz < nyquist) {
-        label(svg, spectrum_x(*hz) - 10.0, SPECTRUM_TOP + SPECTRUM_HEIGHT + 14.0, format_args!("{hz:.0}"))?;
+        let y = SPECTRUM_TOP + SPECTRUM_HEIGHT + LABEL_BELOW;
+        label(svg, spectrum_x(*hz) - LABEL_HALF_WIDTH, y, format_args!("{hz:.0}"))?;
     }
-    label(svg, LEFT + PLOT_WIDTH - 20.0, SPECTRUM_TOP - 4.0, "Hz")
+    label(svg, LEFT + PLOT_WIDTH - UNIT_LABEL_WIDTH, SPECTRUM_TOP - UNIT_LABEL_ABOVE, "Hz")
 }
 
 /// The picture of `m`, titled `name`.
@@ -153,10 +165,15 @@ fn write_svg(svg: &mut String, name: &str, m: &Measures) -> fmt::Result {
         m.peak
     )?;
     plot_envelope(svg, m)?;
-    let duration = m.duration_ms.max(1.0);
-    let time_x = |ms: f64| time_to_x(ms, duration);
+    plot_spectrogram(svg, m)?;
+    plot_spectrum(svg, m)?;
+    svg.push_str("</svg>\n");
+    Ok(())
+}
 
-    // Spectrogram, log frequency.
+/// The spectrogram of `m`, log frequency, with its pitch and centroid over time.
+fn plot_spectrogram(svg: &mut String, m: &Measures) -> fmt::Result {
+    let time_x = |ms: f64| time_to_x(ms, m);
     let nyquist = f64::from(m.sample_rate) / 2.0;
     let gram_y = |hz: f64| SPECTROGRAM_TOP + SPECTROGRAM_HEIGHT * (1.0 - log_share(hz, nyquist).clamp(0.0, 1.0));
     let columns = m.spectrogram_db.len().max(1) as f64;
@@ -181,11 +198,7 @@ fn write_svg(svg: &mut String, name: &str, m: &Measures) -> fmt::Result {
     let track_points = |track: &[TimePoint]| track.iter().map(|p| (time_x(p.ms), gram_y(p.value))).collect::<Vec<_>>();
     polyline(svg, &track_points(&m.centroid_track), CENTROID_COLOR)?;
     polyline(svg, &track_points(&m.pitch_track), PITCH_COLOR)?;
-    label(svg, LEFT, SPECTROGRAM_TOP - 6.0, "Hz | white: pitch | orange: centroid")?;
-
-    plot_spectrum(svg, m)?;
-    svg.push_str("</svg>\n");
-    Ok(())
+    label(svg, LEFT, SPECTROGRAM_TOP - 6.0, "Hz | white: pitch | orange: centroid")
 }
 
 #[cfg(test)]

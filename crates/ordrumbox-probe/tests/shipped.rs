@@ -121,10 +121,19 @@ fn fault((left, right): &(Vec<f32>, Vec<f32>)) -> Option<String> {
     }
 }
 
-/// The format tag, channel count, sample rate and bits of a WAV file's `fmt ` chunk.
+/// The format tag, channel count, sample rate and bits of a WAV file's
+/// `fmt ` chunk, found by walking the chunks after the `RIFF` header.
 fn wav_format(bytes: &[u8]) -> Option<(u16, u16, u32, u16)> {
-    let at = bytes.windows(4).position(|w| w == b"fmt ")? + 8;
-    let field = bytes.get(at..at + 16)?;
+    let mut at = 12;
+    let field = loop {
+        let header = bytes.get(at..at + 8)?;
+        let size = usize::try_from(u32::from_le_bytes([header[4], header[5], header[6], header[7]])).ok()?;
+        if &header[..4] == b"fmt " {
+            break bytes.get(at + 8..at + 8 + 16)?;
+        }
+        // A chunk of an odd size is padded to an even one.
+        at += 8 + size + size % 2;
+    };
     let u16_at = |i: usize| u16::from_le_bytes([field[i], field[i + 1]]);
     Some((u16_at(0), u16_at(2), u32::from_le_bytes([field[4], field[5], field[6], field[7]]), u16_at(14)))
 }
@@ -162,7 +171,7 @@ fn every_demo_pattern_plays_well_formed_notes() {
     let library = library();
     let scales = scales();
     for pattern in &library.patterns {
-        let ticks = u32::try_from(pattern.beat_count).unwrap() * ordrumbox_core::steps::TICK;
+        let ticks = ordrumbox_core::pattern_engine::pattern_pass_ticks(pattern);
         let mut played = 0;
         for pass in 0..PASS_COUNT {
             for seed in [1, 2] {
@@ -189,9 +198,8 @@ fn every_drum_track_of_the_demos_follows_the_kit() {
     // A melodic track (a bass, a pad) keeps its synth preset, which no drum kit replaces; so
     // does a sound no kit holds (a dub siren), which the kit could only give a stand-in for.
     let catalog = ordrumbox_core::instruments::catalog();
-    let group = |name: &str| {
-        catalog.by_id(name).or_else(|| catalog.by_name(name)).map(|i| i.variant_of.clone().unwrap_or(i.id.clone()))
-    };
+    let instrument = |name: &str| catalog.by_id(name).or_else(|| catalog.by_name(name));
+    let group = |name: &str| instrument(name).map(|i| i.variant_of.clone().unwrap_or(i.id.clone()));
     let kits = kits();
     let in_a_kit = |name: &str| {
         let wanted = group(name);
@@ -202,7 +210,7 @@ fn every_drum_track_of_the_demos_follows_the_kit() {
         .iter()
         .flat_map(|p| p.tracks.iter().map(move |t| (p, t)))
         .filter(|(_, t)| t.use_synth || !t.auto_assign)
-        .filter(|(_, t)| !catalog.by_id(&t.name).or_else(|| catalog.by_name(&t.name)).is_some_and(|i| i.is_melodic))
+        .filter(|(_, t)| !instrument(&t.name).is_some_and(|i| i.is_melodic))
         .filter(|(_, t)| in_a_kit(&t.name))
         .map(|(p, t)| format!("{} {}", p.id, t.name))
         .collect();
@@ -245,7 +253,8 @@ fn every_demo_song_renders_clean_audio() {
     }
 }
 
-/// One note of a preset or a kit sample: its instrument, its name and its energy, dB.
+/// One note of a preset or a kit sample: its instrument, its name, whether
+/// it is a synth preset (else a kit sample) and its energy, dB.
 struct Level {
     instrument: String,
     name: String,

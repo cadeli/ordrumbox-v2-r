@@ -43,6 +43,7 @@ const OFF_GRID_MS: f64 = 10.0;
 pub struct Hit {
     /// When the hit starts, ms into the mix.
     pub time_ms: f64,
+    /// Its peak, linear (full scale is 1).
     pub peak: f64,
     /// Band holding most of the energy of its first 100 ms.
     pub band: &'static Band,
@@ -157,8 +158,9 @@ fn gated(blocks: &[f64], relative_lu: f64) -> Vec<f64> {
     loud.into_iter().filter(|&e| lufs(e) > gate).collect()
 }
 
+/// The loudness of the loudest of `blocks` (mean squares), LUFS.
 fn loudest(blocks: &[f64]) -> Option<f64> {
-    blocks.iter().copied().fold(None, |best: Option<f64>, e| Some(best.map_or(e, |b| b.max(e)))).map(lufs)
+    blocks.iter().copied().max_by(f64::total_cmp).map(lufs)
 }
 
 /// EBU Tech 3342's loudness range: the 10th to 95th percentile of the gated
@@ -303,11 +305,12 @@ fn grid_fit(hits: &[Hit], step_ms: f64) -> Option<GridFit> {
 }
 
 /// Measure the mix in `buffer`; `step_ms` is the grid its hits are checked on.
+#[must_use]
 pub fn measure_mix(buffer: &SampleBuffer, step_ms: Option<f64>) -> MixMeasures {
     let rate = f64::from(buffer.sample_rate());
     let wide = |channel: &[f32]| channel.iter().map(|&s| f64::from(s)).collect::<Vec<f64>>();
     let mut channels = vec![wide(buffer.left())];
-    if let Some(right) = &buffer.right() {
+    if let Some(right) = buffer.right() {
         channels.push(wide(right));
     }
     let weighted: Vec<Vec<f64>> = channels.iter().map(|channel| k_weighted(channel, rate)).collect();
@@ -349,7 +352,7 @@ mod tests {
     /// EBU Tech 3341: a 1 kHz sine at -23 dBFS on both channels reads -23 LUFS.
     #[test]
     fn the_reference_tone_reads_its_loudness_at_either_rate() {
-        let amplitude = 10f64.powf(-23.0 / 20.0);
+        let amplitude = db_to_gain(-23.0);
         for rate in [48_000, 44_100] {
             let m = measure_mix(&stereo(5.0, rate, |t| amplitude * (TAU * 1000.0 * t).sin()), None);
             assert!((m.integrated_lufs.unwrap() + 23.0).abs() < 0.1, "{rate}: {:?}", m.integrated_lufs);
@@ -360,7 +363,7 @@ mod tests {
 
     #[test]
     fn silence_is_gated_out_and_a_short_sound_has_no_loudness() {
-        let amplitude = 10f64.powf(-23.0 / 20.0);
+        let amplitude = db_to_gain(-23.0);
         let m = measure_mix(
             &stereo(10.0, RATE, |t| if t < 5.0 { amplitude * (TAU * 1000.0 * t).sin() } else { 0.0 }),
             None,
@@ -373,7 +376,7 @@ mod tests {
     #[test]
     fn the_range_reads_two_levels_apart() {
         // EBU Tech 3342: 20 s at -20 and 20 s at -30 LUFS read a range of 10 LU.
-        let level = |lufs: f64| 10f64.powf(lufs / 20.0);
+        let level = |lufs: f64| db_to_gain(lufs);
         let m = measure_mix(
             &stereo(40.0, RATE, |t| level(if t < 20.0 { -20.0 } else { -30.0 }) * (TAU * 1000.0 * t).sin()),
             None,

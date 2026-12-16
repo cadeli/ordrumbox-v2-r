@@ -6,9 +6,11 @@ mod options;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use std::sync::Arc;
 
+use ordrumbox_core::Scales;
 use ordrumbox_core::json::{self, Object, Value};
-use ordrumbox_dsp::SampleBuffer;
+use ordrumbox_dsp::{ReturnSettings, SampleBuffer};
 use ordrumbox_engine::SynthPresets;
 use ordrumbox_engine::offline::{EXPORT_RATE, RenderSetup};
 use ordrumbox_engine::synth_preset::note_seconds;
@@ -252,9 +254,16 @@ fn run_fix(arguments: &[String]) -> Result<(), String> {
             files.push(path);
         }
     }
-    let mut fixed_count = 0;
+    let (mut fixed_count, mut unreadable) = (0, Vec::new());
     for file in &files {
-        let fixed = fix(&read_wav(file)?, &options.fix);
+        let buffer = match read_wav(file) {
+            Ok(buffer) => buffer,
+            Err(message) => {
+                unreadable.push(message);
+                continue;
+            }
+        };
+        let fixed = fix(&buffer, &options.fix);
         let name = file.display().to_string();
         let m = measure(&fixed.buffer);
         let level_db = options.fix.peak_db.unwrap_or_else(|| amplitude_db(m.peak));
@@ -275,12 +284,25 @@ fn run_fix(arguments: &[String]) -> Result<(), String> {
         fixed_count += 1;
         if options.wants_write {
             let bytes = wav::encode_pcm16(&fixed.buffer).map_err(failed_at(file))?;
-            fs::write(file, bytes).map_err(failed_at(file))?;
+            write_replacing(file, &bytes)?;
         }
     }
     let outcome = if options.wants_write || fixed_count == 0 { "" } else { ": give --write to save them" };
     println!("{fixed_count} of {} files to repair{outcome}", files.len());
-    Ok(())
+    if unreadable.is_empty() {
+        return Ok(());
+    }
+    Err(format!("{} files could not be read:\n{}", unreadable.len(), unreadable.join("\n")))
+}
+
+/// Save `bytes` over `file`: written beside it, then renamed onto it, so
+/// that a write cut short leaves the sample as it was.
+fn write_replacing(file: &Path, bytes: &[u8]) -> Result<(), String> {
+    let mut beside = file.as_os_str().to_owned();
+    beside.push(".part");
+    let beside = PathBuf::from(beside);
+    fs::write(&beside, bytes).map_err(failed_at(&beside))?;
+    fs::rename(&beside, file).map_err(failed_at(file))
 }
 
 /// Render the choke pattern with each kit given (every kit when none is),
@@ -305,13 +327,13 @@ fn run_choke(arguments: &[String]) -> Result<(), String> {
     }
     let presets = options.presets_file()?;
     let mut setup = RenderSetup {
-        bank: std::sync::Arc::new(bank),
-        scales: Default::default(),
+        bank: Arc::new(bank),
+        scales: Scales::default(),
         synths: SynthPresets::from_json(&read_json(&presets)?).map_err(failed_at(&presets))?,
         kit: String::new(),
         sample_rate: EXPORT_RATE,
         seed: 1,
-        returns: Default::default(),
+        returns: ReturnSettings::default(),
     };
     println!("what is left of the open hi-hat 30 ms after the closed one, against its level");
     for name in

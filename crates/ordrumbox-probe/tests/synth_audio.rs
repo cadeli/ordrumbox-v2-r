@@ -10,12 +10,11 @@
     reason = "a test: a failed expectation fails the test"
 )]
 
-use ordrumbox_core::num::power_to_db;
 use std::f64::consts::PI;
-
 use std::sync::Arc;
 
 use ordrumbox_core::json::{self, Object, Value};
+use ordrumbox_core::num::power_to_db;
 use ordrumbox_core::{Library, Scales};
 use ordrumbox_dsp::{SampleBuffer, SynthVoice};
 use ordrumbox_engine::analysis::analyze;
@@ -595,12 +594,14 @@ fn an_exported_pattern_plays_its_notes_at_their_pitch_and_time() {
 
 const MATRIX_PRESETS: [&str; 4] = ["BASS_TOUCH", "BASS_WOBBLE", "SYNTHPAD_DRIFT", "PIANO_KEYBELL"];
 
-/// Factory preset `key` of `presets`, its matrix emptied when `without_matrix`.
-fn preset_of(presets: &SynthPresets, key: &str, without_matrix: bool) -> Value {
-    let mut preset = presets.get(key).unwrap().clone();
-    if without_matrix {
-        preset.as_object_mut().unwrap().remove("matrix");
-    }
+/// Factory preset `key` of `presets`.
+fn preset_of(presets: &SynthPresets, key: &str) -> Value {
+    presets.get(key).unwrap().clone()
+}
+
+/// `preset` with its matrix emptied.
+fn without_matrix(mut preset: Value) -> Value {
+    preset.as_object_mut().unwrap().remove("matrix");
     preset
 }
 
@@ -617,8 +618,8 @@ fn brightness(preset: &Value, velocity: f64) -> f64 {
 fn the_matrix_presets_sound_unlike_themselves_without_the_matrix() {
     let presets = factory_presets();
     for key in MATRIX_PRESETS {
-        let with = render(&preset_of(&presets, key, false), &at(1.0, 0.8, GATE));
-        let without = render(&preset_of(&presets, key, true), &at(1.0, 0.8, GATE));
+        let with = render(&preset_of(&presets, key), &at(1.0, 0.8, GATE));
+        let without = render(&without_matrix(preset_of(&presets, key)), &at(1.0, 0.8, GATE));
         let (a, b) = (to_f64(with.left()), to_f64(without.left()));
         let alike = correlation(&a, &b);
         assert!(alike < 0.995, "{key}: the matrix changes nothing (correlation {alike})");
@@ -628,18 +629,18 @@ fn the_matrix_presets_sound_unlike_themselves_without_the_matrix() {
 #[test]
 fn a_touch_sensitive_bass_is_brighter_when_hit_harder() {
     let presets = factory_presets();
-    let preset = preset_of(&presets, "BASS_TOUCH", false);
+    let preset = preset_of(&presets, "BASS_TOUCH");
     let (soft, hard) = (brightness(&preset, 0.3), brightness(&preset, 1.0));
     assert!(hard > soft * 1.5, "soft {soft:.4}, hard {hard:.4}");
     // Without the matrix the velocity only sets the level.
-    let flat = preset_of(&presets, "BASS_TOUCH", true);
+    let flat = without_matrix(preset_of(&presets, "BASS_TOUCH"));
     let (soft, hard) = (brightness(&flat, 0.3), brightness(&flat, 1.0));
     assert!((hard / soft - 1.0).abs() < 0.2, "soft {soft:.4}, hard {hard:.4}");
 }
 
 #[test]
 fn a_drifting_pad_is_not_the_same_on_every_note() {
-    let preset = preset_of(&factory_presets(), "SYNTHPAD_DRIFT", false);
+    let preset = preset_of(&factory_presets(), "SYNTHPAD_DRIFT");
     let note = |serial: u64| {
         let mut voice = started(&preset, serial);
         let (mut left, mut right) = (vec![0.0f32; 24_000], vec![0.0f32; 24_000]);
