@@ -8,31 +8,12 @@ use super::session_overlay::Overlay;
 use super::session_selection::Clipboard;
 use super::session_types::Workspace;
 use super::{Session, Switch};
-use crate::file_request::FileRequest;
 use crate::menu::{Command, FocusTrack, MenuState};
 use crate::panel::Id;
 use crate::picker::{Export, Purpose};
 use crate::song_button::SongButton;
 use crate::{menu, store};
 use ordrumbox_logic::generate::MelodicKind;
-
-/// What the session asks of the program that runs it, which has the window
-/// and the MIDI input.
-#[derive(Debug, Default)]
-pub(super) struct Program {
-    /// File > Quit was chosen.
-    pub(super) quit: bool,
-    /// The MIDI input chosen changed and the program has not opened it yet.
-    pub(super) midi_changed: bool,
-    /// The window is full screen.
-    pub(super) fullscreen: bool,
-    /// A change of the window's mode the program has not applied yet.
-    pub(super) fullscreen_request: Option<bool>,
-    /// The program shows the system's file dialogs: no picker is drawn.
-    pub(super) native_files: bool,
-    /// A file dialog the program has not shown yet.
-    pub(super) file_request: Option<FileRequest>,
-}
 
 impl Session {
     /// What the menus show now.
@@ -43,6 +24,7 @@ impl Session {
             auto_mode: t.auto_mode && !t.compose_lock,
             mute: t.mute,
             solo: t.solo,
+            locked: t.compose_lock,
         });
         MenuState {
             can_save: self.saving.library_path.is_some(),
@@ -73,7 +55,6 @@ impl Session {
             is_fullscreen: self.program.fullscreen,
             has_songs: !self.editor.library().songs.is_empty(),
             auto_all: self.pattern_auto(),
-            locked: self.focus_track().and_then(|t| self.track(t)).is_some_and(|t| t.compose_lock),
             kits: self.kits.kits().iter().map(|k| k.name.clone()).collect(),
             kit_index: self.kit_index,
             kit_editor: self.kit_editor.is_open(),

@@ -163,7 +163,7 @@ fn pattern_menu(s: &MenuState) -> Menu {
     use Command as C;
     let p = s.has_pattern;
     let track = s.focus_track.is_some();
-    let auto = s.focus_track.unwrap_or_default().auto_mode;
+    let FocusTrack { auto_mode: auto, locked, .. } = s.focus_track.unwrap_or_default();
     Menu {
         title: "Pattern",
         items: vec![
@@ -188,7 +188,7 @@ fn pattern_menu(s: &MenuState) -> Menu {
             command("Next grid", C::NextGrid, track),
             command("Loop one step shorter", C::ShortenLoop, track),
             check("Track in Evolve", C::TrackAuto, track, auto),
-            check("Lock the track", C::LockTrack, track, s.locked),
+            check("Lock the track", C::LockTrack, track, locked),
             Item::Separator,
             command("Compact tracks", C::CompactTracks, p),
             command("Clear pattern", C::ClearPattern, p),

@@ -222,6 +222,8 @@ pub struct FocusTrack {
     pub auto_mode: bool,
     pub mute: bool,
     pub solo: bool,
+    /// Locked: nothing changes its notes or its sound.
+    pub locked: bool,
 }
 
 /// What the menus depend on.
@@ -266,8 +268,6 @@ pub struct MenuState {
     pub has_songs: bool,
     /// EVOLVE lit: the pattern's unlocked tracks play in auto mode.
     pub auto_all: bool,
-    /// The focused track is locked: nothing changes its notes or its sound.
-    pub locked: bool,
     pub kits: Vec<String>,
     pub kit_index: usize,
     pub kit_editor: bool,

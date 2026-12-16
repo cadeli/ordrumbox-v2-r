@@ -16,7 +16,7 @@
 //! `Chrome`, `Selection`, `Saving`, `Playback`, `Transport`
 //! (`session_transport.rs`), `Generators` (`session_generators.rs`), `Synths`
 //! (`session_synth.rs`), `Followed` (`session_clock.rs`), `Program`
-//! (`session_commands.rs`), `KitEditor` (`session_kit.rs`) and `Flash`
+//! (`session_program.rs`), `KitEditor` (`session_kit.rs`) and `Flash`
 //! (`session_toast.rs`).
 //!
 //! The song panel (F3) and the piano roll (F4) take the grid's place:
@@ -201,6 +201,8 @@ mod session_piano;
 mod session_playback;
 #[path = "session_pointer.rs"]
 mod session_pointer;
+#[path = "session_program.rs"]
+mod session_program;
 #[path = "session_project_files.rs"]
 mod session_project_files;
 #[path = "session_roll.rs"]
@@ -320,8 +322,8 @@ pub struct Session {
     assets_dir: Option<PathBuf>,
     /// The demos by style, from the assets (`session_demo_browser.rs`).
     demo_styles: Vec<ordrumbox_logic::demo_catalog::DemoStyle>,
-    /// What the session asks of the program that runs it (`session_commands.rs`).
-    program: session_commands::Program,
+    /// What the session asks of the program that runs it (`session_program.rs`).
+    program: session_program::Program,
     /// Tabs and selection of the track and note editors.
     editors: EditorState,
     /// The MIDI clock followed and the MIDI controls' mutes (`session_clock.rs`).

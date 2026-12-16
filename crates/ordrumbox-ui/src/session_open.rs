@@ -2,10 +2,10 @@
 
 use super::session_chrome::Chrome;
 use super::session_clock::Followed;
-use super::session_commands::Program;
 use super::session_generators::Generators;
 use super::session_kit::KitEditor;
 use super::session_playback::Playback;
+use super::session_program::Program;
 use super::session_resume::is_first_start;
 use super::session_saving::Saving;
 use super::session_selection::Selection;
