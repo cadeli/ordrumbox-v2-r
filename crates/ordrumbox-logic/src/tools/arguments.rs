@@ -3,6 +3,7 @@
 
 use super::NOT_EDITED;
 use ordrumbox_core::names::same_name;
+use std::path::Path;
 
 use crate::editor::{Editor, SongSettings};
 use ordrumbox_core::json::{Object, Value};
@@ -12,6 +13,11 @@ use ordrumbox_core::{Library, Pattern, SetField, Track};
 /// Argument `key`, which must be a string.
 pub fn text<'a>(args: &'a Value, key: &str) -> Result<&'a str, String> {
     optional_text(args, key)?.ok_or_else(|| format!("{key} is required"))
+}
+
+/// The path written at `key` (its spaces around trimmed); an error when missing.
+pub fn path<'a>(args: &'a Value, key: &str) -> Result<&'a Path, String> {
+    text(args, key).map(|text| Path::new(text.trim()))
 }
 
 pub fn optional_text<'a>(args: &'a Value, key: &str) -> Result<Option<&'a str>, String> {

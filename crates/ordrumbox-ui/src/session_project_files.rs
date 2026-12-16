@@ -173,7 +173,7 @@ impl Session {
             let renamed: Vec<String> = imported.renamed.iter().map(|(from, to)| format!("{from} → {to}")).collect();
             message += &format!("; renamed, as the project has those names: {}", renamed.join(", "));
         }
-        if let Some(repaired) = record.report.summary(&path.file_name().unwrap_or_default().to_string_lossy()) {
+        if let Some(repaired) = record.report.summary(&store::shown_file_name(path)) {
             message += &format!("; {repaired}");
         }
         Ok(message)
@@ -190,7 +190,7 @@ impl Session {
         library.synths = library.synths.map(|presets| self.with_own_synths(presets));
         self.editor.load_library(library, record.selected_song);
         self.show_library_put(record.selected_pattern);
-        let repaired = record.report.summary(&path.file_name().unwrap_or_default().to_string_lossy());
+        let repaired = record.report.summary(&store::shown_file_name(path));
         Ok(OpenedProject { name, repaired })
     }
 

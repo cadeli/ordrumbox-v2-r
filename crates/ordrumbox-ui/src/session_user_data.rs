@@ -19,6 +19,8 @@ use std::path::{Path, PathBuf};
 pub(super) const LIBRARY_FILE_NAME: &str = "ordrumbox-library.json";
 
 pub(super) const NO_USER_FOLDER: &str = "no user data folder";
+/// The refusal of an export a tool asks for without a user data folder.
+pub(super) const NO_EXPORTS_DIR: &str = "no user data folder to export to";
 
 /// A library file read: the library, and how many values were repaired.
 pub(super) fn read_library(path: &Path) -> Result<(Library, usize), String> {

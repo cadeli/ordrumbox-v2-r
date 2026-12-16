@@ -218,7 +218,7 @@ impl Session {
     /// A file or folder dropped on the window; a WAV file is added to the
     /// kit, or replaces the selected sample of the kit editor, as `wav` says.
     pub(crate) fn drop_path(&mut self, path: &Path, wav: WavDrop) {
-        let ext = path.extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
+        let ext = store::extension(path);
         let result = if path.is_dir() {
             self.kits.import_folder(path).map(|(kit, message)| (kit, 0, message))
         } else {

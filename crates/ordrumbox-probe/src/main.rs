@@ -16,7 +16,7 @@ use ordrumbox_engine::{SampleBank, kits_from_json, wav};
 use ordrumbox_probe::choke::{HAT_GROUP, left_to_text, render_choke};
 use ordrumbox_probe::fix::fix;
 use ordrumbox_probe::kit::{sample_flags, summarize};
-use ordrumbox_probe::kit_files::{failed_at, read_kits};
+use ordrumbox_probe::kit_files::{WAV_EXTENSION, failed_at, is_wav, kit_folders, read_kits};
 use ordrumbox_probe::measure::{Measures, amplitude_db, measure};
 use ordrumbox_probe::mix::measure_mix;
 use ordrumbox_probe::plot::to_svg;
@@ -28,7 +28,6 @@ use ordrumbox_probe::sample_tables::{DATA_FILE, DATA_FOLDER, SOURCES, frames, to
 
 use options::{Options, USAGE, in_checkout, parse_options};
 
-const WAV_EXTENSION: &str = "wav";
 const MAX_INDENT: usize = 2;
 
 /// `buffer` in one channel, its two summed at half level: a note at the
@@ -56,7 +55,7 @@ fn collect_wav_files(folder: &Path, files: &mut Vec<PathBuf>) -> Result<(), Stri
         let path = entry.map_err(failed_at(folder))?.path();
         if path.is_dir() {
             collect_wav_files(&path, files)?;
-        } else if path.extension().is_some_and(|extension| extension.eq_ignore_ascii_case(WAV_EXTENSION)) {
+        } else if is_wav(&path) {
             files.push(path);
         }
     }
@@ -177,31 +176,22 @@ fn run_wavs(arguments: &[String]) -> Result<(), String> {
 fn run_kits(arguments: &[String]) -> Result<(), String> {
     let options = parse_options(arguments)?;
     let root = options.kits_folder()?;
-    let entries = fs::read_dir(&root).map_err(failed_at(&root))?;
-    let mut folders = Vec::new();
-    for entry in entries {
-        let path = entry.map_err(failed_at(&root))?.path();
-        if path.is_dir() {
-            folders.push(path);
-        }
-    }
-    folders.sort();
-    let kit_name = |folder: &PathBuf| folder.file_name().map_or(String::new(), |n| n.to_string_lossy().into_owned());
-    let known: Vec<String> = folders.iter().map(kit_name).collect();
+    // The kits as the app reads them: the WAV files of each folder.
+    let folders = kit_folders(&root)?;
+    let known: Vec<String> = folders.iter().map(|folder| folder.name.clone()).collect();
     if let Some(unknown) = options.positional.iter().find(|name| !known.contains(name)) {
         return Err(format!("no kit {unknown}; {} holds: {}", root.display(), known.join(" ")));
     }
     let (mut sounds, mut kits, mut unreadable) = (Vec::new(), Vec::new(), Vec::new());
-    for (folder, kit) in folders.iter().zip(&known) {
+    for folder in &folders {
+        let kit = &folder.name;
         if !options.positional.is_empty() && !options.positional.contains(kit) {
             continue;
         }
-        let files = wav_files(folder)?;
         let mut samples = Vec::new();
-        for file in &files {
-            let relative = file.strip_prefix(folder).unwrap_or(file).with_extension("");
-            let name = format!("{kit}/{}", relative.display());
-            match read_wav(file) {
+        for path in &folder.paths {
+            let name = Path::new(path).with_extension("").display().to_string();
+            match read_wav(&root.join(path)) {
                 Ok(buffer) => {
                     let m = measure(&buffer);
                     sounds.push(sound_to_json(&name, &m, None));

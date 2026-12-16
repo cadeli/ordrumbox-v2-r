@@ -185,7 +185,7 @@ impl Session {
         if left_out > 0 {
             message += &format!("; {left_out} entr(ies) not a preset, left out");
         }
-        let name = path.file_name().unwrap_or_default().to_string_lossy();
+        let name = store::shown_file_name(path);
         if let Some(line) = ordrumbox_core::issues_line(&name, &issues) {
             message += &format!("; {line}");
         }

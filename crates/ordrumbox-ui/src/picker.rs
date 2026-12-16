@@ -5,6 +5,7 @@
 
 use crate::edge::Edge;
 use crate::scale::Scale;
+use crate::store;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -256,7 +257,7 @@ impl Picker {
     }
 
     fn accepts(&self, path: &Path) -> bool {
-        let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+        let ext = store::extension(path);
         self.purpose.extensions().contains(&ext.as_str())
     }
 

@@ -5,6 +5,7 @@
 //! change what the window shows. A tool that edits is one undo step and is
 //! saved like any edit; its arguments are checked before anything changes.
 
+use super::session_user_data::NO_EXPORTS_DIR;
 use ordrumbox_core::SoundChoice;
 use ordrumbox_core::automation::switch_value;
 use ordrumbox_core::json::{Object, Value};
@@ -12,8 +13,8 @@ use ordrumbox_core::names::same_name;
 use ordrumbox_engine::synth_model as model;
 use ordrumbox_engine::synth_preset::tags::Facet;
 use ordrumbox_logic::tools::{
-    Tools, count, find_pattern, find_song, list, object, optional_bool, optional_text, optional_whole, pattern_summary,
-    strings, text, within,
+    Tools, count, find_pattern, find_song, list, object, optional_bool, optional_text, optional_whole, path,
+    pattern_summary, strings, text, within,
 };
 
 use super::Session;
@@ -162,15 +163,15 @@ impl Session {
     /// Where a tool writes `export` of pattern `p` or song `s`: the
     /// exports folder, under the name the window would give.
     pub(super) fn mcp_export_path(&self, export: Export, p: usize, s: usize) -> Result<PathBuf, String> {
-        let dir = self.saving.exports_dir.as_ref().ok_or("no user data folder to export to")?;
+        let dir = self.saving.exports_dir.as_ref().ok_or(NO_EXPORTS_DIR)?;
         let name = self.export_file_name_of(export, p, s).ok_or("nothing to export")?;
         Ok(dir.join(name))
     }
 
     pub(super) fn mcp_import_midi(&mut self, args: &Value) -> Result<Value, String> {
-        let path = text(args, "filePath")?.trim();
+        let file = path(args, "filePath")?;
         let before = self.editor.library().patterns.len();
-        let message = self.import_midi_file(Path::new(path))?;
+        let message = self.import_midi_file(file)?;
         let patterns = self.editor.library().patterns.iter().enumerate().skip(before);
         Ok(object([
             ("message", Value::from(message)),

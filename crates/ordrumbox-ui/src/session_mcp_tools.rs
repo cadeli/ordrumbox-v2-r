@@ -2,11 +2,12 @@
 //! (`session_mcp.rs`) asks each group in turn, and a library tool of
 //! `ordrumbox_logic::tools` answers what no group takes.
 
+use super::session_user_data::NO_EXPORTS_DIR;
 use ordrumbox_core::json::Value;
 use ordrumbox_core::names::same_name;
 use ordrumbox_engine::synth_model as model;
 use ordrumbox_engine::synth_preset::tags::Facet;
-use ordrumbox_logic::tools::{count, find_song, find_track, object, optional_whole, song_json, text, within};
+use ordrumbox_logic::tools::{count, find_song, find_track, object, optional_whole, path, song_json, text, within};
 
 use super::Session;
 use super::session_files::WavSource;
@@ -16,7 +17,6 @@ use crate::{master, returns};
 use ordrumbox_core::steps::MAX_LOOP_COUNT;
 use ordrumbox_dsp::ReturnSettings;
 use ordrumbox_engine::Mode;
-use std::path::Path;
 
 impl Session {
     /// Files: the exports, MIDI import and the projects saved. `Ok(None)` when `name` is not one of them.
@@ -68,7 +68,7 @@ impl Session {
                 Ok(exported(&path, self.message.clone()))
             }
             "importSong" => {
-                let path = Path::new(text(args, "filePath")?.trim());
+                let path = path(args, "filePath")?;
                 self.message = self.import_song(path)?;
                 Ok(object([("message", Value::from(self.message.clone()))]))
             }
@@ -172,7 +172,7 @@ impl Session {
             }
             "addSampleToKit" => {
                 let k = self.mcp_kit(args)?;
-                let (sample, message) = self.kits.add_sample(k, Path::new(text(args, "filePath")?.trim()))?;
+                let (sample, message) = self.kits.add_sample(k, path(args, "filePath")?)?;
                 self.kits_changed_told(message)?;
                 let added = &self.kits.kits()[k].samples[sample];
                 Ok(object([
@@ -183,26 +183,26 @@ impl Session {
             }
             "replaceKitSample" => {
                 let k = self.mcp_kit(args)?;
-                let path = text(args, "samplePath")?.trim();
-                let sample = self.kits.kits()[k].samples.iter().position(|s| s.path == path);
-                let sample =
-                    sample.ok_or_else(|| format!("No sample \"{path}\" in that kit (listKitSamples gives them)"))?;
-                let message = self.kits.replace_sample(k, sample, Path::new(text(args, "filePath")?.trim()))?;
+                let sample_path = text(args, "samplePath")?.trim();
+                let sample = self.kits.kits()[k].samples.iter().position(|s| s.path == sample_path);
+                let sample = sample
+                    .ok_or_else(|| format!("No sample \"{sample_path}\" in that kit (listKitSamples gives them)"))?;
+                let message = self.kits.replace_sample(k, sample, path(args, "filePath")?)?;
                 let told = self.kits_changed_told(message)?;
                 Ok(object([("message", Value::from(told))]))
             }
             "importKitFolder" => {
-                let (k, message) = self.kits.import_folder(Path::new(text(args, "folderPath")?.trim()))?;
+                let (k, message) = self.kits.import_folder(path(args, "folderPath")?)?;
                 self.mcp_kit_added(k, message)
             }
             "loadKitMapping" => {
-                let (k, message) = self.kits.load_mapping(Path::new(text(args, "filePath")?.trim()))?;
+                let (k, message) = self.kits.load_mapping(path(args, "filePath")?)?;
                 self.mcp_kit_added(k, message)
             }
             "exportKitMapping" => {
                 let k = self.mcp_kit(args)?;
                 let name = self.kits.mapping_file_name(k).ok_or("nothing to export")?;
-                let path = self.saving.exports_dir.as_ref().ok_or("no user data folder to export to")?.join(name);
+                let path = self.saving.exports_dir.as_ref().ok_or(NO_EXPORTS_DIR)?.join(name);
                 Ok(exported(&path, self.kits.export_mapping(k, &path)?))
             }
             _ => return Ok(None),

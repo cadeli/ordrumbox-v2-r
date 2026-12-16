@@ -78,7 +78,7 @@ fn chosen_dir_in(default: &Path) -> Result<Option<PathBuf>, String> {
     let Some(text) = read_if_present(&path)? else {
         return Ok(None);
     };
-    let value = json::parse(&text).map_err(|e| format!("{}: {e}", path.display()))?;
+    let value = json::parse(&text).map_err(|e| failed_at(&path, e))?;
     let dir = value
         .get(LOCATION_KEY)
         .and_then(json::Value::as_str)
@@ -101,7 +101,7 @@ fn read_if_present(path: &Path) -> Result<Option<String>, String> {
     match fs::read_to_string(path) {
         Ok(text) => Ok(Some(text)),
         Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
-        Err(e) => Err(format!("{}: {e}", path.display())),
+        Err(e) => Err(failed_at(path, e)),
     }
 }
 
@@ -114,8 +114,8 @@ pub fn is_project_file(path: &Path) -> Result<bool, String> {
 /// The JSON of the file at `path` (the MCP endpoint file, `mcp.json`, for
 /// one); an error naming it when it is missing or cannot be read or parsed.
 pub fn load_json(path: &Path) -> Result<json::Value, String> {
-    let text = fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    json::parse(&text).map_err(|e| format!("{}: {e}", path.display()))
+    let text = fs::read_to_string(path).map_err(|e| failed_at(path, e))?;
+    json::parse(&text).map_err(|e| failed_at(path, e))
 }
 
 /// `a` and `b` are the same folder (compared as written when one cannot be resolved).
@@ -139,13 +139,13 @@ fn choose_dir_in(default: &Path, dir: &Path) -> Result<(), String> {
         return match fs::remove_file(&path) {
             Ok(()) => Ok(()),
             Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(()),
-            Err(e) => Err(format!("{}: {e}", path.display())),
+            Err(e) => Err(failed_at(&path, e)),
         };
     }
     let text = dir.to_str().ok_or_else(|| format!("{}: not a UTF-8 path, cannot be noted", dir.display()))?;
     let mut record = json::Object::new();
     record.insert(LOCATION_KEY, json::Value::from(text));
-    write_atomic(&path, json::Value::Object(record).to_file_text()).map_err(|e| format!("{}: {e}", path.display()))
+    write_atomic(&path, json::Value::Object(record).to_file_text()).map_err(|e| failed_at(&path, e))
 }
 
 /// Where WAV exports go: `exports` in the user data folder (next to the
@@ -207,7 +207,7 @@ pub fn load_settings(path: &Path) -> Result<json::Object, String> {
         return Ok(json::Object::new());
     };
     json::parse(&text)
-        .map_err(|e| format!("{}: {e}", path.display()))?
+        .map_err(|e| failed_at(path, e))?
         .as_object()
         .cloned()
         .ok_or_else(|| format!("{}: not a JSON object", path.display()))
@@ -255,21 +255,46 @@ pub fn saved_synths_path() -> Option<PathBuf> {
 
 /// The synth presets of a presets file, if there is one (an unreadable file is an error).
 pub fn load_synths(path: &Path) -> Result<Option<SynthPresets>, String> {
+    load_present(path, |text| json::parse(text).map_err(|e| e.to_string()).and_then(|v| SynthPresets::from_json(&v)))
+}
+
+/// The file at `path` read by `read`: `None` when there is no such file, the
+/// path in the message of one that cannot be read.
+fn load_present<T, E: std::fmt::Display>(
+    path: &Path,
+    read: impl FnOnce(&str) -> Result<T, E>,
+) -> Result<Option<T>, String> {
     let Some(text) = read_if_present(path)? else {
         return Ok(None);
     };
-    json::parse(&text)
-        .map_err(|e| e.to_string())
-        .and_then(|v| SynthPresets::from_json(&v))
-        .map(Some)
-        .map_err(|e| format!("{}: {e}", path.display()))
+    read(&text).map(Some).map_err(|e| failed_at(path, e))
+}
+
+/// The name of the file at `path`, as a message shows it (empty when the
+/// path has none).
+#[must_use]
+pub fn shown_file_name(path: &Path) -> String {
+    path.file_name().unwrap_or_default().to_string_lossy().into_owned()
+}
+
+/// The extension of `path`, in lower case (empty when it has none): what
+/// tells a file's kind, whatever its case.
+#[must_use]
+pub fn extension(path: &Path) -> String {
+    path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default()
 }
 
 /// The message of a file that could not be read or written: `what`, the
 /// file, then why (`not exported: /a/b.wav: …`).
 #[must_use]
 pub fn failed(what: &str, path: &Path, e: impl std::fmt::Display) -> String {
-    format!("{what}: {}: {e}", path.display())
+    format!("{what}: {}", failed_at(path, e))
+}
+
+/// Why the file at `path` could not be read or written, after its path.
+#[must_use]
+pub fn failed_at(path: &Path, e: impl std::fmt::Display) -> String {
+    format!("{}: {e}", path.display())
 }
 
 /// Write a presets file (the synth editor's export).
@@ -298,14 +323,7 @@ pub fn sample_path(dir: &Path, url: &str) -> Option<PathBuf> {
 /// The saved kits, if there are some, with the kits and samples skipped (to
 /// be shown). An unreadable file is an error.
 pub fn load_kits(path: &Path) -> Result<Option<KitsRead>, String> {
-    let Some(text) = read_if_present(path)? else {
-        return Ok(None);
-    };
-    json::parse(&text)
-        .map_err(|e| e.to_string())
-        .and_then(|v| kits_from_json(&v))
-        .map(Some)
-        .map_err(|e| format!("{}: {e}", path.display()))
+    load_present(path, |text| json::parse(text).map_err(|e| e.to_string()).and_then(|v| kits_from_json(&v)))
 }
 
 /// Write the kits (through a temporary file).
@@ -387,10 +405,7 @@ const PRIVATE_MODE: u32 = 0o600;
 /// shown). A file that cannot be read or parsed is an error (the caller must
 /// not overwrite it).
 pub fn load(path: &Path) -> Result<Option<(Library, LoadReport)>, String> {
-    let Some(text) = read_if_present(path)? else {
-        return Ok(None);
-    };
-    Library::parse(&text).map(Some).map_err(|e| format!("{}: {e}", path.display()))
+    load_present(path, Library::parse)
 }
 
 /// Write `library` to `path` through a temporary file, so a crash never
