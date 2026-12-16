@@ -138,7 +138,7 @@ pub fn import(file_name: &str, bytes: &[u8], roots: &[(String, f64)]) -> Result<
     let midi = smf::parse(bytes);
     let notes = midi.note_ons();
     if notes.is_empty() {
-        return Err("No MIDI notes found in file".into());
+        return Err("no MIDI notes found in file".into());
     }
     // A set top bit means SMPTE frames, which this import does not convert.
     let division = midi.header.division;
@@ -190,7 +190,7 @@ pub fn import(file_name: &str, bytes: &[u8], roots: &[(String, f64)]) -> Result<
         defs.push(TrackDef { name: (*id).to_owned(), notes, base_note });
     }
     if defs.is_empty() {
-        return Err("No matching instruments found in MIDI file".into());
+        return Err("no matching instruments found in MIDI file".into());
     }
 
     let base_name = strip_midi_extension(file_name);

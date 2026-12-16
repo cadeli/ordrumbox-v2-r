@@ -269,7 +269,7 @@ pub fn export(
     // The signature: beats a measure, a quarter note a beat, 24 clocks a beat, 8 32nds a quarter.
     let mut tempo = meta(0, META_TIME_SIGNATURE, &[signature_beats(pattern.beat_count()), 0x02, 0x18, 0x08]);
     tempo.extend(meta(0, META_TEMPO, &us.to_be_bytes()[1..]));
-    tempo.extend(meta(0, META_TRACK_NAME, b"orDrumbox Pattern"));
+    tempo.extend(meta(0, META_TRACK_NAME, pattern.display_name().as_bytes()));
     tempo.extend(meta(0, META_TEXT, SIGNATURE.as_bytes()));
     bytes.extend(track_chunk(tempo));
     for chunk in chunks {

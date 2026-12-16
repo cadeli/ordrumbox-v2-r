@@ -570,7 +570,7 @@ fn midi_import_is_one_step() {
     assert_eq!(e.history().next_undo(), Some("Import MIDI file"));
     e.undo();
     assert_eq!(e.library().patterns.len(), 1);
-    assert_eq!(e.import_midi("x.mid", b"nothing", &[]), Err("No MIDI notes found in file".into()));
+    assert_eq!(e.import_midi("x.mid", b"nothing", &[]), Err("no MIDI notes found in file".into()));
 }
 
 #[test]

@@ -350,7 +350,7 @@ fn a_pattern_built_in_the_grid_is_saved_reloaded_and_exported() {
     let file = smf::parse(&bytes);
     assert_eq!((file.header.format, file.header.track_count, file.header.division), (1, 2, PPQN));
     let names: Vec<Option<&str>> = file.track_names.iter().map(Option::as_deref).collect();
-    assert_eq!(names, [Some("orDrumbox Pattern"), Some("SNARE")]);
+    assert_eq!(names, [Some(pattern.display_name()), Some("SNARE")], "the tempo track has the pattern's name");
     let meta = |kind: u8| {
         file.tracks[0].iter().find_map(|e| match &e.kind {
             smf::EventKind::Meta { meta_type: Some(t), data } if *t == kind => Some(data.clone()),

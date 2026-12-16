@@ -1395,3 +1395,7 @@ is sized so its advance fills the cell (`Face::by_advance`), the pixel font stil
 (`Face::by_capital`). A character the smooth font lacks (`µ`) is drawn by the pixel font. `$ORDRUMBOX_FONT` is used
 at every size. Long texts are spaced `font::READING_LINE` (12) per line: notices and the modal's lines were 11, the
 demo browser's already 12. `AGENTS.md` now accepts OFL fonts from Google Fonts. No snapshot changed.
+
+The tempo track of an exported MIDI file is named after the pattern instead of "orDrumbox Pattern" (the
+signature text event still says which program wrote it), and the MIDI import's refusals start lower case like the
+editor's other messages ("no MIDI notes found in file"). `midi_rust.txt` was written again.
