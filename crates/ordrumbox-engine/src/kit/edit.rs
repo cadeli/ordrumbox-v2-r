@@ -145,20 +145,32 @@ impl KitSample {
                 self.hold_ms = value;
                 message
             }
-            SampleField::Reverse if is_on(value) != self.reverse => {
-                self.reverse = is_on(value);
-                Some(format!("{}: reverse {}", self.display_name, on_off(self.reverse)))
-            }
-            SampleField::Gate if is_on(value) != self.gated => {
-                self.gated = is_on(value);
-                Some(format!("{}: follow note length {}", self.display_name, on_off(self.gated)))
-            }
-            SampleField::Loop if is_on(value) != self.looping => {
-                self.looping = is_on(value);
-                Some(format!("{}: loop {}", self.display_name, on_off(self.looping)))
-            }
+            SampleField::Reverse | SampleField::Gate | SampleField::Loop => self.set_switch(field, is_on(value)),
             _ => None,
         }
+    }
+
+    /// Switch `field` (reverse, gate or loop) set to `on`; the message when
+    /// it changed.
+    fn set_switch(&mut self, field: SampleField, on: bool) -> Option<String> {
+        let (switch, what) = match field {
+            SampleField::Reverse => (&mut self.reverse, "reverse"),
+            SampleField::Gate => (&mut self.gated, "follow note length"),
+            SampleField::Loop => (&mut self.looping, "loop"),
+            SampleField::Gain
+            | SampleField::Transpose
+            | SampleField::Decay
+            | SampleField::Start
+            | SampleField::End
+            | SampleField::LoopStart
+            | SampleField::LoopEnd
+            | SampleField::Attack
+            | SampleField::Hold => return None,
+        };
+        if std::mem::replace(switch, on) == on {
+            return None;
+        }
+        Some(format!("{}: {what} {}", self.display_name, on_off(on)))
     }
 
     /// Set the instrument the sample is, an id of the catalog (another is no
