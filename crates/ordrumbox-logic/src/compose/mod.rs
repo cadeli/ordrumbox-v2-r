@@ -297,7 +297,7 @@ pub fn line_rng(track: &Track, salt: u64, rng: &mut Rng) -> Rng {
     if let Some(seed) = track.compose_seed.get() {
         Rng::new(u64::from(seed).wrapping_mul(1_000_003).wrapping_add(salt))
     } else {
-        Rng::new((rng.next_f64() * 9_007_199_254_740_992.0) as u64)
+        Rng::new(rng.next_u64())
     }
 }
 

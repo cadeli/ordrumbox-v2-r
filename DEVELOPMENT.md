@@ -239,6 +239,10 @@ Each change of behaviour, with the snapshots it rewrote, or "No snapshot changed
 says what was true when it was written; when a later change undoes part of it, that part is taken out of it, so that
 no two entries contradict each other.
 
+A compose line without a seed of its own draws its random source from the generator's whole next number
+(`compose::line_rng`, `Rng::next_u64`), instead of its 53 upper bits, a number kept from JavaScript: the lines
+composed with no seed differ. Rewrote `ordrumbox-logic/tests/fixtures/compose_rust.txt` and `generators_rust.txt`.
+
 The synth's drive (`filter.drive`, `ordrumbox-dsp/src/synth/drive.rs`) has two stages. Before the filter, a soft
 clipper (a rational `tanh`) driven by `16^drive`, up to +24 dB; after it, a lighter and lopsided one (`4^drive`, even
 harmonics) and a DC blocker at 10 Hz. Each stage holds a signal at 0.5 where it is, and is mixed with the dry signal
