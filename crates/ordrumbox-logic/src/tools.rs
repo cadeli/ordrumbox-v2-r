@@ -362,7 +362,7 @@ impl Tools<'_> {
     fn set_bpm(&mut self, args: &Value) -> Result<Value, String> {
         let asked = number(args, "bpm")?;
         // As the tempo field: whole, inside the bounds.
-        let bpm = clamp_bpm(asked.round());
+        let bpm = clamp_bpm(asked.round()).ok_or_else(|| format!("bpm: {asked} is not a number"))?;
         self.editor.set_bpm(bpm, UndoStep::Own);
         let mut answer = object([("bpm", Value::from(bpm))]);
         if bpm != asked

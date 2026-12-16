@@ -100,7 +100,7 @@ pub struct TrackStrip {
     pub(crate) back: Rect,
     pub(crate) name: Rect,
     /// The knobs, in the order of [`TRACK_KNOBS`].
-    pub(crate) knobs: [Rect; 3],
+    pub(crate) knobs: [Rect; TRACK_KNOBS.len()],
     pub(crate) mute: Rect,
     pub(crate) solo: Rect,
     /// An LED per effect, in the order of `editors::FX_DEFS`.
@@ -118,6 +118,9 @@ pub struct ReturnStrip {
     pub(crate) fader: Rect,
 }
 
+/// The master strip's knobs: its pre-gain, then the compressor's, then the filters'.
+const MASTER_KNOB_COUNT: usize = 1 + output::COMPRESSOR.len() + output::FILTERS.len();
+
 /// Where the master's parts are.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct MasterStrip {
@@ -127,7 +130,7 @@ pub struct MasterStrip {
     pub(crate) fader_back: Rect,
     pub(crate) name: Rect,
     /// Pre-gain, the compressor's six knobs, the two filters.
-    pub(crate) knobs: [Rect; 9],
+    pub(crate) knobs: [Rect; MASTER_KNOB_COUNT],
     pub(crate) bypass: Rect,
     pub(crate) curve: Rect,
     pub(crate) fader: Rect,

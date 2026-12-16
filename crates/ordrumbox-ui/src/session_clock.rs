@@ -3,7 +3,7 @@
 //! MIDI controls mute.
 
 use ordrumbox_core::num;
-use ordrumbox_core::song::{MAX_BPM, MIN_BPM, clamp_bpm};
+use ordrumbox_core::song::{MAX_BPM, MIN_BPM, playing_bpm};
 
 use super::Session;
 
@@ -27,7 +27,7 @@ impl Session {
         }
         self.followed.tempo_outside = outside;
         if let Some(bpm) = outside {
-            let (clock, used) = (num::text(bpm), num::text(clamp_bpm(bpm)));
+            let (clock, used) = (num::text(bpm), num::text(playing_bpm(bpm)));
             self.message = format!("clock tempo {clock} outside {MIN_BPM}–{MAX_BPM}: plays at {used}");
         }
     }

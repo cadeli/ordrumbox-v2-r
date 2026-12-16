@@ -28,9 +28,17 @@ pub const DEFAULT_BPM: f64 = 120.0;
 /// past it is left out, and the load says so.
 pub const MAX_LOADED_MEASURES: f64 = 10_000.0;
 
-/// `bpm` inside [`MIN_BPM`]–[`MAX_BPM`].
-pub fn clamp_bpm(bpm: f64) -> f64 {
-    bpm.clamp(MIN_BPM, MAX_BPM)
+/// `bpm` inside [`MIN_BPM`]–[`MAX_BPM`]; `None` when it is not a number.
+#[must_use]
+pub fn clamp_bpm(bpm: f64) -> Option<f64> {
+    bpm.is_finite().then(|| bpm.clamp(MIN_BPM, MAX_BPM))
+}
+
+/// The tempo `bpm` plays at: inside [`MIN_BPM`]–[`MAX_BPM`], [`DEFAULT_BPM`]
+/// when it is not a number.
+#[must_use]
+pub fn playing_bpm(bpm: f64) -> f64 {
+    clamp_bpm(bpm).unwrap_or(DEFAULT_BPM)
 }
 
 /// A tempo read from a file: a number or a numeric string (`"140"`), the
@@ -435,6 +443,13 @@ fn clip_number(clip: &Object, key: &str, at: &str, valid: fn(f64) -> bool, issue
 mod tests {
     use super::*;
     use crate::json;
+
+    #[test]
+    fn a_tempo_is_brought_inside_the_bounds_and_not_a_number_is_none() {
+        assert_eq!((clamp_bpm(5.0), clamp_bpm(140.0), clamp_bpm(900.0)), (Some(MIN_BPM), Some(140.0), Some(MAX_BPM)));
+        assert_eq!(clamp_bpm(f64::NAN), None);
+        assert_eq!(playing_bpm(f64::INFINITY), DEFAULT_BPM);
+    }
 
     fn ids(list: &[&str]) -> HashSet<String> {
         list.iter().map(|s| (*s).to_owned()).collect()

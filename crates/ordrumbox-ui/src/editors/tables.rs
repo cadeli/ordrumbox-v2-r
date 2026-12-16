@@ -6,9 +6,12 @@ use ordrumbox_engine::kit::edit::SampleField;
 
 use ordrumbox_core::arp::MAX_OCTAVES;
 use ordrumbox_core::note::{MAX_LENGTH_STEPS, MAX_SHIFT_STEPS, MIN_EDIT_LENGTH_STEPS};
+use ordrumbox_core::pattern::GROOVE_AMOUNT_RANGE;
+use ordrumbox_core::track;
 use ordrumbox_core::track::{
-    COMP_ATTACK_MS_RANGE, COMP_RATIO_RANGE, COMP_RELEASE_MS_RANGE, COMP_THRESHOLD_DB_RANGE, DUCK_RELEASE_MS_RANGE,
-    MAX_CHOKE_GROUPS, MAX_STEPS_PER_BEAT,
+    COMP_ATTACK_MS_RANGE, COMP_RATIO_RANGE, COMP_RELEASE_MS_RANGE, COMP_THRESHOLD_DB_RANGE, DELAY_FEEDBACK_RANGE,
+    DUCK_RELEASE_MS_RANGE, MAX_CHOKE_GROUPS, MAX_FILTER_FREQ, MAX_FILTER_Q, MAX_STEPS_PER_BEAT, MIN_FILTER_FREQ,
+    MIN_FILTER_Q,
 };
 use ordrumbox_core::{DelayType, FilterType, Groove, LineSeed, Note, ReverbType, SaturationType};
 use ordrumbox_engine::kit::edit::{ATTACK_RANGE, DECAY_RANGE, GAIN_RANGE, HOLD_RANGE, TRANSPOSE_RANGE};
@@ -261,7 +264,7 @@ pub(super) const fn count(key: &'static str, label: &'static str, min: f64, max:
 pub const FX_KNOBS: [Prop; 15] = [
     prop("reverbMix", "Mix", 0.0, 1.0, 0.01, Format::Plain),
     prop("delayMix", "Mix", 0.0, 1.0, 0.01, Format::Plain),
-    prop("delayFeedback", "Feedback", 0.0, 0.95, 0.01, Format::Plain),
+    prop("delayFeedback", "Feedback", DELAY_FEEDBACK_RANGE.0, DELAY_FEEDBACK_RANGE.1, 0.01, Format::Plain),
     prop("saturationMix", "Mix", 0.0, 1.0, 0.01, Format::Plain),
     prop("bitcrush", "Crush", 0.0, 1.0, 0.01, Format::Plain),
     prop("hardClip", "Clip", 0.0, 1.0, 0.01, Format::Plain),
@@ -277,11 +280,12 @@ pub const FX_KNOBS: [Prop; 15] = [
 ];
 
 /// The settings an LFO also moves, in their tables: the filter's, then the knob bar's.
-const CUTOFF: Prop = prop("filterCutoff", "Cutoff", 20.0, 20_000.0, 1.0, Format::Freq);
-const RESONANCE: Prop = prop("filterQ", "Q", 0.707, 18.707, 0.01, Format::Fixed2);
-const VOLUME: Prop = prop("volume", "Volume", 0.0, 1.0, 0.01, Format::Percent);
-const PAN: Prop = prop("pan", "Pan", -1.0, 1.0, 0.01, Format::Fmt);
-const TRANSPOSE: Prop = prop("transpose", "Transpose", -24.0, 24.0, 1.0, Format::SignedPlain);
+const CUTOFF: Prop = prop("filterCutoff", "Cutoff", MIN_FILTER_FREQ, MAX_FILTER_FREQ, 1.0, Format::Freq);
+const RESONANCE: Prop = prop("filterQ", "Q", MIN_FILTER_Q, MAX_FILTER_Q, 0.01, Format::Fixed2);
+const VOLUME: Prop = prop("volume", "Volume", track::VOLUME_RANGE.0, track::VOLUME_RANGE.1, 0.01, Format::Percent);
+const PAN: Prop = prop("pan", "Pan", track::PAN_RANGE.0, track::PAN_RANGE.1, 0.01, Format::Fmt);
+const TRANSPOSE: Prop =
+    prop("transpose", "Transpose", track::TRANSPOSE_RANGE.0, track::TRANSPOSE_RANGE.1, 1.0, Format::SignedPlain);
 
 /// Labels of the effect rows that are not knobs: an effect's type is
 /// "Type"; a switch or a select shows its [`switch_label`]; a key with no
@@ -379,8 +383,10 @@ pub const GENERATION_COMPOSE: [Prop; 7] = [
 /// The loop tab.
 pub const LOOP_PROPS: [Prop; 3] = [
     count("stepsPerBeat", "Steps per Beat", 1.0, MAX_STEPS_PER_BEAT as f64, Format::Plain),
+    // The knob stops at 128 steps; a file or a tool may set a loop up to
+    // `track::MAX_LOOP_STEPS`.
     count("loopLength", "Loop Length", 1.0, 128.0, Format::Plain),
-    prop("grooveAmount", "Amount", 0.0, 1.0, 0.01, Format::Plain),
+    prop("grooveAmount", "Amount", GROOVE_AMOUNT_RANGE.0, GROOVE_AMOUNT_RANGE.1, 0.01, Format::Plain),
 ];
 
 /// The titles of the note editor's cards after the note's own, one a group of [`NOTE_GROUPS`].

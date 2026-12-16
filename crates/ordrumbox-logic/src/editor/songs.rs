@@ -325,8 +325,8 @@ impl Editor {
         let desc = format!("Set \"{}\"", self.library.songs[s].name);
         self.edit_songs(desc, None, |songs| {
             let song = &mut songs[s];
-            if let Some(bpm) = bpm.filter(|b| b.is_finite()) {
-                song.bpm = clamp_bpm(bpm);
+            if let Some(bpm) = bpm.and_then(clamp_bpm) {
+                song.bpm = bpm;
             }
             if let Some(description) = description {
                 description.clone_into(&mut song.description);
@@ -343,10 +343,7 @@ impl Editor {
     /// Whether it changed.
     pub fn set_song_bpm(&mut self, s: usize, bpm: f64, undo: UndoStep) -> bool {
         let Some(song) = self.library.songs.get(s) else { return false };
-        let bpm = clamp_bpm(bpm);
-        if !bpm.is_finite() || bpm == song.bpm {
-            return false;
-        }
+        let Some(bpm) = clamp_bpm(bpm).filter(|bpm| *bpm != song.bpm) else { return false };
         let desc = format!("Set \"{}\" BPM → {}", song.name, bpm);
         let coalesce = undo.join_key(|| format!("song:{s}:bpm"));
         self.edit_songs_coalesced(desc, None, coalesce, |songs| songs[s].bpm = bpm);

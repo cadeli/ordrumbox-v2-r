@@ -168,12 +168,12 @@ json_record! {
 
 /// The bounds of the numeric settings an edit clamps to.
 const VALUE_RANGES: [(&str, f64, f64); 50] = [
-    ("volume", 0.0, 1.0),
-    ("pan", -1.0, 1.0),
-    ("transpose", -24.0, 24.0),
+    ("volume", VOLUME_RANGE.0, VOLUME_RANGE.1),
+    ("pan", PAN_RANGE.0, PAN_RANGE.1),
+    ("transpose", TRANSPOSE_RANGE.0, TRANSPOSE_RANGE.1),
     ("beatCount", 1.0, MAX_BEATS as f64),
     ("stepsPerBeat", 1.0, MAX_STEPS_PER_BEAT as f64),
-    ("loopLength", 0.0, 1024.0),
+    ("loopLength", 0.0, MAX_LOOP_STEPS),
     ("chokeGroup", 1.0, MAX_CHOKE_GROUPS as f64),
     ("grooveAmount", GROOVE_AMOUNT_RANGE.0, GROOVE_AMOUNT_RANGE.1),
     ("filterCutoff", MIN_FILTER_FREQ, MAX_FILTER_FREQ),
@@ -182,7 +182,7 @@ const VALUE_RANGES: [(&str, f64, f64); 50] = [
     ("reverbMix", 0.0, 1.0),
     ("delayBeats", 0.0, 4.0),
     ("delayMix", 0.0, 1.0),
-    ("delayFeedback", 0.0, 0.95),
+    ("delayFeedback", DELAY_FEEDBACK_RANGE.0, DELAY_FEEDBACK_RANGE.1),
     ("echoSend", 0.0, 1.0),
     ("reverbSend", 0.0, 1.0),
     ("saturationMix", 0.0, 1.0),
@@ -278,6 +278,15 @@ pub const MAX_CHOKE_GROUPS: i32 = 8;
 pub const MAX_STEPS_PER_BEAT: i32 = 8;
 /// Steps per beat of a new track: the usual sixteenth-note grid.
 pub const DEFAULT_STEPS_PER_BEAT: i32 = 4;
+/// The bounds of a track's volume, its pan (left to right) and its
+/// transposition in semitones.
+pub const VOLUME_RANGE: (f64, f64) = (0.0, 1.0);
+pub const PAN_RANGE: (f64, f64) = (-1.0, 1.0);
+pub const TRANSPOSE_RANGE: (f64, f64) = (-24.0, 24.0);
+/// The bounds of the delay's feedback: under 1, so that the echoes die out.
+pub const DELAY_FEEDBACK_RANGE: (f64, f64) = (0.0, 0.95);
+/// The longest loop a track's `loopLength` may set, in steps.
+pub const MAX_LOOP_STEPS: f64 = 1024.0;
 /// Lowest frequency a filter cutoff can take, in Hz.
 pub const MIN_FILTER_FREQ: f64 = 20.0;
 /// Highest frequency a filter cutoff can take, in Hz.

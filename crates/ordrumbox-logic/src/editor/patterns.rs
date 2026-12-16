@@ -141,7 +141,7 @@ impl Editor {
     /// not a number sets the default 120). Joined (`undo`), a run of changes
     /// is one step. Whether it changed.
     pub fn set_bpm(&mut self, bpm: f64, undo: UndoStep) -> bool {
-        let bpm = if bpm.is_finite() && bpm != 0.0 { clamp_bpm(bpm) } else { DEFAULT_BPM };
+        let bpm = clamp_bpm(bpm).filter(|_| bpm != 0.0).unwrap_or(DEFAULT_BPM);
         let before = self.library.bpm;
         if bpm == before {
             return false;

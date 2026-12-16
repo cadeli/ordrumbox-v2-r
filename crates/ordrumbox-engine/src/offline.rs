@@ -7,7 +7,7 @@ use std::borrow::Cow;
 use std::sync::Arc;
 
 use ordrumbox_core::steps::TICK;
-use ordrumbox_core::{Library, LoopVariation, Rng, Scales, song::BEATS_PER_MEASURE, song::clamp_bpm};
+use ordrumbox_core::{Library, LoopVariation, Rng, Scales, song::BEATS_PER_MEASURE, song::playing_bpm};
 
 use crate::controller::{Controller, Mode};
 use crate::engine::HostMix;
@@ -115,7 +115,7 @@ fn pattern_length(library: &Library, index: usize, loops: u32, rate: u32) -> Opt
     let pattern = library.patterns.get(index)?;
     let ticks = f64::from(pattern.beat_count()) * f64::from(TICK) * f64::from(loops.max(1));
     // Positive and far below `usize::MAX`: the cast is exact.
-    Some(exact_frames(ticks, clamp_bpm(library.bpm), rate).floor() as usize)
+    Some(exact_frames(ticks, playing_bpm(library.bpm), rate).floor() as usize)
 }
 
 /// Frames song `index` lasts, `None` without a playable clip.
@@ -127,7 +127,7 @@ fn song_length(library: &Library, index: usize, rate: u32) -> Option<usize> {
     let measures = song.length_measures().max(1.0);
     let ticks = (measures * f64::from(BEATS_PER_MEASURE) * f64::from(TICK)).ceil();
     // Positive and far below `usize::MAX`: the cast is exact.
-    Some(exact_frames(ticks, clamp_bpm(song.bpm), rate).ceil() as usize)
+    Some(exact_frames(ticks, playing_bpm(song.bpm), rate).ceil() as usize)
 }
 
 /// Pattern `index` played `loops` times; `before_pass`

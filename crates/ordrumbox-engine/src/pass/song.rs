@@ -5,7 +5,7 @@
 use std::collections::HashMap;
 
 use ordrumbox_core::automation;
-use ordrumbox_core::song::clamp_bpm;
+use ordrumbox_core::song::playing_bpm;
 use ordrumbox_core::steps::TICK;
 use ordrumbox_core::{Hit, Hits, Pattern, Rng, Scales, Song, expand_hits};
 use ordrumbox_dsp::SynthPatch;
@@ -74,7 +74,7 @@ pub fn build_song_pass(
     context: SongContext<'_>,
 ) -> Pass {
     let span = (measure * u64::from(SONG_PASS_TICKS), SONG_PASS_TICKS);
-    build_song_pass_at(song, span, rng, cache, context, clamp_bpm(song.bpm))
+    build_song_pass_at(song, span, rng, cache, context, playing_bpm(song.bpm))
 }
 
 /// The ticks `(first_tick, ticks)` of `song` as a pass, at tempo `bpm`: a

@@ -14,6 +14,7 @@ use crate::json::{Object, Value};
 use crate::names::normalize_name;
 use crate::record::Issue;
 use crate::rng::Rng;
+use crate::song::{MAX_BPM, MIN_BPM};
 
 /// A drum part of a style: how one track (KICK, SNARE, CHH…) plays.
 #[derive(Debug, Clone, PartialEq)]
@@ -354,7 +355,7 @@ fn read_style(name: &str, style: &Object, at: &str, issues: &mut Vec<Issue>) -> 
         s.swing_amount = number(swing, "amount", &at, (0.0, 1.0), s.swing_amount, issues);
         s.swing_resolution = integer(swing, "resolution", &at, STEPS_PER_BEAT, s.swing_resolution, issues);
     }
-    let tempo = list(style, "tempo", at, issues, |v| v.as_f64().filter(|n| (20.0..=300.0).contains(n)));
+    let tempo = list(style, "tempo", at, issues, |v| v.as_f64().filter(|n| (MIN_BPM..=MAX_BPM).contains(n)));
     match tempo.as_slice() {
         [] => {}
         [low, high] if low <= high => s.tempo = (*low, *high),

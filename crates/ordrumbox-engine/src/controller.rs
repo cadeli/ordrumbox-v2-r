@@ -13,7 +13,7 @@
 use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex};
 
-use ordrumbox_core::song::clamp_bpm;
+use ordrumbox_core::song::playing_bpm;
 use ordrumbox_core::{AutomationTarget, Library, LoopVariation, Rng, Scales, Track};
 use ordrumbox_dsp::{MasterSettings, ReturnSettings};
 
@@ -344,7 +344,7 @@ impl Controller {
             Mode::Pattern(_) => library.bpm,
             Mode::Song(s) => library.songs.get(s).map_or(library.bpm, |song| song.bpm),
         };
-        self.tempo.unwrap_or_else(|| clamp_bpm(own))
+        self.tempo.unwrap_or_else(|| playing_bpm(own))
     }
 
     /// The ticks of a song that play in a loop, or `None` to play on to the

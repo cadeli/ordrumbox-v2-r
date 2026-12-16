@@ -56,8 +56,7 @@ impl Session {
     /// The tempo a followed MIDI clock plays at, inside the tempo bounds
     /// (`None` when no clock is followed, or before it was seen).
     pub(super) fn clock_bpm(&self) -> Option<f64> {
-        let host = self.playback.host()?;
-        Some(ordrumbox_core::song::clamp_bpm(host.bpm.round()))
+        ordrumbox_core::song::clamp_bpm(self.playback.host()?.bpm.round())
     }
 
     /// The tempo the tracks play at: the followed clock's, else what
@@ -75,7 +74,7 @@ impl Session {
     /// Set the tempo shown (the song's, else the library's) to `bpm`, whole
     /// and inside the tempo bounds; a run of changes is one undo step.
     pub(super) fn set_tempo(&mut self, bpm: f64) {
-        let bpm = ordrumbox_core::song::clamp_bpm(bpm.round());
+        let Some(bpm) = ordrumbox_core::song::clamp_bpm(bpm.round()) else { return };
         let changed = match self.tempo_song() {
             Some(s) => self.editor.set_song_bpm(s, bpm, UndoStep::Joined),
             None => self.editor.set_bpm(bpm, UndoStep::Joined),

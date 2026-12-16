@@ -3,7 +3,7 @@
 //! given while stopped.
 
 use ordrumbox_core::Library;
-use ordrumbox_core::song::clamp_bpm;
+use ordrumbox_core::song::playing_bpm;
 
 use super::link::{Command, Snapshot, lock};
 use super::{Controller, CueKey, Mode, TEMPO_EPSILON};
@@ -30,7 +30,7 @@ impl Controller {
     /// Song Position Pointer). Stopped, it is given a cue: the pass it
     /// would start in, which the engine starts on its own.
     pub(super) fn follow_host(&mut self, library: &Library, host: HostTransport, snapshot: Snapshot) {
-        let bpm = clamp_bpm(host.bpm);
+        let bpm = playing_bpm(host.bpm);
         let new_tempo = self.tempo.is_none_or(|tempo| (tempo - bpm).abs() > TEMPO_EPSILON);
         if new_tempo {
             self.tempo = Some(bpm);
