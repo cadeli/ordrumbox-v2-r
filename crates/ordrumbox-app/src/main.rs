@@ -421,7 +421,7 @@ fn open_window() -> Result<(), Box<dyn std::error::Error>> {
     // No text without it: stop with where it was looked for.
     ordrumbox_ui::load_font()?;
     // One window per data folder: asked before anything is read or written.
-    let Some(instance) = ordrumbox_ui::enter_single_instance() else {
+    let Some(instance) = ordrumbox_ui::enter_single_instance(dialog::ask_yes_no) else {
         return Ok(());
     };
     let event_loop = EventLoop::new()?;

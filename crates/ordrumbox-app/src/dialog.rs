@@ -1,4 +1,5 @@
-//! The system's file dialogs, for what the session asks with a `FileRequest`.
+//! The system's dialogs: the file dialogs, for what the session asks with a
+//! `FileRequest`, and a yes/no question asked before the window opens.
 
 use std::io;
 use std::path::{Path, PathBuf};
@@ -63,4 +64,24 @@ fn run(request: &FileRequest) -> Option<PathBuf> {
             }
         }
     }
+}
+
+/// Ask `question` in a dialog of the system, Yes or No: true for Yes.
+#[cfg(any(windows, target_os = "macos"))]
+pub fn ask_yes_no(question: &str) -> Result<bool, String> {
+    let answer = rfd::MessageDialog::new()
+        .set_level(rfd::MessageLevel::Warning)
+        .set_title("orDrumbox")
+        .set_description(question)
+        .set_buttons(rfd::MessageButtons::YesNo)
+        .show();
+    Ok(answer == rfd::MessageDialogResult::Yes)
+}
+
+/// No dialog to ask in: rfd's, on Linux, needs `zenity`, and answers No when
+/// it is missing, which would stop the program. It goes on, and says so.
+#[cfg(not(any(windows, target_os = "macos")))]
+#[expect(unused_variables, reason = "the question goes unasked: no dialog on this system")]
+pub fn ask_yes_no(question: &str) -> Result<bool, String> {
+    Err("no dialog on this system to ask; mind overwriting its work".into())
 }
