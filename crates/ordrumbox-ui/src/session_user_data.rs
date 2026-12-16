@@ -265,11 +265,7 @@ impl Session {
             self.message = NO_USER_FOLDER.into();
             return;
         };
-        if let Err(e) = std::fs::create_dir_all(&dir) {
-            self.message = format!("{}: {e}", dir.display());
-            return;
-        }
-        self.message = match crate::process::open_with_system(&dir) {
+        self.message = match user_data::open(&dir) {
             Ok(()) => format!("opened {}", dir.display()),
             Err(e) => e,
         };

@@ -1,6 +1,6 @@
-//! The user data folder as a whole: its files backed up to a folder of
-//! their own and restored from one, moved aside before a factory reset or a
-//! restore, copied to another folder chosen in the app.
+//! The user data folder as a whole: shown by the system, its files backed up
+//! to a folder of their own and restored from one, moved aside before a
+//! factory reset or a restore, copied to another folder chosen in the app.
 //!
 //! The user's work is [`FILES`] and [`FOLDERS`]. The rest of the folder is
 //! not: `mcp.json` is the running app's address, `exports/` what the app
@@ -21,6 +21,13 @@ pub const FOLDERS: [&str; 2] = ["samples", "songs"];
 pub const BACKUPS_DIR: &str = "backups";
 /// The start of the name of a backup's folder.
 const BACKUP_PREFIX: &str = "orDrumbox-backup-";
+
+/// Folder `dir` shown by the system (the Finder, the Explorer), made first
+/// when the app has written nothing to it yet.
+pub fn open(dir: &Path) -> Result<(), String> {
+    fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    crate::process::open_with_system(dir)
+}
 
 /// The user's files found in `dir`, by name (a folder's ends in `/`).
 pub fn present(dir: &Path) -> Vec<String> {
