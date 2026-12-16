@@ -1,8 +1,8 @@
 //! Drawing the pattern grid, its lane and the header.
 
+use super::body::Body;
 use super::grid::draw_grid;
 use super::kit::{KitLayout, draw_kit};
-use super::layout::Body;
 use super::{HELP, KIT_HELP, MIXER_HELP, MainView, PLAYING, ROLL_HELP, SONG_HELP, SYNTH_HELP, View};
 use crate::canvas::{Canvas, chars_width, fit};
 use crate::frame::{footer_top, info_line, live_bar_top, margin};

@@ -2,7 +2,8 @@
 //! of its layout for the drawing, the hit tests and the panel's items.
 
 use super::beat_window::BeatWindow;
-use super::layout::{Body, Layout};
+use super::body::Body;
+use super::layout::Layout;
 use crate::scale::Scale;
 use ordrumbox_core::Pattern;
 

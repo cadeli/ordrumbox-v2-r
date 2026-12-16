@@ -179,6 +179,7 @@ pub struct View<'a> {
 }
 
 mod beat_window;
+mod body;
 mod draw;
 mod grid;
 mod grid_place;
@@ -195,6 +196,9 @@ mod row_window;
 mod tests;
 
 pub use beat_window::{BarHold, BeatWindow};
+#[cfg(test)]
+pub use body::TRACK_EDITOR_HEIGHT;
+pub use body::{Body, Shown, TRACK_EDITOR_WIDTH, min_window_size};
 pub use draw::draw;
 pub use grid_place::GridPlace;
 #[cfg(test)]
@@ -205,12 +209,9 @@ pub use header::{
 };
 pub use kit::{KIT_DESC_LINES, KIT_FACTS, KitLayout, KitView};
 pub(crate) use lane::{LaneBars, LaneGeometry, draw_lane, notes_at};
-pub use layout::{
-    Body, LANE_LIST_HEIGHT, Layout, MAX_LANE_SET, MIN_LANE, Shown, Spot, TRACK_EDITOR_WIDTH, min_window_size,
-    page_beats,
-};
+pub use layout::{LANE_LIST_HEIGHT, Layout, MAX_LANE_SET, MIN_LANE, Spot, page_beats};
 #[cfg(test)]
-pub use layout::{MAX_LANE, TRACK_EDITOR_HEIGHT, TrackBox};
+pub use layout::{MAX_LANE, TrackBox};
 pub use live_bar::{
     ARRANGE_TITLE, EVOLVE_LABEL, GATE, GENERATE_TITLE, GenerateControls, LIVE_TITLE, LiveBar, STUTTER_LABEL,
     TRIGGER_GROUPS, led_label_x, live_bar,
