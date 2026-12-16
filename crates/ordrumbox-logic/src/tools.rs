@@ -35,8 +35,6 @@ pub struct Tools<'a> {
     pub rng: &'a mut Rng,
     /// The synth presets a track may play, by key.
     pub synth_presets: &'a [&'a str],
-    /// The range of a note setting, as the note editor allows it.
-    pub note_range: fn(&str) -> Option<(f64, f64)>,
 }
 
 impl Tools<'_> {
@@ -159,8 +157,8 @@ impl Tools<'_> {
     }
 
     /// The note settings of `fields` (every key but the ones in `skip`), by
-    /// their current key, checked: known, of the right type, inside the note
-    /// editor's ranges.
+    /// their current key, checked: known, of the right type, inside
+    /// [`Note::value_range`].
     fn note_fields(&self, fields: &Object, skip: &[&str], at: &str) -> Result<Vec<(&'static str, Value)>, String> {
         let mut checked = Vec::new();
         for (key, value) in fields.iter().filter(|(key, _)| !skip.contains(key)) {
@@ -169,7 +167,7 @@ impl Tools<'_> {
             if Note::default().set_field(key, value) == SetField::WrongType {
                 return Err(format!("{at}.{key}: wrong type ({value})"));
             }
-            if let (Some(n), Some(range)) = (value.as_f64(), (self.note_range)(canonical)) {
+            if let (Some(n), Some(range)) = (value.as_f64(), Note::value_range(canonical)) {
                 within(&format!("{at}.{key}"), n, range)?;
             }
             checked.push((canonical, value.clone()));

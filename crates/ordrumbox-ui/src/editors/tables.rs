@@ -6,7 +6,7 @@ use ordrumbox_engine::kit::edit::SampleField;
 
 use crate::kits::{ATTACK_RANGE, DECAY_RANGE, GAIN_RANGE, HOLD_RANGE, TRANSPOSE_RANGE};
 use ordrumbox_core::arp::MAX_OCTAVES;
-use ordrumbox_core::note::{MAX_LENGTH_STEPS, MAX_SHIFT_STEPS};
+use ordrumbox_core::note::{MAX_LENGTH_STEPS, MAX_SHIFT_STEPS, MIN_EDIT_LENGTH_STEPS};
 use ordrumbox_core::track::{
     COMP_ATTACK_MS_RANGE, COMP_RATIO_RANGE, COMP_RELEASE_MS_RANGE, COMP_THRESHOLD_DB_RANGE, DUCK_RELEASE_MS_RANGE,
     MAX_CHOKE_GROUPS, MAX_STEPS_PER_BEAT,
@@ -392,7 +392,7 @@ pub const NOTE_KNOBS: [(Prop, &str); 4] = [
     (prop("pitch", "Pitch", -24.0, 24.0, 1.0, Format::SignedPlain), "st"),
     (prop("pan", "Pan", -1.0, 1.0, 0.01, Format::Fmt), ""),
     // In steps of the track, as far as a note may last: a logarithmic knob (`note.rs`).
-    (prop(LENGTH_KEY, "Length", MIN_LENGTH_SLIDER, MAX_LENGTH_STEPS, 0.25, Format::Fmt), ""),
+    (prop(LENGTH_KEY, "Length", MIN_EDIT_LENGTH_STEPS, MAX_LENGTH_STEPS, 0.25, Format::Fmt), ""),
 ];
 
 /// A control of a note editor card: a fader for a value that runs on, a
@@ -468,29 +468,18 @@ pub const NOTE_GROUPS: [&[NoteRow]; NOTE_CARDS.len()] = [
 /// The key of a note's length, in steps.
 pub const LENGTH_KEY: &str = "lengthSteps";
 
-/// The shortest note the note editor's knob, the lane and the piano roll set,
-/// in steps; the knob goes up to the longest the model plays ([`MAX_LENGTH_STEPS`]).
-pub const MIN_LENGTH_SLIDER: f64 = 0.25;
-
 /// The longest note the lane sets, in steps: its bars are linear, and a
 /// longer note fills its bar (the knob and the piano roll set it).
 pub const MAX_LENGTH_LANE: f64 = 16.0;
 
 /// The lane's length: the knob's, on a shorter linear range.
-const LENGTH_LANE: Prop = prop(LENGTH_KEY, "Length", MIN_LENGTH_SLIDER, MAX_LENGTH_LANE, 0.25, Format::Fmt);
+const LENGTH_LANE: Prop = prop(LENGTH_KEY, "Length", MIN_EDIT_LENGTH_STEPS, MAX_LENGTH_LANE, 0.25, Format::Fmt);
 
 /// Whether the knob of `prop` turns on a logarithmic scale: the length's,
 /// whose range spans twelve octaves.
 #[must_use]
 pub fn is_log_knob(prop: &Prop) -> bool {
     prop.key == LENGTH_KEY
-}
-
-/// The range of a note setting, the note editor's. Not the pitch: the knob
-/// spans two octaves, the piano roll more.
-pub fn note_range(key: &str) -> Option<(f64, f64)> {
-    let prop = note_prop(key).filter(|_| key != "pitch")?;
-    Some((prop.min, prop.max))
 }
 
 /// The note editor's setting of key `key`: a knob's, a fader's or a spin's.

@@ -17,7 +17,6 @@ use ordrumbox_logic::tools::{
 
 use super::Session;
 use super::session_types::PlayMode;
-use crate::editors::note_range;
 use crate::kits::KitSet;
 use crate::picker::Export;
 use crate::{master, output};
@@ -125,7 +124,6 @@ impl Session {
             learned_styles: &mut self.generators.learned_styles,
             rng: &mut self.generators.rng,
             synth_presets: &synth_presets,
-            note_range,
         };
         tools.call(name, args).unwrap_or_else(|| Err(format!("Unknown tool: {name}")))
     }

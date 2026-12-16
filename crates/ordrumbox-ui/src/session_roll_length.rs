@@ -9,7 +9,7 @@ use ordrumbox_logic::UndoStep;
 
 use super::Session;
 use crate::control::fmt;
-use crate::editors::MIN_LENGTH_SLIDER;
+use ordrumbox_core::note::MIN_EDIT_LENGTH_STEPS;
 
 /// The steps a drag changes a length by: a quarter of a step.
 const LENGTH_SNAP_STEPS: f64 = 0.25;
@@ -57,7 +57,7 @@ impl Session {
             start_steps
         } else {
             let snapped = ((start_steps + dragged) / LENGTH_SNAP_STEPS).round() * LENGTH_SNAP_STEPS;
-            snapped.clamp(MIN_LENGTH_SLIDER, room.max(MIN_LENGTH_SLIDER))
+            snapped.clamp(MIN_EDIT_LENGTH_STEPS, room.max(MIN_EDIT_LENGTH_STEPS))
         };
         if length == note.length_steps {
             return false;
@@ -148,7 +148,7 @@ mod tests {
         s.roll_click(SIZE, edge, y, Button::Left);
         s.roll_drag_move(edge - 4 * cell, y);
         s.mouse_up();
-        assert_eq!(lengths(&s)[0], MIN_LENGTH_SLIDER);
+        assert_eq!(lengths(&s)[0], MIN_EDIT_LENGTH_STEPS);
         // The second note starts 2 steps before the end of the pattern.
         let (edge, _, y, cell) = note_points(&s, 1);
         s.roll_click(SIZE, edge, y, Button::Left);

@@ -352,7 +352,7 @@ fn note_properties() -> Value {
     let keys = Note::KEYS.iter().filter(|k| !NOTE_PLACE.contains(k));
     object(keys.map(|&key| {
         let default = defaults.field(key).unwrap_or_default();
-        (key, setting_schema(key, &default, crate::editors::note_range(key)))
+        (key, setting_schema(key, &default, Note::value_range(key)))
     }))
 }
 
@@ -493,7 +493,7 @@ mod tests {
         assert!(notes.get("properties").unwrap().get("beat").is_none());
         // The length the knob sets is the one the tools take, what the model plays.
         let length = notes.get("properties").unwrap().get("lengthSteps").unwrap();
-        let (min, max) = (crate::editors::MIN_LENGTH_SLIDER, ordrumbox_core::note::MAX_LENGTH_STEPS);
+        let (min, max) = (ordrumbox_core::note::MIN_EDIT_LENGTH_STEPS, ordrumbox_core::note::MAX_LENGTH_STEPS);
         assert_eq!(length.to_json(), format!(r#"{{"type":"number","minimum":{min},"maximum":{max}}}"#));
     }
 

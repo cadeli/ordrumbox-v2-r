@@ -370,8 +370,18 @@ fn the_note_editor_shows_every_setting_on_one_screen() {
 }
 
 #[test]
+fn the_note_editor_spans_the_model_s_ranges() {
+    let knobs = NOTE_KNOBS.iter().map(|(prop, _)| prop);
+    let rows = NOTE_GROUPS.iter().flat_map(|rows| rows.iter()).filter_map(NoteRow::prop);
+    for prop in knobs.chain(rows).chain(LOCK_PROPS.iter()).filter(|p| Note::canonical_key(p.key).is_some()) {
+        let range = Note::value_range(prop.key);
+        assert!(range == Some((prop.min, prop.max)) || prop.key == "pitch", "{}: {range:?}", prop.key);
+    }
+}
+
+#[test]
 fn the_length_knob_sets_what_the_model_plays_and_its_lane_keeps_its_scale() {
-    use ordrumbox_core::note::MAX_LENGTH_STEPS;
+    use ordrumbox_core::note::{MAX_LENGTH_STEPS, MIN_EDIT_LENGTH_STEPS};
     let area = Rect::new(0, 0, note_strip_width(Scale::ONE), note_strip_height(Scale::ONE));
     let long = Note { length_steps: 64.0, ..Note::default() };
     let mut places = Vec::new();
@@ -380,7 +390,7 @@ fn the_length_knob_sets_what_the_model_plays_and_its_lane_keeps_its_scale() {
         assert_put(&mut places, &items, &format!("length {}", note.length_steps));
         let knob = items.iter().find(|item| item.id == Some(Id::NoteKnob(LENGTH_KEY))).map(|item| &item.kind);
         let Some(Kind::Value { spec, value, text, .. }) = knob else { panic!("length knob") };
-        assert_eq!((spec.min, spec.max), (MIN_LENGTH_SLIDER, MAX_LENGTH_STEPS));
+        assert_eq!((spec.min, spec.max), (MIN_EDIT_LENGTH_STEPS, MAX_LENGTH_STEPS));
         assert_eq!(*value, note.length_steps, "a long note is shown as it is, not cut");
         assert_eq!(*text, ordrumbox_core::num::text(note.length_steps));
         assert!(spec.fraction(note.length_steps) < 1.0, "{} inside the arc", note.length_steps);
@@ -389,9 +399,8 @@ fn the_length_knob_sets_what_the_model_plays_and_its_lane_keeps_its_scale() {
         assert_eq!(spec.typed(MAX_LENGTH_STEPS * 2.0), MAX_LENGTH_STEPS, "typed, held at the model's limit");
         assert_eq!(spec.typed(300.0), 300.0, "typed past the lane");
     }
-    assert_eq!(note_range(LENGTH_KEY), Some((MIN_LENGTH_SLIDER, MAX_LENGTH_STEPS)));
     let lane = LANES.iter().position(|(key, _)| *key == LENGTH_KEY).and_then(lane_prop).unwrap();
-    assert_eq!((lane.min, lane.max), (MIN_LENGTH_SLIDER, MAX_LENGTH_LANE));
+    assert_eq!((lane.min, lane.max), (MIN_EDIT_LENGTH_STEPS, MAX_LENGTH_LANE));
     let velocity = LANES.iter().position(|(key, _)| *key == "velocity").and_then(lane_prop).unwrap();
     assert!(std::ptr::eq(velocity, note_prop("velocity").unwrap()), "the other lanes are the editor's settings");
 }

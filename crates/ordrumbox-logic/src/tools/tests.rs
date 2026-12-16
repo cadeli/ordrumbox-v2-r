@@ -27,15 +27,6 @@ fn bench() -> Bench {
     }
 }
 
-/// The note editor's ranges of the settings the tests set.
-fn note_range(key: &str) -> Option<(f64, f64)> {
-    match key {
-        "velocity" | "probability" => Some((0.0, 1.0)),
-        "lengthSteps" => Some((0.25, 1024.0)),
-        _ => None,
-    }
-}
-
 /// The tools on the bench, with the synth presets `synth_presets`.
 fn tools<'a>(b: &'a mut Bench, synth_presets: &'a [&'a str]) -> Tools<'a> {
     Tools {
@@ -45,7 +36,6 @@ fn tools<'a>(b: &'a mut Bench, synth_presets: &'a [&'a str]) -> Tools<'a> {
         learned_styles: &mut b.learned_styles,
         rng: &mut b.rng,
         synth_presets,
-        note_range,
     }
 }
 

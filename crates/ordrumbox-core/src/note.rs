@@ -125,11 +125,43 @@ const ROUND_2D: [&str; 10] = [
 /// outside them plays as.
 pub const MIN_LENGTH_STEPS: f64 = 0.05;
 pub const MAX_LENGTH_STEPS: f64 = 1024.0;
+/// The shortest note an edit sets, in steps (the note editor, the lane, the
+/// piano roll, a tool); shorter ones, from a file, still play.
+pub const MIN_EDIT_LENGTH_STEPS: f64 = 0.25;
 /// The furthest a note is shifted from its step, in steps, either way: half
 /// a step, past which it would be nearer the next one.
 pub const MAX_SHIFT_STEPS: f64 = 0.5;
 
+/// Bounds an edit keeps each numeric note setting within, by key; not the
+/// pitch, which the piano roll and the knob bound each its own way.
+const VALUE_RANGES: [(&str, f64, f64); 16] = [
+    ("velocity", 0.0, 1.0),
+    ("pan", -1.0, 1.0),
+    ("cycle", 1.0, 16.0),
+    ("cycleOffset", 0.0, 15.0),
+    ("probability", 0.0, 1.0),
+    ("retriggerRate", 1.0, 16.0),
+    ("retriggerCount", 1.0, 16.0),
+    ("retriggerProbability", 0.0, 1.0),
+    ("retriggerFade", 0.0, 1.0),
+    ("euclideanPulses", 0.0, 16.0),
+    ("euclideanRotation", 0.0, 15.0),
+    ("lengthSteps", MIN_EDIT_LENGTH_STEPS, MAX_LENGTH_STEPS),
+    ("shiftSteps", -MAX_SHIFT_STEPS, MAX_SHIFT_STEPS),
+    ("filterLock", 0.0, 1.0),
+    ("reverbLock", 0.0, 1.0),
+    ("delayLock", 0.0, 1.0),
+];
+
 impl Note {
+    /// Bounds an edit keeps the numeric setting `key` within (any spelling
+    /// of it); `None` for one without bounds, the pitch among them.
+    #[must_use]
+    pub fn value_range(key: &str) -> Option<(f64, f64)> {
+        let key = Self::canonical_key(key)?;
+        VALUE_RANGES.iter().find(|(k, _, _)| *k == key).map(|&(_, min, max)| (min, max))
+    }
+
     /// Whether the note is on step `step` of beat `beat`.
     #[must_use]
     pub const fn is_at(&self, beat: i32, step: i32) -> bool {
@@ -376,6 +408,13 @@ pub(crate) fn encode_notes(notes: &[Note], steps_per_beat: i32) -> (Vec<Value>, 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_value_ranges_name_note_settings() {
+        assert!(VALUE_RANGES.iter().all(|(key, min, max)| Note::KEYS.contains(key) && min < max));
+        assert_eq!(Note::value_range("prob"), Some((0.0, 1.0)), "an older spelling");
+        assert_eq!(Note::value_range("pitch"), None);
+    }
     use crate::json;
 
     fn decode(notes: &str, keys: Option<&str>) -> (Vec<Note>, Vec<Issue>) {
