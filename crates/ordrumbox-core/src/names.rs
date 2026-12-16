@@ -1,5 +1,8 @@
 //! How names are kept and compared: a track's name, and the names a pattern,
-//! a song, a kit or a style is found by, count trimmed and in any case.
+//! a song, a kit or a style is found by, count trimmed and in any case; and
+//! how a name taken is made free.
+
+use std::iter;
 
 /// `name` as track names are kept and names are compared: trimmed, in capitals.
 #[must_use]
@@ -11,6 +14,17 @@ pub fn normalize_name(name: &str) -> String {
 #[must_use]
 pub fn same_name(a: &str, b: &str) -> bool {
     normalize_name(a) == normalize_name(b)
+}
+
+/// `base`, `base 2`, `base 3`…
+pub fn numbered(base: &str) -> impl Iterator<Item = String> {
+    iter::once(base.to_owned()).chain((2..).map(move |n| format!("{base} {n}")))
+}
+
+/// The first of `names` that `is_taken` refuses not; empty when `names` ends
+/// before one (each caller gives an endless list).
+pub fn first_free(mut names: impl Iterator<Item = String>, is_taken: impl Fn(&str) -> bool) -> String {
+    names.find(|name| !is_taken(name)).unwrap_or_default()
 }
 
 #[cfg(test)]

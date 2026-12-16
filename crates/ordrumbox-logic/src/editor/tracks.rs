@@ -1,11 +1,10 @@
 //! Editing tracks: add, move, paste, settings, loop, sound, name.
 
-use super::names::free_track_name_from;
+use super::names::{free_track_name_from, track_name_given};
 use super::{Editor, UndoStep, apply_updates, clean};
 use ordrumbox_core::Track;
 use ordrumbox_core::drum_taxonomy::{choke_group_from_track_name, mono_from_track_name};
 use ordrumbox_core::json::Value;
-use ordrumbox_core::names::normalize_name;
 use ordrumbox_core::track::MAX_STEPS_PER_BEAT;
 
 impl Editor {
@@ -14,11 +13,7 @@ impl Editor {
     /// Refused when the pattern is full or the name empty.
     pub fn add_track(&mut self, p: usize, name: &str, steps_per_beat: i32) -> Result<usize, String> {
         self.room_for_tracks(p, 1)?;
-        let name = normalize_name(name);
-        if name.is_empty() {
-            return Err("a track name cannot be empty".into());
-        }
-        let name = free_track_name_from(&self.library.patterns[p].tracks, &name);
+        let name = free_track_name_from(&self.library.patterns[p].tracks, &track_name_given(name)?);
         let desc = format!("Add track {name}");
         self.edit(
             p,

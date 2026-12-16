@@ -38,7 +38,7 @@ impl Session {
     pub fn shown(&self) -> view::Shown {
         view::Shown {
             track_editor: self.is_track_editor_shown(),
-            grid: !self.kit_editor.is_open() && self.workspace == Workspace::Grid,
+            grid: self.is_grid_shown(),
             note_editor: self.chrome.panes.note_editor(),
         }
     }

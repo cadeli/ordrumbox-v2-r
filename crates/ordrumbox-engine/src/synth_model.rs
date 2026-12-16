@@ -5,6 +5,7 @@
 
 use crate::synth_preset::{MATRIX_SOURCE_LFO1, MATRIX_SOURCE_LFO2};
 use ordrumbox_core::json::{self, Object, Value};
+use ordrumbox_core::names::first_free;
 use ordrumbox_dsp::CENTS_PER_OCTAVE;
 
 use crate::synth_preset::tags::TAG_KEYS;
@@ -468,13 +469,8 @@ pub const NEW_PRESET: &str = "new_preset";
 /// preset ([`NEW_PRESET`]) or a copy (`bass_copy`) never replaces one.
 #[must_use]
 pub fn free_preset_name(base: &str, keys: &[&str]) -> String {
-    let mut name = base.to_owned();
-    let mut n = 1;
-    while keys.contains(&name.as_str()) {
-        name = format!("{base}_{n}");
-        n += 1;
-    }
-    name
+    let names = std::iter::once(base.to_owned()).chain((1..).map(|n| format!("{base}_{n}")));
+    first_free(names, |name| keys.contains(&name))
 }
 
 /// The preset to show after deleting `deleted` from `keys` (sorted, before

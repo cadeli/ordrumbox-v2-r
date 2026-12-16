@@ -24,6 +24,7 @@
 
 use ordrumbox_core::instruments::{Catalog, Instrument, catalog};
 use ordrumbox_core::midi_keys::{C3_KEY, DRUM_CHANNEL};
+use ordrumbox_core::names::{first_free, numbered};
 use ordrumbox_core::{Note, Pattern, Track};
 
 use super::smf::{self, Faults, NoteOn};
@@ -59,13 +60,7 @@ struct TrackDef {
 /// The track name of instrument `id`: `id`, else the first of `id 2`,
 /// `id 3`… that `taken` leaves free.
 fn free_name(id: &str, taken: impl Fn(&str) -> bool) -> String {
-    let mut name = id.to_owned();
-    let mut n = 1;
-    while taken(&name) {
-        n += 1;
-        name = format!("{id} {n}");
-    }
-    name
+    first_free(numbered(id), taken)
 }
 
 fn has_track(defs: &[TrackDef], name: &str) -> bool {

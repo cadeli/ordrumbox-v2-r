@@ -81,7 +81,7 @@ impl Session {
         self.selection.selected = Some((t, first));
         let row = pitch_row(self.track_transpose(t) + root);
         self.roll.cursor = Some((step, row));
-        let name = self.track(t).map(|track| track.name.clone()).unwrap_or_default();
+        let name = self.track_name(t);
         self.message = format!(
             "Added {} chord ({}) - {name} @ {}",
             chord.name(),
@@ -103,7 +103,7 @@ impl Session {
         self.selection.selected = Some((t, 0));
         let row = pitch_row(self.track_transpose(t) + tonic);
         self.roll.cursor = Some((0, row));
-        let name = self.track(t).map(|track| track.name.clone()).unwrap_or_default();
+        let name = self.track_name(t);
         self.message = format!(
             "Replaced with sequence \"{}\" ({}, 1 chord/measure) - {name}",
             progression.name,

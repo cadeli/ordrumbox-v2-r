@@ -1,9 +1,10 @@
 //! A song of a song file (File > Export song) added to the library with the
 //! patterns it plays, one undo step: the library keeps all it has.
 
+use ordrumbox_core::song::free_song_id;
 use std::collections::{HashMap, HashSet};
 
-use ordrumbox_core::ids::{slugify, unique_id};
+use ordrumbox_core::ids::unique_id;
 use ordrumbox_core::json::Object;
 use ordrumbox_core::{Library, Pattern, Song};
 
@@ -58,8 +59,7 @@ impl Editor {
         let mut song = source.clone();
         retarget(&mut song, &new_ids);
         song.name = self.free_song_name_from(&song.name);
-        let mut taken: HashSet<String> = library.songs.iter().map(|s| s.id.clone()).collect();
-        song.id = unique_id(&slugify(&song.name), Song::ID_FALLBACK, &mut taken);
+        song.id = free_song_id(&library.songs, &song.name);
         let name = song.name.clone();
         let added_pattern_count = library.patterns.len() - before;
         library.songs.push(song);

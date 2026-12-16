@@ -5,8 +5,7 @@ use crate::panel::Step;
 use crate::view::{ModalHit, Press};
 
 /// What the main editor (top-left) shows under the header. The kit editor
-/// opens over any of them; the track editor (right) and the output strip
-/// (bottom) are always available.
+/// opens over any of them; the track editor (right) stays beside them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Workspace {
     Grid,

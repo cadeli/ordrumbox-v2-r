@@ -163,7 +163,7 @@ impl Session {
                 self.message = match direction {
                     Move::Up | Move::Down => format!("pitch {}", note.pitch),
                     _ => {
-                        let name = self.track(t).map(|track| track.name.clone()).unwrap_or_default();
+                        let name = self.track_name(t);
                         format!("{name} @ {}", beat_label(note.beat, note.step))
                     }
                 };
@@ -231,7 +231,7 @@ impl Session {
     /// L: accent the notes of the cursor step, or take their accent off.
     pub fn toggle_accent(&mut self) {
         let Some(c) = self.selection.cursor else { return };
-        let name = self.track(c.track).map(|track| track.name.clone()).unwrap_or_default();
+        let name = self.track_name(c.track);
         let at = beat_label(c.beat, c.step);
         match self.editor.toggle_accent(self.pattern_index, c.track, c.beat, c.step) {
             Some(accent) => {
@@ -250,7 +250,7 @@ impl Session {
     fn delete_step_now(&mut self) {
         let Some(c) = self.selection.cursor else { return };
         let count = self.step_note_count(c);
-        let name = self.track(c.track).map(|track| track.name.clone()).unwrap_or_default();
+        let name = self.track_name(c.track);
         if self.editor.delete_step(self.pattern_index, c.track, c.beat, c.step) {
             self.edited();
             self.message = format!("Deleted {} - {name} @ {}", count_label(count, "note"), beat_label(c.beat, c.step));

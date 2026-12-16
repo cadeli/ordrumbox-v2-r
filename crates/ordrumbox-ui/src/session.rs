@@ -410,6 +410,11 @@ impl Session {
         self.pattern()?.tracks.get(t)
     }
 
+    /// The name of track `t` of the pattern shown; empty when there is none.
+    pub(super) fn track_name(&self, t: usize) -> String {
+        self.track(t).map_or_else(String::new, |track| track.name.clone())
+    }
+
     pub fn status_count(&self) -> usize {
         self.status.len()
     }

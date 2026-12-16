@@ -127,7 +127,7 @@ impl Session {
         };
         let next = state.toggled_from(current);
         let flags = next.flags().map(|(key, on)| (key, Value::Bool(on)));
-        let name = self.track(t).map(|tr| tr.name.clone()).unwrap_or_default();
+        let name = self.track_name(t);
         if self.editor.update_track(
             self.pattern_index,
             t,
@@ -188,7 +188,7 @@ impl Session {
     /// ♫ in the Generate tab: a new line on the edited track, in the pattern's style.
     pub fn regenerate_track(&mut self, t: usize) {
         let styles = self.generation_styles();
-        let name = self.track(t).map(|tr| tr.name.clone()).unwrap_or_default();
+        let name = self.track_name(t);
         let rng = &mut self.generators.rng;
         let outcome = self.editor.regenerate_track(self.pattern_index, t, &self.generators.scales, &styles, rng);
         if self.edit_outcome(outcome) {
@@ -210,7 +210,7 @@ impl Session {
         let outcome = self.editor.randomize_track(self.pattern_index, t, rng);
         if self.edit_outcome(outcome) {
             self.selection.selected = None;
-            let name = self.track(t).map(|track| track.name.clone()).unwrap_or_default();
+            let name = self.track_name(t);
             self.message = format!("Randomized \"{name}\"");
         }
     }

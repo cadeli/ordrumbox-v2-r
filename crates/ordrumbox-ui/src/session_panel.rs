@@ -7,6 +7,7 @@
 //! show, `session_panel_input.rs` takes the mouse and the keys, and
 //! `session_panel_edit.rs` makes the edits.
 
+use super::session_types::Workspace;
 use crate::scale::Scale;
 use ordrumbox_core::json::Value;
 
@@ -211,6 +212,11 @@ impl Session {
     /// its own, closed at first).
     pub(super) fn is_track_editor_shown(&self) -> bool {
         self.chrome.panes.track_editor(self.song_view_open())
+    }
+
+    /// The main editor shows the grid: its workspace, the kit editor closed.
+    pub(super) fn is_grid_shown(&self) -> bool {
+        self.workspace == Workspace::Grid && !self.kit_editor.is_open()
     }
 
     /// A drop-down list or a number entry is open (it takes every key and click).

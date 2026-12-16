@@ -6,7 +6,6 @@ use super::session_confirm::Pending;
 use super::session_note_tool::Tool;
 use super::session_overlay::Overlay;
 use super::session_selection::Clipboard;
-use super::session_types::Workspace;
 use super::{Session, Switch};
 use crate::menu::{Command, FocusTrack, MenuState};
 use crate::panel::Id;
@@ -60,7 +59,7 @@ impl Session {
             kit_editor: self.kit_editor.is_open(),
             track_editor: self.is_track_editor_shown(),
             note_editor: self.chrome.panes.note_editor(),
-            grid: self.workspace == Workspace::Grid && !self.kit_editor.is_open(),
+            grid: self.is_grid_shown(),
             show_toasts: !self.flash.hidden,
             song_view: self.song_view_open(),
             piano_roll: self.piano_roll_open(),

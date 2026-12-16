@@ -41,10 +41,6 @@ impl Session {
 
     // ─── What the widgets do ─────────────────────────────────────────────────
 
-    pub(super) fn track_name(&self, t: usize) -> String {
-        self.track(t).map_or_else(String::new, |tr| tr.name.clone())
-    }
-
     /// Settings of track `t` updated, one step of history named `desc`.
     pub(super) fn update_track(&mut self, t: usize, updates: &[(&str, Value)], desc: &str, undo: UndoStep) {
         if self.editor.update_track(self.pattern_index, t, updates, Some(desc), undo) {

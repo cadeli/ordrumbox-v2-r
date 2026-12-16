@@ -135,6 +135,13 @@ pub struct DroppedClip {
     pub reason: &'static str,
 }
 
+/// An id for a new song named `name`, made from it, that none of `songs` has.
+#[must_use]
+pub fn free_song_id(songs: &[Song], name: &str) -> String {
+    let mut taken: HashSet<String> = songs.iter().map(|s| s.id.clone()).collect();
+    unique_id(&slugify(name), Song::ID_FALLBACK, &mut taken)
+}
+
 /// Measure `measure` as the user reads it, counted from 1.
 #[must_use]
 pub fn shown_measure(measure: u32) -> u64 {

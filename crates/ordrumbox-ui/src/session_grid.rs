@@ -13,7 +13,6 @@ use super::Session;
 use super::session_chrome::GridHold;
 use super::session_labels::beat_label;
 use super::session_selection::Clipboard;
-use super::session_types::Workspace;
 use super::session_zone::zone_label;
 use crate::gesture::is_drag_start;
 use crate::menu::{self, Command};
@@ -54,7 +53,7 @@ const fn chord_label(chord: Chord) -> &'static str {
 impl Session {
     /// The grid's layout, when the grid is shown.
     pub(super) fn grid_layout(&self, size: (i32, i32, Scale)) -> Option<view::Layout> {
-        if self.workspace != Workspace::Grid || self.kit_editor.is_open() {
+        if !self.is_grid_shown() {
             return None;
         }
         let pattern = self.pattern()?;
@@ -168,7 +167,7 @@ impl Session {
         self.edited();
         self.selection.selected = Some((at.track, first));
         self.audition(at.track, Some(first));
-        let name = self.track(at.track).map(|track| track.name.clone()).unwrap_or_default();
+        let name = self.track_name(at.track);
         let place = beat_label(at.beat, at.step);
         self.message =
             format!("Added {} chord ({}) - {name} @ {place}", chord.name(), count_label(added.len(), "note"));
@@ -319,7 +318,7 @@ impl Session {
             Ok(copy) => {
                 self.selection.put_cursor(StepAt { track: copy, beat: 0, step: 0 });
                 self.edited();
-                let name = self.track(copy).map(|track| track.name.clone()).unwrap_or_default();
+                let name = self.track_name(copy);
                 self.message = format!("Duplicated track as \"{name}\"");
             }
             Err(e) => self.message = e,

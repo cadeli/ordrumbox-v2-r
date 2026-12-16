@@ -25,16 +25,10 @@ impl Session {
     /// A view button: show that view, unless it is shown. KIT toggles the
     /// kit editor over the main editor.
     pub(super) fn show_view(&mut self, button: ViewButton) {
-        let target = match button {
-            ViewButton::Grid => Workspace::Grid,
-            ViewButton::PianoRoll => Workspace::PianoRoll,
-            ViewButton::Song => Workspace::Song,
-            ViewButton::Synth => Workspace::Synth,
-            ViewButton::Mixer => Workspace::Mixer,
-            ViewButton::Kit => {
-                self.toggle_kit_editor();
-                return;
-            }
+        // KIT is the one button that shows no workspace.
+        let Some(target) = Workspace::ALL.into_iter().find(|w| w.view_button() == button) else {
+            self.toggle_kit_editor();
+            return;
         };
         if self.workspace == target {
             // The button of the view under the kit editor closes it.

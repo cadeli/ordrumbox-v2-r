@@ -54,7 +54,7 @@ impl Session {
         if occupied || (note.beat, note.step, note.pitch) == (beat, beat_step, pitch) {
             return false;
         }
-        let name = self.track(t).map(|track| track.name.clone()).unwrap_or_default();
+        let name = self.track_name(t);
         let desc = format!("Move note on {name}");
         let updates = [("beat", Value::from(beat)), ("step", Value::from(beat_step)), ("pitch", Value::Number(pitch))];
         if self.editor.update_note(self.pattern_index, t, n, &updates, Some(&desc), UndoStep::Joined) {

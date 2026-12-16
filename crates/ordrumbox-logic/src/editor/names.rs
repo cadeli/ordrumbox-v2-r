@@ -4,10 +4,9 @@
 //! room for so many tracks.
 
 use super::Editor;
-use ordrumbox_core::names::{normalize_name, same_name};
+use ordrumbox_core::names::{first_free, normalize_name, numbered, same_name};
 use ordrumbox_core::track::MAX_TRACKS;
 use ordrumbox_core::{Pattern, Track};
-use std::iter;
 
 impl Editor {
     /// `Ok` when pattern `p` can take `count` more tracks ([`MAX_TRACKS`]),
@@ -34,10 +33,7 @@ impl Editor {
     /// when empty or another track's (`renamed`, the track that takes it).
     pub fn free_track_name(&self, p: usize, name: &str, renamed: Option<usize>) -> Result<String, String> {
         let pattern = self.library.patterns.get(p).ok_or("No such pattern")?;
-        let name = normalize_name(name);
-        if name.is_empty() {
-            return Err("a track name cannot be empty".into());
-        }
+        let name = track_name_given(name)?;
         if is_track_name_taken(&pattern.tracks, &name, renamed) {
             return Err(format!("\"{}\" has a track named {name} already", pattern.display_name()));
         }
@@ -99,18 +95,17 @@ pub(super) fn free_pattern_name_in(patterns: &[Pattern], base: &str) -> String {
 }
 
 /// `base`, else the first free `base 2`, `base 3`… among `tracks`.
+/// `name` as a track's name is kept ([`normalize_name`]); refused when empty.
+pub(super) fn track_name_given(name: &str) -> Result<String, String> {
+    let name = normalize_name(name);
+    if name.is_empty() {
+        return Err("a track name cannot be empty".into());
+    }
+    Ok(name)
+}
+
 pub(super) fn free_track_name_from(tracks: &[Track], base: &str) -> String {
     first_free(numbered(base), |name| is_track_name_taken(tracks, name, None))
-}
-
-/// `base`, `base 2`, `base 3`…
-fn numbered(base: &str) -> impl Iterator<Item = String> {
-    iter::once(base.to_owned()).chain((2..).map(move |n| format!("{base} {n}")))
-}
-
-/// The first of `names` that `is_taken` refuses not.
-fn first_free(mut names: impl Iterator<Item = String>, is_taken: impl Fn(&str) -> bool) -> String {
-    names.find(|name| !is_taken(name)).unwrap_or_default()
 }
 
 /// Whether a track of `tracks` but `except` is named `name` (trimmed, any case).

@@ -1,5 +1,7 @@
 //! A pattern: its length, tags, groove and tracks, loaded and saved.
 
+use crate::ids::{slugify, unique_id};
+use std::collections::HashSet;
 use std::ops::RangeInclusive;
 
 use crate::groove::Groove;
@@ -191,6 +193,13 @@ impl JsonField for Vec<String> {
     fn to_json(&self) -> Value {
         Value::Array(self.iter().map(|t| Value::from(t.as_str())).collect())
     }
+}
+
+/// An id for a new pattern named `name`, made from it, that none of `patterns` has.
+#[must_use]
+pub fn free_pattern_id(patterns: &[Pattern], name: &str) -> String {
+    let mut taken: HashSet<String> = patterns.iter().map(|p| p.id.clone()).collect();
+    unique_id(&slugify(name), Pattern::ID_FALLBACK, &mut taken)
 }
 
 /// The index of the pattern of id `id` in `patterns`: the first, though a

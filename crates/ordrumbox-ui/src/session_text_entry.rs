@@ -63,7 +63,7 @@ impl Session {
             Id::TrackName(t) => {
                 let outcome = self.editor.change_track_name(self.pattern_index, t, text);
                 if self.edit_outcome(outcome) {
-                    let name = self.track(t).map(|track| track.name.clone()).unwrap_or_default();
+                    let name = self.track_name(t);
                     self.message = format!("Renamed track to \"{name}\"");
                 }
             }

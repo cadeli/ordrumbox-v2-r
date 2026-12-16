@@ -1,10 +1,11 @@
 //! A song copied whole, its measures inserted, deleted and repeated, a clip
 //! split and a row muted or soloed, each one undo step.
 
+use ordrumbox_core::song::free_song_id;
 use ordrumbox_core::song::shown_measure;
 use ordrumbox_core::{RowSwitch, Song};
 
-use super::{Editor, follow_content, free_song_id};
+use super::{Editor, follow_content};
 
 impl Editor {
     /// A copy of song `song` (else the selected one) added after the others,

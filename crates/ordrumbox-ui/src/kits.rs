@@ -7,6 +7,7 @@
 //! audio of added, replaced or normalized samples to the user's `samples/`
 //! folder, which wins over the assets' `kits/`.
 
+use ordrumbox_core::names::first_free;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -44,12 +45,9 @@ fn imported_url(kit_name: &str, file_name: &str) -> String {
 /// then taken. `taken` holds the keys in lower case: on the file systems of
 /// macOS and Windows, `Kick.wav` and `kick.wav` are one file.
 fn free_name(taken: &mut HashSet<String>, name: &str, key: impl Fn(&str) -> String) -> String {
-    let mut unique = name.to_owned();
-    let mut n = 2;
-    while !taken.insert(key(&unique).to_lowercase()) {
-        unique = format!("{n}-{name}");
-        n += 1;
-    }
+    let names = std::iter::once(name.to_owned()).chain((2..).map(|n| format!("{n}-{name}")));
+    let unique = first_free(names, |unique| taken.contains(&key(unique).to_lowercase()));
+    taken.insert(key(&unique).to_lowercase());
     unique
 }
 

@@ -10,12 +10,11 @@
 use super::Editor;
 use super::UndoStep;
 use crate::history::Change;
-use ordrumbox_core::ids::{slugify, unique_id};
 use ordrumbox_core::json::Value;
 use ordrumbox_core::names::same_name;
+use ordrumbox_core::song::free_song_id;
 use ordrumbox_core::song::shown_measure;
 use ordrumbox_core::{Library, Pattern};
-use std::collections::HashSet;
 
 /// What [`Editor::set_song_settings`] sets on a song, each when given (what
 /// is `None` stays).
@@ -52,12 +51,6 @@ pub use import::ImportedSong;
 fn follow_content(song: &mut Song) {
     let measures = song.content_measures();
     song.loop_measures = (measures > 0.0).then_some(measures);
-}
-
-/// An id for a new song named `name`, made from it, that none of `songs` has.
-fn free_song_id(songs: &[Song], name: &str) -> String {
-    let mut taken: HashSet<String> = songs.iter().map(|s| s.id.clone()).collect();
-    unique_id(&slugify(name), Song::ID_FALLBACK, &mut taken)
 }
 
 /// The undo step of `clip` added to a song.

@@ -1,16 +1,15 @@
 //! Editing patterns and the song settings: add, move, rename, tempo, length,
 //! tags, groove.
 
+use ordrumbox_core::pattern::free_pattern_id;
 use ordrumbox_core::steps::MAX_BEATS;
 
 use super::{Editor, UndoStep};
 use crate::history::Change;
 use ordrumbox_core::groove::PICKED_GROOVE_AMOUNT;
-use ordrumbox_core::ids::{slugify, unique_id};
 use ordrumbox_core::pattern::{DEFAULT_BEAT_COUNT, GROOVE_AMOUNT_RANGE};
 use ordrumbox_core::song::{DEFAULT_BPM, clamp_bpm};
 use ordrumbox_core::{Groove, Pattern, num};
-use std::collections::HashSet;
 
 impl Editor {
     /// The groove of pattern `p` set to `groove`, which its tracks without
@@ -57,9 +56,8 @@ impl Editor {
             Some(name) => self.free_pattern_name_from(name),
             None => self.new_pattern_name(),
         };
-        let mut taken: HashSet<String> = self.library.patterns.iter().map(|p| p.id.clone()).collect();
         Pattern {
-            id: unique_id(&slugify(&name), Pattern::ID_FALLBACK, &mut taken),
+            id: free_pattern_id(&self.library.patterns, &name),
             name: Some(name),
             beat_count: DEFAULT_BEAT_COUNT,
             ..Pattern::default()
@@ -81,12 +79,8 @@ impl Editor {
     pub fn duplicate_pattern(&mut self, p: usize) -> Option<usize> {
         let source = self.library.patterns.get(p)?;
         let name = self.free_pattern_name_from(&format!("{} copy", source.display_name()));
-        let mut taken: HashSet<String> = self.library.patterns.iter().map(|p| p.id.clone()).collect();
-        let copy = Pattern {
-            id: unique_id(&slugify(&name), Pattern::ID_FALLBACK, &mut taken),
-            name: Some(name.clone()),
-            ..source.clone()
-        };
+        let copy =
+            Pattern { id: free_pattern_id(&self.library.patterns, &name), name: Some(name.clone()), ..source.clone() };
         Some(self.edit_patterns(format!("Duplicate pattern → \"{name}\""), |patterns| {
             patterns.push(copy);
             patterns.len() - 1
