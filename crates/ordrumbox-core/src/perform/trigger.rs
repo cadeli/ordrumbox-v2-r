@@ -14,9 +14,9 @@
 //! - **Octave**, **Double**, **Shuffle**, **Percs**, **Repeat**, **Half** and
 //!   **Reverse** rework the notes a loop plays ([`super::note_moves`]).
 
+use super::is_heard;
 use std::ops::Range;
 
-use crate::automation::is_silent;
 use crate::drum_taxonomy::{InstrumentFamily, instrument_family};
 use crate::effect_types::FilterType;
 use crate::pattern_engine::pattern_pass_ticks;
@@ -227,11 +227,7 @@ impl Trigger {
 /// The track a fill rolls: the first of [`FILL_FAMILIES`] heard with notes.
 fn fill_track(pattern: &Pattern) -> Option<usize> {
     let rank = |track: &Track| FILL_FAMILIES.iter().position(|&f| f == instrument_family(&track.name));
-    let heard = pattern
-        .tracks
-        .iter()
-        .enumerate()
-        .filter(|&(t, track)| !track.notes.is_empty() && !is_silent(&pattern.tracks, t, &[], 0));
+    let heard = pattern.tracks.iter().enumerate().filter(|&(t, _)| is_heard(pattern, t));
     heard.filter_map(|(t, track)| Some((rank(track)?, t))).min().map(|(_, t)| t)
 }
 

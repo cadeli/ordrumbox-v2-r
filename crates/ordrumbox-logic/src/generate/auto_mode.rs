@@ -185,22 +185,13 @@ fn add_melodic_track(g: &mut AutoGenerator<'_>, pattern: &mut Pattern, kind: Mel
 
 // ─── Random track ────────────────────────────────────────────────────────────
 
-/// A random track: 15–35 % of the steps, at random
-/// pitches (±6) and velocities (0.5–1), the track looping over its length.
+/// A random track: a share of the steps, at random pitches and velocities,
+/// as the `random` table of `generators.json` sets them (15–35 % of the
+/// steps, ±6, 0.5–1), the track looping over its length.
+#[expect(clippy::expect_used, reason = "the built-in table holds these numbers (tested)")]
 pub fn random_track(track: &mut Track, rng: &mut Rng) {
     let config = table("random");
-    // Without the table's value, the one this function's doc gives.
-    let get = |key: &str| {
-        let default = match key {
-            "densityMin" => 0.15,
-            "densitySpread" => 0.2,
-            "pitchMin" => -6.0,
-            "pitchRange" => 13.0,
-            "velocityMin" | "velocitySpread" => 0.5,
-            _ => 0.0,
-        };
-        config.get(key).and_then(Value::as_f64).unwrap_or(default)
-    };
+    let get = |key: &str| config.get(key).and_then(Value::as_f64).expect("generators.json: random holds its numbers");
     track.notes.clear();
     let spb = track.steps_per_beat();
     let total = track.whole_loop_steps();

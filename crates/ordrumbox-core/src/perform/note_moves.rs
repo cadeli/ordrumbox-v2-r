@@ -12,13 +12,12 @@
 use crate::scales::OCTAVE;
 use std::ops::Range;
 
-use crate::automation::is_silent;
 use crate::drum_taxonomy::{InstrumentFamily, instrument_family};
 use crate::steps::{TICK, step_to_tick};
 use crate::{Pattern, Rng, Track};
 
 use super::swap::is_line;
-use super::{Move, played_notes};
+use super::{Move, is_heard, played_notes};
 
 /// The velocity of a doubled note's copy, as a share of the note's.
 const DOUBLE_SHARE: f64 = 0.6;
@@ -73,12 +72,7 @@ fn note_steps(pattern: &Pattern, track: &Track) -> Vec<u32> {
 /// The tracks heard with notes whose family `keep` accepts.
 pub(super) fn heard(pattern: &Pattern, keep: impl Fn(InstrumentFamily) -> bool) -> Vec<usize> {
     let tracks = pattern.tracks.iter().enumerate();
-    tracks
-        .filter(|&(t, track)| {
-            !track.notes.is_empty() && !is_silent(&pattern.tracks, t, &[], 0) && keep(instrument_family(&track.name))
-        })
-        .map(|(t, _)| t)
-        .collect()
+    tracks.filter(|&(t, track)| is_heard(pattern, t) && keep(instrument_family(&track.name))).map(|(t, _)| t).collect()
 }
 
 /// Every other note of one line (drawn by `rng`) an octave up.

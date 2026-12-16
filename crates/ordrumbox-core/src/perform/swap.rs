@@ -3,10 +3,10 @@
 //! beats, where a line moves from one beat to the next; a pair never holds
 //! two notes of one pitch, which would trade nothing heard.
 
+use super::is_heard;
 use std::collections::BTreeMap;
 use std::ops::Range;
 
-use crate::automation::is_silent;
 use crate::drum_taxonomy::instrument_family;
 use crate::{Pattern, Rng, Track};
 
@@ -34,10 +34,7 @@ pub(super) fn swap_moves(pattern: &Pattern, span: &Range<u32>, rng: &mut Rng) ->
 /// Whether track `t` is a line a swap or an octave can play on: melodic,
 /// heard, one note at a time.
 pub(super) fn is_line(pattern: &Pattern, t: usize, track: &Track) -> bool {
-    instrument_family(&track.name).is_melodic()
-        && !track.notes.is_empty()
-        && !is_silent(&pattern.tracks, t, &[], 0)
-        && !has_chords(track)
+    instrument_family(&track.name).is_melodic() && is_heard(pattern, t) && !has_chords(track)
 }
 
 /// Whether two notes of `track` start together: chords, whose notes a swap would tear apart.

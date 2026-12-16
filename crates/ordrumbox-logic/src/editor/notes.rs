@@ -20,6 +20,11 @@ pub(super) fn new_note(track: &Track, beat: i32, beat_step: i32, pitch: f64) -> 
 }
 
 impl Editor {
+    /// The name pattern `p` is shown by ([`ordrumbox_core::Pattern::display_name`]), for an undo step.
+    pub(super) fn pattern_name(&self, p: usize) -> Option<String> {
+        self.library.patterns.get(p).map(|pattern| pattern.display_name().to_owned())
+    }
+
     /// Add a note (defaults) at `beat`/`beat_step`; its index in the track.
     pub fn add_note(&mut self, p: usize, t: usize, beat: i32, beat_step: i32, pitch: f64) -> Option<usize> {
         self.add_note_played(p, t, beat, beat_step, Played { pitch, velocity: None, shift_steps: 0.0 })
@@ -29,7 +34,7 @@ impl Editor {
     /// index in the track.
     pub fn add_note_played(&mut self, p: usize, t: usize, beat: i32, beat_step: i32, played: Played) -> Option<usize> {
         let Played { pitch, velocity, shift_steps } = played;
-        let pattern = self.library.patterns.get(p)?.display_name().to_owned();
+        let pattern = self.pattern_name(p)?;
         self.edit_track(
             p,
             t,
@@ -50,7 +55,7 @@ impl Editor {
 
     /// Delete note `n` of track `t`; whether there was one.
     pub fn delete_note(&mut self, p: usize, t: usize, n: usize) -> bool {
-        let Some(pattern) = self.library.patterns.get(p).map(|p| p.display_name().to_owned()) else { return false };
+        let Some(pattern) = self.pattern_name(p) else { return false };
         self.edit_track(
             p,
             t,
@@ -63,7 +68,7 @@ impl Editor {
 
     /// Delete every note at `beat`/`beat_step` (one undo step).
     pub fn delete_step(&mut self, p: usize, t: usize, beat: i32, beat_step: i32) -> bool {
-        let Some(pattern) = self.library.patterns.get(p).map(|p| p.display_name().to_owned()) else { return false };
+        let Some(pattern) = self.pattern_name(p) else { return false };
         self.edit_track(
             p,
             t,
@@ -202,7 +207,7 @@ impl Editor {
 
     /// Replace the notes at a step by copies of `notes`.
     pub fn paste_step_notes(&mut self, p: usize, t: usize, beat: i32, beat_step: i32, notes: &[Note]) -> bool {
-        let Some(pattern) = self.library.patterns.get(p).map(|p| p.display_name().to_owned()) else { return false };
+        let Some(pattern) = self.pattern_name(p) else { return false };
         self.edit_track(
             p,
             t,

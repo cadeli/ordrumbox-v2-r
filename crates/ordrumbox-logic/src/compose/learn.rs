@@ -158,6 +158,13 @@ fn rank(name: &str) -> u8 {
     }
 }
 
+/// The style tag `tag` names: a written style's name (through the aliases),
+/// else the tag itself, trimmed and in lower case.
+fn style_of_tag(written: &Styles, tag: &str) -> String {
+    let tag = tag.trim().to_lowercase();
+    written.get(&tag).map_or(tag, |s| s.name.clone())
+}
+
 /// `written` with the library's lessons: each style tag of `patterns` (its
 /// style through the aliases) blended into its written style, or a style of
 /// its own. A feature tag (a bass, chords: [`tags::is_feature`]) is no style.
@@ -165,19 +172,14 @@ pub fn learn(written: &Styles, patterns: &[Pattern]) -> Styles {
     let mut learned = written.clone();
     let mut tags: Vec<String> = Vec::new();
     for tag in patterns.iter().flat_map(|p| &p.tags).filter(|tag| !tags::is_feature(tag)) {
-        let tag = tag.trim().to_lowercase();
-        let name = written.get(&tag).map_or(tag, |s| s.name.clone());
+        let name = style_of_tag(written, tag);
         if !name.is_empty() && !tags.contains(&name) {
             tags.push(name);
         }
     }
     for name in tags {
-        let tagged: Vec<&Pattern> = patterns
-            .iter()
-            .filter(|p| {
-                p.tags.iter().any(|t| written.get(t.trim()).map_or(t.trim().to_lowercase(), |s| s.name.clone()) == name)
-            })
-            .collect();
+        let tagged: Vec<&Pattern> =
+            patterns.iter().filter(|p| p.tags.iter().any(|t| style_of_tag(written, t) == name)).collect();
         match learned.list.iter_mut().find(|s| s.name == name) {
             Some(style) => blend(style, &tagged),
             None => {

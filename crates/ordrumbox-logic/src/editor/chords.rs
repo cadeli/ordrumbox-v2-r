@@ -10,7 +10,7 @@ impl Editor {
     /// there yet, as one undo step; the indices of those added, the root's
     /// first when it was added.
     pub fn add_chord(&mut self, p: usize, t: usize, beat: i32, beat_step: i32, root: f64, chord: Chord) -> Vec<usize> {
-        let Some(pattern) = self.library.patterns.get(p).map(|p| p.display_name().to_owned()) else {
+        let Some(pattern) = self.pattern_name(p) else {
             return Vec::new();
         };
         self.edit_track(

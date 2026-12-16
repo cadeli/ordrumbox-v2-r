@@ -3,6 +3,7 @@
 //! transposed, doubled, and ghost notes added. Each copy keeps the sound of
 //! the note it copies; only its frame, pitch or velocity change.
 
+use ordrumbox_core::midi_keys::semitone_ratio;
 use ordrumbox_core::{LoopVariation, Move, MoveKind};
 
 use super::{Event, GridPlace, Pass, Sound};
@@ -93,7 +94,7 @@ impl Pass {
     /// `event` played `semitones` higher: a sample faster, a synth's
     /// oscillators higher (on a patch of its own), its MIDI note moved.
     fn transposed(&mut self, mut event: Event, semitones: i32) -> Event {
-        let ratio = 2f64.powf(f64::from(semitones) / 12.0);
+        let ratio = semitone_ratio(f64::from(semitones));
         match &mut event.sound {
             Sound::Sample(voice) => voice.ratio *= ratio,
             Sound::Synth(start) => {

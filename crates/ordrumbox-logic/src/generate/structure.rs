@@ -11,19 +11,19 @@ fn structure_table(name: &str) -> Option<&'static Value> {
     table("structure").get(name)
 }
 
+/// The items of structure list `name`; none when the table lacks it.
+fn structure_list(name: &str) -> &'static [Value] {
+    structure_table(name).and_then(Value::as_array).unwrap_or_default()
+}
+
 /// The string items of a structure list (`scales`).
 fn names(name: &str) -> Vec<&'static str> {
-    structure_table(name).and_then(Value::as_array).unwrap_or_default().iter().filter_map(Value::as_str).collect()
+    structure_list(name).iter().filter_map(Value::as_str).collect()
 }
 
 /// A tonal centre, 0 more often than the others.
 pub(crate) fn random_key_offset(rng: &mut Rng) -> f64 {
-    let offsets: Vec<f64> = structure_table("keyOffsets")
-        .and_then(Value::as_array)
-        .unwrap_or_default()
-        .iter()
-        .filter_map(Value::as_f64)
-        .collect();
+    let offsets: Vec<f64> = structure_list("keyOffsets").iter().filter_map(Value::as_f64).collect();
     rng.pick(&offsets).copied().unwrap_or(0.0)
 }
 
@@ -79,9 +79,7 @@ impl Default for Structure {
     /// break 1, bridge 4, verse 8, outro 4 (54 loops). The form is built in:
     /// a test checks that every section has a name and loops.
     fn default() -> Self {
-        let sections = structure_table("sections")
-            .and_then(Value::as_array)
-            .unwrap_or_default()
+        let sections = structure_list("sections")
             .iter()
             .map(|s| (text(s, "name").unwrap_or_default().to_owned(), num(s, "loops").unwrap_or(0.0) as u64))
             .filter(|(name, loops)| !name.is_empty() && *loops > 0)

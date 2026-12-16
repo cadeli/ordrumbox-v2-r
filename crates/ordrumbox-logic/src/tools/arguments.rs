@@ -134,7 +134,10 @@ pub fn find_song(editor: &Editor, args: &Value) -> Result<usize, String> {
             Some(editor.selected_song()).filter(|&s| s < songs.len()).ok_or("No song: createSong")
         }
         Some(Value::String(name)) => songs.iter().position(|s| same_name(&s.name, name)).ok_or("No such song"),
-        Some(Value::Number(n)) if n.fract() == 0.0 && *n >= 0.0 && (*n as usize) < songs.len() => Ok(*n as usize),
+        Some(Value::Number(n)) => num::whole(*n)
+            .and_then(|index| usize::try_from(index).ok())
+            .filter(|&index| index < songs.len())
+            .ok_or("No such song"),
         Some(_) => Err("No such song"),
     };
     found.map_err(|e| format!("{e} (listSongs gives them)"))

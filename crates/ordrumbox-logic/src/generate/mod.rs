@@ -56,6 +56,11 @@ pub(crate) fn table(name: &str) -> &'static Object {
 
 // ─── Table reads ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
+/// Whether `value` holds `true` under `key` (absent, or anything else, is false).
+pub(crate) fn is_true(value: &Value, key: &str) -> bool {
+    value.get(key) == Some(&Value::Bool(true))
+}
+
 /// `value[key]` when it is a number.
 pub(crate) fn num(value: &Value, key: &str) -> Option<f64> {
     value.get(key).and_then(Value::as_f64)
@@ -310,7 +315,7 @@ impl<'a> Generator<'a> {
         let mut cached: Vec<f64> = Vec::new();
         let mut pitch_of = phrasing.pitch;
         for phrase in phrases {
-            let holds = phrasing.keep_accents && phrase.get("accent") == Some(&Value::Bool(true));
+            let holds = phrasing.keep_accents && is_true(phrase, "accent");
             if density < 1.0 && !holds && self.random() >= density {
                 continue;
             }
@@ -339,8 +344,8 @@ impl<'a> Generator<'a> {
                 Some(pitch) => pitch(self, phrase, &cached),
                 None => num(config, "pitch").unwrap_or(0.0),
             };
-            let accent = phrasing.accent.map_or(phrase.get("accent") == Some(&Value::Bool(true)), |f| f(phrase, step));
-            let ghost = phrasing.ghost.map_or(phrase.get("ghost") == Some(&Value::Bool(true)), |f| f(phrase, step));
+            let accent = phrasing.accent.map_or(is_true(phrase, "accent"), |f| f(phrase, step));
+            let ghost = phrasing.ghost.map_or(is_true(phrase, "ghost"), |f| f(phrase, step));
             let velocity = self.velocity(config.get("velocity"), VelocitySpec::accent(accent, ghost));
             apply_note_properties(add_note(track, beat, step, pitch, velocity), phrase);
             cached.push(pitch);

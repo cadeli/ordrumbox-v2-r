@@ -7,7 +7,8 @@ use ordrumbox_core::{Note, Pattern, RetriggerSpacing, Scales, Track};
 
 use super::auto::Harmony;
 use super::{
-    Accent, Generator, Phrases, VelocitySpec, add_note, apply_loop_point, clamp, cycle, loop_point, num, nums, text,
+    Accent, Generator, Phrases, VelocitySpec, add_note, apply_loop_point, clamp, cycle, is_true, loop_point, num, nums,
+    text,
 };
 
 /// What a groove variant (bass or melody) plays without its setting in the
@@ -23,10 +24,6 @@ const BASS_STRONG_BEAT_INTERVALS: [f64; 2] = [0.0, 7.0];
 const ROOT_PATTERN: [f64; 1] = [0.0];
 /// A step-grid bass without its probabilities: each step's chance.
 const STEP_GRID_PROBABILITIES: [f64; 4] = [0.7, 0.7, 0.6, 0.7];
-
-fn is_true(value: &Value, key: &str) -> bool {
-    value.get(key) == Some(&Value::Bool(true))
-}
 
 // ─── Bass ────────────────────────────────────────────────────────────────────
 

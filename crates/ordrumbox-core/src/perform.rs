@@ -305,6 +305,13 @@ fn played_notes<'a>(pattern: &Pattern, track: &'a Track) -> Vec<(u32, &'a Note)>
         .collect()
 }
 
+/// Whether track `t` of `pattern` is heard as it is written: it has notes and
+/// its mute and solo let it play (no song lane acts on a pattern alone).
+fn is_heard(pattern: &Pattern, t: usize) -> bool {
+    pattern.tracks.get(t).is_some_and(|track| !track.notes.is_empty())
+        && !crate::automation::is_silent(&pattern.tracks, t, &[], 0)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
