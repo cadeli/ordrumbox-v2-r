@@ -6,6 +6,7 @@
 use crate::canvas::Canvas;
 use crate::panel::Rect;
 use crate::scale::Scale;
+use crate::scroll::Axis;
 use crate::theme;
 use crate::ui_input::PointerShape;
 
@@ -31,10 +32,11 @@ impl Grip {
     }
 }
 
-/// The side of the move icon and of an edge's icon, and how far off an edge
-/// a press still takes it, per scale unit.
+/// The side of the move icon, per scale unit.
 const MOVE_SIDE: i32 = 13;
+/// The side of an edge's icon, per scale unit.
 const EDGE_SIDE: i32 = 9;
+/// How far off an edge a press still takes it, per scale unit.
 const EDGE_REACH: i32 = 3;
 
 /// A square of `side` centred on `(x, y)`.
@@ -88,12 +90,12 @@ pub fn grip_at(zone: Rect, x: i32, y: i32, s: Scale) -> Option<Grip> {
 /// Draw the grips of `zone`.
 pub fn draw(canvas: &mut Canvas, zone: Rect, s: Scale) {
     for (grip, r) in edge_icons(zone, s) {
-        let across = matches!(grip, Grip::Left | Grip::Right);
-        draw_icon(canvas, r, s, |canvas, c| double_arrow(canvas, c, s, 3, across));
+        let axis = if matches!(grip, Grip::Left | Grip::Right) { Axis::Horizontal } else { Axis::Vertical };
+        draw_icon(canvas, r, s, |canvas, c| double_arrow(canvas, c, s, 3, axis));
     }
     draw_icon(canvas, move_icon(zone, s), s, |canvas, c| {
-        double_arrow(canvas, c, s, 5, true);
-        double_arrow(canvas, c, s, 5, false);
+        double_arrow(canvas, c, s, 5, Axis::Horizontal);
+        double_arrow(canvas, c, s, 5, Axis::Vertical);
     });
 }
 
@@ -106,11 +108,14 @@ fn draw_icon(canvas: &mut Canvas, r: Rect, s: Scale, paint: impl FnOnce(&mut Can
 }
 
 /// A two-headed arrow of half length `reach` (per scale unit) centred on
-/// `(x, y)`, across or down.
-fn double_arrow(canvas: &mut Canvas, (x, y): (i32, i32), s: Scale, reach: i32, across: bool) {
+/// `(x, y)`, along `axis`.
+fn double_arrow(canvas: &mut Canvas, (x, y): (i32, i32), s: Scale, reach: i32, axis: Axis) {
     let t = s.px();
     let mut dot = |along: i32, off: i32| {
-        let (dx, dy) = if across { (along, off) } else { (off, along) };
+        let (dx, dy) = match axis {
+            Axis::Horizontal => (along, off),
+            Axis::Vertical => (off, along),
+        };
         canvas.fill_rect(x + dx * t - t / 2, y + dy * t - t / 2, t, t, theme::WHITE);
     };
     for along in -reach..=reach {

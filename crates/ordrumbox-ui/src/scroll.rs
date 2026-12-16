@@ -22,9 +22,9 @@ const MIN_THUMB: i32 = 2;
 /// The pixels one line of the wheel scrolls, in scale units.
 const WHEEL_STEP: i32 = 40;
 
-/// One of the two directions the UI scrolls in.
+/// One of the two directions the UI scrolls in, or an arrow points along.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Axis {
+pub(crate) enum Axis {
     Horizontal,
     Vertical,
 }

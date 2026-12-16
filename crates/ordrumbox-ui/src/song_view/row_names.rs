@@ -11,11 +11,22 @@ const SWITCH_GAP: i32 = 2;
 const SWITCHES: [(RowSwitch, &str); 2] = [(RowSwitch::Mute, "M"), (RowSwitch::Solo, "S")];
 
 impl SongLayout {
+    /// Where the mark of a row's menu starts, at the right end of its name's cell.
+    fn menu_mark_x(&self) -> i32 {
+        let s = self.scale;
+        self.body_left() - 8 * s - text_width(MENU_MARK, s)
+    }
+
+    /// Row `row`'s name cell, its top at `top`: the whole height of the row.
+    pub(super) fn name_cell(&self, top: i32) -> Rect {
+        Rect::new(self.grid.x, top, self.label_width(), self.row_height())
+    }
+
     /// Where `switch` of row `row` is, `first` being the first row shown:
-    /// left of the room for the mark of the row's menu.
+    /// left of the mark of the row's menu.
     fn row_switch_rect(&self, row: usize, first: usize, switch: RowSwitch) -> Rect {
         let s = self.scale;
-        let end = self.body_left() - 4 * s - text_width(MENU_MARK, s) - 6 * s;
+        let end = self.menu_mark_x() - 2 * s;
         let from_end = match switch {
             RowSwitch::Mute => 2,
             RowSwitch::Solo => 1,
@@ -48,9 +59,9 @@ pub(super) fn draw(canvas: &mut Canvas, view: &SongView, layout: &SongLayout, pa
     for (k, row) in view.rows.iter().enumerate().skip(page.first_row).take(page.shown_rows) {
         let y = layout.row_y(k, page.first_row);
         line(canvas, k);
-        let text_y = y + (layout.row_height() - 8 * s) / 2;
+        let text_y = layout.name_cell(y).text_top(s);
         if matches!(view.hovered, Some(SongSpot::RowName(r) | SongSpot::RowSwitch(r, _)) if r == k) {
-            draw_hovered_name(canvas, layout, (y, layout.row_height() - s.px()), text_y);
+            draw_hovered_name(canvas, layout, y);
         }
         let name_end = layout.row_switch_rect(k, page.first_row, RowSwitch::Mute).x - 2 * s;
         let name = fit(&row.name, name_end - layout.grid.x, s);
@@ -76,13 +87,13 @@ pub(super) fn draw(canvas: &mut Canvas, view: &SongView, layout: &SongLayout, pa
     }
 }
 
-/// A name of the frozen column under the pointer, its row at `(top, height)`:
-/// a lighter cell and, at its right end, the mark of its menu.
-pub(super) fn draw_hovered_name(canvas: &mut Canvas, layout: &SongLayout, (top, height): (i32, i32), text_y: i32) {
+/// A name of the frozen column under the pointer, its row's top at `top`:
+/// a lighter cell, over the row's line, and at its right end the mark of its menu.
+pub(super) fn draw_hovered_name(canvas: &mut Canvas, layout: &SongLayout, top: i32) {
     let s = layout.scale;
-    let w = layout.label_width() - 4 * s;
-    canvas.fill_rect(layout.grid.x - 2 * s, top, w, height, theme::highlight());
-    canvas.text(layout.grid.x + w - 4 * s - text_width(MENU_MARK, s), text_y, MENU_MARK, s, theme::muted());
+    let cell = layout.name_cell(top);
+    canvas.fill_rect(cell.x - 2 * s, top, cell.w - 4 * s, cell.h - s.px(), theme::highlight());
+    canvas.text(layout.menu_mark_x(), cell.text_top(s), MENU_MARK, s, theme::muted());
 }
 
 /// The mute and the solo of row `k`, of pattern `id`, lit when on.

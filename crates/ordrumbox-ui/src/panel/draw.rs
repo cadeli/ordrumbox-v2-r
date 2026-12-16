@@ -11,6 +11,17 @@ fn fill_circle(canvas: &mut Canvas, cx: i32, cy: i32, r: i32, color: Rgb) {
 }
 
 /// A knob: a 270° arc from bottom left, lit up to `fraction`, a disc and its pointer.
+/// `r` filled with `color`.
+fn fill(canvas: &mut Canvas, r: Rect, color: Rgb) {
+    canvas.fill_rect(r.x, r.y, r.w, r.h, color);
+}
+
+/// `r` in a frame of the line's colour, `t` thick, filled with `inside`.
+fn framed(canvas: &mut Canvas, r: Rect, t: i32, inside: Rgb) {
+    fill(canvas, r, theme::line());
+    fill(canvas, r.inset(t), inside);
+}
+
 fn draw_knob(canvas: &mut Canvas, cx: i32, cy: i32, size: i32, fraction: f64, color: Rgb, scale: Scale) {
     let r = f64::from(size) / 2.0;
     let dot = scale.px() * if size >= 20 * scale { 2 } else { 1 };
@@ -59,10 +70,7 @@ fn draw_item(canvas: &mut Canvas, item: &Item, scale: Scale) {
             canvas.fill_rect(r.x, r.y, r.w, r.h, theme::bg());
             canvas.fill_rect(r.x, r.y, 2 * t, r.h, theme::ACCENT);
         }
-        Kind::Card | Kind::Cartridge { .. } => {
-            canvas.fill_rect(r.x, r.y, r.w, r.h, theme::line());
-            canvas.fill_rect(r.x + t, r.y + t, r.w - 2 * t, r.h - 2 * t, theme::panel());
-        }
+        Kind::Card | Kind::Cartridge { .. } => framed(canvas, r, t, theme::panel()),
         Kind::Mark { color } => canvas.fill_rect(r.x, r.y, r.w, r.h, *color),
         Kind::Text { text, color } => {
             // Drawn whole: a label is never cut, even past its rect.
@@ -109,15 +117,7 @@ fn draw_item(canvas: &mut Canvas, item: &Item, scale: Scale) {
             let color = if *active { theme::text() } else { theme::muted() };
             draw_label_in(canvas, r, label, color, scale);
         }
-        Kind::MainTab { label, active } => {
-            let fill = if *active { theme::selected_row() } else { theme::cell() };
-            canvas.fill_rect(r.x, r.y, r.w, r.h, fill);
-            if *active {
-                stroke(canvas, r, 2 * t, NAV_FRAME);
-            }
-            draw_label_in(canvas, r, label, theme::text(), scale);
-        }
-        Kind::Nav { label, active } => {
+        Kind::MainTab { label, active } | Kind::Nav { label, active } => {
             canvas.fill_rect(r.x, r.y, r.w, r.h, if *active { theme::selected_row() } else { theme::cell() });
             if *active {
                 stroke(canvas, r, 2 * t, NAV_FRAME);
@@ -189,8 +189,7 @@ fn draw_select_item(canvas: &mut Canvas, r: Rect, labels: &[String], selected: u
 /// A one-line screen: dark glass in a frame, the label of `selected` lit or dimmed.
 fn draw_screen(canvas: &mut Canvas, r: Rect, labels: &[String], selected: usize, lit: bool, scale: Scale) {
     let t = scale.px();
-    canvas.fill_rect(r.x, r.y, r.w, r.h, theme::line());
-    canvas.fill_rect(r.x + t, r.y + t, r.w - 2 * t, r.h - 2 * t, theme::screen());
+    framed(canvas, r, t, theme::screen());
     let label = labels.get(selected).map_or("", String::as_str);
     let color = if lit { ON } else { theme::muted() };
     let ty = r.text_top(scale);
@@ -296,7 +295,7 @@ fn draw_stepper_item(canvas: &mut Canvas, r: Rect, room: StepperRoom, label: Opt
     }
     let [down, field, up] = stepper_parts(r, label.is_some(), scale);
     for (button, glyph, live) in [(down, "-", room.down), (up, "+", room.up)] {
-        canvas.fill_rect(button.x + t, button.y + t, button.w - 2 * t, button.h - 2 * t, theme::cell());
+        fill(canvas, button.inset(t), theme::cell());
         let x = button.x + (button.w - text_width(glyph, scale)) / 2;
         canvas.text(x, ty, glyph, scale, if live { theme::text() } else { theme::muted() });
     }
@@ -309,13 +308,12 @@ fn draw_stepper_item(canvas: &mut Canvas, r: Rect, room: StepperRoom, label: Opt
 fn draw_spin(canvas: &mut Canvas, r: Rect, room: StepperRoom, scale: Scale) -> Rect {
     let t = scale.px();
     let [down, screen, up] = spin_parts(r, scale);
-    canvas.fill_rect(screen.x, screen.y, screen.w, screen.h, theme::line());
-    canvas.fill_rect(screen.x + t, screen.y + t, screen.w - 2 * t, screen.h - 2 * t, theme::screen());
+    framed(canvas, screen, t, theme::screen());
     for (button, points_up, live) in [(up, true, room.up), (down, false, room.down)] {
-        canvas.fill_rect(button.x + t, button.y + t, button.w - 2 * t, button.h - 2 * t, theme::cell());
+        fill(canvas, button.inset(t), theme::cell());
         draw_arrow(canvas, button, points_up, if live { theme::text() } else { theme::muted() }, scale);
     }
-    Rect::new(screen.x + 2 * t, screen.y + 2 * t, screen.w - 4 * t, screen.h - 4 * t)
+    screen.inset(2 * t)
 }
 
 /// A sample's waveform, mirrored around the middle, and how it plays drawn over it.

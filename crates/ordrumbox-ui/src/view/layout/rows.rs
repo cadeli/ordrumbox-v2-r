@@ -7,8 +7,9 @@ use super::Layout;
 use crate::panel::Rect;
 use crate::scroll_thumb;
 
-/// The width of the rows' bar and the gap left of it, per scale unit.
+/// The width of the rows' bar, per scale unit.
 const BAR_WIDTH: i32 = 8;
+/// The gap left of the rows' bar, per scale unit.
 const BAR_GAP: i32 = 4;
 
 impl Layout {

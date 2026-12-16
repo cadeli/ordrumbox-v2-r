@@ -140,12 +140,17 @@ fn draw_empty_hint(canvas: &mut Canvas, view: &SongView, layout: &SongLayout) {
     }
 }
 
+/// The ink of a clip's name and marks: its colour, darkened.
+fn clip_ink(color: Rgb) -> Rgb {
+    theme::mix(color, theme::BLACK, 0.8)
+}
+
 /// A clip's name, over its colour.
 fn draw_clip_name(canvas: &mut Canvas, r: Rect, name: &str, color: Rgb, s: Scale) {
     const SHORTEST: i32 = 2 * crate::font::WIDTH;
     let width = r.w - 6 * s;
     if width >= SHORTEST * s {
-        let ink = theme::mix(color, 0x0000_0000, 0.8);
+        let ink = clip_ink(color);
         canvas.text(r.x + 4 * s, r.text_top(s), &fit(name, width, s), s, ink);
     }
 }
@@ -186,7 +191,7 @@ fn draw_clip(canvas: &mut Canvas, view: &SongView, song: &Song, layout: &SongLay
         draw_outline(canvas, r, 2 * s.px(), theme::ACCENT);
     }
     if is_hovered {
-        canvas.fill_rect(r.right() - 3 * s, r.y + 3 * s, s.px(), r.h - 6 * s, theme::mix(color, 0x0000_0000, 0.8));
+        canvas.fill_rect(r.right() - 3 * s, r.y + 3 * s, s.px(), r.h - 6 * s, clip_ink(color));
     }
 }
 
@@ -208,7 +213,7 @@ fn draw_repeats(
         return;
     }
     let (start, length) = view.shown_span(i, clip);
-    let ink = theme::mix(color, 0x0000_0000, 0.5);
+    let ink = theme::mix(color, theme::BLACK, 0.5);
     let notch = r.h / 5;
     // Where the pattern starts over: a clip with an offset starts inside it.
     let phase = clip.offset_measures.rem_euclid(unit);

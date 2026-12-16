@@ -246,10 +246,11 @@ fn draw_lane(canvas: &mut Rows, shown: &LaneShown, layout: &SongLayout, (y, rows
     canvas.fill_rect(layout.grid.x, bottom - s.px(), layout.label_width() + page.body_w, s.px(), theme::line());
     // Its name in the first of its rows shown.
     let hidden = ((canvas.top - y).max(0) + rh - 1) / rh.max(1);
-    let text_y = y + hidden * rh + (rh - 8 * s) / 2;
-    if text_y + 8 * s <= canvas.bottom.min(bottom) {
+    let top = y + hidden * rh;
+    let text_y = layout.name_cell(top).text_top(s);
+    if text_y + crate::font::SIZE * s <= canvas.bottom.min(bottom) {
         if shown.is_hovered {
-            draw_hovered_name(canvas.canvas, layout, (text_y - (rh - 8 * s) / 2, rh - s.px()), text_y);
+            draw_hovered_name(canvas.canvas, layout, top);
         }
         // The control's name first, fitted to the column; the instrument's in what is left.
         let column_end = layout.lane_badge_x() - 2 * s;
