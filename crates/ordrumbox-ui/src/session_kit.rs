@@ -46,6 +46,11 @@ impl KitEditor {
     pub(super) const fn is_open(&self) -> bool {
         self.sample.is_some()
     }
+
+    /// The editor closed, its sample unselected.
+    pub(super) fn close(&mut self) {
+        self.sample = None;
+    }
 }
 
 impl Session {

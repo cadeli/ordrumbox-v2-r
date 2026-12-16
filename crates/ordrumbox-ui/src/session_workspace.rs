@@ -37,18 +37,16 @@ impl Session {
                 return;
             }
         };
-        if self.workspace == target && !self.kit_editor.is_open() {
-            return;
+        if self.workspace == target {
+            // The button of the view under the kit editor closes it.
+            return self.kit_editor.close();
         }
-        self.kit_editor.sample = None;
-        if self.workspace != target {
-            match target {
-                Workspace::Grid => self.show_grid(),
-                Workspace::PianoRoll => self.toggle_piano_roll(),
-                Workspace::Song => self.toggle_song_view(),
-                Workspace::Synth => self.toggle_synth(),
-                Workspace::Mixer => self.toggle_mixer(),
-            }
+        match target {
+            Workspace::Grid => self.show_grid(),
+            Workspace::PianoRoll => self.toggle_piano_roll(),
+            Workspace::Song => self.toggle_song_view(),
+            Workspace::Synth => self.toggle_synth(),
+            Workspace::Mixer => self.toggle_mixer(),
         }
     }
 
@@ -129,7 +127,7 @@ impl Session {
         if workspace == Workspace::Song {
             self.song_panel.unpin_pattern();
         }
-        self.kit_editor.sample = None;
+        self.kit_editor.close();
         self.chrome.widgets.focus = None;
         self.chrome.widgets.close_dropdown();
         self.song_panel.leave();

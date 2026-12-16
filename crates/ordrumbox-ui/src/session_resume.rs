@@ -93,9 +93,10 @@ impl Session {
         let mut wrong = Vec::new();
         self.resume_pattern(place, &mut wrong);
         self.resume_song(place, &mut wrong);
+        // The view first: a change of view closes the kit editor.
+        self.resume_view(place, &mut wrong);
         self.resume_panels(place, &mut wrong);
         self.resume_synth_folded(place, &mut wrong);
-        self.resume_view(place, &mut wrong);
         self.resume_mode(place, &mut wrong);
         self.message = message;
         if !wrong.is_empty() {
@@ -156,12 +157,7 @@ impl Session {
         let Some(value) = place.get("view") else { return };
         match value.as_str().and_then(Workspace::from_setting) {
             Some(Workspace::Grid) => {}
-            // The view button would close the kit editor: the view is set under it.
-            Some(workspace) => {
-                let kit_editor = self.kit_editor.sample;
-                self.show_view(workspace.view_button());
-                self.kit_editor.sample = kit_editor;
-            }
+            Some(workspace) => self.show_view(workspace.view_button()),
             None => wrong.push(format!("view: {} is not a view, the grid shown", value.to_json())),
         }
     }
@@ -302,7 +298,7 @@ mod tests {
         assert_eq!(
             s.status,
             [
-                r#"settings.json: resume: no pattern "gone", the first one shown; no song 3, the first one selected; noteEditor: "no" is not true or false, left as it was; view: "tape" is not a view, the grid shown; mode: "tape" is not a mode, the pattern mode used"#
+                r#"settings.json: resume: no pattern "gone", the first one shown; no song 3, the first one selected; view: "tape" is not a view, the grid shown; noteEditor: "no" is not true or false, left as it was; mode: "tape" is not a mode, the pattern mode used"#
             ]
         );
         assert_eq!((s.pattern_index, s.editor.selected_song(), s.workspace), (0, 0, Workspace::Grid));
