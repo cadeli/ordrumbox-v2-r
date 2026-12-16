@@ -292,7 +292,7 @@ fn a_full_pattern_takes_no_more_tracks() {
     let kick = pattern(&e).tracks[0].clone();
     let full = Err(format!("a pattern holds at most {MAX_TRACKS} tracks"));
     assert_eq!(e.add_track(0, "T", 4), full);
-    assert_eq!(e.paste_track(0, 0, &kick), full);
+    assert_eq!(e.paste_track(0, Some(0), &kick), full);
 }
 
 #[test]
@@ -328,8 +328,8 @@ fn a_pattern_keeps_its_last_track() {
 fn tracks_paste_and_remove() {
     let mut e = editor();
     let kick = pattern(&e).tracks[0].clone();
-    assert_eq!(e.paste_track(0, 1, &kick), Ok(1));
-    assert_eq!(e.paste_track(0, 99, &kick), Ok(3));
+    assert_eq!(e.paste_track(0, Some(1), &kick), Ok(1));
+    assert_eq!(e.paste_track(0, Some(99), &kick), Ok(3));
     let names: Vec<_> = pattern(&e).tracks.iter().map(|t| t.name.as_str()).collect();
     assert_eq!(names, ["KICK", "KICK copy", "SNARE", "KICK copy 2"]);
     assert_eq!(e.remove_track(0, 0), Ok(()));

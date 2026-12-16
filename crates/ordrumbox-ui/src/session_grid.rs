@@ -318,7 +318,7 @@ impl Session {
     fn duplicate_track(&mut self, t: usize) {
         let p = self.pattern_index;
         let Some(source) = self.track(t).cloned() else { return };
-        match self.editor.paste_track(p, t + 1, &source) {
+        match self.editor.paste_track(p, Some(t + 1), &source) {
             Ok(copy) => {
                 self.selection.put_cursor(StepAt { track: copy, beat: 0, step: 0 });
                 self.edited();

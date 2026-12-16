@@ -132,7 +132,29 @@ pub struct Song {
 pub struct DroppedClip {
     /// The referenced id, or `#index` when the clip has none.
     pub pattern: String,
-    pub reason: &'static str,
+    pub reason: DropReason,
+}
+
+/// Why a clip was left out on load.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DropReason {
+    NotAnObject,
+    NoPattern,
+    UnknownPattern,
+    PastLongestSong,
+}
+
+impl DropReason {
+    /// What the user is told.
+    #[must_use]
+    pub const fn text(self) -> &'static str {
+        match self {
+            Self::NotAnObject => "clip is not an object",
+            Self::NoPattern => "clip has no pattern",
+            Self::UnknownPattern => "unknown pattern id",
+            Self::PastLongestSong => "clip past the longest song",
+        }
+    }
 }
 
 /// An id for a new song named `name`, made from it, that none of `songs` has.
@@ -216,7 +238,7 @@ impl Song {
         let mut dropped = Vec::new();
         for (index, raw_clip) in clips_raw.iter().enumerate() {
             let Some(clip) = raw_clip.as_object() else {
-                dropped.push(DroppedClip { pattern: format!("#{index}"), reason: "clip is not an object" });
+                dropped.push(DroppedClip { pattern: format!("#{index}"), reason: DropReason::NotAnObject });
                 continue;
             };
             // `pattern`: the web version's key, older saves.
@@ -227,11 +249,11 @@ impl Song {
                 .unwrap_or_default();
             let reference = reference.trim();
             if reference.is_empty() {
-                dropped.push(DroppedClip { pattern: format!("#{index}"), reason: "clip has no pattern" });
+                dropped.push(DroppedClip { pattern: format!("#{index}"), reason: DropReason::NoPattern });
                 continue;
             }
             if !known_ids.contains(reference) {
-                dropped.push(DroppedClip { pattern: reference.to_owned(), reason: "unknown pattern id" });
+                dropped.push(DroppedClip { pattern: reference.to_owned(), reason: DropReason::UnknownPattern });
                 continue;
             }
             let at = format!("{at}.clips[{index}]");
@@ -241,7 +263,7 @@ impl Song {
             let offset = clip_number(clip, "offsetMeasures", &at, |n| (0.0..=MAX_LOADED_MEASURES).contains(&n), issues)
                 .unwrap_or(0.0);
             if start + count.max(1.0) > MAX_LOADED_MEASURES {
-                dropped.push(DroppedClip { pattern: reference.to_owned(), reason: "clip past the longest song" });
+                dropped.push(DroppedClip { pattern: reference.to_owned(), reason: DropReason::PastLongestSong });
                 continue;
             }
             clips.push(SongClip {
@@ -373,7 +395,7 @@ impl Song {
     /// [`Song::active_clips_at`] wraps it.
     #[must_use]
     pub fn automation_step_at(&self, tick: u64) -> u32 {
-        self.automation_position_at(tick).floor() as u32
+        floor_u32(self.automation_position_at(tick))
     }
 
     /// [`Song::automation_step_at`] with the fraction of the step `tick` is
@@ -510,7 +532,7 @@ mod tests {
             song.clips,
             [SongClip { pattern_id: "a".into(), start_measure: 9999, length_measures: 1.0, offset_measures: 0.0 }]
         );
-        assert_eq!(dropped, vec![DroppedClip { pattern: "a".into(), reason: "clip past the longest song" }; 3]);
+        assert_eq!(dropped, vec![DroppedClip { pattern: "a".into(), reason: DropReason::PastLongestSong }; 3]);
         assert_eq!(song.loop_measures, None);
         assert_eq!(issues, [Issue::new("s.loopMeasures", "1000000000 measures, over 10000: no loop")]);
     }
@@ -538,8 +560,8 @@ mod tests {
         assert_eq!(
             dropped,
             [
-                DroppedClip { pattern: "b".into(), reason: "unknown pattern id" },
-                DroppedClip { pattern: "#2".into(), reason: "clip has no pattern" },
+                DroppedClip { pattern: "b".into(), reason: DropReason::UnknownPattern },
+                DroppedClip { pattern: "#2".into(), reason: DropReason::NoPattern },
             ]
         );
     }

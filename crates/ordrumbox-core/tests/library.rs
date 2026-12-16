@@ -15,7 +15,7 @@
 use std::fs;
 
 use ordrumbox_core::json::{self, Object, Value};
-use ordrumbox_core::{DroppedClip, Library, LoadReport};
+use ordrumbox_core::{DropReason, DroppedClip, Library, LoadReport};
 use ordrumbox_test_support::{fixture_text, fixtures};
 
 /// Each input and the snapshot of its save.
@@ -86,10 +86,10 @@ fn edge_cases_drop_the_clips_they_cannot_play() {
     assert_eq!(
         report.dropped_clips,
         [
-            dropped("ghost", "unknown pattern id"),
-            dropped("#3", "clip has no pattern"),
-            dropped("#4", "clip is not an object"),
-            dropped("#5", "clip is not an object"),
+            dropped("ghost", DropReason::UnknownPattern),
+            dropped("#3", DropReason::NoPattern),
+            dropped("#4", DropReason::NotAnObject),
+            dropped("#5", DropReason::NotAnObject),
         ]
     );
 }

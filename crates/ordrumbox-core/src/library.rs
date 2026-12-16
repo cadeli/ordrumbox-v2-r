@@ -73,7 +73,7 @@ impl LoadReport {
                 "{} song clip(s) dropped, first: {}: {}",
                 self.dropped_clips.len(),
                 first.pattern,
-                first.reason
+                first.reason.text()
             ));
         }
         (!parts.is_empty()).then(|| format!("{file}: {}", parts.join("; ")))
@@ -490,7 +490,10 @@ mod tests {
         )
         .unwrap();
         assert_eq!(library.songs[0].clips.len(), 1);
-        assert_eq!(report.dropped_clips, [DroppedClip { pattern: "jazz".into(), reason: "unknown pattern id" }]);
+        assert_eq!(
+            report.dropped_clips,
+            [DroppedClip { pattern: "jazz".into(), reason: crate::song::DropReason::UnknownPattern }]
+        );
         assert!(library.pattern("rock").is_some());
     }
 

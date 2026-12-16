@@ -97,7 +97,9 @@ pub(super) fn fx_switch(track: &Track, fx: &FxDef, state: &mut EditorState) -> V
 /// effect without an amount at its `on_value`), as an LFO goes on at a wave.
 pub(super) fn fx_type_updates(track: &Track, fx: &FxDef, value: &str) -> Vec<(&'static str, Value)> {
     if fx.is_filter() {
-        return filter_on(track, value.to_owned());
+        // The list offers only the filter's names.
+        let Some(filter_type) = FilterType::from_name(value) else { return Vec::new() };
+        return filter_on(track, filter_type);
     }
     let Some(key) = fx.type_key() else { return Vec::new() };
     let mut updates = vec![(key, Value::String(value.to_owned()))];

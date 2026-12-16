@@ -262,7 +262,7 @@ impl Fuzz {
                 let source = self.library().patterns[source_pattern].tracks.first().cloned();
                 let index = self.track(p);
                 if let Some(source) = source {
-                    self.editor.paste_track(p, index, &source).ok();
+                    self.editor.paste_track(p, Some(index), &source).ok();
                 }
                 Outcome::new("paste_track", false)
             }

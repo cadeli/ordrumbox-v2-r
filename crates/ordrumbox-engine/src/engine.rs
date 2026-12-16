@@ -99,6 +99,23 @@ struct Held {
     off: u64,
 }
 
+/// Which of a track's values an LFO drives: they ramp at its faster pace.
+#[derive(Debug, Clone, Copy, Default)]
+struct LfoDriven {
+    volume: bool,
+    pan: bool,
+    cutoff: bool,
+    q: bool,
+}
+
+/// The share of a value kept each quantum, `exp(-quantum / τ)`, by ramp.
+#[derive(Debug, Clone, Copy)]
+struct Keep {
+    fx: f32,
+    mix: f32,
+    lfo: f32,
+}
+
 /// One track's strip and its parameter state.
 #[derive(Debug, Clone)]
 struct Channel {
@@ -106,8 +123,7 @@ struct Channel {
     /// Values in use, moving toward `target`.
     current: StripSettings,
     target: StripSettings,
-    /// Volume, pan, cutoff, q driven by an LFO (faster ramp).
-    lfo: [bool; 4],
+    lfo: LfoDriven,
     /// Quanta in a row with no input and a quiet output.
     idle: u32,
     /// The track whose sound is this strip's sidechain key.
@@ -123,19 +139,19 @@ impl Channel {
     /// or the LFO's while one drives them; cutoff and Q at the effects' pace,
     /// or the LFO's.
     #[inline]
-    fn approach(&mut self, target: &StripSettings, [keep_fx, keep_mix, keep_lfo]: [f32; 3]) {
+    fn approach(&mut self, target: &StripSettings, keep: Keep) {
         let before = self.current;
-        self.current.approach(target, keep_fx);
+        self.current.approach(target, keep.fx);
         let ramp = |from: f32, to: f32, keep: f32| to + (from - to) * keep;
-        let [lfo_volume, lfo_pan, lfo_cutoff, lfo_q] = self.lfo;
-        let mix_or_lfo = |lfo: bool| if lfo { keep_lfo } else { keep_mix };
-        self.current.volume = ramp(before.volume, target.volume, mix_or_lfo(lfo_volume));
-        self.current.pan = ramp(before.pan, target.pan, mix_or_lfo(lfo_pan));
-        if lfo_cutoff {
-            self.current.cutoff = ramp(before.cutoff, target.cutoff, keep_lfo);
+        let lfo = self.lfo;
+        let mix_or_lfo = |driven: bool| if driven { keep.lfo } else { keep.mix };
+        self.current.volume = ramp(before.volume, target.volume, mix_or_lfo(lfo.volume));
+        self.current.pan = ramp(before.pan, target.pan, mix_or_lfo(lfo.pan));
+        if lfo.cutoff {
+            self.current.cutoff = ramp(before.cutoff, target.cutoff, keep.lfo);
         }
-        if lfo_q {
-            self.current.q = ramp(before.q, target.q, keep_lfo);
+        if lfo.q {
+            self.current.q = ramp(before.q, target.q, keep.lfo);
         }
     }
 }
@@ -176,8 +192,7 @@ pub struct Engine {
     host: HostMix,
     /// The cutoff ratio of each track of the live mix.
     cutoff_ratios: [f32; HOST_TRACKS],
-    /// `exp(-quantum / τ)` for each ramp.
-    keep: [f32; 3],
+    keep: Keep,
     idle_quanta: u32,
     /// What MIDI keys play live; the caller keeps a reference.
     keymap: Option<Arc<KeyMap>>,
@@ -199,7 +214,7 @@ impl Engine {
             strip: Strip::new(sample_rate),
             current: StripSettings::default(),
             target: StripSettings::default(),
-            lfo: [false; 4],
+            lfo: LfoDriven::default(),
             idle: 0,
             key: None,
             lock: StripLock::default(),
@@ -230,7 +245,10 @@ impl Engine {
             master_target: MasterSettings::default(),
             host: HostMix::default(),
             cutoff_ratios: [1.0; HOST_TRACKS],
-            keep: [RAMP_FX, RAMP_MIX, RAMP_LFO].map(|tau| (-quantum_seconds / tau).exp()),
+            keep: {
+                let keep = |tau: f32| (-quantum_seconds / tau).exp();
+                Keep { fx: keep(RAMP_FX), mix: keep(RAMP_MIX), lfo: keep(RAMP_LFO) }
+            },
             idle_quanta: (IDLE_SECONDS / quantum_seconds).ceil() as u32,
             keymap: None,
             live: Vec::with_capacity(LIVE_NOTES),
@@ -527,7 +545,7 @@ impl Engine {
         for (track, (channel, settings)) in self.channels.iter_mut().zip(&pass.strips).enumerate() {
             channel.target = *settings;
             channel.key = pass.keys.get(track).copied().flatten();
-            channel.lfo = [false; 4];
+            channel.lfo = LfoDriven::default();
             channel.lock = StripLock::default();
         }
     }
@@ -535,8 +553,12 @@ impl Engine {
     fn load(&mut self, pass: Arc<Pass>) {
         self.take_strips(&pass);
         for lfo in pass.lfos.iter().filter(|l| l.track < MAX_TRACKS) {
-            self.channels[lfo.track].lfo =
-                [!lfo.volume.is_empty(), !lfo.pan.is_empty(), !lfo.cutoff.is_empty(), !lfo.q.is_empty()];
+            self.channels[lfo.track].lfo = LfoDriven {
+                volume: !lfo.volume.is_empty(),
+                pan: !lfo.pan.is_empty(),
+                cutoff: !lfo.cutoff.is_empty(),
+                q: !lfo.q.is_empty(),
+            };
         }
         self.returns.follow_tempo(pass.frames, pass.ticks);
         self.frame = 0;

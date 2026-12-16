@@ -47,7 +47,7 @@ impl Engine {
         let n = out_left.len();
         self.render_quantum_voices(n);
         self.mix_strips(out_left, out_right, at, aux);
-        let [keep_fx, ..] = self.keep;
+        let keep_fx = self.keep.fx;
         self.returns.render(out_left, out_right, self.host.echo_feedback, keep_fx, self.idle_quanta);
 
         // Master bus.

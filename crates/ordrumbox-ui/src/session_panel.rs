@@ -290,8 +290,8 @@ fn note_row_label(key: &str) -> Option<&'static str> {
 
 /// The edits that set the filter of `track` to `filter_type`: from the bypass,
 /// a cutoff at its 20 Hz default moves to [`editors::FILTER_ON_CUTOFF`].
-pub(super) fn filter_on(track: &Track, filter_type: String) -> Vec<(&'static str, Value)> {
-    let mut updates = vec![("filterType", Value::String(filter_type))];
+pub(super) fn filter_on(track: &Track, filter_type: FilterType) -> Vec<(&'static str, Value)> {
+    let mut updates = vec![("filterType", Value::String(filter_type.name().into()))];
     if track.filter_type == FilterType::Allpass && track.filter_cutoff <= Track::default().filter_cutoff {
         updates.push(("filterCutoff", Value::Number(editors::FILTER_ON_CUTOFF)));
     }

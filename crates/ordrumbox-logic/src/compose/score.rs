@@ -10,8 +10,8 @@ pub fn syncopation(onsets: &[usize], metric: &[f64]) -> f64 {
         return 0.0;
     }
     let mut total = 0.0;
-    for (i, &onset) in onsets.iter().enumerate() {
-        let next = if i + 1 < onsets.len() { onsets[i + 1] } else { onsets[0] + n };
+    let wrapped = std::iter::once(onsets[0] + n);
+    for (&onset, next) in onsets.iter().zip(onsets.iter().copied().skip(1).chain(wrapped)) {
         let strongest_rest = (onset + 1..next).map(|s| metric[s % n]).fold(0.0, f64::max);
         total += (strongest_rest - metric[onset % n]).max(0.0);
     }

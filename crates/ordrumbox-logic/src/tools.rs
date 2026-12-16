@@ -296,7 +296,7 @@ impl Tools<'_> {
         self.editor.room_for_tracks(to, 1)?;
         let desc = format!("Copy track {} to \"{destination}\"", source.name);
         let copy = self.editor.try_batch(&desc, |editor| {
-            let copy = editor.paste_track(to, usize::MAX, &source)?;
+            let copy = editor.paste_track(to, None, &source)?;
             editor.change_track_name(to, copy, &new_name)?;
             Ok::<_, String>(copy)
         })?;

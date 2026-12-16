@@ -453,7 +453,7 @@ impl Session {
         match self.selection.clipboard.clone() {
             None => self.message = "clipboard is empty".into(),
             Some(Clipboard::Track(track)) => {
-                let after = self.focus_track().map_or_else(|| self.pattern().map_or(0, |p| p.tracks.len()), |t| t + 1);
+                let after = self.focus_track().map(|t| t + 1);
                 match self.editor.paste_track(p, after, &track) {
                     Ok(t) => {
                         self.selection.put_cursor(StepAt { track: t, beat: 0, step: 0 });

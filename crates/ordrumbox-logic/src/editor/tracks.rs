@@ -58,9 +58,10 @@ impl Editor {
         .is_some()
     }
 
-    /// Insert a copy of `source` at `index` (clamped), named "`<name>` copy"
-    /// (then "copy 2"…); its index. Refused when the pattern is full.
-    pub fn paste_track(&mut self, p: usize, index: usize, source: &Track) -> Result<usize, String> {
+    /// Insert a copy of `source` at `index` (clamped; `None`: after the last
+    /// track), named "`<name>` copy" (then "copy 2"…); its index. Refused when
+    /// the pattern is full.
+    pub fn paste_track(&mut self, p: usize, index: Option<usize>, source: &Track) -> Result<usize, String> {
         self.room_for_tracks(p, 1)?;
         let name = free_track_name_from(&self.library.patterns[p].tracks, &format!("{} copy", source.name));
         let desc = format!("Paste track {name}");
@@ -69,7 +70,7 @@ impl Editor {
             |_| desc,
             None,
             |pattern| {
-                let index = index.min(pattern.tracks.len());
+                let index = index.map_or(pattern.tracks.len(), |i| i.min(pattern.tracks.len()));
                 pattern.tracks.insert(index, Track { name, ..source.clone() });
                 index
             },
