@@ -250,8 +250,8 @@ impl Session {
         if !instrument_family(&track.name).is_drum() {
             return None;
         }
-        let name = self.pattern()?.extra.get(generate::STYLE_KEY)?.as_str()?;
-        let style = self.generators.shown_styles().get(name)?;
+        let name = generate::pattern_style_name(self.pattern()?)?;
+        let style = self.generators.shown_styles().get(&name)?;
         let macros = self.pattern()?.macros;
         let shown = compose::track_settings(track, style, macros)?;
         Some(ComposeView { style: style.name.clone(), shown })

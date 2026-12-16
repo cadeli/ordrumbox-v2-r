@@ -729,6 +729,19 @@ mod tests {
     }
 
     #[test]
+    fn an_empty_style_in_the_file_regenerates_in_the_header_s_style() {
+        let (library, _) =
+            Library::parse(r#"{"patterns":[{"name":"p","autoGenre":"","tracks":[{"name":"KICK"},{"name":"SNARE"}]}]}"#)
+                .unwrap();
+        let mut s = Session::new(library, KitSet::empty(), Vec::new());
+        let text = include_str!("../../../assets/data/styles.json");
+        s.generators.styles = Styles::from_json(&ordrumbox_core::json::parse(text).unwrap()).0;
+        s.generators.style = Some("reggae".to_owned());
+        s.regenerate_pattern();
+        assert_eq!(s.message, "generated in reggae", "not a style drawn at random");
+    }
+
+    #[test]
     fn a_pattern_in_the_chosen_style_and_its_drum_track_composed_from_the_gen_tab() {
         let mut s = session();
         let text = include_str!("../../../assets/data/styles.json");

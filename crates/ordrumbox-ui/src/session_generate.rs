@@ -39,8 +39,7 @@ impl Session {
     /// B, ♫: the pattern made again in its style (or the chosen one when it
     /// has none); no pattern: a new one.
     pub fn regenerate_pattern(&mut self) {
-        let has_style =
-            self.pattern().is_some_and(|p| p.extra.get(generate::STYLE_KEY).is_some_and(|g| g.as_str().is_some()));
+        let has_style = self.pattern().and_then(generate::pattern_style_name).is_some();
         let style = if has_style { None } else { self.generators.style.clone() };
         self.regenerate_pattern_in(style.as_deref());
     }
@@ -61,8 +60,8 @@ impl Session {
 
     /// The pattern's style as the messages name it.
     fn pattern_style_label(&self, styles: &Styles) -> String {
-        let style = self.pattern().and_then(|p| p.extra.get(generate::STYLE_KEY)?.as_str()).unwrap_or_default();
-        styles.get(style).map_or_else(|| style.to_owned(), style_label)
+        let style = self.pattern().and_then(generate::pattern_style_name).unwrap_or_default();
+        styles.get(&style).map_or_else(|| style.clone(), style_label)
     }
 
     /// Header macro `m` of the pattern set to `value`; the notes wait for

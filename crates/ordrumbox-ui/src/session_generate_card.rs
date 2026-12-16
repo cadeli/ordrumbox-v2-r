@@ -31,12 +31,12 @@ impl Session {
     /// The generation card's controls over `pattern`, at `c`.
     pub(super) fn generation_items(&self, layout: &mut PanelLayout, pattern: &Pattern, c: &GenerateControls) {
         let styles = self.generators.shown_styles();
-        let style = pattern.extra.get(generate::STYLE_KEY).and_then(|g| g.as_str()).unwrap_or_default();
+        let style = generate::pattern_style_name(pattern).unwrap_or_default();
         let values: Vec<String> =
             std::iter::once(String::new()).chain(styles.list.iter().map(|s| s.name.clone())).collect();
         let labels: Vec<String> =
             std::iter::once("random".to_owned()).chain(styles.list.iter().map(style_label)).collect();
-        let selected = styles.get(style).and_then(|st| values.iter().position(|v| *v == st.name)).unwrap_or(0);
+        let selected = styles.get(&style).and_then(|st| values.iter().position(|v| *v == st.name)).unwrap_or(0);
         layout.items.push(Item::new(Some(Id::StyleList), c.style, Kind::Select { values, labels, selected }));
         let button = Kind::Button { label: font::REGENERATE.into(), on: false };
         layout.items.push(Item::new(Some(Id::GeneratePattern), c.generate, button));

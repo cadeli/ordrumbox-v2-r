@@ -121,13 +121,15 @@ fn pattern_value<'p>(pattern: &'p Pattern, key: &str) -> Option<&'p Value> {
     pattern.extra.get(key).filter(|v| !v.is_null())
 }
 
-pub(super) fn style_name_of(pattern: &Pattern) -> Option<String> {
+/// The name of `pattern`'s style, if it has one (an empty name is none).
+#[must_use]
+pub fn pattern_style_name(pattern: &Pattern) -> Option<String> {
     pattern_value(pattern, STYLE_KEY).and_then(Value::to_text).filter(|g| !g.is_empty())
 }
 
 /// The style of `pattern`: its own, else a drawn one (written to it).
 pub(super) fn pattern_style(g: &mut AutoGenerator<'_>, pattern: &mut Pattern) -> Style {
-    let name = match style_name_of(pattern) {
+    let name = match pattern_style_name(pattern) {
         Some(name) => name,
         None => {
             let name = g.random_style_name();
@@ -213,7 +215,7 @@ pub fn generate_track(
     density: f64,
     harmony: &Harmony,
 ) {
-    let style = g.style(&style_name_of(pattern).unwrap_or_default());
+    let style = g.style(&pattern_style_name(pattern).unwrap_or_default());
     let Some(kind) = pattern.tracks.get(t).map(|track| instrument_family(&track.name)) else { return };
     if kind.is_drum() {
         return drum_tracks(g, pattern, &style, &[t], 1.0);
@@ -374,7 +376,7 @@ pub fn generate_pattern(g: &mut AutoGenerator<'_>, pattern: &mut Pattern, option
 /// The style to make `pattern` in: the one `options` names, else the
 /// pattern's, else a drawn one.
 fn chosen_style(g: &mut AutoGenerator<'_>, pattern: &Pattern, options: &Options) -> Style {
-    let name = options.style.clone().or_else(|| style_name_of(pattern)).unwrap_or_else(|| g.random_style_name());
+    let name = options.style.clone().or_else(|| pattern_style_name(pattern)).unwrap_or_else(|| g.random_style_name());
     g.style(&name)
 }
 

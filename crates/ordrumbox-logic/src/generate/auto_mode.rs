@@ -7,7 +7,7 @@
 
 use super::auto::{
     AutoGenerator, BASS_PRESET, Harmony, Options, apply_variation, drum_tracks, generate_pattern, generate_track,
-    melodic_variant, partner_of, pattern_harmony, pattern_style, random_density, style_name_of,
+    melodic_variant, partner_of, pattern_harmony, pattern_style, pattern_style_name, random_density,
 };
 use super::structure::{SectionElement, section_harmony};
 use super::table;
@@ -79,7 +79,7 @@ fn toggle(
 pub fn toggle_drums(g: &mut AutoGenerator<'_>, pattern: &mut Pattern, options: &Options) -> bool {
     toggle(pattern, InstrumentFamily::is_drum, |pattern| {
         write_drums(g, pattern, options);
-        let style = g.style(&style_name_of(pattern).unwrap_or_default());
+        let style = g.style(&pattern_style_name(pattern).unwrap_or_default());
         for track in pattern.tracks.iter_mut().filter(|t| instrument_family(&t.name).is_drum()) {
             let plays = style.part_for(&track.name).is_some();
             track.auto_mode = plays;
@@ -298,7 +298,7 @@ fn line_moves(track: &Track, style: &Style, macros: Macros, element: &SectionEle
 /// Whether any did.
 pub fn run_loop(g: &mut AutoGenerator<'_>, pattern: &mut Pattern, index: u64) -> bool {
     let all = is_all_auto(pattern);
-    let style = g.style(&style_name_of(pattern).unwrap_or_default());
+    let style = g.style(&pattern_style_name(pattern).unwrap_or_default());
     let element = g.structure().element(index);
     let macros = pattern.macros;
     let mut changed = false;
