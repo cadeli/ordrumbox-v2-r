@@ -82,8 +82,8 @@ impl Session {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::edge::Edge;
     use crate::kits::KitSet;
-    use crate::scroll_thumb::Edge;
     use crate::test_support::SIZE;
     use ordrumbox_core::Library;
 

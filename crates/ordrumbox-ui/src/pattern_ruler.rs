@@ -3,10 +3,10 @@
 //! song's ruler shows the song's.
 
 use crate::canvas::{Canvas, Rgb, label_every};
+use crate::edge::Edge;
 use crate::loop_marks;
 use crate::panel::Rect;
 use crate::scale::Scale;
-use crate::scroll_thumb::Edge;
 use crate::theme;
 use ordrumbox_core::steps::{TICK, absolute_step, step_to_tick};
 use std::ops::Range;

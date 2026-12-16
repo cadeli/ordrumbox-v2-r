@@ -1,7 +1,7 @@
 //! Which beats of the pattern the grid shows: where they start and how many,
 //! as the grid's scroll bar sets them.
 
-use crate::scroll_thumb::Edge;
+use crate::edge::Edge;
 
 /// The fewest beats a view zooms in to.
 pub const MIN_ZOOM_BEATS: i32 = 1;

@@ -16,9 +16,6 @@ pub(super) const LIST_ROWS: usize = 14;
 /// The scroll bar's width, in scale units: the kit table's.
 const BAR: i32 = 8;
 
-/// The shortest thumb, in scale units.
-const MIN_THUMB: i32 = 12;
-
 /// An open drop-down list (or a right-click menu, with a title).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Dropdown {
@@ -330,7 +327,13 @@ impl Dropdown {
 
     /// Start and length of the thumb on the scroll `bar`.
     pub fn thumb(&self, bar: Rect, scale: Scale) -> (i32, i32) {
-        scroll_thumb::thumb((bar.y, bar.h), self.first, self.shown(), self.matches.len(), MIN_THUMB * scale)
+        scroll_thumb::thumb(
+            (bar.y, bar.h),
+            self.first,
+            self.shown(),
+            self.matches.len(),
+            scroll_thumb::MIN_THUMB * scale,
+        )
     }
 
     /// The thumb centred on height `y`, the highlight kept in view; whether
@@ -338,7 +341,13 @@ impl Dropdown {
     pub fn bar_to(&mut self, size: (i32, i32, Scale), y: i32) -> bool {
         let (width, height, scale) = size;
         let Some(bar) = self.scroll_bar(width, height, scale) else { return false };
-        let first = scroll_thumb::first_at((bar.y, bar.h), y, self.shown(), self.matches.len(), MIN_THUMB * scale);
+        let first = scroll_thumb::first_at(
+            (bar.y, bar.h),
+            y,
+            self.shown(),
+            self.matches.len(),
+            scroll_thumb::MIN_THUMB * scale,
+        );
         let moved = first != self.first;
         self.scroll(first as isize - self.first as isize);
         moved
@@ -369,7 +378,7 @@ impl Dropdown {
     }
 
     /// The first (Home) or the last (End) line highlighted.
-    pub fn step_to(&mut self, edge: scroll_thumb::Edge) {
+    pub fn step_to(&mut self, edge: crate::edge::Edge) {
         let Some(&at) = self.matches.get(edge.index_in(self.matches.len())) else { return };
         self.at = at;
         self.show_at();

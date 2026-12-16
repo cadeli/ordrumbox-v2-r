@@ -5,10 +5,10 @@ use super::Session;
 use super::session_panel::PanelKey;
 use super::session_panel::control_name;
 use crate::control::{Spec, Stride};
+use crate::edge::Edge;
 use crate::panel::{self, Item, Kind};
 use crate::panel::{Dropdown, Entry, Id};
 use crate::scale::Scale;
-use crate::scroll_thumb::Edge;
 use ordrumbox_core::json::Value;
 use ordrumbox_core::num;
 

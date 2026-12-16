@@ -340,7 +340,7 @@ fn shown_path(path: Option<&std::path::Path>) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::scroll_thumb::Edge;
+    use crate::edge::Edge;
     use crate::test_support::SIZE;
     use ordrumbox_core::Library;
 

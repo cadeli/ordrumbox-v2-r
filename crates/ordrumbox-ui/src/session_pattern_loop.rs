@@ -8,10 +8,10 @@
 use super::Session;
 use super::session_song::DRAG_START_PX;
 use super::session_transport::LoopSpan;
+use crate::edge::Edge;
 use crate::menu_action::LoopTarget;
 use crate::pattern_ruler::{LoopMarks, PatternRuler, RulerMarks, step_tick};
 use crate::scale::Scale;
-use crate::scroll_thumb::Edge;
 use ordrumbox_core::Track;
 use ordrumbox_core::steps::TICK;
 use ordrumbox_core::track::DEFAULT_STEPS_PER_BEAT;

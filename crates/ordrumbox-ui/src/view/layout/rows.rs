@@ -10,8 +10,6 @@ use crate::scroll_thumb;
 /// The width of the rows' bar and the gap left of it, per scale unit.
 const BAR_WIDTH: i32 = 8;
 const BAR_GAP: i32 = 4;
-/// The shortest thumb of the rows' bar, per scale unit.
-const MIN_THUMB: i32 = 12;
 
 impl Layout {
     /// The layout with its rows from track `first`, kept so that the last
@@ -47,13 +45,19 @@ impl Layout {
     /// The rows' bar thumb `(start, len)`, down its bar.
     #[must_use]
     pub fn row_thumb(&self, bar: Rect) -> (i32, i32) {
-        scroll_thumb::thumb((bar.y, bar.h), self.first_track, self.tracks, self.total_tracks, MIN_THUMB * self.scale)
+        scroll_thumb::thumb(
+            (bar.y, bar.h),
+            self.first_track,
+            self.tracks,
+            self.total_tracks,
+            scroll_thumb::MIN_THUMB * self.scale,
+        )
     }
 
     /// The first row that puts the thumb centred on `y`.
     #[must_use]
     pub fn first_row_at(&self, bar: Rect, y: i32) -> usize {
-        scroll_thumb::first_at((bar.y, bar.h), y, self.tracks, self.total_tracks, MIN_THUMB * self.scale)
+        scroll_thumb::first_at((bar.y, bar.h), y, self.tracks, self.total_tracks, scroll_thumb::MIN_THUMB * self.scale)
     }
 
     /// The area whose wheel scrolls the rows: from the switches to the bar.

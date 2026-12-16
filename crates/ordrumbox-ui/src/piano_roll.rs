@@ -7,8 +7,9 @@
 //!
 //! [`RollLayout`] places everything; drawing and finding what is under the mouse both use it.
 
+use crate::edge::Edge;
 use crate::scale::Scale;
-use crate::scroll_thumb::{self, Edge};
+use crate::scroll_thumb;
 use ordrumbox_core::note_positions::{SubKind, SubPosition};
 use ordrumbox_core::pattern_engine::played_steps;
 use ordrumbox_core::steps::{absolute_step, beat_ticks};
@@ -80,9 +81,13 @@ pub fn row_midi(row: i32) -> i32 {
 const MIDDLE_C_ROW: i32 = (MIDDLE_C - MIDI_MIN) as i32;
 
 /// The key of row `row`: semitones from middle C (`roll_block::note_key`).
-pub fn row_key(row: i32) -> i32 {
+#[must_use]
+pub const fn row_key(row: i32) -> i32 {
     row - MIDDLE_C_ROW
 }
+
+/// The keys the piano roll shows, lowest first.
+pub const ROLL_KEYS: std::ops::RangeInclusive<i32> = row_key(0)..=row_key(ROLL_KEY_COUNT - 1);
 
 /// The row of key `key`.
 pub fn key_row(key: i32) -> i32 {

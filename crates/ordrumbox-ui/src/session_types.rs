@@ -1,7 +1,7 @@
 //! The small types the session's modules share: what the window shows, and the keys it reads.
 
+use crate::edge::Edge;
 use crate::panel::Step;
-use crate::scroll_thumb::Edge;
 use crate::view::{ModalHit, Press};
 
 /// What the main editor (top-left) shows under the header. The kit editor

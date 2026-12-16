@@ -6,8 +6,9 @@
 //!
 //! [`SongLayout`] places everything; drawing and mouse spot-testing both use it.
 
+use crate::edge::Edge;
 use crate::scale::Scale;
-use crate::scroll_thumb::{self, Edge};
+use crate::scroll_thumb;
 use ordrumbox_core::song::measures_for_pattern;
 use ordrumbox_core::{Pattern, RowSwitch, Song, SongClip};
 
@@ -32,8 +33,6 @@ const GRID_BAR: i32 = 8;
 const MEASURE_BAR: i32 = 14;
 /// How far (scale units) inside a clip's right edge a press takes the edge.
 const CLIP_EDGE: i32 = 6;
-/// Shortest thumb of a scroll bar.
-const MIN_THUMB: i32 = 12;
 /// Height of the strip under the song: a line of text.
 const STRIP_HEIGHT: i32 = 20;
 /// Gap between the song and the strip.
@@ -312,7 +311,7 @@ impl SongLayout {
 
     /// Start and length of `axis`'s thumb: `shown` of `total` from `first`.
     pub fn thumb(&self, axis: Axis, first: usize, shown: usize, total: usize) -> (i32, i32) {
-        scroll_thumb::thumb(self.track(axis), first, shown, total, MIN_THUMB * self.scale)
+        scroll_thumb::thumb(self.track(axis), first, shown, total, scroll_thumb::MIN_THUMB * self.scale)
     }
 
     /// `axis`'s thumb for what `view` shows: its first measure or row.
@@ -331,7 +330,7 @@ impl SongLayout {
     /// The first measure or row that puts `axis`'s thumb centred on `(x, y)`.
     pub fn first_at(&self, axis: Axis, x: i32, y: i32, shown: usize, total: usize) -> usize {
         let pos = axis.along((x, y));
-        scroll_thumb::first_at(self.track(axis), pos, shown, total, MIN_THUMB * self.scale)
+        scroll_thumb::first_at(self.track(axis), pos, shown, total, scroll_thumb::MIN_THUMB * self.scale)
     }
 
     /// X of the start of the measures, for tests that point at the first one shown.

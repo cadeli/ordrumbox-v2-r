@@ -4,10 +4,10 @@
 use super::keys::{menu_letter, perform_key, shift_hint, shortcut};
 use super::piano::piano_key;
 use super::{PAGE, ROW_DIGITS, ROW_LETTERS, Ui};
+use crate::edge::Edge;
 use crate::menu::{self, Command};
 use crate::panel::Step;
 use crate::scale::Scale;
-use crate::scroll_thumb::Edge;
 use crate::session::{Holder, MainEditor, Move, OverlayKey, PanelKey, Session, Switch};
 use crate::ui_input::{Key, KeyEvent, Modifiers};
 use std::time::Instant;

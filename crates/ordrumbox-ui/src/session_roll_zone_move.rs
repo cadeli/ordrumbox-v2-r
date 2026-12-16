@@ -11,9 +11,8 @@ use ordrumbox_logic::roll_block::{RollBlock, RollShift, RollZone, ZoneEdge, note
 use super::Session;
 use super::session_labels::{ZoneEdit, placed_message};
 use super::session_song::is_drag_start;
-use crate::piano_roll::row_key;
+use crate::piano_roll::{ROLL_KEYS, row_key};
 use crate::zone_grips::{self, Grip};
-use ordrumbox_core::midi_keys::ROLL_KEY_COUNT;
 
 /// An edge of the roll's zone, held.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -167,7 +166,7 @@ impl Session {
             self.selection.roll_zone = Some(drag.zone);
             return;
         }
-        let keys = row_key(0)..=row_key(ROLL_KEY_COUNT - 1);
+        let keys = ROLL_KEYS;
         let moved = self.editor.move_roll_zone(self.pattern_index, &drag.zone, drag.shift, keys);
         if moved.placed > 0 || moved.zone.is_some() {
             self.edited();

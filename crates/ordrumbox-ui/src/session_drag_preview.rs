@@ -7,8 +7,7 @@ use ordrumbox_logic::block::{self, Block};
 use ordrumbox_logic::roll_block::{self, RollBlock};
 
 use super::Session;
-use crate::piano_roll::row_key;
-use ordrumbox_core::midi_keys::ROLL_KEY_COUNT;
+use crate::piano_roll::ROLL_KEYS;
 
 /// The pattern to draw during a drag.
 #[derive(Debug)]
@@ -48,7 +47,7 @@ impl Session {
         if RollBlock::copy(&pattern, &zone).note_count() == 0 {
             return None;
         }
-        roll_block::move_roll_zone(&mut pattern, &zone, delta, row_key(0)..=row_key(ROLL_KEY_COUNT - 1));
+        roll_block::move_roll_zone(&mut pattern, &zone, delta, ROLL_KEYS);
         Some(DragPreview { pattern, selected: None })
     }
 }

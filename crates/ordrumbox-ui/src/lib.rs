@@ -15,6 +15,7 @@ mod canvas;
 mod control;
 mod control_help;
 mod demo_browser;
+mod edge;
 mod editors;
 mod file_request;
 mod font;

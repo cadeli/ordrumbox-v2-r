@@ -1,5 +1,5 @@
 use super::*;
-use crate::scroll_thumb::Edge;
+use crate::edge::Edge;
 use ordrumbox_core::Library;
 
 fn style(name: &str, patterns: usize, songs: bool) -> DemoStyle {

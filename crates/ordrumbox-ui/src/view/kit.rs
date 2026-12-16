@@ -116,8 +116,6 @@ const KIT_METER_GAP: i32 = 4;
 pub(super) const KIT_AUTO_W: i32 = 40;
 /// Width of the table's scroll bar, per scale unit.
 pub(super) const KIT_BAR: i32 = 8;
-/// Shortest thumb of the table's scroll bar, per scale unit.
-pub(super) const KIT_MIN_THUMB: i32 = 12;
 /// The widest a sample name gets, in characters.
 pub(super) const KIT_NAME_CHARS: usize = 24;
 /// Labels of the measurements, in characters (their values after).
@@ -371,12 +369,12 @@ impl KitLayout {
 
     /// Start and length of the scroll bar's thumb: the `shown` rows of `count` from `first`.
     pub fn thumb(&self, first: usize, count: usize) -> (i32, i32) {
-        scroll_thumb::thumb(self.bar_track(), first, self.shown(), count, KIT_MIN_THUMB * self.scale)
+        scroll_thumb::thumb(self.bar_track(), first, self.shown(), count, scroll_thumb::MIN_THUMB * self.scale)
     }
 
     /// The first row that puts the thumb centred on height `y`.
     pub fn first_at(&self, y: i32, count: usize) -> usize {
-        scroll_thumb::first_at(self.bar_track(), y, self.shown(), count, KIT_MIN_THUMB * self.scale)
+        scroll_thumb::first_at(self.bar_track(), y, self.shown(), count, scroll_thumb::MIN_THUMB * self.scale)
     }
 
     fn bar_track(&self) -> (i32, i32) {

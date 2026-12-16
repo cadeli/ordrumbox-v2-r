@@ -102,8 +102,9 @@ impl SongLayout {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::edge::Edge;
     use crate::scale::Scale;
-    use crate::scroll_thumb::{Edge, ZOOM_HANDLE, handle_at};
+    use crate::scroll_thumb::{ZOOM_HANDLE, handle_at};
 
     #[test]
     fn the_zoom_stays_in_its_range_and_a_notch_always_moves_it() {

@@ -8,7 +8,7 @@
 
 use std::borrow::Cow;
 
-use crate::scroll_thumb::Edge;
+use crate::edge::Edge;
 
 /// What a menu item (or its shortcut) does.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

@@ -4,8 +4,8 @@
 
 use super::Session;
 use super::session_types::Workspace;
+use crate::edge::Edge;
 use crate::scale::Scale;
-use crate::scroll_thumb::Edge;
 use crate::song_view::Axis;
 
 /// A notch of Ctrl+wheel: a measure this many times wider (or narrower).

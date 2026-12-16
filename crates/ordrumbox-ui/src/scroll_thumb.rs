@@ -3,40 +3,15 @@
 //! shape over any of the UI's bars.
 
 use crate::canvas::Canvas;
+use crate::edge::Edge;
 use crate::panel::Rect;
 use crate::scale::Scale;
 use crate::theme;
 use crate::ui_input::PointerShape;
 
-/// An end of a thumb, of a loop or of a list (Home, End).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Edge {
-    Start,
-    End,
-}
-
-impl Edge {
-    /// The index of this end of a list of `count` items (0 for none).
-    #[must_use]
-    pub const fn index_in(self, count: usize) -> usize {
-        match self {
-            Self::Start => 0,
-            Self::End => count.saturating_sub(1),
-        }
-    }
-
-    /// The span `(start, end)` with this end of it moved to `line`, and the
-    /// end then held: an end dragged past the other becomes the other.
-    #[must_use]
-    pub fn moved_to(self, (start, end): (u32, u32), line: u32) -> (u32, u32, Edge) {
-        match self {
-            Edge::Start if line > end => (end, line, Edge::End),
-            Edge::Start => (line, end, Edge::Start),
-            Edge::End if line < start => (line, start, Edge::Start),
-            Edge::End => (start, line, Edge::End),
-        }
-    }
-}
+/// The shortest thumb of a list's scroll bar, in scale units: the song
+/// panel's, a drop-down list's, the grid's rows', the kit table's.
+pub const MIN_THUMB: i32 = 12;
 
 /// Width of a zoom handle at an end of a thumb, in scale units.
 pub const ZOOM_HANDLE: i32 = 6;

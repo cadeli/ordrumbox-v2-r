@@ -2,11 +2,11 @@
 
 use super::super::{Move, OverlayKey, Session};
 use super::{CALLBACK, KIT_KEYS, WINDOW, demo_session, draw, run};
+use crate::edge::Edge;
 use crate::menu::Command;
 use crate::panel;
 use crate::panel::{EditorTab, GenerationTab, Id, Kind, Rect, Step};
 use crate::picker::Export;
-use crate::scroll_thumb::Edge;
 use crate::session::WavDrop;
 use crate::ui_input::Button;
 use crate::view::Spot;

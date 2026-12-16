@@ -15,9 +15,8 @@ use super::session_labels::{ZoneEdit, placed_message, zone_message};
 use super::session_selection::Clipboard;
 use super::session_song::is_drag_start;
 use super::session_zone::beats_label;
-use crate::piano_roll::{RollSpan, RollSpot, key_row, row_key};
+use crate::piano_roll::{ROLL_KEYS, RollSpan, RollSpot, key_row, row_key};
 use crate::ui_input::Button;
-use ordrumbox_core::midi_keys::ROLL_KEY_COUNT;
 use ordrumbox_core::midi_keys::{MIDDLE_C, key_name};
 
 /// A Shift+press on a cell of the piano roll that may become a zone.
@@ -173,7 +172,7 @@ impl Session {
             self.message = "put the cursor (arrows) or select a note where to paste".into();
             return;
         };
-        let keys = row_key(0)..=row_key(ROLL_KEY_COUNT - 1);
+        let keys = ROLL_KEYS;
         let pasted = self.editor.paste_roll_block(self.pattern_index, t, (step, row_key(row)), block, keys);
         if pasted.placed > 0 || pasted.zone.is_some() {
             self.edited();

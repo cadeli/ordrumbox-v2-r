@@ -3,9 +3,9 @@
 //! near.
 
 use crate::canvas::{Canvas, Rgb};
+use crate::edge::Edge;
 use crate::panel::Rect;
 use crate::scale::Scale;
-use crate::scroll_thumb::Edge;
 use crate::theme;
 
 /// How far (scale units) from an end of the loop a press still takes it.

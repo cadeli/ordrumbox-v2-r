@@ -3,8 +3,8 @@
 //! file, Backspace goes up, a letter jumps to the next name starting with
 //! it, Escape cancels. On Windows, above a drive are the drives.
 
+use crate::edge::Edge;
 use crate::scale::Scale;
-use crate::scroll_thumb::Edge;
 use std::fs;
 use std::path::{Path, PathBuf};
 

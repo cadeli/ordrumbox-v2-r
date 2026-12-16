@@ -3,9 +3,9 @@
 //! end stays), as on the grid's (`session_grid_bar.rs`).
 
 use super::Session;
+use crate::edge::Edge;
 use crate::piano_roll::{RollLayout, RollView};
 use crate::scale::Scale;
-use crate::scroll_thumb::Edge;
 use crate::view::BarHold;
 use ordrumbox_core::Track;
 
