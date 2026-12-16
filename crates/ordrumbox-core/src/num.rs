@@ -1,4 +1,6 @@
-//! Decimal rounding, wrapping and decibels shared by the crates.
+//! Numbers shared by the crates: decimal rounding, wrapping, decibels, list
+//! indices (`step_index`, `moved_index`), whole numbers read from a file
+//! (`whole`, `non_negative`, `floor_u32`) and their text (`text`).
 
 /// `x` rounded to `decimals` decimal places, halves away from zero (as
 /// [`f64::round`]). `x` is scaled first, so a value stored just under a half
@@ -52,17 +54,17 @@ pub fn step_index(index: usize, delta: isize, count: usize) -> usize {
     (index % count + forward) % count
 }
 
-/// Where item `t` of a list is once the item `from` moved to `to`.
+/// Where item `index` of a list is once the item `from` moved to `to`.
 #[must_use]
-pub const fn moved_index(t: usize, from: usize, to: usize) -> usize {
-    if t == from {
+pub const fn moved_index(index: usize, from: usize, to: usize) -> usize {
+    if index == from {
         to
-    } else if from < t && t <= to {
-        t - 1
-    } else if to <= t && t < from {
-        t + 1
+    } else if from < index && index <= to {
+        index - 1
+    } else if to <= index && index < from {
+        index + 1
     } else {
-        t
+        index
     }
 }
 

@@ -108,6 +108,15 @@ pub enum SetField {
     Unknown,
 }
 
+/// One field of a `json_record!` table as it stands: its key, its value as
+/// a file holds it, and whether that is its default.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TableField {
+    pub key: &'static str,
+    pub value: Value,
+    pub is_default: bool,
+}
+
 /// A problem met while loading a file. The load goes on: the faulty value is
 /// replaced by its default (or the faulty item skipped) and reported here.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -118,6 +127,8 @@ pub struct Issue {
 }
 
 impl Issue {
+    /// The issue `message` at the JSON path `at`.
+    #[must_use]
     pub fn new(at: impl Into<String>, message: impl Into<String>) -> Self {
         Self { at: at.into(), message: message.into() }
     }
@@ -138,6 +149,7 @@ pub fn issues_line(file: &str, issues: &[Issue]) -> Option<String> {
 }
 
 /// Why a record did not take `value` for a field: a number it cannot hold, or another type.
+#[must_use]
 pub fn refusal(value: &Value) -> String {
     let what = if value.as_f64().is_some() { "out of range" } else { "wrong type" };
     format!("{what} ({}), default kept", value.to_json())
@@ -213,9 +225,13 @@ macro_rules! json_record {
         impl $name {
             /// JSON keys of the table fields, in declaration order.
             pub const KEYS: &'static [&'static str] = &[$( $key ),*];
+            /// The other spellings read for a field, each with the key it is
+            /// written under: `(alternative, key)`.
+            pub const ALTERNATIVE_KEYS: &'static [(&'static str, &'static str)] = &[$( $( ($web, $key), )* )*];
 
             /// The key a field is written under, for its key or one of its
             /// web-version keys; `None` for a key that names no field.
+            #[must_use]
             pub fn canonical_key(key: &str) -> Option<&'static str> {
                 match key {
                     $( $key $(| $web)* => Some($key), )*
@@ -223,7 +239,10 @@ macro_rules! json_record {
                 }
             }
 
-            /// Set the field named `key`. `null` resets it to its default.
+            /// Set the field named `key`. `null` resets it to its default; a
+            /// field of type `Option` reads `null` as `None` instead, which
+            /// is its default as long as no table gives one a default of
+            /// `Some`.
             pub fn set_field(&mut self, key: &str, value: &$crate::json::Value) -> $crate::SetField {
                 use $crate::{JsonField, SetField};
                 match key {
@@ -238,6 +257,7 @@ macro_rules! json_record {
 
             /// Why the field named `key` did not take `value` (its type's
             /// `JsonField::refusal`).
+            #[must_use]
             pub fn refusal(key: &str, value: &$crate::json::Value) -> String {
                 use $crate::JsonField;
                 match key {
@@ -247,6 +267,7 @@ macro_rules! json_record {
             }
 
             /// The value of the field named `key`, as JSON.
+            #[must_use]
             pub fn field(&self, key: &str) -> Option<$crate::json::Value> {
                 use $crate::JsonField;
                 match key {
@@ -255,10 +276,15 @@ macro_rules! json_record {
                 }
             }
 
-            /// `(key, value, holds its default)` for each table field, in declaration order.
-            pub fn table_fields(&self) -> Vec<(&'static str, $crate::json::Value, bool)> {
+            /// Each table field, in declaration order.
+            #[must_use]
+            pub fn table_fields(&self) -> Vec<$crate::TableField> {
                 use $crate::JsonField;
-                vec![ $( ($key, <$ty as JsonField>::to_json(&self.$field), self.$field == $default), )* ]
+                vec![ $( $crate::TableField {
+                    key: $key,
+                    value: <$ty as JsonField>::to_json(&self.$field),
+                    is_default: self.$field == $default,
+                }, )* ]
             }
         }
     };

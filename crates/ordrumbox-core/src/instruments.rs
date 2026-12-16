@@ -71,6 +71,7 @@ pub struct OpenClosed {
     pub neutral: Option<String>,
 }
 
+/// Whether a sound is open or closed (a hi-hat, a conga).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Openness {
     Open,
@@ -106,6 +107,8 @@ pub struct Catalog {
     /// The words of each instrument's id, in the order of `instruments`, qualifier
     /// and openness words left out: read for every name detected, worked out once.
     id_words: Vec<Vec<String>>,
+    /// The words of each GM name of each instrument, as `id_words`.
+    gm_name_words: Vec<Vec<Vec<String>>>,
 }
 
 // audit: allow(globals): the catalog is a constant, parsed once from a file built into
@@ -120,19 +123,23 @@ pub fn catalog() -> &'static Catalog {
     })
 }
 
+/// The text of `v`'s field `key`, if it is one.
 fn str_of(v: &Value, key: &str) -> Option<String> {
     v.get(key).and_then(Value::as_str).map(str::to_owned)
 }
 
+/// The texts of the array `v`, what is not one left out.
 fn strings(v: Option<&Value>) -> Vec<String> {
     v.and_then(Value::as_array).unwrap_or_default().iter().filter_map(Value::as_str).map(str::to_owned).collect()
 }
 
-fn entries(v: Option<&Value>) -> Vec<(String, &Value)> {
+/// The keys and values of the object `v`, none if it is not one.
+fn entries(v: Option<&Value>) -> Vec<(&str, &Value)> {
     let Some(object) = v.and_then(Value::as_object) else { return Vec::new() };
-    object.iter().map(|(k, v)| (k.to_owned(), v)).collect()
+    object.iter().collect()
 }
 
+/// The GM names of the object `value`, keyed by their number.
 fn names(value: Option<&Value>) -> Vec<(u8, String)> {
     entries(value).into_iter().filter_map(|(k, v)| Some((k.parse().ok()?, v.as_str()?.to_owned()))).collect()
 }
@@ -143,6 +150,8 @@ fn midi_byte(value: Option<&Value>) -> Option<u8> {
 }
 
 impl Catalog {
+    /// The catalog of `instruments.json`; what cannot be read is left out.
+    #[must_use]
     pub fn from_json(value: &Value) -> Self {
         let instruments = value
             .get("instruments")
@@ -187,13 +196,13 @@ impl Catalog {
                 .collect(),
             qualifiers: entries(value.get("qualifiers"))
                 .into_iter()
-                .filter_map(|(w, q)| Some((w, q.as_str()?.to_owned())))
+                .filter_map(|(w, q)| Some((w.to_owned(), q.as_str()?.to_owned())))
                 .collect(),
             openness: entries(value.get("openness"))
                 .into_iter()
                 .filter_map(|(w, o)| match o.as_str()? {
-                    "open" => Some((w, Openness::Open)),
-                    "closed" => Some((w, Openness::Closed)),
+                    "open" => Some((w.to_owned(), Openness::Open)),
+                    "closed" => Some((w.to_owned(), Openness::Closed)),
                     _ => None,
                 })
                 .collect(),
@@ -208,7 +217,7 @@ impl Catalog {
                 .collect(),
             generic_words: entries(value.get("genericWords"))
                 .into_iter()
-                .map(|(w, id)| (w, id.as_str().map(str::to_owned)))
+                .map(|(w, id)| (w.to_owned(), id.as_str().map(str::to_owned)))
                 .collect(),
             kit_context: list("kitContext")
                 .iter()
@@ -221,8 +230,11 @@ impl Catalog {
             program_names: names(value.get("gmProgramNames")),
             drum_names: names(value.get("gmDrumNames")),
             id_words: Vec::new(),
+            gm_name_words: Vec::new(),
         };
         catalog.id_words = catalog.instruments.iter().map(|i| catalog.core_words(&i.id)).collect();
+        catalog.gm_name_words =
+            catalog.instruments.iter().map(|i| i.midi.iter().map(|m| catalog.core_words(&m.name)).collect()).collect();
         catalog
     }
 

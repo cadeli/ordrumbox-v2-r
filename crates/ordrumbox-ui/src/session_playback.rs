@@ -259,7 +259,7 @@ impl Playback {
         let mut variation = generate::plan_loop(pattern, pass, &element);
         let cues = self.perform.posted_with(pass);
         variation.append(Trigger::variation_within(cues, pattern, &mut generate::trigger_rng(pattern, pass)));
-        self.perform.stutter_moves(pattern, pass).into_iter().for_each(|m| variation.push(m));
+        variation.extend(self.perform.stutter_moves(pattern, pass));
         controller.set_variation(pass, variation);
     }
 

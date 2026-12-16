@@ -482,7 +482,7 @@ fn groove_updates(track: &Track, name: &str) -> Option<Vec<(&'static str, Value)
         return Some(vec![("groove", Value::Null)]);
     }
     let groove = Groove::preset(name)?;
-    let mut updates = vec![("groove", groove.to_value())];
+    let mut updates = vec![("groove", groove.to_json())];
     if track.groove_amount == 0.0 && !groove.is_straight() {
         updates.push(("grooveAmount", Value::Number(PICKED_GROOVE_AMOUNT)));
     }

@@ -2,7 +2,7 @@
 //! tags, groove.
 
 use ordrumbox_core::pattern::free_pattern_id;
-use ordrumbox_core::steps::MAX_BEATS;
+use ordrumbox_core::steps::MAX_BEAT_COUNT;
 
 use super::{Editor, UndoStep};
 use crate::history::Change;
@@ -159,11 +159,11 @@ impl Editor {
         true
     }
 
-    /// Length in beats, 1 to [`MAX_BEATS`] (else refused); every track
+    /// Length in beats, 1 to [`MAX_BEAT_COUNT`] (else refused); every track
     /// follows and its loop point stays inside. Whether it changed.
     pub fn set_pattern_beat_count(&mut self, p: usize, beats: i32) -> Result<bool, String> {
-        if !(1..=MAX_BEATS).contains(&beats) {
-            return Err(format!("a pattern has 1 to {MAX_BEATS} beats, not {beats}"));
+        if !(1..=MAX_BEAT_COUNT).contains(&beats) {
+            return Err(format!("a pattern has 1 to {MAX_BEAT_COUNT} beats, not {beats}"));
         }
         let applied = beats;
         if self.library.patterns.get(p).is_none() {

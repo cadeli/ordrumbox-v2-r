@@ -240,15 +240,45 @@ fn saved_twice(value: &Value) -> Library {
     reloaded
 }
 
-fn assert_note_fields(note: &Note, values: &[(&str, Value)], at: &str) {
+/// Checks that `field` gives each of `values`, in a record of `kind` (`at`
+/// says which in a failure).
+fn assert_fields(field: impl Fn(&str) -> Option<Value>, values: &[(&str, Value)], kind: &str, at: &str) {
     for (key, value) in values {
-        assert_eq!(note.field(key).as_ref(), Some(value), "{at}: note {key}");
+        assert_eq!(field(key).as_ref(), Some(value), "{at}: {kind} {key}");
     }
 }
 
+fn assert_note_fields(note: &Note, values: &[(&str, Value)], at: &str) {
+    assert_fields(|key| note.field(key), values, "note", at);
+}
+
 fn assert_track_fields(track: &Track, values: &[(&str, Value)], at: &str) {
-    for (key, value) in values {
-        assert_eq!(track.field(key).as_ref(), Some(value), "{at}: track {key}");
+    assert_fields(|key| track.field(key), values, "track", at);
+}
+
+/// Checks each `(web, current)` of `keys`: `canonical_key` names `current`
+/// for `web`, and a library whose record `written` holds a value of `values`
+/// under `web` saves as one that holds it under `current`, which it writes.
+fn assert_saved_under_current_names(
+    keys: impl IntoIterator<Item = (&'static str, &'static str)>,
+    values: &[(&str, Value)],
+    canonical_key: fn(&str) -> Option<&'static str>,
+    written: impl Fn(&str, Value) -> Value,
+) {
+    for (web, current) in keys {
+        assert_eq!(canonical_key(web), Some(current), "{web}");
+        let value = values.iter().find(|(key, _)| *key == current).map(|(_, v)| v.clone()).unwrap();
+        let from_web = saved_twice(&written(web, value.clone()));
+        assert_eq!(from_web, saved_twice(&written(current, value)), "{web}");
+        assert!(!from_web.to_file_text().contains(&format!("\"{web}\"")), "{web} written back");
+    }
+}
+
+/// Checks that `listed` holds every `(alternative, key)` of a record's
+/// table, so that a spelling added there is tested.
+fn assert_every_alternative_listed(table: &[(&str, &str)], listed: &[(&str, &str)], kind: &str) {
+    for pair in table {
+        assert!(listed.contains(pair), "{kind}: {pair:?} has no test");
     }
 }
 
@@ -303,16 +333,9 @@ fn every_arpeggio_form_survives_saving() {
 
 #[test]
 fn web_note_keys_are_saved_under_their_current_name() {
-    let values = parsed(&NOTE_VALUES);
-    for (web, current) in NOTE_WEB_KEYS {
-        assert_eq!(Note::canonical_key(web), Some(current), "{web}");
-        let value = values.iter().find(|(key, _)| *key == current).map(|(_, v)| v.clone()).unwrap();
-        let written =
-            |key: &str| library_of(vec![pattern("p", vec![track("T", vec![object(&[(key, value.clone())])])])]);
-        let from_web = saved_twice(&written(web));
-        assert_eq!(from_web, saved_twice(&written(current)), "{web}");
-        assert!(!from_web.to_file_text().contains(&format!("\"{web}\"")), "{web} written back");
-    }
+    assert_every_alternative_listed(Note::ALTERNATIVE_KEYS, &NOTE_WEB_KEYS, "note");
+    let written = |key: &str, value| library_of(vec![pattern("p", vec![track("T", vec![object(&[(key, value)])])])]);
+    assert_saved_under_current_names(NOTE_WEB_KEYS, &parsed(&NOTE_VALUES), Note::canonical_key, written);
 }
 
 // ─── Tracks ─────────────────────────────────────────────────────────────────
@@ -355,15 +378,10 @@ fn a_pan_is_kept_against_the_track_name() {
 
 #[test]
 fn web_track_keys_are_saved_under_their_current_name() {
-    let values = parsed(&TRACK_VALUES);
-    for (web, current) in TRACK_WEB_KEYS.into_iter().chain(TRACK_RENAMED_KEYS) {
-        assert_eq!(Track::canonical_key(web), Some(current), "{web}");
-        let value = values.iter().find(|(key, _)| *key == current).map(|(_, v)| v.clone()).unwrap();
-        let written = |key: &str| library_of(vec![pattern("p", vec![object(&[(key, value.clone())])])]);
-        let from_web = saved_twice(&written(web));
-        assert_eq!(from_web, saved_twice(&written(current)), "{web}");
-        assert!(!from_web.to_file_text().contains(&format!("\"{web}\"")), "{web} written back");
-    }
+    let listed: Vec<(&str, &str)> = TRACK_WEB_KEYS.into_iter().chain(TRACK_RENAMED_KEYS).collect();
+    assert_every_alternative_listed(Track::ALTERNATIVE_KEYS, &listed, "track");
+    let written = |key: &str, value| library_of(vec![pattern("p", vec![object(&[(key, value)])])]);
+    assert_saved_under_current_names(listed, &parsed(&TRACK_VALUES), Track::canonical_key, written);
 }
 
 // ─── Patterns, songs, the library ───────────────────────────────────────────

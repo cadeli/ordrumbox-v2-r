@@ -27,6 +27,7 @@ const PASS_COUNT: u32 = 4;
 /// The seed of the snapshot.
 const SEED: u64 = 7;
 
+/// The fixture `name`, parsed.
 fn read_json(name: &str) -> Value {
     json::parse(&fixture_text(env!("CARGO_MANIFEST_DIR"), name)).unwrap_or_else(|e| panic!("{name}: {e}"))
 }
@@ -77,7 +78,7 @@ fn pass_line(pattern: &Pattern, pass: u32) -> String {
     for (tick, hits) in compute(pattern, pass, SEED) {
         write!(line, " {tick} [").unwrap();
         for (i, hit) in hits.iter().enumerate() {
-            let source = hit.source.map_or("-".to_owned(), |s| s.to_string());
+            let source = hit.source.map_or_else(|| "-".to_owned(), |s| s.to_string());
             let separator = if i == 0 { "" } else { ", " };
             write!(
                 line,

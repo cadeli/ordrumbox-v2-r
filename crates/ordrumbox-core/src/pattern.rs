@@ -8,8 +8,8 @@ use crate::groove::Groove;
 use crate::json::{Object, Value};
 use crate::json_record;
 use crate::pattern_macros::{Macro, Macros};
-use crate::record::{Issue, JsonField, SetField, out_of_range};
-use crate::steps::MAX_LOADED_BEATS;
+use crate::record::{Issue, JsonField, SetField, TableField, out_of_range};
+use crate::steps::MAX_LOADED_BEAT_COUNT;
 use crate::track::{MAX_TRACKS, Track};
 
 /// Keys read and dropped: `_revision` is runtime state; `application` and
@@ -28,7 +28,7 @@ pub const DEFAULT_BEAT_COUNT: i32 = 4;
 pub const GROOVE_AMOUNT_RANGE: (f64, f64) = (0.0, 1.0);
 /// What a file may give for a pattern's length; a value out of it is
 /// reported and the default kept.
-const LOADED_BEATS: RangeInclusive<i32> = 1..=MAX_LOADED_BEATS;
+const LOADED_BEATS: RangeInclusive<i32> = 1..=MAX_LOADED_BEAT_COUNT;
 
 json_record! {
     /// A pattern: tracks of notes played together, over `beat_count` beats.
@@ -40,8 +40,8 @@ json_record! {
         id: String = String::new() => "id",
         /// The name it is shown by; none shows the id.
         name: Option<String> = None => "name",
-        /// Beats in the pattern (a measure is 4): 1 to [`crate::steps::MAX_BEATS`]
-        /// as the editor sets them; a file may hold up to [`MAX_LOADED_BEATS`],
+        /// Beats in the pattern (a measure is 4): 1 to [`crate::steps::MAX_BEAT_COUNT`]
+        /// as the editor sets them; a file may hold up to [`MAX_LOADED_BEAT_COUNT`],
         /// loaded and played as it is.
         beat_count: i32 = DEFAULT_BEAT_COUNT => "beatCount",
         /// What the pattern is, in a sentence.
@@ -156,7 +156,7 @@ impl Pattern {
     /// Save the non-default fields, the other keys, and the tracks last.
     pub fn to_json(&self) -> Value {
         let mut object = Object::new();
-        for (key, value, is_default) in self.table_fields() {
+        for TableField { key, value, is_default } in self.table_fields() {
             if !is_default {
                 object.insert(key, value);
             }

@@ -114,7 +114,7 @@ impl Editor {
         let Some(pattern) = self.library.patterns.get(p) else { return updates_with };
         if sets("grooveAmount") && !sets("groove") && pattern.tracks.get(t).is_some_and(|track| track.groove.is_none())
         {
-            updates_with.push(("groove", pattern.groove.to_value()));
+            updates_with.push(("groove", pattern.groove.to_json()));
         }
         updates_with
     }

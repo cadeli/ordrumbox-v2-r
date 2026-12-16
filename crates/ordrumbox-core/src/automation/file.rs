@@ -5,7 +5,7 @@
 
 use super::{AutomationLane, AutomationPoint, AutomationTarget, kept};
 use crate::json::{Object, Value};
-use crate::num::floor_u32;
+use crate::num::{floor_u32, whole};
 use crate::record::Issue;
 
 impl AutomationLane {
@@ -30,9 +30,9 @@ impl AutomationLane {
         };
         let mut lane = Self::new(instrument, target);
         if let Some(raw) = object.get("rows").filter(|v| !v.is_null()) {
-            let range = 1.0..=f64::from(Self::MAX_ROWS);
-            match raw.to_number().filter(|r| r.fract() == 0.0 && range.contains(r)) {
-                Some(rows) => lane.set_row_count(rows as u32),
+            let rows = raw.to_number().and_then(whole).and_then(|r| u32::try_from(r).ok());
+            match rows.filter(|r| (1..=Self::MAX_ROWS).contains(r)) {
+                Some(rows) => lane.set_row_count(rows),
                 None => issues
                     .push(Issue::new(format!("{at}.rows"), format!("not 1 to {} ({raw}), kept at 1", Self::MAX_ROWS))),
             }
@@ -66,6 +66,7 @@ impl AutomationLane {
         Some(lane)
     }
 
+    /// The lane as a file holds it.
     #[must_use]
     pub fn to_json(&self) -> Value {
         let mut object = Object::new();

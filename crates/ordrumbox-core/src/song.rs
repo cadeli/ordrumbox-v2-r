@@ -1,7 +1,6 @@
-//! Songs, which place patterns on a
-//! timeline of 4/4 measures. Clips may overlap and may last a fraction of a
-//! measure (a 3-beat pattern is 0.75 measure); only positions snap to whole
-//! measures.
+//! Songs, which place patterns on a timeline of 4/4 measures. Clips may
+//! overlap and may last a fraction of a measure (a 3-beat pattern is 0.75
+//! measure); only positions snap to whole measures.
 // audit: allow(function size): `from_json` reads and checks the song's fields one after the other.
 
 mod arrange;
@@ -11,6 +10,7 @@ use crate::pattern::pattern_index;
 use crate::steps::TICK;
 use std::collections::HashSet;
 
+use crate::Pattern;
 use crate::automation::{AutomationLane, AutomationTarget, STEPS_PER_MEASURE};
 use crate::ids::{slugify, unique_id};
 use crate::json::{Object, Value};
@@ -61,6 +61,7 @@ pub fn playing_bpm(bpm: f64) -> f64 {
 
 /// A tempo read from a file: a number or a numeric string (`"140"`), the
 /// default when outside the bounds, reported at `at`.
+#[must_use]
 pub fn bpm_from_json(raw: &Value, at: &str, issues: &mut Vec<Issue>) -> f64 {
     match raw.to_number() {
         Some(bpm) if (MIN_BPM..=MAX_BPM).contains(&bpm) => bpm,
@@ -101,6 +102,7 @@ impl SongClip {
     }
 }
 
+/// A song: patterns placed on a timeline, its tempo, loop, rows and lanes.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Song {
     pub id: String,
@@ -169,21 +171,55 @@ pub fn shown_measure(measure: u32) -> u64 {
 }
 
 /// Measures a pattern occupies: `beat_count / 4`, not floored (0.75 for 3 beats).
+#[must_use]
 pub fn measures_for_pattern(beat_count: i32) -> f64 {
     if beat_count <= 0 { 1.0 } else { f64::from(beat_count) / f64::from(BEATS_PER_MEASURE) }
+}
+
+/// A clip sounding at a transport tick.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ActiveClip {
+    /// Index of the clip's pattern in the pattern list.
+    pub pattern_index: usize,
+    /// Index of the clip in the song's clips.
+    pub clip_index: usize,
+    /// Repetition of the pattern since the clip started.
+    pub loop_index: u64,
+    /// Tick within the pattern.
+    pub local_tick: u64,
+    pub pattern_ticks: u64,
 }
 
 impl Song {
     /// The id of a song whose name gives no slug.
     pub const ID_FALLBACK: &str = "song";
 
+    /// An empty song `id` named `name`, at the default tempo.
+    #[must_use]
+    pub fn new(id: String, name: String) -> Self {
+        Self {
+            id,
+            name,
+            description: String::new(),
+            bpm: DEFAULT_BPM,
+            loop_measures: None,
+            clips: Vec::new(),
+            row_order: Vec::new(),
+            muted_rows: Vec::new(),
+            solo_rows: Vec::new(),
+            automations: Vec::new(),
+        }
+    }
+
     /// End of the furthest clip, in measures (0 without clips).
+    #[must_use]
     pub fn content_measures(&self) -> f64 {
         self.clips.iter().map(SongClip::end_measure).fold(0.0, f64::max)
     }
 
     /// Loop length, the one the sound, the screen and the exports use:
     /// `loop_measures` as it is when set, else [`Song::content_measures`].
+    #[must_use]
     pub fn length_measures(&self) -> f64 {
         match self.loop_measures {
             Some(count) if count > 0.0 => count,
@@ -223,7 +259,7 @@ impl Song {
         issues: &mut Vec<Issue>,
     ) -> Result<(Self, Vec<DroppedClip>), &'static str> {
         let Some(object) = raw.as_object() else {
-            return Err("Each song must be a JSON object");
+            return Err("not an object");
         };
         let field = |key: &str| object.get(key).filter(|v| !v.is_null());
         let clips_raw = match field("clips") {
@@ -304,6 +340,8 @@ impl Song {
         Ok((song, dropped))
     }
 
+    /// The song as a file holds it.
+    #[must_use]
     pub fn to_json(&self) -> Value {
         let mut object = Object::new();
         object.insert("id", Value::from(self.id.as_str()));
@@ -339,6 +377,62 @@ impl Song {
             object.insert("automations", Value::Array(self.automations.iter().map(AutomationLane::to_json).collect()));
         }
         Value::Object(object)
+    }
+
+    /// This song without the lanes of `overridden` (an instrument and the
+    /// control taken back from its lane), as it plays while they are.
+    #[must_use]
+    pub fn without_lanes(&self, overridden: &[(String, AutomationTarget)]) -> Self {
+        let mut song = self.clone();
+        song.automations.retain(|lane| !overridden.iter().any(|(name, target)| lane.is_for(name, *target)));
+        song
+    }
+
+    /// The automation step transport `tick` is on, wrapped on the song as
+    /// [`Song::active_clips_at`] wraps it.
+    #[must_use]
+    pub fn automation_step_at(&self, tick: u64) -> u32 {
+        floor_u32(self.automation_position_at(tick))
+    }
+
+    /// [`Song::automation_step_at`] with the fraction of the step `tick` is
+    /// past; 0 when the song has no length.
+    #[must_use]
+    pub fn automation_position_at(&self, tick: u64) -> f64 {
+        self.wrapped_measures(tick).map_or(0.0, |measures| measures * f64::from(STEPS_PER_MEASURE))
+    }
+
+    /// The clips sounding at transport `tick`: the song loops over [`Song::length_measures`]; a clip counts
+    /// its repetitions from its start on the unwrapped transport, its
+    /// offset included.
+    #[must_use]
+    pub fn active_clips_at(&self, patterns: &[Pattern], tick: u64) -> Vec<ActiveClip> {
+        let Some(measures) = self.wrapped_measures(tick) else { return Vec::new() };
+        let per_measure = MEASURE_TICKS;
+        let transport_ticks = tick as f64;
+        let mut active = Vec::new();
+        for (index, clip) in self.clips.iter().enumerate() {
+            if self.is_row_silent(&clip.pattern_id) {
+                continue;
+            }
+            let start = f64::from(clip.start_measure);
+            let count = if clip.length_measures > 0.0 { clip.length_measures } else { 1.0 };
+            if measures < start || measures >= start + count {
+                continue;
+            }
+            let Some(pattern) = pattern_index(patterns, &clip.pattern_id) else { continue };
+            let beats = measures_for_pattern(patterns[pattern].beat_count()) * f64::from(BEATS_PER_MEASURE);
+            let pattern_ticks = beats * f64::from(TICK);
+            let elapsed = (transport_ticks - start * per_measure).max(0.0) + clip.offset_measures * per_measure;
+            active.push(ActiveClip {
+                pattern_index: pattern,
+                clip_index: index,
+                loop_index: (elapsed / pattern_ticks).floor() as u64,
+                local_tick: (elapsed % pattern_ticks).floor() as u64,
+                pattern_ticks: pattern_ticks as u64,
+            });
+        }
+        active
     }
 }
 
@@ -376,79 +470,6 @@ fn automations_from_json(raw: Option<&Value>, at: &str, issues: &mut Vec<Issue>)
             issues.push(Issue::new(at, format!("not an array ({other}), no automation loaded")));
             Vec::new()
         }
-    }
-}
-
-impl Song {
-    /// This song without the lanes of `overridden` (an instrument and the
-    /// control taken back from its lane), as it plays while they are.
-    #[must_use]
-    pub fn without_lanes(&self, overridden: &[(String, AutomationTarget)]) -> Self {
-        let mut song = self.clone();
-        song.automations.retain(|lane| !overridden.iter().any(|(name, target)| lane.is_for(name, *target)));
-        song
-    }
-
-    /// The automation step transport `tick` is on, wrapped on the song as
-    /// [`Song::active_clips_at`] wraps it.
-    #[must_use]
-    pub fn automation_step_at(&self, tick: u64) -> u32 {
-        floor_u32(self.automation_position_at(tick))
-    }
-
-    /// [`Song::automation_step_at`] with the fraction of the step `tick` is
-    /// past; 0 when the song has no length.
-    #[must_use]
-    pub fn automation_position_at(&self, tick: u64) -> f64 {
-        self.wrapped_measures(tick).map_or(0.0, |measures| measures * f64::from(STEPS_PER_MEASURE))
-    }
-}
-
-/// A clip sounding at a transport tick.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ActiveClip {
-    /// Index of the clip's pattern in the pattern list.
-    pub pattern_index: usize,
-    /// Index of the clip in the song's clips.
-    pub clip_index: usize,
-    /// Repetition of the pattern since the clip started.
-    pub loop_index: u64,
-    /// Tick within the pattern.
-    pub local_tick: u64,
-    pub pattern_ticks: u64,
-}
-
-impl Song {
-    /// The clips sounding at transport `tick`: the song loops over [`Song::length_measures`]; a clip counts
-    /// its repetitions from its start on the unwrapped transport, its
-    /// offset included.
-    pub fn active_clips_at(&self, patterns: &[crate::Pattern], tick: u64) -> Vec<ActiveClip> {
-        let Some(measures) = self.wrapped_measures(tick) else { return Vec::new() };
-        let per_measure = MEASURE_TICKS;
-        let transport_ticks = tick as f64;
-        let mut active = Vec::new();
-        for (index, clip) in self.clips.iter().enumerate() {
-            if self.is_row_silent(&clip.pattern_id) {
-                continue;
-            }
-            let start = f64::from(clip.start_measure);
-            let count = if clip.length_measures > 0.0 { clip.length_measures } else { 1.0 };
-            if measures < start || measures >= start + count {
-                continue;
-            }
-            let Some(pattern) = pattern_index(patterns, &clip.pattern_id) else { continue };
-            let beats = measures_for_pattern(patterns[pattern].beat_count()) * f64::from(BEATS_PER_MEASURE);
-            let pattern_ticks = beats * f64::from(TICK);
-            let elapsed = (transport_ticks - start * per_measure).max(0.0) + clip.offset_measures * per_measure;
-            active.push(ActiveClip {
-                pattern_index: pattern,
-                clip_index: index,
-                loop_index: (elapsed / pattern_ticks).floor() as u64,
-                local_tick: (elapsed % pattern_ticks).floor() as u64,
-                pattern_ticks: pattern_ticks as u64,
-            });
-        }
-        active
     }
 }
 
@@ -513,6 +534,11 @@ mod tests {
         assert_eq!(playing_bpm(f64::INFINITY), DEFAULT_BPM);
     }
 
+    /// A clip of pattern `a` at `start` for `count` measures, from its top.
+    fn clip(start: u32, count: f64) -> SongClip {
+        SongClip { pattern_id: "a".into(), start_measure: start, length_measures: count, offset_measures: 0.0 }
+    }
+
     fn ids(list: &[&str]) -> HashSet<String> {
         list.iter().map(|s| (*s).to_owned()).collect()
     }
@@ -567,13 +593,7 @@ mod tests {
 
     #[test]
     fn lengths() {
-        let clip = |start, count| SongClip {
-            pattern_id: "a".into(),
-            start_measure: start,
-            length_measures: count,
-            offset_measures: 0.0,
-        };
-        let mut song = Song::from_json(&json::parse("{}").unwrap(), &HashSet::new(), "s", &mut Vec::new()).unwrap().0;
+        let mut song = Song::new("s".into(), "s".into());
         assert_eq!(song.length_measures(), 0.0);
         song.clips = vec![clip(8, 4.0), clip(2, 0.75)];
         assert_eq!(song.content_measures(), 12.0);
@@ -587,13 +607,7 @@ mod tests {
     #[test]
     fn the_transport_wraps_on_the_loop() {
         let tick = |measures: f64| (measures * MEASURE_TICKS) as u64;
-        let clip = |start, count| SongClip {
-            pattern_id: "a".into(),
-            start_measure: start,
-            length_measures: count,
-            offset_measures: 0.0,
-        };
-        let mut song = Song::from_json(&json::parse("{}").unwrap(), &HashSet::new(), "s", &mut Vec::new()).unwrap().0;
+        let mut song = Song::new("s".into(), "s".into());
         let at = |song: &Song, measures| song.measure_at_tick(tick(measures));
 
         // Nothing to loop on: the transport runs on.
@@ -626,7 +640,7 @@ mod tests {
 
     #[test]
     fn a_clip_with_an_offset_starts_inside_its_pattern() {
-        let patterns = [crate::Pattern { id: "a".into(), beat_count: 8, ..Default::default() }];
+        let patterns = [Pattern { id: "a".into(), beat_count: 8, ..Default::default() }];
         let text = r#"{"clips":[{"patternId":"a","startMeasure":1,"measureCount":3,"offsetMeasures":1.5}]}"#;
         let (song, _) = Song::from_json(&json::parse(text).unwrap(), &ids(&["a"]), "s", &mut Vec::new()).unwrap();
         assert_eq!(song.clips[0].offset_measures, 1.5);
@@ -642,17 +656,17 @@ mod tests {
     fn a_song_ending_on_a_short_clip_plays_it_before_looping() {
         // A 4-beat clip, then a 3-beat one at measure 1: the song is 1.75 measures.
         let patterns = [
-            crate::Pattern { id: "a".into(), beat_count: 4, ..Default::default() },
-            crate::Pattern { id: "b".into(), beat_count: 3, ..Default::default() },
+            Pattern { id: "a".into(), beat_count: 4, ..Default::default() },
+            Pattern { id: "b".into(), beat_count: 3, ..Default::default() },
         ];
-        let clip = |id: &str, start| SongClip {
+        let clip_of = |id: &str, start| SongClip {
             pattern_id: id.into(),
             start_measure: start,
             length_measures: measures_for_pattern(patterns.iter().find(|p| p.id == id).unwrap().beat_count),
             offset_measures: 0.0,
         };
-        let mut song = Song::from_json(&json::parse("{}").unwrap(), &HashSet::new(), "s", &mut Vec::new()).unwrap().0;
-        song.clips = vec![clip("a", 0), clip("b", 1)];
+        let mut song = Song::new("s".into(), "s".into());
+        song.clips = vec![clip_of("a", 0), clip_of("b", 1)];
         song.loop_measures = Some(song.content_measures());
         let at_beat = |beat: u64| {
             song.active_clips_at(&patterns, beat * u64::from(TICK)).iter().map(|c| c.clip_index).collect::<Vec<_>>()

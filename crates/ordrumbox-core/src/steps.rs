@@ -9,16 +9,16 @@
 /// are written at the same 96 PPQN.
 pub const TICK: u32 = 96;
 /// Beats of the longest pattern or track an edit makes.
-pub const MAX_BEATS: i32 = 64;
+pub const MAX_BEAT_COUNT: i32 = 64;
 /// Loops of a pattern an export (WAV, MIDI) holds at most.
 pub const MAX_LOOP_COUNT: u32 = 64;
 /// Beats of the longest pattern or track a file may hold (an edit stops well
 /// before): what plays a pattern works in memory with its length.
-pub const MAX_LOADED_BEATS: i32 = 1024;
+pub const MAX_LOADED_BEAT_COUNT: i32 = 1024;
 /// Steps a beat of a file may be divided into: every tick of it.
 pub const MAX_LOADED_STEPS_PER_BEAT: i32 = TICK as i32;
 /// Steps of the longest track a file may hold.
-pub const MAX_LOADED_STEPS: i32 = MAX_LOADED_BEATS * MAX_LOADED_STEPS_PER_BEAT;
+pub const MAX_LOADED_STEP_COUNT: i32 = MAX_LOADED_BEAT_COUNT * MAX_LOADED_STEPS_PER_BEAT;
 
 /// Ticks in `beat_count` beats.
 #[must_use]
@@ -27,6 +27,7 @@ pub fn beat_ticks(beat_count: i32) -> i64 {
 }
 
 /// Absolute step of a note in its track: `beat * stepsPerBeat + beatStep`.
+#[must_use]
 pub fn absolute_step(beat: i32, beat_step: i32, steps_per_beat: i32) -> i64 {
     i64::from(beat) * i64::from(steps_per_beat) + i64::from(beat_step)
 }
@@ -63,6 +64,7 @@ pub fn step_percent(beat_step: i32, steps_per_beat: i32) -> f64 {
 }
 
 /// Tick of an absolute step: `beat * TICK + round(beatStep * TICK / stepsPerBeat)`.
+#[must_use]
 pub fn step_to_tick(step: i64, steps_per_beat: i32) -> i64 {
     let (beat, beat_step) = step_to_beat(step, steps_per_beat);
     beat * i64::from(TICK) + position_to_tick(beat_step as f64, steps_per_beat)
@@ -71,6 +73,7 @@ pub fn step_to_tick(step: i64, steps_per_beat: i32) -> i64 {
 /// Tick nearest a position counted in steps, which may fall between steps (a
 /// repeat at a fraction of a step). For a whole step `>= 0` it is
 /// [`step_to_tick`].
+#[must_use]
 pub fn position_to_tick(steps: f64, steps_per_beat: i32) -> i64 {
     (steps * f64::from(TICK) / f64::from(steps_per_beat)).round() as i64
 }

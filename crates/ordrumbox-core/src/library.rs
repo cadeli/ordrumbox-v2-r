@@ -1,4 +1,4 @@
-//! A library file (`assets/data/song.json`): `{info, songs, patterns}`, the
+//! A library file (`assets/data/library.json`): `{info, songs, patterns}`, the
 //! patterns being shared by every song of the file, and the synth presets
 //! saved with it (`synthPresets`).
 

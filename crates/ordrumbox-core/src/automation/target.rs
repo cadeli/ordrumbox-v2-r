@@ -6,6 +6,7 @@ use crate::Track;
 use crate::num::db_to_gain;
 
 impl AutomationTarget {
+    /// Every target.
     pub const ALL: [Self; 18] = [
         Self::Mute,
         Self::Solo,
@@ -95,6 +96,7 @@ impl AutomationTarget {
         Self::ALL.into_iter().find(|target| target.track_key() == key)
     }
 
+    /// The target of `key` in a file, if one has it.
     #[must_use]
     pub fn from_key(key: &str) -> Option<Self> {
         // `swing`: the key of the lane before the groove took its place.
@@ -102,6 +104,7 @@ impl AutomationTarget {
         Self::ALL.into_iter().find(|target| target.key() == key)
     }
 
+    /// Whether it is a switch or a level.
     #[must_use]
     pub const fn kind(self) -> AutomationKind {
         match self {

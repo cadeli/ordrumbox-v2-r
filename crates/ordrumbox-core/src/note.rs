@@ -10,9 +10,9 @@ use crate::arp::{self, ArpDirection};
 use crate::json::{Object, Value};
 use crate::json_record;
 use crate::num::round2;
-use crate::record::{Issue, SetField, check_duplicate, out_of_range};
+use crate::record::{Issue, SetField, TableField, check_duplicate, out_of_range};
 use crate::retrigger_spacing::RetriggerSpacing;
-use crate::steps::{MAX_LOADED_BEATS, MAX_LOADED_STEPS};
+use crate::steps::{MAX_LOADED_BEAT_COUNT, MAX_LOADED_STEP_COUNT};
 use crate::track::{MAX_FILTER_FREQ, MIN_FILTER_FREQ};
 
 /// The most hits a file may give a note's retrigger: each one is a note played.
@@ -21,8 +21,8 @@ pub const MAX_LOADED_RETRIGGER_COUNT: i32 = 64;
 /// of it (past the end, or before the first beat) is reported and the
 /// default kept.
 const LOADED_RANGES: [(&str, RangeInclusive<i32>); 3] = [
-    ("beat", 0..=MAX_LOADED_BEATS),
-    ("step", 0..=MAX_LOADED_STEPS),
+    ("beat", 0..=MAX_LOADED_BEAT_COUNT),
+    ("step", 0..=MAX_LOADED_STEP_COUNT),
     ("retriggerCount", 0..=MAX_LOADED_RETRIGGER_COUNT),
 ];
 
@@ -258,6 +258,7 @@ impl Note {
     }
 
     /// `stepPercent` at `steps_per_beat` steps per beat.
+    #[must_use]
     pub fn step_percent(&self, steps_per_beat: i32) -> f64 {
         self.step_percent.filter(|p| p.is_finite()).unwrap_or_else(|| self.derived_step_percent(steps_per_beat))
     }
@@ -285,10 +286,11 @@ impl Note {
 
 /// Decode a track's notes: compact arrays named by `note_keys`, or objects.
 ///
-/// Header rule: distinct known keys (current or web-version), **in any order**. The web version also
-/// required `NOTE_KEY_ORDER` order and otherwise kept the raw arrays, which
-/// it then wrote back as garbage (`[[null]]`). The positional decode
-/// is unambiguous as long as each key is known and appears once.
+/// Header rule: distinct known keys (current or web-version), **in any
+/// order**. The web version also required the keys in the order of its
+/// table and otherwise kept the raw arrays, which it then wrote back as
+/// garbage (`[[null]]`). The positional decode is unambiguous as long as
+/// each key is known and appears once.
 pub(crate) fn decode_notes(notes: &[Value], note_keys: Option<&Value>, at: &str, issues: &mut Vec<Issue>) -> Vec<Note> {
     let header = note_keys.map(|keys| parse_header(keys, at, issues));
     let mut decoded = Vec::with_capacity(notes.len());
@@ -381,7 +383,7 @@ fn parse_header(keys: &Value, at: &str, issues: &mut Vec<Issue>) -> Option<Vec<S
 /// the notes whose step at `steps_per_beat` cannot give it back.
 pub(crate) fn encode_notes(notes: &[Note], steps_per_beat: i32) -> (Vec<Value>, Vec<Value>) {
     let fields: Vec<_> = notes.iter().map(Note::table_fields).collect();
-    let used: Vec<usize> = (0..Note::KEYS.len()).filter(|&k| fields.iter().any(|note| !note[k].2)).collect();
+    let used: Vec<usize> = (0..Note::KEYS.len()).filter(|&k| fields.iter().any(|note| !note[k].is_default)).collect();
     let percents: Vec<_> = notes.iter().map(|n| n.saved_step_percent(steps_per_beat)).collect();
 
     let mut header: Vec<Value> = used.iter().map(|&k| Value::from(Note::KEYS[k])).collect();
@@ -394,12 +396,12 @@ pub(crate) fn encode_notes(notes: &[Note], steps_per_beat: i32) -> (Vec<Value>, 
         .map(|(note, percent)| {
             let last = match percent {
                 Some(_) => used.len(),
-                None => used.iter().rposition(|&k| !note[k].2).map_or(0, |i| i + 1),
+                None => used.iter().rposition(|&k| !note[k].is_default).map_or(0, |i| i + 1),
             };
             let mut values: Vec<Value> = used[..last]
                 .iter()
                 .map(|&k| {
-                    let (key, value, _) = &note[k];
+                    let TableField { key, value, .. } = &note[k];
                     match value {
                         Value::Number(n) if ROUND_2D.contains(key) => Value::Number(round2(*n)),
                         _ => value.clone(),

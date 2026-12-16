@@ -15,7 +15,7 @@ use ordrumbox_core::track::DEFAULT_STEPS_PER_BEAT;
 use ordrumbox_core::{Groove, Library, Note, Rng, Scales, SetField, Styles, Track};
 
 use crate::compose;
-use ordrumbox_core::steps::MAX_BEATS;
+use ordrumbox_core::steps::MAX_BEAT_COUNT;
 
 use crate::editor::Editor;
 
@@ -193,9 +193,9 @@ impl Tools<'_> {
                 new_tracks.push(track.clone());
             }
             let steps_per_beat = existing.map_or(DEFAULT_STEPS_PER_BEAT, Track::steps_per_beat);
-            if beat_and_step(step, steps_per_beat).is_none_or(|(beat, _)| beat >= MAX_BEATS) {
+            if beat_and_step(step, steps_per_beat).is_none_or(|(beat, _)| beat >= MAX_BEAT_COUNT) {
                 return Err(format!(
-                    "{at}.step: {step} is past the {MAX_BEATS} beats of a pattern ({steps_per_beat} steps a beat)"
+                    "{at}.step: {step} is past the {MAX_BEAT_COUNT} beats of a pattern ({steps_per_beat} steps a beat)"
                 ));
             }
             planned.push((track, step, self.note_fields(fields, &["trackName", "step"], &at)?));

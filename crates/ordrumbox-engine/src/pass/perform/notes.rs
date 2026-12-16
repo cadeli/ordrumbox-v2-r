@@ -183,7 +183,7 @@ mod tests {
 
     fn with(moves: Vec<Move>) -> Pass {
         let mut variation = LoopVariation::new();
-        moves.into_iter().for_each(|m| variation.push(m));
+        variation.extend(moves);
         pass_with(&variation)
     }
 

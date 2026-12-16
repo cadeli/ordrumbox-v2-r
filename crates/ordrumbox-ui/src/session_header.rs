@@ -6,7 +6,7 @@
 //! too. In the song view, the song's buttons take the place of the
 //! pattern's (`session_song_cards.rs`).
 
-use ordrumbox_core::steps::MAX_BEATS;
+use ordrumbox_core::steps::MAX_BEAT_COUNT;
 use ordrumbox_core::{Pattern, num, song};
 
 use super::Session;
@@ -293,7 +293,7 @@ pub(super) fn command_buttons<const N: usize>(
 /// The lengths the beats list offers, and the index of `current`, added when it
 /// is none of them (set by the keys).
 fn beat_choices(current: i32) -> (Vec<String>, usize) {
-    let long = (EVERY_BEAT_UP_TO..=MAX_BEATS).step_by(LONG_BEAT_STEP).skip(1);
+    let long = (EVERY_BEAT_UP_TO..=MAX_BEAT_COUNT).step_by(LONG_BEAT_STEP).skip(1);
     let mut beats: Vec<i32> = (1..=EVERY_BEAT_UP_TO).chain(long).collect();
     let selected = beats.binary_search(&current).unwrap_or_else(|at| {
         beats.insert(at, current);

@@ -7,7 +7,7 @@ use ordrumbox_core::instruments::{NOT_FOUND, catalog};
 use ordrumbox_core::json::{Object, Value};
 use ordrumbox_core::midi_keys::semitone_ratio;
 use ordrumbox_core::num::{db_to_gain, ms_to_seconds};
-use ordrumbox_core::{Issue, SetField, json_record};
+use ordrumbox_core::{Issue, SetField, TableField, json_record};
 use ordrumbox_dsp::{SampleBuffer, SampleShape, VoiceStart};
 
 use crate::wav;
@@ -185,7 +185,7 @@ impl KitSample {
     #[must_use]
     pub fn to_json(&self) -> Value {
         let mut o = Object::new();
-        for (key, value, is_default) in self.table_fields() {
+        for TableField { key, value, is_default } in self.table_fields() {
             if !is_default || ALWAYS_WRITTEN.contains(&key) {
                 o.insert(key, value);
             }
@@ -200,7 +200,7 @@ impl KitSample {
     /// The entry of a kit mapping file: every field, unset ones as null.
     fn to_mapping_json(&self) -> Value {
         let mut o = Object::new();
-        for (key, value, _) in self.table_fields() {
+        for TableField { key, value, .. } in self.table_fields() {
             o.insert(key, value);
         }
         self.insert_key(&mut o);

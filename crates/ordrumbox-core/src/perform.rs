@@ -62,6 +62,11 @@ pub struct Move {
     kind: MoveKind,
 }
 
+/// `x` clamped to 0–1: the levels and shares of the moves.
+fn unit(x: f64) -> f64 {
+    x.clamp(0.0, 1.0)
+}
+
 impl Move {
     /// Track `track_index` muted over `ticks`.
     #[must_use]
@@ -79,7 +84,7 @@ impl Move {
         is_strip_level.then(|| Self {
             track_index,
             ticks,
-            kind: MoveKind::Level { target, from: from.clamp(0.0, 1.0), to: to.clamp(0.0, 1.0) },
+            kind: MoveKind::Level { target, from: unit(from), to: unit(to) },
         })
     }
 
@@ -87,7 +92,7 @@ impl Move {
     /// rising from `from` to `to` of the track's (clamped to 0–1).
     #[must_use]
     pub fn roll(track_index: usize, ticks: Range<u32>, hits: u32, from: f64, to: f64) -> Self {
-        let kind = MoveKind::Roll { hits, from: from.clamp(0.0, 1.0), to: to.clamp(0.0, 1.0) };
+        let kind = MoveKind::Roll { hits, from: unit(from), to: unit(to) };
         Self { track_index, ticks, kind }
     }
 
@@ -108,20 +113,25 @@ impl Move {
     /// `offset_ticks` later, at `share` of their velocity (clamped to 0–1).
     #[must_use]
     pub fn double(track_index: usize, ticks: Range<u32>, offset_ticks: u32, share: f64) -> Self {
-        Self { track_index, ticks, kind: MoveKind::Double { offset_ticks, share: share.clamp(0.0, 1.0) } }
+        Self { track_index, ticks, kind: MoveKind::Double { offset_ticks, share: unit(share) } }
     }
 
     /// A ghost note of track `track_index` on tick `tick`, at `share` of its velocity (clamped to 0–1).
     #[must_use]
     pub fn ghost(track_index: usize, tick: u32, share: f64) -> Self {
         let ticks = tick..tick.saturating_add(1);
-        Self { track_index, ticks, kind: MoveKind::Ghost { share: share.clamp(0.0, 1.0) } }
+        Self { track_index, ticks, kind: MoveKind::Ghost { share: unit(share) } }
     }
 
     /// Over `ticks`, track `track_index` plays what it plays over `from..from + source_ticks`.
     #[must_use]
     pub const fn replay(track_index: usize, ticks: Range<u32>, from: u32, source_ticks: u32) -> Self {
         Self { track_index, ticks, kind: MoveKind::Replay { from, source_ticks } }
+    }
+
+    /// Whether it acts on track `track_index` on `tick`.
+    fn covers(&self, track_index: usize, tick: u32) -> bool {
+        self.track_index == track_index && self.ticks.contains(&tick)
     }
 
     /// The hits of a roll: the tick of each, and its share of the track's
@@ -255,7 +265,7 @@ impl LoopVariation {
     /// Whether track `track_index` is muted on `tick`.
     #[must_use]
     pub fn is_muted_at(&self, track_index: usize, tick: u32) -> bool {
-        self.moves.iter().any(|m| m.kind == MoveKind::Mute && m.track_index == track_index && m.ticks.contains(&tick))
+        self.moves.iter().any(|m| m.kind == MoveKind::Mute && m.covers(track_index, tick))
     }
 
     /// The level (0–1) it sets `target` of track `track_index` to on `tick`;
@@ -268,17 +278,13 @@ impl LoopVariation {
     /// Whether a roll replaces the notes of track `track_index` on `tick`.
     #[must_use]
     pub fn is_rolled_at(&self, track_index: usize, tick: u32) -> bool {
-        self.moves
-            .iter()
-            .any(|m| matches!(m.kind, MoveKind::Roll { .. }) && m.track_index == track_index && m.ticks.contains(&tick))
+        self.moves.iter().any(|m| matches!(m.kind, MoveKind::Roll { .. }) && m.covers(track_index, tick))
     }
 
     /// Whether a replay replaces the notes of track `track_index` on `tick`.
     #[must_use]
     pub fn is_replayed_at(&self, track_index: usize, tick: u32) -> bool {
-        self.moves.iter().any(|m| {
-            matches!(m.kind, MoveKind::Replay { .. }) && m.track_index == track_index && m.ticks.contains(&tick)
-        })
+        self.moves.iter().any(|m| matches!(m.kind, MoveKind::Replay { .. }) && m.covers(track_index, tick))
     }
 
     /// Whether it sets `target` of track `track_index` anywhere.
@@ -287,6 +293,13 @@ impl LoopVariation {
         self.moves.iter().any(|m| {
             m.track_index == track_index && matches!(m.kind, MoveKind::Level { target: own, .. } if own == target)
         })
+    }
+}
+
+impl Extend<Move> for LoopVariation {
+    /// Add `moves`, each as [`LoopVariation::push`] does.
+    fn extend<I: IntoIterator<Item = Move>>(&mut self, moves: I) {
+        self.moves.extend(moves);
     }
 }
 
@@ -308,6 +321,7 @@ fn played_notes<'a>(pattern: &Pattern, track: &'a Track) -> Vec<(u32, &'a Note)>
 /// Whether track `t` of `pattern` is heard as it is written: it has notes and
 /// its mute and solo let it play (no song lane acts on a pattern alone).
 fn is_heard(pattern: &Pattern, t: usize) -> bool {
+    // No song lanes, so the step does not matter: 0.
     pattern.tracks.get(t).is_some_and(|track| !track.notes.is_empty())
         && !crate::automation::is_silent(&pattern.tracks, t, &[], 0)
 }

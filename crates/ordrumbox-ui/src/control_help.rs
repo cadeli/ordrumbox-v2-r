@@ -243,7 +243,9 @@ const fn command_help(command: Command) -> Option<Help> {
         Command::PerformAuto => {
             ["Perform", "fills, drops, sweeps and mutes drawn loop after loop, as much as VAR says"]
         }
-        Command::Perform(Trigger::Fill) => ["Fill", "a snare roll on the loop's last beat, the other drums out"],
+        Command::Perform(Trigger::Fill) => {
+            ["Fill", "a roll of the snare (else a clap or a percussion) on the loop's last beat, the other drums out"]
+        }
         Command::Perform(Trigger::Drop) => ["Drop", "from the next beat: the kick and the bass out"],
         Command::Perform(Trigger::Sweep) => ["Sweep", "from the next beat: a low-pass filter opening"],
         Command::Perform(Trigger::Echo) => ["Echo", "the loop's last beat thrown into the echo"],

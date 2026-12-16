@@ -83,7 +83,7 @@ fn damaged_kits_are_read_or_refused_never_a_panic() {
                 let (bank, errors) = SampleBank::load(&kits, |_| Ok(silence.clone()));
                 assert!(errors.is_empty(), "{errors:?}");
                 assert_eq!(bank.samples().len(), kits.iter().map(|kit| kit.samples.len()).sum::<usize>());
-                ordrumbox_engine::kits_to_json(&kits).to_json();
+                assert!(!ordrumbox_engine::kits_to_json(&kits).to_json().is_empty());
             }
         });
         assert!(outcome.is_ok(), "kits: {what} panics");

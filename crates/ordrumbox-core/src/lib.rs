@@ -53,7 +53,7 @@ pub use pattern::Pattern;
 pub use pattern_engine::{Hits, expand_hits};
 pub use pattern_macros::{Macro, Macros};
 pub use perform::{Cue, LoopVariation, Move, MoveKind, Stutter, Trigger};
-pub use record::{Issue, JsonField, SetField, issues_line, refusal};
+pub use record::{Issue, JsonField, SetField, TableField, issues_line, refusal};
 pub use retrigger_spacing::RetriggerSpacing;
 pub use rng::Rng;
 pub use scales::Scales;

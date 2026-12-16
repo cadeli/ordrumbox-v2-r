@@ -14,8 +14,8 @@ use crate::lfo;
 use crate::note::{Note, decode_notes, encode_notes};
 use crate::num::round2;
 use crate::pattern::{DEFAULT_BEAT_COUNT, GROOVE_AMOUNT_RANGE};
-use crate::record::{Issue, JsonField, SetField, check_duplicate, out_of_range};
-use crate::steps::{MAX_BEATS, MAX_LOADED_BEATS, MAX_LOADED_STEPS, MAX_LOADED_STEPS_PER_BEAT};
+use crate::record::{Issue, JsonField, SetField, TableField, check_duplicate, out_of_range};
+use crate::steps::{MAX_BEAT_COUNT, MAX_LOADED_BEAT_COUNT, MAX_LOADED_STEP_COUNT, MAX_LOADED_STEPS_PER_BEAT};
 
 mod compact;
 
@@ -172,7 +172,7 @@ const VALUE_RANGES: [(&str, f64, f64); 50] = [
     ("volume", VOLUME_RANGE.0, VOLUME_RANGE.1),
     ("pan", PAN_RANGE.0, PAN_RANGE.1),
     ("transpose", TRANSPOSE_RANGE.0, TRANSPOSE_RANGE.1),
-    ("beatCount", 1.0, MAX_BEATS as f64),
+    ("beatCount", 1.0, MAX_BEAT_COUNT as f64),
     ("stepsPerBeat", 1.0, MAX_STEPS_PER_BEAT as f64),
     ("loopLength", 0.0, MAX_LOOP_STEPS),
     ("chokeGroup", 1.0, MAX_CHOKE_GROUPS as f64),
@@ -270,9 +270,9 @@ pub const MAX_TRACKS: usize = 64;
 /// What a file may give for a track's lengths, by key; a value out of it
 /// is reported and the default kept.
 const LOADED_RANGES: [(&str, RangeInclusive<i32>); 4] = [
-    ("beatCount", 1..=MAX_LOADED_BEATS),
+    ("beatCount", 1..=MAX_LOADED_BEAT_COUNT),
     ("stepsPerBeat", 1..=MAX_LOADED_STEPS_PER_BEAT),
-    ("loopLength", 0..=MAX_LOADED_STEPS),
+    ("loopLength", 0..=MAX_LOADED_STEP_COUNT),
     ("chokeGroup", 0..=MAX_CHOKE_GROUPS),
 ];
 /// Choke groups a track can be in, numbered from 1.
@@ -487,7 +487,7 @@ impl Track {
     pub(crate) fn to_json(&self) -> Value {
         let name_pan = pan_from_track_name(&self.name);
         let mut object = Object::new();
-        for (key, value, is_default) in self.table_fields() {
+        for TableField { key, value, is_default } in self.table_fields() {
             let keep = !is_default || (key == "pan" && self.pan != name_pan);
             if keep {
                 let value = match value {

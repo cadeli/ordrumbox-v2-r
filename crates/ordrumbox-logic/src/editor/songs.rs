@@ -35,7 +35,7 @@ impl SongSettings<'_> {
     }
 }
 
-use ordrumbox_core::song::{DEFAULT_BPM, clamp_bpm, measures_for_pattern};
+use ordrumbox_core::song::{clamp_bpm, measures_for_pattern};
 use ordrumbox_core::{Song, SongClip};
 
 mod automation;
@@ -294,18 +294,7 @@ impl Editor {
             "" => "Untitled",
             name => name,
         };
-        let song = Song {
-            id: free_song_id(&self.library.songs, name),
-            name: name.to_owned(),
-            description: String::new(),
-            bpm: DEFAULT_BPM,
-            loop_measures: None,
-            clips: Vec::new(),
-            row_order: Vec::new(),
-            muted_rows: Vec::new(),
-            solo_rows: Vec::new(),
-            automations: Vec::new(),
-        };
+        let song = Song::new(free_song_id(&self.library.songs, name), name.to_owned());
         let index = self.library.songs.len();
         let previous = self.selected_song.min(index.saturating_sub(1));
         let desc = format!("Add song \"{name}\"");

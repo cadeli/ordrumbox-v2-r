@@ -16,8 +16,8 @@ fn audible_signature(note: &Note, steps_per_beat: i32) -> String {
     let mut signature: Vec<String> = note
         .table_fields()
         .into_iter()
-        .filter(|(key, ..)| !matches!(*key, "beat" | "step"))
-        .map(|(key, value, _)| format!("{key}={}", value.to_json()))
+        .filter(|field| !matches!(field.key, "beat" | "step"))
+        .map(|field| format!("{}={}", field.key, field.value.to_json()))
         .collect();
     signature.push(format!("stepPercent={}", Value::from(note.step_percent(steps_per_beat)).to_json()));
     signature.join(",")

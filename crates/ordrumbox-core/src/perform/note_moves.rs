@@ -118,7 +118,7 @@ pub(super) fn ghost_moves(pattern: &Pattern, rng: &mut Rng) -> Vec<Move> {
         let track = &pattern.tracks[t];
         let grid = Grid::of(pattern, track);
         let played = note_steps(pattern, track);
-        for step in (0..grid.step_count).filter(|step| !played.contains(step)) {
+        for step in (0..grid.step_count).filter(|step| played.binary_search(step).is_err()) {
             if rng.chance(GHOST_CHANCE) {
                 moves.push(Move::ghost(t, grid.start(step), GHOST_SHARE));
             }
@@ -171,9 +171,11 @@ mod tests {
             r#"{"patterns":[{"name":"p","beatCount":4,"tracks":[
                 {"name":"KICK","notes":[{"beat":0},{"beat":2}]},
                 {"name":"SNARE","notes":[{"beat":1},{"beat":3}]},
-                {"name":"CHH","notes":[{"beat":0,"step":2},{"beat":1,"step":2},{"beat":2,"step":2},{"beat":3,"step":2}]},
+                {"name":"CHH","notes":[{"beat":0,"step":2},{"beat":1,"step":2},
+                    {"beat":2,"step":2},{"beat":3,"step":2}]},
                 {"name":"PERC","notes":[{"beat":3,"step":1}]},
-                {"name":"BASS","notes":[{"beat":0},{"beat":1,"pitch":3},{"beat":2,"pitch":5},{"beat":3,"pitch":7}]}]}]}"#,
+                {"name":"BASS","notes":[{"beat":0},{"beat":1,"pitch":3},
+                    {"beat":2,"pitch":5},{"beat":3,"pitch":7}]}]}]}"#,
         )
         .unwrap();
         library.patterns[0].clone()

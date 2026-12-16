@@ -112,7 +112,7 @@ fn edge_cases_repair_and_report() {
             "songs[1].bpm: 10 outside 20–300, 120 used",
             "songs[2].bpm: 301 outside 20–300, 120 used",
             "songs[3]: \"clips\" must be an array, skipped",
-            "songs[4]: Each song must be a JSON object, skipped",
+            "songs[4]: not an object, skipped",
         ]
     );
     // An id with spaces is trimmed, so that clips can name it; tags saved as
@@ -125,7 +125,7 @@ fn edge_cases_repair_and_report() {
 /// first save may change the model; from then on save/load is stable.
 #[test]
 fn saving_is_stable() {
-    for name in ["song.json", "edge_library.json"] {
+    for (name, _) in SNAPSHOTS {
         let (library, _) = load(name);
         let first = library.to_file_text();
         let (reloaded, report) = Library::parse(&first).expect("saved text parses");
@@ -138,8 +138,8 @@ fn saving_is_stable() {
 }
 
 #[test]
-fn infos_are_kept_as_written() {
+fn the_info_is_kept_as_written() {
     let (library, _) = load("song.json");
-    let infos: &Object = &library.info;
-    assert_eq!(infos.get("name").and_then(Value::as_str), Some("orDrumbox Demo lib"));
+    let info: &Object = &library.info;
+    assert_eq!(info.get("name").and_then(Value::as_str), Some("orDrumbox Demo lib"));
 }

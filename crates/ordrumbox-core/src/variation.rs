@@ -36,10 +36,24 @@ const DRUM_VELOCITY_FLOOR: f64 = 0.75;
 /// Lowest play probability the note-probability operation can draw (at depth 100).
 const NOTE_PROBABILITY_FLOOR: f64 = 0.2;
 
-/// Budget (cost units, 16 at 100) bought by an amount slider (0–100). Any
-/// non-zero amount buys at least one unit.
+/// The cost units an amount slider at 100 buys.
+const FULL_BUDGET: f64 = 16.0;
+
+/// The share of the velocity of the note it comes from that an added
+/// anticipation takes, and the least velocity it takes.
+const ANTICIPATION_SHARE: f64 = 0.7;
+const ANTICIPATION_FLOOR: f64 = 0.2;
+/// The share of the velocity of the note it comes from that an added
+/// double takes.
+const DOUBLE_SHARE: f64 = 0.8;
+/// The share of the velocity of the note it comes from that an added ghost
+/// note takes.
+const GHOST_SHARE: f64 = 0.5;
+
+/// Budget (cost units, [`FULL_BUDGET`] at 100) bought by an amount slider
+/// (0–100). Any non-zero amount buys at least one unit.
 fn budget_for(amount: f64) -> i32 {
-    if amount <= 0.0 { 0 } else { ((amount * 16.0 / 100.0).round() as i32).max(1) }
+    if amount <= 0.0 { 0 } else { ((amount * FULL_BUDGET / 100.0).round() as i32).max(1) }
 }
 
 /// The share of `budget` one loop of the track spends: a short loop repeats
@@ -350,15 +364,21 @@ fn run_ops(flat: &mut Hits, line: &Line, ops: Vec<HitOp>, budget: i32, rng: &mut
             }
             HitOp::Anticipation(slot, target) => {
                 let from = note_at(flat, slot);
-                add(flat, line.index, &from, target, round2((from.velocity * 0.7).max(0.2)));
+                add(
+                    flat,
+                    line.index,
+                    &from,
+                    target,
+                    round2((from.velocity * ANTICIPATION_SHARE).max(ANTICIPATION_FLOOR)),
+                );
             }
             HitOp::Double(slot, target) => {
                 let from = note_at(flat, slot);
-                add(flat, line.index, &from, target, round2(from.velocity * 0.8));
+                add(flat, line.index, &from, target, round2(from.velocity * DOUBLE_SHARE));
             }
             HitOp::Ghost(slot, target) => {
                 let from = note_at(flat, slot);
-                add(flat, line.index, &from, target, round2(from.velocity * 0.5));
+                add(flat, line.index, &from, target, round2(from.velocity * GHOST_SHARE));
             }
         }
     }
@@ -410,11 +430,12 @@ fn pick_pitch(track: &Track, rng: &mut Rng, scales: &Scales) -> f64 {
     // Whole and within ±127: the cast is exact.
     let limit = range as i32;
     let in_scale = |pitch: &i32| degrees.contains(&pitch.rem_euclid(12));
-    let distance = |pitch: &i32| ((f64::from(*pitch) - raw).abs(), pitch.abs());
+    // The nearest to the raw pitch, the one nearer 0 on a tie.
     let nearest = (-limit..=limit)
         .filter(in_scale)
-        .min_by(|a, b| distance(a).0.total_cmp(&distance(b).0).then(distance(a).1.cmp(&distance(b).1)));
-    nearest.map_or(0.0, f64::from)
+        .map(|pitch| ((f64::from(pitch) - raw).abs(), pitch))
+        .min_by(|(a, a_pitch), (b, b_pitch)| a.total_cmp(b).then(a_pitch.abs().cmp(&b_pitch.abs())));
+    nearest.map_or(0.0, |(_, pitch)| f64::from(pitch))
 }
 
 #[cfg(test)]

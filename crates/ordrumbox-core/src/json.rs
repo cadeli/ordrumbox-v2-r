@@ -16,7 +16,7 @@
 
 use std::fmt;
 
-use write::{write_number, write_value};
+use write::{Depth, write_number, write_value};
 
 pub use parse::{ParseError, parse};
 
@@ -45,18 +45,22 @@ pub struct Object {
 }
 
 impl Object {
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
+    #[must_use]
     pub fn len(&self) -> usize {
         self.entries.len()
     }
 
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.entries.is_empty()
     }
 
+    #[must_use]
     pub fn get(&self, key: &str) -> Option<&Value> {
         self.entries.iter().find(|(k, _)| k == key).map(|(_, v)| v)
     }
@@ -65,6 +69,7 @@ impl Object {
         self.entries.iter_mut().find(|(k, _)| k == key).map(|(_, v)| v)
     }
 
+    #[must_use]
     pub fn contains_key(&self, key: &str) -> bool {
         self.get(key).is_some()
     }
@@ -125,10 +130,12 @@ fn array_index(key: &str) -> Option<u32> {
 }
 
 impl Value {
+    #[must_use]
     pub fn is_null(&self) -> bool {
         matches!(self, Self::Null)
     }
 
+    #[must_use]
     pub fn as_bool(&self) -> Option<bool> {
         match self {
             Self::Bool(b) => Some(*b),
@@ -137,10 +144,12 @@ impl Value {
     }
 
     /// A flag is on only when it is `true`.
+    #[must_use]
     pub fn is_true(&self) -> bool {
         matches!(self, Self::Bool(true))
     }
 
+    #[must_use]
     pub fn as_f64(&self) -> Option<f64> {
         match self {
             Self::Number(n) => Some(*n),
@@ -148,11 +157,13 @@ impl Value {
         }
     }
 
-    /// The number a file means here: a number, or a string holding a finite
-    /// one once trimmed (`"140"`). `None` for anything else.
+    /// The number a file means here: a finite number, or a string holding a
+    /// finite one once trimmed (`"140"`). `None` for anything else, a number
+    /// too large to hold (`1e400`) as the same number in quotes.
+    #[must_use]
     pub fn to_number(&self) -> Option<f64> {
         match self {
-            Self::Number(n) => Some(*n),
+            Self::Number(n) => Some(*n).filter(|n| n.is_finite()),
             Self::String(s) => s.trim().parse::<f64>().ok().filter(|n| n.is_finite()),
             _ => None,
         }
@@ -161,6 +172,7 @@ impl Value {
     /// The text a file means here: a string, or a number or boolean written
     /// out as the file writes it (`140`, `1e21`, `true`). `None` for null,
     /// arrays and objects.
+    #[must_use]
     pub fn to_text(&self) -> Option<String> {
         match self {
             Self::String(s) => Some(s.clone()),
@@ -174,6 +186,7 @@ impl Value {
         }
     }
 
+    #[must_use]
     pub fn as_str(&self) -> Option<&str> {
         match self {
             Self::String(s) => Some(s),
@@ -181,6 +194,7 @@ impl Value {
         }
     }
 
+    #[must_use]
     pub fn as_array(&self) -> Option<&[Value]> {
         match self {
             Self::Array(items) => Some(items),
@@ -195,6 +209,7 @@ impl Value {
         }
     }
 
+    #[must_use]
     pub fn as_object(&self) -> Option<&Object> {
         match self {
             Self::Object(object) => Some(object),
@@ -210,6 +225,7 @@ impl Value {
     }
 
     /// `self[key]` when `self` is an object.
+    #[must_use]
     pub fn get(&self, key: &str) -> Option<&Value> {
         self.as_object()?.get(key)
     }
@@ -221,16 +237,17 @@ impl Value {
     }
 
     /// Compact text, as `JSON.stringify(value)`.
+    #[must_use]
     pub fn to_json(&self) -> String {
         let mut out = String::new();
-        write_value(&mut out, self, 0, 0);
+        write_value(&mut out, self, Depth { indent: 0, level: 0 });
         out
     }
 
     /// Indented text, as `JSON.stringify(value, null, indent)`.
     pub fn to_json_pretty(&self, indent: usize) -> String {
         let mut out = String::new();
-        write_value(&mut out, self, indent, 0);
+        write_value(&mut out, self, Depth { indent, level: 0 });
         out
     }
 

@@ -6,14 +6,16 @@
 //!
 //! Every lane holds values from 0 to 1: a switch is off below one half and
 //! on from it, a level is a control's position (a volume's top is 0 dB, a
-//! pan's middle is the center, a cutoff's travel is logarithmic). A
-//! point sets its value from its step until the next point, or gives the
-//! control back to the pattern; a level glides over a point's step to the
+//! pan's middle is the center, a cutoff's travel is logarithmic).
+//!
+//! A point sets its value from its step until the next point, or gives the
+//! control back to the pattern. A level glides over a point's step to the
 //! next point when that point is on the next step and the two are part of a
-//! run of three points or more on adjacent steps (a drawn line), so a drawn
-//! line is smooth while a level held then changed, or set on one step alone,
-//! holds for its step.
-//! Before its first point a lane leaves the control as the pattern has it.
+//! run of three points or more on adjacent steps (a drawn line): a drawn
+//! line is smooth, while a level held then changed, or set on one step
+//! alone, holds for its step. Before its first point a lane leaves the
+//! control as the pattern has it.
+//!
 //! An instrument is named as its tracks are (KICK, SNARE...), so a lane
 //! follows it through every pattern of the song.
 
@@ -22,14 +24,16 @@ mod shift;
 mod target;
 
 use crate::num::{db_to_gain, floor_u32, gain_to_db};
+use crate::song::BEATS_PER_MEASURE;
+use crate::steps::TICK;
 use crate::{Pattern, Song, Track};
 
 /// Steps of a beat on an automation lane.
 pub const STEPS_PER_BEAT: u32 = 4;
 /// Steps of a 4/4 measure on an automation lane.
-pub const STEPS_PER_MEASURE: u32 = STEPS_PER_BEAT * crate::song::BEATS_PER_MEASURE;
+pub const STEPS_PER_MEASURE: u32 = STEPS_PER_BEAT * BEATS_PER_MEASURE;
 /// Ticks of a step of an automation lane (or of a song loop's end).
-pub const STEP_TICKS: u32 = crate::steps::TICK / STEPS_PER_BEAT;
+pub const STEP_TICKS: u32 = TICK / STEPS_PER_BEAT;
 /// The quietest a volume lane's level sets above silence, at its bottom.
 const VOLUME_FLOOR_DB: f64 = -60.0;
 
@@ -191,6 +195,7 @@ impl AutomationLane {
     /// The most rows a lane is drawn over.
     pub const MAX_ROWS: u32 = 4;
 
+    /// An empty lane of `target` for the tracks named `instrument`, one row high.
     #[must_use]
     pub fn new(instrument: &str, target: AutomationTarget) -> Self {
         Self { instrument: instrument.to_owned(), target, points: Vec::new(), row_count: 1, is_bypassed: false }
@@ -273,10 +278,12 @@ impl AutomationLane {
         let step = floor_u32(position);
         let value = self.value_at(step)?;
         let at = self.points.partition_point(|point| point.step < step);
+        // Whether step `b` comes right after step `a`.
+        let follows = |a: u32, b: u32| a.checked_add(1) == Some(b);
         let next = match self.points.get(at..) {
-            Some([here, next, rest @ ..]) if here.step == step && step.checked_add(1) == Some(next.step) => {
-                let is_after_one = at.checked_sub(1).is_some_and(|i| step.checked_sub(1) == Some(self.points[i].step));
-                let is_before_one = rest.first().is_some_and(|after| next.step.checked_add(1) == Some(after.step));
+            Some([here, next, rest @ ..]) if here.step == step && follows(step, next.step) => {
+                let is_after_one = at.checked_sub(1).is_some_and(|i| follows(self.points[i].step, step));
+                let is_before_one = rest.first().is_some_and(|after| follows(next.step, after.step));
                 if is_after_one || is_before_one { next.value } else { None }
             }
             _ => None,
@@ -317,9 +324,9 @@ impl AutomationLane {
         self.points.sort_by_key(|point| point.step);
     }
 
-    /// The segment at `step`: from the point at or before it (else the
-    /// song's start) to the step before the next point (else the last of
-    /// the song's `step_count` steps).
+    /// The segment at `step`, its first and its last step (both in it): from
+    /// the point at or before it (else the song's start) to the step before
+    /// the next point (else the last of the song's `step_count` steps).
     #[must_use]
     pub fn segment_at(&self, step: u32, step_count: u32) -> (u32, u32) {
         let after = self.points.partition_point(|point| point.step <= step);
@@ -542,18 +549,25 @@ mod tests {
     }
 
     #[test]
-    fn a_volume_is_a_fader_in_decibels_and_glides_to_the_next_step() {
+    fn a_volume_is_a_fader_in_decibels() {
         assert_eq!([0.0, 0.5, 1.0].map(volume_db), [None, Some(-15.0), Some(0.0)]);
         assert_eq!((volume_gain(0.0), volume_gain(1.0)), (0.0, 1.0));
         assert!((volume_gain(0.5) - 0.1778).abs() < 1e-4, "-15 dB");
-        let label = |v| AutomationTarget::Volume.value_label(v);
-        assert_eq!([label(0.0), label(0.75), label(1.0)], ["silent", "-3.8 dB", "0.0 dB"]);
-        assert_eq!(AutomationTarget::Mute.value_label(0.7), "on");
         for level in [0.0, 0.25, 0.5, 1.0] {
             assert!((volume_level(volume_gain(level)) - level).abs() < 1e-9, "{level}");
         }
-        assert_eq!(step_label(21), "2.6");
+    }
 
+    #[test]
+    fn a_value_and_a_step_are_labelled() {
+        let label = |v| AutomationTarget::Volume.value_label(v);
+        assert_eq!([label(0.0), label(0.75), label(1.0)], ["silent", "-3.8 dB", "0.0 dB"]);
+        assert_eq!(AutomationTarget::Mute.value_label(0.7), "on");
+        assert_eq!(step_label(21), "2.6");
+    }
+
+    #[test]
+    fn a_drawn_level_glides_to_the_next_step_and_a_held_one_holds() {
         let mut lane = AutomationLane::new("KICK", AutomationTarget::Volume);
         lane.points = vec![
             AutomationPoint { step: 0, value: Some(0.0) },

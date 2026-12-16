@@ -4,12 +4,12 @@
 
 use super::{Catalog, Instrument, Openness};
 
-/// Upper-case alphanumeric words of `s`, CamelCase cut ("OpenHat" is OPEN HAT).
 /// `name` without its `.wav` extension, if it has one.
 fn without_extension(name: &str) -> &str {
     name.rsplit_once('.').filter(|(_, ext)| ext.eq_ignore_ascii_case("wav")).map_or(name, |(stem, _)| stem)
 }
 
+/// Upper-case alphanumeric words of `s`, CamelCase cut ("OpenHat" is OPEN HAT).
 fn words(s: &str) -> Vec<String> {
     let mut spaced = String::with_capacity(s.len() + 4);
     let mut previous_lower = false;
@@ -132,35 +132,36 @@ impl Catalog {
         found
     }
 
-    /// The qualifier a name states: MID if any ("Low-Mid Tom" is the mid tom), else its first one.
-    fn qualifier(&self, s: &str) -> Option<&str> {
-        let found: Vec<&str> = self
-            .name_words(s)
+    /// The qualifier a name of `words` ([`Self::name_words`]) states: MID if
+    /// any ("Low-Mid Tom" is the mid tom), else its first one.
+    fn qualifier(&self, words: &[String]) -> Option<&str> {
+        let found: Vec<&str> = words
             .iter()
             .filter_map(|w| self.qualifiers.iter().find(|(word, _)| word == w).map(|(_, q)| q.as_str()))
             .collect();
         if found.contains(&"MID") { Some("MID") } else { found.first().copied() }
     }
 
-    /// The openness a name states, from its first openness word.
-    fn name_openness(&self, s: &str) -> Option<Openness> {
-        self.name_words(s).iter().find_map(|w| self.openness.iter().find(|(word, _)| word == w).map(|(_, o)| *o))
+    /// The openness a name of `words` states, from its first openness word.
+    fn name_openness(&self, words: &[String]) -> Option<Openness> {
+        words.iter().find_map(|w| self.openness.iter().find(|(word, _)| word == w).map(|(_, o)| *o))
     }
 
     /// The words of `s` but the qualifier and openness words.
     pub(super) fn core_words(&self, s: &str) -> Vec<String> {
-        self.name_words(s)
+        self.core_of(self.name_words(s))
+    }
+
+    /// `words` ([`Self::name_words`]) but the qualifier and openness words.
+    fn core_of(&self, words: Vec<String>) -> Vec<String> {
+        words
             .into_iter()
             .filter(|w| !self.is_qualifier(w) && !self.openness.iter().any(|(word, _)| word == w))
             .collect()
     }
 
-    /// Whether `text` has one of `words`, qualifier and openness words left out.
-    fn shares_word(&self, text: &str, words: &[String]) -> bool {
-        self.core_words(text).iter().any(|w| words.contains(w))
-    }
-
-    /// The first instrument whose id has one of `words`, as `shares_word` reads it.
+    /// The first instrument whose id has one of `words`, qualifier and
+    /// openness words left out.
     fn by_id_word(&self, words: &[String]) -> Option<&Instrument> {
         let found = self.instruments.iter().zip(&self.id_words).find(|(_, id)| id.iter().any(|w| words.contains(w)));
         found.map(|(i, _)| i)
@@ -234,8 +235,8 @@ impl Catalog {
     /// (`.*ORCH.*HIT.*` for "Orchestra Hit"), the one with the most letters. A
     /// pattern with a part of one letter or a qualifier (`.*TOM.*HI.*`) is left
     /// to the qualifier pass.
-    fn by_compound_pattern(&self, file_name: &str) -> Option<&Instrument> {
-        let text = self.name_words(file_name).join(" ");
+    fn by_compound_pattern(&self, name_words: &[String]) -> Option<&Instrument> {
+        let text = name_words.join(" ");
         let usable = |parts: &[&str]| {
             let qualifier = |p: &str| {
                 let p = p.to_uppercase();
@@ -262,13 +263,15 @@ impl Catalog {
         if let Some(found) = self.by_id_word(words) {
             return Some(Base::IdWord(found));
         }
-        let extra_words = |name: &str| self.core_words(name).iter().filter(|w| !words.contains(w)).count();
+        // The GM names that share a word, and how many other words each has.
+        let extra_words = |name: &[String]| name.iter().filter(|w| !words.contains(w)).count();
         let by_gm_name = self
             .instruments
             .iter()
-            .filter_map(|i| {
-                let names = i.midi.iter().filter(|m| self.shares_word(&m.name, words));
-                Some((i, names.map(|m| extra_words(&m.name)).min()?))
+            .zip(&self.gm_name_words)
+            .filter_map(|(i, names)| {
+                let sharing = names.iter().filter(|name| name.iter().any(|w| words.contains(w)));
+                Some((i, sharing.map(|name| extra_words(name)).min()?))
             })
             .min_by_key(|&(_, extra)| extra);
         if let Some((found, _)) = by_gm_name {
@@ -303,12 +306,14 @@ impl Catalog {
     /// The instrument a name's words point to, then its variant and its openness.
     fn by_words(&self, file_name: &str) -> Option<&Instrument> {
         // First pass: the qualifiers (HI, LOW, MID...) do not count.
-        let wanted = self.qualifier(file_name);
+        let name_words = self.name_words(file_name);
+        let wanted = self.qualifier(&name_words);
         let (outside, inside) = split_parentheses(file_name);
         let specific = |s: &str| self.core_words(s).into_iter().filter(|w| !self.is_generic(w)).collect::<Vec<_>>();
-        let generic: Vec<String> = self.core_words(file_name).into_iter().filter(|w| self.is_generic(w)).collect();
+        let generic: Vec<String> =
+            self.core_of(name_words.clone()).into_iter().filter(|w| self.is_generic(w)).collect();
         let base = self
-            .by_compound_pattern(file_name)
+            .by_compound_pattern(&name_words)
             .map(Base::Pattern)
             .or_else(|| self.by_word_list(&specific(&outside)))
             .or_else(|| self.by_word_list(&specific(&inside)))
@@ -326,7 +331,7 @@ impl Catalog {
         let found = if level_known { self.variant(group, wanted).unwrap_or(base) } else { base };
         // Then the openness, for the instruments that have an open and a closed sound.
         let Some(pair) = self.open_closed.iter().find(|o| o.members.contains(&found.id)) else { return Some(found) };
-        let id = match self.name_openness(file_name) {
+        let id = match self.name_openness(&name_words) {
             Some(Openness::Open) => Some(&pair.open),
             Some(Openness::Closed) => Some(&pair.closed),
             None if from_gm_name => pair.neutral.as_ref(),

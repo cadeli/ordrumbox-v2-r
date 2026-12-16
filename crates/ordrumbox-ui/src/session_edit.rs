@@ -482,7 +482,7 @@ impl Session {
         }
     }
 
-    /// The pattern `beats` long (1 to [`ordrumbox_core::steps::MAX_BEATS`], else refused with a message).
+    /// The pattern `beats` long (1 to [`ordrumbox_core::steps::MAX_BEAT_COUNT`], else refused with a message).
     pub(super) fn set_length(&mut self, beats: i32) {
         let outcome = self.editor.set_pattern_beat_count(self.pattern_index, beats);
         if self.edit_outcome(outcome) {

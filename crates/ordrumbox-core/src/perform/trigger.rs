@@ -117,7 +117,7 @@ impl Trigger {
     #[must_use]
     pub const fn description(self) -> &'static str {
         match self {
-            Self::Fill => "a snare roll on the last beat, the other drums out",
+            Self::Fill => "a roll of the snare (else a clap or a percussion) on the last beat, the other drums out",
             Self::Drop => "the kick and the bass out for the loop",
             Self::Sweep => "a low-pass filter opening over the loop",
             Self::Echo => "the last beat thrown into the echo",
@@ -171,7 +171,7 @@ impl Trigger {
                 return self.add_strip_moves(pattern, &span, variation);
             }
         };
-        note_moves.into_iter().for_each(|m| variation.push(m));
+        variation.extend(note_moves);
     }
 
     /// The moves of a fill, a drop, a sweep or an echo over `span` of one
@@ -286,7 +286,7 @@ mod tests {
         library.patterns[0].clone()
     }
 
-    fn moved(trigger: Trigger) -> Vec<(usize, std::ops::Range<u32>)> {
+    fn moved(trigger: Trigger) -> Vec<(usize, Range<u32>)> {
         let variation = Trigger::variation(&[trigger], &pattern(), &mut Rng::new(1));
         variation.moves().iter().map(|m| (m.track_index(), m.ticks())).collect()
     }
@@ -337,9 +337,8 @@ mod tests {
     #[test]
     fn a_gate_cuts_every_other_sixteenth_of_the_hat_and_the_bass() {
         let sixteenth = TICK / 4;
-        let cuts: Vec<std::ops::Range<u32>> =
-            (0..8).map(|i| (2 * i + 1) * sixteenth..(2 * i + 2) * sixteenth).collect();
-        let expected: Vec<(usize, std::ops::Range<u32>)> =
+        let cuts: Vec<Range<u32>> = (0..8).map(|i| (2 * i + 1) * sixteenth..(2 * i + 2) * sixteenth).collect();
+        let expected: Vec<(usize, Range<u32>)> =
             [2, 3].into_iter().flat_map(|t| cuts.iter().map(move |cut| (t, cut.clone()))).collect();
         assert_eq!(moved(Trigger::Gate), expected, "the kick and the snare play on");
         let variation = Trigger::variation(&[Trigger::Gate], &pattern(), &mut Rng::new(1));

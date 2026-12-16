@@ -506,7 +506,7 @@ mod tests {
             let properties = tool(name).get("inputSchema").unwrap().get("properties").unwrap();
             properties.get(key).unwrap().get("maximum").and_then(Value::as_f64).unwrap()
         };
-        let max_beats = f64::from(ordrumbox_core::steps::MAX_BEATS);
+        let max_beats = f64::from(ordrumbox_core::steps::MAX_BEAT_COUNT);
         assert_eq!(maximum("setPatternBeatCount", "beatCount"), max_beats);
         let grows = tool("addNotesToPattern").get("description").and_then(Value::as_str).unwrap();
         assert!(grows.contains(&format!("({max_beats} at most)")), "{grows}");

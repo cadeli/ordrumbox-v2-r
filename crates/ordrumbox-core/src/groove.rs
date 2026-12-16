@@ -83,7 +83,8 @@ impl Groove {
     /// steps is late; straight for a group of 1 or less.
     #[must_use]
     pub fn swing(resolution: i32) -> Self {
-        let count = usize::try_from(resolution.clamp(1, MAX_GROOVE_STEPS as i32)).unwrap_or(1);
+        // A resolution of 0 or below is a group of one.
+        let count = usize::try_from(resolution).map_or(1, |r| r.clamp(1, MAX_GROOVE_STEPS));
         if count == 1 {
             return Self::default();
         }
@@ -151,9 +152,10 @@ impl Groove {
         self.at(step).velocity * amount
     }
 
-    /// The groove as the object a file holds: the tables that are not all zeros.
+    /// The groove as the object a file holds: the tables that are not all
+    /// zeros. [`JsonField::to_json`] gives the same.
     #[must_use]
-    pub fn to_value(&self) -> Value {
+    pub fn to_json(&self) -> Value {
         let table =
             |pick: fn(&GrooveStep) -> f64| Value::Array(self.steps.iter().map(|s| Value::Number(pick(s))).collect());
         let mut object = Object::new();
@@ -195,7 +197,7 @@ impl JsonField for Groove {
     }
 
     fn to_json(&self) -> Value {
-        self.to_value()
+        Self::to_json(self)
     }
 }
 

@@ -15,6 +15,7 @@ use crate::names::normalize_name;
 use crate::record::Issue;
 use crate::rng::Rng;
 use crate::song::{MAX_BPM, MIN_BPM};
+use crate::track::MAX_STEPS_PER_BEAT;
 
 /// A drum part of a style: how one track (KICK, SNARE, CHH…) plays.
 #[derive(Debug, Clone, PartialEq)]
@@ -66,6 +67,36 @@ impl Default for StylePart {
     }
 }
 
+/// What a step of a part's measure holds: its weight, and whether it is
+/// required, forbidden or accented.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct StepRead {
+    pub weight: f64,
+    pub required: bool,
+    pub forbidden: bool,
+    pub accent: bool,
+}
+
+impl StylePart {
+    /// Step `step` of a measure of `steps` steps on the part's grid of
+    /// `grid` steps; `None` when it falls between two steps of that grid (a
+    /// ternary style read on a binary track, say).
+    #[must_use]
+    pub fn read(&self, step: usize, steps: usize, grid: usize) -> Option<StepRead> {
+        let numerator = step * grid;
+        if steps == 0 || !numerator.is_multiple_of(steps) {
+            return None;
+        }
+        let index = numerator / steps;
+        Some(StepRead {
+            weight: self.weights.get(index).copied().unwrap_or(0.0),
+            required: self.required.contains(&index),
+            forbidden: self.forbidden.contains(&index),
+            accent: self.accents.contains(&index),
+        })
+    }
+}
+
 /// The fill a style plays on the last loop of a section.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Fill {
@@ -108,8 +139,9 @@ pub struct Style {
     pub learned: Option<(usize, usize)>,
 }
 
-/// Bounds of a style's meter: what a track's grid can hold.
-const STEPS_PER_BEAT: (i32, i32) = (1, crate::track::MAX_STEPS_PER_BEAT);
+/// Bounds of a style's steps per beat: what a track's grid can hold.
+const STEPS_PER_BEAT: (i32, i32) = (1, MAX_STEPS_PER_BEAT);
+/// Bounds of a style's beat count.
 const BEAT_COUNT: (i32, i32) = (1, 16);
 
 /// The parts of a style no file describes: hits on the plain meter.
@@ -396,35 +428,6 @@ fn read_style(name: &str, style: &Object, at: &str, issues: &mut Vec<Issue>) -> 
         s.fill.boost = number(fill, "boost", &at, (0.0, 8.0), s.fill.boost, issues);
     }
     s
-}
-
-/// The weight, required, forbidden and accent flags of step `step` of a
-/// measure of `steps` steps, read on the style's grid (`None` off its grid:
-/// a ternary style read on a binary track, say).
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct StepRead {
-    pub weight: f64,
-    pub required: bool,
-    pub forbidden: bool,
-    pub accent: bool,
-}
-
-impl StylePart {
-    /// Step `step` of a measure of `steps` steps on the part's grid of
-    /// `grid` steps; `None` when it falls between two steps of that grid.
-    pub fn read(&self, step: usize, steps: usize, grid: usize) -> Option<StepRead> {
-        let numerator = step * grid;
-        if steps == 0 || !numerator.is_multiple_of(steps) {
-            return None;
-        }
-        let index = numerator / steps;
-        Some(StepRead {
-            weight: self.weights.get(index).copied().unwrap_or(0.0),
-            required: self.required.contains(&index),
-            forbidden: self.forbidden.contains(&index),
-            accent: self.accents.contains(&index),
-        })
-    }
 }
 
 #[cfg(test)]

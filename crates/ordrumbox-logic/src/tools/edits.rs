@@ -1,7 +1,7 @@
 //! The edits several tools share.
 
 use crate::UndoStep;
-use ordrumbox_core::steps::MAX_BEATS;
+use ordrumbox_core::steps::MAX_BEAT_COUNT;
 
 use crate::editor::Editor;
 use ordrumbox_core::json::Value;
@@ -14,14 +14,14 @@ pub(super) fn beat_and_step(step: u32, steps_per_beat: i32) -> Option<(i32, i32)
 }
 
 /// Pattern `p` at least `beats` long: the next multiple of 4 beats (at most
-/// `MAX_BEATS`). A track that looped over its whole length still does.
+/// `MAX_BEAT_COUNT`). A track that looped over its whole length still does.
 pub(super) fn grow_pattern(editor: &mut Editor, p: usize, beats: i32) -> Result<(), String> {
     let pattern = &editor.library().patterns[p];
     if beats <= pattern.beat_count() {
         return Ok(());
     }
     let whole: Vec<usize> = (0..pattern.tracks.len()).filter(|&t| pattern.tracks[t].loops_whole()).collect();
-    let beats = ((beats + 3) / 4 * 4).min(MAX_BEATS);
+    let beats = ((beats + 3) / 4 * 4).min(MAX_BEAT_COUNT);
     editor.set_pattern_beat_count(p, beats)?;
     for t in whole {
         let length = beats * editor.library().patterns[p].tracks[t].steps_per_beat();
