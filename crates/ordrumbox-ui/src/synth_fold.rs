@@ -16,15 +16,6 @@ use crate::theme;
 /// card's title starts after its LED.
 const TITLE_X: i32 = 18;
 
-/// The name a family's folded card shows.
-const fn family_label(family: Family) -> &'static str {
-    match family {
-        Family::Oscillators => "Oscillators",
-        Family::Lfos => "LFOs",
-        Family::Envelopes => "Envelopes",
-    }
-}
-
 /// The key `block` is folded by: the group of its first card (a family's name).
 pub(crate) fn key(block: &Block) -> Option<&str> {
     block.cards.first().map(|card| card.group.as_str())
@@ -34,9 +25,9 @@ pub(crate) fn key(block: &Block) -> Option<&str> {
 /// family's card, its name alone).
 pub(crate) fn fold(block: Block, s: Scale) -> Block {
     let head_h = HEAD_H * s;
-    let family = Family::ALL.into_iter().find(|f| key(&block) == Some(f.name()));
+    let family = key(&block).and_then(Family::from_name);
     let items = match family {
-        Some(family) => vec![Item::text(TITLE_X * s, PAD_Y * s + 3 * s, family_label(family), theme::text(), s)],
+        Some(family) => vec![Item::text(TITLE_X * s, PAD_Y * s + 3 * s, family.label(), theme::text(), s)],
         None => block
             .items
             .into_iter()
@@ -59,10 +50,8 @@ pub(crate) fn fold(block: Block, s: Scale) -> Block {
 
 /// The name of the card of `key` in the list of the cards.
 pub(crate) fn label(key: &str) -> String {
-    Family::ALL
-        .into_iter()
-        .find(|family| family.name() == key)
-        .map_or_else(|| ordrumbox_engine::synth_model::group_label(key), |family| family_label(family).to_owned())
+    Family::from_name(key)
+        .map_or_else(|| ordrumbox_engine::synth_model::group_label(key), |family| family.label().to_owned())
 }
 
 /// The line of the card of `key` in the list: ► folded, ▼ shown.

@@ -43,6 +43,12 @@ impl Family {
         Self::ALL.into_iter().find(|family| family.groups().contains(&group))
     }
 
+    /// The family whose card is named `name`, if any.
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|family| family.name() == name)
+    }
+
     /// The groups of the family, in the order of its strips.
     #[must_use]
     pub const fn groups(self) -> &'static [&'static str] {
@@ -60,6 +66,16 @@ impl Family {
             Self::Oscillators => "oscillators",
             Self::Lfos => "lfos",
             Self::Envelopes => "envelopes",
+        }
+    }
+
+    /// The name the family's folded card shows.
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Oscillators => "Oscillators",
+            Self::Lfos => "LFOs",
+            Self::Envelopes => "Envelopes",
         }
     }
 

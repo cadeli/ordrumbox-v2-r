@@ -44,7 +44,7 @@ pub fn draw(canvas: &mut Canvas, draft: &Object, built: &Built, layout: &SynthLa
 
 /// Whether `card` has a title band: a card of its own, not a family's.
 fn has_head(card: &Card) -> bool {
-    !Family::ALL.iter().any(|family| family.name() == card.group)
+    Family::from_name(&card.group).is_none()
 }
 
 /// The scope: the samples across, -1 to 1 around the middle.
