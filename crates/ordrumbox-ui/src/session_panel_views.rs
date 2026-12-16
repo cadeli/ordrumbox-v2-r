@@ -6,6 +6,7 @@ use ordrumbox_core::arp::ArpDirection;
 use ordrumbox_core::instruments::catalog;
 use ordrumbox_engine::TrackSound;
 use ordrumbox_engine::assign::{assign_track, substitute_for};
+use ordrumbox_engine::kit::KitSample;
 use ordrumbox_engine::kit::edit::find_path;
 use ordrumbox_engine::{SampleBank, SynthPresets};
 
@@ -173,41 +174,9 @@ impl Session {
         let kit_sample = place.and_then(|(k, i)| self.kits.sample(k, i));
         let kit_name = place.and_then(|(k, _)| self.kits.kits().get(k)).map(|k| k.name.as_str());
 
-        // What the track plays: its synth preset or its sample.
-        let sound_name = if track.use_synth {
-            self.shown_preset(t)
-        } else {
-            kit_sample.map(|s| {
-                let name = s.shown_name();
-                kit_name.map_or_else(|| name.to_owned(), |k| format!("{k}/{name}"))
-            })
-        };
-        let title = format!("Track: {}{}", track.name, sound_name.map(|n| format!(" - {n}")).unwrap_or_default());
-
-        // Sample bar: analysis text, envelope, decay end (0 without a decay).
-        let decay = kit_sample.and_then(|s| s.decay_ms).unwrap_or(0.0);
-        let analysis = path.as_deref().filter(|_| !track.use_synth).and_then(|p| self.analysis_of(p));
-        let duration_ms = analysis.as_ref().map_or(0.0, |a| a.duration_sec * 1000.0);
-        let shape = kit_sample.map_or_else(Shape::default, |s| Shape::of(s, duration_ms));
-        let overlay = Overlay::new(&shape);
-        let sample = analysis.map(|a| {
-            let pitch = a.note.map_or_else(|| "—".to_owned(), |n| format!("{}{}", n.name, n.octave));
-            let duration = format!("{} ms", crate::control::to_fixed_text(a.duration_sec * 1000.0, 0));
-            let peak = format!("{} dB", crate::control::to_fixed_text(a.peak_db, 1));
-            SampleBar { info: format!("{pitch} · {duration} · {peak}"), envelope: a.envelope, overlay }
-        });
-
-        // Instruments that have samples, sorted; the current one.
-        let keys = self.sampled_instruments();
-        let mut ids: Vec<String> =
-            catalog().instruments.iter().map(|i| i.id.clone()).filter(|id| keys.contains(id.as_str())).collect();
-        ids.sort();
-        let current_id = match kit_sample.and_then(|s| s.key.as_deref()) {
-            Some(key) if keys.contains(key) => key.to_owned(),
-            _ if keys.contains(track.name.as_str()) => track.name.clone(),
-            _ => ids.first().cloned().unwrap_or_else(|| "KICK".into()),
-        };
-        let instruments = Choice::select(ids, &current_id);
+        let title = self.track_title(t, track, kit_sample.zip(kit_name));
+        let (decay, shape, sample) = self.sample_bar(track, path.as_deref(), kit_sample);
+        let (instruments, current_id) = self.instrument_choice(track, kit_sample);
 
         let sidechains = self.sidechain_choice(track);
 
@@ -239,6 +208,54 @@ impl Session {
             compose,
             bass,
         })
+    }
+
+    /// The track editor's title: the track's name and what it plays, its
+    /// synth preset or its sample (with its kit's name, `kit_sample`).
+    fn track_title(&self, t: usize, track: &Track, kit_sample: Option<(&KitSample, &str)>) -> String {
+        let sound_name = if track.use_synth {
+            self.shown_preset(t)
+        } else {
+            kit_sample.map(|(sample, kit_name)| format!("{kit_name}/{}", sample.shown_name()))
+        };
+        format!("Track: {}{}", track.name, sound_name.map(|n| format!(" - {n}")).unwrap_or_default())
+    }
+
+    /// The sample bar of the sample at `path`: its decay end (0 without a
+    /// decay), its shape, and its analysis worded with its envelope.
+    fn sample_bar(
+        &self,
+        track: &Track,
+        path: Option<&str>,
+        kit_sample: Option<&KitSample>,
+    ) -> (f64, Shape, Option<SampleBar>) {
+        let decay = kit_sample.and_then(|s| s.decay_ms).unwrap_or(0.0);
+        let analysis = path.filter(|_| !track.use_synth).and_then(|p| self.analysis_of(p));
+        let duration_ms = analysis.as_ref().map_or(0.0, |a| a.duration_sec * 1000.0);
+        let shape = kit_sample.map_or_else(Shape::default, |s| Shape::of(s, duration_ms));
+        let overlay = Overlay::new(&shape);
+        let sample = analysis.map(|a| {
+            let pitch = a.note.map_or_else(|| "—".to_owned(), |n| format!("{}{}", n.name, n.octave));
+            let duration = format!("{} ms", crate::control::to_fixed_text(a.duration_sec * 1000.0, 0));
+            let peak = format!("{} dB", crate::control::to_fixed_text(a.peak_db, 1));
+            SampleBar { info: format!("{pitch} · {duration} · {peak}"), envelope: a.envelope, overlay }
+        });
+        (decay, shape, sample)
+    }
+
+    /// The instruments that have samples, sorted, and the track's: its
+    /// sample's, else its name's, else the first.
+    fn instrument_choice(&self, track: &Track, kit_sample: Option<&KitSample>) -> (Choice, String) {
+        let keys = self.sampled_instruments();
+        let mut ids: Vec<String> =
+            catalog().instruments.iter().map(|i| i.id.clone()).filter(|id| keys.contains(id.as_str())).collect();
+        ids.sort();
+        let current_id = match kit_sample.and_then(|s| s.key.as_deref()) {
+            Some(key) if keys.contains(key) => key.to_owned(),
+            _ if keys.contains(track.name.as_str()) => track.name.clone(),
+            _ => ids.first().cloned().unwrap_or_else(|| "KICK".into()),
+        };
+        (Choice::select(ids, &current_id), current_id)
     }
 
     /// How a drum track plays its pattern's style (the style the
