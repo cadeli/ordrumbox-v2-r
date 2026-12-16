@@ -110,6 +110,25 @@ fn draw_item(canvas: &mut Canvas, item: &Item, scale: Scale) {
             let (x, y) = (r.x + (r.w - s) / 2, r.y + (r.h - s) / 2);
             canvas.fill_rect(x, y, s, s, if *on { ON } else { theme::line() });
         }
+        Kind::Tab { .. }
+        | Kind::MainTab { .. }
+        | Kind::Nav { .. }
+        | Kind::Button { .. }
+        | Kind::Trigger { .. }
+        | Kind::Transport { .. } => draw_button_item(canvas, r, &item.kind, scale),
+        Kind::Disabled { label, .. } => {
+            canvas.fill_rect(r.x, r.y, r.w, r.h, theme::cell());
+            draw_label_in(canvas, r, label, theme::disabled(), scale);
+        }
+        Kind::Envelope { points, overlay } => draw_envelope_item(canvas, r, points, overlay.as_ref(), scale),
+    }
+}
+
+/// A button of the flat skin: a tab, a navigation or main tab, a button, a
+/// Perform trigger, the transport.
+fn draw_button_item(canvas: &mut Canvas, r: Rect, kind: &Kind, scale: Scale) {
+    let t = scale.px();
+    match kind {
         Kind::Tab { label, active } => {
             if *active {
                 stroke(canvas, r, 2 * t, NAV_FRAME);
@@ -147,11 +166,8 @@ fn draw_item(canvas: &mut Canvas, item: &Item, scale: Scale) {
             let color = if *playing { theme::panel() } else { theme::LIVE };
             draw_label_in(canvas, r, transport_label(*playing), color, scale);
         }
-        Kind::Disabled { label, .. } => {
-            canvas.fill_rect(r.x, r.y, r.w, r.h, theme::cell());
-            draw_label_in(canvas, r, label, theme::disabled(), scale);
-        }
-        Kind::Envelope { points, overlay } => draw_envelope_item(canvas, r, points, overlay.as_ref(), scale),
+        // The other kinds are no buttons: `draw_item` draws them.
+        _ => {}
     }
 }
 
