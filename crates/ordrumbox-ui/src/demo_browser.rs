@@ -9,12 +9,11 @@
 
 use ordrumbox_logic::demo_catalog::{DemoItem, DemoStyle};
 
-use crate::canvas::{self, Canvas, fit};
+use crate::canvas::{self, Canvas, fit, wrap_lines};
 use crate::font;
 use crate::panel::{Rect, Step};
 use crate::scale::Scale;
 use crate::session::OverlayKey;
-use crate::song_view::wrap;
 use crate::theme::{self, ACCENT, FOCUS};
 
 /// Tiles the row shows at once (more scroll).
@@ -451,7 +450,7 @@ fn draw_summary(canvas: &mut Canvas, (name, detail, description): (&str, &str, &
 /// `text` wrapped to `chars`, cut to the summary's lines, the last ending
 /// in [`font::ELLIPSIS`] when some is left out.
 fn description_lines(text: &str, chars: usize) -> Vec<String> {
-    let mut lines = wrap(text, chars.max(1));
+    let mut lines = wrap_lines(text, chars.max(1));
     if lines.len() > DESCRIPTION_LINES {
         lines.truncate(DESCRIPTION_LINES);
         if let Some(last) = lines.last_mut() {

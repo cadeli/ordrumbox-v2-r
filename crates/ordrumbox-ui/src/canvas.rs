@@ -346,6 +346,38 @@ pub fn chars_in(width: i32, scale: Scale) -> usize {
     usize::try_from(width / char_width(scale).max(1)).unwrap_or(0)
 }
 
+/// `text` in lines of at most `chars` characters, cut at spaces (a word longer
+/// than a line is cut in it) and at line breaks.
+#[must_use]
+pub fn wrap_lines(text: &str, chars: usize) -> Vec<String> {
+    let mut lines = Vec::new();
+    if chars == 0 {
+        return lines;
+    }
+    for paragraph in text.split('\n') {
+        let mut line: Vec<char> = Vec::new();
+        for word in paragraph.split_whitespace() {
+            let word: Vec<char> = word.chars().collect();
+            if !line.is_empty() && line.len() + 1 + word.len() <= chars {
+                line.push(' ');
+                line.extend(&word);
+                continue;
+            }
+            if !line.is_empty() {
+                lines.push(line.drain(..).collect());
+            }
+            let mut rest = &word[..];
+            while rest.len() > chars {
+                lines.push(rest[..chars].iter().collect());
+                rest = &rest[chars..];
+            }
+            line.extend(rest);
+        }
+        lines.push(line.into_iter().collect());
+    }
+    lines
+}
+
 /// Height of a line of the small font at `scale`.
 pub fn small_cell(scale: Scale) -> i32 {
     font::SIZE * small(scale)
@@ -395,6 +427,14 @@ fn average(image: &Image, (x0, x1): (usize, usize), (y0, y1): (usize, usize)) ->
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn wrap_lines_cuts_at_spaces_and_inside_long_words() {
+        assert_eq!(wrap_lines("one two three", 7), ["one two", "three"]);
+        assert_eq!(wrap_lines("abcdefghij k", 4), ["abcd", "efgh", "ij k"]);
+        assert_eq!(wrap_lines("a\n\nb", 4), ["a", "", "b"]);
+        assert!(wrap_lines("a", 0).is_empty());
+    }
 
     #[test]
     fn fill_rect_clips_to_bounds() {

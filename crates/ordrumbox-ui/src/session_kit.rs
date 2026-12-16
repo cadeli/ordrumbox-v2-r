@@ -20,11 +20,10 @@ use ordrumbox_engine::kit::{KitSample, file_name, folder};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use crate::canvas::{chars_in, text_width};
+use crate::canvas::{chars_in, text_width, wrap_lines};
 use crate::editors::Choice;
 use crate::panel::{Item, Kind, Rect};
 use crate::sample_overlay::{Overlay, Shape};
-use crate::song_view;
 use crate::view::KitLayout;
 
 /// The kit editor: what it shows of the current kit.
@@ -231,7 +230,7 @@ impl Session {
         ));
         let desc = layout.desc_rect(0);
         let lines = match text(kit.text(KitText::Description).to_owned()) {
-            Some(d) => song_view::wrap(&d, chars_in(desc.w, scale)).into_iter().map(|l| (l, theme::text())).collect(),
+            Some(d) => wrap_lines(&d, chars_in(desc.w, scale)).into_iter().map(|l| (l, theme::text())).collect(),
             None => vec![("(click to write about the kit)".to_owned(), theme::muted())],
         };
         let last = view::KIT_DESC_LINES - 1;

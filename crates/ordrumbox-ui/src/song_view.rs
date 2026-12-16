@@ -463,37 +463,6 @@ mod zoom;
 pub use draw::draw;
 pub use zoom::MeasureZoom;
 
-/// `text` in lines of at most `chars` characters, cut at spaces (a word longer
-/// than a line is cut in it) and at line breaks.
-pub fn wrap(text: &str, chars: usize) -> Vec<String> {
-    let mut lines = Vec::new();
-    if chars == 0 {
-        return lines;
-    }
-    for paragraph in text.split('\n') {
-        let mut line: Vec<char> = Vec::new();
-        for word in paragraph.split_whitespace() {
-            let word: Vec<char> = word.chars().collect();
-            if !line.is_empty() && line.len() + 1 + word.len() <= chars {
-                line.push(' ');
-                line.extend(&word);
-                continue;
-            }
-            if !line.is_empty() {
-                lines.push(line.drain(..).collect());
-            }
-            let mut rest = &word[..];
-            while rest.len() > chars {
-                lines.push(rest[..chars].iter().collect());
-                rest = &rest[chars..];
-            }
-            line.extend(rest);
-        }
-        lines.push(line.into_iter().collect());
-    }
-    lines
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -566,14 +535,6 @@ mod tests {
         assert_eq!(layout.measure_at(at_measure(3), 2), 5);
         assert_eq!(layout.measure_at(0, 2), 2);
         assert_eq!(layout.measure_at(i32::MAX / 2, 0), layout.visible_measures() - 1);
-    }
-
-    #[test]
-    fn wrap_cuts_at_spaces_and_inside_long_words() {
-        assert_eq!(wrap("one two three", 7), ["one two", "three"]);
-        assert_eq!(wrap("abcdefghij k", 4), ["abcd", "efgh", "ij k"]);
-        assert_eq!(wrap("a\n\nb", 4), ["a", "", "b"]);
-        assert!(wrap("a", 0).is_empty());
     }
 
     #[test]
