@@ -110,40 +110,40 @@ fn note_opacity(velocity: f64) -> f64 {
 /// What the piano roll shows.
 #[derive(Debug)]
 pub struct RollView<'a> {
-    pub track: &'a Track,
+    pub(crate) track: &'a Track,
     /// The track's colour (its notes).
-    pub color: Rgb,
+    pub(crate) color: Rgb,
     /// The pattern's length, beats.
-    pub beat_count: i32,
+    pub(crate) beat_count: i32,
     /// First beat shown, and how many beats are across.
-    pub first_beat: i32,
-    pub shown_beats: i32,
+    pub(crate) first_beat: i32,
+    pub(crate) shown_beats: i32,
     /// Highest row shown.
-    pub top_row: i32,
+    pub(crate) top_row: i32,
     /// The selected note (an index in the track's notes).
-    pub selected: Option<usize>,
+    pub(crate) selected: Option<usize>,
     /// The cursor: step, row.
-    pub cursor: Option<(i64, i32)>,
+    pub(crate) cursor: Option<(i64, i32)>,
     /// The step playing, while playing.
-    pub playhead: Option<i64>,
+    pub(crate) playhead: Option<i64>,
     /// Sub-positions of each note.
-    pub subs: Vec<Vec<SubPosition>>,
+    pub(crate) subs: Vec<Vec<SubPosition>>,
     /// The zone drawn with Shift+drag.
-    pub zone: Option<RollSpan>,
+    pub(crate) zone: Option<RollSpan>,
     /// The loop and the play cursor on the ruler.
-    pub ruler_marks: RulerMarks,
+    pub(crate) ruler_marks: RulerMarks,
     /// The note setting the lane under the roll shows (an index in
     /// `editors::LANES`).
-    pub lane: usize,
+    pub(crate) lane: usize,
 }
 
 /// A zone of the roll: steps `start_step..end_step`, rows `low_row..=high_row`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RollSpan {
-    pub start_step: i64,
-    pub end_step: i64,
-    pub low_row: i32,
-    pub high_row: i32,
+    pub(crate) start_step: i64,
+    pub(crate) end_step: i64,
+    pub(crate) low_row: i32,
+    pub(crate) high_row: i32,
 }
 
 impl RollView<'_> {
@@ -193,20 +193,20 @@ pub enum RollSpot {
 pub struct RollLayout {
     scale: Scale,
     /// The title line.
-    pub title: Rect,
+    pub(crate) title: Rect,
     /// The ruler of beats over the grid.
-    pub ruler: Rect,
-    pub keys: Rect,
-    pub grid: Rect,
+    pub(crate) ruler: Rect,
+    pub(crate) keys: Rect,
+    pub(crate) grid: Rect,
     /// The beats' scroll bar, under the grid, whose ends zoom.
-    pub bar: Rect,
+    pub(crate) bar: Rect,
     /// The lane's bars, under the scroll bar.
-    pub lane: Rect,
+    pub(crate) lane: Rect,
     /// The strip above the lane whose drag sets its height.
-    pub lane_edge: Rect,
+    pub(crate) lane_edge: Rect,
     /// Width of a step.
-    pub cell: i32,
-    pub row: i32,
+    pub(crate) cell: i32,
+    pub(crate) row: i32,
 }
 
 impl RollLayout {

@@ -79,10 +79,10 @@ pub struct SynthLayout {
     scale: Scale,
     /// The whole editor.
     panel: Rect,
-    pub bar: Bar,
+    pub(crate) bar: Bar,
     /// The line under the preset bar: what the track edited plays.
-    pub track_line: Rect,
-    pub area: Rect,
+    pub(crate) track_line: Rect,
+    pub(crate) area: Rect,
 }
 
 impl SynthLayout {
@@ -122,11 +122,11 @@ impl SynthLayout {
 /// shaded only when bypassed).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Card {
-    pub group: String,
-    pub rect: Rect,
-    pub bypassed: bool,
-    pub plot: Option<(Plot, Rect)>,
-    pub framed: bool,
+    pub(crate) group: String,
+    pub(crate) rect: Rect,
+    pub(crate) bypassed: bool,
+    pub(crate) plot: Option<(Plot, Rect)>,
+    pub(crate) framed: bool,
 }
 
 impl Card {
@@ -139,10 +139,10 @@ impl Card {
 /// matrix's list, and the key of each card, in order (`synth_fold.rs`).
 #[derive(Debug, Default)]
 pub struct Built {
-    pub items: Vec<Item>,
-    pub cards: Vec<Card>,
-    pub matrix: Option<MatrixList>,
-    pub folds: Vec<String>,
+    pub(crate) items: Vec<Item>,
+    pub(crate) cards: Vec<Card>,
+    pub(crate) matrix: Option<MatrixList>,
+    pub(crate) folds: Vec<String>,
 }
 
 /// A card (or a family's card) built from (0, 0), before the rows place it.
