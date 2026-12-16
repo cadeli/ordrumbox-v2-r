@@ -57,7 +57,7 @@ impl Session {
         for (rect, (m, label)) in c.macros.iter().zip(view::MACROS) {
             let value = pattern.macros.get(m);
             let spec = Spec::knob(0.0, MACRO_MAX, 1.0, MACRO_NEUTRAL);
-            let kind = Kind::Value { spec, value, label: Some(label.into()), text: num::text(value), lfo: false };
+            let kind = Kind::labelled_value(spec, value, label, num::text(value), false);
             layout.items.push(Item::new(Some(Id::Macro(m)), *rect, kind));
         }
     }

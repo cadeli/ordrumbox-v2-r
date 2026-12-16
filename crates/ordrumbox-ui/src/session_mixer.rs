@@ -272,7 +272,7 @@ impl Session {
 
 /// A tall knob of the mixer: its label and value under it.
 fn knob(spec: Spec, value: f64, label: &str, text: String) -> Kind {
-    Kind::Value { spec, value, label: Some(label.into()), text, lfo: false }
+    Kind::labelled_value(spec, value, label, text, false)
 }
 
 /// A fader on its card, and `text`, its value, on the line under it.

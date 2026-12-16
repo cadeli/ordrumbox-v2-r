@@ -93,16 +93,14 @@ pub fn lfo_wave(track: &Track, target: &LfoTarget) -> String {
 #[must_use]
 pub fn lfo_wave_choice(track: &Track, target: &LfoTarget) -> Choice {
     let values: Vec<String> = WAVE_NAMES.iter().map(|w| (*w).to_owned()).collect();
-    let selected = index_of(&values, &lfo_wave(track, target));
-    Choice { values, labels: Vec::new(), selected }
+    Choice::select(values, &lfo_wave(track, target))
 }
 
 /// The options of the select of setting `key` on `track`, the one it shows selected.
 #[must_use]
 pub fn select_choice(track: &Track, key: &str, state: &EditorState) -> Choice {
     let (values, labels) = track_select_options(key);
-    let selected = index_of(&values, &shown_value(track, key, state));
-    Choice { values, labels, selected }
+    Choice::labelled(values, labels, &shown_value(track, key, state))
 }
 
 /// The value a select of setting `key` shows: the track's, or for an

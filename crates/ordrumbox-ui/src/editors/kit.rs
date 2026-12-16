@@ -44,7 +44,7 @@ pub fn kit_controls(view: &KitControls, area: Rect, scale: Scale) -> Vec<Item> {
             if *field == SampleField::Decay {
                 spec = spec.log();
             }
-            Some((Id::KitKnob(*field), spec, value, p.label, p.format.value(value, unit), false))
+            Some((Id::KitKnob(*field), Kind::labelled_value(spec, value, p.label, p.format.value(value, unit), false)))
         })
         .chain(shape_knobs(&view.shape, Id::KitKnob))
         .collect();
@@ -57,12 +57,12 @@ pub fn kit_controls(view: &KitControls, area: Rect, scale: Scale) -> Vec<Item> {
 /// The id of a playback control, by its field.
 pub(super) type IdOf = fn(SampleField) -> Id;
 
-/// A knob of the knob bars: its id, range, value, label, text, and whether an LFO moves it.
-type Knob<'a> = (Id, Spec, f64, &'a str, String, bool);
+/// A knob of the knob bars: its id and its [`Kind::Value`].
+type Knob = (Id, Kind);
 
 /// The playback knobs of a sample (start, end, attack, hold, the loop's
 /// points), whose ids `knob_id` gives.
-fn shape_knobs(shape: &Shape, knob_id: IdOf) -> Vec<Knob<'static>> {
+fn shape_knobs(shape: &Shape, knob_id: IdOf) -> Vec<Knob> {
     // The length of the sample is the range of the start, the end and the
     // loop's points; without one (a synth track) the knobs keep their place, at nothing.
     let length = shape.duration_ms.max(1.0);
@@ -84,13 +84,13 @@ fn shape_knobs(shape: &Shape, knob_id: IdOf) -> Vec<Knob<'static>> {
                 | SampleField::Loop
                 | SampleField::Gate => return None,
             };
-            Some((knob_id(field), spec, value, label, Format::Millis.value(value, ""), false))
+            Some((knob_id(field), Kind::labelled_value(spec, value, label, Format::Millis.value(value, ""), false)))
         })
         .collect()
 }
 
 /// `knobs` in rows of `slots`.
-fn knob_rows(rows: &mut Rows, knobs: Vec<Knob<'_>>, slots: usize) {
+fn knob_rows(rows: &mut Rows, knobs: Vec<Knob>, slots: usize) {
     let mut knobs = knobs.into_iter().peekable();
     while knobs.peek().is_some() {
         rows.knob_bar(knobs.by_ref().take(slots).collect(), slots as i32);

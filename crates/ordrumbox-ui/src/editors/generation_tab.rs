@@ -3,9 +3,9 @@
 
 use super::tables::{
     FX_DEFS, GENERATION_COMPOSE, GENERATION_ENGINE, GENERATION_GROOVY, GENERATION_MANUAL, GenerationRow, Prop, prop,
-    switch_label, track_select_options,
+    switch_label,
 };
-use super::values::{EditorState, flag, index_of, moved_value, number, text_of};
+use super::values::{EditorState, flag, moved_value, number, select_choice, text_of};
 use super::{Choice, ComposeView};
 use crate::control::Format;
 use crate::font;
@@ -149,9 +149,7 @@ fn advanced_generation(
             GenerationRow::Slider(p) => generation_slider(rows, (track, moved), p, state),
             GenerationRow::Toggle(key, _) => generation_toggle(rows, key, flag(track, key), state),
             GenerationRow::Select(key, label) => {
-                let values = track_select_options(key).0;
-                let selected = index_of(&values, &text_of(track, key));
-                let choice = Choice { values, labels: Vec::new(), selected };
+                let choice = select_choice(track, key, state);
                 rows.select_row(label, (Some(key), state.selected_prop == Some(key)), (key, 120, choice.kind()));
             }
         }
@@ -236,16 +234,14 @@ pub(super) fn generation_slider(
         rows.highlight(r);
     }
     let text = p.format.value(value, "");
-    let kind = Kind::Value { spec, value, label: Some(p.label.to_owned()), text, lfo: is_moved };
+    let kind = Kind::labelled_value(spec, value, p.label, text, is_moved);
     rows.items.push(Item::new(Some(Id::Generation(p.key)), r, kind));
 }
 
 /// The variant a melodic track plays (`""`: its style's).
 pub(super) fn variant_select(rows: &mut Rows, track: &Track, state: &EditorState) {
     let key = "autoVariant";
-    let values = variant_options(track);
-    let selected = index_of(&values, &text_of(track, key));
-    let choice = Choice { values, labels: Vec::new(), selected };
+    let choice = Choice::select(variant_options(track), &text_of(track, key));
     rows.select_row(
         switch_label(key).unwrap_or(key),
         (Some(key), state.selected_prop == Some(key)),
@@ -302,6 +298,6 @@ pub(super) fn compose_slider(rows: &mut Rows, track: &Track, view: &ComposeView,
     }
     let spec = value_spec(p, default_of(p.key, p.min), false);
     let spec = if own_key { spec } else { spec.unset_by_default() };
-    let kind = Kind::Value { spec, value, label: Some(p.label.to_owned()), text, lfo: false };
+    let kind = Kind::labelled_value(spec, value, p.label, text, false);
     rows.items.push(Item::new(Some(Id::Compose(p.key)), r, kind));
 }

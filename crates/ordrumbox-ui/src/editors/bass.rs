@@ -172,14 +172,8 @@ pub(super) fn bass_panel(rows: &mut Rows, view: &TrackView) {
             push_knob(rows, slot, view, control);
         }
         rows.y += knob_row_h(s) + 4 * s;
-        let second_row: Vec<_> = BASS_ROW_2
-            .iter()
-            .map(|control| {
-                let value = value_of(&view.bass.draft, control);
-                let text = control.format.value(value, control.unit);
-                (Id::BassKnob(control.path), control.spec, value, control.label, text, false)
-            })
-            .collect();
+        let second_row =
+            BASS_ROW_2.iter().map(|control| (Id::BassKnob(control.path), knob_kind(view, control))).collect();
         rows.knob_bar(second_row, BASS_SLOTS);
         if !view.bass.lit {
             grey_out(&mut rows.items[knobs..]);
@@ -189,10 +183,13 @@ pub(super) fn bass_panel(rows: &mut Rows, view: &TrackView) {
 
 /// A knob of the first row, in `slot`.
 fn push_knob(rows: &mut Rows, slot: Rect, view: &TrackView, control: &BassControl) {
+    rows.items.push(Item::new(Some(Id::BassKnob(control.path)), slot, knob_kind(view, control)));
+}
+
+/// The knob of `control`, at its value in the preset of `view`.
+fn knob_kind(view: &TrackView, control: &BassControl) -> Kind {
     let value = value_of(&view.bass.draft, control);
-    let text = control.format.value(value, control.unit);
-    let kind = Kind::Value { spec: control.spec, value, label: Some(control.label.to_owned()), text, lfo: false };
-    rows.items.push(Item::new(Some(Id::BassKnob(control.path)), slot, kind));
+    Kind::labelled_value(control.spec, value, control.label, control.format.value(value, control.unit), false)
 }
 
 /// The value of `control` in the preset's `draft`, or what it plays without one.

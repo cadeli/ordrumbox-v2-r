@@ -4,10 +4,10 @@
 //! value that runs on is a vertical fader, a whole number or a choice a spin.
 
 use super::NoteView;
-use super::layout::knob_row_h;
+use super::layout::{formatted, knob_row_h, share};
 use super::tables::{NOTE_CARDS, NOTE_GROUPS, NOTE_KNOBS, NoteRow};
 use crate::canvas::{fit, text_width};
-use crate::control::{Format, Spec};
+use crate::control::Spec;
 use crate::panel::hardware::{CARD_HEAD, CARD_HEAD_GAP, CARD_PAD, card_content_top, card_title_y, column_width};
 use crate::panel::{Id, Item, Kind, Rect, SPIN_SCREEN_H, Skin, spin_width};
 use crate::scale::Scale;
@@ -22,12 +22,6 @@ fn note_value(note: &Note, key: &str, min: f64) -> f64 {
 /// The default of the note setting `key`, what a double-click restores.
 pub(crate) fn note_default(key: &str, min: f64) -> f64 {
     note_value(&Note::default(), key, min)
-}
-
-/// The share of `extra` pixels that part `i` of `n` gets: the parts add up
-/// to `extra` exactly.
-fn share(extra: i32, i: i32, n: i32) -> i32 {
-    extra * (i + 1) / n - extra * i / n
 }
 
 /// The space inside a card around its controls, and between two cards (at scale 1).
@@ -120,7 +114,7 @@ pub fn note_editor(view: &NoteView, area: Rect, scale: Scale) -> Vec<Item> {
     let mut items = Vec::new();
     let mut x = area.x;
     for (i, ((title, columns), natural)) in (0..n).zip(cards.iter().zip(widths)) {
-        let w = natural + share(extra, i, n);
+        let w = natural + share((0, extra), i, n).1;
         let card = Rect::new(x, area.y, w, area.h);
         items.push(Item::new(None, card, Kind::Card).skinned(Skin::Card));
         let title = title.unwrap_or(&view.title);
@@ -142,7 +136,7 @@ fn card_controls(items: &mut Vec<Item>, shown: (&NoteView, &Note), columns: &[Co
     let (extra, n) = ((inner.w - natural).max(0), columns.len().max(1) as i32);
     let mut x = inner.x;
     for (i, column) in (0..n).zip(columns) {
-        let w = column.width(s) + share(extra, i, n);
+        let w = column.width(s) + share((0, extra), i, n).1;
         let slot = Rect::new(x, inner.y, w, inner.h);
         match *column {
             Column::Knob(k) => items.push(knob(k, shown.1, slot, s)),
@@ -173,11 +167,9 @@ fn card_controls(items: &mut Vec<Item>, shown: (&NoteView, &Note), columns: &[Co
 fn knob(k: usize, note: &Note, slot: Rect, s: Scale) -> Item {
     let (p, unit) = &NOTE_KNOBS[k.min(NOTE_KNOBS.len() - 1)];
     let value = note_value(note, p.key, p.min);
-    let spec = Spec::knob(p.min, p.max, p.step, note_default(p.key, p.min));
-    let spec = if p.format == Format::Percent { spec.percent() } else { spec };
+    let spec = formatted(Spec::knob(p.min, p.max, p.step, note_default(p.key, p.min)), p);
     let spec = if super::is_log_knob(p) { spec.log() } else { spec };
-    let kind =
-        Kind::Value { spec, value, label: Some(p.label.to_owned()), text: p.format.value(value, unit), lfo: false };
+    let kind = Kind::labelled_value(spec, value, p.label, p.format.value(value, unit), false);
     let w = Column::Knob(k).width(s);
     let rect = Rect::new(slot.x + (slot.w - w) / 2, slot.y + (slot.h - knob_row_h(s)) / 2, w, knob_row_h(s));
     Item::new(Some(Id::NoteKnob(p.key)), rect, kind).skinned(Skin::Card)
@@ -187,9 +179,8 @@ fn knob(k: usize, note: &Note, slot: Rect, s: Scale) -> Item {
 fn fader(items: &mut Vec<Item>, row: NoteRow, note: &Note, slot: Rect, s: Scale) {
     let Some(p) = row.prop() else { return };
     let value = note_value(note, p.key, p.min);
-    let spec = Spec::fader(p.min, p.max, p.step, note_default(p.key, p.min));
-    let spec = if p.format == Format::Percent { spec.percent() } else { spec };
-    let kind = Kind::Value { spec, value, label: Some(p.label.to_owned()), text: String::new(), lfo: false };
+    let spec = formatted(Spec::fader(p.min, p.max, p.step, note_default(p.key, p.min)), p);
+    let kind = Kind::labelled_value(spec, value, p.label, String::new(), false);
     let rect = Rect::new(slot.x, slot.y, slot.w, slot.h - VALUE_LINE * s);
     items.push(Item::new(Some(Id::NoteFader(p.key)), rect, kind).skinned(Skin::Card));
     let text = fit(&p.format.value(value, ""), slot.w, s);

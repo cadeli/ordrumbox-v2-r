@@ -177,18 +177,16 @@ impl Rows {
         self.y += (h + 4) * s;
     }
 
-    /// A row of slider `id`, its `label` and `text`, at `value`; `lfo` when an LFO moves it.
-    pub(super) fn slider(&mut self, id: Id, spec: Spec, value: f64, label: &str, text: String, lfo: bool) {
+    /// A row of control `id`, a slider (a [`Kind::Value`]).
+    pub(super) fn slider(&mut self, id: Id, kind: Kind) {
         let r = self.row();
-        let kind = Kind::Value { spec, value, label: Some(label.to_owned()), text, lfo };
         self.items.push(Item::new(Some(id), r, kind));
     }
 
-    /// A row of `knobs` (id, spec, value, label, text, moved by an LFO), each
-    /// in one of `slots` equal slots across the row.
-    pub(super) fn knob_bar(&mut self, knobs: Vec<(Id, Spec, f64, &str, String, bool)>, slots: i32) {
-        for (i, (id, spec, value, label, text, lfo)) in knobs.into_iter().enumerate() {
-            let kind = Kind::Value { spec, value, label: Some(label.to_owned()), text, lfo };
+    /// A row of `knobs` (id, a [`Kind::Value`]), each in one of `slots`
+    /// equal slots across the row.
+    pub(super) fn knob_bar(&mut self, knobs: Vec<(Id, Kind)>, slots: i32) {
+        for (i, (id, kind)) in knobs.into_iter().enumerate() {
             self.items.push(Item::new(Some(id), self.slot(i as i32, slots), kind));
         }
         self.y += knob_row_h(self.scale) + 4 * self.scale;
@@ -258,7 +256,7 @@ pub(super) fn grey_out<'a>(items: impl IntoIterator<Item = &'a mut Item>) {
 
 /// Part `i` of the span `(x, w)` cut into `n` equal parts: its x and width.
 /// The parts fill the span, a pixel left over going to one of them.
-fn share((x, w): (i32, i32), i: i32, n: i32) -> (i32, i32) {
+pub(super) fn share((x, w): (i32, i32), i: i32, n: i32) -> (i32, i32) {
     (x + i * w / n, (i + 1) * w / n - i * w / n)
 }
 
@@ -272,6 +270,11 @@ pub(super) fn value_spec(p: &Prop, default: f64, knob: bool) -> Spec {
     } else {
         Spec::slider(p.min, p.max, p.step, default)
     };
+    formatted(spec, p)
+}
+
+/// `spec` shown as `p` is formatted: in percent for a percentage.
+pub(super) fn formatted(spec: Spec, p: &Prop) -> Spec {
     if p.format == Format::Percent { spec.percent() } else { spec }
 }
 
@@ -330,12 +333,12 @@ pub fn track_editor(view: &TrackView, state: &EditorState, area: Rect, scale: Sc
         .map(|(p, unit)| {
             if p.key == DECAY_KEY {
                 let spec = value_spec(p, DEFAULT_DECAY, true).log();
-                (Id::Decay, spec, view.decay, p.label, p.format.value(view.decay, unit), false)
+                (Id::Decay, Kind::labelled_value(spec, view.decay, p.label, p.format.value(view.decay, unit), false))
             } else {
                 let value = lfo_now(p.key).unwrap_or_else(|| number(track, p.key));
                 let spec = value_spec(p, default_of(p.key, p.min), true);
                 let moved = has_lfo(track, p.key) || lfo_now(p.key).is_some();
-                (Id::KnobBar(p.key), spec, value, p.label, p.format.value(value, unit), moved)
+                (Id::KnobBar(p.key), Kind::labelled_value(spec, value, p.label, p.format.value(value, unit), moved))
             }
         })
         .collect();

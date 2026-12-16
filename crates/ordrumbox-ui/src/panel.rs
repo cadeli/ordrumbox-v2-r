@@ -462,6 +462,13 @@ pub const fn transport_label(playing: bool) -> &'static str {
 }
 
 impl Kind {
+    /// A [`Kind::Value`] named `label`, at `value` shown as `text`; `lfo`
+    /// when an LFO moves it.
+    #[must_use]
+    pub fn labelled_value(spec: Spec, value: f64, label: &str, text: String, lfo: bool) -> Self {
+        Self::Value { spec, value, label: Some(label.to_owned()), text, lfo }
+    }
+
     /// A choice as a [`Kind::Spin`] showing its label.
     #[must_use]
     pub fn spin(values: Vec<String>, labels: Vec<String>, selected: usize) -> Self {

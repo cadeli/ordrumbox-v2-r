@@ -4,9 +4,7 @@
 use super::tables::{
     FX_DEFS, FX_KNOBS, FxDef, LFO_TARGETS, LOOP_PROPS, LfoTarget, Prop, fx_label, switch_label, track_select_options,
 };
-use super::values::{
-    EditorState, fx_on, has_lfo, index_of, lfo_wave_choice, moved_value, number, select_choice, text_of,
-};
+use super::values::{EditorState, fx_on, has_lfo, lfo_wave_choice, moved_value, number, select_choice, text_of};
 use super::{Choice, TrackView};
 use crate::control::{Format, Spec, Style, fmt};
 use crate::font;
@@ -91,7 +89,7 @@ fn fx_knob_row(rows: &mut Rows, view: &TrackView, state: &EditorState, fx: &FxDe
             spec = spec.log_full_travel();
         }
         let text = p.format.value(value, "");
-        let kind = Kind::Value { spec, value, label: Some(p.label.to_owned()), text, lfo: has_lfo(track, p.key) };
+        let kind = Kind::labelled_value(spec, value, p.label, text, has_lfo(track, p.key));
         rows.items.push(Item::new(Some(Id::Fx(p.key)), rect, kind));
     }
     for &key in choices {
@@ -199,8 +197,7 @@ fn sample_group(rows: &mut Rows, view: &TrackView) {
 fn choke_select(rows: &mut Rows, track: &Track) {
     let key = "chokeGroup";
     let (values, labels) = track_select_options(key);
-    let selected = index_of(&values, &text_of(track, key));
-    let choice = Choice { values, labels, selected };
+    let choice = Choice::labelled(values, labels, &text_of(track, key));
     rows.select_row("Choke", (None, false), (key, 72, choice.kind()));
 }
 
@@ -265,7 +262,7 @@ pub(super) fn lfo_strip(rows: &mut Rows, track: &Track, i: u8, target: &LfoTarge
     rows.right_of_labels(|rows| {
         for (slot, (param, spec, value)) in (0..).zip(knobs) {
             let text = fmt(value);
-            let kind = Kind::Value { spec, value, label: Some(param.label().to_owned()), text, lfo: false };
+            let kind = Kind::labelled_value(spec, value, param.label(), text, false);
             rows.items.push(Item::new(Some(Id::Lfo(i, param)), rows.slot(slot, LFO_SLOTS), kind));
         }
     });
@@ -304,7 +301,7 @@ fn loop_rows(rows: &mut Rows, view: &TrackView<'_>, props: &[Prop], state: &Edit
             groove_select(rows, track, state);
         }
         let is_moved = moved_value(moved, p.key).is_some();
-        rows.slider(Id::Loop(p.key), spec, value, p.label, format.value(value, ""), is_moved);
+        rows.slider(Id::Loop(p.key), Kind::labelled_value(spec, value, p.label, format.value(value, ""), is_moved));
     }
 }
 

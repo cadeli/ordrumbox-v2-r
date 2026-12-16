@@ -230,13 +230,13 @@ impl Session {
         layout.items.push(Item::new(Some(id), c.record, Kind::Button { label: "REC".into(), on }));
         let spec = Spec::knob(song::MIN_BPM, song::MAX_BPM, 1.0, song::DEFAULT_BPM);
         let bpm = self.tempo();
-        let kind = Kind::Value { spec, value: bpm, label: Some("BPM".into()), text: num::text(bpm), lfo: false };
+        let kind = Kind::labelled_value(spec, bpm, "BPM", num::text(bpm), false);
         layout.items.push(Item::new(Some(Id::Bpm), c.bpm, kind));
         let volume = crate::output::VOLUME;
         let master = f64::from(self.output_panel.master().master);
         let spec = volume.spec.styled(Style::Knob);
         let text = volume.format.value(master, volume.unit);
-        let kind = Kind::Value { spec, value: master, label: Some("MASTER".into()), text, lfo: false };
+        let kind = Kind::labelled_value(spec, master, "MASTER", text, false);
         layout.items.push(Item::new(Some(Id::Master(volume.key)), c.master, kind));
         let panic = Kind::Button { label: "PANIC".into(), on: false };
         layout.items.push(Item::new(Some(Id::Panic), c.panic, panic));

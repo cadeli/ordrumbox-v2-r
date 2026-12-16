@@ -143,11 +143,8 @@ impl Session {
             sidechain_values.push(source.to_owned());
         }
         let sidechain_labels = sidechain_values.iter().map(|n| if n.is_empty() { "none".into() } else { n.clone() });
-        Choice {
-            selected: editors::index_of(&sidechain_values, source),
-            labels: sidechain_labels.collect(),
-            values: sidechain_values,
-        }
+        let labels = sidechain_labels.collect();
+        Choice::labelled(sidechain_values, labels, source)
     }
 
     /// The samples of the instrument `current_id`, the current kit's first;
@@ -166,7 +163,7 @@ impl Session {
             labels.insert(0, "none".into());
             return Choice { selected: 0, values, labels };
         }
-        Choice { selected: editors::index_of(&values, current_path), values, labels }
+        Choice::labelled(values, labels, current_path)
     }
 
     pub(super) fn track_view(&self, t: usize) -> Option<TrackView<'_>> {
@@ -210,7 +207,7 @@ impl Session {
             _ if keys.contains(track.name.as_str()) => track.name.clone(),
             _ => ids.first().cloned().unwrap_or_else(|| "KICK".into()),
         };
-        let instruments = Choice { selected: editors::index_of(&ids, &current_id), values: ids, labels: Vec::new() };
+        let instruments = Choice::select(ids, &current_id);
 
         let sidechains = self.sidechain_choice(track);
 
@@ -341,14 +338,10 @@ impl Session {
         let state = editors::arp_state(n, &self.generators.scales);
         let names: Vec<String> = self.generators.scales.names().map(str::to_owned).collect();
         let scale = n.arp_scale.clone().unwrap_or_else(|| state.scale.clone());
-        let scales = Choice { selected: editors::index_of(&names, &scale), values: names, labels: Vec::new() };
+        let scales = Choice::select(names, &scale);
         let directions: Vec<String> = ArpDirection::ALL.iter().map(|d| d.name().to_owned()).collect();
         let direction = n.arp_direction.unwrap_or(state.direction);
-        let arp_direction = Choice {
-            selected: editors::index_of(&directions, direction.name()),
-            values: directions,
-            labels: Vec::new(),
-        };
+        let arp_direction = Choice::select(directions, direction.name());
         NoteView { title, note, scales, arp_direction, arp_range: state.range, arp_octaves: state.octaves }
     }
 
@@ -380,7 +373,7 @@ fn synth_choice(presets: &SynthPresets, current: Option<&str>) -> Choice {
     if !values.iter().any(|value| value == current) {
         values.push(current.to_owned());
     }
-    Choice { selected: editors::index_of(&values, current), values, labels: Vec::new() }
+    Choice::select(values, current)
 }
 
 impl Session {

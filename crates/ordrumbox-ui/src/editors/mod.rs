@@ -28,6 +28,20 @@ pub struct Choice {
 }
 
 impl Choice {
+    /// `values`, each shown as it is, `current` selected (the first when
+    /// none is it).
+    #[must_use]
+    pub fn select(values: Vec<String>, current: &str) -> Self {
+        Self::labelled(values, Vec::new(), current)
+    }
+
+    /// `values`, shown by `labels`, `current` selected (the first when none
+    /// is it).
+    #[must_use]
+    pub fn labelled(values: Vec<String>, labels: Vec<String>, current: &str) -> Self {
+        Self { selected: index_of(&values, current), values, labels }
+    }
+
     pub fn kind(&self) -> Kind {
         Kind::Select { values: self.values.clone(), labels: self.shown_labels(), selected: self.selected }
     }
