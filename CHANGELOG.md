@@ -73,6 +73,10 @@
   hints say what the keys do: new lines in the style, once.
 
 ### Fixed
+- **Kit editor**: the kit's name in its title band keeps its width whatever the counts beside it say; it no
+  longer grows or shrinks when a track changes sample.
+- **Synth editor**: the **USE ON** button keeps its width and its place, greyed out once the track plays the
+  preset shown; the text after it no longer slides under the mouse on a click.
 - **Load report**: what a file gives that plays otherwise than written is said when it loads: an arpeggio with
   no intervals, or a number or yes/no in its place (none played), and an `octaves` outside 1–4 or not whole (the
   count played); a melodic density above 1 and a filter slope outside 12–24 dB per octave (their default
