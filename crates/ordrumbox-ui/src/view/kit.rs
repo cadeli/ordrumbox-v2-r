@@ -63,6 +63,9 @@ pub struct KitLayout {
     pub(super) inner_width: i32,
     /// The kit's name, folder, title and description, after their labels.
     pub(super) head_x: i32,
+    /// The kit's counts in its title band: the room kept for the longest, so
+    /// the name before them keeps its width whatever they say.
+    pub(super) counts_x: i32,
     /// The kit's card, its folder line, title line and first description line.
     pub(super) kit_y: i32,
     pub(super) folder_y: i32,
@@ -81,6 +84,8 @@ pub struct KitLayout {
     /// after it), the tracks playing it.
     pub(super) number_x: i32,
     pub(super) name_x: i32,
+    /// Width of a sample's name, before the instrument select.
+    name_w: i32,
     pub(super) instrument_x: i32,
     pub(super) users_x: i32,
     /// The selected sample's card beside the table: its left, width,
@@ -132,6 +137,13 @@ const KIT_TABLE_MIN_W: i32 = 300;
 const KIT_SAMPLE_MIN_W: i32 = 300;
 /// Room kept under the details, per scale unit, when the list's rows are counted.
 const KIT_DETAILS_FOOT: i32 = 40;
+/// The most samples the room of the kit's counts is kept for (more are fitted to it).
+const KIT_COUNTS_WIDEST: usize = 999;
+
+/// The kit's counts, in its title band: its samples and those the pattern's tracks play.
+pub(super) fn kit_counts(sample_count: usize, used_count: usize) -> String {
+    format!("{sample_count} samples, {used_count} played by the pattern's tracks")
+}
 
 impl KitLayout {
     /// The table and the sample on the shared row: the table's width, the
@@ -190,6 +202,7 @@ impl KitLayout {
             width,
             inner_width,
             head_x: left + chars_width(KIT_HEAD_LABEL, s),
+            counts_x: left + inner_width - text_width(&kit_counts(KIT_COUNTS_WIDEST, KIT_COUNTS_WIDEST), s),
             kit_y,
             folder_y,
             title_y,
@@ -203,6 +216,7 @@ impl KitLayout {
             band_bottom,
             number_x,
             name_x,
+            name_w,
             instrument_x,
             users_x,
             sample_x,
@@ -422,7 +436,6 @@ fn draw_kit_samples(canvas: &mut Canvas, kit: &KitView, layout: &KitLayout) {
     }
     let first = kit.first;
     let count = kit.samples.len();
-    let name_w = layout.instrument_x - layout.name_x - 8 * scale;
     for (row, (i, name)) in kit.samples.iter().enumerate().skip(first).take(layout.shown()).enumerate() {
         let y = layout.list_top + row as i32 * layout.row;
         let text_y = y + (layout.row - font::SIZE * scale) / 2;
@@ -441,7 +454,7 @@ fn draw_kit_samples(canvas: &mut Canvas, kit: &KitView, layout: &KitLayout) {
         canvas.text(
             layout.name_x,
             text_y,
-            &fit(name, name_w, scale),
+            &fit(name, layout.name_w, scale),
             scale,
             if selected { theme::ACCENT } else { theme::text() },
         );
@@ -478,13 +491,13 @@ pub(super) fn draw_kit(canvas: &mut Canvas, kit: &KitView, layout: &KitLayout) {
     // and description (their texts are the panel's, a click edits them).
     hardware::draw_card(canvas, layout.kit_card(), Some(layout.head_h()), false, scale);
     let used = kit.users.iter().filter(|u| !u.is_empty()).count();
-    let counts = format!("{} samples, {used} played by the pattern's tracks", kit.samples.len());
-    let counts_x = right - text_width(&counts, scale);
+    let counts = fitted(&kit_counts(kit.samples.len(), used), right - layout.counts_x);
     let head_y = layout.head_text_y(layout.kit_y);
     canvas.text(layout.left, head_y, "KIT", scale, theme::text());
-    let name = fitted(kit.kit, counts_x - layout.head_x - 8 * scale);
+    let name = fitted(kit.kit, layout.counts_x - layout.head_x - 8 * scale);
     canvas.text(layout.head_x, head_y, &name, scale, theme::ACCENT);
-    canvas.text(counts_x.max(layout.head_x), head_y, &counts, scale, theme::text());
+    // Right-aligned in their room: only they move when they change.
+    canvas.text(right - text_width(&counts, scale), head_y, &counts, scale, theme::text());
     for (label, y) in [("Folder", layout.folder_y), ("Title", layout.title_y), ("Notes", layout.desc_y)] {
         canvas.text(layout.left, y, label, scale, theme::muted());
     }

@@ -1,5 +1,5 @@
-use super::grid::{draw_fx_marks, draw_note_cell};
-use super::kit::draw_kit;
+use super::grid::{FX_MARK, FX_MARK_GAP, FX_MARK_TOP, draw_fx_marks, draw_note_cell};
+use super::kit::{draw_kit, kit_counts};
 use super::layout::{COMPACT_ROWS, MAX_LANE, MIN_STATUS_LINES, NOTE_GAP, RULER_HEIGHT};
 use super::*;
 use crate::canvas::{Canvas, text_width};
@@ -106,6 +106,7 @@ fn the_header_cards_are_apart_on_the_metal_and_hold_their_controls() {
         in_card(HeaderCard::View, &c.views);
     }
 }
+
 #[test]
 fn the_live_bar_sits_between_the_footer_bands_and_the_info_line_and_holds_its_controls() {
     let inside = |inner: Rect, outer: Rect| {
@@ -399,6 +400,45 @@ fn kit_editor_draws_and_finds_samples() {
 }
 
 #[test]
+fn the_kit_name_stays_put_whatever_its_counts_say() {
+    let envelope = [0.0, 1.0];
+    let (w, h) = (1024, 640);
+    let layout = KitLayout::new(w as i32, h as i32, Scale::ONE, 0);
+    // The kit's title band, from its name to the editor's right edge.
+    let band = layout.kit_card();
+    let name = "a name long enough to reach the counts ".repeat(8);
+    // Up to where the longest counts drawn start: the name stops before them all.
+    let (longest_samples, longest_used) = (150, 99);
+    let name_end =
+        layout.left + layout.inner_width - text_width(&kit_counts(longest_samples, longest_used), Scale::ONE);
+    let draw = |sample_count: usize, used_count: usize| {
+        let samples = vec!["kick.wav"; sample_count];
+        let mut users = vec![Vec::new(); sample_count];
+        users.iter_mut().take(used_count).for_each(|u| u.push("KICK".to_owned()));
+        let kit = KitView {
+            kit: &name,
+            folder: "-".into(),
+            samples,
+            users,
+            levels: vec![0.0; sample_count],
+            selected: 0,
+            first: 0,
+            facts: vec![("Pitch", "A4".into()); KIT_FACTS],
+            envelope: &envelope,
+            overlay: Overlay::new(&Shape::default()),
+        };
+        let mut pixels = vec![0; w * h];
+        draw_kit(&mut Canvas::new(&mut pixels, w, h), &kit, &layout);
+        let head = usize::try_from(band.y).unwrap()..usize::try_from(band.y + layout.head_h()).unwrap();
+        head.map(|y| pixels[y * w..y * w + usize::try_from(name_end).unwrap()].to_vec()).collect::<Vec<_>>()
+    };
+    let shortest = draw(1, 0);
+    for (sample_count, used_count) in [(1, 1), (12, 3), (12, 12), (longest_samples, longest_used)] {
+        assert!(draw(sample_count, used_count) == shortest, "{sample_count} samples, {used_count} played");
+    }
+}
+
+#[test]
 fn spots_match_the_drawing() {
     let library = library();
     let pattern = &library.patterns[0];
@@ -426,17 +466,6 @@ fn spots_match_the_drawing() {
 }
 
 #[test]
-fn tmp_print_sizes() {
-    let s = Scale::ONE;
-    println!(
-        "min {:?} header {} bar {}",
-        min_window_size(s, Shown::all()),
-        header_controls(s).width(s),
-        live_bar(0, 0, s).width(s)
-    );
-}
-
-#[test]
 fn a_row_marks_its_effects_under_its_volume_lit_when_on() {
     let json = r#"{"patterns":[{"name":"p","tracks":[{"name":"A","compMix":0.5},{"name":"B"}]}]}"#;
     let library = Library::parse(json).unwrap().0;
@@ -452,7 +481,8 @@ fn a_row_marks_its_effects_under_its_volume_lit_when_on() {
     let comp = crate::editors::FX_DEFS.iter().position(|fx| fx.key == "compMix").unwrap() as i32;
     let mark = |i: usize, fx: i32| {
         let slider = layout.volume_rect(i);
-        let (x, y) = (slider.x + fx * 7 + 2, slider.y + slider.h / 2 + 5);
+        let x = slider.x + fx * (FX_MARK.0 + FX_MARK_GAP) + FX_MARK.0 / 2;
+        let y = slider.y + slider.h / 2 + FX_MARK_TOP;
         assert!(y + 2 <= layout.row_top(i) + layout.row, "in its row");
         pixels[(y * width + x) as usize]
     };

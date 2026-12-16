@@ -107,9 +107,9 @@ pub(super) fn draw_grid(canvas: &mut Canvas, pattern: &Pattern, view: &View, lay
 
 /// A mark of an effect under a row's volume slider, its gap to the next, and
 /// its gap under the slider's centre (the handle reaches 4 under it).
-const FX_MARK: (i32, i32) = (5, 2);
-const FX_MARK_GAP: i32 = 2;
-const FX_MARK_TOP: i32 = 5;
+pub(super) const FX_MARK: (i32, i32) = (5, 2);
+pub(super) const FX_MARK_GAP: i32 = 2;
+pub(super) const FX_MARK_TOP: i32 = 5;
 
 /// Row `i` of the grid: its focus band, VU stripe, switch boxes, name
 /// and sound, the marks of its effects, then its steps.
