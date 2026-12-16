@@ -169,6 +169,8 @@ mod session_menu_pick;
 mod session_mixer;
 #[path = "session_new_demos.rs"]
 mod session_new_demos;
+#[path = "session_offers.rs"]
+mod session_offers;
 #[path = "session_output.rs"]
 mod session_output;
 #[path = "session_overlay.rs"]

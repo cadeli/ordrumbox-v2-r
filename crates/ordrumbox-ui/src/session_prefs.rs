@@ -9,8 +9,8 @@ use super::session_labels::modal_help;
 use ordrumbox_core::json::Value;
 
 use super::Session;
+use super::session_offers::Offers;
 use super::session_overlay::Overlay;
-use super::session_playback::Offers;
 use super::session_types::{OverlayKey, RowKey};
 use super::session_user_data::NO_USER_FOLDER;
 use crate::audio_output::{DEVICE_KEY, DeviceList, chosen_device};
