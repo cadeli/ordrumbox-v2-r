@@ -1,30 +1,24 @@
 //! The rows of a song muted and soloed: a row is every clip of one pattern.
 
 use super::Song;
-
-/// A switch of a song's row.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum RowSwitch {
-    Mute,
-    Solo,
-}
+use crate::Switch;
 
 impl Song {
     /// Whether `switch` of the row of pattern `id` is on.
     #[must_use]
-    pub fn is_row_switched(&self, id: &str, switch: RowSwitch) -> bool {
+    pub fn is_row_switched(&self, id: &str, switch: Switch) -> bool {
         let ids = match switch {
-            RowSwitch::Mute => &self.muted_rows,
-            RowSwitch::Solo => &self.solo_rows,
+            Switch::Mute => &self.muted_rows,
+            Switch::Solo => &self.solo_rows,
         };
         ids.iter().any(|row| row == id)
     }
 
     /// Switch `switch` of the row of pattern `id`: on when it was off.
-    pub fn toggle_row(&mut self, id: &str, switch: RowSwitch) {
+    pub fn toggle_row(&mut self, id: &str, switch: Switch) {
         let ids = match switch {
-            RowSwitch::Mute => &mut self.muted_rows,
-            RowSwitch::Solo => &mut self.solo_rows,
+            Switch::Mute => &mut self.muted_rows,
+            Switch::Solo => &mut self.solo_rows,
         };
         let before = ids.len();
         ids.retain(|row| row != id);
@@ -37,8 +31,8 @@ impl Song {
     /// is soloed, every row that is not; else a muted one.
     #[must_use]
     pub fn is_row_silent(&self, id: &str) -> bool {
-        let is_any_solo = self.clips.iter().any(|clip| self.is_row_switched(&clip.pattern_id, RowSwitch::Solo));
-        if is_any_solo { !self.is_row_switched(id, RowSwitch::Solo) } else { self.is_row_switched(id, RowSwitch::Mute) }
+        let is_any_solo = self.clips.iter().any(|clip| self.is_row_switched(&clip.pattern_id, Switch::Solo));
+        if is_any_solo { !self.is_row_switched(id, Switch::Solo) } else { self.is_row_switched(id, Switch::Mute) }
     }
 }
 
@@ -57,13 +51,13 @@ mod tests {
         let mut s = song(r#"{"clips":[{"pattern":"a"},{"pattern":"b"}],"mutedRows":["a"]}"#);
         let silent = |s: &Song| ["a", "b"].map(|id| s.is_row_silent(id));
         assert_eq!(silent(&s), [true, false]);
-        s.toggle_row("a", RowSwitch::Solo);
+        s.toggle_row("a", Switch::Solo);
         assert_eq!(silent(&s), [false, true], "a soloed row plays, muted or not");
-        s.toggle_row("a", RowSwitch::Solo);
-        s.toggle_row("a", RowSwitch::Mute);
+        s.toggle_row("a", Switch::Solo);
+        s.toggle_row("a", Switch::Mute);
         assert_eq!(silent(&s), [false, false]);
         // A solo left by a row without clips silences nothing.
-        s.toggle_row("gone", RowSwitch::Solo);
+        s.toggle_row("gone", Switch::Solo);
         assert_eq!(silent(&s), [false, false]);
     }
 
@@ -71,8 +65,8 @@ mod tests {
     fn the_switches_are_saved_only_when_set() {
         let mut s = song(r#"{"name":"s"}"#);
         assert!(!s.to_json().to_json().contains("Rows"));
-        s.toggle_row("b", RowSwitch::Mute);
-        s.toggle_row("a", RowSwitch::Solo);
+        s.toggle_row("b", Switch::Mute);
+        s.toggle_row("a", Switch::Solo);
         let again = Song::from_json(&s.to_json(), &Default::default(), "s", &mut Vec::new()).unwrap().0;
         assert_eq!((again.muted_rows, again.solo_rows), (s.muted_rows, s.solo_rows));
     }

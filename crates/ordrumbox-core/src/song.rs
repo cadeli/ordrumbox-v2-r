@@ -7,8 +7,6 @@
 mod arrange;
 mod rows;
 
-pub use rows::RowSwitch;
-
 use crate::pattern::pattern_index;
 use crate::steps::TICK;
 use std::collections::HashSet;

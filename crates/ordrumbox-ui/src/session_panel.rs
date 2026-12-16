@@ -405,7 +405,7 @@ mod tests {
         let mut s = session();
         // No synth patches, no samples: nothing changes.
         s.run(Command::ConvertToSynth);
-        assert_eq!(s.message, "No synth patches loaded");
+        assert_eq!(s.message, "No synth presets loaded");
         s.run(Command::RandomSamples);
         assert_eq!(s.message, "No samples loaded");
         assert!(s.editor.history().next_undo().is_none());
@@ -417,10 +417,10 @@ mod tests {
         assert!(tracks.iter().all(|t| t.use_synth && !t.auto_assign));
         let keys: Vec<_> = tracks.iter().map(|t| t.synth_preset.as_deref()).collect();
         assert_eq!(keys, [Some("KICK_SYNTH"), Some("SNARE_SYNTH")]);
-        assert_eq!(s.message, "All tracks converted to generated sounds");
-        assert_eq!(s.editor.history().next_undo(), Some("Convert tracks to generated sounds"));
+        assert_eq!(s.message, "All tracks converted to synth presets");
+        assert_eq!(s.editor.history().next_undo(), Some("Convert tracks to synth presets"));
         s.run(Command::ConvertToSynth);
-        assert_eq!(s.message, "Every track already plays its synth patch", "nothing to convert again");
+        assert_eq!(s.message, "Every track already plays its synth preset", "nothing to convert again");
 
         s.run(Command::AutoAssignAll);
         let tracks = &s.pattern().unwrap().tracks;

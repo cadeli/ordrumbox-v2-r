@@ -2,8 +2,9 @@
 //! drawn, the handles at the ends of the measures' thumb that set it, and
 //! which measures the ruler numbers at that width.
 
-use super::{Axis, SongLayout};
+use super::SongLayout;
 use crate::canvas::label_every;
+use crate::scroll_thumb::Axis;
 use ordrumbox_core::automation::STEPS_PER_MEASURE;
 
 /// How wide a measure is drawn, in scale units: the song's zoom. It
@@ -79,7 +80,7 @@ impl SongLayout {
     /// spans `span` measures.
     #[must_use]
     pub fn track_measure(&self, x: i32, span: u32) -> f64 {
-        let (start, len) = self.track(Axis::Measures);
+        let (start, len) = self.track(Axis::Horizontal);
         f64::from(x - start) / f64::from(len.max(1)) * f64::from(span)
     }
 
@@ -134,12 +135,12 @@ mod tests {
     fn the_thumb_has_a_handle_at_each_end_and_a_short_one_only_its_end() {
         let layout = SongLayout::new(1100, 680, Scale::ONE, 0, MeasureZoom::default());
         let handle = ZOOM_HANDLE * layout.scale;
-        let thumb @ (start, len) = layout.thumb(Axis::Measures, 0, 10, 40);
+        let thumb @ (start, len) = layout.thumb(Axis::Horizontal, 0, 10, 40);
         assert_eq!(handle_at(start + 1, thumb, handle), Some(Edge::Start));
         assert_eq!(handle_at(start + len - 1, thumb, handle), Some(Edge::End));
         assert_eq!(handle_at(start + len / 2, thumb, handle), None);
         assert_eq!(handle_at(start + len + 4, thumb, handle), None);
-        let thumb @ (start, len) = layout.thumb(Axis::Measures, 0, 1, 10_000);
+        let thumb @ (start, len) = layout.thumb(Axis::Horizontal, 0, 1, 10_000);
         assert!(len < 3 * handle);
         assert_eq!(handle_at(start + len - 1, thumb, handle), Some(Edge::End));
         assert_eq!(handle_at(start, thumb, handle), None, "the rest of it scrolls");

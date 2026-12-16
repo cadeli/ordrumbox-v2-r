@@ -248,11 +248,11 @@ pub struct SynthVoice {
     lfo_phase: [f64; 2],
     is_lfo_seeded: bool,
     filter: Svf,
-    /// Second filter stage (24 dB/oct only).
-    filter_2: Svf,
+    /// The first filter's second stage (24 dB/oct only).
+    filter_steep: Svf,
     /// The same two stages for the right channel, when the layers are spread.
     filter_right: Svf,
-    filter_right_2: Svf,
+    filter_steep_right: Svf,
     noise_filter: Svf,
     env: Envelope,
     filter_env: FilterEnvelope,
@@ -293,9 +293,9 @@ impl Default for SynthVoice {
             lfo_phase: [0.0; 2],
             is_lfo_seeded: false,
             filter: Svf::default(),
-            filter_2: Svf::default(),
+            filter_steep: Svf::default(),
             filter_right: Svf::default(),
-            filter_right_2: Svf::default(),
+            filter_steep_right: Svf::default(),
             noise_filter: Svf::default(),
             env: Envelope::new(Segment::Idle),
             filter_env: FilterEnvelope::new(Segment::Idle),

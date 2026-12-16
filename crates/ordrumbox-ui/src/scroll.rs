@@ -6,7 +6,7 @@
 use crate::canvas::Canvas;
 use crate::panel::Rect;
 use crate::scale::Scale;
-use crate::scroll_thumb;
+use crate::scroll_thumb::{self, Axis};
 use crate::theme;
 use crate::ui_input::PointerShape;
 
@@ -21,23 +21,6 @@ const THICKNESS: i32 = 12;
 const MIN_THUMB: i32 = 2;
 /// The pixels one line of the wheel scrolls, in scale units.
 const WHEEL_STEP: i32 = 40;
-
-/// One of the two directions the UI scrolls in, or an arrow points along.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Axis {
-    Horizontal,
-    Vertical,
-}
-
-impl Axis {
-    /// The part of `(x, y)` along this axis.
-    const fn of(self, (x, y): (i32, i32)) -> i32 {
-        match self {
-            Self::Horizontal => x,
-            Self::Vertical => y,
-        }
-    }
-}
 
 /// How the window shows the UI: all of it, or a part with scrollbars along
 /// its right and bottom edges.
@@ -98,12 +81,12 @@ impl Viewport {
 
     /// The length of `axis`'s bar: along the view.
     const fn track(&self, axis: Axis) -> i32 {
-        axis.of(self.view)
+        axis.along(self.view)
     }
 
     /// How far the UI scrolls along `axis`.
     const fn range(&self, axis: Axis) -> i32 {
-        let range = axis.of(self.content) - axis.of(self.view);
+        let range = axis.along(self.content) - axis.along(self.view);
         if range > 0 { range } else { 0 }
     }
 
@@ -112,7 +95,7 @@ impl Viewport {
     fn thumb(&self, axis: Axis, offset: i32) -> (i32, i32) {
         // The pixels of the content are the rows of a list.
         let pixels = |length: i32| usize::try_from(length).unwrap_or(0);
-        let (track, content) = (self.track(axis), axis.of(self.content));
+        let (track, content) = (self.track(axis), axis.along(self.content));
         scroll_thumb::thumb((0, track), pixels(offset), pixels(track), pixels(content), MIN_THUMB * self.thickness)
     }
 
@@ -184,12 +167,12 @@ impl Scroll {
     /// the bar pages toward the pointer. Whether the press was the bars'.
     pub fn press(&mut self, viewport: &Viewport, at: (i32, i32)) -> bool {
         let Some((axis, along)) = viewport.bar_at(at) else { return viewport.off_view(at) };
-        let offset = axis.of(self.offset);
+        let offset = axis.along(self.offset);
         let (start, length) = viewport.thumb(axis, offset);
         if (start..start + length).contains(&along) {
             self.drag = Some(Drag { axis, from: along, offset });
         } else {
-            let page = axis.of(viewport.view);
+            let page = axis.along(viewport.view);
             self.set(viewport, axis, if along < start { offset - page } else { offset + page });
         }
         true
@@ -207,7 +190,7 @@ impl Scroll {
         let Some(drag) = self.drag else { return false };
         let (_, length) = viewport.thumb(drag.axis, drag.offset);
         let travel = viewport.track(drag.axis) - length;
-        let moved = (drag.axis.of(at) - drag.from) * viewport.range(drag.axis);
+        let moved = (drag.axis.along(at) - drag.from) * viewport.range(drag.axis);
         self.set(viewport, drag.axis, drag.offset + moved.checked_div(travel).unwrap_or(0))
     }
 
@@ -220,7 +203,9 @@ impl Scroll {
             return Some(scroll_thumb::HELD_SHAPE);
         }
         match viewport.bar_at(at) {
-            Some((axis, along)) => Some(scroll_thumb::hover_shape(viewport.thumb(axis, axis.of(self.offset)), along)),
+            Some((axis, along)) => {
+                Some(scroll_thumb::hover_shape(viewport.thumb(axis, axis.along(self.offset)), along))
+            }
             None => viewport.off_view(at).then_some(PointerShape::Arrow),
         }
     }
@@ -274,7 +259,7 @@ impl Scroll {
             if !viewport.shows(axis) {
                 continue;
             }
-            let thumb = viewport.thumb(axis, axis.of(self.offset));
+            let thumb = viewport.thumb(axis, axis.along(self.offset));
             let track = viewport.track(axis);
             match axis {
                 Axis::Horizontal => {

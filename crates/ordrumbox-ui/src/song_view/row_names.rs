@@ -3,12 +3,12 @@
 
 use super::draw::Page;
 use super::*;
-use ordrumbox_core::RowSwitch;
+use ordrumbox_core::Switch;
 
 /// A row's switch: its side, and the gap after it (scale units).
 const SWITCH: i32 = 12;
 const SWITCH_GAP: i32 = 2;
-const SWITCHES: [(RowSwitch, &str); 2] = [(RowSwitch::Mute, "M"), (RowSwitch::Solo, "S")];
+const SWITCHES: [(Switch, &str); 2] = [(Switch::Mute, "M"), (Switch::Solo, "S")];
 
 impl SongLayout {
     /// Where the mark of a row's menu starts, at the right end of its name's cell.
@@ -24,19 +24,19 @@ impl SongLayout {
 
     /// Where `switch` of row `row` is, `first` being the first row shown:
     /// left of the mark of the row's menu.
-    fn row_switch_rect(&self, row: usize, first: usize, switch: RowSwitch) -> Rect {
+    fn row_switch_rect(&self, row: usize, first: usize, switch: Switch) -> Rect {
         let s = self.scale;
         let end = self.menu_mark_x() - 2 * s;
         let from_end = match switch {
-            RowSwitch::Mute => 2,
-            RowSwitch::Solo => 1,
+            Switch::Mute => 2,
+            Switch::Solo => 1,
         };
         let x = end - from_end * (SWITCH + SWITCH_GAP) * s;
         Rect::new(x, self.row_y(row, first) + (self.row_height() - SWITCH * s) / 2, SWITCH * s, SWITCH * s)
     }
 
     /// The switch of row `row` at `(x, y)`; a missing pattern's row has none.
-    pub(super) fn row_switch_at(&self, view: &SongView, row: usize, x: i32, y: i32) -> Option<RowSwitch> {
+    pub(super) fn row_switch_at(&self, view: &SongView, row: usize, x: i32, y: i32) -> Option<Switch> {
         if view.rows.get(row).is_none_or(|row| row.orphan) {
             return None;
         }
@@ -63,7 +63,7 @@ pub(super) fn draw(canvas: &mut Canvas, view: &SongView, layout: &SongLayout, pa
         if matches!(view.hovered, Some(SongSpot::RowName(r) | SongSpot::RowSwitch(r, _)) if r == k) {
             draw_hovered_name(canvas, layout, y);
         }
-        let name_end = layout.row_switch_rect(k, page.first_row, RowSwitch::Mute).x - 2 * s;
+        let name_end = layout.row_switch_rect(k, page.first_row, Switch::Mute).x - 2 * s;
         let name = fit(&row.name, name_end - layout.grid.x, s);
         let is_current = view.current_pattern == Some(row.id.as_str());
         if is_current {
@@ -103,8 +103,8 @@ fn draw_switches(canvas: &mut Canvas, view: &SongView, layout: &SongLayout, (k, 
         let r = layout.row_switch_rect(k, first, switch);
         let is_on = view.song.is_some_and(|song| song.is_row_switched(id, switch));
         let lit = match switch {
-            RowSwitch::Mute => theme::ALERT,
-            RowSwitch::Solo => theme::VALUE,
+            Switch::Mute => theme::ALERT,
+            Switch::Solo => theme::VALUE,
         };
         let is_hovered = view.hovered == Some(SongSpot::RowSwitch(k, switch));
         let back = match (is_on, is_hovered) {

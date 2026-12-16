@@ -147,10 +147,10 @@ audio_params! {
 #[derive(Debug, Clone)]
 pub struct Strip {
     sample_rate: f64,
-    /// Filter stages: [left, right] of the first, then of the second
+    /// Filter stages, [left, right]: the first, then the second
     /// (24 dB/oct only).
     filter: [Svf; 2],
-    filter_2: [Svf; 2],
+    filter_steep: [Svf; 2],
     combs_l: [Comb; 8],
     combs_r: [Comb; 8],
     allpass_l: [Allpass; 4],
@@ -188,7 +188,7 @@ impl Strip {
         Self {
             sample_rate,
             filter: [Svf::default(); 2],
-            filter_2: [Svf::default(); 2],
+            filter_steep: [Svf::default(); 2],
             combs_l: COMB_TUNINGS_L.map(|len| Comb::new(tuned(len))),
             combs_r: COMB_TUNINGS_R.map(|len| Comb::new(tuned(len))),
             allpass_l: ALLPASS_TUNINGS_L.map(|len| Allpass::new(tuned(len))),
@@ -266,7 +266,7 @@ impl Strip {
             self.duck_envelope = 0.0;
         }
         if filter.stage_2.is_none() {
-            self.filter_2 = [Svf::default(); 2];
+            self.filter_steep = [Svf::default(); 2];
         }
 
         let inputs = in_l.iter().zip(in_r);

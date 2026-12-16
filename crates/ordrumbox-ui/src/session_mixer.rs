@@ -4,7 +4,6 @@
 //! the meters and the spectrum it draws.
 
 use super::Session;
-use super::Switch;
 use super::session_automation_live::MixerMove;
 use super::session_panel::PanelLayout;
 use super::session_types::{MainEditor, Workspace};
@@ -16,6 +15,7 @@ use crate::panel::{EditorTab, Id, Item, Kind, Rect, Skin, Step};
 use crate::scale::Scale;
 use crate::view::{MuteSolo, Spot};
 use crate::{editors, frame, master, meter, returns, theme};
+use ordrumbox_core::Switch;
 use ordrumbox_core::automation::switch_value;
 use ordrumbox_core::json::Value;
 use ordrumbox_core::{AutomationTarget, num};

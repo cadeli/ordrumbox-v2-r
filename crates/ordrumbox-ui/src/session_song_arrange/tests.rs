@@ -4,7 +4,7 @@ use crate::song_button::SongButton;
 use crate::song_view::{MeasureZoom, SongSpot};
 use crate::test_support::choose;
 use crate::ui_input::Button;
-use ordrumbox_core::RowSwitch;
+use ordrumbox_core::Switch;
 use ordrumbox_core::automation::AutomationTarget;
 
 #[test]
@@ -73,7 +73,7 @@ fn a_lasso_selects_the_clips_it_touches() {
 fn a_row_is_muted_and_soloed_beside_its_name() {
     let mut s = session();
     s.set_size(SIZE);
-    let (x, y) = find_spot(&s, |spot| spot == SongSpot::RowSwitch(0, RowSwitch::Mute));
+    let (x, y) = find_spot(&s, |spot| spot == SongSpot::RowSwitch(0, Switch::Mute));
     assert!(s.song_click(SIZE, x, y, Button::Left));
     assert!(s.song().unwrap().is_row_silent("b"));
     s.undo();

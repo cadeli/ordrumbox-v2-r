@@ -108,9 +108,9 @@ impl SynthVoice {
         } else {
             b.filter_stages
         };
-        let left = filter_channel(&mut self.filter, &mut self.filter_2, b, &stages, x[0]);
+        let left = filter_channel(&mut self.filter, &mut self.filter_steep, b, &stages, x[0]);
         let right = if b.is_stereo {
-            filter_channel(&mut self.filter_right, &mut self.filter_right_2, b, &stages, x[1])
+            filter_channel(&mut self.filter_right, &mut self.filter_steep_right, b, &stages, x[1])
         } else {
             left
         };

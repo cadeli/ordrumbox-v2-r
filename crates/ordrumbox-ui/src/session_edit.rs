@@ -2,13 +2,14 @@
 //! cursor, the tracks added, removed and compacted, the pattern's length,
 //! new patterns and their removal, and copy and paste.
 
+use super::Session;
 use super::session_labels::beat_label;
 use super::session_selection::{Clipboard, CopyScope, NoteFocus};
 use super::session_types::Move;
-use super::{Session, Switch};
 use crate::track_state::TrackState;
 use crate::view::{self, Spot};
 use ordrumbox_core::Note;
+use ordrumbox_core::Switch;
 use ordrumbox_core::track::DEFAULT_STEPS_PER_BEAT;
 use ordrumbox_core::wording::count_label;
 use ordrumbox_engine::kit::Kit;

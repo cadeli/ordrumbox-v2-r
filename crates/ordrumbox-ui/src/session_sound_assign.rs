@@ -1,5 +1,5 @@
 //! The sounds of every track of one or several patterns at once: on synth
-//! patches, back on auto-assign, or on random samples. In the song panel
+//! presets, back on auto-assign, or on random samples. In the song panel
 //! the patterns are the song's (the KIT card, the Kit menu, Shift+H, J, K).
 
 use ordrumbox_core::json::Value;
@@ -15,7 +15,7 @@ impl Session {
     /// on every pattern of the song; whether `command` is one.
     pub(super) fn run_sound_command(&mut self, command: Command) -> bool {
         let assign: fn(&mut Self, &[usize]) = match command {
-            Command::ConvertToSynth => Self::convert_to_generated_sounds,
+            Command::ConvertToSynth => Self::convert_to_synth_presets,
             Command::AutoAssignAll => Self::auto_assign_all_tracks,
             Command::RandomSamples => Self::assign_random_samples,
             _ => return false,
@@ -45,20 +45,20 @@ impl Session {
         found
     }
 
-    /// H: every track of patterns `patterns` on the synth patch that matches its name, written to the
-    /// track; a random patch for a name nothing matches.
-    pub fn convert_to_generated_sounds(&mut self, patterns: &[usize]) {
+    /// H: every track of patterns `patterns` on the synth preset that matches its name, written to the
+    /// track; a random preset for a name nothing matches.
+    pub fn convert_to_synth_presets(&mut self, patterns: &[usize]) {
         if !self.check_patterns(patterns) {
             return;
         }
         let keys: Vec<String> = self.synths.presets.keys().into_iter().map(str::to_owned).collect();
         if keys.is_empty() {
-            self.message = "No synth patches loaded".into();
+            self.message = "No synth presets loaded".into();
             return;
         }
         let (rng, synths) = (&mut self.generators.rng, &self.synths.presets);
         let mut random = Vec::new();
-        let changed = update_all(&mut self.editor, patterns, "Convert tracks to generated sounds", |track| {
+        let changed = update_all(&mut self.editor, patterns, "Convert tracks to synth presets", |track| {
             let mut pick = |n: usize| rng.index_below(n);
             let matched = synth_for(&track.name, synths, &mut pick);
             // A name nothing matches is told once, however many patterns hold it.
@@ -71,14 +71,14 @@ impl Session {
             SoundChoice::Synth(Some(key)).updates()
         });
         if !changed {
-            self.message = "Every track already plays its synth patch".into();
+            self.message = "Every track already plays its synth preset".into();
             return;
         }
         self.edited();
         self.message = if random.is_empty() {
-            "All tracks converted to generated sounds".into()
+            "All tracks converted to synth presets".into()
         } else {
-            format!("No synth patch for: {} (random)", random.join(", "))
+            format!("No synth preset for: {} (random)", random.join(", "))
         };
     }
 

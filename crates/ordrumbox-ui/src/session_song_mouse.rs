@@ -13,7 +13,8 @@ use crate::canvas::Canvas;
 use crate::menu_action::{LoopTarget, SongAction};
 use crate::panel::Rect;
 use crate::scale::Scale;
-use crate::song_view::{Axis, Row, SongSpot};
+use crate::scroll_thumb::Axis;
+use crate::song_view::{Row, SongSpot};
 use crate::ui_input::Button;
 use crate::view;
 
@@ -198,15 +199,15 @@ impl Session {
         let rows = self.song_grid_rows();
         let (mut sx, mut sy) = self.song_scroll(&layout, rows);
         match axis {
-            Axis::Measures => {
+            Axis::Horizontal => {
                 let (shown, total) = (layout.visible_measures() as usize, self.song_measure_total(&layout) as usize);
                 sx = layout.first_at(axis, x, y, shown, total) as u32;
             }
-            Axis::Rows => sy = layout.first_at(axis, x, y, layout.visible_rows(), rows),
+            Axis::Vertical => sy = layout.first_at(axis, x, y, layout.visible_rows(), rows),
         }
         let changed = (sx, sy) != self.song_panel.scroll;
         self.song_panel.scroll = (sx, sy);
-        self.song_panel.is_scroll_free |= axis == Axis::Measures && self.song_playing();
+        self.song_panel.is_scroll_free |= axis == Axis::Horizontal && self.song_playing();
         changed
     }
 
@@ -309,8 +310,8 @@ mod tests {
 
         // The measures' bar, dragged to its right end and back.
         // (Its thumb is held in the middle: its ends zoom, `session_song_zoom.rs`.)
-        let bar = l.scroll_bar(Axis::Measures);
-        let (start, len) = l.thumb(Axis::Measures, 0, l.visible_measures() as usize, 201 + TAIL_MEASURES as usize);
+        let bar = l.scroll_bar(Axis::Horizontal);
+        let (start, len) = l.thumb(Axis::Horizontal, 0, l.visible_measures() as usize, 201 + TAIL_MEASURES as usize);
         assert!(s.song_click(SIZE, start + len / 2, bar.y + 1, Button::Left));
         assert!(s.mouse_move(SIZE, bar.right() + 50, bar.y, false));
         assert_eq!(scroll(&s), (last_measure, 0));
@@ -320,7 +321,7 @@ mod tests {
         assert!(!s.mouse_move(SIZE, bar.right(), bar.y, false));
 
         // The rows' bar: a click on its end.
-        let bar = l.scroll_bar(Axis::Rows);
+        let bar = l.scroll_bar(Axis::Vertical);
         assert!(s.song_click(SIZE, bar.x + 1, bar.bottom() - 1, Button::Left));
         s.mouse_up();
         assert_eq!(scroll(&s), (0, last_row));

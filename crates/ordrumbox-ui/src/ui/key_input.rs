@@ -8,8 +8,9 @@ use crate::edge::Edge;
 use crate::menu::{self, Command};
 use crate::panel::Step;
 use crate::scale::Scale;
-use crate::session::{Holder, MainEditor, Move, OverlayKey, PanelKey, Session, Switch};
+use crate::session::{Holder, MainEditor, Move, OverlayKey, PanelKey, Session};
 use crate::ui_input::{Key, KeyEvent, Modifiers};
+use ordrumbox_core::Switch;
 use std::time::Instant;
 
 impl Ui {

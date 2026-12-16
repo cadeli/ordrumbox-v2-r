@@ -4,7 +4,7 @@
 //!
 //! Patterns, tracks and notes are addressed by index. An edit that changes nothing records nothing.
 
-use ordrumbox_core::midi_keys::{MIDDLE_C, MIDI_MAX, MIDI_MIN};
+use ordrumbox_core::midi_keys::{MIDDLE_C, ROLL_KEY_MAX, ROLL_KEY_MIN};
 use std::time::Instant;
 
 use ordrumbox_core::json::{Object, Value};
@@ -70,7 +70,7 @@ pub fn nudge_velocity(velocity: f64, direction: NudgeDirection) -> f64 {
 pub fn nudge_pitch(pitch: f64, direction: NudgeDirection, track_pitch: f64) -> f64 {
     let current = if pitch.is_finite() { pitch.round() } else { 0.0 };
     let next = current + direction.sign();
-    let (min, max) = (MIDI_MIN - MIDDLE_C - track_pitch, MIDI_MAX - MIDDLE_C - track_pitch);
+    let (min, max) = (ROLL_KEY_MIN - MIDDLE_C - track_pitch, ROLL_KEY_MAX - MIDDLE_C - track_pitch);
     if next < min || next > max { current } else { next }
 }
 

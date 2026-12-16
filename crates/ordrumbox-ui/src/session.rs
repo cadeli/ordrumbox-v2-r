@@ -271,7 +271,6 @@ mod session_update;
 mod session_upgrade;
 #[path = "session_user_data.rs"]
 mod session_user_data;
-pub use session_automation_live::Switch;
 pub(crate) use session_files::WavDrop;
 pub use session_open::LibrarySource;
 pub use session_panel::PanelKey;

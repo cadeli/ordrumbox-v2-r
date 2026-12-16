@@ -321,7 +321,7 @@ impl Session {
         match text(args, "sounds")? {
             "kit" => self.auto_assign_all_tracks(&[p]),
             "synth" if self.synths.presets.is_empty() => return Err("No synth preset (createSynthPreset)".into()),
-            "synth" => self.convert_to_generated_sounds(&[p]),
+            "synth" => self.convert_to_synth_presets(&[p]),
             "random" if self.kits.kits().iter().all(|k| k.samples.is_empty()) => {
                 return Err("No sample in the kits".into());
             }

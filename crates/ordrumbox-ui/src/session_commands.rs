@@ -3,19 +3,20 @@
 // audit: allow(function size): `run` is a flat `match`, a line a command, which the compiler checks is complete.
 
 use super::CopyScope;
+use super::Session;
 use super::session_chrome::EditorPane;
 use super::session_confirm::Pending;
 use super::session_note_tool::Tool;
 use super::session_overlay::Overlay;
 use super::session_selection::Clipboard;
 use super::session_zoom::ZoomStep;
-use super::{Session, Switch};
 use crate::menu::{Command, Copied, FocusTrack, MenuState};
 use crate::panel::Id;
 use crate::picker::{Export, Purpose};
 use crate::song_button::SongButton;
 use crate::view::NoticeButton;
 use crate::{menu, store};
+use ordrumbox_core::Switch;
 use ordrumbox_logic::generate::MelodicKind;
 
 impl Session {

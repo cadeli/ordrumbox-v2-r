@@ -3,7 +3,7 @@
 
 use ordrumbox_core::song::free_song_id;
 use ordrumbox_core::song::shown_measure;
-use ordrumbox_core::{RowSwitch, Song};
+use ordrumbox_core::{Song, Switch};
 
 use super::{Editor, follow_content};
 
@@ -53,11 +53,11 @@ impl Editor {
 
     /// The mute or the solo of the row of pattern `id` switched; whether there
     /// was a song. The clips stay, and so does the song's length.
-    pub fn toggle_song_row(&mut self, song: Option<usize>, id: &str, switch: RowSwitch) -> bool {
+    pub fn toggle_song_row(&mut self, song: Option<usize>, id: &str, switch: Switch) -> bool {
         let Some(s) = self.song_index(song) else { return false };
         let name = match switch {
-            RowSwitch::Mute => "Mute",
-            RowSwitch::Solo => "Solo",
+            Switch::Mute => "Mute",
+            Switch::Solo => "Solo",
         };
         self.edit_songs(format!("{name} the row \"{id}\""), None, |songs| songs[s].toggle_row(id, switch));
         true
@@ -99,7 +99,7 @@ mod tests {
         assert!(e.insert_song_measures(None, 1, 1));
         assert_eq!(e.library().songs[1].loop_measures, Some(3.0));
         assert!(!e.split_song_clip(None, 0, 0), "not inside the clip");
-        assert!(e.toggle_song_row(None, "a", RowSwitch::Mute));
+        assert!(e.toggle_song_row(None, "a", Switch::Mute));
         e.undo();
         e.undo();
         e.undo();

@@ -248,8 +248,8 @@ fn draw_row_drop(canvas: &mut Canvas, view: &SongView, layout: &SongLayout, page
 fn draw_scroll_bars(canvas: &mut Canvas, view: &SongView, layout: &SongLayout, page: &Page) {
     let s = layout.scale;
     let bars = [
-        (Axis::Measures, layout.visible_measures() as usize, page.grid_measures as usize),
-        (Axis::Rows, layout.visible_rows(), view.row_count()),
+        (Axis::Horizontal, layout.visible_measures() as usize, page.grid_measures as usize),
+        (Axis::Vertical, layout.visible_rows(), view.row_count()),
     ];
     for (axis, shown, total) in bars {
         let r = layout.scroll_bar(axis);
@@ -257,14 +257,14 @@ fn draw_scroll_bars(canvas: &mut Canvas, view: &SongView, layout: &SongLayout, p
         let (start, len) = layout.bar_thumb(view, axis);
         let color = if total > shown { theme::muted() } else { theme::line() };
         match axis {
-            Axis::Measures => canvas.fill_rect(start, r.y + s.px(), len, r.h - 2 * s, color),
-            Axis::Rows => canvas.fill_rect(r.x + s.px(), start, r.w - 2 * s, len, color),
+            Axis::Horizontal => canvas.fill_rect(start, r.y + s.px(), len, r.h - 2 * s, color),
+            Axis::Vertical => canvas.fill_rect(r.x + s.px(), start, r.w - 2 * s, len, color),
         }
     }
     scroll_thumb::draw_handles(
         canvas,
-        layout.scroll_bar(Axis::Measures),
-        layout.bar_thumb(view, Axis::Measures),
+        layout.scroll_bar(Axis::Horizontal),
+        layout.bar_thumb(view, Axis::Horizontal),
         layout.scale,
     );
 }

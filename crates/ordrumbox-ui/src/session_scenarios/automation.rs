@@ -50,7 +50,7 @@ fn the_mixer_writes_the_lanes_while_recording_and_shows_them() {
     assert!(s.song().unwrap().automations.is_empty(), "the gesture and the lane it made, one undo step");
 
     // A mute clicked: on from the playhead to the end of the song.
-    s.mixer_activate(Id::MixerToggle(0, crate::session::Switch::Mute));
+    s.mixer_activate(Id::MixerToggle(0, ordrumbox_core::Switch::Mute));
     let at = lane_points(&s, AutomationTarget::Mute);
     assert_eq!((at[0].1, at[1]), (Some(1.0), (64, None)), "on up to the song's end: {at:?}");
     assert!(!s.track(0).unwrap().mute);
@@ -179,7 +179,7 @@ fn the_grid_and_the_track_editor_show_the_lanes_too() {
     s.set_value(Id::KnobBar("volume"), 0.7);
     assert_eq!((s.track(0).unwrap().volume, s.automated_now(0, AutomationTarget::Volume)), (0.7, None));
     // M in the grid: the mute lane taken back, the track left playing.
-    s.switch_track(0, crate::session::Switch::Mute);
+    s.switch_track(0, ordrumbox_core::Switch::Mute);
     assert_eq!((s.shown_switches(), s.track(0).unwrap().mute), (vec![MuteSolo::default()], false));
 }
 

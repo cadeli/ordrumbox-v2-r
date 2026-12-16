@@ -8,9 +8,9 @@
 
 use crate::edge::Edge;
 use crate::scale::Scale;
-use crate::scroll_thumb;
+use crate::scroll_thumb::{self, Axis};
 use ordrumbox_core::song::measures_for_pattern;
-use ordrumbox_core::{Pattern, RowSwitch, Song, SongClip};
+use ordrumbox_core::{Pattern, Song, SongClip, Switch};
 
 use crate::canvas::{Canvas, Rgb, fit, text_width};
 use crate::frame;
@@ -164,24 +164,6 @@ impl SongView<'_> {
     }
 }
 
-/// A scroll bar: across the song's measures, or down its rows.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Axis {
-    Measures,
-    Rows,
-}
-
-impl Axis {
-    /// The part of `(x, y)` along this bar.
-    #[must_use]
-    pub const fn along(self, (x, y): (i32, i32)) -> i32 {
-        match self {
-            Self::Measures => x,
-            Self::Rows => y,
-        }
-    }
-}
-
 /// What is under the mouse.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SongSpot {
@@ -196,7 +178,7 @@ pub enum SongSpot {
     /// A row's pattern name.
     RowName(usize),
     /// A row's mute or solo, beside its name.
-    RowSwitch(usize, RowSwitch),
+    RowSwitch(usize, Switch),
     /// The bare grid: a row, a measure.
     Cell { row: usize, measure: u32 },
     /// A scroll bar.
@@ -303,10 +285,10 @@ impl SongLayout {
         let (g, bar) = (self.grid, self.grid_bar());
         let bottom = g.bottom() - self.measure_bar();
         match axis {
-            Axis::Measures => {
+            Axis::Horizontal => {
                 Rect::new(self.body_left(), bottom, (g.right() - bar - self.body_left()).max(0), self.measure_bar())
             }
-            Axis::Rows => Rect::new(g.right() - bar, self.body_top(), bar, (bottom - self.body_top()).max(0)),
+            Axis::Vertical => Rect::new(g.right() - bar, self.body_top(), bar, (bottom - self.body_top()).max(0)),
         }
     }
 
@@ -316,8 +298,8 @@ impl SongLayout {
         (
             axis.along((r.x, r.y)),
             match axis {
-                Axis::Measures => r.w,
-                Axis::Rows => r.h,
+                Axis::Horizontal => r.w,
+                Axis::Vertical => r.h,
             },
         )
     }
@@ -331,11 +313,11 @@ impl SongLayout {
     #[must_use]
     pub fn bar_thumb(&self, view: &SongView, axis: Axis) -> (i32, i32) {
         let (first, shown, total) = match axis {
-            Axis::Measures => {
+            Axis::Horizontal => {
                 let total = view.grid_measures();
                 (view.scroll.0 as usize, self.visible_measures() as usize, total as usize)
             }
-            Axis::Rows => (view.scroll.1, self.visible_rows(), view.row_count()),
+            Axis::Vertical => (view.scroll.1, self.visible_rows(), view.row_count()),
         };
         self.thumb(axis, first, shown, total)
     }
@@ -418,16 +400,16 @@ impl SongLayout {
         }
         // The ruler and the lanes are as wide as the song; clips go past it.
         let total = view.song_measures();
-        if self.scroll_bar(Axis::Measures).contains(x, y) {
+        if self.scroll_bar(Axis::Horizontal).contains(x, y) {
             let handle = scroll_thumb::handle_at(
                 x,
-                self.bar_thumb(view, Axis::Measures),
+                self.bar_thumb(view, Axis::Horizontal),
                 scroll_thumb::ZOOM_HANDLE * self.scale,
             );
-            return Some(handle.map_or(SongSpot::ScrollBar(Axis::Measures), SongSpot::ZoomHandle));
+            return Some(handle.map_or(SongSpot::ScrollBar(Axis::Horizontal), SongSpot::ZoomHandle));
         }
-        if self.scroll_bar(Axis::Rows).contains(x, y) {
-            return Some(SongSpot::ScrollBar(Axis::Rows));
+        if self.scroll_bar(Axis::Vertical).contains(x, y) {
+            return Some(SongSpot::ScrollBar(Axis::Vertical));
         }
         if self.add_pattern_rect(view).is_some_and(|rect| rect.contains(x, y)) {
             return Some(SongSpot::AddPattern);

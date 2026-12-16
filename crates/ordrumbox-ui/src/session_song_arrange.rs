@@ -5,7 +5,7 @@
 
 use ordrumbox_core::automation::STEPS_PER_MEASURE;
 use ordrumbox_core::song::shown_measure;
-use ordrumbox_core::{RowSwitch, num};
+use ordrumbox_core::{Switch, num};
 use ordrumbox_logic::editor::SongSettings;
 
 use super::Session;
@@ -140,17 +140,17 @@ impl Session {
     }
 
     /// The mute or the solo of the row of pattern `id` switched.
-    pub(super) fn toggle_song_row(&mut self, id: &str, switch: RowSwitch) {
+    pub(super) fn toggle_song_row(&mut self, id: &str, switch: Switch) {
         if !self.editor.toggle_song_row(None, id, switch) {
             return;
         }
         let is_on = self.song().is_some_and(|song| song.is_row_switched(id, switch));
         let name = self.pattern_label(id);
         let what = match (switch, is_on) {
-            (RowSwitch::Mute, true) => "muted",
-            (RowSwitch::Mute, false) => "plays again",
-            (RowSwitch::Solo, true) => "soloed",
-            (RowSwitch::Solo, false) => "no longer soloed",
+            (Switch::Mute, true) => "muted",
+            (Switch::Mute, false) => "plays again",
+            (Switch::Solo, true) => "soloed",
+            (Switch::Solo, false) => "no longer soloed",
         };
         self.song_edit_result(Ok(format!("row \"{name}\" {what}")));
     }

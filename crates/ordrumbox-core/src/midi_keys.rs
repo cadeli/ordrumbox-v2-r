@@ -17,11 +17,11 @@ pub const MIDI_KEYS: std::ops::RangeInclusive<i32> = 0..=127;
 /// Middle C (C4): the key the piano roll shows pitch 0 at.
 pub const MIDDLE_C: f64 = 60.0;
 /// Lowest key of the piano roll (C0).
-pub const MIDI_MIN: f64 = 12.0;
+pub const ROLL_KEY_MIN: f64 = 12.0;
 /// Highest key of the piano roll (C8).
-pub const MIDI_MAX: f64 = 108.0;
+pub const ROLL_KEY_MAX: f64 = 108.0;
 /// Keys of the piano roll, both ends included.
-pub const ROLL_KEY_COUNT: i32 = (MIDI_MAX - MIDI_MIN) as i32 + 1;
+pub const ROLL_KEY_COUNT: i32 = (ROLL_KEY_MAX - ROLL_KEY_MIN) as i32 + 1;
 
 /// The name of the pitch class of `key` (`C#` for 61).
 #[must_use]
@@ -107,7 +107,7 @@ mod tests {
     #[test]
     fn the_roll_spans_c0_to_c8() {
         assert_eq!(ROLL_KEY_COUNT, 97);
-        assert_eq!((key_name(MIDI_MIN as i32), key_name(MIDI_MAX as i32)), ("C0".to_owned(), "C8".to_owned()));
+        assert_eq!((key_name(ROLL_KEY_MIN as i32), key_name(ROLL_KEY_MAX as i32)), ("C0".to_owned(), "C8".to_owned()));
         assert_eq!(key_name(C3_KEY as i32), "C3");
     }
 }

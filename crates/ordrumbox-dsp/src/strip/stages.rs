@@ -28,8 +28,8 @@ impl Strip {
         if f.on
             && let Some(stage_2) = &f.stage_2
         {
-            l = output(self.filter_2[0].step(l, stage_2), f.mode) * f.gain_2;
-            r = output(self.filter_2[1].step(r, stage_2), f.mode) * f.gain_2;
+            l = output(self.filter_steep[0].step(l, stage_2), f.mode) * f.gain_2;
+            r = output(self.filter_steep[1].step(r, stage_2), f.mode) * f.gain_2;
         }
         (l, r)
     }

@@ -9,6 +9,25 @@ use crate::scale::Scale;
 use crate::theme;
 use crate::ui_input::PointerShape;
 
+/// One of the two directions the UI scrolls in, or an arrow points along:
+/// across (a song's measures) or down (its rows).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Axis {
+    Horizontal,
+    Vertical,
+}
+
+impl Axis {
+    /// The part of `(x, y)` along this axis.
+    #[must_use]
+    pub const fn along(self, (x, y): (i32, i32)) -> i32 {
+        match self {
+            Self::Horizontal => x,
+            Self::Vertical => y,
+        }
+    }
+}
+
 /// The shortest thumb of a list's scroll bar, in scale units: the song
 /// panel's, a drop-down list's, the grid's rows', the kit table's.
 pub const MIN_THUMB: i32 = 12;

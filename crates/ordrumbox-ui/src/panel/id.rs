@@ -3,9 +3,10 @@
 
 use super::{EditorTab, GenerationTab, ViewButton};
 use crate::menu::Command;
-use crate::session::{PlayMode, Switch};
+use crate::session::PlayMode;
 use crate::song_button::SongButton;
 use ordrumbox_core::Macro;
+use ordrumbox_core::Switch;
 use ordrumbox_engine::kit::edit::{KitText, SampleField};
 
 /// An LFO parameter of the modulation tab.

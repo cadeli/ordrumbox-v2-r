@@ -6,8 +6,9 @@
 use crate::editors;
 use crate::menu::{self, Command};
 use crate::panel::{EditorTab, GenerationTab, Id, LfoParam, Step, ViewButton};
-use crate::session::{PlayMode, Switch};
+use crate::session::PlayMode;
 use crate::song_button::SongButton;
+use ordrumbox_core::Switch;
 use ordrumbox_core::{Macro, Stutter, Trigger};
 use ordrumbox_engine::kit::edit::KitText;
 use ordrumbox_engine::kit::edit::SampleField;

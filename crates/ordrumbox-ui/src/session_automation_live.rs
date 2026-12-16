@@ -15,6 +15,7 @@ use crate::panel::{Id, Item, Kind, Rect};
 use crate::scale::Scale;
 use crate::theme::TAKEN_BACK;
 use crate::view::MuteSolo;
+use ordrumbox_core::Switch;
 use ordrumbox_core::automation::{
     AutomationKind, AutomationStroke, AutomationTarget, is_on, lanes_value_at_position, switch_value,
 };
@@ -39,24 +40,6 @@ impl MixerMove {
     /// Whether the move is done with: the track is not to take the value.
     pub(super) fn is_handled(self) -> bool {
         matches!(self, Self::Written | Self::Refused)
-    }
-}
-
-/// A switch of a track that a lane can set.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum Switch {
-    Mute,
-    Solo,
-}
-
-impl Switch {
-    /// The lane's control it is.
-    #[must_use]
-    pub(crate) fn target(self) -> AutomationTarget {
-        match self {
-            Self::Mute => AutomationTarget::Mute,
-            Self::Solo => AutomationTarget::Solo,
-        }
     }
 }
 
@@ -203,8 +186,8 @@ impl Session {
     /// it plays, else the track's own.
     pub(super) fn shown_switch(&self, t: usize) -> MuteSolo {
         let Some(track) = self.track(t) else { return MuteSolo::default() };
-        let shown = |target, own| self.automated_now(t, target).map_or(own, is_on);
-        MuteSolo { mute: shown(AutomationTarget::Mute, track.mute), solo: shown(AutomationTarget::Solo, track.solo) }
+        let shown = |switch: Switch| self.automated_now(t, switch.target()).map_or(switch.is_on(track), is_on);
+        MuteSolo { mute: shown(Switch::Mute), solo: shown(Switch::Solo) }
     }
 
     /// Every track's [`Self::shown_switch`] while the song plays; empty
@@ -222,10 +205,7 @@ impl Session {
     /// the song plays and records automation, else its lane taken back.
     pub(crate) fn switch_track(&mut self, t: usize, switch: Switch) {
         let target = switch.target();
-        let Some(own) = self.track(t).map(|track| match switch {
-            Switch::Mute => track.mute,
-            Switch::Solo => track.solo,
-        }) else {
+        let Some(own) = self.track(t).map(|track| switch.is_on(track)) else {
             return;
         };
         let is_on = !self.automated_now(t, target).map_or(own, is_on);

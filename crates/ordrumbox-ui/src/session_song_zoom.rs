@@ -6,7 +6,7 @@ use super::Session;
 use super::session_types::Workspace;
 use crate::edge::Edge;
 use crate::scale::Scale;
-use crate::song_view::Axis;
+use crate::scroll_thumb::Axis;
 
 /// A notch of Ctrl+wheel: a measure this many times wider (or narrower).
 pub(super) const ZOOM_STEP: f64 = 1.25;
@@ -116,7 +116,7 @@ mod tests {
     fn the_end_of_the_thumb_dragged_zooms_and_its_start_stays() {
         let mut s = long_song();
         let layout = s.song_layout(SIZE);
-        let (bar, shown) = (layout.scroll_bar(Axis::Measures), layout.visible_measures());
+        let (bar, shown) = (layout.scroll_bar(Axis::Horizontal), layout.visible_measures());
         assert!(shown < 64, "{shown}");
         // The end handle, dragged to the bar's end: the whole grid across, the
         // song's 64 measures and the room after them.
@@ -131,7 +131,7 @@ mod tests {
         // Dragged back to a quarter of the bar: about 16 measures.
         let layout = s.song_layout(SIZE);
         let total = s.song_measure_total(&layout) as usize;
-        let (start, len) = layout.thumb(Axis::Measures, 0, layout.visible_measures() as usize, total);
+        let (start, len) = layout.thumb(Axis::Horizontal, 0, layout.visible_measures() as usize, total);
         assert!(s.song_click(SIZE, start + len - 1, bar.y + 2, Button::Left));
         s.mouse_move(SIZE, bar.x + bar.w / 4, bar.y + 2, false);
         let shown = s.song_layout(SIZE).visible_measures();
@@ -148,8 +148,8 @@ mod tests {
         let shown = layout.visible_measures();
         let end = s.song_scroll(&layout, 1).0 + shown;
         let total = s.song_measure_total(&layout) as usize;
-        let (start, _) = layout.thumb(Axis::Measures, 40, shown as usize, total);
-        let bar = layout.scroll_bar(Axis::Measures);
+        let (start, _) = layout.thumb(Axis::Horizontal, 40, shown as usize, total);
+        let bar = layout.scroll_bar(Axis::Horizontal);
         assert!(s.song_click(SIZE, start + 1, bar.y + 2, Button::Left));
         // To the bar's start: from the first measure to the same end.
         s.mouse_move(SIZE, bar.x, bar.y + 2, false);
@@ -164,7 +164,7 @@ mod tests {
         let mut s = long_song();
         s.song_panel.scroll.0 = 8;
         let layout = s.song_layout(SIZE);
-        let bar = layout.scroll_bar(Axis::Measures);
+        let bar = layout.scroll_bar(Axis::Horizontal);
         let x = bar.x + bar.w / 2;
         let under = layout.measure_under(x, 8);
         assert!(s.song_zoom_wheel(SIZE, x, bar.y - 30, 3));

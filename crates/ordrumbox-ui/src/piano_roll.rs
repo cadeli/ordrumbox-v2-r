@@ -22,7 +22,7 @@ use crate::pattern_ruler::{PatternRuler, RulerMarks};
 use crate::theme;
 use crate::theme::{ZONE, ZONE_OPACITY};
 use crate::view::LaneGeometry;
-use ordrumbox_core::midi_keys::{MIDDLE_C, MIDI_MIN, ROLL_KEY_COUNT, key_name};
+use ordrumbox_core::midi_keys::{MIDDLE_C, ROLL_KEY_COUNT, ROLL_KEY_MIN, key_name};
 
 /// Height of a key row, px per scale unit.
 const NOTE_HEIGHT: i32 = 14;
@@ -70,11 +70,11 @@ const VELOCITY_BAR: u8 = 150;
 
 /// The MIDI note of row `row` (0: the lowest key).
 pub fn row_midi(row: i32) -> i32 {
-    MIDI_MIN as i32 + row
+    ROLL_KEY_MIN as i32 + row
 }
 
 /// The row of middle C.
-const MIDDLE_C_ROW: i32 = (MIDDLE_C - MIDI_MIN) as i32;
+const MIDDLE_C_ROW: i32 = (MIDDLE_C - ROLL_KEY_MIN) as i32;
 
 /// The key of row `row`: semitones from middle C (`roll_block::note_key`).
 #[must_use]
@@ -100,7 +100,7 @@ pub fn note_row(note: &Note, track: &Track) -> i32 {
 #[must_use]
 pub fn pitch_row(pitch: f64) -> i32 {
     // Saturating: a pitch off the keyboard stays off it.
-    (MIDDLE_C + pitch - MIDI_MIN).round() as i32
+    (MIDDLE_C + pitch - ROLL_KEY_MIN).round() as i32
 }
 
 /// Opacity a note is drawn at: 0.5 to 1 (the velocity bar tells the rest).

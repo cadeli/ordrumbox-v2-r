@@ -13,8 +13,9 @@ use super::session_song::DragSource;
 use super::session_song_zoom::BarDrag;
 use crate::piano_roll::{NoteGrip, RollSpot};
 use crate::scale::Scale;
+use crate::scroll_thumb::Axis;
 use crate::scroll_thumb::{self, BarSpot, HELD_SHAPE};
-use crate::song_view::{Axis, SongSpot};
+use crate::song_view::SongSpot;
 use crate::ui_input::PointerShape;
 use crate::view::BarHold;
 
@@ -208,8 +209,8 @@ mod tests {
         s.toggle_song_view();
         let layout = s.song_layout(SIZE);
         let rows = s.song_rows();
-        let (start, len) = layout.bar_thumb(&s.song_view_data(&rows, &layout), Axis::Measures);
-        let y = layout.scroll_bar(Axis::Measures).y + 2;
+        let (start, len) = layout.bar_thumb(&s.song_view_data(&rows, &layout), Axis::Horizontal);
+        let y = layout.scroll_bar(Axis::Horizontal).y + 2;
         let shape = |s: &Session, x| s.pointer_shape(SIZE, x, y);
         assert_eq!(shape(&s, start + 1), PointerShape::ResizeHorizontal);
         assert_eq!(shape(&s, start + len - 1), PointerShape::ResizeHorizontal);
