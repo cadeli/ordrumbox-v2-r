@@ -155,8 +155,8 @@ pub const STRIP_CASES: &[StripCase] = &[
         frames: 8192,
         input: (1, 2, 1.0),
         changes: &[(0, |s| {
-            s.delay_time_l = 0.03;
-            s.delay_time_r = 0.03;
+            s.delay_left_seconds = 0.03;
+            s.delay_right_seconds = 0.03;
             s.delay_mode = 0.0;
             s.delay_mix = 0.5;
         })],
@@ -167,8 +167,8 @@ pub const STRIP_CASES: &[StripCase] = &[
         frames: 8192,
         input: (1, 2, 1.0),
         changes: &[(0, |s| {
-            s.delay_time_l = 0.02001;
-            s.delay_time_r = 0.03;
+            s.delay_left_seconds = 0.02001;
+            s.delay_right_seconds = 0.03;
             s.delay_mode = 2.0;
             s.delay_mix = 0.7;
         })],
@@ -216,8 +216,8 @@ pub const STRIP_CASES: &[StripCase] = &[
             s.reverb_damping = 0.4;
             s.reverb_width = 0.9;
             s.reverb_mix = 0.5;
-            s.delay_time_l = 0.025;
-            s.delay_time_r = 0.0375;
+            s.delay_left_seconds = 0.025;
+            s.delay_right_seconds = 0.0375;
             s.delay_mode = 1.0;
             s.delay_mix = 0.4;
             s.volume = 1.5;
@@ -248,8 +248,8 @@ pub const STRIP_CASES: &[StripCase] = &[
                 s.cutoff = 500.0;
                 s.q = 8.0;
                 s.reverb_mix = 0.0;
-                s.delay_time_l = 0.01;
-                s.delay_time_r = 0.01;
+                s.delay_left_seconds = 0.01;
+                s.delay_right_seconds = 0.01;
                 s.delay_mix = 0.6;
             }),
             (40, |s| {
@@ -269,8 +269,8 @@ pub const STRIP_CASES: &[StripCase] = &[
             s.reverb_room = 0.85;
             s.reverb_damping = 0.3;
             s.reverb_mix = 0.5;
-            s.delay_time_l = 0.02;
-            s.delay_time_r = 0.02;
+            s.delay_left_seconds = 0.02;
+            s.delay_right_seconds = 0.02;
             s.delay_mix = 0.5;
             s.cutoff = 15000.0;
         })],

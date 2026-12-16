@@ -6,7 +6,7 @@
 
 use ordrumbox_core::json::{Object, Value};
 use ordrumbox_core::num::clamp;
-use ordrumbox_core::{Issue, refusal};
+use ordrumbox_core::{FilterType, Issue, refusal};
 use ordrumbox_dsp::SynthPatch;
 use ordrumbox_dsp::lfo::Wave;
 use ordrumbox_dsp::slope::{FilterMode, FilterSlope};
@@ -39,8 +39,10 @@ const SYNTH_TRIM: f64 = 0.707_945_784_384_137_9;
 pub const WAVES: [&str; 19] = ordrumbox_dsp::lfo::WAVE_NAMES;
 /// The LFO waves, by code: the first ones of [`WAVES`], those with no width.
 pub const LFO_WAVES: [&str; 5] = ordrumbox_dsp::lfo::LFO_WAVE_NAMES;
-/// The filter types, by code (a strip's and a synth voice's filter mode).
-pub const FILTER_TYPES: [&str; 4] = ["lowpass", "highpass", "bandpass", "notch"];
+/// The filter types, by code (a strip's and a synth voice's filter mode):
+/// the track filter's but its bypass.
+pub const FILTER_TYPES: [&str; 4] =
+    [FilterType::Lowpass.name(), FilterType::Highpass.name(), FilterType::Bandpass.name(), FilterType::Notch.name()];
 /// The sub-oscillator's waves (`vco1.subWave`), by code: the three of [`WAVES`] it plays.
 pub const SUB_WAVES: [&str; 3] = ["sine", "triangle", "square"];
 const SUB_WAVE_CHOICES: [Wave; 3] = [Wave::Sine, Wave::Triangle, Wave::Square];
@@ -60,21 +62,24 @@ pub const UNISON_DETUNE_MAX: f64 = 100.0;
 pub const MASTER_VOLUME_DEFAULT: f64 = 0.8;
 /// What oscillator 2 restarts its cycle with (`vco2.sync`), by code: nothing, or oscillator 1.
 pub const OSC2_SYNCS: [&str; 2] = ["off", "vco1"];
-/// The pitch envelope's offset, semitones, and its decay, seconds: their ranges.
+/// The pitch envelope's offset, semitones: its range.
 pub const PITCH_ENV_AMOUNT_RANGE: (f64, f64) = (-MAX_PITCH_ENV_SEMITONES, MAX_PITCH_ENV_SEMITONES);
+/// The pitch envelope's decay, seconds: its range.
 pub const PITCH_ENV_DECAY_RANGE: (f64, f64) = (0.005, 1.0);
-/// The longest attack, decay and release of an envelope, seconds.
-pub const ATTACK_MAX: f64 = 2.0;
-pub const DECAY_MAX: f64 = 4.0;
-pub const RELEASE_MAX: f64 = 4.0;
-/// The fastest LFO, Hz.
-pub const LFO_FREQ_MAX: f64 = 100.0;
-/// The longest an LFO takes to fade in, seconds.
-pub const LFO_DELAY_MAX: f64 = 4.0;
+/// The longest attack of an envelope.
+pub const ATTACK_MAX_SECONDS: f64 = 2.0;
+/// The longest decay of an envelope.
+pub const DECAY_MAX_SECONDS: f64 = 4.0;
+/// The longest release of an envelope.
+pub const RELEASE_MAX_SECONDS: f64 = 4.0;
+/// The fastest LFO.
+pub const LFO_FREQ_MAX_HZ: f64 = 100.0;
+/// The longest an LFO takes to fade in.
+pub const LFO_DELAY_MAX_SECONDS: f64 = 4.0;
 /// How a track's notes share a voice (`voice.mode`), by code.
 pub const VOICE_MODES: [&str; 3] = ["poly", "mono", "legato"];
-/// The longest glide, seconds.
-pub const GLIDE_MAX: f64 = 2.0;
+/// The longest glide.
+pub const GLIDE_MAX_SECONDS: f64 = 2.0;
 /// How much louder a note at full velocity plays at full accent: half again.
 const ACCENT_LEVEL: f64 = 0.5;
 /// A note above this velocity, once the mix is normalised, plays louder by [`VELOCITY_ACCENT`].
@@ -82,9 +87,11 @@ const ACCENT_VELOCITY: f64 = 0.5;
 const VELOCITY_ACCENT: f64 = 1.25;
 /// A mix quieter than this is not normalised: it would be raised without bound.
 const MIN_MIX_GAIN: f64 = 0.001;
-/// The second filter a preset turns on without saying more: a highpass at 100 Hz.
+/// The second filter a preset turns on without saying more: a highpass,
 pub const FILTER2_TYPE_DEFAULT: &str = "highpass";
+/// at 100 Hz,
 pub const FILTER2_FREQ_DEFAULT: f64 = 100.0;
+/// with this Q.
 pub const FILTER2_Q_DEFAULT: f64 = 0.7;
 /// Where the second filter sits (`filter2.routing`), by code: after the first, or beside it.
 pub const FILTER2_ROUTINGS: [&str; 2] = ["serial", "parallel"];
@@ -520,7 +527,7 @@ mod tests {
         assert_eq!(second.filter2, Some(serial));
         let beside = read(r#"{"filter2":{"routing":"parallel","balance":3}}"#).filter2;
         assert_eq!(beside.map(|f| (f.routing, f.balance)), Some((Filter2Routing::Parallel, 1.0)));
-        assert_eq!((second.voice_mode, second.glide_seconds), (VoiceMode::Legato, GLIDE_MAX));
+        assert_eq!((second.voice_mode, second.glide_seconds), (VoiceMode::Legato, GLIDE_MAX_SECONDS));
         assert_eq!(read(r#"{"filter2":{},"bypassFilter2":true}"#).filter2, None);
         let lfo = read(r#"{"lfo":{"delay":0.5,"retrigger":true}}"#).lfo1;
         assert_eq!((lfo.delay_seconds, lfo.is_retriggered), (0.5, true));

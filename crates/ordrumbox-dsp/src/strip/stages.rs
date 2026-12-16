@@ -80,13 +80,13 @@ impl Strip {
         let mut wet_r = (comb_r * v.width1 + comb_l * v.width2) * v.mix;
         if v.gate_frames > 0.0 {
             // Keyed by the dry input: open on a hit, closed once it has
-            // stayed under the key for `reverb_gate`.
+            // stayed under the key for `reverb_gate_seconds`.
             if l.abs() + r.abs() > GATE_KEY {
-                self.gate_hold = v.gate_frames;
-            } else if self.gate_hold > 0.0 {
-                self.gate_hold -= 1.0;
+                self.gate_hold_frames = v.gate_frames;
+            } else if self.gate_hold_frames > 0.0 {
+                self.gate_hold_frames -= 1.0;
             }
-            let (target, speed) = if self.gate_hold > 0.0 { (1.0, v.gate_open) } else { (0.0, v.gate_close) };
+            let (target, speed) = if self.gate_hold_frames > 0.0 { (1.0, v.gate_open) } else { (0.0, v.gate_close) };
             self.gate_gain += speed * (target - self.gate_gain);
             flush(&mut self.gate_gain);
             wet_l *= self.gate_gain;

@@ -33,7 +33,7 @@ impl Controller {
         let Some(sample) = self.sources.bank.get(index) else { return };
         let start = sample.sample.voice_start(index, semitone_ratio(semitones), 1.0, 0.0);
         // No decay envelope, but for a loop, which only the decay ends.
-        let voice = if sample.sample.looping { start } else { VoiceStart { decay: NO_DECAY_SECONDS, ..start } };
+        let voice = if sample.sample.looping { start } else { VoiceStart { decay_seconds: NO_DECAY_SECONDS, ..start } };
         self.post_preview(single_event_pass(Sound::Sample(voice), Vec::new()));
     }
 
@@ -41,7 +41,7 @@ impl Controller {
     /// through a neutral strip.
     pub fn audition_synth(&mut self, preset: &Value, semitones: f64) {
         let note = SynthNote { ratio: semitone_ratio(semitones), velocity: SYNTH_VELOCITY, pan: 0.0, bpm: SYNTH_BPM };
-        let start = SynthStart { track: 0, patch: 0, length: SYNTH_HOLD_SECONDS, sample: None };
+        let start = SynthStart { track: 0, patch: 0, length_seconds: SYNTH_HOLD_SECONDS, sample: None };
         self.post_preview(single_event_pass(Sound::Synth(start), vec![synth_patch(preset, note)]));
     }
 

@@ -32,10 +32,10 @@ fn sample_voice(track: usize) -> VoiceStart {
         track,
         ratio: 1.0,
         peak: 1.0,
-        decay: 10.0,
+        decay_seconds: 10.0,
         pan: 0.0,
-        delay: 0,
-        length: 0.0,
+        delay_frames: 0,
+        length_seconds: 0.0,
         shape: Default::default(),
     }
 }
@@ -234,7 +234,7 @@ fn choke_render(first: Event, cutting: Option<u8>) -> Vec<f32> {
 /// A synth note of track 0 held a second, in `choke_group`.
 fn synth_choke_note(choke_group: Option<u8>) -> Event {
     Event {
-        sound: Sound::Synth(SynthStart { track: 0, patch: 0, length: 1.0, sample: None }),
+        sound: Sound::Synth(SynthStart { track: 0, patch: 0, length_seconds: 1.0, sample: None }),
         ..choke_note(0, 0, choke_group)
     }
 }
@@ -357,7 +357,7 @@ fn the_live_mix_moves_the_cutoff_and_sends_of_its_tracks_and_leaves_the_rest() {
 /// A note of synth patch 0 on track 0 at `frame`, `length` seconds long.
 fn synth_event(frame: u64, length: f64) -> Event {
     Event {
-        sound: Sound::Synth(SynthStart { track: 0, patch: 0, length, sample: None }),
+        sound: Sound::Synth(SynthStart { track: 0, patch: 0, length_seconds: length, sample: None }),
         mono: false,
         ..sample_event(frame)
     }

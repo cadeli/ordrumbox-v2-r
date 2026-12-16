@@ -129,10 +129,10 @@ fn osc_frequencies(vcos: [Option<&Value>; 3], note_ratio: f64) -> [f64; 3] {
 /// absent from it at its value in `fallback`.
 fn adsr(env: Option<&Value>, fallback: Adsr) -> Adsr {
     Adsr {
-        attack: clamp(number_or(get(env, "attack"), fallback.attack), 0.003, ATTACK_MAX),
-        decay: number_or(get(env, "decay"), fallback.decay).min(DECAY_MAX),
+        attack: clamp(number_or(get(env, "attack"), fallback.attack), 0.003, ATTACK_MAX_SECONDS),
+        decay: number_or(get(env, "decay"), fallback.decay).min(DECAY_MAX_SECONDS),
         sustain: number_or(get(env, "sustain"), fallback.sustain),
-        release: clamp(number_or(get(env, "release"), fallback.release), 0.008, RELEASE_MAX),
+        release: clamp(number_or(get(env, "release"), fallback.release), 0.008, RELEASE_MAX_SECONDS),
     }
 }
 
@@ -157,10 +157,10 @@ fn filter_adsr(filter_env: Option<&Value>, envelope: Adsr) -> Option<Adsr> {
     }
     let base = filter_adsr_default(envelope);
     Some(Adsr {
-        attack: clamp(number_or(get(filter_env, "attack"), base.attack), 0.0, ATTACK_MAX),
-        decay: clamp(number_or(get(filter_env, "decay"), base.decay), 0.0, DECAY_MAX),
+        attack: clamp(number_or(get(filter_env, "attack"), base.attack), 0.0, ATTACK_MAX_SECONDS),
+        decay: clamp(number_or(get(filter_env, "decay"), base.decay), 0.0, DECAY_MAX_SECONDS),
         sustain: clamp(number_or(get(filter_env, "sustain"), base.sustain), 0.0, 1.0),
-        release: clamp(number_or(get(filter_env, "release"), base.release), 0.0, RELEASE_MAX),
+        release: clamp(number_or(get(filter_env, "release"), base.release), 0.0, RELEASE_MAX_SECONDS),
     })
 }
 
@@ -235,7 +235,7 @@ fn synth_lfo(lfo: Option<&Value>, bpm: f64) -> SynthLfo {
     SynthLfo {
         wave: choice(get(lfo, "wave"), &LFO_WAVES, &Wave::LFO),
         freq: sync_to_hz(get(lfo, "sync"), bpm).unwrap_or_else(|| number_or(get(lfo, "freq"), 0.0)),
-        delay_seconds: clamp(number_or(get(lfo, "delay"), 0.0), 0.0, LFO_DELAY_MAX),
+        delay_seconds: clamp(number_or(get(lfo, "delay"), 0.0), 0.0, LFO_DELAY_MAX_SECONDS),
         is_retriggered: get(lfo, "retrigger").is_some_and(Value::is_true),
     }
 }
@@ -334,7 +334,7 @@ fn set_oscillators(patch: &mut SynthPatch, vcos: [Option<&Value>; 3], sub_gain: 
 /// its mode, its glide, its unison layers.
 fn set_voice(patch: &mut SynthPatch, voice: Option<&Value>, unison: Option<&Value>) {
     patch.voice_mode = choice(get(voice, "mode"), &VOICE_MODES, &VoiceMode::ALL);
-    patch.glide_seconds = clamp(number_or(get(voice, "glide"), 0.0), 0.0, GLIDE_MAX);
+    patch.glide_seconds = clamp(number_or(get(voice, "glide"), 0.0), 0.0, GLIDE_MAX_SECONDS);
     patch.unison_count = unison_count(get(unison, "count"));
     patch.unison_detune = clamp(number_or(get(unison, "detune"), 0.0), 0.0, UNISON_DETUNE_MAX);
     patch.unison_spread = clamp(number_or(get(unison, "spread"), 0.0), 0.0, 1.0);

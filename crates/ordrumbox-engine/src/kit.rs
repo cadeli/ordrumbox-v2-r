@@ -126,14 +126,14 @@ impl KitSample {
     #[must_use]
     pub fn shape(&self) -> SampleShape {
         SampleShape {
-            start: ms_to_seconds(self.start_ms),
-            end: self.end_ms.map(ms_to_seconds),
+            start_seconds: ms_to_seconds(self.start_ms),
+            end_seconds: self.end_ms.map(ms_to_seconds),
             reverse: self.reverse,
             looping: self.looping,
-            loop_start: self.loop_start_ms.map(ms_to_seconds),
-            loop_end: self.loop_end_ms.map(ms_to_seconds),
-            attack: ms_to_seconds(self.used_attack_ms()),
-            hold: ms_to_seconds(self.hold_ms),
+            loop_start_seconds: self.loop_start_ms.map(ms_to_seconds),
+            loop_end_seconds: self.loop_end_ms.map(ms_to_seconds),
+            attack_seconds: ms_to_seconds(self.used_attack_ms()),
+            hold_seconds: ms_to_seconds(self.hold_ms),
             gated: self.gated,
         }
     }
@@ -149,10 +149,10 @@ impl KitSample {
             track: 0,
             ratio: ratio * semitone_ratio(self.transpose),
             peak: (velocity * self.gain()) as f32,
-            decay: ms_to_seconds(self.used_decay_ms()),
+            decay_seconds: ms_to_seconds(self.used_decay_ms()),
             pan: 0.0,
-            delay: 0,
-            length: length_seconds as f32,
+            delay_frames: 0,
+            length_seconds: length_seconds as f32,
             shape: self.shape(),
         }
     }
@@ -456,10 +456,10 @@ mod tests {
     fn a_voice_plays_the_sample_at_its_tune_gain_and_decay() {
         let sample = KitSample { transpose: 12.0, gain_db: -6.0, decay_ms: Some(250.0), ..KitSample::default() };
         let start = sample.voice_start(3, 1.5, 0.5, 0.2);
-        assert_eq!((start.sample, start.track, start.pan, start.delay), (3, 0, 0.0, 0));
+        assert_eq!((start.sample, start.track, start.pan, start.delay_frames), (3, 0, 0.0, 0));
         assert!((start.ratio - 3.0).abs() < 1e-12, "an octave up, times 1.5: {}", start.ratio);
         assert!((f64::from(start.peak) - 0.5 * db_to_gain(-6.0)).abs() < 1e-6);
-        assert_eq!((start.decay, start.length), (0.25, 0.2));
+        assert_eq!((start.decay_seconds, start.length_seconds), (0.25, 0.2));
     }
 
     #[test]
@@ -597,9 +597,12 @@ mod tests {
         let back = KitSample::from_json(&shaped.to_json(), "", &mut Vec::new()).unwrap();
         assert_eq!(back, shaped);
         let shape = back.shape();
-        assert_eq!((shape.start, shape.end, shape.attack, shape.hold), (0.02, Some(0.3), 0.001, 0.05));
+        assert_eq!(
+            (shape.start_seconds, shape.end_seconds, shape.attack_seconds, shape.hold_seconds),
+            (0.02, Some(0.3), 0.001, 0.05)
+        );
         assert!(shape.reverse && shape.looping);
-        assert_eq!((shape.loop_start, shape.loop_end), (Some(0.1), Some(0.25)));
+        assert_eq!((shape.loop_start_seconds, shape.loop_end_seconds), (Some(0.1), Some(0.25)));
         assert!(back.extra.get("loop").is_none(), "known keys are not kept as extra ones");
     }
 }

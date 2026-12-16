@@ -289,7 +289,7 @@ mod tests {
         pass.patches.push(ordrumbox_dsp::SynthPatch::default());
         let patch = pass.patches.len() - 1;
         for event in pass.events.iter_mut().filter(|e| e.sound.track() == 1) {
-            event.sound = Sound::Synth(SynthStart { track: 1, patch, length: 0.1, sample: None });
+            event.sound = Sound::Synth(SynthStart { track: 1, patch, length_seconds: 0.1, sample: None });
         }
         let mut variation = LoopVariation::new();
         variation.push(Move::roll(1, 2 * TICK..4 * TICK, 8, 0.5, 1.0));

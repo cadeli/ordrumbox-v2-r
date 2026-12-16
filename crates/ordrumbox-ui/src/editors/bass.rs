@@ -10,7 +10,7 @@ use ordrumbox_core::json::Object;
 use ordrumbox_engine::synth_model as model;
 use ordrumbox_engine::synth_preset::SynthPresets;
 use ordrumbox_engine::synth_preset::tags::Facet;
-use ordrumbox_engine::synth_preset::{DECAY_MAX, GLIDE_MAX};
+use ordrumbox_engine::synth_preset::{DECAY_MAX_SECONDS, GLIDE_MAX_SECONDS};
 
 /// The instrument tag of the presets the panel offers.
 pub const BASS_TAG: &str = "BASS";
@@ -77,7 +77,7 @@ const GLIDE: BassControl = BassControl {
     path: "voice.glide",
     label: "Glide",
     format: Format::Fmt,
-    spec: Spec::knob(0.0, GLIDE_MAX, 0.001, 0.0),
+    spec: Spec::knob(0.0, GLIDE_MAX_SECONDS, 0.001, 0.0),
     unit: "s",
     help: "how long a note takes to slide from the one before it (a mono or legato preset)",
 };
@@ -122,7 +122,7 @@ const DECAY: BassControl = BassControl {
     path: "filterEnv.decay",
     label: "Decay",
     format: Format::Fmt,
-    spec: Spec::knob(0.001, DECAY_MAX, 0.001, 0.2).log_full_travel(),
+    spec: Spec::knob(0.001, DECAY_MAX_SECONDS, 0.001, 0.2).log_full_travel(),
     unit: "s",
     help: "how fast the filter envelope closes the filter after the attack: short, a pluck",
 };

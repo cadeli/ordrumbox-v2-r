@@ -40,9 +40,9 @@ pub fn envelope_level(elapsed: f64, attack: f64, hold: f64, decay: f64) -> f64 {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SampleShape {
     /// Where reading starts, seconds into the sample.
-    pub start: f32,
+    pub start_seconds: f32,
     /// Where reading ends, seconds into the sample; `None`: the sample's end.
-    pub end: Option<f32>,
+    pub end_seconds: Option<f32>,
     /// Read from the end of the region back to its start.
     pub reverse: bool,
     /// Read the region over and over, until the decay ends the voice.
@@ -50,27 +50,27 @@ pub struct SampleShape {
     /// Where the loop starts and ends, seconds into the sample, within the
     /// region; `None`: the region's own start or end. The voice plays from
     /// the region's start (its end, reversed) into the loop, then loops it.
-    pub loop_start: Option<f32>,
-    pub loop_end: Option<f32>,
-    /// Linear rise to the peak, seconds.
-    pub attack: f32,
-    /// Time kept at the peak before the decay, seconds.
-    pub hold: f32,
-    /// Keep the peak until the note ends (`VoiceStart::length`): the decay is then its release.
+    pub loop_start_seconds: Option<f32>,
+    pub loop_end_seconds: Option<f32>,
+    /// Linear rise to the peak.
+    pub attack_seconds: f32,
+    /// Time kept at the peak before the decay.
+    pub hold_seconds: f32,
+    /// Keep the peak until the note ends (`VoiceStart::length_seconds`): the decay is then its release.
     pub gated: bool,
 }
 
 impl Default for SampleShape {
     fn default() -> Self {
         Self {
-            start: 0.0,
-            end: None,
+            start_seconds: 0.0,
+            end_seconds: None,
             reverse: false,
             looping: false,
-            loop_start: None,
-            loop_end: None,
-            attack: ATTACK_SECONDS,
-            hold: 0.0,
+            loop_start_seconds: None,
+            loop_end_seconds: None,
+            attack_seconds: ATTACK_SECONDS,
+            hold_seconds: 0.0,
             gated: false,
         }
     }
@@ -87,14 +87,14 @@ pub struct VoiceStart {
     pub ratio: f64,
     /// Peak level: velocity × sample gain.
     pub peak: f32,
-    /// Decay to -60 dB, in seconds.
-    pub decay: f32,
+    /// Decay to -60 dB.
+    pub decay_seconds: f32,
     /// -1 (left) to 1 (right).
     pub pan: f32,
     /// Frames to wait, within the next rendered block, before the first sample.
-    pub delay: usize,
-    /// How long the note lasts, seconds (only a gated shape reads it).
-    pub length: f32,
+    pub delay_frames: usize,
+    /// How long the note lasts (only a gated shape reads it).
+    pub length_seconds: f32,
     pub shape: SampleShape,
 }
 
@@ -229,18 +229,22 @@ impl SampleVoice {
             return;
         }
         let shape = &params.shape;
-        let attack_frames = (shape.attack.max(0.0) * sample_rate).round().max(1.0) as usize;
+        let attack_frames = (shape.attack_seconds.max(0.0) * sample_rate).round().max(1.0) as usize;
         // A gated voice holds until its note ends, then decays.
-        let held = if shape.gated { shape.hold.max(params.length - shape.attack) } else { shape.hold };
+        let held = if shape.gated {
+            shape.hold_seconds.max(params.length_seconds - shape.attack_seconds)
+        } else {
+            shape.hold_seconds
+        };
         let hold_frames = (held.max(0.0) * sample_rate).round() as usize;
         let frames = buffer.frames() as f64;
         let per_second = f64::from(buffer.sample_rate());
         let frame_of = |seconds: f32| f64::from(seconds) * per_second;
         let points = Points {
-            start: frame_of(shape.start),
-            end: shape.end.map(frame_of),
-            loop_start: shape.loop_start.map(frame_of),
-            loop_end: shape.loop_end.map(frame_of),
+            start: frame_of(shape.start_seconds),
+            end: shape.end_seconds.map(frame_of),
+            loop_start: shape.loop_start_seconds.map(frame_of),
+            loop_end: shape.loop_end_seconds.map(frame_of),
         };
         let region = Region::resolve(points, frames, Grid::FRAMES);
         let (low, high, loop_low, loop_high) = (region.start, region.end, region.loop_start, region.loop_end);
@@ -251,7 +255,7 @@ impl SampleVoice {
             (true, false) => (low, loop_high),
             (true, true) => (loop_low, high),
         };
-        let decay_frames = (params.decay.max(MIN_DECAY_SECONDS) * sample_rate).round().max(1.0) as usize;
+        let decay_frames = (params.decay_seconds.max(MIN_DECAY_SECONDS) * sample_rate).round().max(1.0) as usize;
         *self = Self {
             stage: Stage::Attack,
             sample: params.sample,
@@ -273,7 +277,7 @@ impl SampleVoice {
             decay_frames,
             release_factor: 1.0,
             pan: if buffer.is_stereo() { stereo_panner(params.pan) } else { mono_panner(params.pan) },
-            delay: params.delay,
+            delay: params.delay_frames,
             serial,
         };
     }
@@ -469,10 +473,10 @@ mod tests {
             track: 0,
             ratio: 1.0,
             peak: 1.0,
-            decay: 0.1,
+            decay_seconds: 0.1,
             pan: 0.0,
-            delay: 0,
-            length: 0.0,
+            delay_frames: 0,
+            length_seconds: 0.0,
             shape: SampleShape::default(),
         }
     }
@@ -502,7 +506,7 @@ mod tests {
     fn delay_and_ratio() {
         let buffer = ones(10);
         let mut voice = SampleVoice::default();
-        voice.start(&VoiceStart { ratio: 2.0, delay: 3, decay: 10.0, ..params() }, &buffer, RATE, 1);
+        voice.start(&VoiceStart { ratio: 2.0, delay_frames: 3, decay_seconds: 10.0, ..params() }, &buffer, RATE, 1);
         let (l, _) = render(&mut voice, &buffer, 20);
         assert_eq!(&l[..4], &[0.0; 4]);
         assert!(l[4] > 0.0);
@@ -523,7 +527,7 @@ mod tests {
     fn release_fades_in_15_ms() {
         let buffer = ones(1000);
         let mut voice = SampleVoice::default();
-        voice.start(&VoiceStart { decay: 10.0, ..params() }, &buffer, RATE, 1);
+        voice.start(&VoiceStart { decay_seconds: 10.0, ..params() }, &buffer, RATE, 1);
         render(&mut voice, &buffer, 10);
         voice.release(RATE);
         let (l, _) = render(&mut voice, &buffer, 30);
@@ -536,14 +540,19 @@ mod tests {
     }
 
     fn shaped(shape: SampleShape) -> VoiceStart {
-        VoiceStart { decay: 10.0, shape: SampleShape { attack: 0.001, ..shape }, ..params() }
+        VoiceStart { decay_seconds: 10.0, shape: SampleShape { attack_seconds: 0.001, ..shape }, ..params() }
     }
 
     #[test]
     fn start_and_end_cut_the_region() {
         let buffer = ramp(100);
         let mut voice = SampleVoice::default();
-        voice.start(&shaped(SampleShape { start: 0.02, end: Some(0.04), ..SampleShape::default() }), &buffer, RATE, 1);
+        voice.start(
+            &shaped(SampleShape { start_seconds: 0.02, end_seconds: Some(0.04), ..SampleShape::default() }),
+            &buffer,
+            RATE,
+            1,
+        );
         let (l, _) = render(&mut voice, &buffer, 60);
         assert!(l[0] == 0.0 && l[1] > 0.0, "the first read frame is frame 20, not 0");
         assert_eq!(l[21], 0.0, "stops at the end, after 20 frames");
@@ -555,7 +564,7 @@ mod tests {
         let buffer = ramp(100);
         let mut voice = SampleVoice::default();
         voice.start(
-            &shaped(SampleShape { end: Some(0.05), reverse: true, ..SampleShape::default() }),
+            &shaped(SampleShape { end_seconds: Some(0.05), reverse: true, ..SampleShape::default() }),
             &buffer,
             RATE,
             1,
@@ -591,7 +600,12 @@ mod tests {
     #[test]
     fn a_loop_inside_the_region_plays_its_way_in_then_loops() {
         let (loop_start, loop_end) = (Some(0.06), Some(0.08));
-        let shape = SampleShape { looping: true, loop_start, loop_end, ..SampleShape::default() };
+        let shape = SampleShape {
+            looping: true,
+            loop_start_seconds: loop_start,
+            loop_end_seconds: loop_end,
+            ..SampleShape::default()
+        };
         let read = read_positions(shape, 600);
         assert!((read[10] - 10.0).abs() < 1e-3 && (read[50] - 50.0).abs() < 1e-3, "from the start: {read:?}");
         let looped = &read[100..];
@@ -609,11 +623,11 @@ mod tests {
     fn loop_points_are_kept_inside_the_region() {
         // A loop end past the region's end, a loop start before its start.
         let shape = SampleShape {
-            start: 0.02,
-            end: Some(0.05),
+            start_seconds: 0.02,
+            end_seconds: Some(0.05),
             looping: true,
-            loop_start: Some(0.0),
-            loop_end: Some(0.09),
+            loop_start_seconds: Some(0.0),
+            loop_end_seconds: Some(0.09),
             ..SampleShape::default()
         };
         let read = read_positions(shape, 400);
@@ -626,8 +640,8 @@ mod tests {
     fn hold_keeps_the_peak_before_the_decay() {
         let buffer = ones(1000);
         let mut voice = SampleVoice::default();
-        let shape = SampleShape { hold: 0.1, ..SampleShape::default() };
-        voice.start(&VoiceStart { decay: 0.1, shape, ..params() }, &buffer, RATE, 1);
+        let shape = SampleShape { hold_seconds: 0.1, ..SampleShape::default() };
+        voice.start(&VoiceStart { decay_seconds: 0.1, shape, ..params() }, &buffer, RATE, 1);
         let (l, _) = render(&mut voice, &buffer, 300);
         let center = center();
         assert!((l[50] / center - 1.0).abs() < 1e-3 && (l[100] / center - 1.0).abs() < 1e-3, "{} {}", l[50], l[100]);
@@ -639,7 +653,7 @@ mod tests {
         let buffer = ones(100);
         let mut voice = SampleVoice::default();
         let shape = SampleShape { gated: true, looping: true, ..SampleShape::default() };
-        voice.start(&VoiceStart { decay: 0.1, length: 0.3, shape, ..params() }, &buffer, RATE, 1);
+        voice.start(&VoiceStart { decay_seconds: 0.1, length_seconds: 0.3, shape, ..params() }, &buffer, RATE, 1);
         let (l, _) = render(&mut voice, &buffer, 600);
         let center = center();
         assert!((l[290] / center - 1.0).abs() < 1e-3, "still at the peak just before the note ends: {}", l[290]);

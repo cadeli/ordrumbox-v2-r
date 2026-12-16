@@ -2,7 +2,7 @@
 
 use super::TrackView;
 use super::generation_tab::{generation_tab, tallest_tab_bottom};
-use super::tables::{DECAY_KEY, DEFAULT_DECAY, KNOB_BAR, Prop};
+use super::tables::{DECAY_KEY, KNOB_BAR, Prop};
 use super::tabs::{fx_tab, lfo_tab, loop_tab, sound_tab};
 use super::values::{EditorState, has_lfo, moved_value, number};
 use crate::canvas::{fit, text_width};
@@ -13,6 +13,7 @@ use crate::panel::{EditorTab, Id, Item, KNOB_SIZE, Kind, Rect, Step, label_width
 use crate::scale::Scale;
 use crate::theme;
 use ordrumbox_core::Track;
+use ordrumbox_engine::kit::DEFAULT_DECAY_MS;
 
 // ─── Layout ──────────────────────────────────────────────────────────────────
 
@@ -332,7 +333,7 @@ pub fn track_editor(view: &TrackView, state: &EditorState, area: Rect, scale: Sc
         .iter()
         .map(|(p, unit)| {
             if p.key == DECAY_KEY {
-                let spec = value_spec(p, DEFAULT_DECAY, true).log();
+                let spec = value_spec(p, DEFAULT_DECAY_MS, true).log();
                 (Id::Decay, Kind::labelled_value(spec, view.decay, p.label, p.format.value(view.decay, unit), false))
             } else {
                 let value = lfo_now(p.key).unwrap_or_else(|| number(track, p.key));

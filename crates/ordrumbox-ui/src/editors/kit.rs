@@ -1,13 +1,14 @@
 //! The kit editor's controls as panel items, and the playback controls of a
 //! sample it shares with the track editor.
 
-use super::tables::DEFAULT_ATTACK;
-use super::tables::{KIT_KNOBS, SHAPE_KNOBS, SHAPE_RANGES, SHAPE_SLOTS, SHAPE_SWITCHES};
+use super::tables::{KIT_KNOBS, SHAPE_KNOBS, SHAPE_SLOTS, SHAPE_SWITCHES};
 use super::{KitControls, Shape};
 use crate::control::{Format, Spec};
 use crate::panel::{Id, Item, Kind, Rect};
 use crate::scale::Scale;
+use ordrumbox_engine::kit::DEFAULT_ATTACK_MS;
 use ordrumbox_engine::kit::edit::SampleField;
+use ordrumbox_engine::kit::edit::{ATTACK_RANGE, HOLD_RANGE};
 
 use super::layout::*;
 
@@ -74,8 +75,8 @@ fn shape_knobs(shape: &Shape, knob_id: IdOf) -> Vec<Knob> {
                 SampleField::End => (shape.end_ms, Spec::knob(0.0, length, step, length)),
                 SampleField::LoopStart => (shape.loop_start_ms, Spec::knob(0.0, length, step, 0.0)),
                 SampleField::LoopEnd => (shape.loop_end_ms, Spec::knob(0.0, length, step, length)),
-                SampleField::Attack => (shape.attack_ms, Spec::knob(0.0, SHAPE_RANGES.0, step, DEFAULT_ATTACK)),
-                SampleField::Hold => (shape.hold_ms, Spec::knob(0.0, SHAPE_RANGES.1, step, 0.0)),
+                SampleField::Attack => (shape.attack_ms, Spec::knob(0.0, ATTACK_RANGE.1, step, DEFAULT_ATTACK_MS)),
+                SampleField::Hold => (shape.hold_ms, Spec::knob(0.0, HOLD_RANGE.1, step, 0.0)),
                 // The kit's knobs and the switches: `kit_controls`, `shape_switches`.
                 SampleField::Gain
                 | SampleField::Transpose

@@ -56,7 +56,7 @@ pub fn add_clicks(pass: &mut Pass, grid_tick: u64) {
             sound: Sound::Synth(SynthStart {
                 track: strip,
                 patch: patch_base + usize::from(!accent),
-                length: CLICK_SECONDS,
+                length_seconds: CLICK_SECONDS,
                 sample: None,
             }),
             mono: false,

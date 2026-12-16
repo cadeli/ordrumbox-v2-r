@@ -14,7 +14,8 @@ use ordrumbox_core::track::{
     MIN_FILTER_Q,
 };
 use ordrumbox_core::{DelayType, FilterType, Groove, LineSeed, Note, ReverbType, SaturationType};
-use ordrumbox_engine::kit::edit::{ATTACK_RANGE, DECAY_RANGE, GAIN_RANGE, HOLD_RANGE, TRANSPOSE_RANGE};
+use ordrumbox_engine::kit::DEFAULT_DECAY_MS;
+use ordrumbox_engine::kit::edit::{DECAY_RANGE, GAIN_RANGE, TRANSPOSE_RANGE};
 use ordrumbox_logic::generate;
 
 /// An effect: the setting its on / off button reads and writes, its name,
@@ -329,9 +330,6 @@ pub const KNOB_BAR: [(Prop, &str); 4] = [
 /// The knob bar's decay: not a field of the track, but its sample's decay.
 pub const DECAY_KEY: &str = "decay";
 
-/// Decay a double-click restores (the knob bar's default).
-pub const DEFAULT_DECAY: f64 = ordrumbox_engine::kit::DEFAULT_DECAY_MS;
-
 /// Generation tab, shown while auto is off.
 pub const GENERATION_MANUAL: [Prop; 3] = [
     prop("hitVariation", "Hit Variation", 0.0, 100.0, 1.0, Format::Chance),
@@ -476,10 +474,10 @@ pub const LENGTH_KEY: &str = "lengthSteps";
 
 /// The longest note the lane sets, in steps: its bars are linear, and a
 /// longer note fills its bar (the knob and the piano roll set it).
-pub const MAX_LENGTH_LANE: f64 = 16.0;
+pub const MAX_LENGTH_LANE_STEPS: f64 = 16.0;
 
 /// The lane's length: the knob's, on a shorter linear range.
-const LENGTH_LANE: Prop = prop(LENGTH_KEY, "Length", MIN_EDIT_LENGTH_STEPS, MAX_LENGTH_LANE, 0.25, Format::Fmt);
+const LENGTH_LANE: Prop = prop(LENGTH_KEY, "Length", MIN_EDIT_LENGTH_STEPS, MAX_LENGTH_LANE_STEPS, 0.25, Format::Fmt);
 
 /// Whether the knob of `prop` turns on a logarithmic scale: the length's,
 /// whose range spans twelve octaves.
@@ -553,7 +551,12 @@ pub const KIT_KNOBS: [(SampleField, Prop, &str, f64); 3] = [
         "st",
         0.0,
     ),
-    (SampleField::Decay, prop("decay", "Decay", DECAY_RANGE.0, DECAY_RANGE.1, 10.0, Format::Millis), "", DEFAULT_DECAY),
+    (
+        SampleField::Decay,
+        prop("decay", "Decay", DECAY_RANGE.0, DECAY_RANGE.1, 10.0, Format::Millis),
+        "",
+        DEFAULT_DECAY_MS,
+    ),
 ];
 
 /// The playback knobs of a sample, in rows of [`SHAPE_SLOTS`]: field, label, step (the
@@ -569,12 +572,6 @@ pub const SHAPE_KNOBS: [(SampleField, &str, f64); 6] = [
 
 /// Knobs in a row of the playback knobs.
 pub const SHAPE_SLOTS: usize = 4;
-
-/// The longest a knob sets the attack and the hold, ms.
-pub const SHAPE_RANGES: (f64, f64) = (ATTACK_RANGE.1, HOLD_RANGE.1);
-
-/// Attack a double-click restores, ms (the voice's own).
-pub const DEFAULT_ATTACK: f64 = ordrumbox_engine::kit::DEFAULT_ATTACK_MS;
 
 /// The playback switches of a sample: field, label.
 pub const SHAPE_SWITCHES: [(SampleField, &str); 3] =

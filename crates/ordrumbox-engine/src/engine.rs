@@ -45,7 +45,9 @@ const IDLE_LEVEL: f32 = 1e-6;
 /// ...for this long (longer than the longest delay) is not processed until
 /// its input comes back.
 const IDLE_SECONDS: f32 = 2.5;
-const _: () = assert!(IDLE_SECONDS > StripSettings::MAX.delay_time_l && IDLE_SECONDS > StripSettings::MAX.delay_time_r);
+const _: () = assert!(
+    IDLE_SECONDS > StripSettings::MAX.delay_left_seconds && IDLE_SECONDS > StripSettings::MAX.delay_right_seconds
+);
 
 /// Notes played live (MIDI in) one block can hold; more are not played.
 pub const LIVE_NOTES: usize = 256;

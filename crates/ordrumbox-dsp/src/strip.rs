@@ -57,9 +57,9 @@ const CLIP_DRIVE_DB: f64 = 18.0;
 /// The hard clipper's ceiling: −3 dBFS, the peak of a kit sample, so the
 /// clipper adds density, not peak level.
 const CLIP_CEILING: f64 = 0.707_945_784_384_137_9;
-/// Longest delay the line holds, seconds: the `delay_time_*` range and a
+/// Longest delay the line holds, seconds: the `delay_*_seconds` range and a
 /// tenth of a second more (`as` widens an `f32`: exact).
-const DELAY_SECONDS: f64 = StripSettings::MAX.delay_time_l as f64 + 0.1;
+const DELAY_SECONDS: f64 = StripSettings::MAX.delay_left_seconds as f64 + 0.1;
 /// The delay line is sized for 2.1 s at 48 kHz at least, whatever the rate.
 const DELAY_MIN_RATE: f64 = 48_000.0;
 
@@ -103,15 +103,15 @@ audio_params! {
         reverb_on = 1.0, 0.0, 1.0;
         reverb_mix = 0.0, 0.0, 1.0;
         /// Seconds before the reverb's input enters it.
-        reverb_predelay = 0.0, 0.0, 0.1;
+        reverb_predelay_seconds = 0.0, 0.0, 0.1;
         /// Spread of a spring (allpass coefficient), 0 none.
         reverb_dispersion = 0.0, 0.0, 0.9;
         /// Seconds the reverb stays open after its input falls under the
         /// gate's key, then it closes (gated reverb); 0 no gate.
-        reverb_gate = 0.0, 0.0, 1.0;
+        reverb_gate_seconds = 0.0, 0.0, 1.0;
         /// Delay times, seconds.
-        delay_time_l = 0.25, 0.0, 2.0;
-        delay_time_r = 0.25, 0.0, 2.0;
+        delay_left_seconds = 0.25, 0.0, 2.0;
+        delay_right_seconds = 0.25, 0.0, 2.0;
         delay_feedback = 0.4, 0.0, 0.99;
         /// 0 skips the delay (the `none` delay type), 1 lets `delay_mix` through.
         delay_on = 1.0, 0.0, 1.0;
@@ -121,7 +121,7 @@ audio_params! {
         /// Coefficient of the one-pole lowpass in the feedback: lower is darker.
         delay_tone = 0.5, 0.05, 1.0;
         /// Depth of the tape wow, seconds of delay time.
-        delay_wow = 0.0, 0.0, 0.005;
+        delay_wow_seconds = 0.0, 0.0, 0.005;
         /// 1 feeds the mono sum into the left line only (a ping-pong starts
         /// on the left), 0 each side into its line.
         delay_mono_in = 0.0, 0.0, 1.0;
@@ -158,7 +158,7 @@ pub struct Strip {
     predelay: DelayLine,
     dispersion: [Dispersion; DISPERSION_STAGES],
     /// Frames the gate stays open, and its gain.
-    gate_hold: f64,
+    gate_hold_frames: f64,
     gate_gain: f64,
     delay_l: DelayLine,
     delay_r: DelayLine,
@@ -195,7 +195,7 @@ impl Strip {
             allpass_r: ALLPASS_TUNINGS_R.map(|len| Allpass::new(tuned(len))),
             predelay: DelayLine::new((PREDELAY_SECONDS * sample_rate).ceil() as usize + 2),
             dispersion: [Dispersion::default(); DISPERSION_STAGES],
-            gate_hold: 0.0,
+            gate_hold_frames: 0.0,
             gate_gain: 0.0,
             delay_l: DelayLine::new(delay_len),
             delay_r: DelayLine::new(delay_len),
@@ -451,7 +451,7 @@ mod tests {
         let reverb = StripSettings { filter_on: 0.0, reverb_mix: 1.0, ..StripSettings::default() };
         let first =
             |settings: &StripSettings| run(settings, &input).0[1..].iter().position(|s| s.abs() > 1e-6).unwrap();
-        let late = first(&StripSettings { reverb_predelay: 0.02, ..reverb });
+        let late = first(&StripSettings { reverb_predelay_seconds: 0.02, ..reverb });
         assert_eq!(late - first(&reverb), 960);
     }
 
@@ -473,7 +473,7 @@ mod tests {
         let reverb = StripSettings { reverb_room: 0.9, reverb_mix: 1.0, ..StripSettings::default() };
         let tail =
             |settings: &StripSettings| run(settings, &input).0[24_000..].iter().fold(0.0f32, |m, s| m.max(s.abs()));
-        let gated = StripSettings { reverb_gate: 0.25, ..reverb };
+        let gated = StripSettings { reverb_gate_seconds: 0.25, ..reverb };
         assert!(tail(&reverb) > 1e-3);
         assert!(tail(&gated) < 1e-6, "{}", tail(&gated));
     }
@@ -483,8 +483,8 @@ mod tests {
         let mut input = vec![0.0; 3000];
         input[0] = 1.0;
         let settings = StripSettings {
-            delay_time_l: 0.01,
-            delay_time_r: 0.01,
+            delay_left_seconds: 0.01,
+            delay_right_seconds: 0.01,
             delay_mode: 2.0,
             delay_mono_in: 1.0,
             delay_feedback: 0.9,
@@ -593,8 +593,12 @@ mod tests {
     fn delay_repeats_after_its_time() {
         let mut input = vec![0.0; 2000];
         input[0] = 1.0;
-        let settings =
-            StripSettings { delay_time_l: 0.01, delay_time_r: 0.01, delay_mix: 1.0, ..StripSettings::default() };
+        let settings = StripSettings {
+            delay_left_seconds: 0.01,
+            delay_right_seconds: 0.01,
+            delay_mix: 1.0,
+            ..StripSettings::default()
+        };
         let (l, _) = run(&settings, &input);
         let echo = loudest(&l[..600], 400);
         assert!((479..=482).contains(&echo), "echo at {echo}");
@@ -604,7 +608,7 @@ mod tests {
     fn a_delay_of_zero_repeats_at_once_not_after_the_whole_line() {
         let mut input = vec![0.0; 2000];
         input[0] = 1.0;
-        let dry = StripSettings { delay_time_l: 0.0, delay_time_r: 0.0, ..StripSettings::default() };
+        let dry = StripSettings { delay_left_seconds: 0.0, delay_right_seconds: 0.0, ..StripSettings::default() };
         let wet = StripSettings { delay_mix: 1.0, ..dry };
         let (dry, wet) = (run(&dry, &input).0, run(&wet, &input).0);
         let echo: Vec<f32> = wet.iter().zip(&dry).map(|(w, d)| w - d).collect();

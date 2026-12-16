@@ -8,8 +8,9 @@ use ordrumbox_core::json::{Object, Value};
 use super::implicit::switch_on;
 use super::{Meta, meta, number, set, time};
 use crate::synth_preset::{
-    self, ATTACK_MAX, DECAY_MAX, FILTER_ENV_STAGES, FILTER2_BALANCE_DEFAULT, FILTER2_FREQ_DEFAULT, FILTER2_Q_DEFAULT,
-    FILTER2_TYPE_DEFAULT, GLIDE_MAX, LFO_DELAY_MAX, NOISE_RATE_RANGE, RELEASE_MAX,
+    self, ATTACK_MAX_SECONDS, DECAY_MAX_SECONDS, FILTER_ENV_STAGES, FILTER2_BALANCE_DEFAULT, FILTER2_FREQ_DEFAULT,
+    FILTER2_Q_DEFAULT, FILTER2_TYPE_DEFAULT, GLIDE_MAX_SECONDS, LFO_DELAY_MAX_SECONDS, NOISE_RATE_RANGE,
+    RELEASE_MAX_SECONDS,
 };
 use ordrumbox_dsp::synth::{WIDTH_MAX, WIDTH_MIN};
 
@@ -66,10 +67,10 @@ pub const EXTRA_METAS: [Meta; 16] = [
         label: Some("Rate"),
         ..meta("noise.rate", NOISE_RATE_RANGE.0, NOISE_RATE_RANGE.1, 1.0, "Hz")
     },
-    time("filterEnv.attack", ATTACK_MAX),
-    time("filterEnv.decay", DECAY_MAX),
+    time("filterEnv.attack", ATTACK_MAX_SECONDS),
+    time("filterEnv.decay", DECAY_MAX_SECONDS),
     meta("filterEnv.sustain", 0.0, 1.0, 0.01, ""),
-    time("filterEnv.release", RELEASE_MAX),
+    time("filterEnv.release", RELEASE_MAX_SECONDS),
     Meta {
         log: true,
         default: FILTER2_FREQ_DEFAULT,
@@ -80,9 +81,9 @@ pub const EXTRA_METAS: [Meta; 16] = [
         ..meta("filter2.Q", ordrumbox_dsp::SYNTH_MIN_Q, ordrumbox_dsp::SYNTH_MAX_Q, 0.1, "")
     },
     Meta { default: FILTER2_BALANCE_DEFAULT, ..meta("filter2.balance", 0.0, 1.0, 0.01, "") },
-    Meta { label: Some("Delay"), ..meta("lfo.delay", 0.0, LFO_DELAY_MAX, 0.01, "s") },
-    Meta { label: Some("Delay"), ..meta("lfo2.delay", 0.0, LFO_DELAY_MAX, 0.01, "s") },
-    Meta { label: Some("Glide"), ..meta("voice.glide", 0.0, GLIDE_MAX, 0.001, "s") },
+    Meta { label: Some("Delay"), ..meta("lfo.delay", 0.0, LFO_DELAY_MAX_SECONDS, 0.01, "s") },
+    Meta { label: Some("Delay"), ..meta("lfo2.delay", 0.0, LFO_DELAY_MAX_SECONDS, 0.01, "s") },
+    Meta { label: Some("Glide"), ..meta("voice.glide", 0.0, GLIDE_MAX_SECONDS, 0.001, "s") },
     Meta { label: Some("Accent"), ..meta("voice.accent", 0.0, 1.0, 0.01, "") },
 ];
 

@@ -127,7 +127,7 @@ impl ReverbBlock {
         let damping = f64::from(s.reverb_damping) * REVERB_DAMPING_SCALE;
         let width = f64::from(s.reverb_width);
         Some(Self {
-            predelay_frames: f64::from(s.reverb_predelay) * sample_rate,
+            predelay_frames: f64::from(s.reverb_predelay_seconds) * sample_rate,
             dispersion: f64::from(s.reverb_dispersion),
             room: f64::from(s.reverb_room) * REVERB_ROOM_SCALE + REVERB_ROOM_OFFSET,
             damping,
@@ -135,7 +135,7 @@ impl ReverbBlock {
             width1: width * 0.5 + 0.5,
             width2: (1.0 - width) * 0.5,
             mix,
-            gate_frames: f64::from(s.reverb_gate) * sample_rate,
+            gate_frames: f64::from(s.reverb_gate_seconds) * sample_rate,
             gate_open: pole_step(GATE_OPEN_SECONDS, sample_rate),
             gate_close: pole_step(GATE_CLOSE_SECONDS, sample_rate),
         })
@@ -202,9 +202,9 @@ impl DelayBlock {
             mix,
             feedback: f64::from(s.delay_feedback),
             tone: f64::from(s.delay_tone),
-            time_l_frames: f64::from(s.delay_time_l) * sample_rate,
-            time_r_frames: f64::from(s.delay_time_r) * sample_rate,
-            wow_frames: f64::from(s.delay_wow) * sample_rate,
+            time_l_frames: f64::from(s.delay_left_seconds) * sample_rate,
+            time_r_frames: f64::from(s.delay_right_seconds) * sample_rate,
+            wow_frames: f64::from(s.delay_wow_seconds) * sample_rate,
         }
     }
 }

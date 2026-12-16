@@ -13,7 +13,9 @@ use ordrumbox_dsp::slope;
 use ordrumbox_dsp::synth::FM_ALGORITHM_MAX;
 use ordrumbox_dsp::synth::patch::{MATRIX_SIZE, MatrixTarget, PITCH_ENV_DECAY_DEFAULT};
 
-use crate::synth_preset::{ATTACK_MAX, DECAY_MAX, LFO_FREQ_MAX, OCTAVE_RANGE, RELEASE_MAX, UNISON_DETUNE_MAX};
+use crate::synth_preset::{
+    ATTACK_MAX_SECONDS, DECAY_MAX_SECONDS, LFO_FREQ_MAX_HZ, OCTAVE_RANGE, RELEASE_MAX_SECONDS, UNISON_DETUNE_MAX,
+};
 use crate::synth_preset::{FILTER_TYPES, MATRIX_SOURCES, NOISE_MODES, OSC2_SYNCS, OSCILLATORS, WAVES};
 use crate::synth_preset::{MATRIX_SOURCE_OFF, MATRIX_TARGET_OFF, MatrixField, bypass_flag, is_flagged};
 use crate::synth_preset::{PITCH_ENV_AMOUNT_RANGE, PITCH_ENV_DECAY_RANGE};
@@ -115,8 +117,8 @@ pub const METAS: [Meta; 32] = [
     meta("filter.Q", ordrumbox_dsp::SYNTH_MIN_Q, ordrumbox_dsp::SYNTH_MAX_Q, 0.1, ""),
     meta("filter.drive", 0.0, 1.0, 0.01, ""),
     Meta { label: Some("Env"), ..meta("filterEnv.filterEnvelopeAmount", 0.0, 1.0, 0.01, "") },
-    Meta { log: true, ..meta("lfo.freq", LFO_FREQ_MIN, LFO_FREQ_MAX, 0.01, "Hz") },
-    Meta { log: true, ..meta("lfo2.freq", LFO_FREQ_MIN, LFO_FREQ_MAX, 0.01, "Hz") },
+    Meta { log: true, ..meta("lfo.freq", LFO_FREQ_MIN, LFO_FREQ_MAX_HZ, 0.01, "Hz") },
+    Meta { log: true, ..meta("lfo2.freq", LFO_FREQ_MIN, LFO_FREQ_MAX_HZ, 0.01, "Hz") },
     meta("noise.mix", 0.0, 1.0, 0.01, ""),
     Meta {
         log: true,
@@ -128,17 +130,17 @@ pub const METAS: [Meta; 32] = [
     Meta { label: Some("Layers"), ..meta("unison.count", 1.0, ordrumbox_dsp::synth::MAX_UNISON as f64, 1.0, "") },
     meta("unison.detune", 0.0, UNISON_DETUNE_MAX, 1.0, "ct"),
     meta("unison.spread", 0.0, 1.0, 0.01, ""),
-    time("envelope.attack", ATTACK_MAX),
-    time("envelope.decay", DECAY_MAX),
+    time("envelope.attack", ATTACK_MAX_SECONDS),
+    time("envelope.decay", DECAY_MAX_SECONDS),
     meta("envelope.sustain", 0.0, 1.0, 0.01, ""),
-    time("envelope.release", RELEASE_MAX),
-    time("modEnvelope.attack", ATTACK_MAX),
-    time("modEnvelope.decay", DECAY_MAX),
+    time("envelope.release", RELEASE_MAX_SECONDS),
+    time("modEnvelope.attack", ATTACK_MAX_SECONDS),
+    time("modEnvelope.decay", DECAY_MAX_SECONDS),
     meta("modEnvelope.sustain", 0.0, 1.0, 0.01, ""),
 ];
 
 /// `modEnvelope.release`.
-const MOD_RELEASE: Meta = time("modEnvelope.release", RELEASE_MAX);
+const MOD_RELEASE: Meta = time("modEnvelope.release", RELEASE_MAX_SECONDS);
 
 /// The slowest LFO a knob sets, Hz (0, which a preset may hold, is still).
 const LFO_FREQ_MIN: f64 = 0.01;

@@ -64,7 +64,7 @@ const TAPE_TONE: f32 = 0.3;
 #[must_use]
 pub fn delay_beats_used(beats: f64, bpm: f64) -> f64 {
     // The longest delay the strip holds, seconds: its `delay_time_*` range.
-    let max_seconds = f64::from(StripSettings::MAX.delay_time_l);
+    let max_seconds = f64::from(StripSettings::MAX.delay_left_seconds);
     let mut used = beats;
     while used > 0.0 && beat_seconds(bpm) * used > max_seconds {
         used /= 2.0;
@@ -145,9 +145,9 @@ pub fn strip_settings(track: &Track, bpm: f64) -> StripSettings {
     s.reverb_room = p.room;
     s.reverb_damping = p.damping;
     s.reverb_width = p.width;
-    s.reverb_predelay = p.predelay;
+    s.reverb_predelay_seconds = p.predelay;
     s.reverb_dispersion = p.dispersion;
-    s.reverb_gate = p.gate;
+    s.reverb_gate_seconds = p.gate;
     if track.reverb_type == ReverbType::None {
         s.reverb_on = switch_value(false);
         s.reverb_mix = 0.0;
@@ -170,7 +170,7 @@ pub fn strip_settings(track: &Track, bpm: f64) -> StripSettings {
         }
         DelayType::Tape => {
             set_delay(&mut s, track, bpm, amount, DelayMode::Tape);
-            s.delay_wow = TAPE_WOW_SECONDS;
+            s.delay_wow_seconds = TAPE_WOW_SECONDS;
             s.delay_tone = TAPE_TONE;
         }
         DelayType::PingPong => {
@@ -199,8 +199,8 @@ fn set_delay(s: &mut StripSettings, track: &Track, bpm: f64, amount: f64, mode: 
     let defaults = Track::default();
     let beats = finite_or(track.delay_beats, defaults.delay_beats);
     let seconds = (beat_seconds(bpm) * delay_beats_used(beats, bpm)) as f32;
-    s.delay_time_l = seconds;
-    s.delay_time_r = seconds;
+    s.delay_left_seconds = seconds;
+    s.delay_right_seconds = seconds;
     s.delay_mode = f32::from(mode.code());
     s.delay_mix = amount as f32;
     s.delay_feedback = finite_or(track.delay_feedback, defaults.delay_feedback).clamp(0.0, 0.95) as f32;
@@ -460,14 +460,14 @@ mod tests {
     fn delay_follows_the_tempo() {
         let track = Track { delay_type: DelayType::PingPong, delay_beats: 0.5, delay_mix: 0.4, ..Track::default() };
         let s = strip_settings(&track, 120.0);
-        assert_eq!((s.delay_time_l, s.delay_time_r, s.delay_mode, s.delay_mix), (0.25, 0.25, 2.0, 0.4));
+        assert_eq!((s.delay_left_seconds, s.delay_right_seconds, s.delay_mode, s.delay_mix), (0.25, 0.25, 2.0, 0.4));
         assert_eq!((s.delay_mono_in, s.delay_feedback), (1.0, 0.4));
     }
 
     #[test]
     fn a_delay_without_amount_is_set_up_silent_and_none_is_off() {
         let silent = strip_settings(&Track { delay_beats: 0.5, delay_mix: 0.0, ..Track::default() }, 120.0);
-        assert_eq!((silent.delay_on, silent.delay_mix, silent.delay_time_l), (1.0, 0.0, 0.25));
+        assert_eq!((silent.delay_on, silent.delay_mix, silent.delay_left_seconds), (1.0, 0.0, 0.25));
         let none =
             Track { delay_type: DelayType::None, reverb_type: ReverbType::None, delay_mix: 0.5, ..Track::default() };
         let none = strip_settings(&none, 120.0);
@@ -507,8 +507,8 @@ mod tests {
             strip_settings(&track, 120.0)
         };
         let (slap, tape, ping_pong) = (delay(DelayType::Slap), delay(DelayType::Tape), delay(DelayType::PingPong));
-        assert_eq!((slap.delay_feedback, slap.delay_wow), (0.0, 0.0));
-        assert_eq!((tape.delay_feedback, tape.delay_wow, tape.delay_tone), (0.7, TAPE_WOW_SECONDS, TAPE_TONE));
+        assert_eq!((slap.delay_feedback, slap.delay_wow_seconds), (0.0, 0.0));
+        assert_eq!((tape.delay_feedback, tape.delay_wow_seconds, tape.delay_tone), (0.7, TAPE_WOW_SECONDS, TAPE_TONE));
         assert_eq!((ping_pong.delay_feedback, ping_pong.delay_mono_in), (0.7, 1.0));
     }
 
@@ -518,16 +518,16 @@ mod tests {
         assert_eq!(delay_beats_used(4.0, 90.0), 2.0);
         assert_eq!(delay_beats_used(4.0, 20.0), 0.5);
         let track = Track { delay_beats: 4.0, delay_mix: 0.5, ..Track::default() };
-        assert_eq!(strip_settings(&track, 60.0).delay_time_l, 2.0);
+        assert_eq!(strip_settings(&track, 60.0).delay_left_seconds, 2.0);
     }
 
     #[test]
     fn each_reverb_type_sounds_its_own() {
         let reverb = |reverb_type| strip_settings(&Track { reverb_type, reverb_mix: 0.5, ..Track::default() }, 120.0);
         use ReverbType::{Gated, Hall, Plate, Spring};
-        assert!(reverb(Gated).reverb_gate > 0.0 && reverb(Hall).reverb_gate == 0.0);
+        assert!(reverb(Gated).reverb_gate_seconds > 0.0 && reverb(Hall).reverb_gate_seconds == 0.0);
         assert!(reverb(Spring).reverb_dispersion > 0.0 && reverb(Plate).reverb_dispersion == 0.0);
-        assert!(reverb(Hall).reverb_predelay > reverb(Plate).reverb_predelay);
+        assert!(reverb(Hall).reverb_predelay_seconds > reverb(Plate).reverb_predelay_seconds);
         assert_eq!(strip_settings(&Track::default(), 120.0).filter_on, 0.0);
     }
 

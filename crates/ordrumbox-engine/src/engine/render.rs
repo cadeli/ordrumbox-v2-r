@@ -279,7 +279,7 @@ impl Engine {
                         slot
                     }
                 };
-                self.synths[slot].release_at(now_seconds + synth.length);
+                self.synths[slot].release_at(now_seconds + synth.length_seconds);
                 self.synth_samples[slot] = synth.sample;
             }
         }

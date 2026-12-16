@@ -414,7 +414,7 @@ fn the_length_knob_sets_what_the_model_plays_and_its_lane_keeps_its_scale() {
         assert_eq!(spec.typed(300.0), 300.0, "typed past the lane");
     }
     let lane = LANES.iter().position(|(key, _)| *key == LENGTH_KEY).and_then(lane_prop).unwrap();
-    assert_eq!((lane.min, lane.max), (MIN_EDIT_LENGTH_STEPS, MAX_LENGTH_LANE));
+    assert_eq!((lane.min, lane.max), (MIN_EDIT_LENGTH_STEPS, MAX_LENGTH_LANE_STEPS));
     let velocity = LANES.iter().position(|(key, _)| *key == "velocity").and_then(lane_prop).unwrap();
     assert!(std::ptr::eq(velocity, note_prop("velocity").unwrap()), "the other lanes are the editor's settings");
 }

@@ -36,7 +36,7 @@ pub struct SynthStart {
     /// Index in [`Pass::patches`].
     pub patch: usize,
     /// Seconds until the note is released.
-    pub length: f64,
+    pub length_seconds: f64,
     /// The sample of the bank the random wave of the oscillators reads.
     pub sample: Option<usize>,
 }
@@ -354,7 +354,7 @@ fn sound_for(
             return Some(Sound::Synth(SynthStart {
                 track: strip,
                 patch: patches.len() - 1,
-                length: length_seconds,
+                length_seconds,
                 sample: *sample,
             }));
         }
