@@ -3,7 +3,7 @@
 //! segment; a right button dragged erases, as on any lane.
 
 use super::Session;
-use super::session_song::is_drag_start;
+use crate::gesture::is_drag_start;
 use crate::menu_action::AutomationAction;
 use crate::panel::{Dropdown, Id};
 use crate::scale::Scale;

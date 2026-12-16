@@ -20,6 +20,7 @@ mod editors;
 mod file_request;
 mod font;
 mod frame;
+mod gesture;
 mod image;
 mod kits;
 mod loop_marks;

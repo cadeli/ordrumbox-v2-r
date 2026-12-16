@@ -9,7 +9,7 @@ use std::borrow::Cow;
 
 use super::Session;
 use super::session_chrome::{Drag, GridHold};
-use super::session_panel::{DOUBLE_CLICK, control_name, history_label};
+use super::session_panel::{control_name, history_label};
 use super::session_panel_keys::moved_value;
 use super::session_perform_hold::{Holder, PerformControl};
 use crate::canvas::Canvas;
@@ -72,8 +72,7 @@ impl Session {
             self.press_perform(control, Holder::Pointer, now);
             return true;
         }
-        let double = self.chrome.widgets.last_click.is_some_and(|(last, at)| last == id && now - at < DOUBLE_CLICK);
-        self.chrome.widgets.last_click = Some((id, now));
+        let double = self.chrome.widgets.last_click.is_double(id, now);
         match item.kind {
             Kind::Value { spec, value, ref label, ref text, .. } => {
                 self.chrome.widgets.focus = Some(id);
@@ -118,7 +117,7 @@ impl Session {
         let [down, screen, up] = panel::spin_parts(rect, scale);
         // A button is one step a click, however fast the clicks.
         if let Some(delta) = [(down, -1), (up, 1)].iter().find(|(r, _)| r.contains(x, y)).map(|p| p.1) {
-            self.chrome.widgets.last_click = None;
+            self.chrome.widgets.last_click.forget();
             if let Some(value) = moved_value(&values, selected, delta) {
                 self.select(id, value);
             }
@@ -183,7 +182,7 @@ impl Session {
             }
             // A button is one step a click, however fast the clicks.
             if let Some(up) = [(down, false), (up, true)].iter().find(|(r, _)| r.contains(x, y)).map(|p| p.1) {
-                self.chrome.widgets.last_click = None;
+                self.chrome.widgets.last_click.forget();
                 self.set_value(id, spec.nudge(value, up, Stride::Normal));
                 return;
             }
@@ -193,7 +192,7 @@ impl Session {
         }
         if double {
             // Double-click: the default value.
-            self.chrome.widgets.last_click = None;
+            self.chrome.widgets.last_click.forget();
             self.reset_value(id, spec.default);
             return;
         }

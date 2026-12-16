@@ -48,7 +48,7 @@ pub(super) struct RollState {
     /// The note pressed.
     pub(super) drag: Option<super::session_roll_move::RollDrag>,
     /// The note last clicked, and when: a second click soon after deletes it.
-    pub(super) last_note_click: Option<((usize, usize), std::time::Instant)>,
+    pub(super) last_note_click: crate::gesture::LastClick<(usize, usize)>,
     /// The edited value shown over the note.
     pub(super) gauge: Option<String>,
     /// The next chord progression.
@@ -273,7 +273,7 @@ impl Session {
         self.selection.selected = Some((t, n));
         self.roll.cursor = Some((step, row));
         // The click that adds a note is not the first of a double-click on it.
-        self.roll.last_note_click = None;
+        self.roll.last_note_click.forget();
         self.edited();
         Some(n)
     }

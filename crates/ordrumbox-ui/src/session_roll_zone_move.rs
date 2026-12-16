@@ -10,7 +10,7 @@ use ordrumbox_logic::roll_block::{RollBlock, RollShift, RollZone, ZoneEdge, note
 
 use super::Session;
 use super::session_labels::{ZoneEdit, placed_message};
-use super::session_song::is_drag_start;
+use crate::gesture::is_drag_start;
 use crate::piano_roll::{ROLL_KEYS, row_key};
 use crate::zone_grips::{self, Grip};
 

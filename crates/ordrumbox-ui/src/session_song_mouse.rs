@@ -5,7 +5,6 @@
 use std::time::Instant;
 
 use super::Session;
-use super::session_panel::DOUBLE_CLICK;
 use super::session_song::DragSource;
 use super::session_song_menu::clip_label;
 use super::session_song_zoom::BarDrag;
@@ -148,11 +147,9 @@ impl Session {
     /// still, the grid kept on it. Whether it was a double-click.
     fn clip_double_click(&mut self, clip: usize) -> bool {
         let now = Instant::now();
-        let last = self.song_panel.last_clip_click.replace((clip, now));
-        if !last.is_some_and(|(last, at)| last == clip && now - at < DOUBLE_CLICK) {
+        if !self.song_panel.last_clip_click.is_double(clip, now) {
             return false;
         }
-        self.song_panel.last_clip_click = None;
         let Some(id) = self.song().and_then(|s| s.clips.get(clip)).map(|c| c.pattern_id.clone()) else { return false };
         self.chrome.widgets.close_dropdown();
         match self.editor.library().pattern_index(&id) {
@@ -175,12 +172,11 @@ impl Session {
     /// a second click soon enough adds the row's pattern there. Whether it did.
     fn cell_click(&mut self, row: &Row, cell: (usize, u32)) -> bool {
         let now = Instant::now();
-        let last = self.song_panel.last_cell_click.replace((cell, now));
+        let is_double = self.song_panel.last_cell_click.is_double(cell, now);
         self.clear_clip_selection();
-        if !last.is_some_and(|(last, at)| last == cell && now - at < DOUBLE_CLICK) {
+        if !is_double {
             return false;
         }
-        self.song_panel.last_cell_click = None;
         let measure = cell.1;
         self.song_menu_pick(SongAction::Add { measure, pattern_id: row.id.clone() });
         let added = self
@@ -361,11 +357,11 @@ mod tests {
 
         // Two clicks too far apart are two clicks.
         s.toggle_song_view();
-        s.song_panel.last_clip_click = None;
+        s.song_panel.last_clip_click.forget();
         s.pattern_index = 0;
         assert!(s.song_click(SIZE, clip.0, clip.1, Button::Left));
         s.song_release(SIZE);
-        s.song_panel.last_clip_click = s.song_panel.last_clip_click.map(|(c, at)| (c, at - DOUBLE_CLICK));
+        s.song_panel.last_clip_click.expire();
         assert!(!s.song_double_click(SIZE, clip.0, clip.1));
         assert_eq!((s.pattern_index, s.workspace), (0, Workspace::Song));
     }

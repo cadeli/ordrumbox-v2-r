@@ -6,8 +6,8 @@
 //! the loop's menu: turn it on or off, remove it.
 
 use super::Session;
-use super::session_song::DRAG_START_PX;
 use crate::edge::Edge;
+use crate::gesture::is_drag_start_along;
 use crate::menu_action::{LoopAction, LoopTarget};
 use crate::panel::{Dropdown, Id};
 use crate::scale::Scale;
@@ -48,7 +48,7 @@ impl Session {
         let before = self.song_loop_marks();
         let region = match drag {
             LoopDrag::New { anchor, press_x, measure, started } => {
-                let started = started || (x - press_x).abs() >= DRAG_START_PX;
+                let started = started || is_drag_start_along(press_x, x);
                 self.song_panel.loop_drag = Some(LoopDrag::New { anchor, press_x, measure, started });
                 if !started {
                     return false;

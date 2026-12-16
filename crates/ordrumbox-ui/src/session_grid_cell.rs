@@ -14,9 +14,8 @@ use ordrumbox_logic::block::{BEAT_UNITS, Block, StepAt, Zone, note_units, step_u
 use super::Session;
 use super::session_chrome::GridHold;
 use super::session_labels::{ZoneEdit, beat_label, placed_message};
-use super::session_panel::DOUBLE_CLICK;
 use super::session_selection::NoteFocus;
-use super::session_song::is_drag_start;
+use crate::gesture::is_drag_start;
 use crate::scale::Scale;
 use crate::ui_input::PointerShape;
 use crate::view::{self, Layout, Spot};
@@ -267,9 +266,7 @@ impl Session {
     fn grid_note_click(&mut self, at: StepAt, n: usize) {
         let now = Instant::now();
         let clicked = (at.track, n);
-        let last = self.chrome.last_note_click.replace((clicked, now));
-        if last.is_some_and(|(note, time)| note == clicked && now - time < DOUBLE_CLICK) {
-            self.chrome.last_note_click = None;
+        if self.chrome.last_note_click.is_double(clicked, now) {
             self.grid_delete_note(at.track, n);
         } else {
             self.audition(at.track, Some(n));
@@ -296,7 +293,7 @@ impl Session {
         let Some(n) = self.editor.add_note(self.pattern_index, at.track, at.beat, at.step, 0.0) else { return };
         self.select_cell(at, Some(n));
         // The click that adds a note is not the first of a double-click on it.
-        self.chrome.last_note_click = None;
+        self.chrome.last_note_click.forget();
         self.edited();
         self.audition(at.track, Some(n));
     }

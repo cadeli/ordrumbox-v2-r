@@ -11,7 +11,6 @@ use ordrumbox_core::json::Value;
 use ordrumbox_core::steps::absolute_step;
 
 use super::Session;
-use super::session_panel::DOUBLE_CLICK;
 use crate::note_drag::NoteMove;
 use crate::piano_roll::note_row;
 use ordrumbox_core::midi_keys::ROLL_KEY_COUNT;
@@ -74,13 +73,11 @@ impl Session {
         let Some(RollDrag { track: t, note: n, motion }) = self.roll.drag.take() else { return };
         self.roll.gauge = None;
         if motion.has_moved() {
-            self.roll.last_note_click = None;
+            self.roll.last_note_click.forget();
             return;
         }
         let now = Instant::now();
-        let last = self.roll.last_note_click.replace(((t, n), now));
-        if last.is_some_and(|(note, at)| note == (t, n) && now - at < DOUBLE_CLICK) {
-            self.roll.last_note_click = None;
+        if self.roll.last_note_click.is_double((t, n), now) {
             self.roll_delete_note(t, n);
         } else if self.track(t).is_some_and(|track| n < track.notes.len()) {
             self.roll_select(t, n);
@@ -181,7 +178,7 @@ mod tests {
         s.mouse_up();
         assert_eq!((s.selection.selected, notes(&s).len()), (Some((0, 1)), 2));
         // A click on the note already selected, long after: it stays.
-        s.roll.last_note_click = s.roll.last_note_click.map(|(note, at)| (note, at - DOUBLE_CLICK));
+        s.roll.last_note_click.expire();
         s.roll_click(SIZE, x, y, Button::Left);
         s.mouse_up();
         assert_eq!((s.selection.selected, notes(&s).len()), (Some((0, 1)), 2));

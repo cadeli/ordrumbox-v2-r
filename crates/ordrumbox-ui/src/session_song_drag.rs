@@ -7,7 +7,8 @@
 use ordrumbox_core::song::measures_for_pattern;
 
 use super::Session;
-use super::session_song::{DragSource, SongDrag, is_drag_start};
+use super::session_song::{DragSource, SongDrag};
+use crate::gesture::is_drag_start;
 use crate::scale::Scale;
 use crate::song_view::{Row, SongLayout};
 

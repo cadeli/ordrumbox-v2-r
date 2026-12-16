@@ -7,6 +7,7 @@
 //! The mouse is in `session_song_mouse.rs`, the menus and the edits they
 //! lead to in `session_song_menu.rs`, project files in `session_project_files.rs`.
 
+use crate::gesture::LastClick;
 use crate::scale::Scale;
 use crate::theme;
 use ordrumbox_core::Song;
@@ -25,18 +26,8 @@ use crate::song_button::SongButton;
 use crate::song_view::{self, MeasureZoom, Row, SongLayout, SongSpot, SongView};
 use ordrumbox_engine::Mode;
 
-/// Movement before a press becomes a drag, px.
-pub(super) const DRAG_START_PX: i32 = 3;
-
 /// The message of Delete without a song.
 const NO_SONG_TO_REMOVE: &str = "no song to remove";
-
-/// Whether the mouse at (`x`, `y`) is far enough from `press` for the press to
-/// become a drag.
-#[must_use]
-pub(super) fn is_drag_start(press: (i32, i32), x: i32, y: i32) -> bool {
-    (x - press.0).abs() >= DRAG_START_PX || (y - press.1).abs() >= DRAG_START_PX
-}
 
 /// What a drag on the song panel carries.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -81,7 +72,7 @@ pub(super) struct SongPanel {
     /// How wide a measure is drawn (`session_song_zoom.rs`).
     pub(super) zoom: MeasureZoom,
     /// The last clip pressed and when, for double-clicks.
-    pub(super) last_clip_click: Option<(usize, std::time::Instant)>,
+    pub(super) last_clip_click: LastClick<usize>,
     /// An automation lane being painted (`session_song_automation.rs`).
     pub(super) paint: Option<LanePaint>,
     /// The view stays where it was scrolled while the song plays, instead of
@@ -106,7 +97,7 @@ pub(super) struct SongPanel {
     /// The clips copied, their starts counted from the first one's.
     pub(super) clipboard: Vec<ordrumbox_core::SongClip>,
     /// The cell of the bare grid last pressed and when, for double-clicks.
-    pub(super) last_cell_click: Option<((usize, u32), std::time::Instant)>,
+    pub(super) last_cell_click: LastClick<(usize, u32)>,
 }
 
 impl SongPanel {

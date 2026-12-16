@@ -6,9 +6,9 @@
 //! from there next time). A right-click opens the loop's menu.
 
 use super::Session;
-use super::session_song::DRAG_START_PX;
 use super::session_transport::LoopSpan;
 use crate::edge::Edge;
+use crate::gesture::is_drag_start_along;
 use crate::menu_action::LoopTarget;
 use crate::pattern_ruler::{LoopMarks, PatternRuler, RulerMarks, step_tick};
 use crate::scale::Scale;
@@ -122,7 +122,7 @@ impl Session {
         let before = self.pattern_loop_marks().map(|m| (m.first, m.end));
         let region = match drag {
             PatternLoopDrag::New { anchor, press_x, started } => {
-                let started = started || (x - press_x).abs() >= DRAG_START_PX;
+                let started = started || is_drag_start_along(press_x, x);
                 self.transport.loop_drag = Some(PatternLoopDrag::New { anchor, press_x, started });
                 if !started {
                     return false;

@@ -3,6 +3,7 @@
 //! page, the panels shown, the VU levels. Undo, saving and playback never
 //! touch it.
 
+use crate::gesture::LastClick;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
@@ -46,7 +47,7 @@ pub(super) struct Widgets {
     /// The mouse, at its last move or press: where a text entry opens.
     pub(super) pointer: (i32, i32),
     /// Last click on a widget, for double-clicks.
-    pub(super) last_click: Option<(Id, Instant)>,
+    pub(super) last_click: LastClick<Id>,
     /// A control's value copied from its right-click menu, to paste on
     /// another whose range holds it.
     pub(super) copied_value: Option<f64>,
@@ -277,7 +278,7 @@ pub(super) struct Chrome {
     /// What the mouse holds on the grid.
     pub(super) grid_hold: Option<GridHold>,
     /// The last press on a track's name and when: a second one soon after opens the piano roll.
-    pub(super) last_name_press: Option<(usize, Instant)>,
+    pub(super) last_name_press: LastClick<usize>,
     /// The lane's height set by dragging its top edge, in scale units;
     /// `None`: automatic.
     pub(super) lane_height: Option<i32>,
@@ -288,7 +289,7 @@ pub(super) struct Chrome {
     /// The track rows the grid shows, when they do not all fit.
     pub(super) row_window: crate::view::RowWindow,
     /// The note of the grid last clicked, and when: a second click soon after deletes it.
-    pub(super) last_note_click: Option<((usize, usize), Instant)>,
+    pub(super) last_note_click: LastClick<(usize, usize)>,
     /// The panels shown around the main view.
     pub(super) panes: Panes,
     /// The zoom of the UI (`session_zoom.rs`).
@@ -313,12 +314,12 @@ impl Default for Chrome {
             hint: None,
             control_hover: None,
             grid_hold: None,
-            last_name_press: None,
+            last_name_press: LastClick::default(),
             lane_height: None,
             panel_size: (0, 0, Scale::ONE),
             beat_window: crate::view::BeatWindow::default(),
             row_window: crate::view::RowWindow::default(),
-            last_note_click: None,
+            last_note_click: LastClick::default(),
             panes: Panes::default(),
             zoom: session_zoom::Zoom::default(),
             color_scheme: 1,

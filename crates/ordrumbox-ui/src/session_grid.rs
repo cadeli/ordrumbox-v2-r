@@ -11,11 +11,10 @@ use ordrumbox_core::num;
 use super::Session;
 use super::session_chrome::GridHold;
 use super::session_labels::{beat_label, notes_label};
-use super::session_panel::DOUBLE_CLICK;
 use super::session_selection::Clipboard;
-use super::session_song::DRAG_START_PX;
 use super::session_types::Workspace;
 use super::session_zone::zone_label;
+use crate::gesture::is_drag_start;
 use crate::menu::{self, Command};
 use crate::menu_action::{GridAction, StepAction, TrackAction};
 use crate::panel::{Dropdown, Id};
@@ -261,9 +260,7 @@ impl Session {
     /// track; else the press may become a drag.
     pub fn press_track_name(&mut self, t: usize, x: i32, y: i32) {
         let now = Instant::now();
-        let last = self.chrome.last_name_press.replace((t, now));
-        if last.is_some_and(|(last, at)| last == t && now - at < DOUBLE_CLICK) {
-            self.chrome.last_name_press = None;
+        if self.chrome.last_name_press.is_double(t, now) {
             if !self.piano_roll_open() {
                 self.toggle_piano_roll();
             }
@@ -296,8 +293,7 @@ impl Session {
     pub(super) fn track_drag_move(&mut self, x: i32, y: i32) -> bool {
         let Some(GridHold::Track(drag)) = &mut self.chrome.grid_hold else { return false };
         drag.y = y;
-        let (dx, dy) = (x - drag.press.0, y - drag.press.1);
-        drag.started |= dx.abs() >= DRAG_START_PX || dy.abs() >= DRAG_START_PX;
+        drag.started |= is_drag_start(drag.press, x, y);
         drag.started
     }
 

@@ -11,8 +11,8 @@ use super::Session;
 use super::session_chrome::GridHold;
 use super::session_labels::{ZoneEdit, placed_message, zone_message};
 use super::session_selection::Clipboard;
-use super::session_song::is_drag_start;
 use super::session_types::Move;
+use crate::gesture::is_drag_start;
 
 /// A Shift+press on a step that may become a zone.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

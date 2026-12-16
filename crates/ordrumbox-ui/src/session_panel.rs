@@ -22,10 +22,6 @@ use crate::panel::{EditorTab, Id};
 use crate::panel::{Item, Kind, Rect, Skin};
 use crate::view;
 use ordrumbox_core::{FilterType, Pattern, Track};
-use std::time::Duration;
-
-/// Two clicks on a widget this close are a double-click.
-pub(super) const DOUBLE_CLICK: Duration = Duration::from_millis(400);
 
 /// The editors' widgets on screen.
 #[derive(Debug, Default)]
