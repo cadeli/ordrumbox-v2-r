@@ -1,8 +1,8 @@
 //! What a hit sounds like once its track is applied: stereo position, playback ratio, groove.
 
 use crate::groove::Groove;
+use crate::midi_keys::semitone_ratio;
 use crate::pattern_engine::Hit;
-use crate::steps::semitone_ratio;
 use crate::track::Track;
 
 impl Hit {

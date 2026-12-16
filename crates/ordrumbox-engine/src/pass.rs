@@ -5,8 +5,9 @@
 //! Built on the UI side (it allocates); the audio thread only reads it.
 
 use ordrumbox_core::midi_keys::C3_KEY;
+use ordrumbox_core::midi_keys::semitone_ratio;
 use ordrumbox_core::pattern_engine::pattern_pass_ticks;
-use ordrumbox_core::steps::{TICK, semitone_ratio};
+use ordrumbox_core::steps::TICK;
 
 use ordrumbox_core::{Hit, Note, Pattern, Rng, Scales, Track, expand_hits, lfo};
 use ordrumbox_dsp::{StripSettings, SynthPatch, VoiceStart};

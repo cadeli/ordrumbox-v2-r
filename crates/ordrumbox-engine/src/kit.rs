@@ -5,8 +5,8 @@ use std::sync::Arc;
 
 use ordrumbox_core::instruments::{NOT_FOUND, catalog};
 use ordrumbox_core::json::{Object, Value};
+use ordrumbox_core::midi_keys::semitone_ratio;
 use ordrumbox_core::num::{db_to_gain, ms_to_seconds};
-use ordrumbox_core::steps::semitone_ratio;
 use ordrumbox_core::{Issue, SetField, json_record};
 use ordrumbox_dsp::{SampleBuffer, SampleShape, VoiceStart};
 

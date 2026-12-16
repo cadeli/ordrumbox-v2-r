@@ -2,7 +2,7 @@
 //! which way it reads, whether it loops, and the level curve (attack, hold,
 //! decay) the voice follows. Shared by the kit editor and the track editor.
 
-use ordrumbox_core::steps::semitone_ratio;
+use ordrumbox_core::midi_keys::semitone_ratio;
 use ordrumbox_dsp::voice::envelope_level;
 use ordrumbox_engine::kit::KitSample;
 use ordrumbox_engine::kit::edit::SampleSwitches;

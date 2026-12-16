@@ -11,8 +11,8 @@
 
 use ordrumbox_core::instruments::catalog;
 use ordrumbox_core::midi_keys::DRUM_CHANNEL;
+use ordrumbox_core::midi_keys::semitone_ratio;
 use ordrumbox_core::names::normalize_name;
-use ordrumbox_core::steps::semitone_ratio;
 
 use crate::pass::Pass;
 

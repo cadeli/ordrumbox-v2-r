@@ -1,5 +1,5 @@
-//! MIDI key numbers: their names, the key pitch 0 sounds at, and the piano
-//! roll's range.
+//! Pitch: MIDI key numbers and their names, the key pitch 0 sounds at, the
+//! piano roll's range, and the playback rate of a transposition.
 
 /// Names of the twelve pitch classes, from C, sharps for the black keys.
 pub const NOTE_NAMES: [&str; 12] = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
@@ -58,6 +58,12 @@ pub fn parse_key_name(text: &str) -> Result<i32, String> {
         .and_then(|octave| octave.checked_mul(12))
         .and_then(|key| key.checked_add(semitone))
         .ok_or_else(|| format!("octave {octave} is out of range"))
+}
+
+/// Playback-rate ratio of a transposition in semitones.
+#[must_use]
+pub fn semitone_ratio(semitones: f64) -> f64 {
+    (semitones / 12.0).exp2()
 }
 
 #[cfg(test)]

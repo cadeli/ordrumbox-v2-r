@@ -2,7 +2,7 @@
 //! at the pitch of a key of the keyboard.
 
 use ordrumbox_core::json::Value;
-use ordrumbox_core::steps::semitone_ratio;
+use ordrumbox_core::midi_keys::semitone_ratio;
 use ordrumbox_dsp::synth::patch::SynthPatch;
 use ordrumbox_dsp::{StripSettings, VoiceStart};
 

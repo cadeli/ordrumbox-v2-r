@@ -3,8 +3,8 @@
 //! synth's wavetable recipes read (`DEVELOPMENT.md`, "Kits").
 
 use ordrumbox_core::midi_keys::C3_KEY;
+use ordrumbox_core::midi_keys::semitone_ratio;
 use ordrumbox_core::num::db_to_gain;
-use ordrumbox_core::steps::semitone_ratio;
 use ordrumbox_dsp::synth::{SAMPLED_LEVEL_STEP_DB, SampledFrames, SampledLevels};
 
 use crate::fft::power_spectrum;

@@ -3,8 +3,8 @@
 
 use std::path::PathBuf;
 
+use ordrumbox_core::midi_keys::semitone_ratio;
 use ordrumbox_core::midi_keys::{C3_KEY, MIDI_KEYS, parse_key_name};
-use ordrumbox_core::steps::semitone_ratio;
 use ordrumbox_probe::fix::FixSettings;
 use ordrumbox_probe::render::NoteSettings;
 

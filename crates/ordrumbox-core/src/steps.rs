@@ -60,11 +60,6 @@ pub fn position_to_tick(steps: f64, steps_per_beat: i32) -> i64 {
     (steps * f64::from(TICK) / f64::from(steps_per_beat)).round() as i64
 }
 
-/// Playback-rate ratio of a transposition in semitones.
-pub fn semitone_ratio(semitones: f64) -> f64 {
-    (semitones / 12.0).exp2()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
