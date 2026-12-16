@@ -66,6 +66,7 @@ impl TextSnapshot {
         Self { path: fixtures(manifest_dir).join(file) }
     }
 
+    /// The snapshot's file.
     #[must_use]
     pub fn path(&self) -> &Path {
         &self.path
@@ -134,10 +135,15 @@ impl RenderSnapshot {
         for (name, samples) in renders {
             let (expected, after) = rest.split_at(samples.len().min(rest.len()));
             rest = after;
-            let worst = samples.iter().zip(expected).map(|(got, want)| (got - want).abs()).fold(0.0_f32, f32::max);
+            // A NaN on either side, the render's or the snapshot's, stays
+            // the worst error: `f32::max` would pass over it.
+            let worst =
+                samples.iter().zip(expected).map(|(got, want)| (got - want).abs()).fold(0.0_f32, |worst, error| {
+                    if worst.is_nan() || error.is_nan() { f32::NAN } else { worst.max(error) }
+                });
             if expected.len() < samples.len() {
                 failures.push(format!("{name}: {} frames stored of {}", expected.len(), samples.len()));
-            } else if worst.is_nan() || worst > AUDIO_TOLERANCE || samples.iter().any(|x| x.is_nan()) {
+            } else if worst.is_nan() || worst > AUDIO_TOLERANCE {
                 failures.push(format!("{name}: max error {worst:.1e}"));
             }
         }
@@ -263,6 +269,17 @@ mod tests {
     fn a_line_lost_at_the_end_fails_on_the_count() {
         assert_lines(&["a".into()], "a\n", "t");
         assert!(std::panic::catch_unwind(|| assert_lines(&["a".into()], "a\nb\n", "t")).is_err());
+    }
+
+    #[test]
+    fn a_nan_in_the_snapshot_fails_the_check() {
+        let dir = std::env::temp_dir().join(format!("ordrumbox-render-snapshot-{}", std::process::id()));
+        fs::create_dir_all(dir.join("tests/fixtures")).expect("a scratch folder");
+        let snapshot = RenderSnapshot::new(&dir.to_string_lossy(), "nan.bin");
+        snapshot.write(&[("case", vec![0.0, f32::NAN])]);
+        let checked = std::panic::catch_unwind(|| snapshot.check(&[("case", vec![0.0, 0.0])]));
+        fs::remove_dir_all(&dir).expect("the scratch folder removed");
+        assert!(checked.is_err());
     }
 
     #[test]
