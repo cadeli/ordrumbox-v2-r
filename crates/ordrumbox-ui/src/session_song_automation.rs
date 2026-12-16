@@ -111,10 +111,9 @@ impl Session {
         button: Button,
         is_fine: bool,
     ) {
-        let Some(base) = self.song().and_then(|song| song.automations.get(lane)).cloned() else { return };
+        let Some(base) = self.song_lane(lane).cloned() else { return };
         let layout = self.song_layout(size);
-        let rows = self.song_rows();
-        let Some(band) = layout.lane_band(&self.song_view_data(&rows, &layout), lane) else { return };
+        let Some(band) = self.with_song_view(size, |layout, view| layout.lane_band(view, lane)) else { return };
         let brush = match (button, base.target().kind()) {
             (Button::Right, _) => Brush::Fill(None),
             (_, AutomationKind::Switch) => Brush::Fill(Some(switch_value(base.is_on_at(step) != Some(true)))),
@@ -168,9 +167,7 @@ impl Session {
     /// rows tall as the edge is near; whether that changed it.
     pub(super) fn lane_resize_move(&mut self, size: (i32, i32, Scale), y: i32) -> bool {
         let Some((lane, key)) = self.song_panel.lane_resize.clone() else { return false };
-        let layout = self.song_layout(size);
-        let rows = self.song_rows();
-        let count = layout.lane_rows_at(&self.song_view_data(&rows, &layout), lane, y);
+        let count = self.with_song_view(size, |layout, view| layout.lane_rows_at(view, lane, y));
         let changed = self.editor.set_automation_lane_rows(None, lane, count, &key);
         if changed {
             self.edited();
@@ -204,11 +201,11 @@ impl Session {
             Some(paint) => (&paint.base, paint.to, paint.stroke().value_at(paint.to)),
             None => {
                 let (lane, step) = self.song_panel.hovered_lane()?;
-                let lane = self.song()?.automations.get(lane)?;
+                let lane = self.song_lane(lane)?;
                 (lane, step, lane.value_at(step))
             }
         };
-        let value = value.map_or_else(|| "as the pattern".to_owned(), |value| lane.target().value_label(value));
+        let value = lane.target().lane_value_label(value);
         let (instrument, target) = (lane.instrument(), lane.target());
         let taken_back = if self.is_taken_back(instrument, target) { ", taken back: not played" } else { "" };
         Some(format!("{instrument} {} {value} at {}{taken_back}", target.label(), step_label(step)))
@@ -237,7 +234,7 @@ impl Session {
     /// back, bypass it or play it again, move it up or down, make it taller
     /// or shorter, clear its points, delete it, delete every lane.
     fn lane_menu(&mut self, lane: usize, x: i32, y: i32) {
-        let Some(lane_shown) = self.song().and_then(|song| song.automations.get(lane)) else { return };
+        let Some(lane_shown) = self.song_lane(lane) else { return };
         let title = format!("{} {}", lane_shown.target().label(), lane_shown.instrument());
         let is_taken_back = self.is_taken_back(lane_shown.instrument(), lane_shown.target());
         let reenable = is_taken_back.then_some((AutomationAction::Reenable(lane), "Re-enable lane"));
@@ -299,7 +296,7 @@ impl Session {
     /// The badge of lane `lane` clicked: played again, bypassed or taken
     /// back by a control as it was.
     fn badge_click(&mut self, lane: usize) {
-        let Some(shown) = self.song().and_then(|song| song.automations.get(lane)) else { return };
+        let Some(shown) = self.song_lane(lane) else { return };
         if self.is_taken_back(shown.instrument(), shown.target()) {
             self.reenable_lane(lane);
         } else {
@@ -324,7 +321,7 @@ impl Session {
 
     /// A lane of `target` for `instrument` added to the song.
     fn add_lane(&mut self, target: AutomationTarget, instrument: &str) {
-        match self.editor.add_automation_lane(None, instrument, target) {
+        match self.editor.add_automation_lane(None, instrument, target, None) {
             Ok(_) => {
                 self.edited();
                 let how = match target.kind() {
@@ -339,7 +336,7 @@ impl Session {
 
     /// Lane `lane` made `delta` rows taller (shorter below 0).
     fn resize_lane(&mut self, lane: usize, delta: i32) {
-        let Some(rows) = self.song().and_then(|song| song.automations.get(lane)).map(|l| l.row_count()) else {
+        let Some(rows) = self.song_lane(lane).map(|l| l.row_count()) else {
             return;
         };
         let key = self.lane_rows_key(lane);
@@ -385,16 +382,14 @@ mod tests {
 
     /// The band the first lane is drawn in.
     fn band(s: &Session) -> (i32, i32) {
-        let layout = s.song_layout(SIZE);
-        let rows = s.song_rows();
-        layout.lane_band(&s.song_view_data(&rows, &layout), 0).expect("a lane")
+        s.with_song_view(SIZE, |layout, view| layout.lane_band(view, 0)).expect("a lane")
     }
 
     /// A session whose song has a lane of KICK's `target`.
     fn with_lane(target: AutomationTarget) -> Session {
         let mut s = session();
         s.editor.add_track(1, "KICK", 4).expect("a track");
-        s.editor.add_automation_lane(None, "KICK", target).unwrap();
+        s.editor.add_automation_lane(None, "KICK", target, None).unwrap();
         s.set_size(SIZE);
         s
     }

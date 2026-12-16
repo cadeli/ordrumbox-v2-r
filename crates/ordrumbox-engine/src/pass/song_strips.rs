@@ -7,7 +7,6 @@
 //! and a drawn level glides.
 
 use ordrumbox_core::automation::{AutomationTarget, is_silent, lanes_value_at_position, volume_gain};
-use ordrumbox_core::steps::TICK;
 use ordrumbox_core::{Pattern, Song, Track};
 use ordrumbox_dsp::StripSettings;
 
@@ -34,7 +33,7 @@ pub(super) fn settings_and_lfos(
     // solo hold, read on its first tick.
     let tick_count = if song.automations.is_empty() { 1 } else { span.ticks };
     let positions: Vec<f64> =
-        (0..tick_count).map(|tick| song.automation_position_at(span.first_tick + u64::from(tick), TICK)).collect();
+        (0..tick_count).map(|tick| song.automation_position_at(span.first_tick + u64::from(tick))).collect();
     let mut settings = Vec::with_capacity(strips.len());
     let mut lfos = Vec::new();
     for (i, &(p, t)) in strips.iter().enumerate() {
@@ -109,6 +108,7 @@ mod tests {
     use super::*;
     use ordrumbox_core::Library;
     use ordrumbox_core::automation::{AutomationLane, AutomationStroke, AutomationTarget};
+    use ordrumbox_core::steps::TICK;
 
     #[test]
     fn a_mute_lane_cuts_its_strip_from_its_step() {

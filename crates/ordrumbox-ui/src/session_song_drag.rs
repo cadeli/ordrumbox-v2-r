@@ -5,6 +5,7 @@
 //! release, so a drag is one undo step and playback hears only the result.
 
 use ordrumbox_core::song::measures_for_pattern;
+use ordrumbox_core::song::shown_measure;
 
 use super::Session;
 use super::session_song::{DragSource, SongDrag};
@@ -186,7 +187,7 @@ impl Session {
         }
         self.select_clips(&moves.iter().map(|&(c, _)| c).collect::<Vec<_>>());
         let message = match moves.len() {
-            1 => format!("\"{}\" moved to measure {}", label.unwrap_or_default(), u64::from(to) + 1),
+            1 => format!("\"{}\" moved to measure {}", label.unwrap_or_default(), shown_measure(to)),
             count => format!("{count} clips moved"),
         };
         self.song_edit_result(Ok(message));

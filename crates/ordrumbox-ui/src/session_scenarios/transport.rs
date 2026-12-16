@@ -64,7 +64,7 @@ fn a_loop_keeps_the_song_in_its_measures_and_playing_on() {
     for _ in 0..(MEASURE * 7 / 1000) {
         heard += run(&mut s, &mut audio, 1000);
         let tick = s.playback.tick().expect("playing");
-        let measure = s.song().unwrap().measure_at_tick(tick as f64, f64::from(ordrumbox_core::steps::TICK)).floor();
+        let measure = s.song().unwrap().measure_at_tick(tick).floor();
         seen.insert(measure as u32);
     }
     assert!(s.is_playing());

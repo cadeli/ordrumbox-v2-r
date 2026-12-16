@@ -5,22 +5,17 @@
 use super::{Song, SongClip};
 use crate::automation::STEPS_PER_MEASURE;
 
-/// Where `clip` ends, in measures.
-fn end_of(clip: &SongClip) -> f64 {
-    f64::from(clip.start_measure) + clip.length_measures
-}
-
 /// `clip` cut at `measure`: what ends there and what starts there, when
 /// `measure` is inside it. The second part goes on where the pattern was.
 fn cut(clip: &SongClip, measure: u32) -> Option<(SongClip, SongClip)> {
-    let at = f64::from(measure);
-    if measure <= clip.start_measure || at >= end_of(clip) {
+    if !clip.is_split_at(measure) {
         return None;
     }
+    let at = f64::from(measure);
     let head = SongClip { length_measures: at - f64::from(clip.start_measure), ..clip.clone() };
     let tail = SongClip {
         start_measure: measure,
-        length_measures: end_of(clip) - at,
+        length_measures: clip.end_measure() - at,
         offset_measures: offset_at(clip, at),
         ..clip.clone()
     };
@@ -76,7 +71,7 @@ impl Song {
                 clips.push(SongClip { start_measure: clip.start_measure - (end - first), ..clip });
                 continue;
             }
-            let (start, stop) = (f64::from(clip.start_measure), end_of(&clip));
+            let (start, stop) = (f64::from(clip.start_measure), clip.end_measure());
             if start < from {
                 clips.push(SongClip { length_measures: stop.min(from) - start, ..clip.clone() });
             }

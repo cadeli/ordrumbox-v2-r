@@ -36,7 +36,7 @@ impl Session {
             let row = rows.iter().position(|row| row.id == clip.pattern_id);
             row.is_some_and(|row| (a_row.min(b_row)..=a_row.max(b_row)).contains(&row))
                 && start < high
-                && start + clip.length_measures > low
+                && clip.end_measure() > low
         };
         let base = &self.song_panel.lasso_base;
         let selected: Vec<usize> =

@@ -11,8 +11,8 @@ use crate::gesture::LastClick;
 use crate::scale::Scale;
 use crate::theme;
 use ordrumbox_core::Song;
+use ordrumbox_core::automation::AutomationLane;
 use ordrumbox_core::json::Value;
-use ordrumbox_core::steps::TICK;
 
 use super::Session;
 use super::session_panel::PanelLayout;
@@ -204,6 +204,11 @@ impl Session {
         self.editor.library().songs.get(self.editor.selected_song())
     }
 
+    /// Automation lane `lane` of the song shown.
+    pub(super) fn song_lane(&self, lane: usize) -> Option<&AutomationLane> {
+        self.song()?.automations.get(lane)
+    }
+
     /// The library header's name, else "Untitled".
     pub(super) fn project_name(&self) -> String {
         let name = self.editor.library().info.get("name").and_then(Value::as_str).unwrap_or_default();
@@ -228,7 +233,7 @@ impl Session {
     pub(super) fn song_cursor_measure(&self) -> f64 {
         let Some(song) = self.song() else { return 0.0 };
         let measure = match self.playback.tick() {
-            Some(tick) if self.song_playing() => song.measure_at_tick(tick as f64, f64::from(TICK)),
+            Some(tick) if self.song_playing() => song.measure_at_tick(tick),
             _ => f64::from(self.transport.song_cursor),
         };
         // The last measure starts inside a song that ends inside a measure.
@@ -276,6 +281,22 @@ impl Session {
     pub(super) fn song_layout(&self, size: (i32, i32, Scale)) -> SongLayout {
         let body = self.body(size);
         SongLayout::new(body.main_w, body.editor_h, size.2, self.status.len(), self.song_panel.zoom)
+    }
+
+    /// `query` asked of the song panel's layout and what it shows, at window `size`.
+    pub(super) fn with_song_view<R>(
+        &self,
+        size: (i32, i32, Scale),
+        query: impl FnOnce(&SongLayout, &SongView<'_>) -> R,
+    ) -> R {
+        let layout = self.song_layout(size);
+        let rows = self.song_rows();
+        query(&layout, &self.song_view_data(&rows, &layout))
+    }
+
+    /// The spot of the song panel at `(x, y)`, at window `size`.
+    pub(super) fn song_spot_at(&self, size: (i32, i32, Scale), x: i32, y: i32) -> Option<SongSpot> {
+        self.with_song_view(size, |layout, view| layout.spot_at(view, x, y))
     }
 
     /// What the song panel shows (its rows are `rows`).

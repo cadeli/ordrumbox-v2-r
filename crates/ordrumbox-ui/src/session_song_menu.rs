@@ -1,6 +1,7 @@
 //! The song panel's menus (a clip, a row name, the bare grid) and the song
 //! edits they lead to.
 
+use ordrumbox_core::song::shown_measure;
 use ordrumbox_core::{SongClip, num};
 
 use super::Session;
@@ -16,11 +17,9 @@ impl Session {
         let title = clip_label(&self.pattern_label(&clip.pattern_id), &clip);
         let mut lines =
             vec![(SongAction::RepeatClip(c), "Next".to_owned()), (SongAction::RemoveClip(c), "Delete".to_owned())];
-        let is_inside =
-            measure > clip.start_measure && f64::from(measure) < f64::from(clip.start_measure) + clip.length_measures;
-        if is_inside {
+        if clip.is_split_at(measure) {
             let split = SongAction::SplitClip(c, measure);
-            lines.push((split, format!("Split at measure {}", u64::from(measure) + 1)));
+            lines.push((split, format!("Split at measure {}", shown_measure(measure))));
         }
         let shortcuts = crate::menu::shown_shortcuts(&["Ctrl+D", "Delete", ""][..lines.len()]);
         let menu = Dropdown::menu(Id::SongMenu, x, y, title, lines);
@@ -35,7 +34,7 @@ impl Session {
         let measure = self.playhead_measure();
         let title = format!("{} - {count} clip(s)", row.name);
         let add = SongAction::Add { measure, pattern_id: row.id.clone() };
-        let mut lines = vec![(add, format!("Add at measure {}", measure + 1))];
+        let mut lines = vec![(add, format!("Add at measure {}", shown_measure(measure)))];
         if !row.orphan && r > 0 {
             lines.push((SongAction::MoveRowUp(r), "Move up".to_owned()));
         }
@@ -48,14 +47,14 @@ impl Session {
 
     /// A bare cell of the grid, row `row` at `measure`: add its pattern there.
     pub(super) fn cell_menu(&mut self, row: &Row, measure: u32, x: i32, y: i32) {
-        let title = format!("Add \"{}\" at measure {}", row.name, measure + 1);
+        let title = format!("Add \"{}\" at measure {}", row.name, shown_measure(measure));
         let add = SongAction::Add { measure, pattern_id: row.id.clone() };
         self.chrome.widgets.open_dropdown(Dropdown::menu(Id::SongMenu, x, y, title, [(add, "Add here".to_owned())]));
     }
 
     /// The name a clip's pattern is shown by (its id when it is gone).
     pub(super) fn pattern_label(&self, id: &str) -> String {
-        self.editor.library().pattern(id).and_then(|p| p.name.clone()).unwrap_or_else(|| id.to_owned())
+        self.editor.library().pattern(id).map_or_else(|| id.to_owned(), |p| p.display_name().to_owned())
     }
 
     /// An action of a song panel menu (see the menus above).
@@ -66,7 +65,7 @@ impl Session {
                 let result = self
                     .editor
                     .add_pattern_at_measure(&pattern_id, measure, None, None)
-                    .map(|_| format!("\"{label}\" added at measure {}", measure + 1));
+                    .map(|_| format!("\"{label}\" added at measure {}", shown_measure(measure)));
                 self.song_edit_result(result);
             }
             // On one of several clips selected, they all go with it.
@@ -110,7 +109,7 @@ impl Session {
         let Some(clip) = self.song().and_then(|song| song.clips.get(c).cloned()) else { return };
         let label = self.pattern_label(&clip.pattern_id);
         self.editor.remove_song_clips(None, &[c]);
-        self.song_edit_result(Ok(format!("Removed \"{label}\" at measure {}", clip.start_measure + 1)));
+        self.song_edit_result(Ok(format!("Removed \"{label}\" at measure {}", shown_measure(clip.start_measure))));
     }
 
     /// Remove every clip of pattern `id` from the song.
@@ -134,7 +133,7 @@ impl Session {
 
 /// A clip's description (its `title`): `PATTERN - measure N, M measure(s)`.
 pub(super) fn clip_label(label: &str, clip: &SongClip) -> String {
-    format!("{label} - measure {}, {} measure(s)", clip.start_measure + 1, num::text(clip.length_measures))
+    format!("{label} - measure {}, {} measure(s)", shown_measure(clip.start_measure), num::text(clip.length_measures))
 }
 
 #[cfg(test)]

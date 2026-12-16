@@ -18,22 +18,18 @@ fn stroke_label(target: AutomationTarget, stroke: AutomationStroke) -> String {
     }
 }
 
+/// The undo step of `verb` done to the lane of `target` of `instrument`.
+fn lane_description(verb: &str, target: AutomationTarget, instrument: &str) -> String {
+    format!("{verb} {} automation of {instrument}", target.label().to_lowercase())
+}
+
 impl Editor {
     /// Add a lane switching `target` of `instrument` to song `song`
     /// (else the selected one), after its other lanes; its index. An
-    /// instrument has one lane per target.
+    /// instrument has one lane per target. With `coalesce`, it is part of
+    /// the undo step of the edits under that key: a lane made by the
+    /// control that records on it.
     pub fn add_automation_lane(
-        &mut self,
-        song: Option<usize>,
-        instrument: &str,
-        target: AutomationTarget,
-    ) -> Result<usize, String> {
-        self.add_automation_lane_coalesced(song, instrument, target, None)
-    }
-
-    /// [`Self::add_automation_lane`], part of the undo step of the edits
-    /// under `coalesce`: a lane made by the control that records on it.
-    pub fn add_automation_lane_coalesced(
         &mut self,
         song: Option<usize>,
         instrument: &str,
@@ -50,7 +46,7 @@ impl Editor {
             return Err(format!("{instrument} already has a {} lane", target.label().to_lowercase()));
         }
         let index = lanes.len();
-        let desc = format!("Add {} automation of {instrument}", target.label().to_lowercase());
+        let desc = lane_description("Add", target, instrument);
         let coalesce = coalesce.map(str::to_owned);
         self.edit_songs_coalesced(desc, None, coalesce, |songs| {
             let mut lane = AutomationLane::new(instrument, target);
@@ -122,7 +118,7 @@ impl Editor {
             return false;
         };
         let verb = if is_bypassed { "Bypass" } else { "Play" };
-        let desc = format!("{verb} {} automation of {}", current.target().label().to_lowercase(), current.instrument());
+        let desc = lane_description(verb, current.target(), current.instrument());
         self.edit_songs(desc, None, |songs| songs[s].automations[lane].set_bypassed(is_bypassed));
         true
     }
@@ -133,7 +129,7 @@ impl Editor {
         let Some(s) = self.song_index(song) else { return false };
         let lanes = &self.library.songs[s].automations;
         let Some(current) = lanes.get(from).filter(|_| to < lanes.len() && from != to) else { return false };
-        let desc = format!("Move {} automation of {}", current.target().label().to_lowercase(), current.instrument());
+        let desc = lane_description("Move", current.target(), current.instrument());
         self.edit_songs(desc, None, |songs| {
             let lane = songs[s].automations.remove(from);
             songs[s].automations.insert(to, lane);
@@ -147,7 +143,7 @@ impl Editor {
         let Some(current) = self.library.songs[s].automations.get(lane).filter(|l| !l.points().is_empty()) else {
             return false;
         };
-        let desc = format!("Clear {} automation of {}", current.target().label().to_lowercase(), current.instrument());
+        let desc = lane_description("Clear", current.target(), current.instrument());
         self.edit_songs(desc, None, |songs| songs[s].automations[lane].clear());
         true
     }
@@ -167,7 +163,7 @@ impl Editor {
     pub fn remove_automation_lane(&mut self, song: Option<usize>, lane: usize) -> bool {
         let Some(s) = self.song_index(song) else { return false };
         let Some(current) = self.library.songs[s].automations.get(lane) else { return false };
-        let desc = format!("Remove {} automation of {}", current.target().label().to_lowercase(), current.instrument());
+        let desc = lane_description("Remove", current.target(), current.instrument());
         self.edit_songs(desc, None, |songs| songs[s].automations.remove(lane));
         true
     }
@@ -198,12 +194,12 @@ mod tests {
     #[test]
     fn lanes_and_points_are_undo_steps() {
         let mut e = editor();
-        assert_eq!(e.add_automation_lane(None, "KICK", AutomationTarget::Mute), Ok(0));
+        assert_eq!(e.add_automation_lane(None, "KICK", AutomationTarget::Mute, None), Ok(0));
         assert_eq!(
-            e.add_automation_lane(None, "KICK", AutomationTarget::Mute),
+            e.add_automation_lane(None, "KICK", AutomationTarget::Mute, None),
             Err("KICK already has a mute lane".to_owned())
         );
-        assert_eq!(e.add_automation_lane(None, "KICK", AutomationTarget::Solo), Ok(1));
+        assert_eq!(e.add_automation_lane(None, "KICK", AutomationTarget::Solo, None), Ok(1));
         let base = lanes(&e)[0].clone();
         e.paint_automation(None, 0, &base, (20, 20), ON, "click").unwrap();
         assert_eq!(e.undo().as_deref(), Some("KICK Mute on at 2.5"));
@@ -224,8 +220,8 @@ mod tests {
     #[test]
     fn a_painted_drag_is_one_step_and_lanes_clear() {
         let mut e = editor();
-        e.add_automation_lane(None, "KICK", AutomationTarget::Mute).unwrap();
-        e.add_automation_lane(None, "KICK", AutomationTarget::Solo).unwrap();
+        e.add_automation_lane(None, "KICK", AutomationTarget::Mute, None).unwrap();
+        e.add_automation_lane(None, "KICK", AutomationTarget::Solo, None).unwrap();
         let base = lanes(&e)[0].clone();
         for to in [6, 9, 7] {
             e.paint_automation(None, 0, &base, (4, to), ON, "drag").unwrap();
@@ -252,7 +248,7 @@ mod tests {
     #[test]
     fn lanes_are_saved_with_the_song() {
         let mut e = editor();
-        e.add_automation_lane(None, "KICK", AutomationTarget::Solo).unwrap();
+        e.add_automation_lane(None, "KICK", AutomationTarget::Solo, None).unwrap();
         let base = lanes(&e)[0].clone();
         e.paint_automation(None, 0, &base, (3, 6), ON, "drag").unwrap();
         let (library, report) = Library::parse(&e.library().to_file_text()).unwrap();
@@ -263,7 +259,7 @@ mod tests {
     #[test]
     fn a_volume_lane_is_drawn_and_said_in_decibels() {
         let mut e = editor();
-        e.add_automation_lane(None, "KICK", AutomationTarget::Volume).unwrap();
+        e.add_automation_lane(None, "KICK", AutomationTarget::Volume, None).unwrap();
         let base = lanes(&e)[0].clone();
         let line = AutomationStroke::Line((0, 1.0), (4, 0.0));
         e.paint_automation(None, 0, &base, (0, 4), line, "draw").unwrap();
@@ -277,8 +273,8 @@ mod tests {
     #[test]
     fn a_lane_is_bypassed_and_moved_each_in_one_step() {
         let mut e = editor();
-        e.add_automation_lane(None, "KICK", AutomationTarget::Volume).unwrap();
-        e.add_automation_lane(None, "KICK", AutomationTarget::Mute).unwrap();
+        e.add_automation_lane(None, "KICK", AutomationTarget::Volume, None).unwrap();
+        e.add_automation_lane(None, "KICK", AutomationTarget::Mute, None).unwrap();
         assert!(e.set_automation_lane_bypassed(None, 0, true));
         assert!(!e.set_automation_lane_bypassed(None, 0, true), "already");
         assert_eq!(e.undo().as_deref(), Some("Bypass volume automation of KICK"));
@@ -293,7 +289,7 @@ mod tests {
     #[test]
     fn a_lane_is_made_taller_in_one_step() {
         let mut e = editor();
-        e.add_automation_lane(None, "KICK", AutomationTarget::Volume).unwrap();
+        e.add_automation_lane(None, "KICK", AutomationTarget::Volume, None).unwrap();
         assert_eq!(lanes(&e)[0].row_count(), LEVEL_LANE_ROWS, "a level's lane starts tall");
         assert!(e.set_automation_lane_rows(None, 0, 3, "drag"));
         assert!(e.set_automation_lane_rows(None, 0, 9, "drag"));
@@ -308,8 +304,8 @@ mod tests {
         let mut e = editor();
         let start = e.library().clone();
         // One edit of each kind, each its own undo step.
-        let volume = e.add_automation_lane(None, "KICK", AutomationTarget::Volume).unwrap();
-        let mute = e.add_automation_lane(None, "KICK", AutomationTarget::Mute).unwrap();
+        let volume = e.add_automation_lane(None, "KICK", AutomationTarget::Volume, None).unwrap();
+        let mute = e.add_automation_lane(None, "KICK", AutomationTarget::Mute, None).unwrap();
         let base = lanes(&e)[volume].clone();
         e.paint_automation(None, volume, &base, (0, 8), AutomationStroke::Line((0, 0.0), (8, 1.0)), "a").unwrap();
         let base = lanes(&e)[mute].clone();

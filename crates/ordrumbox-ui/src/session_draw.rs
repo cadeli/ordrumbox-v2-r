@@ -284,7 +284,7 @@ impl Session {
 fn song_text(library: &Library, playing: Option<(&Song, u64)>, selected: usize) -> Option<SongLine> {
     match playing {
         Some((song, tick)) => {
-            let measure = song.measure_at_tick(tick as f64, f64::from(TICK)).floor() + 1.0;
+            let measure = song.measure_at_tick(tick).floor() + 1.0;
             let text = format!("SONG {}  measure {measure}/{}", song.name, song.length_measures().max(1.0).ceil());
             Some(SongLine { text, is_playing: true })
         }

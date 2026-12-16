@@ -149,6 +149,19 @@ impl SongView<'_> {
         // The add-pattern button takes a row of its own after the patterns'.
         self.rows.len() + self.song.map_or(0, |song| 1 + automation::lanes_row_count(song))
     }
+
+    /// The row of the first automation lane: after the patterns' rows and
+    /// the add-pattern button's.
+    #[must_use]
+    pub fn first_lane_row(&self) -> usize {
+        self.rows.len() + 1
+    }
+
+    /// Whether a control took back automation lane `lane`.
+    #[must_use]
+    pub fn is_taken_back(&self, lane: usize) -> bool {
+        self.taken_back.get(lane).is_some_and(|&taken| taken)
+    }
 }
 
 /// A scroll bar: across the song's measures, or down its rows.

@@ -2,11 +2,11 @@
 //! one a song loop plays), its notes shaped by the song's automation lanes,
 //! one strip per track name.
 
+use ordrumbox_core::pattern::pattern_index;
 use std::collections::HashMap;
 
 use ordrumbox_core::automation;
 use ordrumbox_core::song::playing_bpm;
-use ordrumbox_core::steps::TICK;
 use ordrumbox_core::{Hit, Hits, Pattern, Rng, Scales, Song, expand_hits};
 use ordrumbox_dsp::SynthPatch;
 
@@ -50,7 +50,7 @@ pub fn song_strips(song: &Song, patterns: &[Pattern]) -> Vec<(usize, usize)> {
     let mut strips: Vec<(usize, usize)> = Vec::new();
     let mut seen = Vec::new();
     for clip in &song.clips {
-        let Some(p) = patterns.iter().rposition(|p| p.id == clip.pattern_id) else { continue };
+        let Some(p) = pattern_index(patterns, &clip.pattern_id) else { continue };
         if seen.contains(&p) {
             continue;
         }
@@ -100,7 +100,7 @@ pub fn build_song_pass_at(
     let mut patches = Vec::new();
     for t in 0..ticks {
         let tick = first_tick + u64::from(t);
-        for source in song.active_clips_at(context.patterns, tick, TICK) {
+        for source in song.active_clips_at(context.patterns, tick) {
             let p = source.pattern;
             let pattern = &context.patterns[p];
             let flat = cache.entry((source.clip, source.loop_index)).or_insert_with(|| {
@@ -113,7 +113,7 @@ pub fn build_song_pass_at(
     }
     events.sort_by_key(|e| e.frame);
     // Repetitions this pass is past are not needed again.
-    let next = song.active_clips_at(context.patterns, first_tick + u64::from(ticks), TICK);
+    let next = song.active_clips_at(context.patterns, first_tick + u64::from(ticks));
     cache.retain(|&(clip, loop_index), _| next.iter().any(|s| s.clip == clip && s.loop_index <= loop_index));
 
     let span = super::song_strips::Span { first_tick, ticks, bpm };
@@ -175,7 +175,7 @@ impl SongPassParts<'_> {
             first_tick: self.first_tick,
         };
         let tick = self.first_tick + u64::from(t);
-        let step = self.song.automation_step_at(tick, TICK);
+        let step = self.song.automation_step_at(tick);
         for note in notes {
             if automation::is_silent(&pattern.tracks, note.track, &self.song.automations, step) {
                 continue;

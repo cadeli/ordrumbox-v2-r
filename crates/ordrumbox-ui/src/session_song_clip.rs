@@ -7,6 +7,7 @@
 //! another song never leaves another clip selected in its place.
 
 use ordrumbox_core::SongClip;
+use ordrumbox_core::song::shown_measure;
 use ordrumbox_core::wording::count_label;
 
 use super::Session;
@@ -131,7 +132,7 @@ impl Session {
                 let block = self.clips_at(many);
                 // The block again from the first whole measure where it has ended.
                 let Some(first) = block.iter().map(|clip| clip.start_measure).min() else { return false };
-                let end = block.iter().map(|c| f64::from(c.start_measure) + c.length_measures).fold(0.0, f64::max);
+                let end = block.iter().map(SongClip::end_measure).fold(0.0, f64::max);
                 self.add_clips(&block, end.ceil().min(f64::from(u32::MAX)) as u32 - first, "repeated");
             }
         }
@@ -150,7 +151,7 @@ impl Session {
             self.song_panel.selected_clips = vec![clip_key(copy)];
         }
         let result =
-            repeated.map(|copy| format!("\"{label}\" repeated at measure {}", u64::from(copy.start_measure) + 1));
+            repeated.map(|copy| format!("\"{label}\" repeated at measure {}", shown_measure(copy.start_measure)));
         self.song_edit_result(result);
     }
 
@@ -185,10 +186,9 @@ impl Session {
     /// The measure of the grid under the pointer, if it is over it.
     fn pointed_measure(&self) -> Option<u32> {
         let layout = self.song_layout(self.chrome.panel_size);
-        let rows = self.song_rows();
         let (x, y) = self.chrome.widgets.pointer;
         let first = self.song_scroll(&layout, self.song_grid_rows()).0;
-        match layout.spot_at(&self.song_view_data(&rows, &layout), x, y)? {
+        match self.song_spot_at(self.chrome.panel_size, x, y)? {
             SongSpot::Cell { measure, .. } | SongSpot::Ruler(measure) => Some(measure),
             SongSpot::Clip(_) | SongSpot::ClipEnd(_) => Some(layout.measure_at(x, first)),
             _ => None,

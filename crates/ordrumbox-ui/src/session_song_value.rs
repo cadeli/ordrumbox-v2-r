@@ -21,9 +21,7 @@ pub(super) struct LanePress {
 impl Session {
     /// Lane `lane` of the song shown sets a level.
     pub(super) fn is_level_lane(&self, lane: usize) -> bool {
-        self.song()
-            .and_then(|song| song.automations.get(lane))
-            .is_some_and(|lane| lane.target().kind() == AutomationKind::Level)
+        self.song_lane(lane).is_some_and(|lane| lane.target().kind() == AutomationKind::Level)
     }
 
     /// The right button on `step` of level lane `lane`, at `at`.
@@ -47,9 +45,9 @@ impl Session {
     /// Released without a drag: the menu of the value there; whether it was pressed.
     pub(super) fn lane_press_release(&mut self) -> bool {
         let Some(LanePress { lane, step, at }) = self.song_panel.lane_press.take() else { return false };
-        let Some(shown) = self.song().and_then(|song| song.automations.get(lane)) else { return true };
+        let Some(shown) = self.song_lane(lane) else { return true };
         let value = shown.value_at(step);
-        let label = value.map_or_else(|| "as the pattern".to_owned(), |v| shown.target().value_label(v));
+        let label = shown.target().lane_value_label(value);
         let title = format!("{} {} at {}: {label}", shown.instrument(), shown.target().label(), step_label(step));
         let enter = (AutomationAction::EnterValue(lane, step), "Enter a value...".to_owned());
         let erase = value.map(|_| (AutomationAction::Erase(lane, step), "Erase".to_owned()));
@@ -60,7 +58,7 @@ impl Session {
 
     /// The entry of the level of lane `lane`'s segment at `step`.
     pub(super) fn lane_value_entry(&mut self, lane: usize, step: u32) {
-        let Some(shown) = self.song().and_then(|song| song.automations.get(lane)) else { return };
+        let Some(shown) = self.song_lane(lane) else { return };
         let title = format!("{} ({}):", shown.target().label(), shown.target().typed_unit());
         self.show_entry(Id::LaneValue(lane, step), None, title, String::new());
     }
@@ -70,7 +68,7 @@ impl Session {
         if text.is_empty() {
             return;
         }
-        let Some(target) = self.song().and_then(|song| song.automations.get(lane)).map(|l| l.target()) else { return };
+        let Some(target) = self.song_lane(lane).map(|l| l.target()) else { return };
         match target.typed_value(text) {
             Some(value) => self.set_lane_segment(lane, step, Some(value)),
             None => self.message = format!("\"{text}\" is not a value in {}", target.typed_unit()),
@@ -81,20 +79,21 @@ impl Session {
     /// pattern has it). Where the lane sets nothing, the beat, measure or step
     /// the zoom selects.
     pub(super) fn set_lane_segment(&mut self, lane: usize, step: u32, value: Option<f64>) {
-        let Some(base) = self.song().and_then(|song| song.automations.get(lane)).cloned() else { return };
+        let Some(base) = self.song_lane(lane).cloned() else { return };
         let count = self.song_step_count();
         let (first, last) = if base.value_at(step).is_some() {
             base.segment_at(step, count)
         } else {
             let snap = self.song_layout(self.chrome.panel_size).snap_steps().max(1);
-            (step / snap * snap, (step / snap * snap + snap - 1).min(count - 1))
+            let first = step / snap * snap;
+            (first, (first + snap - 1).min(count - 1))
         };
         let key = format!("lane-value:{lane}:{}", self.editor.revision());
         let stroke = AutomationStroke::Fill(value);
         match self.editor.paint_automation(None, lane, &base, (first, last), stroke, &key) {
             Ok(()) => {
                 let target = base.target();
-                let label = value.map_or_else(|| "as the pattern".to_owned(), |v| target.value_label(v));
+                let label = target.lane_value_label(value);
                 let message = format!("{} {} {label} at {}", base.instrument(), target.label(), step_label(first));
                 self.song_edit_result(Ok(message));
             }

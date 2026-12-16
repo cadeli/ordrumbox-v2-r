@@ -155,6 +155,13 @@ impl AutomationTarget {
         }
     }
 
+    /// A lane's value at a step as shown: [`Self::value_label`], or "as the
+    /// pattern" where the lane sets nothing.
+    #[must_use]
+    pub fn lane_value_label(self, value: Option<f64>) -> String {
+        value.map_or_else(|| "as the pattern".to_owned(), |value| self.value_label(value))
+    }
+
     /// The unit a value of it is typed in, as [`Self::value_label`] shows it.
     #[must_use]
     pub const fn typed_unit(self) -> &'static str {

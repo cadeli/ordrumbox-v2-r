@@ -6,7 +6,6 @@ use super::Session;
 use super::session_types::{PlayMode, Workspace};
 use crate::panel::ViewButton;
 use ordrumbox_core::ActiveClip;
-use ordrumbox_core::steps::TICK;
 use ordrumbox_engine::Mode;
 
 impl Workspace {
@@ -155,7 +154,7 @@ impl Session {
         };
         let library = self.editor.library();
         let tick = self.playback.tick()?;
-        library.songs.get(s)?.active_clips_at(&library.patterns, tick, TICK).into_iter().next()
+        library.songs.get(s)?.active_clips_at(&library.patterns, tick).into_iter().next()
     }
 
     /// While a song plays, the grid and the piano roll show the pattern it

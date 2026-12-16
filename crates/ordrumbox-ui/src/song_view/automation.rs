@@ -101,7 +101,7 @@ impl SongLayout {
     #[must_use]
     pub fn lane_band(&self, view: &SongView, lane: usize) -> Option<(i32, i32)> {
         let (_, first, rows) = lane_rows(view.song?).nth(lane)?;
-        Some(self.band(self.row_y(view.rows.len() + 1 + first, view.scroll.1), rows))
+        Some(self.band(self.row_y(view.first_lane_row() + first, view.scroll.1), rows))
     }
 
     /// How many rows lane `lane` takes with its bottom edge dragged to `y`:
@@ -109,7 +109,7 @@ impl SongLayout {
     #[must_use]
     pub fn lane_rows_at(&self, view: &SongView, lane: usize, y: i32) -> u32 {
         let Some((_, first, _)) = view.song.and_then(|song| lane_rows(song).nth(lane)) else { return 1 };
-        let top = self.row_y(view.rows.len() + 1 + first, view.scroll.1);
+        let top = self.row_y(view.first_lane_row() + first, view.scroll.1);
         let rows = (f64::from(y - top) / f64::from(self.row_height().max(1))).round();
         rows.clamp(1.0, f64::from(AutomationLane::MAX_ROWS)) as u32
     }
@@ -118,8 +118,7 @@ impl SongLayout {
     /// height)`, a few pixels either way: where a press grabs a segment.
     #[must_use]
     pub fn is_on_level_line(&self, (top, height): (i32, i32), level: f64, y: i32) -> bool {
-        let line = top + height - (f64::from(height) * level).round() as i32;
-        (y - line).abs() <= EDGE_GRAB * self.scale
+        (y - level_y((top, height), level)).abs() <= EDGE_GRAB * self.scale
     }
 
     /// The level `y` points at over a lane's band `(top, height)`: 1 at its
@@ -154,12 +153,12 @@ impl SongLayout {
             return Some(SongSpot::AddAutomation);
         }
         let shown = row_at(y, self.body_top(), self.row_height()).filter(|&row| row < self.visible_rows())?;
-        let offset = (view.scroll.1 + shown).checked_sub(view.rows.len() + 1)?;
+        let offset = (view.scroll.1 + shown).checked_sub(view.first_lane_row())?;
         let (lane, first, rows) = lane_rows(song).find(|&(_, first, rows)| (first..first + rows).contains(&offset))?;
         if x < self.body_left() {
-            let bottom = self.row_y(view.rows.len() + 1 + first + rows, view.scroll.1);
+            let bottom = self.row_y(view.first_lane_row() + first + rows, view.scroll.1);
             let at_edge = bottom - y <= EDGE_GRAB * self.scale;
-            let has_badge = view.taken_back.get(lane).copied().unwrap_or(false) || song.automations[lane].is_bypassed();
+            let has_badge = view.is_taken_back(lane) || song.automations[lane].is_bypassed();
             let on_badge = has_badge && x >= self.lane_badge_x();
             return Some(match (at_edge, on_badge) {
                 (true, _) => SongSpot::LaneEdge(lane),
@@ -172,10 +171,21 @@ impl SongLayout {
     }
 }
 
+/// How high `level` (0–1) stands in a lane's band `height` pixels tall.
+fn level_height(height: i32, level: f64) -> i32 {
+    (f64::from(height) * level).round() as i32
+}
+
+/// Where the line of `level` is across a lane's band `(top, height)`;
+/// [`SongLayout::level_at_y`] is its inverse.
+fn level_y((top, height): (i32, i32), level: f64) -> i32 {
+    top + height - level_height(height, level)
+}
+
 /// The lanes shown on `page`, rows after the patterns' rows of `view`,
 /// those a control took back dim, the one under the pointer lighter.
 pub(super) fn draw_lanes(canvas: &mut Canvas, song: &Song, layout: &SongLayout, view: &SongView, page: &Page) {
-    let pattern_rows = view.rows.len() + 1;
+    let pattern_rows = view.first_lane_row();
     let hovered = match view.hovered {
         Some(SongSpot::LaneName(lane) | SongSpot::LaneEdge(lane) | SongSpot::LaneBadge(lane)) => Some(lane),
         _ => None,
@@ -188,7 +198,7 @@ pub(super) fn draw_lanes(canvas: &mut Canvas, song: &Song, layout: &SongLayout, 
         if row + rows <= shown.start || row >= shown.end {
             continue;
         }
-        let is_taken_back = view.taken_back.get(i).copied().unwrap_or(false);
+        let is_taken_back = view.is_taken_back(i);
         let lane = LaneShown { lane: &song.automations[i], is_taken_back, is_hovered: hovered == Some(i) };
         draw_lane(&mut canvas, &lane, layout, (layout.row_y(row, page.first_row), rows), page);
     }
@@ -315,7 +325,7 @@ fn draw_scale(canvas: &mut Rows, shown: &LaneShown, layout: &SongLayout, (top, b
 fn draw_neutral_line(canvas: &mut Rows, layout: &SongLayout, (top, height): (i32, i32), level: f64, page: &Page) {
     let s = layout.scale;
     let thick = s.px();
-    let y = (top + height - (f64::from(height) * level).round() as i32).clamp(top, top + height - thick);
+    let y = level_y((top, height), level).clamp(top, top + height - thick);
     let left = layout.body_left();
     let dash = DASH * s;
     let dashes = (left..left + page.body_w).step_by(usize::try_from(2 * dash).unwrap_or(1).max(1));
@@ -378,7 +388,7 @@ fn draw_level(canvas: &mut Rows, shown: &LaneShown, layout: &SongLayout, (top, h
         let position = (layout.measure_under(x, page.first_measure) + 0.5 / f64::from(layout.measure_width().max(1)))
             * f64::from(STEPS_PER_MEASURE);
         let Some(level) = lane.value_at_position(position) else { continue };
-        let h = (f64::from(height) * level).round() as i32;
+        let h = level_height(height, level);
         canvas.fill_rect(x, top + height - h, 1, h, fill);
         canvas.fill_rect(x, top + height - h, 1, s.px().min(h.max(1)), color);
     }

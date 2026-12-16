@@ -102,9 +102,7 @@ impl Session {
     /// that measure; on a clip, added to the selection or taken out; on the
     /// bare grid, a lasso that adds to it; elsewhere a plain click.
     pub fn song_shift_click(&mut self, size: (i32, i32, Scale), x: i32, y: i32) -> bool {
-        let layout = self.song_layout(size);
-        let rows = self.song_rows();
-        match layout.spot_at(&self.song_view_data(&rows, &layout), x, y) {
+        match self.song_spot_at(size, x, y) {
             Some(SongSpot::Ruler(measure)) => {
                 self.loop_to(measure);
                 return true;
@@ -134,9 +132,7 @@ impl Session {
         if !self.song_view_open() {
             return false;
         }
-        let layout = self.song_layout(size);
-        let rows = self.song_rows();
-        match layout.spot_at(&self.song_view_data(&rows, &layout), x, y) {
+        match self.song_spot_at(size, x, y) {
             Some(SongSpot::Clip(clip)) => self.clip_double_click(clip),
             _ => false,
         }
@@ -253,9 +249,7 @@ impl Session {
             && self.chrome.widgets.drag.is_none()
             && self.song_panel.drag.is_none()
         {
-            let layout = self.song_layout(size);
-            let rows = self.song_rows();
-            layout.spot_at(&self.song_view_data(&rows, &layout), x, y)
+            self.song_spot_at(size, x, y)
         } else {
             None
         };
@@ -269,15 +263,14 @@ impl Session {
         if self.chrome.covered() {
             return;
         }
-        let layout = self.song_layout((canvas.width(), canvas.height(), scale));
-        let rows = self.song_rows();
         if let Some(text) = self.lane_tooltip() {
             let (x, y) = self.chrome.widgets.pointer;
             return view::draw_tooltip(canvas, &text, Rect::new(x, y, 0, 0), scale);
         }
         let Some(c) = self.song_panel.hovered_clip() else { return };
         let Some(clip) = self.song().and_then(|s| s.clips.get(c)) else { return };
-        let Some(rect) = layout.clip_rect(&self.song_view_data(&rows, &layout), c) else { return };
+        let size = (canvas.width(), canvas.height(), scale);
+        let Some(rect) = self.with_song_view(size, |layout, view| layout.clip_rect(view, c)) else { return };
         view::draw_tooltip(canvas, &clip_label(&self.pattern_label(&clip.pattern_id), clip), rect, scale);
     }
 }

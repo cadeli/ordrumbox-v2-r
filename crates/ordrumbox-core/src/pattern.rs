@@ -193,6 +193,13 @@ impl JsonField for Vec<String> {
     }
 }
 
+/// The index of the pattern of id `id` in `patterns`: the first, though a
+/// loaded library's ids are unique.
+#[must_use]
+pub fn pattern_index(patterns: &[Pattern], id: &str) -> Option<usize> {
+    patterns.iter().position(|p| p.id == id)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

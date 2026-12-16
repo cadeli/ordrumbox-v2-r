@@ -316,7 +316,7 @@ fn check_sources(library: &Library, song: &Song, expected: &[Expected]) {
     assert_eq!(TICK, 96, "the ticks of these tables are at 96 a beat");
     for &(tick, want) in expected {
         let got: Vec<(&str, usize, u64, u64, u64)> = song
-            .active_clips_at(&library.patterns, tick, TICK)
+            .active_clips_at(&library.patterns, tick)
             .iter()
             .map(|s| (library.patterns[s.pattern].id.as_str(), s.clip, s.loop_index, s.local_tick, s.pattern_ticks))
             .collect();

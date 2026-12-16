@@ -21,6 +21,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use ordrumbox_core::json::{self, Value};
+use ordrumbox_core::steps::TICK;
 use ordrumbox_core::{Library, Pattern};
 use ordrumbox_test_support::scratch_dir;
 use ordrumbox_ui::{LibrarySource, Session, Waker, handed_output};
@@ -403,11 +404,12 @@ fn a_client_composes_an_afrobeat_song_of_64_measures() {
 
     // Measure by measure, what sounds: one drum pattern always, the harmony
     // wherever a section has it, a break closing each section.
+    const MEASURE_TICKS: u64 = 4 * TICK as u64;
     let pattern_name = |index: usize| library.patterns[index].name.as_deref().unwrap_or_default();
     for s in &SECTIONS {
         for measure in s.start..s.start + s.measures {
             let sounding: BTreeSet<&str> = song
-                .active_clips_at(&library.patterns, u64::from(measure) * 4, 1)
+                .active_clips_at(&library.patterns, u64::from(measure) * MEASURE_TICKS)
                 .iter()
                 .map(|clip| pattern_name(clip.pattern))
                 .collect();
@@ -421,7 +423,7 @@ fn a_client_composes_an_afrobeat_song_of_64_measures() {
     assert_eq!(breaks, 5);
     // The harmony loops inside its sections: a 7-measure verse plays its
     // 4 measures, then 3 of them again.
-    let verse = song.active_clips_at(&library.patterns, (8 + u64::from(HARMONY_MEASURES)) * 4, 1);
+    let verse = song.active_clips_at(&library.patterns, (8 + u64::from(HARMONY_MEASURES)) * MEASURE_TICKS);
     let harmony = verse.iter().find(|c| pattern_name(c.pattern) == VERSE_CHORDS).unwrap();
     assert_eq!((harmony.loop_index, harmony.local_tick), (1, 0));
 }

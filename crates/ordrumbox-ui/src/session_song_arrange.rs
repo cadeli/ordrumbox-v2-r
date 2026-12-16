@@ -4,6 +4,7 @@
 //! song copied and described.
 
 use ordrumbox_core::automation::STEPS_PER_MEASURE;
+use ordrumbox_core::song::shown_measure;
 use ordrumbox_core::{RowSwitch, num};
 use ordrumbox_logic::editor::SongSettings;
 
@@ -74,7 +75,7 @@ impl Session {
         let clips = || selected.iter().filter_map(|&c| song.clips.get(c));
         let (first, end) = match clips().map(|c| c.start_measure).min() {
             Some(first) => {
-                let end = clips().map(|c| f64::from(c.start_measure) + c.length_measures).fold(0.0, f64::max);
+                let end = clips().map(|c| c.end_measure()).fold(0.0, f64::max);
                 (first, (end.ceil() as u32).min(total))
             }
             None => {
@@ -88,7 +89,7 @@ impl Session {
     /// An empty measure inserted at `measure`.
     pub(super) fn insert_measure(&mut self, measure: u32) {
         let changed = self.editor.insert_song_measures(None, measure, 1);
-        let message = format!("a measure inserted at {}", u64::from(measure) + 1);
+        let message = format!("a measure inserted at {}", shown_measure(measure));
         self.arrange_result(changed, message, "nothing after the playhead to move");
     }
 
@@ -112,7 +113,7 @@ impl Session {
         if changed {
             self.select_clip(c);
         }
-        let message = format!("clip split at measure {}", u64::from(measure) + 1);
+        let message = format!("clip split at measure {}", shown_measure(measure));
         self.arrange_result(changed, message, "that measure is not inside the clip");
     }
 

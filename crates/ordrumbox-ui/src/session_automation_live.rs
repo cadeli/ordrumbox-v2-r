@@ -18,7 +18,6 @@ use crate::view::MuteSolo;
 use ordrumbox_core::automation::{
     AutomationKind, AutomationStroke, AutomationTarget, is_on, lanes_value_at_position, switch_value,
 };
-use ordrumbox_core::steps::TICK;
 
 /// The side of the mark over a control taken back from its lane, in scale units.
 const TAKEN_BACK_MARK: i32 = 4;
@@ -95,7 +94,7 @@ impl Session {
             return None;
         }
         let tick = self.playback.tick()?;
-        Some(self.song()?.automation_position_at(tick, TICK))
+        Some(self.song()?.automation_position_at(tick))
     }
 
     /// The lanes of the selected song taken back from.
@@ -260,7 +259,7 @@ impl Session {
         let key = self.gesture_key(&name, target);
         let lane = match lane {
             Some(lane) => lane,
-            None => match self.editor.add_automation_lane_coalesced(None, &name, target, Some(&key)) {
+            None => match self.editor.add_automation_lane(None, &name, target, Some(&key)) {
                 Ok(lane) => lane,
                 Err(message) => {
                     self.message = message;
@@ -291,7 +290,7 @@ impl Session {
 
     /// Lane `lane` of the selected song plays again, if it was taken back.
     pub(super) fn reenable_lane(&mut self, lane: usize) {
-        let Some(lane) = self.song().and_then(|song| song.automations.get(lane)) else { return };
+        let Some(lane) = self.song_lane(lane) else { return };
         let (name, target) = (lane.instrument().to_owned(), lane.target());
         self.follow_selected_song();
         let overridden = &mut self.automation_live.overridden;

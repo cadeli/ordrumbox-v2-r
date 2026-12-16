@@ -83,7 +83,7 @@ fn a_row_is_muted_and_soloed_beside_its_name() {
 fn a_right_click_on_a_level_lane_types_or_erases_its_value() {
     let mut s = session();
     s.editor.add_track(1, "KICK", 4).unwrap();
-    s.editor.add_automation_lane(None, "KICK", AutomationTarget::Pan).unwrap();
+    s.editor.add_automation_lane(None, "KICK", AutomationTarget::Pan, None).unwrap();
     s.set_size(SIZE);
     let (x, y) = find_spot(&s, |spot| matches!(spot, SongSpot::LaneStep { lane: 0, step: 2 }));
     assert!(s.song_click(SIZE, x, y, Button::Right));

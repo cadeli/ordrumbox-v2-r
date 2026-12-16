@@ -94,9 +94,7 @@ impl Session {
             return control_hint(&item.kind);
         }
         if self.song_view_open() {
-            let layout = self.song_layout(size);
-            let rows = self.song_rows();
-            let spot = layout.spot_at(&self.song_view_data(&rows, &layout), x, y)?;
+            let spot = self.song_spot_at(size, x, y)?;
             return Some(match spot {
                 SongSpot::LaneBadge(lane) if !self.taken_back_lanes().get(lane).is_some_and(|&taken| taken) => {
                     BYPASSED_HINT

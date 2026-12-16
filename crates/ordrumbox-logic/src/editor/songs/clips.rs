@@ -3,7 +3,7 @@
 
 use ordrumbox_core::SongClip;
 
-use super::follow_content;
+use super::{add_description, follow_content, move_description};
 use crate::editor::Editor;
 
 impl Editor {
@@ -12,7 +12,7 @@ impl Editor {
     pub fn add_song_clips(&mut self, song: Option<usize>, clips: &[SongClip]) -> bool {
         let Some(s) = self.song_index(song).filter(|_| !clips.is_empty()) else { return false };
         let desc = match clips {
-            [one] => format!("Add \"{}\" at measure {}", one.pattern_id, u64::from(one.start_measure) + 1),
+            [one] => add_description(one),
             many => format!("Add {} clips", many.len()),
         };
         self.edit_songs(desc, None, |songs| {
@@ -34,7 +34,7 @@ impl Editor {
             .collect();
         let desc = match moved.as_slice() {
             [] => return false,
-            [(i, start)] => format!("Move \"{}\" to measure {}", clips[*i].pattern_id, u64::from(*start) + 1),
+            [(i, start)] => move_description(&clips[*i], *start),
             many => format!("Move {} clips", many.len()),
         };
         self.edit_songs(desc, None, |songs| {

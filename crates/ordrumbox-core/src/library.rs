@@ -6,7 +6,7 @@ use std::collections::HashSet;
 
 use crate::ids::{slugify, unique_id};
 use crate::json::{self, Object, ParseError, Value};
-use crate::pattern::Pattern;
+use crate::pattern::{Pattern, pattern_index};
 use crate::record::{Issue, refusal};
 use crate::song::{DEFAULT_BPM, DroppedClip, Song, bpm_from_json, songs_from_json};
 
@@ -154,7 +154,7 @@ impl Library {
     /// The index of the pattern of id `id`.
     #[must_use]
     pub fn pattern_index(&self, id: &str) -> Option<usize> {
-        self.patterns.iter().position(|p| p.id == id)
+        pattern_index(&self.patterns, id)
     }
 
     /// The index of the song of id `id`.

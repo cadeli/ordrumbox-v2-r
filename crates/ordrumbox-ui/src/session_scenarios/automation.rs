@@ -10,7 +10,6 @@ use crate::panel::Id;
 use crate::session::session_types::PlayMode;
 use crate::view::MuteSolo;
 use ordrumbox_core::automation::{AutomationTarget, volume_level};
-use ordrumbox_core::steps::TICK;
 
 /// Frames of a song step at 120 BPM.
 const STEP: usize = 1000;
@@ -22,7 +21,7 @@ fn lane_points(s: &Session, target: AutomationTarget) -> Vec<(u32, Option<f64>)>
 }
 
 fn step(s: &Session) -> u32 {
-    s.song().unwrap().automation_step_at(s.playback.tick().expect("playing"), TICK)
+    s.song().unwrap().automation_step_at(s.playback.tick().expect("playing"))
 }
 
 #[test]
@@ -66,7 +65,7 @@ fn the_mixer_writes_the_lanes_while_recording_and_shows_them() {
 fn playing_with_a_volume_lane() -> (Session, ordrumbox_engine::AudioSide) {
     let (mut s, mut audio) = session(LIBRARY);
     s.show_mode(PlayMode::Song);
-    s.editor.add_automation_lane(None, "KICK", AutomationTarget::Volume).unwrap();
+    s.editor.add_automation_lane(None, "KICK", AutomationTarget::Volume, None).unwrap();
     let base = s.song().unwrap().automations[0].clone();
     let stroke = ordrumbox_core::AutomationStroke::Fill(Some(0.5));
     s.editor.paint_automation(None, 0, &base, (0, 1000), stroke, "a").unwrap();
@@ -155,7 +154,7 @@ fn the_grid_and_the_track_editor_show_the_lanes_too() {
     let (mut s, mut audio) = session(LIBRARY);
     s.show_mode(PlayMode::Song);
     for (target, value) in [(AutomationTarget::Volume, 0.5), (AutomationTarget::Mute, 1.0)] {
-        let lane = s.editor.add_automation_lane(None, "KICK", target).unwrap();
+        let lane = s.editor.add_automation_lane(None, "KICK", target, None).unwrap();
         let base = s.song().unwrap().automations[lane].clone();
         let stroke = ordrumbox_core::AutomationStroke::Fill(Some(value));
         s.editor.paint_automation(None, lane, &base, (0, 1000), stroke, "a").unwrap();

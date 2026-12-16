@@ -220,7 +220,7 @@ mod tests {
     fn a_lane_s_bottom_edge_shows_the_up_down_arrows() {
         let mut s = crate::session::session_song::tests::session();
         s.editor.add_track(1, "KICK", 4).expect("a track");
-        s.editor.add_automation_lane(None, "KICK", ordrumbox_core::AutomationTarget::Volume).unwrap();
+        s.editor.add_automation_lane(None, "KICK", ordrumbox_core::AutomationTarget::Volume, None).unwrap();
         s.set_size(SIZE);
         let at = |wanted: SongSpot| crate::session::session_song::tests::find_spot(&s, |spot| spot == wanted);
         let ((ex, ey), (nx, ny)) = (at(SongSpot::LaneEdge(0)), at(SongSpot::LaneName(0)));

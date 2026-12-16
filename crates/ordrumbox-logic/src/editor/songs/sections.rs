@@ -1,12 +1,10 @@
 //! A song copied whole, its measures inserted, deleted and repeated, a clip
 //! split and a row muted or soloed, each one undo step.
 
-use std::collections::HashSet;
-
-use ordrumbox_core::ids::{slugify, unique_id};
+use ordrumbox_core::song::shown_measure;
 use ordrumbox_core::{RowSwitch, Song};
 
-use super::{Editor, follow_content};
+use super::{Editor, follow_content, free_song_id};
 
 impl Editor {
     /// A copy of song `song` (else the selected one) added after the others,
@@ -15,8 +13,7 @@ impl Editor {
         let s = self.require_song(song)?;
         let mut copy = self.library.songs[s].clone();
         copy.name = self.free_song_name_from(&format!("{} copy", copy.name));
-        let mut taken: HashSet<String> = self.library.songs.iter().map(|s| s.id.clone()).collect();
-        copy.id = unique_id(&slugify(&copy.name), Song::ID_FALLBACK, &mut taken);
+        copy.id = free_song_id(&self.library.songs, &copy.name);
         let index = self.library.songs.len();
         let desc = format!("Duplicate song \"{}\"", self.library.songs[s].name);
         self.edit_songs(desc, Some((s, index)), |songs| songs.push(copy));
@@ -27,27 +24,27 @@ impl Editor {
     /// `count` empty measures inserted at measure `at` ([`Song::insert_measures`]);
     /// whether that changed the song.
     pub fn insert_song_measures(&mut self, song: Option<usize>, at: u32, count: u32) -> bool {
-        let desc = format!("Insert measures at {}", u64::from(at) + 1);
+        let desc = format!("Insert measures at {}", shown_measure(at));
         self.arrange_song(song, desc, |song| song.insert_measures(at, count))
     }
 
     /// Measures `first..end` deleted ([`Song::delete_measures`]); whether that
     /// changed the song.
     pub fn delete_song_measures(&mut self, song: Option<usize>, first: u32, end: u32) -> bool {
-        let desc = format!("Delete measures from {}", u64::from(first) + 1);
+        let desc = format!("Delete measures from {}", shown_measure(first));
         self.arrange_song(song, desc, |song| song.delete_measures(first, end))
     }
 
     /// Measures `first..end` repeated after themselves
     /// ([`Song::repeat_measures`]); whether that changed the song.
     pub fn repeat_song_measures(&mut self, song: Option<usize>, first: u32, end: u32) -> bool {
-        let desc = format!("Repeat measures from {}", u64::from(first) + 1);
+        let desc = format!("Repeat measures from {}", shown_measure(first));
         self.arrange_song(song, desc, |song| song.repeat_measures(first, end))
     }
 
     /// Clip `index` split at measure `measure`; whether it is inside it.
     pub fn split_song_clip(&mut self, song: Option<usize>, index: usize, measure: u32) -> bool {
-        let desc = format!("Split a clip at measure {}", u64::from(measure) + 1);
+        let desc = format!("Split a clip at measure {}", shown_measure(measure));
         self.arrange_song(song, desc, |song| {
             song.split_clip(index, measure);
         })

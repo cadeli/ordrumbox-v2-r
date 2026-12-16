@@ -104,11 +104,7 @@ impl Controller {
                     unbound = song.without_lanes(&self.overridden);
                     &unbound
                 };
-                let used: Vec<usize> = song
-                    .clips
-                    .iter()
-                    .filter_map(|c| library.patterns.iter().rposition(|p| p.id == c.pattern_id))
-                    .collect();
+                let used: Vec<usize> = song.clips.iter().filter_map(|c| library.pattern_index(&c.pattern_id)).collect();
                 let mut sounds = vec![Vec::new(); library.patterns.len()];
                 for &p in &used {
                     if sounds[p].is_empty() {

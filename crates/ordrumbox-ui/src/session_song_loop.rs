@@ -12,6 +12,7 @@ use crate::menu_action::{LoopAction, LoopTarget};
 use crate::panel::{Dropdown, Id};
 use crate::scale::Scale;
 use ordrumbox_core::automation::STEPS_PER_MEASURE;
+use ordrumbox_core::song::shown_measure;
 
 /// A press on the ruler, held.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -89,7 +90,7 @@ impl Session {
             lines.push((LoopAction::Clear(target), "Remove the loop".to_owned()));
         }
         if let Some(measure) = measure {
-            let shown = u64::from(measure) + 1;
+            let shown = shown_measure(measure);
             lines.push((LoopAction::InsertMeasure(measure), format!("Insert a measure at {shown}")));
             lines.push((LoopAction::DeleteMeasures(measure, measure + 1), format!("Delete measure {shown}")));
         }

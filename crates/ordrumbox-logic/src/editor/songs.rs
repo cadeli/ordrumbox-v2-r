@@ -13,6 +13,7 @@ use crate::history::Change;
 use ordrumbox_core::ids::{slugify, unique_id};
 use ordrumbox_core::json::Value;
 use ordrumbox_core::names::same_name;
+use ordrumbox_core::song::shown_measure;
 use ordrumbox_core::{Library, Pattern};
 use std::collections::HashSet;
 
@@ -51,6 +52,22 @@ pub use import::ImportedSong;
 fn follow_content(song: &mut Song) {
     let measures = song.content_measures();
     song.loop_measures = (measures > 0.0).then_some(measures);
+}
+
+/// An id for a new song named `name`, made from it, that none of `songs` has.
+fn free_song_id(songs: &[Song], name: &str) -> String {
+    let mut taken: HashSet<String> = songs.iter().map(|s| s.id.clone()).collect();
+    unique_id(&slugify(name), Song::ID_FALLBACK, &mut taken)
+}
+
+/// The undo step of `clip` added to a song.
+fn add_description(clip: &SongClip) -> String {
+    format!("Add \"{}\" at measure {}", clip.pattern_id, shown_measure(clip.start_measure))
+}
+
+/// The undo step of `clip` moved to measure `start`.
+fn move_description(clip: &SongClip, start: u32) -> String {
+    format!("Move \"{}\" to measure {}", clip.pattern_id, shown_measure(start))
 }
 
 impl Editor {
@@ -148,7 +165,7 @@ impl Editor {
         }
         let length_measures = if clip.length_measures > 0.0 { clip.length_measures } else { 1.0 };
         let clip = SongClip { length_measures, ..clip };
-        let desc = format!("Add \"{}\" at measure {}", clip.pattern_id, u64::from(clip.start_measure) + 1);
+        let desc = add_description(&clip);
         self.edit_songs(desc, None, |songs| {
             songs[s].clips.push(clip);
             follow_content(&mut songs[s]);
@@ -185,7 +202,7 @@ impl Editor {
         if clip.start_measure == start {
             return false;
         }
-        let desc = format!("Move \"{}\" to measure {}", clip.pattern_id, u64::from(start) + 1);
+        let desc = move_description(clip, start);
         self.edit_songs(desc, None, |songs| {
             songs[s].clips[index].start_measure = start;
             follow_content(&mut songs[s]);
@@ -224,7 +241,7 @@ impl Editor {
     pub fn repeat_pattern_at_measure(&mut self, start: u32, song: Option<usize>) -> Result<SongClip, String> {
         let s = self.require_song(song)?;
         let Some(c) = self.library.songs[s].clips.iter().position(|c| c.start_measure == start) else {
-            return Err(format!("No clip at measure {}", u64::from(start) + 1));
+            return Err(format!("No clip at measure {}", shown_measure(start)));
         };
         self.repeat_song_clip(c, Some(s))
     }
@@ -238,7 +255,7 @@ impl Editor {
         let Some(clip) = self.library.songs[s].clips.get(c).cloned() else {
             return Err(format!("No clip {}", c + 1));
         };
-        let next = (f64::from(clip.start_measure) + clip.length_measures).ceil().min(f64::from(u32::MAX)) as u32;
+        let next = clip.end_measure().ceil().min(f64::from(u32::MAX)) as u32;
         self.add_pattern_at_measure(&clip.pattern_id, next, Some(clip.length_measures), Some(s))
     }
 
@@ -249,7 +266,7 @@ impl Editor {
         let indices: Vec<usize> =
             clips.iter().enumerate().filter(|(_, c)| c.start_measure == start).map(|(i, _)| i).collect();
         if indices.is_empty() {
-            return Err(format!("No clip at measure {}", u64::from(start) + 1));
+            return Err(format!("No clip at measure {}", shown_measure(start)));
         }
         let removed = indices.iter().map(|&i| clips[i].clone()).collect();
         self.remove_song_clips(Some(s), &indices);
@@ -284,9 +301,8 @@ impl Editor {
             "" => "Untitled",
             name => name,
         };
-        let mut taken: HashSet<String> = self.library.songs.iter().map(|s| s.id.clone()).collect();
         let song = Song {
-            id: unique_id(&slugify(name), Song::ID_FALLBACK, &mut taken),
+            id: free_song_id(&self.library.songs, name),
             name: name.to_owned(),
             description: String::new(),
             bpm: DEFAULT_BPM,
