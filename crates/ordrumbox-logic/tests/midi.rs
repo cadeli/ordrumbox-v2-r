@@ -17,7 +17,7 @@ use ordrumbox_core::instruments::catalog;
 use ordrumbox_core::json::{self, Object, Value};
 use ordrumbox_core::midi_keys::C3_KEY;
 use ordrumbox_core::steps::TICK;
-use ordrumbox_core::{Library, Pattern, Rng, Scales, expand_hits, lfo};
+use ordrumbox_core::{Hit, Library, Pattern, Rng, Scales, Track, expand_hits, lfo};
 use ordrumbox_logic::midi::{self, PPQN, smf};
 
 mod strict_smf;
@@ -327,20 +327,7 @@ fn expected_tracks(pattern: &Pattern, loops: u32, roots: &[(String, f64)]) -> Ve
             for hit in hits.iter().filter(|h| plays[h.track]) {
                 let track = &pattern.tracks[hit.track];
                 let entry = by_name.iter_mut().find(|(n, ..)| *n == track.name).unwrap();
-                let mut velocity = hit.velocity;
-                if let Some(l) = &track.volume_lfo {
-                    velocity = (velocity * lfo::value(l, f64::from(tick))).clamp(0.0, 1.0);
-                }
-                let mut pitch = hit.pitch + track.transpose;
-                if let Some(l) = &track.transpose_lfo {
-                    pitch += lfo::value(l, f64::from(tick));
-                }
-                let key = (entry.2 + pitch).clamp(0.0, 127.0) as u8;
-                // A silent note is not written: a note-on at velocity 0 would be a note-off.
-                let velocity = (velocity * 127.0).round() as u8;
-                if velocity > 0 {
-                    let step_ticks = f64::from(PPQN) / f64::from(track.steps_per_beat());
-                    let length = (hit.length_steps * step_ticks).round().max(1.0) as u64;
+                if let Some(((key, velocity), length)) = file_note(track, hit, tick, entry.2) {
                     entry.3.push(((u64::from(tick) * midi_ratio + offset, key, velocity), length));
                 }
             }
@@ -350,18 +337,45 @@ fn expected_tracks(pattern: &Pattern, loops: u32, roots: &[(String, f64)]) -> Ve
         .into_iter()
         .filter(|e| !e.3.is_empty())
         .map(|(name, channel, _, notes)| {
-            let mut loudest: std::collections::BTreeMap<(u64, u8), u8> = std::collections::BTreeMap::new();
-            let mut lengths = Lengths::new();
-            for ((tick, key, velocity), length) in notes {
-                let v = loudest.entry((tick, key)).or_default();
-                *v = (*v).max(velocity);
-                let l = lengths.entry((tick, key)).or_default();
-                *l = (*l).max(length);
-            }
-            let notes = loudest.into_iter().map(|((tick, key), velocity)| (tick, key, velocity)).collect();
+            let (notes, lengths) = merged(notes);
             (name, channel, notes, lengths)
         })
         .collect()
+}
+
+/// The key, velocity and length in file ticks of `hit` of `track` at pattern
+/// tick `tick`, its key from the track's `base` note, its LFOs applied;
+/// `None` for a silent note, which is not written (a note-on at velocity 0
+/// would be a note-off).
+fn file_note(track: &Track, hit: &Hit, tick: u32, base: f64) -> Option<((u8, u8), u64)> {
+    let mut velocity = hit.velocity;
+    if let Some(l) = &track.volume_lfo {
+        velocity = (velocity * lfo::value(l, f64::from(tick))).clamp(0.0, 1.0);
+    }
+    let mut pitch = hit.pitch + track.transpose;
+    if let Some(l) = &track.transpose_lfo {
+        pitch += lfo::value(l, f64::from(tick));
+    }
+    let key = (base + pitch).clamp(0.0, 127.0) as u8;
+    let velocity = (velocity * 127.0).round() as u8;
+    let step_ticks = f64::from(PPQN) / f64::from(track.steps_per_beat());
+    let length = (hit.length_steps * step_ticks).round().max(1.0) as u64;
+    (velocity > 0).then_some(((key, velocity), length))
+}
+
+/// `notes` with their lengths, those of one key at one tick as one, at the
+/// loudest velocity and the longest length.
+fn merged(notes: Vec<(FileNote, u64)>) -> (Vec<FileNote>, Lengths) {
+    let mut loudest: std::collections::BTreeMap<(u64, u8), u8> = std::collections::BTreeMap::new();
+    let mut lengths = Lengths::new();
+    for ((tick, key, velocity), length) in notes {
+        let v = loudest.entry((tick, key)).or_default();
+        *v = (*v).max(velocity);
+        let l = lengths.entry((tick, key)).or_default();
+        *l = (*l).max(length);
+    }
+    let notes = loudest.into_iter().map(|((tick, key), velocity)| (tick, key, velocity)).collect();
+    (notes, lengths)
 }
 
 #[test]
@@ -394,49 +408,57 @@ fn every_export_is_a_strict_file_of_the_notes_the_engine_plays() {
             failures.push(format!("{at}: tracks {names:?}, want {want:?}"));
             continue;
         }
-        for (events, (name, channel, want, lengths)) in tracks[1..].iter().zip(&expected) {
-            let mut ons: Vec<FileNote> = Vec::new();
-            let mut offs: Vec<(u64, u8)> = Vec::new();
-            for (tick, e) in events.iter().filter(|(_, e)| e[0] != 0xff) {
-                if e[0] & 0x0f != *channel {
-                    failures.push(format!("{at} {name}: {e:x?} on channel {}, want {channel}", e[0] & 0x0f));
-                }
-                match e[0] & 0xf0 {
-                    0x90 if e[2] > 0 => ons.push((*tick, e[1], e[2])),
-                    0x90 | 0x80 => offs.push((*tick, e[1])),
-                    _ => {}
-                }
-            }
-            let mut want = want.clone();
-            want.sort_unstable();
-            ons.sort_unstable();
-            if ons != want {
-                let first = ons.iter().zip(&want).position(|(a, b)| a != b).unwrap_or(ons.len().min(want.len()));
-                failures.push(format!(
-                    "{at} {name}: {} notes, want {}; first difference at {first}: {:?} vs {:?}",
-                    ons.len(),
-                    want.len(),
-                    ons.get(first),
-                    want.get(first)
-                ));
-            }
-            // A note lasts its length, or ends where its key is struck again.
-            let mut ends: Vec<(u64, u8)> = want
-                .iter()
-                .map(|&(tick, key, _)| {
-                    let next = want.iter().filter(|n| n.1 == key && n.0 > tick).map(|n| n.0).min();
-                    let end = tick + lengths[&(tick, key)];
-                    (next.map_or(end, |next| next.min(end)), key)
-                })
-                .collect();
-            ends.sort_unstable();
-            offs.sort_unstable();
-            if offs != ends {
-                failures.push(format!("{at} {name}: {} note-offs, want {}", offs.len(), ends.len()));
-            }
+        for (events, expected) in tracks[1..].iter().zip(&expected) {
+            compare_track(&at, events, expected, &mut failures);
         }
     }
     assert!(failures.is_empty(), "{} failures:\n{}", failures.len(), failures.join("\n"));
+}
+
+/// Compare the events of a file's track with the `expected` one: its
+/// channel, its note-ons, its note-offs; what differs goes to `failures`,
+/// said at `at`.
+fn compare_track(at: &str, events: &[RawEvent], expected: &ExpectedTrack, failures: &mut Vec<String>) {
+    let (name, channel, want, lengths) = expected;
+    let mut ons: Vec<FileNote> = Vec::new();
+    let mut offs: Vec<(u64, u8)> = Vec::new();
+    for (tick, e) in events.iter().filter(|(_, e)| e[0] != 0xff) {
+        if e[0] & 0x0f != *channel {
+            failures.push(format!("{at} {name}: {e:x?} on channel {}, want {channel}", e[0] & 0x0f));
+        }
+        match e[0] & 0xf0 {
+            0x90 if e[2] > 0 => ons.push((*tick, e[1], e[2])),
+            0x90 | 0x80 => offs.push((*tick, e[1])),
+            _ => {}
+        }
+    }
+    let mut want = want.clone();
+    want.sort_unstable();
+    ons.sort_unstable();
+    if ons != want {
+        let first = ons.iter().zip(&want).position(|(a, b)| a != b).unwrap_or(ons.len().min(want.len()));
+        failures.push(format!(
+            "{at} {name}: {} notes, want {}; first difference at {first}: {:?} vs {:?}",
+            ons.len(),
+            want.len(),
+            ons.get(first),
+            want.get(first)
+        ));
+    }
+    // A note lasts its length, or ends where its key is struck again.
+    let mut ends: Vec<(u64, u8)> = want
+        .iter()
+        .map(|&(tick, key, _)| {
+            let next = want.iter().filter(|n| n.1 == key && n.0 > tick).map(|n| n.0).min();
+            let end = tick + lengths[&(tick, key)];
+            (next.map_or(end, |next| next.min(end)), key)
+        })
+        .collect();
+    ends.sort_unstable();
+    offs.sort_unstable();
+    if offs != ends {
+        failures.push(format!("{at} {name}: {} note-offs, want {}", offs.len(), ends.len()));
+    }
 }
 
 #[test]
