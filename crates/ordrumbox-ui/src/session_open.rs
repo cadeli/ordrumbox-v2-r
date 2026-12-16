@@ -79,22 +79,22 @@ pub(super) struct Opened {
     /// The file edits are saved to; `None`: not saved.
     pub(super) file: Option<PathBuf>,
     /// The library was read from that file (else it is written at the first edit).
-    pub(super) on_disk: bool,
+    pub(super) is_on_disk: bool,
     /// The message to show.
     pub(super) message: String,
     /// The library is the starter library (its repairs are those of the assets' file).
-    pub(super) starter: bool,
+    pub(super) is_starter: bool,
 }
 
 impl Opened {
     /// `library`, not saved to any file.
     fn unsaved(library: Library, message: &str) -> Self {
-        Self { library, file: None, on_disk: false, message: message.to_owned(), starter: false }
+        Self { library, file: None, is_on_disk: false, message: message.to_owned(), is_starter: false }
     }
 
     /// The starter library, not saved to any file.
     fn starter(library: Library, message: &str) -> Self {
-        Self { starter: true, ..Self::unsaved(library, message) }
+        Self { is_starter: true, ..Self::unsaved(library, message) }
     }
 }
 
@@ -118,7 +118,7 @@ impl Session {
         };
         let mut status = loading_status(&assets);
 
-        let Opened { mut library, file: library_path, on_disk, message, starter } = match source {
+        let Opened { mut library, file: library_path, is_on_disk, message, is_starter } = match source {
             LibrarySource::UserFile => {
                 if let Some(problem) = store::location_problem() {
                     status.push(format!("{problem}: File > Change user data folder"));
@@ -127,7 +127,7 @@ impl Session {
             }
             LibrarySource::Text(text) => Self::open_text_library(&text, assets.library, &mut status),
         };
-        if starter {
+        if is_starter {
             status.extend(assets.report.summary(assets::LIBRARY));
         }
 
@@ -145,7 +145,7 @@ impl Session {
         let mut session = Self::new(library, kits, status);
         let is_first_start = is_first_start(user.settings.as_deref());
         session.saving.set_start(user.projects, user.exports, is_first_start);
-        session.saving.set_library_file(library_path, on_disk);
+        session.saving.set_library_file(library_path, is_on_disk);
         session.synths = Synths::new(synths.clone(), assets.synths, session.editor.revision());
         session.generators.set_sources(assets.scales.clone(), assets.styles.clone());
         session.assets_dir = Some(dir);
@@ -221,9 +221,9 @@ impl Session {
                 Opened {
                     library: saved,
                     file: Some(path),
-                    on_disk: true,
+                    is_on_disk: true,
                     message: "library loaded".into(),
-                    starter: false,
+                    is_starter: false,
                 }
             }
             Ok(None) => Opened {

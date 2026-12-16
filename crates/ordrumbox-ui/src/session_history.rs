@@ -100,6 +100,7 @@ impl Session {
     }
 
     /// Where the library's edits stand, as the menu bar shows it.
+    #[must_use]
     pub(crate) fn library_state(&self) -> menu::LibraryState {
         self.saving.library_state(self.library_revision())
     }
@@ -117,7 +118,7 @@ impl Session {
     }
 
     pub fn save_if_changed(&mut self) {
-        if self.saving.library_unsaved(self.library_revision()) {
+        if self.saving.is_library_unsaved(self.library_revision()) {
             self.write_library();
         }
     }

@@ -78,7 +78,7 @@ impl Session {
     /// On the first start, the simple view instead, under the demos by
     /// style (the library holds only the starter one).
     pub(super) fn load_resume(&mut self) {
-        if self.saving.first_start {
+        if self.saving.is_first_start {
             self.start_simple();
             if !self.demo_styles.is_empty() {
                 self.open_demos();
@@ -318,7 +318,7 @@ mod tests {
         assert!(is_first_start(Some(&path)));
         assert!(!is_first_start(None), "nowhere to keep it: no first start");
         let mut s = session(&path);
-        s.saving.first_start = true;
+        s.saving.is_first_start = true;
         s.load_resume();
         assert_eq!(s.shown(), crate::view::Shown::grid_alone());
         assert_eq!(s.message, SIMPLE_START);

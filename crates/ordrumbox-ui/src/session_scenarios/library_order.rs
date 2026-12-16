@@ -35,7 +35,7 @@ fn f_plays_the_pattern_it_picks_and_edits_nothing() {
         assert_eq!(mode(&s), Mode::Pattern(s.pattern_index), "the pattern shown is the one to play");
     }
     assert_eq!(s.library_revision(), revision);
-    assert!(!s.saving.library_unsaved(revision));
+    assert!(!s.saving.is_library_unsaved(revision));
 }
 
 #[test]

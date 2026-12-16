@@ -71,7 +71,7 @@ impl Session {
             is_synth_open: self.synth_open(),
             is_mixer_open: self.mixer_open(),
             can_save_project: self.saving.projects_dir.is_some(),
-            has_saved_projects: self.saving.saved_projects,
+            has_saved_projects: self.saving.has_saved_projects,
             has_kit_sample: self.kit_list().is_some_and(|(s, n)| s < n),
             is_checking_updates: self.updates.checking(),
             newer_release: self.updates.newer_release().map(|r| r.version.clone()),
@@ -101,10 +101,10 @@ impl Session {
     /// folder that cannot be read is said, and holds none.
     pub(super) fn look_for_projects(&mut self) {
         let Some(dir) = &self.saving.projects_dir else {
-            self.saving.saved_projects = false;
+            self.saving.has_saved_projects = false;
             return;
         };
-        self.saving.saved_projects = match store::list_projects(dir) {
+        self.saving.has_saved_projects = match store::list_projects(dir) {
             Ok(projects) => !projects.is_empty(),
             Err(e) => {
                 self.message = store::failed("projects folder not read", dir, e);

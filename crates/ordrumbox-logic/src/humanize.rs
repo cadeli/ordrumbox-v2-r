@@ -13,34 +13,36 @@ use crate::quantize::Scope;
 pub struct Humanize {
     /// The furthest a note moves either way, in steps of its track (0.1: a
     /// tenth of a step). Its shift stays within [`MAX_SHIFT_STEPS`].
-    pub timing_steps: f64,
+    pub shift_steps: f64,
     /// The most a note's velocity changes either way, as a share of it
-    /// (0.1: ±10 %), so a ghost note stays a ghost and nothing goes silent.
-    pub velocity: f64,
+    /// (0.1: ±10 %), so a ghost note stays a ghost. At most 1, which can take
+    /// a note down to silence.
+    pub velocity_share: f64,
 }
 
 /// Humanize the notes of `pattern` in `scope`, drawing from `rng`; how many
 /// changed. The steps stay: only the shift and the velocity move.
 pub fn humanize(pattern: &mut Pattern, scope: Scope, how: Humanize, rng: &mut Rng) -> usize {
-    let timing = how.timing_steps.clamp(0.0, MAX_SHIFT_STEPS);
-    let velocity = how.velocity.clamp(0.0, 1.0);
+    let shift_reach = how.shift_steps.clamp(0.0, MAX_SHIFT_STEPS);
+    let velocity_share = how.velocity_share.clamp(0.0, 1.0);
     let mut changed = 0;
     for (t, track) in pattern.tracks.iter_mut().enumerate() {
         let steps_per_beat = track.steps_per_beat();
         for note in track.notes.iter_mut().filter(|n| scope.holds(t, n, steps_per_beat)) {
             // Only the draw is rounded, to 2 decimals: a draw of 0 leaves the
             // note as it was, a velocity played on a MIDI keyboard included.
-            let shift_moved = round2(timing * spread(rng));
-            let gain_moved = round2(note.velocity * velocity * spread(rng));
+            let shift_moved = round2(shift_reach * spread(rng));
+            let velocity_moved = round2(note.velocity * velocity_share * spread(rng));
             let shift = if shift_moved == 0.0 {
                 note.shift_steps
             } else {
                 (note.late_steps() + shift_moved).clamp(-MAX_SHIFT_STEPS, MAX_SHIFT_STEPS)
             };
-            let gain = if gain_moved == 0.0 { note.velocity } else { (note.velocity + gain_moved).clamp(0.0, 1.0) };
-            if shift != note.shift_steps || gain != note.velocity {
+            let velocity =
+                if velocity_moved == 0.0 { note.velocity } else { (note.velocity + velocity_moved).clamp(0.0, 1.0) };
+            if shift != note.shift_steps || velocity != note.velocity {
                 note.shift_steps = shift;
-                note.velocity = gain;
+                note.velocity = velocity;
                 changed += 1;
             }
         }
@@ -66,7 +68,7 @@ mod tests {
         }
     }
 
-    const HOW: Humanize = Humanize { timing_steps: 0.1, velocity: 0.2 };
+    const HOW: Humanize = Humanize { shift_steps: 0.1, velocity_share: 0.2 };
 
     #[test]
     fn notes_move_within_the_ranges_and_keep_their_steps() {
@@ -84,7 +86,7 @@ mod tests {
     #[test]
     fn nothing_moves_at_zero_and_the_same_seed_gives_the_same_notes() {
         let mut p = pattern(&[(0, 0.8), (2, 0.4)]);
-        let none = Humanize { timing_steps: 0.0, velocity: 0.0 };
+        let none = Humanize { shift_steps: 0.0, velocity_share: 0.0 };
         assert_eq!(humanize(&mut p, Scope::Pattern, none, &mut Rng::new(1)), 0);
         let mut q = p.clone();
         humanize(&mut p, Scope::Pattern, HOW, &mut Rng::new(3));
@@ -97,7 +99,7 @@ mod tests {
         let mut p = pattern(&[(0, 100.0 / 127.0)]);
         p.tracks[0].notes[0].shift_steps = 0.013;
         let before = p.clone();
-        let none = Humanize { timing_steps: 0.0, velocity: 0.0 };
+        let none = Humanize { shift_steps: 0.0, velocity_share: 0.0 };
         assert_eq!(humanize(&mut p, Scope::Pattern, none, &mut Rng::new(1)), 0);
         assert_eq!(p, before, "nothing rounded");
     }
@@ -107,7 +109,7 @@ mod tests {
         let mut p = pattern(&[(0, 0.8)]);
         p.tracks[0].notes[0].shift_steps = 0.48;
         for seed in 0..20 {
-            humanize(&mut p, Scope::Pattern, Humanize { timing_steps: 0.5, velocity: 0.0 }, &mut Rng::new(seed));
+            humanize(&mut p, Scope::Pattern, Humanize { shift_steps: 0.5, velocity_share: 0.0 }, &mut Rng::new(seed));
             assert!(p.tracks[0].notes[0].shift_steps.abs() <= MAX_SHIFT_STEPS);
         }
     }

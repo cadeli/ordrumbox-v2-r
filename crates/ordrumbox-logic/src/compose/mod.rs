@@ -11,8 +11,8 @@
 mod learn;
 mod meter;
 mod mutate;
-mod sample;
 mod score;
+mod weighted;
 
 pub use learn::learn;
 use meter::ON_BEAT;
@@ -205,11 +205,11 @@ fn candidate(steps: &[Step], weights: &[f64], blocked: &[f64], hits: f64, rng: &
         let free = |w: &[f64]| -> Vec<f64> {
             (start..start + len).map(|a| if required.contains(&a) { 0.0 } else { w[a] }).collect()
         };
-        let mut drawn: Vec<usize> = sample::take(&free(weights), wanted - required.len(), rng);
+        let mut drawn: Vec<usize> = weighted::take(&free(weights), wanted - required.len(), rng);
         if drawn.len() + required.len() < wanted {
             let mut rest = free(blocked);
             drawn.iter().for_each(|&i| rest[i] = 0.0);
-            drawn.extend(sample::take(&rest, wanted - required.len() - drawn.len(), rng));
+            drawn.extend(weighted::take(&rest, wanted - required.len() - drawn.len(), rng));
         }
         onsets.extend(required);
         onsets.extend(drawn.into_iter().map(|i| start + i));

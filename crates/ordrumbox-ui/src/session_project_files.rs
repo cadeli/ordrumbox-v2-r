@@ -41,7 +41,7 @@ impl Session {
         let name = self.project_name();
         self.message = match store::save_project(&path, &self.project_record("savedAt")) {
             Ok(()) => {
-                self.saving.saved_projects = true;
+                self.saving.has_saved_projects = true;
                 format!("Project \"{name}\" saved")
             }
             Err(e) => store::failed("Save failed", &path, e),

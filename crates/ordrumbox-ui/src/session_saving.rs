@@ -72,9 +72,9 @@ pub(super) struct Saving {
     /// Editor revision the library file holds.
     saved_revision: u64,
     /// The library file exists: read at start, or written since.
-    pub(super) on_disk: bool,
+    pub(super) is_on_disk: bool,
     /// The last library save failed.
-    failed: bool,
+    has_failed: bool,
     /// Library edits (synth presets included) since the last save.
     pub(super) library: Settle,
     /// Kit knob edits not yet applied to the bank and saved.
@@ -88,14 +88,14 @@ pub(super) struct Saving {
     pub(super) settings: Option<json::Object>,
     /// The program starts for the first time: there was no settings file
     /// yet (looked for before anything at start writes one).
-    pub(super) first_start: bool,
+    pub(super) is_first_start: bool,
     /// Where projects are saved (`songs/`); `None`: no user data folder.
     pub(super) projects_dir: Option<PathBuf>,
     /// Where the MCP tools write their exports; `None`: no user data folder.
     pub(super) exports_dir: Option<PathBuf>,
     /// `projects_dir` held projects when last looked into (a menu opened, a
     /// project saved): the menus are drawn every frame, the folder is not read then.
-    pub(super) saved_projects: bool,
+    pub(super) has_saved_projects: bool,
     /// The writes of the library, kits, master and place that failed since
     /// the last [`Session::save_at_exit`](super::Session::save_at_exit): at
     /// exit no message is read.
@@ -107,17 +107,17 @@ impl Default for Saving {
         Self {
             library_path: None,
             saved_revision: 0,
-            on_disk: false,
-            failed: false,
+            is_on_disk: false,
+            has_failed: false,
             library: Settle::new(LIBRARY_DELAY),
             kits: Settle::new(KITS_DELAY),
             master: Settle::new(MASTER_DELAY),
             settings_file: None,
             settings: Some(json::Object::new()),
-            first_start: false,
+            is_first_start: false,
             projects_dir: None,
             exports_dir: None,
-            saved_projects: false,
+            has_saved_projects: false,
             failures: Vec::new(),
         }
     }
@@ -134,7 +134,7 @@ impl Saving {
     /// The library file read at start, `None`: not saved; whether it exists.
     pub(super) fn set_library_file(&mut self, path: Option<PathBuf>, is_on_disk: bool) {
         self.library_path = path;
-        self.on_disk = is_on_disk;
+        self.is_on_disk = is_on_disk;
     }
 
     /// Where projects and exports are saved, and whether the program starts for the first time.
@@ -146,10 +146,11 @@ impl Saving {
     ) {
         self.projects_dir = projects_dir;
         self.exports_dir = exports_dir;
-        self.first_start = is_first_start;
+        self.is_first_start = is_first_start;
     }
 
     /// Setting `key` of the settings file as read at start, if it has one.
+    #[must_use]
     pub(super) fn setting(&self, key: &str) -> Option<json::Value> {
         self.settings.as_ref()?.get(key).cloned()
     }
@@ -162,32 +163,34 @@ impl Saving {
     }
 
     /// The library has a file, and editor revision `revision` is not in it.
-    pub(super) fn library_unsaved(&self, revision: u64) -> bool {
+    #[must_use]
+    pub(super) fn is_library_unsaved(&self, revision: u64) -> bool {
         self.library_path.is_some() && revision != self.saved_revision
     }
 
     /// The library file now holds editor revision `revision`.
     pub(super) fn library_saved(&mut self, revision: u64) {
         self.saved_revision = revision;
-        self.on_disk = true;
-        self.failed = false;
+        self.is_on_disk = true;
+        self.has_failed = false;
         self.library.clear();
     }
 
     /// The last write of the library failed.
     pub(super) fn library_failed(&mut self) {
-        self.failed = true;
+        self.has_failed = true;
     }
 
     /// Where the library's edits stand at editor revision `revision`.
+    #[must_use]
     pub(super) fn library_state(&self, revision: u64) -> LibraryState {
         if self.library_path.is_none() {
             LibraryState::NotSaved
-        } else if self.failed {
+        } else if self.has_failed {
             LibraryState::Failed
-        } else if self.library_unsaved(revision) {
+        } else if self.is_library_unsaved(revision) {
             LibraryState::Modified
-        } else if self.on_disk {
+        } else if self.is_on_disk {
             LibraryState::Saved
         } else {
             LibraryState::New
@@ -197,7 +200,7 @@ impl Saving {
     /// `Ok` when the library, at editor revision `revision`, is due to be
     /// saved; else when it will be (`None`: nothing to save).
     pub(super) fn library_ready(&mut self, revision: u64) -> Result<(), Option<Instant>> {
-        if !self.library_unsaved(revision) {
+        if !self.is_library_unsaved(revision) {
             self.library.clear();
             return Err(None);
         }

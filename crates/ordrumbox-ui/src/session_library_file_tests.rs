@@ -32,7 +32,7 @@ fn start(path: &Path) -> Session {
     let opened = Session::open_library(Some(path.to_owned()), demo, &mut status);
     let mut session = Session::new(opened.library, KitSet::empty(), status);
     session.saving.library_path = opened.file;
-    session.saving.on_disk = opened.on_disk;
+    session.saving.is_on_disk = opened.is_on_disk;
     session.message = opened.message;
     session
 }

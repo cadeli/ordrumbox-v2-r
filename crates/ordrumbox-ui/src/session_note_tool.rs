@@ -89,7 +89,7 @@ impl Draft {
 
     fn humanize(&self) -> Humanize {
         let share = |index: usize| f64::from(SPREADS[index]) / 100.0;
-        Humanize { timing_steps: share(self.values[0]), velocity: share(self.values[1]) }
+        Humanize { shift_steps: share(self.values[0]), velocity_share: share(self.values[1]) }
     }
 
     /// The modal: the notes, the two settings, Cancel and the tool's button.

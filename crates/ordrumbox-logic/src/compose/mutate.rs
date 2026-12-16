@@ -6,7 +6,7 @@ use ordrumbox_core::num::round2;
 use ordrumbox_core::steps::absolute_step;
 use ordrumbox_core::{Macros, Rng, Style, Track};
 
-use super::{Settings, add_hit, sample, steps, track_steps, velocity};
+use super::{Settings, add_hit, steps, track_steps, velocity, weighted};
 
 /// How much a move prefers a step as strong as the one it leaves.
 const SAME_STRENGTH: f64 = 4.0;
@@ -52,7 +52,7 @@ pub fn vary_line(track: &mut Track, style: &Style, macros: Macros, partner: Opti
                 }
             })
             .collect();
-        let Some(to) = sample::pick(&choices, rng) else { continue };
+        let Some(to) = weighted::pick(&choices, rng) else { continue };
         let grid = track.steps_per_beat();
         let note = &mut track.notes[i];
         note.place_at((to / steps_per_beat) as i32, (to % steps_per_beat) as i32, grid);
@@ -84,7 +84,7 @@ pub fn fill(track: &mut Track, style: &Style, macros: Macros, rng: &mut Rng) -> 
     let weights: Vec<f64> = (start..total)
         .map(|a| if taken.contains(&a) || steps[a % n].forbidden { 0.0 } else { steps[a % n].metric.powf(0.3) })
         .collect();
-    let added = sample::take(&weights, extra, rng);
+    let added = weighted::take(&weights, extra, rng);
     for &i in &added {
         let a = start + i;
         add_hit(track, a, &steps[a % n], &part, rng);
