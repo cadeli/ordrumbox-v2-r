@@ -250,15 +250,33 @@ pub(super) fn card_height(scale: Scale) -> i32 {
     (HEADER_CONTROLS_HEIGHT - 2 * METAL_PAD) * scale
 }
 
+/// The logo, left on the header's metal whose top-left is `(metal_x, top)`,
+/// centred down the cards.
+fn logo_rect(metal_x: i32, top: i32, s: Scale) -> Rect {
+    let logo_h = LOGO_HEIGHT * s;
+    let logo_y = top + METAL_PAD * s + (card_height(s) - logo_h) / 2;
+    Rect::new(metal_x + METAL_PAD * s, logo_y, LOGO.width_for(logo_h), logo_h)
+}
+
+/// PANIC, the metronome and TAP, side by side on the title band of the
+/// `transport` card.
+fn band_controls(transport: Rect, s: Scale) -> [Rect; 3] {
+    let band_y = transport.y + (CARD_HEAD - BAND_CONTROL_H) / 2 * s;
+    let mut band_x = transport.x + BAND_CONTROLS_X * s;
+    [PANIC_W, METRONOME_W, TAP_W].map(|width| {
+        let rect = Rect::new(band_x, band_y, width * s, BAND_CONTROL_H * s);
+        band_x += (width + CONTROL_GAP) * s;
+        rect
+    })
+}
+
 /// The header's controls at `scale`.
 #[must_use]
 pub fn header_controls(scale: Scale) -> HeaderControls {
     let s = scale;
     let top = content_top(s);
     let metal_x = margin(s);
-    let logo_h = LOGO_HEIGHT * s;
-    let logo_y = top + METAL_PAD * s + (card_height(s) - logo_h) / 2;
-    let logo = Rect::new(metal_x + METAL_PAD * s, logo_y, LOGO.width_for(logo_h), logo_h);
+    let logo = logo_rect(metal_x, top, s);
     let x = logo.right() + LOGO_GAP * s;
     let mut c = Cards::new(s, x, top + METAL_PAD * s);
 
@@ -297,14 +315,7 @@ pub fn header_controls(scale: Scale) -> HeaderControls {
     let right = last.right() + METAL_PAD * s;
     let metal = Rect::new(metal_x, top, right - metal_x, HEADER_CONTROLS_HEIGHT * s);
     let transport = cards[HeaderCard::Transport as usize];
-    let band_y = transport.y + (CARD_HEAD - BAND_CONTROL_H) / 2 * s;
-    let mut band_x = transport.x + BAND_CONTROLS_X * s;
-    let mut band = |width: i32| {
-        let rect = Rect::new(band_x, band_y, width * s, BAND_CONTROL_H * s);
-        band_x += (width + CONTROL_GAP) * s;
-        rect
-    };
-    let (panic, metronome, tap) = (band(PANIC_W), band(METRONOME_W), band(TAP_W));
+    let [panic, metronome, tap] = band_controls(transport, s);
     HeaderControls {
         metal,
         logo,

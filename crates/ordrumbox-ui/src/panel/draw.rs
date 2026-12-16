@@ -80,25 +80,9 @@ fn draw_item(canvas: &mut Canvas, item: &Item, scale: Scale) {
             draw_value_item(canvas, r, (spec, *value, *lfo), (label.as_deref(), text), scale);
         }
         Kind::Select { labels, selected, .. } => draw_select_item(canvas, r, labels, *selected, scale),
-        Kind::TwoState { labels, selected, .. } => {
-            for (i, (half, label)) in two_state_halves(r).into_iter().zip(labels).enumerate() {
-                let (fill, color) =
-                    if i == *selected { (ACTIVE, theme::panel()) } else { (theme::cell(), theme::muted()) };
-                canvas.fill_rect(half.x, half.y, half.w, half.h, fill);
-                draw_label_in(canvas, half, label, color, scale);
-            }
-        }
+        Kind::TwoState { labels, selected, .. } => draw_two_state(canvas, r, labels, *selected, scale),
         Kind::Screen { labels, selected, lit, .. } => draw_screen(canvas, r, labels, *selected, *lit, scale),
-        Kind::Spin { labels, selected, curve, .. } => {
-            let room = StepperRoom { down: *selected > 0, up: *selected + 1 < labels.len() };
-            let screen = draw_spin(canvas, r, room, scale);
-            if curve.is_empty() {
-                let label = labels.get(*selected).map_or("", String::as_str);
-                draw_label_in(canvas, screen, label, ON, scale);
-            } else {
-                draw_wave(canvas, screen, curve, scale.px(), ON);
-            }
-        }
+        Kind::Spin { labels, selected, curve, .. } => draw_spin_item(canvas, r, (labels, *selected), curve, scale),
         Kind::Toggle { on } => {
             canvas.fill_rect(r.x, r.y, r.w, r.h, if *on { ON } else { theme::cell() });
             let text = if *on { "ON" } else { "OFF" };
@@ -121,6 +105,28 @@ fn draw_item(canvas: &mut Canvas, item: &Item, scale: Scale) {
             draw_label_in(canvas, r, label, theme::disabled(), scale);
         }
         Kind::Envelope { points, overlay } => draw_envelope_item(canvas, r, points, overlay.as_ref(), scale),
+    }
+}
+
+/// A two-state switch: its two halves, `selected` lit.
+fn draw_two_state(canvas: &mut Canvas, r: Rect, labels: &[String; 2], selected: usize, scale: Scale) {
+    for (i, (half, label)) in two_state_halves(r).into_iter().zip(labels).enumerate() {
+        let (fill, color) = if i == selected { (ACTIVE, theme::panel()) } else { (theme::cell(), theme::muted()) };
+        canvas.fill_rect(half.x, half.y, half.w, half.h, fill);
+        draw_label_in(canvas, half, label, color, scale);
+    }
+}
+
+/// A choice spin: its ▲ and ▼ (each where there is a choice that way) and its
+/// screen, with the `selected` of its `labels`, or its `curve` when it has one.
+fn draw_spin_item(canvas: &mut Canvas, r: Rect, (labels, selected): (&[String], usize), curve: &[f64], scale: Scale) {
+    let room = StepperRoom { down: selected > 0, up: selected + 1 < labels.len() };
+    let screen = draw_spin(canvas, r, room, scale);
+    if curve.is_empty() {
+        let label = labels.get(selected).map_or("", String::as_str);
+        draw_label_in(canvas, screen, label, ON, scale);
+    } else {
+        draw_wave(canvas, screen, curve, scale.px(), ON);
     }
 }
 

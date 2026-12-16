@@ -143,6 +143,17 @@ pub(super) fn kit_counts(sample_count: usize, used_count: usize) -> String {
     format!("{sample_count} samples, {used_count} played by the pattern's tracks")
 }
 
+/// Where the columns of the kit's table start: the number, the name (and
+/// its width), the instrument, the tracks that play the sample.
+#[derive(Debug, Clone, Copy)]
+struct TableColumns {
+    number_x: i32,
+    name_x: i32,
+    name_w: i32,
+    instrument_x: i32,
+    users_x: i32,
+}
+
 impl KitLayout {
     /// The table and the sample on the shared row: the table's width, the
     /// sample's left and width. Both cards' padding is outside them, so their
@@ -152,6 +163,32 @@ impl KitLayout {
         let room = (inner_width - between).max((KIT_TABLE_MIN_W + KIT_SAMPLE_MIN_W) * scale);
         let width = ((room * KIT_TABLE_SHARE / 100).max(KIT_TABLE_MIN_W * scale)).min(room - KIT_SAMPLE_MIN_W * scale);
         (width, left + width + between, room - width)
+    }
+
+    /// The rows of the table, in `room` pixels down from its first row: the
+    /// rows it had when the details stood under it (`head`, `pad` and `gap`:
+    /// a card's title band, padding and the gap between two), 3 to 16, and
+    /// enough beside the sample's controls.
+    fn list_rows(room: i32, (head, pad, gap): (i32, i32, i32), s: Scale) -> i32 {
+        let line = KIT_LINE * s;
+        let row = KIT_ROW * s;
+        let details_h =
+            4 * s + gap + head + 6 * s + (KIT_FACTS as i32 * line).max(KIT_CONTROLS_HEIGHT * s) + KIT_DETAILS_FOOT * s;
+        let controls_room = 2 * s + KIT_CONTROLS_HEIGHT * s + pad - 4 * s;
+        let min_rows = (controls_room + row - 1) / row;
+        ((room - details_h) / row).clamp(3, 16).max(min_rows)
+    }
+
+    /// The table's columns from its `left` edge, `list_width` wide: the meter,
+    /// the number ("12"), the name, the instrument, the tracks.
+    fn table_columns(left: i32, list_width: i32, s: Scale) -> TableColumns {
+        let number_x = left + (KIT_METER_W + KIT_METER_GAP) * s;
+        let name_x = number_x + text_width("000", s);
+        let room = list_width - (name_x - left) - (KIT_INSTRUMENT_W + KIT_AUTO_W) * s - 20 * s;
+        let name_w = chars_width(KIT_NAME_CHARS, s).min(room / 2).max(0);
+        let instrument_x = name_x + name_w + 8 * s;
+        let users_x = instrument_x + (KIT_INSTRUMENT_W + KIT_AUTO_W) * s + 12 * s;
+        TableColumns { number_x, name_x, name_w, instrument_x, users_x }
     }
 
     pub fn new(width: i32, height: i32, scale: Scale, status_count: usize) -> Self {
@@ -174,22 +211,11 @@ impl KitLayout {
         let columns_y = table_y + KIT_HEAD_TEXT * s;
         let row = KIT_ROW * s;
         let list_top = table_y + head + 4 * s;
-        // The height of the details as they stood under the table: the list keeps the rows it had then.
-        let details_h =
-            4 * s + gap + head + 6 * s + (KIT_FACTS as i32 * line).max(KIT_CONTROLS_HEIGHT * s) + KIT_DETAILS_FOOT * s;
-        let controls_room = 2 * s + KIT_CONTROLS_HEIGHT * s + pad - 4 * s;
-        let min_rows = (controls_room + row - 1) / row;
-        let list_rows = ((bottom - list_top - details_h) / row).clamp(3, 16).max(min_rows);
+        let list_rows = Self::list_rows(bottom - list_top, (head, pad, gap), s);
         let band_bottom = list_top + list_rows * row + 4 * s;
         let detail_y = table_y + head + 6 * s;
         let wave_y = band_bottom + gap;
-        // Columns: the meter, the number ("12"), the name, the instrument, the tracks.
-        let number_x = left + (KIT_METER_W + KIT_METER_GAP) * s;
-        let name_x = number_x + text_width("000", s);
-        let room = list_width - (name_x - left) - (KIT_INSTRUMENT_W + KIT_AUTO_W) * s - 20 * s;
-        let name_w = chars_width(KIT_NAME_CHARS, s).min(room / 2).max(0);
-        let instrument_x = name_x + name_w + 8 * s;
-        let users_x = instrument_x + (KIT_INSTRUMENT_W + KIT_AUTO_W) * s + 12 * s;
+        let TableColumns { number_x, name_x, name_w, instrument_x, users_x } = Self::table_columns(left, list_width, s);
         let controls_w = (sample_width / 2).min(360 * s);
         Self {
             scale,

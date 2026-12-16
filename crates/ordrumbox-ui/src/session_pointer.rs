@@ -22,43 +22,8 @@ impl Session {
     /// The pointer's shape at `(x, y)`.
     #[must_use]
     pub fn pointer_shape(&self, size: (i32, i32, Scale), x: i32, y: i32) -> PointerShape {
-        match self.song_panel.held_bar() {
-            Some(BarDrag::Zoom { .. }) => return PointerShape::ResizeHorizontal,
-            Some(BarDrag::Scroll(_)) => return HELD_SHAPE,
-            None => {}
-        }
-        if matches!(self.chrome.grid_hold, Some(GridHold::Rows)) {
-            return HELD_SHAPE;
-        }
-        match self.roll.bar_drag.or(self.held_grid_bar()) {
-            Some(BarHold::Zoom { .. }) => return PointerShape::ResizeHorizontal,
-            Some(BarHold::Scroll) => return HELD_SHAPE,
-            None => {}
-        }
-        if self.song_panel.lane_resize.is_some() || matches!(self.chrome.grid_hold, Some(GridHold::LaneResize(_))) {
-            return PointerShape::ResizeVertical;
-        }
-        if self.roll.length_drag.is_some() || self.is_wave_dragging() {
-            return PointerShape::ResizeHorizontal;
-        }
-        if let Some(drag) = self.song_panel.drag.filter(|drag| drag.started) {
-            return match drag.source {
-                DragSource::ClipEnd(_) => PointerShape::ResizeHorizontal,
-                DragSource::Clip { .. } | DragSource::Row(_) => PointerShape::Move,
-                DragSource::Lasso { .. } => PointerShape::Arrow,
-            };
-        }
-        if self.roll.drag.is_some() || self.roll.zone_move.is_some() {
-            return PointerShape::Move;
-        }
-        if let Some(resize) = self.roll.zone_resize {
-            return resize.grip.pointer_shape();
-        }
-        if let Some(GridHold::Cell(drag)) = self.chrome.grid_hold {
-            return drag.pointer_shape();
-        }
-        if self.kit_editor.list.is_bar_held() || self.is_mixer_bar_held() || self.is_synth_matrix_bar_held() {
-            return HELD_SHAPE;
+        if let Some(shape) = self.held_pointer_shape() {
+            return shape;
         }
         if let Some(shape) = self.dropdown_pointer_shape(size, x, y) {
             return shape;
@@ -86,6 +51,50 @@ impl Session {
             return self.synth_matrix_pointer_shape(size, x, y);
         }
         self.grid_pointer_shape(size, x, y)
+    }
+
+    /// The pointer's shape while it holds something (a scroll bar, a handle,
+    /// a drag), wherever it is.
+    fn held_pointer_shape(&self) -> Option<PointerShape> {
+        match self.song_panel.held_bar() {
+            Some(BarDrag::Zoom { .. }) => return Some(PointerShape::ResizeHorizontal),
+            Some(BarDrag::Scroll(_)) => return Some(HELD_SHAPE),
+            None => {}
+        }
+        if matches!(self.chrome.grid_hold, Some(GridHold::Rows)) {
+            return Some(HELD_SHAPE);
+        }
+        match self.roll.bar_drag.or(self.held_grid_bar()) {
+            Some(BarHold::Zoom { .. }) => return Some(PointerShape::ResizeHorizontal),
+            Some(BarHold::Scroll) => return Some(HELD_SHAPE),
+            None => {}
+        }
+        if self.song_panel.lane_resize.is_some() || matches!(self.chrome.grid_hold, Some(GridHold::LaneResize(_))) {
+            return Some(PointerShape::ResizeVertical);
+        }
+        if self.roll.length_drag.is_some() || self.is_wave_dragging() {
+            return Some(PointerShape::ResizeHorizontal);
+        }
+        if let Some(drag) = self.song_panel.drag.filter(|drag| drag.started) {
+            return Some(match drag.source {
+                DragSource::ClipEnd(_) => PointerShape::ResizeHorizontal,
+                DragSource::Clip { .. } | DragSource::Row(_) => PointerShape::Move,
+                DragSource::Lasso { .. } => PointerShape::Arrow,
+            });
+        }
+        if self.roll.drag.is_some() || self.roll.zone_move.is_some() {
+            return Some(PointerShape::Move);
+        }
+        if let Some(resize) = self.roll.zone_resize {
+            return Some(resize.grip.pointer_shape());
+        }
+        if let Some(GridHold::Cell(drag)) = self.chrome.grid_hold {
+            return Some(drag.pointer_shape());
+        }
+        if self.kit_editor.list.is_bar_held() || self.is_mixer_bar_held() || self.is_synth_matrix_bar_held() {
+            return Some(HELD_SHAPE);
+        }
+        None
     }
 
     /// Over the piano roll: its scroll bar's thumb and zoom handles, a
