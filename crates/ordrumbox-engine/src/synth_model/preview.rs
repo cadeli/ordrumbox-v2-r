@@ -3,7 +3,9 @@
 
 use ordrumbox_core::json::{Object, Value};
 use ordrumbox_dsp::lfo::{self, Wave};
+use ordrumbox_dsp::synth::SILENT;
 use ordrumbox_dsp::synth::{FM_ALGORITHM_MAX, WIDTH_MAX, WIDTH_MIN, fm_frequencies, ring, saturate};
+use ordrumbox_dsp::{CENTS_PER_OCTAVE, SEMITONES_PER_OCTAVE};
 
 use crate::synth_preset::{LFO_WAVES, SUB_WAVES, WAVES};
 
@@ -130,23 +132,20 @@ fn advance(phase: &mut [f64; 3], cycle: &mut [f64; 3], steps: [f64; 3], is_synce
 /// plays as the voice plays it.
 pub fn scope(draft: &Object, time: f64, bpm: f64) -> Vec<f64> {
     const SAMPLES: usize = 1024;
-    let vco = |n: usize, key: &str, default: f64| number(draft, &format!("vco{n}.{key}")).unwrap_or(default);
-    let waves: Vec<String> =
-        (1..=3).map(|n| text(draft, &format!("vco{n}.wave")).unwrap_or("sine").to_owned()).collect();
     let modded = |path: &str| lfo_mod_on(draft, path, time, bpm);
+    let vco = |group: &str, key: &str, default: f64| number(draft, &format!("{group}.{key}")).unwrap_or(default);
+    // An oscillator's setting as the LFOs move it at `time`.
+    let moved = |group: &str, key: &str, default: f64| vco(group, key, default) + modded(&format!("{group}.{key}"));
+    let waves = OSCILLATORS.map(|group| text(draft, &format!("{group}.wave")).unwrap_or("sine"));
     let is_off = OSCILLATORS.map(|group| is_flagged(draft, group));
-    let width: Vec<f64> = (1..=3)
-        .map(|n| (vco(n, "width", 0.5) + modded(&format!("vco{n}.width"))).clamp(WIDTH_MIN, WIDTH_MAX))
-        .collect();
-    let ratio: Vec<f64> = (1..=3)
-        .map(|n| {
-            let octave = vco(n, "octave", 0.0) + modded(&format!("vco{n}.octave")) + vco(n, "semitone", 0.0) / 12.0;
-            let detune = vco(n, "detune", 0.0) + modded(&format!("vco{n}.detune"));
-            octave.exp2() * (detune / 1200.0).exp2()
-        })
-        .collect();
-    let gain: Vec<f64> = (1..=3)
-        .map(|n| (vco(n, "gain", 0.0) + modded(&format!("vco{n}.gain"))).clamp(0.0, 1.0))
+    let width = OSCILLATORS.map(|group| moved(group, "width", 0.5).clamp(WIDTH_MIN, WIDTH_MAX));
+    let ratio = OSCILLATORS.map(|group| {
+        let octave = moved(group, "octave", 0.0) + vco(group, "semitone", 0.0) / SEMITONES_PER_OCTAVE;
+        octave.exp2() * (moved(group, "detune", 0.0) / CENTS_PER_OCTAVE).exp2()
+    });
+    let gain: Vec<f64> = OSCILLATORS
+        .map(|group| moved(group, "gain", 0.0).clamp(0.0, 1.0))
+        .into_iter()
         .zip(is_off)
         .map(|(gain, is_off)| if is_off { 0.0 } else { gain })
         .collect();
@@ -165,8 +164,8 @@ pub fn scope(draft: &Object, time: f64, bpm: f64) -> Vec<f64> {
     let (mut phase, mut cycle) = ([0.0f64; 3], [0.0f64; 3]);
     let mut out = Vec::with_capacity(SAMPLES);
     for _ in 0..SAMPLES {
-        let wave = |i: usize| if is_off[i] { 0.0 } else { wave_at(&waves[i], phase[i], cycle[i], width[i]) };
-        let increments = if fm_amount > 0.001 {
+        let wave = |i: usize| if is_off[i] { 0.0 } else { wave_at(waves[i], phase[i], cycle[i], width[i]) };
+        let increments = if fm_amount > SILENT {
             let (f1, f2) = fm_frequencies(fm_amount, fm_algorithm, (inc[0], inc[1]), [0, 1, 2].map(wave));
             [f1, f2, inc[2]]
         } else {
@@ -178,7 +177,7 @@ pub fn scope(draft: &Object, time: f64, bpm: f64) -> Vec<f64> {
         } else {
             0.0
         };
-        let [o1, o2, o3] = [0, 1, 2].map(|i| wave_at(&waves[i], phase[i], cycle[i], width[i]));
+        let [o1, o2, o3] = [0, 1, 2].map(|i| wave_at(waves[i], phase[i], cycle[i], width[i]));
         let o2 = ring(o2, o1, ring_amount);
         let sample = o1 * gain[0] + o2 * gain[1] + o3 * gain[2] + sub;
         out.push(if drive > 0.0 { saturate(sample, drive) } else { sample });
@@ -193,6 +192,11 @@ pub fn scope(draft: &Object, time: f64, bpm: f64) -> Vec<f64> {
     out
 }
 
+/// How long the plot of an envelope holds its sustain, in seconds.
+const PLOTTED_SUSTAIN_SECONDS: f64 = 0.3;
+/// The shortest length an envelope is plotted over, in seconds.
+const MIN_PLOTTED_SECONDS: f64 = 0.5;
+
 /// The corners of envelope `group` (`envelope`, `filterEnv`, `modEnvelope`)
 /// as (time, level), over its plotted length: a stage unset plays as its
 /// default (the filter envelope's, as the envelope's: [`extra_value`]).
@@ -206,6 +210,6 @@ pub fn envelope(draft: &Object, group: &str) -> (Vec<(f64, f64)>, f64) {
             .unwrap_or(0.0)
     };
     let (a, d, s, r) = (v("attack"), v("decay"), v("sustain"), v("release"));
-    let total = (a + d + 0.3 + r).max(0.5);
+    let total = (a + d + PLOTTED_SUSTAIN_SECONDS + r).max(MIN_PLOTTED_SECONDS);
     (vec![(0.0, 0.0), (a, 1.0), (a + d, s), (total - r, s), (total, 0.0)], total)
 }

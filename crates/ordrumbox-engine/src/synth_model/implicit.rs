@@ -3,12 +3,13 @@
 //! modulation envelope, the filter envelope, filter 2) turns on when one of
 //! its controls is touched.
 
+use crate::synth_preset::MATRIX_SOURCE_MOD_ENV;
 use ordrumbox_core::json::{Object, Value};
 
 use super::extras::implicit_enable_extra;
 use super::power::{IMPLICIT_GAIN, SAVED_GAIN};
 use super::{LFOS, bypassed, first_free_line, is_routed, number, set, text};
-use crate::synth_preset::{MATRIX_SOURCES, MATRIX_TARGET_OFF, MatrixField, bypass_flag};
+use crate::synth_preset::{MATRIX_TARGET_OFF, MatrixField, bypass_flag};
 
 /// What a group off by default is switched on at when one of its controls
 /// is touched: FM's amount, the noise's mix, the amount of the route an LFO
@@ -85,17 +86,14 @@ pub fn implicit_enable(draft: &mut Object, path: &str) -> Vec<String> {
         }
     } else if group == "modEnvelope"
         && matches!(key, "attack" | "decay" | "sustain" | "release")
-        && !is_routed(draft, MOD_ENV_SOURCE)
+        && !is_routed(draft, MATRIX_SOURCE_MOD_ENV)
     {
         // Onto the filter, all the way, on the first free line.
         switch_on(draft, group, &mut changed);
-        changed.extend(add_route(draft, MOD_ENV_SOURCE, "filter.open", IMPLICIT_MOD_ENV_AMOUNT));
+        changed.extend(add_route(draft, MATRIX_SOURCE_MOD_ENV, "filter.open", IMPLICIT_MOD_ENV_AMOUNT));
     }
     changed
 }
-
-/// The matrix source the modulation envelope is.
-const MOD_ENV_SOURCE: &str = MATRIX_SOURCES[4];
 
 /// Set the first free line of the matrix of `draft` ([`first_free_line`])
 /// to `source` → `target` at `amount`; the paths it changed (none when every

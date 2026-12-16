@@ -179,6 +179,16 @@ mod tests {
     use super::*;
 
     #[test]
+    fn every_extra_control_is_an_extra_field() {
+        // One left out of EXTRA_FIELDS would be written into DEFAULTS by hydration.
+        let metas = EXTRA_METAS.iter().map(|m| m.path);
+        let labels = SHORT_LABELS.iter().map(|&(path, _)| path);
+        for path in metas.chain(SWITCHES).chain(labels) {
+            assert!(is_extra(path), "{path} is not in EXTRA_FIELDS");
+        }
+    }
+
+    #[test]
     fn the_filter_envelope_starts_at_the_shortest_time_a_knob_sets() {
         let attack = EXTRA_METAS.iter().find(|m| m.path == "filterEnv.attack").map(|m| m.min);
         assert_eq!(attack, Some(super::super::TIME_MIN), "as the envelopes' do");

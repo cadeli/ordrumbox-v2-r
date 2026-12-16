@@ -38,8 +38,7 @@ fn knob_spec(meta: &model::Meta) -> Spec {
 
 /// The values, labels and selected index of list field `path` with `options`.
 fn list_choice(draft: &Object, path: &str, options: Vec<(String, String)>) -> (Vec<String>, Vec<String>, usize) {
-    let current = model::get(draft, path).and_then(Value::to_text).unwrap_or_default();
-    let selected = options.iter().position(|(v, _)| *v == current).unwrap_or(0);
+    let selected = model::chosen_index(draft, path, options.iter().map(|(value, _)| value.as_str()));
     let (values, labels) = options.into_iter().unzip();
     (values, labels, selected)
 }

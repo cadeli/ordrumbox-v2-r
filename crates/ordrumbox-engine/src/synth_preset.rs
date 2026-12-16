@@ -20,11 +20,11 @@ pub mod legacy_modulation;
 mod patch;
 pub mod tags;
 
-pub(crate) use patch::amp_adsr;
 pub use patch::{
     BYPASS_FLAGS, SynthNote, bypass_flag, filter_adsr_default, is_flagged, matrix_target_named, note_seconds,
     sync_to_hz, synth_patch,
 };
+pub(crate) use patch::{amp_adsr, filter_mode, filter2_routing};
 
 /// The pitch of ratio 1, Hz: C3.
 const C3_FREQ: f64 = 130.812_782_650_299_3;
@@ -93,10 +93,23 @@ pub const FILTER2_BALANCE_DEFAULT: f64 = 0.5;
 pub const FILTER_ENV_STAGES: [&str; 4] = ["attack", "decay", "sustain", "release"];
 /// The semitones an oscillator is tuned by, on top of its octave.
 pub const SEMITONE_RANGE: (f64, f64) = (-12.0, 12.0);
-/// What a line of a preset's `matrix` reads, by code.
-pub const MATRIX_SOURCES: [&str; 8] = ["off", "lfo1", "lfo2", "env", "modEnv", "velocity", "key", "random"];
 /// What an empty line of the matrix reads, and modulates.
-pub const MATRIX_SOURCE_OFF: &str = MATRIX_SOURCES[0];
+pub const MATRIX_SOURCE_OFF: &str = "off";
+/// The matrix sources named where a rule needs them: the two LFOs, the modulation envelope.
+pub const MATRIX_SOURCE_LFO1: &str = "lfo1";
+pub const MATRIX_SOURCE_LFO2: &str = "lfo2";
+pub const MATRIX_SOURCE_MOD_ENV: &str = "modEnv";
+/// What a line of a preset's `matrix` reads, by code, in the order of [`MatrixSource::ALL`].
+pub const MATRIX_SOURCES: [&str; 8] = [
+    MATRIX_SOURCE_OFF,
+    MATRIX_SOURCE_LFO1,
+    MATRIX_SOURCE_LFO2,
+    "env",
+    MATRIX_SOURCE_MOD_ENV,
+    "velocity",
+    "key",
+    "random",
+];
 pub const MATRIX_TARGET_OFF: &str = MATRIX_TARGETS[0].0;
 
 /// A field of a line of a preset's `matrix`.
@@ -105,6 +118,17 @@ pub enum MatrixField {
     Source,
     Target,
     Amount,
+}
+
+/// Whether line `n` (1 to [`MATRIX_SIZE`]) of a preset's `matrix` group is
+/// in use: it has a source or a target (an absent key is none). The editor
+/// lists the lines in use, and a new route takes the first other one.
+#[must_use]
+pub fn is_matrix_line_used(matrix: &Object, n: usize) -> bool {
+    let field = |field: MatrixField, off: &str| {
+        matrix.get(&field.key(n)).and_then(Value::as_str).is_some_and(|value| value != off)
+    };
+    field(MatrixField::Source, MATRIX_SOURCE_OFF) || field(MatrixField::Target, MATRIX_TARGET_OFF)
 }
 
 impl MatrixField {

@@ -149,6 +149,11 @@ pub use voice::{SampleShape, SampleVoice, VoiceStart};
 
 /// Lowest frequency a filter cutoff can take, in Hz.
 pub const MIN_FILTER_FREQ: f64 = 20.0;
+
+/// Semitones in an octave.
+pub const SEMITONES_PER_OCTAVE: f64 = 12.0;
+/// Cents in an octave.
+pub const CENTS_PER_OCTAVE: f64 = 1200.0;
 /// Highest frequency a filter cutoff can take, in Hz.
 pub const MAX_FILTER_FREQ: f64 = 20_000.0;
 /// Lowest and highest Q (resonance) of a synth's filters: the knob's range,

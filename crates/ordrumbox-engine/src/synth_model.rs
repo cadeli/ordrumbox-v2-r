@@ -3,7 +3,9 @@
 //! one on or off does; the groups a control quietly switches on; the LFO
 //! modulation; and what the scope, the envelope and the filter curve plot.
 
+use crate::synth_preset::{MATRIX_SOURCE_LFO1, MATRIX_SOURCE_LFO2};
 use ordrumbox_core::json::{self, Object, Value};
+use ordrumbox_dsp::CENTS_PER_OCTAVE;
 
 use crate::synth_preset::tags::TAG_KEYS;
 use ordrumbox_dsp::slope;
@@ -217,7 +219,7 @@ pub fn lfo_scale(target: &str) -> f64 {
     let target = crate::synth_preset::matrix_target_named(target);
     let swing = ordrumbox_dsp::synth::lfo_swing(target);
     match target {
-        MatrixTarget::Osc1Octave | MatrixTarget::Osc2Octave | MatrixTarget::Osc3Octave => swing / 1200.0,
+        MatrixTarget::Osc1Octave | MatrixTarget::Osc2Octave | MatrixTarget::Osc3Octave => swing / CENTS_PER_OCTAVE,
         _ => swing,
     }
 }
@@ -291,6 +293,14 @@ pub fn group_label(group: &str) -> String {
         }
         g => g.to_owned(),
     }
+}
+
+/// Where the value of list field `path` stands among `values`; the first
+/// when `draft` holds none of them.
+#[must_use]
+pub fn chosen_index<'a>(draft: &Object, path: &str, mut values: impl Iterator<Item = &'a str>) -> usize {
+    let current = get(draft, path).and_then(Value::to_text).unwrap_or_default();
+    values.position(|value| value == current).unwrap_or(0)
 }
 
 /// The value at a dotted `path` of `draft`.
@@ -433,7 +443,7 @@ pub struct Lfo {
 
 /// The two LFOs.
 pub const LFOS: [Lfo; 2] =
-    [Lfo { group: "lfo", source: MATRIX_SOURCES[1] }, Lfo { group: "lfo2", source: MATRIX_SOURCES[2] }];
+    [Lfo { group: "lfo", source: MATRIX_SOURCE_LFO1 }, Lfo { group: "lfo2", source: MATRIX_SOURCE_LFO2 }];
 
 /// The lines of the matrix of `draft` that read `source` and move something:
 /// target and amount.

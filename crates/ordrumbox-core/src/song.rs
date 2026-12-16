@@ -26,6 +26,21 @@ pub const BEATS_PER_MEASURE: u32 = 4;
 const MEASURE_TICKS: f64 = (TICK * BEATS_PER_MEASURE) as f64;
 /// Tempo bounds of the library or a song: a file or an edit outside them is
 /// brought inside, and the load or the edit says so.
+/// Seconds in a minute: a tempo counts beats per minute.
+pub const SECONDS_PER_MINUTE: f64 = 60.0;
+
+/// How long a beat lasts at `bpm`, in seconds.
+#[must_use]
+pub const fn beat_seconds(bpm: f64) -> f64 {
+    SECONDS_PER_MINUTE / bpm
+}
+
+/// The tempo whose beat lasts `seconds`.
+#[must_use]
+pub const fn bpm_of_beat(seconds: f64) -> f64 {
+    SECONDS_PER_MINUTE / seconds
+}
+
 pub const MIN_BPM: f64 = 20.0;
 pub const MAX_BPM: f64 = 300.0;
 pub const DEFAULT_BPM: f64 = 120.0;

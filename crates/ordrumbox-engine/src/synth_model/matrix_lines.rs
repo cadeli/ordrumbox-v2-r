@@ -2,18 +2,16 @@
 //! lists, then one free line to start a new route on, and the line a control
 //! that switches a route on takes.
 
-use ordrumbox_core::json::Object;
+use ordrumbox_core::json::{Object, Value};
 
-use super::{MATRIX_SIZE, text};
-use crate::synth_preset::{MATRIX_SOURCE_OFF, MATRIX_TARGET_OFF, MatrixField};
+use super::MATRIX_SIZE;
+use crate::synth_preset;
 
 /// Whether line `n` (1 to [`MATRIX_SIZE`]) of the matrix of `draft` is in
-/// use: it has a source or a target (an absent key is none).
+/// use ([`synth_preset::is_matrix_line_used`]).
 #[must_use]
 pub fn is_matrix_line_used(draft: &Object, n: usize) -> bool {
-    let source = text(draft, &MatrixField::Source.path(n)).unwrap_or(MATRIX_SOURCE_OFF);
-    let target = text(draft, &MatrixField::Target.path(n)).unwrap_or(MATRIX_TARGET_OFF);
-    source != MATRIX_SOURCE_OFF || target != MATRIX_TARGET_OFF
+    draft.get("matrix").and_then(Value::as_object).is_some_and(|matrix| synth_preset::is_matrix_line_used(matrix, n))
 }
 
 /// The first line of the matrix of `draft` that is not in use, if any.
@@ -34,8 +32,7 @@ pub fn matrix_lines_listed(draft: &Object) -> Vec<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::synth_model::{defaults, implicit_enable, set};
-    use ordrumbox_core::json::Value;
+    use crate::synth_model::{defaults, implicit_enable, set, text};
 
     #[test]
     fn the_lines_in_use_then_the_first_free_one() {

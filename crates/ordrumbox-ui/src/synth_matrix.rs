@@ -3,7 +3,7 @@
 //! amount, fields of the preset's `matrix` group; [`LINES_SHOWN`] of them
 //! at once, the others along a scroll bar.
 
-use ordrumbox_core::json::{Object, Value};
+use ordrumbox_core::json::Object;
 use ordrumbox_engine::synth_model as model;
 use ordrumbox_engine::synth_preset::MATRIX_SOURCES;
 
@@ -25,11 +25,10 @@ const SLOT_H: i32 = 13;
 /// The spin of list field `path`: its options as (value, label), `NOT` shown as "off".
 fn spin(draft: &Object, path: &str, options: &[&str]) -> Kind {
     let label = |option: &str| if option == "NOT" { "off".to_owned() } else { option.to_owned() };
-    let current = model::get(draft, path).and_then(Value::to_text).unwrap_or_default();
     Kind::spin(
         options.iter().map(|&option| option.to_owned()).collect(),
         options.iter().map(|&option| label(option)).collect(),
-        options.iter().position(|&option| option == current).unwrap_or(0),
+        model::chosen_index(draft, path, options.iter().copied()),
     )
 }
 

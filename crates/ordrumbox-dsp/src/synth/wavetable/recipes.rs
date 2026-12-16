@@ -94,10 +94,15 @@ const REGISTRATIONS: [[u8; 7]; FRAME_COUNT] = [
 /// What a drawbar step adds, dB.
 const DRAWBAR_STEP_DB: f64 = 3.0;
 
+/// The frame of the table at position `at` (0–1): frames sit at whole
+/// sevenths, so rounding finds it.
+fn frame_at(at: f64) -> usize {
+    (at * (FRAME_COUNT - 1) as f64).round() as usize
+}
+
 /// Drawbar organ registrations, one a frame.
 fn organ(at: f64, k: usize) -> f64 {
-    // Frames sit at whole sevenths: rounding finds the frame.
-    let frame = (at * (FRAME_COUNT - 1) as f64).round() as usize;
+    let frame = frame_at(at);
     let Some(drawbars) = REGISTRATIONS.get(frame) else {
         return 0.0;
     };
@@ -109,10 +114,11 @@ fn organ(at: f64, k: usize) -> f64 {
         .sum()
 }
 
-/// The harmonic the resonance peaks on, at the first frame and how far it
-/// rises over the table (48: up to harmonic 96).
+/// The harmonic the resonance peaks on at the first frame.
 const RESONANCE_FROM: f64 = 2.0;
+/// How far the peak rises over the table (48: up to harmonic 96).
 const RESONANCE_RISE: f64 = 48.0;
+/// How sharp the resonance is.
 const RESONANCE_Q: f64 = 5.0;
 
 /// A sawtooth through a resonant lowpass whose peak rises along the table.
@@ -135,10 +141,11 @@ fn metal(at: f64, k: usize) -> f64 {
         .map_or(0.0, |rank| (-(rank as f64) * (1.0 - at) * METAL_FADE).exp())
 }
 
-/// Steps of the phase and of the level at the first frame; the last has an
-/// eighth as many of each.
+/// Steps of the phase at the first frame.
 const DIGITAL_PHASE_STEPS: f64 = 64.0;
+/// Steps of the level at the first frame.
 const DIGITAL_LEVEL_STEPS: f64 = 8.0;
+/// How many times fewer steps of each the last frame has.
 const DIGITAL_FALL: f64 = 8.0;
 
 /// A sine held in steps of phase and of level, fewer along the table.
@@ -167,9 +174,8 @@ fn hard_sync(at: f64, phase: f64) -> f64 {
 /// sweep, so that the many harmonics of a cymbal add up to a steady wave and
 /// not to one spike that the peak scaling would make quiet.
 pub(super) fn sampled(frames: &SampledFrames, at: f64, k: usize) -> (f64, f64) {
-    // Frames sit at whole sevenths: rounding finds the frame.
-    let frame = (at * (FRAME_COUNT - 1) as f64).round() as usize;
-    let Some(step) = frames.get(frame).and_then(|levels| levels.get(k.wrapping_sub(1))) else {
+    let frame = frame_at(at);
+    let Some(step) = frames.get(frame).and_then(|levels| k.checked_sub(1).and_then(|index| levels.get(index))) else {
         return (0.0, 0.0);
     };
     let amplitude = 10f64.powf(-f64::from(*step) * SAMPLED_LEVEL_STEP_DB / 20.0);

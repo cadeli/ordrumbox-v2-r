@@ -12,6 +12,12 @@ pub fn round_to(x: f64, decimals: i32) -> f64 {
     if rounded == 0.0 { 0.0 } else { rounded }
 }
 
+/// `x`, or `fallback` when it is not a finite number.
+#[must_use]
+pub fn finite_or(x: f64, fallback: f64) -> f64 {
+    if x.is_finite() { x } else { fallback }
+}
+
 /// `x` inside `min`–`max`, NaN kept. Unlike [`f64::clamp`], `min > max` (bounds
 /// read from a table or a file) gives `max` instead of a panic.
 #[must_use]

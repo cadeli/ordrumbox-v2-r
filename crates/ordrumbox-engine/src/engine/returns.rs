@@ -8,10 +8,10 @@ use ordrumbox_dsp::{ReturnSettings, Strip, StripSettings};
 
 use super::{IDLE_LEVEL, QUANTUM};
 use crate::strip_settings::delay_beats_used;
-use ordrumbox_core::song::DEFAULT_BPM;
+use ordrumbox_core::song::{DEFAULT_BPM, beat_seconds, bpm_of_beat};
 
 /// A beat's length until a pass gives the tempo: the default tempo's.
-const DEFAULT_BEAT_SECONDS: f64 = 60.0 / DEFAULT_BPM;
+const DEFAULT_BEAT_SECONDS: f64 = beat_seconds(DEFAULT_BPM);
 
 /// The echo and the reverb, with what the tracks sent them.
 #[derive(Debug, Clone)]
@@ -167,5 +167,5 @@ impl Returns {
 /// The echo's time, seconds, at beats of `beat_seconds`: its beats, halved
 /// until they fit the delay line.
 fn echo_seconds(settings: &ReturnSettings, beat_seconds: f64) -> f64 {
-    beat_seconds * delay_beats_used(f64::from(settings.echo_beats), 60.0 / beat_seconds)
+    beat_seconds * delay_beats_used(f64::from(settings.echo_beats), bpm_of_beat(beat_seconds))
 }

@@ -10,7 +10,9 @@
 
 use ordrumbox_core::json::Object;
 use ordrumbox_core::lfo;
+use ordrumbox_core::num::finite_or;
 use ordrumbox_core::num::ms_to_seconds;
+use ordrumbox_core::song::beat_seconds;
 use ordrumbox_core::{AutomationTarget, DelayType, FilterType, Note, ReverbType, SaturationType, Track};
 use ordrumbox_dsp::slope::FilterMode;
 use ordrumbox_dsp::strip::{DelayMode, Saturation};
@@ -64,7 +66,7 @@ pub fn delay_beats_used(beats: f64, bpm: f64) -> f64 {
     // The longest delay the strip holds, seconds: its `delay_time_*` range.
     let max_seconds = f64::from(StripSettings::MAX.delay_time_l);
     let mut used = beats;
-    while used > 0.0 && 60.0 / bpm * used > max_seconds {
+    while used > 0.0 && beat_seconds(bpm) * used > max_seconds {
         used /= 2.0;
     }
     used
@@ -109,7 +111,9 @@ pub fn strip_settings(track: &Track, bpm: f64) -> StripSettings {
         s.filter_on = switch_value(false);
     }
 
-    // Compressor: its mix is its amount, 0 skips it.
+    // Compressor: its mix is its amount, 0 skips it. A value that is not a
+    // number takes the track's default: a file holds none and an edit refuses
+    // them, but a track built in code may not, and one would silence the strip.
     let defaults = Track::default();
     s.comp_mix = fraction(track.comp_mix) as f32;
     s.comp_threshold_db = finite_or(track.comp_threshold_db, defaults.comp_threshold_db) as f32;
@@ -194,7 +198,7 @@ pub fn strip_settings(track: &Track, bpm: f64) -> StripSettings {
 fn set_delay(s: &mut StripSettings, track: &Track, bpm: f64, amount: f64, mode: DelayMode) {
     let defaults = Track::default();
     let beats = finite_or(track.delay_beats, defaults.delay_beats);
-    let seconds = (60.0 / bpm * delay_beats_used(beats, bpm)) as f32;
+    let seconds = (beat_seconds(bpm) * delay_beats_used(beats, bpm)) as f32;
     s.delay_time_l = seconds;
     s.delay_time_r = seconds;
     s.delay_mode = f32::from(mode.code());
@@ -253,13 +257,6 @@ pub fn set_strip_control(s: &mut StripSettings, target: AutomationTarget, value:
         AutomationTarget::CompMix => s.comp_mix = value,
         _ => {}
     }
-}
-
-/// `x`, or `fallback` (the track's default) for NaN or an infinity. A file
-/// holds none and an edit refuses them, but a track built in code may not:
-/// a strip never takes one, which would silence it for good.
-fn finite_or(x: f64, fallback: f64) -> f64 {
-    if x.is_finite() { x } else { fallback }
 }
 
 /// `x` as a fraction, 0–1: 0 when not finite.

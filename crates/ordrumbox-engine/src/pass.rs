@@ -7,6 +7,7 @@
 use ordrumbox_core::midi_keys::C3_KEY;
 use ordrumbox_core::midi_keys::semitone_ratio;
 use ordrumbox_core::pattern_engine::pattern_pass_ticks;
+use ordrumbox_core::song::SECONDS_PER_MINUTE;
 use ordrumbox_core::steps::TICK;
 
 use ordrumbox_core::{Hit, Note, Pattern, Rng, Scales, Track, expand_hits, lfo};
@@ -162,7 +163,7 @@ fn groove_ticks(own_beats: f64) -> f64 {
 
 /// Frames in one tick at `bpm`.
 pub fn frames_per_tick(bpm: f64, sample_rate: f64) -> f64 {
-    sample_rate * 60.0 / (bpm * f64::from(TICK))
+    sample_rate * SECONDS_PER_MINUTE / (bpm * f64::from(TICK))
 }
 
 /// Frames of a pass `ticks` long at `per_tick` frames per tick: rounded,

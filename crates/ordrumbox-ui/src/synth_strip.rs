@@ -5,7 +5,7 @@
 //! said in their tooltip, not on the card), oscillator
 //! 2's sync LED. A control an oscillator lacks leaves no gap.
 
-use ordrumbox_core::json::{Object, Value};
+use ordrumbox_core::json::Object;
 use ordrumbox_engine::synth_model as model;
 use ordrumbox_engine::synth_preset::{SEMITONE_RANGE, SUB_WAVES, WAVES};
 
@@ -117,8 +117,7 @@ pub(crate) fn tip(draft: &Object, path: &str) -> Option<[String; 2]> {
 /// The wave of `path` (an oscillator's, an LFO's or the sub-oscillator's)
 /// on a spin: its picture, ▲▼ through `waves` (some of [`WAVES`]).
 pub(crate) fn wave_spin(draft: &Object, path: &str, waves: &[&'static str]) -> Kind {
-    let current = model::get(draft, path).and_then(Value::to_text).unwrap_or_default();
-    let selected = waves.iter().position(|w| *w == current).unwrap_or(0);
+    let selected = model::chosen_index(draft, path, waves.iter().copied());
     let label = |wave: &str| WAVES.iter().zip(WAVE_LABELS).find_map(|(w, label)| (*w == wave).then_some(label));
     Kind::Spin {
         values: waves.iter().map(|w| (*w).to_owned()).collect(),
@@ -132,6 +131,7 @@ pub(crate) fn wave_spin(draft: &Object, path: &str, waves: &[&'static str]) -> K
 mod tests {
     use super::*;
     use crate::synth_view::{SynthLayout, build};
+    use ordrumbox_core::json::Value;
 
     #[test]
     fn each_wave_label_abbreviates_its_wave() {

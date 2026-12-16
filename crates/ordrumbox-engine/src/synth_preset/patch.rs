@@ -1,6 +1,9 @@
 //! The patch a note plays with, read from its preset.
 
 use super::*;
+use ordrumbox_core::num::finite_or;
+use ordrumbox_core::song::{SECONDS_PER_MINUTE, beat_seconds};
+use ordrumbox_dsp::SEMITONES_PER_OCTAVE;
 
 /// The note a patch is built for.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -15,11 +18,6 @@ pub struct SynthNote {
 /// The number `value` holds (a number or a numeric string), `fallback` without one.
 fn number_or(value: Option<&Value>, fallback: f64) -> f64 {
     value.and_then(Value::to_number).unwrap_or(fallback)
-}
-
-/// `x`, or `fallback` when it is not finite (a note's value, never from a file).
-fn finite_or(x: f64, fallback: f64) -> f64 {
-    if x.is_finite() { x } else { fallback }
 }
 
 /// A level of a preset (a gain, a mix, the master volume), inside 0–1 as
@@ -37,6 +35,18 @@ fn choice<T: Copy + Default>(value: Option<&Value>, names: &[&str], choices: &[T
 /// The choice of `choices` named `name` in `names` (same order); the default for another name or none.
 fn choice_named<T: Copy + Default>(name: Option<&str>, names: &[&str], choices: &[T]) -> T {
     names.iter().zip(choices).find(|(n, _)| Some(**n) == name).map_or_else(T::default, |(_, choice)| *choice)
+}
+
+/// The filter mode a preset names `name` (one of [`FILTER_TYPES`]); low-pass
+/// for another name or none. The voice and the drawn curve both read it so.
+pub(crate) fn filter_mode(name: Option<&str>) -> FilterMode {
+    choice_named(name, &FILTER_TYPES, &FilterMode::ALL)
+}
+
+/// The routing of the second filter a preset names `name` (one of
+/// [`FILTER2_ROUTINGS`]); serial for another name or none.
+pub(crate) fn filter2_routing(name: Option<&str>) -> Filter2Routing {
+    choice_named(name, &FILTER2_ROUTINGS, &Filter2Routing::ALL)
 }
 
 /// The routes of a preset's `matrix` group: line `n` (1 to [`MATRIX_SIZE`])
@@ -69,7 +79,7 @@ pub fn sync_to_hz(sync: Option<&Value>, bpm: f64) -> Option<f64> {
         return None;
     }
     let base = SYNC_NOTE_HZ.iter().find(|(label, _)| *label == sync)?.1;
-    Some(base * (bpm / 60.0))
+    Some(base * (bpm / SECONDS_PER_MINUTE))
 }
 
 /// Property `key` of `value` (`value?.[key]`; `None` for non-objects).
@@ -111,7 +121,7 @@ fn osc_frequencies(vcos: [Option<&Value>; 3], note_ratio: f64) -> [f64; 3] {
         }
         let octave = clamp(number_or(get(vco, "octave"), 0.0), OCTAVE_RANGE.0, OCTAVE_RANGE.1);
         let semitones = clamp(number_or(get(vco, "semitone"), 0.0), SEMITONE_RANGE.0, SEMITONE_RANGE.1);
-        C3_FREQ * note_ratio.max(MIN_NOTE_RATIO) * 2.0_f64.powf(octave + semitones / 12.0)
+        C3_FREQ * note_ratio.max(MIN_NOTE_RATIO) * 2.0_f64.powf(octave + semitones / SEMITONES_PER_OCTAVE)
     })
 }
 
@@ -161,10 +171,10 @@ fn filter2(group: Option<&Value>, is_bypassed: bool) -> Option<Filter2> {
     }
     let mode = get(group, "type").and_then(Value::as_str).unwrap_or(FILTER2_TYPE_DEFAULT);
     Some(Filter2 {
-        mode: choice_named(Some(mode), &FILTER_TYPES, &FilterMode::ALL),
+        mode: filter_mode(Some(mode)),
         freq: number_or(get(group, "freq"), FILTER2_FREQ_DEFAULT),
         q: number_or(get(group, "Q"), FILTER2_Q_DEFAULT),
-        routing: choice(get(group, "routing"), &FILTER2_ROUTINGS, &Filter2Routing::ALL),
+        routing: filter2_routing(get(group, "routing").and_then(Value::as_str)),
         balance: clamp(number_or(get(group, "balance"), FILTER2_BALANCE_DEFAULT), 0.0, 1.0),
     })
 }
@@ -324,7 +334,7 @@ fn set_noise(patch: &mut SynthPatch, noise: Option<&Value>) {
     patch.noise_mix = level(get(noise, "mix"), 0.0);
     patch.noise_mode = choice(get(noise, "mode"), &NOISE_MODES, &NoiseMode::ALL);
     patch.noise_rate = clamp(number_or(get(noise, "rate"), base.noise_rate), NOISE_RATE_RANGE.0, NOISE_RATE_RANGE.1);
-    patch.noise_filter_type = choice(get(noise, "filterType"), &FILTER_TYPES, &FilterMode::ALL);
+    patch.noise_filter_type = filter_mode(get(noise, "filterType").and_then(Value::as_str));
     patch.noise_filter_freq = number_or(get(noise, "filterFreq"), base.noise_filter_freq);
     patch.noise_filter_q = number_or(get(noise, "filterQ"), base.noise_filter_q);
 }
@@ -332,7 +342,7 @@ fn set_noise(patch: &mut SynthPatch, noise: Option<&Value>) {
 /// The main filter of `patch` from a preset's `filter` group (the defaults where it has none).
 fn set_filter(patch: &mut SynthPatch, filter: Option<&Value>) {
     let base = SynthPatch::default();
-    patch.filter_type = choice(get(filter, "type"), &FILTER_TYPES, &FilterMode::ALL);
+    patch.filter_type = filter_mode(get(filter, "type").and_then(Value::as_str));
     patch.filter_freq = number_or(get(filter, "freq"), base.filter_freq);
     patch.filter_q = number_or(get(filter, "Q"), base.filter_q);
     patch.filter_slope =
@@ -350,5 +360,5 @@ fn unison_count(value: Option<&Value>) -> usize {
 /// Note length of a synth note: one grid step (`60 / bpm / stepsPerBeat`),
 /// on a grid of at least one step a beat ([`ordrumbox_core::Track::steps_per_beat`]).
 pub fn note_seconds(bpm: f64, steps_per_beat: i32) -> f64 {
-    60.0 / bpm / f64::from(steps_per_beat)
+    beat_seconds(bpm) / f64::from(steps_per_beat)
 }

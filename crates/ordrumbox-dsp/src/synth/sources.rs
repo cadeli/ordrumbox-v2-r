@@ -3,6 +3,7 @@
 //! unison and the hard sync of oscillator 2, and the noise.
 
 use super::*;
+use crate::CENTS_PER_OCTAVE;
 
 impl SynthVoice {
     /// The frequencies of the three oscillators for this sample, Hz: detune,
@@ -44,7 +45,7 @@ impl SynthVoice {
         }
         let pitch = late[Late::Pitch];
         if pitch.abs() > SILENT {
-            let ratio = cents_ratio(pitch * 1200.0);
+            let ratio = cents_ratio(pitch * CENTS_PER_OCTAVE);
             [f1, f2, f3] = [f1 * ratio, f2 * ratio, f3 * ratio];
         }
         if is_boosted {

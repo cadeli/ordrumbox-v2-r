@@ -4,6 +4,7 @@
 //! preset stands.
 
 use ordrumbox_core::json::{Object, Value};
+use ordrumbox_dsp::lfo::Wave;
 
 use super::{LFOS, NOISE_MODES, OSCILLATORS, WAVES, bypass_flag, is_flagged, number, set, text};
 use crate::synth_preset::{FILTER2_ROUTINGS, SYNC_OFF};
@@ -78,13 +79,13 @@ fn is_fm_modulator(draft: &Object, n: usize) -> bool {
 }
 
 /// Whether control `path` does nothing as `draft` stands: an oscillator's
-/// width under a wave that has none ([`WIDTH_WAVES`]), the noise's clock in
+/// width under a wave that has none ([`has_width`]), the noise's clock in
 /// white noise, the balance of the two filters in series.
 #[must_use]
 pub fn is_inert(draft: &Object, path: &str) -> bool {
     match path.split_once('.') {
         Some((group, "width")) if vco_index(group).is_some() => {
-            !WIDTH_WAVES.contains(&text(draft, &format!("{group}.wave")).unwrap_or(WAVES[0]))
+            !has_width(text(draft, &format!("{group}.wave")).unwrap_or(WAVES[0]))
         }
         Some(("noise", "rate")) => text(draft, "noise.mode").unwrap_or(NOISE_MODES[0]) == NOISE_MODES[0],
         Some(("filter2", "balance")) => {
@@ -94,12 +95,10 @@ pub fn is_inert(draft: &Object, path: &str) -> bool {
     }
 }
 
-/// The waves an oscillator's `width` shapes: the square's pulse, the fold's
-/// drive, the warp's bend, the skew's rise, and the wavetables' position.
-const WIDTH_WAVES: [&str; 15] = [
-    "square", "fold", "warp", "skew", "vowel", "organ", "resonant", "metal", "digital", "hardsync", "crash", "cowbell",
-    "tom", "hitom", "ride",
-];
+/// Whether an oscillator playing the wave named `name` reads its width ([`Wave::has_width`]).
+fn has_width(name: &str) -> bool {
+    Wave::named(name).is_some_and(Wave::has_width)
+}
 
 #[cfg(test)]
 mod tests {
@@ -110,7 +109,7 @@ mod tests {
     fn the_width_and_the_noise_clock_do_nothing_where_they_have_no_effect() {
         let mut d = defaults();
         assert!(is_inert(&d, "vco2.width") && is_inert(&d, "noise.rate"));
-        set(&mut d, "vco2.wave", Value::from(WIDTH_WAVES[0]));
+        set(&mut d, "vco2.wave", Value::from("square"));
         set(&mut d, "noise.mode", Value::from(NOISE_MODES[1]));
         assert!(!is_inert(&d, "vco2.width") && !is_inert(&d, "noise.rate"));
         assert!(is_inert(&d, "vco1.width"));
@@ -118,7 +117,11 @@ mod tests {
     }
 
     #[test]
-    fn the_width_shapes_the_square_fold_warp_and_skew_only() {
+    fn the_width_shapes_the_square_fold_warp_skew_and_tables_only() {
+        const WIDTH_WAVES: [&str; 15] = [
+            "square", "fold", "warp", "skew", "vowel", "organ", "resonant", "metal", "digital", "hardsync", "crash",
+            "cowbell", "tom", "hitom", "ride",
+        ];
         let mut d = defaults();
         for wave in WAVES {
             set(&mut d, "vco1.wave", Value::from(wave));

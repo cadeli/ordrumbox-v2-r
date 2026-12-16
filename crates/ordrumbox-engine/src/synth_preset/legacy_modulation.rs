@@ -6,15 +6,19 @@
 //! `FLT` is `filter.freq`, and `VCO1` to `VCO3` (a pitch swing of 1000 cents)
 //! are the oscillator's octave (1200 cents) at the same swing.
 
+use ordrumbox_dsp::CENTS_PER_OCTAVE;
 use std::borrow::Cow;
 
 use ordrumbox_core::json::{Object, Value};
 
-use super::{MATRIX_SIZE, MATRIX_SOURCE_OFF, MATRIX_SOURCES, MATRIX_TARGET_OFF, MatrixField};
+use super::{
+    MATRIX_SIZE, MATRIX_SOURCE_LFO1, MATRIX_SOURCE_LFO2, MATRIX_SOURCE_MOD_ENV, MATRIX_TARGET_OFF, MatrixField,
+    is_matrix_line_used,
+};
 
 /// What `VCO1` to `VCO3` keep of a depth or an amount on `vcoN.octave`: the
 /// same swing in cents.
-const PITCH_SHARE: f64 = 1000.0 / 1200.0;
+const PITCH_SHARE: f64 = 1000.0 / CENTS_PER_OCTAVE;
 
 /// Each older name, the target it is read as, and the share of a depth or an
 /// amount that keeps its swing there.
@@ -37,9 +41,9 @@ const PUNCH_SEMITONES: f64 = 24.0;
 const PUNCH_DECAY_SECONDS: f64 = 0.14;
 
 /// Each LFO group of a preset and the matrix source it is.
-const LFO_SOURCES: [(&str, &str); 2] = [("lfo", MATRIX_SOURCES[1]), ("lfo2", MATRIX_SOURCES[2])];
+const LFO_SOURCES: [(&str, &str); 2] = [("lfo", MATRIX_SOURCE_LFO1), ("lfo2", MATRIX_SOURCE_LFO2)];
 /// The group of the modulation envelope, and the matrix source it is.
-const MOD_ENV: (&str, &str) = ("modEnvelope", MATRIX_SOURCES[4]);
+const MOD_ENV: (&str, &str) = ("modEnvelope", MATRIX_SOURCE_MOD_ENV);
 
 /// The keys an LFO group held before the matrix took its routing over.
 const LFO_ROUTE_KEYS: [&str; 2] = ["target", "depth"];
@@ -209,7 +213,7 @@ fn rename_target(group: &mut Object, target_key: &str, amount_key: &str) {
 }
 
 /// Write `source` → `target` at `amount` on the first line of the matrix of
-/// `preset` that plays nothing (it reads no source it knows), the sound
+/// `preset` the editor shows free ([`is_matrix_line_used`]), the sound
 /// unchanged; whether there was one.
 fn add_line(preset: &mut Object, source: &str, target: &str, amount: f64) -> bool {
     if group(preset, "matrix").is_none() {
@@ -218,11 +222,7 @@ fn add_line(preset: &mut Object, source: &str, target: &str, amount: f64) -> boo
     let Some(Value::Object(matrix)) = preset.get_mut("matrix") else {
         return false;
     };
-    let reads_something = |matrix: &Object, n: usize| {
-        let source = matrix.get(&MatrixField::Source.key(n)).and_then(Value::as_str);
-        source.is_some_and(|s| s != MATRIX_SOURCE_OFF && MATRIX_SOURCES.contains(&s))
-    };
-    let Some(n) = (1..=MATRIX_SIZE).find(|&n| !reads_something(matrix, n)) else {
+    let Some(n) = (1..=MATRIX_SIZE).find(|&n| !is_matrix_line_used(matrix, n)) else {
         return false;
     };
     matrix.insert(MatrixField::Source.key(n), Value::from(source));
@@ -271,6 +271,15 @@ mod tests {
         let mut idle = object(r#"{"lfo":{"target":"pitchPunch","depth":0}}"#);
         upgrade(&mut idle);
         assert_eq!(idle.get("pitchEnv"), None, "a route without depth reached nothing");
+    }
+
+    #[test]
+    fn an_lfo_route_skips_a_line_with_a_target_chosen() {
+        let mut preset =
+            object(r#"{"lfo":{"target":"FLT","depth":0.5},"matrix":{"source1":"off","target1":"vco1.gain"}}"#);
+        upgrade(&mut preset);
+        assert_eq!(at(&preset, "matrix", "target1"), Some(Value::from("vco1.gain")), "the editor lists it as used");
+        assert_eq!(at(&preset, "matrix", "source2"), Some(Value::from("lfo1")));
     }
 
     #[test]

@@ -2,7 +2,9 @@
 //! them: the envelopes start again or go on, and the pitch may glide from
 //! where it stood.
 
-use super::*;
+use super::modulation::SourceValues;
+use super::patch::SynthPatch;
+use super::{PitchFall, SynthVoice};
 
 /// How a note played over a voice still sounding takes it on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -21,12 +23,7 @@ impl SynthVoice {
     /// Phases and filters go on: no click.
     pub fn retrigger(&mut self, patch: &SynthPatch, time: f64, serial: u64, how: Retrigger) {
         let offset = if how == Retrigger::Restart { 0.0 } else { self.pitch_offset_to(patch) };
-        let sources = SourceValues {
-            velocity: within(patch.velocity, 0.0, 1.0),
-            key: within(patch.note_key, -1.0, 1.0),
-            random: noise_sample(xorshift32(noise_seed(serial))),
-            ..self.sources
-        };
+        let sources = SourceValues::drawn_for(patch, serial, self.sources);
         self.serial = serial;
         self.release_time = None;
         self.glide = PitchFall::START;

@@ -15,6 +15,7 @@
 //! reaches two octaves, FM follows the note and goes through zero, each note
 //! has its own noise, and the filter opens up to 0.45 × the sample rate.
 
+use crate::CENTS_PER_OCTAVE;
 use crate::lfo::{self, Wave};
 use crate::slope::FilterMode;
 use crate::svf::{Svf, SvfCoeffs, tap, tap_weights};
@@ -64,9 +65,9 @@ use wavetable::wavetables;
 pub use wavetable::{SAMPLED_LEVEL_STEP_DB, SampledFrames, SampledLevels, table_value};
 
 /// Cents to a natural-log ratio.
-const LN2_OVER_1200: f64 = std::f64::consts::LN_2 / 1200.0;
+const LN2_PER_CENT: f64 = std::f64::consts::LN_2 / CENTS_PER_OCTAVE;
 /// A level, an amount or a depth at or below this does nothing: its stage is skipped.
-const SILENT: f64 = 0.001;
+pub const SILENT: f64 = 0.001;
 
 /// `x` inside `lo`–`hi`, NaN and `lo > hi` giving `lo` (no panic, and no
 /// NaN into a voice). Not `ordrumbox_core::num::clamp`, which keeps NaN for
@@ -79,7 +80,7 @@ fn within(x: f64, lo: f64, hi: f64) -> f64 {
 /// The frequency ratio of a detune of `cents`.
 #[inline]
 fn cents_ratio(cents: f64) -> f64 {
-    if cents == 0.0 { 1.0 } else { (cents * LN2_OVER_1200).exp() }
+    if cents == 0.0 { 1.0 } else { (cents * LN2_PER_CENT).exp() }
 }
 
 /// What a block of a note is rendered with: everything of the patch that no
@@ -337,12 +338,7 @@ impl SynthVoice {
             start_time,
             note_start: start_time,
             rng: noise_seed(serial),
-            sources: SourceValues {
-                velocity: within(patch.velocity, 0.0, 1.0),
-                key: within(patch.note_key, -1.0, 1.0),
-                random: noise_sample(xorshift32(noise_seed(serial))),
-                ..SourceValues::default()
-            },
+            sources: SourceValues::drawn_for(patch, serial, SourceValues::default()),
             env: Envelope::new(Segment::Attack),
             filter_env: FilterEnvelope::new(Segment::Attack),
             filter_adsr: Envelope::new(Segment::Attack),

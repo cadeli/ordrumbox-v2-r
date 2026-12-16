@@ -2,6 +2,7 @@
 //! where it follows the time between taps.
 
 use super::Session;
+use ordrumbox_core::song::bpm_of_beat;
 use ordrumbox_engine::Mode;
 use ordrumbox_logic::UndoStep;
 use std::time::{Duration, Instant};
@@ -37,7 +38,7 @@ impl Session {
         if beat_seconds <= 0.0 {
             return;
         }
-        let asked = (60.0 / beat_seconds).round();
+        let asked = bpm_of_beat(beat_seconds).round();
         self.set_tempo(asked);
         let used = self.tempo();
         self.message = if (used - asked).abs() < 0.5 {

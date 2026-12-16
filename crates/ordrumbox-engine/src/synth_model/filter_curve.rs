@@ -7,11 +7,12 @@ use ordrumbox_core::num::gain_to_db;
 use ordrumbox_dsp::SynthPatch;
 use ordrumbox_dsp::slope::FilterSlope;
 use ordrumbox_dsp::synth::balance_gains;
+use ordrumbox_dsp::synth::patch::Filter2Routing;
 
 use super::{is_flagged, lfo_mod_on, lfo_scale, number, playing_lfos, routes_of, slope, text};
 use crate::synth_preset::{
-    FILTER_TYPES, FILTER2_BALANCE_DEFAULT, FILTER2_FREQ_DEFAULT, FILTER2_Q_DEFAULT, FILTER2_ROUTINGS,
-    FILTER2_TYPE_DEFAULT,
+    FILTER_TYPES, FILTER2_BALANCE_DEFAULT, FILTER2_FREQ_DEFAULT, FILTER2_Q_DEFAULT, FILTER2_TYPE_DEFAULT, filter_mode,
+    filter2_routing,
 };
 
 /// The lowest and highest gain the curve shows, dB.
@@ -66,14 +67,8 @@ struct Stage {
 
 impl Stage {
     fn new(kind: &str, fc: f64, q: f64, slope: FilterSlope) -> Self {
-        let mode = match kind {
-            "highpass" => slope::FilterMode::Highpass,
-            "bandpass" => slope::FilterMode::Bandpass,
-            "notch" => slope::FilterMode::Notch,
-            _ => slope::FilterMode::Lowpass,
-        };
         Self {
-            mode,
+            mode: filter_mode(Some(kind)),
             fc,
             k: 1.0 / q.clamp(ordrumbox_dsp::SYNTH_MIN_Q, ordrumbox_dsp::SYNTH_MAX_Q),
             is_steep: slope.is_steep(),
@@ -122,7 +117,7 @@ fn second_filter(draft: &Object, (time, bpm): (f64, f64)) -> Option<Second> {
     let q = number(draft, "filter2.Q").unwrap_or(FILTER2_Q_DEFAULT);
     let kind = text(draft, "filter2.type").unwrap_or(FILTER2_TYPE_DEFAULT);
     let stage = Stage::new(kind, fc.clamp(range.0, range.1), q, FilterSlope::Db12);
-    if text(draft, "filter2.routing") != Some(FILTER2_ROUTINGS[1]) {
+    if filter2_routing(text(draft, "filter2.routing")) == Filter2Routing::Serial {
         return Some(Second::Serial(stage));
     }
     let balance = number(draft, "filter2.balance").unwrap_or(FILTER2_BALANCE_DEFAULT)
@@ -246,7 +241,7 @@ mod tests {
         let serial = response(&d, "lowpass", 0.7, FilterSlope::Db12);
         assert!(serial[at(100.0)] < -20.0 && serial[at(10_000.0)] < -10.0, "{serial:?}");
         // In parallel, both ends pass, the middle dips.
-        set(&mut d, "filter2.routing", Value::from(FILTER2_ROUTINGS[1]));
+        set(&mut d, "filter2.routing", Value::from(crate::synth_preset::FILTER2_ROUTINGS[1]));
         let parallel = response(&d, "lowpass", 0.7, FilterSlope::Db12);
         assert!(parallel[at(100.0)] > -1.0 && parallel[at(15_000.0)] > -2.0, "{parallel:?}");
         assert!(parallel[at(2500.0)] < parallel[at(100.0)] - 3.0, "{parallel:?}");

@@ -2,6 +2,9 @@
 //! amounts it adds to each modulated value of a sample, or where it is used
 //! ([`Late`]).
 
+use super::oscillator::{noise_sample, noise_seed, xorshift32};
+use super::within;
+use crate::CENTS_PER_OCTAVE;
 use std::ops::Index;
 
 use super::patch::{Adsr, MATRIX_SIZE, MatrixRoute, MatrixSource, MatrixTarget, SynthPatch};
@@ -150,6 +153,17 @@ pub(super) struct SourceValues {
 }
 
 impl SourceValues {
+    /// `rest` with the sources a note draws when it starts: its velocity and
+    /// key, kept in their ranges, and the random value of note `serial`.
+    pub(super) fn drawn_for(patch: &SynthPatch, serial: u64, rest: Self) -> Self {
+        Self {
+            velocity: within(patch.velocity, 0.0, 1.0),
+            key: within(patch.note_key, -1.0, 1.0),
+            random: noise_sample(xorshift32(noise_seed(serial))),
+            ..rest
+        }
+    }
+
     #[inline]
     fn of(&self, source: MatrixSource) -> f64 {
         match source {
@@ -213,8 +227,8 @@ impl Matrix {
     #[inline]
     pub(super) fn late(&self, values: &SourceValues) -> LateMods {
         let mut late = LateMods::default();
-        for &(source, slot, factor) in self.late_routes.iter().flatten() {
-            late.0[slot as usize] += values.of(source) * factor;
+        for &(source, late_slot, factor) in self.late_routes.iter().flatten() {
+            late.0[late_slot as usize] += values.of(source) * factor;
         }
         late
     }
@@ -272,9 +286,9 @@ fn slot_of(target: MatrixTarget) -> Option<(Slot, f64)> {
         T::Osc1Detune => (Slot::Detune1, 100.0),
         T::Osc2Detune => (Slot::Detune2, 100.0),
         T::Osc3Detune => (Slot::Detune3, 100.0),
-        T::Osc1Octave => (Slot::Detune1, 1200.0),
-        T::Osc2Octave => (Slot::Detune2, 1200.0),
-        T::Osc3Octave => (Slot::Detune3, 1200.0),
+        T::Osc1Octave => (Slot::Detune1, CENTS_PER_OCTAVE),
+        T::Osc2Octave => (Slot::Detune2, CENTS_PER_OCTAVE),
+        T::Osc3Octave => (Slot::Detune3, CENTS_PER_OCTAVE),
         T::FilterEnvAmount => (Slot::FilterEnvAmount, 1.0),
         T::FilterQ => (Slot::FilterQ, crate::SYNTH_MAX_Q),
         T::NoiseMix => (Slot::NoiseMix, 1.0),

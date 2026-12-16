@@ -90,8 +90,23 @@ impl Wave {
         Self::HiTom,
         Self::Ride,
     ];
-    /// The waveforms an LFO plays, each at its code: those with no width.
+    /// The waveforms an LFO plays, each at its code. An LFO reads no width:
+    /// its square is even.
     pub const LFO: [Self; 5] = [Self::Sine, Self::Triangle, Self::Sawtooth, Self::Square, Self::Random];
+
+    /// The wave named `name` in [`WAVE_NAMES`].
+    #[must_use]
+    pub fn named(name: &str) -> Option<Self> {
+        WAVE_NAMES.iter().position(|&n| n == name).map(|code| Self::ALL[code])
+    }
+
+    /// Whether an oscillator playing it reads its width: the square's pulse,
+    /// the fold's drive, the warp's bend, the skew's rise and the wavetables'
+    /// position.
+    #[must_use]
+    pub const fn has_width(self) -> bool {
+        !matches!(self, Self::Sine | Self::Triangle | Self::Sawtooth | Self::Random)
+    }
 
     /// Its code: its place in [`Self::ALL`] and [`WAVE_NAMES`].
     #[must_use]
@@ -133,9 +148,9 @@ pub fn skew(phase: f64, width: f64) -> f64 {
 
 /// Value at `phase` (in cycles, not wrapped). Every shape is read a quarter
 /// cycle late, so the sine, the triangle and the square start at -1. Values
-/// are in [-1, 1]. `random` holds one value per cycle; the waves with a
-/// width (not one of [`Wave::LFO`]) play at [`MIDDLE_WIDTH`], but the
-/// wavetables, which an LFO never plays: they play the sine.
+/// are in [-1, 1]. `random` holds one value per cycle; the square is even;
+/// the fold, the warp and the skew play at [`MIDDLE_WIDTH`]; the wavetables,
+/// which an LFO never plays, play the sine.
 #[inline]
 #[must_use]
 pub fn wave(phase: f64, wave: Wave) -> f64 {
