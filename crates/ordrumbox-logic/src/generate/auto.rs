@@ -404,7 +404,7 @@ fn is_left_out(g: &mut AutoGenerator<'_>, style: &Style, name: &str) -> bool {
         return false;
     }
     let chance = style.part_for(name).map_or(0.0, |(_, p)| p.chance);
-    chance < 1.0 && g.random() >= chance
+    !g.rng.chance(chance)
 }
 
 /// A new track `name` of `style`: on its grid for a drum, on 16ths for a melodic line.

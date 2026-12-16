@@ -64,7 +64,7 @@ fn loop_budget(budget: i32, loop_count: i64) -> i32 {
 
 /// Keep each candidate with its chance, then shuffle the survivors.
 fn select<T>(candidates: Vec<T>, chance: impl Fn(&T) -> Chance, rng: &mut Rng) -> Vec<T> {
-    let mut kept: Vec<T> = candidates.into_iter().filter(|c| rng.next_f64() < chance(c).fraction()).collect();
+    let mut kept: Vec<T> = candidates.into_iter().filter(|c| rng.chance(chance(c).fraction())).collect();
     rng.shuffle(&mut kept);
     kept
 }

@@ -1399,3 +1399,7 @@ demo browser's already 12. `AGENTS.md` now accepts OFL fonts from Google Fonts. 
 The tempo track of an exported MIDI file is named after the pattern instead of "orDrumbox Pattern" (the
 signature text event still says which program wrote it), and the MIDI import's refusals start lower case like the
 editor's other messages ("no MIDI notes found in file"). `midi_rust.txt` was written again.
+
+The variations and a generated pattern's drum parts draw their chances with `Rng::chance`, as everything else does:
+a chance of 0 (or 1) no longer takes a draw from the random source, so the draws after it move. `flat_notes_rust.txt`
+was written again (two notes of one case); no generator snapshot changed.
