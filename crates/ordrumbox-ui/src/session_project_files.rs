@@ -5,6 +5,7 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use ordrumbox_core::json::{Object, Value};
+use ordrumbox_core::wording::count_label;
 
 use super::Session;
 use super::session_confirm::Pending;
@@ -111,7 +112,7 @@ impl Session {
         let name = self.editor.library().songs.get(s).ok_or("no song to export")?.name.clone();
         let record = self.song_record(s, "exportedAt").ok_or("no song to export")?;
         store::save_project(path, &record).map_err(|e| store::failed("not exported", path, e))?;
-        Ok(format!("Song \"{name}\" exported to {}", path.display()))
+        Ok(format!("song \"{name}\" exported to {}", path.display()))
     }
 
     /// A saved project chosen in the Open list.
@@ -167,8 +168,11 @@ impl Session {
         let synths = record.library.synths.clone().map(|presets| self.with_own_synths(presets));
         let imported = self.editor.import_song(&record.library, synths)?;
         self.after_history(None);
-        let mut message =
-            format!("Song \"{}\" imported with {} new pattern(s)", imported.name, imported.added_pattern_count);
+        let mut message = format!(
+            "song \"{}\" imported with {}",
+            imported.name,
+            count_label(imported.added_pattern_count, "new pattern")
+        );
         if !imported.renamed.is_empty() {
             let renamed: Vec<String> = imported.renamed.iter().map(|(from, to)| format!("{from} → {to}")).collect();
             message += &format!("; renamed, as the project has those names: {}", renamed.join(", "));
@@ -313,7 +317,7 @@ mod tests {
         let dir = ordrumbox_test_support::scratch_dir("song-export");
         let path = dir.join("s.odbox");
         s.message = s.write_song(0, &path).unwrap();
-        assert_eq!(s.message, format!("Song \"s\" exported to {}", path.display()));
+        assert_eq!(s.message, format!("song \"s\" exported to {}", path.display()));
 
         // Another preset under the same key, one deleted: the song's comes back, the other stays.
         let other = json::parse(r#"{"vco1":{"gain":0.1}}"#).unwrap();
@@ -348,7 +352,7 @@ mod tests {
         s.commit_text(Id::ProjectName, "mine");
 
         s.picked(crate::picker::Purpose::ImportSong, path.clone());
-        assert_eq!(s.message, "Song \"s 2\" imported with 0 new pattern(s)");
+        assert_eq!(s.message, "song \"s 2\" imported with 0 new patterns");
         let library = s.editor.library();
         assert_eq!(library.songs.iter().map(|song| song.name.as_str()).collect::<Vec<_>>(), ["s", "s 2"]);
         assert_eq!(library.patterns.len(), 2, "b, the same, is played from the project");

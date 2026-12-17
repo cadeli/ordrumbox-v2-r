@@ -4,8 +4,8 @@
 //! the ruler, a lane or a scroll bar followed. Nothing is edited before the
 //! release, so a drag is one undo step and playback hears only the result.
 
-use ordrumbox_core::song::measures_for_pattern;
-use ordrumbox_core::song::shown_measure;
+use ordrumbox_core::num;
+use ordrumbox_core::song::{measures_for_pattern, shown_measure};
 
 use super::Session;
 use super::session_song::{DragSource, SongDrag};
@@ -17,6 +17,7 @@ use crate::song_view::{Row, SongLayout};
 pub(super) const TAIL_MEASURES: u32 = 4;
 
 impl Session {
+    /// A press at `(x, y)` on `source`: a drag of it may start, or a click.
     pub(super) fn press_song_drag(&mut self, source: DragSource, x: i32, y: i32) {
         self.song_panel.drag = Some(SongDrag {
             source,
@@ -138,7 +139,7 @@ impl Session {
         if self.lane_press_release() {
             return true;
         }
-        // The right button opens the menus.
+        // A press let go without a drag: a click on what was pressed.
         if let Some(SongDrag { source, is_started: false, .. }) = self.song_panel.drag {
             self.song_panel.drag = None;
             match source {
@@ -195,10 +196,13 @@ impl Session {
 
     /// Clip `clip` made `length` measures long, and selected.
     fn resize_clip(&mut self, clip: usize, length: f64) {
+        let Some(id) = self.song().and_then(|song| song.clips.get(clip)).map(|c| c.pattern_id.clone()) else { return };
         if self.editor.set_song_clip_length(None, clip, length) {
             self.select_clip(clip);
-            let length = ordrumbox_core::num::text(length);
-            self.song_edit_result(Ok(format!("clip {length} measure(s) long")));
+            let label = self.pattern_label(&id);
+            let length = num::text(length);
+            let unit = if length == "1" { "measure" } else { "measures" };
+            self.song_edit_result(Ok(format!("\"{label}\" {length} {unit} long")));
         }
     }
 }

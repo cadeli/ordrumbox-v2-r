@@ -55,6 +55,7 @@ pub enum Key {
 
 impl Key {
     /// The key's letter, when it is one.
+    #[must_use]
     pub fn letter(self) -> Option<char> {
         match self {
             Self::Letter(c) => Some(c),
@@ -65,6 +66,7 @@ impl Key {
     /// The key a W3C `KeyboardEvent.code` value names (`"KeyA"`, `"Digit1"`,
     /// `"ArrowUp"`…), the names winit's `KeyCode` and `keyboard-types`'
     /// `Code` both use.
+    #[must_use]
     pub fn from_code(code: &str) -> Self {
         let letter = code.strip_prefix("Key").filter(|l| l.len() == 1).and_then(|l| l.chars().next());
         if let Some(letter) = letter.filter(char::is_ascii_uppercase) {
@@ -188,6 +190,7 @@ impl Modifiers {
     pub const ALT: Self = Self { alt: true, ..Self::NONE };
 
     /// Control or Command: what the menus' shortcuts are held with.
+    #[must_use]
     pub fn command(self) -> bool {
         self.control || self.logo
     }

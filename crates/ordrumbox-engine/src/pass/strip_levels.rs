@@ -4,7 +4,7 @@
 //! are set tick by tick in its LFO.
 
 use ordrumbox_core::AutomationTarget;
-use ordrumbox_dsp::StripSettings;
+use ordrumbox_dsp::{StripSettings, switch_value};
 
 use crate::strip_settings::{StripLfo, is_slap, set_strip_control, strip_control};
 
@@ -21,7 +21,7 @@ pub(super) fn set_levels(
     // does. Such a track's strip has its cutoff open (`allpass`), so where
     // nothing is set it passes everything as before.
     if cutoffs.iter().any(Option::is_some) {
-        strip.filter_on = 1.0;
+        strip.filter_on = switch_value(true);
     }
     set_per_tick(&mut strip.cutoff, &mut lfo.cutoff, &cutoffs);
     set_per_tick(&mut strip.pan, &mut lfo.pan, &levels(AutomationTarget::Pan));

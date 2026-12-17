@@ -10,9 +10,12 @@ use std::f64::consts::PI;
 
 /// Samples per analysis (`analyser.fftSize`).
 pub const FFT_SIZE: usize = ordrumbox_engine::SCOPE_SAMPLE_COUNT;
-/// Bins.
-pub const BINS: usize = FFT_SIZE / 2;
+/// The frequency bins of an analysis: half its samples.
+pub const BIN_COUNT: usize = FFT_SIZE / 2;
+/// How much of the previous analysis a bin keeps (`smoothingTimeConstant`).
 const SMOOTHING: f64 = 0.8;
+/// The levels a bin's byte spans, dB: 0 at `MIN_DB` and under, 255 at
+/// `MAX_DB` and over.
 const MIN_DB: f64 = -100.0;
 const MAX_DB: f64 = -30.0;
 /// The bands of the song mode's spectrum, a third of an octave or so each...
@@ -53,7 +56,7 @@ impl Default for Analyser {
         let window = (0..FFT_SIZE)
             .map(|i| a0 - a1 * (2.0 * PI * i as f64 / n).cos() + a2 * (4.0 * PI * i as f64 / n).cos())
             .collect();
-        Self { smoothed: vec![0.0; BINS], window }
+        Self { smoothed: vec![0.0; BIN_COUNT], window }
     }
 }
 
@@ -64,7 +67,7 @@ impl Analyser {
         let mut im = vec![0.0; FFT_SIZE];
         fft(&mut re, &mut im);
         let scale = 1.0 / FFT_SIZE as f64;
-        (0..BINS)
+        (0..BIN_COUNT)
             .map(|k| {
                 let magnitude = (re[k] * re[k] + im[k] * im[k]).sqrt() * scale;
                 let smoothed = SMOOTHING * self.smoothed[k] + (1.0 - SMOOTHING) * magnitude;
@@ -93,7 +96,7 @@ mod tests {
             bytes = analyser.bytes(&samples);
         }
         // The window spreads the tone over its neighbours: the peak is its bin.
-        let peak = (0..BINS).max_by(|&a, &b| analyser.smoothed[a].total_cmp(&analyser.smoothed[b])).unwrap();
+        let peak = (0..BIN_COUNT).max_by(|&a, &b| analyser.smoothed[a].total_cmp(&analyser.smoothed[b])).unwrap();
         assert_eq!(peak, 100);
         assert_eq!(bytes[100], 255);
         assert_eq!(bytes[1000], 0);
@@ -108,7 +111,7 @@ mod tests {
     fn a_tone_lights_its_band_only() {
         let rate = 48_000.0;
         let bin_hz = rate / FFT_SIZE as f64;
-        let mut bins = vec![0u8; BINS];
+        let mut bins = vec![0u8; BIN_COUNT];
         // 1 kHz: log2(1000 / 30) / log2(16000 / 30) of the way up.
         bins[(1000.0 / bin_hz).round() as usize] = 200;
         let bands = bands(&bins, rate);
@@ -120,7 +123,7 @@ mod tests {
 
     #[test]
     fn every_band_spans_a_bin_even_the_lowest() {
-        let bins = vec![7u8; BINS];
+        let bins = vec![7u8; BIN_COUNT];
         assert_eq!(bands(&bins, 44_100.0), [7; BAND_COUNT]);
         assert_eq!(bands(&[], 44_100.0), [0; BAND_COUNT]);
     }

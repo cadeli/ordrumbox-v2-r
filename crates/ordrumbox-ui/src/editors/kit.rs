@@ -1,16 +1,15 @@
 //! The kit editor's controls as panel items, and the playback controls of a
 //! sample it shares with the track editor.
 
+use ordrumbox_engine::kit::DEFAULT_ATTACK_MS;
+use ordrumbox_engine::kit::edit::{ATTACK_RANGE, HOLD_RANGE, SampleField};
+
+use super::layout::*;
 use super::tables::{KIT_KNOBS, SHAPE_KNOBS, SHAPE_SLOTS, SHAPE_SWITCHES};
 use super::{KitControls, Shape};
 use crate::control::{Format, Spec};
 use crate::panel::{Id, Item, Kind, Rect};
 use crate::scale::Scale;
-use ordrumbox_engine::kit::DEFAULT_ATTACK_MS;
-use ordrumbox_engine::kit::edit::SampleField;
-use ordrumbox_engine::kit::edit::{ATTACK_RANGE, HOLD_RANGE};
-
-use super::layout::*;
 
 /// Knobs in a row of the kit editor.
 const KIT_KNOB_SLOTS: usize = 5;
@@ -25,7 +24,7 @@ pub fn kit_controls(view: &KitControls, area: Rect, scale: Scale) -> Vec<Item> {
     rows.y += 4 * s;
     let knobs = KIT_KNOBS
         .iter()
-        .filter_map(|(field, p, unit, default)| {
+        .filter_map(|(field, p, unit, default, is_log)| {
             let value = match field {
                 SampleField::Gain => view.gain,
                 SampleField::Transpose => view.transpose,
@@ -41,10 +40,8 @@ pub fn kit_controls(view: &KitControls, area: Rect, scale: Scale) -> Vec<Item> {
                 | SampleField::Loop
                 | SampleField::Gate => return None,
             };
-            let mut spec = value_spec(p, *default, true);
-            if *field == SampleField::Decay {
-                spec = spec.log();
-            }
+            let spec = value_spec(p, *default, true);
+            let spec = if *is_log { spec.log() } else { spec };
             Some((Id::KitKnob(*field), Kind::labelled_value(spec, value, p.label, p.format.value(value, unit), false)))
         })
         .chain(shape_knobs(&view.shape, Id::KitKnob))

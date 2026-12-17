@@ -543,20 +543,23 @@ pub fn note_value(note: &Note, prop: &Prop) -> f64 {
     note.field(prop.key).and_then(|v| v.as_f64()).unwrap_or_else(|| note_default(prop.key, prop.min))
 }
 
-/// Kit editor knobs: field, label, range, step, format, unit, default.
-pub const KIT_KNOBS: [(SampleField, Prop, &str, f64); 3] = [
-    (SampleField::Gain, prop("gain", "Gain", GAIN_RANGE.0, GAIN_RANGE.1, 0.1, Format::Fixed1), "dB", 0.0),
+/// Kit editor knobs: field, label, range, step, format, unit, default, and
+/// whether its travel is logarithmic.
+pub const KIT_KNOBS: [(SampleField, Prop, &str, f64, bool); 3] = [
+    (SampleField::Gain, prop("gain", "Gain", GAIN_RANGE.0, GAIN_RANGE.1, 0.1, Format::Fixed1), "dB", 0.0, false),
     (
         SampleField::Transpose,
         prop("transpose", "Transpose", TRANSPOSE_RANGE.0, TRANSPOSE_RANGE.1, 0.1, Format::SignedFixed1),
         "st",
         0.0,
+        false,
     ),
     (
         SampleField::Decay,
         prop(DECAY_KEY, "Decay", DECAY_RANGE.0, DECAY_RANGE.1, 10.0, Format::Millis),
         "",
         DEFAULT_DECAY_MS,
+        true,
     ),
 ];
 

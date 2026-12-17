@@ -20,13 +20,15 @@ impl Session {
     pub(super) fn selected_clips(&self) -> Vec<usize> {
         let Some(song) = self.song() else { return Vec::new() };
         let mut wanted: Vec<&(String, u32)> = self.song_panel.selected_clips.iter().collect();
-        (0..song.clips.len())
-            .filter(|&i| {
+        song.clips
+            .iter()
+            .enumerate()
+            .filter(|(_, clip)| {
                 // Each key takes one clip: twins are selected one by one.
-                let clip = &song.clips[i];
                 let at = wanted.iter().position(|(id, start)| *id == clip.pattern_id && *start == clip.start_measure);
                 at.map(|at| wanted.swap_remove(at)).is_some()
             })
+            .map(|(i, _)| i)
             .collect()
     }
 
@@ -114,7 +116,7 @@ impl Session {
                 let many = many.to_vec();
                 self.undoable(|s| {
                     s.editor.remove_song_clips(None, &many);
-                    s.song_edit_result(Ok(format!("Removed {}", count_label(many.len(), "clip"))));
+                    s.song_edit_result(Ok(format!("removed {}", count_label(many.len(), "clip"))));
                 });
             }
         }

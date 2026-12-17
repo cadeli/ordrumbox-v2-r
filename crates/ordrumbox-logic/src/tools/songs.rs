@@ -118,8 +118,11 @@ impl Tools<'_> {
         let pattern = optional_text(args, "patternName")?.filter(|n| !n.trim().is_empty());
         let id = self.optional_pattern_id(pattern)?;
         let clips = &self.library().songs[s].clips;
-        let found: Vec<usize> = (0..clips.len())
-            .filter(|&i| clips[i].start_measure == start && id.as_ref().is_none_or(|id| clips[i].pattern_id == *id))
+        let found: Vec<usize> = clips
+            .iter()
+            .enumerate()
+            .filter(|(_, clip)| clip.start_measure == start && id.as_ref().is_none_or(|id| clip.pattern_id == *id))
+            .map(|(i, _)| i)
             .collect();
         let index = match found.as_slice() {
             [] => return Err(format!("no clip at measure {start}")),

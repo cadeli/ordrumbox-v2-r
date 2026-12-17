@@ -39,8 +39,13 @@ impl Session {
                 && clip.end_measure() > low
         };
         let base = &self.song_panel.lasso_base;
-        let selected: Vec<usize> =
-            (0..song.clips.len()).filter(|&i| base.contains(&i) || is_touched(&song.clips[i])).collect();
+        let selected: Vec<usize> = song
+            .clips
+            .iter()
+            .enumerate()
+            .filter(|&(i, clip)| base.contains(&i) || is_touched(clip))
+            .map(|(i, _)| i)
+            .collect();
         self.select_clips(&selected);
     }
 }

@@ -27,7 +27,8 @@ pub struct LoopMarks {
 /// What a pattern's ruler shows besides its beats.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct RulerMarks {
-    pub marks: Option<LoopMarks>,
+    /// The loop's marks, when the pattern has a loop.
+    pub loop_marks: Option<LoopMarks>,
     /// Where the pattern plays from, in ticks, while it does not play.
     pub cursor: Option<u32>,
 }
@@ -123,7 +124,7 @@ impl PatternRuler {
     pub fn draw_marks(&self, canvas: &mut Canvas, marks: &RulerMarks) {
         let (r, s) = (self.rect, self.scale);
         let shown = r.x..=r.right();
-        if let Some(LoopMarks { first, end, is_on }) = marks.marks {
+        if let Some(LoopMarks { first, end, is_on }) = marks.loop_marks {
             loop_marks::draw(canvas, r, (self.x_of(first), self.x_of(end)), is_on, s);
         }
         if let Some(x) = marks.cursor.map(|tick| self.x_of(tick)).filter(|x| shown.contains(x)) {

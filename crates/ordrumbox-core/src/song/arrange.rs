@@ -50,9 +50,8 @@ impl Song {
             }
         }
         self.clips = clips;
-        let steps = |measures: u32| measures.saturating_mul(STEPS_PER_MEASURE);
         for lane in &mut self.automations {
-            lane.insert_steps(steps(at), steps(count));
+            lane.insert_steps(steps_of_measures(at), steps_of_measures(count));
         }
     }
 
@@ -82,7 +81,7 @@ impl Song {
         }
         self.clips = clips;
         for lane in &mut self.automations {
-            lane.remove_steps(first.saturating_mul(STEPS_PER_MEASURE), end.saturating_mul(STEPS_PER_MEASURE));
+            lane.remove_steps(steps_of_measures(first), steps_of_measures(end));
         }
     }
 
@@ -105,9 +104,8 @@ impl Song {
         let lanes = self.automations.clone();
         self.insert_measures(end, count);
         self.clips.extend(copies);
-        let steps = |measures: u32| measures.saturating_mul(STEPS_PER_MEASURE);
         for (lane, before) in self.automations.iter_mut().zip(&lanes) {
-            lane.copy_steps(before, steps(first), steps(end), steps(end));
+            lane.copy_steps(before, steps_of_measures(first), steps_of_measures(end), steps_of_measures(end));
         }
     }
 }
@@ -115,6 +113,11 @@ impl Song {
 /// `clip` moved `count` measures on.
 fn shifted(clip: &SongClip, count: u32) -> SongClip {
     SongClip { start_measure: clip.start_measure.saturating_add(count), ..clip.clone() }
+}
+
+/// The automation steps `measures` measures make.
+fn steps_of_measures(measures: u32) -> u32 {
+    measures.saturating_mul(STEPS_PER_MEASURE)
 }
 
 #[cfg(test)]

@@ -261,7 +261,7 @@ pub(super) fn control_name(id: Id) -> (&'static str, &'static str) {
         Id::KitKnob(field) | Id::SampleKnob(field) => KIT_KNOBS
             .iter()
             .find(|(f, ..)| *f == field)
-            .map(|(_, p, u, _)| (p.label, *u))
+            .map(|(_, p, u, ..)| (p.label, *u))
             .or_else(|| editors::SHAPE_KNOBS.iter().find(|(f, ..)| *f == field).map(|(_, label, _)| (*label, "ms")))
             .unwrap_or(("", "")),
         Id::TrackSelect(key) => (editors::fx_label(key), ""),

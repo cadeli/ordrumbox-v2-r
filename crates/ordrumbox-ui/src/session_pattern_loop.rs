@@ -77,7 +77,7 @@ impl Session {
     pub(super) fn ruler_marks(&self) -> RulerMarks {
         let tick = self.pattern_cursor();
         let cursor = (tick > 0 && !self.playback.plays(Mode::Pattern(self.pattern_index))).then_some(tick);
-        RulerMarks { marks: self.pattern_loop_marks(), cursor }
+        RulerMarks { loop_marks: self.pattern_loop_marks(), cursor }
     }
 
     /// The ruler of the view that shows the pattern (the piano roll or the
