@@ -6,9 +6,8 @@ disable-model-invocation: true
 
 # Structure review
 
-A review of the workspace (or of the scope below) against the rules of `AGENTS.md`, done the
-way `docs/revue-2026-11.md` was done. Reply to the user in French; the report
-is in French; code, comments and names stay in English.
+A review of the workspace (or of the scope below) against the rules of `AGENTS.md`.
+Reply to the user in French; the report is in French; code, comments and names stay in English.
 
 ## Rules of the job
 
@@ -154,7 +153,7 @@ new part to it, headed `# Revue du <YYYY-MM-DD>`, and **continue its
 numbering**: findings go on from the highest number of their family in the
 file (after N9 comes N10), lots from the highest lot (after lot 9 comes lot
 10). A number is never reused within a file, so « voir B5 » or « Lot 3 »
-always points to one place. Same shape as `docs/revue-2026-11.md`:
+always points to one place. Its shape:
 
 1. **Title and header**: scope (whole, `depuis <commit>`, crates), base
    commit, size of the code in scope, the audit's counts,
