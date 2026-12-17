@@ -364,7 +364,6 @@ mod tests {
 
     #[test]
     fn a_call_the_app_may_have_taken_is_not_made_again() {
-        use std::sync::Arc;
         use std::sync::atomic::{AtomicUsize, Ordering};
 
         // An app that answers the first call and garbles the answer of the next.
@@ -372,26 +371,25 @@ mod tests {
         let port = listener.local_addr().unwrap().port();
         let endpoint = ordrumbox_test_support::scratch_dir("mcp-link-twice").join("mcp.json");
         std::fs::write(&endpoint, format!(r#"{{"port": {port}, "token": "t"}}"#)).unwrap();
-        let calls = Arc::new(AtomicUsize::new(0));
-        let taken = Arc::clone(&calls);
-        thread::spawn(move || {
-            for stream in listener.incoming() {
-                let mut writer = stream.unwrap();
-                let mut reader = BufReader::new(writer.try_clone().unwrap());
-                read_line(&mut reader).unwrap();
-                write_line(&mut writer, &outcome_json(Ok(Value::Null))).unwrap();
-                while read_line(&mut reader).unwrap().is_some() {
-                    let answer = if taken.fetch_add(1, Ordering::SeqCst) == 0 { "{\"result\":1}" } else { "garbled" };
-                    writeln!(writer, "{answer}").unwrap();
-                }
+        // One connection, then it ends with the link; what it took is returned.
+        let server = thread::spawn(move || {
+            let calls = AtomicUsize::new(0);
+            let (stream, _) = listener.accept().unwrap();
+            let mut writer = stream;
+            let mut reader = BufReader::new(writer.try_clone().unwrap());
+            read_line(&mut reader).unwrap();
+            write_line(&mut writer, &outcome_json(Ok(Value::Null))).unwrap();
+            while read_line(&mut reader).unwrap().is_some() {
+                let answer = if calls.fetch_add(1, Ordering::SeqCst) == 0 { "{\"result\":1}" } else { "garbled" };
+                writeln!(writer, "{answer}").unwrap();
             }
+            calls.load(Ordering::SeqCst)
         });
         let mut link = Link { endpoint: endpoint.clone(), connection: None };
         assert_eq!(link.call("play", &Value::Null), Ok(Value::from(1.0)));
         let error = link.call("exportSongWav", &Value::Null).unwrap_err();
         assert!(error.contains("may still be running"), "{error}");
-        thread::sleep(Duration::from_millis(50));
-        assert_eq!(calls.load(Ordering::SeqCst), 2, "the second call is not sent again");
+        assert_eq!(server.join().unwrap(), 2, "the second call is not sent again");
         std::fs::remove_file(&endpoint).unwrap();
     }
 }

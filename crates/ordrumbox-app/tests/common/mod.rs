@@ -10,8 +10,9 @@ use ordrumbox_core::json::Value;
 
 /// The library the session starts with: held in memory, never saved.
 pub const LIBRARY: &str = r#"{"patterns":[{"name":"rock","bpm":100,"tracks":[{"name":"KICK","notes":[{"beat":0}]}]}]}"#;
-/// How long the bridge may take for the whole exchange.
-pub const DEADLINE: Duration = Duration::from_secs(30);
+/// How long the bridge may take for the whole exchange: generous, as a
+/// loaded machine may start and schedule it slowly.
+pub const DEADLINE: Duration = Duration::from_secs(60);
 
 /// The bridge, started as a client starts it, finding the window by the
 /// file next to the library of `dir`; its input and output piped.

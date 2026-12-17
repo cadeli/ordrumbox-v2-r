@@ -472,7 +472,7 @@ mod tests {
     #[test]
     fn song_files() {
         assert_eq!(safe_name("My song #1 é"), "My_song__1__");
-        let dir = ordrumbox_test_support::scratch_dir("songs");
+        let dir = ordrumbox_test_support::scratch_dir("store-songs");
         assert!(list_projects(&dir).unwrap().is_empty());
         save_project(&dir.join("b.odbox"), &json::parse(r#"{"name":"b"}"#).unwrap()).unwrap();
         save_project(&dir.join("a.odbox"), &json::parse(r#"{"name":"a"}"#).unwrap()).unwrap();

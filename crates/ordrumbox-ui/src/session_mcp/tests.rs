@@ -439,7 +439,7 @@ fn playback_is_started_followed_and_stopped() {
 
 #[test]
 fn songs_are_saved_listed_and_loaded_by_name() {
-    let dir = scratch_dir("songs");
+    let dir = scratch_dir("mcp-songs");
     let mut s = session();
     s.saving.projects_dir = Some(dir.clone());
     call(&mut s, "setProjectInfo", r#"{"name":"Live set"}"#).unwrap();
