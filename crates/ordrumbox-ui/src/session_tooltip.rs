@@ -18,7 +18,7 @@ impl Session {
         let is_held = self.chrome.widgets.is_held()
             || matches!(self.chrome.grid_hold, Some(GridHold::Track(_) | GridHold::Zone(_) | GridHold::Cell(_)));
         let hover = match self.grid_spot_at(size, x, y) {
-            spot @ Some(view::Spot::Cell { .. } | view::Spot::Name(_)) if !is_held => spot,
+            spot @ Some(Spot::Cell { .. } | Spot::Name(_)) if !is_held => spot,
             _ => None,
         };
         let changed = hover != self.chrome.hover;
@@ -45,8 +45,8 @@ impl Session {
 
     /// What a control is, said in its tooltip.
     pub(super) fn control_tip(&self, id: Id) -> Option<[Cow<'static, str>; 2]> {
-        if let Id::SynthField(fi) = id {
-            return self.synth_field_tip(fi).map(|lines| lines.map(Into::into));
+        if let Id::SynthField(field) = id {
+            return self.synth_field_tip(field).map(|lines| lines.map(Into::into));
         }
         if id == Id::KitSampleFile {
             return self.kit_file_tip().map(|path| [Cow::Borrowed("File"), Cow::Owned(path)]);
@@ -58,8 +58,8 @@ impl Session {
     /// its tooltip stays while it is dragged.
     fn held_control_tip(&self, scale: Scale, size: (i32, i32)) -> Option<([Cow<'static, str>; 2], Rect)> {
         let id = self.chrome.widgets.drag?.id;
-        let Id::SynthField(fi) = id else { return None };
-        let lines = self.synth_field_tip(fi)?.map(Into::into);
+        let Id::SynthField(field) = id else { return None };
+        let lines = self.synth_field_tip(field)?.map(Into::into);
         let layout = self.panel_layout(size.0, size.1, scale);
         Some((lines, panel::find(&layout.items, id)?.rect))
     }
@@ -91,7 +91,7 @@ impl Session {
         let size = (canvas.width(), canvas.height(), scale);
         let (Some(pattern), Some(layout)) = (self.pattern(), self.grid_layout(size)) else { return };
         match hover {
-            view::Spot::Cell { track: t, beat, step } => {
+            Spot::Cell { track: t, beat, step } => {
                 let Some(track) = pattern.tracks.get(t) else { return };
                 let x = self.chrome.widgets.pointer.0;
                 let note = self.grid_note_under(size, (t, beat, step), x).and_then(|n| track.notes.get(n));
@@ -99,7 +99,7 @@ impl Session {
                 let Some(cell) = layout.cell_rect(t, beat, step, track) else { return };
                 view::draw_tooltip(canvas, &editors::note_tooltip(note, track.transpose), cell, scale);
             }
-            view::Spot::Name(t) => {
+            Spot::Name(t) => {
                 let Some(track) = pattern.tracks.get(t) else { return };
                 let lines = editors::track_tooltip(track, &self.track_sound_label(t));
                 view::draw_tooltip_lines(canvas, &lines, layout.name_rect(t), scale);

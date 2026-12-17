@@ -1,16 +1,18 @@
-//! Everything the window drives: the library being edited, the playback, the
-//! generators, MIDI files, the grid cursor and selection, the clipboard, saving. Edits go through the
-//! [`Editor`] (each one an undo step); the playing pass is rebuilt after each.
+//! Everything the window drives: the library being edited, the playback,
+//! the generators, MIDI files, the grid cursor and selection, the clipboard,
+//! saving. Edits go through the [`Editor`] (each one an undo step); the
+//! playing pass is rebuilt after each.
 //!
 //! This file holds the session's state and what most parts read (`update`,
-//! `pattern`, `say`, the offers); its loading is `session_open.rs`, undo and saving
-//! `session_history.rs`, its drawing `session_draw.rs`, its toasts `session_toast.rs`; the rest is in
-//! `session_*.rs`, one `impl Session` each:
-//! `session_transport.rs` (play, the pattern, kit and tempo), `session_workspace.rs` (the view shown),
-//! `session_edit.rs` (the grid's edits), `session_generate.rs`, `session_commands.rs` (the
-//! menus), `session_overlay.rs`, `session_kit.rs`, `session_files.rs`
-//! (exports, imports, dropped files), and `session_panel*.rs` (the editors'
-//! widgets).
+//! `pattern`, `say`, the offers); its loading is `session_open.rs`, undo
+//! and saving `session_history.rs`, its drawing `session_draw.rs`, its
+//! toasts `session_toast.rs`; the rest is in `session_*.rs`, one `impl
+//! Session` each: `session_transport.rs` (play, the pattern, kit and
+//! tempo), `session_workspace.rs` (the view shown), `session_edit.rs` (the
+//! grid's edits), `session_generate.rs`, `session_commands.rs` (the menus),
+//! `session_overlay.rs`, `session_kit.rs`, `session_files.rs` (exports,
+//! imports, dropped files), and `session_panel*.rs` (the editors' widgets).
+//! The modules are files of `src/` named by `#[path]`, in one list.
 //!
 //! The state is held in groups, each declared with the code that owns it:
 //! `Chrome`, `Selection`, `Saving`, `Playback`, `Transport`
@@ -22,31 +24,53 @@
 //! The song panel (F3) and the piano roll (F4) take the grid's place:
 //! `session_song*.rs`, `session_roll.rs`.
 //!
-//! On the grid, a click on an empty step
-//! adds a note, on a note selects it, on the selected note deletes it.
+//! A click on the grid is `session_grid_cell.rs`.
 
+use std::cell::RefCell;
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use ordrumbox_core::automation::step_tick;
 use ordrumbox_core::{Pattern, Scales, Track};
 use ordrumbox_engine::analysis::Analysis;
 use ordrumbox_engine::kit::Kit;
 use ordrumbox_engine::offline::RenderSetup;
-use ordrumbox_engine::{SongLoop, SynthPresets};
+use ordrumbox_engine::{ControlMap, SongLoop, SynthPresets};
 use ordrumbox_logic::Editor;
+use ordrumbox_logic::demo_catalog::DemoStyle;
 
 use crate::action_log::ActionLog;
 use crate::editors::EditorState;
 use crate::kits::KitSet;
-use crate::mcp_link;
-use crate::menu;
+use crate::spectrum_bars::SpectrumBars;
+use crate::{mcp_link, menu};
+use session_automation_live::LiveAutomation;
 use session_chrome::Chrome;
+use session_clock::Followed;
 use session_generators::Generators;
+use session_kit::KitEditor;
+use session_mixer::Mixer;
+use session_output::OutputPanel;
 use session_playback::Playback;
+use session_program::Program;
+use session_roll::RollState;
 use session_saving::Saving;
 pub use session_selection::CopyScope;
 use session_selection::Selection;
+use session_song::SongPanel;
+use session_synth::SynthEditor;
+use session_synth_presets::Synths;
+use session_toast::Flash;
+use session_transport::Transport;
+use session_update::Updates;
 
+#[path = "session_automation_live.rs"]
+mod session_automation_live;
+#[path = "session_bass.rs"]
+mod session_bass;
+#[path = "session_cartridge.rs"]
+mod session_cartridge;
 #[path = "session_chrome.rs"]
 mod session_chrome;
 #[path = "session_clock.rs"]
@@ -59,6 +83,8 @@ mod session_commands;
 mod session_confirm;
 #[path = "session_controls.rs"]
 mod session_controls;
+#[path = "session_demo_browser.rs"]
+mod session_demo_browser;
 #[path = "session_drag_preview.rs"]
 mod session_drag_preview;
 #[path = "session_draw.rs"]
@@ -95,73 +121,21 @@ mod session_hints;
 mod session_history;
 #[path = "session_instrument_menu.rs"]
 mod session_instrument_menu;
-#[path = "session_labels.rs"]
-mod session_labels;
-#[path = "session_lane.rs"]
-mod session_lane;
-#[path = "session_loop_export.rs"]
-mod session_loop_export;
-#[path = "session_note_tool.rs"]
-mod session_note_tool;
-#[path = "session_open.rs"]
-mod session_open;
-#[path = "session_prefs.rs"]
-mod session_prefs;
-#[path = "session_record.rs"]
-mod session_record;
-#[path = "session_resume.rs"]
-mod session_resume;
-#[path = "session_roll_bar.rs"]
-mod session_roll_bar;
-#[path = "session_roll_lane.rs"]
-mod session_roll_lane;
-#[path = "session_roll_length.rs"]
-mod session_roll_length;
-#[path = "session_roll_move.rs"]
-mod session_roll_move;
-#[path = "session_roll_zone.rs"]
-mod session_roll_zone;
-#[path = "session_roll_zone_move.rs"]
-mod session_roll_zone_move;
-#[cfg(test)]
-#[path = "session_song_view_tests.rs"]
-mod session_song_view_tests;
-#[path = "session_sound_assign.rs"]
-mod session_sound_assign;
-#[path = "session_stems.rs"]
-mod session_stems;
-#[path = "session_tempo.rs"]
-mod session_tempo;
-#[path = "session_text_entry.rs"]
-mod session_text_entry;
-#[path = "session_toast.rs"]
-mod session_toast;
-#[path = "session_wave_drag.rs"]
-mod session_wave_drag;
-#[path = "session_workspace.rs"]
-mod session_workspace;
-#[path = "session_zone.rs"]
-mod session_zone;
-#[path = "session_zoom.rs"]
-mod session_zoom;
-
-#[path = "session_automation_live.rs"]
-mod session_automation_live;
-#[path = "session_bass.rs"]
-mod session_bass;
-#[path = "session_cartridge.rs"]
-mod session_cartridge;
-#[path = "session_demo_browser.rs"]
-mod session_demo_browser;
 #[path = "session_kit.rs"]
 mod session_kit;
 #[path = "session_kit_list.rs"]
 mod session_kit_list;
+#[path = "session_labels.rs"]
+mod session_labels;
+#[path = "session_lane.rs"]
+mod session_lane;
 #[cfg(test)]
 #[path = "session_library_file_tests.rs"]
 mod session_library_file_tests;
 #[path = "session_live_bar.rs"]
 mod session_live_bar;
+#[path = "session_loop_export.rs"]
+mod session_loop_export;
 #[path = "session_mcp.rs"]
 mod session_mcp;
 #[path = "session_mcp_tools.rs"]
@@ -172,8 +146,12 @@ mod session_menu_pick;
 mod session_mixer;
 #[path = "session_new_demos.rs"]
 mod session_new_demos;
+#[path = "session_note_tool.rs"]
+mod session_note_tool;
 #[path = "session_offers.rs"]
 mod session_offers;
+#[path = "session_open.rs"]
+mod session_open;
 #[path = "session_output.rs"]
 mod session_output;
 #[path = "session_overlay.rs"]
@@ -204,14 +182,32 @@ mod session_piano;
 mod session_playback;
 #[path = "session_pointer.rs"]
 mod session_pointer;
+#[path = "session_prefs.rs"]
+mod session_prefs;
 #[path = "session_program.rs"]
 mod session_program;
 #[path = "session_project_files.rs"]
 mod session_project_files;
+#[path = "session_record.rs"]
+mod session_record;
+#[path = "session_resume.rs"]
+mod session_resume;
 #[path = "session_roll.rs"]
 mod session_roll;
+#[path = "session_roll_bar.rs"]
+mod session_roll_bar;
+#[path = "session_roll_lane.rs"]
+mod session_roll_lane;
+#[path = "session_roll_length.rs"]
+mod session_roll_length;
 #[path = "session_roll_menu.rs"]
 mod session_roll_menu;
+#[path = "session_roll_move.rs"]
+mod session_roll_move;
+#[path = "session_roll_zone.rs"]
+mod session_roll_zone;
+#[path = "session_roll_zone_move.rs"]
+mod session_roll_zone_move;
 #[path = "session_saving.rs"]
 mod session_saving;
 #[cfg(test)]
@@ -241,12 +237,19 @@ mod session_song_menu;
 mod session_song_mouse;
 #[path = "session_song_value.rs"]
 mod session_song_value;
+#[cfg(test)]
+#[path = "session_song_view_tests.rs"]
+mod session_song_view_tests;
 #[path = "session_song_zoom.rs"]
 mod session_song_zoom;
+#[path = "session_sound_assign.rs"]
+mod session_sound_assign;
 #[path = "session_spin.rs"]
 mod session_spin;
 #[path = "session_start_view.rs"]
 mod session_start_view;
+#[path = "session_stems.rs"]
+mod session_stems;
 #[path = "session_stutter.rs"]
 mod session_stutter;
 #[path = "session_synth.rs"]
@@ -259,6 +262,12 @@ mod session_synth_matrix;
 mod session_synth_presets;
 #[path = "session_synth_tags.rs"]
 mod session_synth_tags;
+#[path = "session_tempo.rs"]
+mod session_tempo;
+#[path = "session_text_entry.rs"]
+mod session_text_entry;
+#[path = "session_toast.rs"]
+mod session_toast;
 #[path = "session_tooltip.rs"]
 mod session_tooltip;
 #[path = "session_transport.rs"]
@@ -271,12 +280,24 @@ mod session_update;
 mod session_upgrade;
 #[path = "session_user_data.rs"]
 mod session_user_data;
+#[path = "session_wave_drag.rs"]
+mod session_wave_drag;
+#[path = "session_workspace.rs"]
+mod session_workspace;
+#[path = "session_zone.rs"]
+mod session_zone;
+#[path = "session_zoom.rs"]
+mod session_zoom;
+
 pub(crate) use session_files::WavDrop;
 pub use session_open::LibrarySource;
 pub use session_panel::PanelKey;
 pub use session_perform_hold::{Holder, PerformControl};
 pub use session_types::{MainEditor, Move, OverlayKey, PlayMode, WheelMode, Workspace};
 
+/// The whole UI's state without a window: the library being edited and
+/// its history, the kits, the playback, the views' state, and what the
+/// program is asked for. The program feeds it input and draws it.
 pub struct Session {
     /// What the window shows around the library (`session_chrome.rs`).
     chrome: Chrome,
@@ -284,32 +305,36 @@ pub struct Session {
     selection: Selection,
     /// Where the files go and when (`session_saving.rs`).
     saving: Saving,
+    /// The library and its undo history: every edit goes through it.
     editor: Editor,
     /// What the generators read and draw from (`session_generators.rs`).
     generators: Generators,
     /// Root note of the loaded samples that have one (key, MIDI note), for MIDI files.
     roots: Vec<(String, f64)>,
+    /// The kits found, with their samples.
     kits: KitSet,
+    /// The kit used, in `kits`.
     kit_index: usize,
     /// The library revision the kit used last followed (`Session::follow_kit`).
     kit_revision: Option<u64>,
     /// The kit editor (`session_kit.rs`).
-    kit_editor: session_kit::KitEditor,
+    kit_editor: KitEditor,
     /// The octave the keyboard plays in the kit and synth editors (`session_piano.rs`).
     piano_octave: i8,
     /// The synth presets: those played, the assets' (`session_synth_presets.rs`).
-    synths: session_synth_presets::Synths,
+    synths: Synths,
+    /// The pattern shown, in the library.
     pattern_index: usize,
     /// What is shown under the header.
     workspace: Workspace,
     /// What Space plays (`session_workspace.rs`).
     mode: PlayMode,
     /// Where and how the session plays (`session_transport.rs`).
-    transport: session_transport::Transport,
+    transport: Transport,
     /// The song panel's scrolls and what the mouse holds in it.
-    song_panel: session_song::SongPanel,
+    song_panel: SongPanel,
     /// The piano roll's view and what the mouse holds in it.
-    roll: session_roll::RollState,
+    roll: RollState,
     /// What offline renders (WAV exports) use; `None` without samples.
     render: Option<RenderSetup>,
     /// The engine and the sound output (`session_playback.rs`).
@@ -319,37 +344,37 @@ pub struct Session {
     /// Outcome of the last action.
     message: String,
     /// The message as last shown, and the toasts on screen (`session_toast.rs`).
-    flash: session_toast::Flash,
+    flash: Flash,
     /// What was done so far, shown by a click on the status line.
     action_log: ActionLog,
     /// The assets folder in use.
     assets_dir: Option<PathBuf>,
     /// The demos by style, from the assets (`session_demo_browser.rs`).
-    demo_styles: Vec<ordrumbox_logic::demo_catalog::DemoStyle>,
+    demo_styles: Vec<DemoStyle>,
     /// What the session asks of the program that runs it (`session_program.rs`).
-    program: session_program::Program,
+    program: Program,
     /// Tabs and selection of the track and note editors.
     editors: EditorState,
     /// The MIDI clock followed and the MIDI controls' mutes (`session_clock.rs`).
-    followed: session_clock::Followed,
+    followed: Followed,
     /// The knobs of a MIDI controller and what they move (`session_controls.rs`).
-    controls: ordrumbox_engine::ControlMap,
+    controls: ControlMap,
     /// The master bus and the shared returns' settings.
-    output_panel: session_output::OutputPanel,
+    output_panel: OutputPanel,
     /// The mixer's strips scrolled to, its meter and spectrum (`session_mixer.rs`).
-    mixer: session_mixer::Mixer,
-    /// The song mode's spectrum, in the header (`session_header.rs`).
-    spectrum: crate::spectrum_bars::SpectrumBars,
+    mixer: Mixer,
+    /// The master's spectrum, in the header and the mixer (`session_header.rs`).
+    spectrum: SpectrumBars,
     /// The song's automation while it plays: taken back, recorded (`session_automation_live.rs`).
-    automation_live: session_automation_live::LiveAutomation,
+    automation_live: LiveAutomation,
     /// The update check (`session_update.rs`).
-    updates: session_update::Updates,
+    updates: Updates,
     /// The MCP link (`mcp_link.rs`): the calls of `ordrumbox --mcp`.
     mcp: Option<mcp_link::Server>,
     /// The synth editor (`session_synth.rs`).
-    synth_editor: session_synth::SynthEditor,
+    synth_editor: SynthEditor,
     /// Sample analyses of the track editor, by sample path.
-    track_analysis: std::cell::RefCell<std::collections::HashMap<String, Analysis>>,
+    track_analysis: RefCell<HashMap<String, Analysis>>,
 }
 
 /// The message of an action on the selected pattern when there is none.
@@ -401,6 +426,8 @@ impl Session {
         std::mem::take(&mut self.program.midi_changed)
     }
 
+    /// The pattern shown, if the library has one.
+    #[must_use]
     pub fn pattern(&self) -> Option<&Pattern> {
         self.editor.library().patterns.get(self.pattern_index)
     }
@@ -410,6 +437,7 @@ impl Session {
         self.kits.kits().get(self.kit_index)
     }
 
+    /// Track `t` of the pattern shown.
     fn track(&self, t: usize) -> Option<&Track> {
         self.pattern()?.tracks.get(t)
     }
@@ -419,6 +447,8 @@ impl Session {
         self.track(t).map_or_else(String::new, |track| track.name.clone())
     }
 
+    /// How many startup problems the status list holds.
+    #[must_use]
     pub fn status_count(&self) -> usize {
         self.status.len()
     }
@@ -443,8 +473,7 @@ impl Session {
         self.generators.learn(&self.editor);
         self.refresh_synths();
         self.follow_kit();
-        let ticks = |step: u32| u64::from(step) * u64::from(ordrumbox_core::automation::STEP_TICKS);
-        let region = self.song_loop_region().and_then(|(first, end)| SongLoop::new(ticks(first), ticks(end)));
+        let region = self.song_loop_region().and_then(|(first, end)| SongLoop::new(step_tick(first), step_tick(end)));
         self.playback.set_song_loop(&self.editor, region);
         self.playback.set_pattern_loop(&self.editor, self.pattern_loop_region());
         self.playback.set_metronome(&self.editor, self.transport.is_metronome_on);

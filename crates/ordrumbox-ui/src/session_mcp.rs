@@ -5,6 +5,7 @@
 //! change what the window shows. A tool that edits is one undo step and is
 //! saved like any edit; its arguments are checked before anything changes.
 
+use super::session_files::NOTHING_TO_EXPORT;
 use super::session_user_data::NO_EXPORTS_DIR;
 use ordrumbox_core::SoundChoice;
 use ordrumbox_core::automation::switch_value;
@@ -28,6 +29,13 @@ use std::path::{Path, PathBuf};
 
 /// A group of tools: its answer to tool `name`, or `None` when it has no such tool.
 type ToolGroup = fn(&mut Session, &str, &Value) -> Result<Option<Value>, String>;
+
+/// What a tool exports: a pattern or a song, by index.
+#[derive(Debug, Clone, Copy)]
+pub(super) enum ExportOf {
+    Pattern(usize),
+    Song(usize),
+}
 
 impl Session {
     /// Start the MCP link: its port goes to `mcp.json`. A failure is a
@@ -160,11 +168,15 @@ impl Session {
         Ok(pattern_summary(self.pattern_index, pattern))
     }
 
-    /// Where a tool writes `export` of pattern `p` or song `s`: the
-    /// exports folder, under the name the window would give.
-    pub(super) fn mcp_export_path(&self, export: Export, p: usize, s: usize) -> Result<PathBuf, String> {
+    /// Where a tool writes `export` of `of`: the exports folder, under the
+    /// name the window would give.
+    pub(super) fn mcp_export_path(&self, export: Export, of: ExportOf) -> Result<PathBuf, String> {
         let dir = self.saving.exports_dir.as_ref().ok_or(NO_EXPORTS_DIR)?;
-        let name = self.export_file_name_of(export, p, s).ok_or("nothing to export")?;
+        let (p, s) = match of {
+            ExportOf::Pattern(p) => (p, self.editor.selected_song()),
+            ExportOf::Song(s) => (self.pattern_index, s),
+        };
+        let name = self.export_file_name_of(export, p, s).ok_or(NOTHING_TO_EXPORT)?;
         Ok(dir.join(name))
     }
 

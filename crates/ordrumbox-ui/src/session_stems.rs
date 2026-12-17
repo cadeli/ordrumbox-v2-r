@@ -1,15 +1,18 @@
 //! The stems export: each track of a pattern or a song as a WAV file of its
 //! own, in a folder made for them.
 
-use super::Session;
-use super::session_files::{NOTHING_TO_RENDER, on_pattern};
-use super::session_types::PlayMode;
-use crate::store;
-use ordrumbox_core::Library;
-use ordrumbox_engine::offline::{self, Stereo};
-use ordrumbox_engine::{Mode, wav};
 use std::path::Path;
 use std::time::Instant;
+
+use ordrumbox_core::Library;
+use ordrumbox_core::wording::count_label;
+use ordrumbox_engine::offline::{self, Stereo};
+use ordrumbox_engine::{Mode, wav};
+
+use super::Session;
+use super::session_files::{NOTHING_TO_EXPORT, NOTHING_TO_RENDER, on_pattern};
+use super::session_types::PlayMode;
+use crate::store;
 
 /// The name of the stem of track `index` (from 0): its position, then its name.
 fn stem_file_name(index: usize, track_name: &str) -> String {
@@ -36,6 +39,10 @@ fn track_names(library: &Library, mode: Mode) -> Vec<String> {
         .collect()
 }
 
+/// A stem whose samples all stay under this is silent (a track with no
+/// sound in it), and is not written.
+const SILENCE: f32 = 1e-6;
+
 impl Session {
     /// The selected pattern or song (`mode`) as stems in the folder at `dir`.
     pub(super) fn export_stems(&mut self, mode: PlayMode, dir: &Path) {
@@ -44,8 +51,7 @@ impl Session {
     }
 
     /// What `mode` plays as one WAV per track in the folder `dir`, before the
-    /// master bus; the tracks that stay silent
-    /// are left out. What was written.
+    /// master bus; the tracks that stay silent are left out. What was written.
     pub(super) fn write_stems(&self, mode: Mode, dir: &Path) -> Result<String, String> {
         let setup = self.render.as_ref().ok_or(NOTHING_TO_RENDER)?;
         let library = self.editor.library();
@@ -61,10 +67,11 @@ impl Session {
                 offline::render_pattern_stems(library, p, setup, Some(&mut on_pattern(next_lines)))
             }),
         };
-        let stems = stems.ok_or(match mode {
-            Mode::Song(_) => "nothing to export (no playable clip)",
-            Mode::Pattern(_) => "nothing to export (the pattern plays nothing)",
-        })?;
+        let why = match mode {
+            Mode::Song(_) => "no playable clip",
+            Mode::Pattern(_) => "the pattern plays nothing",
+        };
+        let stems = stems.ok_or_else(|| format!("{NOTHING_TO_EXPORT} ({why})"))?;
         let names = track_names(library, mode);
         let audible = |(left, right): &Stereo| left.iter().chain(right).any(|s| s.abs() > SILENCE);
         let mut written = 0;
@@ -76,12 +83,13 @@ impl Session {
             written += 1;
         }
         if written == 0 {
-            return Err("nothing to export (every track is silent)".into());
+            return Err(format!("{NOTHING_TO_EXPORT} (every track is silent)"));
         }
-        Ok(format!("exported {written} stems to {} (in {:.1} s)", dir.display(), started.elapsed().as_secs_f64()))
+        Ok(format!(
+            "exported {} to {} (in {:.1} s)",
+            count_label(written, "stem"),
+            dir.display(),
+            started.elapsed().as_secs_f64()
+        ))
     }
 }
-
-/// A stem whose samples all stay under this is silent (a track with no
-/// sound in it), and is not written.
-const SILENCE: f32 = 1e-6;

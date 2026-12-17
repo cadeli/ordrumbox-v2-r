@@ -10,7 +10,7 @@ use crate::picker::{Export, Picker};
 use crate::picker::{Outcome, PickerLayout};
 use crate::scale::Scale;
 use crate::view::{Modal, ModalHit, NoticeButton};
-use crate::{store, view};
+use crate::{store, user_data, view};
 use std::path::PathBuf;
 
 /// What is shown over the window.
@@ -55,6 +55,29 @@ pub(super) enum Overlay {
         pending: Pending,
         focus: NoticeButton,
     },
+}
+
+impl Overlay {
+    /// The button ENTER runs, for a confirm (replace the library, replace a
+    /// file, factory reset); `None` for another panel.
+    pub(super) fn confirm_focus_mut(&mut self) -> Option<&mut NoticeButton> {
+        match self {
+            Self::Confirm { focus, .. } | Self::FactoryReset { focus } | Self::ConfirmOverwrite { focus, .. } => {
+                Some(focus)
+            }
+            _ => None,
+        }
+    }
+
+    /// What [`Self::confirm_focus_mut`] points to, read.
+    pub(super) fn confirm_focus(&self) -> Option<NoticeButton> {
+        match self {
+            Self::Confirm { focus, .. } | Self::FactoryReset { focus } | Self::ConfirmOverwrite { focus, .. } => {
+                Some(*focus)
+            }
+            _ => None,
+        }
+    }
 }
 
 /// The choice notice open: what it shows, its two buttons (the first keeps,
@@ -120,9 +143,8 @@ impl Session {
         let Some(Overlay::Shortcuts { scroll }) = &mut self.chrome.overlay else { return false };
         let (_, height, scale) = self.chrome.panel_size;
         let max = count.saturating_sub(view::notice_rows(height, scale));
-        match scrolled(key, *scroll, max) {
-            Some(to) => *scroll = to,
-            None => self.chrome.overlay = None,
+        if scroll_or_close(key, scroll, max) {
+            self.chrome.overlay = None;
         }
         true
     }
@@ -132,10 +154,8 @@ impl Session {
         let Some(Overlay::History { scroll }) = &mut self.chrome.overlay else { return false };
         let (width, height, scale) = self.chrome.panel_size;
         let max = LogLayout::new(width, height, scale).max_scroll(&self.action_log);
-        match (scrolled(key, *scroll, max), key) {
-            (Some(to), _) => *scroll = to,
-            (None, OverlayKey::Escape) => self.chrome.overlay = None,
-            (None, _) => {}
+        if scroll_or_close(key, scroll, max) {
+            self.chrome.overlay = None;
         }
         true
     }
@@ -252,7 +272,7 @@ impl Session {
     pub(super) fn about(&self) -> Vec<String> {
         let shown = |p: Option<PathBuf>| shown_path(p.as_deref());
         vec![
-            format!("orDrumbox {} - native port of ordrumbox-v2", crate::version::BUILD),
+            format!("orDrumbox v2 {}", crate::version::BUILD),
             "MIT - https://www.ordrumbox.com".into(),
             String::new(),
             format!("library   {}", shown(self.saving.library_path.clone())),
@@ -263,32 +283,38 @@ impl Session {
     }
 
     /// Where the user data folder comes from, after its path in Help > About.
-    fn user_folder_origin(&self) -> &'static str {
+    fn user_folder_origin(&self) -> String {
         if store::env_library().is_some() {
-            " (ORDRUMBOX_LIBRARY)"
+            format!(" ({})", store::ENV_VAR)
         } else if self
             .user_folder()
             .zip(store::default_dir())
             .is_some_and(|(d, default)| !store::same_folder(&d, &default))
         {
-            " (chosen in the app)"
+            " (chosen in the app)".into()
         } else {
-            ""
+            String::new()
         }
     }
 
     /// Lines of Help > Factory reset.
     pub(super) fn factory_reset_lines(&self) -> Vec<String> {
-        vec![
+        let mut lines = vec![
             "Restore the factory settings?".into(),
             String::new(),
-            "The user files are moved to backups/ in the user data folder:".into(),
-            "  library.json, kits.json, settings.json,".into(),
-            "  synth_presets.json, samples/, songs/".into(),
+            format!("The user files are moved to {}/ in the user data folder:", user_data::BACKUPS_DIR),
+        ];
+        let folders = user_data::FOLDERS.map(|f| format!("{f}/"));
+        let names: Vec<String> = user_data::FILES.iter().map(|&f| f.to_owned()).chain(folders).collect();
+        let rows: Vec<String> = names.chunks(NAMES_PER_LINE).map(|row| format!("  {}", row.join(", "))).collect();
+        let last = rows.len().saturating_sub(1);
+        lines.extend(rows.into_iter().enumerate().map(|(i, row)| if i < last { format!("{row},") } else { row }));
+        lines.extend([
             "File > Restore user data brings them back.".into(),
             String::new(),
             format!("folder: {}", shown_path(self.user_folder().as_deref())),
-        ]
+        ]);
+        lines
     }
 
     /// The choice notice open, if any: what the factory reset, the replace
@@ -320,6 +346,16 @@ impl Session {
 }
 
 /// The scroll of a panel of `max + 1` positions after `key`, if `key` scrolls it.
+/// A panel that only reads, scrolled by `key` to at most `max`; whether
+/// the key closes it (Escape: the other keys do nothing).
+fn scroll_or_close(key: &OverlayKey, scroll: &mut usize, max: usize) -> bool {
+    match scrolled(key, *scroll, max) {
+        Some(to) => *scroll = to,
+        None => return *key == OverlayKey::Escape,
+    }
+    false
+}
+
 fn scrolled(key: &OverlayKey, scroll: usize, max: usize) -> Option<usize> {
     match key {
         OverlayKey::Move(delta) => Some(scroll.min(max).saturating_add_signed(*delta).min(max)),
@@ -327,6 +363,9 @@ fn scrolled(key: &OverlayKey, scroll: usize, max: usize) -> Option<usize> {
         _ => None,
     }
 }
+
+/// User files named on one line of Help > Factory reset.
+const NAMES_PER_LINE: usize = 3;
 
 /// A path as Help shows it, `-` for none.
 fn shown_path(path: Option<&std::path::Path>) -> String {

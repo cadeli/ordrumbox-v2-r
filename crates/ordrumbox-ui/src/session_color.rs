@@ -7,16 +7,16 @@ use crate::theme;
 use ordrumbox_core::json;
 
 /// The key of the colour scheme in `settings.json`.
-const KEY: &str = "colorScheme";
+const COLOR_SCHEME_KEY: &str = "colorScheme";
 
 impl Session {
     /// The colour scheme of the settings file, if it names one.
     pub(super) fn load_color_scheme(&mut self) {
-        if let Some(value) = self.saving.setting(KEY) {
+        if let Some(value) = self.saving.setting(COLOR_SCHEME_KEY) {
             let number = value.as_f64().filter(|n| n.fract() == 0.0 && *n >= 1.0).map(|n| n as usize);
             if !number.is_some_and(theme::set_scheme) {
                 self.status.push(format!(
-                    "settings.json: {KEY}: {} is not a colour scheme (1 to {}), {} used",
+                    "settings.json: {COLOR_SCHEME_KEY}: {} is not a colour scheme (1 to {}), {} used",
                     value.to_json(),
                     theme::SCHEMES.len(),
                     theme::scheme().name
@@ -29,10 +29,11 @@ impl Session {
     /// C: use the next colour scheme, round again, and save it.
     pub(super) fn next_color_scheme(&mut self) {
         let number = theme::next_scheme(theme::scheme_number());
-        theme::set_scheme(number);
+        let is_scheme = theme::set_scheme(number);
+        debug_assert!(is_scheme, "next_scheme gives a scheme");
         self.chrome.color_scheme = number;
         self.message = format!("colour scheme {number}: {}", theme::scheme().name);
-        if let Err(e) = self.saving.save_setting("colour scheme", KEY, json::Value::from(number as u32)) {
+        if let Err(e) = self.saving.save_setting("colour scheme", COLOR_SCHEME_KEY, json::Value::from(number as u32)) {
             self.message = e;
         }
     }
@@ -58,7 +59,7 @@ mod tests {
         assert_eq!(theme::scheme_number(), 2);
         s.run(Command::NextColorScheme);
         assert_eq!(s.message, "colour scheme 3: Deep sea");
-        assert_eq!(store::load_setting(&path, KEY), Ok(Some(json::Value::from(3))));
+        assert_eq!(store::load_setting(&path, COLOR_SCHEME_KEY), Ok(Some(json::Value::from(3))));
         s.run(Command::NextColorScheme);
         assert_eq!(s.message, "colour scheme 4: Crimson");
         s.run(Command::NextColorScheme);
@@ -69,7 +70,7 @@ mod tests {
         assert_eq!(s.message, "colour scheme 7: High contrast");
         s.run(Command::NextColorScheme);
         assert_eq!(theme::scheme_number(), 1);
-        assert_eq!(store::load_setting(&path, KEY), Ok(Some(json::Value::from(1))));
+        assert_eq!(store::load_setting(&path, COLOR_SCHEME_KEY), Ok(Some(json::Value::from(1))));
         assert!(store::load_setting(&path, "master").unwrap().is_some(), "the other settings are kept");
         std::fs::remove_dir_all(dir).unwrap();
     }

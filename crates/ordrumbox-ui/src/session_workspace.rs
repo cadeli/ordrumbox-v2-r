@@ -34,6 +34,7 @@ impl Session {
             // The button of the view under the kit editor closes it.
             return self.kit_editor.close();
         }
+        // Another view is shown: its toggle shows this one.
         match target {
             Workspace::Grid => self.show_grid(),
             Workspace::PianoRoll => self.toggle_piano_roll(),
@@ -73,7 +74,7 @@ impl Session {
         self.choose_mode(mode);
         let target = self.play_mode();
         let is_heard = match mode {
-            PlayMode::Pattern => matches!(self.playback.mode(), Some(Mode::Pattern(_))),
+            PlayMode::Pattern => self.playback.is_pattern_mode(),
             PlayMode::Song => self.playback.plays(target),
         };
         if self.is_playing() && !is_heard {
@@ -88,7 +89,7 @@ impl Session {
         if self.mode == mode {
             return;
         }
-        let is_pattern_playing = matches!(self.playback.mode(), Some(Mode::Pattern(_))) && self.is_playing();
+        let is_pattern_playing = self.playback.is_pattern_mode() && self.is_playing();
         let song_tempo = self.tempo_song().map(|_| self.tempo()).filter(|_| !is_pattern_playing);
         self.set_play_mode(mode);
         if let (PlayMode::Pattern, Some(bpm)) = (mode, song_tempo) {

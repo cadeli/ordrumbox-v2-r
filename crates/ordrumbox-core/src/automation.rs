@@ -34,6 +34,12 @@ pub const STEPS_PER_BEAT: u32 = 4;
 pub const STEPS_PER_MEASURE: u32 = STEPS_PER_BEAT * BEATS_PER_MEASURE;
 /// Ticks of a step of an automation lane (or of a song loop's end).
 pub const STEP_TICKS: u32 = TICK / STEPS_PER_BEAT;
+/// The tick step `step` of an automation lane (or a song loop's end) starts at.
+#[must_use]
+pub fn step_tick(step: u32) -> u64 {
+    u64::from(step) * u64::from(STEP_TICKS)
+}
+
 /// The quietest a volume lane's level sets above silence, at its bottom.
 const VOLUME_FLOOR_DB: f64 = -60.0;
 

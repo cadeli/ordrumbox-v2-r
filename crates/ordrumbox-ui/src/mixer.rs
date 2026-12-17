@@ -1,7 +1,7 @@
 //! The mixer, a main view as the grid is: a strip for each track (its
 //! name, its echo and reverb sends, its pan, mute and solo, an LED per
-//! effect of the track editor's FX tab, its fader and level meter), then the shared echo and reverb returns, then the master
-//! bus (its compressor and filters, the compressor's curve, its fader and
+//! effect of the track editor's FX tab, its fader and level meter), then
+//! the shared echo and reverb returns, then the master bus (its compressor and filters, the compressor's curve, its fader and
 //! meter). The spectrum runs under them all, the master's fader beside it.
 //! The track strips that do not fit scroll sideways, along a scroll bar
 //! under them; the returns and the master keep their place at the right.
@@ -68,10 +68,10 @@ const METER_FLOOR_DB: f64 = -48.0;
 /// range, and how it reads the track.
 #[derive(Debug, Clone, Copy)]
 pub struct TrackKnob {
-    pub key: &'static str,
-    pub label: &'static str,
-    pub spec: Spec,
-    pub value: fn(&Track) -> f64,
+    pub(crate) key: &'static str,
+    pub(crate) label: &'static str,
+    pub(crate) spec: Spec,
+    pub(crate) value: fn(&Track) -> f64,
 }
 
 /// A send's knob.
@@ -352,9 +352,17 @@ pub struct MixerView<'a> {
     pub levels: &'a [f32],
     /// The track the track editor edits: its strip is lit.
     pub edited: Option<usize>,
-    /// The master's settings, its level (linear peak) and the spectrum's
-    /// bytes, one a bin.
-    pub master: (MasterSettings, f32, &'a [u8]),
+    pub master: MasterView<'a>,
+}
+
+/// What the master's strip shows.
+#[derive(Debug, Clone, Copy)]
+pub struct MasterView<'a> {
+    pub settings: MasterSettings,
+    /// Its level, linear peak.
+    pub level: f32,
+    /// The spectrum's bytes, one a bin.
+    pub spectrum: &'a [u8],
 }
 
 const EDITED_EDGE: Rgb = theme::ACCENT;
@@ -386,7 +394,7 @@ pub fn draw(canvas: &mut Canvas, view: &MixerView<'_>, layout: &MixerLayout, met
     if layout.scrolls() {
         scroll_thumb::draw_across(canvas, layout.scroll_bar, layout.thumb(), s);
     }
-    let (settings, level, spectrum) = &view.master;
+    let MasterView { settings, level, spectrum } = &view.master;
     draw_meter(canvas, layout.master.meter, *level);
     if layout.master.curve.h > 8 * s {
         output::draw_curve(canvas, settings, layout.master.curve, s);
@@ -530,7 +538,7 @@ mod tests {
             let mut pixels = vec![0; w * h];
             let mut canvas = Canvas::new(&mut pixels, w, h);
             let layout = MixerLayout::new(Rect::new(0, 0, w as i32, h as i32), 12, 3, Scale::ONE);
-            let master = (MasterSettings::default(), 0.9, &[128; 256][..]);
+            let master = MasterView { settings: MasterSettings::default(), level: 0.9, spectrum: &[128; 256] };
             let view = MixerView { levels: &[0.5; 12], edited: Some(4), master };
             draw(&mut canvas, &view, &layout, Rect::new(0, 0, w as i32, h as i32));
         }

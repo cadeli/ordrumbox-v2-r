@@ -17,20 +17,22 @@ use ordrumbox_core::{FilterType, JsonField, Note, RetriggerSpacing, Scales, Trac
 /// setting, the filter type an effect button turns back on.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct EditorState {
-    pub tab: EditorTab,
-    pub generation_tab: GenerationTab,
+    pub(crate) tab: EditorTab,
+    pub(crate) generation_tab: GenerationTab,
     /// The lane under the grid: an index in [`LANES`].
-    pub lane: u8,
+    pub(crate) lane: u8,
     /// The Generate tab shows its Advanced settings.
-    pub generation_advanced: bool,
+    pub(crate) generation_advanced: bool,
     /// The row last clicked.
-    pub selected_prop: Option<&'static str>,
+    pub(crate) selected_prop: Option<&'static str>,
     /// The filter type the Filter button turns back on.
-    pub prev_filter_type: Option<FilterType>,
+    pub(crate) prev_filter_type: Option<FilterType>,
 }
 
 // ─── Values of a track ───────────────────────────────────────────────────────
 
+/// The number of setting `key` of `track`; 0 without one, as a setting
+/// absent from a track's file plays.
 pub fn number(track: &Track, key: &str) -> f64 {
     track.field(key).and_then(|v| v.as_f64()).unwrap_or(0.0)
 }
@@ -163,15 +165,18 @@ pub fn arp_state(note: &Note, scales: &Scales) -> ArpState {
     ArpState { scale, direction, range: written.len(), octaves }
 }
 
-/// The note's `arp` with these overrides.
-pub fn arp_value(
-    note: &Note,
-    scales: &Scales,
-    scale: Option<&str>,
-    direction: Option<ArpDirection>,
-    range: Option<usize>,
-    octaves: Option<usize>,
-) -> Value {
+/// What an edit of a note's arpeggio changes; `None` keeps what it is.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct ArpChange<'a> {
+    pub(crate) scale: Option<&'a str>,
+    pub(crate) direction: Option<ArpDirection>,
+    pub(crate) range: Option<usize>,
+    pub(crate) octaves: Option<usize>,
+}
+
+/// The note's `arp` with `change` made.
+pub fn arp_value(note: &Note, scales: &Scales, change: ArpChange<'_>) -> Value {
+    let ArpChange { scale, direction, range, octaves } = change;
     let state = arp_state(note, scales);
     // The scale the arpeggio already plays, so that a change of range or octaves keeps it.
     let scale = scale.or(note.arp_scale.as_deref()).unwrap_or(&state.scale);
@@ -308,7 +313,7 @@ pub fn track_tooltip(track: &Track, sound: &str) -> Vec<String> {
 
 /// The order of names in a list: punctuation, then digits,
 /// then letters (case-insensitive), lower case first on a tie.
-pub fn locale_cmp(a: &str, b: &str) -> std::cmp::Ordering {
+pub fn name_cmp(a: &str, b: &str) -> std::cmp::Ordering {
     let key = |s: &str| -> Vec<(u8, char)> {
         s.chars()
             .map(|c| {

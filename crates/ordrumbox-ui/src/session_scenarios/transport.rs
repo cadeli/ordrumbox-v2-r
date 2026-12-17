@@ -9,14 +9,14 @@ use crate::session::session_types::PlayMode;
 // ─── pause, rewind, loop, metronome, recording ─────────────────────────────
 
 /// Frames of a song measure at 120 BPM.
-const MEASURE: usize = 16_000;
+const MEASURE_FRAMES: usize = 16_000;
 
 #[test]
 fn a_song_pauses_where_it_is_and_home_goes_back() {
     let (mut s, mut audio) = session(LIBRARY);
     s.show_mode(PlayMode::Song);
     s.toggle_play();
-    run(&mut s, &mut audio, MEASURE * 5 / 2);
+    run(&mut s, &mut audio, MEASURE_FRAMES * 5 / 2);
     s.toggle_play();
     assert!(!s.is_playing());
     assert_eq!(s.transport.song_cursor, 2, "paused in measure 3");
@@ -61,7 +61,7 @@ fn a_loop_keeps_the_song_in_its_measures_and_playing_on() {
     s.toggle_play();
     let mut heard = 0.0;
     let mut seen = std::collections::BTreeSet::new();
-    for _ in 0..(MEASURE * 7 / 1000) {
+    for _ in 0..(MEASURE_FRAMES * 7 / 1000) {
         heard += run(&mut s, &mut audio, 1000);
         let tick = s.playback.tick().expect("playing");
         let measure = s.song().unwrap().measure_at_tick(tick).floor();
@@ -91,7 +91,7 @@ fn a_loop_between_measures_plays_only_its_steps() {
     s.toggle_play();
     let step_ticks = u64::from(ordrumbox_core::automation::STEP_TICKS);
     let mut steps = std::collections::BTreeSet::new();
-    for _ in 0..(MEASURE * 4 / 1000) {
+    for _ in 0..(MEASURE_FRAMES * 4 / 1000) {
         run(&mut s, &mut audio, 1000);
         steps.insert(s.playback.tick().expect("playing") / step_ticks);
     }

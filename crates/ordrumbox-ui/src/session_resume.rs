@@ -1,7 +1,8 @@
 //! Where the user left off: the pattern shown, the song selected, the
 //! view under the header, the play mode, the panels shown or folded and
-//! the synth editor's cards folded. They are kept in `settings.json` (`resume`) at quit, and before
-//! the session is loaded again, and are read back at start. The pattern and
+//! the synth editor's cards folded. They are kept in `settings.json`
+//! (`resume`) at quit, and before the session is loaded again, and are read
+//! back at start. The pattern and
 //! the song are kept by id, so they are found again after a reorder.
 
 use std::path::Path;
@@ -137,7 +138,7 @@ impl Session {
                 match panel {
                     EditorPanel::Track => self.chrome.panes.toggle(EditorPane::Track),
                     EditorPanel::SongTrack => self.chrome.panes.toggle(EditorPane::SongTrack),
-                    EditorPanel::Note => self.toggle_note_editor(),
+                    EditorPanel::Note => self.chrome.panes.toggle(EditorPane::Note),
                     EditorPanel::Kit => self.toggle_kit_editor(),
                 }
             }

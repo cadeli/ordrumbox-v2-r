@@ -58,18 +58,18 @@ fn arpeggios_round_trip() {
         ArpState { scale: "major".into(), direction: ArpDirection::Up, range: 0, octaves: 1 }
     );
     note.arp_direction = Some(ArpDirection::Down);
-    note.arp = arp_value(&note, &scales, Some("minor"), None, Some(4), None);
+    note.arp = arp_value(&note, &scales, ArpChange { scale: Some("minor"), range: Some(4), ..ArpChange::default() });
     assert_eq!(note.arp.to_json(), r#"{"intervals":[0,2,3,5],"direction":"down"}"#);
     assert_eq!(
         arp_state(&note, &scales),
         ArpState { scale: "minor".into(), direction: ArpDirection::Down, range: 4, octaves: 1 }
     );
-    assert_eq!(arp_value(&note, &scales, None, None, Some(0), None), Value::Null);
-    note.arp = arp_value(&note, &scales, None, None, None, Some(3));
+    assert_eq!(arp_value(&note, &scales, ArpChange { range: Some(0), ..ArpChange::default() }), Value::Null);
+    note.arp = arp_value(&note, &scales, ArpChange { octaves: Some(3), ..ArpChange::default() });
     assert_eq!(note.arp.to_json(), r#"{"intervals":[0,2,3,5],"direction":"down","octaves":3}"#);
     assert_eq!(arp_state(&note, &scales).octaves, 3);
     // A scale or a direction picked later keeps the octaves.
-    note.arp = arp_value(&note, &scales, Some("major"), None, None, None);
+    note.arp = arp_value(&note, &scales, ArpChange { scale: Some("major"), ..ArpChange::default() });
     assert_eq!(arp_state(&note, &scales).octaves, 3);
     // A list, as the tooltip reads it: its range and scale too.
     note.arp = json::parse("[0, 2, 3, 5]").unwrap();
@@ -161,7 +161,7 @@ fn note_tooltips() {
 #[test]
 fn locale_order() {
     let mut names = vec!["b", "B", "a10", "a2", "_x", "A"];
-    names.sort_by(|a, b| locale_cmp(a, b));
+    names.sort_by(|a, b| name_cmp(a, b));
     assert_eq!(names, ["_x", "A", "a10", "a2", "b", "B"]);
 }
 

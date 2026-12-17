@@ -6,6 +6,7 @@ use super::CopyScope;
 use super::Session;
 use super::session_chrome::EditorPane;
 use super::session_confirm::Pending;
+use super::session_loop_export::LoopExport;
 use super::session_note_tool::Tool;
 use super::session_overlay::Overlay;
 use super::session_selection::Clipboard;
@@ -50,7 +51,7 @@ impl Session {
             has_selection: self.selection.selected.is_some(),
             is_playing: self.is_playing(),
             is_pattern_playing: self.is_playing() && !self.is_song_mode(),
-            is_perform_auto: self.perform_auto(),
+            is_perform_auto: self.is_perform_auto(),
             is_metronome_on: self.transport.is_metronome_on,
             is_loop_on: self.is_loop_playing(self.mode_loop()),
             is_recording_automation: self.is_recording_automation(),
@@ -81,6 +82,8 @@ impl Session {
         }
     }
 
+    /// The menu bar's menus, as the session is now.
+    #[must_use]
     pub fn menus(&self) -> Vec<menu::Menu> {
         menu::menus(&self.menu_state())
     }
@@ -90,6 +93,7 @@ impl Session {
         self.chrome.menu
     }
 
+    /// Open menu `open`, or close the one open (`None`).
     pub fn set_menu(&mut self, open: Option<menu::Open>) {
         if self.chrome.menu.is_none() && open.is_some() {
             self.look_for_projects();
@@ -153,11 +157,11 @@ impl Session {
         match command {
             C::Save => self.save(),
             C::ImportMidi => self.open_picker(Purpose::ImportMidi),
-            C::ExportWav => self.open_loop_export(Export::PatternWav),
+            C::ExportWav => self.open_loop_export(LoopExport::Wav),
             C::ExportSongWav => self.open_export(Export::SongWav),
             C::ExportStems => self.open_export(Export::PatternStems),
             C::ExportSongStems => self.open_export(Export::SongStems),
-            C::ExportMidi => self.open_loop_export(Export::PatternMidi),
+            C::ExportMidi => self.open_loop_export(LoopExport::Midi),
             C::Quit => self.program.quit = true,
             C::Undo => self.undo(),
             C::Redo => self.redo(),

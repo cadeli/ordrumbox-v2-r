@@ -2,39 +2,60 @@
 //! of the pattern the file holds, then the folder is asked for. The count
 //! chosen is kept for the next export, of either.
 
+use ordrumbox_core::steps::MAX_LOOP_COUNT;
+use ordrumbox_core::wording::count_label;
+
 use super::Session;
-use super::session_files::NOTHING_TO_RENDER;
+use super::session_files::{NOTHING_TO_EXPORT, NOTHING_TO_RENDER};
 use super::session_labels::modal_help;
 use super::session_overlay::Overlay;
 use super::session_types::{OverlayKey, RowKey};
 use crate::picker::Export;
 use crate::scale::Scale;
 use crate::view::{Modal, Press};
-use ordrumbox_core::wording::count_label;
-
-use ordrumbox_core::steps::MAX_LOOP_COUNT;
 
 /// The rows of settings: the loop count; then Cancel and Export.
 const SETTINGS: usize = 1;
 
+/// The exports of a pattern that loop it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum LoopExport {
+    Wav,
+    Midi,
+}
+
+impl LoopExport {
+    /// The export the folder is then asked for.
+    const fn export(self) -> Export {
+        match self {
+            Self::Wav => Export::PatternWav,
+            Self::Midi => Export::PatternMidi,
+        }
+    }
+
+    /// The modal's title.
+    const fn title(self) -> &'static str {
+        match self {
+            Self::Wav => "Export pattern as WAV",
+            Self::Midi => "Export pattern as MIDI",
+        }
+    }
+}
+
 /// The modal's state: which export, of which pattern, how many loops, the control focused.
 #[derive(Debug, Clone)]
 pub(super) struct Draft {
-    export: Export,
+    export: LoopExport,
     pattern_name: String,
     loop_count: u32,
     row: usize,
 }
 
 impl Draft {
-    fn title(&self) -> &'static str {
-        if self.export == Export::PatternMidi { "Export pattern as MIDI" } else { "Export pattern as WAV" }
-    }
-
     /// The modal: the pattern, the loop count, Cancel and Export.
     pub(super) fn modal(&self) -> Modal {
         let lengths = (1..=MAX_LOOP_COUNT).map(|n| count_label(n, "loop")).collect();
-        Modal::new(self.title())
+        Modal::new(self.export.title())
             .text("Pattern", &self.pattern_name)
             .choice("Length", lengths, self.loop_index())
             .button("Cancel", false)
@@ -57,15 +78,15 @@ impl Draft {
 }
 
 impl Session {
-    /// Ctrl+E (`Export::PatternWav`) or Ctrl+Shift+M (`Export::PatternMidi`):
+    /// Ctrl+E (WAV) or Ctrl+Shift+M (MIDI):
     /// the modal, opened with the loop count of the last export.
-    pub(super) fn open_loop_export(&mut self, export: Export) {
-        if export == Export::PatternWav && self.render.is_none() {
+    pub(super) fn open_loop_export(&mut self, export: LoopExport) {
+        if export == LoopExport::Wav && self.render.is_none() {
             self.message = NOTHING_TO_RENDER.into();
             return;
         }
         let Some(pattern) = self.pattern() else {
-            self.message = "nothing to export".into();
+            self.message = NOTHING_TO_EXPORT.into();
             return;
         };
         let pattern_name = pattern.display_name().to_owned();
@@ -104,7 +125,7 @@ impl Session {
     fn confirm_loop_export(&mut self) {
         let Some(Overlay::LoopExport(draft)) = self.chrome.overlay.take() else { return };
         self.chrome.export_loop_count = draft.loop_count;
-        self.open_export(draft.export);
+        self.open_export(draft.export.export());
     }
 }
 
@@ -114,7 +135,7 @@ mod tests {
     use crate::panel::Step;
 
     fn draft(loop_count: u32) -> Draft {
-        Draft { export: Export::PatternWav, pattern_name: "p".into(), loop_count, row: 0 }
+        Draft { export: LoopExport::Wav, pattern_name: "p".into(), loop_count, row: 0 }
     }
 
     #[test]

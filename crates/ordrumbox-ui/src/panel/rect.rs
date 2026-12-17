@@ -35,6 +35,12 @@ impl Rect {
         self.y + self.h
     }
 
+    /// Its centre, exactly.
+    #[must_use]
+    pub fn exact_center(self) -> (f64, f64) {
+        (f64::from(self.x) + f64::from(self.w) / 2.0, f64::from(self.y) + f64::from(self.h) / 2.0)
+    }
+
     /// Its centre, rounded towards the top left.
     #[must_use]
     pub const fn center(self) -> (i32, i32) {

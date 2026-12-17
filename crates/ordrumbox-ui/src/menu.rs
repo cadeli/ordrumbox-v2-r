@@ -8,6 +8,8 @@
 
 use std::borrow::Cow;
 
+use ordrumbox_core::num::step_index;
+
 use crate::edge::Edge;
 
 /// What a menu item (or its shortcut) does.
@@ -194,6 +196,8 @@ pub enum Item {
 }
 
 impl Item {
+    /// The command it runs, if it is an enabled command.
+    #[must_use]
     pub fn runnable(&self) -> Option<Command> {
         match self {
             Self::Command { command, enabled: true, .. } => Some(*command),
@@ -326,23 +330,24 @@ impl Open {
     }
 
     /// The menu `delta` to the right (wrapping).
+    #[must_use]
     pub fn switch(self, menus: &[Menu], delta: isize) -> Self {
-        let menu = ordrumbox_core::num::step_index(self.menu, delta, menus.len());
+        let menu = step_index(self.menu, delta, menus.len());
         Self::with_first_item(menus, menu)
     }
 
     /// The runnable item `delta` down (wrapping).
+    #[must_use]
     pub fn step(self, menus: &[Menu], delta: isize) -> Self {
         let items = &menus[self.menu].items;
-        let n = items.len() as isize;
-        let mut i = self.item.map_or(if delta > 0 { -1 } else { n }, |i| i as isize);
-        for _ in 0..n {
-            i = (i + delta).rem_euclid(n);
-            if items[i as usize].runnable().is_some() {
-                return Self { item: Some(i as usize), ..self };
-            }
-        }
-        self
+        let n = items.len();
+        // Nothing highlighted: down starts at the first item, up at the last.
+        let start = self.item.unwrap_or(if delta > 0 { n.saturating_sub(1) } else { 0 });
+        let mut tried = (0..n).scan(start, |i, _| {
+            *i = step_index(*i, delta, n);
+            Some(*i)
+        });
+        tried.find(|&i| items[i].runnable().is_some()).map_or(self, |i| Self { item: Some(i), ..self })
     }
 
     /// The first (Home) or the last (End) runnable item.
@@ -357,8 +362,9 @@ impl Open {
         found.map_or(self, |i| Self { item: Some(i), ..self })
     }
 
-    /// The first runnable item from the highlighted one on whose label starts
-    /// with `letter`, in any case (wrapping; a repeat skips to the next one).
+    /// The first runnable item whose label starts with `letter`, in any case,
+    /// after the highlighted one (wrapping: a repeat goes on to the next).
+    #[must_use]
     pub fn jump(self, menus: &[Menu], letter: char) -> Self {
         let items = &menus[self.menu].items;
         let n = items.len();
@@ -376,6 +382,7 @@ impl Open {
     }
 
     /// The highlighted command, if it can run.
+    #[must_use]
     pub fn command(self, menus: &[Menu]) -> Option<Command> {
         menus.get(self.menu)?.items.get(self.item?)?.runnable()
     }

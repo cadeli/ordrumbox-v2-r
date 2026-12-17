@@ -255,22 +255,28 @@ impl Session {
     /// follows (finer with `shift` on a knob); whether to redraw.
     fn control_drag_move(&mut self, size: (i32, i32, Scale), x: i32, y: i32, shift: bool) -> bool {
         let Some(drag) = self.chrome.widgets.drag else { return false };
+        let layout = self.panel_layout(size.0, size.1, size.2);
+        let item = panel::find(&layout.items, drag.id);
         let value = match (drag.spec.style, drag.bar) {
             (Style::Knob, _) => drag.spec.drag(drag.start, f64::from(drag.y - y), Stride::held(shift, false)),
             (Style::Stepper, _) => drag.spec.drag(drag.start, f64::from(drag.y - y), Stride::Normal),
             (Style::Slider, Some((left, w))) => drag.spec.slider_at(slider_fraction(x, left, w)),
             (Style::Slider, None) => {
-                let w = self.bar_length(size, drag.id).max(1);
+                let w = bar_length(item, size.2).max(1);
                 drag.spec.slider_fine(drag.start, f64::from(x - drag.x) / f64::from(w))
             }
             (Style::Fader, Some((top, h))) => drag.spec.slider_at(fader_fraction(y, top, h)),
             (Style::Fader, None) => {
-                let h = self.bar_length(size, drag.id).max(1);
+                let h = bar_length(item, size.2).max(1);
                 drag.spec.slider_fine(drag.start, f64::from(drag.y - y) / f64::from(h))
             }
         };
         // Only a value that moved.
-        if self.current_value(size, drag.id) != Some(value) {
+        let current = item.and_then(|item| match item.kind {
+            Kind::Value { value, .. } => Some(value),
+            _ => None,
+        });
+        if current != Some(value) {
             self.set_value(drag.id, value);
             return true;
         }
@@ -378,6 +384,7 @@ impl Session {
                     self.select(id, value);
                 }
             }
+            // Its values are an array, not a `Vec`: an arm of its own.
             Kind::TwoState { values, selected, .. } => {
                 if let Some(value) = select_value_at(&values, selected, lines) {
                     self.select(id, value);
@@ -387,27 +394,18 @@ impl Session {
         }
         true
     }
+}
 
-    fn current_value(&self, size: (i32, i32, Scale), id: Id) -> Option<f64> {
-        let layout = self.panel_layout(size.0, size.1, size.2);
-        match panel::find(&layout.items, id)?.kind {
-            Kind::Value { value, .. } => Some(value),
-            _ => None,
+/// The length of the bar of slider `item`, or of the groove of a fader.
+fn bar_length(item: Option<&Item>, scale: Scale) -> i32 {
+    match item {
+        Some(Item { rect, kind: Kind::Value { spec, .. }, .. }) if spec.style == Style::Fader => {
+            panel::fader_bar(*rect, scale).1
         }
-    }
-
-    /// The length of a slider's bar, or of a fader's groove.
-    fn bar_length(&self, size: (i32, i32, Scale), id: Id) -> i32 {
-        let layout = self.panel_layout(size.0, size.1, size.2);
-        match panel::find(&layout.items, id) {
-            Some(Item { rect, kind: Kind::Value { spec, .. }, .. }) if spec.style == Style::Fader => {
-                panel::fader_bar(*rect, size.2).1
-            }
-            Some(Item { rect, kind: Kind::Value { label, text, .. }, .. }) => {
-                panel::slider_bar(*rect, label.is_some(), !text.is_empty(), size.2).1
-            }
-            _ => 1,
+        Some(Item { rect, kind: Kind::Value { label, text, .. }, .. }) => {
+            panel::slider_bar(*rect, label.is_some(), !text.is_empty(), scale).1
         }
+        _ => 1,
     }
 }
 

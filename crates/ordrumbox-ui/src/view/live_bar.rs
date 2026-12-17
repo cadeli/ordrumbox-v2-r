@@ -4,12 +4,14 @@
 //! pattern's generation, in every view: style, ♫, the drum, bass and chord
 //! lines, scale and key, quantize and clear, groove, energy and complexity.
 //! Then, over a pattern, what plays live: Perform's LED before LIVE and
-//! Evolve's at the band's right end, the thirteen triggers on two rows, the
-//! stutters after the first, GATE and the variation macro after the second; in the song view, the arrangement's buttons instead.
+//! Evolve's at the band's right end, the triggers on two rows, the stutters
+//! after the first, GATE and the variation macro after the second; in the
+//! song view, the arrangement's buttons instead.
 //! The cards keep their place and their size whatever they show.
 
 use super::header::{
     CONTROL_GAP, Cards, GROOVE_AMOUNT_LABEL, MACRO_KNOB_W, MACROS, METAL_PAD, ROW_H, SONG_BADGE, after_badge,
+    metal_right,
 };
 use crate::canvas::text_width;
 use crate::frame::{LIVE_BAR_HEIGHT, live_bar_top, margin};
@@ -201,9 +203,9 @@ pub fn live_bar(width: i32, height: i32, scale: Scale) -> LiveBar {
     c.end_column(right);
     c.close();
 
-    let [generate_card, card] = [0, 1].map(|i| c.cards().get(i).copied().unwrap_or_default());
+    let [generate_card, card] = c.finish();
     let evolve = Rect::new(card.right() - CARD_PAD * s - evolve_w, led_y, LED_SIZE * s, LED_SIZE * s);
-    let metal_w = width.max(card.right() + METAL_PAD * s + margin(s));
+    let metal_w = width.max(metal_right(card, s) + margin(s));
     LiveBar {
         metal: Rect::new(0, top, metal_w, metal_h),
         generate_card,
@@ -228,6 +230,6 @@ impl LiveBar {
     /// metal's padding and the margin.
     #[must_use]
     pub fn width(&self, scale: Scale) -> i32 {
-        self.card.right() + METAL_PAD * scale + margin(scale)
+        metal_right(self.card, scale) + margin(scale)
     }
 }

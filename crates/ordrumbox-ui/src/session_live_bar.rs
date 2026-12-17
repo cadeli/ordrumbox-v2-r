@@ -1,11 +1,12 @@
 //! The live bar's widgets, on the metal and cards of `view/live_bar.rs`, at
 //! the window's foot, in pattern mode only (in song mode the metal stays
-//! bare, but the song view's arrangement). In every view, the generation card
-//! (`session_generate_card.rs`). Over a pattern: the LEDs of Perform (the pattern plays
-//! its moves by itself) and Evolve (the tracks in auto get new lines as they
-//! play), a click turns one on or off; the thirteen triggers, lit while armed
-//! and while their loop plays, in the transport's green while their move is
-//! heard; the stutters, lit the same way; the variation macro. In the song view, the arrangement's buttons
+//! bare, but the song view's arrangement). In every view, the generation
+//! card (`session_generate_card.rs`). Over a pattern: the LEDs of Perform
+//! (the pattern plays its moves by itself) and Evolve (the tracks in auto
+//! get new lines as they play), a click turns one on or off; the triggers
+//! (`Trigger::ALL`), lit while armed and while their loop plays, in the
+//! transport's green while their move is heard; the stutters, lit the same
+//! way; the variation macro. In the song view, the arrangement's buttons
 //! (`session_song_cards.rs`).
 
 use ordrumbox_core::pattern_macros::{MACRO_MAX, MACRO_NEUTRAL};
@@ -64,7 +65,7 @@ impl Session {
     /// Evolve's LED.
     fn live_items(&self, layout: &mut PanelLayout, pattern: &Pattern, bar: &LiveBar, s: Scale) {
         let perform =
-            Item::new(Some(Id::Command(Command::PerformAuto)), bar.perform, Kind::Led { on: self.perform_auto() });
+            Item::new(Some(Id::Command(Command::PerformAuto)), bar.perform, Kind::Led { on: self.is_perform_auto() });
         layout.items.push(perform);
         layout.items.push(Item::text(bar.title_x, bar.text_y, view::LIVE_TITLE, theme::text(), s));
         let shown =
@@ -76,7 +77,7 @@ impl Session {
         let text = Item::text(bar.stutters[0].x, bar.text_y, view::STUTTER_LABEL, theme::text(), s);
         layout.items.push(text.skinned(Skin::Card));
         for (&stutter, &rect) in Stutter::ALL.iter().zip(&bar.stutters) {
-            let kind = Kind::Trigger { label: stutter.label().into(), light: self.stutter_light(stutter) };
+            let kind = Kind::Trigger { label: stutter.label().into(), light: self.playback.stutter_light(stutter) };
             layout.items.push(Item::new(Some(Id::Stutter(stutter)), rect, kind));
         }
         let [_, _, (m, label)] = view::MACROS;

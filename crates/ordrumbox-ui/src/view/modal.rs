@@ -34,6 +34,13 @@ struct Row {
     field: Field,
 }
 
+impl Row {
+    /// Whether the row is a line of text across the modal: no label, no control.
+    fn is_line(&self) -> bool {
+        self.label.is_empty() && !self.field.is_control()
+    }
+}
+
 /// A button at a modal's foot; a lit one is the one the modal is for.
 #[derive(Debug, Clone, PartialEq)]
 struct Button {
@@ -98,6 +105,12 @@ const BUTTON_MIN_W: i32 = 64;
 /// The space round the modal's content, and between its buttons, per scale unit.
 const PAD: i32 = 16;
 const BUTTON_GAP: i32 = 8;
+/// From the top of the frame to the title, per scale unit.
+const TITLE_TOP: i32 = 10;
+/// From the top of the frame to the first row: the title and a line under it.
+const ROWS_TOP: i32 = TITLE_TOP + 2 * LINE_H;
+/// From the last row to the buttons.
+const BUTTONS_ABOVE: i32 = LINE_H;
 
 impl Modal {
     /// An empty modal called `title`.
@@ -168,12 +181,13 @@ impl Modal {
 
     fn buttons_width(&self, scale: Scale) -> i32 {
         let widths: i32 = self.buttons.iter().map(|b| Self::button_width(b, scale)).sum();
-        widths + BUTTON_GAP * scale * (self.buttons.len() as i32 - 1).max(0)
+        let gap_count = i32::try_from(self.buttons.len().saturating_sub(1)).unwrap_or(0);
+        widths + BUTTON_GAP * scale * gap_count
     }
 
     /// The height of `row`.
     fn row_height(row: &Row, scale: Scale) -> i32 {
-        if row.label.is_empty() && !row.field.is_control() { LINE_H * scale } else { ROW_H * scale }
+        if row.is_line() { LINE_H * scale } else { ROW_H * scale }
     }
 
     /// The modal's frame in a window of `window` pixels.
@@ -190,7 +204,7 @@ impl Modal {
             + 2 * PAD * scale;
         let rows: i32 = self.rows.iter().map(|row| Self::row_height(row, scale)).sum();
         let help = if self.help.is_empty() { 0 } else { 2 * LINE_H * scale };
-        let height = 10 * scale + 2 * LINE_H * scale + rows + LINE_H * scale + BUTTON_H * scale + help + PAD * scale;
+        let height = ROWS_TOP * scale + rows + BUTTONS_ABOVE * scale + BUTTON_H * scale + help + PAD * scale;
         let x = ((window.0 - width) / 2).max(0);
         let y = ((window.1 - height) / 2).max(menu::bar_height(scale));
         Rect::new(x, y, width, height)
@@ -209,13 +223,13 @@ impl Modal {
         let frame = self.frame(window, scale);
         let left = frame.x + PAD * scale;
         let field_x = left + self.label_width(scale);
-        let mut items = vec![Item::text(left, frame.y + 10 * scale, &self.title, theme::ACCENT, scale.title())];
-        let mut y = frame.y + 10 * scale + 2 * LINE_H * scale;
+        let mut items = vec![Item::text(left, frame.y + TITLE_TOP * scale, &self.title, theme::ACCENT, scale.title())];
+        let mut y = frame.y + ROWS_TOP * scale;
         let mut index = 0;
         for row in &self.rows {
             let h = Self::row_height(row, scale);
             let text_y = y + (h - 8 * scale) / 2;
-            if row.label.is_empty() && !row.field.is_control() {
+            if row.is_line() {
                 let Field::Text(text) = &row.field else { continue };
                 items.push(Item::text(left, y, text, theme::text(), scale));
                 y += h;
@@ -237,7 +251,7 @@ impl Modal {
             index += usize::from(row.field.is_control());
             y += h;
         }
-        y += LINE_H * scale;
+        y += BUTTONS_ABOVE * scale;
         let mut x = frame.right() - PAD * scale - self.buttons_width(scale);
         for button in &self.buttons {
             let w = Self::button_width(button, scale);

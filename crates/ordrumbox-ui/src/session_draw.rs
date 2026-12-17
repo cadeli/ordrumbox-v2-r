@@ -83,7 +83,9 @@ impl Session {
     /// Draw the window as [`Self::update_view`] left it.
     pub fn draw(&self, canvas: &mut Canvas, scale: Scale) {
         // The scheme is per thread (`theme.rs`): set where the frame is drawn.
-        theme::set_scheme(self.chrome.color_scheme);
+        // Always one: the settings' number is checked when read (`session_color.rs`).
+        let is_scheme = theme::set_scheme(self.chrome.color_scheme);
+        debug_assert!(is_scheme, "colour scheme {}", self.chrome.color_scheme);
         let size = (canvas.width(), canvas.height(), scale);
         let layout = self.panel_layout(size.0, size.1, scale);
         let played = self.played_fraction(self.waiting_blink());
@@ -321,7 +323,8 @@ mod tests {
         )
         .unwrap();
         let [song, half] = &library.songs[..] else { panic!("two songs") };
-        // In a loop over measures 5–6, the passes count on, the tick goes back to measure 5.
+        // The measure playing of the song's length, a fractional length counted up to a whole one;
+        // past its end, a song of 2.5 measures starts again.
         assert_eq!(
             song_text(&library, Some((song, ticks(4.5))), 0).map(|l| (l.text, l.is_playing)),
             Some(("SONG s  measure 5/16".into(), true))

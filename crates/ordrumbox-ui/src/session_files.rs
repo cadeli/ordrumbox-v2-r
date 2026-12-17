@@ -20,6 +20,9 @@ use ordrumbox_logic::{compose, midi};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
+/// Why an export finds nothing to write.
+pub(super) const NOTHING_TO_EXPORT: &str = "nothing to export";
+
 /// Why a WAV export is refused.
 pub(super) const NOTHING_TO_RENDER: &str = "nothing to render with (no samples loaded)";
 
@@ -156,7 +159,7 @@ impl Session {
     /// replaces a file.
     pub(super) fn export_to(&mut self, export: Export, dir: &Path) {
         let Some(name) = self.export_file_name(export) else {
-            self.message = "nothing to export".into();
+            self.message = NOTHING_TO_EXPORT.into();
             return;
         };
         let path = dir.join(name);
@@ -274,7 +277,7 @@ impl Session {
                 offline::render_pattern(library, index, loop_count, setup, Some(&mut on_pattern(next_lines)))
             }),
         };
-        let (left, right) = rendered.ok_or("nothing to export (no playable clip)")?;
+        let (left, right) = rendered.ok_or_else(|| format!("{NOTHING_TO_EXPORT} (no playable clip)"))?;
         let bytes =
             wav::encode(&left, &right, setup.sample_rate).map_err(|e| store::failed("not exported", path, e))?;
         store::write_atomic(path, bytes).map_err(|e| store::failed("not exported", path, e))?;

@@ -203,6 +203,7 @@ pub fn scheme_number() -> usize {
 
 /// Use scheme `number` (from 1); false, and nothing changed, when there is
 /// no such scheme.
+#[must_use]
 pub fn set_scheme(number: usize) -> bool {
     let valid = (1..=SCHEMES.len()).contains(&number);
     if valid {

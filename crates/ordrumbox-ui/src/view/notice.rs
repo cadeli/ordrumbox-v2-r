@@ -7,7 +7,7 @@ use crate::panel::{self, Rect};
 use crate::scale::Scale;
 use crate::{font, menu, theme};
 
-/// The hover bubble over a note (`pp-tooltip`): centered above `cell`, kept in the window.
+/// The hover bubble over a note: centered above `cell`, kept in the window.
 pub fn draw_tooltip(canvas: &mut Canvas, text: &str, cell: Rect, scale: Scale) {
     draw_tooltip_lines(canvas, &[text], cell, scale);
 }
@@ -118,10 +118,13 @@ impl NoticeButton {
     }
 }
 
+/// The rows of a notice besides its lines: its title and the space round them.
+const FRAME_ROWS: i32 = 3;
+
 /// How many lines a notice shows at most in a window `height` pixels high.
 pub fn notice_rows(height: i32, scale: Scale) -> usize {
     let room = height - menu::bar_height(scale) - 24 * scale;
-    usize::try_from(room / (font::READING_LINE * scale) - 3).unwrap_or(0).max(1)
+    usize::try_from(room / (font::READING_LINE * scale) - FRAME_ROWS).unwrap_or(0).max(1)
 }
 
 /// A notice too long for the window, from line `scroll` on: as many lines
@@ -169,7 +172,7 @@ impl NoticeLayout {
         let lines_width = lines.iter().map(|l| text_width(l, scale)).max().unwrap_or(0);
         let image_width = image.map_or(0, |image| image.width_at(scale));
         let width = lines_width.max(title_width).max(image_width) + 32 * scale;
-        let row_count = lines.len() as i32 + 3;
+        let row_count = i32::try_from(lines.len()).unwrap_or(i32::MAX).saturating_add(FRAME_ROWS);
         let height = row_count * line_h + 16 * scale + image_room(image, scale);
         let x = ((window.0 - width) / 2).max(0);
         let y = ((window.1 - height) / 2).max(menu::bar_height(scale));

@@ -157,6 +157,11 @@ pub struct HeaderControls {
     pub note_editor: Rect,
 }
 
+/// The right edge of the metal under cards ending with `last`.
+pub(super) fn metal_right(last: Rect, s: Scale) -> i32 {
+    last.right() + METAL_PAD * s
+}
+
 /// Lays out the cards left to right, a column at a time.
 pub(super) struct Cards {
     s: Scale,
@@ -173,9 +178,10 @@ impl Cards {
         Self { s, x, top, card_x: x, cards: Vec::new() }
     }
 
-    /// The cards laid out, left to right.
-    pub(super) fn cards(&self) -> &[Rect] {
-        &self.cards
+    /// The cards laid out, left to right: the `N` the layout closed.
+    #[expect(clippy::expect_used, reason = "each layout closes the cards it names; the tests lay them out")]
+    pub(super) fn finish<const N: usize>(self) -> [Rect; N] {
+        self.cards.try_into().expect("as many cards as the layout closed")
     }
 
     /// Where the next column starts.
@@ -305,9 +311,8 @@ pub fn header_controls(scale: Scale) -> HeaderControls {
         c.rows([36, 36, 40, 40], [36, 36, 40, 40]);
     c.close();
 
-    let cards: [Rect; HeaderCard::ALL.len()] = std::array::from_fn(|i| c.cards.get(i).copied().unwrap_or_default());
-    let last = cards[cards.len() - 1];
-    let right = last.right() + METAL_PAD * s;
+    let cards: [Rect; HeaderCard::ALL.len()] = c.finish();
+    let right = metal_right(cards[cards.len() - 1], s);
     let metal = Rect::new(metal_x, top, right - metal_x, HEADER_CONTROLS_HEIGHT * s);
     let transport = cards[HeaderCard::Transport as usize];
     let [panic, metronome, tap] = band_controls(transport, s);

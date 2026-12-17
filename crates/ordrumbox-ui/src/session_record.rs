@@ -63,7 +63,7 @@ impl Session {
         if !self.transport.is_recording {
             return;
         }
-        if self.is_song_mode() || !matches!(self.playback.mode(), Some(Mode::Pattern(_))) {
+        if self.is_song_mode() || !self.playback.is_pattern_mode() {
             self.message = "recording: the pattern must play, in pattern mode".into();
             return;
         }

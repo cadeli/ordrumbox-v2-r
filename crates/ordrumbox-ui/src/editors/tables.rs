@@ -553,7 +553,7 @@ pub const KIT_KNOBS: [(SampleField, Prop, &str, f64); 3] = [
     ),
     (
         SampleField::Decay,
-        prop("decay", "Decay", DECAY_RANGE.0, DECAY_RANGE.1, 10.0, Format::Millis),
+        prop(DECAY_KEY, "Decay", DECAY_RANGE.0, DECAY_RANGE.1, 10.0, Format::Millis),
         "",
         DEFAULT_DECAY_MS,
     ),

@@ -142,7 +142,7 @@ fn view_menu(s: &MenuState) -> Menu {
             Item::Separator,
             check("Grid", C::Grid, true, s.is_grid_shown),
             check("Piano roll", C::PianoRoll, true, s.is_piano_roll_open),
-            check("Song", C::SongView, true, s.is_song_view_open),
+            check("Song view", C::SongView, true, s.is_song_view_open),
             check("Synth", C::SynthEditor, true, s.is_synth_open),
             check("Mixer", C::Mixer, true, s.is_mixer_open),
             check("Kit editor", C::KitEditor, true, s.is_kit_editor_open),

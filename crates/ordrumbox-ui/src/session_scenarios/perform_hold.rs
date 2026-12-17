@@ -101,11 +101,11 @@ fn a_stutter_lights_armed_while_held_then_heard() {
     s.toggle_play();
     super::run(&mut s, &mut audio, CALLBACK_FRAMES);
     s.press_perform(beat, Holder::Key, Instant::now());
-    assert_eq!(s.stutter_light(Stutter::Beat), TriggerLight::Armed);
+    assert_eq!(s.playback.stutter_light(Stutter::Beat), TriggerLight::Armed);
     super::run(&mut s, &mut audio, BEAT_FRAMES);
-    assert_eq!(s.stutter_light(Stutter::Beat), TriggerLight::Heard);
+    assert_eq!(s.playback.stutter_light(Stutter::Beat), TriggerLight::Heard);
     s.toggle_play();
-    assert_eq!(s.stutter_light(Stutter::Beat), TriggerLight::Off, "forgotten on stop");
+    assert_eq!(s.playback.stutter_light(Stutter::Beat), TriggerLight::Off, "forgotten on stop");
 }
 
 #[test]

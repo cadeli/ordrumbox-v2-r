@@ -12,11 +12,12 @@ use ordrumbox_engine::{Control, ControlMap, Knob};
 use super::Session;
 use super::session_overlay::Overlay;
 use super::session_types::OverlayKey;
+use super::session_user_data::NO_USER_FOLDER;
 use crate::scale::Scale;
 use crate::view::{Modal, ModalHit, Press};
 
 /// The key of the bindings in `settings.json`.
-const KEY: &str = "midiControls";
+const CONTROLS_KEY: &str = "midiControls";
 /// The longest a track's name is shown in a control's label.
 const NAME_CHARS: usize = 10;
 /// The modal's title.
@@ -107,17 +108,17 @@ impl Session {
 
     /// The bindings of the settings file; what is wrong with them is shown at startup.
     pub(super) fn load_controls(&mut self) {
-        if let Some(value) = self.saving.setting(KEY) {
+        if let Some(value) = self.saving.setting(CONTROLS_KEY) {
             let (map, issues) = ControlMap::from_json(&value);
-            self.status.extend(issues.into_iter().map(|issue| format!("settings.json: {KEY}: {issue}")));
+            self.status.extend(issues.into_iter().map(|issue| format!("settings.json: {CONTROLS_KEY}: {issue}")));
             self.controls = map;
         }
     }
 
     fn save_controls(&mut self) {
         if self.saving.settings_file.is_none() {
-            self.message = "MIDI controls not saved: no user data folder".into();
-        } else if let Err(e) = self.saving.save_setting("MIDI controls", KEY, self.controls.to_json()) {
+            self.message = format!("MIDI controls not saved: {NO_USER_FOLDER}");
+        } else if let Err(e) = self.saving.save_setting("MIDI controls", CONTROLS_KEY, self.controls.to_json()) {
             self.message = e;
         }
     }

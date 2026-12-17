@@ -15,7 +15,7 @@ use ordrumbox_logic::UndoStep;
 use super::session_cartridge::{fx_switch, fx_type_updates};
 use super::session_panel::{NoteTarget, history_label};
 use super::{Session, session_instrument_menu};
-use crate::editors::{self, KNOB_BAR};
+use crate::editors::{self, ArpChange, KNOB_BAR};
 use crate::menu::Command;
 use crate::menu_action::InstrumentAction;
 use crate::panel::{Dropdown, Id, LfoParam};
@@ -90,21 +90,20 @@ impl Session {
                 UndoStep::Joined,
             ),
             Id::Loop(key) => self.loop_slider(t, key, value),
-            Id::SampleKnob(field) => {
-                if let Some((kit, sample)) = self.track_kit_sample(t) {
-                    self.set_kit_sample_value(kit, sample, field, value);
-                }
-            }
-            Id::Decay => {
-                // The sample's decay, a setting of the kit: not undoable.
-                if let Some((kit, sample)) = self.track_kit_sample(t) {
-                    self.set_kit_sample_value(kit, sample, SampleField::Decay, value);
-                }
-            }
+            // The sample's settings, settings of the kit: not undoable.
+            Id::SampleKnob(field) => self.set_track_sample_value(t, field, value),
+            Id::Decay => self.set_track_sample_value(t, SampleField::Decay, value),
             Id::Lfo(i, param) => self.lfo_value(t, i, param, value),
             Id::NoteKnob(key) | Id::NoteFader(key) => self.note_value(t, key, value),
             Id::BassKnob(path) => self.set_bass_value(t, path, value),
             _ => {}
+        }
+    }
+
+    /// Setting `field` of the kit sample track `t` plays set to `value`.
+    fn set_track_sample_value(&mut self, t: usize, field: SampleField, value: f64) {
+        if let Some((kit, sample)) = self.track_kit_sample(t) {
+            self.set_kit_sample_value(kit, sample, field, value);
         }
     }
 
@@ -155,11 +154,20 @@ impl Session {
         let scales = &self.generators.scales;
         let (updates, what) = if key == "arpRange" {
             let range = value.max(0.0) as usize;
-            (vec![("arp", editors::arp_value(&note, scales, None, None, Some(range), None))], "arp".to_owned())
+            (
+                vec![(
+                    "arp",
+                    editors::arp_value(&note, scales, ArpChange { range: Some(range), ..ArpChange::default() }),
+                )],
+                "arp".to_owned(),
+            )
         } else if key == "arpOctaves" {
             let octaves = value.max(1.0) as usize;
             (
-                vec![("arp", editors::arp_value(&note, scales, None, None, None, Some(octaves)))],
+                vec![(
+                    "arp",
+                    editors::arp_value(&note, scales, ArpChange { octaves: Some(octaves), ..ArpChange::default() }),
+                )],
                 "arp octaves".to_owned(),
             )
         } else {
@@ -263,8 +271,10 @@ impl Session {
         match id {
             Id::PatternList => {
                 // Select that pattern.
-                if let Some(index) = self.offered::<usize>(id, value) {
-                    self.step_pattern(index as isize - self.pattern_index as isize);
+                if let Some(index) = self.offered::<usize>(id, value)
+                    && index < self.editor.library().patterns.len()
+                {
+                    self.show_pattern(index);
                 }
             }
             Id::KitList => {
@@ -358,10 +368,24 @@ impl Session {
             Id::NoteSelect(key) => {
                 let Some(note) = self.shown_note(t) else { return };
                 let (field, arp) = if key == "arpScale" {
-                    ("arpScale", editors::arp_value(&note, &self.generators.scales, Some(value), None, None, None))
+                    (
+                        "arpScale",
+                        editors::arp_value(
+                            &note,
+                            &self.generators.scales,
+                            ArpChange { scale: Some(value), ..ArpChange::default() },
+                        ),
+                    )
                 } else {
                     let direction = ArpDirection::from_name(value);
-                    ("arpDirection", editors::arp_value(&note, &self.generators.scales, None, direction, None, None))
+                    (
+                        "arpDirection",
+                        editors::arp_value(
+                            &note,
+                            &self.generators.scales,
+                            ArpChange { direction, ..ArpChange::default() },
+                        ),
+                    )
                 };
                 let updates = [(field, Value::String(value.to_owned())), ("arp", arp)];
                 self.update_note(t, &updates, &format!("Edit note {} on {name}", history_label(id)), UndoStep::Own);

@@ -159,6 +159,11 @@ impl Playback {
         self.controller.as_ref().map(Controller::mode)
     }
 
+    /// Whether a pattern plays, or played last (not a song).
+    pub(super) fn is_pattern_mode(&self) -> bool {
+        matches!(self.mode(), Some(Mode::Pattern(_)))
+    }
+
     /// Whether `mode` is what plays now.
     pub(super) fn plays(&self, mode: Mode) -> bool {
         self.is_playing() && self.mode() == Some(mode)
@@ -360,6 +365,20 @@ impl Playback {
         }
     }
 
+    /// The library was edited since the passes were built: the loop ahead,
+    /// generated before the edit, is generated again, and the passes rebuilt.
+    fn follow_edit(&mut self, editor: &mut Editor) {
+        self.upcoming_loop = None;
+        // The moves of the pass playing name tracks by their place: drawn
+        // again from the pattern as edited, before the pass is rebuilt.
+        if let Some((pass, p)) = self.playing_pass() {
+            self.vary(editor, p, pass);
+        }
+        if let Some(controller) = &mut self.controller {
+            controller.refresh(editor.library());
+        }
+    }
+
     /// Keep the engine fed with `editor`'s library, pattern `pattern_index`
     /// selected. The next pass of a pattern is built with the new lines
     /// `auto_loop` gives its tracks in auto mode; they
@@ -373,16 +392,7 @@ impl Playback {
         let Some(controller) = &mut self.controller else { return };
         controller.select_pattern(pattern_index);
         if editor.revision() != self.played_revision {
-            // The loop ahead was generated before the edit: it is generated again.
-            self.upcoming_loop = None;
-            // The moves of the pass playing name tracks by their place: drawn
-            // again from the pattern as edited, before the pass is rebuilt.
-            if let Some((pass, p)) = self.playing_pass() {
-                self.vary(editor, p, pass);
-            }
-            if let Some(controller) = &mut self.controller {
-                controller.refresh(editor.library());
-            }
+            self.follow_edit(editor);
         }
         let Some(controller) = &mut self.controller else { return };
         if !matches!(controller.mode(), Mode::Pattern(_)) {
@@ -405,21 +415,20 @@ impl Playback {
         // A next loop already posted is built again for a trigger armed
         // since (with the lines in auto mode it was built with), or for
         // another pattern chosen since.
-        let sample_rate = controller.sample_rate();
+        // Saturating: a tenth of a second is a few thousand frames.
+        let late_frames = (LATE_SECONDS * controller.sample_rate()) as u64;
         let next = position.filter(|_| pending.is_none()).and_then(|at| {
             let pass = at.pass + 1;
-            let is_late = (at.frames.saturating_sub(at.frame) as f64) < LATE_SECONDS * sample_rate;
+            let is_late = at.frames.saturating_sub(at.frame) < late_frames;
             let is_of_another = matches!(controller.mode(), Mode::Pattern(p)
                 if self.varied.is_some_and(|(n, q)| n == pass && q != p));
             (is_of_another || (self.perform.is_waiting() && !is_late)).then_some(pass)
         });
         let mut posted = upcoming.as_ref().map(|u| u.pass).or(pending);
         if let (Some(pass), None) = (next, posted) {
-            if let Some(ahead) = self.upcoming_loop.take_if(|u| u.pass == pass) {
+            if let Some(mut ahead) = self.upcoming_loop.take_if(|u| u.pass == pass) {
+                editor.swap_tracks(ahead.pattern_index, &mut ahead.tracks);
                 upcoming = Some(ahead);
-                if let Some(u) = upcoming.as_mut() {
-                    editor.swap_tracks(u.pattern_index, &mut u.tracks);
-                }
             }
             posted = Some(pass);
         }

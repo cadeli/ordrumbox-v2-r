@@ -156,6 +156,15 @@ pub(super) fn draw_fx_marks(canvas: &mut Canvas, track: &Track, i: usize, layout
     }
 }
 
+/// How much of the background a VU stripe's back takes over its track's colour.
+const VU_BACK_SHARE: f64 = 0.75;
+/// How much of the background a ghost of the loop takes over its track's colour.
+const LOOP_GHOST_SHARE: f64 = 0.3;
+/// Font pixels across a switch box per pixel of letter scale (its letters fit 10 across).
+const SWITCH_LETTER_WIDTH: i32 = 10;
+/// The height of a track name's highlight, font pixels: a line of text and its margins.
+const NAME_HIGHLIGHT_HEIGHT: i32 = 12;
+
 /// The track's VU meter stripe (level from the audio engine).
 fn draw_vu_stripe(canvas: &mut Canvas, i: usize, y: i32, view: &View, layout: &Layout) {
     let gap = layout.scale.px();
@@ -164,7 +173,7 @@ fn draw_vu_stripe(canvas: &mut Canvas, i: usize, y: i32, view: &View, layout: &L
     let stripe_top = y + gap;
     let stripe_h = layout.row - 3 * gap;
     let level = view.levels.get(i).copied().unwrap_or(0.0).clamp(0.0, 1.0);
-    canvas.fill_rect(stripe_x, stripe_top, stripe_w, stripe_h, theme::mix(theme::track(i), theme::bg(), 0.75));
+    canvas.fill_rect(stripe_x, stripe_top, stripe_w, stripe_h, theme::mix(theme::track(i), theme::bg(), VU_BACK_SHARE));
     let fill_h = (f64::from(stripe_h) * f64::from(level)).round() as i32;
     if fill_h > 0 {
         canvas.fill_rect(stripe_x, stripe_top + stripe_h - fill_h, stripe_w, fill_h, theme::track(i));
@@ -198,7 +207,7 @@ fn draw_switches(canvas: &mut Canvas, track: &Track, i: usize, view: &View, layo
 /// and a corner mark when its lane's control took it back.
 fn draw_switch_box(canvas: &mut Canvas, r: Rect, label: &str, lit: Option<Rgb>, is_taken_back: bool) {
     canvas.fill_rect(r.x, r.y, r.w, r.h, lit.unwrap_or_else(theme::line));
-    let letter_scale = Scale::whole((r.w / 10).max(1));
+    let letter_scale = Scale::whole((r.w / SWITCH_LETTER_WIDTH).max(1));
     let inset = (r.w - 8 * letter_scale) / 2;
     if inset >= 0 {
         let letter_color = if lit.is_some() { theme::bg() } else { theme::muted() };
@@ -242,7 +251,7 @@ fn draw_track_name(canvas: &mut Canvas, track: &Track, i: usize, y: i32, color: 
             layout.name_x - 2 * scale,
             label_y - 2 * scale,
             end - layout.name_x + 2 * scale,
-            12 * scale,
+            NAME_HIGHLIGHT_HEIGHT * scale,
             theme::highlight(),
         );
         canvas.text(end - mark_w, label_y, MENU_MARK, layout.scale, theme::muted());
@@ -374,7 +383,7 @@ impl<'a> TrackSteps<'a> {
 
 /// The notes of `track` by page step, in the track's order: their indices.
 fn notes_by_step(track: &Track, grid: &TrackSteps) -> Vec<Vec<usize>> {
-    let mut by_step: Vec<Vec<usize>> = vec![Vec::new(); grid.steps as usize];
+    let mut by_step: Vec<Vec<usize>> = vec![Vec::new(); usize::try_from(grid.steps).unwrap_or(0)];
     for (n, note) in track.notes.iter().enumerate() {
         let local = grid.local(absolute_step(note.beat, note.step, grid.steps_per_beat));
         if let Some(slot) = usize::try_from(local).ok().and_then(|s| by_step.get_mut(s)) {
@@ -441,7 +450,7 @@ pub(super) fn draw_track_steps(canvas: &mut Canvas, track: &Track, index: usize,
             draw_ghost(canvas, cell, theme::note(color, ghost.velocity), gap);
         }
         for (_, ghost) in loop_ghosts.iter().filter(|(at, _)| *at == step) {
-            let color = theme::note(theme::mix(theme::track(index), theme::bg(), 0.3), ghost.velocity);
+            let color = theme::note(theme::mix(theme::track(index), theme::bg(), LOOP_GHOST_SHARE), ghost.velocity);
             draw_ghost(canvas, cell, color, gap);
         }
     }
@@ -482,8 +491,13 @@ fn flash_playing(
     if !grid.on_page(current) {
         return;
     }
-    let notes: Vec<&Note> =
-        by_step.get(current as usize).into_iter().flatten().filter_map(|&n| track.notes.get(n)).collect();
+    let notes: Vec<&Note> = usize::try_from(current)
+        .ok()
+        .and_then(|c| by_step.get(c))
+        .into_iter()
+        .flatten()
+        .filter_map(|&n| track.notes.get(n))
+        .collect();
     if notes.is_empty() && !has_ghost(current) {
         return;
     }

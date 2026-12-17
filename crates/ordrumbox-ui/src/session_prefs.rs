@@ -5,10 +5,12 @@
 //! a new sound output starts the sound again, which reloads the session as
 //! File > Change user data folder does; a new MIDI input is opened by the program.
 
-use super::session_labels::modal_help;
+use std::path::Path;
+
 use ordrumbox_core::json::Value;
 
 use super::Session;
+use super::session_labels::modal_help;
 use super::session_offers::Offers;
 use super::session_overlay::Overlay;
 use super::session_types::{OverlayKey, RowKey};
@@ -19,7 +21,6 @@ use crate::scale::Scale;
 use crate::store;
 use crate::text_size::TextSize;
 use crate::view::{Modal, Press};
-use std::path::Path;
 
 /// The longest a device's name is shown (the modal keeps its width).
 const NAME_CHARS: usize = 36;
@@ -117,7 +118,7 @@ impl Prefs {
     /// The modal: a row of each setting, then Cancel and OK.
     pub(super) fn modal(&self) -> Modal {
         let sizes: Vec<String> = TextSize::ALL.iter().map(|size| size.label().to_owned()).collect();
-        let size_at = TextSize::ALL.iter().position(|&size| size == self.text_size).unwrap_or(0);
+        let size_at = self.text_size.index();
         let modal = self.rows.iter().fold(Modal::new(TITLE), |modal, row| match row {
             Row::Audio => modal.choice("Audio output", self.audio.labels(), self.audio.at),
             Row::Midi => modal.choice("MIDI input", self.midi.labels(), self.midi.at),
@@ -148,8 +149,7 @@ impl Prefs {
             Row::Toasts => self.toasts = !self.toasts,
             Row::TextSize => {
                 let sizes = TextSize::ALL;
-                let at = sizes.iter().position(|&size| size == self.text_size).unwrap_or(0);
-                self.text_size = sizes[press.index(at, sizes.len())];
+                self.text_size = sizes[press.index(self.text_size.index(), sizes.len())];
             }
         }
     }
@@ -290,12 +290,16 @@ impl Session {
             (rows(Row::MidiOut) && prefs.midi_out.changed(), MIDI_OUT_KEY, Value::from(prefs.midi_out.value())),
             (rows(Row::ClockOut) && prefs.clock_out.changed(), CLOCK_OUT_KEY, Value::from(prefs.clock_out.is_on)),
         ];
+        let mut is_saved = false;
         for (_, key, value) in settings.into_iter().filter(|(changed, ..)| *changed) {
             if let Err(e) = self.save_setting_value(key, value) {
                 self.message = format!("MIDI setting {key} not saved: {e}");
                 return;
             }
             self.program.midi_changed = true;
+            is_saved = true;
+        }
+        if is_saved {
             self.message = "MIDI settings chosen".into();
         }
     }

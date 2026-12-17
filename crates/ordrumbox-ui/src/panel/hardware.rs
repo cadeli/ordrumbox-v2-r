@@ -30,6 +30,10 @@ const RING_SEGMENTS: i32 = 48;
 /// A card's corner radius, and a button's (at scale 1).
 const CARD_RADIUS: i32 = 3;
 const KEY_RADIUS: i32 = 2;
+/// The height, per scale unit, under which a knob or a fader keeps the flat look of a row.
+const HARDWARE_MIN_HEIGHT: i32 = 40;
+/// How much of a switched-off strip the card's off colour covers, out of 255.
+const OFF_SHADE_ALPHA: u8 = 170;
 /// A card's title line: how far it stops from the card's sides (at scale 1).
 const HEAD_LINE_INSET: i32 = 6;
 /// A card's title band (at scale 1).
@@ -140,7 +144,7 @@ pub(crate) fn draw_card(canvas: &mut Canvas, r: Rect, head_h: Option<i32>, bypas
 
 /// Shade `r`, a strip of a card that is switched off.
 pub(crate) fn shade_strip(canvas: &mut Canvas, r: Rect) {
-    canvas.shade_rect(r.x, r.y, r.w, r.h, Cards::current().body_off, 170);
+    canvas.shade_rect(r.x, r.y, r.w, r.h, Cards::current().body_off, OFF_SHADE_ALPHA);
 }
 
 /// Paint a screen's ground over `r`.
@@ -169,7 +173,7 @@ pub(super) fn draw_item(canvas: &mut Canvas, item: &Item, s: Scale) -> bool {
             let (fraction, label) = (spec.fraction(*value), label.as_deref());
             match spec.style {
                 // A row knob or fader keeps the flat look.
-                Style::Knob | Style::Fader if r.h < 40 * s => return false,
+                Style::Knob | Style::Fader if r.h < HARDWARE_MIN_HEIGHT * s => return false,
                 Style::Knob => draw_knob(canvas, r, (fraction, *lfo), (label, text), s),
                 Style::Fader => draw_fader(canvas, r, (fraction, *lfo), label, s),
                 Style::Slider => rows::draw_slider(canvas, r, (fraction, *lfo), (label, text), s),
@@ -178,7 +182,7 @@ pub(super) fn draw_item(canvas: &mut Canvas, item: &Item, s: Scale) -> bool {
                 }
             }
         }
-        Kind::Disabled { label, style } if r.h >= 40 * s => match style {
+        Kind::Disabled { label, style } if r.h >= HARDWARE_MIN_HEIGHT * s => match style {
             Style::Fader => draw_fader_off(canvas, r, label, s),
             _ => draw_knob_off(canvas, r, label, s),
         },
@@ -240,7 +244,7 @@ fn draw_knob(
     s: Scale,
 ) {
     let (size, cards) = (knob_size(r, s), Cards::current());
-    let centre = (f64::from(r.x) + f64::from(r.w) / 2.0, f64::from(r.y) + f64::from(size) / 2.0);
+    let centre = knob_centre(r, size);
     let ring = f64::from(size) / 2.0 - f64::from(2 * s);
     let lit = if lfo { theme::CHANCE } else { cards.lit };
     for i in 0..RING_SEGMENTS {
@@ -262,10 +266,15 @@ fn draw_knob(
     }
 }
 
+/// The centre of the knob of `size` pixels at the top of `r`.
+fn knob_centre(r: Rect, size: i32) -> (f64, f64) {
+    (r.exact_center().0, f64::from(r.y) + f64::from(size) / 2.0)
+}
+
 /// A knob greyed out: its body without a ring or a pointer, its label dimmed.
 fn draw_knob_off(canvas: &mut Canvas, r: Rect, label: &str, s: Scale) {
     let (size, cards) = (knob_size(r, s), Cards::current());
-    let centre = (f64::from(r.x) + f64::from(r.w) / 2.0, f64::from(r.y) + f64::from(size) / 2.0);
+    let centre = knob_centre(r, size);
     let body = f64::from(size) / 2.0 - f64::from(6 * s);
     canvas.fill_disc(centre, body, (cards.knob_off, cards.knob_off));
     draw_label_under(canvas, r, r.y + size + 3 * s, label, cards.label_dim, s);
@@ -349,7 +358,7 @@ fn draw_key(canvas: &mut Canvas, r: Rect, label: &str, (fill, text): (Rgb, Rgb),
 /// A round LED in the middle of `r`: green when `on`.
 fn draw_led(canvas: &mut Canvas, r: Rect, on: bool, s: Scale) {
     let radius = f64::from(r.w.min(r.h).min(8 * s)) / 2.0;
-    let centre = (f64::from(r.x) + f64::from(r.w) / 2.0, f64::from(r.y) + f64::from(r.h) / 2.0);
+    let centre = r.exact_center();
     let color = if on { theme::LIVE } else { Cards::current().led_off };
     canvas.fill_disc(centre, radius, (color, color));
 }

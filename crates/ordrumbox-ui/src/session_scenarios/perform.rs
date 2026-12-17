@@ -142,7 +142,7 @@ fn perform_by_itself_fills_the_last_loop_of_the_intro() {
             {"name":"KICK","notes":[{"beat":0},{"beat":1},{"beat":2},{"beat":3}]}]}]}"#,
     );
     s.run(Command::PerformAuto);
-    assert!(s.perform_auto());
+    assert!(s.is_perform_auto());
     s.toggle_play();
     let mut lights = Vec::new();
     let heard = listen(&mut s, &mut audio, 5 * LOOP_FRAMES, |s, at| {
@@ -168,7 +168,7 @@ fn perform_by_itself_fills_the_last_loop_of_the_intro() {
     );
 
     s.run(Command::Undo);
-    assert!(!s.perform_auto(), "one undo step");
+    assert!(!s.is_perform_auto(), "one undo step");
 }
 
 /// A pattern Perform fills and sweeps by itself in its 4th loop, and one without.

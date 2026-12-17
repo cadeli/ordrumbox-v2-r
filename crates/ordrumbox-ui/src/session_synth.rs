@@ -173,7 +173,7 @@ impl Session {
     /// The presets' keys, sorted.
     pub(super) fn synth_keys(&self) -> Vec<String> {
         let mut keys: Vec<String> = self.synths.presets.keys().into_iter().map(str::to_owned).collect();
-        keys.sort_by(|a, b| crate::editors::locale_cmp(a, b));
+        keys.sort_by(|a, b| crate::editors::name_cmp(a, b));
         keys
     }
 

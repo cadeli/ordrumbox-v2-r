@@ -290,7 +290,7 @@ impl Session {
     }
 
     /// Whether the pattern plays in Perform mode by itself.
-    pub(super) fn perform_auto(&self) -> bool {
+    pub(super) fn is_perform_auto(&self) -> bool {
         self.pattern().is_some_and(generate::plays_perform)
     }
 

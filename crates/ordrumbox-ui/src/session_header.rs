@@ -198,11 +198,9 @@ impl Session {
                 Kind::Nav { label: button.label().into(), active: on },
             ));
         }
-        let panels = [
-            (PANEL_BUTTONS[0], c.track_editor, self.is_track_editor_shown()),
-            (PANEL_BUTTONS[1], c.note_editor, self.chrome.panes.is_shown(EditorPane::Note)),
-        ];
-        for ((label, command), rect, on) in panels {
+        let shown = [self.is_track_editor_shown(), self.chrome.panes.is_shown(EditorPane::Note)];
+        let panels = PANEL_BUTTONS.into_iter().zip([c.track_editor, c.note_editor]).zip(shown);
+        for (((label, command), rect), on) in panels {
             layout.items.push(Item::new(
                 Some(Id::Command(command)),
                 rect,

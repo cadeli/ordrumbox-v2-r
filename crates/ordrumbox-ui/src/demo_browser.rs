@@ -281,7 +281,7 @@ pub fn draw(canvas: &mut Canvas, browser: &DemoBrowser, styles: &[DemoStyle], la
             styles.get(browser.tile).map(|style| (style.name(), counts(style), style.description()))
         }
         Some(style) => {
-            canvas.text(x, layout.back_line().y, "< all styles", s, theme::muted());
+            canvas.text(x, layout.back_line().y, &format!("{} all styles", font::PREVIOUS), s, theme::muted());
             draw_items(canvas, browser, style, layout);
             style.item(browser.row).map(|item| {
                 let (kind, length) = item_kind_and_length(style, item);
@@ -397,14 +397,19 @@ fn item_kind_and_length(style: &DemoStyle, item: DemoItem) -> (&'static str, Str
     }
 }
 
+/// Characters of a line's kind column ("song", or blank for a pattern).
+const KIND_CHARS: usize = 6;
+/// Characters of a line's length column, right-aligned.
+const LENGTH_CHARS: usize = 12;
+
 /// An item's line: "song" for a song, its name, and its length.
 fn item_line(style: &DemoStyle, item: DemoItem, chars: usize) -> String {
     let (kind, length) = item_kind_and_length(style, item);
     let kind = if matches!(item, DemoItem::Song(_)) { kind } else { "" };
-    let length = format!("{length:>12}");
-    let name_chars = chars.saturating_sub(6 + length.chars().count() + 1);
+    let length = format!("{length:>LENGTH_CHARS$}");
+    let name_chars = chars.saturating_sub(KIND_CHARS + length.chars().count() + 1);
     let name: String = style.item_name(item).chars().take(name_chars).collect();
-    format!("{kind:<6}{name:<name_chars$} {length}")
+    format!("{kind:<KIND_CHARS$}{name:<name_chars$} {length}")
 }
 
 fn draw_items(canvas: &mut Canvas, browser: &DemoBrowser, style: &DemoStyle, layout: &DemoLayout) {

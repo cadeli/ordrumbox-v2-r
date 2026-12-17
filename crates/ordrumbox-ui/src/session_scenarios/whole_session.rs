@@ -1,6 +1,7 @@
 //! A whole session, through the menus, and every knob of the editors undone.
 
 use super::super::session_chrome::EditorPane;
+use super::super::session_overlay::Overlay;
 use super::super::{Move, OverlayKey, Session};
 use super::{CALLBACK_FRAMES, KIT_KEYS, WINDOW, demo_session, draw, run};
 use crate::edge::Edge;
@@ -159,11 +160,11 @@ fn a_session_through_the_menus_draws_every_step() {
     assert!(rows < s.shortcut_lines().len());
     s.overlay_key(OverlayKey::Edge(Edge::End));
     assert!(
-        matches!(s.chrome.overlay, Some(crate::session::session_overlay::Overlay::Shortcuts { scroll }) if scroll == s.shortcut_lines().len() - rows)
+        matches!(s.chrome.overlay, Some(Overlay::Shortcuts { scroll }) if scroll == s.shortcut_lines().len() - rows)
     );
     s.overlay_key(OverlayKey::Move(-2));
     assert!(
-        matches!(s.chrome.overlay, Some(crate::session::session_overlay::Overlay::Shortcuts { scroll }) if scroll == s.shortcut_lines().len() - rows - 2)
+        matches!(s.chrome.overlay, Some(Overlay::Shortcuts { scroll }) if scroll == s.shortcut_lines().len() - rows - 2)
     );
     draw(&mut s);
     s.overlay_key(OverlayKey::Escape);
@@ -215,7 +216,7 @@ fn a_session_through_the_menus_draws_every_step() {
     ] {
         s.overlay_key(key);
     }
-    assert!(matches!(s.chrome.overlay, Some(crate::session::session_overlay::Overlay::Picker(_))));
+    assert!(matches!(s.chrome.overlay, Some(Overlay::Picker(_))));
     s.close_overlay();
     std::fs::remove_file(&wav).unwrap();
     s.export_to(Export::PatternWav, &exports);

@@ -1,31 +1,29 @@
 //! The kit editor (Ctrl+K): the kit's samples, the one selected and its
 //! analysis, and what its keys do (hear, remove, normalize, export).
 
-use super::session_confirm::Pending;
-use super::session_types::MainEditor;
-use super::{Session, session_instrument_menu};
-use crate::font;
-use crate::kits::KitSet;
-use crate::menu_action::InstrumentAction;
-use crate::panel::{Dropdown, Id};
-use crate::scale::Scale;
-use crate::view::KitView;
-use crate::{theme, view};
-use ordrumbox_core::instruments::catalog;
-use ordrumbox_core::num::step_index;
-use ordrumbox_core::wording::count_label;
-use ordrumbox_engine::analysis;
-use ordrumbox_engine::analysis::Analysis;
-use ordrumbox_engine::kit::edit::{KitText, detected_instruments, no_instrument_message};
-use ordrumbox_engine::kit::{KitSample, file_name, folder};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use ordrumbox_core::instruments::catalog;
+use ordrumbox_core::num::step_index;
+use ordrumbox_core::wording::count_label;
+use ordrumbox_engine::analysis::{self, Analysis};
+use ordrumbox_engine::kit::edit::{KitText, detected_instruments, no_instrument_message};
+use ordrumbox_engine::kit::{Kit, KitSample, file_name, folder};
+
+use super::session_confirm::Pending;
+use super::session_types::MainEditor;
+use super::{Session, session_instrument_menu};
 use crate::canvas::{chars_in, text_width, wrap_lines};
 use crate::editors::Choice;
-use crate::panel::{Item, Kind, Rect};
+use crate::font;
+use crate::kits::KitSet;
+use crate::menu_action::InstrumentAction;
+use crate::panel::{Dropdown, Id, Item, Kind, Rect};
 use crate::sample_overlay::{Overlay, Shape};
-use crate::view::KitLayout;
+use crate::scale::Scale;
+use crate::view::{KitLayout, KitView};
+use crate::{theme, view};
 
 /// The kit editor: what it shows of the current kit.
 #[derive(Debug, Default)]
@@ -76,7 +74,7 @@ impl Session {
         self.kit().map_or(0, |k| k.samples.len())
     }
 
-    /// Ctrl+K: the kit editor (the kit editor), open or closed. On open,
+    /// Ctrl+K: the kit editor, open or closed. On open,
     /// the sample the editor track plays in the kit in use is selected, if it
     /// has one; no sample in that kit (synth, another kit) leaves the first
     /// selected.
@@ -202,7 +200,7 @@ impl Session {
         }
     }
 
-    /// N: every sample of the kit to a 0 dB peak.
+    /// N: every sample of the kit to the kits' peak (−3 dB, `KIT_PEAK_DB`).
     pub fn kit_normalize(&mut self) {
         match self.kits.normalize(self.kit_index) {
             Ok(0) => self.message = "No samples to normalize".into(),
@@ -456,7 +454,7 @@ fn instrument_choice(key: Option<&str>) -> Choice {
 /// The folder kit `kit`'s samples are read from: the one most of them
 /// are in, with how many other folders hold the rest; `-` without
 /// samples. Without sample folders (tests), the folder of their paths.
-fn kit_folder(kits: &KitSet, kit: &ordrumbox_engine::kit::Kit) -> String {
+fn kit_folder(kits: &KitSet, kit: &Kit) -> String {
     let mut folders: Vec<(String, usize)> = Vec::new();
     for sample in &kit.samples {
         let folder = match kits.file(&sample.path) {
@@ -707,10 +705,10 @@ mod tests {
             s.chrome.control_hover.and_then(|(id, _)| s.control_tip(id)).map(|[title, _]| title).as_deref(),
             Some("From name")
         );
-        assert!(!auto_lit(&s, 0), "SNARE is not what kick.wav gives");
+        assert!(!name_lit(&s, 0), "SNARE is not what kick.wav gives");
         click(&mut s, x, y);
         assert_eq!(s.kits.sample(0, 0).and_then(|k| k.key.as_deref()), Some("KICK"), "kick.wav");
-        assert!(auto_lit(&s, 0), "KICK is");
+        assert!(name_lit(&s, 0), "KICK is");
         click(&mut s, x, y);
         assert_eq!(s.message, "Already KICK");
         // x.wav names no instrument: the sample keeps its own.
@@ -718,11 +716,11 @@ mod tests {
         click(&mut s, x, y);
         assert_eq!(s.kits.sample(0, 1).and_then(|k| k.key.as_deref()), Some("WEIRD"));
         assert!(s.message.contains("x.wav"), "{}", s.message);
-        assert!(!auto_lit(&s, 1), "no guess, never lit");
+        assert!(!name_lit(&s, 1), "no guess, never lit");
     }
 
-    /// Whether the AUTO button of sample `sample` is lit.
-    fn auto_lit(s: &Session, sample: usize) -> bool {
+    /// Whether the NAME button of sample `sample` (the instrument named from the file) is lit.
+    fn name_lit(s: &Session, sample: usize) -> bool {
         let layout = s.panel_layout(SIZE.0, SIZE.1, SIZE.2);
         let item = layout.items.iter().find(|i| i.id == Some(Id::KitAutoInstrument(sample))).expect("the button");
         matches!(item.kind, Kind::Button { on: true, .. })

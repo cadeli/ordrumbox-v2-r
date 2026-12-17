@@ -1,5 +1,5 @@
 //! Confirmations: what removes or replaces the user's work for good waits
-//! for Enter in a notice; Esc or a click cancels it. An edit that Ctrl+Z
+//! for Enter in a notice; Esc or a click beside its buttons cancels it. An edit that Ctrl+Z
 //! undoes is done at once, and its message says how to undo it.
 
 use super::Session;
@@ -76,30 +76,17 @@ impl Session {
     /// Whether a confirm (replace the library, replace a file, factory
     /// reset) is open: its keys are the buttons'.
     pub(super) fn notice_confirm_open(&self) -> bool {
-        matches!(
-            self.chrome.overlay,
-            Some(Overlay::Confirm { .. } | Overlay::FactoryReset { .. } | Overlay::ConfirmOverwrite { .. })
-        )
+        self.chrome.overlay.as_ref().is_some_and(|o| o.confirm_focus().is_some())
     }
 
     /// The button ENTER runs of the confirm open (keep, the default).
     pub(super) fn confirm_focus(&self) -> NoticeButton {
-        match &self.chrome.overlay {
-            Some(
-                Overlay::Confirm { focus, .. }
-                | Overlay::FactoryReset { focus }
-                | Overlay::ConfirmOverwrite { focus, .. },
-            ) => *focus,
-            _ => NoticeButton::Keep,
-        }
+        self.chrome.overlay.as_ref().and_then(Overlay::confirm_focus).unwrap_or(NoticeButton::Keep)
     }
 
     /// The confirm open runs `chosen` on ENTER.
     pub(super) fn set_confirm_focus(&mut self, chosen: NoticeButton) {
-        if let Some(
-            Overlay::Confirm { focus, .. } | Overlay::FactoryReset { focus } | Overlay::ConfirmOverwrite { focus, .. },
-        ) = &mut self.chrome.overlay
-        {
+        if let Some(focus) = self.chrome.overlay.as_mut().and_then(Overlay::confirm_focus_mut) {
             *focus = chosen;
         }
     }

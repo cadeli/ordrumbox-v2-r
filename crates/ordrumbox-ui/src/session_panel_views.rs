@@ -294,8 +294,8 @@ impl Session {
         found.sort_by(|a, b| {
             (a.0 != current)
                 .cmp(&(b.0 != current))
-                .then_with(|| editors::locale_cmp(&a.0, &b.0))
-                .then_with(|| editors::locale_cmp(&a.2, &b.2))
+                .then_with(|| editors::name_cmp(&a.0, &b.0))
+                .then_with(|| editors::name_cmp(&a.2, &b.2))
         });
         found
     }

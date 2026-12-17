@@ -9,7 +9,7 @@ use super::session_panel::PanelLayout;
 use super::session_types::{MainEditor, Workspace};
 use crate::canvas::{Canvas, fit, text_width};
 use crate::control::{Format, Spec};
-use crate::mixer::{self, MixerLayout, MixerView, TRACK_KNOBS, TrackKnob};
+use crate::mixer::{self, MasterView, MixerLayout, MixerView, TRACK_KNOBS, TrackKnob};
 use crate::output::{self, Param};
 use crate::panel::{EditorTab, Id, Item, Kind, Rect, Skin, Step};
 use crate::scale::Scale;
@@ -262,7 +262,11 @@ impl Session {
         }
         let size = (canvas.width(), canvas.height(), scale);
         let layout = self.mixer_layout(size);
-        let master = (self.output_panel.master(), self.mixer.level, self.spectrum.bins());
+        let master = MasterView {
+            settings: self.output_panel.master(),
+            level: self.mixer.level,
+            spectrum: self.spectrum.bins(),
+        };
         let view = MixerView { levels, edited: self.editor_track(), master };
         let (body, top) = (self.body(size), frame::body_top(scale));
         let metal = Rect::new(0, top, body.main_w, body.panels_bottom - top);

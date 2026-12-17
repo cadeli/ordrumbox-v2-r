@@ -25,6 +25,16 @@ impl TextSize {
     /// Every size, smallest first.
     pub const ALL: [Self; 3] = [Self::Normal, Self::Large, Self::Larger];
 
+    /// Its place in [`Self::ALL`].
+    #[must_use]
+    pub const fn index(self) -> usize {
+        match self {
+            Self::Normal => 0,
+            Self::Large => 1,
+            Self::Larger => 2,
+        }
+    }
+
     /// Quarters of a scale unit it adds to the display's scale.
     #[must_use]
     pub const fn quarters(self) -> i32 {
@@ -71,6 +81,7 @@ mod tests {
         for (i, size) in TextSize::ALL.into_iter().enumerate() {
             assert_eq!(TextSize::from_setting(size.setting()), Some(size));
             assert_eq!(size.quarters(), i32::try_from(i).unwrap());
+            assert_eq!(size.index(), i);
         }
         assert_eq!(TextSize::from_setting("huge"), None);
     }

@@ -12,7 +12,7 @@ use ordrumbox_core::{Stutter, Trigger};
 
 use super::Session;
 use crate::menu::Command;
-use crate::panel::{Id, TriggerLight};
+use crate::panel::Id;
 
 /// A press shorter than this is a click: the trigger stays on once let go,
 /// the stutter plays to the start of the loop.
@@ -69,10 +69,9 @@ impl Session {
     /// all it holds). Whether one was held.
     pub fn release_perform(&mut self, holder: Holder, control: Option<PerformControl>, now: Instant) -> bool {
         let holds = &mut self.chrome.widgets.perform_holds;
-        let (released, kept) =
+        let (released, kept): (Vec<PerformHold>, _) =
             holds.drain(..).partition(|h| h.holder == holder && control.is_none_or(|c| c == h.control));
         *holds = kept;
-        let released: Vec<PerformHold> = released;
         for hold in &released {
             match hold.control {
                 PerformControl::Trigger(trigger) if now.duration_since(hold.since) >= HOLD => {
@@ -133,11 +132,5 @@ impl Session {
         if stopped.is_some() {
             self.say(format!("{} let go: stops on the next beat", trigger.label()));
         }
-    }
-
-    /// How `stutter`'s button lights: armed while it waits for its first
-    /// tick, heard while it plays.
-    pub(super) fn stutter_light(&self, stutter: Stutter) -> TriggerLight {
-        self.playback.stutter_light(stutter)
     }
 }
