@@ -3,10 +3,11 @@
 
 use super::Session;
 use super::session_scenarios;
-use super::session_song::tests::{SIZE, find_spot, session};
+use super::session_song::tests::{find_spot, session};
 use super::session_types::PlayMode;
 use crate::menu::{Command, Item};
 use crate::song_view::SongSpot;
+use crate::test_support::SIZE;
 use crate::ui_input::PointerShape;
 
 /// The Edit menu's line `label`: whether it can be chosen.

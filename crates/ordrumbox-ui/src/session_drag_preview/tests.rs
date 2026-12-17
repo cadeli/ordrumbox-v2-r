@@ -1,5 +1,4 @@
 use super::*;
-use crate::kits::KitSet;
 use crate::test_support::SIZE;
 use ordrumbox_core::Library;
 
@@ -8,7 +7,7 @@ fn session() -> Session {
         r#"{"patterns":[{"name":"p","tracks":[{"name":"KICK","notes":[{"beat":1}]},{"name":"SNARE"}]}]}"#,
     )
     .unwrap();
-    let mut s = Session::new(library, KitSet::empty(), Vec::new());
+    let mut s = Session::for_tests(library);
     s.set_size(SIZE);
     s.editor.set_clock(Some(0.0));
     s

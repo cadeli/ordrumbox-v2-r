@@ -1,8 +1,8 @@
-//! The song panel, in the place of the grid: the song
-//! across the whole width — laid out like a DAW arrangement view: a ruler of measures along X, one row per
-//! pattern the song uses (named in a frozen first column), each clip a
-//! rectangle over its measures, the cursor —, and under it the strip of the
-//! song's description (its widgets are panel items).
+//! The song panel, in the place of the grid: the song across the whole
+//! width, laid out like a DAW's arrangement view. A ruler of measures runs
+//! along X, one row per pattern the song uses (named in a frozen first
+//! column), each clip a rectangle over its measures, and the cursor; under
+//! it, the strip of the song's description (its widgets are panel items).
 //!
 //! [`SongLayout`] places everything; drawing and mouse spot-testing both use it.
 
@@ -295,13 +295,7 @@ impl SongLayout {
     /// Start and length of `axis`'s track, along it.
     fn track(&self, axis: Axis) -> (i32, i32) {
         let r = self.scroll_bar(axis);
-        (
-            axis.along((r.x, r.y)),
-            match axis {
-                Axis::Horizontal => r.w,
-                Axis::Vertical => r.h,
-            },
-        )
+        (axis.along((r.x, r.y)), axis.along((r.w, r.h)))
     }
 
     /// Start and length of `axis`'s thumb: `shown` of `total` from `first`.

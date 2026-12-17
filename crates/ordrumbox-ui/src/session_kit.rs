@@ -732,7 +732,7 @@ mod tests {
         let (x, y) = item_at(&s, Id::KitText(KitText::Description));
         assert!(click(&mut s, x, y));
         let entry = s.chrome.widgets.entry().expect("the entry");
-        assert_eq!(entry.id, Id::KitText(KitText::Description));
+        assert_eq!(entry.id(), Id::KitText(KitText::Description));
         let r = entry.rect(SIZE.0, SIZE.1, SIZE.2);
         assert_eq!((r.x + 12, r.y + 22), (x, y), "its field starts at the mouse");
         // Near the window's edge, it stays inside.

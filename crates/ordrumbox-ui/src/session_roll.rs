@@ -1,60 +1,63 @@
-//! The session's side of the piano roll, on the track editor's track: a click on an empty cell adds a
-//! note there, on a note selects it (and plays it), a double-click on a note
-//! deletes it; dragging a note moves it in time and pitch
-//! (`session_roll_move.rs`), one undo step per drag; a click on a key plays it. Right-click
-//! menus: on the keyboard, clear the track or write a chord progression from
-//! that key; on the grid, add or delete the note, add a minor or major
-//! chord. Keys: arrows move the cursor (the page follows), Shift+arrows
-//! change the selected note's velocity (up, down) and pitch (left, right),
-//! Enter adds, selects or deletes at the cursor, Delete deletes the selected
-//! note. The wheel scrolls the keyboard (Shift: the pages).
+//! The session's side of the piano roll, on the track editor's track: a
+//! click on an empty cell adds a note there, on a note selects it (and plays
+//! it), a double-click on a note deletes it; dragging a note moves it in time
+//! and pitch (`session_roll_move.rs`), one undo step per drag; a click on a
+//! key plays it. Right-click menus: on the keyboard, clear the track or write
+//! a chord progression from that key; on the grid, add or delete the note,
+//! add a minor or major chord. Keys: arrows move the cursor (the page
+//! follows), Shift+arrows move the selected note (up, down: its pitch; left,
+//! right: its time), Enter adds, selects or deletes at the cursor, Delete
+//! deletes the selected note. The wheel scrolls the keyboard (Shift: the
+//! pages; Ctrl: the zoom).
 
-use crate::scale::Scale;
+use ordrumbox_core::midi_keys::{MIDDLE_C, ROLL_KEY_COUNT, key_name};
 use ordrumbox_core::note_positions::sub_positions;
+use ordrumbox_core::pattern::DEFAULT_BEAT_COUNT;
 use ordrumbox_core::pattern_engine::SpanResolver;
 use ordrumbox_core::steps::{absolute_step, beat_of_step, step_to_beat, tick_to_step};
-
-use super::session_labels::beat_label;
-use super::session_roll_bar::{bar_at, bar_hold};
-use super::session_roll_zone::{RollZoneDrag, roll_span};
-use super::session_roll_zone_move::{RollZoneMove, RollZoneResize};
-use super::session_selection::NoteFocus;
-use super::session_types::{MainEditor, Move, WheelMode, Workspace};
-use super::{Session, session_panel};
-use crate::canvas::Canvas;
-use crate::editors;
-use crate::panel::Id;
-use crate::panel::{Item, Kind, Rect};
-use crate::piano_roll::{self, BEATS_PER_PAGE, NoteGrip, RollLayout, RollSpot, RollView, note_row};
-use crate::ui_input::Button;
-use crate::view;
-use ordrumbox_core::midi_keys::{MIDDLE_C, ROLL_KEY_COUNT, key_name};
-use ordrumbox_core::pattern::DEFAULT_BEAT_COUNT;
 use ordrumbox_core::track::DEFAULT_STEPS_PER_BEAT;
 use ordrumbox_core::{Note, Pattern, Rng, Track};
 use ordrumbox_engine::Mode;
 use ordrumbox_logic::block::StepAt;
 use ordrumbox_logic::roll_block::RollZone;
 
+use super::session_labels::beat_label;
+use super::session_roll_bar::{bar_at, bar_hold};
+use super::session_roll_length::RollLengthDrag;
+use super::session_roll_move::RollDrag;
+use super::session_roll_zone::{RollZoneDrag, roll_span};
+use super::session_roll_zone_move::{RollZoneMove, RollZoneResize};
+use super::session_selection::NoteFocus;
+use super::session_types::{MainEditor, Move, WheelMode, Workspace};
+use super::{Session, session_panel};
+use crate::canvas::{Canvas, text_width};
+use crate::editors;
+use crate::panel::{Id, Item, Kind, Rect};
+use crate::piano_roll::{self, BEATS_PER_PAGE, NoteGrip, RollLayout, RollSpot, RollView, note_row};
+use crate::scale::Scale;
+use crate::theme;
+use crate::ui_input::Button;
+use crate::view;
+
 /// The piano roll's view and what the mouse holds in it.
 #[derive(Debug, Default)]
 pub(super) struct RollState {
     /// The beats shown: where they start and how many.
-    pub(super) window: crate::view::BeatWindow,
+    pub(super) window: view::BeatWindow,
     /// The beats' scroll bar, held by the mouse.
-    pub(super) bar_drag: Option<crate::view::BarHold>,
+    pub(super) bar_drag: Option<view::BarHold>,
     /// Highest row shown; `None`: centered on the track's pitch.
     top: Option<i32>,
     /// The keyboard cursor: step, row.
     pub(super) cursor: Option<(i64, i32)>,
     /// The note pressed.
-    pub(super) drag: Option<super::session_roll_move::RollDrag>,
+    pub(super) drag: Option<RollDrag>,
     /// The note last clicked, and when: a second click soon after deletes it.
     pub(super) last_note_click: crate::gesture::LastClick<(usize, usize)>,
     /// The edited value shown over the note.
     pub(super) gauge: Option<String>,
-    /// The next chord progression.
-    pub(super) sequence: isize,
+    /// The next chord progression, counted round them.
+    pub(super) progression_index: isize,
     /// The note under the mouse.
     hover: Option<usize>,
     /// A Shift+press on a cell, which may become a zone.
@@ -64,12 +67,12 @@ pub(super) struct RollState {
     /// A press on an edge of the zone, which resizes it.
     pub(super) zone_resize: Option<RollZoneResize>,
     /// A press on the right edge of a note, which draws it out.
-    pub(super) length_drag: Option<super::session_roll_length::RollLengthDrag>,
+    pub(super) length_drag: Option<RollLengthDrag>,
 }
 
 impl RollState {
     /// A note is held by the mouse.
-    pub(super) fn dragging(&self) -> bool {
+    pub(super) fn is_dragging(&self) -> bool {
         self.drag.is_some() || self.length_drag.is_some()
     }
 
@@ -130,7 +133,8 @@ impl Session {
         )
     }
 
-    /// The beats across the grid: four, or as many as the scroll bar zoomed to.
+    /// The beats across the grid: four, or as many as the scroll bar zoomed to
+    /// (without a pattern, a pattern of one beat).
     pub(super) fn roll_shown_beats(&self) -> i32 {
         self.roll.window.shown(BEATS_PER_PAGE, self.pattern().map_or(1, |p| p.beat_count()))
     }
@@ -159,7 +163,7 @@ impl Session {
         let playhead = self.roll_playhead();
         let mut view = RollView {
             track,
-            color: crate::theme::track(t),
+            color: theme::track(t),
             beat_count: pattern.beat_count(),
             first_beat: self.roll.window.first(),
             shown_beats: self.roll_shown_beats(),
@@ -181,7 +185,7 @@ impl Session {
         Some(view)
     }
 
-    /// The title line (`Piano Roll — TRACK`).
+    /// The title line (`Piano Roll - TRACK`).
     pub(super) fn roll_title(&self) -> String {
         match self.editor_track().and_then(|t| self.track(t)) {
             Some(track) => format!("Piano Roll - {}", track.name),
@@ -194,7 +198,7 @@ impl Session {
         let Some(pattern) = self.pattern().filter(|p| !p.tracks.is_empty()) else { return };
         let roll = self.roll_layout(size);
         let s = size.2;
-        let x = roll.title.x + crate::canvas::text_width(&self.roll_title(), s) + 16 * s;
+        let x = roll.title.x + text_width(&self.roll_title(), s) + 16 * s;
         let rect = Rect::new(x, roll.title.y - 2 * s, 140 * s, 12 * s);
         let labels = pattern.tracks.iter().map(|t| t.name.clone()).collect();
         let values = (0..pattern.tracks.len()).map(|i| i.to_string()).collect();
@@ -249,7 +253,8 @@ impl Session {
         self.roll_follow();
     }
 
-    /// The steps of the pattern, on a track of `steps_per_beat` steps per beat.
+    /// The steps of the pattern, on a track of `steps_per_beat` steps per beat
+    /// (without a pattern, those of a new one).
     pub(super) fn roll_step_count(&self, steps_per_beat: i32) -> i64 {
         i64::from(self.pattern().map_or(DEFAULT_BEAT_COUNT, Pattern::beat_count)) * i64::from(steps_per_beat)
     }
@@ -316,6 +321,7 @@ impl Session {
             (RollSpot::Ruler, Button::Right) => return self.pattern_ruler_menu(size, x, y),
             _ => {}
         }
+        // Read while the view is at hand: the view borrows the session.
         let bar = match spot {
             RollSpot::ScrollBar(edge) => Some((bar_hold(&layout, &view, edge), bar_at(&layout, &view, x))),
             _ => None,
@@ -342,8 +348,10 @@ impl Session {
         }
         match (spot, button) {
             (RollSpot::ScrollBar(_), Button::Left) => {
-                self.roll.bar_drag = bar.map(|(hold, _)| hold);
-                self.roll_bar_held(bar.map_or((0, 0.0, 1), |(_, at)| at));
+                if let Some((hold, at)) = bar {
+                    self.roll.bar_drag = Some(hold);
+                    self.roll_bar_held(at);
+                }
             }
             (RollSpot::Key(midi), Button::Left) => self.roll_play_key(t, midi),
             (RollSpot::Key(midi), Button::Right) => self.roll_key_menu(t, midi, x, y),
@@ -410,7 +418,9 @@ impl Session {
                 self.roll.window.zoom_at(lines, shown, (layout.beat_under(&view, x), x), bar);
             }
             WheelMode::Scroll => self.roll.window.scroll_by(lines, shown.0, shown.1),
-            WheelMode::Plain => self.roll.top = Some(layout.clamp_top(view.top_row + lines as i32 * WHEEL_ROWS)),
+            WheelMode::Plain => {
+                self.roll.top = Some(layout.clamp_top(view.top_row + i32::try_from(lines).unwrap_or(0) * WHEEL_ROWS))
+            }
         }
         true
     }
@@ -556,7 +566,6 @@ impl Session {
 mod tests {
     use super::super::OverlayKey;
     use super::*;
-    use crate::kits::KitSet;
     use ordrumbox_core::Library;
 
     use crate::test_support::{SIZE, choose};
@@ -572,7 +581,7 @@ mod tests {
                 {{"name":"BASS","pitch":-12,"beatCount":8,"notes":[{{"beat":1,"pitch":{pitch}}}]}}]}}]}}"#
         ))
         .unwrap();
-        let mut session = Session::new(library, KitSet::empty(), Vec::new());
+        let mut session = Session::for_tests(library);
         session.set_size(SIZE);
         session.select_roll_track(1);
         session.toggle_piano_roll();

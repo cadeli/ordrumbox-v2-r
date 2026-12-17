@@ -282,10 +282,10 @@ impl Session {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::kits::KitSet;
-    use crate::session::session_song::tests::{SIZE, session};
+    use crate::session::session_song::tests::session;
     use crate::session::session_song_drag::TAIL_MEASURES;
     use crate::song_view;
+    use crate::test_support::SIZE;
     use ordrumbox_core::Library;
 
     #[test]
@@ -300,7 +300,7 @@ mod tests {
             clips.join(","),
             patterns.join(",")
         );
-        let mut s = Session::new(Library::parse(&json).unwrap().0, KitSet::empty(), Vec::new());
+        let mut s = Session::for_tests(Library::parse(&json).unwrap().0);
         s.toggle_song_view();
         // Measures 24 px wide, whatever the zoom the panel opens at.
         s.song_panel.zoom = song_view::MeasureZoom::new(24);

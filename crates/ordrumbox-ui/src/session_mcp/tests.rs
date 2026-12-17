@@ -20,7 +20,7 @@ fn session() -> Session {
             {"name":"jazz"}]}"#,
     )
     .unwrap();
-    Session::new(library, KitSet::empty(), Vec::new())
+    Session::for_tests(library)
 }
 
 fn call(session: &mut Session, name: &str, args: &str) -> Result<Value, String> {
@@ -55,7 +55,7 @@ fn export_file_names_stay_in_their_folder() {
         r#"{"patterns":[{"id":"/../../x","name":"a"}],"songs":[{"id":"..\\..\\y","name":"b","clips":[]}]}"#,
     )
     .unwrap();
-    let s = Session::new(library, KitSet::empty(), Vec::new());
+    let s = Session::for_tests(library);
     assert_eq!(s.export_file_name_of(Export::PatternWav, 0, 0).as_deref(), Some("ordrumbox-_______x.wav"));
     assert_eq!(s.export_file_name_of(Export::PatternMidi, 0, 0).as_deref(), Some("ordrumbox-_______x.mid"));
     assert_eq!(s.export_file_name_of(Export::SongWav, 0, 0).as_deref(), Some("ordrumbox-song-______y.wav"));

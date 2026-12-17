@@ -140,7 +140,6 @@ mod tests {
 
     use super::super::OverlayKey;
     use super::*;
-    use crate::kits::KitSet;
     use crate::menu::Command;
     use crate::scale::Scale;
     use crate::view::NoticeButton;
@@ -149,7 +148,7 @@ mod tests {
         let (library, _) =
             Library::parse(r#"{"patterns":[{"name":"p","tracks":[{"name":"KICK","notes":[{}]},{"name":"SNARE"}]}]}"#)
                 .unwrap();
-        Session::new(library, KitSet::empty(), Vec::new())
+        Session::for_tests(library)
     }
 
     #[test]

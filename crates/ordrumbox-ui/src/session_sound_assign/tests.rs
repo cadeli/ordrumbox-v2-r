@@ -2,7 +2,6 @@ use ordrumbox_core::Library;
 
 use super::super::session_song::tests::session;
 use super::*;
-use crate::kits::KitSet;
 
 const SONG: &str = r#"{"songs":[{"name":"s","clips":[{"pattern":"a","measureCount":1},
     {"pattern":"b","startMeasure":1,"measureCount":1}]}],
@@ -16,7 +15,7 @@ fn assigned(s: &Session) -> Vec<bool> {
 
 #[test]
 fn in_the_song_panel_the_assignment_is_of_the_song_s_patterns_in_one_step() {
-    let mut s = Session::new(Library::parse(SONG).unwrap().0, KitSet::empty(), Vec::new());
+    let mut s = Session::for_tests(Library::parse(SONG).unwrap().0);
     s.run(Command::AutoAssignAll);
     assert_eq!(assigned(&s), [true, false, false], "in the grid: the pattern shown");
     s.undo();

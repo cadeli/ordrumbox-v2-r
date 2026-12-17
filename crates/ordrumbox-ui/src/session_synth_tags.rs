@@ -103,11 +103,11 @@ impl Session {
 
 #[cfg(test)]
 mod tests {
-    use super::super::session_song::tests::{SIZE, menu, type_entry};
+    use super::super::session_song::tests::{menu, type_entry};
     use super::*;
-    use crate::kits::KitSet;
     use crate::menu_action::MenuAction;
     use crate::panel;
+    use crate::test_support::SIZE;
     use crate::test_support::choose;
     use crate::ui_input::Button;
     use ordrumbox_core::{Library, json};
@@ -121,7 +121,7 @@ mod tests {
 
     /// Three presets: two basses, one dub; a lead without a style.
     fn session() -> Session {
-        let mut s = Session::new(Library::default(), KitSet::empty(), Vec::new());
+        let mut s = Session::for_tests(Library::default());
         let presets = r#"{"LEAD":{"instrument":"SYNTHLEAD"},"SUB":{"instrument":"BASS","style":"dub"},
             "ACID":{"instrument":"BASS","style":"acid"}}"#;
         s.set_asset_synths(SynthPresets::from_json(&json::parse(presets).unwrap()).unwrap());

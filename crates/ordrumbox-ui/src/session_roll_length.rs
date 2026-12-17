@@ -75,7 +75,6 @@ impl Session {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::kits::KitSet;
     use crate::test_support::SIZE;
     use crate::ui_input::Button;
     use ordrumbox_core::Library;
@@ -86,7 +85,7 @@ mod tests {
                 {"name":"BASS","notes":[{"beat":1},{"beat":3,"step":2,"lengthSteps":2}]}]}]}"#,
         )
         .unwrap();
-        let mut session = Session::new(library, KitSet::empty(), Vec::new());
+        let mut session = Session::for_tests(library);
         session.set_size(SIZE);
         session.select_roll_track(0);
         session.toggle_piano_roll();

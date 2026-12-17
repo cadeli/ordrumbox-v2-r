@@ -43,10 +43,16 @@ impl RollZoneMove {
     pub(super) fn zone(&self) -> RollZone {
         self.zone
     }
+
+    /// A press on `zone` at the cell `anchor`, `press` in pixels, on the
+    /// library at `revision`: not a drag yet.
+    fn new(zone: RollZone, anchor: (i64, i32), press: (i32, i32), revision: u64) -> Self {
+        Self { zone, anchor, press, is_started: false, shift: RollShift::default(), revision }
+    }
 }
 
 impl Session {
-    /// Whether note `n` of track `t` starts inside `zone`.
+    /// Whether note `n` of the zone's track starts inside `zone`.
     pub(super) fn roll_zone_holds_note(&self, zone: &RollZone, n: usize) -> bool {
         let Some(track) = self.track(zone.track()) else { return false };
         let Some(note) = track.notes.get(n) else { return false };
@@ -58,9 +64,7 @@ impl Session {
     /// started one.
     pub(super) fn roll_zone_move_press(&mut self, n: usize, anchor: (i64, i32), press: (i32, i32)) -> bool {
         let Some(zone) = self.roll_zone().filter(|zone| self.roll_zone_holds_note(zone, n)) else { return false };
-        let revision = self.editor.revision();
-        self.roll.zone_move =
-            Some(RollZoneMove { zone, anchor, press, is_started: false, shift: RollShift::default(), revision });
+        self.roll.zone_move = Some(RollZoneMove::new(zone, anchor, press, self.editor.revision()));
         true
     }
 
@@ -83,14 +87,7 @@ impl Session {
         }
         let layout = self.roll_layout(size);
         let Some(anchor) = self.roll_view(&layout).and_then(|v| layout.nearest_cell(&v, x, y)) else { return false };
-        self.roll.zone_move = Some(RollZoneMove {
-            zone,
-            anchor,
-            press: (x, y),
-            is_started: false,
-            shift: RollShift::default(),
-            revision,
-        });
+        self.roll.zone_move = Some(RollZoneMove::new(zone, anchor, (x, y), revision));
         true
     }
 

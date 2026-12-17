@@ -140,8 +140,9 @@ pub(super) fn clip_label(label: &str, clip: &SongClip) -> String {
 mod tests {
     use super::*;
     use crate::menu_action::MenuAction;
-    use crate::session::session_song::tests::{SIZE, clips, menu, session};
+    use crate::session::session_song::tests::{clips, menu, session};
     use crate::song_view;
+    use crate::test_support::SIZE;
     use crate::test_support::choose;
     use crate::ui_input::Button;
 

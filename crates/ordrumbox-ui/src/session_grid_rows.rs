@@ -54,7 +54,6 @@ impl Session {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::kits::KitSet;
     use crate::session::session_types::WheelMode;
     use crate::test_support::SIZE;
     use crate::view::Spot;
@@ -64,7 +63,7 @@ mod tests {
     fn session() -> Session {
         let tracks: Vec<String> = (0..64).map(|i| format!(r#"{{"name":"T{i}"}}"#)).collect();
         let json = format!(r#"{{"patterns":[{{"name":"p","tracks":[{}]}}]}}"#, tracks.join(","));
-        let mut s = Session::new(Library::parse(&json).unwrap().0, KitSet::empty(), Vec::new());
+        let mut s = Session::for_tests(Library::parse(&json).unwrap().0);
         s.set_size(SIZE);
         s
     }

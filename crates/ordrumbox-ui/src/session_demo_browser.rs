@@ -124,7 +124,7 @@ mod tests {
 
     fn session() -> Session {
         let library = Library::parse(r#"{"patterns":[{"id":"mine","name":"Mine"}]}"#).unwrap().0;
-        let mut s = Session::new(library, crate::kits::KitSet::empty(), Vec::new());
+        let mut s = Session::for_tests(library);
         s.demo_styles = vec![DemoStyle::new(Library::parse(STYLE).unwrap().0, "funk")];
         s.set_size((1000, 700, Scale::ONE));
         s

@@ -69,16 +69,16 @@ impl Session {
 #[cfg(test)]
 mod tests {
     use super::super::session_panel::PanelKey;
-    use super::super::session_song::tests::{SIZE, type_entry};
+    use super::super::session_song::tests::type_entry;
     use super::*;
-    use crate::kits::KitSet;
     use crate::menu::Command;
+    use crate::test_support::SIZE;
     use ordrumbox_core::Library;
 
     fn session() -> Session {
         let (library, _) =
             Library::parse(r#"{"patterns":[{"name":"a","description":"old","tags":["rock"]}]}"#).unwrap();
-        Session::new(library, KitSet::empty(), Vec::new())
+        Session::for_tests(library)
     }
 
     #[test]

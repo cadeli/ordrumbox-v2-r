@@ -139,11 +139,11 @@ impl Session {
 
 #[cfg(test)]
 mod tests {
-    use super::super::session_song::tests::{SIZE, clips, find_spot, menu};
+    use super::super::session_song::tests::{clips, find_spot, menu};
     use super::*;
-    use crate::kits::KitSet;
     use crate::panel;
     use crate::song_view::SongSpot;
+    use crate::test_support::SIZE;
     use crate::test_support::choose;
     use crate::ui_input::Button;
     use ordrumbox_core::Library;
@@ -154,7 +154,7 @@ mod tests {
             r#"{"patterns":[{"name":"a","tags":["rock"]},{"name":"b","tags":["bass"]},{"name":"c","tags":["funk","bass"]}]}"#,
         )
         .unwrap();
-        Session::new(library, KitSet::empty(), Vec::new())
+        Session::for_tests(library)
     }
 
     #[test]
@@ -205,7 +205,7 @@ mod tests {
                 "patterns":[{"name":"a","tags":["rock"]},{"name":"b","tags":["funk"]},{"name":"c","tags":["funk"]}]}"#,
         )
         .unwrap();
-        let mut s = Session::new(library, KitSet::empty(), Vec::new());
+        let mut s = Session::for_tests(library);
         s.toggle_song_view();
         s.transport.song_cursor = 2;
         let (x, y) = find_spot(&s, |spot| spot == SongSpot::AddPattern);
@@ -223,7 +223,7 @@ mod tests {
     fn the_add_pattern_button_shows_on_a_song_without_clips() {
         let (library, _) =
             Library::parse(r#"{"songs":[{"name":"s"}],"patterns":[{"name":"a","tags":["rock"]}]}"#).unwrap();
-        let mut s = Session::new(library, KitSet::empty(), Vec::new());
+        let mut s = Session::for_tests(library);
         s.toggle_song_view();
         let (x, y) = find_spot(&s, |spot| spot == SongSpot::AddPattern);
         assert!(s.song_click(SIZE, x, y, Button::Left));

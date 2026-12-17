@@ -30,8 +30,10 @@ pub struct Viewport {
     content: (i32, i32),
     /// The part of the window that shows the UI: the window less the scrollbars.
     view: (i32, i32),
-    horizontal: bool,
-    vertical: bool,
+    /// A bar along the bottom: the UI is wider than the view.
+    has_horizontal_bar: bool,
+    /// A bar down the right: the UI is taller than the view.
+    has_vertical_bar: bool,
     thickness: i32,
     /// The display's scale, which the bars are drawn at.
     display: Scale,
@@ -63,19 +65,26 @@ impl Viewport {
         let horizontal = horizontal || needed.0 > width - less(vertical);
         let vertical = needed.1 > height - less(horizontal);
         let view = ((width - less(vertical)).max(0), (height - less(horizontal)).max(0));
-        Self { content: (needed.0.max(view.0), needed.1.max(view.1)), view, horizontal, vertical, thickness, display }
+        Self {
+            content: (needed.0.max(view.0), needed.1.max(view.1)),
+            view,
+            has_horizontal_bar: horizontal,
+            has_vertical_bar: vertical,
+            thickness,
+            display,
+        }
     }
 
     /// The window shows only a part of the UI.
     #[must_use]
     pub const fn scrolls(&self) -> bool {
-        self.horizontal || self.vertical
+        self.has_horizontal_bar || self.has_vertical_bar
     }
 
     const fn shows(&self, axis: Axis) -> bool {
         match axis {
-            Axis::Horizontal => self.horizontal,
-            Axis::Vertical => self.vertical,
+            Axis::Horizontal => self.has_horizontal_bar,
+            Axis::Vertical => self.has_vertical_bar,
         }
     }
 
@@ -104,9 +113,9 @@ impl Viewport {
     fn bar_at(&self, (x, y): (i32, i32)) -> Option<(Axis, i32)> {
         let (view_w, view_h) = self.view;
         let across = |at: i32, from: i32| at >= from && at < from + self.thickness;
-        if self.horizontal && x < self.track(Axis::Horizontal) && across(y, view_h) {
+        if self.has_horizontal_bar && x < self.track(Axis::Horizontal) && across(y, view_h) {
             Some((Axis::Horizontal, x))
-        } else if self.vertical && y < self.track(Axis::Vertical) && across(x, view_w) {
+        } else if self.has_vertical_bar && y < self.track(Axis::Vertical) && across(x, view_w) {
             Some((Axis::Vertical, y))
         } else {
             None
@@ -180,7 +189,7 @@ impl Scroll {
 
     /// A thumb is held.
     #[must_use]
-    pub const fn dragging(&self) -> bool {
+    pub const fn is_dragging(&self) -> bool {
         self.drag.is_some()
     }
 
@@ -199,7 +208,7 @@ impl Scroll {
     /// over the UI.
     #[must_use]
     pub fn pointer_shape(&self, viewport: &Viewport, at: (i32, i32)) -> Option<PointerShape> {
-        if self.dragging() {
+        if self.is_dragging() {
             return Some(scroll_thumb::HELD_SHAPE);
         }
         match viewport.bar_at(at) {
@@ -218,16 +227,16 @@ impl Scroll {
     /// The wheel turned by `(columns, lines)` over the UI, which left it
     /// alone; whether the view moved. Without a vertical bar, lines scroll
     /// across.
-    pub fn wheel(&mut self, viewport: &Viewport, (columns, lines): (isize, isize), display: Scale) -> bool {
-        let step = WHEEL_STEP * display;
+    pub fn wheel(&mut self, viewport: &Viewport, (columns, lines): (isize, isize)) -> bool {
+        let step = WHEEL_STEP * viewport.display;
         let lines = i32::try_from(lines).unwrap_or(0);
         let columns = i32::try_from(columns).unwrap_or(0);
-        let (columns, lines) = if viewport.vertical { (columns, lines) } else { (columns + lines, 0) };
+        let (columns, lines) = if viewport.has_vertical_bar { (columns, lines) } else { (columns + lines, 0) };
         let mut moved = false;
-        if columns != 0 && viewport.horizontal {
+        if columns != 0 && viewport.has_horizontal_bar {
             moved |= self.set(viewport, Axis::Horizontal, self.offset.0 - columns * step);
         }
-        if lines != 0 && viewport.vertical {
+        if lines != 0 && viewport.has_vertical_bar {
             moved |= self.set(viewport, Axis::Vertical, self.offset.1 - lines * step);
         }
         moved
@@ -270,7 +279,7 @@ impl Scroll {
                 }
             }
         }
-        if viewport.horizontal && viewport.vertical {
+        if viewport.has_horizontal_bar && viewport.has_vertical_bar {
             canvas.fill_rect(view_w, view_h, t, t, theme::panel());
         }
     }
@@ -286,12 +295,12 @@ mod tests {
         assert!(!fits.scrolls());
         assert_eq!((fits.content, fits.view), ((800, 600), (800, 600)));
         let taller = Viewport::new((800, 600), (700, 900), Scale::ONE);
-        assert_eq!((taller.horizontal, taller.vertical), (false, true));
+        assert_eq!((taller.has_horizontal_bar, taller.has_vertical_bar), (false, true));
         assert_eq!(taller.view, (800 - THICKNESS, 600));
         assert_eq!(taller.content, (800 - THICKNESS, 900), "the UI fills the view across");
         // The vertical bar takes the width the layout needed: a bar across too.
         let both = Viewport::new((800, 600), (795, 900), Scale::ONE);
-        assert_eq!((both.horizontal, both.vertical), (true, true));
+        assert_eq!((both.has_horizontal_bar, both.has_vertical_bar), (true, true));
         assert_eq!(both.view, (800 - THICKNESS, 600 - THICKNESS));
         assert_eq!(Viewport::new((800, 600), (700, 900), Scale::whole(2)).view.0, 800 - 2 * THICKNESS);
     }
@@ -302,13 +311,13 @@ mod tests {
         let mut scroll = Scroll::default();
         let bar_x = viewport.view.0 + 1;
         assert!(scroll.press(&viewport, (bar_x, 5)), "the thumb, at the top");
-        assert!(scroll.dragging());
+        assert!(scroll.is_dragging());
         assert!(scroll.drag_to(&viewport, (bar_x, 1000)));
         assert_eq!(scroll.to_content((0, 0)), (0, 900), "down to the bottom, no further");
         assert!(scroll.release());
         assert!(scroll.press(&viewport, (bar_x, 2)), "above the thumb: a page up");
         assert_eq!(scroll.to_content((0, 0)), (0, 600));
-        assert!(scroll.wheel(&viewport, (0, 1), Scale::ONE));
+        assert!(scroll.wheel(&viewport, (0, 1)));
         assert_eq!(scroll.to_content((0, 0)), (0, 600 - WHEEL_STEP));
         assert!(!scroll.press(&viewport, (10, 10)), "the view is the UI's");
     }

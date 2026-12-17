@@ -43,7 +43,7 @@ const STACK_GAP: i32 = 6;
 /// Between a screen and its label under it (at scale 1).
 const LABEL_GAP: i32 = 4;
 /// From a card's head to its title's text (at scale 1).
-const TITLE_Y: i32 = 3;
+pub(crate) const TITLE_Y: i32 = 3;
 /// The card of a field outside every group: the preset's master.
 const MASTER_CARD: &str = "master";
 /// The width of a switch or a LED (at scale 1).
@@ -51,7 +51,8 @@ const SWITCH_W: i32 = 40;
 /// The power LED's size, and where the title starts right of it (at scale 1).
 const POWER_W: i32 = 14;
 const POWER_H: i32 = 13;
-const TITLE_X: i32 = 18;
+/// Where a card's title starts, after its LED (at scale 1).
+pub(crate) const TITLE_X: i32 = 18;
 /// The height of a spin in a card's head (at scale 1): inside the head's 18.
 const HEAD_SPIN_H: i32 = 16;
 

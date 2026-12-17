@@ -1,5 +1,4 @@
 use super::*;
-use crate::kits::KitSet;
 use crate::panel::Rect;
 use crate::test_support::SIZE;
 use ordrumbox_core::Library;
@@ -12,7 +11,7 @@ fn session() -> Session {
             {"name":"SNARE"}]}]}"#,
     )
     .unwrap();
-    let mut s = Session::new(library, KitSet::empty(), Vec::new());
+    let mut s = Session::for_tests(library);
     s.set_size(SIZE);
     s.editor.set_clock(Some(0.0));
     s

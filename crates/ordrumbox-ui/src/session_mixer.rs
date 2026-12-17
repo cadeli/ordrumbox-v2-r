@@ -314,7 +314,6 @@ mod tests {
     use super::super::PlayMode;
     use super::*;
     use crate::editors::FX_COUNT;
-    use crate::kits::KitSet;
     use crate::panel;
     use crate::test_support::{SIZE, click};
     use ordrumbox_core::Library;
@@ -324,7 +323,7 @@ mod tests {
         let tracks: Vec<String> = (0..count).map(|i| format!(r#"{{"name":"T{i}","notes":[{{}}]}}"#)).collect();
         let json = format!(r#"{{"patterns":[{{"name":"p","beatCount":4,"tracks":[{}]}}]}}"#, tracks.join(","));
         let (library, _) = Library::parse(&json).unwrap();
-        let mut s = Session::new(library, KitSet::empty(), Vec::new());
+        let mut s = Session::for_tests(library);
         s.set_size(SIZE);
         s.toggle_mixer();
         assert!(s.mixer_open());
@@ -419,7 +418,7 @@ mod tests {
             pattern("b")
         );
         let (library, _) = Library::parse(&json).unwrap();
-        let mut s = Session::new(library, KitSet::empty(), Vec::new());
+        let mut s = Session::for_tests(library);
         s.set_size(SIZE);
         let kick_b = |s: &Session| s.editor.library().patterns[1].tracks[0].clone();
         s.switch_track(0, Switch::Solo);
@@ -519,9 +518,9 @@ mod tests {
     #[test]
     fn the_echo_time_shows_the_beats_used_when_the_tempo_halves_them() {
         let time = &output::RETURNS[0];
-        let s = Session::new(Library::default(), KitSet::empty(), Vec::new());
+        let s = Session::for_tests(Library::default());
         assert_eq!(s.return_text(time, 0.75), "0.75 beat");
-        let slow = Session::new(Library { bpm: 60.0, ..Library::default() }, KitSet::empty(), Vec::new());
+        let slow = Session::for_tests(Library { bpm: 60.0, ..Library::default() });
         assert_eq!(slow.return_text(time, 4.0), "2 used");
     }
 

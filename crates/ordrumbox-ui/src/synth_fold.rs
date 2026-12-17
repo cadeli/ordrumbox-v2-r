@@ -8,13 +8,10 @@
 use crate::font;
 use crate::panel::{Item, Kind, Rect};
 use crate::scale::Scale;
+use crate::synth_cells::{TITLE_X, TITLE_Y};
 use crate::synth_family::Family;
-use crate::synth_view::{Block, HEAD_H, PAD_Y};
+use crate::synth_view::{Block, Card, HEAD_H, PAD_Y};
 use crate::theme;
-
-/// Where a family's name starts in its folded head (at scale 1): where a
-/// card's title starts after its LED.
-const TITLE_X: i32 = 18;
 
 /// The key `block` is folded by: the group of its first card (a family's name).
 pub(crate) fn key(block: &Block) -> Option<&str> {
@@ -27,7 +24,7 @@ pub(crate) fn fold(block: Block, s: Scale) -> Block {
     let head_h = HEAD_H * s;
     let family = key(&block).and_then(Family::from_name);
     let items = match family {
-        Some(family) => vec![Item::text(TITLE_X * s, PAD_Y * s + 3 * s, family.label(), theme::text(), s)],
+        Some(family) => vec![Item::text(TITLE_X * s, (PAD_Y + TITLE_Y) * s, family.label(), theme::text(), s)],
         None => block
             .items
             .into_iter()
@@ -38,12 +35,7 @@ pub(crate) fn fold(block: Block, s: Scale) -> Block {
         .cards
         .into_iter()
         .take(1)
-        .map(|card| crate::synth_view::Card {
-            rect: Rect::new(0, 0, card.rect.w, head_h),
-            plot: None,
-            framed: true,
-            ..card
-        })
+        .map(|card| Card { rect: Rect::new(0, 0, card.rect.w, head_h), plot: None, framed: true, ..card })
         .collect();
     Block { items, size: (block.size.0, head_h), cards, matrix: None, controls: None, grows_down: false }
 }

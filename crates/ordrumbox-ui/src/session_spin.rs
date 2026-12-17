@@ -89,7 +89,6 @@ fn stepped_choice(from: usize, rise: i32, step_px: i32, count: usize) -> Option<
 #[cfg(test)]
 mod tests {
     use super::stepped_choice;
-    use crate::kits::KitSet;
     use crate::panel::{self, Id, Kind};
     use crate::scale::Scale;
     use crate::session::Session;
@@ -120,7 +119,7 @@ mod tests {
     fn session_on_the_note_editor() -> Session {
         let (library, _) =
             Library::parse(r#"{"patterns":[{"name":"p","tracks":[{"name":"KICK","notes":[{"beat":0}]}]}]}"#).unwrap();
-        let mut s = Session::new(library, KitSet::empty(), Vec::new());
+        let mut s = Session::for_tests(library);
         s.set_size(SIZE);
         s.editor.set_clock(Some(0.0));
         assert!(s.note_editor_shown());

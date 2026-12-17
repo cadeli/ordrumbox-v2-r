@@ -261,6 +261,13 @@ impl Session {
         self.editor.library().to_file_text()
     }
 
+    /// A session of `library` with no kit.
+    #[cfg(test)]
+    pub(crate) fn for_tests(library: Library) -> Self {
+        Self::new(library, KitSet::empty(), Vec::new())
+    }
+
+    /// A session of `library` playing `kits`, its start's `status` shown.
     pub(super) fn new(library: Library, kits: KitSet, status: Vec<String>) -> Self {
         Self {
             editor: Editor::new(library),
@@ -302,14 +309,6 @@ impl Session {
             synth_editor: session_synth::SynthEditor::new(),
             track_analysis: std::cell::RefCell::default(),
         }
-    }
-}
-
-impl Session {
-    /// A session of `library` with no kit.
-    #[cfg(test)]
-    pub(crate) fn for_tests(library: Library) -> Self {
-        Self::new(library, KitSet::empty(), Vec::new())
     }
 }
 

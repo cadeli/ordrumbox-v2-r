@@ -1,7 +1,8 @@
-use super::super::session_song::tests::{SIZE, clips, find_spot, menu, session};
+use super::super::session_song::tests::{clips, find_spot, menu, session};
 use crate::menu::Command;
 use crate::menu_action::SongAction;
 use crate::song_view::SongSpot;
+use crate::test_support::SIZE;
 use crate::ui_input::Button;
 
 #[test]

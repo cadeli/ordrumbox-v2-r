@@ -302,7 +302,6 @@ fn between(prop: &Prop, from: (i64, f64), to: (i64, f64), step: i64) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::kits::KitSet;
     use ordrumbox_core::Library;
     use ordrumbox_logic::block::StepAt;
 
@@ -315,7 +314,7 @@ mod tests {
                 {"name":"SNARE","notes":[{"beat":1}]}]}]}"#,
         )
         .unwrap();
-        let mut s = Session::new(library, KitSet::empty(), Vec::new());
+        let mut s = Session::for_tests(library);
         s.set_size(SIZE);
         s.editor.set_clock(Some(0.0));
         s

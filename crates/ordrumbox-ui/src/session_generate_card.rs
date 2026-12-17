@@ -44,9 +44,7 @@ impl Session {
         layout.items.push(Item::new(Some(Id::PatternScale), c.scale, scale_spin(pattern)));
         layout.items.push(Item::new(Some(Id::PatternKey), c.key, key_spin(pattern)));
         command_buttons(layout, &EDIT_BUTTONS, c.edit_buttons);
-        let values = editors::groove_names();
-        let selected = values.iter().position(|v| v == editors::groove_name(&pattern.groove)).unwrap_or(0);
-        let groove = Kind::Select { labels: values.clone(), values, selected };
+        let groove = editors::Choice::select(editors::groove_names(), editors::groove_name(&pattern.groove)).kind();
         layout.items.push(Item::new(Some(Id::PatternGroove), c.groove, groove));
         let (min, max) = GROOVE_AMOUNT_RANGE;
         let spec = Spec::knob(min, max, 0.01, min);
@@ -96,9 +94,10 @@ fn key_spin(pattern: &Pattern) -> Kind {
 
 #[cfg(test)]
 mod tests {
-    use super::super::session_song::tests::{SIZE, session};
+    use super::super::session_song::tests::session;
     use crate::menu::Command;
     use crate::panel::{self, Id};
+    use crate::test_support::SIZE;
     use crate::test_support::click;
     use crate::view;
 

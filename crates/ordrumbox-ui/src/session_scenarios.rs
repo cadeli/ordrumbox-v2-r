@@ -52,7 +52,7 @@ fn bank(rate: u32) -> Arc<SampleBank> {
 /// A session on `json` with sound.
 pub(super) fn session(json: &str) -> (Session, AudioSide) {
     let (library, _) = Library::parse(json).unwrap();
-    let mut session = Session::new(library, KitSet::empty(), Vec::new());
+    let mut session = Session::for_tests(library);
     let (controller, audio) =
         Controller::with_rng(RATE, bank(RATE as u32), Scales::default(), SynthPresets::default(), Rng::new(1));
     session.playback = Playback::without_output(controller);
@@ -495,8 +495,8 @@ mod cartridges;
 mod files;
 #[path = "session_scenarios/library_order.rs"]
 mod library_order;
-#[path = "session_scenarios/midi_sync.rs"]
-mod midi_sync;
+#[path = "session_scenarios/midi_in.rs"]
+mod midi_in;
 #[path = "session_scenarios/perform.rs"]
 mod perform;
 #[path = "session_scenarios/perform_hold.rs"]

@@ -37,7 +37,7 @@ impl Session {
                     text.pop();
                 }
             }
-            PanelKey::Space if entry.spec.is_none() => {
+            PanelKey::Space if entry.spec().is_none() => {
                 if let Some(text) = entry.text_mut() {
                     text.push(' ');
                 }
@@ -181,7 +181,7 @@ impl Session {
     /// A typed character (the number entry, the open list's filter).
     pub fn panel_text(&mut self, c: char) -> bool {
         if let Some(entry) = self.chrome.widgets.entry_mut() {
-            let accepted = match entry.spec {
+            let accepted = match entry.spec() {
                 Some(_) => c.is_ascii_digit() || matches!(c, '.' | '-' | '+' | 'e' | 'E'),
                 None => !c.is_control(),
             };
@@ -246,14 +246,14 @@ impl Session {
         let Some(entry) = self.chrome.widgets.take_entry() else { return };
         if entry.is_form() {
             let texts: Vec<&str> = entry.texts().collect();
-            return self.commit_form(entry.id, &texts);
+            return self.commit_form(entry.id(), &texts);
         }
-        let Some(spec) = entry.spec else { return self.commit_text(entry.id, entry.text()) };
+        let Some(spec) = entry.spec() else { return self.commit_text(entry.id(), entry.text()) };
         if entry.text().trim().is_empty() {
             return;
         }
         match entry.text().trim().parse::<f64>().ok().filter(|n| n.is_finite()) {
-            Some(number) => self.set_value(entry.id, spec.typed(spec.typed_shown(number))),
+            Some(number) => self.set_value(entry.id(), spec.typed(spec.typed_shown(number))),
             None => self.say(format!("\"{}\" is not a number", entry.text().trim())),
         }
     }

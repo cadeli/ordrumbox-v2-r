@@ -17,7 +17,7 @@ impl Session {
     /// that key.
     pub(super) fn roll_key_menu(&mut self, t: usize, midi: i32, x: i32, y: i32) {
         let Some(track) = self.track(t) else { return };
-        let progression = composition::progression(self.roll.sequence);
+        let progression = composition::progression(self.roll.progression_index);
         let title = format!("{} - {} {}", track.name, key_name(midi), progression.name);
         let tonic = self.roll_pitch(t, midi - ROLL_LOWEST_KEY);
         let lines =
@@ -25,8 +25,7 @@ impl Session {
         self.chrome.widgets.open_dropdown(Dropdown::menu(Id::RollMenu, x, y, title, lines));
     }
 
-    /// A cell: add or delete its note, add a chord on it
-    /// (what cannot run is left out).
+    /// A cell: add or delete its note, add a chord on it.
     pub(super) fn roll_grid_menu(&mut self, t: usize, step: i64, row: i32, x: i32, y: i32) {
         let Some(track) = self.track(t) else { return };
         let (beat, beat_step) = self.roll_beat(t, step);
@@ -93,12 +92,12 @@ impl Session {
     /// Replace the track's notes with the next progression from `tonic`,
     /// a chord per measure (one undo step).
     pub(super) fn roll_sequence_from(&mut self, t: usize, tonic: f64) {
-        let progression = composition::progression(self.roll.sequence);
+        let progression = composition::progression(self.roll.progression_index);
         let count = self.editor.write_progression(self.pattern_index, t, progression, tonic);
         if count == 0 {
             return;
         }
-        self.roll.sequence += 1;
+        self.roll.progression_index += 1;
         self.edited();
         self.selection.selected = Some((t, 0));
         let row = pitch_row(self.track_transpose(t) + tonic);

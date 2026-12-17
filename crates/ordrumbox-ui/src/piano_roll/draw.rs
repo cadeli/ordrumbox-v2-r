@@ -1,9 +1,12 @@
 //! Drawing the piano roll: the keys and rows, the step columns, the notes
 //! and their ghosts, the zone, the cursor and the playhead.
 
+use ordrumbox_core::scales::OCTAVE;
+
 use super::*;
 use crate::note_look::{draw_ghost, note_gradient};
-use crate::view::LaneBars;
+use crate::view::{self, LaneBars};
+use crate::{editors, font, zone_grips};
 
 /// Draw the piano roll; `title` names the track.
 pub fn draw(canvas: &mut Canvas, view: &RollView, layout: &RollLayout, title: &str) {
@@ -87,33 +90,29 @@ fn draw_rows(canvas: &mut Canvas, view: &RollView, layout: &RollLayout) {
     for row in layout.first_row(view)..=view.top_row {
         let y = layout.row_y(view.top_row, row);
         let midi = row_midi(row);
-        let black = BLACK_KEYS.contains(&midi.rem_euclid(12));
-        let c = midi.rem_euclid(12) == 0;
+        let pitch_class = midi.rem_euclid(OCTAVE);
+        let black = BLACK_KEYS.contains(&pitch_class);
+        let c = pitch_class == 0;
         let k = layout.keys;
         canvas.fill_rect(k.x, y, k.w - s.px(), layout.row - s.px(), if black { theme::panel() } else { theme::text() });
         if c {
             let name = key_name(midi);
             canvas.text(
                 k.right() - 8 * s - text_width(&name, s),
-                y + (layout.row - crate::font::SIZE * s) / 2,
+                font::line_top(y, layout.row, s),
                 &name,
                 s,
                 theme::bg(),
             );
         }
-        canvas.fill_rect(
-            layout.grid.x,
-            y,
-            width,
-            layout.row,
-            if black {
-                theme::panel_2()
-            } else if c {
-                row_c_color()
-            } else {
-                theme::cell()
-            },
-        );
+        let row_color = if black {
+            theme::panel_2()
+        } else if c {
+            row_c_color()
+        } else {
+            theme::cell()
+        };
+        canvas.fill_rect(layout.grid.x, y, width, layout.row, row_color);
         if c {
             canvas.fill_rect(layout.grid.x, y + layout.row - s.px(), width, s.px(), octave_color());
         }
@@ -200,15 +199,15 @@ fn draw_zone(canvas: &mut Canvas, view: &RollView, layout: &RollLayout, zone: &R
     let Some(r) = layout.zone_rect(view, zone) else { return };
     canvas.shade_rect(r.x, r.y, r.w, r.h, ZONE, ZONE_OPACITY);
     stroke(canvas, r, layout.scale.px(), ZONE);
-    crate::zone_grips::draw(canvas, r, layout.scale);
+    zone_grips::draw(canvas, r, layout.scale);
 }
 
 /// The lane under the grid: one setting of each note of the page, a bar per
 /// note, side by side when several notes share a step.
 fn draw_lane(canvas: &mut Canvas, view: &RollView, layout: &RollLayout) {
-    let Some(prop) = crate::editors::lane_prop(view.lane) else { return };
+    let Some(prop) = editors::lane_prop(view.lane) else { return };
     let bars = LaneBars { track: view.track, prop, selected: view.selected, color: view.color };
-    crate::view::draw_lane(canvas, &layout.lane_geometry(view), Some(bars));
+    view::draw_lane(canvas, &layout.lane_geometry(view), Some(bars));
 }
 
 /// The name of the track the lane shows, under its list, in its colour.

@@ -18,17 +18,22 @@ use crate::view::HeaderControls;
 const STRIP_PAD: i32 = 4;
 const LABEL_W: i32 = 96;
 const BUTTON_GAP: i32 = 4;
+/// The description's line, in px per scale unit.
+const DESCRIPTION_H: i32 = 12;
+/// The pixels of the Play button's height that make one unit of the gap
+/// between the song's buttons: a whole number at any scale.
+const PLAY_H_PER_GAP_UNIT: i32 = 20;
+
+/// The song's buttons in the header, under its list.
+pub(super) fn song_card_items(layout: &mut PanelLayout, c: &HeaderControls) {
+    let [first, .., last] = c.pattern_buttons;
+    let row = Rect::new(first.x, first.y, last.right() - first.x, first.h);
+    for (id, rect) in SongButton::SONG.into_iter().zip(columns(row, c)) {
+        layout.items.push(button(id, false, rect).skinned(Skin::Card));
+    }
+}
 
 impl Session {
-    /// The song's buttons in the header, under its list.
-    pub(super) fn song_card_items(&self, layout: &mut PanelLayout, c: &HeaderControls) {
-        let [first, .., last] = c.pattern_buttons;
-        let row = Rect::new(first.x, first.y, last.right() - first.x, first.h);
-        for (id, rect) in SongButton::SONG.into_iter().zip(columns(row, first.x - row.x, c)) {
-            layout.items.push(button(id, false, rect).skinned(Skin::Card));
-        }
-    }
-
     /// The arrangement's button `id`: lit when what it switches is on,
     /// greyed out when there is nothing for it to do.
     pub(super) fn arrange_item(&self, id: SongButton, rect: Rect) -> Item {
@@ -60,7 +65,7 @@ impl Session {
         let y = area.text_top(s);
         layout.items.push(Item::text(area.x + STRIP_PAD * s, y, "Description", theme::text(), s));
         let left = area.x + LABEL_W * s;
-        let rect = Rect::new(left, y, (area.right() - STRIP_PAD * s - left).max(0), 12 * s);
+        let rect = Rect::new(left, y, (area.right() - STRIP_PAD * s - left).max(0), DESCRIPTION_H * s);
         let description = self.song().map(|song| song.description.replace('\n', " "));
         let (text, color) = match description {
             Some(description) if !description.is_empty() => (description, theme::text()),
@@ -73,12 +78,18 @@ impl Session {
     }
 }
 
-/// Four buttons of equal width across `row`, from `inset` past its left.
-fn columns(row: Rect, inset: i32, c: &HeaderControls) -> [Rect; 4] {
-    // The gap is a scale unit's multiple: the cards' controls are laid out in them.
-    let gap = BUTTON_GAP * (c.play.h / 20).max(1);
-    let w = (row.w - inset - 3 * gap) / 4;
-    std::array::from_fn(|i| Rect::new(row.x + inset + i as i32 * (w + gap), row.y, w, row.h))
+/// Four buttons of equal width across `row`.
+fn columns(row: Rect, c: &HeaderControls) -> [Rect; 4] {
+    // The gap is a whole number of units, read off the Play button as the
+    // cards' controls are laid out.
+    let gap = BUTTON_GAP * (c.play.h / PLAY_H_PER_GAP_UNIT).max(1);
+    let w = (row.w - 3 * gap) / 4;
+    let mut x = row.x;
+    [(); 4].map(|()| {
+        let rect = Rect::new(x, row.y, w, row.h);
+        x += w + gap;
+        rect
+    })
 }
 
 /// A button of the song panel.
@@ -88,10 +99,11 @@ fn button(id: SongButton, on: bool, rect: Rect) -> Item {
 
 #[cfg(test)]
 mod tests {
-    use super::super::session_song::tests::{SIZE, session, type_entry};
+    use super::super::session_song::tests::{session, type_entry};
     use crate::panel::{self, Id};
     use crate::scale::Scale;
     use crate::song_button::SongButton;
+    use crate::test_support::SIZE;
 
     #[test]
     fn the_song_card_renames_and_the_arrange_card_fits_the_song() {

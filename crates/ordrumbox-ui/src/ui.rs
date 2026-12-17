@@ -290,7 +290,7 @@ impl Ui {
     /// The pointer moved to `(x, y)`, in physical pixels.
     pub fn pointer_moved(&mut self, x: f64, y: f64) -> bool {
         self.pointer = (x, y);
-        if self.scroll.dragging() {
+        if self.scroll.is_dragging() {
             return self.scroll.drag_to(&self.viewport(self.window), window_pixels(x, y));
         }
         let hovered_menu = self.hover();
@@ -366,7 +366,7 @@ impl Ui {
             || self.session.grid_wheel(size, (x, y), (columns, lines), wheel_mode)
             || self.session.song_wheel(size, x, y, (columns, lines), m.shift)
             || self.session.roll_wheel(size, (x, y), lines, wheel_mode)
-            || self.scroll.wheel(&self.viewport(self.window), (columns, lines), self.display)
+            || self.scroll.wheel(&self.viewport(self.window), (columns, lines))
     }
 
     /// A file or folder dropped on the window.

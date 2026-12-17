@@ -12,6 +12,7 @@ use ordrumbox_core::{Pattern, num, song};
 use super::Session;
 use super::session_chrome::EditorPane;
 use super::session_panel::PanelLayout;
+use super::session_song_cards::song_card_items;
 use super::session_types::{PlayMode, Workspace};
 use crate::canvas::{Canvas, Rgb, fit};
 use crate::control::{Spec, Style};
@@ -74,7 +75,7 @@ impl Session {
             layout.items.push(Item::text(at.x + TITLE_PAD * scale, y, "no pattern", theme::muted(), scale));
         }
         if self.shows_song_card() {
-            self.song_card_items(layout, &c);
+            song_card_items(layout, &c);
         }
         self.view_buttons(layout, &c);
         // The controls in the cards' look; the texts keep their own colours.
@@ -302,10 +303,11 @@ fn beat_choices(current: i32) -> (Vec<String>, usize) {
 
 #[cfg(test)]
 mod tests {
-    use super::super::session_song::tests::{SIZE, session};
+    use super::super::session_song::tests::session;
     use super::*;
     use crate::canvas::text_width;
     use crate::panel::hardware::CARD_HEAD;
+    use crate::test_support::SIZE;
 
     /// The header's texts in the title band of `card`: their words, left to right.
     fn band_words(s: &Session, card: Rect) -> Vec<String> {

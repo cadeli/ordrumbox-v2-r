@@ -1,20 +1,20 @@
 //! The zoom of the UI: Ctrl++ and Ctrl+- show it a quarter of a scale unit
 //! bigger or smaller (×1, ×1.25, ×1.5… up to [`Scale::MAX`]), Ctrl+0 at the
-//! display's scale with the text size again (`text_size.rs`), View > Zoom: fit to window at the biggest scale
-//! the window shows whole. The zoom does not depend on the window's size: a
+//! display's scale with the text size again (`text_size.rs`), View > Zoom:
+//! fit to window at the biggest scale the window shows whole. The zoom does not depend on the window's size: a
 //! window too small for the layout scrolls (`scroll.rs`). The choice is kept
 //! in `settings.json` (`uiZoom`, the scale units added to the display's
 //! and the text size's: `0.5`, `-1`), the text size too (`textSize`).
 
-use super::Session;
-use crate::view;
-
-use crate::scale::Scale;
-use crate::text_size::{self, TextSize};
 use ordrumbox_core::json;
 
+use super::Session;
+use crate::scale::Scale;
+use crate::text_size::{self, TextSize};
+use crate::view;
+
 /// The key of the zoom in `settings.json`.
-const KEY: &str = "uiZoom";
+const ZOOM_KEY: &str = "uiZoom";
 
 /// Quarters in a scale unit, as `uiZoom` counts them.
 const QUARTERS: f64 = 4.0;
@@ -89,7 +89,7 @@ impl Session {
                 )),
             }
         }
-        if let Some(value) = self.saving.setting(KEY) {
+        if let Some(value) = self.saving.setting(ZOOM_KEY) {
             let top = Scale::MAX.quarters() - Scale::ONE.quarters();
             let quarters =
                 value.as_f64().map(|units| units * QUARTERS).filter(|q| q.fract() == 0.0 && q.abs() <= f64::from(top));
@@ -97,7 +97,7 @@ impl Session {
                 // Whole and within ±`top`: the cast is exact.
                 Some(quarters) => self.chrome.zoom.quarters = quarters as i32,
                 None => self.status.push(format!(
-                    "settings.json: {KEY}: {} is not a zoom (a multiple of 0.25 from -{top} to {top}), none used",
+                    "settings.json: {ZOOM_KEY}: {} is not a zoom (a multiple of 0.25 from -{top} to {top}), none used",
                     value.to_json(),
                     top = f64::from(top) / QUARTERS,
                 )),
@@ -159,7 +159,7 @@ impl Session {
         self.chrome.zoom.quarters = wanted.quarters() - self.chrome.zoom.base().quarters();
         self.message = message;
         let units = f64::from(self.chrome.zoom.quarters) / QUARTERS;
-        if let Err(e) = self.saving.save_setting("zoom", KEY, json::Value::from(units)) {
+        if let Err(e) = self.saving.save_setting("zoom", ZOOM_KEY, json::Value::from(units)) {
             self.message = e;
         }
     }
@@ -168,13 +168,12 @@ impl Session {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::kits::KitSet;
     use crate::menu::Command;
     use crate::store;
     use ordrumbox_core::Library;
 
     fn session(display: Scale) -> Session {
-        let mut s = Session::new(Library::default(), KitSet::empty(), Vec::new());
+        let mut s = Session::for_tests(Library::default());
         s.set_display_scale(display);
         s
     }
@@ -253,7 +252,7 @@ mod tests {
         s.load_zoom();
         s.run(Command::ZoomIn);
         s.run(Command::ZoomIn);
-        assert_eq!(store::load_setting(&path, KEY), Ok(Some(json::Value::from(0.5))));
+        assert_eq!(store::load_setting(&path, ZOOM_KEY), Ok(Some(json::Value::from(0.5))));
         assert!(store::load_setting(&path, "colorScheme").unwrap().is_some(), "the other settings are kept");
         let mut again = session(Scale::whole(2));
         again.open_settings(Some(path.clone()));

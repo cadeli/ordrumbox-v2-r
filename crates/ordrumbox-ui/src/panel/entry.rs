@@ -15,6 +15,11 @@ const ENTRY_MIN_W: i32 = 220;
 const FORM_MIN_W: i32 = 380;
 /// The space after a form's labels (unscaled).
 const LABEL_GAP: i32 = 6;
+/// The entry's height with one field, and where its hint line is (unscaled).
+const ONE_FIELD_H: i32 = 52;
+const HINT_Y: i32 = 40;
+/// The room left and right of the title (unscaled).
+const TITLE_PAD: i32 = 16;
 
 /// One field of an entry: its label (empty for a lone field) and its text.
 #[derive(Debug, Clone, PartialEq)]
@@ -27,15 +32,15 @@ pub struct Field {
 /// name, a description: `spec` is `None`), or a form of texts.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Entry {
-    pub id: Id,
-    pub spec: Option<Spec>,
-    pub title: String,
+    id: Id,
+    spec: Option<Spec>,
+    title: String,
     /// One field, or a form's, in order.
     fields: Vec<Field>,
     /// The field the keys type in.
     active: usize,
     /// The mouse when it opened: its first field starts there.
-    pub at: (i32, i32),
+    at: (i32, i32),
 }
 
 impl Entry {
@@ -49,6 +54,18 @@ impl Entry {
     #[must_use]
     pub fn form(id: Id, title: String, fields: Vec<Field>, at: (i32, i32)) -> Self {
         Self { id, spec: None, title, fields, active: 0, at }
+    }
+
+    /// The control or text it sets.
+    #[must_use]
+    pub const fn id(&self) -> Id {
+        self.id
+    }
+
+    /// The range of the number typed; `None` for a text.
+    #[must_use]
+    pub const fn spec(&self) -> Option<Spec> {
+        self.spec
     }
 
     /// The text of the field typed in.
@@ -92,15 +109,15 @@ impl Entry {
     #[must_use]
     pub fn rect(&self, width: i32, height: i32, scale: Scale) -> Rect {
         let min_w = if self.is_form() { FORM_MIN_W } else { ENTRY_MIN_W };
-        let w = (text_width(&self.title, scale) + 32 * scale).max(min_w * scale).min(width);
-        let h = (52 + self.extra_rows() * FIELD_STEP) * scale;
+        let w = (text_width(&self.title, scale) + 2 * TITLE_PAD * scale).max(min_w * scale).min(width);
+        let h = (ONE_FIELD_H + self.extra_rows() * FIELD_STEP) * scale;
         let (x, y) = (self.at.0 - ENTRY_FIELD.0 * scale, self.at.1 - ENTRY_FIELD.1 * scale);
         Rect::new(x.clamp(0, (width - w).max(0)), y.clamp(0, (height - h).max(0)), w, h)
     }
 
     /// The rows under the first field.
     fn extra_rows(&self) -> i32 {
-        i32::try_from(self.fields.len().saturating_sub(1)).unwrap_or(0)
+        row_of(self.fields.len().saturating_sub(1))
     }
 
     /// The labels' column: as wide as the widest, none without labels.
@@ -112,11 +129,12 @@ impl Entry {
     /// Field `index`'s box in the entry `r`.
     fn field_rect(&self, r: Rect, index: usize, scale: Scale) -> Rect {
         let label_w = self.label_w(scale);
-        let row = i32::try_from(index).unwrap_or(0);
+        let row = row_of(index);
         let y = r.y + (ENTRY_FIELD.1 + row * FIELD_STEP) * scale;
-        Rect::new(r.x + ENTRY_FIELD.0 * scale + label_w, y, r.w - 24 * scale - label_w, FIELD_H * scale)
+        Rect::new(r.x + ENTRY_FIELD.0 * scale + label_w, y, r.w - 2 * ENTRY_FIELD.0 * scale - label_w, FIELD_H * scale)
     }
 
+    /// Draws the entry over everything, its fields' texts ending at the caret.
     pub fn draw(&self, canvas: &mut Canvas, scale: Scale) {
         let r = self.rect(canvas.width(), canvas.height(), scale);
         super::draw_popup_frame(canvas, r, scale);
@@ -133,18 +151,20 @@ impl Entry {
         }
         let hint =
             if self.is_form() { "Tab: next field   Enter: set   Esc: cancel" } else { "Enter: set   Esc: cancel" };
-        let hint_y = r.y + (40 + self.extra_rows() * FIELD_STEP) * scale;
+        let hint_y = r.y + (HINT_Y + self.extra_rows() * FIELD_STEP) * scale;
         canvas.text(r.x + 12 * scale, hint_y, hint, scale, theme::muted());
     }
 }
 
+/// The row of field `index`: a form has a few fields.
+fn row_of(index: usize) -> i32 {
+    i32::try_from(index).unwrap_or(i32::MAX)
+}
+
 /// The end of `text` that fits in `width`: the end is where the caret is.
+/// The font is monospaced: the characters that fit are counted, not measured.
 fn tail(text: &str, width: i32, scale: Scale) -> &str {
-    let mut shown = text;
-    while text_width(shown, scale) > width {
-        let mut chars = shown.chars();
-        chars.next();
-        shown = chars.as_str();
-    }
-    shown
+    let fits = usize::try_from(width / char_width(scale).max(1)).unwrap_or(0);
+    let skipped = text.chars().count().saturating_sub(fits);
+    text.char_indices().nth(skipped).map_or("", |(at, _)| &text[at..])
 }

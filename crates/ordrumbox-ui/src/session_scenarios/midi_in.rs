@@ -1,22 +1,28 @@
-//! A MIDI controller's knobs (learned, heard, kept) and a MIDI clock followed.
+//! MIDI input: a controller's knobs (learned, heard, kept) and a MIDI clock followed.
 
 use ordrumbox_engine::{AudioSide, HostTransport};
+use ordrumbox_test_support::scratch_dir;
 
 use super::super::Session;
 use super::{CALLBACK_FRAMES, LIBRARY, RATE, assert_pass_frames, position, run, session};
 use crate::menu::Command;
 use crate::panel::Step;
 use crate::session::OverlayKey;
-use ordrumbox_test_support::scratch_dir;
 
-/// Bind controller `controller` (channel 1) to the control `moves` choices
-/// along the modal's list (the master is the first, the echo's feedback next).
-fn learn(s: &mut Session, moves: usize, controller: u8) {
+/// The MIDI controls' modal opened on the control `moves` choices along its
+/// list.
+fn open_controls_at(s: &mut Session, moves: usize) {
     s.run(Command::MidiControls);
     assert!(s.overlay_open());
     for _ in 0..moves {
         s.overlay_key(OverlayKey::Side(Step::Next));
     }
+}
+
+/// Bind controller `controller` (channel 1) to the control `moves` choices
+/// along the modal's list (the master is the first, the echo's feedback next).
+fn learn(s: &mut Session, moves: usize, controller: u8) {
+    open_controls_at(s, moves);
     s.overlay_key(OverlayKey::Move(1));
     s.overlay_key(OverlayKey::Enter);
     assert!(s.midi_control(0, controller, 99), "learning shows");
@@ -26,8 +32,9 @@ fn learn(s: &mut Session, moves: usize, controller: u8) {
 
 #[test]
 fn a_knob_learned_moves_the_master_volume_and_a_stranger_does_nothing() {
+    let dir = scratch_dir("controls-master");
     let (mut s, mut audio) = session(LIBRARY);
-    s.saving.settings_file = Some(scratch_dir("controls-master").join("settings.json"));
+    s.saving.settings_file = Some(dir.join("settings.json"));
     learn(&mut s, 0, 7);
     s.toggle_play();
     assert!(run(&mut s, &mut audio, 4000) > 0.0);
@@ -41,6 +48,7 @@ fn a_knob_learned_moves_the_master_volume_and_a_stranger_does_nothing() {
     run(&mut s, &mut audio, 2000);
     // A whole loop of the pattern: its two kicks are 6857 frames apart.
     assert!(run(&mut s, &mut audio, 14_000) > 0.0, "back up");
+    std::fs::remove_dir_all(dir).unwrap();
 }
 
 #[test]
@@ -63,6 +71,7 @@ fn a_mute_knob_shows_on_the_track_and_the_bindings_are_kept_in_the_settings() {
     again.load_controls();
     assert!(again.status.is_empty(), "{:?}", again.status);
     assert!(again.midi_control(0, 22, 127), "the same knob, in a new session");
+    std::fs::remove_dir_all(dir).unwrap();
 }
 
 #[test]
@@ -73,10 +82,7 @@ fn clear_lets_a_knob_go_and_a_bad_setting_is_reported() {
     learn(&mut s, 5, 22);
     s.midi_control(0, 22, 127);
     assert_eq!(s.followed.muted, 1);
-    s.run(Command::MidiControls);
-    for _ in 0..5 {
-        s.overlay_key(OverlayKey::Side(Step::Next));
-    }
+    open_controls_at(&mut s, 5);
     s.overlay_key(OverlayKey::Move(2));
     s.overlay_key(OverlayKey::Enter);
     assert!(s.message.ends_with("knob let go"), "{}", s.message);
@@ -88,6 +94,7 @@ fn clear_lets_a_knob_go_and_a_bad_setting_is_reported() {
     bad.open_settings(Some(dir.join("settings.json")));
     bad.load_controls();
     assert!(bad.status.iter().any(|m| m.contains("midiControls") && m.contains("left out")), "{:?}", bad.status);
+    std::fs::remove_dir_all(dir).unwrap();
 }
 
 /// `frames` of playback to the transport of a MIDI clock at `bpm`, from

@@ -137,8 +137,9 @@ impl Session {
 
 #[cfg(test)]
 mod tests {
-    use super::super::session_song::tests::{SIZE, find_spot, session};
+    use super::super::session_song::tests::{find_spot, session};
     use crate::song_view::SongSpot;
+    use crate::test_support::SIZE;
 
     #[test]
     fn the_help_line_follows_the_pointer() {

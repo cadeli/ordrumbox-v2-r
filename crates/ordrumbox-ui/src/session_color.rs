@@ -46,7 +46,6 @@ impl Session {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::kits::KitSet;
     use crate::menu::Command;
     use crate::store;
     use ordrumbox_core::Library;
@@ -57,7 +56,7 @@ mod tests {
         let dir = scratch_dir("color-cycle");
         let path = dir.join("settings.json");
         std::fs::write(&path, r#"{"colorScheme":2,"master":{"volume":0.5}}"#).unwrap();
-        let mut s = Session::new(Library::default(), KitSet::empty(), Vec::new());
+        let mut s = Session::for_tests(Library::default());
         s.open_settings(Some(path.clone()));
         s.load_color_scheme();
         assert_eq!(theme::scheme_number(), 2);
@@ -84,7 +83,7 @@ mod tests {
         let dir = scratch_dir("color-unknown");
         let path = dir.join("settings.json");
         std::fs::write(&path, r#"{"colorScheme":9}"#).unwrap();
-        let mut s = Session::new(Library::default(), KitSet::empty(), Vec::new());
+        let mut s = Session::for_tests(Library::default());
         s.open_settings(Some(path));
         s.load_color_scheme();
         assert_eq!(theme::scheme_number(), 1);
@@ -97,7 +96,7 @@ mod tests {
         let dir = scratch_dir("settings-unreadable");
         let path = dir.join("settings.json");
         std::fs::write(&path, "{").unwrap();
-        let mut s = Session::new(Library::default(), KitSet::empty(), Vec::new());
+        let mut s = Session::for_tests(Library::default());
         s.open_settings(Some(path.clone()));
         s.load_master();
         s.load_update_settings();

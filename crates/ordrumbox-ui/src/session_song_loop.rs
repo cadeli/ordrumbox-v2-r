@@ -3,11 +3,14 @@
 //! them; a drag on one of its ends moves that end, on or off as it is. A
 //! click without a drag only puts the cursor on the measure clicked: the
 //! loop is turned off with Ctrl+L, not lost to a click. A right-click opens
-//! the loop's menu: turn it on or off, remove it.
+//! the ruler's menu: turn the loop on or off, remove it, and insert, delete
+//! or repeat measures.
 
 use super::Session;
+use super::session_transport::NO_LOOP;
 use crate::edge::Edge;
 use crate::gesture::is_drag_start_along;
+use crate::menu;
 use crate::menu_action::{LoopAction, LoopTarget};
 use crate::panel::{Dropdown, Id};
 use crate::scale::Scale;
@@ -100,13 +103,14 @@ impl Session {
             lines.push((LoopAction::DeleteMeasures(first, end), format!("Delete measures {span}")));
         }
         if lines.is_empty() {
-            self.message = super::session_transport::NO_LOOP.into();
+            self.message = NO_LOOP.into();
             return;
         }
-        let shortcuts =
-            lines.iter().map(|(action, _)| if matches!(action, LoopAction::Toggle(_)) { "Ctrl+L" } else { "" });
-        let shortcuts: Vec<&str> = shortcuts.collect();
-        let shortcuts = crate::menu::shown_shortcuts(&shortcuts);
+        let shortcuts: Vec<&str> = lines
+            .iter()
+            .map(|(action, _)| if matches!(action, LoopAction::Toggle(_)) { "Ctrl+L" } else { "" })
+            .collect();
+        let shortcuts = menu::shown_shortcuts(&shortcuts);
         let menu = Dropdown::menu(Id::SongMenu, x, y, "Ruler".into(), lines);
         self.chrome.widgets.open_dropdown(menu.with_shortcuts(shortcuts));
     }
@@ -141,10 +145,12 @@ impl Session {
 
 #[cfg(test)]
 mod tests {
-    use super::super::session_song::tests::{SIZE, menu, session};
+    use super::super::session_song::tests::{menu, session};
     use super::Session;
+    use crate::edge::Edge;
     use crate::menu_action::{LoopAction, LoopTarget};
     use crate::song_view::{MeasureZoom, SongSpot};
+    use crate::test_support::SIZE;
     use crate::test_support::choose;
     use crate::ui_input::Button;
 
@@ -241,11 +247,11 @@ mod tests {
         assert_eq!(s.message, "loop: 1.6 to 1.12, Ctrl+L turns it off");
 
         // Its end, dragged to step 14's line; its start past it: they swap.
-        let end = on_ruler(&s, |_, spot| spot == SongSpot::LoopEnd(crate::edge::Edge::End));
+        let end = on_ruler(&s, |_, spot| spot == SongSpot::LoopEnd(Edge::End));
         let to = step_x(&s, 14).0 - 2;
         drag(&mut s, (end, y), to);
         assert_eq!(s.song_loop_region(), Some((5, 14)));
-        let start = on_ruler(&s, |_, spot| spot == SongSpot::LoopEnd(crate::edge::Edge::Start));
+        let start = on_ruler(&s, |_, spot| spot == SongSpot::LoopEnd(Edge::Start));
         let to = step_x(&s, 20).0 - 2;
         drag(&mut s, (start, y), to);
         assert_eq!(s.song_loop_region(), Some((14, 20)));
@@ -260,7 +266,7 @@ mod tests {
         // Off: its ends stay, and move; on again where they are.
         s.toggle_loop(LoopTarget::Song);
         assert_eq!((s.song_loop_region(), s.song_loop_marks()), (None, Some((14, 20))));
-        let end = on_ruler(&s, |_, spot| spot == SongSpot::LoopEnd(crate::edge::Edge::End));
+        let end = on_ruler(&s, |_, spot| spot == SongSpot::LoopEnd(Edge::End));
         let to = step_x(&s, 24).0 - 2;
         drag(&mut s, (end, y), to);
         assert_eq!((s.song_loop_region(), s.song_loop_marks()), (None, Some((14, 24))));

@@ -347,7 +347,6 @@ impl Session {
 mod tests {
     use super::super::session_panel::PanelKey;
     use super::*;
-    use crate::kits::KitSet;
     use crate::menu::Command;
     use ordrumbox_core::Library;
     use ordrumbox_core::instruments::catalog;
@@ -358,7 +357,7 @@ mod tests {
         let (library, _) =
             Library::parse(r#"{"patterns":[{"name":"p","tracks":[{"name":"KICK","notes":[{}]},{"name":"SNARE"}]}]}"#)
                 .unwrap();
-        let mut session = Session::new(library, KitSet::empty(), Vec::new());
+        let mut session = Session::for_tests(library);
         session.set_size(SIZE);
         session
     }
@@ -367,7 +366,7 @@ mod tests {
     fn a_random_note_stays_within_the_track_s_range() {
         let text = r#"{"patterns":[{"tracks":[{"name":"SNARE","pitchRange":0},{"name":"HAT","pitchRange":2.5}]}]}"#;
         let (library, _) = Library::parse(text).unwrap();
-        let mut s = Session::new(library, KitSet::empty(), Vec::new());
+        let mut s = Session::for_tests(library);
         for (t, range) in [(0, 0.0), (1, 2.0)] {
             for beat in 0..4 {
                 s.add_random_note(t, beat, 0);
@@ -481,7 +480,7 @@ mod tests {
         s.pick_labelled("Rename track >");
         s.pick_labelled("Free name...");
         assert!(s.chrome.widgets.dropdown().is_none());
-        assert_eq!(s.chrome.widgets.entry().map(|e| (e.id, e.text())), Some((Id::TrackName(1), "COWBELL")));
+        assert_eq!(s.chrome.widgets.entry().map(|e| (e.id(), e.text())), Some((Id::TrackName(1), "COWBELL")));
     }
 
     #[test]

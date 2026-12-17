@@ -57,7 +57,6 @@ impl Session {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::kits::KitSet;
     use crate::piano_roll::RollSpot;
     use crate::session::WheelMode;
     use crate::test_support::SIZE;
@@ -67,7 +66,7 @@ mod tests {
     fn long_roll() -> Session {
         let json =
             r#"{"patterns":[{"name":"p","beatCount":32,"tracks":[{"name":"KICK","notes":[{"beat":0},{"beat":9}]}]}]}"#;
-        let mut s = Session::new(Library::parse(json).unwrap().0, KitSet::empty(), Vec::new());
+        let mut s = Session::for_tests(Library::parse(json).unwrap().0);
         s.set_size(SIZE);
         s.toggle_piano_roll();
         s

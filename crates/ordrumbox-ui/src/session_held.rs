@@ -44,13 +44,13 @@ impl Session {
     /// of [`Held`]'s order.
     pub(super) fn held(&self) -> Option<Held> {
         let roll = [
-            (self.roll.dragging(), Held::RollNotes),
+            (self.roll.is_dragging(), Held::RollNotes),
             (self.is_wave_dragging(), Held::Wave),
             (self.roll.bar_drag.is_some(), Held::RollBar),
             (self.roll.zone_move.is_some(), Held::RollZoneMove),
             (self.roll.zone_drag.is_some(), Held::RollZoneDrag),
             (self.roll.zone_resize.is_some(), Held::RollZoneResize),
-            (self.song_panel.dragging(), Held::Song),
+            (self.song_panel.is_dragging(), Held::Song),
         ];
         let bars = [
             (self.kit_editor.list.is_bar_held(), Held::KitBar),

@@ -1,7 +1,6 @@
 //! The track editor's cartridges: their LED, their screen and their arrows.
 
 use super::super::Session;
-use crate::kits::KitSet;
 use crate::panel::{Id, Step};
 use ordrumbox_core::arp::ArpDirection;
 use ordrumbox_core::json;
@@ -12,7 +11,7 @@ use ordrumbox_logic::UndoStep;
 /// A pattern of one KICK track, three synth presets.
 fn session() -> Session {
     let (library, _) = Library::parse(r#"{"patterns":[{"name":"p","tracks":[{"name":"KICK"}]}]}"#).unwrap();
-    let mut s = Session::new(library, KitSet::empty(), Vec::new());
+    let mut s = Session::for_tests(library);
     let presets = json::parse(r#"{"a":{},"b":{},"c":{}}"#).unwrap();
     s.set_asset_synths(SynthPresets::from_json(&presets).unwrap());
     s
@@ -59,7 +58,7 @@ fn the_arrows_choose_and_the_led_plays() {
 #[test]
 fn without_presets_the_led_says_so() {
     let (library, _) = Library::parse(r#"{"patterns":[{"name":"p","tracks":[{"name":"KICK"}]}]}"#).unwrap();
-    let mut s = Session::new(library, KitSet::empty(), Vec::new());
+    let mut s = Session::for_tests(library);
     s.activate(Id::SynthOn);
     assert_eq!(plays(&s), (false, None));
     assert_eq!(s.message, "no synth presets loaded");
@@ -228,7 +227,7 @@ fn the_filter_s_type_is_on_its_screen() {
 fn an_arpeggio_s_spin_steps_through_its_directions() {
     let text = r#"{"patterns":[{"name":"p","tracks":[{"name":"BASS","notes":[{"beat":0,"step":0}]}]}]}"#;
     let (library, _) = Library::parse(text).unwrap();
-    let mut s = Session::new(library, KitSet::empty(), Vec::new());
+    let mut s = Session::for_tests(library);
     let shown = |s: &Session| {
         let view = s.note_view(0);
         view.arp_direction.values[view.arp_direction.selected].clone()
@@ -325,7 +324,7 @@ fn a_synth_track_shows_the_preset_it_plays() {
     for preset in ["", r#","synthPreset":"gone""#] {
         let text = format!(r#"{{"patterns":[{{"name":"p","tracks":[{{"name":"KICK","useSynth":true{preset}}}]}}]}}"#);
         let (library, _) = Library::parse(&text).unwrap();
-        let mut s = Session::new(library, KitSet::empty(), Vec::new());
+        let mut s = Session::for_tests(library);
         let presets = json::parse(r#"{"a":{},"b":{},"c":{}}"#).unwrap();
         s.set_asset_synths(SynthPresets::from_json(&presets).unwrap());
         let ordrumbox_engine::TrackSound::Synth { key, .. } = s.track_sound(0) else { panic!("{preset}: a synth") };

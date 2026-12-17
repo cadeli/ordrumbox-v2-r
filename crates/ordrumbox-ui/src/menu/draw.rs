@@ -23,9 +23,14 @@ pub(super) fn separator_height(scale: Scale) -> i32 {
     7 * scale
 }
 
+/// From a title's or a row's edge to its text (at scale 1).
+const TEXT_PAD: i32 = 8;
+/// From a row's left edge to its label, past the check mark (at scale 1).
+const LABEL_X: i32 = 18;
+
 /// Left edge and width of each title in the bar.
 pub(super) fn titles(menus: &[Menu], scale: Scale) -> Vec<(i32, i32)> {
-    let mut x = 8 * scale;
+    let mut x = TEXT_PAD * scale;
     menus
         .iter()
         .map(|m| {
@@ -56,7 +61,7 @@ impl MenuPanel {
             Item::Separator => None,
         });
         let (label_w, shortcut_w) = commands.fold((0, 0), |(l, s), (lw, sw)| (l.max(lw), s.max(sw)));
-        let width = 18 * scale + label_w + 24 * scale + shortcut_w + 8 * scale;
+        let width = LABEL_X * scale + label_w + 24 * scale + shortcut_w + TEXT_PAD * scale;
         let top = bar_height(scale);
         let mut y = top + 2 * scale;
         let rows = items
@@ -157,7 +162,7 @@ pub(super) const LIBRARY_CHARS: i32 = 44;
 /// same whatever its name and state; empty when the titles leave no room.
 pub(super) fn library_field(menus: &[Menu], width: i32, scale: Scale) -> (i32, i32) {
     let titles_end = titles(menus, scale).last().map_or(0, |&(x, w)| x + w);
-    let right = width - 8 * scale;
+    let right = width - TEXT_PAD * scale;
     let field = (LIBRARY_CHARS * char_width(scale)).min(right - titles_end - 16 * scale).max(0);
     (right - field, field)
 }
@@ -206,13 +211,13 @@ pub fn draw(canvas: &mut Canvas, menus: &[Menu], open: Option<Open>, scale: Scal
         if is_open {
             canvas.fill_rect(x, 0, w, bar - scale.px(), theme::highlight());
         }
-        canvas.text(x + 8 * scale, text_y, menu.title, scale, if is_open { ACCENT } else { theme::text() });
+        canvas.text(x + TEXT_PAD * scale, text_y, menu.title, scale, if is_open { ACCENT } else { theme::text() });
     }
     let Some(open) = open else { return };
     let panel = MenuPanel::new(menus, open, scale);
     let Rect { x: px, y: py, w: width, h: height } = panel.rect;
     canvas.fill_rect(px, py, width, height, theme::line());
-    canvas.fill_rect(px + scale.px(), py, width - 2 * scale, height - scale.px(), theme::panel_2());
+    canvas.fill_rect(px + scale.px(), py, width - 2 * scale.px(), height - scale.px(), theme::panel_2());
     for (i, (item, row)) in menus[open.menu].items.iter().zip(&panel.rows).enumerate() {
         match item {
             Item::Separator => {
@@ -238,7 +243,7 @@ fn draw_command(
     scale: Scale,
 ) {
     if is_hovered && enabled {
-        canvas.fill_rect(row.x + scale.px(), row.y, row.w - 2 * scale, row.h, theme::highlight());
+        canvas.fill_rect(row.x + scale.px(), row.y, row.w - 2 * scale.px(), row.h, theme::highlight());
     }
     let ty = row.text_top(scale);
     if let Some(on) = checked {
@@ -249,7 +254,7 @@ fn draw_command(
         (true, true) => ACCENT,
         (true, false) => theme::text(),
     };
-    canvas.text(row.x + 18 * scale, ty, label, scale, color);
-    let shortcut_x = row.right() - 8 * scale - text_width(shortcut, scale);
+    canvas.text(row.x + LABEL_X * scale, ty, label, scale, color);
+    let shortcut_x = row.right() - TEXT_PAD * scale - text_width(shortcut, scale);
     canvas.text(shortcut_x, ty, shortcut, scale, if enabled { theme::muted() } else { theme::disabled() });
 }

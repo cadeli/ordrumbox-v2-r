@@ -1,7 +1,8 @@
-use super::super::session_song::tests::{SIZE, clips, find_spot, session};
+use super::super::session_song::tests::{clips, find_spot, session};
 use crate::menu::Command;
 use crate::menu_action::SongAction;
 use crate::song_view::{MeasureZoom, SongSpot};
+use crate::test_support::SIZE;
 use crate::ui_input::Button;
 
 /// The two-clip song, measures 24 px wide.

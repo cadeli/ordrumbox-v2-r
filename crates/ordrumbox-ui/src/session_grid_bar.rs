@@ -83,7 +83,6 @@ impl Session {
 mod tests {
     use super::*;
     use crate::edge::Edge;
-    use crate::kits::KitSet;
     use crate::test_support::SIZE;
     use ordrumbox_core::Library;
 
@@ -94,7 +93,7 @@ mod tests {
             r#"{{"patterns":[{{"name":"p","beatCount":64,"tracks":[{{"name":"KICK","notes":[{}]}}]}}]}}"#,
             notes.join(",")
         );
-        let mut s = Session::new(Library::parse(&json).unwrap().0, KitSet::empty(), Vec::new());
+        let mut s = Session::for_tests(Library::parse(&json).unwrap().0);
         s.set_size(SIZE);
         s
     }

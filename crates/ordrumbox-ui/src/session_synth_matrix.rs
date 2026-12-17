@@ -94,7 +94,6 @@ impl Session {
 
 #[cfg(test)]
 mod tests {
-    use crate::kits::KitSet;
     use crate::panel::Id;
     use crate::scale::Scale;
     use crate::session::Session;
@@ -109,7 +108,7 @@ mod tests {
             r#"{"patterns":[{"name":"p","tracks":[{"name":"BASS","useSynth":true,"synthPreset":"b"}]}]}"#,
         )
         .unwrap();
-        let mut s = Session::new(library, KitSet::empty(), Vec::new());
+        let mut s = Session::for_tests(library);
         let routes: Vec<String> = (1..=8).map(|n| format!(r#""source{n}":"lfo1""#)).collect();
         let presets = format!(r#"{{"b":{{"matrix":{{{}}}}}}}"#, routes.join(","));
         s.set_asset_synths(SynthPresets::from_json(&ordrumbox_core::json::parse(&presets).unwrap()).unwrap());

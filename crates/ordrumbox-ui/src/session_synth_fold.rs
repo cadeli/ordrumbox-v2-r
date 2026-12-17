@@ -30,7 +30,6 @@ impl Session {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::kits::KitSet;
     use crate::test_support::SIZE;
     use ordrumbox_core::Library;
     use ordrumbox_engine::synth_preset::SynthPresets;
@@ -41,7 +40,7 @@ mod tests {
             r#"{"patterns":[{"name":"p","tracks":[{"name":"BASS","useSynth":true,"synthPreset":"b"}]}]}"#,
         )
         .unwrap();
-        let mut s = Session::new(library, KitSet::empty(), Vec::new());
+        let mut s = Session::for_tests(library);
         let presets = ordrumbox_core::json::parse(r#"{"b":{"vco1":{"gain":0.5}}}"#).unwrap();
         s.set_asset_synths(SynthPresets::from_json(&presets).unwrap());
         s.set_size(SIZE);

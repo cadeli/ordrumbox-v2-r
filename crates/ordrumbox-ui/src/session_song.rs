@@ -105,7 +105,7 @@ pub(super) struct SongPanel {
 
 impl SongPanel {
     /// A pattern, a clip or a row is held by the mouse, a lane painted or the ruler pressed.
-    pub(super) fn dragging(&self) -> bool {
+    pub(super) fn is_dragging(&self) -> bool {
         self.drag.is_some()
             || self.paint.is_some()
             || self.loop_drag.is_some()
@@ -438,12 +438,11 @@ impl Session {
 pub(super) mod tests {
     use super::super::session_panel::PanelKey;
     use super::*;
-    use crate::kits::KitSet;
     use crate::menu::Command;
     use crate::menu_action::MenuAction;
     use ordrumbox_core::Library;
 
-    pub(crate) use crate::test_support::SIZE;
+    use crate::test_support::SIZE;
 
     pub(crate) fn session() -> Session {
         let (library, _) = Library::parse(
@@ -451,7 +450,7 @@ pub(super) mod tests {
                 "patterns":[{"name":"a","beatCount":3},{"name":"b"}]}"#,
         )
         .unwrap();
-        let mut session = Session::new(library, KitSet::empty(), Vec::new());
+        let mut session = Session::for_tests(library);
         session.toggle_song_view();
         session
     }
@@ -523,7 +522,7 @@ pub(super) mod tests {
         assert_eq!((s.editor.selected_song(), s.song().unwrap().name.as_str()), (1, "s copy"));
         s.undo();
         s.run(Command::RenameProject);
-        assert_eq!(s.chrome.widgets.entry().map(|e| e.id), Some(Id::ProjectName));
+        assert_eq!(s.chrome.widgets.entry().map(|e| e.id()), Some(Id::ProjectName));
         type_entry(&mut s, "From the menu");
         assert_eq!(s.project_name(), "From the menu");
         s.run(Command::NewSong);

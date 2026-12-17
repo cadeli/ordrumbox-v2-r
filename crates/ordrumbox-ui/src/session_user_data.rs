@@ -305,14 +305,13 @@ mod tests {
 
     use super::super::OverlayKey;
     use super::*;
-    use crate::kits::KitSet;
     use crate::menu::Command;
     use crate::picker::Export;
 
     const MINE: &str = r#"{"patterns":[{"name":"mine","tracks":[{"name":"KICK","notes":[{}]}]}]}"#;
 
     fn session() -> Session {
-        let mut s = Session::new(Library::parse(MINE).unwrap().0, KitSet::empty(), Vec::new());
+        let mut s = Session::for_tests(Library::parse(MINE).unwrap().0);
         s.assets_dir = Some(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets"));
         s
     }

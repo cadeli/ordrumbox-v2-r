@@ -96,9 +96,8 @@ impl Session {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::kits::KitSet;
-    use crate::session::session_song::tests::SIZE;
     use crate::song_view::MeasureZoom;
+    use crate::test_support::SIZE;
     use crate::ui_input::Button;
     use ordrumbox_core::Library;
 
@@ -107,7 +106,7 @@ mod tests {
         let clips: Vec<String> =
             (0..8).map(|i| format!(r#"{{"pattern":"p","startMeasure":{},"measureCount":8}}"#, i * 8)).collect();
         let json = format!(r#"{{"songs":[{{"name":"s","clips":[{}]}}],"patterns":[{{"name":"p"}}]}}"#, clips.join(","));
-        let mut s = Session::new(Library::parse(&json).unwrap().0, KitSet::empty(), Vec::new());
+        let mut s = Session::for_tests(Library::parse(&json).unwrap().0);
         s.toggle_song_view();
         s
     }

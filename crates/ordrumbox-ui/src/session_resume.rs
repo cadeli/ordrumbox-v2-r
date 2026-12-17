@@ -229,7 +229,6 @@ impl Session {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::kits::KitSet;
     use ordrumbox_core::Library;
     use ordrumbox_test_support::scratch_dir;
     use std::path::PathBuf;
@@ -241,7 +240,7 @@ mod tests {
                 "patterns":[{"name":"a"},{"name":"b"},{"name":"c"}]}"#,
         )
         .unwrap();
-        let mut s = Session::new(library, KitSet::empty(), Vec::new());
+        let mut s = Session::for_tests(library);
         s.open_settings(Some(PathBuf::from(path)));
         s
     }

@@ -11,11 +11,12 @@ use ordrumbox_core::json::{self, Object, Value};
 use ordrumbox_dsp::MasterSettings;
 use ordrumbox_engine::kits_from_json;
 use ordrumbox_engine::synth_model as model;
+use ordrumbox_engine::synth_preset::BYPASS_FLAGS;
 
 use ordrumbox_test_support::{asset_text, scratch_dir};
 
 use crate::test_support::factory_synths;
-use crate::{master, store, update};
+use crate::{master, store, update, user_data};
 
 /// The text settings a synth preset takes, beside its numeric controls.
 const PRESET_TEXTS: [(&str, &str); 9] = [
@@ -48,7 +49,7 @@ fn full_preset() -> (Object, Vec<(String, Value)>) {
         assert_ne!(model::get(&defaults, path), Some(&Value::from(text)), "{path}: the test value is the default");
         values.push((path.to_owned(), Value::from(text)));
     }
-    for (_, flag) in ordrumbox_engine::synth_preset::BYPASS_FLAGS {
+    for (_, flag) in BYPASS_FLAGS {
         values.push((flag.to_owned(), Value::Bool(true)));
     }
     for (path, value) in &values {
@@ -89,12 +90,10 @@ fn full_master() -> MasterSettings {
     let mut settings = MasterSettings { bypass: 1.0, ..defaults };
     for key in master::KEYS {
         let default = master::SECTION.get(&defaults, key);
-        let up = master::SECTION.get(&master::SECTION.set(defaults, key, default + 1.0).clamped(), key);
-        let value = if up != default {
-            up
-        } else {
-            master::SECTION.get(&master::SECTION.set(defaults, key, default - 1.0).clamped(), key)
-        };
+        // `key` set to `value` on the defaults, kept in range.
+        let kept = |value: f64| master::SECTION.get(&master::SECTION.set(defaults, key, value).clamped(), key);
+        let up = kept(default + 1.0);
+        let value = if up != default { up } else { kept(default - 1.0) };
         assert_ne!(value, default, "{key}");
         settings = master::SECTION.set(settings, key, value);
     }
@@ -106,7 +105,6 @@ fn every_setting_survives_saving() {
     let dir = scratch_dir("files-settings");
     let path = dir.join("settings.json");
     // A key the master and update settings do not own, kept.
-    fs::create_dir_all(&dir).unwrap();
     fs::write(&path, r#"{"colorScheme":3}"#).unwrap();
     let master = full_master();
     let updates = update::Settings { check: false, last_check: Some(1_761_000_000) };
@@ -170,11 +168,10 @@ fn the_shipped_files_are_written_again_unchanged() {
 #[test]
 fn a_factory_reset_leaves_the_shipped_presets() {
     let dir = scratch_dir("files-reset-presets");
-    fs::create_dir_all(&dir).unwrap();
     let path = dir.join("synth_presets.json");
     fs::write(&path, r#"{"OLD":{"masterVolume":0.5}}"#).unwrap();
 
-    let aside = crate::user_data::move_aside(&dir, "20261105-131505", "reset").unwrap().unwrap();
+    let aside = user_data::move_aside(&dir, "20261105-131505", "reset").unwrap().unwrap();
     assert!(aside.names.contains(&"synth_presets.json".to_owned()));
     assert_eq!(store::load_synths(&path).unwrap(), None);
 

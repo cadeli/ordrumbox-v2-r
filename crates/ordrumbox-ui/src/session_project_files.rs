@@ -307,7 +307,7 @@ mod tests {
                 "patterns":[{"name":"a"},{"name":"b","tracks":[{"name":"BASS","useSynth":true,"synthPreset":"lead"}]}]}"#,
         )
         .unwrap();
-        let mut s = Session::new(library, crate::kits::KitSet::empty(), Vec::new());
+        let mut s = Session::for_tests(library);
         let lead = json::parse(r#"{"vco1":{"gain":0.5}}"#).unwrap();
         s.put_synths(&[("lead", Some(lead.clone())), ("pad", Some(lead.clone()))], "Presets".into(), None);
         let dir = ordrumbox_test_support::scratch_dir("song-export");

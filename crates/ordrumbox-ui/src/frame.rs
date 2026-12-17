@@ -24,16 +24,14 @@ pub fn content_top(scale: Scale) -> i32 {
 /// cards (`view/header.rs`).
 pub const HEADER_CONTROLS_HEIGHT: i32 = 80;
 
-/// Height of the header's controls.
-#[must_use]
-fn controls_height(scale: Scale) -> i32 {
-    HEADER_CONTROLS_HEIGHT * scale
-}
+/// The strip of metal between two blocks of the frame (the header and the
+/// body, the panels and the footer), at scale 1.
+const SEAM: i32 = 4;
 
 /// Top of what is under the header (the grid, the kit editor, the song panel).
 #[must_use]
 pub fn body_top(scale: Scale) -> i32 {
-    content_top(scale) + controls_height(scale) + 4 * scale + margin(scale) / 2
+    content_top(scale) + HEADER_CONTROLS_HEIGHT * scale + SEAM * scale + margin(scale) / 2
 }
 
 /// Top of the footer's single line (the message or the help, and the song), always at the window's bottom.
@@ -64,12 +62,12 @@ pub fn live_bar_top(height: i32, scale: Scale) -> i32 {
 #[must_use]
 pub fn footer_top(height: i32, scale: Scale, status_count: usize) -> i32 {
     let bands = i32::try_from(status_count).unwrap_or(i32::MAX).saturating_mul(LINE_HEIGHT * scale);
-    live_bar_top(height, scale) - bands - 4 * scale
+    live_bar_top(height, scale) - bands - SEAM * scale
 }
 
 /// Bottom of the panels' metal: down to the footer's first line (a band or
 /// the live bar's metal), with no dark band between them.
 #[must_use]
 pub fn panels_bottom(height: i32, scale: Scale, status_count: usize) -> i32 {
-    footer_top(height, scale, status_count) + 4 * scale - scale.px()
+    footer_top(height, scale, status_count) + SEAM * scale - scale.px()
 }

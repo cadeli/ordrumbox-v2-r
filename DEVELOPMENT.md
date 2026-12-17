@@ -674,7 +674,7 @@ Tracks can send to two shared returns, a tape echo and a spring reverb (`ordrumb
 and pan; each return is a `Strip` with a `dry` level of 0 (a new strip setting, 1 by default: the strips play as
 before). The returns' settings are `settings.returns` (`ReturnSettings`), the echo's time in beats at the tempo of the
 pass playing. With every send at 0 the returns stay silent: no snapshot changed. The MIDI controls list has the echo's
-feedback after the master volume, then six controls a track (`session_scenarios/midi_sync.rs` moved its indices).
+feedback after the master volume, then six controls a track (`session_scenarios/midi_in.rs` moved its indices).
 The sends, the returns and the master bus are set in a main view of their own, the mixer (F12, View > Mixer, the
 **MIX** button: `mixer.rs`, `session_mixer.rs`): a strip a track (sends, pan, mute, solo, a fader and a meter),
 the echo's and the reverb's, the master's. It replaces the master strip along the bottom of the window (gone,

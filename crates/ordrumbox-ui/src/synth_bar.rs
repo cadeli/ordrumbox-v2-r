@@ -2,6 +2,7 @@
 //! buttons (delete, new, duplicate, revert, tags, export, import), and the
 //! list of the cards to fold or unfold.
 
+use crate::editors::Choice;
 use crate::panel::{Id, Item, Kind, Rect};
 use crate::scale::Scale;
 
@@ -64,13 +65,8 @@ impl Bar {
 
 /// The bar's items for preset `current` of `presets`.
 pub fn push_bar(items: &mut Vec<Item>, (presets, current): (&[String], &str), bar: &Bar) {
-    let values = presets.to_vec();
-    let selected = presets.iter().position(|p| p == current).unwrap_or(0);
-    items.push(Item::new(
-        Some(Id::SynthPreset),
-        bar.preset,
-        Kind::Select { values: values.clone(), labels: values, selected },
-    ));
+    let preset = Choice::select(presets.to_vec(), current).kind();
+    items.push(Item::new(Some(Id::SynthPreset), bar.preset, preset));
     for ((id, label, _), rect) in BUTTONS.iter().zip(bar.buttons) {
         items.push(Item::new(Some(Id::SynthButton(*id)), rect, Kind::Button { label: (*label).into(), on: false }));
     }

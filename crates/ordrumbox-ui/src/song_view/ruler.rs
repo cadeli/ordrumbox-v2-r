@@ -6,7 +6,9 @@
 use super::draw::Page;
 use super::*;
 use ordrumbox_core::automation::{STEPS_PER_BEAT, STEPS_PER_MEASURE};
-use ordrumbox_core::song::BEATS_PER_MEASURE;
+use ordrumbox_core::song::{BEATS_PER_MEASURE, MAX_LOADED_MEASURES};
+
+use crate::font;
 
 /// What the ruler shows inside a measure, from the least to the most: each
 /// level shows what the ones before it show.
@@ -37,7 +39,7 @@ impl SongLayout {
         let beat = self.measure_width() / BEATS_PER_MEASURE as i32;
         let step = self.measure_width() / STEPS_PER_MEASURE as i32;
         // The widest number: the last beat's of the last measure a song can have.
-        let widest = format!("{}.{BEATS_PER_MEASURE}", ordrumbox_core::song::MAX_LOADED_MEASURES);
+        let widest = format!("{MAX_LOADED_MEASURES}.{BEATS_PER_MEASURE}");
         let beat_number = text_width(&widest, s) + 2 * NUMBER_PAD * s;
         if beat >= beat_number {
             RulerDetail::BeatNumbers
@@ -105,7 +107,7 @@ fn draw_ticks(canvas: &mut Canvas, layout: &SongLayout, page: &Page, detail: Rul
 /// tick, none over another.
 fn draw_numbers(canvas: &mut Canvas, layout: &SongLayout, page: &Page, detail: RulerDetail) {
     let s = layout.scale;
-    let y = layout.ruler_top() + (HEADER_HEIGHT * s - crate::font::SIZE * s) / 2;
+    let y = font::line_top(layout.ruler_top(), HEADER_HEIGHT * s, s);
     let end = layout.body_left() + page.body_w;
     let label_step = layout.label_step(page.grid_measures);
     let mut free_from = i32::MIN;

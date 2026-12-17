@@ -11,12 +11,13 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use ordrumbox_core::Library;
+use ordrumbox_test_support::scratch_dir;
 
 use super::Session;
 use crate::kits::KitSet;
 use crate::menu::LibraryState;
+use crate::store;
 use crate::view::Spot;
-use ordrumbox_test_support::scratch_dir;
 
 const DEMO: &str = r#"{"patterns":[{"name":"demo","tracks":[{"name":"KICK","notes":[{}]}]}]}"#;
 
@@ -49,12 +50,6 @@ fn wait_save_delay(session: &mut Session) {
     session.saving.library.expire();
 }
 
-fn temporary(path: &Path) -> PathBuf {
-    let mut name = path.as_os_str().to_owned();
-    name.push(".tmp");
-    PathBuf::from(name)
-}
-
 #[test]
 fn a_library_file_that_cannot_be_read_is_never_written_over() {
     let path = library_file("unreadable");
@@ -75,7 +70,7 @@ fn a_library_file_that_cannot_be_read_is_never_written_over() {
     assert!(s.message.starts_with("not saved"), "{}", s.message);
     s.save_if_changed();
     assert_eq!(fs::read_to_string(&path).unwrap(), broken);
-    assert!(!temporary(&path).exists());
+    assert!(!store::temporary_of(&path).exists());
     fs::remove_dir_all(path.parent().unwrap()).unwrap();
 }
 
@@ -102,7 +97,7 @@ fn an_edit_is_saved_a_moment_later_and_read_at_the_next_start() {
     wait_save_delay(&mut s);
     assert_eq!(s.autosave(), None);
     assert!(path.exists());
-    assert!(!temporary(&path).exists());
+    assert!(!store::temporary_of(&path).exists());
     assert_eq!(s.library_state(), LibraryState::Saved);
     assert!(!s.window_title().contains('•'), "{}", s.window_title());
     assert!(!s.message.contains("library.json"), "saved without a word: {}", s.message);
@@ -134,7 +129,7 @@ fn a_save_that_fails_is_reported_and_done_later() {
     let path = library_file("failing");
     let mut s = start(&path);
     // A temporary file left by a save that did not finish.
-    fs::write(temporary(&path), "half a fi").unwrap();
+    fs::write(store::temporary_of(&path), "half a fi").unwrap();
     // A folder where the file goes: the save cannot replace it.
     fs::create_dir(&path).unwrap();
 
@@ -155,7 +150,7 @@ fn a_save_that_fails_is_reported_and_done_later() {
     assert_eq!(s.message, "library saved");
     assert_eq!(s.library_state(), LibraryState::Saved);
     assert_eq!(fs::read_to_string(&path).unwrap(), s.editor.library().to_file_text());
-    assert!(!temporary(&path).exists());
+    assert!(!store::temporary_of(&path).exists());
     assert_eq!(start(&path).pattern().unwrap().tracks[0].notes.len(), 2);
     fs::remove_dir_all(path.parent().unwrap()).unwrap();
 }

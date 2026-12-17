@@ -192,7 +192,7 @@ mod tests {
                 {"name":"BASS","pitch":-12,"beatCount":8,"notes":[{"beat":1,"pitch":3}]}]}]}"#,
         )
         .unwrap();
-        let mut s = Session::new(library, crate::kits::KitSet::empty(), Vec::new());
+        let mut s = Session::for_tests(library);
         s.set_size(SIZE);
         if roll {
             s.select_roll_track(1);

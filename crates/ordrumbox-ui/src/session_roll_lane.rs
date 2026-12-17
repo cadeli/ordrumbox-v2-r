@@ -49,14 +49,25 @@ impl Session {
         notes.get(index).map(|&(n, _)| n)
     }
 
+    /// The piano roll's lane in a `size` window, its track, the setting it
+    /// shows and the step at `(x, y)` on it.
+    fn roll_lane_step_at(
+        &self,
+        size: (i32, i32, Scale),
+        x: i32,
+        y: i32,
+    ) -> Option<(LaneGeometry, usize, &'static Prop, i64)> {
+        let (geometry, t) = self.roll_lane(&self.roll_layout(size))?;
+        let prop = self.lane_prop()?;
+        let step = geometry.step_at(x, y)?;
+        Some((geometry, t, prop, step))
+    }
+
     /// A press at `(x, y)` on the piano roll's lane: the note of the bar
     /// pressed takes the value pressed, and a drag begins; whether it was the
     /// lane's.
     pub(super) fn roll_lane_press(&mut self, size: (i32, i32, Scale), x: i32, y: i32) -> bool {
-        let layout = self.roll_layout(size);
-        let Some((geometry, t)) = self.roll_lane(&layout) else { return false };
-        let Some(prop) = self.lane_prop() else { return false };
-        let Some(step) = geometry.step_at(x, y) else { return false };
+        let Some((geometry, t, prop, step)) = self.roll_lane_step_at(size, x, y) else { return false };
         let Some(note) = self.roll_lane_note(t, prop, step, &geometry, x) else { return false };
         let value = lane_value(prop, geometry.fraction(y));
         self.editor.start_gesture();
@@ -98,10 +109,7 @@ impl Session {
     /// A right press at `(x, y)` on the piano roll's lane: the lane's menu
     /// opens; whether it was the lane's.
     pub(super) fn roll_lane_menu(&mut self, size: (i32, i32, Scale), x: i32, y: i32) -> bool {
-        let layout = self.roll_layout(size);
-        let Some((geometry, t)) = self.roll_lane(&layout) else { return false };
-        let Some(prop) = self.lane_prop() else { return false };
-        let Some(step) = geometry.step_at(x, y) else { return false };
+        let Some((_, t, prop, step)) = self.roll_lane_step_at(size, x, y) else { return false };
         self.open_lane_menu(t, prop, step, x, y);
         true
     }
@@ -140,18 +148,18 @@ impl Session {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::kits::KitSet;
     use crate::panel::Id;
     use crate::piano_roll::RollSpot;
     use crate::test_support::{SIZE, choose, click};
     use crate::ui_input::Button;
+    use crate::view::MIN_LANE;
     use ordrumbox_core::Library;
 
     /// A pattern in the piano roll, two notes on its first step and one on its second.
     fn session() -> Session {
         let json = r#"{"patterns":[{"name":"p","beatCount":8,"tracks":[{"name":"KICK","notes":[
             {"beat":0,"pitch":0},{"beat":0,"pitch":7},{"beat":1,"pitch":0}]}]}]}"#;
-        let mut s = Session::new(Library::parse(json).unwrap().0, KitSet::empty(), Vec::new());
+        let mut s = Session::for_tests(Library::parse(json).unwrap().0);
         s.set_size(SIZE);
         s.toggle_piano_roll();
         s
@@ -179,7 +187,7 @@ mod tests {
         let s = session();
         let layout = s.roll_layout(SIZE);
         assert!(layout.lane.y >= layout.bar.bottom(), "under the bar");
-        assert_eq!(layout.lane.h, crate::view::MIN_LANE * SIZE.2);
+        assert_eq!(layout.lane.h, MIN_LANE * SIZE.2);
         assert!(layout.lane_edge.bottom() == layout.lane.y);
         let view = s.roll_view(&layout).unwrap();
         let (x, y) = bar(&s, 0, 2, 0.5);

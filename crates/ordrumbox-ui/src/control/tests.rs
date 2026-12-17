@@ -1,3 +1,6 @@
+//! Tests of the controls: drags, keys, typed values and the texts shown, by
+//! tables (`data.rs`) and by properties over every range.
+
 use super::*;
 
 mod data;
@@ -13,6 +16,8 @@ fn on_grid(spec: &Spec, value: f64, step: f64) -> bool {
 fn starts(spec: &Spec) -> [f64; 4] {
     [spec.min, spec.max, (spec.min + spec.max) / 2.0, spec.min + 0.137 * (spec.max - spec.min)]
 }
+
+/// Drags swept by the properties, pixels (up is negative).
 const DYS: [f64; 13] = [-250.0, -120.0, -37.0, -5.0, -1.0, 0.0, 1.0, 3.0, 7.0, 50.0, 133.0, 250.0, 400.0];
 
 #[test]
@@ -86,8 +91,8 @@ fn a_key_moves_its_way() {
 fn a_stepper_keeps_to_whole_steps() {
     let s = Spec::stepper(1.0, 16.0, 1.0, 1.0);
     assert_eq!([false, true].map(|fine| s.nudge(4.0, true, Stride::held(fine, false))), [5.0, 5.0]);
-    assert_eq!(s.nudge(1.0, false, Stride::held(false, false)), 1.0);
-    assert_eq!(s.nudge(10.0, true, Stride::held(false, true)), 16.0);
+    assert_eq!(s.nudge(1.0, false, Stride::Normal), 1.0);
+    assert_eq!(s.nudge(10.0, true, Stride::Coarse), 16.0);
     assert_eq!([3.4, 0.0, 20.0].map(|n| s.typed(n)), [3.0, 1.0, 16.0]);
 }
 
@@ -127,7 +132,7 @@ fn a_format_gives_its_text() {
 }
 
 #[test]
-fn formats() {
+fn each_format_writes_its_value() {
     assert_eq!(Format::TwoDecimals.text(0.505), "0.51");
     assert_eq!(Format::TwoDecimals.text(1.0), "1");
     assert_eq!(Format::Freq.text(999.4), "999Hz");
@@ -146,12 +151,12 @@ fn formats() {
 #[test]
 fn knob_drag_and_keys() {
     let pan = Spec::knob(-1.0, 1.0, 0.01, 0.0);
-    assert_eq!(pan.drag(0.0, 100.0, Stride::held(false, false)), 1.0);
-    assert_eq!(pan.drag(0.0, 10.0, Stride::held(true, false)), 0.01);
-    assert_eq!(pan.nudge(0.5, false, Stride::held(false, true)), 0.4);
+    assert_eq!(pan.drag(0.0, 100.0, Stride::Normal), 1.0);
+    assert_eq!(pan.drag(0.0, 10.0, Stride::Fine), 0.01);
+    assert_eq!(pan.nudge(0.5, false, Stride::Coarse), 0.4);
     let decay = Spec::knob(20.0, 5000.0, 10.0, 500.0).log();
     assert!((decay.fraction(20.0)).abs() < 1e-12 && (decay.fraction(5000.0) - 1.0).abs() < 1e-12);
-    assert_eq!(decay.drag(500.0, -1000.0, Stride::held(false, false)), 20.0);
+    assert_eq!(decay.drag(500.0, -1000.0, Stride::Normal), 20.0);
     let linear = Spec::knob(0.0, 10.0, 1.0, 0.0).log();
     assert_eq!(linear.fraction(5.0), 0.5); // log needs min > 0
 }
@@ -162,19 +167,15 @@ fn slider_grid() {
     assert_eq!(s.slider_at(0.0), 1.0);
     assert_eq!(s.slider_at(0.5), 5.0);
     assert_eq!(s.slider_at(2.0), 8.0);
-    assert_eq!(s.nudge(8.0, true, Stride::held(false, false)), 8.0);
-    assert_eq!(s.nudge(4.0, true, Stride::held(true, false)), 4.1);
+    assert_eq!(s.nudge(8.0, true, Stride::Normal), 8.0);
+    assert_eq!(s.nudge(4.0, true, Stride::Fine), 4.1);
     assert_eq!(s.typed(99.0), 8.0);
     assert_eq!(s.slider_fine(4.0, 0.6), 4.4);
     // One grid from the minimum, whatever the gesture: 0.707, 0.717...
-    let q = Spec::slider(0.707, 18.707, 0.01, 0.707);
-    assert_eq!(q.slider_at(0.013 / 18.0), 0.717);
+    let q_slider = Spec { style: Style::Slider, ..Q };
+    assert_eq!(q_slider.slider_at(0.013 / 18.0), 0.717);
     assert_eq!(
-        [
-            Q.typed(0.72),
-            Q.drag(0.707, 1.0, Stride::held(false, false)),
-            Q.nudge(0.707, true, Stride::held(false, false))
-        ],
+        [Q.typed(0.72), Q.drag(0.707, 1.0, Stride::Normal), Q.nudge(0.707, true, Stride::Normal)],
         [0.717, 0.797, 0.717]
     );
 }

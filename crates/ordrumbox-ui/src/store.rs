@@ -356,13 +356,20 @@ enum Access {
 }
 
 /// What [`write_atomic`] and [`write_private`] do.
+/// The file [`write_atomic`] writes before it takes the place of `path`:
+/// `<path>.tmp`, beside it.
+#[must_use]
+pub fn temporary_of(path: &Path) -> PathBuf {
+    let mut temporary = path.as_os_str().to_owned();
+    temporary.push(".tmp");
+    PathBuf::from(temporary)
+}
+
 fn write_through(path: &Path, contents: &[u8], access: Access) -> io::Result<()> {
     if let Some(dir) = path.parent() {
         fs::create_dir_all(dir)?;
     }
-    let mut temporary = path.as_os_str().to_owned();
-    temporary.push(".tmp");
-    let temporary = PathBuf::from(temporary);
+    let temporary = temporary_of(path);
     let written = write_synced(&temporary, contents, access).and_then(|()| fs::rename(&temporary, path));
     written.map_err(|error| match fs::remove_file(&temporary) {
         Ok(()) => error,

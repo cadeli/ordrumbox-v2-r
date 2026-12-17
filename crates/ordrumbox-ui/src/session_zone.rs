@@ -202,7 +202,6 @@ pub(super) fn beats_label(start_units: i64, end_units: i64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::kits::KitSet;
     use crate::menu::Command;
     use crate::ui::Ui;
     use crate::ui_input::{Button, Key, KeyEvent, Modifiers};
@@ -220,7 +219,7 @@ mod tests {
                 {"name":"HAT"}]}]}"#,
         )
         .unwrap();
-        let mut session = Session::new(library, KitSet::empty(), Vec::new());
+        let mut session = Session::for_tests(library);
         session.set_size(SIZE);
         session
     }

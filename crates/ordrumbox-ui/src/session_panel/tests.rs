@@ -1,7 +1,6 @@
 use super::super::{OverlayKey, PlayMode};
 use super::*;
 use crate::canvas::Canvas;
-use crate::kits::KitSet;
 use crate::menu::Command;
 use crate::panel::{self, GenerationTab, ViewButton};
 use crate::track_state::TrackState;
@@ -73,7 +72,7 @@ fn session() -> Session {
         r#"{"patterns":[{"name":"p","bpm":100,"beatCount":4,"tracks":[{"name":"KICK","notes":[{}]},{"name":"SNARE"}]}]}"#,
     )
     .unwrap();
-    let mut session = Session::new(library, KitSet::empty(), Vec::new());
+    let mut session = Session::for_tests(library);
     session.set_size(SIZE);
     session
 }
@@ -114,7 +113,7 @@ fn a_synth_track_shows_none_as_its_sample() {
         r#"{"patterns":[{"name":"p","tracks":[{"name":"BASS","useSynth":true,"synthPreset":"b"},{"name":"KICK"}]}]}"#,
     )
     .unwrap();
-    let s = Session::new(library, KitSet::empty(), Vec::new());
+    let s = Session::for_tests(library);
     let shown = |t| s.track_view(t).map(|v| v.samples.labels[v.samples.selected].clone());
     assert_eq!(shown(0).as_deref(), Some("none"));
     assert_eq!(shown(1).as_deref(), Some("— no samples —"));
@@ -126,7 +125,7 @@ fn every_track_editor_tab_fits_the_smallest_window() {
         r#"{"patterns":[{"name":"p","beatCount":4,"tracks":[{"name":"KICK","notes":[{}]},{"name":"SNARE","autoMode":true}]}]}"#,
     )
     .unwrap();
-    let mut s = Session::new(library, KitSet::empty(), Vec::new());
+    let mut s = Session::for_tests(library);
     s.status = vec!["a status line".into()];
     let mut tallest = 0;
     for scale in (Scale::ONE.quarters()..=Scale::MAX.quarters()).map(Scale::from_quarters) {
@@ -415,7 +414,7 @@ fn an_empty_style_in_the_file_regenerates_in_the_header_s_style() {
     let (library, _) =
         Library::parse(r#"{"patterns":[{"name":"p","autoGenre":"","tracks":[{"name":"KICK"},{"name":"SNARE"}]}]}"#)
             .unwrap();
-    let mut s = Session::new(library, KitSet::empty(), Vec::new());
+    let mut s = Session::for_tests(library);
     s.generators.styles = factory_styles();
     s.generators.style = Some("reggae".to_owned());
     s.regenerate_pattern();
@@ -495,7 +494,7 @@ fn the_grid_names_what_each_track_plays() {
             {"name":"X","autoAssign":false,"samplePath":"real/x.wav"}]}]}"#,
     )
     .unwrap();
-    let s = Session::new(library, KitSet::empty(), Vec::new());
+    let s = Session::for_tests(library);
     // No samples loaded: nothing for the kick, the preset, the sample set by hand.
     let labels: Vec<String> = (0..3).map(|t| s.track_sound_label(t)).collect();
     assert_eq!(labels, ["no sound", "synth BASS5", "real/x.wav"]);
