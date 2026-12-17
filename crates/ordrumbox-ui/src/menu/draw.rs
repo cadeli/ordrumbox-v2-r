@@ -217,7 +217,7 @@ pub fn draw(canvas: &mut Canvas, menus: &[Menu], open: Option<Open>, scale: Scal
     let panel = MenuPanel::new(menus, open, scale);
     let Rect { x: px, y: py, w: width, h: height } = panel.rect;
     canvas.fill_rect(px, py, width, height, theme::line());
-    canvas.fill_rect(px + scale.px(), py, width - 2 * scale.px(), height - scale.px(), theme::panel_2());
+    canvas.fill_rect(px + scale.px(), py, width - 2 * scale, height - scale.px(), theme::panel_2());
     for (i, (item, row)) in menus[open.menu].items.iter().zip(&panel.rows).enumerate() {
         match item {
             Item::Separator => {
@@ -243,7 +243,7 @@ fn draw_command(
     scale: Scale,
 ) {
     if is_hovered && enabled {
-        canvas.fill_rect(row.x + scale.px(), row.y, row.w - 2 * scale.px(), row.h, theme::highlight());
+        canvas.fill_rect(row.x + scale.px(), row.y, row.w - 2 * scale, row.h, theme::highlight());
     }
     let ty = row.text_top(scale);
     if let Some(on) = checked {
