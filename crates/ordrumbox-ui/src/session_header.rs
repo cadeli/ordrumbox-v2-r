@@ -342,7 +342,7 @@ mod tests {
     fn the_song_view_badges_its_cards_and_the_play_card_says_the_mode() {
         let mut s = session();
         let c = view::header_controls(SIZE.2);
-        assert!(s.song_view_open() && !s.is_song_mode());
+        assert!(s.is_song_view_open() && !s.is_song_mode());
         assert_eq!(band_words(&s, c.card(HeaderCard::Transport)), ["PLAY", "PATT"]);
         assert_eq!(band_words(&s, c.card(HeaderCard::Pattern)), [view::SONG_BADGE]);
         assert_eq!(band_words(&s, c.card(HeaderCard::Spectrum)), [view::SPECTRUM_TITLE]);

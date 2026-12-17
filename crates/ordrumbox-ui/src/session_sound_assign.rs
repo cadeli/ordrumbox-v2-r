@@ -20,7 +20,7 @@ impl Session {
             Command::RandomSamples => Self::assign_random_samples,
             _ => return false,
         };
-        if !self.song_view_open() {
+        if !self.is_song_view_open() {
             assign(self, &[self.pattern_index]);
             return true;
         }
@@ -53,7 +53,7 @@ impl Session {
         }
         let keys: Vec<String> = self.synths.presets.keys().into_iter().map(str::to_owned).collect();
         if keys.is_empty() {
-            self.message = "No synth presets loaded".into();
+            self.message = "no synth presets loaded".into();
             return;
         }
         let (rng, synths) = (&mut self.generators.rng, &self.synths.presets);
@@ -71,7 +71,7 @@ impl Session {
             SoundChoice::Synth(Some(key)).updates()
         });
         if !changed {
-            self.message = "Every track already plays its synth preset".into();
+            self.message = "every track already plays its synth preset".into();
             return;
         }
         self.edited();
@@ -93,7 +93,7 @@ impl Session {
         if changed {
             self.edited();
         }
-        self.message = "Every track on Auto sample".into();
+        self.message = "every track on Auto sample".into();
     }
 
     /// K: a random sample, of any kit, on every track of patterns `patterns`.
@@ -106,7 +106,7 @@ impl Session {
         paths.sort_unstable();
         paths.dedup();
         if paths.is_empty() {
-            self.message = "No samples loaded".into();
+            self.message = "no samples loaded".into();
             return;
         }
         let rng = &mut self.generators.rng;
@@ -116,7 +116,7 @@ impl Session {
         if changed {
             self.edited();
         }
-        self.message = "Random samples assigned".into();
+        self.message = "random samples assigned".into();
     }
 }
 

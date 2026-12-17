@@ -67,7 +67,7 @@ impl Session {
             is_note_editor_shown: self.chrome.panes.is_shown(EditorPane::Note),
             is_grid_shown: self.is_grid_shown(),
             shows_toasts: !self.flash.is_hidden,
-            is_song_view_open: self.song_view_open(),
+            is_song_view_open: self.is_song_view_open(),
             is_piano_roll_open: self.piano_roll_open(),
             is_synth_open: self.synth_open(),
             is_mixer_open: self.mixer_open(),
@@ -148,7 +148,7 @@ impl Session {
         use Command as C;
         self.chrome.menu = None;
         // In the song panel, the Edit menu's selection and clipboard are the clips'.
-        if self.song_view_open() && self.run_clip_command(command) {
+        if self.is_song_view_open() && self.run_clip_command(command) {
             return;
         }
         if self.run_sound_command(command) {

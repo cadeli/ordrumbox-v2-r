@@ -120,21 +120,27 @@ impl KitSet {
         store::save_kits(path, &self.kits).map_err(|e| store::failed("kits not saved", path, e))
     }
 
+    /// The audio of sample `url`, if loaded.
+    #[must_use]
     pub fn buffer(&self, url: &str) -> Option<&Arc<SampleBuffer>> {
         self.buffers.get(url)
     }
 
     /// The file sample `url` plays from; `None` without sample folders (tests).
+    #[must_use]
     pub fn file(&self, url: &str) -> Option<PathBuf> {
         self.sources.as_ref()?.file(url)
     }
 
     /// The kits, in order. They change through the methods below, which keep
     /// the audio and the files with them.
+    #[must_use]
     pub fn kits(&self) -> &[Kit] {
         &self.kits
     }
 
+    /// Sample `sample` of kit `kit`.
+    #[must_use]
     pub fn sample(&self, kit: usize, sample: usize) -> Option<&KitSample> {
         self.kits.get(kit)?.samples.get(sample)
     }

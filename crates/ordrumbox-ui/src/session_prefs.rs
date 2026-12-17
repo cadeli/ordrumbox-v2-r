@@ -15,7 +15,7 @@ use super::session_offers::Offers;
 use super::session_overlay::Overlay;
 use super::session_types::{OverlayKey, RowKey};
 use super::session_user_data::NO_USER_FOLDER;
-use crate::audio_output::{DEVICE_KEY, DeviceList, chosen_device};
+use crate::audio_output::{DEVICE_KEY, NameList, chosen_device};
 use crate::midi_settings::{CLOCK_IN_KEY, CLOCK_OUT_KEY, MIDI_KEY, MIDI_OUT_KEY, MidiPort, MidiSettings};
 use crate::scale::Scale;
 use crate::store;
@@ -313,7 +313,7 @@ impl Session {
 
 /// The names `list` gives, as choices (value and label); none when the
 /// program offers no list, or when it fails, the failure pushed on `unlisted`.
-fn listed(list: Option<DeviceList>, unlisted: &mut Vec<String>) -> Vec<(String, String)> {
+fn listed(list: Option<NameList>, unlisted: &mut Vec<String>) -> Vec<(String, String)> {
     match list.map(|list| list()) {
         Some(Ok(names)) => names.into_iter().map(|name| (name.clone(), name)).collect(),
         Some(Err(e)) => {

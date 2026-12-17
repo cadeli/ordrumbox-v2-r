@@ -661,10 +661,10 @@ mod tests {
         s.roll_click(SIZE, x, y, Button::Right);
         choose(&mut s, 2); // Add major chord
         assert_eq!(&notes(&s)[1..], [(0, 0, 0.0, 0.8), (0, 0, 4.0, 0.8), (0, 0, 7.0, 0.8)]);
-        assert_eq!(s.message, "Added major chord (3 notes) - BASS @ beat 1.1");
+        assert_eq!(s.message, "added major chord (3 notes) on BASS at beat 1.1");
         s.roll_click(SIZE, x, y, Button::Right);
         choose(&mut s, 2);
-        assert_eq!(s.message, "Chord already present");
+        assert_eq!(s.message, "chord already present");
         // The keyboard at C3 (the track's 0): I-V-vi-IV over 8 beats.
         let layout = s.roll_layout(SIZE);
         s.roll_click(SIZE, layout.keys.x + 4, y, Button::Right);

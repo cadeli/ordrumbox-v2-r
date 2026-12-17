@@ -79,14 +79,14 @@ impl Session {
         let (nearest, late_steps) = playhead_step(position.frame, position.frames, total_steps);
         let (beat, step) = beat_and_step(in_loop(nearest, track, pattern_ticks(pattern)), steps_per_beat);
         if track.notes.iter().any(|n| n.is_at(beat, step) && n.pitch == pitch) {
-            self.message = format!("{} @ {}: a note is there already", track.name, beat_label(beat, step));
+            self.message = format!("{} at {}: a note is there already", track.name, beat_label(beat, step));
             return;
         }
         let name = track.name.clone();
         let shift_steps = if self.transport.keeps_record_timing { late_steps } else { 0.0 };
         if self.editor.add_note_played(p, t, beat, step, Played { pitch, velocity, shift_steps }).is_some() {
             self.edited();
-            self.message = format!("recorded {name} @ {}", beat_label(beat, step));
+            self.message = format!("recorded {name} at {}", beat_label(beat, step));
         }
     }
 }

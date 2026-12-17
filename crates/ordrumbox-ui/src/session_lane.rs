@@ -216,8 +216,8 @@ impl Session {
             .filter(|(_, note)| only.is_none_or(|at| absolute_step(note.beat, note.step, steps_per_beat) == at))
             .map(|(n, _)| (n, default))
             .collect();
-        let description = format!("Reset note {} on {}", prop.label.to_lowercase(), track.name);
         let label = prop.label.to_lowercase();
+        let description = format!("Reset note {label} on {}", track.name);
         if self.editor.set_note_values(self.pattern_index, t, prop.key, &values, &description, UndoStep::Own) {
             self.edited();
             self.message = format!("{label} reset on {}", count_label(values.len(), "note"));
@@ -237,7 +237,7 @@ impl Session {
             .enumerate()
             .filter_map(|(n, note)| {
                 let step = absolute_step(note.beat, note.step, steps_per_beat);
-                (low..=high).contains(&step).then(|| (n, lane_setting(prop, between(from, to, step, prop))))
+                (low..=high).contains(&step).then(|| (n, lane_setting(prop, between(prop, from, to, step))))
             })
             .collect();
         if values.is_empty() {
@@ -291,7 +291,7 @@ fn snap(prop: &Prop, value: f64) -> f64 {
 }
 
 /// The value at `step` on the line from `from` to `to` (step, value).
-fn between(from: (i64, f64), to: (i64, f64), step: i64, prop: &Prop) -> f64 {
+fn between(prop: &Prop, from: (i64, f64), to: (i64, f64), step: i64) -> f64 {
     if from.0 == to.0 {
         return to.1;
     }

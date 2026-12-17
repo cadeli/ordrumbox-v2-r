@@ -209,7 +209,10 @@ impl Ui {
             // A second click on a clip: its pattern, not what its menu would do.
             return (button == Button::Left && s.song_double_click(size, x, y))
                 || s.mouse_down(size, x, y, button, shift)
-                || (button == Button::Right && !menus_open && s.song_view_open() && s.song_click(size, x, y, button))
+                || (button == Button::Right
+                    && !menus_open
+                    && s.is_song_view_open()
+                    && s.song_click(size, x, y, button))
                 || (button == Button::Right && !menus_open && s.piano_roll_open() && s.roll_click(size, x, y, button))
                 || (button == Button::Right && !menus_open && s.pattern_ruler_menu(size, x, y))
                 || (button == Button::Right && !menus_open && s.grid_lane_menu(size, x, y))
@@ -247,7 +250,7 @@ impl Ui {
         let (shift, control) = (self.modifiers.shift, self.modifiers.command());
         let size = self.size();
         let s = &mut self.session;
-        if s.song_view_open() {
+        if s.is_song_view_open() {
             return if shift { s.song_shift_click(size, x, y) } else { s.song_click(size, x, y, Button::Left) };
         }
         if s.piano_roll_open() {

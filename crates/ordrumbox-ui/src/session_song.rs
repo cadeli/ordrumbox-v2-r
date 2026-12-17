@@ -1,30 +1,33 @@
 //! The session's side of the song panel: its state, opening it (which
-//! chooses the song mode), the song select, its buttons and the cursor — Space plays the song while the song mode is chosen. Its
-//! widgets are in `session_song_cards.rs`.
+//! chooses the song mode), the song select, its buttons and the cursor;
+//! Space plays the song while the song mode is chosen. Its widgets are in
+//! `session_song_cards.rs`.
 //!
-//! Projects are saved to `songs/` in the user data folder and, with Save as and Export, to a folder picked, as `.odbox` files.
+//! Projects are saved to `songs/` in the user data folder and, with Save as
+//! and Export, to a folder picked, as `.odbox` files.
 //!
 //! The mouse is in `session_song_mouse.rs`, the menus and the edits they
-//! lead to in `session_song_menu.rs`, project files in `session_project_files.rs`.
+//! lead to in `session_song_menu.rs`, project files in
+//! `session_project_files.rs`.
 
-use crate::gesture::LastClick;
-use crate::scale::Scale;
-use crate::theme;
-use ordrumbox_core::Song;
 use ordrumbox_core::automation::AutomationLane;
 use ordrumbox_core::json::Value;
+use ordrumbox_core::{Song, SongClip};
+use ordrumbox_engine::Mode;
 
 use super::Session;
 use super::session_panel::PanelLayout;
-use super::session_song_automation::LanePaint;
+use super::session_song_automation::{LanePaint, LaneResize};
 use super::session_song_loop::LoopDrag;
+use super::session_song_value::LanePress;
 use super::session_song_zoom::BarDrag;
 use super::session_types::{MainEditor, Workspace};
-use crate::panel::Id;
-use crate::panel::{Item, Kind, Rect};
+use crate::gesture::LastClick;
+use crate::panel::{Id, Item, Kind, Rect};
+use crate::scale::Scale;
 use crate::song_button::SongButton;
 use crate::song_view::{self, MeasureZoom, Row, SongLayout, SongSpot, SongView};
-use ordrumbox_engine::Mode;
+use crate::theme;
 
 /// The message of Delete without a song.
 const NO_SONG_TO_REMOVE: &str = "no song to remove";
@@ -53,7 +56,7 @@ pub(super) struct SongDrag {
     pub(super) x: i32,
     pub(super) y: i32,
     /// The pointer has really moved: this is no longer a click.
-    pub(super) started: bool,
+    pub(super) is_started: bool,
     /// Shift is held: a clip's end moves by beats.
     pub(super) is_fine: bool,
     /// What it was pressed on; another edit or song cancels the drag.
@@ -84,18 +87,18 @@ pub(super) struct SongPanel {
     /// The clips selected before a lasso held with Shift (`session_song_lasso.rs`).
     pub(super) lasso_base: Vec<usize>,
     /// A lane pressed with the right button, not dragged yet (`session_song_value.rs`).
-    pub(super) lane_press: Option<super::session_song_value::LanePress>,
+    pub(super) lane_press: Option<LanePress>,
     /// The ruler pressed: the song's loop set or moved (`session_song_loop.rs`).
     pub(super) loop_drag: Option<LoopDrag>,
-    /// An automation lane's bottom edge held, and the undo key of the drag.
-    pub(super) lane_resize: Option<(usize, String)>,
+    /// An automation lane's bottom edge held.
+    pub(super) lane_resize: Option<LaneResize>,
     /// What of the panel is under the pointer: drawn lighter, with the mark of its menu.
     pub(super) hovered: Option<SongSpot>,
     /// The clips selected, each by its pattern and its first measure
     /// (`session_song_clip.rs`).
     pub(super) selected_clips: Vec<(String, u32)>,
     /// The clips copied, their starts counted from the first one's.
-    pub(super) clipboard: Vec<ordrumbox_core::SongClip>,
+    pub(super) clipboard: Vec<SongClip>,
     /// The cell of the bare grid last pressed and when, for double-clicks.
     pub(super) last_cell_click: LastClick<(usize, u32)>,
 }
@@ -182,7 +185,7 @@ impl Session {
     // ─── State ───────────────────────────────────────────────────────────────
 
     /// The song panel is shown (the kit editor opens over it).
-    pub fn song_view_open(&self) -> bool {
+    pub fn is_song_view_open(&self) -> bool {
         self.main_editor() == MainEditor::Song
     }
 
@@ -193,10 +196,10 @@ impl Session {
         if self.workspace == Workspace::Song {
             return self.set_workspace(Workspace::Grid);
         }
-        let is_pattern_playing = self.is_playing() && !self.song_playing();
+        let is_pattern_playing = self.is_playing() && !self.is_song_playing();
         self.set_workspace(Workspace::Song);
         if is_pattern_playing {
-            self.message = "The pattern plays on: the SONG switch (top left) plays the song".into();
+            self.message = "the pattern plays on: the SONG switch (top left) plays the song".into();
         }
     }
 
@@ -224,7 +227,7 @@ impl Session {
     }
 
     /// The song playing now, if the selected one plays.
-    pub(super) fn song_playing(&self) -> bool {
+    pub(super) fn is_song_playing(&self) -> bool {
         self.playback.plays(Mode::Song(self.editor.selected_song()))
     }
 
@@ -233,7 +236,7 @@ impl Session {
     pub(super) fn song_cursor_measure(&self) -> f64 {
         let Some(song) = self.song() else { return 0.0 };
         let measure = match self.playback.tick() {
-            Some(tick) if self.song_playing() => song.measure_at_tick(tick),
+            Some(tick) if self.is_song_playing() => song.measure_at_tick(tick),
             _ => f64::from(self.transport.song_cursor),
         };
         // The last measure starts inside a song that ends inside a measure.
@@ -249,10 +252,16 @@ impl Session {
     /// The rows the song's grid scrolls through: the patterns', the
     /// add-pattern button's, and the automation lanes'.
     pub(super) fn song_grid_rows(&self) -> usize {
+        self.song_grid_rows_of(self.song_rows().len())
+    }
+
+    /// The rows the grid scrolls through, for `row_count` rows of clips: those,
+    /// the row that adds one, the automation lanes'; none without a song.
+    fn song_grid_rows_of(&self, row_count: usize) -> usize {
         if self.song().is_none() {
             return 0;
         }
-        self.song_rows().len() + 1 + self.song_lane_rows()
+        row_count + 1 + self.song_lane_rows()
     }
 
     /// First measure and first row shown (of `row_count`, the rows the grid
@@ -265,7 +274,7 @@ impl Session {
         }
         let visible = layout.visible_measures();
         let last = self.song_measure_total(layout).saturating_sub(visible);
-        let x = if self.song_playing() && !self.song_panel.is_scroll_free {
+        let x = if self.is_song_playing() && !self.song_panel.is_scroll_free {
             (self.song_cursor_measure() as u32 / visible * visible).min(last)
         } else {
             self.song_panel.scroll.0.min(last)
@@ -305,8 +314,8 @@ impl Session {
             song: self.song(),
             rows,
             cursor: self.song_cursor_measure(),
-            playing: self.song_playing(),
-            scroll: self.song_scroll(layout, self.song_grid_rows()),
+            playing: self.is_song_playing(),
+            scroll: self.song_scroll(layout, self.song_grid_rows_of(rows.len())),
             dragged_clips: self.song_dragged_clips(layout, rows.len()),
             resized_clip: self.song_resized_clip(layout, rows.len()),
             row_drop: self.song_row_drop(layout, rows),
@@ -363,7 +372,7 @@ impl Session {
     /// The song select: song `index`.
     /// A song playing switches to it, from the cursor.
     pub(super) fn select_song(&mut self, index: usize) {
-        let playing = self.song_playing();
+        let playing = self.is_song_playing();
         let selected = self.editor.set_selected_song(index);
         self.song_panel.scroll = (0, 0);
         self.song_panel.follow_playhead();
@@ -391,7 +400,7 @@ impl Session {
         if self.editor.remove_song(None) {
             self.song_panel.scroll = (0, 0);
             self.edited();
-            self.message = format!("Removed the song \"{name}\"");
+            self.message = format!("removed the song \"{name}\"");
         } else {
             self.message = NO_SONG_TO_REMOVE.into();
         }
@@ -403,7 +412,7 @@ impl Session {
     /// a song playing goes there at once.
     pub(super) fn set_song_cursor(&mut self, measure: u32) {
         self.transport.song_cursor = measure;
-        if self.song_playing()
+        if self.is_song_playing()
             && let Some(controller) = self.playback.controller_mut()
         {
             controller.jump(self.editor.library(), u64::from(measure));

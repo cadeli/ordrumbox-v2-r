@@ -41,7 +41,7 @@ pub(super) fn on_pattern(
 }
 
 /// Why there is no synth preset to edit, play or export.
-pub(super) const NO_SYNTHS: &str = "No synth presets loaded";
+pub(super) const NO_SYNTHS: &str = "no synth presets loaded";
 
 /// What a WAV export renders.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

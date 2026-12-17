@@ -21,7 +21,7 @@ use ordrumbox_engine::{Mode, PatternLoop};
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum PatternLoopDrag {
     /// A new loop from step `anchor`, pressed at `press_x`; `started` once the pointer has really moved.
-    New { anchor: u32, press_x: i32, started: bool },
+    New { anchor: u32, press_x: i32, is_started: bool },
     /// An end of the loop, moved.
     End(Edge),
 }
@@ -107,7 +107,7 @@ impl Session {
         let anchor = ruler.step_at(x, self.pattern_step_count(&ruler));
         self.transport.loop_drag = Some(match end {
             Some(edge) => PatternLoopDrag::End(edge),
-            None => PatternLoopDrag::New { anchor, press_x: x, started: false },
+            None => PatternLoopDrag::New { anchor, press_x: x, is_started: false },
         });
         true
     }
@@ -121,10 +121,10 @@ impl Session {
         let total = self.pattern().map_or(1, |p| p.beat_count()).unsigned_abs() * TICK;
         let before = self.pattern_loop_marks().map(|m| (m.first, m.end));
         let region = match drag {
-            PatternLoopDrag::New { anchor, press_x, started } => {
-                let started = started || is_drag_start_along(press_x, x);
-                self.transport.loop_drag = Some(PatternLoopDrag::New { anchor, press_x, started });
-                if !started {
+            PatternLoopDrag::New { anchor, press_x, is_started } => {
+                let is_started = is_started || is_drag_start_along(press_x, x);
+                self.transport.loop_drag = Some(PatternLoopDrag::New { anchor, press_x, is_started });
+                if !is_started {
                     return false;
                 }
                 let step = ruler.step_at(x, step_count);
@@ -158,7 +158,7 @@ impl Session {
     /// The ruler released: a click without a drag puts the play cursor on its step.
     pub fn pattern_loop_release(&mut self, size: (i32, i32, Scale)) -> bool {
         let Some(drag) = self.transport.loop_drag.take() else { return false };
-        let PatternLoopDrag::New { anchor, started: false, .. } = drag else { return true };
+        let PatternLoopDrag::New { anchor, is_started: false, .. } = drag else { return true };
         let Some(ruler) = self.pattern_ruler(size) else { return true };
         let tick = step_tick(anchor, ruler.steps_per_beat);
         self.transport.pattern_cursor = self.pattern().map(|p| (p.id.clone(), tick));

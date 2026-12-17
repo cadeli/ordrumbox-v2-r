@@ -214,7 +214,7 @@ impl Session {
 
     /// The track editor of the view shown: the song panel's, or the grid's.
     pub(super) fn track_editor_pane(&self) -> EditorPane {
-        if self.song_view_open() { EditorPane::SongTrack } else { EditorPane::Track }
+        if self.is_song_view_open() { EditorPane::SongTrack } else { EditorPane::Track }
     }
 
     /// The main editor shows the grid: its workspace, the kit editor closed.

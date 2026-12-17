@@ -56,7 +56,7 @@ impl Session {
         match choice.stepped(step) {
             Some(value) => self.select(id, value),
             None if id == Id::Synth => self.message = NO_SYNTHS.into(),
-            None => self.message = "Nothing to choose from.".into(),
+            None => self.message = "nothing to choose from.".into(),
         }
     }
 

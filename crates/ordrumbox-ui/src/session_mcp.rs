@@ -404,7 +404,7 @@ impl Session {
     /// The project written to `path`, stamped `stamp`.
     pub(super) fn mcp_write_project(&mut self, path: &Path, stamp: &str) -> Result<Value, String> {
         store::save_project(path, &self.project_record(stamp)).map_err(|e| format!("{}: {e}", path.display()))?;
-        self.message = format!("Project \"{}\" written to {}", self.project_name(), path.display());
+        self.message = format!("project \"{}\" written to {}", self.project_name(), path.display());
         Ok(exported(path, self.message.clone()))
     }
 

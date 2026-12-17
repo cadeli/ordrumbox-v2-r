@@ -6,8 +6,10 @@ use crate::scale::Scale;
 use ordrumbox_core::arp::ArpDirection;
 use ordrumbox_core::drum_taxonomy::instrument_family;
 use ordrumbox_core::json::Value;
-use ordrumbox_core::{DelayType, FilterType, RetriggerSpacing, Scales, json};
+use ordrumbox_core::note::{MAX_LENGTH_STEPS, MIN_EDIT_LENGTH_STEPS};
+use ordrumbox_core::{DelayType, FilterType, RetriggerSpacing, ReverbType, Scales, json, num};
 use ordrumbox_engine::kit::edit::SampleField;
+use ordrumbox_logic::compose::{Settings, TrackCompose};
 
 /// The track editor's area, at the window's left, and beside the grid.
 const COLUMN: Rect = Rect::new(0, 0, 360, 600);
@@ -46,12 +48,78 @@ fn scales() -> Scales {
     .0
 }
 
+fn settings(hits: f64) -> Settings {
+    Settings {
+        hits_per_measure: hits,
+        complexity: 5.0,
+        // As the test track sets it.
+        syncopation: 70.0,
+        coupling: 0.0,
+        variation: 5.0,
+        style_weight: 100.0,
+    }
+}
+
+fn view(track: &Track) -> TrackView<'_> {
+    TrackView {
+        shape: Shape::default(),
+        track,
+        title: "Track: KICK - real/kick".into(),
+        sample: Some(SampleBar {
+            info: "C4 - 210 ms - -0.3 dB".into(),
+            envelope: vec![0.5; 8],
+            overlay: Overlay::new(&Shape { duration_ms: 210.0, end_ms: 210.0, decay_ms: 100.0, ..Shape::default() }),
+        }),
+        decay: 0.0,
+        instruments: Choice { values: vec!["KICK".into()], labels: Vec::new(), selected: 0 },
+        sidechains: Choice { values: vec![String::new()], labels: vec!["none".into()], selected: 0 },
+        samples: Choice::default(),
+        synths: Choice { values: vec!["none".into()], labels: Vec::new(), selected: 0 },
+        lfo: Vec::new(),
+        bpm: 120.0,
+        pattern_groove_amount: 0.0,
+        compose: Some(ComposeView {
+            style: "house".into(),
+            shown: TrackCompose { part: "KICK".into(), used: settings(6.0), base: settings(4.0), open_hits: 16 },
+        }),
+        bass: BassView::default(),
+    }
+}
+
+/// A view of `note`, with `range` notes of arpeggio.
+fn note_view(note: Option<Note>, range: usize) -> NoteView {
+    let choice = |values: &[&str]| Choice {
+        values: values.iter().map(|v| (*v).to_owned()).collect(),
+        labels: Vec::new(),
+        selected: 0,
+    };
+    NoteView {
+        title: "BASS [beat 1 step 1]".into(),
+        note,
+        scales: choice(&["major", "minor"]),
+        arp_direction: choice(&["up", "down"]),
+        arp_range: range,
+        arp_octaves: 1,
+    }
+}
+
+/// Records the place of every control of `items` (the nth of an id
+/// shown twice: the compose sliders); one that has had another place in an
+/// earlier layout fails.
+fn assert_put(places: &mut Vec<(Id, usize, Rect)>, items: &[Item], state: &str) {
+    for (i, item) in items.iter().enumerate() {
+        let Some(id) = item.id else { continue };
+        let nth = items[..i].iter().filter(|other| other.id == Some(id)).count();
+        match places.iter().find(|(seen, n, _)| *seen == id && *n == nth) {
+            Some((_, _, rect)) => assert_eq!(*rect, item.rect, "{id:?} moved: {state}"),
+            None => places.push((id, nth, item.rect)),
+        }
+    }
+}
+
 #[test]
 fn arpeggios_round_trip() {
     let scales = scales();
-    assert_eq!(scales.names().collect::<Vec<_>>(), ["major", "minor", "odd"]);
-    assert_eq!(scales.intervals("minor", 9), [0, 2, 3, 5, 7, 8, 10, 12, 14]);
-    assert_eq!(scales.intervals("odd", 3), [0]);
     let mut note = Note::default();
     assert_eq!(
         arp_state(&note, &scales),
@@ -103,7 +171,7 @@ fn a_track_tooltip_names_its_whole_sound_and_its_settings() {
 
 /// A note's tooltip on tracks transposed by 0, -2 and 7 semitones.
 #[test]
-fn note_tooltips() {
+fn a_note_tooltip_says_its_pitch_on_the_track_transposed_and_its_settings() {
     let arp = |text: &str| json::parse(text).unwrap();
     let busy = Note {
         pitch: -13.0,
@@ -159,53 +227,10 @@ fn note_tooltips() {
 }
 
 #[test]
-fn locale_order() {
+fn names_sort_punctuation_then_digits_then_letters_lower_case_first() {
     let mut names = vec!["b", "B", "a10", "a2", "_x", "A"];
     names.sort_by(|a, b| name_cmp(a, b));
     assert_eq!(names, ["_x", "A", "a10", "a2", "b", "B"]);
-}
-
-fn settings(hits: f64) -> ordrumbox_logic::compose::Settings {
-    ordrumbox_logic::compose::Settings {
-        hits_per_measure: hits,
-        complexity: 5.0,
-        // As the test track sets it.
-        syncopation: 70.0,
-        coupling: 0.0,
-        variation: 5.0,
-        style_weight: 100.0,
-    }
-}
-
-fn view(track: &Track) -> TrackView<'_> {
-    TrackView {
-        shape: Shape::default(),
-        track,
-        title: "Track: KICK - real/kick".into(),
-        sample: Some(SampleBar {
-            info: "C4 - 210 ms - -0.3 dB".into(),
-            envelope: vec![0.5; 8],
-            overlay: Overlay::new(&Shape { duration_ms: 210.0, end_ms: 210.0, decay_ms: 100.0, ..Shape::default() }),
-        }),
-        decay: 0.0,
-        instruments: Choice { values: vec!["KICK".into()], labels: Vec::new(), selected: 0 },
-        sidechains: Choice { values: vec![String::new()], labels: vec!["none".into()], selected: 0 },
-        samples: Choice::default(),
-        synths: Choice { values: vec!["none".into()], labels: Vec::new(), selected: 0 },
-        lfo: Vec::new(),
-        bpm: 120.0,
-        pattern_groove_amount: 0.0,
-        compose: Some(ComposeView {
-            style: "house".into(),
-            shown: ordrumbox_logic::compose::TrackCompose {
-                part: "KICK".into(),
-                used: settings(6.0),
-                base: settings(4.0),
-                open_hits: 16,
-            },
-        }),
-        bass: BassView::default(),
-    }
 }
 
 #[test]
@@ -337,23 +362,6 @@ fn the_compose_tab_shows_the_style_values_until_set() {
     assert!(has(&items, Id::Generation("hitVariation")));
 }
 
-/// A view of `note`, with `range` notes of arpeggio.
-fn note_view(note: Option<Note>, range: usize) -> NoteView {
-    let choice = |values: &[&str]| Choice {
-        values: values.iter().map(|v| (*v).to_owned()).collect(),
-        labels: Vec::new(),
-        selected: 0,
-    };
-    NoteView {
-        title: "BASS [beat 1 step 1]".into(),
-        note,
-        scales: choice(&["major", "minor"]),
-        arp_direction: choice(&["up", "down"]),
-        arp_range: range,
-        arp_octaves: 1,
-    }
-}
-
 #[test]
 fn the_note_editor_shows_every_setting_on_one_screen() {
     let area = Rect::new(0, 0, note_strip_width(Scale::ONE), note_strip_height(Scale::ONE));
@@ -395,7 +403,6 @@ fn the_note_editor_spans_the_model_s_ranges() {
 
 #[test]
 fn the_length_knob_sets_what_the_model_plays_and_its_lane_keeps_its_scale() {
-    use ordrumbox_core::note::{MAX_LENGTH_STEPS, MIN_EDIT_LENGTH_STEPS};
     let area = Rect::new(0, 0, note_strip_width(Scale::ONE), note_strip_height(Scale::ONE));
     let long = Note { length_steps: 64.0, ..Note::default() };
     let mut places = Vec::new();
@@ -406,7 +413,7 @@ fn the_length_knob_sets_what_the_model_plays_and_its_lane_keeps_its_scale() {
         let Some(Kind::Value { spec, value, text, .. }) = knob else { panic!("length knob") };
         assert_eq!((spec.min, spec.max), (MIN_EDIT_LENGTH_STEPS, MAX_LENGTH_STEPS));
         assert_eq!(*value, note.length_steps, "a long note is shown as it is, not cut");
-        assert_eq!(*text, ordrumbox_core::num::text(note.length_steps));
+        assert_eq!(*text, num::text(note.length_steps));
         assert!(spec.fraction(note.length_steps) < 1.0, "{} inside the arc", note.length_steps);
         // Logarithmic: one step is a sixth of the arc, not a thousandth.
         assert!((spec.fraction(1.0) - 1.0 / 6.0).abs() < 1e-9);
@@ -427,7 +434,7 @@ fn the_fx_tab_shows_every_effect_and_moves_nothing_when_one_goes_on() {
     let on = Track {
         name: "KICK".into(),
         reverb_mix: 0.5,
-        reverb_type: ordrumbox_core::ReverbType::Room,
+        reverb_type: ReverbType::Room,
         delay_mix: 0.5,
         delay_type: DelayType::Slap,
         saturation_mix: 0.5,
@@ -441,7 +448,7 @@ fn the_fx_tab_shows_every_effect_and_moves_nothing_when_one_goes_on() {
     for (track, lit) in [(&off, false), (&on, true)] {
         let TrackEditor { items, bottom, .. } = track_editor(&view(track), &state, area, Scale::ONE);
         assert_put(&mut places, &items, &format!("effects on {lit}"));
-        for i in 0..FX_DEFS.len() as u8 {
+        for i in (0..).take(FX_DEFS.len()) {
             let power = items.iter().find(|item| item.id == Some(Id::FxPower(i))).map(|item| &item.kind);
             assert!(matches!(power, Some(Kind::Led { on }) if *on == lit), "effect {i} on {lit}");
         }
@@ -470,7 +477,7 @@ fn the_lfo_tab_shows_every_target_and_moves_nothing_when_one_goes_on() {
     let area = BESIDE;
     let state = EditorState { tab: EditorTab::Lfo, ..EditorState::default() };
     let off = Track { name: "KICK".into(), ..Track::default() };
-    let lfo = ordrumbox_core::json::parse(r#"{"type":"square","freq":1.5,"min":0.2,"max":0.8,"phase":0}"#).unwrap();
+    let lfo = json::parse(r#"{"type":"square","freq":1.5,"min":0.2,"max":0.8,"phase":0}"#).unwrap();
     let on = Track {
         name: "KICK".into(),
         filter_cutoff_lfo: lfo.as_object().cloned(),
@@ -484,7 +491,7 @@ fn the_lfo_tab_shows_every_target_and_moves_nothing_when_one_goes_on() {
     for (track, lit) in [(&off, false), (&on, true)] {
         let TrackEditor { items, bottom, .. } = track_editor(&view(track), &state, area, Scale::ONE);
         assert_put(&mut places, &items, &format!("LFOs on {lit}"));
-        for i in 0..LFO_TARGETS.len() as u8 {
+        for i in (0..).take(LFO_TARGETS.len()) {
             let power = items.iter().find(|item| item.id == Some(Id::LfoPower(i))).map(|item| &item.kind);
             assert!(matches!(power, Some(Kind::Led { on }) if *on == lit), "LFO {i} on {lit}");
             // Its wave on its cartridge's screen, lit with the LFO, between its arrows.
@@ -508,24 +515,10 @@ fn the_lfo_tab_shows_every_target_and_moves_nothing_when_one_goes_on() {
     }
 }
 
-/// Records the place of every control of `items` (the nth of an id
-/// shown twice: the compose sliders); one that has had another place in an
-/// earlier layout fails.
-fn assert_put(places: &mut Vec<(Id, usize, Rect)>, items: &[Item], state: &str) {
-    for (i, item) in items.iter().enumerate() {
-        let Some(id) = item.id else { continue };
-        let nth = items[..i].iter().filter(|other| other.id == Some(id)).count();
-        match places.iter().find(|(seen, n, _)| *seen == id && *n == nth) {
-            Some((_, _, rect)) => assert_eq!(*rect, item.rect, "{id:?} moved: {state}"),
-            None => places.push((id, nth, item.rect)),
-        }
-    }
-}
-
 #[test]
 fn no_control_moves_whatever_the_tab_and_the_settings() {
     let area = BESIDE;
-    let lfo = ordrumbox_core::json::parse(r#"{"freq":1.5,"min":20,"max":19999.5}"#).unwrap();
+    let lfo = json::parse(r#"{"freq":1.5,"min":20,"max":19999.5}"#).unwrap();
     let mut places = Vec::new();
     let mut bottoms = Vec::new();
     for (name, compose, sample) in [("KICK", true, true), ("KICK", false, false), ("BASS", false, true)] {

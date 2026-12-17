@@ -378,7 +378,7 @@ pub struct Session {
 }
 
 /// The message of an action on the selected pattern when there is none.
-const NO_PATTERN: &str = "No pattern selected";
+const NO_PATTERN: &str = "no pattern selected";
 
 /// The output of a session that had none: none again.
 fn no_output(_: Arc<ordrumbox_engine::SampleBank>, _: Scales, _: SynthPresets) -> crate::audio_output::StartedOutput {
@@ -400,17 +400,17 @@ impl Session {
     }
 
     /// The program lists the sound devices with `devices`, for File > Audio output.
-    pub fn offer_devices(&mut self, devices: crate::audio_output::DeviceList) {
+    pub fn offer_devices(&mut self, devices: crate::audio_output::NameList) {
         self.playback.offers_mut().set_devices(devices);
     }
 
     /// The program lists the MIDI inputs with `ports`, for Edit > Preferences.
-    pub fn offer_midi_inputs(&mut self, ports: crate::audio_output::DeviceList) {
+    pub fn offer_midi_inputs(&mut self, ports: crate::audio_output::NameList) {
         self.playback.offers_mut().set_midi_inputs(ports);
     }
 
     /// The program lists the MIDI outputs with `ports`, for Edit > Preferences.
-    pub fn offer_midi_outputs(&mut self, ports: crate::audio_output::DeviceList) {
+    pub fn offer_midi_outputs(&mut self, ports: crate::audio_output::NameList) {
         self.playback.offers_mut().set_midi_outputs(ports);
     }
 

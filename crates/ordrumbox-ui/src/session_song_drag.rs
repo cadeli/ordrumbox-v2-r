@@ -23,7 +23,7 @@ impl Session {
             press: (x, y),
             x,
             y,
-            started: false,
+            is_started: false,
             is_fine: false,
             revision: self.editor.revision(),
             song: self.editor.selected_song(),
@@ -33,8 +33,8 @@ impl Session {
     /// The drag under way, unless what it holds may have changed under it.
     pub(super) fn live_song_drag(&self) -> Option<SongDrag> {
         self.song_panel.drag.filter(|d| {
-            d.started
-                && self.song_view_open()
+            d.is_started
+                && self.is_song_view_open()
                 && d.revision == self.editor.revision()
                 && d.song == self.editor.selected_song()
         })
@@ -114,12 +114,12 @@ impl Session {
         }
         let Some(drag) = &mut self.song_panel.drag else { return false };
         (drag.x, drag.y, drag.is_fine) = (x, y, shift);
-        drag.started |= is_drag_start(drag.press, x, y);
-        let (started, source) = (drag.started, drag.source);
-        if started && matches!(source, DragSource::Lasso { .. }) {
+        drag.is_started |= is_drag_start(drag.press, x, y);
+        let (is_started, source) = (drag.is_started, drag.source);
+        if is_started && matches!(source, DragSource::Lasso { .. }) {
             self.lasso_select(&self.song_layout(size));
         }
-        started
+        is_started
     }
 
     /// The press released: a drag moves or resizes what it held, a click
@@ -139,7 +139,7 @@ impl Session {
             return true;
         }
         // The right button opens the menus.
-        if let Some(SongDrag { source, started: false, .. }) = self.song_panel.drag {
+        if let Some(SongDrag { source, is_started: false, .. }) = self.song_panel.drag {
             self.song_panel.drag = None;
             match source {
                 DragSource::Clip { clip, .. } | DragSource::ClipEnd(clip) => self.select_clip(clip),

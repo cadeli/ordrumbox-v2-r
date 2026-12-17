@@ -130,7 +130,7 @@ impl Session {
     /// click on the clip just clicked, its pattern is opened (the list
     /// closed); whether it was one.
     pub fn song_double_click(&mut self, size: (i32, i32, Scale), x: i32, y: i32) -> bool {
-        if !self.song_view_open() {
+        if !self.is_song_view_open() {
             return false;
         }
         match self.song_spot_at(size, x, y) {
@@ -152,7 +152,7 @@ impl Session {
         match self.editor.library().pattern_index(&id) {
             Some(index) => {
                 self.show_pattern(index);
-                if self.song_playing() {
+                if self.is_song_playing() {
                     self.show_grid();
                     self.song_panel.is_pattern_pinned = true;
                     self.message = format!("{}: the song plays on, F3 shows it", self.message);
@@ -207,7 +207,7 @@ impl Session {
         }
         let changed = (sx, sy) != self.song_panel.scroll;
         self.song_panel.scroll = (sx, sy);
-        self.song_panel.is_scroll_free |= axis == Axis::Horizontal && self.song_playing();
+        self.song_panel.is_scroll_free |= axis == Axis::Horizontal && self.is_song_playing();
         changed
     }
 
@@ -228,7 +228,7 @@ impl Session {
         } else {
             let last = self.song_measure_total(&layout).saturating_sub(layout.visible_measures());
             sx = (i64::from(sx) - WHEEL_MEASURES * lines as i64).clamp(0, i64::from(last)) as u32;
-            self.song_panel.is_scroll_free |= self.song_playing();
+            self.song_panel.is_scroll_free |= self.is_song_playing();
         }
         self.song_panel.scroll = (sx, sy);
         true

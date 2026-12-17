@@ -29,6 +29,6 @@ impl Session {
     /// The keyboard `delta` octaves higher (lower when negative), within reach.
     pub fn piano_octave_step(&mut self, delta: i8) {
         self.piano_octave = self.piano_octave.saturating_add(delta).clamp(*OCTAVES.start(), *OCTAVES.end());
-        self.message = format!("Piano octave {:+}", self.piano_octave);
+        self.message = format!("piano octave {:+}", self.piano_octave);
     }
 }

@@ -86,7 +86,7 @@ fn the_play_rows_stay_put_and_other_keys_follow_the_layout() {
     // AZERTY's `-` is on the 6: alone, it mutes track 6; with Ctrl, it zooms out.
     assert!(ui.key(&press(Key::Digit(6), '-')));
     assert_eq!(ui.session.tempo(), bpm);
-    ui.set_modifiers(Modifiers { control: true, ..Modifiers::default() });
+    ui.set_modifiers(Modifiers::CONTROL);
     assert!(ui.key(&press(Key::Digit(6), '-')));
     assert_eq!(ui.session.message(), "zoom x1, the limit", "the zoom out ran, not the length");
     // QWERTZ's `-`, in the place of `/`: the tempo.

@@ -64,7 +64,7 @@ impl Session {
                 let outcome = self.editor.change_track_name(self.pattern_index, t, text);
                 if self.edit_outcome(outcome) {
                     let name = self.track_name(t);
-                    self.message = format!("Renamed track to \"{name}\"");
+                    self.message = format!("renamed track to \"{name}\"");
                 }
             }
             Id::SongButton(SongButton::New) => self.add_song(text),

@@ -231,7 +231,7 @@ fn session_key(
         return true;
     }
     // Ctrl+D on a clip selected in the song panel repeats it; else it duplicates the pattern.
-    if control && !shift && key == Key::Letter('D') && s.song_view_open() && s.repeat_selected_clips() {
+    if control && !shift && key == Key::Letter('D') && s.is_song_view_open() && s.repeat_selected_clips() {
         return true;
     }
     if let Some(command) = shortcut(key, modifiers) {

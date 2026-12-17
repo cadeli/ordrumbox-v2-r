@@ -29,7 +29,7 @@ pub type StartOutput = Box<dyn FnMut(Arc<SampleBank>, Scales, SynthPresets) -> S
 
 /// Lists the sound devices (or MIDI ports) the program can use, by name, or
 /// says why it cannot.
-pub type DeviceList = fn() -> Result<Vec<String>, String>;
+pub type NameList = fn() -> Result<Vec<String>, String>;
 
 /// The `settings.json` key of the output device chosen (a name; absent: the system's default).
 pub const DEVICE_KEY: &str = "audioDevice";

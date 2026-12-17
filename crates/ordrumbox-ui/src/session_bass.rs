@@ -21,7 +21,7 @@ impl Session {
     pub(super) fn set_bass_value(&mut self, t: usize, path: &'static str, value: f64) {
         let view = self.bass_view(t);
         if !view.lit {
-            self.message = "The track plays no BASS preset: pick one first.".into();
+            self.message = "the track plays no BASS preset: pick one first.".into();
             return;
         }
         let Some(key) = view.presets.values.get(view.presets.selected).cloned() else { return };

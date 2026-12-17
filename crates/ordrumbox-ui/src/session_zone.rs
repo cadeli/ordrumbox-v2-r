@@ -21,7 +21,7 @@ pub(super) struct ZoneDrag {
     anchor: StepAt,
     press: (i32, i32),
     /// The pointer has really moved: this is no longer a click.
-    started: bool,
+    is_started: bool,
     /// An empty step was pressed: let go without a drag, it adds a note.
     adds_note: bool,
     /// What it was pressed on; another edit cancels the drag.
@@ -34,7 +34,7 @@ impl Session {
         self.selection.zone = None;
         let anchor = StepAt { track: t, beat, step };
         let revision = self.editor.revision();
-        let drag = ZoneDrag { anchor, press: (x, y), started: false, adds_note: false, revision };
+        let drag = ZoneDrag { anchor, press: (x, y), is_started: false, adds_note: false, revision };
         self.chrome.grid_hold = Some(GridHold::Zone(drag));
     }
 
@@ -48,7 +48,7 @@ impl Session {
 
     /// The press on a step ended: without a drag, an empty one gets its note.
     pub(super) fn zone_release(&mut self, drag: ZoneDrag) {
-        if drag.adds_note && !drag.started && drag.revision == self.editor.revision() {
+        if drag.adds_note && !drag.is_started && drag.revision == self.editor.revision() {
             self.grid_add_note(drag.anchor);
         }
     }
@@ -61,9 +61,9 @@ impl Session {
             self.chrome.grid_hold = None;
             return false;
         }
-        drag.started |= is_drag_start(drag.press, x, y);
+        drag.is_started |= is_drag_start(drag.press, x, y);
         let drag = *drag;
-        if !drag.started {
+        if !drag.is_started {
             return false;
         }
         let Some(pattern) = self.pattern() else { return false };
@@ -88,7 +88,7 @@ impl Session {
         self.selection.zone = Some(zone);
         self.selection.zone_anchor = Some(StepAt::FIRST);
         self.selection.selected = None;
-        self.message = format!("selected all — {}", zone_label(&zone));
+        self.message = format!("selected all: {}", zone_label(&zone));
     }
 
     /// Shift+arrows: the zone grows by a step or a row from the cursor, which
@@ -111,7 +111,7 @@ impl Session {
         let head = StepAt { track: t, beat, step };
         let anchor = self.selection.zone_anchor.or(self.selection.cursor);
         let anchor = anchor.unwrap_or(head);
-        self.selection.cursor = Some(StepAt { track: t, beat, step });
+        self.selection.cursor = Some(head);
         self.selection.zone_anchor = Some(anchor);
         self.selection.selected = None;
         self.zone_to(anchor, head);
@@ -171,13 +171,12 @@ impl Session {
     /// Ctrl+V with a zone copied: its rows from the cursor's track down, its
     /// start at the cursor step's. The zone then shows where they went.
     pub(super) fn paste_block(&mut self, block: &Block) {
-        let c = self.selection.cursor.unwrap_or(StepAt::FIRST);
-        let at = c;
+        let at = self.selection.cursor.unwrap_or(StepAt::FIRST);
         let pasted = self.editor.paste_block(self.pattern_index, at, block);
         if pasted.placed > 0 || pasted.zone.is_some() {
             self.edited();
         }
-        self.selection.put_cursor(c);
+        self.selection.put_cursor(at);
         self.selection.zone = pasted.zone;
         self.message = placed_message(ZoneEdit::Pasted, pasted.placed, pasted.dropped, "past the pattern");
     }
@@ -195,6 +194,7 @@ pub(super) fn zone_label(zone: &Zone) -> String {
 
 /// `beats 2-4.2`: the time from `start_units` to `end_units`.
 pub(super) fn beats_label(start_units: i64, end_units: i64) -> String {
+    // A pattern's units are far under 2^53: the conversion is exact.
     let beats = |units: i64| num::round2(units as f64 / BEAT_UNITS as f64 + 1.0);
     format!("beats {}-{}", beats(start_units), beats(end_units))
 }
@@ -225,12 +225,16 @@ mod tests {
         session
     }
 
-    /// The centre of a step's cell.
-    fn centre(s: &Session, t: usize, beat: i32, step: i32) -> (i32, i32) {
-        centre_in(s, SIZE, t, beat, step)
+    /// How many notes the block copied holds, if one is.
+    fn copied_notes(s: &Session) -> Option<usize> {
+        match &s.selection.clipboard {
+            Some(Clipboard::Block(b)) => Some(b.note_count()),
+            _ => None,
+        }
     }
 
-    fn centre_in(s: &Session, size: (i32, i32, Scale), t: usize, beat: i32, step: i32) -> (i32, i32) {
+    /// The centre of a step's cell in a window of `size`.
+    fn centre(s: &Session, size: (i32, i32, Scale), t: usize, beat: i32, step: i32) -> (i32, i32) {
         let pattern = s.pattern().unwrap();
         let r = s.grid_layout(size).unwrap().cell_rect(t, beat, step, &pattern.tracks[t]).unwrap();
         r.center()
@@ -246,13 +250,13 @@ mod tests {
 
     /// The pointer on a step's cell.
     fn point(ui: &mut Ui, size: (i32, i32, Scale), (t, beat, step): (usize, i32, i32)) {
-        let (x, y) = centre_in(&ui.session, size, t, beat, step);
+        let (x, y) = centre(&ui.session, size, t, beat, step);
         ui.pointer_moved(f64::from(x), f64::from(y));
     }
 
     /// Shift+drag with the mouse from one step to another.
     fn drag_zone(ui: &mut Ui, size: (i32, i32, Scale), from: (usize, i32, i32), to: (usize, i32, i32)) {
-        ui.set_modifiers(Modifiers { shift: true, ..Modifiers::default() });
+        ui.set_modifiers(Modifiers::SHIFT);
         point(ui, size, from);
         assert!(ui.pointer_pressed(Button::Left));
         point(ui, size, to);
@@ -268,17 +272,14 @@ mod tests {
         ui.set_modifiers(Modifiers::default());
     }
 
-    const CONTROL: Modifiers = Modifiers { shift: false, control: true, alt: false, logo: false };
-    const NONE: Modifiers = Modifiers { shift: false, control: false, alt: false, logo: false };
-
     fn labels(s: &Session) -> Vec<String> {
         s.chrome.widgets.dropdown().map(|d| d.labels().to_vec()).unwrap_or_default()
     }
 
     /// Shift+drag from one step to another.
     fn draw_zone(s: &mut Session, from: (usize, i32, i32), to: (usize, i32, i32)) {
-        let (x0, y0) = centre(s, from.0, from.1, from.2);
-        let (x1, y1) = centre(s, to.0, to.1, to.2);
+        let (x0, y0) = centre(s, SIZE, from.0, from.1, from.2);
+        let (x1, y1) = centre(s, SIZE, to.0, to.1, to.2);
         s.select_step_note(from.0, from.1, from.2);
         s.press_zone_drag(from.0, from.1, from.2, x0, y0);
         s.mouse_move(SIZE, x1, y1, true);
@@ -294,7 +295,7 @@ mod tests {
     #[test]
     fn a_shift_click_without_moving_draws_no_zone() {
         let mut s = session();
-        let (x, y) = centre(&s, 0, 1, 0);
+        let (x, y) = centre(&s, SIZE, 0, 1, 0);
         s.select_step_note(0, 1, 0);
         s.press_zone_drag(0, 1, 0, x, y);
         assert!(!s.mouse_move(SIZE, x + 1, y + 1, true), "a small move is still a click");
@@ -311,7 +312,7 @@ mod tests {
         let zone = s.selection.zone.expect("a zone");
         assert_eq!((zone.first_track, zone.last_track), (0, 1));
         s.run(Command::CopyStep);
-        assert!(matches!(&s.selection.clipboard, Some(Clipboard::Block(b)) if b.note_count() == 3));
+        assert!(copied_notes(&s) == Some(3));
         // Pasted from SNARE's beat 3: the KICK row on SNARE, the SNARE row on HAT.
         s.click(Spot::Name(1));
         s.selection.put_cursor(StepAt { track: 1, beat: 2, step: 0 });
@@ -333,7 +334,7 @@ mod tests {
         s.run(Command::Cut);
         assert_eq!(beats(&s, 0), [0]);
         assert_eq!(beats(&s, 1), Vec::<i32>::new());
-        assert!(matches!(&s.selection.clipboard, Some(Clipboard::Block(b)) if b.note_count() == 5));
+        assert!(copied_notes(&s) == Some(5));
         s.run(Command::Undo);
         assert_eq!(beats(&s, 0), [0, 1, 2, 3]);
         assert_eq!(beats(&s, 1), [1, 3]);
@@ -358,7 +359,7 @@ mod tests {
     #[test]
     fn a_drag_past_the_grid_stops_at_its_edge() {
         let mut s = session();
-        let (x0, y0) = centre(&s, 0, 0, 0);
+        let (x0, y0) = centre(&s, SIZE, 0, 0, 0);
         s.press_zone_drag(0, 0, 0, x0, y0);
         assert!(s.mouse_move(SIZE, 5000, 5000, true));
         let zone = s.selection.zone.expect("a zone");
@@ -378,33 +379,33 @@ mod tests {
         drag_zone(&mut ui, size, (0, 0, 0), (1, 1, 3));
         let zone = ui.session.selection.zone.expect("a zone");
         assert_eq!((zone.first_track, zone.last_track), (0, 1));
-        press(&mut ui, CONTROL, Key::Letter('C'));
-        assert!(matches!(&ui.session.selection.clipboard, Some(Clipboard::Block(b)) if b.note_count() == 3));
+        press(&mut ui, Modifiers::CONTROL, Key::Letter('C'));
+        assert!(copied_notes(&ui.session) == Some(3));
         // The arrows take the cursor to SNARE's beat 3.
-        press(&mut ui, NONE, Key::ArrowDown);
+        press(&mut ui, Modifiers::NONE, Key::ArrowDown);
         for _ in 0..8 {
-            press(&mut ui, NONE, Key::ArrowRight);
+            press(&mut ui, Modifiers::NONE, Key::ArrowRight);
         }
         assert_eq!(ui.session.selection.cursor, Some(StepAt { track: 1, beat: 2, step: 0 }));
-        press(&mut ui, CONTROL, Key::Letter('V'));
+        press(&mut ui, Modifiers::CONTROL, Key::Letter('V'));
         assert_eq!(beats(&ui.session, 0), [0, 1, 2, 3], "KICK unchanged");
         assert_eq!(beats(&ui.session, 1), [1, 2, 3], "beat 4 replaced by beat 2's note");
         assert_eq!(beats(&ui.session, 2), [3]);
-        press(&mut ui, CONTROL, Key::Letter('Z'));
+        press(&mut ui, Modifiers::CONTROL, Key::Letter('Z'));
         assert_eq!((beats(&ui.session, 1), beats(&ui.session, 2)), (vec![1, 3], vec![]), "one undo step");
 
         drag_zone(&mut ui, size, (1, 3, 3), (0, 1, 0));
-        press(&mut ui, CONTROL, Key::Letter('X'));
+        press(&mut ui, Modifiers::CONTROL, Key::Letter('X'));
         assert_eq!((beats(&ui.session, 0), beats(&ui.session, 1)), (vec![0], vec![]));
-        assert!(matches!(&ui.session.selection.clipboard, Some(Clipboard::Block(b)) if b.note_count() == 5));
-        press(&mut ui, CONTROL, Key::Letter('Z'));
+        assert!(copied_notes(&ui.session) == Some(5));
+        press(&mut ui, Modifiers::CONTROL, Key::Letter('Z'));
         assert_eq!((beats(&ui.session, 0), beats(&ui.session, 1)), (vec![0, 1, 2, 3], vec![1, 3]));
 
         drag_zone(&mut ui, size, (0, 2, 0), (0, 3, 0));
-        press(&mut ui, NONE, Key::Delete);
+        press(&mut ui, Modifiers::NONE, Key::Delete);
         assert_eq!(beats(&ui.session, 0), [0, 1]);
-        assert!(matches!(&ui.session.selection.clipboard, Some(Clipboard::Block(b)) if b.note_count() == 5), "kept");
-        press(&mut ui, CONTROL, Key::Letter('Z'));
+        assert!(copied_notes(&ui.session) == Some(5), "kept");
+        press(&mut ui, Modifiers::CONTROL, Key::Letter('Z'));
         assert_eq!(beats(&ui.session, 0), [0, 1, 2, 3]);
     }
 
@@ -412,7 +413,7 @@ mod tests {
     fn the_step_menu_pastes_a_zone_on_the_step_clicked() {
         let (mut ui, size) = ui();
         drag_zone(&mut ui, size, (0, 0, 0), (1, 1, 3));
-        press(&mut ui, CONTROL, Key::Letter('C'));
+        press(&mut ui, Modifiers::CONTROL, Key::Letter('C'));
         // A right-click on HAT's beat 3: the zone's top row goes there.
         point(&mut ui, size, (2, 2, 0));
         assert!(ui.pointer_pressed(Button::Right));
@@ -422,7 +423,7 @@ mod tests {
         assert_eq!(beats(&ui.session, 1), [1, 3], "SNARE unchanged");
         let pasted = ui.session.selection.zone.expect("the zone shows the pasted notes");
         assert_eq!((pasted.first_track, pasted.last_track), (2, 2));
-        press(&mut ui, CONTROL, Key::Letter('Z'));
+        press(&mut ui, Modifiers::CONTROL, Key::Letter('Z'));
         assert_eq!(beats(&ui.session, 2), Vec::<i32>::new(), "one undo step");
         // The block stays in the clipboard: pasted again elsewhere.
         point(&mut ui, size, (1, 2, 0));
@@ -440,7 +441,7 @@ mod tests {
         assert!(ui.pointer_pressed(Button::Right));
         assert_eq!(labels(&ui.session)[..4], ["Copy zone", "Cut zone", "Delete zone", "Add random note"]);
         ui.session.pick_labelled("Copy zone");
-        assert!(matches!(&ui.session.selection.clipboard, Some(Clipboard::Block(b)) if b.note_count() == 3));
+        assert!(copied_notes(&ui.session) == Some(3));
         assert!(ui.session.selection.zone.is_some(), "the zone stays");
         // Outside it, the step's own menu, with the zone to paste.
         point(&mut ui, size, (1, 2, 0));
@@ -448,27 +449,24 @@ mod tests {
         assert_eq!(labels(&ui.session)[..3], ["Copy notes", "Paste notes", "Add random note"]);
         ui.session.pick_labelled("Paste notes");
         assert_eq!((beats(&ui.session, 1), beats(&ui.session, 2)), (vec![1, 2, 3], vec![3]));
-        press(&mut ui, CONTROL, Key::Letter('Z'));
+        press(&mut ui, Modifiers::CONTROL, Key::Letter('Z'));
 
         drag_zone(&mut ui, size, (0, 0, 0), (1, 1, 3));
         point(&mut ui, size, (0, 1, 0));
         assert!(ui.pointer_pressed(Button::Right));
         ui.session.pick_labelled("Cut zone");
         assert_eq!((beats(&ui.session, 0), beats(&ui.session, 1)), (vec![2, 3], vec![3]));
-        assert!(matches!(&ui.session.selection.clipboard, Some(Clipboard::Block(b)) if b.note_count() == 3));
-        press(&mut ui, CONTROL, Key::Letter('Z'));
+        assert!(copied_notes(&ui.session) == Some(3));
+        press(&mut ui, Modifiers::CONTROL, Key::Letter('Z'));
         assert_eq!((beats(&ui.session, 0), beats(&ui.session, 1)), (vec![0, 1, 2, 3], vec![1, 3]), "one undo step");
 
         point(&mut ui, size, (0, 0, 0));
         assert!(ui.pointer_pressed(Button::Right));
         ui.session.pick_labelled("Delete zone");
         assert_eq!((beats(&ui.session, 0), beats(&ui.session, 1)), (vec![2, 3], vec![3]));
-        press(&mut ui, CONTROL, Key::Letter('Z'));
+        press(&mut ui, Modifiers::CONTROL, Key::Letter('Z'));
         assert_eq!((beats(&ui.session, 0), beats(&ui.session, 1)), (vec![0, 1, 2, 3], vec![1, 3]), "one undo step");
     }
-
-    const SHIFT: Modifiers = Modifiers { shift: true, control: false, alt: false, logo: false };
-    const ALT: Modifiers = Modifiers { shift: false, control: false, alt: true, logo: false };
 
     fn zone_tracks_and_beats(s: &Session) -> Option<(usize, usize, i64, i64)> {
         s.selection.zone.map(|z| (z.first_track, z.last_track, z.start_units, z.end_units))
@@ -477,39 +475,39 @@ mod tests {
     #[test]
     fn ctrl_a_selects_the_whole_pattern_and_what_the_zone_takes_follows() {
         let (mut ui, _) = ui();
-        press(&mut ui, CONTROL, Key::Letter('A'));
+        press(&mut ui, Modifiers::CONTROL, Key::Letter('A'));
         let zone = ui.session.selection.zone.expect("a zone");
         assert_eq!((zone.first_track, zone.last_track, zone.start_units), (0, 2, 0));
         assert!(ui.session.message().starts_with("selected all"), "{}", ui.session.message());
-        press(&mut ui, CONTROL, Key::Letter('C'));
-        assert!(matches!(&ui.session.selection.clipboard, Some(Clipboard::Block(b)) if b.note_count() == 6));
-        press(&mut ui, NONE, Key::Delete);
+        press(&mut ui, Modifiers::CONTROL, Key::Letter('C'));
+        assert!(copied_notes(&ui.session) == Some(6));
+        press(&mut ui, Modifiers::NONE, Key::Delete);
         assert_eq!((beats(&ui.session, 0), beats(&ui.session, 1)), (Vec::<i32>::new(), Vec::<i32>::new()));
-        press(&mut ui, CONTROL, Key::Letter('Z'));
+        press(&mut ui, Modifiers::CONTROL, Key::Letter('Z'));
         assert_eq!(beats(&ui.session, 0), [0, 1, 2, 3]);
     }
 
     #[test]
     fn shift_arrows_grow_the_zone_from_the_cursor_and_back_to_it() {
         let (mut ui, _) = ui();
-        ui.session.click(crate::view::Spot::Cell { track: 0, beat: 1, step: 0 });
-        press(&mut ui, SHIFT, Key::ArrowRight);
+        ui.session.click(Spot::Cell { track: 0, beat: 1, step: 0 });
+        press(&mut ui, Modifiers::SHIFT, Key::ArrowRight);
         let one = zone_tracks_and_beats(&ui.session).expect("a zone");
         assert_eq!((one.0, one.1), (0, 0));
-        press(&mut ui, SHIFT, Key::ArrowRight);
+        press(&mut ui, Modifiers::SHIFT, Key::ArrowRight);
         let two = zone_tracks_and_beats(&ui.session).unwrap();
         assert_eq!(two.2, one.2, "the anchor stays");
         assert!(two.3 > one.3, "the far corner moves");
-        press(&mut ui, SHIFT, Key::ArrowDown);
+        press(&mut ui, Modifiers::SHIFT, Key::ArrowDown);
         assert_eq!(zone_tracks_and_beats(&ui.session).map(|z| (z.0, z.1)), Some((0, 1)));
         // Back over the way it came: the zone shrinks to the step.
-        press(&mut ui, SHIFT, Key::ArrowUp);
-        press(&mut ui, SHIFT, Key::ArrowLeft);
-        press(&mut ui, SHIFT, Key::ArrowLeft);
+        press(&mut ui, Modifiers::SHIFT, Key::ArrowUp);
+        press(&mut ui, Modifiers::SHIFT, Key::ArrowLeft);
+        press(&mut ui, Modifiers::SHIFT, Key::ArrowLeft);
         assert_eq!(zone_tracks_and_beats(&ui.session).map(|z| (z.0, z.1)), Some((0, 0)));
         // A plain arrow starts over: the next Shift+arrow grows from the new step.
-        press(&mut ui, NONE, Key::ArrowDown);
-        press(&mut ui, SHIFT, Key::ArrowRight);
+        press(&mut ui, Modifiers::NONE, Key::ArrowDown);
+        press(&mut ui, Modifiers::SHIFT, Key::ArrowRight);
         assert_eq!(zone_tracks_and_beats(&ui.session).map(|z| (z.0, z.1)), Some((1, 1)));
     }
 
@@ -520,10 +518,10 @@ mod tests {
         let at =
             |s: &Session| s.pattern().unwrap().tracks[0].notes.iter().map(|n| (n.beat, n.step)).collect::<Vec<_>>();
         assert!(at(&ui.session).contains(&(1, 0)));
-        press(&mut ui, ALT, Key::ArrowRight);
+        press(&mut ui, Modifiers::ALT, Key::ArrowRight);
         assert!(at(&ui.session).contains(&(1, 1)), "one step later: {:?}", at(&ui.session));
         assert!(ui.session.selection.zone.is_none());
-        press(&mut ui, SHIFT, Key::ArrowRight);
+        press(&mut ui, Modifiers::SHIFT, Key::ArrowRight);
         assert!(at(&ui.session).contains(&(1, 1)), "Shift+arrow moves no note");
         assert!(ui.session.selection.zone.is_some());
     }
@@ -535,19 +533,19 @@ mod tests {
         ui.pointer_pressed(Button::Left);
         ui.pointer_released(Button::Left);
         let revision = ui.session.library_revision();
-        ui.set_modifiers(CONTROL);
+        ui.set_modifiers(Modifiers::CONTROL);
         point(&mut ui, size, (1, 1, 0));
         assert!(ui.pointer_pressed(Button::Left));
         ui.pointer_released(Button::Left);
-        ui.set_modifiers(NONE);
+        ui.set_modifiers(Modifiers::NONE);
         assert_eq!(ui.session.library_revision(), revision, "no note switched");
         assert_eq!(zone_tracks_and_beats(&ui.session).map(|z| (z.0, z.1)), Some((0, 1)));
         // A second Ctrl+click grows it again from the same corner.
-        ui.set_modifiers(CONTROL);
+        ui.set_modifiers(Modifiers::CONTROL);
         point(&mut ui, size, (2, 3, 0));
         ui.pointer_pressed(Button::Left);
         ui.pointer_released(Button::Left);
-        ui.set_modifiers(NONE);
+        ui.set_modifiers(Modifiers::NONE);
         assert_eq!(zone_tracks_and_beats(&ui.session).map(|z| (z.0, z.1)), Some((0, 2)));
     }
 }

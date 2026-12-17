@@ -5,6 +5,7 @@
 use std::path::{Path, PathBuf};
 
 use ordrumbox_core::json::{Object, Value};
+use ordrumbox_core::wording::count_label;
 use ordrumbox_engine::SynthPresets;
 use ordrumbox_engine::synth_model as model;
 use ordrumbox_engine::synth_preset::tags::inherit_tags;
@@ -162,11 +163,11 @@ impl Session {
         let file = match store::load_synths(path) {
             Ok(Some(file)) => file,
             Ok(None) => {
-                self.message = format!("Import failed: {}: no such file", path.display());
+                self.message = format!("import failed: {}: no such file", path.display());
                 return;
             }
             Err(e) => {
-                self.message = format!("Import failed: {e}");
+                self.message = format!("import failed: {e}");
                 return;
             }
         };
@@ -178,9 +179,9 @@ impl Session {
             file.issues().into_iter().filter(|i| file.get(&i.at).is_none_or(|p| p.as_object().is_some())).collect();
         let description = format!("Import {} synth preset(s)", presets.len());
         let mut message = if self.put_synths(&presets, description, None) {
-            format!("Imported {} synth preset(s)", presets.len())
+            format!("imported {}", count_label(presets.len(), "synth preset"))
         } else {
-            "No synth preset changed: the presets are the same".to_owned()
+            "no synth preset changed: the presets are the same".to_owned()
         };
         if left_out > 0 {
             message += &format!("; {left_out} entr(ies) not a preset, left out");

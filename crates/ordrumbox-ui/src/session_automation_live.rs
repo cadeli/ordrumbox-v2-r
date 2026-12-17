@@ -73,7 +73,7 @@ struct Writing {
 impl Session {
     /// The step (with its fraction) the song is playing; `None` when it does not play.
     fn playing_position(&self) -> Option<f64> {
-        if !self.song_playing() {
+        if !self.is_song_playing() {
             return None;
         }
         let tick = self.playback.tick()?;

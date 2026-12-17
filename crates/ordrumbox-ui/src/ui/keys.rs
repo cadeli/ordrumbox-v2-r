@@ -155,10 +155,10 @@ mod tests {
     use super::*;
     #[test]
     fn alt_runs_no_plain_shortcut_and_shift_f5_is_only_held() {
-        let alt = Modifiers { alt: true, ..Modifiers::default() };
+        let alt = Modifiers::ALT;
         assert_eq!(shortcut(Key::Letter('M'), Modifiers::default()), Some(Command::Mute));
         assert_eq!(shortcut(Key::Letter('M'), alt), None);
-        let shift = Modifiers { shift: true, ..Modifiers::default() };
+        let shift = Modifiers::SHIFT;
         assert_eq!(shortcut(Key::F(5), shift), None);
         assert_eq!(shortcut(Key::F(5), Modifiers { shift: true, ..alt }), None);
         assert_eq!(perform_key(Key::F(5)), Some(PerformControl::Trigger(Trigger::Fill)));

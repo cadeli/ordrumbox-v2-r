@@ -161,7 +161,7 @@ mod tests {
         s.remove_track();
         assert!(!s.confirm_open());
         assert_eq!(s.pattern().unwrap().tracks.len(), tracks - 1);
-        assert_eq!(s.message, format!("Track deleted ({}+Z: undo)", crate::menu::command_label()));
+        assert_eq!(s.message, format!("track deleted ({}+Z: undo)", crate::menu::command_label()));
         s.undo();
         assert_eq!(s.pattern().unwrap().tracks.len(), tracks);
 
@@ -177,10 +177,10 @@ mod tests {
         assert!(!s.confirm_open() && !s.track(0).unwrap().notes.is_empty());
         s.clear_track(0);
         assert!(!s.confirm_open() && s.track(0).unwrap().notes.is_empty());
-        assert_eq!(s.message, format!("Cleared notes on \"KICK\" ({}+Z: undo)", crate::menu::command_label()));
+        assert_eq!(s.message, format!("cleared notes on \"KICK\" ({}+Z: undo)", crate::menu::command_label()));
         // Nothing done, nothing to undo.
         s.clear_track(0);
-        assert_eq!(s.message, "No notes to clear");
+        assert_eq!(s.message, "no notes to clear");
     }
 
     #[test]

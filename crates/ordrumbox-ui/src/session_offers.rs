@@ -2,20 +2,20 @@
 //! MIDI clock to follow) and the MIDI input it has open: kept when the
 //! session reloads.
 
-use crate::audio_output::DeviceList;
+use crate::audio_output::NameList;
 
 /// What the program lets the user choose, and the MIDI input it has open:
 /// kept when the session reloads.
 #[derive(Debug, Clone, Copy, Default)]
 pub(super) struct Offers {
     /// Lists the sound devices (`None`: the program offers no choice).
-    devices: Option<DeviceList>,
+    devices: Option<NameList>,
     /// Lists the MIDI inputs (`None`: the program has no MIDI input).
-    midi_inputs: Option<DeviceList>,
+    midi_inputs: Option<NameList>,
     /// A MIDI input is open.
     is_midi_open: bool,
     /// Lists the MIDI outputs (`None`: the program has no MIDI output).
-    midi_outputs: Option<DeviceList>,
+    midi_outputs: Option<NameList>,
     /// The transport follows the MIDI clock of the input.
     follows_clock: bool,
     /// The machine whose clock is followed plays.
@@ -23,15 +23,15 @@ pub(super) struct Offers {
 }
 
 impl Offers {
-    pub(super) fn devices(&self) -> Option<DeviceList> {
+    pub(super) fn devices(&self) -> Option<NameList> {
         self.devices
     }
 
-    pub(super) fn midi_inputs(&self) -> Option<DeviceList> {
+    pub(super) fn midi_inputs(&self) -> Option<NameList> {
         self.midi_inputs
     }
 
-    pub(super) fn midi_outputs(&self) -> Option<DeviceList> {
+    pub(super) fn midi_outputs(&self) -> Option<NameList> {
         self.midi_outputs
     }
 
@@ -47,15 +47,15 @@ impl Offers {
         self.is_clock_running
     }
 
-    pub(super) fn set_devices(&mut self, devices: DeviceList) {
+    pub(super) fn set_devices(&mut self, devices: NameList) {
         self.devices = Some(devices);
     }
 
-    pub(super) fn set_midi_inputs(&mut self, ports: DeviceList) {
+    pub(super) fn set_midi_inputs(&mut self, ports: NameList) {
         self.midi_inputs = Some(ports);
     }
 
-    pub(super) fn set_midi_outputs(&mut self, ports: DeviceList) {
+    pub(super) fn set_midi_outputs(&mut self, ports: NameList) {
         self.midi_outputs = Some(ports);
     }
 

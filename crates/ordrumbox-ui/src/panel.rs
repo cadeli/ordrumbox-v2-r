@@ -372,7 +372,7 @@ pub fn stroke(canvas: &mut Canvas, r: Rect, t: i32, color: Rgb) {
 }
 
 mod draw;
-mod dropdown;
+pub(crate) mod dropdown;
 mod entry;
 pub(crate) mod hardware;
 mod id;

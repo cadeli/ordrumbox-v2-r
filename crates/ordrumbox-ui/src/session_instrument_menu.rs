@@ -34,6 +34,11 @@ pub(super) fn instrument_lines_where(keep: impl Fn(&str) -> bool) -> Vec<(Instru
     ids.filter(|id| keep(id)).map(|id| (InstrumentAction::Instrument(id.clone()), id.clone())).collect()
 }
 
+/// Where the "add track" menus open without the grid, per scale unit: from
+/// the window's left, and under the menu bar.
+const MENU_LEFT: i32 = 8;
+const MENU_BELOW_BAR: i32 = 2;
+
 impl Session {
     /// The "add track" menus at `(x, y)`: first the instrument categories.
     pub(super) fn add_track_menu(&mut self, x: i32, y: i32) {
@@ -45,7 +50,8 @@ impl Session {
     pub(super) fn add_track_menu_at_button(&mut self) {
         let size = self.chrome.panel_size;
         let scale = size.2;
-        let (x, y) = self.grid_layout(size).map_or((8 * scale, menu::bar_height(scale) + 2 * scale), |layout| {
+        let beside_bar = (MENU_LEFT * scale, menu::bar_height(scale) + MENU_BELOW_BAR * scale);
+        let (x, y) = self.grid_layout(size).map_or(beside_bar, |layout| {
             let button = layout.add_track_rect();
             (button.x, button.bottom())
         });

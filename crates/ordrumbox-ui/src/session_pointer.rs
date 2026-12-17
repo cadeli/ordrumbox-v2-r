@@ -36,7 +36,7 @@ impl Session {
         if self.is_over_wave_handle(size, x, y) {
             return PointerShape::ResizeHorizontal;
         }
-        if self.song_view_open() {
+        if self.is_song_view_open() {
             return self.song_pointer_shape(size, x, y);
         }
         if self.piano_roll_open() {
@@ -76,7 +76,7 @@ impl Session {
         if self.roll.length_drag.is_some() || self.is_wave_dragging() {
             return Some(PointerShape::ResizeHorizontal);
         }
-        if let Some(drag) = self.song_panel.drag.filter(|drag| drag.started) {
+        if let Some(drag) = self.song_panel.drag.filter(|drag| drag.is_started) {
             return Some(match drag.source {
                 DragSource::ClipEnd(_) => PointerShape::ResizeHorizontal,
                 DragSource::Clip { .. } | DragSource::Row(_) => PointerShape::Move,

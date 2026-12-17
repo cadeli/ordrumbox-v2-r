@@ -19,7 +19,7 @@ use ordrumbox_core::song::shown_measure;
 pub(super) enum LoopDrag {
     /// A new loop from step `anchor`, pressed at `press_x` on measure
     /// `measure`; `started` once the pointer has really moved.
-    New { anchor: u32, press_x: i32, measure: u32, started: bool },
+    New { anchor: u32, press_x: i32, measure: u32, is_started: bool },
     /// An end of the loop, moved.
     End(Edge),
 }
@@ -30,7 +30,7 @@ impl Session {
         let layout = self.song_layout(size);
         let first = self.song_scroll(&layout, self.song_grid_rows()).0;
         let anchor = layout.step_at(x, first);
-        self.song_panel.loop_drag = Some(LoopDrag::New { anchor, press_x: x, measure, started: false });
+        self.song_panel.loop_drag = Some(LoopDrag::New { anchor, press_x: x, measure, is_started: false });
     }
 
     /// A press on an end of the loop: a drag moves it.
@@ -48,10 +48,10 @@ impl Session {
         let total = self.song().map_or(1, |song| song.length_measures().max(1.0).ceil() as u32) * STEPS_PER_MEASURE;
         let before = self.song_loop_marks();
         let region = match drag {
-            LoopDrag::New { anchor, press_x, measure, started } => {
-                let started = started || is_drag_start_along(press_x, x);
-                self.song_panel.loop_drag = Some(LoopDrag::New { anchor, press_x, measure, started });
-                if !started {
+            LoopDrag::New { anchor, press_x, measure, is_started } => {
+                let is_started = is_started || is_drag_start_along(press_x, x);
+                self.song_panel.loop_drag = Some(LoopDrag::New { anchor, press_x, measure, is_started });
+                if !is_started {
                     return false;
                 }
                 let step = layout.step_at(x, first).min(total - 1);
@@ -132,7 +132,7 @@ impl Session {
     /// measure; whether the ruler was pressed.
     pub(super) fn loop_drag_release(&mut self) -> bool {
         let Some(drag) = self.song_panel.loop_drag.take() else { return false };
-        if let LoopDrag::New { measure, started: false, .. } = drag {
+        if let LoopDrag::New { measure, is_started: false, .. } = drag {
             self.set_song_cursor(measure);
         }
         true
@@ -165,10 +165,10 @@ mod tests {
         };
         // Pattern mode, the song view open: Ctrl+L and the Play menu act on the pattern's loop.
         s.switch_mode(PlayMode::Pattern);
-        if !s.song_view_open() {
+        if !s.is_song_view_open() {
             s.toggle_song_view();
         }
-        assert!(s.song_view_open() && !s.is_song_mode());
+        assert!(s.is_song_view_open() && !s.is_song_mode());
         assert_eq!(s.mode_loop(), LoopTarget::Pattern);
         with_both_loops(&mut s);
         assert!(s.menu_state().is_loop_on, "the Play menu shows the pattern's loop on");

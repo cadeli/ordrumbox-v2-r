@@ -1,29 +1,37 @@
-//! The piano roll, in the place of
-//! the grid: one track's notes on a grid of steps (X, 4 beats across, or as
-//! many as the scroll bar under it zooms to) and pitches (Y, MIDI 12 to 108, a keyboard on the left), with the
-//! notes' retriggers, arpeggio steps and euclidean fills as ghosts, the loop
-//! point, the cursor, the selected note, and while playing the playhead and
-//! the notes sounding.
+//! The piano roll, in the place of the grid: one track's notes on a grid
+//! of steps (X, 4 beats across, or as many as the scroll bar under it zooms
+//! to) and pitches (Y, MIDI 12 to 108, a keyboard on the left), with the
+//! notes' retriggers, arpeggio steps and euclidean fills as ghosts, the
+//! loop point, the cursor, the selected note, and while playing the
+//! playhead and the notes sounding.
 //!
-//! [`RollLayout`] places everything; drawing and finding what is under the mouse both use it.
+//! [`RollLayout`] places everything; drawing and finding what is under the
+//! mouse both use it.
 
-use crate::edge::Edge;
-use crate::scale::Scale;
-use crate::scroll_thumb;
+use ordrumbox_core::midi_keys::{MIDDLE_C, ROLL_KEY_COUNT, ROLL_KEY_MIN, key_name};
 use ordrumbox_core::note_positions::{SubKind, SubPosition};
 use ordrumbox_core::pattern_engine::played_steps;
 use ordrumbox_core::steps::{absolute_step, beat_ticks};
 use ordrumbox_core::{Note, Track};
 
 use crate::canvas::{Canvas, Rgb, fit, text_width};
-use crate::frame;
+use crate::edge::Edge;
 use crate::panel::{Rect, stroke};
 use crate::pattern_ruler::{PatternRuler, RulerMarks};
-use crate::theme;
+use crate::scale::Scale;
 use crate::theme::{ZONE, ZONE_OPACITY};
-use crate::view::LaneGeometry;
-use ordrumbox_core::midi_keys::{MIDDLE_C, ROLL_KEY_COUNT, ROLL_KEY_MIN, key_name};
+use crate::view::{LANE_LIST_HEIGHT, LaneGeometry, MAX_LANE_SET, MIN_LANE};
+use crate::{frame, scroll_thumb, theme};
 
+mod draw;
+pub use draw::draw;
+
+/// The margin round the roll, px per scale unit.
+const ROLL_MARGIN: i32 = 16;
+/// The height of the title line, px per scale unit.
+const TITLE_HEIGHT: i32 = 12;
+/// From the top of the body to the ruler: the title and a gap, px per scale unit.
+const RULER_TOP: i32 = 18;
 /// Height of a key row, px per scale unit.
 const NOTE_HEIGHT: i32 = 14;
 /// Width of the keyboard, px per scale unit.
@@ -50,6 +58,8 @@ const BLACK_KEYS: [i32; 5] = [1, 3, 6, 8, 10];
 fn row_c_color() -> Rgb {
     theme::mix(theme::cell(), theme::FOCUS, 0.22)
 }
+
+/// The line between two octaves.
 fn octave_color() -> Rgb {
     theme::mix(theme::line(), theme::FOCUS, 0.6)
 }
@@ -69,6 +79,7 @@ const NOTE_GLOW: u8 = 90;
 const VELOCITY_BAR: u8 = 150;
 
 /// The MIDI note of row `row` (0: the lowest key).
+#[must_use]
 pub fn row_midi(row: i32) -> i32 {
     ROLL_KEY_MIN as i32 + row
 }
@@ -86,11 +97,13 @@ pub const fn row_key(row: i32) -> i32 {
 pub const ROLL_KEYS: std::ops::RangeInclusive<i32> = row_key(0)..=row_key(ROLL_KEY_COUNT - 1);
 
 /// The row of key `key`.
+#[must_use]
 pub fn key_row(key: i32) -> i32 {
     key + MIDDLE_C_ROW
 }
 
 /// The row a note of `track` is on (may be off the keyboard).
+#[must_use]
 pub fn note_row(note: &Note, track: &Track) -> i32 {
     pitch_row(track.transpose + note.pitch)
 }
@@ -167,11 +180,13 @@ pub enum NoteGrip {
 
 impl RollView<'_> {
     /// Steps in the track.
+    #[must_use]
     pub fn total_steps(&self) -> i64 {
         i64::from(self.beat_count) * i64::from(self.track.steps_per_beat())
     }
 
     /// First step shown, and the step after the last.
+    #[must_use]
     pub fn page_steps(&self) -> (i64, i64) {
         page_steps(self.track.steps_per_beat(), self.first_beat, self.shown_beats, self.beat_count)
     }
@@ -240,16 +255,16 @@ impl RollLayout {
         lane: Option<i32>,
     ) -> Self {
         let s = scale;
-        let margin = 16 * s;
+        let margin = ROLL_MARGIN * s;
         let top = frame::body_top(scale);
         let bottom = frame::footer_top(height, scale, status_count) - margin / 2;
-        let title = Rect::new(margin, top, (width - 2 * margin).max(0), 12 * s);
-        let ruler_top = top + 18 * s;
+        let title = Rect::new(margin, top, (width - 2 * margin).max(0), TITLE_HEIGHT * s);
+        let ruler_top = top + RULER_TOP * s;
         let grid_top = ruler_top + RULER_HEIGHT * s;
         let bar_h = BAR_HEIGHT * s;
         let gap = BAR_GAP * s;
         let lane_gap = LANE_GAP * s;
-        let wanted = lane.map_or(crate::view::MIN_LANE, |h| h.clamp(crate::view::MIN_LANE, crate::view::MAX_LANE_SET));
+        let wanted = lane.map_or(MIN_LANE, |h| h.clamp(MIN_LANE, MAX_LANE_SET));
         let lane_h = (wanted * s).min((bottom - grid_top - bar_h - gap - lane_gap).max(0));
         let lane_top = bottom - lane_h;
         let bar_top = (lane_top - lane_gap - bar_h).max(grid_top);
@@ -301,22 +316,26 @@ impl RollLayout {
 
     /// The list that picks the lane's setting, left of the bars over the
     /// keyboard column: as tall as a row, the lane's top.
+    #[must_use]
     pub fn lane_select_rect(&self) -> Rect {
-        let h = (crate::view::LANE_LIST_HEIGHT * self.scale).min(self.lane.h);
+        let h = (LANE_LIST_HEIGHT * self.scale).min(self.lane.h);
         Rect::new(self.keys.x, self.lane.y, self.keys.w, h)
     }
 
     /// Rows that fit.
+    #[must_use]
     pub fn visible_rows(&self) -> i32 {
         (self.grid.h / self.row).clamp(1, ROLL_KEY_COUNT)
     }
 
     /// The highest row shown so that `row` is in the middle.
+    #[must_use]
     pub fn centered_top(&self, row: i32) -> i32 {
         self.clamp_top(row + self.visible_rows() / 2)
     }
 
     /// `top` kept so that the keyboard fills the view.
+    #[must_use]
     pub fn clamp_top(&self, top: i32) -> i32 {
         top.clamp((self.visible_rows() - 1).min(ROLL_KEY_COUNT - 1), ROLL_KEY_COUNT - 1)
     }
@@ -327,7 +346,8 @@ impl RollLayout {
         let first = view.page_steps().0 / i64::from(view.track.steps_per_beat());
         let min = BAR_MIN_THUMB * self.scale;
         let track = (self.bar.x, self.bar.w);
-        scroll_thumb::thumb(track, first as usize, self.shown(view), view.beat_count as usize, min)
+        let (first, beat_count) = (usize::try_from(first).unwrap_or(0), usize::try_from(view.beat_count).unwrap_or(0));
+        scroll_thumb::thumb(track, first, self.shown(view), beat_count, min)
     }
 
     /// The beats across the grid, the last page's rest left out.
@@ -335,14 +355,16 @@ impl RollLayout {
     pub fn shown(&self, view: &RollView) -> usize {
         let (start, end) = view.page_steps();
         let steps_per_beat = i64::from(view.track.steps_per_beat());
-        ((end - start + steps_per_beat - 1) / steps_per_beat).max(1) as usize
+        usize::try_from((end - start + steps_per_beat - 1) / steps_per_beat).unwrap_or(0).max(1)
     }
 
     /// The first beat that puts the thumb centred on `x`.
     #[must_use]
     pub fn first_beat_at(&self, view: &RollView, x: i32) -> i32 {
         let min = BAR_MIN_THUMB * self.scale;
-        scroll_thumb::first_at((self.bar.x, self.bar.w), x, self.shown(view), view.beat_count as usize, min) as i32
+        let beat_count = usize::try_from(view.beat_count).unwrap_or(0);
+        let first = scroll_thumb::first_at((self.bar.x, self.bar.w), x, self.shown(view), beat_count, min);
+        i32::try_from(first).unwrap_or(i32::MAX)
     }
 
     /// The beat (fractional) the bar's track puts at `x`.
@@ -364,7 +386,8 @@ impl RollLayout {
     }
 
     fn step_x(&self, view: &RollView, step: i64) -> i32 {
-        self.grid.x + (step - view.page_steps().0) as i32 * self.cell
+        let steps_in = i32::try_from(step - view.page_steps().0).unwrap_or(i32::MAX);
+        self.grid.x.saturating_add(steps_in.saturating_mul(self.cell))
     }
 
     /// The lowest row shown.
@@ -374,6 +397,7 @@ impl RollLayout {
 
     /// The cell of the page nearest to `(x, y)`: step, row (a drag past the
     /// grid stops at its edge).
+    #[must_use]
     pub fn nearest_cell(&self, view: &RollView, x: i32, y: i32) -> Option<(i64, i32)> {
         let (start, end) = view.page_steps();
         if end <= start {
@@ -391,6 +415,7 @@ impl RollLayout {
     /// Where note `n` of the view's track is drawn, if it is on the page:
     /// from its step, moved by its shift, as wide as it is long (up to the
     /// end of the page).
+    #[must_use]
     pub fn note_rect(&self, view: &RollView, n: usize) -> Option<Rect> {
         let note = view.track.notes.get(n)?;
         let step = absolute_step(note.beat, note.step, view.track.steps_per_beat());
@@ -409,6 +434,7 @@ impl RollLayout {
 
     /// The note drawn at `(x, y)` (the last one, drawn over the others), and
     /// the part of it the pointer is on.
+    #[must_use]
     pub fn note_at(&self, view: &RollView, x: i32, y: i32) -> Option<(usize, NoteGrip)> {
         (0..view.track.notes.len()).rev().find_map(|n| {
             let r = self.note_rect(view, n).filter(|r| r.contains(x, y))?;
@@ -440,6 +466,7 @@ impl RollLayout {
     }
 
     /// What is at `(x, y)`.
+    #[must_use]
     pub fn spot_at(&self, view: &RollView, x: i32, y: i32) -> Option<RollSpot> {
         if self.ruler.contains(x, y) {
             return Some(RollSpot::Ruler);
@@ -472,9 +499,6 @@ impl RollLayout {
         (step < end).then_some(RollSpot::Cell { step, row })
     }
 }
-
-mod draw;
-pub use draw::draw;
 
 #[cfg(test)]
 mod tests {

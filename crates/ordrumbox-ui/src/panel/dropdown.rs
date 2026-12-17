@@ -269,7 +269,7 @@ impl Dropdown {
         let beside = parent.rect(width, height, scale);
         let w = menu.rect(width, height, scale).w;
         let row = parent.place().unwrap_or(0).saturating_sub(parent.first) + parent.head();
-        let y = beside.y + row as i32 * row_height(scale);
+        let y = beside.y + row as i32 * menu_row_height(scale);
         let right = beside.right();
         let x = if right + w <= width { right } else { (beside.x - w).max(0) };
         menu.anchor = Rect::new(x, y, 0, 0);
@@ -329,7 +329,7 @@ impl Dropdown {
             return None;
         }
         let r = self.rect(width, height, scale);
-        let row = row_height(scale);
+        let row = menu_row_height(scale);
         let w = BAR * scale;
         let top = r.y + 2 * scale + self.head() as i32 * row;
         Some(Rect::new(r.right() - scale.px() - w, top, w, self.shown() as i32 * row))
@@ -415,7 +415,7 @@ impl Dropdown {
 
     /// The list's place in a `width` × `height` window.
     pub fn rect(&self, width: i32, height: i32, scale: Scale) -> Rect {
-        let row = row_height(scale);
+        let row = menu_row_height(scale);
         // As wide as the lines a filter swaps in: the list stays put as one types.
         let others = self.other.iter().flat_map(|other| &other.labels);
         let label = self.lines.labels.iter().chain(others).map(|l| text_width(l, scale)).max().unwrap_or(0)
@@ -435,7 +435,7 @@ impl Dropdown {
         if !r.contains(x, y) || self.scroll_bar(width, height, scale).is_some_and(|bar| x >= bar.x) {
             return None;
         }
-        let row = row_at(y, r.y + 2 * scale, row_height(scale))?.checked_sub(self.head())?;
+        let row = row_at(y, r.y + 2 * scale, menu_row_height(scale))?.checked_sub(self.head())?;
         self.matches.get(self.first + row).copied()
     }
 
@@ -447,7 +447,7 @@ impl Dropdown {
         let r = self.rect(canvas.width(), canvas.height(), scale);
         canvas.fill_rect(r.x, r.y, r.w, r.h, theme::line());
         canvas.fill_rect(r.x + scale.px(), r.y + scale.px(), r.w - 2 * scale, r.h - 2 * scale, theme::panel());
-        let row = row_height(scale);
+        let row = menu_row_height(scale);
         if let Some(title) = &self.title {
             let y = r.y + 2 * scale + (row - 8 * scale) / 2;
             canvas.text(r.x + 6 * scale, y, &fit(title, r.w - 12 * scale, scale), scale, theme::muted());
@@ -481,6 +481,8 @@ impl Dropdown {
     }
 }
 
-fn row_height(scale: Scale) -> i32 {
+/// The height of a row of a menu or a list.
+#[must_use]
+pub(crate) fn menu_row_height(scale: Scale) -> i32 {
     12 * scale
 }

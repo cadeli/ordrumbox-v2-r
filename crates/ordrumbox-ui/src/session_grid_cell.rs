@@ -40,7 +40,7 @@ pub(super) struct CellDrag {
     anchor: StepAt,
     press: (i32, i32),
     /// The pointer has really moved: this is no longer a click.
-    started: bool,
+    is_started: bool,
     /// The step a note dragged would go to.
     target: StepAt,
     /// The units and rows a zone dragged moved by.
@@ -172,7 +172,7 @@ impl Session {
 
     fn hold_cell(&mut self, grab: Grab, anchor: StepAt, press: (i32, i32)) {
         let revision = self.editor.revision();
-        let drag = CellDrag { grab, anchor, press, started: false, target: anchor, delta: (0, 0), revision };
+        let drag = CellDrag { grab, anchor, press, is_started: false, target: anchor, delta: (0, 0), revision };
         self.chrome.grid_hold = Some(GridHold::Cell(drag));
     }
 
@@ -183,9 +183,9 @@ impl Session {
             self.chrome.grid_hold = None;
             return false;
         }
-        drag.started |= is_drag_start(drag.press, x, y);
+        drag.is_started |= is_drag_start(drag.press, x, y);
         let (Some(pattern), Some(layout)) = (self.pattern(), self.grid_layout(size)) else { return false };
-        let Some((track, beat, step)) = layout.nearest_cell(pattern, x, y).filter(|_| drag.started) else {
+        let Some((track, beat, step)) = layout.nearest_cell(pattern, x, y).filter(|_| drag.is_started) else {
             self.chrome.grid_hold = Some(GridHold::Cell(drag));
             return false;
         };
@@ -231,7 +231,7 @@ impl Session {
     /// The press held on a note or a grip, once it is a drag of the pattern as it is.
     fn held_cell(&self) -> Option<CellDrag> {
         match self.chrome.grid_hold {
-            Some(GridHold::Cell(drag)) if drag.started && drag.revision == self.editor.revision() => Some(drag),
+            Some(GridHold::Cell(drag)) if drag.is_started && drag.revision == self.editor.revision() => Some(drag),
             _ => None,
         }
     }
@@ -247,9 +247,9 @@ impl Session {
             return;
         }
         match drag.grab {
-            Grab::Note { note } if drag.started => self.grid_move_note(drag.anchor, note, drag.target),
+            Grab::Note { note } if drag.is_started => self.grid_move_note(drag.anchor, note, drag.target),
             Grab::Note { note } => self.grid_note_click(drag.anchor, note),
-            Grab::Zone(zone) if drag.started => self.grid_move_zone(&zone, drag.delta),
+            Grab::Zone(zone) if drag.is_started => self.grid_move_zone(&zone, drag.delta),
             Grab::Zone(_) => {
                 // A click on a note of the zone is a click on that note.
                 if let Some((_, n)) = self.selection.selected.filter(|&(t, _)| t == drag.anchor.track) {
@@ -284,7 +284,7 @@ impl Session {
             self.edited();
             self.selection.selected = None;
             self.selection.note_focus = Some(NoteFocus::Step { track: t, beat: note.beat, step: note.step });
-            self.message = format!("Deleted note - {name} @ {}", beat_label(note.beat, note.step));
+            self.message = format!("deleted note on {name} at {}", beat_label(note.beat, note.step));
         }
     }
 

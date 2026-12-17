@@ -32,7 +32,7 @@ pub(super) struct TrackDrag {
     press: (i32, i32),
     y: i32,
     /// The pointer has really moved: this is no longer a click.
-    started: bool,
+    is_started: bool,
     /// What it was pressed on; another edit cancels the drag.
     revision: u64,
 }
@@ -129,7 +129,7 @@ impl Session {
         let zone = self.selection.zone.filter(|z| z.holds(t, units));
         let mut items = match zone {
             Some(zone) => {
-                title = format!("Zone — {}", zone_label(&zone));
+                title = format!("Zone: {}", zone_label(&zone));
                 vec![
                     (StepAction::CopyZone, "Copy zone", Some(C::CopyStep)),
                     (StepAction::CutZone, "Cut zone", Some(C::Cut)),
@@ -161,7 +161,7 @@ impl Session {
     fn grid_chord(&mut self, at: StepAt, chord: Chord) {
         let added = self.editor.add_chord(self.pattern_index, at.track, at.beat, at.step, 0.0, chord);
         let Some(&first) = added.first() else {
-            self.message = "Chord already present".into();
+            self.message = "chord already present".into();
             return;
         };
         self.edited();
@@ -170,7 +170,7 @@ impl Session {
         let name = self.track_name(at.track);
         let place = beat_label(at.beat, at.step);
         self.message =
-            format!("Added {} chord ({}) - {name} @ {place}", chord.name(), count_label(added.len(), "note"));
+            format!("added {} chord ({}) on {name} at {place}", chord.name(), count_label(added.len(), "note"));
     }
 
     /// A grid menu under `title` at `(x, y)`: its lines, each an action, a
@@ -276,14 +276,14 @@ impl Session {
 
     /// A press on the name of track `t`.
     fn press_track_drag(&mut self, t: usize, x: i32, y: i32) {
-        let drag = TrackDrag { track: t, press: (x, y), y, started: false, revision: self.editor.revision() };
+        let drag = TrackDrag { track: t, press: (x, y), y, is_started: false, revision: self.editor.revision() };
         self.chrome.grid_hold = Some(GridHold::Track(drag));
     }
 
     /// The drag under way, unless the pattern may have changed under it.
     fn live_track_drag(&self) -> Option<TrackDrag> {
         match self.chrome.grid_hold {
-            Some(GridHold::Track(d)) if d.started && d.revision == self.editor.revision() => Some(d),
+            Some(GridHold::Track(d)) if d.is_started && d.revision == self.editor.revision() => Some(d),
             _ => None,
         }
     }
@@ -298,8 +298,8 @@ impl Session {
     pub(super) fn track_drag_move(&mut self, x: i32, y: i32) -> bool {
         let Some(GridHold::Track(drag)) = &mut self.chrome.grid_hold else { return false };
         drag.y = y;
-        drag.started |= is_drag_start(drag.press, x, y);
-        drag.started
+        drag.is_started |= is_drag_start(drag.press, x, y);
+        drag.is_started
     }
 
     /// The press released: a drag moves its track; whether it was one.
@@ -323,7 +323,7 @@ impl Session {
                 self.selection.put_cursor(StepAt { track: copy, beat: 0, step: 0 });
                 self.edited();
                 let name = self.track_name(copy);
-                self.message = format!("Duplicated track as \"{name}\"");
+                self.message = format!("duplicated track as \"{name}\"");
             }
             Err(e) => self.message = e,
         }
@@ -339,7 +339,7 @@ impl Session {
         self.selection.selected = Some((t, n));
         self.edited();
         self.audition(t, Some(n));
-        self.message = format!("Added note (pitch {}) - {name} @ {}", num::text(pitch), beat_label(beat, step));
+        self.message = format!("added note (pitch {}) on {name} at {}", num::text(pitch), beat_label(beat, step));
     }
 }
 
@@ -394,6 +394,11 @@ mod tests {
         titles
     }
 
+    /// The first pixel of the window, row by row, where `is_wanted` holds.
+    fn first_pixel(is_wanted: impl Fn(i32, i32) -> bool) -> Option<(i32, i32)> {
+        (0..SIZE.1).flat_map(|y| (0..SIZE.0).map(move |x| (x, y))).find(|&(x, y)| is_wanted(x, y))
+    }
+
     fn track_names(s: &Session) -> Vec<String> {
         s.pattern().unwrap().tracks.iter().map(|t| t.name.clone()).collect()
     }
@@ -425,7 +430,7 @@ mod tests {
         assert_eq!(child.x, parent.right(), "on the right of the categories");
         // A click on another category of the menu above: its instruments instead.
         let hats = catalog().categories.iter().position(|(c, _)| c == "Hats & cymbals").unwrap();
-        let y = parent.y + 2 * scale + (hats as i32 + 1) * 12 * scale + scale.px();
+        let y = parent.y + 2 * scale + (hats as i32 + 1) * crate::panel::dropdown::menu_row_height(scale) + scale.px();
         assert!(click(&mut s, parent.x + 4, y));
         assert_eq!(menu_titles(&s), ["Add track", "Hats & cymbals"]);
         // Left (or Escape) goes back a menu, Right opens the highlighted category again.
@@ -487,7 +492,7 @@ mod tests {
         assert!(!labels(&s).contains(&"Paste track".to_owned()), "nothing copied yet");
         s.pick_labelled("Duplicate track");
         assert_eq!(s.pattern().unwrap().tracks.len(), count + 1);
-        assert!(s.message.starts_with("Duplicated track as"), "{}", s.message);
+        assert!(s.message.starts_with("duplicated track as"), "{}", s.message);
         s.track_menu(0, 10, 10);
         s.pick_labelled("Copy track");
         s.track_menu(0, 10, 10);
@@ -501,18 +506,17 @@ mod tests {
     #[test]
     fn the_track_menu_moves_up_and_down() {
         let mut s = session();
-        let names = |s: &Session| s.pattern().unwrap().tracks.iter().map(|t| t.name.clone()).collect::<Vec<_>>();
         s.track_menu(0, 10, 10);
         assert!(!labels(&s).contains(&"Move up".to_owned()), "the first track goes no higher");
         s.selection.cursor = Some(StepAt { track: 0, beat: 1, step: 0 });
         s.pick_labelled("Move down");
-        assert_eq!(names(&s), ["SNARE", "KICK"]);
+        assert_eq!(track_names(&s), ["SNARE", "KICK"]);
         assert_eq!(s.selection.cursor.map(|c| c.track), Some(1), "the cursor follows the track");
         assert_eq!(s.message, "Move track KICK");
         s.track_menu(1, 10, 10);
         assert!(!labels(&s).contains(&"Move down".to_owned()), "the last track goes no lower");
         s.pick_labelled("Move up");
-        assert_eq!(names(&s), ["KICK", "SNARE"]);
+        assert_eq!(track_names(&s), ["KICK", "SNARE"]);
     }
 
     #[test]
@@ -581,12 +585,7 @@ mod tests {
         let mut s = session();
         let layout = s.grid_layout(SIZE).expect("the grid is shown");
         let pattern = s.pattern().unwrap().clone();
-        let at = |t: usize| {
-            (0..SIZE.1)
-                .flat_map(|y| (0..SIZE.0).map(move |x| (x, y)))
-                .find(|&(x, y)| layout.spot_at(&pattern, x, y) == Some(Spot::Name(t)))
-                .expect("a track name")
-        };
+        let at = |t: usize| first_pixel(|x, y| layout.spot_at(&pattern, x, y) == Some(Spot::Name(t))).expect("a name");
         let ((x0, y0), (x1, y1)) = (at(0), at(1));
         s.click(Spot::Name(0));
         s.press_track_drag(0, x0, y0);
@@ -594,8 +593,7 @@ mod tests {
         assert!(s.track_drag_move(x1, y1));
         assert_eq!(s.track_drop(SIZE), Some((0, 1)));
         assert!(s.track_release(SIZE));
-        let names: Vec<_> = s.pattern().unwrap().tracks.iter().map(|t| t.name.as_str()).collect();
-        assert_eq!(names, ["SNARE", "KICK"]);
+        assert_eq!(track_names(&s), ["SNARE", "KICK"]);
         assert_eq!(s.selection.cursor.map(|c| c.track), Some(1));
         s.press_track_drag(1, x1, y1);
         assert!(!s.track_release(SIZE), "a click moves nothing");
@@ -623,7 +621,7 @@ mod tests {
         s.step_menu(0, 1, 0, 10, 10);
         s.pick_labelled("Delete notes");
         assert_eq!(s.track(0).unwrap().notes.len(), 1);
-        assert_eq!(s.message, format!("Deleted 1 note - KICK @ beat 2.1 ({}+Z: undo)", crate::menu::command_label()));
+        assert_eq!(s.message, format!("deleted 1 note on KICK at beat 2.1 ({}+Z: undo)", crate::menu::command_label()));
     }
 
     #[test]
@@ -650,16 +648,8 @@ mod tests {
         let mut s = session();
         let layout = s.grid_layout(SIZE).expect("the grid is shown");
         let pattern = s.pattern().unwrap().clone();
-        let (mut name, mut cell) = (None, None);
-        for y in 0..SIZE.1 {
-            for x in 0..SIZE.0 {
-                match layout.spot_at(&pattern, x, y) {
-                    Some(Spot::Name(0)) if name.is_none() => name = Some((x, y)),
-                    Some(Spot::Cell { track: 0, .. }) if cell.is_none() => cell = Some((x, y)),
-                    _ => {}
-                }
-            }
-        }
+        let name = first_pixel(|x, y| layout.spot_at(&pattern, x, y) == Some(Spot::Name(0)));
+        let cell = first_pixel(|x, y| matches!(layout.spot_at(&pattern, x, y), Some(Spot::Cell { track: 0, .. })));
         let (x, y) = name.expect("a track name");
         assert!(s.grid_menu(SIZE, x, y));
         assert_eq!(

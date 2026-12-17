@@ -142,7 +142,7 @@ fn recording_puts_a_note_on_the_step_the_pattern_plays() {
     s.record_note(0);
     let notes: Vec<_> = s.pattern().unwrap().tracks[0].notes.iter().map(|n| (n.beat, n.step)).collect();
     assert_eq!(notes.len(), 1, "{}", s.message);
-    assert!(s.message.starts_with("recorded KICK @"), "{}", s.message);
+    assert!(s.message.starts_with("recorded KICK at"), "{}", s.message);
     // The same step again: told, not doubled.
     let before = s.pattern().unwrap().tracks[0].notes.len();
     s.record_note(0);
@@ -194,7 +194,7 @@ fn f11_asks_for_full_screen_and_ctrl_w_quits() {
     press(&mut ui, Modifiers::default(), Key::F(11));
     assert_eq!(ui.session.take_fullscreen_request(), Some(false));
     assert!(!ui.session.quit_requested());
-    press(&mut ui, Modifiers { control: true, ..Modifiers::default() }, Key::Letter('W'));
+    press(&mut ui, Modifiers::CONTROL, Key::Letter('W'));
     assert!(ui.session.quit_requested());
 }
 

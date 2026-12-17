@@ -32,7 +32,7 @@ pub(super) struct RollZoneMove {
     anchor: (i64, i32),
     press: (i32, i32),
     /// The pointer has really moved.
-    started: bool,
+    is_started: bool,
     /// How far it moved.
     shift: RollShift,
     revision: u64,
@@ -60,7 +60,7 @@ impl Session {
         let Some(zone) = self.roll_zone().filter(|zone| self.roll_zone_holds_note(zone, n)) else { return false };
         let revision = self.editor.revision();
         self.roll.zone_move =
-            Some(RollZoneMove { zone, anchor, press, started: false, shift: RollShift::default(), revision });
+            Some(RollZoneMove { zone, anchor, press, is_started: false, shift: RollShift::default(), revision });
         true
     }
 
@@ -83,8 +83,14 @@ impl Session {
         }
         let layout = self.roll_layout(size);
         let Some(anchor) = self.roll_view(&layout).and_then(|v| layout.nearest_cell(&v, x, y)) else { return false };
-        self.roll.zone_move =
-            Some(RollZoneMove { zone, anchor, press: (x, y), started: false, shift: RollShift::default(), revision });
+        self.roll.zone_move = Some(RollZoneMove {
+            zone,
+            anchor,
+            press: (x, y),
+            is_started: false,
+            shift: RollShift::default(),
+            revision,
+        });
         true
     }
 
@@ -123,9 +129,10 @@ impl Session {
             self.roll.zone_move = None;
             return false;
         }
-        drag.started |= is_drag_start(drag.press, x, y);
+        drag.is_started |= is_drag_start(drag.press, x, y);
         let layout = self.roll_layout(size);
-        let cell = drag.started.then(|| self.roll_view(&layout).and_then(|v| layout.nearest_cell(&v, x, y))).flatten();
+        let cell =
+            drag.is_started.then(|| self.roll_view(&layout).and_then(|v| layout.nearest_cell(&v, x, y))).flatten();
         let Some((step, row)) = cell else {
             self.roll.zone_move = Some(drag);
             return false;
@@ -146,7 +153,7 @@ impl Session {
     /// The zone whose notes are being dragged, and how far.
     pub(super) fn roll_zone_moving(&self) -> Option<(RollZone, RollShift)> {
         let drag = self.roll.zone_move?;
-        let moving = drag.started && !drag.shift.is_none() && drag.revision == self.editor.revision();
+        let moving = drag.is_started && !drag.shift.is_none() && drag.revision == self.editor.revision();
         moving.then_some((drag.zone, drag.shift))
     }
 
@@ -154,7 +161,7 @@ impl Session {
     /// zone is as it was when it did not move.
     pub(super) fn roll_zone_move_release(&mut self) {
         let Some(drag) = self.roll.zone_move.take() else { return };
-        if !drag.started || drag.revision != self.editor.revision() {
+        if !drag.is_started || drag.revision != self.editor.revision() {
             return;
         }
         let empty = self.pattern().is_none_or(|pattern| RollBlock::copy(pattern, &drag.zone).note_count() == 0);

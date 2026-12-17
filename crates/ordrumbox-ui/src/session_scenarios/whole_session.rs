@@ -130,9 +130,9 @@ fn a_session_through_the_menus_draws_every_step() {
     s.piano_key(7);
     assert!(run(&mut s, &mut audio, 512) > 0.0, "a piano key plays the sample");
     s.piano_octave_step(1);
-    assert_eq!(s.message, "Piano octave +1");
+    assert_eq!(s.message, "piano octave +1");
     s.piano_octave_step(10);
-    assert_eq!(s.message, "Piano octave +3", "the octave stays within reach");
+    assert_eq!(s.message, "piano octave +3", "the octave stays within reach");
     s.piano_octave_step(-10);
     s.piano_octave_step(3);
     s.run(Command::NormalizeKit);

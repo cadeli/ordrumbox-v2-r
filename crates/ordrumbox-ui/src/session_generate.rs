@@ -211,7 +211,7 @@ impl Session {
         if self.edit_outcome(outcome) {
             self.selection.selected = None;
             let name = self.track_name(t);
-            self.message = format!("Randomized \"{name}\"");
+            self.message = format!("randomized \"{name}\"");
         }
     }
 }

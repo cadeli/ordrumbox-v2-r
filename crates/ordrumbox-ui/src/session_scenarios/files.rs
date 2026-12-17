@@ -150,7 +150,7 @@ fn synth_presets_exported_are_imported_and_saved_ones_read_at_start() {
     other.load_synth("lead");
     other.synth_button(SynthButton::Import);
     other.picker_outcome(Outcome::Picked(file.clone()));
-    assert_eq!(other.message, "Imported 2 synth preset(s)");
+    assert_eq!(other.message, "imported 2 synth presets");
     assert_eq!(other.synth_keys(), ["bass", "lead", "pad"]);
     assert_eq!(other.synths.presets.get("lead"), s.synths.presets.get("lead"));
     assert!(other.saving.library.pending(), "the imported presets wait to be saved with the library");
@@ -162,9 +162,9 @@ fn synth_presets_exported_are_imported_and_saved_ones_read_at_start() {
     // Files that are not presets change nothing.
     let before = other.synths.presets.to_json().to_json();
     for (name, text, message) in [
-        ("list.json", "[1]", "Import failed: "),
-        ("cut.json", "{", "Import failed: "),
-        ("missing.json", "", "Import failed: "),
+        ("list.json", "[1]", "import failed: "),
+        ("cut.json", "{", "import failed: "),
+        ("missing.json", "", "import failed: "),
     ] {
         let path = dir.join(name);
         if !text.is_empty() {
@@ -176,14 +176,12 @@ fn synth_presets_exported_are_imported_and_saved_ones_read_at_start() {
     }
     // The same presets again change nothing, and say so; what is not a preset is said.
     other.import_synths(&file);
-    assert_eq!(other.message, "No synth preset changed: the presets are the same");
+    assert_eq!(other.message, "no synth preset changed: the presets are the same");
     let mixed = dir.join("mixed.json");
     std::fs::write(&mixed, r#"{"keys":{"vco1":3},"broken":3}"#).unwrap();
     other.import_synths(&mixed);
     assert!(
-        other
-            .message
-            .starts_with("Imported 1 synth preset(s); 1 entr(ies) not a preset, left out; mixed.json: keys.vco1"),
+        other.message.starts_with("imported 1 synth preset; 1 entr(ies) not a preset, left out; mixed.json: keys.vco1"),
         "{}",
         other.message
     );
@@ -218,19 +216,19 @@ fn a_project_saved_comes_back_from_the_open_menu() {
 
     // No user data folder: nothing saved, nothing to load.
     s.run(Command::SaveProject);
-    assert_eq!(s.message, "Save failed: no user data folder");
+    assert_eq!(s.message, "save failed: no user data folder");
     s.run(Command::LoadProject);
-    assert_eq!(s.message, "No user data folder: no saved projects");
+    assert_eq!(s.message, "no user data folder: no saved projects");
 
     s.saving.projects_dir = Some(songs.clone());
     assert!(s.menu_state().can_save_project && !s.menu_state().has_saved_projects);
     s.run(Command::LoadProject);
-    assert_eq!(s.message, "No saved projects found");
+    assert_eq!(s.message, "no saved projects found");
 
     // Saved, in the songs folder (made at need).
     let saved = s.editor.library().to_file_text();
     s.run(Command::SaveProject);
-    assert!(s.message.starts_with("Project \"") && s.message.ends_with("\" saved"), "{}", s.message);
+    assert!(s.message.starts_with("project \"") && s.message.ends_with("\" saved"), "{}", s.message);
     let files = store::list_projects(&songs).unwrap();
     assert_eq!(files.len(), 1);
     assert!(s.menu_state().has_saved_projects);
@@ -249,7 +247,7 @@ fn a_project_saved_comes_back_from_the_open_menu() {
     draw(&mut s);
     s.overlay_key(OverlayKey::Move(1));
     s.overlay_key(OverlayKey::Enter);
-    assert!(s.message.starts_with("Project \"") && s.message.ends_with("\" opened"), "{}", s.message);
+    assert!(s.message.starts_with("project \"") && s.message.ends_with("\" opened"), "{}", s.message);
     assert_eq!(s.editor.library().patterns.len(), count);
     assert_eq!(s.editor.library().to_file_text(), saved);
     assert_eq!(s.editor.history().next_undo(), Some("Open project"));

@@ -68,7 +68,7 @@ fn the_window_s_mouse_adds_a_note_and_moves_a_zone_with_its_notes() {
     drag(&mut ui, empty, empty);
     assert_eq!(beats(ui.session.pattern().unwrap(), 1), [3], "a click adds a note");
     let (from, to) = (middle(&ui, 0, 1, 0), middle(&ui, 0, 1, 1));
-    ui.set_modifiers(Modifiers { shift: true, ..Modifiers::default() });
+    ui.set_modifiers(Modifiers::SHIFT);
     drag(&mut ui, from, to);
     ui.set_modifiers(Modifiers::default());
     let rect = ui.session.grid_layout(size).unwrap().zone_rect(&ui.session.selection.zone.unwrap()).unwrap();

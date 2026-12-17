@@ -105,7 +105,7 @@ mod tests {
     #[test]
     fn the_song_view_generates_the_pattern_selected_without_leaving_it() {
         let mut s = session();
-        assert!(s.song_view_open());
+        assert!(s.is_song_view_open());
         let items = s.panel_layout(SIZE.0, SIZE.1, SIZE.2).items;
         for id in [Id::GeneratePattern, Id::StyleList, Id::Command(Command::GenerateDrums), Id::PatternGroove] {
             assert!(panel::find(&items, id).is_some(), "{id:?} in the song view");
@@ -117,7 +117,7 @@ mod tests {
         click(&mut s, drums.x + drums.w / 2, drums.y + drums.h / 2);
         s.mouse_up();
         assert_eq!(s.editor.history().next_undo(), Some("Generate drums"));
-        assert!(s.song_view_open(), "still the song view");
+        assert!(s.is_song_view_open(), "still the song view");
         assert_eq!(s.pattern_index, pattern_index, "the pattern selected");
     }
 }

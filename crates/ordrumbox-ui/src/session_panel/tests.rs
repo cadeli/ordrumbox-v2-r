@@ -83,9 +83,9 @@ fn h_j_k_change_every_track_in_one_undo_step() {
     let mut s = session();
     // No synth patches, no samples: nothing changes.
     s.run(Command::ConvertToSynth);
-    assert_eq!(s.message, "No synth presets loaded");
+    assert_eq!(s.message, "no synth presets loaded");
     s.run(Command::RandomSamples);
-    assert_eq!(s.message, "No samples loaded");
+    assert_eq!(s.message, "no samples loaded");
     assert!(s.editor.history().next_undo().is_none());
 
     let presets = ordrumbox_core::json::parse(r#"{"BASS0":{},"KICK_SYNTH":{},"SNARE_SYNTH":{}}"#).unwrap();
@@ -98,7 +98,7 @@ fn h_j_k_change_every_track_in_one_undo_step() {
     assert_eq!(s.message, "All tracks converted to synth presets");
     assert_eq!(s.editor.history().next_undo(), Some("Convert tracks to synth presets"));
     s.run(Command::ConvertToSynth);
-    assert_eq!(s.message, "Every track already plays its synth preset", "nothing to convert again");
+    assert_eq!(s.message, "every track already plays its synth preset", "nothing to convert again");
 
     s.run(Command::AutoAssignAll);
     let tracks = &s.pattern().unwrap().tracks;
@@ -189,19 +189,19 @@ fn the_mode_switch_goes_between_the_pattern_and_the_song() {
     assert_eq!(lit(&s), [true, false]);
     click(&mut s, c.mode[1].x + 2, c.mode[1].y + 2);
     s.mouse_up();
-    assert!(s.song_view_open());
+    assert!(s.is_song_view_open());
     assert_eq!(lit(&s), [false, true]);
     // Again: nothing changes. The pattern's button brings the grid back.
     click(&mut s, c.mode[1].x + 2, c.mode[1].y + 2);
     s.mouse_up();
-    assert!(s.song_view_open());
+    assert!(s.is_song_view_open());
     click(&mut s, c.mode[0].x + 2, c.mode[0].y + 2);
     s.mouse_up();
-    assert!(!s.song_view_open());
+    assert!(!s.is_song_view_open());
     assert_eq!(lit(&s), [true, false]);
     // The views, the song panel included, leave the mode as it is.
     s.run(crate::menu::Command::SongView);
-    assert!(s.song_view_open());
+    assert!(s.is_song_view_open());
     assert_eq!(lit(&s), [true, false]);
     for view in [ViewButton::Grid, ViewButton::PianoRoll, ViewButton::Synth, ViewButton::Mixer, ViewButton::Song] {
         s.show_view(view);
@@ -224,7 +224,7 @@ fn the_song_view_button_shows_the_panel_without_choosing_the_mode() {
     assert!(!lit(&s));
     click(&mut s, song.x + 2, song.y + 2);
     s.mouse_up();
-    assert!(s.song_view_open());
+    assert!(s.is_song_view_open());
     assert!(!s.is_song_mode(), "the view button does not choose the mode");
     assert!(lit(&s));
 }
@@ -284,13 +284,13 @@ fn the_tempo_knob_is_the_songs_in_song_mode_else_the_sessions() {
     s.run(crate::menu::Command::NewSong);
     *s.chrome.widgets.entry_mut().unwrap().text_mut().unwrap() = "verse".into();
     s.panel_key(SIZE, PanelKey::Enter, false, false);
-    assert!(s.song_view_open());
+    assert!(s.is_song_view_open());
     let song_bpm = s.song().unwrap().bpm;
     assert!(s.wheel(SIZE, x, y, 2, false, false));
     assert_eq!((s.song().unwrap().bpm, s.editor.library().bpm), (song_bpm + 2.0, 100.0));
     // The grid in song mode: still the song's.
     s.run(crate::menu::Command::SongView);
-    assert!(!s.song_view_open());
+    assert!(!s.is_song_view_open());
     assert!(s.wheel(SIZE, x, y, 1, false, false));
     assert_eq!((s.song().unwrap().bpm, s.editor.library().bpm), (song_bpm + 3.0, 100.0));
     // The pattern mode takes the song's tempo on, and turns its own.

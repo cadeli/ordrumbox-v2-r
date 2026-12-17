@@ -178,6 +178,15 @@ pub struct Modifiers {
 }
 
 impl Modifiers {
+    /// No modifier key held.
+    pub const NONE: Self = Self { shift: false, control: false, alt: false, logo: false };
+    /// Shift alone.
+    pub const SHIFT: Self = Self { shift: true, ..Self::NONE };
+    /// Control alone.
+    pub const CONTROL: Self = Self { control: true, ..Self::NONE };
+    /// Alt (Option) alone.
+    pub const ALT: Self = Self { alt: true, ..Self::NONE };
+
     /// Control or Command: what the menus' shortcuts are held with.
     pub fn command(self) -> bool {
         self.control || self.logo

@@ -288,7 +288,7 @@ fn opening_the_song_view_lets_a_pattern_play_on_and_says_how_to_hear_the_song() 
     // Stopped, the view leaves the mode as it is: back in the grid, Space plays the pattern.
     s.switch_mode(PlayMode::Pattern);
     s.toggle_song_view();
-    assert!(s.song_view_open() && !s.is_song_mode());
+    assert!(s.is_song_view_open() && !s.is_song_mode());
     s.show_view(ViewButton::Grid);
     s.toggle_play();
     run(&mut s, &mut audio, 1000);

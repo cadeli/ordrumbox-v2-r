@@ -34,7 +34,7 @@ impl Session {
     /// Save: the project to `songs/<name>.odbox`.
     pub(super) fn save_project(&mut self) {
         let Some(dir) = &self.saving.projects_dir else {
-            self.message = "Save failed: no user data folder".into();
+            self.message = "save failed: no user data folder".into();
             return;
         };
         let path = dir.join(self.project_file_name());
@@ -42,7 +42,7 @@ impl Session {
         self.message = match store::save_project(&path, &self.project_record("savedAt")) {
             Ok(()) => {
                 self.saving.has_saved_projects = true;
-                format!("Project \"{name}\" saved")
+                format!("project \"{name}\" saved")
             }
             Err(e) => store::failed("Save failed", &path, e),
         };
@@ -51,7 +51,7 @@ impl Session {
     /// Load: the projects saved, to choose from.
     pub(super) fn load_project_menu(&mut self) {
         let Some(dir) = &self.saving.projects_dir else {
-            self.message = "No user data folder: no saved projects".into();
+            self.message = "no user data folder: no saved projects".into();
             return;
         };
         let files = match store::list_projects(dir) {
@@ -62,7 +62,7 @@ impl Session {
             }
         };
         if files.is_empty() {
-            self.message = "No saved projects found".into();
+            self.message = "no saved projects found".into();
             return;
         }
         let lines = files.into_iter().map(|f| {
@@ -90,7 +90,7 @@ impl Session {
     pub(super) fn save_project_as(&mut self, path: &Path) {
         let name = self.project_name();
         self.message = match store::save_project(path, &self.project_record("savedAt")) {
-            Ok(()) => format!("Project \"{name}\" saved to {}", path.display()),
+            Ok(()) => format!("project \"{name}\" saved to {}", path.display()),
             Err(e) => store::failed("Save failed", path, e),
         };
     }
@@ -222,7 +222,7 @@ pub(super) struct OpenedProject {
 impl OpenedProject {
     /// What the action tells: the project `done`, and what was repaired.
     fn message(&self, done: &str) -> String {
-        let said = format!("Project \"{}\" {done}", self.name);
+        let said = format!("project \"{}\" {done}", self.name);
         match &self.repaired {
             Some(repaired) => format!("{said}; {repaired}"),
             None => said,
@@ -321,7 +321,7 @@ mod tests {
         s.put_synths(&[("pad", None)], "No pad".into(), None);
         s.put_synths(&[("keep", Some(lead.clone()))], "Keep".into(), None);
         s.load_project_file(&path);
-        assert_eq!(s.message, "Project \"s\" opened");
+        assert_eq!(s.message, "project \"s\" opened");
         let library = s.editor.library();
         assert_eq!(library.songs.iter().map(|song| song.name.as_str()).collect::<Vec<_>>(), ["s"]);
         assert_eq!(library.patterns.iter().map(|p| p.id.as_str()).collect::<Vec<_>>(), ["b"]);
@@ -370,7 +370,7 @@ mod tests {
         s.editor.add_pattern_at_measure("a", 5, None, None).unwrap();
         s.commit_text(Id::ProjectName, "changed");
         s.load_project_file(&path);
-        assert_eq!(s.message, "Project \"lib\" opened");
+        assert_eq!(s.message, "project \"lib\" opened");
         assert_eq!(clips(&s), [("b".into(), 0, 2.0)]);
         assert_eq!(s.editor.history().next_undo(), Some("Open project"));
         s.undo();
@@ -404,7 +404,7 @@ mod tests {
         )
         .unwrap();
         s.load_project_file(&path);
-        assert!(s.message.starts_with("Project \"bad\" opened; bad.odbox: "), "{}", s.message);
+        assert!(s.message.starts_with("project \"bad\" opened; bad.odbox: "), "{}", s.message);
         assert!(s.message.contains("value(s) repaired"), "{}", s.message);
         assert!(s.message.contains("song clip(s) dropped"), "{}", s.message);
         assert!(s.status.is_empty(), "an action, not the start: {:?}", s.status);

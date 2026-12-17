@@ -203,7 +203,7 @@ impl Session {
     /// N: every sample of the kit to the kits' peak (−3 dB, `KIT_PEAK_DB`).
     pub fn kit_normalize(&mut self) {
         match self.kits.normalize(self.kit_index) {
-            Ok(0) => self.message = "No samples to normalize".into(),
+            Ok(0) => self.message = "no samples to normalize".into(),
             Ok(n) => self.kits_changed(format!("Normalized {n} sample(s)")),
             Err(e) => self.message = e,
         }
@@ -335,7 +335,7 @@ impl Session {
         let Some(s) = self.kits.sample_mut(self.kit_index, sample) else { return };
         match s.set_instrument(&id) {
             Some(message) => self.kits_changed(message),
-            None => self.message = format!("Already {id}"),
+            None => self.message = format!("already {id}"),
         }
     }
 
@@ -710,7 +710,7 @@ mod tests {
         assert_eq!(s.kits.sample(0, 0).and_then(|k| k.key.as_deref()), Some("KICK"), "kick.wav");
         assert!(name_lit(&s, 0), "KICK is");
         click(&mut s, x, y);
-        assert_eq!(s.message, "Already KICK");
+        assert_eq!(s.message, "already KICK");
         // x.wav names no instrument: the sample keeps its own.
         let (x, y) = item_at(&s, Id::KitAutoInstrument(1));
         click(&mut s, x, y);

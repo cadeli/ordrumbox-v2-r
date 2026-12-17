@@ -1,28 +1,43 @@
-//! The song panel's automation lanes: the add-automation button opens the
-//! instruments the song plays, each opening the controls a lane can set
-//! ([`AutomationTarget::ALL`]); the one picked adds its lane. A press on a lane's
-//! step and a drag along it paint the steps selected, and no other: on a
-//! switch's lane, on where the step pressed was not on, off where it was; on
-//! a level's lane, a line from the level pressed to the one the pointer is
-//! at; with the right button dragged, erased (as the pattern has it), and a
-//! right click on a level's lane opens its value's menu (`session_song_value.rs`). The zone is whole measures, beats or
-//! steps, as fine as the zoom shows them; Shift held, steps. A click (left
-//! or right) on its name opens its menu: re-enable it (when taken back),
-//! bypass it, move it up or down, make it taller or shorter, clear its
-//! points, delete it, or delete every lane. Each edit, a whole drag included, is one undo step.
+//! The song panel's automation lanes.
+//!
+//! The add-automation button opens the instruments the song plays, each
+//! opening the controls a lane can set ([`AutomationTarget::ALL`]); the one
+//! picked adds its lane.
+//!
+//! A press on a lane's step and a drag along it paint the steps selected,
+//! and no other: on a switch's lane, on where the step pressed was not on,
+//! off where it was; on a level's lane, a line from the level pressed to
+//! the one the pointer is at; with the right button dragged, erased (as the
+//! pattern has it). A right click on a level's lane opens its value's menu
+//! (`session_song_value.rs`). The zone is whole measures, beats or steps,
+//! as fine as the zoom shows them; Shift held, steps.
+//!
+//! A click (left or right) on a lane's name opens its menu: re-enable it
+//! (when taken back), bypass it, move it up or down, make it taller or
+//! shorter, clear its points, delete it, or delete every lane. Each edit, a
+//! whole drag included, is one undo step.
 
-use crate::scale::Scale;
+use ordrumbox_core::Song;
 use ordrumbox_core::automation::{
     AutomationKind, AutomationLane, AutomationStroke, AutomationTarget, STEPS_PER_MEASURE, song_instruments,
     step_label, switch_value,
 };
+use ordrumbox_logic::Editor;
 
 use super::Session;
 use crate::menu_action::AutomationAction;
 use crate::panel::{Dropdown, Id, SUBMENU_MARK};
+use crate::scale::Scale;
 use crate::song_view::SongSpot;
 use crate::ui_input::Button;
-use ordrumbox_logic::Editor;
+
+/// An automation lane's bottom edge held: the lane, and the undo key of the
+/// whole drag.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct LaneResize {
+    lane: usize,
+    undo_key: String,
+}
 
 /// A press on a lane's step, which a drag turns into a painted zone.
 #[derive(Debug, Clone, PartialEq)]
@@ -95,7 +110,7 @@ impl Session {
             }
             (SongSpot::LaneStep { lane, step }, _) => self.press_lane(size, lane, (step, y), button, false),
             (SongSpot::LaneEdge(lane), _) => {
-                self.song_panel.lane_resize = Some((lane, self.lane_rows_key(lane)));
+                self.song_panel.lane_resize = Some(LaneResize { lane, undo_key: self.lane_rows_key(lane) });
             }
             _ => {}
         }
@@ -166,9 +181,14 @@ impl Session {
     /// The bottom edge of the lane held moved to `y`: the lane as many
     /// rows tall as the edge is near; whether that changed it.
     pub(super) fn lane_resize_move(&mut self, size: (i32, i32, Scale), y: i32) -> bool {
-        let Some((lane, key)) = self.song_panel.lane_resize.clone() else { return false };
+        let Some(LaneResize { lane, undo_key }) = self.song_panel.lane_resize.clone() else { return false };
         let count = self.with_song_view(size, |layout, view| layout.lane_rows_at(view, lane, y));
-        let changed = self.editor.set_automation_lane_rows(None, lane, count, &key);
+        self.set_lane_rows(lane, count, &undo_key)
+    }
+
+    /// Lane `lane` made `count` rows tall, an undo step under `key`; whether that changed it.
+    fn set_lane_rows(&mut self, lane: usize, count: u32, key: &str) -> bool {
+        let changed = self.editor.set_automation_lane_rows(None, lane, count, key);
         if changed {
             self.edited();
         }
@@ -177,7 +197,7 @@ impl Session {
 
     /// The steps of the song shown, a measure at least.
     pub(super) fn song_step_count(&self) -> u32 {
-        self.song().map_or(STEPS_PER_MEASURE, ordrumbox_core::Song::step_count)
+        self.song().map_or(STEPS_PER_MEASURE, Song::step_count)
     }
 
     /// The zone of `paint`, widened to whole snaps, painted on its lane as it was pressed.
@@ -221,7 +241,7 @@ impl Session {
         let Some(song) = self.song() else { return };
         let names = song_instruments(song, &self.editor.library().patterns);
         if names.is_empty() {
-            self.message = "The song's patterns have no tracks to automate".into();
+            self.message = "the song's patterns have no tracks to automate".into();
             return;
         }
         let lines =
@@ -340,9 +360,7 @@ impl Session {
             return;
         };
         let key = self.lane_rows_key(lane);
-        if self.editor.set_automation_lane_rows(None, lane, rows.saturating_add_signed(delta), &key) {
-            self.edited();
-        }
+        self.set_lane_rows(lane, rows.saturating_add_signed(delta), &key);
     }
 }
 
@@ -354,7 +372,8 @@ mod tests {
     use crate::song_view::{MeasureZoom, SongSpot};
     use crate::test_support::choose;
     use crate::ui_input::Button;
-    use ordrumbox_core::automation::AutomationTarget;
+    use ordrumbox_core::SongClip;
+    use ordrumbox_core::automation::{AutomationStroke, AutomationTarget};
 
     /// The lines of an automation menu.
     fn lines(actions: impl IntoIterator<Item = AutomationAction>) -> Vec<MenuAction> {
@@ -401,12 +420,7 @@ mod tests {
         for (p, name) in [(1, "SNARE"), (1, "KICK"), (0, "SNARE")] {
             s.editor.add_track(p, name, 4).expect("a track");
         }
-        let clip = ordrumbox_core::SongClip {
-            pattern_id: "a".into(),
-            start_measure: 2,
-            length_measures: 1.0,
-            offset_measures: 0.0,
-        };
+        let clip = SongClip { pattern_id: "a".into(), start_measure: 2, length_measures: 1.0, offset_measures: 0.0 };
         assert!(s.editor.add_song_clip(None, clip));
         s.set_size(SIZE);
         let (x, y) = find_spot(&s, |spot| spot == SongSpot::AddAutomation);
@@ -548,9 +562,7 @@ mod tests {
 
         // A segment at half, grabbed on its line, moved up a quarter of the band.
         let base = s.song().unwrap().automations[0].clone();
-        s.editor
-            .paint_automation(None, 0, &base, (4, 7), ordrumbox_core::AutomationStroke::Fill(Some(0.5)), "a")
-            .unwrap();
+        s.editor.paint_automation(None, 0, &base, (4, 7), AutomationStroke::Fill(Some(0.5)), "a").unwrap();
         let (x, _) = step_at(&s, 5);
         let line = top + tall / 2;
         assert!(s.song_click(SIZE, x, line, Button::Left));

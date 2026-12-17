@@ -190,7 +190,7 @@ impl Session {
     pub(super) fn load_synth(&mut self, key: &str) {
         let Some(preset) = self.synths.presets.get(key) else { return };
         let Some(original) = preset.as_object().cloned() else {
-            self.message = format!("Synth preset \"{key}\" is not an object: not opened");
+            self.message = format!("synth preset \"{key}\" is not an object: not opened");
             return;
         };
         let mut draft = original.clone();
@@ -358,7 +358,7 @@ impl Session {
                 let Some(key) = self.synth_editor.edit.as_ref().map(|e| e.key.clone()) else { return };
                 let keys = self.synth_keys();
                 if keys.len() <= 1 {
-                    self.message = "Cannot delete the last preset".into();
+                    self.message = "cannot delete the last preset".into();
                     return;
                 }
                 // An undo step: done at once, as every edit of the library.
@@ -480,7 +480,7 @@ mod tests {
         s.load_synth("b");
         s.load_synth("x");
         assert_eq!(s.synth_editor.key(), Some("b"), "the preset open stays");
-        assert_eq!(s.message, r#"Synth preset "x" is not an object: not opened"#);
+        assert_eq!(s.message, r#"synth preset "x" is not an object: not opened"#);
     }
 
     #[test]

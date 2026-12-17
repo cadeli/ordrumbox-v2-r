@@ -88,7 +88,7 @@ impl Dropdown {
     /// else over the title; `top` is where the lines start in `list`. Under
     /// it, "no match" when it keeps no line.
     pub(super) fn draw_filter(&self, canvas: &mut Canvas, (list, top): (Rect, i32), scale: Scale) {
-        let row = row_height(scale);
+        let row = super::menu_row_height(scale);
         let field = if self.anchor.w > 0 && self.anchor.h > 0 {
             Some(self.anchor)
         } else {

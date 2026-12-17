@@ -54,7 +54,7 @@ impl Session {
         };
         let before = (self.song_panel.zoom, self.song_panel.scroll.0);
         // The end held stays where it is, the playhead's pages aside.
-        self.song_panel.is_scroll_free |= self.song_playing();
+        self.song_panel.is_scroll_free |= self.is_song_playing();
         self.song_panel.zoom = layout.zoom_for(measures);
         if edge == Edge::Start {
             let shown = self.song_layout(size).visible_measures();
@@ -82,7 +82,7 @@ impl Session {
         }
         let first = self.song_scroll(&layout, self.song_rows().len()).0;
         let anchor = layout.measure_under(x, first);
-        self.song_panel.is_scroll_free |= self.song_playing();
+        self.song_panel.is_scroll_free |= self.is_song_playing();
         let factor = if lines > 0 { ZOOM_STEP } else { 1.0 / ZOOM_STEP };
         for _ in 0..lines.unsigned_abs() {
             self.song_panel.zoom = self.song_panel.zoom.times(factor);

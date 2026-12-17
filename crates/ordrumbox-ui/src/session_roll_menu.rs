@@ -53,13 +53,13 @@ impl Session {
                     self.audition(t, Some(n));
                     let (beat, beat_step) = self.roll_beat(t, step);
                     self.message =
-                        format!("Added note (pitch {}) - {name} @ {}", num::text(pitch), beat_label(beat, beat_step));
+                        format!("added note (pitch {}) on {name} at {}", num::text(pitch), beat_label(beat, beat_step));
                 }
             }
             RollAction::DeleteNote(n) => {
                 let Some(note) = self.track(t).and_then(|track| track.notes.get(n)).cloned() else { return };
                 if self.roll_delete_note(t, n) {
-                    self.message = format!("Deleted note - {name} @ {}", beat_label(note.beat, note.step));
+                    self.message = format!("deleted note on {name} at {}", beat_label(note.beat, note.step));
                 }
             }
             RollAction::AddChord { chord, step, root } => self.roll_chord(t, step, root, chord),
@@ -74,7 +74,7 @@ impl Session {
         let (beat, beat_step) = self.roll_beat(t, step);
         let added = self.editor.add_chord(self.pattern_index, t, beat, beat_step, root, chord);
         let Some(&first) = added.first() else {
-            self.message = "Chord already present".into();
+            self.message = "chord already present".into();
             return;
         };
         self.edited();
@@ -83,7 +83,7 @@ impl Session {
         self.roll.cursor = Some((step, row));
         let name = self.track_name(t);
         self.message = format!(
-            "Added {} chord ({}) - {name} @ {}",
+            "added {} chord ({}) on {name} at {}",
             chord.name(),
             count_label(added.len(), "note"),
             beat_label(beat, beat_step)

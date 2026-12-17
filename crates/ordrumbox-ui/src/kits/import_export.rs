@@ -233,9 +233,10 @@ impl KitSet {
         Ok(())
     }
 
-    /// A WAV file into kit `kit`, its instrument guessed from
-    /// its name; the index of the sample. A file of the name of one already
-    /// there is a new sample, beside it.
+    /// A WAV file into kit `kit`, its instrument guessed from its name; the
+    /// index of the sample and what to say. A file of the name of one
+    /// already there is a new sample, beside it. Without kit `kit`, a new
+    /// kit named "imported" takes it.
     pub fn add_sample(&mut self, kit: usize, path: &Path) -> Result<(usize, String), String> {
         let name = file_name(path);
         let kit_name = self.kits.get(kit).map_or_else(|| "imported".to_owned(), |k| k.name.clone());
@@ -248,7 +249,7 @@ impl KitSet {
             self.kits.len() - 1
         };
         let index = self.kits[kit].put_sample(KitSample::from_file(&url));
-        Ok((index, format!("Added \"{name}\" to kit \"{kit_name}\"")))
+        Ok((index, format!("added \"{name}\" to kit \"{kit_name}\"")))
     }
 
     /// New audio for sample `sample`, same url.

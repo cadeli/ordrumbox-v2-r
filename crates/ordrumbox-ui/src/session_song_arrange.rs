@@ -157,7 +157,7 @@ impl Session {
 
     /// DUP: a copy of the song shown, selected; a song playing goes on in it.
     pub(super) fn duplicate_song(&mut self) {
-        let playing = self.song_playing();
+        let playing = self.is_song_playing();
         match self.editor.duplicate_song(None) {
             Ok(index) => {
                 self.song_panel.scroll_to_start();

@@ -27,7 +27,7 @@ pub(super) struct RollZoneDrag {
     /// Where the pointer was pressed, px.
     press: (i32, i32),
     /// The pointer has really moved: this is no longer a Shift+click.
-    started: bool,
+    is_started: bool,
     /// An empty cell was pressed: let go without a drag, it adds a note.
     adds_note: bool,
     /// What it was pressed on; another edit cancels the drag.
@@ -72,13 +72,13 @@ impl Session {
     /// let go without a drag, it adds a note there.
     pub(super) fn roll_zone_press(&mut self, step: i64, row: i32, press: (i32, i32), adds_note: bool) {
         let revision = self.editor.revision();
-        self.roll.zone_drag = Some(RollZoneDrag { anchor: (step, row), press, started: false, adds_note, revision });
+        self.roll.zone_drag = Some(RollZoneDrag { anchor: (step, row), press, is_started: false, adds_note, revision });
     }
 
     /// The press ended: without a drag, an empty cell gets its note.
     pub(super) fn roll_zone_release(&mut self) {
         let Some(drag) = self.roll.zone_drag.take() else { return };
-        if !drag.adds_note || drag.started || drag.revision != self.editor.revision() {
+        if !drag.adds_note || drag.is_started || drag.revision != self.editor.revision() {
             return;
         }
         let Some(t) = self.editor_track() else { return };
@@ -96,9 +96,9 @@ impl Session {
             self.roll.zone_drag = None;
             return false;
         }
-        drag.started |= is_drag_start(drag.press, x, y);
+        drag.is_started |= is_drag_start(drag.press, x, y);
         let drag = *drag;
-        if !drag.started {
+        if !drag.is_started {
             return false;
         }
         let (Some(t), Some(pattern)) = (self.editor_track(), self.pattern()) else { return false };

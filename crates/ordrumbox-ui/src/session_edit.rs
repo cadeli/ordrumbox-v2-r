@@ -115,7 +115,9 @@ impl Session {
             self.selection.cursor = Some(StepAt::FIRST);
             return;
         };
-        let steps_per_beat = pattern.tracks[c.track.min(tracks - 1)].steps_per_beat();
+        // From here on the cursor's track is one of the pattern's.
+        c.track = c.track.min(tracks - 1);
+        let steps_per_beat = pattern.tracks[c.track].steps_per_beat();
         match direction {
             Move::Right => {
                 c.step += 1;
@@ -165,7 +167,7 @@ impl Session {
                     Move::Up | Move::Down => format!("pitch {}", note.pitch),
                     _ => {
                         let name = self.track_name(t);
-                        format!("{name} @ {}", beat_label(note.beat, note.step))
+                        format!("{name} at {}", beat_label(note.beat, note.step))
                     }
                 };
             }
@@ -199,15 +201,16 @@ impl Session {
 
     fn clear_pattern_now(&mut self) {
         if !self.pattern().is_some_and(|p| p.tracks.iter().any(|t| !t.notes.is_empty())) {
-            self.message = "No notes to clear".into();
+            self.message = "no notes to clear".into();
             return;
         }
         self.editor.clear_pattern(self.pattern_index);
         self.selection.selected = None;
         self.clamp_selection();
         self.edited();
-        self.message = "Cleared notes".into();
+        self.message = "cleared notes".into();
     }
+
     /// Delete: the zone's notes, else the selected note, else the cursor
     /// step's.
     pub fn delete_selection(&mut self) {
@@ -237,9 +240,9 @@ impl Session {
         match self.editor.toggle_accent(self.pattern_index, c.track, c.beat, c.step) {
             Some(accent) => {
                 self.edited();
-                self.message = format!("{} - {name} @ {at}", if accent { "Accent" } else { "No accent" });
+                self.message = format!("{} on {name} at {at}", if accent { "accent" } else { "no accent" });
             }
-            None => self.message = format!("no note to accent - {name} @ {at}"),
+            None => self.message = format!("no note to accent on {name} at {at}"),
         }
     }
 
@@ -254,7 +257,8 @@ impl Session {
         let name = self.track_name(c.track);
         if self.editor.delete_step(self.pattern_index, c.track, c.beat, c.step) {
             self.edited();
-            self.message = format!("Deleted {} - {name} @ {}", count_label(count, "note"), beat_label(c.beat, c.step));
+            self.message =
+                format!("deleted {} on {name} at {}", count_label(count, "note"), beat_label(c.beat, c.step));
         }
         self.selection.selected = None;
     }
@@ -330,7 +334,7 @@ impl Session {
         let Some(t) = self.focus_track() else { return };
         match self.editor.can_remove_track(self.pattern_index) {
             Ok(()) => self.undoable(|s| s.remove_track_now(t)),
-            Err(e) => self.message = format!("Cannot delete the track: {e}"),
+            Err(e) => self.message = format!("cannot delete the track: {e}"),
         }
     }
 
@@ -340,9 +344,9 @@ impl Session {
                 self.selection.selected = None;
                 self.edited();
                 self.clamp_selection();
-                self.message = "Track deleted".into();
+                self.message = "track deleted".into();
             }
-            Err(e) => self.message = format!("Cannot delete the track: {e}"),
+            Err(e) => self.message = format!("cannot delete the track: {e}"),
         }
     }
 
@@ -351,7 +355,7 @@ impl Session {
         if self.editor.clear_track(self.pattern_index, t) {
             self.selection.selected = None;
             self.edited();
-            self.message = format!("Cleared notes on \"{name}\"");
+            self.message = format!("cleared notes on \"{name}\"");
         }
     }
 
@@ -377,7 +381,7 @@ impl Session {
                 self.edited();
                 self.chrome.beat_window.rewind();
             }
-            Err(e) => self.message = format!("No new pattern: {e}"),
+            Err(e) => self.message = format!("no new pattern: {e}"),
         }
     }
 
@@ -442,7 +446,7 @@ impl Session {
         } else if let Some(c) = self.selection.cursor {
             let notes: Vec<Note> = source.notes.iter().filter(|n| n.is_at(c.beat, c.step)).cloned().collect();
             self.message =
-                format!("copied {} - {name} @ {}", count_label(notes.len(), "note"), beat_label(c.beat, c.step));
+                format!("copied {} on {name} at {}", count_label(notes.len(), "note"), beat_label(c.beat, c.step));
             self.selection.clipboard = Some(Clipboard::Step(notes));
         }
     }
@@ -494,7 +498,7 @@ impl Session {
     pub(super) fn clear_track(&mut self, t: usize) {
         let Some(track) = self.track(t) else { return };
         if track.notes.is_empty() {
-            self.message = "No notes to clear".into();
+            self.message = "no notes to clear".into();
         } else {
             self.undoable(|s| s.clear_track_now(t));
         }

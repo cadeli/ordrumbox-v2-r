@@ -89,7 +89,7 @@ impl Session {
         }
         if self.playback.is_playing() {
             // A song stops where it is: Space goes on from this measure, Home goes back.
-            if matches!(mode, Mode::Song(_)) && self.song_playing() {
+            if matches!(mode, Mode::Song(_)) && self.is_song_playing() {
                 self.transport.song_cursor = self.playhead_measure();
                 self.message =
                     format!("paused at measure {}, Space goes on, Home rewinds", self.transport.song_cursor + 1);

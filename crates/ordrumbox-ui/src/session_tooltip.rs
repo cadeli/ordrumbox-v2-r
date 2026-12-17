@@ -78,7 +78,7 @@ impl Session {
         if self.draw_lane_tooltip(canvas, scale) {
             return;
         }
-        if self.song_view_open() {
+        if self.is_song_view_open() {
             return self.draw_song_tooltip(canvas, scale);
         }
         if self.piano_roll_open() {

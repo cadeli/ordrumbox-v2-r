@@ -93,7 +93,7 @@ impl Session {
         if let Some(item) = panel::item_at(&layout.items, x, y) {
             return control_hint(&item.kind);
         }
-        if self.song_view_open() {
+        if self.is_song_view_open() {
             let spot = self.song_spot_at(size, x, y)?;
             return Some(match spot {
                 SongSpot::LaneBadge(lane) if !self.taken_back_lanes().get(lane).is_some_and(|&taken| taken) => {
