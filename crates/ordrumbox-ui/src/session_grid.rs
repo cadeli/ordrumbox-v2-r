@@ -242,7 +242,7 @@ impl Session {
             TrackAction::StepsPerBeatMenu => self.steps_per_beat_submenu(t, menu),
             TrackAction::LoopMenu => self.loop_length_submenu(t, menu),
             TrackAction::StepsPerBeat(n) => self.set_track_steps_per_beat(t, n),
-            TrackAction::LoopLength(n) => self.set_track_loop_length(t, n),
+            TrackAction::LoopSteps(n) => self.set_track_loop_steps(t, n),
         }
     }
 

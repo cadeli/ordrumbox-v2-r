@@ -121,8 +121,10 @@ pub struct TableField {
 /// replaced by its default (or the faulty item skipped) and reported here.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Issue {
-    /// Where, as a JSON path: `patterns[3].tracks[1].notes[0].velocity`.
+    /// Where: a JSON path (`patterns[3].tracks[1].notes[0].velocity`), or,
+    /// in a folder of files, a path in it (a kit's folder in `kits/`).
     pub at: String,
+    /// What is wrong there, and what was done instead.
     pub message: String,
 }
 

@@ -26,11 +26,11 @@ fn measures_are_inserted_deleted_and_repeated_from_the_ruler() {
     let mut s = session();
     s.loop_menu_pick(LoopAction::InsertMeasure(1));
     assert_eq!(clips(&s), [("b".into(), 0, 1.0), ("b".into(), 2, 1.0)]);
-    s.loop_menu_pick(LoopAction::DeleteMeasures(1, 2));
+    s.loop_menu_pick(LoopAction::DeleteMeasures { first: 1, end: 2 });
     assert_eq!(clips(&s), [("b".into(), 0, 1.0), ("b".into(), 1, 1.0)]);
     s.undo();
     s.undo();
-    s.loop_menu_pick(LoopAction::RepeatMeasures(0, 2));
+    s.loop_menu_pick(LoopAction::RepeatMeasures { first: 0, end: 2 });
     assert_eq!(clips(&s), [("b".into(), 0, 2.0), ("b".into(), 2, 2.0)]);
     assert!(s.message.starts_with("repeated measures 1-2"), "{}", s.message);
 }
@@ -42,7 +42,7 @@ fn a_clip_splits_from_its_menu_and_the_keys_move_it() {
     s.song_panel.zoom = MeasureZoom::new(40);
     let (x, y) = find_spot(&s, |spot| spot == SongSpot::Clip(0));
     assert!(s.song_click(SIZE, x + 50, y, Button::Right));
-    assert_eq!(menu(&s)[2], SongAction::SplitClip(0, 1).into());
+    assert_eq!(menu(&s)[2], SongAction::SplitClip { clip: 0, measure: 1 }.into());
     choose(&mut s, 2);
     assert_eq!(clips(&s), [("b".into(), 0, 1.0), ("b".into(), 1, 1.0)]);
     s.nudge_selected_clips(2);
@@ -90,7 +90,7 @@ fn a_right_click_on_a_level_lane_types_or_erases_its_value() {
     let (x, y) = find_spot(&s, |spot| matches!(spot, SongSpot::LaneStep { lane: 0, step: 2 }));
     assert!(s.song_click(SIZE, x, y, Button::Right));
     assert!(s.song_release(SIZE));
-    assert_eq!(menu(&s), [AutomationAction::EnterValue(0, 2).into()]);
+    assert_eq!(menu(&s), [AutomationAction::EnterValue { lane: 0, step: 2 }.into()]);
     choose(&mut s, 0);
     type_entry(&mut s, "-50");
     assert_eq!(s.song().unwrap().automations[0].value_at(2), Some(0.25));

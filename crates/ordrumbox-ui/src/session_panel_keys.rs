@@ -3,6 +3,7 @@
 
 use super::Session;
 use super::session_panel::{PanelKey, control_name};
+use super::session_pattern_tags::PatternPick;
 use crate::control::{Spec, Stride};
 use crate::edge::Edge;
 use crate::panel::{self, Dropdown, Entry, Id, Item, Kind};
@@ -213,7 +214,7 @@ impl Session {
         match id {
             Id::KitSampleInstrument(sample) => self.kit_instrument_menu(sample, rect),
             Id::Instrument => self.instrument_menu(values.get(selected).map_or("", String::as_str), rect),
-            Id::PatternList => self.pattern_style_menu(rect),
+            Id::PatternList => self.open_pattern_styles(rect, PatternPick::Show),
             Id::Synth | Id::SynthPreset => {
                 self.synth_preset_menu(id, values.get(selected).map_or("", String::as_str), rect);
             }

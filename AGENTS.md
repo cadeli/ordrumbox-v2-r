@@ -221,10 +221,11 @@ assets/           data/*.json and kits/**.wav, read at runtime; fonts/, built in
 - The pixel font has 241 glyphs (Latin-1, dashes, quotes, `…`, `€`, `™`), no
   arrows or symbols. A character the smooth font lacks is drawn by the pixel
   font, and one neither has by `font/symbols.rs`, which draws those the views
-  use (`→ ← ↔ ► ◄ ▼ ♫`) in pixels, on the font's cell. A symbol a view draws
-  is a constant of `font.rs` (`REGENERATE`, `PREVIOUS`, `NEXT`, `UNFOLDED`); a
-  test checks that each is drawn at both sizes, and the arrows. A new one
-  joins them, drawn in `symbols.rs` if the fonts lack it.
+  use (`→ ← ↔ ► ◄ ▼ ♫ ↻ 🔒`) in pixels, on the font's cell. A symbol a view
+  draws is a constant of `font.rs` (`REGENERATE`, `PREVIOUS`, `NEXT`,
+  `UNFOLDED`, `PLAYS_AS`, `AUTO_MODE`, `LOCKED`, `ELLIPSIS`); a test checks
+  that each is drawn at both sizes, and the arrows. A new one joins them,
+  drawn in `symbols.rs` if the fonts lack it.
 
 ## Files
 

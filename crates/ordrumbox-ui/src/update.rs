@@ -1,6 +1,6 @@
 //! Whether a newer orDrumbox is published: the latest GitHub release of this
-//! repository, read with the system's `curl` (in Windows 10 and later, and
-//! macOS) on a thread of its own. Nothing is downloaded or installed: the
+//! repository, read with the system's `curl` (in Windows 10 and later, in
+//! macOS, and in most Linux systems) on a thread of its own. Nothing is downloaded or installed: the
 //! user is told, and Help opens the release page.
 //!
 //! The request carries only `User-Agent: orDrumbox/<version>`. The check runs
@@ -31,6 +31,7 @@ const TIMEOUT_SECS: &str = "10";
 /// A published release.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Release {
+    /// Its tag, as published (`v1.2.3`).
     pub version: String,
     /// Its page, where the zip is downloaded.
     pub url: String,
@@ -63,6 +64,7 @@ impl Default for Settings {
 
 impl Settings {
     /// Read from `settings.json`'s `updates`, with what was not taken.
+    #[must_use]
     pub fn from_json(value: &Value) -> (Self, Vec<String>) {
         let mut settings = Self::default();
         let mut issues = Vec::new();
@@ -83,22 +85,27 @@ impl Settings {
         (settings, issues)
     }
 
+    /// As `settings.json`'s `updates` keeps it.
+    #[must_use]
     pub fn to_json(self) -> Value {
         let mut object = Object::new();
         object.insert("check", Value::Bool(self.check));
         if let Some(last) = self.last_check {
+            // Seconds since 1970 stay far under 2^53: exact in a JSON number.
             object.insert("lastCheck", Value::from(last as f64));
         }
         Value::Object(object)
     }
 
     /// Whether the check at start is due at `now` (seconds since 1970).
+    #[must_use]
     pub fn due(self, now: u64) -> bool {
         self.check && self.last_check.is_none_or(|last| now.saturating_sub(last) >= CHECK_INTERVAL_SECS)
     }
 }
 
 /// Seconds since 1970 (0 on a clock set before it).
+#[must_use]
 pub fn now_secs() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs())
 }

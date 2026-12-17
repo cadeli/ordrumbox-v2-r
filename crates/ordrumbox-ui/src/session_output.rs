@@ -2,20 +2,20 @@
 //! sent to the player and to the offline renders as they change, and saved
 //! to `settings.json` half a second after the last change.
 
+use std::sync::Arc;
+use std::time::Instant;
+
 use ordrumbox_core::num;
-use ordrumbox_dsp::MasterSettings;
-use ordrumbox_dsp::ReturnSettings;
+use ordrumbox_dsp::{MasterSettings, ReturnSettings};
 use ordrumbox_engine::SampleBank;
 use ordrumbox_engine::offline::{self, RenderSetup};
-use std::sync::Arc;
-
-/// The seed of the exports' random draws: the same library exports the same file.
-pub(super) const EXPORT_SEED: u64 = 1;
 
 use super::Session;
 use crate::store;
 use crate::{master, returns};
-use std::time::Instant;
+
+/// The seed of the exports' random draws: the same library exports the same file.
+pub(super) const EXPORT_SEED: u64 = 1;
 
 /// The master bus and the returns' settings in use.
 #[derive(Debug, Default)]
@@ -52,7 +52,7 @@ impl Session {
     }
 
     /// Use `master` (clamped), as `settings.json` has it.
-    fn use_master(&mut self, master: MasterSettings) {
+    pub(super) fn use_master(&mut self, master: MasterSettings) {
         self.output_panel.master = master.clamped();
         if let Some(controller) = self.playback.controller_mut() {
             controller.set_master(self.output_panel.master);
@@ -62,7 +62,7 @@ impl Session {
     /// Use `master` (clamped), written to `settings.json` soon.
     pub(super) fn set_master(&mut self, master: MasterSettings) {
         self.use_master(master);
-        self.saving.master.touch();
+        self.saving.output.touch();
     }
 
     /// Setting `key` of the master bus at `value`.
@@ -87,7 +87,7 @@ impl Session {
     /// The shared returns at `returns` (clamped), written to `settings.json` soon.
     pub(super) fn set_returns(&mut self, returns: ReturnSettings) {
         self.use_returns(returns);
-        self.saving.master.touch();
+        self.saving.output.touch();
     }
 
     /// The offline renders' setup on `bank` and `kit`, with the returns the
@@ -112,8 +112,8 @@ impl Session {
     }
 
     /// Write the master and the returns' settings when they have settled; when to call again.
-    pub(super) fn flush_master(&mut self) -> Option<Instant> {
-        if let Err(next) = self.saving.master.ready() {
+    pub(super) fn flush_output(&mut self) -> Option<Instant> {
+        if let Err(next) = self.saving.output.ready() {
             return next;
         }
         let path = self.saving.settings_file.clone()?;

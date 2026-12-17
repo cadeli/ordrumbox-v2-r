@@ -14,6 +14,7 @@ use ordrumbox_engine::Mode;
 use ordrumbox_logic::Played;
 
 impl Session {
+    /// Whether the keys and MIDI notes played are recorded.
     pub fn is_recording(&self) -> bool {
         self.transport.is_recording
     }
@@ -63,15 +64,17 @@ impl Session {
         if !self.transport.is_recording {
             return;
         }
-        if self.is_song_mode() || !self.playback.is_pattern_mode() {
-            self.message = "recording: the pattern must play, in pattern mode".into();
-            return;
-        }
+        let p = match self.playback.mode() {
+            Some(Mode::Pattern(p)) if !self.is_song_mode() => p,
+            _ => {
+                self.message = "recording: the pattern must play, in pattern mode".into();
+                return;
+            }
+        };
         let Some(position) = self.playback.position().filter(|_| self.is_playing()) else {
             self.message = "recording: Space plays the pattern first".into();
             return;
         };
-        let Some(Mode::Pattern(p)) = self.playback.mode() else { return };
         let Some(pattern) = self.editor.library().patterns.get(p) else { return };
         let Some(track) = pattern.tracks.get(t) else { return };
         let steps_per_beat = track.steps_per_beat();

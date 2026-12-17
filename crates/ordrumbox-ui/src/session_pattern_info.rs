@@ -26,8 +26,9 @@ impl Session {
 
     /// A form confirmed with its fields' `texts`.
     pub(super) fn commit_form(&mut self, id: Id, texts: &[&str]) {
-        if let (Id::PatternInfo, [name, description, tags]) = (id, texts) {
-            self.commit_pattern_info(name, description, tags);
+        match (id, texts) {
+            (Id::PatternInfo, [name, description, tags]) => self.commit_pattern_info(name, description, tags),
+            _ => self.message = format!("form of {} fields not applied", texts.len()),
         }
     }
 

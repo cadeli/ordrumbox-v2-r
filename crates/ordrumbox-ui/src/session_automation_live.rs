@@ -15,10 +15,17 @@ use crate::panel::{Id, Item, Kind, Rect};
 use crate::scale::Scale;
 use crate::theme::TAKEN_BACK;
 use crate::view::MuteSolo;
-use ordrumbox_core::Switch;
 use ordrumbox_core::automation::{
     AutomationKind, AutomationStroke, AutomationTarget, is_on, lanes_value_at_position, switch_value,
 };
+use ordrumbox_core::{AutomationLane, Switch};
+
+/// The whole step the song plays at `position`, a step with its fraction.
+fn step_of(position: f64) -> u32 {
+    // A position is never negative and far under `u32::MAX` steps: the cast
+    // only drops the fraction.
+    position.floor() as u32
+}
 
 /// The side of the mark over a control taken back from its lane, in scale units.
 const TAKEN_BACK_MARK: i32 = 4;
@@ -131,7 +138,7 @@ impl Session {
                 let (t, target) = match item.id? {
                     Id::MixerToggle(t, switch) => (t, switch.target()),
                     Id::MixerKnob(t, key) => (t, AutomationTarget::from_track_key(key)?),
-                    Id::TrackVolume(t) => (t, AutomationTarget::from_track_key("volume")?),
+                    Id::TrackVolume(t) => (t, AutomationTarget::Volume),
                     Id::KnobBar(key) | Id::Fx(key) | Id::Loop(key) | Id::Generation(key) => {
                         (edited?, AutomationTarget::from_track_key(key)?)
                     }
@@ -247,7 +254,7 @@ impl Session {
                 }
             },
         };
-        let step = position.floor() as u32;
+        let step = step_of(position);
         match target.kind() {
             AutomationKind::Level => self.write_level(&name, target, step, target.from_control(value), key),
             AutomationKind::Switch => self.write_switch(lane, step, value, &key),
@@ -305,6 +312,7 @@ impl Session {
         };
     }
 
+    /// Whether the controls moved while the song plays write to its lanes.
     pub(super) fn is_recording_automation(&self) -> bool {
         self.automation_live.is_recording
     }
@@ -358,10 +366,12 @@ impl Session {
         }
     }
 
+    /// The steps `zone` of `lane` written by `stroke` over `base`, the lane
+    /// as the gesture found it, for the control `key`.
     fn paint_written(
         &mut self,
         lane: usize,
-        base: &ordrumbox_core::AutomationLane,
+        base: &AutomationLane,
         zone: (u32, u32),
         stroke: AutomationStroke,
         key: &str,
@@ -379,9 +389,7 @@ impl Session {
         // Only a level written by a control sets `writing`: the drag is its.
         let held = self.chrome.widgets.drag.is_some();
         match self.playing_position() {
-            Some(position) if held && self.automation_live.writing.is_some() => {
-                self.write_held(position.floor() as u32)
-            }
+            Some(position) if held && self.automation_live.writing.is_some() => self.write_held(step_of(position)),
             _ => self.automation_live.writing = None,
         }
         self.follow_selected_song();

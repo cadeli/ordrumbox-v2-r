@@ -61,13 +61,18 @@ pub enum SongAction {
     },
     /// The clip repeated after itself.
     RepeatClip(usize),
+    /// The clip of this index removed.
     RemoveClip(usize),
+    /// The row of the clip of this index moved up, and down.
     MoveRowUp(usize),
     MoveRowDown(usize),
     /// Every clip of the pattern of this id removed: its row.
     RemoveRow(String),
-    /// The clip cut in two at this measure.
-    SplitClip(usize, u32),
+    /// Clip `clip` cut in two at `measure`.
+    SplitClip {
+        clip: usize,
+        measure: u32,
+    },
 }
 
 /// The loop a loop command acts on: the pattern's or the song's.
@@ -87,9 +92,9 @@ pub enum LoopAction {
     /// An empty measure inserted at this one.
     InsertMeasure(u32),
     /// Measures `first..end` deleted, with their clips and automation.
-    DeleteMeasures(u32, u32),
+    DeleteMeasures { first: u32, end: u32 },
     /// Measures `first..end` repeated right after themselves.
-    RepeatMeasures(u32, u32),
+    RepeatMeasures { first: u32, end: u32 },
 }
 
 /// An action of a piano roll menu, on the track it shows.
@@ -129,21 +134,34 @@ pub enum AutomationAction {
         target: AutomationTarget,
         instrument: String,
     },
-    /// A value typed for the segment of lane `.0` at step `.1`.
-    EnterValue(usize, u32),
-    /// The segment of lane `.0` at step `.1` given back to the pattern.
-    Erase(usize, u32),
+    /// A value typed for the segment of `lane` at `step`.
+    EnterValue {
+        lane: usize,
+        step: u32,
+    },
+    /// The segment of `lane` at `step` given back to the pattern.
+    Erase {
+        lane: usize,
+        step: u32,
+    },
     /// A lane, by its index, that a control took back, played again.
     Reenable(usize),
+    /// The lane of this index drawn taller, and shorter.
     Taller(usize),
     Shorter(usize),
-    /// A lane kept but not played, or played again.
-    Bypass(usize, bool),
+    /// `lane` kept but not played, or played again.
+    Bypass {
+        lane: usize,
+        is_bypassed: bool,
+    },
+    /// The lane of this index moved up, and down.
     MoveUp(usize),
     MoveDown(usize),
     /// Every point of the lane removed.
     Clear(usize),
+    /// The lane of this index removed.
     Remove(usize),
+    /// Every lane removed.
     RemoveAll,
 }
 
@@ -172,13 +190,20 @@ impl GridAction {
 pub enum TrackAction {
     /// The instrument menus that rename it, opened beside.
     Rename,
+    /// Its settings and notes copied.
     Copy,
+    /// What was copied pasted over it.
     Paste,
+    /// It moved up, and down, a row.
     MoveUp,
     MoveDown,
+    /// A copy of it added under it.
     Duplicate,
+    /// It removed from the pattern.
     Delete,
+    /// Its notes drawn at random.
     Randomize,
+    /// Its notes removed.
     Clear,
     /// The instrument menus that add a track, opened beside.
     AddTrack,
@@ -189,7 +214,7 @@ pub enum TrackAction {
     /// The track set to this many steps per beat.
     StepsPerBeat(i32),
     /// The track's loop set to this many steps.
-    LoopLength(i32),
+    LoopSteps(i32),
 }
 
 impl TrackAction {
@@ -203,12 +228,15 @@ impl TrackAction {
 /// An action of a step's menu in the grid; the zone's act on the zone drawn.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum StepAction {
+    /// The zone's notes copied, cut, deleted.
     CopyZone,
     CutZone,
     DeleteZone,
+    /// The step's notes copied, pasted over, deleted.
     CopyNotes,
     PasteNotes,
     DeleteNotes,
+    /// A note drawn at random on the step.
     RandomNote,
     /// The notes of the chord added on the step.
     AddChord(Chord),
@@ -230,8 +258,11 @@ pub enum InstrumentAction {
 pub enum ControlAction {
     /// The entry of a typed value.
     Type,
+    /// The control back to its default.
     Default,
+    /// Its value copied.
     Copy,
+    /// The value copied set on it.
     Paste,
 }
 

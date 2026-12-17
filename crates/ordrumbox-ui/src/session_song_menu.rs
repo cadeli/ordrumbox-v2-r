@@ -18,7 +18,7 @@ impl Session {
         let mut lines =
             vec![(SongAction::RepeatClip(c), "Next".to_owned()), (SongAction::RemoveClip(c), "Delete".to_owned())];
         if clip.is_split_at(measure) {
-            let split = SongAction::SplitClip(c, measure);
+            let split = SongAction::SplitClip { clip: c, measure };
             lines.push((split, format!("Split at measure {}", shown_measure(measure))));
         }
         let shortcuts = crate::menu::shown_shortcuts(&["Ctrl+D", "Delete", ""][..lines.len()]);
@@ -84,7 +84,7 @@ impl Session {
             SongAction::MoveRowUp(r) => self.move_row(r, r.saturating_sub(1)),
             SongAction::MoveRowDown(r) => self.move_row(r, r + 1),
             SongAction::RemoveRow(id) => self.undoable(|s| s.remove_row(&id)),
-            SongAction::SplitClip(c, measure) => self.split_clip(c, measure),
+            SongAction::SplitClip { clip: c, measure } => self.split_clip(c, measure),
         }
     }
 

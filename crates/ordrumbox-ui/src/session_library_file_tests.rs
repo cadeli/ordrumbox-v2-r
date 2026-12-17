@@ -84,13 +84,13 @@ fn an_edit_is_saved_a_moment_later_and_read_at_the_next_start() {
     assert_eq!(s.saving.library_path.as_deref(), Some(path.as_path()));
     assert!(!path.exists());
     assert_eq!(s.library_state(), LibraryState::New);
-    assert_eq!(s.window_title(), format!("Untitled — orDrumbox {}", crate::BUILD));
+    assert_eq!(s.window_title(), format!("Untitled — orDrumbox {}", crate::version::BUILD));
     assert!(s.message.contains("copy of the starter library"), "{}", s.message);
 
     // An edit: saved once the delay has passed, not before.
     add_note(&mut s, 1);
     assert_eq!(s.library_state(), LibraryState::Modified);
-    assert_eq!(s.window_title(), format!("Untitled • modified — orDrumbox {}", crate::BUILD));
+    assert_eq!(s.window_title(), format!("Untitled • modified — orDrumbox {}", crate::version::BUILD));
     let due = s.autosave().expect("a save to come");
     assert!(due > Instant::now());
     assert!(!path.exists(), "saved before the delay");

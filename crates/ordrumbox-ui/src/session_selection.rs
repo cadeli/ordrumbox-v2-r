@@ -34,6 +34,15 @@ pub(super) enum NoteFocus {
     Step { track: usize, beat: i32, step: i32 },
 }
 
+impl NoteFocus {
+    /// The track it follows.
+    const fn track(self) -> usize {
+        match self {
+            Self::Track(track) | Self::Step { track, .. } => track,
+        }
+    }
+}
+
 /// The session's selection in the pattern shown.
 #[derive(Debug, Default)]
 pub(super) struct Selection {
@@ -101,6 +110,8 @@ impl Selection {
         self.zone = self.zone.filter(|z| z.last_track < tracks);
         self.zone_anchor = self.zone_anchor.filter(|a| a.track < tracks);
         self.roll_zone = self.roll_zone.filter(|z| z.track() < tracks);
+        self.note_focus = self.note_focus.filter(|focus| focus.track() < tracks);
+        self.detached = self.detached.take().filter(|detached| detached.track < tracks);
     }
 
     /// The tracks reordered, track `t` now at `moved(t)`: everything follows its track.

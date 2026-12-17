@@ -82,12 +82,17 @@ impl Session {
         self.message = format!("{added}{played}");
     }
 
-    /// Pattern `index` shown and played from its start; what to say of it.
-    fn play_loaded_pattern(&mut self, index: usize) -> String {
-        self.show_mode(PlayMode::Pattern);
+    /// What plays stopped, before a demo starts from its start.
+    fn stop_what_plays(&mut self) {
         if self.is_playing() {
             self.playback.stop();
         }
+    }
+
+    /// Pattern `index` shown and played from its start; what to say of it.
+    fn play_loaded_pattern(&mut self, index: usize) -> String {
+        self.show_mode(PlayMode::Pattern);
+        self.stop_what_plays();
         self.show_pattern(index);
         self.toggle(Mode::Pattern(index), 0);
         self.playing_text()
@@ -95,9 +100,7 @@ impl Session {
 
     /// Song `index` selected, shown and played from its start; what to say of it.
     fn play_loaded_song(&mut self, index: usize) -> String {
-        if self.is_playing() {
-            self.playback.stop();
-        }
+        self.stop_what_plays();
         self.editor.set_selected_song(index);
         self.show_mode(PlayMode::Song);
         self.transport.song_cursor = 0;

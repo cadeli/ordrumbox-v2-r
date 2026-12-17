@@ -127,7 +127,7 @@ fn a_format_gives_its_text() {
         assert_eq!(SHOWN.map(|v| format.value(v, unit)), *texts, "{format:?}");
     }
     for &(steps_per_beat, step, text) in LOOP_POINTS {
-        assert_eq!(Format::LoopLength(steps_per_beat).value(step, ""), text, "{steps_per_beat} {step}");
+        assert_eq!(Format::LoopSteps(steps_per_beat).value(step, ""), text, "{steps_per_beat} {step}");
     }
 }
 
@@ -137,8 +137,8 @@ fn each_format_writes_its_value() {
     assert_eq!(Format::TwoDecimals.text(1.0), "1");
     assert_eq!(Format::Freq.text(999.4), "999Hz");
     assert_eq!(Format::Freq.text(12_345.0), "12.3k");
-    assert_eq!(Format::LoopLength(4).text(5.0), "2.1");
-    assert_eq!(Format::LoopLength(4).text(0.0), "0.4", "the step before the first stays in its beat");
+    assert_eq!(Format::LoopSteps(4).text(5.0), "2.1");
+    assert_eq!(Format::LoopSteps(4).text(0.0), "0.4", "the step before the first stays in its beat");
     assert_eq!(Format::Density.text(-1.0), "Form");
     assert_eq!(Format::Millis.value(5000.0, ""), "5000 ms");
     assert_eq!(Format::Plain.value(0.333_333, "x"), "0.333333 x");

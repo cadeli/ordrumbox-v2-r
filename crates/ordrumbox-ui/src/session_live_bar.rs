@@ -87,7 +87,7 @@ impl Session {
         let spec = Spec::knob(0.0, MACRO_MAX, 1.0, MACRO_NEUTRAL).styled(Style::Slider);
         let kind = Kind::Value { spec, value, label: None, text: num::text(value), lfo: false };
         layout.items.push(Item::new(Some(Id::Macro(m)), bar.variation, kind));
-        layout.items.push(Item::new(Some(Id::AutoAll), bar.evolve, Kind::Led { on: self.pattern_auto() }));
+        layout.items.push(Item::new(Some(Id::AutoAll), bar.evolve, Kind::Led { on: self.is_pattern_auto() }));
         let x = view::led_label_x(bar.evolve, s);
         let text = Item::text(x, bar.text_y, view::EVOLVE_LABEL, theme::text(), s);
         layout.items.push(text.skinned(Skin::Card));

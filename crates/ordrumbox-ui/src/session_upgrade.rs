@@ -1,11 +1,13 @@
-//! The reminder after an upgrade: the first start of a version other than the one that last ran
-//! says that Help > Factory reset... restores the demos as shipped (the new ones are added by `session_new_demos.rs`). The version that ran is the `version`
-//! setting of `settings.json`.
+//! The reminder after an upgrade: the first start of a version other than
+//! the one that last ran says that Help > Factory reset... restores the demos
+//! as shipped (the new ones are added by `session_new_demos.rs`). The version
+//! that ran is the `version` setting of `settings.json`.
 
 use ordrumbox_core::json::Value;
 
 use super::Session;
 use crate::store;
+use crate::version::CURRENT;
 
 /// The setting holding the version that ran last.
 const VERSION_KEY: &str = "version";
@@ -16,7 +18,8 @@ const VERSION_KEY: &str = "version";
 fn upgrade_line(saved: Option<&str>, current: &str) -> Option<String> {
     let saved = saved.filter(|saved| *saved != current)?;
     Some(format!(
-        "orDrumbox {current} (was {saved}): Help > Factory reset... restores the demos as shipped, your files are backed up"
+        "orDrumbox {current} (was {saved}): Help > Factory reset... restores the demos as shipped, \
+         your files are backed up"
     ))
 }
 
@@ -30,16 +33,16 @@ impl Session {
             self.status.push(format!(
                 "settings.json: {VERSION_KEY}: {} is not a version, {} written",
                 value.to_json(),
-                crate::version::CURRENT
+                CURRENT
             ));
         }
         let saved = saved.as_ref().and_then(Value::as_str);
-        if let Some(line) = upgrade_line(saved, crate::version::CURRENT) {
+        if let Some(line) = upgrade_line(saved, CURRENT) {
             self.status.push(line.clone());
             self.message = line;
         }
-        if saved != Some(crate::version::CURRENT)
-            && let Err(e) = store::save_setting(&path, VERSION_KEY, Value::from(crate::version::CURRENT))
+        if saved != Some(CURRENT)
+            && let Err(e) = store::save_setting(&path, VERSION_KEY, Value::from(CURRENT))
         {
             self.status.push(store::failed("settings not saved", &path, e));
         }

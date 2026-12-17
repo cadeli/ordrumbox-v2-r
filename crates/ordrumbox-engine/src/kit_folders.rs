@@ -22,7 +22,8 @@ pub struct KitFolder {
 /// the files of each folder that no kit lists nor removed, added to the kit
 /// of the folder (made when no kit has its name). A file added that way takes
 /// its shipped description when it has one. A kit left with no sample and no
-/// folder goes. What is left out goes to the issues.
+/// folder goes. What is left out goes to the issues, at the kit's folder.
+#[must_use]
 pub fn kits_from_folders(
     folders: &[KitFolder],
     shipped: &[Kit],

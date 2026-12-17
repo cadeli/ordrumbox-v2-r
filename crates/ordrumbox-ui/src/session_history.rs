@@ -40,6 +40,7 @@ impl Session {
         self.selection.clamp(pattern);
     }
 
+    /// Ctrl+Z: the last edit undone, and said.
     pub fn undo(&mut self) {
         let shown = self.pattern().map(|p| p.id.clone());
         self.message = match self.editor.undo() {
@@ -49,6 +50,7 @@ impl Session {
         self.after_history(shown);
     }
 
+    /// Ctrl+Y: the last edit undone made again, and said.
     pub fn redo(&mut self) {
         let shown = self.pattern().map(|p| p.id.clone());
         self.message = match self.editor.redo() {
@@ -110,13 +112,14 @@ impl Session {
     #[must_use]
     pub fn window_title(&self) -> String {
         let name = self.project_name();
-        let program = format!("orDrumbox {}", crate::BUILD);
+        let program = format!("orDrumbox {}", crate::version::BUILD);
         match self.library_state().title_mark() {
             Some(mark) => format!("{name} • {mark} — {program}"),
             None => format!("{name} — {program}"),
         }
     }
 
+    /// The library written when it changed since it was last.
     pub fn save_if_changed(&mut self) {
         if self.saving.is_library_unsaved(self.library_revision()) {
             self.write_library();
@@ -140,7 +143,7 @@ impl Session {
 
     /// Save what is due (the library, kit knob edits); when the next save is.
     pub fn autosave(&mut self) -> Option<Instant> {
-        let due = [self.flush_kits(), self.flush_master(), self.autosave_library()];
+        let due = [self.flush_kits(), self.flush_output(), self.autosave_library()];
         due.into_iter().flatten().min()
     }
 

@@ -5,6 +5,12 @@
 //! clicked (the pattern goes on from there at once when it plays, and plays
 //! from there next time). A right-click opens the loop's menu.
 
+use ordrumbox_core::Track;
+use ordrumbox_core::pattern_engine::pattern_pass_ticks;
+use ordrumbox_core::steps::TICK;
+use ordrumbox_core::track::DEFAULT_STEPS_PER_BEAT;
+use ordrumbox_engine::{Mode, PatternLoop};
+
 use super::Session;
 use super::session_transport::LoopSpan;
 use crate::edge::Edge;
@@ -12,10 +18,6 @@ use crate::gesture::is_drag_start_along;
 use crate::menu_action::LoopTarget;
 use crate::pattern_ruler::{LoopMarks, PatternRuler, RulerMarks, step_tick};
 use crate::scale::Scale;
-use ordrumbox_core::Track;
-use ordrumbox_core::steps::TICK;
-use ordrumbox_core::track::DEFAULT_STEPS_PER_BEAT;
-use ordrumbox_engine::{Mode, PatternLoop};
 
 /// A press on a pattern's ruler, held.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -55,7 +57,7 @@ impl Session {
     /// The tick of the pattern shown its play cursor is at: where it plays
     /// from. 0 when the cursor is on another pattern, or past the end of this one.
     pub(super) fn pattern_cursor(&self) -> u32 {
-        let total = self.pattern().map_or(0, |p| p.beat_count().unsigned_abs() * TICK);
+        let total = self.pattern().map_or(0, pattern_pass_ticks);
         self.transport
             .pattern_cursor
             .as_ref()
@@ -89,8 +91,8 @@ impl Session {
             return Some(layout.pattern_ruler(&self.roll_view(&layout)?));
         }
         let layout = self.grid_layout(size)?;
-        let steps_per_beat = self.selection.cursor.and_then(|c| self.track(c.track)).or(self.pattern()?.tracks.first());
-        Some(layout.ruler(steps_per_beat.map_or(DEFAULT_STEPS_PER_BEAT, Track::steps_per_beat)))
+        let track = self.selection.cursor.and_then(|c| self.track(c.track)).or(self.pattern()?.tracks.first());
+        Some(layout.ruler(track.map_or(DEFAULT_STEPS_PER_BEAT, Track::steps_per_beat)))
     }
 
     /// The steps of the pattern shown, counted by the ruler's lines.
@@ -118,7 +120,7 @@ impl Session {
         let (Some(drag), Some(ruler)) = (self.transport.loop_drag, self.pattern_ruler(size)) else { return false };
         let step_count = self.pattern_step_count(&ruler);
         let steps_per_beat = ruler.steps_per_beat;
-        let total = self.pattern().map_or(1, |p| p.beat_count()).unsigned_abs() * TICK;
+        let total = self.pattern().map_or(TICK, pattern_pass_ticks);
         let before = self.pattern_loop_marks().map(|m| (m.first, m.end));
         let region = match drag {
             PatternLoopDrag::New { anchor, press_x, is_started } => {
@@ -223,7 +225,6 @@ mod tests {
     }
 
     fn ruler_loop_and_cursor(s: &mut Session) {
-        let s = &mut *s;
         let steps_per_beat = s.pattern_ruler(SIZE).expect("a ruler").steps_per_beat;
         let ((from, y), (to, _)) = (at_step(s, 2), at_step(s, 5));
         drag(s, (from, y), to);

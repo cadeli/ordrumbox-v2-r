@@ -95,12 +95,15 @@ impl Session {
         if let Some(measure) = measure {
             let shown = shown_measure(measure);
             lines.push((LoopAction::InsertMeasure(measure), format!("Insert a measure at {shown}")));
-            lines.push((LoopAction::DeleteMeasures(measure, measure + 1), format!("Delete measure {shown}")));
+            lines.push((
+                LoopAction::DeleteMeasures { first: measure, end: measure + 1 },
+                format!("Delete measure {shown}"),
+            ));
         }
         if let Some((first, end)) = self.loop_measures_span().filter(|_| target == LoopTarget::Song) {
             let span = format!("{}-{end}", first + 1);
-            lines.push((LoopAction::RepeatMeasures(first, end), format!("Repeat measures {span}")));
-            lines.push((LoopAction::DeleteMeasures(first, end), format!("Delete measures {span}")));
+            lines.push((LoopAction::RepeatMeasures { first, end }, format!("Repeat measures {span}")));
+            lines.push((LoopAction::DeleteMeasures { first, end }, format!("Delete measures {span}")));
         }
         if lines.is_empty() {
             self.message = NO_LOOP.into();
@@ -127,8 +130,8 @@ impl Session {
             LoopAction::Toggle(target) => self.toggle_loop(target),
             LoopAction::Clear(target) => self.clear_loop(target),
             LoopAction::InsertMeasure(measure) => self.insert_measure(measure),
-            LoopAction::DeleteMeasures(first, end) => self.delete_measures(first, end),
-            LoopAction::RepeatMeasures(first, end) => self.repeat_measures(first, end),
+            LoopAction::DeleteMeasures { first, end } => self.delete_measures(first, end),
+            LoopAction::RepeatMeasures { first, end } => self.repeat_measures(first, end),
         }
     }
 
@@ -289,7 +292,7 @@ mod tests {
         assert!(s.song_click(SIZE, x, y, Button::Right));
         assert_eq!(
             menu(&s),
-            [LoopAction::InsertMeasure(0).into(), LoopAction::DeleteMeasures(0, 1).into()],
+            [LoopAction::InsertMeasure(0).into(), LoopAction::DeleteMeasures { first: 0, end: 1 }.into()],
             "without a loop, the measure's lines alone"
         );
         s.chrome.widgets.close_dropdown();

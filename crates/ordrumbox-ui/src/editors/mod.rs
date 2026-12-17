@@ -1,9 +1,27 @@
-//! The track editor, the note editor
-//! and the kit editor's
-//! controls, as [`panel`] items:
-//! what each shows, with its ranges, defaults and formats. What the widgets do is in the session.
+//! The controls of the track editor, the note editor and the kit editor, as
+//! [`panel`] items: what each shows, with its ranges, defaults and formats.
+//! What the widgets do is in the session.
+
+mod bass;
+mod generation_tab;
+mod kit;
+mod layout;
+mod note;
+mod tables;
+mod tabs;
+#[cfg(test)]
+mod tests;
+mod values;
+
+pub use bass::{BassView, bass_control};
+pub use kit::*;
+pub use layout::*;
+pub use note::*;
+pub use tables::*;
+pub use values::*;
 
 use ordrumbox_core::{Note, Track};
+use ordrumbox_logic::compose::TrackCompose;
 
 use crate::panel::{Kind, Step};
 use crate::sample_overlay::{Overlay, Shape};
@@ -42,6 +60,8 @@ impl Choice {
         Self { selected: index_of(&values, current), values, labels }
     }
 
+    /// The choice as a select, its labels shown (the values where it has none).
+    #[must_use]
     pub fn kind(&self) -> Kind {
         Kind::Select { values: self.values.clone(), labels: self.shown_labels(), selected: self.selected }
     }
@@ -109,7 +129,7 @@ pub struct ComposeView {
     pub style: String,
     /// The part the track plays in it, its settings with and without the
     /// pattern's macros, the hits a measure can hold.
-    pub shown: ordrumbox_logic::compose::TrackCompose,
+    pub shown: TrackCompose,
 }
 
 /// What the note editor shows.
@@ -150,21 +170,3 @@ pub struct KitControls {
     pub decay: f64,
     pub shape: Shape,
 }
-
-mod bass;
-mod generation_tab;
-mod kit;
-mod layout;
-mod note;
-mod tables;
-mod tabs;
-#[cfg(test)]
-mod tests;
-mod values;
-
-pub use bass::{BassView, bass_control};
-pub use kit::*;
-pub use layout::*;
-pub use note::*;
-pub use tables::*;
-pub use values::*;

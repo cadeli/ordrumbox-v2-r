@@ -3,9 +3,10 @@
 //! clip split, the clips moved by the keys, a row muted or soloed, and the
 //! song copied and described.
 
+use ordrumbox_core::Switch;
 use ordrumbox_core::automation::STEPS_PER_MEASURE;
 use ordrumbox_core::song::shown_measure;
-use ordrumbox_core::{Switch, num};
+use ordrumbox_engine::Mode;
 use ordrumbox_logic::editor::SongSettings;
 
 use super::Session;
@@ -14,7 +15,6 @@ use super::session_types::Workspace;
 use crate::menu::Command;
 use crate::menu_action::LoopTarget;
 use crate::song_button::SongButton;
-use ordrumbox_engine::Mode;
 
 /// Measures of a loop made without clips selected, from the playhead.
 const NEW_LOOP_MEASURES: u32 = 4;
@@ -70,13 +70,13 @@ impl Session {
             self.message = "no clip to loop".into();
             return;
         };
-        let total = song.length_measures().ceil() as u32;
+        let total = whole_measures(song.length_measures());
         let selected = self.selected_clips();
         let clips = || selected.iter().filter_map(|&c| song.clips.get(c));
         let (first, end) = match clips().map(|c| c.start_measure).min() {
             Some(first) => {
                 let end = clips().map(|c| c.end_measure()).fold(0.0, f64::max);
-                (first, (end.ceil() as u32).min(total))
+                (first, whole_measures(end).min(total))
             }
             None => {
                 let first = self.playhead_measure().min(total.saturating_sub(1));
@@ -128,11 +128,13 @@ impl Session {
             return;
         };
         let delta = delta.max(-i64::from(lowest));
-        let moves: Vec<(usize, u32)> =
-            starts().map(|(c, start)| (c, u32::try_from(i64::from(start) + delta).unwrap_or(u32::MAX))).collect();
+        // `delta` keeps the lowest start at 0 or more; a start past the last
+        // measure stays where the editor's checks refuse it.
+        let moved = |start: u32| u32::try_from(i64::from(start) + delta).unwrap_or(u32::MAX);
+        let moves: Vec<(usize, u32)> = starts().map(|(c, start)| (c, moved(start))).collect();
         if self.editor.move_song_clips(None, &moves) {
             self.select_clips(&selected);
-            let first = i64::from(lowest) + delta + 1;
+            let first = shown_measure(moved(lowest));
             self.song_edit_result(Ok(format!("moved to measure {first}")));
         } else {
             self.message = "the first measure: no further".into();
@@ -192,8 +194,15 @@ impl Session {
 
 /// `measure 3`, `measures 3-6`: measures `first..end`.
 fn measure_span(first: u32, end: u32) -> String {
-    let from = num::text(f64::from(first) + 1.0);
+    let from = shown_measure(first);
     if end <= first + 1 { format!("measure {from}") } else { format!("measures {from}-{end}") }
+}
+
+/// The whole measures `length_measures` takes, a part of one counted whole.
+fn whole_measures(length_measures: f64) -> u32 {
+    // Song lengths are positive and far under `u32::MAX` measures: the cast
+    // only drops what `ceil` left of the fraction.
+    length_measures.ceil() as u32
 }
 
 #[cfg(test)]

@@ -1,6 +1,6 @@
 //! Where the session's files go and when they are written: the library (and
 //! the synth presets saved with it) a moment after each edit, kit knobs and
-//! the master once the edits have settled.
+//! the output panel (master, returns) once the edits have settled.
 
 use crate::store;
 use std::path::PathBuf;
@@ -14,7 +14,7 @@ const LIBRARY_DELAY: Duration = Duration::from_secs(1);
 /// Kit knob edits reach the player and the disk this long after the last one.
 const KITS_DELAY: Duration = Duration::from_millis(200);
 /// Master changes reach `settings.json` this long after the last one.
-const MASTER_DELAY: Duration = Duration::from_millis(500);
+const OUTPUT_DELAY: Duration = Duration::from_millis(500);
 
 /// Changes written once they have settled: `delay` after the last one.
 #[derive(Debug, Clone, Copy)]
@@ -80,7 +80,7 @@ pub(super) struct Saving {
     /// Kit knob edits not yet applied to the bank and saved.
     pub(super) kits: Settle,
     /// Output panel changes (the master bus, the returns) not yet saved.
-    pub(super) master: Settle,
+    pub(super) output: Settle,
     /// The settings file the colour scheme and the zoom are saved to (`None`: not saved).
     pub(super) settings_file: Option<PathBuf>,
     /// The settings file as read once at start, for every section to take
@@ -111,7 +111,7 @@ impl Default for Saving {
             has_failed: false,
             library: Settle::new(LIBRARY_DELAY),
             kits: Settle::new(KITS_DELAY),
-            master: Settle::new(MASTER_DELAY),
+            output: Settle::new(OUTPUT_DELAY),
             settings_file: None,
             settings: Some(json::Object::new()),
             is_first_start: false,
@@ -157,7 +157,7 @@ impl Saving {
 
     /// Every write waiting is due now (before the files are moved or copied).
     pub(super) fn expire_all(&mut self) {
-        for settle in [&mut self.library, &mut self.kits, &mut self.master] {
+        for settle in [&mut self.library, &mut self.kits, &mut self.output] {
             settle.expire();
         }
     }

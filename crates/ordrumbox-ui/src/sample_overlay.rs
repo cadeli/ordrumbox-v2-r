@@ -19,33 +19,59 @@ const OUTSIDE_SHADE: u8 = 150;
 /// sample's duration (0 = its start, 1 = its end).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Overlay {
-    /// First and last point read, `start < end`.
+    /// First point read.
     pub start: f64,
+    /// Last point read, after `start`.
     pub end: f64,
-    /// The loop's points, inside `start`–`end`.
+    /// The loop's first point, inside `start`–`end`.
     pub loop_start: f64,
+    /// The loop's last point, inside `start`–`end`.
     pub loop_end: f64,
+    /// Whether it reads from `end` back to `start`.
     pub reverse: bool,
+    /// Whether it loops between `loop_start` and `loop_end`.
     pub looping: bool,
-    /// Lengths of the attack, the hold and the decay, in the sample's time
-    /// (a tune above 0 plays it faster, so these are shorter).
+    /// Length of the attack, in the sample's time (a tune above 0 plays it
+    /// faster, so it is shorter).
     pub attack: f64,
+    /// Length of the hold, in the sample's time.
     pub hold: f64,
+    /// Length of the decay, to -60 dB, in the sample's time.
     pub decay: f64,
 }
+
+/// A point of a sample's playback that a drag on its waveform moves.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Handle {
+    Start,
+    End,
+    LoopStart,
+    LoopEnd,
+    /// Where the decay reaches -60 dB.
+    DecayEnd,
+}
+
+/// The shortest region, and loop, a drag leaves, ms.
+const MIN_REGION_MS: f64 = 1.0;
 
 /// The settings of a sample's playback, in the units the kit stores them in.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct Shape {
     /// The sample's length, ms (0 when unknown).
     pub duration_ms: f64,
+    /// Where reading starts, ms.
     pub start_ms: f64,
+    /// Where reading ends, ms: the sample's end unless the kit sets it.
     pub end_ms: f64,
-    /// The loop's points: the region's start and end unless the kit sets them.
+    /// The loop's start, ms: the region's start unless the kit sets it.
     pub loop_start_ms: f64,
+    /// The loop's end, ms: the region's end unless the kit sets it.
     pub loop_end_ms: f64,
+    /// The attack used, ms.
     pub attack_ms: f64,
+    /// The hold, ms.
     pub hold_ms: f64,
+    /// The decay used, ms.
     pub decay_ms: f64,
     /// Tune, semitones.
     pub transpose: f64,
@@ -70,27 +96,12 @@ impl Shape {
             switches: sample.switches(),
         }
     }
-}
 
-/// A point of a sample's playback that a drag on its waveform moves.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Handle {
-    Start,
-    End,
-    LoopStart,
-    LoopEnd,
-    /// Where the decay reaches -60 dB.
-    DecayEnd,
-}
-
-/// The shortest region, and loop, a drag leaves, ms.
-const MIN_REGION_MS: f64 = 1.0;
-
-impl Shape {
     /// The value, ms, that `handle` dragged to `fraction` of the waveform
     /// (0 its start, 1 its end) gives its setting: within the sample, the
     /// start before the end, the loop inside them; the decay measured from
-    /// where reading begins, after the attack and the hold, at the tune's speed.
+    /// where reading begins, after the attack and the hold, at the tune's speed
+    /// (below 0 when dragged into them: the caller bounds it).
     #[must_use]
     pub fn dragged(&self, handle: Handle, fraction: f64) -> f64 {
         let ms = fraction.clamp(0.0, 1.0) * self.duration_ms;

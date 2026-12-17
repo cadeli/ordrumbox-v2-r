@@ -13,7 +13,7 @@ const NO_STYLE: &str = "other";
 
 /// What picking a pattern of a style does: show it, or add it to the song.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum PatternPick {
+pub(super) enum PatternPick {
     Show,
     Add,
 }
@@ -59,21 +59,11 @@ impl Session {
         }
     }
 
-    /// The header's PATTERN list under `rect`: the styles, each with how
-    /// many patterns it has, the selected pattern's highlighted.
-    pub(super) fn pattern_style_menu(&mut self, rect: Rect) {
-        self.open_pattern_styles(rect, PatternPick::Show);
-    }
-
-    /// The song's + NEW PATTERN button under `rect`: the same styles, their
-    /// patterns added to the song at the playhead.
-    pub(super) fn pattern_add_menu(&mut self, rect: Rect) {
-        self.open_pattern_styles(rect, PatternPick::Add);
-    }
-
     /// The styles under `rect`, each with how many patterns it has: picking
-    /// one shows its patterns, or adds one of them to the song.
-    fn open_pattern_styles(&mut self, rect: Rect, pick: PatternPick) {
+    /// one shows its patterns (the header's PATTERN list, the selected
+    /// pattern's highlighted), or adds one of them to the song at the
+    /// playhead (the song's + NEW PATTERN).
+    pub(super) fn open_pattern_styles(&mut self, rect: Rect, pick: PatternPick) {
         let groups = tags::by_style(&self.editor.library().patterns);
         let at = match pick {
             PatternPick::Show => {

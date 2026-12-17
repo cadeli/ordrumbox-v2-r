@@ -262,7 +262,8 @@ impl Session {
         let count = self.song().map_or(0, |song| song.automations.len());
         let up = (lane > 0).then_some((AutomationAction::MoveUp(lane), "Move up"));
         let down = (lane + 1 < count).then_some((AutomationAction::MoveDown(lane), "Move down"));
-        let order = [Some((AutomationAction::Bypass(lane, !lane_shown.is_bypassed()), bypass)), up, down];
+        let order =
+            [Some((AutomationAction::Bypass { lane, is_bypassed: !lane_shown.is_bypassed() }, bypass)), up, down];
         let lines = [
             (AutomationAction::Taller(lane), "Taller"),
             (AutomationAction::Shorter(lane), "Shorter"),
@@ -290,14 +291,14 @@ impl Session {
                 self.chrome.widgets.open_dropdown(submenu);
             }
             AutomationAction::AddLane { target, instrument } => self.add_lane(target, &instrument),
-            AutomationAction::EnterValue(lane, step) => self.lane_value_entry(lane, step),
-            AutomationAction::Erase(lane, step) => self.set_lane_segment(lane, step, None),
+            AutomationAction::EnterValue { lane, step } => self.lane_value_entry(lane, step),
+            AutomationAction::Erase { lane, step } => self.set_lane_segment(lane, step, None),
             AutomationAction::Reenable(lane) => self.reenable_lane(lane),
             AutomationAction::Remove(lane) => self.edit_lanes(|editor| editor.remove_automation_lane(None, lane)),
             AutomationAction::Clear(lane) => self.edit_lanes(|editor| editor.clear_automation_lane(None, lane)),
             AutomationAction::Taller(lane) => self.resize_lane(lane, 1),
             AutomationAction::Shorter(lane) => self.resize_lane(lane, -1),
-            AutomationAction::Bypass(lane, is_bypassed) => self.bypass_lane(lane, is_bypassed),
+            AutomationAction::Bypass { lane, is_bypassed } => self.bypass_lane(lane, is_bypassed),
             AutomationAction::MoveUp(lane) => {
                 self.edit_lanes(|editor| editor.move_automation_lane(None, lane, lane.saturating_sub(1)));
             }
@@ -475,7 +476,7 @@ mod tests {
         assert_eq!(
             menu(&s),
             lines([
-                AutomationAction::Bypass(0, true),
+                AutomationAction::Bypass { lane: 0, is_bypassed: true },
                 AutomationAction::Taller(0),
                 AutomationAction::Shorter(0),
                 AutomationAction::Clear(0),

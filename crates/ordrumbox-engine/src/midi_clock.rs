@@ -7,8 +7,11 @@
 pub enum ClockMessage {
     /// One of the 24 pulses of a beat.
     Pulse,
+    /// Play from the start of the song.
     Start,
+    /// Play on from where it stopped (or from the last position pointer).
     Continue,
+    /// Stop, keeping the position.
     Stop,
     /// Song position pointer: sixteenth notes (6 pulses each) from the start.
     Position(u16),
@@ -52,6 +55,7 @@ impl ClockMessage {
 pub struct ClockEvent {
     /// Frames rendered since the engine was made, when the message is due.
     pub clock: u64,
+    /// The message sent.
     pub message: ClockMessage,
 }
 
@@ -60,6 +64,7 @@ pub struct ClockEvent {
 pub struct BlockClock {
     /// Frames from the start of the block.
     pub frame: u32,
+    /// The message sent.
     pub message: ClockMessage,
 }
 

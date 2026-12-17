@@ -85,7 +85,7 @@ impl Session {
     pub(super) fn loop_length_submenu(&mut self, t: usize, menu: Dropdown) {
         let Some(track) = self.track(t) else { return };
         let lines =
-            loop_choices(track).into_iter().map(|(n, label)| (GridAction::Track(t, TrackAction::LoopLength(n)), label));
+            loop_choices(track).into_iter().map(|(n, label)| (GridAction::Track(t, TrackAction::LoopSteps(n)), label));
         let title = format!("Loop length - {}", track.name);
         let submenu = Dropdown::submenu(menu, self.chrome.panel_size, Id::GridMenu, title, lines);
         self.chrome.widgets.open_dropdown(submenu);
@@ -100,7 +100,7 @@ impl Session {
     }
 
     /// Track `t`'s loop set to `steps` steps, one undo step.
-    pub(super) fn set_track_loop_length(&mut self, t: usize, steps: i32) {
+    pub(super) fn set_track_loop_steps(&mut self, t: usize, steps: i32) {
         let description = format!("Loop length on {}", self.track_name(t));
         self.update_track(t, &[("loopLength", Value::Number(f64::from(steps)))], &description, UndoStep::Own);
     }

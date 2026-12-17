@@ -4,6 +4,10 @@
 
 use ordrumbox_core::Track;
 
+/// The files' keys of the two flags.
+const AUTO_KEY: &str = "autoMode";
+const LOCK_KEY: &str = "composeLock";
+
 /// A track's state, as its Auto and Lock switches show it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TrackState {
@@ -41,7 +45,17 @@ impl TrackState {
     /// The flags that put a track in this state.
     #[must_use]
     pub const fn flags(self) -> [(&'static str, bool); 2] {
-        [("autoMode", matches!(self, Self::Auto)), ("composeLock", matches!(self, Self::Locked))]
+        [(AUTO_KEY, matches!(self, Self::Auto)), (LOCK_KEY, matches!(self, Self::Locked))]
+    }
+
+    /// The state whose switch is the flag `key`, if it is one of the two.
+    #[must_use]
+    pub fn of_switch(key: &str) -> Option<Self> {
+        match key {
+            AUTO_KEY => Some(Self::Auto),
+            LOCK_KEY => Some(Self::Locked),
+            _ => None,
+        }
     }
 
     /// The state a click on the switch of `self` leaves `current` in: `self`,

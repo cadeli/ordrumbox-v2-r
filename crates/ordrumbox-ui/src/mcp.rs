@@ -1,10 +1,12 @@
-//! The Model Context Protocol server: JSON-RPC 2.0 messages, one per line, and the tools an AI client may
-//! call. The tools act on the running app: `ordrumbox --mcp` (`mcp_link.rs`) answers the
-//! protocol and passes each tool call to the window, where the session runs
-//! it (`session_mcp.rs`) as one undo step.
+//! The Model Context Protocol server: JSON-RPC 2.0 messages, one per line,
+//! and the tools an AI client may call. The tools act on the running app:
+//! `ordrumbox --mcp` (`mcp_link.rs`) answers the protocol and passes each
+//! tool call to the window, where the session runs it (`session_mcp.rs`) as
+//! one undo step.
 //!
-//! Tool and parameter names stay as clients know them; the track and note settings
-//! are named by their keys in the files this app writes (their `json_record!` tables).
+//! Tool and parameter names stay as clients know them; the track and note
+//! settings are named by their keys in the files this app writes (their
+//! `json_record!` tables).
 
 use ordrumbox_core::json::{self, Object, Value};
 use ordrumbox_logic::tools::object;
@@ -55,12 +57,11 @@ fn reply(id: &Value, outcome: Result<Value, (ErrorCode, String)>) -> Value {
     let mut message = Object::new();
     message.insert("jsonrpc", Value::from("2.0"));
     message.insert("id", id.clone());
-    match outcome {
-        Ok(result) => _ = message.insert("result", result),
-        Err((code, text)) => {
-            _ = message.insert("error", object([("code", Value::from(code.code())), ("message", Value::from(text))]));
-        }
-    }
+    let (key, value) = match outcome {
+        Ok(result) => ("result", result),
+        Err((code, text)) => ("error", object([("code", Value::from(code.code())), ("message", Value::from(text))])),
+    };
+    message.insert(key, value);
     Value::Object(message)
 }
 

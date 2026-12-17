@@ -73,8 +73,8 @@ impl Session {
     /// The tags entry of the preset edited, its tags as `BASS, dub`.
     pub(super) fn synth_tags_entry(&mut self) {
         let Some(key) = self.synth_editor.key() else { return };
-        let tags = Facet::ALL.map(|facet| self.synth_editor.tag(facet).unwrap_or_default());
-        let text = if tags[1].is_empty() { tags[0].to_owned() } else { tags.join(", ") };
+        let [instrument, style] = Facet::ALL.map(|facet| self.synth_editor.tag(facet).unwrap_or_default());
+        let text = if style.is_empty() { instrument.to_owned() } else { format!("{instrument}, {style}") };
         let title = format!("Tags of {key} (instrument, style):");
         self.show_entry(Id::SynthTags, None, title, text);
     }

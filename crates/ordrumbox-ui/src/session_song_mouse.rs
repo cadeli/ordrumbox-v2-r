@@ -5,6 +5,7 @@
 use std::time::Instant;
 
 use super::Session;
+use super::session_pattern_tags::PatternPick;
 use super::session_song::DragSource;
 use super::session_song_menu::clip_label;
 use super::session_song_zoom::BarDrag;
@@ -55,7 +56,7 @@ impl Session {
             (SongSpot::AddPattern, Button::Left) => {
                 let rect = layout.add_pattern_rect(&self.song_view_data(&rows, &layout));
                 if let Some(rect) = rect {
-                    self.pattern_add_menu(rect);
+                    self.open_pattern_styles(rect, PatternPick::Add);
                 }
             }
             (

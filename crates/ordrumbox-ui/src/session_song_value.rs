@@ -49,8 +49,8 @@ impl Session {
         let value = shown.value_at(step);
         let label = shown.target().lane_value_label(value);
         let title = format!("{} {} at {}: {label}", shown.instrument(), shown.target().label(), step_label(step));
-        let enter = (AutomationAction::EnterValue(lane, step), "Enter a value...".to_owned());
-        let erase = value.map(|_| (AutomationAction::Erase(lane, step), "Erase".to_owned()));
+        let enter = (AutomationAction::EnterValue { lane, step }, "Enter a value...".to_owned());
+        let erase = value.map(|_| (AutomationAction::Erase { lane, step }, "Erase".to_owned()));
         let menu = Dropdown::menu(Id::AutomationMenu, at.0, at.1, title, std::iter::once(enter).chain(erase));
         self.chrome.widgets.open_dropdown(menu);
         true

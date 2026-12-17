@@ -303,7 +303,7 @@ fn loop_rows(rows: &mut Rows, view: &TrackView<'_>, props: &[Prop], state: &Edit
             "loopLength" => (
                 (track_loop_steps(track) as f64).min(max_steps),
                 value_spec(&Prop { max: max_steps, ..*p }, p.min, false),
-                Format::LoopLength(steps_per_beat),
+                Format::LoopSteps(steps_per_beat),
             ),
             key => (moved_value(moved, key).unwrap_or(amount), value_spec(p, default, false), p.format),
         };

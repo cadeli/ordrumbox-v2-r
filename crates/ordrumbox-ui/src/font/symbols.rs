@@ -25,6 +25,7 @@ pub(super) fn glyph(c: char, quarters: i32) -> Option<Glyph> {
     let (_, rows) = SYMBOLS.iter().find(|(symbol, _)| *symbol == c)?;
     let width = usize::try_from(advance(quarters)).ok()?.max(1);
     let height = usize::try_from((SIZE * quarters + 2) / 4).ok()?.max(1);
+    // A scale's quarters and a cell's columns and rows are small: exact in `f32`.
     let px = quarters as f32 / 4.0;
     let mut area = vec![0.0f32; width * height];
     for (y, row) in rows.iter().enumerate() {

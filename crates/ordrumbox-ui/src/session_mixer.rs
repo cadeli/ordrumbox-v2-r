@@ -452,7 +452,7 @@ mod tests {
         assert!((s.output_panel.returns().echo_feedback - 0.45).abs() < 1e-6);
         wheel_on(&mut s, Id::Master("volume"), -10);
         assert!((s.output_panel.master().master - 0.9).abs() < 1e-6);
-        assert!(s.saving.master.pending());
+        assert!(s.saving.output.pending());
         let bypass = rect_of(&s, Id::Master(master::COMP_BYPASS));
         click(&mut s, bypass.x + 2, bypass.y + 2);
         assert_eq!(s.output_panel.master().bypass, 1.0);

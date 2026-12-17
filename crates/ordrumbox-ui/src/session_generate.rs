@@ -16,8 +16,6 @@ use ordrumbox_logic::generate::MelodicKind;
 const NO_TRACK: &str = "select a track first";
 
 impl Session {
-    // ─── Generation ──────────────────────────────────────────────────────────
-
     /// The styles the generation follows now: `styles.json` with what the
     /// library's tags teach.
     fn generation_styles(&mut self) -> Styles {
@@ -44,6 +42,7 @@ impl Session {
         self.regenerate_pattern_in(style.as_deref());
     }
 
+    /// The pattern made again in `style` (`None`: its own); no pattern: a new one.
     fn regenerate_pattern_in(&mut self, style: Option<&str>) {
         if self.pattern().is_none() {
             return self.generate_pattern();
@@ -92,7 +91,7 @@ impl Session {
     }
 
     /// Whether the pattern's unlocked tracks play in auto mode (EVOLVE lit).
-    pub fn pattern_auto(&self) -> bool {
+    pub fn is_pattern_auto(&self) -> bool {
         self.pattern().is_some_and(|p| p.tracks.iter().any(|t| !t.compose_lock && t.auto_mode))
     }
 
@@ -127,29 +126,18 @@ impl Session {
         };
         let next = state.toggled_from(current);
         let flags = next.flags().map(|(key, on)| (key, Value::Bool(on)));
-        let name = self.track_name(t);
-        if self.editor.update_track(
-            self.pattern_index,
-            t,
-            &flags,
-            Some(&format!("{} on {name}", next.label())),
-            UndoStep::Own,
-        ) {
-            self.edited();
-        }
+        let description = format!("{} on {}", next.label(), self.track_name(t));
+        self.update_track(t, &flags, &description, UndoStep::Own);
     }
 
     /// A switch of the track editor on track `t`: Auto and Lock through the
     /// track's state, which they share, any other flag flipped (`description`: its undo step).
     pub(super) fn toggle_track_switch(&mut self, (t, track): (usize, &Track), key: &'static str, description: &str) {
-        match key {
-            "autoMode" => self.toggle_track_state(Some(t), TrackState::Auto),
-            "composeLock" => self.toggle_track_state(Some(t), TrackState::Locked),
-            _ => {
-                let on = track.field(key).and_then(|v| v.as_bool()).unwrap_or(false);
-                self.update_track(t, &[(key, Value::Bool(!on))], description, UndoStep::Own);
-            }
+        if let Some(state) = TrackState::of_switch(key) {
+            return self.toggle_track_state(Some(t), state);
         }
+        let on = track.field(key).and_then(|v| v.as_bool()).unwrap_or(false);
+        self.update_track(t, &[(key, Value::Bool(!on))], description, UndoStep::Own);
     }
 
     /// Shift+B: a new pattern, generated (style, tracks and lines).

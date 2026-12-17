@@ -3,17 +3,16 @@
 //! where it was, it is a click, which selects it; a second click soon after
 //! on the same note deletes it.
 
-use ordrumbox_logic::UndoStep;
 use std::time::Instant;
 
-use ordrumbox_core::Track;
 use ordrumbox_core::json::Value;
+use ordrumbox_core::midi_keys::ROLL_KEY_COUNT;
 use ordrumbox_core::steps::absolute_step;
+use ordrumbox_logic::UndoStep;
 
 use super::Session;
 use crate::note_drag::NoteMove;
 use crate::piano_roll::note_row;
-use ordrumbox_core::midi_keys::ROLL_KEY_COUNT;
 
 /// A note being pressed in the piano roll.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -39,7 +38,13 @@ impl Session {
     /// note is there; whether to redraw.
     pub(super) fn roll_note_move(&mut self, x: i32, y: i32) -> bool {
         let Some(RollDrag { track: t, note: n, mut motion }) = self.roll.drag else { return false };
-        let Some(steps_per_beat) = self.track(t).map(Track::steps_per_beat) else { return false };
+        // Read once: the selection below changes no note.
+        let Some((steps_per_beat, place)) = self
+            .track(t)
+            .and_then(|track| Some((track.steps_per_beat(), track.notes.get(n).map(|n| (n.beat, n.step, n.pitch))?)))
+        else {
+            return false;
+        };
         let was_moved = motion.has_moved();
         let (step, row) = motion.target((x, y), (self.roll_step_count(steps_per_beat), ROLL_KEY_COUNT));
         self.roll.drag = Some(RollDrag { track: t, note: n, motion });
@@ -48,10 +53,9 @@ impl Session {
             self.roll_select(t, n);
         }
         let occupied = self.roll_note_at(t, step, row).is_some_and(|other| other != n);
-        let Some(note) = self.track(t).and_then(|track| track.notes.get(n)) else { return false };
         let pitch = self.roll_pitch(t, row);
         let (beat, beat_step) = self.roll_beat(t, step);
-        if occupied || (note.beat, note.step, note.pitch) == (beat, beat_step, pitch) {
+        if occupied || place == (beat, beat_step, pitch) {
             return false;
         }
         let name = self.track_name(t);
