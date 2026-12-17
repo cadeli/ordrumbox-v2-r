@@ -95,7 +95,7 @@ fn h_j_k_change_every_track_in_one_undo_step() {
     assert!(tracks.iter().all(|t| t.use_synth && !t.auto_assign));
     let keys: Vec<_> = tracks.iter().map(|t| t.synth_preset.as_deref()).collect();
     assert_eq!(keys, [Some("KICK_SYNTH"), Some("SNARE_SYNTH")]);
-    assert_eq!(s.message, "All tracks converted to synth presets");
+    assert_eq!(s.message, "all tracks converted to synth presets");
     assert_eq!(s.editor.history().next_undo(), Some("Convert tracks to synth presets"));
     s.run(Command::ConvertToSynth);
     assert_eq!(s.message, "every track already plays its synth preset", "nothing to convert again");

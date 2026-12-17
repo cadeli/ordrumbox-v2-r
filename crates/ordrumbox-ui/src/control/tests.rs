@@ -47,11 +47,11 @@ fn a_drag_is_in_range_on_the_grid_and_monotonic() {
 
 #[test]
 fn a_key_gives_its_value() {
-    for &(spec, value, up, fine, coarse, knob, slider) in KEYS {
-        let row = format!("{spec:?} {value} up: {up} fine: {fine} coarse: {coarse}");
-        assert_eq!(spec.nudge(value, up, Stride::held(fine, coarse)), knob, "knob {row}");
+    for &(spec, value, up, stride, knob, slider) in ARROW_KEYS {
+        let row = format!("{spec:?} {value} up: {up} {stride:?}");
+        assert_eq!(spec.nudge(value, up, stride), knob, "knob {row}");
         let slider_spec = Spec { style: Style::Slider, ..spec };
-        assert_eq!(slider_spec.nudge(value, up, Stride::held(fine, coarse)), slider, "slider {row}");
+        assert_eq!(slider_spec.nudge(value, up, stride), slider, "slider {row}");
     }
 }
 

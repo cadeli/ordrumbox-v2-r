@@ -38,7 +38,7 @@ pub fn draw(canvas: &mut Canvas, draft: &Object, built: &Built, layout: &SynthLa
         }
     }
     if let Some(list) = built.matrix.filter(MatrixList::scrolls) {
-        scroll_thumb::draw(canvas, list.bar, list.thumb(), s);
+        scroll_thumb::draw(canvas, list.bar(), list.thumb(), s);
     }
 }
 

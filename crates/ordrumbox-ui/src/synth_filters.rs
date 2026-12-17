@@ -71,13 +71,12 @@ mod tests {
     use crate::synth_fields::all_fields;
     use crate::synth_fields::field_item;
     use crate::synth_view::{SynthLayout, build};
+    use crate::synth_view::{test_build, test_draft};
 
     #[test]
     fn filter_2_is_beside_filter_1_in_its_card_the_curve_left_of_its_controls() {
-        let mut d = model::defaults();
-        model::hydrate(&mut d);
-        let layout = SynthLayout::new(912, 680, Scale::ONE, 0);
-        let built = build(&d, (&[], ""), &layout, (0, &[]), &|_| None);
+        let d = test_draft();
+        let built = test_build(&d);
         let fields = all_fields(&d);
         let rect = |path: &str| field_item(&built.items, &fields, path).rect;
         let frame = built.cards.iter().find(|c| c.group == "filter" && c.framed).expect("the filter card").rect;

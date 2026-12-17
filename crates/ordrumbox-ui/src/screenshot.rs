@@ -16,6 +16,10 @@ pub fn save(path: impl AsRef<Path>, pixels: &[u32], width: usize, height: usize)
 
 /// The frame as a BMP file: rows from the bottom up, each padded to four bytes.
 fn to_bmp(pixels: &[u32], width: usize, height: usize) -> io::Result<Vec<u8>> {
+    if width.checked_mul(height) != Some(pixels.len()) {
+        let size = format!("{} pixels for a {width} × {height} frame", pixels.len());
+        return Err(io::Error::new(io::ErrorKind::InvalidInput, size));
+    }
     let pad = (4 - width * 3 % 4) % 4;
     let data_size = (width * 3 + pad) * height;
     let too_big = |_| io::Error::new(io::ErrorKind::InvalidInput, "frame too big for a BMP file");
@@ -36,7 +40,7 @@ fn to_bmp(pixels: &[u32], width: usize, height: usize) -> io::Result<Vec<u8>> {
     out.extend_from_slice(&PIXELS_PER_METRE.to_le_bytes());
     out.extend_from_slice(&[0; 8]);
     if width > 0 {
-        for row in pixels.chunks_exact(width).take(height).rev() {
+        for row in pixels.chunks_exact(width).rev() {
             for &c in row {
                 out.extend_from_slice(&[c as u8, (c >> 8) as u8, (c >> 16) as u8]);
             }
@@ -58,6 +62,12 @@ mod tests {
         assert_eq!(u32::from_le_bytes(bytes[2..6].try_into().unwrap()), 54 + 16);
         assert_eq!(&bytes[54..62], &[255, 0, 0, 255, 255, 255, 0, 0], "the bottom row first");
         assert_eq!(&bytes[62..], &[0, 0, 255, 0, 255, 0, 0, 0]); // BGR, BGR, pad
+    }
+
+    #[test]
+    fn a_frame_of_the_wrong_size_is_refused() {
+        let error = to_bmp(&[0; 3], 2, 2).unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::InvalidInput);
     }
 
     #[test]

@@ -132,6 +132,7 @@ pub(crate) fn wave_spin(draft: &Object, path: &str, waves: &[&'static str]) -> K
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::synth_view::test_draft;
     use crate::synth_view::{SynthLayout, build};
     use ordrumbox_core::json::Value;
 
@@ -145,18 +146,12 @@ mod tests {
         }
     }
 
-    fn draft() -> Object {
-        let mut d = model::defaults();
-        model::hydrate(&mut d);
-        d
-    }
-
     #[test]
     fn the_strips_stay_put_and_inside_their_card() {
         let layout = SynthLayout::new(740, 680, Scale::ONE, 0);
         let built = |d: &Object| build(d, (&[], ""), &layout, (0, &[]), &|_| None);
-        let plain = built(&draft());
-        let mut set = draft();
+        let plain = built(&test_draft());
+        let mut set = test_draft();
         model::set(&mut set, "vco2.gain", Value::from(0.7));
         model::set(&mut set, "vco2.wave", Value::from("square"));
         model::set(&mut set, "vco2.octave", Value::from(-2.0));
@@ -194,7 +189,7 @@ mod tests {
 
     #[test]
     fn the_octave_is_a_spin_and_the_knobs_say_their_value_in_their_tooltip() {
-        let mut d = draft();
+        let mut d = test_draft();
         model::set(&mut d, "vco2.octave", Value::from(-2.0));
         let Kind::Spin { values, labels, selected, .. } = whole_spin(&d, "vco2.octave", (-4.0, 4.0)) else {
             panic!("a spin")

@@ -56,6 +56,11 @@ impl SynthEditor {
         Self { edit: None, started: Instant::now(), matrix: MatrixScroll::default(), folded: Vec::new() }
     }
 
+    /// Whether the card of `key` is folded.
+    pub(super) fn is_folded(&self, key: &str) -> bool {
+        self.folded.iter().any(|k| k == key)
+    }
+
     /// The card of `key` folded if it was not, unfolded if it was.
     pub(super) fn toggle_fold(&mut self, key: &str) {
         match self.folded.iter().position(|k| k == key) {

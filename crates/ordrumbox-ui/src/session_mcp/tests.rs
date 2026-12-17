@@ -235,8 +235,8 @@ fn synth_presets_are_designed() {
         assert!(call(&mut s, "updateSynthPreset", args).is_err(), "{args}");
     }
     let copy =
-        call(&mut s, "createSynthPreset", r#"{"preset":"acid 2","from":"Acid","settings":{"vco2.wave":"square"}}"#);
-    let copy = copy.unwrap();
+        call(&mut s, "createSynthPreset", r#"{"preset":"acid 2","from":"Acid","settings":{"vco2.wave":"square"}}"#)
+            .unwrap();
     assert_eq!(get(&copy, &["settings", "filter", "freq"]).as_f64(), Some(800.0));
     assert_eq!(get(&copy, &["settings", "vco2", "gain"]).as_f64(), Some(0.5), "vco2 switched on");
     call(&mut s, "updateSynthPreset", r#"{"preset":"acid","settings":{"envelope.decay":0.2}}"#).unwrap();
@@ -284,10 +284,11 @@ fn a_song_file_is_loaded_by_path() {
     assert_eq!(s.editor.library().patterns.len(), 2);
 }
 
-const RATE: f32 = 8000.0;
+/// The sample rate of the tests' sounds (a u16 widens to both rates' types).
+const RATE: u16 = 8000;
 
 fn write_wav(path: &Path, level: f32) {
-    let buffer = SampleBuffer::mono((0..400).map(|i| level * (i as f32 * 0.3).sin()).collect(), RATE as u32);
+    let buffer = SampleBuffer::mono((0..400).map(|i| level * (i as f32 * 0.3).sin()).collect(), u32::from(RATE));
     std::fs::write(path, wav::encode_float(&buffer).unwrap()).unwrap();
 }
 
@@ -300,7 +301,7 @@ fn session_with_kits(dir: &Path) -> Session {
         Kit { name: "a".into(), samples: vec![sample.clone()], ..Kit::default() },
         Kit { name: "b".into(), ..Kit::default() },
     ];
-    let buffer = Arc::new(SampleBuffer::mono(vec![0.25, -0.5, 0.1], RATE as u32));
+    let buffer = Arc::new(SampleBuffer::mono(vec![0.25, -0.5, 0.1], u32::from(RATE)));
     let bank = SampleBank::from_samples(vec![BankSample { kit: "a".into(), sample, buffer }]);
     let kits = KitSet::new(kits, &bank, None, Some(dir.join("kits.json")), Some(dir.join("samples")));
     let mut s = session();
@@ -317,6 +318,7 @@ fn a_kit_change_keeps_the_returns_of_the_renders() {
     s.use_returns(returns);
     s.kits_changed("kits changed".into());
     assert_eq!(s.render.as_ref().map(|r| r.returns.echo_beats), Some(2.0));
+    std::fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
@@ -332,6 +334,7 @@ fn a_kit_tool_whose_kits_are_not_saved_fails() {
     let error = call(&mut s, "normalizeKit", r#"{"kit":"a"}"#).unwrap_err();
     assert!(error.contains("kits.json"), "{error}");
     assert_eq!(s.message, error, "the window says it too");
+    std::fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
@@ -397,10 +400,10 @@ fn kits_are_listed_chosen_and_changed() {
 fn playback_is_started_followed_and_stopped() {
     let mut s = session();
     let sample = KitSample { key: Some("KICK".into()), path: "k".into(), decay_ms: Some(100.0), ..Default::default() };
-    let buffer = SampleBuffer::mono(vec![0.5; 400], RATE as u32).into();
+    let buffer = SampleBuffer::mono(vec![0.5; 400], u32::from(RATE)).into();
     let bank = Arc::new(SampleBank::from_samples(vec![BankSample { kit: "x".into(), sample, buffer }]));
     let (controller, mut audio) =
-        Controller::with_rng(RATE, bank, Scales::default(), SynthPresets::default(), Rng::new(1));
+        Controller::with_rng(f32::from(RATE), bank, Scales::default(), SynthPresets::default(), Rng::new(1));
     s.playback = Playback::without_output(controller);
     let mut render = |s: &mut Session| {
         let (mut l, mut r) = (vec![0.0; 256], vec![0.0; 256]);

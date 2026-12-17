@@ -1,10 +1,10 @@
 //! The colour scheme (`theme.rs`): C cycles through them, and the choice
 //! is kept in `settings.json` (`colorScheme`, numbered from 1).
 
-use super::Session;
-
-use crate::theme;
 use ordrumbox_core::json;
+
+use super::Session;
+use crate::theme;
 
 /// The key of the colour scheme in `settings.json`.
 const COLOR_SCHEME_KEY: &str = "colorScheme";
@@ -13,7 +13,7 @@ impl Session {
     /// The colour scheme of the settings file, if it names one.
     pub(super) fn load_color_scheme(&mut self) {
         if let Some(value) = self.saving.setting(COLOR_SCHEME_KEY) {
-            let number = value.as_f64().filter(|n| n.fract() == 0.0 && *n >= 1.0).map(|n| n as usize);
+            let number = value.as_f64().filter(|n| n.fract() == 0.0 && *n >= 1.0).map(|n| n as usize); // whole and positive: saturating is meant
             if !number.is_some_and(theme::set_scheme) {
                 self.status.push(format!(
                     "settings.json: {COLOR_SCHEME_KEY}: {} is not a colour scheme (1 to {}), {} used",
@@ -33,7 +33,11 @@ impl Session {
         debug_assert!(is_scheme, "next_scheme gives a scheme");
         self.chrome.color_scheme = number;
         self.message = format!("colour scheme {number}: {}", theme::scheme().name);
-        if let Err(e) = self.saving.save_setting("colour scheme", COLOR_SCHEME_KEY, json::Value::from(number as u32)) {
+        if let Err(e) = self.saving.save_setting(
+            "colour scheme",
+            COLOR_SCHEME_KEY,
+            json::Value::from(u32::try_from(number).unwrap_or(u32::MAX)),
+        ) {
             self.message = e;
         }
     }

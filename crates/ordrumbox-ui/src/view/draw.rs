@@ -1,11 +1,12 @@
-//! Drawing the pattern grid, its lane and the header.
+//! Drawing the window's body: the main editor the view shows (grid, kit,
+//! song, piano roll) and the footer under it.
 
 use super::body::Body;
 use super::grid::draw_grid;
 use super::kit::{KitLayout, draw_kit};
 use super::{HELP, KIT_HELP, MIXER_HELP, MainView, PLAYING, ROLL_HELP, SONG_HELP, SYNTH_HELP, View};
 use crate::canvas::{Canvas, chars_width, fit};
-use crate::frame::{footer_top, info_line, live_bar_top, margin};
+use crate::frame::{LINE_HEIGHT, footer_top, info_line, live_bar_top, margin};
 use crate::piano_roll::RollLayout;
 use crate::scale::Scale;
 use crate::song_view::SongLayout;
@@ -65,10 +66,10 @@ fn draw_footer(canvas: &mut Canvas, view: &View, scale: Scale) {
     let margin = margin(scale);
     let mut footer_y = footer_top(canvas.height(), scale, view.status.len()) + 4 * scale;
     for message in view.status {
-        canvas.fill_rect(0, footer_y - scale.px(), canvas.width(), 10 * scale, theme::ALERT);
+        canvas.fill_rect(0, footer_y - scale.px(), canvas.width(), LINE_HEIGHT * scale, theme::ALERT);
         let text = fit(&format!("! {message}"), canvas.width() - 2 * margin, scale);
         canvas.text(margin, footer_y, &text, scale, theme::bg());
-        footer_y += 10 * scale;
+        footer_y += LINE_HEIGHT * scale;
     }
     debug_assert_eq!(footer_y, live_bar_top(canvas.height(), scale));
     // The live bar (the panel's items) lies between the bands and the line.
@@ -83,18 +84,14 @@ fn draw_footer(canvas: &mut Canvas, view: &View, scale: Scale) {
     let (text, color) = if !view.message.is_empty() {
         (view.message, theme::text())
     } else {
-        let help = if let Some(hint) = view.hint {
-            hint
-        } else {
-            match view.main {
-                MainView::Kit(_) => KIT_HELP,
-                MainView::Song(_) => SONG_HELP,
-                MainView::PianoRoll(..) => ROLL_HELP,
-                MainView::Synth => SYNTH_HELP,
-                MainView::Mixer => MIXER_HELP,
-                MainView::Grid => HELP,
-            }
-        };
+        let help = view.hint.unwrap_or(match view.main {
+            MainView::Kit(_) => KIT_HELP,
+            MainView::Song(_) => SONG_HELP,
+            MainView::PianoRoll(..) => ROLL_HELP,
+            MainView::Synth => SYNTH_HELP,
+            MainView::Mixer => MIXER_HELP,
+            MainView::Grid => HELP,
+        });
         (help, theme::muted())
     };
     let text = fit(text, song_x - margin - margin, scale);

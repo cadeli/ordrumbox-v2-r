@@ -13,8 +13,8 @@ impl Session {
         let Some((built, layout)) = self.synth_built(self.chrome.panel_size) else { return };
         let Some(at) = BUTTONS.iter().position(|(button, ..)| *button == SynthButton::Cards) else { return };
         let anchor = layout.bar.buttons[at];
-        let folded = &self.synth_editor.folded;
-        let labels = built.folds.iter().map(|key| synth_fold::line(key, folded.contains(key))).collect();
+        let editor = &self.synth_editor;
+        let labels = built.folds.iter().map(|key| synth_fold::line(key, editor.is_folded(key))).collect();
         let menu = Dropdown::new(Id::SynthCards, anchor, built.folds, labels, 0).with_title("Fold or unfold a card");
         self.chrome.widgets.open_dropdown(menu);
     }
@@ -22,7 +22,7 @@ impl Session {
     /// The card of `key` folded, or unfolded.
     pub(super) fn fold_synth_card(&mut self, key: &str) {
         self.synth_editor.toggle_fold(key);
-        let state = if self.synth_editor.folded.iter().any(|k| k == key) { "folded" } else { "unfolded" };
+        let state = if self.synth_editor.is_folded(key) { "folded" } else { "unfolded" };
         self.message = format!("{} {state}", synth_fold::label(key));
     }
 }

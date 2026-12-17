@@ -402,6 +402,27 @@ fn card_plot(group: &str) -> Option<Plot> {
     }
 }
 
+/// The default preset, every field filled in: what the editor's tests draw.
+#[cfg(test)]
+pub(crate) fn test_draft() -> Object {
+    let mut d = model::defaults();
+    model::hydrate(&mut d);
+    d
+}
+
+/// The editor of `draft` as wide as the smallest window leaves it, without
+/// presets, for the tests.
+#[cfg(test)]
+pub(crate) fn test_build(draft: &Object) -> Built {
+    build(draft, (&[], ""), &test_layout(), (0, &[]), &|_| None)
+}
+
+/// The editor's layout in the smallest window, for the tests.
+#[cfg(test)]
+pub(crate) fn test_layout() -> SynthLayout {
+    SynthLayout::new(912, 680, Scale::ONE, 0)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -409,15 +430,9 @@ mod tests {
     use crate::synth_fields::field_item;
     use ordrumbox_core::json::Value;
 
-    fn draft() -> Object {
-        let mut d = model::defaults();
-        model::hydrate(&mut d);
-        d
-    }
-
     #[test]
     fn builds_every_card_and_names_fields_by_index() {
-        let d = draft();
+        let d = test_draft();
         let layout = SynthLayout::new(740, 680, Scale::ONE, 0);
         let fields = all_fields(&d);
         let names = ["a".to_owned(), "b".to_owned()];
@@ -493,8 +508,8 @@ mod tests {
     #[test]
     fn the_first_row_holds_the_oscillators_a_square_scope_the_voice_the_unison_and_fm() {
         // The smallest window's editor.
-        let layout = SynthLayout::new(912, 680, Scale::ONE, 0);
-        let built = build(&draft(), (&[], ""), &layout, (0, &[]), &|_| None);
+        let layout = test_layout();
+        let built = test_build(&test_draft());
         let card = |group: &str| {
             built.cards.iter().find(|c| c.framed && c.group == group).unwrap_or_else(|| panic!("{group}")).rect
         };
@@ -515,9 +530,9 @@ mod tests {
 
     #[test]
     fn the_master_ends_its_row_and_the_envelopes_faders_are_the_filters_height() {
-        let d = draft();
-        let layout = SynthLayout::new(912, 680, Scale::ONE, 0);
-        let built = build(&d, (&[], ""), &layout, (0, &[]), &|_| None);
+        let d = test_draft();
+        let layout = test_layout();
+        let built = test_build(&d);
         let master = built.cards.iter().rev().find(|c| c.framed).expect("a card");
         assert_eq!(master.group, "master", "the last card: no emblem after it");
         assert_eq!(master.rect.right(), layout.area.right(), "the master takes the row's end");
@@ -535,7 +550,7 @@ mod tests {
 
     #[test]
     fn the_filters_slope_is_under_its_type_and_its_knobs_are_faders() {
-        let d = draft();
+        let d = test_draft();
         let layout = SynthLayout::new(740, 680, Scale::ONE, 0);
         let built = build(&d, (&[], ""), &layout, (0, &[]), &|_| None);
         let fields = all_fields(&d);
@@ -561,7 +576,7 @@ mod tests {
     fn the_matrix_lists_its_routes_and_a_free_line_and_scrolls_and_stays_put() {
         // As wide as the smallest window leaves the editor, and as high as it
         // leaves the cards (`CARDS_H`): every card on one screen.
-        let layout = SynthLayout::new(912, 680, Scale::ONE, 0);
+        let layout = test_layout();
         let bottom = layout.area.y + CARDS_H * Scale::ONE;
         let names = ["presets".to_owned()];
         let built = |d: &Object, first: usize| build(d, (&names, "presets"), &layout, (first, &[]), &|_| None);
@@ -580,25 +595,25 @@ mod tests {
             paths
         };
         let card = |built: &Built| built.cards.iter().find(|c| c.group == "matrix").expect("the matrix card").rect;
-        let plain = draft();
+        let plain = test_draft();
         let few = built(&plain, 0);
         assert_eq!(lines(&plain, &few), ["1"], "the free line only");
         let list = few.matrix.unwrap();
         assert!(!list.scrolls());
         assert!(card(&few).y + card(&few).h <= bottom);
-        let mut set = draft();
+        let mut set = test_draft();
         for n in [2, 3, 4, 5, 7, 8, 9] {
             model::set(&mut set, &format!("matrix.source{n}"), Value::from("lfo1"));
         }
         let many = built(&set, 0);
         assert_eq!(lines(&set, &many), ["2", "3", "4", "5", "7", "8"]);
         assert_eq!(card(&many), card(&few), "the card stays put");
-        assert_eq!(many.matrix.unwrap().bar, list.bar, "and so does its bar");
+        assert_eq!(many.matrix.unwrap().bar(), list.bar(), "and so does its bar");
         assert!(many.matrix.unwrap().scrolls());
         // Scrolled to the end, held there: the last routes and the free line.
         let end = built(&set, 99);
         assert_eq!(lines(&set, &end), ["4", "5", "7", "8", "9", "1"]);
-        assert_eq!(end.matrix.unwrap().first, 2);
+        assert_eq!(end.matrix.unwrap().first(), 2);
         let fields = all_fields(&set);
         let is_matrix =
             |i: &&Item| matches!(i.id, Some(Id::SynthField(fi)) if fields[usize::from(fi)].starts_with("matrix."));
@@ -610,8 +625,8 @@ mod tests {
 
     #[test]
     fn the_knobs_keep_their_value_to_their_tooltip_and_the_noise_mode_is_beside_its_filter_type() {
-        let d = draft();
-        let layout = SynthLayout::new(912, 680, Scale::ONE, 0);
+        let d = test_draft();
+        let layout = test_layout();
         let built = build(&d, (&["p".to_owned()], "p"), &layout, (0, &[]), &|_| None);
         let fields = all_fields(&d);
         let item = |path: &str| field_item(&built.items, &fields, path);

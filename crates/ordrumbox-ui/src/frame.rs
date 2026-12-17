@@ -6,7 +6,7 @@ use crate::menu;
 use crate::scale::Scale;
 
 /// Height of a line of the footer, at scale 1.
-const LINE_HEIGHT: i32 = 10;
+pub const LINE_HEIGHT: i32 = 10;
 
 /// The window's outer margin.
 #[must_use]

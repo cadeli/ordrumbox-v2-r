@@ -5,7 +5,7 @@
 
 use ordrumbox_core::json::Object;
 use ordrumbox_engine::synth_model as model;
-use ordrumbox_engine::synth_preset::MATRIX_SOURCES;
+use ordrumbox_engine::synth_preset::{MATRIX_SOURCES, MATRIX_TARGET_OFF, MatrixField};
 
 use crate::control::{Format, Spec};
 use crate::panel::{Item, Kind, Rect};
@@ -17,15 +17,15 @@ use crate::synth_fields::field_id;
 const SOURCE_W: i32 = 62;
 const TARGET_W: i32 = 120;
 const AMOUNT_W: i32 = 96;
-const GAP: i32 = 4;
+const LINE_GAP: i32 = 4;
 /// A line's height, with the space under it.
 const LINE_H: i32 = 18;
 /// The height of a line's controls.
 const SLOT_H: i32 = 13;
 
-/// The spin of list field `path`: its options as (value, label), `NOT` shown as "off".
+/// The spin of list field `path`: its options as (value, label), no target shown as "off".
 fn spin(draft: &Object, path: &str, options: &[&str]) -> Kind {
-    let label = |option: &str| if option == "NOT" { "off".to_owned() } else { option.to_owned() };
+    let label = |option: &str| if option == MATRIX_TARGET_OFF { "off".to_owned() } else { option.to_owned() };
     Kind::spin(
         options.iter().map(|&option| option.to_owned()).collect(),
         options.iter().map(|&option| label(option)).collect(),
@@ -35,6 +35,8 @@ fn spin(draft: &Object, path: &str, options: &[&str]) -> Kind {
 
 /// The lines the card shows at once; more scroll, along a bar beside them.
 pub const LINES_SHOWN: usize = 6;
+/// [`LINES_SHOWN`] in pixels' type (a small constant: nothing is lost).
+const LINES_SHOWN_I32: i32 = LINES_SHOWN as i32;
 /// The scroll bar's width and the space left of it (scale units), its shortest thumb.
 const BAR_W: i32 = 6;
 const BAR_GAP: i32 = 4;
@@ -45,15 +47,34 @@ const MIN_THUMB: i32 = 10;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct MatrixList {
     /// The scroll bar, its room kept whether it scrolls or not.
-    pub bar: Rect,
+    bar: Rect,
     /// The first line listed that is shown.
-    pub first: usize,
+    first: usize,
     /// How many lines are listed.
-    pub total: usize,
+    total: usize,
     scale: Scale,
 }
 
 impl MatrixList {
+    /// The scroll bar, its room kept whether it scrolls or not.
+    #[must_use]
+    pub const fn bar(&self) -> Rect {
+        self.bar
+    }
+
+    /// The first line listed that is shown.
+    #[must_use]
+    pub const fn first(&self) -> usize {
+        self.first
+    }
+
+    /// How many lines are listed.
+    #[cfg(test)]
+    #[must_use]
+    pub const fn total(&self) -> usize {
+        self.total
+    }
+
     /// More lines are listed than shown: the scroll bar is there.
     #[must_use]
     pub const fn scrolls(&self) -> bool {
@@ -97,34 +118,28 @@ pub(super) fn push_lines(
     s: Scale,
 ) -> (i32, i32, MatrixList) {
     let targets = model::matrix_targets();
-    let field_id = |name: &str, n: usize| {
-        let path = format!("matrix.{name}{n}");
-        field_id(fields, &path)
-    };
     let listed = model::matrix_lines_listed(draft);
     let first = first.min(listed.len().saturating_sub(LINES_SHOWN));
-    let amount_x = x + (SOURCE_W + TARGET_W + 2 * GAP) * s;
+    let amount_x = x + (SOURCE_W + TARGET_W + 2 * LINE_GAP) * s;
     let spec = Spec::slider(-1.0, 1.0, 0.01, 0.0);
-    for (slot, n) in listed.iter().skip(first).take(LINES_SHOWN).enumerate() {
-        let top = y + slot as i32 * LINE_H * s;
+    for (slot, &n) in (0..).zip(listed.iter().skip(first).take(LINES_SHOWN)) {
+        let top = y + slot * LINE_H * s;
+        let [source_path, target_path, amount_path] =
+            [MatrixField::Source, MatrixField::Target, MatrixField::Amount].map(|field| field.path(n));
         let source = Rect::new(x, top, SOURCE_W * s, SLOT_H * s);
-        let target = Rect::new(x + (SOURCE_W + GAP) * s, top, TARGET_W * s, SLOT_H * s);
+        let target = Rect::new(x + (SOURCE_W + LINE_GAP) * s, top, TARGET_W * s, SLOT_H * s);
         let amount = Rect::new(amount_x, top, AMOUNT_W * s, SLOT_H * s);
-        items.push(Item::new(
-            field_id("source", *n),
-            source,
-            spin(draft, &format!("matrix.source{n}"), &MATRIX_SOURCES),
-        ));
-        items.push(Item::new(field_id("target", *n), target, spin(draft, &format!("matrix.target{n}"), &targets)));
-        let value = model::number(draft, &format!("matrix.amount{n}")).unwrap_or(0.0).clamp(spec.min, spec.max);
+        items.push(Item::new(field_id(fields, &source_path), source, spin(draft, &source_path, &MATRIX_SOURCES)));
+        items.push(Item::new(field_id(fields, &target_path), target, spin(draft, &target_path, &targets)));
+        let value = model::number(draft, &amount_path).unwrap_or(0.0).clamp(spec.min, spec.max);
         let text = Format::TwoDecimals.value(value, "");
         items.push(Item::new(
-            field_id("amount", *n),
+            field_id(fields, &amount_path),
             amount,
             Kind::Value { spec, value, label: None, text, lfo: false },
         ));
     }
-    let lines_h = LINES_SHOWN as i32 * LINE_H * s;
+    let lines_h = LINES_SHOWN_I32 * LINE_H * s;
     let bar = Rect::new(amount_x + (AMOUNT_W + BAR_GAP) * s, y, BAR_W * s, lines_h - (LINE_H - SLOT_H) * s);
     let list = MatrixList { bar, first, total: listed.len(), scale: s };
     (bar.right(), y + lines_h, list)

@@ -194,11 +194,11 @@ fn every_case_sounds_and_none_repeats_another() {
             let peak = side.iter().fold(0.0_f32, |m, s| m.max(s.abs()));
             assert!(peak > 0.01 && peak <= 1.0, "{name}: peak {peak}");
         }
-        assert!(left != right, "{name}: nothing panned");
+        assert_ne!(left, right, "{name}: nothing panned");
     }
     for (i, (name, render)) in rendered.iter().enumerate() {
         for (other, other_render) in &rendered[i + 1..] {
-            assert!(render != other_render, "{name} and {other} render the same");
+            assert_ne!(render, other_render, "{name} and {other} render the same");
         }
     }
 }

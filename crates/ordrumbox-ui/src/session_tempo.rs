@@ -1,11 +1,14 @@
 //! The tempo: the one that plays, the one the header sets, and tap tempo,
 //! where it follows the time between taps.
 
-use super::Session;
-use ordrumbox_core::song::bpm_of_beat;
+use std::time::{Duration, Instant};
+
+use ordrumbox_core::num;
+use ordrumbox_core::song::{bpm_of_beat, clamp_bpm};
 use ordrumbox_engine::Mode;
 use ordrumbox_logic::UndoStep;
-use std::time::{Duration, Instant};
+
+use super::Session;
 
 /// Taps older than this start a new count.
 const TAP_RESET: Duration = Duration::from_secs(2);
@@ -20,6 +23,7 @@ impl Session {
         self.tap_tempo_at(Instant::now());
     }
 
+    /// A tap at `now` (the tests give the time).
     pub(super) fn tap_tempo_at(&mut self, now: Instant) {
         if self.transport.taps.back().is_some_and(|&last| now.duration_since(last) > TAP_RESET) {
             self.transport.taps.clear();
@@ -42,9 +46,9 @@ impl Session {
         self.set_tempo(asked);
         let used = self.tempo();
         self.message = if (used - asked).abs() < 0.5 {
-            format!("tap tempo: {} BPM", ordrumbox_core::num::text(used))
+            format!("tap tempo: {} BPM", num::text(used))
         } else {
-            format!("tap tempo: {asked} BPM asked, {} BPM is the limit", ordrumbox_core::num::text(used))
+            format!("tap tempo: {asked} BPM asked, {} BPM is the limit", num::text(used))
         };
     }
 
@@ -57,7 +61,7 @@ impl Session {
     /// The tempo a followed MIDI clock plays at, inside the tempo bounds
     /// (`None` when no clock is followed, or before it was seen).
     pub(super) fn clock_bpm(&self) -> Option<f64> {
-        ordrumbox_core::song::clamp_bpm(self.playback.host()?.bpm.round())
+        clamp_bpm(self.playback.host()?.bpm.round())
     }
 
     /// The tempo the tracks play at: the followed clock's, else what
@@ -75,7 +79,7 @@ impl Session {
     /// Set the tempo shown (the song's, else the library's) to `bpm`, whole
     /// and inside the tempo bounds; a run of changes is one undo step.
     pub(super) fn set_tempo(&mut self, bpm: f64) {
-        let Some(bpm) = ordrumbox_core::song::clamp_bpm(bpm.round()) else { return };
+        let Some(bpm) = clamp_bpm(bpm.round()) else { return };
         let changed = match self.tempo_song() {
             Some(s) => self.editor.set_song_bpm(s, bpm, UndoStep::Joined),
             None => self.editor.set_bpm(bpm, UndoStep::Joined),

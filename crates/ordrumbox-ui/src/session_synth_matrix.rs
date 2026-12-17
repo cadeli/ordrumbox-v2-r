@@ -36,7 +36,7 @@ impl Session {
     /// A press on the matrix's scroll bar, when it scrolls: the thumb goes
     /// to `y`, and follows the mouse until it is released; whether it was the bar's.
     pub(crate) fn synth_matrix_bar_press(&mut self, size: (i32, i32, Scale), x: i32, y: i32) -> bool {
-        let Some(list) = self.synth_matrix_list(size).filter(|l| l.scrolls() && l.bar.contains(x, y)) else {
+        let Some(list) = self.synth_matrix_list(size).filter(|l| l.scrolls() && l.bar().contains(x, y)) else {
             return false;
         };
         self.synth_editor.matrix.bar_held = true;
@@ -48,7 +48,7 @@ impl Session {
     pub(super) fn synth_matrix_bar_to(&mut self, size: (i32, i32, Scale), y: i32) -> bool {
         let Some(list) = self.synth_matrix_list(size) else { return false };
         let first = list.first_at(y);
-        let changed = first != list.first;
+        let changed = first != list.first();
         self.synth_editor.matrix.first = first;
         changed
     }
@@ -75,9 +75,9 @@ impl Session {
         }
         // The wheel turned up (`lines > 0`) goes back up the list.
         let first = if lines > 0 {
-            list.first.saturating_sub(lines.unsigned_abs())
+            list.first().saturating_sub(lines.unsigned_abs())
         } else {
-            list.first.saturating_add(lines.unsigned_abs()).min(list.last_first())
+            list.first().saturating_add(lines.unsigned_abs()).min(list.last_first())
         };
         self.synth_editor.matrix.first = first;
         true
@@ -86,7 +86,7 @@ impl Session {
     /// Over the matrix's scroll bar, when it scrolls: the hand on its thumb.
     pub(super) fn synth_matrix_pointer_shape(&self, size: (i32, i32, Scale), x: i32, y: i32) -> PointerShape {
         match self.synth_matrix_list(size) {
-            Some(list) if list.scrolls() && list.bar.contains(x, y) => scroll_thumb::hover_shape(list.thumb(), y),
+            Some(list) if list.scrolls() && list.bar().contains(x, y) => scroll_thumb::hover_shape(list.thumb(), y),
             _ => PointerShape::Arrow,
         }
     }
@@ -122,21 +122,21 @@ mod tests {
     fn the_matrix_scrolls_with_the_wheel_and_its_bar() {
         let mut s = session();
         let list = s.synth_matrix_list(SIZE).expect("the matrix");
-        assert!(list.scrolls() && list.total == 9, "eight routes and a free line");
+        assert!(list.scrolls() && list.total() == 9, "eight routes and a free line");
         // The wheel on the bar, down past the end: held at the end.
-        let (x, y) = (list.bar.x + 1, list.bar.y + 1);
+        let (x, y) = (list.bar().x + 1, list.bar().y + 1);
         assert!(s.wheel(SIZE, x, y, -10, false, false));
-        assert_eq!(s.synth_matrix_list(SIZE).unwrap().first, list.last_first());
+        assert_eq!(s.synth_matrix_list(SIZE).unwrap().first(), list.last_first());
         assert!(s.wheel(SIZE, x, y, 1, false, false));
-        assert_eq!(s.synth_matrix_list(SIZE).unwrap().first, list.last_first() - 1);
+        assert_eq!(s.synth_matrix_list(SIZE).unwrap().first(), list.last_first() - 1);
         // The bar pressed at its top, dragged to its foot, let go.
-        assert!(s.synth_matrix_bar_press(SIZE, x, list.bar.y));
-        assert_eq!(s.synth_matrix_list(SIZE).unwrap().first, 0);
-        assert!(s.mouse_move(SIZE, x, list.bar.bottom(), false));
-        assert_eq!(s.synth_matrix_list(SIZE).unwrap().first, list.last_first());
+        assert!(s.synth_matrix_bar_press(SIZE, x, list.bar().y));
+        assert_eq!(s.synth_matrix_list(SIZE).unwrap().first(), 0);
+        assert!(s.mouse_move(SIZE, x, list.bar().bottom(), false));
+        assert_eq!(s.synth_matrix_list(SIZE).unwrap().first(), list.last_first());
         s.mouse_up();
         assert!(!s.is_synth_matrix_bar_held());
-        assert!(!s.synth_matrix_bar_press(SIZE, list.bar.x - 20, list.bar.y), "off the bar");
+        assert!(!s.synth_matrix_bar_press(SIZE, list.bar().x - 20, list.bar().y), "off the bar");
     }
 
     /// The fields of the session's preset `b`, as the editor lists them.

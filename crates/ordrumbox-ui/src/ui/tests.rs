@@ -2,9 +2,20 @@
 
 use super::keys::*;
 use super::*;
-use crate::menu::Command;
+use crate::menu::{self, Command, MenuState};
 use crate::session::PerformControl;
 use crate::ui_input::{Key, KeyEvent, Modifiers};
+
+/// What the tests' refused action says.
+const REFUSAL: &str = "select a track first";
+
+/// `text` said by an input, as an action that changes nothing does; whether to redraw.
+fn say(ui: &mut Ui, text: &'static str) -> bool {
+    ui.input(|ui| {
+        ui.session.say(text);
+        false
+    })
+}
 
 /// A `Ui` on a library of one pattern with one KICK track.
 fn one_track_ui() -> Ui {
@@ -144,18 +155,14 @@ fn alt_alone_opens_the_menus_but_not_after_a_click_or_a_wheel_turn() {
 #[test]
 fn a_new_message_stands_out_even_the_same_words_again_and_then_goes_back() {
     let mut ui = one_track_ui();
-    let refuse = |ui: &mut Ui| {
-        ui.session.say("select a track first");
-        false
-    };
 
-    assert!(ui.input(refuse), "a message is a redraw");
+    assert!(say(&mut ui, REFUSAL), "a message is a redraw");
     let first = ui.session.flash_until().expect("stands out");
     assert!(ui.session.end_flash(first));
     assert_eq!(ui.session.flash_until(), None, "its time is over");
 
     // The same refusal again stands out again.
-    assert!(ui.input(refuse));
+    assert!(say(&mut ui, REFUSAL));
     assert!(ui.session.flash_until().is_some_and(|until| until >= first));
 
     // An input that says nothing keeps the message, its toast left as it is.
@@ -175,10 +182,7 @@ fn a_new_message_stands_out_even_the_same_words_again_and_then_goes_back() {
 #[test]
 fn with_toasts_on_a_message_leaves_the_footer_to_the_help() {
     let mut ui = one_track_ui();
-    ui.input(|ui| {
-        ui.session.say("select a track first");
-        false
-    });
+    say(&mut ui, REFUSAL);
     assert_eq!(ui.session.toast_texts(), ["select a track first"], "said once, in a toast");
     assert_eq!(ui.session.message_shown(), "", "the footer shows the help at once");
     assert_eq!(ui.session.message_until(), None, "nothing to wait for");
@@ -200,11 +204,7 @@ fn with_toasts_on_a_message_leaves_the_footer_to_the_help() {
 #[test]
 fn with_toasts_off_a_message_only_goes_on_the_status_line() {
     let mut ui = one_track_ui();
-    let refuse = |ui: &mut Ui| {
-        ui.session.say("select a track first");
-        false
-    };
-    ui.input(refuse);
+    say(&mut ui, REFUSAL);
     assert!(ui.session.flash_until().is_some());
 
     // Turning them off takes the ones on screen away too.
@@ -213,7 +213,7 @@ fn with_toasts_off_a_message_only_goes_on_the_status_line() {
         false
     });
     assert_eq!(ui.session.flash_until(), None);
-    ui.input(refuse);
+    say(&mut ui, REFUSAL);
     assert_eq!(ui.session.flash_until(), None);
     assert_eq!(ui.session.message(), "select a track first");
     assert_eq!(ui.session.message_shown(), "select a track first", "the footer keeps a trace");
@@ -231,10 +231,7 @@ fn with_toasts_off_a_message_only_goes_on_the_status_line() {
 #[test]
 fn a_click_on_the_toast_hides_it_at_once() {
     let mut ui = one_track_ui();
-    ui.input(|ui| {
-        ui.session.say("select a track first");
-        false
-    });
+    say(&mut ui, REFUSAL);
     assert!(ui.session.flash_until().is_some());
     let (width, height, scale) = ui.size();
     let bottom = frame::live_bar_top(height, scale) - frame::margin(scale) / 2;
@@ -252,12 +249,6 @@ fn a_click_on_the_toast_hides_it_at_once() {
 #[test]
 fn toasts_stack_upwards_up_to_five_and_a_click_hides_one() {
     let mut ui = one_track_ui();
-    let say = |ui: &mut Ui, text: &'static str| {
-        ui.input(|ui| {
-            ui.session.say(text);
-            false
-        })
-    };
     say(&mut ui, "one");
     say(&mut ui, "two");
     assert_eq!(ui.session.toast_texts(), ["one", "two"]);
@@ -296,12 +287,6 @@ fn toasts_stack_upwards_up_to_five_and_a_click_hides_one() {
 #[test]
 fn a_toast_differing_only_by_a_number_goes_at_once() {
     let mut ui = one_track_ui();
-    let say = |ui: &mut Ui, text: &'static str| {
-        ui.input(|ui| {
-            ui.session.say(text);
-            false
-        })
-    };
     say(&mut ui, "one");
     say(&mut ui, "tempo 120");
     say(&mut ui, "tempo 121.5");
@@ -353,9 +338,9 @@ fn every_shortcut_a_menu_shows_runs_its_command() {
     // The keys the views and the transport take before or after the shortcuts (`key_input.rs`).
     let elsewhere = [Key::Space, Key::Escape, Key::Home, Key::Delete, Key::Minus, Key::Equal];
     let mut checked = 0;
-    for menu in crate::menu::menus(&crate::menu::MenuState::default()) {
+    for menu in menu::menus(&MenuState::default()) {
         for item in &menu.items {
-            let crate::menu::Item::Command { label, shortcut: shown, command, .. } = item else { continue };
+            let menu::Item::Command { label, shortcut: shown, command, .. } = item else { continue };
             // The sources write Ctrl; macOS shows Cmd.
             let written = shown.replace("Cmd+", "Ctrl+");
             for (key, modifiers) in written.split(", ").filter_map(written_key) {

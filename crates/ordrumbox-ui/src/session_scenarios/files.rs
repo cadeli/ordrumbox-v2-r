@@ -139,7 +139,7 @@ fn synth_presets_exported_are_imported_and_saved_ones_read_at_start() {
     assert!(s.overlay_open());
     s.picker_outcome(Outcome::Picked(dir.clone()));
     let file = dir.join(SYNTHS_FILE_NAME);
-    assert_eq!(s.message, format!("Synth presets exported to {}", file.display()));
+    assert_eq!(s.message, format!("synth presets exported to {}", file.display()));
     assert_eq!(store::load_synths(&file).unwrap().unwrap().to_json().to_json(), exported);
 
     // Import, in another session: the file's presets join its own, the same
@@ -265,7 +265,7 @@ fn a_project_saved_comes_back_from_the_open_menu() {
     s.run(Command::SaveProject);
     assert!(s.message.starts_with("Save failed: "), "{}", s.message);
     s.run(Command::LoadProject);
-    assert!(s.message.starts_with("Projects not listed: "), "{}", s.message);
+    assert!(s.message.starts_with("projects not listed: "), "{}", s.message);
     std::fs::remove_dir_all(&dir).unwrap();
 }
 

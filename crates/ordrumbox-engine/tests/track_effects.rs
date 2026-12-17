@@ -16,13 +16,14 @@
     reason = "a test: a failed expectation fails the test"
 )]
 
-use ordrumbox_core::Library;
-use ordrumbox_engine::offline::{self, EXPORT_RATE, RenderSetup};
-
 mod signals;
+
+use ordrumbox_core::Library;
 use ordrumbox_core::num::gain_to_db;
+use ordrumbox_engine::offline::{self, EXPORT_RATE, RenderSetup};
 use ordrumbox_test_support::rms;
 use signals::{TONE_HZ, Wav, amplitude_at, brightness, energy, frame, noise, sine, span, through_wav};
+
 /// Length of the KICK burst, and its level.
 const BURST_SECONDS: f64 = 0.05;
 const BURST_LEVEL: f64 = 0.05;
@@ -105,11 +106,6 @@ fn tom(settings: &str) -> Wav {
     render(&[("TOM", 2, settings)])
 }
 
-/// Whether two files hold the same samples.
-fn same(a: &Wav, b: &Wav) -> bool {
-    a.left == b.left && a.right == b.right
-}
-
 /// Normalized correlation of two signals of the same length.
 fn correlation(a: &[f32], b: &[f32]) -> f64 {
     let dot: f64 = a.iter().zip(b).map(|(&x, &y)| f64::from(x) * f64::from(y)).sum();
@@ -136,7 +132,7 @@ fn the_reverb_adds_a_tail_and_its_led_turns_it_off() {
     assert!(tail > sound * 0.01, "a tail of {tail} after a sound of {sound}");
     assert_ne!(wet.left, wet.right, "the hall is wide");
     let off = kick(r#","reverbType":"hall","reverbMix":0.5,"reverbOn":false"#);
-    assert!(same(&off, &dry), "its LED off: the file without the reverb");
+    assert!(off == dry, "its LED off: the file without the reverb");
 }
 
 #[test]
@@ -245,7 +241,7 @@ fn the_compressor_divides_a_level_step_by_its_ratio() {
 fn a_compressor_above_the_signal_or_at_no_mix_changes_nothing() {
     let dry = snare("");
     for settings in [r#","compMix":1,"compThresholdDb":0,"compRatio":20"#, r#","compMix":0,"compThresholdDb":-60"#] {
-        assert!(same(&snare(settings), &dry), "{settings}");
+        assert!(snare(settings) == dry, "{settings}");
     }
 }
 
@@ -263,7 +259,7 @@ fn saturation_adds_odd_harmonics_and_its_led_turns_it_off() {
     assert!(hard > 0.1, "hard saturation: third harmonic at {hard}");
     assert!(soft > 0.03 && soft < hard, "soft saturation: third harmonic at {soft}");
     let off = tom(r#","saturationType":"hard","saturationMix":1,"saturationOn":false"#);
-    assert!(same(&off, &dry), "its LED off: the file without the saturation");
+    assert!(off == dry, "its LED off: the file without the saturation");
 }
 
 #[test]
@@ -280,7 +276,7 @@ fn the_effects_of_one_track_stay_on_its_strip() {
     let both = |kick: &str| render(&[("KICK", 0, kick), ("SNARE", 2, "")]);
     // The KICK muted with its effects on: the SNARE as it is alone.
     let muted = format!("{everything}{MUTED}");
-    assert!(same(&both(&muted), &both(MUTED)));
+    assert!(both(&muted) == both(MUTED));
     // Both playing: the strips add up through the master, linear at these
     // levels, so what the effects change in the mix is what they change in
     // the KICK alone, to the 16-bit rounding of the four files.

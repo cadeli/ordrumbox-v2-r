@@ -15,29 +15,35 @@ pub(crate) const COLUMN_GROUPS: [(&str, usize); 4] = [("voice", 1), ("unison", 1
 /// follow in theirs: the noise's level, then its filter's frequency and resonance.
 const FIRST: [&str; 3] = ["noise.mix", "noise.filterFreq", "noise.filterQ"];
 
-/// Card `group` (index `gi` of the groups): its head, then its controls in
+/// Card `group` (index `group_index` of the groups): its head, then its controls in
 /// lines of `columns`, each control over its label, centred in its column.
 pub(crate) fn column_block(
     source: &Source<'_, impl Fn(&str) -> Option<f64>>,
-    (group, gi): (&str, usize),
+    (group, group_index): (&str, usize),
     columns: usize,
 ) -> Block {
     let s = source.s;
     let mut items = Vec::new();
     let (x, y) = (PAD_X * s, PAD_Y * s);
-    let head_right = push_head(&mut items, source.draft, (group, gi), (x, y), s);
+    let head_right = push_head(&mut items, source.draft, (group, group_index), (x, y), s);
     let top = y + HEAD_H * s;
     let columns = columns.max(1);
     let rows = rows_of(source, group);
     let mut next = x;
     let mut content_right = x;
-    for column in 0..columns.min(rows.len()) {
-        let (pushed, right) = push_column(rows.iter().skip(column).step_by(columns), (next, top), s);
+    let row_count = rows.len();
+    // Row k goes in column k % columns.
+    let mut by_column: Vec<Vec<Vec<Cell>>> = (0..columns.min(row_count)).map(|_| Vec::new()).collect();
+    for (k, row) in rows.into_iter().enumerate() {
+        by_column[k % columns].push(row);
+    }
+    for column_rows in by_column {
+        let (pushed, right) = push_column(column_rows, (next, top), s);
         items.extend(pushed);
         content_right = right;
         next = right + GAP * s;
     }
-    let line_count = i32::try_from(rows.len().div_ceil(columns).max(1)).unwrap_or(i32::MAX);
+    let line_count = i32::try_from(row_count.div_ceil(columns).max(1)).unwrap_or(i32::MAX);
     let (w, h) = (content_right.max(head_right) + x, top + line_count * QUIET_H * s + y);
     let card = Card::framed(source.draft, group, (w, h), None);
     // The columns move apart to the middle of a widened card.
@@ -67,12 +73,12 @@ fn rows_of(source: &Source<'_, impl Fn(&str) -> Option<f64>>, group: &str) -> Ve
 
 /// The controls of `rows` at `(x, top)`, one row under the other, each centred
 /// in the column; the x right of the column.
-fn push_column<'a>(rows: impl Iterator<Item = &'a Vec<Cell>>, (x, top): (i32, i32), s: Scale) -> (Vec<Item>, i32) {
+fn push_column(rows: Vec<Vec<Cell>>, (x, top): (i32, i32), s: Scale) -> (Vec<Item>, i32) {
     let mut pushed = Vec::new();
-    for (row, cells) in rows.enumerate() {
+    for (row, cells) in (0..).zip(rows) {
         let mut items = Vec::new();
-        let row_top = top + row as i32 * QUIET_H * s;
-        let right = push_row(&mut items, cells.clone(), (x, row_top), QUIET_H, s);
+        let row_top = top + row * QUIET_H * s;
+        let right = push_row(&mut items, cells, (x, row_top), QUIET_H, s);
         pushed.push((items, right - x));
     }
     let width = pushed.iter().map(|&(_, w)| w).max().unwrap_or(0);
@@ -91,16 +97,14 @@ mod tests {
     use crate::synth_family::Family;
     use crate::synth_fields::all_fields;
     use crate::synth_fields::field_item;
-    use crate::synth_view::{SynthLayout, build};
+    use crate::synth_view::{test_build, test_draft};
     use ordrumbox_engine::synth_model as model;
 
     #[test]
     fn the_voice_and_the_unison_stand_beside_the_oscillators_their_controls_in_a_column() {
-        let mut d = model::defaults();
-        model::hydrate(&mut d);
         // The smallest window's editor.
-        let layout = SynthLayout::new(912, 680, Scale::ONE, 0);
-        let built = build(&d, (&[], ""), &layout, (0, &[]), &|_| None);
+        let d = test_draft();
+        let built = test_build(&d);
         let fields = all_fields(&d);
         let card =
             |group: &str| built.cards.iter().find(|c| c.group == group).unwrap_or_else(|| panic!("{group}")).rect;
@@ -128,10 +132,8 @@ mod tests {
 
     #[test]
     fn the_noise_is_narrow_three_columns_on_two_lines() {
-        let mut d = model::defaults();
-        model::hydrate(&mut d);
-        let layout = SynthLayout::new(912, 680, Scale::ONE, 0);
-        let built = build(&d, (&[], ""), &layout, (0, &[]), &|_| None);
+        let d = test_draft();
+        let built = test_build(&d);
         let fields = all_fields(&d);
         let card = built.cards.iter().find(|c| c.group == "noise").expect("the noise card").rect;
         assert!(card.w < 250, "narrower than the filter's row, {card:?}");

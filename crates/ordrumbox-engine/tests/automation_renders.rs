@@ -17,19 +17,21 @@
     reason = "a test: a failed expectation fails the test"
 )]
 
-use ordrumbox_core::Library;
-use ordrumbox_engine::offline::{self, RenderSetup};
-
 mod signals;
+
+use ordrumbox_core::Library;
 use ordrumbox_core::num::gain_to_db;
+use ordrumbox_engine::offline::{self, RenderSetup};
 use ordrumbox_test_support::rms;
 use signals::{RATE, TONE_HZ, Wav, amplitude_at, brightness, energy, frame, noise, sine, span, through_wav};
 
 /// Where the second measure, and every lane, starts: seconds, and steps.
 const MEASURE_SECONDS: f64 = 2.0;
 const LANE_STEP: u32 = 16;
+/// Length of the KICK's burst and of the tones.
 const BURST_SECONDS: f64 = 0.05;
 const TONE_SECONDS: f64 = 1.5;
+/// The tones' quiet and loud levels.
 const QUIET: f64 = 0.05;
 const LOUD: f64 = 0.5;
 

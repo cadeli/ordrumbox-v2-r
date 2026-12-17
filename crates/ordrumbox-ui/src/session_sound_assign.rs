@@ -34,9 +34,8 @@ impl Session {
         true
     }
 
-    /// There is a pattern at each of `patterns`, and at least one.
-    /// Whether `patterns` is a list of patterns of the library; when it is
-    /// not, the message says so.
+    /// Whether `patterns` holds at least one index, each a pattern of the
+    /// library; when not, the message says so.
     fn check_patterns(&mut self, patterns: &[usize]) -> bool {
         let found = !patterns.is_empty() && patterns.iter().all(|&p| p < self.editor.library().patterns.len());
         if !found {
@@ -76,9 +75,9 @@ impl Session {
         }
         self.edited();
         self.message = if random.is_empty() {
-            "All tracks converted to synth presets".into()
+            "all tracks converted to synth presets".into()
         } else {
-            format!("No synth preset for: {} (random)", random.join(", "))
+            format!("no synth preset for: {} (random)", random.join(", "))
         };
     }
 
@@ -90,9 +89,11 @@ impl Session {
         }
         let changed =
             update_all(&mut self.editor, patterns, "Auto sample on every track", |_| SoundChoice::AutoSample.updates());
-        if changed {
-            self.edited();
+        if !changed {
+            self.message = "every track already on Auto sample".into();
+            return;
         }
+        self.edited();
         self.message = "every track on Auto sample".into();
     }
 
@@ -113,9 +114,11 @@ impl Session {
         let changed = update_all(&mut self.editor, patterns, "Random samples on all tracks", |_| {
             SoundChoice::Sample(rng.pick(&paths).cloned()).updates()
         });
-        if changed {
-            self.edited();
+        if !changed {
+            self.message = "no sample changed: each track drew the one it plays".into();
+            return;
         }
+        self.edited();
         self.message = "random samples assigned".into();
     }
 }

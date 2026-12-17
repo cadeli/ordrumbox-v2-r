@@ -57,7 +57,7 @@ impl Session {
         let files = match store::list_projects(dir) {
             Ok(files) => files,
             Err(e) => {
-                self.message = store::failed("Projects not listed", dir, e);
+                self.message = store::failed("projects not listed", dir, e);
                 return;
             }
         };
@@ -154,9 +154,9 @@ impl Session {
 
     /// The project file at `path`, read.
     fn project_file(&self, path: &Path) -> Result<ProjectRecord, String> {
-        let value = store::load_json(path).map_err(|e| format!("Load failed: {e}"))?;
+        let value = store::load_json(path).map_err(|e| format!("load failed: {e}"))?;
         Library::from_project_record(&value, &self.editor.library().info)
-            .ok_or_else(|| format!("Load failed: {}: not a project file", path.display()))
+            .ok_or_else(|| format!("load failed: {}: not a project file", path.display()))
     }
 
     /// Import song: the song of the song file at `path` added to the
@@ -385,11 +385,11 @@ mod tests {
         s.import_project(&path);
         s.overlay_key(OverlayKey::Move(1));
         s.overlay_key(OverlayKey::Enter);
-        assert_eq!(s.message, format!("Load failed: {}: not a project file", path.display()));
+        assert_eq!(s.message, format!("load failed: {}: not a project file", path.display()));
         // A file that is not JSON: its path, then why.
         std::fs::write(&path, "{").unwrap();
         s.load_project_file(&path);
-        assert!(s.message.starts_with(&format!("Load failed: {}: ", path.display())), "{}", s.message);
+        assert!(s.message.starts_with(&format!("load failed: {}: ", path.display())), "{}", s.message);
         std::fs::remove_dir_all(dir).unwrap();
     }
 

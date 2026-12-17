@@ -228,15 +228,13 @@ mod tests {
     use super::*;
     use crate::panel::Kind;
     use crate::synth_fields::{all_fields, field_item};
-    use crate::synth_view::{Built, SynthLayout, build};
+    use crate::synth_view::{Built, test_build, test_draft};
     use ordrumbox_core::json::Object;
     use ordrumbox_engine::synth_model as model;
 
     fn built() -> (Object, Built) {
-        let mut d = model::defaults();
-        model::hydrate(&mut d);
-        let layout = SynthLayout::new(912, 680, Scale::ONE, 0);
-        let built = build(&d, (&[], ""), &layout, (0, &[]), &|_| None);
+        let d = test_draft();
+        let built = test_build(&d);
         (d, built)
     }
 

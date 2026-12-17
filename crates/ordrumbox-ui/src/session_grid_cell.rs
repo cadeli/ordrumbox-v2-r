@@ -305,7 +305,7 @@ impl Session {
             return;
         }
         let Some(moved) = self.editor.move_note(self.pattern_index, (from.track, n), to) else {
-            self.message = "A note of that pitch is there already".into();
+            self.message = "a note of that pitch is there already".into();
             return;
         };
         self.edited();

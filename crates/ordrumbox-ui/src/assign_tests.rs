@@ -19,7 +19,8 @@ use crate::kits::KitSet;
 use crate::test_support::factory_synths;
 
 mod data;
-use data::*;
+use data::{EXPECTED, PACKS, SHIPPED, TRACKS};
+
 /// The kits the app ships with (its kit folders, as `kits.json` describes
 /// them), in one bank: a kit lacking an instrument borrows it from another.
 fn shipped() -> (SampleBank, Vec<String>) {
@@ -59,6 +60,8 @@ fn picked(bank: &SampleBank, synths: &SynthPresets, kit: &str, track: &str, pick
     }
 }
 
+/// The kit set of pack `pack`, its `files` written as short WAVs under
+/// `dir` and imported as a kit folder.
 fn import(dir: &Path, pack: &str, files: &[&str]) -> KitSet {
     let source = dir.join("sources").join(pack);
     fs::create_dir_all(&source).unwrap();
