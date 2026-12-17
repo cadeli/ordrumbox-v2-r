@@ -1,17 +1,47 @@
 //! The keyboard: where a key goes, in order the menus, the overlay, the play
 //! key, the focused widget, the track rows, the shortcuts and the open view.
 
+use std::time::Instant;
+
+use ordrumbox_core::Switch;
+
+use super::Ui;
 use super::keys::{menu_letter, perform_key, shift_hint, shortcut};
 use super::piano::piano_key;
-use super::{PAGE, ROW_DIGITS, ROW_LETTERS, Ui};
 use crate::edge::Edge;
 use crate::menu::{self, Command};
 use crate::panel::Step;
 use crate::scale::Scale;
 use crate::session::{Holder, MainEditor, Move, OverlayKey, PanelKey, Session};
 use crate::ui_input::{Key, KeyEvent, Modifiers};
-use ordrumbox_core::Switch;
-use std::time::Instant;
+
+/// Rows Page Up / Page Down move in the file picker.
+const PAGE: isize = 10;
+/// Keys of the track rows, in order: 1–9 mute (shift: solo).
+const ROW_DIGITS: [Key; 9] = [
+    Key::Digit(1),
+    Key::Digit(2),
+    Key::Digit(3),
+    Key::Digit(4),
+    Key::Digit(5),
+    Key::Digit(6),
+    Key::Digit(7),
+    Key::Digit(8),
+    Key::Digit(9),
+];
+/// Keys of the track rows, in order: Q–P audition.
+const ROW_LETTERS: [Key; 10] = [
+    Key::Letter('Q'),
+    Key::Letter('W'),
+    Key::Letter('E'),
+    Key::Letter('R'),
+    Key::Letter('T'),
+    Key::Letter('Y'),
+    Key::Letter('U'),
+    Key::Letter('I'),
+    Key::Letter('O'),
+    Key::Letter('P'),
+];
 
 impl Ui {
     /// Open the first menu from the keyboard, or close the open one.

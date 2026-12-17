@@ -17,9 +17,10 @@ use super::session_zone::beats_label;
 use crate::gesture::is_drag_start;
 use crate::piano_roll::{ROLL_KEYS, RollSpan, RollSpot, key_row, row_key};
 use crate::ui_input::Button;
-use ordrumbox_core::midi_keys::{MIDDLE_C, key_name};
+use ordrumbox_core::midi_keys::{MIDDLE_C_KEY, key_name};
 
-/// A Shift+press on a cell of the piano roll that may become a zone.
+/// A press on a cell of the piano roll that may become a zone: with Shift,
+/// or on an empty cell (let go without a drag, that adds a note).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct RollZoneDrag {
     /// The cell pressed (step, row): a corner of the zone.
@@ -34,21 +35,21 @@ pub(super) struct RollZoneDrag {
     revision: u64,
 }
 
+/// Where `zone` is on the roll of `track`: its steps and rows.
+pub(super) fn roll_span(zone: &RollZone, track: &Track) -> RollSpan {
+    let step_length = step_units(track.steps_per_beat());
+    RollSpan {
+        start_step: zone.start_units().div_euclid(step_length),
+        end_step: (zone.end_units() + step_length - 1).div_euclid(step_length),
+        low_row: key_row(zone.low_key()),
+        high_row: key_row(zone.high_key()),
+    }
+}
+
 impl Session {
     /// The zone drawn over the piano roll, when it is on the roll's track.
     pub(super) fn roll_zone(&self) -> Option<RollZone> {
         self.selection.roll_zone.filter(|z| Some(z.track()) == self.editor_track())
-    }
-
-    /// Where `zone` is on the roll of `track`: its steps and rows.
-    pub(super) fn roll_span(&self, zone: &RollZone, track: &Track) -> RollSpan {
-        let step_length = step_units(track.steps_per_beat());
-        RollSpan {
-            start_step: zone.start_units().div_euclid(step_length),
-            end_step: (zone.end_units() + step_length - 1).div_euclid(step_length),
-            low_row: key_row(zone.low_key()),
-            high_row: key_row(zone.high_key()),
-        }
     }
 
     /// A Shift+press on the piano roll: on a cell, select its note and
@@ -125,12 +126,19 @@ impl Session {
         RollZone::between(self.pattern()?, t, cell, cell)
     }
 
+    /// The zone a copy or a cut takes in the piano roll: the zone drawn,
+    /// else the selected note's; without one, says so for `verb`.
+    fn roll_zone_to(&mut self, verb: &str) -> Option<RollZone> {
+        let zone = self.roll_zone().or_else(|| self.roll_note_zone());
+        if zone.is_none() {
+            self.message = format!("draw a zone (Shift+drag) or select a note to {verb}");
+        }
+        zone
+    }
+
     /// Ctrl+C in the piano roll: the zone's notes, else the selected note.
     pub(super) fn roll_copy(&mut self) {
-        let Some(zone) = self.roll_zone().or_else(|| self.roll_note_zone()) else {
-            self.message = "draw a zone (Shift+drag) or select a note to copy".into();
-            return;
-        };
+        let Some(zone) = self.roll_zone_to("copy") else { return };
         let Some(pattern) = self.pattern() else { return };
         let block = RollBlock::copy(pattern, &zone);
         self.message = zone_message(ZoneEdit::Copied, block.note_count(), &self.roll_zone_label(&zone));
@@ -140,10 +148,7 @@ impl Session {
     /// Ctrl+X in the piano roll: the zone's notes, else the selected note,
     /// copied and cleared.
     pub(super) fn roll_cut(&mut self) {
-        let Some(zone) = self.roll_zone().or_else(|| self.roll_note_zone()) else {
-            self.message = "draw a zone (Shift+drag) or select a note to cut".into();
-            return;
-        };
+        let Some(zone) = self.roll_zone_to("cut") else { return };
         self.roll_copy();
         self.undoable(|s| s.roll_delete_zone(&zone));
     }
@@ -186,7 +191,7 @@ impl Session {
     /// `BASS, beats 1-2, C2-G2`: the track, the time and the keys of a zone.
     fn roll_zone_label(&self, zone: &RollZone) -> String {
         let name = self.track(zone.track()).map(|t| t.name.as_str()).unwrap_or_default();
-        let key = |key: i32| key_name(key + MIDDLE_C as i32);
+        let key = |key: i32| key_name(key + MIDDLE_C_KEY);
         let keys = if zone.low_key() == zone.high_key() {
             key(zone.low_key())
         } else {

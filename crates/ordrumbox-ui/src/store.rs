@@ -525,5 +525,4 @@ mod tests {
 }
 
 #[cfg(test)]
-#[path = "store_files_tests.rs"]
-mod store_files_tests;
+mod files_tests;

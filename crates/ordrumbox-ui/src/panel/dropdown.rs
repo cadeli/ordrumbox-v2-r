@@ -5,7 +5,6 @@ use crate::font;
 use crate::menu_action::MenuAction;
 use crate::scroll_thumb;
 
-#[path = "dropdown/filter.rs"]
 mod filter;
 
 /// Rows a drop-down list shows at once.
@@ -13,6 +12,12 @@ pub(super) const LIST_ROWS: usize = 14;
 
 /// The scroll bar's width, in scale units: the kit table's.
 const BAR: i32 = 8;
+/// From a row's edges to its text, in scale units.
+const TEXT_INSET: i32 = 6;
+/// Between a line's label and its shortcut, in scale units.
+const SHORTCUT_GAP: i32 = 16;
+/// What a list adds to its widest line: its text insets and some air, in scale units.
+const LIST_PAD: i32 = 20;
 
 /// An open drop-down list (or a right-click menu, with a title).
 #[derive(Debug, Clone, PartialEq)]
@@ -251,7 +256,7 @@ impl Dropdown {
     fn shortcut_width(&self, scale: Scale) -> i32 {
         let mark = self.lines.marked.map(|_| text_width(font::NEXT, scale));
         let widest = self.lines.shortcuts.iter().map(|s| text_width(s, scale)).chain(mark).max().unwrap_or(0);
-        if widest > 0 { widest + 16 * scale } else { 0 }
+        if widest > 0 { widest + SHORTCUT_GAP * scale } else { 0 }
     }
 
     /// A menu opened by the highlighted line of `parent`, beside it (on its
@@ -421,7 +426,7 @@ impl Dropdown {
         let label = self.lines.labels.iter().chain(others).map(|l| text_width(l, scale)).max().unwrap_or(0)
             + self.shortcut_width(scale);
         let longest = self.title.iter().map(|t| text_width(t, scale)).fold(label, i32::max);
-        let w = (longest + 20 * scale + self.bar_width(scale)).max(self.anchor.w).min(width);
+        let w = (longest + LIST_PAD * scale + self.bar_width(scale)).max(self.anchor.w).min(width);
         let h = (self.shown() + self.head()) as i32 * row + 4 * scale;
         let x = self.anchor.x.min(width - w).max(0);
         let below = self.anchor.bottom();
@@ -449,8 +454,14 @@ impl Dropdown {
         canvas.fill_rect(r.x + scale.px(), r.y + scale.px(), r.w - 2 * scale, r.h - 2 * scale, theme::panel());
         let row = menu_row_height(scale);
         if let Some(title) = &self.title {
-            let y = r.y + 2 * scale + (row - 8 * scale) / 2;
-            canvas.text(r.x + 6 * scale, y, &fit(title, r.w - 12 * scale, scale), scale, theme::muted());
+            let y = font::line_top(r.y + 2 * scale, row, scale);
+            canvas.text(
+                r.x + TEXT_INSET * scale,
+                y,
+                &fit(title, r.w - 2 * TEXT_INSET * scale, scale),
+                scale,
+                theme::muted(),
+            );
         }
         let top = r.y + 2 * scale + self.head() as i32 * row;
         let rows_w = r.w - self.bar_width(scale);
@@ -460,15 +471,15 @@ impl Dropdown {
                 canvas.fill_rect(r.x + scale.px(), y, rows_w - 2 * scale, row, theme::selected_row());
             }
             let color = if k == self.lines.at { TITLE } else { theme::text() };
-            let text_y = y + (row - 8 * scale) / 2;
+            let text_y = font::line_top(y, row, scale);
             let tail = match self.lines.shortcuts.get(k).filter(|s| !s.is_empty()) {
                 Some(shortcut) => Some((shortcut.as_str(), theme::muted())),
                 None => (self.lines.marked == Some(k)).then_some((font::NEXT, theme::LIVE)),
             };
-            let room = rows_w - 12 * scale - tail.map_or(0, |_| self.shortcut_width(scale));
-            canvas.text(r.x + 6 * scale, text_y, &fit(&self.lines.labels[k], room, scale), scale, color);
+            let room = rows_w - 2 * TEXT_INSET * scale - tail.map_or(0, |_| self.shortcut_width(scale));
+            canvas.text(r.x + TEXT_INSET * scale, text_y, &fit(&self.lines.labels[k], room, scale), scale, color);
             if let Some((tail, tail_color)) = tail {
-                let x = r.x + rows_w - 6 * scale - text_width(tail, scale);
+                let x = r.x + rows_w - TEXT_INSET * scale - text_width(tail, scale);
                 canvas.text(x, text_y, tail, scale, tail_color);
             }
         }

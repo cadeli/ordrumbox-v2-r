@@ -17,10 +17,18 @@ use std::sync::{Mutex, OnceLock};
 
 use fontdue::{Font, FontSettings};
 
+use crate::scale::Scale;
+
 mod symbols;
 
 /// Cell height in font pixels: a line is `SIZE * scale` high.
 pub const SIZE: i32 = 8;
+/// The top of a line of text centred in a row from `top`, `height` high.
+#[must_use]
+pub fn line_top(top: i32, height: i32, scale: Scale) -> i32 {
+    top + (height - SIZE * scale) / 2
+}
+
 /// Cell width in font pixels: one character is `WIDTH * scale` wide.
 pub const WIDTH: i32 = 6;
 /// Font pixels from the top of a cell to the baseline (a capital's height).

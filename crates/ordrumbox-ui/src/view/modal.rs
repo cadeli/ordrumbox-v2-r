@@ -228,7 +228,7 @@ impl Modal {
         let mut index = 0;
         for row in &self.rows {
             let h = Self::row_height(row, scale);
-            let text_y = y + (h - 8 * scale) / 2;
+            let text_y = font::line_top(y, h, scale);
             if row.is_line() {
                 let Field::Text(text) = &row.field else { continue };
                 items.push(Item::text(left, y, text, theme::text(), scale));

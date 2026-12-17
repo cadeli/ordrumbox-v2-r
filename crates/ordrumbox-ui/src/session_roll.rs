@@ -16,6 +16,8 @@ use ordrumbox_core::steps::{absolute_step, beat_of_step, step_to_beat, tick_to_s
 
 use super::session_labels::beat_label;
 use super::session_roll_bar::{bar_at, bar_hold};
+use super::session_roll_zone::{RollZoneDrag, roll_span};
+use super::session_roll_zone_move::{RollZoneMove, RollZoneResize};
 use super::session_selection::NoteFocus;
 use super::session_types::{MainEditor, Move, WheelMode, Workspace};
 use super::{Session, session_panel};
@@ -56,11 +58,11 @@ pub(super) struct RollState {
     /// The note under the mouse.
     hover: Option<usize>,
     /// A Shift+press on a cell, which may become a zone.
-    pub(super) zone_drag: Option<super::session_roll_zone::RollZoneDrag>,
+    pub(super) zone_drag: Option<RollZoneDrag>,
     /// A press on a note of the zone, which may drag the zone's notes.
-    pub(super) zone_move: Option<super::session_roll_zone_move::RollZoneMove>,
+    pub(super) zone_move: Option<RollZoneMove>,
     /// A press on an edge of the zone, which resizes it.
-    pub(super) zone_resize: Option<super::session_roll_zone_move::RollZoneResize>,
+    pub(super) zone_resize: Option<RollZoneResize>,
     /// A press on the right edge of a note, which draws it out.
     pub(super) length_drag: Option<super::session_roll_length::RollLengthDrag>,
 }
@@ -169,7 +171,7 @@ impl Session {
             cursor: self.roll.cursor,
             playhead,
             subs: Vec::new(),
-            zone: self.roll_zone().map(|zone| self.roll_span(&zone, track)),
+            zone: self.roll_zone().map(|zone| roll_span(&zone, track)),
             ruler_marks: self.ruler_marks(),
             lane: usize::from(self.editors.lane),
         };

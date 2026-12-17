@@ -6,7 +6,7 @@ use super::tables::{
 };
 use super::values::{EditorState, fx_on, has_lfo, lfo_wave_choice, moved_value, number, select_choice, text_of};
 use super::{Choice, TrackView};
-use crate::control::{Format, Spec, Style, fmt};
+use crate::control::{Format, Spec, Style, two_decimals};
 use crate::font;
 use crate::panel::{Id, Item, Kind, LfoParam, Rect, label_width};
 use crate::scale::Scale;
@@ -261,7 +261,7 @@ pub(super) fn lfo_strip(rows: &mut Rows, track: &Track, i: u8, target: &LfoTarge
     ];
     rows.right_of_labels(|rows| {
         for (slot, (param, spec, value)) in (0..).zip(knobs) {
-            let text = fmt(value);
+            let text = two_decimals(value);
             let kind = Kind::labelled_value(spec, value, param.label(), text, false);
             rows.items.push(Item::new(Some(Id::Lfo(i, param)), rows.slot(slot, LFO_SLOTS), kind));
         }

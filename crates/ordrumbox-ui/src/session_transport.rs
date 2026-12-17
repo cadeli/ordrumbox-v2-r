@@ -2,17 +2,21 @@
 //! stepped through or picked at random, the tempo, and the pattern a MIDI
 //! note chooses.
 
-use super::Session;
-use crate::menu_action::LoopTarget;
+use std::collections::VecDeque;
+use std::time::Instant;
+
 use ordrumbox_core::Pattern;
 use ordrumbox_core::automation::STEPS_PER_MEASURE;
 use ordrumbox_core::num::step_index;
 use ordrumbox_engine::Mode;
 
+use super::Session;
+use super::session_pattern_loop::PatternLoopDrag;
+use crate::menu_action::LoopTarget;
+
 /// What a loop command says without a loop.
 pub(super) const NO_LOOP: &str = "no loop: a drag on the ruler sets one";
 
-/// Where and how the session plays, beside the engine's own state.
 /// The steps or ticks played in a loop: what they are of (a song's index,
 /// a pattern's id), the first, and the end (excluded).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -22,6 +26,7 @@ pub(super) struct LoopSpan<K> {
     pub(super) end: u32,
 }
 
+/// Where and how the session plays, beside the engine's own state.
 #[derive(Debug, Default)]
 pub(super) struct Transport {
     /// The measure the song plays from.
@@ -35,7 +40,7 @@ pub(super) struct Transport {
     /// (`Session::pattern_cursor`). Another pattern plays from its start.
     pub(super) pattern_cursor: Option<(String, u32)>,
     /// A press on a pattern's ruler, held.
-    pub(super) loop_drag: Option<super::session_pattern_loop::PatternLoopDrag>,
+    pub(super) loop_drag: Option<PatternLoopDrag>,
     /// The loop plays; off, its ends stay on the ruler, for Ctrl+L to turn it on again.
     pub(super) is_loop_on: bool,
     /// A click on every beat.
@@ -45,7 +50,7 @@ pub(super) struct Transport {
     /// Recorded notes keep how early or late they were played, as their shift.
     pub(super) keeps_record_timing: bool,
     /// When tempo was tapped, oldest first (`session_tempo.rs`).
-    pub(super) taps: std::collections::VecDeque<std::time::Instant>,
+    pub(super) taps: VecDeque<Instant>,
 }
 
 impl Session {
@@ -236,9 +241,11 @@ impl Session {
     /// The pattern `delta` places from the selected one, wrapping around.
     pub fn step_pattern(&mut self, delta: isize) {
         let count = self.editor.library().patterns.len();
-        if count > 0 {
-            self.show_pattern(step_index(self.pattern_index, delta, count));
+        if count == 0 {
+            self.message = "no pattern in the library".into();
+            return;
         }
+        self.show_pattern(step_index(self.pattern_index, delta, count));
     }
 
     /// The kit `delta` places from the current one, wrapping around.
@@ -282,16 +289,21 @@ impl Session {
 
     /// Use kit `index`, the library's from now on, and say so.
     pub(super) fn use_kit(&mut self, index: usize) {
-        let Some(name) = self.kits.kits().get(index).map(|kit| kit.name.clone()) else { return };
+        let Some(name) = self.kit_name(index) else { return };
         self.undoable(|s| {
             s.choose_kit(index);
             s.message = format!("kit {name}");
         });
     }
 
+    /// The name of kit `index`.
+    fn kit_name(&self, index: usize) -> Option<String> {
+        self.kits.kits().get(index).map(|kit| kit.name.clone())
+    }
+
     /// Use kit `index` and keep it in the library, one undo step.
     pub(super) fn choose_kit(&mut self, index: usize) {
-        let Some(name) = self.kits.kits().get(index).map(|kit| kit.name.clone()) else { return };
+        let Some(name) = self.kit_name(index) else { return };
         self.select_kit(index);
         if self.editor.set_kit(&name) {
             self.kit_revision = Some(self.editor.revision());
@@ -360,6 +372,7 @@ impl Session {
         self.use_kit(index);
     }
 
+    /// The tempo `delta` BPM up (down below 0).
     pub fn step_tempo(&mut self, delta: f64) {
         self.set_tempo(self.tempo() + delta);
     }
@@ -377,9 +390,7 @@ impl Session {
             .and_then(|s| self.editor.library().songs.get(s))
             .map_or(self.editor.library().bpm, |song| song.bpm)
     }
-}
 
-impl Session {
     /// Show pattern `index` (it must exist), and play it if a pattern plays.
     pub(super) fn show_pattern(&mut self, index: usize) {
         self.pattern_index = index;

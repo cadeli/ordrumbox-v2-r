@@ -103,7 +103,13 @@ impl Dropdown {
             canvas.text(inner.x + 4 * scale, field.text_top(scale), &text, scale, TITLE);
         }
         if self.matches.is_empty() {
-            canvas.text(list.x + 6 * scale, top + (row - 8 * scale) / 2, NO_MATCH, scale, theme::muted());
+            canvas.text(
+                list.x + super::TEXT_INSET * scale,
+                font::line_top(top, row, scale),
+                NO_MATCH,
+                scale,
+                theme::muted(),
+            );
         }
     }
 }

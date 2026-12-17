@@ -16,8 +16,9 @@ use ordrumbox_engine::kit::Kit;
 use ordrumbox_logic::Nudge;
 use ordrumbox_logic::block::StepAt;
 
-/// The name of the track Ctrl+T adds.
-const DEFAULT_TRACK_NAME: &str = "KICK";
+/// The name of the track Ctrl+T adds, and the instrument the track editor
+/// offers when the kit has no sampled one.
+pub(super) const DEFAULT_TRACK_NAME: &str = "KICK";
 /// The tracks of a new pattern when the kit used names no instrument.
 const DEFAULT_TRACK_NAMES: [&str; 8] = ["KICK", "SNARE", "CHH", "OHH", "CYM", "HTOM", "LTOM", "CLAP"];
 

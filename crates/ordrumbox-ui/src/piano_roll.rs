@@ -8,7 +8,7 @@
 //! [`RollLayout`] places everything; drawing and finding what is under the
 //! mouse both use it.
 
-use ordrumbox_core::midi_keys::{MIDDLE_C, ROLL_KEY_COUNT, ROLL_KEY_MIN, key_name};
+use ordrumbox_core::midi_keys::{MIDDLE_C, MIDDLE_C_KEY, ROLL_KEY_COUNT, ROLL_KEY_MIN, ROLL_LOWEST_KEY, key_name};
 use ordrumbox_core::note_positions::{SubKind, SubPosition};
 use ordrumbox_core::pattern_engine::played_steps;
 use ordrumbox_core::steps::{absolute_step, beat_ticks};
@@ -81,11 +81,11 @@ const VELOCITY_BAR: u8 = 150;
 /// The MIDI note of row `row` (0: the lowest key).
 #[must_use]
 pub fn row_midi(row: i32) -> i32 {
-    ROLL_KEY_MIN as i32 + row
+    ROLL_LOWEST_KEY + row
 }
 
 /// The row of middle C.
-const MIDDLE_C_ROW: i32 = (MIDDLE_C - ROLL_KEY_MIN) as i32;
+const MIDDLE_C_ROW: i32 = MIDDLE_C_KEY - ROLL_LOWEST_KEY;
 
 /// The key of row `row`: semitones from middle C (`roll_block::note_key`).
 #[must_use]

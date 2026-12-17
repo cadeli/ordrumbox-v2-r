@@ -8,7 +8,7 @@ use ordrumbox_core::steps::absolute_step;
 use ordrumbox_logic::UndoStep;
 
 use super::Session;
-use crate::control::fmt;
+use crate::control::two_decimals;
 use ordrumbox_core::note::MIN_EDIT_LENGTH_STEPS;
 
 /// The steps a drag changes a length by: a quarter of a step.
@@ -66,7 +66,7 @@ impl Session {
         let updates = [("lengthSteps", Value::Number(length))];
         if self.editor.update_note(self.pattern_index, t, n, &updates, Some(&description), UndoStep::Joined) {
             self.edited();
-            self.roll.gauge = Some(format!("length {}", fmt(length)));
+            self.roll.gauge = Some(format!("length {}", two_decimals(length)));
         }
         true
     }

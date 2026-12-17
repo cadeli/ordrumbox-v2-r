@@ -26,6 +26,12 @@ const BYPASS_BADGE: &str = "BYP";
 const DASH: i32 = 4;
 /// What a lane taken back keeps of its colours.
 const TAKEN_BACK_DIM: f64 = 0.35;
+/// What a switch lane's step that is on keeps of its colour, over the panel.
+const SWITCH_ON_MIX: f64 = 0.6;
+/// What a switch lane's step that is off keeps of the muted colour.
+const SWITCH_OFF_MIX: f64 = 0.25;
+/// What a level lane's fill keeps of its colour, over the panel.
+const LEVEL_FILL_MIX: f64 = 0.45;
 
 /// Each lane of `song`: its index, its first row counted from the lanes'
 /// first, and how many rows it takes.
@@ -105,7 +111,8 @@ impl SongLayout {
     }
 
     /// How many rows lane `lane` takes with its bottom edge dragged to `y`:
-    /// the nearest row line, 1 to [`AutomationLane::MAX_ROWS`].
+    /// the nearest row line, 1 to [`AutomationLane::MAX_ROWS`] (1 without
+    /// that lane: the fewest).
     #[must_use]
     pub fn lane_rows_at(&self, view: &SongView, lane: usize, y: i32) -> u32 {
         let Some((_, first, _)) = view.song.and_then(|song| lane_rows(song).nth(lane)) else { return 1 };
@@ -119,13 +126,6 @@ impl SongLayout {
     #[must_use]
     pub fn is_on_level_line(&self, (top, height): (i32, i32), level: f64, y: i32) -> bool {
         (y - level_y((top, height), level)).abs() <= EDGE_GRAB * self.scale
-    }
-
-    /// The level `y` points at over a lane's band `(top, height)`: 1 at its
-    /// top, 0 at its bottom, kept within them.
-    #[must_use]
-    pub fn level_at_y(&self, (top, height): (i32, i32), y: i32) -> f64 {
-        (1.0 - f64::from(y - top) / f64::from(height.max(1))).clamp(0.0, 1.0)
     }
 
     /// The end of the room for a lane's name in the frozen column.
@@ -177,9 +177,16 @@ fn level_height(height: i32, level: f64) -> i32 {
 }
 
 /// Where the line of `level` is across a lane's band `(top, height)`;
-/// [`SongLayout::level_at_y`] is its inverse.
+/// [`level_at_y`] is its inverse.
 fn level_y((top, height): (i32, i32), level: f64) -> i32 {
     top + height - level_height(height, level)
+}
+
+/// The level `y` points at over a lane's band `(top, height)`: 1 at its
+/// top, 0 at its bottom, kept within them.
+#[must_use]
+pub fn level_at_y((top, height): (i32, i32), y: i32) -> f64 {
+    (1.0 - f64::from(y - top) / f64::from(height.max(1))).clamp(0.0, 1.0)
 }
 
 /// The lanes shown on `page`, rows after the patterns' rows of `view`,
@@ -227,7 +234,8 @@ impl LaneShown<'_> {
         }
     }
 
-    /// The colour of its control, dimmed when it is taken back.
+    /// The colour of its control, dimmed when it is not played (taken back or
+    /// bypassed).
     fn color(&self) -> Rgb {
         let color = target_color(self.lane.target());
         if self.is_dim() { theme::mix(theme::panel(), color, TAKEN_BACK_DIM) } else { color }
@@ -235,7 +243,7 @@ impl LaneShown<'_> {
 }
 
 /// One lane, its `rows` rows at `y`: its name (in the first of them shown)
-/// and its badge when taken back, a band under its steps, its values and
+/// and its badge when not played (taken back or bypassed), a band under its steps, its values and
 /// the step and beat lines over them.
 fn draw_lane(canvas: &mut Rows, shown: &LaneShown, layout: &SongLayout, (y, rows): (i32, usize), page: &Page) {
     let s = layout.scale;
@@ -363,9 +371,9 @@ fn draw_switch(canvas: &mut Rows, shown: &LaneShown, layout: &SongLayout, (top, 
         let (from, to) = (x_of(point.step), x_of(end));
         let Some(value) = point.value.filter(|_| to > from) else { continue };
         let fill = if is_on(value) {
-            theme::mix(theme::panel(), color, 0.6)
+            theme::mix(theme::panel(), color, SWITCH_ON_MIX)
         } else {
-            theme::mix(theme::panel(), theme::muted(), 0.25)
+            theme::mix(theme::panel(), theme::muted(), SWITCH_OFF_MIX)
         };
         canvas.fill_rect(from, top, to - from, height, fill);
     }
@@ -382,7 +390,7 @@ fn draw_switch(canvas: &mut Rows, shown: &LaneShown, layout: &SongLayout, (top, 
 fn draw_level(canvas: &mut Rows, shown: &LaneShown, layout: &SongLayout, (top, height): (i32, i32), page: &Page) {
     let s = layout.scale;
     let (lane, color) = (shown.lane, shown.color());
-    let fill = theme::mix(theme::panel(), color, 0.45);
+    let fill = theme::mix(theme::panel(), color, LEVEL_FILL_MIX);
     let left = layout.body_left();
     for x in left..left + page.body_w {
         // The middle of the pixel's column.

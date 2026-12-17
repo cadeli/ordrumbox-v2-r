@@ -284,7 +284,7 @@ pub const FX_KNOBS: [Prop; 15] = [
 const CUTOFF: Prop = prop("filterCutoff", "Cutoff", MIN_FILTER_FREQ, MAX_FILTER_FREQ, 1.0, Format::Freq);
 const RESONANCE: Prop = prop("filterQ", "Q", MIN_FILTER_Q, MAX_FILTER_Q, 0.01, Format::Fixed2);
 const VOLUME: Prop = prop("volume", "Volume", track::VOLUME_RANGE.0, track::VOLUME_RANGE.1, 0.01, Format::Percent);
-const PAN: Prop = prop("pan", "Pan", track::PAN_RANGE.0, track::PAN_RANGE.1, 0.01, Format::Fmt);
+const PAN: Prop = prop("pan", "Pan", track::PAN_RANGE.0, track::PAN_RANGE.1, 0.01, Format::TwoDecimals);
 const TRANSPOSE: Prop =
     prop("transpose", "Transpose", track::TRANSPOSE_RANGE.0, track::TRANSPOSE_RANGE.1, 1.0, Format::SignedPlain);
 
@@ -394,9 +394,9 @@ pub const NOTE_CARDS: [&str; 5] = ["TRIGGER", "RETRIGGER", "EUCLIDEAN", "ARPEGGI
 pub const NOTE_KNOBS: [(Prop, &str); 4] = [
     (prop("velocity", "Velocity", 0.0, 1.0, 0.01, Format::Percent), "%"),
     (prop("pitch", "Pitch", -24.0, 24.0, 1.0, Format::SignedPlain), "st"),
-    (prop("pan", "Pan", -1.0, 1.0, 0.01, Format::Fmt), ""),
+    (prop("pan", "Pan", -1.0, 1.0, 0.01, Format::TwoDecimals), ""),
     // In steps of the track, as far as a note may last: a logarithmic knob (`note.rs`).
-    (prop(LENGTH_KEY, "Length", MIN_EDIT_LENGTH_STEPS, MAX_LENGTH_STEPS, 0.25, Format::Fmt), ""),
+    (prop(LENGTH_KEY, "Length", MIN_EDIT_LENGTH_STEPS, MAX_LENGTH_STEPS, 0.25, Format::TwoDecimals), ""),
 ];
 
 /// A control of a note editor card: a fader for a value that runs on, a
@@ -443,7 +443,7 @@ pub(super) const fn note_chance(key: &'static str, label: &'static str) -> NoteR
 }
 
 pub(super) const fn note_count(key: &'static str, label: &'static str, min: f64, max: f64) -> NoteRow {
-    NoteRow::Count(count(key, label, min, max, Format::Fmt))
+    NoteRow::Count(count(key, label, min, max, Format::TwoDecimals))
 }
 
 /// The controls of each note card, under its title of [`NOTE_CARDS`].
@@ -477,7 +477,8 @@ pub const LENGTH_KEY: &str = "lengthSteps";
 pub const MAX_LENGTH_LANE_STEPS: f64 = 16.0;
 
 /// The lane's length: the knob's, on a shorter linear range.
-const LENGTH_LANE: Prop = prop(LENGTH_KEY, "Length", MIN_EDIT_LENGTH_STEPS, MAX_LENGTH_LANE_STEPS, 0.25, Format::Fmt);
+const LENGTH_LANE: Prop =
+    prop(LENGTH_KEY, "Length", MIN_EDIT_LENGTH_STEPS, MAX_LENGTH_LANE_STEPS, 0.25, Format::TwoDecimals);
 
 /// Whether the knob of `prop` turns on a logarithmic scale: the length's,
 /// whose range spans twelve octaves.

@@ -76,7 +76,7 @@ const OCTAVE: BassControl = BassControl {
 const GLIDE: BassControl = BassControl {
     path: "voice.glide",
     label: "Glide",
-    format: Format::Fmt,
+    format: Format::TwoDecimals,
     spec: Spec::knob(0.0, GLIDE_MAX_SECONDS, 0.001, 0.0),
     unit: "s",
     help: "how long a note takes to slide from the one before it (a mono or legato preset)",
@@ -85,7 +85,7 @@ const GLIDE: BassControl = BassControl {
 const ACCENT: BassControl = BassControl {
     path: "voice.accent",
     label: "Accent",
-    format: Format::Fmt,
+    format: Format::TwoDecimals,
     spec: Spec::knob(0.0, 1.0, 0.01, 0.0),
     unit: "",
     help: "how much louder and brighter a loud note plays: the filter opens with the velocity",
@@ -103,7 +103,7 @@ const CUTOFF: BassControl = BassControl {
 const RESONANCE: BassControl = BassControl {
     path: "filter.Q",
     label: "Q",
-    format: Format::Fmt,
+    format: Format::TwoDecimals,
     spec: Spec::knob(ordrumbox_dsp::MIN_SYNTH_Q, ordrumbox_dsp::MAX_SYNTH_Q, 0.1, 1.0),
     unit: "",
     help: "how much the filter rings at its cutoff",
@@ -112,7 +112,7 @@ const RESONANCE: BassControl = BassControl {
 const ENV: BassControl = BassControl {
     path: "filterEnv.filterEnvelopeAmount",
     label: "Env",
-    format: Format::Fmt,
+    format: Format::TwoDecimals,
     spec: Spec::knob(0.0, 1.0, 0.01, 0.0),
     unit: "",
     help: "how far the filter envelope opens the filter",
@@ -121,7 +121,7 @@ const ENV: BassControl = BassControl {
 const DECAY: BassControl = BassControl {
     path: "filterEnv.decay",
     label: "Decay",
-    format: Format::Fmt,
+    format: Format::TwoDecimals,
     spec: Spec::knob(0.001, DECAY_MAX_SECONDS, 0.001, 0.2).log_full_travel(),
     unit: "s",
     help: "how fast the filter envelope closes the filter after the attack: short, a pluck",
@@ -130,7 +130,7 @@ const DECAY: BassControl = BassControl {
 const SAT: BassControl = BassControl {
     path: "filter.drive",
     label: "Sat",
-    format: Format::Fmt,
+    format: Format::TwoDecimals,
     spec: Spec::knob(0.0, 1.0, 0.01, 0.0),
     unit: "",
     help: "the filter's drive: how hard the sound is pushed into it",

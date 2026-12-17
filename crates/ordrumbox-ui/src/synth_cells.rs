@@ -201,7 +201,7 @@ pub(crate) fn value_tip(draft: &Object, (group, path): (&str, &str), name: &str)
     let value =
         model::number(draft, path).or_else(|| model::extra_value(draft, path)).or_else(|| meta.map(|m| m.default))?;
     let unit = meta.map_or("", |m| m.unit);
-    Some([format!("{} {name}", model::group_label(group)), Format::Fmt.value(value, unit)])
+    Some([format!("{} {name}", model::group_label(group)), Format::TwoDecimals.value(value, unit)])
 }
 
 /// The tooltip of any control of `draft` (field `path`): its card and the
@@ -219,7 +219,9 @@ pub(crate) fn field_tip(draft: &Object, path: &str) -> [String; 2] {
         // A list unset plays its first value (an extra field: the sub's sine, the linear curve).
         None if let Some(first) = model::choices(path).and_then(|values| values.first().copied()) => first.to_owned(),
         // A number unset and with no default (the semitones) is 0, as its spin shows.
-        _ => value_tip(draft, (card, path), name).map_or_else(|| Format::Fmt.value(0.0, ""), |[_, value]| value),
+        _ => {
+            value_tip(draft, (card, path), name).map_or_else(|| Format::TwoDecimals.value(0.0, ""), |[_, value]| value)
+        }
     };
     [tip_title(card, name), value]
 }

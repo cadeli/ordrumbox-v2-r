@@ -4,7 +4,7 @@ use super::keys::*;
 use super::*;
 use crate::menu::Command;
 use crate::session::PerformControl;
-use crate::ui_input::{KeyEvent, Modifiers};
+use crate::ui_input::{Key, KeyEvent, Modifiers};
 
 /// A `Ui` on a library of one pattern with one KICK track.
 fn one_track_ui() -> Ui {

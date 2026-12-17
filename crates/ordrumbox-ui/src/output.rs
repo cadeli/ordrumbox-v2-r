@@ -49,15 +49,15 @@ pub const PRE_GAIN: Param = param("preGain", "Pre-Gain", Spec::knob(-20.0, 20.0,
 pub const COMPRESSOR: [Param; 6] = [
     param("threshold", "Threshold", Spec::knob(-60.0, 0.0, 1.0, -18.0), Format::Round, "dB")
         .with_help("Threshold", "the level, in dB, above which the compressor turns the mix down"),
-    param("ratio", "Ratio", Spec::knob(1.0, 20.0, 0.5, 8.0), Format::Fmt3, "")
+    param("ratio", "Ratio", Spec::knob(1.0, 20.0, 0.5, 8.0), Format::ThreeDecimals, "")
         .with_help("Ratio", "dB in for one dB out above the threshold: 4 turns 8 dB over into 2"),
-    param("attack", "Attack", Spec::knob(0.001, 1.0, 0.001, 0.002), Format::Fmt3, "s")
+    param("attack", "Attack", Spec::knob(0.001, 1.0, 0.001, 0.002), Format::ThreeDecimals, "s")
         .with_help("Attack", "how fast it turns down, in seconds: slower lets the hits' fronts through"),
-    param("release", "Release", Spec::knob(0.01, 1.0, 0.001, 0.08), Format::Fmt3, "s")
+    param("release", "Release", Spec::knob(0.01, 1.0, 0.001, 0.08), Format::ThreeDecimals, "s")
         .with_help("Release", "how fast it lets go, in seconds"),
     param("knee", "Knee", Spec::knob(0.0, 40.0, 1.0, 3.0), Format::Round, "dB")
         .with_help("Knee", "how gently it starts around the threshold, in dB: 0 is a hard corner"),
-    param("makeup", "Makeup", Spec::knob(0.0, 24.0, 0.5, 8.0), Format::Fmt3, "dB")
+    param("makeup", "Makeup", Spec::knob(0.0, 24.0, 0.5, 8.0), Format::ThreeDecimals, "dB")
         .with_help("Makeup", "the level added after the compressor, in dB"),
 ];
 /// The filter knobs.
@@ -81,7 +81,7 @@ pub fn find(key: &str) -> Option<&'static Param> {
 /// reverb's, each return's level last. Each range is the one the returns clamp to (`ReturnSettings::MIN`,
 /// `MAX`). The echo's wow is set in `settings.json` only.
 pub const RETURNS: [Param; 9] = [
-    param("echoBeats", "Time", Spec::knob(0.25, 4.0, 0.25, 0.75), Format::Fmt, "beat")
+    param("echoBeats", "Time", Spec::knob(0.25, 4.0, 0.25, 0.75), Format::TwoDecimals, "beat")
         .with_help("Echo time", "the time between echoes, in beats"),
     param("echoFeedback", "Feedback", Spec::knob(0.0, 0.99, 0.01, 0.55), Format::Fixed2, "")
         .with_help("Echo feedback", "how much of each echo comes back: near the top, the echo builds up"),

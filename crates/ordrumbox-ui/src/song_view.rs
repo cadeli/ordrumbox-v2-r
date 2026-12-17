@@ -454,6 +454,7 @@ mod row_names;
 mod ruler;
 mod song_loop;
 mod zoom;
+pub use automation::level_at_y;
 pub use draw::draw;
 pub use zoom::MeasureZoom;
 

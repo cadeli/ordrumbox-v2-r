@@ -128,8 +128,8 @@ fn a_format_gives_its_text() {
 
 #[test]
 fn formats() {
-    assert_eq!(Format::Fmt.text(0.505), "0.51");
-    assert_eq!(Format::Fmt.text(1.0), "1");
+    assert_eq!(Format::TwoDecimals.text(0.505), "0.51");
+    assert_eq!(Format::TwoDecimals.text(1.0), "1");
     assert_eq!(Format::Freq.text(999.4), "999Hz");
     assert_eq!(Format::Freq.text(12_345.0), "12.3k");
     assert_eq!(Format::LoopLength(4).text(5.0), "2.1");

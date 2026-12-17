@@ -240,7 +240,7 @@ pub(super) const SHOWN: [f64; 29] = [
 /// `(format, unit, texts of SHOWN)`.
 pub(super) const FORMATS: &[(Format, &str, [&str; 29])] = &[
     (
-        Format::Fmt,
+        Format::TwoDecimals,
         "",
         [
             "-1234.5", "-24", "-3.14", "-1", "-0.51", "-0.04", "0", "0.01", "0.01", "0.13", "0.33", "0.51", "0.71",

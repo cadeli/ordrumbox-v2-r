@@ -12,40 +12,13 @@ use crate::frame;
 use crate::menu;
 use crate::scroll::{Scroll, Viewport};
 use crate::session::{OverlayKey, Session, WavDrop, WheelMode};
-use crate::ui_input::{Button, Key, Modifiers, PointerShape, ScrollDelta, WheelRemainder};
+use crate::ui_input::{Button, Modifiers, PointerShape, ScrollDelta, WheelRemainder};
 use crate::view;
 
 /// Redraw interval while playing (the playhead moves).
 const REDRAW_INTERVAL: Duration = Duration::from_millis(16);
-/// Rows Page Up / Page Down move in the file picker.
-const PAGE: isize = 10;
 /// Lines one line of wheel scrolls in the file picker.
 const WHEEL_ROWS: isize = 3;
-/// Keys of the track rows, in order: 1–9 mute (shift: solo).
-const ROW_DIGITS: [Key; 9] = [
-    Key::Digit(1),
-    Key::Digit(2),
-    Key::Digit(3),
-    Key::Digit(4),
-    Key::Digit(5),
-    Key::Digit(6),
-    Key::Digit(7),
-    Key::Digit(8),
-    Key::Digit(9),
-];
-/// Keys of the track rows, in order: Q–P audition.
-const ROW_LETTERS: [Key; 10] = [
-    Key::Letter('Q'),
-    Key::Letter('W'),
-    Key::Letter('E'),
-    Key::Letter('R'),
-    Key::Letter('T'),
-    Key::Letter('Y'),
-    Key::Letter('U'),
-    Key::Letter('I'),
-    Key::Letter('O'),
-    Key::Letter('P'),
-];
 
 /// What the window does after an idle pass ([`Ui::idle`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -147,7 +120,7 @@ impl Ui {
             return;
         }
         let content = self.scroll.content_buffer(&viewport);
-        let (w, h) = (content_w.unsigned_abs() as usize, content_h.unsigned_abs() as usize);
+        let (w, h) = (usize::try_from(content_w).unwrap_or(0), usize::try_from(content_h).unwrap_or(0));
         self.session.draw(&mut Canvas::new(content, w, h), scale);
         self.scroll.show(&viewport, pixels, width, height);
     }
@@ -207,16 +180,15 @@ impl Ui {
         if s.popup_open() || button == Button::Right {
             let menus_open = s.open_menu().is_some() || s.overlay_open();
             // A second click on a clip: its pattern, not what its menu would do.
+            // A right click no menu takes opens the menu of what is under it.
+            let opens_menu = button == Button::Right && !menus_open;
             return (button == Button::Left && s.song_double_click(size, x, y))
                 || s.mouse_down(size, x, y, button, shift)
-                || (button == Button::Right
-                    && !menus_open
-                    && s.is_song_view_open()
-                    && s.song_click(size, x, y, button))
-                || (button == Button::Right && !menus_open && s.piano_roll_open() && s.roll_click(size, x, y, button))
-                || (button == Button::Right && !menus_open && s.pattern_ruler_menu(size, x, y))
-                || (button == Button::Right && !menus_open && s.grid_lane_menu(size, x, y))
-                || (button == Button::Right && !menus_open && s.grid_menu(size, x, y));
+                || (opens_menu && s.is_song_view_open() && s.song_click(size, x, y, button))
+                || (opens_menu && s.piano_roll_open() && s.roll_click(size, x, y, button))
+                || (opens_menu && s.pattern_ruler_menu(size, x, y))
+                || (opens_menu && s.grid_lane_menu(size, x, y))
+                || (opens_menu && s.grid_menu(size, x, y));
         }
         let menus = s.menus();
         // The menu bar first: it is over everything.

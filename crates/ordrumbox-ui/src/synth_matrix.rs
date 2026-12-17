@@ -116,7 +116,7 @@ pub(super) fn push_lines(
         ));
         items.push(Item::new(field_id("target", *n), target, spin(draft, &format!("matrix.target{n}"), &targets)));
         let value = model::number(draft, &format!("matrix.amount{n}")).unwrap_or(0.0).clamp(spec.min, spec.max);
-        let text = Format::Fmt.value(value, "");
+        let text = Format::TwoDecimals.value(value, "");
         items.push(Item::new(
             field_id("amount", *n),
             amount,

@@ -3,24 +3,24 @@
 //! plays, the note editor's note, the kit editor's controls.
 
 use ordrumbox_core::arp::ArpDirection;
+use ordrumbox_core::drum_taxonomy::instrument_family;
 use ordrumbox_core::instruments::catalog;
-use ordrumbox_engine::TrackSound;
+use ordrumbox_core::{Note, Track};
+use ordrumbox_engine::analysis::{self, Analysis};
 use ordrumbox_engine::assign::{assign_track, substitute_for};
 use ordrumbox_engine::kit::KitSample;
 use ordrumbox_engine::kit::edit::find_path;
-use ordrumbox_engine::{SampleBank, SynthPresets};
+use ordrumbox_engine::{SampleBank, SynthPresets, TrackSound};
+use ordrumbox_logic::{compose, generate};
 
 use super::Session;
+use super::session_edit::DEFAULT_TRACK_NAME;
 use super::session_panel::NoteTarget;
 use super::session_selection::NoteFocus;
+use crate::control::to_fixed_text;
 use crate::editors::{self, BassView, Choice, ComposeView, KitControls, LFO_TARGETS, NoteView, SampleBar, TrackView};
 use crate::sample_overlay::{Overlay, Shape};
 use crate::view::SoundLabel;
-use ordrumbox_core::drum_taxonomy::instrument_family;
-use ordrumbox_core::{Note, Track};
-use ordrumbox_engine::analysis;
-use ordrumbox_engine::analysis::Analysis;
-use ordrumbox_logic::{compose, generate};
 
 /// What a track plays, before it is worded for the grid or a tooltip.
 #[derive(Debug)]
@@ -236,8 +236,8 @@ impl Session {
         let overlay = Overlay::new(&shape);
         let sample = analysis.map(|a| {
             let pitch = a.note.map_or_else(|| "—".to_owned(), |n| format!("{}{}", n.name, n.octave));
-            let duration = format!("{} ms", crate::control::to_fixed_text(a.duration_seconds * 1000.0, 0));
-            let peak = format!("{} dB", crate::control::to_fixed_text(a.peak_db, 1));
+            let duration = format!("{} ms", to_fixed_text(a.duration_seconds * 1000.0, 0));
+            let peak = format!("{} dB", to_fixed_text(a.peak_db, 1));
             SampleBar { info: format!("{pitch} · {duration} · {peak}"), envelope: a.envelope, overlay }
         });
         (decay, shape, sample)
@@ -253,7 +253,7 @@ impl Session {
         let current_id = match kit_sample.and_then(|s| s.key.as_deref()) {
             Some(key) if keys.contains(key) => key.to_owned(),
             _ if keys.contains(track.name.as_str()) => track.name.clone(),
-            _ => ids.first().cloned().unwrap_or_else(|| "KICK".into()),
+            _ => ids.first().cloned().unwrap_or_else(|| DEFAULT_TRACK_NAME.into()),
         };
         (Choice::select(ids, &current_id), current_id)
     }

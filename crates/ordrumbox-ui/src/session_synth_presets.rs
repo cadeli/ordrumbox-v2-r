@@ -177,7 +177,7 @@ impl Session {
         // The issues of the presets kept: those left out are said above.
         let issues: Vec<_> =
             file.issues().into_iter().filter(|i| file.get(&i.at).is_none_or(|p| p.as_object().is_some())).collect();
-        let description = format!("Import {} synth preset(s)", presets.len());
+        let description = format!("Import {}", count_label(presets.len(), "synth preset"));
         let mut message = if self.put_synths(&presets, description, None) {
             format!("imported {}", count_label(presets.len(), "synth preset"))
         } else {

@@ -52,7 +52,7 @@ impl Session {
         let spec = Spec::knob(min, max, 0.01, min);
         let amount = pattern.groove_amount;
         let label = Some(view::GROOVE_AMOUNT_LABEL.into());
-        let kind = Kind::Value { spec, value: amount, label, text: crate::control::fmt(amount), lfo: false };
+        let kind = Kind::Value { spec, value: amount, label, text: crate::control::two_decimals(amount), lfo: false };
         layout.items.push(Item::new(Some(Id::PatternGrooveAmount), c.groove_amount, kind));
         for (rect, (m, label)) in c.macros.iter().zip(view::MACROS) {
             let value = pattern.macros.get(m);

@@ -28,7 +28,7 @@ use super::Session;
 use crate::menu_action::AutomationAction;
 use crate::panel::{Dropdown, Id, SUBMENU_MARK};
 use crate::scale::Scale;
-use crate::song_view::SongSpot;
+use crate::song_view::{SongSpot, level_at_y};
 use crate::ui_input::Button;
 
 /// An automation lane's bottom edge held: the lane, and the undo key of the
@@ -137,7 +137,7 @@ impl Session {
                     Brush::Segment { band, zone: base.segment_at(step, self.song_step_count()), level, grab_y: y, y }
                 }
                 _ => {
-                    let level = layout.level_at_y(band, y);
+                    let level = level_at_y(band, y);
                     Brush::Line { band, from: level, to: level }
                 }
             },
@@ -165,7 +165,7 @@ impl Session {
         let step = layout.step_at(x, first).min(self.song_step_count() - 1);
         let Some(paint) = &mut self.song_panel.paint else { return false };
         let brush = match paint.brush {
-            Brush::Line { band, from, .. } => Brush::Line { band, from, to: layout.level_at_y(band, y) },
+            Brush::Line { band, from, .. } => Brush::Line { band, from, to: level_at_y(band, y) },
             Brush::Segment { band, zone, level, grab_y, .. } => Brush::Segment { band, zone, level, grab_y, y },
             fill @ Brush::Fill(_) => fill,
         };

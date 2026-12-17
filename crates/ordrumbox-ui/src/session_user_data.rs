@@ -12,6 +12,7 @@ use crate::picker::Purpose;
 use crate::{assets, store, user_data};
 use ordrumbox_core::Library;
 use ordrumbox_core::json::Object;
+use ordrumbox_core::wording::count_label;
 use std::path::{Path, PathBuf};
 
 /// The file File > Export library writes: never named as the library the
@@ -30,7 +31,7 @@ pub(super) fn read_library(path: &Path) -> Result<(Library, usize), String> {
 
 /// `message`, with the values repaired when there are some.
 fn with_repaired(message: String, repaired: usize) -> String {
-    if repaired == 0 { message } else { format!("{message} ({repaired} value(s) repaired)") }
+    if repaired == 0 { message } else { format!("{message} ({} repaired)", count_label(repaired, "value")) }
 }
 
 impl Session {
@@ -67,7 +68,7 @@ impl Session {
                     library.synths.iter().flat_map(Object::iter).filter(|(_, p)| !p.is_null()).collect();
                 let presets = match imported.len() {
                     0 => String::new(),
-                    count => format!(", {count} synth preset(s)"),
+                    count => format!(", {}", count_label(count, "synth preset")),
                 };
                 for (key, preset) in imported {
                     synths.insert(key, preset.clone());
@@ -300,17 +301,13 @@ impl Session {
 mod tests {
     use std::fs;
 
-    use super::*;
-
-    use crate::kits::KitSet;
-
-    use crate::menu::Command;
-
-    use crate::picker::Export;
+    use ordrumbox_test_support::scratch_dir;
 
     use super::super::OverlayKey;
-
-    use ordrumbox_test_support::scratch_dir;
+    use super::*;
+    use crate::kits::KitSet;
+    use crate::menu::Command;
+    use crate::picker::Export;
 
     const MINE: &str = r#"{"patterns":[{"name":"mine","tracks":[{"name":"KICK","notes":[{}]}]}]}"#;
 
@@ -365,7 +362,7 @@ mod tests {
         assert_eq!(first_pattern(&s), Some("mine"), "{}", s.message);
         assert_eq!(s.editor.history().next_undo(), Some("Import library"));
         // Its preset comes back with it, in the place of the one of that name.
-        assert!(s.message.ends_with(", 1 synth preset(s)"), "{}", s.message);
+        assert!(s.message.ends_with(", 1 synth preset"), "{}", s.message);
         assert_eq!(s.synths.presets.get("lead"), Some(&lead));
         // Undone with the library.
         s.undo();

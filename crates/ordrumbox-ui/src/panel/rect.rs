@@ -74,7 +74,7 @@ impl Rect {
     /// The top of a line of text centred in it, in the font at `scale`.
     #[must_use]
     pub fn text_top(self, scale: Scale) -> i32 {
-        self.y + (self.h - font::SIZE * scale) / 2
+        font::line_top(self.y, self.h, scale)
     }
 }
 

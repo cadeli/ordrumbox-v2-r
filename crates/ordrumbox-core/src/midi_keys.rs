@@ -14,10 +14,14 @@ pub const DRUM_CHANNEL: u8 = 9;
 /// The keys a MIDI note can name.
 pub const MIDI_KEYS: std::ops::RangeInclusive<i32> = 0..=127;
 
+/// Middle C (C4), as a MIDI key.
+pub const MIDDLE_C_KEY: i32 = 60;
 /// Middle C (C4): the key the piano roll shows pitch 0 at.
-pub const MIDDLE_C: f64 = 60.0;
+pub const MIDDLE_C: f64 = MIDDLE_C_KEY as f64;
+/// Lowest key of the piano roll (C0), as a MIDI key.
+pub const ROLL_LOWEST_KEY: i32 = 12;
 /// Lowest key of the piano roll (C0).
-pub const ROLL_KEY_MIN: f64 = 12.0;
+pub const ROLL_KEY_MIN: f64 = ROLL_LOWEST_KEY as f64;
 /// Highest key of the piano roll (C8).
 pub const ROLL_KEY_MAX: f64 = 108.0;
 /// Keys of the piano roll, both ends included.

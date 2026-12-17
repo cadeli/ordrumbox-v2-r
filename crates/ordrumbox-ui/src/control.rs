@@ -14,6 +14,15 @@ const DRAG_RANGE_PX: f64 = 200.0;
 /// Decimals a value on a step grid keeps: far below any step, above the float noise.
 const GRID_DECIMALS: i32 = 9;
 
+/// A fraction as a percentage: 0.5 is 50 %.
+const PERCENT: f64 = 100.0;
+
+/// Characters a value's text takes, its unit aside.
+const VALUE_CHARS: usize = 8;
+
+/// Milliseconds under which [`Format::FineMillis`] shows a decimal.
+const FINE_MILLIS_BELOW: f64 = 10.0;
+
 /// How a value is shown: a knob for a sound, a slider for an amount, a
 /// stepper (- 4 +) for a count, a fader (a slider standing up) for a
 /// mixer's level.
@@ -51,9 +60,6 @@ impl Stride {
     }
 }
 
-/// A fraction as a percentage: 0.5 is 50 %.
-const PERCENT: f64 = 100.0;
-
 /// A control's range: `min`–`max` by `step`, `default` restored by a
 /// double-click (`None`: the setting unset), logarithmic when asked and possible.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -70,24 +76,29 @@ pub struct Spec {
 
 impl Spec {
     /// A control of `style` over `min`–`max`, on a grid of `step` from `min`.
+    #[must_use]
     pub const fn new(style: Style, min: f64, max: f64, step: f64, default: f64) -> Self {
         Self { style, min, max, step, default: Some(default), log: false, full_travel: false, percent: false }
     }
 
+    #[must_use]
     pub const fn knob(min: f64, max: f64, step: f64, default: f64) -> Self {
         Self::new(Style::Knob, min, max, step, default)
     }
 
+    #[must_use]
     pub const fn slider(min: f64, max: f64, step: f64, default: f64) -> Self {
         Self::new(Style::Slider, min, max, step, default)
     }
 
     /// A mixer's level: a slider standing up, the top its maximum.
+    #[must_use]
     pub const fn fader(min: f64, max: f64, step: f64, default: f64) -> Self {
         Self::new(Style::Fader, min, max, step, default)
     }
 
     /// A count: whole steps only, one per click on its - and + buttons.
+    #[must_use]
     pub const fn stepper(min: f64, max: f64, step: f64, default: f64) -> Self {
         Self::new(Style::Stepper, min, max, step, default)
     }
@@ -101,11 +112,13 @@ impl Spec {
 
     /// No default: a double-click unsets the setting (a compose setting
     /// then follows its style).
+    #[must_use]
     pub const fn unset_by_default(self) -> Self {
         Self { default: None, ..self }
     }
 
     /// A logarithmic scale; ignored (linear) unless `0 < min < max`.
+    #[must_use]
     pub const fn log(self) -> Self {
         Self { log: self.min > 0.0 && self.max > self.min, ..self }
     }
@@ -113,11 +126,13 @@ impl Spec {
     /// A logarithmic knob whose whole range takes `DRAG_RANGE_PX` of drag,
     /// not that many pixels per decade: a three-decade frequency would
     /// otherwise turn too fast.
+    #[must_use]
     pub const fn log_full_travel(self) -> Self {
         Self { full_travel: true, ..self.log() }
     }
 
     /// A fraction shown and typed as a percentage: 0.5 is `50 %`.
+    #[must_use]
     pub const fn percent(self) -> Self {
         Self { percent: true, ..self }
     }
@@ -141,11 +156,14 @@ impl Spec {
         if self.percent { Some("%") } else { None }
     }
 
+    // Not `f64::clamp`: that keeps a NaN (a typed text that is no number
+    // reaches here as one) and panics on a range upside down.
     fn clamp(&self, value: f64) -> f64 {
         value.max(self.min).min(self.max)
     }
 
     /// Where `value` sits, 0–1 (the knob's arc is 270° of it).
+    #[must_use]
     pub fn fraction(&self, value: f64) -> f64 {
         let f = if self.log {
             (value.max(self.min).log10() - self.min.log10()) / (self.max.log10() - self.min.log10())
@@ -170,13 +188,13 @@ impl Spec {
     }
 
     /// A knob dragged `dy` pixels up (negative: down) from `start`, by `stride`.
+    #[must_use]
     pub fn drag(&self, start: f64, dy: f64, stride: Stride) -> f64 {
         let fine = stride == Stride::Fine;
         let step = if fine { self.step * 0.1 } else { self.step };
-        let log_range = self.max.log10() - self.min.log10();
         let base = match (self.log, self.full_travel) {
             (true, true) => 1.0 / DRAG_RANGE_PX,
-            (true, false) => log_range / DRAG_RANGE_PX,
+            (true, false) => (self.max.log10() - self.min.log10()) / DRAG_RANGE_PX,
             (false, _) => (self.max - self.min) / DRAG_RANGE_PX,
         };
         let sensitivity = if fine { base * 0.1 } else { base };
@@ -190,6 +208,7 @@ impl Spec {
 
     /// An arrow key, or a wheel notch: one `stride` up or down. A knob
     /// keeps to its (fine) step; a slider is only kept in range. A stepper has no fine step.
+    #[must_use]
     pub fn nudge(&self, value: f64, up: bool, stride: Stride) -> f64 {
         let fine = stride == Stride::Fine && self.style != Style::Stepper;
         let multiplier = match stride {
@@ -208,6 +227,7 @@ impl Spec {
 
     /// A slider pressed or dragged at `fraction` of its width: the range
     /// input's value there, on the step grid.
+    #[must_use]
     pub fn slider_at(&self, fraction: f64) -> f64 {
         let fraction = fraction.clamp(0.0, 1.0);
         let raw = if self.log { self.log_value(fraction) } else { self.min + fraction * (self.max - self.min) };
@@ -215,6 +235,7 @@ impl Spec {
     }
 
     /// A slider dragged finely (Shift) by `dfraction` of its width from `start`.
+    #[must_use]
     pub fn slider_fine(&self, start: f64, dfraction: f64) -> f64 {
         let raw = if self.log {
             self.log_value((self.fraction(start) + dfraction * 0.1).clamp(0.0, 1.0))
@@ -226,6 +247,7 @@ impl Spec {
 
     /// A number typed in: a knob or a stepper on its step grid, a
     /// slider in range.
+    #[must_use]
     pub fn typed(&self, number: f64) -> f64 {
         match self.style {
             Style::Knob | Style::Stepper => self.clamp_step(number, self.step),
@@ -240,7 +262,7 @@ impl Spec {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Format {
     /// Two decimals at most: `0.5`, `0.33`.
-    Fmt,
+    TwoDecimals,
     /// The number as is.
     Plain,
     /// A fraction as a percentage: `50 %` for 0.5.
@@ -262,10 +284,10 @@ pub enum Format {
     /// The loop length as `beat.step` at this many steps per beat.
     LoopLength(i32),
     /// Three decimals at most.
-    Fmt3,
+    ThreeDecimals,
     /// The nearest whole number.
     Round,
-    /// Auto density: `Auto` below 0.
+    /// Auto density: `Form` below 0 (the density follows the form), else two decimals.
     Density,
     /// A seed: `new` below 1 (a new line each time).
     Seed,
@@ -279,9 +301,10 @@ pub enum Format {
 
 impl Format {
     /// The value's text.
+    #[must_use]
     pub fn text(self, v: f64) -> String {
         match self {
-            Self::Fmt => fmt(v),
+            Self::TwoDecimals => two_decimals(v),
             Self::Plain => num::text(v),
             Self::Percent => num::text((v * PERCENT).round()),
             Self::Chance => num::text(v.round()),
@@ -303,7 +326,7 @@ impl Format {
                 let step = v as i64 - 1;
                 format!("{}.{}", step.div_euclid(steps_per_beat) + 1, step.rem_euclid(steps_per_beat) + 1)
             }
-            Self::Fmt3 => num::text(round_to(v, 3)),
+            Self::ThreeDecimals => num::text(round_to(v, 3)),
             Self::Round => num::text(v.round()),
             Self::Decibels => to_fixed_text(v, 1),
             Self::Ratio => format!("{}:1", to_fixed_text(v, 1)),
@@ -329,6 +352,7 @@ impl Format {
     }
 
     /// The unit the format gives its text, if any: `%` for a percentage.
+    #[must_use]
     pub const fn unit(self) -> &'static str {
         match self {
             Self::Percent | Self::Chance => "%",
@@ -338,15 +362,13 @@ impl Format {
     }
 
     /// The text fitted to [`VALUE_CHARS`] characters, then the unit (the format's own when `unit` is empty).
+    #[must_use]
     pub fn value(self, v: f64, unit: &str) -> String {
         let unit = if unit.is_empty() { self.unit() } else { unit };
         let text = fit_decimals(self.text(v), VALUE_CHARS);
         if unit.is_empty() { text } else { format!("{text} {unit}") }
     }
 }
-
-/// Characters a value's text takes, its unit aside.
-const VALUE_CHARS: usize = 8;
 
 /// A number's `text` in `width` characters when it is longer: its decimals
 /// rounded off, as many as fit. Its whole part and its sign are kept, even
@@ -363,18 +385,17 @@ fn fit_decimals(text: String, width: usize) -> String {
     format!("{sign}{}", num::text(round_to(v, decimals)))
 }
 
-/// Milliseconds under which [`Format::FineMillis`] shows a decimal.
-const FINE_MILLIS_BELOW: f64 = 10.0;
-
 /// `v` with two decimals at most (`0.5`, `0.33`).
-pub fn fmt(v: f64) -> String {
+#[must_use]
+pub fn two_decimals(v: f64) -> String {
     num::text(round_to(v, 2))
 }
 
 /// `v` with exactly `digits` decimals, rounded as [`round_to`] does (the
 /// formatter alone would round an exact tie such as 0.125 to even).
+#[must_use]
 pub fn to_fixed_text(v: f64, digits: usize) -> String {
-    let rounded = round_to(v, digits as i32);
+    let rounded = round_to(v, i32::try_from(digits).unwrap_or(i32::MAX));
     format!("{rounded:.digits$}")
 }
 
