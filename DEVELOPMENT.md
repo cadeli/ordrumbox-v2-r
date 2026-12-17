@@ -239,6 +239,11 @@ Each change of behaviour, with the snapshots it rewrote, or "No snapshot changed
 says what was true when it was written; when a later change undoes part of it, that part is taken out of it, so that
 no two entries contradict each other.
 
+The `generated` kit gains a bass and a guitar, copies of `ghost/crash.wav`: `bass.wav` (`BASS`, root C2) and
+`guitar.wav` (`GUITAR`, root C3). Its `BASS`, `GUITAR`, `e guitar` and `SUB BASS` tracks play them, and the kits
+that still lack a guitar draw at random between `matt`'s guitar and the new one. `assign_tests/data.rs` rewritten, as
+a meant change (50 rows). No other snapshot changed.
+
 A compose line without a seed of its own draws its random source from the generator's whole next number
 (`compose::line_rng`, `Rng::next_u64`), instead of its 53 upper bits, a number kept from JavaScript: the lines
 composed with no seed differ. Rewrote `ordrumbox-logic/tests/fixtures/compose_rust.txt` and `generators_rust.txt`.

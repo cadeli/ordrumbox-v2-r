@@ -3,6 +3,9 @@
 ## Unreleased
 
 ### New
+- **Bass and guitar in the `generated` kit**: `generated`, which had no bass or guitar sample, gains both, copied
+  from the ghost kit's crash (`ghost/crash.wav`): `bass.wav` (`BASS`, root C2) and `guitar.wav` (`GUITAR`, root C3).
+  Its BASS and GUITAR tracks play them, and kits that still lack a guitar may pick it too.
 - **BASS panel**: the track editor's Sound tab has a BASS panel under the SYNTH cartridge: the BASS synth
   presets (a pick plays one on the track), then Octave (the whole preset), Glide and Accent, and under them
   Cutoff, Q, Env, Decay (the filter envelope's) and Sat. The knobs edit the preset, as the synth editor does. The track editor is a little taller for it.

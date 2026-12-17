@@ -276,6 +276,22 @@
         "peakDb": -3,
         "rootMidi": 67,
         "decay": 5000
+      },
+      {
+        "displayName": "BASS",
+        "key": "BASS",
+        "path": "generated/bass.wav",
+        "peakDb": -3,
+        "rootMidi": 36,
+        "decay": 5000
+      },
+      {
+        "displayName": "GUITAR",
+        "key": "GUITAR",
+        "path": "generated/guitar.wav",
+        "peakDb": -3,
+        "rootMidi": 48,
+        "decay": 5000
       }
     ]
   },
