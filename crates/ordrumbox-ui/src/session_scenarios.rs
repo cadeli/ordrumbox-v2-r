@@ -201,8 +201,9 @@ fn the_tempo_and_what_plays_follow_the_mode_not_the_view() {
 }
 
 /// A song of two clips, a then b, one measure each.
-const SONG_OF_A_AND_B: &str = r#"{"songs":[{"name":"s","bpm":120,"clips":[{"pattern":"a","startMeasure":0,"measureCount":1},
-                                                   {"pattern":"b","startMeasure":1,"measureCount":1}]}],
+const SONG_OF_A_AND_B: &str = r#"{"songs":[{"name":"s","bpm":120,"clips":[
+        {"pattern":"a","startMeasure":0,"measureCount":1},
+        {"pattern":"b","startMeasure":1,"measureCount":1}]}],
     "patterns":[{"name":"a","tracks":[{"name":"KICK","notes":[{}]}]},
                 {"name":"b","tracks":[{"name":"KICK","notes":[{"beat":1}]}]}]}"#;
 
