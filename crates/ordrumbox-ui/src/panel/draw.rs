@@ -4,6 +4,13 @@ use super::shapes::{draw_arrow, draw_label_in, draw_mirrored, draw_wave};
 use super::*;
 use crate::canvas::Direction;
 
+/// Dots of a knob's arc per pixel of its radius, and the fewest.
+const KNOB_DOTS_PER_RADIUS: f64 = 6.0;
+const KNOB_MIN_DOTS: i32 = 24;
+/// A knob's inner disc, as a fraction of its radius.
+const KNOB_DISC: f64 = 0.62;
+
+/// A disc of radius `r` centred on `(cx, cy)`, filled with `color`.
 fn fill_circle(canvas: &mut Canvas, cx: i32, cy: i32, r: i32, color: Rgb) {
     for dy in -r..=r {
         let half = f64::from(r * r - dy * dy).sqrt() as i32;
@@ -28,7 +35,8 @@ fn draw_knob(canvas: &mut Canvas, cx: i32, cy: i32, size: i32, fraction: f64, co
     let dot = scale.px() * if size >= 20 * scale { 2 } else { 1 };
     let start = 135f64.to_radians();
     let sweep = 270f64.to_radians();
-    let steps = (r * 6.0) as i32 + 24;
+    // Enough dots that the arc shows no gap at any size (truncated: a count).
+    let steps = (r * KNOB_DOTS_PER_RADIUS) as i32 + KNOB_MIN_DOTS;
     for i in 0..=steps {
         let f = f64::from(i) / f64::from(steps);
         let a = start + sweep * f;
@@ -36,7 +44,7 @@ fn draw_knob(canvas: &mut Canvas, cx: i32, cy: i32, size: i32, fraction: f64, co
         let y = cy + (a.sin() * (r - f64::from(dot))) as i32;
         canvas.fill_rect(x - dot / 2, y - dot / 2, dot, dot, if f <= fraction { color } else { theme::line() });
     }
-    let disc = (r * 0.62) as i32;
+    let disc = (r * KNOB_DISC) as i32;
     fill_circle(canvas, cx, cy, disc, theme::panel_2());
     let a = start + sweep * fraction;
     for k in 0..=disc {
@@ -190,8 +198,8 @@ fn draw_value_item(
     let fraction = spec.fraction(value);
     let color = if lfo { LFO } else { theme::control() };
     match spec.style {
-        Style::Knob => draw_knob_item(canvas, r, fraction, color, label, text, scale),
-        Style::Slider => draw_slider_item(canvas, r, fraction, color, label, text, scale),
+        Style::Knob => draw_knob_item(canvas, r, fraction, color, (label, text), scale),
+        Style::Slider => draw_slider_item(canvas, r, fraction, color, (label, text), scale),
         Style::Stepper => {
             let room = StepperRoom { down: value > spec.min, up: value < spec.max };
             draw_stepper_item(canvas, r, room, label, text, scale);
@@ -225,8 +233,7 @@ fn draw_knob_item(
     r: Rect,
     fraction: f64,
     color: Rgb,
-    label: Option<&str>,
-    text: &str,
+    (label, text): (Option<&str>, &str),
     scale: Scale,
 ) {
     let size = knob_size(r, scale);
@@ -254,8 +261,7 @@ fn draw_slider_item(
     r: Rect,
     fraction: f64,
     color: Rgb,
-    label: Option<&str>,
-    text: &str,
+    (label, text): (Option<&str>, &str),
     scale: Scale,
 ) {
     let t = scale.px();

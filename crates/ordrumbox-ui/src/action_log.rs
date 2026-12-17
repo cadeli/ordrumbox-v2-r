@@ -1,11 +1,13 @@
 //! What was done since the app started: the outcome of each action and each
 //! undo step, shown newest first in a panel opened from the status line.
 
+use std::cmp::Ordering;
 use std::collections::VecDeque;
 
 use crate::canvas::{Canvas, text_width};
 use crate::panel::{self, Rect};
 use crate::scale::Scale;
+use crate::scroll_thumb::{self, MIN_THUMB};
 use crate::theme;
 
 /// Lines kept; the oldest go first.
@@ -37,6 +39,8 @@ enum LastLine {
     Drag,
 }
 
+/// The lines of the History panel: what was done, undone and redone, the
+/// newest last, at most [`MAX_LINES`].
 #[derive(Debug, Clone, Default)]
 pub struct ActionLog {
     lines: VecDeque<String>,
@@ -58,14 +62,14 @@ impl ActionLog {
             }
         } else if seen.revision != self.revision {
             match (seen.step_count.cmp(&self.step_count), seen.undo) {
-                (std::cmp::Ordering::Greater, Some(undo)) => {
+                (Ordering::Greater, Some(undo)) => {
                     self.put(undo, false);
                     self.last = LastLine::Step;
                 }
                 // A coalesced edit: the same step, its description the newest one.
-                (std::cmp::Ordering::Equal, Some(undo)) if self.last == LastLine::Step => self.put(undo, true),
+                (Ordering::Equal, Some(undo)) if self.last == LastLine::Step => self.put(undo, true),
                 // A second undo with the same description: the message did not change.
-                (std::cmp::Ordering::Less, _) => {
+                (Ordering::Less, _) => {
                     self.put(seen.message, false);
                     self.last = LastLine::Done;
                 }
@@ -119,8 +123,17 @@ const LOG_HEAD: i32 = 24;
 const LOG_FOOT: i32 = 20;
 /// The width the margins and the scroll bar take beside the text (at scale 1).
 const LOG_SIDES: i32 = 32;
+/// The text's left margin, the title's top and the hint's from the bottom (at scale 1).
+const LOG_TEXT_X: i32 = 10;
+const LOG_TITLE_Y: i32 = 8;
+const LOG_HINT_Y: i32 = 14;
+/// The scroll bar: its left from the panel's right, and its width (at scale 1).
+const LOG_BAR_X: i32 = 8;
+const LOG_BAR_W: i32 = 3;
 
 impl LogLayout {
+    /// The panel in a window `width` by `height`.
+    #[must_use]
     pub fn new(width: i32, height: i32, scale: Scale) -> Self {
         let margin = LOG_MARGIN * scale;
         let min_side = LOG_MIN_SIDE * scale;
@@ -129,16 +142,19 @@ impl LogLayout {
         let row = LOG_ROW * scale;
         let list_top = y + LOG_HEAD * scale;
         let rows = usize::try_from((y + h - LOG_FOOT * scale - list_top) / row).unwrap_or(0).max(1);
-        let chars_per_row = ((w - LOG_SIDES * scale) / text_width("W", scale).max(1)).max(4) as usize;
+        let chars_per_row =
+            usize::try_from((w - LOG_SIDES * scale) / text_width("W", scale).max(1)).unwrap_or(0).max(4);
         Self { panel: Rect { x, y, w, h }, list_top, row_h: row, row_count: rows, chars_per_row, scale }
     }
 
     /// Inside the panel.
+    #[must_use]
     pub fn contains(&self, x: i32, y: i32) -> bool {
         self.panel.contains(x, y)
     }
 
     /// The largest scroll: the last rows at the bottom of the panel.
+    #[must_use]
     pub fn max_scroll(&self, log: &ActionLog) -> usize {
         self.max_scroll_of(log.rows(self.chars_per_row).len())
     }
@@ -154,27 +170,26 @@ pub fn draw(canvas: &mut Canvas, log: &ActionLog, scroll: usize, layout: &LogLay
     let s = layout.scale;
     let Rect { x, y, w, h } = layout.panel;
     panel::draw_popup_frame(canvas, layout.panel, s);
-    let text_x = x + 10 * s;
-    canvas.text(text_x, y + 8 * s, "History", s, theme::ACCENT);
+    let text_x = x + LOG_TEXT_X * s;
+    canvas.text(text_x, y + LOG_TITLE_Y * s, "History", s, theme::ACCENT);
     let rows = log.rows(layout.chars_per_row);
     if rows.is_empty() {
         canvas.text(text_x, layout.list_top, "(nothing done yet)", s, theme::muted());
     }
     let max_scroll = layout.max_scroll_of(rows.len());
     let scroll = scroll.min(max_scroll);
-    for (i, row) in rows.iter().skip(scroll).take(layout.row_count).enumerate() {
-        canvas.text(text_x, layout.list_top + i as i32 * layout.row_h, row, s, theme::text());
+    for (i, row) in (0..).zip(rows.iter().skip(scroll).take(layout.row_count)) {
+        canvas.text(text_x, layout.list_top + i * layout.row_h, row, s, theme::text());
     }
     if rows.len() > layout.row_count {
-        let track = layout.row_count as i32 * layout.row_h;
-        let thumb = (track * layout.row_count as i32 / rows.len() as i32).max(8 * s);
-        let top = (track - thumb) * scroll as i32 / max_scroll.max(1) as i32;
-        let bar_x = x + w - 8 * s;
-        canvas.fill_rect(bar_x, layout.list_top, 3 * s, track, theme::line());
-        canvas.fill_rect(bar_x, layout.list_top + top, 3 * s, thumb, theme::ACCENT);
+        let track = (layout.list_top, i32::try_from(layout.row_count).unwrap_or(0) * layout.row_h);
+        let (top, thumb) = scroll_thumb::thumb(track, scroll, layout.row_count, rows.len(), MIN_THUMB * s);
+        let bar_x = x + w - LOG_BAR_X * s;
+        canvas.fill_rect(bar_x, track.0, LOG_BAR_W * s, track.1, theme::line());
+        canvas.fill_rect(bar_x, top, LOG_BAR_W * s, thumb, theme::ACCENT);
     }
     let hint = "wheel, Arrows, PageUp/PageDown, Home/End: scroll   Esc or click outside: close";
-    canvas.text(text_x, y + h - 14 * s, hint, s, theme::muted());
+    canvas.text(text_x, y + h - LOG_HINT_Y * s, hint, s, theme::muted());
 }
 
 #[cfg(test)]

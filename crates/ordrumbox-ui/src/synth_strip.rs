@@ -9,10 +9,11 @@ use ordrumbox_core::json::Object;
 use ordrumbox_engine::synth_model as model;
 use ordrumbox_engine::synth_preset::{SEMITONE_RANGE, SUB_WAVES, WAVES};
 
-use crate::panel::{Id, Item, Kind};
+use crate::panel::{Item, Kind};
 use crate::scale::Scale;
 use crate::synth_cells::{Cell, Place, QUIET_H, push_head, push_row, value_tip};
-use crate::synth_fields::knob_kind;
+use crate::synth_family::Family;
+use crate::synth_fields::{field_id, knob_kind};
 
 /// The width of the title, left of the controls (at scale 1).
 pub(crate) const TITLE_W: i32 = 48;
@@ -20,10 +21,12 @@ pub(crate) const TITLE_W: i32 = 48;
 pub(crate) const STRIP_GAP: i32 = 4;
 /// The waves' names in the list a spin opens, in the order of [`WAVES`]
 /// (a test checks each one abbreviates its wave).
-const WAVE_LABELS: [&str; 19] = [
+const WAVE_LABELS: [&str; WAVES.len()] = [
     "sin", "tri", "saw", "sqr", "rnd", "fld", "wrp", "skw", "vow", "org", "res", "mtl", "dig", "hsy", "crs", "cow",
     "tom", "htm", "rid",
 ];
+/// An octave's range when the synth's table has none for the field.
+const OCTAVE_RANGE: (f64, f64) = (-4.0, 4.0);
 /// The points of a wave's picture.
 const WAVE_POINTS: usize = 48;
 
@@ -44,31 +47,30 @@ const CELLS: [(&str, &str, &str); 9] = [
 
 /// Whether `group` is an oscillator, drawn as a strip of its own controls.
 fn is_strip(group: &str) -> bool {
-    crate::synth_family::Family::of(group) == Some(crate::synth_family::Family::Oscillators)
+    Family::of(group) == Some(Family::Oscillators)
 }
 
-/// The strip of `group` (index `gi` of the groups) from `(x, top)`;
+/// The strip of `group` (index `group_index` of the groups) from `(x, top)`;
 /// `fields`: every field, as [`crate::synth_fields::all_fields`] names them.
 /// The x right of its last control.
 pub(crate) fn push_strip(
     items: &mut Vec<Item>,
     draft: &Object,
-    (group, gi): (&str, usize),
+    (group, group_index): (&str, usize),
     fields: &[String],
     (x, top): (i32, i32),
     s: Scale,
     lfo: &impl Fn(&str) -> Option<f64>,
 ) -> i32 {
-    push_head(items, draft, (group, gi), (x, top), s);
+    push_head(items, draft, (group, group_index), (x, top), s);
     let cells = CELLS.iter().filter_map(|(key, label, _)| {
         let path = format!("{group}.{key}");
-        let fi = fields.iter().position(|f| *f == path)?;
-        let id = Id::synth_field(fi);
+        let id = field_id(fields, &path)?;
         let kind = match *key {
             "wave" => wave_spin(draft, &path, &WAVES),
             "subWave" => wave_spin(draft, &path, &SUB_WAVES),
             "octave" => {
-                let range = model::find_meta(&path).map_or((-4.0, 4.0), |m| (m.min, m.max));
+                let range = model::find_meta(&path).map_or(OCTAVE_RANGE, |m| (m.min, m.max));
                 whole_spin(draft, &path, range)
             }
             "semitone" => whole_spin(draft, &path, SEMITONE_RANGE),
@@ -79,9 +81,9 @@ pub(crate) fn push_strip(
     });
     // The fields of other groups the strip shows (VCO1's sub-oscillator), last.
     let borrowed = model::borrowed_fields(group).filter_map(|path| {
-        let fi = fields.iter().position(|f| f == path)?;
+        let id = field_id(fields, path)?;
         let label = model::field_label(path).to_owned();
-        Some(Cell { id: Id::synth_field(fi), kind: knob_kind(draft, path, lfo), label, place: Place::Beside })
+        Some(Cell { id, kind: knob_kind(draft, path, lfo), label, place: Place::Beside })
     });
     push_row(items, cells.chain(borrowed), (x + TITLE_W * s, top), QUIET_H, s)
 }

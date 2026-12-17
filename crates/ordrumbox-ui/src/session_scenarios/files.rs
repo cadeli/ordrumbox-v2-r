@@ -181,7 +181,7 @@ fn synth_presets_exported_are_imported_and_saved_ones_read_at_start() {
     std::fs::write(&mixed, r#"{"keys":{"vco1":3},"broken":3}"#).unwrap();
     other.import_synths(&mixed);
     assert!(
-        other.message.starts_with("imported 1 synth preset; 1 entr(ies) not a preset, left out; mixed.json: keys.vco1"),
+        other.message.starts_with("imported 1 synth preset; 1 entry not a preset, left out; mixed.json: keys.vco1"),
         "{}",
         other.message
     );

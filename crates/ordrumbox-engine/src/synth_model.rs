@@ -130,8 +130,8 @@ pub const METAS: [Meta; 32] = [
     },
     meta("noise.filterQ", ordrumbox_dsp::MIN_SYNTH_Q, ordrumbox_dsp::MAX_SYNTH_Q, 0.1, ""),
     Meta { label: Some("FM"), ..meta("fm.amount", 0.0, 1.0, 0.01, "") },
-    Meta { label: Some("Algo"), ..meta("fm.algo", 0.0, FM_ALGORITHM_MAX, 1.0, "") },
-    Meta { label: Some("Layers"), ..meta("unison.count", 1.0, ordrumbox_dsp::synth::MAX_UNISON as f64, 1.0, "") },
+    Meta { label: Some("Algo"), ..meta(FM_ALGORITHM, 0.0, FM_ALGORITHM_MAX, 1.0, "") },
+    Meta { label: Some("Layers"), ..meta(UNISON_COUNT, 1.0, ordrumbox_dsp::synth::MAX_UNISON as f64, 1.0, "") },
     meta("unison.detune", 0.0, UNISON_DETUNE_MAX, 1.0, "ct"),
     meta("unison.spread", 0.0, 1.0, 0.01, ""),
     time("envelope.attack", ATTACK_MAX_SECONDS),
@@ -342,6 +342,10 @@ fn text<'a>(draft: &'a Object, path: &str) -> Option<&'a str> {
 
 /// The control that syncs oscillator 2 to oscillator 1: a LED, not a list.
 pub const OSC2_SYNC: &str = "vco2.sync";
+/// The FM algorithm's control: a number offered as a list of routings.
+pub const FM_ALGORITHM: &str = "fm.algo";
+/// The unison's layers: a whole number offered as a list.
+pub const UNISON_COUNT: &str = "unison.count";
 
 /// Whether oscillator 2 is synced to oscillator 1 ([`OSC2_SYNC`]).
 #[must_use]

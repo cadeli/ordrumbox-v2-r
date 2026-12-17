@@ -10,7 +10,7 @@ use crate::synth_faders;
 use crate::synth_strip;
 use ordrumbox_core::json::{Object, Value};
 use ordrumbox_engine::synth_model as model;
-use ordrumbox_engine::synth_preset::FILTER_TYPES;
+use ordrumbox_engine::synth_preset::{FILTER_TYPES, WAVES};
 
 /// Every field of the draft's cards, card after card: the index a
 /// [`Id::SynthField`] names.
@@ -27,7 +27,8 @@ enum Field {
     Wave,
     Switch,
     Led,
-    None,
+    /// No control: a field the editor does not show.
+    Hidden,
 }
 
 /// The knob of a numeric control.
@@ -43,6 +44,7 @@ fn list_choice(draft: &Object, path: &str, options: Vec<(String, String)>) -> (V
     (values, labels, selected)
 }
 
+/// The control of field `path`, by its key, the model's tables, then its value.
 fn field_kind(path: &str, value: Option<&Value>) -> Field {
     let key = path.rsplit('.').next().unwrap_or(path);
     if key == "wave" {
@@ -63,7 +65,7 @@ fn field_kind(path: &str, value: Option<&Value>) -> Field {
     match value {
         Some(Value::Number(_)) => Field::Knob,
         Some(Value::Bool(_)) => Field::Switch,
-        _ => Field::None,
+        _ => Field::Hidden,
     }
 }
 
@@ -72,11 +74,11 @@ fn field_kind(path: &str, value: Option<&Value>) -> Field {
 /// two numbers offered on a list: the FM algorithm and the unison's layers.
 fn list_options(path: &str) -> Option<Vec<(String, String)>> {
     let owned = |(value, label): (&str, &str)| (value.to_owned(), label.to_owned());
-    if path == "fm.algo" {
+    if path == model::FM_ALGORITHM {
         let labels = model::FM_ALGORITHM_LABELS.iter().enumerate();
         return Some(labels.map(|(i, (label, _))| (i.to_string(), (*label).to_owned())).collect());
     }
-    if path == "unison.count" {
+    if path == model::UNISON_COUNT {
         // Whole layers, 1 to the most a preset holds: saturating is meant.
         let most = model::find_meta(path).map_or(1.0, |meta| meta.max).round() as i32;
         return Some((1..=most).map(|n| (n.to_string(), n.to_string())).collect());
@@ -93,7 +95,7 @@ fn list_options(path: &str) -> Option<Vec<(String, String)>> {
 /// The tooltip of the FM algorithm's spin (`path` `fm.algo`): its routing in full.
 #[must_use]
 pub fn fm_tip(draft: &Object, path: &str) -> Option<[String; 2]> {
-    if path != "fm.algo" {
+    if path != model::FM_ALGORITHM {
         return None;
     }
     // A whole algorithm, 0 to 4: the cast saturates.
@@ -113,6 +115,8 @@ pub(crate) fn knob_kind(draft: &Object, path: &str, lfo: &impl Fn(&str) -> Optio
         return Kind::Disabled { label, style: Style::Knob };
     }
     let base = model::number(draft, path).or_else(|| model::extra_value(draft, path)).unwrap_or(0.0);
+    // A field the model has no meta for (none today; a test checks every
+    // knob has one) gets a plain 0–1 knob.
     let spec = meta.map_or_else(|| Spec::knob(0.0, 1.0, 0.01, 0.0), knob_spec);
     let value = lfo(path).map_or(base, |m| m.clamp(spec.min, spec.max));
     let lfo_on = model::is_lfo_targeted(draft, path);
@@ -133,7 +137,7 @@ pub(crate) fn field_cells(
 ) -> Vec<Cell> {
     let mut cells = Vec::new();
     for path in model::fields(draft, group) {
-        let Some(fi) = fields.iter().position(|f| *f == path) else { continue };
+        let Some(id) = field_id(fields, &path) else { continue };
         let mut label = model::field_label(&path).to_owned();
         let kind = match field_kind(&path, model::get(draft, &path)) {
             Field::Knob => match synth_faders::letter(&path) {
@@ -144,23 +148,20 @@ pub(crate) fn field_cells(
                 None => knob_kind(draft, &path, lfo),
             },
             // An LFO's waves, fewer than an oscillator's (whose strip draws its own).
-            Field::Wave => synth_strip::wave_spin(
-                draft,
-                &path,
-                &model::choices(&path).unwrap_or_else(|| ordrumbox_engine::synth_preset::WAVES.to_vec()),
-            ),
+            Field::Wave => {
+                synth_strip::wave_spin(draft, &path, &model::choices(&path).unwrap_or_else(|| WAVES.to_vec()))
+            }
             Field::List(options) => {
                 let (values, labels, selected) = list_choice(draft, &path, options);
                 Kind::spin(values, labels, selected)
             }
             Field::Switch => Kind::Toggle { on: model::get(draft, &path).and_then(Value::as_bool).unwrap_or(false) },
             Field::Led => Kind::Led { on: model::is_osc2_synced(draft) },
-            Field::None => continue,
+            Field::Hidden => continue,
         };
-        let id = Id::synth_field(fi);
         let above = STACKED.iter().find(|(field, _)| *field == path).map(|(_, above)| *above);
-        let above = above.and_then(|above| fields.iter().position(|f| f == above));
-        match above.and_then(|fa| cells.iter().position(|c: &Cell| c.id == Id::synth_field(fa))) {
+        let above = above.and_then(|above| field_id(fields, above));
+        match above.and_then(|above| cells.iter().position(|c: &Cell| c.id == above)) {
             Some(at) => cells.insert(at + 1, Cell { id, kind, label, place: Place::Under }),
             None => cells.push(Cell { id, kind, label, place: Place::Beside }),
         }
@@ -168,11 +169,17 @@ pub(crate) fn field_cells(
     cells
 }
 
+/// The id of control `path`, by its place in `fields` (`all_fields`).
+#[must_use]
+pub fn field_id(fields: &[String], path: &str) -> Option<Id> {
+    fields.iter().position(|f| f == path).map(Id::synth_field)
+}
+
 /// The item of control `path` in `items`, built from `fields` (`all_fields`).
 #[cfg(test)]
 pub(crate) fn field_item<'a>(items: &'a [crate::panel::Item], fields: &[String], path: &str) -> &'a crate::panel::Item {
-    let fi = fields.iter().position(|f| f == path).unwrap_or_else(|| panic!("{path}"));
-    crate::panel::find(items, Id::synth_field(fi)).unwrap_or_else(|| panic!("{path}"))
+    let id = field_id(fields, path).unwrap_or_else(|| panic!("{path}"));
+    crate::panel::find(items, id).unwrap_or_else(|| panic!("{path}"))
 }
 
 #[cfg(test)]

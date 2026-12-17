@@ -1,6 +1,14 @@
 //! The track editor's tabs (FX, sound, LFO, loop) as rows; the generation
 //! tab is `generation_tab.rs`.
 
+use ordrumbox_core::lfo;
+use ordrumbox_core::pattern_engine::track_loop_steps;
+use ordrumbox_core::{DelayType, Track, num};
+use ordrumbox_engine::strip_settings::delay_beats_used;
+
+use super::bass::bass_panel;
+use super::kit::shape_controls;
+use super::layout::{LED_W, Rows, default_of, grey_out, knob_row_h, row_h, value_spec};
 use super::tables::{
     FX_DEFS, FX_KNOBS, FxDef, LFO_TARGETS, LOOP_PROPS, LfoTarget, Prop, fx_label, switch_label, track_select_options,
 };
@@ -11,22 +19,6 @@ use crate::font;
 use crate::panel::{Id, Item, Kind, LfoParam, Rect, label_width};
 use crate::scale::Scale;
 use crate::theme;
-use ordrumbox_core::pattern_engine::track_loop_steps;
-use ordrumbox_core::{DelayType, Track, num};
-use ordrumbox_engine::strip_settings::delay_beats_used;
-
-use super::bass::bass_panel;
-use super::kit::shape_controls;
-use super::layout::{LED_W, Rows, default_of, grey_out, knob_row_h, row_h, value_spec};
-
-/// The FX tab: the effects one under the other, each a cartridge of its
-/// own, as in the LFO tab: its LED, its name and its type in the label
-/// column, then its knobs and its choices.
-pub(super) fn fx_tab(rows: &mut Rows, view: &TrackView, state: &EditorState) {
-    for (i, fx) in FX_DEFS.iter().enumerate() {
-        fx_strip(rows, view, state, i as u8, fx);
-    }
-}
 
 /// Slots of an effect strip's knob rows: the most controls a row has.
 pub(super) const FX_SLOTS: i32 = 4;
@@ -34,10 +26,43 @@ pub(super) const FX_SLOTS: i32 = 4;
 /// Height of a strip cartridge's lines, its name's and its type's (at scale 1).
 const CARTRIDGE_LINE_H: i32 = 14;
 
+/// Pixels between two effect strips (at scale 1).
+pub(super) const FX_STRIP_GAP: i32 = 4;
+
+/// How far a strip's cartridge reaches out of the column (at scale 1).
+const STRIP_FRAME_PAD: i32 = 3;
+
+/// Width of the Sound tab's File... button (at scale 1): its label and a margin.
+pub(super) const LOAD_W: i32 = 48;
+
+/// The synth cartridge's margin around its row (at scale 1).
+const CARTRIDGE_PAD: i32 = 4;
+
+/// Slots of an LFO strip's knob row: frequency, min, max, phase.
+pub(super) const LFO_SLOTS: i32 = 4;
+
+/// An LFO's frequency knob, in cycles per pattern loop, and its phase knob.
+const LFO_FREQ: Spec = Spec::knob(0.1, 2.0, 0.1, 1.0);
+const LFO_PHASE: Spec = Spec::knob(0.0, 1.0, 0.01, 0.0);
+
+/// The FX tab: the effects one under the other, each a cartridge of its
+/// own, as in the LFO tab: its LED, its name and its type in the label
+/// column, then its knobs and its choices.
+pub(super) fn fx_tab(rows: &mut Rows, view: &TrackView, state: &EditorState) {
+    for (i, fx) in (0..).zip(&FX_DEFS) {
+        fx_strip(rows, view, state, i, fx);
+    }
+}
+
 /// The y under the strip of effect `fx` started at `top`: its rows of knobs
 /// and the gap to the next strip.
 pub(super) fn fx_strip_bottom(top: i32, fx: &FxDef, scale: Scale) -> i32 {
-    top + fx.controls.len() as i32 * knob_row_h(scale) + FX_STRIP_GAP * scale
+    top + knob_rows(fx) * knob_row_h(scale) + FX_STRIP_GAP * scale
+}
+
+/// The rows of knobs of effect `fx`.
+fn knob_rows(fx: &FxDef) -> i32 {
+    i32::try_from(fx.controls.len()).unwrap_or(i32::MAX)
 }
 
 /// The strip of effect `fx` (number `i`): its LED, name and type, then its knobs.
@@ -46,7 +71,7 @@ pub(super) fn fx_strip(rows: &mut Rows, view: &TrackView, state: &EditorState, i
     let on = fx_on(view.track, fx);
     let bottom = fx_strip_bottom(rows.y, fx, s);
     // Under its name: its type on a screen.
-    let line = strip_cartridge(rows, (Id::FxPower(i), on), fx.label, fx.controls.len() as i32);
+    let line = strip_cartridge(rows, (Id::FxPower(i), on), fx.label, knob_rows(fx));
     if let Some(key) = fx.type_key() {
         let screen = (Id::TrackSelect(key), fx_choice(view, state, key).screen(on));
         rows.screen_arrows(line, screen, |step| Id::TrackSelectStep(key, step));
@@ -119,12 +144,6 @@ fn fx_choice(view: &TrackView, state: &EditorState, key: &str) -> Choice {
     }
     choice
 }
-
-/// Pixels between two effect strips (at scale 1).
-pub(super) const FX_STRIP_GAP: i32 = 4;
-
-/// How far a strip's cartridge reaches out of the column (at scale 1).
-const STRIP_FRAME_PAD: i32 = 3;
 
 /// A strip's cartridge (an effect's, an LFO's): its frame round the strip's
 /// `knob_rows` rows, in the gap between two strips, its LED (`led`, lit when `on`) and its name
@@ -201,12 +220,6 @@ fn choke_select(rows: &mut Rows, track: &Track) {
     rows.select_row("Choke", (None, false), (key, 72, choice.kind()));
 }
 
-/// Width of the Sound tab's File... button (at scale 1): its label and a margin.
-pub(super) const LOAD_W: i32 = 48;
-
-/// The synth cartridge's margin around its row (at scale 1).
-const CARTRIDGE_PAD: i32 = 4;
-
 /// The Sound tab's synth, a cartridge of its own: its LED (on: the track
 /// plays the synth instead of its sample), its name, then the preset on a
 /// one-line screen between the arrows that step through the presets.
@@ -228,20 +241,17 @@ fn synth_cartridge(rows: &mut Rows, view: &TrackView) {
 /// its own, as in the FX tab: its LED and its name, its wave on a screen
 /// under them, then its knobs.
 pub(super) fn lfo_tab(rows: &mut Rows, view: &TrackView) {
-    for (i, target) in LFO_TARGETS.iter().enumerate() {
-        lfo_strip(rows, view.track, i as u8, target);
+    for (i, target) in (0..).zip(&LFO_TARGETS) {
+        lfo_strip(rows, view.track, i, target);
     }
 }
-
-/// Slots of an LFO strip's knob row: frequency, min, max, phase.
-pub(super) const LFO_SLOTS: i32 = 4;
 
 /// The strip of the LFO of `target` (number `i`): its switch, wave and knobs.
 pub(super) fn lfo_strip(rows: &mut Rows, track: &Track, i: u8, target: &LfoTarget) {
     let s = rows.scale;
     let lfo = track.field(target.lfo_key).and_then(|v| v.as_object().cloned());
     // Off: the target's own defaults; on: what the LFO plays.
-    let get = |key: &str, fallback: f64| lfo.as_ref().map_or(fallback, |o| ordrumbox_core::lfo::setting(o, key));
+    let get = |key: &str, fallback: f64| lfo.as_ref().map_or(fallback, |o| lfo::setting(o, key));
     let on = lfo.is_some();
     let line = strip_cartridge(rows, (Id::LfoPower(i), on), target.prop.label, 1);
     let choice = lfo_wave_choice(track, target);
@@ -254,10 +264,10 @@ pub(super) fn lfo_strip(rows: &mut Rows, track: &Track, i: u8, target: &LfoTarge
         if target.prop.key == "filterCutoff" { spec.log_full_travel() } else { spec }
     };
     let knobs = [
-        (LfoParam::Freq, Spec::knob(0.1, 2.0, 0.1, 1.0), get("freq", 1.0)),
+        (LfoParam::Freq, LFO_FREQ, get("freq", 1.0)),
         (LfoParam::Min, range(target.prop.min), get("min", target.prop.min)),
         (LfoParam::Max, range(target.prop.max), get("max", target.prop.max)),
-        (LfoParam::Phase, Spec::knob(0.0, 1.0, 0.01, 0.0), get("phase", 0.0)),
+        (LfoParam::Phase, LFO_PHASE, get("phase", 0.0)),
     ];
     rows.right_of_labels(|rows| {
         for (slot, (param, spec, value)) in (0..).zip(knobs) {

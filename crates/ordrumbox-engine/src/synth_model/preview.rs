@@ -157,7 +157,7 @@ pub fn scope(draft: &Object, time: f64, bpm: f64) -> Vec<f64> {
     let is_synced = is_osc2_synced(draft);
     let fm_amount = if is_flagged(draft, "fm") { 0.0 } else { number(draft, "fm.amount").unwrap_or(0.0) };
     // Rounded to a routing, as the voice does.
-    let fm_algorithm = number(draft, "fm.algo").unwrap_or(0.0).round().clamp(0.0, FM_ALGORITHM_MAX);
+    let fm_algorithm = number(draft, super::FM_ALGORITHM).unwrap_or(0.0).round().clamp(0.0, FM_ALGORITHM_MAX);
     let sub_gain = osc1_share * number(draft, "subGain").unwrap_or(0.0);
     let sub_wave = text(draft, "vco1.subWave").filter(|wave| SUB_WAVES.contains(wave)).and_then(Wave::named);
     let sub_wave = sub_wave.unwrap_or_default();

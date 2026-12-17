@@ -4,17 +4,18 @@
 //! bus is kept in `settings.master` (the defaults of `MasterSettings`
 //! for what it lacks), the returns in `settings.returns`.
 
-use crate::scale::Scale;
-use ordrumbox_dsp::MasterSettings;
-use ordrumbox_dsp::gain_reduction;
+use ordrumbox_core::num;
+use ordrumbox_dsp::{MasterSettings, gain_reduction};
 
 use crate::canvas::{Canvas, Rgb, text_width};
 use crate::control::{Format, Spec};
+use crate::font;
 use crate::panel::Rect;
+use crate::scale::Scale;
 use crate::theme;
 
 /// A master bus setting: its `settings.master` key, label, range, step and
-/// how its value shows (`COMPRESSOR_PARAMS`, the master and filter controls).
+/// how its value shows ([`COMPRESSOR`], the master and filter controls).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Param {
     pub key: &'static str,
@@ -73,6 +74,8 @@ pub fn params() -> impl Iterator<Item = &'static Param> {
     [&VOLUME, &PRE_GAIN].into_iter().chain(COMPRESSOR.iter()).chain(FILTERS.iter())
 }
 
+/// The master control `key`.
+#[must_use]
 pub fn find(key: &str) -> Option<&'static Param> {
     params().find(|p| p.key == key)
 }
@@ -111,12 +114,15 @@ pub fn return_controls() -> [&'static [Param]; 2] {
     [echo, reverb]
 }
 
+/// The return control `key`.
+#[must_use]
 pub fn find_return(key: &str) -> Option<&'static Param> {
     RETURNS.iter().find(|p| p.key == key)
 }
 
 /// The output level for `input` dB (the curve), with the settings the bus
 /// uses (clamped): the input when bypassed.
+#[must_use]
 pub fn transfer(master: &MasterSettings, input: f64) -> f64 {
     let master = master.clamped();
     if master.is_bypassed() {
@@ -129,10 +135,14 @@ pub fn transfer(master: &MasterSettings, input: f64) -> f64 {
 /// The curve's range, dB: in across, out up.
 const CURVE_X: (f64, f64) = (-60.0, 0.0);
 const CURVE_Y: (f64, f64) = (-60.0, 12.0);
+/// The dB between two lines of the curve's grid.
+const CURVE_GRID_DB: f64 = 20.0;
+/// The spectrum's bins drawn, from the lowest.
+const SPECTRUM_BINS: usize = 256;
 
 /// The compressor's threshold, a value the user set.
 const THRESHOLD: Rgb = theme::VALUE;
-/// The scope's and the spectrum's trace: the sound playing.
+/// The spectrum's trace: the sound playing.
 const PHOSPHOR: Rgb = theme::LIVE;
 
 /// The compressor's transfer curve: -60 to 0 dB in, -60 to
@@ -141,8 +151,11 @@ pub fn draw_curve(canvas: &mut Canvas, master: &MasterSettings, r: Rect, s: Scal
     canvas.fill_rect(r.x, r.y, r.w, r.h, theme::panel_2());
     let x_px = |db: f64| r.x + ((db - CURVE_X.0) / (CURVE_X.1 - CURVE_X.0) * f64::from(r.w)) as i32;
     let y_px = |db: f64| r.bottom() - ((db - CURVE_Y.0) / (CURVE_Y.1 - CURVE_Y.0) * f64::from(r.h)) as i32;
-    for db in [-60.0, -40.0, -20.0, 0.0] {
-        let (x, y) = (x_px(db).min(r.right() - 1), y_px(db));
+    // A line at the right edge is drawn just inside it.
+    let x_in = |db: f64| x_px(db).min(r.right() - 1);
+    let grid = (0..).map(|i| CURVE_X.0 + CURVE_GRID_DB * f64::from(i)).take_while(|db| *db <= CURVE_X.1);
+    for db in grid {
+        let (x, y) = (x_in(db), y_px(db));
         canvas.fill_rect(x, r.y, s.px(), r.h, theme::line());
         canvas.fill_rect(r.x, y, r.w, s.px(), theme::line());
     }
@@ -151,7 +164,7 @@ pub fn draw_curve(canvas: &mut Canvas, master: &MasterSettings, r: Rect, s: Scal
     let bypass = master.is_bypassed();
     let threshold = f64::from(master.threshold);
     if !bypass && (CURVE_X.0..=CURVE_X.1).contains(&threshold) {
-        let x = x_px(threshold).min(r.right() - 1);
+        let x = x_in(threshold);
         canvas.dashed_line((x, r.y), (x, r.bottom() - 1), s.px(), THRESHOLD, (4 * s, 4 * s));
     }
     let color = if bypass { theme::muted() } else { theme::ACCENT };
@@ -161,18 +174,19 @@ pub fn draw_curve(canvas: &mut Canvas, master: &MasterSettings, r: Rect, s: Scal
     });
     canvas.polyline(curve, 2 * s, color);
     // The scale's ends, when they fit side by side.
-    if text_width("-60 dB", s) + text_width("0 dB", s) + 16 * s <= r.w {
-        canvas.text(r.x + 4 * s, r.y + 4 * s, "12 dB", s, theme::muted());
-        canvas.text(r.x + 4 * s, r.bottom() - 12 * s, "-60 dB", s, theme::muted());
-        canvas.text(r.right() - 4 * s - text_width("0 dB", s), r.bottom() - 12 * s, "0 dB", s, theme::muted());
+    let [top, low, high] = [CURVE_Y.1, CURVE_X.0, CURVE_X.1].map(|db| format!("{} dB", num::text(db)));
+    if text_width(&low, s) + text_width(&high, s) + 16 * s <= r.w {
+        canvas.text(r.x + 4 * s, r.y + 4 * s, &top, s, theme::muted());
+        canvas.text(r.x + 4 * s, r.bottom() - 12 * s, &low, s, theme::muted());
+        canvas.text(r.right() - 4 * s - text_width(&high, s), r.bottom() - 12 * s, &high, s, theme::muted());
     }
     if bypass {
         let label = "BYPASSED";
-        canvas.text(r.x + (r.w - text_width(label, s)) / 2, r.y + r.h / 2 - 4 * s, label, s, theme::muted());
+        canvas.text(r.x + (r.w - text_width(label, s)) / 2, font::line_top(r.y, r.h, s), label, s, theme::muted());
     }
 }
 
-/// The spectrum: a grid, then the first 256 bins as a line, louder higher.
+/// The spectrum: a grid, then the first [`SPECTRUM_BINS`] bins as a line, louder higher.
 pub fn draw_spectrum(canvas: &mut Canvas, bins: &[u8], r: Rect, s: Scale) {
     canvas.fill_rect(r.x, r.y, r.w, r.h, theme::screen());
     for i in 1..8 {
@@ -181,7 +195,7 @@ pub fn draw_spectrum(canvas: &mut Canvas, bins: &[u8], r: Rect, s: Scale) {
     for i in 1..4 {
         canvas.fill_rect(r.x, r.y + r.h * i / 4, r.w, s.px(), theme::panel_2());
     }
-    let count = bins.len().min(256);
+    let count = bins.len().min(SPECTRUM_BINS);
     let trace = bins
         .iter()
         .take(count)

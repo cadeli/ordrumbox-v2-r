@@ -4,6 +4,7 @@
 
 use std::path::{Path, PathBuf};
 
+use ordrumbox_core::issues_line;
 use ordrumbox_core::json::{Object, Value};
 use ordrumbox_core::wording::count_label;
 use ordrumbox_engine::SynthPresets;
@@ -183,11 +184,13 @@ impl Session {
         } else {
             "no synth preset changed: the presets are the same".to_owned()
         };
-        if left_out > 0 {
-            message += &format!("; {left_out} entr(ies) not a preset, left out");
+        match left_out {
+            0 => {}
+            1 => message += "; 1 entry not a preset, left out",
+            count => message += &format!("; {count} entries not presets, left out"),
         }
         let name = store::shown_file_name(path);
-        if let Some(line) = ordrumbox_core::issues_line(&name, &issues) {
+        if let Some(line) = issues_line(&name, &issues) {
             message += &format!("; {line}");
         }
         self.message = message;
@@ -208,10 +211,8 @@ pub(super) fn merged_synths(own: Option<&Object>, assets: &SynthPresets) -> Synt
             merged.set(key, preset);
         }
     }
-    for key in assets.keys() {
-        if own.is_none_or(|own| own.get(key).is_none())
-            && let Some(preset) = assets.get(key)
-        {
+    for (key, preset) in assets.iter() {
+        if own.is_none_or(|own| own.get(key).is_none()) {
             merged.set(key, preset.clone());
         }
     }

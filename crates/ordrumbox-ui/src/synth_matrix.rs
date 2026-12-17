@@ -8,9 +8,10 @@ use ordrumbox_engine::synth_model as model;
 use ordrumbox_engine::synth_preset::MATRIX_SOURCES;
 
 use crate::control::{Format, Spec};
-use crate::panel::{Id, Item, Kind, Rect};
+use crate::panel::{Item, Kind, Rect};
 use crate::scale::Scale;
 use crate::scroll_thumb;
+use crate::synth_fields::field_id;
 
 /// Widths of a line's source and target lists and of its amount, scale units.
 const SOURCE_W: i32 = 62;
@@ -98,7 +99,7 @@ pub(super) fn push_lines(
     let targets = model::matrix_targets();
     let field_id = |name: &str, n: usize| {
         let path = format!("matrix.{name}{n}");
-        fields.iter().position(|f| *f == path).map(Id::synth_field)
+        field_id(fields, &path)
     };
     let listed = model::matrix_lines_listed(draft);
     let first = first.min(listed.len().saturating_sub(LINES_SHOWN));

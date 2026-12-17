@@ -5,9 +5,10 @@
 
 use super::NoteView;
 use super::layout::{formatted, knob_row_h, share};
-use super::tables::{NOTE_CARDS, NOTE_GROUPS, NOTE_KNOBS, NoteRow};
+use super::tables::{NOTE_CARDS, NOTE_GROUPS, NOTE_KNOBS, NoteRow, Prop};
 use crate::canvas::{fit, text_width};
 use crate::control::Spec;
+use crate::font;
 use crate::panel::hardware::{CARD_HEAD, CARD_HEAD_GAP, CARD_PAD, card_content_top, card_title_y, column_width};
 use crate::panel::{Id, Item, Kind, Rect, SPIN_SCREEN_H, Skin, spin_width};
 use crate::scale::Scale;
@@ -45,8 +46,8 @@ const SPINS_PER_COLUMN: usize = 2;
 /// A column of a card.
 #[derive(Debug, Clone, Copy)]
 enum Column {
-    /// A knob of [`NOTE_KNOBS`], by its index.
-    Knob(usize),
+    /// A knob of [`NOTE_KNOBS`] and its unit.
+    Knob(&'static (Prop, &'static str)),
     Fader(NoteRow),
     Spins(&'static [NoteRow]),
 }
@@ -55,7 +56,7 @@ impl Column {
     /// Its width at `s`: its control's, or its widest label's.
     fn width(self, s: Scale) -> i32 {
         match self {
-            Self::Knob(k) => column_width(KNOB_W, NOTE_KNOBS.get(k).map_or("", |(p, _)| p.label), s),
+            Self::Knob((p, _)) => column_width(KNOB_W, p.label, s),
             Self::Fader(row) => column_width(FADER_W, row.label(), s),
             Self::Spins(rows) => {
                 rows.iter().map(|row| spin_w(row, s).max(text_width(row.label(), s))).max().unwrap_or(0)
@@ -91,7 +92,8 @@ fn columns(rows: &'static [NoteRow]) -> Vec<Column> {
 /// The cards, left to right: their titles (`None`: the note's own, which
 /// shows the note) and their columns.
 fn cards() -> Vec<(Option<&'static str>, Vec<Column>)> {
-    let note = (None, (0..NOTE_KNOBS.len()).map(Column::Knob).collect());
+    let knobs: &'static [(Prop, &str)] = &NOTE_KNOBS;
+    let note = (None, knobs.iter().map(Column::Knob).collect());
     let groups = NOTE_CARDS.iter().zip(NOTE_GROUPS).map(|(title, rows)| (Some(*title), columns(rows)));
     std::iter::once(note).chain(groups).collect()
 }
@@ -163,9 +165,9 @@ fn card_controls(items: &mut Vec<Item>, shown: (&NoteView, &Note), columns: &[Co
     }
 }
 
-/// Knob `k` of [`NOTE_KNOBS`], at the middle of `slot`.
-fn knob(k: usize, note: &Note, slot: Rect, s: Scale) -> Item {
-    let (p, unit) = &NOTE_KNOBS[k.min(NOTE_KNOBS.len() - 1)];
+/// Knob `k` of [`NOTE_KNOBS`] and its unit, at the middle of `slot`.
+fn knob(k: &'static (Prop, &'static str), note: &Note, slot: Rect, s: Scale) -> Item {
+    let (p, unit) = k;
     let value = note_value(note, p.key, p.min);
     let spec = formatted(Spec::knob(p.min, p.max, p.step, note_default(p.key, p.min)), p);
     let spec = if super::is_log_knob(p) { spec.log() } else { spec };
@@ -185,7 +187,7 @@ fn fader(items: &mut Vec<Item>, row: NoteRow, note: &Note, slot: Rect, s: Scale)
     items.push(Item::new(Some(Id::NoteFader(p.key)), rect, kind).skinned(Skin::Card));
     let text = fit(&p.format.value(value, ""), slot.w, s);
     let text_x = slot.x + (slot.w - text_width(&text, s)) / 2;
-    items.push(Item::text(text_x, slot.bottom() - 8 * s, text, theme::text(), s));
+    items.push(Item::text(text_x, slot.bottom() - font::SIZE * s, text, theme::text(), s));
 }
 
 /// The id of the spin of `row`: a count's, or a choice's.
@@ -209,6 +211,7 @@ fn spin_kind(row: &NoteRow, (view, note): (&NoteView, &Note)) -> Kind {
             // Whole numbers of a short range: rounding is meant.
             let (low, high) = (p.min.round() as i32, p.max.round() as i32);
             let current = value.round().clamp(p.min, p.max) as i32;
+            // The labels are the values: a count shows itself.
             let values: Vec<String> = (low..=high).map(|v| v.to_string()).collect();
             Kind::spin(values.clone(), values, usize::try_from(current - low).unwrap_or(0))
         }

@@ -96,11 +96,11 @@ impl Dropdown {
         };
         if let Some(field) = field {
             canvas.fill_rect(field.x, field.y, field.w, field.h, theme::line());
-            let inner = Rect::new(field.x + scale.px(), field.y + scale.px(), field.w - 2 * scale, field.h - 2 * scale);
+            let inner = field.inset(scale.px());
             canvas.fill_rect(inner.x, inner.y, inner.w, inner.h, theme::panel());
             let text = format!("{}_", self.filter);
-            let text = fit_end(&text, inner.w - 8 * scale, scale);
-            canvas.text(inner.x + 4 * scale, field.text_top(scale), &text, scale, TITLE);
+            let text = fit_end(&text, inner.w - 2 * FIELD_INSET * scale, scale);
+            canvas.text(inner.x + FIELD_INSET * scale, field.text_top(scale), &text, scale, TITLE);
         }
         if self.matches.is_empty() {
             canvas.text(
@@ -116,6 +116,8 @@ impl Dropdown {
 
 /// What an open list shows when its filter keeps no line.
 const NO_MATCH: &str = "no match";
+/// From the filter field's edge to its text, in scale units.
+const FIELD_INSET: i32 = 4;
 
 #[cfg(test)]
 mod tests {

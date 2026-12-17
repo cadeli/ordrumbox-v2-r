@@ -3,6 +3,7 @@
 use super::*;
 use crate::scale::Scale;
 use ordrumbox_core::automation::STEPS_PER_MEASURE;
+use ordrumbox_core::num;
 use ordrumbox_core::wording::count_label;
 
 /// What of the song is on the page: the first measure and row shown,
@@ -60,13 +61,13 @@ pub fn draw(canvas: &mut Canvas, view: &SongView, layout: &SongLayout) {
     let s = layout.scale;
     let g = layout.grid;
     let Some(song) = view.song else {
-        canvas.text(g.x, g.y, "No song - Song > New song makes one.", s, theme::muted());
+        canvas.text(g.x, g.y, "No song: Song > New song makes one.", s, theme::muted());
         return;
     };
     let title = canvas.text(g.x, g.y, "Song", s, theme::muted()) + 8 * s;
     let total = view.song_measures();
     // The song's own tempo, which it plays at (the header's knob in this panel).
-    let bpm = ordrumbox_core::num::text(song.bpm);
+    let bpm = num::text(song.bpm);
     let measures = count_label(total, "measure");
     let meta = format!("{}  {measures}  plays at {bpm} BPM", song.name);
     canvas.text(title, g.y, &fit(&meta, g.right() - title, s), s, theme::text());
@@ -99,17 +100,20 @@ pub fn draw(canvas: &mut Canvas, view: &SongView, layout: &SongLayout) {
 
 /// The narrowest measure (scale units) that keeps its line: narrower, only every fourth is drawn.
 const MINOR_LINES: i32 = 6;
+/// Every this many measures, a line that stands out (the only one when they are narrow).
+const MEASURES_PER_MAJOR_LINE: u32 = 4;
 
 /// The measure lines, every fourth brighter; only those when they are too close.
 fn draw_measure_lines(canvas: &mut Canvas, layout: &SongLayout, page: &Page) {
     let s = layout.scale;
     let minor = layout.measure_width() >= MINOR_LINES * s;
     for m in page.first_measure..=page.first_measure + page.shown_measures {
-        if !minor && m % 4 != 0 {
+        let is_major = m % MEASURES_PER_MAJOR_LINE == 0;
+        if !minor && !is_major {
             continue;
         }
         let x = layout.measure_x(f64::from(m), page.first_measure);
-        let color = if m % 4 == 0 { theme::cell_beat() } else { theme::panel_2() };
+        let color = if is_major { theme::cell_beat() } else { theme::panel_2() };
         canvas.fill_rect(x - s.px(), layout.body_top(), s.px(), layout.rows_height(), color);
     }
 }
@@ -261,6 +265,8 @@ fn draw_scroll_bars(canvas: &mut Canvas, view: &SongView, layout: &SongLayout, p
             Axis::Vertical => canvas.fill_rect(r.x + s.px(), start, r.w - 2 * s, len, color),
         }
     }
+    // Only the measures' thumb has handles: they zoom the measures (`zoom.rs`);
+    // the rows keep their height.
     scroll_thumb::draw_handles(
         canvas,
         layout.scroll_bar(Axis::Horizontal),

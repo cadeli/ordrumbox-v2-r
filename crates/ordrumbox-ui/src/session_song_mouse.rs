@@ -14,7 +14,7 @@ use crate::menu_action::{LoopTarget, SongAction};
 use crate::panel::Rect;
 use crate::scale::Scale;
 use crate::scroll_thumb::Axis;
-use crate::song_view::{Row, SongSpot};
+use crate::song_view::{Row, SongLayout, SongSpot};
 use crate::ui_input::Button;
 use crate::view;
 
@@ -27,7 +27,7 @@ impl Session {
         let layout = self.song_layout(size);
         let rows = self.song_rows();
         let Some(spot) = layout.spot_at(&self.song_view_data(&rows, &layout), x, y) else { return false };
-        if button == Button::Right && self.song_menu_click(size, spot, &rows, x, y) {
+        if button == Button::Right && self.song_menu_click(&layout, spot, &rows, x, y) {
             return true;
         }
         match (spot, button) {
@@ -80,14 +80,13 @@ impl Session {
 
     /// A right-click on `spot`: the menu of what is under it (the left button
     /// acts instead); whether `spot` has one here. The lanes' are in `automation_click`.
-    fn song_menu_click(&mut self, size: (i32, i32, Scale), spot: SongSpot, rows: &[Row], x: i32, y: i32) -> bool {
+    fn song_menu_click(&mut self, layout: &SongLayout, spot: SongSpot, rows: &[Row], x: i32, y: i32) -> bool {
         match spot {
             SongSpot::Clip(clip) | SongSpot::ClipEnd(clip) => {
                 if !self.selected_clips().contains(&clip) {
                     self.select_clip(clip);
                 }
-                let layout = self.song_layout(size);
-                let measure = layout.measure_at(x, self.song_scroll(&layout, rows.len()).0);
+                let measure = layout.measure_at(x, self.song_scroll(layout, rows.len()).0);
                 self.clip_menu(clip, measure, x, y);
             }
             SongSpot::RowName(r) | SongSpot::RowSwitch(r, _) => self.row_menu(rows, r, x, y),
@@ -155,6 +154,7 @@ impl Session {
                 if self.is_song_playing() {
                     self.show_grid();
                     self.song_panel.is_pattern_pinned = true;
+                    // show_pattern has just said which pattern.
                     self.message = format!("{}: the song plays on, F3 shows it", self.message);
                 } else {
                     self.show_mode(PlayMode::Pattern);
@@ -224,10 +224,12 @@ impl Session {
         let (mut sx, mut sy) = self.song_scroll(&layout, rows);
         if shift {
             let last = rows.saturating_sub(layout.visible_rows());
-            sy = (sy as isize - lines).clamp(0, last as isize) as usize;
+            sy = sy.saturating_add_signed(-lines).min(last);
         } else {
             let last = self.song_measure_total(&layout).saturating_sub(layout.visible_measures());
-            sx = (i64::from(sx) - WHEEL_MEASURES * lines as i64).clamp(0, i64::from(last)) as u32;
+            let measures = WHEEL_MEASURES.saturating_mul(i64::try_from(lines).unwrap_or(i64::MAX));
+            // Within 0..=last, a u32.
+            sx = (i64::from(sx) - measures).clamp(0, i64::from(last)) as u32;
             self.song_panel.is_scroll_free |= self.is_song_playing();
         }
         self.song_panel.scroll = (sx, sy);
@@ -266,7 +268,8 @@ impl Session {
         }
         if let Some(text) = self.lane_tooltip() {
             let (x, y) = self.chrome.widgets.pointer;
-            return view::draw_tooltip(canvas, &text, Rect::new(x, y, 0, 0), scale);
+            view::draw_tooltip(canvas, &text, Rect::new(x, y, 0, 0), scale);
+            return;
         }
         let Some(c) = self.song_panel.hovered_clip() else { return };
         let Some(clip) = self.song().and_then(|s| s.clips.get(c)) else { return };

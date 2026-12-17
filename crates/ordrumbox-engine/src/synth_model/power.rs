@@ -78,7 +78,7 @@ pub(super) fn vco_index(group: &str) -> Option<usize> {
 fn is_fm_modulator(draft: &Object, n: usize) -> bool {
     let is_fm_on = !is_flagged(draft, "fm") && number(draft, "fm.amount").unwrap_or(0.0) > 0.0;
     // A whole algorithm, 0 to 4: the cast saturates.
-    let algorithm = number(draft, "fm.algo").unwrap_or(0.0).round().max(0.0) as usize;
+    let algorithm = number(draft, super::FM_ALGORITHM).unwrap_or(0.0).round().max(0.0) as usize;
     is_fm_on && ordrumbox_dsp::synth::fm_modulators(algorithm)[n]
 }
 

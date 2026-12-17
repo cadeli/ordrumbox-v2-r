@@ -4,11 +4,10 @@
 //! series or in parallel) is a spin in its head. The faders and the curve
 //! take the height of the card's row.
 
-use crate::panel::Id;
 use crate::panel::Rect;
 use crate::synth_cells::{GAP, KNOB_H, push_head, push_head_spin, push_row};
 use crate::synth_family::BESIDE_GAP;
-use crate::synth_fields::field_cells;
+use crate::synth_fields::{field_cells, field_id};
 use crate::synth_strip::STRIP_GAP;
 use crate::synth_view::{Block, Card, HEAD_H, PAD_X, PAD_Y, PLOT_GAP, PLOT_W, Plot, Source, is_bypassed};
 use ordrumbox_engine::synth_model as model;
@@ -36,7 +35,7 @@ pub(crate) fn filter_block(source: &Source<'_, impl Fn(&str) -> Option<f64>>, (f
     );
     let beside = first_right.max(head_right) + BESIDE_GAP * s;
     let mut second_head = push_head(&mut items, source.draft, (MERGED_GROUP, f2i), (beside, y), s);
-    let head_id = source.fields.iter().position(|f| f == HEAD_FIELD).map(Id::synth_field);
+    let head_id = field_id(source.fields, HEAD_FIELD);
     let (in_head, row): (Vec<_>, Vec<_>) = field_cells(source.draft, MERGED_GROUP, source.fields, source.lfo)
         .into_iter()
         .partition(|c| Some(c.id) == head_id);

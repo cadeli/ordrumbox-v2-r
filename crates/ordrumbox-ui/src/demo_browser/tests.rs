@@ -2,9 +2,10 @@ use super::*;
 use crate::edge::Edge;
 use ordrumbox_core::Library;
 
-fn style(name: &str, patterns: usize, songs: bool) -> DemoStyle {
-    let pattern_list: Vec<String> = (0..patterns).map(|i| format!(r#"{{"id":"{name}{i}","name":"P{i}"}}"#)).collect();
-    let song = if songs {
+fn style(name: &str, pattern_count: usize, has_song: bool) -> DemoStyle {
+    let pattern_list: Vec<String> =
+        (0..pattern_count).map(|i| format!(r#"{{"id":"{name}{i}","name":"P{i}"}}"#)).collect();
+    let song = if has_song {
         format!(
             r#","songs":[{{"id":"{name}s","name":"Song","clips":[{{"patternId":"{name}0","startMeasure":0,"measureCount":4}}]}}]"#
         )
@@ -25,8 +26,15 @@ fn styles() -> Vec<DemoStyle> {
     (0..STYLE_COUNT).map(|i| style(&format!("s{i}"), 3, i == 1)).collect()
 }
 
+/// The window the tests draw in.
+const WINDOW: (usize, usize) = (1000, 700);
+
 fn layout() -> DemoLayout {
-    DemoLayout::new(1000, 700, Scale::ONE)
+    DemoLayout::new(WINDOW.0 as i32, WINDOW.1 as i32, Scale::ONE)
+}
+
+fn window_pixels() -> Vec<u32> {
+    vec![0; WINDOW.0 * WINDOW.1]
 }
 
 #[test]
@@ -159,15 +167,15 @@ fn the_parts_sit_side_by_side_inside_the_panel() {
 fn the_panel_keeps_its_place_and_draws() {
     let styles = styles();
     let layout = layout();
-    let mut pixels = vec![0; 1000 * 700];
+    let mut pixels = window_pixels();
     let mut b = DemoBrowser::new();
     b.key(&OverlayKey::Edge(Edge::End), &styles);
     b.follow(&layout);
-    draw(&mut Canvas::new(&mut pixels, 1000, 700), &b, &styles, &layout);
+    draw(&mut Canvas::new(&mut pixels, WINDOW.0, WINDOW.1), &b, &styles, &layout);
     b.key(&OverlayKey::Enter, &styles);
     b.follow(&layout);
-    draw(&mut Canvas::new(&mut pixels, 1000, 700), &b, &styles, &layout);
-    assert_eq!(DemoLayout::new(1000, 700, Scale::ONE).panel, layout.panel, "one place for both");
+    draw(&mut Canvas::new(&mut pixels, WINDOW.0, WINDOW.1), &b, &styles, &layout);
+    assert_eq!(self::layout().panel, layout.panel, "one place for both");
     assert!(pixels.iter().any(|&p| p != pixels[0]));
 }
 

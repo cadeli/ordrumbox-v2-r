@@ -13,8 +13,15 @@ use super::Session;
 /// Where the matrix list is scrolled to, and whether its bar is held.
 #[derive(Debug, Default)]
 pub(super) struct MatrixScroll {
-    pub(super) first: usize,
+    first: usize,
     bar_held: bool,
+}
+
+impl MatrixScroll {
+    /// The first line of the list shown.
+    pub(super) const fn first(&self) -> usize {
+        self.first
+    }
 }
 
 impl Session {

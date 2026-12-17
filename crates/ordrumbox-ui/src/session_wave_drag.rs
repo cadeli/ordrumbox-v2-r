@@ -102,16 +102,15 @@ impl Session {
         let Wave { kit, sample, .. } = wave;
         let Some(shape) = wave_shape(&self.kits, kit, sample) else { return false };
         let mut value = shape.dragged(handle, wave.fraction(x));
-        if handle != Handle::DecayEnd
-            && let Some(buffer) = self.kits.sample(kit, sample).and_then(|s| self.kits.buffer(&s.path))
-        {
+        // The decay is a time in whole ms, not a point of the sound: no zero crossing.
+        let is_decay = handle == Handle::DecayEnd;
+        if !is_decay && let Some(buffer) = self.kits.sample(kit, sample).and_then(|s| self.kits.buffer(&s.path)) {
             let snapped = buffer.nearest_zero_crossing(value / MS_PER_SECOND, SNAP_SECONDS) * MS_PER_SECOND;
             // Snapped, then kept within its bounds again.
             value = shape.dragged(handle, snapped / shape.duration_ms);
         }
-        let field = handle.field();
-        let value = if field == SampleField::Decay { value.round() } else { value };
-        self.set_kit_sample_value(kit, sample, field, value);
+        let value = if is_decay { value.round() } else { value };
+        self.set_kit_sample_value(kit, sample, handle.field(), value);
         true
     }
 

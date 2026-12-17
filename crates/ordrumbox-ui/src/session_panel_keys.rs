@@ -2,14 +2,11 @@
 //! the open list, the number entry.
 
 use super::Session;
-use super::session_panel::PanelKey;
-use super::session_panel::control_name;
+use super::session_panel::{PanelKey, control_name};
 use crate::control::{Spec, Stride};
 use crate::edge::Edge;
-use crate::panel::{self, Item, Kind};
-use crate::panel::{Dropdown, Entry, Id};
+use crate::panel::{self, Dropdown, Entry, Id, Item, Kind};
 use crate::scale::Scale;
-use ordrumbox_core::json::Value;
 use ordrumbox_core::num;
 
 impl Session {
@@ -63,12 +60,10 @@ impl Session {
             PanelKey::PageDown => dropdown.step(10),
             PanelKey::Home => dropdown.step_to(Edge::Start),
             PanelKey::End => dropdown.step_to(Edge::End),
-            PanelKey::Enter | PanelKey::Space => {
-                if let Some(at) = dropdown.picked() {
-                    self.pick(at);
-                }
-            }
-            PanelKey::Right if dropdown.opens_submenu() => {
+            // Right opens a submenu as Enter does.
+            PanelKey::Enter | PanelKey::Space | PanelKey::Right
+                if key != PanelKey::Right || dropdown.opens_submenu() =>
+            {
                 if let Some(at) = dropdown.picked() {
                     self.pick(at);
                 }
@@ -89,7 +84,10 @@ impl Session {
 
     /// A key for the focused widget; whether it was its.
     pub(super) fn focused_key(&mut self, size: (i32, i32, Scale), key: PanelKey, shift: bool, ctrl: bool) -> bool {
-        let layout = self.panel_layout(size.0, size.1, size.2);
+        let (width, height, scale) = size;
+        let layout = self.panel_layout(width, height, scale);
+        // A track's volume is a fader of the grid, set with the mouse; Tab
+        // goes through the editors' widgets only.
         let focusable: Vec<Item> =
             layout.items.into_iter().filter(|i| !matches!(i.id, Some(Id::TrackVolume(_)))).collect();
         if key == PanelKey::Tab {
@@ -143,8 +141,10 @@ impl Session {
                     None if opens => 1 - selected.min(1),
                     None => return false,
                 };
-                if to != selected {
-                    self.select(id, &values[to]);
+                if to != selected
+                    && let Some(value) = values.get(to)
+                {
+                    self.select(id, value);
                 }
                 true
             }
@@ -241,6 +241,7 @@ impl Session {
         self.chrome.widgets.open_entry(Entry::new(id, spec, title, text, at));
     }
 
+    /// The number or text typed in the open entry, set on its control.
     pub(super) fn commit_entry(&mut self) {
         let Some(entry) = self.chrome.widgets.take_entry() else { return };
         if entry.is_form() {
@@ -251,7 +252,7 @@ impl Session {
         if entry.text().trim().is_empty() {
             return;
         }
-        match Value::from(entry.text()).to_number() {
+        match entry.text().trim().parse::<f64>().ok().filter(|n| n.is_finite()) {
             Some(number) => self.set_value(entry.id, spec.typed(spec.typed_shown(number))),
             None => self.say(format!("\"{}\" is not a number", entry.text().trim())),
         }

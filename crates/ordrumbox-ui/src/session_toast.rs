@@ -1,17 +1,19 @@
 //! The toasts that pop up over the window, the one channel of a message;
 //! the footer takes the message only while they are off (View > Toasts).
 
+use std::collections::VecDeque;
+use std::time::{Duration, Instant};
+
 use super::Session;
+use crate::frame;
 use crate::panel::Rect;
 use crate::scale::Scale;
 use crate::view;
-use std::collections::VecDeque;
-use std::time::{Duration, Instant};
 
 /// The lower edge of the toast in a window `height` high: above the live
 /// bar, whose triggers it never hides.
 pub(super) fn toast_bottom(height: i32, scale: Scale) -> i32 {
-    crate::frame::live_bar_top(height, scale) - crate::frame::margin(scale) / 2
+    frame::live_bar_top(height, scale) - frame::margin(scale) / 2
 }
 
 /// How long a new message is shown as a toast.
@@ -76,6 +78,16 @@ pub(super) struct Flash {
 }
 
 impl Flash {
+    /// Toasts hidden (the footer takes the messages), or shown again.
+    fn toggle(&mut self) {
+        self.is_hidden = !self.is_hidden;
+        if self.is_hidden {
+            self.toasts.clear();
+        } else {
+            self.message_until = None;
+        }
+    }
+
     /// `text` is shown at `now`: it stands out for [`FLASH`] in a toast of
     /// its own, under the ones still there, or not at all when empty. The same
     /// words again get a toast of their own too, which counts the repeats.
@@ -120,12 +132,7 @@ impl Flash {
 impl Session {
     /// View > Toasts: show or hide the messages that pop up over the window.
     pub fn toggle_toasts(&mut self) {
-        self.flash.is_hidden = !self.flash.is_hidden;
-        if self.flash.is_hidden {
-            self.flash.toasts.clear();
-        } else {
-            self.flash.message_until = None;
-        }
+        self.flash.toggle();
         self.message = if self.flash.is_hidden { "toasts off".into() } else { "toasts on".into() };
     }
 

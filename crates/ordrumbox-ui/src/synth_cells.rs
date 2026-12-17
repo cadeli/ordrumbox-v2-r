@@ -40,6 +40,12 @@ const SPIN_CHARS: i32 = 4;
 /// The space between two screens stacked in a column, and between a stacked
 /// screen's label and it (at scale 1).
 const STACK_GAP: i32 = 6;
+/// Between a screen and its label under it (at scale 1).
+const LABEL_GAP: i32 = 4;
+/// From a card's head to its title's text (at scale 1).
+const TITLE_Y: i32 = 3;
+/// The card of a field outside every group: the preset's master.
+const MASTER_CARD: &str = "master";
 /// The width of a switch or a LED (at scale 1).
 const SWITCH_W: i32 = 40;
 /// The power LED's size, and where the title starts right of it (at scale 1).
@@ -71,7 +77,7 @@ pub(crate) enum Place {
 // Two stacked screens fit in a row.
 const _: () = assert!(SCREEN_TOP + 2 * SPIN_SCREEN_H + STACK_GAP <= KNOB_H);
 // A screen and its label fit in a quiet row.
-const _: () = assert!(SCREEN_TOP + SPIN_SCREEN_H + 4 + font::SIZE <= QUIET_H);
+const _: () = assert!(SCREEN_TOP + SPIN_SCREEN_H + LABEL_GAP + font::SIZE <= QUIET_H);
 
 /// The head of card `group` (index `gi` of the groups) at `(x, y)`: its
 /// power LED, when it has one, then its title, in the same place on every
@@ -90,7 +96,7 @@ pub(crate) fn push_head(
     let title = model::group_label(group);
     let title_x = x + TITLE_X * s;
     let right = title_x + text_width(&title, s);
-    items.push(Item::text(title_x, y + 3 * s, title, theme::text(), s));
+    items.push(Item::text(title_x, y + TITLE_Y * s, title, theme::text(), s));
     right
 }
 
@@ -136,7 +142,7 @@ pub(crate) fn push_row(
     for column in columns {
         let w = match <[Cell; 1]>::try_from(column) {
             Ok([cell]) => push_cell(items, cell, (next, top), row_h, s),
-            Err(column) => push_stack(items, column, next, top, s),
+            Err(column) => push_stack(items, column, (next, top), s),
         };
         right = next + w;
         next = right + GAP * s;
@@ -188,7 +194,7 @@ fn push_cell(
     let w = control_w.max(label_w);
     let screen = Rect::new(next + (w - control_w) / 2, top + SCREEN_TOP * s, control_w, SPIN_SCREEN_H * s);
     items.push(Item::new(Some(id), screen, kind));
-    items.push(Item::text(next + (w - label_w) / 2, screen.bottom() + 4 * s, label, theme::muted(), s));
+    items.push(Item::text(next + (w - label_w) / 2, screen.bottom() + LABEL_GAP * s, label, theme::muted(), s));
     w
 }
 
@@ -209,7 +215,8 @@ pub(crate) fn value_tip(draft: &Object, (group, path): (&str, &str), name: &str)
 /// an option as the preset writes it.
 #[must_use]
 pub(crate) fn field_tip(draft: &Object, path: &str) -> [String; 2] {
-    let card = model::borrowing_card(path).or_else(|| path.split_once('.').map(|(group, _)| group)).unwrap_or("master");
+    let card =
+        model::borrowing_card(path).or_else(|| path.split_once('.').map(|(group, _)| group)).unwrap_or(MASTER_CARD);
     let key = path.rsplit('.').next().unwrap_or(path);
     let name = model::find_meta(path).and_then(|m| m.label).unwrap_or(key);
     let value = match model::get(draft, path) {
@@ -243,7 +250,7 @@ fn on_off(on: bool) -> String {
 
 /// Push `column`, spins or switches one under the other at `next`, each
 /// label on the left of its screen; its width.
-fn push_stack(items: &mut Vec<Item>, column: Vec<Cell>, next: i32, top: i32, s: Scale) -> i32 {
+fn push_stack(items: &mut Vec<Item>, column: Vec<Cell>, (next, top): (i32, i32), s: Scale) -> i32 {
     let label_w = column.iter().map(|c| text_width(&c.label, s)).max().unwrap_or(0);
     let control_w = column.iter().map(|c| screen_width(&c.kind, s)).max().unwrap_or(0);
     let screen_x = next + label_w + STACK_GAP * s;

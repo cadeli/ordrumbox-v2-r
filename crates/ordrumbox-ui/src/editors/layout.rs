@@ -48,6 +48,14 @@ const GROUP_GAP: i32 = 6;
 /// Width of a cartridge's LED, and of a screen's arrow (at scale 1).
 pub(super) const LED_W: i32 = 10;
 const ARROW_W: i32 = 10;
+/// Under a row of tabs, before the next row.
+const TAB_ROW_GAP: i32 = 4;
+/// The sample bar's line of analysis, at scale 1.
+const SAMPLE_INFO_H: i32 = 15;
+/// The sample bar's envelope, at scale 1.
+const ENVELOPE_H: i32 = 32;
+/// The envelope's row with the gap under it, at scale 1.
+const ENVELOPE_ROW_H: i32 = 36;
 
 /// A tab: its id, its LED's id, its label, active, LED on.
 type TabSlot<'a> = (Id, Option<Id>, &'a str, bool, bool);
@@ -165,9 +173,9 @@ impl Rows {
     pub(super) fn tab_row(&mut self, ids: &[Option<TabSlot>], h: i32, kind: fn(String, bool) -> Kind) {
         let s = self.scale;
         let r = Rect::new(self.x, self.y, self.w, h * s);
-        let n = ids.len().max(1) as i32;
-        for (i, (tab, led, label, active, on)) in ids.iter().enumerate().filter_map(|(i, t)| Some((i, t.as_ref()?))) {
-            let (x, w) = share((r.x, r.w), i as i32, n);
+        let n = i32::try_from(ids.len().max(1)).unwrap_or(i32::MAX);
+        for (i, (tab, led, label, active, on)) in (0..).zip(ids).filter_map(|(i, t)| Some((i, t.as_ref()?))) {
+            let (x, w) = share((r.x, r.w), i, n);
             let led_w = if led.is_some() { LED_W * s } else { 0 };
             if let Some(led) = led {
                 self.items.push(Item::new(Some(*led), Rect::new(x, r.y, led_w, r.h), Kind::Led { on: *on }));
@@ -175,7 +183,7 @@ impl Rows {
             let kind = kind((*label).to_owned(), *active);
             self.items.push(Item::new(Some(*tab), Rect::new(x + led_w, r.y, w - led_w - s.px(), r.h), kind));
         }
-        self.y += (h + 4) * s;
+        self.y += (h + TAB_ROW_GAP) * s;
     }
 
     /// A row of control `id`, a slider (a [`Kind::Value`]).
@@ -187,8 +195,8 @@ impl Rows {
     /// A row of `knobs` (id, a [`Kind::Value`]), each in one of `slots`
     /// equal slots across the row.
     pub(super) fn knob_bar(&mut self, knobs: Vec<(Id, Kind)>, slots: i32) {
-        for (i, (id, kind)) in knobs.into_iter().enumerate() {
-            self.items.push(Item::new(Some(id), self.slot(i as i32, slots), kind));
+        for (i, (id, kind)) in (0..).zip(knobs) {
+            self.items.push(Item::new(Some(id), self.slot(i, slots), kind));
         }
         self.y += knob_row_h(self.scale) + 4 * self.scale;
     }
@@ -306,26 +314,25 @@ fn card(items: &mut Vec<Item>, area: Rect, (top, bottom): (i32, i32), title: &st
     card_content_top(top, s)
 }
 
-/// The track editor in `area`.
-pub fn track_editor(view: &TrackView, state: &EditorState, area: Rect, scale: Scale) -> TrackEditor {
-    let s = scale;
+/// The sound card's rows in `area`: the sample bar (its analysis, its
+/// envelope with the decay end), then the knob bar.
+fn sound_card(rows: &mut Rows, view: &TrackView, area: Rect) {
+    let s = rows.scale;
     let track = view.track;
-    let sound_top = area.y - CARD_TOP_PAD * s;
-    // The cards go first, under their rows: the sound card's bottom is known
-    // once its rows are placed.
-    let mut cards = Vec::new();
-    let mut rows = Rows { x: area.x, w: area.w, y: card_content_top(sound_top, s), scale: s, items: Vec::new() };
-
     // Sample bar: analysis, envelope with the decay end. Its place is kept
     // without a sample (a synth track), so the rows under it stay put when
     // the sound changes.
     if let Some(bar) = &view.sample {
         rows.items.push(Item::text(area.x, rows.y + 2 * s, fit(&bar.info, area.w, s), theme::text(), s));
     }
-    rows.y += 15 * s;
+    rows.y += SAMPLE_INFO_H * s;
     let (points, overlay) = view.sample.as_ref().map_or((Vec::new(), None), |bar| (bar.envelope.clone(), bar.overlay));
-    rows.items.push(Item::new(None, Rect::new(area.x, rows.y, area.w, 32 * s), Kind::Envelope { points, overlay }));
-    rows.y += 36 * s;
+    rows.items.push(Item::new(
+        None,
+        Rect::new(area.x, rows.y, area.w, ENVELOPE_H * s),
+        Kind::Envelope { points, overlay },
+    ));
+    rows.y += ENVELOPE_ROW_H * s;
 
     // Knob bar: while playing, a setting with an LFO shows the LFO's value.
     let lfo_now = |key: &str| moved_value(&view.lfo, key);
@@ -349,6 +356,19 @@ pub fn track_editor(view: &TrackView, state: &EditorState, area: Rect, scale: Sc
     if track.use_synth {
         grey_out(rows.items[first..].iter_mut().filter(|i| i.id == Some(Id::Decay)));
     }
+}
+
+/// The track editor in `area`.
+pub fn track_editor(view: &TrackView, state: &EditorState, area: Rect, scale: Scale) -> TrackEditor {
+    let s = scale;
+    let track = view.track;
+    let sound_top = area.y - CARD_TOP_PAD * s;
+    // The cards go first, under their rows: the sound card's bottom is known
+    // once its rows are placed.
+    let mut cards = Vec::new();
+    let mut rows = Rows { x: area.x, w: area.w, y: card_content_top(sound_top, s), scale: s, items: Vec::new() };
+
+    sound_card(&mut rows, view, area);
     card(&mut cards, area, (sound_top, rows.y + 2 * s), &view.title, s);
 
     // The main tabs on the metal, as wide as the cards.

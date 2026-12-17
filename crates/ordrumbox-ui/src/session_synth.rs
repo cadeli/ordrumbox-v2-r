@@ -241,7 +241,7 @@ impl Session {
             (modulation != 0.0).then(|| model::number(&edit.draft, path).unwrap_or(0.0) + modulation)
         };
         let keys = self.synth_keys();
-        let first = self.synth_editor.matrix.first;
+        let first = self.synth_editor.matrix.first();
         let built =
             synth_view::build(&edit.draft, (&keys, &edit.key), &layout, (first, &self.synth_editor.folded), &lfo);
         Some((built, layout))

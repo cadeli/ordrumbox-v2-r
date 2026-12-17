@@ -7,7 +7,7 @@
 
 use crate::panel::{Item, Rect};
 use crate::scale::Scale;
-use crate::synth_cells::{ENVELOPE_H, QUIET_H, push_head, push_row};
+use crate::synth_cells::{ENVELOPE_H, QUIET_H, head_width, is_fader, push_head, push_row};
 use crate::synth_fields::field_cells;
 use crate::synth_strip::{self, STRIP_GAP, TITLE_W};
 use crate::synth_view::{Block, Card, HEAD_H, PAD_X, PAD_Y, PLOT_GAP, Plot, Source, is_bypassed};
@@ -166,15 +166,15 @@ fn push_bands<'b>(
     let bands = bands_of(family, strips);
     let mut rows = Vec::new();
     let mut plots = Vec::new();
-    for (bi, strips) in bands.into_iter().enumerate() {
-        let y = top + bi as i32 * (strip_h + STRIP_GAP * s);
+    for (band_index, strips) in (0..).zip(bands) {
+        let y = top + band_index * (strip_h + STRIP_GAP * s);
         let mut next = x;
         let mut placed = Vec::new();
         for (si, &(group, gi)) in strips.iter().enumerate() {
-            let right = push_strip(items, source, family, (group, gi), (next, y), title_w);
+            let right = push_family_strip(items, source, family, (group, gi), (next, y), title_w);
             placed.push((group, next, right));
             next = right + BESIDE_GAP * s;
-            let Some(plot) = family.plot(bi == 0 && si == 0) else { continue };
+            let Some(plot) = family.plot(band_index == 0 && si == 0) else { continue };
             let left = right + PLOT_GAP * s;
             let width = (si + 1 < strips.len()).then_some(CURVE_MIN_W * s);
             next = left + CURVE_MIN_W * s + BESIDE_GAP * s;
@@ -194,14 +194,14 @@ fn bands_of<'a, 'b>(family: Family, strips: &'a [(&'b str, usize)]) -> Vec<&'a [
 /// The width the strips' titles take, left of their controls: the
 /// oscillators', or the longest title's, its power LED included.
 fn title_width(strips: &[(&str, usize)], s: Scale) -> i32 {
-    let widest = strips.iter().map(|(group, _)| crate::synth_cells::head_width(group, s)).max().unwrap_or(0);
+    let widest = strips.iter().map(|(group, _)| head_width(group, s)).max().unwrap_or(0);
     (TITLE_W * s).max(widest + PAD_X * s)
 }
 
 /// Strip `group` (index `gi` of the groups) of `family` at `(x, y)`, its
 /// controls `title_w` right of its head (an envelope's: under it); the x
 /// right of its last control, or of its title.
-fn push_strip(
+fn push_family_strip(
     items: &mut Vec<Item>,
     source: &Source<'_, impl Fn(&str) -> Option<f64>>,
     family: Family,
@@ -216,7 +216,7 @@ fn push_strip(
     let head_right = push_head(items, source.draft, (group, gi), (x, y), s);
     let mut cells = field_cells(source.draft, group, source.fields, source.lfo);
     // The stages (faders) first, so that they line up from strip to strip.
-    cells.sort_by_key(|cell| !crate::synth_cells::is_fader(&cell.kind));
+    cells.sort_by_key(|cell| !is_fader(&cell.kind));
     if family == Family::Envelopes {
         return push_row(items, cells, (x, y + HEAD_H * s), ENVELOPE_H, s).max(head_right);
     }
