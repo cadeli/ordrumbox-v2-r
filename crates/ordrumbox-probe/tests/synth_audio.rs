@@ -16,9 +16,11 @@ use std::sync::Arc;
 use ordrumbox_core::json::{self, Object, Value};
 use ordrumbox_core::num::power_to_db;
 use ordrumbox_core::{Library, Scales};
+use ordrumbox_dsp::synth::Retrigger;
 use ordrumbox_dsp::{SampleBuffer, SynthVoice};
 use ordrumbox_engine::analysis::analyze;
 use ordrumbox_engine::offline::{RenderSetup, render_pattern};
+use ordrumbox_engine::synth_model::set_preset_octave;
 use ordrumbox_engine::synth_preset::{SynthNote, synth_patch};
 use ordrumbox_engine::{SampleBank, SynthPresets, wav};
 use ordrumbox_probe::fft::power_spectrum;
@@ -67,6 +69,22 @@ fn left(preset: &Value, ratio: f64) -> Vec<f64> {
     to_f64(render(preset, &at(ratio, 0.8, GATE)).left())
 }
 
+/// `preset` with the member at dotted `path` set to `value`, making groups
+/// along the way.
+fn setting(mut preset: Value, path: &str, value: Value) -> Value {
+    let parts: Vec<&str> = path.split('.').collect();
+    let (leaf, groups) = parts.split_last().expect("a path");
+    let mut node = preset.as_object_mut().expect("a preset object");
+    for group in groups {
+        if !node.contains_key(group) {
+            node.insert(*group, Value::Object(Object::default()));
+        }
+        node = node.get_mut(group).expect("a group just made").as_object_mut().expect("a group object");
+    }
+    node.insert(*leaf, value);
+    preset
+}
+
 /// The samples of one side, `f64`, as the measures take them.
 fn to_f64(side: &[f32]) -> Vec<f64> {
     side.iter().map(|&s| f64::from(s)).collect()
@@ -91,6 +109,19 @@ fn level(power: &[f64], hz: f64) -> f64 {
 /// Level of harmonic `k` of a note at `ratio`.
 fn harmonic(power: &[f64], ratio: f64, k: usize) -> f64 {
     level(power, C3 * ratio * k as f64)
+}
+
+/// Share of the energy of `samples` in a window from `from` of `frames`,
+/// above `hz` Hz.
+fn share_above_at(samples: &[f64], from: usize, frames: usize, hz: f64) -> f64 {
+    let power = power_spectrum(&samples[from..from + frames], frames);
+    let bin = (hz * frames as f64 / RATE) as usize;
+    power[bin..].iter().sum::<f64>() / power.iter().sum::<f64>()
+}
+
+/// The share of a steady note's energy above `hz` Hz.
+fn share_above(samples: &[f64], hz: f64) -> f64 {
+    share_above_at(samples, STEADY_FROM, WINDOW, hz)
 }
 
 /// The level of `samples` in windows of `seconds`, each at its start.
@@ -297,6 +328,101 @@ fn a_saw_aliases_far_less_than_a_naive_one() {
             "ratio {ratio}: {voice_db:.1} dB off the harmonics, a naive saw {naive_db:.1}"
         );
     }
+}
+
+// ─── Widths, wavetables and the sub-oscillator ──────────────────────────────
+
+/// An oscillator playing `wave` at `width`.
+fn with_width(wave: &str, width: f64) -> Value {
+    setting(tone(wave, OPEN, FLAT), "vco1.width", Value::from(width))
+}
+
+/// Level of harmonic `k` of `wave` at `width`, against its fundamental, dB.
+fn wave_relative(wave: &str, width: f64, k: usize) -> f64 {
+    relative(&spectrum(&left(&with_width(wave, width), 1.0)), k)
+}
+
+#[test]
+fn a_pulse_reads_its_width() {
+    let second = |width| wave_relative("square", width, 2);
+    assert!(second(0.5) < -50.0, "a square has no second harmonic: {} dB", second(0.5));
+    assert!(second(0.25) > -10.0, "a quarter pulse has one: {} dB", second(0.25));
+    let fourth = |width| wave_relative("square", width, 4);
+    assert!(fourth(0.25) < -50.0, "a quarter pulse has no fourth: {} dB", fourth(0.25));
+    assert!(fourth(0.1) > -10.0, "a tenth pulse has one: {} dB", fourth(0.1));
+}
+
+#[test]
+fn fold_warp_and_skew_read_their_width() {
+    let fold = |width| share_above(&left(&with_width("fold", width), 1.0), 500.0);
+    let (narrow, middle, wide) = (fold(0.1), fold(0.5), fold(0.9));
+    assert!(narrow < 0.005, "a narrow fold: {narrow:.4}");
+    assert!(middle > narrow * 10.0 && wide > middle * 2.0, "fold widths: {narrow:.4}, {middle:.4}, {wide:.4}");
+
+    let warp = |width| share_above(&left(&with_width("warp", width), 1.0), 500.0);
+    assert!(warp(0.5) < 0.001, "a half warp is a sine: {:.4}", warp(0.5));
+    assert!(warp(0.1) > 0.01, "a narrow warp is bright: {:.4}", warp(0.1));
+    assert!(wave_relative("warp", 0.5, 2) < -50.0 && wave_relative("warp", 0.1, 2) > -20.0);
+
+    let skew = |width| share_above(&left(&with_width("skew", width), 1.0), 500.0);
+    assert!(wave_relative("skew", 0.5, 2) < -50.0, "a half skew is a triangle");
+    assert!(skew(0.1) > skew(0.5) * 5.0, "skew widths: {:.4}, {:.4}", skew(0.1), skew(0.5));
+}
+
+const WAVETABLES: [&str; 11] =
+    ["vowel", "organ", "resonant", "metal", "digital", "hardsync", "crash", "cowbell", "tom", "hitom", "ride"];
+
+#[test]
+fn every_wavetable_reads_its_width() {
+    for wave in WAVETABLES {
+        let profile = |width: f64| {
+            let samples = left(&with_width(wave, width), 1.0);
+            let power = spectrum(&samples);
+            let loudness = rms(&samples[STEADY_FROM..STEADY_FROM + WINDOW]);
+            let harmonics: [f64; 6] = std::array::from_fn(|i| harmonic(&power, 1.0, i + 1) - harmonic(&power, 1.0, 1));
+            (loudness, harmonics)
+        };
+        let (narrow_rms, narrow) = profile(0.1);
+        let (wide_rms, wide) = profile(0.9);
+        assert!(narrow_rms > 0.01 && wide_rms > 0.01, "{wave}: silent at a width ({narrow_rms}, {wide_rms})");
+        let change = narrow.iter().zip(wide).map(|(a, b)| (a - b).abs()).fold(0.0, f64::max);
+        assert!(change > 2.0, "{wave}: width 0.1 and 0.9 differ by only {change:.1} dB");
+
+        let (_, middle) = profile(0.5);
+        let strongest = middle[1..].iter().copied().fold(f64::NEG_INFINITY, f64::max);
+        assert!(strongest > -35.0, "{wave}: a sine at width 0.5 (strongest harmonic {strongest:.1} dB)");
+    }
+}
+
+/// A sine oscillator off, its sub-oscillator playing `wave` alone.
+fn sub_preset(wave: &str) -> Value {
+    let text = format!(
+        r#"{{"masterVolume":1,"vco1":{{"gain":0,"wave":"sine","subWave":"{wave}"}},"vco2":{{"gain":0}},"vco3":{{"gain":0}},"subGain":1,{OPEN}{FLAT}}}"#
+    );
+    json::parse(&text).unwrap_or_else(|e| panic!("{e}: {text}"))
+}
+
+/// Level of sub-oscillator harmonic `k` against its fundamental (C3 / 2), dB.
+fn sub_relative(power: &[f64], k: usize) -> f64 {
+    level(power, C3 / 2.0 * k as f64) - level(power, C3 / 2.0)
+}
+
+#[test]
+fn the_sub_oscillator_plays_its_wave_an_octave_below() {
+    let sine = spectrum(&left(&sub_preset("sine"), 1.0));
+    let triangle = spectrum(&left(&sub_preset("triangle"), 1.0));
+    let square = spectrum(&left(&sub_preset("square"), 1.0));
+    for (wave, power) in [("sine", &sine), ("triangle", &triangle), ("square", &square)] {
+        let fundamental = level(power, C3 / 2.0);
+        assert!(fundamental > -20.0, "{wave}: sub fundamental {fundamental:.1} dB");
+        let even = sub_relative(power, 2);
+        assert!(even < -50.0, "{wave}: even harmonic {even:.1} dB");
+    }
+    let odd = |power: &[f64], k: usize| sub_relative(power, k);
+    assert!(odd(&sine, 3) < -50.0 && odd(&sine, 5) < -50.0, "a sine sub has no odd harmonics");
+    assert!((odd(&triangle, 3) + 19.1).abs() < 4.0, "triangle third harmonic: {} dB", odd(&triangle, 3));
+    assert!((odd(&square, 3) + 9.5).abs() < 4.0, "square third harmonic: {} dB", odd(&square, 3));
+    assert!(odd(&square, 5) > odd(&triangle, 5) + 5.0, "a square sub is brighter than a triangle one");
 }
 
 // ─── Filter ──────────────────────────────────────────────────────────────────
@@ -533,6 +659,183 @@ fn the_random_source_is_drawn_again_for_each_note() {
     assert!(matches!(difference, Repeat::Differs(d) if d > -30.0), "two notes differ by {difference:?}");
 }
 
+// ─── The BASS panel and its presets ─────────────────────────────────────────
+
+/// A sawtooth bass an octave down through a 24 dB/oct lowpass, its filter
+/// envelope off and its amplitude envelope held.
+fn bass() -> Value {
+    let text = r#"{
+        "masterVolume":0.8,
+        "vco1":{"gain":0.8,"wave":"sawtooth","octave":-1,"detune":0},
+        "vco2":{"gain":0,"wave":"sine","octave":-1,"detune":0},
+        "vco3":{"gain":0,"wave":"sine","octave":-2,"detune":0},
+        "subGain":0,"noise":{"mix":0},
+        "filter":{"type":"lowpass","freq":300,"Q":1.2,"drive":0,"slope":24},
+        "filterEnv":{"filterEnvelopeAmount":0,"curve":"octaves","attack":0.003,"decay":0.2,"sustain":1,"release":0.05},
+        "envelope":{"attack":0.003,"decay":0.2,"sustain":0.8,"release":0.05},
+        "voice":{"mode":"mono","glide":0,"accent":0}
+    }"#;
+    json::parse(text).unwrap_or_else(|e| panic!("{e}: {text}"))
+}
+
+fn steady_spectrum(preset: &Value) -> Vec<f64> {
+    spectrum(&left(preset, 1.0))
+}
+
+/// Level of bass harmonic `k` (fundamental C3 / 2), dB.
+fn bass_harmonic(power: &[f64], k: usize) -> f64 {
+    level(power, C3 / 2.0 * k as f64)
+}
+
+/// Level of bass harmonic `k` against the fundamental, dB.
+fn bass_relative(power: &[f64], k: usize) -> f64 {
+    bass_harmonic(power, k) - bass_harmonic(power, 1)
+}
+
+#[test]
+fn the_bass_octave_setting_moves_the_preset_an_octave() {
+    let presets = factory_presets();
+    let analog = preset_of(&presets, "BASS_ANALOG");
+    assert_pitch(&analog, 1.0, C3 / 2.0, "BASS_ANALOG");
+    let mut draft = analog.as_object().expect("a preset object").clone();
+    assert!(set_preset_octave(&mut draft, 0.0));
+    assert_pitch(&Value::Object(draft), 1.0, C3, "BASS_ANALOG an octave up");
+}
+
+#[test]
+fn the_bass_cutoff_and_resonance_shape_the_sound() {
+    let tenth = |preset: &Value| bass_harmonic(&steady_spectrum(preset), 10);
+    let (dark, bright) = (bass(), setting(bass(), "filter.freq", Value::from(900.0)));
+    assert!(
+        tenth(&bright) > tenth(&dark) + 15.0,
+        "cutoff 900 Hz tenth harmonic {:.1} dB against cutoff 300 Hz {:.1} dB",
+        tenth(&bright),
+        tenth(&dark)
+    );
+
+    let cutoff = C3 / 2.0 * 5.0;
+    let resonant = |q: f64| {
+        let preset = setting(setting(bass(), "filter.freq", Value::from(cutoff)), "filter.Q", Value::from(q));
+        let power = steady_spectrum(&preset);
+        (bass_harmonic(&power, 5), bass_harmonic(&power, 1))
+    };
+    let (quiet_fifth, quiet_fundamental) = resonant(0.7);
+    let (strong_fifth, strong_fundamental) = resonant(8.0);
+    assert!(strong_fifth > quiet_fifth + 12.0, "Q: fifth harmonic {strong_fifth:.1} dB against {quiet_fifth:.1} dB");
+    assert!(
+        (strong_fundamental - quiet_fundamental).abs() < 3.0,
+        "Q moves the fundamental by {:.1} dB",
+        strong_fundamental - quiet_fundamental
+    );
+}
+
+#[test]
+fn the_filter_envelope_curve_chooses_octaves_or_linear() {
+    let with_curve = |curve: &str| {
+        let preset = setting(bass(), "filterEnv.filterEnvelopeAmount", Value::from(0.25));
+        let preset = setting(preset, "filterEnv.curve", Value::from(curve));
+        share_above(&left(&preset, 1.0), 800.0)
+    };
+    let closed = share_above(&left(&bass(), 1.0), 800.0);
+    let (octaves, linear) = (with_curve("octaves"), with_curve("linear"));
+    assert!(octaves > closed + 0.003, "env amount 0.25 in octaves: {octaves:.4} against {closed:.4} without it");
+    assert!(linear > octaves * 2.0, "linear {linear:.4} against octaves {octaves:.4}");
+}
+
+#[test]
+fn the_filter_envelope_decay_closes_the_filter() {
+    let decayed = |decay: f64| {
+        let preset = setting(bass(), "filterEnv.filterEnvelopeAmount", Value::from(0.8));
+        let preset = setting(preset, "filterEnv.sustain", Value::from(0.0));
+        let preset = setting(preset, "filterEnv.decay", Value::from(decay));
+        let samples = left(&preset, 1.0);
+        (share_above_at(&samples, 480, 2_048, 500.0), share_above_at(&samples, 9_600, 4_096, 500.0))
+    };
+    let (short_early, short_mid) = decayed(0.04);
+    let (long_early, long_mid) = decayed(0.5);
+    assert!(long_early > short_early * 5.0, "early: long {long_early:.4}, short {short_early:.4}");
+    assert!(long_mid > short_mid * 5.0, "later: long {long_mid:.4}, short {short_mid:.4}");
+}
+
+#[test]
+fn the_bass_drive_adds_harmonics_without_blowing_up() {
+    let driven = |drive: f64| {
+        let preset = setting(bass(), "filter.drive", Value::from(drive));
+        let samples = left(&preset, 1.0);
+        let power = spectrum(&samples);
+        (bass_relative(&power, 10), rms(&samples[STEADY_FROM..STEADY_FROM + WINDOW]))
+    };
+    let (clean_harmonic, clean_rms) = driven(0.0);
+    let (driven_harmonic, driven_rms) = driven(1.0);
+    assert!(
+        driven_harmonic > clean_harmonic + 8.0,
+        "drive: tenth harmonic {driven_harmonic:.1} dB against {clean_harmonic:.1} dB"
+    );
+    assert!(
+        driven_rms > clean_rms * 0.9 && driven_rms < clean_rms * 1.6,
+        "drive: rms {driven_rms:.4} against {clean_rms:.4}"
+    );
+}
+
+#[test]
+fn the_bass_accent_opens_the_filter_and_raises_the_level() {
+    let accented = |accent: f64| {
+        let preset = setting(bass(), "filter.freq", Value::from(250.0));
+        let preset = setting(preset, "filterEnv.filterEnvelopeAmount", Value::from(0.1));
+        let preset = setting(preset, "voice.accent", Value::from(accent));
+        let samples = to_f64(render(&preset, &at(1.0, 0.9, GATE)).left());
+        let power = spectrum(&samples);
+        (rms(&samples[STEADY_FROM..STEADY_FROM + WINDOW]), share_above(&samples, 600.0), bass_relative(&power, 10))
+    };
+    let (plain_rms, plain_bright, plain_tenth) = accented(0.0);
+    let (hit_rms, hit_bright, hit_tenth) = accented(1.0);
+    assert!(hit_rms > plain_rms * 1.25, "accent: rms {hit_rms:.4} against {plain_rms:.4}");
+    assert!(
+        hit_bright > plain_bright * 10.0 && hit_bright > 0.02,
+        "accent: bright share {hit_bright:.4} against {plain_bright:.4}"
+    );
+    assert!(hit_tenth > plain_tenth + 10.0, "accent: tenth harmonic {hit_tenth:.1} dB against {plain_tenth:.1} dB");
+}
+
+#[test]
+fn the_bass_glide_slides_from_the_previous_note() {
+    let note = |ratio: f64| SynthNote { ratio, velocity: 0.8, pan: 0.0, bpm: 120.0 };
+    let base =
+        setting(setting(tone("sine", OPEN, FLAT), "voice.mode", Value::from("mono")), "voice.glide", Value::from(0.0));
+    let pitch_after = |glide: f64| {
+        let preset = setting(base.clone(), "voice.glide", Value::from(glide));
+        let mut voice = SynthVoice::default();
+        voice.start(&synth_patch(&preset, note(0.5)), 0, 0.0, 1);
+        let (mut first_left, mut first_right) = (vec![0.0f32; 4_800], vec![0.0f32; 4_800]);
+        voice.render(RATE as f32, 0, &[], &mut first_left, &mut first_right);
+        voice.retrigger(&synth_patch(&preset, note(1.0)), 0.1, 2, Retrigger::Glide);
+        let (mut left, mut right) = (vec![0.0f32; 9_600], vec![0.0f32; 9_600]);
+        voice.render(RATE as f32, 4_800, &[], &mut left, &mut right);
+        let samples = to_f64(&left);
+        let periods = cycles(&samples);
+        (periods.first().expect("a first cycle").1, periods.last().expect("a last cycle").1)
+    };
+    let (glided_first, glided_last) = pitch_after(0.1);
+    assert!(glided_first < 115.0, "a glide starts between 65 and 131 Hz: {glided_first:.1} Hz first");
+    assert!(
+        glided_last > 128.0 && glided_last > glided_first + 15.0,
+        "a glide ends at the new pitch: {glided_last:.1} Hz"
+    );
+    let (instant_first, _) = pitch_after(0.0);
+    assert!(instant_first > 128.0, "without glide it starts at the new pitch: {instant_first:.1} Hz");
+}
+
+#[test]
+fn the_bass_fm_amount_adds_sidebands() {
+    let fm = preset_of(&factory_presets(), "BASS_FM");
+    let second = |amount: f64| {
+        let power = steady_spectrum(&setting(fm.clone(), "fm.amount", Value::from(amount)));
+        bass_relative(&power, 2)
+    };
+    let (clean, modulated) = (second(0.0), second(0.12));
+    assert!(modulated > clean + 15.0, "FM second harmonic {modulated:.1} dB, dry {clean:.1} dB");
+}
+
 // ─── The whole chain ─────────────────────────────────────────────────────────
 
 /// A pattern with a synth track, rendered as an export renders it (the
@@ -608,10 +911,7 @@ fn without_matrix(mut preset: Value) -> Value {
 /// The share of a steady note's energy above 800 Hz.
 fn brightness(preset: &Value, velocity: f64) -> f64 {
     let note = render(preset, &at(0.5, velocity, GATE));
-    let samples = to_f64(note.left());
-    let power = spectrum(&samples);
-    let from = (800.0 * WINDOW as f64 / RATE) as usize;
-    power[from..].iter().sum::<f64>() / power.iter().sum::<f64>()
+    share_above(&to_f64(note.left()), 800.0)
 }
 
 #[test]
