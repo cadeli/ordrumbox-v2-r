@@ -251,6 +251,9 @@ pub enum Id {
     RollMenu,
     // Grid.
     TrackVolume(usize),
+    /// A row's mark of effect `i` of `editors::FX_DEFS`, under its volume
+    /// slider: only hovered, for its tooltip (a press there is the slider's).
+    TrackFx(usize, u8),
     /// The right-click menu of the lane under the grid.
     LaneMenu,
     /// The list that picks the lane under the grid: a value is an index in

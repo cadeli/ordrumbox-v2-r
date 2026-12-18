@@ -12,6 +12,7 @@ use ordrumbox_core::num::non_negative;
 use ordrumbox_core::{Pattern, Track};
 use ordrumbox_logic::block::{BEAT_UNITS, Zone};
 
+mod fx_marks;
 mod lane;
 mod rows;
 use lane::LANE_GAP;
@@ -27,6 +28,9 @@ pub enum Spot {
     /// The lock switch of a track, under its solo box.
     Lock(usize),
     Name(usize),
+    /// The track's list row around its name and controls: the volume
+    /// slider's column and the gaps between them.
+    Row(usize),
     Cell {
         track: usize,
         beat: i32,
@@ -55,6 +59,8 @@ const BOX_GAP: i32 = 3;
 
 /// The tallest volume slider of a row, per scale unit.
 const VOLUME_HEIGHT: i32 = 14;
+/// How far left of the rows a row's VU stripe starts, in the grid's margin.
+const VU_STRIPE_INSET: i32 = 8;
 
 /// The left edge of the grid's steps; and the name's, the volume slider's.
 /// The switch boxes get the room of the biggest, whatever the rows' height,
@@ -370,7 +376,13 @@ impl Layout {
         let x = x.clamp(self.grid_left, self.grid_left + self.grid_width - 1);
         match self.spot_at(pattern, x, y)? {
             Spot::Cell { track, beat, step } => Some((track, beat, step)),
-            Spot::Mute(_) | Spot::Solo(_) | Spot::Auto(_) | Spot::Lock(_) | Spot::Name(_) | Spot::AddTrack => None,
+            Spot::Mute(_)
+            | Spot::Solo(_)
+            | Spot::Auto(_)
+            | Spot::Lock(_)
+            | Spot::Name(_)
+            | Spot::Row(_)
+            | Spot::AddTrack => None,
         }
     }
 
@@ -392,6 +404,11 @@ impl Layout {
         let y = self.row_top(self.rows().end) + ADD_TRACK_GAP * self.scale;
         let w = self.volume_x + VOLUME_WIDTH * self.scale - self.left;
         Rect::new(self.left, y, w, ADD_TRACK_HEIGHT * self.scale)
+    }
+
+    /// The left edge of the rows' VU stripes, the leftmost part of a row.
+    pub(super) fn vu_stripe_x(&self) -> i32 {
+        self.left - VU_STRIPE_INSET * self.scale
     }
 
     /// The name (and sound) of row `track`.
@@ -430,7 +447,7 @@ impl Layout {
 
     /// What is at `(x, y)`.
     pub fn spot_at(&self, pattern: &Pattern, x: i32, y: i32) -> Option<Spot> {
-        if y < self.top || x < self.left {
+        if y < self.top || x < self.vu_stripe_x() {
             return None;
         }
         if self.add_track_rect().contains(x, y) {
@@ -441,7 +458,8 @@ impl Layout {
             return Some(b.spot(track));
         }
         if x < self.grid_left {
-            return (x >= self.name_x && x < self.volume_x).then_some(Spot::Name(track));
+            let on_name = x >= self.name_x && x < self.volume_x;
+            return Some(if on_name { Spot::Name(track) } else { Spot::Row(track) });
         }
         let steps_per_beat = pattern.tracks.get(track)?.steps_per_beat();
         // The step whose cell holds `x`: the cast drops the fraction.

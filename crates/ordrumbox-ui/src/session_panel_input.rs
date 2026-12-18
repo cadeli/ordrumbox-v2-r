@@ -55,6 +55,11 @@ impl Session {
             return layout.right > 0 && x >= width - layout.right;
         };
         let Some(id) = item.id else { return false };
+        if let Id::TrackVolume(t) = id
+            && self.is_grid_shown()
+        {
+            self.select_track(t);
+        }
         if button == Button::Right {
             // A knob or a slider: its menu (type a value, its default, copy,
             // paste). The other widgets have no menu of their own.

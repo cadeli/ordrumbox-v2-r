@@ -106,22 +106,26 @@ pub(super) fn draw_grid(canvas: &mut Canvas, pattern: &Pattern, view: &View, lay
     }
 }
 
-/// A mark of an effect under a row's volume slider, its gap to the next, and
-/// its gap under the slider's centre (the handle reaches 4 under it).
-pub(super) const FX_MARK: (i32, i32) = (5, 2);
-pub(super) const FX_MARK_GAP: i32 = 2;
-pub(super) const FX_MARK_TOP: i32 = 5;
+/// Whether track `index` is the focused track: the cursor's.
+fn focused_track(view: &View, index: usize) -> bool {
+    view.cursor.is_some_and(|c| c.track == index)
+}
 
-/// Row `i` of the grid: its focus band, VU stripe, switch boxes, name
-/// and sound, the marks of its effects, then its steps.
+/// The band behind the focused track: the whole row, its steps included.
+fn focus_band(layout: &Layout, y: i32) -> Rect {
+    let scale = layout.scale;
+    let right = layout.grid_left + layout.grid_width;
+    Rect::new(layout.left - 4 * scale, y, right - layout.left + 4 * scale, layout.row - scale.px())
+}
+
+/// Row `i` of the grid: its focus band and frame, VU stripe, switch boxes,
+/// name and sound, the marks of its effects, then its steps.
 fn draw_track_row(canvas: &mut Canvas, track: &Track, i: usize, view: &View, layout: &Layout) {
     let scale = layout.scale;
     let y = layout.row_top(i);
-    let focused = view.cursor.is_some_and(|c| c.track == i);
-    if focused {
-        // The whole row, its steps included.
-        let right = layout.grid_left + layout.grid_width;
-        let band = Rect::new(layout.left - 4 * scale, y, right - layout.left + 4 * scale, layout.row - scale.px());
+    let focused = focused_track(view, i);
+    let band = focused.then(|| focus_band(layout, y));
+    if let Some(band) = band {
         canvas.fill_rect(band.x, band.y, band.w, band.h, theme::selected_row());
     }
     draw_vu_stripe(canvas, i, y, view, layout);
@@ -138,21 +142,20 @@ fn draw_track_row(canvas: &mut Canvas, track: &Track, i: usize, view: &View, lay
     draw_track_name(canvas, track, i, y, color, view, layout);
     draw_fx_marks(canvas, track, i, layout);
     draw_track_steps(canvas, track, i, view, layout);
+    if let Some(band) = band {
+        // The list's part of the row, framed where the user is.
+        let list = Rect::new(band.x, band.y, (layout.grid_left - scale.px() - band.x).max(0), band.h);
+        stroke(canvas, list, (2 * scale).max(1), theme::ACCENT);
+    }
 }
 
 /// Under the volume slider's handle, a mark per effect of the track editor's
 /// FX tab, in its order, lit when the effect is on (dim when off, so they never
 /// move); left out of a row too short for them.
 pub(super) fn draw_fx_marks(canvas: &mut Canvas, track: &Track, i: usize, layout: &Layout) {
-    let s = layout.scale;
-    let slider = layout.volume_rect(i);
-    let (w, h, step) = (FX_MARK.0 * s, FX_MARK.1 * s, (FX_MARK.0 + FX_MARK_GAP) * s);
-    let y = slider.y + slider.h / 2 + FX_MARK_TOP * s;
-    if y + h > layout.row_top(i) + layout.row - s.px() {
-        return;
-    }
-    for (x, on) in (slider.x..).step_by(usize::try_from(step).unwrap_or(1).max(1)).zip(editors::fx_lit(track)) {
-        canvas.fill_rect(x, y, w, h, if on { theme::LIVE } else { theme::line() });
+    for (effect, on) in editors::fx_lit(track).into_iter().enumerate() {
+        let Some(mark) = layout.fx_mark_rect(i, effect) else { return };
+        canvas.fill_rect(mark.x, mark.y, mark.w, mark.h, if on { theme::LIVE } else { theme::line() });
     }
 }
 
@@ -168,7 +171,7 @@ const NAME_HIGHLIGHT_HEIGHT: i32 = 12;
 /// The track's VU meter stripe (level from the audio engine).
 fn draw_vu_stripe(canvas: &mut Canvas, i: usize, y: i32, view: &View, layout: &Layout) {
     let gap = layout.scale.px();
-    let stripe_x = layout.left - 8 * layout.scale;
+    let stripe_x = layout.vu_stripe_x();
     let stripe_w = 3 * layout.scale;
     let stripe_top = y + gap;
     let stripe_h = layout.row - 3 * gap;
@@ -427,6 +430,7 @@ fn loop_ghosts<'a>(track: &'a Track, grid: &TrackSteps) -> Vec<(i64, &'a Note)> 
 pub(super) fn draw_track_steps(canvas: &mut Canvas, track: &Track, index: usize, view: &View, layout: &Layout) {
     let grid = TrackSteps::new(track, index, layout);
     let gap = grid.gap();
+    let focused = focused_track(view, index);
     let by_step = notes_by_step(track, &grid);
     let ghosts = sub_note_ghosts(track, &grid);
     let loop_ghosts = loop_ghosts(track, &grid);
@@ -434,7 +438,9 @@ pub(super) fn draw_track_steps(canvas: &mut Canvas, track: &Track, index: usize,
         let step = step as i64;
         let cell = grid.cell(step);
         let is_beat = step % i64::from(grid.steps_per_beat) == 0;
-        canvas.fill_rect(cell.x, cell.y, cell.w, cell.h, if is_beat { theme::cell_beat() } else { theme::cell() });
+        let base = if is_beat { theme::cell_beat() } else { theme::cell() };
+        let base = if focused { theme::mix(base, theme::selected_row(), 0.6) } else { base };
+        canvas.fill_rect(cell.x, cell.y, cell.w, cell.h, base);
         for (i, note) in notes.iter().filter_map(|&n| track.notes.get(n)).enumerate() {
             let slice = note_slice(cell, i, notes.len(), gap);
             draw_note_cell(canvas, slice, note, gap);

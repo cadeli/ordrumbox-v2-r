@@ -113,3 +113,49 @@ fn the_zone_moves_by_its_icon_and_resizes_by_its_edges() {
     s.undo();
     assert_eq!((notes(&s, 0).len(), notes(&s, 1).len()), (3, 0));
 }
+
+#[test]
+fn a_press_on_an_empty_step_selects_its_track_before_the_note_is_added() {
+    let mut s = session();
+    let (x, y) = cell(&s, 1, 1, 0).center();
+    assert!(s.grid_press(SIZE, x, y));
+    assert_eq!(s.selection.cursor, Some(StepAt { track: 1, beat: 1, step: 0 }));
+    assert_eq!(s.selection.note_focus, Some(NoteFocus::Step { track: 1, beat: 1, step: 0 }));
+    assert_eq!(s.selection.selected, None, "nothing selected before the release");
+    assert_eq!(s.editor_track(), Some(1), "the track is selected at the press");
+    assert!(notes(&s, 1).is_empty(), "the note is added on the release");
+    s.mouse_up();
+    assert_eq!(s.selection.selected, Some((1, 0)));
+}
+
+#[test]
+fn a_click_on_a_note_selects_its_track() {
+    let mut s = session();
+    s.click(Spot::Name(1));
+    assert_eq!(s.editor_track(), Some(1));
+    let (x, y) = cell(&s, 0, 1, 0).center();
+    click(&mut s, (x, y));
+    assert_eq!(s.selection.cursor, Some(StepAt { track: 0, beat: 1, step: 0 }));
+    assert_eq!(s.selection.note_focus, Some(NoteFocus::Step { track: 0, beat: 1, step: 0 }));
+    assert!(s.selection.selected.is_some_and(|(t, _)| t == 0));
+    assert_eq!(s.editor_track(), Some(0));
+}
+
+#[test]
+fn a_press_on_a_zone_grip_selects_the_track_under_it() {
+    let mut s = session();
+    let (from, to) = (cell(&s, 0, 1, 0).center(), cell(&s, 0, 1, 1).center());
+    assert!(s.grid_shift_press(SIZE, from.0, from.1));
+    s.mouse_move(SIZE, to.0, to.1, true);
+    s.mouse_up();
+    let zone = s.selection.zone.expect("a zone");
+    let rect = s.grid_layout(SIZE).unwrap().zone_rect(&zone).unwrap();
+    s.selection.cursor = Some(StepAt { track: 1, beat: 0, step: 0 });
+    assert_eq!(s.editor_track(), Some(1));
+    assert!(s.grid_press(SIZE, rect.x, rect.y), "the move icon of the zone");
+    assert_eq!(s.selection.cursor.map(|c| c.track), Some(0));
+    assert_eq!(s.editor_track(), Some(0));
+    assert!(matches!(s.selection.note_focus, Some(NoteFocus::Step { track: 0, .. })));
+    s.mouse_up();
+    assert_eq!((notes(&s, 0).len(), notes(&s, 1).len()), (3, 0), "a click of a grip edits nothing");
+}

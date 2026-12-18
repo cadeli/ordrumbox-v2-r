@@ -122,8 +122,10 @@ impl Session {
         if let (Some(grip), Some(zone)) = (self.grid_grip_at(size, x, y), self.selection.zone) {
             let (Some(pattern), Some(layout)) = (self.pattern(), self.grid_layout(size)) else { return false };
             let Some((track, beat, step)) = layout.nearest_cell(pattern, x, y) else { return false };
+            let at = StepAt { track, beat, step };
             let grab = if grip == Grip::Move { Grab::Zone(zone) } else { Grab::Edge(grip, zone) };
-            self.hold_cell(grab, StepAt { track, beat, step }, (x, y));
+            self.select_cell(at, None);
+            self.hold_cell(grab, at, (x, y));
             return true;
         }
         let Some(Spot::Cell { track, beat, step }) = self.grid_spot_at(size, x, y) else { return false };

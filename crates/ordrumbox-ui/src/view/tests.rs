@@ -1,5 +1,5 @@
 use super::body::{MIN_STATUS_LINES, NOTE_GAP};
-use super::grid::{FX_MARK, FX_MARK_GAP, FX_MARK_TOP, draw_fx_marks, draw_note_cell};
+use super::grid::{draw_fx_marks, draw_grid, draw_note_cell};
 use super::kit::{draw_kit, kit_counts};
 use super::layout::{COMPACT_ROWS, MAX_LANE, RULER_HEIGHT};
 use super::*;
@@ -442,9 +442,12 @@ fn spots_match_the_drawing() {
     let (mute, auto) = (layout.box_rect(2, TrackBox::Mute), layout.box_rect(2, TrackBox::Auto));
     assert!(auto.x == mute.x && auto.y > mute.bottom(), "auto under mute");
     assert_eq!(layout.spot_at(pattern, layout.name_x + 2, y), Some(Spot::Name(2)));
-    assert_eq!(layout.spot_at(pattern, layout.volume_x + 2, y), None);
+    assert_eq!(layout.spot_at(pattern, layout.volume_x + 2, y), Some(Spot::Row(2)));
     assert!(layout.volume_rect(2).contains(layout.volume_x + 2, y));
-    assert_eq!(layout.spot_at(pattern, layout.grid_left - 1, y), None);
+    assert_eq!(layout.spot_at(pattern, layout.grid_left - 1, y), Some(Spot::Row(2)), "around the slider");
+    assert_eq!(layout.spot_at(pattern, layout.left + 1, layout.row_top(2)), Some(Spot::Row(2)), "around the boxes");
+    assert_eq!(layout.spot_at(pattern, layout.left - 2, y), Some(Spot::Row(2)), "the VU stripe");
+    assert_eq!(layout.spot_at(pattern, layout.left - 9, y), None, "the margin outside the stripe");
     assert_eq!(layout.spot_at(pattern, layout.grid_left, y), Some(Spot::Cell { track: 2, beat: 0, step: 0 }));
     // Track H: 2 steps per beat; the middle of beat 1's second step.
     let x = layout.step_x(3, 2) + 2;
@@ -467,15 +470,85 @@ fn a_row_marks_its_effects_under_its_volume_lit_when_on() {
     for (i, track) in pattern.tracks.iter().enumerate() {
         draw_fx_marks(&mut canvas, track, i, &layout);
     }
-    let comp = crate::editors::FX_DEFS.iter().position(|fx| fx.key == "compMix").unwrap() as i32;
-    let mark = |i: usize, fx: i32| {
-        let slider = layout.volume_rect(i);
-        let x = slider.x + fx * (FX_MARK.0 + FX_MARK_GAP) + FX_MARK.0 / 2;
-        let y = slider.y + slider.h / 2 + FX_MARK_TOP;
-        assert!(y + 2 <= layout.row_top(i) + layout.row, "in its row");
-        pixels[(y * width + x) as usize]
+    let comp = crate::editors::FX_DEFS.iter().position(|fx| fx.key == "compMix").unwrap();
+    let mark = |i: usize, fx: usize| {
+        let r = layout.fx_mark_rect(i, fx).unwrap();
+        assert!(r.y > layout.volume_rect(i).center().1, "under the slider's centre");
+        assert!(r.bottom() <= layout.row_top(i) + layout.row, "in its row");
+        pixels[(r.y * width + r.x + r.w / 2) as usize]
     };
     assert_eq!(mark(0, comp), crate::theme::LIVE);
     assert_eq!(mark(0, 0), crate::theme::line(), "the reverb is off");
     assert_eq!(mark(1, comp), crate::theme::line());
+}
+
+#[test]
+fn the_mouse_finds_each_effect_mark_of_a_row_and_nothing_beside_them() {
+    let library = library();
+    let pattern = library.patterns.first().unwrap();
+    let layout = Layout::new(1024, 640, Scale::ONE, pattern, 0, BeatWindow::default(), None);
+    for effect in 0..crate::editors::FX_COUNT {
+        let mark = layout.fx_mark_rect(0, effect).unwrap();
+        let (x, y) = mark.center();
+        assert_eq!(layout.fx_mark_at(0, x, y), Some((effect, mark)));
+    }
+    let slider = layout.volume_rect(0);
+    assert_eq!(layout.fx_mark_at(0, slider.x, slider.y), None, "the slider's top is its own");
+    let last = layout.fx_mark_rect(0, crate::editors::FX_COUNT - 1).unwrap();
+    assert_eq!(layout.fx_mark_at(0, last.right() + 4, last.y), None, "past the last mark");
+}
+
+#[test]
+fn the_focused_track_stands_out_in_the_list_and_its_steps() {
+    let library = library();
+    let pattern = library.patterns.first().unwrap();
+    let layout = Layout::new(1024, 640, Scale::ONE, pattern, 0, BeatWindow::default(), None);
+    let (width, height) = (1024usize, 640usize);
+    let draw_at = |track: usize| {
+        let mut pixels = vec![0; width * height];
+        let mut canvas = Canvas::new(&mut pixels, width, height);
+        let view = View {
+            pattern: Some(pattern),
+            playhead: None,
+            song: None,
+            main: MainView::Grid,
+            sounds: Vec::new(),
+            right: 0,
+            grid: GridPlace::default(),
+            note_drop: None,
+            ruler_marks: crate::pattern_ruler::RulerMarks::default(),
+            note_editor: false,
+            lane: (None, 0),
+            levels: Vec::new(),
+            track_drop: None,
+            live_muted: 0,
+            switches: Vec::new(),
+            switches_taken_back: Vec::new(),
+            hint: None,
+            hovered_track: None,
+            cursor: Some(StepAt { track, beat: 0, step: 0 }),
+            selected: None,
+            zone: None,
+            message: "",
+            status: &[],
+        };
+        draw_grid(&mut canvas, pattern, &view, &layout);
+        pixels
+    };
+    let focused_first = draw_at(0);
+    let focused_second = draw_at(1);
+    let frame_x = (layout.left - 4 * Scale::ONE) as usize;
+    let row_y = |i: usize| usize::try_from(layout.row_top(i) + layout.row / 2).unwrap();
+    assert_eq!(focused_first[row_y(0) * width + frame_x], theme::ACCENT, "the focused list framed");
+    assert_ne!(focused_first[row_y(1) * width + frame_x], theme::ACCENT, "the other list not framed");
+    assert_eq!(focused_second[row_y(1) * width + frame_x], theme::ACCENT);
+    // An empty step of the focused track is shaded with the selected row.
+    let cell = layout.cell_rect(1, 0, 1, &pattern.tracks[1]).unwrap();
+    let px = usize::try_from(cell.y + cell.h / 2).unwrap() * width + usize::try_from(cell.x + cell.w / 2).unwrap();
+    assert_ne!(focused_first[px], focused_second[px], "the focused track's steps are shaded");
+    assert_eq!(
+        focused_second[px],
+        theme::mix(theme::cell(), theme::selected_row(), 0.6),
+        "the steps keep the selected ground"
+    );
 }

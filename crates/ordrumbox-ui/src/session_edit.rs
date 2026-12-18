@@ -37,25 +37,45 @@ impl Session {
 
     pub fn click(&mut self, spot: Spot) {
         match spot {
-            Spot::Mute(t) => self.switch_track(t, Switch::Mute),
-            Spot::Solo(t) => self.switch_track(t, Switch::Solo),
-            Spot::Auto(t) => self.toggle_track_state(Some(t), TrackState::Auto),
-            Spot::Lock(t) => self.toggle_track_state(Some(t), TrackState::Locked),
+            Spot::Mute(t) => {
+                self.select_track(t);
+                self.switch_track(t, Switch::Mute);
+            }
+            Spot::Solo(t) => {
+                self.select_track(t);
+                self.switch_track(t, Switch::Solo);
+            }
+            Spot::Auto(t) => {
+                self.select_track(t);
+                self.toggle_track_state(Some(t), TrackState::Auto);
+            }
+            Spot::Lock(t) => {
+                self.select_track(t);
+                self.toggle_track_state(Some(t), TrackState::Locked);
+            }
             Spot::Name(t) => {
-                self.selection.put_cursor(StepAt {
-                    track: t,
-                    beat: self.selection.cursor.map_or(0, |c| c.beat),
-                    step: 0,
-                });
-                self.selection.note_focus = Some(NoteFocus::Track(t));
+                self.select_track(t);
                 self.audition(t, None);
             }
+            Spot::Row(t) => self.select_track(t),
             Spot::Cell { track, beat, step } => {
                 self.selection.zone = None;
                 self.select_or_add(StepAt { track, beat, step });
             }
             Spot::AddTrack => self.add_track_menu_at_button(),
         }
+    }
+
+    /// The cursor on track `t` and the note editor following the track. A
+    /// cursor already on the track keeps its step, its selection and the note
+    /// editor as they are: a switch or the volume of the track edited leaves them.
+    pub(super) fn select_track(&mut self, t: usize) {
+        if self.track(t).is_none() || self.selection.cursor.is_some_and(|c| c.track == t) {
+            return;
+        }
+        let beat = self.selection.cursor.map_or(0, |c| c.beat);
+        self.selection.put_cursor(StepAt { track: t, beat, step: 0 });
+        self.selection.note_focus = Some(NoteFocus::Track(t));
     }
 
     /// A click without a pointer on a step: its first note is selected and
@@ -76,9 +96,7 @@ impl Session {
     pub fn select_step_note(&mut self, t: usize, beat: i32, step: i32) {
         let Some(track) = self.track(t) else { return };
         let at_step = track.notes.iter().position(|n| n.is_at(beat, step));
-        self.selection.cursor = Some(StepAt { track: t, beat, step });
-        self.selection.note_focus = Some(NoteFocus::Step { track: t, beat, step });
-        self.selection.selected = at_step.map(|n| (t, n));
+        self.select_cell(StepAt { track: t, beat, step }, at_step);
         if let Some(n) = at_step {
             self.audition(t, Some(n));
         }
@@ -139,11 +157,9 @@ impl Session {
         }
         let steps_per_beat = pattern.tracks[c.track].steps_per_beat();
         c.step = c.step.min(steps_per_beat - 1);
-        self.selection.cursor = Some(c);
-        self.selection.zone_anchor = None;
-        self.selection.note_focus = Some(NoteFocus::Step { track: c.track, beat: c.beat, step: c.step });
         let note = pattern.tracks[c.track].notes.iter().position(|n| n.is_at(c.beat, c.step));
-        self.selection.selected = note.map(|n| (c.track, n));
+        self.selection.zone_anchor = None;
+        self.select_cell(c, note);
         if let Some(n) = note {
             self.audition(c.track, Some(n));
         }

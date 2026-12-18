@@ -54,6 +54,25 @@ fn the_mouse_over_a_tab_or_a_knob_shows_what_it_is() {
 }
 
 #[test]
+fn the_mouse_over_an_effect_mark_of_a_row_names_the_effect() {
+    let mut s = session();
+    let layout = s.grid_layout(SIZE).expect("the grid is shown");
+    let slider = layout.volume_rect(0);
+    for effect in 0..crate::editors::FX_COUNT {
+        let mark = layout.fx_mark_rect(0, effect).expect("the row is tall enough");
+        let (x, y) = mark.center();
+        assert!(s.control_hover(SIZE, x, y), "a new tooltip from mark to mark");
+        let fx = u8::try_from(effect).unwrap();
+        assert_eq!(s.chrome.control_hover, Some((Id::TrackFx(0, fx), mark)));
+        let title = s.control_tip(Id::TrackFx(0, fx)).map(|[title, _]| title);
+        assert_eq!(title.as_deref(), Some(crate::editors::FX_DEFS[effect].label));
+    }
+    // The slider's handle, above the marks, keeps its own tooltip.
+    assert!(s.control_hover(SIZE, slider.x + 1, slider.y + 1));
+    assert_eq!(s.chrome.control_hover.map(|(id, _)| id), Some(Id::TrackVolume(0)));
+}
+
+#[test]
 fn no_control_is_on_the_info_line() {
     let s = session();
     let (width, height, scale) = SIZE;

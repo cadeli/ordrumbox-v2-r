@@ -40,10 +40,10 @@ impl Session {
 
     /// The step pressed gets a note when it is let go without a drag.
     pub(super) fn zone_drag_adds_note(&mut self) {
-        if let Some(GridHold::Zone(drag)) = &mut self.chrome.grid_hold {
-            drag.adds_note = true;
-            self.selection.cursor = Some(drag.anchor);
-        }
+        let Some(GridHold::Zone(drag)) = &mut self.chrome.grid_hold else { return };
+        drag.adds_note = true;
+        let at = drag.anchor;
+        self.select_cell(at, None);
     }
 
     /// The press on a step ended: without a drag, an empty one gets its note.
@@ -111,9 +111,8 @@ impl Session {
         let head = StepAt { track: t, beat, step };
         let anchor = self.selection.zone_anchor.or(self.selection.cursor);
         let anchor = anchor.unwrap_or(head);
-        self.selection.cursor = Some(head);
+        self.select_cell(head, None);
         self.selection.zone_anchor = Some(anchor);
-        self.selection.selected = None;
         self.zone_to(anchor, head);
     }
 
@@ -203,6 +202,7 @@ pub(super) fn beats_label(start_units: i64, end_units: i64) -> String {
 mod tests {
     use super::*;
     use crate::menu::Command;
+    use crate::session::session_selection::NoteFocus;
     use crate::ui::Ui;
     use crate::ui_input::{Button, Key, KeyEvent, Modifiers};
     use crate::view::Spot;
@@ -301,6 +301,18 @@ mod tests {
         s.mouse_up();
         assert_eq!(s.selection.zone, None);
         assert!(s.selection.selected.is_some(), "the note stays selected");
+    }
+
+    #[test]
+    fn a_shift_press_selects_the_step_s_track() {
+        let mut s = session();
+        let (x, y) = centre(&s, SIZE, 1, 2, 0);
+        s.click(Spot::Name(0));
+        assert!(s.grid_shift_press(SIZE, x, y));
+        assert_eq!(s.selection.cursor, Some(StepAt { track: 1, beat: 2, step: 0 }));
+        assert_eq!(s.selection.note_focus, Some(NoteFocus::Step { track: 1, beat: 2, step: 0 }));
+        assert_eq!(s.editor_track(), Some(1));
+        s.mouse_up();
     }
 
     #[test]
@@ -539,6 +551,14 @@ mod tests {
         ui.set_modifiers(Modifiers::NONE);
         assert_eq!(ui.session.library_revision(), revision, "no note switched");
         assert_eq!(zone_tracks_and_beats(&ui.session).map(|z| (z.0, z.1)), Some((0, 1)));
+        assert_eq!(ui.session.selection.cursor, Some(StepAt { track: 1, beat: 1, step: 0 }));
+        assert_eq!(
+            ui.session.selection.note_focus,
+            Some(NoteFocus::Step { track: 1, beat: 1, step: 0 }),
+            "the note editor follows the track clicked"
+        );
+        assert_eq!(ui.session.selection.selected, None, "the zone, not a note, is selected");
+        assert_eq!(ui.session.editor_track(), Some(1));
         // A second Ctrl+click grows it again from the same corner.
         ui.set_modifiers(Modifiers::CONTROL);
         point(&mut ui, size, (2, 3, 0));
@@ -546,5 +566,7 @@ mod tests {
         ui.pointer_released(Button::Left);
         ui.set_modifiers(Modifiers::NONE);
         assert_eq!(zone_tracks_and_beats(&ui.session).map(|z| (z.0, z.1)), Some((0, 2)));
+        assert_eq!(ui.session.selection.cursor, Some(StepAt { track: 2, beat: 3, step: 0 }));
+        assert_eq!(ui.session.editor_track(), Some(2));
     }
 }

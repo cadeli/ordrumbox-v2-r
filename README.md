@@ -94,7 +94,9 @@ enough for steps of a usable size. A click on an empty step adds a note and sele
 click on a note selects it (the note editor shows it) and a double-click deletes it, as in the
 piano roll. Drag a note to move it in time or to another track; drag from an empty step to draw
 a zone. The notes stacked on one step (a chord) share its cell side by side, each clicked
-on its own, and a step's right-click menu adds a chord. A track's right-click menu (on its name or boxes) sets its **Steps per beat** (triplets, 16ths…) and its **Loop length** without leaving the grid. A note that locks the filter, the reverb or the delay wears a white mark on top of its cell, in the left, middle or right third. A zone, here and in the piano roll,
+on its own, and a step's right-click menu adds a chord. A click anywhere on a track's row (its
+name, boxes, volume slider, VU stripe or steps) makes it the track you edit, framed and shaded
+from end to end. A track's right-click menu (on its name, its boxes or around its volume slider, whose own menu types a value) sets its **Steps per beat** (triplets, 16ths…) and its **Loop length** without leaving the grid. A note that locks the filter, the reverb or the delay wears a white mark on top of its cell, in the left, middle or right third. A zone, here and in the piano roll,
 has a move icon on its top left corner (drag it to move its notes) and an icon on each edge
 (drag it to resize the selection). When the tracks do not all fit, a scroll bar at the right
 (or the wheel) scrolls them. The lane under the rows names the track it shows. The bar beside **+ NEW TRACK** scrolls
@@ -370,7 +372,7 @@ that play: 1–9 (mute, Shift: solo) and Q–P (hear a track) are read by their 
   **FX** tab are on (reverb, delay, saturation, compressor, sidechain, filter, in that
   order; the mouse over one names it); a click on one opens the track on its FX tab. The
   grid shows the same six marks under each track's volume slider, when its rows are tall
-  enough. **Left**/**Right** go from track to track; when the strips do not all fit, a scroll
+  enough; the mouse over one names it too. **Left**/**Right** go from track to track; when the strips do not all fit, a scroll
   bar under them scrolls them (the wheel on a strip too). The master's fader is as tall as a track's, beside the
   spectrum, which keeps a margin on all four sides. **Esc** goes back to the grid
 - **Piano keyboard**: in the synth and kit editors the keys play the preset or sample selected (two

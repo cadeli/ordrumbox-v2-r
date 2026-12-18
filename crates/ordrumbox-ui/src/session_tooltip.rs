@@ -36,11 +36,20 @@ impl Session {
             let layout = self.panel_layout(width, height, scale);
             panel::item_at(&layout.items, x, y)
                 .and_then(|item| Some((item.id?, item.rect)))
+                .map(|(id, rect)| self.fx_mark_hover(size, id, (x, y)).unwrap_or((id, rect)))
                 .filter(|(id, _)| self.control_tip(*id).is_some())
         };
         let changed = hover != self.chrome.control_hover;
         self.chrome.control_hover = hover;
         changed
+    }
+
+    /// Over a track's volume slider, the mark of an effect under its handle
+    /// that the mouse is on, which has a tooltip of its own: the effect's.
+    fn fx_mark_hover(&self, size: (i32, i32, Scale), id: Id, (x, y): (i32, i32)) -> Option<(Id, Rect)> {
+        let Id::TrackVolume(t) = id else { return None };
+        let (effect, mark) = self.grid_layout(size)?.fx_mark_at(t, x, y)?;
+        Some((Id::TrackFx(t, u8::try_from(effect).ok()?), mark))
     }
 
     /// What a control is, said in its tooltip.
@@ -104,7 +113,7 @@ impl Session {
                 let lines = editors::track_tooltip(track, &self.track_sound_label(t));
                 view::draw_tooltip_lines(canvas, &lines, layout.name_rect(t), scale);
             }
-            Spot::Mute(_) | Spot::Solo(_) | Spot::Auto(_) | Spot::Lock(_) | Spot::AddTrack => {}
+            Spot::Mute(_) | Spot::Solo(_) | Spot::Auto(_) | Spot::Lock(_) | Spot::Row(_) | Spot::AddTrack => {}
         }
     }
 }
