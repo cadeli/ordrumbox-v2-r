@@ -109,11 +109,14 @@ named_types! {
 }
 
 named_types! {
-    /// The curve of a track's saturation.
+    /// The curve of a track's saturation: `Soft` rounds, `Hard` clips,
+    /// `Tape` and `Tube` bend one side more, `Fold` turns the peaks back down.
     pub enum SaturationType {
         Soft => "soft",
         Hard => "hard",
         Tape => "tape",
+        Tube => "tube",
+        Fold => "fold",
     }
     default Soft;
 }

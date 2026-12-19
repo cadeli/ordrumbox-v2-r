@@ -1415,3 +1415,11 @@ of its controls switches it on (`Editor::update_track`), as moving a track's gro
 It is the seventh effect of `editors::FX_DEFS`. The mixer's strips have six rows of knobs, three for the equalizer, then
 a shorter row for mute, solo and the LEDs (`mixer::BUTTONS_HEIGHT`); the faders and the spectrum share what is left, so
 both are shorter, and the smallest window is the same.
+
+A track's saturation (`ordrumbox-dsp/src/strip/saturation.rs`) has two more curves (`tube`, and `fold`, anti-aliased as
+the hard clipper is) and five more settings: `saturationBias`, `saturationTone`, `saturationSplitHz`,
+`saturationBlend`, `saturationOutputDb`. Each is skipped at its default, and the first three curves are as they were,
+so no snapshot changed. `saturationMix` keeps its key and is still the drive (and the `Saturation` lane's target): only
+its knob is renamed, from Mix to Drive. A bias, or the tube, adds DC, which a blocker takes off (`dc_blocker.rs`, moved out of
+the synth's drive); the tape's own bias is left as it was. The effect has two rows of knobs; the Sound tab stays the tallest, so
+the smallest window is the same.

@@ -263,6 +263,25 @@ fn saturation_adds_odd_harmonics_and_its_led_turns_it_off() {
 }
 
 #[test]
+fn the_saturation_s_settings_shape_it_and_a_blend_of_zero_is_dry() {
+    let harmonic = |wav: &Wav, k: f64| {
+        let tone = span(&wav.left, TONE_START + 0.1, TONE_START + 2.0 * TONE_SECONDS - 0.1);
+        amplitude_at(tone, k * TONE_HZ) / amplitude_at(tone, TONE_HZ)
+    };
+    // Turned down: the bias and the tone raise the peaks.
+    let hard = r#","volume":0.4,"saturationType":"hard","saturationMix":1"#;
+    let driven = tom(hard);
+    let biased = tom(&format!(r#"{hard},"saturationBias":1"#));
+    assert!(harmonic(&biased, 2.0) > harmonic(&driven, 2.0) + 0.03, "the bias adds even harmonics");
+    let dark = tom(&format!(r#"{hard},"saturationTone":-1"#));
+    assert!(harmonic(&dark, 3.0) < harmonic(&driven, 3.0), "a darker tone");
+    assert!(harmonic(&tom(r#","volume":0.4,"saturationType":"fold","saturationMix":1"#), 3.0) > 0.1, "a fold");
+    // At no blend, only the output level made for the drive is left (-1.4 dB).
+    let dry = tom(&format!(r#"{hard},"saturationBlend":0"#));
+    assert!(harmonic(&dry, 3.0) < 0.01, "{}", harmonic(&dry, 3.0));
+}
+
+#[test]
 fn the_equalizer_turns_its_band_down_and_its_switch_gives_the_dry_file_back() {
     let dry = tom("");
     let level = |wav: &Wav| amplitude_at(span(&wav.left, TONE_START + 0.1, TONE_START + TONE_SECONDS), TONE_HZ);

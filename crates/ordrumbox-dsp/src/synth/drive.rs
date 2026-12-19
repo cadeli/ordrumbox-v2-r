@@ -9,7 +9,6 @@
 //! what its lopsidedness adds.
 
 use super::{Block, SynthVoice};
-use crate::denormal::flush_finite;
 
 /// The most the first stage raises the signal before clipping it (about +24 dB).
 const PRE_GAIN_MAX: f64 = 16.0;
@@ -21,8 +20,6 @@ const POST_BIAS_MAX: f64 = 0.25;
 const REFERENCE: f64 = 0.5;
 /// The drive from which both stages are wholly wet.
 const FULL_WET: f64 = 0.2;
-/// The DC blocker's corner, Hz: under the lowest bass note.
-const DC_CORNER_HZ: f64 = 10.0;
 
 /// `x` softly clipped to ±1: a rational fit of `tanh`, exact at 0 and from ±3 on.
 #[inline]
@@ -113,28 +110,6 @@ impl SynthVoice {
     }
 }
 
-/// The share of its last output the DC blocker keeps a sample at `sample_rate`.
-pub(super) fn dc_pole(sample_rate: f64) -> f64 {
-    (1.0 - std::f64::consts::TAU * DC_CORNER_HZ / sample_rate).clamp(0.0, 1.0)
-}
-
-/// A one-pole high-pass under the audible range: what the second stage adds as DC, taken off.
-#[derive(Debug, Clone, Copy, Default, PartialEq)]
-pub(super) struct DcBlocker {
-    input: f64,
-    output: f64,
-}
-
-impl DcBlocker {
-    #[inline]
-    pub(super) fn apply(&mut self, x: f64, pole: f64) -> f64 {
-        self.output = x - self.input + pole * self.output;
-        self.input = x;
-        flush_finite(&mut self.output);
-        self.output
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -192,13 +167,5 @@ mod tests {
         let (_, _, clean) = measure(REFERENCE, |x| Drive::new(0.0).post(x));
         let (_, _, driven) = measure(REFERENCE, |x| Drive::new(1.0).post(x));
         assert!(clean < 1e-9 && driven > 0.03, "{clean} {driven}");
-    }
-
-    #[test]
-    fn the_dc_blocker_takes_off_a_constant() {
-        let pole = dc_pole(44_100.0);
-        let mut blocker = DcBlocker::default();
-        let last = (0..44_100).fold(0.0, |_, _| blocker.apply(0.3, pole));
-        assert!(last.abs() < 1e-3, "{last}");
     }
 }

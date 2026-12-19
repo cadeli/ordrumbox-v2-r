@@ -11,7 +11,7 @@ use ordrumbox_core::track;
 use ordrumbox_core::track::{
     COMP_ATTACK_MS_RANGE, COMP_RATIO_RANGE, COMP_RELEASE_MS_RANGE, COMP_THRESHOLD_DB_RANGE, DELAY_FEEDBACK_RANGE,
     DUCK_RELEASE_MS_RANGE, EQ_GAIN_DB_RANGE, EQ_MID_HZ_RANGE, MAX_CHOKE_GROUPS, MAX_FILTER_FREQ, MAX_FILTER_Q,
-    MAX_STEPS_PER_BEAT, MIN_FILTER_FREQ, MIN_FILTER_Q,
+    MAX_STEPS_PER_BEAT, MIN_FILTER_FREQ, MIN_FILTER_Q, SATURATION_OUTPUT_DB_RANGE, SATURATION_SPLIT_HZ_RANGE,
 };
 use ordrumbox_core::{DelayType, FilterType, Groove, LineSeed, Note, ReverbType, SaturationType};
 use ordrumbox_engine::kit::DEFAULT_DECAY_MS;
@@ -104,7 +104,10 @@ pub static FX_DEFS: [FxDef; FX_COUNT] = [
         key: "saturationMix",
         label: "Saturation",
         help: "drive and grit, lit when on",
-        controls: &[&["saturationMix", "saturationType", "bitcrush", "hardClip"]],
+        controls: &[
+            &["saturationMix", "saturationBias", "saturationTone", "saturationSplitHz"],
+            &["saturationBlend", "saturationOutputDb", "bitcrush", "hardClip", "saturationType"],
+        ],
         fx_type: Some(FxType { key: "saturationType", default: "soft" }),
         on_value: 0.5,
     },
@@ -277,11 +280,23 @@ pub(super) const fn count(key: &'static str, label: &'static str, min: f64, max:
 }
 
 /// The effect knobs.
-pub const FX_KNOBS: [Prop; 19] = [
+pub const FX_KNOBS: [Prop; 24] = [
     prop("reverbMix", "Mix", 0.0, 1.0, 0.01, Format::Plain),
     prop("delayMix", "Mix", 0.0, 1.0, 0.01, Format::Plain),
     prop("delayFeedback", "Feedback", DELAY_FEEDBACK_RANGE.0, DELAY_FEEDBACK_RANGE.1, 0.01, Format::Plain),
-    prop("saturationMix", "Mix", 0.0, 1.0, 0.01, Format::Plain),
+    prop("saturationMix", "Drive", 0.0, 1.0, 0.01, Format::Plain),
+    prop("saturationBias", "Bias", 0.0, 1.0, 0.01, Format::Plain),
+    prop("saturationTone", "Tone", -1.0, 1.0, 0.01, Format::TwoDecimals),
+    prop("saturationSplitHz", "Split", SATURATION_SPLIT_HZ_RANGE.0, SATURATION_SPLIT_HZ_RANGE.1, 1.0, Format::Freq),
+    prop("saturationBlend", "Mix", 0.0, 1.0, 0.01, Format::Plain),
+    prop(
+        "saturationOutputDb",
+        "Output",
+        SATURATION_OUTPUT_DB_RANGE.0,
+        SATURATION_OUTPUT_DB_RANGE.1,
+        GAIN_STEP_DB,
+        Format::SignedDecibels,
+    ),
     prop("bitcrush", "Crush", 0.0, 1.0, 0.01, Format::Plain),
     prop("hardClip", "Clip", 0.0, 1.0, 0.01, Format::Plain),
     prop("compMix", "Mix", 0.0, 1.0, 0.01, Format::Plain),
@@ -301,11 +316,11 @@ pub const FX_KNOBS: [Prop; 19] = [
 
 /// The gain of a band of the equalizer.
 const fn eq_gain(key: &'static str, label: &'static str) -> Prop {
-    prop(key, label, EQ_GAIN_DB_RANGE.0, EQ_GAIN_DB_RANGE.1, EQ_GAIN_STEP_DB, Format::SignedDecibels)
+    prop(key, label, EQ_GAIN_DB_RANGE.0, EQ_GAIN_DB_RANGE.1, GAIN_STEP_DB, Format::SignedDecibels)
 }
 
-/// The step of an equalizer gain, dB.
-pub const EQ_GAIN_STEP_DB: f64 = 0.5;
+/// The step of an equalizer gain and of the saturation's output, dB.
+pub const GAIN_STEP_DB: f64 = 0.5;
 
 /// The settings an LFO also moves, in their tables: the filter's, then the knob bar's.
 const CUTOFF: Prop = prop("filterCutoff", "Cutoff", MIN_FILTER_FREQ, MAX_FILTER_FREQ, 1.0, Format::Freq);

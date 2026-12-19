@@ -15,17 +15,17 @@
 use crate::denormal::flush;
 use crate::svf::Svf;
 
-use blocks::{
-    ClipBlock, Compressor, CrushBlock, DelayBlock, Ducker, FilterBlock, PanBlock, ReverbBlock, SaturationBlock,
-};
+use blocks::{ClipBlock, Compressor, CrushBlock, DelayBlock, Ducker, FilterBlock, PanBlock, ReverbBlock};
 use eq::{Eq, EqBlock};
 use lines::{Allpass, Comb, DelayLine, Dispersion};
-use stages::{mix_out, saturate};
+use saturation::{SaturationBlock, SaturationState};
+use stages::mix_out;
 
 mod blocks;
 mod curves;
 mod eq;
 mod lines;
+mod saturation;
 mod stages;
 
 pub use blocks::DelayMode;
@@ -98,10 +98,20 @@ audio_params! {
         comp_attack_seconds = 0.01, 0.0001, 0.2;
         comp_release_seconds = 0.1, 0.01, 2.0;
         /// The code of a [`Saturation`].
-        saturation_type = 0.0, 0.0, 2.0;
+        saturation_type = 0.0, 0.0, 4.0;
         saturation_drive = 1.0, 1.0, 7.0;
         saturation_output = 1.0, 0.0, 1.0;
         saturation_mix = 0.0, 0.0, 1.0;
+        /// How far off centre the curve is driven: its even harmonics.
+        saturation_bias = 0.0, 0.0, 1.0;
+        /// Tilt of the driven sound: darker under 0, brighter over.
+        saturation_tone = 0.0, -1.0, 1.0;
+        /// Hz under which the sound stays clean; at its lowest, all is driven.
+        saturation_split_hz = 20.0, 20.0, 1_000.0;
+        /// Dry/wet of the saturation, over `saturation_mix` (its on/off).
+        saturation_blend = 1.0, 0.0, 1.0;
+        /// Gain after the blend, over `saturation_output`, dB.
+        saturation_output_db = 0.0, -12.0, 12.0;
         /// Bitcrusher amount: 0 off; up to 1, fewer bits (16 to 4) and a
         /// lower rate (44.1 kHz to about 1.4 kHz).
         crush = 0.0, 0.0, 1.0;
@@ -164,6 +174,7 @@ pub struct Strip {
     filter: [Svf; 2],
     filter_steep: [Svf; 2],
     eq: Eq,
+    saturation: SaturationState,
     combs: [[Comb; COMB_TUNINGS[0].len()]; 2],
     allpasses: [[Allpass; ALLPASS_TUNINGS[0].len()]; 2],
     predelay: DelayLine,
@@ -200,6 +211,7 @@ impl Strip {
             filter: [Svf::default(); 2],
             filter_steep: [Svf::default(); 2],
             eq: Eq::default(),
+            saturation: SaturationState::default(),
             combs: COMB_TUNINGS.map(|side| side.map(|len| Comb::new(tuned(len)))),
             allpasses: ALLPASS_TUNINGS.map(|side| side.map(|len| Allpass::new(tuned(len)))),
             predelay: DelayLine::new(whole_frames((PREDELAY_SECONDS * sample_rate).ceil()) + 2),
@@ -252,7 +264,7 @@ impl Strip {
         let sr = self.sample_rate;
         let filter = FilterBlock::new(&s, sr);
         let eq = EqBlock::new(&s, sr);
-        let saturation = SaturationBlock::new(&s);
+        let saturation = SaturationBlock::new(&s, sr);
         let crush = CrushBlock::new(&s, sr);
         let clip = ClipBlock::new(&s);
         let reverb = ReverbBlock::new(&s, sr);
@@ -277,6 +289,7 @@ impl Strip {
             self.filter_steep = [Svf::default(); 2];
         }
         self.eq.prepare(eq.as_ref());
+        self.saturation.prepare(saturation.as_ref());
 
         let inputs = in_l.iter().zip(in_r);
         let outputs = out_l.iter_mut().zip(out_r.iter_mut());
@@ -291,8 +304,8 @@ impl Strip {
                 (dry_l, dry_r) = comp.process(&mut self.comp_reduction_db, peak, dry_l, dry_r);
             }
 
-            let mut sat_l = saturate(saturation.as_ref(), dry_l);
-            let mut sat_r = saturate(saturation.as_ref(), dry_r);
+            let (mut sat_l, mut sat_r) =
+                saturation.as_ref().map_or((dry_l, dry_r), |block| self.saturation.process(block, dry_l, dry_r));
             if let Some(crush) = &crush {
                 (sat_l, sat_r) = self.crush_stage(crush, sat_l, sat_r);
             }

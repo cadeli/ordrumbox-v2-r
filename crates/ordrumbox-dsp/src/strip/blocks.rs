@@ -4,7 +4,6 @@
 
 use std::f64::consts::PI;
 
-use super::curves::Saturation;
 use super::{
     CLIP_CEILING, CLIP_DRIVE_DB, CRUSH_BITS_MAX, CRUSH_BITS_MIN, CRUSH_OCTAVES, CRUSH_RATE_HZ, GATE_CLOSE_SECONDS,
     GATE_OPEN_SECONDS, StripSettings,
@@ -37,27 +36,6 @@ impl FilterBlock {
             (SvfCoeffs::new(g, 1.0 / q), None, 1.0)
         };
         Self { on: is_on(s.filter_on), mode, stage_1, stage_2, gain_2 }
-    }
-}
-
-/// The saturation, when it is mixed in.
-#[derive(Debug, Clone, Copy)]
-pub(super) struct SaturationBlock {
-    pub curve: Saturation,
-    pub drive: f64,
-    pub mix: f64,
-    pub output: f64,
-}
-
-impl SaturationBlock {
-    pub fn new(s: &StripSettings) -> Option<Self> {
-        let mix = f64::from(s.saturation_mix);
-        (mix > 0.0).then(|| Self {
-            curve: Saturation::from_setting(f64::from(s.saturation_type)),
-            drive: f64::from(s.saturation_drive),
-            mix,
-            output: f64::from(s.saturation_output),
-        })
     }
 }
 

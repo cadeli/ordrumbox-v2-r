@@ -140,9 +140,17 @@ pub fn strip_settings(track: &Track, bpm: f64) -> StripSettings {
         SaturationType::Soft => Saturation::Tanh,
         SaturationType::Hard => Saturation::HardClip,
         SaturationType::Tape => Saturation::Tape,
+        SaturationType::Tube => Saturation::Tube,
+        SaturationType::Fold => Saturation::Fold,
     };
     s.saturation_type = f32::from(curve.code());
     set_saturation(&mut s, amount);
+    s.saturation_bias = guarded(track.saturation_bias, defaults.saturation_bias, |s| s.saturation_bias);
+    s.saturation_tone = guarded(track.saturation_tone, defaults.saturation_tone, |s| s.saturation_tone);
+    s.saturation_split_hz = guarded(track.saturation_split_hz, defaults.saturation_split_hz, |s| s.saturation_split_hz);
+    s.saturation_blend = guarded(track.saturation_blend, defaults.saturation_blend, |s| s.saturation_blend);
+    s.saturation_output_db =
+        guarded(track.saturation_output_db, defaults.saturation_output_db, |s| s.saturation_output_db);
     // Bitcrusher and hard clipper, in the saturation's panel: its LED counts.
     let in_panel = |amount: f64| if track.saturation_on { fraction(amount) as f32 } else { 0.0 };
     s.crush = in_panel(track.bitcrush);
@@ -506,6 +514,28 @@ mod tests {
         assert_eq!((gains(s), s.eq_mid_hz), ((4.0, -12.0, 0.0), 400.0));
         let off = Track { eq_on: false, ..track };
         assert_eq!(gains(strip_settings(&off, 120.0)), (0.0, 0.0, 0.0));
+    }
+
+    #[test]
+    fn the_saturation_s_settings_stay_in_their_range_and_a_lane_leaves_them() {
+        let track = Track {
+            saturation_type: SaturationType::Fold,
+            saturation_bias: 0.5,
+            saturation_tone: f64::NAN,
+            saturation_split_hz: 5.0,
+            saturation_blend: 0.25,
+            saturation_output_db: 40.0,
+            ..Track::default()
+        };
+        let shape = |s: &StripSettings| {
+            let levels = (s.saturation_blend, s.saturation_output_db);
+            (s.saturation_type, s.saturation_bias, s.saturation_tone, s.saturation_split_hz, levels)
+        };
+        let expected = (4.0, 0.5, 0.0, 20.0, (0.25, 12.0));
+        let mut s = strip_settings(&track, 120.0);
+        assert_eq!((shape(&s), s.saturation_mix), (expected, 0.0), "no drive: off");
+        set_strip_control(&mut s, AutomationTarget::Saturation, 0.5);
+        assert_eq!((shape(&s), s.saturation_mix), (expected, 1.0));
     }
 
     #[test]

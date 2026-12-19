@@ -238,6 +238,15 @@ lets the hit through before the compressor reacts.</p>
 <p>The track's equalizer: <code>eqLowDb</code> (around 100 Hz and under), <code>eqMidDb</code> (around
 <code>eqMidHz</code>, 200 to 5000 Hz) and <code>eqHighDb</code> (around 8 kHz and over), each from −12 to 12 dB, 0 for no
 change. <code>eqOn</code> <code>false</code> switches it off with its gains kept.</p>
+<p class="say">Warm up the bass with some tube drive, but keep its low end clean.</p>
+<pre><code>updateTrack { "patternName": "First Beat", "trackName": "BASS",
+              "updates": { "saturationType": "tube", "saturationMix": 0.5, "saturationSplitHz": 150,
+                           "saturationTone": -0.2, "saturationBlend": 0.7 } }</code></pre>
+<p>The track's saturation: <code>saturationMix</code> is its drive (0 to 1, 0 is off) and <code>saturationType</code> its
+curve (<code>soft</code>, <code>hard</code>, <code>tape</code>, <code>tube</code> or <code>fold</code>).
+<code>saturationBias</code> (0 to 1) adds even harmonics, <code>saturationTone</code> (−1 to 1) makes the driven sound darker
+or brighter, <code>saturationSplitHz</code> (20 to 1000) leaves what is under it clean, <code>saturationBlend</code> (0 to 1)
+mixes it with the dry sound and <code>saturationOutputDb</code> (−12 to 12) sets its level.</p>
 <p class="say">Make the bass duck under the kick, as a sidechain.</p>
 <pre><code>updateTrack { "patternName": "First Beat", "trackName": "BASS",
               "updates": { "sidechainSource": "KICK", "duckAmount": 0.8, "duckReleaseMs": 180 } }</code></pre>

@@ -131,7 +131,18 @@ json_record! {
         /// Send to the shared reverb return, 0–1, after volume and pan.
         reverb_send: f64 = 0.0 => "reverbSend",
         saturation_type: SaturationType = SaturationType::Soft => "saturationType",
+        /// Saturation drive, 0–1; 0 is off.
         saturation_mix: f64 = 0.0 => "saturationMix" | "saturationAmount",
+        /// How far off centre it is driven, 0–1: its even harmonics.
+        saturation_bias: f64 = 0.0 => "saturationBias",
+        /// Tilt of the driven sound, -1 (darker) to 1 (brighter).
+        saturation_tone: f64 = 0.0 => "saturationTone",
+        /// Frequency under which the sound stays clean, Hz, 20–1000; 20 drives it all.
+        saturation_split_hz: f64 = 20.0 => "saturationSplitHz",
+        /// Saturation dry/wet, 0–1.
+        saturation_blend: f64 = 1.0 => "saturationBlend",
+        /// Gain after the saturation, dB, -12–12.
+        saturation_output_db: f64 = 0.0 => "saturationOutputDb",
         saturation_on: bool = true => "saturationOn" | "sat",
         /// Bitcrusher amount, 0–1, in the saturation's panel (its LED counts).
         bitcrush: f64 = 0.0 => "bitcrush",
@@ -177,7 +188,7 @@ json_record! {
 }
 
 /// The bounds of the numeric settings an edit clamps to.
-const VALUE_RANGES: [(&str, f64, f64); 54] = [
+const VALUE_RANGES: [(&str, f64, f64); 59] = [
     ("volume", VOLUME_RANGE.0, VOLUME_RANGE.1),
     ("pan", PAN_RANGE.0, PAN_RANGE.1),
     ("transpose", TRANSPOSE_RANGE.0, TRANSPOSE_RANGE.1),
@@ -200,6 +211,11 @@ const VALUE_RANGES: [(&str, f64, f64); 54] = [
     ("echoSend", 0.0, 1.0),
     ("reverbSend", 0.0, 1.0),
     ("saturationMix", 0.0, 1.0),
+    ("saturationBias", 0.0, 1.0),
+    ("saturationTone", -1.0, 1.0),
+    ("saturationSplitHz", SATURATION_SPLIT_HZ_RANGE.0, SATURATION_SPLIT_HZ_RANGE.1),
+    ("saturationBlend", 0.0, 1.0),
+    ("saturationOutputDb", SATURATION_OUTPUT_DB_RANGE.0, SATURATION_OUTPUT_DB_RANGE.1),
     ("bitcrush", 0.0, 1.0),
     ("hardClip", 0.0, 1.0),
     ("compMix", 0.0, 1.0),
@@ -238,6 +254,10 @@ const VALUE_RANGES: [(&str, f64, f64); 54] = [
 pub const EQ_GAIN_DB_RANGE: (f64, f64) = (-12.0, 12.0);
 /// Range of the frequency of the equalizer's bell, Hz.
 pub const EQ_MID_HZ_RANGE: (f64, f64) = (200.0, 5_000.0);
+/// Range of the frequency under which the saturation leaves the sound clean, Hz.
+pub const SATURATION_SPLIT_HZ_RANGE: (f64, f64) = (20.0, 1_000.0);
+/// Range of the gain after the saturation, dB.
+pub const SATURATION_OUTPUT_DB_RANGE: (f64, f64) = (-12.0, 12.0);
 /// Range of the compressor's threshold, dBFS.
 pub const COMP_THRESHOLD_DB_RANGE: (f64, f64) = (-60.0, 0.0);
 /// Range of the compressor's ratio.
@@ -261,7 +281,7 @@ const AUTO_HIT_VARIATION_FALLBACK: f64 = 60.0;
 const AUTO_NOTE_VARIATION_FALLBACK: f64 = 40.0;
 
 /// Keys written rounded to 2 decimals.
-const ROUND_2D: [&str; 21] = [
+const ROUND_2D: [&str; 26] = [
     "volume",
     "pan",
     "reverbMix",
@@ -271,6 +291,11 @@ const ROUND_2D: [&str; 21] = [
     "echoSend",
     "reverbSend",
     "saturationMix",
+    "saturationBias",
+    "saturationTone",
+    "saturationSplitHz",
+    "saturationBlend",
+    "saturationOutputDb",
     "bitcrush",
     "hardClip",
     "compMix",

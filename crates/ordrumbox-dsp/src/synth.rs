@@ -16,6 +16,7 @@
 //! has its own noise, and the filter opens up to 0.45 × the sample rate.
 
 use crate::CENTS_PER_OCTAVE;
+use crate::dc_blocker::{DcBlocker, dc_pole};
 use crate::lfo::{self, Wave};
 use crate::slope::FilterMode;
 use crate::svf::{Svf, SvfCoeffs, tap, tap_weights};
@@ -37,8 +38,8 @@ mod wavetable;
 
 pub use cross_mod::ring;
 use cross_mod::{Moved, cycle_starts, restart};
+use drive::Drive;
 pub use drive::saturate;
-use drive::{DcBlocker, Drive, dc_pole};
 use envelope::{Envelope, FilterEnvelope, Segment};
 use filter::{FilterStages, coefficients, cutoff_coefficient, octaves_towards};
 use filter2::Filter2Stage;

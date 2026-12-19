@@ -14,7 +14,7 @@
 
 use crate::canvas::{Canvas, Rgb};
 use crate::control::{Format, Spec};
-use crate::editors::{EQ_GAIN_STEP_DB, FX_COUNT};
+use crate::editors::{FX_COUNT, GAIN_STEP_DB};
 use crate::output;
 use crate::panel::Rect;
 use crate::panel::hardware::{self, CARD_HEAD, card_title_y};
@@ -84,7 +84,7 @@ pub struct TrackKnob {
 impl TrackKnob {
     /// The gain of a band of the equalizer.
     const fn eq(key: &'static str, label: &'static str, value: fn(&Track) -> f64) -> Self {
-        let spec = Spec::knob(EQ_GAIN_DB_RANGE.0, EQ_GAIN_DB_RANGE.1, EQ_GAIN_STEP_DB, 0.0);
+        let spec = Spec::knob(EQ_GAIN_DB_RANGE.0, EQ_GAIN_DB_RANGE.1, GAIN_STEP_DB, 0.0);
         Self { key, label, spec, format: Format::SignedDecibels, value }
     }
 

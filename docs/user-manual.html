@@ -657,10 +657,15 @@ control of an effect that is off switches it on, and so does choosing its type, 
 <tr><td>Feedback</td><td>0–0.95 (default 0.4)</td><td>How many repeats. Greyed out for <em>slap</em> (one echo).</td></tr>
 <tr><td>Beats</td><td>1/16, 1/8, 1/4, 1/2, 1, 2, 4</td><td>Delay time in beats. Longer than 2 s at the tempo, it plays at the longest halving that fits (shown on the choice).</td></tr>
 <tr><td>Type</td><td>slap, tape, pingpong</td><td><em>slap</em>: one clean echo; <em>tape</em>: darker repeats with wow; <em>pingpong</em>: starts left, then alternates.</td></tr>
-<tr><td rowspan="4"><strong>Saturation</strong></td><td>Mix</td><td>0–1</td><td>Drive amount.</td></tr>
+<tr><td rowspan="9"><strong>Saturation</strong></td><td>Drive</td><td>0–1</td><td>How hard the sound is pushed into the curve; 0 is off.</td></tr>
+<tr><td>Bias</td><td>0–1 (default 0)</td><td>Drives one side of the wave more: even harmonics, a warmer sound.</td></tr>
+<tr><td>Tone</td><td>−1 to +1 (default 0)</td><td>Tilts the driven sound: darker under 0, brighter over.</td></tr>
+<tr><td>Split</td><td>20 Hz – 1 kHz (default 20 Hz)</td><td>The sound under this frequency stays clean: a kick or a bass keeps its low end. At 20 Hz, everything is driven.</td></tr>
+<tr><td>Mix</td><td>0–1 (default 1)</td><td>Blends the saturated sound with the dry one.</td></tr>
+<tr><td>Output</td><td>−12 to +12 dB (default 0)</td><td>The level after the saturation.</td></tr>
 <tr><td>Crush</td><td>0–1</td><td>Bitcrusher: fewer bits and a lower sample rate as it rises.</td></tr>
 <tr><td>Clip</td><td>0–1</td><td>Hard clipper driven into a −3 dB ceiling: density, not level.</td></tr>
-<tr><td>Type</td><td>soft, hard, tape</td><td><em>soft</em>: tanh; <em>hard</em>: clip; <em>tape</em>: asymmetric, even harmonics.</td></tr>
+<tr><td>Type</td><td>soft, hard, tape, tube, fold</td><td><em>soft</em>: tanh; <em>hard</em>: clip; <em>tape</em>: asymmetric, even harmonics; <em>tube</em>: one side rounds early, the other later; <em>fold</em>: the peaks turn back down, metallic as the drive rises.</td></tr>
 <tr><td rowspan="5"><strong>Compressor</strong></td><td>Mix</td><td>0–1</td><td>Switched on at 1: a plain compressor; lower, it is mixed in parallel with the dry sound.</td></tr>
 <tr><td>Thresh</td><td>−60 to 0 dB (default −18)</td><td>Where compression starts.</td></tr>
 <tr><td>Ratio</td><td>1–20 (default 4)</td><td>How hard it compresses.</td></tr>
@@ -1430,7 +1435,7 @@ two rows that play, read by their place: <kbd>1</kbd>–<kbd>9</kbd> (mute, <kbd
 <!-- ───────────────────────────────────────────────────────────── -->
 <h2 id="signal">18. Audio signal flow</h2>
 <h3>Each track</h3>
-<pre>Sample or synth voice → Filter → Compressor → Saturation → Bitcrusher → Hard clip → Reverb → Delay → Volume × sidechain duck → Pan → Mix bus</pre>
+<pre>Sample or synth voice → Filter → EQ → Compressor → Saturation → Bitcrusher → Hard clip → Reverb → Delay → Volume × sidechain duck → Pan → Mix bus</pre>
 <p>A track with a sidechain <strong>Key</strong> listens to that track's sound: its compressor reacts to it, and the duck lowers the volume by the
 <strong>Duck</strong> amount while the key is loud.</p>
 <h3>Master bus</h3>

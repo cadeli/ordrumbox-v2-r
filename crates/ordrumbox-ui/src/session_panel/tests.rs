@@ -18,6 +18,7 @@ fn factory_styles() -> Styles {
 #[test]
 fn history_names_an_edit_by_its_label() {
     assert_eq!(history_label(Id::Fx("delayMix")), "Delay Mix");
+    assert_eq!(history_label(Id::Fx("saturationMix")), "Saturation Drive");
     assert_eq!(history_label(Id::TrackSelect("delayBeats")), "Delay Beats");
     assert_eq!(history_label(Id::TrackSelect("autoVariant")), "Variant");
     assert_eq!(history_label(Id::Generation("autoPitchChance")), "Pitch");
@@ -74,8 +75,11 @@ fn the_mouse_over_an_effect_mark_of_a_row_names_the_effect() {
 
 #[test]
 fn no_control_is_on_the_info_line() {
-    let s = session();
-    let (width, height, scale) = SIZE;
+    let mut s = session();
+    let scale = Scale::ONE;
+    // The smallest window that holds the layout: a smaller one scrolls.
+    let (width, height) = view::min_window_size(scale, view::Shown::all());
+    s.set_size((width, height, scale));
     let layout = s.panel_layout(width, height, scale);
     let y = crate::frame::info_line(height, scale);
     for y in y..y + 10 * scale {

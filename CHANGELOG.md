@@ -3,6 +3,10 @@
 ## Unreleased
 
 ### New
+- **Fuller saturation**: the FX tab's **Saturation** has two more curves, **tube** and **fold** (a wavefolder), and five
+  more knobs: **Bias** (even harmonics), **Tone** (darker or brighter), **Split** (the sound under it stays clean, for
+  kicks and basses), **Mix** (dry/wet) and **Output** (±12 dB). Its first knob, which was named Mix, is now **Drive**,
+  which is what it does. The new knobs start neutral: songs sound as before.
 - **Track equalizer**: every track has a three-band EQ, after its filter and before its compressor: a low shelf at
   100 Hz, a bell from 200 Hz to 5 kHz and a high shelf at 8 kHz, each up to 12 dB up or down. Its three gains are on
   the mixer's strips (**EQ High**, **EQ Mid**, **EQ Low**), and the FX tab has an **EQ** effect with the middle band's

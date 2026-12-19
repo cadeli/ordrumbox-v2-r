@@ -2,18 +2,16 @@
 
 use std::f64::consts::TAU;
 
-use super::blocks::{ClipBlock, CrushBlock, DelayBlock, FilterBlock, PanBlock, ReverbBlock, SaturationBlock};
-use super::curves::{Saturation, clip_adaa, shape};
+use super::blocks::{ClipBlock, CrushBlock, DelayBlock, FilterBlock, PanBlock, ReverbBlock};
+use super::curves::clip_adaa;
 use super::{CLIP_CEILING, GATE_KEY, Strip, WOW_HZ, flush};
 use crate::svf::output;
 
 /// Freeverb's input gain: the reverb takes the sum of both sides at it.
 const REVERB_INPUT_GAIN: f64 = 0.0075;
-/// The saturation of the delay's feedback: drive, curve, mix, output.
+/// The saturation of the delay's feedback: the drive of its tanh, its mix.
 const FEEDBACK_DRIVE: f64 = 1.5;
-const FEEDBACK_CURVE: Saturation = Saturation::Tanh;
 const FEEDBACK_MIX: f64 = 0.5;
-const FEEDBACK_OUTPUT: f64 = 1.0;
 /// Level a strip's output is clamped to, either side of 0.
 const OUTPUT_LIMIT: f64 = 2.0;
 
@@ -133,16 +131,10 @@ impl Strip {
     }
 }
 
-/// 3. The saturation of one sample.
-#[inline]
-pub(super) fn saturate(sat: Option<&SaturationBlock>, x: f64) -> f64 {
-    sat.map_or(x, |s| shape(x, s.drive, s.curve, s.mix, s.output))
-}
-
 /// The delay's feedback, saturated so that it never runs away.
 #[inline]
 fn feedback(x: f64) -> f64 {
-    shape(x, FEEDBACK_DRIVE, FEEDBACK_CURVE, FEEDBACK_MIX, FEEDBACK_OUTPUT)
+    x * (1.0 - FEEDBACK_MIX) + (x * FEEDBACK_DRIVE).tanh() * FEEDBACK_MIX
 }
 
 /// The mix of the `dry`, `reverb` and `echo` signals, with volume and pan,
