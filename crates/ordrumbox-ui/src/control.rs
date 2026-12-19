@@ -293,6 +293,8 @@ pub enum Format {
     Seed,
     /// A level in dB, one decimal: `-18.0 dB`.
     Decibels,
+    /// A gain in dB with its sign and unit: `+1.0 dB`.
+    SignedDecibels,
     /// A compressor ratio, one decimal: `4.0:1`.
     Ratio,
     /// Milliseconds, one decimal under 10: `2.5 ms`, `120 ms`.
@@ -320,7 +322,9 @@ impl Format {
             }
             Self::Fixed2 => to_fixed_text(v, 2),
             Self::Fixed1 => to_fixed_text(v, 1),
-            Self::SignedFixed1 => format!("{}{}", if v >= 0.0 { "+" } else { "" }, to_fixed_text(v, 1)),
+            Self::SignedFixed1 | Self::SignedDecibels => {
+                format!("{}{}", if v >= 0.0 { "+" } else { "" }, to_fixed_text(v, 1))
+            }
             Self::LoopSteps(steps_per_beat) => {
                 let steps_per_beat = i64::from(steps_per_beat.max(1));
                 let step = v as i64 - 1;
@@ -356,7 +360,7 @@ impl Format {
     pub const fn unit(self) -> &'static str {
         match self {
             Self::Percent | Self::Chance => "%",
-            Self::Decibels => "dB",
+            Self::Decibels | Self::SignedDecibels => "dB",
             _ => "",
         }
     }

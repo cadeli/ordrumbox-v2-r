@@ -3,6 +3,11 @@
 ## Unreleased
 
 ### New
+- **Track equalizer**: every track has a three-band EQ, after its filter and before its compressor: a low shelf at
+  100 Hz, a bell from 200 Hz to 5 kHz and a high shelf at 8 kHz, each up to 12 dB up or down. Its three gains are on
+  the mixer's strips (**EQ High**, **EQ Mid**, **EQ Low**), and the FX tab has an **EQ** effect with the middle band's
+  frequency; its LED switches it off with its gains kept. It starts flat: songs sound as before. The mixer's faders
+  and spectrum are shorter for it.
 - **Bass and guitar in the `generated` kit**: `generated`, which had no bass or guitar sample, gains both, copied
   from the ghost kit's crash (`ghost/crash.wav`): `bass.wav` (`BASS`, root C2) and `guitar.wav` (`GUITAR`, root C3).
   Its BASS and GUITAR tracks play them, and kits that still lack a guitar may pick it too.

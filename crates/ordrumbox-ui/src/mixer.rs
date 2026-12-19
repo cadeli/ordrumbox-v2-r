@@ -1,5 +1,5 @@
 //! The mixer, a main view as the grid is: a strip for each track (its
-//! name, its echo and reverb sends, its pan, mute and solo, an LED per
+//! name, its equalizer, its echo and reverb sends, its pan, mute and solo, an LED per
 //! effect of the track editor's FX tab, its fader and level meter), then
 //! the shared echo and reverb returns, then the master bus (its compressor and filters, the compressor's curve, its fader and
 //! meter). The spectrum runs under them all, the master's fader beside it.
@@ -13,8 +13,8 @@
 //! metal, the strips' cards, the meters, the curve and the spectrum are drawn here.
 
 use crate::canvas::{Canvas, Rgb};
-use crate::control::Spec;
-use crate::editors::FX_COUNT;
+use crate::control::{Format, Spec};
+use crate::editors::{EQ_GAIN_STEP_DB, FX_COUNT};
 use crate::output;
 use crate::panel::Rect;
 use crate::panel::hardware::{self, CARD_HEAD, card_title_y};
@@ -22,6 +22,7 @@ use crate::scale::Scale;
 use crate::{scroll_thumb, theme};
 use ordrumbox_core::Track;
 use ordrumbox_core::num::{db_to_gain, gain_to_db};
+use ordrumbox_core::track::EQ_GAIN_DB_RANGE;
 use ordrumbox_dsp::MasterSettings;
 
 /// Width of a strip, and the gap between two, at scale 1.
@@ -33,7 +34,12 @@ const SECTION_GAP: i32 = 14;
 const NAME_HEIGHT: i32 = 18;
 /// A knob of a strip, and the rows of them under the name.
 const KNOB_HEIGHT: i32 = 50;
-const KNOB_ROWS: i32 = 4;
+const KNOB_ROWS: i32 = TRACK_KNOBS.len() as i32;
+/// The row of the mute and solo buttons and of the effects' LEDs, under the knobs.
+const BUTTONS_HEIGHT: i32 = 34;
+/// The mute and solo buttons' top in their row, and the gap to the LEDs.
+const BUTTONS_TOP: i32 = 4;
+const LED_GAP: i32 = 5;
 /// The mute and solo buttons.
 const BUTTON_SIZE: (i32, i32) = (24, 16);
 /// An LED of an effect, under the mute and solo buttons (the LED is a disc as high).
@@ -65,23 +71,43 @@ const SPECTRUM_MARGIN: i32 = 4;
 const METER_FLOOR_DB: f64 = -48.0;
 
 /// A knob of a track strip: the track's setting it turns, its label, its
-/// range, and how it reads the track.
+/// range, how it shows its value, and how it reads the track.
 #[derive(Debug, Clone, Copy)]
 pub struct TrackKnob {
     pub(crate) key: &'static str,
     pub(crate) label: &'static str,
     pub(crate) spec: Spec,
+    pub(crate) format: Format,
     pub(crate) value: fn(&Track) -> f64,
 }
 
-/// A send's knob.
-const SEND: Spec = Spec::knob(0.0, 1.0, 0.01, 0.0);
+impl TrackKnob {
+    /// The gain of a band of the equalizer.
+    const fn eq(key: &'static str, label: &'static str, value: fn(&Track) -> f64) -> Self {
+        let spec = Spec::knob(EQ_GAIN_DB_RANGE.0, EQ_GAIN_DB_RANGE.1, EQ_GAIN_STEP_DB, 0.0);
+        Self { key, label, spec, format: Format::SignedDecibels, value }
+    }
 
-/// The knob rows of a track strip: its sends, then its pan.
-pub const TRACK_KNOBS: [TrackKnob; 3] = [
-    TrackKnob { key: "echoSend", label: "Echo", spec: SEND, value: |t| t.echo_send },
-    TrackKnob { key: "reverbSend", label: "Reverb", spec: SEND, value: |t| t.reverb_send },
-    TrackKnob { key: "pan", label: "Pan", spec: Spec::knob(-1.0, 1.0, 0.01, 0.0), value: |t| t.pan },
+    /// A send.
+    const fn send(key: &'static str, label: &'static str, value: fn(&Track) -> f64) -> Self {
+        Self { key, label, spec: Spec::knob(0.0, 1.0, 0.01, 0.0), format: Format::Fixed2, value }
+    }
+}
+
+/// The knob rows of a track strip: its equalizer, its sends, then its pan.
+pub const TRACK_KNOBS: [TrackKnob; 6] = [
+    TrackKnob::eq("eqHighDb", "EQ High", |t| t.eq_high_db),
+    TrackKnob::eq("eqMidDb", "EQ Mid", |t| t.eq_mid_db),
+    TrackKnob::eq("eqLowDb", "EQ Low", |t| t.eq_low_db),
+    TrackKnob::send("echoSend", "Echo", |t| t.echo_send),
+    TrackKnob::send("reverbSend", "Reverb", |t| t.reverb_send),
+    TrackKnob {
+        key: "pan",
+        label: "Pan",
+        spec: Spec::knob(-1.0, 1.0, 0.01, 0.0),
+        format: Format::Fixed2,
+        value: |t| t.pan,
+    },
 ];
 
 impl TrackKnob {
@@ -238,9 +264,9 @@ fn knob_row(top: i32, row: i32, s: Scale) -> i32 {
     top + NAME_HEIGHT * s + row * KNOB_HEIGHT * s
 }
 
-/// The top of a strip's fader, under its knob rows.
+/// The top of a strip's fader, under its knob rows and the buttons' row.
 fn fader_top(top: i32, s: Scale) -> i32 {
-    knob_row(top, KNOB_ROWS, s) + 4 * s
+    knob_row(top, KNOB_ROWS, s) + (BUTTONS_HEIGHT + 4) * s
 }
 
 /// The height of the spectrum's row in a region `area_h` tall: what gives the
@@ -296,17 +322,17 @@ fn meter_rect(fader: Rect, s: Scale) -> Rect {
 fn track_strip(track: usize, back: Rect, fader_h: i32, s: Scale) -> TrackStrip {
     let knob = |row: i32| knob_rect(back.x, back.w, back.y, row, s);
     let (bw, bh) = (BUTTON_SIZE.0 * s, BUTTON_SIZE.1 * s);
-    let buttons_y = knob_row(back.y, 3, s) + (KNOB_HEIGHT * s - bh) / 2;
+    let buttons_y = knob_row(back.y, KNOB_ROWS, s) + BUTTONS_TOP * s;
     let fader = fader_rect(back.x + 2 * s, fader_beside_meter(back.w, s), back.y, fader_h, s);
-    // The LEDs in a row, centred in what the buttons leave of their knob row.
+    // The LEDs in a row, under the buttons.
     let (led_w, led_h) = (FX_LED_SIZE.0 * s, FX_LED_SIZE.1 * s);
     let leds_x = back.x + (back.w - FX_COUNT as i32 * led_w) / 2;
-    let leds_y = buttons_y + bh + (knob_row(back.y, 4, s) - buttons_y - bh - led_h) / 2;
+    let leds_y = buttons_y + bh + LED_GAP * s;
     TrackStrip {
         track,
         back,
         name: name_rect(back, s),
-        knobs: [knob(0), knob(1), knob(2)],
+        knobs: std::array::from_fn(|row| knob(row as i32)),
         mute: Rect::new(back.x + back.w / 2 - bw - s.px(), buttons_y, bw, bh),
         solo: Rect::new(back.x + back.w / 2 + s.px(), buttons_y, bw, bh),
         fx: std::array::from_fn(|i| Rect::new(leds_x + i as i32 * led_w, leds_y, led_w, led_h)),
@@ -431,7 +457,8 @@ fn meter_fraction(level: f64) -> f64 {
 mod tests {
     use super::*;
 
-    const AREA: Rect = Rect::new(8, 40, 760, 455);
+    /// The region in the smallest window.
+    const AREA: Rect = Rect::new(8, 40, 760, crate::view::TRACK_EDITOR_HEIGHT);
 
     #[test]
     fn the_strips_sit_side_by_side_and_inside_the_region() {
@@ -461,7 +488,7 @@ mod tests {
         assert!(heights.iter().all(|&h| h == heights[0]), "one height for every fader: {heights:?}");
         // No room left under any fader: the strips' faders reach the scroll row's
         // gap, the master's the graph's margin.
-        for area in [AREA, Rect::new(8, 40, 900, 620), Rect::new(8, 40, 900, 621)] {
+        for area in [AREA, Rect::new(8, 40, 900, 720), Rect::new(8, 40, 900, 721)] {
             let layout = MixerLayout::new(area, 20, 0, Scale::ONE);
             let strip = value_line(layout.tracks[0].fader, Scale::ONE);
             let master = value_line(layout.master.fader, Scale::ONE);
@@ -475,6 +502,7 @@ mod tests {
             let [first, .., last] = strip.fx;
             assert!(strip.fx.windows(2).all(|w| w[0].x + w[0].w <= w[1].x && w[0].y == w[1].y), "a row of LEDs");
             assert!(first.x >= strip.back.x && last.right() <= strip.back.right(), "{strip:?}");
+            assert!(strip.knobs.iter().all(|k| k.bottom() <= strip.mute.y), "the buttons under the knobs");
             assert!(first.y >= strip.mute.bottom() && first.bottom() < strip.fader.y, "{strip:?}");
         }
         assert_eq!(layout.returns[0].knobs.len(), 4, "time, feedback, tone, to reverb");

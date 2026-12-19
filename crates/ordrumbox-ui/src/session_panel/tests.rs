@@ -340,7 +340,9 @@ fn header_controls_set_tempo_length_and_generation() {
     }
     s.panel_key(SIZE, PanelKey::Enter, false, false);
     assert_eq!(s.pattern().unwrap().beat_count, 8);
-    // EVOLVE's LED: every track in auto mode, the LED lit.
+    // EVOLVE's LED: every track in auto mode, the LED lit. The window of the
+    // tests is under the smallest one: a short tab leaves the live bar clear.
+    s.editors.tab = EditorTab::Loop;
     let (x, y) = view::live_bar(SIZE.0, SIZE.1, Scale::ONE).evolve.center();
     click(&mut s, x, y);
     assert!(s.pattern().unwrap().tracks.iter().all(|t| t.auto_mode));

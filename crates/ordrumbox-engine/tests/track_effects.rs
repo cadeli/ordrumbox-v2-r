@@ -263,6 +263,17 @@ fn saturation_adds_odd_harmonics_and_its_led_turns_it_off() {
 }
 
 #[test]
+fn the_equalizer_turns_its_band_down_and_its_switch_gives_the_dry_file_back() {
+    let dry = tom("");
+    let level = |wav: &Wav| amplitude_at(span(&wav.left, TONE_START + 0.1, TONE_START + TONE_SECONDS), TONE_HZ);
+    let cut = tom(&format!(r#","eqMidDb":-12,"eqMidHz":{TONE_HZ}"#));
+    let ratio = level(&cut) / level(&dry);
+    // 12 dB is 0.25, of which the master's compressor gives some back.
+    assert!((0.25..0.6).contains(&ratio), "{ratio}");
+    assert!(tom(&format!(r#","eqMidDb":-12,"eqMidHz":{TONE_HZ},"eqOn":false"#)) == dry);
+}
+
+#[test]
 fn a_hard_pan_leaves_the_other_side_silent() {
     let left = kick(r#","pan":-1"#);
     assert!(energy(&left.left) > 1.0);

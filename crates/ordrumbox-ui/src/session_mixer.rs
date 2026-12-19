@@ -92,7 +92,7 @@ impl Session {
                 // While the song plays, the knob shows what its lane sets.
                 let lane = AutomationTarget::from_track_key(key).and_then(|target| self.automated_now(t, target));
                 let value = lane.unwrap_or(own);
-                let kind = knob(spec, value, label, Format::Fixed2.value(value, ""));
+                let kind = knob(spec, value, label, knob_of.format.value(value, ""));
                 items.push(Item::new(Some(Id::MixerKnob(t, key)), rect, kind).skinned(Skin::Card));
             }
             let MuteSolo { mute, solo } = self.shown_switch(t);
@@ -176,7 +176,7 @@ impl Session {
         }
     }
 
-    /// A send or the pan of track `t` at `value`.
+    /// An equalizer gain, a send or the pan of track `t` at `value`.
     pub(super) fn set_mixer_knob(&mut self, t: usize, key: &'static str, value: f64) {
         if let Some(target) = AutomationTarget::from_track_key(key) {
             return self.set_track_control(t, target, value);
@@ -379,6 +379,29 @@ mod tests {
         let name = rect_of(&s, Id::MixerName(2));
         click(&mut s, name.x + 2, name.y + 2);
         assert_eq!(s.editor_track(), Some(2));
+    }
+
+    #[test]
+    fn the_equalizer_s_knobs_light_its_led_which_switches_it_and_keeps_its_gains() {
+        let mut s = mixer_session(2);
+        let eq = editors::FX_DEFS.iter().position(|fx| fx.is_eq()).and_then(|i| u8::try_from(i).ok()).unwrap();
+        let lit = |s: &Session| editors::fx_lit(s.track(1).unwrap())[usize::from(eq)];
+        s.click(Spot::Name(1));
+        s.editors.tab = EditorTab::Fx;
+        s.activate(Id::FxPower(eq));
+        assert!(s.message.contains("flat") && !lit(&s), "nothing to switch: {}", s.message);
+        let places = |s: &Session| (rect_of(s, Id::MixerKnob(1, "echoSend")), rect_of(s, Id::TrackVolume(1)));
+        let before = places(&s);
+        wheel_on(&mut s, Id::MixerKnob(1, "eqHighDb"), 6);
+        assert_eq!(s.track(1).unwrap().eq_high_db, 3.0);
+        assert_eq!(s.editor.history().next_undo(), Some("EQ High on T1"));
+        assert!(lit(&s));
+        s.activate(Id::FxPower(eq));
+        assert!(!lit(&s) && s.track(1).unwrap().eq_high_db == 3.0, "off, its gain kept");
+        // A control of an effect that is off switches it on.
+        s.set_mixer_knob(1, "eqLowDb", -2.0);
+        assert!(lit(&s) && s.track(1).unwrap().eq_on);
+        assert_eq!(before, places(&s), "nothing moves");
     }
 
     #[test]

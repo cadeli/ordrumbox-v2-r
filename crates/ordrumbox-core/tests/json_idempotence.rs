@@ -46,7 +46,7 @@ const NOTE_VALUES: [(&str, &str); 22] = [
 const LFO: &str = r#"{"freq":2,"min":0.2,"max":0.9,"phase":0.25,"type":"triangle"}"#;
 
 /// A non-default value of every track field, in `Track::KEYS` order.
-const TRACK_VALUES: [(&str, &str); 79] = [
+const TRACK_VALUES: [(&str, &str); 84] = [
     ("name", r#""SNARE""#),
     ("autoAssign", "false"),
     ("samplePath", r#""real/snare.wav""#),
@@ -99,6 +99,11 @@ const TRACK_VALUES: [(&str, &str); 79] = [
     ("filterQLfo", LFO),
     ("filterQ", "2.5"),
     ("filterSlope", "24"),
+    ("eqLowDb", "-3.5"),
+    ("eqMidDb", "4"),
+    ("eqMidHz", "2500"),
+    ("eqHighDb", "2"),
+    ("eqOn", "false"),
     ("reverbType", r#""hall""#),
     ("reverbMix", "0.4"),
     ("delayType", r#""pingpong""#),

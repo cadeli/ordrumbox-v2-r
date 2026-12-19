@@ -366,12 +366,12 @@ that play: 1–9 (mute, Shift: solo) and Q–P (hear a track) are read by their 
 - **Cards**, in the synth editor's preset bar: the list of its cards, ▼ shown, ► folded; a pick
   folds a card down to its power LED and title, or unfolds it. Only you fold a card, and the
   cards folded stay folded at the next start.
-- **F12**: the mixer (View > Mixer, the **MIX** button): a strip a track with its echo and
-  reverb sends, pan, mute, solo and fader, then the shared echo and reverb, then the master
-  bus. Under a strip's **M** and **S**, six LEDs show which effects of the track editor's
-  **FX** tab are on (reverb, delay, saturation, compressor, sidechain, filter, in that
+- **F12**: the mixer (View > Mixer, the **MIX** button): a strip a track with its equalizer
+  (EQ High, Mid and Low, 12 dB up or down), echo and reverb sends, pan, mute, solo and fader,
+  then the shared echo and reverb, then the master bus. Under a strip's **M** and **S**, seven LEDs show which effects of the track editor's
+  **FX** tab are on (reverb, delay, saturation, compressor, sidechain, filter, EQ, in that
   order; the mouse over one names it); a click on one opens the track on its FX tab. The
-  grid shows the same six marks under each track's volume slider, when its rows are tall
+  grid shows the same seven marks under each track's volume slider, when its rows are tall
   enough; the mouse over one names it too. **Left**/**Right** go from track to track; when the strips do not all fit, a scroll
   bar under them scrolls them (the wheel on a strip too). The master's fader is as tall as a track's, beside the
   spectrum, which keeps a margin on all four sides. **Esc** goes back to the grid

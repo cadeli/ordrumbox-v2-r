@@ -1408,3 +1408,10 @@ editor's other messages ("no MIDI notes found in file"). `midi_rust.txt` was wri
 The variations and a generated pattern's drum parts draw their chances with `Rng::chance`, as everything else does:
 a chance of 0 (or 1) no longer takes a draw from the random source, so the draws after it move. `flat_notes_rust.txt`
 was written again (two notes of one case); no generator snapshot changed.
+
+A track has a three-band equalizer (`ordrumbox-dsp/src/strip/eq.rs`: `eqLowDb`, `eqMidDb`, `eqMidHz`, `eqHighDb`,
+`eqOn`), between the strip's filter and its compressor; a band at 0 dB is skipped, so no snapshot changed. Setting one
+of its controls switches it on (`Editor::update_track`), as moving a track's groove amount makes the groove its own.
+It is the seventh effect of `editors::FX_DEFS`. The mixer's strips have six rows of knobs, three for the equalizer, then
+a shorter row for mute, solo and the LEDs (`mixer::BUTTONS_HEIGHT`); the faders and the spectrum share what is left, so
+both are shorter, and the smallest window is the same.

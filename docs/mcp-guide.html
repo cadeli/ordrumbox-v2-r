@@ -232,6 +232,12 @@ orDrumbox brings it inside and the assistant tells you the value used.</p>
 (a plain compressor); in between, the compressed sound is mixed with the dry one. The threshold goes from −60 to
 0 dB, the ratio from 1 to 20, the attack from 0.1 to 200 ms and the release from 10 to 2000 ms. A slower attack
 lets the hit through before the compressor reacts.</p>
+<p class="say">Take the boxy part out of the kick and give it a little more low end.</p>
+<pre><code>updateTrack { "patternName": "First Beat", "trackName": "KICK",
+              "updates": { "eqMidDb": -4, "eqMidHz": 400, "eqLowDb": 2 } }</code></pre>
+<p>The track's equalizer: <code>eqLowDb</code> (around 100 Hz and under), <code>eqMidDb</code> (around
+<code>eqMidHz</code>, 200 to 5000 Hz) and <code>eqHighDb</code> (around 8 kHz and over), each from −12 to 12 dB, 0 for no
+change. <code>eqOn</code> <code>false</code> switches it off with its gains kept.</p>
 <p class="say">Make the bass duck under the kick, as a sidechain.</p>
 <pre><code>updateTrack { "patternName": "First Beat", "trackName": "BASS",
               "updates": { "sidechainSource": "KICK", "duckAmount": 0.8, "duckReleaseMs": 180 } }</code></pre>

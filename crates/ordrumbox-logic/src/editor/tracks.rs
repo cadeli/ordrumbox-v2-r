@@ -10,6 +10,9 @@ use ordrumbox_core::drum_taxonomy::{choke_group_from_track_name, mono_from_track
 use ordrumbox_core::json::Value;
 use ordrumbox_core::track::{MAX_STEPS_PER_BEAT, MAX_TRACKS};
 
+/// The settings of the equalizer: one set switches it on.
+const EQ_CONTROLS: [&str; 4] = ["eqLowDb", "eqMidDb", "eqMidHz", "eqHighDb"];
+
 impl Editor {
     /// `Ok` when pattern `p` can take `count` more tracks ([`MAX_TRACKS`]),
     /// else the message that says why not.
@@ -116,7 +119,7 @@ impl Editor {
         let mut keys: Vec<&str> = updates.iter().map(|(k, _)| *k).filter(|k| Track::is_setting(k)).collect();
         keys.sort_unstable();
         let coalesce = undo.join_key(|| format!("track:{p}:{t}:{}", keys.join(",")));
-        let updates = self.with_own_groove(p, t, updates);
+        let updates = self.with_implied(p, t, updates);
         self.edit_track(
             p,
             t,
@@ -127,20 +130,23 @@ impl Editor {
         .is_some()
     }
 
-    /// `updates` of track `t` of pattern `p`, with the pattern's groove as
-    /// the track's own when they set the groove amount of a track that plays
-    /// the pattern's: the amount moved is the track's, and the groove heard
-    /// stays the same.
-    fn with_own_groove<'u>(&self, p: usize, t: usize, updates: &'u [(&'u str, Value)]) -> Cow<'u, [(&'u str, Value)]> {
+    /// `updates` of track `t` of pattern `p`, with what they imply: the
+    /// pattern's groove as the track's own when they set the groove amount of
+    /// a track that plays the pattern's (the amount moved is the track's, and
+    /// the groove heard stays the same); the equalizer on when they set one
+    /// of its controls.
+    fn with_implied<'u>(&self, p: usize, t: usize, updates: &'u [(&'u str, Value)]) -> Cow<'u, [(&'u str, Value)]> {
         let sets = |key: &str| updates.iter().any(|(k, _)| Track::canonical_key(k) == Some(key));
         let Some(pattern) = self.library.patterns.get(p) else { return Cow::Borrowed(updates) };
-        if sets("grooveAmount") && !sets("groove") && pattern.tracks.get(t).is_some_and(|track| track.groove.is_none())
-        {
-            let mut updates_with = updates.to_vec();
-            updates_with.push(("groove", pattern.groove.to_json()));
-            return Cow::Owned(updates_with);
+        let Some(track) = pattern.tracks.get(t) else { return Cow::Borrowed(updates) };
+        let mut implied = Vec::new();
+        if sets("grooveAmount") && !sets("groove") && track.groove.is_none() {
+            implied.push(("groove", pattern.groove.to_json()));
         }
-        Cow::Borrowed(updates)
+        if EQ_CONTROLS.into_iter().any(sets) && !sets("eqOn") && !track.eq_on {
+            implied.push(("eqOn", Value::Bool(true)));
+        }
+        if implied.is_empty() { Cow::Borrowed(updates) } else { Cow::Owned([updates, &implied].concat()) }
     }
 
     /// [`Self::update_track`] on every track of pattern `p`, `updates(t, track)`

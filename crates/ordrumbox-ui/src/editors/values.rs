@@ -69,6 +69,9 @@ pub fn fx_on(track: &Track, fx: &FxDef) -> bool {
     if fx.is_filter() {
         return track.filter_type != FilterType::Allpass;
     }
+    if fx.is_eq() {
+        return track.is_eq_heard();
+    }
     number(track, fx.key) > 0.0 && fx.type_key().is_none_or(|key| text_of(track, key) != "none")
 }
 

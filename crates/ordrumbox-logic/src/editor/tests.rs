@@ -172,6 +172,18 @@ fn the_pattern_groove_is_set_in_one_step_and_a_track_amount_makes_it_its_own() {
 }
 
 #[test]
+fn an_equalizer_setting_switches_it_on_unless_the_edit_says_off() {
+    let mut e = editor();
+    e.update_track(0, 0, &[("eqOn", Value::Bool(false))], None, UndoStep::Own);
+    e.update_track(0, 0, &[("eqMidDb", Value::Number(30.0)), ("eqOn", Value::Bool(false))], None, UndoStep::Own);
+    assert_eq!((pattern(&e).tracks[0].eq_mid_db, pattern(&e).tracks[0].eq_on), (12.0, false));
+    e.update_track(0, 0, &[("volume", Value::Number(0.5))], None, UndoStep::Own);
+    assert!(!pattern(&e).tracks[0].eq_on, "another setting leaves it off");
+    e.update_track(0, 0, &[("eqMidHz", Value::Number(400.0))], None, UndoStep::Own);
+    assert!(pattern(&e).tracks[0].eq_on);
+}
+
+#[test]
 fn coalesced_drag_is_one_step() {
     let mut e = editor();
     for (i, v) in [0.2, 0.3, 0.4].iter().enumerate() {

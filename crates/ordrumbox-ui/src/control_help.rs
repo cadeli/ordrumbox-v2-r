@@ -347,6 +347,10 @@ fn setting_help(key: &str) -> Option<Help> {
         "filterSlope" => ["Filter slope", "how steeply it cuts, dB per octave"],
         "filterCutoff" => ["Cutoff", "where the filter cuts, in Hz"],
         "filterQ" => ["Resonance (Q)", "how much the cutoff rings"],
+        "eqLowDb" => ["EQ low", "the lows, around 100 Hz and under, up or down to 12 dB"],
+        "eqMidDb" => ["EQ mid", "the mids, around Mid Freq, up or down to 12 dB"],
+        "eqMidHz" => ["EQ mid frequency", "the middle of the mid band, in Hz"],
+        "eqHighDb" => ["EQ high", "the highs, around 8 kHz and over, up or down to 12 dB"],
         // Sound.
         "mono" => ["Mono", "one note at a time: a new one cuts the last"],
         "legato" => ["Legato", "each note lasts until the next one starts"],

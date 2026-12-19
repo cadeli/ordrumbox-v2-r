@@ -73,9 +73,13 @@ impl Session {
 }
 
 /// What an effect's LED writes: off, its amount at 0 (the filter, its
-/// bypass, its type kept in `state` for the way back); on, the type it shows
+/// bypass, its type kept in `state` for the way back; the equalizer, its
+/// switch, its gains kept, and nothing while they are all at 0 dB); on, the type it shows
 /// when it has none, else its amount at `on_value`.
 pub(super) fn fx_switch(track: &Track, fx: &FxDef, state: &mut EditorState) -> Vec<(&'static str, Value)> {
+    if fx.is_eq() {
+        return if track.is_eq_flat() { Vec::new() } else { vec![(fx.key, Value::Bool(!track.eq_on))] };
+    }
     if editors::fx_on(track, fx) {
         if fx.is_filter() {
             state.prev_filter_type = Some(track.filter_type);

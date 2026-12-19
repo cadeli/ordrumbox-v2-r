@@ -111,10 +111,19 @@ pub fn strip_settings(track: &Track, bpm: f64) -> StripSettings {
         s.filter_on = switch_value(false);
     }
 
-    // Compressor: its mix is its amount, 0 skips it. A value that is not a
-    // number takes the track's default: a file holds none and an edit refuses
-    // them, but a track built in code may not, and one would silence the strip.
+    // A value that is not a number takes the track's default: a file holds
+    // none and an edit refuses them, but a track built in code may not, and one
+    // would silence the strip.
     let defaults = Track::default();
+    // Equalizer: off, its bands are flat, which skips them.
+    if track.eq_on {
+        s.eq_low_db = guarded(track.eq_low_db, defaults.eq_low_db, |s| s.eq_low_db);
+        s.eq_mid_db = guarded(track.eq_mid_db, defaults.eq_mid_db, |s| s.eq_mid_db);
+        s.eq_high_db = guarded(track.eq_high_db, defaults.eq_high_db, |s| s.eq_high_db);
+    }
+    s.eq_mid_hz = guarded(track.eq_mid_hz, defaults.eq_mid_hz, |s| s.eq_mid_hz);
+
+    // Compressor: its mix is its amount, 0 skips it.
     s.comp_mix = fraction(track.comp_mix) as f32;
     s.comp_threshold_db = finite_or(track.comp_threshold_db, defaults.comp_threshold_db) as f32;
     s.comp_ratio = finite_or(track.comp_ratio, defaults.comp_ratio) as f32;
@@ -486,6 +495,17 @@ mod tests {
         assert_eq!(saturation_amount(&s), 0.0);
         set_saturation(&mut s, 0.25);
         assert_eq!((s.saturation_drive, s.saturation_mix, saturation_amount(&s)), (2.5, 1.0, 0.25));
+    }
+
+    #[test]
+    fn the_equalizer_is_flat_when_off_and_stays_in_its_range() {
+        let track =
+            Track { eq_low_db: 4.0, eq_mid_db: -30.0, eq_mid_hz: 400.0, eq_high_db: f64::NAN, ..Track::default() };
+        let gains = |s: StripSettings| (s.eq_low_db, s.eq_mid_db, s.eq_high_db);
+        let s = strip_settings(&track, 120.0);
+        assert_eq!((gains(s), s.eq_mid_hz), ((4.0, -12.0, 0.0), 400.0));
+        let off = Track { eq_on: false, ..track };
+        assert_eq!(gains(strip_settings(&off, 120.0)), (0.0, 0.0, 0.0));
     }
 
     #[test]

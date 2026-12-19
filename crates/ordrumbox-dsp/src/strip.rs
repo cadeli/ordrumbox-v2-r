@@ -1,5 +1,5 @@
 //! A track's channel strip: a stereo TPT state-variable filter (12 dB/oct,
-//! or two in series for 24 dB/oct), a compressor, saturation, a bitcrusher,
+//! or two in series for 24 dB/oct), a three-band equalizer, a compressor, saturation, a bitcrusher,
 //! a hard clipper, a Freeverb reverb (with a pre-delay, a spring's
 //! dispersion and a gate), a delay (tape wow, ping-pong), then volume and
 //! compensated equal-power pan.
@@ -18,11 +18,13 @@ use crate::svf::Svf;
 use blocks::{
     ClipBlock, Compressor, CrushBlock, DelayBlock, Ducker, FilterBlock, PanBlock, ReverbBlock, SaturationBlock,
 };
+use eq::{Eq, EqBlock};
 use lines::{Allpass, Comb, DelayLine, Dispersion};
 use stages::{mix_out, saturate};
 
 mod blocks;
 mod curves;
+mod eq;
 mod lines;
 mod stages;
 
@@ -79,7 +81,13 @@ audio_params! {
         filter_mode = 0.0, 0.0, 3.0;
         /// dB per octave: 12 (one stage) or 24 (two stages).
         filter_slope = 12.0, 12.0, 24.0;
-        /// Compressor, after the filter: its dry/wet (parallel compression),
+        /// Equalizer, after the filter: the gains of its low shelf, of its
+        /// bell (at `eq_mid_hz`) and of its high shelf, dB; 0 skips a band.
+        eq_low_db = 0.0, -12.0, 12.0;
+        eq_mid_db = 0.0, -12.0, 12.0;
+        eq_mid_hz = 1_000.0, 200.0, 5_000.0;
+        eq_high_db = 0.0, -12.0, 12.0;
+        /// Compressor, after the equalizer: its dry/wet (parallel compression),
         /// 0 skips it.
         comp_mix = 0.0, 0.0, 1.0;
         /// Level, dBFS, above which the compressor lowers the gain.
@@ -155,6 +163,7 @@ pub struct Strip {
     /// (24 dB/oct only).
     filter: [Svf; 2],
     filter_steep: [Svf; 2],
+    eq: Eq,
     combs: [[Comb; COMB_TUNINGS[0].len()]; 2],
     allpasses: [[Allpass; ALLPASS_TUNINGS[0].len()]; 2],
     predelay: DelayLine,
@@ -190,6 +199,7 @@ impl Strip {
             sample_rate,
             filter: [Svf::default(); 2],
             filter_steep: [Svf::default(); 2],
+            eq: Eq::default(),
             combs: COMB_TUNINGS.map(|side| side.map(|len| Comb::new(tuned(len)))),
             allpasses: ALLPASS_TUNINGS.map(|side| side.map(|len| Allpass::new(tuned(len)))),
             predelay: DelayLine::new(whole_frames((PREDELAY_SECONDS * sample_rate).ceil()) + 2),
@@ -241,6 +251,7 @@ impl Strip {
         let s = settings.clamped();
         let sr = self.sample_rate;
         let filter = FilterBlock::new(&s, sr);
+        let eq = EqBlock::new(&s, sr);
         let saturation = SaturationBlock::new(&s);
         let crush = CrushBlock::new(&s, sr);
         let clip = ClipBlock::new(&s);
@@ -265,11 +276,15 @@ impl Strip {
         if filter.stage_2.is_none() {
             self.filter_steep = [Svf::default(); 2];
         }
+        self.eq.prepare(eq.as_ref());
 
         let inputs = in_l.iter().zip(in_r);
         let outputs = out_l.iter_mut().zip(out_r.iter_mut());
         for (frame, ((&x_l, &x_r), (o_l, o_r))) in inputs.zip(outputs).enumerate() {
             let (mut dry_l, mut dry_r) = self.filter_stage(&filter, f64::from(x_l), f64::from(x_r));
+            if let Some(eq) = &eq {
+                (dry_l, dry_r) = self.eq.process(eq, dry_l, dry_r);
+            }
 
             if let Some(comp) = &comp {
                 let peak = if KEYED { f64::from(key[frame]) } else { dry_l.abs().max(dry_r.abs()) };

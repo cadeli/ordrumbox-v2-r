@@ -449,6 +449,10 @@ impl Session {
             Id::FxPower(i) => {
                 let Some(fx) = editors::fx_def(i) else { return };
                 let updates = fx_switch(&track, fx, &mut self.editors);
+                if updates.is_empty() {
+                    self.message = format!("the {} of {name} is flat: turn one of its knobs.", fx.label);
+                    return;
+                }
                 self.update_track(t, &updates, &format!("Toggle {} on {name}", fx.label), UndoStep::Own);
             }
             Id::LfoPower(i) => {

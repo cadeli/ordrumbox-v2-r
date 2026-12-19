@@ -110,6 +110,15 @@ json_record! {
         filter_q_lfo: Option<Object> = None => "filterQLfo",
         filter_q: f64 = 0.707 => "filterQ",
         filter_slope: FilterSlope = FilterSlope::Db12 => "filterSlope",
+        /// Equalizer gains, dB, -12–12: a low shelf at 100 Hz, a bell at
+        /// `eq_mid_hz` and a high shelf at 8 kHz; all at 0 is flat.
+        eq_low_db: f64 = 0.0 => "eqLowDb",
+        eq_mid_db: f64 = 0.0 => "eqMidDb",
+        /// Frequency of the equalizer's bell, Hz, 200–5000.
+        eq_mid_hz: f64 = 1_000.0 => "eqMidHz",
+        eq_high_db: f64 = 0.0 => "eqHighDb",
+        /// Off, the equalizer is skipped, its gains kept.
+        eq_on: bool = true => "eqOn",
         reverb_type: ReverbType = ReverbType::None => "reverbType",
         reverb_mix: f64 = 0.0 => "reverbMix" | "reverbAmount",
         delay_type: DelayType = DelayType::Tape => "delayType",
@@ -168,7 +177,7 @@ json_record! {
 }
 
 /// The bounds of the numeric settings an edit clamps to.
-const VALUE_RANGES: [(&str, f64, f64); 50] = [
+const VALUE_RANGES: [(&str, f64, f64); 54] = [
     ("volume", VOLUME_RANGE.0, VOLUME_RANGE.1),
     ("pan", PAN_RANGE.0, PAN_RANGE.1),
     ("transpose", TRANSPOSE_RANGE.0, TRANSPOSE_RANGE.1),
@@ -180,6 +189,10 @@ const VALUE_RANGES: [(&str, f64, f64); 50] = [
     ("filterCutoff", MIN_FILTER_FREQ, MAX_FILTER_FREQ),
     ("filterQ", MIN_FILTER_Q, MAX_FILTER_Q),
     ("filterSlope", 12.0, 24.0),
+    ("eqLowDb", EQ_GAIN_DB_RANGE.0, EQ_GAIN_DB_RANGE.1),
+    ("eqMidDb", EQ_GAIN_DB_RANGE.0, EQ_GAIN_DB_RANGE.1),
+    ("eqMidHz", EQ_MID_HZ_RANGE.0, EQ_MID_HZ_RANGE.1),
+    ("eqHighDb", EQ_GAIN_DB_RANGE.0, EQ_GAIN_DB_RANGE.1),
     ("reverbMix", 0.0, 1.0),
     ("delayBeats", 0.0, 4.0),
     ("delayMix", 0.0, 1.0),
@@ -221,6 +234,10 @@ const VALUE_RANGES: [(&str, f64, f64); 50] = [
     ("composeSeed", 0.0, 9999.0),
 ];
 
+/// Range of the gain of an equalizer's band, dB.
+pub const EQ_GAIN_DB_RANGE: (f64, f64) = (-12.0, 12.0);
+/// Range of the frequency of the equalizer's bell, Hz.
+pub const EQ_MID_HZ_RANGE: (f64, f64) = (200.0, 5_000.0);
 /// Range of the compressor's threshold, dBFS.
 pub const COMP_THRESHOLD_DB_RANGE: (f64, f64) = (-60.0, 0.0);
 /// Range of the compressor's ratio.
@@ -244,7 +261,7 @@ const AUTO_HIT_VARIATION_FALLBACK: f64 = 60.0;
 const AUTO_NOTE_VARIATION_FALLBACK: f64 = 40.0;
 
 /// Keys written rounded to 2 decimals.
-const ROUND_2D: [&str; 17] = [
+const ROUND_2D: [&str; 21] = [
     "volume",
     "pan",
     "reverbMix",
@@ -262,6 +279,10 @@ const ROUND_2D: [&str; 17] = [
     "grooveAmount",
     "filterCutoff",
     "filterQ",
+    "eqLowDb",
+    "eqMidDb",
+    "eqMidHz",
+    "eqHighDb",
 ];
 
 /// Tracks a pattern plays, each through its own strip: an edit adds no
@@ -378,6 +399,18 @@ impl Track {
     #[must_use]
     pub fn is_setting(key: &str) -> bool {
         Self::canonical_key(key).is_some_and(|key| !NOT_SETTINGS.contains(&key))
+    }
+
+    /// Whether its equalizer changes the sound: switched on, with a band off 0 dB.
+    #[must_use]
+    pub fn is_eq_heard(&self) -> bool {
+        self.eq_on && !self.is_eq_flat()
+    }
+
+    /// Whether every band of its equalizer is at 0 dB.
+    #[must_use]
+    pub fn is_eq_flat(&self) -> bool {
+        [self.eq_low_db, self.eq_mid_db, self.eq_high_db].iter().all(|&db| db == 0.0)
     }
 
     /// The chance each of its notes plays, before the note's own: its
