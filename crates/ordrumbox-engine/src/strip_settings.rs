@@ -52,8 +52,8 @@ fn reverb_preset(reverb: ReverbType) -> ReverbPreset {
 
 /// The saturation drive added at full amount, over 1.
 const SATURATION_DRIVE_RANGE: f64 = 6.0;
-/// The output level taken off at full amount, to make up for the drive.
-const SATURATION_OUTPUT_DROP: f64 = 0.15;
+/// The makeup gain taken off at full amount, to make up for the drive.
+const SATURATION_MAKEUP_DROP: f64 = 0.15;
 
 /// Wow depth (seconds) and feedback tone of the `tape` delay.
 const TAPE_WOW_SECONDS: f32 = 0.0015;
@@ -223,10 +223,10 @@ fn set_delay(s: &mut StripSettings, track: &Track, bpm: f64, amount: f64, mode: 
     s.delay_feedback = finite_or(track.delay_feedback, defaults.delay_feedback).clamp(0.0, 0.95) as f32;
 }
 
-/// The saturation `amount` (0 to 1) as the strip's drive, output and mix.
+/// The saturation `amount` (0 to 1) as the strip's drive, makeup gain and on/off.
 pub fn set_saturation(s: &mut StripSettings, amount: f64) {
     s.saturation_drive = (1.0 + amount * SATURATION_DRIVE_RANGE) as f32;
-    s.saturation_output = (1.0 - amount * SATURATION_OUTPUT_DROP) as f32;
+    s.saturation_makeup = (1.0 - amount * SATURATION_MAKEUP_DROP) as f32;
     s.saturation_mix = if amount > 0.0 { 1.0 } else { 0.0 };
 }
 

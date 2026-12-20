@@ -100,7 +100,8 @@ audio_params! {
         /// The code of a [`Saturation`].
         saturation_type = 0.0, 0.0, 4.0;
         saturation_drive = 1.0, 1.0, 7.0;
-        saturation_output = 1.0, 0.0, 1.0;
+        /// Linear gain that makes up for the drive; the user's gain is `saturation_output_db`.
+        saturation_makeup = 1.0, 0.0, 1.0;
         saturation_mix = 0.0, 0.0, 1.0;
         /// How far off centre the curve is driven: its even harmonics.
         saturation_bias = 0.0, 0.0, 1.0;
@@ -110,7 +111,7 @@ audio_params! {
         saturation_split_hz = 20.0, 20.0, 1_000.0;
         /// Dry/wet of the saturation, over `saturation_mix` (its on/off).
         saturation_blend = 1.0, 0.0, 1.0;
-        /// Gain after the blend, over `saturation_output`, dB.
+        /// Gain after the blend, over `saturation_makeup`, dB.
         saturation_output_db = 0.0, -12.0, 12.0;
         /// Bitcrusher amount: 0 off; up to 1, fewer bits (16 to 4) and a
         /// lower rate (44.1 kHz to about 1.4 kHz).

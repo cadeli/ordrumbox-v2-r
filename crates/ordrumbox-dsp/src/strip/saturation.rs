@@ -117,7 +117,7 @@ impl SaturationBlock {
             bias,
             offset: curve.apply(bias),
             mix: f64::from(s.saturation_mix) * f64::from(s.saturation_blend),
-            output: f64::from(s.saturation_output) * db_to_gain(f64::from(s.saturation_output_db)),
+            output: f64::from(s.saturation_makeup) * db_to_gain(f64::from(s.saturation_output_db)),
             split_step: has_split.then(|| step(split_hz)),
             tone: has_tone.then(|| Tone {
                 step: step(TONE_HZ),
@@ -222,7 +222,7 @@ mod tests {
     #[test]
     fn neutral_settings_are_the_curve_alone() {
         for curve in [Saturation::Tanh, Saturation::HardClip, Saturation::Tape] {
-            let settings = StripSettings { saturation_output: 0.9, ..driven(curve, 4.0) };
+            let settings = StripSettings { saturation_makeup: 0.9, ..driven(curve, 4.0) };
             let block = SaturationBlock::new(&settings, RATE).unwrap();
             let mut state = SaturationState::default();
             for x in [-0.9, -0.1, 0.0, 0.3, 1.0] {

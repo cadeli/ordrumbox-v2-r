@@ -108,7 +108,7 @@ pub const STRIP_CASES: &[StripCase] = &[
         changes: &[(0, |s| {
             s.saturation_type = code(Saturation::Tanh.code());
             s.saturation_drive = 4.0;
-            s.saturation_output = 0.925;
+            s.saturation_makeup = 0.925;
             s.saturation_mix = 1.0;
         })],
     },
@@ -120,7 +120,7 @@ pub const STRIP_CASES: &[StripCase] = &[
         changes: &[(0, |s| {
             s.saturation_type = code(Saturation::HardClip.code());
             s.saturation_drive = 7.0;
-            s.saturation_output = 0.85;
+            s.saturation_makeup = 0.85;
             s.saturation_mix = 1.0;
         })],
     },
@@ -132,7 +132,7 @@ pub const STRIP_CASES: &[StripCase] = &[
         changes: &[(0, |s| {
             s.saturation_type = code(Saturation::Tape.code());
             s.saturation_drive = 2.2;
-            s.saturation_output = 0.97;
+            s.saturation_makeup = 0.97;
             s.saturation_mix = 1.0;
         })],
     },
@@ -221,7 +221,7 @@ pub const STRIP_CASES: &[StripCase] = &[
             s.filter_mode = code(FilterMode::Lowpass.code());
             s.saturation_type = code(Saturation::Tanh.code());
             s.saturation_drive = 2.5;
-            s.saturation_output = 0.96;
+            s.saturation_makeup = 0.96;
             s.saturation_mix = 1.0;
             s.reverb_room = 0.7;
             s.reverb_damping = 0.4;

@@ -129,7 +129,7 @@ fn strip_fields(s: &StripSettings) -> [(&'static str, f32); 20] {
         ("filterMode", s.filter_mode),
         ("satType", s.saturation_type),
         ("satDrive", s.saturation_drive),
-        ("satOut", s.saturation_output),
+        ("satOut", s.saturation_makeup),
         ("satMix", s.saturation_mix),
         ("revRoom", s.reverb_room),
         ("revDamp", s.reverb_damping),

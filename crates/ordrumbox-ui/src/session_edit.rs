@@ -36,28 +36,16 @@ impl Session {
     }
 
     pub fn click(&mut self, spot: Spot) {
+        if let Some(t) = spot.row_track() {
+            self.select_track(t);
+        }
         match spot {
-            Spot::Mute(t) => {
-                self.select_track(t);
-                self.switch_track(t, Switch::Mute);
-            }
-            Spot::Solo(t) => {
-                self.select_track(t);
-                self.switch_track(t, Switch::Solo);
-            }
-            Spot::Auto(t) => {
-                self.select_track(t);
-                self.toggle_track_state(Some(t), TrackState::Auto);
-            }
-            Spot::Lock(t) => {
-                self.select_track(t);
-                self.toggle_track_state(Some(t), TrackState::Locked);
-            }
-            Spot::Name(t) => {
-                self.select_track(t);
-                self.audition(t, None);
-            }
-            Spot::Row(t) => self.select_track(t),
+            Spot::Mute(t) => self.switch_track(t, Switch::Mute),
+            Spot::Solo(t) => self.switch_track(t, Switch::Solo),
+            Spot::Auto(t) => self.toggle_track_state(Some(t), TrackState::Auto),
+            Spot::Lock(t) => self.toggle_track_state(Some(t), TrackState::Locked),
+            Spot::Name(t) => self.audition(t, None),
+            Spot::Row(_) => {}
             Spot::Cell { track, beat, step } => {
                 self.selection.zone = None;
                 self.select_or_add(StepAt { track, beat, step });

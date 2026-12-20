@@ -40,6 +40,18 @@ pub enum Spot {
     AddTrack,
 }
 
+impl Spot {
+    /// The track whose list row holds this spot: its name, switches or the row around them.
+    /// A cell of the grid is not on the list row, and gives `None`.
+    #[must_use]
+    pub const fn row_track(self) -> Option<usize> {
+        match self {
+            Self::Mute(t) | Self::Solo(t) | Self::Auto(t) | Self::Lock(t) | Self::Name(t) | Self::Row(t) => Some(t),
+            Self::Cell { .. } | Self::AddTrack => None,
+        }
+    }
+}
+
 /// The tallest a track row gets, at scale 1: rows share the grid's height up
 /// to this, so a tall window gives bigger cells rather than an empty area.
 pub(super) const MAX_ROW: i32 = 56;
