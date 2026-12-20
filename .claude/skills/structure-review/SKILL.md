@@ -1,6 +1,6 @@
 ---
 name: structure-review
-description: Review of structure against AGENTS.md (decoupling, reuse, naming, errors and idioms, file size), of the whole workspace, of some crates, or of what changed since a commit, written up as docs/revue-AAAA-MM.md in French with findings and proposed lots, then fixed lot by lot on the user's go-ahead. Use when the user asks for a structure, architecture or clean-code review of the whole repository (« revue », « revue de structure »), or to carry out a lot of an existing review. Not for a diff or a PR: that is /code-review.
+description: Review of structure against AGENTS.md (decoupling, reuse, naming, errors and idioms, simplicity and dead code, audio thread and concurrency, conformity to every section, file size), of the whole workspace, of some crates, or of what changed since a commit, written up as docs/revue-AAAA-MM.md in French with findings and proposed lots, then fixed lot by lot on the user's go-ahead. Use when the user asks for a structure, architecture or clean-code review of the whole repository (« revue », « revue de structure »), or to carry out a lot of an existing review. Not for a diff or a PR: that is /code-review.
 disable-model-invocation: true
 ---
 
@@ -63,8 +63,11 @@ In a partial scope (by commit or by crate):
    review it as it is). For `depuis …`, check that the commit exists and
    list the files in scope with their changed line counts
    (`git diff --stat`); if none, say so and stop.
-2. Read `AGENTS.md`, sections "Layout", "Structure: do and do not", "Code
-   conventions", "Errors", "Modern Rust".
+2. Read all of `AGENTS.md`. "Layout", "Structure: do and do not", "Code
+   conventions", "Errors" and "Modern Rust" drive the inventory; "Audio
+   thread" drives family R; the others ("Kits and samples", "Song mode",
+   "UI layout", "Text font", "Files", "Snapshots", and the MCP rules of
+   "Layout") are checked for conformity (see "Conformity" in section 2).
 3. Read every earlier `docs/revue-*.md`: its findings, its decisions, its
    lots. Note what is still open.
 4. `cargo xtask audit --all`, and `wc -l` over `crates/*/src`: lines per
@@ -100,7 +103,7 @@ It reads code only where a lead needs it, edits nothing, and returns its
 leads one per line, in this form, and nothing else:
 
 ```
-<family A|B|N|E|T> | <path:line> | <rule of AGENTS.md, by section> | <what is there, with counts> | <cross-part: names to look for elsewhere, or ->
+<family A|B|N|E|S|R|C|T> | <path:line> | <rule of AGENTS.md, by section> | <what is there, with counts> | <cross-part: names to look for elsewhere, or ->
 ```
 
 The cross-part column carries what one part cannot judge alone (a function
@@ -110,7 +113,7 @@ code at every lead it keeps before writing it as a finding.
 
 What to look for:
 
-- **Decoupling**
+- **Decoupling** (A)
   - For each `impl Session` file: which fields of `Session` it touches.
     Files that touch many, methods that read only two or three fields
     ("depend on the narrowest thing").
@@ -119,20 +122,20 @@ What to look for:
   - Domain logic in `ordrumbox-ui` that needs no window, sound or file (it
     belongs in `core`, `logic` or `engine`).
   - A view that mutates the model instead of returning a command.
-- **Reuse**
+- **Reuse** (B)
   - Function names defined in more than one crate or module.
   - Conversions and constants recoded: dB ↔ gain, beats per measure, step
     ↔ tick, clamps, hit tests, layout rects (`rg` the literal: `20.0 *`,
     `log10`, `powf`, `/ 4`, `* 4`).
   - A helper that exists but is bypassed by inline copies.
   - A `bool` parameter where an `enum` exists or two functions would do.
-- **Naming**
+- **Naming** (N)
   - The domain vocabulary across crates: one concept, one name (`rg -i`
     each term of "Code conventions" and its synonyms: `song`/`arrangement`,
     `step`/`slot`, `volume`/`gain`/`level`, `chance`/`probability`,
     `bar`/`measure`, `style`/`genre`).
   - Lengths and durations without their unit; counts without `_count`.
-- **Errors and idioms** ("Errors", "Modern Rust")
+- **Errors and idioms** (E, "Errors", "Modern Rust")
   - A failure swallowed: `let _ =` on a `Result`, `.ok()` or
     `unwrap_or_default()` on I/O or parse, an error sent to `eprintln!`
     instead of an `Issue`, `status` or `Session::message`.
@@ -141,10 +144,66 @@ What to look for:
     of an `Option`; magic integers or `bool` pairs instead of an `enum`.
   - `as` where `From` or `try_from` says the intent; index loops where
     `zip`, `chunks_exact` or `windows` fit.
-- **Size and seams**
+- **Simplicity** (S, "Reuse", last items; "Decoupling", traits; "Files")
+  - Dead code: a `pub` or `pub(crate)` item with no caller outside its own
+    tests (`rg` its name over the workspace), a helper kept only for a test,
+    a variant or a parameter never used, a commented-out block. rustc does
+    not flag an unused `pub` item of a library crate.
+  - Abstractions out of habit: a wrapper that only forwards a call, a trait
+    with one implementation and no seam, a generic with one instantiation,
+    a builder or a struct for two values.
+  - More moving parts than the behaviour needs: a state kept in two places
+    and synced, a cache of something cheap, a conversion done then undone,
+    an `Option` or a `Result` that can never be `None` or `Err`.
+  - Redundant work: the same value computed twice in a function, a clone or
+    a `collect` that a borrow or an iterator avoids, a sort or a lookup
+    repeated in a loop.
+  - Inherited compatibility: alternative key spellings (`|` in a
+    `json_record!` table) that are neither a file of the web version nor a
+    rename ("Files"), code that emulates the web version's behaviour or
+    numbers ("Modern Rust"), a fallback for a format or a setting no
+    release writes any more. Reading the web version's files stays: that
+    is wanted.
+  - Nesting that is within three levels but would read flatter with an
+    early `return`, `let … else` or `?`.
+- **Concurrency and real time** (R, "Audio thread"; "Layout" for the MCP
+  link and the update check)
+  - What the cpal callback reaches (`AudioSide`, `Engine::render`, the
+    render paths of `ordrumbox-dsp`): an allocation (`Vec::new`, `push`,
+    `collect`, `to_vec`, `format!`, `Box`, `String`), a blocking `lock`
+    instead of `try_lock`, I/O, a panic path (`unwrap`, an unguarded
+    division or index), a per-sample `match`, closure or `dyn` call, a
+    coefficient (`exp`, `powf`, `tan`, dB to gain) computed per sample.
+  - The last reference to an `Arc` (`Pass`, `SampleBank`) that can be
+    dropped on the audio thread.
+  - Values read together (pass, frame, frame count) published as separate
+    atomics instead of one snapshot; an `Ordering` weaker than the reader
+    needs.
+  - Work on the UI thread that should be on its own thread (the update
+    check, a socket), or MCP tool calls that run outside the UI thread.
+  - Safe Rust rules out data races; look for logical races: a check then
+    an act on shared state, two locks taken in different orders.
+- **Conformity** (C, the other sections of `AGENTS.md`), each lead naming
+  its section:
+  - "Song mode": a track edit that does not go through `Editor::edit_track`.
+  - "UI layout": a rect that depends on a state (sample or synth, playing,
+    analysis running), a text of varying length without a fixed width.
+  - "Files": a write that bypasses `store::write_atomic`, a file that
+    cannot be parsed and is replaced by defaults.
+  - "Text font": a symbol drawn from a literal instead of a constant of
+    `font.rs`.
+  - "Layout", MCP: a tool that generates, regenerates or randomizes notes
+    missing from `GENERATION_TOOLS`; an edit tool of `session_mcp.rs` that
+    only touches the library (it belongs in `ordrumbox-logic/src/tools.rs`).
+  - "Snapshots", "Kits and samples": a fixture from the JS app, a
+    tolerance loosened.
+- **Size and seams** (T)
   - Files near or past 500 lines of code; for each, whether it holds two
     ideas (its first doc line needs "and", or its functions fall into two
     groups that do not call each other).
+  - A cycle between modules of one crate (`use crate::a` in `b` and
+    `use crate::b` in `a`, directly or through a third); the audit checks
+    the crates, not the modules.
 
 ## 3. The report
 
@@ -163,11 +222,22 @@ always points to one place. Its shape:
 3. **Findings**, numbered within each family (A1, B1, N1… in a new file;
    continued in an existing one, see above):
    - **A — Découplage**, **B — Réutilisation**, **N — Nommage**,
-     **E — Erreurs et idiomes**, **T — Taille et coutures** (a file to
-     split: where the seam is and what each part would hold);
+     **E — Erreurs et idiomes**, **S — Simplicité** (dead code, habitual
+     abstractions, moving parts, redundant work, inherited compatibility),
+     **R — Temps réel et concurrence** (the audio callback, shared state,
+     threads), **C — Conformité** (the other sections of `AGENTS.md`, each
+     finding naming its section), **T — Taille et coutures** (a file to
+     split: where the seam is and what each part would hold; a cycle of
+     modules);
+   - a family that a review before this one did not have starts at 1 in
+     the file (S1, R1, C1);
+   - an R finding on a render path says how to check it: the audio
+     snapshots (2e-5) and a time in release (`cargo test --release`,
+     `ordrumbox-probe`);
    - a family with no finding is left out, not written empty;
-   - each with a gravity: **(A)** structural, **(B)** a rule of `AGENTS.md`
-     broken, **(C)** minor;
+   - each with a gravity: **(1)** structural, **(2)** a rule of `AGENTS.md`
+     broken, **(3)** minor (reviews before 2026-12-21 wrote them (A), (B),
+     (C): read them so, and do not rewrite them);
    - each says: what is there (with `path:line` and counts), the rule
      broken, the proposed fix, and its cost (files touched, risk to
      behaviour or snapshots).
