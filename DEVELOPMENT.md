@@ -1423,3 +1423,7 @@ so no snapshot changed. `saturationMix` keeps its key and is still the drive (an
 its knob is renamed, from Mix to Drive, and its Rust field, `Track::saturation_drive`. A bias, or the tube, adds DC, which a blocker takes off (`dc_blocker.rs`, moved out of
 the synth's drive); the tape's own bias is left as it was. The effect has two rows of knobs; the Sound tab stays the tallest, so
 the smallest window is the same.
+
+The strip's filter and equalizer keep their cutoff under 0.45 × the sample rate, as the synth's filters did
+(`svf::coefficient`, `ordrumbox-dsp/src/svf.rs`, which the three share): at 44.1 kHz a strip filter set to 20 kHz
+works at 19.8 kHz instead of blowing up near half the sample rate. No snapshot changed.

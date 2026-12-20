@@ -2,15 +2,13 @@
 //! which stages are on), so that the sample loop only reads it. The
 //! compressor and the ducker carry their own step for one frame.
 
-use std::f64::consts::PI;
-
 use super::{
     CLIP_CEILING, CLIP_DRIVE_DB, CRUSH_BITS_MAX, CRUSH_BITS_MIN, CRUSH_OCTAVES, CRUSH_RATE_HZ, GATE_CLOSE_SECONDS,
     GATE_OPEN_SECONDS, StripSettings,
 };
 use crate::denormal::flush;
 use crate::slope::{self, FilterMode};
-use crate::svf::SvfCoeffs;
+use crate::svf::{self, SvfCoeffs};
 use crate::{db_to_gain, equal_power_pan, gain_to_db, is_on, pole_step};
 
 /// The filter's stages: one, or two in series for 24 dB/oct.
@@ -27,7 +25,7 @@ impl FilterBlock {
     pub fn new(s: &StripSettings, sample_rate: f64) -> Self {
         let (cutoff, q) = (f64::from(s.cutoff), f64::from(s.q));
         let mode = FilterMode::from_setting(f64::from(s.filter_mode));
-        let g = (PI * cutoff / sample_rate).tan();
+        let g = svf::coefficient(cutoff, sample_rate);
         let (stage_1, stage_2, gain_2) = if slope::FilterSlope::from_db_per_octave(f64::from(s.filter_slope)).is_steep()
         {
             let (k1, k2, gain_2) = slope::stages(1.0 / q, mode);

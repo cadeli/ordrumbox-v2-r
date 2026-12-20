@@ -1,20 +1,14 @@
 //! The coefficients of a synth voice's filters (the main one and the noise's),
 //! whose cutoff and resonance move from one sample to the next.
 
-use std::f64::consts::PI;
-
 use super::within;
 use crate::slope::{self, FilterMode};
-use crate::svf::SvfCoeffs;
-
-/// Highest filter cutoff, as a fraction of the sample rate.
-pub(super) const MAX_CUTOFF_RATIO: f64 = 0.45;
+use crate::svf::{self, SvfCoeffs};
 
 /// Filter coefficient `g` of a cutoff of `freq` Hz, kept in the audible
-/// range and under [`MAX_CUTOFF_RATIO`].
+/// range and under [`svf::MAX_CUTOFF_RATIO`].
 pub(super) fn cutoff_coefficient(freq: f64, sample_rate: f64) -> f64 {
-    let freq = within(freq, crate::MIN_FILTER_FREQ, crate::MAX_FILTER_FREQ).min(sample_rate * MAX_CUTOFF_RATIO);
-    (PI * freq / sample_rate).tan()
+    svf::coefficient(within(freq, crate::MIN_FILTER_FREQ, crate::MAX_FILTER_FREQ), sample_rate)
 }
 
 /// `cutoff` moved `depth` (0–1) of the way to `end`, both Hz, counted in
@@ -67,9 +61,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_cutoff_stops_below_half_the_sample_rate() {
-        assert!((cutoff_coefficient(1e9, 8_000.0) - (PI * MAX_CUTOFF_RATIO).tan()).abs() < 1e-9);
-        assert_eq!(cutoff_coefficient(0.0, 48_000.0), (PI * crate::MIN_FILTER_FREQ / 48_000.0).tan());
+    fn the_cutoff_stays_audible() {
+        assert_eq!(cutoff_coefficient(1e9, 8_000.0), svf::coefficient(1e9, 8_000.0));
+        assert_eq!(cutoff_coefficient(0.0, 48_000.0), svf::coefficient(crate::MIN_FILTER_FREQ, 48_000.0));
     }
 
     #[test]

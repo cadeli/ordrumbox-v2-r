@@ -2,11 +2,11 @@
 //! series, each the state-variable filter of [`crate::svf`] with its outputs
 //! mixed back into the signal. A band at 0 dB is skipped.
 
-use std::f64::consts::{FRAC_1_SQRT_2, PI};
+use std::f64::consts::FRAC_1_SQRT_2;
 
 use super::StripSettings;
 use crate::db_to_gain;
-use crate::svf::{Svf, SvfCoeffs};
+use crate::svf::{self, Svf, SvfCoeffs};
 
 /// Corner of the low shelf and of the high shelf, Hz (half their gain, in dB).
 const LOW_HZ: f64 = 100.0;
@@ -63,7 +63,7 @@ impl EqBlock {
         let band = |db: f32, hz: f64, shape: fn(f64, f64) -> Band| {
             let db = f64::from(db);
             // The square root of the band's gain, as the shapes below take it.
-            (db.abs() > FLAT_DB).then(|| shape(db_to_gain(db / 2.0), (PI * hz / sample_rate).tan()))
+            (db.abs() > FLAT_DB).then(|| shape(db_to_gain(db / 2.0), svf::coefficient(hz, sample_rate)))
         };
         let bands = [
             band(s.eq_low_db, LOW_HZ, Band::low_shelf),
@@ -111,6 +111,8 @@ impl Band {
 
 #[cfg(test)]
 mod tests {
+    use std::f64::consts::PI;
+
     use super::*;
 
     const RATE: f64 = 48_000.0;

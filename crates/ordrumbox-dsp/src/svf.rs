@@ -1,8 +1,22 @@
 //! The TPT state-variable filter (12 dB/oct) of the channel strip and of the
 //! synth voice: one stage, its coefficients, and the output a mode takes.
 
+use std::f64::consts::PI;
+
 use crate::denormal::flush_finite;
 use crate::slope::FilterMode;
+
+/// Highest cutoff of a stage, as a fraction of the sample rate: the
+/// tangent of [`coefficient`] grows without bound at half of it.
+pub(crate) const MAX_CUTOFF_RATIO: f64 = 0.45;
+
+/// A stage's coefficient `g` at a cutoff of `hz`, kept under
+/// [`MAX_CUTOFF_RATIO`] of `sample_rate`: what [`SvfCoeffs::new`] takes.
+#[must_use]
+#[inline]
+pub(crate) fn coefficient(hz: f64, sample_rate: f64) -> f64 {
+    (PI * hz.min(sample_rate * MAX_CUTOFF_RATIO) / sample_rate).tan()
+}
 
 /// How much of the lowpass, highpass and bandpass outputs `mode` lets
 /// through, for [`tap`].
@@ -44,7 +58,7 @@ pub(crate) struct SvfCoeffs {
 }
 
 impl SvfCoeffs {
-    /// `g` is `tan(pi * cutoff / sample_rate)`, `k` is `1 / q`.
+    /// `g` is the [`coefficient`] of the cutoff, `k` is `1 / q`.
     #[inline]
     pub(crate) fn new(g: f64, k: f64) -> Self {
         let a1 = 1.0 / (1.0 + g * (g + k));
@@ -77,12 +91,17 @@ impl Svf {
 
 #[cfg(test)]
 mod tests {
-    use std::f64::consts::PI;
-
     use super::*;
 
     fn coefficients(cutoff: f64, k: f64) -> SvfCoeffs {
-        SvfCoeffs::new((PI * cutoff / 48_000.0).tan(), k)
+        SvfCoeffs::new(coefficient(cutoff, 48_000.0), k)
+    }
+
+    #[test]
+    fn the_coefficient_stops_below_half_the_sample_rate() {
+        assert!((coefficient(1e9, 8_000.0) - (PI * MAX_CUTOFF_RATIO).tan()).abs() < 1e-9);
+        assert!((coefficient(20_000.0, 44_100.0) - coefficient(19_845.0, 44_100.0)).abs() < 1e-9);
+        assert_eq!(coefficient(1_000.0, 48_000.0), (PI * 1_000.0 / 48_000.0).tan());
     }
 
     #[test]
