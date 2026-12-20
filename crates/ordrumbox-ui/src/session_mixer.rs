@@ -384,7 +384,11 @@ mod tests {
     #[test]
     fn the_equalizer_s_knobs_light_its_led_which_switches_it_and_keeps_its_gains() {
         let mut s = mixer_session(2);
-        let eq = editors::FX_DEFS.iter().position(|fx| fx.is_eq()).and_then(|i| u8::try_from(i).ok()).unwrap();
+        let eq = editors::FX_DEFS
+            .iter()
+            .position(|fx| fx.switch == editors::FxSwitch::Flag)
+            .and_then(|i| u8::try_from(i).ok())
+            .unwrap();
         let lit = |s: &Session| editors::fx_lit(s.track(1).unwrap())[usize::from(eq)];
         s.click(Spot::Name(1));
         s.editors.tab = EditorTab::Fx;

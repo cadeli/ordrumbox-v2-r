@@ -7,7 +7,7 @@
 use super::Session;
 use super::session_files::NO_SYNTHS;
 use super::session_panel::filter_on;
-use crate::editors::{self, EditorState, FxDef};
+use crate::editors::{self, EditorState, FxDef, FxSwitch};
 use crate::panel::{Id, Step};
 use ordrumbox_core::json::Value;
 use ordrumbox_core::{FilterType, SoundChoice, Track};
@@ -74,42 +74,50 @@ impl Session {
 
 /// What an effect's LED writes: off, its amount at 0 (the filter, its
 /// bypass, its type kept in `state` for the way back; the equalizer, its
-/// switch, its gains kept, and nothing while they are all at 0 dB); on, the type it shows
-/// when it has none, else its amount at `on_value`.
+/// switch, its gains kept, and nothing while they are all at 0 dB); on, the
+/// type it shows when it has none, else its amount at its `on_value`.
 pub(super) fn fx_switch(track: &Track, fx: &FxDef, state: &mut EditorState) -> Vec<(&'static str, Value)> {
-    if fx.is_eq() {
-        return if track.is_eq_flat() { Vec::new() } else { vec![(fx.key, Value::Bool(!track.eq_on))] };
-    }
-    if editors::fx_on(track, fx) {
-        if fx.is_filter() {
+    let on_value = match fx.switch {
+        FxSwitch::Flag if track.is_eq_flat() => return Vec::new(),
+        FxSwitch::Flag => return vec![(fx.key, Value::Bool(!track.eq_on))],
+        FxSwitch::FilterBypass if editors::fx_on(track, fx) => {
             state.prev_filter_type = Some(track.filter_type);
             return vec![(fx.key, Value::from(FilterType::Allpass.name()))];
         }
+        // Its key is its type: back on at the type it shows.
+        FxSwitch::FilterBypass => return fx_type_updates(track, fx, &editors::shown_value(track, fx.key, state)),
+        FxSwitch::Amount { on_value } => on_value,
+    };
+    if editors::fx_on(track, fx) {
         return vec![(fx.key, Value::Number(0.0))];
     }
     if let Some(key) = fx.type_key() {
         let shown = editors::shown_value(track, key, state);
-        if fx.is_filter() || shown != editors::text_of(track, key) {
+        if shown != editors::text_of(track, key) {
             return fx_type_updates(track, fx, &shown);
         }
     }
-    vec![(fx.key, Value::Number(fx.on_value))]
+    vec![(fx.key, Value::Number(on_value))]
 }
 
 /// What choosing type `value` of effect `fx` writes: the type and, for a
 /// type its list offers, the effect on (the filter out of its bypass, an
 /// effect without an amount at its `on_value`), as an LFO goes on at a wave.
 pub(super) fn fx_type_updates(track: &Track, fx: &FxDef, value: &str) -> Vec<(&'static str, Value)> {
-    if fx.is_filter() {
-        // The list offers only the filter's names.
-        let Some(filter_type) = FilterType::from_name(value) else { return Vec::new() };
-        return filter_on(track, filter_type);
-    }
+    let on_value = match fx.switch {
+        FxSwitch::FilterBypass => {
+            // The list offers only the filter's names.
+            let Some(filter_type) = FilterType::from_name(value) else { return Vec::new() };
+            return filter_on(track, filter_type);
+        }
+        FxSwitch::Flag => return Vec::new(),
+        FxSwitch::Amount { on_value } => on_value,
+    };
     let Some(key) = fx.type_key() else { return Vec::new() };
     let mut updates = vec![(key, Value::String(value.to_owned()))];
     let offered = editors::track_select_options(key).0.iter().any(|v| v == value);
     if offered && editors::number(track, fx.key) <= 0.0 {
-        updates.push((fx.key, Value::Number(fx.on_value)));
+        updates.push((fx.key, Value::Number(on_value)));
     }
     updates
 }

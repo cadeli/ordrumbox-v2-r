@@ -1,7 +1,7 @@
 //! What a track or a note holds, read for the editors: values, arpeggio, tooltips, ordering.
 
 use super::Choice;
-use super::tables::{FX_COUNT, FX_DEFS, FxDef, LfoTarget, fx_of_type, lfo_key, track_select_options};
+use super::tables::{FX_COUNT, FX_DEFS, FxDef, FxSwitch, LfoTarget, fx_of_type, lfo_key, track_select_options};
 use crate::control::two_decimals;
 use crate::panel::{EditorTab, GenerationTab};
 use ordrumbox_core::SoundChoice;
@@ -66,13 +66,13 @@ pub(super) fn has_lfo(track: &Track, key: &str) -> bool {
 
 /// An effect is on: its amount set, and a type (`none` plays nothing).
 pub fn fx_on(track: &Track, fx: &FxDef) -> bool {
-    if fx.is_filter() {
-        return track.filter_type != FilterType::Allpass;
+    match fx.switch {
+        FxSwitch::FilterBypass => track.filter_type != FilterType::Allpass,
+        FxSwitch::Flag => track.is_eq_heard(),
+        FxSwitch::Amount { .. } => {
+            number(track, fx.key) > 0.0 && fx.type_key().is_none_or(|key| text_of(track, key) != "none")
+        }
     }
-    if fx.is_eq() {
-        return track.is_eq_heard();
-    }
-    number(track, fx.key) > 0.0 && fx.type_key().is_none_or(|key| text_of(track, key) != "none")
 }
 
 /// Which effects of [`FX_DEFS`] are on for `track`, in their order: what the

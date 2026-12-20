@@ -19,7 +19,7 @@ use ordrumbox_engine::kit::edit::{DECAY_RANGE, GAIN_RANGE, TRANSPOSE_RANGE};
 use ordrumbox_logic::generate;
 
 /// An effect: the setting its on / off button reads and writes, its name,
-/// its controls row by row, its type, and the value its button turns it on at.
+/// its controls row by row, its type, and how its button switches it.
 #[derive(Debug)]
 pub struct FxDef {
     pub key: &'static str,
@@ -30,7 +30,19 @@ pub struct FxDef {
     /// The setting of the effect's type, shown on its cartridge's screen
     /// (the filter's is the one its LED reads).
     pub fx_type: Option<FxType>,
-    pub on_value: f64,
+    pub switch: FxSwitch,
+}
+
+/// How an effect's on / off button reads and writes its setting.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum FxSwitch {
+    /// On while its amount is above 0 (and its type, if any, is not `none`);
+    /// the button turns it on at `on_value`.
+    Amount { on_value: f64 },
+    /// The filter: on while its type is not the allpass bypass.
+    FilterBypass,
+    /// The equalizer: a switch of its own, its gains kept while it is off.
+    Flag,
 }
 
 /// An effect's type: its setting, and the type its LED turns it on at when
@@ -53,18 +65,6 @@ impl FxDef {
     #[must_use]
     pub fn type_key(&self) -> Option<&'static str> {
         self.fx_type.map(|t| t.key)
-    }
-
-    /// The filter: on when its type is not the allpass bypass.
-    #[must_use]
-    pub fn is_filter(&self) -> bool {
-        self.key == "filterType"
-    }
-
-    /// The equalizer: on by its switch, its gains kept while it is off.
-    #[must_use]
-    pub fn is_eq(&self) -> bool {
-        self.key == "eqOn"
     }
 }
 
@@ -90,7 +90,7 @@ pub static FX_DEFS: [FxDef; FX_COUNT] = [
         help: "the room around the sound, lit when on",
         controls: &[&["reverbMix", "reverbType"]],
         fx_type: Some(FxType { key: "reverbType", default: "room" }),
-        on_value: 0.5,
+        switch: FxSwitch::Amount { on_value: 0.5 },
     },
     FxDef {
         key: "delayMix",
@@ -98,7 +98,7 @@ pub static FX_DEFS: [FxDef; FX_COUNT] = [
         help: "echoes of the sound, lit when on",
         controls: &[&["delayMix", "delayBeats", "delayFeedback", "delayType"]],
         fx_type: Some(FxType { key: "delayType", default: "tape" }),
-        on_value: 0.5,
+        switch: FxSwitch::Amount { on_value: 0.5 },
     },
     FxDef {
         key: "saturationMix",
@@ -109,7 +109,7 @@ pub static FX_DEFS: [FxDef; FX_COUNT] = [
             &["saturationBlend", "saturationOutputDb", "bitcrush", "hardClip", "saturationType"],
         ],
         fx_type: Some(FxType { key: "saturationType", default: "soft" }),
-        on_value: 0.5,
+        switch: FxSwitch::Amount { on_value: 0.5 },
     },
     // On at full mix: a plain compressor; less mixes it in parallel. Two rows,
     // its levels then its times, so the strips need four slots, not five.
@@ -119,7 +119,7 @@ pub static FX_DEFS: [FxDef; FX_COUNT] = [
         help: "turns loud parts down, lit when on",
         controls: &[&["compMix", "compThresholdDb", "compRatio"], &["compAttackMs", "compReleaseMs"]],
         fx_type: None,
-        on_value: 1.0,
+        switch: FxSwitch::Amount { on_value: 1.0 },
     },
     // Another track's sound ducks this one's volume and keys its compressor.
     FxDef {
@@ -128,16 +128,15 @@ pub static FX_DEFS: [FxDef; FX_COUNT] = [
         help: "another track's sound turns this one down, lit when on",
         controls: &[&["duckAmount", "duckReleaseMs", "sidechainSource"]],
         fx_type: None,
-        on_value: 0.5,
+        switch: FxSwitch::Amount { on_value: 0.5 },
     },
-    // The filter is on when its type is not the allpass bypass.
     FxDef {
         key: "filterType",
         label: "Filter",
         help: "cuts lows or highs, lit when on",
         controls: &[&["filterType", "filterSlope", "filterCutoff", "filterQ"]],
         fx_type: Some(FxType { key: "filterType", default: "lowpass" }),
-        on_value: 0.0,
+        switch: FxSwitch::FilterBypass,
     },
     // On when it is switched on and a band is off 0 dB.
     FxDef {
@@ -146,7 +145,7 @@ pub static FX_DEFS: [FxDef; FX_COUNT] = [
         help: "turns lows, mids and highs up or down, lit when on",
         controls: &[&["eqLowDb", "eqMidDb", "eqMidHz", "eqHighDb"]],
         fx_type: None,
-        on_value: 1.0,
+        switch: FxSwitch::Flag,
     },
 ];
 
