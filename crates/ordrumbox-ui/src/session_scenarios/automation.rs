@@ -248,7 +248,7 @@ fn send_and_effect_knobs_write_show_and_take_back_their_lanes() {
     s.run(Command::RecordAutomation);
     s.set_value(Id::Fx("saturationMix"), 0.2);
     let track = s.track(0).unwrap();
-    assert_eq!((track.saturation_mix, s.automated_now(0, AutomationTarget::Saturation)), (0.2, None));
+    assert_eq!((track.saturation_drive, s.automated_now(0, AutomationTarget::Saturation)), (0.2, None));
     assert!(s.message.contains("Saturation taken back"), "{}", s.message);
 }
 

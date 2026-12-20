@@ -1420,6 +1420,6 @@ A track's saturation (`ordrumbox-dsp/src/strip/saturation.rs`) has two more curv
 the hard clipper is) and five more settings: `saturationBias`, `saturationTone`, `saturationSplitHz`,
 `saturationBlend`, `saturationOutputDb`. Each is skipped at its default, and the first three curves are as they were,
 so no snapshot changed. `saturationMix` keeps its key and is still the drive (and the `Saturation` lane's target): only
-its knob is renamed, from Mix to Drive. A bias, or the tube, adds DC, which a blocker takes off (`dc_blocker.rs`, moved out of
+its knob is renamed, from Mix to Drive, and its Rust field, `Track::saturation_drive`. A bias, or the tube, adds DC, which a blocker takes off (`dc_blocker.rs`, moved out of
 the synth's drive); the tape's own bias is left as it was. The effect has two rows of knobs; the Sound tab stays the tallest, so
 the smallest window is the same.

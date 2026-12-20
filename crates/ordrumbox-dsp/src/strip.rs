@@ -102,14 +102,15 @@ audio_params! {
         saturation_drive = 1.0, 1.0, 7.0;
         /// Linear gain that makes up for the drive; the user's gain is `saturation_output_db`.
         saturation_makeup = 1.0, 0.0, 1.0;
-        saturation_mix = 0.0, 0.0, 1.0;
+        /// 1 turns the saturation on, 0 skips it.
+        saturation_on = 0.0, 0.0, 1.0;
         /// How far off centre the curve is driven: its even harmonics.
         saturation_bias = 0.0, 0.0, 1.0;
         /// Tilt of the driven sound: darker under 0, brighter over.
         saturation_tone = 0.0, -1.0, 1.0;
         /// Hz under which the sound stays clean; at its lowest, all is driven.
         saturation_split_hz = 20.0, 20.0, 1_000.0;
-        /// Dry/wet of the saturation, over `saturation_mix` (its on/off).
+        /// Dry/wet of the saturation, over `saturation_on`.
         saturation_blend = 1.0, 0.0, 1.0;
         /// Gain after the blend, over `saturation_makeup`, dB.
         saturation_output_db = 0.0, -12.0, 12.0;

@@ -98,8 +98,8 @@ struct Tone {
 
 impl SaturationBlock {
     pub(super) fn new(s: &StripSettings, sample_rate: f64) -> Option<Self> {
-        // Off by its mix alone: at a blend of 0, its output gain still plays.
-        if s.saturation_mix <= 0.0 {
+        // Off by its switch alone: at a blend of 0, its output gain still plays.
+        if s.saturation_on <= 0.0 {
             return None;
         }
         let curve = Saturation::from_setting(f64::from(s.saturation_type));
@@ -116,7 +116,7 @@ impl SaturationBlock {
             drive: f64::from(s.saturation_drive),
             bias,
             offset: curve.apply(bias),
-            mix: f64::from(s.saturation_mix) * f64::from(s.saturation_blend),
+            mix: f64::from(s.saturation_on) * f64::from(s.saturation_blend),
             output: f64::from(s.saturation_makeup) * db_to_gain(f64::from(s.saturation_output_db)),
             split_step: has_split.then(|| step(split_hz)),
             tone: has_tone.then(|| Tone {
@@ -191,7 +191,7 @@ mod tests {
         StripSettings {
             saturation_type: f32::from(curve.code()),
             saturation_drive: drive,
-            saturation_mix: 1.0,
+            saturation_on: 1.0,
             ..StripSettings::default()
         }
     }

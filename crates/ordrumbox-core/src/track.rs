@@ -132,7 +132,7 @@ json_record! {
         reverb_send: f64 = 0.0 => "reverbSend",
         saturation_type: SaturationType = SaturationType::Soft => "saturationType",
         /// Saturation drive, 0–1; 0 is off.
-        saturation_mix: f64 = 0.0 => "saturationMix" | "saturationAmount",
+        saturation_drive: f64 = 0.0 => "saturationMix" | "saturationAmount",
         /// How far off centre it is driven, 0–1: its even harmonics.
         saturation_bias: f64 = 0.0 => "saturationBias",
         /// Tilt of the driven sound, -1 (darker) to 1 (brighter).

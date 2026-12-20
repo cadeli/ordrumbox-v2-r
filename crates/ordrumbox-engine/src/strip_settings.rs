@@ -135,7 +135,7 @@ pub fn strip_settings(track: &Track, bpm: f64) -> StripSettings {
     s.duck_release_seconds = ms_to_seconds(finite_or(track.duck_release_ms, defaults.duck_release_ms));
 
     // Saturation.
-    let amount = if track.saturation_on { fraction(track.saturation_mix) } else { 0.0 };
+    let amount = if track.saturation_on { fraction(track.saturation_drive) } else { 0.0 };
     let curve = match track.saturation_type {
         SaturationType::Soft => Saturation::Tanh,
         SaturationType::Hard => Saturation::HardClip,
@@ -227,13 +227,13 @@ fn set_delay(s: &mut StripSettings, track: &Track, bpm: f64, amount: f64, mode: 
 pub fn set_saturation(s: &mut StripSettings, amount: f64) {
     s.saturation_drive = (1.0 + amount * SATURATION_DRIVE_RANGE) as f32;
     s.saturation_makeup = (1.0 - amount * SATURATION_MAKEUP_DROP) as f32;
-    s.saturation_mix = if amount > 0.0 { 1.0 } else { 0.0 };
+    s.saturation_on = if amount > 0.0 { 1.0 } else { 0.0 };
 }
 
 /// The saturation amount (0 to 1) `s` was set to by [`set_saturation`].
 #[must_use]
 pub fn saturation_amount(s: &StripSettings) -> f64 {
-    if s.saturation_mix > 0.0 {
+    if s.saturation_on > 0.0 {
         ((f64::from(s.saturation_drive) - 1.0) / SATURATION_DRIVE_RANGE).clamp(0.0, 1.0)
     } else {
         0.0
@@ -475,7 +475,7 @@ mod tests {
     fn defaults_are_a_clean_strip() {
         let s = strip_settings(&Track::default(), 120.0);
         assert_eq!(s.cutoff, 20_000.0);
-        assert_eq!((s.saturation_mix, s.reverb_mix, s.delay_mix), (0.0, 0.0, 0.0));
+        assert_eq!((s.saturation_on, s.reverb_mix, s.delay_mix), (0.0, 0.0, 0.0));
         assert_eq!((s.volume, s.pan), (1.0, 0.0));
     }
 
@@ -502,7 +502,7 @@ mod tests {
         let mut s = StripSettings::default();
         assert_eq!(saturation_amount(&s), 0.0);
         set_saturation(&mut s, 0.25);
-        assert_eq!((s.saturation_drive, s.saturation_mix, saturation_amount(&s)), (2.5, 1.0, 0.25));
+        assert_eq!((s.saturation_drive, s.saturation_on, saturation_amount(&s)), (2.5, 1.0, 0.25));
     }
 
     #[test]
@@ -533,9 +533,9 @@ mod tests {
         };
         let expected = (4.0, 0.5, 0.0, 20.0, (0.25, 12.0));
         let mut s = strip_settings(&track, 120.0);
-        assert_eq!((shape(&s), s.saturation_mix), (expected, 0.0), "no drive: off");
+        assert_eq!((shape(&s), s.saturation_on), (expected, 0.0), "no drive: off");
         set_strip_control(&mut s, AutomationTarget::Saturation, 0.5);
-        assert_eq!((shape(&s), s.saturation_mix), (expected, 1.0));
+        assert_eq!((shape(&s), s.saturation_on), (expected, 1.0));
     }
 
     #[test]

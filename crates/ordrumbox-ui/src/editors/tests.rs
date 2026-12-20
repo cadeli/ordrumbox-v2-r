@@ -437,7 +437,7 @@ fn the_fx_tab_shows_every_effect_and_moves_nothing_when_one_goes_on() {
         reverb_type: ReverbType::Room,
         delay_mix: 0.5,
         delay_type: DelayType::Slap,
-        saturation_mix: 0.5,
+        saturation_drive: 0.5,
         saturation_type: SaturationType::Fold,
         saturation_tone: -0.25,
         saturation_split_hz: 1_000.0,
