@@ -13,6 +13,7 @@ use ordrumbox_core::lfo;
 use ordrumbox_core::num::finite_or;
 use ordrumbox_core::num::ms_to_seconds;
 use ordrumbox_core::song::beat_seconds;
+use ordrumbox_core::track::DELAY_FEEDBACK_RANGE;
 use ordrumbox_core::{AutomationTarget, DelayType, FilterType, Note, ReverbType, SaturationType, Track};
 use ordrumbox_dsp::slope::FilterMode;
 use ordrumbox_dsp::strip::{DelayMode, Saturation};
@@ -220,7 +221,8 @@ fn set_delay(s: &mut StripSettings, track: &Track, bpm: f64, amount: f64, mode: 
     s.delay_right_seconds = seconds;
     s.delay_mode = f32::from(mode.code());
     s.delay_mix = amount as f32;
-    s.delay_feedback = finite_or(track.delay_feedback, defaults.delay_feedback).clamp(0.0, 0.95) as f32;
+    s.delay_feedback = finite_or(track.delay_feedback, defaults.delay_feedback)
+        .clamp(DELAY_FEEDBACK_RANGE.0, DELAY_FEEDBACK_RANGE.1) as f32;
 }
 
 /// The saturation `amount` (0 to 1) as the strip's drive, makeup gain and on/off.
@@ -647,5 +649,69 @@ mod tests {
         assert_eq!(lengths(&Track { filter_q_lfo: lfo(0.0, 1.0), ..Track::default() }), [0, 0, 0, n]);
         let silent = Track { volume_lfo: lfo(0.0, 1.0), ..Track::default() };
         assert!(strip_lfo(0, &silent, 0, ticks).unwrap().silenced().is_none(), "a silent track gets no volume LFO");
+    }
+
+    /// A track setting the strip plays as one of its parameters: the key,
+    /// the parameter, and the factor from the track's unit to the strip's.
+    type Mapped = (&'static str, fn(&StripSettings) -> f32, f64);
+
+    /// The settings `strip_settings` bounds with `guarded`: the strip's range
+    /// is the clamp, so it must be the one an edit clamps to.
+    const GUARDED: [Mapped; 12] = [
+        ("pan", |s| s.pan, 1.0),
+        ("filterCutoff", |s| s.cutoff, 1.0),
+        ("filterQ", |s| s.q, 1.0),
+        ("eqLowDb", |s| s.eq_low_db, 1.0),
+        ("eqMidDb", |s| s.eq_mid_db, 1.0),
+        ("eqMidHz", |s| s.eq_mid_hz, 1.0),
+        ("eqHighDb", |s| s.eq_high_db, 1.0),
+        ("saturationBias", |s| s.saturation_bias, 1.0),
+        ("saturationTone", |s| s.saturation_tone, 1.0),
+        ("saturationSplitHz", |s| s.saturation_split_hz, 1.0),
+        ("saturationBlend", |s| s.saturation_blend, 1.0),
+        ("saturationOutputDb", |s| s.saturation_output_db, 1.0),
+    ];
+
+    /// The other settings played as one parameter: what an edit allows must
+    /// fit in the strip's range (the volume's goes higher, for its LFO).
+    const WITHIN: [Mapped; 13] = [
+        ("volume", |s| s.volume, 1.0),
+        ("compMix", |s| s.comp_mix, 1.0),
+        ("compThresholdDb", |s| s.comp_threshold_db, 1.0),
+        ("compRatio", |s| s.comp_ratio, 1.0),
+        ("compAttackMs", |s| s.comp_attack_seconds, 0.001),
+        ("compReleaseMs", |s| s.comp_release_seconds, 0.001),
+        ("duckAmount", |s| s.duck_amount, 1.0),
+        ("duckReleaseMs", |s| s.duck_release_seconds, 0.001),
+        ("delayFeedback", |s| s.delay_feedback, 1.0),
+        ("delayMix", |s| s.delay_mix, 1.0),
+        ("reverbMix", |s| s.reverb_mix, 1.0),
+        ("bitcrush", |s| s.crush, 1.0),
+        ("hardClip", |s| s.clip, 1.0),
+    ];
+
+    /// The range of `key` an edit clamps to, in the strip's unit.
+    fn track_range(key: &str, factor: f64) -> (f32, f32) {
+        let (min, max) = Track::value_range(key).unwrap_or_else(|| panic!("{key} has no range"));
+        ((min * factor) as f32, (max * factor) as f32)
+    }
+
+    fn strip_range(field: fn(&StripSettings) -> f32) -> (f32, f32) {
+        (field(&StripSettings::MIN), field(&StripSettings::MAX))
+    }
+
+    #[test]
+    fn a_guarded_setting_has_the_range_of_its_edit() {
+        for (key, field, factor) in GUARDED {
+            assert_eq!(track_range(key, factor), strip_range(field), "{key}");
+        }
+    }
+
+    #[test]
+    fn what_an_edit_allows_the_strip_plays() {
+        for (key, field, factor) in WITHIN {
+            let ((min, max), (strip_min, strip_max)) = (track_range(key, factor), strip_range(field));
+            assert!(strip_min <= min && max <= strip_max, "{key}: {min}..{max} outside {strip_min}..{strip_max}");
+        }
     }
 }

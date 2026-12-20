@@ -13,11 +13,14 @@ use crate::json_record;
 use crate::lfo;
 use crate::note::{Note, decode_notes, encode_notes};
 use crate::num::round2;
-use crate::pattern::{DEFAULT_BEAT_COUNT, GROOVE_AMOUNT_RANGE};
+use crate::pattern::DEFAULT_BEAT_COUNT;
 use crate::record::{Issue, JsonField, SetField, TableField, check_duplicate, out_of_range};
-use crate::steps::{MAX_BEAT_COUNT, MAX_LOADED_BEAT_COUNT, MAX_LOADED_STEP_COUNT, MAX_LOADED_STEPS_PER_BEAT};
+use crate::steps::{MAX_LOADED_BEAT_COUNT, MAX_LOADED_STEP_COUNT, MAX_LOADED_STEPS_PER_BEAT};
 
 mod compact;
+mod data;
+
+use data::{ROUND_2D, VALUE_RANGES};
 
 json_record! {
     /// One track. Table fields are saved only when they differ from their
@@ -187,69 +190,6 @@ json_record! {
     }
 }
 
-/// The bounds of the numeric settings an edit clamps to.
-const VALUE_RANGES: [(&str, f64, f64); 59] = [
-    ("volume", VOLUME_RANGE.0, VOLUME_RANGE.1),
-    ("pan", PAN_RANGE.0, PAN_RANGE.1),
-    ("transpose", TRANSPOSE_RANGE.0, TRANSPOSE_RANGE.1),
-    ("beatCount", 1.0, MAX_BEAT_COUNT as f64),
-    ("stepsPerBeat", 1.0, MAX_STEPS_PER_BEAT as f64),
-    ("loopLength", 0.0, MAX_LOOP_STEPS),
-    ("chokeGroup", 1.0, MAX_CHOKE_GROUPS as f64),
-    ("grooveAmount", GROOVE_AMOUNT_RANGE.0, GROOVE_AMOUNT_RANGE.1),
-    ("filterCutoff", MIN_FILTER_FREQ, MAX_FILTER_FREQ),
-    ("filterQ", MIN_FILTER_Q, MAX_FILTER_Q),
-    ("filterSlope", 12.0, 24.0),
-    ("eqLowDb", EQ_GAIN_DB_RANGE.0, EQ_GAIN_DB_RANGE.1),
-    ("eqMidDb", EQ_GAIN_DB_RANGE.0, EQ_GAIN_DB_RANGE.1),
-    ("eqMidHz", EQ_MID_HZ_RANGE.0, EQ_MID_HZ_RANGE.1),
-    ("eqHighDb", EQ_GAIN_DB_RANGE.0, EQ_GAIN_DB_RANGE.1),
-    ("reverbMix", 0.0, 1.0),
-    ("delayBeats", 0.0, 4.0),
-    ("delayMix", 0.0, 1.0),
-    ("delayFeedback", DELAY_FEEDBACK_RANGE.0, DELAY_FEEDBACK_RANGE.1),
-    ("echoSend", 0.0, 1.0),
-    ("reverbSend", 0.0, 1.0),
-    ("saturationMix", 0.0, 1.0),
-    ("saturationBias", 0.0, 1.0),
-    ("saturationTone", -1.0, 1.0),
-    ("saturationSplitHz", SATURATION_SPLIT_HZ_RANGE.0, SATURATION_SPLIT_HZ_RANGE.1),
-    ("saturationBlend", 0.0, 1.0),
-    ("saturationOutputDb", SATURATION_OUTPUT_DB_RANGE.0, SATURATION_OUTPUT_DB_RANGE.1),
-    ("bitcrush", 0.0, 1.0),
-    ("hardClip", 0.0, 1.0),
-    ("compMix", 0.0, 1.0),
-    ("compThresholdDb", COMP_THRESHOLD_DB_RANGE.0, COMP_THRESHOLD_DB_RANGE.1),
-    ("compRatio", COMP_RATIO_RANGE.0, COMP_RATIO_RANGE.1),
-    ("compAttackMs", COMP_ATTACK_MS_RANGE.0, COMP_ATTACK_MS_RANGE.1),
-    ("compReleaseMs", COMP_RELEASE_MS_RANGE.0, COMP_RELEASE_MS_RANGE.1),
-    ("duckAmount", 0.0, 1.0),
-    ("duckReleaseMs", DUCK_RELEASE_MS_RANGE.0, DUCK_RELEASE_MS_RANGE.1),
-    ("hitVariation", 0.0, 100.0),
-    ("noteVariation", 0.0, 100.0),
-    ("autoPitchChance", 0.0, 100.0),
-    ("autoVelocityChance", 0.0, 100.0),
-    ("autoSilenceChance", 0.0, 100.0),
-    ("autoFillChance", 0.0, 100.0),
-    ("autoGhostChance", 0.0, 100.0),
-    ("autoRetriggerChance", 0.0, 100.0),
-    ("autoEuclideanChance", 0.0, 100.0),
-    ("autoNoteProbabilityChance", 0.0, 100.0),
-    ("autoNoteProbabilityRange", 0.0, 100.0),
-    ("autoArpChance", 0.0, 100.0),
-    ("pitchRange", 1.0, 24.0),
-    ("autoDensity", -1.0, 1.0),
-    ("autoHitVariation", 0.0, 100.0),
-    ("autoNoteVariation", 0.0, 100.0),
-    ("composeHitsPerMeasure", 0.0, 64.0),
-    ("composeComplexity", 0.0, 100.0),
-    ("composeSyncopation", 0.0, 100.0),
-    ("composeCoupling", -100.0, 100.0),
-    ("composeVariation", 0.0, 100.0),
-    ("composeStyleWeight", 0.0, 100.0),
-    ("composeSeed", 0.0, 9999.0),
-];
-
 /// Range of the gain of an equalizer's band, dB.
 pub const EQ_GAIN_DB_RANGE: (f64, f64) = (-12.0, 12.0);
 /// Range of the frequency of the equalizer's bell, Hz.
@@ -279,36 +219,6 @@ const NOT_SETTINGS: [&str; 1] = ["scaleName"];
 /// Variation amounts an auto track uses until the generator has picked its own.
 const AUTO_HIT_VARIATION_FALLBACK: f64 = 60.0;
 const AUTO_NOTE_VARIATION_FALLBACK: f64 = 40.0;
-
-/// Keys written rounded to 2 decimals.
-const ROUND_2D: [&str; 26] = [
-    "volume",
-    "pan",
-    "reverbMix",
-    "delayMix",
-    "delayFeedback",
-    "delayBeats",
-    "echoSend",
-    "reverbSend",
-    "saturationMix",
-    "saturationBias",
-    "saturationTone",
-    "saturationSplitHz",
-    "saturationBlend",
-    "saturationOutputDb",
-    "bitcrush",
-    "hardClip",
-    "compMix",
-    "compRatio",
-    "duckAmount",
-    "grooveAmount",
-    "filterCutoff",
-    "filterQ",
-    "eqLowDb",
-    "eqMidDb",
-    "eqMidHz",
-    "eqHighDb",
-];
 
 /// Tracks a pattern plays, each through its own strip: an edit adds no
 /// track past them, a load reports the tracks beyond.
