@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+### In short
+- **Live play**: the LIVE card, now at the window's foot with GENERATE, gains a stutter (a DJ loop roll) and a
+  trance gate; triggers start on the next beat and stop on the next one when let go.
+- **Song mode**: with SONG on, a change to a track goes to the tracks of the same instrument in every pattern of the
+  song; a song can be exported alone and imported into another project.
+- **Mixer and effects**: every track has a three-band EQ, and the saturation gains tube and fold curves, a tone, a
+  split for kicks and basses, and a dry/wet mix.
+- **Synth**: a BASS panel in the track editor, a much stronger drive, drum presets that play a soft note duller and
+  shorter, and synth editor cards that can be folded.
+- **Kits**: five experimental kits (modal, fm, zap, ghost, drone), electro and 8bits made from synth presets you can
+  open, and a bass and a guitar in `generated`.
+- **Grooves and patterns**: a groove for the whole pattern, seven new groove presets, ◄ ► buttons to step through
+  patterns, and the pattern playing marked in its list.
+- **Easier to use**: typing in any list filters it, a larger text size in Preferences with a font made to be read,
+  one message per action in its toast, and TRACK and NOTE buttons in the header.
+- **Fixes**: many, including the keys shown on macOS, loops on screen and in recording, files that are damaged or
+  cannot be read, and the MCP link's token readable by your account only.
+
 ### New
 - **Fuller saturation**: the FX tab's **Saturation** has two more curves, **tube** and **fold** (a wavefolder), and five
   more knobs: **Bias** (even harmonics), **Tone** (darker or brighter), **Split** (the sound under it stays clean, for
@@ -47,6 +65,16 @@
 - **Triggers held**: a trigger held, by the mouse or by its key, past the first beat its move is heard stops on
   the next beat once let go (hold DROP, let go on the one). A click still leaves it on to the end of the loop.
   The keyboard's repeat no longer presses Shift+F5 to Shift+F9 again and again.
+- **Song mode links tracks**: with the header's **SONG** switch on, an edit of a track (a setting, its sample or
+  synth, mute, solo, an effect, from any view or an MCP tool) goes to every track of the same instrument in every
+  pattern of the selected song, as one undo step; notes, names and lengths stay each pattern's own.
+- **Export and import one song**: **File > Export selected song** writes the selected song alone
+  (`<song name>.odbox`), with the patterns it plays and their synth presets; **File > Import song into project** adds
+  such a song to the project open, as one undo step. MCP tools: `exportSong`, `importSong`.
+- **Text size**: Preferences has a **Text size** row. Text of the larger sizes (and on a HiDPI display) is drawn in
+  Atkinson Hyperlegible Mono, a font made to be read; the pixel font stays for the small size.
+- **Synth cards folded**: the synth editor's **Cards** button folds the cards you don't use; they stay folded at the
+  next start.
 
 ### Changed
 - **Second start**: the question asked when another orDrumbox is running is the system's own Yes/No dialog,
@@ -85,6 +113,14 @@
   takes a sample's instrument from its file name is **NAME**; a Density below 0 shows **Form** (the section
   decides); the song panel's **RE-AUTO** is **RESUME**, as **Play > Resume automation**. The Shift+D / Shift+S
   hints say what the keys do: new lines in the style, once.
+- **Live bar**: the GENERATE and LIVE cards left the header for a bar at the window's foot, in every view; the header
+  has a small spectrum in their place. The smallest window is 1 280 × 852.
+- **Song panel and mode**: opening the song panel (F3) only shows it; only the PATT/SONG switch chooses what plays.
+  Ctrl+L and **Play > Loop** act on the loop of what plays.
+- **Flat look**: the header, the live bar, the synth editor, the mixer and the editors are drawn flat, in the colours
+  of the scheme.
+- **Grid lane**: the lane hangs right under the tracks, no taller than 128 px unless dragged.
+- **MCP**: `exportProject` is replaced by `exportSong` (argument `song`); a project is still saved with `saveProject`.
 
 ### Fixed
 - **Generation**: a pattern whose file holds an empty style (`"autoGenre": ""`) is made again (♫, **B**) in the

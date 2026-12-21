@@ -61,13 +61,14 @@ and one window. orDrumbox online is a demo of it and does less: files here are s
 </div>
 
 <div class="note">
-<strong>New in 0.1.5</strong>
+<strong>New in 0.1.6</strong>
 <ul>
-  <li><strong>Perform</strong>: thirteen triggers to play a pattern live without touching its notes, and <strong>Evolve</strong>, in the live bar at the window's foot (<a href="#header">header</a>) and the <strong>Live</strong> menu.</li>
-  <li>The <a href="#song">song panel</a> redone: clips resized, selected and moved together, copied and pasted; <strong>+ NEW PATTERN</strong>; automation lanes bypassed and reordered; a spectrum in the header.</li>
-  <li>The <a href="#synth">synth</a>: three new oscillator waves, eleven wavetables, a filter envelope in octaves, three sub-oscillator waves; the factory presets rewritten.</li>
-  <li>Four new kits (metallic, formant, industrial, glitch) and new demo songs.</li>
-  <li>The <a href="#grid">grid</a>: ↻ (Evolve) and padlock (lock) boxes on each track, steps per beat and loop length in a track's right-click menu, a mark on notes with a parameter lock.</li>
+  <li><strong>Live play</strong>: the LIVE card, now at the window's foot with GENERATE (<a href="#header">header</a>), gains <strong>STUTTER</strong>, a DJ loop roll, and <strong>GATE</strong>, a trance gate; triggers start on the next beat and stop on the next one when let go.</li>
+  <li><strong>Song mode</strong>: with <strong>SONG</strong> on, a change to a track goes to the tracks of the same instrument in every pattern of the song; a song can be exported alone and imported into another project (<a href="#files">section 16</a>).</li>
+  <li><strong>Mixer and effects</strong>: a three-band EQ on every track, and a saturation with tube and fold curves, a tone, a split and a dry/wet mix (<a href="#track-editor">track editor</a>, <a href="#output">mixer</a>).</li>
+  <li>The <a href="#synth">synth</a>: a BASS panel in the track editor, a much stronger drive, drum presets that play a soft note duller and shorter, cards that can be folded.</li>
+  <li>Five experimental <a href="#kit">kits</a> (modal, fm, zap, ghost, drone); electro and 8bits made from synth presets; a bass and a guitar in <code>generated</code>.</li>
+  <li>A groove for the whole pattern, seven new groove presets, ◄ ► to step through patterns, a filter in every list (<a href="#controls">section 3</a>), and a larger text size in Preferences.</li>
 </ul>
 </div>
 
@@ -388,7 +389,7 @@ use <kbd>←</kbd> <kbd>→</kbd> between menus, <kbd>↑</kbd> <kbd>↓</kbd> b
 <tr><th>Command</th><th>Shortcut</th><th>What it does</th></tr>
 <tr><td>Evolve (every track)</td><td></td><td>Every unlocked track in Evolve, or out of it: they get new lines as the pattern plays (same as the live bar's EVOLVE LED).</td></tr>
 <tr><td>Perform auto</td><td></td><td>The pattern plays Perform's moves by itself, loop after loop (same as the Perform LED left of LIVE in the live bar).</td></tr>
-<tr><td><em>Trigger</em> on the next loop</td><td><kbd>Shift</kbd>+<kbd>F5</kbd>–<kbd>F9</kbd></td><td>Fill, Drop, Sweep, Echo, Swap (the header's buttons), then Octave, Double, Shuffle, Percs, Repeat, Half and Reverse, on the next loop only (pressed in the last tenth of a second of a loop: on the one after).</td></tr>
+<tr><td><em>Trigger</em></td><td><kbd>Shift</kbd>+<kbd>F5</kbd>–<kbd>F9</kbd></td><td>Fill, Drop, Sweep, Echo, Swap (the live bar's buttons), then Octave, Double, Shuffle, Percs, Repeat, Half, Reverse and Gate: from the next beat to the end of the loop (a fill or an echo pressed during the last beat: the next loop). Held past the first beat it is heard, it stops on the next beat once let go.</td></tr>
 </table>
 
 <h3>Play</h3>
@@ -466,7 +467,7 @@ their place whatever they show: in song mode, or without a pattern, the cards th
 empty.</p>
 <table>
 <tr><th>Card</th><th>Control</th><th>What it does</th></tr>
-<tr><td rowspan="4"><strong>PLAY</strong></td><td><strong>PATT</strong> <strong>SONG</strong></td><td>The mode: what <strong>PLAY</strong> and <kbd>Space</kbd> play, one pattern in a loop or the song, its patterns one after another. The mode shown is lit, and its name ends the PLAY card's title band (<strong>PATT</strong> or <strong>SONG</strong>) in every view. Only the switch chooses the mode: opening the song panel (<kbd>F3</kbd>, the header's <strong>SONG</strong>) shows it without changing the mode, and a pattern playing plays on. The other views and their keys leave it as it is. In song mode the grid and the piano roll show the pattern the song is playing, with its playhead; back from the song to the pattern, the pattern keeps the song's tempo.</td></tr>
+<tr><td rowspan="4"><strong>PLAY</strong></td><td><strong>PATT</strong> <strong>SONG</strong></td><td>The mode: what <strong>PLAY</strong> and <kbd>Space</kbd> play, one pattern in a loop or the song, its patterns one after another. The mode shown is lit, and its name ends the PLAY card's title band (<strong>PATT</strong> or <strong>SONG</strong>) in every view. Only the switch chooses the mode: opening the song panel (<kbd>F3</kbd>, the header's <strong>SONG</strong>) shows it without changing the mode, and a pattern playing plays on. The other views and their keys leave it as it is. In song mode the grid and the piano roll show the pattern the song is playing, with its playhead; back from the song to the pattern, the pattern keeps the song's tempo. In song mode, a change to a track (volume, pan, mute, solo, sound, effects, any setting) is made to the track of the same instrument in every pattern of the song, in one undo step; the notes and the track's lengths stay each pattern's own.</td></tr>
 <tr><td><strong>PLAY / STOP</strong></td><td>Start / stop the pattern, or the song in song mode (lit while playing).</td></tr>
 <tr><td><strong>REC</strong></td><td>In pattern mode, record notes (<kbd>Ctrl</kbd>+<kbd>R</kbd>). In song mode, record automation: while the song plays, the mixer's controls write their lanes (<a href="#automation">section 11</a>). Same as <strong>Play › Record automation</strong>.</td></tr>
 <tr><td><strong>BPM</strong> knob, 20–300</td><td>The session's tempo, which every pattern plays at; in the song panel, the selected song's.</td></tr>
@@ -487,10 +488,11 @@ empty.</p>
 <tr><td><strong>GRV</strong> knob, 0–1</td><td>How much of the pattern's groove plays: its delays, in beats, and its accents. One undo step per drag.</td></tr>
 <tr><td><strong>Energy</strong> knob, 0–100 (50 = unchanged)</td><td>Scales the hits and densities of all lines, ×0.5 to ×1.5.</td></tr>
 <tr><td><strong>Complexity</strong> knob, 0–100 (50 = unchanged)</td><td>Shifts the complexity and syncopation of every drum part, −100 to +100.</td></tr>
-<tr><td rowspan="4"><strong>LIVE</strong> (the live bar, right of GENERATE)</td><td><strong>EVOLVE</strong> LED, at the right end of the card's title band</td><td>Lit while the pattern's tracks are in Evolve; a click puts every unlocked track in Evolve, or out of it. A track in Evolve gets new lines as it plays.</td></tr>
+<tr><td rowspan="5"><strong>LIVE</strong> (the live bar, right of GENERATE)</td><td><strong>EVOLVE</strong> LED, at the right end of the card's title band</td><td>Lit while the pattern's tracks are in Evolve; a click puts every unlocked track in Evolve, or out of it. A track in Evolve gets new lines as it plays.</td></tr>
 <tr><td>Perform LED, left of <strong>LIVE</strong></td><td>Lit while the pattern plays Perform's moves by itself; a click turns it on or off.</td></tr>
 <tr><td><strong>VAR</strong> slider, 0–100 (50 = unchanged)</td><td>How much Evolve and Perform change from loop to loop: the variation of the lines, from none to twice, and how often Perform moves (never at 0).</td></tr>
-<tr><td><strong>FILL</strong> <strong>DROP</strong> <strong>SWEEP</strong> <strong>ECHO</strong> <strong>SWAP</strong> <strong>REPEAT</strong> <strong>HALF</strong> <strong>PERCS</strong> <strong>OCTAVE</strong> <strong>DOUBLE</strong> <strong>SHUFFLE</strong> <strong>REVERSE</strong> <strong>GATE</strong></td><td>Perform's thirteen triggers, on the next loop; the first five also on <kbd>Shift</kbd>+<kbd>F5</kbd>–<kbd>F9</kbd>, all in the <strong>Live</strong> menu.</td></tr>
+<tr><td><strong>FILL</strong> <strong>DROP</strong> <strong>SWEEP</strong> <strong>ECHO</strong> <strong>SWAP</strong> <strong>REPEAT</strong> <strong>HALF</strong> <strong>PERCS</strong> <strong>OCTAVE</strong> <strong>DOUBLE</strong> <strong>SHUFFLE</strong> <strong>REVERSE</strong> <strong>GATE</strong></td><td>Perform's thirteen triggers, from the next beat to the end of the loop; the first five also on <kbd>Shift</kbd>+<kbd>F5</kbd>–<kbd>F9</kbd>, all in the <strong>Live</strong> menu.</td></tr>
+<tr><td><strong>STUTTER</strong> <strong>1</strong> <strong>1/2</strong> <strong>1/4</strong> <strong>1/8</strong> (<kbd>Shift</kbd>+<kbd>F1</kbd>–<kbd>F4</kbd>)</td><td>Held while a pattern plays, every track plays the last beat, or that fraction of one, again and again; let go, the pattern plays on where it would have been; clicked, it goes on to the start of the loop. Not in song mode.</td></tr>
 <tr><td rowspan="5"><strong>KIT</strong></td><td>Kit list</td><td>The kit the tracks draw their samples from. It is kept with the library and its projects (one undo step), and comes back at the next start and with a project loaded.</td></tr>
 <tr><td><strong>RND</strong></td><td>A kit picked at random (<kbd>Shift</kbd>+<kbd>G</kbd>).</td></tr>
 <tr><td><strong>SYNTH</strong></td><td>Every track on a synth sound (<kbd>Shift</kbd>+<kbd>H</kbd>).</td></tr>
@@ -1406,6 +1408,8 @@ two rows that play, read by their place: <kbd>1</kbd>–<kbd>9</kbd> (mute, <kbd
 <tr><td><kbd>Shift</kbd>+<kbd>H</kbd></td><td>Every track on its matching synth preset</td></tr>
 <tr><td><kbd>Shift</kbd>+<kbd>J</kbd></td><td>Every track back on Auto sample</td></tr>
 <tr><td><kbd>Shift</kbd>+<kbd>K</kbd></td><td>A random sample (of any kit) on every track</td></tr>
+<tr><td><kbd>Shift</kbd>+<kbd>F1</kbd>–<kbd>F4</kbd></td><td>Stutter 1, 1/2, 1/4, 1/8, while held</td></tr>
+<tr><td><kbd>Shift</kbd>+<kbd>F5</kbd>–<kbd>F9</kbd></td><td>Fill, Drop, Sweep, Echo, Swap, from the next beat</td></tr>
 <tr><td><kbd>Shift</kbd>+<kbd>C</kbd></td><td>Next colour scheme</td></tr>
 </table>
 
