@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.6
 
 ### In short
 - **Live play**: the LIVE card, now at the window's foot with GENERATE, gains a stutter (a DJ loop roll) and a
