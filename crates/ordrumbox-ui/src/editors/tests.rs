@@ -82,7 +82,7 @@ fn view(track: &Track) -> TrackView<'_> {
             style: "house".into(),
             shown: TrackCompose { part: "KICK".into(), used: settings(6.0), base: settings(4.0), open_hits: 16 },
         }),
-        bass: BassView::default(),
+        front_panel: FrontPanelView::default(),
     }
 }
 

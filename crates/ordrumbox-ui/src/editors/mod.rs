@@ -2,7 +2,7 @@
 //! [`panel`] items: what each shows, with its ranges, defaults and formats.
 //! What the widgets do is in the session.
 
-mod bass;
+mod front_panel;
 mod generation_tab;
 mod kit;
 mod layout;
@@ -13,7 +13,7 @@ mod tabs;
 mod tests;
 mod values;
 
-pub use bass::{BassView, bass_control};
+pub use front_panel::{FRONT_WAVE, FrontPanelView, front_control};
 pub use kit::*;
 pub use layout::*;
 pub use note::*;
@@ -118,8 +118,8 @@ pub struct TrackView<'a> {
     pub pattern_groove_amount: f64,
     /// A drum track: how it plays its pattern's style.
     pub compose: Option<ComposeView>,
-    /// The Sound tab's BASS panel.
-    pub bass: BassView,
+    /// The Sound tab's front panel.
+    pub front_panel: FrontPanelView,
 }
 
 /// What the Compose sub-tab shows of a drum track.

@@ -18,7 +18,9 @@ use super::session_edit::DEFAULT_TRACK_NAME;
 use super::session_panel::NoteTarget;
 use super::session_selection::NoteFocus;
 use crate::control::to_fixed_text;
-use crate::editors::{self, BassView, Choice, ComposeView, KitControls, LFO_TARGETS, NoteView, SampleBar, TrackView};
+use crate::editors::{
+    self, Choice, ComposeView, FrontPanelView, KitControls, LFO_TARGETS, NoteView, SampleBar, TrackView,
+};
 use crate::sample_overlay::{Overlay, Shape};
 use crate::view::SoundLabel;
 
@@ -185,7 +187,7 @@ impl Session {
             self.sample_choice(track, &current_id, &path.or_else(|| track.sample_path.clone()).unwrap_or_default());
 
         let synths = self.synth_choice(t);
-        let bass = self.bass_view(t);
+        let front_panel = self.front_panel_view(t, &current_id);
 
         let mut lfo = lfo_now(track, self.playback.tick());
         self.show_lanes_on_knobs(t, &mut lfo);
@@ -206,7 +208,7 @@ impl Session {
             bpm,
             pattern_groove_amount,
             compose,
-            bass,
+            front_panel,
         })
     }
 
@@ -410,10 +412,11 @@ impl Session {
         synth_choice(&self.synths.presets, self.shown_preset(t).as_deref())
     }
 
-    /// The BASS panel of track `t`: lit while it plays a BASS preset.
-    pub(super) fn bass_view(&self, t: usize) -> BassView {
-        let playing = self.shown_preset(t).filter(|_| self.track(t).is_some_and(|track| track.use_synth));
-        BassView::of(&self.synths.presets, playing.as_deref())
+    /// The front panel of track `t`, whose instrument is `instrument`: lit
+    /// while it plays a synth preset.
+    pub(super) fn front_panel_view(&self, t: usize, instrument: &str) -> FrontPanelView {
+        let is_playing = self.track(t).is_some_and(|track| track.use_synth);
+        FrontPanelView::of(&self.synths.presets, self.shown_preset(t).as_deref(), is_playing, instrument)
     }
 }
 

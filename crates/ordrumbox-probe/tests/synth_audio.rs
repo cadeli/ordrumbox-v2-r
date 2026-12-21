@@ -659,7 +659,7 @@ fn the_random_source_is_drawn_again_for_each_note() {
     assert!(matches!(difference, Repeat::Differs(d) if d > -30.0), "two notes differ by {difference:?}");
 }
 
-// ─── The BASS panel and its presets ─────────────────────────────────────────
+// ─── The front panel's knobs, on a bass preset ─────────────────────────────
 
 /// A sawtooth bass an octave down through a 24 dB/oct lowpass, its filter
 /// envelope off and its amplitude envelope held.

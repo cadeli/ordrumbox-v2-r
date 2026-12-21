@@ -67,8 +67,6 @@ use session_update::Updates;
 
 #[path = "session_automation_live.rs"]
 mod session_automation_live;
-#[path = "session_bass.rs"]
-mod session_bass;
 #[path = "session_cartridge.rs"]
 mod session_cartridge;
 #[path = "session_chrome.rs"]
@@ -93,6 +91,8 @@ mod session_draw;
 mod session_edit;
 #[path = "session_files.rs"]
 mod session_files;
+#[path = "session_front_panel.rs"]
+mod session_front_panel;
 #[path = "session_generate.rs"]
 mod session_generate;
 #[path = "session_generate_card.rs"]

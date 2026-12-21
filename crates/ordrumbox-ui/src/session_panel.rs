@@ -250,7 +250,7 @@ pub(super) fn control_name(id: Id) -> (&'static str, &'static str) {
         Id::Master(key) => crate::output::find(key).map_or(("", ""), |p| (p.label, p.unit)),
         Id::Returns(key) => crate::output::find_return(key).map_or(("", ""), |p| (p.label, p.unit)),
         Id::SynthField(_) => ("value", ""),
-        Id::BassKnob(path) => editors::bass_control(path).map_or(("", ""), |control| (control.label, control.unit)),
+        Id::FrontKnob(path) => editors::front_control(path).map_or(("", ""), |control| (control.label, control.unit)),
         Id::Fx(key) => (prop(&FX_KNOBS, key), ""),
         Id::Generation(key) => (generation_slider_label(key).unwrap_or_else(|| prop(&GENERATION_MANUAL, key)), ""),
         Id::Compose(key) => (prop(&GENERATION_COMPOSE, key), ""),

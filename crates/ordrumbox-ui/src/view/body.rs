@@ -15,7 +15,7 @@ pub(super) const NOTE_GAP: i32 = 14;
 pub const TRACK_EDITOR_WIDTH: i32 = 310;
 
 /// The height the track editor takes at most, at scale 1: the Sound tab (its
-/// voice, its sample, the synth cartridge and the BASS panel's two rows of knobs), under the sample bar (kept
+/// voice, its sample, the synth cartridge and the front panel's two rows of knobs), under the sample bar (kept
 /// even without a sample), with the title bands of its two cards. The note editor is under the grid and the piano roll, not
 /// here. A test checks that every tab fits in it.
 pub const TRACK_EDITOR_HEIGHT: i32 = 614;

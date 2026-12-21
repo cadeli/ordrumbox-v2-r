@@ -251,69 +251,96 @@ fn an_arpeggio_s_spin_steps_through_its_directions() {
     assert_eq!(shown(&s), directions[directions.len() - 1], "from the first, the previous is the last");
 }
 
-/// The session, two of its presets BASS ones.
-fn bass_session() -> Session {
+/// The session, two of its presets BASS ones, one a KICK.
+fn tagged_session() -> Session {
     let mut s = session();
-    let presets = r#"{"a":{},"sub":{"instrument":"BASS","filter":{"freq":300}},"c":{},"acid":{"instrument":"BASS"}}"#;
+    let presets = r#"{"a":{},"sub":{"instrument":"BASS","filter":{"freq":300}},"c":{},"acid":{"instrument":"BASS"},
+        "boom":{"instrument":"KICK"}}"#;
     s.set_asset_synths(SynthPresets::from_json(&json::parse(presets).unwrap()).unwrap());
     s
 }
 
-#[test]
-fn the_bass_panel_offers_the_bass_presets_and_plays_one() {
-    let mut s = bass_session();
-    // A sample track: the BASS presets after `—`, the knobs out.
-    let bass = s.track_view(0).unwrap().bass;
-    assert_eq!(
-        (bass.presets.values, bass.presets.selected, bass.lit),
-        (vec![String::new(), "sub".into(), "acid".into()], 0, false)
-    );
-    s.set_value(Id::BassKnob("filter.freq"), 900.0);
-    assert!(s.message.contains("no BASS preset"), "{}", s.message);
-    // A pick plays it on the track.
-    s.select(Id::BassPreset, "acid");
-    assert_eq!(plays(&s), (true, Some("acid".into())));
-    let bass = s.track_view(0).unwrap().bass;
-    assert_eq!((bass.presets.values, bass.presets.selected, bass.lit), (vec!["sub".into(), "acid".into()], 1, true));
-    // A preset of another instrument: the panel out again.
-    s.select(Id::Synth, "c");
-    assert!(!s.track_view(0).unwrap().bass.lit);
+/// The front panel's title and the preset it edits.
+fn front_panel(s: &Session) -> (String, Option<String>) {
+    let view = s.track_view(0).unwrap().front_panel;
+    (view.title, view.preset)
 }
 
 #[test]
-fn a_bass_knob_edits_the_preset_in_one_undo_step() {
-    let mut s = bass_session();
-    s.select(Id::BassPreset, "sub");
-    let freq = |s: &Session| ordrumbox_engine::synth_model::number(&s.track_view(0).unwrap().bass.draft, "filter.freq");
+fn the_front_panel_is_named_after_the_instrument_and_edits_the_preset_played() {
+    let mut s = tagged_session();
+    // A KICK sample track without a preset: named after it, its controls out.
+    assert_eq!(front_panel(&s), ("KICK".into(), None));
+    s.set_value(Id::FrontKnob("filter.freq"), 900.0);
+    assert!(s.message.contains("no synth preset"), "{}", s.message);
+    s.select(Id::Synth, "boom");
+    s.activate(Id::SynthOn);
+    assert_eq!(front_panel(&s), ("KICK".into(), Some("boom".into())));
+    s.select(Id::Synth, "acid");
+    assert_eq!(front_panel(&s), ("BASS".into(), Some("acid".into())));
+    // A preset without an instrument: SYNTH.
+    s.select(Id::Synth, "c");
+    assert_eq!(front_panel(&s), ("SYNTH".into(), Some("c".into())));
+    // The synth off: the controls out.
+    s.activate(Id::SynthOn);
+    assert_eq!(front_panel(&s), ("SYNTH".into(), None));
+}
+
+#[test]
+fn the_front_panel_screen_sets_the_first_oscillator_s_wave() {
+    let mut s = tagged_session();
+    s.select(Id::Synth, "sub");
+    s.activate(Id::SynthOn);
+    let wave = |s: &Session| {
+        let preset = s.synths.presets.get("sub").unwrap().as_object().unwrap().clone();
+        ordrumbox_engine::synth_model::get(&preset, "vco1.wave").and_then(json::Value::to_text)
+    };
+    s.select(Id::FrontWave, "square");
+    assert_eq!(wave(&s).as_deref(), Some("square"));
+    s.undo();
+    assert_ne!(wave(&s).as_deref(), Some("square"));
+}
+
+#[test]
+fn a_front_panel_knob_edits_the_preset_in_one_undo_step() {
+    let mut s = tagged_session();
+    s.select(Id::Synth, "sub");
+    s.activate(Id::SynthOn);
+    let freq =
+        |s: &Session| ordrumbox_engine::synth_model::number(&s.track_view(0).unwrap().front_panel.draft, "filter.freq");
     assert_eq!(freq(&s), Some(300.0));
     // A knob turned: the preset changes, the drag one step.
-    s.set_value(Id::BassKnob("filter.freq"), 500.0);
-    s.set_value(Id::BassKnob("filter.freq"), 800.0);
+    s.set_value(Id::FrontKnob("filter.freq"), 500.0);
+    s.set_value(Id::FrontKnob("filter.freq"), 800.0);
     assert_eq!(freq(&s), Some(800.0));
     let preset = s.synths.presets.get("sub").unwrap().as_object().unwrap().clone();
     assert_eq!(ordrumbox_engine::synth_model::number(&preset, "filter.freq"), Some(800.0));
     // The glide lives in a group the preset lacks: it is made.
-    s.set_value(Id::BassKnob("voice.glide"), 0.1);
-    assert_eq!(ordrumbox_engine::synth_model::number(&s.track_view(0).unwrap().bass.draft, "voice.glide"), Some(0.1));
+    s.set_value(Id::FrontKnob("voice.glide"), 0.1);
+    assert_eq!(
+        ordrumbox_engine::synth_model::number(&s.track_view(0).unwrap().front_panel.draft, "voice.glide"),
+        Some(0.1)
+    );
     s.undo();
     s.undo();
     assert_eq!(freq(&s), Some(300.0));
 }
 
 #[test]
-fn the_bass_octave_moves_every_oscillator() {
-    let mut s = bass_session();
-    s.select(Id::BassPreset, "sub");
+fn the_front_panel_octave_moves_every_oscillator() {
+    let mut s = tagged_session();
+    s.select(Id::Synth, "sub");
+    s.activate(Id::SynthOn);
     let octaves = |s: &Session| {
-        let draft = s.track_view(0).unwrap().bass.draft;
+        let draft = s.track_view(0).unwrap().front_panel.draft;
         ["vco1", "vco2", "vco3"].map(|vco| ordrumbox_engine::synth_model::number(&draft, &format!("{vco}.octave")))
     };
     assert_eq!(octaves(&s), [Some(0.0); 3]);
-    s.set_value(Id::BassKnob("vco1.octave"), -1.0);
+    s.set_value(Id::FrontKnob("vco1.octave"), -1.0);
     assert_eq!(octaves(&s), [Some(-1.0); 3]);
     // The filter envelope's decay: its stages are made, and it opens the filter.
-    s.set_value(Id::BassKnob("filterEnv.decay"), 0.15);
-    let draft = s.track_view(0).unwrap().bass.draft;
+    s.set_value(Id::FrontKnob("filterEnv.decay"), 0.15);
+    let draft = s.track_view(0).unwrap().front_panel.draft;
     let number = |path| ordrumbox_engine::synth_model::number(&draft, path);
     assert_eq!(number("filterEnv.decay"), Some(0.15));
     assert!(number("filterEnv.attack").is_some() && number("filterEnv.filterEnvelopeAmount") > Some(0.0));
