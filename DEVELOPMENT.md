@@ -27,6 +27,7 @@ cargo test --workspace                 # all tests
 cargo clippy --workspace --all-targets # must be clean (CI: RUSTFLAGS=-D warnings)
 cargo fmt --all                        # rustfmt (max_width 120)
 cargo xtask audit                      # AGENTS.md's rules that a tool can check
+cargo xtask release 0.2.0 [--dry-run] # write a new version (see below)
 cargo build --release -p ordrumbox-app # target/release/ordrumbox(.exe)
 ```
 
@@ -64,6 +65,16 @@ macOS `orDrumbox.app` (`installer/Info.plist` and `ordrumbox.icns`; the binary a
 `assets/` in `Contents/MacOS`). The icon of the window comes from
 `installer/ordrumbox-setup.png`, decoded by `crates/ordrumbox-app/build.rs`; the `.exe`
 carries `ordrumbox.ico`.
+
+To prepare one, `cargo xtask release <version>` checks that the tree is clean, on `main`, that the
+version is above `Cargo.toml`'s and not tagged yet, and that `CHANGELOG.md` has a `## Unreleased` section with
+something in it (its whole section becomes the GitHub release's notes); then it writes the version into
+`Cargo.toml`, `Cargo.lock` and the subtitles of `docs/*.html`, names the section `## <version>`, lists the lines of
+the docs that still name the old version (to read: a "New in" block is rewritten by hand) and prints the commands
+left: checks, commit, tag, push. It pushes nothing; `--dry-run` writes nothing. In Claude Code, `/release`
+(`.claude/skills/release/SKILL.md`) runs the whole release step by step: simplified changelog, docs, this command,
+checks, a CI dry run (Actions > CI > Run workflow) and a manual test, the tag, then the update of the web site
+(`../www-ordrumbox`).
 
 The setup is `installer/ordrumbox.iss`, built by Inno Setup 6 (Windows only), with
 the version of `Cargo.toml`:

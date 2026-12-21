@@ -87,7 +87,7 @@ fn exempt(files: &[sources::Source], finding: &Finding) -> bool {
 /// The folder that holds the workspace's `Cargo.toml`, from the current one
 /// up. Only a folder with no `Cargo.toml` is passed over: one that cannot be
 /// read is an error.
-fn workspace_root() -> io::Result<PathBuf> {
+pub(crate) fn workspace_root() -> io::Result<PathBuf> {
     let mut dir = std::env::current_dir()?;
     loop {
         let path = dir.join("Cargo.toml");

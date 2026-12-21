@@ -1,6 +1,6 @@
 [package]
 name = "xtask"
-description = "Audits the code (`cargo xtask audit`)"
+description = "Audits the code and prepares a release (`cargo xtask audit`, `cargo xtask release`)"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
