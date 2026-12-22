@@ -215,6 +215,7 @@ fn draw_value_item(
     let fraction = spec.fraction(value);
     let color = match theme::look() {
         _ if lfo => LFO,
+        Look::Flat if spec.style == Style::Knob => theme::knob_arc(label.unwrap_or("")),
         Look::Flat => theme::control(),
         Look::Cartoon => theme::hue(label.unwrap_or("")),
     };

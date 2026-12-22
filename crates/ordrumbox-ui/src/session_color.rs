@@ -1,5 +1,5 @@
 //! The colour scheme (`theme.rs`): C cycles through them, and the choice
-//! is kept in `settings.json` (`colorScheme`, numbered from 1).
+//! is kept in `settings.json` (`colorScheme`, the scheme's number).
 
 use ordrumbox_core::json;
 
@@ -16,9 +16,9 @@ impl Session {
             let number = value.as_f64().filter(|n| n.fract() == 0.0 && *n >= 1.0).map(|n| n as usize); // whole and positive: saturating is meant
             if !number.is_some_and(theme::set_scheme) {
                 self.status.push(format!(
-                    "settings.json: {COLOR_SCHEME_KEY}: {} is not a colour scheme (1 to {}), {} used",
+                    "settings.json: {COLOR_SCHEME_KEY}: {} is not a colour scheme ({}), {} used",
                     value.to_json(),
-                    theme::SCHEMES.len(),
+                    theme::scheme_numbers(),
                     theme::scheme().name
                 ));
             }
@@ -55,25 +55,18 @@ mod tests {
     fn c_cycles_the_schemes_and_saves_the_choice() {
         let dir = scratch_dir("color-cycle");
         let path = dir.join("settings.json");
-        std::fs::write(&path, r#"{"colorScheme":2,"master":{"volume":0.5}}"#).unwrap();
+        std::fs::write(&path, r#"{"colorScheme":6,"master":{"volume":0.5}}"#).unwrap();
         let mut s = Session::for_tests(Library::default());
         s.open_settings(Some(path.clone()));
         s.load_color_scheme();
-        assert_eq!(theme::scheme_number(), 2);
-        s.run(Command::NextColorScheme);
-        assert_eq!(s.message, "colour scheme 3: Deep sea");
-        assert_eq!(store::load_setting(&path, COLOR_SCHEME_KEY), Ok(Some(json::Value::from(3))));
-        s.run(Command::NextColorScheme);
-        assert_eq!(s.message, "colour scheme 4: Crimson");
-        s.run(Command::NextColorScheme);
-        assert_eq!(s.message, "colour scheme 5: Toxic");
-        s.run(Command::NextColorScheme);
-        assert_eq!(s.message, "colour scheme 6: Graphite");
+        assert_eq!(theme::scheme_number(), 6);
         s.run(Command::NextColorScheme);
         assert_eq!(s.message, "colour scheme 7: High contrast");
+        assert_eq!(store::load_setting(&path, COLOR_SCHEME_KEY), Ok(Some(json::Value::from(7))));
         s.run(Command::NextColorScheme);
         assert_eq!(s.message, "colour scheme 8: Cartoon");
         s.run(Command::NextColorScheme);
+        assert_eq!(s.message, "colour scheme 1: Indigo");
         assert_eq!(theme::scheme_number(), 1);
         assert_eq!(store::load_setting(&path, COLOR_SCHEME_KEY), Ok(Some(json::Value::from(1))));
         assert!(store::load_setting(&path, "master").unwrap().is_some(), "the other settings are kept");
@@ -84,12 +77,12 @@ mod tests {
     fn an_unknown_scheme_is_reported_and_the_first_used() {
         let dir = scratch_dir("color-unknown");
         let path = dir.join("settings.json");
-        std::fs::write(&path, r#"{"colorScheme":9}"#).unwrap();
+        std::fs::write(&path, r#"{"colorScheme":3}"#).unwrap();
         let mut s = Session::for_tests(Library::default());
         s.open_settings(Some(path));
         s.load_color_scheme();
         assert_eq!(theme::scheme_number(), 1);
-        assert_eq!(s.status, ["settings.json: colorScheme: 9 is not a colour scheme (1 to 8), Indigo used"]);
+        assert_eq!(s.status, ["settings.json: colorScheme: 3 is not a colour scheme (1, 6, 7, 8), Indigo used"]);
         std::fs::remove_dir_all(dir).unwrap();
     }
 

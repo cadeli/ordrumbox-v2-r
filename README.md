@@ -456,8 +456,8 @@ that play: 1–9 (mute, Shift: solo) and Q–P (hear a track) are read by their 
   zoom is kept in `settings.json` (`uiZoom`, scale units added to the
   display's, such as `0.5`; whole numbers from earlier versions still read). A
   display at 150 % shows at ×1.5.
-- **Shift + C** (View > Next colour scheme): the next of eight colour schemes. The last two are
-  **High contrast** (white on black, every text at least 7:1 against its ground), for low
+- **Shift + C** (View > Next colour scheme): the next of four colour schemes: Indigo, Graphite (a
+  neutral grey), **High contrast** (white on black, every text at least 7:1 against its ground), for low
   vision or a bright room, and **Cartoon**: a pastel ground for each view, white or vivid cards, a colour for each
   track's row, notes in the shape of their instrument (the louder, the bigger) and its character beside the track, outlined, many-coloured knobs, sliders and buttons,
   a bold rounded font (for text 12 pixels high and more), and a frame of its own: the views as
@@ -465,7 +465,7 @@ that play: 1–9 (mute, Shift: solo) and Q–P (hear a track) are read by their 
   and **MOVES** (LIVE), who works his records on the beat and says the messages. Its
   piano roll has a colour per note name, its song shows each clip's notes, its kit editor a card and a character per
   sample. Kept in `settings.json`
-  (`colorScheme`, 7 for high contrast, 8 for cartoon).
+  (`colorScheme`: 1 for indigo, 6 for graphite, 7 for high contrast, 8 for cartoon).
 - **Where you left off**: the app starts on the pattern and the song you had
   chosen, in the mode and the view you had open (grid, Orbit, piano roll, song panel, synth,
   mixer, stage), with the track editor, the note editor and the kit editor shown

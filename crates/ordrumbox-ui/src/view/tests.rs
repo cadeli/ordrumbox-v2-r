@@ -189,7 +189,7 @@ fn the_dj_stands_before_the_cards_or_nowhere() {
         let (width, height) = (narrow.width(scale) + 200 * scale, 600 * scale);
         let flat = live_bar(width, height, scale);
         assert_eq!(flat.dj, None, "{scale}: only in the cartoon look");
-        assert!(crate::theme::set_scheme(crate::theme::SCHEMES.len()));
+        assert!(crate::theme::set_scheme(crate::theme::CARTOON));
         assert_eq!(live_bar(0, 0, scale), narrow, "{scale}: no room, the same bar");
         let bar = live_bar(width, height, scale);
         let dj = bar.dj.unwrap();
@@ -605,7 +605,7 @@ fn the_focused_track_stands_out_in_the_list_and_its_steps() {
 fn a_sample_s_character_takes_its_room_from_the_name_only() {
     for scale in [Scale::ONE, Scale::whole(2)] {
         let (w, h) = min_window_size(scale, Shown::all());
-        let [flat, cartoon] = [1, theme::SCHEMES.len()].map(|number| {
+        let [flat, cartoon] = [1, theme::CARTOON].map(|number| {
             assert!(theme::set_scheme(number));
             KitLayout::new(w, h, scale, 0)
         });

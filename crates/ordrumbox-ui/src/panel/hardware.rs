@@ -341,9 +341,12 @@ fn draw_knob(
     let (size, cards) = (knob_size(r, s), Cards::current());
     let centre = knob_centre(r, size);
     match theme::look() {
-        Look::Flat => draw_dial(canvas, centre, size, fraction, if lfo { theme::CHANCE } else { cards.lit }, s),
+        Look::Flat => {
+            let lit = if lfo { theme::CHANCE } else { theme::knob_arc(label.unwrap_or("")) };
+            draw_dial(canvas, centre, size, fraction, lit, s);
+        }
         Look::Cartoon => {
-            let cap = theme::hue(label.unwrap_or(""));
+            let cap = theme::knob_arc(label.unwrap_or(""));
             cartoon::draw_knob(canvas, centre, size, fraction, (cap, if lfo { theme::CHANCE } else { cap }));
         }
     }

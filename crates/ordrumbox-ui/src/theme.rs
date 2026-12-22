@@ -20,9 +20,10 @@ use std::cell::Cell;
 use crate::canvas::{Rgb, per_channel};
 
 pub mod cartoon;
+pub mod family;
 pub use cartoon::{
-    CARD_OFF, GREEN, Ground, hue, ink, on_accent, on_ground, row_note, screen_grid, screen_veil, selection, set_ground,
-    spectrum_bar, spectrum_peak, synth_card, tooltip,
+    CARD_OFF, GREEN, Ground, hue, ink, on_accent, on_ground, row_note, row_step_note, screen_grid, screen_veil,
+    selection, set_ground, spectrum_bar, spectrum_peak, synth_card, tooltip,
 };
 
 // ─── Schemes ─────────────────────────────────────────────────────────────────
@@ -39,9 +40,14 @@ pub enum Look {
 /// The ground and text colours of a colour scheme; the accents are shared.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Scheme {
+    /// Its number in `settings.json` (`colorScheme`), kept when a scheme is removed.
+    pub number: usize,
     /// Its name, as the UI shows it.
     pub name: &'static str,
     pub look: Look,
+    /// Whether a knob's arc takes the colour of its parameter's family
+    /// ([`knob_arc`]), rather than [`control`]'s.
+    pub has_tinted_knobs: bool,
     /// The window.
     pub bg: Rgb,
     /// Panels (the track editor, the menu bar, cards), and a step lighter.
@@ -73,15 +79,16 @@ impl Scheme {
     }
 }
 
-/// The colour schemes, numbered from 1 as in `settings.json`
-/// (`colorScheme`): indigo, amber, deep sea, crimson and toxic
-/// (saturated grounds), graphite,
-/// a neutral one, high contrast, for low vision and bright rooms, and
-/// cartoon, the one whose controls have a look of their own.
-pub const SCHEMES: [Scheme; 8] = [
+/// The colour schemes, in the order Shift + C cycles them: indigo (a
+/// saturated ground), graphite, a neutral one, high contrast, for low vision
+/// and bright rooms, and cartoon, the one whose controls have a look of its
+/// own. Their numbers have gaps: 2 to 5 were schemes removed since.
+pub const SCHEMES: [Scheme; 4] = [
     Scheme {
+        number: 1,
         name: "Indigo",
         look: Look::Flat,
+        has_tinted_knobs: true,
         bg: 0x0010_112F,
         panel: 0x001B_1E4B,
         panel_2: 0x0022_265C,
@@ -96,82 +103,12 @@ pub const SCHEMES: [Scheme; 8] = [
         muted: 0x008A_8FC7,
         disabled: 0x0055_5A99,
     },
-    // Amber on warm brown, a retro terminal.
-    Scheme {
-        name: "Amber",
-        look: Look::Flat,
-        bg: 0x0018_1004,
-        panel: 0x0026_190A,
-        panel_2: 0x0030_200C,
-        cell: 0x0038_260E,
-        cell_beat: 0x0047_3112,
-        line: 0x0066_441A,
-        screen: 0x0014_0D03,
-        shade: 0x0012_0B03,
-        selected_row: 0x004A_2414,
-        highlight: 0x005C_3E14,
-        text: 0x00FF_EDC8,
-        muted: 0x00C0_9660,
-        disabled: 0x0070_5434,
-    },
-    // Electric blue on deep navy.
-    Scheme {
-        name: "Deep sea",
-        look: Look::Flat,
-        bg: 0x0004_0C1E,
-        panel: 0x000B_1836,
-        panel_2: 0x0010_2045,
-        cell: 0x0014_2852,
-        cell_beat: 0x001A_3366,
-        line: 0x0026_4A94,
-        screen: 0x0003_0A18,
-        shade: 0x0003_070F,
-        selected_row: 0x0028_1E58,
-        highlight: 0x0020_3C84,
-        text: 0x00DB_E9FF,
-        muted: 0x0080_A0D8,
-        disabled: 0x0040_5A8E,
-    },
-    // Blood red: a saturated crimson ground, rose text.
-    Scheme {
-        name: "Crimson",
-        look: Look::Flat,
-        bg: 0x001C_0006,
-        panel: 0x0036_040F,
-        panel_2: 0x0046_0816,
-        cell: 0x0052_0C1C,
-        cell_beat: 0x0068_1226,
-        line: 0x008C_1E36,
-        screen: 0x0014_0004,
-        shade: 0x000E_0003,
-        selected_row: 0x0060_1048,
-        highlight: 0x0078_1A30,
-        text: 0x00FF_E0E6,
-        muted: 0x00E0_8A9C,
-        disabled: 0x0080_3A4C,
-    },
-    // Acid green on black, a radioactive terminal.
-    Scheme {
-        name: "Toxic",
-        look: Look::Flat,
-        bg: 0x0001_0C01,
-        panel: 0x0006_1C06,
-        panel_2: 0x000A_280A,
-        cell: 0x000E_330E,
-        cell_beat: 0x0014_4614,
-        line: 0x0020_6A1C,
-        screen: 0x0000_0800,
-        shade: 0x0000_0500,
-        selected_row: 0x0010_3C3C,
-        highlight: 0x001A_5218,
-        text: 0x00D8_FFC8,
-        muted: 0x007C_C46A,
-        disabled: 0x0036_6A2E,
-    },
     // Neutral graphite: a ground without a hue, so the accents are the only colours.
     Scheme {
+        number: 6,
         name: "Graphite",
         look: Look::Flat,
+        has_tinted_knobs: true,
         bg: 0x000E_0F11,
         panel: 0x001A_1B1F,
         panel_2: 0x0024_262B,
@@ -191,8 +128,10 @@ pub const SCHEMES: [Scheme; 8] = [
     // (WCAG AAA), 4.5:1 for what is greyed out and for a button's label on
     // the line colour that fills it, 3:1 for borders (a test checks it).
     Scheme {
+        number: 7,
         name: "High contrast",
         look: Look::Flat,
+        has_tinted_knobs: false,
         bg: 0x0000_0000,
         panel: 0x000A_0A0A,
         panel_2: 0x0014_1414,
@@ -209,8 +148,10 @@ pub const SCHEMES: [Scheme; 8] = [
     },
     // White cards and dark ink on a pastel ground, the grid's here: each view has its own (`Ground`).
     Scheme {
+        number: 8,
         name: "Cartoon",
         look: Look::Cartoon,
+        has_tinted_knobs: false,
         bg: Ground::Grid.color(),
         panel: 0x00FF_FFFF,
         panel_2: 0x00E6_DAF7,
@@ -240,26 +181,37 @@ pub fn scheme() -> &'static Scheme {
     &SCHEMES[CURRENT.with(Cell::get)]
 }
 
-/// The number (from 1) of the scheme in use.
+/// The number of the scheme in use.
 pub fn scheme_number() -> usize {
-    CURRENT.with(Cell::get) + 1
+    scheme().number
 }
 
-/// Use scheme `number` (from 1); false, and nothing changed, when there is
-/// no such scheme.
+/// Use scheme `number`; false, and nothing changed, when there is no such
+/// scheme.
 #[must_use]
 pub fn set_scheme(number: usize) -> bool {
-    let valid = (1..=SCHEMES.len()).contains(&number);
-    if valid {
-        CURRENT.with(|current| current.set(number - 1));
+    let index = SCHEMES.iter().position(|s| s.number == number);
+    if let Some(index) = index {
+        CURRENT.with(|current| current.set(index));
     }
-    valid
+    index.is_some()
 }
 
-/// The number of the scheme after `number`, round again.
+/// The number of the scheme after scheme `number`, round again; the first
+/// when there is no such scheme.
 pub fn next_scheme(number: usize) -> usize {
-    number % SCHEMES.len() + 1
+    let index = SCHEMES.iter().position(|s| s.number == number).map_or(0, |i| (i + 1) % SCHEMES.len());
+    SCHEMES[index].number
 }
+
+/// The numbers of the schemes, as a message lists them ("1, 6, 7, 8").
+pub fn scheme_numbers() -> String {
+    SCHEMES.iter().map(|s| s.number.to_string()).collect::<Vec<_>>().join(", ")
+}
+
+/// The number of the cartoon scheme, the last, for the tests that draw in it.
+#[cfg(test)]
+pub const CARTOON: usize = SCHEMES[SCHEMES.len() - 1].number;
 
 /// How the scheme in use draws the controls.
 pub fn look() -> Look {
@@ -327,6 +279,27 @@ pub fn toast_edge() -> Rgb {
 /// the panel, so a value reads before its control.
 pub fn control() -> Rgb {
     scheme().control()
+}
+
+/// The arc of the knob labelled `label`: in the flat look, the track colour
+/// its parameter's family takes (level peach, tone gold, time sky, pitch
+/// mint, space lavender, character orchid) where the scheme tints its
+/// knobs, else [`control`]; in the cartoon look, [`hue`].
+pub fn knob_arc(label: &str) -> Rgb {
+    use family::Family;
+    match look() {
+        Look::Cartoon => hue(label),
+        Look::Flat if !scheme().has_tinted_knobs => control(),
+        Look::Flat => match Family::of(label) {
+            Some(Family::Level) => PEACH,
+            Some(Family::Tone) => GOLD,
+            Some(Family::Time) => SKY,
+            Some(Family::Pitch) => MINT,
+            Some(Family::Space) => LAVENDER,
+            Some(Family::Character) => ORCHID,
+            None => control(),
+        },
+    }
 }
 
 // ─── Shared ──────────────────────────────────────────────────────────────────
@@ -485,15 +458,17 @@ mod tests {
     #[test]
     fn schemes_cycle_and_change_the_ground_only() {
         assert_eq!(scheme_number(), 1);
-        assert_eq!(next_scheme(1), 2);
-        assert_eq!(next_scheme(SCHEMES.len()), 1);
+        assert_eq!(next_scheme(1), 6);
+        assert_eq!(next_scheme(CARTOON), 1);
+        assert_eq!(next_scheme(3), 1, "a removed scheme goes to the first");
         let first = bg();
-        assert!(set_scheme(2));
-        assert_eq!(scheme_number(), 2);
+        assert!(set_scheme(6));
+        assert_eq!(scheme_number(), 6);
         assert_ne!(bg(), first);
         assert!(!set_scheme(0));
-        assert!(!set_scheme(SCHEMES.len() + 1));
-        assert_eq!(scheme_number(), 2);
+        assert!(!set_scheme(3), "removed");
+        assert!(!set_scheme(9));
+        assert_eq!(scheme_number(), 6);
         assert!(set_scheme(1));
         assert_eq!(bg(), first);
     }

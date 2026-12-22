@@ -5,6 +5,7 @@
 
 use std::cell::Cell;
 
+use super::family::Family;
 use super::{BLACK, Look, Rgb, WHITE, look, mix, scheme, shade};
 
 /// The view whose pastel the window's ground takes.
@@ -90,13 +91,24 @@ pub fn spectrum_peak() -> Rgb {
 }
 
 /// The colour of the control labelled `label`, the same wherever that label
-/// is: a sum over its letters picks it.
+/// is: that of its family of parameters, or, for a label of none, one a sum
+/// over its letters picks.
 pub fn hue(label: &str) -> Rgb {
+    if let Some(family) = Family::of(label) {
+        return match family {
+            Family::Level => ORANGE,
+            Family::Tone => YELLOW,
+            Family::Time => BLUE,
+            Family::Pitch => GREEN,
+            Family::Space => CYAN,
+            Family::Character => PINK,
+        };
+    }
     let sum = label.bytes().fold(0usize, |sum, b| sum.wrapping_mul(31).wrapping_add(usize::from(b)));
     HUES[sum % HUES.len()]
 }
 
-/// The tracks' colours, and that of the plain notes on each.
+/// The tracks' colours, and that of what is drawn on each (the face of its character).
 pub(super) const ROWS: [(Rgb, Rgb); 10] = [
     (RED, 0x00FF_E14D),
     (ORANGE, 0x007A_35C8),
@@ -115,9 +127,16 @@ pub(super) fn row(index: usize) -> Rgb {
     ROWS[index % ROWS.len()].0
 }
 
-/// A plain note of track `index` in the grid: `flat`, or the one of its row.
+/// What is drawn on the colour of track `index` (its character's face, a
+/// repeat on a step being played): `flat`, or the one of its row.
 pub fn row_note(index: usize, flat: Rgb) -> Rgb {
     by_look(flat, ROWS[index % ROWS.len()].1)
+}
+
+/// A plain note of track `index` in the grid: `flat`, or the track's own
+/// colour, which its pale steps leave to the notes.
+pub fn row_step_note(index: usize, flat: Rgb) -> Rgb {
+    by_look(flat, row(index))
 }
 
 /// The colours of the pitch classes, from C: the white keys', and each black
@@ -212,7 +231,7 @@ pub fn tooltip() -> Rgb {
 mod tests {
     use super::*;
     use crate::theme::{
-        ACCENT, ALERT, ARMED, CHANCE, FOCUS, GENERATED, LIVE, SCHEMES, VALUE, bg, contrast, panel, set_scheme, text,
+        ACCENT, ALERT, ARMED, CARTOON, CHANCE, FOCUS, GENERATED, LIVE, VALUE, bg, contrast, panel, set_scheme, text,
         track,
     };
 
@@ -225,8 +244,17 @@ mod tests {
     }
 
     #[test]
+    fn each_family_has_a_colour_of_its_own() {
+        let labels = ["Volume", "Cutoff", "Attack", "Pitch", "Pan", "Drive"];
+        for (i, a) in labels.iter().enumerate() {
+            assert!(labels[i + 1..].iter().all(|b| hue(a) != hue(b)), "{a}");
+        }
+        assert_eq!(hue("Gain"), hue("Volume"));
+    }
+
+    #[test]
     fn the_ink_and_the_darkened_accents_read_on_every_ground() {
-        assert!(set_scheme(SCHEMES.len()));
+        assert!(set_scheme(CARTOON));
         assert_eq!(look(), Look::Cartoon);
         for ground in Ground::ALL {
             set_ground(ground);

@@ -1,14 +1,18 @@
 //! The colours of a row of the pattern grid: in the flat look, those of the
-//! scheme, the focused row tinted; in the cartoon look, a band in the
-//! track's colour, every other beat lighter, under dark ink.
+//! scheme, the focused row tinted; in the cartoon look, the list's part in
+//! the track's colour and its steps a pale tint of it, every other beat
+//! paler, so the notes stand out; under dark ink.
 
 use crate::canvas::Rgb;
 use crate::theme::{self, Look, WHITE};
 
-/// How much lighter every other beat of a cartoon row is, how much darker
-/// the gaps between its steps, and how much lighter its switches.
-const BEAT_LIGHT: f64 = 0.24;
-const GAP_DARK: f64 = 0.12;
+/// How far to white the empty steps of a cartoon row go, those of the
+/// focused row less far, every other beat's further; how far the gaps
+/// between its steps go, and its switches.
+const STEP_LIGHT: f64 = 0.74;
+const FOCUSED_STEP_LIGHT: f64 = 0.6;
+const BEAT_LIGHT: f64 = 0.84;
+const GAP_LIGHT: f64 = 0.5;
 const SWITCH_LIGHT: f64 = 0.45;
 /// How much of the flat focused row's tint its steps take.
 const FOCUS_TINT: f64 = 0.6;
@@ -18,7 +22,7 @@ const FOCUS_TINT: f64 = 0.6;
 pub(super) fn band(index: usize, focused: bool) -> Option<Rgb> {
     match theme::look() {
         Look::Flat => focused.then(theme::selected_row),
-        Look::Cartoon => Some(theme::mix(theme::track(index), theme::ink(), GAP_DARK)),
+        Look::Cartoon => Some(theme::mix(theme::track(index), WHITE, GAP_LIGHT)),
     }
 }
 
@@ -42,8 +46,14 @@ pub(super) fn step(index: usize, (beat, in_beat): (i64, i64), focused: bool) -> 
             let base = if in_beat == 0 { theme::cell_beat() } else { theme::cell() };
             if focused { theme::mix(base, theme::selected_row(), FOCUS_TINT) } else { base }
         }
-        Look::Cartoon if beat % 2 == 0 => theme::mix(theme::track(index), WHITE, BEAT_LIGHT),
-        Look::Cartoon => theme::track(index),
+        Look::Cartoon => {
+            let light = match (focused, beat % 2 == 0) {
+                (true, _) => FOCUSED_STEP_LIGHT,
+                (false, true) => BEAT_LIGHT,
+                (false, false) => STEP_LIGHT,
+            };
+            theme::mix(theme::track(index), WHITE, light)
+        }
     }
 }
 
