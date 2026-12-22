@@ -68,7 +68,7 @@ fn draw_footer(canvas: &mut Canvas, view: &View, scale: Scale) {
     for message in view.status {
         canvas.fill_rect(0, footer_y - scale.px(), canvas.width(), LINE_HEIGHT * scale, theme::ALERT);
         let text = fit(&format!("! {message}"), canvas.width() - 2 * margin, scale);
-        canvas.text(margin, footer_y, &text, scale, theme::bg());
+        canvas.text(margin, footer_y, &text, scale, theme::on_accent(theme::bg()));
         footer_y += LINE_HEIGHT * scale;
     }
     debug_assert_eq!(footer_y, live_bar_top(canvas.height(), scale));
@@ -77,7 +77,7 @@ fn draw_footer(canvas: &mut Canvas, view: &View, scale: Scale) {
     let song_width = chars_width(SONG_CHARS, scale);
     let song_x = canvas.width() - margin - song_width;
     if let Some(song) = view.song {
-        let color = if song.is_playing { PLAYING } else { theme::muted() };
+        let color = if song.is_playing { theme::on_ground(PLAYING) } else { theme::muted() };
         let song: String = song.text.chars().take(SONG_CHARS).collect();
         canvas.text(song_x, footer_y, &song, scale, color);
     }

@@ -165,9 +165,9 @@ pub fn draw_curve(canvas: &mut Canvas, master: &MasterSettings, r: Rect, s: Scal
     let threshold = f64::from(master.threshold);
     if !bypass && (CURVE_X.0..=CURVE_X.1).contains(&threshold) {
         let x = x_in(threshold);
-        canvas.dashed_line((x, r.y), (x, r.bottom() - 1), s.px(), THRESHOLD, (4 * s, 4 * s));
+        canvas.dashed_line((x, r.y), (x, r.bottom() - 1), s.px(), theme::on_ground(THRESHOLD), (4 * s, 4 * s));
     }
-    let color = if bypass { theme::muted() } else { theme::ACCENT };
+    let color = if bypass { theme::muted() } else { theme::on_ground(theme::ACCENT) };
     let curve = (0..=r.w).map(|px| {
         let db = CURVE_X.0 + f64::from(px) / f64::from(r.w) * (CURVE_X.1 - CURVE_X.0);
         (r.x + px.min(r.w - 1), y_px(transfer(master, db)).clamp(r.y, r.bottom() - 1))
@@ -190,10 +190,10 @@ pub fn draw_curve(canvas: &mut Canvas, master: &MasterSettings, r: Rect, s: Scal
 pub fn draw_spectrum(canvas: &mut Canvas, bins: &[u8], r: Rect, s: Scale) {
     canvas.fill_rect(r.x, r.y, r.w, r.h, theme::screen());
     for i in 1..8 {
-        canvas.fill_rect(r.x + r.w * i / 8, r.y, s.px(), r.h, theme::panel_2());
+        canvas.fill_rect(r.x + r.w * i / 8, r.y, s.px(), r.h, theme::screen_grid());
     }
     for i in 1..4 {
-        canvas.fill_rect(r.x, r.y + r.h * i / 4, r.w, s.px(), theme::panel_2());
+        canvas.fill_rect(r.x, r.y + r.h * i / 4, r.w, s.px(), theme::screen_grid());
     }
     let count = bins.len().min(SPECTRUM_BINS);
     let trace = bins

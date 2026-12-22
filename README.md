@@ -399,9 +399,12 @@ that play: 1–9 (mute, Shift: solo) and Q–P (hear a track) are read by their 
   zoom is kept in `settings.json` (`uiZoom`, scale units added to the
   display's, such as `0.5`; whole numbers from earlier versions still read). A
   display at 150 % shows at ×1.5.
-- **Shift + C** (View > Next colour scheme): the next of seven colour schemes, the last one
+- **Shift + C** (View > Next colour scheme): the next of eight colour schemes. The last two are
   **High contrast** (white on black, every text at least 7:1 against its ground), for low
-  vision or a bright room. Kept in `settings.json` (`colorScheme`, 7 for high contrast).
+  vision or a bright room, and **Cartoon**: a pastel ground for each view, white or vivid cards, a colour for each
+  track's row, outlined, many-coloured knobs, sliders and buttons,
+  a bold rounded font (for text 12 pixels high and more), and the DJ at the bottom right, when the window has room for him. Kept in `settings.json`
+  (`colorScheme`, 7 for high contrast, 8 for cartoon).
 - **Where you left off**: the app starts on the pattern and the song you had
   chosen, in the mode and the view you had open (grid, piano roll, song panel, synth,
   mixer), with the track editor, the note editor and the kit editor shown
@@ -519,5 +522,7 @@ File > Restore user data puts such a folder back, the files there moved to `back
 
 MIT: see `LICENSE`. The text fonts: Pixel Operator Mono 8 by Jayvee Enaguas, in
 the public domain (CC0): `assets/fonts/LICENSE-PixelOperator.txt`; Atkinson
-Hyperlegible Mono by the Braille Institute, under the SIL Open Font License 1.1:
-`assets/fonts/LICENSE-AtkinsonHyperlegibleMono.txt`.
+Hyperlegible Mono by the Braille Institute and Maple Mono by the Maple Mono
+Project Authors, under the SIL Open Font License 1.1:
+`assets/fonts/LICENSE-AtkinsonHyperlegibleMono.txt` and
+`assets/fonts/LICENSE-MapleMono.txt`.

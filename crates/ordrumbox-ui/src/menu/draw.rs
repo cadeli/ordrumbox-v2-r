@@ -181,8 +181,8 @@ pub fn draw_library(canvas: &mut Canvas, menus: &[Menu], name: &str, state: Libr
     let text_y = (bar_height(scale) - font::SIZE * scale) / 2;
     canvas.text(x, text_y, &fit(name, name_w, scale), scale, theme::text());
     let state_x = x + field - state_w;
-    canvas.fill_rect(state_x, text_y + 2 * scale, dot, dot, state.color());
-    canvas.text(state_x + dot + 4 * scale, text_y, state.label(), scale, state.color());
+    canvas.fill_rect(state_x, text_y + 2 * scale, dot, dot, theme::on_ground(state.color()));
+    canvas.text(state_x + dot + 4 * scale, text_y, state.label(), scale, theme::on_ground(state.color()));
 }
 
 // ─── Drawing ─────────────────────────────────────────────────────────────────
@@ -211,7 +211,13 @@ pub fn draw(canvas: &mut Canvas, menus: &[Menu], open: Option<Open>, scale: Scal
         if is_open {
             canvas.fill_rect(x, 0, w, bar - scale.px(), theme::highlight());
         }
-        canvas.text(x + TEXT_PAD * scale, text_y, menu.title, scale, if is_open { ACCENT } else { theme::text() });
+        canvas.text(
+            x + TEXT_PAD * scale,
+            text_y,
+            menu.title,
+            scale,
+            if is_open { theme::on_ground(ACCENT) } else { theme::text() },
+        );
     }
     let Some(open) = open else { return };
     let panel = MenuPanel::new(menus, open, scale);
@@ -251,7 +257,7 @@ fn draw_command(
     }
     let color = match (enabled, is_hovered) {
         (false, _) => theme::disabled(),
-        (true, true) => ACCENT,
+        (true, true) => theme::on_ground(ACCENT),
         (true, false) => theme::text(),
     };
     canvas.text(row.x + LABEL_X * scale, ty, label, scale, color);

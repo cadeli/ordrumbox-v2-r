@@ -1,8 +1,10 @@
 //! Drawing the items of a panel.
 
+use super::cartoon;
 use super::shapes::{draw_arrow, draw_label_in, draw_mirrored, draw_wave};
 use super::*;
 use crate::canvas::Direction;
+use crate::theme::Look;
 
 /// Dots of a knob's arc per pixel of its radius, and the fewest.
 const KNOB_DOTS_PER_RADIUS: f64 = 6.0;
@@ -18,7 +20,6 @@ fn fill_circle(canvas: &mut Canvas, cx: i32, cy: i32, r: i32, color: Rgb) {
     }
 }
 
-/// A knob: a 270° arc from bottom left, lit up to `fraction`, a disc and its pointer.
 /// `r` filled with `color`.
 fn fill(canvas: &mut Canvas, r: Rect, color: Rgb) {
     canvas.fill_rect(r.x, r.y, r.w, r.h, color);
@@ -30,7 +31,12 @@ fn framed(canvas: &mut Canvas, r: Rect, t: i32, inside: Rgb) {
     fill(canvas, r.inset(t), inside);
 }
 
-fn draw_knob(canvas: &mut Canvas, cx: i32, cy: i32, size: i32, fraction: f64, color: Rgb, scale: Scale) {
+/// A knob: a 270° arc from bottom left, lit up to `fraction`, a disc and its pointer.
+fn draw_knob(canvas: &mut Canvas, (cx, cy): (i32, i32), size: i32, fraction: f64, color: Rgb, scale: Scale) {
+    if theme::look() == Look::Cartoon {
+        cartoon::draw_knob(canvas, (f64::from(cx), f64::from(cy)), size, fraction, (color, color));
+        return;
+    }
     let r = f64::from(size) / 2.0;
     let dot = scale.px() * if size >= 20 * scale { 2 } else { 1 };
     let start = 135f64.to_radians();
@@ -61,7 +67,12 @@ pub fn draw(canvas: &mut Canvas, items: &[Item], focus: Option<Id>, scale: Scale
         let r = item.rect;
         draw_item(canvas, item, scale);
         if item.id.is_some() && item.id == focus {
-            stroke(canvas, Rect::new(r.x - 2 * t, r.y - 2 * t, r.w + 4 * t, r.h + 4 * t), t, theme::FOCUS);
+            stroke(
+                canvas,
+                Rect::new(r.x - 2 * t, r.y - 2 * t, r.w + 4 * t, r.h + 4 * t),
+                t,
+                theme::on_ground(theme::FOCUS),
+            );
         }
     }
 }
@@ -95,7 +106,7 @@ fn draw_item(canvas: &mut Canvas, item: &Item, scale: Scale) {
         Kind::Toggle { on } => {
             canvas.fill_rect(r.x, r.y, r.w, r.h, if *on { ON } else { theme::cell() });
             let text = if *on { "ON" } else { "OFF" };
-            let color = if *on { theme::panel() } else { theme::muted() };
+            let color = if *on { theme::on_accent(theme::panel()) } else { theme::muted() };
             canvas.text(r.x + (r.w - text_width(text, scale)) / 2, r.text_top(scale), text, scale, color);
         }
         Kind::Led { on } => {
@@ -120,7 +131,8 @@ fn draw_item(canvas: &mut Canvas, item: &Item, scale: Scale) {
 /// A two-state switch: its two halves, `selected` lit.
 fn draw_two_state(canvas: &mut Canvas, r: Rect, labels: &[String; 2], selected: usize, scale: Scale) {
     for (i, (half, label)) in two_state_halves(r).into_iter().zip(labels).enumerate() {
-        let (fill, color) = if i == selected { (ACTIVE, theme::panel()) } else { (theme::cell(), theme::muted()) };
+        let (fill, color) =
+            if i == selected { (ACTIVE, theme::on_accent(theme::panel())) } else { (theme::cell(), theme::muted()) };
         canvas.fill_rect(half.x, half.y, half.w, half.h, fill);
         draw_label_in(canvas, half, label, color, scale);
     }
@@ -160,15 +172,15 @@ fn draw_button_item(canvas: &mut Canvas, r: Rect, kind: &Kind, scale: Scale) {
         }
         Kind::Button { label, on } => {
             canvas.fill_rect(r.x, r.y, r.w, r.h, if *on { ACTIVE } else { theme::cell() });
-            let color = if *on { theme::panel() } else { theme::text() };
+            let color = if *on { theme::on_accent(theme::panel()) } else { theme::text() };
             draw_label_in(canvas, r, label, color, scale);
         }
         Kind::Trigger { label, light } => {
             let (fill, color) = match light {
                 TriggerLight::Off => (theme::cell(), theme::text()),
                 // Hollow: it waits, and sounds nothing yet.
-                TriggerLight::Armed => (theme::cell(), theme::ARMED),
-                TriggerLight::Heard => (theme::LIVE, theme::panel()),
+                TriggerLight::Armed => (theme::cell(), theme::on_ground(theme::ARMED)),
+                TriggerLight::Heard => (theme::LIVE, theme::on_accent(theme::panel())),
             };
             canvas.fill_rect(r.x, r.y, r.w, r.h, fill);
             if *light == TriggerLight::Armed {
@@ -178,7 +190,7 @@ fn draw_button_item(canvas: &mut Canvas, r: Rect, kind: &Kind, scale: Scale) {
         }
         Kind::Transport { playing } => {
             canvas.fill_rect(r.x, r.y, r.w, r.h, if *playing { theme::LIVE } else { theme::cell() });
-            let color = if *playing { theme::panel() } else { theme::LIVE };
+            let color = if *playing { theme::on_accent(theme::panel()) } else { theme::on_ground(theme::LIVE) };
             draw_label_in(canvas, r, transport_label(*playing), color, scale);
         }
         // The other kinds are no buttons: `draw_item` draws them.
@@ -196,7 +208,11 @@ fn draw_value_item(
     scale: Scale,
 ) {
     let fraction = spec.fraction(value);
-    let color = if lfo { LFO } else { theme::control() };
+    let color = match theme::look() {
+        _ if lfo => LFO,
+        Look::Flat => theme::control(),
+        Look::Cartoon => theme::hue(label.unwrap_or("")),
+    };
     match spec.style {
         Style::Knob => draw_knob_item(canvas, r, fraction, color, (label, text), scale),
         Style::Slider => draw_slider_item(canvas, r, fraction, color, (label, text), scale),
@@ -238,13 +254,13 @@ fn draw_knob_item(
 ) {
     let size = knob_size(r, scale);
     if r.h < 40 * scale {
-        draw_knob(canvas, r.x + size / 2, r.y + r.h / 2, size, fraction, color, scale);
+        draw_knob(canvas, (r.x + size / 2, r.y + r.h / 2), size, fraction, color, scale);
         let x = r.x + size + 6 * scale;
         canvas.text(x, r.text_top(scale), &fit(text, r.right() - x, scale), scale, theme::text());
         return;
     }
     let cx = r.x + r.w / 2;
-    draw_knob(canvas, cx, r.y + size / 2, size, fraction, color, scale);
+    draw_knob(canvas, (cx, r.y + size / 2), size, fraction, color, scale);
     let mut y = r.y + size + 3 * scale;
     if let Some(label) = label {
         let label = fit(label, r.w, scale);
@@ -270,13 +286,17 @@ fn draw_slider_item(
         canvas.text(r.x, ty, &fit(label, label_width(scale) - 4 * scale, scale), scale, theme::muted());
     }
     let (left, width) = slider_bar(r, label.is_some(), !text.is_empty(), scale);
-    // The bar, 2 * t high, centred on the handle as the hardware slider draws it.
-    let bar_y = r.y + r.h / 2 - t;
-    canvas.fill_rect(left, bar_y, width, 2 * t, theme::line());
-    let filled = (fraction * f64::from(width)) as i32;
-    canvas.fill_rect(left, bar_y, filled, 2 * t, color);
-    let thumb = left + filled - 4 * scale;
-    canvas.fill_rect(thumb, r.y + r.h / 2 - 4 * scale, 8 * scale, 8 * scale, theme::text());
+    if theme::look() == Look::Cartoon {
+        cartoon::draw_slider(canvas, r, (left, width), fraction, color, scale);
+    } else {
+        // The bar, 2 * t high, centred on the handle as the hardware slider draws it.
+        let bar_y = r.y + r.h / 2 - t;
+        canvas.fill_rect(left, bar_y, width, 2 * t, theme::line());
+        let filled = (fraction * f64::from(width)) as i32;
+        canvas.fill_rect(left, bar_y, filled, 2 * t, color);
+        let thumb = left + filled - 4 * scale;
+        canvas.fill_rect(thumb, r.y + r.h / 2 - 4 * scale, 8 * scale, 8 * scale, theme::text());
+    }
     let x = left + width + 6 * scale;
     canvas.text(x, ty, &fit(text, r.right() - x, scale), scale, theme::text());
 }
@@ -294,11 +314,15 @@ fn draw_fader_item(
     let t = scale.px();
     let (top, height) = fader_bar(r, scale);
     let cx = r.x + r.w / 2;
-    canvas.fill_rect(cx - t, top, 2 * t, height, theme::line());
-    let filled = (fraction * f64::from(height)) as i32;
-    canvas.fill_rect(cx - t, top + height - filled, 2 * t, filled, color);
-    let (handle_w, handle_h) = ((r.w - 4 * scale).min(24 * scale), 8 * scale);
-    canvas.fill_rect(cx - handle_w / 2, top + height - filled - handle_h / 2, handle_w, handle_h, theme::text());
+    if theme::look() == Look::Cartoon {
+        cartoon::draw_fader(canvas, (cx, r.w), (top, height), fraction, color, scale);
+    } else {
+        canvas.fill_rect(cx - t, top, 2 * t, height, theme::line());
+        let filled = (fraction * f64::from(height)) as i32;
+        canvas.fill_rect(cx - t, top + height - filled, 2 * t, filled, color);
+        let (handle_w, handle_h) = ((r.w - 4 * scale).min(24 * scale), 8 * scale);
+        canvas.fill_rect(cx - handle_w / 2, top + height - filled - handle_h / 2, handle_w, handle_h, theme::text());
+    }
     let (text, text_color) = match label {
         Some(label) if text.is_empty() => (label, theme::muted()),
         _ => (text, theme::text()),
@@ -348,7 +372,13 @@ fn draw_spin(canvas: &mut Canvas, r: Rect, room: StepperRoom, scale: Scale) -> R
 /// A sample's waveform, mirrored around the middle, and how it plays drawn over it.
 fn draw_envelope_item(canvas: &mut Canvas, r: Rect, points: &[f64], overlay: Option<&Overlay>, scale: Scale) {
     canvas.fill_rect(r.x, r.y, r.w, r.h, theme::cell());
-    draw_mirrored(canvas, r, points, (theme::mix(theme::cell(), ENVELOPE, 0.4), ENVELOPE), scale.px());
+    draw_mirrored(
+        canvas,
+        r,
+        points,
+        (theme::mix(theme::cell(), ENVELOPE, 0.4), theme::on_ground(ENVELOPE)),
+        scale.px(),
+    );
     if let Some(overlay) = overlay {
         overlay.draw(canvas, (r.x, r.y, r.w, r.h), scale);
     }

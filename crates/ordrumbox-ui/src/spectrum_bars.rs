@@ -72,7 +72,7 @@ impl SpectrumBars {
             let w = r.x + gap + (i + 1) * (r.w - gap) / count - x - gap;
             let lit = segments(band, segment_count);
             for k in 0..segment_count {
-                let color = if k < lit { theme::LIVE } else { theme::panel_2() };
+                let color = if k < lit { theme::LIVE } else { theme::screen_grid() };
                 canvas.fill_rect(x, top + (segment_count - 1 - k) * step, w, SEGMENT * s, color);
             }
             // On the bands' scale: the cast keeps it in 0–255.

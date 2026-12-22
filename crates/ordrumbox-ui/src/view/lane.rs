@@ -10,8 +10,6 @@ use crate::theme;
 use ordrumbox_core::Track;
 use ordrumbox_core::steps::absolute_step;
 
-use super::SELECTED;
-
 /// Where the lane's bars are and which step each column is.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct LaneGeometry {
@@ -155,7 +153,7 @@ pub(crate) fn draw_lane(canvas: &mut Canvas, geometry: &LaneGeometry, bars: Opti
             if bars.selected == Some(n) {
                 let top = (bar.y - gap).max(r.y);
                 let bottom = (bar.bottom() + gap).min(r.bottom());
-                canvas.fill_rect(bar.x - gap, top, bar.w + 2 * gap, bottom - top, SELECTED);
+                canvas.fill_rect(bar.x - gap, top, bar.w + 2 * gap, bottom - top, theme::selection());
             }
             canvas.fill_rect(bar.x, bar.y, bar.w, bar.h, bars.color);
         }

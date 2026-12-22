@@ -84,7 +84,7 @@ impl Session {
         for strip in &mixer.tracks {
             let Some(track) = pattern.tracks.get(strip.track) else { continue };
             let t = strip.track;
-            let color = if edited == Some(t) { theme::ACCENT } else { theme::text() };
+            let color = if edited == Some(t) { theme::on_accent(theme::ACCENT) } else { theme::text() };
             let name = Kind::Text { text: fit(&track.name, strip.name.w, scale), color };
             items.push(Item::new(Some(Id::MixerName(t)), strip.name, name));
             for (knob_of, &rect) in TRACK_KNOBS.iter().zip(&strip.knobs) {
@@ -114,7 +114,7 @@ impl Session {
 
     fn return_items(&self, mixer: &MixerLayout, scale: Scale, items: &mut Vec<Item>) {
         for ((strip, params), name) in mixer.returns.iter().zip(output::return_controls()).zip(["ECHO", "REVERB"]) {
-            items.push(Item::text(strip.name.x, strip.name.y, name, theme::ACCENT, scale));
+            items.push(Item::text(strip.name.x, strip.name.y, name, theme::on_ground(theme::ACCENT), scale));
             let Some((level, knobs)) = params.split_last() else { continue };
             for (param, &rect) in knobs.iter().zip(&strip.knobs) {
                 items.push(self.return_item(param, rect).0);
@@ -291,7 +291,7 @@ fn fader(items: &mut Vec<Item>, item: Item, text: &str, scale: Scale) {
 /// The master strip's items, its knobs set as `settings`.
 fn master_items(settings: &MasterSettings, mixer: &MixerLayout, scale: Scale, items: &mut Vec<Item>) {
     let strip = &mixer.master;
-    items.push(Item::text(strip.name.x, strip.name.y, "MASTER", theme::ACCENT, scale));
+    items.push(Item::text(strip.name.x, strip.name.y, "MASTER", theme::on_ground(theme::ACCENT), scale));
     let item = |param: &Param, rect: Rect| {
         let value = master::SECTION.get(settings, param.key);
         let text = param.format.value(value, param.unit);

@@ -7,10 +7,12 @@
 //! scheme's plot colour. Every colour comes from the scheme ([`Cards`]) or
 //! from the accents of `theme.rs`: no gradient, no glint, nothing is an image.
 
+use super::cartoon;
 use super::shapes::{draw_arrow, draw_label_in, draw_label_under, draw_wave};
 use super::*;
 use crate::canvas::Direction;
 use crate::control::Style;
+use crate::theme::{Look, WHITE};
 
 mod rows;
 
@@ -30,6 +32,10 @@ const RING_SEGMENTS: i32 = 48;
 /// A card's corner radius, and a button's (at scale 1).
 const CARD_RADIUS: i32 = 3;
 const KEY_RADIUS: i32 = 2;
+/// A card's and a screen's in the cartoon look, and how much ink the frame of a coloured card takes.
+const CARTOON_CARD_RADIUS: i32 = 8;
+const COLORED_EDGE: f64 = 0.18;
+const CARTOON_SCREEN_RADIUS: i32 = 4;
 /// The height, per scale unit, under which a knob or a fader keeps the flat look of a row.
 const HARDWARE_MIN_HEIGHT: i32 = 40;
 /// How much of a switched-off strip the card's off colour covers, out of 255.
@@ -94,9 +100,25 @@ pub(crate) struct Cards {
 }
 
 impl Cards {
-    /// The cards of `scheme`.
+    /// The cards of `scheme`: flat ones, or the cartoon's, whose strip is the
+    /// view's own ground and whose frame is faint.
     #[must_use]
     pub(crate) fn from_scheme(scheme: &theme::Scheme) -> Self {
+        let flat = Self::flat(scheme);
+        match scheme.look {
+            Look::Flat => flat,
+            Look::Cartoon => Self {
+                metal: scheme.bg,
+                metal_edge: scheme.bg,
+                body_off: theme::CARD_OFF,
+                edge: scheme.cell_beat,
+                led_off: WHITE,
+                ..flat
+            },
+        }
+    }
+
+    fn flat(scheme: &theme::Scheme) -> Self {
         let key = theme::mix(scheme.panel_2, scheme.line, 0.45);
         Self {
             metal: theme::mix(scheme.bg, theme::BLACK, 0.3),
@@ -116,9 +138,29 @@ impl Cards {
         }
     }
 
-    /// The cards of the scheme in use.
+    /// The cards of the scheme in use, on the ground of the view drawn.
     fn current() -> Self {
-        Self::from_scheme(theme::scheme())
+        let cards = Self::from_scheme(theme::scheme());
+        match theme::look() {
+            Look::Flat => cards,
+            Look::Cartoon => Self { metal: theme::bg(), metal_edge: theme::bg(), ..cards },
+        }
+    }
+}
+
+/// A card's corner radius in the look in use (at scale 1).
+fn card_radius() -> i32 {
+    match theme::look() {
+        Look::Flat => CARD_RADIUS,
+        Look::Cartoon => CARTOON_CARD_RADIUS,
+    }
+}
+
+/// A screen's corner radius in the look in use (at scale 1).
+fn screen_radius() -> i32 {
+    match theme::look() {
+        Look::Flat => KEY_RADIUS,
+        Look::Cartoon => CARTOON_SCREEN_RADIUS,
     }
 }
 
@@ -132,13 +174,36 @@ pub(crate) fn draw_metal(canvas: &mut Canvas, r: Rect) {
 /// Paint a card over `r`: its frame and body (darker when `bypassed`) and,
 /// `head_h` under its top, the line under its title.
 pub(crate) fn draw_card(canvas: &mut Canvas, r: Rect, head_h: Option<i32>, bypassed: bool, s: Scale) {
-    let (t, cards) = (s.px(), Cards::current());
+    let cards = Cards::current();
     let body = if bypassed { cards.body_off } else { cards.body };
-    fill_rounded(canvas, r, cards.edge, CARD_RADIUS * s);
-    fill_rounded(canvas, r.inset(t), body, CARD_RADIUS * s - t);
+    paint_card(canvas, r, head_h, (body, cards.edge), s);
+}
+
+/// Paint a card over `r` as [`draw_card`] does, but in `color` in the
+/// cartoon look.
+pub(crate) fn draw_colored_card(
+    canvas: &mut Canvas,
+    r: Rect,
+    color: Rgb,
+    head_h: Option<i32>,
+    bypassed: bool,
+    s: Scale,
+) {
+    if theme::look() == Look::Flat || bypassed {
+        draw_card(canvas, r, head_h, bypassed, s);
+    } else {
+        paint_card(canvas, r, head_h, (color, theme::mix(color, theme::ink(), COLORED_EDGE)), s);
+    }
+}
+
+/// A card over `r` in `body`, its frame and the line `head_h` under its top in `edge`.
+fn paint_card(canvas: &mut Canvas, r: Rect, head_h: Option<i32>, (body, edge): (Rgb, Rgb), s: Scale) {
+    let (t, radius) = (s.px(), card_radius() * s);
+    fill_rounded(canvas, r, edge, radius);
+    fill_rounded(canvas, r.inset(t), body, radius - t);
     if let Some(h) = head_h {
         let inset_x = HEAD_LINE_INSET * s;
-        canvas.fill_rect(r.x + inset_x, r.y + t + h, r.w - 2 * inset_x, t, cards.edge);
+        canvas.fill_rect(r.x + inset_x, r.y + t + h, r.w - 2 * inset_x, t, edge);
     }
 }
 
@@ -149,7 +214,7 @@ pub(crate) fn shade_strip(canvas: &mut Canvas, r: Rect) {
 
 /// Paint a screen's ground over `r`.
 pub(crate) fn draw_screen(canvas: &mut Canvas, r: Rect, s: Scale) {
-    fill_rounded(canvas, r, Cards::current().screen, KEY_RADIUS * s);
+    fill_rounded(canvas, r, Cards::current().screen, screen_radius() * s);
 }
 
 /// `r` filled in `color`, its corners rounded by `radius`.
@@ -195,6 +260,9 @@ pub(super) fn draw_item(canvas: &mut Canvas, item: &Item, s: Scale) -> bool {
         }
         Kind::Toggle { on } => draw_button(canvas, r, if *on { "ON" } else { "OFF" }, *on, s),
         Kind::Button { label, on } => draw_button(canvas, r, label, *on, s),
+        Kind::Trigger { label, light } if theme::look() == Look::Cartoon => {
+            cartoon::draw_trigger(canvas, r, label, *light, s);
+        }
         Kind::Trigger { label, light } => {
             let colors = match light {
                 TriggerLight::Off => (cards.key, cards.label),
@@ -209,7 +277,7 @@ pub(super) fn draw_item(canvas: &mut Canvas, item: &Item, s: Scale) -> bool {
             }
         }
         Kind::Transport { playing } => {
-            let colors = if *playing { (theme::LIVE, PLAY_ON_TEXT) } else { (PLAY, PLAY_TEXT) };
+            let colors = if *playing { (theme::LIVE, PLAY_ON_TEXT) } else { play_colors() };
             draw_key(canvas, r, transport_label(*playing), colors, s);
         }
         Kind::Led { on } => draw_led(canvas, r, *on, s),
@@ -232,6 +300,21 @@ fn knob_point((cx, cy): (f64, f64), radius: f64, fraction: f64) -> (i32, i32) {
     ((cx + a.cos() * radius).round() as i32, (cy + a.sin() * radius).round() as i32)
 }
 
+/// A knob's ring lit up to `fraction` in `lit`, round a flat body with its pointer.
+fn draw_dial(canvas: &mut Canvas, centre: (f64, f64), size: i32, fraction: f64, lit: Rgb, s: Scale) {
+    let cards = Cards::current();
+    let ring = f64::from(size) / 2.0 - f64::from(2 * s);
+    for i in 0..RING_SEGMENTS {
+        let (from, to) = (f64::from(i) / f64::from(RING_SEGMENTS), f64::from(i + 1) / f64::from(RING_SEGMENTS));
+        let color = if to <= fraction { lit } else { cards.rail };
+        canvas.line(knob_point(centre, ring, from), knob_point(centre, ring, to), 2 * s.px(), color);
+    }
+    let body = ring - f64::from(4 * s);
+    canvas.fill_disc(centre, body, (cards.key, cards.key));
+    let (a, b) = (knob_point(centre, body * 0.25, fraction), knob_point(centre, body * 0.9, fraction));
+    canvas.line(a, b, 2 * s.px(), cards.label);
+}
+
 /// A knob at the top of `r`, its label under it, then its value `text` when
 /// it has one (the kit editor's knobs do, the synth editor's say it in their
 /// tooltip): a ring lit up to `fraction` (in the LFO's colour when `lfo`
@@ -245,17 +328,13 @@ fn draw_knob(
 ) {
     let (size, cards) = (knob_size(r, s), Cards::current());
     let centre = knob_centre(r, size);
-    let ring = f64::from(size) / 2.0 - f64::from(2 * s);
-    let lit = if lfo { theme::CHANCE } else { cards.lit };
-    for i in 0..RING_SEGMENTS {
-        let (from, to) = (f64::from(i) / f64::from(RING_SEGMENTS), f64::from(i + 1) / f64::from(RING_SEGMENTS));
-        let color = if to <= fraction { lit } else { cards.rail };
-        canvas.line(knob_point(centre, ring, from), knob_point(centre, ring, to), 2 * s.px(), color);
+    match theme::look() {
+        Look::Flat => draw_dial(canvas, centre, size, fraction, if lfo { theme::CHANCE } else { cards.lit }, s),
+        Look::Cartoon => {
+            let cap = theme::hue(label.unwrap_or(""));
+            cartoon::draw_knob(canvas, centre, size, fraction, (cap, if lfo { theme::CHANCE } else { cap }));
+        }
     }
-    let body = ring - f64::from(4 * s);
-    canvas.fill_disc(centre, body, (cards.key, cards.key));
-    let (a, b) = (knob_point(centre, body * 0.25, fraction), knob_point(centre, body * 0.9, fraction));
-    canvas.line(a, b, 2 * s.px(), cards.label);
     let mut y = r.y + size + 3 * s;
     if let Some(label) = label {
         draw_label_under(canvas, r, y, label, cards.label_dim, s);
@@ -289,13 +368,24 @@ fn draw_fader_rail(canvas: &mut Canvas, r: Rect, (top, height): (i32, i32), colo
 /// A fader greyed out: its rail, dim and without a cap, its label dim under it.
 fn draw_fader_off(canvas: &mut Canvas, r: Rect, label: &str, s: Scale) {
     let ((top, height), cards) = (fader_bar(r, s), Cards::current());
-    draw_fader_rail(canvas, r, (top, height), cards.knob_off, s);
+    match theme::look() {
+        Look::Flat => draw_fader_rail(canvas, r, (top, height), cards.knob_off, s),
+        Look::Cartoon => cartoon::draw_fader_off(canvas, r.x + r.w / 2, (top, height), cards.knob_off, s),
+    }
     draw_label_under(canvas, r, top + height + 8 * s, label, cards.label_dim, s);
 }
 
 /// A fader: a rail, lit under its cap, the cap at `fraction`, its label under it.
 fn draw_fader(canvas: &mut Canvas, r: Rect, (fraction, lfo): (f64, bool), label: Option<&str>, s: Scale) {
     let ((top, height), cards) = (fader_bar(r, s), Cards::current());
+    if theme::look() == Look::Cartoon {
+        let lit = if lfo { theme::CHANCE } else { theme::hue(label.unwrap_or("")) };
+        cartoon::draw_fader(canvas, (r.x + r.w / 2, r.w), (top, height), fraction, lit, s);
+        if let Some(label) = label {
+            draw_label_under(canvas, r, top + height + 8 * s, label, cards.label_dim, s);
+        }
+        return;
+    }
     draw_fader_rail(canvas, r, (top, height), cards.rail, s);
     // The value's place on the rail: truncating to a pixel is meant.
     let filled = (fraction * f64::from(height)) as i32;
@@ -345,14 +435,25 @@ fn draw_nav(canvas: &mut Canvas, r: Rect, label: &str, active: bool, s: Scale) {
     draw_key(canvas, r, label, colors, s);
     if active {
         let (t, inset_x) = (s.px(), 3 * s);
-        canvas.fill_rect(r.x + inset_x, r.bottom() - 2 * t, r.w - 2 * inset_x, 2 * t, theme::ACCENT);
+        canvas.fill_rect(r.x + inset_x, r.bottom() - 2 * t, r.w - 2 * inset_x, 2 * t, theme::on_ground(theme::ACCENT));
     }
 }
 
 /// A button's body in `fill`, `label` on it in `text`.
 fn draw_key(canvas: &mut Canvas, r: Rect, label: &str, (fill, text): (Rgb, Rgb), s: Scale) {
-    fill_rounded(canvas, r, fill, KEY_RADIUS * s);
+    match theme::look() {
+        Look::Flat => fill_rounded(canvas, r, fill, KEY_RADIUS * s),
+        Look::Cartoon => cartoon::draw_key(canvas, r, fill, s),
+    }
     draw_label_in(canvas, r, label, text, s);
+}
+
+/// The transport's button while stopped, and its text.
+fn play_colors() -> (Rgb, Rgb) {
+    match theme::look() {
+        Look::Flat => (PLAY, PLAY_TEXT),
+        Look::Cartoon => (theme::GREEN, theme::ink()),
+    }
 }
 
 /// A round LED in the middle of `r`: green when `on`.
@@ -360,7 +461,14 @@ fn draw_led(canvas: &mut Canvas, r: Rect, on: bool, s: Scale) {
     let radius = f64::from(r.w.min(r.h).min(8 * s)) / 2.0;
     let centre = r.exact_center();
     let color = if on { theme::LIVE } else { Cards::current().led_off };
-    canvas.fill_disc(centre, radius, (color, color));
+    let inside = match theme::look() {
+        Look::Flat => radius,
+        Look::Cartoon => {
+            canvas.fill_disc(centre, radius, (theme::ink(), theme::ink()));
+            radius - f64::from(s.px())
+        }
+    };
+    canvas.fill_disc(centre, inside, (color, color));
 }
 
 #[cfg(test)]

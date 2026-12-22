@@ -4,7 +4,7 @@
 
 use crate::canvas::{Canvas, Rgb};
 use crate::panel::Rect;
-use crate::theme;
+use crate::theme::{self, Look};
 
 /// How much lighter the top of a note is than its colour, and how much darker the bottom.
 const NOTE_LIGHT: f64 = 0.18;
@@ -17,6 +17,19 @@ const NOTE_LIGHT_PLAYING: f64 = 0.35;
 pub fn note_gradient(color: Rgb, lit: bool) -> (Rgb, Rgb) {
     let light = if lit { NOTE_LIGHT_PLAYING } else { NOTE_LIGHT };
     (theme::mix(color, theme::WHITE, light), theme::mix(color, theme::BLACK, NOTE_DARK))
+}
+
+/// The body of a note in `r`, filled with `gradient`, its corners rounded by
+/// `radius`; outlined in the cartoon look.
+pub fn draw_note_shape(canvas: &mut Canvas, r: Rect, gradient: (Rgb, Rgb), radius: i32) {
+    let edge = radius / 2;
+    if theme::look() == Look::Flat || r.w <= 4 * edge || r.h <= 4 * edge {
+        canvas.fill_rounded_gradient(r.x, r.y, r.w, r.h, gradient, radius);
+        return;
+    }
+    canvas.fill_rounded_gradient(r.x, r.y, r.w, r.h, (theme::ink(), theme::ink()), 2 * radius);
+    let inside = r.inset(edge);
+    canvas.fill_rounded_gradient(inside.x, inside.y, inside.w, inside.h, gradient, 2 * radius - edge);
 }
 
 /// A repeat of a note of `color` in `cell`: a square of half the cell,

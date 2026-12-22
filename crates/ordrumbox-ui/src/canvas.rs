@@ -7,6 +7,9 @@
 use crate::font;
 use crate::image::Image;
 use crate::scale::Scale;
+use crate::theme;
+
+mod smooth;
 
 /// A pixel colour, `0x00RRGGBB` (the softbuffer format).
 pub type Rgb = u32;
@@ -166,9 +169,10 @@ impl<'a> Canvas<'a> {
     }
 
     fn text_quarters(&mut self, x: i32, y: i32, text: &str, quarters: i32, color: Rgb) -> i32 {
+        let look = theme::look();
         let mut pen = x;
         for c in text.chars() {
-            let glyph = font::glyph_quarters(c, quarters);
+            let glyph = font::glyph_quarters(look, c, quarters);
             for (row, line) in glyph.coverage.chunks(glyph.width.max(1)).enumerate() {
                 for (col, &coverage) in line.iter().enumerate() {
                     self.blend(pen + glyph.left + col as i32, y + glyph.top + row as i32, color, coverage);
@@ -194,7 +198,7 @@ impl<'a> Canvas<'a> {
     ) {
         const CORE_OPACITY: f64 = 215.0;
         const EDGE_OPACITY: f64 = 70.0;
-        let outline = crate::theme::mix(color, crate::theme::text(), 0.35);
+        let outline = theme::mix(color, theme::text(), 0.35);
         let last = values.len().saturating_sub(1);
         // The row `distance` pixels from the baseline.
         let row = |distance: i32| match direction {

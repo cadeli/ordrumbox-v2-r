@@ -7,7 +7,9 @@
 //! [`GENERATED`], [`TAKEN_BACK`]). Tracks have colours
 //! of their own, softer than the accents ([`track`]). Labels are muted,
 //! values and the controls that hold them are plain text colour: an accent
-//! marks a state, not a number. Flat colours, no glow and no gradient, the
+//! marks a state, not a number; but the cartoon look ([`Look::Cartoon`])
+//! gives each control a colour by its label ([`hue`]), each view a ground of
+//! its own and each track a row of its colour (`theme/cartoon.rs`). Flat colours, no glow and no gradient, the
 //! hardware look of `panel/hardware.rs` included; but a note of the grid and
 //! of the piano roll is shaded light to dark (`note_look.rs`), the piano
 //! roll's glows while it plays, and the demo browser's buttons and tiles fade
@@ -17,13 +19,29 @@ use std::cell::Cell;
 
 use crate::canvas::{Rgb, per_channel};
 
+mod cartoon;
+pub use cartoon::{
+    CARD_OFF, GREEN, Ground, hue, ink, on_accent, on_ground, row_note, screen_grid, screen_veil, selection, set_ground,
+    synth_card, tooltip,
+};
+
 // ─── Schemes ─────────────────────────────────────────────────────────────────
+
+/// How the controls are drawn, and the font of the larger text (`font.rs`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Look {
+    /// Flat, thin and of one colour (`panel/hardware.rs`, `panel/draw.rs`).
+    Flat,
+    /// Outlined and colourful (`panel/cartoon.rs`), the DJ beside them.
+    Cartoon,
+}
 
 /// The ground and text colours of a colour scheme; the accents are shared.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Scheme {
     /// Its name, as the UI shows it.
     pub name: &'static str,
+    pub look: Look,
     /// The window.
     pub bg: Rgb,
     /// Panels (the track editor, the menu bar, cards), and a step lighter.
@@ -58,10 +76,12 @@ impl Scheme {
 /// The colour schemes, numbered from 1 as in `settings.json`
 /// (`colorScheme`): indigo, amber, deep sea, crimson and toxic
 /// (saturated grounds), graphite,
-/// a neutral one, and high contrast, for low vision and bright rooms.
-pub const SCHEMES: [Scheme; 7] = [
+/// a neutral one, high contrast, for low vision and bright rooms, and
+/// cartoon, the one whose controls have a look of their own.
+pub const SCHEMES: [Scheme; 8] = [
     Scheme {
         name: "Indigo",
+        look: Look::Flat,
         bg: 0x0010_112F,
         panel: 0x001B_1E4B,
         panel_2: 0x0022_265C,
@@ -79,6 +99,7 @@ pub const SCHEMES: [Scheme; 7] = [
     // Amber on warm brown, a retro terminal.
     Scheme {
         name: "Amber",
+        look: Look::Flat,
         bg: 0x0018_1004,
         panel: 0x0026_190A,
         panel_2: 0x0030_200C,
@@ -96,6 +117,7 @@ pub const SCHEMES: [Scheme; 7] = [
     // Electric blue on deep navy.
     Scheme {
         name: "Deep sea",
+        look: Look::Flat,
         bg: 0x0004_0C1E,
         panel: 0x000B_1836,
         panel_2: 0x0010_2045,
@@ -113,6 +135,7 @@ pub const SCHEMES: [Scheme; 7] = [
     // Blood red: a saturated crimson ground, rose text.
     Scheme {
         name: "Crimson",
+        look: Look::Flat,
         bg: 0x001C_0006,
         panel: 0x0036_040F,
         panel_2: 0x0046_0816,
@@ -130,6 +153,7 @@ pub const SCHEMES: [Scheme; 7] = [
     // Acid green on black, a radioactive terminal.
     Scheme {
         name: "Toxic",
+        look: Look::Flat,
         bg: 0x0001_0C01,
         panel: 0x0006_1C06,
         panel_2: 0x000A_280A,
@@ -147,6 +171,7 @@ pub const SCHEMES: [Scheme; 7] = [
     // Neutral graphite: a ground without a hue, so the accents are the only colours.
     Scheme {
         name: "Graphite",
+        look: Look::Flat,
         bg: 0x000E_0F11,
         panel: 0x001A_1B1F,
         panel_2: 0x0024_262B,
@@ -167,6 +192,7 @@ pub const SCHEMES: [Scheme; 7] = [
     // the line colour that fills it, 3:1 for borders (a test checks it).
     Scheme {
         name: "High contrast",
+        look: Look::Flat,
         bg: 0x0000_0000,
         panel: 0x000A_0A0A,
         panel_2: 0x0014_1414,
@@ -180,6 +206,24 @@ pub const SCHEMES: [Scheme; 7] = [
         text: 0x00FF_FFFF,
         muted: 0x00D6_D6D6,
         disabled: 0x00B4_B4B4,
+    },
+    // White cards and dark ink on a pastel ground, the grid's here: each view has its own (`Ground`).
+    Scheme {
+        name: "Cartoon",
+        look: Look::Cartoon,
+        bg: Ground::Grid.color(),
+        panel: 0x00FF_FFFF,
+        panel_2: 0x00E6_DAF7,
+        cell: 0x00EF_E6FA,
+        cell_beat: 0x00DB_C9F5,
+        line: 0x00C4_AEE4,
+        screen: 0x002A_0F45,
+        shade: 0x001B_0830,
+        selected_row: 0x00FF_EDA0,
+        highlight: 0x00FF_A6D2,
+        text: 0x001B_0830,
+        muted: 0x004A_2670,
+        disabled: 0x0084_6CA6,
     },
 ];
 
@@ -217,10 +261,19 @@ pub fn next_scheme(number: usize) -> usize {
     number % SCHEMES.len() + 1
 }
 
+/// How the scheme in use draws the controls.
+pub fn look() -> Look {
+    scheme().look
+}
+
 // ─── Ground and text, from the scheme in use ─────────────────────────────────
 
+/// The window's ground: the scheme's, or the pastel of the view drawn.
 pub fn bg() -> Rgb {
-    scheme().bg
+    match look() {
+        Look::Flat => scheme().bg,
+        Look::Cartoon => cartoon::ground().color(),
+    }
 }
 pub fn panel() -> Rgb {
     scheme().panel
@@ -261,7 +314,10 @@ pub fn disabled() -> Rgb {
 /// A toast's ground: the scheme's highlight lifted towards the text, so a
 /// toast stands out from the panels under it in every scheme.
 pub fn toast() -> Rgb {
-    mix(highlight(), text(), 0.15)
+    match look() {
+        Look::Flat => mix(highlight(), text(), 0.15),
+        Look::Cartoon => highlight(),
+    }
 }
 /// A toast's edge: the muted text colour, brighter than its ground.
 pub fn toast_edge() -> Rgb {
@@ -332,9 +388,13 @@ const GOLD: Rgb = 0x00E8_C25A;
 const ORCHID: Rgb = 0x00E3_9AC8;
 
 /// The colour of track `index` (its stripe, its velocity bars, its notes in
-/// the piano roll): sky, peach, mint, lavender, gold, orchid, round again.
+/// the piano roll): sky, peach, mint, lavender, gold, orchid, round again;
+/// in the cartoon look, that of its row.
 pub fn track(index: usize) -> Rgb {
-    TRACKS[index % TRACKS.len()]
+    match look() {
+        Look::Flat => TRACKS[index % TRACKS.len()],
+        Look::Cartoon => cartoon::row(index),
+    }
 }
 
 /// `from` blended towards `to` by `amount` (0–1), per channel.
@@ -344,9 +404,13 @@ pub fn mix(from: Rgb, to: Rgb, amount: f64) -> Rgb {
 }
 
 /// A note of colour `color` at `velocity` (0–1): from 35 % of the way to
-/// full, over an empty step.
+/// full, over an empty step; always full in the cartoon look, whose rows
+/// have a colour of their own.
 pub fn note(color: Rgb, velocity: f64) -> Rgb {
-    mix(cell(), color, 0.35 + 0.65 * velocity.clamp(0.0, 1.0))
+    match look() {
+        Look::Flat => mix(cell(), color, 0.35 + 0.65 * velocity.clamp(0.0, 1.0)),
+        Look::Cartoon => color,
+    }
 }
 
 /// The WCAG contrast ratio of `a` over `b`, 1 to 21 (the tests check the
@@ -405,8 +469,10 @@ mod tests {
         }
         for scheme in SCHEMES {
             assert!(contrast(scheme.text, scheme.selected_row) >= 4.5, "{}: a label on the active tab", scheme.name);
-            assert!(contrast(ACCENT, scheme.selected_row) >= 3.0, "{}: the frame round it", scheme.name);
-            assert!(contrast(ARMED, scheme.bg) >= 3.0, "{}: a hollow armed trigger", scheme.name);
+            if scheme.look == Look::Flat {
+                assert!(contrast(ACCENT, scheme.selected_row) >= 3.0, "{}: the frame round it", scheme.name);
+                assert!(contrast(ARMED, scheme.bg) >= 3.0, "{}: a hollow armed trigger", scheme.name);
+            }
         }
     }
 

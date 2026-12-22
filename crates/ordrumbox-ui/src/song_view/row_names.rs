@@ -71,8 +71,8 @@ pub(super) fn draw(canvas: &mut Canvas, view: &SongView, layout: &SongLayout, pa
             canvas.fill_rect(layout.grid.x - 6 * s, y + 2 * s, 2 * s, layout.row_height() - 5 * s, theme::ACCENT);
         }
         let color = match (row.orphan, is_current) {
-            (true, _) => ORPHAN,
-            (false, true) => theme::ACCENT,
+            (true, _) => theme::on_ground(ORPHAN),
+            (false, true) => theme::on_ground(theme::ACCENT),
             (false, false) => theme::text(),
         };
         canvas.text(layout.grid.x, text_y, &name, s, color);
@@ -113,7 +113,7 @@ fn draw_switches(canvas: &mut Canvas, view: &SongView, layout: &SongLayout, (k, 
             (false, false) => theme::line(),
         };
         canvas.fill_rect(r.x, r.y, r.w, r.h, back);
-        let ink = if is_on { theme::bg() } else { theme::muted() };
+        let ink = if is_on { theme::on_accent(theme::bg()) } else { theme::muted() };
         canvas.text(r.x + (r.w - text_width(label, s)) / 2, r.text_top(s), label, s, ink);
     }
 }

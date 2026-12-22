@@ -138,7 +138,7 @@ impl Entry {
     pub fn draw(&self, canvas: &mut Canvas, scale: Scale) {
         let r = self.rect(canvas.width(), canvas.height(), scale);
         super::draw_popup_frame(canvas, r, scale);
-        canvas.text(r.x + 12 * scale, r.y + 8 * scale, &self.title, scale, TITLE);
+        canvas.text(r.x + 12 * scale, r.y + 8 * scale, &self.title, scale, theme::on_ground(TITLE));
         for (i, f) in self.fields.iter().enumerate() {
             let field = self.field_rect(r, i, scale);
             canvas.text(r.x + ENTRY_FIELD.0 * scale, field.y + 2 * scale, &f.label, scale, theme::muted());

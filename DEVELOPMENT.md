@@ -1444,3 +1444,23 @@ the smallest window is the same.
 The strip's filter and equalizer keep their cutoff under 0.45 × the sample rate, as the synth's filters did
 (`svf::coefficient`, `ordrumbox-dsp/src/svf.rs`, which the three share): at 44.1 kHz a strip filter set to 20 kHz
 works at 19.8 kHz instead of blowing up near half the sample rate. No snapshot changed.
+
+An eighth colour scheme, Cartoon (`theme::SCHEMES`, `colorScheme` 8), the first with a look of its own
+(`theme::Look`): the same controls at the same places, drawn by `panel/cartoon.rs` for both skins, each coloured by its
+label (`theme::hue`), and the DJ (`assets/images/dj.png`, `image::DJ`) at the right end of the live bar
+(`LiveBar::dj`), left out of a window with no room for him. `Canvas` gains `fill_capsule` and `fill_arc`
+(`canvas/smooth.rs`). The seven others are drawn as before. No snapshot changed.
+
+The Cartoon scheme draws text in cells 12 pixels high or more in Maple Mono NL Bold
+(`assets/fonts/MapleMonoNL-Bold.ttf`, OFL, release v7.9 of its author's repository) instead of Atkinson Hyperlegible
+Mono (`Look` picks it in `Loaded::face`); smaller cells keep the pixel font. The grid is the same, so nothing moves. The
+file is read when that look is first drawn (about 20 ms), not at start. `Face::by_advance` also keeps a font's `g`
+within `font::DESCENT` of the baseline: Maple Mono is drawn a little smaller for it, Atkinson Hyperlegible Mono as
+before. No snapshot changed.
+
+The Cartoon scheme is light: dark ink on white cards, over a pastel ground of its own for each view (`theme::Ground`,
+set by `Session::draw`). The synth editor's cards and strips and the mixer's strips take a vivid colour, and each of ten
+tracks a row colour and a note colour in the grid (`theme/cartoon.rs`, `view/row_colors.rs`); its beats alternate, light
+and full, and a note keeps its full colour whatever its velocity, which its height shows. An accent drawn as text or as a
+line goes through `theme::on_ground`, which darkens it there and leaves it alone in the seven dark schemes, drawn as
+before. No snapshot changed.

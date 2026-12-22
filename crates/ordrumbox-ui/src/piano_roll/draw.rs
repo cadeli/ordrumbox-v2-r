@@ -5,6 +5,7 @@ use ordrumbox_core::scales::OCTAVE;
 
 use super::*;
 use crate::note_look::{draw_ghost, note_gradient};
+use crate::theme::Look;
 use crate::view::{self, LaneBars};
 use crate::{editors, font, zone_grips};
 
@@ -22,7 +23,13 @@ pub fn draw(canvas: &mut Canvas, view: &RollView, layout: &RollLayout, title: &s
     draw_columns(canvas, view, layout, grid_h);
     // The loop point.
     if let Some(loop_steps) = view.track.loop_steps.map(i64::from).filter(|&l| l > start && l <= end) {
-        canvas.fill_rect(layout.step_x(view, loop_steps) - s.px(), layout.grid.y, 2 * s, grid_h, LOOP_MARK);
+        canvas.fill_rect(
+            layout.step_x(view, loop_steps) - s.px(),
+            layout.grid.y,
+            2 * s,
+            grid_h,
+            theme::on_ground(LOOP_MARK),
+        );
     }
     draw_ghosts(canvas, view, layout);
     for n in 0..view.track.notes.len() {
@@ -40,10 +47,10 @@ pub fn draw(canvas: &mut Canvas, view: &RollView, layout: &RollLayout, title: &s
         && layout.is_row_shown(view, row)
     {
         let r = Rect::new(layout.step_x(view, step), layout.row_y(view.top_row, row), layout.cell, layout.row);
-        stroke(canvas, r, 2 * s, CURSOR);
+        stroke(canvas, r, 2 * s, theme::on_ground(CURSOR));
     }
     if let Some(step) = view.playhead.filter(|&p| p >= start && p < end) {
-        canvas.fill_rect(layout.step_x(view, step), layout.grid.y, 2 * s, grid_h, PLAYING);
+        canvas.fill_rect(layout.step_x(view, step), layout.grid.y, 2 * s, grid_h, theme::on_ground(PLAYING));
     }
     draw_lane(canvas, view, layout);
     draw_lane_name(canvas, view, layout);
@@ -79,7 +86,7 @@ fn draw_ruler(canvas: &mut Canvas, view: &RollView, layout: &RollLayout) {
     let (start, end) = view.page_steps();
     let beats = (start / steps_per_beat) as i32..((end + steps_per_beat - 1) / steps_per_beat) as i32;
     let playing = view.playhead.map(|p| (p / steps_per_beat) as i32);
-    ruler.draw_beats(canvas, beats, view.beat_count, (playing, PLAYING));
+    ruler.draw_beats(canvas, beats, view.beat_count, (playing, theme::on_ground(PLAYING)));
 }
 
 /// The keys and the row backgrounds, an octave line under each C.
@@ -87,6 +94,11 @@ fn draw_rows(canvas: &mut Canvas, view: &RollView, layout: &RollLayout) {
     let s = layout.scale;
     let (start, end) = view.page_steps();
     let width = (end - start) as i32 * layout.cell;
+    // The keys of a piano, whether the scheme is dark or light.
+    let (black_key, white_key) = match theme::look() {
+        Look::Flat => (theme::panel(), theme::text()),
+        Look::Cartoon => (theme::text(), theme::panel()),
+    };
     for row in layout.first_row(view)..=view.top_row {
         let y = layout.row_y(view.top_row, row);
         let midi = row_midi(row);
@@ -94,7 +106,7 @@ fn draw_rows(canvas: &mut Canvas, view: &RollView, layout: &RollLayout) {
         let black = BLACK_KEYS.contains(&pitch_class);
         let c = pitch_class == 0;
         let k = layout.keys;
-        canvas.fill_rect(k.x, y, k.w - s.px(), layout.row - s.px(), if black { theme::panel() } else { theme::text() });
+        canvas.fill_rect(k.x, y, k.w - s.px(), layout.row - s.px(), if black { black_key } else { white_key });
         if c {
             let name = key_name(midi);
             canvas.text(
@@ -102,7 +114,7 @@ fn draw_rows(canvas: &mut Canvas, view: &RollView, layout: &RollLayout) {
                 font::line_top(y, layout.row, s),
                 &name,
                 s,
-                theme::bg(),
+                theme::on_accent(theme::bg()),
             );
         }
         let row_color = if black {
@@ -172,7 +184,7 @@ fn draw_note(canvas: &mut Canvas, view: &RollView, n: usize, r: Rect, s: Scale) 
     // A selected note is ringed: a white rounded shape, the note drawn inside it.
     let body = if selected {
         let ring = s.px();
-        canvas.fill_rounded_gradient(r.x, r.y, r.w, r.h, (SELECTED, SELECTED), radius);
+        canvas.fill_rounded_gradient(r.x, r.y, r.w, r.h, (theme::selection(), theme::selection()), radius);
         Rect::new(r.x + ring, r.y + ring, r.w - 2 * ring, r.h - 2 * ring)
     } else {
         r
@@ -215,7 +227,7 @@ fn draw_lane_name(canvas: &mut Canvas, view: &RollView, layout: &RollLayout) {
     let (list, s) = (layout.lane_select_rect(), layout.scale);
     if layout.lane.h >= list.h + 12 * s {
         let name = fit(&view.track.name, list.w, s);
-        canvas.text(list.x, list.bottom() + 4 * s, &name, s, view.color);
+        canvas.text(list.x, list.bottom() + 4 * s, &name, s, theme::on_ground(view.color));
     }
 }
 

@@ -410,13 +410,13 @@ pub fn draw(canvas: &mut Canvas, picker: &Picker, layout: &PickerLayout) {
     let s = layout.scale;
     panel::draw_popup_frame(canvas, layout.panel, s);
     let x = layout.panel.x + TEXT_PAD * s;
-    canvas.text(x, layout.panel.y + 8 * s, picker.purpose.title(), s, theme::ACCENT);
+    canvas.text(x, layout.panel.y + 8 * s, picker.purpose.title(), s, theme::on_ground(theme::ACCENT));
     let place = picker.dir.as_ref().map_or_else(|| "Drives".to_owned(), |d| d.display().to_string());
     // Keep the end of a long path visible.
     let place = fit_end(&place, layout.panel.w - 2 * TEXT_PAD * s, s);
     canvas.text(x, layout.panel.y + 20 * s, &place, s, theme::muted());
     if let Some(error) = &picker.error {
-        canvas.text(x, layout.list_top, error, s, theme::ALERT);
+        canvas.text(x, layout.list_top, error, s, theme::on_ground(theme::ALERT));
     } else if picker.entries.is_empty() {
         canvas.text(x, layout.list_top, "(nothing to open here)", s, theme::muted());
     }
@@ -428,7 +428,7 @@ pub fn draw(canvas: &mut Canvas, picker: &Picker, layout: &PickerLayout) {
             canvas.fill_rect(layout.panel.x + 4 * s, y - 2 * s, layout.panel.w - 8 * s, layout.row, theme::highlight());
         }
         let color = match entry {
-            _ if selected => theme::ACCENT,
+            _ if selected => theme::on_ground(theme::ACCENT),
             Entry::File(_) => theme::text(),
             _ => theme::muted(),
         };

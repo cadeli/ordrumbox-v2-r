@@ -405,10 +405,16 @@ pub fn draw(canvas: &mut Canvas, view: &MixerView<'_>, layout: &MixerLayout, met
     let card = |canvas: &mut Canvas, r: Rect| hardware::draw_card(canvas, r, Some(CARD_HEAD * s), false, s);
     for strip in &layout.tracks {
         let back = strip.back;
-        card(canvas, back);
+        hardware::draw_colored_card(canvas, back, theme::track(strip.track), Some(CARD_HEAD * s), false, s);
         if view.edited == Some(strip.track) {
             let inset = 4 * s;
-            canvas.fill_rect(back.x + inset, back.y + s.px(), back.w - 2 * inset, 2 * s.px(), EDITED_EDGE);
+            canvas.fill_rect(
+                back.x + inset,
+                back.y + s.px(),
+                back.w - 2 * inset,
+                2 * s.px(),
+                theme::on_ground(EDITED_EDGE),
+            );
         }
         draw_meter(canvas, strip.meter, view.levels.get(strip.track).copied().unwrap_or(0.0));
     }

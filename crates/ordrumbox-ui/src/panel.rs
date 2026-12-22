@@ -371,6 +371,7 @@ pub fn stroke(canvas: &mut Canvas, r: Rect, t: i32, color: Rgb) {
     canvas.fill_rect(r.right() - t, r.y, t, r.h, color);
 }
 
+mod cartoon;
 mod draw;
 pub(crate) mod dropdown;
 mod entry;

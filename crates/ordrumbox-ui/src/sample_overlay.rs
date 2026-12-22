@@ -192,8 +192,8 @@ impl Overlay {
         let (start_x, end_x) = (column(self.start), column(self.end));
 
         // What is not played, darkened.
-        canvas.shade_rect(x, y, start_x - x, h, theme::panel(), OUTSIDE_SHADE);
-        canvas.shade_rect(end_x + t, y, x + w - end_x - t, h, theme::panel(), OUTSIDE_SHADE);
+        canvas.shade_rect(x, y, start_x - x, h, theme::screen_veil(), OUTSIDE_SHADE);
+        canvas.shade_rect(end_x + t, y, x + w - end_x - t, h, theme::screen_veil(), OUTSIDE_SHADE);
         if self.looping {
             let (loop_x, loop_end_x) = (column(self.loop_start), column(self.loop_end));
             for bar_y in [y, y + h - 2 * t] {

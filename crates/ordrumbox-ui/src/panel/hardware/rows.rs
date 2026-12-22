@@ -25,16 +25,30 @@ pub(super) fn draw_slider(
         canvas.text(r.x, ty, &fit(label, label_width(s) - 4 * s, s), s, cards.label);
     }
     let (left, width) = slider_bar(r, label.is_some(), !text.is_empty(), s);
+    match theme::look() {
+        Look::Flat => {
+            draw_flat_bar(canvas, r, (left, width), fraction, if lfo { theme::CHANCE } else { cards.lit }, s);
+        }
+        Look::Cartoon => {
+            let lit = if lfo { theme::CHANCE } else { theme::hue(label.unwrap_or("")) };
+            cartoon::draw_slider(canvas, r, (left, width), fraction, lit, s);
+        }
+    }
+    let x = left + width + 6 * s;
+    canvas.text(x, ty, &fit(text, r.right() - x, s), s, cards.label);
+}
+
+/// A slider's rail in `r`, `width` long from `left`, lit in `lit` up to
+/// `fraction`, and its flat cap there.
+fn draw_flat_bar(canvas: &mut Canvas, r: Rect, (left, width): (i32, i32), fraction: f64, lit: Rgb, s: Scale) {
+    let cards = Cards::current();
     let (mid, t) = (r.y + r.h / 2, s.px());
     canvas.fill_rect(left, mid - t, width, 2 * t, cards.rail);
     // The value's place along the rail: truncating to a pixel is meant.
     let filled = (fraction * f64::from(width)) as i32;
-    let lit = if lfo { theme::CHANCE } else { cards.lit };
     canvas.fill_rect(left, mid - t, filled, 2 * t, lit);
     let (cap_w, cap_h) = (SLIDER_CAP_W * s, (SLIDER_CAP_H * s).min(r.h));
     canvas.fill_rect(left + filled - cap_w / 2, mid - cap_h / 2, cap_w, cap_h, cards.label);
-    let x = left + width + 6 * s;
-    canvas.text(x, ty, &fit(text, r.right() - x, s), s, cards.label);
 }
 
 /// A stepper: its label, then − and + buttons around its value on a screen;

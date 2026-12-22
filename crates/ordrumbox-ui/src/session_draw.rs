@@ -10,6 +10,7 @@ use crate::demo_browser::{self, DemoLayout};
 use crate::panel::Item;
 use crate::picker::PickerLayout;
 use crate::scale::Scale;
+use crate::theme::{Ground, Look};
 use crate::view::{MainView, SongLine, View};
 use crate::{action_log, image, menu, picker, theme, view};
 use ordrumbox_core::steps::TICK;
@@ -86,6 +87,14 @@ impl Session {
         // Always one: the settings' number is checked when read (`session_color.rs`).
         let is_scheme = theme::set_scheme(self.chrome.color_scheme);
         debug_assert!(is_scheme, "colour scheme {}", self.chrome.color_scheme);
+        theme::set_ground(match self.main_editor() {
+            MainEditor::Grid => Ground::Grid,
+            MainEditor::PianoRoll => Ground::PianoRoll,
+            MainEditor::Synth => Ground::Synth,
+            MainEditor::Kit => Ground::Kit,
+            MainEditor::Mixer => Ground::Mixer,
+            MainEditor::Song => Ground::Song,
+        });
         let size = (canvas.width(), canvas.height(), scale);
         let layout = self.panel_layout(size.0, size.1, scale);
         let played = self.played_fraction(self.waiting_blink());
@@ -192,7 +201,12 @@ impl Session {
         self.draw_mixer(canvas, scale, levels);
         crate::panel::draw(canvas, items, self.chrome.widgets.focus, scale);
         let logo = view::header_controls(canvas.width(), scale).logo;
-        canvas.draw_image_scaled(logo.x, logo.y, logo.h, &image::LOGO, view::LOGO_OPACITY);
+        let logo_opacity = match theme::look() {
+            Look::Flat => view::LOGO_OPACITY,
+            Look::Cartoon => u8::MAX,
+        };
+        canvas.draw_image_scaled(logo.x, logo.y, logo.h, &image::LOGO, logo_opacity);
+        self.draw_dj(canvas, scale);
         self.draw_spectrum(canvas, scale);
         self.draw_tooltip(canvas, scale);
         let menus = self.menus();
@@ -208,6 +222,18 @@ impl Session {
             view::draw_toast(canvas, &toast.text, rect.bottom(), scale);
         }
         self.draw_overlay(canvas, scale);
+    }
+
+    /// The DJ of the cartoon look: he nods on the first half of each beat played.
+    fn draw_dj(&self, canvas: &mut Canvas, scale: Scale) {
+        if theme::look() != Look::Cartoon {
+            return;
+        }
+        let Some(rect) = view::live_bar(canvas.width(), canvas.height(), scale).dj(scale) else { return };
+        let beat_ticks = u64::from(TICK);
+        let nods = self.playback.tick().is_some_and(|tick| tick % beat_ticks < beat_ticks / 2);
+        let nod = if nods { scale.px() } else { 0 };
+        canvas.draw_image_scaled(rect.x, rect.y + nod, rect.h - nod, &image::DJ, u8::MAX);
     }
 
     /// How far the pattern shown has played, from 0 to 1: the pattern's

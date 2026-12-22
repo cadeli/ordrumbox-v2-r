@@ -2799,8 +2799,13 @@ Used by:
   Authors (Braille Institute) (https://github.com/googlefonts/atkinson-hyperlegible-next-mono),
   as Google Fonts ships it; the license, below, is also in
   assets/fonts/LICENSE-AtkinsonHyperlegibleMono.txt.
+  Maple Mono NL Bold, the text font built into the program for the same sizes
+  in the Cartoon colour scheme, by the Maple Mono Project Authors
+  (https://github.com/subframe7536/maple-font), release v7.9; the same
+  license, also in assets/fonts/LICENSE-MapleMono.txt.
 
 Copyright 2020-2024 The Atkinson Hyperlegible Mono Project Authors (https://github.com/googlefonts/atkinson-hyperlegible-next-mono)
+Copyright 2022 The Maple Mono Project Authors (https://github.com/subframe7536/maple-font)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:

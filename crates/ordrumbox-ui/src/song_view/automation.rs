@@ -263,7 +263,7 @@ fn draw_lane(canvas: &mut Rows, shown: &LaneShown, layout: &SongLayout, (y, rows
         // The control's name first, fitted to the column; the instrument's in what is left.
         let column_end = layout.lane_badge_x() - 2 * s;
         let label = fit(lane.target().label(), column_end - layout.grid.x, s);
-        let x = canvas.canvas.text(layout.grid.x, text_y, &label, s, color) + 4 * s;
+        let x = canvas.canvas.text(layout.grid.x, text_y, &label, s, theme::on_ground(color)) + 4 * s;
         let name = fit(lane.instrument(), column_end - x, s);
         let name_color = if shown.is_dim() { theme::muted() } else { theme::text() };
         canvas.canvas.text(x, text_y, &name, s, name_color);

@@ -65,7 +65,6 @@ fn octave_color() -> Rgb {
 }
 
 const PLAYING: Rgb = theme::LIVE;
-const SELECTED: Rgb = theme::WHITE;
 const CURSOR: Rgb = theme::FOCUS;
 const LOOP_MARK: Rgb = theme::VALUE;
 const TRIG_RAND: Rgb = theme::CHANCE;

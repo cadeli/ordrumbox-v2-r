@@ -90,7 +90,7 @@ pub fn draw(canvas: &mut Canvas, view: &SongView, layout: &SongLayout) {
         .contains(&page.cursor_measure)
     {
         let x = layout.measure_x(page.cursor_measure, page.first_measure);
-        let color = if view.playing { CURSOR } else { CURSOR_IDLE };
+        let color = theme::on_ground(if view.playing { CURSOR } else { CURSOR_IDLE });
         let top = layout.ruler_top();
         canvas.fill_rect(x - s.px(), top, 2 * s, layout.body_top() - top + page.body_h.max(layout.row_height()), color);
     }
@@ -189,7 +189,7 @@ fn draw_clip(canvas: &mut Canvas, view: &SongView, song: &Song, layout: &SongLay
         draw_clip_name(canvas, r, &row.name, color, s);
     }
     if view.selected_clips.contains(&i) {
-        draw_outline(canvas, r, 2 * s.px(), theme::ACCENT);
+        draw_outline(canvas, r, 2 * s.px(), theme::on_ground(theme::ACCENT));
     }
     if is_hovered {
         canvas.fill_rect(r.right() - 3 * s, r.y + 3 * s, s.px(), r.h - 6 * s, clip_ink(color));
@@ -244,7 +244,7 @@ fn draw_row_drop(canvas: &mut Canvas, view: &SongView, layout: &SongLayout, page
     if (page.first_row..=page.first_row + page.shown_rows).contains(&edge) {
         let s = layout.scale;
         let y = layout.row_y(edge, page.first_row) - s.px();
-        canvas.fill_rect(layout.grid.x, y, layout.label_width() + page.body_w, 2 * s, theme::ACCENT);
+        canvas.fill_rect(layout.grid.x, y, layout.label_width() + page.body_w, 2 * s, theme::on_ground(theme::ACCENT));
     }
 }
 

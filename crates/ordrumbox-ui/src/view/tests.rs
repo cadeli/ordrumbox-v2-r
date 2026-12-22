@@ -176,6 +176,19 @@ fn the_header_fills_the_window_up_to_the_right_margin() {
 }
 
 #[test]
+fn the_dj_stands_right_of_the_live_card_or_nowhere() {
+    for quarters in 4..=Scale::MAX.quarters() {
+        let scale = Scale::from_quarters(quarters);
+        let narrow = live_bar(0, 0, scale);
+        assert_eq!(narrow.dj(scale), None, "{scale}: no room");
+        let bar = live_bar(narrow.width(scale) + 200 * scale, 600 * scale, scale);
+        let dj = bar.dj(scale).expect("room for him");
+        assert!(dj.x > bar.card.right() && dj.right() <= bar.metal.right(), "{scale}: right of the card");
+        assert!(dj.y >= bar.metal.y && dj.bottom() <= bar.metal.bottom(), "{scale}: on the metal");
+    }
+}
+
+#[test]
 fn the_logo_sits_on_the_metal_before_the_play_card_which_starts_with_the_grid() {
     for quarters in 4..=Scale::MAX.quarters() {
         let scale = Scale::from_quarters(quarters);
@@ -257,7 +270,7 @@ fn a_note_fills_its_cell_as_high_as_it_is_loud() {
         let mut pixels = vec![0; w * h];
         let mut canvas = Canvas::new(&mut pixels, w, h);
         let note = Note { velocity, ..Note::default() };
-        draw_note_cell(&mut canvas, Rect::new(0, 0, 10, 40), &note, 1);
+        draw_note_cell(&mut canvas, Rect::new(0, 0, 10, 40), (&note, 0), 1);
         pixels.chunks(w).filter(|row| row[5] != 0).count()
     };
     assert_eq!(filled(0.5), 20, "half loud, half high");

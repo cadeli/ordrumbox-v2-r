@@ -15,6 +15,10 @@ pub struct Image {
 /// and, small, on the header's metal before the PLAY card.
 pub const LOGO: Image = Image { width: 320, height: 64, rgba: include_bytes!(concat!(env!("OUT_DIR"), "/logo.rgba")) };
 
+/// The DJ at his turntables (`assets/images/dj.png`), at the right end of the
+/// live bar in the cartoon look.
+pub const DJ: Image = Image { width: 288, height: 320, rgba: include_bytes!(concat!(env!("OUT_DIR"), "/dj.rgba")) };
+
 impl Image {
     /// Its size in source pixels.
     #[must_use]
@@ -62,6 +66,12 @@ fn scaled(pixels: usize, scale: Scale) -> i32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_dj_s_pixels_fill_the_dj_on_a_transparent_ground() {
+        assert_eq!(DJ.rgba.len(), DJ.width * DJ.height * 4);
+        assert_eq!(DJ.pixel(0, 0).map(|(_, alpha)| alpha), Some(0));
+    }
 
     #[test]
     fn the_logo_pixels_fill_the_logo() {

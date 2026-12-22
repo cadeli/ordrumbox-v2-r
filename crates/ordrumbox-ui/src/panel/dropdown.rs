@@ -470,7 +470,7 @@ impl Dropdown {
             if k == self.lines.at {
                 canvas.fill_rect(r.x + scale.px(), y, rows_w - 2 * scale, row, theme::selected_row());
             }
-            let color = if k == self.lines.at { TITLE } else { theme::text() };
+            let color = if k == self.lines.at { theme::on_ground(TITLE) } else { theme::text() };
             let text_y = font::line_top(y, row, scale);
             let tail = match self.lines.shortcuts.get(k).filter(|s| !s.is_empty()) {
                 Some(shortcut) => Some((shortcut.as_str(), theme::muted())),

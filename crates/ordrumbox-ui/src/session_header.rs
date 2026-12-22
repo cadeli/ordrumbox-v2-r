@@ -271,7 +271,7 @@ pub(super) fn push_badge(layout: &mut PanelLayout, at: (i32, i32), word: &str, f
     let color = match fill {
         Some(fill) => {
             layout.items.push(Item::new(None, view::badge_chip(at.0, at.1, word, s), Kind::Mark { color: fill }));
-            theme::panel()
+            theme::on_accent(theme::panel())
         }
         None => theme::muted(),
     };

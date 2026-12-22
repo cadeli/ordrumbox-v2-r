@@ -171,7 +171,7 @@ pub fn draw(canvas: &mut Canvas, log: &ActionLog, scroll: usize, layout: &LogLay
     let Rect { x, y, w, h } = layout.panel;
     panel::draw_popup_frame(canvas, layout.panel, s);
     let text_x = x + LOG_TEXT_X * s;
-    canvas.text(text_x, y + LOG_TITLE_Y * s, "History", s, theme::ACCENT);
+    canvas.text(text_x, y + LOG_TITLE_Y * s, "History", s, theme::on_ground(theme::ACCENT));
     let rows = log.rows(layout.chars_per_row);
     if rows.is_empty() {
         canvas.text(text_x, layout.list_top, "(nothing done yet)", s, theme::muted());

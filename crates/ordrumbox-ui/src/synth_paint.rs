@@ -15,6 +15,7 @@ use crate::scroll_thumb;
 use crate::synth_family::Family;
 use crate::synth_matrix::MatrixList;
 use crate::synth_view::{Built, Card, HEAD_H, PAD_Y, Plot, SynthLayout};
+use crate::theme::{self, Look};
 
 /// Paint the metal, the cards under their items, and the plots.
 pub fn draw(canvas: &mut Canvas, draft: &Object, built: &Built, layout: &SynthLayout, time: f64, bpm: f64) {
@@ -22,8 +23,19 @@ pub fn draw(canvas: &mut Canvas, draft: &Object, built: &Built, layout: &SynthLa
     hardware::draw_metal(canvas, layout.panel());
     for card in &built.cards {
         let r = card.rect;
+        let head_h = has_head(card).then_some((PAD_Y + HEAD_H - 4) * s);
+        let color = theme::synth_card(&card.group);
         if card.framed {
-            hardware::draw_card(canvas, r, has_head(card).then_some((PAD_Y + HEAD_H - 4) * s), card.bypassed, s);
+            match color {
+                Some(color) => hardware::draw_colored_card(canvas, r, color, head_h, card.bypassed, s),
+                None => hardware::draw_card(canvas, r, head_h, card.bypassed, s),
+            }
+        } else if let Some(color) =
+            color.filter(|_| theme::look() == Look::Cartoon && Family::of(&card.group).is_some())
+        {
+            // A strip of a family: a card of its own colour on the family's.
+            let strip = Rect::new(r.x - STRIP_MARGIN * s, r.y, r.w + 2 * STRIP_MARGIN * s, r.h);
+            hardware::draw_colored_card(canvas, strip, color, None, card.bypassed, s);
         } else if card.bypassed {
             hardware::shade_strip(canvas, r);
         }
@@ -41,6 +53,9 @@ pub fn draw(canvas: &mut Canvas, draft: &Object, built: &Built, layout: &SynthLa
         scroll_thumb::draw(canvas, list.bar(), list.thumb(), s);
     }
 }
+
+/// How far a coloured strip goes past its controls at both ends (at scale 1).
+const STRIP_MARGIN: i32 = 3;
 
 /// Whether `card` has a title band: a card of its own, not a family's.
 fn has_head(card: &Card) -> bool {

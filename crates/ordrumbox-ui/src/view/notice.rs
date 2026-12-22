@@ -22,7 +22,7 @@ pub fn draw_tooltip_lines<S: AsRef<str>>(canvas: &mut Canvas, lines: &[S], cell:
     let above = cell.y - h - 4 * scale;
     let y = if above >= 0 { above } else { (cell.bottom() + 4 * scale).min((canvas.height() - h).max(0)) };
     canvas.fill_rect(x, y, w, h, theme::line());
-    canvas.fill_rect(x + scale.px(), y + scale.px(), w - 2 * scale, h - 2 * scale, theme::shade());
+    canvas.fill_rect(x + scale.px(), y + scale.px(), w - 2 * scale, h - 2 * scale, theme::tooltip());
     for (i, line) in lines.iter().enumerate() {
         canvas.text(x + 6 * scale, y + 3 * scale + i as i32 * line_h, line.as_ref(), scale, theme::text());
     }
@@ -199,7 +199,7 @@ pub(super) fn draw_notice_part(
     let layout = NoticeLayout::new((canvas.width(), canvas.height()), title, image, lines, scale);
     let Rect { x, w: width, .. } = layout.rect;
     panel::draw_popup_frame(canvas, layout.rect, scale);
-    canvas.text(layout.text_x, layout.title_y, title, scale.title(), theme::ACCENT);
+    canvas.text(layout.text_x, layout.title_y, title, scale.title(), theme::on_ground(theme::ACCENT));
     if let Some(image) = image {
         canvas.draw_image(x + (width - image.width_at(scale)) / 2, layout.title_y + 2 * layout.line_h, image, scale);
     }

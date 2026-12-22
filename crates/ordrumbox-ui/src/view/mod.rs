@@ -36,7 +36,6 @@ const PLAYING: Rgb = theme::LIVE;
 const AUTO: Rgb = theme::CHANCE;
 const LOOP_MARK: Rgb = theme::VALUE;
 const CURSOR: Rgb = theme::FOCUS;
-const SELECTED: Rgb = theme::WHITE;
 const MUTE_ON: Rgb = theme::ALERT;
 /// A track the MIDI controls mute: a mute, dimmed.
 fn mute_live_color() -> Rgb {
@@ -191,6 +190,7 @@ mod live_bar;
 mod modal;
 mod note_cells;
 mod notice;
+mod row_colors;
 mod row_window;
 #[cfg(test)]
 mod tests;

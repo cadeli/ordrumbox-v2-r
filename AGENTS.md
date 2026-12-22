@@ -198,7 +198,7 @@ assets/           data/*.json and kits/**.wav, read at runtime; fonts/, built in
 
 ## Text font
 
-- The UI draws its text in two monospaced fonts on one grid of cells (6 × 8
+- The UI draws its text in three monospaced fonts on one grid of cells (6 × 8
   font pixels), built into the program by `font.rs` (`include_bytes!`): the
   same text on every system, and no font to find at start.
   - Pixel Operator Mono 8 (`assets/fonts/PixelOperatorMono8.ttf`, CC0), a
@@ -207,10 +207,13 @@ assets/           data/*.json and kits/**.wav, read at runtime; fonts/, built in
   - Atkinson Hyperlegible Mono Medium
     (`assets/fonts/AtkinsonHyperlegibleMono-Medium.ttf`, OFL, from Google
     Fonts), a font made to be read, in larger cells (a HiDPI display, a
-    larger text size), sized so its advance fills the cell.
+    larger text size), sized so its advance fills the cell;
+  - Maple Mono NL Bold (`assets/fonts/MapleMonoNL-Bold.ttf`, OFL, from its
+    author), rounded, in those larger cells instead when the colour scheme has
+    the cartoon look (`theme::Look::Cartoon`).
 
-  Which font a cell gets never moves a control: both fill the same grid.
-  `$ORDRUMBOX_FONT` names another file, used at every size; the system's
+  Which font a cell gets never moves a control: they fill the same grid.
+  `$ORDRUMBOX_FONT` names another file, used at every size and in every look; the system's
   fonts are never read.
 - A long text (a notice, a modal, a description) is spaced
   `font::READING_LINE` per line, a line and a half.

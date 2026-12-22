@@ -480,7 +480,7 @@ fn draw_kit_samples(canvas: &mut Canvas, kit: &KitView, layout: &KitLayout) {
             text_y,
             &fit(name, layout.name_w, scale),
             scale,
-            if selected { theme::ACCENT } else { theme::text() },
+            if selected { theme::on_ground(theme::ACCENT) } else { theme::text() },
         );
         let (users, color) = match kit.users.get(i).filter(|u| !u.is_empty()) {
             Some(users) => (users.join(", "), theme::text()),
@@ -519,7 +519,7 @@ pub(super) fn draw_kit(canvas: &mut Canvas, kit: &KitView, layout: &KitLayout) {
     let head_y = layout.head_text_y(layout.kit_y);
     canvas.text(layout.left, head_y, "KIT", scale, theme::text());
     let name = fitted(kit.kit, layout.counts_x - layout.head_x - 8 * scale);
-    canvas.text(layout.head_x, head_y, &name, scale, theme::ACCENT);
+    canvas.text(layout.head_x, head_y, &name, scale, theme::on_ground(theme::ACCENT));
     // Right-aligned in their room: only they move when they change.
     canvas.text(right - text_width(&counts, scale), head_y, &counts, scale, theme::text());
     for (label, y) in [("Folder", layout.folder_y), ("Title", layout.title_y), ("Notes", layout.desc_y)] {

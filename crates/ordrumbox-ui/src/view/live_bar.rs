@@ -15,6 +15,7 @@ use super::header::{
 };
 use crate::canvas::text_width;
 use crate::frame::{LIVE_BAR_HEIGHT, live_bar_top, margin};
+use crate::image::DJ;
 use crate::panel::Rect;
 use crate::panel::hardware::{CARD_HEAD, CARD_PAD, card_title_y};
 use crate::scale::Scale;
@@ -231,5 +232,15 @@ impl LiveBar {
     #[must_use]
     pub fn width(&self, scale: Scale) -> i32 {
         metal_right(self.card, scale) + margin(scale)
+    }
+
+    /// Where the DJ stands in the cartoon look: at the metal's right end, as
+    /// high as the cards; nowhere in a window with no room right of them.
+    #[must_use]
+    pub fn dj(&self, scale: Scale) -> Option<Rect> {
+        let (h, room) = (self.card.h, self.metal.right() - margin(scale) - METAL_PAD * scale);
+        let w = DJ.width_for(h);
+        let rect = Rect::new(room - w, self.card.y, w, h);
+        (rect.x >= self.card.right() + GROUP_GAP * scale).then_some(rect)
     }
 }
