@@ -7,6 +7,7 @@ use super::session_types::{MainEditor, Workspace};
 use crate::action_log::LogLayout;
 use crate::canvas::Canvas;
 use crate::demo_browser::{self, DemoLayout};
+use crate::menu::search::SearchLayout;
 use crate::panel::Item;
 use crate::picker::PickerLayout;
 use crate::scale::Scale;
@@ -306,6 +307,10 @@ impl Session {
             Some(Overlay::Demos(browser)) => {
                 let layout = DemoLayout::new(canvas.width(), canvas.height(), scale);
                 demo_browser::draw(canvas, browser, &self.demo_styles, &layout);
+            }
+            Some(Overlay::MenuSearch(search)) => {
+                let layout = SearchLayout::new(canvas.width(), canvas.height(), scale);
+                menu::search::draw(canvas, search, &self.menus(), &layout);
             }
             Some(Overlay::History { scroll }) => {
                 let layout = LogLayout::new(canvas.width(), canvas.height(), scale);

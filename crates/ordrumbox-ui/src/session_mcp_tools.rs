@@ -50,6 +50,11 @@ impl Session {
                 let path = self.mcp_export_path(Export::SongWav, ExportOf::Song(s))?;
                 Ok(exported(&path, self.write_wav(WavSource::Song(s), &path)?))
             }
+            "exportSongMidi" => {
+                let s = find_song(&self.editor, args)?;
+                let path = self.mcp_export_path(Export::SongMidi, ExportOf::Song(s))?;
+                Ok(exported(&path, self.write_song_midi(s, &path)?))
+            }
             "exportSongStems" => {
                 let s = find_song(&self.editor, args)?;
                 let path = self.mcp_export_path(Export::SongStems, ExportOf::Song(s))?;

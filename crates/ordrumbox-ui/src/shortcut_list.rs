@@ -36,6 +36,7 @@ use Line::{Heading, Keys as K};
 const LINES: &[Line] = &[
     Heading("MENUS", None),
     K(Written("F10 or Alt"), "open the menus: Arrows move, Enter runs, Esc closes"),
+    K(Of(&[C::SearchMenus]), "search the menus: type a few letters of a command, Enter runs it"),
     K(Written("F1-F7, Ctrl+1-7"), "this list, track editor, song, piano roll, grid, synth, note editor"),
     K(Of(&[C::Mixer]), "the mixer"),
     K(Of(&[C::KitEditor]), "the kit editor"),

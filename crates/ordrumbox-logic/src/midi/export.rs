@@ -1,4 +1,4 @@
-//! A pattern as a Standard MIDI File: type 1,
+//! A pattern as a Standard MIDI File (a song: `song_export.rs`): type 1,
 //! 96 ticks per quarter note, a tempo track then one track per instrument,
 //! the notes the pattern engine plays (loops, every/pos, retriggers,
 //! arpeggios, euclidean fills), loop after loop.
@@ -35,7 +35,7 @@ use super::smf::encode_vlq;
 /// Ticks per quarter note: the division of the file's header.
 pub const PPQN: u16 = 96;
 /// File ticks per pattern tick.
-const MIDI_RATIO: f64 = PPQN as f64 / TICK as f64;
+pub(super) const MIDI_RATIO: f64 = PPQN as f64 / TICK as f64;
 /// The channels left to melodic instruments: all 16 but the drums'.
 const MELODIC_CHANNELS: [u8; 15] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15];
 /// Bass Drum 1.
@@ -80,7 +80,7 @@ fn track_chunk(mut events: Vec<u8>) -> Vec<u8> {
 
 /// Where a track name plays.
 #[derive(Debug, Clone, Copy)]
-struct Target {
+pub(super) struct Target {
     note: f64,
     channel: u8,
     program: Option<u8>,
@@ -130,7 +130,7 @@ fn assign(names: &[&str], roots: &[(String, f64)]) -> Vec<(String, Target)> {
 /// A note as written: its tick, how long it lasts in ticks, its key and
 /// velocity bytes.
 #[derive(Debug, Clone, Copy)]
-struct NoteEvent {
+pub(super) struct NoteEvent {
     tick: f64,
     length_ticks: f64,
     key: u8,
@@ -184,7 +184,7 @@ fn instrument_track(name: &str, target: Target, mut events: Vec<NoteEvent>) -> V
 /// The MIDI note `hit` of `track` plays at pattern tick `tick` (`midi_tick`
 /// in the file), keyed for `target`; `None` for a silent one, since a note-on
 /// at velocity 0 is a note-off.
-fn note_event(hit: &Hit, track: &Track, target: &Target, tick: u32, midi_tick: f64) -> Option<NoteEvent> {
+pub(super) fn note_event(hit: &Hit, track: &Track, target: &Target, tick: u32, midi_tick: f64) -> Option<NoteEvent> {
     let mut velocity = hit.velocity;
     if let Some(l) = &track.volume_lfo {
         velocity = clamp(velocity * lfo::value(l, f64::from(tick)), 0.0, 1.0);
@@ -215,6 +215,43 @@ fn signature_beats(beat_count: i32) -> u8 {
     u8::try_from(measure).unwrap_or(u8::MAX)
 }
 
+/// A track of the file: its name, where it plays, its notes.
+pub(super) type NamedTrack = (String, Target, Vec<NoteEvent>);
+
+/// A track without notes yet for each of `names`, once, with where it plays
+/// ([`assign`]).
+pub(super) fn empty_tracks(names: &[&str], roots: &[(String, f64)]) -> Vec<NamedTrack> {
+    assign(names, roots).into_iter().map(|(name, target)| (name, target, Vec::new())).collect()
+}
+
+/// The file of `tracks`, those without a note left out, under the tempo
+/// track: named `title`, at `bpm`, in measures of `measure_beats` beats.
+pub(super) fn file(title: &str, bpm: f64, measure_beats: u8, tracks: Vec<NamedTrack>) -> Vec<u8> {
+    let chunks: Vec<Vec<u8>> = tracks
+        .into_iter()
+        .filter(|(_, _, events)| !events.is_empty())
+        .map(|(name, target, events)| instrument_track(&name, target, events))
+        .collect();
+
+    // Format 1, the track count, the PPQN.
+    let mut header = vec![0x00, 0x01];
+    header.extend(u16::try_from(1 + chunks.len()).unwrap_or(u16::MAX).to_be_bytes());
+    header.extend(PPQN.to_be_bytes());
+    let mut bytes = chunk(b"MThd", &header);
+    // Microseconds per beat, on the 24 bits of the tempo event (NaN is 0).
+    let us = (60_000_000.0 / bpm).round().clamp(0.0, MAX_TEMPO_US) as u32;
+    // The signature: beats a measure, a quarter note a beat, 24 clocks a beat, 8 32nds a quarter.
+    let mut tempo = meta(0, META_TIME_SIGNATURE, &[measure_beats, 0x02, 0x18, 0x08]);
+    tempo.extend(meta(0, META_TEMPO, &us.to_be_bytes()[1..]));
+    tempo.extend(meta(0, META_TRACK_NAME, title.as_bytes()));
+    tempo.extend(meta(0, META_TEXT, SIGNATURE.as_bytes()));
+    bytes.extend(track_chunk(tempo));
+    for chunk in chunks {
+        bytes.extend(chunk);
+    }
+    bytes
+}
+
 /// Pattern `pattern` played `loops` times at `bpm` (the library's tempo).
 /// `roots` are the samples' root notes (key, MIDI note); `rng` and `scales`
 /// feed the pattern engine as when it plays. `before_pass` is called on the
@@ -233,8 +270,7 @@ pub fn export(
     let any_solo = pattern.tracks.iter().any(|t| t.solo);
     let plays = |t: &Track| if any_solo { t.solo } else { !t.mute };
     let names: Vec<&str> = pattern.tracks.iter().filter(|t| plays(t)).map(|t| t.name.as_str()).collect();
-    let mut tracks: Vec<(String, Target, Vec<NoteEvent>)> =
-        assign(&names, roots).into_iter().map(|(name, target)| (name, target, Vec::new())).collect();
+    let mut tracks = empty_tracks(&names, roots);
 
     let mut played = pattern.clone();
     for pass in 0..loops {
@@ -253,29 +289,7 @@ pub fn export(
         }
     }
 
-    let chunks: Vec<Vec<u8>> = tracks
-        .into_iter()
-        .filter(|(_, _, events)| !events.is_empty())
-        .map(|(name, target, events)| instrument_track(&name, target, events))
-        .collect();
-
-    // Format 1, the track count, the PPQN.
-    let mut header = vec![0x00, 0x01];
-    header.extend(u16::try_from(1 + chunks.len()).unwrap_or(u16::MAX).to_be_bytes());
-    header.extend(PPQN.to_be_bytes());
-    let mut bytes = chunk(b"MThd", &header);
-    // Microseconds per beat, on the 24 bits of the tempo event (NaN is 0).
-    let us = (60_000_000.0 / bpm).round().clamp(0.0, MAX_TEMPO_US) as u32;
-    // The signature: beats a measure, a quarter note a beat, 24 clocks a beat, 8 32nds a quarter.
-    let mut tempo = meta(0, META_TIME_SIGNATURE, &[signature_beats(pattern.beat_count()), 0x02, 0x18, 0x08]);
-    tempo.extend(meta(0, META_TEMPO, &us.to_be_bytes()[1..]));
-    tempo.extend(meta(0, META_TRACK_NAME, pattern.display_name().as_bytes()));
-    tempo.extend(meta(0, META_TEXT, SIGNATURE.as_bytes()));
-    bytes.extend(track_chunk(tempo));
-    for chunk in chunks {
-        bytes.extend(chunk);
-    }
-    bytes
+    file(pattern.display_name(), bpm, signature_beats(pattern.beat_count()), tracks)
 }
 
 #[cfg(test)]

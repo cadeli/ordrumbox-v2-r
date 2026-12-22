@@ -184,7 +184,7 @@ editor and the kit editor shown or hidden as you left them. It is written to <co
 </figure>
 <p>The window always keeps the same parts, whatever is being edited:</p>
 <pre class="layout">┌──────────────────────────────────────────────────────────────┐
-│ Menu bar: File Edit View Pattern Generate Play Song Kit Help │ saved
+│ Menu bar: File Edit View Pattern … Kit Help · Search · saved │
 ├──────────────────────────────────────────────────────────────┤
 │ Header: logo · PLAY · PATTERN · SPECTRUM · KIT · VIEW        │
 ├─────────────────────────────────────────────┬────────────────┤
@@ -292,6 +292,10 @@ commands show a box (filled when on). Click a title, or press <kbd>F10</kbd> or 
 use <kbd>←</kbd> <kbd>→</kbd> between menus, <kbd>↑</kbd> <kbd>↓</kbd> between items, <kbd>Enter</kbd> to run,
 <kbd>Esc</kbd> to close. Commands ending in "..." ask for a name, a file or a folder. The save status
 (<a href="#getting-started">section 1</a>) shows at the right end of the bar.</p>
+<p><strong>Search</strong>, after the last title (or <kbd>Ctrl</kbd>+<kbd>F</kbd>), finds a command by a few letters
+of its name or of its menu's, in any order: <code>export</code>, <code>quantize</code>, <code>new pat</code>. The
+commands found are listed with their menu and their shortcut, those that cannot run greyed out;
+<kbd>↑</kbd> <kbd>↓</kbd> choose, <kbd>Enter</kbd> or a click runs, <kbd>Esc</kbd> closes.</p>
 
 <h3>File</h3>
 <table>
@@ -315,6 +319,7 @@ use <kbd>←</kbd> <kbd>→</kbd> between menus, <kbd>↑</kbd> <kbd>↓</kbd> b
 <tr><td>Export pattern as MIDI...</td><td><kbd>Ctrl</kbd>+<kbd>M</kbd> (macOS: <kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd>)</td><td>Write the pattern as a type 1 MIDI file, as many loops as chosen (1 to 64).</td></tr>
 <tr><td>Export pattern as WAV...</td><td><kbd>Ctrl</kbd>+<kbd>E</kbd></td><td>Render the pattern to a 16-bit 44.1 kHz WAV, as many loops as chosen (1 to 64).</td></tr>
 <tr><td>Export song as WAV...</td><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd></td><td>Render the whole selected song to WAV.</td></tr>
+<tr><td>Export song as MIDI...</td><td></td><td>Write the whole selected song as a type 1 MIDI file, one track per instrument (<a href="#files">see Files</a>).</td></tr>
 <tr><td>Export pattern stems...</td><td></td><td>Write a folder <code>ordrumbox-&lt;name&gt;-stems</code> in the folder you pick, with one WAV per track (<code>01-KICK.wav</code>, <code>02-SNARE.wav</code>...), all as long as the pattern. Each track comes as its strip leaves it (volume, pan, filter, effects), before the master bus; a track with no sound is left out.</td></tr>
 <tr><td>Export song stems...</td><td></td><td>The same for the whole selected song: a track is the one at that position in each pattern played.</td></tr>
 <tr><td>Back up user data...</td><td></td><td>Copy all your files to a folder <code>orDrumbox-backup-&lt;date&gt;-&lt;time&gt;</code> (UTC).</td></tr>
@@ -436,6 +441,7 @@ use <kbd>←</kbd> <kbd>→</kbd> between menus, <kbd>↑</kbd> <kbd>↓</kbd> b
 <tr><td>New song...</td><td></td><td>Add a song.</td></tr>
 <tr><td>Remove song</td><td></td><td>Remove the selected song.</td></tr>
 <tr><td>Previous / Next song</td><td><kbd>Shift</kbd>+<kbd>[</kbd> <kbd>Shift</kbd>+<kbd>]</kbd></td><td>Select another song.</td></tr>
+<tr><td>Swap two parts, Surprise break, Build a bigger finish</td><td></td><td>Shake the song up, one undo step each: the <strong>SWAP</strong>, <strong>BREAK</strong> and <strong>FINISH</strong> buttons of the <a href="#song">song panel</a>.</td></tr>
 </table>
 
 <h3>Kit</h3>
@@ -462,6 +468,7 @@ slip off the play keys changes nothing; pressed alone, they say so on the status
 <h3>Help</h3>
 <table>
 <tr><th>Command</th><th>Shortcut</th><th>What it does</th></tr>
+<tr><td>Search the menus...</td><td><kbd>Ctrl</kbd>+<kbd>F</kbd></td><td>Find a command by typing a few letters of it (above).</td></tr>
 <tr><td>Keyboard shortcuts</td><td><kbd>F1</kbd></td><td>The list of every key.</td></tr>
 <tr><td>About orDrumbox</td><td></td><td>The build and the paths in use (library, user data, exports, assets).</td></tr>
 <tr><td>User manual...</td><td></td><td>Open this manual on the web site.</td></tr>
@@ -918,7 +925,7 @@ on a timeline of measures.</p>
       (<a href="#automation">see Automation lanes</a>). The track editor is folded in this panel until <kbd>F2</kbd> shows it. Each row has <strong>M</strong> and <strong>S</strong> beside its name, to mute or solo it in this song (saved with it, and heard in its exports). Clips of a row that lie over each other are marked in red.</li>
   <li><strong>Energy hills</strong> (over the ruler): one hill per clip, as high as the clip is intense. Pulled up, that part
       plays louder, with light hits added between the others; pulled down, it plays softer and darker, its weakest hits
-      gone. Only that part changes, never the pattern, in playback and in the song's WAV exports. A hill not touched plays as
+      gone. Only that part changes, never the pattern, in playback and in the song's WAV and MIDI exports. A hill not touched plays as
       written.</li>
   <li><strong>Description strip</strong> (under the grid): the song's description (click to edit). The project's
       name, description, save, open, export and import are in the <strong>File</strong> menu.</li>
@@ -946,8 +953,11 @@ too). In the song panel the <strong>Edit</strong> menu acts on the clips, and th
 <tr><td>ZOOM -, ZOOM +</td><td>Show more or fewer measures.</td></tr>
 <tr><td>FIT</td><td>Zoom so that the whole song shows, with a few measures after it.</td></tr>
 <tr><td>RESUME</td><td>Play again every automation lane a control took back.</td></tr>
-<tr><td>WAV, STEMS</td><td>Export the song, whole or one file per track.</td></tr>
+<tr><td>WAV, STEMS, MIDI</td><td>Export the song: whole, one WAV per track, or as a MIDI file.</td></tr>
 <tr><td>+ MEAS, - MEAS</td><td>Insert an empty measure at the playhead, or delete that measure; clips and automation move together.</td></tr>
+<tr><td>SWAP</td><td>Shake it up: two different parts of the song, picked at random, trade places with their automation. The first and the last part stay when others can swap.</td></tr>
+<tr><td>BREAK</td><td>Shake it up: the end of a part picked at random (one measure, two when the part is long) falls to the calmest energy, just before the next part.</td></tr>
+<tr><td>FINISH</td><td>Shake it up: the last measures (eight at most, half of the song at most) climb step by step to the wildest energy.</td></tr>
 </table>
 
 <h3>Mouse</h3>
@@ -1451,6 +1461,7 @@ chord lines hold through the section. These lines are saved but are not undo ste
 <table>
 <tr><th>What</th><th>Command</th><th>Format</th></tr>
 <tr><td>Pattern as JSON</td><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd></td><td><code>ordrumbox-&lt;name&gt;.json</code></td></tr>
+<tr><td>Song as MIDI</td><td></td><td>The whole song once, type 1, in 4/4 at the song's tempo, one track per instrument name whatever the pattern. It holds the notes the song plays: the clips' energy, the rows and tracks muted or soloed, and the mute, solo, transpose and probability lanes. The lanes of the sound (volume, pan, filter, sends) and the groove are not in it.</td></tr>
 <tr><td>Pattern as MIDI</td><td><kbd>Ctrl</kbd>+<kbd>M</kbd> (macOS: <kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd>)</td><td>Type 1, 96 PPQN; drums on channel 10 at their GM keys, melodic instruments on their own channels at the sample's root note.</td></tr>
 <tr><td>Pattern as WAV</td><td><kbd>Ctrl</kbd>+<kbd>E</kbd></td><td>16-bit, 44.1 kHz, the pattern once, no tail.</td></tr>
 <tr><td>Song as WAV</td><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd></td><td>The whole selected song.</td></tr>
@@ -1555,6 +1566,7 @@ two rows that play, read by their place: <kbd>1</kbd>–<kbd>9</kbd> (mute, <kbd
 <tr><td><kbd>Ctrl</kbd>+<kbd>S</kbd></td><td>Save the library now (<kbd>Shift</kbd>: export the pattern as JSON)</td></tr>
 <tr><td><kbd>Ctrl</kbd>+<kbd>E</kbd></td><td>Export the pattern to WAV (<kbd>Shift</kbd>: the song)</td></tr>
 <tr><td><kbd>Ctrl</kbd>+<kbd>M</kbd> (macOS: <kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd>)</td><td>Export the pattern to MIDI</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>F</kbd></td><td>Search the menus</td></tr>
 <tr><td><kbd>Ctrl</kbd>+<kbd>O</kbd></td><td>Load a saved song</td></tr>
 <tr><td><kbd>Ctrl</kbd>+<kbd>K</kbd></td><td>Kit editor open / close</td></tr>
 <tr><td><kbd>Ctrl</kbd>+<kbd>=</kbd>, <kbd>Ctrl</kbd>+<kbd>-</kbd>, <kbd>Ctrl</kbd>+<kbd>0</kbd></td><td>Zoom in, zoom out, the display's size</td></tr>

@@ -3,6 +3,7 @@
 use super::super::session_files::SYNTHS_FILE_NAME;
 use super::super::{OverlayKey, Session};
 use super::{RATE, demo_session, draw, run};
+use crate::file_request::FileKind;
 use crate::menu::Command;
 use crate::panel::Step;
 use crate::picker::Export;
@@ -11,7 +12,7 @@ use crate::session::WavDrop;
 use crate::store;
 use crate::synth_bar::SynthButton;
 use crate::view::NoticeButton;
-use ordrumbox_core::json;
+use ordrumbox_core::{Library, json};
 use ordrumbox_dsp::SampleBuffer;
 use ordrumbox_engine::{AudioSide, SynthPresets, wav};
 use ordrumbox_test_support::scratch_dir;
@@ -323,5 +324,25 @@ fn native_dialogs_replace_the_picker_and_a_save_names_the_file_itself() {
     s.write_midi(s.pattern_index, 1, &one_loop).unwrap();
     let size = |p: &std::path::Path| std::fs::metadata(p).unwrap().len();
     assert!(size(&path) > size(&one_loop), "two loops are longer than one");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_song_is_exported_as_midi_and_one_without_a_clip_is_refused() {
+    let dir = scratch_dir("song-midi");
+    let library = r#"{"songs":[{"id":"s1","name":"s","clips":[{"pattern":"b","startMeasure":0,"measureCount":2}]},
+        {"id":"s2","name":"empty"}],"patterns":[{"name":"b","tracks":[{"name":"KICK","notes":[{"beat":0}]}]}]}"#;
+    let mut s = Session::for_tests(Library::parse(library).unwrap().0);
+    s.use_native_dialogs();
+    s.run(Command::ExportSongMidi);
+    let request = s.take_file_request().unwrap();
+    assert_eq!(request.kind(), &FileKind::Save("ordrumbox-song-s1.mid".into()));
+    let path = dir.join("song.mid");
+    s.file_chosen(&request, Some(path.clone()));
+    assert!(s.message.starts_with("exported "), "{}", s.message);
+    assert!(std::fs::read(&path).unwrap().starts_with(b"MThd"));
+    let refused = s.write_song_midi(1, &dir.join("empty.mid")).unwrap_err();
+    assert!(refused.contains("no playable clip"), "{refused}");
+    assert!(!dir.join("empty.mid").exists());
     std::fs::remove_dir_all(&dir).unwrap();
 }

@@ -1,5 +1,7 @@
 //! A lane's points moved along it, as measures of the song are inserted,
-//! deleted or repeated (`song/arrange.rs`).
+//! deleted, repeated or swapped (`song/arrange.rs`).
+
+use std::ops::Range;
 
 use super::{AutomationLane, AutomationPoint};
 
@@ -29,12 +31,34 @@ impl AutomationLane {
     pub(crate) fn copy_steps(&mut self, source: &Self, from: u32, end: u32, to: u32) {
         let stop = to.saturating_add(end - from);
         self.points.retain(|point| point.step < to || point.step > stop);
-        self.set_point(to, source.value_at(from));
-        for point in source.points.iter().filter(|point| point.step > from && point.step < end) {
-            self.set_point(to.saturating_add(point.step - from), point.value);
-        }
+        self.set_steps(source, from..end, to);
         self.set_point(stop, source.value_at(end));
         self.drop_repeats();
+    }
+
+    /// What the lane sets over `first` and over `second`, after it, in each
+    /// other's place; what it sets between stays between.
+    pub(crate) fn swap_steps(&mut self, first: Range<u32>, second: Range<u32>) {
+        let before = self.clone();
+        let between = first.start + (second.end - second.start);
+        let last = between + (second.start - first.end);
+        self.points.retain(|point| point.step < first.start || point.step > second.end);
+        self.set_steps(&before, second.clone(), first.start);
+        self.set_steps(&before, first.end..second.start, between);
+        self.set_steps(&before, first, last);
+        self.set_point(second.end, before.value_at(second.end));
+        self.drop_repeats();
+    }
+
+    /// The points that set from step `to` on what `source` sets over `steps`.
+    fn set_steps(&mut self, source: &Self, steps: Range<u32>, to: u32) {
+        if steps.is_empty() {
+            return;
+        }
+        self.set_point(to, source.value_at(steps.start));
+        for point in source.points.iter().filter(|point| point.step > steps.start && point.step < steps.end) {
+            self.set_point(to.saturating_add(point.step - steps.start), point.value);
+        }
     }
 
     /// A point at `step` setting `value`, in place of the one there.

@@ -265,9 +265,16 @@ that play: 1–9 (mute, Shift: solo) and Q–P (hear a track) are read by their 
   **REN** (rename) and **DEL**; the **ARRANGE** card, **LOOP**, **CLEAR** (the loop removed),
   **REWIND**, **FOLLOW** (the view turns its pages with the playhead; scrolling sideways
   while the song plays turns it off), **ZOOM -**, **ZOOM +**, **FIT** (the whole song across
-  the panel), **RESUME** (every lane taken back, played again), **WAV** and **STEMS** (the
-  song exported), **+ MEAS** and **- MEAS** (a measure inserted or deleted at the playhead).
-  Each row has **M** and **S** beside its name, to mute or solo it in this song (saved with
+  the panel), **RESUME** (every lane taken back, played again), **WAV**, **STEMS** and
+  **MIDI** (the song exported), **+ MEAS** and **- MEAS** (a measure inserted or deleted at the
+  playhead).
+- **Shake it up**, in the same card (and the **Song** menu), for a song that sounds too tidy:
+  **SWAP** makes two different parts trade places (the first and the last stay when others can),
+  **BREAK** drops the end of a part to its calmest just before the next one, **FINISH** makes the
+  last measures climb to the wildest energy. SWAP and BREAK pick at random: undo (**Ctrl + Z**)
+  and click again for another. The patterns are never changed, only the song.
+- **The rows of the song panel**:
+  each row has **M** and **S** beside its name, to mute or solo it in this song (saved with
   it, and heard in its exports). Clips of a row that lie over each other are marked red
   where they do. The track editor is folded in the song panel until **F2** shows it.
 - **The energy hills**, over the song panel's ruler: one hill per clip, as high as the clip
@@ -423,6 +430,10 @@ that play: 1–9 (mute, Shift: solo) and Q–P (hear a track) are read by their 
   short at the top, long at the bottom. The mouse on one plays it, in the pattern while it plays; a click
   puts it on the track (an undo step). **Up**/**Down** go from track to track, **More sounds** shows the
   next ones, **Esc** goes back to the kit
+- **Ctrl F**, or **Search** at the end of the menu bar: type a few letters of what you want to do
+  (`export`, `quantize`, `new pat`), in any order, and every command of the menus that has them is
+  listed with its menu and its key. **Up**/**Down** choose, **Enter** or a click runs it, **Esc**
+  closes. A command that has nothing to act on is greyed out
 - **Alt** plus a menu's first letter opens it; with any other key, **Alt** runs nothing. The tooltips, the
   menus and **F1**'s list show the same keys, **Cmd** for **Ctrl** on macOS
 - **File > Export pattern as WAV** (**Ctrl E**) and **as MIDI** (**Ctrl M**) first ask how
@@ -430,6 +441,10 @@ that play: 1–9 (mute, Shift: solo) and Q–P (hear a track) are read by their 
   the next export, of either. Tracks in Evolve change their line loop after loop in both
   files alike. The MIDI file's measures are the pattern's: 3/4 for a pattern of 3 beats, 5/4
   for 5, 4/4 for 4, 8 or 16
+- **File > Export song as MIDI** (**MIDI** in the song panel): the whole song in one file, one
+  track per instrument, at the song's tempo, in 4/4. It has the notes the song plays, with the
+  energy of each clip, the rows and tracks muted, and the mute, solo, transpose and probability
+  lanes; the lanes of the sound (volume, pan, filter, sends) and the groove are not in it
 - **File > Export pattern stems / Export song stems**: one WAV per track in a folder of its own,
   taken before the master bus; tracks with no sound are left out
 - **Ctrl -** / **Ctrl =**: zoom out / in a quarter at a time (×1, ×1.25, ×1.5… up to ×4,

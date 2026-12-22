@@ -1,14 +1,16 @@
 //! Standard MIDI Files:
-//! reading them, patterns from them, a pattern to one.
+//! reading them, patterns from them, a pattern or a song to one.
 
 use ordrumbox_core::names::normalize_name;
 
 mod export;
 mod import;
 pub mod smf;
+mod song_export;
 
 pub use export::{PPQN, SIGNATURE, export};
 pub use import::{Imported, import};
+pub use song_export::export_song;
 
 /// The extensions of a MIDI file, lowercase, without the dot.
 pub const EXTENSIONS: [&str; 2] = ["mid", "midi"];

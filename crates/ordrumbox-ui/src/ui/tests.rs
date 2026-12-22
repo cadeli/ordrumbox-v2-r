@@ -383,3 +383,20 @@ fn orbit_opens_with_its_key_takes_the_grids_keys_and_escape_leaves_it() {
     ui.key(&press(Key::Escape));
     assert_eq!(views(&ui), (false, 0));
 }
+
+#[test]
+fn ctrl_f_opens_the_search_of_the_menus_which_takes_words() {
+    let mut ui = one_track_ui();
+    ui.session.set_size((1100, 732, Scale::ONE));
+    ui.session.run(Command::SearchMenus);
+    assert!(ui.session.overlay_open());
+    let mut press = |key, text: &str| {
+        let event = KeyEvent { key, text: Some(text.into()), pressed: true, repeat: false, unmodified: None };
+        ui.key(&event);
+    };
+    for c in "tap t".chars() {
+        press(if c == ' ' { Key::Space } else { Key::Letter(c.to_ascii_uppercase()) }, &c.to_string());
+    }
+    press(Key::Enter, "\r");
+    assert!(!ui.session.overlay_open(), "a space joins the search: Tap tempo is found and run");
+}

@@ -147,6 +147,8 @@ mod session_mcp;
 mod session_mcp_tools;
 #[path = "session_menu_pick.rs"]
 mod session_menu_pick;
+#[path = "session_menu_search.rs"]
+mod session_menu_search;
 #[path = "session_mixer.rs"]
 mod session_mixer;
 #[path = "session_new_demos.rs"]
@@ -244,6 +246,8 @@ mod session_song_loop;
 mod session_song_menu;
 #[path = "session_song_mouse.rs"]
 mod session_song_mouse;
+#[path = "session_song_shake.rs"]
+mod session_song_shake;
 #[path = "session_song_value.rs"]
 mod session_song_value;
 #[cfg(test)]

@@ -231,8 +231,12 @@ const fn song_button_help(button: SongButton) -> Help {
         SongButton::ResumeAutomation => ["Resume automation", "every lane a control took back, played again"],
         SongButton::ExportWav => ["Export WAV", "the song to a WAV file"],
         SongButton::ExportStems => ["Export stems", "one WAV per track of the song"],
+        SongButton::ExportMidi => ["Export MIDI", "the song to a MIDI file, a track per instrument"],
         SongButton::InsertMeasure => ["Insert a measure", "at the playhead; clips and automation move on"],
         SongButton::DeleteMeasure => ["Delete the measure", "at the playhead, with its clips and automation"],
+        SongButton::SwapParts => ["Swap two parts", "two different parts, picked at random, trade places"],
+        SongButton::Break => ["Surprise break", "a part, picked at random, falls calm just before the next one"],
+        SongButton::Finish => ["Build a bigger finish", "the last measures climb to the wildest energy"],
     }
 }
 
@@ -582,10 +586,8 @@ mod tests {
         assert_eq!(Format::Density.text(-1.0), "Form");
         assert_eq!(SongButton::ResumeAutomation.label(), "RESUME");
         let mut labels: Vec<&str> = vec![TrackState::Manual.label(), TrackState::Locked.label()];
-        labels.extend(SongButton::SONG.iter().chain(SongButton::ARRANGE.iter().flatten()).map(|b| b.label()));
-        labels.extend(
-            SongButton::SONG.iter().chain(SongButton::ARRANGE.iter().flatten()).map(|&b| song_button_help(b)[0]),
-        );
+        labels.extend(SongButton::SONG.into_iter().chain(SongButton::arrange()).map(SongButton::label));
+        labels.extend(SongButton::SONG.into_iter().chain(SongButton::arrange()).map(|b| song_button_help(b)[0]));
         for tab in [GenerationTab::Groovy, GenerationTab::Engine, GenerationTab::Compose] {
             labels.extend(title(Id::GenerationTab(tab)));
         }

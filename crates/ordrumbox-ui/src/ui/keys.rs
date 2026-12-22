@@ -75,6 +75,7 @@ fn control_shortcut(code: Key, shift: bool) -> Option<Command> {
         Key::Letter('T') => C::AddTrack,
         Key::Backspace | Key::Delete => C::RemoveTrack,
         Key::Letter('G') => C::NextGrid,
+        Key::Letter('F') => C::SearchMenus,
         // The zoom of everywhere else, the keypad's keys included; the
         // pattern length has no key (the menus and the header).
         Key::Minus | Key::NumpadSubtract => C::ZoomOut,

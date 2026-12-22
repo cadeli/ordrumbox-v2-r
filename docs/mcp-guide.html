@@ -316,7 +316,7 @@ play { "song": true }</code></pre>
 <p class="say">Export "First Beat" as WAV and MIDI files of 4 loops, and the song "Demo song" as WAV.</p>
 <pre><code>exportPatternWav     { "patternName": "First Beat", "loopCount": 4 }
 exportPatternMidi    { "patternName": "First Beat", "loopCount": 4 }
-exportSongWav { "song": "Demo song" }</code></pre>
+exportSongWav        { "song": "Demo song" }</code></pre>
 <p>The files go to the <code>exports</code> folder of your user data folder (see the
 <a href="user-manual.html#getting-started">user manual of the downloadable version, section 1</a>); the assistant tells you their full path.</p>
 </div>
@@ -405,7 +405,7 @@ undo history. <code>redo</code> brings a change back.</p>
     <td><code>play</code>, <code>stop</code>, <code>getPlaybackState</code></td></tr>
 <tr><td>Files</td><td>export WAV (the mix or each track apart), MIDI or JSON, import a MIDI file</td>
     <td><code>exportPatternWav</code>, <code>exportPatternMidi</code>, <code>savePatternToJson</code>,
-        <code>exportSongWav</code>, <code>exportPatternStems</code>, <code>exportSongStems</code>,
+        <code>exportSongWav</code>, <code>exportSongMidi</code>, <code>exportPatternStems</code>, <code>exportSongStems</code>,
         <code>importMidi</code></td></tr>
 <tr><td>Master and history</td><td>adjust the master bus and the shared echo and reverb returns, undo, redo</td>
     <td><code>getMaster</code>, <code>setMaster</code>, <code>getReturns</code>, <code>setReturns</code>, <code>undo</code>, <code>redo</code></td></tr>

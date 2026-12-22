@@ -181,6 +181,9 @@ const TOOLS: &str = r#"[
   {"name": "exportSongWav", "description": "Renders a song whole to a WAV file in the exports folder of the user data folder (as File > Export song as WAV).",
    "inputSchema": {"type": "object", "properties": {
      "song": {"type": ["string", "integer"], "description": "Song name or index (default: the selected one)"}}}},
+  {"name": "exportSongMidi", "description": "Exports a song whole, once from its start to its end, as a MIDI file to the exports folder of the user data folder (as File > Export song as MIDI): a track per instrument name, the clips' energy and the mute, solo, transpose and probability lanes followed; the lanes of the sound are not.",
+   "inputSchema": {"type": "object", "properties": {
+     "song": {"type": ["string", "integer"], "description": "Song name or index (default: the selected one)"}}}},
   {"name": "exportSongStems", "description": "Renders each track of a song whole to a WAV file of its own, in a folder of the exports folder of the user data folder (as File > Export song stems). Tracks are taken before the master bus; silent ones are left out.",
    "inputSchema": {"type": "object", "properties": {
      "song": {"type": ["string", "integer"], "description": "Song name or index (default: the selected one)"}}}},
@@ -465,7 +468,7 @@ mod tests {
     fn the_tool_list_parses_with_the_settings() {
         let tools = tools();
         let tools = tools.as_array().unwrap();
-        assert_eq!(tools.len(), 78);
+        assert_eq!(tools.len(), 79);
         let groove = tools.iter().find(|t| t.get("name").and_then(Value::as_str) == Some("setPatternGroove")).unwrap();
         let names = groove.get("inputSchema").unwrap().get("properties").unwrap().get("groove").unwrap();
         assert_eq!(

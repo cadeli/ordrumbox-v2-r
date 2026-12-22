@@ -6,8 +6,8 @@
 
 use std::borrow::Cow;
 
-use ordrumbox_core::automation::{AutomationLane, AutomationTarget, lanes_value_at};
-use ordrumbox_core::{Groove, Hit, Pattern, Rng, Track};
+use crate::automation::{AutomationLane, AutomationTarget, lanes_value_at};
+use crate::{Groove, Hit, Pattern, Rng, Track};
 
 /// The steps of a swing pair: the grid a groove lane swings a straight track on.
 const SWING_PAIR: i32 = 2;
@@ -15,7 +15,8 @@ const SWING_PAIR: i32 = 2;
 /// `pattern` as a song with `lanes` expands it: a track with a probability
 /// lane plays every note its own probability would, the lane then deciding
 /// note by note ([`NoteLanes::plays`]); as it is without one.
-pub(super) fn lane_pattern<'a>(lanes: &[AutomationLane], pattern: &'a Pattern) -> Cow<'a, Pattern> {
+#[must_use]
+pub fn lane_pattern<'a>(lanes: &[AutomationLane], pattern: &'a Pattern) -> Cow<'a, Pattern> {
     let has_lane = |track: &Track| has_probability_lane(lanes, track);
     if !pattern.tracks.iter().any(has_lane) {
         return Cow::Borrowed(pattern);
@@ -36,7 +37,7 @@ fn has_probability_lane(lanes: &[AutomationLane], track: &Track) -> bool {
 
 /// What the lanes set on a note of a track at a step, in their controls' units.
 #[derive(Debug, Clone, Copy)]
-pub(super) struct NoteLanes {
+pub struct NoteLanes {
     transpose: Option<f64>,
     /// The chance it plays: the lane's, or the track's where it sets
     /// nothing; `None` when the track has no probability lane.
@@ -47,7 +48,8 @@ pub(super) struct NoteLanes {
 
 impl NoteLanes {
     /// The lanes of `lanes` for `track`, at `step` of the song.
-    pub(super) fn at(lanes: &[AutomationLane], track: &Track, step: u32) -> Self {
+    #[must_use]
+    pub fn at(lanes: &[AutomationLane], track: &Track, step: u32) -> Self {
         let value = |target: AutomationTarget| {
             lanes_value_at(lanes, &track.name, target, step).map(|value| target.to_control(value))
         };
@@ -61,26 +63,33 @@ impl NoteLanes {
     }
 
     /// Whether the note plays: drawn from `rng` with a probability lane, sure without one.
-    pub(super) fn plays(&self, rng: &mut Rng) -> bool {
+    pub fn plays(&self, rng: &mut Rng) -> bool {
         self.probability.is_none_or(|probability| rng.chance(probability))
     }
 
     /// `note` of `track` with the lanes' transpose in place of the track's and
     /// the velocity the groove it plays (`groove`, at its amount) gives its
     /// step at the lane's amount.
-    pub(super) fn apply(&self, note: &Hit, track: &Track, (groove, amount): (&Groove, f64)) -> Hit {
+    #[must_use]
+    pub fn apply(&self, note: &Hit, track: &Track, (groove, amount): (&Groove, f64)) -> Hit {
         let mut note = note.grooved(groove, self.groove.unwrap_or(amount));
-        if let Some(transpose) = self.transpose {
-            note.pitch += transpose - track.transpose;
-        }
+        note.pitch += self.added_semitones(track);
         note
+    }
+
+    /// What the lanes' transpose adds to a pitch that `track`'s own is added
+    /// to: the one takes the place of the other.
+    #[must_use]
+    pub fn added_semitones(&self, track: &Track) -> f64 {
+        self.transpose.map_or(0.0, |transpose| transpose - track.transpose)
     }
 
     /// How late `note` plays, in beats, its track playing `groove` at its
     /// amount (its own or its pattern's). The lane's value is a groove
     /// amount: the groove at that amount, or a swing in pairs of steps when
     /// the groove is straight; without a lane, the groove's own amount.
-    pub(super) fn groove_beats(&self, note: &Hit, (groove, own_amount): (&Groove, f64)) -> f64 {
+    #[must_use]
+    pub fn groove_beats(&self, note: &Hit, (groove, own_amount): (&Groove, f64)) -> f64 {
         match self.groove {
             Some(amount) if groove.is_straight() => Groove::swing(SWING_PAIR).timing_beats(note.step, amount),
             amount => groove.timing_beats(note.step, amount.unwrap_or(own_amount)),
@@ -91,7 +100,7 @@ impl NoteLanes {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ordrumbox_core::{AutomationStroke, Groove};
+    use crate::AutomationStroke;
 
     fn lane(instrument: &str, target: AutomationTarget, from: u32, value: f64) -> AutomationLane {
         let mut lane = AutomationLane::new(instrument, target);

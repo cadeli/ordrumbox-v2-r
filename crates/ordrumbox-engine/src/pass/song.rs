@@ -7,6 +7,7 @@ use std::collections::HashMap;
 use ordrumbox_core::automation;
 use ordrumbox_core::pattern::pattern_index;
 use ordrumbox_core::song::energy::shape_hits;
+use ordrumbox_core::song::note_lanes::{NoteLanes, lane_pattern};
 use ordrumbox_core::song::playing_bpm;
 use ordrumbox_core::{Hit, Hits, Pattern, Rng, Scales, Song, expand_hits};
 use ordrumbox_dsp::SynthPatch;
@@ -15,7 +16,7 @@ use super::keymap::key_strips;
 use super::song_strips::{Span, settings_and_lfos};
 use super::{
     Event, Pass, PassContext, SONG_PASS_TICKS, Voice, event_for, frames_per_tick, groove_ticks, lfo_semitones,
-    midi_note, note_frame, pass_frames, root_key, song_notes, sound_for,
+    midi_note, note_frame, pass_frames, root_key, sound_for,
 };
 use crate::assign::TrackSound;
 use crate::kit::SampleBank;
@@ -122,7 +123,7 @@ pub fn build_song_pass_at(
             let p = source.pattern_index;
             let pattern = &context.patterns[p];
             let flat = cache.entry((source.clip_index, source.loop_index)).or_insert_with(|| {
-                let pattern = song_notes::lane_pattern(&song.automations, pattern);
+                let pattern = lane_pattern(&song.automations, pattern);
                 let pass = u32::try_from(source.loop_index).unwrap_or(u32::MAX);
                 let mut hits = expand_hits(&pattern, pass, rng, context.scales);
                 shape_hits(&mut hits, &pattern, song.clips[source.clip_index].energy);
@@ -206,7 +207,7 @@ impl SongPassParts<'_> {
                 continue;
             };
             let track = &pattern.tracks[note.track];
-            let lanes = song_notes::NoteLanes::at(&self.song.automations, track, step);
+            let lanes = NoteLanes::at(&self.song.automations, track, step);
             if !lanes.plays(rng) {
                 continue;
             }

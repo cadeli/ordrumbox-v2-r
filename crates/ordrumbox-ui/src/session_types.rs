@@ -119,6 +119,7 @@ pub enum OverlayKey {
     Side(Step),
     /// Home / End.
     Edge(Edge),
+    /// A character typed.
     Letter(char),
 }
 

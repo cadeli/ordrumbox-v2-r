@@ -1,9 +1,12 @@
 //! A song copied whole, its measures inserted, deleted and repeated, a clip
-//! split and a row muted or soloed, each one undo step.
+//! split, a row muted or soloed, and the song shaken up (two parts swapped, a
+//! break, a bigger finish), each one undo step.
+
+use std::ops::Range;
 
 use ordrumbox_core::song::free_song_id;
 use ordrumbox_core::song::shown_measure;
-use ordrumbox_core::{Song, Switch};
+use ordrumbox_core::{Rng, Song, Switch};
 
 use super::{Editor, follow_content};
 
@@ -63,6 +66,36 @@ impl Editor {
         true
     }
 
+    /// Two parts of song `song` swapped ([`Song::swap_parts`]): the measures
+    /// they were at, if there were two to swap.
+    pub fn swap_song_parts(&mut self, song: Option<usize>, rng: &mut Rng) -> Option<[Range<u32>; 2]> {
+        self.shake_song(song, "Swap two parts", |song| song.swap_parts(rng))
+    }
+
+    /// A break in song `song` ([`Song::surprise_break`]): its measures, if
+    /// there was room for one.
+    pub fn add_song_break(&mut self, song: Option<usize>, rng: &mut Rng) -> Option<Range<u32>> {
+        self.shake_song(song, "Surprise break", |song| song.surprise_break(rng))
+    }
+
+    /// The end of song `song` made to climb ([`Song::build_finish`]): the
+    /// measures that do, if that changed them.
+    pub fn build_song_finish(&mut self, song: Option<usize>) -> Option<Range<u32>> {
+        self.shake_song(song, "Build a bigger finish", Song::build_finish)
+    }
+
+    /// `shake` run on song `song`; where it changed it.
+    fn shake_song<T>(
+        &mut self,
+        song: Option<usize>,
+        description: &str,
+        shake: impl FnOnce(&mut Song) -> Option<T>,
+    ) -> Option<T> {
+        let mut place = None;
+        self.arrange_song(song, description.to_owned(), |song| place = shake(song));
+        place
+    }
+
     /// `edit` of song `song`'s clips or measures, its loop then at the end of
     /// its last clip; whether it changed the song.
     fn arrange_song(&mut self, song: Option<usize>, description: String, edit: impl FnOnce(&mut Song)) -> bool {
@@ -104,6 +137,19 @@ mod tests {
         e.undo();
         e.undo();
         assert_eq!(e.library().songs.len(), 1);
+    }
+
+    #[test]
+    fn a_shake_is_one_undo_step_and_nothing_when_it_finds_nothing() {
+        let mut e = editor();
+        let written = e.library().songs.clone();
+        let mut rng = Rng::new(1);
+        assert_eq!(e.swap_song_parts(None, &mut rng), None, "a single part");
+        assert_eq!(e.history().undo_len(), 0);
+        assert_eq!(e.build_song_finish(None), Some(1..2));
+        assert_eq!(e.history().undo_len(), 1);
+        e.undo();
+        assert_eq!(e.library().songs, written);
     }
 
     #[test]

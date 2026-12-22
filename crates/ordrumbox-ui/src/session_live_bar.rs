@@ -55,8 +55,8 @@ impl Session {
             push_badge(layout, (bar.title_x, bar.text_y), view::SONG_BADGE, Some(theme::ACCENT), s);
             let x = view::after_badge(bar.title_x, view::SONG_BADGE, s);
             layout.items.push(Item::text(x, bar.text_y, view::ARRANGE_TITLE, theme::text(), s));
-            for (id, rect) in SongButton::ARRANGE.as_flattened().iter().zip(bar.arrange.as_flattened()) {
-                layout.items.push(self.arrange_item(*id, *rect));
+            for (id, rect) in SongButton::arrange().zip(bar.arrange) {
+                layout.items.push(self.arrange_item(id, rect));
             }
         } else if is_pattern_mode && let Some(pattern) = self.pattern() {
             self.live_items(layout, pattern, &bar, s);

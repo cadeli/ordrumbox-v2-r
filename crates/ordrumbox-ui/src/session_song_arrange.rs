@@ -33,11 +33,15 @@ impl Session {
             SongButton::ResumeAutomation => self.resume_automation(),
             SongButton::ExportWav => self.run(Command::ExportSongWav),
             SongButton::ExportStems => self.run(Command::ExportSongStems),
+            SongButton::ExportMidi => self.run(Command::ExportSongMidi),
             SongButton::InsertMeasure => self.insert_measure(self.playhead_measure()),
             SongButton::DeleteMeasure => {
                 let measure = self.playhead_measure();
                 self.delete_measures(measure, measure + 1);
             }
+            SongButton::SwapParts => self.swap_song_parts(),
+            SongButton::Break => self.add_song_break(),
+            SongButton::Finish => self.build_song_finish(),
             SongButton::New | SongButton::Duplicate | SongButton::Rename | SongButton::Delete => {}
         }
     }
@@ -193,7 +197,7 @@ impl Session {
 }
 
 /// `measure 3`, `measures 3-6`: measures `first..end`.
-fn measure_span(first: u32, end: u32) -> String {
+pub(super) fn measure_span(first: u32, end: u32) -> String {
     let from = shown_measure(first);
     if end <= first + 1 { format!("measure {from}") } else { format!("measures {from}-{end}") }
 }

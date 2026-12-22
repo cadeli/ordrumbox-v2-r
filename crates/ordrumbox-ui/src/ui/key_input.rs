@@ -211,7 +211,9 @@ impl Ui {
             Key::PageDown => OverlayKey::Move(PAGE),
             Key::Home => OverlayKey::Edge(Edge::Start),
             Key::End => OverlayKey::Edge(Edge::End),
-            _ => match event.text.as_ref().and_then(|t| t.chars().next()).filter(|c| c.is_alphanumeric()) {
+            // Ctrl or Cmd held is a shortcut, not a letter typed.
+            _ if self.modifiers.command() => return false,
+            _ => match event.text.as_ref().and_then(|t| t.chars().next()).filter(|c| !c.is_control()) {
                 Some(c) => OverlayKey::Letter(c),
                 None => return false,
             },

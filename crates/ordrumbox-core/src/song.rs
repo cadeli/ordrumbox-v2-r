@@ -5,7 +5,9 @@
 
 mod arrange;
 pub mod energy;
+pub mod note_lanes;
 mod rows;
+pub mod shake;
 
 use crate::pattern::pattern_index;
 use crate::steps::TICK;

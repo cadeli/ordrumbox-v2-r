@@ -29,6 +29,12 @@ pub enum Command {
     RemoveSong,
     DuplicateSong,
     SongDescription,
+    /// Shake it up: two parts of the song in each other's place.
+    SwapParts,
+    /// Shake it up: a calm moment before a part of the song.
+    SurpriseBreak,
+    /// Shake it up: the end of the song climbs.
+    BiggerFinish,
     RenameProject,
     ProjectDescription,
     SaveProject,
@@ -41,6 +47,7 @@ pub enum Command {
     ImportMidi,
     ExportWav,
     ExportSongWav,
+    ExportSongMidi,
     ExportStems,
     ExportSongStems,
     ExportMidi,
@@ -150,6 +157,8 @@ pub enum Command {
     AutoAssignAll,
     RandomSamples,
     PreviewTrack,
+    /// Ctrl+F: the menus' commands found by typing (`menu/search.rs`).
+    SearchMenus,
     Shortcuts,
     About,
     Manual,
@@ -404,6 +413,8 @@ fn first_runnable(menu: &Menu) -> Option<usize> {
 mod build;
 #[path = "menu/draw.rs"]
 mod draw;
+#[path = "menu/search.rs"]
+pub mod search;
 #[path = "menu/shortcut.rs"]
 mod shortcut;
 pub use build::menus;

@@ -51,6 +51,7 @@ pub enum Export {
     /// Each track of the song as a WAV, in a folder of its own made in the folder picked.
     SongStems,
     PatternMidi,
+    SongMidi,
     PatternJson,
     /// The selected song alone, with its patterns and the synth presets they play.
     Song,
@@ -92,6 +93,7 @@ impl Purpose {
             Self::Export(Export::PatternStems) => "Export pattern stems to folder",
             Self::Export(Export::SongStems) => "Export song stems to folder",
             Self::Export(Export::PatternMidi) => "Export pattern as MIDI to folder",
+            Self::Export(Export::SongMidi) => "Export song as MIDI to folder",
             Self::Export(Export::PatternJson) => "Export pattern as JSON to folder",
             Self::Export(Export::Song) => "Export the selected song to folder",
             Self::Export(Export::Project) => "Save project to folder",

@@ -87,6 +87,7 @@ pub fn written(command: Command) -> Cow<'static, str> {
         C::PreviewTrack => "Q-P",
         C::PreviousSong => "Shift+[",
         C::NextSong => "Shift+]",
+        C::SearchMenus => "Ctrl+F",
         C::Shortcuts => "F1",
         C::PreviousKit => ",",
         C::NextKit => ".",

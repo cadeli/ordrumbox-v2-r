@@ -24,9 +24,9 @@ pub(super) fn separator_height(scale: Scale) -> i32 {
 }
 
 /// From a title's or a row's edge to its text (at scale 1).
-const TEXT_PAD: i32 = 8;
+pub(super) const TEXT_PAD: i32 = 8;
 /// From a row's left edge to its label, past the check mark (at scale 1).
-const LABEL_X: i32 = 18;
+pub(super) const LABEL_X: i32 = 18;
 
 /// Left edge and width of each title in the bar.
 pub(super) fn titles(menus: &[Menu], scale: Scale) -> Vec<(i32, i32)> {
@@ -34,12 +34,21 @@ pub(super) fn titles(menus: &[Menu], scale: Scale) -> Vec<(i32, i32)> {
     menus
         .iter()
         .map(|m| {
-            let w = text_width(m.title, scale) + 16 * scale;
+            let w = text_width(m.title, scale) + 2 * TEXT_PAD * scale;
             let at = (x, w);
             x += w;
             at
         })
         .collect()
+}
+
+/// What the bar's last word opens: the search of the menus.
+const SEARCH_TITLE: &str = "Search";
+
+/// Left edge and width of the word that opens the search, after the titles.
+pub(super) fn search_title(menus: &[Menu], scale: Scale) -> (i32, i32) {
+    let x = titles(menus, scale).last().map_or(TEXT_PAD * scale, |&(x, w)| x + w);
+    (x, text_width(SEARCH_TITLE, scale) + 2 * TEXT_PAD * scale)
 }
 
 /// Where the open menu's panel goes: what its hit test and its drawing share.
@@ -81,6 +90,8 @@ impl MenuPanel {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Spot {
     Title(usize),
+    /// The word that opens the search of the menus.
+    Search,
     /// An item of the open menu.
     Item(usize),
     /// Inside the open panel, but on no item (a separator, the border).
@@ -91,7 +102,9 @@ pub enum Spot {
 pub fn spot_at(menus: &[Menu], open: Option<Open>, scale: Scale, x: i32, y: i32) -> Option<Spot> {
     if (0..bar_height(scale)).contains(&y) {
         let title = titles(menus, scale).iter().position(|&(tx, w)| (tx..tx + w).contains(&x));
-        return Some(title.map_or(Spot::Bar, Spot::Title));
+        let (search_x, search_w) = search_title(menus, scale);
+        let elsewhere = if (search_x..search_x + search_w).contains(&x) { Spot::Search } else { Spot::Bar };
+        return Some(title.map_or(elsewhere, Spot::Title));
     }
     let open = open?;
     let panel = MenuPanel::new(menus, open, scale);
@@ -159,9 +172,10 @@ impl LibraryState {
 pub(super) const LIBRARY_CHARS: i32 = 44;
 
 /// The library's place at the right of the bar: left edge and width, the
-/// same whatever its name and state; empty when the titles leave no room.
+/// same whatever its name and state; empty when the words leave no room.
 pub(super) fn library_field(menus: &[Menu], width: i32, scale: Scale) -> (i32, i32) {
-    let titles_end = titles(menus, scale).last().map_or(0, |&(x, w)| x + w);
+    let (search_x, search_w) = search_title(menus, scale);
+    let titles_end = search_x + search_w;
     let right = width - TEXT_PAD * scale;
     let field = (LIBRARY_CHARS * char_width(scale)).min(right - titles_end - 16 * scale).max(0);
     (right - field, field)
@@ -219,6 +233,8 @@ pub fn draw(canvas: &mut Canvas, menus: &[Menu], open: Option<Open>, scale: Scal
             if is_open { theme::on_accent(ACCENT) } else { theme::text() },
         );
     }
+    let (search_x, _) = search_title(menus, scale);
+    canvas.text(search_x + TEXT_PAD * scale, text_y, SEARCH_TITLE, scale, theme::muted());
     let Some(open) = open else { return };
     let panel = MenuPanel::new(menus, open, scale);
     let Rect { x: px, w: width, .. } = panel.rect;
@@ -260,7 +276,7 @@ fn draw_highlight(canvas: &mut Canvas, r: Rect, scale: Scale) {
 
 /// A command's row: its check box, its label and its shortcut, highlighted
 /// when hovered and greyed out when not enabled.
-fn draw_command(
+pub(super) fn draw_command(
     canvas: &mut Canvas,
     row: Rect,
     (label, shortcut): (&str, &str),

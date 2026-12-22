@@ -23,6 +23,9 @@ use std::time::Instant;
 /// Why an export finds nothing to write.
 pub(super) const NOTHING_TO_EXPORT: &str = "nothing to export";
 
+/// Why a song's export is refused.
+const NO_SONG: &str = "no song in the library";
+
 /// Why a WAV export is refused.
 pub(super) const NOTHING_TO_RENDER: &str = "nothing to render with (no samples loaded)";
 
@@ -38,6 +41,11 @@ pub(super) fn on_pattern(
         next_lines(pattern, number);
         generate::plan_loop(pattern, number, &structure.element(number))
     }
+}
+
+/// Why the export of a song without a clip that plays is refused.
+fn no_playable_clip() -> String {
+    format!("{NOTHING_TO_EXPORT} (no playable clip)")
 }
 
 /// Why there is no synth preset to edit, play or export.
@@ -184,6 +192,9 @@ impl Session {
             Export::PatternStems => self.export_stems(PlayMode::Pattern, path),
             Export::SongStems => self.export_stems(PlayMode::Song, path),
             Export::PatternMidi => self.export_midi(path),
+            Export::SongMidi => {
+                self.message = self.write_song_midi(self.editor.selected_song(), path).unwrap_or_else(|e| e);
+            }
             Export::PatternJson => self.export_pattern_json(path),
             Export::Song => self.export_song(path),
             Export::Project => self.save_project_as(path),
@@ -269,7 +280,7 @@ impl Session {
         let rendered = match source {
             WavSource::Song(index) => {
                 if library.songs.get(index).is_none() {
-                    return Err("no song in the library".into());
+                    return Err(NO_SONG.into());
                 }
                 offline::render_song(library, index, setup)
             }
@@ -277,7 +288,7 @@ impl Session {
                 offline::render_pattern(library, index, loop_count, setup, Some(&mut on_pattern(next_lines)))
             }),
         };
-        let (left, right) = rendered.ok_or_else(|| format!("{NOTHING_TO_EXPORT} (no playable clip)"))?;
+        let (left, right) = rendered.ok_or_else(no_playable_clip)?;
         let bytes =
             wav::encode(&left, &right, setup.sample_rate).map_err(|e| store::failed("not exported", path, e))?;
         store::write_atomic(path, bytes).map_err(|e| store::failed("not exported", path, e))?;
@@ -329,6 +340,18 @@ impl Session {
                 next_lines,
             )
         });
+        store::write_atomic(path, &bytes).map_err(|e| store::failed("not exported", path, e))?;
+        Ok(format!("exported {} ({} bytes)", path.display(), bytes.len()))
+    }
+
+    /// Song `s`, once from its start to its end, as a MIDI file at `path`;
+    /// what was written.
+    pub(super) fn write_song_midi(&self, s: usize, path: &Path) -> Result<String, String> {
+        let library = self.editor.library();
+        let song = library.songs.get(s).ok_or(NO_SONG)?;
+        let seed = self.render.as_ref().map_or(EXPORT_SEED, |setup| setup.seed);
+        let bytes = midi::export_song(library, song, &self.roots, &mut Rng::new(seed), &self.generators.scales)
+            .ok_or_else(no_playable_clip)?;
         store::write_atomic(path, &bytes).map_err(|e| store::failed("not exported", path, e))?;
         Ok(format!("exported {} ({} bytes)", path.display(), bytes.len()))
     }
@@ -388,6 +411,7 @@ impl Session {
             Export::PatternStems => format!("ordrumbox-{}-stems", store::safe_name(&pattern?.id)),
             Export::SongStems => format!("ordrumbox-song-{}-stems", store::safe_name(&library.songs.get(s)?.id)),
             Export::PatternMidi => format!("ordrumbox-{}.mid", store::safe_name(&pattern?.id)),
+            Export::SongMidi => format!("ordrumbox-song-{}.mid", store::safe_name(&library.songs.get(s)?.id)),
             Export::PatternJson => pattern_json_file_name(pattern?),
             Export::Song => format!("{}.odbox", store::safe_name(&library.songs.get(s)?.name)),
             Export::Project => self.project_file_name(),

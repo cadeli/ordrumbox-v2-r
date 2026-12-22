@@ -33,6 +33,8 @@ pub(super) enum Overlay {
     LoopExport(session_loop_export::Draft),
     /// File > Demos: the style or the demo being chosen.
     Demos(crate::demo_browser::DemoBrowser),
+    /// Help > Search the menus: what is typed and the command chosen.
+    MenuSearch(crate::menu::search::MenuSearch),
     /// Help > Factory reset, until the user says so: `focus` is the button
     /// ENTER would run.
     FactoryReset {
@@ -170,6 +172,7 @@ impl Session {
             || self.note_tool_key(&key)
             || self.loop_export_key(&key)
             || self.demos_key(&key)
+            || self.menu_search_key(&key)
         {
             return;
         }
@@ -234,6 +237,7 @@ impl Session {
             || self.note_tool_click(width, height, scale, x, y)
             || self.loop_export_click(width, height, scale, x, y)
             || self.demos_click(width, height, scale, x, y)
+            || self.menu_search_click(width, height, scale, x, y)
         {
             return;
         }

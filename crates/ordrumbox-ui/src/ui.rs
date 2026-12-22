@@ -205,6 +205,10 @@ impl Ui {
                 s.close_overlay();
                 s.set_menu((!same).then(|| menu::Open::new(i)));
             }
+            Some(menu::Spot::Search) => {
+                s.close_overlay();
+                s.run(menu::Command::SearchMenus);
+            }
             Some(menu::Spot::Item(i)) => {
                 if let Some(command) = s.open_menu().and_then(|o| menu::Open { item: Some(i), ..o }.command(&menus)) {
                     s.run(command);

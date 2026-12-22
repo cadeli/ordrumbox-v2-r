@@ -21,7 +21,6 @@ use crate::synth_preset::{SynthNote, SynthPresets, note_seconds, synth_patch};
 mod keymap;
 mod perform;
 mod song;
-mod song_notes;
 mod song_strips;
 mod strip_levels;
 

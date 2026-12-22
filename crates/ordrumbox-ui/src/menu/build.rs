@@ -59,6 +59,7 @@ fn file_menu(s: &MenuState) -> Menu {
             command("Export pattern as MIDI...", C::ExportMidi, p),
             command("Export pattern as WAV...", C::ExportWav, p && s.can_render),
             command("Export song as WAV...", C::ExportSongWav, s.has_songs && s.can_render),
+            command("Export song as MIDI...", C::ExportSongMidi, s.has_songs),
             command("Export pattern stems...", C::ExportStems, p && s.can_render),
             command("Export song stems...", C::ExportSongStems, s.has_songs && s.can_render),
             Item::Separator,
@@ -288,6 +289,10 @@ fn song_menu(s: &MenuState) -> Menu {
             command("Remove song", C::RemoveSong, s.has_songs),
             command("Previous song", C::PreviousSong, s.has_songs),
             command("Next song", C::NextSong, s.has_songs),
+            Item::Separator,
+            command("Swap two parts", C::SwapParts, s.has_songs),
+            command("Surprise break", C::SurpriseBreak, s.has_songs),
+            command("Build a bigger finish", C::BiggerFinish, s.has_songs),
         ],
     }
 }
@@ -297,6 +302,7 @@ fn help_menu(s: &MenuState) -> Menu {
     Menu {
         title: "Help",
         items: vec![
+            command("Search the menus...", C::SearchMenus, true),
             command("Keyboard shortcuts", C::Shortcuts, true),
             command("About orDrumbox", C::About, true),
             command("User manual...", C::Manual, true),

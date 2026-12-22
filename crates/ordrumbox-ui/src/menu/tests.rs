@@ -2,7 +2,7 @@
 
 use super::*;
 
-use super::draw::{LIBRARY_CHARS, library_field, titles};
+use super::draw::{LIBRARY_CHARS, library_field, search_title};
 use crate::canvas::char_width;
 
 use crate::scale::Scale;
@@ -14,7 +14,8 @@ fn state() -> MenuState {
 #[test]
 fn the_library_keeps_its_place_right_of_the_titles() {
     let menus = menus(&state());
-    let titles_end = titles(&menus, Scale::ONE).last().map(|&(x, w)| x + w).unwrap();
+    let (search_x, search_w) = search_title(&menus, Scale::ONE);
+    let titles_end = search_x + search_w;
     for width in [200, 400, 700, 1100, 2000] {
         let (x, field) = library_field(&menus, width, Scale::ONE);
         assert!(field >= 0 && x + field <= width, "{width}: {x} {field}");
@@ -79,7 +80,16 @@ fn the_song_and_file_menus_have_the_song_panel_commands_and_the_project_ones() {
     let (song, file) = (runnable("Song"), runnable("File"));
     use Command as C;
     // Play song lives in the Play menu only.
-    for command in [C::SongView, C::NewSong, C::RemoveSong, C::PreviousSong, C::NextSong] {
+    for command in [
+        C::SongView,
+        C::NewSong,
+        C::RemoveSong,
+        C::PreviousSong,
+        C::NextSong,
+        C::SwapParts,
+        C::SurpriseBreak,
+        C::BiggerFinish,
+    ] {
         assert!(song.contains(&command), "{command:?}");
     }
     assert!(!song.contains(&C::PlaySong) && runnable("Play").contains(&C::PlaySong));
@@ -112,6 +122,7 @@ fn every_file_command_is_in_the_file_menu() {
         C::ImportProject,
         C::ImportMidi,
         C::ExportMidi,
+        C::ExportSongMidi,
         C::ExportLibrary,
         C::ImportLibrary,
         C::StarterLibrary,
@@ -167,4 +178,14 @@ fn the_help_menu_has_the_factory_reset_command() {
     let help = menus.iter().find(|m| m.title == "Help").unwrap();
     let commands: Vec<Command> = help.items.iter().filter_map(Item::runnable).collect();
     assert!(commands.contains(&Command::FactoryReset));
+}
+
+#[test]
+fn the_bar_ends_with_the_search_of_the_menus() {
+    let menus = menus(&state());
+    let (x, w) = search_title(&menus, Scale::ONE);
+    let at = |x| spot_at(&menus, None, Scale::ONE, x, 5);
+    assert_eq!(at(x - 1), Some(Spot::Title(menus.len() - 1)));
+    assert_eq!((at(x), at(x + w - 1)), (Some(Spot::Search), Some(Spot::Search)));
+    assert_eq!(at(x + w), Some(Spot::Bar));
 }

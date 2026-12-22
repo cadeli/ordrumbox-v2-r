@@ -162,6 +162,7 @@ impl Session {
             C::ImportMidi => self.open_picker(Purpose::ImportMidi),
             C::ExportWav => self.open_loop_export(LoopExport::Wav),
             C::ExportSongWav => self.open_export(Export::SongWav),
+            C::ExportSongMidi => self.open_export(Export::SongMidi),
             C::ExportStems => self.open_export(Export::PatternStems),
             C::ExportSongStems => self.open_export(Export::SongStems),
             C::ExportMidi => self.open_loop_export(LoopExport::Midi),
@@ -256,6 +257,9 @@ impl Session {
             C::RemoveSong => self.song_button(SongButton::Delete),
             C::DuplicateSong => self.song_button(SongButton::Duplicate),
             C::SongDescription => self.text_entry(Id::SongDescription),
+            C::SwapParts => self.swap_song_parts(),
+            C::SurpriseBreak => self.add_song_break(),
+            C::BiggerFinish => self.build_song_finish(),
             C::RenameProject => self.text_entry(Id::ProjectName),
             C::ProjectDescription => self.text_entry(Id::ProjectDescription),
             C::SaveProject => self.save_project(),
@@ -287,6 +291,7 @@ impl Session {
                     self.audition_row(t);
                 }
             }
+            C::SearchMenus => self.open_menu_search(),
             C::Shortcuts => self.chrome.overlay = Some(Overlay::Shortcuts { scroll: 0 }),
             C::About => self.chrome.overlay = Some(Overlay::About(self.about())),
             C::Manual => self.open_manual(),

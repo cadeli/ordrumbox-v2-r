@@ -35,6 +35,8 @@ const LIVE_TITLE: &str = "LIVE";
 const MOVES_TITLE: &str = "MOVES";
 /// The label right of Evolve's LED.
 pub const EVOLVE_LABEL: &str = "EVOLVE";
+/// How many buttons [`SongButton::arrange`] lists.
+const ARRANGE_COUNT: usize = 16;
 /// The live card's title in the song view, after the SONG badge.
 pub const ARRANGE_TITLE: &str = "ARRANGE";
 /// The label over the stutters' buttons, in the live card's band.
@@ -131,8 +133,8 @@ pub struct LiveBar {
     /// Evolve's LED at the band's right end, its label right of it.
     pub evolve: Rect,
     /// The arrangement's buttons in the song view, as
-    /// [`SongButton::ARRANGE`] lists them.
-    pub arrange: [[Rect; 4]; 3],
+    /// [`SongButton::arrange`] lists them.
+    pub arrange: [Rect; ARRANGE_COUNT],
     /// The pattern's tries, after the live card.
     pub tries: TryControls,
     /// The DJ of the cartoon look, before the cards; none in another look or
@@ -252,9 +254,12 @@ fn lay_out(width: i32, height: i32, scale: Scale, shift: i32) -> LiveBar {
     let slider_x = variation_label_x + text_width(variation_label, s) + CONTROL_GAP * s;
     let variation = Rect::new(slider_x, row_1, SLIDER_W * s, ROW_H * s);
 
-    let widest = SongButton::ARRANGE.as_flattened().iter().map(|b| label_width(b.label())).max().unwrap_or(0);
-    let ([arrange_0, arrange_1], arrange_end) = groups(left, row_0, [[widest; 4]; 2], s);
-    let ([arrange_2], _) = groups(left, row_1, [[widest; 4]], s);
+    let widest = SongButton::arrange().map(|b| label_width(b.label())).max().unwrap_or(0);
+    let ([[a0, a1, a2, a3], [a4, a5, a6, a7]], first_row_end) = groups(left, row_0, [[widest; 4]; 2], s);
+    let ([[a8, a9, a10]], exports_end) = groups(left, row_1, [[widest; 3]], s);
+    let ([[a11, a12]], measures_end) = groups(exports_end + GROUP_GAP * s, row_1, [[widest; 2]], s);
+    let ([[a13, a14, a15]], second_row_end) = groups(measures_end + GROUP_GAP * s, row_1, [[widest; 3]], s);
+    let arrange_end = first_row_end.max(second_row_end);
 
     // The band: Perform's LED and the title, Evolve's LED and its label at
     // the right end; the card is as wide as its widest row or its band.
@@ -290,7 +295,7 @@ fn lay_out(width: i32, height: i32, scale: Scale, shift: i32) -> LiveBar {
         variation_label_x,
         variation_text_y: variation.text_top(s),
         evolve,
-        arrange: [arrange_0, arrange_1, arrange_2],
+        arrange: [a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15],
         tries: TryControls { card: tries_card, places: [p0, p1, p2, p3, p4, p5, p6], keep },
         dj: None,
     }

@@ -142,17 +142,22 @@ impl Entry {
         for (i, f) in self.fields.iter().enumerate() {
             let field = self.field_rect(r, i, scale);
             canvas.text(r.x + ENTRY_FIELD.0 * scale, field.y + 2 * scale, &f.label, scale, theme::muted());
-            canvas.fill_rect(field.x, field.y, field.w, field.h, theme::cell());
-            let shown = tail(&f.text, field.w - 8 * scale, scale);
-            let x = canvas.text(field.x + 4 * scale, field.y + 2 * scale, shown, scale, theme::text());
-            if i == self.active {
-                canvas.fill_rect(x + scale.px(), field.y + 2 * scale, scale.px(), 8 * scale, CARET);
-            }
+            draw_field(canvas, field, &f.text, i == self.active, scale);
         }
         let hint =
             if self.is_form() { "Tab: next field   Enter: set   Esc: cancel" } else { "Enter: set   Esc: cancel" };
         let hint_y = r.y + (HINT_Y + self.extra_rows() * FIELD_STEP) * scale;
         canvas.text(r.x + 12 * scale, hint_y, hint, scale, theme::muted());
+    }
+}
+
+/// A text being typed in the box `field`, ending at the caret when it `has_caret`.
+pub fn draw_field(canvas: &mut Canvas, field: Rect, text: &str, has_caret: bool, scale: Scale) {
+    canvas.fill_rect(field.x, field.y, field.w, field.h, theme::cell());
+    let shown = tail(text, field.w - 8 * scale, scale);
+    let x = canvas.text(field.x + 4 * scale, field.y + 2 * scale, shown, scale, theme::text());
+    if has_caret {
+        canvas.fill_rect(x + scale.px(), field.y + 2 * scale, scale.px(), 8 * scale, CARET);
     }
 }
 

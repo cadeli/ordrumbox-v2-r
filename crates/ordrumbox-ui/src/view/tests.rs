@@ -11,6 +11,7 @@ use crate::panel::ViewButton;
 use crate::panel::hardware::CARD_HEAD;
 use crate::sample_overlay::{Overlay, Shape};
 use crate::scale::Scale;
+use crate::song_button::SongButton;
 use ordrumbox_core::{Library, Note};
 
 #[test]
@@ -151,8 +152,10 @@ fn the_live_bar_sits_between_the_footer_bands_and_the_info_line_and_holds_its_co
         let title_end = after_badge(bar.title_x, SONG_BADGE, scale) + text_width(ARRANGE_TITLE, scale);
         assert!(title_end < bar.evolve.x, "scale {scale}");
         let under_band = |r: &Rect| r.y >= bar.card.y + CARD_HEAD * scale;
-        for a in bar.arrange.as_flattened() {
+        assert_eq!(SongButton::arrange().count(), bar.arrange.len(), "a place for each button");
+        for (i, a) in bar.arrange.iter().enumerate() {
             assert!(bar.card.contains_rect(*a) && under_band(a), "scale {scale}: {a:?}");
+            assert!(bar.arrange[i + 1..].iter().all(|b| apart(a, b)), "scale {scale}: {a:?}");
         }
         assert!(bar.triggers.as_flattened().iter().chain([&bar.gate]).all(under_band), "scale {scale}: the triggers");
         assert!(bar.title_x + text_width(live_title(), scale) < bar.evolve.x, "scale {scale}");

@@ -1,6 +1,9 @@
 //! A song arranged by whole measures: empty ones inserted, some deleted or
-//! repeated after themselves, its clips and its automation lanes moving
-//! together; and a clip split in two.
+//! repeated after themselves, two runs of them swapped, its clips and its
+//! automation lanes moving together; a clip split in two; and the energy of
+//! some measures changed.
+
+use std::ops::Range;
 
 use super::{Song, SongClip};
 use crate::automation::STEPS_PER_MEASURE;
@@ -108,6 +111,87 @@ impl Song {
             lane.copy_steps(before, steps_of_measures(first), steps_of_measures(end), steps_of_measures(end));
         }
     }
+
+    /// Measures `first` and `second`, which come after them, in each other's
+    /// place, with what the clips and the lanes have in them; those between
+    /// stay between. A clip across an edge is cut there.
+    pub(super) fn swap_measures(&mut self, first: Range<u32>, second: Range<u32>) {
+        let second_length = second.end - second.start;
+        let moved = |measure: u32| {
+            if first.contains(&measure) {
+                measure + (second.end - first.end)
+            } else if second.contains(&measure) {
+                measure - (second.start - first.start)
+            } else if (first.end..second.start).contains(&measure) {
+                measure - first.end + first.start + second_length
+            } else {
+                measure
+            }
+        };
+        let edges = [first.start, first.end, second.start, second.end];
+        let swapped = |clip: &SongClip| {
+            rejoined(
+                pieces(clip, &edges)
+                    .into_iter()
+                    .map(|piece| SongClip { start_measure: moved(piece.start_measure), ..piece }),
+            )
+        };
+        self.clips = self.clips.iter().flat_map(swapped).collect();
+        let steps = |measures: &Range<u32>| steps_of_measures(measures.start)..steps_of_measures(measures.end);
+        for lane in &mut self.automations {
+            lane.swap_steps(steps(&first), steps(&second));
+        }
+    }
+
+    /// The clips in `measures` at the energy `change` makes of theirs, those
+    /// it changes cut at the edges; whether it changed one.
+    pub(super) fn change_energy(&mut self, measures: &Range<u32>, change: impl Fn(f64) -> f64) -> bool {
+        let is_inside = |clip: &SongClip| measures.contains(&clip.start_measure);
+        let mut has_changed = false;
+        let mut clips = Vec::with_capacity(self.clips.len());
+        for clip in self.clips.drain(..) {
+            let energy = change(clip.energy);
+            let mut parts = pieces(&clip, &[measures.start, measures.end]);
+            if energy == clip.energy || !parts.iter().any(is_inside) {
+                clips.push(clip);
+                continue;
+            }
+            has_changed = true;
+            parts.iter_mut().filter(|part| is_inside(part)).for_each(|part| part.energy = energy);
+            clips.extend(parts);
+        }
+        self.clips = clips;
+        has_changed
+    }
+}
+
+/// `clip` in the pieces that a cut at each of `measures` (rising) makes.
+fn pieces(clip: &SongClip, measures: &[u32]) -> Vec<SongClip> {
+    let mut pieces = Vec::new();
+    let mut rest = clip.clone();
+    for &measure in measures {
+        if let Some((head, tail)) = cut(&rest, measure) {
+            pieces.push(head);
+            rest = tail;
+        }
+    }
+    pieces.push(rest);
+    pieces
+}
+
+/// The pieces of one clip, each going on with the one before made one again.
+fn rejoined(pieces: impl IntoIterator<Item = SongClip>) -> Vec<SongClip> {
+    let mut clips: Vec<SongClip> = Vec::new();
+    for piece in pieces {
+        let start = f64::from(piece.start_measure);
+        match clips.last_mut() {
+            Some(last) if last.end_measure() == start && offset_at(last, start) == piece.offset_measures => {
+                last.length_measures += piece.length_measures;
+            }
+            _ => clips.push(piece),
+        }
+    }
+    clips
 }
 
 /// `clip` moved `count` measures on.

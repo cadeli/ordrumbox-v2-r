@@ -952,7 +952,7 @@ host's change: the render path is unchanged. Without lanes nothing changes: no s
 
 Lanes also set a track's transpose (whole semitones), probability and groove amount (`Transpose`, `Probability`,
 `Groove`). They act on each note of a song pass as it starts, at the lane's value on its step
-(`ordrumbox-engine/src/pass/song_notes.rs`): a track with a probability lane is expanded with its probability at 1
+(`ordrumbox-core/src/song/note_lanes.rs`): a track with a probability lane is expanded with its probability at 1
 (`lane_pattern`) and each hit is then drawn against the lane's (or the track's), from the pass's `Rng`; a groove lane on
 a straight track swings pairs of steps. `note_frame` takes the groove's delay in ticks (`groove_ticks`, with the note's own
 delay in beats); the hit takes the velocity of its step (`Hit::grooved`). The track editor's Generation and Loop sliders show what a lane sets, as the knob bar does. Without these
@@ -1544,3 +1544,17 @@ The song panel has energy hills over its ruler (`song_view/hills.rs`, `session_s
 dropped or added, always the same ones, for it draws nothing from the generator of the pass. A calm clip also lowers the
 high EQ band of its tracks (`pass/song_strips.rs`). At 0, the default and never written to a file, a clip plays as before:
 no snapshot changed.
+
+The song view's ARRANGE card shakes a song up (`Song::swap_parts`, `surprise_break` and `build_finish`,
+`ordrumbox-core/src/song/shake.rs`; `session_song_shake.rs`): clips, their energy and the automation change, never a
+pattern. A part is a run of measures that play the same patterns. The card's rows are now 8 + 8 (`SongButton::arrange`);
+its width and its place are the same. No snapshot changed.
+
+A whole song goes to a MIDI file (`midi::export_song`, `ordrumbox-logic/src/midi/song_export.rs`), also as the MCP tool
+`exportSongMidi`. It reads the song as playback does (`active_clips_at`, `shape_hits`), and the lanes that decide of a note
+through `song/note_lanes.rs`, moved from the engine (`pass/song_notes.rs`) so that both share it. No snapshot changed.
+
+The menus can be searched (`menu/search.rs`, `session_menu_search.rs`): Ctrl+F, Help > Search the menus, or the word after
+the last title of the bar. It reads the menus as they are built, so a new command is found with nothing to add. An overlay
+is now given every character typed, the space and the signs included, but none while Ctrl or Cmd is held. No snapshot
+changed.

@@ -391,7 +391,7 @@ mod tabs;
 pub use cartoon::{draw_bubble, draw_speech};
 pub use draw::draw;
 pub use dropdown::{Choices, Dropdown, MENU_MARK, SUBMENU_MARK, group_line};
-pub use entry::{Entry, Field};
+pub use entry::{Entry, Field, draw_field};
 pub use id::{ChordControl, Id, LfoParam, Step};
 pub use rect::Rect;
 pub use shapes::{draw_label_in, draw_popup_frame};
