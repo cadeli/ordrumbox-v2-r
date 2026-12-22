@@ -235,17 +235,15 @@ impl Session {
         self.draw_overlay(canvas, scale);
     }
 
-    /// The DJ nods: the first half of each beat played.
-    pub(super) fn is_dj_nodding(&self) -> bool {
-        let beat_ticks = u64::from(TICK);
-        self.playback.tick().is_some_and(|tick| tick % beat_ticks < beat_ticks / 2)
+    /// The DJ's pose now (`image::dj`): all of them every `DJ_BEATS` beats played.
+    pub(super) fn dj_pose(&self) -> usize {
+        self.playback.tick().map_or(image::DJ_REST, dj_pose_at)
     }
 
-    /// The DJ of the cartoon look: he nods on the first half of each beat played.
+    /// The DJ of the cartoon look, who plays along.
     fn draw_dj(&self, canvas: &mut Canvas, scale: Scale) {
         let Some(rect) = view::live_bar(canvas.width(), canvas.height(), scale).dj else { return };
-        let nod = if self.is_dj_nodding() { scale.px() } else { 0 };
-        canvas.draw_image_scaled(rect.x, rect.y + nod, rect.h - nod, &image::DJ, u8::MAX);
+        canvas.draw_image_scaled(rect.x, rect.y, rect.h, &image::dj(self.dj_pose()), u8::MAX);
     }
 
     /// How far the pattern shown has played, from 0 to 1: the pattern's
@@ -352,6 +350,15 @@ fn playhead_in_window(played: f64, total_beats: i32, start_beat: i32, shown_beat
     ((global_beat - start) / (page_end - start).max(1.0)).clamp(0.0, 1.0)
 }
 
+/// How many beats the DJ takes to go through his poses.
+const DJ_BEATS: u64 = 2;
+
+/// The DJ's pose at `tick`: his poses share `DJ_BEATS` beats equally, the first on the beat.
+fn dj_pose_at(tick: u64) -> usize {
+    let pose_ticks = DJ_BEATS * u64::from(TICK) / image::DJ_POSE_COUNT as u64;
+    (tick / pose_ticks) as usize % image::DJ_POSE_COUNT
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -359,6 +366,15 @@ mod tests {
     /// The ticks of `measures` measures of four beats.
     fn ticks(measures: f64) -> u64 {
         (measures * 4.0 * f64::from(TICK)) as u64
+    }
+
+    #[test]
+    fn the_dj_s_hands_are_back_on_the_records_every_other_beat() {
+        let turn = DJ_BEATS * u64::from(TICK);
+        assert_eq!([0, turn, 7 * turn].map(dj_pose_at), [0; 3]);
+        let poses: Vec<_> = (0..turn).map(dj_pose_at).collect();
+        assert!(poses.is_sorted(), "in order over the beats");
+        assert_eq!(poses.last(), Some(&(image::DJ_POSE_COUNT - 1)), "all of them");
     }
 
     #[test]

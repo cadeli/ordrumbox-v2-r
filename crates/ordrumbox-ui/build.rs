@@ -12,11 +12,11 @@ use std::process::Command;
 
 /// The images built into the program, transparent where they should be: the
 /// PNG, from the crate's folder, its size in pixels (which `image.rs` repeats),
-/// the file of its pixels in `$OUT_DIR`: the logo of Help > About, and the DJ
-/// of the cartoon look, the faces of the sounds bred, those of the kits.
+/// the file of its pixels in `$OUT_DIR`: the logo of Help > About, and the DJ's
+/// poses, the faces of the sounds bred, those of the kits.
 const IMAGES: [(&str, (u32, u32), &str); 4] = [
     ("../../assets/images/logo2.png", (320, 64), "logo.rgba"),
-    ("../../assets/images/dj.png", (288, 320), "dj.rgba"),
+    ("../../assets/images/dj.png", (288, 2560), "dj.rgba"),
     ("../../assets/images/crew.png", (256, 2304), "crew.rgba"),
     ("../../assets/images/kit-crew.png", (160, 4000), "kit-crew.rgba"),
 ];

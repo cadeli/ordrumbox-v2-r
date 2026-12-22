@@ -462,7 +462,7 @@ that play: 1–9 (mute, Shift: solo) and Q–P (hear a track) are read by their 
   track's row, notes in the shape of their instrument (the louder, the bigger) and its character beside the track, outlined, many-coloured knobs, sliders and buttons,
   a bold rounded font (for text 12 pixels high and more), and a frame of its own: the views as
   icons, the spectrum as a rainbow, and the DJ at the bottom left, beside **ASK THE DJ** (GENERATE in the other schemes)
-  and **MOVES** (LIVE), who says the messages. Its
+  and **MOVES** (LIVE), who works his records on the beat and says the messages. Its
   piano roll has a colour per note name, its song shows each clip's notes, its kit editor a card and a character per
   sample. Kept in `settings.json`
   (`colorScheme`, 7 for high contrast, 8 for cartoon).

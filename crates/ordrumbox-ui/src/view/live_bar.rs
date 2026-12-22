@@ -16,7 +16,7 @@ use super::header::{
 };
 use crate::canvas::text_width;
 use crate::frame::{LIVE_BAR_HEIGHT, live_bar_top, margin};
-use crate::image::DJ;
+use crate::image::{self, DJ_REST};
 use crate::panel::Rect;
 use crate::panel::hardware::{CARD_HEAD, CARD_PAD, card_title_y};
 use crate::scale::Scale;
@@ -215,7 +215,7 @@ pub fn live_bar(width: i32, height: i32, scale: Scale) -> LiveBar {
         return bar;
     }
     let (left, h) = (bar.generate_card.x, bar.generate_card.h);
-    let dj = Rect::new(left, bar.generate_card.y, DJ.width_for(h), h);
+    let dj = Rect::new(left, bar.generate_card.y, image::dj(DJ_REST).width_for(h), h);
     let room = dj.w + DJ_GAP * scale;
     if bar.width(scale) + room > width {
         return bar;

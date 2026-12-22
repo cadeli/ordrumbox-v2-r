@@ -25,8 +25,8 @@ pub struct StageView<'a> {
     pub levels: &'a [f32],
     /// The track the track editor edits.
     pub focused: Option<usize>,
-    /// The DJ nods: the first half of a beat played.
-    pub is_nodding: bool,
+    /// The DJ's pose (`image::dj`).
+    pub dj_pose: usize,
 }
 
 impl StageView<'_> {
@@ -143,8 +143,7 @@ impl Painter<'_> {
 
     fn draw_dj(&self, canvas: &mut Canvas) {
         let dj = self.layout.dj();
-        let nod = if self.view.is_nodding { 2 * self.layout.scale } else { 0 };
-        canvas.draw_image_scaled(dj.x, dj.y + nod, dj.h - nod, &image::DJ, u8::MAX);
+        canvas.draw_image_scaled(dj.x, dj.y, dj.h, &image::dj(self.view.dj_pose), u8::MAX);
     }
 
     /// The colour of track `t`, faded when it is silent.

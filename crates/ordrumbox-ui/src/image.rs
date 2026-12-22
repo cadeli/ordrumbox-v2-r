@@ -18,9 +18,16 @@ pub struct Image {
 /// and, small, on the header's metal before the PLAY card.
 pub const LOGO: Image = Image { width: 320, height: 64, rgba: include_bytes!(concat!(env!("OUT_DIR"), "/logo.rgba")) };
 
-/// The DJ at his turntables (`assets/images/dj.png`), at the right end of the
-/// live bar in the cartoon look.
-pub const DJ: Image = Image { width: 288, height: 320, rgba: include_bytes!(concat!(env!("OUT_DIR"), "/dj.rgba")) };
+/// How many poses the DJ goes through as he plays, each `DJ_SIZE` pixels.
+pub const DJ_POSE_COUNT: usize = 8;
+/// His pose while nothing plays: both hands on the records.
+pub const DJ_REST: usize = 2;
+const DJ_SIZE: (usize, usize) = (288, 320);
+/// The DJ at his turntables, in the live bar of the cartoon look and at the
+/// back of the stage: his poses in order, one under the other
+/// (`assets/images/dj.png`). He smirks over his records, then looks down at
+/// them, mouth open, a hand in the air, and is back to start again.
+const DJ: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/dj.rgba"));
 
 /// How many faces the crew has, each `CREW_SIZE` pixels wide and high.
 pub const CREW_COUNT: usize = 9;
@@ -80,17 +87,28 @@ impl Face {
     /// Its image; the last one of its sheet past the end.
     #[must_use]
     pub fn image(self) -> Image {
-        let (sheet, size, count, index) = match self {
-            Self::Bred(index) => (CREW, CREW_SIZE, CREW_COUNT, index),
-            Self::Kit(index) => (KIT_CREW, KIT_CREW_SIZE, KIT_CREW_NAMES.len(), index),
-        };
-        let bytes = size * size * 4;
-        let start = index.min(count - 1) * bytes;
-        Image { width: size, height: size, rgba: &sheet[start..start + bytes] }
+        match self {
+            Self::Bred(index) => Image::of_sheet(CREW, (CREW_SIZE, CREW_SIZE), CREW_COUNT, index),
+            Self::Kit(index) => Image::of_sheet(KIT_CREW, (KIT_CREW_SIZE, KIT_CREW_SIZE), KIT_CREW_NAMES.len(), index),
+        }
     }
 }
 
+/// The DJ in `pose`, the last one past the end.
+#[must_use]
+pub fn dj(pose: usize) -> Image {
+    Image::of_sheet(DJ, DJ_SIZE, DJ_POSE_COUNT, pose)
+}
+
 impl Image {
+    /// The image at `index` of the `count` of `sheet`, one under the other,
+    /// each `width` × `height`; the last one past the end.
+    fn of_sheet(sheet: &'static [u8], (width, height): (usize, usize), count: usize, index: usize) -> Self {
+        let bytes = width * height * 4;
+        let start = index.min(count - 1) * bytes;
+        Self { width, height, rgba: &sheet[start..start + bytes] }
+    }
+
     /// Its size in source pixels.
     #[must_use]
     pub const fn size(&self) -> (usize, usize) {
@@ -139,9 +157,15 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_dj_s_pixels_fill_the_dj_on_a_transparent_ground() {
-        assert_eq!(DJ.rgba.len(), DJ.width * DJ.height * 4);
-        assert_eq!(DJ.pixel(0, 0).map(|(_, alpha)| alpha), Some(0));
+    fn the_dj_s_poses_differ_and_keep_to_their_place() {
+        assert_eq!(DJ.len(), DJ_POSE_COUNT * DJ_SIZE.0 * DJ_SIZE.1 * 4);
+        let poses: Vec<_> = (0..DJ_POSE_COUNT).map(dj).collect();
+        for (i, pose) in poses.iter().enumerate() {
+            let is_clear = |y| (0..DJ_SIZE.0).all(|x| pose.pixel(x, y).is_some_and(|(_, alpha)| alpha == 0));
+            assert!(is_clear(0) && is_clear(DJ_SIZE.1 - 1), "pose {i} runs into the next one");
+            assert!(poses[i + 1..].iter().all(|other| other.rgba != pose.rgba), "pose {i} is drawn twice");
+        }
+        assert_eq!(dj(DJ_POSE_COUNT).rgba, poses[DJ_POSE_COUNT - 1].rgba);
     }
 
     #[test]

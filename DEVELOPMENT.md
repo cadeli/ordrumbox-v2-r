@@ -1558,3 +1558,8 @@ The menus can be searched (`menu/search.rs`, `session_menu_search.rs`): Ctrl+F, 
 the last title of the bar. It reads the menus as they are built, so a new command is found with nothing to add. An overlay
 is now given every character typed, the space and the signs included, but none while Ctrl or Cmd is held. No snapshot
 changed.
+
+The DJ of the live bar and of the stage plays along instead of nodding: `assets/images/dj.png` is now his eight poses,
+288 x 320 each, one under the other (2.9 MB once decoded in the program), `image::dj` one of them. They share two beats
+equally (`session_draw::dj_pose_at`); while nothing plays he keeps `image::DJ_REST`. Poses 0 and 5 are the two images of
+the GIF he comes from, the others lead from one to the other. No snapshot changed.

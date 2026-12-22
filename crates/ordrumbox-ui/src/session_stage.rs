@@ -103,7 +103,7 @@ impl Session {
             switches: &self.every_switch(),
             levels,
             focused: self.editor_track(),
-            is_nodding: self.is_dj_nodding(),
+            dj_pose: self.dj_pose(),
         };
         stage_view::draw(canvas, &view, &layout);
     }

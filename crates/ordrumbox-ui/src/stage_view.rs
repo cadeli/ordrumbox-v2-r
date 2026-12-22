@@ -199,7 +199,7 @@ impl StageLayout {
     /// The DJ's place, at the back of the stage.
     fn dj(&self) -> Rect {
         let h = (self.radius * 2.6) as i32;
-        let w = crate::image::DJ.width_for(h);
+        let w = crate::image::dj(crate::image::DJ_REST).width_for(h);
         Rect::new(self.middle as i32 - w / 2, self.stage.y + TEXT_LINE * self.scale, w, h)
     }
 
