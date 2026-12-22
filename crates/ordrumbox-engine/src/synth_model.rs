@@ -198,13 +198,24 @@ pub fn find_meta(path: &str) -> Option<&'static Meta> {
     metas().find(|m| m.path == path)
 }
 
+/// The keys whose name under their control is not their key capitalized:
+/// the noise's filter and the master volume.
+const KEY_LABELS: [(&str, &str); 4] =
+    [("masterVolume", "Volume"), ("filterFreq", "Cutoff"), ("filterQ", "Q"), ("filterType", "Type")];
+
 /// The name under the control of field `path`: its label, a short name
-/// ([`SHORT_LABELS`]), else its key.
+/// ([`SHORT_LABELS`]), the name of its key ([`KEY_LABELS`]), else its key
+/// with a capital, as every other name.
 #[must_use]
-pub fn field_label(path: &str) -> &str {
+pub fn field_label(path: &str) -> String {
     let short = || SHORT_LABELS.iter().find(|(p, _)| *p == path).map(|(_, label)| *label);
     let key = path.rsplit('.').next().unwrap_or(path);
-    find_meta(path).and_then(|m| m.label).or_else(short).unwrap_or(key)
+    let named = || KEY_LABELS.iter().find(|(k, _)| *k == key).map(|(_, label)| *label);
+    if let Some(label) = find_meta(path).and_then(|m| m.label).or_else(short).or_else(named) {
+        return label.to_owned();
+    }
+    let mut chars = key.chars();
+    chars.next().map_or_else(String::new, |first| first.to_uppercase().chain(chars).collect())
 }
 
 /// What a line of the matrix can modulate: off, every control that is
@@ -304,6 +315,7 @@ pub fn group_label(group: &str) -> String {
         "envelope" => "Envelope".into(),
         "modEnvelope" => "Mod Env".into(),
         "pitchEnv" => "Pitch Env".into(),
+        "noise" => "Noise".into(),
         g if g.get(..3).is_some_and(|vco| vco.eq_ignore_ascii_case("vco"))
             && g.len() > 3
             && g[3..].chars().all(|c| c.is_ascii_digit()) =>

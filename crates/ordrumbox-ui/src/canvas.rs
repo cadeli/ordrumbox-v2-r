@@ -348,9 +348,16 @@ pub fn char_width(scale: Scale) -> i32 {
     font::advance(scale.quarters())
 }
 
-/// `text` cut to `width` pixels at `scale`.
+/// `text` fitted to `width` pixels at `scale`: a text too long is cut and
+/// ends in [`font::ELLIPSIS`], so that it shows it is cut.
+#[must_use]
 pub fn fit(text: &str, width: i32, scale: Scale) -> String {
-    text.chars().take(chars_in(width, scale)).collect()
+    let room = chars_in(width, scale);
+    if text.chars().count() <= room {
+        return text.to_owned();
+    }
+    let head: String = text.chars().take(room.saturating_sub(1)).collect();
+    if room == 0 { head } else { format!("{head}{}", font::ELLIPSIS) }
 }
 
 /// `text` fitted to `width` by its end: a path too long keeps the file and

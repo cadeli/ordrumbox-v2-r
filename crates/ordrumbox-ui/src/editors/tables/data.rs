@@ -225,7 +225,7 @@ pub const NOTE_GROUPS: [&[NoteRow]; NOTE_CARDS.len()] = [
         note_chance("probability", "Probability"),
     ],
     &[
-        note_count("retriggerCount", "Retrigger", 1.0, 16.0),
+        note_count("retriggerCount", "Hits", 1.0, 16.0),
         note_count("retriggerRate", "Rate", 1.0, 16.0),
         note_chance("retriggerProbability", "Probability"),
         NoteRow::Fader(prop("retriggerFade", "Fade", 0.0, 1.0, 0.01, Format::Percent)),
@@ -269,7 +269,7 @@ pub const KIT_KNOBS: [(SampleField, Prop, &str, f64, bool); 3] = [
     (SampleField::Gain, prop("gain", "Gain", GAIN_RANGE.0, GAIN_RANGE.1, 0.1, Format::Fixed1), "dB", 0.0, false),
     (
         SampleField::Transpose,
-        prop("transpose", "Transpose", TRANSPOSE_RANGE.0, TRANSPOSE_RANGE.1, 0.1, Format::SignedFixed1),
+        prop("transpose", "Tune", TRANSPOSE_RANGE.0, TRANSPOSE_RANGE.1, 0.1, Format::SignedFixed1),
         "st",
         0.0,
         false,

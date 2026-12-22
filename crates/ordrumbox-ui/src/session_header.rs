@@ -45,7 +45,7 @@ const PANEL_BUTTONS: [(&str, Command); 2] = [("TRACK", Command::TrackEditor), ("
 /// The kit card's buttons: the sound assignment of Shift+H, J and K (a
 /// random kit is in the Kit menu, Shift+G).
 const KIT_BUTTONS: [(&str, Command); 3] =
-    [("SYNTH", Command::ConvertToSynth), ("ASSIGN", Command::AutoAssignAll), ("SHUF", Command::RandomSamples)];
+    [("SYNTH", Command::ConvertToSynth), ("ASSIGN", Command::AutoAssignAll), ("RANDOM", Command::RandomSamples)];
 /// The space between a card's edge and its title (at scale 1).
 pub(super) const TITLE_PAD: i32 = 6;
 

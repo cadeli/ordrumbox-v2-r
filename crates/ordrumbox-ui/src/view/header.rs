@@ -313,7 +313,7 @@ fn lay_out(spectrum_w: i32, s: Scale) -> HeaderControls {
 
     c.open();
     // The kit list over the sound assignment of Shift+H, J and K.
-    let ([kit], kit_buttons) = c.rows([136], [44, 48, 36]);
+    let ([kit], kit_buttons) = c.rows([136], [40, 44, 44]);
     c.close();
 
     c.open();

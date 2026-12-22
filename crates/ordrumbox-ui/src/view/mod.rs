@@ -46,8 +46,8 @@ const SOLO_ON: Rgb = theme::VALUE;
 /// The key help line under the grid (every command is in the menus, with
 /// its shortcut; Help > Keyboard shortcuts lists them all).
 const HELP: &str = concat!(
-    "F10 or Alt: menus   Arrows: cursor   Enter or click: add / select   double-click: delete   ",
-    "Shift+Arrows: select   Alt+Arrows: nudge note   Tab: track editor   F1: all keys",
+    "F1: all keys   F10 or Alt: menus   Arrows: cursor   Enter or click: add / select   double-click: delete   ",
+    "Shift+Arrows: select   Alt+Arrows: nudge   Tab: track editor",
 );
 /// The same in the song panel.
 const SONG_HELP: &str = concat!(

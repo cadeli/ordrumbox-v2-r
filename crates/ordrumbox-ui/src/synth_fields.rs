@@ -110,7 +110,7 @@ pub fn fm_tip(draft: &Object, path: &str) -> Option<[String; 2]> {
 /// under it.
 pub(crate) fn knob_kind(draft: &Object, path: &str, lfo: &impl Fn(&str) -> Option<f64>) -> Kind {
     let meta = model::find_meta(path);
-    let label = model::field_label(path).to_owned();
+    let label = model::field_label(path);
     if model::is_inert(draft, path) {
         return Kind::Disabled { label, style: Style::Knob };
     }
@@ -138,7 +138,7 @@ pub(crate) fn field_cells(
     let mut cells = Vec::new();
     for path in model::fields(draft, group) {
         let Some(id) = field_id(fields, &path) else { continue };
-        let mut label = model::field_label(&path).to_owned();
+        let mut label = model::field_label(&path);
         let kind = match field_kind(&path, model::get(draft, &path)) {
             Field::Knob => match synth_faders::letter(&path) {
                 Some(letter) => {

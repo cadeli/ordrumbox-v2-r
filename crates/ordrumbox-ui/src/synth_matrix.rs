@@ -24,8 +24,22 @@ const LINE_H: i32 = 18;
 const SLOT_H: i32 = 13;
 
 /// The spin of list field `path`: its options as (value, label), no target shown as "off".
+/// The sources named on their spin, to fit it: those whose code is not their name.
+const SOURCE_LABELS: [(&str, &str); 7] = [
+    ("lfo1", "LFO1"),
+    ("lfo2", "LFO2"),
+    ("env", "Env"),
+    ("modEnv", "Mod env"),
+    ("velocity", "Vel"),
+    ("key", "Key"),
+    ("random", "Random"),
+];
+
 fn spin(draft: &Object, path: &str, options: &[&str]) -> Kind {
-    let label = |option: &str| if option == MATRIX_TARGET_OFF { "off".to_owned() } else { option.to_owned() };
+    let label = |option: &str| {
+        let named = SOURCE_LABELS.iter().find(|(code, _)| *code == option).map(|(_, label)| *label);
+        if option == MATRIX_TARGET_OFF { "off".to_owned() } else { named.unwrap_or(option).to_owned() }
+    };
     Kind::spin(
         options.iter().map(|&option| option.to_owned()).collect(),
         options.iter().map(|&option| label(option)).collect(),

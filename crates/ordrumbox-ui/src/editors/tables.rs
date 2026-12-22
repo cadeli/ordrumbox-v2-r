@@ -93,7 +93,7 @@ pub(super) const DELAY_TIME_LABELS: [&str; 7] = ["1/16", "1/8", "1/4", "1/2", "1
 
 /// Filter slopes, dB per octave, and their labels.
 pub(super) const FILTER_SLOPE_VALUES: [&str; 2] = ["12", "24"];
-pub(super) const FILTER_SLOPE_LABELS: [&str; 2] = ["12 dB", "24 dB"];
+pub(super) const FILTER_SLOPE_LABELS: [&str; 2] = ["12", "24"];
 
 /// Selects of a track setting whose values are numbers (written as numbers;
 /// an empty value is none).

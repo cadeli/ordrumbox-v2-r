@@ -61,6 +61,7 @@ const WORDS: [(Family, &[&str]); 6] = [
         Family::Pitch,
         &[
             "pitch",
+            "tune",
             "transpose",
             "oct",
             "octave",

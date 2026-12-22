@@ -296,7 +296,7 @@ that play: 1–9 (mute, Shift: solo) and Q–P (hear a track) are read by their 
   (**Shift**: by beats). A click on a row's name shows its pattern;
   a drag moves the row, in that song only. The row of the pattern the editors show is marked.
   **Up** / **Down** scroll the rows, **-** / **=** set the song's tempo, and the **Edit** menu acts on
-  the clips. In the song panel, the KIT card's **SYNTH**, **ASSIGN** and **SHUF** (**Shift H**, **J**, **K**)
+  the clips. In the song panel, the KIT card's **SYNTH**, **ASSIGN** and **RANDOM** (**Shift H**, **J**, **K**)
   change every pattern of the song. Each edit is one undo step. The help line at the bottom of the window says
   what the mouse does on what is under the pointer, in every view. A name that has a menu
   is drawn lighter under the pointer, with a **v** at its end, and a menu line that has a

@@ -81,7 +81,7 @@ fn draw_footer(canvas: &mut Canvas, view: &View, scale: Scale) {
     let song_x = canvas.width() - margin - song_width;
     if let Some(song) = view.song {
         let color = if song.is_playing { theme::on_ground(PLAYING) } else { theme::muted() };
-        let song: String = song.text.chars().take(SONG_CHARS).collect();
+        let song = fit(&song.text, song_width, scale);
         canvas.text(song_x, footer_y, &song, scale, color);
     }
     let (text, color) = if !view.message.is_empty() {

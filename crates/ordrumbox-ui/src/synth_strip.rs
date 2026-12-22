@@ -82,7 +82,7 @@ pub(crate) fn push_strip(
     // The fields of other groups the strip shows (VCO1's sub-oscillator), last.
     let borrowed = model::borrowed_fields(group).filter_map(|path| {
         let id = field_id(fields, path)?;
-        let label = model::field_label(path).to_owned();
+        let label = model::field_label(path);
         Some(Cell { id, kind: knob_kind(draft, path, lfo), label, place: Place::Beside })
     });
     push_row(items, cells.chain(borrowed), (x + TITLE_W * s, top), QUIET_H, s)
