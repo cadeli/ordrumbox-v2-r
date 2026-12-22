@@ -50,7 +50,7 @@ impl Sources {
 }
 
 impl Controller {
-    /// What each track of pattern `p` plays (assigned once, then kept).
+    /// What each track of pattern `p` plays (assigned once, then kept), or the sample tried on it.
     pub(super) fn sounds(&mut self, library: &Library, p: usize) -> Vec<TrackSound> {
         let Some(pattern) = library.patterns.get(p) else { return Vec::new() };
         let rng = &mut self.rng;
@@ -59,7 +59,7 @@ impl Controller {
         if slots.len() < pattern.tracks.len() {
             slots.resize(pattern.tracks.len(), None);
         }
-        pattern
+        let mut sounds: Vec<TrackSound> = pattern
             .tracks
             .iter()
             .zip(slots.iter_mut())
@@ -71,7 +71,13 @@ impl Controller {
                     sound
                 }
             })
-            .collect()
+            .collect();
+        if let Some(tried) = self.tried.as_ref().filter(|tried| tried.pattern_id == pattern.id)
+            && let Some(sound) = sounds.get_mut(tried.track)
+        {
+            *sound = TrackSound::Sample(tried.sample);
+        }
+        sounds
     }
 
     /// Pass `number` of pattern `p`: built whole, then cut to the ticks a loop or a seek keeps.

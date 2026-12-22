@@ -38,6 +38,9 @@ pub struct KitView<'a> {
     pub envelope: &'a [f64],
     /// How the sample plays, drawn over its waveform.
     pub overlay: Option<Overlay>,
+    /// Whether the table, the sample and its waveform are drawn: the map of
+    /// sounds takes their place (`sound_map.rs`), painted by the session.
+    pub is_table_shown: bool,
 }
 
 /// How many measurements the kit editor shows of a sample (note, length,
@@ -137,6 +140,9 @@ const KIT_TABLE_SHARE: i32 = 45;
 /// Narrowest table and sample cards, per scale unit.
 const KIT_TABLE_MIN_W: i32 = 300;
 const KIT_SAMPLE_MIN_W: i32 = 300;
+/// The button of the map of sounds, per scale unit: as high as the kit's folder and title.
+const MAP_BUTTON_W: i32 = 90;
+const MAP_BUTTON_H: i32 = 18;
 /// Room kept under the details, per scale unit, when the list's rows are counted.
 const KIT_DETAILS_FOOT: i32 = 40;
 /// The most samples the room of the kit's counts is kept for (more are fitted to it).
@@ -349,7 +355,18 @@ impl KitLayout {
     /// The kit's title, a click edits it.
     pub fn title_rect(&self) -> Rect {
         let x = self.head_x;
-        Rect::new(x, self.title_y, self.left + self.inner_width - x, 8 * self.scale)
+        Rect::new(x, self.title_y, self.map_button().x - 4 * self.scale - x, 8 * self.scale)
+    }
+
+    /// The button of the map of sounds, at the right of the kit's folder and title.
+    pub fn map_button(&self) -> Rect {
+        let s = self.scale;
+        Rect::new(self.left + self.inner_width - MAP_BUTTON_W * s, self.folder_y, MAP_BUTTON_W * s, MAP_BUTTON_H * s)
+    }
+
+    /// Where the map of sounds goes: the place of the table, the sample and the waveform.
+    pub fn map_area(&self) -> Rect {
+        self.full_card(self.table_y, self.bottom)
     }
 
     /// Line `line` of the kit's description, a click edits it.
@@ -518,7 +535,6 @@ pub(super) fn draw_kit(canvas: &mut Canvas, kit: &KitView, layout: &KitLayout) {
     let fitted = |text: &str, width: i32| fit(text, width, scale);
     let fitted_end = |text: &str, width: i32| fit_end(text, width, scale);
     let right = layout.left + layout.inner_width;
-    let sample_right = layout.sample_x + layout.sample_width;
     hardware::draw_metal(canvas, layout.panel());
 
     // The kit: its name and counts in the band, then the labels of its title
@@ -535,10 +551,22 @@ pub(super) fn draw_kit(canvas: &mut Canvas, kit: &KitView, layout: &KitLayout) {
     for (label, y) in [("Folder", layout.folder_y), ("Title", layout.title_y), ("Notes", layout.desc_y)] {
         canvas.text(layout.left, y, label, scale, theme::muted());
     }
-    let folder = fitted_end(&kit.folder, right - layout.head_x);
+    let folder = fitted_end(&kit.folder, layout.map_button().x - 4 * scale - layout.head_x);
     canvas.text(layout.head_x, layout.folder_y, &folder, scale, theme::text());
 
-    draw_kit_samples(canvas, kit, layout);
+    if kit.is_table_shown {
+        draw_kit_samples(canvas, kit, layout);
+        draw_kit_sample(canvas, kit, layout);
+    }
+}
+
+/// The selected sample: its number, file and measurements beside the table,
+/// its waveform under both.
+fn draw_kit_sample(canvas: &mut Canvas, kit: &KitView, layout: &KitLayout) {
+    let scale = layout.scale;
+    let fitted = |text: &str, width: i32| fit(text, width, scale);
+    let fitted_end = |text: &str, width: i32| fit_end(text, width, scale);
+    let sample_right = layout.sample_x + layout.sample_width;
 
     // The selected sample, beside the table: its number and file in the band.
     hardware::draw_card(canvas, layout.sample_card(), Some(layout.head_h()), false, scale);

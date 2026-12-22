@@ -1,10 +1,12 @@
-//! The master bus and the shared returns' settings (the mixer shows them):
+//! The master bus and the shared returns' settings (the mixer shows them),
+//! and whether the tracks are placed for headphones (the stage's button):
 //! sent to the player and to the offline renders as they change, and saved
 //! to `settings.json` half a second after the last change.
 
 use std::sync::Arc;
 use std::time::Instant;
 
+use ordrumbox_core::json::Value;
 use ordrumbox_core::num;
 use ordrumbox_dsp::{MasterSettings, ReturnSettings};
 use ordrumbox_engine::SampleBank;
@@ -16,12 +18,16 @@ use crate::{master, returns};
 
 /// The seed of the exports' random draws: the same library exports the same file.
 pub(super) const EXPORT_SEED: u64 = 1;
+/// The key of `settings.json` that says whether the tracks are placed for headphones.
+const BINAURAL_KEY: &str = "binaural";
 
 /// The master bus and the returns' settings in use.
 #[derive(Debug, Default)]
 pub(super) struct OutputPanel {
     master: MasterSettings,
     returns: ReturnSettings,
+    /// The tracks are placed round a listener on headphones, not panned.
+    is_binaural: bool,
 }
 
 impl OutputPanel {
@@ -33,6 +39,11 @@ impl OutputPanel {
     /// The returns' settings in use.
     pub(super) fn returns(&self) -> ReturnSettings {
         self.returns
+    }
+
+    /// Whether the tracks are placed for headphones.
+    pub(super) const fn is_binaural(&self) -> bool {
+        self.is_binaural
     }
 }
 
@@ -49,6 +60,32 @@ impl Session {
             self.status.extend(issues.into_iter().map(|issue| format!("settings.json: {issue}")));
             self.use_returns(returns);
         }
+        match self.saving.setting(BINAURAL_KEY) {
+            Some(Value::Bool(is_on)) => self.use_binaural(is_on),
+            Some(_) => self.status.push(format!("settings.json: {BINAURAL_KEY}: not true or false, off")),
+            None => {}
+        }
+    }
+
+    /// Place the tracks round a listener on headphones, or pan them, for
+    /// playback and the renders.
+    fn use_binaural(&mut self, is_on: bool) {
+        self.output_panel.is_binaural = is_on;
+        if let Some(controller) = self.playback.controller_mut() {
+            controller.set_binaural(is_on);
+        }
+        if let Some(render) = &mut self.render {
+            render.is_binaural = is_on;
+        }
+    }
+
+    /// Play > Binaural, and the stage's button: written to `settings.json` soon.
+    pub(super) fn toggle_binaural(&mut self) {
+        let is_on = !self.output_panel.is_binaural;
+        self.use_binaural(is_on);
+        self.saving.output.touch();
+        let message = if is_on { "binaural on: for headphones, exports too" } else { "binaural off" };
+        self.message = message.into();
     }
 
     /// Use `master` (clamped), as `settings.json` has it.
@@ -101,6 +138,7 @@ impl Session {
             sample_rate: offline::EXPORT_RATE,
             seed: EXPORT_SEED,
             returns: self.output_panel.returns,
+            is_binaural: self.output_panel.is_binaural,
         })
     }
 
@@ -121,7 +159,8 @@ impl Session {
         let saved = store::save_setting(&path, master::SECTION.name(), master::SECTION.to_json(&panel.master))
             .and_then(|()| {
                 store::save_setting(&path, returns::SECTION.name(), returns::SECTION.to_json(&panel.returns))
-            });
+            })
+            .and_then(|()| store::save_setting(&path, BINAURAL_KEY, Value::Bool(panel.is_binaural)));
         if let Err(e) = saved {
             self.save_failed(store::failed("settings not saved", &path, e));
         }

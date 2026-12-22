@@ -246,6 +246,8 @@ pub enum Id {
     SynthButton(crate::synth_bar::SynthButton),
     /// A control of the family of the preset edited (`breed_view.rs`).
     Breed(crate::breed_view::BreedControl),
+    /// A control of the map of the sounds a track could play (`sound_map.rs`).
+    SoundMap(crate::sound_map::MapControl),
     /// A card's power button: by the card's index in
     /// `ordrumbox_engine::synth_model::groups`.
     SynthPower(u8),

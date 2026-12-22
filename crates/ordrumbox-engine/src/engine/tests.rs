@@ -45,6 +45,7 @@ fn sample_event(frame: u64) -> Event {
     Event {
         frame,
         sound: Sound::Sample(sample_voice(0)),
+        note_pan: 0.0,
         mono: true,
         choke_group: None,
         velocity: 1.0,

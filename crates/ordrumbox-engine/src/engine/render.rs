@@ -103,6 +103,7 @@ impl Engine {
             let silent_input = in_l.iter().chain(in_r).all(|&s| s == 0.0);
             if silent_input && channel.idle > self.idle_quanta {
                 self.peaks[track] = 0.0;
+                channel.binaural.settle(self.is_binaural);
                 continue;
             }
             // Rendered on the side to measure the strip's own level.
@@ -115,8 +116,13 @@ impl Engine {
                 }
                 &key[..n]
             });
-            channel.strip.process(&channel.current, key, in_l, in_r, &mut strip_l[..n], &mut strip_r[..n]);
-            self.returns.send(&channel.current, &strip_l[..n], &strip_r[..n]);
+            channel.play(
+                key,
+                (in_l, in_r),
+                (&mut strip_l[..n], &mut strip_r[..n]),
+                self.is_binaural,
+                &mut self.returns,
+            );
             let mut peak = 0.0_f32;
             if host_muted(host.split, track) {
                 // On an output of its own: not in the mix.
@@ -255,14 +261,16 @@ impl Engine {
                 let Some(sample) = self.bank.get(params.sample) else { return };
                 self.serial += 1;
                 let slot = free_or_oldest(&self.voices, SampleVoice::is_active, SampleVoice::serial);
-                let params = VoiceStart { peak: params.peak * velocity, ratio: params.ratio * ratio, ..params };
+                let pan = if self.is_binaural { event.note_pan } else { params.pan };
+                let params = VoiceStart { peak: params.peak * velocity, ratio: params.ratio * ratio, pan, ..params };
                 self.voices[slot].start(&params, &sample.buffer, self.sample_rate, self.serial);
             }
             Sound::Synth(synth) => {
                 let Some(&patch) = patches.get(synth.patch) else { return };
                 self.serial += 1;
                 let osc_freq = patch.osc_freq.map(|f| f * ratio);
-                let patch = SynthPatch { peak: patch.peak * f64::from(velocity), osc_freq, ..patch };
+                let pan = if self.is_binaural { f64::from(event.note_pan) } else { patch.pan };
+                let patch = SynthPatch { peak: patch.peak * f64::from(velocity), osc_freq, pan, ..patch };
                 let slot = match mono_voice {
                     Some((slot, how)) => {
                         // One voice plays the track: any other ends.

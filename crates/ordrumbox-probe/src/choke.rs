@@ -131,6 +131,7 @@ mod tests {
             sample_rate: EXPORT_RATE,
             seed: 1,
             returns: Default::default(),
+            is_binaural: false,
         }
     }
 

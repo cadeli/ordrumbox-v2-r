@@ -199,10 +199,11 @@ impl Session {
         playhead_in_window(played, total_beats, first, shown_beats)
     }
 
-    /// What goes over the view: the synth, the mixer, Orbit, the stage, the panel's controls,
+    /// What goes over the view: the synth, the map of sounds, the mixer, Orbit, the stage, the panel's controls,
     /// the menus, the open list or entry, the toasts and the overlay.
     fn draw_over_view(&self, canvas: &mut Canvas, scale: Scale, items: &[Item], levels: &[f32]) {
         self.draw_synth(canvas, scale);
+        self.draw_sound_map(canvas, scale);
         self.draw_mixer(canvas, scale, levels);
         self.draw_orbit(canvas, scale, levels);
         self.draw_stage(canvas, scale, levels);

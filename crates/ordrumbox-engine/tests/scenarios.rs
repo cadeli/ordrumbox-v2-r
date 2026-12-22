@@ -75,6 +75,7 @@ fn setup(seed: u64) -> RenderSetup {
         sample_rate: EXPORT_RATE,
         seed,
         returns: Default::default(),
+        is_binaural: false,
     }
 }
 

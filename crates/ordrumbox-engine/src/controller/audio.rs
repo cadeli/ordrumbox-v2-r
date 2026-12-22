@@ -138,6 +138,9 @@ pub(super) fn take(engine: &mut Engine, inbox: &mut Inbox, host: Option<HostTran
     if let Some(returns) = inbox.returns.take() {
         engine.set_returns(returns);
     }
+    if let Some(is_binaural) = inbox.is_binaural.take() {
+        engine.set_binaural(is_binaural);
+    }
     if let Some(mix) = inbox.mix.take() {
         engine.set_host_mix(mix);
     }

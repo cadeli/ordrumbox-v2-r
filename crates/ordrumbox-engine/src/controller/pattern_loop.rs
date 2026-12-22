@@ -117,6 +117,7 @@ mod tests {
         let event = |frame| Event {
             frame,
             sound: Sound::Synth(SynthStart { track: 0, patch: 0, length_seconds: 0.1, sample: None }),
+            note_pan: 0.0,
             mono: false,
             choke_group: None,
             velocity: 1.0,

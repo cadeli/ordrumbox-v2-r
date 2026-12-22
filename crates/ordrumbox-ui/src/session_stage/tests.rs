@@ -1,4 +1,5 @@
 use super::*;
+use crate::menu::Command;
 use crate::panel::{self, Id};
 use crate::test_support::SIZE;
 use ordrumbox_core::Library;
@@ -101,4 +102,37 @@ fn the_stage_has_the_mouse_only_while_it_is_shown() {
     assert!(s.grid_hover(SIZE, place.0, place.1), "its tooltip");
     s.toggle_stage();
     assert!(s.is_grid_shown() && !s.stage_press(SIZE, place));
+}
+
+#[test]
+fn the_binaural_button_stays_put_and_its_setting_comes_back() {
+    let dir = ordrumbox_test_support::scratch_dir("binaural");
+    let path = dir.join("settings.json");
+    let mut s = session();
+    s.open_settings(Some(path.clone()));
+    let id = Id::Command(Command::Binaural);
+    let button = |s: &Session| {
+        let items = s.panel_layout(SIZE.0, SIZE.1, SIZE.2).items;
+        let item = panel::find(&items, id).expect("the button").clone();
+        (item.rect, matches!(item.kind, panel::Kind::Button { on: true, .. }))
+    };
+    let (rect, is_lit) = button(&s);
+    assert!(!is_lit && s.control_tip(id).is_some());
+    let (x, y) = rect.center();
+    crate::test_support::click(&mut s, x, y);
+    assert_eq!(button(&s), (rect, true));
+    while let Some(next) = s.flush_output() {
+        std::thread::sleep(next.saturating_duration_since(Instant::now()));
+    }
+    let mut again = session();
+    again.open_settings(Some(path.clone()));
+    again.load_master();
+    assert!(button(&again).1, "{:?}", again.status);
+    std::fs::write(&path, r#"{"binaural":3}"#).unwrap();
+    let mut wrong = session();
+    wrong.open_settings(Some(path));
+    wrong.load_master();
+    assert!(!button(&wrong).1);
+    assert_eq!(wrong.status, ["settings.json: binaural: not true or false, off"]);
+    std::fs::remove_dir_all(dir).unwrap();
 }

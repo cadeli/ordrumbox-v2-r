@@ -129,6 +129,7 @@ pub(crate) fn wrap(x: f64, period: f64) -> f64 {
     if r == period { 0.0 } else { r }
 }
 
+pub mod binaural;
 mod dc_blocker;
 mod denormal;
 pub mod lfo;
@@ -142,6 +143,7 @@ mod svf;
 pub mod synth;
 pub mod voice;
 
+pub use binaural::Binaural;
 pub use master_bus::{MasterBus, MasterSettings, gain_reduction};
 pub use returns::ReturnSettings;
 pub use sample::SampleBuffer;

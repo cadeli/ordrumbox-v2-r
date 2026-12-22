@@ -22,6 +22,7 @@ use crate::menu_action::InstrumentAction;
 use crate::panel::{Dropdown, Id, Item, Kind, Rect};
 use crate::sample_overlay::{Overlay, Shape};
 use crate::scale::Scale;
+use crate::sound_map::MapControl;
 use crate::view::{KitLayout, KitView};
 use crate::{theme, view};
 
@@ -37,6 +38,10 @@ pub(super) struct KitEditor {
     pub(super) files: (String, Option<PathBuf>),
     /// How the table of samples is scrolled.
     pub(super) list: super::session_kit_list::KitList,
+    /// The map of the sounds a track could play, when it takes the table's place.
+    pub(super) map: Option<super::session_sound_map::OpenMap>,
+    /// What the map measured of the samples.
+    pub(super) traits: super::session_sound_map::TraitsCache,
     /// A handle of a sample's waveform held by the mouse (`session_wave_drag.rs`).
     pub(super) wave_drag: Option<super::session_wave_drag::WaveDrag>,
 }
@@ -46,9 +51,10 @@ impl KitEditor {
         self.sample.is_some()
     }
 
-    /// The editor closed, its sample unselected.
+    /// The editor closed, its sample unselected; it opens on the table again.
     pub(super) fn close(&mut self) {
         self.sample = None;
+        self.map = None;
     }
 }
 
@@ -79,6 +85,7 @@ impl Session {
     /// has one; no sample in that kit (synth, another kit) leaves the first
     /// selected.
     pub fn toggle_kit_editor(&mut self) {
+        self.kit_editor.map = None;
         self.kit_editor.sample = match self.kit_editor.sample {
             Some(_) => None,
             None => Some(
@@ -127,6 +134,7 @@ impl Session {
     pub(super) fn kits_changed_told(&mut self, message: String) -> Result<String, String> {
         self.saving.kits.clear();
         self.track_analysis.borrow_mut().clear();
+        self.kit_editor.traits.borrow_mut().clear();
         let (bank, errors) = self.kits.bank();
         self.roots = super::session_open::root_notes(&bank);
         let bank = Arc::new(bank);
@@ -174,10 +182,15 @@ impl Session {
     }
 
     /// Enter: the selected sample, as it is; a key of the keyboard plays it
-    /// `semitones` above its own pitch.
+    /// `semitones` above its own pitch. On the map, its sound.
     pub fn kit_audition(&mut self, semitones: f64) {
         let Some(sample) = self.kit_editor.sample else { return };
-        let Some(path) = self.kits.sample(self.kit_index, sample).map(|s| s.path.clone()) else { return };
+        let path = if self.is_sound_map_open() {
+            self.sound_map_path()
+        } else {
+            self.kits.sample(self.kit_index, sample).map(|s| s.path.clone())
+        };
+        let Some(path) = path else { return };
         if let Some(controller) = self.playback.controller_mut()
             && let Some(index) = controller.bank().find_path(&path)
         {
@@ -246,6 +259,11 @@ impl Session {
                 text = format!("{cut}{}", font::ELLIPSIS);
             }
             items.push(Item::new(Some(Id::KitText(KitText::Description)), rect, Kind::Text { text, color }));
+        }
+        let toggle = Kind::Button { label: "TRY OTHERS".into(), on: self.is_sound_map_open() };
+        items.push(Item::new(Some(Id::SoundMap(MapControl::Toggle)), layout.map_button(), toggle));
+        if self.is_sound_map_open() {
+            return items;
         }
         let column = layout.played_by_rect();
         let played_by = Rect { w: text_width(PLAYED_BY, scale).min(column.w), ..column };
@@ -387,6 +405,7 @@ impl Session {
             facts,
             envelope: analysis.map_or(&[][..], |a| &a.envelope),
             overlay,
+            is_table_shown: self.is_kit_table_shown(),
         })
     }
 

@@ -334,6 +334,7 @@ fn run_choke(arguments: &[String]) -> Result<(), String> {
         sample_rate: EXPORT_RATE,
         seed: 1,
         returns: ReturnSettings::default(),
+        is_binaural: false,
     };
     println!("what is left of the open hi-hat 30 ms after the closed one, against its level");
     for name in

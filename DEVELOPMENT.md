@@ -1513,3 +1513,19 @@ are not saved, no undo step takes them back, and opening a library or removing t
 `editor/generation.rs` runs through `Editor::trying`, so that the MCP tools leave tries too; Evolve's loops do not. Two
 patterns are the same try when their notes are. The live bar has a third card for them (`session_tries.rs`,
 `tries_view.rs`), narrow enough that the smallest window is as wide as before and still has room for the DJ at every scale. No snapshot changed.
+
+The map of other sounds (the kit editor's **TRY OTHERS**, in every colour scheme): `assign::samples_for_track` says which
+samples of the bank suit a track's name, `analysis::sound_traits` how bright and how long each is (measured once per
+session). `sound_map.rs` places a page of them by rank, never one over another; `session_sound_map.rs` is the session's
+side. While the mouse is on one, `Controller::try_sample` rebuilds the passes with it on the track; the library is
+edited by a click only. A kit's face is in `assets/images/kit-crew.png`, one square under the other in the order of
+`image::KIT_CREW_NAMES`; a kit of the user's borrows one by its name. The record a face is on is shared with Breed (`face_record.rs`).
+`ORDRUMBOX_VIEW=sounds` starts on the map. No snapshot changed.
+
+Binaural placement (the stage's **BINAURAL** button, Play > Binaural): `ordrumbox-dsp/src/binaural.rs`, after each track's
+strip. Neither the strip nor the voices then pan by the track (`Event::note_pan` keeps a note's own share). It is Brown and Duda's structural model (the delay between the ears and the head's shade of a
+spherical head) with one reflection a wall of a small room; the pan is the angle, the volume the distance. The shade is
+divided by the mean power of both ears, so a track ahead is its own sound, only later by the head's radius. The places
+are drawn wider than life, to be heard in a full mix (`WIDER`, `DEEPER`, `WALL_GAIN`). No recorded response is shipped. It costs about 0.25 % of a core a track (release, 44.1 kHz), and nothing while off. What a track sends to the
+reverb is taken before it, what it sends to the echo after it. The renders follow the setting (`RenderSetup::is_binaural`);
+`--binaural` does in the `render` example. Off, the default, everything sounds as before: no snapshot changed.

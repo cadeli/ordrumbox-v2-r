@@ -63,6 +63,9 @@ impl Sound {
 pub struct Event {
     pub frame: u64,
     pub sound: Sound,
+    /// The note's own share of the pan `sound` has, the track's left out:
+    /// all a voice is panned by when its track is placed for headphones.
+    pub note_pan: f32,
     /// The track plays one note at a time: starting this one releases the others.
     pub mono: bool,
     /// The track's choke group: starting this note releases the sound of every track of it.
@@ -89,6 +92,7 @@ impl Event {
         Self {
             frame,
             sound,
+            note_pan: 0.0,
             mono: false,
             choke_group: None,
             velocity: 1.0,
@@ -247,11 +251,17 @@ fn note_frame(tick: u32, groove_ticks: f64, per_tick: f64, frames: u64) -> u64 {
     (((f64::from(tick) + groove_ticks) * per_tick).round() as u64).min(frames - 1)
 }
 
+/// The share a note's `pan` has in its voice's, half of it ([`Hit::playback_pan`]).
+fn note_pan(pan: f64) -> f32 {
+    (pan / 2.0) as f32
+}
+
 /// The event that plays `sound` for `note` on `frame`, with its MIDI note.
 fn event_for(frame: u64, sound: Sound, note: &Hit, track: &Track, midi: Option<MidiNote>, per_tick: f64) -> Event {
     Event {
         frame,
         sound,
+        note_pan: note_pan(note.pan),
         mono: track.mono,
         choke_group: track.choke(),
         velocity: note.velocity as f32,
@@ -419,11 +429,12 @@ pub fn build_preview(pattern: &Pattern, t: usize, note: Option<&Note>, context: 
     };
     let mut patches = Vec::new();
     let voice = Voice { strip: t, lfo_semitones: lfo_semitones(track, context.first_tick), bpm };
+    let note_pan = note.map_or(0.0, |n| note_pan(n.pan));
     let events = context
         .sounds
         .get(t)
         .and_then(|assigned| sound_for(pattern, &flat, assigned, voice, &context, &mut patches))
-        .map(|sound| Event { mono: track.mono, choke_group: track.choke(), ..Event::plain(0, sound) })
+        .map(|sound| Event { note_pan, mono: track.mono, choke_group: track.choke(), ..Event::plain(0, sound) })
         .into_iter()
         .collect();
     let strips = pattern.tracks.iter().map(|t| strip_settings(t, bpm)).collect();

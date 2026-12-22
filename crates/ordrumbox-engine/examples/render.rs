@@ -5,7 +5,8 @@
 //! cargo run --release -p ordrumbox-engine --example render -- <assets> <pattern-id> [loops] [out.wav]
 //! cargo run --release -p ordrumbox-engine --example render -- <assets> song:<song-id> [out.wav]
 //! ```
-//! `<assets>` is the repository's `assets` folder.
+//! `<assets>` is the repository's `assets` folder; `--binaural`, anywhere,
+//! places the tracks for headphones.
 
 #![expect(clippy::expect_used, clippy::panic, clippy::print_stderr, reason = "a developer tool, run from a terminal")]
 
@@ -24,7 +25,7 @@ fn read_json(path: &Path) -> Value {
 }
 
 fn main() {
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    let (flags, args): (Vec<String>, Vec<String>) = std::env::args().skip(1).partition(|arg| arg == "--binaural");
     let [assets, what, rest @ ..] = args.as_slice() else {
         eprintln!("usage: render <assets> <pattern-id> [loops] [out.wav] | render <assets> song:<id> [out.wav]");
         std::process::exit(2);
@@ -55,6 +56,7 @@ fn main() {
         sample_rate: EXPORT_RATE,
         seed: 1,
         returns: Default::default(),
+        is_binaural: !flags.is_empty(),
     };
 
     let started = Instant::now();

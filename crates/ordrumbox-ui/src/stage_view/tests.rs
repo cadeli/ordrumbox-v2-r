@@ -79,7 +79,11 @@ fn the_focused_player_is_taken_before_those_it_stands_with() {
 fn the_sends_of_the_list_stay_in_their_line() {
     let layout = layout(8);
     let players = vec![player(0.0, 0.5); 8];
-    let items = layout.items(&players, &[]);
+    let items = layout.items(&players, &[], false);
+    let (binaural, items) = items.split_first().unwrap();
+    assert!(layout.list().head().contains_rect(binaural.rect), "over the lines");
+    // The names of the sends are over their column.
+    assert!(binaural.rect.right() < items[2].rect.x, "clear of the names of the sends");
     assert_eq!(items.len(), 8 * 4, "two switches and two sends each");
     for (i, item) in items.iter().enumerate() {
         let row = layout.list().row(i / 4).unwrap();

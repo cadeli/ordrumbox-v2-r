@@ -420,3 +420,37 @@ fn the_next_tick_is_ahead_of_the_lead_on_its_grid_and_inside_the_pass() {
     }
     assert_eq!(controller.next_tick(0.0, TICK), None);
 }
+
+#[test]
+fn a_sample_tried_is_heard_on_its_track_until_it_is_let_go() {
+    let sample = |path: &str, level: f32| crate::kit::BankSample {
+        kit: "x".into(),
+        sample: crate::kit::KitSample { key: Some("KICK".into()), path: path.into(), ..Default::default() },
+        buffer: SampleBuffer::mono(vec![level; 4000], 8000).into(),
+    };
+    let bank = Arc::new(SampleBank::from_samples(vec![sample("quiet", 0.0), sample("loud", 0.5)]));
+    let json = r#"{"patterns":[{"name":"p","id":"p","tracks":[{"name":"KICK","autoAssign":false,
+        "samplePath":"quiet","notes":[{"beat":0},{"beat":0,"step":1},{"beat":0,"step":2},{"beat":0,"step":3}]}]}]}"#;
+    let (library, _) = Library::parse(json).unwrap();
+    let (mut controller, mut audio) = Controller::new(8000.0, bank, Scales::default(), SynthPresets::default());
+    let (mut l, mut r) = buffers();
+    controller.play(&library, Mode::Pattern(0));
+    let mut is_heard = |controller: &mut Controller| {
+        // Two steps: past the voices of what played before.
+        let mut peak = 0.0f32;
+        for block in 0..8 {
+            controller.update(&library);
+            audio.render(&mut l, &mut r);
+            peak = if block < 5 { 0.0 } else { l.iter().fold(peak, |peak, s| peak.max(s.abs())) };
+        }
+        peak > 0.0
+    };
+    assert!(!is_heard(&mut controller));
+    let id = library.patterns[0].id.clone();
+    controller.try_sample(&library, Some(TriedSample { pattern_id: id.clone(), track: 0, sample: 1 }));
+    assert!(is_heard(&mut controller), "the pattern plays it");
+    assert_eq!(controller.track_sound(&library, 0, 0), TrackSound::Sample(0), "the track's own is as it was");
+    controller.try_sample(&library, None);
+    let sounds = controller.sounds(&library, 0);
+    assert_eq!(sounds, [TrackSound::Sample(0)]);
+}

@@ -128,10 +128,15 @@ impl Returns {
         }
     }
 
-    /// A strip's output `left`, `right` sent at `settings`' send levels.
+    /// A track's `left`, `right` sent to the echo at the level `settings` has.
     #[inline]
-    pub(super) fn send(&mut self, settings: &StripSettings, left: &[f32], right: &[f32]) {
+    pub(super) fn send_to_echo(&mut self, settings: &StripSettings, left: &[f32], right: &[f32]) {
         self.echo.send(settings.echo_send, left, right);
+    }
+
+    /// A track's `left`, `right` sent to the reverb at the level `settings` has.
+    #[inline]
+    pub(super) fn send_to_reverb(&mut self, settings: &StripSettings, left: &[f32], right: &[f32]) {
         self.reverb.send(settings.reverb_send, left, right);
     }
 

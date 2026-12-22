@@ -53,7 +53,7 @@ impl Session {
     }
 
     /// The bank the tracks play from: the playback's, else the render's.
-    fn shown_bank(&self) -> Option<&SampleBank> {
+    pub(super) fn shown_bank(&self) -> Option<&SampleBank> {
         self.playback.controller().map(|c| &**c.bank()).or_else(|| self.render.as_ref().map(|r| &*r.bank))
     }
 

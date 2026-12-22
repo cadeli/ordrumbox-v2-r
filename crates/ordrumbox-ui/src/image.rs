@@ -4,7 +4,7 @@
 use crate::scale::Scale;
 
 mod resampled;
-pub use resampled::{CrewCache, Resampled};
+pub use resampled::{FaceCache, Resampled};
 
 /// An RGBA image, row by row, drawn at its pixel size times the UI scale.
 #[derive(Debug, Clone, Copy)]
@@ -22,19 +22,72 @@ pub const LOGO: Image = Image { width: 320, height: 64, rgba: include_bytes!(con
 /// live bar in the cartoon look.
 pub const DJ: Image = Image { width: 288, height: 320, rgba: include_bytes!(concat!(env!("OUT_DIR"), "/dj.rgba")) };
 
-/// How many faces [`crew`] has, each `CREW_SIZE` pixels wide and high.
+/// How many faces the crew has, each `CREW_SIZE` pixels wide and high.
 pub const CREW_COUNT: usize = 9;
 const CREW_SIZE: usize = 256;
-/// The faces, one under the other (`assets/images/crew.png`).
+/// The faces of the crew, one under the other (`assets/images/crew.png`).
 const CREW: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/crew.rgba"));
 
-/// Face `index` of the DJ's friends, each on its record: those of the sounds
-/// bred in the synth editor. The last one past the end.
-#[must_use]
-pub fn crew(index: usize) -> Image {
-    let bytes = CREW_SIZE * CREW_SIZE * 4;
-    let start = index.min(CREW_COUNT - 1) * bytes;
-    Image { width: CREW_SIZE, height: CREW_SIZE, rgba: &CREW[start..start + bytes] }
+/// The kits that have a face of their own, in the order of the faces.
+const KIT_CREW_NAMES: [&str; 25] = [
+    "matt",
+    "electro",
+    "generated",
+    "human",
+    "8bits",
+    "delagrange",
+    "punch_synth",
+    "808_like",
+    "909_like",
+    "latin_perc",
+    "606_like",
+    "cr78_like",
+    "simmons_like",
+    "trap_808",
+    "minimal",
+    "vintage60",
+    "metallic",
+    "formant",
+    "industrial",
+    "glitch",
+    "modal",
+    "fm",
+    "zap",
+    "ghost",
+    "drone",
+];
+const KIT_CREW_SIZE: usize = 160;
+/// The faces of the kits, one under the other (`assets/images/kit-crew.png`).
+const KIT_CREW: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/kit-crew.rgba"));
+
+/// A friend of the DJ's on a record.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Face {
+    /// Of a sound bred in the synth editor, by its place in the crew.
+    Bred(usize),
+    /// Of a kit, by its place among the kits' faces ([`Face::of_kit`]).
+    Kit(usize),
+}
+
+impl Face {
+    /// The face of the kit named `name`: its own, else one its name always gives.
+    #[must_use]
+    pub fn of_kit(name: &str) -> Self {
+        let own = KIT_CREW_NAMES.iter().position(|kit| *kit == name);
+        Self::Kit(own.unwrap_or_else(|| name.bytes().map(usize::from).sum::<usize>() % KIT_CREW_NAMES.len()))
+    }
+
+    /// Its image; the last one of its sheet past the end.
+    #[must_use]
+    pub fn image(self) -> Image {
+        let (sheet, size, count, index) = match self {
+            Self::Bred(index) => (CREW, CREW_SIZE, CREW_COUNT, index),
+            Self::Kit(index) => (KIT_CREW, KIT_CREW_SIZE, KIT_CREW_NAMES.len(), index),
+        };
+        let bytes = size * size * 4;
+        let start = index.min(count - 1) * bytes;
+        Image { width: size, height: size, rgba: &sheet[start..start + bytes] }
+    }
 }
 
 impl Image {
@@ -94,10 +147,25 @@ mod tests {
     #[test]
     fn the_crew_is_nine_records_apart() {
         assert_eq!(CREW.len(), CREW_COUNT * CREW_SIZE * CREW_SIZE * 4);
-        let grounds: Vec<_> = (0..CREW_COUNT).map(|i| crew(i).pixel(6, CREW_SIZE / 2)).collect();
+        let grounds: Vec<_> = (0..CREW_COUNT).map(|i| Face::Bred(i).image().pixel(6, CREW_SIZE / 2)).collect();
         for (i, ground) in grounds.iter().enumerate() {
             assert_eq!(ground.map(|(_, alpha)| alpha), Some(255), "face {i}");
             assert!(!grounds[i + 1..].contains(ground), "face {i} has a record of its own colour");
+        }
+    }
+
+    #[test]
+    fn each_kit_shipped_has_a_face_of_its_own() {
+        assert_eq!(KIT_CREW.len(), KIT_CREW_NAMES.len() * KIT_CREW_SIZE * KIT_CREW_SIZE * 4);
+        let faces: Vec<_> = (0..KIT_CREW_NAMES.len()).map(|i| Face::Kit(i).image().rgba).collect();
+        for (i, name) in KIT_CREW_NAMES.iter().enumerate() {
+            assert_eq!(Face::of_kit(name), Face::Kit(i));
+            assert!(!faces[i + 1..].contains(&faces[i]), "{name}");
+        }
+        assert_eq!(Face::of_kit("My kit"), Face::of_kit("My kit"));
+        let shipped = ordrumbox_test_support::asset_text("kits.json");
+        for name in KIT_CREW_NAMES {
+            assert!(shipped.contains(&format!("\"{name}\"")), "{name} is a kit");
         }
     }
 

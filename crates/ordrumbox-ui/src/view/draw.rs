@@ -5,7 +5,7 @@ use super::body::Body;
 use super::grid::draw_grid;
 use super::kit::{KitLayout, draw_kit};
 use super::{
-    BREED_HELP, HELP, KIT_HELP, MIXER_HELP, MainView, ORBIT_HELP, PLAYING, ROLL_HELP, SONG_HELP, STAGE_HELP,
+    BREED_HELP, HELP, KIT_HELP, MAP_HELP, MIXER_HELP, MainView, ORBIT_HELP, PLAYING, ROLL_HELP, SONG_HELP, STAGE_HELP,
     SYNTH_HELP, View,
 };
 use crate::canvas::{Canvas, chars_width, fit};
@@ -88,6 +88,7 @@ fn draw_footer(canvas: &mut Canvas, view: &View, scale: Scale) {
         (view.message, theme::text())
     } else {
         let help = view.hint.unwrap_or(match view.main {
+            MainView::Kit(ref kit) if !kit.is_table_shown => MAP_HELP,
             MainView::Kit(_) => KIT_HELP,
             MainView::Song(_) => SONG_HELP,
             MainView::PianoRoll(..) => ROLL_HELP,

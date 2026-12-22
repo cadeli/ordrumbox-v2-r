@@ -14,8 +14,11 @@ use std::sync::Arc;
 
 use ordrumbox_core::track::MAX_TRACKS;
 use ordrumbox_dsp::{
-    MasterBus, MasterSettings, ReturnSettings, SampleVoice, Strip, StripSettings, SynthPatch, SynthVoice, VoiceStart,
+    Binaural, MasterBus, MasterSettings, ReturnSettings, SampleVoice, Strip, StripSettings, SynthPatch, SynthVoice,
+    VoiceStart,
 };
+
+use ordrumbox_dsp::binaural::{self, Place};
 
 use crate::kit::SampleBank;
 use crate::midi::midi_velocity;
@@ -33,6 +36,7 @@ pub const MAX_VOICES: usize = 64;
 pub const MAX_SYNTH_VOICES: usize = 16;
 /// Frames per render quantum: parameters are read once per quantum.
 pub const QUANTUM: usize = 128;
+const _: () = assert!(QUANTUM <= binaural::MAX_BLOCK);
 /// Time constant of a change of effect settings, seconds: values approach
 /// their target exponentially.
 const RAMP_FX: f32 = 0.02;
@@ -122,6 +126,8 @@ struct Keep {
 #[derive(Debug, Clone)]
 struct Channel {
     strip: Strip,
+    /// Its place round a listener on headphones, while the engine is binaural.
+    binaural: Binaural,
     /// Values in use, moving toward `target`.
     current: StripSettings,
     target: StripSettings,
@@ -136,6 +142,31 @@ struct Channel {
 }
 
 impl Channel {
+    /// Play `input` (left, right) through the strip into `output`, silent
+    /// before, and into the returns; `is_binaural`, placed instead of panned.
+    #[inline]
+    fn play(
+        &mut self,
+        key: Option<&[f32]>,
+        input: (&[f32], &[f32]),
+        output: (&mut [f32], &mut [f32]),
+        is_binaural: bool,
+        returns: &mut Returns,
+    ) {
+        let (left, right) = output;
+        // Panned less as the placement comes in: 0 or 1 but for its short fade.
+        let placed = self.binaural.mix() as f32;
+        let settings = StripSettings { pan: self.current.pan * (1.0 - placed), ..self.current };
+        self.strip.process(&settings, key, input.0, input.1, left, right);
+        // The reverb adds both sides up: before the ears' delays, which would dull it.
+        returns.send_to_reverb(&self.current, left, right);
+        if is_binaural || placed > 0.0 {
+            let place = Place::of_track(self.current.pan, self.current.volume);
+            self.binaural.process(is_binaural, place, left, right);
+        }
+        returns.send_to_echo(&self.current, left, right);
+    }
+
     /// Move the values in use one quantum toward `target`, each kept by its
     /// factor of `keep` (effects, mix, LFO): volume and pan at the mix's pace,
     /// or the LFO's while one drives them; cutoff and Q at the effects' pace,
@@ -191,6 +222,8 @@ pub struct Engine {
     input_right: Vec<f32>,
     /// The echo and reverb every strip can send to.
     returns: Returns,
+    /// The tracks are placed round a listener on headphones, not panned.
+    is_binaural: bool,
     master: MasterBus,
     master_current: MasterSettings,
     master_target: MasterSettings,
@@ -218,6 +251,7 @@ impl Engine {
     pub fn new(sample_rate: f32, bank: Arc<SampleBank>) -> Self {
         let channel = Channel {
             strip: Strip::new(sample_rate),
+            binaural: Binaural::new(sample_rate),
             current: StripSettings::default(),
             target: StripSettings::default(),
             lfo: LfoDriven::default(),
@@ -246,6 +280,7 @@ impl Engine {
             input_left: vec![0.0; MAX_TRACKS * QUANTUM],
             input_right: vec![0.0; MAX_TRACKS * QUANTUM],
             returns: Returns::new(sample_rate),
+            is_binaural: false,
             master: MasterBus::new(sample_rate),
             master_current: MasterSettings::default(),
             master_target: MasterSettings::default(),
@@ -300,6 +335,12 @@ impl Engine {
         self.returns.settings()
     }
 
+    /// Place the tracks round a listener on headphones, by their pan and
+    /// their volume ([`Binaural`]), or pan them (reached through a short fade).
+    pub fn set_binaural(&mut self, is_on: bool) {
+        self.is_binaural = is_on;
+    }
+
     /// The live mix, for the blocks to come.
     pub fn set_host_mix(&mut self, mix: HostMix) {
         // A ratio costs an `exp2`: computed only for a track that changed.
@@ -337,6 +378,7 @@ impl Engine {
     fn settle_strips(&mut self, count: usize) {
         for (track, channel) in self.channels[..count].iter_mut().enumerate() {
             channel.current = Self::host_target(&self.host, &self.cutoff_ratios, channel, track);
+            channel.binaural.settle(self.is_binaural);
         }
     }
 

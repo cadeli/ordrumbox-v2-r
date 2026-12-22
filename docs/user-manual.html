@@ -162,7 +162,7 @@ noted in <code>location.json</code> in the default folder. <strong>Help › Abou
 <tr><td><code>library.json</code></td><td>Patterns, songs and the synth presets edited.</td></tr>
 <tr><td><code>kits.json</code></td><td>The kits and their sample settings, as edited in the kit editor.</td></tr>
 <tr><td><code>samples/</code></td><td>Audio of added, replaced, imported or normalized samples.</td></tr>
-<tr><td><code>settings.json</code></td><td>The master bus and the shared returns, the colour scheme, the zoom, the text size, the sound output, the MIDI ports, clock and controls, the update check, and where you left off (<code>resume</code>, below).</td></tr>
+<tr><td><code>settings.json</code></td><td>The master bus and the shared returns, the binaural switch, the colour scheme, the zoom, the text size, the sound output, the MIDI ports, clock and controls, the update check, and where you left off (<code>resume</code>, below).</td></tr>
 <tr><td><code>songs/</code></td><td>Projects saved with <strong>File › Save project</strong> (<code>.odbox</code>). The folder keeps the name it had when they were called songs.</td></tr>
 <tr><td><code>exports/</code></td><td>The first folder offered to exports.</td></tr>
 <tr><td><code>backups/</code></td><td>Files moved aside by a factory reset or a restore.</td></tr>
@@ -420,6 +420,7 @@ use <kbd>←</kbd> <kbd>→</kbd> between menus, <kbd>↑</kbd> <kbd>↓</kbd> b
 <tr><td>Record notes</td><td><kbd>Ctrl</kbd>+<kbd>R</kbd></td><td>While the pattern plays, <kbd>Q</kbd>–<kbd>P</kbd> and a MIDI keyboard also write notes.</td></tr>
 <tr><td>Record off the grid</td><td></td><td>A recorded note keeps how early or late it was played, as its Shift.</td></tr>
 <tr><td>Metronome</td><td><kbd>F9</kbd></td><td>A click on every beat, the first of a measure higher.</td></tr>
+<tr><td>Binaural (headphones)</td><td></td><td>Each track heard from its place on the stage, on headphones (<a href="#binaural">Binaural</a>).</td></tr>
 <tr><td>Tap tempo</td><td><kbd>F8</kbd></td><td>Tap on the beat; a pause of 2 seconds starts the count again.</td></tr>
 <tr><td>Panic</td><td></td><td>Cut every sound at once; the pattern or the song plays on, the echo and reverb tails ring out. Also <strong>PANIC</strong> in the PLAY card, beside <strong>CLICK</strong> (metronome), <strong>TAP</strong> and the <strong>MASTER</strong> volume (the mixer's).</td></tr>
 <tr><td>Mute track</td><td><kbd>M</kbd>, <kbd>1</kbd>–<kbd>9</kbd></td><td>Mute the focused track, or track 1–9.</td></tr>
@@ -447,6 +448,7 @@ use <kbd>←</kbd> <kbd>→</kbd> between menus, <kbd>↑</kbd> <kbd>↓</kbd> b
 <tr><td>Random samples on all tracks</td><td><kbd>Shift</kbd>+<kbd>K</kbd></td><td>A random sample, from any kit, on every track.</td></tr>
 <tr><td>Kit editor</td><td><kbd>Ctrl</kbd>+<kbd>K</kbd></td><td>Open / close the kit editor.</td></tr>
 <tr><td>Normalize kit</td><td></td><td>Bring every sample of the kit to a −3 dB peak, the level of the other kits.</td></tr>
+<tr><td>Try other sounds on the track</td><td></td><td>Open the kit editor on the sounds of every kit for the track's instrument (see <a href="#try-others">Try other sounds</a>).</td></tr>
 <tr><td>Add sample...</td><td></td><td>Add a WAV file to the current kit.</td></tr>
 <tr><td>Replace sample...</td><td></td><td>Replace the kit editor's selected sample with a WAV file.</td></tr>
 <tr><td>Load kit mapping...</td><td></td><td>Load a kit from a <code>.json</code> mapping.</td></tr>
@@ -1229,6 +1231,23 @@ Kits are saved to <code>kits.json</code>; new sample audio to <code>samples/</co
 <tr><td>Drop a folder</td><td>It becomes a kit (see <a href="#files">Files</a>).</td></tr>
 <tr><td>Drop a <code>.json</code> mapping</td><td>The kit is loaded.</td></tr>
 </table>
+<h3 id="try-others">Try other sounds</h3>
+<p><strong>TRY OTHERS</strong> (at the top of the kit editor, or Kit &gt; Try other sounds on the track) shows, in the place of
+the table, the sounds of every kit for the track's instrument: the kicks for a KICK, the hi-hats for a CHH. When there are
+fewer than eight, those of the same family join them (maracas for claves). Each kit has its character, the same for all
+its sounds. The softest are on the left, the hardest (brightest) on the right, the shortest at the top, the longest at the bottom. The places are
+ranks: two neighbours may sound close or far apart. The sound the track plays has a ring; a track on a synth has none.</p>
+<p>Put the mouse on a face to hear it: in the pattern if it is playing, in the place of the track's sound, else once,
+with the track's volume and effects. Click it: the track plays it, one step of Edit &gt; Undo. In the song mode, the
+tracks of the same name in the song's patterns take it too.</p>
+<table>
+<tr><th>Control</th><th>What it does</th></tr>
+<tr><td><strong>◄</strong> <strong>►</strong>, <kbd>↑</kbd> <kbd>↓</kbd></td><td>The previous, the next track of the pattern.</td></tr>
+<tr><td><strong>More sounds</strong></td><td>The next twenty-four sounds; after the last, the first again.</td></tr>
+<tr><td>Piano keys</td><td>Play the sound under the mouse, or the track's.</td></tr>
+<tr><td><kbd>Esc</kbd></td><td>Back to the kit's table.</td></tr>
+</table>
+
 <p>While the kit editor is open, <kbd>Q</kbd>–<kbd>P</kbd> still play tracks, except <kbd>E</kbd> and <kbd>R</kbd>
 (tracks 3 and 4), which are kept for the kit editor. Built-in kits: matt, electro, generated, human, 8bits, delagrange, punch_synth, 808_like, 909_like, latin_perc, 606_like, cr78_like, simmons_like, trap_808, minimal, vintage60, metallic, formant, industrial, glitch, modal, fm, zap, ghost, drone. The last eighteen, as well as punch_synth, 8bits and electro, are
 rendered from synth presets, the last eighteen's named after them (<code>TR808_KICK</code>, <code>LAT_HI_BONGOS</code>, <code>TRAP_BASS</code>, <code>MTL_CRASH</code>…), which stay in the synth editor:</p>
@@ -1337,7 +1356,17 @@ characters in the Cartoon scheme; the line at the top gives the settings of the 
 <tr><td>A track's line: <strong>M</strong>, <strong>S</strong>, <strong>Echo</strong>, <strong>Reverb</strong></td><td>Mute, solo and the two sends of any track. The wheel over the names scrolls the list when it does not all fit.</td></tr>
 <tr><td>Arrows, <kbd>Shift</kbd>+arrows</td><td>The track before or after; move the selected track.</td></tr>
 <tr><td>Click the DJ at the back</td><td>Play, or stop.</td></tr>
+<tr><td><strong>BINAURAL</strong>, over the list</td><td>Hear the tracks from where they stand, on headphones (below).</td></tr>
 </table>
+<h4 id="binaural">Binaural, for headphones</h4>
+<p>A pan only makes one side louder. With <strong>BINAURAL</strong> on (or Play &gt; Binaural), each track reaches your two ears
+as from its place on the stage: a little later and duller in the far ear, as your head is in the way, and with the first
+echoes of a room round you. A pan of 100 is right beside your ear, 0 straight ahead; the places are a little wider than life, so a small pan is already well aside. A quieter track is further away: at half the volume,
+twice as far, so it has more of the room. A track keeps its tone wherever it goes; one in the middle and at full
+volume hardly changes.</p>
+<p>It is made for headphones: on loudspeakers, switch it off. It is one switch for the whole program, kept in
+<code>settings.json</code>, not in the library, and not an undo step. <strong>The WAV exports and the stems follow it</strong>: switch it off before an
+export meant for loudspeakers. The model is an average head: how clearly you hear the places varies from one person to another.</p>
 
 <!-- ───────────────────────────────────────────────────────────── -->
 <h2 id="generation">15. Generation, styles and Evolve</h2>

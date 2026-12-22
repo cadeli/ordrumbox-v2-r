@@ -166,7 +166,9 @@ impl Session {
         // The controls on the cards of the hardware look, as the synth
         // editor's (`view/kit.rs`); the texts keep their own colours.
         layout.items.extend(self.kit_items(&kit_layout, scale).into_iter().map(Item::on_card));
-        if let Some(view) = self.kit_controls() {
+        if self.is_sound_map_open() {
+            layout.items.extend(self.sound_map_items(kit_layout.map_area(), scale));
+        } else if let Some(view) = self.kit_controls() {
             layout.items.extend(editors::kit_controls(&view, area, scale).into_iter().map(Item::on_card));
         }
     }

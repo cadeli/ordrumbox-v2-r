@@ -43,13 +43,14 @@ impl Session {
             let layout = self.panel_layout(width, height, scale);
             panel::item_at(&layout.items, x, y).and_then(|item| Some((item.id?, item.rect)))
         };
-        let is_bred_changed = self.breed_hover(under.map(|(id, _)| id));
+        let hovered = under.map(|(id, _)| id);
+        let is_face_changed = self.breed_hover(hovered) | self.sound_map_hover(hovered);
         let hover = under
             .map(|(id, rect)| self.fx_mark_hover(size, id, (x, y)).unwrap_or((id, rect)))
             .filter(|(id, _)| self.control_tip(*id).is_some());
         let changed = hover != self.chrome.control_hover;
         self.chrome.control_hover = hover;
-        changed || is_bred_changed
+        changed || is_face_changed
     }
 
     /// Over a track's volume slider, the mark of an effect under its handle

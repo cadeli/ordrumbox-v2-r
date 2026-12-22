@@ -10,6 +10,7 @@ use crate::orbit_view::OrbitControl;
 use crate::panel::{EditorTab, GenerationTab, Id, LfoParam, Step, ViewButton};
 use crate::session::PlayMode;
 use crate::song_button::SongButton;
+use crate::sound_map::MapControl;
 use crate::synth_bar::SynthButton;
 use ordrumbox_core::Switch;
 use ordrumbox_core::{Macro, Stutter, Trigger};
@@ -98,6 +99,10 @@ pub fn help(id: Id) -> Option<Help> {
         Id::Orbit(OrbitControl::Turn(Step::Previous)) => ["Beats before", "the turn before the one shown"],
         Id::Orbit(OrbitControl::Turn(Step::Next)) => ["Beats after", "the turn after the one shown"],
         Id::OrbitLoop(_) => setting_help("loopLength")?,
+        Id::SoundMap(MapControl::Toggle) => ["Try others", "the sounds of every kit for the track: listen, then pick"],
+        Id::SoundMap(MapControl::PreviousTrack) => ["Track before", "the sounds for the track before this one"],
+        Id::SoundMap(MapControl::NextTrack) => ["Track after", "the sounds for the track after this one"],
+        Id::SoundMap(MapControl::More) => ["More sounds", "those that did not fit, then the first ones again"],
         Id::Breed(BreedControl::Strangeness) => ["Strangeness", "how far the children go from their parent"],
         Id::Breed(BreedControl::Other) => ["Mix with", "a second parent: each child has parts of both"],
         Id::Breed(BreedControl::NoOther) => ["One parent", "no second parent"],
@@ -245,6 +250,10 @@ const fn command_help(command: Command) -> Option<Help> {
         }
         Command::NextPattern => ["Next pattern", "the pattern after it shown, played once the loop playing ends"],
         Command::Record => ["Record", "the notes played, written into the pattern as it plays"],
+        Command::Binaural => [
+            "Binaural",
+            "for headphones: each track is heard from its place on the stage, round you and near or far; exports too",
+        ],
         Command::Metronome => ["Click", "the metronome: a click on every beat while playing"],
         Command::TapTempo => ["Tap tempo", "a click on each beat sets the tempo"],
         Command::NewPattern => ["New pattern", "an empty pattern after the last one"],

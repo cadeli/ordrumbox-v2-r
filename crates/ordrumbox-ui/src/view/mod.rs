@@ -81,6 +81,10 @@ const STAGE_HELP: &str = concat!(
 const MIXER_HELP: &str =
     "MIXER   drag, wheel: knobs and faders   wheel on a strip: scroll   click a name: track editor   F12 or Esc: grid";
 /// The same in the kit editor.
+const MAP_HELP: &str = concat!(
+    "TRY OTHERS   mouse on a face: hear it   click: the track plays it   Up/Down: track   keyboard: play it   ",
+    "Esc: kit",
+);
 const KIT_HELP: &str = concat!(
     "KIT EDITOR   Up/Down: sample   keyboard: play   Left/Right: octave   Enter: hear   Delete: remove   ",
     "Shift+N: normalize   Shift+E: export mapping   Esc: close",

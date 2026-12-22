@@ -390,6 +390,7 @@ fn kit_editor_draws_and_finds_samples() {
             facts: vec![("Pitch", "A4 0ct".into()); KIT_FACTS],
             envelope: &envelope,
             overlay: Overlay::new(&Shape { duration_ms: 100.0, end_ms: 100.0, decay_ms: 50.0, ..Shape::default() }),
+            is_table_shown: true,
         };
         draw_kit(&mut canvas, &kit, &KitLayout::new(w as i32, h as i32, Scale::ONE, 0));
     }
@@ -458,6 +459,7 @@ fn the_kit_name_stays_put_whatever_its_counts_say() {
             facts: vec![("Pitch", "A4".into()); KIT_FACTS],
             envelope: &envelope,
             overlay: Overlay::new(&Shape::default()),
+            is_table_shown: true,
         };
         let mut pixels = vec![0; w * h];
         draw_kit(&mut Canvas::new(&mut pixels, w, h), &kit, &layout);

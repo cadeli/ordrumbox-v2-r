@@ -35,6 +35,8 @@ pub struct RenderSetup {
     pub seed: u64,
     /// The shared echo and reverb the tracks send to.
     pub returns: ReturnSettings,
+    /// The tracks placed for headphones, not panned.
+    pub is_binaural: bool,
 }
 
 /// Frames of `ticks` ticks at `bpm`, not rounded: a pattern takes the
@@ -88,6 +90,7 @@ fn render(
     );
     controller.set_kit(&setup.kit);
     controller.set_returns(setup.returns);
+    controller.set_binaural(setup.is_binaural);
     let track_count = match output {
         Output::Mix => 0,
         Output::Stems { track_count } => track_count.min(MAX_TRACKS),
@@ -210,7 +213,28 @@ mod tests {
             sample_rate: EXPORT_RATE,
             seed: 7,
             returns: Default::default(),
+            is_binaural: false,
         }
+    }
+
+    #[test]
+    fn a_binaural_render_places_a_panned_track_and_leaves_one_ahead() {
+        let render = |pan: f64, is_binaural: bool| {
+            let json = format!(
+                r#"{{"patterns":[{{"name":"p","beatCount":1,"tracks":[{{"name":"KICK","pan":{pan},"notes":[{{}}]}}]}}]}}"#
+            );
+            let (library, _) = Library::parse(&json).unwrap();
+            render_pattern(&library, 0, 1, &RenderSetup { is_binaural, ..setup() }, None).unwrap()
+        };
+        let energy = |ear: &[f32]| ear.iter().map(|s| f64::from(*s).powi(2)).sum::<f64>();
+        let (left, right) = render(-1.0, false);
+        assert!(energy(&right) < energy(&left) * 1e-6, "panned: one ear hears nothing");
+        let (left, right) = render(-1.0, true);
+        assert!(energy(&right) > energy(&left) * 0.3, "placed: both hear it, {} {}", energy(&left), energy(&right));
+        let start = |ear: &[f32]| ear.iter().position(|s| s.abs() > 1e-3).unwrap();
+        assert!((20..40).contains(&(start(&right) - start(&left))), "{} {}", start(&left), start(&right));
+        let (left, right) = render(0.0, true);
+        assert!(left.iter().zip(&right).all(|(l, r)| (l - r).abs() < 1e-6));
     }
 
     #[test]

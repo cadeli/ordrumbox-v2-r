@@ -75,6 +75,8 @@ pub struct Controller {
     /// Sound of each track, by pattern id then track index, with what it was
     /// decided from: auto-assignment picks at random, once per play.
     assigned: HashMap<String, Vec<Option<(SoundKey, TrackSound)>>>,
+    /// The sample a track is heard with in place of its sound, the library as it is.
+    tried: Option<TriedSample>,
     /// Pattern repetitions drawn for the song passes.
     song_notes: HitsCache,
     /// Passes posted, oldest first, kept while the engine or the inbox may
@@ -122,6 +124,16 @@ struct CueKey {
     number: u64,
     mode: Mode,
     tempo: Option<f64>,
+}
+
+/// A sample tried on a track ([`Controller::try_sample`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TriedSample {
+    pub pattern_id: String,
+    /// The track, by its index in the pattern.
+    pub track: usize,
+    /// The sample, by its index in the bank.
+    pub sample: usize,
 }
 
 /// What a track's sound depends on.
@@ -193,6 +205,7 @@ impl Controller {
             rng,
             mode: Mode::Pattern(0),
             assigned: HashMap::new(),
+            tried: None,
             song_notes: HitsCache::new(),
             sent: VecDeque::new(),
             pass_patterns: VecDeque::new(),
@@ -279,6 +292,11 @@ impl Controller {
     pub fn set_returns(&mut self, returns: ReturnSettings) {
         self.returns = returns;
         lock(&self.link.inbox).returns = Some(returns);
+    }
+
+    /// Place the tracks round a listener on headphones, or pan them.
+    pub fn set_binaural(&mut self, is_on: bool) {
+        lock(&self.link.inbox).is_binaural = Some(is_on);
     }
 
     /// A live mix on top of the tracks' settings (a MIDI controller's
@@ -551,6 +569,7 @@ impl Controller {
         self.old_banks.push(std::mem::replace(&mut self.sources.bank, bank.clone()));
         lock(&self.link.inbox).bank = Some(bank);
         self.assigned.clear();
+        self.tried = None;
         self.cue = None;
     }
 

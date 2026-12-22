@@ -56,11 +56,16 @@ impl Session {
         first.min(layout.last_first(self.kit_sample_count()))
     }
 
+    /// Whether the table, the sample and its waveform are shown: not under the map of sounds.
+    pub(super) const fn is_kit_table_shown(&self) -> bool {
+        self.kit_editor.is_open() && !self.is_sound_map_open()
+    }
+
     /// A press on the table's scroll bar, when there is one: the thumb goes
     /// to `y`, and follows the mouse until it is released.
     pub fn kit_bar_press(&mut self, size: (i32, i32, Scale), x: i32, y: i32) -> bool {
         let layout = self.kit_layout(size);
-        if !self.kit_editor.is_open()
+        if !self.is_kit_table_shown()
             || self.kit_sample_count() <= layout.shown()
             || !layout.scroll_bar().contains(x, y)
         {
@@ -84,7 +89,7 @@ impl Session {
     /// The wheel over the table, `lines` notches (positive show what is
     /// before); whether it was the table's.
     pub fn kit_wheel(&mut self, size: (i32, i32, Scale), x: i32, y: i32, lines: isize) -> bool {
-        if !self.kit_editor.is_open() || lines == 0 {
+        if !self.is_kit_table_shown() || lines == 0 {
             return false;
         }
         let layout = self.kit_layout(size);

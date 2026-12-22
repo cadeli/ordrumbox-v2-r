@@ -94,6 +94,7 @@ pub enum Command {
     TapTempo,
     /// F9: a click on every beat.
     Metronome,
+    Binaural,
     /// Every voice cut now, without stopping the transport.
     Panic,
     /// Shift+F5–F9: a Perform trigger, from the next beat or on the next loop.
@@ -126,6 +127,8 @@ pub enum Command {
     PreviousKit,
     NextKit,
     KitEditor,
+    /// The kit editor on the map of the sounds the track could play.
+    TryOtherSounds,
     NormalizeKit,
     ExportMapping,
     /// The kit with its samples, to a folder of its own.
@@ -268,6 +271,7 @@ pub struct MenuState {
     /// The pattern plays in Perform mode by itself.
     pub is_perform_auto: bool,
     pub is_metronome_on: bool,
+    pub is_binaural: bool,
     /// The song's loop plays.
     pub is_loop_on: bool,
     /// The mixer writes the song's automation while it plays.

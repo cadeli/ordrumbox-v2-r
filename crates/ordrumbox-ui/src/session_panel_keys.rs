@@ -99,6 +99,7 @@ impl Session {
             }
             self.chrome.widgets.focus = next;
             self.breed_hover(next);
+            self.sound_map_hover(next);
             return true;
         }
         let Some(id) = self.chrome.widgets.focus else { return false };

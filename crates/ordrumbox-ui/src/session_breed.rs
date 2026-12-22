@@ -3,7 +3,6 @@
 //! becomes the preset edited, an undo step; the preset is then as it came
 //! again once the sound is saved under a name of its own.
 
-use std::f64::consts::PI;
 use std::time::Instant;
 
 use ordrumbox_core::SoundChoice;
@@ -15,12 +14,9 @@ use super::Session;
 use super::session_synth_presets::place_synths;
 use crate::breed_view::{BreedControl, DEFAULT_STRANGENESS, FACES, Family, FamilyLayout, child_face};
 use crate::canvas::Canvas;
+use crate::face_record::jump_height;
 use crate::panel::{Id, Item, Rect};
 use crate::scale::Scale;
-
-/// How long a face jumps when it is heard, and how many times.
-const JUMP_SECONDS: f64 = 0.7;
-const JUMP_COUNT: f64 = 3.0;
 
 /// The family shown.
 #[derive(Debug)]
@@ -61,8 +57,7 @@ impl Breed {
     /// Who jumps `now`, and how high (0 to 1).
     fn jump(&self, now: Instant) -> Option<(BreedControl, f64)> {
         let (who, since) = self.heard?;
-        let at = now.saturating_duration_since(since).as_secs_f64() / JUMP_SECONDS;
-        (at < 1.0).then(|| (who, (PI * JUMP_COUNT * at).sin().abs() * (1.0 - at)))
+        Some((who, jump_height(since, now)?))
     }
 }
 

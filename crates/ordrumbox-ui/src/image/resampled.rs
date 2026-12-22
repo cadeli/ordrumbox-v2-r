@@ -5,7 +5,7 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use super::{Image, crew};
+use super::{Face, Image};
 
 /// An image as drawn: `size` pixels wide and high, colour (`0x00RRGGBB`) and
 /// opacity of each, row by row.
@@ -15,24 +15,24 @@ pub struct Resampled {
     pub pixels: Vec<(u32, u8)>,
 }
 
-/// The faces of the crew at the sizes they are drawn at, each made at its
+/// The faces at the sizes they are drawn at, each made at its
 /// first use.
 #[derive(Debug, Default)]
-pub struct CrewCache {
-    made: RefCell<HashMap<(usize, usize), Rc<Resampled>>>,
+pub struct FaceCache {
+    made: RefCell<HashMap<(Face, usize), Rc<Resampled>>>,
 }
 
 /// The most faces kept: those of a window being resized are not.
-const MOST_KEPT: usize = 24;
+const MOST_KEPT: usize = 64;
 
-impl CrewCache {
-    /// Face `index` of the crew, `size` pixels wide and high.
-    pub fn face(&self, index: usize, size: usize) -> Rc<Resampled> {
+impl FaceCache {
+    /// `face`, `size` pixels wide and high.
+    pub fn face(&self, face: Face, size: usize) -> Rc<Resampled> {
         let mut made = self.made.borrow_mut();
-        if made.len() >= MOST_KEPT && !made.contains_key(&(index, size)) {
+        if made.len() >= MOST_KEPT && !made.contains_key(&(face, size)) {
             made.clear();
         }
-        made.entry((index, size)).or_insert_with(|| Rc::new(resampled(&crew(index), size))).clone()
+        made.entry((face, size)).or_insert_with(|| Rc::new(resampled(&face.image(), size))).clone()
     }
 }
 
@@ -86,15 +86,15 @@ mod tests {
 
     #[test]
     fn a_face_keeps_its_ground_and_its_corners_at_every_size() {
-        let cache = CrewCache::default();
+        let cache = FaceCache::default();
         for size in [100, 256, 312] {
-            let face = cache.face(1, size);
+            let face = cache.face(Face::Bred(1), size);
             assert_eq!(face.pixels.len(), size * size);
             assert_eq!(face.pixels[0].1, 0, "a transparent corner at {size}");
             // Between the two grooves of its record.
             let ground = face.pixels[size / 2 * size + size * 21 / 256];
             assert_eq!(ground, (0x00FF_4B3E, 255), "the record at {size}");
         }
-        assert!(Rc::ptr_eq(&cache.face(1, 100), &cache.face(1, 100)), "made once");
+        assert!(Rc::ptr_eq(&cache.face(Face::Bred(1), 100), &cache.face(Face::Bred(1), 100)), "made once");
     }
 }

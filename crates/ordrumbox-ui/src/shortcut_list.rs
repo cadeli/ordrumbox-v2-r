@@ -155,6 +155,7 @@ const LINES: &[Line] = &[
     Heading("KIT EDITOR", Some(C::KitEditor)),
     K(Written("Up/Down"), "sample      Enter  hear      Delete  remove"),
     K(Written("keyboard, Left/Right"), "play the sample, the keyboard's octave"),
+    K(Written("TRY OTHERS"), "Up/Down  track      Esc  back to the kit"),
     K(Written("Shift+N, Shift+E"), "normalize the kit, export its mapping"),
     K(Written("drop files"), "a .wav joins the kit (Shift: replaces the sample), a folder"),
     K(Written(""), "becomes a kit, a .json mapping loads, a .mid imports"),

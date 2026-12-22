@@ -10,8 +10,8 @@ use ordrumbox_dsp::{StripSettings, VoiceStart};
 
 use ordrumbox_core::{Library, Note};
 
-use super::Controller;
 use super::link::{lock, release};
+use super::{Controller, TriedSample};
 use crate::pass::{Event, Pass, Sound, SynthStart, build_preview};
 use crate::synth_preset::{SynthNote, synth_patch};
 
@@ -35,6 +35,15 @@ impl Controller {
         // No decay envelope, but for a loop, which only the decay ends.
         let voice = if sample.sample.looping { start } else { VoiceStart { decay_seconds: NO_DECAY_SECONDS, ..start } };
         self.post_preview(single_event_pass(Sound::Sample(voice), Vec::new()));
+    }
+
+    /// The sample tried on a track until the next call, `None` for none: the
+    /// pass playing is rebuilt with it, and [`Self::preview`] plays it.
+    pub fn try_sample(&mut self, library: &Library, tried: Option<TriedSample>) {
+        if self.tried != tried {
+            self.tried = tried;
+            self.refresh(library);
+        }
     }
 
     /// Audition synth `preset` playing a note `semitones` above C3, centred,
@@ -81,6 +90,7 @@ fn single_event_pass(sound: Sound, patches: Vec<SynthPatch>) -> Pass {
         events: vec![Event {
             frame: 0,
             sound,
+            note_pan: 0.0,
             mono: false,
             choke_group: None,
             velocity: 1.0,

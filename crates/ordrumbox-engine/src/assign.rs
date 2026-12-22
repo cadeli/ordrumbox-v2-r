@@ -10,6 +10,8 @@
 //! ([`synth_for`]), the presets standing as one kit. A melodic track that no sample of its
 //! instrument plays gets the synth preset of its name instead of a substitute.
 
+use std::collections::HashSet;
+
 use ordrumbox_core::drum_taxonomy::instrument_family;
 use ordrumbox_core::instruments::{self, Catalog};
 use ordrumbox_core::names::normalize_name;
@@ -277,6 +279,38 @@ pub fn substitute_for(track_name: &str, sample_key: Option<&str>) -> Option<Stri
         .then(|| normalize_name(&wanted))
 }
 
+/// Under this many samples of its own, an instrument is offered those of its kind too.
+const FEW_SAMPLES: usize = 8;
+
+/// The samples of `bank`, of any kit, that a track named `track_name` can
+/// play in place of its own, by index: those of its instrument and its
+/// variants, then, when they are few, those of the same kind (its category
+/// in the catalog and its family: no snare for a kick). Each file once, in the order of the kits.
+#[must_use]
+pub fn samples_for_track(track_name: &str, bank: &SampleBank) -> Vec<usize> {
+    let catalog = instruments::catalog();
+    let wanted = normalize_name(&resolve_instrument_id(catalog, track_name));
+    let group = |id: &str| catalog.by_exact_id(id).map(|i| i.variant_of.as_deref().unwrap_or(&i.id));
+    let (own_group, own_kind) = (group(&wanted), catalog.category_of(&wanted));
+    let is_own = |key: &str| key == wanted || (own_group.is_some() && group(key) == own_group);
+    let family = instrument_family(&wanted);
+    let is_kind =
+        |key: &str| own_kind.is_some() && catalog.category_of(key) == own_kind && instrument_family(key) == family;
+    let mut paths = HashSet::new();
+    let mut keyed: Vec<(usize, String)> = Vec::new();
+    for (i, s) in bank.samples().iter().enumerate() {
+        if let Some(key) = &s.sample.key
+            && paths.insert(s.sample.path.as_str())
+        {
+            keyed.push((i, normalize_name(key)));
+        }
+    }
+    let (own, others): (Vec<_>, Vec<_>) = keyed.into_iter().partition(|(_, key)| is_own(key));
+    let is_few = own.len() < FEW_SAMPLES;
+    let kind = others.into_iter().filter(|(_, key)| is_few && is_kind(key));
+    own.into_iter().chain(kind).map(|(i, _)| i).collect()
+}
+
 /// The synth preset whose name matches a track named `name`, by the rules of
 /// the auto-assignment; `None` when none does.
 pub fn synth_for(name: &str, synths: &SynthPresets, pick: &mut impl FnMut(usize) -> usize) -> Option<String> {
@@ -413,10 +447,33 @@ mod tests {
     use ordrumbox_core::json;
 
     use super::*;
+    use crate::kit::KitSample;
 
     fn synths(keys: &[&str]) -> SynthPresets {
         let entries: Vec<String> = keys.iter().map(|key| format!("\"{key}\":{{}}")).collect();
         SynthPresets::from_json(&json::parse(&format!("{{{}}}", entries.join(","))).unwrap()).unwrap()
+    }
+
+    /// The keys of the samples offered to a track named `name`, of kits holding `keys`.
+    fn offered(name: &str, keys: &[&str]) -> Vec<String> {
+        let sample = |(i, key): (usize, &&str)| BankSample {
+            kit: "k".into(),
+            sample: KitSample { key: Some((*key).into()), path: format!("{i}.wav"), ..KitSample::default() },
+            buffer: ordrumbox_dsp::SampleBuffer::mono(vec![0.5], 8000).into(),
+        };
+        let bank = SampleBank::from_samples(keys.iter().enumerate().map(sample).collect());
+        let key = |i: usize| bank.get(i).unwrap().sample.key.clone().unwrap();
+        samples_for_track(name, &bank).into_iter().map(key).collect()
+    }
+
+    #[test]
+    fn a_track_is_offered_its_instrument_then_its_kind_when_they_are_few() {
+        assert_eq!(offered("KICK", &["SNARE", "KICK", "BASS", "KICK"]), ["KICK", "KICK"], "never another kind");
+        assert_eq!(offered("CLAVES", &["MARACAS", "SNARE", "CLAVES"]), ["CLAVES", "MARACAS"]);
+        let many = [&["CLAVES"; FEW_SAMPLES][..], &["MARACAS"]].concat();
+        assert_eq!(offered("CLAVES", &many), ["CLAVES"; FEW_SAMPLES]);
+        assert_eq!(offered("LO_TOM", &["HI_TOM", "TOM"]), ["HI_TOM", "TOM"], "its variants");
+        assert!(offered("", &["KICK"]).is_empty());
     }
 
     #[test]

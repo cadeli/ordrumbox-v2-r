@@ -301,11 +301,28 @@ fn view_key(s: &mut Session, size: (i32, i32, Scale), key: Key, shift: bool, alt
     }
 }
 
+/// The keys of the map of sounds; the table's own act on the sample selected in it.
+fn sound_map_key(s: &mut Session, key: Key) -> bool {
+    match key {
+        Key::Escape => s.leave_kit_editor(),
+        Key::ArrowLeft => s.piano_octave_step(-1),
+        Key::ArrowRight => s.piano_octave_step(1),
+        Key::ArrowUp => s.sound_map_track(-1),
+        Key::ArrowDown => s.sound_map_track(1),
+        Key::Enter | Key::NumpadEnter => s.kit_audition(0.0),
+        _ => return false,
+    }
+    true
+}
+
 fn kit_editor_key(s: &mut Session, key: Key, shift: bool) -> bool {
+    if s.is_sound_map_open() {
+        return sound_map_key(s, key);
+    }
     match key {
         Key::ArrowLeft => s.piano_octave_step(-1),
         Key::ArrowRight => s.piano_octave_step(1),
-        Key::Escape => s.toggle_kit_editor(),
+        Key::Escape => s.leave_kit_editor(),
         Key::ArrowUp => s.kit_select(-1),
         Key::ArrowDown => s.kit_select(1),
         Key::Enter | Key::NumpadEnter => s.kit_audition(0.0),

@@ -53,6 +53,7 @@ pub fn build_keymap(pattern: &Pattern, context: PassContext<'_>, bpm: f64) -> Ke
             events.push(Event {
                 frame: 0,
                 sound,
+                note_pan: 0.0,
                 mono: track.mono,
                 choke_group: track.choke(),
                 velocity: 1.0,

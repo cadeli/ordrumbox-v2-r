@@ -133,6 +133,7 @@ impl Ui {
         let save_at = self.session.autosave();
         let mut redraw = called || self.session.check_audio() || self.session.poll_updates();
         let playing = self.session.is_playing();
+        self.session.follow_sound_map();
         // Following a MIDI clock, the engine is fed even while stopped: the
         // pass it starts in is posted before the other machine starts.
         if playing || self.session.follows_clock() {
@@ -140,8 +141,11 @@ impl Ui {
         }
         // While playing (the playhead), while the other machine plays, while
         // an LFO moves the synth editor, or while the song's spectrum falls.
-        let animating =
-            playing || self.session.clock_running() || self.session.synth_animating() || self.session.spectrum_moving();
+        let animating = playing
+            || self.session.clock_running()
+            || self.session.synth_animating()
+            || self.session.is_sound_map_jumping()
+            || self.session.spectrum_moving();
         self.session.note_message();
         let now = Instant::now();
         // A toast goes when its time is over, playing or not: checked first,
@@ -237,6 +241,9 @@ impl Ui {
             return true;
         }
         if let Some((_, count)) = s.kit_list() {
+            if s.is_sound_map_open() {
+                return false;
+            }
             if s.kit_bar_press(size, x, y) {
                 return true;
             }

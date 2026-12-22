@@ -417,6 +417,7 @@ impl Session {
                 self.synth_activate(id);
             }
             Id::Breed(control) => self.breed_activate(control),
+            Id::SoundMap(control) => self.sound_map_activate(control),
             Id::Orbit(control) => self.orbit_activate(control),
             Id::Try(place) => self.go_back_to_try(place),
             Id::KeepTry => self.toggle_kept_try(),

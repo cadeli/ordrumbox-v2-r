@@ -60,6 +60,7 @@ pub fn setup(samples: Vec<(&str, Vec<f32>)>) -> RenderSetup {
         sample_rate: EXPORT_RATE,
         seed: 1,
         returns: Default::default(),
+        is_binaural: false,
     }
 }
 

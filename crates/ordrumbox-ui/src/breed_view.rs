@@ -3,11 +3,12 @@
 //! record, and over them how far they go from their parent and who the
 //! other parent is.
 
-use crate::canvas::{Canvas, fit, text_width};
+use crate::canvas::{Canvas, text_width};
 use crate::control::Spec;
 use crate::editors::Choice;
+use crate::face_record::{FaceRecord, Member, NAME_H};
 use crate::font;
-use crate::image::{self, CrewCache};
+use crate::image::{self, Face, FaceCache};
 use crate::panel::hardware::{self, LCD_TEXT};
 use crate::panel::{Id, Item, Kind, Rect, Skin};
 use crate::scale::Scale;
@@ -55,7 +56,7 @@ pub struct Family<'a> {
     /// Who sounds, and how high it jumps now (0 to 1).
     pub heard: Option<(BreedControl, f64)>,
     /// The faces, at the sizes they are drawn at.
-    pub crew: &'a CrewCache,
+    pub crew: &'a FaceCache,
 }
 
 /// The size of a record, its parent's and a child's: a part of the height
@@ -64,11 +65,9 @@ const PARENT: (f64, i32) = (0.16, 78);
 const CHILD: (f64, i32) = (0.105, 50);
 /// How far the children are from the middle, at most, in records of theirs.
 const MOST_APART: f64 = 6.0;
-/// The space round the family, the height of its title, of a name under a
-/// face, and of the strip of the controls (at scale 1).
+/// The space round the family, the height of its title, and of the strip of the controls (at scale 1).
 const PAD: i32 = 8;
 const TITLE_H: i32 = 34;
-const NAME_H: i32 = 14;
 const STRIP_H: i32 = 34;
 /// The height of a control in the strip, and the space between two (at scale 1).
 const CONTROL_H: i32 = 16;
@@ -78,11 +77,8 @@ const SLIDER_W: i32 = 130;
 const LIST_W: i32 = 130;
 const AGAIN_W: i32 = 100;
 const SAVE_W: i32 = 108;
-/// How high a face jumps when it is heard, in parts of its radius.
-const JUMP: f64 = 0.18;
-/// The thickness of a line of the family, and of the ring round who sounds (at scale 1).
+/// The thickness of a line of the family (at scale 1).
 const LINE: i32 = 1;
-const RING: i32 = 3;
 
 /// Where the family is: its ground, its controls, and the circle of each.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -90,23 +86,8 @@ pub struct FamilyLayout {
     scale: Scale,
     stage: Rect,
     strip: Rect,
-    parent: Circle,
-    children: [Circle; CHILD_COUNT],
-}
-
-/// The place of a record.
-#[derive(Debug, Clone, Copy, PartialEq)]
-struct Circle {
-    center: (i32, i32),
-    radius: i32,
-}
-
-impl Circle {
-    /// The record and the name under it.
-    const fn rect(self, name_h: i32) -> Rect {
-        let (x, y) = (self.center.0 - self.radius, self.center.1 - self.radius);
-        Rect::new(x, y, 2 * self.radius, 2 * self.radius + name_h)
-    }
+    parent: FaceRecord,
+    children: [FaceRecord; CHILD_COUNT],
 }
 
 impl FamilyLayout {
@@ -128,16 +109,15 @@ impl FamilyLayout {
         let across = f64::from(ring.w / 2 - child - PAD * s).min(MOST_APART * f64::from(child));
         let children = std::array::from_fn(|i| {
             let (sin, cos) = (std::f64::consts::TAU * i as f64 / CHILD_COUNT as f64).sin_cos();
-            Circle { center: (center.0 + (across * sin) as i32, center.1 - (down * cos) as i32), radius: child }
+            FaceRecord { center: (center.0 + (across * sin) as i32, center.1 - (down * cos) as i32), radius: child }
         });
-        Self { scale, stage, strip, parent: Circle { center, radius: parent }, children }
+        Self { scale, stage, strip, parent: FaceRecord { center, radius: parent }, children }
     }
 
     /// The controls of `family`; `presets` are those the other parent is of.
     #[must_use]
     pub fn items(&self, family: &Family, presets: Vec<String>) -> Vec<Item> {
-        let name_h = NAME_H * self.scale;
-        let record = |control, circle: Circle| (control, circle.rect(name_h), Kind::Drawn);
+        let record = |control, circle: FaceRecord| (control, circle.rect(self.scale), Kind::Drawn);
         let children = (0u8..).zip(self.children).map(|(i, circle)| record(BreedControl::Child(i), circle));
         let records = std::iter::once(record(BreedControl::Parent, self.parent)).chain(children);
         let mut items: Vec<Item> =
@@ -219,27 +199,16 @@ impl FamilyLayout {
     fn draw_member(
         &self,
         canvas: &mut Canvas,
-        (control, circle): (BreedControl, Circle),
+        (control, circle): (BreedControl, FaceRecord),
         (face, name): (usize, &str),
         family: &Family,
     ) {
-        let s = self.scale;
         let jump = family.heard.filter(|(who, _)| *who == control).map(|(_, height)| height);
-        let up = (jump.unwrap_or(0.0) * JUMP * f64::from(circle.radius)) as i32;
-        let at = Circle { center: (circle.center.0, circle.center.1 - up), ..circle };
         // The parent's name may be wider than its record, up to its neighbours'.
-        let most = 2 * circle.radius + if control == BreedControl::Parent { 4 * PAD * s } else { 0 };
-        let name = fit(name, most, s);
-        let (x, y) = (circle.center.0 - text_width(&name, s) / 2, circle.center.1 + circle.radius + NAME_GAP * s);
-        // The name on the bare ground: no line of the family crosses it.
-        let bottom = y + (font::SIZE + 2) * s;
-        canvas.fill_rect(x, circle.center.1, text_width(&name, s), bottom - circle.center.1, hardware::screen_color());
-        if jump.is_some() {
-            canvas.fill_disc(as_f64(at.center), f64::from(at.radius + RING * s), (LCD_TEXT, LCD_TEXT));
-        }
-        let rect = at.rect(0);
-        canvas.draw_resampled(rect.x, rect.y, &family.crew.face(face, usize::try_from(rect.h).unwrap_or(0)));
-        canvas.text(x, y, &name, s, LCD_TEXT);
+        let name_w = 2 * circle.radius + if control == BreedControl::Parent { 4 * PAD * self.scale } else { 0 };
+        let member =
+            Member { face: Face::Bred(face), name, name_w, jump: jump.unwrap_or(0.0), is_ringed: jump.is_some() };
+        circle.draw(canvas, &member, family.crew, self.scale);
     }
 }
 
@@ -250,9 +219,8 @@ const NEAR: &str = "Close cousins";
 const FAR: &str = "Total strangers";
 const MIX: &str = "Mix with";
 const HINT: &str = "Hover to listen. Click a child: it becomes the parent.";
-/// The height of the title's line, and the space over a name (at scale 1).
+/// The height of the title's line (at scale 1).
 const TITLE_LINE: i32 = font::SIZE + 3;
-const NAME_GAP: i32 = 5;
 
 /// The face of the child at place `i`, whose parent has `parent_face`: each
 /// place keeps its own, but the parent's, which the first face takes.

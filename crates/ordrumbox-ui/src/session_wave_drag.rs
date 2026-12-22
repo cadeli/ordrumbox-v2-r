@@ -61,7 +61,7 @@ impl Handle {
 impl Session {
     /// The waveform at `(x, y)`: the kit editor's, else the track editor's.
     fn wave_at(&self, size: (i32, i32, Scale), x: i32, y: i32) -> Option<Wave> {
-        if let Some(sample) = self.kit_editor.sample {
+        if let Some(sample) = self.kit_editor.sample.filter(|_| self.is_kit_table_shown()) {
             let rect = self.kit_layout(size).envelope_rect();
             if rect.contains(x, y) {
                 return Some(Wave { kit: self.kit_index, sample, rect });

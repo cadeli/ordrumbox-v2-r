@@ -84,7 +84,7 @@ impl Session {
     /// The controls of the stage's list.
     pub(super) fn stage_items(&self, layout: &mut PanelLayout, size: (i32, i32, Scale)) {
         let Some(stage) = self.stage_layout(size) else { return };
-        layout.items.extend(stage.items(&self.players(), &self.every_switch()));
+        layout.items.extend(stage.items(&self.players(), &self.every_switch(), self.output_panel.is_binaural()));
     }
 
     /// Each track's mute and solo, as shown.

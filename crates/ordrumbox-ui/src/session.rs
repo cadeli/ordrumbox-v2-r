@@ -42,7 +42,7 @@ use ordrumbox_logic::demo_catalog::DemoStyle;
 
 use crate::action_log::ActionLog;
 use crate::editors::EditorState;
-use crate::image::CrewCache;
+use crate::image::FaceCache;
 use crate::kits::KitSet;
 use crate::spectrum_bars::SpectrumBars;
 use crate::{mcp_link, menu};
@@ -249,6 +249,8 @@ mod session_song_view_tests;
 mod session_song_zoom;
 #[path = "session_sound_assign.rs"]
 mod session_sound_assign;
+#[path = "session_sound_map.rs"]
+mod session_sound_map;
 #[path = "session_spin.rs"]
 mod session_spin;
 #[path = "session_stage.rs"]
@@ -381,7 +383,7 @@ pub struct Session {
     /// The MCP link (`mcp_link.rs`): the calls of `ordrumbox --mcp`.
     mcp: Option<mcp_link::Server>,
     /// The faces, at the sizes they are drawn at (Orbit, the family of a preset).
-    crew: CrewCache,
+    crew: FaceCache,
     /// The synth editor (`session_synth.rs`).
     synth_editor: SynthEditor,
     /// Sample analyses of the track editor, by sample path.

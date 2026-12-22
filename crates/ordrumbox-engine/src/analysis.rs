@@ -6,6 +6,7 @@ use ordrumbox_core::midi_keys::{octave, pitch_class_name};
 use ordrumbox_core::num::{db_to_gain, gain_to_db, round_to};
 use ordrumbox_dsp::SampleBuffer;
 
+use crate::fft::fft;
 use crate::kit::KIT_PEAK_DB;
 
 /// Points of the envelope.
@@ -154,6 +155,64 @@ fn fundamental(frame: &[f32], sample_rate: f64) -> (Option<f64>, f64) {
     (Some(round_to(sample_rate / best_lag as f64, 3)), round_to(best.clamp(0.0, 1.0), 4))
 }
 
+/// The size of the frame a sample's brightness is measured on.
+const BRIGHTNESS_FRAME: usize = 4096;
+/// The part of its energy a sample has given when it is over for the ear.
+const HEARD_ENERGY: f64 = 0.99;
+
+/// What tells the samples of one instrument apart at first hearing.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SoundTraits {
+    /// The mean frequency of its loudest moment, weighted by amplitude: low
+    /// for a soft sound, high for a hard one.
+    pub brightness_hz: f64,
+    /// How long it is heard, whatever silence its file ends with.
+    pub heard_seconds: f64,
+}
+
+/// The traits of `buffer`; both 0 for silence.
+#[must_use]
+pub fn sound_traits(buffer: &SampleBuffer) -> SoundTraits {
+    let samples = mono(buffer);
+    let rate = f64::from(buffer.sample_rate());
+    SoundTraits { brightness_hz: brightness_hz(&samples, rate), heard_seconds: heard_count(&samples) as f64 / rate }
+}
+
+/// How many of `samples` hold [`HEARD_ENERGY`] of their energy.
+fn heard_count(samples: &[f32]) -> usize {
+    let energy = |s: &f32| f64::from(*s) * f64::from(*s);
+    let heard = samples.iter().map(energy).sum::<f64>() * HEARD_ENERGY;
+    let mut sum = 0.0;
+    samples
+        .iter()
+        .take_while(|s| {
+            let is_heard = sum < heard;
+            sum += energy(s);
+            is_heard
+        })
+        .count()
+}
+
+/// The amplitude-weighted mean frequency of the loudest frame of `samples`.
+fn brightness_hz(samples: &[f32], sample_rate: f64) -> f64 {
+    let frame = analysis_frame(samples, BRIGHTNESS_FRAME);
+    // Faded out, so that where the frame is cut sounds like nothing; its
+    // start is kept: it is the attack, which makes a sound hard.
+    let fade = |i: usize| (std::f64::consts::FRAC_PI_2 * i as f64 / frame.len() as f64).cos().powi(2);
+    let mut re: Vec<f64> = frame.iter().enumerate().map(|(i, &s)| f64::from(s) * fade(i)).collect();
+    let mut im = vec![0.0; re.len()];
+    fft(&mut re, &mut im);
+    let bin_hz = sample_rate / re.len() as f64;
+    let half = re.len() / 2;
+    let (mut weighted, mut total) = (0.0, 0.0);
+    for (bin, (re, im)) in re.iter().zip(&im).take(half).enumerate().skip(1) {
+        let amplitude = re.hypot(*im);
+        weighted += amplitude * bin as f64 * bin_hz;
+        total += amplitude;
+    }
+    if total > 0.0 { weighted / total } else { 0.0 }
+}
+
 /// The peak of `samples`, linear.
 fn peak(samples: &[f32]) -> f64 {
     samples.iter().fold(0.0f64, |m, &s| m.max(f64::from(s.abs())))
@@ -227,6 +286,20 @@ mod tests {
         assert_eq!(hz_to_note(261.63).unwrap().to_string(), "C4 0ct");
         assert_eq!(hz_to_note(450.0).unwrap().to_string(), "A4 +39ct");
         assert_eq!(hz_to_note(0.0), None);
+    }
+
+    #[test]
+    fn a_high_sound_is_bright_and_its_silence_is_not_heard() {
+        let sine = |hz: f64, silence: usize| {
+            let wave = (0..4410).map(|i| (std::f64::consts::TAU * hz * f64::from(i) / 44_100.0).sin() as f32);
+            sound_traits(&SampleBuffer::mono(wave.chain(std::iter::repeat_n(0.0, silence)).collect(), 44_100))
+        };
+        let (low, high, long) = (sine(200.0, 0), sine(4000.0, 0), sine(200.0, 44_100));
+        assert!(low.brightness_hz < high.brightness_hz / 4.0, "{low:?} {high:?}");
+        assert!((low.heard_seconds - 0.1).abs() < 0.005, "{low:?}");
+        assert!((long.heard_seconds - low.heard_seconds).abs() < 1e-9, "{long:?}");
+        let silence = sound_traits(&SampleBuffer::mono(vec![0.0; 100], 44_100));
+        assert_eq!(silence, SoundTraits { brightness_hz: 0.0, heard_seconds: 0.0 });
     }
 
     #[test]

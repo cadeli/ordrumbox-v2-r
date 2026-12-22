@@ -12,7 +12,7 @@ use super::{NotePlace, OrbitLayout, RIM};
 use crate::canvas::{Canvas, Rgb, text_width};
 use crate::character::{Character, outline_width};
 use crate::font;
-use crate::image::CrewCache;
+use crate::image::{Face, FaceCache};
 use crate::note_look::note_gradient;
 use crate::panel::hardware::{self, LCD_TEXT};
 use crate::theme::{self, Look, WHITE};
@@ -34,7 +34,7 @@ pub struct OrbitView<'a> {
     pub levels: &'a [f32],
     pub switches: &'a [MuteSolo],
     /// The faces, at the sizes they are drawn at.
-    pub crew: &'a CrewCache,
+    pub crew: &'a FaceCache,
 }
 
 impl OrbitView<'_> {
@@ -144,7 +144,7 @@ impl Painter<'_> {
         // Whole pixels: the face is resampled once per size.
         let size = (2.0 * layout.hub * DJ) as i32;
         let (x, y) = (layout.center.0 as i32 - size / 2, (layout.center.1 - jump) as i32 - size / 2);
-        canvas.draw_resampled(x, y, &self.view.crew.face(0, usize::try_from(size).unwrap_or(0)));
+        canvas.draw_resampled(x, y, &self.view.crew.face(Face::Bred(0), usize::try_from(size).unwrap_or(0)));
     }
 
     /// How far along the turn it plays, when it plays there.

@@ -381,6 +381,9 @@ that play: 1–9 (mute, Shift: solo) and Q–P (hear a track) are read by their 
   more **reverb**, the one on its ghosts away for more **echo** (the mixer's sends; a double-click on a grip closes its
   send). Beside the stage, each track has its mute, its solo and its two sends. **Left** / **Right**: the track before or
   after, **Shift + arrows** move it. The DJ at the back plays or stops. **Esc**: the grid again
+- **BINAURAL**, over the stage's list (or Play > Binaural): for headphones only. Each track is heard from where it
+  stands, ahead or beside you, near or far, instead of being panned. The exports (WAV, stems) are made the same way
+  while it is on; switch it off to listen, or to export, for loudspeakers
 - **View > Simple view**: the grid alone, both editors folded (again: both shown). The first
   start opens in it; later starts open as the window was left.
 - **Cards**, in the synth editor's preset bar: the list of its cards, ▼ shown, ► folded; a pick
@@ -407,6 +410,11 @@ that play: 1–9 (mute, Shift: solo) and Q–P (hear a track) are read by their 
 - **Kit editor**: **Up**/**Down** choose the sample, **Enter** hears it, **Delete** removes it, **Shift N**
   normalizes the kit, **Shift E** exports its mapping, **Left**/**Right** move the keyboard's octave, **Esc**
   closes it
+- **Try others**, in the kit editor (or Kit > Try other sounds): the sounds of every kit for the track's
+  instrument (kick, hi-hat, tom...), each a character, one per kit: soft on the left, hard on the right,
+  short at the top, long at the bottom. The mouse on one plays it, in the pattern while it plays; a click
+  puts it on the track (an undo step). **Up**/**Down** go from track to track, **More sounds** shows the
+  next ones, **Esc** goes back to the kit
 - **Alt** plus a menu's first letter opens it; with any other key, **Alt** runs nothing. The tooltips, the
   menus and **F1**'s list show the same keys, **Cmd** for **Ctrl** on macOS
 - **File > Export pattern as WAV** (**Ctrl E**) and **as MIDI** (**Ctrl M**) first ask how

@@ -4,10 +4,11 @@
 //! beside it, a line per track with its switches and its two sends.
 
 use crate::control::Style;
+use crate::menu::Command;
 use crate::mixer::TrackKnob;
 use crate::panel::{Id, Item, Kind, Rect, Skin};
 use crate::scale::Scale;
-use crate::track_list::TrackList;
+use crate::track_list::{CONTROL_H, TrackList};
 use crate::view::MuteSolo;
 
 mod draw;
@@ -15,6 +16,8 @@ pub use draw::{StageView, draw};
 
 /// The sends set in the list, left to right: the track's settings.
 pub const SENDS: [&str; 2] = ["echoSend", "reverbSend"];
+/// The width of the binaural button, over the list (at scale 1).
+const BINAURAL_W: i32 = 66;
 /// The space between two controls of the list (at scale 1).
 const GAP: i32 = 4;
 /// The line of text at the top of the stage (at scale 1).
@@ -232,10 +235,15 @@ impl StageLayout {
         Rect::new((x - radius) as i32, (y - radius) as i32, side, side + NAME_ROOM * self.scale)
     }
 
-    /// The controls of the list: each track's switches and sends.
+    /// The controls of the list: the binaural button over it, then each
+    /// track's switches and sends.
     #[must_use]
-    pub fn items(&self, players: &[Player], switches: &[MuteSolo]) -> Vec<Item> {
-        let mut items = Vec::new();
+    pub fn items(&self, players: &[Player], switches: &[MuteSolo], is_binaural: bool) -> Vec<Item> {
+        let head = self.list.head();
+        let (w, h) = (BINAURAL_W * self.scale, CONTROL_H * self.scale);
+        let button = Rect::new(head.x, head.y + (head.h - h) / 2, w, h);
+        let kind = Kind::Button { label: "BINAURAL".into(), on: is_binaural };
+        let mut items = vec![Item::new(Some(Id::Command(Command::Binaural)), button, kind).skinned(Skin::Card)];
         for t in self.list.tracks() {
             let (Some(row), Some(player)) = (self.list.row(t), players.get(t)) else { continue };
             self.list.push_switches(&mut items, (t, row), switches.get(t).copied().unwrap_or_default());

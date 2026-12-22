@@ -94,6 +94,7 @@ fn setup(bank: &Arc<SampleBank>, kit: &str) -> RenderSetup {
         sample_rate: EXPORT_RATE,
         seed: 1,
         returns: Default::default(),
+        is_binaural: false,
     }
 }
 
