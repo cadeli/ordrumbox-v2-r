@@ -3,6 +3,7 @@
 
 use super::{EditorTab, GenerationTab, ViewButton};
 use crate::menu::Command;
+use crate::orbit_view::OrbitControl;
 use crate::session::PlayMode;
 use crate::song_button::SongButton;
 use ordrumbox_core::Macro;
@@ -177,6 +178,9 @@ pub enum Id {
     /// A button that runs a command of the menus (the pattern's new,
     /// duplicate, rename…, quantize…, the drum, bass and chord lines).
     Command(Command),
+    /// A control of Orbit, and the loop length of a track there.
+    Orbit(OrbitControl),
+    OrbitLoop(usize),
     /// A stutter's button in the live bar: it plays while it is held.
     Stutter(ordrumbox_core::Stutter),
     /// The scale and the key the pattern's lines are generated in.
@@ -236,6 +240,8 @@ pub enum Id {
     /// The preset edited's tags (their entry).
     SynthTags,
     SynthButton(crate::synth_bar::SynthButton),
+    /// A control of the family of the preset edited (`breed_view.rs`).
+    Breed(crate::breed_view::BreedControl),
     /// A card's power button: by the card's index in
     /// `ordrumbox_engine::synth_model::groups`.
     SynthPower(u8),

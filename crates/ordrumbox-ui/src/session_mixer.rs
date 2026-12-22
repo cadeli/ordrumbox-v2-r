@@ -18,7 +18,7 @@ use crate::{editors, frame, master, meter, returns, theme};
 use ordrumbox_core::Switch;
 use ordrumbox_core::automation::switch_value;
 use ordrumbox_core::json::Value;
-use ordrumbox_core::{AutomationTarget, num};
+use ordrumbox_core::{AutomationTarget, Track, num};
 use ordrumbox_dsp::MasterSettings;
 use ordrumbox_engine::strip_settings::delay_beats_used;
 use ordrumbox_logic::UndoStep;
@@ -88,10 +88,8 @@ impl Session {
             let name = Kind::Text { text: fit(&track.name, strip.name.w, scale), color };
             items.push(Item::new(Some(Id::MixerName(t)), strip.name, name));
             for (knob_of, &rect) in TRACK_KNOBS.iter().zip(&strip.knobs) {
-                let (key, label, spec, own) = (knob_of.key, knob_of.label, knob_of.spec, (knob_of.value)(track));
-                // While the song plays, the knob shows what its lane sets.
-                let lane = AutomationTarget::from_track_key(key).and_then(|target| self.automated_now(t, target));
-                let value = lane.unwrap_or(own);
+                let (key, label, spec) = (knob_of.key, knob_of.label, knob_of.spec);
+                let value = self.shown_track_knob(t, track, knob_of);
                 let kind = knob(spec, value, label, knob_of.format.value(value, ""));
                 items.push(Item::new(Some(Id::MixerKnob(t, key)), rect, kind).skinned(Skin::Card));
             }
@@ -110,6 +108,13 @@ impl Session {
             let kind = Kind::Value { spec: TRACK_FADER, value, label: None, text: text.clone(), lfo };
             fader(items, Item::new(Some(Id::TrackVolume(t)), strip.fader, kind), &text, scale);
         }
+    }
+
+    /// What `knob` of `track`, the pattern's track `t`, shows: its value, or
+    /// what its lane sets while the song plays.
+    pub(super) fn shown_track_knob(&self, t: usize, track: &Track, knob: &TrackKnob) -> f64 {
+        let lane = AutomationTarget::from_track_key(knob.key).and_then(|target| self.automated_now(t, target));
+        lane.unwrap_or_else(|| (knob.value)(track))
     }
 
     fn return_items(&self, mixer: &MixerLayout, scale: Scale, items: &mut Vec<Item>) {
@@ -229,13 +234,18 @@ impl Session {
         self.mixer.bar_held = false;
     }
 
+    /// The track editor edits the track `delta` further on, heard; that track.
+    pub fn select_neighbour(&mut self, delta: isize) -> Option<usize> {
+        let last = self.pattern()?.tracks.len().checked_sub(1)?;
+        let t = self.editor_track().map_or(0, |t| t.saturating_add_signed(delta).min(last));
+        self.click(Spot::Name(t));
+        Some(t)
+    }
+
     /// Left, Right in the mixer: the track editor edits the track before or
     /// after, its strip scrolled into sight.
     pub fn mixer_select(&mut self, size: (i32, i32, Scale), delta: isize) {
-        let count = self.pattern().map_or(0, |p| p.tracks.len());
-        let Some(last) = count.checked_sub(1) else { return };
-        let t = self.editor_track().map_or(0, |t| t.saturating_add_signed(delta).min(last));
-        self.click(Spot::Name(t));
+        let Some(t) = self.select_neighbour(delta) else { return };
         let fits = self.mixer_layout(size).fits;
         self.mixer.first = self.mixer.first.clamp((t + 1).saturating_sub(fits), t);
     }

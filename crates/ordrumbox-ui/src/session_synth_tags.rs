@@ -12,7 +12,7 @@ use ordrumbox_engine::synth_preset::tags::Facet;
 const NO_INSTRUMENT: &str = "other";
 
 impl Session {
-    /// The preset menu of select `control` (`Id::Synth`, `Id::SynthPreset`)
+    /// The preset menu of select `control` (`Id::Synth`, `Id::SynthPreset`, the other parent's)
     /// under `rect`: the instruments, then the styles, each with how many
     /// presets it has; the instrument of `current` highlighted.
     pub(super) fn synth_preset_menu(&mut self, control: Id, current: &str, rect: Rect) {
@@ -63,6 +63,7 @@ impl Session {
     fn synth_preset_shown(&self, control: Id) -> Option<String> {
         match control {
             Id::SynthPreset => self.synth_editor.key().map(str::to_owned),
+            Id::Breed(_) => self.other_parent().map(str::to_owned),
             _ => {
                 let choice = self.synth_choice(self.editor_track()?);
                 choice.values.get(choice.selected).cloned()

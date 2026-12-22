@@ -42,6 +42,12 @@ impl Session {
         if self.piano_roll_open() {
             return self.roll_pointer_shape(size, x, y);
         }
+        if self.is_orbit_open() {
+            return self.orbit_pointer_shape(size, x, y);
+        }
+        if self.is_stage_open() {
+            return self.stage_pointer_shape(size, x, y);
+        }
         if self.kit_list().is_some() {
             return self.kit_pointer_shape(size, x, y);
         }
@@ -91,6 +97,9 @@ impl Session {
         }
         if let Some(GridHold::Cell(drag)) = self.chrome.grid_hold {
             return Some(drag.pointer_shape());
+        }
+        if let Some(GridHold::Stage(_)) = self.chrome.grid_hold {
+            return Some(PointerShape::Move);
         }
         if self.kit_editor.list.is_bar_held() || self.is_mixer_bar_held() || self.is_synth_matrix_bar_held() {
             return Some(HELD_SHAPE);

@@ -1,0 +1,100 @@
+//! An image at another size, each pixel weighted from the source pixels
+//! round it: smooth larger as well as smaller, made once and drawn often.
+
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::rc::Rc;
+
+use super::{Image, crew};
+
+/// An image as drawn: `size` pixels wide and high, colour (`0x00RRGGBB`) and
+/// opacity of each, row by row.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Resampled {
+    pub size: usize,
+    pub pixels: Vec<(u32, u8)>,
+}
+
+/// The faces of the crew at the sizes they are drawn at, each made at its
+/// first use.
+#[derive(Debug, Default)]
+pub struct CrewCache {
+    made: RefCell<HashMap<(usize, usize), Rc<Resampled>>>,
+}
+
+/// The most faces kept: those of a window being resized are not.
+const MOST_KEPT: usize = 24;
+
+impl CrewCache {
+    /// Face `index` of the crew, `size` pixels wide and high.
+    pub fn face(&self, index: usize, size: usize) -> Rc<Resampled> {
+        let mut made = self.made.borrow_mut();
+        if made.len() >= MOST_KEPT && !made.contains_key(&(index, size)) {
+            made.clear();
+        }
+        made.entry((index, size)).or_insert_with(|| Rc::new(resampled(&crew(index), size))).clone()
+    }
+}
+
+/// `image`, a square, `size` pixels wide and high.
+fn resampled(image: &Image, size: usize) -> Resampled {
+    let weights: Vec<_> = (0..size).map(|i| weights(i, size, image.size().0)).collect();
+    let pixels = weights.iter().flat_map(|rows| weights.iter().map(|columns| blended(image, columns, rows)));
+    Resampled { size, pixels: pixels.collect() }
+}
+
+/// The source pixels, of `source`, that pixel `i` of `size` is made of, and
+/// the weight of each: less the further from it, over the width of a pixel
+/// of the smaller image.
+fn weights(i: usize, size: usize, source: usize) -> Vec<(usize, f32)> {
+    let ratio = source as f32 / size.max(1) as f32;
+    let (center, reach) = ((i as f32 + 0.5) * ratio, ratio.max(1.0));
+    // Truncated: whole pixels, inside the image.
+    let (first, last) = ((center - reach).max(0.0) as usize, (center + reach).min(source as f32) as usize);
+    let weighted = (first..=last.min(source.saturating_sub(1)))
+        .map(|at| (at, 1.0 - (at as f32 + 0.5 - center).abs() / reach))
+        .filter(|(_, weight)| *weight > 0.0);
+    weighted.collect()
+}
+
+/// The colour, weighted by opacity too, and the opacity of the source pixels of `columns` × `rows`.
+fn blended(image: &Image, columns: &[(usize, f32)], rows: &[(usize, f32)]) -> (u32, u8) {
+    let (mut channels, mut opacity, mut total) = ([0.0f32; 3], 0.0f32, 0.0f32);
+    for &(y, row) in rows {
+        for &(x, column) in columns {
+            let Some((color, alpha)) = image.pixel(x, y) else { continue };
+            let weight = row * column;
+            let opaque = weight * f32::from(alpha);
+            total += weight;
+            opacity += opaque;
+            for (sum, byte) in channels.iter_mut().zip(color.to_be_bytes().into_iter().skip(1)) {
+                *sum += opaque * f32::from(byte);
+            }
+        }
+    }
+    if opacity <= 0.0 {
+        return (0, 0);
+    }
+    // Rounded to a byte: the casts saturate.
+    let [r, g, b] = channels.map(|sum| (sum / opacity).round() as u8);
+    (u32::from_be_bytes([0, r, g, b]), (opacity / total).round() as u8)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_face_keeps_its_ground_and_its_corners_at_every_size() {
+        let cache = CrewCache::default();
+        for size in [100, 256, 312] {
+            let face = cache.face(1, size);
+            assert_eq!(face.pixels.len(), size * size);
+            assert_eq!(face.pixels[0].1, 0, "a transparent corner at {size}");
+            // Between the two grooves of its record.
+            let ground = face.pixels[size / 2 * size + size * 21 / 256];
+            assert_eq!(ground, (0x00FF_4B3E, 255), "the record at {size}");
+        }
+        assert!(Rc::ptr_eq(&cache.face(1, 100), &cache.face(1, 100)), "made once");
+    }
+}

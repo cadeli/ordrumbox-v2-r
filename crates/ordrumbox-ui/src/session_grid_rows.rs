@@ -5,6 +5,7 @@
 use super::Session;
 use super::session_chrome::GridHold;
 use crate::scale::Scale;
+use crate::stage_view::StageLayout;
 
 /// The rows a notch of the wheel scrolls.
 const WHEEL_ROWS: isize = 1;
@@ -43,11 +44,15 @@ impl Session {
         true
     }
 
-    /// Bring the cursor's row in sight of the grid.
+    /// Bring the cursor's row in sight of the grid, its ring of Orbit or its line by the stage.
     pub(super) fn follow_rows(&mut self, size: (i32, i32, Scale)) {
-        let Some(layout) = self.grid_layout(size) else { return };
+        let shown = self.grid_layout(size).map(|grid| (grid.tracks(), grid.total_tracks()));
+        let shown = shown.or_else(|| self.orbit_layout(size).map(|orbit| (orbit.tracks().len(), orbit.track_count())));
+        let list_of = |stage: StageLayout| (stage.list().tracks().len(), stage.list().track_count());
+        let shown = shown.or_else(|| self.stage_layout(size).map(list_of));
+        let Some((shown, total)) = shown else { return };
         let cursor = self.selection.cursor.map(|c| c.track);
-        self.chrome.row_window.follow(cursor, layout.tracks(), layout.total_tracks());
+        self.chrome.row_window.follow(cursor, shown, total);
     }
 }
 

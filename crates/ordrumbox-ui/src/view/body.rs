@@ -8,7 +8,7 @@ use crate::panel::Rect;
 use crate::scale::Scale;
 
 /// The room between the main editor and the note editor under it, per scale unit.
-pub(super) const NOTE_GAP: i32 = 14;
+pub(crate) const NOTE_GAP: i32 = 14;
 
 /// The width of the track editor, at scale 1 (half the window at most): the
 /// label column and four knob slots, the FX and LFO strips' widest row.

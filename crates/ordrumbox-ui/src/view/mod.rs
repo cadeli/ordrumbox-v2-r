@@ -62,6 +62,21 @@ const SYNTH_HELP: &str = concat!(
     "SYNTH   keyboard: play   Left/Right: octave   Tab: controls   drag, wheel: knobs   ",
     "click: waves, lists, power   Esc: grid",
 );
+/// The same while the synth editor shows a preset's family.
+const BREED_HELP: &str = concat!(
+    "BREED   mouse on a child: hear it   keyboard: play it   click: the parent   Tab, Enter: the same   ",
+    "Esc: cards",
+);
+/// The same in Orbit.
+const ORBIT_HELP: &str = concat!(
+    "ORBIT   click: add / hear   double-click: delete   drag: move, to any ring   right-click: menu   ",
+    "wheel: beats   Ctrl+8 or Esc: grid",
+);
+/// The same on the stage.
+const STAGE_HELP: &str = concat!(
+    "STAGE   drag: pan, volume   its grips: reverb, echo   double-click: mute   ",
+    "Arrows: track   Shift+Arrows: move it   Ctrl+9 or Esc: grid",
+);
 /// The same in the mixer.
 const MIXER_HELP: &str =
     "MIXER   drag, wheel: knobs and faders   wheel on a strip: scroll   click a name: track editor   F12 or Esc: grid";
@@ -114,8 +129,14 @@ pub enum MainView<'a> {
     PianoRoll(RollView<'a>, String),
     /// The synth editor (the session paints it).
     Synth,
+    /// The synth editor, on the family of its preset.
+    Breed,
     /// The mixer (the session paints it).
     Mixer,
+    /// The pattern on a record (the session paints it).
+    Orbit,
+    /// The tracks on a stage (the session paints it).
+    Stage,
     Grid,
 }
 
@@ -190,16 +211,19 @@ mod live_bar;
 mod modal;
 mod note_cells;
 mod notice;
+mod repeats;
 mod row_colors;
 mod row_window;
 #[cfg(test)]
 mod tests;
 
 pub use beat_window::{BarHold, BeatWindow};
+pub(crate) use body::NOTE_GAP;
 #[cfg(test)]
 pub use body::TRACK_EDITOR_HEIGHT;
 pub use body::{Body, Shown, TRACK_EDITOR_WIDTH, min_window_size};
 pub use draw::draw;
+pub(crate) use grid::note_color;
 pub use grid_place::GridPlace;
 #[cfg(test)]
 pub use header::SPECTRUM_TITLE;
@@ -222,4 +246,5 @@ pub use notice::{
     NoticeButton, draw_notice_scrolled, draw_notice_with_image, draw_toast, draw_tooltip, draw_tooltip_lines,
     notice_rows, toast_gap, toast_rect,
 };
+pub(crate) use repeats::repeats;
 pub use row_window::{RowWindow, in_sight};

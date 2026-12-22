@@ -16,6 +16,7 @@ use ordrumbox_core::SoundChoice;
 use ordrumbox_core::json::{Object, Value};
 use ordrumbox_engine::synth_model as model;
 
+use super::session_breed::Breed;
 use super::session_files::NO_SYNTHS;
 use super::session_synth_matrix::MatrixScroll;
 use super::session_types::{MainEditor, Workspace};
@@ -23,9 +24,9 @@ use super::{Session, session_panel};
 use crate::canvas::{Canvas, chars_width, fit};
 use crate::control::Style;
 use crate::frame;
-use crate::panel::{Id, Item, Kind, Rect, Skin};
+use crate::panel::{Id, Item, Kind, Rect, Skin, hardware};
 use crate::picker::{Export, Purpose};
-use crate::synth_bar::SynthButton;
+use crate::synth_bar::{SynthButton, push_bar};
 use crate::synth_fields;
 use crate::synth_view::{self, Built, SynthLayout};
 use crate::view::LABEL_CHARS;
@@ -49,11 +50,13 @@ pub(super) struct SynthEditor {
     started: Instant,
     pub(super) matrix: MatrixScroll,
     pub(super) folded: Vec<String>,
+    /// The family shown in the place of the cards (`session_breed.rs`).
+    pub(super) breed: Option<Breed>,
 }
 
 impl SynthEditor {
     pub(super) fn new() -> Self {
-        Self { edit: None, started: Instant::now(), matrix: MatrixScroll::default(), folded: Vec::new() }
+        Self { edit: None, started: Instant::now(), matrix: MatrixScroll::default(), folded: Vec::new(), breed: None }
     }
 
     /// Whether the card of `key` is folded.
@@ -84,6 +87,13 @@ impl SynthEditor {
     /// The key and the draft of the preset edited.
     pub(super) fn draft(&self) -> Option<(&str, &Object)> {
         self.edit.as_ref().map(|edit| (edit.key.as_str(), &edit.draft))
+    }
+
+    /// The preset edited is now as `draft`.
+    pub(super) fn set_draft(&mut self, draft: Object) {
+        if let Some(edit) = &mut self.edit {
+            edit.draft = draft;
+        }
     }
 
     /// The key of the preset edited.
@@ -121,6 +131,7 @@ impl Session {
     pub fn toggle_synth(&mut self) {
         if self.workspace == Workspace::Synth {
             self.synth_editor.edit = None;
+            self.synth_editor.breed = None;
             return self.set_workspace(Workspace::Grid);
         }
         self.set_workspace(Workspace::Synth);
@@ -182,10 +193,11 @@ impl Session {
         keys
     }
 
-    /// Hear the preset edited, as the draft is now, `semitones` above C3.
+    /// Hear the preset edited, as the draft is now, `semitones` above C3; its
+    /// child under the mouse instead, when it is on one.
     pub(super) fn synth_audition(&mut self, semitones: f64) {
         let Some(edit) = &self.synth_editor.edit else { return };
-        let preset = Value::Object(edit.draft.clone());
+        let preset = Value::Object(self.hovered_child().unwrap_or_else(|| edit.draft.clone()));
         if let Some(controller) = self.playback.controller_mut() {
             controller.audition_synth(&preset, semitones);
         }
@@ -231,14 +243,20 @@ impl Session {
         SynthLayout::new(width, body.editor_h, size.2, self.status.len())
     }
 
+    /// The place of the cards in a `size` window.
+    #[cfg(test)]
+    pub(super) fn synth_area(&self, size: (i32, i32, Scale)) -> Rect {
+        self.synth_layout(size).area
+    }
+
     /// Seconds the LFOs are at, and the tempo they sync to.
     fn synth_clock(&self) -> (f64, f64) {
         (self.synth_editor.started.elapsed().as_secs_f64(), self.playing_bpm())
     }
 
-    /// The editor as built for a `size` window, if it shows a preset.
+    /// The editor as built for a `size` window, if it shows the cards of a preset.
     pub(super) fn synth_built(&self, size: (i32, i32, Scale)) -> Option<(Built, SynthLayout)> {
-        let edit = self.synth_editor.edit.as_ref()?;
+        let edit = self.synth_editor.edit.as_ref().filter(|_| self.synth_editor.breed.is_none())?;
         let layout = self.synth_layout(size);
         let (time, bpm) = self.synth_clock();
         let lfo = |path: &str| {
@@ -254,10 +272,19 @@ impl Session {
 
     /// The synth editor's items and its track line, added to `layout`.
     pub(super) fn synth_items(&self, layout: &mut session_panel::PanelLayout, size: (i32, i32, Scale)) {
-        if let Some((built, synth_layout)) = self.synth_built(size) {
+        let Some(key) = self.synth_editor.key() else { return };
+        let synth_layout = self.synth_layout(size);
+        if self.synth_editor.breed.is_some() {
+            let first = layout.items.len();
+            push_bar(&mut layout.items, (&self.synth_keys(), key), &synth_layout.bar, true);
+            for item in &mut layout.items[first..] {
+                item.skin = Skin::Metal;
+            }
+            layout.items.extend(self.breed_items(synth_layout.area, size.2));
+        } else if let Some((built, _)) = self.synth_built(size) {
             layout.items.extend(built.items);
-            self.track_line(&synth_layout, size.2, &mut layout.items);
         }
+        self.track_line(&synth_layout, size.2, &mut layout.items);
     }
 
     /// What the view paints under the items: the cards and the plots.
@@ -270,13 +297,22 @@ impl Session {
             canvas.text(16 * s, frame::body_top(scale), NO_SYNTHS, s, theme::muted());
             return;
         };
-        let Some((built, layout)) = self.synth_built((canvas.width(), canvas.height(), scale)) else { return };
+        let size = (canvas.width(), canvas.height(), scale);
+        if self.synth_editor.breed.is_some() {
+            let layout = self.synth_layout(size);
+            hardware::draw_metal(canvas, layout.panel());
+            return self.draw_breed(canvas, layout.area, scale);
+        }
+        let Some((built, layout)) = self.synth_built(size) else { return };
         let (time, bpm) = self.synth_clock();
         crate::synth_paint::draw(canvas, &edit.draft, &built, &layout, time, bpm);
     }
 
-    /// An LFO moves a knob or the plots: keep redrawing.
+    /// An LFO moves a knob or the plots, a face of the family jumps: keep redrawing.
     pub fn synth_animating(&self) -> bool {
+        if self.synth_editor.breed.is_some() {
+            return self.synth_open() && self.is_breed_jumping();
+        }
         self.synth_open() && self.synth_editor.edit.as_ref().is_some_and(|e| model::is_any_lfo_routed(&e.draft))
     }
 
@@ -399,6 +435,7 @@ impl Session {
             }
             SynthButton::Tags => self.synth_tags_entry(),
             SynthButton::Cards => self.open_synth_cards(),
+            SynthButton::Breed => self.toggle_breed(),
             SynthButton::Export => self.open_export(Export::Synths),
             SynthButton::Import => self.open_picker(Purpose::ImportSynth),
         }

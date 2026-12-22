@@ -212,9 +212,14 @@ pub(crate) fn shade_strip(canvas: &mut Canvas, r: Rect) {
     canvas.shade_rect(r.x, r.y, r.w, r.h, Cards::current().body_off, OFF_SHADE_ALPHA);
 }
 
+/// The ground of the screens.
+pub(crate) fn screen_color() -> Rgb {
+    Cards::current().screen
+}
+
 /// Paint a screen's ground over `r`.
 pub(crate) fn draw_screen(canvas: &mut Canvas, r: Rect, s: Scale) {
-    fill_rounded(canvas, r, Cards::current().screen, screen_radius() * s);
+    fill_rounded(canvas, r, screen_color(), screen_radius() * s);
 }
 
 /// `r` filled in `color`, its corners rounded by `radius`.

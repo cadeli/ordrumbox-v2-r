@@ -28,12 +28,12 @@ impl Session {
         view::Body::new(width, height, scale, right, self.status.len(), self.note_editor_shown())
     }
 
-    /// The note editor is shown, under the grid or the piano roll: the
-    /// views that edit notes.
+    /// The note editor is shown, under the grid, Orbit or the piano roll:
+    /// the views that edit notes.
     pub(crate) fn note_editor_shown(&self) -> bool {
         self.chrome.panes.is_shown(EditorPane::Note)
             && !self.kit_editor.is_open()
-            && matches!(self.workspace, Workspace::Grid | Workspace::PianoRoll)
+            && matches!(self.workspace, Workspace::Grid | Workspace::Orbit | Workspace::PianoRoll)
     }
 
     /// What the window shows that sets the room the layout needs.
@@ -94,6 +94,8 @@ impl Session {
             MainEditor::Kit => Ground::Kit,
             MainEditor::Mixer => Ground::Mixer,
             MainEditor::Song => Ground::Song,
+            MainEditor::Orbit => Ground::Orbit,
+            MainEditor::Stage => Ground::Stage,
         });
         let size = (canvas.width(), canvas.height(), scale);
         let layout = self.panel_layout(size.0, size.1, scale);
@@ -121,8 +123,11 @@ impl Session {
                 }
                 Some(MainView::PianoRoll(view, self.roll_title()))
             }),
+            MainEditor::Synth if self.synth_editor.breed.is_some() => Some(MainView::Breed),
             MainEditor::Synth => Some(MainView::Synth),
             MainEditor::Mixer => Some(MainView::Mixer),
+            MainEditor::Orbit => Some(MainView::Orbit),
+            MainEditor::Stage => Some(MainView::Stage),
             MainEditor::Grid => None,
         };
         let view = View {
@@ -194,11 +199,13 @@ impl Session {
         playhead_in_window(played, total_beats, first, shown_beats)
     }
 
-    /// What goes over the view: the synth, the mixer, the panel's controls,
+    /// What goes over the view: the synth, the mixer, Orbit, the stage, the panel's controls,
     /// the menus, the open list or entry, the toasts and the overlay.
     fn draw_over_view(&self, canvas: &mut Canvas, scale: Scale, items: &[Item], levels: &[f32]) {
         self.draw_synth(canvas, scale);
         self.draw_mixer(canvas, scale, levels);
+        self.draw_orbit(canvas, scale, levels);
+        self.draw_stage(canvas, scale, levels);
         crate::panel::draw(canvas, items, self.chrome.widgets.focus, scale);
         let logo = view::header_controls(canvas.width(), scale).logo;
         let logo_opacity = match theme::look() {
@@ -224,12 +231,16 @@ impl Session {
         self.draw_overlay(canvas, scale);
     }
 
+    /// The DJ nods: the first half of each beat played.
+    pub(super) fn is_dj_nodding(&self) -> bool {
+        let beat_ticks = u64::from(TICK);
+        self.playback.tick().is_some_and(|tick| tick % beat_ticks < beat_ticks / 2)
+    }
+
     /// The DJ of the cartoon look: he nods on the first half of each beat played.
     fn draw_dj(&self, canvas: &mut Canvas, scale: Scale) {
         let Some(rect) = view::live_bar(canvas.width(), canvas.height(), scale).dj else { return };
-        let beat_ticks = u64::from(TICK);
-        let nods = self.playback.tick().is_some_and(|tick| tick % beat_ticks < beat_ticks / 2);
-        let nod = if nods { scale.px() } else { 0 };
+        let nod = if self.is_dj_nodding() { scale.px() } else { 0 };
         canvas.draw_image_scaled(rect.x, rect.y + nod, rect.h - nod, &image::DJ, u8::MAX);
     }
 
@@ -253,10 +264,15 @@ impl Session {
         }
     }
 
-    /// The beats a full window of the grid shows.
-    fn shown_beats(&self, size: (i32, i32, Scale)) -> i32 {
+    /// The beats a full window of the grid, or a turn of Orbit, shows.
+    pub(super) fn shown_beats(&self, size: (i32, i32, Scale)) -> i32 {
         let total = self.pattern().map_or(1, |p| p.beat_count());
-        self.chrome.beat_window.shown(view::page_beats(self.body(size).main_w, size.2), total)
+        let fit = if self.is_orbit_open() {
+            crate::orbit_view::turn_beats(total)
+        } else {
+            view::page_beats(self.body(size).main_w, size.2)
+        };
+        self.chrome.beat_window.shown(fit, total)
     }
 
     /// Bring the playhead, `played` through the pattern, else the cursor, in sight of the grid.

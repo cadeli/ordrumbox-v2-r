@@ -9,7 +9,7 @@ use crate::menu::Command;
 use crate::panel::shapes::draw_label_in;
 use crate::panel::{Id, Item, Kind, Rect, ViewButton, transport_label};
 use crate::scale::Scale;
-use crate::theme::cartoon::{GREEN, ORANGE, PINK, PURPLE, RED, VIOLET, YELLOW};
+use crate::theme::cartoon::{CYAN, GREEN, ORANGE, PINK, PURPLE, RED, VIOLET, YELLOW};
 use crate::theme::{self, WHITE};
 
 /// The side of a symbol, and the space between it and the label beside it (at scale 1).
@@ -107,6 +107,8 @@ const fn view_color(view: ViewButton) -> Rgb {
     match view {
         ViewButton::Grid => RED,
         ViewButton::PianoRoll => ORANGE,
+        ViewButton::Orbit => CYAN,
+        ViewButton::Stage => PURPLE,
         ViewButton::Synth => VIOLET,
         ViewButton::Mixer => YELLOW,
         ViewButton::Kit => PINK,

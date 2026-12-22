@@ -50,27 +50,32 @@ impl GenerationTab {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ViewButton {
     Grid,
+    Orbit,
     PianoRoll,
     /// The song panel, shown without choosing the song mode (`toggle_song_view`).
     Song,
     Synth,
     Mixer,
+    Stage,
     Kit,
 }
 
 impl ViewButton {
     /// The buttons, left to right, as `view::HeaderControls::views` places them.
-    pub const ALL: [Self; 6] = [Self::Grid, Self::PianoRoll, Self::Song, Self::Synth, Self::Mixer, Self::Kit];
+    pub const ALL: [Self; 8] =
+        [Self::Grid, Self::Orbit, Self::PianoRoll, Self::Song, Self::Synth, Self::Mixer, Self::Stage, Self::Kit];
 
     /// The button's label.
     #[must_use]
     pub const fn label(self) -> &'static str {
         match self {
             Self::Grid => "GRID",
+            Self::Orbit => "ORBIT",
             Self::PianoRoll => "ROLL",
             Self::Song => "SONG",
             Self::Synth => "SYNTH",
             Self::Mixer => "MIX",
+            Self::Stage => "STAGE",
             Self::Kit => "KIT",
         }
     }

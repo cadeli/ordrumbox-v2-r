@@ -1,5 +1,5 @@
-//! Which view is shown under the header (the grid, the piano roll, the song
-//! panel, the synth editor, the mixer) and, apart from it, the play mode the
+//! Which view is shown under the header (the grid, Orbit, the piano roll, the song
+//! panel, the synth editor, the mixer, the stage) and, apart from it, the play mode the
 //! mode switch chose.
 
 use super::Session;
@@ -17,6 +17,8 @@ impl Workspace {
             Self::Song => ViewButton::Song,
             Self::Synth => ViewButton::Synth,
             Self::Mixer => ViewButton::Mixer,
+            Self::Orbit => ViewButton::Orbit,
+            Self::Stage => ViewButton::Stage,
         }
     }
 }
@@ -41,6 +43,8 @@ impl Session {
             Workspace::Song => self.toggle_song_view(),
             Workspace::Synth => self.toggle_synth(),
             Workspace::Mixer => self.toggle_mixer(),
+            Workspace::Orbit => self.toggle_orbit(),
+            Workspace::Stage => self.toggle_stage(),
         }
     }
 
@@ -152,10 +156,12 @@ impl Session {
         library.songs.get(s)?.active_clips_at(&library.patterns, tick).into_iter().next()
     }
 
-    /// While a song plays, the grid and the piano roll show the pattern it
+    /// While a song plays, the grid, Orbit and the piano roll show the pattern it
     /// plays now; called every frame (`Session::update`).
     pub(super) fn follow_song_pattern(&mut self) {
-        if !matches!(self.workspace, Workspace::Grid | Workspace::PianoRoll) || self.song_panel.is_pattern_pinned {
+        if !matches!(self.workspace, Workspace::Grid | Workspace::Orbit | Workspace::PianoRoll)
+            || self.song_panel.is_pattern_pinned
+        {
             return;
         }
         let Some(clip) = self.song_clip_playing().filter(|clip| clip.pattern_index != self.pattern_index) else {

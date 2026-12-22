@@ -284,15 +284,20 @@ fn session_key(
 }
 
 /// What `key` does in the view that is open (the kit editor, the synth, the
-/// mixer, the piano roll, the song view, else the grid): whether it was one of its keys.
+/// mixer, the stage, the piano roll, the song view, else the grid): whether it was one of its keys.
 fn view_key(s: &mut Session, size: (i32, i32, Scale), key: Key, shift: bool, alt: bool) -> bool {
     match s.main_editor() {
         MainEditor::Kit => kit_editor_key(s, key, shift),
         MainEditor::Synth => synth_key(s, key),
         MainEditor::Mixer => mixer_key(s, size, key),
+        MainEditor::Stage => stage_key(s, key, shift),
         MainEditor::PianoRoll => piano_roll_key(s, key, shift),
         MainEditor::Song => song_view_key(s, key, shift, alt),
-        MainEditor::Grid => grid_key(s, key, shift, alt),
+        MainEditor::Orbit if key == Key::Escape => {
+            s.toggle_orbit();
+            true
+        }
+        MainEditor::Grid | MainEditor::Orbit => grid_key(s, key, shift, alt),
     }
 }
 
@@ -314,7 +319,7 @@ fn kit_editor_key(s: &mut Session, key: Key, shift: bool) -> bool {
 
 fn synth_key(s: &mut Session, key: Key) -> bool {
     match key {
-        Key::Escape => s.toggle_synth(),
+        Key::Escape => s.leave_synth(),
         Key::ArrowLeft => s.piano_octave_step(-1),
         Key::ArrowRight => s.piano_octave_step(1),
         _ => return false,
@@ -328,6 +333,25 @@ fn mixer_key(s: &mut Session, size: (i32, i32, Scale), key: Key) -> bool {
         Key::ArrowLeft => s.mixer_select(size, -1),
         Key::ArrowRight => s.mixer_select(size, 1),
         _ => return false,
+    }
+    true
+}
+
+/// The arrows go from track to track; with Shift, they move the track.
+fn stage_key(s: &mut Session, key: Key, shift: bool) -> bool {
+    match (arrow_move(key), shift) {
+        (Some(Move::Left), true) => s.stage_nudge((-1.0, 0.0)),
+        (Some(Move::Right), true) => s.stage_nudge((1.0, 0.0)),
+        (Some(Move::Up), true) => s.stage_nudge((0.0, -1.0)),
+        (Some(Move::Down), true) => s.stage_nudge((0.0, 1.0)),
+        (Some(Move::Left | Move::Up), false) => {
+            s.select_neighbour(-1);
+        }
+        (Some(Move::Right | Move::Down), false) => {
+            s.select_neighbour(1);
+        }
+        (None, _) if key == Key::Escape => s.toggle_stage(),
+        (None, _) => return false,
     }
     true
 }

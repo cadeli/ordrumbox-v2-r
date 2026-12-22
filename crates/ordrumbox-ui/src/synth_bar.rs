@@ -1,7 +1,8 @@
 //! The synth editor's preset bar, above the cards: the preset list, its
-//! buttons (delete, new, duplicate, revert, tags, export, import), and the
-//! list of the cards to fold or unfold.
+//! buttons (delete, new, duplicate, revert, tags, export, import), the
+//! list of the cards to fold or unfold, and the family of the preset.
 
+use crate::control::Style;
 use crate::editors::Choice;
 use crate::panel::{Id, Item, Kind, Rect};
 use crate::scale::Scale;
@@ -19,12 +20,14 @@ pub enum SynthButton {
     Import,
     /// Opens the list of the cards, to fold or unfold one.
     Cards,
+    /// Shows the preset's children in the place of the cards, to breed a sound.
+    Breed,
     /// Puts the track editor's track on the preset shown.
     Use,
 }
 
 /// The bar's buttons: id, label, width (scale units).
-pub const BUTTONS: [(SynthButton, &str, i32); 8] = [
+pub const BUTTONS: [(SynthButton, &str, i32); 9] = [
     (SynthButton::Delete, "x", 20),
     (SynthButton::New, "+", 20),
     (SynthButton::Duplicate, "Duplicate", 60),
@@ -33,6 +36,7 @@ pub const BUTTONS: [(SynthButton, &str, i32); 8] = [
     (SynthButton::Export, "Export", 56),
     (SynthButton::Import, "Import", 56),
     (SynthButton::Cards, "Cards", 50),
+    (SynthButton::Breed, "Breed", 50),
 ];
 
 /// The heights of the bar's controls, the width of the preset list, and the
@@ -63,11 +67,16 @@ impl Bar {
     }
 }
 
-/// The bar's items for preset `current` of `presets`.
-pub fn push_bar(items: &mut Vec<Item>, (presets, current): (&[String], &str), bar: &Bar) {
+/// The bar's items for preset `current` of `presets`; while it `is_breeding`,
+/// its button is lit and there is no card to fold.
+pub fn push_bar(items: &mut Vec<Item>, (presets, current): (&[String], &str), bar: &Bar, is_breeding: bool) {
     let preset = Choice::select(presets.to_vec(), current).kind();
     items.push(Item::new(Some(Id::SynthPreset), bar.preset, preset));
     for ((id, label, _), rect) in BUTTONS.iter().zip(bar.buttons) {
-        items.push(Item::new(Some(Id::SynthButton(*id)), rect, Kind::Button { label: (*label).into(), on: false }));
+        let kind = match id {
+            SynthButton::Cards if is_breeding => Kind::Disabled { label: (*label).into(), style: Style::Stepper },
+            _ => Kind::Button { label: (*label).into(), on: is_breeding && *id == SynthButton::Breed },
+        };
+        items.push(Item::new(Some(Id::SynthButton(*id)), rect, kind));
     }
 }

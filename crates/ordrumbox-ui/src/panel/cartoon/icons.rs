@@ -30,6 +30,10 @@ pub(super) fn draw_view(canvas: &mut Canvas, r: Rect, view: ViewButton, color: R
         ViewButton::Grid => {
             bars(&[(0.24, 0.24), (0.76, 0.24), (0.24, 0.76), (0.76, 0.76)].map(|dot| (dot, dot)), 0.2);
         }
+        ViewButton::Orbit => {
+            bars(&circle(), 0.08);
+            bars(&[((0.5, 0.5), (0.5, 0.5))], 0.14);
+        }
         ViewButton::PianoRoll => {
             bars(&[((0.1, 0.8), (0.4, 0.8)), ((0.35, 0.5), (0.7, 0.5)), ((0.6, 0.2), (0.9, 0.2))], 0.12);
         }
@@ -37,6 +41,10 @@ pub(super) fn draw_view(canvas: &mut Canvas, r: Rect, view: ViewButton, color: R
         ViewButton::Mixer => {
             bars(&[0.17, 0.5, 0.83].map(|x| ((x, 0.08), (x, 0.92))), 0.06);
             bars(&[(0.17, 0.65), (0.5, 0.3), (0.83, 0.55)].map(|cap| (cap, cap)), 0.17);
+        }
+        ViewButton::Stage => {
+            let floor = [(0.34, 0.2), (0.66, 0.2), (0.9, 0.82), (0.1, 0.82)].map(|corner| at(r, corner));
+            canvas.fill_polygon(&floor, size * 0.08, color);
         }
         ViewButton::Kit => {
             bars(&[((0.24, 0.24), (0.24, 0.24))], 0.22);
@@ -50,6 +58,15 @@ pub(super) fn draw_view(canvas: &mut Canvas, r: Rect, view: ViewButton, color: R
             bars(&[((0.12, 0.28), (0.46, 0.28)), ((0.78, 0.28), (0.88, 0.28)), ((0.3, 0.72), (0.88, 0.72))], 0.14);
         }
     }
+}
+
+/// A ring round the square, in short lines.
+fn circle() -> [Stroke; 16] {
+    let point = |i: usize| {
+        let (sin, cos) = (i as f64 / 16.0 * std::f64::consts::TAU).sin_cos();
+        (0.5 + 0.4 * cos, 0.5 + 0.4 * sin)
+    };
+    std::array::from_fn(|i| (point(i), point(i + 1)))
 }
 
 /// One turn of a sine from left to right, in short lines.

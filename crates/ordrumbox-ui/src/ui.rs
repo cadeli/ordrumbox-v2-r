@@ -188,7 +188,9 @@ impl Ui {
                 || (opens_menu && s.piano_roll_open() && s.roll_click(size, x, y, button))
                 || (opens_menu && s.pattern_ruler_menu(size, x, y))
                 || (opens_menu && s.grid_lane_menu(size, x, y))
-                || (opens_menu && s.grid_menu(size, x, y));
+                || (opens_menu && s.grid_menu(size, x, y))
+                || (opens_menu && s.orbit_menu(size, x, y))
+                || (opens_menu && s.stage_menu(size, x, y));
         }
         let menus = s.menus();
         // The menu bar first: it is over everything.
@@ -227,6 +229,9 @@ impl Ui {
         }
         if s.piano_roll_open() {
             return if shift { s.roll_shift_press(size, x, y) } else { s.roll_click(size, x, y, Button::Left) };
+        }
+        if s.orbit_press(size, (x, y), shift) || s.stage_press(size, (x, y)) {
+            return true;
         }
         if s.mixer_bar_press(size, x, y) || s.synth_matrix_bar_press(size, x, y) {
             return true;
@@ -363,6 +368,8 @@ impl Ui {
         self.session.kit_wheel(size, x, y, lines)
             || self.session.wheel(size, x, y, lines, fine, coarse)
             || (m.command() && self.session.song_zoom_wheel(size, x, y, lines))
+            || self.session.orbit_wheel(size, (x, y), lines, wheel_mode)
+            || self.session.stage_wheel(size, (x, y), lines, wheel_mode)
             || self.session.grid_wheel(size, (x, y), (columns, lines), wheel_mode)
             || self.session.song_wheel(size, x, y, (columns, lines), m.shift)
             || self.session.roll_wheel(size, (x, y), lines, wheel_mode)

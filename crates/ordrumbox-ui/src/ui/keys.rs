@@ -82,6 +82,9 @@ fn control_shortcut(code: Key, shift: bool) -> Option<Command> {
         Key::Digit(0) => C::ZoomReset,
         // The views F1–F7 switch, on the keyboards whose F keys want Fn.
         Key::Digit(n @ 1..=7) => view_command(n),
+        // F8 is tap tempo.
+        Key::Digit(8) => C::Orbit,
+        Key::Digit(9) => C::Stage,
         Key::Letter('B') if shift => C::NewGeneratedPattern,
         Key::Letter('Q') | Key::Letter('W') => C::Quit,
         _ => return None,

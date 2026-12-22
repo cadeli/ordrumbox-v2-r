@@ -3,11 +3,14 @@
 //! label their controls with a word or two; the tooltip says what they do.
 // audit: allow(function size): tables of tooltip texts, one line a control.
 
+use crate::breed_view::BreedControl;
 use crate::editors;
 use crate::menu::{self, Command};
+use crate::orbit_view::OrbitControl;
 use crate::panel::{EditorTab, GenerationTab, Id, LfoParam, Step, ViewButton};
 use crate::session::PlayMode;
 use crate::song_button::SongButton;
+use crate::synth_bar::SynthButton;
 use ordrumbox_core::Switch;
 use ordrumbox_core::{Macro, Stutter, Trigger};
 use ordrumbox_engine::kit::edit::KitText;
@@ -49,6 +52,8 @@ fn key(id: Id) -> Option<Cow<'static, str>> {
 const fn view_command(view: ViewButton) -> Command {
     match view {
         ViewButton::Grid => Command::Grid,
+        ViewButton::Orbit => Command::Orbit,
+        ViewButton::Stage => Command::Stage,
         ViewButton::PianoRoll => Command::PianoRoll,
         ViewButton::Song => Command::SongView,
         ViewButton::Synth => Command::SynthEditor,
@@ -88,6 +93,18 @@ pub fn help(id: Id) -> Option<Help> {
         Id::Sample => ["Sample", "the audio file the track plays"],
         Id::Synth => ["Synth preset", "the soft-synth sound the track plays instead of a sample"],
         Id::SynthCards => ["Cards", "fold a card down to its head (►), or unfold it (▼); kept for next time"],
+        Id::SynthButton(SynthButton::Breed) => ["Breed a sound", "eight children of this preset: listen, pick, go on"],
+        Id::Orbit(OrbitControl::Play) => ["The DJ", "a click plays the pattern or the song, or stops it"],
+        Id::Orbit(OrbitControl::Turn(Step::Previous)) => ["Beats before", "the turn before the one shown"],
+        Id::Orbit(OrbitControl::Turn(Step::Next)) => ["Beats after", "the turn after the one shown"],
+        Id::OrbitLoop(_) => setting_help("loopLength")?,
+        Id::Breed(BreedControl::Strangeness) => ["Strangeness", "how far the children go from their parent"],
+        Id::Breed(BreedControl::Other) => ["Mix with", "a second parent: each child has parts of both"],
+        Id::Breed(BreedControl::NoOther) => ["One parent", "no second parent"],
+        Id::Breed(BreedControl::Again) => ["Eight new ones", "eight other children of the same parent"],
+        Id::Breed(BreedControl::Save) => {
+            ["Save this sound", "as a preset of its own; the one you started from is as it was again"]
+        }
         Id::SynthOn => ["Synth", "on: the track plays its synth preset instead of its sample"],
         Id::SynthStep(Step::Previous) => ["Previous synth preset", "the preset before the one shown"],
         Id::SynthStep(Step::Next) => ["Next synth preset", "the preset after the one shown"],
@@ -302,6 +319,8 @@ const fn macro_help(m: Macro) -> Help {
 const fn view_help(view: ViewButton) -> Help {
     match view {
         ViewButton::Grid => ["Grid", "the step grid"],
+        ViewButton::Orbit => ["Orbit", "the pattern on a record: a ring a track, played round and round"],
+        ViewButton::Stage => ["Stage", "the tracks placed by ear: left or right, quiet or loud, their reverb and echo"],
         ViewButton::PianoRoll => ["Piano roll", "the focused track's notes by pitch"],
         ViewButton::Song => ["Song", "patterns arranged into a song"],
         ViewButton::Synth => ["Synth", "the soft-synth presets"],

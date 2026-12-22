@@ -120,18 +120,28 @@ impl Character {
         }
     }
 
+    /// Its silhouette in `color`, without an outline, `radius` pixels around `(cx, cy)`.
+    pub fn draw_silhouette(self, canvas: &mut Canvas, center: (f64, f64), radius: f64, color: Rgb) {
+        self.draw_grown(canvas, center, radius, &[(0.0, color)]);
+    }
+
     /// Its silhouette in `color`, outlined, `radius` pixels around `(cx, cy)`,
     /// the outline past them.
-    pub fn draw(self, canvas: &mut Canvas, (cx, cy): (f64, f64), radius: f64, color: Rgb) {
+    pub fn draw(self, canvas: &mut Canvas, center: (f64, f64), radius: f64, color: Rgb) {
+        self.draw_grown(canvas, center, radius, &[(outline_width(radius), theme::ink()), (0.0, color)]);
+    }
+
+    /// Its silhouette once per layer: grown by so many pixels, in a colour.
+    fn draw_grown(self, canvas: &mut Canvas, (cx, cy): (f64, f64), radius: f64, layers: &[(f64, Rgb)]) {
         let (outlines, round) = self.outlines();
         let placed: Vec<Outline> = outlines
             .iter()
             .map(|outline| outline.iter().map(|&(x, y)| (cx + radius * x, cy + radius * y)).collect())
             .collect();
         let round = radius * round;
-        for (grown, color) in [(round + outline_width(radius), theme::ink()), (round, color)] {
+        for &(grown, color) in layers {
             for outline in &placed {
-                canvas.fill_polygon(outline, grown, color);
+                canvas.fill_polygon(outline, round + grown, color);
             }
         }
     }

@@ -8,6 +8,8 @@ use crate::menu::Command;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum StartView {
     PianoRoll,
+    Orbit,
+    Stage,
     Song,
     Synth,
     KitEditor,
@@ -18,8 +20,10 @@ enum StartView {
 
 impl StartView {
     /// The names `ORDRUMBOX_VIEW` takes, with what each shows.
-    const NAMES: [(&str, Self); 6] = [
+    const NAMES: [(&str, Self); 8] = [
         ("roll", Self::PianoRoll),
+        ("orbit", Self::Orbit),
+        ("stage", Self::Stage),
         ("song", Self::Song),
         ("synth", Self::Synth),
         ("kit", Self::KitEditor),
@@ -51,6 +55,8 @@ impl Session {
         };
         match view {
             StartView::PianoRoll => self.toggle_piano_roll(),
+            StartView::Orbit => self.toggle_orbit(),
+            StartView::Stage => self.toggle_stage(),
             StartView::Song => self.toggle_song_view(),
             StartView::Synth => self.toggle_synth(),
             StartView::KitEditor => self.toggle_kit_editor(),
@@ -76,7 +82,7 @@ mod tests {
     fn a_name_that_is_no_view_is_a_startup_problem() {
         let mut s = Session::for_tests(ordrumbox_core::Library::default());
         s.show_start_view_named("rol");
-        assert_eq!(s.status, ["ORDRUMBOX_VIEW=rol: not a view (roll, song, synth, kit, gen, reset)"]);
+        assert_eq!(s.status, ["ORDRUMBOX_VIEW=rol: not a view (roll, orbit, stage, song, synth, kit, gen, reset)"]);
         assert_eq!(s.message(), "", "not the line of an action");
     }
 }

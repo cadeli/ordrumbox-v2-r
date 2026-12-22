@@ -91,6 +91,7 @@ fn draw_item(canvas: &mut Canvas, item: &Item, scale: Scale) {
             canvas.fill_rect(r.x, r.y, 2 * t, r.h, theme::ACCENT);
         }
         Kind::Card | Kind::Cartridge { .. } => framed(canvas, r, t, theme::panel()),
+        Kind::Drawn => {}
         Kind::Mark { color } if theme::look() == Look::Cartoon => cartoon::draw_plate(canvas, r, *color, scale),
         Kind::Mark { color } => canvas.fill_rect(r.x, r.y, r.w, r.h, *color),
         Kind::Text { text, color } => {

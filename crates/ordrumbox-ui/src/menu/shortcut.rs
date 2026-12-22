@@ -50,6 +50,8 @@ pub fn written(command: Command) -> Cow<'static, str> {
         C::SynthEditor => "F6, Ctrl+6",
         C::NoteEditor => "F7, Ctrl+7",
         C::Mixer => "F12",
+        C::Orbit => "Ctrl+8",
+        C::Stage => "Ctrl+9",
         C::KitEditor => "Ctrl+K",
         C::ToggleToasts => "Ctrl+Shift+T",
         C::NextColorScheme => "Shift+C",

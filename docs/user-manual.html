@@ -172,7 +172,7 @@ noted in <code>location.json</code> in the default folder. <strong>Help › Abou
 presets of its own and takes those. To start again from the starter library, use <strong>Help › Factory reset...</strong>
 (<a href="#updates">section 21</a>), or <strong>File › Load the starter library...</strong> for the library alone.</p>
 <p><strong>Where you left off.</strong> The app starts on the pattern and the song you had chosen, in the mode
-(pattern or song) and the view you had open (grid, piano roll, song panel, synth, mixer), with the track editor, the note
+(pattern or song) and the view you had open (grid, Orbit, piano roll, song panel, synth, mixer, stage), with the track editor, the note
 editor and the kit editor shown or hidden as you left them. It is written to <code>settings.json</code>
 (<code>resume</code>) when you quit.</p>
 
@@ -189,8 +189,8 @@ editor and the kit editor shown or hidden as you left them. It is written to <co
 │ Header: logo · PLAY · PATTERN · SPECTRUM · KIT · VIEW        │
 ├─────────────────────────────────────────────┬────────────────┤
 │  Main editor (one of):                      │  Track editor  │
-│   grid · piano roll · song · synth · mixer  │  (F2)          │
-│   (or the kit editor over them)             │                │
+│   grid · Orbit · piano roll · song ·        │  (F2)          │
+│   synth · mixer · stage (or the kit editor) │                │
 ├─────────────────────────────────────────────┤                │
 │  Note editor (F7, under the grid and roll)  │                │
 ├─────────────────────────────────────────────┴────────────────┤
@@ -200,17 +200,19 @@ editor and the kit editor shown or hidden as you left them. It is written to <co
 <table>
 <tr><th>Part</th><th>How to show it</th></tr>
 <tr><td>Grid (pattern editor)</td><td><kbd>F5</kbd>, <strong>View › Grid</strong>, header <strong>GRID</strong></td></tr>
+<tr><td><a href="#orbit">Orbit</a> (the pattern on a record)</td><td><kbd>Ctrl</kbd>+<kbd>8</kbd>, <strong>View › Orbit</strong>, header <strong>ORBIT</strong></td></tr>
 <tr><td>Piano roll</td><td><kbd>F4</kbd>, <strong>View › Piano roll</strong>, header <strong>ROLL</strong></td></tr>
 <tr><td>Song panel</td><td><kbd>F3</kbd>, <strong>View › Song</strong>, <strong>Song › Song view</strong>, header <strong>SONG</strong></td></tr>
 <tr><td>Synth editor</td><td><kbd>F6</kbd>, <strong>View › Synth</strong>, header <strong>SYNTH</strong></td></tr>
 <tr><td>Mixer</td><td><kbd>F12</kbd>, <strong>View › Mixer</strong>, header <strong>MIX</strong></td></tr>
+<tr><td><a href="#stage">Stage</a> (the mix seen from the listener's place)</td><td><kbd>Ctrl</kbd>+<kbd>9</kbd>, <strong>View › Stage</strong>, header <strong>STAGE</strong></td></tr>
 <tr><td>Kit editor (over the main editor)</td><td><kbd>Ctrl</kbd>+<kbd>K</kbd>, <strong>View › Kit editor</strong>, <strong>Kit › Kit editor</strong>, header <strong>KIT</strong></td></tr>
 <tr><td>Track editor (right edge)</td><td><kbd>F2</kbd>, <strong>View › Track editor</strong> or header <strong>TRACK</strong> shows or folds it</td></tr>
-<tr><td>Note editor (under the grid and the piano roll)</td><td><kbd>F7</kbd>, <strong>View › Note editor</strong> or header <strong>NOTE</strong> shows or folds it</td></tr>
+<tr><td>Note editor (under the grid, Orbit and the piano roll)</td><td><kbd>F7</kbd>, <strong>View › Note editor</strong> or header <strong>NOTE</strong> shows or folds it</td></tr>
 <tr><td>Simple view: the grid alone</td><td><strong>View › Simple view</strong> folds the track editor and the note editor, or shows them both. The program starts so the first time.</td></tr>
 </table>
-<p><kbd>F3</kbd>, <kbd>F4</kbd>, <kbd>F6</kbd> and <kbd>F12</kbd> toggle: pressed again, they go back to the grid.
-In the song panel, piano roll, synth editor and mixer, <kbd>Esc</kbd> also goes back to the grid.
+<p><kbd>F3</kbd>, <kbd>F4</kbd>, <kbd>F6</kbd>, <kbd>F12</kbd>, <kbd>Ctrl</kbd>+<kbd>8</kbd> and <kbd>Ctrl</kbd>+<kbd>9</kbd> toggle: pressed again, they go back to the grid.
+In Orbit, the song panel, piano roll, synth editor, mixer and stage, <kbd>Esc</kbd> also goes back to the grid.
 Nothing moves when a state changes (a sample replaced by a synth, a value that appears, playback that starts):
 an empty part keeps its place.</p>
 
@@ -347,13 +349,15 @@ use <kbd>←</kbd> <kbd>→</kbd> between menus, <kbd>↑</kbd> <kbd>↓</kbd> b
 <table>
 <tr><th>Command</th><th>Shortcut</th><th>What it does</th></tr>
 <tr><td>Track editor</td><td><kbd>F2</kbd>, <kbd>Ctrl</kbd>+<kbd>2</kbd></td><td>Show / fold the track editor on the right.</td></tr>
-<tr><td>Note editor</td><td><kbd>F7</kbd>, <kbd>Ctrl</kbd>+<kbd>7</kbd></td><td>Show / fold the note editor under the grid and the piano roll.</td></tr>
+<tr><td>Note editor</td><td><kbd>F7</kbd>, <kbd>Ctrl</kbd>+<kbd>7</kbd></td><td>Show / fold the note editor under the grid, Orbit and the piano roll.</td></tr>
 <tr><td>Simple view</td><td></td><td>The grid alone (both editors folded), or both editors shown again.</td></tr>
 <tr><td>Grid</td><td><kbd>F5</kbd>, <kbd>Ctrl</kbd>+<kbd>5</kbd></td><td>The pattern grid as main editor.</td></tr>
+<tr><td>Orbit</td><td><kbd>Ctrl</kbd>+<kbd>8</kbd></td><td>The pattern on a record as main editor (<a href="#orbit">Orbit</a>).</td></tr>
 <tr><td>Piano roll</td><td><kbd>F4</kbd>, <kbd>Ctrl</kbd>+<kbd>4</kbd></td><td>The piano roll as main editor.</td></tr>
 <tr><td>Song</td><td><kbd>F3</kbd>, <kbd>Ctrl</kbd>+<kbd>3</kbd></td><td>The song panel as main editor.</td></tr>
 <tr><td>Synth</td><td><kbd>F6</kbd>, <kbd>Ctrl</kbd>+<kbd>6</kbd></td><td>The synth editor as main editor.</td></tr>
 <tr><td>Mixer</td><td><kbd>F12</kbd></td><td>The mixer as main editor.</td></tr>
+<tr><td>Stage</td><td><kbd>Ctrl</kbd>+<kbd>9</kbd></td><td>The tracks placed on a stage as main editor (<a href="#stage">the stage</a>).</td></tr>
 <tr><td>Kit editor</td><td><kbd>Ctrl</kbd>+<kbd>K</kbd></td><td>Open / close the kit editor.</td></tr>
 <tr><td>Toasts</td><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>T</kbd></td><td>Show / hide the messages that pop up at the bottom of the window. Hidden, a message goes on the status line for a few seconds instead.</td></tr>
 <tr><td>Next colour scheme</td><td><kbd>Shift</kbd>+<kbd>C</kbd></td><td>Indigo → Amber → Deep sea → Crimson → Toxic → Graphite → High contrast → Cartoon.</td></tr>
@@ -478,7 +482,7 @@ their place whatever they show: in song mode, or without a pattern, the cards th
 empty.</p>
 <table>
 <tr><th>Card</th><th>Control</th><th>What it does</th></tr>
-<tr><td rowspan="5"><strong>PLAY</strong></td><td><strong>PATT</strong> <strong>SONG</strong></td><td>The mode: what <strong>PLAY</strong> and <kbd>Space</kbd> play, one pattern in a loop or the song, its patterns one after another. The mode shown is lit, and its name ends the PLAY card's title band (<strong>PATT</strong> or <strong>SONG</strong>) in every view. Only the switch chooses the mode: opening the song panel (<kbd>F3</kbd>, the header's <strong>SONG</strong>) shows it without changing the mode, and a pattern playing plays on. The other views and their keys leave it as it is. In song mode the grid and the piano roll show the pattern the song is playing, with its playhead; back from the song to the pattern, the pattern keeps the song's tempo. In song mode, a change to a track (volume, pan, mute, solo, sound, effects, any setting) is made to the track of the same instrument in every pattern of the song, in one undo step; the notes and the track's lengths stay each pattern's own.</td></tr>
+<tr><td rowspan="5"><strong>PLAY</strong></td><td><strong>PATT</strong> <strong>SONG</strong></td><td>The mode: what <strong>PLAY</strong> and <kbd>Space</kbd> play, one pattern in a loop or the song, its patterns one after another. The mode shown is lit, and its name ends the PLAY card's title band (<strong>PATT</strong> or <strong>SONG</strong>) in every view. Only the switch chooses the mode: opening the song panel (<kbd>F3</kbd>, the header's <strong>SONG</strong>) shows it without changing the mode, and a pattern playing plays on. The other views and their keys leave it as it is. In song mode the grid, Orbit and the piano roll show the pattern the song is playing, with its playhead; back from the song to the pattern, the pattern keeps the song's tempo. In song mode, a change to a track (volume, pan, mute, solo, sound, effects, any setting) is made to the track of the same instrument in every pattern of the song, in one undo step; the notes and the track's lengths stay each pattern's own.</td></tr>
 <tr><td><strong>PLAY / STOP</strong></td><td>Start / stop the pattern, or the song in song mode (lit while playing).</td></tr>
 <tr><td><strong>REC</strong></td><td>In pattern mode, record notes (<kbd>Ctrl</kbd>+<kbd>R</kbd>). In song mode, record automation: while the song plays, the mixer's controls write their lanes (<a href="#automation">section 11</a>). Same as <strong>Play › Record automation</strong>.</td></tr>
 <tr><td><strong>BPM</strong> knob, 20–300</td><td>The session's tempo, which every pattern plays at; in the song panel, the selected song's.</td></tr>
@@ -509,7 +513,7 @@ empty.</p>
 <tr><td><strong>SYNTH</strong></td><td>Every track on a synth sound (<kbd>Shift</kbd>+<kbd>H</kbd>).</td></tr>
 <tr><td><strong>ASSIGN</strong></td><td>Every track back on Auto sample: the kit's sample its instrument names (<kbd>Shift</kbd>+<kbd>J</kbd>).</td></tr>
 <tr><td><strong>SHUF</strong></td><td>A random sample of the kit on every track (<kbd>Shift</kbd>+<kbd>K</kbd>).</td></tr>
-<tr><td><strong>VIEW</strong></td><td><strong>GRID</strong> <strong>ROLL</strong> <strong>SYNTH</strong> <strong>MIX</strong> <strong>KIT</strong> <strong>SONG</strong> <strong>TRACK</strong> <strong>NOTE</strong></td><td>The main editor shown (lit), the song panel included; opening it does not change the mode. <strong>KIT</strong> toggles the kit editor. <strong>TRACK</strong> and <strong>NOTE</strong>, in the last column, show or fold the track editor and the note editor, lit while shown, in every view.</td></tr>
+<tr><td><strong>VIEW</strong></td><td><strong>GRID</strong> <strong>ORBIT</strong> <strong>ROLL</strong> <strong>SYNTH</strong> <strong>MIX</strong> <strong>STAGE</strong> <strong>KIT</strong> <strong>SONG</strong> <strong>TRACK</strong> <strong>NOTE</strong></td><td>The main editor shown (lit), the song panel included; opening it does not change the mode. <strong>KIT</strong> toggles the kit editor. <strong>TRACK</strong> and <strong>NOTE</strong>, in the last column, show or fold the track editor and the note editor, lit while shown, in every view.</td></tr>
 </table>
 <p>The style list, the scale, the key, the knobs and the VAR slider change no note: they are kept with the pattern and wait for the next click on <strong>♫</strong>, <strong>DRUMS</strong>, <strong>BASS</strong> or <strong>CHORDS</strong> (VAR for the next loop of Evolve and Perform). Only a button writes notes. In the song view the live bar holds <strong>ARRANGE</strong>, after a <strong>SONG</strong> badge like every card that acts on the song, in the place of LIVE: the loop, the view, the exports and the measures (<a href="#song">section 11</a>). In pattern mode GENERATE stays beside it and acts on the pattern selected in the song: a line is generated again without leaving the song view; in song mode its card stays empty.</p>
 
@@ -622,6 +626,25 @@ or late, and a little softer or louder, by a random amount:</p>
 <tr><td><strong>Velocity</strong></td><td>0, ±5, 10, 20, 30 % of the note's</td><td>How much louder or softer it may get; a ghost note stays a ghost.</td></tr>
 </table>
 <p>0 leaves that side as it is. Each run draws again, on top of the last; each one is one undo step.</p>
+
+<h3 id="orbit">Orbit: the pattern on a record</h3>
+<p><kbd>Ctrl</kbd>+<kbd>8</kbd>. The same pattern as the grid's, in a circle: a ring per track, the first in the middle, the
+first beat at the top, and an arm that goes round as it plays. A turn is the whole pattern, or 8 beats of a longer one. The
+notes are discs, or the instruments' characters in the Cartoon scheme, as big as they are loud; the smaller ones are those a
+loop, a retrigger, an arpeggio or a euclidean fill plays again. The track editor and the note editor are those of the grid.</p>
+<table>
+<tr><th>Action</th><th>Result</th></tr>
+<tr><td>Click an empty step</td><td>Add a note, selected and heard.</td></tr>
+<tr><td>Click a note</td><td>Select it (and hear it). A chord's notes share the ring's width, the first inside.</td></tr>
+<tr><td>Double-click a note</td><td>Delete it.</td></tr>
+<tr><td>Drag a note</td><td>Move it along its ring, or to another track's (one undo step).</td></tr>
+<tr><td>Right-click a step, or a track's line</td><td>The grid's menu of the step, or of the track.</td></tr>
+<tr><td>Click the DJ in the middle</td><td>Play, or stop.</td></tr>
+<tr><td>A track's line: its name, <strong>M</strong>, <strong>S</strong>, − and +</td><td>Select it (and hear it), mute, solo, and its loop length in steps. A shorter loop starts over at the white line on its ring, while the other rings go on.</td></tr>
+<tr><td>◄ ►, wheel</td><td>The other beats of a long pattern. When the tracks do not all fit, the wheel scrolls them, and <kbd>Shift</kbd>+wheel the beats.</td></tr>
+<tr><td><kbd>Ctrl</kbd>+wheel</td><td>More or fewer beats a turn.</td></tr>
+<tr><td>Arrows, <kbd>Enter</kbd>, <kbd>Delete</kbd></td><td>As in the grid: up and down go from ring to ring.</td></tr>
+</table>
 
 <!-- ───────────────────────────────────────────────────────────── -->
 <h2 id="track-editor">8. Track editor</h2>
@@ -763,7 +786,7 @@ The header's VAR knob scales them.</p>
 
 <!-- ───────────────────────────────────────────────────────────── -->
 <h2 id="note-editor">9. Note editor</h2>
-<p>A strip under the grid and under the piano roll, the views that edit notes (<kbd>F7</kbd> shows or folds it).
+<p>A strip under the grid, Orbit and the piano roll, the views that edit notes (<kbd>F7</kbd> shows or folds it).
 It shows the selected note (a click in the grid or the piano roll), else the step under the
 cursor, else the track's first note. Everything is on one screen, in the synth editor's look: a card for the note's
 knobs, then a card for each group of settings. A whole number or a choice is a spinner (▲ and ▼ step, a click on its
@@ -1061,11 +1084,27 @@ octaves each way); the status line shows it.</p>
 <tr><td><strong>Export</strong></td><td>Write <code>ordrumbox-synth-sounds.json</code> to a folder you pick.</td></tr>
 <tr><td><strong>Import</strong></td><td>Read presets from a file.</td></tr>
 <tr><td><strong>Cards</strong></td><td>The list of the editor's cards, ▼ shown, ► folded: a pick folds a card down to its power LED and title (the oscillators, the LFOs and the envelopes to their family's name), or unfolds it. A row whose cards are all folded gives its height up. Only you fold a card, whatever the preset; the cards folded are kept for the next start. No undo step.</td></tr>
+<tr><td><strong>Breed</strong></td><td>The preset's children in the place of the cards (<a href="#breed">Breed a sound</a>), or the cards again.</td></tr>
 <tr><td><strong>USE ON &lt;track&gt;</strong></td><td>Shown when the track editor's track plays something else (a sample, another preset): puts the preset shown on it. Beside it, what the track plays.</td></tr>
 </table>
 <p>The built-in presets include one per base sound of the kits: <code>KICK_SYNTH</code>, <code>SNARE_SYNTH</code>,
 <code>TOM_SYNTH</code>, <code>CLAP_SYNTH</code>, <code>COWBELL_SYNTH</code>, <code>CHH_SYNTH</code>, <code>OHH_SYNTH</code>,
 <code>CRASH_SYNTH</code>. Auto sample plays them on a track whose instrument the kit lacks.</p>
+
+<h3 id="breed">Breed a sound</h3>
+<p><strong>Breed</strong> finds a sound by ear, with no knob to turn. The preset is in the middle, its eight children round
+it, each a character. Put the mouse on a child (or go to it with <kbd>Tab</kbd>) to hear it; while you are on it, the
+computer keyboard plays it. Click it (or <kbd>Enter</kbd>): it becomes the parent, the preset takes its sound at once, on
+the tracks that play it too, and eight children are born of it. Each choice is one step of Edit &gt; Undo, which brings
+the family before it back.</p>
+<table>
+<tr><th>Control</th><th>What it does</th></tr>
+<tr><td><strong>Close cousins / Total strangers</strong></td><td>How far the children go from their parent. The same children change more or less; strangers may also change wave, or wake up noise, FM or a second oscillator.</td></tr>
+<tr><td><strong>Mix with</strong></td><td>A second parent, any preset: each child takes whole parts from one or the other (its oscillators, its filter, its envelope, its pitch envelope, its voice, its modulations). <strong>x</strong>: one parent again.</td></tr>
+<tr><td><strong>Eight new ones</strong></td><td>Eight other children of the same parent.</td></tr>
+<tr><td><strong>Save this sound</strong></td><td>Keeps the sound as a preset of its own (<code>BASS_ACID_RUBBER</code>), which the track edited plays if it played the first one; the first preset is as it was before its first child. One undo step.</td></tr>
+</table>
+<p>The children keep their parent's tuning, and are about as loud as it is. <kbd>Esc</kbd> goes back to the cards.</p>
 
 <h3>Cards</h3>
 <p>The synth editor looks like a hardware synthesizer, cards in the colour scheme's hue on brushed metal, black knobs, faders, green LEDs and green-on-black screens. Every card on one screen, always in the same order: first what makes the sound (oscillators, noise, filter, envelopes), then what moves it (LFOs, mod envelope, matrix), then the master. Each card has a power button; touching a control of a card that is off switches it on
@@ -1280,6 +1319,24 @@ and what it sent goes on echoing.</p>
 (<code>returns</code>) or by an AI client (<code>setReturns</code>). WAV exports play the returns as set; a stem,
 taken before the master bus, has the track's own sound without the returns.</p>
 
+<h3 id="stage">The stage: the mix from the listener's place</h3>
+<p><kbd>Ctrl</kbd>+<kbd>9</kbd>. Each track stands on a stage in front of you: from left to right by its pan, at the back
+when it is quiet, at the front and bigger when it is loud. Its halo is as large as its reverb, its ghosts go as far as its
+echo. It sets the same settings as the mixer, a song's automation lanes included. Tracks are discs, or the instruments'
+characters in the Cartoon scheme; the line at the top gives the settings of the selected one.</p>
+<table>
+<tr><th>Action</th><th>Result</th></tr>
+<tr><td>Drag a track</td><td>Its pan and its volume, in one undo step.</td></tr>
+<tr><td>Click a track, or its line in the list</td><td>Select it and hear it. The selected one stands before the others and shows its two grips.</td></tr>
+<tr><td>Double-click a track</td><td>Mute it (it sleeps), or wake it up.</td></tr>
+<tr><td>Drag the grip on the halo up or down</td><td>The reverb send. A double-click closes it.</td></tr>
+<tr><td>Drag the grip on the ghosts</td><td>The echo send. A double-click closes it.</td></tr>
+<tr><td>Right-click a track</td><td>The grid's menu of the track.</td></tr>
+<tr><td>A track's line: <strong>M</strong>, <strong>S</strong>, <strong>Echo</strong>, <strong>Reverb</strong></td><td>Mute, solo and the two sends of any track. The wheel over the names scrolls the list when it does not all fit.</td></tr>
+<tr><td>Arrows, <kbd>Shift</kbd>+arrows</td><td>The track before or after; move the selected track.</td></tr>
+<tr><td>Click the DJ at the back</td><td>Play, or stop.</td></tr>
+</table>
+
 <!-- ───────────────────────────────────────────────────────────── -->
 <h2 id="generation">15. Generation, styles and Evolve</h2>
 
@@ -1444,6 +1501,8 @@ two rows that play, read by their place: <kbd>1</kbd>–<kbd>9</kbd> (mute, <kbd
 <tr><td><kbd>F6</kbd></td><td>Synth editor</td></tr>
 <tr><td><kbd>F7</kbd></td><td>Note editor shown / folded</td></tr>
 <tr><td><kbd>F12</kbd></td><td>Mixer</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>8</kbd></td><td>Orbit</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>9</kbd></td><td>Stage</td></tr>
 <tr><td><kbd>Tab</kbd>, <kbd>Shift</kbd>+<kbd>Tab</kbd></td><td>Focus the next / previous control of the editors</td></tr>
 </table>
 

@@ -94,7 +94,7 @@ impl Session {
 
     /// A track: rename, copy, paste after it, move up or down, duplicate,
     /// delete, randomize, clear; add a track.
-    fn track_menu(&mut self, t: usize, x: i32, y: i32) {
+    pub(super) fn track_menu(&mut self, t: usize, x: i32, y: i32) {
         let Some(track) = self.track(t) else { return };
         use Command as C;
         let title = track.name.clone();
@@ -125,7 +125,7 @@ impl Session {
 
     /// A step: copy its notes, paste on it, delete them, add a random note.
     /// Inside the zone drawn, copy, cut and delete take the whole zone.
-    fn step_menu(&mut self, t: usize, beat: i32, step: i32, x: i32, y: i32) {
+    pub(super) fn step_menu(&mut self, t: usize, beat: i32, step: i32, x: i32, y: i32) {
         let Some(track) = self.track(t) else { return };
         use Command as C;
         let mut title = format!("{} @ {}.{}", track.name, beat + 1, step + 1);

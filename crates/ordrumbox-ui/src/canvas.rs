@@ -5,7 +5,7 @@
 //! with the editors.
 
 use crate::font;
-use crate::image::Image;
+use crate::image::{Image, Resampled};
 use crate::scale::Scale;
 use crate::theme;
 
@@ -116,11 +116,23 @@ impl<'a> Canvas<'a> {
         let (x0, x1) = ((cx - radius).floor() as i32, (cx + radius).ceil() as i32);
         for y in y0..=y1 {
             let color = lerp(top, bottom, y - y0, y1 - y0);
-            for x in x0..=x1 {
-                let d = (f64::from(x) + 0.5 - cx).hypot(f64::from(y) + 0.5 - cy);
-                let coverage = (radius + 0.5 - d).clamp(0.0, 1.0);
-                self.blend(x, y, color, (coverage * 255.0).round() as u8);
+            let mut edge = |xs: std::ops::RangeInclusive<i32>| {
+                for x in xs {
+                    let d = (f64::from(x) + 0.5 - cx).hypot(f64::from(y) + 0.5 - cy);
+                    let coverage = (radius + 0.5 - d).clamp(0.0, 1.0);
+                    self.blend(x, y, color, (coverage * 255.0).round() as u8);
+                }
+            };
+            // The pixels wholly inside, a run in the middle of the line, are filled at once.
+            let half = ((radius - 0.5).max(0.0).powi(2) - (f64::from(y) + 0.5 - cy).powi(2)).max(0.0).sqrt();
+            let (from, to) = ((cx - half).ceil() as i32, (cx + half).floor() as i32);
+            if to <= from {
+                edge(x0..=x1);
+                continue;
             }
+            edge(x0..=from - 1);
+            edge(to..=x1);
+            self.fill_rect(from, y, to - from, 1, color);
         }
     }
 
@@ -268,6 +280,15 @@ impl<'a> Canvas<'a> {
                     let faded = u16::from(alpha) * u16::from(opacity) / 255;
                     self.blend(x + col as i32, y + row as i32, color, u8::try_from(faded).unwrap_or(u8::MAX));
                 }
+            }
+        }
+    }
+
+    /// Draw `image` with its top-left corner at `(x, y)`; parts outside the canvas are dropped.
+    pub fn draw_resampled(&mut self, x: i32, y: i32, image: &Resampled) {
+        for (row, pixels) in (y..).zip(image.pixels.chunks(image.size.max(1))) {
+            for (column, &(color, alpha)) in (x..).zip(pixels) {
+                self.blend(column, row, color, alpha);
             }
         }
     }

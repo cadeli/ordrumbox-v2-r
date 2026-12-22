@@ -118,7 +118,7 @@ note. Paint a bar down to the bottom of the lane to clear it. A lock turns on wh
 off (a lowpass filter, a room reverb); a delay of type none stays off.
 
 The **note editor** (the selected note's velocity, pitch, pan, trigger, retrigger,
-euclidean, arpeggio and timing settings) is a strip under the grid and under the piano roll, the
+euclidean, arpeggio and timing settings) is a strip under the grid, Orbit and the piano roll, the
 views that edit notes: one card a group, all on one screen, in the synth editor's look (knobs for
 the note, spinners for whole numbers and choices, vertical faders for the rest). A spinner's
 screen is dragged up or down to step through it (Shift: finer); a click on it opens its list. The track
@@ -214,9 +214,9 @@ that play: 1–9 (mute, Shift: solo) and Q–P (hear a track) are read by their 
 - **PATT** / **SONG** (the mode switch of the header): what **Space** plays, the
   pattern in a loop or the song. The switch is the only thing that chooses the mode:
   opening the song panel (F3, the header's **SONG** view) shows it without changing
-  the mode, and a pattern playing plays on. The other views (grid, piano roll, synth,
-  mixer, and their keys) leave the switch as it is. In song mode the grid and
-  the piano roll show the pattern the song is playing, with its playhead. In song mode,
+  the mode, and a pattern playing plays on. The other views (grid, Orbit, piano roll, synth,
+  mixer, stage, and their keys) leave the switch as it is. In song mode the grid, Orbit
+  and the piano roll show the pattern the song is playing, with its playhead. In song mode,
   a change to a track (volume, pan, mute, solo, sound, effects, any setting) is made to
   the track of the same instrument in every pattern of the song, in one undo step; the
   notes and the track's length stay each pattern's own. Back from the
@@ -330,7 +330,7 @@ that play: 1–9 (mute, Shift: solo) and Q–P (hear a track) are read by their 
   corner (the mixer's, the grid's, the track editor's), and the lane is drawn dim with an
   orange **OFF** badge beside its name. A click on the badge (or **Re-enable lane** in the
   lane's menu) plays that lane again; **Play > Resume automation** plays them all. With **REC**
-  (beside PLAY in song mode) or **Play > Record automation** on, moving a mixer control while the song plays writes its lane
+  (beside PLAY in song mode) or **Play > Record automation** on, moving a mixer control (or a track on the stage) while the song plays writes its lane
   instead (the lane is made if there is none; the track itself is left as it is): a fader
   or a knob that can have a lane writes its level on every step
   under the playhead for as long as you hold it; M or S
@@ -361,11 +361,31 @@ that play: 1–9 (mute, Shift: solo) and Q–P (hear a track) are read by their 
   1280×852 window; a smaller one scrolls.
 - **F1–F7** (also **Ctrl 1–7**, for the keyboards whose F keys want Fn): the shortcut list,
   track editor, song panel, piano roll, grid, synth editor, note editor (shown or folded)
+- **Ctrl 8**: Orbit (View > Orbit, the **ORBIT** button): the pattern on a record, a ring per track, the first
+  in the middle, and an arm that goes round as it plays. A turn is the whole pattern, or 8 beats of
+  a longer one: ◄ ► (or the wheel) show the others, **Ctrl + wheel** puts more or fewer beats on a turn.
+  A click on an empty step adds a note, a click on a note plays it, a double-click deletes it, and a drag
+  moves it along its ring or to another; the smaller notes are the ones a loop, a retrigger or an arpeggio plays again.
+  Beside the record, each track has its mute, its solo and its loop length: a ring with a short loop starts over at the
+  white line, while the others go on. The DJ in the middle plays or stops. **Esc**: the grid again
+- **Ctrl 9**: the stage (View > Stage, the **STAGE** button): the mix seen from the listener's place. Each track
+  stands on a stage: left or right by its pan, at the back when it is quiet and at the front when it is loud. Drag it to
+  place it (pan and volume at once, one undo step); a click selects and plays it, a double-click mutes it (it falls
+  asleep), a right-click opens the track's menu. The selected track has two yellow grips: pull the one on its halo up for
+  more **reverb**, the one on its ghosts away for more **echo** (the mixer's sends; a double-click on a grip closes its
+  send). Beside the stage, each track has its mute, its solo and its two sends. **Left** / **Right**: the track before or
+  after, **Shift + arrows** move it. The DJ at the back plays or stops. **Esc**: the grid again
 - **View > Simple view**: the grid alone, both editors folded (again: both shown). The first
   start opens in it; later starts open as the window was left.
 - **Cards**, in the synth editor's preset bar: the list of its cards, ▼ shown, ► folded; a pick
   folds a card down to its power LED and title, or unfolds it. Only you fold a card, and the
   cards folded stay folded at the next start.
+- **Breed**, in the same bar: the preset and eight children of it, each a character. The mouse on a
+  child plays it (and the keyboard plays it at any pitch); a click makes it the parent, and eight
+  others are born of it. **Close cousins / Total strangers** sets how far they go, **Mix with** gives
+  them a second parent, **Eight new ones** draws others, **Save this sound** keeps the sound as a
+  preset of its own and gives the first preset back as it was. Each choice is an undo step, and the
+  undo brings the family back. **Esc**: the cards again
 - **F12**: the mixer (View > Mixer, the **MIX** button): a strip a track with its equalizer
   (EQ High, Mid and Low, 12 dB up or down), echo and reverb sends, pan, mute, solo and fader,
   then the shared echo and reverb, then the master bus. Under a strip's **M** and **S**, seven LEDs show which effects of the track editor's
@@ -410,8 +430,8 @@ that play: 1–9 (mute, Shift: solo) and Q–P (hear a track) are read by their 
   sample. Kept in `settings.json`
   (`colorScheme`, 7 for high contrast, 8 for cartoon).
 - **Where you left off**: the app starts on the pattern and the song you had
-  chosen, in the mode and the view you had open (grid, piano roll, song panel, synth,
-  mixer), with the track editor, the note editor and the kit editor shown
+  chosen, in the mode and the view you had open (grid, Orbit, piano roll, song panel, synth,
+  mixer, stage), with the track editor, the note editor and the kit editor shown
   or hidden as you left them. It is kept in `settings.json` (`resume`) when you quit.
 - **M** / **S**: mute / solo the track under the cursor. The letters that change
   every track want **Shift** (B: the pattern again in its style, C: the next colour

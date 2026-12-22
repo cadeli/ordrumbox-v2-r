@@ -4,7 +4,10 @@
 use super::body::Body;
 use super::grid::draw_grid;
 use super::kit::{KitLayout, draw_kit};
-use super::{HELP, KIT_HELP, MIXER_HELP, MainView, PLAYING, ROLL_HELP, SONG_HELP, SYNTH_HELP, View};
+use super::{
+    BREED_HELP, HELP, KIT_HELP, MIXER_HELP, MainView, ORBIT_HELP, PLAYING, ROLL_HELP, SONG_HELP, STAGE_HELP,
+    SYNTH_HELP, View,
+};
 use crate::canvas::{Canvas, chars_width, fit};
 use crate::frame::{LINE_HEIGHT, footer_top, info_line, live_bar_top, margin};
 use crate::piano_roll::RollLayout;
@@ -31,8 +34,8 @@ pub fn draw(canvas: &mut Canvas, view: &View, scale: Scale) {
             let layout = KitLayout::new(body.main_w, body.editor_h, scale, view.status.len());
             draw_kit(canvas, kit, &layout);
         }
-        // Painted by the session (`draw_synth`, `draw_mixer`).
-        MainView::Synth | MainView::Mixer => {}
+        // Painted by the session (`draw_synth`, `draw_mixer`, `draw_orbit`, `draw_stage`).
+        MainView::Synth | MainView::Breed | MainView::Mixer | MainView::Orbit | MainView::Stage => {}
         MainView::PianoRoll(roll, title) => {
             let steps_per_beat = roll.track.steps_per_beat();
             let layout = RollLayout::new(
@@ -89,7 +92,10 @@ fn draw_footer(canvas: &mut Canvas, view: &View, scale: Scale) {
             MainView::Song(_) => SONG_HELP,
             MainView::PianoRoll(..) => ROLL_HELP,
             MainView::Synth => SYNTH_HELP,
+            MainView::Breed => BREED_HELP,
             MainView::Mixer => MIXER_HELP,
+            MainView::Orbit => ORBIT_HELP,
+            MainView::Stage => STAGE_HELP,
             MainView::Grid => HELP,
         });
         (help, theme::muted())

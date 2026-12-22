@@ -18,6 +18,10 @@ pub enum Workspace {
     /// The mixer (F12): every track's level, pan and sends, the shared
     /// returns and the master bus.
     Mixer,
+    /// Orbit (Ctrl+8): the pattern on a record, a ring a track.
+    Orbit,
+    /// The stage (Ctrl+9): the tracks placed by their pan and volume.
+    Stage,
 }
 
 /// The editor in the main place (top-left): the kit editor when open, over
@@ -30,6 +34,8 @@ pub enum MainEditor {
     Song,
     Synth,
     Mixer,
+    Orbit,
+    Stage,
 }
 
 impl MainEditor {
@@ -45,13 +51,16 @@ impl MainEditor {
             Workspace::Song => Self::Song,
             Workspace::Synth => Self::Synth,
             Workspace::Mixer => Self::Mixer,
+            Workspace::Orbit => Self::Orbit,
+            Workspace::Stage => Self::Stage,
         }
     }
 }
 
 impl Workspace {
     /// Every view, in the order of the header's view buttons.
-    pub const ALL: [Self; 5] = [Self::Grid, Self::PianoRoll, Self::Song, Self::Synth, Self::Mixer];
+    pub const ALL: [Self; 7] =
+        [Self::Grid, Self::Orbit, Self::PianoRoll, Self::Song, Self::Synth, Self::Mixer, Self::Stage];
 }
 
 /// What the mode switch chose, and Space plays: the selected pattern, in a

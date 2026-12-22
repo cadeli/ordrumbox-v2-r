@@ -15,6 +15,7 @@ use ordrumbox_logic::UndoStep;
 use super::session_cartridge::{fx_switch, fx_type_updates};
 use super::session_panel::{NoteTarget, history_label};
 use super::{Session, session_instrument_menu};
+use crate::breed_view::BreedControl;
 use crate::editors::{self, ArpChange, KNOB_BAR};
 use crate::menu::Command;
 use crate::menu_action::InstrumentAction;
@@ -65,7 +66,9 @@ impl Session {
             Id::Master(key) => return self.set_master_value(key, value),
             Id::Returns(key) => return self.set_returns_value(key, value),
             Id::SynthField(fi) => return self.synth_value(fi, value),
+            Id::Breed(_) => return self.set_strangeness(value),
             Id::KitKnob(field) => return self.set_kit_value(field, value),
+            Id::OrbitLoop(t) => return self.loop_slider(t, "loopLength", value),
             Id::MixerKnob(t, key) => return self.set_mixer_knob(t, key, value),
             Id::TrackVolume(t) => return self.set_track_control(t, ordrumbox_core::AutomationTarget::Volume, value),
             _ => {}
@@ -301,6 +304,7 @@ impl Session {
                 }
             }
             Id::SynthPreset | Id::SynthField(_) | Id::SynthCards => self.synth_select(id, value),
+            Id::Breed(BreedControl::Other) => self.set_other_parent(value),
             Id::LaneList => self.set_lane(value),
             Id::KitKit => {
                 let target = self.kits.kits().iter().position(|k| k.name == value);
@@ -412,6 +416,8 @@ impl Session {
             Id::SynthButton(_) | Id::SynthPower(_) | Id::SynthField(_) => {
                 self.synth_activate(id);
             }
+            Id::Breed(control) => self.breed_activate(control),
+            Id::Orbit(control) => self.orbit_activate(control),
             Id::GeneratePattern => self.run(Command::GeneratePattern),
             Id::AutoAll => self.run(Command::AutoAll),
             Id::Command(command) => self.run(command),

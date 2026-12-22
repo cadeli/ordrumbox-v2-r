@@ -27,6 +27,8 @@ impl Workspace {
             Self::Song => "song",
             Self::Synth => "synth",
             Self::Mixer => "mixer",
+            Self::Orbit => "orbit",
+            Self::Stage => "stage",
         }
     }
 
@@ -339,6 +341,6 @@ mod tests {
     #[test]
     fn each_view_has_its_button() {
         let labels = Workspace::ALL.map(|w| w.view_button().label());
-        assert_eq!(labels, ["GRID", "ROLL", "SONG", "SYNTH", "MIX"]);
+        assert_eq!(labels, ["GRID", "ORBIT", "ROLL", "SONG", "SYNTH", "MIX", "STAGE"]);
     }
 }

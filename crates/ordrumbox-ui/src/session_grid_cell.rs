@@ -159,6 +159,12 @@ impl Session {
         true
     }
 
+    /// Note `note` of the step `at` pressed at `press`: selected, and held.
+    pub(super) fn press_note(&mut self, at: StepAt, note: usize, press: (i32, i32)) {
+        self.select_cell(at, Some(note));
+        self.hold_cell(Grab::Note { note }, at, press);
+    }
+
     /// The cursor on `at`, note `note` of its track selected.
     pub(super) fn select_cell(&mut self, at: StepAt, note: Option<usize>) {
         let StepAt { track, beat, step } = at;
@@ -186,21 +192,22 @@ impl Session {
             return false;
         }
         drag.is_started |= is_drag_start(drag.press, x, y);
-        let (Some(pattern), Some(layout)) = (self.pattern(), self.grid_layout(size)) else { return false };
-        let Some((track, beat, step)) = layout.nearest_cell(pattern, x, y).filter(|_| drag.is_started) else {
+        let Some(target) = self.nearest_step(size, x, y).filter(|_| drag.is_started) else {
             self.chrome.grid_hold = Some(GridHold::Cell(drag));
             return false;
         };
         let before = (drag.target, self.selection.zone);
-        drag.target = StepAt { track, beat, step };
+        drag.target = target;
         match drag.grab {
             Grab::Note { .. } => {}
             Grab::Zone(zone) => {
+                let (Some(pattern), Some(layout)) = (self.pattern(), self.grid_layout(size)) else { return false };
                 drag.delta = zone_delta(pattern, &layout, &zone, drag, x);
                 self.selection.zone = Some(zone.shifted(drag.delta.0, drag.delta.1));
                 self.selection.selected = None;
             }
             Grab::Edge(grip, zone) => {
+                let (Some(pattern), Some(layout)) = (self.pattern(), self.grid_layout(size)) else { return false };
                 self.selection.zone = Some(zone_resized(pattern, &layout, (grip, zone), drag.target, x));
                 self.selection.zone_anchor = None;
                 self.selection.selected = None;

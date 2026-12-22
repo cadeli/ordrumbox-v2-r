@@ -3,6 +3,9 @@
 
 use crate::scale::Scale;
 
+mod resampled;
+pub use resampled::{CrewCache, Resampled};
+
 /// An RGBA image, row by row, drawn at its pixel size times the UI scale.
 #[derive(Debug, Clone, Copy)]
 pub struct Image {
@@ -18,6 +21,21 @@ pub const LOGO: Image = Image { width: 320, height: 64, rgba: include_bytes!(con
 /// The DJ at his turntables (`assets/images/dj.png`), at the right end of the
 /// live bar in the cartoon look.
 pub const DJ: Image = Image { width: 288, height: 320, rgba: include_bytes!(concat!(env!("OUT_DIR"), "/dj.rgba")) };
+
+/// How many faces [`crew`] has, each `CREW_SIZE` pixels wide and high.
+pub const CREW_COUNT: usize = 9;
+const CREW_SIZE: usize = 256;
+/// The faces, one under the other (`assets/images/crew.png`).
+const CREW: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/crew.rgba"));
+
+/// Face `index` of the DJ's friends, each on its record: those of the sounds
+/// bred in the synth editor. The last one past the end.
+#[must_use]
+pub fn crew(index: usize) -> Image {
+    let bytes = CREW_SIZE * CREW_SIZE * 4;
+    let start = index.min(CREW_COUNT - 1) * bytes;
+    Image { width: CREW_SIZE, height: CREW_SIZE, rgba: &CREW[start..start + bytes] }
+}
 
 impl Image {
     /// Its size in source pixels.
@@ -71,6 +89,16 @@ mod tests {
     fn the_dj_s_pixels_fill_the_dj_on_a_transparent_ground() {
         assert_eq!(DJ.rgba.len(), DJ.width * DJ.height * 4);
         assert_eq!(DJ.pixel(0, 0).map(|(_, alpha)| alpha), Some(0));
+    }
+
+    #[test]
+    fn the_crew_is_nine_records_apart() {
+        assert_eq!(CREW.len(), CREW_COUNT * CREW_SIZE * CREW_SIZE * 4);
+        let grounds: Vec<_> = (0..CREW_COUNT).map(|i| crew(i).pixel(6, CREW_SIZE / 2)).collect();
+        for (i, ground) in grounds.iter().enumerate() {
+            assert_eq!(ground.map(|(_, alpha)| alpha), Some(255), "face {i}");
+            assert!(!grounds[i + 1..].contains(ground), "face {i} has a record of its own colour");
+        }
     }
 
     #[test]

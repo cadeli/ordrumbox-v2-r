@@ -317,10 +317,10 @@ fn lay_out(spectrum_w: i32, s: Scale) -> HeaderControls {
     c.close();
 
     c.open();
-    // The views on the first three columns, the panels beside them on the
+    // The views on the left, the panels beside them on the
     // last: the track editor over the note editor.
-    let ([grid, roll, synth, track_editor], [mixer, kit_view, song, note_editor]) =
-        c.rows([36, 36, 40, 40], [36, 36, 40, 40]);
+    let ([grid, orbit, roll, synth, track_editor], [mixer, stage, kit_view, song, note_editor]) =
+        c.rows([36, 40, 36, 40, 40], [36, 40, 36, 40, 40]);
     c.close();
 
     let cards: [Rect; HeaderCard::ALL.len()] = c.finish();
@@ -347,10 +347,12 @@ fn lay_out(spectrum_w: i32, s: Scale) -> HeaderControls {
         kit_buttons,
         views: ViewButton::ALL.map(|view| match view {
             ViewButton::Grid => grid,
+            ViewButton::Orbit => orbit,
             ViewButton::PianoRoll => roll,
             ViewButton::Song => song,
             ViewButton::Synth => synth,
             ViewButton::Mixer => mixer,
+            ViewButton::Stage => stage,
             ViewButton::Kit => kit_view,
         }),
         track_editor,

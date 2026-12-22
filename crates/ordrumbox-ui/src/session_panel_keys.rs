@@ -4,6 +4,7 @@
 use super::Session;
 use super::session_panel::{PanelKey, control_name};
 use super::session_pattern_tags::PatternPick;
+use crate::breed_view::BreedControl;
 use crate::control::{Spec, Stride};
 use crate::edge::Edge;
 use crate::panel::{self, Dropdown, Entry, Id, Item, Kind};
@@ -97,6 +98,7 @@ impl Session {
                 return false;
             }
             self.chrome.widgets.focus = next;
+            self.breed_hover(next);
             return true;
         }
         let Some(id) = self.chrome.widgets.focus else { return false };
@@ -215,7 +217,7 @@ impl Session {
             Id::KitSampleInstrument(sample) => self.kit_instrument_menu(sample, rect),
             Id::Instrument => self.instrument_menu(values.get(selected).map_or("", String::as_str), rect),
             Id::PatternList => self.open_pattern_styles(rect, PatternPick::Show),
-            Id::Synth | Id::SynthPreset => {
+            Id::Synth | Id::SynthPreset | Id::Breed(BreedControl::Other) => {
                 self.synth_preset_menu(id, values.get(selected).map_or("", String::as_str), rect);
             }
             _ => self.chrome.widgets.open_dropdown(Dropdown::new(id, rect, values, labels, selected)),

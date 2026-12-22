@@ -16,11 +16,14 @@ pub enum Ground {
     Kit,
     Mixer,
     Song,
+    Orbit,
+    Stage,
 }
 
 impl Ground {
     #[cfg(test)]
-    pub(super) const ALL: [Self; 6] = [Self::Grid, Self::PianoRoll, Self::Synth, Self::Kit, Self::Mixer, Self::Song];
+    pub(super) const ALL: [Self; 8] =
+        [Self::Grid, Self::PianoRoll, Self::Synth, Self::Kit, Self::Mixer, Self::Song, Self::Orbit, Self::Stage];
 
     pub(super) const fn color(self) -> Rgb {
         match self {
@@ -30,6 +33,8 @@ impl Ground {
             Self::Kit => 0x00D6_F06A,
             Self::Mixer => 0x00E2_CFFF,
             Self::Song => 0x009A_D6FF,
+            Self::Orbit => 0x00FF_D9A8,
+            Self::Stage => 0x00FF_DE6B,
         }
     }
 }
@@ -63,7 +68,7 @@ pub const YELLOW: Rgb = 0x00FF_D21F;
 const LIME: Rgb = 0x00B7_E23B;
 /// The transport while stopped, and a colour of the controls.
 pub const GREEN: Rgb = 0x001F_B86A;
-const CYAN: Rgb = 0x0012_B5C9;
+pub const CYAN: Rgb = 0x0012_B5C9;
 const BLUE: Rgb = 0x004A_85FF;
 pub const VIOLET: Rgb = 0x0094_75FF;
 pub const PURPLE: Rgb = 0x00CE_55E0;

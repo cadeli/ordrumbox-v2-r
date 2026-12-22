@@ -13,6 +13,20 @@ fn length(x: f64, y: f64) -> f64 {
     (x * x + y * y).sqrt()
 }
 
+/// How far an arc goes from its centre, across then down: its two ends, and
+/// the outermost points it passes.
+fn arc_bounds((inner, outer): (f64, f64), (start, sweep): (f64, f64)) -> ((f64, f64), (f64, f64)) {
+    let ends = [start, start + sweep].into_iter().flat_map(|angle| [(angle, inner), (angle, outer)]);
+    let first_quarter = (start / 90.0).ceil() as i32;
+    let passed = (first_quarter..first_quarter + 4).map(|quarter| f64::from(quarter) * 90.0);
+    let points = ends.chain(passed.filter(|&angle| angle <= start + sweep).map(|angle| (angle, outer)));
+    points.fold(((f64::MAX, f64::MIN), (f64::MAX, f64::MIN)), |(across, down), (angle, radius)| {
+        let (sin, cos) = angle.to_radians().sin_cos();
+        let grown = |(low, high): (f64, f64), at: f64| (low.min(at), high.max(at));
+        (grown(across, radius * cos), grown(down, radius * sin))
+    })
+}
+
 impl Canvas<'_> {
     /// A line from `(x0, y0)` to `(x1, y1)` with round ends, `radius` pixels
     /// to each side of it, its edge smoothed over what is under it.
@@ -34,12 +48,17 @@ impl Canvas<'_> {
     /// An arc centred on `(cx, cy)` between the radii `inner` and `outer`,
     /// `sweep` degrees clockwise from `start` (0 to the right), its edges
     /// smoothed over what is under it.
-    pub fn fill_arc(
+    pub fn fill_arc(&mut self, center: (f64, f64), radii: (f64, f64), angles: (f64, f64), color: Rgb) {
+        self.shade_arc(center, radii, angles, (color, u8::MAX));
+    }
+
+    /// The arc of [`Self::fill_arc`] at `opacity` (0–255), what is under it showing through.
+    pub fn shade_arc(
         &mut self,
         (cx, cy): (f64, f64),
         (inner, outer): (f64, f64),
         (start, sweep): (f64, f64),
-        color: Rgb,
+        (color, opacity): (Rgb, u8),
     ) {
         if sweep <= 0.0 {
             return;
@@ -49,8 +68,9 @@ impl Canvas<'_> {
         let direction = |degrees: f64| degrees.to_radians().sin_cos();
         let ((start_y, start_x), (end_y, end_x)) = (direction(start), direction(start + sweep));
         // Whole pixels around the arc: rounding outwards is meant.
-        for y in (cy - outer).floor() as i32..=(cy + outer).ceil() as i32 {
-            for x in (cx - outer).floor() as i32..=(cx + outer).ceil() as i32 {
+        let ((left, right), (top, bottom)) = arc_bounds((inner, outer), (start, sweep));
+        for y in (cy + top).floor() as i32 - 1..=(cy + bottom).ceil() as i32 + 1 {
+            for x in (cx + left).floor() as i32 - 1..=(cx + right).ceil() as i32 + 1 {
                 let (px, py) = (f64::from(x) + 0.5 - cx, f64::from(y) + 0.5 - cy);
                 let distance = length(px, py);
                 let across = (outer - distance).min(distance - inner);
@@ -59,8 +79,15 @@ impl Canvas<'_> {
                 }
                 let (past_start, before_end) = (start_x * py - start_y * px, px * end_y - py * end_x);
                 // Over half a turn, being on the right side of one end is enough.
-                let within = if sweep > 180.0 { past_start.max(before_end) } else { past_start.min(before_end) };
-                self.blend(x, y, color, coverage(across.min(within)));
+                let within = if sweep >= 360.0 {
+                    f64::MAX
+                } else if sweep > 180.0 {
+                    past_start.max(before_end)
+                } else {
+                    past_start.min(before_end)
+                };
+                let covered = u16::from(coverage(across.min(within))) * u16::from(opacity) / u16::from(u8::MAX);
+                self.blend(x, y, color, covered as u8);
             }
         }
     }
@@ -96,5 +123,21 @@ mod tests {
             assert_eq!(pixels[y * SIZE + x], 0, "not swept");
         }
         assert!(drawn(|c| c.fill_arc((10.0, 10.0), (5.0, 9.0), (0.0, 0.0), 0xff_ff_ff)).iter().all(|&p| p == 0));
+    }
+
+    #[test]
+    fn a_whole_turn_has_no_seam() {
+        let pixels = drawn(|canvas| canvas.fill_arc((10.0, 10.0), (4.0, 8.0), (0.0, 360.0), 0x00FF_FFFF));
+        for (x, y) in [(3, 9), (3, 10), (16, 9), (16, 10), (9, 3), (10, 16)] {
+            assert_eq!(pixels[y * SIZE + x], 0x00FF_FFFF, "{x}, {y}");
+        }
+    }
+
+    #[test]
+    fn a_sliver_of_an_arc_is_on_its_own_side_only() {
+        let pixels = drawn(|canvas| canvas.fill_arc((10.0, 10.0), (4.0, 8.0), (135.0, 0.01), 0x00FF_FFFF));
+        let is_drawn = |x: usize, y: usize| pixels[y * SIZE + x] != 0;
+        assert!((0..SIZE).any(|x| (10..SIZE).any(|y| is_drawn(x, y))), "at the bottom left");
+        assert!((11..SIZE).all(|x| (0..9).all(|y| !is_drawn(x, y))), "nothing opposite");
     }
 }

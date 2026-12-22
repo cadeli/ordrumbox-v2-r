@@ -3,6 +3,7 @@
 //! one on or off does; the groups a control quietly switches on; the LFO
 //! modulation; and what the scope, the envelope and the filter curve plot.
 
+mod breed;
 mod choices;
 mod extras;
 mod filter_curve;
@@ -12,6 +13,7 @@ mod octave;
 mod power;
 mod preview;
 
+pub use breed::Breeding;
 pub use choices::{
     CHOICE_PATHS, FILTER_ENV_CURVE_LABELS, FILTER_SLOPES, FILTER2_ROUTING_LABELS, FM_ALGORITHM_LABELS, LFO_SYNCS,
     NOISE_MODE_LABELS, VOICE_MODE_LABELS, choice_labels, choice_value, choices,

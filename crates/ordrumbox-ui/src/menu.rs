@@ -19,6 +19,8 @@ pub enum Command {
     NoteEditor,
     SimpleView,
     Grid,
+    Orbit,
+    Stage,
     SongView,
     PianoRoll,
     SynthEditor,
@@ -289,6 +291,8 @@ pub struct MenuState {
     pub is_piano_roll_open: bool,
     pub is_synth_open: bool,
     pub is_mixer_open: bool,
+    pub is_orbit_open: bool,
+    pub is_stage_open: bool,
     /// A folder to save projects in (Save project).
     pub can_save_project: bool,
     /// Project files saved (Open project).

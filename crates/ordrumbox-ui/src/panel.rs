@@ -159,6 +159,8 @@ pub enum Kind {
     Cartridge {
         on: bool,
     },
+    /// A place that its view paints, under the items: it takes the focus and the clicks.
+    Drawn,
     /// A small square over a control's corner: a state of the control (taken
     /// back from its automation lane), in `color`.
     Mark {

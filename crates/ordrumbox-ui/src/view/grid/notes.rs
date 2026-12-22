@@ -98,7 +98,7 @@ fn middle(cell: Rect) -> (f64, f64) {
 /// is [`theme::GENERATED`], one that may not play (probability, every Nth
 /// loop) [`theme::CHANCE`], a plain one [`theme::LIVE`]
 /// (in the cartoon look, the note colour of track `track`).
-pub(super) fn note_color(note: &Note, track: usize) -> Rgb {
+pub(crate) fn note_color(note: &Note, track: usize) -> Rgb {
     let generated =
         note.euclidean_pulses > 0 || note.retrigger_count > 1 || note.retrigger_spacing != RetriggerSpacing::default();
     if generated {

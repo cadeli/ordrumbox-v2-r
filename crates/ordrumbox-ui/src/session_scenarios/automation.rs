@@ -8,6 +8,8 @@ use crate::control::Spec;
 use crate::menu::Command;
 use crate::panel::Id;
 use crate::session::session_types::PlayMode;
+use crate::stage_view::StageSpot;
+use crate::test_support::SIZE;
 use crate::view::MuteSolo;
 use ordrumbox_core::automation::{AutomationTarget, volume_level};
 
@@ -222,6 +224,37 @@ fn pan_cutoff_and_q_knobs_write_show_and_take_back_their_lanes() {
     s.set_value(Id::Fx("filterCutoff"), 1000.0);
     assert_eq!((s.track(0).unwrap().filter_cutoff, s.automated_now(0, AutomationTarget::Cutoff)), (1000.0, None));
     assert!(s.message.contains("Cutoff taken back"), "{}", s.message);
+}
+
+#[test]
+fn a_track_placed_on_the_stage_writes_its_pan_and_volume_lanes_in_one_step() {
+    let (mut s, mut audio) = session(LIBRARY);
+    s.show_mode(PlayMode::Song);
+    s.run(Command::RecordAutomation);
+    s.set_size(SIZE);
+    s.toggle_stage();
+    s.toggle_play();
+    run(&mut s, &mut audio, 4 * STEP);
+    let (own, lanes) = (s.track(0).unwrap().clone(), s.song().unwrap().automations.clone());
+
+    let (x, y) = (0..SIZE.0)
+        .flat_map(|x| (0..SIZE.1).step_by(8).map(move |y| (x, y)))
+        .find(|&(x, y)| matches!(s.stage_spot_at(SIZE, x, y), Some(StageSpot::Player(0, _))))
+        .expect("the player");
+    assert!(s.stage_press(SIZE, (x, y)));
+    let first = step(&s);
+    s.mouse_move(SIZE, x + 60, y - 20, false);
+    run(&mut s, &mut audio, STEP);
+    s.mouse_move(SIZE, x + 120, y - 40, false);
+    run(&mut s, &mut audio, STEP);
+    s.mouse_up();
+    for target in [AutomationTarget::Pan, AutomationTarget::Volume] {
+        let points = lane_points(&s, target);
+        assert!(points.iter().any(|&(at, value)| at > first && value.is_some()), "{target:?}: {points:?}");
+    }
+    assert_eq!(*s.track(0).unwrap(), own, "the track is not edited");
+    s.undo();
+    assert_eq!(s.song().unwrap().automations, lanes, "one step");
 }
 
 #[test]

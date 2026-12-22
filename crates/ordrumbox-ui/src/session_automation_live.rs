@@ -11,6 +11,7 @@
 //! the lane's next point. A gesture is one undo step.
 
 use super::Session;
+use super::session_chrome::GridHold;
 use crate::panel::{Id, Item, Kind, Rect};
 use crate::scale::Scale;
 use crate::theme::TAKEN_BACK;
@@ -58,8 +59,9 @@ pub(super) struct LiveAutomation {
     /// The lanes taken back, of the song `song`: an instrument and its control.
     overridden: Vec<(String, AutomationTarget)>,
     song: usize,
-    /// The fader held while recording.
-    writing: Option<Writing>,
+    /// What is held while recording: a fader or a knob, or a player of the
+    /// stage, which moves two at once.
+    writing: Vec<Writing>,
 }
 
 /// A fader writing its lane while it is held.
@@ -304,7 +306,7 @@ impl Session {
     pub fn toggle_automation_recording(&mut self) {
         let live = &mut self.automation_live;
         live.is_recording = !live.is_recording;
-        live.writing = None;
+        live.writing.clear();
         self.message = if live.is_recording {
             "record automation on: the mixer writes the song's lanes while it plays".into()
         } else {
@@ -326,44 +328,51 @@ impl Session {
         self.paint_written(lane, &base, (step, end), stroke, key);
     }
 
-    /// The undo key of a gesture on `instrument`'s `target`: the fader's
-    /// held there, else a new one.
+    /// The undo key of a gesture on `instrument`'s `target`: that of what is
+    /// held of the instrument, else a new one.
     fn gesture_key(&self, instrument: &str, target: AutomationTarget) -> String {
-        match &self.automation_live.writing {
-            Some(writing) if writing.instrument == instrument && writing.target == target => writing.key.clone(),
-            _ => format!("automation-write:{instrument}:{}:{}", target.key(), self.editor.revision()),
+        match self.automation_live.writing.iter().find(|writing| writing.instrument == instrument) {
+            Some(writing) => writing.key.clone(),
+            None => format!("automation-write:{instrument}:{}:{}", target.key(), self.editor.revision()),
         }
     }
 
     /// A fader's `level` written at `step` of the lane of `instrument`'s
     /// `target`, its gesture (undo key `key`) begun or carried on.
     fn write_level(&mut self, instrument: &str, target: AutomationTarget, step: u32, level: f64, key: String) {
-        let writing = self.automation_live.writing.take().filter(|w| w.instrument == instrument && w.target == target);
-        let writing = match writing {
-            Some(writing) => Writing { value: level, ..writing },
-            None => Writing { instrument: instrument.to_owned(), target, value: level, last_step: step, key },
-        };
-        self.automation_live.writing = Some(writing);
+        // Another instrument's control: its gesture is over.
+        self.automation_live.writing.retain(|writing| writing.instrument == instrument);
+        let held = self.automation_live.writing.iter_mut().find(|writing| writing.target == target);
+        match held {
+            Some(writing) => writing.value = level,
+            None => self.automation_live.writing.push(Writing {
+                instrument: instrument.to_owned(),
+                target,
+                value: level,
+                last_step: step,
+                key,
+            }),
+        }
         self.write_held(step);
     }
 
-    /// The fader held written up to `step`: from the step after the last
+    /// What is held written up to `step`: from the step after the last
     /// written (or `step` itself when the playhead went back, a loop).
     fn write_held(&mut self, step: u32) {
-        let Some(writing) = self.automation_live.writing.clone() else { return };
+        let held = std::mem::take(&mut self.automation_live.writing);
+        self.automation_live.writing = held.into_iter().filter_map(|writing| self.write_one(writing, step)).collect();
+    }
+
+    /// `writing` written up to `step`; `None` once its lane is gone.
+    fn write_one(&mut self, writing: Writing, step: u32) -> Option<Writing> {
         let lanes = self.song().map_or(&[][..], |song| song.automations.as_slice());
-        let Some(lane) = lanes.iter().position(|lane| lane.is_for(&writing.instrument, writing.target)) else {
-            // Its lane removed meanwhile (an undo, an MCP edit): the gesture ends.
-            self.automation_live.writing = None;
-            return;
-        };
+        // Its lane removed meanwhile (an undo, an MCP edit): the gesture ends.
+        let lane = lanes.iter().position(|lane| lane.is_for(&writing.instrument, writing.target))?;
         let base = lanes[lane].clone();
         let from = if step > writing.last_step { writing.last_step + 1 } else { step };
         let stroke = AutomationStroke::Fill(Some(writing.value));
         self.paint_written(lane, &base, (from, step), stroke, &writing.key);
-        if let Some(writing) = &mut self.automation_live.writing {
-            writing.last_step = step;
-        }
+        Some(Writing { last_step: step, ..writing })
     }
 
     /// The steps `zone` of `lane` written by `stroke` over `base`, the lane
@@ -387,10 +396,10 @@ impl Session {
     /// gesture ends. The lanes taken back reach the engine.
     pub(super) fn update_live_automation(&mut self) {
         // Only a level written by a control sets `writing`: the drag is its.
-        let held = self.chrome.widgets.drag.is_some();
+        let held = self.chrome.widgets.drag.is_some() || matches!(self.chrome.grid_hold, Some(GridHold::Stage(_)));
         match self.playing_position() {
-            Some(position) if held && self.automation_live.writing.is_some() => self.write_held(step_of(position)),
-            _ => self.automation_live.writing = None,
+            Some(position) if held && !self.automation_live.writing.is_empty() => self.write_held(step_of(position)),
+            _ => self.automation_live.writing.clear(),
         }
         self.follow_selected_song();
         self.playback.set_overridden(&self.editor, &self.automation_live.overridden);

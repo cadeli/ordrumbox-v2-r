@@ -42,6 +42,7 @@ use ordrumbox_logic::demo_catalog::DemoStyle;
 
 use crate::action_log::ActionLog;
 use crate::editors::EditorState;
+use crate::image::CrewCache;
 use crate::kits::KitSet;
 use crate::spectrum_bars::SpectrumBars;
 use crate::{mcp_link, menu};
@@ -67,6 +68,8 @@ use session_update::Updates;
 
 #[path = "session_automation_live.rs"]
 mod session_automation_live;
+#[path = "session_breed.rs"]
+mod session_breed;
 #[path = "session_cartridge.rs"]
 mod session_cartridge;
 #[path = "session_chrome.rs"]
@@ -152,6 +155,8 @@ mod session_note_tool;
 mod session_offers;
 #[path = "session_open.rs"]
 mod session_open;
+#[path = "session_orbit.rs"]
+mod session_orbit;
 #[path = "session_output.rs"]
 mod session_output;
 #[path = "session_overlay.rs"]
@@ -246,6 +251,8 @@ mod session_song_zoom;
 mod session_sound_assign;
 #[path = "session_spin.rs"]
 mod session_spin;
+#[path = "session_stage.rs"]
+mod session_stage;
 #[path = "session_start_view.rs"]
 mod session_start_view;
 #[path = "session_stems.rs"]
@@ -371,6 +378,8 @@ pub struct Session {
     updates: Updates,
     /// The MCP link (`mcp_link.rs`): the calls of `ordrumbox --mcp`.
     mcp: Option<mcp_link::Server>,
+    /// The faces, at the sizes they are drawn at (Orbit, the family of a preset).
+    crew: CrewCache,
     /// The synth editor (`session_synth.rs`).
     synth_editor: SynthEditor,
     /// Sample analyses of the track editor, by sample path.

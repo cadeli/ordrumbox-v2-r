@@ -13,18 +13,19 @@ use crate::scale::Scale;
 use crate::scroll_thumb;
 use crate::theme::{Look, ZONE, ZONE_OPACITY};
 use crate::track_state::TrackState;
+use crate::view::repeats::repeats;
 use crate::view::{lock_marks, note_slice, row_colors};
 use crate::zone_grips;
 use crate::{editors, font, theme};
-use ordrumbox_core::note_positions::SubKind;
-use ordrumbox_core::pattern_engine::{loop_restart_step, played_steps};
+use ordrumbox_core::pattern_engine::loop_restart_step;
 use ordrumbox_core::steps::{absolute_step, beat_ticks};
 use ordrumbox_core::track::DEFAULT_STEPS_PER_BEAT;
-use ordrumbox_core::{Note, Pattern, Track};
+use ordrumbox_core::{Pattern, Track};
 use ordrumbox_logic::block::Zone;
 
 mod notes;
 pub(super) use notes::NoteLook;
+pub(crate) use notes::note_color;
 use notes::{draw_selected_note, flash_playing};
 
 /// The beat ruler above the rows: each beat's number (the one playing lit),
@@ -189,8 +190,6 @@ pub(super) fn draw_fx_marks(canvas: &mut Canvas, track: &Track, i: usize, layout
     }
 }
 
-/// How much of the background a ghost of the loop takes over its track's colour.
-const LOOP_GHOST_SHARE: f64 = 0.3;
 /// Font pixels across a switch box per pixel of letter scale (its letters fit 10 across).
 const SWITCH_LETTER_WIDTH: i32 = 10;
 /// The height of a track name's highlight, font pixels: a line of text and its margins.
@@ -410,44 +409,17 @@ fn notes_by_step(track: &Track, grid: &TrackSteps) -> Vec<Vec<usize>> {
     by_step
 }
 
-/// The sub-events (retriggers, arpeggio steps, euclidean fills) that the
-/// notes produce on the page, by page step.
-fn sub_note_ghosts<'a>(track: &'a Track, grid: &TrackSteps) -> Vec<(i64, SubKind, &'a Note)> {
-    let track_total = track.step_count();
-    let span = ordrumbox_core::pattern_engine::SpanResolver::new(track);
-    let mut rng = ordrumbox_core::Rng::new(0);
-    let mut ghosts = Vec::new();
-    for note in &track.notes {
-        for sub in ordrumbox_core::note_positions::sub_positions(note, track, track_total, &span, &mut rng) {
-            let local = grid.local(sub.step);
-            if grid.on_page(local) {
-                ghosts.push((local, sub.kind, note));
-            }
-        }
-    }
-    ghosts
-}
-
-/// The notes that re-trigger when the track loops at its `loop_steps`, by
-/// page step.
-fn loop_ghosts<'a>(track: &'a Track, grid: &TrackSteps) -> Vec<(i64, &'a Note)> {
-    let mut ghosts = Vec::new();
-    for note in &track.notes {
-        let base = absolute_step(note.beat, note.step, grid.steps_per_beat);
-        let repeats = played_steps(track, base, grid.pattern_ticks()).into_iter().filter(|&at| at != base);
-        ghosts.extend(repeats.map(|at| grid.local(at)).filter(|&local| grid.on_page(local)).map(|local| (local, note)));
-    }
-    ghosts
-}
-
 /// One track's steps, its notes lit by velocity, the cursor and the selection.
 pub(super) fn draw_track_steps(canvas: &mut Canvas, track: &Track, index: usize, view: &View, layout: &Layout) {
     let grid = TrackSteps::new(track, index, layout);
     let gap = grid.gap();
     let focused = focused_track(view, index);
     let by_step = notes_by_step(track, &grid);
-    let ghosts = sub_note_ghosts(track, &grid);
-    let loop_ghosts = loop_ghosts(track, &grid);
+    let repeats: Vec<(i64, Rgb)> = repeats(track, grid.pattern_ticks())
+        .into_iter()
+        .map(|repeat| (grid.local(repeat.step), repeat.color(theme::track(index))))
+        .filter(|&(local, _)| grid.on_page(local))
+        .collect();
     for (step, notes) in by_step.iter().enumerate() {
         let step = step as i64;
         let cell = grid.cell(step);
@@ -462,21 +434,12 @@ pub(super) fn draw_track_steps(canvas: &mut Canvas, track: &Track, index: usize,
                 canvas.fill_rect(mark.x, mark.y, mark.w, mark.h, row_colors::lock_mark());
             }
         }
-        for (_, kind, ghost) in ghosts.iter().filter(|(at, _, _)| *at == step) {
-            let color = match kind {
-                SubKind::Euclidean => theme::GENERATED,
-                SubKind::Retrigger => theme::muted(),
-            };
-            grid.look.draw_repeat(canvas, cell, theme::note(color, ghost.velocity), gap);
-        }
-        for (_, ghost) in loop_ghosts.iter().filter(|(at, _)| *at == step) {
-            let color = theme::note(theme::mix(theme::track(index), theme::bg(), LOOP_GHOST_SHARE), ghost.velocity);
+        for &(_, color) in repeats.iter().filter(|(at, _)| *at == step) {
             grid.look.draw_repeat(canvas, cell, color, gap);
         }
     }
     if let Some(fraction) = view.playhead {
-        let has_ghost =
-            |step: i64| ghosts.iter().any(|(at, _, _)| *at == step) || loop_ghosts.iter().any(|(at, _)| *at == step);
+        let has_ghost = |step: i64| repeats.iter().any(|(at, _)| *at == step);
         flash_playing(canvas, &grid, fraction, (track, &by_step), has_ghost);
     }
     draw_loop_mark(canvas, track, &grid);

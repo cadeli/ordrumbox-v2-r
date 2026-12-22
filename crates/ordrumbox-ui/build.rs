@@ -13,9 +13,12 @@ use std::process::Command;
 /// The images built into the program, transparent where they should be: the
 /// PNG, from the crate's folder, its size in pixels (which `image.rs` repeats),
 /// the file of its pixels in `$OUT_DIR`: the logo of Help > About, and the DJ
-/// of the cartoon look.
-const IMAGES: [(&str, (u32, u32), &str); 2] =
-    [("../../assets/images/logo2.png", (320, 64), "logo.rgba"), ("../../assets/images/dj.png", (288, 320), "dj.rgba")];
+/// of the cartoon look, the faces of the sounds bred.
+const IMAGES: [(&str, (u32, u32), &str); 3] = [
+    ("../../assets/images/logo2.png", (320, 64), "logo.rgba"),
+    ("../../assets/images/dj.png", (288, 320), "dj.rgba"),
+    ("../../assets/images/crew.png", (256, 2304), "crew.rgba"),
+];
 
 /// The output of `git <args>` run in the workspace, trimmed, if it succeeded.
 fn git(root: &Path, args: &[&str]) -> Option<String> {

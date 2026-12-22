@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 use super::session_overlay::Overlay;
 use super::{
     menu, session_grid, session_grid_cell, session_lane, session_perform_hold, session_roll_lane, session_spin,
-    session_zone, session_zoom,
+    session_stage, session_zone, session_zoom,
 };
 use crate::meter;
 use crate::panel::{Dropdown, Entry, Id};
@@ -163,7 +163,7 @@ impl Widgets {
     }
 }
 
-/// What the mouse holds on the grid, from a press to its release: one
+/// What the mouse holds on the grid or on the stage, from a press to its release: one
 /// thing at a time.
 #[derive(Debug, Clone, Copy)]
 pub(super) enum GridHold {
@@ -183,6 +183,8 @@ pub(super) enum GridHold {
     LaneResize(session_lane::LaneResize),
     /// The grid's horizontal scroll bar, under the tracks (the beats).
     Bar(crate::view::BarHold),
+    /// A track on the stage, or its halo or its ghosts.
+    Stage(session_stage::StageDrag),
 }
 
 /// A panel the window shows or folds around the main view.
@@ -286,6 +288,8 @@ pub(super) struct Chrome {
     pub(super) grid_hold: Option<GridHold>,
     /// The last press on a track's name and when: a second one soon after opens the piano roll.
     pub(super) last_name_press: LastClick<usize>,
+    /// The last press on the stage and when: a second one mutes the track, or closes its send.
+    pub(super) last_stage_press: LastClick<(usize, crate::stage_view::Grip)>,
     /// The lane's height set by dragging its top edge, in scale units;
     /// `None`: automatic.
     pub(super) lane_height: Option<i32>,
@@ -322,6 +326,7 @@ impl Default for Chrome {
             control_hover: None,
             grid_hold: None,
             last_name_press: LastClick::default(),
+            last_stage_press: LastClick::default(),
             lane_height: None,
             panel_size: (0, 0, Scale::ONE),
             beat_window: crate::view::BeatWindow::default(),

@@ -25,7 +25,7 @@ pub(super) enum Held {
     RollZoneResize,
     /// A clip, a row or a lasso of the song panel.
     Song,
-    /// Something of the grid.
+    /// Something of the grid, or a player of the stage.
     Grid(GridHold),
     /// The kit table's scroll bar.
     KitBar,
@@ -99,6 +99,7 @@ impl Session {
             GridHold::RollLane(_) => self.roll_lane_drag_move(size, x, y),
             GridHold::LaneResize(_) => self.grid_lane_resize_move(y),
             GridHold::Bar(_) => self.grid_bar_held(size, x),
+            GridHold::Stage(drag) => self.stage_drag_move(drag, size, (x, y)),
         }
     }
 }

@@ -306,6 +306,7 @@ impl Session {
             automation_live: Default::default(),
             updates: session_update::Updates::default(),
             mcp: None,
+            crew: crate::image::CrewCache::default(),
             synth_editor: session_synth::SynthEditor::new(),
             track_analysis: std::cell::RefCell::default(),
         }

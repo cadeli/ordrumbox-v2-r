@@ -361,3 +361,25 @@ fn every_shortcut_a_menu_shows_runs_its_command() {
     }
     assert!(checked > 50, "{checked} shortcuts read from the menus");
 }
+
+#[test]
+fn orbit_opens_with_its_key_takes_the_grids_keys_and_escape_leaves_it() {
+    let mut ui = one_track_ui();
+    ui.set_size(1280, 864, crate::scale::Scale::ONE);
+    let press = |key| KeyEvent { key, pressed: true, repeat: false, text: None, unmodified: None };
+    let views = |ui: &Ui| {
+        (
+            ui.session.main_editor() == crate::session::MainEditor::Orbit,
+            ui.session.pattern().unwrap().tracks[0].notes.len(),
+        )
+    };
+    assert_eq!(shortcut(Key::Digit(8), Modifiers { logo: true, ..Modifiers::CONTROL }), Some(Command::Orbit));
+    ui.session.run(Command::Orbit);
+    ui.key(&press(Key::ArrowRight));
+    ui.key(&press(Key::Enter));
+    assert_eq!(views(&ui), (true, 1), "Enter adds a note at the cursor");
+    ui.key(&press(Key::Delete));
+    assert_eq!(views(&ui), (true, 0));
+    ui.key(&press(Key::Escape));
+    assert_eq!(views(&ui), (false, 0));
+}

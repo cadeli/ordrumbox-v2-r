@@ -13,11 +13,18 @@ use crate::scale::Scale;
 use crate::view::{self, Spot};
 
 impl Session {
-    /// The mouse over the grid: the step or the track name it is on, for its tooltip; whether it changed.
+    /// The mouse over the grid, Orbit or the stage: the step or the track name it is on, for its tooltip; whether it changed.
     pub fn grid_hover(&mut self, size: (i32, i32, Scale), x: i32, y: i32) -> bool {
         let is_held = self.chrome.widgets.is_held()
-            || matches!(self.chrome.grid_hold, Some(GridHold::Track(_) | GridHold::Zone(_) | GridHold::Cell(_)));
-        let hover = match self.grid_spot_at(size, x, y) {
+            || matches!(
+                self.chrome.grid_hold,
+                Some(GridHold::Track(_) | GridHold::Zone(_) | GridHold::Cell(_) | GridHold::Stage(_))
+            );
+        let spot = self
+            .grid_spot_at(size, x, y)
+            .or_else(|| self.orbit_spot_at(size, x, y))
+            .or_else(|| self.stage_hover_at(size, x, y));
+        let hover = match spot {
             spot @ Some(Spot::Cell { .. } | Spot::Name(_)) if !is_held => spot,
             _ => None,
         };
@@ -30,18 +37,19 @@ impl Session {
     /// (none while a control is dragged); whether it changed.
     pub fn control_hover(&mut self, size: (i32, i32, Scale), x: i32, y: i32) -> bool {
         let (width, height, scale) = size;
-        let hover = if self.chrome.widgets.is_held() || self.chrome.is_covered() {
+        let under = if self.chrome.widgets.is_held() || self.chrome.is_covered() {
             None
         } else {
             let layout = self.panel_layout(width, height, scale);
-            panel::item_at(&layout.items, x, y)
-                .and_then(|item| Some((item.id?, item.rect)))
-                .map(|(id, rect)| self.fx_mark_hover(size, id, (x, y)).unwrap_or((id, rect)))
-                .filter(|(id, _)| self.control_tip(*id).is_some())
+            panel::item_at(&layout.items, x, y).and_then(|item| Some((item.id?, item.rect)))
         };
+        let is_bred_changed = self.breed_hover(under.map(|(id, _)| id));
+        let hover = under
+            .map(|(id, rect)| self.fx_mark_hover(size, id, (x, y)).unwrap_or((id, rect)))
+            .filter(|(id, _)| self.control_tip(*id).is_some());
         let changed = hover != self.chrome.control_hover;
         self.chrome.control_hover = hover;
-        changed
+        changed || is_bred_changed
     }
 
     /// Over a track's volume slider, the mark of an effect under its handle
@@ -98,6 +106,12 @@ impl Session {
             return;
         }
         let size = (canvas.width(), canvas.height(), scale);
+        if let Some(orbit) = self.orbit_layout(size) {
+            return self.draw_orbit_tooltip(canvas, &orbit);
+        }
+        if let (Some(stage), Spot::Name(t)) = (self.stage_layout(size), hover) {
+            return self.draw_stage_tooltip(canvas, &stage, t);
+        }
         let (Some(pattern), Some(layout)) = (self.pattern(), self.grid_layout(size)) else { return };
         match hover {
             Spot::Cell { track: t, beat, step } => {

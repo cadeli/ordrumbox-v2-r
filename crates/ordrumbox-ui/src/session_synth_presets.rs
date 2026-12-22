@@ -119,14 +119,7 @@ impl Session {
     ) -> bool {
         let assets = &self.synths.assets;
         let changed = self.editor.edit_synths(description, coalesce, |own| {
-            for (key, preset) in presets {
-                match (preset, assets.get(key)) {
-                    (Some(preset), Some(asset)) if preset == asset => own.remove(key),
-                    (Some(preset), _) => own.insert(*key, preset.clone()),
-                    (None, Some(_)) => own.insert(*key, Value::Null),
-                    (None, None) => own.remove(key),
-                };
-            }
+            place_synths(own, presets, assets);
         });
         if changed {
             self.edited();
@@ -194,6 +187,19 @@ impl Session {
             message += &format!("; {line}");
         }
         self.message = message;
+    }
+}
+
+/// Each preset `key` becomes its `preset` (`None`: deleted) in `own`, a
+/// library's; one that `assets` holds as it is goes back to being theirs.
+pub(super) fn place_synths(own: &mut Object, presets: &[(&str, Option<Value>)], assets: &SynthPresets) {
+    for (key, preset) in presets {
+        match (preset, assets.get(key)) {
+            (Some(preset), Some(asset)) if preset == asset => own.remove(key),
+            (Some(preset), _) => own.insert(*key, preset.clone()),
+            (None, Some(_)) => own.insert(*key, Value::Null),
+            (None, None) => own.remove(key),
+        };
     }
 }
 

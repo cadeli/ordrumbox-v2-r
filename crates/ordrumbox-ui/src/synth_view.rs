@@ -245,7 +245,7 @@ pub fn build(
 ) -> Built {
     let s = layout.scale;
     let mut built = Built::default();
-    synth_bar::push_bar(&mut built.items, (presets, current), &layout.bar);
+    synth_bar::push_bar(&mut built.items, (presets, current), &layout.bar, false);
     let bar_count = built.items.len();
 
     let groups = model::groups(draft);

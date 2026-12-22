@@ -108,6 +108,8 @@ impl Session {
             MainEditor::PianoRoll => self.roll_items(&mut layout, (width, height, scale)),
             MainEditor::Synth => self.synth_items(&mut layout, (width, height, scale)),
             MainEditor::Mixer => self.mixer_items(&mut layout, (width, height, scale)),
+            MainEditor::Orbit => self.orbit_items(&mut layout, (width, height, scale)),
+            MainEditor::Stage => self.stage_items(&mut layout, (width, height, scale)),
             MainEditor::Grid => {
                 if let Some(pattern) = self.pattern() {
                     self.grid_items(&mut layout, pattern, &body, scale);
@@ -250,6 +252,8 @@ pub(super) fn control_name(id: Id) -> (&'static str, &'static str) {
         Id::Master(key) => crate::output::find(key).map_or(("", ""), |p| (p.label, p.unit)),
         Id::Returns(key) => crate::output::find_return(key).map_or(("", ""), |p| (p.label, p.unit)),
         Id::SynthField(_) => ("value", ""),
+        Id::Breed(_) => ("strangeness", "%"),
+        Id::OrbitLoop(_) => control_name(Id::Loop("loopLength")),
         Id::FrontKnob(path) => editors::front_control(path).map_or(("", ""), |control| (control.label, control.unit)),
         Id::Fx(key) => (prop(&FX_KNOBS, key), ""),
         Id::Generation(key) => (generation_slider_label(key).unwrap_or_else(|| prop(&GENERATION_MANUAL, key)), ""),

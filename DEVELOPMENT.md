@@ -1483,3 +1483,27 @@ each view (`piano_roll/`, `song_view/`, `view/kit/`, `synth_paint/`), chosen by 
 (`theme::cartoon::pitch`) on the roll's keys, rows, notes and lane bars (`view::BarColor`); a clip's notes in miniature
 (`SongView::patterns`); a sample's character from its instrument (`KitView::instruments`), whose room is taken from the
 file's name, the other columns as they were. The other schemes are drawn as before. No snapshot changed.
+
+Breeding a synth preset (the synth editor's **Breed** button, in every colour scheme): `synth_model::Breeding`
+(`ordrumbox-engine/src/synth_model/breed.rs`) makes a child from the parent, a second one, the strangeness and a seed, and
+nothing else, so the session keeps no child: it makes the one heard or picked (about 3 ms, with the two notes rendered
+to give it its parent's level), and an undo finds the same family. The family (`breed_view.rs`, `session_breed.rs`)
+takes the place of the cards; its faces are `assets/images/crew.png`, nine squares one under the other (2.3 MB once
+decoded in the program), resampled at the size drawn and kept (`image/resampled.rs`). A new kind of item,
+`Kind::Drawn`, is a place that its view paints. No snapshot changed.
+
+Orbit (Ctrl+8, in every colour scheme) is a main view on the grid's own state: its cursor, notes, menus and note drag
+(`Session::nearest_step`), its beats (`beat_window`, `orbit_view::TURN_BEATS` a turn) and its rows (`row_window`).
+`orbit_view.rs` holds the layout and what is under the pointer, `orbit_view/draw.rs` the drawing, `session_orbit.rs` the
+session's side. Where a track sounds again is computed once for both views (`view/repeats.rs`). A click on a step of a loop's
+next turns edits the step it repeats. The header's VIEW card is wider by a button, the spectrum narrower by as much, and
+`Canvas::fill_disc` fills the inside of a disc by runs, the same pixels. `fill_arc` looks only at the pixels round the arc:
+a knob a hair over its lowest value no longer has a faint line opposite its arc. No snapshot changed.
+
+The stage (Ctrl+9, in every colour scheme) is a main view on what the mixer sets: a track's pan across, its volume in
+depth, its two sends as a halo and ghosts. `stage_view.rs` holds the layout, both ways (`place` and `grip`, then `moved`
+back to settings), `stage_view/draw.rs` the drawing, `session_stage.rs` the session's side. A drag sets the pan and the
+volume in one edit; while a song plays each goes to its lane as a mixer control does, so `session_automation_live.rs`
+now keeps a list of what is held, under one undo key. The list beside Orbit and the stage is one module
+(`track_list.rs`). The header's VIEW card has four equal pairs of views, as wide as before. `fill_arc` over a whole turn
+has no seam at the right and the left. No snapshot changed.
