@@ -23,6 +23,7 @@ use crate::theme::{ZONE, ZONE_OPACITY};
 use crate::view::{LANE_LIST_HEIGHT, LaneGeometry, MAX_LANE_SET, MIN_LANE};
 use crate::{frame, scroll_thumb, theme};
 
+mod cartoon;
 mod draw;
 pub use draw::draw;
 
@@ -105,6 +106,12 @@ pub fn key_row(key: i32) -> i32 {
 #[must_use]
 pub fn note_row(note: &Note, track: &Track) -> i32 {
     pitch_row(track.transpose + note.pitch)
+}
+
+/// The MIDI key a note of `track` sounds.
+#[must_use]
+pub fn note_midi(note: &Note, track: &Track) -> i32 {
+    row_midi(note_row(note, track))
 }
 
 /// The row of `pitch` semitones from middle C, the track's transposition

@@ -2,10 +2,10 @@
 //! (`hardware.rs`): centred labels, the arrows of a spin, waves; and the
 //! frame of a panel drawn over the window.
 
-use super::Rect;
+use super::{Rect, cartoon};
 use crate::canvas::{Canvas, Direction, Rgb, fit, text_width};
 use crate::scale::Scale;
-use crate::theme;
+use crate::theme::{self, Look};
 
 /// `label` centred across `r` with its top at `y`, cut to the width of `r`.
 pub(super) fn draw_label_under(canvas: &mut Canvas, r: Rect, y: i32, label: &str, color: Rgb, s: Scale) {
@@ -57,9 +57,23 @@ pub(super) fn draw_mirrored(canvas: &mut Canvas, r: Rect, points: &[f64], (line,
 }
 
 /// The frame of a panel drawn over the window in `r` (a modal, a list, the
-/// file picker): a shade round it, a line, and the panel's background.
+/// file picker): a shade round it, a line, and the panel's background; an
+/// outlined bubble in the cartoon look.
 pub fn draw_popup_frame(canvas: &mut Canvas, r: Rect, s: Scale) {
+    if theme::look() == Look::Cartoon {
+        return cartoon::draw_bubble(canvas, r.inset(-4 * s), s);
+    }
     canvas.fill_rect(r.x - 4 * s, r.y - 4 * s, r.w + 8 * s, r.h + 8 * s, theme::shade());
+    canvas.fill_rect(r.x, r.y, r.w, r.h, theme::line());
+    canvas.fill_rect(r.x + s.px(), r.y + s.px(), r.w - 2 * s, r.h - 2 * s, theme::panel());
+}
+
+/// The ground of an open list in `r`: the panel's in a line; an outlined
+/// bubble in the cartoon look.
+pub(super) fn draw_list_ground(canvas: &mut Canvas, r: Rect, s: Scale) {
+    if theme::look() == Look::Cartoon {
+        return cartoon::draw_list(canvas, r, s);
+    }
     canvas.fill_rect(r.x, r.y, r.w, r.h, theme::line());
     canvas.fill_rect(r.x + s.px(), r.y + s.px(), r.w - 2 * s, r.h - 2 * s, theme::panel());
 }

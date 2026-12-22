@@ -8,8 +8,10 @@ use crate::panel::{Rect, row_at};
 use crate::sample_overlay::Overlay;
 use crate::scale::Scale;
 use crate::scroll_thumb;
-use crate::theme;
+use crate::theme::{self, Look};
 use crate::{font, mixer};
+
+mod cartoon;
 
 /// What the kit editor shows.
 #[derive(Debug)]
@@ -19,6 +21,8 @@ pub struct KitView<'a> {
     pub folder: String,
     /// File name of each sample (its instrument is a select of the panel).
     pub samples: Vec<&'a str>,
+    /// The instrument each sample plays, else its file's name: its character in the cartoon look.
+    pub instruments: Vec<&'a str>,
     /// The pattern's tracks that play each sample, by name (empty: none).
     pub users: Vec<Vec<String>>,
     /// The level of each sample (linear peak): the loudest of the tracks
@@ -182,10 +186,13 @@ impl KitLayout {
     /// The table's columns from its `left` edge, `list_width` wide: the meter,
     /// the number ("12"), the name, the instrument, the tracks.
     fn table_columns(left: i32, list_width: i32, s: Scale) -> TableColumns {
+        let row = KIT_ROW * s;
         let number_x = left + (KIT_METER_W + KIT_METER_GAP) * s;
-        let name_x = number_x + text_width("000", s);
+        // The cartoon look has the sample's character between the two, the name that much shorter.
+        let face_w = if theme::look() == Look::Cartoon { row + 2 * s.px() } else { 0 };
+        let name_x = number_x + text_width("000", s) + face_w;
         let room = list_width - (name_x - left) - (KIT_INSTRUMENT_W + KIT_AUTO_W) * s - 20 * s;
-        let name_w = chars_width(KIT_NAME_CHARS, s).min(room / 2).max(0);
+        let name_w = (chars_width(KIT_NAME_CHARS, s) - face_w).min(room / 2).max(0);
         let instrument_x = name_x + name_w + 8 * s;
         let users_x = instrument_x + (KIT_INSTRUMENT_W + KIT_AUTO_W) * s + 12 * s;
         TableColumns { number_x, name_x, name_w, instrument_x, users_x }
@@ -464,7 +471,10 @@ fn draw_kit_samples(canvas: &mut Canvas, kit: &KitView, layout: &KitLayout) {
         let y = layout.list_top + row as i32 * layout.row;
         let text_y = y + (layout.row - font::SIZE * scale) / 2;
         let selected = i == kit.selected;
-        if selected {
+        let is_colored = theme::look() == Look::Cartoon;
+        if is_colored {
+            cartoon::draw_row(canvas, kit, layout, (i, y));
+        } else if selected {
             canvas.fill_rect(
                 layout.left - 2 * scale,
                 y,
@@ -480,7 +490,7 @@ fn draw_kit_samples(canvas: &mut Canvas, kit: &KitView, layout: &KitLayout) {
             text_y,
             &fit(name, layout.name_w, scale),
             scale,
-            if selected { theme::on_ground(theme::ACCENT) } else { theme::text() },
+            if selected && !is_colored { theme::ACCENT } else { theme::text() },
         );
         let (users, color) = match kit.users.get(i).filter(|u| !u.is_empty()) {
             Some(users) => (users.join(", "), theme::text()),
@@ -556,6 +566,10 @@ pub(super) fn draw_kit(canvas: &mut Canvas, kit: &KitView, layout: &KitLayout) {
         canvas.text(value_x, y, &fitted_end(value, sample_right - 4 * scale - value_x), scale, LCD_TEXT);
     }
 
+    if theme::look() == Look::Cartoon {
+        cartoon::draw_portrait(canvas, kit, layout);
+    }
+
     // The waveform, on a screen of its own: smoothed from the bottom, how it plays over it.
     hardware::draw_card(canvas, layout.wave_card(), Some(layout.head_h()), false, scale);
     let Rect { x, y, w: width, h: height } = layout.envelope_rect();
@@ -565,7 +579,12 @@ pub(super) fn draw_kit(canvas: &mut Canvas, kit: &KitView, layout: &KitLayout) {
     hardware::draw_screen(canvas, Rect::new(x, y, width, height), scale);
     let t = scale.px();
     let (x, y, width, height) = (x + 2 * t, y + 2 * t, width - 4 * t, height - 4 * t);
-    canvas.draw_profile((x, y + height, width), height, (kit.envelope, 1.0), Direction::Up, ENVELOPE);
+    match theme::look() {
+        Look::Flat => {
+            canvas.draw_profile((x, y + height, width), height, (kit.envelope, 1.0), Direction::Up, ENVELOPE);
+        }
+        Look::Cartoon => cartoon::draw_waveform(canvas, kit, Rect::new(x, y, width, height), scale),
+    }
     if let Some(overlay) = &kit.overlay {
         overlay.draw(canvas, (x, y, width, height), scale);
     }

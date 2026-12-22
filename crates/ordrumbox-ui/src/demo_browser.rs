@@ -273,7 +273,7 @@ pub fn draw(canvas: &mut Canvas, browser: &DemoBrowser, styles: &[DemoStyle], la
     let position = format!("{:>9}", format!("{} / {count}", (chosen + 1).min(count)));
     let position_w = canvas::text_width(&position, s);
     let title_w = layout.area.w - position_w - 8 * s;
-    canvas.text(x, p.y + 10 * s, &fit(title, title_w, s.title()), s.title(), ACCENT);
+    canvas.text(x, p.y + 10 * s, &fit(title, title_w, s.title()), s.title(), theme::on_ground(ACCENT));
     canvas.text(x + layout.area.w - position_w, p.y + 10 * s, &position, s, theme::muted());
     let summary = match open {
         None => {
@@ -422,7 +422,7 @@ fn draw_items(canvas: &mut Canvas, browser: &DemoBrowser, style: &DemoStyle, lay
         if chosen {
             canvas.fill_rect(layout.area.x - 4 * s, y - 2 * s, layout.area.w + 8 * s, layout.line, theme::highlight());
         }
-        let color = if chosen { ACCENT } else { theme::text() };
+        let color = if chosen { theme::on_accent(ACCENT) } else { theme::text() };
         canvas.text(layout.area.x, y, &item_line(style, item, chars), s, color);
     }
 }
@@ -434,7 +434,7 @@ fn draw_summary(canvas: &mut Canvas, (name, detail, description): (&str, &str, &
     let r = layout.summary;
     canvas.fill_rect(r.x, r.y - 6 * s, r.w, s.px(), theme::line());
     canvas.text(r.x, r.y, &fit(name, r.w, s.title()), s.title(), theme::text());
-    canvas.text(r.x, r.y + layout.line, &fit(detail, r.w, s), s, ACCENT);
+    canvas.text(r.x, r.y + layout.line, &fit(detail, r.w, s), s, theme::on_ground(ACCENT));
     let lines = description_lines(description, canvas::chars_in(r.w, s));
     for (i, line) in lines.iter().enumerate() {
         let y = r.y + (2 + i as i32) * layout.line;

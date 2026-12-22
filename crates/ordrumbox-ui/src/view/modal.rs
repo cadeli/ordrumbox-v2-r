@@ -223,7 +223,13 @@ impl Modal {
         let frame = self.frame(window, scale);
         let left = frame.x + PAD * scale;
         let field_x = left + self.label_width(scale);
-        let mut items = vec![Item::text(left, frame.y + TITLE_TOP * scale, &self.title, theme::ACCENT, scale.title())];
+        let mut items = vec![Item::text(
+            left,
+            frame.y + TITLE_TOP * scale,
+            &self.title,
+            theme::on_ground(theme::ACCENT),
+            scale.title(),
+        )];
         let mut y = frame.y + ROWS_TOP * scale;
         let mut index = 0;
         for row in &self.rows {
@@ -269,6 +275,7 @@ impl Modal {
     /// The modal over the window, its focused control outlined.
     pub fn draw(&self, canvas: &mut Canvas, scale: Scale) {
         let (frame, items) = self.items((canvas.width(), canvas.height()), scale);
+        let items: Vec<Item> = items.into_iter().map(Item::in_look).collect();
         panel::draw_popup_frame(canvas, frame, scale);
         panel::draw(canvas, &items, Some(Id::ModalControl(self.focus)), scale);
     }

@@ -4,7 +4,7 @@
 //! song without clips does not move the rows.
 
 use super::*;
-use crate::panel::draw_label_in;
+use crate::panel::{self, Item, Kind, draw_label_in};
 
 /// An add button, as the grid's add-track button.
 const ADD_HEIGHT: i32 = 14;
@@ -61,6 +61,10 @@ pub(super) fn draw_add_buttons(canvas: &mut Canvas, view: &SongView, layout: &So
 
 /// A button at `r`: its frame, its label centred.
 fn draw_button(canvas: &mut Canvas, r: Rect, label: &str, layout: &SongLayout) {
+    if theme::look() == theme::Look::Cartoon {
+        let button = Item::new(None, r, Kind::Button { label: label.into(), on: false }).on_card();
+        return panel::draw(canvas, &[button], None, layout.scale);
+    }
     canvas.fill_rect(r.x, r.y, r.w, r.h, theme::line());
     draw_label_in(canvas, r, label, theme::text(), layout.scale);
 }

@@ -450,8 +450,7 @@ impl Dropdown {
             parent.draw(canvas, scale);
         }
         let r = self.rect(canvas.width(), canvas.height(), scale);
-        canvas.fill_rect(r.x, r.y, r.w, r.h, theme::line());
-        canvas.fill_rect(r.x + scale.px(), r.y + scale.px(), r.w - 2 * scale, r.h - 2 * scale, theme::panel());
+        super::shapes::draw_list_ground(canvas, r, scale);
         let row = menu_row_height(scale);
         if let Some(title) = &self.title {
             let y = font::line_top(r.y + 2 * scale, row, scale);

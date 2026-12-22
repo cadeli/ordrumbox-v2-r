@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::scale::Scale;
+use crate::theme::Look;
 use ordrumbox_core::automation::STEPS_PER_MEASURE;
 use ordrumbox_core::num;
 use ordrumbox_core::wording::count_label;
@@ -93,6 +94,9 @@ pub fn draw(canvas: &mut Canvas, view: &SongView, layout: &SongLayout) {
         let color = theme::on_ground(if view.playing { CURSOR } else { CURSOR_IDLE });
         let top = layout.ruler_top();
         canvas.fill_rect(x - s.px(), top, 2 * s, layout.body_top() - top + page.body_h.max(layout.row_height()), color);
+        if theme::look() == Look::Cartoon {
+            super::cartoon::draw_dj_head(canvas, x, top, s);
+        }
     }
     draw_scroll_bars(canvas, view, layout, &page);
     super::add_buttons::draw_add_buttons(canvas, view, layout);
@@ -147,7 +151,7 @@ fn clip_ink(color: Rgb) -> Rgb {
 }
 
 /// A clip's name, over its colour.
-fn draw_clip_name(canvas: &mut Canvas, r: Rect, name: &str, color: Rgb, s: Scale) {
+pub(super) fn draw_clip_name(canvas: &mut Canvas, r: Rect, name: &str, color: Rgb, s: Scale) {
     const SHORTEST: i32 = 2 * crate::font::WIDTH;
     let width = r.w - 6 * s;
     if width >= SHORTEST * s {
@@ -183,6 +187,9 @@ fn draw_clip(canvas: &mut Canvas, view: &SongView, song: &Song, layout: &SongLay
     // A clip of a row muted, or left out by a solo, is faint.
     let color =
         if song.is_row_silent(&clip.pattern_id) { theme::mix(theme::panel(), color, SILENT_DIM) } else { color };
+    if theme::look() == Look::Cartoon {
+        return super::cartoon::draw_clip(canvas, view, layout, (i, r), (color, is_hovered));
+    }
     canvas.fill_rect(r.x, r.y, r.w, r.h, color);
     if let Some(row) = view.rows.get(row) {
         draw_repeats(canvas, view, layout, (i, r), (row.repeat_measures, color));
@@ -201,7 +208,7 @@ const SHOWN_REPEAT: i32 = 6;
 
 /// A notch at the top and bottom of clip `i`, in `r`, wherever its pattern,
 /// `unit` measures long, starts over.
-fn draw_repeats(
+pub(super) fn draw_repeats(
     canvas: &mut Canvas,
     view: &SongView,
     layout: &SongLayout,

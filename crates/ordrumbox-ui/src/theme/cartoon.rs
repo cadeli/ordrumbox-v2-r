@@ -57,21 +57,32 @@ fn by_look(flat: Rgb, cartoon: Rgb) -> Rgb {
     }
 }
 
-const RED: Rgb = 0x00FF_4B3E;
-const ORANGE: Rgb = 0x00FF_9A1F;
-const YELLOW: Rgb = 0x00FF_D21F;
+pub const RED: Rgb = 0x00FF_4B3E;
+pub const ORANGE: Rgb = 0x00FF_9A1F;
+pub const YELLOW: Rgb = 0x00FF_D21F;
 const LIME: Rgb = 0x00B7_E23B;
 /// The transport while stopped, and a colour of the controls.
 pub const GREEN: Rgb = 0x001F_B86A;
 const CYAN: Rgb = 0x0012_B5C9;
 const BLUE: Rgb = 0x004A_85FF;
-const VIOLET: Rgb = 0x0094_75FF;
-const PURPLE: Rgb = 0x00CE_55E0;
-const PINK: Rgb = 0x00FF_6FB5;
+pub const VIOLET: Rgb = 0x0094_75FF;
+pub const PURPLE: Rgb = 0x00CE_55E0;
+pub const PINK: Rgb = 0x00FF_6FB5;
 
 /// The colours of the controls: they tell one from another and mark no
 /// state, so none is an accent.
 pub(super) const HUES: [Rgb; 7] = [RED, ORANGE, YELLOW, GREEN, CYAN, BLUE, PINK];
+
+/// The colour of bar `index` of the `count` of a spectrum, unlit bars aside:
+/// `flat`, or a rainbow from the lowest to the highest.
+pub fn spectrum_bar(index: usize, count: usize, flat: Rgb) -> Rgb {
+    by_look(flat, HUES[(index * HUES.len() / count.max(1)).min(HUES.len() - 1)])
+}
+
+/// The peak held over a bar of a spectrum.
+pub fn spectrum_peak() -> Rgb {
+    by_look(super::ACCENT, WHITE)
+}
 
 /// The colour of the control labelled `label`, the same wherever that label
 /// is: a sum over its letters picks it.
@@ -102,6 +113,35 @@ pub(super) fn row(index: usize) -> Rgb {
 /// A plain note of track `index` in the grid: `flat`, or the one of its row.
 pub fn row_note(index: usize, flat: Rgb) -> Rgb {
     by_look(flat, ROWS[index % ROWS.len()].1)
+}
+
+/// The colours of the pitch classes, from C: the white keys', and each black
+/// key's, that of the white key under it, darker.
+const PITCHES: [Rgb; 7] = [RED, ORANGE, YELLOW, LIME, GREEN, BLUE, PURPLE];
+/// The place among the white keys of each pitch class, and whether it is a black key.
+const KEYS: [(usize, bool); 12] = [
+    (0, false),
+    (0, true),
+    (1, false),
+    (1, true),
+    (2, false),
+    (3, false),
+    (3, true),
+    (4, false),
+    (4, true),
+    (5, false),
+    (5, true),
+    (6, false),
+];
+/// How far a black key's colour goes towards the ink.
+const SHARP_DARK: f64 = 0.2;
+
+/// The colour of the notes of MIDI key `key` in the piano roll: that of its
+/// name, the same in every octave.
+pub fn pitch(key: i32) -> Rgb {
+    let (white_key, is_sharp) = KEYS[key.rem_euclid(12) as usize];
+    let color = PITCHES[white_key];
+    if is_sharp { mix(color, ink(), SHARP_DARK) } else { color }
 }
 
 /// The colour of the synth editor's card or strip `group`; `None` for a
@@ -195,6 +235,10 @@ mod tests {
         for color in ROWS.iter().map(|(row, _)| *row).chain(HUES).chain([CARD_OFF]) {
             assert!(contrast(text(), color) >= 4.5, "text on {color:06X}");
             assert!(contrast(scheme().muted, color) >= 3.0, "labels on {color:06X}");
+        }
+        for key in 60..72 {
+            assert!(contrast(ink(), pitch(key)) >= 3.0, "the outline of key {key}");
+            assert_eq!(pitch(key), pitch(key - 24), "the same in every octave");
         }
         for (row, note) in ROWS {
             assert!(contrast(row, note) >= 1.8, "a note {note:06X} on its row {row:06X}");

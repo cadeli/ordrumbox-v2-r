@@ -19,10 +19,10 @@ use std::cell::Cell;
 
 use crate::canvas::{Rgb, per_channel};
 
-mod cartoon;
+pub mod cartoon;
 pub use cartoon::{
     CARD_OFF, GREEN, Ground, hue, ink, on_accent, on_ground, row_note, screen_grid, screen_veil, selection, set_ground,
-    synth_card, tooltip,
+    spectrum_bar, spectrum_peak, synth_card, tooltip,
 };
 
 // ─── Schemes ─────────────────────────────────────────────────────────────────

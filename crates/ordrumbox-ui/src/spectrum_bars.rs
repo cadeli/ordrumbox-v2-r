@@ -5,9 +5,10 @@
 use crate::canvas::Canvas;
 use crate::meter;
 use crate::panel::Rect;
+use crate::panel::hardware::draw_screen;
 use crate::scale::Scale;
 use crate::spectrum::{Analyser, BAND_COUNT, FFT_SIZE, bands};
-use crate::theme;
+use crate::theme::{self, Look};
 use std::time::Duration;
 
 /// How far a peak falls each reference frame (`meter.rs`), on the 0–255
@@ -62,7 +63,10 @@ impl SpectrumBars {
 
     /// The bars in `r`, left to right from the lowest band, on the plots' screen.
     pub fn draw(&self, canvas: &mut Canvas, r: Rect, s: Scale) {
-        canvas.fill_rect(r.x, r.y, r.w, r.h, theme::screen());
+        match theme::look() {
+            Look::Flat => canvas.fill_rect(r.x, r.y, r.w, r.h, theme::screen()),
+            Look::Cartoon => draw_screen(canvas, r, s),
+        }
         let count = BAND_COUNT as i32;
         let (gap, step) = (BAR_GAP * s, (SEGMENT + SEGMENT_GAP) * s);
         let segment_count = r.h / step.max(1);
@@ -71,14 +75,15 @@ impl SpectrumBars {
             let x = r.x + gap + i * (r.w - gap) / count;
             let w = r.x + gap + (i + 1) * (r.w - gap) / count - x - gap;
             let lit = segments(band, segment_count);
+            let bar = theme::spectrum_bar(i as usize, BAND_COUNT, theme::LIVE);
             for k in 0..segment_count {
-                let color = if k < lit { theme::LIVE } else { theme::screen_grid() };
+                let color = if k < lit { bar } else { theme::screen_grid() };
                 canvas.fill_rect(x, top + (segment_count - 1 - k) * step, w, SEGMENT * s, color);
             }
             // On the bands' scale: the cast keeps it in 0–255.
             let held = segments(peak.ceil() as u8, segment_count);
             if held > lit {
-                canvas.fill_rect(x, top + (segment_count - held) * step, w, SEGMENT * s, theme::ACCENT);
+                canvas.fill_rect(x, top + (segment_count - held) * step, w, SEGMENT * s, theme::spectrum_peak());
             }
         }
     }

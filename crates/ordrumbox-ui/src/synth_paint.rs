@@ -17,10 +17,15 @@ use crate::synth_matrix::MatrixList;
 use crate::synth_view::{Built, Card, HEAD_H, PAD_Y, Plot, SynthLayout};
 use crate::theme::{self, Look};
 
+mod cartoon;
+
 /// Paint the metal, the cards under their items, and the plots.
 pub fn draw(canvas: &mut Canvas, draft: &Object, built: &Built, layout: &SynthLayout, time: f64, bpm: f64) {
     let s = layout.scale();
     hardware::draw_metal(canvas, layout.panel());
+    if theme::look() == Look::Cartoon {
+        cartoon::draw_pipes(canvas, &built.cards, s);
+    }
     for card in &built.cards {
         let r = card.rect;
         let head_h = has_head(card).then_some((PAD_Y + HEAD_H - 4) * s);
@@ -44,7 +49,7 @@ pub fn draw(canvas: &mut Canvas, draft: &Object, built: &Built, layout: &SynthLa
             let inside = Rect::new(rect.x + 2 * s, rect.y + 2 * s, rect.w - 4 * s, rect.h - 4 * s);
             match plot {
                 Plot::Scope => draw_scope(canvas, &model::scope(draft, time, bpm), inside, s),
-                Plot::Envelope => draw_envelope(canvas, draft, "envelope", inside, s),
+                Plot::Envelope => draw_envelope(canvas, draft, inside, s),
                 Plot::Filter => draw_filter(canvas, draft, inside, s, (time, bpm)),
             }
         }
@@ -89,11 +94,14 @@ fn draw_scope(canvas: &mut Canvas, samples: &[f64], r: Rect, s: Scale) {
 }
 
 /// The envelope: attack, decay, sustain, release.
-fn draw_envelope(canvas: &mut Canvas, draft: &Object, group: &str, r: Rect, s: Scale) {
+fn draw_envelope(canvas: &mut Canvas, draft: &Object, r: Rect, s: Scale) {
     canvas.fill_rect(r.x, r.y + r.h / 2, r.w, s.px(), LCD_GRID);
-    let plot = model::envelope(draft, group);
+    let plot = model::envelope(draft, "envelope");
     let point = |(t, v): (f64, f64)| (r.x + ((t / plot.total_seconds) * f64::from(r.w - 1)) as i32, level_y(r, v, s));
-    canvas.polyline(plot.corners.into_iter().map(point), curve_thickness(s), LCD_TEXT);
+    let points = plot.corners.map(point);
+    let above = Rect { h: r.h / 2, ..r };
+    cartoon::fill_under(canvas, &points, above, "envelope");
+    canvas.polyline(points.into_iter(), curve_thickness(s), LCD_TEXT);
 }
 
 /// The response of the filters (the second with the first), 20 Hz to 20 kHz across, -30 to +12 dB, and the
@@ -111,11 +119,12 @@ fn draw_filter(canvas: &mut Canvas, draft: &Object, r: Rect, s: Scale, (time, bp
     let filter = model::filter_now(draft, time, bpm);
     let curve = |canvas: &mut Canvas, fc: f64, color: Rgb, t: i32| {
         let response = model::filters_response(draft, &filter, fc, (time, bpm), FILTER_POINTS);
-        canvas.polyline(
-            response.iter().enumerate().map(|(i, db)| (r.x + (i as i32 * (r.w - 1)) / FILTER_POINTS as i32, to_y(*db))),
-            t,
-            color,
-        );
+        let x_of = |i: usize| r.x + (i as i32 * (r.w - 1)) / FILTER_POINTS as i32;
+        let points: Vec<_> = response.iter().enumerate().map(|(i, db)| (x_of(i), to_y(*db))).collect();
+        if fc == filter.cutoff {
+            cartoon::fill_under(canvas, &points, r, "filter");
+        }
+        canvas.polyline(points.into_iter(), t, color);
     };
     if let Some((low, high)) = filter.band {
         curve(canvas, low, LCD_DIM, s.px());

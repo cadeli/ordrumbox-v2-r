@@ -20,12 +20,17 @@ use crate::panel::Rect;
 use crate::panel::hardware::{CARD_HEAD, CARD_PAD, card_title_y};
 use crate::scale::Scale;
 use crate::song_button::SongButton;
+use crate::theme::{self, Look};
 use ordrumbox_core::{Stutter, Trigger};
 
 /// The generation card's title.
-pub const GENERATE_TITLE: &str = "GENERATE";
+const GENERATE_TITLE: &str = "GENERATE";
+/// Its title in the cartoon look, beside the DJ.
+const DJ_TITLE: &str = "ASK THE DJ";
 /// The live card's title over a pattern, right of Perform's LED.
-pub const LIVE_TITLE: &str = "LIVE";
+const LIVE_TITLE: &str = "LIVE";
+/// Its title in the cartoon look.
+const MOVES_TITLE: &str = "MOVES";
 /// The label right of Evolve's LED.
 pub const EVOLVE_LABEL: &str = "EVOLVE";
 /// The live card's title in the song view, after the SONG badge.
@@ -56,6 +61,8 @@ const BUTTON_PAD: i32 = 10;
 const GROUP_GAP: i32 = 12;
 /// The variation slider's width, its label beside it (at scale 1).
 const SLIDER_W: i32 = 140;
+/// The space between the DJ and the first card (at scale 1).
+const DJ_GAP: i32 = 6;
 
 /// Where the generation card's controls are.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -109,6 +116,9 @@ pub struct LiveBar {
     /// The arrangement's buttons in the song view, as
     /// [`SongButton::ARRANGE`] lists them.
     pub arrange: [[Rect; 4]; 3],
+    /// The DJ of the cartoon look, before the cards; none in another look or
+    /// in a window with no room for him.
+    pub dj: Option<Rect>,
 }
 
 /// Where the label of the LED `led` starts.
@@ -156,13 +166,48 @@ fn groups<const N: usize, const G: usize>(x: i32, y: i32, widths: [[i32; N]; G],
     (rects, x - GROUP_GAP * s)
 }
 
-/// The live bar of a window `width` × `height` at `scale`.
+/// The generation card's title in the look in use.
+#[must_use]
+pub fn generate_title() -> &'static str {
+    match theme::look() {
+        Look::Flat => GENERATE_TITLE,
+        Look::Cartoon => DJ_TITLE,
+    }
+}
+
+/// The live card's title over a pattern in the look in use.
+#[must_use]
+pub fn live_title() -> &'static str {
+    match theme::look() {
+        Look::Flat => LIVE_TITLE,
+        Look::Cartoon => MOVES_TITLE,
+    }
+}
+
+/// The live bar of a window `width` × `height` at `scale`. In the cartoon
+/// look the DJ stands at its left end and the cards start after him, when the
+/// window has room for him: only its width tells, so nothing moves in it.
 #[must_use]
 pub fn live_bar(width: i32, height: i32, scale: Scale) -> LiveBar {
+    let bar = lay_out(width, height, scale, 0);
+    if theme::look() == Look::Flat {
+        return bar;
+    }
+    let (left, h) = (bar.generate_card.x, bar.generate_card.h);
+    let dj = Rect::new(left, bar.generate_card.y, DJ.width_for(h), h);
+    let room = dj.w + DJ_GAP * scale;
+    if bar.width(scale) + room > width {
+        return bar;
+    }
+    LiveBar { dj: Some(dj), ..lay_out(width, height, scale, room) }
+}
+
+/// The live bar with its first card `shift` pixels from the left end.
+fn lay_out(width: i32, height: i32, scale: Scale, shift: i32) -> LiveBar {
     let s = scale;
     let top = live_bar_top(height, s);
     let metal_h = LIVE_BAR_HEIGHT * s - s.px();
-    let mut c = Cards::new(s, margin(s) + METAL_PAD * s, top + METAL_PAD * s);
+    let mut c = Cards::new(s, margin(s) + METAL_PAD * s + shift, top + METAL_PAD * s);
 
     c.open();
     let generate = generate_controls(&mut c);
@@ -223,6 +268,7 @@ pub fn live_bar(width: i32, height: i32, scale: Scale) -> LiveBar {
         variation_text_y: variation.text_top(s),
         evolve,
         arrange: [arrange_0, arrange_1, arrange_2],
+        dj: None,
     }
 }
 
@@ -232,15 +278,5 @@ impl LiveBar {
     #[must_use]
     pub fn width(&self, scale: Scale) -> i32 {
         metal_right(self.card, scale) + margin(scale)
-    }
-
-    /// Where the DJ stands in the cartoon look: at the metal's right end, as
-    /// high as the cards; nowhere in a window with no room right of them.
-    #[must_use]
-    pub fn dj(&self, scale: Scale) -> Option<Rect> {
-        let (h, room) = (self.card.h, self.metal.right() - margin(scale) - METAL_PAD * scale);
-        let w = DJ.width_for(h);
-        let rect = Rect::new(room - w, self.card.y, w, h);
-        (rect.x >= self.card.right() + GROUP_GAP * scale).then_some(rect)
     }
 }

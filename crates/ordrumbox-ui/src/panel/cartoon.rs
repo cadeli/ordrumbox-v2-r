@@ -3,9 +3,12 @@
 //! in a white ring, a record for a slider's cap, the DJ's beanie for a
 //! fader's, buttons that stand on a shadow.
 
+pub(super) mod frame;
+mod icons;
+
 use super::shapes::draw_label_in;
 use super::{Rect, TriggerLight};
-use crate::canvas::{Canvas, Rgb};
+use crate::canvas::{Canvas, Rgb, fit};
 use crate::scale::Scale;
 use crate::theme::{self, BLACK, WHITE};
 
@@ -28,6 +31,9 @@ const BEANIE_H: i32 = 9;
 /// A button's corner radius, and the height from which it has a shadow (at scale 1).
 const KEY_RADIUS: i32 = 5;
 const SHADOW_MIN_HEIGHT: i32 = 15;
+
+/// The corner radius of what is drawn over the window (at scale 1).
+const BUBBLE_RADIUS: i32 = 10;
 
 /// A colour a step lighter, for what shines on it.
 fn shine(color: Rgb) -> Rgb {
@@ -140,4 +146,51 @@ pub(super) fn draw_trigger(canvas: &mut Canvas, r: Rect, label: &str, light: Tri
         }
     }
     draw_label_in(canvas, r, label, if light == TriggerLight::Armed { theme::ARMED } else { theme::ink() }, s);
+}
+
+/// A list closed on its choice `label`: a pale pill with its triangle.
+pub(super) fn draw_select(canvas: &mut Canvas, r: Rect, label: &str, s: Scale) {
+    let radius = (r.h / 2).min(8 * s);
+    fill_rounded(canvas, r, theme::ink(), radius);
+    fill_rounded(canvas, r.inset(s.px()), theme::cell(), radius - s.px());
+    canvas.text(r.x + 5 * s, r.text_top(s), &fit(label, r.w - 18 * s, s), s, theme::ink());
+    let (x, y) = (f64::from(r.right() - 8 * s), r.exact_center().1);
+    let half = f64::from(3 * s);
+    let triangle = [(x - half, y - half * 0.6), (x + half, y - half * 0.6), (x, y + half * 0.8)];
+    canvas.fill_polygon(&triangle, half * 0.25, theme::ink());
+}
+
+/// A bubble over the window in `r`: white, outlined in ink.
+pub fn draw_bubble(canvas: &mut Canvas, r: Rect, s: Scale) {
+    draw_frame(canvas, r, BUBBLE_RADIUS * s, s);
+}
+
+/// An open list in `r`: a bubble whose corners stay clear of its rows.
+pub(super) fn draw_list(canvas: &mut Canvas, r: Rect, s: Scale) {
+    draw_frame(canvas, r.inset(-2 * s.px()), 3 * s, s);
+}
+
+/// A white frame outlined in ink, its corners rounded by `radius`.
+fn draw_frame(canvas: &mut Canvas, r: Rect, radius: i32, s: Scale) {
+    let t = 2 * s.px();
+    fill_rounded(canvas, r, theme::ink(), radius);
+    fill_rounded(canvas, r.inset(t), theme::panel(), radius - t);
+}
+
+/// What the DJ says, in `r`: a bubble whose tail, `tail` pixels high, points
+/// to him, down to its left.
+pub fn draw_speech(canvas: &mut Canvas, r: Rect, tail: i32, s: Scale) {
+    draw_bubble(canvas, r, s);
+    let (t, x, foot) = (f64::from(2 * s.px()), f64::from(r.x + 2 * BUBBLE_RADIUS * s), f64::from(r.bottom()));
+    let (width, tail) = (f64::from(14 * s), f64::from(tail));
+    canvas.fill_polygon(&[(x, foot - t), (x + width, foot - t), (x - width / 2.0, foot + tail)], 0.0, theme::ink());
+    // Its inside, open to the bubble's.
+    let inside =
+        [(x + t, foot - t), (x + width - 2.0 * t, foot - t), (x - width / 2.0 + 2.0 * t, foot + tail - 1.5 * t)];
+    canvas.fill_polygon(&inside, 0.0, theme::panel());
+}
+
+/// A plate without an outline over `r`: a badge's chip, a button greyed out.
+pub(super) fn draw_plate(canvas: &mut Canvas, r: Rect, color: Rgb, s: Scale) {
+    fill_rounded(canvas, r, color, (KEY_RADIUS * s).min(r.h.min(r.w) / 2));
 }

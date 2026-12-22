@@ -351,7 +351,7 @@ mod tests {
         assert_eq!(band_words(&s, c.card(HeaderCard::Spectrum)), [view::SPECTRUM_TITLE]);
         let bar = view::live_bar(SIZE.0, SIZE.1, SIZE.2);
         assert_eq!(band_words(&s, bar.card), [view::SONG_BADGE, view::ARRANGE_TITLE]);
-        assert_eq!(band_words(&s, bar.generate_card), [view::GENERATE_TITLE], "generation in the song view");
+        assert_eq!(band_words(&s, bar.generate_card), [view::generate_title()], "generation in the song view");
         assert_eq!(band_words(&s, c.card(HeaderCard::Kit)), ["KIT"]);
         s.show_mode(PlayMode::Song);
         assert_eq!(band_words(&s, c.card(HeaderCard::Transport)), ["PLAY", "SONG"]);
@@ -367,8 +367,8 @@ mod tests {
         assert!(!items.iter().any(|item| item.id == Some(Id::Beats)), "not the pattern's controls");
         s.show_mode(PlayMode::Pattern);
         assert_eq!(band_words(&s, c.card(HeaderCard::Pattern)), ["PATTERN"], "the pattern card in pattern mode");
-        assert_eq!(band_words(&s, bar.card), [view::LIVE_TITLE, view::STUTTER_LABEL, view::EVOLVE_LABEL]);
-        assert_eq!(band_words(&s, bar.generate_card), [view::GENERATE_TITLE], "generation in pattern mode");
+        assert_eq!(band_words(&s, bar.card), [view::live_title(), view::STUTTER_LABEL, view::EVOLVE_LABEL]);
+        assert_eq!(band_words(&s, bar.generate_card), [view::generate_title()], "generation in pattern mode");
     }
 
     #[test]

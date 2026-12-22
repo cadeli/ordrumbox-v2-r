@@ -1,8 +1,10 @@
 //! The rows' names in the frozen column, each with the mute and the solo of
 //! its row, and a line under each row of the patterns' part of the grid.
 
+use super::cartoon::draw_row as draw_cartoon_row;
 use super::draw::Page;
 use super::*;
+use crate::theme::Look;
 use ordrumbox_core::Switch;
 
 /// A row's switch: its side, and the gap after it (scale units).
@@ -12,7 +14,7 @@ const SWITCHES: [(Switch, &str); 2] = [(Switch::Mute, "M"), (Switch::Solo, "S")]
 
 impl SongLayout {
     /// Where the mark of a row's menu starts, at the right end of its name's cell.
-    fn menu_mark_x(&self) -> i32 {
+    pub(super) fn menu_mark_x(&self) -> i32 {
         let s = self.scale;
         self.body_left() - 8 * s - text_width(MENU_MARK, s)
     }
@@ -24,7 +26,7 @@ impl SongLayout {
 
     /// Where `switch` of row `row` is, `first` being the first row shown:
     /// left of the mark of the row's menu.
-    fn row_switch_rect(&self, row: usize, first: usize, switch: Switch) -> Rect {
+    pub(super) fn row_switch_rect(&self, row: usize, first: usize, switch: Switch) -> Rect {
         let s = self.scale;
         let end = self.menu_mark_x() - 2 * s;
         let from_end = match switch {
@@ -58,9 +60,14 @@ pub(super) fn draw(canvas: &mut Canvas, view: &SongView, layout: &SongLayout, pa
     };
     for (k, row) in view.rows.iter().enumerate().skip(page.first_row).take(page.shown_rows) {
         let y = layout.row_y(k, page.first_row);
+        let is_hovered = matches!(view.hovered, Some(SongSpot::RowName(r) | SongSpot::RowSwitch(r, _)) if r == k);
+        if theme::look() == Look::Cartoon {
+            draw_cartoon_row(canvas, view, layout, (k, is_hovered), page);
+            continue;
+        }
         line(canvas, k);
         let text_y = layout.name_cell(y).text_top(s);
-        if matches!(view.hovered, Some(SongSpot::RowName(r) | SongSpot::RowSwitch(r, _)) if r == k) {
+        if is_hovered {
             draw_hovered_name(canvas, layout, y);
         }
         let name_end = layout.row_switch_rect(k, page.first_row, Switch::Mute).x - 2 * s;
@@ -97,7 +104,13 @@ pub(super) fn draw_hovered_name(canvas: &mut Canvas, layout: &SongLayout, top: i
 }
 
 /// The mute and the solo of row `k`, of pattern `id`, lit when on.
-fn draw_switches(canvas: &mut Canvas, view: &SongView, layout: &SongLayout, (k, id): (usize, &str), first: usize) {
+pub(super) fn draw_switches(
+    canvas: &mut Canvas,
+    view: &SongView,
+    layout: &SongLayout,
+    (k, id): (usize, &str),
+    first: usize,
+) {
     let s = layout.scale;
     for (switch, label) in SWITCHES {
         let r = layout.row_switch_rect(k, first, switch);
@@ -112,7 +125,10 @@ fn draw_switches(canvas: &mut Canvas, view: &SongView, layout: &SongLayout, (k, 
             (false, true) => theme::highlight(),
             (false, false) => theme::line(),
         };
-        canvas.fill_rect(r.x, r.y, r.w, r.h, back);
+        match theme::look() {
+            Look::Flat => canvas.fill_rect(r.x, r.y, r.w, r.h, back),
+            Look::Cartoon => super::cartoon::draw_switch(canvas, r, if is_on { lit } else { theme::panel() }, s),
+        }
         let ink = if is_on { theme::on_accent(theme::bg()) } else { theme::muted() };
         canvas.text(r.x + (r.w - text_width(label, s)) / 2, r.text_top(s), label, s, ink);
     }

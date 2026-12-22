@@ -3,15 +3,15 @@
 
 use super::layout::{ADD_TRACK_LABEL, Layout, RULER_HEIGHT, TrackBox};
 use super::{
-    AUTO, CURSOR, LABEL_CHARS, LOOP_MARK, LaneBars, MUTE_ON, MuteSolo, PAGE_STEPS_PER_BEAT, PLAYING, SOLO_ON, View,
-    mute_live_color,
+    AUTO, BarColor, CURSOR, LABEL_CHARS, LOOP_MARK, LaneBars, MUTE_ON, MuteSolo, PAGE_STEPS_PER_BEAT, PLAYING, SOLO_ON,
+    View, mute_live_color,
 };
 use crate::canvas::{Canvas, Rgb, char_width, fit, text_width};
-use crate::note_look::{draw_ghost, draw_note_shape, note_gradient};
+use crate::character::{Character, Mood, outline_width};
 use crate::panel::{MENU_MARK, Rect, stroke};
 use crate::scale::Scale;
 use crate::scroll_thumb;
-use crate::theme::{ZONE, ZONE_OPACITY};
+use crate::theme::{Look, ZONE, ZONE_OPACITY};
 use crate::track_state::TrackState;
 use crate::view::{lock_marks, note_slice, row_colors};
 use crate::zone_grips;
@@ -20,8 +20,12 @@ use ordrumbox_core::note_positions::SubKind;
 use ordrumbox_core::pattern_engine::{loop_restart_step, played_steps};
 use ordrumbox_core::steps::{absolute_step, beat_ticks};
 use ordrumbox_core::track::DEFAULT_STEPS_PER_BEAT;
-use ordrumbox_core::{Note, Pattern, RetriggerSpacing, Track};
+use ordrumbox_core::{Note, Pattern, Track};
 use ordrumbox_logic::block::Zone;
+
+mod notes;
+pub(super) use notes::NoteLook;
+use notes::{draw_selected_note, flash_playing};
 
 /// The beat ruler above the rows: each beat's number (the one playing lit),
 /// a tick where it starts, and a dot per step of the focused track.
@@ -145,11 +149,34 @@ fn draw_track_row(canvas: &mut Canvas, track: &Track, i: usize, view: &View, lay
     };
     draw_track_name(canvas, track, i, y, row_colors::name(color), view, layout);
     draw_fx_marks(canvas, track, i, layout);
+    draw_face(canvas, track, (i, mute), view, layout);
     draw_track_steps(canvas, track, i, view, layout);
     if focused {
         // Framed where the user is.
         stroke(canvas, list, (2 * scale).max(1), row_colors::name(theme::ACCENT));
     }
+}
+
+/// The level a track's character opens its eyes at.
+const AWAKE_LEVEL: f32 = 0.05;
+
+/// The character of row `i` over its volume slider, in the cartoon look, in
+/// the colour of its notes: up and wide-eyed while the track sounds, asleep
+/// when it is muted.
+fn draw_face(canvas: &mut Canvas, track: &Track, (i, is_muted): (usize, bool), view: &View, layout: &Layout) {
+    let Some(face) = layout.face_rect(i).filter(|_| theme::look() == Look::Cartoon) else { return };
+    let mood = match view.levels.get(i) {
+        _ if is_muted => Mood::Asleep,
+        Some(&level) if level > AWAKE_LEVEL => Mood::Playing,
+        _ => Mood::Idle,
+    };
+    let hop = layout.scale.px();
+    let half = f64::from(face.w - hop) / 2.0;
+    // It rests a pixel lower than it jumps.
+    let y = face.y + if mood == Mood::Playing { 0 } else { hop };
+    let center = (f64::from(face.x) + f64::from(face.w) / 2.0, f64::from(y) + half);
+    let color = theme::row_note(i, theme::LIVE);
+    Character::of(&track.name).draw_face(canvas, center, half - outline_width(half), color, mood);
 }
 
 /// Under the volume slider's handle, a mark per effect of the track editor's
@@ -313,45 +340,15 @@ pub(super) fn draw_lane(canvas: &mut Canvas, pattern: &Pattern, view: &View, lay
     let bars = track.and_then(|(t, track)| {
         let prop = editors::lane_prop(lane)?;
         let selected = view.selected.filter(|&(st, _)| st == t).map(|(_, n)| n);
-        Some(LaneBars { track, prop, selected, color: theme::track(t) })
+        Some(LaneBars { track, prop, selected, color: BarColor::Track(theme::track(t)) })
     });
     crate::view::draw_lane(canvas, &layout.lane_geometry(steps_per_beat), bars);
-}
-
-/// The smallest share of a cell a note fills, so the softest stays visible.
-pub(super) const MIN_NOTE_FILL: f64 = 0.25;
-
-/// A note of the track of the index given, in its cell: filled from the bottom as high as it is loud, its
-/// colour fading with it too.
-pub(super) fn draw_note_cell(canvas: &mut Canvas, cell: Rect, (note, track): (&Note, usize), gap: i32) {
-    let velocity = note.velocity.clamp(0.0, 1.0);
-    let fill = ((f64::from(cell.h) * velocity.max(MIN_NOTE_FILL)).round() as i32).clamp(1, cell.h);
-    let color = theme::note(note_color(note, track), velocity);
-    let r = Rect::new(cell.x, cell.bottom() - fill, cell.w, fill);
-    draw_note_shape(canvas, r, note_gradient(color, false), 2 * gap);
-}
-
-/// Base colour of a note in the grid, from its own properties rather than
-/// from its track: one that makes hits of its own (retrigger, euclidean)
-/// is [`theme::GENERATED`], one that may not play (probability, every Nth
-/// loop) [`theme::CHANCE`], a plain one [`theme::LIVE`]
-/// (in the cartoon look, the note colour of track `track`).
-pub(super) fn note_color(note: &Note, track: usize) -> Rgb {
-    let generated =
-        note.euclidean_pulses > 0 || note.retrigger_count > 1 || note.retrigger_spacing != RetriggerSpacing::default();
-    if generated {
-        theme::GENERATED
-    } else if note.probability < 1.0 || note.cycle > 1 {
-        theme::CHANCE
-    } else {
-        theme::row_note(track, theme::LIVE)
-    }
 }
 
 /// Where a track's steps are on the page, and the cell of each.
 struct TrackSteps<'a> {
     layout: &'a Layout,
-    track_index: usize,
+    look: NoteLook,
     steps_per_beat: i32,
     /// Steps on the page.
     steps: i64,
@@ -366,7 +363,7 @@ impl<'a> TrackSteps<'a> {
         let steps_per_beat = track.steps_per_beat();
         Self {
             layout,
-            track_index: index,
+            look: NoteLook::new(track, index),
             steps_per_beat,
             steps: i64::from(layout.beats) * i64::from(steps_per_beat),
             start: i64::from(layout.start_beat) * i64::from(steps_per_beat),
@@ -457,11 +454,12 @@ pub(super) fn draw_track_steps(canvas: &mut Canvas, track: &Track, index: usize,
         let steps_per_beat = i64::from(grid.steps_per_beat);
         let in_page = (i64::from(layout.start_beat) + step / steps_per_beat, step % steps_per_beat);
         canvas.fill_rect(cell.x, cell.y, cell.w, cell.h, row_colors::step(index, in_page, focused));
+        let look = grid.look.stacked(cell, notes.len(), gap);
         for (i, note) in notes.iter().filter_map(|&n| track.notes.get(n)).enumerate() {
             let slice = note_slice(cell, i, notes.len(), gap);
-            draw_note_cell(canvas, slice, (note, index), gap);
+            look.draw_note(canvas, slice, note, gap);
             for mark in lock_marks(slice, note, 2 * gap) {
-                canvas.fill_rect(mark.x, mark.y, mark.w, mark.h, theme::WHITE);
+                canvas.fill_rect(mark.x, mark.y, mark.w, mark.h, row_colors::lock_mark());
             }
         }
         for (_, kind, ghost) in ghosts.iter().filter(|(at, _, _)| *at == step) {
@@ -469,11 +467,11 @@ pub(super) fn draw_track_steps(canvas: &mut Canvas, track: &Track, index: usize,
                 SubKind::Euclidean => theme::GENERATED,
                 SubKind::Retrigger => theme::muted(),
             };
-            draw_ghost(canvas, cell, theme::note(color, ghost.velocity), gap);
+            grid.look.draw_repeat(canvas, cell, theme::note(color, ghost.velocity), gap);
         }
         for (_, ghost) in loop_ghosts.iter().filter(|(at, _)| *at == step) {
             let color = theme::note(theme::mix(theme::track(index), theme::bg(), LOOP_GHOST_SHARE), ghost.velocity);
-            draw_ghost(canvas, cell, color, gap);
+            grid.look.draw_repeat(canvas, cell, color, gap);
         }
     }
     if let Some(fraction) = view.playhead {
@@ -493,57 +491,6 @@ pub(super) fn draw_track_steps(canvas: &mut Canvas, track: &Track, index: usize,
     }
     if let Some((_, n)) = view.selected.filter(|(t, _)| *t == index) {
         draw_selected_note(canvas, track, &grid, &by_step, n);
-    }
-}
-
-/// A ring round note `n`: round its share of the cell when notes are stacked.
-fn draw_selected_note(canvas: &mut Canvas, track: &Track, grid: &TrackSteps, by_step: &[Vec<usize>], n: usize) {
-    let Some(note) = track.notes.get(n) else { return };
-    let local = grid.local(absolute_step(note.beat, note.step, grid.steps_per_beat));
-    let Some(notes) = usize::try_from(local).ok().and_then(|s| by_step.get(s)) else { return };
-    let Some(i) = notes.iter().position(|&other| other == n) else { return };
-    let slice = note_slice(grid.cell(local), i, notes.len(), grid.gap());
-    stroke(canvas, slice, (2 * grid.layout.scale).max(1).min((slice.w / 2).max(1)), theme::selection());
-}
-
-/// Flash (with glow) the cell being played, when a note or a ghost is on it.
-fn flash_playing(
-    canvas: &mut Canvas,
-    grid: &TrackSteps,
-    fraction: f64,
-    (track, by_step): (&Track, &[Vec<usize>]),
-    has_ghost: impl Fn(i64) -> bool,
-) {
-    let current = (fraction * grid.steps as f64).floor() as i64;
-    if !grid.on_page(current) {
-        return;
-    }
-    let notes: Vec<&Note> = usize::try_from(current)
-        .ok()
-        .and_then(|c| by_step.get(c))
-        .into_iter()
-        .flatten()
-        .filter_map(|&n| track.notes.get(n))
-        .collect();
-    if notes.is_empty() && !has_ghost(current) {
-        return;
-    }
-    let (cell, gap) = (grid.cell(current), grid.gap());
-    let flash = |canvas: &mut Canvas, r: Rect, color: Rgb| {
-        let flash = theme::mix(color, theme::WHITE, 0.6);
-        let glow = theme::mix(flash, theme::bg(), 0.5);
-        canvas.fill_rect(r.x - 2 * gap, r.y - 2 * gap, r.w + 4 * gap, r.h + 4 * gap, glow);
-        canvas.fill_rounded_gradient(r.x, r.y, r.w, r.h, note_gradient(flash, true), 2 * gap);
-    };
-    if notes.is_empty() {
-        return flash(canvas, cell, theme::cell());
-    }
-    for (i, note) in notes.iter().enumerate() {
-        flash(
-            canvas,
-            note_slice(cell, i, notes.len(), gap),
-            theme::note(note_color(note, grid.track_index), note.velocity),
-        );
     }
 }
 

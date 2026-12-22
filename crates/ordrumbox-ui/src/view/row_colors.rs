@@ -27,6 +27,14 @@ pub(super) fn list(index: usize) -> Option<Rgb> {
     (theme::look() == Look::Cartoon).then(|| theme::track(index))
 }
 
+/// The marks of the parameters a note locks.
+pub(super) fn lock_mark() -> Rgb {
+    match theme::look() {
+        Look::Flat => WHITE,
+        Look::Cartoon => theme::ink(),
+    }
+}
+
 /// An empty step of row `index`, step `in_beat` of beat `beat`.
 pub(super) fn step(index: usize, (beat, in_beat): (i64, i64), focused: bool) -> Rgb {
     match theme::look() {

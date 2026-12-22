@@ -9,6 +9,7 @@ use crate::image::Image;
 use crate::scale::Scale;
 use crate::theme;
 
+mod polygon;
 mod smooth;
 
 /// A pixel colour, `0x00RRGGBB` (the softbuffer format).

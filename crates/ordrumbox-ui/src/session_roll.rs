@@ -203,9 +203,9 @@ impl Session {
         let labels = pattern.tracks.iter().map(|t| t.name.clone()).collect();
         let values = (0..pattern.tracks.len()).map(|i| i.to_string()).collect();
         let selected = self.editor_track().unwrap_or(0);
-        layout.items.push(Item::new(Some(Id::RollTrack), rect, Kind::Select { values, labels, selected }));
+        layout.items.push(Item::new(Some(Id::RollTrack), rect, Kind::Select { values, labels, selected }).in_look());
         if roll.lane.h > 0 {
-            layout.items.push(Item::new(Some(Id::LaneList), roll.lane_select_rect(), self.lane_kind()));
+            layout.items.push(Item::new(Some(Id::LaneList), roll.lane_select_rect(), self.lane_kind()).in_look());
         }
     }
 

@@ -6,7 +6,8 @@ use crate::canvas::{Canvas, Rgb};
 use crate::editors::{self, Prop};
 use crate::panel::Rect;
 use crate::scale::Scale;
-use crate::theme;
+use crate::theme::Look;
+use crate::{piano_roll, theme};
 use ordrumbox_core::Track;
 use ordrumbox_core::steps::absolute_step;
 
@@ -112,8 +113,25 @@ pub(crate) struct LaneBars<'a> {
     pub(crate) prop: &'a Prop,
     /// The note to ring in white, of the track's notes.
     pub(crate) selected: Option<usize>,
-    /// The track's colour.
-    pub(crate) color: Rgb,
+    pub(crate) color: BarColor,
+}
+
+/// What colours the bars of a lane.
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum BarColor {
+    /// All in their track's colour.
+    Track(Rgb),
+    /// Each in its pitch's, as the piano roll's notes in the cartoon look.
+    Pitch,
+}
+
+impl BarColor {
+    fn of(self, track: &Track, note: usize) -> Rgb {
+        match self {
+            Self::Track(color) => color,
+            Self::Pitch => theme::cartoon::pitch(piano_roll::note_midi(&track.notes[note], track)),
+        }
+    }
 }
 
 /// Draw the lane: a cell per step, and in it a bar per note, as high as the
@@ -149,15 +167,30 @@ pub(crate) fn draw_lane(canvas: &mut Canvas, geometry: &LaneGeometry, bars: Opti
             let y = y_of(value);
             let (top, h) = if y < base_y { (y, base_y - y) } else { (base_y, y - base_y) };
             let bar = Rect::new(bx, top.min(r.bottom() - 2 * gap), bw, h.max(2 * gap));
+            let color = bars.color.of(bars.track, n);
+            if theme::look() == Look::Cartoon {
+                draw_cartoon_bar(canvas, bar, color, bars.selected == Some(n), gap);
+                continue;
+            }
             // A selected note's bar is ringed in white, like the note in the grid.
             if bars.selected == Some(n) {
                 let top = (bar.y - gap).max(r.y);
                 let bottom = (bar.bottom() + gap).min(r.bottom());
                 canvas.fill_rect(bar.x - gap, top, bar.w + 2 * gap, bottom - top, theme::selection());
             }
-            canvas.fill_rect(bar.x, bar.y, bar.w, bar.h, bars.color);
+            canvas.fill_rect(bar.x, bar.y, bar.w, bar.h, color);
         }
     }
+}
+
+/// A bar of the cartoon look: its corners round, ringed in ink when selected.
+fn draw_cartoon_bar(canvas: &mut Canvas, bar: Rect, color: Rgb, is_selected: bool, gap: i32) {
+    let radius = 3 * gap;
+    if is_selected {
+        canvas.fill_rounded_gradient(bar.x, bar.y, bar.w, bar.h, (theme::ink(), theme::ink()), radius);
+    }
+    let body = if is_selected { bar.inset((2 * gap).min(bar.w / 3)) } else { bar };
+    canvas.fill_rounded_gradient(body.x, body.y, body.w, body.h, (color, color), radius);
 }
 
 /// The x and width of bar `index` of `count` in the cell at `x`, `w` wide.

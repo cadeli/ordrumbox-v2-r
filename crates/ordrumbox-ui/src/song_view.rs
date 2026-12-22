@@ -89,6 +89,8 @@ pub fn rows(song: &Song, patterns: &[Pattern]) -> Vec<Row> {
 pub struct SongView<'a> {
     pub song: Option<&'a Song>,
     pub rows: &'a [Row],
+    /// The library's patterns: the cartoon look draws a clip's notes on it.
+    pub patterns: &'a [Pattern],
     /// The cursor, in measures: where the song plays, else where it starts.
     pub cursor: f64,
     pub playing: bool,
@@ -441,6 +443,7 @@ impl SongLayout {
 
 mod add_buttons;
 mod automation;
+mod cartoon;
 mod draw;
 mod lasso;
 mod overlaps;
@@ -484,6 +487,7 @@ mod tests {
         let view = SongView {
             song: library.songs.first(),
             rows: &rows,
+            patterns: &library.patterns,
             cursor: 1.5,
             playing: false,
             scroll: (0, 0),
@@ -540,6 +544,7 @@ mod tests {
                 let view = SongView {
                     song,
                     rows: &rows,
+                    patterns: &library.patterns,
                     cursor: 3.2,
                     playing,
                     scroll: (1, 0),

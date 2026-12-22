@@ -1447,7 +1447,7 @@ works at 19.8 kHz instead of blowing up near half the sample rate. No snapshot c
 
 An eighth colour scheme, Cartoon (`theme::SCHEMES`, `colorScheme` 8), the first with a look of its own
 (`theme::Look`): the same controls at the same places, drawn by `panel/cartoon.rs` for both skins, each coloured by its
-label (`theme::hue`), and the DJ (`assets/images/dj.png`, `image::DJ`) at the right end of the live bar
+label (`theme::hue`), and the DJ (`assets/images/dj.png`, `image::DJ`) in the live bar
 (`LiveBar::dj`), left out of a window with no room for him. `Canvas` gains `fill_capsule` and `fill_arc`
 (`canvas/smooth.rs`). The seven others are drawn as before. No snapshot changed.
 
@@ -1461,6 +1461,25 @@ before. No snapshot changed.
 The Cartoon scheme is light: dark ink on white cards, over a pastel ground of its own for each view (`theme::Ground`,
 set by `Session::draw`). The synth editor's cards and strips and the mixer's strips take a vivid colour, and each of ten
 tracks a row colour and a note colour in the grid (`theme/cartoon.rs`, `view/row_colors.rs`); its beats alternate, light
-and full, and a note keeps its full colour whatever its velocity, which its height shows. An accent drawn as text or as a
+and full, and a note keeps its full colour whatever its velocity. An accent drawn as text or as a
 line goes through `theme::on_ground`, which darkens it there and leaves it alone in the seven dark schemes, drawn as
 before. No snapshot changed.
+
+In the Cartoon scheme's grid, a note is the silhouette of its instrument (`character::Character::of`, from the track's
+name), as big as the note is loud; a repeat is a smaller one, and a chord whose notes are too narrow for a shape (`MIN_RADIUS`,
+`view/grid/notes.rs`) stays in blocks. Each row shows its character's face over the volume slider (`Layout::face_rect`), in room
+that was empty, and none when the row is too short: nothing moves. The piano roll and the other schemes draw notes as
+before. No snapshot changed.
+
+The Cartoon scheme's frame: the header's buttons that have a look of their own (`panel/cartoon/frame.rs`, `icons.rs`), lists
+as pills, a spectrum in rainbow, menus, lists, modals and notices as outlined bubbles, a toast as what the DJ says. He stands
+at the left end of the live bar and its cards start after him (`LiveBar::dj`), in a window with room for him (the smallest
+at every scale has it); only the window's width and the scheme tell, so nothing moves in a session. The generation and
+live cards are titled ASK THE DJ and MOVES (`view::generate_title`, `live_title`). The other schemes are drawn and laid
+out as before. No snapshot changed.
+
+The Cartoon scheme's piano roll, song, kit and synth editors: what they draw of their own is in a `cartoon.rs` beside
+each view (`piano_roll/`, `song_view/`, `view/kit/`, `synth_paint/`), chosen by `theme::look()`. A colour per pitch class
+(`theme::cartoon::pitch`) on the roll's keys, rows, notes and lane bars (`view::BarColor`); a clip's notes in miniature
+(`SongView::patterns`); a sample's character from its instrument (`KitView::instruments`), whose room is taken from the
+file's name, the other columns as they were. The other schemes are drawn as before. No snapshot changed.

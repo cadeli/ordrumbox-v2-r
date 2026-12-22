@@ -4,9 +4,9 @@
 use super::{Item, Menu, Open};
 use crate::canvas::{Canvas, Rgb, char_width, fit, text_width};
 use crate::font;
-use crate::panel::{Rect, stroke};
+use crate::panel::{Rect, draw_bubble, stroke};
 use crate::scale::Scale;
-use crate::theme::{self, ACCENT};
+use crate::theme::{self, ACCENT, Look};
 
 // ─── Geometry ────────────────────────────────────────────────────────────────
 
@@ -209,21 +209,20 @@ pub fn draw(canvas: &mut Canvas, menus: &[Menu], open: Option<Open>, scale: Scal
     for (i, (menu, (x, w))) in menus.iter().zip(titles(menus, scale)).enumerate() {
         let is_open = open.is_some_and(|o| o.menu == i);
         if is_open {
-            canvas.fill_rect(x, 0, w, bar - scale.px(), theme::highlight());
+            draw_highlight(canvas, Rect::new(x, 0, w, bar - scale.px()), scale);
         }
         canvas.text(
             x + TEXT_PAD * scale,
             text_y,
             menu.title,
             scale,
-            if is_open { theme::on_ground(ACCENT) } else { theme::text() },
+            if is_open { theme::on_accent(ACCENT) } else { theme::text() },
         );
     }
     let Some(open) = open else { return };
     let panel = MenuPanel::new(menus, open, scale);
-    let Rect { x: px, y: py, w: width, h: height } = panel.rect;
-    canvas.fill_rect(px, py, width, height, theme::line());
-    canvas.fill_rect(px + scale.px(), py, width - 2 * scale, height - scale.px(), theme::panel_2());
+    let Rect { x: px, w: width, .. } = panel.rect;
+    draw_panel_ground(canvas, panel.rect, scale);
     for (i, (item, row)) in menus[open.menu].items.iter().zip(&panel.rows).enumerate() {
         match item {
             Item::Separator => {
@@ -233,6 +232,28 @@ pub fn draw(canvas: &mut Canvas, menus: &[Menu], open: Option<Open>, scale: Scal
                 let is_hovered = open.item == Some(i);
                 draw_command(canvas, *row, (label, shortcut), *checked, *enabled, is_hovered, scale);
             }
+        }
+    }
+}
+
+/// The ground of an open menu: a bubble in the cartoon look.
+fn draw_panel_ground(canvas: &mut Canvas, r: Rect, scale: Scale) {
+    if theme::look() == Look::Cartoon {
+        return draw_bubble(canvas, r, scale);
+    }
+    canvas.fill_rect(r.x, r.y, r.w, r.h, theme::line());
+    canvas.fill_rect(r.x + scale.px(), r.y, r.w - 2 * scale, r.h - scale.px(), theme::panel_2());
+}
+
+/// The ground of the title open or of the command hovered: a pill in the
+/// cartoon look, inside the menu's outline.
+fn draw_highlight(canvas: &mut Canvas, r: Rect, scale: Scale) {
+    let color = theme::highlight();
+    match theme::look() {
+        Look::Flat => canvas.fill_rect(r.x, r.y, r.w, r.h, color),
+        Look::Cartoon => {
+            let (x, w) = (r.x + 3 * scale, r.w - 6 * scale);
+            canvas.fill_rounded_gradient(x, r.y, w, r.h, (color, color), r.h / 2);
         }
     }
 }
@@ -249,7 +270,7 @@ fn draw_command(
     scale: Scale,
 ) {
     if is_hovered && enabled {
-        canvas.fill_rect(row.x + scale.px(), row.y, row.w - 2 * scale, row.h, theme::highlight());
+        draw_highlight(canvas, Rect::new(row.x + scale.px(), row.y, row.w - 2 * scale, row.h), scale);
     }
     let ty = row.text_top(scale);
     if let Some(on) = checked {
@@ -257,7 +278,7 @@ fn draw_command(
     }
     let color = match (enabled, is_hovered) {
         (false, _) => theme::disabled(),
-        (true, true) => theme::on_ground(ACCENT),
+        (true, true) => theme::on_accent(ACCENT),
         (true, false) => theme::text(),
     };
     canvas.text(row.x + LABEL_X * scale, ty, label, scale, color);

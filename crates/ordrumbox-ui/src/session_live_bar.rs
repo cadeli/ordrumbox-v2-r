@@ -41,7 +41,7 @@ impl Session {
         let first = layout.items.len();
         if is_pattern_mode {
             let title_x = bar.generate_card.x + TITLE_PAD * s;
-            layout.items.push(Item::text(title_x, bar.text_y, view::GENERATE_TITLE, theme::text(), s));
+            layout.items.push(Item::text(title_x, bar.text_y, view::generate_title(), theme::text(), s));
             if let Some(pattern) = self.pattern() {
                 self.generation_items(layout, pattern, &bar.generate);
             }
@@ -67,7 +67,7 @@ impl Session {
         let perform =
             Item::new(Some(Id::Command(Command::PerformAuto)), bar.perform, Kind::Led { on: self.is_perform_auto() });
         layout.items.push(perform);
-        layout.items.push(Item::text(bar.title_x, bar.text_y, view::LIVE_TITLE, theme::text(), s));
+        layout.items.push(Item::text(bar.title_x, bar.text_y, view::live_title(), theme::text(), s));
         let shown =
             view::TRIGGER_GROUPS.as_flattened().iter().copied().zip(bar.triggers.as_flattened().iter().copied());
         for (trigger, rect) in shown.chain([(view::GATE, bar.gate)]) {

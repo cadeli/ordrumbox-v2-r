@@ -12,6 +12,7 @@ mod assets;
 mod assign_tests;
 mod audio_output;
 mod canvas;
+mod character;
 mod control;
 mod control_help;
 mod demo_browser;

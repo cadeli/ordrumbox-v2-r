@@ -244,6 +244,12 @@ impl Item {
         if matches!(self.kind, Kind::Text { .. }) { self } else { self.skinned(Skin::Card) }
     }
 
+    /// The item on a card in the cartoon look, as it is in the others.
+    #[must_use]
+    pub fn in_look(self) -> Self {
+        if theme::look() == theme::Look::Cartoon { self.on_card() } else { self }
+    }
+
     /// Takes the keyboard focus (Tab cycles through these).
     pub fn focusable(&self) -> bool {
         self.id.is_some()
@@ -380,6 +386,7 @@ mod id;
 mod rect;
 mod shapes;
 mod tabs;
+pub use cartoon::{draw_bubble, draw_speech};
 pub use draw::draw;
 pub use dropdown::{Choices, Dropdown, MENU_MARK, SUBMENU_MARK, group_line};
 pub use entry::{Entry, Field};

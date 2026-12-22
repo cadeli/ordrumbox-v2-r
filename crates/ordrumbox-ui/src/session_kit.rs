@@ -345,6 +345,7 @@ impl Session {
         let sample = self.kit_editor.sample?;
         let kit = self.kit()?;
         let samples = kit.samples.iter().map(|s| file_name(&s.path)).collect();
+        let instruments = kit.samples.iter().map(|s| s.key.as_deref().unwrap_or(file_name(&s.path))).collect();
         let selected = kit.samples.get(sample);
         let detected = detected_instruments(&kit.samples).into_iter().nth(sample).flatten();
         let analysis = self
@@ -378,6 +379,7 @@ impl Session {
             kit: &kit.name,
             folder: self.kit_editor.files.0.clone(),
             samples,
+            instruments,
             users,
             levels: sample_levels,
             selected: sample,

@@ -1,5 +1,5 @@
 use super::body::{MIN_STATUS_LINES, NOTE_GAP};
-use super::grid::{draw_fx_marks, draw_grid, draw_note_cell};
+use super::grid::{NoteLook, draw_fx_marks, draw_grid};
 use super::kit::{draw_kit, kit_counts};
 use super::layout::{COMPACT_ROWS, MAX_LANE, RULER_HEIGHT};
 use super::*;
@@ -153,7 +153,7 @@ fn the_live_bar_sits_between_the_footer_bands_and_the_info_line_and_holds_its_co
             assert!(bar.card.contains_rect(*a) && under_band(a), "scale {scale}: {a:?}");
         }
         assert!(bar.triggers.as_flattened().iter().chain([&bar.gate]).all(under_band), "scale {scale}: the triggers");
-        assert!(bar.title_x + text_width(LIVE_TITLE, scale) < bar.evolve.x, "scale {scale}");
+        assert!(bar.title_x + text_width(live_title(), scale) < bar.evolve.x, "scale {scale}");
         // Only its height moves the bar, and only down.
         let taller = live_bar(width + 100, height + 100, scale);
         assert_eq!((taller.card.x, taller.card.w, taller.card.y), (bar.card.x, bar.card.w, bar.card.y + 100));
@@ -176,15 +176,23 @@ fn the_header_fills_the_window_up_to_the_right_margin() {
 }
 
 #[test]
-fn the_dj_stands_right_of_the_live_card_or_nowhere() {
+fn the_dj_stands_before_the_cards_or_nowhere() {
     for quarters in 4..=Scale::MAX.quarters() {
         let scale = Scale::from_quarters(quarters);
+        assert!(crate::theme::set_scheme(1));
         let narrow = live_bar(0, 0, scale);
-        assert_eq!(narrow.dj(scale), None, "{scale}: no room");
-        let bar = live_bar(narrow.width(scale) + 200 * scale, 600 * scale, scale);
-        let dj = bar.dj(scale).expect("room for him");
-        assert!(dj.x > bar.card.right() && dj.right() <= bar.metal.right(), "{scale}: right of the card");
-        assert!(dj.y >= bar.metal.y && dj.bottom() <= bar.metal.bottom(), "{scale}: on the metal");
+        let (width, height) = (narrow.width(scale) + 200 * scale, 600 * scale);
+        let flat = live_bar(width, height, scale);
+        assert_eq!(flat.dj, None, "{scale}: only in the cartoon look");
+        assert!(crate::theme::set_scheme(crate::theme::SCHEMES.len()));
+        assert_eq!(live_bar(0, 0, scale), narrow, "{scale}: no room, the same bar");
+        let bar = live_bar(width, height, scale);
+        let dj = bar.dj.unwrap();
+        assert!(dj.right() < bar.generate_card.x && bar.width(scale) <= width, "{scale}: before the cards");
+        assert!(bar.metal.contains_rect(dj), "{scale}: on the metal");
+        assert_eq!((bar.card.w, bar.card.y), (flat.card.w, flat.card.y), "{scale}: the same cards");
+        let (smallest, height) = min_window_size(scale, Shown::all());
+        assert!(live_bar(smallest, height, scale).dj.is_some(), "{scale}: room in the smallest window");
     }
 }
 
@@ -270,7 +278,8 @@ fn a_note_fills_its_cell_as_high_as_it_is_loud() {
         let mut pixels = vec![0; w * h];
         let mut canvas = Canvas::new(&mut pixels, w, h);
         let note = Note { velocity, ..Note::default() };
-        draw_note_cell(&mut canvas, Rect::new(0, 0, 10, 40), (&note, 0), 1);
+        let track = ordrumbox_core::Track::new("KICK", 4, 4);
+        NoteLook::new(&track, 0).draw_note(&mut canvas, Rect::new(0, 0, 10, 40), &note, 1);
         pixels.chunks(w).filter(|row| row[5] != 0).count()
     };
     assert_eq!(filled(0.5), 20, "half loud, half high");
@@ -371,6 +380,7 @@ fn kit_editor_draws_and_finds_samples() {
             kit: "real",
             folder: "/a/very/long/folder/name/that/does/not/fit/in/the/header/line/of/the/kit/editor/real".into(),
             samples: samples.clone(),
+            instruments: vec!["KICK"; samples.len()],
             users: vec![vec!["KICK".into(), "CRASH".into()]],
             levels: vec![0.5; 30],
             selected: 39,
@@ -438,6 +448,7 @@ fn the_kit_name_stays_put_whatever_its_counts_say() {
             kit: &name,
             folder: "-".into(),
             samples,
+            instruments: vec!["KICK"; sample_count],
             users,
             levels: vec![0.0; sample_count],
             selected: 0,
@@ -581,4 +592,18 @@ fn the_focused_track_stands_out_in_the_list_and_its_steps() {
         theme::mix(theme::cell(), theme::selected_row(), 0.6),
         "the steps keep the selected ground"
     );
+}
+
+#[test]
+fn a_sample_s_character_takes_its_room_from_the_name_only() {
+    for scale in [Scale::ONE, Scale::whole(2)] {
+        let (w, h) = min_window_size(scale, Shown::all());
+        let [flat, cartoon] = [1, theme::SCHEMES.len()].map(|number| {
+            assert!(theme::set_scheme(number));
+            KitLayout::new(w, h, scale, 0)
+        });
+        assert!(cartoon.name_x >= flat.name_x + kit::KIT_ROW * scale, "{scale}: room for it");
+        assert_eq!(cartoon.instrument_rect(0), flat.instrument_rect(0), "{scale}: the same columns");
+        assert_eq!((cartoon.users_x, cartoon.number_x), (flat.users_x, flat.number_x));
+    }
 }

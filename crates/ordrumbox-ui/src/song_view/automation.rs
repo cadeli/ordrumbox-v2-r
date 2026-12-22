@@ -8,6 +8,7 @@
 use super::draw::Page;
 use super::row_names::draw_hovered_name;
 use super::*;
+use crate::theme::Look;
 use ordrumbox_core::automation::{
     AutomationKind, AutomationLane, AutomationTarget, STEPS_PER_BEAT, STEPS_PER_MEASURE, is_on,
 };
@@ -20,6 +21,8 @@ const EDGE_GRAB: i32 = 3;
 /// The badge of a lane taken back; its room is kept beside every lane's
 /// name, so that a name does not move when its lane is taken back.
 const LANE_BADGE: &str = "OFF";
+/// The side of the face of a lane's instrument, in the cartoon look.
+const FACE: i32 = 18;
 /// The badge of a lane bypassed, as wide.
 const BYPASS_BADGE: &str = "BYP";
 /// A dash of the neutral level's line, and the gap after it.
@@ -32,6 +35,14 @@ const SWITCH_ON_MIX: f64 = 0.6;
 const SWITCH_OFF_MIX: f64 = 0.25;
 /// What a level lane's fill keeps of its colour, over the panel.
 const LEVEL_FILL_MIX: f64 = 0.45;
+
+/// What a lane's values are drawn on.
+fn values_ground() -> Rgb {
+    match theme::look() {
+        Look::Flat => theme::panel(),
+        Look::Cartoon => super::cartoon::band_color(),
+    }
+}
 
 /// Each lane of `song`: its index, its first row counted from the lanes'
 /// first, and how many rows it takes.
@@ -67,8 +78,12 @@ impl Rows<'_, '_> {
     }
 }
 
-/// The colour of a lane's control, as the grid's mute and solo boxes.
-const fn target_color(target: AutomationTarget) -> Rgb {
+/// The colour of a lane's control, as the grid's mute and solo boxes; a
+/// colour of the controls in the cartoon look, where the accents are pastels.
+fn target_color(target: AutomationTarget) -> Rgb {
+    if theme::look() == Look::Cartoon {
+        return theme::hue(target.label());
+    }
     match target {
         AutomationTarget::Mute => theme::ALERT,
         AutomationTarget::Solo => theme::VALUE,
@@ -274,7 +289,7 @@ fn draw_lane(canvas: &mut Rows, shown: &LaneShown, layout: &SongLayout, (y, rows
     }
 
     let (band_y, band_h) = layout.band(y, rows);
-    canvas.fill_rect(left, band_y, page.body_w, band_h, theme::panel());
+    canvas.fill_rect(left, band_y, page.body_w, band_h, values_ground());
     draw_values(canvas, shown, layout, (band_y, band_h), page);
     if let Some(level) = lane.target().neutral_level() {
         draw_neutral_line(canvas, layout, (band_y, band_h), level, page);
@@ -326,7 +341,11 @@ fn draw_scale(canvas: &mut Rows, shown: &LaneShown, layout: &SongLayout, (top, b
     let range = format!("{}..{}", target.value_label(0.0), target.value_label(1.0));
     let end = layout.lane_name_end();
     let range = fit(&range, end - layout.grid.x, s);
-    canvas.canvas.text(end - text_width(&range, s), text_y, &range, s, theme::muted());
+    let x = canvas.canvas.text(end - text_width(&range, s), text_y, &range, s, theme::muted()) - text_width(&range, s);
+    let face = Rect::new(layout.grid.x, bottom - layout.row_height() + s.px(), FACE * s, FACE * s);
+    if theme::look() == Look::Cartoon && face.right() < x && face.bottom() <= canvas.bottom {
+        super::cartoon::draw_lane_face(canvas.canvas, face, shown.lane.instrument(), shown.color());
+    }
 }
 
 /// A dashed line at `level` over a lane's band `(top, height)`, kept inside
@@ -391,6 +410,7 @@ fn draw_level(canvas: &mut Rows, shown: &LaneShown, layout: &SongLayout, (top, h
     let s = layout.scale;
     let (lane, color) = (shown.lane, shown.color());
     let fill = theme::mix(theme::panel(), color, LEVEL_FILL_MIX);
+    let line = if theme::look() == Look::Cartoon { 2 * s.px() } else { s.px() };
     let left = layout.body_left();
     for x in left..left + page.body_w {
         // The middle of the pixel's column.
@@ -399,6 +419,6 @@ fn draw_level(canvas: &mut Rows, shown: &LaneShown, layout: &SongLayout, (top, h
         let Some(level) = lane.value_at_position(position) else { continue };
         let h = level_height(height, level);
         canvas.fill_rect(x, top + height - h, 1, h, fill);
-        canvas.fill_rect(x, top + height - h, 1, s.px().min(h.max(1)), color);
+        canvas.fill_rect(x, top + height - h, 1, line.min(h.max(1)), color);
     }
 }

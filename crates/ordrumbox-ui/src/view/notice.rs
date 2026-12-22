@@ -5,6 +5,7 @@ use crate::frame::margin;
 use crate::image::Image;
 use crate::panel::{self, Rect};
 use crate::scale::Scale;
+use crate::theme::Look;
 use crate::{font, menu, theme};
 
 /// The hover bubble over a note: centered above `cell`, kept in the window.
@@ -57,11 +58,16 @@ pub fn toast_rect(width: i32, message: &str, bottom: i32, scale: Scale) -> Rect 
 
 /// A new message as a toast centred over the bottom of the window, in a
 /// larger font, its lower edge at `bottom`: over the rest, so that nothing
-/// moves.
+/// moves. In the cartoon look, the DJ says it.
 pub fn draw_toast(canvas: &mut Canvas, message: &str, bottom: i32, scale: Scale) {
     let big = scale.times(2);
     let (pad_y, border) = (12 * scale, scale.px());
     let (Rect { x, y, w, h }, text) = toast_layout(canvas.width(), message, bottom, scale);
+    if theme::look() == Look::Cartoon {
+        panel::draw_speech(canvas, Rect::new(x, y, w, h), toast_gap(scale), scale);
+        canvas.text(x + (w - text_width(&text, big)) / 2, y + pad_y, &text, big, theme::text());
+        return;
+    }
     // Each pixel shaded once, so that the window shows through evenly.
     canvas.shade_rect(x + border, y + border, w - 2 * border, h - 2 * border, theme::toast(), TOAST_OPACITY);
     let side = h - 2 * border;

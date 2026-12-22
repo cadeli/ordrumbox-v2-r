@@ -313,6 +313,7 @@ impl Session {
         SongView {
             song: self.song(),
             rows,
+            patterns: &self.editor.library().patterns,
             cursor: self.song_cursor_measure(),
             playing: self.is_song_playing(),
             scroll: self.song_scroll(layout, self.song_grid_rows_of(rows.len())),

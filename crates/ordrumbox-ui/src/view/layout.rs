@@ -12,6 +12,7 @@ use ordrumbox_core::num::non_negative;
 use ordrumbox_core::{Pattern, Track};
 use ordrumbox_logic::block::{BEAT_UNITS, Zone};
 
+mod face;
 mod fx_marks;
 mod lane;
 mod rows;

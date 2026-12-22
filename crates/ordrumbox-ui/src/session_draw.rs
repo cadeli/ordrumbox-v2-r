@@ -226,10 +226,7 @@ impl Session {
 
     /// The DJ of the cartoon look: he nods on the first half of each beat played.
     fn draw_dj(&self, canvas: &mut Canvas, scale: Scale) {
-        if theme::look() != Look::Cartoon {
-            return;
-        }
-        let Some(rect) = view::live_bar(canvas.width(), canvas.height(), scale).dj(scale) else { return };
+        let Some(rect) = view::live_bar(canvas.width(), canvas.height(), scale).dj else { return };
         let beat_ticks = u64::from(TICK);
         let nods = self.playback.tick().is_some_and(|tick| tick % beat_ticks < beat_ticks / 2);
         let nod = if nods { scale.px() } else { 0 };

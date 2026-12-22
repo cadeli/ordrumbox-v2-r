@@ -91,6 +91,7 @@ fn draw_item(canvas: &mut Canvas, item: &Item, scale: Scale) {
             canvas.fill_rect(r.x, r.y, 2 * t, r.h, theme::ACCENT);
         }
         Kind::Card | Kind::Cartridge { .. } => framed(canvas, r, t, theme::panel()),
+        Kind::Mark { color } if theme::look() == Look::Cartoon => cartoon::draw_plate(canvas, r, *color, scale),
         Kind::Mark { color } => canvas.fill_rect(r.x, r.y, r.w, r.h, *color),
         Kind::Text { text, color } => {
             // Drawn whole: a label is never cut, even past its rect.
@@ -121,7 +122,10 @@ fn draw_item(canvas: &mut Canvas, item: &Item, scale: Scale) {
         | Kind::Trigger { .. }
         | Kind::Transport { .. } => draw_button_item(canvas, r, &item.kind, scale),
         Kind::Disabled { label, .. } => {
-            canvas.fill_rect(r.x, r.y, r.w, r.h, theme::cell());
+            match theme::look() {
+                Look::Flat => fill(canvas, r, theme::cell()),
+                Look::Cartoon => cartoon::draw_plate(canvas, r, theme::cell(), scale),
+            }
             draw_label_in(canvas, r, label, theme::disabled(), scale);
         }
         Kind::Envelope { points, overlay } => draw_envelope_item(canvas, r, points, overlay.as_ref(), scale),

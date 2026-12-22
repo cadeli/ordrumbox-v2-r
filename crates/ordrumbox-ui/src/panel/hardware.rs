@@ -225,6 +225,9 @@ fn fill_rounded(canvas: &mut Canvas, r: Rect, color: Rgb, radius: i32) {
 /// Draw `item` in its hardware skin; false for a kind the skin leaves to
 /// the flat look.
 pub(super) fn draw_item(canvas: &mut Canvas, item: &Item, s: Scale) -> bool {
+    if theme::look() == Look::Cartoon && cartoon::frame::draw_item(canvas, item, s) {
+        return true;
+    }
     let (r, cards) = (item.rect, Cards::current());
     match &item.kind {
         Kind::Panel if item.skin == Skin::Metal => draw_metal(canvas, r),
@@ -282,8 +285,12 @@ pub(super) fn draw_item(canvas: &mut Canvas, item: &Item, s: Scale) -> bool {
         }
         Kind::Led { on } => draw_led(canvas, r, *on, s),
         Kind::Select { labels, selected, .. } => {
-            draw_screen(canvas, r, s);
             let label = labels.get(*selected).map_or("", String::as_str);
+            if theme::look() == Look::Cartoon {
+                cartoon::draw_select(canvas, r, label, s);
+                return true;
+            }
+            draw_screen(canvas, r, s);
             let ty = r.text_top(s);
             canvas.text(r.x + 4 * s, ty, &fit(label, r.w - 16 * s, s), s, LCD_TEXT);
             canvas.text(r.right() - 10 * s, ty, MENU_MARK, s, LCD_DIM);

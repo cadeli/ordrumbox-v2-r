@@ -208,13 +208,13 @@ pub use header::{
     badge_chip, header_controls, right_badge_x,
 };
 pub use kit::{KIT_DESC_LINES, KIT_FACTS, KitLayout, KitView};
-pub(crate) use lane::{LaneBars, LaneGeometry, draw_lane, notes_at};
+pub(crate) use lane::{BarColor, LaneBars, LaneGeometry, draw_lane, notes_at};
 pub use layout::{LANE_LIST_HEIGHT, Layout, MAX_LANE_SET, MIN_LANE, Spot, page_beats};
 #[cfg(test)]
 pub use layout::{MAX_LANE, TrackBox};
 pub use live_bar::{
-    ARRANGE_TITLE, EVOLVE_LABEL, GATE, GENERATE_TITLE, GenerateControls, LIVE_TITLE, LiveBar, STUTTER_LABEL,
-    TRIGGER_GROUPS, led_label_x, live_bar,
+    ARRANGE_TITLE, EVOLVE_LABEL, GATE, GenerateControls, LiveBar, STUTTER_LABEL, TRIGGER_GROUPS, generate_title,
+    led_label_x, live_bar, live_title,
 };
 pub use modal::{Hit as ModalHit, Modal, Press};
 pub use note_cells::{lock_marks, note_slice, slice_at, step_notes};

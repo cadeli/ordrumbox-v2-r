@@ -6,7 +6,7 @@ use ordrumbox_core::scales::OCTAVE;
 use super::*;
 use crate::note_look::{draw_ghost, note_gradient};
 use crate::theme::Look;
-use crate::view::{self, LaneBars};
+use crate::view::{self, BarColor, LaneBars};
 use crate::{editors, font, zone_grips};
 
 /// Draw the piano roll; `title` names the track.
@@ -21,6 +21,12 @@ pub fn draw(canvas: &mut Canvas, view: &RollView, layout: &RollLayout, title: &s
     draw_ruler(canvas, view, layout);
     draw_rows(canvas, view, layout);
     draw_columns(canvas, view, layout, grid_h);
+    // The step playing: a line over the notes, or its column under them.
+    let playing = view.playhead.filter(|&p| p >= start && p < end);
+    let playing = playing.map(|step| Rect::new(layout.step_x(view, step), layout.grid.y, layout.cell, grid_h));
+    if let Some(r) = playing.filter(|_| theme::look() == Look::Cartoon) {
+        cartoon::draw_playhead(canvas, r);
+    }
     // The loop point.
     if let Some(loop_steps) = view.track.loop_steps.map(i64::from).filter(|&l| l > start && l <= end) {
         canvas.fill_rect(
@@ -34,7 +40,10 @@ pub fn draw(canvas: &mut Canvas, view: &RollView, layout: &RollLayout, title: &s
     draw_ghosts(canvas, view, layout);
     for n in 0..view.track.notes.len() {
         if let Some(r) = layout.note_rect(view, n) {
-            draw_note(canvas, view, n, r, s);
+            match theme::look() {
+                Look::Flat => draw_note(canvas, view, n, r, s),
+                Look::Cartoon => cartoon::draw_note(canvas, view, n, r, s),
+            }
         }
     }
     if let Some(zone) = &view.zone {
@@ -49,8 +58,8 @@ pub fn draw(canvas: &mut Canvas, view: &RollView, layout: &RollLayout, title: &s
         let r = Rect::new(layout.step_x(view, step), layout.row_y(view.top_row, row), layout.cell, layout.row);
         stroke(canvas, r, 2 * s, theme::on_ground(CURSOR));
     }
-    if let Some(step) = view.playhead.filter(|&p| p >= start && p < end) {
-        canvas.fill_rect(layout.step_x(view, step), layout.grid.y, 2 * s, grid_h, theme::on_ground(PLAYING));
+    if let Some(r) = playing.filter(|_| theme::look() == Look::Flat) {
+        canvas.fill_rect(r.x, r.y, 2 * s, r.h, PLAYING);
     }
     draw_lane(canvas, view, layout);
     draw_lane_name(canvas, view, layout);
@@ -94,11 +103,9 @@ fn draw_rows(canvas: &mut Canvas, view: &RollView, layout: &RollLayout) {
     let s = layout.scale;
     let (start, end) = view.page_steps();
     let width = (end - start) as i32 * layout.cell;
-    // The keys of a piano, whether the scheme is dark or light.
-    let (black_key, white_key) = match theme::look() {
-        Look::Flat => (theme::panel(), theme::text()),
-        Look::Cartoon => (theme::text(), theme::panel()),
-    };
+    if theme::look() == Look::Cartoon {
+        return cartoon::draw_rows(canvas, view, layout, width);
+    }
     for row in layout.first_row(view)..=view.top_row {
         let y = layout.row_y(view.top_row, row);
         let midi = row_midi(row);
@@ -106,7 +113,7 @@ fn draw_rows(canvas: &mut Canvas, view: &RollView, layout: &RollLayout) {
         let black = BLACK_KEYS.contains(&pitch_class);
         let c = pitch_class == 0;
         let k = layout.keys;
-        canvas.fill_rect(k.x, y, k.w - s.px(), layout.row - s.px(), if black { black_key } else { white_key });
+        canvas.fill_rect(k.x, y, k.w - s.px(), layout.row - s.px(), if black { theme::panel() } else { theme::text() });
         if c {
             let name = key_name(midi);
             canvas.text(
@@ -114,7 +121,7 @@ fn draw_rows(canvas: &mut Canvas, view: &RollView, layout: &RollLayout) {
                 font::line_top(y, layout.row, s),
                 &name,
                 s,
-                theme::on_accent(theme::bg()),
+                theme::bg(),
             );
         }
         let row_color = if black {
@@ -159,7 +166,11 @@ fn draw_ghosts(canvas: &mut Canvas, view: &RollView, layout: &RollLayout) {
                 continue;
             }
             let (x, y) = (layout.step_x(view, sub.step), layout.row_y(view.top_row, ghost_row));
-            let base = if sub.kind == SubKind::Euclidean { theme::GENERATED } else { theme::muted() };
+            let base = match (sub.kind, theme::look()) {
+                (SubKind::Euclidean, _) => theme::GENERATED,
+                (_, Look::Flat) => theme::muted(),
+                (_, Look::Cartoon) => theme::cartoon::pitch(row_midi(ghost_row)),
+            };
             let cell = Rect::new(x, y, layout.cell, layout.row);
             draw_ghost(canvas, cell, theme::note(base, note.velocity), layout.scale.px());
         }
@@ -218,7 +229,11 @@ fn draw_zone(canvas: &mut Canvas, view: &RollView, layout: &RollLayout, zone: &R
 /// note, side by side when several notes share a step.
 fn draw_lane(canvas: &mut Canvas, view: &RollView, layout: &RollLayout) {
     let Some(prop) = editors::lane_prop(view.lane) else { return };
-    let bars = LaneBars { track: view.track, prop, selected: view.selected, color: view.color };
+    let color = match theme::look() {
+        Look::Flat => BarColor::Track(view.color),
+        Look::Cartoon => BarColor::Pitch,
+    };
+    let bars = LaneBars { track: view.track, prop, selected: view.selected, color };
     view::draw_lane(canvas, &layout.lane_geometry(view), Some(bars));
 }
 

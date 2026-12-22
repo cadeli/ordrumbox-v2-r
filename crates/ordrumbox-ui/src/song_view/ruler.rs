@@ -9,6 +9,7 @@ use ordrumbox_core::automation::{STEPS_PER_BEAT, STEPS_PER_MEASURE};
 use ordrumbox_core::song::{BEATS_PER_MEASURE, MAX_LOADED_MEASURES};
 
 use crate::font;
+use crate::theme::Look;
 
 /// What the ruler shows inside a measure, from the least to the most: each
 /// level shows what the ones before it show.
@@ -65,16 +66,50 @@ impl SongLayout {
     }
 }
 
+/// The colours of the ruler: a band of ink in the cartoon look.
+struct RulerColors {
+    /// The cells of a phrase's first measure, of the others, and of the room past the song.
+    phrase: Rgb,
+    measure: Rgb,
+    room: Rgb,
+    /// The numbers of the phrases, then the other numbers and the ticks.
+    text: Rgb,
+    faint: Rgb,
+}
+
+impl RulerColors {
+    fn current() -> Self {
+        let on_ink = |amount: f64| theme::mix(theme::ink(), theme::WHITE, amount);
+        match theme::look() {
+            Look::Flat => Self {
+                phrase: theme::cell_beat(),
+                measure: theme::panel_2(),
+                room: theme::panel(),
+                text: theme::text(),
+                faint: theme::muted(),
+            },
+            Look::Cartoon => Self {
+                phrase: on_ink(0.18),
+                measure: on_ink(0.0),
+                room: theme::mix(theme::ink(), theme::bg(), 0.5),
+                text: theme::WHITE,
+                faint: on_ink(0.65),
+            },
+        }
+    }
+}
+
 /// The ruler of `page`: its cells, their ticks and their numbers.
 pub(super) fn draw(canvas: &mut Canvas, view: &SongView, layout: &SongLayout, page: &Page) {
     let s = layout.scale;
+    let colors = RulerColors::current();
     for m in page.first_measure..page.first_measure + page.shown_measures {
         let x = layout.measure_x(f64::from(m), page.first_measure);
         // Past the song's end the cells are faint: room, not song.
         let color = match (m < page.song_measures, m % PHRASE_MEASURES == 0) {
-            (false, _) => theme::panel(),
-            (true, true) => theme::cell_beat(),
-            (true, false) => theme::panel_2(),
+            (false, _) => colors.room,
+            (true, true) => colors.phrase,
+            (true, false) => colors.measure,
         };
         canvas.fill_rect(x, layout.ruler_top(), layout.measure_width() - s.px(), HEADER_HEIGHT * s - s.px(), color);
     }
@@ -98,7 +133,7 @@ fn draw_ticks(canvas: &mut Canvas, layout: &SongLayout, page: &Page, detail: Rul
             (false, false) => continue,
         };
         let x = layout.step_x(step, page.first_measure);
-        canvas.fill_rect(x - s.px(), bottom - height * s, s.px(), height * s, theme::muted());
+        canvas.fill_rect(x - s.px(), bottom - height * s, s.px(), height * s, RulerColors::current().faint);
     }
 }
 
@@ -109,6 +144,7 @@ fn draw_numbers(canvas: &mut Canvas, layout: &SongLayout, page: &Page, detail: R
     let s = layout.scale;
     let y = font::line_top(layout.ruler_top(), HEADER_HEIGHT * s, s);
     let end = layout.body_left() + page.body_w;
+    let colors = RulerColors::current();
     let label_step = layout.label_step(page.grid_measures);
     let mut free_from = i32::MIN;
     for step in page.shown_steps().step_by(STEPS_PER_BEAT as usize) {
@@ -117,10 +153,10 @@ fn draw_numbers(canvas: &mut Canvas, layout: &SongLayout, page: &Page, detail: R
         let x = layout.step_x(step, page.first_measure);
         let (label, color) = match beat {
             0 if m % label_step == 0 => {
-                let color = if m % PHRASE_MEASURES == 0 { theme::text() } else { theme::muted() };
+                let color = if m % PHRASE_MEASURES == 0 { colors.text } else { colors.faint };
                 ((m + 1).to_string(), color)
             }
-            1.. if detail >= RulerDetail::BeatNumbers => (format!("{}.{}", m + 1, beat + 1), theme::muted()),
+            1.. if detail >= RulerDetail::BeatNumbers => (format!("{}.{}", m + 1, beat + 1), colors.faint),
             _ => continue,
         };
         let width = text_width(&label, s);
