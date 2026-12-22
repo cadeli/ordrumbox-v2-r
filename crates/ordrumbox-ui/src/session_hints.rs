@@ -27,6 +27,9 @@ const fn song_hint(spot: SongSpot) -> &'static str {
         SongSpot::Ruler(_) => {
             "RULER   click: cursor   drag: loop   Shift+click: loop from the cursor   right-click: loop, measures"
         }
+        SongSpot::Hill(_) => {
+            "HILL   drag: up plays its clip wilder, down calmer   click: select the clip   right-click: energies, as written"
+        }
         SongSpot::LoopEnd(_) => {
             "LOOP   drag: move this end   right-click: on or off, remove, repeat or delete its measures"
         }

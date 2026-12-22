@@ -41,6 +41,7 @@ impl Session {
                 let grab = layout.measure_at(x, first).saturating_sub(start);
                 self.press_song_drag(DragSource::Clip { clip, grab }, x, y);
             }
+            (SongSpot::Hill(clip), Button::Left) => self.press_song_drag(DragSource::Hill(clip), x, y),
             (SongSpot::ClipEnd(clip), Button::Left) => self.press_song_drag(DragSource::ClipEnd(clip), x, y),
             (SongSpot::RowSwitch(r, switch), Button::Left) => self.toggle_song_row(&rows[r].id, switch),
             (SongSpot::RowName(r), Button::Left) if !rows[r].orphan => {
@@ -90,6 +91,7 @@ impl Session {
                 let measure = layout.measure_at(x, self.song_scroll(layout, rows.len()).0);
                 self.clip_menu(clip, measure, x, y);
             }
+            SongSpot::Hill(clip) => self.hill_menu(clip, x, y),
             SongSpot::RowName(r) | SongSpot::RowSwitch(r, _) => self.row_menu(rows, r, x, y),
             SongSpot::Ruler(measure) => self.loop_menu(LoopTarget::Song, Some(measure), x, y),
             SongSpot::LoopEnd(_) => self.loop_menu(LoopTarget::Song, None, x, y),
@@ -112,7 +114,7 @@ impl Session {
                 self.press_lane(size, lane, (step, y), Button::Left, true);
                 return true;
             }
-            Some(SongSpot::Clip(clip) | SongSpot::ClipEnd(clip)) => {
+            Some(SongSpot::Clip(clip) | SongSpot::ClipEnd(clip) | SongSpot::Hill(clip)) => {
                 self.toggle_clip(clip);
                 return true;
             }

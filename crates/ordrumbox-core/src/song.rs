@@ -4,6 +4,7 @@
 // audit: allow(function size): `from_json` reads and checks the song's fields one after the other.
 
 mod arrange;
+pub mod energy;
 mod rows;
 
 use crate::pattern::pattern_index;
@@ -86,6 +87,9 @@ pub struct SongClip {
     /// the pattern from its first beat. A part of a clip cut off or moved by
     /// an edit keeps the place in the pattern it had.
     pub offset_measures: f64,
+    /// How much harder (over 0) or softer its pattern plays there than
+    /// written, within [`energy::ENERGY_MAX`] either way ([`energy::shape_hits`]).
+    pub energy: f64,
 }
 
 impl SongClip {
@@ -296,6 +300,8 @@ impl Song {
             let count = clip_number(clip, "measureCount", &at, |n| n > 0.0, issues).unwrap_or(1.0);
             let offset = clip_number(clip, "offsetMeasures", &at, |n| (0.0..=MAX_LOADED_MEASURES).contains(&n), issues)
                 .unwrap_or(0.0);
+            let is_energy = |n: f64| (-energy::ENERGY_MAX..=energy::ENERGY_MAX).contains(&n);
+            let energy = clip_number(clip, "energy", &at, is_energy, issues).unwrap_or(0.0);
             if start + count.max(1.0) > MAX_LOADED_MEASURES {
                 dropped.push(DroppedClip { pattern: reference.to_owned(), reason: DropReason::PastLongestSong });
                 continue;
@@ -305,6 +311,7 @@ impl Song {
                 start_measure: floor_u32(start),
                 length_measures: count,
                 offset_measures: offset,
+                energy,
             });
         }
 
@@ -359,6 +366,10 @@ impl Song {
             // Only a clip that does not start its pattern from the top has the key.
             if clip.offset_measures > 0.0 {
                 object.insert("offsetMeasures", Value::from(clip.offset_measures));
+            }
+            // Only a clip whose energy was changed has the key.
+            if clip.energy != 0.0 {
+                object.insert("energy", Value::from(clip.energy));
             }
             Value::Object(object)
         });
@@ -536,7 +547,13 @@ mod tests {
 
     /// A clip of pattern `a` at `start` for `count` measures, from its top.
     fn clip(start: u32, count: f64) -> SongClip {
-        SongClip { pattern_id: "a".into(), start_measure: start, length_measures: count, offset_measures: 0.0 }
+        SongClip {
+            pattern_id: "a".into(),
+            start_measure: start,
+            length_measures: count,
+            offset_measures: 0.0,
+            energy: 0.0,
+        }
     }
 
     fn ids(list: &[&str]) -> HashSet<String> {
@@ -555,7 +572,13 @@ mod tests {
         let (song, dropped) = Song::from_json(&raw, &ids(&["a"]), "s", &mut issues).unwrap();
         assert_eq!(
             song.clips,
-            [SongClip { pattern_id: "a".into(), start_measure: 9999, length_measures: 1.0, offset_measures: 0.0 }]
+            [SongClip {
+                pattern_id: "a".into(),
+                start_measure: 9999,
+                length_measures: 1.0,
+                offset_measures: 0.0,
+                energy: 0.0
+            }]
         );
         assert_eq!(dropped, vec![DroppedClip { pattern: "a".into(), reason: DropReason::PastLongestSong }; 3]);
         assert_eq!(song.loop_measures, None);
@@ -575,7 +598,13 @@ mod tests {
         assert_eq!(song.loop_measures, Some(7.9));
         assert_eq!(
             song.clips,
-            [SongClip { pattern_id: "a".into(), start_measure: 2, length_measures: 1.0, offset_measures: 0.0 }]
+            [SongClip {
+                pattern_id: "a".into(),
+                start_measure: 2,
+                length_measures: 1.0,
+                offset_measures: 0.0,
+                energy: 0.0
+            }]
         );
         // A loop under a measure is kept (a song of one 2-beat clip); one of 0 is no loop.
         let short = json::parse(r#"{"name":"s","loopMeasures":0.5}"#).unwrap();
@@ -639,6 +668,17 @@ mod tests {
     }
 
     #[test]
+    fn a_clip_keeps_its_energy_and_an_energy_out_of_range_is_told() {
+        let text = r#"{"clips":[{"patternId":"a","energy":-40},{"patternId":"a","startMeasure":1},
+            {"patternId":"a","startMeasure":2,"energy":300}]}"#;
+        let mut issues = Vec::new();
+        let (song, _) = Song::from_json(&json::parse(text).unwrap(), &ids(&["a"]), "s", &mut issues).unwrap();
+        assert_eq!(song.clips.iter().map(|c| c.energy).collect::<Vec<_>>(), [-40.0, 0.0, 0.0]);
+        assert_eq!(issues.iter().map(|i| i.at.as_str()).collect::<Vec<_>>(), ["s.clips[2].energy"]);
+        assert_eq!(song.to_json().to_json().matches("energy").count(), 1, "only where it was changed");
+    }
+
+    #[test]
     fn a_clip_with_an_offset_starts_inside_its_pattern() {
         let patterns = [Pattern { id: "a".into(), beat_count: 8, ..Default::default() }];
         let text = r#"{"clips":[{"patternId":"a","startMeasure":1,"measureCount":3,"offsetMeasures":1.5}]}"#;
@@ -664,6 +704,7 @@ mod tests {
             start_measure: start,
             length_measures: measures_for_pattern(patterns.iter().find(|p| p.id == id).unwrap().beat_count),
             offset_measures: 0.0,
+            energy: 0.0,
         };
         let mut song = Song::new("s".into(), "s".into());
         song.clips = vec![clip_of("a", 0), clip_of("b", 1)];

@@ -1,5 +1,6 @@
 //! The song panel, in the place of the grid: the song across the whole
-//! width, laid out like a DAW's arrangement view. A ruler of measures runs
+//! width, laid out like a DAW's arrangement view. The hills of its energy
+//! stand on a ruler of measures, which runs
 //! along X, one row per pattern the song uses (named in a frozen first
 //! column), each clip a rectangle over its measures, and the cursor; under
 //! it, the strip of the song's description (its widgets are panel items).
@@ -100,6 +101,8 @@ pub struct SongView<'a> {
     pub dragged_clips: Vec<(usize, u32)>,
     /// A clip whose right edge is dragged, and the length it would take.
     pub resized_clip: Option<(usize, f64)>,
+    /// A clip whose hill is pulled, and the energy it would take.
+    pub pulled_hill: Option<(usize, f64)>,
     /// A row being dragged by its name, and the row it would take.
     pub row_drop: Option<(usize, usize)>,
     /// Measures shown past the end of the song, to drop on.
@@ -130,6 +133,11 @@ impl SongView<'_> {
         let start = self.dragged_clips.iter().find(|&&(c, _)| c == index).map_or(clip.start_measure, |&(_, m)| m);
         let length = self.resized_clip.filter(|&(c, _)| c == index).map_or(clip.length_measures, |(_, l)| l);
         (start, length)
+    }
+
+    /// The energy clip `index` is shown at, as the pull of its hill would leave it.
+    fn shown_energy(&self, index: usize, clip: &SongClip) -> f64 {
+        self.pulled_hill.filter(|&(c, _)| c == index).map_or(clip.energy, |(_, energy)| energy)
     }
 
     /// The measures of the song, a started one whole.
@@ -169,6 +177,8 @@ impl SongView<'_> {
 /// What is under the mouse.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SongSpot {
+    /// The hill of a clip (its index in the song), over the ruler: a drag sets its energy.
+    Hill(usize),
     /// A measure of the ruler.
     Ruler(u32),
     /// An end of the song's loop, on the ruler: a drag moves it.
@@ -206,7 +216,7 @@ pub enum SongSpot {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SongLayout {
     scale: Scale,
-    /// The song: its title line, then the ruler and the rows.
+    /// The song: its title line, then the hills, the ruler and the rows.
     pub grid: Rect,
     /// The strip of the song's description (its widgets).
     pub strip: Rect,
@@ -242,9 +252,9 @@ impl SongLayout {
         ROW_HEIGHT * self.scale
     }
 
-    /// Top of the ruler, under the title line.
+    /// Top of the ruler, under the title line and the hills.
     fn ruler_top(&self) -> i32 {
-        self.grid.y + TITLE_LINE * self.scale
+        self.grid.y + (TITLE_LINE + hills::HILLS_HEIGHT) * self.scale
     }
 
     /// Top of the first row.
@@ -388,8 +398,11 @@ impl SongLayout {
     /// What is at `(x, y)`.
     pub fn spot_at(&self, view: &SongView, x: i32, y: i32) -> Option<SongSpot> {
         let song = view.song?;
-        if !self.grid.contains(x, y) || y < self.ruler_top() {
+        if !self.grid.contains(x, y) {
             return None;
+        }
+        if y < self.ruler_top() {
+            return self.hill_at(view, x, y);
         }
         if let Some(edge) = self.loop_end_at(view, x, y) {
             return Some(SongSpot::LoopEnd(edge));
@@ -445,6 +458,7 @@ mod add_buttons;
 mod automation;
 mod cartoon;
 mod draw;
+mod hills;
 mod lasso;
 mod overlaps;
 mod row_names;
@@ -453,6 +467,7 @@ mod song_loop;
 mod zoom;
 pub use automation::level_at_y;
 pub use draw::draw;
+pub use hills::energy_label;
 pub use zoom::MeasureZoom;
 
 #[cfg(test)]
@@ -493,6 +508,7 @@ mod tests {
             scroll: (0, 0),
             dragged_clips: vec![],
             resized_clip: None,
+            pulled_hill: None,
             row_drop: None,
             room: 0,
             loop_region: None,
@@ -550,6 +566,7 @@ mod tests {
                     scroll: (1, 0),
                     dragged_clips: song.filter(|s| !s.clips.is_empty()).map(|_| (0, 3)).into_iter().collect(),
                     resized_clip: Some((0, 5.0)),
+                    pulled_hill: Some((1, -70.0)),
                     row_drop: Some((0, 2)),
                     room: 8,
                     loop_region: Some((20, 45)),

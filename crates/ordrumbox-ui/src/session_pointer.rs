@@ -89,6 +89,7 @@ impl Session {
             return Some(match drag.source {
                 DragSource::ClipEnd(_) => PointerShape::ResizeHorizontal,
                 DragSource::Clip { .. } | DragSource::Row(_) => PointerShape::Move,
+                DragSource::Hill(_) => PointerShape::ResizeVertical,
                 DragSource::Lasso { .. } => PointerShape::Arrow,
             });
         }
@@ -173,7 +174,7 @@ impl Session {
         match layout.spot_at(&view, x, y) {
             Some(SongSpot::ZoomHandle(_) | SongSpot::ClipEnd(_)) => PointerShape::ResizeHorizontal,
             Some(SongSpot::Clip(_)) => PointerShape::Move,
-            Some(SongSpot::LaneEdge(_)) => PointerShape::ResizeVertical,
+            Some(SongSpot::LaneEdge(_) | SongSpot::Hill(_)) => PointerShape::ResizeVertical,
             Some(SongSpot::ScrollBar(axis)) => {
                 scroll_thumb::hover_shape(layout.bar_thumb(&view, axis), Axis::along(axis, (x, y)))
             }

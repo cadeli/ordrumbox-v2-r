@@ -49,6 +49,11 @@ fn follow_content(song: &mut Song) {
     song.loop_measures = (measures > 0.0).then_some(measures);
 }
 
+/// What to tell the user of a pattern the library does not have.
+fn no_pattern(reference: &str) -> String {
+    format!("no pattern named \"{}\" in the library", reference.trim())
+}
+
 /// The undo step of `clip` added to a song.
 fn add_description(clip: &SongClip) -> String {
     format!("Add \"{}\" at measure {}", clip.pattern_id, shown_measure(clip.start_measure))
@@ -210,7 +215,7 @@ impl Editor {
     ) -> Result<SongClip, String> {
         let s = self.require_song(song)?;
         let Some(pattern) = self.pattern_by_ref(reference) else {
-            return Err(format!("no pattern named \"{}\" in the library", reference.trim()));
+            return Err(no_pattern(reference));
         };
         let duration = match length_measures {
             Some(count) if count.is_finite() && count > 0.0 => count,
@@ -221,6 +226,7 @@ impl Editor {
             start_measure: start,
             length_measures: duration,
             offset_measures: 0.0,
+            energy: 0.0,
         };
         self.add_song_clip(Some(s), clip.clone());
         Ok(clip)
@@ -245,7 +251,13 @@ impl Editor {
             return Err(format!("no clip number {} in the song", c + 1));
         };
         let next = clip.end_measure().ceil().min(f64::from(u32::MAX)) as u32;
-        self.add_pattern_at_measure(&clip.pattern_id, next, Some(clip.length_measures), Some(s))
+        if self.library.pattern(&clip.pattern_id).is_none() {
+            return Err(no_pattern(&clip.pattern_id));
+        }
+        // From the top of its pattern, as intense as the clip it repeats.
+        let repeated = SongClip { start_measure: next, offset_measures: 0.0, ..clip };
+        self.add_song_clip(Some(s), repeated.clone());
+        Ok(repeated)
     }
 
     /// Remove every clip starting at `start`, in one undo step; the clips removed.

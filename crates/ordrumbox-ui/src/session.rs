@@ -234,6 +234,8 @@ mod session_song_cards;
 mod session_song_clip;
 #[path = "session_song_drag.rs"]
 mod session_song_drag;
+#[path = "session_song_hills.rs"]
+mod session_song_hills;
 #[path = "session_song_lasso.rs"]
 mod session_song_lasso;
 #[path = "session_song_loop.rs"]

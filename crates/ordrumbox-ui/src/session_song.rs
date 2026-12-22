@@ -39,6 +39,8 @@ pub(super) enum DragSource {
     Clip { clip: usize, grab: u32 },
     /// A clip's right edge.
     ClipEnd(usize),
+    /// The hill of a clip, over the ruler: pulled, it sets the clip's energy.
+    Hill(usize),
     /// A row of the song, held by its name.
     Row(usize),
     /// A rectangle drawn from the bare grid, on this row and measure: it
@@ -319,6 +321,7 @@ impl Session {
             scroll: self.song_scroll(layout, self.song_grid_rows_of(rows.len())),
             dragged_clips: self.song_dragged_clips(layout, rows.len()),
             resized_clip: self.song_resized_clip(layout, rows.len()),
+            pulled_hill: self.song_pulled_hill(layout),
             row_drop: self.song_row_drop(layout, rows),
             room: self.song_room(layout),
             loop_region: self.song_loop_marks(),

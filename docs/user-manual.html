@@ -916,6 +916,10 @@ on a timeline of measures.</p>
       <strong>+ NEW PATTERN</strong> button, which adds a pattern at the playhead; under it the
       <strong>automation lanes</strong> and the <strong>+ NEW AUTOMATION</strong> button
       (<a href="#automation">see Automation lanes</a>). The track editor is folded in this panel until <kbd>F2</kbd> shows it. Each row has <strong>M</strong> and <strong>S</strong> beside its name, to mute or solo it in this song (saved with it, and heard in its exports). Clips of a row that lie over each other are marked in red.</li>
+  <li><strong>Energy hills</strong> (over the ruler): one hill per clip, as high as the clip is intense. Pulled up, that part
+      plays louder, with light hits added between the others; pulled down, it plays softer and darker, its weakest hits
+      gone. Only that part changes, never the pattern, in playback and in the song's WAV exports. A hill not touched plays as
+      written.</li>
   <li><strong>Description strip</strong> (under the grid): the song's description (click to edit). The project's
       name, description, save, open, export and import are in the <strong>File</strong> menu.</li>
   <li><strong>Header</strong>: the <strong>SONG</strong> card has the song list, <strong>NEW</strong>, <strong>DUP</strong>,
@@ -951,6 +955,7 @@ too). In the song panel the <strong>Edit</strong> menu acts on the clips, and th
 <tr><th>Action</th><th>Result</th></tr>
 <tr><td>Click the ruler</td><td>Set the song cursor (where the song plays from). While playing, playback jumps there. A click leaves the loop as it is.</td></tr>
 <tr><td>Drag along the ruler</td><td>Select the song's loop (<a href="#song-loop">see The song's loop</a>).</td></tr>
+<tr><td>Drag a hill up or down</td><td>Set the energy of its clip, from -100 to +100 (one undo step). A click selects the clip.</td></tr>
 <tr><td>Click <strong>+ NEW PATTERN</strong></td><td>Pick a style, then one of its patterns: it is added to the song at the playhead (one undo step).</td></tr>
 <tr><td>Double-click an empty cell of the song</td><td>Add the row's pattern at that measure, selected (one undo step). A single click only selects nothing.</td></tr>
 <tr><td>Click a clip</td><td>Select it (a pink outline): <kbd>Delete</kbd> removes it, <kbd>Ctrl</kbd>+<kbd>D</kbd> repeats it right after itself, the copy then selected.</td></tr>
@@ -980,6 +985,7 @@ A menu line that has a key shows it at its right end (<strong>Next</strong> <kbd
 <tr><td>A row's name</td><td><strong>Add at measure n</strong> (the playhead's), <strong>Move up</strong>, <strong>Move down</strong>, <strong>Delete row</strong></td></tr>
 <tr><td>A clip</td><td><strong>Next</strong> (the same clip right after it, as <kbd>Ctrl</kbd>+<kbd>D</kbd>), <strong>Delete</strong>, <strong>Split at measure n</strong> (when the measure clicked is inside it; the second part starts its pattern over); on one of several selected, the first two act on them all</td></tr>
 <tr><td>An empty cell</td><td><strong>Add here</strong> (the row's pattern at that measure)</td></tr>
+<tr><td>A hill</td><td>The energy of its clip: <strong>Wildest</strong>, <strong>Wilder</strong>, <strong>As written</strong>, <strong>Calmer</strong>, <strong>Calmest</strong></td></tr>
 <tr><td>The ruler</td><td><strong>Turn the loop on / off</strong>, <strong>Remove the loop</strong>, <strong>Insert a measure</strong>, <strong>Delete measure</strong>, and for the loop's measures <strong>Repeat</strong> and <strong>Delete</strong>. Clips and automation move together.</td></tr>
 <tr><td>An automation lane's name (left or right click)</td><td><strong>Re-enable lane</strong> (when taken back), <strong>Bypass lane</strong> / <strong>Play the lane</strong>, <strong>Move up</strong>, <strong>Move down</strong>, <strong>Taller</strong>, <strong>Shorter</strong>, <strong>Clear all points</strong>, <strong>Delete lane</strong>, <strong>Delete all lanes</strong></td></tr>
 </table>

@@ -82,6 +82,7 @@ impl Session {
             SongAction::MoveRowUp(r) => self.move_row(r, r.saturating_sub(1)),
             SongAction::MoveRowDown(r) => self.move_row(r, r + 1),
             SongAction::RemoveRow(id) => self.undoable(|s| s.remove_row(&id)),
+            SongAction::ClipEnergy { clip, energy } => self.set_clip_energy(clip, energy),
             SongAction::SplitClip { clip: c, measure } => self.split_clip(c, measure),
         }
     }
@@ -156,8 +157,13 @@ mod tests {
 
     #[test]
     fn clip_labels() {
-        let clip =
-            SongClip { pattern_id: "rock".into(), start_measure: 2, length_measures: 0.75, offset_measures: 0.0 };
+        let clip = SongClip {
+            pattern_id: "rock".into(),
+            start_measure: 2,
+            length_measures: 0.75,
+            offset_measures: 0.0,
+            energy: 0.0,
+        };
         assert_eq!(clip_label("Rock", &clip), "Rock - measure 3, 0.75 measure(s)");
     }
 
@@ -168,7 +174,7 @@ mod tests {
         s.song_panel.zoom = song_view::MeasureZoom::new(24);
         let l = s.song_layout(SIZE);
         // The ruler aims the cursor; a row's pattern is added there.
-        let ruler_y = l.grid.y + 14 + 4;
+        let ruler_y = l.body_top() - 14;
         let measure_x = |m: i32| l.grid.x + song_view::LABEL_WIDTH + m * 24 + 12;
         assert!(s.song_click(SIZE, measure_x(1), ruler_y, Button::Left));
         assert!(s.song_release(SIZE), "a click on the ruler: on its release");
@@ -177,7 +183,7 @@ mod tests {
         assert_eq!(s.message, "\"a\" added at measure 2");
         assert_eq!(clips(&s), [("b".into(), 0, 2.0), ("a".into(), 1, 0.75)]);
         // Rows: a, b (library order). The clip of a: repeat it.
-        let row_y = |r: i32| l.grid.y + 14 + 18 + r * 22 + 11;
+        let row_y = |r: i32| l.body_top() + r * 22 + 11;
         assert!(right_click(&mut s, measure_x(1) - 4, row_y(0)));
         assert_eq!(menu(&s), song([SongAction::RepeatClip(1), SongAction::RemoveClip(1)]));
         choose(&mut s, 0);
@@ -229,7 +235,7 @@ mod tests {
         assert_eq!(names(&s), ["a", "b"]);
         let l = s.song_layout(SIZE);
         let name_x = l.grid.x + 4;
-        let row_y = |r: i32| l.grid.y + 14 + 18 + r * 22 + 11;
+        let row_y = |r: i32| l.body_top() + r * 22 + 11;
 
         // The first row moves down only, the last one up only.
         assert!(right_click(&mut s, name_x, row_y(0)));

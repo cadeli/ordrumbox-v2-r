@@ -723,6 +723,7 @@ fn a_moved_clip_takes_the_loop_along_in_one_step() {
         start_measure: 0,
         length_measures: 2.0,
         offset_measures: 0.0,
+        energy: 0.0,
     };
     assert!(e.add_song_clip(None, clip));
     assert!(!e.move_song_clip(None, 0, 0));

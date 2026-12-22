@@ -1,6 +1,6 @@
 //! What a press held on the song panel does: clips moved (the one pressed,
 //! with the others selected beside it), a clip's right edge dragged to
-//! repeat its pattern for longer or shorter, a row moved by its name, and
+//! repeat its pattern for longer or shorter, a hill pulled, a row moved by its name, and
 //! the ruler, a lane or a scroll bar followed. Nothing is edited before the
 //! release, so a drag is one undo step and playback hears only the result.
 
@@ -50,7 +50,7 @@ impl Session {
         // A fraction of a measure counts as the whole one.
         let length = song.length_measures().ceil() as u32;
         let is_dragged =
-            self.live_song_drag().is_some_and(|d| !matches!(d.source, DragSource::Row(_) | DragSource::Lasso { .. }));
+            self.live_song_drag().is_some_and(|d| matches!(d.source, DragSource::Clip { .. } | DragSource::ClipEnd(_)));
         if is_dragged { visible.max(TAIL_MEASURES) } else { TAIL_MEASURES.max(visible.saturating_sub(length)) }
     }
 
@@ -143,7 +143,9 @@ impl Session {
         if let Some(SongDrag { source, is_started: false, .. }) = self.song_panel.drag {
             self.song_panel.drag = None;
             match source {
-                DragSource::Clip { clip, .. } | DragSource::ClipEnd(clip) => self.select_clip(clip),
+                DragSource::Clip { clip, .. } | DragSource::ClipEnd(clip) | DragSource::Hill(clip) => {
+                    self.select_clip(clip);
+                }
                 DragSource::Row(r) => self.show_row_pattern(r),
                 // The press already did what a click on the bare grid does.
                 DragSource::Lasso { .. } => {}
@@ -159,6 +161,7 @@ impl Session {
         // Read while the drag still holds, then let it go.
         let moves = self.song_dragged_clips(&layout, rows.len());
         let resized = self.song_resized_clip(&layout, rows.len());
+        let pulled = self.song_pulled_hill(&layout);
         let row_drop = self.song_row_drop(&layout, &rows);
         self.song_panel.drag = None;
         match source {
@@ -168,6 +171,11 @@ impl Session {
             DragSource::ClipEnd(_) => {
                 if let Some((clip, length)) = resized {
                     self.resize_clip(clip, length);
+                }
+            }
+            DragSource::Hill(_) => {
+                if let Some((clip, energy)) = pulled {
+                    self.set_clip_energy(clip, energy);
                 }
             }
             DragSource::Row(_) => {

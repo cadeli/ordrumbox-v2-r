@@ -2,6 +2,7 @@
 //! length, each one undo step.
 
 use ordrumbox_core::SongClip;
+use ordrumbox_core::song::energy::ENERGY_MAX;
 
 use super::{add_description, follow_content, move_description};
 use crate::editor::Editor;
@@ -63,6 +64,17 @@ impl Editor {
         });
         true
     }
+
+    /// Clip `index` played at `energy`, kept within [`ENERGY_MAX`] either
+    /// way (0: its pattern as written); whether that changed it.
+    pub fn set_song_clip_energy(&mut self, song: Option<usize>, index: usize, energy: f64) -> bool {
+        let Some(s) = self.song_index(song).filter(|_| energy.is_finite()) else { return false };
+        let energy = energy.clamp(-ENERGY_MAX, ENERGY_MAX);
+        let Some(clip) = self.library.songs[s].clips.get(index).filter(|c| c.energy != energy) else { return false };
+        let description = format!("Energy of \"{}\" → {energy}", clip.pattern_id);
+        self.edit_songs(description, None, |songs| songs[s].clips[index].energy = energy);
+        true
+    }
 }
 
 #[cfg(test)]
@@ -71,11 +83,25 @@ mod tests {
     use ordrumbox_core::Library;
 
     fn clip(start_measure: u32, length_measures: f64) -> SongClip {
-        SongClip { pattern_id: "a".into(), start_measure, length_measures, offset_measures: 0.0 }
+        SongClip { pattern_id: "a".into(), start_measure, length_measures, offset_measures: 0.0, energy: 0.0 }
     }
 
     fn spans(editor: &Editor) -> Vec<(u32, f64)> {
         editor.library().songs[0].clips.iter().map(|c| (c.start_measure, c.length_measures)).collect()
+    }
+
+    #[test]
+    fn a_clip_takes_an_energy_and_its_repeat_keeps_it() {
+        let (library, _) = Library::parse(r#"{"songs":[{"name":"s"}],"patterns":[{"name":"a"}]}"#).unwrap();
+        let mut editor = Editor::new(library);
+        editor.add_song_clips(None, &[clip(0, 1.0)]);
+        assert!(editor.set_song_clip_energy(None, 0, 250.0));
+        assert!(!editor.set_song_clip_energy(None, 0, ENERGY_MAX), "what it has");
+        assert!(!editor.set_song_clip_energy(None, 0, f64::NAN) && !editor.set_song_clip_energy(None, 3, 1.0));
+        assert_eq!(editor.repeat_song_clip(0, None).unwrap().energy, ENERGY_MAX);
+        editor.undo();
+        editor.undo();
+        assert_eq!(editor.library().songs[0].clips[0].energy, 0.0);
     }
 
     #[test]

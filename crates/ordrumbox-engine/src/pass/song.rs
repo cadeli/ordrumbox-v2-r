@@ -6,6 +6,7 @@ use std::collections::HashMap;
 
 use ordrumbox_core::automation;
 use ordrumbox_core::pattern::pattern_index;
+use ordrumbox_core::song::energy::shape_hits;
 use ordrumbox_core::song::playing_bpm;
 use ordrumbox_core::{Hit, Hits, Pattern, Rng, Scales, Song, expand_hits};
 use ordrumbox_dsp::SynthPatch;
@@ -23,7 +24,7 @@ use crate::synth_preset::SynthPresets;
 
 /// Hits of a repetition of a clip's pattern, by clip index and repetition,
 /// kept between song passes so a pattern longer than a measure is drawn
-/// once per repetition, and each clip draws its own.
+/// once per repetition, and each clip draws its own, shaped by its energy.
 pub type HitsCache = HashMap<(usize, u64), Hits>;
 
 /// What a song pass is built from.
@@ -122,7 +123,10 @@ pub fn build_song_pass_at(
             let pattern = &context.patterns[p];
             let flat = cache.entry((source.clip_index, source.loop_index)).or_insert_with(|| {
                 let pattern = song_notes::lane_pattern(&song.automations, pattern);
-                expand_hits(&pattern, u32::try_from(source.loop_index).unwrap_or(u32::MAX), rng, context.scales)
+                let pass = u32::try_from(source.loop_index).unwrap_or(u32::MAX);
+                let mut hits = expand_hits(&pattern, pass, rng, context.scales);
+                shape_hits(&mut hits, &pattern, song.clips[source.clip_index].energy);
+                hits
             });
             let Some(notes) = u32::try_from(source.local_tick).ok().and_then(|s| flat.get(&s)) else { continue };
             shared.push_events(p, notes, t, rng, (&mut events, &mut patches));

@@ -522,6 +522,29 @@ mod tests {
     }
 
     #[test]
+    fn a_clip_plays_its_pattern_at_its_energy() {
+        let (library, _) = Library::parse(
+            r#"{"patterns":[{"id":"a","name":"a","tracks":[
+                {"name":"KICK","notes":[{"beat":0,"velocity":0.5},{"beat":1,"step":2,"velocity":0.5}]}]}],
+              "songs":[{"name":"s","bpm":120,"clips":[{"pattern":"a"},{"pattern":"a","startMeasure":1,"energy":-100},
+                {"pattern":"a","startMeasure":2,"energy":100}]}]}"#,
+        )
+        .unwrap();
+        let bank = one_sample_bank(Some(100.0));
+        let sounds = vec![vec![TrackSound::Sample(0)]];
+        let (scales, synths) = (Scales::default(), SynthPresets::default());
+        let context = SongContext { patterns: &library.patterns, ..song_context(&bank, &sounds, &scales, &synths) };
+        let velocities = |measure: u64| -> Vec<f32> {
+            let cache = &mut HitsCache::new();
+            let pass = build_song_pass(&library.songs[0], measure, &mut Rng::new(1), cache, context);
+            pass.events.iter().map(|e| e.velocity).collect()
+        };
+        assert_eq!(velocities(0), [0.5, 0.5], "as written");
+        assert_eq!(velocities(1), [0.25], "softer, the kick off the beat gone");
+        assert_eq!(velocities(2), [0.8, 0.8], "louder");
+    }
+
+    #[test]
     fn song_pass_layers_the_clips_of_each_measure() {
         let (library, _) = Library::parse(
             r#"{"patterns":[

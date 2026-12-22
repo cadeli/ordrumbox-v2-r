@@ -144,6 +144,7 @@ const LINES: &[Line] = &[
     K(Written("click / right-click"), "the ruler: aim the cursor; a pattern, row, clip, the grid: menu"),
     K(Written("double-click"), "an empty cell: add the row's pattern there; a clip: open its pattern (pattern mode)"),
     K(Written("drag a clip"), "move it (with the others selected); its right edge: repeat it longer"),
+    K(Written("drag a hill"), "up: its clip plays louder and busier; down: softer and calmer"),
     K(Written("Shift+click, Ctrl+A"), "select more clips, all of them     Esc  select none, then leave"),
     K(Written("Delete, Ctrl+D"), "remove, repeat the clips selected"),
     K(

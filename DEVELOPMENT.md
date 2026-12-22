@@ -1538,3 +1538,9 @@ The track editor has a Chords tab: a wheel of the chords of the pattern's key (`
 `chord_view.rs`, `session_chords.rs`). `Editor::add_chord` takes a `Voicing`, the pitches and the length to write, which a
 `Chord` of the menus gives too (one step long, as before), and `Controller::preview_notes` sounds several notes in one
 pass. The main tabs are as wide as their labels ask. No snapshot changed.
+
+The song panel has energy hills over its ruler (`song_view/hills.rs`, `session_song_hills.rs`). `SongClip::energy`, -100 to
+100, is applied when a clip is expanded (`shape_hits`, `ordrumbox-core/src/song/energy.rs`): the notes' strength, the hits
+dropped or added, always the same ones, for it draws nothing from the generator of the pass. A calm clip also lowers the
+high EQ band of its tracks (`pass/song_strips.rs`). At 0, the default and never written to a file, a clip plays as before:
+no snapshot changed.

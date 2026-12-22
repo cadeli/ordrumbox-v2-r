@@ -3,14 +3,18 @@
 //! automation lanes (silent where its pattern's mute and solo, or the
 //! lanes, say so; at a volume lane's level, in decibels). A value that changes inside the pass is set tick by
 //! tick (as its LFO), so a mute cuts the sound at its step, tails included,
-//! and a drawn level glides.
+//! and a drawn level glides. A clip calmer than written darkens what it plays.
 
 use ordrumbox_core::automation::{AutomationTarget, is_silent, lanes_value_at_position, volume_gain};
+use ordrumbox_core::song::energy::ENERGY_MAX;
 use ordrumbox_core::{Pattern, Song, Track};
 use ordrumbox_dsp::StripSettings;
 
 use super::strip_levels::{set_levels, set_per_tick};
 use crate::strip_settings::{StripLfo, strip_lfo, strip_settings, unmuted_volume};
+
+/// What the calmest clip adds to the high shelf of its tracks' equalizers, dB.
+const CALM_HIGH_DB: f64 = -10.0;
 
 /// The ticks a pass spans, and its tempo.
 #[derive(Debug, Clone, Copy)]
@@ -33,6 +37,7 @@ pub(super) fn settings_and_lfos(
     let tick_count = if song.automations.is_empty() { 1 } else { span.ticks };
     let positions: Vec<f64> =
         (0..tick_count).map(|tick| song.automation_position_at(span.first_tick + u64::from(tick))).collect();
+    let energies = pattern_energies(song, patterns, span);
     let mut settings = Vec::with_capacity(strips.len());
     let mut lfos = Vec::new();
     for (i, &(p, t)) in strips.iter().enumerate() {
@@ -50,12 +55,31 @@ pub(super) fn settings_and_lfos(
         if !song.automations.is_empty() {
             set_lanes(song, &track.name, &positions, &mut strip, &mut lfo);
         }
+        strip.eq_high_db = (strip.eq_high_db + calm_high_db(&energies, patterns, &track.name))
+            .clamp(StripSettings::MIN.eq_high_db, StripSettings::MAX.eq_high_db);
         settings.push(strip);
         if !lfo.is_empty() {
             lfos.push(lfo);
         }
     }
     (settings, lfos)
+}
+
+/// The patterns `song` plays at the start and at the end of `span`, each
+/// with the energy of its clip.
+fn pattern_energies(song: &Song, patterns: &[Pattern], span: Span) -> Vec<(usize, f64)> {
+    let last_tick = span.first_tick + u64::from(span.ticks.saturating_sub(1));
+    let clips = [span.first_tick, last_tick].into_iter().flat_map(|tick| song.active_clips_at(patterns, tick));
+    clips.map(|clip| (clip.pattern_index, song.clips[clip.clip_index].energy)).collect()
+}
+
+/// What the clips that play a track named `instrument` take off its highs,
+/// dB: the most intense of them decides, so a calm clip never darkens what
+/// one over it plays as written.
+fn calm_high_db(energies: &[(usize, f64)], patterns: &[Pattern], instrument: &str) -> f32 {
+    let plays = |&&(p, _): &&(usize, f64)| patterns[p].tracks.iter().any(|track| track.name == instrument);
+    let energy = energies.iter().filter(plays).map(|&(_, energy)| energy).max_by(f64::total_cmp);
+    (CALM_HIGH_DB * (-energy.unwrap_or(0.0) / ENERGY_MAX).clamp(0.0, 1.0)) as f32
 }
 
 /// The volume the song sets track `t` of `tracks` to at each of
@@ -138,6 +162,26 @@ mod tests {
         let (settings, lfos) = settings_and_lfos(song, patterns, &strips, span(1));
         assert_eq!((settings[0].volume, settings[1].volume), (0.0, 1.0));
         assert!(lfos.is_empty());
+    }
+
+    #[test]
+    fn a_calm_clip_darkens_what_only_it_plays() {
+        let (library, _) = Library::parse(
+            r#"{"patterns":[{"id":"a","name":"a","tracks":[{"name":"KICK","eqHighDb":-6},{"name":"HAT"}]},
+                {"id":"b","name":"b","tracks":[{"name":"HAT"}]}],
+                "songs":[{"name":"s","clips":[{"pattern":"a","startMeasure":0,"measureCount":2,"energy":-100},
+                {"pattern":"b","startMeasure":1,"measureCount":2},{"pattern":"a","startMeasure":2,"energy":100}]}]}"#,
+        )
+        .unwrap();
+        let ticks = TICK * 4;
+        let highs = |measure: u64| {
+            let span = Span { first_tick: measure * u64::from(ticks), ticks, bpm: 120.0 };
+            let (settings, _) = settings_and_lfos(&library.songs[0], &library.patterns, &[(0, 0), (0, 1)], span);
+            [settings[0].eq_high_db, settings[1].eq_high_db]
+        };
+        assert_eq!(highs(0), [-12.0, -10.0], "kept within the equalizer's range");
+        assert_eq!(highs(1), [-12.0, 0.0], "the clip over it plays the hat as written");
+        assert_eq!(highs(2), [-6.0, 0.0], "an intense clip leaves the timbre");
     }
 
     #[test]

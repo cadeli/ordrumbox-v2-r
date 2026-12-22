@@ -103,9 +103,11 @@ pub(super) fn clip_json(library: &Library, clip: &SongClip) -> Value {
         ("startMeasure", Value::from(clip.start_measure)),
         ("measureCount", Value::from(clip.length_measures)),
     ];
-    // As in the files: only a clip that starts inside its pattern says where.
+    // As in the files: only a clip that starts inside its pattern says where,
+    // only one played harder or softer than written how much.
     let offset = (clip.offset_measures > 0.0).then(|| ("offsetMeasures", Value::from(clip.offset_measures)));
-    object(fields.into_iter().chain(offset))
+    let energy = (clip.energy != 0.0).then(|| ("energy", Value::from(clip.energy)));
+    object(fields.into_iter().chain(offset).chain(energy))
 }
 
 /// The catalog's instruments as a tool lists them: id, drum or not, default pan.

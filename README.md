@@ -270,6 +270,12 @@ that play: 1–9 (mute, Shift: solo) and Q–P (hear a track) are read by their 
   Each row has **M** and **S** beside its name, to mute or solo it in this song (saved with
   it, and heard in its exports). Clips of a row that lie over each other are marked red
   where they do. The track editor is folded in the song panel until **F2** shows it.
+- **The energy hills**, over the song panel's ruler: one hill per clip, as high as the clip
+  is intense. Pull a hill **up** and that part plays louder, with light hits added between
+  the others; pull it **down** and it plays softer and darker, its weakest hits gone. Only
+  that part of the song changes, never the pattern, in playback and in the song's WAV exports; a hill
+  not touched plays as written. A click on a hill selects its clip; a **right-click** picks an energy, from
+  **Wildest** to **Calmest**, or **As written** again.
 - **Song panel clicks**: the left button acts, a **right-click** opens the menu of what is
   under it. A **double-click** on an empty cell adds the row's pattern there (a single click
   only selects nothing). A click on a clip selects it, **Shift + click** adds it to the

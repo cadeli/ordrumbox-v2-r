@@ -21,7 +21,7 @@ pub(super) struct Page {
     pub(super) song_measures: u32,
     pub(super) body_w: i32,
     body_h: i32,
-    cursor_measure: f64,
+    pub(super) cursor_measure: f64,
 }
 
 impl Page {
@@ -73,6 +73,7 @@ pub fn draw(canvas: &mut Canvas, view: &SongView, layout: &SongLayout) {
     let meta = format!("{}  {measures}  plays at {bpm} BPM", song.name);
     canvas.text(title, g.y, &fit(&meta, g.right() - title, s), s, theme::text());
     let page = Page::new(view, layout, total);
+    super::hills::draw(canvas, view, layout, &page);
     super::ruler::draw(canvas, view, layout, &page);
     super::row_names::draw(canvas, view, layout, &page);
     super::automation::draw_lanes(canvas, song, layout, view, &page.within_song(layout));

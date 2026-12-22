@@ -52,7 +52,7 @@ menu_action_from! {
 
 /// An action of a song panel menu: a pattern of the list, a clip, a row's
 /// name, the bare grid.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum SongAction {
     /// Pattern `pattern_id` added to the song at `measure` (0-based).
     Add {
@@ -68,6 +68,11 @@ pub enum SongAction {
     MoveRowDown(usize),
     /// Every clip of the pattern of this id removed: its row.
     RemoveRow(String),
+    /// Clip `clip` played at `energy`.
+    ClipEnergy {
+        clip: usize,
+        energy: f64,
+    },
     /// Clip `clip` cut in two at `measure`.
     SplitClip {
         clip: usize,

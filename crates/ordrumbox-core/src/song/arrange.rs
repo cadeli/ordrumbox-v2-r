@@ -137,6 +137,7 @@ mod tests {
                 start_measure,
                 length_measures,
                 offset_measures: 0.0,
+                energy: 0.0,
             })
             .collect();
         song
