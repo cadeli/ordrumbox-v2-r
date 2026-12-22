@@ -96,7 +96,7 @@ piano roll. Drag a note to move it in time or to another track; drag from an emp
 a zone. The notes stacked on one step (a chord) share its cell side by side, each clicked
 on its own, and a step's right-click menu adds a chord. A click anywhere on a track's row (its
 name, boxes, volume slider, VU stripe or steps) makes it the track you edit, framed and shaded
-from end to end. A track's right-click menu (on its name, its boxes or around its volume slider, whose own menu types a value) sets its **Steps per beat** (triplets, 16ths…) and its **Loop length** without leaving the grid. A note that locks the filter, the reverb or the delay wears a white mark on top of its cell, in the left, middle or right third. A zone, here and in the piano roll,
+from end to end. The list at the top of the track editor chooses it too (in song mode, among the tracks of the whole song), and tells the sound each one plays. A track's right-click menu (on its name, its boxes or around its volume slider, whose own menu types a value) sets its **Steps per beat** (triplets, 16ths…) and its **Loop length** without leaving the grid. A note that locks the filter, the reverb or the delay wears a white mark on top of its cell, in the left, middle or right third. A zone, here and in the piano roll,
 has a move icon on its top left corner (drag it to move its notes) and an icon on each edge
 (drag it to resize the selection). When the tracks do not all fit, a scroll bar at the right
 (or the wheel) scrolls them. The lane under the rows names the track it shows. The bar beside **+ NEW TRACK** scrolls

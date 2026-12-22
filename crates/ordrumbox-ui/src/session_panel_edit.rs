@@ -262,7 +262,7 @@ impl Session {
 
     /// `value`, chosen in select `id`, as a `T`. The select offers only such
     /// values: one that does not read is said, and changes nothing.
-    fn offered<T: std::str::FromStr<Err: std::fmt::Display>>(&mut self, id: Id, value: &str) -> Option<T> {
+    pub(super) fn offered<T: std::str::FromStr<Err: std::fmt::Display>>(&mut self, id: Id, value: &str) -> Option<T> {
         // The error is said: `ok` only drops what is said.
         value.parse().map_err(|e| self.message = format!("{}: {value}: {e}", history_label(id))).ok()
     }
@@ -298,6 +298,7 @@ impl Session {
                     self.set_length(beats);
                 }
             }
+            Id::TrackList => self.set_edited_track(value),
             Id::RollTrack => {
                 if let Some(t) = self.offered(id, value) {
                     self.select_roll_track(t);

@@ -64,7 +64,7 @@ fn view(track: &Track) -> TrackView<'_> {
     TrackView {
         shape: Shape::default(),
         track,
-        title: "Track: KICK - real/kick".into(),
+        tracks: Choice::select(vec!["KICK".into(), "BASS".into()], &track.name),
         sample: Some(SampleBar {
             info: "C4 - 210 ms - -0.3 dB".into(),
             envelope: vec![0.5; 8],

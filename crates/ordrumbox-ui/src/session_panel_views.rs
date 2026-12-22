@@ -42,9 +42,14 @@ impl Session {
     /// What track `t` plays: what the player assigned it, else its first
     /// pick (from no sample before the kits are loaded).
     pub(super) fn track_sound(&self, t: usize) -> TrackSound {
-        let Some(track) = self.track(t) else { return TrackSound::None };
+        self.track_sound_in(self.pattern_index, t)
+    }
+
+    /// What track `t` of pattern `p` plays, as [`Session::track_sound`].
+    fn track_sound_in(&self, p: usize, t: usize) -> TrackSound {
+        let Some(track) = self.track_in(p, t) else { return TrackSound::None };
         if let Some(c) = self.playback.controller() {
-            return c.track_sound(self.editor.library(), self.pattern_index, t);
+            return c.track_sound(self.editor.library(), p, t);
         }
         let no_samples = SampleBank::default();
         let bank = self.render.as_ref().map_or(&no_samples, |render| &*render.bank);
@@ -57,11 +62,16 @@ impl Session {
         self.playback.controller().map(|c| &**c.bank()).or_else(|| self.render.as_ref().map(|r| &*r.bank))
     }
 
-    /// What track `t` plays, before it is worded; `None` when that is not
-    /// known (no such track, a sample the bank does not hold).
-    fn track_sounding(&self, t: usize) -> Option<Sounding> {
-        let track = self.track(t)?;
-        Some(match self.track_sound(t) {
+    /// Track `t` of pattern `p`.
+    fn track_in(&self, p: usize, t: usize) -> Option<&Track> {
+        self.editor.library().patterns.get(p)?.tracks.get(t)
+    }
+
+    /// What track `t` of pattern `p` plays, before it is worded; `None` when
+    /// that is not known (no such track, a sample the bank does not hold).
+    fn track_sounding(&self, p: usize, t: usize) -> Option<Sounding> {
+        let track = self.track_in(p, t)?;
+        Some(match self.track_sound_in(p, t) {
             TrackSound::Sample(i) => {
                 let sample = &self.shown_bank()?.get(i)?.sample;
                 // A sample picked for want of the track's own instrument says so.
@@ -81,7 +91,7 @@ impl Session {
     /// (`kit/file`, after `for CONGAS:` when it stands in for the track's
     /// instrument), its synth preset, or that it has none.
     pub(super) fn track_sound_label(&self, t: usize) -> String {
-        match self.track_sounding(t) {
+        match self.track_sounding(self.pattern_index, t) {
             None => String::new(),
             Some(Sounding::Sample { path, wanted: Some(wanted) }) => format!("for {wanted}: {path}"),
             Some(Sounding::Sample { path, wanted: None }) => path,
@@ -91,11 +101,27 @@ impl Session {
         }
     }
 
+    /// Track `t` of pattern `p` in the track editor's list: its name, then
+    /// what it plays, `KICK - matt/KICK` or `BASS - synth sub`.
+    pub(super) fn track_with_sound(&self, p: usize, t: usize) -> String {
+        let name = self.track_in(p, t).map_or("", |track| track.name.as_str());
+        let sound = match self.track_sounding(p, t) {
+            None => return name.to_owned(),
+            Some(Sounding::Sample { path, .. }) => {
+                let SoundLabel { source, name } = SoundLabel::sample(&path);
+                format!("{source}/{name}")
+            }
+            Some(Sounding::Synth(key)) => format!("synth {}", key.unwrap_or_default()),
+            Some(Sounding::Nothing) => "no sound".to_owned(),
+        };
+        format!("{name} - {sound}")
+    }
+
     /// What the grid shows under track `t`'s name: where its sound comes
     /// from (its kit, `synth`) above the sound's own name (the sample's file
     /// without its extension, the preset).
     pub(super) fn track_sound_lines(&self, t: usize) -> SoundLabel {
-        match self.track_sounding(t) {
+        match self.track_sounding(self.pattern_index, t) {
             None => SoundLabel::default(),
             Some(Sounding::Sample { path, wanted }) => {
                 let sample = SoundLabel::sample(&path);
@@ -174,17 +200,14 @@ impl Session {
         let path = self.track_sample_path(t);
         let place = path.as_deref().and_then(|p| find_path(self.kits.kits(), p));
         let kit_sample = place.and_then(|(k, i)| self.kits.sample(k, i));
-        let kit_name = place.and_then(|(k, _)| self.kits.kits().get(k)).map(|k| k.name.as_str());
-
-        let title = self.track_title(t, track, kit_sample.zip(kit_name));
         let (decay, shape, sample) = self.sample_bar(track, path.as_deref(), kit_sample);
         let (instruments, current_id) = self.instrument_choice(track, kit_sample);
 
         let sidechains = self.sidechain_choice(track);
 
         // Samples of that instrument: the current kit's first.
-        let samples =
-            self.sample_choice(track, &current_id, &path.or_else(|| track.sample_path.clone()).unwrap_or_default());
+        let current_path = path.or_else(|| track.sample_path.clone()).unwrap_or_default();
+        let samples = self.sample_choice(track, &current_id, &current_path);
 
         let synths = self.synth_choice(t);
         let front_panel = self.front_panel_view(t, &current_id);
@@ -196,7 +219,7 @@ impl Session {
         let pattern_groove_amount = self.pattern().map_or(0.0, |p| p.groove_amount);
         Some(TrackView {
             track,
-            title,
+            tracks: self.track_choice(t),
             sample,
             decay,
             shape,
@@ -210,17 +233,6 @@ impl Session {
             compose,
             front_panel,
         })
-    }
-
-    /// The track editor's title: the track's name and what it plays, its
-    /// synth preset or its sample (with its kit's name, `kit_sample`).
-    fn track_title(&self, t: usize, track: &Track, kit_sample: Option<(&KitSample, &str)>) -> String {
-        let sound_name = if track.use_synth {
-            self.shown_preset(t)
-        } else {
-            kit_sample.map(|(sample, kit_name)| format!("{kit_name}/{}", sample.shown_name()))
-        };
-        format!("Track: {}{}", track.name, sound_name.map(|n| format!(" - {n}")).unwrap_or_default())
     }
 
     /// The sample bar of the sample at `path`: its decay end (0 without a

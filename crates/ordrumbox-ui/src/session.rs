@@ -279,6 +279,8 @@ mod session_text_entry;
 mod session_toast;
 #[path = "session_tooltip.rs"]
 mod session_tooltip;
+#[path = "session_track_list.rs"]
+mod session_track_list;
 #[path = "session_transport.rs"]
 mod session_transport;
 #[path = "session_tries.rs"]

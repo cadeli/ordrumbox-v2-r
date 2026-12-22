@@ -98,8 +98,8 @@ impl Choice {
 #[derive(Debug, Clone)]
 pub struct TrackView<'a> {
     pub track: &'a Track,
-    /// `Track: NAME - kit/sample`.
-    pub title: String,
+    /// The tracks to edit instead, each with its sound, this one selected.
+    pub tracks: Choice,
     pub sample: Option<SampleBar>,
     /// The sample's decay (0 without one).
     pub decay: f64,

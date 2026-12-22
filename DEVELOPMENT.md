@@ -1529,3 +1529,7 @@ divided by the mean power of both ears, so a track ahead is its own sound, only 
 are drawn wider than life, to be heard in a full mix (`WIDER`, `DEEPER`, `WALL_GAIN`). No recorded response is shipped. It costs about 0.25 % of a core a track (release, 44.1 kHz), and nothing while off. What a track sends to the
 reverb is taken before it, what it sends to the echo after it. The renders follow the setting (`RenderSetup::is_binaural`);
 `--binaural` does in the `render` example. Off, the default, everything sounds as before: no snapshot changed.
+
+The track editor's title is the list of tracks (`session_track_list.rs`), each line with the sound it plays, only told. In
+pattern mode it holds the pattern's tracks by index, in song mode `song_instruments` by name; one the pattern shown lacks
+shows the first pattern along the song that has it, pinned as a double-click on a clip does. No snapshot changed.

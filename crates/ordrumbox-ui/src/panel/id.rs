@@ -79,6 +79,9 @@ impl Step {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Id {
     // Track editor.
+    /// Its title band's list: the track it edits, among the pattern's (the
+    /// song's, in song mode).
+    TrackList,
     /// A main tab of the track editor.
     Tab(EditorTab),
     /// An effect's on / off button: index `i` of `editors::FX_DEFS`.

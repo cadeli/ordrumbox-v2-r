@@ -43,6 +43,8 @@ const TAB_BAR_GAP: i32 = 6;
 /// How far a card reaches above its first row (at scale 1); on each side,
 /// out of the column, it reaches its padding (`CARD_PAD`).
 const CARD_TOP_PAD: i32 = 3;
+/// Height of the list in the sound card's title band (at scale 1).
+const TRACK_LIST_H: i32 = 12;
 /// The gap under a group's card, before the next (at scale 1).
 const GROUP_GAP: i32 = 6;
 /// Width of a cartridge's LED, and of a screen's arrow (at scale 1).
@@ -293,7 +295,7 @@ pub(super) fn default_of(key: &str, min: f64) -> f64 {
 }
 
 /// The track editor's widgets, on a card in the hardware look: the sound
-/// card (its title band names the track; the sample bar, the knob bar), then
+/// card (its title band holds the list of tracks; the sample bar, the knob bar), then
 /// the main tab bar on the metal, and the tab's rows straight on the metal.
 #[derive(Debug)]
 pub struct TrackEditor {
@@ -307,11 +309,23 @@ pub struct TrackEditor {
 /// A card of the track editor from `top` to `bottom` across the column
 /// `area`, `title` in its band; where its rows start.
 fn card(items: &mut Vec<Item>, area: Rect, (top, bottom): (i32, i32), title: &str, s: Scale) -> i32 {
-    let rect = Rect::new(area.x - CARD_PAD * s, top, area.w + 2 * CARD_PAD * s, bottom - top);
-    items.push(Item::new(None, rect, Kind::Card));
+    items.push(card_frame(area, (top, bottom), s));
     let title_y = card_title_y(top, s);
     items.push(Item::text(area.x, title_y, fit(title, area.w, s), theme::text(), s));
     card_content_top(top, s)
+}
+
+/// The frame of a card from `top` to `bottom` round the column `area`.
+fn card_frame(area: Rect, (top, bottom): (i32, i32), s: Scale) -> Item {
+    let rect = Rect::new(area.x - CARD_PAD * s, top, area.w + 2 * CARD_PAD * s, bottom - top);
+    Item::new(None, rect, Kind::Card)
+}
+
+/// The list of tracks in the title band of the sound card, whose top is
+/// `top`: the track edited, with its sound.
+fn track_list(view: &TrackView, area: Rect, top: i32, s: Scale) -> Item {
+    let rect = Rect::new(area.x, top + s.px(), area.w, TRACK_LIST_H * s);
+    Item::new(Some(Id::TrackList), rect, view.tracks.kind())
 }
 
 /// The sound card's rows in `area`: the sample bar (its analysis, its
@@ -369,7 +383,8 @@ pub fn track_editor(view: &TrackView, state: &EditorState, area: Rect, scale: Sc
     let mut rows = Rows { x: area.x, w: area.w, y: card_content_top(sound_top, s), scale: s, items: Vec::new() };
 
     sound_card(&mut rows, view, area);
-    card(&mut cards, area, (sound_top, rows.y + 2 * s), &view.title, s);
+    cards.push(card_frame(area, (sound_top, rows.y + 2 * s), s));
+    cards.push(track_list(view, area, sound_top, s));
 
     // The main tabs on the metal, as wide as the cards.
     rows.y += TAB_BAR_GAP * s;

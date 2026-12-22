@@ -91,6 +91,9 @@ pub fn help(id: Id) -> Option<Help> {
         },
         Id::AutoAssign => ["Auto sample", "the kit picks the sample from the track's name"],
         Id::Instrument => ["Instrument", "the kind of sound the track asks the kit for (a click: by category)"],
+        Id::TrackList => {
+            ["Track", "the track edited, and what it plays: the pattern's tracks, or the whole song's in song mode"]
+        }
         Id::Sample => ["Sample", "the audio file the track plays"],
         Id::Synth => ["Synth preset", "the soft-synth sound the track plays instead of a sample"],
         Id::SynthCards => ["Cards", "fold a card down to its head (►), or unfold it (▼); kept for next time"],
