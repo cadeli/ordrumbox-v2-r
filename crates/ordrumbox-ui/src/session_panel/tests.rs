@@ -187,7 +187,7 @@ fn every_track_editor_tab_fits_the_smallest_window() {
                 assert!(r.right() <= strip.right(), "scale {scale}: {r:?}");
             }
         }
-        let c = view::header_controls(scale);
+        let c = view::header_controls(width, scale);
         let right = |r: panel::Rect| r.right();
         assert!(right(c.track_editor) <= width && right(c.note_editor) <= width, "scale {scale}");
     }
@@ -198,7 +198,7 @@ fn every_track_editor_tab_fits_the_smallest_window() {
 #[test]
 fn the_mode_switch_goes_between_the_pattern_and_the_song() {
     let mut s = session();
-    let c = view::header_controls(Scale::ONE);
+    let c = view::header_controls(SIZE.0, Scale::ONE);
     let lit = |s: &Session| {
         let items = s.panel_layout(SIZE.0, SIZE.1, SIZE.2).items;
         [PlayMode::Pattern, PlayMode::Song].map(|mode| {
@@ -234,7 +234,7 @@ fn the_mode_switch_goes_between_the_pattern_and_the_song() {
 #[test]
 fn the_song_view_button_shows_the_panel_without_choosing_the_mode() {
     let mut s = session();
-    let c = view::header_controls(Scale::ONE);
+    let c = view::header_controls(SIZE.0, Scale::ONE);
     let (_, song) = ViewButton::ALL.into_iter().zip(c.views).find(|(button, _)| *button == ViewButton::Song).unwrap();
     let lit = |s: &Session| {
         let items = s.panel_layout(SIZE.0, SIZE.1, SIZE.2).items;
@@ -255,7 +255,7 @@ fn the_song_view_button_shows_the_panel_without_choosing_the_mode() {
 fn the_track_and_note_buttons_fold_their_panels_from_every_view() {
     use crate::menu::Command;
     let mut s = session();
-    let c = view::header_controls(Scale::ONE);
+    let c = view::header_controls(SIZE.0, Scale::ONE);
     let lit = |s: &Session| {
         let items = s.panel_layout(SIZE.0, SIZE.1, SIZE.2).items;
         [(Command::TrackEditor, c.track_editor), (Command::NoteEditor, c.note_editor)].map(|(command, rect)| {
@@ -301,7 +301,7 @@ fn the_track_and_note_buttons_fold_their_panels_from_every_view() {
 #[test]
 fn the_tempo_knob_is_the_songs_in_song_mode_else_the_sessions() {
     let mut s = session();
-    let (x, y) = view::header_controls(Scale::ONE).bpm.center();
+    let (x, y) = view::header_controls(SIZE.0, Scale::ONE).bpm.center();
     s.show_mode(PlayMode::Song);
     s.run(crate::menu::Command::NewSong);
     *s.chrome.widgets.entry_mut().unwrap().text_mut().unwrap() = "verse".into();
@@ -325,7 +325,7 @@ fn the_tempo_knob_is_the_songs_in_song_mode_else_the_sessions() {
 #[test]
 fn header_controls_set_tempo_length_and_generation() {
     let mut s = session();
-    let c = view::header_controls(Scale::ONE);
+    let c = view::header_controls(SIZE.0, Scale::ONE);
     // The tempo knob: the wheel steps it, a typed number sets it (its
     // right-click menu's "Type a value...").
     let (x, y) = c.bpm.center();
@@ -357,7 +357,7 @@ fn header_controls_set_tempo_length_and_generation() {
 #[test]
 fn the_header_cards_run_the_pattern_commands_and_set_its_key_and_scale() {
     let mut s = session();
-    let c = view::header_controls(Scale::ONE);
+    let c = view::header_controls(SIZE.0, Scale::ONE);
     // NEW, then DUP: two patterns more, the copy shown.
     let [.., new, dup, _] = c.pattern_buttons;
     click(&mut s, new.center().0, new.center().1);

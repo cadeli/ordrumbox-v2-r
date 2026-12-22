@@ -65,7 +65,7 @@ impl Shown {
 /// grid without the track editor, the grid and its note editor) and a footer
 /// of one status line.
 pub fn min_window_size(scale: Scale, shown: Shown) -> (i32, i32) {
-    let header = super::header::header_controls(scale).width(scale);
+    let header = super::header::header_controls(0, scale).width(scale);
     let width = header.max(super::live_bar::live_bar(0, 0, scale).width(scale)).max(EDITORS_WIDTH * scale);
     // `Body::new` places the editors' bottom at a fixed distance above the
     // window's bottom edge: at a height of 0 it is minus that distance.

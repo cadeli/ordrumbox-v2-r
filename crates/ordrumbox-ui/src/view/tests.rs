@@ -62,7 +62,7 @@ fn every_trigger_has_one_button_in_the_live_bar() {
 fn every_view_has_a_button_of_its_own() {
     for quarters in 4..=Scale::MAX.quarters() {
         let scale = Scale::from_quarters(quarters);
-        let c = header_controls(scale);
+        let c = header_controls(0, scale);
         for (button, rect) in ViewButton::ALL.into_iter().zip(c.views) {
             assert!(rect.w > 0 && rect.h > 0, "scale {scale}: {button:?} has no button");
         }
@@ -73,8 +73,8 @@ fn every_view_has_a_button_of_its_own() {
 fn the_header_cards_are_apart_on_the_metal_and_hold_their_controls() {
     for quarters in 4..=Scale::MAX.quarters() {
         let scale = Scale::from_quarters(quarters);
-        let c = header_controls(scale);
         let (width, _) = min_window_size(scale, Shown::all());
+        let c = header_controls(width, scale);
         assert!(c.metal.x >= margin(scale), "scale {scale}: the margin");
         assert!(c.metal.right() <= width, "scale {scale}: the window's edge");
         assert!(c.metal.y >= menu::bar_height(scale), "scale {scale}: the menu bar");
@@ -161,12 +161,29 @@ fn the_live_bar_sits_between_the_footer_bands_and_the_info_line_and_holds_its_co
 }
 
 #[test]
-fn the_logo_sits_small_on_the_metal_before_the_play_card() {
+fn the_header_fills_the_window_up_to_the_right_margin() {
     for quarters in 4..=Scale::MAX.quarters() {
         let scale = Scale::from_quarters(quarters);
-        let c = header_controls(scale);
+        let (smallest, _) = min_window_size(scale, Shown::all());
+        for width in [smallest, smallest + 1, 2 * smallest] {
+            let c = header_controls(width, scale);
+            assert_eq!(c.width(scale), width, "scale {scale}: no empty metal at the right");
+            assert!(c.spectrum(scale).right() < c.card(HeaderCard::Kit).x, "scale {scale}: the spectrum in its card");
+        }
+        let narrow = header_controls(0, scale);
+        assert_eq!(header_controls(narrow.width(scale) - 1, scale), narrow, "scale {scale}: never narrower");
+    }
+}
+
+#[test]
+fn the_logo_sits_on_the_metal_before_the_play_card_which_starts_with_the_grid() {
+    for quarters in 4..=Scale::MAX.quarters() {
+        let scale = Scale::from_quarters(quarters);
+        let c = header_controls(0, scale);
         let (logo, play) = (c.logo, c.card(HeaderCard::Transport));
         assert!(logo.x >= c.metal.x && logo.right() < play.x, "{scale}: on the metal, left of PLAY");
+        let (_, _, grid_left) = super::layout::grid_columns(margin(scale), scale);
+        assert_eq!(play.x, grid_left, "{scale}: PLAY over the grid's first step");
         assert!(logo.y >= play.y && logo.bottom() <= play.bottom(), "{scale}: within the card's height");
         assert!(logo.h <= play.h / 2, "{scale}: discreet, at most half the card's height");
         assert_eq!(logo.w, crate::image::LOGO.width_for(logo.h), "{scale}: its aspect kept");

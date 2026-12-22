@@ -317,6 +317,12 @@ flat; no snapshot changed:
   rail with a flat cap. An active view, mode or tab button is underlined in `ACCENT` on the highlight colour (was
   framed); the others show their label muted.
 
+The header fills the window's width, with the track editor or without; no snapshot changed. `header_controls` takes
+the window's width and gives what the other cards leave to the spectrum's, `SPECTRUM_MIN_W` (was `SPECTRUM_W`) at
+least, so the VIEW card ends at the right margin and no control moves when the track editor is shown or folded.
+The logo is 29 px high at scale 1 (was 20) and the PLAY card starts at the left edge of the grid's steps
+(`layout::grid_columns`).
+
 The header's spectrum is a compact meter; no snapshot changed:
 
 - `SPECTRUM_W` is 96 at scale 1 (was 512, a shim that kept the header 1 280 px wide), three pixels a band

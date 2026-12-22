@@ -53,7 +53,7 @@ impl Session {
     /// The header of a `width` wide window: its metal, from edge to edge
     /// under the menu bar down to the body, its cards and their controls.
     pub(super) fn header_items(&self, layout: &mut PanelLayout, width: i32, scale: Scale) {
-        let c = view::header_controls(scale);
+        let c = view::header_controls(width, scale);
         let top = crate::menu::bar_height(scale);
         let metal = Rect::new(0, top, width.max(c.width(scale)), crate::frame::body_top(scale) - top);
         layout.items.push(Item::new(None, metal, Kind::Panel).skinned(Skin::Metal));
@@ -162,7 +162,8 @@ impl Session {
 
     /// The spectrum in its card.
     pub(super) fn draw_spectrum(&self, canvas: &mut Canvas, scale: Scale) {
-        self.spectrum.draw(canvas, view::header_controls(scale).spectrum(scale), scale);
+        let bars = view::header_controls(canvas.width(), scale).spectrum(scale);
+        self.spectrum.draw(canvas, bars, scale);
     }
 
     /// The pattern (or, in song mode, the song) and kit lists.
@@ -343,7 +344,7 @@ mod tests {
     #[test]
     fn the_song_view_badges_its_cards_and_the_play_card_says_the_mode() {
         let mut s = session();
-        let c = view::header_controls(SIZE.2);
+        let c = view::header_controls(SIZE.0, SIZE.2);
         assert!(s.is_song_view_open() && !s.is_song_mode());
         assert_eq!(band_words(&s, c.card(HeaderCard::Transport)), ["PLAY", "PATT"]);
         assert_eq!(band_words(&s, c.card(HeaderCard::Pattern)), [view::SONG_BADGE]);
@@ -401,7 +402,7 @@ mod tests {
     fn the_badges_fit_their_bands_beside_the_titles() {
         for quarters in 4..=Scale::MAX.quarters() {
             let s = Scale::from_quarters(quarters);
-            let c = view::header_controls(s);
+            let c = view::header_controls(0, s);
             let y_of = |r: Rect| card_title_y(r.y, s);
             let band = |r: Rect| Rect::new(r.x, r.y, r.w, CARD_HEAD * s);
             // The pattern card's left badge in the song view: SONG, alone (the song list).

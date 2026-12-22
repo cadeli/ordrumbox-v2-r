@@ -7,6 +7,7 @@
 //! buttons and lists, then its knobs or spins; it keeps its place and its size
 //! whatever it shows (the song mode, no pattern).
 
+use super::layout::grid_columns;
 use crate::canvas::text_width;
 use crate::frame::{HEADER_CONTROLS_HEIGHT, content_top, margin};
 use crate::image::LOGO;
@@ -28,9 +29,10 @@ pub const SONG_BADGE: &str = "SONG";
 pub const WAITING_BADGE: &str = "NEXT";
 /// The title of the spectrum's card.
 pub const SPECTRUM_TITLE: &str = "SPECTRUM";
-/// The spectrum's card: its bars' width (at scale 1), three pixels a band
-/// (`spectrum_bars.rs`), a compact meter beside the other cards.
-const SPECTRUM_W: i32 = 96;
+/// The spectrum's narrowest bars (at scale 1), three pixels a band
+/// (`spectrum_bars.rs`). Its card takes the width the others leave, so the
+/// header fills the window ([`header_controls`]).
+const SPECTRUM_MIN_W: i32 = 96;
 
 /// A badge's padding round its word, across and down, and the space after
 /// it (at scale 1).
@@ -87,10 +89,9 @@ impl HeaderCard {
 
 /// The space between the metal's edge and the cards (at scale 1).
 pub(super) const METAL_PAD: i32 = 4;
-/// The logo's height and the space after it, before the PLAY card (at
-/// scale 1): small, a signature on the metal rather than a title.
-const LOGO_HEIGHT: i32 = 20;
-const LOGO_GAP: i32 = 8;
+/// The logo's height, before the PLAY card (at scale 1): it fills the room
+/// left of the grid's steps, where that card starts.
+const LOGO_HEIGHT: i32 = 29;
 /// How opaque the logo is drawn (0–255): faded into the metal.
 pub const LOGO_OPACITY: u8 = 150;
 const CARD_GAP: i32 = 6;
@@ -271,14 +272,25 @@ fn band_controls(transport: Rect, s: Scale) -> [Rect; 3] {
     })
 }
 
-/// The header's controls at `scale`.
+/// The header's controls across a `width` wide window at `scale`: the
+/// spectrum's card takes the width to spare, so the last card ends at the
+/// right margin whatever the views under it show. A window too narrow gets
+/// the smallest header ([`HeaderControls::width`]).
 #[must_use]
-pub fn header_controls(scale: Scale) -> HeaderControls {
-    let s = scale;
+pub fn header_controls(width: i32, scale: Scale) -> HeaderControls {
+    let spectrum_w = SPECTRUM_MIN_W * scale;
+    let smallest = lay_out(spectrum_w, scale);
+    let spare = width - smallest.width(scale);
+    if spare > 0 { lay_out(spectrum_w + spare, scale) } else { smallest }
+}
+
+/// The header's controls with spectrum bars `spectrum_w` pixels wide.
+fn lay_out(spectrum_w: i32, s: Scale) -> HeaderControls {
     let top = content_top(s);
     let metal_x = margin(s);
     let logo = logo_rect(metal_x, top, s);
-    let x = logo.right() + LOGO_GAP * s;
+    // The PLAY card starts where the grid's steps do, under it.
+    let (_, _, x) = grid_columns(metal_x, s);
     let mut c = Cards::new(s, x, top + METAL_PAD * s);
 
     c.open();
@@ -296,7 +308,7 @@ pub fn header_controls(scale: Scale) -> HeaderControls {
 
     c.open();
     // The spectrum's bars, drawn under the band.
-    c.end_column(c.x() + SPECTRUM_W * s);
+    c.end_column(c.x() + spectrum_w);
     c.close();
 
     c.open();
