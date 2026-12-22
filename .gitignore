@@ -6,3 +6,6 @@
 /REVIEW*.md
 /REVIEW_ORDER.txt
 /docs/revue-*.md
+
+# UI mockups stay local
+/ui-mockups/
