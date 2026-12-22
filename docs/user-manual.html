@@ -194,7 +194,7 @@ editor and the kit editor shown or hidden as you left them. It is written to <co
 ├─────────────────────────────────────────────┤                │
 │  Note editor (F7, under the grid and roll)  │                │
 ├─────────────────────────────────────────────┴────────────────┤
-│ Live bar: GENERATE · LIVE (ARRANGE in the song view)         │
+│ Live bar: GENERATE · LIVE (ARRANGE in the song view) · TRIES │
 │ Status line: the help of the pointer · song                  │
 └──────────────────────────────────────────────────────────────┘</pre>
 <table>
@@ -514,6 +514,8 @@ empty.</p>
 <tr><td><strong>ASSIGN</strong></td><td>Every track back on Auto sample: the kit's sample its instrument names (<kbd>Shift</kbd>+<kbd>J</kbd>).</td></tr>
 <tr><td><strong>SHUF</strong></td><td>A random sample of the kit on every track (<kbd>Shift</kbd>+<kbd>K</kbd>).</td></tr>
 <tr><td><strong>VIEW</strong></td><td><strong>GRID</strong> <strong>ORBIT</strong> <strong>ROLL</strong> <strong>SYNTH</strong> <strong>MIX</strong> <strong>STAGE</strong> <strong>KIT</strong> <strong>SONG</strong> <strong>TRACK</strong> <strong>NOTE</strong></td><td>The main editor shown (lit), the song panel included; opening it does not change the mode. <strong>KIT</strong> toggles the kit editor. <strong>TRACK</strong> and <strong>NOTE</strong>, in the last column, show or fold the track editor and the note editor, lit while shown, in every view.</td></tr>
+<tr><td rowspan="2"><strong>YOUR TRIES</strong> (the live bar, right of LIVE)</td><td>Seven pictures</td><td>What the pattern was before and after each generation, by its first measure (<a href="#tries">your tries</a>). A click goes back to one; the one shown has a ring.</td></tr>
+<tr><td><strong>KEEP</strong></td><td>Keeps the pattern as it is among them, with a heart; lit, lets it go.</td></tr>
 </table>
 <p>The style list, the scale, the key, the knobs and the VAR slider change no note: they are kept with the pattern and wait for the next click on <strong>♫</strong>, <strong>DRUMS</strong>, <strong>BASS</strong> or <strong>CHORDS</strong> (VAR for the next loop of Evolve and Perform). Only a button writes notes. In the song view the live bar holds <strong>ARRANGE</strong>, after a <strong>SONG</strong> badge like every card that acts on the song, in the place of LIVE: the loop, the view, the exports and the measures (<a href="#song">section 11</a>). In pattern mode GENERATE stays beside it and acts on the pattern selected in the song: a line is generated again without leaving the song view; in song mode its card stays empty.</p>
 
@@ -1339,6 +1341,16 @@ characters in the Cartoon scheme; the line at the top gives the settings of the 
 
 <!-- ───────────────────────────────────────────────────────────── -->
 <h2 id="generation">15. Generation, styles and Evolve</h2>
+
+<h3 id="tries">Your tries: going back to a generation</h3>
+<p>Every generation you ask for (♫, <strong>DRUMS</strong>, <strong>BASS</strong>, <strong>CHORDS</strong>, a new line or random
+notes on a track) leaves the pattern as it was and as it became in the <strong>YOUR TRIES</strong> card. So click <strong>♫</strong>
+as often as you like: the good one is not lost. A click on a picture goes back to it, in one undo step. The pattern keeps its
+name; the tempo follows only when the try has another style, which had brought it.</p>
+<p>There are seven places for each pattern; the oldest try leaves its place to the newest. <strong>KEEP</strong> puts the pattern
+as it is, your own edits included, among them with a heart: no other try takes its place. While the pattern shown is kept, KEEP is lit
+and a click lets it go. A try whose notes come again takes the track settings of now, unless it is kept. The lines Evolve writes as
+it plays are not tries: KEEP holds the one you hear. The tries last until the project or the app is closed.</p>
 
 <h3>Generate, Evolve, Perform</h3>
 <ul>

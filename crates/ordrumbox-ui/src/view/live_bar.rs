@@ -1,12 +1,13 @@
 //! Where the live bar's controls sit: a strip of metal across the window's
-//! foot, right above the info line, as high as the header and holding two
+//! foot, right above the info line, as high as the header and holding three
 //! cards in its look, laid out by the header's [`Cards`]. First the
 //! pattern's generation, in every view: style, ♫, the drum, bass and chord
 //! lines, scale and key, quantize and clear, groove, energy and complexity.
 //! Then, over a pattern, what plays live: Perform's LED before LIVE and
 //! Evolve's at the band's right end, the triggers on two rows, the stutters
 //! after the first, GATE and the variation macro after the second; in the
-//! song view, the arrangement's buttons instead.
+//! song view, the arrangement's buttons instead. Last, the pattern's tries,
+//! on two rows, KEEP in the last place.
 //! The cards keep their place and their size whatever they show.
 
 use super::header::{
@@ -22,6 +23,7 @@ use crate::scale::Scale;
 use crate::song_button::SongButton;
 use crate::theme::{self, Look};
 use ordrumbox_core::{Stutter, Trigger};
+use ordrumbox_logic::tries::TRY_COUNT;
 
 /// The generation card's title.
 const GENERATE_TITLE: &str = "GENERATE";
@@ -37,6 +39,12 @@ pub const EVOLVE_LABEL: &str = "EVOLVE";
 pub const ARRANGE_TITLE: &str = "ARRANGE";
 /// The label over the stutters' buttons, in the live card's band.
 pub const STUTTER_LABEL: &str = "STUTTER";
+
+/// The title of the tries' card, and its button.
+pub const TRIES_TITLE: &str = "YOUR TRIES";
+pub const KEEP_LABEL: &str = "KEEP";
+/// The width of a try's picture (at scale 1).
+const TRY_W: i32 = 30;
 
 /// Perform's triggers in three groups of four: those with a key first
 /// (Shift+F5–F9), then the moves over the notes. The first two groups make
@@ -84,6 +92,15 @@ pub struct GenerateControls {
     pub macros: [Rect; 2],
 }
 
+/// Where the tries' card and its controls are.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct TryControls {
+    pub card: Rect,
+    /// The places of the tries, KEEP after them.
+    pub places: [Rect; TRY_COUNT],
+    pub keep: Rect,
+}
+
 /// Where the live bar's controls are.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct LiveBar {
@@ -116,6 +133,8 @@ pub struct LiveBar {
     /// The arrangement's buttons in the song view, as
     /// [`SongButton::ARRANGE`] lists them.
     pub arrange: [[Rect; 4]; 3],
+    /// The pattern's tries, after the live card.
+    pub tries: TryControls,
     /// The DJ of the cartoon look, before the cards; none in another look or
     /// in a window with no room for him.
     pub dj: Option<Rect>,
@@ -249,9 +268,13 @@ fn lay_out(width: i32, height: i32, scale: Scale, shift: i32) -> LiveBar {
     c.end_column(right);
     c.close();
 
-    let [generate_card, card] = c.finish();
+    c.open();
+    let ([p0, p1, p2, p3], [p4, p5, p6, keep]) = c.rows([TRY_W; 4], [TRY_W; 4]);
+    c.close();
+
+    let [generate_card, card, tries_card] = c.finish();
     let evolve = Rect::new(card.right() - CARD_PAD * s - evolve_w, led_y, LED_SIZE * s, LED_SIZE * s);
-    let metal_w = width.max(metal_right(card, s) + margin(s));
+    let metal_w = width.max(metal_right(tries_card, s) + margin(s));
     LiveBar {
         metal: Rect::new(0, top, metal_w, metal_h),
         generate_card,
@@ -268,6 +291,7 @@ fn lay_out(width: i32, height: i32, scale: Scale, shift: i32) -> LiveBar {
         variation_text_y: variation.text_top(s),
         evolve,
         arrange: [arrange_0, arrange_1, arrange_2],
+        tries: TryControls { card: tries_card, places: [p0, p1, p2, p3, p4, p5, p6], keep },
         dj: None,
     }
 }
@@ -277,6 +301,6 @@ impl LiveBar {
     /// metal's padding and the margin.
     #[must_use]
     pub fn width(&self, scale: Scale) -> i32 {
-        metal_right(self.card, scale) + margin(scale)
+        metal_right(self.tries.card, scale) + margin(scale)
     }
 }

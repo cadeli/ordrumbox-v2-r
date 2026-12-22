@@ -178,6 +178,10 @@ pub enum Id {
     /// A button that runs a command of the menus (the pattern's new,
     /// duplicate, rename…, quantize…, the drum, bass and chord lines).
     Command(Command),
+    /// A try of the pattern shown, by its place, and the button that keeps
+    /// the pattern as it is among them.
+    Try(usize),
+    KeepTry,
     /// A control of Orbit, and the loop length of a track there.
     Orbit(OrbitControl),
     OrbitLoop(usize),

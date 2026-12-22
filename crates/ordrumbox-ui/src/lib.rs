@@ -80,6 +80,7 @@ mod text_size;
 mod theme;
 mod track_list;
 mod track_state;
+mod tries_view;
 mod ui;
 pub mod ui_input;
 mod update;

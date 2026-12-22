@@ -23,13 +23,15 @@ impl Editor {
         generate::restyle_pattern(&mut g, &mut pattern, &options);
         let tempo = g.tempo();
         let description = format!("Generate pattern \"{}\"", pattern.display_name());
-        self.batch(&description, |e| {
+        let index = self.batch(&description, |e| {
             e.set_style_tempo(tempo);
             e.edit_patterns(description.clone(), |patterns| {
                 patterns.push(pattern);
                 patterns.len() - 1
             })
-        })
+        });
+        self.add_try(index);
+        index
     }
 
     /// The library at the tempo a style drew, when it drew one.
@@ -53,11 +55,18 @@ impl Editor {
         let options = Options::in_style(style);
         let Some(pattern) = self.library.patterns.get(p) else { return false };
         let description = format!("Generate \"{}\"", pattern.display_name());
-        self.batch(&description, |e| {
-            let mut g = AutoGenerator::new(scales, styles, rng);
-            e.edit(p, |_| description.clone(), None, |pattern| generate::restyle_pattern(&mut g, pattern, &options));
-            let tempo = g.tempo();
-            e.set_style_tempo(tempo);
+        self.trying(p, |e| {
+            e.batch(&description, |e| {
+                let mut g = AutoGenerator::new(scales, styles, rng);
+                e.edit(
+                    p,
+                    |_| description.clone(),
+                    None,
+                    |pattern| generate::restyle_pattern(&mut g, pattern, &options),
+                );
+                let tempo = g.tempo();
+                e.set_style_tempo(tempo);
+            });
         });
         true
     }
@@ -163,15 +172,10 @@ impl Editor {
         rng: &mut Rng,
     ) -> bool {
         let options = Options::in_style(style);
-        self.edit(
-            p,
-            |_| "Generate drums".to_owned(),
-            None,
-            |pattern| {
-                generate::write_drums(&mut AutoGenerator::new(scales, styles, rng), pattern, &options);
-            },
-        )
-        .is_some()
+        let write = |pattern: &mut Pattern| {
+            generate::write_drums(&mut AutoGenerator::new(scales, styles, rng), pattern, &options);
+        };
+        self.trying(p, |e| e.edit(p, |_| "Generate drums".to_owned(), None, write).is_some())
     }
 
     /// BASS / CHORDS on pattern `p`: a new line, once, one undo step;
@@ -185,15 +189,10 @@ impl Editor {
         rng: &mut Rng,
     ) -> bool {
         let part = kind.name();
-        self.edit(
-            p,
-            |_| format!("Generate {part}"),
-            None,
-            |pattern| {
-                generate::write_melodic(&mut AutoGenerator::new(scales, styles, rng), pattern, kind);
-            },
-        )
-        .is_some()
+        let write = |pattern: &mut Pattern| {
+            generate::write_melodic(&mut AutoGenerator::new(scales, styles, rng), pattern, kind);
+        };
+        self.trying(p, |e| e.edit(p, |_| format!("Generate {part}"), None, write).is_some())
     }
 
     /// ♫ on track `t` of pattern `p`: a new line in the pattern's style, one
@@ -207,15 +206,10 @@ impl Editor {
         rng: &mut Rng,
     ) -> Result<bool, String> {
         let name = self.unlocked_track(p, t)?;
-        let changed = self
-            .edit(
-                p,
-                |_| format!("Generate {name}"),
-                None,
-                |pattern| generate::regenerate_track(&mut AutoGenerator::new(scales, styles, rng), pattern, t),
-            )
-            .is_some();
-        Ok(changed)
+        let write = |pattern: &mut Pattern| {
+            generate::regenerate_track(&mut AutoGenerator::new(scales, styles, rng), pattern, t);
+        };
+        Ok(self.trying(p, |e| e.edit(p, |_| format!("Generate {name}"), None, write).is_some()))
     }
 
     /// The name of track `t` of pattern `p`, which generation may change;
@@ -272,18 +266,10 @@ impl Editor {
     /// Random notes on track `t`; whether it changed. A locked track is refused.
     pub fn randomize_track(&mut self, p: usize, t: usize, rng: &mut Rng) -> Result<bool, String> {
         self.unlocked_track(p, t)?;
-        let changed = self
-            .edit_track(
-                p,
-                t,
-                |track| format!("Randomize {}", track.name),
-                None,
-                |track| {
-                    generate::random_track(track, rng);
-                },
-            )
-            .is_some();
-        Ok(changed)
+        let write = |track: &mut Track| {
+            generate::random_track(track, rng);
+        };
+        Ok(self.trying(p, |e| e.edit_track(p, t, |track| format!("Randomize {}", track.name), None, write).is_some()))
     }
 
     /// The loop start of pattern `p` (loop `index` of the playback): its

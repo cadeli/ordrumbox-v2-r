@@ -418,6 +418,8 @@ impl Session {
             }
             Id::Breed(control) => self.breed_activate(control),
             Id::Orbit(control) => self.orbit_activate(control),
+            Id::Try(place) => self.go_back_to_try(place),
+            Id::KeepTry => self.toggle_kept_try(),
             Id::GeneratePattern => self.run(Command::GeneratePattern),
             Id::AutoAll => self.run(Command::AutoAll),
             Id::Command(command) => self.run(command),

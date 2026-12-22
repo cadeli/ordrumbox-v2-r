@@ -214,6 +214,7 @@ impl Session {
         };
         canvas.draw_image_scaled(logo.x, logo.y, logo.h, &image::LOGO, logo_opacity);
         self.draw_dj(canvas, scale);
+        self.draw_tries(canvas, scale);
         self.draw_spectrum(canvas, scale);
         self.draw_tooltip(canvas, scale);
         let menus = self.menus();

@@ -357,6 +357,7 @@ impl Editor {
             library.synths.clone_from(&self.library.synths);
         }
         let previous = self.selected_song;
+        self.tries.clear();
         let before = Box::new(std::mem::replace(&mut self.library, library));
         self.set_selected_song(selected_song);
         let change =

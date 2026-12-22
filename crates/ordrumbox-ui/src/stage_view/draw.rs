@@ -66,6 +66,10 @@ pub fn draw(canvas: &mut Canvas, view: &StageView, layout: &StageLayout) {
     for &t in &order {
         painter.draw_name(canvas, t);
     }
+    if let Some(&player) = view.focused.and_then(|t| view.players.get(t)) {
+        painter.draw_grip(canvas, layout.grip(player, Grip::Halo));
+        painter.draw_grip(canvas, layout.grip(player, Grip::Ghost));
+    }
     painter.draw_texts(canvas);
     painter.draw_list(canvas);
 }
@@ -149,7 +153,7 @@ impl Painter<'_> {
         if self.view.is_silent(t) { theme::mix(theme::muted(), color, SILENT) } else { color }
     }
 
-    /// Player `t`: its halo, its ghosts, its shadow, itself, and its grips when it is focused.
+    /// Player `t`: its halo, its ghosts, its shadow and itself.
     fn draw_player(&self, canvas: &mut Canvas, t: usize) {
         let Some(&player) = self.view.players.get(t) else { return };
         let name = self.view.names.get(t).copied().unwrap_or("");
@@ -168,10 +172,6 @@ impl Painter<'_> {
             Character::of(name).draw_face(canvas, center, radius * 0.92, color, mood);
         } else {
             canvas.fill_disc(center, radius * 0.92, note_gradient(color, mood == Mood::Playing));
-        }
-        if is_focused {
-            self.draw_grip(canvas, self.layout.grip(player, Grip::Halo));
-            self.draw_grip(canvas, self.layout.grip(player, Grip::Ghost));
         }
     }
 

@@ -166,6 +166,8 @@ pub fn help(id: Id) -> Option<Help> {
         Id::Beats => ["Beats", "the pattern's length, in beats"],
         Id::StyleList => ["Style", "the style ♫ makes the pattern in; picking one changes no note"],
         Id::GeneratePattern => ["Make again", "the pattern made again in its style"],
+        Id::Try(_) => ["Try", "the pattern as it was: a click goes back to it"],
+        Id::KeepTry => ["Keep", "the pattern as it is kept among its tries, or let go when it is lit"],
         Id::AutoAll => ["Evolve", "every unlocked track in Evolve, or out of it: a new line as they play"],
         Id::Macro(m) => macro_help(m),
         Id::Command(command) => command_help(command)?,

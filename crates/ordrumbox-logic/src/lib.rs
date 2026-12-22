@@ -15,6 +15,7 @@ pub mod new_demos;
 pub mod quantize;
 pub mod roll_block;
 pub mod tools;
+pub mod tries;
 
 pub use editor::{Editor, Nudge, Played, UndoStep};
 pub use history::History;

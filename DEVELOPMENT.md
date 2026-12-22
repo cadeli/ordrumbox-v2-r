@@ -1507,3 +1507,9 @@ volume in one edit; while a song plays each goes to its lane as a mixer control 
 now keeps a list of what is held, under one undo key. The list beside Orbit and the stage is one module
 (`track_list.rs`). The header's VIEW card has four equal pairs of views, as wide as before. `fill_arc` over a whole turn
 has no seam at the right and the left. No snapshot changed.
+
+A pattern's tries: `ordrumbox-logic/src/tries.rs` keeps seven places per pattern id, in the `Editor`, not in the library: they
+are not saved, no undo step takes them back, and opening a library or removing the pattern drops them. Each generation of
+`editor/generation.rs` runs through `Editor::trying`, so that the MCP tools leave tries too; Evolve's loops do not. Two
+patterns are the same try when their notes are. The live bar has a third card for them (`session_tries.rs`,
+`tries_view.rs`), narrow enough that the smallest window is as wide as before and still has room for the DJ at every scale. No snapshot changed.

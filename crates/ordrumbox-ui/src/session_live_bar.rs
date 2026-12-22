@@ -1,7 +1,7 @@
 //! The live bar's widgets, on the metal and cards of `view/live_bar.rs`, at
 //! the window's foot, in pattern mode only (in song mode the metal stays
 //! bare, but the song view's arrangement). In every view, the generation
-//! card (`session_generate_card.rs`). Over a pattern: the LEDs of Perform
+//! card (`session_generate_card.rs`) and the tries (`session_tries.rs`). Over a pattern: the LEDs of Perform
 //! (the pattern plays its moves by itself) and Evolve (the tracks in auto
 //! get new lines as they play), a click turns one on or off; the triggers
 //! (`Trigger::ALL`), lit while armed and while their loop plays, in the
@@ -34,7 +34,11 @@ impl Session {
         // In song mode the generation and the live card go, their place kept
         // on the metal; the song view keeps its arrangement's buttons.
         let is_pattern_mode = !self.is_song_mode();
-        let cards = [(bar.generate_card, is_pattern_mode), (bar.card, is_pattern_mode || is_song_view)];
+        let cards = [
+            (bar.generate_card, is_pattern_mode),
+            (bar.card, is_pattern_mode || is_song_view),
+            (bar.tries.card, is_pattern_mode),
+        ];
         for (card, _) in cards.into_iter().filter(|&(_, is_shown)| is_shown) {
             layout.items.push(Item::new(None, card, Kind::Card).skinned(Skin::Card));
         }
@@ -45,6 +49,7 @@ impl Session {
             if let Some(pattern) = self.pattern() {
                 self.generation_items(layout, pattern, &bar.generate);
             }
+            self.try_items(layout, (&bar.tries, bar.text_y), s);
         }
         if is_song_view {
             push_badge(layout, (bar.title_x, bar.text_y), view::SONG_BADGE, Some(theme::ACCENT), s);

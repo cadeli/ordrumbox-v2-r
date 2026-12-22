@@ -237,8 +237,8 @@ pub use layout::{LANE_LIST_HEIGHT, Layout, MAX_LANE_SET, MIN_LANE, Spot, page_be
 #[cfg(test)]
 pub use layout::{MAX_LANE, TrackBox};
 pub use live_bar::{
-    ARRANGE_TITLE, EVOLVE_LABEL, GATE, GenerateControls, LiveBar, STUTTER_LABEL, TRIGGER_GROUPS, generate_title,
-    led_label_x, live_bar, live_title,
+    ARRANGE_TITLE, EVOLVE_LABEL, GATE, GenerateControls, KEEP_LABEL, LiveBar, STUTTER_LABEL, TRIES_TITLE,
+    TRIGGER_GROUPS, TryControls, generate_title, led_label_x, live_bar, live_title,
 };
 pub use modal::{Hit as ModalHit, Modal, Press};
 pub use note_cells::{lock_marks, note_slice, slice_at, step_notes};

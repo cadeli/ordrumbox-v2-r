@@ -203,6 +203,12 @@ that play: 1–9 (mute, Shift: solo) and Q–P (hear a track) are read by their 
   0); a locked track never moves. The fills, drops, sweeps, echoes and swaps it plays light their
   buttons as if pressed: yellow from the loop before, green while heard. It is saved with the pattern, one undo step, and the WAV
   and stem exports play it as it was heard (not the MIDI export).
+- **YOUR TRIES**, the last card of the live bar: what the generations made of the pattern (♫, DRUMS, BASS, CHORDS, a
+  track's new line or random notes), and what it was before, seven places in all. Each is a small picture of its first
+  measure; a click goes back to it, in one undo step (the pattern's name stays; the tempo follows only
+  when the style is another one). The one shown has a ring. **KEEP** puts the pattern as it is among them with a heart, so
+  that no newer try takes its place; lit, it lets it go. Without a heart, the oldest leaves its place to
+  the newest. The tries last until the project or the app is closed; your own edits are not tries, but KEEP holds them too
 - **STUTTER**: four buttons side by side in the live bar, right of the triggers' first row, **1**, **1/2**, **1/4** and
   **1/8** (**Shift F1** to **Shift F4**), a loop roll as on DJ decks. Held while a pattern plays, every
   track plays the stretch it heard last, a beat or that fraction of one, again and again, from the next

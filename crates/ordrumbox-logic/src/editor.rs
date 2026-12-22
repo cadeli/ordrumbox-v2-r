@@ -12,6 +12,7 @@ use ordrumbox_core::num::{clamp, round2};
 use ordrumbox_core::{Library, Pattern, SetField, Track};
 
 use crate::history::{Change, History, Target};
+use crate::tries::Tries;
 
 /// Step of a velocity nudge (`VELOCITY_STEP`).
 pub const VELOCITY_STEP: f64 = 0.05;
@@ -108,6 +109,8 @@ pub struct Editor {
     /// The song mode: an edit of a track goes to the tracks of the same
     /// instrument in the selected song (`song_link.rs`).
     is_song_linked: bool,
+    /// What the generations made of each pattern (`editor/tries.rs`).
+    tries: Tries,
 }
 
 impl Editor {
@@ -121,6 +124,7 @@ impl Editor {
             clock: None,
             batching: false,
             is_song_linked: false,
+            tries: Tries::default(),
         }
     }
 
@@ -377,3 +381,4 @@ pub use songs::{ImportedSong, SongSettings};
 #[cfg(test)]
 mod tests;
 mod tracks;
+mod tries;

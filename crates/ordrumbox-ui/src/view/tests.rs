@@ -118,6 +118,7 @@ fn the_live_bar_sits_between_the_footer_bands_and_the_info_line_and_holds_its_co
         assert!(bar.metal.bottom() <= crate::frame::info_line(height, scale), "scale {scale}: the info line");
         assert!(bar.metal.contains_rect(bar.card) && bar.metal.contains_rect(bar.generate_card), "scale {scale}");
         assert!(bar.generate_card.right() < bar.card.x, "scale {scale}: the cards apart");
+        assert!(bar.card.right() < bar.tries.card.x && bar.metal.contains_rect(bar.tries.card), "scale {scale}");
         let apart = |a: &Rect, b: &Rect| a.right() <= b.x || b.right() <= a.x || a.bottom() <= b.y || b.bottom() <= a.y;
         let g = bar.generate;
         let generation: Vec<Rect> = [g.style, g.generate, g.scale, g.key, g.groove, g.groove_amount]
@@ -132,7 +133,8 @@ fn the_live_bar_sits_between_the_footer_bands_and_the_info_line_and_holds_its_co
             .chain([bar.gate])
             .chain(bar.stutters)
             .collect();
-        for (card, controls) in [(bar.generate_card, &generation), (bar.card, &live)] {
+        let tries: Vec<Rect> = bar.tries.places.into_iter().chain([bar.tries.keep]).collect();
+        for (card, controls) in [(bar.generate_card, &generation), (bar.card, &live), (bar.tries.card, &tries)] {
             for (i, a) in controls.iter().enumerate() {
                 assert!(card.contains_rect(*a), "scale {scale}: {a:?}");
                 for b in &controls[i + 1..] {
