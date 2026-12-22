@@ -72,6 +72,8 @@ mod session_automation_live;
 mod session_breed;
 #[path = "session_cartridge.rs"]
 mod session_cartridge;
+#[path = "session_chords.rs"]
+mod session_chords;
 #[path = "session_chrome.rs"]
 mod session_chrome;
 #[path = "session_clock.rs"]
@@ -386,6 +388,8 @@ pub struct Session {
     mcp: Option<mcp_link::Server>,
     /// The faces, at the sizes they are drawn at (Orbit, the family of a preset).
     crew: FaceCache,
+    /// The wheel of chords under the mouse (`session_chords.rs`).
+    chords: session_chords::WheelState,
     /// The synth editor (`session_synth.rs`).
     synth_editor: SynthEditor,
     /// Sample analyses of the track editor, by sample path.

@@ -65,14 +65,27 @@ impl Session {
 /// (else the first, the sections' natural minor).
 fn scale_spin(pattern: &Pattern) -> Kind {
     let names = generate::scale_names();
-    let current = generate::pattern_scale(pattern);
-    let selected = current.and_then(|s| names.iter().position(|n| *n == s)).unwrap_or(0);
+    let current = scale_name(pattern);
+    let selected = names.iter().position(|n| *n == current).unwrap_or(0);
     let labels = names.iter().map(|n| short_scale(n).to_owned()).collect();
     Kind::spin(names.iter().map(|n| (*n).to_owned()).collect(), labels, selected)
 }
 
+/// The name of the scale `pattern` is in: its own, else the sections', as the spin shows it.
+pub(super) fn scale_name(pattern: &Pattern) -> String {
+    let names = generate::scale_names();
+    let own = generate::pattern_scale(pattern).filter(|own| names.contains(&own.as_str()));
+    own.unwrap_or_else(|| names.first().map_or_else(String::new, |name| (*name).to_owned()))
+}
+
+/// The key `pattern` is in: the semitones above C, 0–11.
+pub(super) fn key_offset(pattern: &Pattern) -> i32 {
+    // A whole number of semitones from the file; rounding is meant.
+    (generate::pattern_key(pattern).round() as i32).rem_euclid(OCTAVE)
+}
+
 /// A scale's name short enough for the spin's screen.
-fn short_scale(name: &str) -> &str {
+pub(super) fn short_scale(name: &str) -> &str {
     match name {
         "natural minor" => "minor",
         "pentatonic minor" => "penta minor",
@@ -85,8 +98,7 @@ fn short_scale(name: &str) -> &str {
 
 /// The key spin: the semitones the generated lines move up, 0–11.
 fn key_spin(pattern: &Pattern) -> Kind {
-    // A whole number of semitones from the file; rounding is meant.
-    let current = (generate::pattern_key(pattern).round() as i32).rem_euclid(OCTAVE);
+    let current = key_offset(pattern);
     let values: Vec<String> = (0..OCTAVE).map(|k| k.to_string()).collect();
     let labels = (0..OCTAVE).map(|k| format!("key +{k}")).collect();
     Kind::spin(values, labels, usize::try_from(current).unwrap_or(0))

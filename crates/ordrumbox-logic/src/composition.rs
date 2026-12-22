@@ -53,6 +53,25 @@ impl Chord {
     }
 }
 
+/// A chord as it is written on a track: what it is called, and its notes.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Voicing {
+    pub name: String,
+    /// Its pitches, relative to the track, the root's first.
+    pub pitches: Vec<f64>,
+    /// How long its notes are held.
+    pub length_steps: f64,
+}
+
+impl Voicing {
+    /// `chord` from `root`, its notes a step long.
+    #[must_use]
+    pub fn of(chord: Chord, root: f64) -> Self {
+        let pitches = chord.intervals().iter().map(|interval| root + interval).collect();
+        Self { name: chord.name().to_owned(), pitches, length_steps: 1.0 }
+    }
+}
+
 /// A progression: its chords as (chord, root in semitones from the tonic).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Progression {

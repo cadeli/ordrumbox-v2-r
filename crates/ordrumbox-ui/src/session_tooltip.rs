@@ -18,7 +18,13 @@ impl Session {
         let is_held = self.chrome.widgets.is_held()
             || matches!(
                 self.chrome.grid_hold,
-                Some(GridHold::Track(_) | GridHold::Zone(_) | GridHold::Cell(_) | GridHold::Stage(_))
+                Some(
+                    GridHold::Track(_)
+                        | GridHold::Zone(_)
+                        | GridHold::Cell(_)
+                        | GridHold::Stage(_)
+                        | GridHold::Chord(_)
+                )
             );
         let spot = self
             .grid_spot_at(size, x, y)
@@ -44,7 +50,8 @@ impl Session {
             panel::item_at(&layout.items, x, y).and_then(|item| Some((item.id?, item.rect)))
         };
         let hovered = under.map(|(id, _)| id);
-        let is_face_changed = self.breed_hover(hovered) | self.sound_map_hover(hovered);
+        let is_face_changed =
+            self.breed_hover(hovered) | self.sound_map_hover(hovered) | self.chord_hover(under, (x, y), scale);
         let hover = under
             .map(|(id, rect)| self.fx_mark_hover(size, id, (x, y)).unwrap_or((id, rect)))
             .filter(|(id, _)| self.control_tip(*id).is_some());

@@ -7,7 +7,6 @@
 
 use crate::scale::Scale;
 use ordrumbox_core::num;
-use ordrumbox_core::wording::count_label;
 
 use super::session_chrome::GridHold;
 use super::session_labels::beat_label;
@@ -21,7 +20,7 @@ use crate::panel::{Dropdown, Id, SUBMENU_MARK};
 use crate::view;
 use crate::view::Spot;
 use ordrumbox_logic::block::{StepAt, step_start_units};
-use ordrumbox_logic::composition::Chord;
+use ordrumbox_logic::composition::{Chord, Voicing};
 use std::time::Instant;
 
 /// A press on a track's name that may become a drag. Nothing is edited before
@@ -164,18 +163,9 @@ impl Session {
     /// The notes of `chord` from the track's own pitch added on step `at`
     /// (one undo step), the first selected.
     fn grid_chord(&mut self, at: StepAt, chord: Chord) {
-        let added = self.editor.add_chord(self.pattern_index, at.track, at.beat, at.step, 0.0, chord);
-        let Some(&first) = added.first() else {
-            self.message = "chord already present".into();
-            return;
-        };
-        self.edited();
-        self.selection.selected = Some((at.track, first));
-        self.audition(at.track, Some(first));
-        let name = self.track_name(at.track);
-        let place = beat_label(at.beat, at.step);
-        self.message =
-            format!("added {} chord ({}) on {name} at {place}", chord.name(), count_label(added.len(), "note"));
+        if self.write_chord(at, &Voicing::of(chord, 0.0)) {
+            self.audition(at.track, self.selection.selected.map(|(_, n)| n));
+        }
     }
 
     /// A grid menu under `title` at `(x, y)`: its lines, each an action, a

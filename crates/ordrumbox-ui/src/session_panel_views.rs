@@ -232,6 +232,7 @@ impl Session {
             pattern_groove_amount,
             compose,
             front_panel,
+            chords: self.chords_view(),
         })
     }
 

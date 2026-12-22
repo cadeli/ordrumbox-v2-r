@@ -1533,3 +1533,8 @@ reverb is taken before it, what it sends to the echo after it. The renders follo
 The track editor's title is the list of tracks (`session_track_list.rs`), each line with the sound it plays, only told. In
 pattern mode it holds the pattern's tracks by index, in song mode `song_instruments` by name; one the pattern shown lacks
 shows the first pattern along the song that has it, pinned as a double-click on a clip does. No snapshot changed.
+
+The track editor has a Chords tab: a wheel of the chords of the pattern's key (`chord_wheel.rs` in `ordrumbox-logic`,
+`chord_view.rs`, `session_chords.rs`). `Editor::add_chord` takes a `Voicing`, the pitches and the length to write, which a
+`Chord` of the menus gives too (one step long, as before), and `Controller::preview_notes` sounds several notes in one
+pass. The main tabs are as wide as their labels ask. No snapshot changed.

@@ -145,6 +145,7 @@ impl Ui {
             || self.session.clock_running()
             || self.session.synth_animating()
             || self.session.is_sound_map_jumping()
+            || self.session.is_chord_heard()
             || self.session.spectrum_moving();
         self.session.note_message();
         let now = Instant::now();

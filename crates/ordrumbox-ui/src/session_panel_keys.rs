@@ -7,7 +7,7 @@ use super::session_pattern_tags::PatternPick;
 use crate::breed_view::BreedControl;
 use crate::control::{Spec, Stride};
 use crate::edge::Edge;
-use crate::panel::{self, Dropdown, Entry, Id, Item, Kind};
+use crate::panel::{self, ChordControl, Dropdown, Entry, Id, Item, Kind};
 use crate::scale::Scale;
 use ordrumbox_core::num;
 
@@ -117,6 +117,9 @@ impl Session {
     /// A key for the focused widget `item`, by what it is; whether it was its.
     fn widget_key(&mut self, item: Item, key: PanelKey, stride: Stride, scale: Scale) -> bool {
         let Some(id) = item.id else { return false };
+        if id == Id::Chord(ChordControl::Wheel) {
+            return self.chord_wheel_key(key);
+        }
         let opens = matches!(key, PanelKey::Enter | PanelKey::Space);
         match item.kind {
             Kind::Value { spec, value, .. } => {

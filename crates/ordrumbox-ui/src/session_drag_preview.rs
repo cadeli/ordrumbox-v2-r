@@ -1,6 +1,6 @@
 //! The pattern as a held drag would leave it, drawn instead of the pattern
-//! until the mouse is let go: the notes of a selected zone, or the note
-//! dragged on the grid, follow the pointer. Nothing is edited.
+//! until the mouse is let go: the notes of a selected zone, the note
+//! dragged on the grid or the chord of the wheel follow the pointer. Nothing is edited.
 
 use ordrumbox_core::Pattern;
 use ordrumbox_logic::block::{self, Block};
@@ -19,9 +19,12 @@ pub(super) struct DragPreview {
 
 impl Session {
     /// What the drag held on the grid or the piano roll shows; `None` when
-    /// none moves a note.
+    /// none moves or brings a note.
     pub(super) fn drag_preview(&self) -> Option<DragPreview> {
-        self.grid_zone_preview().or_else(|| self.grid_note_preview()).or_else(|| self.roll_zone_preview())
+        self.grid_zone_preview()
+            .or_else(|| self.grid_note_preview())
+            .or_else(|| self.roll_zone_preview())
+            .or_else(|| self.chord_preview())
     }
 
     fn grid_zone_preview(&self) -> Option<DragPreview> {

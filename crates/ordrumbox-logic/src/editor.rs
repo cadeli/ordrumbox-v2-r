@@ -371,6 +371,7 @@ impl UndoStep {
 }
 
 mod chords;
+pub use chords::put_chord;
 mod generation;
 mod names;
 mod notes;

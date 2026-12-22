@@ -10,7 +10,8 @@ use crate::piano_roll::pitch_row;
 use ordrumbox_core::midi_keys::{ROLL_LOWEST_KEY, key_name};
 use ordrumbox_core::num;
 use ordrumbox_core::wording::count_label;
-use ordrumbox_logic::composition::{self, Chord};
+use ordrumbox_logic::block::StepAt;
+use ordrumbox_logic::composition::{self, Chord, Voicing};
 
 impl Session {
     /// The keyboard: clear the track, or write the next progression from
@@ -67,26 +68,10 @@ impl Session {
         }
     }
 
-    /// Add the notes of `chord` from `root` the step has not got (one undo
-    /// step), the first selected.
+    /// Add `chord` from `root` on `step` of track `t`.
     pub(super) fn roll_chord(&mut self, t: usize, step: i64, root: f64, chord: Chord) {
         let (beat, beat_step) = self.roll_beat(t, step);
-        let added = self.editor.add_chord(self.pattern_index, t, beat, beat_step, root, chord);
-        let Some(&first) = added.first() else {
-            self.message = "chord already present".into();
-            return;
-        };
-        self.edited();
-        self.selection.selected = Some((t, first));
-        let row = pitch_row(self.track_transpose(t) + root);
-        self.roll.cursor = Some((step, row));
-        let name = self.track_name(t);
-        self.message = format!(
-            "added {} chord ({}) on {name} at {}",
-            chord.name(),
-            count_label(added.len(), "note"),
-            beat_label(beat, beat_step)
-        );
+        self.write_chord(StepAt { track: t, beat, step: beat_step }, &Voicing::of(chord, root));
     }
 
     /// Replace the track's notes with the next progression from `tonic`,

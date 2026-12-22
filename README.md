@@ -94,7 +94,9 @@ enough for steps of a usable size. A click on an empty step adds a note and sele
 click on a note selects it (the note editor shows it) and a double-click deletes it, as in the
 piano roll. Drag a note to move it in time or to another track; drag from an empty step to draw
 a zone. The notes stacked on one step (a chord) share its cell side by side, each clicked
-on its own, and a step's right-click menu adds a chord. A click anywhere on a track's row (its
+on its own, and a step's right-click menu adds a chord. The track editor's **Chords** tab is a wheel
+of the seven chords that fit the pattern's key: click one to hear it, drag it onto a step of the grid, of Orbit
+or of the piano roll, or add it at the cursor (its button, a double-click or **Enter**), which goes on to where the chord ends. A click anywhere on a track's row (its
 name, boxes, volume slider, VU stripe or steps) makes it the track you edit, framed and shaded
 from end to end. The list at the top of the track editor chooses it too (in song mode, among the tracks of the whole song), and tells the sound each one plays. A track's right-click menu (on its name, its boxes or around its volume slider, whose own menu types a value) sets its **Steps per beat** (triplets, 16ths…) and its **Loop length** without leaving the grid. A note that locks the filter, the reverb or the delay wears a white mark on top of its cell, in the left, middle or right third. A zone, here and in the piano roll,
 has a move icon on its top left corner (drag it to move its notes) and an icon on each edge

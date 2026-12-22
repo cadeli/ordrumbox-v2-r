@@ -413,30 +413,26 @@ fn sound_for(
     Some(Sound::Sample(VoiceStart { track: strip, pan: note.playback_pan(track) as f32, ..start }))
 }
 
-/// A one-note pass to audition track `t` at tempo `bpm`: `note` as written,
-/// or, without one, a note at the track's velocity and pan. Its strips are
-/// the pattern's.
+/// A pass to audition track `t` at tempo `bpm`: `notes` as written, all at
+/// once, or, without any, a note at the track's velocity and pan. Its strips
+/// are the pattern's.
 #[must_use]
-pub fn build_preview(pattern: &Pattern, t: usize, note: Option<&Note>, context: PassContext<'_>, bpm: f64) -> Pass {
+pub fn build_preview(pattern: &Pattern, t: usize, notes: &[Note], context: PassContext<'_>, bpm: f64) -> Pass {
     let Some(track) = pattern.tracks.get(t) else { return Pass::default() };
-    let flat = Hit {
-        track: t,
-        pitch: note.map_or(0.0, |n| n.pitch),
-        velocity: note.map_or(track.volume, |n| n.velocity),
-        pan: note.map_or(track.pan, |n| n.pan),
-        length_steps: note.map_or(1.0, Note::held_steps),
-        ..Hit::default()
-    };
+    let of_track = Hit { track: t, velocity: track.volume, pan: track.pan, length_steps: 1.0, ..Hit::default() };
+    let written = notes.iter().map(|note| {
+        let (pitch, velocity, pan) = (note.pitch, note.velocity, note.pan);
+        let hit = Hit { track: t, pitch, velocity, pan, length_steps: note.held_steps(), ..Hit::default() };
+        (hit, note_pan(pan))
+    });
+    let hits: Vec<(Hit, f32)> = if notes.is_empty() { vec![(of_track, 0.0)] } else { written.collect() };
     let mut patches = Vec::new();
     let voice = Voice { strip: t, lfo_semitones: lfo_semitones(track, context.first_tick), bpm };
-    let note_pan = note.map_or(0.0, |n| note_pan(n.pan));
-    let events = context
-        .sounds
-        .get(t)
-        .and_then(|assigned| sound_for(pattern, &flat, assigned, voice, &context, &mut patches))
-        .map(|sound| Event { note_pan, mono: track.mono, choke_group: track.choke(), ..Event::plain(0, sound) })
-        .into_iter()
-        .collect();
+    let sound = |(hit, note_pan)| {
+        let sound = sound_for(pattern, &hit, context.sounds.get(t)?, voice, &context, &mut patches)?;
+        Some(Event { note_pan, mono: track.mono, choke_group: track.choke(), ..Event::plain(0, sound) })
+    };
+    let events = hits.into_iter().filter_map(sound).collect();
     let strips = pattern.tracks.iter().map(|t| strip_settings(t, bpm)).collect();
     let keys = key_strips(pattern.tracks.iter());
     Pass { frames: 1, ticks: 1, events, strips, keys, patches, ..Pass::default() }

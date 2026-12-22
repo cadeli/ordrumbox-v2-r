@@ -255,6 +255,7 @@ pub(super) fn control_name(id: Id) -> (&'static str, &'static str) {
         Id::Returns(key) => crate::output::find_return(key).map_or(("", ""), |p| (p.label, p.unit)),
         Id::SynthField(_) => ("value", ""),
         Id::Breed(_) => ("strangeness", "%"),
+        Id::Chord(_) => ("Octave", ""),
         Id::OrbitLoop(_) => control_name(Id::Loop("loopLength")),
         Id::FrontKnob(path) => editors::front_control(path).map_or(("", ""), |control| (control.label, control.unit)),
         Id::Fx(key) => (prop(&FX_KNOBS, key), ""),

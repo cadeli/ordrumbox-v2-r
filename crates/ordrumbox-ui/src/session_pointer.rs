@@ -36,6 +36,9 @@ impl Session {
         if self.is_over_wave_handle(size, x, y) {
             return PointerShape::ResizeHorizontal;
         }
+        if self.is_over_chord() {
+            return PointerShape::Move;
+        }
         if self.is_song_view_open() {
             return self.song_pointer_shape(size, x, y);
         }
@@ -98,7 +101,7 @@ impl Session {
         if let Some(GridHold::Cell(drag)) = self.chrome.grid_hold {
             return Some(drag.pointer_shape());
         }
-        if let Some(GridHold::Stage(_)) = self.chrome.grid_hold {
+        if let Some(GridHold::Stage(_) | GridHold::Chord(_)) = self.chrome.grid_hold {
             return Some(PointerShape::Move);
         }
         if self.kit_editor.list.is_bar_held() || self.is_mixer_bar_held() || self.is_synth_matrix_bar_held() {

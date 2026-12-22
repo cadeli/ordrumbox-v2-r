@@ -9,12 +9,13 @@ pub enum EditorTab {
     Sound,
     Lfo,
     Loop,
+    Chords,
     Generate,
 }
 
 impl EditorTab {
     /// The tabs, left to right.
-    pub const ALL: [Self; 5] = [Self::Fx, Self::Sound, Self::Lfo, Self::Loop, Self::Generate];
+    pub const ALL: [Self; 6] = [Self::Fx, Self::Sound, Self::Lfo, Self::Loop, Self::Chords, Self::Generate];
 
     /// The tab's label.
     #[must_use]
@@ -24,6 +25,7 @@ impl EditorTab {
             Self::Sound => "Sound",
             Self::Lfo => "LFO",
             Self::Loop => "Loop",
+            Self::Chords => "Chords",
             Self::Generate => "Generate",
         }
     }

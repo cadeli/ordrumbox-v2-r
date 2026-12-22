@@ -75,6 +75,20 @@ impl Step {
     }
 }
 
+/// A control of the track editor's Chords tab.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ChordControl {
+    /// The wheel of the chords.
+    Wheel,
+    /// How many notes a chord has.
+    NoteCount(usize),
+    /// How long they are held.
+    Length,
+    Octave,
+    /// The button that adds the chord chosen at the cursor.
+    Add,
+}
+
 /// What a widget is (and does).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Id {
@@ -86,6 +100,8 @@ pub enum Id {
     Tab(EditorTab),
     /// An effect's on / off button: index `i` of `editors::FX_DEFS`.
     FxPower(u8),
+    /// A control of the Chords tab.
+    Chord(ChordControl),
     /// A sub-tab of the Generate tab.
     GenerationTab(GenerationTab),
     /// A compose setting of a drum track (its style's value when unset).

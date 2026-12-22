@@ -1,6 +1,7 @@
 //! The editors laid out as panel items.
 
 use super::TrackView;
+use super::chord_tab::chord_tab;
 use super::generation_tab::{generation_tab, tallest_tab_bottom};
 use super::tables::{DECAY_KEY, KNOB_BAR, Prop};
 use super::tabs::{fx_tab, lfo_tab, loop_tab, sound_tab};
@@ -162,22 +163,36 @@ impl Rows {
     /// A row of tabs, one slot each; an empty slot (`None`) keeps its place,
     /// so the tabs after it do not move when it goes.
     pub(super) fn tabs(&mut self, ids: &[Option<TabSlot>]) {
-        self.tab_row(ids, TAB_H, |label, active| Kind::Tab { label, active });
+        let count = i32::try_from(ids.len().max(1)).unwrap_or(i32::MAX);
+        let slots = (0..count).map(|i| share((self.x, self.w), i, count)).collect();
+        self.tab_row(ids, (slots, TAB_H), |label, active| Kind::Tab { label, active });
     }
 
     /// The track editor's main tabs: the taller, filled tab bar its tab card
-    /// starts with.
+    /// starts with. Each is as wide as its label, and an equal part of the rest.
     pub(super) fn main_tabs(&mut self, ids: &[Option<TabSlot>]) {
-        self.tab_row(ids, MAIN_TAB_H, |label, active| Kind::MainTab { label, active });
+        let widths: Vec<i32> =
+            ids.iter().map(|tab| tab.as_ref().map_or(0, |(_, _, label, ..)| text_width(label, self.scale))).collect();
+        let (count, spare) =
+            (i32::try_from(widths.len().max(1)).unwrap_or(i32::MAX), self.w - widths.iter().sum::<i32>());
+        let mut x = self.x;
+        let slots = (0..count).zip(widths).map(|(i, label_w)| {
+            let slot = (x, label_w + share((0, spare), i, count).1);
+            x += slot.1;
+            slot
+        });
+        let slots = slots.collect();
+        self.tab_row(ids, (slots, MAIN_TAB_H), |label, active| Kind::MainTab { label, active });
     }
 
-    /// A row of tabs `h` high (at scale 1), each drawn as `kind` makes it.
-    pub(super) fn tab_row(&mut self, ids: &[Option<TabSlot>], h: i32, kind: fn(String, bool) -> Kind) {
+    /// A row of tabs in `slots` (the x and the width of each), `h` high (at
+    /// scale 1), each drawn as `kind` makes it.
+    fn tab_row(&mut self, ids: &[Option<TabSlot>], (slots, h): (Vec<(i32, i32)>, i32), kind: fn(String, bool) -> Kind) {
         let s = self.scale;
         let r = Rect::new(self.x, self.y, self.w, h * s);
-        let n = i32::try_from(ids.len().max(1)).unwrap_or(i32::MAX);
-        for (i, (tab, led, label, active, on)) in (0..).zip(ids).filter_map(|(i, t)| Some((i, t.as_ref()?))) {
-            let (x, w) = share((r.x, r.w), i, n);
+        for ((x, w), (tab, led, label, active, on)) in
+            slots.into_iter().zip(ids).filter_map(|(r, t)| Some((r, t.as_ref()?)))
+        {
             let led_w = if led.is_some() { LED_W * s } else { 0 };
             if let Some(led) = led {
                 self.items.push(Item::new(Some(*led), Rect::new(x, r.y, led_w, r.h), Kind::Led { on: *on }));
@@ -403,6 +418,11 @@ pub fn track_editor(view: &TrackView, state: &EditorState, area: Rect, scale: Sc
         EditorTab::Sound => sound_tab(&mut rows, view),
         EditorTab::Lfo => lfo_tab(&mut rows, view),
         EditorTab::Loop => loop_tab(&mut rows, view, state),
+        EditorTab::Chords => {
+            if let Some(chords) = &view.chords {
+                chord_tab(&mut rows, chords, &state.chords);
+            }
+        }
         EditorTab::Generate => generation_tab(&mut rows, (track, &view.lfo), view.compose.as_ref(), state),
     }
     cards.append(&mut rows.items);

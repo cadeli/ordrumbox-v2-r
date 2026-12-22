@@ -3,7 +3,7 @@
 //! a lane, a knob…); elsewhere, the keys of the view open.
 
 use super::Session;
-use crate::panel::{self, Kind};
+use crate::panel::{self, ChordControl, Id, Kind};
 use crate::piano_roll::RollSpot;
 use crate::scale::Scale;
 use crate::scroll_thumb::BarSpot;
@@ -16,6 +16,10 @@ const BEATS_HINT: &str = "BEATS   drag: scroll   Shift+wheel: scroll   drag an e
 /// What the mouse does on the bars of the lane under the grid or the piano roll.
 const LANE_HINT: &str = "LANE   click or drag: set the note's setting (its height)   right-click: reset, height";
 const LANE_EDGE_HINT: &str = "LANE   drag: taller or shorter   right-click a bar: reset, height";
+
+/// What the mouse and the keys do on the wheel of chords.
+const WHEEL_HINT: &str =
+    "CHORDS   click, arrows: hear one   drag: onto a step   double-click, Enter: add at the cursor";
 
 /// What the mouse does on `spot`, in the song panel.
 const fn song_hint(spot: SongSpot) -> &'static str {
@@ -92,7 +96,8 @@ impl Session {
         }
         let layout = self.panel_layout(size.0, size.1, size.2);
         if let Some(item) = panel::item_at(&layout.items, x, y) {
-            return control_hint(&item.kind);
+            let is_wheel = item.id == Some(Id::Chord(ChordControl::Wheel));
+            return if is_wheel { Some(WHEEL_HINT) } else { control_hint(&item.kind) };
         }
         if self.is_song_view_open() {
             let spot = self.song_spot_at(size, x, y)?;

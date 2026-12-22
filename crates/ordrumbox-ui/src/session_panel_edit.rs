@@ -19,7 +19,7 @@ use crate::breed_view::BreedControl;
 use crate::editors::{self, ArpChange, KNOB_BAR};
 use crate::menu::Command;
 use crate::menu_action::InstrumentAction;
-use crate::panel::{Dropdown, Id, LfoParam};
+use crate::panel::{ChordControl, Dropdown, Id, LfoParam};
 use crate::picker::Purpose;
 use ordrumbox_engine::kit::edit::{SampleField, move_sample};
 use std::path::Path;
@@ -67,6 +67,7 @@ impl Session {
             Id::Returns(key) => return self.set_returns_value(key, value),
             Id::SynthField(fi) => return self.synth_value(fi, value),
             Id::Breed(_) => return self.set_strangeness(value),
+            Id::Chord(_) => return self.set_chord_octave(value),
             Id::KitKnob(field) => return self.set_kit_value(field, value),
             Id::OrbitLoop(t) => return self.loop_slider(t, "loopLength", value),
             Id::MixerKnob(t, key) => return self.set_mixer_knob(t, key, value),
@@ -306,6 +307,7 @@ impl Session {
             }
             Id::SynthPreset | Id::SynthField(_) | Id::SynthCards => self.synth_select(id, value),
             Id::Breed(BreedControl::Other) => self.set_other_parent(value),
+            Id::Chord(ChordControl::Length) => self.set_chord_length(value),
             Id::LaneList => self.set_lane(value),
             Id::KitKit => {
                 let target = self.kits.kits().iter().position(|k| k.name == value);
@@ -419,6 +421,7 @@ impl Session {
             }
             Id::Breed(control) => self.breed_activate(control),
             Id::SoundMap(control) => self.sound_map_activate(control),
+            Id::Chord(control) => self.chord_activate(control),
             Id::Orbit(control) => self.orbit_activate(control),
             Id::Try(place) => self.go_back_to_try(place),
             Id::KeepTry => self.toggle_kept_try(),

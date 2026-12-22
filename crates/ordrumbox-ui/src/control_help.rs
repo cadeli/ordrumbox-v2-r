@@ -7,7 +7,7 @@ use crate::breed_view::BreedControl;
 use crate::editors;
 use crate::menu::{self, Command};
 use crate::orbit_view::OrbitControl;
-use crate::panel::{EditorTab, GenerationTab, Id, LfoParam, Step, ViewButton};
+use crate::panel::{ChordControl, EditorTab, GenerationTab, Id, LfoParam, Step, ViewButton};
 use crate::session::PlayMode;
 use crate::song_button::SongButton;
 use crate::sound_map::MapControl;
@@ -102,6 +102,7 @@ pub fn help(id: Id) -> Option<Help> {
         Id::Orbit(OrbitControl::Turn(Step::Previous)) => ["Beats before", "the turn before the one shown"],
         Id::Orbit(OrbitControl::Turn(Step::Next)) => ["Beats after", "the turn after the one shown"],
         Id::OrbitLoop(_) => setting_help("loopLength")?,
+        Id::Chord(control) => chord_help(control)?,
         Id::SoundMap(MapControl::Toggle) => ["Try others", "the sounds of every kit for the track: listen, then pick"],
         Id::SoundMap(MapControl::PreviousTrack) => ["Track before", "the sounds for the track before this one"],
         Id::SoundMap(MapControl::NextTrack) => ["Track after", "the sounds for the track after this one"],
@@ -235,12 +236,26 @@ const fn song_button_help(button: SongButton) -> Help {
     }
 }
 
+const fn chord_help(control: ChordControl) -> Option<Help> {
+    Some(match control {
+        // The help line says it, and a tooltip would hide the wheel.
+        ChordControl::Wheel => return None,
+        ChordControl::NoteCount(3) => ["Three notes", "the plain chord: C, Am"],
+        ChordControl::NoteCount(4) => ["Four notes", "with the seventh: Cmaj7, Am7"],
+        ChordControl::NoteCount(_) => ["Five notes", "with the seventh and the ninth: Cmaj9, Am9"],
+        ChordControl::Length => ["Length", "how long the notes are held"],
+        ChordControl::Octave => ["Octave", "the chords higher or lower (on the piano roll, a drag chooses it)"],
+        ChordControl::Add => ["Add the chord", "at the cursor, which goes on to where the chord ends"],
+    })
+}
+
 const fn tab_help(tab: EditorTab) -> Help {
     match tab {
         EditorTab::Fx => ["Effects", "reverb, delay, saturation, filter, compressor, ducking, the sends"],
         EditorTab::Sound => ["Sound", "the sample or synth the track plays"],
         EditorTab::Lfo => ["LFO", "a setting moved up and down as it plays"],
         EditorTab::Loop => ["Loop", "steps per beat, loop length, groove"],
+        EditorTab::Chords => ["Chords", "the chords that fit the pattern's key: hear them, put them down"],
         EditorTab::Generate => ["Generation", "Evolve or Lock, and how the line is written"],
     }
 }

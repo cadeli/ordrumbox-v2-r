@@ -2,6 +2,7 @@
 //! [`panel`] items: what each shows, with its ranges, defaults and formats.
 //! What the widgets do is in the session.
 
+mod chord_tab;
 mod front_panel;
 mod generation_tab;
 mod kit;
@@ -13,6 +14,7 @@ mod tabs;
 mod tests;
 mod values;
 
+pub use chord_tab::ChordsView;
 pub use front_panel::{FRONT_WAVE, FrontPanelView, front_control};
 pub use kit::*;
 pub use layout::*;
@@ -120,6 +122,8 @@ pub struct TrackView<'a> {
     pub compose: Option<ComposeView>,
     /// The Sound tab's front panel.
     pub front_panel: FrontPanelView,
+    /// The Chords tab's chords, while it is shown.
+    pub chords: Option<ChordsView>,
 }
 
 /// What the Compose sub-tab shows of a drum track.

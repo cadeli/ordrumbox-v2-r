@@ -14,7 +14,7 @@ use super::session_perform_hold::{Holder, PerformControl};
 use crate::control::{Spec, Stride, Style};
 use crate::menu_action::ControlAction;
 use crate::panel::{self, Item, Kind};
-use crate::panel::{Dropdown, Id};
+use crate::panel::{ChordControl, Dropdown, Id};
 use crate::ui_input::Button;
 use std::time::Instant;
 
@@ -107,6 +107,7 @@ impl Session {
                     self.select(id, &values[half]);
                 }
             }
+            _ if id == Id::Chord(ChordControl::Wheel) => self.press_chord_wheel(item.rect, (x, y), (scale, double)),
             _ => self.activate(id),
         }
     }
@@ -300,6 +301,7 @@ impl Session {
         match self.chrome.grid_hold.take() {
             Some(GridHold::Zone(drag)) => self.zone_release(drag),
             Some(GridHold::Cell(drag)) => self.cell_release(drag),
+            Some(GridHold::Chord(drag)) => self.chord_release(drag),
             _ => {}
         }
         self.roll_release();

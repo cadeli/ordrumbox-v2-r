@@ -14,6 +14,7 @@ mod audio_output;
 mod breed_view;
 mod canvas;
 mod character;
+mod chord_view;
 mod control;
 mod control_help;
 mod demo_browser;

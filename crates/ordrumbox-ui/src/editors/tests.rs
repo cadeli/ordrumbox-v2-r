@@ -9,6 +9,7 @@ use ordrumbox_core::json::Value;
 use ordrumbox_core::note::{MAX_LENGTH_STEPS, MIN_EDIT_LENGTH_STEPS};
 use ordrumbox_core::{DelayType, FilterType, RetriggerSpacing, ReverbType, SaturationType, Scales, json, num};
 use ordrumbox_engine::kit::edit::SampleField;
+use ordrumbox_logic::chord_wheel::wheel_chords;
 use ordrumbox_logic::compose::{Settings, TrackCompose};
 
 /// The track editor's area, at the window's left, and beside the grid.
@@ -83,6 +84,11 @@ fn view(track: &Track) -> TrackView<'_> {
             shown: TrackCompose { part: "KICK".into(), used: settings(6.0), base: settings(4.0), open_hits: 16 },
         }),
         front_panel: FrontPanelView::default(),
+        chords: Some(ChordsView {
+            key: "C minor".into(),
+            chords: wheel_chords(0, &[0, 2, 3, 5, 7, 8, 10], 4),
+            place: "beat 1.1".into(),
+        }),
     }
 }
 

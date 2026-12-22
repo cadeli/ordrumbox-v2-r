@@ -9,8 +9,8 @@ use std::time::{Duration, Instant};
 
 use super::session_overlay::Overlay;
 use super::{
-    menu, session_grid, session_grid_cell, session_lane, session_perform_hold, session_roll_lane, session_spin,
-    session_stage, session_zone, session_zoom,
+    menu, session_chords, session_grid, session_grid_cell, session_lane, session_perform_hold, session_roll_lane,
+    session_spin, session_stage, session_zone, session_zoom,
 };
 use crate::meter;
 use crate::panel::{Dropdown, Entry, Id};
@@ -185,6 +185,8 @@ pub(super) enum GridHold {
     Bar(crate::view::BarHold),
     /// A track on the stage, or its halo or its ghosts.
     Stage(session_stage::StageDrag),
+    /// A chord of the wheel, dragged from the track editor onto a step.
+    Chord(session_chords::ChordDrag),
 }
 
 /// A panel the window shows or folds around the main view.

@@ -343,6 +343,16 @@ fn preview_sounds_while_stopped() {
 }
 
 #[test]
+fn a_chord_auditioned_sounds_all_its_notes_at_once() {
+    let (library, _) = Library::parse(r#"{"patterns":[{"name":"p","tracks":[{"name":"KICK","notes":[]}]}]}"#).unwrap();
+    let (mut controller, _audio) = controller();
+    let notes = [0.0, 3.0, 7.0].map(|pitch| ordrumbox_core::Note { pitch, ..Default::default() });
+    controller.preview_notes(&library, 0, 0, &notes);
+    let frames = controller.previews.back().map(|pass| pass.events.iter().map(|e| e.frame).collect::<Vec<_>>());
+    assert_eq!(frames, Some(vec![0, 0, 0]));
+}
+
+#[test]
 fn a_pattern_loop_cuts_the_passes_and_a_seek_starts_inside_them() {
     let (library, _) = Library::parse(
         r#"{"patterns":[{"name":"p","beatCount":4,"tracks":[

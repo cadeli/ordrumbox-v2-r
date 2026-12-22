@@ -1,5 +1,6 @@
 //! Opening the session: its library and assets found, its first state built.
 
+use super::session_chords::WheelState;
 use super::session_chrome::Chrome;
 use super::session_clock::Followed;
 use super::session_generators::Generators;
@@ -307,6 +308,7 @@ impl Session {
             updates: session_update::Updates::default(),
             mcp: None,
             crew: crate::image::FaceCache::default(),
+            chords: WheelState::default(),
             synth_editor: session_synth::SynthEditor::new(),
             track_analysis: std::cell::RefCell::default(),
         }

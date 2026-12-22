@@ -58,16 +58,16 @@ impl Controller {
     /// its notes) or a default note, through the track's strip.
     pub fn preview(&mut self, library: &Library, p: usize, t: usize, note: Option<usize>) {
         let note = note.and_then(|n| library.patterns.get(p)?.tracks.get(t)?.notes.get(n)).cloned();
-        self.preview_note(library, p, t, note.as_ref());
+        self.preview_notes(library, p, t, note.as_slice());
     }
 
-    /// Audition `note` (else a default note) on track `t` of pattern `p`,
-    /// whether the track has it or not (a piano roll key).
-    pub fn preview_note(&mut self, library: &Library, p: usize, t: usize, note: Option<&Note>) {
+    /// Audition `notes` together (else a default note) on track `t` of
+    /// pattern `p`, whether the track has them or not (a piano roll key, a chord).
+    pub fn preview_notes(&mut self, library: &Library, p: usize, t: usize, notes: &[Note]) {
         let Some(pattern) = library.patterns.get(p) else { return };
         let sounds = self.sounds(library, p);
         let context = self.sources.context(&sounds, 0);
-        let pass = build_preview(pattern, t, note, context, self.bpm_of(library, self.mode));
+        let pass = build_preview(pattern, t, notes, context, self.bpm_of(library, self.mode));
         if !pass.events.is_empty() {
             self.post_preview(pass);
         }

@@ -272,6 +272,15 @@ impl Session {
         self.roll_reveal(step, steps_per_beat);
     }
 
+    /// The keyboard cursor on `step`, in sight, on the row it is on (the middle one without a cursor).
+    pub(super) fn roll_cursor_to(&mut self, step: i64) {
+        let row = self.roll.cursor.map_or(ROLL_KEY_COUNT / 2, |(_, row)| row);
+        self.roll.cursor = Some((step, row));
+        if let Some(steps_per_beat) = self.editor_track().and_then(|t| self.track(t)).map(Track::steps_per_beat) {
+            self.roll_reveal(step, steps_per_beat);
+        }
+    }
+
     /// Bring `step` of a track of `steps_per_beat` steps per beat in sight.
     fn roll_reveal(&mut self, step: i64, steps_per_beat: i32) {
         self.roll.window.reveal(self.roll_shown_beats(), beat_of_step(step, steps_per_beat));
@@ -473,7 +482,7 @@ impl Session {
     fn roll_play_key(&mut self, t: usize, midi: i32) {
         let note = Note { pitch: f64::from(midi) - MIDDLE_C - self.track_transpose(t), ..Note::default() };
         if let Some(controller) = self.playback.controller_mut() {
-            controller.preview_note(self.editor.library(), self.pattern_index, t, Some(&note));
+            controller.preview_notes(self.editor.library(), self.pattern_index, t, &[note]);
         }
         self.message = key_name(midi);
     }

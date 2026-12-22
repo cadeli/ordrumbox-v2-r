@@ -3,33 +3,38 @@
 
 use super::notes::new_note;
 use super::{Editor, clear};
-use crate::composition::{Chord, Progression, progression_notes};
+use crate::composition::{Progression, Voicing, progression_notes};
+use ordrumbox_core::{Note, Track};
+
+/// Add to `track` the notes of `chord` at step `at` (its beat, and the step in
+/// it) that are not there yet; the indices of those added, the root's first
+/// when it was added.
+pub fn put_chord(track: &mut Track, (beat, beat_step): (i32, i32), chord: &Voicing) -> Vec<usize> {
+    let mut added = Vec::new();
+    for &pitch in &chord.pitches {
+        let present = track.notes.iter().any(|n| n.is_at(beat, beat_step) && n.pitch == pitch);
+        if !present {
+            let note = Note { length_steps: chord.length_steps, ..new_note(track, beat, beat_step, pitch) };
+            track.notes.push(note);
+            added.push(track.notes.len() - 1);
+        }
+    }
+    added
+}
 
 impl Editor {
-    /// Add the notes of `chord` from `root` at `beat`/`beat_step` that are not
-    /// there yet, as one undo step; the indices of those added, the root's
-    /// first when it was added.
-    pub fn add_chord(&mut self, p: usize, t: usize, beat: i32, beat_step: i32, root: f64, chord: Chord) -> Vec<usize> {
+    /// Add `chord` at `at`, as [`put_chord`] does, as one undo step; the
+    /// indices of the notes added.
+    pub fn add_chord(&mut self, p: usize, t: usize, at: (i32, i32), chord: &Voicing) -> Vec<usize> {
         let Some(pattern) = self.pattern_name(p) else {
             return Vec::new();
         };
         self.edit_track(
             p,
             t,
-            |track| format!("Add {} chord on {} in \"{pattern}\"", chord.name(), track.name),
+            |track| format!("Add {} chord on {} in \"{pattern}\"", chord.name, track.name),
             None,
-            |track| {
-                let mut added = Vec::new();
-                for interval in chord.intervals() {
-                    let pitch = root + interval;
-                    let present = track.notes.iter().any(|n| n.is_at(beat, beat_step) && n.pitch == pitch);
-                    if !present {
-                        track.notes.push(new_note(track, beat, beat_step, pitch));
-                        added.push(track.notes.len() - 1);
-                    }
-                }
-                added
-            },
+            |track| put_chord(track, at, chord),
         )
         .unwrap_or_default()
     }
@@ -64,7 +69,7 @@ impl Editor {
 
 #[cfg(test)]
 mod tests {
-    use crate::composition::{Chord, PROGRESSIONS};
+    use crate::composition::{Chord, PROGRESSIONS, Voicing};
     use crate::editor::Editor;
     use ordrumbox_core::Library;
 
@@ -79,15 +84,15 @@ mod tests {
     #[test]
     fn a_chord_is_one_undo_step_and_skips_the_pitches_there() {
         let mut e = editor();
-        let added = e.add_chord(0, 0, 1, 0, 0.0, Chord::Major7);
+        let added = e.add_chord(0, 0, (1, 0), &Voicing::of(Chord::Major7, 0.0));
         assert_eq!(added, [1, 2, 3], "the third was there");
         let pitches: Vec<f64> = e.library().patterns[0].tracks[0].notes.iter().map(|n| n.pitch).collect();
         assert_eq!(pitches, [4.0, 0.0, 7.0, 11.0]);
         assert_eq!(e.history().undo_len(), 1);
         assert_eq!(e.undo().as_deref(), Some("Add major7 chord on PIANO in \"keys\""));
         assert_eq!(e.library().patterns[0].tracks[0].notes.len(), 1);
-        assert_eq!(e.add_chord(0, 0, 1, 0, 4.0, Chord::Minor).len(), 2);
-        assert!(e.add_chord(0, 0, 1, 0, 4.0, Chord::Minor).is_empty(), "already there");
+        assert_eq!(e.add_chord(0, 0, (1, 0), &Voicing::of(Chord::Minor, 4.0)).len(), 2);
+        assert!(e.add_chord(0, 0, (1, 0), &Voicing::of(Chord::Minor, 4.0)).is_empty(), "already there");
         assert_eq!(e.history().undo_len(), 1);
     }
 

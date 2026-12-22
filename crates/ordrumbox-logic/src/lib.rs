@@ -3,6 +3,7 @@
 //! MIDI Files.
 
 pub mod block;
+pub mod chord_wheel;
 pub mod compose;
 pub mod composition;
 pub mod demo_catalog;

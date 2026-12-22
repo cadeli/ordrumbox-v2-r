@@ -765,6 +765,21 @@ after). An LFO that is off shows <em>sine</em>, the wave its LED turns it on at;
 <tr><td><strong>Amount</strong></td><td>0–1</td><td>How much of the groove plays: its delays, in beats, and its accents. 0.33 on Shuffle is a triplet feel. On a track that plays the pattern's groove it shows the pattern's amount; moving it gives the track that groove as its own, at the amount set.</td></tr>
 </table>
 
+<h3>Chords tab</h3>
+<p>A wheel of the seven chords that fit the pattern's key and scale, the key's own chord at the top. Each slice has the
+chord's name and a word for how it feels (home, soft, tense…). The key and the scale are those of the live bar's GENERATE
+card; a scale that has not seven notes borrows the chords of the minor or the major one.</p>
+<table>
+<tr><th>Control</th><th>What it does</th></tr>
+<tr><td>Click a chord</td><td>Choose it and hear it on the track, nothing written. <kbd>←</kbd> <kbd>→</kbd> go round the wheel once it is clicked.</td></tr>
+<tr><td>Drag a chord</td><td>Put it down on a step: of any track in the grid or in Orbit, of the track shown in the piano roll, where its root goes to the octave nearest to the pointer. The notes show where they would go before you let go.</td></tr>
+<tr><td>Double-click, <kbd>Enter</kbd>, <strong>ADD</strong></td><td>Add the chord at the cursor, on the step the button names. The cursor goes on to where the chord ends, so the next one follows it.</td></tr>
+<tr><td><strong>Notes</strong></td><td>3 (the plain chord), 4 (with the seventh) or 5 (with the ninth).</td></tr>
+<tr><td><strong>Length</strong></td><td>How long the notes are held: 1 step, 1, 2 or 4 beats.</td></tr>
+<tr><td><strong>Octave</strong></td><td>−3 to +3: the chords lower or higher.</td></tr>
+</table>
+<p>A chord is one step of <strong>Edit &gt; Undo</strong>. Its notes already on the step are not added twice.</p>
+
 <h3>Generate tab</h3>
 <p>How the generator treats this track (see <a href="#generation">section 15</a>).</p>
 <figure class="narrow">
@@ -869,7 +884,7 @@ The note editor stays under it.</p>
 <table>
 <tr><th>On</th><th>Items</th></tr>
 <tr><td>A key</td><td><strong>Clear all</strong>; <strong>Add sequence</strong> — the track replaced by a chord progression from that key, one chord per measure, a different progression each time (I-V-vi-IV, I-vi-IV-V…)</td></tr>
-<tr><td>A cell</td><td><strong>Add note</strong> or <strong>Delete note</strong>, <strong>Add minor/major chord</strong> and other common chords (diminished, 7ths, suspended…)</td></tr>
+<tr><td>A cell</td><td><strong>Add note</strong> or <strong>Delete note</strong>, <strong>Add minor/major chord</strong> and other common chords (diminished, 7ths, suspended…). The chords that fit the key are in the track editor's <a href="#track-editor">Chords tab</a>, to drag here.</td></tr>
 </table>
 <h3>Keys</h3>
 <table>

@@ -2,6 +2,7 @@
 
 use super::Choice;
 use super::tables::{FX_COUNT, FX_DEFS, FxDef, FxSwitch, LfoTarget, fx_of_type, lfo_key, track_select_options};
+use crate::chord_view::ChordSettings;
 use crate::control::two_decimals;
 use crate::panel::{EditorTab, GenerationTab};
 use ordrumbox_core::SoundChoice;
@@ -20,6 +21,8 @@ use ordrumbox_core::{FilterType, JsonField, Note, RetriggerSpacing, Scales, Trac
 pub struct EditorState {
     pub(crate) tab: EditorTab,
     pub(crate) generation_tab: GenerationTab,
+    /// How the Chords tab makes its chords.
+    pub(crate) chords: ChordSettings,
     /// The lane under the grid: an index in [`LANES`].
     pub(crate) lane: u8,
     /// The Generate tab shows its Advanced settings.
