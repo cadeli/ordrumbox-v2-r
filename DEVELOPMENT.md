@@ -379,8 +379,7 @@ The text size (UI-15); no snapshot changed:
 
 Pattern groove (UI-05); no snapshot changed:
 
-- A pattern has a groove and an amount (`groove`, `grooveAmount` in its JSON, written only when set), which the
-  header's GENERATE card sets (groove list, GRV knob). A track plays it unless it has a groove of its own: a
+- A pattern has a groove and an amount (`groove`, `grooveAmount` in its JSON, written only when set), which the GENERATE card sets (groove list, GRV knob). A track plays it unless it has a groove of its own: a
   track's `groove` is now optional, absent meaning the pattern's. A file's track with a groove written keeps it as
   its own; one with none, or an old straight `swingResolution`, plays the pattern's, straight in those files.
 - The track's groove list starts with *Pattern*. Its Amount shows the amount the track plays; moved on a track
@@ -410,7 +409,7 @@ Sound fixes of the review:
   `busy_25` more).
 - A synth note released at time 0 is released (`release_time` is an `Option`).
 - A synth note's velocity is clamped to 0–1 for its level as it was for its filter.
-- The synth's filter Q goes to 24 in the sound as on its knobs (`SYNTH_MAX_Q`); it stopped at 20. No snapshot
+- The synth's filter Q goes to 24 in the sound as on its knobs; it stopped at 20. No snapshot
   changed.
 - The Groove lane's value is a groove amount on every track, shown as the track's Amount knob shows it ("0.33",
   not "0.33 beat"); on a straight track it plays the swing of `Groove::swing(2)`, as before.
@@ -505,19 +504,18 @@ swing is the same: no audio snapshot changed. The files that hold a track got `g
 `library_rust.json`, `edge_library_rust.json`, `compose_rust.txt` and `generators_rust.txt`, by their `--ignored` tests.
 
 Loading says more of what it cannot read (`Issue`s, `AGENTS.md` "Errors"); a value read from a sound file is
-unchanged, but for the scales. Newly reported, the default kept: a library's `info` or `patterns` of the wrong type;
-a project's `selectedPattern` or `selectedSong` that is not a whole number from 0 (a fraction used to be cut,
-a negative to become 0 unsaid); a song clip's `startMeasure` or `measureCount` that is not a number, a negative
-start or a count of 0 or less; a pattern `id` that is not text; arpeggio intervals that are not numbers, or an
-`intervals` that is not a list (`arp::problem`: the arpeggio plays as before); a kit with no `samples` list, and
-a sample's values of the wrong type (`kits.json` and mapping files: the message of Load and Import says the
-first); a synth preset, a group of one or a value of a group no patch can read (`SynthPresets::issues`, at
-start). `scales.json` has one reader, `ScaleList::from_json`, and `Scales` is built from its list: a scale whose
-`scaleSteps` is not a list of whole numbers is not used (the note editor's arpeggio scales used to read a
-non-number as 0), and is said at start. An MCP `createSynthPreset` from a preset that is not an object is refused
-(it used to start from nothing). `tests/library.rs` (core) expects one more line, the clip of `edge_library.json`
-that starts at −3; `tests/flat_notes.rs` (core) expects the issue of the `"x"` interval of `engine_cases.json`.
-No snapshot changed.
+unchanged, but for the scales. Newly reported, the default kept: a library's `info` or `patterns` of the wrong type; a
+project's `selectedPattern` or `selectedSong` that is not a whole number from 0 (a fraction used to be cut, a negative
+to become 0 unsaid); a song clip's `startMeasure` or `measureCount` that is not a number, a negative start or a count
+of 0 or less; a pattern `id` that is not text; arpeggio intervals that are not numbers, or an `intervals` that is not
+a list (`arp::problem`: the arpeggio plays as before); a kit with no `samples` list, and a sample's values of the
+wrong type (`kits.json` and mapping files: the message of Load and Import says the first); a synth preset, a group of
+one or a value of a group no patch can read (`SynthPresets::issues`, at start). `scales.json` has one reader,
+`Scales::from_json`: a scale whose `scaleSteps` is not a list of whole numbers is not used (the note editor's arpeggio
+scales used to read a non-number as 0), and is said at start. An MCP `createSynthPreset` from a preset that is not an
+object is refused (it used to start from nothing). `tests/library.rs` (core) expects one more line, the clip of
+`edge_library.json` that starts at −3; `tests/flat_notes.rs` (core) expects the issue of the `"x"` interval of
+`engine_cases.json`. No snapshot changed.
 
 A MIDI import says what the file did not hold whole: the message counts the events cut short by the end of the
 file and the data bytes with no running status, which are skipped (they used to be read as a note of status 0, which
@@ -557,19 +555,19 @@ and pan; each return is a `Strip` with a `dry` level of 0 (a new strip setting, 
 before). The returns' settings are `settings.returns` (`ReturnSettings`), the echo's time in beats at the tempo of the
 pass playing. With every send at 0 the returns stay silent: no snapshot changed.
 
-A synth note is 3 dB quieter: its level (`peak_velocity`, `synth_preset.rs`) is trimmed by `SYNTH_TRIM`,
-−3 dB, the peak a kit sample is normalised to, so a synth at full velocity peaks where a sample does instead
-of 3 dB above it. Presets and patterns are unchanged. This rewrote `mapping_rust.txt` (engine: the `velocity` of
-each `synth` line, ×0.708, nothing else) and `pattern_renders.bin` (engine); `synth_renders.bin` (dsp) renders
-patches directly and is unchanged.
+A synth note is 3 dB quieter: its level (`peak_level`, `synth_preset/patch.rs`) is trimmed by `SYNTH_TRIM`, −3 dB, the
+peak a kit sample is normalised to, so a synth at full velocity peaks where a sample does instead of 3 dB above it.
+Presets and patterns are unchanged. This rewrote `mapping_rust.txt` (engine: the `velocity` of each `synth` line,
+×0.708, nothing else) and `pattern_renders.bin` (engine); `synth_renders.bin` (dsp) renders patches directly and is
+unchanged.
 
-The synth has three chip controls, read from a preset when present and written only once set (like
-`filter.slope`): `vco1`..`vco3` `width` (the pulse width of a square wave, 0.5 the plain square) and, in
-`noise`, `mode` (`white`, `long`, `short`: the 15- and 7-bit shift registers of an 8-bit console) and `rate`
-(its clock, Hz). A preset without them plays as before: the audio snapshots are unchanged. The factory presets
-`CHIP_*` use them; `vco1`..`vco3` `width` and `noise.rate` are also LFO and matrix targets (`vcoN.width`, `noise.rate`,
-after the others in `LfoTarget::ALL`, so no code moved), which rewrote `synth_editor_rust.txt` (engine: more targets
-in the LFO lines; the audio renders are unchanged). Their names keep them out of the auto-assign, so no row of `assign_tests/data.rs` changed.
+The synth has three chip controls, read from a preset when present and written only once set (like `filter.slope`):
+`vco1`..`vco3` `width` (the pulse width of a square wave, 0.5 the plain square) and, in `noise`, `mode` (`white`,
+`long`, `short`: the 15- and 7-bit shift registers of an 8-bit console) and `rate` (its clock, Hz). A preset without
+them plays as before: the audio snapshots are unchanged. The factory presets `CHIP_*` use them; `vco1`..`vco3` `width`
+and `noise.rate` are also targets of the matrix (`vcoN.width`, `noise.rate`, after the others in `LfoTarget::ALL`, so
+no code moved), which rewrote `synth_editor_rust.txt` (engine: more targets in the LFO lines; the audio renders are
+unchanged). Their names keep them out of the auto-assign, so no row of `assign_tests/data.rs` changed.
 
 The matrix is the only routing of the synth: an LFO and the modulation envelope have no target of their own
 any more. The LFO card keeps wave, rate and sync, the ModEnv card its four times (`SynthLfo` loses `target` and
@@ -593,47 +591,44 @@ lines give wave and rate, then the lines of the matrix in use) and `synth_editor
 value without a target, the new targets, and eleven lines in the drafts).
 
 The synth has a pitch envelope and two links from oscillator 1 to oscillator 2
-(`ordrumbox-dsp/src/synth/pitch_env.rs`, `cross_mod.rs`). `pitchEnv` (`amount`, −48 to 48 semitones, and
-`decay`, 5 ms to 1 s, the time to fall to a hundredth) is a group of the editor's defaults (an ENV-tab card);
-`vco2` `ring` (0–1) and `sync` (`off`, `vco1`) are written only once set, like `width`. `pitchEnv.amount`,
-`pitchEnv.decay` and `vco2.ring` are LFO and matrix targets, after the others in `LfoTarget::ALL`. A preset
-without them plays as before: the audio snapshots are unchanged. This rewrote `synth_editor_rust.txt` (engine: the
-`pitchEnv` group in each hydrated preset and its card, the three targets in the LFO lines).
+(`ordrumbox-dsp/src/synth/pitch_env.rs`, `cross_mod.rs`). `pitchEnv` (`amount`, −48 to 48 semitones, and `decay`, 5 ms
+to 1 s, the time to fall to a hundredth) is a group of the editor's defaults, with a card of its own; `vco2` `ring`
+(0–1) and `sync` (`off`, `vco1`) are written only once set, like `width`. `pitchEnv.amount`, `pitchEnv.decay` and
+`vco2.ring` are targets of the matrix, after the others in `LfoTarget::ALL`. A preset without them plays as before:
+the audio snapshots are unchanged. This rewrote `synth_editor_rust.txt` (engine: the `pitchEnv` group in each hydrated
+preset and its card, the three targets in the LFO lines).
 
-The factory presets whose modulation envelope swept the pitch (attack of 5 ms at most: the kicks, toms and
-electronic snares of `TR808_*`, `TR909_*`, `TR606_*`, `SDS_*`, `TRAP_*`, `MIN_*`, `PUNCH_*`, `CHIP_*` and
-`KICK_SYNTH`) use the pitch envelope instead: 12 semitones, a decay of 1.37 × the old one (the same time to fall
-to half the sweep; the curve is exponential, not cubic), and the modulation envelope's target is `off`.
-`LAT_CUICA`, whose sweep rises first, keeps its modulation envelope. The kicks and toms also get a matrix line
-velocity → `pitchEnv.amount` (0.1): 10 semitones and the line give 12 at a velocity of 0.8, more on a harder hit.
-`LAT_COWBELL` and `COWBELL_SYNTH` have `vco2.ring` at 0.35. On the cymbals, ring modulation changed nothing
-the probe measures (their noise and band-pass make the sound), so they are as they were. The kit samples rendered
-from these presets (26 files of `808_like`, `909_like`, `606_like`, `simmons_like`, `trap_808`, `minimal`,
-`punch_synth`, `8bits`, `latin_perc`) were rendered again with the recipe of "Kits rendered by the synth", cut to
-their former length; the same recipe gives the former files back, bit for bit, from the former presets. Their
-note stays within a third of a semitone, their decay within 6 ms and their level within 0.7 dB; the measured
-sweep differs by its curve (`ordrumbox-probe compare`). No snapshot changed.
+The factory presets whose modulation envelope swept the pitch (attack of 5 ms at most: the kicks, toms and electronic
+snares of `TR808_*`, `TR909_*`, `TR606_*`, `SDS_*`, `TRAP_*`, `MIN_*`, `PUNCH_*`, `CHIP_*` and `KICK_SYNTH`) use the
+pitch envelope instead: 12 semitones, a decay of 1.37 × the old one (the same time to fall to half the sweep; the
+curve is exponential, not cubic), and the modulation envelope no longer moves the pitch. `LAT_CUICA`, whose sweep
+rises first, keeps its modulation envelope. The kicks and toms also get a matrix line velocity → `pitchEnv.amount`
+(0.1): 10 semitones and the line give 12 at a velocity of 0.8, more on a harder hit. `LAT_COWBELL` and `COWBELL_SYNTH`
+have `vco2.ring` at 0.35. On the cymbals, ring modulation changed nothing the probe measures (their noise and
+band-pass make the sound), so they are as they were. The kit samples rendered from these presets (26 files of
+`808_like`, `909_like`, `606_like`, `simmons_like`, `trap_808`, `minimal`, `punch_synth`, `8bits`, `latin_perc`) were
+rendered again with the recipe of "Kits rendered by the synth", cut to their former length; the same recipe gives the
+former files back, bit for bit, from the former presets. Their note stays within a third of a semitone, their decay
+within 6 ms and their level within 0.7 dB; the measured sweep differs by its curve (`ordrumbox-probe compare`). No
+snapshot changed.
 
-The factory preset `SYNTHLEAD_SYNC` is a hard-sync lead: `vco2` a sawtooth an octave up, synced to `vco1`,
-swept 7 semitones down at each note by the modulation envelope through the matrix (whose own target is `off`),
-brighter with the velocity, drifting with LFO1. Added last, it is the second `SYNTHLEAD` the auto-assign picks
-(after `SYNTHLEAD_SAW`, in place of `SYNTHLEAD_SUPERSAW`), so the `SYNTHLEAD` rows of `assign_tests/data.rs`
-were rewritten.
+The factory preset `SYNTHLEAD_SYNC` is a hard-sync lead: `vco2` a sawtooth an octave up, synced to `vco1`, swept 7
+semitones down at each note by the modulation envelope through the matrix, brighter with the velocity, drifting with
+LFO1. Added last of its instrument, it changed the last pick of the auto-assign, so the `SYNTHLEAD` rows of
+`assign_tests/data.rs` were rewritten.
 
-The synth editor has a `matrix` group (`source1`..`source8`, `target1`..`target8`,
-`amount1`..`amount8`) in its defaults, so a hydrated preset holds it and the editor has a
-Matrix card. This rewrote `synth_editor_rust.txt` (engine); the audio renders are unchanged,
-a preset whose lines are all `off` adds nothing to any control.
+The synth editor has a `matrix` group (`source1`..`source11`, `target1`..`target11`, `amount1`..`amount11`) in its
+defaults, so a hydrated preset holds it and the editor has a Matrix card. This rewrote `synth_editor_rust.txt`
+(engine); the audio renders are unchanged, a preset whose lines are all `off` adds nothing to any control.
 
-Four factory presets use the matrix (`BASS_TOUCH`, `BASS_WOBBLE`, `SYNTHPAD_DRIFT`, `PIANO_KEYBELL`). They
-sort last in their families, so the auto-assign picks them as the last candidate of `BASS`, `SYNTHPAD`
-and `PIANO` tracks: those rows of `assign_tests/data.rs` were rewritten.
+Four factory presets use the matrix (`BASS_TOUCH`, `BASS_WOBBLE`, `SYNTHPAD_DRIFT`, `PIANO_KEYBELL`). Added last of
+their instruments, they changed the last pick of the auto-assign for `BASS`, `SYNTHPAD` and `PIANO` tracks: those rows
+of `assign_tests/data.rs` were rewritten.
 
-The synth editor has a `unison` group (`count`, `detune`, `spread`) in its defaults, so a
-hydrated preset holds it and the OSC tab has a Unison card. This rewrote
-`synth_editor_rust.txt` (engine); the audio renders are unchanged, a preset without the
-group has one layer. The factory preset `SYNTHLEAD_SUPERSAW` is the second `SYNTHLEAD` the
-auto-assign picks, so the `SYNTHLEAD` rows of `assign_tests/data.rs` were rewritten.
+The synth editor has a `unison` group (`count`, `detune`, `spread`) in its defaults, so a hydrated preset holds it and
+the editor has a Unison card. This rewrote `synth_editor_rust.txt` (engine); the audio renders are unchanged, a preset
+without the group has one layer. The factory preset `SYNTHLEAD_SUPERSAW` comes with it: it changed the last pick of
+the auto-assign, so the `SYNTHLEAD` rows of `assign_tests/data.rs` were rewritten.
 
 A MIDI file's import now reads note lengths: a note lasts until the note-off
 its file pairs it with (first in first out on its key, a velocity-0 note-on
@@ -653,16 +648,14 @@ sine; it used to swing over twice that range. This rewrote `synth_renders.bin`
 (dsp), `mapping_rust.txt` and `synth_editor_rust.txt` (engine) and
 `midi_rust.txt` (logic).
 
-A track's delay is now set up (time, mode, feedback) even when its amount is 0, and
-the strip has a `reverb_on` and a `delay_on` flag (0 for the `none` types), so that a
-plugin host can raise an effect the pattern leaves silent. This rewrote
-`mapping_rust.txt` (engine); the audio renders are unchanged.
+A track's delay is now set up (time, mode, feedback) even when its amount is 0, and the strip has a `reverb_on` and a
+`delay_on` flag (0 for the `none` types), so that an effect the pattern leaves silent can be raised while it plays.
+This rewrote `mapping_rust.txt` (engine); the audio renders are unchanged.
 
-A retrigger now fades: a note's `retriggerFade` (0–1, 0.6 by default, the Fade slider of
-the note editor's Retrigger tab) lowers each repeat's velocity by `fade × i / count`, so
-at 1 the repeats step down towards silence and at 0 they all play at the note's
-velocity. Arpeggio notes and euclidean fills do not fade. Saved notes without the key
-take 0.6. This rewrote `flat_notes_rust.txt` (core) and `midi_rust.txt` (logic).
+A retrigger now fades: a note's `retriggerFade` (0–1, 0.6 by default, the Fade fader of the note editor's Retrigger
+card) lowers each repeat's velocity by `fade × i / count`, so at 1 the repeats step down towards silence and at 0 they
+all play at the note's velocity. Arpeggio notes and euclidean fills do not fade. Saved notes without the key take 0.6.
+This rewrote `flat_notes_rust.txt` (core) and `midi_rust.txt` (logic).
 
 A MIDI file's sysex events (`F0`/`F7`) are now skipped by their length; they used
 to be read as two-byte events, which shifted every later event of the track (a GM
@@ -688,10 +681,6 @@ The whole chain has a snapshot of its own, `pattern_renders.bin` (engine): hand-
 patterns and a song rendered as the WAV export does, from the notes to the master bus.
 It is new: no other snapshot changed.
 
-A song's loop of less than one measure in a file (`"loopMeasures": 0.5`) is now no loop;
-it used to be read as a loop of 0 measures, which played as none but was saved as `0`
-and dropped by the save after. No snapshot changed.
-
 A file's numbers are bounded when it loads. A setting past ±1e9 is reported and takes its
 default. So is a length past what a file may hold: 1024 beats for a pattern or a track,
 96 steps a beat, 98304 steps for a loop, beat 1024 and step 98304 for a note's place
@@ -701,28 +690,21 @@ volume, oscillator and sub gains, noise mix) are brought inside 0–1, the range
 controls. These used to be taken as written: a track of a billion beats ran out of
 memory, a level of 1e308 played samples that were not numbers. No snapshot changed.
 
-A note has a length and a shift. `lengthSteps` (1 by default, in steps of its track, may be a
-fraction) is how long it is held: a synth note before its release, the MIDI note the plugin
-sends, the note a MIDI export writes; a sample plays to its own end. `shiftSteps` (0 by
-default, half a step either way) moves the note and its repeats off the grid, in the hits
-themselves (`expand_hits`), so every reader of the hits gets it. A MIDI note sent or exported
-used to last a 16th whatever the track's grid; it now lasts a step of its track, so the notes
-of tracks that are not 4 steps a beat changed length. This rewrote the export lines of
-`midi_rust.txt` (logic); the audio renders and `flat_notes_rust.txt` are unchanged. The note
-editor has a Timing tab (Length, Shift), the lane two more settings (LENGTH, SHIFT, its tabs
-now in two columns), the piano roll draws a note as wide as it is long and its right edge
-drags (`session_roll_length.rs`); Play > Record off the grid keeps a recorded note's timing as
-its shift (off by default). A MIDI import reads no shift.
+A note has a length and a shift. `lengthSteps` (1 by default, in steps of its track, may be a fraction) is how long it
+is held: a synth note before its release, the MIDI note sent to the MIDI output, the note a MIDI export writes; a
+sample plays to its own end. `shiftSteps` (0 by default, half a step either way) moves the note and its repeats off
+the grid, in the hits themselves (`expand_hits`), so every reader of the hits gets it. A MIDI note sent or exported
+used to last a 16th whatever the track's grid; it now lasts a step of its track, so the notes of tracks that are not 4
+steps a beat changed length. This rewrote the export lines of `midi_rust.txt` (logic); the audio renders and
+`flat_notes_rust.txt` are unchanged. Play > Record off the grid keeps a recorded note's timing as its shift (off by
+default). A MIDI import reads no shift.
 
-A note has parameter locks: `filterLock` (0–1, 20 Hz to 20 kHz by octaves), `reverbLock` and
-`delayLock` (0–1, the track's mix), each an `Option`, absent by default. `build_pass` gives the
-events of a track that has any lock a `StripLock` (`strip_settings.rs`): all three values, each
-the note's lock or the strip's own, so a lock lasts until the track's next note. The engine
-applies it at the event's frame to the strip's target and to its current settings at once (a
-voice start, not a ramp); a lock switches on the lowpass filter or the room reverb a track has
-off, not a delay of type none. A cutoff LFO overrides the lock at the next quantum. The lane has
-three more tabs (FILTER, REVERB, DELAY): a note without a lock has no bar, and a bar painted to
-the bottom clears it. No snapshot changed.
+A note has parameter locks: `filterLock` (0–1, 20 Hz to 20 kHz by octaves), `reverbLock` and `delayLock` (0–1, the
+track's mix), each an `Option`, absent by default. `build_pass` gives the events of a track that has any lock a
+`StripLock` (`strip_settings.rs`): the values the note locks, held until the track's next note. The engine applies it
+at the event's frame to the strip's target and to its current settings at once (a voice start, not a ramp); a lock
+switches on the lowpass filter or the room reverb a track has off, not a delay of type none. It holds over the track's
+LFOs and the song's lanes. No snapshot changed.
 
 A song's automation lanes can set a track's pan, filter cutoff and Q (`AutomationTarget::Pan`, `Cutoff`, `Q`,
 keys `pan`, `cutoff`, `q`), as its volume: `AutomationTarget::to_control` and `from_control` convert a lane's 0 to 1
@@ -733,10 +715,10 @@ lanes as the fader does; any control held while recording writes on (only the gr
 lanes nothing changes: no snapshot changed.
 
 Lanes also set a track's sends and effect amounts (`EchoSend`, `ReverbSend`, `ReverbMix`, `DelayMix`, `DelayFeedback`,
-`Saturation`, `Bitcrush`, `HardClip`, `CompMix`), linear over the track field's range (`Track::value_range`). What each
-target is moved to `ordrumbox-core/src/automation/target.rs`. The engine carries them tick by tick in
-`StripLfo::controls` (`strip_control`, `set_strip_control`), which the strip approaches once a quantum as it does a
-host's change: the render path is unchanged. Without lanes nothing changes: no snapshot changed.
+`Saturation`, `Bitcrush`, `HardClip`, `CompMix`), linear over the track field's range (`Track::value_range`). What
+each target is moved to `ordrumbox-core/src/automation/target.rs`. The engine carries them tick by tick in
+`StripLfo::controls` (`strip_control`, `set_strip_control`), which the strip approaches once a quantum: the render
+path is unchanged. Without lanes nothing changes: no snapshot changed.
 
 Lanes also set a track's transpose (whole semitones), probability and groove amount (`Transpose`, `Probability`,
 `Groove`). They act on each note of a song pass as it starts, at the lane's value on its step
@@ -762,14 +744,11 @@ empty one was written back before). MCP answers give such a key, or a track's mi
 instrument menu shows it as `—`, and only an id of the catalog can be chosen. A catalog entry without an id is left
 out. No snapshot changed.
 
-A pattern's tags are genres or features (`ordrumbox-core/src/tags.rs`, `FEATURE_TAGS`): `Pattern::genre` is its first
-genre, `tags::by_genre` groups the patterns for the header's PATTERN list, now a menu of genres opening their patterns
-(`session_pattern_tags.rs`, `Id::PatternMenu`). `compose::learn` learns a style from genre tags only, so the feature tags
-no longer show as learned styles; `Editor::set_pattern_tags` keeps tags normalized (`tags::normalize`: lower case, no
-repeats). The demo library's tags are cleaned: `default`, `song` and `sends` removed, `exp` renamed `experimental`, the
-two `polyrhythm` patterns given `experimental` as genre. The song screen shows the tags on a line under the description
-(`SongLayout::tags_line`, `SongHit::Tags`), always there, so the description keeps its place; its frame shows one line
-less. No snapshot changed.
+A pattern's tags are styles or features (`ordrumbox-core/src/tags.rs`, `FEATURE_TAGS`): `Pattern::style_tag` is its
+first tag that is not a feature. `compose::learn` learns a style from style tags only, so the feature tags no longer
+show as learned styles; `Editor::set_pattern_tags` keeps tags normalized (`tags::normalize`: lower case, no repeats).
+The demo library's tags are cleaned: `default`, `song` and `sends` removed, `exp` renamed `experimental`, the two
+`polyrhythm` patterns given `experimental` as style. No snapshot changed.
 
 Choke groups (`chokeGroup`, `Track::choke`, 1 to `MAX_CHOKE_GROUPS`): a pass's `Event` carries its track's group,
 and `Engine::release_cut` (`engine/render.rs`) releases, as `mono` does for the track's own voices, the voices of
@@ -786,10 +765,10 @@ left of the open one 30 ms after the closed one.
 The kit is part of the library (`Library::kit`, the key `kit` of a library and of a project file, written when set):
 `Editor::set_kit` is an undo step (`Change::Kit`). A kit chosen by the user (`Session::choose_kit`: the KIT list, the
 kit keys, a random kit, `selectKit`, a kit folder imported) is played and kept; after an undo, a library or a project
-loaded, `Session::follow_kit` plays the library's kit (once per library revision, as `refresh_synths`). A plugin
-plays the kit of its host's parameter (`host_select_kit` keeps nothing). The project's name and description are undo
-steps too (`set_library_info`, `Change::Info`; `setProjectInfo` one step for both). Deleting a synth preset, already
-an undo step, no longer asks first. A file without `kit` keeps the kit in use: no snapshot changed.
+loaded, `Session::follow_kit` plays the library's kit (once per library revision, as `refresh_synths`). The project's
+name and description are undo steps too (`set_library_info`, `Change::Info`; `setProjectInfo` one step for both).
+Deleting a synth preset, already an undo step, no longer asks first. A file without `kit` keeps the kit in use: no
+snapshot changed.
 
 A sample's loop has points of its own (`SampleShape::loop_start`, `loop_end`; `loopStart`, `loopEnd` in `kits.json`,
 ms): the voice plays from the region's start (its end, reversed) into the loop, then wraps at the loop's edge ahead
@@ -797,8 +776,7 @@ ms): the voice plays from the region's start (its end, reversed) into the loop, 
 same; `LoopSpan` wraps and crossfades). Without them the loop is the region, as before: no snapshot changed, the
 voice's output bit-identical and its speed the same in release (5.1 ns a looping frame). The waveform's handles
 (`session_wave_drag.rs`, `sample_overlay::Handle`) drag the start, the end, the loop's points and the end of the
-decay; the points snap to the nearest zero crossing within 3 ms (`SampleBuffer::nearest_zero_crossing`). The kit
-editor lays its nine knobs five a row (the track editor four), so that the waveform keeps its room.
+decay; the points snap to the nearest zero crossing within 3 ms (`SampleBuffer::nearest_zero_crossing`).
 
 The shipped kits were renewed (see "Kits"): `808_like`, `909_like`, `606_like`, `cr78_like`, `simmons_like`,
 `latin_perc`, `trap_808`, `minimal`, `vintage60` and `punch_synth` are new, rendered from synth presets; `8bits` and
@@ -807,8 +785,8 @@ snare; `matt` has no crash (its `CRASH` tracks play `CRASH_SYNTH`); `real`, `ope
 gone. Each change rewrote `assign_tests/data.rs`, as a meant change. No other snapshot changed.
 
 `matt` has a bass (`bass_c2.wav`, C2) and a guitar (`gtr_c3.wav`, C3), repaired by `ordrumbox-probe fix`: its `BASS`
-tracks play the bass instead of a synth preset, and every kit's `GUITAR` tracks borrow the guitar instead of playing
-`BASS_ANALOG`. `assign_tests/data.rs` rewritten, as a meant change (34 rows).
+tracks play the bass instead of a synth preset, and the `GUITAR` tracks of the kits without one borrow the guitar
+instead of playing `BASS_ANALOG`. `assign_tests/data.rs` rewritten, as a meant change (34 rows).
 
 The kit list is built from the folders of `assets/kits/` (`kits_from_folders`), `kits.json` only describing them.
 Before, the user's `kits.json`, once written, replaced the shipped one whole, so new shipped kits and samples did not
@@ -832,51 +810,41 @@ now said, and saved as `tape`). An MCP `updateTrack` with an unknown name is ref
 switches and modes stay `f32`, as the doc of `audio_params!` says why. `mapping_rust.txt` (engine) rewrote one line,
 edge track `N` (its `weird` filter now skipped: cutoff 20000), and `tests/mapping.rs` expects its two issues.
 
-The synth editor has no tabs: every card is on one screen, what makes the sound (the oscillators, the unison, FM, the
-noise, the filter and its envelope, the envelope, the pitch envelope, the master) then what moves it (the two LFOs,
-the mod envelope, the matrix), 8 px apart (was 10) so that they fit the smallest window. The line of the track
-edited is under the preset bar, where the tabs were. The cards follow that order in `synth_model::GROUP_ORDER`, and the scope sits in VCO1's strip, right of its controls (it
-was VCO3's). This rewrote the card lines of `synth_editor_rust.txt` (engine), only their order; no sound changed.
+The synth editor has no tabs: every card is on one screen, in the order of `synth_model::GROUP_ORDER`, what makes the
+sound, then what moves it. This rewrote the card lines of `synth_editor_rust.txt` (engine), only their order; no sound
+changed.
 
 The Matrix card's target list keeps each card's controls together: an oscillator's width (and VCO2's ring) follows its
 detune, the noise's clock its filter, where they used to come after the envelopes, out of sight of their oscillator.
 This rewrote the `lfo targets` line of `synth_editor_rust.txt` (engine), only its order; no sound changed.
 
-The synth editor shows the cards of a profile (`profile` of a preset: percussion, melodic, bass) and keeps the others
-in an advanced view; without a profile, the cards of before, the new ones (Voice, Filter Env, Filter 2) in the
-advanced view. The filter envelope's stages, the second filter, the LFOs' delay and retrigger and the voice (mono,
-legato, glide, accent) are extra fields, written once set: a preset without them plays as before, and no audio
-snapshot changed. This rewrote the card lines of `synth_editor_rust.txt` (engine), which list the three new cards, and
-its `lfo targets` line, which gains `filter2.freq`.
+The synth has more settings: the filter envelope's own stages, a second filter, the LFOs' delay and retrigger, and the
+voice (mono, legato, glide, accent). They are extra fields, written once set: a preset without them plays as before,
+and no audio snapshot changed. This rewrote the card lines of `synth_editor_rust.txt` (engine), which list the three
+new cards (Voice, Filter Env, Filter 2), and its `lfo targets` line, which gains `filter2.freq`.
 
-The shipped synth presets (`assets/data/synth_presets.json`) each have a profile: percussion for the drums and
-percussions, bass for the basses, melodic for the rest. 28 of them use the new controls, which changes how they sound:
-the basses play mono (legato with a glide for BASS_ACID, BASS_WOBBLE; a glide for BASS_ANALOG, BASS_SUB, TRAP_BASS;
-an accent for BASS_ANALOG, BASS_PLUCK, BASS_ACID), the leads glide in legato and their vibrato comes in after a delay
+28 shipped synth presets (`assets/data/synth_presets.json`) use these settings, which changes how they sound: the
+basses play mono (legato with a glide for BASS_ACID, BASS_WOBBLE; a glide for BASS_ANALOG, BASS_SUB, TRAP_BASS; an
+accent for BASS_ANALOG, BASS_PLUCK, BASS_ACID), the leads glide in legato and their vibrato comes in after a delay
 (SYNTHLEAD_SAW gains one), the pads' filter swells with its own envelope and a second filter clears their lows, and
 BRASS_SYNTH, PIANO_EPIANO and PIANO_CLAV hold their filter envelope. The drums and percussions sound as before.
 `ordrumbox-probe preset` measures them all without a clip; no snapshot renders them.
 
-The synth editor's profiles (Perc, Melodic, Bass, All) are gone, with the preset's `profile` key: every card is
-shown, always in the order of `synth_model::GROUP_ORDER` (the voice after the oscillators, the filter envelope and
-the second filter after the filter). The shipped synth presets lose their `profile`; no sound changed. A preset that
-still holds one shows it as a card of its own. No snapshot changed.
-
 A synth preset's key makes a card of the synth editor only when its value is an object of fields
-(`synth_model::groups`): a stray text or number (a `"profile": "bass"` left in a preset) is kept in the file but no
-longer shows as an empty card. `synth_editor_rust.txt` changed for it (the `partial` preset's `"zeta": 3` is no longer
-a card).
+(`synth_model::groups`): a stray text or number (such as `"profile": "bass"`, of a version never released) is
+kept in the file but no longer shows as an empty card. `synth_editor_rust.txt` changed for it (the `partial` preset's
+`"zeta": 3` is no longer a card).
 
-`TR909_SNARE` uses the filter envelope's own stages and the second filter: its lowpass sits at 6 kHz (was 11) and
-its envelope (amount 0.9, decay 90 ms, no sustain) opens it on the hit, and a highpass at 110 Hz clears the lows
-under the body. The crack is as bright, the tail darker: the brightness moves 0.92 octave (was 0.13), the centroid
-is at 3.6 kHz (was 5.4), and at the same −3 dB peak the RMS is 2.9 dB lower (`ordrumbox-probe compare`).
-`909_like/snare.wav` was rendered again with the recipe of "Kits rendered by the synth", cut to its former 232 ms.
-The other `TR909_*` presets are unchanged: on the clap and the hi-hats, whose sound is made by the noise's own
-filter, the filter envelope moved the brightness by under 0.15 octave. No snapshot changed.
+`TR909_SNARE` uses the filter envelope's own stages and the second filter: its lowpass sits at 6 kHz (was 11) and its
+envelope (decay 90 ms, no sustain) opens it on the hit, and a highpass at 110 Hz clears the lows under the body. The
+crack is as bright, the tail darker: the brightness moves 0.92 octave (was 0.13), the centroid is at 3.6 kHz (was
+5.4), and at the same −3 dB peak the RMS is 2.9 dB lower (`ordrumbox-probe compare`). `909_like/snare.wav` was
+rendered again with the recipe of "Kits rendered by the synth", cut to its former 232 ms. The other `TR909_*` presets
+are unchanged: on the clap and the hi-hats, whose sound is made by the noise's own filter, the filter envelope moved
+the brightness by under 0.15 octave. No snapshot changed.
 
-Seven more snares use the filter envelope's own stages, all with amount 0.9, attack 1 ms, decay 120 ms, no sustain
-and a release of 50 ms, which open their lowpass on the hit: `TR808_SNARE` (lowpass at 6.3 kHz, was 9), `SR601_SNARE`
+Seven more snares use the filter envelope's own stages, all with an attack of 1 ms, a decay of 120 ms, no sustain and
+a release of 50 ms, which open their lowpass on the hit: `TR808_SNARE` (lowpass at 6.3 kHz, was 9), `SR601_SNARE`
 (1.75, was 5), `PUNCH_SNARE` (1.4, was 4), `SDS_SNARE` (4, was 8), `CR78_SNARE` (3, was 6), `TR606_SNARE` (6, was 12)
 and `TRAP_SNARE` (4.2, was 12). Their brightness now moves 1 to 1.8 octaves (was under 0.3), their centroid stays
 within 3 % (`808_like`, `vintage60`, `punch_synth`, `cr78_like`) or drops by 18 to 24 % (`606_like`, `trap_808`,
@@ -886,15 +854,13 @@ were tried the same way and left as they are: on the kicks, toms, congas, bongos
 the filter envelope moved the brightness by under 0.15 octave.
 
 Five basses and leads that had no filter envelope stages of their own now have them, over a lower lowpass:
-`BASS_SQUARE` (250 Hz, Q 2, was 650 and 0.9; amount 0.15, decay 180 ms, sustain 0.15), `SYNTHLEAD_SQUARE` (900 Hz,
-Q 1.4, was 4000 and 0.8; amount 0.3, decay 350 ms, sustain 0.25), `SYNTHLEAD_SUPERSAW` (1500 Hz, Q 1, was 7000 and
-0.8; amount 0.3, attack 30 ms, decay 600 ms, sustain 0.35), `SYNTHLEAD_SYNC` (1800 Hz, Q 1.2, was 5000 and 1; amount
-0.35, decay 300 ms, sustain 0.25) and `SR601_LEAD` (900 Hz, Q 1, was 3200 and 0.8; amount 0.25, decay 300 ms,
-sustain 0.3). Their brightness now moves 0.5 to 0.8 octave on a note (was 0.01 to 0.43; the supersaw's, already 2,
-stays). `vintage60/lead-c4.wav` was rendered again from `SR601_LEAD` with the recipe of "Kits rendered by the synth",
-at its former 682 ms; its RMS is 1.1 dB lower at the same −3 dB peak. `BASS_TOUCH` was tried and left: its velocity
-already opens its filter. The sine basses (`BASS_SUB`, `BASS_FM`, `SR601_BASS`, `TRAP_BASS`) have nothing for a
-filter envelope to open.
+`BASS_SQUARE` (250 Hz, Q 2, was 650 and 0.9), `SYNTHLEAD_SQUARE` (900 Hz, Q 1.4, was 4000 and 0.8),
+`SYNTHLEAD_SUPERSAW` (1500 Hz, Q 1, was 7000 and 0.8), `SYNTHLEAD_SYNC` (1800 Hz, Q 1.2, was 5000 and 1) and
+`SR601_LEAD` (900 Hz, Q 1, was 3200 and 0.8). Their brightness now moves 0.5 to 0.8 octave on a note (was 0.01 to
+0.43; the supersaw's, already 2, stays). `vintage60/lead-c4.wav` was rendered again from `SR601_LEAD` with the recipe
+of "Kits rendered by the synth", at its former 682 ms; its RMS is 1.1 dB lower at the same −3 dB peak. `BASS_TOUCH`
+was tried and left: its velocity already opens its filter. The sine basses (`BASS_SUB`, `BASS_FM`, `SR601_BASS`,
+`TRAP_BASS`) have nothing for a filter envelope to open.
 
 The second filter can stand beside the first instead of after it: `filter2.routing` (`serial`, the default, or
 `parallel`) and `filter2.balance` (0–1, default 0.5). In parallel, Filter 2 takes Filter 1's input, and the two

@@ -47,7 +47,11 @@ assets/           data/ (*.json, demos/*.json) and kits/**.wav, read at runtime;
   `ordrumbox-app` opens a window, a sound device, a MIDI port or a file dialog,
   through `winit`, `softbuffer`, `cpal`, `midir` and `rfd` (`dialog.rs`; the
   window's own picker stays for the tests). `ordrumbox-ui` reaches the OS for
-  the rest: files (`store.rs`), the MCP socket, `curl`.
+  the rest: files, the MCP socket (`mcp_link.rs`) and other programs
+  (`process.rs`: `curl`, the browser, the file manager). `store.rs` says where
+  the user's files are and writes them ("Files"); the module of a subject may
+  read files itself (`assets.rs`, `kits/import_export.rs`, `user_data.rs`,
+  `picker.rs`), never a view.
 - `ordrumbox-ui` is the whole UI without a window or a sound device:
   `Session`, the views drawn into a pixel buffer, and `Ui`, which takes the
   neutral input of `ui_input.rs` (keys, modifiers, pointer, wheel). Its only
