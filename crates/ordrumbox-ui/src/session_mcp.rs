@@ -445,6 +445,7 @@ impl Session {
             ("songs", count(library.songs.len())),
         ];
         fields.extend(opened.repaired.map(|repaired| ("repaired", Value::from(repaired))));
+        fields.extend(self.missing_kit().map(|missing| ("missingKit", Value::from(missing))));
         Ok(object(fields))
     }
 

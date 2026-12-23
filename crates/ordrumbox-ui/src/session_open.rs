@@ -19,7 +19,7 @@ use super::{
     session_update,
 };
 use crate::action_log::ActionLog;
-use crate::audio_output::StartOutput;
+use crate::audio_output::{DEVICE_KEY, StartOutput, device_issue};
 use crate::editors::EditorState;
 use crate::kits::KitSet;
 use crate::{assets, store};
@@ -157,6 +157,7 @@ impl Session {
         session.message = message;
         session.attach_sound(assets.bank, assets.scales, synths, start_output);
         session.open_settings(user.settings);
+        session.status.extend(session.saving.setting(DEVICE_KEY).as_ref().and_then(device_issue));
         session.load_master();
         session.load_update_settings();
         session.load_color_scheme();

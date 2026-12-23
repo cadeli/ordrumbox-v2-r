@@ -97,10 +97,12 @@ impl Settings {
         Value::Object(object)
     }
 
-    /// Whether the check at start is due at `now` (seconds since 1970).
+    /// Whether the check at start is due at `now` (seconds since 1970); a last
+    /// one in the future was dated by a wrong clock, and tells nothing.
     #[must_use]
     pub fn due(self, now: u64) -> bool {
-        self.check && self.last_check.is_none_or(|last| now.saturating_sub(last) >= CHECK_INTERVAL_SECS)
+        self.check
+            && self.last_check.is_none_or(|last| now.checked_sub(last).is_none_or(|since| since >= CHECK_INTERVAL_SECS))
     }
 }
 
@@ -301,5 +303,6 @@ mod tests {
         assert!(!Settings { check: true, last_check: Some(10) }.due(10 + day - 1));
         assert!(Settings { check: true, last_check: Some(10) }.due(10 + day));
         assert!(!Settings { check: false, last_check: None }.due(5));
+        assert!(Settings { check: true, last_check: Some(10 * day) }.due(day), "the clock was ahead");
     }
 }

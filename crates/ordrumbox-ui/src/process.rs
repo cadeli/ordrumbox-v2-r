@@ -1,8 +1,12 @@
 //! The other programs orDrumbox runs (`curl`, the system's dialogs and
 //! file opener), started without a console window.
 
-use std::ffi::OsStr;
+use std::ffi::{OsStr, OsString};
 use std::process::Command;
+use std::sync::mpsc::{self, Receiver, TryRecvError};
+use std::thread;
+
+use crate::Waker;
 
 /// `program` with `args`, without a console window flashing up on Windows
 /// (the release build has none of its own).
@@ -18,9 +22,39 @@ pub(crate) fn command(program: &str, args: &[impl AsRef<OsStr>]) -> Command {
     command
 }
 
+/// Something being opened by another program, on a thread of its own: some
+/// systems' opener returns only when the program it started is left.
+#[derive(Debug)]
+pub(crate) struct Opening(Receiver<Result<(), String>>);
+
+impl Opening {
+    /// Open `target` ([`open_with_system`]); `waker` is called once it is known how that went.
+    pub(crate) fn start(target: OsString, waker: Option<Waker>) -> Self {
+        let (sender, receiver) = mpsc::channel();
+        thread::spawn(move || {
+            // Unsent means the session is gone: no one left to tell.
+            if sender.send(open_with_system(target)).is_ok()
+                && let Some(waker) = waker
+            {
+                waker.wake();
+            }
+        });
+        Self(receiver)
+    }
+
+    /// How it went, once known.
+    pub(crate) fn poll(&self) -> Option<Result<(), String>> {
+        match self.0.try_recv() {
+            Ok(outcome) => Some(outcome),
+            Err(TryRecvError::Empty) => None,
+            Err(TryRecvError::Disconnected) => Some(Err("the system's opener stopped".to_owned())),
+        }
+    }
+}
+
 /// Open `target` with the system: a web page in the default browser, a
-/// folder in the Finder or the Explorer.
-pub(crate) fn open_with_system(target: impl AsRef<OsStr>) -> Result<(), String> {
+/// folder in the Finder or the Explorer. Waits for the system's opener.
+fn open_with_system(target: impl AsRef<OsStr>) -> Result<(), String> {
     let target = target.as_ref();
     let mut command = if cfg!(windows) {
         let mut command = command("rundll32", &["url.dll,FileProtocolHandler"]);

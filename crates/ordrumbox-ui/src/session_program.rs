@@ -8,6 +8,7 @@ use std::fs::File;
 use super::Session;
 use crate::crash_log::CrashLog;
 use crate::file_request::FileRequest;
+use crate::process::Opening;
 use crate::single_instance::Entry;
 
 /// What the session asks of the program that runs it, which has the window
@@ -16,7 +17,7 @@ use crate::single_instance::Entry;
 pub(super) struct Program {
     /// File > Quit was chosen.
     pub(super) quit: bool,
-    /// The MIDI input chosen changed and the program has not opened it yet.
+    /// The MIDI ports chosen may have changed and the program has not opened them yet.
     pub(super) midi_changed: bool,
     /// The window is full screen.
     pub(super) fullscreen: bool,
@@ -26,6 +27,8 @@ pub(super) struct Program {
     pub(super) native_files: bool,
     /// A file dialog the program has not shown yet.
     pub(super) file_request: Option<FileRequest>,
+    /// What the system is opening, a failure not told yet.
+    pub(super) openings: Vec<Opening>,
     /// The lock of the user data folder in use, held until the session ends;
     /// `None`: another window has it, or it could not be taken.
     instance: Option<File>,

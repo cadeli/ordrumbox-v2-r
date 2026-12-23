@@ -50,6 +50,8 @@ struct App {
     events_sender: Sender<midi::Event>,
     /// The MIDI output open.
     midi_out: Option<midi_out::Output>,
+    /// The settings the MIDI ports were opened with.
+    midi_chosen: Option<ordrumbox_ui::MidiSettings>,
     /// What the MIDI ports share with the sound output.
     midi_links: audio::MidiLinks,
     waker: ordrumbox_ui::Waker,
@@ -80,27 +82,28 @@ impl App {
         event_loop.exit();
     }
 
-    /// Open the MIDI ports now chosen, the ones open closed first; what goes
-    /// wrong, or that none is there, is said in the status line.
-    fn open_midi(&mut self) {
-        // Following the clock needs the clock's input: not before the input is open.
-        self.midi_links.clock.set_following(false);
-        self.midi = None;
-        if let Some(output) = self.midi_out.take()
-            && let Err(e) = output.close()
-        {
-            self.ui.session.say(&e);
-        }
+    /// Open the MIDI ports now chosen, the ones open closed first; what is
+    /// open and what went wrong, to be said. Nothing when the ones open were
+    /// opened with the same settings.
+    fn open_midi(&mut self) -> Vec<String> {
+        let mut said = Vec::new();
         let chosen = match ordrumbox_ui::MidiSettings::load(ordrumbox_ui::settings_path().as_deref()) {
             Ok((chosen, issues)) => {
-                issues.iter().for_each(|issue| self.ui.session.say(issue));
+                said.extend(issues);
                 chosen
             }
             Err(e) => {
-                self.ui.session.say(&e);
+                said.push(e);
                 ordrumbox_ui::MidiSettings::OFF
             }
         };
+        if self.midi_chosen.as_ref() == Some(&chosen) {
+            return said;
+        }
+        // Following the clock needs the clock's input: not before the input is open.
+        self.midi_links.clock.set_following(false);
+        self.midi = None;
+        said.extend(self.midi_out.take().and_then(|output| output.close().err()));
         let routes = midi::Routes {
             notes: self.midi_links.notes.clone(),
             clock: self.midi_links.clock.clone(),
@@ -109,37 +112,39 @@ impl App {
         };
         match midi::open(&chosen.input, routes) {
             Ok(Some(input)) => {
-                self.ui.session.say(format!("MIDI input: {}", input.name));
+                said.push(format!("MIDI input: {}", input.name));
                 self.midi = Some(input);
             }
             Ok(None) => {}
-            Err(e) => self.ui.session.say(&e),
+            Err(e) => said.push(e),
         }
         self.ui.session.set_midi_open(self.midi.is_some());
-        self.open_midi_out(&chosen);
-        self.follow_midi_clock(chosen.clock_in);
+        self.open_midi_out(&chosen, &mut said);
+        self.follow_midi_clock(chosen.clock_in, &mut said);
+        self.midi_chosen = Some(chosen);
+        said
     }
 
     /// Open the MIDI output now chosen, and send the clock through it if asked.
-    fn open_midi_out(&mut self, chosen: &ordrumbox_ui::MidiSettings) {
+    fn open_midi_out(&mut self, chosen: &ordrumbox_ui::MidiSettings, said: &mut Vec<String>) {
         match midi_out::open(&chosen.output, self.midi_links.out.clone()) {
             Ok(Some(output)) => {
-                self.ui.session.say(format!("MIDI output: {}", output.name()));
+                said.push(format!("MIDI output: {}", output.name()));
                 self.midi_out = Some(output);
             }
             Ok(None) => {}
-            Err(e) => self.ui.session.say(&e),
+            Err(e) => said.push(e),
         }
         self.midi_links.out.set_clock(chosen.clock_out);
     }
 
     /// Follow the clock of the MIDI input, if `asked` and an input is open.
-    fn follow_midi_clock(&mut self, asked: bool) {
+    fn follow_midi_clock(&mut self, asked: bool, said: &mut Vec<String>) {
         let follow = asked && self.midi.is_some();
         self.midi_links.clock.set_following(follow);
         self.ui.session.set_clock_follow(follow);
         if follow {
-            self.ui.session.say("MIDI clock: the transport follows it");
+            said.push("MIDI clock: the transport follows it".to_owned());
         }
     }
 
@@ -148,7 +153,10 @@ impl App {
     fn midi_idle(&mut self) -> bool {
         let mut redraw = false;
         if self.ui.session.take_midi_change() {
-            self.open_midi();
+            // After what the action that changed them said.
+            for line in self.open_midi() {
+                self.ui.session.say_also(&line);
+            }
             redraw = true;
         }
         let errors = [
@@ -448,19 +456,19 @@ fn open_window(crash_log: ordrumbox_ui::CrashLog) -> Result<(), Box<dyn std::err
         return Ok(());
     };
     let event_loop = EventLoop::new()?;
-    let midi_links = audio::MidiLinks::default();
-    let mut session = Session::load(
-        Box::new({
-            let midi_links = midi_links.clone();
-            move |bank, scales, synths| audio::start(&midi_links, bank, scales, synths)
-        }),
-        LibrarySource::UserFile,
-    );
     let proxy = event_loop.create_proxy();
     let waker = ordrumbox_ui::Waker::new(move || match proxy.send_event(()) {
         // Closed: the app is quitting, there is nothing to wake.
         Ok(()) | Err(EventLoopClosed(())) => {}
     });
+    let midi_links = audio::MidiLinks::default();
+    let mut session = Session::load(
+        Box::new({
+            let (midi_links, waker) = (midi_links.clone(), waker.clone());
+            move |bank, scales, synths| audio::start(&midi_links, &waker, bank, scales, synths)
+        }),
+        LibrarySource::UserFile,
+    );
     // Held as long as the session: the lock outlives the window.
     session.hold_instance(instance);
     session.keep_crash_log(crash_log);
@@ -485,6 +493,7 @@ fn open_window(crash_log: ordrumbox_ui::CrashLog) -> Result<(), Box<dyn std::err
         events,
         events_sender,
         midi_out: None,
+        midi_chosen: None,
         midi_links,
         waker,
         dialog: None,
@@ -494,7 +503,10 @@ fn open_window(crash_log: ordrumbox_ui::CrashLog) -> Result<(), Box<dyn std::err
         screenshot: std::env::var_os("ORDRUMBOX_SCREENSHOT").filter(|v| !v.is_empty()).map(PathBuf::from),
         is_saved: false,
     };
-    app.open_midi();
+    let said = app.open_midi();
+    if !said.is_empty() {
+        app.ui.session.say(said.join("; "));
+    }
     event_loop.run_app(&mut app)?;
     match app.error {
         Some(error) => Err(error.into()),

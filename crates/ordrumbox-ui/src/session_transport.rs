@@ -322,17 +322,32 @@ impl Session {
             return;
         }
         self.kit_revision = Some(revision);
-        let Some(name) = self.editor.library().kit.clone() else { return };
-        if self.kits.kits().get(self.kit_index).is_some_and(|kit| kit.name == name) {
-            return;
-        }
-        match self.kits.kits().iter().position(|kit| kit.name == name) {
+        let Some(name) = &self.editor.library().kit else { return };
+        match self.kits.kits().iter().position(|kit| kit.name == *name) {
+            Some(index) if index == self.kit_index => {}
             Some(index) => self.select_kit(index),
-            None => {
-                let used = self.kits.kits().get(self.kit_index).map_or("none", |kit| kit.name.as_str());
-                self.message = format!("no kit \"{name}\": kit {used} played");
-            }
+            None => self.message = self.with_missing_kit(String::new()),
         }
+    }
+
+    /// `message`, then that the kit the library names is not there and which
+    /// one plays, when it is so.
+    pub(super) fn with_missing_kit(&self, message: String) -> String {
+        match self.missing_kit() {
+            Some(missing) if message.is_empty() => missing,
+            Some(missing) => format!("{message}; {missing}"),
+            None => message,
+        }
+    }
+
+    /// That the kit the library names is not there, and which one plays; `None` when it is.
+    pub(super) fn missing_kit(&self) -> Option<String> {
+        let name = self.editor.library().kit.as_ref()?;
+        if self.kits.kits().iter().any(|kit| kit.name == *name) {
+            return None;
+        }
+        let used = self.kit().map_or("none", |kit| kit.name.as_str());
+        Some(format!("no kit \"{name}\": kit {used} played"))
     }
 
     /// Use kit `index` (its sounds are assigned again).

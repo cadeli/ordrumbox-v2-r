@@ -121,6 +121,7 @@ fn a_factory_reset_starts_afresh_and_a_restore_brings_the_work_back() {
         run_picking(&mut s, Command::RestoreUserData, &moved);
         say_yes(&mut s);
         assert!(s.message.starts_with("restored from "), "{}", s.message);
+        assert!(s.take_midi_change(), "the ports the settings restored choose are opened");
         assert_eq!((shown_pattern(&s), volume(&s)), ("mine", 0.5));
         // The work since is kept aside too, and the next start finds what was restored.
         let aside: Vec<String> = fs::read_dir(folder.join(user_data::BACKUPS_DIR))
@@ -392,5 +393,83 @@ fn a_newer_release_is_told_at_start_once_a_day_and_from_help() {
         assert!(s.updates.newer_release().is_none());
         s.run(Command::DownloadPage);
         assert_eq!(s.message, "no newer version found: Help > Check for updates");
+    });
+}
+
+/// The setting `key` of the user's settings file set to the JSON `value`.
+fn set_setting(key: &str, value: &str) {
+    let value = ordrumbox_core::json::parse(value).unwrap();
+    store::save_setting(&store::settings_path().unwrap(), key, value).unwrap();
+}
+
+#[test]
+fn new_demos_keep_the_place_and_wait_for_a_library_that_can_be_read() {
+    in_own_user_folder("new_demos_keep_the_place_and_wait_for_a_library_that_can_be_read", |_| {
+        let mut s = start_with_pattern("mine");
+        s.add_new_demos();
+        // The library of an earlier version, left on its second pattern: the last demo was not there.
+        let last = s.editor.library().patterns.last().unwrap().id.clone();
+        s.pattern_index = 1;
+        let shown = shown_pattern(&s).to_owned();
+        s.save_at_exit().unwrap();
+        let library = store::path().unwrap();
+        let mut older = store::load(&library).unwrap().unwrap().0;
+        older.patterns.retain(|p| p.id != last);
+        store::save(&library, &older).unwrap();
+        set_setting("demos", r#"{"patterns":[],"songs":[]}"#);
+
+        // Not read: nothing is added, and the demos stay to be offered.
+        let text = fs::read_to_string(&library).unwrap();
+        fs::write(&library, "{").unwrap();
+        start().add_new_demos();
+        fs::write(&library, text).unwrap();
+
+        let mut s = start();
+        assert_eq!(shown_pattern(&s), shown, "where it was left");
+        s.add_new_demos();
+        assert!(s.message.starts_with("new demos added: "), "{}", s.message);
+        assert!(s.editor.library().pattern_index(&last).is_some());
+        assert_eq!(shown_pattern(&s), shown, "still there");
+    });
+}
+
+#[test]
+fn a_sound_output_that_is_no_name_is_told() {
+    in_own_user_folder("a_sound_output_that_is_no_name_is_told", |_| {
+        drop(start_with_pattern("mine"));
+        set_setting("audioDevice", "3");
+        let mut s = start();
+        let told = "settings.json: audioDevice: 3 is not a device name, the system's default used";
+        assert!(s.status.iter().any(|line| line == told), "{:?}", s.status);
+        s.offer_devices(|| Ok(vec!["Speakers".into()]));
+        s.run(Command::Preferences);
+        assert_eq!(s.message, format!("preferences: {told}"));
+    });
+}
+
+/// The system's opener is a script that waits until it is let go, as one that runs the browser itself.
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+#[test]
+fn the_window_does_not_wait_for_what_the_system_opens() {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    in_own_user_folder("the_window_does_not_wait_for_what_the_system_opens", |home| {
+        let let_go = home.join("let-go");
+        let opener = home.join(if cfg!(target_os = "macos") { "open" } else { "xdg-open" });
+        let script = format!("#!/bin/sh\nwhile [ ! -e '{}' ]; do sleep 0.01; done\nexit 3\n", let_go.display());
+        fs::write(&opener, script).unwrap();
+        fs::set_permissions(&opener, fs::Permissions::from_mode(0o755)).unwrap();
+        let mut s = start();
+        s.run(Command::Manual);
+        assert!(s.message.starts_with("opening https://"), "{}", s.message);
+        assert!(!s.poll_openings(), "the opener still runs");
+        fs::write(&let_go, "").unwrap();
+        let started = std::time::Instant::now();
+        while !s.poll_openings() {
+            assert!(started.elapsed().as_secs() < 20, "the opener does not end");
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        assert!(s.message.starts_with("cannot open https://"), "{}", s.message);
+        assert!(!s.poll_openings(), "told once");
     });
 }

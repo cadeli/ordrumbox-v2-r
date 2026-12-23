@@ -22,6 +22,11 @@ impl Updates {
         self.check.is_some()
     }
 
+    /// What wakes the window, if the program gave it.
+    pub(super) fn waker(&self) -> Option<&Waker> {
+        self.waker.as_ref()
+    }
+
     /// The waker of the checks, taken (to keep it across a reload).
     pub(super) fn take_waker(&mut self) -> Option<Waker> {
         self.waker.take()
@@ -113,10 +118,7 @@ impl Session {
     /// Help > User manual: the manual in the browser.
     pub(super) fn open_manual(&mut self) {
         const URL: &str = "https://www.ordrumbox.com/download/docs/user-manual.html";
-        self.message = match crate::process::open_with_system(URL) {
-            Ok(()) => format!("opened {URL}"),
-            Err(e) => e,
-        };
+        self.open_outside(URL);
     }
 
     /// Help > Download: the newer release's page in the browser.
@@ -125,9 +127,6 @@ impl Session {
             self.message = "no newer version found: Help > Check for updates".into();
             return;
         };
-        self.message = match crate::process::open_with_system(&release.url) {
-            Ok(()) => format!("opened {}", release.url),
-            Err(e) => e,
-        };
+        self.open_outside(release.url.clone());
     }
 }

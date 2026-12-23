@@ -22,11 +22,9 @@ pub const BACKUPS_DIR: &str = "backups";
 /// The start of the name of a backup's folder.
 const BACKUP_PREFIX: &str = "orDrumbox-backup-";
 
-/// Folder `dir` shown by the system (the Finder, the Explorer), made first
-/// when the app has written nothing to it yet.
-pub fn open(dir: &Path) -> Result<(), String> {
-    fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-    crate::process::open_with_system(dir)
+/// Folder `dir` made, when the app has written nothing to it yet.
+pub fn make(dir: &Path) -> Result<(), String> {
+    fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))
 }
 
 /// The user's files found in `dir`, by name (a folder's ends in `/`).

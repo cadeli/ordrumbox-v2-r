@@ -163,6 +163,8 @@ mod session_note_tool;
 mod session_offers;
 #[path = "session_open.rs"]
 mod session_open;
+#[path = "session_opening.rs"]
+mod session_opening;
 #[path = "session_orbit.rs"]
 mod session_orbit;
 #[path = "session_output.rs"]
@@ -486,6 +488,14 @@ impl Session {
     /// startup `status`).
     pub fn say(&mut self, text: impl Into<String>) {
         self.message = text.into();
+    }
+
+    /// Say `text` after what was said, which stays shown.
+    pub fn say_also(&mut self, text: &str) {
+        if !self.message.is_empty() {
+            self.message.push_str("; ");
+        }
+        self.message.push_str(text);
     }
 
     /// What the last action said.

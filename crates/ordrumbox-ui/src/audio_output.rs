@@ -7,6 +7,7 @@ use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver};
 
 use ordrumbox_core::Scales;
+use ordrumbox_core::json::Value;
 use ordrumbox_engine::{AudioSide, Controller, SampleBank, SynthPresets};
 
 /// A running sound output; dropping it stops the sound.
@@ -35,12 +36,20 @@ pub type NameList = fn() -> Result<Vec<String>, String>;
 pub const DEVICE_KEY: &str = "audioDevice";
 
 /// The output device chosen in File > Audio output, by name, in the settings
-/// file at `settings_file`; `None`: the system's default. The program reads
-/// it each time it starts the sound.
+/// file at `settings_file`; `None`: the system's default, as for a value that
+/// is no name ([`device_issue`] tells it). The program reads it each time it
+/// starts the sound.
 pub fn chosen_device(settings_file: Option<&Path>) -> Result<Option<String>, String> {
     let Some(path) = settings_file else { return Ok(None) };
     let value = crate::store::load_setting(path, DEVICE_KEY)?;
     Ok(value.and_then(|v| v.as_str().map(str::to_owned)).filter(|name| !name.is_empty()))
+}
+
+/// What is wrong with the output device `value` of the settings, if it is no name.
+pub(crate) fn device_issue(value: &Value) -> Option<String> {
+    value.as_str().is_none().then(|| {
+        format!("settings.json: {DEVICE_KEY}: {} is not a device name, the system's default used", value.to_json())
+    })
 }
 
 /// An output with no device: whoever takes the [`AudioSide`] renders.

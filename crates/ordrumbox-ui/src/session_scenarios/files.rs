@@ -360,3 +360,18 @@ fn a_song_is_exported_as_midi_and_one_without_a_clip_is_refused() {
     assert!(refused.contains("no playable clip"), "{refused}");
     assert!(!dir.join("empty.mid").exists());
 }
+
+#[test]
+fn a_project_whose_kit_is_not_here_says_which_one_plays() {
+    let dir = scratch_dir("project-missing-kit");
+    let (mut s, _audio) = demo_session(&dir.join("samples"));
+    let path = dir.join("elsewhere.odbox");
+    s.save_project_as(&path);
+    let mut project = store::load_json(&path).unwrap().as_object().unwrap().clone();
+    project.insert("kit", "Kit of a friend".into());
+    std::fs::write(&path, json::Value::from(project).to_json()).unwrap();
+    s.load_project_file(&path);
+    let used = s.kits.kits()[s.kit_index].name.clone();
+    let told = format!("; no kit \"Kit of a friend\": kit {used} played");
+    assert!(s.message.starts_with("project \"") && s.message.ends_with(&told), "{}", s.message);
+}

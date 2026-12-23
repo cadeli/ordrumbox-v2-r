@@ -132,6 +132,7 @@ impl Ui {
         let called = self.session.poll_mcp();
         let save_at = self.session.autosave();
         let mut redraw = called || self.session.check_audio() || self.session.poll_updates();
+        redraw |= self.session.poll_openings();
         let playing = self.session.is_playing();
         self.session.follow_sound_map();
         // Following a MIDI clock, the engine is fed even while stopped: the

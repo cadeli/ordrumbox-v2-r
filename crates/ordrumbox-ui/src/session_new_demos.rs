@@ -63,8 +63,12 @@ fn added_line(added: &new_demos::AddedDemos) -> String {
 
 impl Session {
     /// At start of the program: add the demos the user's library has not been offered, and keep
-    /// the ids of all those of the assets.
+    /// the ids of all those of the assets. Nothing when the user's library could not be read: they
+    /// are offered once it can.
     pub fn add_new_demos(&mut self) {
+        if self.saving.library_path.is_none() {
+            return;
+        }
         let (Some(settings), Some(_), Some(starter_path)) =
             (self.saving.settings_file.clone(), &self.saving.settings, self.starter_library_path())
         else {
@@ -87,7 +91,7 @@ impl Session {
             let mut library = self.editor.library().clone();
             let added = new_demos::add_new_demos(&mut library, &starter, known);
             if !added.is_empty() {
-                self.put_library(library, "Add the new demos");
+                self.put_grown_library(library, "Add the new demos");
                 let line = added_line(&added);
                 self.status.push(line.clone());
                 self.message = line;

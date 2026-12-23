@@ -47,6 +47,14 @@
 - **MIDI output**: changing the sound output while it plays, or losing it, no longer leaves notes held on the instrument
   nor a machine on the clock running; Home after a start from the cursor sends it Start; Perform's **OCTAVE** no longer
   moves a track placed on a drum key to the key of another.
+- **Restoring, resetting or changing the user data folder** opens the MIDI ports its settings choose, without a restart.
+- **New demos** of an upgrade no longer move the pattern and song shown at start, and are still offered after a start
+  where the library could not be read.
+- **A project whose kit is not here** says so when it is opened, and which kit plays (`missingKit` for an MCP client).
+- **User manual, download page, user data folder**: the window no longer waits for the program that opens them.
+- **A sound output unplugged** while nothing plays is said at once, and an `audioDevice` setting that is not a name is
+  reported.
+- **Check for updates**: the daily check goes on after the computer's clock was ahead for a while.
 - **Recording**: a note goes on the step heard when the pattern plays in a loop or from the play cursor, and in the
   pattern heard while the one chosen waits for its turn.
 - **LFOs and automation**: the volume, the filter and the sends they move no longer jump for an instant at the start of

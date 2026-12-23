@@ -15,7 +15,7 @@ use super::session_offers::Offers;
 use super::session_overlay::Overlay;
 use super::session_types::{OverlayKey, RowKey};
 use super::session_user_data::NO_USER_FOLDER;
-use crate::audio_output::{DEVICE_KEY, NameList, chosen_device};
+use crate::audio_output::{DEVICE_KEY, NameList, device_issue};
 use crate::midi_settings::{CLOCK_IN_KEY, CLOCK_OUT_KEY, MIDI_KEY, MIDI_OUT_KEY, MidiPort, MidiSettings};
 use crate::scale::Scale;
 use crate::store;
@@ -170,6 +170,8 @@ impl DeviceChoices {
     fn load(offers: Offers, settings_file: Option<&Path>, unlisted: &mut Vec<String>) -> Result<Self, String> {
         let (midi, issues) = MidiSettings::load(settings_file)?;
         unlisted.extend(issues);
+        let device = settings_file.map(|path| store::load_setting(path, DEVICE_KEY)).transpose()?.flatten();
+        unlisted.extend(device.as_ref().and_then(device_issue));
         let mut audio = vec![(String::new(), "System default".to_owned())];
         audio.extend(listed(offers.devices(), unlisted));
         let mut midi_in = vec![
@@ -180,7 +182,7 @@ impl DeviceChoices {
         let mut midi_out = vec![(MidiPort::Off.setting().to_owned(), "None".to_owned())];
         midi_out.extend(listed(offers.midi_outputs(), unlisted));
         Ok(Self {
-            audio: Choice::new(audio, chosen_device(settings_file)?.as_deref().unwrap_or_default()),
+            audio: Choice::new(audio, device.as_ref().and_then(Value::as_str).unwrap_or_default()),
             midi: Choice::new(midi_in, midi.input.setting()),
             midi_out: Choice::new(midi_out, midi.output.setting()),
             clock_in: midi.clock_in,

@@ -10,7 +10,7 @@ use cpal::{ErrorKind, FromSample, SampleFormat, SizedSample, StreamConfig};
 use ordrumbox_core::Scales;
 use ordrumbox_core::song::DEFAULT_BPM;
 use ordrumbox_engine::{AudioSide, Controller, HostTransport, SampleBank, SynthPresets};
-use ordrumbox_ui::{AudioOutput, StartedOutput};
+use ordrumbox_ui::{AudioOutput, StartedOutput, Waker};
 
 use crate::midi::Notes;
 use crate::midi_out::Queue;
@@ -30,6 +30,15 @@ pub struct MidiLinks {
     pub(crate) notes: Arc<Notes>,
     pub(crate) out: Arc<Queue>,
     pub(crate) clock: Arc<Clock>,
+}
+
+/// Where a stream's errors go.
+#[derive(Debug, Clone)]
+struct Errors {
+    /// The last one, until the UI takes it.
+    last: Arc<Mutex<Option<String>>>,
+    /// Wakes the UI for it.
+    waker: Waker,
 }
 
 /// A running output stream; dropping it stops the sound.
@@ -91,8 +100,15 @@ pub fn devices() -> Result<Vec<String>, String> {
 /// Open the output device chosen in File > Audio output, else the default
 /// one, and start rendering. A device chosen that is gone (unplugged) gives
 /// way to the default one, and the name shown says so. Its callback plays
-/// the notes of `midi`, follows its clock and sends to its output.
-pub fn start(midi: &MidiLinks, bank: Arc<SampleBank>, scales: Scales, synths: SynthPresets) -> StartedOutput {
+/// the notes of `midi`, follows its clock and sends to its output; `waker`
+/// wakes the UI for an error, which it may be too idle to see.
+pub fn start(
+    midi: &MidiLinks,
+    waker: &Waker,
+    bank: Arc<SampleBank>,
+    scales: Scales,
+    synths: SynthPresets,
+) -> StartedOutput {
     let host = cpal::default_host();
     let wanted = ordrumbox_ui::chosen_device(ordrumbox_ui::settings_path().as_deref())?;
     let chosen = match wanted.as_deref() {
@@ -114,12 +130,12 @@ pub fn start(midi: &MidiLinks, bank: Arc<SampleBank>, scales: Scales, synths: Sy
     let channels = output_channels(&config).map_err(|e| format!("{name}: {e}"))?;
     let (controller, audio) = Controller::new(config.sample_rate as f32, bank, scales, synths);
 
-    let error = Arc::new(Mutex::new(None));
+    let errors = Errors { last: Arc::default(), waker: waker.clone() };
     let stream = match supported.sample_format() {
-        SampleFormat::F32 => build::<f32>(&device, &config, channels, audio, midi.clone(), error.clone()),
-        SampleFormat::I16 => build::<i16>(&device, &config, channels, audio, midi.clone(), error.clone()),
-        SampleFormat::I32 => build::<i32>(&device, &config, channels, audio, midi.clone(), error.clone()),
-        SampleFormat::U16 => build::<u16>(&device, &config, channels, audio, midi.clone(), error.clone()),
+        SampleFormat::F32 => build::<f32>(&device, &config, channels, audio, midi.clone(), errors.clone()),
+        SampleFormat::I16 => build::<i16>(&device, &config, channels, audio, midi.clone(), errors.clone()),
+        SampleFormat::I32 => build::<i32>(&device, &config, channels, audio, midi.clone(), errors.clone()),
+        SampleFormat::U16 => build::<u16>(&device, &config, channels, audio, midi.clone(), errors.clone()),
         other => return Err(format!("{name}: unsupported sample format {other}")),
     }
     .map_err(|e| format!("{name}: {e}"))?;
@@ -132,7 +148,7 @@ pub fn start(midi: &MidiLinks, bank: Arc<SampleBank>, scales: Scales, synths: Sy
         midi_out: midi.out.clone(),
         device: name,
         sample_rate: config.sample_rate,
-        error,
+        error: errors.last,
     };
     Ok((Box::new(output), controller))
 }
@@ -173,7 +189,7 @@ fn build<T>(
     channels: NonZeroUsize,
     mut audio: AudioSide,
     midi: MidiLinks,
-    error: Arc<Mutex<Option<String>>>,
+    errors: Errors,
 ) -> Result<cpal::Stream, cpal::Error>
 where
     T: SizedSample + FromSample<f32>,
@@ -221,7 +237,8 @@ where
             if matches!(err.kind(), ErrorKind::DeviceNotAvailable | ErrorKind::StreamInvalidated) {
                 midi_out.release();
             }
-            *error.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(err.to_string());
+            *errors.last.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(err.to_string());
+            errors.waker.wake();
         },
         None,
     )

@@ -166,7 +166,7 @@ impl Session {
     /// it was `done`, or why not.
     fn open_project_file(&mut self, path: &Path, done: &str) {
         self.message = match self.read_project_file(path) {
-            Ok(opened) => opened.message(done),
+            Ok(opened) => self.with_missing_kit(opened.message(done)),
             Err(e) => e,
         };
     }
@@ -176,6 +176,13 @@ impl Session {
         self.editor.replace_library(library, 0, description);
         self.saving.project_file = None;
         self.show_library_put(0);
+    }
+
+    /// `library`, this one with more at the end of its lists, in its place:
+    /// one undo step, `description`; what is selected and shown stays.
+    pub(super) fn put_grown_library(&mut self, library: Library, description: &str) {
+        self.editor.replace_library(library, self.editor.selected_song(), description);
+        self.after_history(self.shown_place());
     }
 
     /// The views after a library put in the place of the other: pattern

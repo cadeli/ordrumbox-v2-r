@@ -93,7 +93,10 @@ impl Session {
                 }
                 library.synths = Some(synths);
                 self.put_library(library, IMPORT_LIBRARY);
-                with_repaired(format!("library imported from {}{presets}", path.display()), repaired)
+                self.with_missing_kit(with_repaired(
+                    format!("library imported from {}{presets}", path.display()),
+                    repaired,
+                ))
             }
             Err(e) => format!("not imported: {e}"),
         };
@@ -108,7 +111,10 @@ impl Session {
         self.message = match read_library(&path) {
             Ok((library, repaired)) => {
                 self.put_library(library, LOAD_STARTER);
-                with_repaired("starter library loaded (Edit > Undo brings yours back)".to_owned(), repaired)
+                self.with_missing_kit(with_repaired(
+                    "starter library loaded (Edit > Undo brings yours back)".to_owned(),
+                    repaired,
+                ))
             }
             Err(e) => format!("starter library not loaded: {e}"),
         };
@@ -132,6 +138,8 @@ impl Session {
         self.action_log = action_log;
         self.program = program;
         self.program.follow_user_folder();
+        // The settings may be other ones, which choose other ports.
+        self.program.midi_changed = true;
         if let Some(waker) = waker {
             self.updates.keep_waker(waker);
         }
@@ -318,10 +326,10 @@ impl Session {
             self.message = NO_USER_FOLDER.into();
             return;
         };
-        self.message = match user_data::open(&dir) {
-            Ok(()) => format!("opened {}", dir.display()),
-            Err(e) => e,
-        };
+        match user_data::make(&dir) {
+            Ok(()) => self.open_outside(dir),
+            Err(e) => self.message = e,
+        }
     }
 
     /// Help > Factory reset, once confirmed: the user's files moved to
