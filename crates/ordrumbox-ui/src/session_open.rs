@@ -113,6 +113,7 @@ impl Session {
     pub fn load(start_output: StartOutput, source: LibrarySource) -> Self {
         let Some(dir) = assets::find() else { return Self::without_assets() };
         let user = UserFiles::of(&source);
+        let has_user_files = source == LibrarySource::UserFile;
         let assets = match assets::load(&dir, user.kits.clone(), user.samples.clone()) {
             Ok(assets) => assets,
             Err(e) => return Self::new(Library::default(), KitSet::empty(), vec![e]),
@@ -147,6 +148,7 @@ impl Session {
         let is_first_start = is_first_start(user.settings.as_deref());
         session.saving.set_start(user.projects, user.exports, is_first_start);
         session.saving.set_library_file(library_path, is_on_disk);
+        session.saving.has_user_files = has_user_files;
         session.synths = Synths::new(synths.clone(), assets.synths, session.editor.revision());
         session.generators.set_sources(assets.scales.clone(), assets.styles.clone());
         session.assets_dir = Some(dir);

@@ -311,7 +311,7 @@ fn every_knob_of_the_editors_is_undone() {
     for rect in kit_knobs {
         assert!(s.wheel(WINDOW, rect.x + rect.w / 2, rect.y + rect.h / 2, 1, false, false));
     }
-    assert!(s.saving.kits.pending(), "the kit edits wait to be saved");
+    assert!(s.saving.kits.is_pending(), "the kit edits wait to be saved");
     assert_eq!(s.editor.library().to_file_text(), start);
     draw(&mut s);
 }

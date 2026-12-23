@@ -96,7 +96,7 @@ mod zone_grips;
 
 pub use crate::version::BUILD;
 pub use audio_output::{AudioOutput, HandedOutput, NameList, StartOutput, StartedOutput, chosen_device, handed_output};
-pub use crash_log::install as install_crash_log;
+pub use crash_log::{CrashLog, install as install_crash_log};
 pub use file_request::{FileKind, FileRequest};
 pub use font::load as load_font;
 pub use mcp::GENERATION_RULE;

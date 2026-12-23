@@ -152,7 +152,7 @@ fn synth_presets_exported_are_imported_and_saved_ones_read_at_start() {
     assert_eq!(other.message, "imported 2 synth presets");
     assert_eq!(other.synth_keys(), ["bass", "lead", "pad"]);
     assert_eq!(other.synths.presets.get("lead"), s.synths.presets.get("lead"));
-    assert!(other.saving.library.pending(), "the imported presets wait to be saved with the library");
+    assert!(other.saving.library.is_pending(), "the imported presets wait to be saved with the library");
     draw(&mut other);
     // Revert goes back to the imported preset, not the one it replaced.
     other.synth_button(SynthButton::Revert);
@@ -255,6 +255,27 @@ fn a_project_saved_comes_back_from_the_open_menu() {
     // Saved again: the same file, written over.
     s.run(Command::SaveProject);
     assert_eq!(store::list_projects(&songs).unwrap(), files);
+
+    // Another project of the same name: asked first, and ENTER alone keeps the file.
+    let (mut other, _audio) = demo_session(&dir.join("samples"));
+    other.saving.projects_dir = Some(songs.clone());
+    other.run(Command::DuplicatePattern);
+    let before = std::fs::read(&files[0]).unwrap();
+    other.run(Command::SaveProject);
+    assert!(other.notice_confirm_open());
+    other.overlay_key(OverlayKey::Enter);
+    assert_eq!(std::fs::read(&files[0]).unwrap(), before);
+    other.run(Command::SaveProject);
+    other.overlay_key(OverlayKey::Move(1));
+    other.overlay_key(OverlayKey::Enter);
+    assert_ne!(std::fs::read(&files[0]).unwrap(), before, "{}", other.message);
+    other.run(Command::SaveProject);
+    assert!(!other.overlay_open(), "its own file now");
+    // Opened, then undone: the library before it is not the one of that file.
+    other.load_project_file(&files[0]);
+    other.run(Command::Undo);
+    other.run(Command::SaveProject);
+    assert!(other.notice_confirm_open());
 
     // A projects folder that is a file: said, not listed nor written.
     let blocked = dir.join("blocked");

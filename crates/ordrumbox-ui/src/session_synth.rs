@@ -498,7 +498,7 @@ mod tests {
         let preset = s.synths.presets.get("b").unwrap();
         assert_eq!(model::get(preset.as_object().unwrap(), "vco2.wave"), Some(&Value::from("sawtooth")));
         assert_eq!(model::number(preset.as_object().unwrap(), "vco2.gain"), Some(0.5));
-        assert!(s.saving.library.pending(), "saved with the library");
+        assert!(s.saving.library.is_pending(), "saved with the library");
         // A knob: VCO1's gain, with the wheel.
         let fi = field_index(&s, "vco1.gain");
         let knob = item(&s, |i| i.id == Some(Id::SynthField(fi)));

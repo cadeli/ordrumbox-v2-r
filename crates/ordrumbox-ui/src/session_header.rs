@@ -394,7 +394,7 @@ mod tests {
             .unwrap();
         assert!(s.wheel(SIZE, rect.x + rect.w / 2, rect.y + 10, -10, false, false));
         assert!((s.output_panel.master().master - 0.9).abs() < 1e-6, "one value, the mixer's");
-        assert!(s.saving.output.pending(), "saved with the master settings");
+        assert!(s.saving.output.is_pending(), "saved with the master settings");
         assert!(s.message.ends_with("(not undoable)"), "a setting, as in the mixer: {}", s.message);
     }
 

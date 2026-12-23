@@ -5,7 +5,6 @@ use crate::{menu, store};
 use std::time::Instant;
 
 impl Session {
-    /// After an edit: remember to save, show what happened.
     /// What an edit of the library came to: marked edited when it changed
     /// something, its refusal said; whether it changed something.
     pub(super) fn edit_outcome(&mut self, outcome: Result<bool, String>) -> bool {
@@ -23,6 +22,7 @@ impl Session {
         }
     }
 
+    /// After an edit: remember to save, show what happened.
     pub(super) fn edited(&mut self) {
         self.saving.library.touch();
         self.refresh_synths();
@@ -44,7 +44,10 @@ impl Session {
     pub fn undo(&mut self) {
         let shown = self.pattern().map(|p| p.id.clone());
         self.message = match self.editor.undo() {
-            Some(description) => format!("undone: {description}"),
+            Some(description) => {
+                self.forget_project_file(&description);
+                format!("undone: {description}")
+            }
             None => "nothing to undo".into(),
         };
         self.after_history(shown);
@@ -54,7 +57,10 @@ impl Session {
     pub fn redo(&mut self) {
         let shown = self.pattern().map(|p| p.id.clone());
         self.message = match self.editor.redo() {
-            Some(description) => format!("redone: {description}"),
+            Some(description) => {
+                self.forget_project_file(&description);
+                format!("redone: {description}")
+            }
             None => "nothing to redo".into(),
         };
         self.after_history(shown);
@@ -128,22 +134,66 @@ impl Session {
 
     /// A write that failed: shown, and kept for [`Self::save_at_exit`].
     pub(super) fn save_failed(&mut self, message: String) {
-        self.saving.failures.push(message.clone());
+        self.saving.note_failure(message.clone());
         self.message = message;
+    }
+
+    /// The kits written to their file; a failure is told and tried again later.
+    pub(super) fn write_kits(&mut self) -> Result<(), String> {
+        self.saving.kits_file.clear();
+        let written = self.kits.save();
+        if let Err(e) = &written {
+            self.saving.kits_file.retry_later();
+            self.save_failed(e.clone());
+        }
+        written
+    }
+
+    /// The kits written again, when a write that failed is due; when the next try is.
+    fn retry_kits_file(&mut self) -> Option<Instant> {
+        if let Err(next) = self.saving.kits_file.ready() {
+            return next;
+        }
+        if self.write_kits().is_ok() {
+            self.message = "kits saved".into();
+        }
+        self.saving.kits_file.due_at()
+    }
+
+    /// Write now what waits to be written (library, kits, synth presets,
+    /// master) and where the user is, before the user's files are copied or
+    /// moved, or the session loaded again. `Err` when the library or the
+    /// kits are in no file up to the last edit: what follows would lose them.
+    pub(super) fn write_pending(&mut self) -> Result<(), String> {
+        self.write_all();
+        let is_written =
+            !self.saving.is_library_unsaved(self.library_revision()) && !self.saving.kits_file.is_pending();
+        if is_written { Ok(()) } else { Err(self.saving.take_failures().join("; ")) }
+    }
+
+    /// Write everything that waits, due or not; what fails is kept in the failures.
+    fn write_all(&mut self) {
+        // Those from before are tried again here: only what still fails counts.
+        self.saving.take_failures();
+        self.saving.expire_all();
+        self.flush_kits();
+        self.retry_kits_file();
+        self.flush_output();
+        self.save_if_changed();
+        self.save_resume();
     }
 
     /// Write what waits to be written and where the user is, before the
     /// program ends; the writes that failed, which no message would show then.
     pub fn save_at_exit(&mut self) -> Result<(), String> {
-        self.saving.failures.clear();
-        self.write_pending();
-        let failures = std::mem::take(&mut self.saving.failures);
+        self.write_all();
+        let failures = self.saving.take_failures();
         if failures.is_empty() { Ok(()) } else { Err(failures.join("\n")) }
     }
 
     /// Save what is due (the library, kit knob edits); when the next save is.
     pub fn autosave(&mut self) -> Option<Instant> {
-        let due = [self.flush_kits(), self.flush_output(), self.autosave_library()];
+        let due = [self.flush_kits(), self.retry_kits_file(), self.flush_output(), self.autosave_library()];
         due.into_iter().flatten().min()
     }
 
@@ -152,6 +202,6 @@ impl Session {
             return next;
         }
         self.write_library();
-        None
+        self.saving.library.due_at()
     }
 }

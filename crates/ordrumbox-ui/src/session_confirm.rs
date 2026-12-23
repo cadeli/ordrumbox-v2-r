@@ -60,6 +60,12 @@ impl Pending {
         let action = format!("{} it", capitalized(verb));
         (title, vec![what], action)
     }
+
+    /// Whether it loads the session again from the user's files: edits that
+    /// are in none of them are lost.
+    pub(super) const fn reloads_session(&self) -> bool {
+        matches!(self, Self::RestoreUserData(_) | Self::UserFolder(_))
+    }
 }
 
 impl Session {

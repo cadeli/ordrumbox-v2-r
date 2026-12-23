@@ -62,12 +62,15 @@ struct App {
     /// `ORDRUMBOX_SCREENSHOT=path`: keep the first frame as a BMP there and
     /// quit, to check the layout without a screen capture.
     screenshot: Option<PathBuf>,
+    /// The session was saved on the way out (`quit`, `fail`).
+    is_saved: bool,
 }
 
 impl App {
     /// Leave on `error`, saving first: the edits made since the last save
     /// are not lost with the window.
     fn fail(&mut self, event_loop: &ActiveEventLoop, context: &str, error: impl std::fmt::Display) {
+        self.is_saved = true;
         let mut told = format!("{context}: {error}");
         if let Err(unsaved) = self.ui.session.save_at_exit() {
             told.push('\n');
@@ -225,6 +228,7 @@ impl App {
     /// Finish: save, then leave. A write that fails is told as the program
     /// ends (`report_startup_error`), the window gone with its status line.
     fn quit(&mut self, event_loop: &ActiveEventLoop) {
+        self.is_saved = true;
         if let Err(unsaved) = self.ui.session.save_at_exit() {
             self.error = Some(unsaved);
         }
@@ -336,6 +340,23 @@ impl ApplicationHandler for App {
         }
         event_loop.set_control_flow(idle.wake_at.map_or(ControlFlow::Wait, ControlFlow::WaitUntil));
     }
+
+    /// The program ends. On macOS, Cmd+Q, the Dock's Quit and the end of the
+    /// user's session come straight here, and `run_app` does not return: what
+    /// `quit` does is done now, a failure told at once.
+    #[expect(
+        clippy::print_stderr,
+        reason = "the program is going down: the report's own failure has nowhere else to go"
+    )]
+    fn exiting(&mut self, _event_loop: &ActiveEventLoop) {
+        if self.is_saved {
+            return;
+        }
+        self.is_saved = true;
+        if let Err(unsaved) = self.ui.session.save_at_exit() {
+            eprintln!("{}", ordrumbox_ui::report_startup_error(&unsaved));
+        }
+    }
 }
 
 impl App {
@@ -405,10 +426,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         return Ok(());
     }
     // A panic from here on, of any thread, leaves a report.
-    ordrumbox_ui::install_crash_log();
+    let crash_log = ordrumbox_ui::install_crash_log();
     // A failure from here on keeps the window from opening: told where the
     // user sees it, not on stderr only.
-    open_window().map_err(|e| ordrumbox_ui::report_startup_error(&e.to_string()).into())
+    open_window(crash_log).map_err(|e| ordrumbox_ui::report_startup_error(&e.to_string()).into())
 }
 
 /// The files given on the command line ("open with").
@@ -419,7 +440,7 @@ fn open_arguments(session: &mut Session) {
 }
 
 /// The window, until the user quits it.
-fn open_window() -> Result<(), Box<dyn std::error::Error>> {
+fn open_window(crash_log: ordrumbox_ui::CrashLog) -> Result<(), Box<dyn std::error::Error>> {
     // No text without it: stop with where it was looked for.
     ordrumbox_ui::load_font()?;
     // One window per data folder: asked before anything is read or written.
@@ -440,9 +461,9 @@ fn open_window() -> Result<(), Box<dyn std::error::Error>> {
         // Closed: the app is quitting, there is nothing to wake.
         Ok(()) | Err(EventLoopClosed(())) => {}
     });
-    if let Some(notice) = &instance.notice {
-        session.say(notice);
-    }
+    // Held as long as the session: the lock outlives the window.
+    session.hold_instance(instance);
+    session.keep_crash_log(crash_log);
     session.use_native_dialogs();
     session.offer_devices(audio::devices);
     session.offer_midi_inputs(midi::ports);
@@ -471,11 +492,10 @@ fn open_window() -> Result<(), Box<dyn std::error::Error>> {
         title,
         // A path, which need not be UTF-8.
         screenshot: std::env::var_os("ORDRUMBOX_SCREENSHOT").filter(|v| !v.is_empty()).map(PathBuf::from),
+        is_saved: false,
     };
     app.open_midi();
     event_loop.run_app(&mut app)?;
-    // Held until here, so the lock outlives the window.
-    drop(instance);
     match app.error {
         Some(error) => Err(error.into()),
         None => Ok(()),

@@ -1,7 +1,8 @@
 //! One window per user data folder: a lock file held while the app runs, and
 //! the question asked (in the program's dialog) when another orDrumbox
 //! already holds it. Two windows would write the same library, and the
-//! second would take over the MCP link. `ordrumbox --mcp` never comes here.
+//! second would take over the MCP link. The session holds the lock, and takes
+//! the new folder's when the user changes it. `ordrumbox --mcp` never comes here.
 
 use std::fs::{self, File, OpenOptions, TryLockError};
 use std::io;
@@ -46,6 +47,17 @@ pub fn enter(ask: impl FnOnce(&str) -> Result<bool, String>) -> Option<Entry> {
             Err(e) => Some(Entry { lock: None, notice: Some(format!("Another orDrumbox is running; not asked: {e}")) }),
         },
         Err(e) => Some(Entry { lock: None, notice: Some(format!("Not checked for another orDrumbox: {e}")) }),
+    }
+}
+
+/// Take the lock of user data folder `dir`, which the user chose in the app.
+/// Another window holding it is an error: nothing is asked, that window's
+/// work is there. A lock that cannot be taken at all is a notice, as at start.
+pub fn claim_folder(dir: &Path) -> Result<Entry, String> {
+    match claim(&dir.join(FILE_NAME)) {
+        Ok(Some(lock)) => Ok(Entry { lock: Some(lock), notice: None }),
+        Ok(None) => Err(format!("another orDrumbox uses {}", dir.display())),
+        Err(e) => Ok(Entry { lock: None, notice: Some(format!("not checked for another orDrumbox: {e}")) }),
     }
 }
 

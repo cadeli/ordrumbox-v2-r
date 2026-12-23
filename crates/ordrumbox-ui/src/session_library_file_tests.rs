@@ -11,6 +11,7 @@ use std::path::Path;
 use std::time::Instant;
 
 use ordrumbox_core::Library;
+use ordrumbox_engine::SampleBank;
 use ordrumbox_test_support::{ScratchDir, scratch_dir};
 
 use super::Session;
@@ -141,8 +142,11 @@ fn a_save_that_fails_is_reported_and_done_later() {
     assert!(s.window_title().contains("• save failed —"), "{}", s.window_title());
     assert!(path.is_dir());
     // Still to save: the save a moment later tries again, and fails again.
+    s.message.clear();
+    assert!(s.autosave().is_some_and(|next| next > Instant::now()), "not at every frame");
+    assert_eq!(s.message, "");
     wait_save_delay(&mut s);
-    assert_eq!(s.autosave(), None);
+    assert!(s.autosave().is_some_and(|next| next > Instant::now()));
     assert!(s.message.starts_with("library not saved: "), "{}", s.message);
 
     // Once the way is clear, the next save writes the file whole.
@@ -168,6 +172,32 @@ fn a_save_at_exit_that_fails_is_returned() {
     fs::remove_dir(&path).unwrap();
     assert_eq!(s.save_at_exit(), Ok(()));
     assert_eq!(fs::read_to_string(&path).unwrap(), s.editor.library().to_file_text());
+}
+
+#[test]
+fn settings_and_kits_that_were_not_written_are_tried_again() {
+    let dir = library_dir("retry");
+    let (settings, kits) = (dir.join("settings.json"), dir.join("kits.json"));
+    let mut s = Session::for_tests(Library::parse(DEMO).unwrap().0);
+    s.kits = KitSet::new(Vec::new(), &SampleBank::default(), None, Some(kits.clone()), None);
+    s.saving.settings_file = Some(settings.clone());
+    // Folders where the files go: they cannot be written.
+    fs::create_dir(&settings).unwrap();
+    fs::create_dir(&kits).unwrap();
+    s.set_master_value("volume", 0.5);
+    s.kits_changed("kit edited".into());
+    assert!(s.message.starts_with("kits not saved: "), "{}", s.message);
+    let error = s.save_at_exit().unwrap_err();
+    assert_eq!(error.matches("kits not saved: ").count(), 1, "each failure once: {error}");
+    assert!(error.contains("settings not saved: "), "{error}");
+    assert!(s.write_pending().unwrap_err().starts_with("kits not saved: "));
+
+    // Once the way is clear, the program that ends writes what it owed.
+    fs::remove_dir(&settings).unwrap();
+    fs::remove_dir(&kits).unwrap();
+    assert_eq!(s.save_at_exit(), Ok(()));
+    assert!(kits.is_file());
+    assert!(fs::read_to_string(&settings).unwrap().contains("0.5"));
 }
 
 #[test]

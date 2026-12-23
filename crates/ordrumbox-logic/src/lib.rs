@@ -18,5 +18,5 @@ pub mod roll_block;
 pub mod tools;
 pub mod tries;
 
-pub use editor::{Editor, Nudge, Played, UndoStep};
+pub use editor::{Editor, Nudge, OPEN_PROJECT, Played, UndoStep};
 pub use history::History;

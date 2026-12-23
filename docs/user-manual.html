@@ -119,7 +119,8 @@ system's ALSA and X11 libraries.</td></tr>
 <p>The <code>assets</code> folder holds the starter library, the demos by style, the kits and their samples, the scales, the
 synth presets and the generation styles.</p>
 <p>One orDrumbox runs at a time: a second one started warns that another is already running, since two windows
-would overwrite each other's library. You may go on anyway or quit.</p>
+would overwrite each other's library. You may go on anyway or quit. A user data folder that another window uses
+cannot be chosen.</p>
 
 <h3>First steps</h3>
 <ol>
@@ -145,8 +146,8 @@ tells where the library stands:</p>
 <tr><td><em>saved</em></td><td>Every edit is on disk.</td></tr>
 <tr><td><em>modified</em></td><td>An edit is waiting: it is saved a moment after the last one.</td></tr>
 <tr><td><em>new</em></td><td>A copy of the starter library, written at the first edit.</td></tr>
-<tr><td><em>save failed</em></td><td>The file could not be written; the status line says why.</td></tr>
-<tr><td><em>not saved</em></td><td>There is no user data folder to save in.</td></tr>
+<tr><td><em>save failed</em></td><td>The file could not be written; the status line says why. It is tried again every 10 seconds, and on quit.</td></tr>
+<tr><td><em>not saved</em></td><td>There is no user data folder to save in, or the library file could not be read and is left as it is. <strong>File › Export library</strong> keeps your edits.</td></tr>
 </table>
 <p>The files are in the user data folder:</p>
 <table>
@@ -303,7 +304,7 @@ commands found are listed with their menu and their shortcut, those that cannot 
 <tr><th>Command</th><th>Shortcut</th><th>What it does</th></tr>
 <tr><td>Save</td><td><kbd>Ctrl</kbd>+<kbd>S</kbd></td><td>Save the library now (it is also saved on its own after each edit).</td></tr>
 <tr><td>Open project...</td><td><kbd>Ctrl</kbd>+<kbd>O</kbd></td><td>List the projects in <code>songs/</code> and open one (replaces the library; confirmed).</td></tr>
-<tr><td>Save project</td><td></td><td>Write the project (patterns, songs, selection) to <code>songs/&lt;name&gt;.odbox</code> in the user data folder.</td></tr>
+<tr><td>Save project</td><td></td><td>Write the project (patterns, songs, selection) to <code>songs/&lt;name&gt;.odbox</code> in the user data folder. When that file exists and the project was neither opened from it nor saved to it since the start, it may be another project: asked first.</td></tr>
 <tr><td>Save project as...</td><td></td><td>Write the project file to a folder you pick.</td></tr>
 
 <tr><td>Import project (replaces all)...</td><td></td><td>Read a <code>.odbox</code> file in the place of the project: its songs and patterns replace yours (confirmed). A file of Export selected song opens as a project of that song alone.</td></tr>
@@ -1529,9 +1530,11 @@ replaced only once confirmed; a folder export never writes into a folder already
   <li><strong>File › Back up user data...</strong> copies all your work (the library with its synth presets, <code>kits.json</code>,
       <code>settings.json</code>, <code>samples/</code>, <code>songs/</code>) to a folder <code>orDrumbox-backup-&lt;date&gt;-&lt;time&gt;</code> (UTC) you place.</li>
   <li><strong>File › Restore user data...</strong> puts such a folder back. The files there are first moved to <code>backups/</code>,
-      so nothing is lost; the app then loads again as at start.</li>
+      so nothing is lost; the app then loads again as at start. If the copy fails, your files are put back. Keep the backup
+      outside <code>samples/</code> and <code>songs/</code>, which the restore replaces.</li>
   <li><strong>File › Change user data folder...</strong> and <strong>Use the default user data folder...</strong> switch folders;
       <strong>Open user data folder</strong> shows it in the system's file manager.</li>
+  <li>None of these goes on while your last edits cannot be written: the status line says why.</li>
 </ul>
 
 <h3>File picker</h3>

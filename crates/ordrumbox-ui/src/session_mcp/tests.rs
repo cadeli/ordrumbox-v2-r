@@ -446,6 +446,14 @@ fn songs_are_saved_listed_and_loaded_by_name() {
     assert_eq!(names.len(), 1);
     let name = names[0].as_str().unwrap().to_owned();
 
+    // Its own file again: written over. In another session it may be another project: refused, unless told.
+    call(&mut s, "saveProject", "{}").unwrap();
+    let mut other = session();
+    other.saving.projects_dir = Some(dir.to_path_buf());
+    call(&mut other, "setProjectInfo", r#"{"name":"Live set"}"#).unwrap();
+    assert!(call(&mut other, "saveProject", "{}").unwrap_err().contains("may be another project"));
+    call(&mut other, "saveProject", r#"{"overwrite":true}"#).unwrap();
+
     call(&mut s, "removePattern", r#"{"patternName":"jazz"}"#).unwrap();
     let args = object([("name", Value::from(name.to_uppercase()))]);
     let loaded = s.mcp_call("openProject", &args).unwrap();

@@ -162,8 +162,9 @@ impl Session {
             })
             .and_then(|()| store::save_setting(&path, BINAURAL_KEY, Value::Bool(panel.is_binaural)));
         if let Err(e) = saved {
+            self.saving.output.retry_later();
             self.save_failed(store::failed("settings not saved", &path, e));
         }
-        None
+        self.saving.output.due_at()
     }
 }

@@ -68,13 +68,12 @@ impl Session {
         self.chrome.zoom.text
     }
 
-    /// The text size `text`, the zoom over it kept; saved. A message says it.
-    pub(super) fn set_text_size(&mut self, text: TextSize) {
+    /// The text size `text`, the zoom over it kept; saved, or why it is not.
+    /// A message says the size.
+    pub(super) fn set_text_size(&mut self, text: TextSize) -> Result<(), String> {
         self.chrome.zoom.text = text;
         self.message = format!("text size: {}, zoom x{}", text.label(), self.wanted_scale());
-        if let Err(e) = self.saving.save_setting("text size", text_size::KEY, json::Value::from(text.setting())) {
-            self.message = e;
-        }
+        self.saving.save_setting("text size", text_size::KEY, json::Value::from(text.setting()))
     }
 
     /// The zoom and the text size of the settings file, if it has them.
@@ -282,7 +281,7 @@ mod tests {
         let path = dir.join("settings.json");
         let mut s = session(Scale::ONE);
         s.open_settings(Some(path.clone()));
-        s.set_text_size(TextSize::Large);
+        s.set_text_size(TextSize::Large).unwrap();
         assert_eq!(
             (s.message.as_str(), s.wanted_scale()),
             ("text size: large (+25%), zoom x1.25", Scale::from_quarters(5))

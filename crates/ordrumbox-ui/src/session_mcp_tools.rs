@@ -7,7 +7,9 @@ use ordrumbox_core::json::Value;
 use ordrumbox_core::names::same_name;
 use ordrumbox_engine::synth_model as model;
 use ordrumbox_engine::synth_preset::tags::Facet;
-use ordrumbox_logic::tools::{count, find_song, find_track, object, optional_whole, path, song_json, text, within};
+use ordrumbox_logic::tools::{
+    count, find_song, find_track, object, optional_bool, optional_whole, path, song_json, text, within,
+};
 
 use super::Session;
 use super::session_files::{NOTHING_TO_EXPORT, WavSource};
@@ -64,7 +66,7 @@ impl Session {
             "saveProject" => {
                 let dir = self.saving.projects_dir.as_ref().ok_or("no user data folder to save to")?;
                 let path = dir.join(self.project_file_name());
-                self.mcp_write_project(&path, "savedAt")
+                self.mcp_save_project(&path, optional_bool(args, "overwrite")?.unwrap_or(false))
             }
             "exportSong" => {
                 let s = find_song(&self.editor, args)?;

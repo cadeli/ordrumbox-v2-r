@@ -9,13 +9,22 @@ use ordrumbox_core::wording::count_label;
 
 use super::Session;
 use super::session_confirm::Pending;
+use super::session_overlay::Overlay;
 use crate::frame;
 use crate::menu_action::MenuAction;
 use crate::panel::Rect;
 use crate::panel::{Dropdown, Id};
+use crate::picker::Export;
 use crate::store;
+use crate::view::NoticeButton;
 use ordrumbox_core::{Library, ProjectRecord};
+use ordrumbox_logic::OPEN_PROJECT;
 use std::path::Path;
+
+/// The undo step of File > Import library.
+pub(super) const IMPORT_LIBRARY: &str = "Import library";
+/// The undo step of File > Load the starter library.
+pub(super) const LOAD_STARTER: &str = "Load the starter library";
 
 /// The time now, in milliseconds since 1970 (negative for a clock set before).
 fn now_ms() -> f64 {
@@ -32,21 +41,48 @@ impl Session {
         library.project_record(&self.project_name(), self.pattern_index, self.editor.selected_song(), (stamp, now_ms()))
     }
 
-    /// Save: the project to `songs/<name>.odbox`.
+    /// Save: the project to `songs/<name>.odbox`, once confirmed when that
+    /// file may be another project ([`Self::may_replace_project`]).
     pub(super) fn save_project(&mut self) {
         let Some(dir) = &self.saving.projects_dir else {
             self.message = "save failed: no user data folder".into();
             return;
         };
         let path = dir.join(self.project_file_name());
+        if self.may_replace_project(&path) {
+            let (export, focus) = (Export::Project, NoticeButton::Keep);
+            self.chrome.overlay = Some(Overlay::ConfirmOverwrite { export, path, focus });
+            return;
+        }
         let name = self.project_name();
-        self.message = match store::save_project(&path, &self.project_record("savedAt")) {
+        self.message = match self.write_project(&path) {
             Ok(()) => {
                 self.saving.has_saved_projects = true;
                 format!("project \"{name}\" saved")
             }
             Err(e) => store::failed("Save failed", &path, e),
         };
+    }
+
+    /// There is a file at `path` that the library was neither opened from
+    /// nor saved to: another project, whose name gives the same file name.
+    pub(super) fn may_replace_project(&self, path: &Path) -> bool {
+        path.exists() && self.saving.project_file.as_deref() != Some(path)
+    }
+
+    /// The project to `path`, which is its file from now on.
+    pub(super) fn write_project(&mut self, path: &Path) -> std::io::Result<()> {
+        store::save_project(path, &self.project_record("savedAt"))?;
+        self.saving.project_file = Some(path.to_path_buf());
+        Ok(())
+    }
+
+    /// After the undo or the redo of step `description`: when it put another
+    /// library in the place of this one, which file that one is in is not known.
+    pub(super) fn forget_project_file(&mut self, description: &str) {
+        if [OPEN_PROJECT, IMPORT_LIBRARY, LOAD_STARTER].contains(&description) {
+            self.saving.project_file = None;
+        }
     }
 
     /// Load: the projects saved, to choose from.
@@ -90,7 +126,7 @@ impl Session {
     /// Save as: the project to `path`.
     pub(super) fn save_project_as(&mut self, path: &Path) {
         let name = self.project_name();
-        self.message = match store::save_project(path, &self.project_record("savedAt")) {
+        self.message = match self.write_project(path) {
             Ok(()) => format!("project \"{name}\" saved to {}", path.display()),
             Err(e) => store::failed("Save failed", path, e),
         };
@@ -142,6 +178,7 @@ impl Session {
     /// `library` in the place of the library: one undo step, `description`.
     pub(super) fn put_library(&mut self, library: Library, description: &str) {
         self.editor.replace_library(library, 0, description);
+        self.saving.project_file = None;
         self.show_library_put(0);
     }
 
@@ -193,6 +230,7 @@ impl Session {
         library.info.insert("name", Value::from(name.as_str()));
         library.synths = library.synths.map(|presets| self.with_own_synths(presets));
         self.editor.load_library(library, record.selected_song);
+        self.saving.project_file = Some(path.to_path_buf());
         self.show_library_put(record.selected_pattern);
         let repaired = record.report.summary(&store::shown_file_name(path));
         Ok(OpenedProject { name, repaired })

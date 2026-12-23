@@ -256,8 +256,9 @@ const TOOLS: &str = r#"[
      "required": ["startMeasure"]}},
   {"name": "setProjectInfo", "description": "The name and description of the project: the library as saveProject writes it. One undo step.",
    "inputSchema": {"type": "object", "properties": {"name": {"type": "string", "minLength": 1}, "description": {"type": "string"}}}},
-  {"name": "saveProject", "description": "Saves the project (patterns, songs) to the songs folder of the user data folder as <name>.odbox (as File > Save project).",
-   "inputSchema": {"type": "object", "properties": {}}},
+  {"name": "saveProject", "description": "Saves the project (patterns, songs) to the songs folder of the user data folder as <name>.odbox (as File > Save project). Refused when that file exists and the project was neither opened from it nor saved to it since orDrumbox started.",
+   "inputSchema": {"type": "object", "properties": {
+     "overwrite": {"type": "boolean", "description": "Replace that file all the same: only when the user agrees (default: false)"}}}},
   {"name": "exportSong", "description": "Exports one song alone, with the patterns it plays and the synth presets they play, as <song name>.odbox to the exports folder of the user data folder (as File > Export selected song). openProject opens it as a project of that song.",
    "inputSchema": {"type": "object", "properties": {
      "song": {"type": ["string", "integer"], "description": "Song name or index (default: the selected one)"}}}},

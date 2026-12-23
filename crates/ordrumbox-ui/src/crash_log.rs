@@ -6,7 +6,7 @@
 use std::backtrace::Backtrace;
 use std::panic::PanicHookInfo;
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::{fs, io, thread};
 
 use crate::{store, user_data, version};
@@ -38,21 +38,40 @@ impl Reports {
     }
 }
 
+/// Where the panics of this run are written, found ahead of them: a program
+/// going down looks nothing up.
+#[derive(Debug, Clone)]
+pub struct CrashLog(Arc<Mutex<Option<PathBuf>>>);
+
+impl CrashLog {
+    /// Write to the user data folder as it is now: the next start looks there.
+    pub(crate) fn follow_user_folder(&self) {
+        let path = file();
+        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = path;
+    }
+
+    fn path(&self) -> Option<PathBuf> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner).clone()
+    }
+}
+
 /// From now on, write each panic of any thread to `crash.txt`, after what
 /// the standard library says of it on stderr. The hook allocates and writes
-/// a file even on the audio thread, whose sound is lost by then.
-pub fn install() {
-    // Found now: a program going down looks nothing up.
-    let path = file();
+/// a file even on the audio thread, whose sound is lost by then. The session
+/// keeps what this returns, to follow a change of folder.
+pub fn install() -> CrashLog {
+    let crash_log = CrashLog(Arc::new(Mutex::new(file())));
+    let hook_log = crash_log.clone();
     let reports = Mutex::new(Reports::default());
     let on_stderr = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |panic| {
         on_stderr(panic);
         let mut reports = reports.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some(text) = reports.add(&report(panic)) {
-            tell_unwritten(write(path.as_deref(), text));
+            tell_unwritten(write(hook_log.path().as_deref(), text));
         }
     }));
+    crash_log
 }
 
 /// `crash.txt` in the user data folder; in the default one when the folder

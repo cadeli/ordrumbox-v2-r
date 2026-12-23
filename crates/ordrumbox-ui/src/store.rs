@@ -164,10 +164,24 @@ pub fn projects_dir() -> Option<PathBuf> {
     Some(user_dir()?.join("songs"))
 }
 
-/// A project, pattern or kit name as a file or folder name: what is not an
-/// ASCII letter, a digit, `_` or `-` becomes `_`.
+/// The longest file name made of a name, in bytes: the systems take 255, an
+/// extension and a prefix included.
+const MAX_NAME_BYTES: usize = 200;
+
+/// A project, pattern or kit name as a file or folder name: what is not a
+/// letter (of any alphabet), a digit, `_` or `-` becomes `_`; cut at
+/// [`MAX_NAME_BYTES`]. Two names can give the same one: what writes a file
+/// checks that it replaces the right one.
 pub fn safe_name(name: &str) -> String {
-    name.chars().map(|c| if c.is_ascii_alphanumeric() || c == '_' || c == '-' { c } else { '_' }).collect()
+    let mut safe = String::with_capacity(name.len());
+    for c in name.chars() {
+        let c = if c.is_alphanumeric() || c == '_' || c == '-' { c } else { '_' };
+        if safe.len() + c.len_utf8() > MAX_NAME_BYTES {
+            break;
+        }
+        safe.push(c);
+    }
+    safe
 }
 
 /// The project files of `dir` (`.odbox`), by name; none when `dir` does not
@@ -334,16 +348,49 @@ pub fn save_kits(path: &Path, kits: &[Kit]) -> io::Result<()> {
 /// Write `path` through a temporary file next to it (`<name>.tmp`), flushed
 /// to the disk and then renamed over it: a crash never leaves it half
 /// written. The folder is made if needed. On a failure the temporary file is
-/// removed, and the error says if it could not be.
+/// removed, and the error says if it could not be. A link stays one: the file
+/// it leads to is written. A file replaced keeps its rights (Unix).
 pub fn write_atomic(path: &Path, contents: impl AsRef<[u8]>) -> io::Result<()> {
-    write_through(path, contents.as_ref(), Access::Shared)
+    let target = link_target(path)?;
+    let access = access_of(&target)?;
+    write_through(&target, contents.as_ref(), access)
+}
+
+/// The file to write for `path`: where it leads when it is a link. A link
+/// that leads nowhere is an error, not a file made in its place.
+fn link_target(path: &Path) -> io::Result<PathBuf> {
+    match fs::symlink_metadata(path) {
+        Ok(found) if found.is_symlink() => path
+            .canonicalize()
+            .map_err(|e| io::Error::new(e.kind(), format!("a link to a file that cannot be found: {e}"))),
+        Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e),
+        _ => Ok(path.to_path_buf()),
+    }
+}
+
+/// The rights to write `path` with: those it has, the system's for a new file.
+#[cfg(unix)]
+fn access_of(path: &Path) -> io::Result<Access> {
+    use std::os::unix::fs::PermissionsExt as _;
+    match fs::metadata(path) {
+        Ok(found) => Ok(Access::Only(found.permissions().mode())),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(Access::Shared),
+        Err(e) => Err(e),
+    }
+}
+
+/// Windows: a file takes the rights of its folder.
+#[cfg(not(unix))]
+#[expect(unused_variables, reason = "the same signature as on Unix, which reads the file")]
+fn access_of(path: &Path) -> io::Result<Access> {
+    Ok(Access::Shared)
 }
 
 /// [`write_atomic`], for a file that only the user may read (a secret, such
 /// as the MCP token): `0600` on Unix. On Windows the file takes the rights of
 /// its folder; the user data folder, under `%APPDATA%`, is the user's own.
 pub fn write_private(path: &Path, contents: impl AsRef<[u8]>) -> io::Result<()> {
-    write_through(path, contents.as_ref(), Access::Private)
+    write_through(path, contents.as_ref(), Access::PRIVATE)
 }
 
 /// Who may read a file written by [`write_through`].
@@ -351,8 +398,14 @@ pub fn write_private(path: &Path, contents: impl AsRef<[u8]>) -> io::Result<()> 
 enum Access {
     /// The system's default rights.
     Shared,
-    /// The user alone.
-    Private,
+    /// Those of these mode bits (Unix), whatever the system's default.
+    #[cfg_attr(not(unix), expect(dead_code, reason = "read on Unix only"))]
+    Only(u32),
+}
+
+impl Access {
+    /// Read and write for the user, nothing for the others.
+    const PRIVATE: Self = Self::Only(0o600);
 }
 
 /// The file [`write_atomic`] writes before it takes the place of `path`:
@@ -385,17 +438,17 @@ fn write_synced(path: &Path, bytes: &[u8], access: Access) -> io::Result<()> {
     file.sync_all()
 }
 
-/// An empty file at `path` with the rights `access` asks. A private one has
-/// them from the start: no one can open it in between and read it later.
+/// An empty file at `path` with the rights `access` asks, from the start:
+/// no one can open a private one in between and read it later.
 #[cfg(unix)]
 fn create(path: &Path, access: Access) -> io::Result<fs::File> {
     use std::os::unix::fs::{OpenOptionsExt as _, PermissionsExt as _};
     match access {
         Access::Shared => fs::File::create(path),
-        Access::Private => {
-            let file = fs::OpenOptions::new().write(true).create(true).truncate(true).mode(PRIVATE_MODE).open(path)?;
-            // A temporary file left behind keeps the rights it had: narrowed too.
-            file.set_permissions(fs::Permissions::from_mode(PRIVATE_MODE))?;
+        Access::Only(mode) => {
+            let file = fs::OpenOptions::new().write(true).create(true).truncate(true).mode(mode).open(path)?;
+            // A temporary file left behind keeps the rights it had, and the system narrows those of a new one.
+            file.set_permissions(fs::Permissions::from_mode(mode))?;
             Ok(file)
         }
     }
@@ -407,10 +460,6 @@ fn create(path: &Path, access: Access) -> io::Result<fs::File> {
 fn create(path: &Path, access: Access) -> io::Result<fs::File> {
     fs::File::create(path)
 }
-
-/// Read and write for the user, nothing for the others.
-#[cfg(unix)]
-const PRIVATE_MODE: u32 = 0o600;
 
 /// The saved library, if there is one, with what loading it repaired (to be
 /// shown). A file that cannot be read or parsed is an error (the caller must
@@ -457,6 +506,28 @@ mod tests {
 
     #[cfg(unix)]
     #[test]
+    fn a_file_written_again_keeps_its_link_and_its_rights() {
+        use std::os::unix::fs::{PermissionsExt as _, symlink};
+        let dir = ordrumbox_test_support::scratch_dir("write-link");
+        let (synced, path) = (dir.join("synced").join("mine.json"), dir.join("library.json"));
+        write_atomic(&synced, "1").unwrap();
+        fs::set_permissions(&synced, fs::Permissions::from_mode(0o600)).unwrap();
+        symlink(&synced, &path).unwrap();
+
+        write_atomic(&path, "2").unwrap();
+        assert!(fs::symlink_metadata(&path).unwrap().is_symlink());
+        assert_eq!(fs::read_to_string(&synced).unwrap(), "2");
+        assert_eq!(fs::metadata(&synced).unwrap().permissions().mode() & 0o777, 0o600);
+        assert!(!temporary_of(&synced).exists() && !temporary_of(&path).exists());
+
+        // The file it leads to is gone (a drive unplugged): said, the link kept.
+        fs::remove_file(&synced).unwrap();
+        assert!(write_atomic(&path, "3").unwrap_err().to_string().starts_with("a link to a file"));
+        assert!(fs::symlink_metadata(&path).unwrap().is_symlink() && !synced.exists());
+    }
+
+    #[cfg(unix)]
+    #[test]
     fn a_private_file_is_the_users_alone() {
         use std::os::unix::fs::PermissionsExt as _;
         let dir = ordrumbox_test_support::scratch_dir("write-private");
@@ -472,7 +543,11 @@ mod tests {
 
     #[test]
     fn song_files() {
-        assert_eq!(safe_name("My song #1 é"), "My_song__1__");
+        assert_eq!(safe_name("My song #1 é"), "My_song__1_é");
+        assert_ne!(safe_name("東京"), safe_name("大阪"));
+        assert_eq!(safe_name("../a:b"), "___a_b");
+        // Cut between two letters, short enough for every system.
+        assert_eq!(safe_name(&"京".repeat(100)), "京".repeat(66));
         let dir = ordrumbox_test_support::scratch_dir("store-songs");
         assert!(list_projects(&dir).unwrap().is_empty());
         save_project(&dir.join("b.odbox"), &json::parse(r#"{"name":"b"}"#).unwrap()).unwrap();

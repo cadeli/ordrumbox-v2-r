@@ -7,9 +7,10 @@
 //! again from the files, as at start.
 
 use super::session_confirm::Pending;
+use super::session_project_files::{IMPORT_LIBRARY, LOAD_STARTER};
 use super::{LibrarySource, Session, no_output};
 use crate::picker::Purpose;
-use crate::{assets, store, user_data};
+use crate::{assets, single_instance, store, user_data};
 use ordrumbox_core::Library;
 use ordrumbox_core::json::Object;
 use ordrumbox_core::wording::count_label;
@@ -35,9 +36,25 @@ fn with_repaired(message: String, repaired: usize) -> String {
 }
 
 impl Session {
-    /// The user data folder: the library file's, else the one the store names.
+    /// The user data folder: the library file's, else the one the store
+    /// names; none for a library held in memory, which touches no file of the user's.
     pub(super) fn user_folder(&self) -> Option<PathBuf> {
+        if !self.saving.has_user_files {
+            return None;
+        }
         self.saving.library_path.as_ref().and_then(|p| p.parent().map(Path::to_path_buf)).or_else(store::user_dir)
+    }
+
+    /// The library was edited and has no file to save to: to load the
+    /// session again, or to quit, loses the edits.
+    pub(super) fn has_unsavable_edits(&self) -> bool {
+        self.saving.has_unsavable_edits(self.library_revision())
+    }
+
+    /// What the notice of an action that loads the session again adds when edits would be lost.
+    pub(super) fn lost_edits_warning(&self) -> Option<String> {
+        self.has_unsavable_edits()
+            .then(|| "Your edits are in no file and will be lost: File > Export library keeps them.".to_owned())
     }
 
     /// The assets' library file (the starter library).
@@ -74,7 +91,7 @@ impl Session {
                     synths.insert(key, preset.clone());
                 }
                 library.synths = Some(synths);
-                self.put_library(library, "Import library");
+                self.put_library(library, IMPORT_LIBRARY);
                 with_repaired(format!("library imported from {}{presets}", path.display()), repaired)
             }
             Err(e) => format!("not imported: {e}"),
@@ -89,27 +106,21 @@ impl Session {
         };
         self.message = match read_library(&path) {
             Ok((library, repaired)) => {
-                self.put_library(library, "Load the starter library");
+                self.put_library(library, LOAD_STARTER);
                 with_repaired("starter library loaded (Edit > Undo brings yours back)".to_owned(), repaired)
             }
             Err(e) => format!("starter library not loaded: {e}"),
         };
     }
 
-    /// Write now what waits to be written (library, kits, synth presets,
-    /// master) and where the user is, before the user's files are copied or
-    /// moved, the session loaded again, or the program ends.
-    pub(super) fn write_pending(&mut self) {
-        self.saving.expire_all();
-        self.autosave();
-        self.save_if_changed();
-        self.save_resume();
-    }
-
     /// The session loaded again from the user's files, as at start: the
-    /// sound output, the update check's waker, the MCP link and the action
-    /// log kept; `message` shown.
+    /// sound output, the update check's waker, the MCP link, the action log
+    /// and what the program was asked for or gave (its lock) kept; `message`
+    /// shown, with the settings that could not be saved before. The library
+    /// and the kits are written first ([`Self::write_pending`]).
     pub(super) fn reload(&mut self, message: String) {
+        let message = self.with_failures(message);
+        let program = std::mem::take(&mut self.program);
         let action_log = std::mem::take(&mut self.action_log);
         let waker = self.updates.take_waker();
         let mcp = self.mcp.take();
@@ -118,6 +129,8 @@ impl Session {
         *self = Self::load(start_output, LibrarySource::UserFile);
         *self.playback.offers_mut() = offers;
         self.action_log = action_log;
+        self.program = program;
+        self.program.follow_user_folder();
         if let Some(waker) = waker {
             self.updates.keep_waker(waker);
         }
@@ -133,17 +146,30 @@ impl Session {
         self.message = message;
     }
 
+    /// `message`, then the writes that failed since [`Self::write_pending`]
+    /// began, which it would hide.
+    fn with_failures(&mut self, message: String) -> String {
+        std::iter::once(message).chain(self.saving.take_failures()).collect::<Vec<_>>().join("; ")
+    }
+
     /// File > Back up user data: the user's files to folder `to`.
     pub(super) fn back_up_user_data(&mut self, to: &Path) {
         let Some(dir) = self.user_folder() else {
             self.message = format!("not backed up: {NO_USER_FOLDER}");
             return;
         };
-        self.write_pending();
-        self.message = match user_data::back_up(&dir, to) {
-            Ok(names) => format!("user data backed up to {} ({})", to.display(), names.join(", ")),
+        if let Err(e) = Self::other_library_refusal().and_then(|()| self.write_pending()) {
+            self.message = format!("not backed up: {e}");
+            return;
+        }
+        let message = match user_data::back_up(&dir, to) {
+            Ok(names) => {
+                let missing = if self.has_unsavable_edits() { "; your edits are in no file, nor in it" } else { "" };
+                format!("user data backed up to {} ({}){missing}", to.display(), names.join(", "))
+            }
             Err(e) => format!("not backed up: {e}"),
         };
+        self.message = self.with_failures(message);
     }
 
     /// File > Restore user data: pick the backup's folder, from the files
@@ -170,7 +196,10 @@ impl Session {
             self.message = format!("not restored: {NO_USER_FOLDER}");
             return;
         };
-        self.write_pending();
+        if let Err(e) = Self::other_library_refusal().and_then(|()| self.write_pending()) {
+            self.message = format!("not restored: {e}");
+            return;
+        }
         match user_data::restore(backup, &dir, &user_data::now_stamp()) {
             Ok(restored) => {
                 let kept = restored
@@ -178,12 +207,29 @@ impl Session {
                     .map_or_else(String::new, |a| format!("; the files before it are in {}", a.folder.display()));
                 self.reload(format!("restored from {} ({}){kept}", backup.display(), restored.names.join(", ")));
             }
-            Err(e) => self.message = format!("not restored: {e}"),
+            Err(e) => self.message = self.with_failures(format!("not restored: {e}")),
+        }
+    }
+
+    /// The refusal of what works on the user's files by their names, when
+    /// `$ORDRUMBOX_LIBRARY` gives the library another one: it would be left out.
+    fn other_library_refusal() -> Result<(), String> {
+        match store::env_library() {
+            Some(file) if file.file_name().is_none_or(|name| name != store::FILE_NAME) => Err(format!(
+                "{} names the library file {}, not {}: copy it yourself",
+                store::ENV_VAR,
+                file.display(),
+                store::FILE_NAME
+            )),
+            _ => Ok(()),
         }
     }
 
     /// Why the user data folder cannot be changed from the app, if it cannot.
-    fn user_folder_refusal() -> Option<String> {
+    fn user_folder_refusal(&self) -> Option<String> {
+        if !self.saving.has_user_files {
+            return Some(format!("{NO_USER_FOLDER}: the library is held in memory"));
+        }
         store::env_library().map(|file| {
             format!(
                 "{} names the library file ({}): its folder is the user data folder",
@@ -195,7 +241,7 @@ impl Session {
 
     /// File > Change user data folder: pick it, from the current one's parent.
     pub(super) fn open_user_folder_picker(&mut self) {
-        if let Some(refusal) = Self::user_folder_refusal() {
+        if let Some(refusal) = self.user_folder_refusal() {
             self.message = refusal;
             return;
         }
@@ -205,7 +251,7 @@ impl Session {
 
     /// File > Use the default user data folder.
     pub(super) fn use_default_user_folder(&mut self) {
-        if let Some(refusal) = Self::user_folder_refusal() {
+        if let Some(refusal) = self.user_folder_refusal() {
             self.message = refusal;
             return;
         }
@@ -237,28 +283,31 @@ impl Session {
     /// user's files copied there when it holds none, the session loaded
     /// again from it.
     pub(super) fn change_user_folder_now(&mut self, dir: &Path) {
-        if let Some(refusal) = Self::user_folder_refusal() {
+        if let Some(refusal) = self.user_folder_refusal() {
             self.message = refusal;
             return;
         }
-        self.write_pending();
-        let current = self.user_folder();
-        let copied = match current.filter(|_| user_data::present(dir).is_empty()) {
-            Some(current) => match user_data::copy_files(&current, dir) {
-                Ok(names) => names,
-                Err(e) => {
-                    self.message = store::failed("folder not changed", dir, e);
-                    return;
-                }
-            },
+        match self.move_to_folder(dir) {
+            Ok(message) => self.reload(message),
+            Err(e) => self.message = self.with_failures(format!("folder not changed: {e}")),
+        }
+    }
+
+    /// The user's files written, copied to `dir` when it holds none, and
+    /// `dir` noted as the user data folder, its lock held: what to say once
+    /// the session is loaded again. One that another orDrumbox uses is refused.
+    fn move_to_folder(&mut self, dir: &Path) -> Result<String, String> {
+        self.write_pending()?;
+        let instance = single_instance::claim_folder(dir)?;
+        let copied = match self.user_folder().filter(|_| user_data::present(dir).is_empty()) {
+            Some(current) => user_data::copy_files(&current, dir).map_err(|e| store::failed_at(dir, e))?,
             None => Vec::new(),
         };
-        if let Err(e) = store::choose_dir(dir) {
-            self.message = format!("folder not changed: {e}");
-            return;
-        }
+        store::choose_dir(dir)?;
         let how = if copied.is_empty() { "its own files".to_owned() } else { format!("copied: {}", copied.join(", ")) };
-        self.reload(format!("user data folder: {} ({how})", dir.display()));
+        let notice = instance.notice.as_ref().map_or_else(String::new, |notice| format!("; {notice}"));
+        self.program.hold_instance(instance);
+        Ok(format!("user data folder: {} ({how}){notice}", dir.display()))
     }
 
     /// File > Open user data folder: in the Finder or the Explorer (made
@@ -282,7 +331,10 @@ impl Session {
             self.message = format!("factory reset: {NO_USER_FOLDER}");
             return;
         };
-        self.write_pending();
+        if let Err(e) = Self::other_library_refusal().and_then(|()| self.write_pending()) {
+            self.message = format!("factory reset not done: {e}");
+            return;
+        }
         match user_data::move_aside(&dir, &user_data::now_stamp(), "reset") {
             Ok(aside) => self.reload(match aside {
                 None => "factory settings restored (no user files found)".into(),
@@ -292,7 +344,7 @@ impl Session {
                     aside.folder.display()
                 ),
             }),
-            Err(e) => self.message = format!("factory reset failed: {e}"),
+            Err(e) => self.message = self.with_failures(format!("factory reset failed: {e}")),
         }
     }
 }

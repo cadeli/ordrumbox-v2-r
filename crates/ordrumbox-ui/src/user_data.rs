@@ -38,22 +38,56 @@ pub fn present(dir: &Path) -> Vec<String> {
 
 /// Copy the user's files of `from` into `to` (made if needed), over the
 /// ones of the same name; their names. A `to` inside one of the folders
-/// copied is refused before anything is copied: it would copy itself.
+/// copied is refused before anything is copied: it would copy itself. A copy
+/// that fails half way takes away what it put in `to`: some of the files
+/// there would pass for all of them.
 pub fn copy_files(from: &Path, to: &Path) -> io::Result<Vec<String>> {
     let names = present(from);
-    let target = resolved(to)?;
-    for name in names.iter().filter_map(|name| name.strip_suffix('/')) {
-        let folder = from.join(name).canonicalize()?;
-        if target.starts_with(&folder) {
-            let message = format!("{} is inside {}, which is copied", to.display(), folder.display());
-            return Err(io::Error::new(io::ErrorKind::InvalidInput, message));
-        }
+    if let Some(folder) = folder_holding(from, to)? {
+        let message = format!("{} is inside {}, which is copied", to.display(), folder.display());
+        return Err(io::Error::new(io::ErrorKind::InvalidInput, message));
     }
+    let mut added = Vec::new();
     for name in &names {
         let name = name.trim_end_matches('/');
-        copy(&from.join(name), &to.join(name), &mut Vec::new())?;
+        let target = to.join(name);
+        // A link that leads nowhere is there too: the user's, not the copy's.
+        if fs::symlink_metadata(&target).is_err_and(|e| e.kind() == io::ErrorKind::NotFound) {
+            added.push(target.clone());
+        }
+        if let Err(e) = copy(&from.join(name), &target, &mut Vec::new()) {
+            return Err(io::Error::new(e.kind(), format!("{e}{}", take_away(&added))));
+        }
     }
     Ok(names)
+}
+
+/// The folder of the user's work of `dir` that `path` is in, links resolved.
+fn folder_holding(dir: &Path, path: &Path) -> io::Result<Option<PathBuf>> {
+    let path = resolved(path)?;
+    for folder in FOLDERS.iter().map(|name| dir.join(name)).filter(|folder| folder.is_dir()) {
+        let folder = folder.canonicalize()?;
+        if path.starts_with(&folder) {
+            return Ok(Some(folder));
+        }
+    }
+    Ok(None)
+}
+
+/// Remove `paths`, files or folders a copy that failed has made; what a
+/// message adds for those that could not be.
+fn take_away(paths: &[PathBuf]) -> String {
+    let left: Vec<String> = paths
+        .iter()
+        .filter_map(|path| {
+            let removed = if path.is_dir() { fs::remove_dir_all(path) } else { fs::remove_file(path) };
+            match removed {
+                Err(e) if e.kind() != io::ErrorKind::NotFound => Some(store::failed_at(path, e)),
+                _ => None,
+            }
+        })
+        .collect();
+    if left.is_empty() { String::new() } else { format!(" (left half copied: {})", left.join(", ")) }
 }
 
 /// Copy file or folder `from` to `to`, folders with everything inside.
@@ -98,7 +132,8 @@ fn resolved(path: &Path) -> io::Result<PathBuf> {
 }
 
 /// Back the user's files of `dir` up to folder `to`, which must not exist
-/// yet; their names. Nothing to back up is an error, and no folder is made.
+/// yet; their names. Nothing to back up is an error, and no folder is made;
+/// nor is one left by a copy that fails.
 pub fn back_up(dir: &Path, to: &Path) -> io::Result<Vec<String>> {
     if present(dir).is_empty() {
         return Err(io::Error::new(io::ErrorKind::NotFound, format!("no user files in {}", dir.display())));
@@ -106,7 +141,11 @@ pub fn back_up(dir: &Path, to: &Path) -> io::Result<Vec<String>> {
     if to.exists() {
         return Err(io::Error::new(io::ErrorKind::AlreadyExists, format!("{} already exists", to.display())));
     }
-    copy_files(dir, to)
+    copy_files(dir, to).map_err(|e| match fs::remove_dir(to) {
+        Ok(()) => e,
+        Err(left) if left.kind() == io::ErrorKind::NotFound => e,
+        Err(left) => io::Error::new(e.kind(), format!("{e} ({} left: {left})", to.display())),
+    })
 }
 
 /// The name of the folder of a backup made at `stamp`.
@@ -149,7 +188,7 @@ pub fn move_aside(dir: &Path, stamp: &str, why: &str) -> io::Result<Option<Moved
 }
 
 /// Files `names` moved from `dir` to `folder` put back, after a move that
-/// failed half way; what a message adds for where the files are.
+/// failed half way or a restore that failed; what a message adds for where the files are.
 fn move_back(dir: &Path, folder: &Path, names: &[String]) -> String {
     let left: Vec<String> = names
         .iter()
@@ -173,8 +212,9 @@ pub struct Restored {
 }
 
 /// Put the user's files of `backup` in the place of those of `dir`, which
-/// are moved aside first ([`move_aside`], `before-restore`). A folder
-/// without user files, or `dir` itself, is refused and nothing is moved.
+/// are moved aside first ([`move_aside`], `before-restore`), and put back
+/// when the copy fails. A folder without user files, `dir` itself, or a
+/// folder that would be moved aside with them, is refused and nothing is moved.
 pub fn restore(backup: &Path, dir: &Path, stamp: &str) -> Result<Restored, String> {
     if store::same_folder(backup, dir) {
         return Err("this is the user data folder itself, not a backup".into());
@@ -182,9 +222,16 @@ pub fn restore(backup: &Path, dir: &Path, stamp: &str) -> Result<Restored, Strin
     if present(backup).is_empty() {
         return Err(format!("no orDrumbox user files in {}", backup.display()));
     }
+    if let Some(folder) = folder_holding(dir, backup).map_err(|e| e.to_string())? {
+        return Err(format!(
+            "{} is inside {}, which the restore replaces: move the backup elsewhere first",
+            backup.display(),
+            folder.display()
+        ));
+    }
     let aside = move_aside(dir, stamp, "before-restore").map_err(|e| format!("{}: {e}", dir.display()))?;
     let names = copy_files(backup, dir).map_err(|e| match &aside {
-        Some(aside) => format!("{e} (the files before it are in {})", aside.folder.display()),
+        Some(aside) => format!("{e}{}", move_back(dir, &aside.folder, &aside.names)),
         None => e.to_string(),
     })?;
     Ok(Restored { aside, names })
@@ -352,6 +399,31 @@ mod tests {
         let to = out.join("b");
         let error = back_up(&dir, &to).unwrap_err();
         assert_eq!(error.kind(), io::ErrorKind::InvalidInput, "{error}");
+        assert!(!to.exists(), "no half backup is left");
+
+        // Copied to a folder that is there: it holds none of the files, so none seems used already.
+        fs::write(out.join("notes.txt"), "mine").unwrap();
+        copy_files(&dir, &out).unwrap_err();
+        assert!(present(&out).is_empty());
+        assert!(out.join("notes.txt").is_file());
+
+        // Restored: the files moved aside come back.
+        let mine = user_folder("restore-loop");
+        let error = restore(&dir, &mine, "x").unwrap_err();
+        assert!(error.ends_with(" (nothing moved)"), "{error}");
+        assert_eq!(present(&mine).len(), 6);
+        assert!(mine.join("samples/imported/a/kick.wav").is_file() && !mine.join("backups/x-before-restore").exists());
+    }
+
+    #[test]
+    fn a_backup_kept_among_the_files_it_replaces_is_refused() {
+        let dir = user_folder("restore-inside");
+        let backup = dir.join("songs").join("my-backup");
+        fs::create_dir_all(&backup).unwrap();
+        fs::write(backup.join("library.json"), "{\"backup\":1}").unwrap();
+        assert!(restore(&backup, &dir, "x").unwrap_err().contains("move the backup elsewhere first"));
+        assert_eq!(present(&dir).len(), 6);
+        assert!(!dir.join("backups").exists());
     }
 
     #[test]

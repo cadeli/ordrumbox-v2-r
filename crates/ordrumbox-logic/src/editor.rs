@@ -378,7 +378,7 @@ mod notes;
 mod patterns;
 mod song_link;
 mod songs;
-pub use songs::{ImportedSong, SongSettings};
+pub use songs::{ImportedSong, OPEN_PROJECT, SongSettings};
 #[cfg(test)]
 mod tests;
 mod tracks;

@@ -35,6 +35,23 @@
 - **Header**: it fills the window's width, with the track editor shown or folded, and its VIEW card has the new views.
 
 ### Fixed
+- **Quitting on macOS**: Cmd+Q, **Quit** in the Dock and the end of the session save the last edits, as closing the
+  window does.
+- **Projects that replaced one another**: a project name keeps its accents and its letters of every alphabet in its
+  file's name (two names in Japanese could give the same file), and **Save project** asks before it writes over a
+  file the project was neither opened from nor saved to since the start. The MCP tool `saveProject` refuses then, unless
+  `overwrite` is given.
+- **Edits that could not be saved** (a full disk, a locked file): another sound output, a backup, a restore, another user
+  data folder and a factory reset no longer go on without them, and say why; a failed save is tried again after 10
+  seconds and when quitting, kits and master settings too, not at every frame. When no file can hold the edits, the notice
+  of what would lose them says so.
+- **User data folder**: a folder another orDrumbox window uses is refused, and the folder chosen is held as the first one
+  was; a crash is reported in the folder in use.
+- **Backup, restore and copy**: one that fails half way leaves nothing behind it, and a restore that fails puts your files
+  back. A backup kept inside `samples/` or `songs/` is not restored from there.
+- **Linked files**: a `library.json` (or another user file) that is a link stays one, the file it leads to is
+  written; a file keeps its access rights.
+- **System file dialogs** stay the system's after another sound output, a restore or another folder.
 - **Damaged samples**: a WAV file holding samples that are not numbers no longer cuts the sound until the app is started
   again; they are played as silence.
 - **Files**: a project or kit file with a very large number of keys no longer freezes the app when it is read.

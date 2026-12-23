@@ -15,52 +15,64 @@ const LIBRARY_DELAY: Duration = Duration::from_secs(1);
 const KITS_DELAY: Duration = Duration::from_millis(200);
 /// Master changes reach `settings.json` this long after the last one.
 const OUTPUT_DELAY: Duration = Duration::from_millis(500);
+/// A write that failed is tried again this long after: a full disk or a
+/// locked file is not asked at every frame.
+const RETRY_DELAY: Duration = Duration::from_secs(10);
 
 /// Changes written once they have settled: `delay` after the last one.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Settle {
     delay: Duration,
-    /// When the last change not written yet was made.
-    since: Option<Instant>,
+    /// When what waits is to be written; `None`: nothing waits.
+    due_at: Option<Instant>,
 }
 
 impl Settle {
     const fn new(delay: Duration) -> Self {
-        Self { delay, since: None }
+        Self { delay, due_at: None }
     }
 
     /// A change now: the write waits `delay` more.
     pub(super) fn touch(&mut self) {
-        self.since = Some(Instant::now());
+        self.due_at = Some(Instant::now() + self.delay);
+    }
+
+    /// The write failed: it waits to be tried again.
+    pub(super) fn retry_later(&mut self) {
+        self.due_at = Some(Instant::now() + RETRY_DELAY);
     }
 
     /// A change waits to be written.
-    #[cfg(test)]
-    pub(super) fn pending(&self) -> bool {
-        self.since.is_some()
+    pub(super) fn is_pending(&self) -> bool {
+        self.due_at.is_some()
     }
 
     /// Nothing waits any more (written another way, or given up).
     pub(super) fn clear(&mut self) {
-        self.since = None;
+        self.due_at = None;
     }
 
     /// `Ok` when the write is due, else when it will be (`None`: nothing waits).
     fn due(&self) -> Result<(), Option<Instant>> {
-        let due = self.since.ok_or(None)? + self.delay;
+        let due = self.due_at.ok_or(None)?;
         if Instant::now() < due { Err(Some(due)) } else { Ok(()) }
     }
 
     /// [`Self::due`], and a write due is no longer pending.
     pub(super) fn ready(&mut self) -> Result<(), Option<Instant>> {
         self.due()?;
-        self.since = None;
+        self.due_at = None;
         Ok(())
+    }
+
+    /// When the write that waits is due, if one does.
+    pub(super) fn due_at(&self) -> Option<Instant> {
+        self.due_at
     }
 
     /// As if the delay had passed since the last change.
     pub(super) fn expire(&mut self) {
-        self.since = self.since.map(|_| Instant::now() - self.delay);
+        self.due_at = self.due_at.map(|_| Instant::now());
     }
 }
 
@@ -79,6 +91,8 @@ pub(super) struct Saving {
     pub(super) library: Settle,
     /// Kit knob edits not yet applied to the bank and saved.
     pub(super) kits: Settle,
+    /// Kits whose write to `kits.json` failed, to be tried again.
+    pub(super) kits_file: Settle,
     /// Output panel changes (the master bus, the returns) not yet saved.
     pub(super) output: Settle,
     /// The settings file the colour scheme and the zoom are saved to (`None`: not saved).
@@ -91,15 +105,21 @@ pub(super) struct Saving {
     pub(super) is_first_start: bool,
     /// Where projects are saved (`songs/`); `None`: no user data folder.
     pub(super) projects_dir: Option<PathBuf>,
+    /// The project file the library was opened from or saved to last: Save
+    /// writes over it without asking. `None`: a library that came another way.
+    pub(super) project_file: Option<PathBuf>,
     /// Where the MCP tools write their exports; `None`: no user data folder.
     pub(super) exports_dir: Option<PathBuf>,
     /// `projects_dir` held projects when last looked into (a menu opened, a
     /// project saved): the menus are drawn every frame, the folder is not read then.
     pub(super) has_saved_projects: bool,
     /// The writes of the library, kits, master and place that failed since
-    /// the last [`Session::save_at_exit`](super::Session::save_at_exit): at
-    /// exit no message is read.
-    pub(super) failures: Vec<String>,
+    /// [`Session::write_pending`](super::Session::write_pending) began, each
+    /// once: at exit no message is read, and a reload's own takes its place.
+    failures: Vec<String>,
+    /// The session was loaded from the user data folder; `false` for a
+    /// library held in memory, which touches no file of the user's.
+    pub(super) has_user_files: bool,
 }
 
 impl Default for Saving {
@@ -111,14 +131,17 @@ impl Default for Saving {
             has_failed: false,
             library: Settle::new(LIBRARY_DELAY),
             kits: Settle::new(KITS_DELAY),
+            kits_file: Settle::new(KITS_DELAY),
             output: Settle::new(OUTPUT_DELAY),
             settings_file: None,
             settings: Some(json::Object::new()),
             is_first_start: false,
             projects_dir: None,
+            project_file: None,
             exports_dir: None,
             has_saved_projects: false,
             failures: Vec::new(),
+            has_user_files: false,
         }
     }
 }
@@ -157,7 +180,7 @@ impl Saving {
 
     /// Every write waiting is due now (before the files are moved or copied).
     pub(super) fn expire_all(&mut self) {
-        for settle in [&mut self.library, &mut self.kits, &mut self.output] {
+        for settle in [&mut self.library, &mut self.kits, &mut self.kits_file, &mut self.output] {
             settle.expire();
         }
     }
@@ -176,9 +199,29 @@ impl Saving {
         self.library.clear();
     }
 
-    /// The last write of the library failed.
+    /// The last write of the library failed: tried again later.
     pub(super) fn library_failed(&mut self) {
         self.has_failed = true;
+        self.library.retry_later();
+    }
+
+    /// Keep `message`, of a write that failed, once.
+    pub(super) fn note_failure(&mut self, message: String) {
+        if !self.failures.contains(&message) {
+            self.failures.push(message);
+        }
+    }
+
+    /// The writes that failed, no longer kept.
+    pub(super) fn take_failures(&mut self) -> Vec<String> {
+        std::mem::take(&mut self.failures)
+    }
+
+    /// Edits up to editor revision `revision` that no file will ever hold:
+    /// the user's library could not be read, or has no folder.
+    #[must_use]
+    pub(super) fn has_unsavable_edits(&self, revision: u64) -> bool {
+        self.library_path.is_none() && revision != self.saved_revision
     }
 
     /// Where the library's edits stand at editor revision `revision`.
@@ -204,7 +247,7 @@ impl Saving {
             self.library.clear();
             return Err(None);
         }
-        // Still pending once due: a save clears it, a failed one is tried again.
+        // Still pending once due: a save clears it, a failed one puts it off.
         self.library.due()
     }
 }

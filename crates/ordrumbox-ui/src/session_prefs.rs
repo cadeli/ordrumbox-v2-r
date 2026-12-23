@@ -265,24 +265,38 @@ impl Session {
             self.toggle_toasts();
         }
         self.message = "preferences kept".into();
+        let mut errors = Vec::new();
         if prefs.text_size != self.text_size() {
-            self.set_text_size(prefs.text_size);
+            errors.extend(self.set_text_size(prefs.text_size).err());
         }
-        self.apply_midi_preferences(&prefs);
+        errors.extend(self.apply_midi_preferences(&prefs));
         if prefs.rows.contains(&Row::Audio) && prefs.audio.changed() {
-            if let Err(e) = self.save_setting_value(DEVICE_KEY, Value::from(prefs.audio.value())) {
-                self.message = format!("audio output not saved: {e}");
-                return;
-            }
-            let (_, label) = &prefs.audio.options[prefs.audio.at];
-            let message = format!("audio output: {label}");
-            self.write_pending();
-            self.reload(message);
+            errors.extend(self.apply_audio_preference(&prefs.audio).err());
+        }
+        // Last: what was not kept is never hidden by what was.
+        if !errors.is_empty() {
+            self.message = errors.join("; ");
         }
     }
 
-    /// The MIDI rows of the draft that changed, saved: the program opens its ports again.
-    fn apply_midi_preferences(&mut self, prefs: &Prefs) {
+    /// The sound output chosen, saved, and the session loaded again on it;
+    /// not loaded again when that would lose edits: it is used from the next start.
+    fn apply_audio_preference(&mut self, audio: &Choice) -> Result<(), String> {
+        self.save_setting_value(DEVICE_KEY, Value::from(audio.value()))
+            .map_err(|e| format!("audio output not saved: {e}"))?;
+        let (_, label) = &audio.options[audio.at];
+        let later = |why: &str| format!("audio output: {label} from the next start ({why})");
+        self.write_pending().map_err(|e| later(&e))?;
+        if self.has_unsavable_edits() {
+            return Err(later("your edits are in no file: File > Export library keeps them"));
+        }
+        self.reload(format!("audio output: {label}"));
+        Ok(())
+    }
+
+    /// The MIDI rows of the draft that changed, saved: the program opens its
+    /// ports again. What could not be saved.
+    fn apply_midi_preferences(&mut self, prefs: &Prefs) -> Vec<String> {
         let rows = |row| prefs.rows.contains(&row);
         let settings = [
             (rows(Row::Midi) && prefs.midi.changed(), MIDI_KEY, Value::from(prefs.midi.value())),
@@ -290,18 +304,16 @@ impl Session {
             (rows(Row::MidiOut) && prefs.midi_out.changed(), MIDI_OUT_KEY, Value::from(prefs.midi_out.value())),
             (rows(Row::ClockOut) && prefs.clock_out.changed(), CLOCK_OUT_KEY, Value::from(prefs.clock_out.is_on)),
         ];
-        let mut is_saved = false;
+        let mut errors = Vec::new();
         for (_, key, value) in settings.into_iter().filter(|(changed, ..)| *changed) {
             if let Err(e) = self.save_setting_value(key, value) {
-                self.message = format!("MIDI setting {key} not saved: {e}");
-                return;
+                errors.push(format!("MIDI setting {key} not saved: {e}"));
+                continue;
             }
             self.program.midi_changed = true;
-            is_saved = true;
-        }
-        if is_saved {
             self.message = "MIDI settings chosen".into();
         }
+        errors
     }
 
     /// Setting `key` of `settings.json` at `value`.

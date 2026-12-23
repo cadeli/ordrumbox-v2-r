@@ -1034,3 +1034,9 @@ no snapshot changed.
 A whole song goes to a MIDI file (`midi::export_song`, `ordrumbox-logic/src/midi/song_export.rs`), also as the MCP tool
 `exportSongMidi`. It reads the song as playback does (`active_clips_at`, `shape_hits`), and the lanes that decide of a note
 through `song/note_lanes.rs`, moved from the engine (`pass/song_notes.rs`) so that both share it. No snapshot changed.
+
+How the user's files are written (`store.rs`, `user_data.rs`). A file name made of a name keeps the letters of every
+alphabet (`safe_name`; only ASCII ones before, "Été" gave `_t_`), cut at 200 bytes: exports and projects with such a name
+get another file name, and a project saved before stays under its old one. `write_atomic` follows a link to the file it
+leads to, where it put a plain file in the link's place, and keeps the rights of the file it replaces (Unix). A failed
+copy of the user's files takes away what it copied. No snapshot changed.

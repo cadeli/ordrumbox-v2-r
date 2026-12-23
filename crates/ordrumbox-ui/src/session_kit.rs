@@ -144,11 +144,8 @@ impl Session {
         }
         let kit = self.kit().map(|k| k.name.clone()).unwrap_or_default();
         self.render = self.render_setup(&bank, kit);
-        let told = match (self.kits.save(), errors.first()) {
-            (Err(e), _) => {
-                self.save_failed(e.clone());
-                Err(e)
-            }
+        let told = match (self.write_kits(), errors.first()) {
+            (Err(e), _) => Err(e),
             (Ok(()), Some(first)) => Err(format!("{message} ({} sample(s) not loaded, first: {first})", errors.len())),
             (Ok(()), None) => Ok(message),
         };
@@ -304,7 +301,7 @@ impl Session {
     /// The kit's title or description confirmed: saved with the kits.
     pub(super) fn commit_kit_text(&mut self, which: KitText, text: &str) {
         if let Some(message) = self.kits.kit_mut(self.kit_index).and_then(|k| k.set_text(which, text.trim())) {
-            self.message = match self.kits.save() {
+            self.message = match self.write_kits() {
                 Ok(()) => message,
                 Err(e) => e,
             };

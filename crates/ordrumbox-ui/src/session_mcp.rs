@@ -401,9 +401,16 @@ impl Session {
         Ok(object([("name", Value::from(self.project_name())), ("description", Value::from(self.info("description")))]))
     }
 
-    /// The project written to `path`, stamped `stamp`.
-    pub(super) fn mcp_write_project(&mut self, path: &Path, stamp: &str) -> Result<Value, String> {
-        store::save_project(path, &self.project_record(stamp)).map_err(|e| format!("{}: {e}", path.display()))?;
+    /// The project written to `path`; over a file that may be another
+    /// project only when `overwrite` is asked for.
+    pub(super) fn mcp_save_project(&mut self, path: &Path, overwrite: bool) -> Result<Value, String> {
+        if !overwrite && self.may_replace_project(path) {
+            return Err(format!(
+                "{} already exists and may be another project: give this one another name (setProjectInfo), or pass overwrite once the user agrees to replace it",
+                path.display()
+            ));
+        }
+        self.write_project(path).map_err(|e| store::failed_at(path, e))?;
         self.message = format!("project \"{}\" written to {}", self.project_name(), path.display());
         Ok(exported(path, self.message.clone()))
     }

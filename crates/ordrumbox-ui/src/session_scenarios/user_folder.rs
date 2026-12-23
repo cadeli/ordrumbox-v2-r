@@ -11,9 +11,10 @@ use std::{env, fs, iter};
 
 use super::super::{LibrarySource, OverlayKey, Session, no_output};
 use crate::menu::Command;
+use crate::panel::Step;
 use crate::picker::Outcome;
 use crate::waker::Waker;
-use crate::{store, user_data};
+use crate::{single_instance, store, user_data};
 use ordrumbox_test_support::scratch_dir;
 
 /// Set in the process of a test's own: the folder it lives in.
@@ -63,7 +64,7 @@ fn start_with_pattern(name: &str) -> Session {
 fn rename(s: &mut Session, name: &str) {
     s.editor.rename_pattern(s.pattern_index, name).unwrap();
     s.edited();
-    s.write_pending();
+    s.write_pending().unwrap();
 }
 
 fn shown_pattern(s: &Session) -> &str {
@@ -96,7 +97,7 @@ fn a_factory_reset_starts_afresh_and_a_restore_brings_the_work_back() {
         let folder = store::default_dir().unwrap();
         let mut s = start_with_pattern("mine");
         s.set_master_value("volume", 0.5);
-        s.write_pending();
+        s.write_pending().unwrap();
         let volume = |s: &Session| crate::master::SECTION.get(&s.output_panel.master(), "volume");
         let saved = fs::read(folder.join(store::FILE_NAME)).unwrap();
 
@@ -171,6 +172,7 @@ fn another_user_folder_takes_the_files_and_every_later_edit() {
         let library = |dir: &Path| fs::read_to_string(dir.join(store::FILE_NAME)).unwrap();
         assert!(library(&other).contains("\"in the other\""));
         assert!(library(&default).contains("\"mine\"") && !library(&default).contains("\"in the other\""));
+        drop(s);
         let mut s = start();
         assert_eq!(shown_pattern(&s), "in the other");
 
@@ -185,10 +187,152 @@ fn another_user_folder_takes_the_files_and_every_later_edit() {
         // A folder chosen that is gone: said, and nothing is written in its place.
         run_picking(&mut s, Command::ChangeUserFolder, &other);
         say_yes(&mut s);
+        drop(s);
         fs::remove_dir_all(&other).unwrap();
         let s = start();
         assert!(s.status.iter().any(|line| line.contains("not found (chosen in the app")), "{:?}", s.status);
         assert!(!other.exists());
+    });
+}
+
+#[test]
+fn a_folder_another_window_uses_is_refused_and_the_one_chosen_is_held() {
+    in_own_user_folder("a_folder_another_window_uses_is_refused_and_the_one_chosen_is_held", |home| {
+        let other = home.join("other");
+        fs::create_dir_all(&other).unwrap();
+        let mut s = start_with_pattern("mine");
+        let window = single_instance::claim_folder(&other).unwrap();
+        run_picking(&mut s, Command::ChangeUserFolder, &other);
+        say_yes(&mut s);
+        assert!(s.message.starts_with("folder not changed: another orDrumbox uses "), "{}", s.message);
+        assert!(user_data::present(&other).is_empty());
+        assert_eq!(store::user_dir(), store::default_dir());
+
+        // That window closed: the folder is this one's, until it ends.
+        drop(window);
+        run_picking(&mut s, Command::ChangeUserFolder, &other);
+        say_yes(&mut s);
+        assert_eq!(store::user_dir().as_deref(), Some(&*other), "{}", s.message);
+        assert!(single_instance::claim_folder(&other).is_err());
+        drop(s);
+        assert!(single_instance::claim_folder(&other).is_ok());
+    });
+}
+
+#[test]
+fn edits_that_cannot_be_written_stop_what_would_lose_them() {
+    in_own_user_folder("edits_that_cannot_be_written_stop_what_would_lose_them", |home| {
+        let folder = store::default_dir().unwrap();
+        let library = folder.join(store::FILE_NAME);
+        let backups = home.join("elsewhere");
+        fs::create_dir_all(&backups).unwrap();
+        let mut s = start_with_pattern("mine");
+        run_picking(&mut s, Command::BackUpUserData, &backups);
+        let backup = only_folder(&backups);
+
+        // A folder in the place of the library file: it cannot be written.
+        fs::remove_file(&library).unwrap();
+        fs::create_dir(&library).unwrap();
+        s.editor.rename_pattern(s.pattern_index, "last edit").unwrap();
+        s.edited();
+        s.restore_user_data_now(&backup);
+        assert!(s.message.starts_with("not restored: library not saved: "), "{}", s.message);
+        s.change_user_folder_now(&home.join("other"));
+        assert!(s.message.starts_with("folder not changed: library not saved: "), "{}", s.message);
+        s.back_up_user_data(&backups.join("again"));
+        assert!(s.message.starts_with("not backed up: library not saved: "), "{}", s.message);
+        s.factory_reset();
+        assert!(s.message.starts_with("factory reset not done: library not saved: "), "{}", s.message);
+        assert_eq!(shown_pattern(&s), "last edit");
+        assert!(!home.join("other").exists() && !folder.join(user_data::BACKUPS_DIR).exists());
+
+        // A library that cannot be read: its session's edits are in no file, which the notice says.
+        fs::remove_dir(&library).unwrap();
+        fs::write(&library, "{").unwrap();
+        let mut s = start();
+        let warned = |s: &Session| s.notice_choice().unwrap().lines.iter().any(|line| line.contains("will be lost"));
+        run_picking(&mut s, Command::RestoreUserData, &backup);
+        assert!(!warned(&s), "nothing edited yet");
+        s.overlay_key(OverlayKey::Escape);
+        s.editor.rename_pattern(s.pattern_index, "in memory").unwrap();
+        s.edited();
+        s.run(Command::FactoryReset);
+        assert!(warned(&s));
+        s.overlay_key(OverlayKey::Escape);
+        run_picking(&mut s, Command::RestoreUserData, &backup);
+        assert!(warned(&s));
+        say_yes(&mut s);
+        assert_eq!(shown_pattern(&s), "mine", "{}", s.message);
+    });
+}
+
+#[test]
+fn another_sound_output_never_costs_the_last_edits() {
+    in_own_user_folder("another_sound_output_never_costs_the_last_edits", |_| {
+        let library = store::default_dir().unwrap().join(store::FILE_NAME);
+        let choose_output = |s: &mut Session, step: Step| {
+            s.offer_devices(|| Ok(vec!["Speakers".into(), "Headphones".into()]));
+            s.run(Command::Preferences);
+            s.overlay_key(OverlayKey::Side(step));
+            // Past the metronome, the toasts, the text size and Cancel, to OK.
+            s.overlay_key(OverlayKey::Move(5));
+            s.overlay_key(OverlayKey::Enter);
+        };
+        let mut s = start_with_pattern("mine");
+        fs::remove_file(&library).unwrap();
+        fs::create_dir(&library).unwrap();
+        s.editor.rename_pattern(s.pattern_index, "last edit").unwrap();
+        s.edited();
+        choose_output(&mut s, Step::Next);
+        assert!(s.message.contains(" from the next start (library not saved: "), "{}", s.message);
+        assert_eq!(shown_pattern(&s), "last edit");
+
+        // Once it can be written, the session is loaded again with the edit in it.
+        fs::remove_dir(&library).unwrap();
+        choose_output(&mut s, Step::Next);
+        assert!(s.message.starts_with("audio output: "), "{}", s.message);
+        assert!(!s.message.contains("next start"), "{}", s.message);
+        assert_eq!((shown_pattern(&s), s.editor.revision()), ("last edit", 0), "loaded again");
+
+        // Edits that no file holds: the output waits for the next start too.
+        fs::write(&library, "{").unwrap();
+        let mut s = start();
+        s.editor.rename_pattern(s.pattern_index, "in memory").unwrap();
+        s.edited();
+        choose_output(&mut s, Step::Previous);
+        assert!(s.message.contains("your edits are in no file"), "{}", s.message);
+        assert_eq!(shown_pattern(&s), "in memory");
+    });
+}
+
+#[test]
+fn a_crash_after_a_change_of_folder_is_reported_in_the_new_one() {
+    in_own_user_folder("a_crash_after_a_change_of_folder_is_reported_in_the_new_one", |home| {
+        let other = home.join("other");
+        fs::create_dir_all(&other).unwrap();
+        let mut s = start_with_pattern("mine");
+        s.keep_crash_log(crate::crash_log::install());
+        run_picking(&mut s, Command::ChangeUserFolder, &other);
+        say_yes(&mut s);
+        assert!(std::thread::spawn(|| panic!("the test's crash")).join().is_err());
+        assert!(fs::read_to_string(other.join("crash.txt")).unwrap().contains("the test's crash"));
+        assert!(!store::default_dir().unwrap().join("crash.txt").exists());
+    });
+}
+
+#[test]
+fn a_library_held_in_memory_leaves_the_users_files_alone() {
+    in_own_user_folder("a_library_held_in_memory_leaves_the_users_files_alone", |home| {
+        drop(start_with_pattern("mine"));
+        let folder = store::default_dir().unwrap();
+        let before = user_data::present(&folder);
+        let mut s = Session::load(Box::new(no_output), LibrarySource::Text("{}".into()));
+        s.factory_reset();
+        s.restore_user_data_now(&folder);
+        s.change_user_folder_now(&home.join("other"));
+        assert!(s.message.starts_with("no user data folder"), "{}", s.message);
+        assert_eq!(user_data::present(&folder), before);
+        assert!(!folder.join(user_data::BACKUPS_DIR).exists() && !home.join("other").exists());
     });
 }
 

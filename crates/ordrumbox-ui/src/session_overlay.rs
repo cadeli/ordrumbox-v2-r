@@ -318,6 +318,7 @@ impl Session {
             String::new(),
             format!("folder: {}", shown_path(self.user_folder().as_deref())),
         ]);
+        lines.extend(self.lost_edits_warning());
         lines
     }
 
@@ -341,7 +342,10 @@ impl Session {
                 })
             }
             Some(Overlay::Confirm { pending, focus }) => {
-                let (title, lines, action) = pending.confirm_text(&self.kits);
+                let (title, mut lines, action) = pending.confirm_text(&self.kits);
+                if pending.reloads_session() {
+                    lines.extend(self.lost_edits_warning());
+                }
                 Some(NoticeChoice { title: title.into(), lines, buttons: ["Keep".into(), action], focus: *focus })
             }
             _ => None,

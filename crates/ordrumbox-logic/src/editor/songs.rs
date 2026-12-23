@@ -23,6 +23,9 @@ use ordrumbox_core::{Library, Pattern, Song, SongClip};
 use super::{Editor, UndoStep};
 use crate::history::Change;
 
+/// The undo step that opens a project file.
+pub const OPEN_PROJECT: &str = "Open project";
+
 /// What [`Editor::set_song_settings`] sets on a song, each when given (what
 /// is `None` stays).
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -359,7 +362,7 @@ impl Editor {
     /// Replace the whole library (a project opened or
     /// imported), song `selected_song` selected (clamped); one undo step.
     pub fn load_library(&mut self, library: Library, selected_song: usize) {
-        self.replace_library(library, selected_song, "Open project");
+        self.replace_library(library, selected_song, OPEN_PROJECT);
     }
 
     /// The same, the undo step described as `description`. A library
