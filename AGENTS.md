@@ -19,7 +19,9 @@ cargo xtask audit                       # the rules of this file that a tool che
 ```
 
 CI (`.github/workflows/ci.yml`) runs fmt, clippy, `cargo xtask audit
---no-clippy` and tests on Windows, macOS and Linux. For a `v*` tag or a
+--no-clippy` and tests on Windows, macOS and Linux, and builds with the oldest
+Rust allowed (`rust-version`). `advisories.yml` checks the dependencies for
+known flaws (`deny.toml`). For a `v*` tag or a
 manual run (`workflow_dispatch`) only, it then builds the release program of
 each system with `assets/` next to it (`DEVELOPMENT.md`) and its Windows setup
 (`installer/ordrumbox.iss`, Inno Setup).

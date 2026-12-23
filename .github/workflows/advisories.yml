@@ -1,0 +1,26 @@
+# The known flaws of the dependencies (RustSec), apart from CI: a flaw is
+# published without a change here, and must not turn an unrelated change red.
+name: Advisories
+
+on:
+  push:
+    branches: [main]
+    paths: [Cargo.lock, deny.toml, .github/workflows/advisories.yml]
+  pull_request:
+    paths: [Cargo.lock, deny.toml, .github/workflows/advisories.yml]
+  schedule:
+    - cron: "17 6 * * 1" # each Monday
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  advisories:
+    name: Known flaws in the dependencies
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check advisories sources

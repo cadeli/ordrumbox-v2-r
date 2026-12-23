@@ -1,0 +1,24 @@
+# What `cargo deny check advisories sources` refuses in `Cargo.lock` (DEVELOPMENT.md,
+# "Known flaws"). The licenses are `about.toml`'s.
+
+[graph]
+# The targets of the releases, as in `about.toml`.
+targets = [
+    "x86_64-pc-windows-msvc",
+    "x86_64-unknown-linux-gnu",
+    "aarch64-apple-darwin",
+    "x86_64-apple-darwin",
+]
+all-features = true
+
+[advisories]
+# A flaw is always an error. A crate no longer maintained is one only when a
+# crate of this workspace asks for it itself: the others are not ours to replace.
+unmaintained = "workspace"
+yanked = "deny"
+# An advisory accepted on purpose: { id = "RUSTSEC-…", reason = "…" }
+ignore = []
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

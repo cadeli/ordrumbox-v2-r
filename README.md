@@ -38,6 +38,9 @@ The app is a single program with its `assets/` folder next to it (on macOS, both
   `~/.local/share/applications/` and `ordrumbox.png` to `~/.local/share/icons/`, and put `Exec=` in the
   `.desktop` file on the full path of `ordrumbox`.
 
+`SHA256SUMS.txt`, beside the files of a release, gives their SHA-256. On Linux, `sha256sum -c --ignore-missing SHA256SUMS.txt`
+checks a download.
+
 ## First steps
 
 1. At the first start, the Demos window shows the demos by style: choose one, and **Enter** copies it into

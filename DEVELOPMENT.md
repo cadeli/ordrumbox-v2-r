@@ -24,7 +24,7 @@ of the audio callback allocates or frees.
 
 ## Prerequisites
 
-Rust 1.100 or later (`rust-version` in `Cargo.toml`), with `rustfmt` and `clippy`, and the system's C linker. On Linux, also
+Rust 1.100 or later (`rust-version` in `Cargo.toml`, which a job of CI builds with), with `rustfmt` and `clippy`, and the system's C linker. On Linux, also
 the development files of ALSA, X11 and Wayland, as CI installs them:
 
 ```sh
@@ -80,7 +80,8 @@ against the system's ALSA and X11 libraries, plus the `.desktop` file and icon),
 macOS `orDrumbox.app` (`installer/Info.plist` and `ordrumbox.icns`; the binary and
 `assets/` in `Contents/MacOS`). The icon of the window comes from
 `installer/ordrumbox-setup.png`, decoded by `crates/ordrumbox-app/build.rs`; the `.exe`
-carries `ordrumbox.ico`.
+carries `ordrumbox.ico`. `SHA256SUMS.txt` gives the SHA-256 of each file (`sha256sum -c`, on macOS
+`shasum -a 256 -c`).
 
 To prepare one, `cargo xtask release <version>` checks that the tree is clean, on `main`, that the
 version is above `Cargo.toml`'s and not tagged yet, and that `CHANGELOG.md` has a `## Unreleased` section with
@@ -125,6 +126,19 @@ cargo about generate --all-features --manifest-path crates/ordrumbox-app/Cargo.t
 ```
 
 A new license must be added to `accepted` in `about.toml` on purpose.
+
+## Known flaws
+
+`.github/workflows/advisories.yml` compares `Cargo.lock` with the RustSec advisories, when it changes and each
+Monday; it is apart from CI, so that a flaw published overnight does not stop an unrelated change. `deny.toml` says
+what it refuses: a flaw, a yanked version, a crate from elsewhere than crates.io. By hand:
+
+```sh
+cargo install --locked cargo-deny   # once
+cargo deny check advisories sources
+```
+
+The cure is a `cargo update -p <crate>`, then the licenses again ("Licenses"). An advisory that does not reach the program goes in `ignore`, with its reason.
 
 ## Instrument catalog
 

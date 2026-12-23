@@ -53,6 +53,25 @@ jobs:
           diff --strip-trailing-cr THIRD-PARTY-LICENSES.txt /tmp/third-party.txt
       - run: cargo test --workspace
 
+  # The other jobs use the latest Rust: this one builds with the oldest that `Cargo.toml` promises.
+  minimum-rust:
+    name: Minimum Rust version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install the rust-version of Cargo.toml
+        run: |
+          version=$(sed -n 's/^rust-version = "\(.*\)"$/\1/p' Cargo.toml)
+          rustup toolchain install "$version" --profile minimal
+          echo "RUSTUP_TOOLCHAIN=$version" >> "$GITHUB_ENV"
+      - uses: Swatinem/rust-cache@v2
+      - name: System packages
+        run: >
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends
+          pkg-config libasound2-dev libx11-dev libxcb1-dev libx11-xcb-dev
+          libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev
+      - run: cargo check --workspace --all-targets --locked
+
   # Built for a release tag only, or when the workflow is run by hand.
   windows-exe:
     name: ordrumbox.exe
@@ -185,7 +204,13 @@ jobs:
             echo "CHANGELOG.md has no section '## $version'"
             exit 1
           fi
-      - run: gh release create "$GITHUB_REF_NAME" --title "orDrumbox $GITHUB_REF_NAME" --notes-file notes.md ./*.zip ./setup/*.exe
+      # What `sha256sum -c` reads: a download can be checked against it.
+      - name: Checksums
+        run: |
+          mv setup/*.exe .
+          sha256sum -- *.zip *.exe > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - run: gh release create "$GITHUB_REF_NAME" --title "orDrumbox $GITHUB_REF_NAME" --notes-file notes.md ./*.zip ./*.exe SHA256SUMS.txt
         env:
           GH_TOKEN: ${{ github.token }}
 

@@ -187,8 +187,8 @@ figure per section, with a caption and an `alt`). The site copies all three
    déclenche la release. » On yes: `git tag v<version>` and
    `git push origin v<version>`.
 2. `gh run watch` on the tag's run, until the `GitHub release` job ends.
-3. `gh release view v<version> --json name,isDraft,isPrerelease,assets`: four files
-   (Windows zip and setup, Linux zip, macOS zip), not a draft nor a prerelease
+3. `gh release view v<version> --json name,isDraft,isPrerelease,assets`: five files
+   (Windows zip and setup, Linux zip, macOS zip, `SHA256SUMS.txt`), not a draft nor a prerelease
    (the app's update check reads `releases/latest`, `ordrumbox-ui/src/update.rs`).
    `curl -s https://api.github.com/repos/cadeli/ordrumbox-v2-r/releases/latest`
    names `v<version>`.
