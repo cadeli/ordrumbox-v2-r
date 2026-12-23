@@ -86,6 +86,8 @@ mod session_commands;
 mod session_confirm;
 #[path = "session_controls.rs"]
 mod session_controls;
+#[path = "session_crash.rs"]
+mod session_crash;
 #[path = "session_demo_browser.rs"]
 mod session_demo_browser;
 #[path = "session_drag_preview.rs"]

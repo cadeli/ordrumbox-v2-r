@@ -167,6 +167,7 @@ noted in <code>location.json</code> in the default folder. <strong>Help › Abou
 <tr><td><code>exports/</code></td><td>The first folder offered to exports.</td></tr>
 <tr><td><code>backups/</code></td><td>Files moved aside by a factory reset or a restore.</td></tr>
 <tr><td><code>mcp.json</code></td><td>The port and token of the AI client link.</td></tr>
+<tr><td><code>crash.txt</code>, <code>last-crash.txt</code></td><td>The report of a crash, if there was one (<a href="#crash">section 21</a>).</td></tr>
 </table>
 <p><code>synth_presets.json</code>, written by earlier versions, is now only read: a library saved before has no
 presets of its own and takes those. To start again from the starter library, use <strong>Help › Factory reset...</strong>
@@ -1695,6 +1696,11 @@ at start, set <code>"check": false</code> under <code>updates</code> in <code>se
 paths in use: the library file, the user data folder (and whether it was chosen in the app), the exports folder and the assets.
 A release is named by its version alone (<code>0.1.6</code>); other builds add <code>dev</code>, the commit and its date.
 <strong>Help › User manual...</strong> opens this manual on the web site.</p>
+<h3 id="crash">After a crash</h3>
+<p>If orDrumbox stops on an internal error, it writes a report in the user data folder, and says at the next start where it is
+(<code>last-crash.txt</code>). The report holds the version, the system, the time and the place in the program; it may name files
+or folders of yours. It stays on your computer: nothing is sent. To help fix the problem, attach it to an issue on
+<a href="https://github.com/cadeli/ordrumbox-v2-r/issues">GitHub</a>, with what you were doing.</p>
 <h3>Factory reset</h3>
 <p><strong>Help › Factory reset...</strong> moves your files to <code>backups/</code> in the user data folder — <code>library.json</code>,
 <code>kits.json</code>, <code>settings.json</code>, <code>synth_presets.json</code>, <code>samples/</code>, <code>songs/</code> — and reloads

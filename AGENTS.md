@@ -173,6 +173,8 @@ assets/           data/ (*.json, demos/*.json) and kits/**.wav, read at runtime;
     cannot be read or parsed: "Files");
   - startup: the session's `status` list; an action: `Session::message`;
   - in between: `Result<_, String>` or `io::Result`, up to the app.
+- A panic, of any thread, is written to `crash.txt` in the user data folder
+  (`crash_log.rs`), and told at the next start (`Session::note_crash`).
 - `eprintln!` is not a report: the Windows release build has no console.
 - A clamp or a fallback that changes what the user asked for (tempo range,
   track count, steps per beat) is visible: the UI shows the value used, or the

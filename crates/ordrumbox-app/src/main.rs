@@ -404,6 +404,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         println!("orDrumbox {}", ordrumbox_ui::BUILD);
         return Ok(());
     }
+    // A panic from here on, of any thread, leaves a report.
+    ordrumbox_ui::install_crash_log();
     // A failure from here on keeps the window from opening: told where the
     // user sees it, not on stderr only.
     open_window().map_err(|e| ordrumbox_ui::report_startup_error(&e.to_string()).into())
@@ -446,6 +448,7 @@ fn open_window() -> Result<(), Box<dyn std::error::Error>> {
     session.offer_midi_inputs(midi::ports);
     session.offer_midi_outputs(midi_out::ports);
     session.note_upgrade();
+    session.note_crash();
     session.add_new_demos();
     session.start_updates(waker.clone());
     session.start_mcp(waker.clone());

@@ -26,6 +26,8 @@
   says the messages.
 - **Track list**: the title of the track editor chooses the track, in song mode among those of the whole song, and tells
   the sound each one plays.
+- **Crash report**: after a crash, the next start says where its report is (`last-crash.txt`, in the user data folder).
+  Nothing is sent.
 
 ### Changed
 - **Colour schemes**: Amber, Deep sea, Crimson and Toxic are removed; Indigo, Graphite, High contrast and Cartoon stay. A
