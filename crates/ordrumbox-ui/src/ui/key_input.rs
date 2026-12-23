@@ -6,14 +6,14 @@ use std::time::Instant;
 use ordrumbox_core::Switch;
 
 use super::Ui;
-use super::keys::{menu_letter, perform_key, shift_hint, shortcut};
+use super::keys::{is_step, menu_letter, perform_key, shift_hint, shortcut};
 use super::piano::piano_key;
 use crate::edge::Edge;
 use crate::menu::{self, Command};
 use crate::panel::Step;
 use crate::scale::Scale;
 use crate::session::{Holder, MainEditor, Move, OverlayKey, PanelKey, Session};
-use crate::ui_input::{Key, KeyEvent, Modifiers};
+use crate::ui_input::{Key, KeyEvent, MACOS, Modifiers};
 
 /// Rows Page Up / Page Down move in the file picker.
 const PAGE: isize = 10;
@@ -59,15 +59,22 @@ impl Ui {
     }
 
     /// Alt plus the first letter of a menu's title opens it (Y: Play, the
-    /// Pattern's P taken). Whether `code` was such a letter.
-    fn open_menu_by_letter(&mut self, code: Key) -> bool {
-        let Some(i) = code.letter() else { return false };
+    /// Pattern's P taken). Whether `key`, as the layout marks it, was such a letter.
+    fn open_menu_by_letter(&mut self, key: Key) -> bool {
+        let Some(i) = key.letter() else { return false };
         let s = &mut self.session;
         let menus = s.menus();
         let Some(menu) = menus.iter().position(|m| menu_letter(m.title, i)) else { return false };
         s.close_overlay();
         s.set_menu(Some(menu::Open::with_first_item(&menus, menu)));
         true
+    }
+
+    /// The window lost the keyboard: the keys held are let go elsewhere, and
+    /// their release never comes here. Whether to redraw.
+    pub fn focus_lost(&mut self) -> bool {
+        self.alt_alone = false;
+        self.input(|ui| ui.session.release_perform(Holder::Key, None, Instant::now()))
     }
 
     fn key_event(&mut self, event: &KeyEvent) -> bool {
@@ -85,16 +92,24 @@ impl Ui {
         if is_alt {
             return false;
         }
+        // What these do is done once: held, a button would switch in bursts,
+        // or what a menu or a list closed on would go on in the view.
+        if event.repeat && matches!(code, Key::Enter | Key::NumpadEnter | Key::F(10)) {
+            return false;
+        }
         if code == Key::F(10) {
             return self.toggle_menu();
         }
         let shift = self.modifiers.shift;
         let control = self.modifiers.command();
         let alt = self.modifiers.alt;
+        let layout = event.layout_key();
         if let Some(open) = self.session.open_menu() {
-            return self.menu_key(open, code);
+            return self.menu_key(open, layout);
         }
-        if alt && self.open_menu_by_letter(code) {
+        // On a Mac, Option writes characters (`@` is Option+L on a German keyboard).
+        let writes = MACOS && self.session.takes_text();
+        if alt && !writes && self.open_menu_by_letter(layout) {
             return true;
         }
         if self.session.overlay_open() {
@@ -107,10 +122,13 @@ impl Ui {
             }
             return true;
         }
-        // Space plays or stops wherever the focus is (a button, a knob, an open
-        // list…), except while writing text: an open entry keeps it (it types a
+        // Space plays or stops, once however long it is held, wherever the
+        // focus is (a button, a knob, an open list…), except while writing text: an open entry keeps it (it types a
         // space). Menus and the file picker are modal and take it first.
-        if code == Key::Space && !event.repeat && !control && !self.session.entry_open() {
+        if code == Key::Space && !control && !self.session.entry_open() {
+            if event.repeat {
+                return false;
+            }
             if shift {
                 self.session.toggle_play_song();
             } else {
@@ -122,7 +140,6 @@ impl Ui {
         // keyboard of its own on every layout; every other key is the one the
         // layout marks. The kit and synth editors have no rows: their keys
         // play the sound selected (`piano.rs`).
-        let layout = event.layout_key();
         let row_key =
             !control && !self.session.piano_open() && (ROW_DIGITS.contains(&code) || ROW_LETTERS.contains(&code));
         let key = if row_key { code } else { layout };
@@ -164,6 +181,8 @@ impl Ui {
                 Some(key) if !(key == PanelKey::Minus || key == PanelKey::Plus) => {
                     s.panel_key(size, key, fine, control);
                 }
+                // Ctrl or Cmd held is a shortcut, not a letter typed.
+                _ if control => {}
                 _ => {
                     for c in event.text.as_deref().unwrap_or("").chars() {
                         s.panel_text(c);
@@ -176,10 +195,10 @@ impl Ui {
     }
 
     /// Keys while a menu is open.
-    fn menu_key(&mut self, open: menu::Open, code: Key) -> bool {
+    fn menu_key(&mut self, open: menu::Open, key: Key) -> bool {
         let s = &mut self.session;
         let menus = s.menus();
-        match code {
+        match key {
             Key::Escape => s.set_menu(None),
             Key::ArrowLeft => s.set_menu(Some(open.switch(&menus, -1))),
             Key::ArrowRight => s.set_menu(Some(open.switch(&menus, 1))),
@@ -252,7 +271,9 @@ fn session_key(
         return true;
     }
     if let Some(row) = ROW_DIGITS.iter().position(|&k| k == code).filter(|_| row_key) {
-        s.switch_track(row, if shift { Switch::Solo } else { Switch::Mute });
+        if !event.repeat {
+            s.switch_track(row, if shift { Switch::Solo } else { Switch::Mute });
+        }
         return true;
     }
     if let Some(row) = ROW_LETTERS.iter().position(|&k| k == code).filter(|_| row_key) {
@@ -263,11 +284,15 @@ fn session_key(
         return true;
     }
     // Ctrl+D on a clip selected in the song panel repeats it; else it duplicates the pattern.
-    if control && !shift && key == Key::Letter('D') && s.is_song_view_open() && s.repeat_selected_clips() {
+    let repeats_clips = control && !shift && !event.repeat && key == Key::Letter('D');
+    if repeats_clips && s.is_song_view_open() && s.repeat_selected_clips() {
         return true;
     }
     if let Some(command) = shortcut(key, modifiers) {
-        s.run(command);
+        // Held, only what goes a step at a time goes on.
+        if !event.repeat || is_step(command) {
+            s.run(command);
+        }
         return true;
     }
     if control {
@@ -282,6 +307,13 @@ fn session_key(
         s.rewind();
         return true;
     }
+    if tempo_key(s, key, shift) {
+        return true;
+    }
+    // A view's letters act on the whole kit: once.
+    if event.repeat && key.letter().is_some() {
+        return true;
+    }
     view_key(s, size, key, shift, alt)
 }
 
@@ -294,7 +326,7 @@ fn view_key(s: &mut Session, size: (i32, i32, Scale), key: Key, shift: bool, alt
         MainEditor::Mixer => mixer_key(s, size, key),
         MainEditor::Stage => stage_key(s, key, shift),
         MainEditor::PianoRoll => piano_roll_key(s, key, shift),
-        MainEditor::Song => song_view_key(s, key, shift, alt),
+        MainEditor::Song => song_view_key(s, key, alt),
         MainEditor::Orbit if key == Key::Escape => {
             s.toggle_orbit();
             true
@@ -411,10 +443,7 @@ fn tempo_key(s: &mut Session, key: Key, shift: bool) -> bool {
     true
 }
 
-fn song_view_key(s: &mut Session, key: Key, shift: bool, alt: bool) -> bool {
-    if tempo_key(s, key, shift) {
-        return true;
-    }
+fn song_view_key(s: &mut Session, key: Key, alt: bool) -> bool {
     match key {
         // Escape lets the clips selected go before it leaves the song.
         Key::Escape => {
@@ -435,9 +464,6 @@ fn song_view_key(s: &mut Session, key: Key, shift: bool, alt: bool) -> bool {
 }
 
 fn grid_key(s: &mut Session, key: Key, shift: bool, alt: bool) -> bool {
-    if tempo_key(s, key, shift) {
-        return true;
-    }
     if let Some(to) = arrow_move(key) {
         match (alt, shift) {
             (true, _) => s.nudge(to),

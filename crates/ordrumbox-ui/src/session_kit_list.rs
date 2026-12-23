@@ -89,7 +89,8 @@ impl Session {
     /// The wheel over the table, `lines` notches (positive show what is
     /// before); whether it was the table's.
     pub fn kit_wheel(&mut self, size: (i32, i32, Scale), x: i32, y: i32, lines: isize) -> bool {
-        if !self.is_kit_table_shown() || lines == 0 {
+        // An open list or entry is over the table.
+        if !self.is_kit_table_shown() || self.popup_open() || lines == 0 {
             return false;
         }
         let layout = self.kit_layout(size);

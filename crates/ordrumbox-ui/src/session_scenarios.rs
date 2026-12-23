@@ -502,6 +502,8 @@ mod cartridges;
 mod edit_places;
 #[path = "session_scenarios/files.rs"]
 mod files;
+#[path = "session_scenarios/keys_held.rs"]
+mod keys_held;
 #[path = "session_scenarios/library_order.rs"]
 mod library_order;
 #[path = "session_scenarios/mcp_files.rs"]

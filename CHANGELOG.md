@@ -133,6 +133,14 @@
 - **Note variation** no longer spends on a variation that changes nothing (a single hit where there was one, a fill with no
   free step to fall on): a pattern that uses it varies more, and sounds different.
 - A clip's energy hill pulled down drops the softest of two notes of a step; it could drop the loudest.
+- **Keys held**: Space, Enter, a mute or a command runs once, instead of switching in bursts and filling the undo steps;
+  undo, the zoom and the previous / next keys still go on.
+- `-` and `=` change the tempo in every view, and the letters that open and walk the menus are those the keyboard marks.
+- **On a Mac**, a Cmd shortcut no longer types its letter in a name, Option writes its characters there (`@`), and a
+  Perform key held stops when the window loses the keyboard. **On Windows and Linux**, coming back to the window no longer
+  presses Enter or opens the menus.
+- The wheel and the right button over the window's scroll bars no longer act on what they hide, nor the wheel over a list
+  open in the kit editor on the table under it.
 - **Song view**: the right end of a clip is held at every zoom; the cursor crosses the last measure instead of stopping at
   its start; the end of the scroll bar dragged while the song plays no longer jumps back; a double-click in the strip
   under the last row no longer adds a clip to a pattern out of sight; the automation lanes of a song without a clip have

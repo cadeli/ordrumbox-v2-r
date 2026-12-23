@@ -63,9 +63,7 @@ impl Session {
             PanelKey::Home => dropdown.step_to(Edge::Start),
             PanelKey::End => dropdown.step_to(Edge::End),
             // Right opens a submenu as Enter does.
-            PanelKey::Enter | PanelKey::Space | PanelKey::Right
-                if key != PanelKey::Right || dropdown.opens_submenu() =>
-            {
+            PanelKey::Enter | PanelKey::Right if key != PanelKey::Right || dropdown.opens_submenu() => {
                 if let Some(at) = dropdown.picked() {
                     self.pick(at);
                 }
@@ -120,7 +118,7 @@ impl Session {
         if id == Id::Chord(ChordControl::Wheel) {
             return self.chord_wheel_key(key);
         }
-        let opens = matches!(key, PanelKey::Enter | PanelKey::Space);
+        let opens = key == PanelKey::Enter;
         match item.kind {
             Kind::Value { spec, value, .. } => {
                 if key == PanelKey::Enter {
@@ -164,7 +162,7 @@ impl Session {
     }
 
     /// A key for a list widget `id` (a select, a screen, a spin box): an
-    /// arrow moves through its `values`, Enter or Space opens them under
+    /// arrow moves through its `values`, Enter opens them under
     /// `rect`; whether it was its.
     fn list_key(
         &mut self,
@@ -174,7 +172,7 @@ impl Session {
         key: PanelKey,
         up: UpKey,
     ) -> bool {
-        if matches!(key, PanelKey::Enter | PanelKey::Space) {
+        if key == PanelKey::Enter {
             self.open_select(id, rect, values, labels, selected);
             return true;
         }

@@ -124,7 +124,7 @@ impl Viewport {
 
     /// The window's `(x, y)` is past the view: on a bar or in the corner
     /// between them.
-    const fn off_view(&self, (x, y): (i32, i32)) -> bool {
+    pub(crate) const fn off_view(&self, (x, y): (i32, i32)) -> bool {
         self.scrolls() && (x >= self.view.0 || y >= self.view.1)
     }
 }

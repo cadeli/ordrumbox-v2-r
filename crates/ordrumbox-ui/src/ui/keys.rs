@@ -45,6 +45,26 @@ pub(super) fn shortcut(code: Key, modifiers: Modifiers) -> Option<Command> {
     }
 }
 
+/// Whether `command` goes one step along something (the undo steps, the
+/// zoom, the patterns, the songs, the kits): its key held goes on. Any other
+/// runs once: a switch would end at random, a pattern be added at each repeat.
+pub(super) const fn is_step(command: Command) -> bool {
+    use Command as C;
+    matches!(
+        command,
+        C::Undo
+            | C::Redo
+            | C::ZoomIn
+            | C::ZoomOut
+            | C::PreviousPattern
+            | C::NextPattern
+            | C::PreviousSong
+            | C::NextSong
+            | C::PreviousKit
+            | C::NextKit
+    )
+}
+
 /// The command Ctrl (Cmd on macOS) plus a key runs.
 fn control_shortcut(code: Key, shift: bool) -> Option<Command> {
     use Command as C;

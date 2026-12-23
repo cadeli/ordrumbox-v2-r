@@ -113,6 +113,11 @@ impl Session {
         self.chrome.overlay.is_some()
     }
 
+    /// Letters are being typed: an entry, a list's filter, or an overlay that reads them.
+    pub fn takes_text(&self) -> bool {
+        self.popup_open() || matches!(self.chrome.overlay, Some(Overlay::Picker(_) | Overlay::MenuSearch(_)))
+    }
+
     pub fn close_overlay(&mut self) {
         self.chrome.overlay = None;
     }

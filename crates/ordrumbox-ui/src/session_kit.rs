@@ -618,6 +618,14 @@ mod tests {
         assert!(s.kit_wheel(SIZE, x, y, -1000));
         assert_eq!(s.kit_first(&layout), 40 - shown);
         assert!(s.kit_wheel(SIZE, x, y, 1000));
+        // Under an open list, the wheel is the list's.
+        let labels: Vec<String> = (0..60).map(|i| format!("line {i}")).collect();
+        let list =
+            crate::panel::Dropdown::new(Id::Sample, crate::panel::Rect::new(x, y, 80, 12), labels.clone(), labels, 0);
+        s.chrome.widgets.open_dropdown(list);
+        assert!(!s.kit_wheel(SIZE, x, y, -3));
+        assert!(s.wheel(SIZE, x + 4, y + 20, -3, false, false));
+        s.chrome.widgets.dropdown_back();
         assert_eq!(s.kit_first(&layout), 0);
         // The bar held at its foot shows the last rows, at its head the first.
         assert!(s.kit_bar_press(SIZE, bar.x + 1, bar.bottom() - 1));

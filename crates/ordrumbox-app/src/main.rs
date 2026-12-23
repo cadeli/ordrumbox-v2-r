@@ -304,6 +304,10 @@ impl ApplicationHandler for App {
                 self.ui.set_modifiers(input::modifiers(state.state()));
                 false
             }
+            WindowEvent::Focused(false) => self.ui.focus_lost(),
+            // The keys held as the window takes or loses the keyboard: nobody
+            // pressed them here, and `focus_lost` let go those held.
+            WindowEvent::KeyboardInput { is_synthetic: true, .. } => false,
             WindowEvent::KeyboardInput { event, .. } => match event.physical_key {
                 PhysicalKey::Code(code) => self.ui.key(&KeyEvent {
                     key: input::key(code),

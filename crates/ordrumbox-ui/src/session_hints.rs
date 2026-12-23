@@ -86,7 +86,7 @@ const fn control_hint(kind: &Kind) -> Option<&'static str> {
         Kind::Spin { .. } => Some(
             "click the arrows, wheel or arrow keys: the next one   drag the screen: step (Shift: finely)   click it: open the list",
         ),
-        Kind::TwoState { .. } => Some("click: pick a side   wheel, arrows or Space: the other one"),
+        Kind::TwoState { .. } => Some("click: pick a side   wheel, arrows or Enter: the other one"),
         _ => None,
     }
 }

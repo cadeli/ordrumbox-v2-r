@@ -19,6 +19,8 @@ use crate::view;
 const REDRAW_INTERVAL: Duration = Duration::from_millis(16);
 /// Lines one line of wheel scrolls in the file picker.
 const WHEEL_ROWS: isize = 3;
+/// A point off the UI, where nothing is hovered.
+const NOWHERE: (i32, i32) = (-1, -1);
 
 /// What the window does after an idle pass ([`Ui::idle`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -44,6 +46,8 @@ pub struct Ui {
     scroll: Scroll,
     /// Alt is down and no other key, click or wheel turn came since.
     alt_alone: bool,
+    /// A button pressed over the UI is held: what it drags follows the pointer everywhere.
+    is_button_down: bool,
     /// The part of a line the wheel or touchpad scrolled and nothing took yet.
     wheel_remainder: WheelRemainder,
 }
@@ -58,6 +62,7 @@ impl Ui {
             display: Scale::ONE,
             scroll: Scroll::default(),
             alt_alone: false,
+            is_button_down: false,
             wheel_remainder: WheelRemainder::default(),
         }
     }
@@ -100,6 +105,17 @@ impl Ui {
     /// The pointer in the UI's pixels.
     fn at(&self) -> (i32, i32) {
         self.scroll.to_content(self.window_pointer())
+    }
+
+    /// What the pointer hovers, in the UI's pixels: nothing over the window's
+    /// scrollbars, which hide what is under them. A drag goes on there.
+    fn hovered_at(&self) -> (i32, i32) {
+        if self.is_button_down || !self.is_off_view() { self.at() } else { NOWHERE }
+    }
+
+    /// The pointer is on the window's scrollbars, or in the corner between them.
+    fn is_off_view(&self) -> bool {
+        self.viewport(self.window).off_view(self.window_pointer())
     }
 
     pub fn set_modifiers(&mut self, modifiers: Modifiers) {
@@ -173,6 +189,10 @@ impl Ui {
         if button == Button::Left && self.scroll.press(&self.viewport(self.window), window) {
             return true;
         }
+        if self.is_off_view() {
+            return false;
+        }
+        self.is_button_down = true;
         let size = self.size();
         let (width, height, scale) = size;
         let (x, y) = self.at();
@@ -290,6 +310,7 @@ impl Ui {
     }
 
     fn released(&mut self, button: Button) -> bool {
+        self.is_button_down = false;
         if button != Button::Left {
             // A lane erased with the right button.
             return button == Button::Right && self.session.lane_paint_release();
@@ -313,7 +334,7 @@ impl Ui {
         }
         let hovered_menu = self.hover();
         let size = self.size();
-        let (x, y) = self.at();
+        let (x, y) = self.hovered_at();
         let moved = self.session.mouse_move(size, x, y, self.modifiers.shift);
         let hovered = self.session.grid_hover(size, x, y)
             | self.session.control_hover(size, x, y)
@@ -338,7 +359,7 @@ impl Ui {
     /// The pointer moved: an open menu follows it.
     fn hover(&mut self) -> bool {
         let scale = self.size().2;
-        let (x, y) = self.at();
+        let (x, y) = self.hovered_at();
         let s = &mut self.session;
         let Some(open) = s.open_menu() else { return false };
         let menus = s.menus();
@@ -359,6 +380,9 @@ impl Ui {
     pub fn wheel(&mut self, delta: ScrollDelta) -> bool {
         self.alt_alone = false;
         let (columns, lines) = self.wheel_remainder.take(delta);
+        if self.is_off_view() {
+            return self.scroll.wheel(&self.viewport(self.window), (columns, lines));
+        }
         if self.session.overlay_open() {
             if lines == 0 {
                 return false;
