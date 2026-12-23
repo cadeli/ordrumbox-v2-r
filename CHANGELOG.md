@@ -122,6 +122,15 @@
 - **Exports**: a WAV or stem export that would take more than 8 GB of memory is refused with a message.
 - **MCP**: the tools that read a file refuse network paths (`\\server\share`) and what is not an ordinary file. The link
   serves 32 connections at most, and reads no more than a token from a program that has not given it.
+- **DRUMS** writes new drum lines only: it also rewrote the bass and the chords, and removed the melodic tracks without a
+  note, locked ones too.
+- **New line** on a drum track the style has no part for is refused with a message; it emptied the track.
+- **DRUMS**, **BASS** and **CHORDS** say when the tracks of the part are all locked, or when the pattern has no room for one
+  more track; a pattern could go over its 64 tracks. Generation asked for by an MCP client no longer puts a locked track in
+  auto mode, and its lines are among **your tries**.
+- A generated bass or chord line ends with its track: in a pattern shorter than four beats it was looped past the end.
+- **Hit variation** also moves the notes that are shifted off the grid; it passed over them.
+- A clip's energy hill pulled down drops the softest of two notes of a step; it could drop the loudest.
 
 ## 0.1.6
 

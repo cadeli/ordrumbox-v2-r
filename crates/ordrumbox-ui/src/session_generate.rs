@@ -159,14 +159,21 @@ impl Session {
         let p = self.pattern_index;
         let styles = self.generation_styles();
         let rng = &mut self.generators.rng;
-        let changed = match part {
+        let outcome = match part {
             None => self.editor.write_drums(p, &self.generators.scales, &styles, self.generators.style.as_deref(), rng),
             Some(kind) => self.editor.write_melodic(p, kind, &self.generators.scales, &styles, rng),
         };
         let name = part.map_or("drums", MelodicKind::name);
-        if !changed {
-            self.message = format!("{name}: no new line");
-            return;
+        match outcome {
+            Ok(true) => {}
+            Ok(false) => {
+                self.message = format!("{name}: no new line");
+                return;
+            }
+            Err(e) => {
+                self.message = e;
+                return;
+            }
         }
         self.clamp_selection();
         self.edited();

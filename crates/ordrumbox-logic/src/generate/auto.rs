@@ -12,6 +12,7 @@ use ordrumbox_core::drum_taxonomy::{InstrumentFamily, instrument_family};
 use ordrumbox_core::json::Value;
 use ordrumbox_core::names::same_name;
 use ordrumbox_core::num::{round2, whole, wrap};
+use ordrumbox_core::track::MAX_TRACKS;
 use ordrumbox_core::{Groove, Pattern, Scales, Style, Styles, Track};
 
 use super::melodic;
@@ -332,7 +333,7 @@ pub(super) fn drum_tracks(
 /// (in [`AutoGenerator::tempo`]);
 /// an existing one new lines for its drum tracks (empty for those the style
 /// has no part for) and for the melodic tracks the style names. A BASS
-/// track (empty) is added when there is none.
+/// track (empty) is added when there is none and room for it.
 pub fn generate_pattern(g: &mut AutoGenerator<'_>, pattern: &mut Pattern, options: &Options) {
     let style = chosen_style(g, pattern, options);
     pattern.extra.insert(STYLE_KEY, Value::from(style.name.as_str()));
@@ -357,8 +358,7 @@ pub fn generate_pattern(g: &mut AutoGenerator<'_>, pattern: &mut Pattern, option
     };
     let melodic: Vec<usize> = melodic.into_iter().filter(|&t| !pattern.tracks[t].compose_lock).collect();
     let energy = pattern.macros.energy_factor();
-    let drums: Vec<usize> =
-        (0..pattern.tracks.len()).filter(|&t| instrument_family(&pattern.tracks[t].name).is_drum()).collect();
+    let drums = drum_places(pattern);
     drum_tracks(g, pattern, &style, &drums, 1.0);
     for t in melodic {
         let variant = melodic_variant(g, &style, &pattern.tracks[t], true);
@@ -366,7 +366,8 @@ pub fn generate_pattern(g: &mut AutoGenerator<'_>, pattern: &mut Pattern, option
         generate_track(g, pattern, t, &variant, density, &harmony);
     }
 
-    if !pattern.tracks.iter().any(|t| instrument_family(&t.name) == InstrumentFamily::Bass) {
+    let has_bass = pattern.tracks.iter().any(|t| instrument_family(&t.name) == InstrumentFamily::Bass);
+    if !has_bass && pattern.tracks.len() < MAX_TRACKS {
         let mut bass = Track::new(InstrumentFamily::Bass.name(), pattern.beat_count(), MELODIC_STEPS_PER_BEAT);
         bass.use_synth = false;
         bass.auto_assign = true;
@@ -374,6 +375,30 @@ pub fn generate_pattern(g: &mut AutoGenerator<'_>, pattern: &mut Pattern, option
         bass.volume = ADDED_BASS_VOLUME;
         pattern.tracks.push(bass);
     }
+}
+
+/// New lines for the drum tracks of `pattern` in a style (given, the
+/// pattern's, or drawn, then written to it), empty for those the style has no
+/// part for; the melodic tracks stay as they are. An empty pattern gets the
+/// style's drum tracks and meter.
+pub(super) fn generate_drums(g: &mut AutoGenerator<'_>, pattern: &mut Pattern, options: &Options) {
+    let style = chosen_style(g, pattern, options);
+    pattern.extra.insert(STYLE_KEY, Value::from(style.name.as_str()));
+    if pattern.tracks.is_empty() {
+        pattern.beat_count = style.beat_count;
+        for name in style.tracks.iter().filter(|name| instrument_family(name).is_drum()) {
+            if !is_left_out(g, &style, name) {
+                pattern.tracks.push(style_track(&style, name));
+            }
+        }
+    }
+    let drums = drum_places(pattern);
+    drum_tracks(g, pattern, &style, &drums, 1.0);
+}
+
+/// The places of the drum tracks of `pattern`.
+fn drum_places(pattern: &Pattern) -> Vec<usize> {
+    (0..pattern.tracks.len()).filter(|&t| instrument_family(&pattern.tracks[t].name).is_drum()).collect()
 }
 
 /// The style to make `pattern` in: the one `options` names, else the

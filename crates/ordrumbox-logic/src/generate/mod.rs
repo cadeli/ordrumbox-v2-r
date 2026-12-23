@@ -325,6 +325,8 @@ impl<'a> Generator<'a> {
     /// `chance`; `step: "random"` takes a free step of its beat.
     pub fn phrases(&mut self, track: &mut Track, config: &Value, density: f64, phrasing: Phrases<'_>) {
         let loop_point = loop_point(track, config, phrasing.default_loop_beats);
+        // Chords may go past the loop, which plays them once, not past the track.
+        let end = if phrasing.stacking { track.whole_loop_steps() } else { loop_point };
         let steps_per_beat = track.steps_per_beat();
         let phrases: &[Value] = match list(config, "phraseSets") {
             Some(sets) => self.pick(sets).and_then(Value::as_array).unwrap_or_default(),
@@ -356,7 +358,7 @@ impl<'a> Generator<'a> {
                 table_int(num(phrase, "step").unwrap_or(0.0))
             };
             let beat = table_int(beat_value);
-            if !phrasing.stacking && beat * steps_per_beat + step >= loop_point {
+            if beat * steps_per_beat + step >= end {
                 continue;
             }
             let pitch = match pitch_of.as_mut() {
@@ -428,9 +430,10 @@ impl Contour {
     }
 }
 
-/// The loop length in steps (`loopBeats` beats).
+/// The loop length in steps (`loopBeats` beats), within the track.
 pub(crate) fn loop_point(track: &Track, config: &Value, default_beats: f64) -> i32 {
-    table_int(num(config, "loopBeats").unwrap_or(default_beats) * f64::from(track.steps_per_beat()))
+    let steps = num(config, "loopBeats").unwrap_or(default_beats) * f64::from(track.steps_per_beat());
+    table_int(steps).min(track.whole_loop_steps())
 }
 
 /// The track loops after `loopBeats` beats (its length by default).

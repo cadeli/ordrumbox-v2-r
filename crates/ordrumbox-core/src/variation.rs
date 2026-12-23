@@ -244,6 +244,9 @@ pub(crate) fn apply(
     let loop_ticks = steps_in_loop as f64 * f64::from(TICK) / f64::from(steps_per_beat);
     let loop_count = ((pattern_ticks as f64 / loop_ticks).ceil() as i64).max(1);
     let budget = loop_budget(budget, loop_count);
+    // The notes that play off the grid are found by their place on it.
+    let is_shifted = track.notes.iter().any(|n| n.late_steps() != 0.0);
+    let reach = if is_shifted { TICK.div_ceil(steps_per_beat.unsigned_abs()) } else { 0 };
     let line = Line { index: track_index, track, is_drum: track.auto_mode && instrument_family(&track.name).is_drum() };
 
     for loop_index in 0..loop_count {
@@ -257,7 +260,7 @@ pub(crate) fn apply(
                 beat_step: i32::try_from(beat_step).ok()?,
             })
         };
-        let played = played_steps(flat, track_index, steps_in_loop, pattern_ticks, tick_of);
+        let played = played_steps(flat, (track_index, reach), steps_in_loop, pattern_ticks, tick_of);
         if played.is_empty() {
             continue;
         }
@@ -267,10 +270,11 @@ pub(crate) fn apply(
 }
 
 /// The steps of a loop where the track plays, with its first note there
-/// (`tick_of` gives the tick of a step of the loop).
+/// (`tick_of` gives the tick of a step of the loop), which plays at most
+/// `reach` ticks off it.
 fn played_steps(
     flat: &Hits,
-    track_index: usize,
+    (track_index, reach): (usize, u32),
     steps_in_loop: i64,
     pattern_ticks: i64,
     tick_of: impl Fn(i64) -> i64,
@@ -281,9 +285,10 @@ fn played_steps(
         if i64::from(tick) >= pattern_ticks {
             continue;
         }
-        if let Some(index) = flat.get(&tick).and_then(|notes| notes.iter().position(|n| n.track == track_index)) {
-            played.push((step, (tick, index)));
-        }
+        let is_there = |hit: &Hit| hit.track == track_index && hit.grid_tick == tick;
+        let mut near = flat.range(tick.saturating_sub(reach)..=tick.saturating_add(reach));
+        let found = near.find_map(|(&at, hits)| Some((at, hits.iter().position(is_there)?)));
+        played.extend(found.map(|slot| (step, slot)));
     }
     played
 }
@@ -441,6 +446,7 @@ fn pick_pitch(track: &Track, rng: &mut Rng, scales: &Scales) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::{Pattern, expand_hits};
 
     #[test]
     fn budget_buys_at_least_one_unit() {
@@ -530,5 +536,24 @@ mod tests {
         let mut flat = Hits::new();
         apply(&mut flat, 0, &track, (128, 128), 1.0, &mut rng, &Scales::default());
         assert_eq!(rng.next_u64(), before);
+    }
+
+    #[test]
+    fn a_note_off_the_grid_varies_as_one_on_it() {
+        let hits = |shift_steps: f64| {
+            let note = |step| Note { step, shift_steps, ..Note::default() };
+            let mut track = Track::new("PERC", 1, 4);
+            track.hit_variation = 100.0;
+            track.notes = (0..4).map(note).collect();
+            let pattern = Pattern { beat_count: 1, tracks: vec![track], ..Pattern::default() };
+            let hits = expand_hits(&pattern, 0, &mut Rng::new(3), &Scales::default());
+            let mut hits: Vec<_> = hits.into_values().flatten().map(|h| (h.grid_tick, h.velocity, h.pitch)).collect();
+            hits.sort_by_key(|h| h.0);
+            hits
+        };
+        let on_the_grid = hits(0.0);
+        assert!(on_the_grid.iter().any(|&(_, velocity, _)| velocity != Note::default().velocity), "varied");
+        assert_eq!(hits(0.1), on_the_grid, "late");
+        assert_eq!(hits(-0.1), on_the_grid, "early");
     }
 }

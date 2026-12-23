@@ -81,7 +81,7 @@ mod tests {
         assert!(e.regenerate_pattern(0, &Scales::default(), &styles, Some("techno"), &mut Rng::new(1)));
         let (second, tempo) = (e.library().patterns[0].clone(), e.library().bpm);
         assert_eq!((try_count(&e), e.tries().place_of(&second)), (2, Some(1)));
-        assert!(e.write_drums(0, &Scales::default(), &styles, None, &mut Rng::new(9)));
+        assert_eq!(e.write_drums(0, &Scales::default(), &styles, None, &mut Rng::new(9)), Ok(true));
         assert_eq!(try_count(&e), 3, "what it was is a try already");
 
         assert_eq!(e.rename_pattern(0, "mine"), Ok(true));

@@ -6,11 +6,17 @@ use crate::generate::{AutoGenerator, MelodicKind, Options};
 use crate::{generate, midi};
 use ordrumbox_core::Macro;
 use ordrumbox_core::Rng;
+use ordrumbox_core::drum_taxonomy::{InstrumentFamily, instrument_family};
 use ordrumbox_core::ids::{slugify, unique_id};
 use ordrumbox_core::pattern_macros::{MACRO_MAX, MACRO_NEUTRAL};
 use ordrumbox_core::scales::OCTAVE;
 use ordrumbox_core::{Pattern, Scales, Styles, Track};
 use std::collections::HashSet;
+
+/// What to tell the user of a track generation may not change.
+fn locked(track: &Track) -> String {
+    format!("{} is locked: unlock it (composeLock) for new notes", track.name)
+}
 
 impl Editor {
     /// Shift+B: a new pattern made in a style (style `style`, else a drawn
@@ -144,8 +150,72 @@ impl Editor {
         self.edit_named_by_result(p, description, generate::toggle_perform)
     }
 
+    /// Pattern `p` as `write` makes it, one undo step described from what it
+    /// answers; refused, the pattern as it was, when `write` is.
+    fn generate_in<R>(
+        &mut self,
+        p: usize,
+        description: impl FnOnce(&R) -> String,
+        write: impl FnOnce(&mut Pattern) -> Result<R, String>,
+    ) -> Result<R, String> {
+        let mut made = self.library.patterns.get(p).ok_or("no such pattern")?.clone();
+        let result = write(&mut made)?;
+        self.edit(p, |_| description(&result), None, |pattern| *pattern = made);
+        Ok(result)
+    }
+
+    /// [`Self::generate_in`] for a line asked for, the pattern before and
+    /// after among its tries; whether it changed.
+    fn write_line(
+        &mut self,
+        p: usize,
+        description: String,
+        write: impl FnOnce(&mut Pattern) -> Result<(), String>,
+    ) -> Result<bool, String> {
+        let revision = self.revision;
+        let before = self.library.patterns.get(p).cloned().ok_or("no such pattern")?;
+        self.generate_in(p, |()| description, write)?;
+        self.tries.add(&before, self.library.bpm);
+        self.add_try(p);
+        Ok(self.revision != revision)
+    }
+
+    /// A part of pattern `p` in or out of auto mode; the lines written as it
+    /// goes in are among the pattern's tries. Whether it is now in.
+    fn toggle_part(
+        &mut self,
+        p: usize,
+        [on, off]: [&str; 2],
+        toggle: impl FnOnce(&mut Pattern) -> bool,
+    ) -> Result<bool, String> {
+        let before = self.library.patterns.get(p).cloned();
+        let is_on =
+            self.generate_in(p, |&is_on| if is_on { on } else { off }.to_owned(), |pattern| Ok(toggle(pattern)))?;
+        if let Some(before) = before.filter(|_| is_on) {
+            self.tries.add(&before, self.library.bpm);
+            self.add_try(p);
+        }
+        Ok(is_on)
+    }
+
+    /// `Ok` when generation may write the part of pattern `p` that the
+    /// families `is_wanted` takes play: whether it has a track for it. Refused
+    /// when there is no such pattern, or every track of the part is locked.
+    fn check_part(&self, p: usize, is_wanted: impl Fn(InstrumentFamily) -> bool) -> Result<bool, String> {
+        let pattern = self.library.patterns.get(p).ok_or("no such pattern")?;
+        let mut part = pattern.tracks.iter().filter(|t| is_wanted(instrument_family(&t.name))).peekable();
+        let Some(first) = part.peek().copied() else { return Ok(false) };
+        if part.all(|t| t.compose_lock) { Err(locked(first)) } else { Ok(true) }
+    }
+
+    /// [`Self::check_part`] for a melodic part, whose track is added when
+    /// there is none: refused too when there is no room for it.
+    fn check_melodic(&self, p: usize, kind: MelodicKind) -> Result<(), String> {
+        if self.check_part(p, |family| family == kind.family())? { Ok(()) } else { self.room_for_tracks(p, 1) }
+    }
+
     /// ♫ Drum on pattern `p` (in style `style`, else the pattern's): whether
-    /// drum generation is now on.
+    /// drum generation is now on. Refused when every drum track is locked.
     pub fn toggle_drums(
         &mut self,
         p: usize,
@@ -153,16 +223,17 @@ impl Editor {
         styles: &Styles,
         style: Option<&str>,
         rng: &mut Rng,
-    ) -> Option<bool> {
-        let description = |on: &bool| if *on { "Generate drums" } else { "Drums auto off" }.to_owned();
+    ) -> Result<bool, String> {
+        self.check_part(p, InstrumentFamily::is_drum)?;
         let options = Options::in_style(style);
-        self.edit_named_by_result(p, description, |pattern| {
+        self.toggle_part(p, ["Generate drums", "Drums auto off"], |pattern| {
             generate::toggle_drums(&mut AutoGenerator::new(scales, styles, rng), pattern, &options)
         })
     }
 
     /// DRUMS on pattern `p` (in style `style`, else the pattern's): new drum
-    /// lines, once, one undo step; whether it changed.
+    /// lines, once, one undo step, the melodic tracks as they are; whether it
+    /// changed. Refused when every drum track is locked.
     pub fn write_drums(
         &mut self,
         p: usize,
@@ -170,16 +241,18 @@ impl Editor {
         styles: &Styles,
         style: Option<&str>,
         rng: &mut Rng,
-    ) -> bool {
-        let options = Options::in_style(style);
-        let write = |pattern: &mut Pattern| {
-            generate::write_drums(&mut AutoGenerator::new(scales, styles, rng), pattern, &options);
-        };
-        self.trying(p, |e| e.edit_changes(p, |_| "Generate drums".to_owned(), write))
+    ) -> Result<bool, String> {
+        self.check_part(p, InstrumentFamily::is_drum)?;
+        self.write_line(p, "Generate drums".to_owned(), |pattern| {
+            let mut g = AutoGenerator::new(scales, styles, rng);
+            generate::write_drums(&mut g, pattern, &Options::in_style(style));
+            Ok(())
+        })
     }
 
     /// BASS / CHORDS on pattern `p`: a new line, once, one undo step;
-    /// whether it changed.
+    /// whether it changed. Refused when the track is locked, or there is no
+    /// room to add it.
     pub fn write_melodic(
         &mut self,
         p: usize,
@@ -187,16 +260,16 @@ impl Editor {
         scales: &Scales,
         styles: &Styles,
         rng: &mut Rng,
-    ) -> bool {
-        let part = kind.name();
-        let write = |pattern: &mut Pattern| {
-            generate::write_melodic(&mut AutoGenerator::new(scales, styles, rng), pattern, kind);
-        };
-        self.trying(p, |e| e.edit_changes(p, |_| format!("Generate {part}"), write))
+    ) -> Result<bool, String> {
+        self.check_melodic(p, kind)?;
+        self.write_line(p, format!("Generate {}", kind.name()), |pattern| {
+            generate::write_melodic(&mut AutoGenerator::new(scales, styles, rng), pattern, kind)
+        })
     }
 
     /// ♫ on track `t` of pattern `p`: a new line in the pattern's style, one
-    /// undo step, of pattern `p` alone. Whether it changed; a locked track is refused.
+    /// undo step, of pattern `p` alone. Whether it changed; refused on a locked
+    /// track, and on a drum track the style has no part for.
     pub fn regenerate_track(
         &mut self,
         p: usize,
@@ -206,12 +279,11 @@ impl Editor {
         rng: &mut Rng,
     ) -> Result<bool, String> {
         let name = self.unlocked_track(p, t)?;
-        let write = |pattern: &mut Pattern| {
-            generate::regenerate_track(&mut AutoGenerator::new(scales, styles, rng), pattern, t);
-        };
         // Not `edit_track`: the settings drawn (swing, variation, seed) go with
         // the line, which is the pattern's own in the song mode too.
-        Ok(self.trying(p, |e| e.edit_changes(p, |_| format!("Generate {name}"), write)))
+        self.write_line(p, format!("Generate {name}"), |pattern| {
+            generate::regenerate_track(&mut AutoGenerator::new(scales, styles, rng), pattern, t)
+        })
     }
 
     /// The name of track `t` of pattern `p`, which generation may change;
@@ -219,13 +291,13 @@ impl Editor {
     fn unlocked_track(&self, p: usize, t: usize) -> Result<String, String> {
         let track = self.library.patterns.get(p).and_then(|pattern| pattern.tracks.get(t)).ok_or("no such track")?;
         if track.compose_lock {
-            return Err(format!("{} is locked: unlock it (composeLock) for new notes", track.name));
+            return Err(locked(track));
         }
         Ok(track.name.clone())
     }
 
-    /// ♫ Bass / ♫ Chords on pattern `p`: whether that
-    /// generation is now on.
+    /// ♫ Bass / ♫ Chords on pattern `p`: whether that generation is now on.
+    /// Refused as [`Self::write_melodic`] is.
     pub fn toggle_melodic(
         &mut self,
         p: usize,
@@ -233,13 +305,13 @@ impl Editor {
         scales: &Scales,
         styles: &Styles,
         rng: &mut Rng,
-    ) -> Option<bool> {
-        let off = match kind {
-            MelodicKind::Bass => "Bass auto off",
-            MelodicKind::Chords => "Chords auto off",
+    ) -> Result<bool, String> {
+        self.check_melodic(p, kind)?;
+        let descriptions = match kind {
+            MelodicKind::Bass => ["Generate bass", "Bass auto off"],
+            MelodicKind::Chords => ["Generate chords", "Chords auto off"],
         };
-        let description = |on: &bool| if *on { format!("Generate {}", kind.name()) } else { off.to_owned() };
-        self.edit_named_by_result(p, description, |pattern| {
+        self.toggle_part(p, descriptions, |pattern| {
             generate::toggle_melodic(&mut AutoGenerator::new(scales, styles, rng), pattern, kind)
         })
     }
@@ -297,6 +369,107 @@ impl Editor {
         if let Some(pattern) = self.library.patterns.get_mut(p) {
             std::mem::swap(&mut pattern.tracks, tracks);
             self.revision += 1;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ordrumbox_core::track::MAX_TRACKS;
+    use ordrumbox_core::{Library, json};
+
+    fn editor(tracks: &str) -> Editor {
+        let text = format!(r#"{{"patterns":[{{"name":"p","autoGenre":"reggae","tracks":[{tracks}]}}]}}"#);
+        Editor::new(Library::parse(&text).unwrap().0)
+    }
+
+    fn styles() -> Styles {
+        Styles::from_json(&json::parse(&ordrumbox_test_support::asset_text("styles.json")).unwrap()).0
+    }
+
+    fn track<'e>(e: &'e Editor, name: &str) -> &'e Track {
+        e.library().patterns[0].tracks.iter().find(|t| t.name == name).unwrap()
+    }
+
+    fn try_count(e: &Editor) -> usize {
+        e.tries().of(&e.library().patterns[0].id).iter().flatten().count()
+    }
+
+    #[test]
+    fn drums_leave_the_melodic_tracks_as_they_are() {
+        let mut e = editor(
+            r#"{"name":"KICK","notes":[{}]},{"name":"BASS","notes":[{"step":1,"pitch":5}]},
+               {"name":"PIANO","volume":0.3},{"name":"ORGAN","composeLock":true}"#,
+        );
+        let melodic = e.library().patterns[0].tracks[1..].to_vec();
+        for seed in 0..10 {
+            let written = e.write_drums(0, &Scales::default(), &styles(), Some("house"), &mut Rng::new(seed));
+            assert!(written.is_ok());
+            assert_eq!(e.library().patterns[0].tracks[1..], melodic, "seed {seed}");
+        }
+        assert!(track(&e, "KICK").notes.len() > 1);
+    }
+
+    #[test]
+    fn a_new_line_is_refused_on_a_part_the_style_does_not_have() {
+        let mut e = editor(r#"{"name":"KICK"},{"name":"COWBELL","notes":[{"step":3}]}"#);
+        let before = e.library().clone();
+        let refused = e.regenerate_track(0, 1, &Scales::default(), &styles(), &mut Rng::new(1));
+        assert_eq!(refused, Err("the style reggae has no part for COWBELL".to_owned()));
+        assert_eq!(e.library(), &before, "the line is kept");
+        assert_eq!((e.history().undo_len(), try_count(&e)), (0, 0));
+    }
+
+    #[test]
+    fn a_part_is_not_added_to_a_full_pattern() {
+        let tracks = vec![r#"{"name":"KICK"}"#; MAX_TRACKS].join(",");
+        let mut e = editor(&tracks);
+        let (scales, styles, full) = (Scales::default(), styles(), Err("a pattern holds at most 64 tracks".to_owned()));
+        for kind in [MelodicKind::Bass, MelodicKind::Chords] {
+            assert_eq!(e.write_melodic(0, kind, &scales, &styles, &mut Rng::new(1)), full);
+            assert_eq!(e.toggle_melodic(0, kind, &scales, &styles, &mut Rng::new(1)), full);
+        }
+        assert_eq!(e.library().patterns[0].tracks.len(), MAX_TRACKS);
+    }
+
+    #[test]
+    fn a_locked_track_does_not_go_in_auto_mode() {
+        let mut e = editor(r#"{"name":"KICK"},{"name":"SNARE","composeLock":true},{"name":"BASS","composeLock":true}"#);
+        let (scales, styles) = (Scales::default(), styles());
+        let refused = e.toggle_melodic(0, MelodicKind::Bass, &scales, &styles, &mut Rng::new(1));
+        assert_eq!(refused, Err("BASS is locked: unlock it (composeLock) for new notes".to_owned()));
+        assert_eq!(e.toggle_drums(0, &scales, &styles, None, &mut Rng::new(1)), Ok(true));
+        assert!(track(&e, "KICK").auto_mode && !track(&e, "SNARE").auto_mode && !track(&e, "BASS").auto_mode);
+    }
+
+    #[test]
+    fn the_lines_of_a_part_put_in_auto_mode_are_among_the_tries() {
+        let mut e = editor(r#"{"name":"KICK","notes":[{"step":3}]}"#);
+        let (scales, styles) = (Scales::default(), styles());
+        assert_eq!(e.toggle_drums(0, &scales, &styles, None, &mut Rng::new(1)), Ok(true));
+        assert_eq!(try_count(&e), 2, "before and after");
+        assert_eq!(e.toggle_drums(0, &scales, &styles, None, &mut Rng::new(1)), Ok(false));
+        assert_eq!(try_count(&e), 2, "off writes nothing");
+    }
+
+    #[test]
+    fn a_melodic_line_ends_with_its_track() {
+        for beat_count in [1, 2, 3] {
+            let mut e = editor("");
+            e.library.patterns[0].beat_count = beat_count;
+            e.library.patterns[0].tracks = vec![Track::new("BASS", beat_count, 4), Track::new("PIANO", beat_count, 4)];
+            for seed in 0..20 {
+                for t in 0..2 {
+                    e.regenerate_track(0, t, &Scales::default(), &styles(), &mut Rng::new(seed)).unwrap();
+                    let track = &e.library().patterns[0].tracks[t];
+                    assert!(
+                        track.loop_steps.is_some_and(|steps| steps <= track.whole_loop_steps()),
+                        "{beat_count} beats"
+                    );
+                    assert!(track.notes.iter().all(|n| n.beat < beat_count), "{beat_count} beats, seed {seed}");
+                }
+            }
         }
     }
 }

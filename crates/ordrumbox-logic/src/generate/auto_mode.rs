@@ -7,7 +7,7 @@
 
 use super::auto::{
     ADDED_MELODIC_VOLUME, AUTO_GEN, AutoGenerator, BASS_PRESET, CHORDS_PRESET, Harmony, MELODIC_STEPS_PER_BEAT,
-    Options, apply_variation, drum_tracks, generate_pattern, generate_track, melodic_variant, partner_of,
+    Options, apply_variation, drum_tracks, generate_drums, generate_track, melodic_variant, partner_of,
     pattern_harmony, pattern_style, pattern_style_name, random_density,
 };
 use super::structure::{Section, SectionElement, SectionHarmony, section_harmony};
@@ -34,19 +34,25 @@ fn drawn_seed(draw: f64) -> LineSeed {
 
 /// ♫ on one track: a new line for track `t` of `pattern` (in its style; a
 /// new seed first when it has one); nothing on a locked track. A melodic
-/// track plays one of its style's variants.
-pub fn regenerate_track(g: &mut AutoGenerator<'_>, pattern: &mut Pattern, t: usize) {
+/// track plays one of its style's variants. Refused, the line kept, on a drum
+/// track the style has no part for.
+pub fn regenerate_track(g: &mut AutoGenerator<'_>, pattern: &mut Pattern, t: usize) -> Result<(), String> {
     let Some(seeded) =
         pattern.tracks.get(t).filter(|t| !t.compose_lock).map(|track| track.compose_seed.get().is_some())
     else {
-        return;
+        return Ok(());
     };
-    if seeded {
-        let draw = g.random();
-        pattern.tracks[t].compose_seed = drawn_seed(draw);
-    }
+    let seed = seeded.then(|| drawn_seed(g.random()));
     let style = pattern_style(g, pattern);
-    if instrument_family(&pattern.tracks[t].name).is_drum() {
+    let track = &mut pattern.tracks[t];
+    let is_drum = instrument_family(&track.name).is_drum();
+    if is_drum && style.part_for(&track.name).is_none() {
+        return Err(format!("the style {} has no part for {}", style.name, track.name));
+    }
+    if let Some(seed) = seed {
+        track.compose_seed = seed;
+    }
+    if is_drum {
         drum_tracks(g, pattern, &style, &[t], 1.0);
     } else {
         let first = g.structure().element(0);
@@ -55,18 +61,19 @@ pub fn regenerate_track(g: &mut AutoGenerator<'_>, pattern: &mut Pattern, t: usi
         let density = random_density(g, &pattern.tracks[t]);
         generate_track(g, pattern, t, &variant, density, &harmony);
     }
+    Ok(())
 }
 
 // ─── The ♫ buttons ───────────────────────────────────────────────────────────
 
-/// When a track of the families `is_wanted` takes is in auto mode, all of
-/// them leave it (`false`); otherwise `generate` runs (`true`).
+/// When an unlocked track of the families `is_wanted` takes is in auto mode,
+/// all of those leave it (`false`); otherwise `generate` runs (`true`).
 fn toggle(
     pattern: &mut Pattern,
     is_wanted: impl Fn(InstrumentFamily) -> bool,
     generate: impl FnOnce(&mut Pattern),
 ) -> bool {
-    let is_of_family = |t: &Track| is_wanted(instrument_family(&t.name));
+    let is_of_family = |t: &Track| !t.compose_lock && is_wanted(instrument_family(&t.name));
     if pattern.tracks.iter().any(|t| t.auto_mode && is_of_family(t)) {
         for track in pattern.tracks.iter_mut().filter(|t| is_of_family(t)) {
             track.auto_mode = false;
@@ -85,19 +92,19 @@ pub fn toggle_drums(g: &mut AutoGenerator<'_>, pattern: &mut Pattern, options: &
     toggle(pattern, InstrumentFamily::is_drum, |pattern| {
         write_drums(g, pattern, options);
         let style = g.style(&pattern_style_name(pattern).unwrap_or_default());
-        for track in pattern.tracks.iter_mut().filter(|t| instrument_family(&t.name).is_drum()) {
+        let is_free_drum = |t: &Track| !t.compose_lock && instrument_family(&t.name).is_drum();
+        for track in pattern.tracks.iter_mut().filter(|t| is_free_drum(t)) {
             let plays = style.part_for(&track.name).is_some();
             track.auto_mode = plays;
         }
     })
 }
 
-/// DRUMS: new lines over the existing tracks in the style of `options`
-/// (else the pattern's, else a drawn one), empty melodic tracks removed,
-/// once: auto mode stays as it is.
+/// DRUMS: new lines on the drum tracks in the style of `options` (else the
+/// pattern's, else a drawn one), once: the melodic tracks and auto mode stay
+/// as they are.
 pub fn write_drums(g: &mut AutoGenerator<'_>, pattern: &mut Pattern, options: &Options) {
-    generate_pattern(g, pattern, options);
-    pattern.tracks.retain(|t| !instrument_family(&t.name).is_melodic() || !t.notes.is_empty());
+    generate_drums(g, pattern, options);
 }
 
 /// The melodic parts a ♫ button drives.
@@ -137,7 +144,12 @@ impl MelodicKind {
     }
 }
 
-/// ♫ Bass / ♫ Chords: the first BASS (PIANO) track in auto mode (created
+/// The first track of family `wanted` that generation may change.
+fn free_track_of(pattern: &Pattern, wanted: InstrumentFamily) -> Option<usize> {
+    pattern.tracks.iter().position(|t| !t.compose_lock && instrument_family(&t.name) == wanted)
+}
+
+/// ♫ Bass / ♫ Chords: the first unlocked BASS (PIANO) track in auto mode (created
 /// by [`add_melodic_track`] when there is none); or auto mode off. Whether
 /// generation is now on.
 pub fn toggle_melodic(g: &mut AutoGenerator<'_>, pattern: &mut Pattern, kind: MelodicKind) -> bool {
@@ -146,8 +158,7 @@ pub fn toggle_melodic(g: &mut AutoGenerator<'_>, pattern: &mut Pattern, kind: Me
         pattern,
         |k| k == wanted,
         |pattern| {
-            let found = pattern.tracks.iter().position(|t| instrument_family(&t.name) == wanted);
-            let t = found.unwrap_or_else(|| add_melodic_track(g, pattern, kind));
+            let t = free_track_of(pattern, wanted).unwrap_or_else(|| add_melodic_track(g, pattern, kind));
             let track = &mut pattern.tracks[t];
             track.auto_mode = true;
             // A line holds as written unless the track's amounts say otherwise.
@@ -156,15 +167,15 @@ pub fn toggle_melodic(g: &mut AutoGenerator<'_>, pattern: &mut Pattern, kind: Me
     )
 }
 
-/// BASS / CHORDS: a new line on the first BASS (PIANO) track, once (auto
-/// mode stays as it is; a locked track keeps its own); the track created by
-/// [`add_melodic_track`] when there is none.
-pub fn write_melodic(g: &mut AutoGenerator<'_>, pattern: &mut Pattern, kind: MelodicKind) {
-    let wanted = kind.family();
-    match pattern.tracks.iter().position(|t| instrument_family(&t.name) == wanted) {
+/// BASS / CHORDS: a new line on the first unlocked BASS (PIANO) track, once
+/// (auto mode stays as it is); the track created by [`add_melodic_track`]
+/// when there is none.
+pub fn write_melodic(g: &mut AutoGenerator<'_>, pattern: &mut Pattern, kind: MelodicKind) -> Result<(), String> {
+    match free_track_of(pattern, kind.family()) {
         Some(t) => regenerate_track(g, pattern, t),
         None => {
             add_melodic_track(g, pattern, kind);
+            Ok(())
         }
     }
 }

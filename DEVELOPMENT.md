@@ -300,6 +300,13 @@ snapshots it rewrote, or "No snapshot changed". A change of the interface alone 
 `CHANGELOG.md`, the code says how it works. An entry says what was true when it was written; when a later change undoes
 part of it, that part is taken out of it, so that no two entries contradict each other.
 
+DRUMS and the drums' auto mode write the drum tracks alone (`generate_drums`): they no longer draw a key and a scale, nor
+the bass and chord lines, nor remove the melodic tracks without a note. The loop of a generated melodic line, and its
+notes, stay within the track (`loop_point`), where a track under four beats got a loop of four. The variation finds a note
+off the grid by its place on it (`played_steps`), so patterns with shifted notes and a hit variation vary differently; the
+energy of a clip drops the hits it chose (`drop_weakest`), not the first of their tick. Rewrote `generators_rust.txt`:
+its `toggles`, and the melodic tracks under four beats, cut at their end.
+
 Compact tracks (`Track::compact_loop`) compares what the engine plays over the whole pattern, not only over the steps the
 track has: a loop it cannot shorten without changing what plays stays. Steps per beat changed, a loop is scaled to the
 same length in beats, to the nearest step (`Editor::set_steps_per_beat`), where it kept its number of steps. An edit that

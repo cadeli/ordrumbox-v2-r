@@ -107,11 +107,10 @@ impl Tools<'_> {
         let style = self.style(args)?;
         let Generation { editor, scales, styles, rng } = self.generation();
         let on = match GeneratedPart::from_name(part) {
-            Some(GeneratedPart::Drums) => editor.toggle_drums(p, scales, styles, style.as_deref(), rng),
-            Some(GeneratedPart::Melodic(kind)) => editor.toggle_melodic(p, kind, scales, styles, rng),
+            Some(GeneratedPart::Drums) => editor.toggle_drums(p, scales, styles, style.as_deref(), rng)?,
+            Some(GeneratedPart::Melodic(kind)) => editor.toggle_melodic(p, kind, scales, styles, rng)?,
             None => return Err(format!("part: \"{part}\" is not drums, bass or chords")),
         };
-        let on = on.ok_or_else(|| format!("no {part} generated for this pattern"))?;
         let mut answer = self.generated_json(p);
         if let Some(object) = answer.as_object_mut() {
             object.insert("part", Value::from(part));

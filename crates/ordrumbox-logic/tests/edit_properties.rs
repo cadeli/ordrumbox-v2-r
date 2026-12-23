@@ -415,26 +415,26 @@ impl Fuzz {
             37 => {
                 let style = self.pick(&[None, Some("funk")]);
                 let Self { editor, gen_rng, scales, styles, .. } = self;
-                editor.toggle_drums(p, scales, styles, style, gen_rng);
-                Outcome::new("toggle_drums", false)
+                let result = editor.toggle_drums(p, scales, styles, style, gen_rng);
+                Outcome::new("toggle_drums", false).refused_if(&result)
             }
             38 => {
                 let Self { editor, gen_rng, scales, styles, .. } = self;
                 if let Err(e) = editor.regenerate_track(p, t, scales, styles, gen_rng) {
-                    assert!(e.contains("is locked") || e == "no such track", "{e}");
+                    assert!(e.contains("is locked") || e.contains("no part for") || e == "no such track", "{e}");
                 }
                 Outcome::new("regenerate_track", false)
             }
             39 => {
                 let kind = self.pick(&[MelodicKind::Bass, MelodicKind::Chords]);
                 let Self { editor, gen_rng, scales, styles, .. } = self;
-                editor.toggle_melodic(p, kind, scales, styles, gen_rng);
-                Outcome::new("toggle_melodic", false)
+                let result = editor.toggle_melodic(p, kind, scales, styles, gen_rng);
+                Outcome::new("toggle_melodic", false).refused_if(&result)
             }
             40 => {
                 let Self { editor, gen_rng, .. } = self;
                 if let Err(e) = editor.randomize_track(p, t, gen_rng) {
-                    assert!(e.contains("is locked") || e == "no such track", "{e}");
+                    assert!(e.contains("is locked") || e.contains("no part for") || e == "no such track", "{e}");
                 }
                 Outcome::new("randomize_track", false)
             }

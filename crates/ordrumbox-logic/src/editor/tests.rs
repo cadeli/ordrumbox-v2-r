@@ -479,7 +479,7 @@ fn each_generation_command_is_one_undo_step_and_spares_a_locked_track() {
     assert_eq!(e.history().next_undo(), Some("Generate pattern \"NewPat_1\""));
 
     // ♫ Drum on: KICK and SNARE in auto mode.
-    assert_eq!(e.toggle_drums(0, &scales, &styles, Some("funk"), &mut rng), Some(true));
+    assert_eq!(e.toggle_drums(0, &scales, &styles, Some("funk"), &mut rng), Ok(true));
     assert!(pattern(&e).tracks.iter().all(|t| t.auto_mode));
     assert_eq!(e.history().next_undo(), Some("Generate drums"));
     // Funk lines vary loop after loop, with no undo step.
@@ -488,7 +488,7 @@ fn each_generation_command_is_one_undo_step_and_spares_a_locked_track() {
     assert_eq!(e.history().undo_len(), undo);
     assert_ne!(*pattern(&e), before);
     // ♫ Drum again: auto off.
-    assert_eq!(e.toggle_drums(0, &scales, &styles, None, &mut rng), Some(false));
+    assert_eq!(e.toggle_drums(0, &scales, &styles, None, &mut rng), Ok(false));
     assert!(pattern(&e).tracks.iter().all(|t| !t.auto_mode));
     assert!(!e.auto_loop(0, 2, &scales, &styles, &mut rng));
 
@@ -497,7 +497,7 @@ fn each_generation_command_is_one_undo_step_and_spares_a_locked_track() {
     assert_eq!(e.history().next_undo(), Some("Generate SNARE"));
 
     // ♫ Bass: a synth BASS track with a line, in auto mode.
-    assert_eq!(e.toggle_melodic(0, MelodicKind::Bass, &scales, &styles, &mut rng), Some(true));
+    assert_eq!(e.toggle_melodic(0, MelodicKind::Bass, &scales, &styles, &mut rng), Ok(true));
     let bass = pattern(&e).tracks.last().unwrap();
     assert!(bass.name == "BASS" && bass.use_synth && bass.auto_mode && !bass.notes.is_empty());
     assert_eq!(e.history().next_undo(), Some("Generate bass"));
@@ -522,15 +522,15 @@ fn the_parts_written_once_leave_auto_mode_as_it_is() {
     let (scales, styles) = (Scales::default(), styles());
     let mut rng = ordrumbox_core::Rng::new(5);
     // DRUMS: new lines, one undo step, no track in auto mode.
-    assert!(e.write_drums(0, &scales, &styles, Some("funk"), &mut rng));
+    assert_eq!(e.write_drums(0, &scales, &styles, Some("funk"), &mut rng), Ok(true));
     assert_eq!(e.history().next_undo(), Some("Generate drums"));
     assert!(pattern(&e).tracks.iter().all(|t| !t.auto_mode));
     // BASS: a synth BASS track with a line, out of auto mode; again: a new line on it.
-    assert!(e.write_melodic(0, MelodicKind::Bass, &scales, &styles, &mut rng));
+    assert_eq!(e.write_melodic(0, MelodicKind::Bass, &scales, &styles, &mut rng), Ok(true));
     let bass = pattern(&e).tracks.len() - 1;
     let first = pattern(&e).tracks[bass].clone();
     assert!(first.name == "BASS" && !first.auto_mode && !first.notes.is_empty());
-    assert!(e.write_melodic(0, MelodicKind::Bass, &scales, &styles, &mut rng));
+    assert_eq!(e.write_melodic(0, MelodicKind::Bass, &scales, &styles, &mut rng), Ok(true));
     assert_eq!(pattern(&e).tracks.len(), bass + 1, "the same track");
     assert_eq!(e.history().next_undo(), Some("Generate bass"));
 }

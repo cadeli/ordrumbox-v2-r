@@ -89,18 +89,20 @@ fn calm(hits: &mut Hits, pattern: &Pattern, amount: f64) {
 /// softest first, of equal ones those the furthest past their beat.
 fn drop_weakest(hits: &mut Hits, t: usize, amount: f64) {
     let strength = |hit: &Hit| hit.velocity + if past_beat(hit) == TICK / 2 { HALF_BEAT_WEIGHT } else { 0.0 };
-    let mut weakest: Vec<(f64, u32, u32)> = hits
+    // Each with its place: its tick, and its index there.
+    let mut weakest: Vec<(f64, u32, (u32, usize))> = hits
         .iter()
-        .flat_map(|(&tick, at)| at.iter().map(move |hit| (tick, hit)))
+        .flat_map(|(&tick, at)| at.iter().enumerate().map(move |(index, hit)| ((tick, index), hit)))
         .filter(|(_, hit)| hit.track == t && past_beat(hit) != 0)
-        .map(|(tick, hit)| (strength(hit), past_beat(hit), tick))
+        .map(|(place, hit)| (strength(hit), past_beat(hit), place))
         .collect();
     weakest.sort_by(|a, b| a.0.total_cmp(&b.0).then(b.1.cmp(&a.1)).then(a.2.cmp(&b.2)));
     let count = (weakest.len() as f64 * amount).round() as usize;
-    for &(_, _, tick) in &weakest[..count] {
-        if let Some(at) = hits.get_mut(&tick)
-            && let Some(index) = at.iter().position(|hit| hit.track == t)
-        {
+    let mut dropped: Vec<(u32, usize)> = weakest[..count].iter().map(|&(_, _, place)| place).collect();
+    // The last of a tick first: the indexes of the others hold.
+    dropped.sort_unstable_by(|a, b| b.cmp(a));
+    for (tick, index) in dropped {
+        if let Some(at) = hits.get_mut(&tick) {
             at.remove(index);
         }
     }
@@ -281,5 +283,15 @@ mod tests {
         let energies = [&empty, &sparse, &full].map(written_energy);
         assert!(energies.is_sorted() && energies[0] == 0.0 && energies[2] <= 1.0, "{energies:?}");
         assert!(written_energy(&soft) < energies[2]);
+    }
+
+    #[test]
+    fn the_softer_of_two_hits_of_a_step_goes_first() {
+        let json = r#"{"patterns":[{"beatCount":1,"tracks":[{"name":"SNARE","notes":[
+            {"step":1,"velocity":0.9},{"step":1,"velocity":0.2}]}]}]}"#;
+        let pattern = Library::parse(json).unwrap().0.patterns.remove(0);
+        let left: Vec<Hit> = shaped(&pattern, -50.0).into_values().flatten().collect();
+        assert_eq!(left.len(), 1);
+        assert!(left[0].velocity > 0.5, "the loud one stays: {}", left[0].velocity);
     }
 }

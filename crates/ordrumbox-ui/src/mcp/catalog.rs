@@ -217,7 +217,7 @@ const TOOLS: &str = r#"[
    "inputSchema": {"type": "object", "properties": {"style": {"type": "string"}}}},
   {"name": "regeneratePattern", "description": "Makes a pattern again in a style (default: its own, else a drawn one); locked tracks (composeLock) stay as they are.",
    "inputSchema": {"type": "object", "properties": {"patternName": {"type": "string"}, "style": {"type": "string"}}, "required": ["patternName"]}},
-  {"name": "toggleGeneration", "description": "Drums, bass or chords of a pattern generated, their tracks in auto mode (a new line every loop), or that auto mode off; the answer tells which.",
+  {"name": "toggleGeneration", "description": "Drums, bass or chords of a pattern generated, their tracks in auto mode (a new line every loop), or that auto mode off; the answer tells which. A locked track (composeLock) stays as it is; refused when the whole part is locked.",
    "inputSchema": {"type": "object", "properties": {
      "patternName": {"type": "string"},
      "part": {"type": "string", "enum": ["drums", "bass", "chords"]},
@@ -233,7 +233,7 @@ const TOOLS: &str = r#"[
      "macro": {"type": "string", "enum": ["energy", "complexity", "variation"]},
      "value": {"type": "number", "minimum": 0, "maximum": 100}},
      "required": ["patternName", "macro", "value"]}},
-  {"name": "regenerateTrack", "description": "A new line on a track, in the pattern's style; a locked track (composeLock) is refused.",
+  {"name": "regenerateTrack", "description": "A new line on a track, in the pattern's style; a locked track (composeLock) is refused, and so is a drum track the style has no part for.",
    "inputSchema": {"type": "object", "properties": {"patternName": {"type": "string"}, "trackName": {"type": "string"}}, "required": ["patternName", "trackName"]}},
   {"name": "randomizeTrack", "description": "Random notes on a track, in place of its notes.",
    "inputSchema": {"type": "object", "properties": {"patternName": {"type": "string"}, "trackName": {"type": "string"}}, "required": ["patternName", "trackName"]}},
