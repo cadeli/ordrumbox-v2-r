@@ -532,37 +532,55 @@ fn notes_go_out_on_their_channel_and_pitch_each_held_on_its_own() {
 }
 
 #[test]
-fn host_beats_fall_in_passes() {
-    let four_beats = 4 * TICK;
-    assert_eq!(host_pass(0.0, four_beats), Some((0, 0.0)));
-    assert_eq!(host_pass(5.0, four_beats), Some((1, 0.25)));
-    assert_eq!(host_pass(8.0, four_beats), Some((2, 0.0)));
-    assert_eq!(host_pass(-0.5, four_beats), None, "a pre-roll");
-    assert_eq!(host_pass(f64::NAN, four_beats), None);
-    assert_eq!(host_pass(1.0, 0), None);
-    let pre_roll = HostTransport { playing: true, bpm: 120.0, beat: -1.0 };
-    assert!(!pre_roll.rolling() && HostTransport { beat: 0.0, ..pre_roll }.rolling());
+fn a_followed_transport_goes_on_only_while_it_plays() {
+    let host = HostTransport { playing: true, bpm: 120.0, beat: -1.0 };
+    assert!(!host.rolling(), "a pre-roll");
+    assert_eq!(host.after(0.75).beat, 0.5, "two beats a second");
+    assert!(host.after(0.75).rolling());
+    assert_eq!(HostTransport { playing: false, ..host }.after(0.75).beat, -1.0);
 }
 
 #[test]
 fn follow_seeks_inside_the_pass_and_tells_another_pass() {
-    // `pass` lasts one beat (`TICK` ticks) in 1000 frames.
+    // `pass` lasts one beat (`TICK` ticks) in 10000 frames.
     let mut engine = engine();
-    assert!(!engine.follow(0.0), "stopped");
-    engine.play(pass(0, &[0, 600], 1000));
-    assert!(engine.follow(0.01), "10 frames off: within the tolerance");
+    assert!(!engine.follow(0.0, 64), "stopped");
+    engine.play(pass(0, &[0, 6000], 10_000));
+    assert!(engine.follow(0.001, 64), "10 frames off: within the tolerance");
     assert_eq!(engine.position().map(|p| p.frame), Some(0));
-    assert!(engine.follow(0.5));
-    assert_eq!(engine.position().map(|p| p.frame), Some(500));
-    let signal = render(&mut engine, 200);
-    assert_eq!(onsets(&signal), [100], "frame 600 of the pass, frame 0 skipped");
-    assert!(engine.follow(0.7), "where it is");
-    assert!(!engine.follow(3.2), "pass 3: the controller posts it");
-    assert_eq!(engine.position().map(|p| p.frame), Some(700));
-    // Across the end of a pass, the frames are compared, not the pass numbers.
-    render(&mut engine, 290);
-    assert!(engine.follow(0.999_999));
-    assert_eq!(engine.position().map(|p| (p.pass, p.frame)), Some((0, 990)));
+    assert!(engine.follow(0.5, 64));
+    assert_eq!(engine.position().map(|p| p.frame), Some(5000));
+    let signal = render(&mut engine, 2000);
+    assert_eq!(onsets(&signal), [1000], "frame 6000 of the pass, frame 0 skipped");
+    assert!(engine.follow(0.7, 64), "where it is");
+    assert!(!engine.follow(3.2, 64), "pass 3: the controller posts it");
+    assert_eq!(engine.position().map(|p| p.frame), Some(7000));
+    // Across the end of a pass, the frames are compared, not the passes.
+    render(&mut engine, 2990);
+    assert!(engine.follow(1.001, 64));
+    assert_eq!(engine.position().map(|p| (p.pass, p.frame)), Some((0, 9990)));
+}
+
+#[test]
+fn a_small_drift_is_made_up_and_every_note_is_played_once() {
+    let mut engine = engine();
+    engine.play(pass(0, &[0, 5000], 10_000));
+    render(&mut engine, 4900);
+    // 500 frames ahead, over the note at 5000: a whole tenth of a second makes up all of it.
+    assert!(engine.follow(0.54, 4800));
+    assert_eq!(engine.position().map(|p| p.frame), Some(5400));
+    assert_eq!(onsets(&render(&mut engine, 100)), [0], "the note passed over");
+    // 500 frames back, before that note: it is not played again.
+    assert!(engine.follow(0.5, 4800));
+    assert_eq!(engine.position().map(|p| p.frame), Some(5000));
+    engine.panic();
+    assert_eq!(onsets(&render(&mut engine, 1000)), []);
+    // Part of a drift only in a short block, and never out of the pass.
+    assert!(engine.follow(0.65, 480));
+    assert_eq!(engine.position().map(|p| p.frame), Some(6050));
+    render(&mut engine, 3900);
+    assert!(engine.follow(1.05, 4800));
+    assert_eq!(engine.position().map(|p| (p.pass, p.frame)), Some((0, 9999)));
 }
 
 #[test]
@@ -622,19 +640,19 @@ fn the_clock_goes_out_as_a_start_24_pulses_a_beat_and_a_stop() {
 fn a_seek_skips_the_pulses_before_it_and_a_later_pass_continues_from_its_position() {
     let mut engine = engine();
     engine.set_clock_out(true);
-    engine.play(pass(0, &[], 1000));
-    assert!(engine.follow(0.5));
-    render(&mut engine, 100);
-    let sent = clock(&mut engine, 0, 100);
+    engine.play(pass(0, &[], 10_000));
+    assert!(engine.follow(0.5, 64));
+    render(&mut engine, 1000);
+    let sent = clock(&mut engine, 0, 1000);
     assert_eq!(sent[0], (0, ClockMessage::Start));
-    assert_eq!(sent[1], (0, ClockMessage::Pulse), "the 13th pulse, at frame 500, is due now");
-    assert_eq!(sent.len(), 4, "the Start and the pulses at 500, 542 and 584");
+    assert_eq!(sent[1], (0, ClockMessage::Pulse), "the 13th pulse, at frame 5000, is due now");
+    assert_eq!(sent.len(), 4, "the Start and the pulses at 5000, 5417 and 5834");
 
     let mut later = (*pass(4, &[], 1000)).clone();
     later.first_tick = 4 * u64::from(TICK);
     engine.play(Arc::new(later));
     render(&mut engine, 10);
-    let sent = clock(&mut engine, 100, 10);
+    let sent = clock(&mut engine, 1000, 10);
     assert_eq!(&sent[..2], [(0, ClockMessage::Position(16)), (0, ClockMessage::Continue)], "4 beats on: 16 sixteenths");
 }
 

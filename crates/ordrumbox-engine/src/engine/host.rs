@@ -1,7 +1,7 @@
 //! The transport the engine follows (a MIDI clock's) and the live mix
 //! on top of the tracks' (the MIDI controls' knobs, the stems' split).
 
-use ordrumbox_core::steps::TICK;
+use ordrumbox_core::song::SECONDS_PER_MINUTE;
 use ordrumbox_core::track::MAX_TRACKS;
 use ordrumbox_dsp::StripSettings;
 
@@ -19,17 +19,13 @@ impl HostTransport {
     pub fn rolling(&self) -> bool {
         self.playing && self.beat.is_finite() && self.beat >= 0.0
     }
-}
 
-/// The pass that beat `beat` of the transport followed falls in, passes of `ticks` ticks each, and how
-/// far into it (0 to 1); `None` before beat 0 or for an empty pass.
-pub fn host_pass(beat: f64, ticks: u32) -> Option<(u64, f64)> {
-    if !beat.is_finite() || beat < 0.0 || ticks == 0 {
-        return None;
+    /// This transport `seconds` later, when nothing changed it meanwhile.
+    #[must_use]
+    pub fn after(self, seconds: f64) -> Self {
+        let beats = if self.playing { seconds * self.bpm / SECONDS_PER_MINUTE } else { 0.0 };
+        Self { beat: self.beat + beats, ..self }
     }
-    let pass_beats = f64::from(ticks) / f64::from(TICK);
-    let pass = (beat / pass_beats).floor();
-    Some((pass as u64, (beat / pass_beats - pass).clamp(0.0, 1.0)))
 }
 
 // One bit per track in a mute mask.

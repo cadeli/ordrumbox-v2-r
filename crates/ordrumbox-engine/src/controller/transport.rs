@@ -29,8 +29,7 @@ impl Controller {
 
     /// Post pass `first` to play at once.
     pub(super) fn start_pass(&mut self, library: &Library, first: u64) {
-        self.forget_built_passes();
-        let Some(pass) = self.build(library, first) else { return };
+        let Some(pass) = self.build_opening(library, first) else { return };
         let mut inbox = lock(&self.link.inbox);
         inbox.command = Some(Command::Play(pass));
         inbox.next = None;
@@ -78,8 +77,7 @@ impl Controller {
     /// engine take the Play meanwhile, the rebuild replaces the pass it
     /// plays (only this thread posts, so no other Play appears).
     pub(super) fn rebuild_waiting_play(&mut self, library: &Library, first: u64) {
-        self.forget_built_passes();
-        let Some(pass) = self.build(library, first) else { return };
+        let Some(pass) = self.build_opening(library, first) else { return };
         let mut inbox = lock(&self.link.inbox);
         let still_waiting = matches!(inbox.command, Some(Command::Play(_)));
         inbox.command = Some(if still_waiting { Command::Play(pass) } else { Command::Replace(pass) });

@@ -6,10 +6,8 @@ use ordrumbox_core::Library;
 use ordrumbox_core::song::playing_bpm;
 
 use super::link::{Command, Snapshot, lock};
-use super::{Controller, CueKey, Mode, TEMPO_EPSILON};
-use crate::engine::{HostTransport, host_pass};
-use crate::pass::SONG_PASS_TICKS;
-use ordrumbox_core::pattern_engine::pattern_pass_ticks;
+use super::{Controller, CueKey, TEMPO_EPSILON};
+use crate::engine::HostTransport;
 
 impl Controller {
     /// The transport seen by the last callback, if it followed one.
@@ -17,11 +15,15 @@ impl Controller {
         self.link.published.read().host
     }
 
-    /// Ticks in one pass of what plays.
-    fn pass_ticks(&self, library: &Library) -> Option<u32> {
-        match self.mode {
-            Mode::Pattern(p) => library.patterns.get(p).map(pattern_pass_ticks),
-            Mode::Song(s) => library.songs.get(s).map(|_| SONG_PASS_TICKS),
+    /// While playing with the transport followed: the pass it is in now
+    /// posted at once (the loop changed which one that is).
+    pub(super) fn rejoin_host(&mut self, library: &Library) {
+        self.cue = None;
+        let beat = self.host().filter(HostTransport::rolling).map(|host| host.beat);
+        if self.playing
+            && let Some(number) = beat.and_then(|beat| self.pass_at_beat(library, beat))
+        {
+            self.jump(library, number);
         }
     }
 
@@ -58,9 +60,7 @@ impl Controller {
                 self.refresh(library);
             }
         } else if !self.playing || snapshot.lost {
-            let Some((number, _)) = self.pass_ticks(library).and_then(|ticks| host_pass(host.beat, ticks)) else {
-                return;
-            };
+            let Some(number) = self.pass_at_beat(library, host.beat) else { return };
             if !self.playing {
                 self.assigned.clear();
             }
@@ -93,14 +93,13 @@ impl Controller {
     /// Under a stopped host at `beat`: the pass it would start in posted as
     /// the cue, unless the one posted is still there and built from the same.
     fn post_cue(&mut self, library: &Library, beat: f64) {
-        let Some((number, _)) = self.pass_ticks(library).and_then(|ticks| host_pass(beat, ticks)) else { return };
+        let Some(number) = self.pass_at_beat(library, beat) else { return };
         let key = CueKey { number, mode: self.mode, tempo: self.tempo };
         // The engine took a cue when the host started and stopped before this thread saw it.
         if self.cue == Some(key) && lock(&self.link.inbox).cue.is_some() {
             return;
         }
-        self.forget_built_passes();
-        let Some(pass) = self.build(library, number) else { return };
+        let Some(pass) = self.build_opening(library, number) else { return };
         lock(&self.link.inbox).cue = Some(pass);
         self.cue = Some(key);
     }

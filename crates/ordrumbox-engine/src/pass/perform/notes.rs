@@ -3,7 +3,7 @@
 //! transposed, doubled, and ghost notes added. Each copy keeps the sound of
 //! the note it copies; only its frame, pitch or velocity change.
 
-use ordrumbox_core::midi_keys::semitone_ratio;
+use ordrumbox_core::midi_keys::{DRUM_CHANNEL, semitone_ratio};
 use ordrumbox_core::{LoopVariation, Move, MoveKind};
 
 use super::{Event, GridPlace, Pass, Sound};
@@ -92,7 +92,8 @@ impl Pass {
     }
 
     /// `event` played `semitones` higher: a sample faster, a synth's
-    /// oscillators higher (on a patch of its own), its MIDI note moved.
+    /// oscillators higher (on a patch of its own), its MIDI note moved on a
+    /// melodic channel.
     fn transposed(&mut self, mut event: Event, semitones: i32) -> Event {
         let ratio = semitone_ratio(f64::from(semitones));
         match &mut event.sound {
@@ -105,7 +106,8 @@ impl Pass {
                 }
             }
         }
-        if let Some(note) = &mut event.note {
+        // On the drum channel a key is a track of its own, not a pitch.
+        if let Some(note) = event.note.as_mut().filter(|note| note.channel != DRUM_CHANNEL) {
             note.key = u8::try_from((i32::from(note.key) + semitones).clamp(0, 127)).unwrap_or(note.key);
         }
         event

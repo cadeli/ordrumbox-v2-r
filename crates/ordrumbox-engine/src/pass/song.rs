@@ -143,6 +143,7 @@ pub fn build_song_pass_at(
     Pass {
         number: first_tick / u64::from(SONG_PASS_TICKS),
         first_tick,
+        transport_tick: first_tick,
         frames,
         ticks,
         // Less than a measure's ticks, a `u32`.

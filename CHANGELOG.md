@@ -42,6 +42,11 @@
 - **A song's second round** plays as its first: a clip that ends inside its pattern starts over from the pattern's start,
   not from where it was cut.
 - **A pattern playing** keeps its place when its tempo or its loop changes.
+- **Following a MIDI clock**: a loop goes round in its place instead of starting over and over, and a clock that comes a
+  little early or late no longer makes notes go missing or sound twice.
+- **MIDI output**: changing the sound output while it plays, or losing it, no longer leaves notes held on the instrument
+  nor a machine on the clock running; Home after a start from the cursor sends it Start; Perform's **OCTAVE** no longer
+  moves a track placed on a drum key to the key of another.
 - **Recording**: a note goes on the step heard when the pattern plays in a loop or from the play cursor, and in the
   pattern heard while the one chosen waits for its turn.
 - **LFOs and automation**: the volume, the filter and the sends they move no longer jump for an instant at the start of

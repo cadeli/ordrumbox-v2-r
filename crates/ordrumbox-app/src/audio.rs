@@ -6,7 +6,7 @@ use std::num::NonZeroUsize;
 use std::sync::{Arc, Mutex};
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
-use cpal::{FromSample, SampleFormat, SizedSample, StreamConfig};
+use cpal::{ErrorKind, FromSample, SampleFormat, SizedSample, StreamConfig};
 use ordrumbox_core::Scales;
 use ordrumbox_core::song::DEFAULT_BPM;
 use ordrumbox_engine::{AudioSide, Controller, HostTransport, SampleBank, SynthPresets};
@@ -34,9 +34,12 @@ pub struct MidiLinks {
 
 /// A running output stream; dropping it stops the sound.
 struct Output {
-    _stream: cpal::Stream,
+    /// `None` once it is dropped.
+    stream: Option<cpal::Stream>,
     /// The notes its stream reads.
     notes: Arc<Notes>,
+    /// The messages its stream sends.
+    midi_out: Arc<Queue>,
     device: String,
     sample_rate: u32,
     /// The last stream error (a device unplugged…), until the UI takes it.
@@ -44,9 +47,12 @@ struct Output {
 }
 
 impl Drop for Output {
-    /// Its stream reads the MIDI notes no more.
+    /// Its stream reads the MIDI notes no more, and what it left playing on
+    /// the MIDI output ends: once the stream is gone, as it would play on.
     fn drop(&mut self) {
+        self.stream = None;
         self.notes.remove_reader();
+        self.midi_out.release();
     }
 }
 
@@ -120,8 +126,15 @@ pub fn start(midi: &MidiLinks, bank: Arc<SampleBank>, scales: Scales, synths: Sy
     stream.play().map_err(|e| format!("{name}: {e}"))?;
     // Removed when the output is dropped: the stream reads the MIDI notes from now on.
     midi.notes.add_reader();
-    let notes = midi.notes.clone();
-    Ok((Box::new(Output { _stream: stream, notes, device: name, sample_rate: config.sample_rate, error }), controller))
+    let output = Output {
+        stream: Some(stream),
+        notes: midi.notes.clone(),
+        midi_out: midi.out.clone(),
+        device: name,
+        sample_rate: config.sample_rate,
+        error,
+    };
+    Ok((Box::new(output), controller))
 }
 
 /// The channels of a stream of `config`; none is refused, before the stream
@@ -166,7 +179,8 @@ where
     T: SizedSample + FromSample<f32>,
 {
     let rate = config.sample_rate;
-    // The transport the last block followed, kept when the MIDI thread holds the clock.
+    let midi_out = midi.out.clone();
+    // Where the transport followed is after the last block, gone on with when the MIDI thread holds the clock.
     let mut followed = HostTransport { playing: false, bpm: DEFAULT_BPM, beat: 0.0 };
     // Allocated here, before the stream starts: the callback never allocates.
     let mut left = vec![0.0f32; SCRATCH_FRAMES];
@@ -192,6 +206,7 @@ where
                     let ahead = done as f64 / f64::from(rate);
                     followed = midi.clock.transport(ahead).unwrap_or(followed);
                     audio.render_synced(&mut left[..frames], &mut right[..frames], followed);
+                    followed = followed.after(frames as f64 / f64::from(rate));
                 } else {
                     audio.render(&mut left[..frames], &mut right[..frames]);
                 }
@@ -201,7 +216,13 @@ where
             }
         },
         // Called outside the audio callback: it may lock and allocate.
-        move |err| *error.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(err.to_string()),
+        move |err| {
+            // The device is gone: no callback comes to end the notes it left playing.
+            if matches!(err.kind(), ErrorKind::DeviceNotAvailable | ErrorKind::StreamInvalidated) {
+                midi_out.release();
+            }
+            *error.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(err.to_string());
+        },
         None,
     )
 }

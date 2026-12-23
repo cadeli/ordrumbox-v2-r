@@ -300,6 +300,11 @@ snapshots it rewrote, or "No snapshot changed". A change of the interface alone 
 `CHANGELOG.md`, the code says how it works. An entry says what was true when it was written; when a later change undoes
 part of it, that part is taken out of it, so that no two entries contradict each other.
 
+A MIDI clock followed (`Engine::follow`): a drift of up to 20 ms is made up over a tenth of a second, each note played
+once, where any drift past 32 frames moved playback at once, over its notes. A pass says at which tick of the transport it
+starts (`Pass::transport_tick`), so a loop is followed in rounds of its own length; its LFOs run from that tick. A pattern
+started again from its top starts its LFOs at 0, whatever the pass before it started from. No snapshot changed.
+
 Each round of a song plays as its first (`Song::active_clips_at`): a clip whose length is not a whole number of its
 pattern's repetitions went on, on the next round, from where it was cut or later, as it was counted on the unwrapped
 transport. A clip's repetitions, which its cycles and draws follow, now count on from its own last one. The rows past a

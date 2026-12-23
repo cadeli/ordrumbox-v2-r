@@ -130,6 +130,9 @@ pub struct Pass {
     pub number: u64,
     /// Transport tick of the first tick (LFOs run on the transport tick).
     pub first_tick: u64,
+    /// The tick of a followed transport it starts at (a MIDI clock's, counted
+    /// from its Start), which goes on counting through the rounds of a loop.
+    pub transport_tick: u64,
     /// Length in frames.
     pub frames: u64,
     /// Length in ticks (a beat is [`TICK`]).
@@ -379,6 +382,7 @@ pub fn build_pass(pattern: &Pattern, number: u64, rng: &mut Rng, context: PassCo
     Pass {
         number,
         first_tick: context.first_tick,
+        transport_tick: context.first_tick,
         frames,
         ticks,
         events,

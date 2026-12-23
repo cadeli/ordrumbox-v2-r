@@ -32,6 +32,7 @@ mod build;
 mod host;
 mod library_order;
 mod link;
+mod pass_start;
 mod pattern_loop;
 mod perform;
 mod song_loop;
@@ -372,28 +373,6 @@ impl Controller {
         Some(self.playing_pattern().unwrap_or(selected))
     }
 
-    /// The transport tick pass `number` starts at: after the previous pass.
-    fn first_tick(&self, number: u64) -> u64 {
-        let near = self.sent.iter().rev().find_map(|p| match p.number {
-            n if n == number => Some(p.first_tick),
-            n if n + 1 == number => Some(p.first_tick + u64::from(p.ticks)),
-            _ => None,
-        });
-        // Passes were asked for and never built (the UI was late): the engine
-        // played the one before over again in their place.
-        let before_a_gap = || {
-            let is_since_jump = |p: &Pass| p.number < number && self.pattern_of(p.number).is_some();
-            let last = self.sent.iter().rev().find(|p| is_since_jump(p))?;
-            Some(last.first_tick + (number - last.number) * u64::from(last.ticks))
-        };
-        near.or_else(before_a_gap).unwrap_or(0)
-    }
-
-    /// Pass `number` of what plays; `None` when there is nothing to play.
-    fn build(&mut self, library: &Library, number: u64) -> Option<Arc<Pass>> {
-        self.build_of(library, number, self.mode)
-    }
-
     /// The tempo `mode` plays at: the followed clock's, else the library's for
     /// a pattern and the song's own for a song.
     fn bpm_of(&self, library: &Library, mode: Mode) -> f64 {
@@ -411,6 +390,11 @@ impl Controller {
     /// its end.
     pub fn set_song_loop(&mut self, library: &Library, region: Option<SongLoop>) {
         if self.song_loop == region {
+            return;
+        }
+        if self.is_following() {
+            self.song_loop = region;
+            self.rejoin_host(library);
             return;
         }
         // Before the loop changes: where the song is, and in which pass.
@@ -438,15 +422,24 @@ impl Controller {
     /// The ticks of a pattern that play in a loop, or `None` to play it
     /// whole. The pass playing is rebuilt, the next ones follow the loop.
     pub fn set_pattern_loop(&mut self, library: &Library, region: Option<PatternLoop>) {
-        if self.pattern_loop != region {
-            self.pattern_loop = region;
+        if self.pattern_loop == region {
+            return;
+        }
+        self.pattern_loop = region;
+        if self.is_following() {
+            self.rejoin_host(library);
+        } else {
             self.refresh(library);
         }
     }
 
     /// Go on from tick `tick` of the pattern playing at once, then back to
-    /// where the loop starts (the pattern's start without one).
+    /// where the loop starts (the pattern's start without one). Nothing while
+    /// a clock is followed: it places the transport.
     pub fn seek_pattern(&mut self, library: &Library, tick: u32) {
+        if self.is_following() {
+            return;
+        }
         self.pattern_seek = Some(Seek { number: 0, tick });
         self.start_pass(library, 0);
     }
@@ -590,7 +583,7 @@ impl Controller {
         }
         let varied = self.varied_next.take();
         if let Some(number) = self.pending_pass().or_else(|| self.stale_next_pass()).or(varied)
-            && let Some(pass) = self.build(library, number)
+            && let Some(pass) = self.build_of(library, number, self.mode)
         {
             lock(&self.link.inbox).next = Some(pass);
         }

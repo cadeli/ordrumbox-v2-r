@@ -1,7 +1,7 @@
 //! The audio-callback side of playback.
 
 use super::link::{Command, Inbox, Link, Scope, Snapshot, try_lock};
-use crate::engine::{Engine, HostMix, HostTransport, host_pass};
+use crate::engine::{Engine, HostMix, HostTransport};
 use crate::midi::BlockNote;
 use crate::midi_clock::BlockClock;
 use std::sync::Arc;
@@ -84,7 +84,7 @@ impl AudioSide {
     /// in the pass playing. True when it is in another pass (or none plays).
     pub(super) fn follow(&mut self, host: HostTransport) -> bool {
         if host.rolling() {
-            return !self.engine.follow(host.beat);
+            return !self.engine.follow(host.beat, self.block_frames);
         }
         if self.engine.is_playing() {
             self.engine.stop();
@@ -160,8 +160,7 @@ pub(super) fn take(engine: &mut Engine, inbox: &mut Inbox, host: Option<HostTran
         engine.set_keymap(keymap);
     }
     if let Some(host) = host.filter(|host| host.rolling() && !engine.is_playing())
-        && let Some(cue) =
-            inbox.cue.take_if(|cue| host_pass(host.beat, cue.ticks).is_some_and(|(n, _)| n == cue.number))
+        && let Some(cue) = inbox.cue.take_if(|cue| cue.holds_beat(host.beat))
     {
         // Moved, not dropped: the controller keeps its own reference.
         engine.play(cue);

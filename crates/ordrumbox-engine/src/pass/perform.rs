@@ -146,6 +146,7 @@ mod tests {
     use crate::pass::tests::context;
     use crate::pass::{SynthStart, build_pass};
     use crate::synth_preset::SynthPresets;
+    use ordrumbox_core::midi_keys::DRUM_CHANNEL;
     use ordrumbox_core::steps::TICK;
     use ordrumbox_core::{Library, Move, Rng, Scales};
     use ordrumbox_dsp::SampleBuffer;
@@ -186,6 +187,21 @@ mod tests {
         let pass = pass_with(&LoopVariation::new());
         assert_eq!((events_of(&pass, 0), events_of(&pass, 1)), (4, 4));
         assert!(pass.lfos.is_empty());
+    }
+
+    #[test]
+    fn an_octave_moves_the_midi_key_of_a_melodic_channel_only() {
+        // More lines than melodic channels: the last one is a key of the drum channel.
+        let tracks: Vec<String> = (0..15).map(|t| format!(r#"{{"name":"LINE{t}","notes":[{{}}]}}"#)).collect();
+        let text = format!(r#"{{"patterns":[{{"name":"p","tracks":[{}]}}]}}"#, tracks.join(","));
+        let mut variation = LoopVariation::new();
+        variation.push(Move::transpose(0, 0..TICK, 12));
+        variation.push(Move::transpose(14, 0..TICK, 12));
+        let note_of = |pass: &Pass, t: usize| pass.events.iter().find(|e| e.sound.track() == t).and_then(|e| e.note);
+        let (plain, moved) = (pass_of(&text, &LoopVariation::new()), pass_of(&text, &variation));
+        assert_eq!(note_of(&plain, 14).map(|n| n.channel), Some(DRUM_CHANNEL));
+        assert_eq!(note_of(&moved, 14), note_of(&plain, 14), "the key is the track's own");
+        assert_eq!(note_of(&moved, 0).map(|n| n.key), note_of(&plain, 0).map(|n| n.key + 12));
     }
 
     #[test]

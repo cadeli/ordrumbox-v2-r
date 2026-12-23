@@ -154,6 +154,7 @@ impl Engine {
                     Some(next) if next.number == self.pass_number => self.load(next, 0),
                     _ => {
                         // Next pass late: play this one again rather than stop.
+                        self.transport_tick += u64::from(pass.ticks);
                         self.frame = 0;
                         self.cursor = 0;
                         self.clock_out.restart();

@@ -14,7 +14,9 @@
 //!
 //! Closing the port (another port chosen, the app leaving) first sends the
 //! note-offs still waiting and "All Notes Off" on every channel: no note is
-//! left held on the instrument.
+//! left held on the instrument. The same is sent, the port kept open, when the
+//! sound output that played them goes ([`Queue::release`]); a machine that
+//! takes the clock is stopped too.
 
 use ordrumbox_core::midi_bytes::{CHANNEL_MASK, CONTROL_CHANGE, DATA_MASK, NOTE_OFF, NOTE_ON, kind_of, status};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -23,8 +25,8 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use midir::{MidiOutput, MidiOutputConnection};
-use ordrumbox_engine::AudioSide;
 use ordrumbox_engine::midi::{MidiNote, midi_velocity};
+use ordrumbox_engine::{AudioSide, ClockMessage};
 use ordrumbox_ui::MidiPort;
 
 use crate::midi::CLIENT_NAME;
@@ -73,12 +75,20 @@ pub struct Queue {
     is_open: AtomicBool,
     /// The clock goes to it too.
     sends_clock: AtomicBool,
+    /// What is playing on the instrument is to end ([`Self::release`]).
+    is_released: AtomicBool,
 }
 
 impl Queue {
     /// Send the clock through the output, or not.
     pub fn set_clock(&self, on: bool) {
         self.sends_clock.store(on, Ordering::Relaxed);
+    }
+
+    /// End what the output plays: the sound output that sent it is gone, and
+    /// sends no note-off or Stop any more.
+    pub fn release(&self) {
+        self.is_released.store(true, Ordering::Relaxed);
     }
 
     /// Queue `message` (audio callback); false when the ring is full and it is lost (counted).
@@ -194,17 +204,31 @@ pub fn open(choice: &MidiPort, queue: Arc<Queue>) -> Result<Option<Output>, Stri
 /// The thread: messages from the ring, each sent when its time comes; when
 /// stopped, the held notes released.
 fn run(mut connection: MidiOutputConnection, queue: &Queue, stop: &AtomicBool, error: &Mutex<Option<String>>) {
-    let result = send_until_stopped(&mut connection, queue, stop).and_then(|waiting| {
-        let queued = std::iter::from_fn(|| queue.pop());
-        release(&waiting, queued).iter().try_for_each(|bytes| connection.send(bytes))
-    });
+    let result = send_until_stopped(&mut connection, queue, stop)
+        .and_then(|waiting| release_all(&waiting, queue, |bytes| connection.send(bytes)));
     if let Err(e) = result {
         *error.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(format!("MIDI out: {e}"));
         queue.is_open.store(false, Ordering::Relaxed);
     }
 }
 
-/// The messages that release the notes held when the port closes: the
+/// Send what ends all that plays through the output ([`release`]), what
+/// `queue` holds taken out of it; the Stop of the clock too when it is sent.
+fn release_all<E>(
+    waiting: &[(Instant, Timed)],
+    queue: &Queue,
+    mut send: impl FnMut(&[u8]) -> Result<(), E>,
+) -> Result<(), E> {
+    let queued = std::iter::from_fn(|| queue.pop());
+    release(waiting, queued).iter().try_for_each(|bytes| send(bytes))?;
+    if queue.sends_clock.load(Ordering::Relaxed) {
+        let (bytes, len) = ClockMessage::Stop.bytes();
+        send(&bytes[..len])?;
+    }
+    Ok(())
+}
+
+/// The messages that release the notes held: the
 /// note-offs of `waiting` and of `queued` (what the ring still holds), then
 /// "All Notes Off" on every channel.
 fn release(waiting: &[(Instant, Timed)], queued: impl Iterator<Item = Timed>) -> Vec<[u8; 3]> {
@@ -222,7 +246,13 @@ fn send_until_stopped(
     stop: &AtomicBool,
 ) -> Result<Vec<(Instant, Timed)>, midir::SendError> {
     let mut waiting: Vec<(Instant, Timed)> = Vec::with_capacity(RING);
+    // Asked for while no port was open: not about this one.
+    queue.is_released.store(false, Ordering::Relaxed);
     while !stop.load(Ordering::Relaxed) {
+        if queue.is_released.swap(false, Ordering::Relaxed) {
+            release_all(&waiting, queue, |bytes| connection.send(bytes))?;
+            waiting.clear();
+        }
         let now = Instant::now();
         while let Some(message) = queue.pop() {
             waiting.push((now + Duration::from_micros(u64::from(message.micros)), message));
@@ -273,8 +303,6 @@ pub fn send_block(audio: &mut AudioSide, queue: &Queue, offset: usize, rate: u32
 
 #[cfg(test)]
 mod tests {
-    use ordrumbox_engine::ClockMessage;
-
     use super::*;
 
     #[test]
@@ -288,6 +316,26 @@ mod tests {
         assert_eq!(&sent[..2], [[0x82, 60, 0], [0x89, 36, 0]], "the note-offs only");
         let all_off: Vec<[u8; 3]> = (0..16).map(|channel| [0xB0 | channel, 123, 0]).collect();
         assert_eq!(&sent[2..], all_off);
+    }
+
+    #[test]
+    fn a_release_ends_the_notes_and_stops_the_machine_that_takes_the_clock() {
+        let queue = Queue::default();
+        let sent = || {
+            assert!(queue.push(Timed { micros: 0, bytes: [0x89, 36, 0], len: 3 }));
+            let mut sent: Vec<Vec<u8>> = Vec::new();
+            release_all(&[], &queue, |bytes| -> Result<(), ()> {
+                sent.push(bytes.to_vec());
+                Ok(())
+            })
+            .unwrap();
+            assert_eq!(queue.pop(), None, "nothing is left to play");
+            sent
+        };
+        let without_clock = sent();
+        assert_eq!((without_clock.len(), &without_clock[0][..]), (17, &[0x89, 36, 0][..]));
+        queue.set_clock(true);
+        assert_eq!(sent().last().map(Vec::as_slice), Some(&[0xFC][..]), "Stop");
     }
 
     #[test]

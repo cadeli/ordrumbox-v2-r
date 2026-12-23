@@ -6,6 +6,7 @@ use std::sync::Arc;
 use ordrumbox_core::pattern_engine::pattern_pass_ticks;
 use ordrumbox_core::{Library, Pattern, Scales};
 
+use super::pass_start::PassStart;
 use super::{Controller, Mode, SoundKey, pattern_span, song_span};
 use crate::assign::{TrackSound, assign_track};
 use crate::kit::SampleBank;
@@ -81,11 +82,11 @@ impl Controller {
     }
 
     /// Pass `number` of pattern `p`: built whole, then cut to the ticks a loop or a seek keeps.
-    fn build_pattern_pass(&mut self, library: &Library, number: u64, p: usize) -> Option<Pass> {
+    fn build_pattern_pass(&mut self, library: &Library, number: u64, p: usize, first_tick: u64) -> Option<Pass> {
         let pattern = library.patterns.get(p)?;
         self.pass_patterns.push_back((number, p));
         let sounds = self.sounds(library, p);
-        let context = self.sources.context(&sounds, self.first_tick(number));
+        let context = self.sources.context(&sounds, first_tick);
         let bpm = self.bpm_of(library, Mode::Pattern(p));
         let own_loop = self.pattern_loop.filter(|l| l.pattern() == p);
         let (first, end) = pattern_span(number, pattern_pass_ticks(pattern), own_loop, self.pattern_seek);
@@ -125,12 +126,26 @@ impl Controller {
         Some(pass)
     }
 
-    /// Pass `number` of `mode`.
+    /// Pass `number`, which playback starts with, built afresh; `None` when there is nothing to play.
+    pub(super) fn build_opening(&mut self, library: &Library, number: u64) -> Option<Arc<Pass>> {
+        self.forget_built_passes();
+        let start = self.opening_start(library, number);
+        self.build_at(library, number, self.mode, start)
+    }
+
+    /// Pass `number` of `mode`, playback going on; `None` when there is nothing to play.
     pub(super) fn build_of(&mut self, library: &Library, number: u64, mode: Mode) -> Option<Arc<Pass>> {
+        let start = self.next_start(library, mode, number);
+        self.build_at(library, number, mode, start)
+    }
+
+    /// Pass `number` of `mode`, from `start`.
+    fn build_at(&mut self, library: &Library, number: u64, mode: Mode, start: PassStart) -> Option<Arc<Pass>> {
         let mut pass = match mode {
-            Mode::Pattern(p) => self.build_pattern_pass(library, number, p)?,
+            Mode::Pattern(p) => self.build_pattern_pass(library, number, p, start.first_tick)?,
             Mode::Song(song_index) => self.build_song_pass(library, number, song_index)?,
         };
+        pass.transport_tick = start.transport_tick;
         if self.metronome {
             // The beats of a song count from its start, a pattern's from its own.
             let grid_tick = match mode {

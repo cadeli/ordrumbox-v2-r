@@ -2,7 +2,7 @@
 //! pulses, starts and stops of the input; the audio callback asks it where
 //! the transport is and renders to it ([`AudioSide::render_synced`]). Both
 //! hold the same [`Clock`]. The callback only `try_lock`s: a pulse being
-//! written is a block that keeps the last transport.
+//! written is a block that goes on from the last transport.
 //!
 //! [`AudioSide::render_synced`]: ordrumbox_engine::AudioSide::render_synced
 

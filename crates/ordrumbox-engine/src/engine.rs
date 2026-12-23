@@ -59,9 +59,6 @@ pub const LIVE_NOTES_CAPACITY: usize = 256;
 /// would need hundreds of notes on one frame range to fill it.
 pub const NOTES_OUT_CAPACITY: usize = 1024;
 
-/// Frames the transport may drift from the host's position before it seeks.
-pub const SEEK_TOLERANCE_FRAMES: u64 = 32;
-
 /// Where a note sent and not ended is kept in [`Engine`]'s held notes; `None` out of the MIDI range.
 fn held_index(note: MidiNote) -> Option<usize> {
     let (channel, key) = (usize::from(note.channel), usize::from(note.key));
@@ -206,6 +203,8 @@ pub struct Engine {
     next: Option<Arc<Pass>>,
     /// Index of the pass being played (`current` is replayed when the next is late).
     pass_number: u64,
+    /// The tick of the transport followed `current` started at.
+    transport_tick: u64,
     frame: u64,
     /// Next event of `current` to start.
     cursor: usize,
@@ -273,6 +272,7 @@ impl Engine {
             current: None,
             next: None,
             pass_number: 0,
+            transport_tick: 0,
             frame: 0,
             cursor: 0,
             clock: 0,
@@ -579,31 +579,6 @@ impl Engine {
         self.current.is_some()
     }
 
-    /// Keep the transport on host beat `beat`: a drift of more than
-    /// [`SEEK_TOLERANCE_FRAMES`] inside the playing pass moves playback
-    /// there. False when stopped or when the host is in another pass (the
-    /// controller posts that one).
-    pub fn follow(&mut self, beat: f64) -> bool {
-        let Some(pass) = &self.current else { return false };
-        let Some((mut number, fraction)) = host_pass(beat, pass.ticks) else { return false };
-        let mut frame = (fraction * pass.frames as f64).round() as u64;
-        if frame >= pass.frames {
-            number += 1;
-            frame = 0;
-        }
-        let at = |n: u64, f: u64| u128::from(n) * u128::from(pass.frames) + u128::from(f);
-        if at(self.pass_number, self.frame).abs_diff(at(number, frame)) <= u128::from(SEEK_TOLERANCE_FRAMES) {
-            return true;
-        }
-        if number != self.pass_number {
-            return false;
-        }
-        self.cursor = pass.events.partition_point(|e| e.frame < frame);
-        self.frame = frame;
-        self.clock_out.seek(pass, frame);
-        true
-    }
-
     /// Where playback is: the pass and its frame; `None` when stopped.
     #[must_use]
     pub fn position(&self) -> Option<Position> {
@@ -653,6 +628,7 @@ impl Engine {
             };
         }
         self.returns.follow_tempo(pass.frames, pass.ticks);
+        self.transport_tick = pass.transport_tick;
         self.frame = frame;
         self.cursor = pass.events.partition_point(|e| e.frame < frame);
         self.clock_out.seek(&pass, frame);
@@ -662,10 +638,12 @@ impl Engine {
 }
 
 mod clock_out;
+mod follow;
 mod host;
 mod render;
 mod returns;
 #[cfg(test)]
 mod tests;
 
-pub use host::{EVERY_TRACK, HOST_TRACKS, HostMix, HostTrack, HostTransport, host_muted, host_pass};
+pub use follow::SEEK_TOLERANCE_FRAMES;
+pub use host::{EVERY_TRACK, HOST_TRACKS, HostMix, HostTrack, HostTransport, host_muted};

@@ -1,5 +1,6 @@
 use super::link::Snapshot;
 use super::*;
+use crate::ClockMessage;
 use crate::engine::HostTransport;
 use ordrumbox_core::Library;
 use ordrumbox_core::steps::TICK;
@@ -463,4 +464,28 @@ fn a_sample_tried_is_heard_on_its_track_until_it_is_let_go() {
     controller.try_sample(&library, None);
     let sounds = controller.sounds(&library, 0);
     assert_eq!(sounds, [TrackSound::Sample(0)]);
+}
+
+#[test]
+fn a_start_from_the_top_after_one_at_the_cursor_sends_start() {
+    let (library, _) =
+        Library::parse(r#"{"patterns":[{"name":"p","tracks":[{"name":"KICK","notes":[{}]}]}]}"#).unwrap();
+    let (mut controller, mut audio) = controller();
+    audio.set_clock_out(true);
+    let (mut l, mut r) = buffers();
+    let mut first_messages = |controller: &mut Controller| {
+        controller.update(&library);
+        audio.render(&mut l, &mut r);
+        let mut sent = Vec::new();
+        audio.take_clock(|event| sent.push(event.message));
+        sent.retain(|message| !matches!(message, ClockMessage::Pulse | ClockMessage::Stop));
+        sent
+    };
+    controller.play(&library, Mode::Pattern(0));
+    controller.seek_pattern(&library, 2 * TICK);
+    assert_eq!(first_messages(&mut controller), [ClockMessage::Position(8), ClockMessage::Continue]);
+    // Home, in the first round.
+    controller.jump(&library, 0);
+    assert_eq!(first_messages(&mut controller), [ClockMessage::Start]);
+    assert!(controller.tick().is_some_and(|tick| tick < u64::from(TICK)), "the LFOs start again too");
 }

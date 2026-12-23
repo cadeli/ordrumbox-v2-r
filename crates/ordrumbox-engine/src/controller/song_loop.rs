@@ -23,6 +23,12 @@ impl SongLoop {
     fn round_start(self) -> u64 {
         self.end.div_ceil(u64::from(SONG_PASS_TICKS))
     }
+
+    /// The passes in a round: the measures it touches.
+    fn parts(self) -> u64 {
+        let measure = u64::from(SONG_PASS_TICKS);
+        (self.end - 1) / measure - self.first / measure + 1
+    }
 }
 
 /// The pass that plays tick `tick` of a song with `song_loop`; past the
@@ -57,10 +63,37 @@ pub fn song_span(number: u64, song_loop: Option<SongLoop>) -> (u64, u32) {
         return span(end_measure * measure, end);
     }
     let first_measure = first / measure;
-    let parts = (end - 1) / measure - first_measure + 1;
-    let part = (number - song_loop.round_start()) % parts;
+    let part = (number - song_loop.round_start()) % song_loop.parts();
     let from = if part == 0 { first } else { (first_measure + part) * measure };
     span(from, ((first_measure + part + 1) * measure).min(end))
+}
+
+/// The tick of the transport followed at which pass `number` of a song with
+/// `song_loop` starts: the song's own up to the loop's end, then on through its rounds.
+#[must_use]
+pub(super) fn song_transport_tick(number: u64, song_loop: Option<SongLoop>) -> u64 {
+    let from = song_span(number, song_loop).0;
+    match song_loop {
+        Some(song_loop) if number >= song_loop.round_start() => {
+            let round = (number - song_loop.round_start()) / song_loop.parts();
+            song_loop.end + round * (song_loop.end - song_loop.first) + (from - song_loop.first)
+        }
+        _ => from,
+    }
+}
+
+/// The pass that plays tick `tick` of the transport followed, for a song with `song_loop`.
+#[must_use]
+pub(super) fn song_pass_at_transport(tick: u64, song_loop: Option<SongLoop>) -> u64 {
+    let measure = u64::from(SONG_PASS_TICKS);
+    match song_loop {
+        Some(song_loop) if tick >= song_loop.end => {
+            let (past, length) = (tick - song_loop.end, song_loop.end - song_loop.first);
+            let part = (song_loop.first + past % length) / measure - song_loop.first / measure;
+            song_loop.round_start() + past / length * song_loop.parts() + part
+        }
+        _ => tick / measure,
+    }
 }
 
 #[cfg(test)]
@@ -84,6 +117,21 @@ mod tests {
         }
         let song_loop = SongLoop::new(M, 3 * M);
         assert_eq!(song_span(song_pass_at(6 * M, song_loop), song_loop), (M, SONG_PASS_TICKS), "past it: its start");
+    }
+
+    #[test]
+    fn a_followed_transport_goes_on_through_the_rounds_of_a_loop() {
+        let q = M / 4;
+        for song_loop in [None, SongLoop::new(M, 3 * M), SongLoop::new(M + q, 2 * M + q), SongLoop::new(q, 2 * q)] {
+            let mut tick = 0;
+            for number in 0..12 {
+                let ticks = u64::from(song_span(number, song_loop).1);
+                assert_eq!(song_transport_tick(number, song_loop), tick, "pass {number} of {song_loop:?}");
+                assert_eq!(song_pass_at_transport(tick, song_loop), number);
+                assert_eq!(song_pass_at_transport(tick + ticks - 1, song_loop), number);
+                tick += ticks;
+            }
+        }
     }
 
     #[test]
