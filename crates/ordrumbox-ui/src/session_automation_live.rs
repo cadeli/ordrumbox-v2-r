@@ -56,9 +56,9 @@ impl MixerMove {
 pub(super) struct LiveAutomation {
     /// Play > Record automation: the mixer writes the lanes while the song plays.
     is_recording: bool,
-    /// The lanes taken back, of the song `song`: an instrument and its control.
+    /// The lanes taken back, of the song whose id is `song`: an instrument and its control.
     overridden: Vec<(String, AutomationTarget)>,
-    song: usize,
+    song: String,
     /// What is held while recording: a fader or a knob, or a player of the
     /// stage, which moves two at once.
     writing: Vec<Writing>,
@@ -92,7 +92,7 @@ impl Session {
     /// The lanes of the selected song taken back from.
     pub(super) fn overridden_lanes(&self) -> &[(String, AutomationTarget)] {
         let live = &self.automation_live;
-        if live.song == self.editor.selected_song() { &live.overridden } else { &[] }
+        if self.song().is_some_and(|song| song.id == live.song) { &live.overridden } else { &[] }
     }
 
     /// Whether the lane of `name`'s `target` is taken back in the selected song.
@@ -155,10 +155,15 @@ impl Session {
         items.extend(marks);
     }
 
+    /// The lanes taken back play again: the library is another one.
+    pub(super) fn forget_taken_back(&mut self) {
+        self.automation_live.overridden.clear();
+    }
+
     /// The live state made the selected song's: the lanes taken back from
     /// another song are forgotten, not kept for when it is selected again.
     fn follow_selected_song(&mut self) {
-        let song = self.editor.selected_song();
+        let song = self.song().map(|song| song.id.clone()).unwrap_or_default();
         let live = &mut self.automation_live;
         if live.song != song {
             (live.song, live.overridden) = (song, Vec::new());

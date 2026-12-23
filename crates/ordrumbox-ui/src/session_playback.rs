@@ -44,6 +44,8 @@ pub(super) struct Playback {
     offers: Offers,
     /// Editor revision the playing pass was built from.
     played_revision: u64,
+    /// The id of the song played last: songs change places in the library.
+    played_song: Option<String>,
     upcoming_loop: Option<UpcomingLoop>,
     /// Perform mode's triggers armed, and posted with their loop.
     perform: PerformQueue,
@@ -192,6 +194,7 @@ impl Playback {
         self.plan_first(editor, mode, first);
         let Some(controller) = &mut self.controller else { return };
         self.upcoming_loop = None;
+        self.played_song = song_id(editor, mode);
         controller.play_from(editor.library(), mode, first);
         self.played_revision = editor.revision();
     }
@@ -201,6 +204,7 @@ impl Playback {
         self.plan_first(editor, mode, 0);
         let Some(controller) = &mut self.controller else { return };
         self.upcoming_loop = None;
+        self.played_song = song_id(editor, mode);
         controller.play(editor.library(), mode);
         self.played_revision = editor.revision();
     }
@@ -237,6 +241,17 @@ impl Playback {
     /// The tick of its pattern the pass playing is at.
     pub(super) fn pattern_tick(&self) -> Option<u32> {
         self.controller.as_ref().and_then(Controller::pattern_tick)
+    }
+
+    /// Where the pass playing is in its pattern, in ticks with their
+    /// fraction, and the tick it ends at.
+    pub(super) fn pattern_place(&self) -> Option<(f64, u32)> {
+        self.controller.as_ref().and_then(Controller::pattern_place)
+    }
+
+    /// The pattern of the pass playing (`None` in song mode, or stopped).
+    pub(super) fn playing_pattern(&self) -> Option<usize> {
+        self.controller.as_ref().and_then(Controller::playing_pattern)
     }
 
     /// The metronome on or off.
@@ -365,6 +380,27 @@ impl Playback {
         }
     }
 
+    /// The songs changed otherwise than by [`Self::remove_song`] (an undo,
+    /// another library): the song playing stays the same one, or stops when
+    /// it left. Whether it stopped.
+    pub(super) fn follow_song(&mut self, editor: &Editor) -> bool {
+        let Some(controller) = self.controller.as_mut().filter(|c| matches!(c.mode(), Mode::Song(_))) else {
+            return false;
+        };
+        let id = self.played_song.as_deref();
+        match editor.library().songs.iter().position(|song| Some(song.id.as_str()) == id) {
+            Some(s) => {
+                controller.follow_song(s);
+                false
+            }
+            None => {
+                let was_playing = controller.is_playing();
+                self.stop();
+                was_playing
+            }
+        }
+    }
+
     /// The library was edited since the passes were built: the loop ahead,
     /// generated before the edit, is generated again, and the passes rebuilt.
     fn follow_edit(&mut self, editor: &mut Editor) {
@@ -405,8 +441,18 @@ impl Playback {
         if let Some(mut started) = self.upcoming_loop.take_if(|u| position.is_some_and(|at| at.pass >= u.pass)) {
             editor.swap_tracks(started.pattern_index, &mut started.tracks);
         }
-        let mut upcoming = None;
-        if let (Some(pass), Mode::Pattern(p)) = (pending, controller.mode())
+        // The loop ahead is asked for again when the pass playing was built
+        // again (a trigger, the loop, the metronome): its lines are kept, for
+        // what is heard to be what the grid then shows.
+        let mut upcoming = self.upcoming_loop.take_if(|u| Some(u.pass) == pending);
+        if let Some(ahead) = &mut upcoming {
+            if controller.mode() == Mode::Pattern(ahead.pattern_index) {
+                editor.swap_tracks(ahead.pattern_index, &mut ahead.tracks);
+            } else {
+                upcoming = None;
+            }
+        }
+        if let (None, Some(pass), Mode::Pattern(p)) = (&upcoming, pending, controller.mode())
             && let Some(playing) = editor.library().patterns.get(p).map(|pattern| pattern.tracks.clone())
             && auto_loop(editor, p, pass)
         {
@@ -446,4 +492,10 @@ impl Playback {
         }
         self.played_revision = editor.revision();
     }
+}
+
+/// The id of the song `mode` plays.
+fn song_id(editor: &Editor, mode: Mode) -> Option<String> {
+    let Mode::Song(s) = mode else { return None };
+    editor.library().songs.get(s).map(|song| song.id.clone())
 }

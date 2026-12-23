@@ -17,6 +17,22 @@ impl SongLoop {
     pub fn new(first: u64, end: u64) -> Option<Self> {
         (first < end).then_some(Self { first, end })
     }
+
+    /// The first pass that goes round the loop: the ones before it play the
+    /// song up to the loop's end.
+    fn round_start(self) -> u64 {
+        self.end.div_ceil(u64::from(SONG_PASS_TICKS))
+    }
+}
+
+/// The pass that plays tick `tick` of a song with `song_loop`; past the
+/// loop's end, the first one that goes round it.
+#[must_use]
+pub fn song_pass_at(tick: u64, song_loop: Option<SongLoop>) -> u64 {
+    match song_loop {
+        Some(song_loop) if tick >= song_loop.end => song_loop.round_start(),
+        _ => tick / u64::from(SONG_PASS_TICKS),
+    }
 }
 
 /// The ticks `(first_tick, ticks)` pass `number` plays of a song with `song_loop`.
@@ -28,7 +44,8 @@ impl SongLoop {
 pub fn song_span(number: u64, song_loop: Option<SongLoop>) -> (u64, u32) {
     let measure = u64::from(SONG_PASS_TICKS);
     let whole = |m: u64| (m * measure, SONG_PASS_TICKS);
-    let Some(SongLoop { first, end }) = song_loop else { return whole(number) };
+    let Some(song_loop) = song_loop else { return whole(number) };
+    let SongLoop { first, end } = song_loop;
     let span = |from: u64, to: u64| (from, u32::try_from(to - from).unwrap_or(SONG_PASS_TICKS));
     // Passes before the measure the loop ends in, whole.
     let end_measure = end / measure;
@@ -39,10 +56,9 @@ pub fn song_span(number: u64, song_loop: Option<SongLoop>) -> (u64, u32) {
     if cut && number == end_measure {
         return span(end_measure * measure, end);
     }
-    let round_start = end_measure + u64::from(cut);
     let first_measure = first / measure;
     let parts = (end - 1) / measure - first_measure + 1;
-    let part = (number - round_start) % parts;
+    let part = (number - song_loop.round_start()) % parts;
     let from = if part == 0 { first } else { (first_measure + part) * measure };
     span(from, ((first_measure + part + 1) * measure).min(end))
 }
@@ -55,6 +71,19 @@ mod tests {
 
     fn spans(song_loop: Option<SongLoop>, numbers: std::ops::Range<u64>) -> Vec<(u64, u64)> {
         numbers.map(|n| song_span(n, song_loop)).map(|(from, ticks)| (from, from + u64::from(ticks))).collect()
+    }
+
+    #[test]
+    fn a_tick_is_in_the_pass_that_plays_it() {
+        let q = M / 4;
+        for song_loop in [None, SongLoop::new(M, 3 * M), SongLoop::new(M + q, 2 * M + q)] {
+            for tick in [0, q, M + q, 2 * M] {
+                let (from, ticks) = song_span(song_pass_at(tick, song_loop), song_loop);
+                assert!((from..from + u64::from(ticks)).contains(&tick), "{tick} in {song_loop:?}: {from}, {ticks}");
+            }
+        }
+        let song_loop = SongLoop::new(M, 3 * M);
+        assert_eq!(song_span(song_pass_at(6 * M, song_loop), song_loop), (M, SONG_PASS_TICKS), "past it: its start");
     }
 
     #[test]

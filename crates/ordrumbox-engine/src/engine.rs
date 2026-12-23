@@ -197,6 +197,11 @@ impl Channel {
 pub struct Engine {
     sample_rate: f32,
     bank: Arc<SampleBank>,
+    /// The bank before, while voices of a sample it had and `bank` has not
+    /// fade out ([`Self::set_bank`]).
+    old_bank: Option<Arc<SampleBank>>,
+    /// Which of `voices` play a sample of `old_bank`.
+    is_of_old_bank: [bool; MAX_VOICES],
     current: Option<Arc<Pass>>,
     next: Option<Arc<Pass>>,
     /// Index of the pass being played (`current` is replayed when the next is late).
@@ -263,6 +268,8 @@ impl Engine {
         Self {
             sample_rate,
             bank,
+            old_bank: None,
+            is_of_old_bank: [false; MAX_VOICES],
             current: None,
             next: None,
             pass_number: 0,
@@ -306,11 +313,36 @@ impl Engine {
         self.sample_rate
     }
 
-    /// Replace the sample bank. Voices playing an index the new bank lacks stop.
-    /// The caller keeps a reference to the old bank (dropping the last one
-    /// here would free memory on the audio thread).
+    /// Replace the sample bank. Voices whose sample is not the same in the
+    /// new bank are released, and fade out from the old one. The caller keeps
+    /// a reference to the old bank while this one does (dropping the last
+    /// one here would free memory on the audio thread).
     pub fn set_bank(&mut self, bank: Arc<SampleBank>) {
-        self.bank = bank;
+        let old = std::mem::replace(&mut self.bank, bank);
+        let mut is_old_heard = false;
+        for (voice, is_of_old) in self.voices.iter_mut().zip(&mut self.is_of_old_bank).filter(|(v, _)| v.is_active()) {
+            if *is_of_old {
+                // Its bank is two banks back: its fade, 15 ms, is cut.
+                voice.silence();
+                continue;
+            }
+            let buffer = |bank: &SampleBank| bank.get(voice.sample()).map(|s| Arc::as_ptr(&s.buffer));
+            if buffer(&old) != buffer(&self.bank) {
+                voice.release(self.sample_rate);
+                *is_of_old = true;
+                is_old_heard = true;
+            }
+        }
+        self.old_bank = is_old_heard.then_some(old);
+    }
+
+    /// Let the bank before go once no voice fades out from it.
+    fn forget_old_bank(&mut self) {
+        let is_heard =
+            || self.voices.iter().zip(&self.is_of_old_bank).any(|(v, is_of_old)| *is_of_old && v.is_active());
+        if self.old_bank.is_some() && !is_heard() {
+            self.old_bank = None;
+        }
     }
 
     /// Master bus settings (reached through a 20 ms ramp).
@@ -366,7 +398,7 @@ impl Engine {
     /// Start playing `pass` from its first frame; its strip settings apply at once.
     pub fn play(&mut self, pass: Arc<Pass>) {
         self.pass_number = pass.number;
-        self.load(pass);
+        self.load(pass, 0);
         self.next = None;
         if let Some(pass) = &self.current {
             self.clock_out.started(self.clock, pass);
@@ -489,21 +521,14 @@ impl Engine {
     }
 
     /// Swap the playing pass for `pass`, a rebuild of the same index (the
-    /// pattern was edited): playback goes on from the same frame with the new
-    /// events still ahead; the queued pass, built from the old pattern, is
+    /// pattern was edited): playback goes on from the same place of the
+    /// pattern with the new events still ahead; the queued pass, built from the old pattern, is
     /// dropped so the next one is requested again.
     pub fn replace(&mut self, pass: Arc<Pass>) {
-        if self.current.as_ref().is_none_or(|c| c.number != pass.number) || pass.number != self.pass_number {
-            return;
-        }
-        let frame = self.frame;
+        let Some(current) = self.current.as_ref().filter(|_| pass.number == self.pass_number) else { return };
+        let frame = pass.frame_going_on(current, self.frame);
         self.next = None;
-        self.load(pass);
-        self.frame = frame;
-        if let Some(current) = &self.current {
-            self.cursor = current.events.partition_point(|e| e.frame < frame);
-            self.clock_out.seek(current, frame);
-        }
+        self.load(pass, frame);
     }
 
     /// Pass to play after the current one, if it is the next index.
@@ -615,7 +640,9 @@ impl Engine {
         }
     }
 
-    fn load(&mut self, pass: Arc<Pass>) {
+    /// Play `pass` from its frame `frame`: its strips go to their settings
+    /// there, moved by its LFOs already.
+    fn load(&mut self, pass: Arc<Pass>, frame: u64) {
         self.take_strips(&pass);
         for lfo in pass.lfos.iter().filter(|l| l.track < MAX_TRACKS) {
             self.channels[lfo.track].lfo = LfoDriven {
@@ -626,10 +653,11 @@ impl Engine {
             };
         }
         self.returns.follow_tempo(pass.frames, pass.ticks);
-        self.frame = 0;
-        self.cursor = 0;
-        self.clock_out.restart();
+        self.frame = frame;
+        self.cursor = pass.events.partition_point(|e| e.frame < frame);
+        self.clock_out.seek(&pass, frame);
         self.current = Some(pass);
+        self.apply_lfos();
     }
 }
 

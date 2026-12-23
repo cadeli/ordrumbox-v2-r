@@ -8,6 +8,8 @@ use ordrumbox_core::steps::TICK;
 use ordrumbox_dsp::{SampleBuffer, SynthPatch, VoiceStart};
 use ordrumbox_test_support::peak;
 
+mod going_on;
+
 const RATE: f32 = 48_000.0;
 
 fn bank() -> Arc<SampleBank> {

@@ -24,6 +24,12 @@ impl PatternLoop {
     pub const fn pattern(&self) -> usize {
         self.pattern
     }
+
+    /// The tick it starts at.
+    #[must_use]
+    pub const fn first(&self) -> u32 {
+        self.first
+    }
 }
 
 /// A seek: pass `number` starts at tick `tick` of its pattern.

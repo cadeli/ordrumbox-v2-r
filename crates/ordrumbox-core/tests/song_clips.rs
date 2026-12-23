@@ -64,9 +64,9 @@ fn the_demo_song_plays_its_clips_in_turn() {
         (14592, &[("funkfill", 13, 0, 0, 384)]),
         (14975, &[("funkfill", 13, 0, 383, 384)]),
         (24959, &[("basrock", 23, 0, 383, 384)]),
-        // Measure 66 wraps to measure 0; the repetitions count on the unwrapped transport.
-        (25344, &[("rock", 0, 33, 0, 768)]),
-        (26112, &[("basrock", 1, 66, 0, 384)]),
+        // Measure 66 wraps to measure 0; the repetitions of a clip go on counting from round to round.
+        (25344, &[("rock", 0, 1, 0, 768)]),
+        (26112, &[("basrock", 1, 1, 0, 384)]),
     ];
     check_sources(&library, &library.songs[0], expected);
 }
@@ -101,10 +101,10 @@ fn overlapping_and_fractional_clips() {
         (1535, &[("rock", 2, 0, 383, 768)]),
         (1536, &[("rock", 2, 0, 384, 768)]),
         (1919, &[("rock", 2, 0, 767, 768)]),
-        // The loop of 5 measures wraps; the repetitions go on counting.
-        (1920, &[("rock", 0, 2, 384, 768)]),
-        (2304, &[("rock", 0, 3, 0, 768), ("disco", 1, 5, 0, 384)]),
-        (3840, &[("rock", 0, 5, 0, 768)]),
+        // The loop of 5 measures wraps: rock, cut in its second repetition, starts over.
+        (1920, &[("rock", 0, 2, 0, 768)]),
+        (2304, &[("rock", 0, 2, 384, 768), ("disco", 1, 2, 0, 384)]),
+        (3840, &[("rock", 0, 4, 0, 768)]),
     ];
     check_sources(&library, &songs[0], expected);
 }

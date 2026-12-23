@@ -391,17 +391,22 @@ fn a_pattern_built_in_the_grid_is_saved_reloaded_and_exported() {
 
 // ─── Auto mode ──────────────────────────────────────────────────────────────
 
-#[test]
-fn the_grid_shows_the_loop_being_heard_in_auto_mode() {
-    const LOOP_COUNT: usize = 8;
-    const STEP_FRAMES: usize = BEAT_FRAMES / 4;
-    // No variation: the passes play the lines as they are.
-    let (mut s, mut audio) = session(
+/// A kick in auto mode, its lines played as they are (no variation).
+fn playing_in_auto_mode() -> (Session, AudioSide) {
+    let (mut s, audio) = session(
         r#"{"patterns":[{"name":"p","bpm":120,"tracks":[
             {"name":"KICK","autoMode":true,"autoHitVariation":0,"autoNoteVariation":0}]}]}"#,
     );
     s.generators.rng = Rng::new(7);
     s.toggle_play();
+    (s, audio)
+}
+
+#[test]
+fn the_grid_shows_the_loop_being_heard_in_auto_mode() {
+    const LOOP_COUNT: usize = 8;
+    const STEP_FRAMES: usize = BEAT_FRAMES / 4;
+    let (mut s, mut audio) = playing_in_auto_mode();
     let mut shown = Vec::new();
     let heard = listen(&mut s, &mut audio, LOOP_COUNT * LOOP_FRAMES, |s, at| {
         // In the middle of each loop.
@@ -505,6 +510,8 @@ mod midi_in;
 mod perform;
 #[path = "session_scenarios/perform_hold.rs"]
 mod perform_hold;
+#[path = "session_scenarios/playing_on.rs"]
+mod playing_on;
 #[path = "session_scenarios/targets.rs"]
 mod targets;
 #[path = "session_scenarios/transport.rs"]

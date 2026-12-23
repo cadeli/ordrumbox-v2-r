@@ -35,6 +35,18 @@
 - **Header**: it fills the window's width, with the track editor shown or folded, and its VIEW card has the new views.
 
 ### Fixed
+- **A song playing** no longer stays on one measure after the window was busy for a while (an export); it goes on from
+  the measure it plays when its loop is cleared, set or moved, and stays the same song, or stops, when an undo changes the
+  songs. **NEW** stops the song that plays, a cursor past the song's end plays the measure it is shown on, and a song's
+  loop and the automation taken back by hand no longer pass to another song or project.
+- **A song's second round** plays as its first: a clip that ends inside its pattern starts over from the pattern's start,
+  not from where it was cut.
+- **A pattern playing** keeps its place when its tempo or its loop changes.
+- **Recording**: a note goes on the step heard when the pattern plays in a loop or from the play cursor, and in the
+  pattern heard while the one chosen waits for its turn.
+- **LFOs and automation**: the volume, the filter and the sends they move no longer jump for an instant at the start of
+  each loop or measure, nor at a note without a lock on a track that has some; the exports too.
+- **Kits**: a sound still ringing when a kit's samples change fades out, instead of going on in another sample.
 - **Song playing**: the pattern shown no longer changes under a note, a menu, a text or a window (**Quantize**,
   **Humanize**) you are on, which then applied to another pattern; the song is followed again once you let go or close it.
 - **Exports and samples picked in a dialog** are of the pattern, the song or the kit selected when the dialog opened,

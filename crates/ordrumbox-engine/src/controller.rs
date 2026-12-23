@@ -22,7 +22,7 @@ use crate::assign::{TrackSound, assign_track};
 use crate::engine::{Engine, HostMix, Position};
 use crate::kit::SampleBank;
 use crate::midi::{KeyMap, Target};
-use crate::pass::{HitsCache, Pass, build_keymap, keymap_targets};
+use crate::pass::{HitsCache, Pass, SONG_PASS_TICKS, build_keymap, keymap_targets};
 use crate::synth_preset::SynthPresets;
 use build::Sources;
 
@@ -45,7 +45,7 @@ use link::{Inbox, Link, Published, Scope, lock, release, release_but_newest};
 pub use pattern_loop::PatternLoop;
 use pattern_loop::{Seek, pattern_span};
 pub use song_loop::SongLoop;
-use song_loop::song_span;
+use song_loop::{song_pass_at, song_span};
 
 /// A clock tempo change smaller than this is not one (passes are not rebuilt).
 const TEMPO_EPSILON: f64 = 1e-6;
@@ -105,6 +105,10 @@ pub struct Controller {
     overridden: Vec<(String, AutomationTarget)>,
     /// The ticks a song plays in a loop.
     song_loop: Option<SongLoop>,
+    /// Added to a pass's number to find what it plays of the song
+    /// ([`song_span`]): a loop changed while the song plays moves what the
+    /// next numbers play, and the numbers only go up.
+    song_shift: i64,
     /// The ticks a pattern plays in a loop.
     pattern_loop: Option<PatternLoop>,
     /// Where the first pass after a seek starts in its pattern.
@@ -220,6 +224,7 @@ impl Controller {
             tempo: None,
             cue: None,
             song_loop: None,
+            song_shift: 0,
             pattern_loop: None,
             pattern_seek: None,
             overridden: Vec::new(),
@@ -267,7 +272,7 @@ impl Controller {
         if !self.playing || !matches!(self.mode, Mode::Pattern(_)) {
             return None;
         }
-        self.pattern_of(self.position()?.pass)
+        self.pattern_of(self.playing_pass()?.0.number)
     }
 
     /// The pattern pass `number` was last built from.
@@ -348,10 +353,15 @@ impl Controller {
     }
 
     /// The pass the engine plays and where it is in it. The latest build of
-    /// that pass: a rebuild replaced the earlier ones.
+    /// that pass: a rebuild replaced the earlier ones. The pass it was not
+    /// given in time is the one before, played again.
     fn playing_pass(&self) -> Option<(&Pass, Position)> {
         let position = self.position()?;
-        let pass = self.sent.iter().rev().find(|p| p.number == position.pass)?;
+        let mut newest_first = self.sent.iter().rev();
+        let given = newest_first.clone().find(|p| p.number == position.pass);
+        // Before a jump is taken, the position is not about the passes sent since.
+        let replayed = || newest_first.find(|p| p.number < position.pass).filter(|_| self.waiting_play().is_none());
+        let pass = given.or_else(replayed)?;
         Some((pass, position))
     }
 
@@ -364,15 +374,19 @@ impl Controller {
 
     /// The transport tick pass `number` starts at: after the previous pass.
     fn first_tick(&self, number: u64) -> u64 {
-        self.sent
-            .iter()
-            .rev()
-            .find_map(|p| match p.number {
-                n if n == number => Some(p.first_tick),
-                n if n + 1 == number => Some(p.first_tick + u64::from(p.ticks)),
-                _ => None,
-            })
-            .unwrap_or(0)
+        let near = self.sent.iter().rev().find_map(|p| match p.number {
+            n if n == number => Some(p.first_tick),
+            n if n + 1 == number => Some(p.first_tick + u64::from(p.ticks)),
+            _ => None,
+        });
+        // Passes were asked for and never built (the UI was late): the engine
+        // played the one before over again in their place.
+        let before_a_gap = || {
+            let is_since_jump = |p: &Pass| p.number < number && self.pattern_of(p.number).is_some();
+            let last = self.sent.iter().rev().find(|p| is_since_jump(p))?;
+            Some(last.first_tick + (number - last.number) * u64::from(last.ticks))
+        };
+        near.or_else(before_a_gap).unwrap_or(0)
     }
 
     /// Pass `number` of what plays; `None` when there is nothing to play.
@@ -392,12 +406,33 @@ impl Controller {
 
     /// The ticks of a song that play in a loop, or `None` to play on to the
     /// end. The pass playing is rebuilt, the next ones follow the loop: a
-    /// song that reaches its end goes back to its first tick.
+    /// song that reaches its end goes back to its first tick. A song playing
+    /// goes on from where it is, or from the loop's start when it is past
+    /// its end.
     pub fn set_song_loop(&mut self, library: &Library, region: Option<SongLoop>) {
-        if self.song_loop != region {
-            self.song_loop = region;
-            self.refresh(library);
+        if self.song_loop == region {
+            return;
         }
+        // Before the loop changes: where the song is, and in which pass.
+        let playing = self.song_tick(library, region.is_some()).zip(self.position());
+        self.song_loop = region;
+        if let Some((tick, at)) = playing
+            && self.waiting_play().is_none()
+        {
+            let plays = song_pass_at(tick, region);
+            // The numbers of passes are far below the range of an `i64`.
+            self.song_shift = plays.cast_signed() - at.pass.cast_signed();
+        }
+        self.refresh(library);
+    }
+
+    /// The transport tick a song playing is at; `is_wrapped`, in its first
+    /// round, where its loop is. `None` when no song plays.
+    fn song_tick(&self, library: &Library, is_wrapped: bool) -> Option<u64> {
+        let Mode::Song(s) = self.mode else { return None };
+        let tick = self.tick().filter(|_| self.playing)?;
+        let song = library.songs.get(s).filter(|_| is_wrapped);
+        Some(song.map_or(tick, |song| (song.measure_at_tick(tick) * f64::from(SONG_PASS_TICKS)).round() as u64))
     }
 
     /// The ticks of a pattern that play in a loop, or `None` to play it
@@ -423,6 +458,13 @@ impl Controller {
         let (pass, at) = self.playing_pass()?;
         let in_pass = u32::try_from(pass.tick_in(at.frame, at.frames)).unwrap_or(u32::MAX);
         Some(pass.offset_ticks + in_pass.min(pass.ticks.saturating_sub(1)))
+    }
+
+    /// [`Self::pattern_tick`] with its fraction, and the tick the pass ends at.
+    #[must_use]
+    pub fn pattern_place(&self) -> Option<(f64, u32)> {
+        let (pass, at) = self.playing_pass()?;
+        Some((pass.place_in(at.frame, at.frames), pass.offset_ticks + pass.ticks))
     }
 
     /// The lanes a control was taken back from (an instrument and its
@@ -506,10 +548,13 @@ impl Controller {
     /// the loop start of auto-mode tracks (a pass is a loop of the pattern).
     pub fn pending_pass(&self) -> Option<u64> {
         let wants = self.link.published.read().wants?;
-        // The pass after the last one posted: not one already sent, and not
-        // one the engine asked for before a jump it has not taken yet.
-        let follows = self.sent.back().is_none_or(|p| p.number + 1 == wants);
-        (self.playing && follows).then_some(wants)
+        let last = self.sent.back().map(|p| p.number);
+        // The pass after the last one posted, or, when this thread was late
+        // and the engine went on without it, a later one: not one already
+        // sent, and not one asked for before a jump the engine has not taken.
+        let is_next = last.is_none_or(|last| last + 1 == wants);
+        let is_wanted = is_next || (last != Some(wants) && self.waiting_play().is_none());
+        (self.playing && is_wanted).then_some(wants)
     }
 
     /// The next pass, already posted, when it was built from another

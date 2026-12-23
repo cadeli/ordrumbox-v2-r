@@ -74,6 +74,7 @@ impl Engine {
             self.frame += (until - offset) as u64;
             offset = until;
         }
+        self.forget_old_bank();
     }
 
     /// The strips' inputs through their strips into the bus (`out_left`,
@@ -150,7 +151,7 @@ impl Engine {
                 self.pass_number += 1;
                 match self.next.take() {
                     // `pass` is dropped here, never its last reference (the controller keeps one).
-                    Some(next) if next.number == self.pass_number => self.load(next),
+                    Some(next) if next.number == self.pass_number => self.load(next, 0),
                     _ => {
                         // Next pass late: play this one again rather than stop.
                         self.frame = 0;
@@ -177,7 +178,8 @@ impl Engine {
     }
 
     /// Set the strip of `event`'s track as its note locks it
-    /// ([`StripLock`]): at once, like a voice starting, not ramped.
+    /// ([`StripLock`]): at once, like a voice starting, not ramped. What it
+    /// does not lock goes on where the track's LFOs have it.
     fn lock_strip(&mut self, event: &Event, pass: &Pass) {
         let track = event.sound.track();
         let (Some(lock), Some(base), Some(channel)) =
@@ -185,8 +187,13 @@ impl Engine {
         else {
             return;
         };
-        lock.apply(base, &mut channel.target);
-        lock.apply(base, &mut channel.current);
+        let mut moved = *base;
+        let tick = pass.tick_at(self.frame);
+        for lfo in pass.lfos.iter().filter(|lfo| lfo.track == track) {
+            lfo.apply(tick, &mut moved);
+        }
+        lock.apply(&moved, &mut channel.target);
+        lock.apply(&moved, &mut channel.current);
         channel.lock = *lock;
     }
 
@@ -212,7 +219,7 @@ impl Engine {
 
     /// Set the strip targets from the LFO values of the tick playing; a
     /// note's lock wins over them until the next note.
-    fn apply_lfos(&mut self) {
+    pub(super) fn apply_lfos(&mut self) {
         let Some(pass) = &self.current else { return };
         let tick = pass.tick_at(self.frame);
         for lfo in pass.lfos.iter().filter(|l| l.track < MAX_TRACKS) {
@@ -264,6 +271,7 @@ impl Engine {
                 let pan = if self.is_binaural { event.note_pan } else { params.pan };
                 let params = VoiceStart { peak: params.peak * velocity, ratio: params.ratio * ratio, pan, ..params };
                 self.voices[slot].start(&params, &sample.buffer, self.sample_rate, self.serial);
+                self.is_of_old_bank[slot] = false;
             }
             Sound::Synth(synth) => {
                 let Some(&patch) = patches.get(synth.patch) else { return };
@@ -324,8 +332,9 @@ impl Engine {
         if from >= to {
             return;
         }
-        for voice in self.voices.iter_mut().filter(|v| v.is_active()) {
-            let Some(sample) = self.bank.get(voice.sample()) else {
+        for (voice, is_of_old) in self.voices.iter_mut().zip(&self.is_of_old_bank).filter(|(v, _)| v.is_active()) {
+            let bank = if *is_of_old { self.old_bank.as_ref() } else { Some(&self.bank) };
+            let Some(sample) = bank.and_then(|bank| bank.get(voice.sample())) else {
                 *voice = SampleVoice::default();
                 continue;
             };

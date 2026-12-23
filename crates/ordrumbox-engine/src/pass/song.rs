@@ -145,12 +145,13 @@ pub fn build_song_pass_at(
         first_tick,
         frames,
         ticks,
+        // Less than a measure's ticks, a `u32`.
+        offset_ticks: (first_tick % u64::from(SONG_PASS_TICKS)) as u32,
         events,
         strips: strip_settings,
         keys: key_strips(strips.iter().map(|&(p, t)| &context.patterns[p].tracks[t])),
         lfos,
         patches,
-        ..Pass::default()
     }
 }
 

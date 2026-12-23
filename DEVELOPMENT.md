@@ -300,6 +300,18 @@ snapshots it rewrote, or "No snapshot changed". A change of the interface alone 
 `CHANGELOG.md`, the code says how it works. An entry says what was true when it was written; when a later change undoes
 part of it, that part is taken out of it, so that no two entries contradict each other.
 
+Each round of a song plays as its first (`Song::active_clips_at`): a clip whose length is not a whole number of its
+pattern's repetitions went on, on the next round, from where it was cut or later, as it was counted on the unwrapped
+transport. A clip's repetitions, which its cycles and draws follow, now count on from its own last one. The rows past a
+song's end of the tables of `ordrumbox-core/tests/song_clips.rs` are rewritten; no render snapshot changed.
+
+A pass starts with its strips where its LFOs, its song's lanes and Perform's moves have them (`Engine::load`), not at the
+tracks' own settings until the next quantum, and a note without a lock leaves the cutoff to its LFO: renders with an LFO
+or a lane on the volume, the pan, the filter or a send differ for a few milliseconds at each pass's start. A pass built
+again goes on from the same place of its pattern (`Pass::frame_going_on`), not from the same frame, and a voice whose
+sample is not the same in a new bank fades out from the old one. No snapshot changed: no render of
+`pattern_renders.bin` has an LFO or a lane.
+
 A sample of a float WAV file that is not a finite number (NaN, infinity) is read as silence (`wav::finite`), and the
 master bus starts again from silence at the block after one that got into its state (`MasterBus::recover`): one such
 sample cut the sound for good. A render of more than 8 GB (`offline::MAX_RENDER_BYTES`: a mix of over six hours, stems

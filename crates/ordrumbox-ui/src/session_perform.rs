@@ -308,7 +308,9 @@ impl Session {
     /// How `trigger`'s button lights: armed, posted or playing in this
     /// loop; heard while the loop plays the span of its move.
     pub(super) fn trigger_light(&self, trigger: Trigger) -> TriggerLight {
-        let loop_ticks = self.pattern().map_or(0, pattern_pass_ticks);
+        // The one heard: a pattern chosen meanwhile waits for its turn.
+        let index = self.playback.playing_pattern().unwrap_or(self.pattern_index);
+        let loop_ticks = self.editor.library().patterns.get(index).map_or(0, pattern_pass_ticks);
         self.playback.trigger_light(trigger, loop_ticks)
     }
 }

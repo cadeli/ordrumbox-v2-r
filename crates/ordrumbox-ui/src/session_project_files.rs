@@ -179,10 +179,15 @@ impl Session {
     }
 
     /// The views after a library put in the place of the other: pattern
-    /// `pattern_index` selected, the song panel back at its top.
+    /// `pattern_index` selected, the song panel back at its top, the loops
+    /// and the lanes taken back of the other forgotten.
     fn show_library_put(&mut self, pattern_index: usize) {
         self.pattern_index = pattern_index;
         self.song_panel.scroll = (0, 0);
+        // Another library may hold the same ids, for other songs and patterns.
+        self.transport.song_loop = None;
+        self.transport.pattern_loop = None;
+        self.forget_taken_back();
         self.after_history(None);
     }
 

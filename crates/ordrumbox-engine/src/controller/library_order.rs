@@ -37,6 +37,14 @@ impl Controller {
         }
     }
 
+    /// The song that plays is at index `s` of the library now (an undo put
+    /// one before it back).
+    pub fn follow_song(&mut self, s: usize) {
+        if let Mode::Song(_) = self.mode {
+            self.mode = Mode::Song(s);
+        }
+    }
+
     /// Every pattern index held (the one to play, and each posted pass's) mapped by `new_index`.
     fn follow_patterns(&mut self, new_index: impl Fn(usize) -> usize) {
         if let Mode::Pattern(selected) = self.mode {

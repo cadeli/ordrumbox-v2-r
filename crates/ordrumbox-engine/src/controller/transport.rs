@@ -94,9 +94,11 @@ impl Controller {
     }
 
     /// Forget what the passes built so far drew (the song's pattern
-    /// repetitions, the pattern of each pass): the next pass is built afresh.
+    /// repetitions, the pattern of each pass) and where a loop moved the
+    /// song to: the next pass is built afresh.
     pub(super) fn forget_built_passes(&mut self) {
         self.song_notes.clear();
         self.pass_patterns.clear();
+        self.song_shift = 0;
     }
 }

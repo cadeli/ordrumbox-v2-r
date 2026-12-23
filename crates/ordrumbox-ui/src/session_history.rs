@@ -84,6 +84,9 @@ impl Session {
             self.selection.drop_zones();
         }
         self.clamp_selection();
+        if self.playback.follow_song(&self.editor) {
+            self.message += " (it played: stopped)";
+        }
         self.saving.library.touch();
         self.refresh_synths();
         self.follow_kit();

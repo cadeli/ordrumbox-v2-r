@@ -189,7 +189,8 @@ pub struct ActiveClip {
     pub pattern_index: usize,
     /// Index of the clip in the song's clips.
     pub clip_index: usize,
-    /// Repetition of the pattern since the clip started.
+    /// Repetition of the pattern since the clip first started, those of the
+    /// song's rounds before included.
     pub loop_index: u64,
     /// Tick within the pattern.
     pub local_tick: u64,
@@ -415,14 +416,17 @@ impl Song {
         self.wrapped_measures(tick).map_or(0.0, |measures| measures * f64::from(STEPS_PER_MEASURE))
     }
 
-    /// The clips sounding at transport `tick`: the song loops over [`Song::length_measures`]; a clip counts
-    /// its repetitions from its start on the unwrapped transport, its
-    /// offset included.
+    /// The clips sounding at transport `tick`: the song loops over
+    /// [`Song::length_measures`], and each round plays as the first, a clip
+    /// from its offset in its pattern. Its repetitions are counted on from
+    /// round to round, so each draws its own chances and cycles.
     #[must_use]
     pub fn active_clips_at(&self, patterns: &[Pattern], tick: u64) -> Vec<ActiveClip> {
         let Some(measures) = self.wrapped_measures(tick) else { return Vec::new() };
         let per_measure = MEASURE_TICKS;
-        let transport_ticks = tick as f64;
+        let song_ticks = self.length_measures() * per_measure;
+        // The first round's ticks are those of the transport, whole.
+        let (round, round_ticks) = ((tick as f64 / song_ticks).floor() as u64, tick as f64 % song_ticks);
         let mut active = Vec::new();
         for (index, clip) in self.clips.iter().enumerate() {
             if self.is_row_silent(&clip.pattern_id) {
@@ -436,11 +440,13 @@ impl Song {
             let Some(pattern) = pattern_index(patterns, &clip.pattern_id) else { continue };
             let beats = measures_for_pattern(patterns[pattern].beat_count()) * f64::from(BEATS_PER_MEASURE);
             let pattern_ticks = beats * f64::from(TICK);
-            let elapsed = (transport_ticks - start * per_measure).max(0.0) + clip.offset_measures * per_measure;
+            let elapsed = (round_ticks - start * per_measure).max(0.0) + clip.offset_measures * per_measure;
+            // The repetitions of the clip in a round, the cut ones included.
+            let repeats = ((count + clip.offset_measures) * per_measure / pattern_ticks).ceil() as u64;
             active.push(ActiveClip {
                 pattern_index: pattern,
                 clip_index: index,
-                loop_index: (elapsed / pattern_ticks).floor() as u64,
+                loop_index: round * repeats + (elapsed / pattern_ticks).floor() as u64,
                 local_tick: (elapsed % pattern_ticks).floor() as u64,
                 pattern_ticks: pattern_ticks as u64,
             });

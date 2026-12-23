@@ -1,6 +1,6 @@
 //! Recording notes while the pattern plays: with recording on, a row key
 //! (Q-P, the keys that hear the tracks) or a note played on a MIDI keyboard
-//! also puts a note on its track, on the step the playhead is nearest to
+//! also puts a note on its track, on the step of the pattern heard the playhead is nearest to
 //! (folded into the track's loop when the track starts over within the pass);
 //! with "Record off the grid" on, the note keeps how early or late it was
 //! played (its shift). Each note is one undo step.
@@ -8,9 +8,8 @@
 use super::Session;
 use super::session_labels::beat_label;
 use ordrumbox_core::Track;
-use ordrumbox_core::pattern_engine::{loop_restart_step, pattern_ticks};
-use ordrumbox_core::steps::step_to_beat;
-use ordrumbox_engine::Mode;
+use ordrumbox_core::pattern_engine::{loop_restart_step, pattern_pass_ticks, pattern_ticks};
+use ordrumbox_core::steps::{TICK, step_to_beat};
 use ordrumbox_logic::Played;
 
 impl Session {
@@ -43,8 +42,21 @@ impl Session {
     /// A row key hit while recording: a note on track `t` at the playhead.
     /// Nothing happens when recording is off; hitting it with nothing
     /// playing, in the song panel, or on a step that has a note says so.
+    /// While the pattern shown waits for its turn, the note goes to the track
+    /// of the same instrument in the one heard.
     pub fn record_note(&mut self, t: usize) {
-        self.record_at(t, 0.0, None);
+        let heard = self.playback.playing_pattern().filter(|&p| p != self.pattern_index);
+        let Some(heard) = heard.and_then(|p| self.editor.library().patterns.get(p)) else {
+            return self.record_at(t, 0.0, None);
+        };
+        let Some(name) = self.track(t).map(|track| track.name.as_str()) else { return };
+        match heard.tracks.iter().position(|track| track.name == name) {
+            Some(t) => self.record_at(t, 0.0, None),
+            None if self.transport.is_recording => {
+                self.message = format!("recording: \"{}\" plays, it has no {name}", heard.display_name());
+            }
+            None => {}
+        }
     }
 
     /// A MIDI note played (key `key` of channel `channel`, `velocity` 0–1):
@@ -64,22 +76,21 @@ impl Session {
         if !self.transport.is_recording {
             return;
         }
-        let p = match self.playback.mode() {
-            Some(Mode::Pattern(p)) if !self.is_song_mode() => p,
-            _ => {
-                self.message = "recording: the pattern must play, in pattern mode".into();
-                return;
-            }
-        };
-        let Some(position) = self.playback.position().filter(|_| self.is_playing()) else {
+        if self.is_song_mode() || !self.playback.is_pattern_mode() {
+            self.message = "recording: the pattern must play, in pattern mode".into();
+            return;
+        }
+        let Some((p, (tick, end))) = self.playback.playing_pattern().zip(self.playback.pattern_place()) else {
             self.message = "recording: Space plays the pattern first".into();
             return;
         };
         let Some(pattern) = self.editor.library().patterns.get(p) else { return };
         let Some(track) = pattern.tracks.get(t) else { return };
         let steps_per_beat = track.steps_per_beat();
-        let total_steps = i64::from(pattern.beat_count()) * i64::from(steps_per_beat);
-        let (nearest, late_steps) = playhead_step(position.frame, position.frames, total_steps);
+        // Where the next pass starts: its loop's start, or the pattern's.
+        let own_loop = self.pattern_loop_region().filter(|l| l.pattern() == p).map(|l| l.first());
+        let next = own_loop.filter(|&first| first < pattern_pass_ticks(pattern)).unwrap_or(0);
+        let (nearest, late_steps) = playhead_step(tick, (next, end), steps_per_beat);
         let (beat, step) = beat_and_step(in_loop(nearest, track, pattern_ticks(pattern)), steps_per_beat);
         if track.notes.iter().any(|n| n.is_at(beat, step) && n.pitch == pitch) {
             self.message = format!("{} at {}: a note is there already", track.name, beat_label(beat, step));
@@ -94,18 +105,15 @@ impl Session {
     }
 }
 
-/// The step of a track nearest to `frame` of a pass of `frames` over `total`
-/// steps, and how late `frame` is on that step, in steps (below 0: early):
-/// the end of the pass is the first step of the next one.
-fn playhead_step(frame: u64, frames: u64, total: i64) -> (i64, f64) {
-    if frames == 0 {
-        return (0, 0.0);
-    }
-    // Rounded to the nearest step, in integers: (2·frame·total + frames) / 2·frames.
-    let scaled = (2 * u128::from(frame) * total as u128 + u128::from(frames)) / (2 * u128::from(frames));
-    let nearest = i64::try_from(scaled).unwrap_or(0);
-    let late_steps = frame as f64 * total as f64 / frames as f64 - nearest as f64;
-    (nearest.rem_euclid(total), late_steps)
+/// The step nearest to `tick` of a pattern, on a track of `steps_per_beat`
+/// steps to a beat, and how late `tick` is on it, in steps (below 0: early).
+/// The end of the pass, at tick `end`, is the start of the one after, at tick `next`.
+fn playhead_step(tick: f64, (next, end): (u32, u32), steps_per_beat: i32) -> (i64, f64) {
+    let steps_at = |tick: f64| tick * f64::from(steps_per_beat) / f64::from(TICK);
+    let steps = steps_at(tick);
+    let nearest = steps.round();
+    let step = if nearest >= steps_at(f64::from(end)) { steps_at(f64::from(next)).ceil() } else { nearest };
+    (step as i64, steps - nearest)
 }
 
 /// `step` of a pass of `pattern_ticks` taken into `track`'s loop when the
@@ -127,17 +135,18 @@ mod tests {
 
     #[test]
     fn the_playhead_snaps_to_the_nearest_step_and_the_end_wraps() {
-        // 4 beats of 4 steps over 1600 frames: a step is 100 frames.
-        assert_eq!(playhead_step(0, 1600, 16), (0, 0.0));
-        assert_eq!(playhead_step(49, 1600, 16), (0, 0.49));
-        assert_eq!(playhead_step(51, 1600, 16), (1, -0.49));
-        assert_eq!(playhead_step(1000, 1600, 16), (10, 0.0));
+        // 4 beats of 4 steps, played whole.
+        let at = |steps: f64| playhead_step(steps * f64::from(TICK) / 4.0, (0, 4 * TICK), 4);
+        assert_eq!(at(0.0), (0, 0.0));
+        assert_eq!(at(0.25), (0, 0.25));
+        assert_eq!(at(0.75), (1, -0.25));
+        assert_eq!(at(10.0), (10, 0.0));
         assert_eq!(beat_and_step(10, 4), (2, 2));
-        assert_eq!(playhead_step(1590, 1600, 16).0, 0, "nearer the next loop's start");
-        assert!((playhead_step(1590, 1600, 16).1 + 0.1).abs() < 1e-9, "a tenth of a step early");
-        assert_eq!(playhead_step(100, 0, 16), (0, 0.0));
+        assert_eq!(at(15.75), (0, -0.25), "nearer the next loop's start");
         // Another track's steps: three to a beat.
-        assert_eq!(beat_and_step(playhead_step(700, 1600, 12).0, 3), (1, 2));
+        assert_eq!(beat_and_step(playhead_step(1.75 * f64::from(TICK), (0, 4 * TICK), 3).0, 3), (1, 2));
+        // A loop of beats 3 and 4: its end is its start.
+        assert_eq!(playhead_step(3.99 * f64::from(TICK), (2 * TICK, 4 * TICK), 4).0, 8);
     }
 
     #[test]

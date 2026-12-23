@@ -241,8 +241,7 @@ impl Session {
             Some(tick) if self.is_song_playing() => song.measure_at_tick(tick),
             _ => f64::from(self.transport.song_cursor),
         };
-        // The last measure starts inside a song that ends inside a measure.
-        measure.min((song.length_measures().ceil() - 1.0).max(0.0))
+        measure.min(last_measure(song))
     }
 
     /// The measure the playhead is on: where the song
@@ -381,18 +380,26 @@ impl Session {
         self.song_panel.scroll = (0, 0);
         self.song_panel.follow_playhead();
         if playing {
-            self.playback.play_from(&self.editor, Mode::Song(selected), u64::from(self.transport.song_cursor));
+            self.playback.play_from(&self.editor, Mode::Song(selected), self.song_start());
         }
         if let Some(song) = self.song() {
             self.message = format!("song {} ({} measures)", song.name, song.length_measures());
         }
     }
 
-    /// A new song named `name`, selected.
+    /// A new song named `name`, selected; a song playing stops, as it is
+    /// not the one shown any more and the new one has nothing to play.
     pub(super) fn add_song(&mut self, name: &str) {
+        let was_playing = self.is_song_playing();
+        if was_playing {
+            self.playback.stop();
+        }
         self.editor.add_song(name);
         self.song_panel.scroll = (0, 0);
         self.edited();
+        if was_playing {
+            self.message += " (the song that played stopped)";
+        }
     }
 
     pub(super) fn remove_song(&mut self) {
@@ -426,16 +433,23 @@ impl Session {
     /// ← →: the cursor a measure back or on, inside the song.
     pub fn move_song_cursor(&mut self, delta: i64) {
         let Some(song) = self.song() else { return };
-        let last = (song.length_measures().ceil() as i64 - 1).max(0);
+        let last = last_measure(song) as i64;
         let measure = (self.song_cursor_measure().floor() as i64 + delta).clamp(0, last);
         self.set_song_cursor(measure as u32);
         self.message = format!("cursor at measure {}", measure + 1);
     }
 
-    /// Where the selected song plays from: the cursor.
+    /// The measure the selected song plays from: the cursor, where it is
+    /// shown, inside the song.
     pub(super) fn song_start(&self) -> u64 {
-        u64::from(self.transport.song_cursor)
+        let last = self.song().map_or(0.0, last_measure);
+        u64::from(self.transport.song_cursor).min(last as u64)
     }
+}
+
+/// The last measure of `song`, from 0: it starts inside a song that ends inside a measure.
+fn last_measure(song: &Song) -> f64 {
+    (song.length_measures().ceil() - 1.0).max(0.0)
 }
 
 #[cfg(test)]

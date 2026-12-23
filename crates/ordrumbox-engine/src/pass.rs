@@ -134,8 +134,8 @@ pub struct Pass {
     pub frames: u64,
     /// Length in ticks (a beat is [`TICK`]).
     pub ticks: u32,
-    /// The tick of its pattern the pass starts at: past 0 when a loop or a
-    /// seek cuts the pattern's start off.
+    /// The tick of its pattern, or of its song's measure, the pass starts at:
+    /// past 0 when a loop or a seek cuts that start off.
     pub offset_ticks: u32,
     /// Sorted by frame.
     pub events: Vec<Event>,
@@ -175,6 +175,34 @@ impl Pass {
             0 => 0,
             frames => u64::try_from(u128::from(frame) * u128::from(self.ticks) / frames).unwrap_or(u64::MAX),
         }
+    }
+
+    /// The tick of its pattern (or of its song's measure) that plays at
+    /// `frame` of the pass played `frames` long, with its fraction.
+    #[must_use]
+    pub fn place_in(&self, frame: u64, frames: u64) -> f64 {
+        f64::from(self.offset_ticks) + frame as f64 * f64::from(self.ticks) / frames.max(1) as f64
+    }
+
+    /// The frame this pass, a rebuild of `old`, goes on from when `old` was
+    /// at `frame`: the same place of the pattern, whatever the tempo, the
+    /// length or the loop became. A place this pass does not play is folded
+    /// into it, so the beat is kept.
+    pub(crate) fn frame_going_on(&self, old: &Self, frame: u64) -> u64 {
+        if self.ticks == 0 || old.ticks == 0 {
+            return frame;
+        }
+        let shift = i64::from(old.offset_ticks) - i64::from(self.offset_ticks);
+        let per_tick = self.frames as f64 / f64::from(self.ticks);
+        let old_per_tick = old.frames as f64 / f64::from(old.ticks);
+        // A pass's length is rounded to a frame: less than one apart is the same tempo.
+        let is_same_tempo = ((per_tick - old_per_tick) * f64::from(old.ticks.max(self.ticks))).abs() < 1.5;
+        if shift == 0 && is_same_tempo && frame < self.frames.max(1) {
+            return frame;
+        }
+        let tick =
+            (frame as f64 / old_per_tick.max(f64::MIN_POSITIVE) + shift as f64).rem_euclid(f64::from(self.ticks));
+        ((tick * per_tick).round() as u64).min(self.frames)
     }
 }
 

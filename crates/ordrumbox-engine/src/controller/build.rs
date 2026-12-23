@@ -119,7 +119,7 @@ impl Controller {
         }
         let context = self.sources.song_context(&library.patterns, &sounds);
         let bpm = self.bpm_of(library, Mode::Song(song_index));
-        let span = song_span(number, self.song_loop);
+        let span = song_span(number.saturating_add_signed(self.song_shift), self.song_loop);
         let mut pass = build_song_pass_at(song, span, &mut self.rng, &mut self.song_notes, context, bpm);
         pass.number = number;
         Some(pass)
