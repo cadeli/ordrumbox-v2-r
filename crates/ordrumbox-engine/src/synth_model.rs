@@ -20,7 +20,7 @@ pub use choices::{
 };
 pub use extras::{EXTRA_METAS, SHORT_LABELS, SWITCHES, extra_default, extra_value};
 pub use filter_curve::{FilterNow, filter_now, filters_response};
-pub use implicit::implicit_enable;
+pub use implicit::{apply_settings, implicit_enable};
 pub use matrix_lines::{first_free_line, is_matrix_line_used, matrix_lines_listed};
 pub use octave::{PRESET_OCTAVE, set_preset_octave};
 pub use power::{bypassed, has_power, is_inert, toggle_card};
@@ -31,7 +31,7 @@ pub use preview::{
 use ordrumbox_core::json::{self, Object, Value};
 use ordrumbox_core::names::first_free;
 use ordrumbox_dsp::synth::FM_ALGORITHM_MAX;
-use ordrumbox_dsp::synth::patch::{MATRIX_SIZE, MatrixTarget, PITCH_ENV_DECAY_DEFAULT};
+use ordrumbox_dsp::synth::patch::{MATRIX_SIZE, MatrixTarget};
 use ordrumbox_dsp::{CENTS_PER_OCTAVE, slope};
 
 use crate::synth_preset::tags::TAG_KEYS;
@@ -65,6 +65,13 @@ pub fn defaults() -> Object {
     default_values().clone()
 }
 
+/// The value control `path` of `draft` goes back to: the one it plays with
+/// while the preset does not set it.
+#[must_use]
+pub fn default_value(draft: &Object, path: &str) -> Option<f64> {
+    extra_value(draft, path).or_else(|| number(default_values(), path))
+}
+
 // audit: allow(globals): the defaults are a constant, parsed once from the text above and
 // only read after; `const` cannot parse it.
 /// The defaults, parsed once: read for every field the editor shows.
@@ -91,8 +98,6 @@ pub struct Meta {
     pub path: &'static str,
     pub min: f64,
     pub max: f64,
-    /// What a reset puts it back to, and what a preset that lacks it plays with.
-    pub default: f64,
     pub step: f64,
     pub unit: &'static str,
     pub label: Option<&'static str>,
@@ -100,7 +105,7 @@ pub struct Meta {
 }
 
 const fn meta(path: &'static str, min: f64, max: f64, step: f64, unit: &'static str) -> Meta {
-    Meta { path, min, max, default: min, step, unit, label: None, log: false }
+    Meta { path, min, max, step, unit, label: None, log: false }
 }
 
 /// Every numeric control, in the editor's order (the LFO targets follow it).
@@ -183,7 +188,6 @@ pub const PITCH_ENV_METAS: [Meta; 2] = [
     },
     Meta {
         log: true,
-        default: PITCH_ENV_DECAY_DEFAULT,
         label: Some("Decay"),
         ..meta("pitchEnv.decay", PITCH_ENV_DECAY_RANGE.0, PITCH_ENV_DECAY_RANGE.1, 0.001, "s")
     },

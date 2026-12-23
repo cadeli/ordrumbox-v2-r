@@ -59,31 +59,33 @@ pub(super) const EXTRA_FIELDS: [(&str, &str); 30] = [
 /// of the console noise, the filter envelope's stages, the second filter's
 /// cutoff, resonance and balance, the LFOs' fade-in, the glide and the accent.
 pub const EXTRA_METAS: [Meta; 16] = [
-    Meta { default: 0.5, label: Some("Width"), ..meta("vco1.width", WIDTH_MIN, WIDTH_MAX, 0.01, "") },
-    Meta { default: 0.5, label: Some("Width"), ..meta("vco2.width", WIDTH_MIN, WIDTH_MAX, 0.01, "") },
-    Meta { default: 0.5, label: Some("Width"), ..meta("vco3.width", WIDTH_MIN, WIDTH_MAX, 0.01, "") },
+    Meta { label: Some("Width"), ..meta("vco1.width", WIDTH_MIN, WIDTH_MAX, 0.01, "") },
+    Meta { label: Some("Width"), ..meta("vco2.width", WIDTH_MIN, WIDTH_MAX, 0.01, "") },
+    Meta { label: Some("Width"), ..meta("vco3.width", WIDTH_MIN, WIDTH_MAX, 0.01, "") },
     Meta { label: Some("Ring"), ..meta("vco2.ring", 0.0, 1.0, 0.01, "") },
-    Meta {
-        log: true,
-        default: NOISE_RATE_DEFAULT,
-        label: Some("Rate"),
-        ..meta("noise.rate", NOISE_RATE_RANGE.0, NOISE_RATE_RANGE.1, 1.0, "Hz")
-    },
+    Meta { log: true, label: Some("Rate"), ..meta("noise.rate", NOISE_RATE_RANGE.0, NOISE_RATE_RANGE.1, 1.0, "Hz") },
     time("filterEnv.attack", ATTACK_MAX_SECONDS),
     time("filterEnv.decay", DECAY_MAX_SECONDS),
     meta("filterEnv.sustain", 0.0, 1.0, 0.01, ""),
     time("filterEnv.release", RELEASE_MAX_SECONDS),
-    Meta {
-        log: true,
-        default: FILTER2_FREQ_DEFAULT,
-        ..meta("filter2.freq", MIN_FILTER_FREQ, MAX_FILTER_FREQ, 1.0, "Hz")
-    },
-    Meta { default: FILTER2_Q_DEFAULT, ..meta("filter2.Q", MIN_SYNTH_Q, MAX_SYNTH_Q, 0.1, "") },
-    Meta { default: FILTER2_BALANCE_DEFAULT, ..meta("filter2.balance", 0.0, 1.0, 0.01, "") },
+    Meta { log: true, ..meta("filter2.freq", MIN_FILTER_FREQ, MAX_FILTER_FREQ, 1.0, "Hz") },
+    meta("filter2.Q", MIN_SYNTH_Q, MAX_SYNTH_Q, 0.1, ""),
+    meta("filter2.balance", 0.0, 1.0, 0.01, ""),
     Meta { label: Some("Delay"), ..meta("lfo.delay", 0.0, LFO_DELAY_MAX_SECONDS, 0.01, "s") },
     Meta { label: Some("Delay"), ..meta("lfo2.delay", 0.0, LFO_DELAY_MAX_SECONDS, 0.01, "s") },
     Meta { label: Some("Glide"), ..meta("voice.glide", 0.0, GLIDE_MAX_SECONDS, 0.001, "s") },
     Meta { label: Some("Accent"), ..meta("voice.accent", 0.0, 1.0, 0.01, "") },
+];
+
+/// The controls of [`EXTRA_METAS`] that do not play at their lowest while a preset does not set them.
+const EXTRA_DEFAULTS: [(&str, f64); 7] = [
+    ("vco1.width", 0.5),
+    ("vco2.width", 0.5),
+    ("vco3.width", 0.5),
+    ("noise.rate", NOISE_RATE_DEFAULT),
+    ("filter2.freq", FILTER2_FREQ_DEFAULT),
+    ("filter2.Q", FILTER2_Q_DEFAULT),
+    ("filter2.balance", FILTER2_BALANCE_DEFAULT),
 ];
 
 /// The controls of [`EXTRA_FIELDS`] that are switches, off while absent.
@@ -99,7 +101,8 @@ pub(super) const EXTRA_GROUPS: [&str; 2] = ["filter2", "voice"];
 
 /// The value of extra control `path` while a preset does not set it, if `path` is one.
 pub fn extra_default(path: &str) -> Option<f64> {
-    EXTRA_METAS.iter().find(|m| m.path == path).map(|m| m.default)
+    let set = EXTRA_DEFAULTS.iter().find(|(p, _)| *p == path).map(|(_, value)| *value);
+    set.or_else(|| EXTRA_METAS.iter().find(|m| m.path == path).map(|m| m.min))
 }
 
 /// The value extra control `path` plays with while `draft` does not set it:

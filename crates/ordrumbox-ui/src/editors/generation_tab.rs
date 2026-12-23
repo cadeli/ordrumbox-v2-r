@@ -95,6 +95,16 @@ fn generation_toggle(rows: &mut Rows, key: &'static str, on: bool, state: &Edito
     rows.items.push(Item::new(Some(Id::Toggle(key)), rows.field(r, 36 * rows.scale), Kind::Toggle { on }));
 }
 
+/// The sub-tab shown for `chosen`, which was chosen on another track maybe:
+/// Compose is only for a track that is composed, Engine for one in auto mode.
+const fn shown_tab(chosen: GenerationTab, is_composed: bool, is_auto: bool) -> GenerationTab {
+    match chosen {
+        GenerationTab::Compose if is_composed => GenerationTab::Compose,
+        GenerationTab::Engine | GenerationTab::Compose if is_auto => GenerationTab::Engine,
+        _ => GenerationTab::Groovy,
+    }
+}
+
 /// The unfolded Advanced part of the generation tab: its tabs (Groovy and
 /// Engine, or Manual; Compose) and the settings of the one shown.
 fn advanced_generation(
@@ -103,34 +113,16 @@ fn advanced_generation(
     compose: Option<&ComposeView>,
     state: &EditorState,
 ) {
-    let compose_tab = compose.is_some() && state.generation_tab == GenerationTab::Compose;
+    let shown = shown_tab(state.generation_tab, compose.is_some(), track.auto_mode);
     // Three slots whatever shows: Compose stays put when Auto turns Engine off.
-    let tabs = if track.auto_mode {
-        [
-            Some((
-                Id::GenerationTab(GenerationTab::Groovy),
-                None,
-                "Groovy",
-                !compose_tab && state.generation_tab == GenerationTab::Groovy,
-                false,
-            )),
-            Some((
-                Id::GenerationTab(GenerationTab::Engine),
-                None,
-                "Engine",
-                !compose_tab && state.generation_tab == GenerationTab::Engine,
-                false,
-            )),
-            None,
-        ]
-    } else {
-        [Some((Id::GenerationTab(GenerationTab::Groovy), None, "Manual", !compose_tab, false)), None, None]
-    };
-    let [first, second, _] = tabs;
-    let compose_slot =
-        compose.map(|_| (Id::GenerationTab(GenerationTab::Compose), None, "Compose", compose_tab, false));
-    rows.tabs(&[first, second, compose_slot]);
-    if compose_tab && let Some(view) = compose {
+    let tab = |tab, label| (Id::GenerationTab(tab), None, label, shown == tab, false);
+    let first = tab(GenerationTab::Groovy, if track.auto_mode { "Groovy" } else { "Manual" });
+    let second = track.auto_mode.then(|| tab(GenerationTab::Engine, "Engine"));
+    let third = compose.map(|_| tab(GenerationTab::Compose, "Compose"));
+    rows.tabs(&[Some(first), second, third]);
+    if shown == GenerationTab::Compose
+        && let Some(view) = compose
+    {
         for p in &GENERATION_COMPOSE {
             compose_slider(rows, track, view, p, state);
         }
@@ -142,7 +134,7 @@ fn advanced_generation(
         }
         return;
     }
-    for row in if state.generation_tab == GenerationTab::Groovy { &GENERATION_GROOVY } else { &GENERATION_ENGINE } {
+    for row in if shown == GenerationTab::Groovy { &GENERATION_GROOVY } else { &GENERATION_ENGINE } {
         match row {
             // A drum line comes from its style (Compose); a melodic one has them above.
             GenerationRow::Select("autoVariant", _) | GenerationRow::Slider(Prop { key: "autoDensity", .. }) => {}

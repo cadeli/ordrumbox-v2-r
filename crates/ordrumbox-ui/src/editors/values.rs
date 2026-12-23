@@ -187,7 +187,7 @@ pub fn arp_value(note: &Note, scales: &Scales, change: ArpChange<'_>) -> Value {
     let state = arp_state(note, scales);
     // The scale the arpeggio already plays, so that a change of range or octaves keeps it.
     let scale = scale.or(note.arp_scale.as_deref()).unwrap_or(&state.scale);
-    let direction = direction.or(note.arp_direction).unwrap_or_default();
+    let direction = direction.or(note.arp_direction).unwrap_or(state.direction);
     let range = range.unwrap_or(state.range);
     let octaves = octaves.unwrap_or(state.octaves);
     if range == 0 {

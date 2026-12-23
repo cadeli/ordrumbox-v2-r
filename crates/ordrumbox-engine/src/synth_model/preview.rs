@@ -9,9 +9,7 @@ use ordrumbox_dsp::{CENTS_PER_OCTAVE, SEMITONES_PER_OCTAVE};
 
 use crate::synth_preset::{MASTER_VOLUME_DEFAULT, SUB_WAVES, sync_to_hz};
 
-use super::{
-    LFOS, OSCILLATORS, default_values, extra_value, is_flagged, is_osc2_synced, lfo_scale, number, routes_of, text,
-};
+use super::{LFOS, OSCILLATORS, default_value, is_flagged, is_osc2_synced, lfo_scale, number, routes_of, text};
 
 /// The LFOs playing (not bypassed), each with the matrix source it is.
 pub(super) fn playing_lfos(draft: &Object) -> impl Iterator<Item = (&Object, &'static str)> {
@@ -216,10 +214,7 @@ pub struct EnvelopePlot {
 pub fn envelope(draft: &Object, group: &str) -> EnvelopePlot {
     let v = |key: &str| {
         let path = format!("{group}.{key}");
-        number(draft, &path)
-            .or_else(|| extra_value(draft, &path))
-            .or_else(|| number(default_values(), &path))
-            .unwrap_or(0.0)
+        number(draft, &path).or_else(|| default_value(draft, &path)).unwrap_or(0.0)
     };
     let (a, d, s, r) = (v("attack"), v("decay"), v("sustain"), v("release"));
     let total = (a + d + PLOTTED_SUSTAIN_SECONDS + r).max(MIN_PLOTTED_SECONDS);

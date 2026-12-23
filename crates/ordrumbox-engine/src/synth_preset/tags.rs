@@ -65,9 +65,12 @@ impl Facet {
     }
 }
 
-/// `preset` with the tag of `facet` set to `tag` (`None`: removed).
-pub fn set_tag(preset: &mut Object, facet: Facet, tag: Option<&str>) {
-    match tag {
+/// `preset` with the tag of `facet` set to `tag` (`None`: removed). One that
+/// `factory`, the factory preset of the same key, has is removed by an empty
+/// text: absent, it would be taken from it again ([`inherit_tags`]).
+pub fn set_tag(preset: &mut Object, facet: Facet, tag: Option<&str>, factory: Option<&Value>) {
+    let is_inherited = factory.is_some_and(|factory| facet.of(factory).is_some());
+    match tag.or(is_inherited.then_some("")) {
         Some(tag) => {
             preset.insert(facet.key(), Value::from(tag));
         }
@@ -78,11 +81,11 @@ pub fn set_tag(preset: &mut Object, facet: Facet, tag: Option<&str>) {
 }
 
 /// The tags `preset` lacks taken from `from` (the factory preset of the same
-/// key, for a copy saved before presets had tags).
+/// key, for a copy saved before presets had tags); an empty one is a tag removed.
 pub fn inherit_tags(preset: &mut Value, from: &Value) {
     let Value::Object(object) = preset else { return };
     for facet in Facet::ALL {
-        if facet.in_object(object).is_none()
+        if object.get(facet.key()).is_none()
             && let Some(tag) = facet.of(from)
         {
             object.insert(facet.key(), Value::from(tag));

@@ -300,6 +300,10 @@ snapshots it rewrote, or "No snapshot changed". A change of the interface alone 
 `CHANGELOG.md`, the code says how it works. An entry says what was true when it was written; when a later change undoes
 part of it, that part is taken out of it, so that no two entries contradict each other.
 
+An empty `instrument` or `style` in a preset of the library is a tag the user took off a factory preset: absent, it is
+taken from the factory's (`inherit_tags`). A track auditioned while the pass playing silences it opens its strip until that
+pass ends (`Engine::preview`). No snapshot changed.
+
 A strip's, a return's or the master's parameter that glides ends on its target (`SETTLED_SHARE`, a millionth of its range):
 rounding held it a denormal away, so a hard clip, a bitcrush, a compressor or a saturation turned off while playing stayed
 on. A send closed is closed too, so the returns now rest after `IDLE_SECONDS` of silence and the echo's wow stops with

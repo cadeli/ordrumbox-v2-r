@@ -39,9 +39,7 @@ fn full_preset() -> (Object, Vec<(String, Value)>) {
     let mut draft = defaults.clone();
     let mut values = Vec::new();
     for meta in model::metas() {
-        let default = model::number(&defaults, meta.path)
-            .or_else(|| model::extra_default(meta.path))
-            .unwrap_or_else(|| panic!("{}: no default", meta.path));
+        let default = model::default_value(&defaults, meta.path).unwrap_or_else(|| panic!("{}: no default", meta.path));
         let value = if default == meta.max { meta.min } else { meta.max };
         values.push((meta.path.to_owned(), Value::from(value)));
     }

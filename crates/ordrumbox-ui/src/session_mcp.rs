@@ -250,10 +250,7 @@ impl Session {
     /// them, to the player and to the disk; what it is now.
     pub(super) fn mcp_write_synth(&mut self, key: &str, mut draft: Object, settings: &[(String, Value)]) -> Value {
         model::hydrate(&mut draft);
-        for (path, value) in settings {
-            model::implicit_enable(&mut draft, path);
-            model::set(&mut draft, path, value.clone());
-        }
+        model::apply_settings(&mut draft, settings);
         self.put_synths(&[(key, Some(Value::Object(draft.clone())))], format!("Set synth preset \"{key}\""), None);
         if self.synth_editor.edits(key) {
             self.load_synth(key);

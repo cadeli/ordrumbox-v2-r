@@ -190,7 +190,7 @@ pub const GENERATION_ENGINE: [GenerationRow; 8] = [
 
 /// The Compose sub-tab: how a drum track plays its style's part.
 pub const GENERATION_COMPOSE: [Prop; 7] = [
-    count("composeHitsPerMeasure", "Measure Hits", 0.0, 32.0, Format::Plain),
+    count("composeHitsPerMeasure", "Measure Hits", 0.0, track::MAX_HITS_PER_MEASURE, Format::Plain),
     prop("composeComplexity", "Complexity", 0.0, 100.0, 1.0, Format::Plain),
     prop("composeSyncopation", "Syncopation", 0.0, 100.0, 1.0, Format::Plain),
     prop("composeCoupling", "Coupling", -100.0, 100.0, 1.0, Format::Plain),
@@ -202,9 +202,8 @@ pub const GENERATION_COMPOSE: [Prop; 7] = [
 /// The loop tab.
 pub const LOOP_PROPS: [Prop; 3] = [
     count("stepsPerBeat", "Steps per Beat", 1.0, MAX_STEPS_PER_BEAT as f64, Format::Plain),
-    // The knob stops at 128 steps; a file or a tool may set a loop up to
-    // `track::MAX_LOOP_STEPS`.
-    count("loopLength", "Loop Length", 1.0, 128.0, Format::Plain),
+    // Its row stops at the track's length.
+    count("loopLength", "Loop Length", 1.0, track::MAX_LOOP_STEPS, Format::Plain),
     prop("grooveAmount", "Amount", GROOVE_AMOUNT_RANGE.0, GROOVE_AMOUNT_RANGE.1, 0.01, Format::Plain),
 ];
 

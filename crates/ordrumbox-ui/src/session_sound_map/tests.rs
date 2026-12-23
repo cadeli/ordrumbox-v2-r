@@ -187,3 +187,35 @@ fn the_map_fits_the_smallest_window_and_stays_put() {
         assert_eq!(rects(&s), placed, "{scale}");
     }
 }
+
+/// The sound under the mouse on a track another one's solo silences is heard once.
+#[test]
+fn a_sound_is_heard_while_another_track_is_soloed() {
+    for (snare_solo, is_heard) in [(false, true), (true, false)] {
+        let mut s = session(2);
+        let bank = Arc::new(s.shown_bank().expect("a bank").clone());
+        let (controller, mut audio) =
+            Controller::with_rng(44_100.0, bank, Scales::default(), SynthPresets::default(), Rng::new(1));
+        s.playback = Playback::without_output(controller);
+        if snare_solo {
+            let solo = [("solo", ordrumbox_core::json::Value::Bool(true))];
+            s.update_track(1, &solo, "Solo", ordrumbox_logic::UndoStep::Own);
+        }
+        s.toggle_play();
+        let (mut left, mut right) = (vec![0.0; 512], vec![0.0; 512]);
+        for _ in 0..10 {
+            s.update();
+            audio.render(&mut left, &mut right);
+        }
+        assert_eq!(s.is_heard_in_pattern(0), is_heard);
+        let (x, y) = rect(&s, MapControl::Sound(1)).center();
+        s.control_hover(SIZE, x, y);
+        let mut peak = 0.0_f32;
+        for _ in 0..20 {
+            s.update();
+            audio.render(&mut left, &mut right);
+            peak = left.iter().fold(peak, |peak, x| peak.max(x.abs()));
+        }
+        assert_eq!(peak > 1e-2, snare_solo, "heard at once, out of the pattern");
+    }
+}

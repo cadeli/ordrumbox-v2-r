@@ -246,6 +246,8 @@ pub const TRANSPOSE_RANGE: (f64, f64) = (-24.0, 24.0);
 pub const DELAY_FEEDBACK_RANGE: (f64, f64) = (0.0, 0.95);
 /// The longest loop a track's `loopLength` may set, in steps.
 pub const MAX_LOOP_STEPS: f64 = 1024.0;
+/// The most hits a measure of a composed drum line is asked for.
+pub const MAX_HITS_PER_MEASURE: f64 = 64.0;
 /// Lowest frequency a filter cutoff can take, in Hz.
 pub const MIN_FILTER_FREQ: f64 = 20.0;
 /// Highest frequency a filter cutoff can take, in Hz.

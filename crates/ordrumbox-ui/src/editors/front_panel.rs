@@ -193,8 +193,11 @@ fn push_knob(rows: &mut Rows, slot: Rect, view: &TrackView, control: &FrontContr
 
 /// The knob of `control`, at its value in the preset of `view`.
 fn knob_kind(view: &TrackView, control: &FrontControl) -> Kind {
-    let value = value_of(&view.front_panel.draft, control);
-    Kind::labelled_value(control.spec, value, control.label, control.format.value(value, control.unit), false)
+    let draft = &view.front_panel.draft;
+    let value = value_of(draft, control);
+    let mut spec = control.spec;
+    spec.default = model::default_value(draft, control.path).or(spec.default);
+    Kind::labelled_value(spec, value, control.label, control.format.value(value, control.unit), false)
 }
 
 /// The value of `control` in the preset's `draft`, or what it plays without one.

@@ -512,6 +512,8 @@ mod perform;
 mod perform_hold;
 #[path = "session_scenarios/playing_on.rs"]
 mod playing_on;
+#[path = "session_scenarios/reset_values.rs"]
+mod reset_values;
 #[path = "session_scenarios/targets.rs"]
 mod targets;
 #[path = "session_scenarios/transport.rs"]

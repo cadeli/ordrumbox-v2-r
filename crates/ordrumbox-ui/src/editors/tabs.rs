@@ -299,10 +299,10 @@ fn loop_rows(rows: &mut Rows, view: &TrackView<'_>, props: &[Prop], state: &Edit
         let default = default_of(p.key, p.min);
         let (value, spec, format) = match p.key {
             "stepsPerBeat" => (f64::from(steps_per_beat), value_spec(p, default, false), p.format),
-            // The loop length ends at the track's length.
+            // The loop length ends at the track's length, which is a new track's loop.
             "loopLength" => (
                 (track_loop_steps(track) as f64).min(max_steps),
-                value_spec(&Prop { max: max_steps, ..*p }, p.min, false),
+                value_spec(&Prop { max: max_steps, ..*p }, max_steps, false),
                 Format::LoopSteps(steps_per_beat),
             ),
             key => (moved_value(moved, key).unwrap_or(amount), value_spec(p, default, false), p.format),

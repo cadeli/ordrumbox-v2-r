@@ -92,8 +92,10 @@ impl Session {
                 return;
             }
         };
-        let instrument_changed = self.synth_editor.set_tag(Facet::Instrument, instrument.as_deref());
-        let style_changed = self.synth_editor.set_tag(Facet::Style, style.as_deref());
+        let factory = self.synth_editor.key().and_then(|key| self.synths.assets.get(key)).cloned();
+        let mut set = |facet, tag: &Option<String>| self.synth_editor.set_tag(facet, tag.as_deref(), factory.as_ref());
+        let instrument_changed = set(Facet::Instrument, &instrument);
+        let style_changed = set(Facet::Style, &style);
         if instrument_changed || style_changed {
             let group = instrument.as_deref().unwrap_or(NO_INSTRUMENT);
             self.commit_synth();

@@ -425,12 +425,29 @@ impl Engine {
     }
 
     /// Start the events of `pass` now, outside the transport (auditioning a
-    /// track or a note). When stopped, its strip settings apply at once.
+    /// track or a note). When stopped, its strip settings apply at once;
+    /// while playing, only those of a strip that is silent.
     /// The caller keeps a reference to `pass`, so none is dropped here.
     pub fn preview(&mut self, pass: &Pass) {
         self.take_strips_when_stopped(pass);
+        self.open_silent_strips(pass);
         for event in &pass.events {
             self.start(event, &pass.patches, self.clock, 1.0, 1.0);
+        }
+    }
+
+    /// The strips `pass` plays on that the pass playing silences (a track
+    /// muted, or not soloed: at volume 0, without a note), at the settings of
+    /// `pass` until the pass playing ends: what is auditioned is heard.
+    fn open_silent_strips(&mut self, pass: &Pass) {
+        let Some(playing) = &self.current else { return };
+        for track in pass.events.iter().map(|event| event.sound.track()) {
+            let (Some(channel), Some(settings)) = (self.channels.get_mut(track), pass.strips.get(track)) else {
+                continue;
+            };
+            if channel.target.volume == 0.0 && !playing.events.iter().any(|event| event.sound.track() == track) {
+                channel.target = *settings;
+            }
         }
     }
 

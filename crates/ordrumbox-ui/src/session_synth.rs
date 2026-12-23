@@ -106,13 +106,14 @@ impl SynthEditor {
         facet.in_object(&self.edit.as_ref()?.draft)
     }
 
-    /// The draft's tag of `facet` set to `tag` (`None`: removed); whether it changed.
-    pub(super) fn set_tag(&mut self, facet: Facet, tag: Option<&str>) -> bool {
+    /// The draft's tag of `facet` set to `tag` (`None`: removed, also from
+    /// what `factory` gives it); whether it changed.
+    pub(super) fn set_tag(&mut self, facet: Facet, tag: Option<&str>, factory: Option<&Value>) -> bool {
         let Some(edit) = &mut self.edit else { return false };
         if facet.in_object(&edit.draft) == tag {
             return false;
         }
-        tags::set_tag(&mut edit.draft, facet, tag);
+        tags::set_tag(&mut edit.draft, facet, tag, factory);
         true
     }
 }

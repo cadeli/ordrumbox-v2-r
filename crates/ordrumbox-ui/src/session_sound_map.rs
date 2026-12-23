@@ -6,6 +6,7 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::time::Instant;
 
+use ordrumbox_core::automation::is_silent;
 use ordrumbox_core::num::step_index;
 use ordrumbox_engine::TriedSample;
 use ordrumbox_engine::analysis::{SoundTraits, sound_traits};
@@ -157,11 +158,11 @@ impl Session {
     }
 
     /// Whether track `t` sounds by itself: its pattern plays, with notes of
-    /// the track, and the track is not muted.
+    /// the track, and the track is neither muted nor silenced by a solo.
     fn is_heard_in_pattern(&self, t: usize) -> bool {
         let playing = self.playback.controller().and_then(|controller| controller.playing_pattern());
-        let is_silent = self.track(t).is_none_or(|track| track.mute || track.notes.is_empty());
-        playing == Some(self.pattern_index) && !is_silent
+        let Some(pattern) = self.pattern().filter(|_| playing == Some(self.pattern_index)) else { return false };
+        !is_silent(&pattern.tracks, t, &[], 0) && pattern.tracks.get(t).is_some_and(|track| !track.notes.is_empty())
     }
 
     /// The engine tries the sound under the mouse on the track, and none once

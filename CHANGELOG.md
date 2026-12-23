@@ -35,6 +35,16 @@
 - **Header**: it fills the window's width, with the track editor shown or folded, and its VIEW card has the new views.
 
 ### Fixed
+- **Default values**: a double-click on a control of the synth editor gives the value a new preset has, not the control's
+  lowest (a detune no longer goes to -100), and one on **Loop Length** loops the whole track, not one step.
+- **An arpeggio** read from a file keeps its direction when its scale, range or octaves are changed.
+- **Tags** taken off a preset that comes with the program stay off.
+- **Measure Hits** goes up to 64, as in the files and the tools.
+- **The Generate tab** always lights the sub-tab it shows, whatever track was edited before.
+- **A sample's decay handle** dragged past where the sound starts makes the decay short, not long again.
+- **A track muted, or silenced by another's solo**, is heard when it is auditioned while the pattern plays, from its name
+  or from the sound map.
+- **MCP**: the settings given to `createSynthPreset` and `updateSynthPreset` come out as given, in whatever order.
 - **A song playing** no longer stays on one measure after the window was busy for a while (an export); it goes on from
   the measure it plays when its loop is cleared, set or moved, and stays the same song, or stops, when an undo changes the
   songs. **NEW** stops the song that plays, a cursor past the song's end plays the measure it is shown on, and a song's

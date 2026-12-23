@@ -101,7 +101,7 @@ impl Shape {
     /// (0 its start, 1 its end) gives its setting: within the sample, the
     /// start before the end, the loop inside them; the decay measured from
     /// where reading begins, after the attack and the hold, at the tune's speed
-    /// (below 0 when dragged into them: the caller bounds it).
+    /// (below 0 when dragged into them or before it: the caller bounds it).
     #[must_use]
     pub fn dragged(&self, handle: Handle, fraction: f64) -> f64 {
         let ms = fraction.clamp(0.0, 1.0) * self.duration_ms;
@@ -111,9 +111,8 @@ impl Shape {
             Handle::LoopStart => ms.clamp(self.start_ms, (self.loop_end_ms - MIN_REGION_MS).max(self.start_ms)),
             Handle::LoopEnd => ms.clamp((self.loop_start_ms + MIN_REGION_MS).min(self.end_ms), self.end_ms),
             Handle::DecayEnd => {
-                let origin = if self.switches.reverse { self.end_ms } else { self.start_ms };
-                let read = (ms - origin).abs() / semitone_ratio(self.transpose);
-                read - self.attack_ms - self.hold_ms
+                let read = if self.switches.reverse { self.end_ms - ms } else { ms - self.start_ms };
+                read / semitone_ratio(self.transpose) - self.attack_ms - self.hold_ms
             }
         }
     }
@@ -290,6 +289,11 @@ mod tests {
         assert_eq!(shape.dragged(Handle::DecayEnd, 0.7), 400.0);
         let octave_up = Shape { transpose: 12.0, ..shape };
         assert_eq!(octave_up.dragged(Handle::DecayEnd, 0.7), 100.0, "read twice as fast");
+        // Past the start of the reading, on the wrong side: shorter and shorter, never longer again.
+        assert_eq!(shape.dragged(Handle::DecayEnd, 0.0), -300.0);
+        let backwards = Shape { switches: SampleSwitches { reverse: true, ..shape.switches }, ..shape };
+        assert_eq!(backwards.dragged(Handle::DecayEnd, 0.2), 400.0);
+        assert_eq!(backwards.dragged(Handle::DecayEnd, 1.0), -400.0);
     }
 
     #[test]

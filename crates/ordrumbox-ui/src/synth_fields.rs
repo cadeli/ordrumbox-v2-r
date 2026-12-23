@@ -31,9 +31,10 @@ enum Field {
     Hidden,
 }
 
-/// The knob of a numeric control.
-fn knob_spec(meta: &model::Meta) -> Spec {
-    let spec = Spec::knob(meta.min, meta.max, meta.step, meta.default);
+/// The knob of a numeric control of `draft`.
+fn knob_spec(draft: &Object, meta: &model::Meta) -> Spec {
+    let default = model::default_value(draft, meta.path).unwrap_or(meta.min);
+    let spec = Spec::knob(meta.min, meta.max, meta.step, default);
     if meta.log { spec.log_full_travel() } else { spec }
 }
 
@@ -117,7 +118,7 @@ pub(crate) fn knob_kind(draft: &Object, path: &str, lfo: &impl Fn(&str) -> Optio
     let base = model::number(draft, path).or_else(|| model::extra_value(draft, path)).unwrap_or(0.0);
     // A field the model has no meta for (none today; a test checks every
     // knob has one) gets a plain 0–1 knob.
-    let spec = meta.map_or_else(|| Spec::knob(0.0, 1.0, 0.01, 0.0), knob_spec);
+    let spec = meta.map_or_else(|| Spec::knob(0.0, 1.0, 0.01, 0.0), |meta| knob_spec(draft, meta));
     let value = lfo(path).map_or(base, |m| m.clamp(spec.min, spec.max));
     let lfo_on = model::is_lfo_targeted(draft, path);
     Kind::Value { spec, value, label: Some(label), text: String::new(), lfo: lfo_on }
@@ -189,7 +190,7 @@ mod tests {
 
     #[test]
     fn filter_freq_knob_is_logarithmic() {
-        let spec = knob_spec(model::find_meta("filter.freq").unwrap());
+        let spec = knob_spec(&model::defaults(), model::find_meta("filter.freq").unwrap());
         // Half of the knob's travel is the middle of the three decades, not 10 kHz.
         assert_eq!(spec.drag(20.0, 100.0, Stride::Normal), 632.0);
         assert_eq!(spec.drag(20.0, 200.0, Stride::Normal), 20_000.0);

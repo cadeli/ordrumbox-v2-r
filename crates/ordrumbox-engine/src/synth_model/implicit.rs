@@ -100,6 +100,36 @@ pub fn implicit_enable(draft: &mut Object, path: &str) -> Vec<String> {
     changed
 }
 
+/// Set `settings` (path, value) of `draft`, given together, as the editor
+/// sets each: a card off is switched on when one of its controls is set. The
+/// order they come in tells nothing: what is given stays as given, a power,
+/// a gain or a line of the matrix included.
+pub fn apply_settings(draft: &mut Object, settings: &[(String, Value)]) {
+    // First what says whether a card is on, for nothing to switch on what already is.
+    for (path, value) in settings.iter().filter(|(path, _)| is_power(path)) {
+        set(draft, path, value.clone());
+    }
+    let mut paths: Vec<&str> = settings.iter().map(|(path, _)| path.as_str()).collect();
+    // The matrix first: a line given is a route its LFO needs no other for.
+    paths.sort_by_key(|path| (!path.starts_with(MATRIX_PREFIX), *path));
+    for path in paths {
+        implicit_enable(draft, path);
+    }
+    for (path, value) in settings {
+        set(draft, path, value.clone());
+    }
+}
+
+/// The start of the path of a matrix's field.
+const MATRIX_PREFIX: &str = "matrix.";
+
+/// Whether setting `path` says that a card is on or off: a bypass flag, the
+/// amount of what the card adds, a line of the matrix.
+fn is_power(path: &str) -> bool {
+    path.starts_with(MATRIX_PREFIX)
+        || path.split_once('.').is_none_or(|(_, key)| matches!(key, "gain" | "amount" | "mix" | "filterEnvelopeAmount"))
+}
+
 /// Set the first free line of the matrix of `draft` ([`first_free_line`])
 /// to `source` → `target` at `amount`; the paths it changed (none when every
 /// line is in use).
