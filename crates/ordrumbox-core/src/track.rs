@@ -14,7 +14,7 @@ use crate::lfo;
 use crate::note::{Note, decode_notes, encode_notes};
 use crate::num::round2;
 use crate::pattern::DEFAULT_BEAT_COUNT;
-use crate::record::{Issue, JsonField, SetField, TableField, check_duplicate, out_of_range};
+use crate::record::{Issue, JsonField, SetField, TableField, check_duplicate, out_of_range, rounded_fields};
 use crate::steps::{MAX_LOADED_BEAT_COUNT, MAX_LOADED_STEP_COUNT, MAX_LOADED_STEPS_PER_BEAT};
 
 mod compact;
@@ -455,13 +455,9 @@ impl Track {
     pub(crate) fn to_json(&self) -> Value {
         let name_pan = pan_from_track_name(&self.name);
         let mut object = Object::new();
-        for TableField { key, value, is_default } in self.table_fields() {
-            let keep = !is_default || (key == "pan" && self.pan != name_pan);
-            if keep {
-                let value = match value {
-                    Value::Number(n) if ROUND_2D.contains(&key) => Value::Number(round2(n)),
-                    other => other,
-                };
+        let fields = rounded_fields(self.table_fields(), &Self::default().table_fields(), &ROUND_2D);
+        for TableField { key, value, is_default } in fields {
+            if !is_default || (key == "pan" && round2(self.pan) != name_pan) {
                 object.insert(key, value);
             }
         }

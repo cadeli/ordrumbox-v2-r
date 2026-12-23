@@ -9,8 +9,7 @@ use std::ops::RangeInclusive;
 use crate::arp::{self, ArpDirection};
 use crate::json::{Object, Value};
 use crate::json_record;
-use crate::num::round2;
-use crate::record::{Issue, SetField, TableField, check_duplicate, out_of_range};
+use crate::record::{Issue, SetField, check_duplicate, out_of_range, rounded_fields};
 use crate::retrigger_spacing::RetriggerSpacing;
 use crate::steps::{MAX_LOADED_BEAT_COUNT, MAX_LOADED_STEP_COUNT};
 use crate::track::{MAX_FILTER_FREQ, MIN_FILTER_FREQ};
@@ -382,7 +381,8 @@ fn parse_header(keys: &Value, at: &str, issues: &mut Vec<Issue>) -> Option<Vec<S
 /// rounded to 2 decimals. `stepPercent` comes last, held only by
 /// the notes whose step at `steps_per_beat` cannot give it back.
 pub(crate) fn encode_notes(notes: &[Note], steps_per_beat: i32) -> (Vec<Value>, Vec<Value>) {
-    let fields: Vec<_> = notes.iter().map(Note::table_fields).collect();
+    let defaults = Note::default().table_fields();
+    let fields: Vec<_> = notes.iter().map(|note| rounded_fields(note.table_fields(), &defaults, &ROUND_2D)).collect();
     let used: Vec<usize> = (0..Note::KEYS.len()).filter(|&k| fields.iter().any(|note| !note[k].is_default)).collect();
     let percents: Vec<_> = notes.iter().map(|n| n.saved_step_percent(steps_per_beat)).collect();
 
@@ -398,16 +398,7 @@ pub(crate) fn encode_notes(notes: &[Note], steps_per_beat: i32) -> (Vec<Value>, 
                 Some(_) => used.len(),
                 None => used.iter().rposition(|&k| !note[k].is_default).map_or(0, |i| i + 1),
             };
-            let mut values: Vec<Value> = used[..last]
-                .iter()
-                .map(|&k| {
-                    let TableField { key, value, .. } = &note[k];
-                    match value {
-                        Value::Number(n) if ROUND_2D.contains(key) => Value::Number(round2(*n)),
-                        _ => value.clone(),
-                    }
-                })
-                .collect();
+            let mut values: Vec<Value> = used[..last].iter().map(|&k| note[k].value.clone()).collect();
             values.extend(percent.map(Value::from));
             Value::Array(values)
         })
@@ -548,6 +539,12 @@ mod tests {
             encode(&notes),
             r#"["velocity","beat","step","pitch","probability","arp"] [[0.81,1,1],[0.8,3,1,-2.5,0.33,"0,4,7"],[]]"#
         );
+    }
+
+    #[test]
+    fn a_value_that_rounds_to_its_default_is_left_out() {
+        let note = Note { velocity: 0.80234, shift_steps: -0.001, beat: 1, ..Note::default() };
+        assert_eq!(encode(&[note]), r#"["beat"] [[1]]"#);
     }
 
     #[test]

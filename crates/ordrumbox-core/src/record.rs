@@ -8,6 +8,7 @@
 //! `=> "newKey" | "oldKey"`. Both are read; only the first is written.
 
 use crate::json::{Object, Value};
+use crate::num::round2;
 use crate::wording::first_of;
 use std::ops::RangeInclusive;
 
@@ -115,6 +116,21 @@ pub struct TableField {
     pub key: &'static str,
     pub value: Value,
     pub is_default: bool,
+}
+
+/// `fields` as a file that keeps 2 decimals of the keys of `rounded` holds
+/// them: a value that rounds to its default (one of `defaults`, the fields
+/// of a default record) is its default, so that a save loads and saves as itself.
+#[must_use]
+pub(crate) fn rounded_fields(fields: Vec<TableField>, defaults: &[TableField], rounded: &[&str]) -> Vec<TableField> {
+    let round = |(field, default): (TableField, &TableField)| match field.value {
+        Value::Number(n) if rounded.contains(&field.key) => {
+            let value = Value::Number(round2(n));
+            TableField { is_default: field.is_default || value == default.value, value, ..field }
+        }
+        _ => field,
+    };
+    fields.into_iter().zip(defaults).map(round).collect()
 }
 
 /// A problem met while loading a file. The load goes on: the faulty value is
