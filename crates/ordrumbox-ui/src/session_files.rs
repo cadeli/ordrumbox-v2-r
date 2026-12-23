@@ -13,8 +13,7 @@ use crate::picker::{Export, Outcome, Picker, Purpose};
 use crate::store;
 use crate::view::NoticeButton;
 use ordrumbox_core::{Library, LoopVariation, Pattern, Rng};
-use ordrumbox_engine::offline;
-use ordrumbox_engine::wav;
+use ordrumbox_engine::{Mode, offline, wav};
 use ordrumbox_logic::generate::{self, AutoGenerator};
 use ordrumbox_logic::{compose, midi};
 use std::path::{Path, PathBuf};
@@ -50,6 +49,21 @@ fn no_playable_clip() -> String {
 
 /// Why there is no synth preset to edit, play or export.
 pub(super) const NO_SYNTHS: &str = "no synth presets loaded";
+
+/// Refuse a render of `bytes` that would take more memory than
+/// [`offline::MAX_RENDER_BYTES`]: a song read from a file may last days.
+/// `None`, nothing to play, is left for the render to tell.
+pub(super) fn check_render_size(bytes: Option<u64>) -> Result<(), String> {
+    let gigabytes = |bytes: u64| bytes as f64 / f64::from(1 << 30);
+    match bytes.filter(|&bytes| bytes > offline::MAX_RENDER_BYTES) {
+        Some(bytes) => Err(format!(
+            "not exported: too long, it would take {:.0} GB of memory (at most {:.0})",
+            gigabytes(bytes),
+            gigabytes(offline::MAX_RENDER_BYTES)
+        )),
+        None => Ok(()),
+    }
+}
 
 /// What a WAV export renders.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -276,6 +290,11 @@ impl Session {
     pub(super) fn write_wav(&self, source: WavSource, path: &Path) -> Result<String, String> {
         let setup = self.render.as_ref().ok_or(NOTHING_TO_RENDER)?;
         let library = self.editor.library();
+        let (mode, loops) = match source {
+            WavSource::Song(index) => (Mode::Song(index), 1),
+            WavSource::Pattern { index, loop_count } => (Mode::Pattern(index), loop_count),
+        };
+        check_render_size(offline::mix_bytes(library, mode, loops, setup.sample_rate))?;
         let started = Instant::now();
         let rendered = match source {
             WavSource::Song(index) => {

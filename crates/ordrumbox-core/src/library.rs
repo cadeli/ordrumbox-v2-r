@@ -313,15 +313,12 @@ fn synths_from_json(raw: &Value, issues: &mut Vec<Issue>) -> Object {
         issues.push(Issue::new(SYNTHS_KEY, "not an object: no synth preset read"));
         return Object::new();
     };
-    let mut synths = Object::new();
-    for (key, preset) in object.iter() {
-        if matches!(preset, Value::Object(_) | Value::Null) {
-            synths.insert(key, preset.clone());
-        } else {
-            issues.push(Issue::new(format!("{SYNTHS_KEY}.{key}"), "not a synth preset: left out"));
-        }
-    }
-    synths
+    let (presets, others): (Vec<_>, Vec<_>) =
+        object.iter().partition(|(_, preset)| matches!(preset, Value::Object(_) | Value::Null));
+    issues.extend(
+        others.iter().map(|(key, _)| Issue::new(format!("{SYNTHS_KEY}.{key}"), "not a synth preset: left out")),
+    );
+    presets.into_iter().map(|(key, preset)| (key.to_owned(), preset.clone())).collect()
 }
 
 /// Give every pattern (with its index in the file) a unique id: an id

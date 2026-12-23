@@ -12,6 +12,7 @@
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, SendError, Sender, TryRecvError};
 use std::thread;
 use std::time::Duration;
@@ -25,6 +26,12 @@ use crate::{mcp, store};
 
 /// Longest line read, bytes: a call is a few kilobytes.
 const MAX_LINE_BYTES: u64 = 16 << 20;
+/// Longest first line read from a connection, bytes: it holds the token
+/// alone, and whoever sends it has not shown it yet.
+const MAX_HELLO_BYTES: u64 = 1024;
+/// Connections served at once, one per client: each holds file handles, of
+/// which the app needs some to save.
+const MAX_CONNECTIONS: usize = 32;
 /// How long the bridge waits for the app to accept, and to answer a call.
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(2);
 const REPLY_TIMEOUT: Duration = Duration::from_secs(60);
@@ -124,8 +131,11 @@ fn report_failed_accept(sender: &Sender<Incoming>, waker: &Waker, e: &io::Error)
 /// passed to the window once, until a connection opens again.
 fn accept(listener: &TcpListener, token: &str, sender: &Sender<Incoming>, waker: &Waker) {
     let mut failing = false;
+    // One clone per connection served, dropped with its thread.
+    let open = Arc::new(());
     for stream in listener.incoming() {
-        let stream = match stream {
+        let is_full = Arc::strong_count(&open) > MAX_CONNECTIONS;
+        let stream = match stream.and_then(|stream| if is_full { Err(too_many_connections()) } else { Ok(stream) }) {
             Ok(stream) => stream,
             Err(e) => {
                 let was_failing = std::mem::replace(&mut failing, true);
@@ -139,7 +149,9 @@ fn accept(listener: &TcpListener, token: &str, sender: &Sender<Incoming>, waker:
         };
         failing = false;
         let (token, sender, waker) = (token.to_owned(), sender.clone(), waker.clone());
+        let slot = Arc::clone(&open);
         thread::spawn(move || {
+            let _slot = slot;
             // The bridge reports the error to its client; the window says it too.
             if let Err(e) = serve(stream, &token, &sender, &waker)
                 && sender.send(Incoming::Failed(format!("MCP: a connection ended: {e}"))).is_ok()
@@ -150,14 +162,19 @@ fn accept(listener: &TcpListener, token: &str, sender: &Sender<Incoming>, waker:
     }
 }
 
-/// One line, up to [`MAX_LINE_BYTES`]; `None` at the end of the stream.
-fn read_line(reader: &mut impl BufRead) -> io::Result<Option<String>> {
+/// Why a connection past [`MAX_CONNECTIONS`] is closed at once.
+fn too_many_connections() -> io::Error {
+    io::Error::other(format!("{MAX_CONNECTIONS} are open already"))
+}
+
+/// One line, up to `max_bytes`; `None` at the end of the stream.
+fn read_line(reader: &mut impl BufRead, max_bytes: u64) -> io::Result<Option<String>> {
     let mut line = String::new();
-    let count = reader.by_ref().take(MAX_LINE_BYTES).read_line(&mut line)?;
+    let count = reader.by_ref().take(max_bytes).read_line(&mut line)?;
     if count == 0 {
         return Ok(None);
     }
-    if !line.ends_with('\n') && u64::try_from(count).is_ok_and(|count| count == MAX_LINE_BYTES) {
+    if !line.ends_with('\n') && u64::try_from(count).is_ok_and(|count| count == max_bytes) {
         return Err(io::Error::new(io::ErrorKind::InvalidData, "line too long"));
     }
     Ok(Some(line))
@@ -189,7 +206,7 @@ fn serve(stream: TcpStream, token: &str, sender: &Sender<Incoming>, waker: &Wake
     let mut reader = BufReader::new(stream.try_clone()?);
     let mut writer = stream;
     writer.set_read_timeout(Some(TOKEN_TIMEOUT))?;
-    let Some(hello) = read_line(&mut reader)? else { return Ok(()) };
+    let Some(hello) = read_line(&mut reader, MAX_HELLO_BYTES)? else { return Ok(()) };
     let given = match json::parse(&hello) {
         Ok(value) => value.get("token").and_then(Value::as_str).map(str::to_owned),
         Err(e) => return write_line(&mut writer, &outcome_json(Err(format!("not JSON: {e}")))),
@@ -200,7 +217,7 @@ fn serve(stream: TcpStream, token: &str, sender: &Sender<Incoming>, waker: &Wake
     // A bridge waits for its client between calls, as long as it likes.
     writer.set_read_timeout(None)?;
     write_line(&mut writer, &outcome_json(Ok(Value::from(crate::version::CURRENT))))?;
-    while let Some(line) = read_line(&mut reader)? {
+    while let Some(line) = read_line(&mut reader, MAX_LINE_BYTES)? {
         let outcome = match parse_call(&line) {
             Ok((name, arguments)) => {
                 let (reply, answer) = mpsc::channel();
@@ -247,7 +264,7 @@ impl Connection {
     /// Send `message`, read the answer.
     fn exchange(&mut self, message: &Value) -> io::Result<Result<Value, String>> {
         write_line(&mut self.writer, message)?;
-        let line = read_line(&mut self.reader)?
+        let line = read_line(&mut self.reader, MAX_LINE_BYTES)?
             .ok_or_else(|| io::Error::new(io::ErrorKind::UnexpectedEof, "the app closed the connection"))?;
         let answer = json::parse(&line).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e.to_string()))?;
         Ok(match (answer.get("result"), answer.get("error").and_then(Value::as_str)) {
@@ -363,6 +380,43 @@ mod tests {
         assert!(error.starts_with("orDrumbox is not running"), "{error}");
     }
 
+    /// The next failure `server` tells, waited for.
+    fn next_failure(server: &Server) -> String {
+        for _ in 0..1000 {
+            if let Some(Incoming::Failed(message)) = server.poll() {
+                return message;
+            }
+            thread::sleep(Duration::from_millis(5));
+        }
+        panic!("no failure told");
+    }
+
+    #[test]
+    fn a_stranger_can_neither_send_much_nor_open_many_connections() {
+        let dir = ordrumbox_test_support::scratch_dir("mcp-link-stranger");
+        let endpoint = dir.join("mcp.json");
+        let server = Server::start(&endpoint, Waker::new(|| {})).unwrap();
+        let port = store::load_json(&endpoint).unwrap().get("port").and_then(Value::as_f64).unwrap() as u16;
+        let connect = || TcpStream::connect((Ipv4Addr::LOCALHOST, port)).unwrap();
+
+        // A first line longer than a token is not read to its end.
+        let mut long = connect();
+        long.write_all(&vec![b' '; MAX_HELLO_BYTES as usize]).unwrap();
+        assert!(next_failure(&server).contains("line too long"));
+        drop(long);
+
+        // Connections that say nothing fill the places, no more.
+        let silent: Vec<TcpStream> = (0..=MAX_CONNECTIONS).map(|_| connect()).collect();
+        assert!(next_failure(&server).contains("open already"));
+        // Gone, they leave their places to a client.
+        drop(silent);
+        let is_served = (0..1000).any(|_| {
+            thread::sleep(Duration::from_millis(5));
+            Connection::open(&endpoint).is_ok()
+        });
+        assert!(is_served);
+    }
+
     #[test]
     fn a_call_the_app_may_have_taken_is_not_made_again() {
         use std::sync::atomic::{AtomicUsize, Ordering};
@@ -379,9 +433,9 @@ mod tests {
             let (stream, _) = listener.accept().unwrap();
             let mut writer = stream;
             let mut reader = BufReader::new(writer.try_clone().unwrap());
-            read_line(&mut reader).unwrap();
+            read_line(&mut reader, MAX_LINE_BYTES).unwrap();
             write_line(&mut writer, &outcome_json(Ok(Value::Null))).unwrap();
-            while read_line(&mut reader).unwrap().is_some() {
+            while read_line(&mut reader, MAX_LINE_BYTES).unwrap().is_some() {
                 let answer = if calls.fetch_add(1, Ordering::SeqCst) == 0 { "{\"result\":1}" } else { "garbled" };
                 writeln!(writer, "{answer}").unwrap();
             }

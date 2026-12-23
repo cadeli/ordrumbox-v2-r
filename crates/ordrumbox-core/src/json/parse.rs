@@ -135,11 +135,11 @@ impl Parser<'_> {
 
     fn parse_object(&mut self) -> Result<Value, ParseError> {
         self.enter()?;
-        let mut object = Object::new();
+        let mut entries = Vec::new();
         if self.peek() == Some(b'}') {
             self.pos += 1;
             self.depth -= 1;
-            return Ok(Value::Object(object));
+            return Ok(Value::Object(Object::new()));
         }
         loop {
             if self.peek() != Some(b'"') {
@@ -154,9 +154,9 @@ impl Parser<'_> {
             self.skip_whitespace();
             let value = self.parse_value()?;
             // Duplicate keys: the last one wins, at the first one's position (JSON.parse).
-            object.insert(key, value);
+            entries.push((key, value));
             if !self.next_item(b'}')? {
-                return Ok(Value::Object(object));
+                return Ok(Value::Object(entries.into_iter().collect()));
             }
         }
     }

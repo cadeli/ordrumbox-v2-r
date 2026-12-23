@@ -14,6 +14,8 @@
 //! skipped (files saved by Windows editors), and a lone UTF-16 surrogate in a
 //! `\u` escape becomes U+FFFD (a Rust `String` cannot hold it).
 
+use std::collections::HashMap;
+use std::collections::hash_map::Entry;
 use std::fmt;
 
 use write::{Depth, write_number, write_value};
@@ -99,6 +101,25 @@ impl Object {
         Some(self.entries.remove(at).1)
     }
 
+    /// The object of many `entries`, as [`Self::insert`] one by one makes it,
+    /// in a time that grows with their number, not with its square.
+    fn indexed(entries: Vec<(String, Value)>) -> Self {
+        let mut places: HashMap<String, usize> = HashMap::with_capacity(entries.len());
+        let mut unique: Vec<(String, Value)> = Vec::with_capacity(entries.len());
+        for (key, value) in entries {
+            match places.entry(key) {
+                Entry::Occupied(place) => unique[*place.get()].1 = value,
+                Entry::Vacant(place) => {
+                    unique.push((place.key().clone(), value));
+                    place.insert(unique.len() - 1);
+                }
+            }
+        }
+        // Stable: the keys that are not array indexes keep their order, after those that are.
+        unique.sort_by_key(|(key, _)| array_index(key).map_or((true, 0), |index| (false, index)));
+        Self { entries: unique }
+    }
+
     pub fn iter(&self) -> impl Iterator<Item = (&str, &Value)> {
         self.entries.iter().map(|(k, v)| (k.as_str(), v))
     }
@@ -107,12 +128,30 @@ impl Object {
 impl FromIterator<(String, Value)> for Object {
     fn from_iter<I: IntoIterator<Item = (String, Value)>>(iter: I) -> Self {
         let mut object = Self::new();
-        for (key, value) in iter {
-            object.insert(key, value);
-        }
+        object.extend(iter);
         object
     }
 }
+
+/// What [`Object::insert`] does with each entry, at a cost that does not grow
+/// with the square of their number: for keys that come from a file.
+impl Extend<(String, Value)> for Object {
+    fn extend<I: IntoIterator<Item = (String, Value)>>(&mut self, iter: I) {
+        let added: Vec<_> = iter.into_iter().collect();
+        if self.len() + added.len() > SCANNED_ENTRIES && added.len() > 1 {
+            let entries = std::mem::take(&mut self.entries);
+            *self = Self::indexed(entries.into_iter().chain(added).collect());
+        } else {
+            for (key, value) in added {
+                self.insert(key, value);
+            }
+        }
+    }
+}
+
+/// The most entries an object is filled with one [`Object::insert`] at a time:
+/// each one scans those before it, which a file of many keys would make last for minutes.
+const SCANNED_ENTRIES: usize = 64;
 
 /// The value of an ECMAScript array-index key (canonical decimal, 0..2^32-2),
 /// which ECMAScript orders before every other key.
@@ -347,6 +386,22 @@ mod tests {
         for &(n, expected) in cases {
             assert_eq!(num(n), expected, "for {n:e}");
         }
+    }
+
+    #[test]
+    fn many_keys_make_the_object_that_inserts_make() {
+        // Plain keys, array indexes out of order, and keys given twice.
+        let entries: Vec<(String, Value)> = (0..500u32)
+            .map(|i| (if i % 3 == 0 { (997 - i).to_string() } else { format!("k{}", i % 200) }, Value::from(i)))
+            .collect();
+        let mut inserted = Object::new();
+        for (key, value) in entries.clone() {
+            inserted.insert(key, value);
+        }
+        assert_eq!(entries.iter().cloned().collect::<Object>(), inserted);
+        let mut extended: Object = entries[..30].iter().cloned().collect();
+        extended.extend(entries[30..].iter().cloned());
+        assert_eq!(extended, inserted);
     }
 
     #[test]

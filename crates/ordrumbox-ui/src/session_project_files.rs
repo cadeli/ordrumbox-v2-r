@@ -203,13 +203,12 @@ impl Session {
     /// One the assets hold as it is stays theirs.
     fn with_own_synths(&self, presets: Object) -> Object {
         let mut own = self.editor.library().synths.clone().unwrap_or_default();
-        for (key, preset) in presets.iter() {
-            if self.synths.assets.get(key) == Some(preset) {
-                own.remove(key);
-            } else {
-                own.insert(key, preset.clone());
-            }
+        let (shipped, others): (Vec<_>, Vec<_>) =
+            presets.iter().partition(|(key, preset)| self.synths.assets.get(key) == Some(preset));
+        for (key, _) in shipped {
+            own.remove(key);
         }
+        own.extend(others.into_iter().map(|(key, preset)| (key.to_owned(), preset.clone())));
         own
     }
 }

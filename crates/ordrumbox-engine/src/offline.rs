@@ -138,6 +138,48 @@ fn song_length(library: &Library, index: usize, rate: u32) -> Option<usize> {
     Some(exact_frames(ticks, playing_bpm(song.bpm), rate).ceil() as usize)
 }
 
+/// The most memory a render takes, bytes: of a mix, over six hours, more than
+/// a WAV file holds; of stems, less by their number. Whoever renders a
+/// library read from a file checks it first ([`mix_bytes`], [`stems_bytes`]).
+pub const MAX_RENDER_BYTES: u64 = 8 << 30;
+
+/// The memory `track_count` stereo signals of `length` frames take, bytes.
+fn signal_bytes(length: usize, track_count: usize) -> u64 {
+    let frame_bytes = 2 * size_of::<f32>() as u64;
+    (length as u64).saturating_mul(track_count as u64).saturating_mul(frame_bytes)
+}
+
+/// Frames `mode` lasts, a pattern played `loops` times; `None` when there is nothing to play.
+fn mode_length(library: &Library, mode: Mode, loops: u32, rate: u32) -> Option<usize> {
+    match mode {
+        Mode::Pattern(index) => pattern_length(library, index, loops, rate),
+        Mode::Song(index) => song_length(library, index, rate),
+    }
+}
+
+/// The memory the mix of `mode` takes to render, a pattern played `loops` times, bytes.
+#[must_use]
+pub fn mix_bytes(library: &Library, mode: Mode, loops: u32, rate: u32) -> Option<u64> {
+    Some(signal_bytes(mode_length(library, mode, loops, rate)?, 1))
+}
+
+/// The memory the stems of `mode` take to render, the mix beside them, bytes.
+#[must_use]
+pub fn stems_bytes(library: &Library, mode: Mode, rate: u32) -> Option<u64> {
+    let track_count = match mode {
+        Mode::Pattern(index) => library.patterns.get(index)?.tracks.len(),
+        Mode::Song(index) => song_track_count(library, index)?,
+    };
+    Some(signal_bytes(mode_length(library, mode, 1, rate)?, track_count.min(MAX_TRACKS) + 1))
+}
+
+/// The most tracks of a pattern song `index` plays.
+fn song_track_count(library: &Library, index: usize) -> Option<usize> {
+    let clips = library.songs.get(index)?.clips.iter();
+    let patterns = clips.filter_map(|c| library.patterns.iter().find(|p| p.id == c.pattern_id));
+    patterns.map(|p| p.tracks.len()).max()
+}
+
 /// Pattern `index` played `loops` times; `before_pass`
 /// regenerates its auto-mode tracks loop after loop.
 pub fn render_pattern(
@@ -176,13 +218,7 @@ pub fn render_pattern_stems(
 /// in each pattern.
 pub fn render_song_stems(library: &Library, index: usize, setup: &RenderSetup) -> Option<Vec<Stereo>> {
     let length = song_length(library, index, setup.sample_rate)?;
-    let song = library.songs.get(index)?;
-    let track_count = song
-        .clips
-        .iter()
-        .filter_map(|c| library.patterns.iter().find(|p| p.id == c.pattern_id))
-        .map(|p| p.tracks.len())
-        .max()?;
+    let track_count = song_track_count(library, index)?;
     Some(render(library, Mode::Song(index), length, Output::Stems { track_count }, setup, None).1)
 }
 

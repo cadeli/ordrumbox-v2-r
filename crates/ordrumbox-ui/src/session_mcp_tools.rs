@@ -11,7 +11,7 @@ use ordrumbox_logic::tools::{count, find_song, find_track, object, optional_whol
 
 use super::Session;
 use super::session_files::{NOTHING_TO_EXPORT, WavSource};
-use super::session_mcp::{ExportOf, NO_AUDIO, Settings, exported, mcp_analyze, synth_settings};
+use super::session_mcp::{ExportOf, NO_AUDIO, Settings, exported, file_path, mcp_analyze, synth_settings};
 use crate::picker::Export;
 use crate::{master, returns};
 use ordrumbox_core::steps::MAX_LOOP_COUNT;
@@ -73,7 +73,7 @@ impl Session {
                 Ok(exported(&path, self.message.clone()))
             }
             "importSong" => {
-                let path = path(args, "filePath")?;
+                let path = file_path(args)?;
                 self.message = self.import_song(path)?;
                 Ok(object([("message", Value::from(self.message.clone()))]))
             }
@@ -177,7 +177,7 @@ impl Session {
             }
             "addSampleToKit" => {
                 let k = self.mcp_kit(args)?;
-                let (sample, message) = self.kits.add_sample(k, path(args, "filePath")?)?;
+                let (sample, message) = self.kits.add_sample(k, file_path(args)?)?;
                 self.kits_changed_told(message)?;
                 let added = &self.kits.kits()[k].samples[sample];
                 Ok(object([
@@ -192,7 +192,7 @@ impl Session {
                 let sample = self.kits.kits()[k].samples.iter().position(|s| s.path == sample_path);
                 let sample = sample
                     .ok_or_else(|| format!("No sample \"{sample_path}\" in that kit (listKitSamples gives them)"))?;
-                let message = self.kits.replace_sample(k, sample, path(args, "filePath")?)?;
+                let message = self.kits.replace_sample(k, sample, file_path(args)?)?;
                 let told = self.kits_changed_told(message)?;
                 Ok(object([("message", Value::from(told))]))
             }
@@ -201,7 +201,7 @@ impl Session {
                 self.mcp_kit_added(k, message)
             }
             "loadKitMapping" => {
-                let (k, message) = self.kits.load_mapping(path(args, "filePath")?)?;
+                let (k, message) = self.kits.load_mapping(file_path(args)?)?;
                 self.mcp_kit_added(k, message)
             }
             "exportKitMapping" => {

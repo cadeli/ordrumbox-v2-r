@@ -181,7 +181,7 @@ impl Session {
     }
 
     pub(super) fn mcp_import_midi(&mut self, args: &Value) -> Result<Value, String> {
-        let file = path(args, "filePath")?;
+        let file = file_path(args)?;
         let before = self.editor.library().patterns.len();
         let message = self.import_midi_file(file)?;
         let patterns = self.editor.library().patterns.iter().enumerate().skip(before);
@@ -416,13 +416,13 @@ impl Session {
     }
 
     pub(super) fn mcp_load_project(&mut self, args: &Value) -> Result<Value, String> {
-        let path = match (optional_text(args, "name")?, optional_text(args, "filePath")?) {
+        let path = match (optional_text(args, "name")?, args.get("filePath").filter(|path| !path.is_null())) {
             (Some(name), None) => {
                 let projects = self.mcp_saved_projects()?;
                 let found = projects.into_iter().find(|(saved, _)| same_name(saved, name)).map(|(_, path)| path);
                 found.ok_or_else(|| format!("No saved project \"{}\" (listSavedProjects gives them)", name.trim()))?
             }
-            (None, Some(path)) => PathBuf::from(path.trim()),
+            (None, Some(_)) => file_path(args)?.to_path_buf(),
             _ => return Err("Give name or filePath".into()),
         };
         let opened = self.read_project_file(&path)?;
@@ -515,6 +515,14 @@ pub(super) fn synth_settings(args: &Value, settings: Settings) -> Result<Vec<(St
         checked.push((path.to_owned(), value));
     }
     Ok(checked)
+}
+
+/// Argument `filePath`, an ordinary file: a device or a pipe has no end, and
+/// reading it would freeze the window. What cannot be looked at is an error.
+pub(super) fn file_path(args: &Value) -> Result<&Path, String> {
+    let path = path(args, "filePath")?;
+    let file = path.metadata().map_err(|e| store::failed_at(path, e))?;
+    if file.is_file() { Ok(path) } else { Err(format!("{}: not a file", path.display())) }
 }
 
 /// The answer of a tool that wrote a file.

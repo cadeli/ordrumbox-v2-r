@@ -162,3 +162,43 @@ fn a_kit_mapping_exported_by_the_tool_restores_the_kit() {
     };
     assert_eq!(paths(&s.kits.kits()[1].samples), paths(&kit.samples));
 }
+
+#[test]
+fn a_song_that_lasts_hours_is_refused_before_it_is_rendered() {
+    let dir = scratch_dir("mcp-long-song");
+    let mut s = session(&dir);
+    let long = LIBRARY.replace(r#""startMeasure":2"#, r#""startMeasure":9998"#).replace("120", "20");
+    s.put_library(Library::parse(&long).unwrap().0, "a long song");
+    for tool in ["exportSongWav", "exportSongStems"] {
+        let error = s.mcp_call(tool, &json::parse(r#"{"song":"Opening"}"#).unwrap()).unwrap_err();
+        assert!(error.contains("too long"), "{tool}: {error}");
+    }
+}
+
+#[test]
+fn only_an_ordinary_file_of_this_computer_is_read() {
+    let dir = scratch_dir("mcp-file-paths");
+    let mut s = session(&dir);
+    let mut refusal = |tool: &str, key: &str, path: &str| {
+        let mut args = json::Object::new();
+        args.insert(key, Value::from(path));
+        args.insert("samplePath", s.kits.kits()[0].samples.first().map_or(Value::Null, |k| Value::from(&*k.path)));
+        s.mcp_call(tool, &Value::Object(args)).unwrap_err()
+    };
+    let readers = ["importMidi", "importSong", "openProject", "addSampleToKit", "replaceKitSample", "loadKitMapping"];
+    let readers = readers.map(|tool| (tool, "filePath"));
+    for (tool, key) in readers.into_iter().chain([("importKitFolder", "folderPath")]) {
+        for path in [r"\\server\share\a.mid", "//server/share/a.mid", r"\/server\a.mid", r"\??\UNC\server\a.mid"] {
+            let error = refusal(tool, key, path);
+            assert!(error.contains("network path"), "{tool} {path}: {error}");
+        }
+    }
+    for (tool, key) in readers {
+        let error = refusal(tool, key, &dir.display().to_string());
+        assert!(error.contains("not a file"), "{tool}: {error}");
+        if cfg!(unix) {
+            let error = refusal(tool, key, "/dev/zero");
+            assert!(error.contains("not a file"), "{tool}: {error}");
+        }
+    }
+}

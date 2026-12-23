@@ -107,9 +107,11 @@ impl Pattern {
             return None;
         };
         let mut pattern = Self::default();
+        let mut unknown = Vec::new();
         for (key, value) in object.iter() {
-            pattern.read_key(key, value, &format!("{at}.{key}"), issues);
+            pattern.read_key(key, value, &format!("{at}.{key}"), &mut unknown, issues);
         }
+        pattern.extra.extend(unknown);
         // A blank id is replaced by one made from the name.
         pattern.id = pattern.id.trim().to_owned();
         match object.get("tracks") {
@@ -131,8 +133,15 @@ impl Pattern {
     }
 
     /// Read `value`, the file's `key` (said at `at`): a table field, a macro,
-    /// a key dropped, or another key kept; the tracks are read apart.
-    fn read_key(&mut self, key: &str, value: &Value, at: &str, issues: &mut Vec<Issue>) {
+    /// a key dropped, or another key, added to `unknown`; the tracks are read apart.
+    fn read_key(
+        &mut self,
+        key: &str,
+        value: &Value,
+        at: &str,
+        unknown: &mut Vec<(String, Value)>,
+        issues: &mut Vec<Issue>,
+    ) {
         let (min, max) = GROOVE_AMOUNT_RANGE;
         match key {
             "tracks" => {}
@@ -147,9 +156,7 @@ impl Pattern {
             _ => match self.set_field(key, value) {
                 SetField::Set => {}
                 SetField::WrongType => issues.push(Issue::new(at, Self::refusal(key, value))),
-                SetField::Unknown => {
-                    self.extra.insert(current_key(key), value.clone());
-                }
+                SetField::Unknown => unknown.push((current_key(key).to_owned(), value.clone())),
             },
         }
     }
@@ -163,9 +170,7 @@ impl Pattern {
             }
         }
         self.macros.write(&mut object);
-        for (key, value) in self.extra.iter() {
-            object.insert(key, value.clone());
-        }
+        object.extend(self.extra.iter().map(|(key, value)| (key.to_owned(), value.clone())));
         if !self.tracks.is_empty() {
             object.insert("tracks", Value::Array(self.tracks.iter().map(Track::to_json).collect()));
         }

@@ -101,6 +101,12 @@ fn parse_format(body: &[u8]) -> Result<Format, WavError> {
     })
 }
 
+/// `sample`, or silence for one that is not a finite number: one of them alone
+/// would spread to the whole mix through the effects and the master bus.
+fn finite(sample: f32) -> f32 {
+    if sample.is_finite() { sample } else { 0.0 }
+}
+
 fn decode_samples(format: &Format, data: &[u8]) -> Result<SampleBuffer, WavError> {
     let bytes_per_sample = usize::from(format.bits.div_ceil(8));
     let read: fn(&[u8]) -> f32 = match (format.code, format.bits) {
@@ -108,8 +114,8 @@ fn decode_samples(format: &Format, data: &[u8]) -> Result<SampleBuffer, WavError
         (FORMAT_PCM, 16) => |b| f32::from(i16::from_le_bytes([b[0], b[1]])) / 32_768.0,
         (FORMAT_PCM, 24) => |b| (i32::from_le_bytes([0, b[0], b[1], b[2]]) >> 8) as f32 / 8_388_608.0,
         (FORMAT_PCM, 32) => |b| i32::from_le_bytes([b[0], b[1], b[2], b[3]]) as f32 / 2_147_483_648.0,
-        (FORMAT_FLOAT, 32) => |b| f32::from_le_bytes([b[0], b[1], b[2], b[3]]),
-        (FORMAT_FLOAT, 64) => |b| f64::from_le_bytes([b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7]]) as f32,
+        (FORMAT_FLOAT, 32) => |b| finite(f32::from_le_bytes([b[0], b[1], b[2], b[3]])),
+        (FORMAT_FLOAT, 64) => |b| finite(f64::from_le_bytes([b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7]]) as f32),
         (code, bits) => return Err(WavError::Unsupported(format!("format {code:#06x}, {bits} bits"))),
     };
     if format.channels == 0 || format.sample_rate == 0 || format.block_align < format.channels * bytes_per_sample {
@@ -316,6 +322,16 @@ pub(crate) mod tests {
         assert_eq!(buffer.right(), Some(&vec![-1.0, 0.25][..]));
         let data: Vec<u8> = [0.25f32, -1.0].iter().flat_map(|s| s.to_le_bytes()).collect();
         assert_eq!(decode(&wav(3, 1, 8_000, 32, &data)).unwrap().left(), [0.25, -1.0]);
+    }
+
+    #[test]
+    fn a_float_sample_that_is_not_finite_reads_as_silence() {
+        let bad = [0.25, f32::NAN, f32::INFINITY, f32::NEG_INFINITY, -1.0];
+        let data: Vec<u8> = bad.iter().flat_map(|s| s.to_le_bytes()).collect();
+        assert_eq!(decode(&wav(3, 1, 8_000, 32, &data)).unwrap().left(), [0.25, 0.0, 0.0, 0.0, -1.0]);
+        // 1e300 is finite as written, not as an f32.
+        let data: Vec<u8> = [0.25, f64::NAN, 1e300].iter().flat_map(|s| s.to_le_bytes()).collect();
+        assert_eq!(decode(&wav(3, 1, 8_000, 64, &data)).unwrap().left(), [0.25, 0.0, 0.0]);
     }
 
     #[test]

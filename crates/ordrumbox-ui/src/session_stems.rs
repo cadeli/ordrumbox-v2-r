@@ -10,7 +10,7 @@ use ordrumbox_engine::offline::{self, Stereo};
 use ordrumbox_engine::{Mode, wav};
 
 use super::Session;
-use super::session_files::{NOTHING_TO_EXPORT, NOTHING_TO_RENDER, on_pattern};
+use super::session_files::{NOTHING_TO_EXPORT, NOTHING_TO_RENDER, check_render_size, on_pattern};
 use super::session_types::PlayMode;
 use crate::store;
 
@@ -55,6 +55,7 @@ impl Session {
     pub(super) fn write_stems(&self, mode: Mode, dir: &Path) -> Result<String, String> {
         let setup = self.render.as_ref().ok_or(NOTHING_TO_RENDER)?;
         let library = self.editor.library();
+        check_render_size(offline::stems_bytes(library, mode, setup.sample_rate))?;
         let started = Instant::now();
         let stems = match mode {
             Mode::Song(index) => {

@@ -111,8 +111,19 @@ impl MasterBus {
         self.high_cut_y = [0.0; 2];
     }
 
+    /// Start again from silence when a sample that is not a finite number got
+    /// into the state: it would never leave it. Once per block.
+    fn recover(&mut self) {
+        let filters = self.low_cut_x.iter().chain(&self.low_cut_y).chain(&self.high_cut_y);
+        if !filters.chain([&self.envelope_db]).all(|state| state.is_finite()) {
+            self.clear();
+            self.envelope_db = 0.0;
+        }
+    }
+
     /// Process the stereo bus in place.
     pub fn process(&mut self, settings: &MasterSettings, left: &mut [f32], right: &mut [f32]) {
+        self.recover();
         let s = settings.clamped();
         let master = f64::from(s.master);
         let frames = left.iter_mut().zip(right.iter_mut());
@@ -242,6 +253,23 @@ mod tests {
         // Continuous slope at the knee: no edge.
         let slope = (soft_limit(0.9 + 1e-6) - 0.9) / 1e-6;
         assert!((slope - 1.0).abs() < 1e-3);
+    }
+
+    #[test]
+    fn a_sample_not_finite_is_forgotten_by_the_next_block() {
+        for bad in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+            let mut bus = MasterBus::new(48_000.0);
+            let mut play = |first: f32| {
+                let mut l: Vec<f32> = (0..4800).map(|i| if i % 48 < 24 { 0.2 } else { -0.2 }).collect();
+                l[0] = first;
+                let mut r = l.clone();
+                bus.process(&MasterSettings::default(), &mut l, &mut r);
+                l
+            };
+            play(bad);
+            let after = play(0.2);
+            assert!(after.iter().all(|s| s.is_finite()) && after[4000..].iter().any(|s| s.abs() > 0.1), "{bad}");
+        }
     }
 
     #[test]

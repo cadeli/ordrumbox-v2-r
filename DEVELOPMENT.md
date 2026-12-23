@@ -300,6 +300,11 @@ snapshots it rewrote, or "No snapshot changed". A change of the interface alone 
 `CHANGELOG.md`, the code says how it works. An entry says what was true when it was written; when a later change undoes
 part of it, that part is taken out of it, so that no two entries contradict each other.
 
+A sample of a float WAV file that is not a finite number (NaN, infinity) is read as silence (`wav::finite`), and the
+master bus starts again from silence at the block after one that got into its state (`MasterBus::recover`): one such
+sample cut the sound for good. A render of more than 8 GB (`offline::MAX_RENDER_BYTES`: a mix of over six hours, stems
+of less by their number) is refused by the exports. No snapshot changed.
+
 A setting of a note or a track that rounds to its default, in a file that keeps 2 decimals, is left out of the save
 (`record::rounded_fields`): a velocity of 0.802 was written 0.8, the default, then dropped by the save after. What
 loads is the same. No snapshot changed.

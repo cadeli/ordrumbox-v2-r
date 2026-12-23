@@ -169,13 +169,15 @@ impl KitSample {
     fn from_json(value: &Value, at: &str, issues: &mut Vec<Issue>) -> Option<Self> {
         let object = value.as_object()?;
         let mut sample = Self::default();
+        let mut unknown = Vec::new();
         for (key, value) in object.iter() {
             match sample.set_field(key, value) {
                 SetField::Set => {}
                 SetField::WrongType => issues.push(Issue::new(format!("{at}.{key}"), Self::refusal(key, value))),
-                SetField::Unknown => _ = sample.extra.insert(key, value.clone()),
+                SetField::Unknown => unknown.push((key.to_owned(), value.clone())),
             }
         }
+        sample.extra.extend(unknown);
         sample.key = sample.key.filter(|key| !key.is_empty() && key != NOT_FOUND);
         (!sample.path.is_empty()).then_some(sample)
     }
@@ -191,9 +193,7 @@ impl KitSample {
             }
         }
         self.insert_key(&mut o);
-        for (key, value) in self.extra.iter() {
-            o.insert(key, value.clone());
-        }
+        o.extend(self.extra.iter().map(|(key, value)| (key.to_owned(), value.clone())));
         Value::Object(o)
     }
 
@@ -281,14 +281,12 @@ impl Kit {
                 Vec::new()
             }
         };
-        let mut extra = Object::new();
-        for (key, value) in object.iter() {
-            match key {
-                "name" | "samples" | "instruments" | "removed" => {}
-                "infos" => _ = extra.insert("info", value.clone()), // the web version's key
-                _ => _ = extra.insert(key, value.clone()),
-            }
-        }
+        let others = object.iter().filter_map(|(key, value)| match key {
+            "name" | "samples" | "instruments" | "removed" => None,
+            "infos" => Some(("info".to_owned(), value.clone())), // the web version's key
+            _ => Some((key.to_owned(), value.clone())),
+        });
+        let extra = others.collect();
         Some(Self { name, samples, removed, extra })
     }
 
@@ -297,9 +295,7 @@ impl Kit {
     pub fn to_json(&self) -> Value {
         let mut o = Object::new();
         o.insert("name", Value::from(self.name.as_str()));
-        for (key, value) in self.extra.iter() {
-            o.insert(key, value.clone());
-        }
+        o.extend(self.extra.iter().map(|(key, value)| (key.to_owned(), value.clone())));
         if !self.removed.is_empty() {
             o.insert("removed", Value::Array(self.removed.iter().map(|p| Value::from(p.as_str())).collect()));
         }

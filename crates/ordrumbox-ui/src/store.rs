@@ -355,7 +355,6 @@ enum Access {
     Private,
 }
 
-/// What [`write_atomic`] and [`write_private`] do.
 /// The file [`write_atomic`] writes before it takes the place of `path`:
 /// `<path>.tmp`, beside it.
 #[must_use]
@@ -365,6 +364,7 @@ pub fn temporary_of(path: &Path) -> PathBuf {
     PathBuf::from(temporary)
 }
 
+/// What [`write_atomic`] and [`write_private`] do.
 fn write_through(path: &Path, contents: &[u8], access: Access) -> io::Result<()> {
     if let Some(dir) = path.parent() {
         fs::create_dir_all(dir)?;
@@ -380,28 +380,32 @@ fn write_through(path: &Path, contents: &[u8], access: Access) -> io::Result<()>
 
 /// Write `bytes` to a new file at `path`, and wait until they are on the disk.
 fn write_synced(path: &Path, bytes: &[u8], access: Access) -> io::Result<()> {
-    let mut file = fs::File::create(path)?;
-    restrict(&file, access)?;
+    let mut file = create(path, access)?;
     file.write_all(bytes)?;
     file.sync_all()
 }
 
-/// Give `file` the rights `access` asks, before anything is written to it
-/// (set on the open file: a temporary file left behind keeps no wider rights).
+/// An empty file at `path` with the rights `access` asks. A private one has
+/// them from the start: no one can open it in between and read it later.
 #[cfg(unix)]
-fn restrict(file: &fs::File, access: Access) -> io::Result<()> {
-    use std::os::unix::fs::PermissionsExt as _;
+fn create(path: &Path, access: Access) -> io::Result<fs::File> {
+    use std::os::unix::fs::{OpenOptionsExt as _, PermissionsExt as _};
     match access {
-        Access::Shared => Ok(()),
-        Access::Private => file.set_permissions(fs::Permissions::from_mode(PRIVATE_MODE)),
+        Access::Shared => fs::File::create(path),
+        Access::Private => {
+            let file = fs::OpenOptions::new().write(true).create(true).truncate(true).mode(PRIVATE_MODE).open(path)?;
+            // A temporary file left behind keeps the rights it had: narrowed too.
+            file.set_permissions(fs::Permissions::from_mode(PRIVATE_MODE))?;
+            Ok(file)
+        }
     }
 }
 
 /// Windows: the file takes the rights of its folder ([`write_private`]).
 #[cfg(not(unix))]
 #[expect(unused_variables, reason = "the same signature as on Unix, where both are read")]
-fn restrict(file: &fs::File, access: Access) -> io::Result<()> {
-    Ok(())
+fn create(path: &Path, access: Access) -> io::Result<fs::File> {
+    fs::File::create(path)
 }
 
 /// Read and write for the user, nothing for the others.

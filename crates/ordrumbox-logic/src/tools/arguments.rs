@@ -16,9 +16,23 @@ pub fn text<'a>(args: &'a Value, key: &str) -> Result<&'a str, String> {
     optional_text(args, key)?.ok_or_else(|| format!("{key} is required"))
 }
 
-/// The path written at `key` (its spaces around trimmed); an error when missing.
+/// The path written at `key` (its spaces around trimmed); an error when
+/// missing, or when it names another computer ([`is_network_path`]).
 pub fn path<'a>(args: &'a Value, key: &str) -> Result<&'a Path, String> {
-    text(args, key).map(|text| Path::new(text.trim()))
+    let path = text(args, key)?.trim();
+    if is_network_path(path) {
+        return Err(format!("{key}: {path} is a network path: copy the file to this computer first"));
+    }
+    Ok(Path::new(path))
+}
+
+/// Whether Windows may read `path` from another computer (`\\server\share`,
+/// with either slash) or a device (`\\.\`, `\??\`): opening one gives the
+/// user's credentials to the server it names, which a text read by an AI
+/// client could have chosen. Refused on every system alike.
+fn is_network_path(path: &str) -> bool {
+    let is_slash = |c: char| c == '/' || c == '\\';
+    path.strip_prefix(is_slash).is_some_and(|rest| rest.starts_with(is_slash) || rest.starts_with("??"))
 }
 
 /// Argument `key`, a string when given (absent or null: `None`).

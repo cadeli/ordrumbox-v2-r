@@ -34,6 +34,14 @@
   removed scheme kept in the settings is reported at start, and Indigo is used.
 - **Header**: it fills the window's width, with the track editor shown or folded, and its VIEW card has the new views.
 
+### Fixed
+- **Damaged samples**: a WAV file holding samples that are not numbers no longer cuts the sound until the app is started
+  again; they are played as silence.
+- **Files**: a project or kit file with a very large number of keys no longer freezes the app when it is read.
+- **Exports**: a WAV or stem export that would take more than 8 GB of memory is refused with a message.
+- **MCP**: the tools that read a file refuse network paths (`\\server\share`) and what is not an ordinary file. The link
+  serves 32 connections at most, and reads no more than a token from a program that has not given it.
+
 ## 0.1.6
 
 ### In short

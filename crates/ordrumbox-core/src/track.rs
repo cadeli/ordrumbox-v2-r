@@ -375,6 +375,7 @@ impl Track {
         let mut seen = Vec::new();
         let mut swing_resolution = None;
         let mut toolbar_auto = false;
+        let mut unknown = Vec::new();
         for (key, value) in object.iter() {
             check_duplicate(&mut seen, Self::canonical_key(key), key, at, issues);
             match key {
@@ -400,12 +401,11 @@ impl Track {
                     SetField::WrongType => {
                         issues.push(Issue::new(format!("{at}.{key}"), Self::refusal(key, value)));
                     }
-                    SetField::Unknown => {
-                        track.extra.insert(key, value.clone());
-                    }
+                    SetField::Unknown => unknown.push((key.to_owned(), value.clone())),
                 },
             }
         }
+        track.extra.extend(unknown);
         track.auto_mode |= toolbar_auto;
         // A straight swing plays the pattern's groove, straight in those files.
         if let Some(resolution) = swing_resolution.filter(|_| !object.contains_key("groove")) {
@@ -461,9 +461,7 @@ impl Track {
                 object.insert(key, value);
             }
         }
-        for (key, value) in self.extra.iter() {
-            object.insert(key, value.clone());
-        }
+        object.extend(self.extra.iter().map(|(key, value)| (key.to_owned(), value.clone())));
         if !self.notes.is_empty() {
             let (header, notes) = encode_notes(&self.notes, self.steps_per_beat());
             object.insert("noteKeys", Value::Array(header));
