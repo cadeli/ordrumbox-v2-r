@@ -89,8 +89,8 @@ pub fn expand_hits(pattern: &Pattern, pass: u32, rng: &mut Rng, scales: &Scales)
     let pattern_ticks = pattern_ticks(pattern);
     let macro_factor = pattern.macros.variation_factor();
     for (track_index, track) in pattern.tracks.iter().enumerate() {
-        let varied = variation::vary_notes(track, macro_factor, rng);
         let spans = SpanResolver::new(track);
+        let varied = variation::vary_notes(track, &spans, macro_factor, rng);
         // In auto mode only note.probability gates.
         let track_probability = track.effective_probability();
 
@@ -167,6 +167,11 @@ impl SpanResolver {
             loop_at: track.loop_steps.map(i64::from),
             steps_per_beat,
         }
+    }
+
+    /// The track's steps a beat.
+    pub(crate) const fn steps_per_beat(&self) -> i32 {
+        self.steps_per_beat
     }
 
     /// End (exclusive step) of the span of `note`, a note of the track.

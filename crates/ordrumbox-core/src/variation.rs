@@ -15,15 +15,16 @@ use std::collections::HashMap;
 use crate::arp::spanned;
 use crate::chance::Chance;
 use crate::drum_taxonomy::instrument_family;
+use crate::euclidean::fill_positions;
 use crate::hit::Hit;
 use crate::json::Value;
 use crate::note::Note;
 use crate::num::round2;
-use crate::pattern_engine::Hits;
+use crate::pattern_engine::{Hits, SpanResolver};
 use crate::retrigger_spacing::RetriggerSpacing;
 use crate::rng::Rng;
 use crate::scales::Scales;
-use crate::steps::{TICK, step_to_beat, step_to_tick};
+use crate::steps::{TICK, absolute_step, step_to_beat, step_to_tick};
 use crate::track::Track;
 
 /// Chance every operation gets outside auto mode, where the per-kind
@@ -102,11 +103,34 @@ impl NoteOp {
             Self::ArpSpan(_) => track.auto_arp_chance,
         }
     }
+
+    /// Whether `note` plays otherwise with it: not a single hit where there
+    /// was one, a fill with no free step to fall on, the value it has.
+    fn changes(&self, note: &Note, spans: &SpanResolver) -> bool {
+        match self {
+            Self::RetriggerRate { retrigger_count, rate } => {
+                *retrigger_count != note.retrigger_count.max(1)
+                    || (*retrigger_count > 1 && note.retrigger_spacing != RetriggerSpacing::Eighths(*rate))
+            }
+            Self::EuclideanFill(fill) => {
+                let start = absolute_step(note.beat, note.step, spans.steps_per_beat());
+                let fills = |pulses| fill_positions(start, spans.end(note) - start, pulses, note.euclidean_rotation);
+                fills(*fill) != fills(note.euclidean_pulses)
+            }
+            Self::Probability(probability) => *probability != note.probability,
+            Self::ArpSpan(span) => note.arp.as_array().is_some_and(|intervals| spanned(intervals, *span) != intervals),
+        }
+    }
 }
 
 /// The varied copies of a track's notes, by note index; notes not varied are
-/// absent, and the track itself is never modified.
-pub(crate) fn vary_notes(track: &Track, macro_factor: f64, rng: &mut Rng) -> HashMap<usize, Note> {
+/// absent, and the track itself is never modified. `spans` is the track's.
+pub(crate) fn vary_notes(
+    track: &Track,
+    spans: &SpanResolver,
+    macro_factor: f64,
+    rng: &mut Rng,
+) -> HashMap<usize, Note> {
     // The pattern's variation macro moves the auto amounts only.
     let amount =
         if track.auto_mode { (track.auto_note_amount() * macro_factor).min(100.0) } else { track.note_variation };
@@ -123,7 +147,7 @@ pub(crate) fn vary_notes(track: &Track, macro_factor: f64, rng: &mut Rng) -> Has
         let rate = (rng.below(max_rate as u64) + 1) as f64;
         candidates.push((index, NoteOp::RetriggerRate { retrigger_count, rate }));
         candidates.push((index, NoteOp::EuclideanFill(rng.below(2) as i32 + 1)));
-        // Depth 0 cannot move the probability: not offered, its cost stays free.
+        // Depth 0 cannot move the probability: not drawn.
         if depth > 0.0 {
             let floor = 1.0 - (1.0 - NOTE_PROBABILITY_FLOOR) * depth / 100.0;
             candidates.push((index, NoteOp::Probability(round2(floor + rng.next_f64() * (1.0 - floor)))));
@@ -132,6 +156,8 @@ pub(crate) fn vary_notes(track: &Track, macro_factor: f64, rng: &mut Rng) -> Has
             candidates.push((index, NoteOp::ArpSpan((rng.below(7) + 6) as f64)));
         }
     }
+    // A variation nobody would hear is not offered: its cost stays free.
+    candidates.retain(|(index, op)| op.changes(&track.notes[*index], spans));
 
     let mut remaining = budget;
     for (index, op) in select(candidates, |(_, op)| op.chance(track), rng) {
@@ -521,8 +547,11 @@ mod tests {
             ..Track::default()
         };
         let mut rng = Rng::new(2);
-        let probs: Vec<f64> =
-            (0..50).flat_map(|_| vary_notes(&track, 1.0, &mut rng).into_values().map(|n| n.probability)).collect();
+        let probs: Vec<f64> = (0..50)
+            .flat_map(|_| {
+                vary_notes(&track, &SpanResolver::new(&track), 1.0, &mut rng).into_values().map(|n| n.probability)
+            })
+            .collect();
         assert!(probs.iter().any(|&p| p < 0.5));
         assert!(probs.iter().all(|&p| (NOTE_PROBABILITY_FLOOR..=1.0).contains(&p)), "{probs:?}");
     }
@@ -532,7 +561,7 @@ mod tests {
         let track = Track { notes: vec![Note::default()], ..Track::default() };
         let mut rng = Rng::new(1);
         let before = rng.clone().next_u64();
-        assert!(vary_notes(&track, 1.0, &mut rng).is_empty());
+        assert!(vary_notes(&track, &SpanResolver::new(&track), 1.0, &mut rng).is_empty());
         let mut flat = Hits::new();
         apply(&mut flat, 0, &track, (128, 128), 1.0, &mut rng, &Scales::default());
         assert_eq!(rng.next_u64(), before);
@@ -555,5 +584,36 @@ mod tests {
         assert!(on_the_grid.iter().any(|&(_, velocity, _)| velocity != Note::default().velocity), "varied");
         assert_eq!(hits(0.1), on_the_grid, "late");
         assert_eq!(hits(-0.1), on_the_grid, "early");
+    }
+
+    /// Note variation at 100 on `track` in auto mode, with the retrigger and
+    /// Euclidean chances alone: what it does to its notes, over many draws.
+    fn repeats_drawn(track: &Track) -> Vec<Note> {
+        let track = Track {
+            auto_mode: true,
+            auto_note_variation: Some(100.0),
+            auto_retrigger_chance: Chance::new(1.0),
+            auto_euclidean_chance: Chance::new(1.0),
+            auto_note_probability_chance: Chance::new(0.0),
+            ..track.clone()
+        };
+        let (spans, mut rng) = (SpanResolver::new(&track), Rng::new(4));
+        (0..100).flat_map(|_| vary_notes(&track, &spans, 1.0, &mut rng).into_values()).collect()
+    }
+
+    #[test]
+    fn a_plain_note_is_only_varied_into_one_that_plays_otherwise() {
+        let mut track = Track::new("PERC", 4, 4);
+        track.notes = (0..4).map(|beat| Note { beat, ..Note::default() }).collect();
+        let varied = repeats_drawn(&track);
+        assert!(varied.iter().any(|n| n.retrigger_count > 1) && varied.iter().any(|n| n.euclidean_pulses == 2));
+        assert!(varied.iter().all(|n| n.retrigger_count > 1 || n.euclidean_pulses > 1), "{varied:?}");
+        // No free step before the next note: no fill.
+        track.beat_count = 1;
+        track.notes = (0..4).map(|step| Note { step, ..Note::default() }).collect();
+        assert!(repeats_drawn(&track).iter().all(|n| n.retrigger_count > 1 && n.euclidean_pulses == 0));
+        // A repeated note may still go back to a single hit.
+        track.notes[0].retrigger_count = 3;
+        assert!(repeats_drawn(&track).iter().any(|n| n.retrigger_count == 1));
     }
 }

@@ -130,6 +130,8 @@
   auto mode, and its lines are among **your tries**.
 - A generated bass or chord line ends with its track: in a pattern shorter than four beats it was looped past the end.
 - **Hit variation** also moves the notes that are shifted off the grid; it passed over them.
+- **Note variation** no longer spends on a variation that changes nothing (a single hit where there was one, a fill with no
+  free step to fall on): a pattern that uses it varies more, and sounds different.
 - A clip's energy hill pulled down drops the softest of two notes of a step; it could drop the loudest.
 
 ## 0.1.6
