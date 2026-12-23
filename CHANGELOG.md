@@ -32,6 +32,8 @@
 ### Changed
 - **Colour schemes**: Amber, Deep sea, Crimson and Toxic are removed; Indigo, Graphite, High contrast and Cartoon stay, with
   Cartoon as the default of a new installation. A removed scheme kept in the settings is reported at start, and Cartoon is used.
+- **File > Demos...**: every style in sight at once, in a grid; a style's list draws the parts of each song and the notes of
+  each pattern, with the songs' tempo, and descriptions have room to be read.
 - **Header**: it fills the window's width, with the track editor shown or folded, and its VIEW card has the new views.
 
 ### Fixed

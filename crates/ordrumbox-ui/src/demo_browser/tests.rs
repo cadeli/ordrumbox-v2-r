@@ -1,5 +1,7 @@
 use super::*;
+use crate::canvas::Canvas;
 use crate::edge::Edge;
+use crate::scale::Scale;
 use ordrumbox_core::Library;
 
 fn style(name: &str, pattern_count: usize, has_song: bool) -> DemoStyle {
@@ -57,78 +59,63 @@ fn the_keys_open_a_style_and_load_an_item() {
 }
 
 #[test]
-fn up_down_and_the_wheel_move_along_the_one_row() {
+fn up_down_and_the_wheel_move_a_row_of_tiles() {
     let styles = styles();
     let mut b = DemoBrowser::new();
+    b.key(&OverlayKey::Side(Step::Next), &styles);
+    b.key(&OverlayKey::Move(-1), &styles);
+    assert_eq!(b.tile, 1, "no row before the first");
     b.key(&OverlayKey::Move(3), &styles);
-    assert_eq!(b.tile, 1, "a wheel turn is one tile");
+    assert_eq!(b.tile, 1 + TILE_COLUMNS, "a wheel turn is one row");
     b.key(&OverlayKey::Move(-1), &styles);
-    b.key(&OverlayKey::Move(-1), &styles);
-    assert_eq!(b.tile, 0);
-    b.key(&OverlayKey::Edge(Edge::End), &styles);
+    assert_eq!(b.tile, 1);
+    b.tile = 2 * TILE_COLUMNS + 3;
     b.key(&OverlayKey::Move(1), &styles);
-    assert_eq!(b.tile, 13, "no tile after the last");
+    assert_eq!(b.tile, STYLE_COUNT - 1, "a last row too short: its last tile");
+    b.key(&OverlayKey::Move(1), &styles);
+    assert_eq!(b.tile, STYLE_COUNT - 1, "no row after the last");
+}
+
+/// A window too low for every row of tiles.
+fn low_layout() -> DemoLayout {
+    let layout = DemoLayout::new(WINDOW.0 as i32, 340, Scale::ONE);
+    assert!(layout.tile_rows < tile_row_count(STYLE_COUNT), "the window is low enough");
+    layout
 }
 
 #[test]
-fn the_row_scrolls_to_the_tile_chosen() {
-    let styles = styles();
+fn every_style_is_in_sight_in_a_window_high_enough() {
     let layout = layout();
+    assert!(layout.shown_tile_count() >= 16, "{} tiles", layout.shown_tile_count());
+}
+
+#[test]
+fn the_grid_scrolls_to_the_tile_chosen() {
+    let styles = styles();
+    let layout = low_layout();
     let mut b = DemoBrowser::new();
-    for _ in 0..VISIBLE_TILES {
-        b.key(&OverlayKey::Side(Step::Next), &styles);
-        b.follow(&layout);
-    }
-    assert_eq!((b.tile, b.first_tile), (VISIBLE_TILES, 1), "one tile further");
     b.key(&OverlayKey::Edge(Edge::End), &styles);
     b.follow(&layout);
-    assert_eq!(b.first_tile, STYLE_COUNT - VISIBLE_TILES, "the last tile at the right end");
+    assert_eq!(b.first_tile_row, tile_row_count(STYLE_COUNT) - layout.tile_rows, "the last row at the bottom");
     b.key(&OverlayKey::Edge(Edge::Start), &styles);
     b.follow(&layout);
-    assert_eq!(b.first_tile, 0);
+    assert_eq!(b.first_tile_row, 0);
 }
 
 #[test]
-fn the_arrows_scroll_a_page_as_far_as_the_row_goes() {
+fn a_click_on_the_bar_scrolls_and_brings_the_choice_along() {
     let styles = styles();
-    let layout = layout();
+    let layout = low_layout();
     let mut b = DemoBrowser::new();
-    let (x, y) = layout.previous.center();
-    b.click(&layout, &styles, x, y);
-    assert_eq!((b.first_tile, b.tile), (0, 0), "nothing before the first");
-    let (x, y) = layout.next.center();
-    for page in 1..=3 {
-        assert_eq!(b.click(&layout, &styles, x, y), Outcome::Browsing);
-        b.follow(&layout);
-        let first = (page * VISIBLE_TILES).min(STYLE_COUNT - VISIBLE_TILES);
-        assert_eq!((b.first_tile, b.tile), (first, first), "page {page}: the choice comes along");
-    }
-    let (x, y) = layout.previous.center();
-    b.click(&layout, &styles, x, y);
+    let x = layout.bar.x + 1;
+    assert_eq!(b.click(&layout, &styles, x, layout.bar.bottom() - 1), Outcome::Browsing);
     b.follow(&layout);
-    assert_eq!(b.first_tile, STYLE_COUNT - 2 * VISIBLE_TILES);
-    assert!(b.tile < b.first_tile + VISIBLE_TILES, "the choice stays in sight");
-    assert_eq!(b.style, None, "an arrow opens nothing");
-}
-
-#[test]
-fn the_bar_pages_on_either_side_of_its_thumb() {
-    let styles = styles();
-    let layout = layout();
-    let mut b = DemoBrowser::new();
-    let thumb = layout.thumb(0, STYLE_COUNT);
-    assert_eq!(thumb.x, layout.bar.x);
-    assert!(thumb.w < layout.bar.w / 2, "the share of the tiles shown");
-    b.click(&layout, &styles, layout.bar.right() - 2, layout.bar.y + 1);
-    assert_eq!(b.first_tile, VISIBLE_TILES);
-    let thumb = layout.thumb(b.first_tile, STYLE_COUNT);
-    b.click(&layout, &styles, thumb.x + 1, thumb.y + 1);
-    assert_eq!(b.first_tile, VISIBLE_TILES, "on the thumb: no move");
-    b.click(&layout, &styles, layout.bar.x + 1, layout.bar.y + 1);
-    assert_eq!(b.first_tile, 0);
-    let last = layout.thumb(STYLE_COUNT - VISIBLE_TILES, STYLE_COUNT);
-    assert_eq!(last.right(), layout.bar.right(), "at the end of the bar at the end of the row");
-    assert_eq!(layout.thumb(0, 3), layout.bar, "all shown: the whole bar");
+    assert_eq!(b.first_tile_row, tile_row_count(STYLE_COUNT) - layout.tile_rows, "the end of the grid");
+    assert_eq!(b.tile / TILE_COLUMNS, b.first_tile_row, "the choice stays in sight");
+    assert_eq!(b.style, None, "the bar opens nothing");
+    b.click(&layout, &styles, x, layout.bar.y);
+    b.follow(&layout);
+    assert_eq!(b.first_tile_row, 0);
 }
 
 #[test]
@@ -136,14 +123,20 @@ fn a_click_opens_a_tile_goes_back_and_loads_a_row() {
     let styles = styles();
     let layout = layout();
     let mut b = DemoBrowser::new();
-    b.first_tile = 3;
+    b.first_tile_row = 1;
     let (x, y) = layout.tile_rect(2).center();
     assert_eq!(b.click(&layout, &styles, x, y), Outcome::Browsing);
-    assert_eq!(b.style, Some(5));
-    let row = (layout.area.x + 2, layout.area.y + 2 * layout.line + 2);
-    assert_eq!(b.click(&layout, &styles, row.0, row.1), Outcome::Load { style: 5, item: DemoItem::Pattern(1) });
+    assert_eq!(b.style, Some(TILE_COLUMNS + 2));
+    let row = (layout.area.x + 2, layout.area.y + 2 * layout.row_h + 2);
+    assert_eq!(
+        b.click(&layout, &styles, row.0, row.1),
+        Outcome::Load { style: TILE_COLUMNS + 2, item: DemoItem::Pattern(1) }
+    );
     let all = (layout.area.x + 2, layout.area.y + 2);
-    assert_eq!(b.click(&layout, &styles, all.0, all.1), Outcome::Load { style: 5, item: DemoItem::AllPatterns });
+    assert_eq!(
+        b.click(&layout, &styles, all.0, all.1),
+        Outcome::Load { style: TILE_COLUMNS + 2, item: DemoItem::AllPatterns }
+    );
     let back = layout.back_line();
     b.click(&layout, &styles, back.x + 2, back.y + 2);
     assert_eq!(b.style, None);
@@ -154,10 +147,10 @@ fn a_click_opens_a_tile_goes_back_and_loads_a_row() {
 fn the_parts_sit_side_by_side_inside_the_panel() {
     for (width, height) in [(1000, 700), (600, 400), (2000, 1400)] {
         let l = DemoLayout::new(width, height, Scale::ONE);
-        assert!(l.previous.right() < l.row.x && l.row.right() < l.next.x, "{width}x{height}");
-        assert!(l.row.bottom() < l.bar.y && l.bar.bottom() < l.summary.y, "{width}x{height}");
-        let last = l.tile_rect(VISIBLE_TILES - 1);
-        assert!(last.right() <= l.row.right(), "{width}x{height}");
+        assert!(l.area.right() < l.bar.x && l.bar.right() < l.panel.right(), "{width}x{height}");
+        assert!(l.area.bottom() < l.summary.y, "{width}x{height}");
+        let last = l.tile_rect(l.shown_tile_count() - 1);
+        assert!(last.right() <= l.area.right() && last.bottom() <= l.area.bottom(), "{width}x{height}");
         let bottom = l.summary.bottom();
         assert!(bottom <= l.panel.bottom() - l.line, "{width}x{height}: the hint below");
     }
@@ -180,27 +173,11 @@ fn the_panel_keeps_its_place_and_draws() {
     let list = drawn(&mut b);
     assert!(tiles != list, "the tiles, then a style's list");
     // The same frame round both, its shadow included.
-    let (area, panel) = (layout.area, layout.panel);
+    let (text, panel) = (layout.summary, layout.panel);
     for (i, (tile, item)) in tiles.iter().zip(&list).enumerate() {
         let (x, y) = ((i % WINDOW.0) as i32, (i / WINDOW.0) as i32);
-        if !panel.contains(x, y) || x < area.x - 4 || x >= area.right() + 4 {
+        if !panel.contains(x, y) || x < text.x - 4 || x >= text.right() + 4 {
             assert_eq!(tile, item, "the frame at {x}, {y}");
         }
     }
-}
-
-#[test]
-fn an_item_line_keeps_its_width() {
-    let style = style("x", 2, true);
-    let chars = 60;
-    for item in (0..style.item_count()).filter_map(|i| style.item(i)) {
-        assert_eq!(item_line(&style, item, chars).chars().count(), chars, "{item:?}");
-    }
-}
-
-#[test]
-fn a_long_description_ends_in_dots_on_its_last_line() {
-    let lines = description_lines(&"word ".repeat(100), 20);
-    assert_eq!(lines.len(), DESCRIPTION_LINES);
-    assert!(lines.last().is_some_and(|l| l.ends_with(font::ELLIPSIS) && l.chars().count() <= 20));
 }
