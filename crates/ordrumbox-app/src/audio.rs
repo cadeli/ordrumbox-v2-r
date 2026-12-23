@@ -3,6 +3,7 @@
 //! as an [`AudioOutput`].
 
 use std::num::NonZeroUsize;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
@@ -32,13 +33,44 @@ pub struct MidiLinks {
     pub(crate) clock: Arc<Clock>,
 }
 
+/// What a stream reported, until the UI takes it.
+#[derive(Debug, Default)]
+struct Reported {
+    /// A block came too late. ALSA tells it from the thread that renders the
+    /// sound: a flag, as that thread neither locks nor allocates.
+    is_late: AtomicBool,
+    /// The last other error (a device unplugged…).
+    error: Mutex<Option<String>>,
+}
+
+impl Reported {
+    /// The last error since the last call, if any: a late block after any other.
+    fn take(&self) -> Option<String> {
+        let is_late = self.is_late.swap(false, Ordering::Relaxed);
+        let error = self.error.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).take();
+        error.or_else(|| is_late.then(|| ErrorKind::Xrun.to_string()))
+    }
+}
+
 /// Where a stream's errors go.
 #[derive(Debug, Clone)]
 struct Errors {
-    /// The last one, until the UI takes it.
-    last: Arc<Mutex<Option<String>>>,
-    /// Wakes the UI for it.
+    reported: Arc<Reported>,
+    /// Wakes the UI for one.
     waker: Waker,
+}
+
+impl Errors {
+    /// Keep `error` for the UI. A late block does not wake it, which may
+    /// lock: a UI that plays looks at each frame.
+    fn report(&self, error: &cpal::Error) {
+        if error.kind() == ErrorKind::Xrun {
+            self.reported.is_late.store(true, Ordering::Relaxed);
+            return;
+        }
+        *self.reported.error.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(error.to_string());
+        self.waker.wake();
+    }
 }
 
 /// A running output stream; dropping it stops the sound.
@@ -51,8 +83,8 @@ struct Output {
     midi_out: Arc<Queue>,
     device: String,
     sample_rate: u32,
-    /// The last stream error (a device unplugged…), until the UI takes it.
-    error: Arc<Mutex<Option<String>>>,
+    /// The stream's errors, until the UI takes them.
+    reported: Arc<Reported>,
 }
 
 impl Drop for Output {
@@ -75,7 +107,7 @@ impl AudioOutput for Output {
     }
 
     fn take_error(&self) -> Option<String> {
-        self.error.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).take()
+        self.reported.take()
     }
 }
 
@@ -130,7 +162,7 @@ pub fn start(
     let channels = output_channels(&config).map_err(|e| format!("{name}: {e}"))?;
     let (controller, audio) = Controller::new(config.sample_rate as f32, bank, scales, synths);
 
-    let errors = Errors { last: Arc::default(), waker: waker.clone() };
+    let errors = Errors { reported: Arc::default(), waker: waker.clone() };
     let stream = match supported.sample_format() {
         SampleFormat::F32 => build::<f32>(&device, &config, channels, audio, midi.clone(), errors.clone()),
         SampleFormat::I16 => build::<i16>(&device, &config, channels, audio, midi.clone(), errors.clone()),
@@ -148,7 +180,7 @@ pub fn start(
         midi_out: midi.out.clone(),
         device: name,
         sample_rate: config.sample_rate,
-        error: errors.last,
+        reported: errors.reported,
     };
     Ok((Box::new(output), controller))
 }
@@ -231,14 +263,14 @@ where
                 interleave(chunk, channels, &left[..frames], &right[..frames]);
             }
         },
-        // Called outside the audio callback: it may lock and allocate.
+        // ALSA calls it on the thread that renders the sound: only an error that ends or changes the
+        // sound may lock and allocate, not a late block (`Errors::report`).
         move |err| {
             // The device is gone: no callback comes to end the notes it left playing.
             if matches!(err.kind(), ErrorKind::DeviceNotAvailable | ErrorKind::StreamInvalidated) {
                 midi_out.release();
             }
-            *errors.last.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(err.to_string());
-            errors.waker.wake();
+            errors.report(&err);
         },
         None,
     )
@@ -250,6 +282,27 @@ mod tests {
 
     fn channels(count: usize) -> NonZeroUsize {
         NonZeroUsize::new(count).unwrap()
+    }
+
+    #[test]
+    fn a_late_block_is_told_without_a_lock_and_another_error_wakes_the_ui() {
+        use std::sync::atomic::AtomicUsize;
+        let wake_count = Arc::new(AtomicUsize::new(0));
+        let count = Arc::clone(&wake_count);
+        let waker = Waker::new(move || {
+            count.fetch_add(1, Ordering::Relaxed);
+        });
+        let errors = Errors { reported: Arc::default(), waker };
+        let held = errors.reported.error.lock().unwrap();
+        // The UI holds the lock: a late block does not wait for it.
+        errors.report(&ErrorKind::Xrun.into());
+        drop(held);
+        assert_eq!(wake_count.load(Ordering::Relaxed), 0);
+        assert_eq!(errors.reported.take(), Some(ErrorKind::Xrun.to_string()));
+        assert_eq!(errors.reported.take(), None, "told once");
+        errors.report(&ErrorKind::DeviceNotAvailable.into());
+        assert_eq!(wake_count.load(Ordering::Relaxed), 1);
+        assert_eq!(errors.reported.take(), Some(ErrorKind::DeviceNotAvailable.to_string()));
     }
 
     #[test]

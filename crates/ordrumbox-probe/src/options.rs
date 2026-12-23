@@ -45,10 +45,63 @@ options of fix:
   --fade-out <ms>         length of a fade-out (default 130)
   --highpass <hz>         also filter out what is below
   --length <ms>           also cut what is longer, and fade it out
-all:
+all of preset, wav, kit and mix:
   --json <file>           write the report, curves included
   --svg <folder>          write one picture per sound
 ";
+/// A command that measures or repairs, by the options it takes (`compare` takes none).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Task {
+    Preset,
+    Wav,
+    Kit,
+    Mix,
+    Fix,
+    Choke,
+    Tables,
+}
+
+impl Task {
+    /// Its name on the command line.
+    pub(crate) const fn name(self) -> &'static str {
+        match self {
+            Self::Preset => "preset",
+            Self::Wav => "wav",
+            Self::Kit => "kit",
+            Self::Mix => "mix",
+            Self::Fix => "fix",
+            Self::Choke => "choke",
+            Self::Tables => "tables",
+        }
+    }
+
+    /// The options it reads: any other is refused, as it would do nothing.
+    const fn options(self) -> &'static [&'static str] {
+        match self {
+            Self::Preset => &[
+                "--all",
+                "--presets",
+                "--note",
+                "--velocity",
+                "--pan",
+                "--bpm",
+                "--steps-per-beat",
+                "--gate",
+                "--rate",
+                "--wav",
+                "--json",
+                "--svg",
+            ],
+            Self::Wav => &["--json", "--svg"],
+            Self::Kit => &["--kits", "--json", "--svg"],
+            Self::Mix => &["--bpm", "--steps-per-beat", "--json", "--svg"],
+            Self::Fix => &["--write", "--peak", "--fade-out", "--highpass", "--length"],
+            Self::Choke => &["--kits", "--kits-file", "--presets", "--wav"],
+            Self::Tables => &["--kits", "--write"],
+        }
+    }
+}
+
 const PRESETS_FILE: &str = "assets/data/synth_presets.json";
 const KITS_FOLDER: &str = "assets/kits";
 const KITS_FILE: &str = "assets/data/kits.json";
@@ -124,11 +177,14 @@ fn note_ratio(text: &str) -> Result<f64, String> {
     Ok(semitone_ratio(f64::from(midi) - C3_KEY))
 }
 
-/// The options of `arguments`, or what is wrong with them (with the usage).
-pub(crate) fn parse_options(arguments: &[String]) -> Result<Options, String> {
+/// The options of `arguments`, given to `task`, or what is wrong with them (with the usage).
+pub(crate) fn parse_options(task: Task, arguments: &[String]) -> Result<Options, String> {
     let mut options = Options::default();
     let mut iter = arguments.iter();
     while let Some(argument) = iter.next() {
+        if argument.starts_with("--") && !task.options().contains(&argument.as_str()) {
+            return Err(format!("{} has no option {argument}\n\n{USAGE}", task.name()));
+        }
         if argument == "--all" {
             options.wants_all = true;
             continue;
@@ -201,23 +257,41 @@ mod tests {
 
     #[test]
     fn options_refuse_what_they_cannot_use() {
-        let parse = |list: &[&str]| parse_options(&list.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>());
+        let parse_for =
+            |task, list: &[&str]| parse_options(task, &list.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>());
+        let parse = |list: &[&str]| parse_for(Task::Preset, list);
         let options = parse(&["BASS0", "--velocity", "0.5", "--gate", "1"]).unwrap();
         assert_eq!(options.positional, ["BASS0"]);
         assert_eq!((options.settings.velocity, options.settings.gate_seconds), (0.5, Some(1.0)));
         assert!(parse(&["--velocity", "2"]).is_err());
         assert!(parse(&["--bpm"]).is_err());
         assert!(parse(&["--nope", "1"]).is_err());
+        let parse = |list: &[&str]| parse_for(Task::Fix, list);
         let fix = parse(&["kits", "--write", "--peak", "keep", "--highpass", "80"]).unwrap();
         assert!(fix.wants_write);
         assert_eq!((fix.fix.peak_db, fix.fix.highpass_hz), (None, Some(80.0)));
         assert_eq!(parse(&["--peak", "-6"]).unwrap().fix.peak_db, Some(-6.0));
         assert!(parse(&["--peak", "3"]).is_err());
+        // An option of another command would do nothing.
+        assert!(parse(&["kits", "--json", "r.json"]).unwrap_err().starts_with("fix has no option --json"));
+        assert!(parse_for(Task::Wav, &["a.wav", "--write"]).is_err());
+    }
+
+    #[test]
+    fn every_option_a_command_takes_is_known_and_in_the_usage() {
+        let tasks = [Task::Preset, Task::Wav, Task::Kit, Task::Mix, Task::Fix, Task::Choke, Task::Tables];
+        for (task, option) in tasks.iter().flat_map(|task| task.options().iter().map(move |option| (task, option))) {
+            assert!(USAGE.contains(option), "{task:?} {option}");
+            let error = parse_options(*task, &[(*option).to_owned(), "nonsense".to_owned()]).err().unwrap_or_default();
+            assert!(!error.contains("unknown option"), "{task:?}: {error}");
+        }
     }
 
     #[test]
     fn given_files_are_used_and_other_kits_need_their_description() {
-        let parse = |list: &[&str]| parse_options(&list.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>()).unwrap();
+        let parse = |list: &[&str]| {
+            parse_options(Task::Choke, &list.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>()).unwrap()
+        };
         let given = parse(&["--presets", "p.json", "--kits", "k", "--kits-file", "k.json"]);
         assert_eq!(given.presets_file().unwrap(), PathBuf::from("p.json"));
         assert_eq!(given.kits_folder().unwrap(), PathBuf::from("k"));

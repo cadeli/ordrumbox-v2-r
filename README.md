@@ -31,6 +31,7 @@ The app is a single program with its `assets/` folder next to it (on macOS, both
 - **Windows, zip**: `ordrumbox-<version>-windows-x64.zip` is the same app without setup: unzip it anywhere
   and start `ordrumbox.exe`.
 - **macOS**: `ordrumbox-<version>-macos.zip` holds `orDrumbox.app`: unzip it, move it to Applications.
+  It runs on Macs with an Apple chip or an Intel one.
   It is not signed: the first time, right-click > Open.
 - **Linux**: unzip `ordrumbox-<version>-linux-x64.zip` anywhere and run `./ordrumbox`. It uses the system's
   ALSA and X11 libraries; on a Debian-like distribution, `sudo apt install libasound2

@@ -77,8 +77,8 @@ program of each system with `assets/` next to it. Its files are named after the 
 (`ordrumbox.exe`, `assets/`, `LICENSE`, `THIRD-PARTY-LICENSES.txt`), the Windows setup
 made from the same files, the Linux zip (the same files, the binary linked at run time
 against the system's ALSA and X11 libraries, plus the `.desktop` file and icon), and the
-macOS `orDrumbox.app` (`installer/Info.plist` and `ordrumbox.icns`; the binary and
-`assets/` in `Contents/MacOS`). The icon of the window comes from
+macOS `orDrumbox.app` (`installer/Info.plist` and `ordrumbox.icns`; the binary, universal: Apple silicon
+and Intel, and `assets/` in `Contents/MacOS`, the licenses in `Contents/Resources`). The icon of the window comes from
 `installer/ordrumbox-setup.png`, decoded by `crates/ordrumbox-app/build.rs`; the `.exe`
 carries `ordrumbox.ico`. `SHA256SUMS.txt` gives the SHA-256 of each file (`sha256sum -c`, on macOS
 `shasum -a 256 -c`).

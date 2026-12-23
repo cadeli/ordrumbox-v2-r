@@ -10,6 +10,10 @@ on:
   # Run by hand (Actions > CI > Run workflow) to get a Windows or Linux build of any branch.
   workflow_dispatch:
 
+# The jobs only read the repository; `release`, which publishes, asks for more.
+permissions:
+  contents: read
+
 env:
   CARGO_TERM_COLOR: always
   RUSTFLAGS: -D warnings
@@ -185,7 +189,8 @@ jobs:
         with:
           name: ordrumbox-linux-x64
           path: ordrumbox-linux
-      - run: zip -r "ordrumbox-$GITHUB_REF_NAME-linux-x64.zip" ordrumbox-linux
+      # An artifact does not keep the permissions of its files: the program is made executable again.
+      - run: chmod +x ordrumbox-linux/ordrumbox && zip -r "ordrumbox-$GITHUB_REF_NAME-linux-x64.zip" ordrumbox-linux
       - uses: actions/download-artifact@v8
         with:
           name: ordrumbox-macos
@@ -226,19 +231,35 @@ jobs:
         with:
           fetch-depth: 0
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin, x86_64-apple-darwin
       - uses: Swatinem/rust-cache@v2
-      - run: cargo build --release -p ordrumbox-app
+      # One program for the Macs with an Apple chip and those with an Intel one.
+      - name: Universal build
+        run: |
+          cargo build --release -p ordrumbox-app --target aarch64-apple-darwin --target x86_64-apple-darwin
+          lipo -create -output ordrumbox target/{aarch64,x86_64}-apple-darwin/release/ordrumbox
+          lipo ordrumbox -verify_arch arm64 x86_64
+      # A release names itself by its version alone, not as a dev build.
+      - name: Release build is named by its version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          build=$(./ordrumbox --version)
+          if [ "$build" != "orDrumbox ${GITHUB_REF_NAME#v}" ]; then
+            echo "tag $GITHUB_REF_NAME, but the program is $build"
+            exit 1
+          fi
       # The program reads `assets/` next to itself: both go in `Contents/MacOS`.
+      # Only the bundle is zipped: the licenses go in it.
       - name: Bundle
         run: |
           version=$(grep -m1 '^version = ' Cargo.toml | sed 's/version = "\(.*\)"/\1/')
           app=dist/orDrumbox.app/Contents
           mkdir -p $app/MacOS $app/Resources
-          cp target/release/ordrumbox $app/MacOS/
+          cp ordrumbox $app/MacOS/
           cp -r assets $app/MacOS/
-          cp installer/ordrumbox.icns $app/Resources/
+          cp installer/ordrumbox.icns LICENSE THIRD-PARTY-LICENSES.txt $app/Resources/
           sed "s/@VERSION@/$version/g" installer/Info.plist > $app/Info.plist
-          cp LICENSE THIRD-PARTY-LICENSES.txt dist/
       - run: ditto -c -k --norsrc --noextattr --noacl --keepParent dist/orDrumbox.app orDrumbox-macos.zip
       - uses: actions/upload-artifact@v7
         with:

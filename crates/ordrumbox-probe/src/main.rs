@@ -28,7 +28,7 @@ use ordrumbox_probe::report::{
 };
 use ordrumbox_probe::sample_tables::{DATA_FILE, DATA_FOLDER, SOURCES, frames, to_rust};
 
-use options::{Options, USAGE, in_checkout, parse_options};
+use options::{Options, Task, USAGE, in_checkout, parse_options};
 
 const MAX_INDENT: usize = 2;
 
@@ -124,7 +124,7 @@ impl Outputs {
 }
 
 fn run_presets(arguments: &[String]) -> Result<(), String> {
-    let options = parse_options(arguments)?;
+    let options = parse_options(Task::Preset, arguments)?;
     let path = options.presets_file()?;
     let value = read_json(&path)?;
     let presets = SynthPresets::from_json(&value).map_err(failed_at(&path))?;
@@ -135,6 +135,9 @@ fn run_presets(arguments: &[String]) -> Result<(), String> {
     };
     if names.is_empty() {
         return Err(format!("give preset names or --all; {} holds: {}", path.display(), presets.keys().join(" ")));
+    }
+    if let Some(folder) = &options.wav {
+        fs::create_dir_all(folder).map_err(failed_at(folder))?;
     }
     let settings = options.settings;
     let mut outputs = Outputs::default();
@@ -162,7 +165,7 @@ fn run_presets(arguments: &[String]) -> Result<(), String> {
 }
 
 fn run_wavs(arguments: &[String]) -> Result<(), String> {
-    let options = parse_options(arguments)?;
+    let options = parse_options(Task::Wav, arguments)?;
     if options.positional.is_empty() {
         return Err(format!("give WAV files\n\n{USAGE}"));
     }
@@ -176,7 +179,7 @@ fn run_wavs(arguments: &[String]) -> Result<(), String> {
 /// Review each kit: its folder is a kit, its samples are named `kit/sample`. A
 /// sample that cannot be read is listed and fails the run, after the others.
 fn run_kits(arguments: &[String]) -> Result<(), String> {
-    let options = parse_options(arguments)?;
+    let options = parse_options(Task::Kit, arguments)?;
     let root = options.kits_folder()?;
     // The kits as the app reads them: the WAV files of each folder.
     let folders = kit_folders(&root)?;
@@ -217,7 +220,7 @@ fn run_kits(arguments: &[String]) -> Result<(), String> {
 }
 
 fn run_mixes(arguments: &[String]) -> Result<(), String> {
-    let options = parse_options(arguments)?;
+    let options = parse_options(Task::Mix, arguments)?;
     if options.positional.is_empty() {
         return Err(format!("give WAV files\n\n{USAGE}"));
     }
@@ -241,7 +244,7 @@ fn run_mixes(arguments: &[String]) -> Result<(), String> {
 /// Repair each WAV file given, or under each folder given: list what is done
 /// and what is still worth a look, and save it only with `--write`.
 fn run_fix(arguments: &[String]) -> Result<(), String> {
-    let options = parse_options(arguments)?;
+    let options = parse_options(Task::Fix, arguments)?;
     if options.positional.is_empty() {
         return Err(format!("give WAV files or folders\n\n{USAGE}"));
     }
@@ -309,7 +312,7 @@ fn write_replacing(file: &Path, bytes: &[u8]) -> Result<(), String> {
 /// with the hi-hats in a choke group and in none: print what is left of the
 /// open hi-hat after the closed one, and write the mixes with `--wav`.
 fn run_choke(arguments: &[String]) -> Result<(), String> {
-    let options = parse_options(arguments)?;
+    let options = parse_options(Task::Choke, arguments)?;
     let root = options.kits_folder()?;
     let kits_file = options.kits_file()?;
     let (described, _) = kits_from_json(&read_json(&kits_file)?).map_err(failed_at(&kits_file))?;
@@ -363,7 +366,7 @@ fn run_choke(arguments: &[String]) -> Result<(), String> {
 /// Make the wavetables of [`SOURCES`] from their samples: say whether
 /// `data.rs` holds them, and write it with `--write`.
 fn run_tables(arguments: &[String]) -> Result<(), String> {
-    let options = parse_options(arguments)?;
+    let options = parse_options(Task::Tables, arguments)?;
     let root = options.kits_folder()?;
     let mut tables = Vec::new();
     for (name, source) in SOURCES {

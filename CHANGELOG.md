@@ -133,6 +133,8 @@
 - **Note variation** no longer spends on a variation that changes nothing (a single hit where there was one, a fill with no
   free step to fall on): a pattern that uses it varies more, and sounds different.
 - A clip's energy hill pulled down drops the softest of two notes of a step; it could drop the loudest.
+- **Downloads**: the macOS app runs on Macs with an Intel chip too, and holds the licenses; the program of the Linux zip
+  can be run as soon as it is unpacked.
 - **MCP**: `getPlaybackState` names the pattern heard, and the one waiting for its loop to end, which `selectPattern` tells
   too; `play` refused for want of a song leaves the pattern playing; the tags of a synth preset are in the schema of its
   tools, whose changes are said to be undo steps, as they are. A first call that takes too long says that it may still be

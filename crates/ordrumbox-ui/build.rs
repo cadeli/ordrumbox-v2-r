@@ -22,8 +22,10 @@ const IMAGES: [(&str, (u32, u32), &str); 4] = [
 ];
 
 /// The output of `git <args>` run in the workspace, trimmed, if it succeeded.
+/// Without the optional locks, `git status` leaves the index as it is: written
+/// again, it would have cargo run this once more.
 fn git(root: &Path, args: &[&str]) -> Option<String> {
-    let output = Command::new("git").arg("-C").arg(root).args(args).output().ok()?;
+    let output = Command::new("git").arg("--no-optional-locks").arg("-C").arg(root).args(args).output().ok()?;
     output.status.success().then(|| String::from_utf8_lossy(&output.stdout).trim().to_owned())
 }
 
@@ -70,10 +72,13 @@ fn main() -> Result<(), Box<dyn Error>> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     println!("cargo:rustc-env=ORDRUMBOX_BUILD={}", build_suffix(&root, env!("CARGO_PKG_VERSION")));
     // Named again when the commit, the tags, the index or a source changes.
-    if let Some(git_dir) = git(&root, &["rev-parse", "--absolute-git-dir"]) {
-        let git_dir = PathBuf::from(git_dir);
-        for name in ["HEAD", "index", "refs", "packed-refs"] {
-            println!("cargo:rerun-if-changed={}", git_dir.join(name).display());
+    // A worktree has a commit and an index of its own, and shares the refs. A
+    // file that is not there is not named: cargo would run this at each build.
+    for (folder, names) in [("--git-dir", ["HEAD", "index"]), ("--git-common-dir", ["refs", "packed-refs"])] {
+        let Some(folder) = git(&root, &["rev-parse", folder]) else { continue };
+        // Given from the root, or absolute.
+        for path in names.map(|name| root.join(&folder).join(name)).iter().filter(|path| path.exists()) {
+            println!("cargo:rerun-if-changed={}", path.display());
         }
     }
     for name in ["crates", "assets", "Cargo.toml"] {
