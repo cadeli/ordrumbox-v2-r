@@ -21,7 +21,8 @@ cargo xtask audit                       # the rules of this file that a tool che
 CI (`.github/workflows/ci.yml`) runs fmt, clippy, `cargo xtask audit
 --no-clippy` and tests on Windows, macOS and Linux, and builds with the oldest
 Rust allowed (`rust-version`). `advisories.yml` checks the dependencies for
-known flaws (`deny.toml`). For a `v*` tag or a
+known flaws (`deny.toml`), and `fuzz.yml` fuzzes the file readers each week
+(`fuzz/`, `DEVELOPMENT.md`). For a `v*` tag or a
 manual run (`workflow_dispatch`) only, it then builds the release program of
 each system with `assets/` next to it (`DEVELOPMENT.md`) and its Windows setup
 (`installer/ordrumbox.iss`, Inno Setup).
@@ -38,6 +39,7 @@ ordrumbox-ui      session, views, input, MCP link, update check     → core, ds
 ordrumbox-app     window, input translation, audio output, MIDI     → core, engine, ui, winit, softbuffer, cpal, midir, rfd
 ordrumbox-test-support  what the tests share (dev-dependency only)  no deps
 xtask             `cargo xtask audit`, `cargo xtask release`        no deps
+fuzz/             the file readers fuzzed (nightly, own workspace)  → core, logic, engine, libfuzzer-sys
 assets/           data/ (*.json, demos/*.json) and kits/**.wav, read at runtime; fonts/ and images/, built in
 ```
 

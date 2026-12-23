@@ -1,0 +1,50 @@
+# The file readers, fuzzed each week (DEVELOPMENT.md, "Fuzzing"), apart from CI:
+# it is long, needs nightly Rust, and what it finds is seldom due to the last change.
+name: Fuzz
+
+on:
+  schedule:
+    - cron: "43 5 * * 1" # each Monday
+  workflow_dispatch:
+    inputs:
+      seconds:
+        description: Seconds per target
+        default: "600"
+
+permissions:
+  contents: read
+
+jobs:
+  fuzz:
+    name: Fuzz ${{ matrix.target }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [midi, wav, library, kits]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@nightly
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: fuzz
+          key: ${{ matrix.target }}
+      - run: cargo install --locked cargo-fuzz
+      # What earlier weeks learned: each run starts from it and adds to it.
+      - uses: actions/cache@v6
+        with:
+          path: fuzz/corpus/${{ matrix.target }}
+          key: corpus-${{ matrix.target }}-${{ github.run_id }}
+          restore-keys: corpus-${{ matrix.target }}-
+      - run: fuzz/run.sh "$SECONDS_PER_TARGET" "$TARGET"
+        env:
+          SECONDS_PER_TARGET: ${{ inputs.seconds || '600' }}
+          TARGET: ${{ matrix.target }}
+      # The file that breaks the reader, to replay and to turn into a test.
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: fuzz-${{ matrix.target }}
+          path: fuzz/artifacts/${{ matrix.target }}
+          if-no-files-found: ignore

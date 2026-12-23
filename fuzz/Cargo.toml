@@ -1,0 +1,47 @@
+# The file readers, fuzzed (DEVELOPMENT.md, "Fuzzing"). A workspace of its
+# own: it needs nightly Rust and libFuzzer, which the program does not.
+[package]
+name = "ordrumbox-fuzz"
+version = "0.0.0"
+edition = "2024"
+publish = false
+license = "MIT"
+
+[package.metadata]
+cargo-fuzz = true
+
+[workspace]
+
+[dependencies]
+libfuzzer-sys = "0.4"
+ordrumbox-core = { path = "../crates/ordrumbox-core" }
+ordrumbox-engine = { path = "../crates/ordrumbox-engine" }
+ordrumbox-logic = { path = "../crates/ordrumbox-logic" }
+
+[[bin]]
+name = "midi"
+path = "fuzz_targets/midi.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "wav"
+path = "fuzz_targets/wav.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "library"
+path = "fuzz_targets/library.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "kits"
+path = "fuzz_targets/kits.rs"
+test = false
+doc = false
+bench = false

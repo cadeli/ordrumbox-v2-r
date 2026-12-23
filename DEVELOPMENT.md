@@ -247,6 +247,25 @@ depends on it): a crate's fixtures (`fixture_text`, `fixture_bytes`), the files 
 the first line that differs) and the render snapshots (`RenderSnapshot`, `thin`, within `AUDIO_TOLERANCE`), a
 scratch folder of its own for each test (`scratch_dir`, removed at its end) and `rms`. A test adds no copy of these.
 
+### Fuzzing
+
+`fuzz/` feeds the file readers with damaged files made by the million (`cargo-fuzz`, libFuzzer), starting from the
+files of the tests: `midi` (the MIDI import), `wav`, `library` (libraries and projects, which must also save as a file
+that loads the same) and `kits` (kits and synth presets). A panic, 10 s or 2 GB for one file is a failure. It is a
+workspace of its own, outside `cargo test`: it needs nightly Rust, on macOS or Linux.
+
+```sh
+rustup toolchain install nightly --profile minimal   # once
+cargo install --locked cargo-fuzz                    # once
+fuzz/run.sh 60              # the four targets, 60 s each
+fuzz/run.sh 600 midi        # one of them, longer
+```
+
+`.github/workflows/fuzz.yml` runs it each Monday, 10 minutes a target, and by hand (Actions > Fuzz > Run workflow). What
+it finds is a file, in `fuzz/artifacts/<target>/` (in CI, an artifact of the run): `cargo +nightly fuzz run <target>
+<file>` plays it again, `cargo +nightly fuzz tmin <target> <file>` makes it smaller. Fix the reader, and add the case to
+its tests: the corpus is not committed.
+
 ### The synth, measured
 
 A snapshot says the sound did not change, not that it is right. `ordrumbox-probe/tests/synth_audio.rs`
@@ -280,6 +299,10 @@ What changed a sound, how a file is read or written, a shipped kit, preset or de
 snapshots it rewrote, or "No snapshot changed". A change of the interface alone is not noted here: the user reads it in
 `CHANGELOG.md`, the code says how it works. An entry says what was true when it was written; when a later change undoes
 part of it, that part is taken out of it, so that no two entries contradict each other.
+
+A setting of a note or a track that rounds to its default, in a file that keeps 2 decimals, is left out of the save
+(`record::rounded_fields`): a velocity of 0.802 was written 0.8, the default, then dropped by the save after. What
+loads is the same. No snapshot changed.
 
 Four colour schemes are removed: Amber, Deep sea, Crimson and Toxic (`theme::SCHEMES`). Shift + C cycles Indigo,
 Graphite, High contrast and Cartoon; each keeps its number in `settings.json` (`colorScheme` 1, 6, 7, 8, now a field
