@@ -1,10 +1,14 @@
 //! What the pointer holds in the session's views, which takes its moves
-//! before anything under it.
+//! before anything under it, and what is held or open that an edit from
+//! elsewhere would turn to another target.
 
 use super::Session;
 use super::session_chrome::GridHold;
+use super::session_overlay::Overlay;
 use super::session_song_zoom::BarDrag;
+use crate::panel::Id;
 use crate::scale::Scale;
+use crate::song_button::SongButton;
 
 /// A hold of the pointer: a drag, a handle or a scroll bar of a view.
 #[derive(Debug, Clone, Copy)]
@@ -66,6 +70,51 @@ impl Session {
             .or_else(|| first(&bars))
             .or_else(|| self.song_panel.held_bar().map(Held::SongBar))
             .or_else(|| self.chrome.widgets.spin_drag.is_some().then_some(Held::Spin))
+    }
+
+    /// Whether the user is on something of the pattern shown: a hold of the
+    /// pointer, a menu, an entry or a window. The pattern does not change
+    /// under it by itself.
+    pub(super) fn is_busy(&self) -> bool {
+        self.held().is_some() || self.chrome.widgets.is_held() || self.chrome.is_covered()
+    }
+
+    /// Let go of whatever the pointer holds, without finishing it.
+    pub(super) fn abandon_holds(&mut self) {
+        self.transport.loop_drag = None;
+        self.chrome.grid_hold = None;
+        self.chrome.widgets.drag = None;
+        self.chrome.widgets.spin_drag = None;
+        self.roll.abandon(&mut self.selection.roll_zone);
+        self.song_panel.abandon();
+        self.release_wave_handle();
+        self.editor.end_gesture();
+    }
+
+    /// What the user holds or has open names its target by its place, which
+    /// changed: let go of it and close it, rather than apply it to another.
+    pub(super) fn drop_targets(&mut self) {
+        self.abandon_holds();
+        self.chrome.widgets.close_dropdown();
+        if matches!(self.chrome.overlay, Some(Overlay::NoteTool(_))) {
+            self.chrome.overlay = None;
+        }
+        let is_of_project =
+            |id| matches!(id, Id::ProjectName | Id::ProjectDescription | Id::SongButton(SongButton::New));
+        if self.chrome.widgets.entry().is_some_and(|entry| !is_of_project(entry.id())) {
+            self.chrome.widgets.close_entry();
+        }
+    }
+
+    /// Run `change`, which comes from elsewhere than the window (an MCP
+    /// client, a MIDI note); an entry it closed is said, its text is lost.
+    pub(super) fn change_from_outside<T>(&mut self, change: impl FnOnce(&mut Self) -> T) -> T {
+        let was_typing = self.chrome.widgets.entry().is_some();
+        let outcome = change(self);
+        if was_typing && self.chrome.widgets.entry().is_none() {
+            self.message = format!("{} — the entry open was closed, its text not applied", self.message);
+        }
+        outcome
     }
 
     /// The pointer moved to `(x, y)` with `held`; whether to redraw.

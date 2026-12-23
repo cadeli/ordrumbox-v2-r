@@ -141,6 +141,7 @@ impl Session {
         let (grip_x, grip_y) = layout.grip(player, grip);
         let offset = (grip_x - f64::from(x), grip_y - f64::from(y));
         let drag = StageDrag { track, grip, press: (x, y), offset, is_started: false };
+        self.editor.start_gesture();
         self.chrome.grid_hold = Some(GridHold::Stage(drag));
         true
     }

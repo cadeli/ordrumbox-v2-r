@@ -210,9 +210,15 @@ impl Editor {
     }
 
     /// A gesture begins (a press of the mouse): its edits are a step of their
-    /// own, never joined to those of the gesture before, however soon.
+    /// own, never joined to those of the gesture before, however soon, and
+    /// one step however long it lasts, until [`Self::end_gesture`].
     pub fn start_gesture(&mut self) {
-        self.history.end_run();
+        self.history.start_gesture();
+    }
+
+    /// The gesture under way, if any, is over (the mouse let go).
+    pub fn end_gesture(&mut self) {
+        self.history.end_gesture();
     }
 
     /// Undo the last step; what it did.

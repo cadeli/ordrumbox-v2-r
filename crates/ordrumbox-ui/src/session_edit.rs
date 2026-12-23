@@ -346,7 +346,8 @@ impl Session {
     fn remove_track_now(&mut self, t: usize) {
         match self.editor.remove_track(self.pattern_index, t) {
             Ok(()) => {
-                self.selection.selected = None;
+                self.abandon_holds();
+                self.selection.track_removed(t);
                 self.edited();
                 self.clamp_selection();
                 self.message = "track deleted".into();
@@ -381,10 +382,8 @@ impl Session {
         });
         match added {
             Ok(p) => {
-                self.pattern_index = p;
-                self.deselect();
+                self.set_shown_pattern(p);
                 self.edited();
-                self.chrome.beat_window.rewind();
             }
             Err(e) => self.message = format!("no new pattern: {e}"),
         }
@@ -392,10 +391,8 @@ impl Session {
 
     pub fn duplicate_pattern(&mut self) {
         if let Some(index) = self.editor.duplicate_pattern(self.pattern_index) {
-            self.pattern_index = index;
-            self.deselect();
+            self.set_shown_pattern(index);
             self.edited();
-            self.chrome.beat_window.rewind();
         }
     }
 

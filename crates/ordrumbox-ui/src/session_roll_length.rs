@@ -25,6 +25,8 @@ pub(super) struct RollLengthDrag {
     start_steps: f64,
     /// The width of a step, px.
     cell: i32,
+    /// The library as the drag left it: an edit from elsewhere may have moved the note.
+    revision: u64,
 }
 
 impl Session {
@@ -35,15 +37,20 @@ impl Session {
         let start_steps = note.held_steps();
         self.roll_select(t, n);
         self.editor.start_gesture();
-        self.roll.length_drag = Some(RollLengthDrag { track: t, note: n, x, start_steps, cell });
+        self.roll.length_drag =
+            Some(RollLengthDrag { track: t, note: n, x, start_steps, cell, revision: self.editor.revision() });
     }
 
     /// The mouse moved to `x` with the edge of a note pressed: the note is
     /// as long as it was, and the steps dragged; whether to redraw.
     pub(super) fn roll_length_move(&mut self, x: i32) -> bool {
-        let Some(RollLengthDrag { track: t, note: n, x: press_x, start_steps, cell }) = self.roll.length_drag else {
-            return false;
-        };
+        let Some(drag) = self.roll.length_drag else { return false };
+        if drag.revision != self.editor.revision() {
+            self.roll.length_drag = None;
+            self.roll.gauge = None;
+            return true;
+        }
+        let RollLengthDrag { track: t, note: n, x: press_x, start_steps, cell, .. } = drag;
         let Some(track) = self.track(t) else { return false };
         let Some(note) = track.notes.get(n) else { return false };
         let steps_per_beat = track.steps_per_beat();
@@ -66,6 +73,7 @@ impl Session {
         let updates = [("lengthSteps", Value::Number(length))];
         if self.editor.update_note(self.pattern_index, t, n, &updates, Some(&description), UndoStep::Joined) {
             self.edited();
+            self.roll.length_drag = Some(RollLengthDrag { revision: self.editor.revision(), ..drag });
             self.roll.gauge = Some(format!("length {}", two_decimals(length)));
         }
         true

@@ -17,6 +17,7 @@ use super::session_panel::{NoteTarget, history_label};
 use super::{Session, session_instrument_menu};
 use crate::breed_view::BreedControl;
 use crate::editors::{self, ArpChange, KNOB_BAR};
+use crate::file_request::FileTarget;
 use crate::menu::Command;
 use crate::menu_action::InstrumentAction;
 use crate::panel::{ChordControl, Dropdown, Id, LfoParam};
@@ -499,13 +500,13 @@ impl Session {
     }
 
     /// The load button's file: the track's sample replaced.
-    pub(super) fn replace_track_sample(&mut self, path: &Path) {
-        let Some(t) = self.editor_track() else { return };
-        let Some((kit, sample)) = self.track_kit_sample(t) else {
+    pub(super) fn replace_track_sample(&mut self, target: &FileTarget, path: &Path) {
+        if *target == FileTarget::Whole {
             self.message = "this track plays no sample of the kits".into();
             return;
-        };
-        match self.kits.replace_sample(kit, sample, path) {
+        }
+        let replaced = self.target_sample(target).and_then(|(kit, sample)| self.kits.replace_sample(kit, sample, path));
+        match replaced {
             Ok(message) => {
                 self.track_analysis.borrow_mut().clear();
                 self.kits_changed(message);

@@ -157,17 +157,28 @@ impl Session {
     }
 
     /// While a song plays, the grid, Orbit and the piano roll show the pattern it
-    /// plays now; called every frame (`Session::update`).
+    /// plays now, once the user holds nothing and has nothing open; called
+    /// every frame (`Session::update`).
     pub(super) fn follow_song_pattern(&mut self) {
         if !matches!(self.workspace, Workspace::Grid | Workspace::Orbit | Workspace::PianoRoll)
             || self.song_panel.is_pattern_pinned
+            || self.is_busy()
         {
             return;
         }
         let Some(clip) = self.song_clip_playing().filter(|clip| clip.pattern_index != self.pattern_index) else {
             return;
         };
-        self.pattern_index = clip.pattern_index;
+        self.set_shown_pattern(clip.pattern_index);
+    }
+
+    /// Pattern `index` is the one shown, from its first beat, nothing
+    /// selected; what was held or open for another is dropped.
+    pub(super) fn set_shown_pattern(&mut self, index: usize) {
+        if index != self.pattern_index {
+            self.drop_targets();
+        }
+        self.pattern_index = index;
         self.deselect();
         self.chrome.beat_window.rewind();
     }

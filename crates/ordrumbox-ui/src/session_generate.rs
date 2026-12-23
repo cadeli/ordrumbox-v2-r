@@ -145,10 +145,9 @@ impl Session {
         let styles = self.generation_styles();
         let rng = &mut self.generators.rng;
         let style = self.generators.style.as_deref();
-        self.pattern_index = self.editor.generate_pattern(&self.generators.scales, &styles, style, rng);
-        self.deselect();
+        let index = self.editor.generate_pattern(&self.generators.scales, &styles, style, rng);
+        self.set_shown_pattern(index);
         self.edited();
-        self.chrome.beat_window.rewind();
         if let Some(pattern) = self.pattern() {
             self.message = format!("generated {} ({})", pattern.display_name(), self.pattern_style_label(&styles));
         }

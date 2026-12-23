@@ -76,18 +76,14 @@ impl Selection {
     pub(super) fn clear(&mut self) {
         self.cursor = None;
         self.selected = None;
-        self.zone = None;
-        self.zone_anchor = None;
-        self.roll_zone = None;
+        self.drop_zones();
     }
 
     /// The cursor at `cursor`, no note selected, no zone.
     pub(super) fn put_cursor(&mut self, cursor: StepAt) {
         self.cursor = Some(cursor);
         self.selected = None;
-        self.zone = None;
-        self.zone_anchor = None;
-        self.roll_zone = None;
+        self.drop_zones();
     }
 
     /// The track the cursor is on, else the selected note's.
@@ -112,6 +108,22 @@ impl Selection {
         self.roll_zone = self.roll_zone.filter(|z| z.track() < tracks);
         self.note_focus = self.note_focus.filter(|focus| focus.track() < tracks);
         self.detached = self.detached.take().filter(|detached| detached.track < tracks);
+    }
+
+    /// Track `t` removed, those under it one up: no note is selected, no
+    /// zone is left over other tracks; the cursor stays on its row.
+    pub(super) fn track_removed(&mut self, t: usize) {
+        self.selected = None;
+        self.drop_zones();
+        self.note_focus = None;
+        self.detached = self.detached.take().filter(|detached| detached.track < t);
+    }
+
+    /// No zone, in the grid or in the piano roll, and no corner to grow one from.
+    pub(super) fn drop_zones(&mut self) {
+        self.zone = None;
+        self.zone_anchor = None;
+        self.roll_zone = None;
     }
 
     /// The tracks reordered, track `t` now at `moved(t)`: everything follows its track.

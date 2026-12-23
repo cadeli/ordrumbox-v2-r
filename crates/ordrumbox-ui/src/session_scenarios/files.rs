@@ -111,7 +111,7 @@ fn a_json_dropped_is_read_as_a_project_or_a_kit_mapping() {
     let project = dir.join("song.json");
     std::fs::write(&project, r#"{"name":"song","patterns":[{"name":"verse","tracks":[{"name":"KICK"}]}]}"#).unwrap();
     s.drop_path(&project, WavDrop::Add);
-    assert!(s.confirm_open(), "a project, not a kit mapping: {}", s.message);
+    assert!(s.notice_confirm_open(), "a project, not a kit mapping: {}", s.message);
     s.set_confirm_focus(NoticeButton::Run);
     s.run_confirm();
     assert_eq!(s.pattern().and_then(|p| p.name.as_deref()), Some("verse"));
@@ -119,7 +119,7 @@ fn a_json_dropped_is_read_as_a_project_or_a_kit_mapping() {
     let mapping = dir.join("kit.json");
     std::fs::write(&mapping, r#"{"name":"dropped","samples":[]}"#).unwrap();
     s.drop_path(&mapping, WavDrop::Add);
-    assert!(!s.confirm_open());
+    assert!(!s.notice_confirm_open());
     assert!(s.message.starts_with("Invalid kit mapping"), "{}", s.message);
     assert_eq!(s.kits.kits().len(), kit_count);
 }
@@ -241,7 +241,7 @@ fn a_project_saved_comes_back_from_the_open_menu() {
     assert_eq!(menu.labels().len(), 1);
     draw(&mut s);
     s.pick(0);
-    assert!(s.confirm_open(), "loading replaces the library: asked first");
+    assert!(s.notice_confirm_open(), "loading replaces the library: asked first");
     draw(&mut s);
     s.overlay_key(OverlayKey::Move(1));
     s.overlay_key(OverlayKey::Enter);
@@ -292,7 +292,7 @@ fn stems_are_one_wav_per_audible_track_in_a_folder_of_their_own() {
     let dir = scratch_dir("stems");
     let (mut s, _audio) = demo_session(&dir.join("samples"));
     let out = dir.join("out");
-    s.export_to(Export::PatternStems, &out);
+    s.export_to(Export::PatternStems, &s.export_target(Export::PatternStems).unwrap(), &out);
     assert!(s.message.starts_with("exported"), "{}", s.message);
     let folder = out.join(s.export_file_name(Export::PatternStems).unwrap());
     let mut names: Vec<String> =
@@ -304,7 +304,7 @@ fn stems_are_one_wav_per_audible_track_in_a_folder_of_their_own() {
     assert!(lengths.iter().all(|&l| l == lengths[0] && l > 0), "all as long as the pattern: {lengths:?}");
     assert!(names.iter().all(|n| n.len() > 7 && n.as_bytes()[2] == b'-' && n.ends_with(".wav")), "{names:?}");
     // The mix is not among them, and a second export asks before it writes over the folder.
-    s.export_to(Export::PatternStems, &out);
+    s.export_to(Export::PatternStems, &s.export_target(Export::PatternStems).unwrap(), &out);
     assert!(s.overlay_open());
 }
 

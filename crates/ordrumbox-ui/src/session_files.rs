@@ -5,10 +5,9 @@
 use super::session_confirm::Pending;
 use super::session_output::EXPORT_SEED;
 use super::session_overlay::Overlay;
-use super::session_types::PlayMode;
 use super::session_user_data;
 use super::{NO_PATTERN, Session};
-use crate::file_request::FileRequest;
+use crate::file_request::{FileRequest, FileTarget};
 use crate::picker::{Export, Outcome, Picker, Purpose};
 use crate::store;
 use crate::view::NoticeButton;
@@ -83,6 +82,9 @@ pub(crate) enum WavDrop {
     Replace,
 }
 
+/// A kit a file changed: its index, its sample to show, and what was done.
+type KitChange = (usize, usize, String);
+
 /// The file the synth presets are exported to.
 pub(super) const SYNTHS_FILE_NAME: &str = "ordrumbox-synth-sounds.json";
 
@@ -92,29 +94,6 @@ fn pattern_json_file_name(pattern: &Pattern) -> String {
 }
 
 impl Session {
-    /// Ctrl+E: the selected pattern, as many loops as chosen (with Shift: the
-    /// selected song) to a WAV file at `path`.
-    fn export_wav(&mut self, source: WavSource, path: &Path) {
-        self.message = self.write_wav(source, path).unwrap_or_else(|e| e);
-    }
-
-    /// Ctrl+Shift+M: the selected pattern, as many loops as chosen, to a MIDI file at `path`.
-    fn export_midi(&mut self, path: &Path) {
-        self.message = self.write_midi(self.pattern_index, self.chrome.export_loop_count, path).unwrap_or_else(|e| e);
-    }
-
-    /// Ctrl+Shift+S: writes the selected pattern to `path`, as JSON.
-    fn export_pattern_json(&mut self, path: &Path) {
-        self.message = match self.write_pattern_json(self.pattern_index, path) {
-            Ok(()) => format!(
-                "Pattern \"{}\" exported to {}",
-                self.pattern().map_or("pattern", Pattern::display_name),
-                path.display()
-            ),
-            Err(e) => e,
-        };
-    }
-
     /// A MIDI file dropped on the window (or given on the command line):
     /// new patterns from it, the last one selected.
     pub fn import_midi(&mut self, path: &Path) {
@@ -136,17 +115,23 @@ impl Session {
 
     pub(super) fn open_picker(&mut self, purpose: Purpose) {
         let start = self.chrome.last_dir.clone();
-        self.ask_file(purpose, start.as_deref(), None);
+        self.ask_file(purpose, self.import_target(purpose), start.as_deref(), None);
     }
 
-    /// Ask for a file or folder for `purpose`, opening in `start`: of the
+    /// Ask for a file or folder for `purpose` on `target`, opening in `start`: of the
     /// program's dialog if it shows the system's, else of the picker drawn in
     /// the window. `file_name` is what an export of a single file is called.
-    pub(super) fn ask_file(&mut self, purpose: Purpose, start: Option<&Path>, file_name: Option<String>) {
+    pub(super) fn ask_file(
+        &mut self,
+        purpose: Purpose,
+        target: FileTarget,
+        start: Option<&Path>,
+        file_name: Option<String>,
+    ) {
         if self.program.native_files {
-            self.program.file_request = Some(FileRequest::new(purpose, start, file_name));
+            self.program.file_request = Some(FileRequest::new(purpose, target, start, file_name));
         } else {
-            self.chrome.overlay = Some(Overlay::Picker(Picker::new(purpose, start)));
+            self.chrome.overlay = Some(Overlay::Picker(Picker::new(purpose, target, start)));
         }
     }
 
@@ -167,20 +152,26 @@ impl Session {
         let Some(path) = path else { return };
         self.chrome.last_dir = if path.is_dir() { Some(path.clone()) } else { path.parent().map(Path::to_path_buf) };
         match request.export_to_file() {
-            Some(export) => self.write_export(export, &path),
-            None => self.picked(request.purpose(), path),
+            Some(export) => self.write_export(export, request.target(), &path),
+            None => self.picked(request.purpose(), request.target(), path),
         }
     }
 
-    /// The name of the file `export` writes; `None` when what it writes is gone.
+    /// The name of the file `export` writes now; `None` when there is nothing to write.
+    #[cfg(test)]
     pub(super) fn export_file_name(&self, export: Export) -> Option<String> {
-        self.export_file_name_of(export, self.pattern_index, self.editor.selected_song())
+        let index = self.target_index(&self.export_target(export)?).ok()?;
+        self.export_file_name_of(export, index)
     }
 
-    /// The folder is picked: write `export` there, once confirmed if that
-    /// replaces a file.
-    pub(super) fn export_to(&mut self, export: Export, dir: &Path) {
-        let Some(name) = self.export_file_name(export) else {
+    /// The folder is picked: write `export` of `target` there, once confirmed
+    /// if that replaces a file.
+    pub(super) fn export_to(&mut self, export: Export, target: &FileTarget, dir: &Path) {
+        let name = match self.target_index(target) {
+            Ok(index) => self.export_file_name_of(export, index),
+            Err(gone) => return self.message = format!("not exported: {gone}"),
+        };
+        let Some(name) = name else {
             self.message = NOTHING_TO_EXPORT.into();
             return;
         };
@@ -189,55 +180,60 @@ impl Session {
         if path.exists() && matches!(export, Export::KitFolder | Export::UserData) {
             self.message = format!("not exported: {} already exists", path.display());
         } else if path.exists() {
-            self.chrome.overlay = Some(Overlay::ConfirmOverwrite { export, path, focus: NoticeButton::Keep });
+            let target = target.clone();
+            self.chrome.overlay = Some(Overlay::ConfirmOverwrite { export, target, path, focus: NoticeButton::Keep });
         } else {
-            self.write_export(export, &path);
+            self.write_export(export, target, &path);
         }
     }
 
-    pub(super) fn write_export(&mut self, export: Export, path: &Path) {
-        match export {
-            Export::PatternWav => {
-                let source =
-                    WavSource::Pattern { index: self.pattern_index, loop_count: self.chrome.export_loop_count };
-                self.export_wav(source, path);
-            }
-            Export::SongWav => self.export_wav(WavSource::Song(self.editor.selected_song()), path),
-            Export::PatternStems => self.export_stems(PlayMode::Pattern, path),
-            Export::SongStems => self.export_stems(PlayMode::Song, path),
-            Export::PatternMidi => self.export_midi(path),
-            Export::SongMidi => {
-                self.message = self.write_song_midi(self.editor.selected_song(), path).unwrap_or_else(|e| e);
-            }
-            Export::PatternJson => self.export_pattern_json(path),
-            Export::Song => self.export_song(path),
-            Export::Project => self.save_project_as(path),
-            Export::Synths => self.export_synths(path),
-            Export::KitMapping => self.kit_export(path),
-            Export::KitFolder => self.message = self.kits.export_folder(self.kit_index, path).unwrap_or_else(|e| e),
-            Export::Library => self.export_library(path),
-            Export::UserData => self.back_up_user_data(path),
-        }
+    /// Write `export` of `target` to `path`, and say it.
+    pub(super) fn write_export(&mut self, export: Export, target: &FileTarget, path: &Path) {
+        let index = match self.target_index(target) {
+            Ok(index) => index,
+            Err(gone) => return self.message = format!("not exported: {gone}"),
+        };
+        let loop_count = self.chrome.export_loop_count;
+        let written = match export {
+            Export::PatternWav => self.write_wav(WavSource::Pattern { index, loop_count }, path),
+            Export::SongWav => self.write_wav(WavSource::Song(index), path),
+            Export::PatternStems => self.write_stems(Mode::Pattern(index), path),
+            Export::SongStems => self.write_stems(Mode::Song(index), path),
+            Export::PatternMidi => self.write_midi(index, loop_count, path),
+            Export::SongMidi => self.write_song_midi(index, path),
+            Export::PatternJson => self.write_pattern_json(index, path).map(|()| {
+                let name = self.editor.library().patterns.get(index).map_or("pattern", Pattern::display_name);
+                format!("Pattern \"{name}\" exported to {}", path.display())
+            }),
+            Export::Song => self.write_song(index, path),
+            Export::KitMapping => self.kits.export_mapping(index, path),
+            Export::KitFolder => self.kits.export_folder(index, path),
+            Export::Project => return self.save_project_as(path),
+            Export::Synths => return self.export_synths(path),
+            Export::Library => return self.export_library(path),
+            Export::UserData => return self.back_up_user_data(path),
+        };
+        self.message = written.unwrap_or_else(|e| e);
     }
 
     pub(super) fn picker_outcome(&mut self, outcome: Outcome) {
         let Outcome::Picked(path) = outcome else { return };
         let Some(Overlay::Picker(picker)) = self.chrome.overlay.take() else { return };
         self.chrome.last_dir = picker.dir().map(Path::to_path_buf);
-        self.picked(picker.purpose(), path);
+        self.picked(picker.purpose(), picker.target(), path);
     }
 
-    /// `path` is picked for `purpose`.
-    pub(super) fn picked(&mut self, purpose: Purpose, path: PathBuf) {
+    /// `path` is picked for `purpose` on `target`.
+    pub(super) fn picked(&mut self, purpose: Purpose, target: &FileTarget, path: PathBuf) {
         match purpose {
             Purpose::ImportMidi => self.import_midi(&path),
             Purpose::ImportProject => self.import_project(&path),
             Purpose::ImportSong => self.message = self.import_song(&path).unwrap_or_else(|e| e),
             Purpose::ImportSynth => self.import_synths(&path),
-            Purpose::ReplaceTrackSample => self.replace_track_sample(&path),
-            Purpose::ReplaceSample => self.drop_path(&path, WavDrop::Replace),
-            Purpose::AddSample | Purpose::LoadMapping | Purpose::ImportFolder => self.drop_path(&path, WavDrop::Add),
-            Purpose::Export(export) => self.export_to(export, &path),
+            Purpose::ReplaceTrackSample => self.replace_track_sample(target, &path),
+            Purpose::AddSample | Purpose::ReplaceSample => self.wav_picked(target, &path),
+            Purpose::LoadMapping | Purpose::ImportFolder => self.drop_path(&path, WavDrop::Add),
+            Purpose::Export(export) => self.export_to(export, target, &path),
             Purpose::ImportLibrary => self.ask(Pending::ImportLibrary(path)),
             Purpose::RestoreUserData => self.ask_restore(path),
             Purpose::UserFolder => self.ask_user_folder(path),
@@ -260,19 +256,41 @@ impl Session {
                     Ok(false) => self.kits.load_mapping(path).map(|(kit, message)| (kit, 0, message)),
                     Err(e) => Err(e),
                 },
-                "wav" => match self.kit_editor.sample {
-                    Some(sample) if wav == WavDrop::Replace => self
-                        .kits
-                        .replace_sample(self.kit_index, sample, path)
-                        .map(|message| (self.kit_index, sample, message)),
-                    _ => self
-                        .kits
-                        .add_sample(self.kit_index, path)
-                        .map(|(sample, message)| (self.kit_index, sample, message)),
-                },
+                "wav" => {
+                    let replaced = self.kit_editor.sample.filter(|_| wav == WavDrop::Replace);
+                    self.wav_into_kit(self.kit_index, replaced, path)
+                }
                 _ => Err(format!("{}: not a MIDI, WAV, project or kit file", path.display())),
             }
         };
+        self.show_kit_change(result);
+    }
+
+    /// The WAV file picked for `target`: it replaces the sample chosen, or
+    /// is added to the kit chosen.
+    fn wav_picked(&mut self, target: &FileTarget, path: &Path) {
+        let place = match target {
+            FileTarget::Sample { .. } => self.target_sample(target).map(|(kit, sample)| (kit, Some(sample))),
+            FileTarget::Kit(_) => self.target_index(target).map(|kit| (kit, None)),
+            _ => Ok((self.kit_index, None)),
+        };
+        let result = place
+            .map_err(|gone| format!("{}: not used, {gone}", path.display()))
+            .and_then(|(kit, sample)| self.wav_into_kit(kit, sample, path));
+        self.show_kit_change(result);
+    }
+
+    /// The WAV file at `path` in place of sample `replaced` of kit `kit`, or
+    /// added to it: the kit, the sample and what was done.
+    fn wav_into_kit(&mut self, kit: usize, replaced: Option<usize>, path: &Path) -> Result<KitChange, String> {
+        match replaced {
+            Some(sample) => self.kits.replace_sample(kit, sample, path).map(|message| (kit, sample, message)),
+            None => self.kits.add_sample(kit, path).map(|(sample, message)| (kit, sample, message)),
+        }
+    }
+
+    /// The kit and the sample a file changed, shown and used; or why not.
+    fn show_kit_change(&mut self, result: Result<KitChange, String>) {
         match result {
             Ok((kit, sample, message)) => {
                 self.kit_index = kit;
@@ -389,17 +407,23 @@ impl Session {
         let bytes = std::fs::read(path).map_err(|e| store::failed("not imported", path, e))?;
         let (index, message) =
             self.editor.import_midi(&name, &bytes, &self.roots).map_err(|reason| format!("{name}: {reason}"))?;
-        self.pattern_index = index;
-        self.deselect();
+        self.set_shown_pattern(index);
         self.edited();
         self.message.clone_from(&message);
-        self.chrome.beat_window.rewind();
         Ok(message)
     }
 
     /// Ask for the folder to write `export` to: the last one picked, at first
     /// the exports folder. What cannot be exported is said at once.
     pub(super) fn open_export(&mut self, export: Export) {
+        match self.export_target(export) {
+            Some(target) => self.open_export_of(export, target),
+            None => self.message = NOTHING_TO_EXPORT.into(),
+        }
+    }
+
+    /// [`Self::open_export`], of `target`.
+    pub(super) fn open_export_of(&mut self, export: Export, target: FileTarget) {
         let refusal = match export {
             Export::PatternWav | Export::SongWav | Export::PatternStems | Export::SongStems
                 if self.render.is_none() =>
@@ -414,29 +438,31 @@ impl Session {
             return;
         }
         let start = self.chrome.last_dir.clone().filter(|d| d.is_dir()).or_else(store::exports_dir);
-        let file_name = self.export_file_name(export);
-        self.ask_file(Purpose::Export(export), start.as_deref(), file_name);
+        let file_name = self.target_index(&target).ok().and_then(|index| self.export_file_name_of(export, index));
+        self.ask_file(Purpose::Export(export), target, start.as_deref(), file_name);
     }
 
-    /// The name of the file `export` writes for pattern `p` or song `s`.
-    pub(super) fn export_file_name_of(&self, export: Export, p: usize, s: usize) -> Option<String> {
+    /// The name of the file `export` writes for pattern, song or kit `index`,
+    /// as it writes one or the other.
+    pub(super) fn export_file_name_of(&self, export: Export, index: usize) -> Option<String> {
         let library = self.editor.library();
-        let pattern = library.patterns.get(p);
+        let pattern = library.patterns.get(index);
+        let song = library.songs.get(index);
         // Ids come as they are from the files loaded: one with `/` or `..`
         // must not lead the write out of the folder picked.
         Some(match export {
             Export::PatternWav => format!("ordrumbox-{}.wav", store::safe_name(&pattern?.id)),
-            Export::SongWav => format!("ordrumbox-song-{}.wav", store::safe_name(&library.songs.get(s)?.id)),
+            Export::SongWav => format!("ordrumbox-song-{}.wav", store::safe_name(&song?.id)),
             Export::PatternStems => format!("ordrumbox-{}-stems", store::safe_name(&pattern?.id)),
-            Export::SongStems => format!("ordrumbox-song-{}-stems", store::safe_name(&library.songs.get(s)?.id)),
+            Export::SongStems => format!("ordrumbox-song-{}-stems", store::safe_name(&song?.id)),
             Export::PatternMidi => format!("ordrumbox-{}.mid", store::safe_name(&pattern?.id)),
-            Export::SongMidi => format!("ordrumbox-song-{}.mid", store::safe_name(&library.songs.get(s)?.id)),
+            Export::SongMidi => format!("ordrumbox-song-{}.mid", store::safe_name(&song?.id)),
             Export::PatternJson => pattern_json_file_name(pattern?),
-            Export::Song => format!("{}.odbox", store::safe_name(&library.songs.get(s)?.name)),
+            Export::Song => format!("{}.odbox", store::safe_name(&song?.name)),
             Export::Project => self.project_file_name(),
             Export::Synths => SYNTHS_FILE_NAME.to_owned(),
-            Export::KitMapping => self.kits.mapping_file_name(self.kit_index)?,
-            Export::KitFolder => self.kits.folder_name(self.kit_index)?,
+            Export::KitMapping => self.kits.mapping_file_name(index)?,
+            Export::KitFolder => self.kits.folder_name(index)?,
             Export::Library => session_user_data::LIBRARY_FILE_NAME.to_owned(),
             Export::UserData => crate::user_data::backup_name(&crate::user_data::now_stamp()),
         })

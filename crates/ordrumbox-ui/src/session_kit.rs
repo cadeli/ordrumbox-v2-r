@@ -219,11 +219,6 @@ impl Session {
         }
     }
 
-    /// E: the kit's mapping to a JSON file at `path`.
-    pub(super) fn kit_export(&mut self, path: &Path) {
-        self.message = self.kits.export_mapping(self.kit_index, path).unwrap_or_else(|e| e);
-    }
-
     /// The kit editor's widgets: the kit's title and description (a click
     /// edits them), the instrument of each sample in the table, and the hover
     /// area of the File measurement (drawn by the view).

@@ -74,11 +74,6 @@ impl Session {
         self.chrome.overlay = Some(Overlay::Confirm { pending, focus: NoticeButton::Keep });
     }
 
-    /// Whether a confirmation is waiting for the user.
-    pub(super) fn confirm_open(&self) -> bool {
-        matches!(self.chrome.overlay, Some(Overlay::Confirm { .. }))
-    }
-
     /// Whether a confirm (replace the library, replace a file, factory
     /// reset) is open: its keys are the buttons'.
     pub(super) fn notice_confirm_open(&self) -> bool {
@@ -101,7 +96,7 @@ impl Session {
     pub(super) fn run_confirm(&mut self) {
         match self.chrome.overlay.take() {
             Some(Overlay::FactoryReset { .. }) => self.factory_reset(),
-            Some(Overlay::ConfirmOverwrite { export, path, .. }) => self.write_export(export, &path),
+            Some(Overlay::ConfirmOverwrite { export, target, path, .. }) => self.write_export(export, &target, &path),
             Some(Overlay::Confirm { pending, .. }) => self.run_pending(pending),
             _ => {}
         }
@@ -164,7 +159,7 @@ mod tests {
         let tracks = s.pattern().unwrap().tracks.len();
         s.selection.cursor = Some(StepAt::FIRST);
         s.remove_track();
-        assert!(!s.confirm_open());
+        assert!(!s.notice_confirm_open());
         assert_eq!(s.pattern().unwrap().tracks.len(), tracks - 1);
         assert_eq!(s.message, format!("track deleted ({}+Z: undo)", crate::menu::command_label()));
         s.undo();
@@ -174,14 +169,14 @@ mod tests {
         s.selection.cursor = Some(c);
         assert!(s.editor.add_note(p, 0, 0, 0, 64.0).is_some());
         s.delete_step();
-        assert!(!s.confirm_open());
+        assert!(!s.notice_confirm_open());
         assert_eq!(s.step_note_count(c), 0);
         assert!(s.message.ends_with(&format!("({}+Z: undo)", crate::menu::command_label())), "{}", s.message);
 
         s.randomize_track();
-        assert!(!s.confirm_open() && !s.track(0).unwrap().notes.is_empty());
+        assert!(!s.notice_confirm_open() && !s.track(0).unwrap().notes.is_empty());
         s.clear_track(0);
-        assert!(!s.confirm_open() && s.track(0).unwrap().notes.is_empty());
+        assert!(!s.notice_confirm_open() && s.track(0).unwrap().notes.is_empty());
         assert_eq!(s.message, format!("cleared notes on \"KICK\" ({}+Z: undo)", crate::menu::command_label()));
         // Nothing done, nothing to undo.
         s.clear_track(0);
@@ -192,9 +187,9 @@ mod tests {
     fn what_cannot_be_undone_waits_for_enter_and_a_click_cancels() {
         let mut s = session();
         s.run(Command::StarterLibrary);
-        assert!(s.confirm_open());
+        assert!(s.notice_confirm_open());
         s.overlay_click(800, 600, Scale::ONE, 10, 10);
-        assert!(!s.confirm_open());
+        assert!(!s.notice_confirm_open());
         assert_eq!(s.pattern().unwrap().name.as_deref(), Some("p"));
     }
 
@@ -204,7 +199,7 @@ mod tests {
         // it only says so, which tells that the button ran it.
         let mut s = session();
         s.run(Command::StarterLibrary);
-        assert!(s.confirm_open());
+        assert!(s.notice_confirm_open());
         let (x, y) = button_point(&s, NoticeButton::Run);
         s.overlay_click(800, 600, Scale::ONE, x, y);
         assert!(!s.overlay_open());

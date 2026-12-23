@@ -110,6 +110,7 @@ impl Session {
             }
             (SongSpot::LaneStep { lane, step }, _) => self.press_lane(size, lane, (step, y), button, false),
             (SongSpot::LaneEdge(lane), _) => {
+                self.editor.start_gesture();
                 self.song_panel.lane_resize = Some(LaneResize { lane, undo_key: self.lane_rows_key(lane) });
             }
             _ => {}
@@ -152,6 +153,7 @@ impl Session {
             base,
             key: format!("lane-paint:{lane}:{}", self.editor.revision()),
         };
+        self.editor.start_gesture();
         self.paint_lane(&paint);
         self.song_panel.paint = Some(paint);
     }
@@ -233,6 +235,7 @@ impl Session {
 
     /// The lane released: the zone stays as painted; whether one was pressed.
     pub fn lane_paint_release(&mut self) -> bool {
+        self.editor.end_gesture();
         self.song_panel.paint.take().is_some()
     }
 

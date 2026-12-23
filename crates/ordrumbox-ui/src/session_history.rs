@@ -42,7 +42,7 @@ impl Session {
 
     /// Ctrl+Z: the last edit undone, and said.
     pub fn undo(&mut self) {
-        let shown = self.pattern().map(|p| p.id.clone());
+        let shown = self.shown_place();
         self.message = match self.editor.undo() {
             Some(description) => {
                 self.forget_project_file(&description);
@@ -55,7 +55,7 @@ impl Session {
 
     /// Ctrl+Y: the last edit undone made again, and said.
     pub fn redo(&mut self) {
-        let shown = self.pattern().map(|p| p.id.clone());
+        let shown = self.shown_place();
         self.message = match self.editor.redo() {
             Some(description) => {
                 self.forget_project_file(&description);
@@ -66,13 +66,23 @@ impl Session {
         self.after_history(shown);
     }
 
+    /// The id of the pattern shown, and how many tracks it has.
+    pub(super) fn shown_place(&self) -> Option<(String, usize)> {
+        self.pattern().map(|p| (p.id.clone(), p.tracks.len()))
+    }
+
     /// After an undo or a redo: the pattern `shown` before stays shown where
-    /// it moved to (a pattern moved, added or removed).
-    pub(super) fn after_history(&mut self, shown: Option<String>) {
-        if let Some(index) = shown.and_then(|id| self.editor.library().pattern_index(&id)) {
+    /// it moved to (a pattern moved, added or removed); what was held or open
+    /// is dropped, and the zones when its tracks are not the same.
+    pub(super) fn after_history(&mut self, shown: Option<(String, usize)>) {
+        self.drop_targets();
+        if let Some(index) = shown.as_ref().and_then(|(id, _)| self.editor.library().pattern_index(id)) {
             self.pattern_index = index;
         }
         self.selection.selected = None;
+        if self.shown_place() != shown {
+            self.selection.drop_zones();
+        }
         self.clamp_selection();
         self.saving.library.touch();
         self.refresh_synths();

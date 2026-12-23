@@ -10,6 +10,7 @@ use super::session_files::{NOTHING_TO_EXPORT, NOTHING_TO_RENDER};
 use super::session_labels::modal_help;
 use super::session_overlay::Overlay;
 use super::session_types::{OverlayKey, RowKey};
+use crate::file_request::FileTarget;
 use crate::picker::Export;
 use crate::scale::Scale;
 use crate::view::{Modal, Press};
@@ -46,6 +47,8 @@ impl LoopExport {
 #[derive(Debug, Clone)]
 pub(super) struct Draft {
     export: LoopExport,
+    /// The pattern it is asked for, whichever is shown when it runs.
+    target: FileTarget,
     pattern_name: String,
     loop_count: u32,
     row: usize,
@@ -90,8 +93,9 @@ impl Session {
             return;
         };
         let pattern_name = pattern.display_name().to_owned();
+        let target = FileTarget::Pattern(pattern.id.clone());
         let loop_count = self.chrome.export_loop_count;
-        self.chrome.overlay = Some(Overlay::LoopExport(Draft { export, pattern_name, loop_count, row: 0 }));
+        self.chrome.overlay = Some(Overlay::LoopExport(Draft { export, target, pattern_name, loop_count, row: 0 }));
     }
 
     /// A key while the modal is open; whether it was.
@@ -125,7 +129,7 @@ impl Session {
     fn confirm_loop_export(&mut self) {
         let Some(Overlay::LoopExport(draft)) = self.chrome.overlay.take() else { return };
         self.chrome.export_loop_count = draft.loop_count;
-        self.open_export(draft.export.export());
+        self.open_export_of(draft.export.export(), draft.target);
     }
 }
 
@@ -135,7 +139,7 @@ mod tests {
     use crate::panel::Step;
 
     fn draft(loop_count: u32) -> Draft {
-        Draft { export: LoopExport::Wav, pattern_name: "p".into(), loop_count, row: 0 }
+        Draft { export: LoopExport::Wav, target: FileTarget::Whole, pattern_name: "p".into(), loop_count, row: 0 }
     }
 
     #[test]

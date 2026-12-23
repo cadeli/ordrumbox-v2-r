@@ -505,6 +505,8 @@ mod midi_in;
 mod perform;
 #[path = "session_scenarios/perform_hold.rs"]
 mod perform_hold;
+#[path = "session_scenarios/targets.rs"]
+mod targets;
 #[path = "session_scenarios/transport.rs"]
 mod transport;
 #[path = "session_scenarios/user_folder.rs"]

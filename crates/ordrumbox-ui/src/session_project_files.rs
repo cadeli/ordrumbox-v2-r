@@ -10,6 +10,7 @@ use ordrumbox_core::wording::count_label;
 use super::Session;
 use super::session_confirm::Pending;
 use super::session_overlay::Overlay;
+use crate::file_request::FileTarget;
 use crate::frame;
 use crate::menu_action::MenuAction;
 use crate::panel::Rect;
@@ -51,7 +52,7 @@ impl Session {
         let path = dir.join(self.project_file_name());
         if self.may_replace_project(&path) {
             let (export, focus) = (Export::Project, NoticeButton::Keep);
-            self.chrome.overlay = Some(Overlay::ConfirmOverwrite { export, path, focus });
+            self.chrome.overlay = Some(Overlay::ConfirmOverwrite { export, target: FileTarget::Whole, path, focus });
             return;
         }
         let name = self.project_name();
@@ -136,11 +137,6 @@ impl Session {
     /// presets they play (`Library::song_record`). `None` past the last song.
     pub(super) fn song_record(&self, s: usize, stamp: &str) -> Option<Value> {
         self.editor.library().song_record(s, self.synths.presets.as_object(), (stamp, now_ms()))
-    }
-
-    /// Export song: the selected song alone to `path`.
-    pub(super) fn export_song(&mut self, path: &Path) {
-        self.message = self.write_song(self.editor.selected_song(), path).unwrap_or_else(|e| e);
     }
 
     /// Song `s` alone to `path`; what was written, or why not.
@@ -385,7 +381,7 @@ mod tests {
         std::fs::write(&path, record.to_json()).unwrap();
         s.commit_text(Id::ProjectName, "mine");
 
-        s.picked(crate::picker::Purpose::ImportSong, path.clone());
+        s.picked(crate::picker::Purpose::ImportSong, &FileTarget::Whole, path.clone());
         assert_eq!(s.message, "song \"s 2\" imported with 0 new patterns");
         let library = s.editor.library();
         assert_eq!(library.songs.iter().map(|song| song.name.as_str()).collect::<Vec<_>>(), ["s", "s 2"]);

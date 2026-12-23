@@ -30,13 +30,6 @@ use std::path::{Path, PathBuf};
 /// A group of tools: its answer to tool `name`, or `None` when it has no such tool.
 type ToolGroup = fn(&mut Session, &str, &Value) -> Result<Option<Value>, String>;
 
-/// What a tool exports: a pattern or a song, by index.
-#[derive(Debug, Clone, Copy)]
-pub(super) enum ExportOf {
-    Pattern(usize),
-    Song(usize),
-}
-
 impl Session {
     /// Start the MCP link: its port goes to `mcp.json`. A failure is a
     /// status line; the app works without it.
@@ -81,9 +74,14 @@ impl Session {
     /// Run tool `name` on `args` (an object); what it answers.
     pub(super) fn mcp_call(&mut self, name: &str, args: &Value) -> Result<Value, String> {
         // What waits for the user holds indexes that an edit would shift.
-        if self.confirm_open() {
+        if self.notice_confirm_open() {
             return Err("A confirmation is open in the app: the user must answer it first".into());
         }
+        self.change_from_outside(|s| s.run_tool(name, args))
+    }
+
+    /// Run tool `name` on `args`, and settle the window on what it changed.
+    fn run_tool(&mut self, name: &str, args: &Value) -> Result<Value, String> {
         // These run their own bookkeeping: nothing to settle afterwards.
         let history_step = match name {
             "undo" => Some(Self::undo as fn(&mut Self)),
@@ -94,14 +92,25 @@ impl Session {
             step(self);
             return Ok(object([("message", Value::from(self.message.as_str()))]));
         }
-        let revision = self.editor.revision();
+        let (revision, places, shown) = (self.editor.revision(), self.selected_places(), self.shown_place());
         let outcome = self.mcp_dispatch(name, args);
+        if self.editor.revision() != revision || self.selected_places() != places {
+            self.drop_targets();
+        }
         if self.editor.revision() != revision {
             self.edited();
+            if self.shown_place() != shown {
+                self.selection.drop_zones();
+            }
             self.clamp_selection();
             self.clamp_cursor_to_grid();
         }
         outcome
+    }
+
+    /// The pattern shown, the selected song and the kit used, by index.
+    fn selected_places(&self) -> (usize, usize, usize) {
+        (self.pattern_index, self.editor.selected_song(), self.kit_index)
     }
 
     /// The groups of tools of `session_mcp_tools.rs`, in the order they are asked.
@@ -170,13 +179,9 @@ impl Session {
 
     /// Where a tool writes `export` of `of`: the exports folder, under the
     /// name the window would give.
-    pub(super) fn mcp_export_path(&self, export: Export, of: ExportOf) -> Result<PathBuf, String> {
+    pub(super) fn mcp_export_path(&self, export: Export, index: usize) -> Result<PathBuf, String> {
         let dir = self.saving.exports_dir.as_ref().ok_or(NO_EXPORTS_DIR)?;
-        let (p, s) = match of {
-            ExportOf::Pattern(p) => (p, self.editor.selected_song()),
-            ExportOf::Song(s) => (self.pattern_index, s),
-        };
-        let name = self.export_file_name_of(export, p, s).ok_or(NOTHING_TO_EXPORT)?;
+        let name = self.export_file_name_of(export, index).ok_or(NOTHING_TO_EXPORT)?;
         Ok(dir.join(name))
     }
 

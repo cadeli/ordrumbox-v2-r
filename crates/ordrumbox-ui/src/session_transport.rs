@@ -278,7 +278,7 @@ impl Session {
             return false;
         }
         if index != self.pattern_index {
-            self.show_pattern(index);
+            self.change_from_outside(|s| s.show_pattern(index));
             if matches!(self.playback.mode(), Some(Mode::Song(_))) {
                 self.message = format!("MIDI: {}, shown only: a song plays", self.message);
             }
@@ -393,9 +393,7 @@ impl Session {
 
     /// Show pattern `index` (it must exist), and play it if a pattern plays.
     pub(super) fn show_pattern(&mut self, index: usize) {
-        self.pattern_index = index;
-        self.deselect();
-        self.chrome.beat_window.rewind();
+        self.set_shown_pattern(index);
         self.message = format!("pattern {}", self.pattern().and_then(|p| p.name.as_deref()).unwrap_or_default());
         // In pattern mode the new pattern plays once the one playing ends its loop.
         if let Some(controller) = self.playback.controller_mut()

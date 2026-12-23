@@ -4,6 +4,7 @@
 //! it, Escape cancels. On Windows, above a drive are the drives.
 
 use crate::edge::Edge;
+use crate::file_request::FileTarget;
 use crate::scale::Scale;
 use crate::store;
 use std::fs;
@@ -168,6 +169,8 @@ pub enum Outcome {
 #[derive(Debug, Clone)]
 pub struct Picker {
     purpose: Purpose,
+    /// What the pick applies to.
+    target: FileTarget,
     /// `None`: the list of drives (Windows).
     dir: Option<PathBuf>,
     entries: Vec<Entry>,
@@ -190,15 +193,15 @@ fn drives() -> Vec<Entry> {
 }
 
 impl Picker {
-    /// A picker for `purpose`, in `start` (else the home folder; else the
-    /// drives, with why).
-    pub fn new(purpose: Purpose, start: Option<&Path>) -> Self {
+    /// A picker for `purpose` on `target`, in `start` (else the home folder;
+    /// else the drives, with why).
+    pub(crate) fn new(purpose: Purpose, target: FileTarget, start: Option<&Path>) -> Self {
         let dir = match start.filter(|d| d.is_dir()) {
             Some(start) => Ok(start.to_path_buf()),
             None => home(),
         };
         let mut picker =
-            Self { purpose, dir: dir.as_ref().ok().cloned(), entries: Vec::new(), selected: 0, error: None };
+            Self { purpose, target, dir: dir.as_ref().ok().cloned(), entries: Vec::new(), selected: 0, error: None };
         picker.list();
         if let Err(e) = dir {
             picker.error = Some(format!("no home or working folder: {e}"));
@@ -276,6 +279,11 @@ impl Picker {
     #[must_use]
     pub const fn purpose(&self) -> Purpose {
         self.purpose
+    }
+
+    /// What the pick applies to.
+    pub(crate) const fn target(&self) -> &FileTarget {
+        &self.target
     }
 
     /// The folder shown, `None` for the list of drives.
@@ -453,7 +461,7 @@ mod tests {
             fs::write(dir.join(name), b"x").unwrap();
         }
         fs::write(dir.join("Beats").join("groove.midi"), b"x").unwrap();
-        let mut picker = Picker::new(Purpose::ImportMidi, Some(&dir));
+        let mut picker = Picker::new(Purpose::ImportMidi, FileTarget::Whole, Some(&dir));
         let labels: Vec<String> = picker.entries.iter().map(Entry::label).collect();
         assert_eq!(labels, ["..", "alpha/", "Beats/", "A.MID", "b.mid"]);
         picker.jump('b');
@@ -465,12 +473,12 @@ mod tests {
         picker.up();
         assert_eq!(picker.entries[picker.selected], Entry::Folder("Beats".into()));
 
-        let mut folders = Picker::new(Purpose::ImportFolder, Some(&dir));
+        let mut folders = Picker::new(Purpose::ImportFolder, FileTarget::Whole, Some(&dir));
         assert_eq!(folders.entries[0], Entry::ThisFolder);
         assert!(folders.entries.iter().all(|e| !matches!(e, Entry::File(_))));
         assert_eq!(folders.activate(), Outcome::Picked(dir.to_path_buf()));
 
-        let mut destination = Picker::new(Purpose::Export(Export::Project), Some(&dir));
+        let mut destination = Picker::new(Purpose::Export(Export::Project), FileTarget::Whole, Some(&dir));
         assert_eq!(destination.entries[0], Entry::ThisFolder);
         assert!(destination.entries.iter().all(|e| !matches!(e, Entry::File(_))));
         assert_eq!(destination.activate(), Outcome::Picked(dir.to_path_buf()));
@@ -484,7 +492,14 @@ mod tests {
     #[test]
     fn a_letter_jumps_to_a_drive() {
         let entries = ["C:\\", "D:\\"].map(|d| Entry::Drive(PathBuf::from(d))).to_vec();
-        let mut picker = Picker { purpose: Purpose::ImportMidi, dir: None, entries, selected: 0, error: None };
+        let mut picker = Picker {
+            purpose: Purpose::ImportMidi,
+            target: FileTarget::Whole,
+            dir: None,
+            entries,
+            selected: 0,
+            error: None,
+        };
         picker.jump('d');
         assert_eq!(picker.selected, 1);
         picker.jump('C');

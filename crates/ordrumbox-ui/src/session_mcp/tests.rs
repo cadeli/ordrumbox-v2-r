@@ -1,10 +1,13 @@
 //! Tests of the MCP tools run on the session.
 
 use super::*;
+use crate::file_request::FileTarget;
 use crate::kits::KitSet;
 use crate::session::session_confirm::Pending;
 use crate::session::session_files::NOTHING_TO_RENDER;
+use crate::session::session_overlay::Overlay;
 use crate::session::session_playback::Playback;
+use crate::view::NoticeButton;
 use ordrumbox_core::json;
 use ordrumbox_core::{Library, Rng, Scales};
 use ordrumbox_dsp::SampleBuffer;
@@ -56,9 +59,9 @@ fn export_file_names_stay_in_their_folder() {
     )
     .unwrap();
     let s = Session::for_tests(library);
-    assert_eq!(s.export_file_name_of(Export::PatternWav, 0, 0).as_deref(), Some("ordrumbox-_______x.wav"));
-    assert_eq!(s.export_file_name_of(Export::PatternMidi, 0, 0).as_deref(), Some("ordrumbox-_______x.mid"));
-    assert_eq!(s.export_file_name_of(Export::SongWav, 0, 0).as_deref(), Some("ordrumbox-song-______y.wav"));
+    assert_eq!(s.export_file_name_of(Export::PatternWav, 0).as_deref(), Some("ordrumbox-_______x.wav"));
+    assert_eq!(s.export_file_name_of(Export::PatternMidi, 0).as_deref(), Some("ordrumbox-_______x.mid"));
+    assert_eq!(s.export_file_name_of(Export::SongWav, 0).as_deref(), Some("ordrumbox-song-______y.wav"));
 }
 
 #[test]
@@ -465,8 +468,16 @@ fn songs_are_saved_listed_and_loaded_by_name() {
 #[test]
 fn arguments_and_states_that_refuse_a_call() {
     let mut s = session();
-    s.ask(Pending::StarterLibrary);
-    assert!(call(&mut s, "listPatterns", "{}").unwrap_err().contains("confirmation"));
+    let focus = NoticeButton::Keep;
+    let confirms = [
+        Overlay::Confirm { pending: Pending::StarterLibrary, focus },
+        Overlay::FactoryReset { focus },
+        Overlay::ConfirmOverwrite { export: Export::Library, target: FileTarget::Whole, path: "x".into(), focus },
+    ];
+    for confirm in confirms {
+        s.chrome.overlay = Some(confirm);
+        assert!(call(&mut s, "listPatterns", "{}").unwrap_err().contains("confirmation"), "{:?}", s.chrome.overlay);
+    }
     s.chrome.overlay = None;
 
     // No pattern named: the one shown.

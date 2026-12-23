@@ -226,6 +226,7 @@ impl Session {
             }
             _ => None,
         };
+        self.editor.start_gesture();
         // Shift drags finely, from the value: the bar does not follow the mouse.
         if let Some((bar, fraction)) = pressed
             && !shift
@@ -308,6 +309,7 @@ impl Session {
         self.release_wave_handle();
         self.release_spin();
         self.release_perform(Holder::Pointer, None, Instant::now());
+        self.editor.end_gesture();
     }
 
     /// The right-click menu of a knob or a slider: type a value, its

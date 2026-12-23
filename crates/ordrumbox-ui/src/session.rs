@@ -96,6 +96,8 @@ mod session_drag_preview;
 mod session_draw;
 #[path = "session_edit.rs"]
 mod session_edit;
+#[path = "session_file_target.rs"]
+mod session_file_target;
 #[path = "session_files.rs"]
 mod session_files;
 #[path = "session_front_panel.rs"]

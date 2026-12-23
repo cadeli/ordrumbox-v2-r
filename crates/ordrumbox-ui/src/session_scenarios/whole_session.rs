@@ -77,7 +77,7 @@ fn a_session_through_the_menus_draws_every_step() {
     s.run(Command::PreviewTrack);
     draw(&mut s);
     s.run(Command::CompactTracks);
-    assert!(!s.confirm_open(), "Ctrl+Z undoes it: not asked");
+    assert!(!s.notice_confirm_open(), "Ctrl+Z undoes it: not asked");
     assert!(!s.overlay_open());
 
     // Patterns made, generated and put in auto mode, while it plays.
@@ -138,7 +138,7 @@ fn a_session_through_the_menus_draws_every_step() {
     s.run(Command::NormalizeKit);
     assert_eq!(s.message, format!("Normalized {} sample(s)", KIT_KEYS.len()));
     s.kit_remove();
-    assert!(s.confirm_open());
+    assert!(s.notice_confirm_open());
     draw(&mut s);
     s.overlay_key(OverlayKey::Move(1));
     s.overlay_key(OverlayKey::Enter);
@@ -188,13 +188,13 @@ fn a_session_through_the_menus_draws_every_step() {
     std::fs::create_dir_all(&exports).unwrap();
     let all = [Export::PatternWav, Export::PatternMidi, Export::PatternJson, Export::KitMapping];
     for export in all {
-        s.export_to(export, &exports);
+        s.export_to(export, &s.export_target(export).unwrap(), &exports);
         assert!(!s.message.starts_with("not exported"), "{}", s.message);
         let name = s.export_file_name(export).unwrap();
         assert!(exports.join(&name).is_file(), "{name} not written");
     }
     for export in all {
-        s.export_to(export, &exports);
+        s.export_to(export, &s.export_target(export).unwrap(), &exports);
         assert!(s.overlay_open(), "{export:?} written over without asking");
         s.overlay_key(OverlayKey::Enter);
         assert!(!s.overlay_open());
@@ -219,7 +219,7 @@ fn a_session_through_the_menus_draws_every_step() {
     assert!(matches!(s.chrome.overlay, Some(Overlay::Picker(_))));
     s.close_overlay();
     std::fs::remove_file(&wav).unwrap();
-    s.export_to(Export::PatternWav, &exports);
+    s.export_to(Export::PatternWav, &s.export_target(Export::PatternWav).unwrap(), &exports);
     assert!(s.message.contains("4 loops"), "{}", s.message);
     let four_loops = frames(&wav);
     // Within rounding: the length is taken in frames of the four loops whole.
@@ -250,6 +250,21 @@ fn a_session_through_the_menus_draws_every_step() {
     assert!(!s.quit_requested());
     s.run(Command::Quit);
     assert!(s.quit_requested());
+}
+
+/// Every step undone when the next knob's two (the wheel, the drag) could
+/// make the history drop the oldest.
+fn undo_before_full(s: &mut Session) {
+    if s.editor.history().undo_len() + 2 >= MAX_STEPS {
+        undo_all(s);
+    }
+}
+
+/// Every step the history keeps, undone.
+fn undo_all(s: &mut Session) {
+    while s.editor.history().next_undo().is_some() {
+        s.run(Command::Undo);
+    }
 }
 
 #[test]
@@ -289,15 +304,12 @@ fn every_knob_of_the_editors_is_undone() {
                 s.mouse_move(WINDOW, x + 10, y - 10, false);
                 s.mouse_up();
                 turned += 1;
+                undo_before_full(&mut s);
             }
             run(&mut s, &mut audio, CALLBACK_FRAMES);
             draw(&mut s);
-            // Undone, the knobs of this tab leave the library as it was
-            // (fewer steps than the history keeps).
-            assert!(s.editor.history().undo_len() < MAX_STEPS);
-            while s.editor.history().next_undo().is_some() {
-                s.run(Command::Undo);
-            }
+            // Undone, the knobs of this tab leave the library as it was.
+            undo_all(&mut s);
             assert_eq!(s.editor.library().to_file_text(), start, "tab {tab:?}, sub-tab {sub_tab}");
         }
     }

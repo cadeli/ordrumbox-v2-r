@@ -20,6 +20,8 @@ pub(super) struct RollDrag {
     track: usize,
     note: usize,
     motion: NoteMove,
+    /// The library as the drag left it: an edit from elsewhere may have moved the note.
+    revision: u64,
 }
 
 impl Session {
@@ -30,14 +32,24 @@ impl Session {
         let Some(note) = track.notes.get(n) else { return };
         let from = (absolute_step(note.beat, note.step, track.steps_per_beat()), note_row(note, track));
         self.editor.start_gesture();
-        self.roll.drag = Some(RollDrag { track: t, note: n, motion: NoteMove::new((x, y), from, cell) });
+        self.roll.drag = Some(RollDrag {
+            track: t,
+            note: n,
+            motion: NoteMove::new((x, y), from, cell),
+            revision: self.editor.revision(),
+        });
     }
 
     /// The mouse moved to `(x, y)` with a note pressed: the note at the cell
     /// as far from its own as the pointer is from the press, unless another
     /// note is there; whether to redraw.
     pub(super) fn roll_note_move(&mut self, x: i32, y: i32) -> bool {
-        let Some(RollDrag { track: t, note: n, mut motion }) = self.roll.drag else { return false };
+        let Some(RollDrag { track: t, note: n, mut motion, revision }) = self.roll.drag else { return false };
+        if revision != self.editor.revision() {
+            self.roll.drag = None;
+            self.roll.gauge = None;
+            return true;
+        }
         // Read once: the selection below changes no note.
         let Some((steps_per_beat, place)) = self
             .track(t)
@@ -47,7 +59,7 @@ impl Session {
         };
         let was_moved = motion.has_moved();
         let (step, row) = motion.target((x, y), (self.roll_step_count(steps_per_beat), ROLL_KEY_COUNT));
-        self.roll.drag = Some(RollDrag { track: t, note: n, motion });
+        self.roll.drag = Some(RollDrag { track: t, note: n, motion, revision });
         if motion.has_moved() && !was_moved {
             // A drag makes no click: the note is selected as it leaves its cell.
             self.roll_select(t, n);
@@ -63,6 +75,7 @@ impl Session {
         let updates = [("beat", Value::from(beat)), ("step", Value::from(beat_step)), ("pitch", Value::Number(pitch))];
         if self.editor.update_note(self.pattern_index, t, n, &updates, Some(&description), UndoStep::Joined) {
             self.edited();
+            self.roll.drag = Some(RollDrag { track: t, note: n, motion, revision: self.editor.revision() });
             self.audition(t, Some(n));
         }
         self.roll_follow();
@@ -74,9 +87,9 @@ impl Session {
     /// selects the note and plays it, or deletes it when it is the second
     /// click on it.
     pub(super) fn roll_note_release(&mut self) {
-        let Some(RollDrag { track: t, note: n, motion }) = self.roll.drag.take() else { return };
+        let Some(RollDrag { track: t, note: n, motion, revision }) = self.roll.drag.take() else { return };
         self.roll.gauge = None;
-        if motion.has_moved() {
+        if motion.has_moved() || revision != self.editor.revision() {
             self.roll.last_note_click.forget();
             return;
         }

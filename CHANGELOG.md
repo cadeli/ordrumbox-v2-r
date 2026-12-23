@@ -35,6 +35,14 @@
 - **Header**: it fills the window's width, with the track editor shown or folded, and its VIEW card has the new views.
 
 ### Fixed
+- **Song playing**: the pattern shown no longer changes under a note, a menu, a text or a window (**Quantize**,
+  **Humanize**) you are on, which then applied to another pattern; the song is followed again once you let go or close it.
+- **Exports and samples picked in a dialog** are of the pattern, the song or the kit selected when the dialog opened,
+  whatever is selected before the answer; when it is gone, a message says so.
+- **MCP and MIDI pattern changes**: what you held or had open for a track, a clip or a note is let go or closed, and no
+  longer goes to the one that took its place. The MCP tools wait for the answer to every confirmation.
+- **Undo**: a drag is one step however long it pauses, and two drags are two steps, however close.
+- **Delete a track**: a zone selected on it no longer stays on the track that takes its row.
 - **Quitting on macOS**: Cmd+Q, **Quit** in the Dock and the end of the session save the last edits, as closing the
   window does.
 - **Projects that replaced one another**: a project name keeps its accents and its letters of every alphabet in its

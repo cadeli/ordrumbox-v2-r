@@ -5,6 +5,7 @@ use super::session_confirm::Pending;
 use super::session_types::OverlayKey;
 use super::{Session, session_controls, session_loop_export, session_note_tool, session_prefs};
 use crate::action_log::{LogLayout, Seen};
+use crate::file_request::FileTarget;
 use crate::panel::Step;
 use crate::picker::{Export, Picker};
 use crate::picker::{Outcome, PickerLayout};
@@ -48,6 +49,7 @@ pub(super) enum Overlay {
     /// the button ENTER would run.
     ConfirmOverwrite {
         export: Export,
+        target: FileTarget,
         path: PathBuf,
         focus: NoticeButton,
     },

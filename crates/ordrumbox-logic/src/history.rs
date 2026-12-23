@@ -141,6 +141,9 @@ pub struct Step {
 pub struct History {
     past: VecDeque<Step>,
     future: Vec<Step>,
+    /// A gesture is under way (the mouse holds a control): its edits join
+    /// however long it pauses.
+    is_in_gesture: bool,
 }
 
 impl History {
@@ -179,14 +182,14 @@ impl History {
     }
 
     /// Record a change made at `now` (ms). With the coalescing key of the last
-    /// step, on the same target, within [`COALESCE_WINDOW_MS`], it extends
-    /// that step instead (its description becomes the newest one). Recording
+    /// step, on the same target, within [`COALESCE_WINDOW_MS`] or in the same
+    /// gesture, it extends that step instead (its description becomes the newest one). Recording
     /// drops what could be redone.
     pub fn record(&mut self, description: String, change: Change, coalesce_key: Option<String>, now: f64) {
         if let (Some(key), Some(last)) = (&coalesce_key, self.past.back_mut())
             && last.coalesce_key.as_ref() == Some(key)
             && last.change.same_target(&change)
-            && now - last.at < COALESCE_WINDOW_MS
+            && (self.is_in_gesture || now - last.at < COALESCE_WINDOW_MS)
         {
             last.change.merge(change);
             last.description = description;
@@ -220,12 +223,19 @@ impl History {
         Some(description)
     }
 
-    /// End the run of joined edits: the next edit is a step of its own,
-    /// whatever its coalescing key (a new gesture of the user).
-    pub fn end_run(&mut self) {
+    /// A gesture of the user begins: its first edit is a step of its own,
+    /// whatever its coalescing key, and the next ones join it without a time
+    /// limit, until [`Self::end_gesture`].
+    pub fn start_gesture(&mut self) {
         if let Some(last) = self.past.back_mut() {
             last.coalesce_key = None;
         }
+        self.is_in_gesture = true;
+    }
+
+    /// The gesture under way, if any, is over.
+    pub fn end_gesture(&mut self) {
+        self.is_in_gesture = false;
     }
 
     /// Forget every step (another library loaded).
@@ -317,7 +327,7 @@ mod tests {
         let mut history = History::default();
         let key = Some("bpm".to_owned());
         history.record("a".into(), Change::Tempo { before: 120.0, after: 121.0 }, key.clone(), 0.0);
-        history.end_run();
+        history.start_gesture();
         history.record("b".into(), Change::Tempo { before: 121.0, after: 122.0 }, key.clone(), 10.0);
         history.record("c".into(), Change::Tempo { before: 122.0, after: 123.0 }, key, 20.0);
         assert_eq!(history.undo_len(), 2, "a new gesture, then its own run");

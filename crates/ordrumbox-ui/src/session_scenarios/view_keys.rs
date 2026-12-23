@@ -217,7 +217,7 @@ fn the_kit_editor_and_its_map_play_their_sounds() {
     assert!(heard(&mut ui, &mut audio, 1024) > 0.0);
     // A sample removed cannot be undone: asked first.
     press(&mut ui, Key::Delete);
-    assert!(ui.session.confirm_open());
+    assert!(ui.session.notice_confirm_open());
     press(&mut ui, Key::Escape);
     assert_eq!(ui.session.kit_list(), Some((0, 4)));
     press(&mut ui, Key::Escape);

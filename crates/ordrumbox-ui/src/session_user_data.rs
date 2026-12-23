@@ -9,6 +9,7 @@
 use super::session_confirm::Pending;
 use super::session_project_files::{IMPORT_LIBRARY, LOAD_STARTER};
 use super::{LibrarySource, Session, no_output};
+use crate::file_request::FileTarget;
 use crate::picker::Purpose;
 use crate::{assets, single_instance, store, user_data};
 use ordrumbox_core::Library;
@@ -177,7 +178,7 @@ impl Session {
     pub(super) fn open_restore(&mut self) {
         let backups = self.user_folder().map(|d| d.join(user_data::BACKUPS_DIR)).filter(|d| d.is_dir());
         let start = backups.or_else(|| self.chrome.last_dir.clone());
-        self.ask_file(Purpose::RestoreUserData, start.as_deref(), None);
+        self.ask_file(Purpose::RestoreUserData, FileTarget::Whole, start.as_deref(), None);
     }
 
     /// The backup's folder is picked: asked, unless it holds nothing to restore.
@@ -246,7 +247,7 @@ impl Session {
             return;
         }
         let start = self.user_folder().and_then(|d| d.parent().map(Path::to_path_buf));
-        self.ask_file(Purpose::UserFolder, start.as_deref(), None);
+        self.ask_file(Purpose::UserFolder, FileTarget::Whole, start.as_deref(), None);
     }
 
     /// File > Use the default user data folder.
@@ -380,21 +381,21 @@ mod tests {
         let lead = ordrumbox_core::json::parse(r#"{"vco1":{"gain":0.5}}"#).unwrap();
         s.put_synths(&[("lead", Some(lead.clone()))], "New lead".into(), None);
         s.open_export(Export::Library);
-        s.export_to(Export::Library, &dir);
+        s.export_to(Export::Library, &FileTarget::Whole, &dir);
         let path = dir.join(LIBRARY_FILE_NAME);
         assert_eq!(fs::read_to_string(&path).unwrap(), s.library_text(), "{}", s.message);
         assert!(s.library_text().contains(r#""lead": {"#));
 
         // The demo in its place, after a yes; Undo brings mine back.
         s.run(Command::StarterLibrary);
-        assert!(s.confirm_open());
+        assert!(s.notice_confirm_open());
         // ENTER alone keeps: nothing ran, the library is mine.
         s.overlay_key(OverlayKey::Enter);
         assert!(!s.overlay_open());
         assert_eq!(first_pattern(&s), Some("mine"));
         // Asked again, the action is chosen with ← → and runs with ENTER.
         s.run(Command::StarterLibrary);
-        assert!(s.confirm_open());
+        assert!(s.notice_confirm_open());
         s.overlay_key(OverlayKey::Move(1));
         s.overlay_key(OverlayKey::Enter);
         assert!(s.message.starts_with("starter library loaded"), "{}", s.message);
@@ -406,8 +407,8 @@ mod tests {
         // The demo again, then the file exported: mine.
         s.load_starter_library_now();
         s.put_synths(&[("lead", Some(ordrumbox_core::json::parse("{}").unwrap()))], "Other lead".into(), None);
-        s.picked(Purpose::ImportLibrary, path.clone());
-        assert!(s.confirm_open());
+        s.picked(Purpose::ImportLibrary, &FileTarget::Whole, path.clone());
+        assert!(s.notice_confirm_open());
         s.overlay_key(OverlayKey::Move(1));
         s.overlay_key(OverlayKey::Enter);
         assert_eq!(first_pattern(&s), Some("mine"), "{}", s.message);
@@ -431,12 +432,12 @@ mod tests {
     fn a_folder_without_user_files_is_not_offered_for_a_restore() {
         let dir = scratch_dir("session-data-restore-empty");
         let mut s = session();
-        s.picked(Purpose::RestoreUserData, dir.to_path_buf());
-        assert!(!s.confirm_open());
+        s.picked(Purpose::RestoreUserData, &FileTarget::Whole, dir.to_path_buf());
+        assert!(!s.notice_confirm_open());
         assert!(s.message.starts_with("not restored: no orDrumbox user files"), "{}", s.message);
         fs::write(dir.join("kits.json"), "[]").unwrap();
-        s.picked(Purpose::RestoreUserData, dir.to_path_buf());
-        assert!(s.confirm_open());
+        s.picked(Purpose::RestoreUserData, &FileTarget::Whole, dir.to_path_buf());
+        assert!(s.notice_confirm_open());
     }
 
     #[test]

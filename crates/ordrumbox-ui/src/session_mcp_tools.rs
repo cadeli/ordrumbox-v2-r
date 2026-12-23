@@ -13,7 +13,7 @@ use ordrumbox_logic::tools::{
 
 use super::Session;
 use super::session_files::{NOTHING_TO_EXPORT, WavSource};
-use super::session_mcp::{ExportOf, NO_AUDIO, Settings, exported, file_path, mcp_analyze, synth_settings};
+use super::session_mcp::{NO_AUDIO, Settings, exported, file_path, mcp_analyze, synth_settings};
 use crate::picker::Export;
 use crate::{master, returns};
 use ordrumbox_core::steps::MAX_LOOP_COUNT;
@@ -26,40 +26,40 @@ impl Session {
         match name {
             "savePatternToJson" => {
                 let p = self.mcp_pattern(text(args, "patternName")?)?;
-                let path = self.mcp_export_path(Export::PatternJson, ExportOf::Pattern(p))?;
+                let path = self.mcp_export_path(Export::PatternJson, p)?;
                 self.write_pattern_json(p, &path)?;
                 Ok(object([("filePath", Value::from(path.display().to_string()))]))
             }
             "exportPatternWav" => {
                 let p = self.mcp_pattern(text(args, "patternName")?)?;
                 let loop_count = loop_count(args)?;
-                let path = self.mcp_export_path(Export::PatternWav, ExportOf::Pattern(p))?;
+                let path = self.mcp_export_path(Export::PatternWav, p)?;
                 Ok(exported(&path, self.write_wav(WavSource::Pattern { index: p, loop_count }, &path)?))
             }
             "exportPatternStems" => {
                 let p = self.mcp_pattern(text(args, "patternName")?)?;
-                let path = self.mcp_export_path(Export::PatternStems, ExportOf::Pattern(p))?;
+                let path = self.mcp_export_path(Export::PatternStems, p)?;
                 Ok(exported(&path, self.write_stems(Mode::Pattern(p), &path)?))
             }
             "exportPatternMidi" => {
                 let p = self.mcp_pattern(text(args, "patternName")?)?;
                 let loop_count = loop_count(args)?;
-                let path = self.mcp_export_path(Export::PatternMidi, ExportOf::Pattern(p))?;
+                let path = self.mcp_export_path(Export::PatternMidi, p)?;
                 Ok(exported(&path, self.write_midi(p, loop_count, &path)?))
             }
             "exportSongWav" => {
                 let s = find_song(&self.editor, args)?;
-                let path = self.mcp_export_path(Export::SongWav, ExportOf::Song(s))?;
+                let path = self.mcp_export_path(Export::SongWav, s)?;
                 Ok(exported(&path, self.write_wav(WavSource::Song(s), &path)?))
             }
             "exportSongMidi" => {
                 let s = find_song(&self.editor, args)?;
-                let path = self.mcp_export_path(Export::SongMidi, ExportOf::Song(s))?;
+                let path = self.mcp_export_path(Export::SongMidi, s)?;
                 Ok(exported(&path, self.write_song_midi(s, &path)?))
             }
             "exportSongStems" => {
                 let s = find_song(&self.editor, args)?;
-                let path = self.mcp_export_path(Export::SongStems, ExportOf::Song(s))?;
+                let path = self.mcp_export_path(Export::SongStems, s)?;
                 Ok(exported(&path, self.write_stems(Mode::Song(s), &path)?))
             }
             "importMidi" => self.mcp_import_midi(args),
@@ -70,7 +70,7 @@ impl Session {
             }
             "exportSong" => {
                 let s = find_song(&self.editor, args)?;
-                let path = self.mcp_export_path(Export::Song, ExportOf::Song(s))?;
+                let path = self.mcp_export_path(Export::Song, s)?;
                 self.message = self.write_song(s, &path)?;
                 Ok(exported(&path, self.message.clone()))
             }

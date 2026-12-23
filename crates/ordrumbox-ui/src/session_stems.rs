@@ -11,7 +11,6 @@ use ordrumbox_engine::{Mode, wav};
 
 use super::Session;
 use super::session_files::{NOTHING_TO_EXPORT, NOTHING_TO_RENDER, check_render_size, on_pattern};
-use super::session_types::PlayMode;
 use crate::store;
 
 /// The name of the stem of track `index` (from 0): its position, then its name.
@@ -44,12 +43,6 @@ fn track_names(library: &Library, mode: Mode) -> Vec<String> {
 const SILENCE: f32 = 1e-6;
 
 impl Session {
-    /// The selected pattern or song (`mode`) as stems in the folder at `dir`.
-    pub(super) fn export_stems(&mut self, mode: PlayMode, dir: &Path) {
-        let mode = self.mode_of(mode);
-        self.message = self.write_stems(mode, dir).unwrap_or_else(|e| e);
-    }
-
     /// What `mode` plays as one WAV per track in the folder `dir`, before the
     /// master bus; the tracks that stay silent are left out. What was written.
     pub(super) fn write_stems(&self, mode: Mode, dir: &Path) -> Result<String, String> {
