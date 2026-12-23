@@ -192,6 +192,25 @@ fn a_synth_preset_is_tagged_and_listed_with_its_tags() {
 }
 
 #[test]
+fn every_setting_a_synth_preset_takes_is_in_the_schema_of_its_tools() {
+    use ordrumbox_engine::synth_preset::{BYPASS_FLAGS, tags::Facet};
+    let tools = crate::mcp::tools();
+    for name in ["createSynthPreset", "updateSynthPreset"] {
+        let tool = tools.as_array().unwrap().iter().find(|t| get(t, &["name"]).as_str() == Some(name)).unwrap();
+        let properties = get(tool, &["inputSchema", "properties", "settings", "properties"]);
+        let accepted = model::metas()
+            .map(|meta| meta.path)
+            .chain(model::CHOICE_PATHS.iter().copied())
+            .chain(BYPASS_FLAGS.iter().map(|(_, flag)| *flag))
+            .chain(model::SWITCHES)
+            .chain(Facet::ALL.map(Facet::key));
+        for key in accepted {
+            assert!(properties.get(key).is_some(), "{name}: {key}");
+        }
+    }
+}
+
+#[test]
 fn a_synth_preset_takes_matrix_lines() {
     let mut s = session();
     let args = r#"{"preset":"wobble","settings":{"matrix.source1":"lfo1","matrix.target1":"filter.freq",
@@ -245,6 +264,13 @@ fn synth_presets_are_designed() {
     call(&mut s, "updateSynthPreset", r#"{"preset":"acid","settings":{"envelope.decay":0.2}}"#).unwrap();
     let read = call(&mut s, "getSynthPreset", r#"{"preset":"acid"}"#).unwrap();
     assert_eq!(get(&read, &["settings", "envelope", "decay"]).as_f64(), Some(0.2));
+    // Each is an undo step.
+    call(&mut s, "undo", "{}").unwrap();
+    let read = call(&mut s, "getSynthPreset", r#"{"preset":"acid"}"#).unwrap();
+    assert_ne!(get(&read, &["settings", "envelope", "decay"]).as_f64(), Some(0.2));
+    call(&mut s, "undo", "{}").unwrap();
+    assert_eq!(s.synths.presets.keys(), ["acid"], "the copy undone");
+    call(&mut s, "redo", "{}").unwrap();
     let preset = r#"{"patternName":"rock","trackName":"KICK","updates":{"useSynth":true,"synthPreset":"acid"}}"#;
     call(&mut s, "updateTrack", preset).unwrap();
     let removed = call(&mut s, "removeSynthPreset", r#"{"preset":"acid"}"#).unwrap();
@@ -417,10 +443,24 @@ fn playback_is_started_followed_and_stopped() {
     let state = call(&mut s, "getPlaybackState", "{}").unwrap();
     assert_eq!(get(&state, &["patternName"]).as_str(), Some("rock"));
     assert!(get(&state, &["beat"]).as_f64().is_some(), "{state}");
+    // Another pattern selected waits for the loop to end: until then, the one heard is told.
+    let shown = call(&mut s, "selectPattern", r#"{"patternName":"jazz"}"#).unwrap();
+    assert_eq!((get(&shown, &["name"]).as_str(), get(&shown, &["after"]).as_str()), (Some("jazz"), Some("rock")));
+    let state = call(&mut s, "getPlaybackState", "{}").unwrap();
+    assert_eq!((get(&state, &["patternName"]).as_str(), get(&state, &["next"]).as_str()), (Some("rock"), Some("jazz")));
+    for _ in 0..20 {
+        render(&mut s);
+    }
+    let state = call(&mut s, "getPlaybackState", "{}").unwrap();
+    assert_eq!((get(&state, &["patternName"]).as_str(), state.get("next")), (Some("jazz"), None), "{state}");
+    let shown = call(&mut s, "selectPattern", "{}").unwrap();
+    assert_eq!(shown.get("after"), None);
+    call(&mut s, "selectPattern", r#"{"patternName":"rock"}"#).unwrap();
     let auditioned = call(&mut s, "auditionTrack", r#"{"patternName":"rock","trackName":"kick"}"#).unwrap();
     assert_eq!(auditioned.to_json(), r#"{"trackName":"KICK"}"#);
 
     assert_eq!(call(&mut s, "play", r#"{"song":true}"#), Err("No song to play: createSong".into()));
+    assert!(s.is_playing(), "refused, it leaves the pattern playing");
     call(&mut s, "createSong", r#"{"name":"A","clips":[{"patternName":"rock"}]}"#).unwrap();
     assert_eq!(call(&mut s, "play", r#"{"song":true}"#).unwrap().to_json(), r#"{"playing":"A"}"#);
     render(&mut s);

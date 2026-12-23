@@ -38,8 +38,6 @@ const REPLY_TIMEOUT: Duration = Duration::from_secs(60);
 /// How long the app waits for the token of a new connection: one that says
 /// nothing does not keep its thread for ever.
 const TOKEN_TIMEOUT: Duration = Duration::from_secs(10);
-/// What the bridge says when the app did not answer a call.
-const NO_ANSWER: &str = "orDrumbox did not answer";
 /// The pause after a connection the system failed to accept, so that a
 /// lasting failure (no file handle left) does not spin the listener.
 const ACCEPT_RETRY: Duration = Duration::from_millis(200);
@@ -244,8 +242,22 @@ struct Connection {
 }
 
 impl Connection {
-    /// Connect to the app `endpoint` names, and give its token.
+    /// Connect to the app `endpoint` names, and give its token. An app that
+    /// is not there and one that does not take the connection are told apart.
     fn open(endpoint: &Path) -> Result<Self, String> {
+        let (mut connection, token) = Self::reach(endpoint)
+            .map_err(|e| format!("orDrumbox is not running: start it, then call the tool again ({e})"))?;
+        match connection.exchange(&object([("token", Value::from(token))])) {
+            Ok(Ok(_version)) => Ok(connection),
+            Ok(Err(refusal)) => Err(format!("orDrumbox refused the connection: {refusal}")),
+            Err(e) => Err(format!(
+                "orDrumbox is running but did not take the connection: it serves {MAX_CONNECTIONS} MCP clients at once, close one, then call the tool again ({e})"
+            )),
+        }
+    }
+
+    /// A connection to the app `endpoint` names, and the token to give it.
+    fn reach(endpoint: &Path) -> Result<(Self, String), String> {
         let value = store::load_json(endpoint)?;
         let port = value.get("port").and_then(Value::as_f64).and_then(num::whole).and_then(|p| u16::try_from(p).ok());
         let port = port.filter(|&p| p > 0);
@@ -256,9 +268,8 @@ impl Connection {
         let address = SocketAddr::from((Ipv4Addr::LOCALHOST, port));
         let stream = TcpStream::connect_timeout(&address, CONNECT_TIMEOUT).map_err(|e| format!("{address}: {e}"))?;
         stream.set_read_timeout(Some(REPLY_TIMEOUT)).map_err(|e| e.to_string())?;
-        let mut connection =
-            Self { reader: BufReader::new(stream.try_clone().map_err(|e| e.to_string())?), writer: stream };
-        connection.exchange(&object([("token", Value::from(token))])).map_err(|e| e.to_string())?.map(|_| connection)
+        let reader = BufReader::new(stream.try_clone().map_err(|e| e.to_string())?);
+        Ok((Self { reader, writer: stream }, token.to_owned()))
     }
 
     /// Send `message`, read the answer.
@@ -295,17 +306,27 @@ impl Link {
                 Ok(outcome) => return outcome,
                 Err(e) if may_have_run(&e) => {
                     self.connection = None;
-                    return Err(format!("{NO_ANSWER}: {e}; the call may still be running"));
+                    return Err(no_answer(&e));
                 }
                 Err(_stale) => self.connection = None,
             }
         }
-        let not_running = |e: String| format!("orDrumbox is not running: start it, then call the tool again ({e})");
-        let mut connection = Connection::open(&self.endpoint).map_err(not_running)?;
-        let outcome = connection.exchange(&message).map_err(|e| format!("{NO_ANSWER}: {e}"))?;
+        let mut connection = Connection::open(&self.endpoint)?;
+        let outcome = connection.exchange(&message).map_err(|e| no_answer(&e))?;
         self.connection = Some(connection);
         outcome
     }
+}
+
+/// What the client is told of a call whose exchange failed with `error`: that
+/// it may still be running, when it may be, so that it is not made twice.
+fn no_answer(error: &io::Error) -> String {
+    let still = if may_have_run(error) {
+        "; the call may still be running: look in the window before making it again"
+    } else {
+        ""
+    };
+    format!("orDrumbox did not answer: {error}{still}")
 }
 
 /// Whether a call whose exchange failed with `error` may have been run by
@@ -371,7 +392,7 @@ mod tests {
         let wrong = text.replace("\"token\": \"", "\"token\": \"x");
         std::fs::write(&endpoint, wrong).unwrap();
         let error = Connection::open(&endpoint).unwrap_err();
-        assert!(error.contains("wrong token"), "{error}");
+        assert!(error.starts_with("orDrumbox refused the connection: wrong token"), "{error}");
 
         // No app: the client is told to start it.
         std::fs::remove_file(&endpoint).unwrap();
@@ -408,6 +429,10 @@ mod tests {
         // Connections that say nothing fill the places, no more.
         let silent: Vec<TcpStream> = (0..=MAX_CONNECTIONS).map(|_| connect()).collect();
         assert!(next_failure(&server).contains("open already"));
+        // A client too many is not told to start an app that runs.
+        let mut link = Link { endpoint: endpoint.clone(), connection: None };
+        let error = link.call("listPatterns", &Value::Null).unwrap_err();
+        assert!(error.starts_with("orDrumbox is running but did not take the connection"), "{error}");
         // Gone, they leave their places to a client.
         drop(silent);
         let is_served = (0..1000).any(|_| {
@@ -421,31 +446,37 @@ mod tests {
     fn a_call_the_app_may_have_taken_is_not_made_again() {
         use std::sync::atomic::{AtomicUsize, Ordering};
 
-        // An app that answers the first call and garbles the answer of the next.
-        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
-        let port = listener.local_addr().unwrap().port();
-        let dir = ordrumbox_test_support::scratch_dir("mcp-link-twice");
-        let endpoint = dir.join("mcp.json");
-        std::fs::write(&endpoint, format!(r#"{{"port": {port}, "token": "t"}}"#)).unwrap();
-        // One connection, then it ends with the link; what it took is returned.
-        let server = thread::spawn(move || {
-            let calls = AtomicUsize::new(0);
-            let (stream, _) = listener.accept().unwrap();
-            let mut writer = stream;
-            let mut reader = BufReader::new(writer.try_clone().unwrap());
-            read_line(&mut reader, MAX_LINE_BYTES).unwrap();
-            write_line(&mut writer, &outcome_json(Ok(Value::Null))).unwrap();
-            while read_line(&mut reader, MAX_LINE_BYTES).unwrap().is_some() {
-                let answer = if calls.fetch_add(1, Ordering::SeqCst) == 0 { "{\"result\":1}" } else { "garbled" };
-                writeln!(writer, "{answer}").unwrap();
+        // An app that answers `answered` calls and garbles the answer of the next.
+        for answered in [1, 0] {
+            let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+            let port = listener.local_addr().unwrap().port();
+            let dir = ordrumbox_test_support::scratch_dir("mcp-link-twice");
+            let endpoint = dir.join("mcp.json");
+            std::fs::write(&endpoint, format!(r#"{{"port": {port}, "token": "t"}}"#)).unwrap();
+            // One connection, then it ends with the link; what it took is returned.
+            let server = thread::spawn(move || {
+                let calls = AtomicUsize::new(0);
+                let (stream, _) = listener.accept().unwrap();
+                let mut writer = stream;
+                let mut reader = BufReader::new(writer.try_clone().unwrap());
+                read_line(&mut reader, MAX_LINE_BYTES).unwrap();
+                write_line(&mut writer, &outcome_json(Ok(Value::Null))).unwrap();
+                while read_line(&mut reader, MAX_LINE_BYTES).unwrap().is_some() {
+                    let answer =
+                        if calls.fetch_add(1, Ordering::SeqCst) < answered { "{\"result\":1}" } else { "garbled" };
+                    writeln!(writer, "{answer}").unwrap();
+                }
+                calls.load(Ordering::SeqCst)
+            });
+            let mut link = Link { endpoint: endpoint.clone(), connection: None };
+            for _ in 0..answered {
+                assert_eq!(link.call("play", &Value::Null), Ok(Value::from(1.0)));
             }
-            calls.load(Ordering::SeqCst)
-        });
-        let mut link = Link { endpoint: endpoint.clone(), connection: None };
-        assert_eq!(link.call("play", &Value::Null), Ok(Value::from(1.0)));
-        let error = link.call("exportSongWav", &Value::Null).unwrap_err();
-        assert!(error.contains("may still be running"), "{error}");
-        assert_eq!(server.join().unwrap(), 2, "the second call is not sent again");
-        std::fs::remove_file(&endpoint).unwrap();
+            let error = link.call("exportSongWav", &Value::Null).unwrap_err();
+            assert!(error.contains("may still be running"), "{error}");
+            drop(link);
+            assert_eq!(server.join().unwrap(), answered + 1, "the call is not sent again");
+            std::fs::remove_file(&endpoint).unwrap();
+        }
     }
 }

@@ -173,7 +173,14 @@ impl Session {
             self.show_pattern(p);
         }
         let pattern = self.pattern().ok_or("No pattern in the library")?;
-        Ok(pattern_summary(self.pattern_index, pattern))
+        let mut summary = pattern_summary(self.pattern_index, pattern);
+        let heard = self.playback.playing_pattern().filter(|&p| p != self.pattern_index);
+        if let Some(heard) = heard.and_then(|p| self.editor.library().patterns.get(p))
+            && let Some(summary) = summary.as_object_mut()
+        {
+            summary.insert("after", Value::from(heard.display_name()));
+        }
+        Ok(summary)
     }
 
     /// Where a tool writes `export` of `of`: the exports folder, under the
@@ -307,11 +314,11 @@ impl Session {
         if self.playback.controller().is_none() {
             return Err(NO_AUDIO.into());
         }
+        if song && self.editor.library().songs.is_empty() {
+            return Err("No song to play: createSong".into());
+        }
         self.playback.stop();
         if song {
-            if self.editor.library().songs.is_empty() {
-                return Err("No song to play: createSong".into());
-            }
             self.transport.song_cursor = 0;
             self.set_play_mode(PlayMode::Song);
             self.toggle(Mode::Song(self.editor.selected_song()), 0);
@@ -360,17 +367,21 @@ impl Session {
         };
         let position = controller.position();
         match controller.mode() {
-            Mode::Pattern(p) => {
+            Mode::Pattern(chosen) => {
+                // The one heard: another chosen since waits for the loop to end.
+                let p = controller.playing_pattern().unwrap_or(chosen);
                 let pattern = library.patterns.get(p);
+                let next = library.patterns.get(chosen).filter(|_| chosen != p);
                 let beat = position
                     .zip(pattern)
                     .map(|(at, pattern)| (at.frame * pattern.beat_count() as u64 / at.frames.max(1)) as f64);
-                object([
+                let state = [
                     ("playing", Value::Bool(true)),
                     ("patternName", pattern.map_or(Value::Null, |p| Value::from(p.display_name()))),
                     ("loop", position.map_or(Value::Null, |at| Value::from(at.pass as f64))),
                     ("beat", beat.map_or(Value::Null, Value::from)),
-                ])
+                ];
+                object(state.into_iter().chain(next.map(|p| ("next", Value::from(p.display_name())))))
             }
             Mode::Song(s) => {
                 let measure =

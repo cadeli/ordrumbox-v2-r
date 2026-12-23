@@ -8,6 +8,7 @@ use ordrumbox_core::json::{self, Object, Value};
 use ordrumbox_core::{Groove, Note, Track};
 use ordrumbox_dsp::ReturnSettings;
 use ordrumbox_engine::synth_model;
+use ordrumbox_engine::synth_preset::tags::Facet;
 use ordrumbox_logic::tools::object;
 
 use crate::editors::track_select_options;
@@ -42,7 +43,7 @@ const TOOLS: &str = r#"[
    "inputSchema": {"type": "object", "properties": {"patternName": {"type": "string", "minLength": 1}}, "required": ["patternName"]}},
   {"name": "createNewPattern", "description": "Adds an empty pattern (4 beats, no track) at the end of the library; addNotesToPattern or updateTrack add its tracks.",
    "inputSchema": {"type": "object", "properties": {"patternName": {"type": "string", "minLength": 1}}, "required": ["patternName"]}},
-  {"name": "selectPattern", "description": "Shows a pattern in the window (by name or index; a playing pattern switches at once). With neither, tells which one is shown.",
+  {"name": "selectPattern", "description": "Shows a pattern in the window (by name or index). While a pattern plays, the one shown plays next, once the loop playing ends: the answer then names in \"after\" the pattern still heard. With neither, tells which one is shown.",
    "inputSchema": {"type": "object", "properties": {"patternName": {"type": "string"}, "index": {"type": "integer", "minimum": 0}}}},
   {"name": "addNotesToPattern", "description": "Adds notes, or changes the note already at their step. A track missing from the pattern is added; a pattern too short grows to the next multiple of 4 beats (64 at most), and a track that looped over its whole length keeps doing so.",
    "inputSchema": {"type": "object", "properties": {
@@ -116,13 +117,13 @@ const TOOLS: &str = r#"[
    "inputSchema": {"type": "object", "properties": {"kit": {"type": "string", "minLength": 1}}, "required": ["kit"]}},
   {"name": "getSynthPreset", "description": "Every setting of a synth preset, by group (vco1, filter, envelope...).",
    "inputSchema": {"type": "object", "properties": {"preset": {"type": "string", "minLength": 1}}, "required": ["preset"]}},
-  {"name": "createSynthPreset", "description": "A new synth preset: the default one (a sine) or a copy of another, then settings by path (\"filter.freq\"), and its tags \"instrument\" (an instrument name) and \"style\", which group it in the preset menus. Not an undo step.",
+  {"name": "createSynthPreset", "description": "A new synth preset: the default one (a sine) or a copy of another, then settings by path (\"filter.freq\"), and its tags \"instrument\" (an instrument name) and \"style\", which group it in the preset menus. One undo step.",
    "inputSchema": {"type": "object", "properties": {
      "preset": {"type": "string", "minLength": 1, "description": "Key of the new preset"},
      "from": {"type": "string", "description": "Preset to copy (default: the default preset)"},
      "settings": {"type": "object", "properties": {}, "additionalProperties": false}},
      "required": ["preset"]}},
-  {"name": "updateSynthPreset", "description": "Changes settings of a synth preset by path (\"filter.freq\", \"vco2.wave\"); every track playing it hears it. A group off is switched on when one of its controls is set, as in the synth editor. The modulation matrix is eleven lines, \"matrix.source1\" (off, lfo1, lfo2, env, modEnv, velocity, key, random), \"matrix.target1\" (a synth setting, or filter.open, pitch, fm.boost, shape) and \"matrix.amount1\" (-1 to 1); it is where an LFO or the modulation envelope is aimed (their groups set only their shape and rate). The filter envelope has its own ADSR (\"filterEnv.attack\" ... \"filterEnv.release\"; unset, it follows the envelope's attack and decay) and \"filterEnv.invert\" closes the filter instead; \"filterEnv.curve\" (linear, octaves) moves the cutoff in hertz or in octaves; an oscillator's \"vco1.wave\" is sine, triangle, sawtooth, square, random, fold, warp, skew or a wavetable (vowel, organ, resonant, metal, digital, hardsync, and crash, cowbell, tom, hitom, ride, made from recorded kit samples) (an LFO's, the first five), and its \"vco1.width\" (0.02 to 0.98) is a square's pulse, how far fold folds, how far warp bends the sine, the share of its cycle skew rises, where a wavetable reads (0.02 its first cycle, 0.98 its last), and nothing for sine, triangle, sawtooth and random; \"vco1.subWave\" (sine, triangle, square) is the sub-oscillator's wave; \"filter2\" is a second filter, after the first or (\"filter2.routing\": serial, parallel) beside it, the two mixed by \"filter2.balance\" (0 the first alone, 0.5 both, 1 the second alone); \"lfo.delay\" fades an LFO in and \"lfo.retrigger\" restarts it with each note; \"voice.mode\" (poly, mono, legato) with \"voice.glide\" (seconds) slides from one note to the next, \"voice.accent\" makes the velocity open the filter envelope and raise the level. Its tags are \"instrument\" (an instrument name: BASS, SYNTHLEAD...) and \"style\" (dub, chiptune...). Not an undo step.",
+  {"name": "updateSynthPreset", "description": "Changes settings of a synth preset by path (\"filter.freq\", \"vco2.wave\"); every track playing it hears it. A group off is switched on when one of its controls is set, as in the synth editor. The modulation matrix is eleven lines, \"matrix.source1\" (off, lfo1, lfo2, env, modEnv, velocity, key, random), \"matrix.target1\" (a synth setting, or filter.open, pitch, fm.boost, shape) and \"matrix.amount1\" (-1 to 1); it is where an LFO or the modulation envelope is aimed (their groups set only their shape and rate). The filter envelope has its own ADSR (\"filterEnv.attack\" ... \"filterEnv.release\"; unset, it follows the envelope's attack and decay) and \"filterEnv.invert\" closes the filter instead; \"filterEnv.curve\" (linear, octaves) moves the cutoff in hertz or in octaves; an oscillator's \"vco1.wave\" is sine, triangle, sawtooth, square, random, fold, warp, skew or a wavetable (vowel, organ, resonant, metal, digital, hardsync, and crash, cowbell, tom, hitom, ride, made from recorded kit samples) (an LFO's, the first five), and its \"vco1.width\" (0.02 to 0.98) is a square's pulse, how far fold folds, how far warp bends the sine, the share of its cycle skew rises, where a wavetable reads (0.02 its first cycle, 0.98 its last), and nothing for sine, triangle, sawtooth and random; \"vco1.subWave\" (sine, triangle, square) is the sub-oscillator's wave; \"filter2\" is a second filter, after the first or (\"filter2.routing\": serial, parallel) beside it, the two mixed by \"filter2.balance\" (0 the first alone, 0.5 both, 1 the second alone); \"lfo.delay\" fades an LFO in and \"lfo.retrigger\" restarts it with each note; \"voice.mode\" (poly, mono, legato) with \"voice.glide\" (seconds) slides from one note to the next, \"voice.accent\" makes the velocity open the filter envelope and raise the level. Its tags are \"instrument\" (an instrument name: BASS, SYNTHLEAD...) and \"style\" (dub, chiptune...). One undo step.",
    "inputSchema": {"type": "object", "properties": {
      "preset": {"type": "string", "minLength": 1},
      "settings": {"type": "object", "properties": {}, "additionalProperties": false}},
@@ -243,7 +244,7 @@ const TOOLS: &str = r#"[
      "required": ["patternName", "sounds"]}},
   {"name": "auditionTrack", "description": "Plays a track's sound once, as Q-P in the window.",
    "inputSchema": {"type": "object", "properties": {"patternName": {"type": "string"}, "trackName": {"type": "string"}}, "required": ["patternName", "trackName"]}},
-  {"name": "getPlaybackState", "description": "Whether the app plays, what (a pattern or a song) and where: the loop of a pattern and its beat, the measure of a song.",
+  {"name": "getPlaybackState", "description": "Whether the app plays, what (a pattern or a song) and where: the loop of a pattern and its beat (and in \"next\" the pattern that plays once this loop ends, when another was selected), the measure of a song.",
    "inputSchema": {"type": "object", "properties": {}}},
   {"name": "selectSong", "description": "Selects a song (by name or index): the one play song plays and the song tools edit by default. A song playing switches to it.",
    "inputSchema": {"type": "object", "properties": {
@@ -388,7 +389,7 @@ fn returns_properties() -> Value {
 
 /// The synth preset settings a tool may set, by path: the knobs with their
 /// ranges, the lists with their values, the bypass
-/// flags and the switches.
+/// flags, the switches and the tags.
 fn synth_properties() -> Value {
     let knobs = synth_model::metas().map(|meta| {
         let kind = if meta.step >= 1.0 { "integer" } else { "number" };
@@ -406,7 +407,8 @@ fn synth_properties() -> Value {
     });
     let flags = ordrumbox_engine::synth_preset::BYPASS_FLAGS.iter().map(|(_, flag)| *flag).chain(synth_model::SWITCHES);
     let flags = flags.map(|flag| (flag, object([("type", Value::from("boolean"))])));
-    object(knobs.chain(lists).chain(flags))
+    let tags = Facet::ALL.map(|facet| (facet.key(), object([("type", Value::from("string"))])));
+    object(knobs.chain(lists).chain(flags).chain(tags))
 }
 
 /// The pattern groove a tool sets: one of the presets, by name.
