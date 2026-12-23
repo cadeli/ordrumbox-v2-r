@@ -18,16 +18,47 @@ pub struct Image {
 /// and, small, on the header's metal before the PLAY card.
 pub const LOGO: Image = Image { width: 320, height: 64, rgba: include_bytes!(concat!(env!("OUT_DIR"), "/logo.rgba")) };
 
-/// How many poses the DJ goes through as he plays, each `DJ_SIZE` pixels.
-pub const DJ_POSE_COUNT: usize = 8;
-/// His pose while nothing plays: both hands on the records.
+/// How many poses the DJ and each musician go through as they play, each `POSE_SIZE` pixels.
+pub const POSE_COUNT: usize = 8;
+/// The DJ's pose while nothing plays: both hands on the records.
 pub const DJ_REST: usize = 2;
-const DJ_SIZE: (usize, usize) = (288, 320);
+const POSE_SIZE: (usize, usize) = (288, 320);
 /// The DJ at his turntables, in the live bar of the cartoon look and at the
 /// back of the stage: his poses in order, one under the other
 /// (`assets/images/dj.png`). He smirks over his records, then looks down at
 /// them, mouth open, a hand in the air, and is back to start again.
 const DJ: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/dj.rgba"));
+
+/// The musicians' pose while nothing plays: the sticks up, the strings let go.
+pub const MUSICIAN_REST: usize = 1;
+/// The drummer's poses, one under the other (`assets/images/drummer.png`): the
+/// hi-hat on each half beat, the snare and the kick on the second beat, the
+/// crash at the end.
+const DRUMMER: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/drummer.rgba"));
+/// The guitarist's poses, one under the other (`assets/images/guitarist.png`):
+/// he strums, throws his hand up, and brings it down on the strings.
+const GUITARIST: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/guitarist.rgba"));
+
+/// A friend of the DJ's who plays along beside the family of a sound.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Musician {
+    /// A rasta, dreadlocks under his tam, behind his drums.
+    Drummer,
+    /// A rocker in sunglasses, his amp beside him.
+    Guitarist,
+}
+
+impl Musician {
+    /// The musician in `pose`, the last one past the end.
+    #[must_use]
+    pub fn image(self, pose: usize) -> Image {
+        let sheet = match self {
+            Self::Drummer => DRUMMER,
+            Self::Guitarist => GUITARIST,
+        };
+        Image::of_sheet(sheet, POSE_SIZE, POSE_COUNT, pose)
+    }
+}
 
 /// How many faces the crew has, each `CREW_SIZE` pixels wide and high.
 pub const CREW_COUNT: usize = 9;
@@ -67,13 +98,15 @@ const KIT_CREW_SIZE: usize = 160;
 /// The faces of the kits, one under the other (`assets/images/kit-crew.png`).
 const KIT_CREW: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/kit-crew.rgba"));
 
-/// A friend of the DJ's on a record.
+/// A friend of the DJ's, on a record or playing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Face {
     /// Of a sound bred in the synth editor, by its place in the crew.
     Bred(usize),
     /// Of a kit, by its place among the kits' faces ([`Face::of_kit`]).
     Kit(usize),
+    /// Of a musician, in a pose ([`Musician::image`]).
+    Playing(Musician, usize),
 }
 
 impl Face {
@@ -90,6 +123,7 @@ impl Face {
         match self {
             Self::Bred(index) => Image::of_sheet(CREW, (CREW_SIZE, CREW_SIZE), CREW_COUNT, index),
             Self::Kit(index) => Image::of_sheet(KIT_CREW, (KIT_CREW_SIZE, KIT_CREW_SIZE), KIT_CREW_NAMES.len(), index),
+            Self::Playing(musician, pose) => musician.image(pose),
         }
     }
 }
@@ -97,7 +131,7 @@ impl Face {
 /// The DJ in `pose`, the last one past the end.
 #[must_use]
 pub fn dj(pose: usize) -> Image {
-    Image::of_sheet(DJ, DJ_SIZE, DJ_POSE_COUNT, pose)
+    Image::of_sheet(DJ, POSE_SIZE, POSE_COUNT, pose)
 }
 
 impl Image {
@@ -157,15 +191,23 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_dj_s_poses_differ_and_keep_to_their_place() {
-        assert_eq!(DJ.len(), DJ_POSE_COUNT * DJ_SIZE.0 * DJ_SIZE.1 * 4);
-        let poses: Vec<_> = (0..DJ_POSE_COUNT).map(dj).collect();
+    fn the_poses_of_each_differ_and_keep_to_their_place() {
+        for sheet in [DJ, DRUMMER, GUITARIST] {
+            check_poses(sheet);
+        }
+        assert_eq!(dj(POSE_COUNT).rgba, dj(POSE_COUNT - 1).rgba);
+        assert_eq!(Musician::Drummer.image(0).rgba, &DRUMMER[..POSE_SIZE.0 * POSE_SIZE.1 * 4]);
+        assert_eq!(Musician::Guitarist.image(0).rgba, &GUITARIST[..POSE_SIZE.0 * POSE_SIZE.1 * 4]);
+    }
+
+    fn check_poses(sheet: &'static [u8]) {
+        assert_eq!(sheet.len(), POSE_COUNT * POSE_SIZE.0 * POSE_SIZE.1 * 4);
+        let poses: Vec<_> = (0..POSE_COUNT).map(|i| Image::of_sheet(sheet, POSE_SIZE, POSE_COUNT, i)).collect();
         for (i, pose) in poses.iter().enumerate() {
-            let is_clear = |y| (0..DJ_SIZE.0).all(|x| pose.pixel(x, y).is_some_and(|(_, alpha)| alpha == 0));
-            assert!(is_clear(0) && is_clear(DJ_SIZE.1 - 1), "pose {i} runs into the next one");
+            let is_clear = |y| (0..POSE_SIZE.0).all(|x| pose.pixel(x, y).is_some_and(|(_, alpha)| alpha == 0));
+            assert!(is_clear(0) && is_clear(POSE_SIZE.1 - 1), "pose {i} runs into the next one");
             assert!(poses[i + 1..].iter().all(|other| other.rgba != pose.rgba), "pose {i} is drawn twice");
         }
-        assert_eq!(dj(DJ_POSE_COUNT).rgba, poses[DJ_POSE_COUNT - 1].rgba);
     }
 
     #[test]

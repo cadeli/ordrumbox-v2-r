@@ -1,14 +1,14 @@
 //! The family of a synth preset, in the place of the synth editor's cards:
 //! the preset in the middle, its eight children round it, each a face on its
-//! record, and over them how far they go from their parent and who the
-//! other parent is.
+//! record, over them how far they go from their parent and who the other
+//! parent is, and on each side a musician who plays along.
 
 use crate::canvas::{Canvas, text_width};
 use crate::control::Spec;
 use crate::editors::Choice;
 use crate::face_record::{FaceRecord, Member, NAME_H};
 use crate::font;
-use crate::image::{self, Face, FaceCache};
+use crate::image::{self, Face, FaceCache, Musician};
 use crate::panel::hardware::{self, LCD_TEXT};
 use crate::panel::{BreedControl, Id, Item, Kind, Rect, Skin};
 use crate::scale::Scale;
@@ -36,6 +36,8 @@ pub struct Family<'a> {
     pub can_save: bool,
     /// Who sounds, and how high it jumps now (0 to 1).
     pub heard: Option<(BreedControl, f64)>,
+    /// The pose of the musicians ([`Musician::image`]).
+    pub pose: usize,
     /// The faces, at the sizes they are drawn at.
     pub crew: &'a FaceCache,
 }
@@ -58,6 +60,8 @@ const SLIDER_W: i32 = 130;
 const LIST_W: i32 = 130;
 const AGAIN_W: i32 = 100;
 const SAVE_W: i32 = 108;
+/// The height of a musician: the least, under which there is none, and the most (at scale 1).
+const MUSICIAN_H: (i32, i32) = (64, 240);
 /// The thickness of a line of the family (at scale 1).
 const LINE: i32 = 1;
 
@@ -69,6 +73,8 @@ pub struct FamilyLayout {
     strip: Rect,
     parent: FaceRecord,
     children: [FaceRecord; CHILD_COUNT],
+    /// The drummer on the left, the guitarist on the right, where the stage has room.
+    musicians: Option<[(Musician, Rect); 2]>,
 }
 
 impl FamilyLayout {
@@ -92,7 +98,11 @@ impl FamilyLayout {
             let (sin, cos) = (std::f64::consts::TAU * i as f64 / CHILD_COUNT as f64).sin_cos();
             FaceRecord { center: (center.0 + (across * sin) as i32, center.1 - (down * cos) as i32), radius: child }
         });
-        Self { scale, stage, strip, parent: FaceRecord { center, radius: parent }, children }
+        // Under the child furthest to the left, beside the one after it: the right side is alike.
+        let [.., beside, under, _]: [Rect; CHILD_COUNT] = children.map(|circle: FaceRecord| circle.rect(s));
+        let corner = Rect::new(stage.x, under.bottom(), beside.x - stage.x, stage.bottom() - under.bottom());
+        let musicians = place_musicians(stage, corner, s);
+        Self { scale, stage, strip, parent: FaceRecord { center, radius: parent }, children, musicians }
     }
 
     /// The controls of `family`; `presets` are those the other parent is of.
@@ -175,6 +185,10 @@ impl FamilyLayout {
         let (x, y) = (self.stage.x + PAD * s, self.stage.y + PAD * s);
         canvas.text(x, y, "Breed a sound", s.title(), LCD_TEXT);
         canvas.text(x, y + TITLE_LINE * s.title(), HINT, s, LCD_TEXT);
+        for (musician, rect) in self.musicians.into_iter().flatten() {
+            let face = Face::Playing(musician, family.pose);
+            canvas.draw_resampled(rect.x, rect.y, &family.crew.face(face, usize::try_from(rect.w).unwrap_or(0)));
+        }
         let middle = as_f64(self.parent.center);
         for child in self.children {
             canvas.fill_capsule(middle, as_f64(child.center), f64::from(LINE * s), theme::CHANCE);
@@ -203,6 +217,23 @@ impl FamilyLayout {
     }
 }
 
+/// The musicians at the foot of `stage`, the first in `corner`, free
+/// on the left of the family, the other across from it; `None` where they would be too small to see.
+fn place_musicians(stage: Rect, corner: Rect, s: Scale) -> Option<[(Musician, Rect); 2]> {
+    let (least, most) = MUSICIAN_H;
+    let drawn = Musician::Drummer.image(image::MUSICIAN_REST);
+    let (drawn_w, drawn_h) = drawn.size();
+    let aspect = drawn_h as f64 / drawn_w as f64;
+    let widest = f64::from(corner.w - 2 * PAD * s);
+    let h = ((widest * aspect) as i32).min(corner.h - 2 * PAD * s).min(most * s);
+    if h < least * s {
+        return None;
+    }
+    let (w, y) = (drawn.width_for(h), stage.bottom() - PAD * s - h);
+    let right = stage.right() - PAD * s - w;
+    Some([(Musician::Drummer, Rect::new(stage.x + PAD * s, y, w, h)), (Musician::Guitarist, Rect::new(right, y, w, h))])
+}
+
 /// How strange the children are at first.
 pub const DEFAULT_STRANGENESS: f64 = 35.0;
 /// The two ends of the slider, the label of the list, and what to do.
@@ -228,6 +259,20 @@ fn as_f64((x, y): (i32, i32)) -> (f64, f64) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_musicians_cover_no_one_and_leave_a_narrow_stage() {
+        let s = Scale::ONE;
+        for (w, h) in [(300, 400), (500, 400), (900, 300), (1200, 600), (1900, 1000)] {
+            let layout = FamilyLayout::new(Rect::new(10, 20, w, h), s);
+            let family: Vec<Rect> = layout.children.iter().chain([&layout.parent]).map(|face| face.rect(s)).collect();
+            for (musician, rect) in layout.musicians.into_iter().flatten() {
+                assert!(layout.stage.contains_rect(rect), "{musician:?} leaves {w} x {h}");
+                assert!(!family.iter().any(|face| face.overlaps(rect)), "{musician:?} covers a face at {w} x {h}");
+            }
+            assert_eq!(layout.musicians.is_some(), w > 300, "{w} x {h}");
+        }
+    }
 
     #[test]
     fn a_family_is_nine_faces() {

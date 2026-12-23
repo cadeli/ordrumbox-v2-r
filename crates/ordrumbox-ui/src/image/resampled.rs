@@ -7,11 +7,11 @@ use std::rc::Rc;
 
 use super::{Face, Image};
 
-/// An image as drawn: `size` pixels wide and high, colour (`0x00RRGGBB`) and
+/// An image as drawn: `width` pixels wide, colour (`0x00RRGGBB`) and
 /// opacity of each, row by row.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Resampled {
-    pub size: usize,
+    pub width: usize,
     pub pixels: Vec<(u32, u8)>,
 }
 
@@ -26,21 +26,24 @@ pub struct FaceCache {
 const MOST_KEPT: usize = 64;
 
 impl FaceCache {
-    /// `face`, `size` pixels wide and high.
-    pub fn face(&self, face: Face, size: usize) -> Rc<Resampled> {
+    /// `face`, `width` pixels wide, its aspect kept.
+    pub fn face(&self, face: Face, width: usize) -> Rc<Resampled> {
         let mut made = self.made.borrow_mut();
-        if made.len() >= MOST_KEPT && !made.contains_key(&(face, size)) {
+        if made.len() >= MOST_KEPT && !made.contains_key(&(face, width)) {
             made.clear();
         }
-        made.entry((face, size)).or_insert_with(|| Rc::new(resampled(&face.image(), size))).clone()
+        made.entry((face, width)).or_insert_with(|| Rc::new(resampled(&face.image(), width))).clone()
     }
 }
 
-/// `image`, a square, `size` pixels wide and high.
-fn resampled(image: &Image, size: usize) -> Resampled {
-    let weights: Vec<_> = (0..size).map(|i| weights(i, size, image.size().0)).collect();
-    let pixels = weights.iter().flat_map(|rows| weights.iter().map(|columns| blended(image, columns, rows)));
-    Resampled { size, pixels: pixels.collect() }
+/// `image`, `width` pixels wide, its aspect kept.
+fn resampled(image: &Image, width: usize) -> Resampled {
+    let (source_w, source_h) = image.size();
+    let height = width * source_h / source_w.max(1);
+    let along = |size: usize, source: usize| (0..size).map(|i| weights(i, size, source)).collect::<Vec<_>>();
+    let (columns, rows) = (along(width, source_w), along(height, source_h));
+    let pixels = rows.iter().flat_map(|row| columns.iter().map(|column| blended(image, column, row)));
+    Resampled { width, pixels: pixels.collect() }
 }
 
 /// The source pixels, of `source`, that pixel `i` of `size` is made of, and
@@ -83,6 +86,7 @@ fn blended(image: &Image, columns: &[(usize, f32)], rows: &[(usize, f32)]) -> (u
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::image::Musician;
 
     #[test]
     fn a_face_keeps_its_ground_and_its_corners_at_every_size() {
@@ -95,6 +99,8 @@ mod tests {
             let ground = face.pixels[size / 2 * size + size * 21 / 256];
             assert_eq!(ground, (0x00FF_4B3E, 255), "the record at {size}");
         }
+        let drummer = cache.face(Face::Playing(Musician::Drummer, 0), 144);
+        assert_eq!(drummer.pixels.len(), 144 * 160, "its aspect kept");
         assert!(Rc::ptr_eq(&cache.face(Face::Bred(1), 100), &cache.face(Face::Bred(1), 100)), "made once");
     }
 }

@@ -284,7 +284,7 @@ impl<'a> Canvas<'a> {
 
     /// Draw `image` with its top-left corner at `(x, y)`; parts outside the canvas are dropped.
     pub fn draw_resampled(&mut self, x: i32, y: i32, image: &Resampled) {
-        for (row, pixels) in (y..).zip(image.pixels.chunks(image.size.max(1))) {
+        for (row, pixels) in (y..).zip(image.pixels.chunks(image.width.max(1))) {
             for (column, &(color, alpha)) in (x..).zip(pixels) {
                 self.blend(column, row, color, alpha);
             }

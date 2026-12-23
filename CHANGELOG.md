@@ -17,7 +17,8 @@
   pattern does not change.
 - **Shake it up**: **SWAP**, **BREAK** and **FINISH** in the song panel (and the **Song** menu) rearrange a song that
   sounds too tidy, one undo step each.
-- **Breed**, in the synth editor: eight children of a preset, to hear and to choose from, generation after generation.
+- **Breed**, in the synth editor: eight children of a preset, to hear and to choose from, generation after generation. A
+  rasta drummer and a rock guitarist play along beside them.
 - **Try others**, in the kit editor (**Kit > Try other sounds on the track**): the sounds of every kit for the track's
   instrument, from soft to hard and short to long; the mouse on one plays it, a click puts it on the track.
 - **Search the menus** (Ctrl+F, or **Search** in the menu bar): a few letters find any command.

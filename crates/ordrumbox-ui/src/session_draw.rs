@@ -235,9 +235,9 @@ impl Session {
         self.draw_overlay(canvas, scale);
     }
 
-    /// The DJ's pose now (`image::dj`): all of them every `DJ_BEATS` beats played.
+    /// The DJ's pose now (`image::dj`): all of them every `POSE_BEATS` beats played.
     pub(super) fn dj_pose(&self) -> usize {
-        self.playback.tick().map_or(image::DJ_REST, dj_pose_at)
+        self.playback.tick().map_or(image::DJ_REST, pose_at)
     }
 
     /// The DJ of the cartoon look, who plays along.
@@ -350,13 +350,13 @@ fn playhead_in_window(played: f64, total_beats: i32, start_beat: i32, shown_beat
     ((global_beat - start) / (page_end - start).max(1.0)).clamp(0.0, 1.0)
 }
 
-/// How many beats the DJ takes to go through his poses.
-const DJ_BEATS: u64 = 2;
+/// How many beats the DJ and the musicians take to go through their poses.
+const POSE_BEATS: u64 = 2;
 
-/// The DJ's pose at `tick`: his poses share `DJ_BEATS` beats equally, the first on the beat.
-fn dj_pose_at(tick: u64) -> usize {
-    let pose_ticks = DJ_BEATS * u64::from(TICK) / image::DJ_POSE_COUNT as u64;
-    (tick / pose_ticks) as usize % image::DJ_POSE_COUNT
+/// The pose at `tick` of who plays along: the poses share `POSE_BEATS` beats equally, the first on the beat.
+pub(super) fn pose_at(tick: u64) -> usize {
+    let pose_ticks = POSE_BEATS * u64::from(TICK) / image::POSE_COUNT as u64;
+    (tick / pose_ticks) as usize % image::POSE_COUNT
 }
 
 #[cfg(test)]
@@ -370,11 +370,11 @@ mod tests {
 
     #[test]
     fn the_dj_s_hands_are_back_on_the_records_every_other_beat() {
-        let turn = DJ_BEATS * u64::from(TICK);
-        assert_eq!([0, turn, 7 * turn].map(dj_pose_at), [0; 3]);
-        let poses: Vec<_> = (0..turn).map(dj_pose_at).collect();
+        let turn = POSE_BEATS * u64::from(TICK);
+        assert_eq!([0, turn, 7 * turn].map(pose_at), [0; 3]);
+        let poses: Vec<_> = (0..turn).map(pose_at).collect();
         assert!(poses.is_sorted(), "in order over the beats");
-        assert_eq!(poses.last(), Some(&(image::DJ_POSE_COUNT - 1)), "all of them");
+        assert_eq!(poses.last(), Some(&(image::POSE_COUNT - 1)), "all of them");
     }
 
     #[test]

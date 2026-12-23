@@ -67,8 +67,8 @@ for it in `$ORDRUMBOX_ASSETS`, next to the program, in the working folder, then
 in this repository's `assets/`. `$ORDRUMBOX_LIBRARY` names a library file to use
 instead of the one in the user data folder.
 
-To check a layout, `$ORDRUMBOX_VIEW` opens a view at start (`roll`, `orbit`, `stage`, `song`, `synth`, `kit`, `sounds`,
-`gen`, or `reset`, the starter library) and `$ORDRUMBOX_SCREENSHOT=<file>.bmp` keeps the first frame there and quits.
+To check a layout, `$ORDRUMBOX_VIEW` opens a view at start (`roll`, `orbit`, `stage`, `song`, `synth`, `breed`,
+`kit`, `sounds`, `gen`, or `reset`, the starter library) and `$ORDRUMBOX_SCREENSHOT=<file>.bmp` keeps the first frame there and quits.
 `$ORDRUMBOX_FONT` names another font file (`AGENTS.md`, "Text font").
 
 A release is a `v<version>` tag matching `Cargo.toml`: CI then builds the release

@@ -11,12 +11,18 @@ use ordrumbox_engine::synth_model as model;
 use ordrumbox_logic::UndoStep;
 
 use super::Session;
+use super::session_draw::pose_at;
 use super::session_synth_presets::place_synths;
 use crate::breed_view::{DEFAULT_STRANGENESS, FACES, Family, FamilyLayout, child_face};
 use crate::canvas::Canvas;
-use crate::face_record::jump_height;
+use crate::face_record::{jump_height, jump_progress};
+use crate::image;
 use crate::panel::{BreedControl, Id, Item, Rect};
 use crate::scale::Scale;
+
+/// The part of a face's jumps the musicians play for: at rest before its end,
+/// as nothing is drawn again after it.
+const PLAYED_PART: f64 = 0.85;
 
 /// The family shown.
 #[derive(Debug)]
@@ -59,6 +65,14 @@ impl Breed {
         let (who, since) = self.heard?;
         Some((who, jump_height(since, now)?))
     }
+
+    /// The musicians' pose `now` while nothing plays: all of them once as a sound is heard, else at rest.
+    fn pose(&self, now: Instant) -> usize {
+        let progress = self.heard.and_then(|(_, since)| jump_progress(since, now));
+        // Truncated: the pose begun.
+        let pose = progress.map(|at| (at / PLAYED_PART * image::POSE_COUNT as f64) as usize);
+        pose.filter(|pose| *pose < image::POSE_COUNT).unwrap_or(image::MUSICIAN_REST)
+    }
 }
 
 impl Session {
@@ -78,13 +92,15 @@ impl Session {
     /// What the family shows, while it is open on a preset.
     fn family(&self) -> Option<Family<'_>> {
         let (breed, (name, draft)) = (self.synth_editor.breed.as_ref()?, self.synth_editor.draft()?);
+        let now = Instant::now();
         Some(Family {
             name,
             face: breed.face(draft),
             strangeness: breed.strangeness,
             other: self.other_parent(),
             can_save: self.home_of_bred().is_some(),
-            heard: breed.jump(Instant::now()),
+            heard: breed.jump(now),
+            pose: self.playback.tick().map_or_else(|| breed.pose(now), pose_at),
             crew: &self.crew,
         })
     }
@@ -248,6 +264,7 @@ mod tests {
     use crate::test_support::{SIZE, click, factory_synths};
     use crate::view;
     use ordrumbox_core::Library;
+    use std::time::Duration;
 
     const PRESET: &str = "BASS_ACID";
 
@@ -326,6 +343,21 @@ mod tests {
         assert_eq!(s.hovered_child(), s.breed_child(5), "the keyboard plays it");
         s.control_hover(SIZE, 0, 0);
         assert_eq!(s.hovered_child(), None);
+    }
+
+    #[test]
+    fn the_musicians_play_the_sound_heard_then_rest() {
+        let mut s = session();
+        assert_eq!(s.family().map(|family| family.pose), Some(image::MUSICIAN_REST));
+        s.hear_member(BreedControl::Child(1));
+        let breed = s.synth_editor.breed.as_ref().expect("the family");
+        let (_, since) = breed.heard.expect("a child heard");
+        let poses: Vec<_> = (0..590).map(|ms| breed.pose(since + Duration::from_millis(ms))).collect();
+        assert!((0..image::POSE_COUNT).all(|pose| poses.contains(&pose)) && poses.is_sorted(), "{poses:?}");
+        let last_drawn = since + Duration::from_millis(650);
+        assert!(breed.jump(last_drawn).is_some(), "still drawn");
+        assert_eq!(breed.pose(last_drawn), image::MUSICIAN_REST);
+        assert_eq!(breed.pose(since + Duration::from_secs(1)), image::MUSICIAN_REST);
     }
 
     #[test]

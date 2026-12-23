@@ -23,11 +23,17 @@ const JUMP: f64 = 0.18;
 const JUMP_SECONDS: f64 = 0.7;
 const JUMP_COUNT: f64 = 3.0;
 
+/// How far in its jumps the face of a sound heard `since` is `now` (0 to 1); `None` once it is still.
+#[must_use]
+pub fn jump_progress(since: Instant, now: Instant) -> Option<f64> {
+    let at = now.saturating_duration_since(since).as_secs_f64() / JUMP_SECONDS;
+    (at < 1.0).then_some(at)
+}
+
 /// How high the face of a sound heard `since` jumps `now` (0 to 1); `None` once it is still.
 #[must_use]
 pub fn jump_height(since: Instant, now: Instant) -> Option<f64> {
-    let at = now.saturating_duration_since(since).as_secs_f64() / JUMP_SECONDS;
-    (at < 1.0).then(|| (PI * JUMP_COUNT * at).sin().abs() * (1.0 - at))
+    jump_progress(since, now).map(|at| (PI * JUMP_COUNT * at).sin().abs() * (1.0 - at))
 }
 
 /// The place of a record.
