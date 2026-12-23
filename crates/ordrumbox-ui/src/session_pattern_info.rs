@@ -72,7 +72,7 @@ mod tests {
     use super::super::session_panel::PanelKey;
     use super::super::session_song::tests::type_entry;
     use super::*;
-    use crate::menu::Command;
+    use crate::command::Command;
     use crate::test_support::SIZE;
     use ordrumbox_core::Library;
 

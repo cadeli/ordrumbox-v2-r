@@ -17,14 +17,24 @@
 
 use std::cell::Cell;
 
-use crate::canvas::{Rgb, per_channel};
-
 pub mod cartoon;
 pub mod family;
 pub use cartoon::{
     CARD_OFF, GREEN, Ground, hue, ink, on_accent, on_ground, row_note, row_step_note, screen_grid, screen_veil,
     selection, set_ground, spectrum_bar, spectrum_peak, synth_card, tooltip,
 };
+
+/// A pixel colour, `0x00RRGGBB` (the softbuffer format).
+pub type Rgb = u32;
+
+/// A colour made channel by channel (red, green, blue) by `channel` from
+/// those of `a` and `b`, each 0–255; the one rule of every colour mix.
+#[must_use]
+pub fn per_channel(a: Rgb, b: Rgb, channel: impl Fn(u32, u32) -> u32) -> Rgb {
+    [16, 8, 0]
+        .into_iter()
+        .fold(0, |rgb, shift| rgb | (channel((a >> shift) & 0xff, (b >> shift) & 0xff) & 0xff) << shift)
+}
 
 // ─── Schemes ─────────────────────────────────────────────────────────────────
 

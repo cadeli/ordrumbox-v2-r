@@ -11,9 +11,9 @@ use ordrumbox_engine::synth_preset::{SEMITONE_RANGE, SUB_WAVES, WAVES};
 
 use crate::panel::{Item, Kind};
 use crate::scale::Scale;
+use crate::synth_card::Family;
 use crate::synth_cells::{Cell, Place, QUIET_H, push_head, push_row, value_tip};
-use crate::synth_family::Family;
-use crate::synth_fields::{field_id, knob_kind};
+use crate::synth_control::{field_id, knob_kind};
 
 /// The width of the title, left of the controls (at scale 1).
 pub(crate) const TITLE_W: i32 = 48;
@@ -163,7 +163,7 @@ mod tests {
         let card = plain
             .cards
             .iter()
-            .find(|c| c.group == crate::synth_family::Family::Oscillators.name())
+            .find(|c| c.group == crate::synth_card::Family::Oscillators.name())
             .expect("one card")
             .rect;
         let strips: Vec<_> = plain.cards.iter().filter(|c| is_strip(&c.group)).collect();

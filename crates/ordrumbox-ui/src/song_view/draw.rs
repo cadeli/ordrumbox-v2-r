@@ -175,6 +175,15 @@ fn draw_clips(canvas: &mut Canvas, view: &SongView, song: &Song, layout: &SongLa
 /// What a clip that does not play keeps of its colour.
 const SILENT_DIM: f64 = 0.35;
 
+/// The colour of a clip of row `row`, and of its hill: its row's, lighter
+/// when `is_lit` by the pointer, faint when `is_silent`, its row muted or
+/// left out by a solo.
+pub(super) fn clip_color(row: usize, is_lit: bool, is_silent: bool) -> Rgb {
+    let color = theme::track(row);
+    let color = if is_lit { theme::mix(color, theme::WHITE, 0.25) } else { color };
+    if is_silent { theme::mix(theme::panel(), color, SILENT_DIM) } else { color }
+}
+
 /// Clip `i` of the song, in `r`: its colour (lighter under the pointer), a
 /// notch where its pattern starts over, its name, its outline when selected
 /// and, under the pointer, the grip of its right edge.
@@ -183,11 +192,7 @@ fn draw_clip(canvas: &mut Canvas, view: &SongView, song: &Song, layout: &SongLay
     let clip = &song.clips[i];
     let row = view.rows.iter().position(|row| row.id == clip.pattern_id).unwrap_or(0);
     let is_hovered = matches!(view.hovered, Some(SongSpot::Clip(c) | SongSpot::ClipEnd(c)) if c == i);
-    let color = theme::track(row);
-    let color = if is_hovered { theme::mix(color, theme::WHITE, 0.25) } else { color };
-    // A clip of a row muted, or left out by a solo, is faint.
-    let color =
-        if song.is_row_silent(&clip.pattern_id) { theme::mix(theme::panel(), color, SILENT_DIM) } else { color };
+    let color = clip_color(row, is_hovered, song.is_row_silent(&clip.pattern_id));
     if theme::look() == Look::Cartoon {
         return super::cartoon::draw_clip(canvas, view, layout, (i, r), (color, is_hovered));
     }

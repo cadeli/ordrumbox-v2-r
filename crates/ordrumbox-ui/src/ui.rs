@@ -10,8 +10,9 @@ use std::time::{Duration, Instant};
 use crate::canvas::Canvas;
 use crate::frame;
 use crate::menu;
+use crate::overlay_key::OverlayKey;
 use crate::scroll::{Scroll, Viewport};
-use crate::session::{OverlayKey, Session, WavDrop, WheelMode};
+use crate::session::{Session, WavDrop, WheelMode};
 use crate::ui_input::{Button, Modifiers, PointerShape, ScrollDelta, WheelRemainder};
 use crate::view;
 
@@ -228,7 +229,7 @@ impl Ui {
             }
             Some(menu::Spot::Search) => {
                 s.close_overlay();
-                s.run(menu::Command::SearchMenus);
+                s.run(crate::command::Command::SearchMenus);
             }
             Some(menu::Spot::Item(i)) => {
                 if let Some(command) = s.open_menu().and_then(|o| menu::Open { item: Some(i), ..o }.command(&menus)) {

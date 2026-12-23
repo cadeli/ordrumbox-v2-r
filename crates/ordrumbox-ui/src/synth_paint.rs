@@ -7,15 +7,15 @@
 use ordrumbox_core::json::Object;
 use ordrumbox_engine::synth_model as model;
 
-use crate::canvas::{Canvas, Rgb};
+use crate::canvas::Canvas;
 use crate::panel::Rect;
 use crate::panel::hardware::{self, LCD_DIM, LCD_GRID, LCD_TEXT};
+use crate::panel::scroll_thumb;
 use crate::scale::Scale;
-use crate::scroll_thumb;
-use crate::synth_family::Family;
+use crate::synth_card::{Card, Family, HEAD_H, PAD_Y, Plot};
 use crate::synth_matrix::MatrixList;
-use crate::synth_view::{Built, Card, HEAD_H, PAD_Y, Plot, SynthLayout};
-use crate::theme::{self, Look};
+use crate::synth_view::{Built, SynthLayout};
+use crate::theme::{self, Look, Rgb};
 
 mod cartoon;
 

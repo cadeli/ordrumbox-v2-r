@@ -9,7 +9,8 @@ use std::path::Path;
 
 use super::Session;
 use super::session_chrome::EditorPane;
-use super::session_types::{PlayMode, Workspace};
+use super::session_types::Workspace;
+use crate::play_mode::PlayMode;
 use crate::store;
 use ordrumbox_core::json::{Object, Value};
 

@@ -2,7 +2,7 @@
 //! `ORDRUMBOX_SCREENSHOT`, to capture that layout).
 
 use super::Session;
-use crate::menu::Command;
+use crate::command::Command;
 
 /// What `ORDRUMBOX_VIEW` can ask for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -14,10 +14,12 @@ use ordrumbox_core::json;
 use ordrumbox_core::steps::TICK;
 use ordrumbox_core::{Library, Rng, Scales, expand_hits};
 use ordrumbox_engine::assign::{TrackSound, assign_pattern};
-use ordrumbox_engine::kit::{BankSample, KitSample};
 use ordrumbox_engine::pass::{PassContext, build_pass, frames_per_tick};
-use ordrumbox_engine::{Engine, SampleBank, SynthPresets, wav};
-use ordrumbox_test_support::fixture_bytes;
+use ordrumbox_engine::{Engine, SampleBank, SynthPresets};
+
+mod demo_kit;
+
+use demo_kit::{drum_kit, kick};
 
 const RATE: f64 = 48_000.0;
 
@@ -27,24 +29,9 @@ fn library() -> Library {
 
 /// Every drum key of the demo kits played by the same kick sample.
 fn bank() -> SampleBank {
-    let bytes = fixture_bytes(env!("CARGO_MANIFEST_DIR"), "kick.wav");
-    let buffer = wav::decode(&bytes).expect("decodes");
+    let buffer = kick();
     assert_eq!((buffer.sample_rate(), buffer.frames(), buffer.is_stereo()), (44_100, 9_802, false));
-    let samples = ["KICK", "SNARE", "TOM", "CLAP", "COWBELL", "CHH", "OHH", "CRASH"]
-        .iter()
-        .map(|key| BankSample {
-            kit: "test".into(),
-            sample: KitSample {
-                key: Some((*key).into()),
-                display_name: key.to_lowercase(),
-                path: format!("{key}.wav"),
-                decay_ms: Some(5000.0),
-                ..Default::default()
-            },
-            buffer: buffer.clone().into(),
-        })
-        .collect();
-    SampleBank::from_samples(samples)
+    SampleBank::from_samples(drum_kit("test", &buffer))
 }
 
 /// A pass context at [`RATE`] from tick 0.

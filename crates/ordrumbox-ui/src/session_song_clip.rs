@@ -11,7 +11,7 @@ use ordrumbox_core::song::shown_measure;
 use ordrumbox_core::wording::count_label;
 
 use super::Session;
-use crate::menu::Command;
+use crate::command::Command;
 use crate::song_view::SongSpot;
 
 impl Session {

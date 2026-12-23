@@ -7,10 +7,10 @@ use ordrumbox_core::steps::{TICK, absolute_step};
 use ordrumbox_core::{Pattern, Track};
 use ordrumbox_logic::tries::Try;
 
-use crate::canvas::{Canvas, Rgb};
-use crate::panel::{Rect, hardware};
+use crate::canvas::Canvas;
+use crate::panel::{Rect, fill_rounded, hardware};
 use crate::scale::Scale;
-use crate::theme::{self, Look};
+use crate::theme::{self, Look, Rgb};
 use crate::view::repeats;
 
 /// The space round the notes of a picture, a note's width and its most
@@ -35,13 +35,13 @@ pub fn draw_place(canvas: &mut Canvas, r: Rect, (index, found): (usize, Option<&
         Look::Cartoon => theme::mix(theme::track(index), theme::WHITE, PASTEL),
     };
     let Some(found) = found else {
-        return fill(canvas, r, theme::mix(ground, theme::panel(), EMPTY_FADE), RADIUS * s);
+        return fill_rounded(canvas, r, theme::mix(ground, theme::panel(), EMPTY_FADE), RADIUS * s);
     };
     if is_shown {
-        fill(canvas, r, theme::selection(), RADIUS * s);
-        fill(canvas, r.inset(2 * s.px()), ground, RADIUS * s - 2 * s.px());
+        fill_rounded(canvas, r, theme::selection(), RADIUS * s);
+        fill_rounded(canvas, r.inset(2 * s.px()), ground, RADIUS * s - 2 * s.px());
     } else {
-        fill(canvas, r, ground, RADIUS * s);
+        fill_rounded(canvas, r, ground, RADIUS * s);
     }
     let written = match theme::look() {
         Look::Flat => theme::track(index),
@@ -57,11 +57,6 @@ pub fn draw_place(canvas: &mut Canvas, r: Rect, (index, found): (usize, Option<&
     if found.is_kept() {
         draw_heart(canvas, (r.right() - HEART_W * s / 2, r.y + s.px()), HEART_W * s, s);
     }
-}
-
-/// `r` filled in `color`, its corners rounded by `radius`.
-fn fill(canvas: &mut Canvas, r: Rect, color: Rgb, radius: i32) {
-    canvas.fill_rounded_gradient(r.x, r.y, r.w, r.h, (color, color), radius);
 }
 
 /// The first measure of `pattern` in `r`, a row per track that has notes:

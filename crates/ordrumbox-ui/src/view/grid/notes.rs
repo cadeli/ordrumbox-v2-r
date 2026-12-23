@@ -3,11 +3,11 @@
 //! is loud; the repeats, the note selected and the step being played.
 
 use super::{TrackSteps, stroke};
-use crate::canvas::{Canvas, Rgb};
+use crate::canvas::Canvas;
 use crate::character::{Character, outline_width};
 use crate::note_look::{draw_ghost, draw_note_shape, note_gradient};
 use crate::panel::Rect;
-use crate::theme::{self, Look};
+use crate::theme::{self, Look, Rgb};
 use crate::view::note_slice;
 use ordrumbox_core::steps::absolute_step;
 use ordrumbox_core::{Note, RetriggerSpacing, Track};

@@ -144,7 +144,7 @@ pub struct HeaderControls {
     pub bpm: Rect,
     pub pattern: Rect,
     pub beats: Rect,
-    /// New, duplicate, and the form of the name, description and tags.
+    /// Previous, next, new, duplicate, and the form of the name, description and tags.
     pub pattern_buttons: [Rect; 5],
     pub kit: Rect,
     /// Every track on a synth sound, every track back on auto-assign, a

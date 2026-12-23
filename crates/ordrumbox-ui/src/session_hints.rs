@@ -3,10 +3,10 @@
 //! a lane, a knob…); elsewhere, the keys of the view open.
 
 use super::Session;
+use crate::panel::scroll_thumb::BarSpot;
 use crate::panel::{self, ChordControl, Id, Kind};
 use crate::piano_roll::RollSpot;
 use crate::scale::Scale;
-use crate::scroll_thumb::BarSpot;
 use crate::song_view::SongSpot;
 use crate::view::Spot;
 

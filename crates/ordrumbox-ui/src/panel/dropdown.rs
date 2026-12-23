@@ -5,7 +5,7 @@ use std::iter;
 use super::*;
 use crate::font;
 use crate::menu_action::MenuAction;
-use crate::scroll_thumb;
+use crate::panel::scroll_thumb;
 
 mod filter;
 

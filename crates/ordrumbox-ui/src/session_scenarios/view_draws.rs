@@ -1,12 +1,13 @@
 //! Every view drawn, flat and in the cartoon look: each shows what is
 //! edited in it, and nothing else than what changed changes the picture.
 
+use super::super::Session;
 use super::super::session_types::MainEditor;
-use super::super::{OverlayKey, Session};
 use super::{WINDOW, demo_session, run};
 use crate::canvas::Canvas;
+use crate::command::Command;
 use crate::frame;
-use crate::menu::Command;
+use crate::overlay_key::OverlayKey;
 use crate::test_support::factory_synths;
 use crate::theme;
 use crate::view::Spot;

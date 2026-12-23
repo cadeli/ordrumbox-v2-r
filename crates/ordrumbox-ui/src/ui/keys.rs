@@ -1,6 +1,7 @@
 //! The keys: shortcuts, shift hints and the view commands.
 
-use crate::menu::{Command, STUTTER_F, TRIGGER_F, written};
+use crate::command::Command;
+use crate::menu::{STUTTER_F, TRIGGER_F, written};
 use crate::session::PerformControl;
 use crate::ui_input::{Key, MACOS, Modifiers};
 use ordrumbox_core::{Stutter, Trigger};

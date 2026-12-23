@@ -11,6 +11,5 @@
   <key>CFBundleShortVersionString</key><string>@VERSION@</string>
   <key>CFBundleVersion</key><string>@VERSION@</string>
   <key>NSHighResolutionCapable</key><true/>
-  <key>NSMicrophoneUsageDescription</key><string>orDrumbox opens the audio device to play sound.</string>
 </dict>
 </plist>

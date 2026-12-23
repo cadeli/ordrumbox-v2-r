@@ -5,9 +5,9 @@ use std::cmp::Ordering;
 use std::collections::VecDeque;
 
 use crate::canvas::{Canvas, text_width};
+use crate::panel::scroll_thumb::{self, MIN_THUMB};
 use crate::panel::{self, Rect};
 use crate::scale::Scale;
-use crate::scroll_thumb::{self, MIN_THUMB};
 use crate::theme;
 
 /// Lines kept; the oldest go first.

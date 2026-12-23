@@ -9,8 +9,9 @@ use std::path::{Path, PathBuf};
 use std::process::Command as Process;
 use std::{env, fs, iter};
 
-use super::super::{LibrarySource, OverlayKey, Session, no_output};
-use crate::menu::Command;
+use super::super::{LibrarySource, Session, no_output};
+use crate::command::Command;
+use crate::overlay_key::OverlayKey;
 use crate::panel::Step;
 use crate::picker::Outcome;
 use crate::waker::Waker;

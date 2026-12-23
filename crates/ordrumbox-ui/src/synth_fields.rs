@@ -1,11 +1,11 @@
 //! The fields of the synth editor's cards: which there are, in what order
-//! (the index an [`Id::SynthField`] names), and the control each shows as
+//! (the index an [`Id::SynthField`](crate::panel::Id::SynthField) names), and the control each shows as
 //! (a knob, a fader, a list, a wave, a switch, a LED).
 
-use crate::control::{Spec, Style};
 use crate::editors::FILTER_ICONS;
-use crate::panel::{Id, Kind};
+use crate::panel::Kind;
 use crate::synth_cells::{Cell, Place};
+use crate::synth_control::{field_id, knob_kind};
 use crate::synth_faders;
 use crate::synth_strip;
 use ordrumbox_core::json::{Object, Value};
@@ -13,7 +13,7 @@ use ordrumbox_engine::synth_model as model;
 use ordrumbox_engine::synth_preset::{FILTER_TYPES, WAVES};
 
 /// Every field of the draft's cards, card after card: the index a
-/// [`Id::SynthField`] names.
+/// [`Id::SynthField`](crate::panel::Id::SynthField) names.
 pub fn all_fields(draft: &Object) -> Vec<String> {
     model::groups(draft).iter().flat_map(|g| model::fields(draft, g)).collect()
 }
@@ -29,13 +29,6 @@ enum Field {
     Led,
     /// No control: a field the editor does not show.
     Hidden,
-}
-
-/// The knob of a numeric control of `draft`.
-fn knob_spec(draft: &Object, meta: &model::Meta) -> Spec {
-    let default = model::default_value(draft, meta.path).unwrap_or(meta.min);
-    let spec = Spec::knob(meta.min, meta.max, meta.step, default);
-    if meta.log { spec.log_full_travel() } else { spec }
 }
 
 /// The values, labels and selected index of list field `path` with `options`.
@@ -105,25 +98,6 @@ pub fn fm_tip(draft: &Object, path: &str) -> Option<[String; 2]> {
     Some(["FM Algorithm".to_owned(), (*routing).to_owned()])
 }
 
-/// The knob of numeric field `path`, at the value an LFO gives it now if
-/// one moves it; greyed out where it does nothing ([`model::is_inert`]). It
-/// says its value in its tooltip ([`crate::synth_cells::field_tip`]), not
-/// under it.
-pub(crate) fn knob_kind(draft: &Object, path: &str, lfo: &impl Fn(&str) -> Option<f64>) -> Kind {
-    let meta = model::find_meta(path);
-    let label = model::field_label(path);
-    if model::is_inert(draft, path) {
-        return Kind::Disabled { label, style: Style::Knob };
-    }
-    let base = model::number(draft, path).or_else(|| model::extra_value(draft, path)).unwrap_or(0.0);
-    // A field the model has no meta for (none today; a test checks every
-    // knob has one) gets a plain 0–1 knob.
-    let spec = meta.map_or_else(|| Spec::knob(0.0, 1.0, 0.01, 0.0), |meta| knob_spec(draft, meta));
-    let value = lfo(path).map_or(base, |m| m.clamp(spec.min, spec.max));
-    let lfo_on = model::is_lfo_targeted(draft, path);
-    Kind::Value { spec, value, label: Some(label), text: String::new(), lfo: lfo_on }
-}
-
 /// The fields whose control goes under another's, in its column: the
 /// field, the one it goes under.
 const STACKED: [(&str, &str); 2] = [("filter.slope", "filter.type"), ("filterEnv.curve", "filterEnv.invert")];
@@ -170,30 +144,9 @@ pub(crate) fn field_cells(
     cells
 }
 
-/// The id of control `path`, by its place in `fields` (`all_fields`).
-#[must_use]
-pub fn field_id(fields: &[String], path: &str) -> Option<Id> {
-    fields.iter().position(|f| f == path).map(Id::synth_field)
-}
-
 /// The item of control `path` in `items`, built from `fields` (`all_fields`).
 #[cfg(test)]
 pub(crate) fn field_item<'a>(items: &'a [crate::panel::Item], fields: &[String], path: &str) -> &'a crate::panel::Item {
     let id = field_id(fields, path).unwrap_or_else(|| panic!("{path}"));
     crate::panel::find(items, id).unwrap_or_else(|| panic!("{path}"))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::control::Stride;
-
-    #[test]
-    fn filter_freq_knob_is_logarithmic() {
-        let spec = knob_spec(&model::defaults(), model::find_meta("filter.freq").unwrap());
-        // Half of the knob's travel is the middle of the three decades, not 10 kHz.
-        assert_eq!(spec.drag(20.0, 100.0, Stride::Normal), 632.0);
-        assert_eq!(spec.drag(20.0, 200.0, Stride::Normal), 20_000.0);
-        assert!((spec.fraction(632.456) - 0.5).abs() < 1e-5);
-    }
 }

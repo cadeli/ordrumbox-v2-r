@@ -457,7 +457,7 @@ fn last_measure(song: &Song) -> f64 {
 pub(super) mod tests {
     use super::super::session_panel::PanelKey;
     use super::*;
-    use crate::menu::Command;
+    use crate::command::Command;
     use crate::menu_action::MenuAction;
     use ordrumbox_core::Library;
 

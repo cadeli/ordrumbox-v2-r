@@ -204,8 +204,8 @@ impl Session {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::menu::Command;
-    use crate::session::session_types::OverlayKey;
+    use crate::command::Command;
+    use crate::overlay_key::OverlayKey;
     use ordrumbox_core::Library;
     use ordrumbox_logic::UndoStep;
     use ordrumbox_logic::block::StepAt;

@@ -16,13 +16,16 @@
 
 use std::sync::Arc;
 
-use ordrumbox_core::json::{self, Object, Value};
 use ordrumbox_core::{Library, Scales};
 use ordrumbox_dsp::SampleBuffer;
 use ordrumbox_engine::kit::{BankSample, KitSample};
 use ordrumbox_engine::offline::{self, RenderSetup};
-use ordrumbox_engine::{SampleBank, SynthPresets, wav};
-use ordrumbox_test_support::{Noise, RenderSnapshot, fixture_bytes, fixture_text, thin};
+use ordrumbox_engine::{SampleBank, wav};
+use ordrumbox_test_support::{Noise, RenderSnapshot, fixture_bytes, thin};
+
+mod demo_kit;
+
+use demo_kit::synths;
 
 /// One frame in this many is kept in the snapshot, past `FULL_FRAMES`.
 const SNAPSHOT_STRIDE: usize = 8;
@@ -135,15 +138,6 @@ fn bank() -> Arc<SampleBank> {
         })
         .collect();
     Arc::new(SampleBank::from_samples(samples))
-}
-
-/// The `BASS0` preset of `generated_sounds.json`.
-fn synths() -> SynthPresets {
-    let text = fixture_text(env!("CARGO_MANIFEST_DIR"), "generated_sounds.json");
-    let preset = json::parse(&text).expect("parses").get("BASS0").cloned().expect("a preset");
-    let mut presets = Object::new();
-    presets.insert("BASS0", preset);
-    SynthPresets::from_json(&Value::Object(presets)).unwrap()
 }
 
 fn render(case: &Case) -> (Vec<f32>, Vec<f32>) {

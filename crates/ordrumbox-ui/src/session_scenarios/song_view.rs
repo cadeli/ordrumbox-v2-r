@@ -2,8 +2,8 @@
 
 use super::super::Session;
 use super::{pass_frames, run, session};
-use crate::scroll_thumb::Axis;
-use crate::session::session_types::PlayMode;
+use crate::panel::scroll_thumb::Axis;
+use crate::play_mode::PlayMode;
 use crate::song_view::{MeasureZoom, SongSpot};
 use crate::test_support::SIZE;
 use crate::ui_input::Button;

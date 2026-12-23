@@ -139,9 +139,9 @@ mod tests {
     use ordrumbox_core::json::Value;
     use ordrumbox_logic::block::StepAt;
 
-    use super::super::OverlayKey;
     use super::*;
-    use crate::menu::Command;
+    use crate::command::Command;
+    use crate::overlay_key::OverlayKey;
     use crate::scale::Scale;
     use crate::view::NoticeButton;
 

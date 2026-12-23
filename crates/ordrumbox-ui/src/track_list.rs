@@ -8,8 +8,7 @@ use ordrumbox_core::Switch;
 
 use crate::canvas::{Canvas, fit};
 use crate::character::{Character, Mood, outline_width};
-use crate::panel::hardware;
-use crate::panel::{Id, Item, Kind, Rect, Skin};
+use crate::panel::{Id, Item, Kind, Rect, Skin, hardware};
 use crate::scale::Scale;
 use crate::theme::{self, Look};
 use crate::view::MuteSolo;
@@ -146,7 +145,7 @@ impl TrackList {
         let unit = f64::from(s.px());
         if state.is_focused {
             let edge = theme::selection();
-            canvas.fill_rounded_gradient(row.x, row.y, row.w, row.h, (edge, edge), 4 * s);
+            crate::panel::fill_rounded(canvas, row, edge, 4 * s);
         }
         let inside = if state.is_focused { row.inset((2 * s).min(row.h / 4)) } else { row };
         hardware::draw_colored_card(canvas, inside, theme::track(t), None, state.is_muted, s);

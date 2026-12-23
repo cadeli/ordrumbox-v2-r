@@ -4,10 +4,10 @@ use super::ENVELOPE;
 use crate::canvas::{Canvas, Direction, chars_width, fit, fit_end, text_width};
 use crate::frame::{body_top, footer_top, margin, panels_bottom};
 use crate::panel::hardware::{self, CARD_HEAD, LCD_DIM, LCD_TEXT};
+use crate::panel::scroll_thumb;
 use crate::panel::{Rect, row_at};
 use crate::sample_overlay::Overlay;
 use crate::scale::Scale;
-use crate::scroll_thumb;
 use crate::theme::{self, Look};
 use crate::{font, mixer};
 
@@ -110,7 +110,7 @@ pub struct KitLayout {
 /// The kit editor's table row height, per scale unit (a select fits in it).
 pub(super) const KIT_ROW: i32 = 14;
 /// The height of the selected sample's controls (the kit select, the two rows
-/// of knobs, the two switches), per scale unit: a test checks it.
+/// of knobs, the three switches), per scale unit: a test checks it.
 pub(super) const KIT_CONTROLS_HEIGHT: i32 = 182;
 /// A text line of the kit editor's header and measurements, per scale unit.
 pub(super) const KIT_LINE: i32 = 11;

@@ -221,7 +221,8 @@ track's default pan is `drum_taxonomy.rs`'s). It is edited by hand; `ordrumbox-c
 - **Each demo is in one file of `demos/`**, ids unique across those files. The patterns and songs of the starter
   library are copies of demos, with the same ids, so that File > Demos... has them too (`ordrumbox-ui/src/assets.rs`
   tests: `no_two_demos_share_an_id`, `the_starter_library_is_among_the_demos`). `json_idempotence.rs` saves every file as it was read, and
-  `ordrumbox-probe/tests/shipped.rs` renders every demo pattern with every kit and every demo song.
+  `ordrumbox-probe/tests/shipped.rs` renders every demo pattern with the first
+  kit and one other, each kit in its turn, and every demo song with the first kit.
 - **A demo's drum tracks follow the kit**: auto-assigned, no `samplePath`, no `useSynth`, so that changing the kit
   while a demo plays changes its drums. Only a melodic track (a bass, a pad, a piano) and a sound no kit holds (a
   dub siren, a `SYNTHEFFECT`) keep a forced sound (`shipped.rs`: `every_drum_track_of_the_demos_follows_the_kit`).

@@ -2,7 +2,8 @@
 //! state.
 
 use super::shortcut::shortcut;
-use super::{Command, Copied, FocusTrack, Item, Menu, MenuState};
+use super::{Copied, FocusTrack, Item, Menu, MenuState};
+use crate::command::Command;
 use ordrumbox_core::Trigger;
 
 /// A line that runs `command`, with its key from the table of shortcuts.

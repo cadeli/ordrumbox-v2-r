@@ -7,8 +7,9 @@ use ordrumbox_logic::demo_catalog::{CopiedPlace, DemoItem, copy_demo};
 
 use super::Session;
 use super::session_overlay::Overlay;
-use super::session_types::{OverlayKey, PlayMode};
 use crate::demo_browser::{DemoBrowser, DemoLayout, Outcome};
+use crate::overlay_key::OverlayKey;
+use crate::play_mode::PlayMode;
 use crate::scale::Scale;
 
 impl Session {
@@ -117,7 +118,7 @@ impl Session {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::menu::Command;
+    use crate::command::Command;
     use ordrumbox_core::Library;
     use ordrumbox_logic::demo_catalog::DemoStyle;
 

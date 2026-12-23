@@ -3,15 +3,14 @@
 //! the list.
 
 use super::{GHOSTS, GRIP, Grip, Place, Player, SENDS, StageLayout, TEXT_LINE};
-use crate::canvas::{Canvas, Rgb, fit, small_char_width, text_width};
+use crate::canvas::{Canvas, fit, small_char_width, text_width};
 use crate::character::{Character, Mood};
 use crate::font;
 use crate::image;
 use crate::mixer::TrackKnob;
 use crate::note_look::note_gradient;
-use crate::panel::Rect;
-use crate::panel::hardware;
-use crate::theme::{self, Look, WHITE, cartoon};
+use crate::panel::{Rect, hardware};
+use crate::theme::{self, Look, Rgb, WHITE, cartoon};
 use crate::track_list::{LineState, mood};
 use crate::view::MuteSolo;
 

@@ -35,7 +35,7 @@ pub type NameList = fn() -> Result<Vec<String>, String>;
 /// The `settings.json` key of the output device chosen (a name; absent: the system's default).
 pub const DEVICE_KEY: &str = "audioDevice";
 
-/// The output device chosen in File > Audio output, by name, in the settings
+/// The output device chosen in Edit > Preferences, by name, in the settings
 /// file at `settings_file`; `None`: the system's default, as for a value that
 /// is no name ([`device_issue`] tells it). The program reads it each time it
 /// starts the sound.

@@ -1,8 +1,9 @@
 //! The symbols of the cartoon frame, drawn on a square: what each view
 //! shows, and PLAY's triangle.
 
-use crate::canvas::{Canvas, Rgb};
+use crate::canvas::Canvas;
 use crate::panel::{Rect, ViewButton};
+use crate::theme::Rgb;
 
 /// A stroke with round ends, from one point of the square to another.
 type Stroke = ((f64, f64), (f64, f64));

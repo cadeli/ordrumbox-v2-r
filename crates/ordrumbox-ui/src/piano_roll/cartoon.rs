@@ -3,14 +3,15 @@
 //! sound. All in the place of the flat ones.
 
 use super::{BLACK_KEYS, RollLayout, RollView, note_midi, note_opacity, row_midi};
-use crate::canvas::{Canvas, Rgb};
+use crate::canvas::Canvas;
 use crate::character::{Mood, draw_eyes};
-use crate::panel::Rect;
+use crate::panel::{Rect, fill_rounded};
 use crate::scale::Scale;
-use crate::theme::{self, WHITE};
+use crate::theme::{self, Rgb, WHITE};
 use crate::{font, theme::cartoon::pitch};
 use ordrumbox_core::midi_keys::key_name;
 use ordrumbox_core::scales::OCTAVE;
+use ordrumbox_core::{Note, Track};
 
 /// How much of its pitch's colour a row takes.
 const ROW_TINT: f64 = 0.24;
@@ -26,10 +27,6 @@ const PLAYHEAD: u8 = 46;
 const NOTE_MARK: u8 = 110;
 /// The narrowest a note with eyes is, in heights of the note.
 const FACE_WIDTH: f64 = 1.6;
-
-fn fill_rounded(canvas: &mut Canvas, r: Rect, color: Rgb, radius: i32) {
-    canvas.fill_rounded_gradient(r.x, r.y, r.w, r.h, (color, color), radius);
-}
 
 /// The keys and the rows of the grid, `width` pixels across: each white key
 /// and its row in its pitch's colour, the black ones thinner between them.
@@ -61,12 +58,17 @@ pub(super) fn draw_playhead(canvas: &mut Canvas, r: Rect) {
     canvas.shade_rect(r.x, r.y, r.w, r.h, theme::ink(), PLAYHEAD);
 }
 
+/// The colour of `note` of `track`: its pitch's.
+pub(super) fn note_color(note: &Note, track: &Track) -> Rgb {
+    pitch(note_midi(note, track))
+}
+
 /// Note `n` in `r`: a pill in its pitch's colour, paler when soft, ringed in
 /// white when selected, with its velocity, its right edge and its trigger marked.
 pub(super) fn draw_note(canvas: &mut Canvas, view: &RollView, n: usize, r: Rect, s: Scale) {
     let note = &view.track.notes[n];
     let velocity = note.velocity.clamp(0.0, 1.0);
-    let color = theme::mix(WHITE, pitch(note_midi(note, view.track)), note_opacity(velocity));
+    let color = theme::mix(WHITE, note_color(note, view.track), note_opacity(velocity));
     let (t, radius) = (s.px(), r.h.min(r.w) / 2);
     fill_rounded(canvas, r, theme::ink(), radius);
     let mut body = r.inset(t.min(r.w / 4));

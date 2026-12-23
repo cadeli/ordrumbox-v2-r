@@ -67,7 +67,7 @@ impl Session {
 mod tests {
     use super::super::Session;
     use crate::canvas::Canvas;
-    use crate::menu::Command;
+    use crate::command::Command;
     use crate::panel::{self, Id, Item, Kind};
     use crate::test_support::{SIZE, click};
     use crate::view;
@@ -143,7 +143,7 @@ mod tests {
         s.run(Command::GenerateDrums);
         assert_ne!(draw(&mut s), empty, "its picture");
         assert_eq!(panel::find(&items(&s), Id::KeepTry).unwrap().rect, keep);
-        s.set_play_mode(crate::session::PlayMode::Song);
+        s.set_play_mode(crate::play_mode::PlayMode::Song);
         assert!(panel::find(&items(&s), Id::KeepTry).is_none(), "as the generation card");
     }
 }

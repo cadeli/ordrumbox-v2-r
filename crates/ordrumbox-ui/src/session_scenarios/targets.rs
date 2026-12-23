@@ -1,12 +1,13 @@
 //! A gesture, a menu, an entry or an export keeps the target it was started
 //! on, whatever the song, a MIDI note or an MCP client changes meanwhile.
 
-use super::super::session_types::{PlayMode, Workspace};
-use super::super::{OverlayKey, Session};
+use super::super::Session;
+use super::super::session_types::Workspace;
 use super::{demo_session, run, session};
-use crate::file_request::FileRequest;
-use crate::menu::Command;
-use crate::picker::Export;
+use crate::command::Command;
+use crate::file_request::{Export, FileRequest};
+use crate::overlay_key::OverlayKey;
+use crate::play_mode::PlayMode;
 use crate::session::session_panel::PanelKey;
 use crate::test_support::SIZE;
 use crate::ui_input::Button;

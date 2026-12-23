@@ -357,9 +357,9 @@ pub fn assign_track(
 
 /// The sample of `track` when it plays a synth: the one its `samplePath`
 /// names, else the first sample of its instrument, in kit `kit` or another,
-/// as the auto-assignment finds it; `None` when no sample matches it (the
-/// synth's random wave then draws its own values), never a sample of
-/// another instrument.
+/// or of one the catalog gives in its place, as the auto-assignment finds
+/// it; `None` when no sample matches it (the synth's random wave then draws
+/// its own values), never a sample picked at random.
 pub fn track_sample(track: &Track, bank: &SampleBank, kit: &str) -> Option<usize> {
     if !track.auto_assign
         && let Some(i) = track.sample_path.as_deref().and_then(|path| bank.find_path(path))

@@ -2,8 +2,8 @@
 //! the first line shown, its scroll bar held or not, and what the wheel and
 //! a press on the bar do to them.
 
+use crate::panel::scroll_thumb;
 use crate::scale::Scale;
-use crate::scroll_thumb;
 use crate::synth_matrix::MatrixList;
 use crate::ui_input::PointerShape;
 use ordrumbox_engine::synth_model as model;

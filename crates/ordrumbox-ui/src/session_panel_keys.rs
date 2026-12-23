@@ -4,10 +4,9 @@
 use super::Session;
 use super::session_panel::{PanelKey, control_name};
 use super::session_pattern_tags::PatternPick;
-use crate::breed_view::BreedControl;
 use crate::control::{Spec, Stride};
 use crate::edge::Edge;
-use crate::panel::{self, ChordControl, Dropdown, Entry, Id, Item, Kind};
+use crate::panel::{self, BreedControl, ChordControl, Dropdown, Entry, Id, Item, Kind};
 use crate::scale::Scale;
 use ordrumbox_core::num;
 

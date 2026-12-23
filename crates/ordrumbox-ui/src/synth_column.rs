@@ -4,9 +4,9 @@
 
 use crate::panel::{Id, Item};
 use crate::scale::Scale;
+use crate::synth_card::{Block, Card, HEAD_H, PAD_X, PAD_Y, Source};
 use crate::synth_cells::{Cell, GAP, Place, QUIET_H, push_head, push_row};
 use crate::synth_fields::field_cells;
-use crate::synth_view::{Block, Card, HEAD_H, PAD_X, PAD_Y, Source};
 
 /// The narrow cards and the number of columns their controls take.
 pub(crate) const COLUMN_GROUPS: [(&str, usize); 4] = [("voice", 1), ("unison", 1), ("fm", 1), ("noise", 3)];
@@ -94,7 +94,7 @@ fn push_column(rows: Vec<Vec<Cell>>, (x, top): (i32, i32), s: Scale) -> (Vec<Ite
 mod tests {
     use super::*;
     use crate::panel::Rect;
-    use crate::synth_family::Family;
+    use crate::synth_card::Family;
     use crate::synth_fields::all_fields;
     use crate::synth_fields::field_item;
     use crate::synth_view::{test_build, test_draft};

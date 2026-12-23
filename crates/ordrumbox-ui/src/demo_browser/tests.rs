@@ -167,16 +167,26 @@ fn the_parts_sit_side_by_side_inside_the_panel() {
 fn the_panel_keeps_its_place_and_draws() {
     let styles = styles();
     let layout = layout();
-    let mut pixels = window_pixels();
     let mut b = DemoBrowser::new();
+    let drawn = |b: &mut DemoBrowser| {
+        let mut pixels = window_pixels();
+        b.follow(&layout);
+        draw(&mut Canvas::new(&mut pixels, WINDOW.0, WINDOW.1), b, &styles, &layout);
+        pixels
+    };
     b.key(&OverlayKey::Edge(Edge::End), &styles);
-    b.follow(&layout);
-    draw(&mut Canvas::new(&mut pixels, WINDOW.0, WINDOW.1), &b, &styles, &layout);
+    let tiles = drawn(&mut b);
     b.key(&OverlayKey::Enter, &styles);
-    b.follow(&layout);
-    draw(&mut Canvas::new(&mut pixels, WINDOW.0, WINDOW.1), &b, &styles, &layout);
-    assert_eq!(self::layout().panel, layout.panel, "one place for both");
-    assert!(pixels.iter().any(|&p| p != pixels[0]));
+    let list = drawn(&mut b);
+    assert!(tiles != list, "the tiles, then a style's list");
+    // The same frame round both, its shadow included.
+    let (area, panel) = (layout.area, layout.panel);
+    for (i, (tile, item)) in tiles.iter().zip(&list).enumerate() {
+        let (x, y) = ((i % WINDOW.0) as i32, (i / WINDOW.0) as i32);
+        if !panel.contains(x, y) || x < area.x - 4 || x >= area.right() + 4 {
+            assert_eq!(tile, item, "the frame at {x}, {y}");
+        }
+    }
 }
 
 #[test]

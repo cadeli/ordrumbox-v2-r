@@ -3,8 +3,8 @@
 //! in a halo as large as their reverb and with ghosts as far as their echo;
 //! beside it, a line per track with its switches and its two sends.
 
+use crate::command::Command;
 use crate::control::Style;
-use crate::menu::Command;
 use crate::mixer::TrackKnob;
 use crate::panel::{Id, Item, Kind, Rect, Skin};
 use crate::scale::Scale;

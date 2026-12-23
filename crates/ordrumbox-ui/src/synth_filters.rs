@@ -5,11 +5,12 @@
 //! take the height of the card's row.
 
 use crate::panel::Rect;
+use crate::synth_card::{Block, Card, HEAD_H, PAD_X, PAD_Y, PLOT_GAP, PLOT_W, Plot, Source, is_bypassed};
 use crate::synth_cells::{GAP, KNOB_H, push_head, push_head_spin, push_row};
+use crate::synth_control::field_id;
 use crate::synth_family::BESIDE_GAP;
-use crate::synth_fields::{field_cells, field_id};
+use crate::synth_fields::field_cells;
 use crate::synth_strip::STRIP_GAP;
-use crate::synth_view::{Block, Card, HEAD_H, PAD_X, PAD_Y, PLOT_GAP, PLOT_W, Plot, Source, is_bypassed};
 use ordrumbox_engine::synth_model as model;
 
 /// The group merged into Filter's card; [`crate::synth_view::build`] skips its own.

@@ -8,9 +8,8 @@
 use crate::font;
 use crate::panel::{Item, Kind, Rect};
 use crate::scale::Scale;
+use crate::synth_card::{Block, Card, Family, HEAD_H, PAD_Y};
 use crate::synth_cells::{TITLE_X, TITLE_Y};
-use crate::synth_family::Family;
-use crate::synth_view::{Block, Card, HEAD_H, PAD_Y};
 use crate::theme;
 
 /// The key `block` is folded by: the group of its first card (a family's name).
@@ -91,7 +90,7 @@ mod tests {
         let folded = built(&row);
         for key in &row {
             let r = card(&folded, key);
-            assert_eq!((r.y, r.h), (last_row_y, crate::synth_view::HEAD_H), "{key}: its head alone");
+            assert_eq!((r.y, r.h), (last_row_y, crate::synth_card::HEAD_H), "{key}: its head alone");
             let controls = folded
                 .items
                 .iter()

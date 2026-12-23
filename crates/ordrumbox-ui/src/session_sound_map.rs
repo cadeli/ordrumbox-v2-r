@@ -15,9 +15,9 @@ use ordrumbox_engine::assign::samples_for_track;
 use super::Session;
 use crate::canvas::Canvas;
 use crate::face_record::jump_height;
-use crate::panel::{Id, Item, Rect};
+use crate::panel::{Id, Item, MapControl, Rect};
 use crate::scale::Scale;
-use crate::sound_map::{MapControl, MapLayout, MapSound, PAGE, SoundMap};
+use crate::sound_map::{MapLayout, MapSound, PAGE, SoundMap};
 
 /// The map open.
 #[derive(Debug, Default)]

@@ -3,8 +3,7 @@
 //! the track's colour and its steps a pale tint of it, every other beat
 //! paler, so the notes stand out; under dark ink.
 
-use crate::canvas::Rgb;
-use crate::theme::{self, Look, WHITE};
+use crate::theme::{self, Look, Rgb, WHITE};
 
 /// How far to white the empty steps of a cartoon row go, those of the
 /// focused row less far, every other beat's further; how far the gaps

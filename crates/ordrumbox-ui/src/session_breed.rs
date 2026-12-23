@@ -12,10 +12,10 @@ use ordrumbox_logic::UndoStep;
 
 use super::Session;
 use super::session_synth_presets::place_synths;
-use crate::breed_view::{BreedControl, DEFAULT_STRANGENESS, FACES, Family, FamilyLayout, child_face};
+use crate::breed_view::{DEFAULT_STRANGENESS, FACES, Family, FamilyLayout, child_face};
 use crate::canvas::Canvas;
 use crate::face_record::jump_height;
-use crate::panel::{Id, Item, Rect};
+use crate::panel::{BreedControl, Id, Item, Rect};
 use crate::scale::Scale;
 
 /// The family shown.
@@ -244,7 +244,7 @@ impl Session {
 mod tests {
     use super::*;
     use crate::breed_view::CHILD_COUNT;
-    use crate::synth_bar::SynthButton;
+    use crate::panel::SynthButton;
     use crate::test_support::{SIZE, click, factory_synths};
     use crate::view;
     use ordrumbox_core::Library;

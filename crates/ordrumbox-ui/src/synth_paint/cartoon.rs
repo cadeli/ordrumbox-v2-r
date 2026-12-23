@@ -1,12 +1,11 @@
 //! What the cartoon look adds to the synth editor: pipes from a card to the
 //! next the sound goes to, and the colour of its card under a curve.
 
-use crate::canvas::{Canvas, Rgb};
+use crate::canvas::Canvas;
 use crate::panel::Rect;
 use crate::scale::Scale;
-use crate::synth_family::Family;
-use crate::synth_view::Card;
-use crate::theme::{self, Look};
+use crate::synth_card::{Card, Family};
+use crate::theme::{self, Look, Rgb};
 
 /// Half the thickness of a pipe inside its outline (at scale 1).
 const PIPE: i32 = 3;

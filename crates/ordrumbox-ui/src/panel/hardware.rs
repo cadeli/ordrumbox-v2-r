@@ -222,11 +222,6 @@ pub(crate) fn draw_screen(canvas: &mut Canvas, r: Rect, s: Scale) {
     fill_rounded(canvas, r, screen_color(), screen_radius() * s);
 }
 
-/// `r` filled in `color`, its corners rounded by `radius`.
-fn fill_rounded(canvas: &mut Canvas, r: Rect, color: Rgb, radius: i32) {
-    canvas.fill_rounded_gradient(r.x, r.y, r.w, r.h, (color, color), radius);
-}
-
 /// Draw `item` in its hardware skin; false for a kind the skin leaves to
 /// the flat look.
 pub(super) fn draw_item(canvas: &mut Canvas, item: &Item, s: Scale) -> bool {

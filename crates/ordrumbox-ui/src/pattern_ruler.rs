@@ -2,12 +2,13 @@
 //! and steps are, and the loop and the play cursor drawn on it, as the
 //! song's ruler shows the song's.
 
-use crate::canvas::{Canvas, Rgb, label_every};
+use crate::canvas::{Canvas, label_every};
 use crate::edge::Edge;
 use crate::loop_marks;
 use crate::panel::Rect;
 use crate::scale::Scale;
 use crate::theme;
+use crate::theme::Rgb;
 use ordrumbox_core::steps::{TICK, absolute_step, step_to_tick};
 use std::ops::Range;
 

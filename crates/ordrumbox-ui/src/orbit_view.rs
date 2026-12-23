@@ -11,9 +11,9 @@ use ordrumbox_core::{Pattern, Track};
 use ordrumbox_logic::block::StepAt;
 
 use crate::canvas::text_width;
-use crate::control::{Spec, Style};
+use crate::control::Spec;
 use crate::font;
-use crate::panel::{Id, Item, Kind, Rect, Skin, Step};
+use crate::panel::{Id, Item, Kind, OrbitControl, Rect, Skin, Step};
 use crate::scale::Scale;
 use crate::theme;
 use crate::track_list::{CONTROL_H, SWITCH_W, TrackList, fitting};
@@ -21,15 +21,6 @@ use crate::view::{MuteSolo, Spot};
 
 mod draw;
 pub use draw::{OrbitView, draw};
-
-/// A control of Orbit that is no setting of a track.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum OrbitControl {
-    /// The DJ in the middle: plays or stops.
-    Play,
-    /// The beats before, or after, those of the turn shown.
-    Turn(Step),
-}
 
 /// The beats a turn shows at most, as many as read well on a ring, unless
 /// the zoom says otherwise.
@@ -232,11 +223,7 @@ impl OrbitLayout {
         let head = self.list.head();
         let y = head.y + (head.h - CONTROL_H * s) / 2 - s.px();
         let arrow = |x: i32, way: Step, label: &str, is_on_offer: bool| {
-            let kind = if is_on_offer {
-                Kind::Button { label: label.to_owned(), on: false }
-            } else {
-                Kind::Disabled { label: label.to_owned(), style: Style::Stepper }
-            };
+            let kind = Kind::button_on_offer(label, is_on_offer);
             let rect = Rect::new(x, y, SWITCH_W * s, CONTROL_H * s);
             Item::new(Some(Id::Orbit(OrbitControl::Turn(way))), rect, kind).skinned(Skin::Card)
         };

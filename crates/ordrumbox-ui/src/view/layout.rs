@@ -4,10 +4,11 @@ use super::{BEATS_PER_PAGE, BeatWindow, LABEL_CHARS, MIN_STEP_WIDTH, PAGE_BEATS,
 use crate::canvas::text_width;
 use crate::font;
 use crate::frame::{body_top, footer_top, margin};
+use crate::note_lane::{MAX_LANE, MAX_LANE_SET, MIN_LANE};
+use crate::panel::scroll_thumb::{self, BarSpot};
 use crate::panel::{Rect, row_at, step_under};
 use crate::pattern_ruler::PatternRuler;
 use crate::scale::Scale;
-use crate::scroll_thumb::{self, BarSpot};
 use ordrumbox_core::num::non_negative;
 use ordrumbox_core::{Pattern, Track};
 use ordrumbox_logic::block::{BEAT_UNITS, Zone};
@@ -17,7 +18,6 @@ mod fx_marks;
 mod lane;
 mod rows;
 use lane::LANE_GAP;
-pub use lane::{LANE_LIST_HEIGHT, MAX_LANE, MAX_LANE_SET, MIN_LANE};
 
 /// What is under the mouse.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

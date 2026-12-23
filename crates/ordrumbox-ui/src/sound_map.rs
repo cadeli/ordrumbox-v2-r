@@ -5,12 +5,11 @@
 use ordrumbox_engine::analysis::SoundTraits;
 
 use crate::canvas::{Canvas, fit, text_width};
-use crate::control::Style;
 use crate::face_record::{FaceRecord, Member, NAME_H, RING};
 use crate::font;
 use crate::image::{Face, FaceCache};
 use crate::panel::hardware::{self, LCD_DIM, LCD_TEXT};
-use crate::panel::{Id, Item, Kind, Rect, Skin};
+use crate::panel::{Id, Item, Kind, MapControl, Rect, Skin};
 use crate::scale::Scale;
 use crate::theme;
 
@@ -19,19 +18,6 @@ const COLUMN_COUNT: usize = 8;
 const ROW_COUNT: usize = 3;
 /// How many sounds are shown at once.
 pub const PAGE: usize = COLUMN_COUNT * ROW_COUNT;
-
-/// A control of the map.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum MapControl {
-    /// The map in the place of the kit's table, or back.
-    Toggle,
-    PreviousTrack,
-    NextTrack,
-    /// The sounds after those shown.
-    More,
-    /// A sound, by its place on the page: heard under the mouse, the track's once clicked.
-    Sound(u8),
-}
 
 /// A sound of the map.
 #[derive(Debug, Clone, PartialEq)]
@@ -177,12 +163,7 @@ impl MapLayout {
         let y = self.strip.y + (self.strip.h - CONTROL_H * s) / 2;
         let text_y = Rect::new(0, y, 0, CONTROL_H * s).text_top(s);
         let button = |x: i32, w: i32, control, label: &str, is_on_offer: bool| {
-            let label = label.to_owned();
-            let kind = if is_on_offer {
-                Kind::Button { label, on: false }
-            } else {
-                Kind::Disabled { label, style: Style::Stepper }
-            };
+            let kind = Kind::button_on_offer(label, is_on_offer);
             Item::new(Some(Id::SoundMap(control)), Rect::new(x, y, w, CONTROL_H * s), kind).skinned(Skin::Card)
         };
         let label =

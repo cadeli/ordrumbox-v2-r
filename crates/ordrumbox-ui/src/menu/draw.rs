@@ -2,11 +2,11 @@
 //! included.
 
 use super::{Item, Menu, Open};
-use crate::canvas::{Canvas, Rgb, char_width, fit, text_width};
+use crate::canvas::{Canvas, char_width, fit, text_width};
 use crate::font;
 use crate::panel::{Rect, draw_bubble, stroke};
 use crate::scale::Scale;
-use crate::theme::{self, ACCENT, Look};
+use crate::theme::{self, ACCENT, Look, Rgb};
 
 // ─── Geometry ────────────────────────────────────────────────────────────────
 

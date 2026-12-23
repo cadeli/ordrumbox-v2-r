@@ -4,7 +4,7 @@
 
 use super::SongLayout;
 use crate::canvas::label_every;
-use crate::scroll_thumb::Axis;
+use crate::panel::scroll_thumb::Axis;
 use ordrumbox_core::automation::STEPS_PER_MEASURE;
 
 /// How wide a measure is drawn, in scale units: the song's zoom. It
@@ -104,8 +104,8 @@ impl SongLayout {
 mod tests {
     use super::*;
     use crate::edge::Edge;
+    use crate::panel::scroll_thumb::{ZOOM_HANDLE, handle_at};
     use crate::scale::Scale;
-    use crate::scroll_thumb::{ZOOM_HANDLE, handle_at};
 
     #[test]
     fn the_zoom_stays_in_its_range_and_a_notch_always_moves_it() {

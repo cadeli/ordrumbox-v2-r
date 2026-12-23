@@ -3,7 +3,7 @@
 //! pressed again, refused while stopped.
 
 use super::{BEAT_FRAMES, CALLBACK_FRAMES, KICKS, LOOP_FRAMES, listen, session};
-use crate::menu::Command;
+use crate::command::Command;
 use crate::panel::TriggerLight;
 use ordrumbox_core::Trigger;
 

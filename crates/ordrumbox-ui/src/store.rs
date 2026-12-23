@@ -491,6 +491,11 @@ pub fn save(path: &Path, library: &Library) -> io::Result<()> {
     write_atomic(path, library.to_file_text())
 }
 
+/// Whether `path` is named as a WAV file.
+pub(crate) fn is_wav(path: &Path) -> bool {
+    path.extension().is_some_and(|e| e.eq_ignore_ascii_case("wav"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

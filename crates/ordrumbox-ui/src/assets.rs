@@ -11,8 +11,8 @@ use ordrumbox_core::{Issue, Library, LoadReport, Scales, Styles};
 use ordrumbox_engine::{Kit, KitFolder, SampleBank, SynthPresets, kits_from_folders, kits_from_json};
 use ordrumbox_logic::demo_catalog::DemoStyle;
 
-use crate::kits::is_wav;
 use crate::store;
+use crate::store::is_wav;
 
 /// Environment variable naming the assets folder.
 pub const ENV_VAR: &str = "ORDRUMBOX_ASSETS";
@@ -119,11 +119,6 @@ pub fn find() -> Option<PathBuf> {
     candidates().0.into_iter().find(|dir| dir.join("data").join(LIBRARY).is_file())
 }
 
-fn read_json(path: &Path) -> Result<json::Value, String> {
-    let text = fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    json::parse(&text).map_err(|e| format!("{}: {e}", path.display()))
-}
-
 /// Asset file `name` of `data`, read and decoded; `None` when it cannot be,
 /// the error pushed on `errors`.
 fn read_asset<T>(
@@ -133,8 +128,8 @@ fn read_asset<T>(
     decode: impl FnOnce(json::Value) -> Result<T, String>,
 ) -> Option<T> {
     let path = data.join(name);
-    read_json(&path)
-        .and_then(|v| decode(v).map_err(|e| format!("{}: {e}", path.display())))
+    store::load_json(&path)
+        .and_then(|v| decode(v).map_err(|e| store::failed_at(&path, e)))
         .map_err(|e| errors.push(e))
         .ok()
 }
@@ -158,20 +153,18 @@ fn load_demos(data: &Path, errors: &mut Vec<String>) -> Vec<DemoStyle> {
     let folder = data.join(DEMOS);
     let mut paths: Vec<PathBuf> = match fs::read_dir(&folder) {
         Ok(entries) => entries
-            .filter_map(|entry| {
-                entry.map(|e| e.path()).map_err(|e| errors.push(format!("{}: {e}", folder.display()))).ok()
-            })
+            .filter_map(|entry| entry.map(|e| e.path()).map_err(|e| errors.push(store::failed_at(&folder, e))).ok())
             .filter(|path| path.extension().is_some_and(|ext| ext == "json"))
             .collect(),
         Err(e) => {
-            errors.push(format!("{}: {e}", folder.display()));
+            errors.push(store::failed_at(&folder, e));
             return Vec::new();
         }
     };
     paths.sort();
     let mut styles = Vec::new();
     for path in paths {
-        let Ok(value) = read_json(&path).map_err(|e| errors.push(e)) else { continue };
+        let Ok(value) = store::load_json(&path).map_err(|e| errors.push(e)) else { continue };
         let (library, report) = Library::from_json(&value);
         errors.extend(report.summary(&path.display().to_string()));
         let stem = path.file_stem().map_or_else(String::new, |s| s.to_string_lossy().into_owned());
@@ -207,7 +200,7 @@ fn load_kits(data: &Path, user_kits: Option<PathBuf>, sources: &SampleSources, e
         kits
     });
     let (folders, mut unreadable) = kit_folders(&sources.assets).unwrap_or_else(|e| {
-        errors.push(format!("{}: {e}", sources.assets.display()));
+        errors.push(store::failed_at(&sources.assets, e));
         (Vec::new(), Vec::new())
     });
     let exists = |url: &str| sources.file(url).is_some_and(|path| path.is_file());
@@ -261,7 +254,7 @@ fn wav_paths(path: &Path, name: &str) -> io::Result<Vec<String>> {
 /// fatal.
 pub fn load(dir: &Path, user_kits: Option<PathBuf>, user_samples: Option<PathBuf>) -> Result<Assets, String> {
     let data = dir.join("data");
-    let (library, report) = Library::from_json(&read_json(&data.join(LIBRARY))?);
+    let (library, report) = Library::from_json(&store::load_json(&data.join(LIBRARY))?);
     let mut errors = Vec::new();
     let demos = load_demos(&data, &mut errors);
     let sources = SampleSources { assets: dir.join("kits"), user: user_samples };

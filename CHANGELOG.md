@@ -174,6 +174,11 @@
 - A kit setting out of its knob's range (a gain of 1000 dB), a song's loop or a clip's start that cannot be read as they
   are, and a note past the last beat are brought to what can be played, and said.
 - A 24-bit WAV file that says its samples are wider than they are is refused; it played as noise.
+- **A song duplicated while it plays** goes on from the measure it plays, not from where play had started.
+- **The manual and the key help** say what the keys do: Shift+arrows grow a zone in the grid and move the note in the piano
+  roll, 1-9 and Q-P are the piano in the kit and synth editors, and RANDOM takes a sample of any kit.
+- **The MCP server** tells its client that changes to the master, the returns and the kits are not undone, and which tools
+  write audio files.
 
 ## 0.1.6
 

@@ -3,15 +3,15 @@
 //! label their controls with a word or two; the tooltip says what they do.
 // audit: allow(function size): tables of tooltip texts, one line a control.
 
-use crate::breed_view::BreedControl;
+use crate::command::Command;
 use crate::editors;
-use crate::menu::{self, Command};
-use crate::orbit_view::OrbitControl;
-use crate::panel::{ChordControl, EditorTab, GenerationTab, Id, LfoParam, Step, ViewButton};
-use crate::session::PlayMode;
+use crate::menu;
+use crate::panel::{
+    BreedControl, ChordControl, EditorTab, GenerationTab, Id, LfoParam, MapControl, OrbitControl, Step, SynthButton,
+    ViewButton,
+};
+use crate::play_mode::PlayMode;
 use crate::song_button::SongButton;
-use crate::sound_map::MapControl;
-use crate::synth_bar::SynthButton;
 use ordrumbox_core::Switch;
 use ordrumbox_core::{Macro, Stutter, Trigger};
 use ordrumbox_engine::kit::edit::KitText;

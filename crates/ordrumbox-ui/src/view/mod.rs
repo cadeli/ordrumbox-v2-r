@@ -11,11 +11,11 @@ use ordrumbox_core::Pattern;
 use ordrumbox_engine::kit::{file_name, folder};
 use ordrumbox_logic::block::{StepAt, Zone};
 
-use crate::canvas::Rgb;
 use crate::pattern_ruler::RulerMarks;
 use crate::piano_roll::RollView;
 use crate::song_view::SongView;
 use crate::theme;
+use crate::theme::Rgb;
 
 /// The fewest beats a page of the pattern grid shows; a wide grid shows 8
 /// or 16 ([`page_beats`]).
@@ -80,11 +80,12 @@ const STAGE_HELP: &str = concat!(
 /// The same in the mixer.
 const MIXER_HELP: &str =
     "MIXER   drag, wheel: knobs and faders   wheel on a strip: scroll   click a name: track editor   F12 or Esc: grid";
-/// The same in the kit editor.
+/// The same while the kit editor shows Try others.
 const MAP_HELP: &str = concat!(
     "TRY OTHERS   mouse on a face: hear it   click: the track plays it   Up/Down: track   keyboard: play it   ",
     "Esc: kit",
 );
+/// The same in the kit editor.
 const KIT_HELP: &str = concat!(
     "KIT EDITOR   Up/Down: sample   keyboard: play   Left/Right: octave   Enter: hear   Delete: remove   ",
     "Shift+N: normalize   Shift+E: export mapping   Esc: close",
@@ -155,7 +156,7 @@ pub struct SongLine {
 #[derive(Debug)]
 pub struct View<'a> {
     pub pattern: Option<&'a Pattern>,
-    /// Playhead, as a fraction of the pattern length.
+    /// Playhead, as a fraction of the beats shown.
     pub playhead: Option<f64>,
     /// The selected song, or the song playing and where.
     pub song: Option<&'a SongLine>,
@@ -209,7 +210,6 @@ mod grid;
 mod grid_place;
 mod header;
 mod kit;
-mod lane;
 mod layout;
 mod live_bar;
 mod modal;
@@ -236,10 +236,9 @@ pub use header::{
     badge_chip, header_controls, right_badge_x,
 };
 pub use kit::{KIT_DESC_LINES, KIT_FACTS, KitLayout, KitView};
-pub(crate) use lane::{BarColor, LaneBars, LaneGeometry, draw_lane, notes_at};
-pub use layout::{LANE_LIST_HEIGHT, Layout, MAX_LANE_SET, MIN_LANE, Spot, page_beats};
 #[cfg(test)]
-pub use layout::{MAX_LANE, TrackBox};
+pub use layout::TrackBox;
+pub use layout::{Layout, Spot, page_beats};
 pub use live_bar::{
     ARRANGE_TITLE, EVOLVE_LABEL, GATE, GenerateControls, KEEP_LABEL, LiveBar, STUTTER_LABEL, TRIES_TITLE,
     TRIGGER_GROUPS, TryControls, generate_title, led_label_x, live_bar, live_title,
@@ -251,4 +250,4 @@ pub use notice::{
     notice_rows, toast_gap, toast_rect,
 };
 pub(crate) use repeats::repeats;
-pub use row_window::{RowWindow, in_sight};
+pub use row_window::RowWindow;

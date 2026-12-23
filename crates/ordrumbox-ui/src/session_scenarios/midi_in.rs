@@ -5,9 +5,9 @@ use ordrumbox_test_support::scratch_dir;
 
 use super::super::Session;
 use super::{CALLBACK_FRAMES, LIBRARY, RATE, assert_pass_frames, position, run, session};
-use crate::menu::Command;
+use crate::command::Command;
+use crate::overlay_key::OverlayKey;
 use crate::panel::Step;
-use crate::session::OverlayKey;
 
 /// The MIDI controls' modal opened on the control `moves` choices along its
 /// list.

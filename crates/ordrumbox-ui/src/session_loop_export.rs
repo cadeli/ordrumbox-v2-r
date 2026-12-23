@@ -9,9 +9,9 @@ use super::Session;
 use super::session_files::{NOTHING_TO_EXPORT, NOTHING_TO_RENDER};
 use super::session_labels::modal_help;
 use super::session_overlay::Overlay;
-use super::session_types::{OverlayKey, RowKey};
-use crate::file_request::FileTarget;
-use crate::picker::Export;
+use super::session_types::RowKey;
+use crate::file_request::{Export, FileTarget};
+use crate::overlay_key::OverlayKey;
 use crate::scale::Scale;
 use crate::view::{Modal, Press};
 

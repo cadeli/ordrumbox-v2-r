@@ -162,7 +162,9 @@ pub enum MatrixSource {
     Lfo2,
     /// The amplitude envelope, 0 to 1 (as it stood one sample ago).
     Envelope,
-    /// The modulation envelope, 0 to 1 (as it stood one sample ago).
+    /// The modulation envelope, 0 to 1: as it stood one sample ago, but for
+    /// the targets moved where they are used (the filter, the pitch, FM, the
+    /// shape), which read it as it is now.
     ModEnvelope,
     /// The note's velocity, 0 to 1.
     Velocity,

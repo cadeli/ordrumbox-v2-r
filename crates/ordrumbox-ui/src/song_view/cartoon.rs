@@ -6,6 +6,7 @@
 use super::draw::{Page, draw_clip_name, draw_repeats};
 use super::*;
 use crate::character::{Character, Mood, draw_eyes, outline_width};
+use crate::panel::fill_rounded;
 use ordrumbox_core::drum_taxonomy::{InstrumentFamily, instrument_family};
 use ordrumbox_core::pattern_engine::played_steps;
 use ordrumbox_core::steps::{absolute_step, beat_ticks};
@@ -23,10 +24,6 @@ const NOTES_MARGIN: i32 = 2;
 const NOTE_LINES: i32 = 4;
 /// The DJ's beanie.
 const BEANIE: Rgb = 0x00B2_1FC4;
-
-fn fill_rounded(canvas: &mut Canvas, r: Rect, color: Rgb, radius: i32) {
-    canvas.fill_rounded_gradient(r.x, r.y, r.w, r.h, (color, color), radius);
-}
 
 /// A card in `color`, ringed in ink when `is_marked`.
 fn draw_card(canvas: &mut Canvas, r: Rect, color: Rgb, is_marked: bool, s: Scale) {

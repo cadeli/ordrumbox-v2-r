@@ -1,4 +1,4 @@
-//! Synth presets (`assets/data/generated_sounds.json`) and the patch a note
+//! Synth presets (`assets/data/synth_presets.json`) and the patch a note
 //! plays with.
 //!
 //! Presets are free-form JSON, read leniently: a number or a numeric string,
@@ -222,7 +222,7 @@ const SYNC_NOTE_HZ: [(&str, f64); 7] = [
     ("1/16T", (4.0 * 2.0) / 3.0),
 ];
 
-/// Every preset by key (`generated_sounds.json` is an object of presets).
+/// Every preset by key (`synth_presets.json` is an object of presets).
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct SynthPresets(Object);
 
@@ -317,7 +317,7 @@ impl SynthPresets {
         }
     }
 
-    /// The presets as `generated_sounds.json` holds them.
+    /// The presets as `synth_presets.json` holds them.
     #[must_use]
     pub fn to_json(&self) -> Value {
         Value::Object(self.0.clone())

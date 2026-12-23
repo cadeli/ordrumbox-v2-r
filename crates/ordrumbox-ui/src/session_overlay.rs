@@ -2,12 +2,12 @@
 //! history, About, the factory reset, and the keys and clicks they take.
 
 use super::session_confirm::Pending;
-use super::session_types::OverlayKey;
 use super::{Session, session_controls, session_loop_export, session_note_tool, session_prefs};
 use crate::action_log::{LogLayout, Seen};
-use crate::file_request::FileTarget;
+use crate::file_request::{Export, FileTarget};
+use crate::overlay_key::OverlayKey;
 use crate::panel::Step;
-use crate::picker::{Export, Picker};
+use crate::picker::Picker;
 use crate::picker::{Outcome, PickerLayout};
 use crate::scale::Scale;
 use crate::view::{Modal, ModalHit, NoticeButton};
@@ -360,7 +360,6 @@ impl Session {
     }
 }
 
-/// The scroll of a panel of `max + 1` positions after `key`, if `key` scrolls it.
 /// A panel that only reads, scrolled by `key` to at most `max`; whether
 /// the key closes it (Escape: the other keys do nothing).
 fn scroll_or_close(key: &OverlayKey, scroll: &mut usize, max: usize) -> bool {
@@ -371,6 +370,7 @@ fn scroll_or_close(key: &OverlayKey, scroll: &mut usize, max: usize) -> bool {
     false
 }
 
+/// The scroll of a panel of `max + 1` positions after `key`, if `key` scrolls it.
 fn scrolled(key: &OverlayKey, scroll: usize, max: usize) -> Option<usize> {
     match key {
         OverlayKey::Move(delta) => Some(scroll.min(max).saturating_add_signed(*delta).min(max)),

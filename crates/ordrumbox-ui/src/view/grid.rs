@@ -3,15 +3,16 @@
 
 use super::layout::{ADD_TRACK_LABEL, Layout, RULER_HEIGHT, TrackBox};
 use super::{
-    AUTO, BarColor, CURSOR, LABEL_CHARS, LOOP_MARK, LaneBars, MUTE_ON, MuteSolo, PAGE_STEPS_PER_BEAT, PLAYING, SOLO_ON,
-    View, mute_live_color,
+    AUTO, CURSOR, LABEL_CHARS, LOOP_MARK, MUTE_ON, MuteSolo, PAGE_STEPS_PER_BEAT, PLAYING, SOLO_ON, View,
+    mute_live_color,
 };
-use crate::canvas::{Canvas, Rgb, char_width, fit, text_width};
+use crate::canvas::{Canvas, char_width, fit, text_width};
 use crate::character::{Character, Mood, outline_width};
+use crate::note_lane::{BarColor, LaneBars};
+use crate::panel::scroll_thumb;
 use crate::panel::{MENU_MARK, Rect, stroke};
 use crate::scale::Scale;
-use crate::scroll_thumb;
-use crate::theme::{Look, ZONE, ZONE_OPACITY};
+use crate::theme::{Look, Rgb, ZONE, ZONE_OPACITY};
 use crate::track_state::TrackState;
 use crate::view::repeats::repeats;
 use crate::view::{lock_marks, note_slice, row_colors};
@@ -341,7 +342,7 @@ pub(super) fn draw_lane(canvas: &mut Canvas, pattern: &Pattern, view: &View, lay
         let selected = view.selected.filter(|&(st, _)| st == t).map(|(_, n)| n);
         Some(LaneBars { track, prop, selected, color: BarColor::Track(theme::track(t)) })
     });
-    crate::view::draw_lane(canvas, &layout.lane_geometry(steps_per_beat), bars);
+    crate::note_lane::draw_lane(canvas, &layout.lane_geometry(steps_per_beat), bars);
 }
 
 /// Where a track's steps are on the page, and the cell of each.

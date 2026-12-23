@@ -12,14 +12,16 @@
 //! [`MixerLayout`] places everything; the controls are panel items, the
 //! metal, the strips' cards, the meters, the curve and the spectrum are drawn here.
 
-use crate::canvas::{Canvas, Rgb};
+use crate::canvas::Canvas;
 use crate::control::{Format, Spec};
 use crate::editors::{FX_COUNT, GAIN_STEP_DB};
 use crate::output;
 use crate::panel::Rect;
 use crate::panel::hardware::{self, CARD_HEAD, card_title_y};
+use crate::panel::scroll_thumb;
 use crate::scale::Scale;
-use crate::{scroll_thumb, theme};
+use crate::theme;
+use crate::theme::Rgb;
 use ordrumbox_core::Track;
 use ordrumbox_core::num::{db_to_gain, gain_to_db};
 use ordrumbox_core::track::EQ_GAIN_DB_RANGE;

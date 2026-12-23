@@ -2,9 +2,9 @@
 //! views draw it alike: its light-to-dark gradient, and the small square of
 //! a repeat it makes (euclidean, retrigger).
 
-use crate::canvas::{Canvas, Rgb};
+use crate::canvas::Canvas;
 use crate::panel::Rect;
-use crate::theme::{self, Look};
+use crate::theme::{self, Look, Rgb};
 
 /// How much lighter the top of a note is than its colour, and how much darker the bottom.
 const NOTE_LIGHT: f64 = 0.18;

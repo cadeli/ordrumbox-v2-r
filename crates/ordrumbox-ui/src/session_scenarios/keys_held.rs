@@ -4,7 +4,7 @@
 
 use super::session;
 
-use crate::menu::Command;
+use crate::command::Command;
 use crate::panel::Id;
 use crate::scale::Scale;
 use crate::test_support::SIZE;

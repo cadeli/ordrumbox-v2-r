@@ -14,10 +14,10 @@ use super::Session;
 use super::session_header::command_buttons;
 use super::session_labels::style_label;
 use super::session_panel::PanelLayout;
+use crate::command::Command;
 use crate::control::Spec;
 use crate::editors;
 use crate::font;
-use crate::menu::Command;
 use crate::panel::{Id, Item, Kind};
 use crate::view::{self, GenerateControls};
 
@@ -107,7 +107,7 @@ fn key_spin(pattern: &Pattern) -> Kind {
 #[cfg(test)]
 mod tests {
     use super::super::session_song::tests::session;
-    use crate::menu::Command;
+    use crate::command::Command;
     use crate::panel::{self, Id};
     use crate::test_support::SIZE;
     use crate::test_support::click;

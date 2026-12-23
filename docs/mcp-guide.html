@@ -76,7 +76,8 @@ orDrumbox offers a set of <em>tools</em> — "list the patterns", "add notes", "
 chooses which ones to call to do what you asked.</p>
 <ul>
   <li>Every change appears <strong>at once</strong> in the orDrumbox window.</li>
-  <li>Every change is <strong>one step of Edit › Undo</strong> (<kbd>Ctrl</kbd>+<kbd>Z</kbd>): nothing the assistant does is final.</li>
+  <li>Every change to a pattern, a song or a synth preset is <strong>one step of Edit › Undo</strong> (<kbd>Ctrl</kbd>+<kbd>Z</kbd>). Changes to
+      the master, to the reverb and echo, and to kits are not in the undo history, and normalizing a kit or replacing a sample writes audio files.</li>
   <li>Every change is <strong>saved</strong> with your library, like your own edits.</li>
   <li>The link stays <strong>on your computer</strong>: orDrumbox only accepts connections from the same machine
       (<code>127.0.0.1</code>), with a secret token, kept in a file only your account can read.</li>
@@ -342,7 +343,7 @@ undo history. <code>redo</code> brings a change back.</p>
   <li><strong>Ask it to look first</strong>: "describe the pattern Funky" (it calls <code>loadPattern</code>) before
       "make it groovier". It then knows what is there.</li>
   <li><strong>Ask for explanations</strong>: "why does the hi-hat sometimes skip?" — it can read the settings and tell you.</li>
-  <li><strong>Be bold</strong>: everything is undoable, and you can always ask for a copy first ("duplicate Funky as Funky 2,
+  <li><strong>Be bold</strong>: edits of patterns and songs are undoable, and you can always ask for a copy first ("duplicate Funky as Funky 2,
       then work on the copy").</li>
 </ul>
 
@@ -370,7 +371,7 @@ undo history. <code>redo</code> brings a change back.</p>
     <td>The kit was changed in the window but could not be saved (the error names the file), or some samples could not
         be loaded. Check the file or the samples, then ask again.</td></tr>
 <tr><td>A value is not the one you asked for</td>
-    <td>It was out of range (tempo 20 to 300, at most 64 beats…): orDrumbox used the nearest allowed value and the answer says which.</td></tr>
+    <td>It was out of range (a tempo outside 20 to 300, for example): orDrumbox used the nearest allowed value and the answer says which.</td></tr>
 <tr><td>Undo does not bring back the master or a kit</td>
     <td>Changes to the master bus and to kits are saved with the settings, not in the undo history. Ask the assistant
         to set the old values back. Synth presets are part of the library: their changes are undone like the others.</td></tr>

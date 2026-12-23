@@ -3,14 +3,14 @@
 //! views as icons over their names, the new lines in colour.
 
 use super::{draw_key, fill_rounded, icons};
-use crate::canvas::{Canvas, Rgb, text_width};
+use crate::canvas::{Canvas, text_width};
+use crate::command::Command;
 use crate::font;
-use crate::menu::Command;
 use crate::panel::shapes::draw_label_in;
 use crate::panel::{Id, Item, Kind, Rect, ViewButton, transport_label};
 use crate::scale::Scale;
 use crate::theme::cartoon::{CYAN, GREEN, ORANGE, PINK, PURPLE, RED, VIOLET, YELLOW};
-use crate::theme::{self, WHITE};
+use crate::theme::{self, Rgb, WHITE};
 
 /// The side of a symbol, and the space between it and the label beside it (at scale 1).
 const SYMBOL: i32 = 8;

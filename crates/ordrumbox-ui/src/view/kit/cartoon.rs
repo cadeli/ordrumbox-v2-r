@@ -5,7 +5,7 @@
 use super::{KIT_ROW, KitLayout, KitView};
 use crate::canvas::Canvas;
 use crate::character::{Character, Mood, outline_width};
-use crate::panel::Rect;
+use crate::panel::{Rect, fill_rounded};
 use crate::scale::Scale;
 use crate::theme;
 
@@ -35,8 +35,8 @@ pub(super) fn draw_row(canvas: &mut Canvas, kit: &KitView, layout: &KitLayout, (
     let card = Rect::new(layout.left - 3 * s, y, right - layout.left + 5 * s, layout.row - t);
     let (radius, color) = (CARD_RADIUS * s, theme::track(i));
     let body = if i == kit.selected { card.inset(t) } else { card };
-    canvas.fill_rounded_gradient(card.x, card.y, card.w, card.h, (theme::ink(), theme::ink()), radius);
-    canvas.fill_rounded_gradient(body.x, body.y, body.w, body.h, (color, color), radius);
+    fill_rounded(canvas, card, theme::ink(), radius);
+    fill_rounded(canvas, body, color, radius);
     let half = f64::from(card.h) / 2.0 - f64::from(t);
     let center = (f64::from(layout.name_x) - f64::from(KIT_ROW * s) / 2.0 - f64::from(2 * t), card.exact_center().1);
     let character = Character::of(kit.instruments.get(i).copied().unwrap_or_default());

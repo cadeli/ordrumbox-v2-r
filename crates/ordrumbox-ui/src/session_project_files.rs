@@ -10,12 +10,10 @@ use ordrumbox_core::wording::count_label;
 use super::Session;
 use super::session_confirm::Pending;
 use super::session_overlay::Overlay;
-use crate::file_request::FileTarget;
+use crate::file_request::{Export, FileTarget};
 use crate::frame;
 use crate::menu_action::MenuAction;
-use crate::panel::Rect;
-use crate::panel::{Dropdown, Id};
-use crate::picker::Export;
+use crate::panel::{Dropdown, Id, Rect};
 use crate::store;
 use crate::view::NoticeButton;
 use ordrumbox_core::{Library, ProjectRecord};
@@ -281,10 +279,10 @@ impl OpenedProject {
 
 #[cfg(test)]
 mod tests {
-    use super::super::OverlayKey;
     use super::*;
-    use crate::menu::Command;
-    use crate::picker::Export;
+    use crate::command::Command;
+    use crate::file_request::Export;
+    use crate::overlay_key::OverlayKey;
     use crate::session::session_song::tests::{clips, session};
     use ordrumbox_core::json;
 
@@ -393,7 +391,7 @@ mod tests {
         std::fs::write(&path, record.to_json()).unwrap();
         s.commit_text(Id::ProjectName, "mine");
 
-        s.picked(crate::picker::Purpose::ImportSong, &FileTarget::Whole, path.clone());
+        s.picked(crate::file_request::Purpose::ImportSong, &FileTarget::Whole, path.clone());
         assert_eq!(s.message, "song \"s 2\" imported with 0 new patterns");
         let library = s.editor.library();
         assert_eq!(library.songs.iter().map(|song| song.name.as_str()).collect::<Vec<_>>(), ["s", "s 2"]);

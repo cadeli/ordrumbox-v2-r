@@ -15,8 +15,9 @@ use ordrumbox_engine::kit::edit::{put_kit, set_instruments_from_names};
 use ordrumbox_engine::kit::{Kit, KitSample};
 use ordrumbox_engine::wav;
 
-use super::{KitSet, file_name, free_imported_url, free_name, is_wav, taken_urls};
+use super::{KitSet, free_imported_url, free_name, taken_urls};
 use crate::store;
+use crate::store::is_wav;
 
 /// The file of a kit folder that holds the kit: its mapping, each sample's
 /// path the name of its file in the folder.
@@ -54,10 +55,10 @@ impl KitSet {
         if dir.join(KIT_FILE).is_file() {
             return self.import_kit_folder(dir);
         }
-        let entries = fs::read_dir(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+        let entries = fs::read_dir(dir).map_err(|e| store::failed_at(dir, e))?;
         let mut files = Vec::new();
         for entry in entries {
-            let path = entry.map_err(|e| format!("{}: {e}", dir.display()))?.path();
+            let path = entry.map_err(|e| store::failed_at(dir, e))?.path();
             if path.is_file() && is_wav(&path) {
                 files.push(path);
             }
@@ -66,13 +67,13 @@ impl KitSet {
             return Err(format!("{}: no WAV file in it", dir.display()));
         }
         files.sort();
-        let kit_name = file_name(dir);
+        let kit_name = store::shown_file_name(dir);
         // The kit of this name is replaced: its files may be written over, no other kit's.
         let mut taken = taken_urls(self.kits.iter().filter(|k| k.name != kit_name));
         let mut samples = Vec::new();
         let mut failed = Vec::new();
         for path in &files {
-            let url = free_imported_url(&mut taken, &kit_name, &file_name(path));
+            let url = free_imported_url(&mut taken, &kit_name, &store::shown_file_name(path));
             match self.import_file(path, &url) {
                 Ok(()) => samples.push(KitSample::from_file(&url)),
                 Err(e) => failed.push(e),
@@ -91,7 +92,7 @@ impl KitSet {
 
     /// A kit mapping file, replacing the kit of its name; its index.
     pub fn load_mapping(&mut self, path: &Path) -> Result<(usize, String), String> {
-        let text = fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+        let text = fs::read_to_string(path).map_err(|e| store::failed_at(path, e))?;
         let invalid = |why: String| format!("Invalid kit mapping: {}: {why}", path.display());
         let value = ordrumbox_core::json::parse(&text).map_err(|e| invalid(e.to_string()))?;
         let (kit, issues) = Kit::from_mapping_json(&value).map_err(invalid)?;
@@ -106,9 +107,8 @@ impl KitSet {
     /// decoded is left out, and said.
     fn import_kit_folder(&mut self, dir: &Path) -> Result<(usize, String), String> {
         let file = dir.join(KIT_FILE);
-        let text = fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
-        let value = ordrumbox_core::json::parse(&text).map_err(|e| format!("{}: {e}", file.display()))?;
-        let (mut kit, issues) = Kit::from_mapping_json(&value).map_err(|e| format!("{}: {e}", file.display()))?;
+        let value = store::load_json(&file)?;
+        let (mut kit, issues) = Kit::from_mapping_json(&value).map_err(|e| store::failed_at(&file, e))?;
         // The kit of this name is replaced: its files may be written over, no other kit's.
         let mut taken = taken_urls(self.kits.iter().filter(|k| k.name != kit.name));
         // The url of each file of the folder, and those copied.
@@ -197,7 +197,7 @@ impl KitSet {
                 Ok(()) => String::new(),
                 Err(left) => format!(" ({} left half written: {left})", dir.display()),
             };
-            return Err(format!("{}: {e}{cleaned}", dir.display()));
+            return Err(store::failed_at(dir, format!("{e}{cleaned}")));
         }
         Ok(format!("Exported kit \"{}\" with {} sample(s) to {}", kit.name, files.len(), dir.display()))
     }
@@ -210,16 +210,13 @@ impl KitSet {
     /// Kit `kit`'s mapping (no audio) to `path`.
     pub fn export_mapping(&self, kit: usize, path: &Path) -> Result<String, String> {
         let kit = self.kits.get(kit).ok_or("No kit selected")?;
-        store::write_atomic(path, kit.to_mapping_json().to_file_text())
-            .map_err(|e| format!("{}: {e}", path.display()))?;
+        store::write_atomic(path, kit.to_mapping_json().to_file_text()).map_err(|e| store::failed_at(path, e))?;
         Ok(format!("Saved kit \"{}\" to {}", kit.name, path.display()))
     }
-}
 
-impl KitSet {
     /// The bytes and the audio of WAV file `path`; an error names the file.
     fn decode(path: &Path) -> Result<(Vec<u8>, SampleBuffer), String> {
-        let name = file_name(path);
+        let name = store::shown_file_name(path);
         let bytes = fs::read(path).map_err(|e| format!("{name}: {e}"))?;
         let buffer = wav::decode(&bytes).map_err(|e| format!("{name}: Failed to decode WAV: {e}"))?;
         Ok((bytes, buffer))
@@ -238,7 +235,7 @@ impl KitSet {
     /// already there is a new sample, beside it. Without kit `kit`, a new
     /// kit named "imported" takes it.
     pub fn add_sample(&mut self, kit: usize, path: &Path) -> Result<(usize, String), String> {
-        let name = file_name(path);
+        let name = store::shown_file_name(path);
         let kit_name = self.kits.get(kit).map_or_else(|| "imported".to_owned(), |k| k.name.clone());
         let url = free_imported_url(&mut taken_urls(&self.kits), &kit_name, &name);
         self.import_file(path, &url)?;
@@ -258,7 +255,7 @@ impl KitSet {
         let (_, buffer) = Self::decode(path)?;
         self.store_audio(&url, &buffer)?;
         self.buffers.insert(url, Arc::new(buffer));
-        let name = file_name(path);
+        let name = store::shown_file_name(path);
         if let Some(kit_sample) = self.kits[kit].samples.get_mut(sample) {
             kit_sample.display_name.clone_from(&name);
         }

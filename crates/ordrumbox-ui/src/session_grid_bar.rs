@@ -5,8 +5,8 @@
 use super::Session;
 use super::session_chrome::GridHold;
 use super::session_types::WheelMode;
+use crate::panel::scroll_thumb::BarSpot;
 use crate::scale::Scale;
-use crate::scroll_thumb::BarSpot;
 use crate::view::BarHold;
 
 /// The beats a notch of Shift+wheel scrolls.

@@ -7,10 +7,10 @@ pub(super) mod frame;
 mod icons;
 
 use super::shapes::draw_label_in;
-use super::{Rect, TriggerLight};
-use crate::canvas::{Canvas, Rgb, fit};
+use super::{Rect, TriggerLight, fill_rounded};
+use crate::canvas::{Canvas, fit};
 use crate::scale::Scale;
-use crate::theme::{self, BLACK, WHITE};
+use crate::theme::{self, BLACK, Rgb, WHITE};
 
 /// The records that slide, and their label.
 const RECORD: Rgb = 0x001E_9BFF;
@@ -38,11 +38,6 @@ const BUBBLE_RADIUS: i32 = 10;
 /// A colour a step lighter, for what shines on it.
 fn shine(color: Rgb) -> Rgb {
     theme::mix(color, WHITE, 0.55)
-}
-
-/// `r` filled in `color`, its corners rounded by `radius`.
-fn fill_rounded(canvas: &mut Canvas, r: Rect, color: Rgb, radius: i32) {
-    canvas.fill_rounded_gradient(r.x, r.y, r.w, r.h, (color, color), radius);
 }
 
 /// A knob `size` pixels across: a white ring filled in `lit` up to `fraction`,

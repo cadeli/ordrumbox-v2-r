@@ -12,7 +12,7 @@ use ordrumbox_logic::editor::SongSettings;
 use super::Session;
 use super::session_song_zoom::ZOOM_STEP;
 use super::session_types::Workspace;
-use crate::menu::Command;
+use crate::command::Command;
 use crate::menu_action::LoopTarget;
 use crate::song_button::SongButton;
 
@@ -163,14 +163,15 @@ impl Session {
         self.song_edit_result(Ok(format!("row \"{name}\" {what}")));
     }
 
-    /// DUP: a copy of the song shown, selected; a song playing goes on in it.
+    /// DUP: a copy of the song shown, selected; a song playing goes on in it,
+    /// from the start of the measure it plays.
     pub(super) fn duplicate_song(&mut self) {
-        let playing = self.is_song_playing();
+        let playing = self.is_song_playing().then(|| self.playhead_measure());
         match self.editor.duplicate_song(None) {
             Ok(index) => {
                 self.song_panel.scroll_to_start();
-                if playing {
-                    self.playback.play_from(&self.editor, Mode::Song(index), self.song_start());
+                if let Some(measure) = playing {
+                    self.playback.play_from(&self.editor, Mode::Song(index), u64::from(measure));
                 }
                 let name = self.song().map(|song| song.name.clone()).unwrap_or_default();
                 self.song_edit_result(Ok(format!("song \"{name}\" added")));

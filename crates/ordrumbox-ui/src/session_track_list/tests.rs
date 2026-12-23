@@ -1,6 +1,6 @@
-use super::super::PlayMode;
 use super::*;
 use crate::panel::{Kind, find};
+use crate::play_mode::PlayMode;
 use crate::scale::Scale;
 use ordrumbox_core::{Library, json};
 use ordrumbox_engine::SynthPresets;

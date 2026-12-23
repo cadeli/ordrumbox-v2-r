@@ -5,12 +5,13 @@
 //! finding what is under the mouse both use it. The open drop-down list and the number entry
 //! are drawn over everything.
 
-use crate::canvas::{Canvas, Rgb, char_width, fit, text_width};
+use crate::canvas::{Canvas, char_width, fit, text_width};
 use crate::control::{Spec, Style};
 use crate::font;
 use crate::sample_overlay::Overlay;
 use crate::scale::Scale;
 use crate::theme;
+use crate::theme::Rgb;
 
 /// A text field's caret.
 const CARET: Rgb = theme::FOCUS;
@@ -187,6 +188,13 @@ impl Kind {
     #[must_use]
     pub fn labelled_value(spec: Spec, value: f64, label: &str, text: String, lfo: bool) -> Self {
         Self::Value { spec, value, label: Some(label.to_owned()), text, lfo }
+    }
+
+    /// A button named `label`, greyed out unless `is_on_offer`.
+    #[must_use]
+    pub fn button_on_offer(label: impl Into<String>, is_on_offer: bool) -> Self {
+        let label = label.into();
+        if is_on_offer { Self::Button { label, on: false } } else { Self::Disabled { label, style: Style::Stepper } }
     }
 
     /// A choice as a [`Kind::Spin`] showing its label.
@@ -378,6 +386,13 @@ fn knob_size(rect: Rect, scale: Scale) -> i32 {
     if rect.h >= 40 * scale { KNOB_SIZE * scale } else { (rect.h - 2 * scale).max(8 * scale) }
 }
 
+/// The first row of a window `shown` rows high, now from `first`, moved
+/// the least that brings row `at` in sight.
+#[must_use]
+pub fn in_sight(first: usize, at: usize, shown: usize) -> usize {
+    first.min(at).max((at + 1).saturating_sub(shown.max(1)))
+}
+
 /// Rectangle outline, `t` wide, inside `r`.
 pub fn stroke(canvas: &mut Canvas, r: Rect, t: i32, color: Rgb) {
     canvas.fill_rect(r.x, r.y, r.w, t, color);
@@ -386,16 +401,24 @@ pub fn stroke(canvas: &mut Canvas, r: Rect, t: i32, color: Rgb) {
     canvas.fill_rect(r.right() - t, r.y, t, r.h, color);
 }
 
+/// `r` filled in `color`, its corners rounded by `radius`.
+pub(crate) fn fill_rounded(canvas: &mut Canvas, r: Rect, color: Rgb, radius: i32) {
+    canvas.fill_rounded_gradient(r.x, r.y, r.w, r.h, (color, color), radius);
+}
+
 mod cartoon;
+mod controls;
 mod draw;
 pub(crate) mod dropdown;
 mod entry;
 pub(crate) mod hardware;
 mod id;
 mod rect;
+pub(crate) mod scroll_thumb;
 mod shapes;
 mod tabs;
 pub use cartoon::{draw_bubble, draw_speech};
+pub use controls::{BreedControl, MapControl, OrbitControl, SynthButton};
 pub use draw::draw;
 pub use dropdown::{Choices, Dropdown, MENU_MARK, SUBMENU_MARK, group_line};
 pub use entry::{Entry, Field, draw_field};
@@ -435,6 +458,13 @@ mod tests {
         assert_eq!(row_at(9, 10, 16), None);
         assert_eq!(row_at(10, 10, 16), Some(0));
         assert_eq!(row_at(26, 10, 16), Some(1));
+    }
+
+    #[test]
+    fn bringing_a_row_in_sight_moves_as_little_as_it_can() {
+        assert_eq!(in_sight(0, 2, 3), 0);
+        assert_eq!(in_sight(0, 5, 3), 3);
+        assert_eq!(in_sight(4, 1, 3), 1);
     }
 
     #[test]

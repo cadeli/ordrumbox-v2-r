@@ -9,7 +9,7 @@ use ordrumbox_core::json::Object;
 use crate::control::Style;
 use crate::panel::Kind;
 use crate::synth_cells::value_tip;
-use crate::synth_fields::knob_kind;
+use crate::synth_control::knob_kind;
 
 /// Each fader: its card, its key, its letter, its name.
 const FADERS: [(&str, &str, &str, &str); 18] = [

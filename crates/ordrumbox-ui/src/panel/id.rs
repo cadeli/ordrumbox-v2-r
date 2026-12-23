@@ -1,10 +1,9 @@
 //! What a widget of the editors is: its [`Id`], by which the session finds
 //! what a click or a key goes to, and the small choices an `Id` carries.
 
-use super::{EditorTab, GenerationTab, ViewButton};
-use crate::menu::Command;
-use crate::orbit_view::OrbitControl;
-use crate::session::PlayMode;
+use super::{BreedControl, EditorTab, GenerationTab, MapControl, OrbitControl, SynthButton, ViewButton};
+use crate::command::Command;
+use crate::play_mode::PlayMode;
 use crate::song_button::SongButton;
 use ordrumbox_core::Macro;
 use ordrumbox_core::Switch;
@@ -262,11 +261,11 @@ pub enum Id {
     SynthPresetMenu,
     /// The preset edited's tags (their entry).
     SynthTags,
-    SynthButton(crate::synth_bar::SynthButton),
+    SynthButton(SynthButton),
     /// A control of the family of the preset edited (`breed_view.rs`).
-    Breed(crate::breed_view::BreedControl),
+    Breed(BreedControl),
     /// A control of the map of the sounds a track could play (`sound_map.rs`).
-    SoundMap(crate::sound_map::MapControl),
+    SoundMap(MapControl),
     /// A card's power button: by the card's index in
     /// `ordrumbox_engine::synth_model::groups`.
     SynthPower(u8),

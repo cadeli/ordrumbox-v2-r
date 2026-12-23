@@ -29,38 +29,21 @@ use ordrumbox_engine::synth_model as model;
 use crate::frame;
 use crate::panel::{Item, Rect, Skin};
 use crate::synth_bar::{self, Bar};
-use crate::synth_cells::{KNOB_H, is_fader, push_head, push_row};
+use crate::synth_card::{Block, Card, Family, HEAD_H, PAD_X, PAD_Y, PLOT_GAP, PLOT_W, Plot, Source};
+use crate::synth_cells::{KNOB_H, push_head, push_row};
 use crate::synth_column::{COLUMN_GROUPS, column_block};
-use crate::synth_family::{Family, family_block};
+use crate::synth_family::family_block;
 use crate::synth_fields::{all_fields, field_cells};
 use crate::synth_filters::{MERGED_GROUP, filter_block};
 use crate::synth_fold;
 use crate::synth_matrix::MatrixList;
 use crate::synth_rows::{self, Size};
-use crate::synth_spread;
 
-/// The space inside a card around what it holds, across and down (at scale 1).
-pub(crate) const PAD_X: i32 = 6;
-pub(crate) const PAD_Y: i32 = 4;
 /// The space between two cards (at scale 1).
 const CARD_GAP: i32 = 8;
-/// The height of a card's head, the space under it included (at scale 1).
-pub(crate) const HEAD_H: i32 = 18;
-/// A plot's width left of its card's controls, and the space right of it (at scale 1).
-pub(crate) const PLOT_W: i32 = 120;
-pub(crate) const PLOT_GAP: i32 = 8;
 /// The height of the scope's plot, at least (at scale 1): its card is square, as
 /// tall as the oscillators' ([`sizes_of`]).
 const SCOPE_H: i32 = 60;
-
-/// A plot of a card.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Plot {
-    Scope,
-    Filter,
-    /// The curve of the main envelope (the note's volume).
-    Envelope,
-}
 
 /// The space above the preset bar, under the menu bar and the toolbar (at scale 1).
 const HEAD_TOP: i32 = 8;
@@ -117,31 +100,6 @@ impl SynthLayout {
     }
 }
 
-/// A card as built: its place, whether it is bypassed, its plot; `framed`:
-/// as tall as its row, with a border (an oscillator's strip is a band of the oscillators' card,
-/// shaded only when bypassed).
-#[derive(Debug, Clone, PartialEq)]
-pub struct Card {
-    pub(crate) group: String,
-    pub(crate) rect: Rect,
-    pub(crate) bypassed: bool,
-    pub(crate) plot: Option<(Plot, Rect)>,
-    pub(crate) framed: bool,
-}
-
-impl Card {
-    /// The framed card of `group`, `size` big at the block's corner, with
-    /// its `plot`, greyed out when the draft bypasses the group.
-    pub(crate) fn framed(draft: &Object, group: &str, size: (i32, i32), plot: Option<(Plot, Rect)>) -> Self {
-        let rect = Rect::new(0, 0, size.0, size.1);
-        Self { group: group.into(), rect, bypassed: is_bypassed(draft, group), plot, framed: true }
-    }
-
-    fn moved(self, x: i32, y: i32) -> Self {
-        Self { rect: self.rect.moved(x, y), plot: self.plot.map(|(plot, r)| (plot, r.moved(x, y))), ..self }
-    }
-}
-
 /// What the editor shows, as built: the panel items, the cards, the
 /// matrix's list, and the key of each card, in order (`synth_fold.rs`).
 #[derive(Debug, Default)]
@@ -150,63 +108,6 @@ pub struct Built {
     pub(crate) cards: Vec<Card>,
     pub(crate) matrix: Option<MatrixList>,
     pub(crate) folds: Vec<String>,
-}
-
-/// A card (or a family's card) built from (0, 0), before the rows place it.
-pub(crate) struct Block {
-    pub(crate) items: Vec<Item>,
-    pub(crate) size: (i32, i32),
-    pub(crate) cards: Vec<Card>,
-    pub(crate) matrix: Option<MatrixList>,
-    /// The top-left corner of its controls, spread when it is widened; none:
-    /// what reaches its right edge takes the width (the scope, the matrix).
-    pub(crate) controls: Option<(i32, i32)>,
-    /// Whether its faders, its plot and its bands grow down with it when
-    /// its row is taller than it (the filters' card).
-    pub(crate) grows_down: bool,
-}
-
-impl Block {
-    /// A block of one card, `items` on it, that neither has a matrix nor
-    /// spreads its controls or grows down.
-    pub(crate) fn of_card(items: Vec<Item>, card: Card) -> Self {
-        let size = (card.rect.w, card.rect.h);
-        Self { items, size, cards: vec![card], matrix: None, controls: None, grows_down: false }
-    }
-}
-
-impl Block {
-    /// The block made `w` × `h` (no smaller than it is): its frame, and what
-    /// reaches its right or bottom edge (a card's plot), grown with it, its
-    /// controls spread across the width. A family's bands and their plots
-    /// (unframed) grow across only: a strip keeps its height.
-    fn stretch(&mut self, w: i32, h: i32, s: Scale) {
-        let (old_w, old_h) = self.size;
-        let (dw, dh) = ((w - old_w).max(0), (h - old_h).max(0));
-        let grow = |r: Rect, framed: bool| {
-            let wide = r.right() >= old_w - PAD_X * s;
-            let tall = framed && r.bottom() >= old_h - PAD_Y * s;
-            Rect::new(r.x, r.y, r.w + if wide { dw } else { 0 }, r.h + if tall { dh } else { 0 })
-        };
-        for card in &mut self.cards {
-            card.rect = grow(card.rect, card.framed);
-            card.plot = card.plot.map(|(plot, r)| (plot, grow(r, card.framed)));
-        }
-        if let Some(origin) = self.controls {
-            synth_spread::spread(&mut self.items, origin, dw);
-        }
-        if self.grows_down {
-            let taller = |r: Rect| Rect::new(r.x, r.y, r.w, r.h + dh);
-            for item in self.items.iter_mut().filter(|item| is_fader(&item.kind)) {
-                item.rect = taller(item.rect);
-            }
-            for card in self.cards.iter_mut().filter(|card| !card.framed) {
-                card.rect = taller(card.rect);
-                card.plot = card.plot.map(|(plot, r)| (plot, taller(r)));
-            }
-        }
-        self.size = (old_w + dw, old_h + dh);
-    }
 }
 
 impl Built {
@@ -220,16 +121,6 @@ impl Built {
             self.matrix = Some(list.moved(x, y));
         }
     }
-}
-
-/// What a card is built from: the draft, its fields ([`all_fields`]), the
-/// scale, the LFOs' values now, the first line of the matrix shown.
-pub(crate) struct Source<'a, L: Fn(&str) -> Option<f64>> {
-    pub(crate) draft: &'a Object,
-    pub(crate) fields: &'a [String],
-    pub(crate) s: Scale,
-    pub(crate) lfo: &'a L,
-    matrix_first: usize,
 }
 
 /// The editor for `draft` (preset `current` of `presets`), its matrix
@@ -296,11 +187,6 @@ fn sizes_of(blocks: &[Block]) -> Vec<Size> {
         sizes[i].is_fixed = true;
     }
     sizes
-}
-
-/// Whether the card of `group` is bypassed.
-pub(crate) fn is_bypassed(draft: &Object, group: &str) -> bool {
-    model::has_power(group) && model::bypassed(draft, group)
 }
 
 /// The blocks of the `shown` groups (their index and key), in the order the

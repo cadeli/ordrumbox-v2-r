@@ -7,12 +7,13 @@
 use ordrumbox_core::num;
 use ordrumbox_dsp::{MasterSettings, gain_reduction};
 
-use crate::canvas::{Canvas, Rgb, text_width};
+use crate::canvas::{Canvas, text_width};
 use crate::control::{Format, Spec};
 use crate::font;
 use crate::panel::Rect;
 use crate::scale::Scale;
 use crate::theme;
+use crate::theme::Rgb;
 
 /// A master bus setting: its `settings.master` key, label, range, step and
 /// how its value shows ([`COMPRESSOR`], the master and filter controls).

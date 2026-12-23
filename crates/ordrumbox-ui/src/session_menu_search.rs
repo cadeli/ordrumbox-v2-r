@@ -3,8 +3,8 @@
 
 use super::Session;
 use super::session_overlay::Overlay;
-use super::session_types::OverlayKey;
 use crate::menu::search::{MenuSearch, Outcome, SearchLayout};
+use crate::overlay_key::OverlayKey;
 use crate::scale::Scale;
 
 impl Session {
@@ -50,7 +50,7 @@ impl Session {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::menu::Command;
+    use crate::command::Command;
     use crate::session::session_song::tests::session;
     use crate::test_support::SIZE;
 

@@ -13,8 +13,7 @@ use super::session_panel_keys::select_value_at;
 use super::session_perform_hold::{Holder, PerformControl};
 use crate::control::{Spec, Stride, Style};
 use crate::menu_action::ControlAction;
-use crate::panel::{self, Item, Kind};
-use crate::panel::{ChordControl, Dropdown, Id};
+use crate::panel::{self, ChordControl, Dropdown, Id, Item, Kind};
 use crate::ui_input::Button;
 use std::time::Instant;
 

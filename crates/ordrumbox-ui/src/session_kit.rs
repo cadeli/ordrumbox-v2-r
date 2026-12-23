@@ -19,10 +19,9 @@ use crate::editors::Choice;
 use crate::font;
 use crate::kits::KitSet;
 use crate::menu_action::InstrumentAction;
-use crate::panel::{Dropdown, Id, Item, Kind, Rect};
+use crate::panel::{Dropdown, Id, Item, Kind, MapControl, Rect};
 use crate::sample_overlay::{Overlay, Shape};
 use crate::scale::Scale;
-use crate::sound_map::MapControl;
 use crate::view::{KitLayout, KitView};
 use crate::{theme, view};
 

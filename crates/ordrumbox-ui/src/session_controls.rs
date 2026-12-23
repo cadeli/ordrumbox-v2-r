@@ -11,8 +11,8 @@ use ordrumbox_engine::{Control, ControlMap, Knob};
 
 use super::Session;
 use super::session_overlay::Overlay;
-use super::session_types::OverlayKey;
 use super::session_user_data::NO_USER_FOLDER;
+use crate::overlay_key::OverlayKey;
 use crate::scale::Scale;
 use crate::view::{Modal, ModalHit, Press};
 

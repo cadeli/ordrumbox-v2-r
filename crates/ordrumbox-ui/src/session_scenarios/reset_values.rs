@@ -10,7 +10,8 @@ use ordrumbox_logic::block::StepAt;
 use super::super::Session;
 use super::super::session_song::tests::type_entry;
 use crate::panel::{self, EditorTab, GenerationTab, Id, Kind};
-use crate::synth_fields::{all_fields, field_id};
+use crate::synth_control::field_id;
+use crate::synth_fields::all_fields;
 use crate::test_support::{SIZE, click};
 
 fn session(library: &str) -> Session {

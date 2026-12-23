@@ -7,10 +7,10 @@
 
 use crate::panel::{Item, Rect};
 use crate::scale::Scale;
+use crate::synth_card::{Block, Card, Family, HEAD_H, PAD_X, PAD_Y, PLOT_GAP, Plot, Source, is_bypassed};
 use crate::synth_cells::{ENVELOPE_H, QUIET_H, head_width, is_fader, push_head, push_row};
 use crate::synth_fields::field_cells;
 use crate::synth_strip::{self, STRIP_GAP, TITLE_W};
-use crate::synth_view::{Block, Card, HEAD_H, PAD_X, PAD_Y, PLOT_GAP, Plot, Source, is_bypassed};
 
 /// The width a curve takes right of its strip's controls, at least (at scale 1).
 const CURVE_MIN_W: i32 = 60;
@@ -24,79 +24,6 @@ type PlacedStrip<'a> = (&'a str, i32, i32);
 type Band<'a> = (i32, Vec<PlacedStrip<'a>>);
 /// A plot: what, its left and top, its width when it does not reach the card's edge.
 type PlotPlace = (Plot, i32, i32, Option<i32>);
-
-/// A family of groups drawn as strips of one card.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Family {
-    Oscillators,
-    Lfos,
-    Envelopes,
-}
-
-impl Family {
-    /// Every family, in no particular order (each card goes where its first strip's group is).
-    pub const ALL: [Self; 3] = [Self::Oscillators, Self::Lfos, Self::Envelopes];
-
-    /// The family `group` is a strip of, if any.
-    #[must_use]
-    pub fn of(group: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|family| family.groups().contains(&group))
-    }
-
-    /// The family whose card is named `name`, if any.
-    #[must_use]
-    pub fn from_name(name: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|family| family.name() == name)
-    }
-
-    /// The groups of the family, in the order of its strips.
-    #[must_use]
-    pub const fn groups(self) -> &'static [&'static str] {
-        match self {
-            Self::Oscillators => &["vco1", "vco2", "vco3"],
-            Self::Lfos => &["lfo", "lfo2"],
-            Self::Envelopes => &["envelope", "filterEnv", "modEnvelope"],
-        }
-    }
-
-    /// The name of the family's card, as [`Card::group`] holds it.
-    #[must_use]
-    pub const fn name(self) -> &'static str {
-        match self {
-            Self::Oscillators => "oscillators",
-            Self::Lfos => "lfos",
-            Self::Envelopes => "envelopes",
-        }
-    }
-
-    /// The name the family's folded card shows.
-    #[must_use]
-    pub const fn label(self) -> &'static str {
-        match self {
-            Self::Oscillators => "Oscillators",
-            Self::Lfos => "LFOs",
-            Self::Envelopes => "Envelopes",
-        }
-    }
-
-    /// The plot right of the first strip's controls: the main envelope's
-    /// curve right of the envelope's, before the others.
-    fn plot(self, first: bool) -> Option<Plot> {
-        match self {
-            Self::Envelopes => first.then_some(Plot::Envelope),
-            Self::Oscillators | Self::Lfos => None,
-        }
-    }
-
-    /// The height of a strip: a quiet row, its title on its left — or over
-    /// it, for the envelopes, which stand side by side.
-    fn strip_height(self, s: Scale) -> i32 {
-        match self {
-            Self::Envelopes => (HEAD_H + ENVELOPE_H) * s,
-            Self::Oscillators | Self::Lfos => QUIET_H * s,
-        }
-    }
-}
 
 /// The card of `family`: its `strips` (group, index of the groups) in bands one
 /// under the other — the envelopes share one, side by side, the main envelope's

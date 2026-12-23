@@ -12,12 +12,11 @@ use ordrumbox_logic::demo_catalog::{DemoItem, DemoStyle};
 
 use crate::canvas::{self, Canvas, fit, wrap_lines};
 use crate::font;
-use crate::panel::{self, Rect, Step};
+use crate::overlay_key::OverlayKey;
+use crate::panel::scroll_thumb;
+use crate::panel::{self, Rect, Step, in_sight};
 use crate::scale::Scale;
-use crate::scroll_thumb;
-use crate::session::OverlayKey;
 use crate::theme::{self, ACCENT, FOCUS};
-use crate::view::in_sight;
 
 /// Tiles the row shows at once (more scroll).
 const VISIBLE_TILES: usize = 4;
@@ -322,7 +321,7 @@ fn draw_tiles(canvas: &mut Canvas, browser: &DemoBrowser, styles: &[DemoStyle], 
         draw_tile(canvas, layout.tile_rect(slot), (index, style), index == browser.tile, layout);
     }
     let bar = layout.bar;
-    canvas.fill_rounded_gradient(bar.x, bar.y, bar.w, bar.h, (theme::cell(), theme::cell()), bar.h / 2);
+    panel::fill_rounded(canvas, bar, theme::cell(), bar.h / 2);
     let thumb = layout.thumb(browser.first_tile, count);
     let color = if count > VISIBLE_TILES { theme::text() } else { theme::disabled() };
     canvas.fill_rounded_gradient(thumb.x, thumb.y, thumb.w, thumb.h, (color, theme::muted()), bar.h / 2);

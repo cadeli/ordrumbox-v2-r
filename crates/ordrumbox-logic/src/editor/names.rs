@@ -72,7 +72,6 @@ pub(super) fn free_pattern_name_in(patterns: &[Pattern], base: &str) -> String {
     first_free(numbered(base), |name| is_pattern_name_taken(patterns, name, None))
 }
 
-/// `base`, else the first free `base 2`, `base 3`… among `tracks`.
 /// `name` as a track's name is kept ([`normalize_name`]); refused when empty.
 pub(super) fn track_name_given(name: &str) -> Result<String, String> {
     let name = normalize_name(name);
@@ -82,6 +81,7 @@ pub(super) fn track_name_given(name: &str) -> Result<String, String> {
     Ok(name)
 }
 
+/// `base`, else the first free `base 2`, `base 3`… among `tracks`.
 pub(super) fn free_track_name_from(tracks: &[Track], base: &str) -> String {
     first_free(numbered(base), |name| is_track_name_taken(tracks, name, None))
 }

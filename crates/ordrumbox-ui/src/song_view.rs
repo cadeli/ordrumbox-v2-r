@@ -8,19 +8,20 @@
 //! [`SongLayout`] places everything; drawing and mouse spot-testing both use it.
 
 use crate::edge::Edge;
+use crate::panel::scroll_thumb::{self, Axis};
 use crate::scale::Scale;
-use crate::scroll_thumb::{self, Axis};
 use ordrumbox_core::song::measures_for_pattern;
 use ordrumbox_core::{Pattern, Song, SongClip, Switch};
 
-use crate::canvas::{Canvas, Rgb, fit, text_width};
+use crate::canvas::{Canvas, fit, text_width};
 use crate::frame;
 use crate::panel::{MENU_MARK, Rect, row_at};
 use crate::theme;
+use crate::theme::Rgb;
 
 /// The grid geometry, in px per scale unit. The frozen column is wide
-/// enough for a 16-character pattern name (8 px a glyph), its 6 px margin and
-/// the row's mute and solo.
+/// enough for a pattern name of 19 characters (a cell of the font is 6 wide),
+/// its margin, the menu's mark and the row's mute and solo.
 pub const LABEL_WIDTH: i32 = 162;
 const ROW_HEIGHT: i32 = 22;
 const HEADER_HEIGHT: i32 = 18;

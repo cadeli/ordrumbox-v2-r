@@ -8,11 +8,13 @@ use ordrumbox_core::Switch;
 use super::Ui;
 use super::keys::{is_step, menu_letter, perform_key, shift_hint, shortcut};
 use super::piano::piano_key;
+use crate::command::Command;
 use crate::edge::Edge;
-use crate::menu::{self, Command};
+use crate::menu;
+use crate::overlay_key::OverlayKey;
 use crate::panel::Step;
 use crate::scale::Scale;
-use crate::session::{Holder, MainEditor, Move, OverlayKey, PanelKey, Session};
+use crate::session::{Holder, MainEditor, Move, PanelKey, Session};
 use crate::ui_input::{Key, KeyEvent, MACOS, Modifiers};
 
 /// Rows Page Up / Page Down move in the file picker.

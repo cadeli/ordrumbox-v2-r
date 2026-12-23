@@ -1,16 +1,15 @@
 //! Files out and back in: kits, synth presets and songs.
 
+use super::super::Session;
 use super::super::session_files::SYNTHS_FILE_NAME;
-use super::super::{OverlayKey, Session};
 use super::{RATE, demo_session, draw, run};
-use crate::file_request::FileKind;
-use crate::menu::Command;
-use crate::panel::Step;
-use crate::picker::Export;
+use crate::command::Command;
+use crate::file_request::{Export, FileKind};
+use crate::overlay_key::OverlayKey;
+use crate::panel::{Step, SynthButton};
 use crate::picker::Outcome;
 use crate::session::WavDrop;
 use crate::store;
-use crate::synth_bar::SynthButton;
 use crate::view::NoticeButton;
 use ordrumbox_core::{Library, json};
 use ordrumbox_dsp::SampleBuffer;

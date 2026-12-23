@@ -7,7 +7,7 @@ use ordrumbox_core::SoundChoice;
 use ordrumbox_engine::assign::synth_for;
 
 use super::{NO_PATTERN, Session};
-use crate::menu::Command;
+use crate::command::Command;
 
 impl Session {
     /// A sound assignment command, on the pattern shown, in the song panel

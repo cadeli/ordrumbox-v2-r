@@ -2,7 +2,8 @@
 
 use super::keys::*;
 use super::*;
-use crate::menu::{self, Command, MenuState};
+use crate::command::Command;
+use crate::menu::{self, MenuState};
 use crate::session::PerformControl;
 use crate::ui_input::{Key, KeyEvent, Modifiers};
 

@@ -7,8 +7,8 @@ use super::session_output::EXPORT_SEED;
 use super::session_overlay::Overlay;
 use super::session_user_data;
 use super::{NO_PATTERN, Session};
-use crate::file_request::{FileRequest, FileTarget};
-use crate::picker::{Export, Outcome, Picker, Purpose};
+use crate::file_request::{Export, FileRequest, FileTarget, Purpose};
+use crate::picker::{Outcome, Picker};
 use crate::store;
 use crate::view::NoticeButton;
 use ordrumbox_core::{Library, LoopVariation, Pattern, Rng};
@@ -22,7 +22,7 @@ use std::time::Instant;
 pub(super) const NOTHING_TO_EXPORT: &str = "nothing to export";
 
 /// Why a song's export is refused.
-const NO_SONG: &str = "no song in the library";
+pub(super) const NO_SONG: &str = "no song in the library";
 
 /// Why a WAV export is refused.
 pub(super) const NOTHING_TO_RENDER: &str = "nothing to render with (no samples loaded)";

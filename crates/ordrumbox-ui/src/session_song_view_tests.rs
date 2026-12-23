@@ -4,8 +4,9 @@
 use super::Session;
 use super::session_scenarios;
 use super::session_song::tests::{find_spot, session};
-use super::session_types::PlayMode;
-use crate::menu::{Command, Item};
+use crate::command::Command;
+use crate::menu::Item;
+use crate::play_mode::PlayMode;
 use crate::song_view::SongSpot;
 use crate::test_support::SIZE;
 use crate::ui_input::PointerShape;

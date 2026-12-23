@@ -321,10 +321,10 @@ fn master_items(settings: &MasterSettings, mixer: &MixerLayout, scale: Scale, it
 
 #[cfg(test)]
 mod tests {
-    use super::super::PlayMode;
     use super::*;
     use crate::editors::FX_COUNT;
     use crate::panel;
+    use crate::play_mode::PlayMode;
     use crate::test_support::{SIZE, click};
     use ordrumbox_core::Library;
 
@@ -564,7 +564,7 @@ mod tests {
     #[test]
     fn escape_and_f12_go_back_to_the_grid() {
         let mut s = mixer_session(1);
-        s.run(crate::menu::Command::Mixer);
+        s.run(crate::command::Command::Mixer);
         assert_eq!(s.workspace, Workspace::Grid);
         s.show_view(crate::panel::ViewButton::Mixer);
         assert!(s.mixer_open());

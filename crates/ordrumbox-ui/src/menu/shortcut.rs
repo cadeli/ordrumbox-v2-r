@@ -2,7 +2,7 @@
 //! the list of keys, and shown as the platform writes them.
 // audit: allow(function size): the table of keys, one line a command.
 
-use super::Command;
+use crate::command::Command;
 use crate::ui_input::MACOS;
 use ordrumbox_core::{Stutter, Trigger};
 use std::borrow::Cow;

@@ -122,14 +122,14 @@ fn name_of(device: &cpal::Device) -> Result<String, String> {
     device.description().map(|d| d.name().to_owned()).map_err(|e| format!("audio device name: {e}"))
 }
 
-/// The names of the output devices, for File > Audio output; a name that
+/// The names of the output devices, for Edit > Preferences; a name that
 /// cannot be read fails the list, since a device is chosen by its name.
 pub fn devices() -> Result<Vec<String>, String> {
     let devices = cpal::default_host().output_devices().map_err(|e| format!("audio devices: {e}"))?;
     devices.map(|device| name_of(&device)).collect()
 }
 
-/// Open the output device chosen in File > Audio output, else the default
+/// Open the output device chosen in Edit > Preferences, else the default
 /// one, and start rendering. A device chosen that is gone (unplugged) gives
 /// way to the default one, and the name shown says so. Its callback plays
 /// the notes of `midi`, follows its clock and sends to its output; `waker`

@@ -11,6 +11,7 @@ use ordrumbox_core::num::step_index;
 use ordrumbox_engine::Mode;
 
 use super::Session;
+use super::session_files::NO_SONG;
 use super::session_pattern_loop::PatternLoopDrag;
 use crate::menu_action::LoopTarget;
 
@@ -81,7 +82,7 @@ impl Session {
     pub fn toggle_play_song(&mut self) {
         // What plays stops, even with no song left.
         if self.editor.library().songs.is_empty() && !self.is_playing() {
-            self.message = "no song in the library".into();
+            self.message = NO_SONG.into();
             return;
         }
         let start = self.song_start();
@@ -233,7 +234,7 @@ impl Session {
     pub fn step_song(&mut self, delta: isize) {
         let count = self.editor.library().songs.len();
         if count == 0 {
-            self.message = "no song in the library".into();
+            self.message = NO_SONG.into();
             return;
         }
         let index = step_index(self.editor.selected_song(), delta, count);

@@ -7,9 +7,9 @@
 
 use crate::canvas::Canvas;
 use crate::editors::{self, Prop};
+use crate::note_lane::{LaneGeometry, notes_at};
 use crate::piano_roll::RollLayout;
 use crate::scale::Scale;
-use crate::view::{LaneGeometry, notes_at};
 use ordrumbox_logic::UndoStep;
 
 use super::Session;
@@ -173,11 +173,11 @@ impl Session {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::note_lane::MIN_LANE;
     use crate::panel::Id;
     use crate::piano_roll::RollSpot;
     use crate::test_support::{SIZE, choose, click};
     use crate::ui_input::Button;
-    use crate::view::MIN_LANE;
     use ordrumbox_core::Library;
 
     /// A pattern in the piano roll, two notes on its first step and one on its second.

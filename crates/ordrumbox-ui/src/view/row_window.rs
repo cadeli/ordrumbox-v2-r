@@ -1,6 +1,8 @@
 //! Which track rows the grid shows when they do not all fit: the first one,
 //! as the wheel, the grid's vertical bar and the cursor set it.
 
+use crate::panel::in_sight;
+
 /// The rows the grid shows, from `first`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct RowWindow {
@@ -36,23 +38,9 @@ impl RowWindow {
     }
 }
 
-/// The first row of a window `shown` rows high, now from `first`, moved
-/// the least that brings row `at` in sight.
-#[must_use]
-pub fn in_sight(first: usize, at: usize, shown: usize) -> usize {
-    first.min(at).max((at + 1).saturating_sub(shown.max(1)))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn bringing_a_row_in_sight_moves_as_little_as_it_can() {
-        assert_eq!(in_sight(0, 2, 3), 0);
-        assert_eq!(in_sight(0, 5, 3), 3);
-        assert_eq!(in_sight(4, 1, 3), 1);
-    }
 
     #[test]
     fn the_window_follows_a_cursor_that_moves_and_lets_a_scroll_stay() {

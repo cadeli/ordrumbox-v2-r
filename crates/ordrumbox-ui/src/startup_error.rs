@@ -28,7 +28,7 @@ pub fn report(message: &str) -> String {
 fn write(message: &str) -> Result<PathBuf, String> {
     let path = store::user_dir().ok_or("no user data folder")?.join(FILE_NAME);
     store::write_atomic(&path, format!("orDrumbox {}\n{message}\n", crate::version::BUILD))
-        .map_err(|e| format!("{}: {e}", path.display()))?;
+        .map_err(|e| store::failed_at(&path, e))?;
     Ok(path)
 }
 

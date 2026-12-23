@@ -19,10 +19,11 @@ use ordrumbox_logic::midi::{self, PPQN, smf};
 
 use super::Session;
 use super::session_playback::Playback;
-use super::session_types::{PlayMode, Workspace};
+use super::session_types::Workspace;
 use crate::canvas::Canvas;
 use crate::kits::KitSet;
 use crate::panel::ViewButton;
+use crate::play_mode::PlayMode;
 use crate::store;
 use crate::view::Spot;
 

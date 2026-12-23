@@ -3,8 +3,8 @@
 //! preset: no undo step, kept with the place the user left.
 
 use super::Session;
-use crate::panel::{Dropdown, Id};
-use crate::synth_bar::{BUTTONS, SynthButton};
+use crate::panel::{Dropdown, Id, SynthButton};
+use crate::synth_bar::BUTTONS;
 use crate::synth_fold;
 
 impl Session {

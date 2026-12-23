@@ -3,8 +3,9 @@
 //! mode switch chose.
 
 use super::Session;
-use super::session_types::{PlayMode, Workspace};
+use super::session_types::Workspace;
 use crate::panel::ViewButton;
+use crate::play_mode::PlayMode;
 use ordrumbox_core::ActiveClip;
 use ordrumbox_engine::Mode;
 

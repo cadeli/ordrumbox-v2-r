@@ -1,7 +1,7 @@
 use super::super::session_panel::PanelKey;
 use super::super::session_selection::NoteFocus;
 use super::*;
-use crate::menu::Command;
+use crate::command::Command;
 use ordrumbox_core::Library;
 use ordrumbox_core::instruments::catalog;
 

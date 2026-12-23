@@ -237,7 +237,7 @@ pub(super) fn warp(table: &SineTable, phase: f64, width: f64) -> f64 {
 /// moving by `dt` a sample. `width` is a square's share of the cycle high,
 /// a fold's drive, a warp's bend, a skew's share rising and a wavetable's position.
 ///
-/// The `match` runs for every sample: three oscillators of fourteen waves each
+/// The `match` runs for every sample: three oscillators of nineteen waves each
 /// are too many cases to give each its own loop, and the wave of a note never
 /// changes, so the branch is always the same one.
 #[inline]

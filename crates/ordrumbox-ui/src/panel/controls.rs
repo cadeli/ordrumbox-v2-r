@@ -1,0 +1,65 @@
+//! The controls of the views that are not panels of settings (the family of a
+//! preset, Orbit, the map of sounds, the synth editor's head), as an
+//! [`Id`](super::Id) names them.
+
+use super::Step;
+
+/// A control of the family.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum BreedControl {
+    /// The preset itself: heard.
+    Parent,
+    /// A child, by its place: heard under the mouse, the parent once clicked.
+    Child(u8),
+    /// How far the children go from their parent.
+    Strangeness,
+    /// The other parent.
+    Other,
+    /// No other parent.
+    NoOther,
+    /// Eight other children.
+    Again,
+    /// The preset kept under a name of its own.
+    Save,
+}
+
+/// A control of Orbit that is no setting of a track.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum OrbitControl {
+    /// The DJ in the middle: plays or stops.
+    Play,
+    /// The beats before, or after, those of the turn shown.
+    Turn(Step),
+}
+
+/// A control of the map.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum MapControl {
+    /// The map in the place of the kit's table, or back.
+    Toggle,
+    PreviousTrack,
+    NextTrack,
+    /// The sounds after those shown.
+    More,
+    /// A sound, by its place on the page: heard under the mouse, the track's once clicked.
+    Sound(u8),
+}
+
+/// A button of the synth editor's head: those of the preset bar, and the
+/// one that gives the preset to the track edited.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum SynthButton {
+    Delete,
+    New,
+    Duplicate,
+    Revert,
+    Tags,
+    Export,
+    Import,
+    /// Opens the list of the cards, to fold or unfold one.
+    Cards,
+    /// Shows the preset's children in the place of the cards, to breed a sound.
+    Breed,
+    /// Puts the track editor's track on the preset shown.
+    Use,
+}

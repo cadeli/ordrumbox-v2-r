@@ -9,7 +9,7 @@
 
 use ordrumbox_core::names::first_free;
 use std::collections::{HashMap, HashSet};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use ordrumbox_dsp::SampleBuffer;
@@ -70,14 +70,6 @@ fn free_imported_url(taken: &mut HashSet<String>, kit_name: &str, file_name: &st
 
 /// The folder of `samples/` that the imported files are copied to.
 const IMPORTED_DIR: &str = "imported";
-
-fn file_name(path: &Path) -> String {
-    path.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned())
-}
-
-pub(crate) fn is_wav(path: &Path) -> bool {
-    path.extension().is_some_and(|e| e.eq_ignore_ascii_case("wav"))
-}
 
 /// What normalizing a kit did.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -174,7 +166,7 @@ impl KitSet {
     fn store_bytes(&self, url: &str, bytes: &[u8]) -> Result<(), String> {
         let Some(dir) = &self.samples_dir else { return Err("no user data folder for samples".into()) };
         let path = store::sample_path(dir, url).ok_or_else(|| format!("{url}: not a sample path"))?;
-        store::write_atomic(&path, bytes).map_err(|e| format!("{}: {e}", path.display()))
+        store::write_atomic(&path, bytes).map_err(|e| store::failed_at(&path, e))
     }
 
     /// Kit `kit`, to edit its texts and samples (`kit::edit`).
@@ -209,14 +201,13 @@ impl KitSet {
         }
         Ok(Normalized { count, failure: None })
     }
-
-    // ─── Files ───────────────────────────────────────────────────────────────
 }
 
 #[cfg(test)]
 mod tests {
     use ordrumbox_engine::kit::edit::{SampleField, move_sample};
     use std::fs;
+    use std::path::Path;
 
     use super::import_export::KIT_FILE;
     use super::*;
@@ -381,7 +372,8 @@ mod tests {
         let out = dir.join("out").join("a");
         let message = kits.export_folder(0, &out).unwrap();
         assert_eq!(message, format!("Exported kit \"a\" with 2 sample(s) to {}", out.display()));
-        let mut files: Vec<String> = fs::read_dir(&out).unwrap().map(|e| file_name(&e.unwrap().path())).collect();
+        let mut files: Vec<String> =
+            fs::read_dir(&out).unwrap().map(|e| store::shown_file_name(&e.unwrap().path())).collect();
         files.sort();
         assert_eq!(files, ["2-k.wav", "k.wav", KIT_FILE]);
         let mapping = ordrumbox_core::json::parse(&fs::read_to_string(out.join(KIT_FILE)).unwrap()).unwrap();

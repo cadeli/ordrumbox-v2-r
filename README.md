@@ -88,6 +88,7 @@ Everything is saved on its own, in the user data folder: `%APPDATA%\orDrumbox` o
 | `exports/`, `backups/` | the first folder offered to exports; files moved aside by a reset or a restore |
 | `mcp.json` | the port and token of the AI client link |
 | `last-crash.txt` | the report of the last crash, to attach to an issue; it is never sent by itself |
+| `startup-error.txt` | why the app could not start, the last time it could not |
 | `ordrumbox.lock` | held while the app runs: a second one started warns, since both would write the same library |
 
 **File > Back up user data...** copies your work to a folder, and **File > Restore user data...** puts it back.

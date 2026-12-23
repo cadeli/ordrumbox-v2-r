@@ -2,9 +2,9 @@
 
 use super::super::Session;
 use super::{CALLBACK_FRAMES, LIBRARY, position, run, session};
-use crate::menu::Command;
+use crate::command::Command;
 use crate::panel::Step;
-use crate::session::session_types::PlayMode;
+use crate::play_mode::PlayMode;
 
 // ─── pause, rewind, loop, metronome, recording ─────────────────────────────
 
@@ -90,13 +90,15 @@ fn a_loop_between_measures_plays_only_its_steps() {
     s.set_song_loop(4, 24);
     s.toggle_play();
     let step_ticks = u64::from(ordrumbox_core::automation::STEP_TICKS);
-    let mut steps = std::collections::BTreeSet::new();
+    let mut steps = Vec::new();
     for _ in 0..(MEASURE_FRAMES * 4 / 1000) {
         run(&mut s, &mut audio, 1000);
-        steps.insert(s.playback.tick().expect("playing") / step_ticks);
+        steps.push(s.playback.tick().expect("playing") / step_ticks);
     }
-    assert!(steps.iter().all(|step| (0..24).contains(step)), "{steps:?}");
-    assert!(steps.contains(&23) && steps.contains(&4), "round the loop: {steps:?}");
+    // Play starts at the song's start: the loop is what follows its end.
+    let end = steps.iter().position(|&step| step == 23).expect("the loop's last step");
+    let looped: std::collections::BTreeSet<u64> = steps[end..].iter().copied().collect();
+    assert_eq!(looped, (4..24).collect(), "round the loop: {steps:?}");
 }
 
 #[test]
@@ -227,7 +229,7 @@ fn a_midi_note_is_recorded_on_the_track_that_key_plays_at_its_velocity() {
 
 #[test]
 fn the_preferences_keep_what_ok_applies_and_esc_leaves() {
-    use crate::session::OverlayKey;
+    use crate::overlay_key::OverlayKey;
     let (mut s, _audio) = session(LIBRARY);
     s.run(Command::Preferences);
     assert!(s.overlay_open());
@@ -253,7 +255,7 @@ fn the_preferences_keep_what_ok_applies_and_esc_leaves() {
 
 #[test]
 fn the_preferences_list_the_devices_and_ports_the_program_offers() {
-    use crate::session::OverlayKey;
+    use crate::overlay_key::OverlayKey;
     let (mut s, _audio) = session(LIBRARY);
     s.offer_devices(|| Ok(vec!["Speakers".into()]));
     s.offer_midi_inputs(|| Ok(vec!["Pad".into(), "Keys".into()]));
@@ -304,7 +306,7 @@ fn a_midi_note_on_the_pattern_channel_leaves_the_pattern_playing_for_the_chosen_
 
 #[test]
 fn quantize_takes_the_shift_off_the_notes_of_the_zone_or_track_and_undo_puts_it_back() {
-    use crate::session::OverlayKey;
+    use crate::overlay_key::OverlayKey;
     let (mut s, _audio) = session(
         r#"{"patterns":[{"name":"p","bpm":120,"tracks":[
             {"name":"KICK","notes":[{"step":1,"shiftSteps":0.3},{"beat":1,"shiftSteps":-0.4}]},
@@ -336,7 +338,7 @@ fn quantize_takes_the_shift_off_the_notes_of_the_zone_or_track_and_undo_puts_it_
 
 #[test]
 fn humanize_moves_the_cursor_track_within_its_ranges_and_undo_puts_it_back() {
-    use crate::session::OverlayKey;
+    use crate::overlay_key::OverlayKey;
     let (mut s, _audio) = session(
         r#"{"patterns":[{"name":"p","bpm":120,"tracks":[
             {"name":"KICK","notes":[{"velocity":0.8},{"beat":1,"velocity":0.5},{"beat":2,"velocity":1}]},

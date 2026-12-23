@@ -3,29 +3,15 @@
 //! height, in the grid's [`Layout`].
 
 use super::{Layout, VOLUME_WIDTH};
+use crate::note_lane::{LANE_LIST_HEIGHT, LaneGeometry, MIN_LANE};
 use crate::panel::Rect;
-use crate::view::LaneGeometry;
 
-/// Height of the lane's list box, per scale unit: the list keeps the foot
-/// of the bars, whatever their height.
-pub const LANE_LIST_HEIGHT: i32 = 14;
 /// Height of the line above the lane's list that names the track shown, per
 /// scale unit.
 pub(super) const LANE_NAME_HEIGHT: i32 = 12;
 /// The gap between the add-track button and the lane, and the height of the
 /// strip under the lane that sets its height, per scale unit.
 pub(super) const LANE_GAP: i32 = 8;
-/// The tallest the lane's bars get by themselves, per scale unit: they take
-/// the room the rows leave, up to this, and the rest stays empty under them
-/// (a drag of their bottom edge makes them taller, up to [`MAX_LANE_SET`]).
-pub const MAX_LANE: i32 = 128;
-/// The tallest the lane can be set to, per scale unit.
-pub const MAX_LANE_SET: i32 = 960;
-
-/// Height of the lane under the rows at its smallest, per scale unit: its bars
-/// stay tall enough to set a value with the mouse, and the track's name and
-/// the list box fit left of them.
-pub const MIN_LANE: i32 = 62;
 const _: () = assert!(MIN_LANE >= LANE_NAME_HEIGHT + LANE_LIST_HEIGHT, "the name and the list fit beside the bars");
 
 impl Layout {

@@ -283,15 +283,15 @@ fn fraction(x: f64) -> f64 {
     finite_or(x, 0.0).clamp(0.0, 1.0)
 }
 
-/// `x` as the strip plays it in the parameter `field` reads: `fallback` when
-/// not finite, kept within that parameter's range (`StripSettings::MIN`,
-/// `MAX`). A track's setting and its LFO's values both go through it.
 /// The volume of `track`'s strip, its mute aside: within the strip's range,
 /// the default's when it is not a number.
 pub(crate) fn unmuted_volume(track: &Track) -> f32 {
     guarded(track.volume, Track::default().volume, |s| s.volume)
 }
 
+/// `x` as the strip plays it in the parameter `field` reads: `fallback` when
+/// not finite, kept within that parameter's range (`StripSettings::MIN`,
+/// `MAX`). A track's setting and its LFO's values both go through it.
 fn guarded(x: f64, fallback: f64, field: fn(&StripSettings) -> f32) -> f32 {
     (finite_or(x, fallback) as f32).clamp(field(&StripSettings::MIN), field(&StripSettings::MAX))
 }

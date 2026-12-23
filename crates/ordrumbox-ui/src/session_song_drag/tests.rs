@@ -1,5 +1,5 @@
 use super::super::session_song::tests::{clips, find_spot, session};
-use crate::menu::Command;
+use crate::command::Command;
 use crate::menu_action::SongAction;
 use crate::song_view::{MeasureZoom, SongSpot};
 use crate::test_support::SIZE;

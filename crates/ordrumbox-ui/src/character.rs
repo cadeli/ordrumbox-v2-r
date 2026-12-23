@@ -1,8 +1,8 @@
 //! The characters of the cartoon look: a silhouette per kind of instrument,
 //! which its notes take in the grid, and the face it has beside its track.
 
-use crate::canvas::{Canvas, Rgb};
-use crate::theme::{self, WHITE};
+use crate::canvas::Canvas;
+use crate::theme::{self, Rgb, WHITE};
 use ordrumbox_core::drum_taxonomy::{InstrumentFamily, instrument_family};
 use ordrumbox_core::names::normalize_name;
 use std::f64::consts::{PI, TAU};

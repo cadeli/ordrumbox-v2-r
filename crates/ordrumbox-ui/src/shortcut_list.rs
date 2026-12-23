@@ -4,7 +4,8 @@
 //! them (Esc, Enter, Up/Down, Left/Right).
 // audit: allow(function size): the list of keys, one line a key.
 
-use crate::menu::{self, Command};
+use crate::command::Command;
+use crate::menu;
 use std::borrow::Cow;
 
 /// The width of the keys' column.
@@ -66,8 +67,8 @@ const LINES: &[Line] = &[
     ),
     Heading("PLAY", None),
     K(Written("M, S"), "mute / solo the track under the cursor"),
-    K(Written("1-9 / Shift+1-9"), "mute / solo track 1-9        Q-P  hear track 1-10 (any view)"),
-    K(Written(""), "(these two rows by their place; other keys as the layout marks them)"),
+    K(Written("1-9 / Shift+1-9"), "mute / solo track 1-9        Q-P  hear track 1-10"),
+    K(Written(""), "(in any view but the kit and synth editors; by their place on the keyboard)"),
     K(
         Of(&[C::PlayPattern, C::PlaySong]),
         "play or stop the pattern / the song (a song stops where it is: Space goes on)",

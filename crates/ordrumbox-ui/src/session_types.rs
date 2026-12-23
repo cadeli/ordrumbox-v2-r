@@ -1,6 +1,6 @@
 //! The small types the session's modules share: what the window shows, and the keys it reads.
 
-use crate::edge::Edge;
+use crate::overlay_key::OverlayKey;
 use crate::panel::Step;
 use crate::view::{ModalHit, Press};
 
@@ -63,31 +63,6 @@ impl Workspace {
         [Self::Grid, Self::Orbit, Self::PianoRoll, Self::Song, Self::Synth, Self::Mixer, Self::Stage];
 }
 
-/// What the mode switch chose, and Space plays: the selected pattern, in a
-/// loop, or the selected song. Only the mode buttons change it; the views
-/// leave it as it is.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum PlayMode {
-    Pattern,
-    Song,
-}
-
-impl PlayMode {
-    /// Both modes, in the order of the switch.
-    pub const ALL: [Self; 2] = [Self::Pattern, Self::Song];
-
-    /// Its label on the mode switch: what the window edits and plays. The
-    /// mode chosen is also the badge at the right end of the PLAY card's band:
-    /// what PLAY, Space, BPM and REC act on, whatever the view.
-    #[must_use]
-    pub const fn label(self) -> &'static str {
-        match self {
-            Self::Pattern => "PATT",
-            Self::Song => "SONG",
-        }
-    }
-}
-
 /// A direction (arrow key).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Move {
@@ -105,22 +80,6 @@ pub enum WheelMode {
     Plain,
     Zoom,
     Scroll,
-}
-
-/// Keys a panel over the window reads.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum OverlayKey {
-    Escape,
-    Enter,
-    /// Backspace: the parent folder.
-    Back,
-    Move(isize),
-    /// ← / →: the value of a setting, the one before or after.
-    Side(Step),
-    /// Home / End.
-    Edge(Edge),
-    /// A character typed.
-    Letter(char),
 }
 
 /// What a key or a click does in a modal of `settings` rows of controls,

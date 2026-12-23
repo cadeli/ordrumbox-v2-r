@@ -2,13 +2,14 @@
 
 use super::super::session_chrome::EditorPane;
 use super::super::session_overlay::Overlay;
-use super::super::{Move, OverlayKey, Session};
+use super::super::{Move, Session};
 use super::{CALLBACK_FRAMES, KIT_KEYS, WINDOW, demo_session, draw, run};
+use crate::command::Command;
 use crate::edge::Edge;
-use crate::menu::Command;
+use crate::file_request::Export;
+use crate::overlay_key::OverlayKey;
 use crate::panel;
 use crate::panel::{EditorTab, GenerationTab, Id, Kind, Rect, Step};
-use crate::picker::Export;
 use crate::session::WavDrop;
 use crate::ui_input::Button;
 use crate::view::Spot;
@@ -194,10 +195,15 @@ fn a_session_through_the_menus_draws_every_step() {
         assert!(exports.join(&name).is_file(), "{name} not written");
     }
     for export in all {
+        let path = exports.join(s.export_file_name(export).unwrap());
+        let written = std::fs::read(&path).unwrap();
+        std::fs::write(&path, "another file").unwrap();
         s.export_to(export, &s.export_target(export).unwrap(), &exports);
         assert!(s.overlay_open(), "{export:?} written over without asking");
+        s.overlay_key(OverlayKey::Side(Step::Next));
         s.overlay_key(OverlayKey::Enter);
         assert!(!s.overlay_open());
+        assert!(std::fs::read(&path).unwrap() == written, "{export:?} not written again");
     }
     // Export pattern as WAV: 4 loops chosen in its modal, then the folder;
     // the file is four times as long as one loop, and the count is kept.

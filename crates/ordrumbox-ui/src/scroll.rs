@@ -5,8 +5,8 @@
 
 use crate::canvas::Canvas;
 use crate::panel::Rect;
+use crate::panel::scroll_thumb::{self, Axis};
 use crate::scale::Scale;
-use crate::scroll_thumb::{self, Axis};
 use crate::theme;
 use crate::ui_input::PointerShape;
 

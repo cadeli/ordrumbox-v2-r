@@ -11,7 +11,7 @@ use ordrumbox_core::steps::TICK;
 use ordrumbox_core::{Stutter, Trigger};
 
 use super::Session;
-use crate::menu::Command;
+use crate::command::Command;
 use crate::panel::Id;
 
 /// A press shorter than this is a click: the trigger stays on once let go,

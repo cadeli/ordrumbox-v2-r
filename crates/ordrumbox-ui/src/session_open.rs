@@ -13,7 +13,7 @@ use super::session_selection::Selection;
 use super::session_synth_presets::Synths;
 use super::session_toast::Flash;
 use super::session_transport::Transport;
-use super::session_types::{PlayMode, Workspace};
+use super::session_types::Workspace;
 use super::{
     Session, session_mixer, session_output, session_roll, session_song, session_synth, session_synth_presets,
     session_update,
@@ -22,6 +22,7 @@ use crate::action_log::ActionLog;
 use crate::audio_output::{DEVICE_KEY, StartOutput, device_issue};
 use crate::editors::EditorState;
 use crate::kits::KitSet;
+use crate::play_mode::PlayMode;
 use crate::{assets, store};
 use ordrumbox_core::{Library, Scales, issues_line, json};
 use ordrumbox_engine::{SampleBank, SynthPresets};

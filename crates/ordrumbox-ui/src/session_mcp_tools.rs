@@ -14,7 +14,7 @@ use ordrumbox_logic::tools::{
 use super::Session;
 use super::session_files::{NOTHING_TO_EXPORT, WavSource};
 use super::session_mcp::{NO_AUDIO, Settings, exported, file_path, mcp_analyze, synth_settings};
-use crate::picker::Export;
+use crate::file_request::Export;
 use crate::{master, returns};
 use ordrumbox_core::steps::MAX_LOOP_COUNT;
 use ordrumbox_dsp::ReturnSettings;

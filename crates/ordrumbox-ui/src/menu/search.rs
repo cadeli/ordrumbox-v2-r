@@ -5,14 +5,14 @@
 //! The panel keeps one size and one place whatever is found.
 
 use super::draw::{LABEL_X, TEXT_PAD, bar_height, draw_command};
-use super::{Command, Item, Menu};
+use super::{Item, Menu};
 use crate::canvas::{Canvas, char_width, fit, text_width};
+use crate::command::Command;
 use crate::font;
-use crate::panel::{self, Rect};
+use crate::overlay_key::OverlayKey;
+use crate::panel::{self, Rect, in_sight};
 use crate::scale::Scale;
-use crate::session::OverlayKey;
 use crate::theme::{self, ACCENT};
-use crate::view::in_sight;
 
 /// The most characters a search takes.
 const MAX_QUERY_CHARS: usize = 60;

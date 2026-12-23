@@ -2,7 +2,7 @@ use ordrumbox_core::Library;
 
 use super::super::session_song::tests::session;
 use super::*;
-use crate::session::session_types::PlayMode;
+use crate::play_mode::PlayMode;
 use crate::test_support::factory_synths;
 
 const SONG: &str = r#"{"songs":[{"name":"s","clips":[{"pattern":"a","measureCount":1},

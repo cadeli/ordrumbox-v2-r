@@ -19,8 +19,9 @@ use super::Session;
 use super::session_chrome::GridHold;
 use crate::editors::{self, LANES, Prop};
 use crate::menu_action::LaneAction;
+use crate::note_lane::LaneGeometry;
 use crate::panel::{Dropdown, Id, Rect};
-use crate::view::{self, LaneGeometry};
+use crate::view;
 
 /// Where the lane of a track is: the grid's layout, the track's steps per
 /// beat and the lane's bars.
@@ -87,7 +88,7 @@ impl Session {
             LaneEdge::Top => scale.units(from - y),
             LaneEdge::Bottom => scale.units(y - from),
         };
-        let wanted = Some((height + moved).clamp(view::MIN_LANE, view::MAX_LANE_SET));
+        let wanted = Some((height + moved).clamp(crate::note_lane::MIN_LANE, crate::note_lane::MAX_LANE_SET));
         let changed = wanted != self.chrome.lane_height;
         self.chrome.lane_height = wanted;
         changed
@@ -437,7 +438,7 @@ mod tests {
         let (width, height, scale) = (SIZE.0, 3 * SIZE.1, SIZE.2);
         let layout = s.grid_layout((width, height, scale)).expect("the grid is shown");
         let lane = layout.lane_rect();
-        assert_eq!(lane.h, crate::view::MAX_LANE * scale, "no taller than its cap");
+        assert_eq!(lane.h, crate::note_lane::MAX_LANE * scale, "no taller than its cap");
         assert_eq!(lane.bottom(), layout.lane_list_rect().y + layout.lane_list_rect().h, "the list at its foot");
         let under = layout.add_track_rect().y + layout.add_track_rect().h;
         assert!(lane.y >= under && lane.y - under < 10 * scale, "just under the add-track button");
@@ -533,8 +534,8 @@ mod tests {
         assert!(s.grid_lane_resize_press(SIZE, x, after.lane_edge_rect().y + 1));
         s.grid_lane_resize_move(-5000);
         s.mouse_up();
-        assert_eq!(s.chrome.lane_height, Some(view::MIN_LANE));
-        assert!(s.grid_layout(SIZE).unwrap().lane_rect().h <= view::MIN_LANE * SIZE.2);
+        assert_eq!(s.chrome.lane_height, Some(crate::note_lane::MIN_LANE));
+        assert!(s.grid_layout(SIZE).unwrap().lane_rect().h <= crate::note_lane::MIN_LANE * SIZE.2);
         let (x, y) = bar(&s, 1, 0.5);
         assert!(s.grid_lane_menu(SIZE, x, y));
         choose(&mut s, 2);

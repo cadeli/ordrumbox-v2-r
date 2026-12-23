@@ -8,8 +8,8 @@ use ordrumbox_core::pattern_engine::{SpanResolver, played_steps};
 use ordrumbox_core::steps::absolute_step;
 use ordrumbox_core::{Note, Rng, Track};
 
-use crate::canvas::Rgb;
 use crate::theme;
+use crate::theme::Rgb;
 
 /// How much of the background a note of a loop's next turns takes over the colour they are drawn from.
 const LOOP_SHARE: f64 = 0.3;

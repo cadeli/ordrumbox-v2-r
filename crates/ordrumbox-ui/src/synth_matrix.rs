@@ -8,10 +8,10 @@ use ordrumbox_engine::synth_model as model;
 use ordrumbox_engine::synth_preset::{MATRIX_SOURCES, MATRIX_TARGET_OFF, MatrixField};
 
 use crate::control::{Format, Spec};
+use crate::panel::scroll_thumb;
 use crate::panel::{Item, Kind, Rect};
 use crate::scale::Scale;
-use crate::scroll_thumb;
-use crate::synth_fields::field_id;
+use crate::synth_control::field_id;
 
 /// Widths of a line's source and target lists and of its amount, scale units.
 const SOURCE_W: i32 = 62;
@@ -23,7 +23,6 @@ const LINE_H: i32 = 18;
 /// The height of a line's controls.
 const SLOT_H: i32 = 13;
 
-/// The spin of list field `path`: its options as (value, label), no target shown as "off".
 /// The sources named on their spin, to fit it: those whose code is not their name.
 const SOURCE_LABELS: [(&str, &str); 7] = [
     ("lfo1", "LFO1"),
@@ -35,6 +34,7 @@ const SOURCE_LABELS: [(&str, &str); 7] = [
     ("random", "Random"),
 ];
 
+/// The spin of list field `path`: its options as (value, label), no target shown as "off".
 fn spin(draft: &Object, path: &str, options: &[&str]) -> Kind {
     let label = |option: &str| {
         let named = SOURCE_LABELS.iter().find(|(code, _)| *code == option).map(|(_, label)| *label);

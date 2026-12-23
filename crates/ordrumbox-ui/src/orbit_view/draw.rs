@@ -9,13 +9,13 @@ use ordrumbox_core::{Pattern, Track};
 use ordrumbox_logic::block::{StepAt, Zone, note_units};
 
 use super::{NotePlace, OrbitLayout, RIM};
-use crate::canvas::{Canvas, Rgb, text_width};
+use crate::canvas::{Canvas, text_width};
 use crate::character::{Character, outline_width};
 use crate::font;
 use crate::image::{Face, FaceCache};
 use crate::note_look::note_gradient;
 use crate::panel::hardware::{self, LCD_TEXT};
-use crate::theme::{self, Look, WHITE};
+use crate::theme::{self, Look, Rgb, WHITE};
 use crate::track_list::LineState;
 use crate::view::{MuteSolo, note_color, repeats};
 

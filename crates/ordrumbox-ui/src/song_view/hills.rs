@@ -4,7 +4,7 @@
 
 use ordrumbox_core::song::energy::{ENERGY_MAX, written_energy};
 
-use super::draw::Page;
+use super::draw::{Page, clip_color};
 use super::*;
 use crate::character::{Mood, draw_eyes};
 use crate::theme::Look;
@@ -27,8 +27,6 @@ const OUTLINE_POINTS: i32 = 48;
 /// The radius of a hill's eyes, and the lowest hill that has room for them.
 const EYE_RADIUS: i32 = 4;
 const EYES_HEIGHT: i32 = 13;
-/// What a hill that does not play keeps of its colour.
-const SILENT_DIM: f64 = 0.35;
 
 /// The energy of a clip as it is shown: `as written`, `+30`, `-45`.
 #[must_use]
@@ -191,9 +189,7 @@ fn draw_hill(canvas: &mut Canvas, view: &SongView, layout: &SongLayout, hill: &H
     let row = view.rows.iter().position(|row| row.id == clip.pattern_id).unwrap_or(0);
     let is_pointed = view.hovered == Some(SongSpot::Hill(hill.clip));
     let is_silent = song.is_row_silent(&clip.pattern_id);
-    let color = theme::track(row);
-    let color = if is_pointed { theme::mix(color, theme::WHITE, 0.25) } else { color };
-    let color = if is_silent { theme::mix(theme::panel(), color, SILENT_DIM) } else { color };
+    let color = clip_color(row, is_pointed, is_silent);
     // A line of the ground, so that two hills side by side stay two; of ink for one selected.
     let edge = if view.selected_clips.contains(&hill.clip) { theme::text() } else { theme::bg() };
     canvas.fill_polygon(&hill.outline(f64::from(s.px())), 0.0, edge);

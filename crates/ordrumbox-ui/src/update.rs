@@ -209,7 +209,8 @@ fn fetch() -> Result<Answer, String> {
 pub enum CheckOrigin {
     /// Help > Check for updates: its outcome is always told.
     Help,
-    /// The start of the program, when one is due: only a newer release is told.
+    /// The start of the program, when one is due: only a newer release, or a
+    /// failure, is told.
     Startup,
 }
 

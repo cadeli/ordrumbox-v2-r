@@ -5,7 +5,7 @@ use std::ops::Range;
 
 use super::Layout;
 use crate::panel::Rect;
-use crate::scroll_thumb;
+use crate::panel::scroll_thumb;
 
 /// The width of the rows' bar, per scale unit.
 const BAR_WIDTH: i32 = 8;

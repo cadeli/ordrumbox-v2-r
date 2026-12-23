@@ -2,11 +2,12 @@
 //! green (grey while it is off), a mark at each end, and the end a press is
 //! near.
 
-use crate::canvas::{Canvas, Rgb};
+use crate::canvas::Canvas;
 use crate::edge::Edge;
 use crate::panel::Rect;
 use crate::scale::Scale;
 use crate::theme;
+use crate::theme::Rgb;
 
 /// How far (scale units) from an end of the loop a press still takes it.
 const END_GRAB: i32 = 4;

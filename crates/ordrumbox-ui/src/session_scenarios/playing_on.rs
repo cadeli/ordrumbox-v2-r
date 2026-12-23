@@ -5,10 +5,10 @@
 use super::super::Session;
 use super::super::session_transport::LoopSpan;
 use super::{BEAT_FRAMES, CALLBACK_FRAMES, KICKS, LIBRARY, LOOP_FRAMES, listen, playing_in_auto_mode, run, session};
-use crate::menu::Command;
+use crate::command::Command;
 use crate::menu_action::LoopTarget;
 use crate::panel::{Id, TriggerLight};
-use crate::session::session_types::PlayMode;
+use crate::play_mode::PlayMode;
 use ordrumbox_core::steps::TICK;
 use ordrumbox_core::{Library, Trigger, json};
 use ordrumbox_engine::AudioSide;
@@ -98,6 +98,20 @@ fn a_song_whose_loop_is_cleared_goes_on_from_the_measure_it_plays() {
     let before = measure(&s);
     run(&mut s, &mut audio, CALLBACK_FRAMES);
     assert!((measure(&s) - before).abs() < 0.05);
+}
+
+#[test]
+fn a_song_duplicated_while_it_plays_goes_on_from_its_measure() {
+    let (mut s, mut audio) = song_session(LIBRARY);
+    s.toggle_play();
+    run(&mut s, &mut audio, CALLBACK_FRAMES);
+    while (measure(&s) as u32) < 2 {
+        run(&mut s, &mut audio, CALLBACK_FRAMES);
+    }
+    s.duplicate_song();
+    run(&mut s, &mut audio, CALLBACK_FRAMES);
+    assert!(s.is_song_playing(), "the copy plays");
+    assert_eq!(measure(&s) as u32, 2, "not from the measure play started at");
 }
 
 #[test]

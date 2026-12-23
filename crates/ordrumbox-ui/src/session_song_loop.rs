@@ -160,8 +160,8 @@ mod tests {
     #[test]
     fn the_loop_commands_follow_the_mode_and_the_song_view_keeps_its_own() {
         use super::super::session_transport::{LoopSpan, NO_LOOP};
-        use super::super::session_types::PlayMode;
-        use crate::menu::Command;
+        use crate::command::Command;
+        use crate::play_mode::PlayMode;
         use crate::song_button::SongButton;
         use ordrumbox_core::steps::TICK;
 

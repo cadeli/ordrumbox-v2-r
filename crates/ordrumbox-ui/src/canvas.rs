@@ -8,12 +8,10 @@ use crate::font;
 use crate::image::{Image, Resampled};
 use crate::scale::Scale;
 use crate::theme;
+use crate::theme::{Rgb, per_channel};
 
 mod polygon;
 mod smooth;
-
-/// A pixel colour, `0x00RRGGBB` (the softbuffer format).
-pub type Rgb = u32;
 
 /// Which way a shape grows from its baseline, or points, on the screen.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -309,15 +307,6 @@ fn lerp(from: Rgb, to: Rgb, index: i32, last: i32) -> Rgb {
     let (index, last) = (index.max(0) as u32, last.max(1) as u32);
     let index = index.min(last);
     per_channel(from, to, |a, b| (a * (last - index) + b * index + last / 2) / last)
-}
-
-/// A colour made channel by channel (red, green, blue) by `channel` from
-/// those of `a` and `b`, each 0–255; the one rule of every colour mix.
-#[must_use]
-pub fn per_channel(a: Rgb, b: Rgb, channel: impl Fn(u32, u32) -> u32) -> Rgb {
-    [16, 8, 0]
-        .into_iter()
-        .fold(0, |rgb, shift| rgb | (channel((a >> shift) & 0xff, (b >> shift) & 0xff) & 0xff) << shift)
 }
 
 /// Every how many cells `cell_px` wide a ruler is numbered so that its

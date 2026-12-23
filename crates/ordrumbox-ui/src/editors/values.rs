@@ -236,7 +236,7 @@ pub fn note_tooltip(note: &Note, track_pitch: f64) -> String {
         ));
     }
     if note.retrigger_probability != 1.0 {
-        parts.push(format!("arpProb:{}", two_decimals(note.retrigger_probability)));
+        parts.push(format!("retrigProb:{}", two_decimals(note.retrigger_probability)));
     }
     if note.euclidean_pulses > 0 {
         parts.push(if note.euclidean_rotation != 0 {

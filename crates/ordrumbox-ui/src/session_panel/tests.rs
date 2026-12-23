@@ -1,8 +1,9 @@
-use super::super::{OverlayKey, PlayMode};
 use super::*;
 use crate::canvas::Canvas;
-use crate::menu::Command;
+use crate::command::Command;
+use crate::overlay_key::OverlayKey;
 use crate::panel::{self, GenerationTab, ViewButton};
+use crate::play_mode::PlayMode;
 use crate::track_state::TrackState;
 use crate::ui_input::Button;
 use ordrumbox_core::Macro;
@@ -222,7 +223,7 @@ fn the_mode_switch_goes_between_the_pattern_and_the_song() {
     assert!(!s.is_song_view_open());
     assert_eq!(lit(&s), [true, false]);
     // The views, the song panel included, leave the mode as it is.
-    s.run(crate::menu::Command::SongView);
+    s.run(crate::command::Command::SongView);
     assert!(s.is_song_view_open());
     assert_eq!(lit(&s), [true, false]);
     for view in [ViewButton::Grid, ViewButton::PianoRoll, ViewButton::Synth, ViewButton::Mixer, ViewButton::Song] {
@@ -253,7 +254,7 @@ fn the_song_view_button_shows_the_panel_without_choosing_the_mode() {
 
 #[test]
 fn the_track_and_note_buttons_fold_their_panels_from_every_view() {
-    use crate::menu::Command;
+    use crate::command::Command;
     let mut s = session();
     let c = view::header_controls(SIZE.0, Scale::ONE);
     let lit = |s: &Session| {
@@ -303,7 +304,7 @@ fn the_tempo_knob_is_the_songs_in_song_mode_else_the_sessions() {
     let mut s = session();
     let (x, y) = view::header_controls(SIZE.0, Scale::ONE).bpm.center();
     s.show_mode(PlayMode::Song);
-    s.run(crate::menu::Command::NewSong);
+    s.run(crate::command::Command::NewSong);
     *s.chrome.widgets.entry_mut().unwrap().text_mut().unwrap() = "verse".into();
     s.panel_key(SIZE, PanelKey::Enter, false, false);
     assert!(s.is_song_view_open());
@@ -311,7 +312,7 @@ fn the_tempo_knob_is_the_songs_in_song_mode_else_the_sessions() {
     assert!(s.wheel(SIZE, x, y, 2, false, false));
     assert_eq!((s.song().unwrap().bpm, s.editor.library().bpm), (song_bpm + 2.0, 100.0));
     // The grid in song mode: still the song's.
-    s.run(crate::menu::Command::SongView);
+    s.run(crate::command::Command::SongView);
     assert!(!s.is_song_view_open());
     assert!(s.wheel(SIZE, x, y, 1, false, false));
     assert_eq!((s.song().unwrap().bpm, s.editor.library().bpm), (song_bpm + 3.0, 100.0));

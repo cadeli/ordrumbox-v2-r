@@ -42,7 +42,7 @@ impl Session {
 
 #[cfg(test)]
 mod tests {
-    use crate::menu::Command;
+    use crate::command::Command;
     use crate::menu_action::SongAction;
     use crate::session::session_song::tests::{clips, session};
     use crate::song_button::SongButton;

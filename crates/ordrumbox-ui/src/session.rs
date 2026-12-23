@@ -44,6 +44,7 @@ use crate::action_log::ActionLog;
 use crate::editors::EditorState;
 use crate::image::FaceCache;
 use crate::kits::KitSet;
+use crate::play_mode::PlayMode;
 use crate::spectrum_bars::SpectrumBars;
 use crate::{mcp_link, menu};
 use session_automation_live::LiveAutomation;
@@ -320,7 +321,7 @@ pub(crate) use session_files::WavDrop;
 pub use session_open::LibrarySource;
 pub use session_panel::PanelKey;
 pub use session_perform_hold::{Holder, PerformControl};
-pub use session_types::{MainEditor, Move, OverlayKey, PlayMode, WheelMode, Workspace};
+pub use session_types::{MainEditor, Move, WheelMode, Workspace};
 
 /// The whole UI's state without a window: the library being edited and
 /// its history, the kits, the playback, the views' state, and what the
@@ -430,7 +431,7 @@ impl Session {
         true
     }
 
-    /// The program lists the sound devices with `devices`, for File > Audio output.
+    /// The program lists the sound devices with `devices`, for Edit > Preferences.
     pub fn offer_devices(&mut self, devices: crate::audio_output::NameList) {
         self.playback.offers_mut().set_devices(devices);
     }

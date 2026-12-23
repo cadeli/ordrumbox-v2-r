@@ -201,7 +201,7 @@ pub(super) fn beats_label(start_units: i64, end_units: i64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::menu::Command;
+    use crate::command::Command;
     use crate::session::session_selection::NoteFocus;
     use crate::ui::Ui;
     use crate::ui_input::{Button, Key, KeyEvent, Modifiers};

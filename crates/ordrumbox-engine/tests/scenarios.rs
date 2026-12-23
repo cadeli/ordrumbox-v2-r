@@ -13,19 +13,20 @@
     reason = "a test: a failed expectation fails the test"
 )]
 
-use std::path::Path;
 use std::sync::Arc;
 
-use ordrumbox_core::json::{self, Object, Value};
+use ordrumbox_core::json::{self};
 use ordrumbox_core::{Library, Rng, Scales};
 use ordrumbox_dsp::MasterSettings;
 use ordrumbox_dsp::SampleBuffer;
 use ordrumbox_engine::kit::{BankSample, KitSample};
 use ordrumbox_engine::offline::{self, EXPORT_RATE, RenderSetup};
-use ordrumbox_engine::{AudioSide, Controller, Mode, SampleBank, SynthPresets, TrackSound, wav};
-use ordrumbox_test_support::{correlation, demo_song_text, fixture_text, peak, rms};
+use ordrumbox_engine::{AudioSide, Controller, Mode, SampleBank, SynthPresets, TrackSound};
+use ordrumbox_test_support::{correlation, demo_song_text, peak, rms};
 
-const KEYS: [&str; 8] = ["KICK", "SNARE", "TOM", "CLAP", "COWBELL", "CHH", "OHH", "CRASH"];
+mod demo_kit;
+
+use demo_kit::{KEYS, drum_kit, kick, synths};
 
 fn library() -> Library {
     Library::from_json(&json::parse(&demo_song_text()).expect("parses")).0
@@ -34,36 +35,12 @@ fn library() -> Library {
 /// Kits `a` and `b`, each with every drum key of the demo: kick.wav in `a`,
 /// the same at half level in `b` (so the two kits sound different).
 fn bank() -> Arc<SampleBank> {
-    let bytes = std::fs::read(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/kick.wav")).expect("kick.wav");
-    let buffer = wav::decode(&bytes).expect("decodes");
+    let buffer = kick();
     let mut quieter = buffer.clone();
     quieter.channels_mut().0.iter_mut().for_each(|s| *s *= 0.5);
-    let mut samples = Vec::new();
-    for (kit, buffer) in [("a", &buffer), ("b", &quieter)] {
-        for key in KEYS {
-            samples.push(BankSample {
-                kit: kit.into(),
-                sample: KitSample {
-                    key: Some(key.into()),
-                    display_name: key.to_lowercase(),
-                    path: format!("{kit}/{key}.wav"),
-                    decay_ms: Some(5000.0),
-                    ..Default::default()
-                },
-                buffer: buffer.clone().into(),
-            });
-        }
-    }
+    let samples =
+        [("a", &buffer), ("b", &quieter)].into_iter().flat_map(|(kit, buffer)| drum_kit(kit, buffer)).collect();
     Arc::new(SampleBank::from_samples(samples))
-}
-
-/// The preset `BASS0` of `generated_sounds.json`.
-fn synths() -> SynthPresets {
-    let presets = json::parse(&fixture_text(env!("CARGO_MANIFEST_DIR"), "generated_sounds.json")).expect("parses");
-    let preset = presets.get("BASS0").cloned().expect("a preset");
-    let mut presets = Object::new();
-    presets.insert("BASS0", preset);
-    SynthPresets::from_json(&Value::Object(presets)).unwrap()
 }
 
 fn setup(seed: u64) -> RenderSetup {

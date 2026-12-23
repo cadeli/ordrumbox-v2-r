@@ -192,7 +192,7 @@ fn a_note_tooltip_says_its_pitch_on_the_track_transposed_and_its_settings() {
         pan: -0.333,
         ..Note::default()
     };
-    let busy_text = "prob:0.25  every:2  retrig:3  arp:[0,4,7]  arpProb:0.5  eucl:5@2  rate:12  pan:-0.33";
+    let busy_text = "prob:0.25  every:2  retrig:3  arp:[0,4,7]  retrigProb:0.5  eucl:5@2  rate:12  pan:-0.33";
     let rows: [(Note, [&str; 3]); 9] = [
         (Note::default(), ["C4  MIDI 60", "A#3  MIDI 58", "G4  MIDI 67"]),
         (

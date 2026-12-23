@@ -4,27 +4,8 @@
 
 use crate::control::Style;
 use crate::editors::Choice;
-use crate::panel::{Id, Item, Kind, Rect};
+use crate::panel::{Id, Item, Kind, Rect, SynthButton};
 use crate::scale::Scale;
-
-/// A button of the synth editor's head: those of the preset bar, and the
-/// one that gives the preset to the track edited.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum SynthButton {
-    Delete,
-    New,
-    Duplicate,
-    Revert,
-    Tags,
-    Export,
-    Import,
-    /// Opens the list of the cards, to fold or unfold one.
-    Cards,
-    /// Shows the preset's children in the place of the cards, to breed a sound.
-    Breed,
-    /// Puts the track editor's track on the preset shown.
-    Use,
-}
 
 /// The bar's buttons: id, label, width (scale units).
 pub const BUTTONS: [(SynthButton, &str, i32); 9] = [

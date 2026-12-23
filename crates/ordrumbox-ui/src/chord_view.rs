@@ -7,13 +7,13 @@ use ordrumbox_core::scales::OCTAVE;
 use ordrumbox_logic::chord_wheel::{DEGREE_COUNT, WheelChord};
 use ordrumbox_logic::composition::Voicing;
 
-use crate::canvas::{Canvas, Rgb, fit, text_width};
+use crate::canvas::{Canvas, fit, text_width};
 use crate::font;
 use crate::image::{Face, FaceCache};
 use crate::panel::Rect;
 use crate::panel::hardware::{self, LCD_TEXT};
 use crate::scale::Scale;
-use crate::theme::{self, Look};
+use crate::theme::{self, Look, Rgb};
 
 /// The part of the wheel's room its slices reach, that the one chosen does, and that the middle takes.
 const RIM: f64 = 0.92;

@@ -10,7 +10,7 @@ use crate::face_record::{FaceRecord, Member, NAME_H};
 use crate::font;
 use crate::image::{self, Face, FaceCache};
 use crate::panel::hardware::{self, LCD_TEXT};
-use crate::panel::{Id, Item, Kind, Rect, Skin};
+use crate::panel::{BreedControl, Id, Item, Kind, Rect, Skin};
 use crate::scale::Scale;
 use crate::theme;
 
@@ -22,25 +22,6 @@ pub const FACES: [&str; image::CREW_COUNT] =
     ["Beanie", "Rubber", "Duck", "Zapper", "Honey", "Croak", "Glass", "Fuzzball", "Moon"];
 /// What the list of the other parent shows when there is none.
 pub const NO_OTHER: &str = "nobody";
-
-/// A control of the family.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum BreedControl {
-    /// The preset itself: heard.
-    Parent,
-    /// A child, by its place: heard under the mouse, the parent once clicked.
-    Child(u8),
-    /// How far the children go from their parent.
-    Strangeness,
-    /// The other parent.
-    Other,
-    /// No other parent.
-    NoOther,
-    /// Eight other children.
-    Again,
-    /// The preset kept under a name of its own.
-    Save,
-}
 
 /// What the family shows.
 #[derive(Debug)]
@@ -164,16 +145,26 @@ impl FamilyLayout {
         };
         items.push(control(x, LIST_W * s, BreedControl::Other, list));
         x += LIST_W * s + gap / 2;
-        items.push(control(x, CONTROL_H * s, BreedControl::NoOther, button("x", family.other.is_some())));
+        items.push(control(
+            x,
+            CONTROL_H * s,
+            BreedControl::NoOther,
+            Kind::button_on_offer("x", family.other.is_some()),
+        ));
         // The buttons at the right end.
         let save_x = self.strip.right() - (PAD + SAVE_W) * s;
         items.push(control(
             save_x - gap - AGAIN_W * s,
             AGAIN_W * s,
             BreedControl::Again,
-            button("Eight new ones", true),
+            Kind::button_on_offer("Eight new ones", true),
         ));
-        items.push(control(save_x, SAVE_W * s, BreedControl::Save, button("Save this sound", family.can_save)));
+        items.push(control(
+            save_x,
+            SAVE_W * s,
+            BreedControl::Save,
+            Kind::button_on_offer("Save this sound", family.can_save),
+        ));
     }
 
     /// Paint the family under its controls.
@@ -228,15 +219,6 @@ const TITLE_LINE: i32 = font::SIZE + 3;
 pub const fn child_face(i: usize, parent_face: usize) -> usize {
     let face = i + 1;
     if face == parent_face { 0 } else { face }
-}
-
-/// A button named `label`, greyed out unless `is_on_offer`.
-fn button(label: &str, is_on_offer: bool) -> Kind {
-    if is_on_offer {
-        Kind::Button { label: label.to_owned(), on: false }
-    } else {
-        Kind::Disabled { label: label.to_owned(), style: crate::control::Style::Stepper }
-    }
 }
 
 fn as_f64((x, y): (i32, i32)) -> (f64, f64) {

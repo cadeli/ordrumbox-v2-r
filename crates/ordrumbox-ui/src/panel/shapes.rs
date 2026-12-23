@@ -3,9 +3,9 @@
 //! frame of a panel drawn over the window.
 
 use super::{Rect, cartoon};
-use crate::canvas::{Canvas, Direction, Rgb, fit, text_width};
+use crate::canvas::{Canvas, Direction, fit, text_width};
 use crate::scale::Scale;
-use crate::theme::{self, Look};
+use crate::theme::{self, Look, Rgb};
 
 /// `label` centred across `r` with its top at `y`, cut to the width of `r`.
 pub(super) fn draw_label_under(canvas: &mut Canvas, r: Rect, y: i32, label: &str, color: Rgb, s: Scale) {

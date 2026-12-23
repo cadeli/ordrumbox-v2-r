@@ -5,8 +5,8 @@
 use super::Session;
 use super::session_types::Workspace;
 use crate::edge::Edge;
+use crate::panel::scroll_thumb::Axis;
 use crate::scale::Scale;
-use crate::scroll_thumb::Axis;
 
 /// A notch of Ctrl+wheel: a measure this many times wider (or narrower).
 pub(super) const ZOOM_STEP: f64 = 1.25;

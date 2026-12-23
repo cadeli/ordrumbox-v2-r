@@ -2,8 +2,7 @@
 //! the sample selected when it opened, found again when it is answered.
 
 use super::Session;
-use crate::file_request::FileTarget;
-use crate::picker::{Export, Purpose};
+use crate::file_request::{Export, FileTarget, Purpose};
 
 impl Session {
     /// What `export` writes now: the pattern shown, the selected song or

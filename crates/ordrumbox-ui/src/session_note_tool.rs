@@ -11,8 +11,9 @@ use ordrumbox_logic::quantize::{Quantize, Scope};
 use super::Session;
 use super::session_labels::modal_help;
 use super::session_overlay::Overlay;
-use super::session_types::{OverlayKey, RowKey};
+use super::session_types::RowKey;
 use super::session_zone::zone_label;
+use crate::overlay_key::OverlayKey;
 use crate::scale::Scale;
 use crate::view::{Modal, Press};
 

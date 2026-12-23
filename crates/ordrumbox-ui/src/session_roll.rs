@@ -581,8 +581,8 @@ impl Session {
 
 #[cfg(test)]
 mod tests {
-    use super::super::OverlayKey;
     use super::*;
+    use crate::overlay_key::OverlayKey;
     use ordrumbox_core::Library;
 
     use crate::test_support::{SIZE, choose};

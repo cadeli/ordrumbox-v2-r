@@ -4,9 +4,9 @@
 use ordrumbox_core::scales::OCTAVE;
 
 use super::*;
+use crate::note_lane::{BarColor, LaneBars};
 use crate::note_look::{draw_ghost, note_gradient};
 use crate::theme::Look;
-use crate::view::{self, BarColor, LaneBars};
 use crate::{editors, font, zone_grips};
 
 /// Draw the piano roll; `title` names the track.
@@ -195,7 +195,7 @@ fn draw_note(canvas: &mut Canvas, view: &RollView, n: usize, r: Rect, s: Scale) 
     // A selected note is ringed: a white rounded shape, the note drawn inside it.
     let body = if selected {
         let ring = s.px();
-        canvas.fill_rounded_gradient(r.x, r.y, r.w, r.h, (theme::selection(), theme::selection()), radius);
+        crate::panel::fill_rounded(canvas, r, theme::selection(), radius);
         Rect::new(r.x + ring, r.y + ring, r.w - 2 * ring, r.h - 2 * ring)
     } else {
         r
@@ -231,10 +231,10 @@ fn draw_lane(canvas: &mut Canvas, view: &RollView, layout: &RollLayout) {
     let Some(prop) = editors::lane_prop(view.lane) else { return };
     let color = match theme::look() {
         Look::Flat => BarColor::Track(view.color),
-        Look::Cartoon => BarColor::Pitch,
+        Look::Cartoon => BarColor::PerNote(super::cartoon::note_color),
     };
     let bars = LaneBars { track: view.track, prop, selected: view.selected, color };
-    view::draw_lane(canvas, &layout.lane_geometry(view), Some(bars));
+    crate::note_lane::draw_lane(canvas, &layout.lane_geometry(view), Some(bars));
 }
 
 /// The name of the track the lane shows, under its list, in its colour.

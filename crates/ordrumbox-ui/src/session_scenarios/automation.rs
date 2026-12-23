@@ -4,10 +4,10 @@
 use super::super::Session;
 use super::super::session_chrome::Drag;
 use super::{LIBRARY, run, session};
+use crate::command::Command;
 use crate::control::Spec;
-use crate::menu::Command;
 use crate::panel::Id;
-use crate::session::session_types::PlayMode;
+use crate::play_mode::PlayMode;
 use crate::stage_view::StageSpot;
 use crate::test_support::SIZE;
 use crate::view::MuteSolo;

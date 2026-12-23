@@ -167,7 +167,7 @@ impl Session {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::menu::Command;
+    use crate::command::Command;
     use crate::store;
     use ordrumbox_core::Library;
 

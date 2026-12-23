@@ -169,6 +169,7 @@ noted in <code>location.json</code> in the default folder. <strong>Help › Abou
 <tr><td><code>backups/</code></td><td>Files moved aside by a factory reset or a restore.</td></tr>
 <tr><td><code>mcp.json</code></td><td>The port and token of the AI client link.</td></tr>
 <tr><td><code>crash.txt</code>, <code>last-crash.txt</code></td><td>The report of a crash, if there was one (<a href="#crash">section 21</a>).</td></tr>
+<tr><td><code>startup-error.txt</code></td><td>Why the app could not start, the last time it could not.</td></tr>
 </table>
 <p><code>synth_presets.json</code>, written by earlier versions, is now only read: a library saved before has no
 presets of its own and takes those. To start again from the starter library, use <strong>Help › Factory reset...</strong>
@@ -224,7 +225,7 @@ an empty part keeps its place.</p>
 <tr><th>Command</th><th>Shortcut</th><th>What it does</th></tr>
 <tr><td>View › Zoom in / Zoom out</td><td><kbd>Ctrl</kbd>+<kbd>=</kbd> / <kbd>Ctrl</kbd>+<kbd>-</kbd> (also the keypad's <kbd>+</kbd> <kbd>-</kbd> with <kbd>Ctrl</kbd>)</td><td>A quarter at a time: ×1, ×1.25, ×1.5… up to ×4.</td></tr>
 <tr><td>View › Actual size</td><td><kbd>Ctrl</kbd>+<kbd>0</kbd></td><td>Back to the display's scale (a display at 150 % shows at ×1.5) with the text size.</td></tr>
-<tr><td>Edit › Preferences › Text size</td><td></td><td><em>normal</em>, <em>large (+25%)</em> or <em>larger (+50%)</em>: the scale the UI starts from, above the display's; the zoom adds to it. The text is a pixel font drawn with the layout, so a bigger text makes every control bigger with it: no label is cut short.</td></tr>
+<tr><td>Edit › Preferences › Text size</td><td></td><td><em>normal</em>, <em>large (+25%)</em> or <em>larger (+50%)</em>: the scale the UI starts from, above the display's; the zoom adds to it. The text is drawn with the layout, in a pixel font when small and a smooth one when larger, so a bigger text makes every control bigger with it: no label is cut short.</td></tr>
 <tr><td>View › Zoom: fit to window</td><td></td><td>The biggest of these scales at which the window shows the whole layout.</td></tr>
 </table>
 <p>A window too small for its zoom gets scrollbars: drag them, click beside the thumb, or turn the wheel where
@@ -523,7 +524,7 @@ empty.</p>
 <tr><td rowspan="4"><strong>KIT</strong></td><td>Kit list</td><td>The kit the tracks draw their samples from. It is kept with the library and its projects (one undo step), and comes back at the next start and with a project loaded. A kit picked at random: <strong>Kit › Random kit</strong> (<kbd>Shift</kbd>+<kbd>G</kbd>).</td></tr>
 <tr><td><strong>SYNTH</strong></td><td>Every track on a synth sound (<kbd>Shift</kbd>+<kbd>H</kbd>).</td></tr>
 <tr><td><strong>ASSIGN</strong></td><td>Every track back on Auto sample: the kit's sample its instrument names (<kbd>Shift</kbd>+<kbd>J</kbd>).</td></tr>
-<tr><td><strong>RANDOM</strong></td><td>A random sample of the kit on every track (<kbd>Shift</kbd>+<kbd>K</kbd>).</td></tr>
+<tr><td><strong>RANDOM</strong></td><td>A random sample, of any kit, on every track (<kbd>Shift</kbd>+<kbd>K</kbd>).</td></tr>
 <tr><td><strong>VIEW</strong></td><td><strong>GRID</strong> <strong>ORBIT</strong> <strong>ROLL</strong> <strong>SYNTH</strong> <strong>MIX</strong> <strong>STAGE</strong> <strong>KIT</strong> <strong>SONG</strong> <strong>TRACK</strong> <strong>NOTE</strong></td><td>The main editor shown (lit), the song panel included; opening it does not change the mode. <strong>KIT</strong> toggles the kit editor. <strong>TRACK</strong> and <strong>NOTE</strong>, in the last column, show or fold the track editor and the note editor, lit while shown, in every view.</td></tr>
 <tr><td rowspan="2"><strong>YOUR TRIES</strong> (the live bar, right of LIVE)</td><td>Seven pictures</td><td>What the pattern was before and after each generation, by its first measure (<a href="#tries">your tries</a>). A click goes back to one; the one shown has a ring.</td></tr>
 <tr><td><strong>KEEP</strong></td><td>Keeps the pattern as it is among them, with a heart; lit, lets it go.</td></tr>
@@ -614,7 +615,6 @@ the middle one for the reverb, the right one for the delay.</p>
 <tr><th>Key</th><th>Action</th></tr>
 <tr><td>Arrows</td><td>Move the grid cursor.</td></tr>
 <tr><td><kbd>Enter</kbd></td><td>At the cursor: add a note or select the step's; delete it if it is selected.</td></tr>
-<tr><td><kbd>Shift</kbd>+<kbd>↑</kbd> <kbd>↓</kbd></td><td>Velocity of the selected note ±0.05.</td></tr>
 <tr><td><kbd>Alt</kbd>+<kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd></td><td>Nudge the selected note: one step in time, ±1 semitone of pitch.</td></tr>
 <tr><td><kbd>Shift</kbd>+arrows</td><td>Grow a zone from the cursor (<kbd>Ctrl</kbd>+click on a step takes it in; <kbd>Ctrl</kbd>+<kbd>A</kbd> selects the whole pattern).</td></tr>
 <tr><td><kbd>L</kbd></td><td>Accent the cursor step's notes, or take the accent off.</td></tr>
@@ -903,8 +903,8 @@ The note editor stays under it.</p>
 <table>
 <tr><th>Key</th><th>Action</th></tr>
 <tr><td>Arrows</td><td>Move the cursor (wrapping); the note there is selected.</td></tr>
-<tr><td><kbd>Shift</kbd>+<kbd>↑</kbd> <kbd>↓</kbd></td><td>Velocity of the selected note.</td></tr>
-<tr><td><kbd>Shift</kbd>+<kbd>←</kbd> <kbd>→</kbd></td><td>Pitch of the selected note.</td></tr>
+<tr><td><kbd>Shift</kbd>+<kbd>↑</kbd> <kbd>↓</kbd></td><td>Pitch of the selected note.</td></tr>
+<tr><td><kbd>Shift</kbd>+<kbd>←</kbd> <kbd>→</kbd></td><td>Move the selected note in time.</td></tr>
 <tr><td><kbd>Enter</kbd></td><td>Add, select or delete at the cursor.</td></tr>
 <tr><td><kbd>Delete</kbd></td><td>Delete the selected note.</td></tr>
 <tr><td><kbd>Esc</kbd></td><td>Clear the selection, then back to the grid.</td></tr>
@@ -1562,8 +1562,8 @@ two rows that play, read by their place: <kbd>1</kbd>–<kbd>9</kbd> (mute, <kbd
 <tr><td><kbd>[</kbd> <kbd>]</kbd></td><td>Previous / next pattern (<kbd>Shift</kbd>: song; also <kbd>Page Up</kbd> <kbd>Page Down</kbd>)</td></tr>
 <tr><td><kbd>-</kbd> <kbd>=</kbd></td><td>Tempo −1 / +1 (<kbd>Shift</kbd>: ×10), in every view</td></tr>
 <tr><td><kbd>,</kbd> <kbd>.</kbd></td><td>Previous / next kit</td></tr>
-<tr><td><kbd>1</kbd>–<kbd>9</kbd></td><td>Mute track 1–9 (<kbd>Shift</kbd>: solo), in every view</td></tr>
-<tr><td><kbd>Q</kbd>–<kbd>P</kbd></td><td>Hear track 1–10, in every view</td></tr>
+<tr><td><kbd>1</kbd>–<kbd>9</kbd></td><td>Mute track 1–9 (<kbd>Shift</kbd>: solo), in every view but the kit and synth editors, where these keys are the piano</td></tr>
+<tr><td><kbd>Q</kbd>–<kbd>P</kbd></td><td>Hear track 1–10, in every view but those two</td></tr>
 </table>
 
 <h3>Edit</h3>
@@ -1571,7 +1571,7 @@ two rows that play, read by their place: <kbd>1</kbd>–<kbd>9</kbd> (mute, <kbd
 <tr><th>Key</th><th>Action</th></tr>
 <tr><td>Arrows</td><td>Move the grid cursor</td></tr>
 <tr><td><kbd>Enter</kbd> / click</td><td>Add a note or select it; <kbd>Enter</kbd> on the selected note, or a double-click, deletes it</td></tr>
-<tr><td><kbd>Shift</kbd>+<kbd>↑</kbd><kbd>↓</kbd> / <kbd>←</kbd><kbd>→</kbd></td><td>Velocity ±0.05 / pitch ±1 of the selected note</td></tr>
+<tr><td><kbd>Shift</kbd>+arrows</td><td>In the grid, grow a zone from the cursor; in the piano roll, move the selected note: <kbd>↑</kbd><kbd>↓</kbd> its pitch, <kbd>←</kbd><kbd>→</kbd> in time</td></tr>
 <tr><td><kbd>L</kbd></td><td>Accent the cursor step, or take the accent off</td></tr>
 <tr><td><kbd>Delete</kbd></td><td>Delete the zone's notes, the selected note, or the cursor step's</td></tr>
 <tr><td><kbd>Esc</kbd></td><td>Deselect</td></tr>

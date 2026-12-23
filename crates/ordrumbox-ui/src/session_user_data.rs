@@ -9,8 +9,7 @@
 use super::session_confirm::Pending;
 use super::session_project_files::{IMPORT_LIBRARY, LOAD_STARTER};
 use super::{LibrarySource, Session, no_output};
-use crate::file_request::FileTarget;
-use crate::picker::Purpose;
+use crate::file_request::{FileTarget, Purpose};
 use crate::{assets, single_instance, store, user_data};
 use ordrumbox_core::Library;
 use ordrumbox_core::json::Object;
@@ -364,10 +363,10 @@ mod tests {
 
     use ordrumbox_test_support::scratch_dir;
 
-    use super::super::OverlayKey;
     use super::*;
-    use crate::menu::Command;
-    use crate::picker::Export;
+    use crate::command::Command;
+    use crate::file_request::Export;
+    use crate::overlay_key::OverlayKey;
 
     const MINE: &str = r#"{"patterns":[{"name":"mine","tracks":[{"name":"KICK","notes":[{}]}]}]}"#;
 

@@ -1,5 +1,5 @@
 use super::*;
-use crate::menu::Command;
+use crate::command::Command;
 use crate::panel::{self, Id};
 use crate::test_support::SIZE;
 use ordrumbox_core::Library;

@@ -9,7 +9,7 @@ use ordrumbox_engine::offline::{self, Stereo};
 use ordrumbox_engine::{Mode, wav};
 
 use super::Session;
-use super::session_files::{NOTHING_TO_EXPORT, NOTHING_TO_RENDER, check_render_size, on_pattern};
+use super::session_files::{NO_SONG, NOTHING_TO_EXPORT, NOTHING_TO_RENDER, check_render_size, on_pattern};
 use crate::store;
 
 /// The name of the stem of track `index` (from 0): its position, then its name.
@@ -33,7 +33,7 @@ impl Session {
         let stems = match mode {
             Mode::Song(index) => {
                 if library.songs.get(index).is_none() {
-                    return Err("no song in the library".into());
+                    return Err(NO_SONG.into());
                 }
                 offline::render_song_stems(library, index, setup)
             }

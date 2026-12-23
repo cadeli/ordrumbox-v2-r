@@ -285,15 +285,20 @@ fn songs_kits_and_playback_without_files_or_sound() {
     assert_eq!(call(&mut s, "getPlaybackState", "{}").unwrap().to_json(), r#"{"playing":false}"#);
     assert_eq!(call(&mut s, "auditionTrack", r#"{"patternName":"rock","trackName":"KICK"}"#), Err(NO_AUDIO.into()));
     // A session of the tests has no user data folder and no kit.
-    assert!(call(&mut s, "saveProject", "{}").is_err());
-    assert!(call(&mut s, "listSavedProjects", "{}").is_err());
-    assert!(call(&mut s, "openProject", "{}").is_err());
-    assert!(call(&mut s, "openProject", r#"{"filePath":"/no/such/song.odbox"}"#).is_err());
-    assert!(call(&mut s, "normalizeKit", "{}").is_err());
-    assert!(call(&mut s, "exportKitMapping", r#"{"kit":"808"}"#).is_err());
-    assert!(call(&mut s, "importKitFolder", r#"{"folderPath":"/no/such/folder"}"#).is_err());
-    assert!(call(&mut s, "assignSounds", r#"{"patternName":"rock","sounds":"random"}"#).is_err());
-    assert!(call(&mut s, "assignSounds", r#"{"patternName":"rock","sounds":"synth"}"#).is_err());
+    for (tool, args, refusal) in [
+        ("saveProject", "{}", "no user data folder"),
+        ("listSavedProjects", "{}", "no user data folder"),
+        ("openProject", "{}", "Give name or filePath"),
+        ("openProject", r#"{"filePath":"/no/such/song.odbox"}"#, "/no/such/song.odbox: "),
+        ("normalizeKit", "{}", "No kit loaded"),
+        ("exportKitMapping", r#"{"kit":"808"}"#, "No kit named \"808\""),
+        ("importKitFolder", r#"{"folderPath":"/no/such/folder"}"#, "/no/such/folder: "),
+        ("assignSounds", r#"{"patternName":"rock","sounds":"random"}"#, "No sample in the kits"),
+        ("assignSounds", r#"{"patternName":"rock","sounds":"synth"}"#, "No synth preset"),
+    ] {
+        let answer = call(&mut s, tool, args);
+        assert!(answer.as_ref().is_err_and(|e| e.starts_with(refusal)), "{tool} {args}: {answer:?}");
+    }
     let kit = call(&mut s, "assignSounds", r#"{"patternName":"rock","sounds":"kit"}"#).unwrap();
     assert_eq!(get(&kit, &["tracks"]).to_json(), r#"[{"trackName":"KICK","sound":"kit"}]"#);
     assert_eq!(s.editor.history().undo_len(), 0);
@@ -310,6 +315,19 @@ fn a_song_file_is_loaded_by_path() {
     let loaded = s.mcp_call("openProject", &args).unwrap();
     assert_eq!(get(&loaded, &["patterns"]).as_f64(), Some(2.0));
     assert_eq!(s.editor.library().patterns.len(), 2);
+}
+
+#[test]
+fn every_tool_of_the_catalog_is_known() {
+    let tools = crate::mcp::tools();
+    let names: Vec<&str> = tools.as_array().unwrap().iter().filter_map(|tool| tool.get("name")?.as_str()).collect();
+    assert!(!names.is_empty());
+    for name in names {
+        // Without arguments, on a session of its own: many refuse, none is unknown.
+        if let Err(e) = call(&mut session(), name, "{}") {
+            assert!(!e.starts_with("Unknown tool"), "{e}");
+        }
+    }
 }
 
 /// The sample rate of the tests' sounds (a u16 widens to both rates' types).

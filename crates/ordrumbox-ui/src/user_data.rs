@@ -24,7 +24,7 @@ const BACKUP_PREFIX: &str = "orDrumbox-backup-";
 
 /// Folder `dir` made, when the app has written nothing to it yet.
 pub fn make(dir: &Path) -> Result<(), String> {
-    fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))
+    fs::create_dir_all(dir).map_err(|e| store::failed_at(dir, e))
 }
 
 /// The user's files found in `dir`, by name (a folder's ends in `/`).
@@ -119,7 +119,7 @@ fn resolved(path: &Path) -> io::Result<PathBuf> {
         match existing.canonicalize() {
             Ok(found) => return Ok(missing.iter().rev().fold(found, |path, part| path.join(part))),
             Err(e) if e.kind() == io::ErrorKind::NotFound => {}
-            Err(e) => return Err(io::Error::new(e.kind(), format!("{}: {e}", existing.display()))),
+            Err(e) => return Err(io::Error::new(e.kind(), store::failed_at(existing, e))),
         }
         let (Some(parent), Some(name)) = (existing.parent(), existing.file_name()) else {
             return Ok(path.to_path_buf());
@@ -179,7 +179,7 @@ pub fn move_aside(dir: &Path, stamp: &str, why: &str) -> io::Result<Option<Moved
         // Inside the same folder: a rename, never a copy.
         if let Err(e) = fs::rename(dir.join(name), folder.join(name)) {
             let undone = move_back(dir, &folder, &names[..moved]);
-            return Err(io::Error::new(e.kind(), format!("{}: {e}{undone}", dir.join(name).display())));
+            return Err(io::Error::new(e.kind(), store::failed_at(&dir.join(name), format!("{e}{undone}"))));
         }
     }
     Ok(Some(MovedAside { folder, names }))
@@ -227,7 +227,7 @@ pub fn restore(backup: &Path, dir: &Path, stamp: &str) -> Result<Restored, Strin
             folder.display()
         ));
     }
-    let aside = move_aside(dir, stamp, "before-restore").map_err(|e| format!("{}: {e}", dir.display()))?;
+    let aside = move_aside(dir, stamp, "before-restore").map_err(|e| store::failed_at(dir, e))?;
     let names = copy_files(backup, dir).map_err(|e| match &aside {
         Some(aside) => format!("{e}{}", move_back(dir, &aside.folder, &aside.names)),
         None => e.to_string(),

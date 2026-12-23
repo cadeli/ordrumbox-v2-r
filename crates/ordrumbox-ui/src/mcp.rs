@@ -43,7 +43,9 @@ impl ErrorCode {
 
 /// What the client is told about the server at `initialize`.
 const INSTRUCTIONS: &str = "Controls the orDrumbox window running on this computer: every edit is \
-shown at once, is one step of Edit > Undo, and is saved with the library. Patterns are named by \
+shown at once and saved. An edit of the library (patterns, songs, synth presets) is one step of \
+Edit > Undo; setMaster, setReturns and the kit tools are not undone, and normalizeKit and \
+replaceKitSample write audio files: ask the user first. Patterns are named by \
 their name (any case) and hold tracks named by their instrument (KICK, SNARE, CHH...: \
 listAllInstrumentsNames); a note's place is an absolute step, beat * stepsPerBeat + step. \
 Write patterns yourself, note by note (addNotesToPattern, updateTrack). orDrumbox's automatic \

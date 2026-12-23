@@ -14,14 +14,15 @@ use ordrumbox_core::pattern_engine::played_steps;
 use ordrumbox_core::steps::{absolute_step, beat_ticks};
 use ordrumbox_core::{Note, Track};
 
-use crate::canvas::{Canvas, Rgb, fit, text_width};
+use crate::canvas::{Canvas, fit, text_width};
 use crate::edge::Edge;
+use crate::note_lane::{LANE_LIST_HEIGHT, LaneGeometry, MAX_LANE_SET, MIN_LANE};
+use crate::panel::scroll_thumb;
 use crate::panel::{Rect, stroke};
 use crate::pattern_ruler::{PatternRuler, RulerMarks};
 use crate::scale::Scale;
-use crate::theme::{ZONE, ZONE_OPACITY};
-use crate::view::{LANE_LIST_HEIGHT, LaneGeometry, MAX_LANE_SET, MIN_LANE};
-use crate::{frame, scroll_thumb, theme};
+use crate::theme::{Rgb, ZONE, ZONE_OPACITY};
+use crate::{frame, theme};
 
 mod cartoon;
 mod draw;

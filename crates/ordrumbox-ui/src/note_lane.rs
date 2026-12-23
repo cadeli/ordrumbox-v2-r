@@ -2,21 +2,36 @@
 //! (`editors::LANES`), a bar per note of each step, side by side when several
 //! notes share a step. Where its steps are, and how they are drawn.
 
-use crate::canvas::{Canvas, Rgb};
+use crate::canvas::Canvas;
 use crate::editors::{self, Prop};
-use crate::panel::{Rect, step_under};
+use crate::panel::{Rect, fill_rounded, step_under};
 use crate::scale::Scale;
-use crate::theme::Look;
-use crate::{piano_roll, theme};
-use ordrumbox_core::Track;
+use crate::theme::{self, Look, Rgb};
 use ordrumbox_core::steps::absolute_step;
+use ordrumbox_core::{Note, Track};
+
+/// Height of the lane's list box, per scale unit: the list keeps the foot
+/// of the bars, whatever their height.
+pub const LANE_LIST_HEIGHT: i32 = 14;
+/// The tallest the lane's bars get by themselves, per scale unit: they take
+/// the room the rows leave, up to this, and the rest stays empty under them
+/// (a drag of their bottom edge makes them taller, up to [`MAX_LANE_SET`]).
+pub const MAX_LANE: i32 = 128;
+/// The tallest the lane can be set to, per scale unit.
+pub const MAX_LANE_SET: i32 = 960;
+
+/// Height of the lane under the rows at its smallest, per scale unit: its bars
+/// stay tall enough to set a value with the mouse, and the track's name and
+/// the list box fit left of them.
+pub const MIN_LANE: i32 = 62;
 
 /// Where the lane's bars are and which step each column is.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct LaneGeometry {
     /// The bars' area, under the grid or the piano roll's scroll bar.
     pub(crate) bars: Rect,
-    /// The strip above the bars whose drag sets their height.
+    /// The strip whose drag sets the bars' height: above them in the piano
+    /// roll, below them in the grid.
     pub(crate) edge: Rect,
     /// The absolute step at the left edge of the bars.
     pub(crate) first_step: i64,
@@ -122,15 +137,15 @@ pub(crate) struct LaneBars<'a> {
 pub(crate) enum BarColor {
     /// All in their track's colour.
     Track(Rgb),
-    /// Each in its pitch's, as the piano roll's notes in the cartoon look.
-    Pitch,
+    /// Each in its own, as the piano roll's notes in the cartoon look.
+    PerNote(fn(&Note, &Track) -> Rgb),
 }
 
 impl BarColor {
     fn of(self, track: &Track, note: usize) -> Rgb {
         match self {
             Self::Track(color) => color,
-            Self::Pitch => theme::cartoon::pitch(piano_roll::note_midi(&track.notes[note], track)),
+            Self::PerNote(color) => color(&track.notes[note], track),
         }
     }
 }
@@ -188,10 +203,10 @@ pub(crate) fn draw_lane(canvas: &mut Canvas, geometry: &LaneGeometry, bars: Opti
 fn draw_cartoon_bar(canvas: &mut Canvas, bar: Rect, color: Rgb, is_selected: bool, gap: i32) {
     let radius = 3 * gap;
     if is_selected {
-        canvas.fill_rounded_gradient(bar.x, bar.y, bar.w, bar.h, (theme::ink(), theme::ink()), radius);
+        fill_rounded(canvas, bar, theme::ink(), radius);
     }
     let body = if is_selected { bar.inset((2 * gap).min(bar.w / 3)) } else { bar };
-    canvas.fill_rounded_gradient(body.x, body.y, body.w, body.h, (color, color), radius);
+    fill_rounded(canvas, body, color, radius);
 }
 
 /// The x and width of bar `index` of `count` in the cell at `x`, `w` wide.
