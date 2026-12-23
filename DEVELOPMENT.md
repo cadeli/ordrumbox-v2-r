@@ -1,7 +1,7 @@
 # orDrumbox — development
 
 Building, testing and changing orDrumbox. The user documentation is
-[`README.md`](README.md) and [`docs/`](docs/); the rules for code changes are in
+[`docs/user-manual.html`](docs/user-manual.html), with [`README.md`](README.md) as the short way in; the rules for code changes are in
 [`AGENTS.md`](AGENTS.md).
 
 ## Crates
@@ -13,13 +13,23 @@ Building, testing and changing orDrumbox. The user documentation is
 | `ordrumbox-dsp` | sample voice, synth voice, channel strip, shared returns, master bus | none |
 | `ordrumbox-engine` | WAV, kits, sample analysis, synth presets, passes, engine, UI link, offline renders | core, dsp |
 | `ordrumbox-probe` | sound measurements, command-line only | core, dsp, engine |
-| `ordrumbox-ui` | session, views, input, MCP link, update check | core, logic, engine, fontdue |
+| `ordrumbox-ui` | session, views, input, MCP link, update check | core, dsp, logic, engine, fontdue |
 | `ordrumbox-app` | window, input translation, audio output, MIDI ports, file dialogs (`ordrumbox(.exe)`) | core, engine, ui, winit, softbuffer, cpal, midir, rfd |
-| `xtask` | `audit`, the checks of `AGENTS.md` | none |
+| `ordrumbox-test-support` | what the tests share (dev-dependency only) | none |
+| `xtask` | `audit`, the checks of `AGENTS.md`; `release`, a new version | none |
 
 The domain crates take no third-party dependency. `ordrumbox-app` has one for its tests only,
 `assert_no_alloc`: `tests/audio_allocations.rs` plays every library shipped and fails when a block
 of the audio callback allocates or frees.
+
+## Prerequisites
+
+Rust 1.100 or later (`rust-version` in `Cargo.toml`), with `rustfmt` and `clippy`, and the system's C linker. On Linux, also
+the development files of ALSA, X11 and Wayland, as CI installs them:
+
+```sh
+sudo apt-get install pkg-config libasound2-dev libx11-dev libxcb1-dev libx11-xcb-dev libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev
+```
 
 ## Commands
 
@@ -56,6 +66,10 @@ The app reads its `assets/` folder (`data/*.json` and `kits/**.wav`) and looks
 for it in `$ORDRUMBOX_ASSETS`, next to the program, in the working folder, then
 in this repository's `assets/`. `$ORDRUMBOX_LIBRARY` names a library file to use
 instead of the one in the user data folder.
+
+To check a layout, `$ORDRUMBOX_VIEW` opens a view at start (`roll`, `orbit`, `stage`, `song`, `synth`, `kit`, `sounds`,
+`gen`, or `reset`, the starter library) and `$ORDRUMBOX_SCREENSHOT=<file>.bmp` keeps the first frame there and quits.
+`$ORDRUMBOX_FONT` names another font file (`AGENTS.md`, "Text font").
 
 A release is a `v<version>` tag matching `Cargo.toml`: CI then builds the release
 program of each system with `assets/` next to it. Its files are named after the tag
@@ -243,14 +257,15 @@ send feeds the echo, a saturation adds a third harmonic; lanes of an instrument 
 the same, sample for sample. The sources are synthetic; the measures (`tests/signals/`) are shared with
 `track_effects.rs`. Idempotence: `ordrumbox-core/tests/json_idempotence.rs` saves a song with a lane of every
 control twice (the same text, the same lanes); `automation.rs` paints the same stroke twice (the same lane)
-and repaints a lane's own values (no change); `ordrumbox-logic/src/song/automation.rs` undoes and redoes
+and repaints a lane's own values (no change); `ordrumbox-logic/src/editor/songs/automation.rs` undoes and redoes
 every kind of lane edit, twice over (the same library each time). No fixture, nothing to rewrite.
 
 ### Changes of behaviour
 
-Each change of behaviour, with the snapshots it rewrote, or "No snapshot changed" when it rewrote none. An entry
-says what was true when it was written; when a later change undoes part of it, that part is taken out of it, so that
-no two entries contradict each other.
+What changed a sound, how a file is read or written, a shipped kit, preset or demo, or a snapshot: each with the
+snapshots it rewrote, or "No snapshot changed". A change of the interface alone is not noted here: the user reads it in
+`CHANGELOG.md`, the code says how it works. An entry says what was true when it was written; when a later change undoes
+part of it, that part is taken out of it, so that no two entries contradict each other.
 
 Four colour schemes are removed: Amber, Deep sea, Crimson and Toxic (`theme::SCHEMES`). Shift + C cycles Indigo,
 Graphite, High contrast and Cartoon; each keeps its number in `settings.json` (`colorScheme` 1, 6, 7, 8, now a field
@@ -296,11 +311,6 @@ softer, and the bass of `8bits` (`bass-c3.wav`, `gainDb` −5.4 → −7.6) 2.2 
 sample is again under the ceiling of `ordrumbox-probe/tests/shipped.rs` (−24 dB). No sample added or removed,
 `assign_tests/data.rs` unchanged. No snapshot changed.
 
-A session that holds its library in memory (`LibrarySource::Text`) reads and writes no file of the user data folder:
-no settings, kits, samples or synth presets read, no project or export written. The settings are read and written
-through the session's own settings file only (`Saving::settings_file`), the MIDI and audio device choices included
-(`MidiSettings::load`, `chosen_device` take it). No snapshot changed.
-
 `electro` and `8bits` are rendered from factory presets, by the recipe of "Kits", instead of presets that were
 not kept. `electro` has thirteen new presets, `ELEC_*` (808-style drums, rototoms, an acid bass and synth, a
 Rhodes), tuned with `ordrumbox-probe wav` against its former samples; `8bits` keeps `CHIP_KICK`, `CHIP_SNARE`,
@@ -308,36 +318,6 @@ Rhodes), tuned with `ordrumbox-probe wav` against its former samples; `8bits` ke
 (`CHIP_OHH`, `CHIP_CLAP`, `CHIP_COWBELL`, `CHIP_CRASH`, `CHIP_KEYS`, `CHIP_BRASS`, `CHIP_PAD`). The 27 files keep
 their names and `kits.json` is unchanged, so `assign_tests/data.rs` is too; each is cut 30 ms after its end at
 −60 dB, so most are shorter than before. No snapshot changed.
-
-In the song mode, a track's edit goes to the tracks of its instrument in every pattern of the selected song
-(`ordrumbox-logic/src/editor/song_link.rs`, `AGENTS.md` "Song mode"); no snapshot changed.
-
-The hardware look (`panel/hardware.rs`: header, live bar, synth editor, mixer, track and note editors) is drawn
-flat; no snapshot changed:
-
-- The metal is the window's ground a step darker (`Cards::metal`) under a line, not a brushed grey gradient; its
-  labels are muted text, not dark grey.
-- A card is the scheme's panel colour in a hairline frame, a line under its title instead of a darker band. Buttons,
-  screens, knobs, faders and LEDs take every colour from the scheme (`Cards`) or the accents: no gradient, no glint,
-  no green-on-teal screen (`LCD_TEXT` is light grey on the scheme's `screen`).
-- A knob is a ring lit up to its value (`theme::Scheme::control`) round a flat body; a fader or a slider is a thin
-  rail with a flat cap. An active view, mode or tab button is underlined in `ACCENT` on the highlight colour (was
-  framed); the others show their label muted.
-
-The header fills the window's width, with the track editor or without; no snapshot changed. `header_controls` takes
-the window's width and gives what the other cards leave to the spectrum's, `SPECTRUM_MIN_W` (was `SPECTRUM_W`) at
-least, so the VIEW card ends at the right margin and no control moves when the track editor is shown or folded.
-The logo is 29 px high at scale 1 (was 20) and the PLAY card starts at the left edge of the grid's steps
-(`layout::grid_columns`).
-
-The header's spectrum is a compact meter; no snapshot changed:
-
-- `SPECTRUM_W` is 96 at scale 1 (was 512, a shim that kept the header 1 280 px wide), three pixels a band
-  (`spectrum_bars::BAR_GAP` 1, was 2). The smallest window keeps its 1 280 px through `layout::EDITORS_WIDTH`, the
-  width the synth editor's cards and the track editor's tabs are laid out for.
-- The logo leaves the live bar for the header: `HeaderControls::logo`, on the metal before the PLAY card, 20 px high
-  at scale 1 (was 44) and drawn at `LOGO_OPACITY` (`Canvas::draw_image_scaled` takes an opacity); the header's cards
-  start after it. `LiveBar::logo` is gone.
 
 Four more experimental kits join the shipped ones, after `modal`; no snapshot changed but the table of
 assignments:
@@ -377,75 +357,11 @@ The drum presets answer the velocity; no snapshot changed:
   semitones), less on a softer note. `latin_perc/hi_timbal.wav`, `latin_perc/lo_timbal.wav` and `punch_synth/tom.wav`
   were rendered again from them.
 
-The grid's lane hangs under the rows, no taller than 128 px by itself; no snapshot changed:
-
-- `MAX_LANE`, the tallest the lane's bars get without a drag, is 128 at scale 1 (was 480). The lane hangs just
-  under the add-track button (`Layout::lane_bottom`, its foot, `bottom` at the lowest) instead of keeping the grid's
-  bottom; the room left stays empty under it. Its name and list sit at its foot and move with it, as the rows
-  grow or shrink. The strip that sets its height is under the bars (`lane_edge_rect`), and a drag down makes them
-  taller (`LaneEdge::Bottom`); the piano roll's lane keeps its top edge (`LaneEdge::Top`). A height set by a drag
-  still goes up to `MAX_LANE_SET` (960).
-
 The text size (UI-15); no snapshot changed:
 
 - `Zoom` has a `TextSize` (`text_size.rs`, `textSize` in `settings.json`): `Zoom::base` is the display's scale plus
   its quarters (0, 1, 2); `uiZoom` now counts from that base, and Ctrl+0 comes back to it. Preferences has a Text
   size row before OK.
-
-Synth cards folded by the user (UI-13); no snapshot changed:
-
-- `synth_view::build` takes the keys of the cards folded (`(matrix_first, folded)`); a folded block is its head
-  alone (`synth_fold::fold`), `Built::folds` lists every card's key. The preset bar has a Cards button
-  (`SynthButton::Cards`, `Id::SynthCards`); `resume.synthFolded` keeps the keys.
-
-GENERATE in the live bar, in every view (UI-16); no snapshot changed:
-
-- The header's GENERATE card is gone: `HeaderCard::Spectrum` takes its place, a fixed card shown in every view
-  (`SPECTRUM_W`), the spectrum updated and drawn in every view.
-  `LIVE_BAR_HEIGHT` is `HEADER_CONTROLS_HEIGHT` (80, was 28): every view is 52 px shorter and the smallest window
-  1 280 × 852 (was 800). The live bar lays out two cards with the header's `Cards`: GENERATE
-  (`GenerateControls`, the same controls, `session_generate_card.rs`), then LIVE on two rows (Perform's LED and
-  the title, Evolve's LED at the band's right end; triggers 8 + 4, VAR after the last four) or ARRANGE (8 + 4).
-  In the song view the generation acts on the pattern selected. `test_support::SIZE` is 1100 × 732 (was 680).
-
-The live bar at the window's foot (UI-14, first step); no snapshot changed:
-
-- The header's LIVE card is gone (`HeaderCard` has five cards): the header is 1 236 px wide at scale 1 (was 1 504),
-  and `min_window_size` takes the wider of the header and the live bar. The live bar (`view/live_bar.rs`,
-  `session_live_bar.rs`) is a metal strip `LIVE_BAR_HEIGHT` (28) high at scale 1, at `frame::live_bar_top`, right
-  above the info line, under the footer's problem bands; `footer_top` is that much higher, so every view is 28 px
-  shorter and the smallest window 28 px taller. Its card holds one row: Perform's LED before LIVE, the twelve
-  triggers in three groups of four (`TRIGGER_GROUPS`, was `TRIGGER_ROWS`), the VAR macro as a slider (was a knob)
-  and Evolve's LED at the right end; in the song view, the SONG badge, ARRANGE and its twelve buttons in one row.
-  Ids, commands and keys are unchanged. Toasts stand above the live bar (`toast_bottom`).
-
-One logo (UI-12); no snapshot changed:
-
-- The menu bar draws no logo (`menu::logo_rect` and `menu::draw_logo` are gone). `Canvas::draw_image_scaled`
-  shrinks it by averaging the source pixels each drawn pixel covers, weighted by opacity, without allocating.
-
-- The grid's lane draws no logo: `Layout::lane_logo_rect`, `LANE_LOGO_HEIGHT`, `LANE_LOGO_GAP` and
-  `Canvas::draw_image_fit` (nearest sampling) are gone. `lane_height()` became the constant `MIN_LANE` (62 at scale 1, unchanged): the
-  bars keep their smallest height, and the track's name and the list sit left of them. The piano roll's lane and
-  `min_window_size` are unchanged.
-- The synth editor draws no logo right of its preset bar (`logo_place`, `SynthLayout::head`, `Bar::right` are gone)
-  and has no emblem card (`EMBLEM_GROUP`, `image::EMBLEM`; `build.rs` no longer decodes `assets/images/logo.png`):
-  the master is the last card and its row fills to the right edge. Controls, ids and sound are unchanged.
-
-List filter and pattern selector (UI-09); no snapshot changed:
-
-- A letter typed in an open list filters it (`Dropdown::type_char`, `panel/dropdown/filter.rs`) instead of jumping
-  to the next line starting with it; Backspace and Escape take the filter off before they go back or close. A list
-  keeps its rows while filtered. A menu given search lines (`with_search`: the PATTERN list, the instrument and
-  synth preset menus) swaps them in while a filter is typed.
-- The pattern card's second row is `[20, 20, 36, 36, 48]`: ◄ and ► (`PreviousPattern`, `NextPattern`) before NEW,
-  DUP and INFO, same width as before. The PATTERN menus mark the pattern playing (`with_marked`).
-
-One channel per message (UI-08); no snapshot changed:
-
-- A message is shown in a toast only, for `FLASH` (2 s, was 1 s); the footer's line shows the help, never the
-  message, while toasts are on.
-  With toasts off (View > Toasts), the footer shows the message for `MESSAGE_SHOWN` (4 s), as before.
 
 Pattern groove (UI-05); no snapshot changed:
 
@@ -460,31 +376,8 @@ Pattern groove (UI-05); no snapshot changed:
 - New groove presets: Pushed, Ghost notes, Funk 16th, House 16th, Samba, Loose, Drunk.
 - MCP: `setPatternGroove`; `loadPattern` answers the pattern's `groove` and `grooveAmount`.
 
-Grid (clicks as in the piano roll); no snapshot changed:
-
-- A click on an empty step adds a note and selects it; on a note it selects it, a double-click deletes it, a drag
-  moves it in time or across tracks. A drag from an empty step draws a zone. A click no longer removes a step's notes.
-- Enter at the cursor adds or selects, and deletes the note already selected; Delete removes the zone's notes, else
-  the selected note, else the step's.
-- Notes stacked on a step are drawn side by side. Rows that do not fit at their smallest height scroll. The lane
-  names its track and is 12 px (per scale unit) taller. A step's menu adds chords.
-- A zone, in the grid and the piano roll, moves its notes by its corner icon and is resized by its edges.
-- The notes of a zone dragged, and a note dragged on the grid, are drawn where they would go while the drag is held.
-- REC is in the header in pattern mode too (record notes).
-
-Song panel:
-
-- A song keeps the order of its rows (`rowOrder`, written only once a row is moved); moving a row no longer
-  reorders the library's patterns; the sound assignments (KIT card, Shift+H, J, K) change every pattern of the
-  song. No snapshot changed.
-- Opening the song panel (F3, the header's SONG view) only shows it: it no longer chooses the song mode, so a
-  pattern playing plays on and Space still plays the pattern; the PATT/SONG switch alone chooses the mode. The
-  VIEW card has a SONG button of its own. No snapshot changed.
-- Ctrl+L and Play > Loop / Clear the loop act on the loop of what the mode plays: the pattern's in pattern mode,
-  even with the song panel open (they acted on the song's there), the song's in song mode. The song panel's LOOP
-  and CLEAR buttons and its ruler's menu act on the song's loop, the grid's and the roll's ruler menu on the
-  pattern's, whatever the mode. Play > Loop the song is now Play > Loop, enabled without a song. No snapshot
-  changed.
+A song keeps the order of its rows (`rowOrder`, written only once a row is moved); moving a row no longer reorders the
+library's patterns. No snapshot changed.
 
 Sound fixes of the review:
 
@@ -544,19 +437,6 @@ Synth editor and presets (review); no snapshot changed:
   pan that is not a number plays as its fallback (1, 0, 0), not as NaN.
 - The texts say "synth preset(s)" where they said "synth sound(s)", and "No synth presets loaded" everywhere.
 
-UI interaction (review); no snapshot changed:
-
-- A knob, a slider, a fader and a stepper keep one step grid, from their minimum, whatever the gesture (drag, fine
-  drag, key, wheel, typed number, click on a slider): the filter's Q (0.707, step 0.01) goes 0.717, 0.727… where a
-  drag or a key gave 0.72. The value is on the grid without float noise (0.141, not 0.14100000000000001), and a
-  typed tie rounds up the grid (-0.5 on −24–24 by 1 gives 0, not −1). The tables of `control.rs` were rewritten.
-- A value too long for its 8 characters is rounded, not cut: 12345.678 shows "12345.68", "+12345.7 st"; a whole
-  number keeps all its digits.
-- The pattern ruler's step dots fall on the tick of their notes (rounded) at 5 or 7 steps per beat.
-- The touchpad and a fine wheel scroll by what their deltas add up to: a slow swipe scrolls.
-- A letter in a menu skips greyed-out commands and matches in any case; one in the file picker jumps to a drive.
-- An arpeggio written as a list shows its range and scale in the note editor, as in its tooltip.
-
 The generation (review):
 
 - The variation of a loop adds one note at most on a step: an anticipation, a double and a ghost may aim at the
@@ -569,31 +449,6 @@ The generation (review):
 - A track name the family rules do not know but the instrument catalog says plays notes (STRINGS, BRASS, GUITAR…)
   is melodic: it plays the chords' line, not a drum line.
 - A learned style's swing counts only the drum grooves that are a swing; a laid-back groove counts as none.
-
-Transport and song (review):
-
-- `Editor::repeat_song_clip` (and `repeat_pattern_at_measure`) places the copy at `ceil(start + length)`, not the
-  floor: a clip never lands on itself. The tests of the editor and of the song menu that said otherwise were changed.
-- `Editor::remove_song` keeps the song selected when another one before it is removed.
-- The loop and the play cursor of a pattern (`Transport`) hold its id, not its index; `Controller::move_pattern`
-  and `Controller::remove_song` keep what plays the same item (`controller/library_order.rs`).
-
-One command, one undo step (review):
-
-- `Editor::compact_pattern` is one undo step (it was one per track); the property test `compacting_keeps_what_plays`
-  checks one step.
-- `Editor::delete_note` takes the note's index, not its beat, step and pitch: of two notes alike, the one asked for
-  goes.
-- `Editor::add_chord` and `Editor::write_progression` write a chord or a progression as one undo step; the chords
-  (`composition::Chord`) are in `logic`, and the progressions are made of them.
-- A lane made by a control recording on it is part of the gesture's undo step
-  (`Editor::add_automation_lane_coalesced`).
-
-The piano roll has a lane under its scroll bar, the same setting and height as the grid's lane (`editors.lane`,
-`chrome.lane_height`): a bar per note of its track, side by side when several notes share a step. A press or a drag
-sets the note of the bar under the pointer (the grid's lane sets every note of the step), as one undo step, and the
-right button opens the lane's menu. A drag of the strip above it sets the lane's height, shared with the grid. The
-grid's lane also splits a step's bar per note. No snapshot changed.
 
 A MIDI file's import counts as cut short only the events that start in the file and end past it: the events read
 past the end of a track declared longer than the file (no byte of theirs is in it) are no longer counted. The events
@@ -655,21 +510,8 @@ file and the data bytes with no running status, which are skipped (they used to 
 nothing played). `midi_rust.txt` rewrote one line, the message of `truncated.mid`; its events and patterns are
 unchanged.
 
-The synth editor's cards are laid out alike (`synth_cells.rs`): the power LED on the left, then the title, then
-the controls in one row, each over its label. A card is as small as what it holds, and the cards follow each other
-left to right (an oscillator strip on a row of its own). The filter types (both filters) and the FM algorithm,
-which were buttons in a card's title, are spins; a card's spins are four characters wide (the noise modes and
-the filter slopes have labels that fit: `Wht`, `Long`, `Shrt`, `12dB`, `24dB`). The matrix keeps its wider lists.
-The pitch envelope's card has a power LED: a preset's `bypassPitchEnv` (new, read only when true) plays it with no
-swing, its decay kept. A preset without it plays as before. No snapshot changed.
-
-The synth editor shows the master card last, after the matrix, and no longer draws the pills of the modules in
-use under the cards (`synth_model::modules` is gone); the cards take the room they left. The master card holds
-the volume only: the sub-oscillator is a knob of VCO1's strip, the filter envelope's amount a knob of the filter's
-card (the Filter Env card is gone: its times were the envelope's; `BORROWED_FIELDS`, `synth_model.rs`). The
-second LFO's card is titled LFO2 (it read `lfo2`). Knobs that only say their value in their tooltip (the
-oscillators' strips) are 44 px wide, not 64, and a strip's title 48, not 64, so that the cards fit the smallest
-window.
+A preset's `bypassPitchEnv` (new, read only when true) plays its pitch envelope with no swing, its decay kept. A preset
+without it plays as before. No snapshot changed.
 
 The pitch punch is gone (`SynthPatch::pitch_punch`, `LfoTarget::PitchPunch`): it did what the pitch envelope
 does. A preset's `pitchPunch` is read as its pitch envelope, an amount of 24 semitones at 1 (to a hundredth) and a
@@ -695,31 +537,11 @@ These rewrote `synth_renders.bin` (dsp: its cases lost their punch, two matrix l
 envelope), `mapping_rust.txt`, `pattern_renders.bin` (`synth_and_effects` plays `BASS0`, which had a punch) and
 `synth_editor_rust.txt` (engine). The effect renders are unchanged.
 
-A double-click on a track's name in the grid opens the piano roll on that track (`press_track_name`,
-`session_grid.rs`); a single press still selects the track and may drag it. No snapshot changed.
-
 Tracks can send to two shared returns, a tape echo and a spring reverb (`ordrumbox-dsp/src/returns.rs`,
 `ordrumbox-engine/src/engine/returns.rs`): `echoSend` and `reverbSend`, 0 by default, taken after the strip's volume
 and pan; each return is a `Strip` with a `dry` level of 0 (a new strip setting, 1 by default: the strips play as
 before). The returns' settings are `settings.returns` (`ReturnSettings`), the echo's time in beats at the tempo of the
-pass playing. With every send at 0 the returns stay silent: no snapshot changed. The MIDI controls list has the echo's
-feedback after the master volume, then six controls a track (`session_scenarios/midi_in.rs` moved its indices).
-The sends, the returns and the master bus are set in a main view of their own, the mixer (F12, View > Mixer, the
-**MIX** button: `mixer.rs`, `session_mixer.rs`): a strip a track (sends, pan, mute, solo, a fader and a meter),
-the echo's and the reverb's, the master's. It replaces the master strip along the bottom of the window (gone,
-with View > Master and its Echo page) and keeps the track editor at 455 (`TRACK_EDITOR_HEIGHT`): at scale 1 the
-smallest window is 64 pixels shorter (the strip) and 38 wider (the MIX button). A fader is a new control style
-(`Style::Fader`); the master's low and high cut are knobs, no longer sliders. In a plugin the mixer shows the track
-strips only: the host mixes and the returns and the master play at their defaults, as before.
-
-Choosing an effect's type (its screen's list or its ◄ ► arrows) switches the effect on, as it already did for
-the filter and an LFO's wave: a reverb or a delay without an amount goes on at its `on_value`, one without a
-type (`none`) at the type chosen. The type arrows of a reverb or a delay that was off used to leave it off.
-Scenario tests only (`session_scenarios/cartridges.rs`); no snapshot changed.
-
-An LFO knob shows what the LFO plays for a setting its object lacks or holds as a numeric string
-(`lfo::setting`: `freq` and `max` 1, `min` and `phase` 0), where it showed NaN. The synth cartridge's
-screen no longer panics on the wheel or an arrow key with no preset loaded. No snapshot changed.
+pass playing. With every send at 0 the returns stay silent: no snapshot changed.
 
 A synth note is 3 dB quieter: its level (`peak_velocity`, `synth_preset.rs`) is trimmed by `SYNTH_TRIM`,
 −3 dB, the peak a kit sample is normalised to, so a synth at full velocity peaks where a sample does instead
@@ -865,57 +687,6 @@ volume, oscillator and sub gains, noise mix) are brought inside 0–1, the range
 controls. These used to be taken as written: a track of a billion beats ran out of
 memory, a level of 1e308 played samples that were not numbers. No snapshot changed.
 
-The keys change: Ctrl+- / Ctrl+= (and the keypad's) zoom, as everywhere else, where
-they used to change the pattern's length — the length has no key any more, the Song
-panel and the menus change it. The letters that change every track (B, C, D, G, H, J,
-K, V, X) now want Shift, as G H J K already did; S alone solos and M alone mutes the
-track under the cursor, and Ctrl+1–7 run what F1–F7 do. The arrows that nudge a
-selected note are up / down the pitch and left / right one step in time (they used to be
-up / down the velocity and left / right the pitch). On macOS the menus show
-Cmd+ (the key that runs them), redo is Cmd+Shift+Z, and export MIDI needs Shift
-(Cmd+M minimizes the window). No snapshot changed; the unit tests of the keys and
-the drags were rewritten with them.
-
-Transport, selection and window keys. Shift+arrows in the grid now grow a zone from the
-cursor; nudging the selected note (pitch, one step in time) moved to Alt+arrows, in a plugin
-too. Ctrl+A selects the whole pattern, Ctrl+click on a step takes it into the zone, Ctrl+W
-quits, F11 is full screen, F8 taps the tempo, F9 is the metronome, Ctrl+R records, Home and the
-keypad's Enter rewind (the kit editor keeps its Enter). A song stopped keeps its place: the
-cursor goes to the measure it was in, so Space goes on from there where it used to start over
-from the cursor set by hand. A song's loop (Shift+click on the ruler) is made in the controller
-(`Controller::set_song_loop`): a pass keeps the sequence number the engine counts and holds the
-measure of the loop. A pattern's loop and play cursor (the rulers of the grid and of the piano roll) are
-made the same way (`Controller::set_pattern_loop`, `Controller::seek_pattern`): a pass is built whole, then cut
-to its ticks (`controller/pattern_loop.rs`), and `Pass::offset_ticks` says where in the pattern it starts, which
-`Controller::pattern_tick` and the playheads read. The metronome is built into the passes (`ordrumbox-engine/src/metronome.rs`),
-a synth click on a strip after the tracks' (none when the pattern has 64 tracks). The output
-device is a setting (`audioDevice`) read by `ordrumbox-app` each time it starts the sound; Edit >
-Preferences (`session_prefs.rs`) chooses it, and a new one reloads the session. The MIDI input
-(`midiInput`, `ordrumbox-app/src/midi.rs`, `midir`) is opened by the program, which feeds the notes to
-the audio callback through a lock-free ring (`AudioSide::trigger`, the same path as a plugin host's
-MIDI) and to the UI thread through a channel, where `Session::midi_note` writes them when recording.
-`Controller::set_live_midi` makes the controller post the pattern's key map without a host. No snapshot changed: the passes of a song without a loop or a
-metronome are built as before.
-
-The app's MIDI also goes out, and a clock comes in. Output (`midiOutput`, `midiClockOut`;
-`ordrumbox-app/src/midi_out.rs`): after each chunk the callback takes the engine's notes
-(`take_notes`, which a plugin already sends) and clock (`Engine::set_clock_out`, `take_clock`,
-`engine/clock_out.rs`: 24 pulses a beat at the pass's frames, Start or Position + Continue on
-`Engine::play`, Stop on `stop`, none under a plugin) and writes them, with their offset, to a ring;
-a thread reads it every half millisecond, holds each message until its time and sends it. The
-device's latency is not compensated. Input clock (`midiClockIn`, `midi_sync.rs`): the MIDI thread
-feeds `ClockFollower` (`ordrumbox-engine/src/clock_in.rs`, a pure state machine, tested without a
-port), the callback asks it for a `HostTransport` and calls `render_synced`, so the transport follows
-a MIDI clock exactly as it follows a plugin host: the controller posts a cue while stopped, plays
-at the tempo (a tenth of a beat a minute, with hysteresis, so jitter does not rebuild the passes)
-and seeks past 32 frames of drift. `Session::set_clock_follow` and `Ui::idle` keep `update` running
-while it follows; `Controller::leave_host` gives the library's tempo back when it stops.
-The knobs (`ordrumbox-engine/src/controls.rs`, `ordrumbox-ui/src/session_controls.rs`, the
-`midiControls` setting) make a `HostMix` the controller posts (`Controller::set_live_mix`): the
-engine's host path, so no pass is rebuilt and nothing is an undo step. No snapshot changed: the
-engine sends no clock unless asked, and `AudioSide::render` now sets the block it takes MIDI
-from, as `render_synced` did.
-
 A note has a length and a shift. `lengthSteps` (1 by default, in steps of its track, may be a
 fraction) is how long it is held: a synth note before its release, the MIDI note the plugin
 sends, the note a MIDI export writes; a sample plays to its own end. `shiftSteps` (0 by
@@ -938,10 +709,6 @@ voice start, not a ramp); a lock switches on the lowpass filter or the room reve
 off, not a delay of type none. A cutoff LFO overrides the lock at the next quantum. The lane has
 three more tabs (FILTER, REVERB, DELAY): a note without a lock has no bar, and a bar painted to
 the bottom clears it. No snapshot changed.
-
-Quantize (Edit > Quantize, `ordrumbox-logic/src/quantize.rs`, `session_note_tool.rs`) is a pure function of a pattern, a scope (zone, track, pattern), a grid and a strength; a note's place is its step plus `shiftSteps`, and what a strength leaves is kept as the shift. No snapshot changed.
-
-Humanize (Edit > Humanize, `ordrumbox-logic/src/humanize.rs`, the same modal as Quantize in `session_note_tool.rs`) adds to each note of the scope a random shift (±0–30 % of a step, kept within half a step) and a random change of velocity (±0–30 % of it, at most 1), drawn from the session's generator `Rng`; the steps stay. The same seed gives the same notes (unit tests). No snapshot changed.
 
 A song's automation lanes can set a track's pan, filter cutoff and Q (`AutomationTarget::Pan`, `Cutoff`, `Q`,
 keys `pan`, `cutoff`, `q`), as its volume: `AutomationTarget::to_control` and `from_control` convert a lane's 0 to 1
@@ -974,41 +741,12 @@ pressed (`Editor::paint_automation`), and a control held while recording finds i
 undo or an MCP edit during a drag no longer paints another lane. The lanes taken back are forgotten when another
 song is selected. The automation renders keep their snapshots: no snapshot changed.
 
-A song file (`.odbox`) is now called a project, in the UI, the code (`Library::project_record`, `ProjectRecord`,
-`session_project_files.rs`, `Command::SaveProject`…) and the MCP tools (`saveProject`, `openProject`,
-`exportProject`, `listSavedProjects`, `setProjectInfo`; `mcp.rs`, `RENAMED_TOOLS`, keeps the earlier names working).
-An arrangement is a song, as before (`Song`, `library.songs`). The file format and the `songs/` folder are unchanged.
-`listSavedProjects` lists them under `projects` (`songs` before). No snapshot changed.
-
-An arrangement is now called a song everywhere, as a drum machine says it: in the UI (the song panel's labels, the
-Song menu), the code (`ordrumbox-logic/src/editor/songs.rs`, `tools/songs.rs`) and the MCP tools (`listSongs`,
-`createSong`, `selectSong`, `renameSong`, `updateSong`, `removeSong`, `addPatternToSong`, `removePatternFromSong`,
-`exportSongWav`, `exportSongStems`), whose song argument is `song`. `mcp/renamed.rs` keeps the `…Arrangement…`
-names and the `arrangement` argument working. The file format is unchanged. No snapshot changed.
-
-A genre is now called a style everywhere, the word the generation already used: a pattern's first tag that is not a
-feature is its style tag (`Pattern::style_tag`, `tags::by_style`), the header's PATTERN list opens on the styles, and
-the generation's style is `Options::style` and `generate::STYLE_KEY`. The file key stays `autoGenre`. No snapshot
-changed.
-
-The generator's per-kind chances are fractions, 0–1, like every probability of the model: the `auto_*_chance` fields
-of `Track` are `Chance` (`chance.rs`), which reads and writes the `auto*Chance` keys as percentages, 0–100, and rounds
-them to 9 decimals when written. A repeat spacing is `RetriggerSpacing` (`retrigger_spacing.rs`): eighths of a step
-or whole steps, read and written as the `retriggerRate` code. Neither changed a file or a snapshot.
-
 No sample and no instrument are `None`, no longer a word. A track's `sample_path` is an `Option`: the web version's
 `"NOT_DEFINED"` and an empty `samplePath` are read as none, and not written (an empty one was written back before). A
 kit sample's `key` is an `Option`: an empty or `"NOT_FOUND"` key is read as none and written as `"NOT_FOUND"` (an
 empty one was written back before). MCP answers give such a key, or a track's missing sample, as `null`; the kit's
 instrument menu shows it as `—`, and only an id of the catalog can be chosen. A catalog entry without an id is left
 out. No snapshot changed.
-
-A control taken back from its automation lane is marked, and each lane can be re-enabled on its own
-(`session_automation_live.rs`): `mark_taken_back` puts a `Kind::Mark` (`theme::TAKEN_BACK`) over the mixer's, the
-grid's and the track editor's controls whose lane is taken back, the grid's M S boxes get a corner mark
-(`View::switches_taken_back`), and the song panel draws such a lane dim with an **OFF** badge
-(`SongView::taken_back`, `SongHit::LaneBadge`) whose click, or the lane menu's **Re-enable lane**, calls
-`reenable_lane`. The room for the badge is kept beside every lane's name, so a name stays put. No snapshot changed.
 
 A pattern's tags are genres or features (`ordrumbox-core/src/tags.rs`, `FEATURE_TAGS`): `Pattern::genre` is its first
 genre, `tags::by_genre` groups the patterns for the header's PATTERN list, now a menu of genres opening their patterns
@@ -1018,24 +756,6 @@ repeats). The demo library's tags are cleaned: `default`, `song` and `sends` rem
 two `polyrhythm` patterns given `experimental` as genre. The song screen shows the tags on a line under the description
 (`SongLayout::tags_line`, `SongHit::Tags`), always there, so the description keeps its place; its frame shows one line
 less. No snapshot changed.
-
-The help line follows the pointer (`session_hints.rs`: `Session::hint_hover`, `View::hint`): a text by `SongHit`, by the
-grid's `Hit` and by panel control kind, else the view's keys as before. In the song panel the left button acts and the
-right one opens the menus (`song_menu_click`): a click on an empty cell adds the row's pattern there, a click on a
-clip selects it (`session_song_clip.rs`, known by its pattern and first measure; Delete removes it, Ctrl+D repeats it,
-the menu's Next too), a click on a pattern of the list or a row's name shows that pattern. The song panel's tests were
-changed to these clicks. No snapshot changed.
-
-What has a menu shows it under the pointer: `SongPanel::hovered` (`SongView::hovered`) and the grid's hovered name
-(`View::hovered_track`) draw the name lighter (`theme::highlight`, as a menu's line) with `panel::MENU_MARK` at its
-end, whose room is kept so that a name never shortens under the pointer; a hovered clip is drawn lighter. A context
-menu shows the key of its lines (`Dropdown::shortcuts`, `menu::shown_shortcuts`: Cmd on macOS, Alt in a plugin): the
-grid's track and step menus, the clip's and the loop's. No snapshot changed.
-
-A seventh colour scheme, High contrast (`theme::SCHEMES`, `colorScheme` 7): its ground and text only, the accents
-being shared. `the_high_contrast_scheme_reads_everywhere` checks its WCAG ratios: 7:1 for text and labels on every
-ground, 4.5:1 for what is greyed out, for a button's label on the line colour and for each accent on the window,
-3:1 for borders. No snapshot changed.
 
 Choke groups (`chokeGroup`, `Track::choke`, 1 to `MAX_CHOKE_GROUPS`): a pass's `Event` carries its track's group,
 and `Engine::release_cut` (`engine/render.rs`) releases, as `mono` does for the track's own voices, the voices of
@@ -1048,18 +768,6 @@ silent within twice the release, with no click, and another group or none change
 `cargo run -p ordrumbox-probe -- choke [<kit>...] --wav <folder>` renders an open hi-hat on each beat and a closed one
 half a beat later, with the hi-hats in a group and in none (`choke-<kit>-on.wav`, `-off.wav`), and prints what is
 left of the open one 30 ms after the closed one.
-
-The piano roll's drag moves a note (`note_drag.rs`, `NoteMove`; `session_roll_move.rs`): the steps and rows the pointer
-crossed since the press, never onto another note, one undo step (`update_note` coalesced on beat, step and pitch); it
-no longer edits the velocity, which the note editor and the grid's lane set. A click on the selected note selects it;
-a second click on the same note within `DOUBLE_CLICK` deletes it (`RollState::last_note_click`, cleared by a click
-that adds a note). The pointer shows it (`PointerShape::Move` on a note's body, `ResizeHorizontal` on its right
-edge, `session_pointer.rs`), and keeps the shape while the note is held. No snapshot changed.
-
-The first start (no `settings.json` in the user data folder: `session_resume::is_first_start`) opens in the simple
-view, the grid alone (`Session::start_simple`, `Chrome::fold_editors`, as the plugin's compact view), with a message
-saying how to show the rest; `resume` keeps the panels from then on. View > Simple view (`Command::SimpleView`) folds
-both editors, or shows both when both are folded. No snapshot changed.
 
 The kit is part of the library (`Library::kit`, the key `kit` of a library and of a project file, written when set):
 `Editor::set_kit` is an undo step (`Change::Kit`). A kit chosen by the user (`Session::choose_kit`: the KIT list, the
@@ -1092,9 +800,6 @@ The kit list is built from the folders of `assets/kits/` (`kits_from_folders`), 
 Before, the user's `kits.json`, once written, replaced the shipped one whole, so new shipped kits and samples did not
 appear; a shipped sample the user removed before this change comes back once. No snapshot changed.
 
-Ctrl+N makes a pattern with a track for each instrument of the kit in use (`Kit::track_names`), the eight usual drum
-tracks when it names none. No snapshot changed.
-
 The random wave (`rnd`) of the synth's oscillators no longer draws pseudo-random values: each cycle holds a frame
 of the track's sample, reading it from the start at every note and moving on by 0.618 of the sample a cycle
 (`GOLDEN_STEP`), looping over it (`held_value`, `ordrumbox-dsp/src/synth/oscillator.rs`; `SynthVoice::render` takes
@@ -1104,15 +809,6 @@ sample). The track's sample is the one its `samplePath` names, else the first sa
 selected kit (`track_sample`, `ordrumbox-engine/src/assign.rs`); `TrackSound::Synth` and `SynthStart` carry it.
 With no sample (`ordrumbox-probe`, the DSP tests), it draws the pseudo-random values as before. The LFOs' random wave
 is unchanged. No snapshot changed: none plays an oscillator's random wave through the engine.
-
-The CLAP/VST3 plugin is gone: the crate `ordrumbox-plugin`, and what only it used. The session has no hosted mode any
-more (no host transport in the header, no host marks on the tracks, no Alt shortcuts, no menus cut down, no resize
-grip); the engine no longer takes a swing on every track (`PassContext::swing`, `Controller::set_host_swing`), a
-transpose or an effect amount from a host (`HostTrack` keeps the gain, pan, cutoff and sends the MIDI controls move),
-nor a block rendered ahead of real time (`AudioSide::announce`, `receive`). `HostTransport`, `render_synced` and
-`HostMix` stay: the MIDI clock, the MIDI controls and the stems use them. A session that never saves, for the MCP
-tests, opens a library given as text (`LibrarySource::Text`) on an output with no device (`handed_output`). No
-snapshot changed.
 
 A track's `filterType` and `delayType` are types of their own (`FilterType`, `DelayType`,
 `ordrumbox-core/src/effect_types.rs`), read and written under the same names. An unknown name is now an `Issue` that
@@ -1147,62 +843,15 @@ an accent for BASS_ANALOG, BASS_PLUCK, BASS_ACID), the leads glide in legato and
 BRASS_SYNTH, PIANO_EPIANO and PIANO_CLAV hold their filter envelope. The drums and percussions sound as before.
 `ordrumbox-probe preset` measures them all without a clip; no snapshot renders them.
 
-The synth editor's cards are in rows filled to the full width, each card as tall as its row and its controls spread
-across it (`synth_rows.rs`, `synth_spread.rs`). Every card is shown, those of the preset's profile first
-(`synth_model::is_shown_first`); the Advanced button and its view are gone. For them to fit, the smallest window is
-89 pixels taller at scale 1: its main editor is `synth_view::MIN_HEIGHT` high when that is more than the track
-editor's. No snapshot changed.
-
 The synth editor's profiles (Perc, Melodic, Bass, All) are gone, with the preset's `profile` key: every card is
 shown, always in the order of `synth_model::GROUP_ORDER` (the voice after the oscillators, the filter envelope and
 the second filter after the filter). The shipped synth presets lose their `profile`; no sound changed. A preset that
 still holds one shows it as a card of its own. No snapshot changed.
 
-The synth editor's knobs write their value under them only when they are discrete (`synth_model::Meta::is_discrete`:
-whole steps, at most 16, as the unison's layers); the others, as the faders and
-the oscillators' knobs already did, say it in their tooltip. Every control of the editor has a tooltip: its card, its
-name and its value (`synth_cells::field_tip`). The noise card's mode spin is under its filter type. No snapshot changed.
-
-The LFOs' sync is a spin, no longer a stepped knob: a spin of the synth editor is as wide as its longest option
-(`1/16T`) when that is more than four characters. No snapshot changed.
-
-The three envelopes share one band of their card, side by side (`synth_family.rs`), each title over its faders instead
-of on its left, and the main envelope's curve sits right of its own faders, before the filter envelope and the mod
-envelope, narrower (at least 60 pixels at scale 1, was 90). The envelopes' card is one band high, 66 pixels at scale 1
-(was 92). Their controls, ids and sound are unchanged. No snapshot changed.
-
-The Voice and Unison cards are columns (`synth_column.rs`): their controls one under the other, so that they stand
-beside the oscillators' card, in its row, which grows by 10 pixels at scale 1 (146, was 136); the rows under it take
-the cards that no longer fit in it. The unison's layers are a spin of whole numbers, written as a number
-(`synth_model::choice_value`), no longer a knob writing its value: no knob of the editor writes one any more, and
-`Meta::is_discrete` is gone. No snapshot changed.
-
-Filter 2 no longer has a card of its own: it sits beside Filter 1 in Filter's card, with its head and power LED, while
-Filter 1's curve stays left of its faders (`synth_filters.rs`). The noise card takes two columns of controls, about
-227 pixels wide at scale 1, so that both filters fit in one row (`synth_column.rs`). Their controls, ids and sound are
-unchanged. No snapshot changed.
-
-The synth editor is drawn as a hardware panel, in every colour scheme (`panel/hardware.rs`, `synth_paint.rs`): brushed
-metal, cards with a title band (a family's card has none), black knobs ringed with ticks, faders with a light cap,
-round green LEDs, dark buttons (yellow when on) and green-on-black screens. Each `panel::Item` has a `Skin` (`Flat` everywhere else).
-Gradients and soft edges are computed as it draws (`Canvas::fill_disc`). Layout, controls, ids and sound are unchanged.
-No snapshot changed.
-
-The synth editor's cards take the colour scheme's hue (`hardware::Cards`, from the scheme's line and panel colours);
-the metal, the knobs, the buttons and the screens stay the same in every scheme. The preset bar has 8 pixels of room
-above it (`HEAD_TOP`). The noise card has two lines of three controls (level, filter frequency, resonance; filter
-type, mode, rate), the envelopes' faders are as tall as the filters' (`ENVELOPE_H`), and Voice with Unison, FM and the
-master are one width at the right edge (`synth_rows::Size::is_fixed`). Controls, ids and sound are unchanged. No
-snapshot changed.
-
 A synth preset's key makes a card of the synth editor only when its value is an object of fields
 (`synth_model::groups`): a stray text or number (a `"profile": "bass"` left in a preset) is kept in the file but no
 longer shows as an empty card. `synth_editor_rust.txt` changed for it (the `partial` preset's `"zeta": 3` is no longer
 a card).
-
-The filters' faders and Filter 1's curve take the height of their card's row when it is taller than they need (beside the
-noise card, about twice a knob's height at scale 1): `Block::grows_down`, set by `synth_filters.rs` only. The spins,
-ids and sound are unchanged. No snapshot changed.
 
 `TR909_SNARE` uses the filter envelope's own stages and the second filter: its lowpass sits at 6 kHz (was 11) and
 its envelope (amount 0.9, decay 90 ms, no sustain) opens it on the hit, and a highpass at 110 Hz clears the lows
@@ -1250,77 +899,6 @@ swept by LFO 1 at a half note, legato) and `BASS_BITE` (a lowpass at 220 Hz that
 900 Hz and Q 4 beside it at balance 0.3, mono). Being last of their instrument in the file, they are the last pick of
 the auto-assignment for BASS, SYNTHPAD and SYNTHLEAD tracks: 71 rows of `assign_tests/data.rs` changed that way.
 
-The text is drawn in Pixel Operator Mono 8 (`assets/fonts/PixelOperatorMono8.ttf`, CC0), built into the program
-(`ordrumbox-ui/src/font.rs`), in place of the system's monospace font (Consolas, Menlo, DejaVu or Liberation Mono):
-the program no longer stops at start for want of a font, and `$ORDRUMBOX_FONT` still names another one. The font is
-sized from its capital measured at 1000 px (it was 100 px), so a pixel font lands on whole pixels. It has no arrows
-or symbols: `font/symbols.rs` draws →, ←, ↔, ►, ◄, ▼ and ♫ in pixels when the font lacks them. The regenerate buttons
-(the header's and the Generate tab's New line) show ♫ in place of ↻, the arrows of a small screen ◄ and ► in place of
-◂ and ▸, and the Generate tab's Advanced ► or ▼ in place of ▸ or ▾. No snapshot changed.
-
-The kit editor is drawn in the synth editor's hardware look (`panel/hardware.rs`, `view/kit.rs`): brushed metal, and
-four cards with a title band. The kit's card holds its name and counts in the band; the table of samples and the
-selected sample share one row, the table with its column titles in the band and the sample with its number and file
-in the band; the waveform has a card of its own below them. The table keeps its old row height, with a floor that
-lets the sample's controls fit; the room won at the bottom goes to the waveform. The instrument selects and the kit
-select are green-on-black screens, the AUTO buttons and the switches dark buttons (yellow when on), the knobs black
-knobs ringed with ticks; they keep their value under their label (a knob of the hardware look writes its value when
-it has one; the synth editor's have none). The measurements and the waveform are on screens. The File measurement
-shows only the file name; hovering it shows the whole path (`Id::KitSampleFile`). The cards' bands and padding take
-some room (`KitLayout`): at a given window size the table may show fewer rows. Controls, ids and sound are unchanged.
-No snapshot changed.
-
-The note editor has no tabs any more: its settings are on one screen, in the synth editor's hardware look
-(`editors/note.rs`). On the metal, a row of cards, widened together to the strip's width: the note's (its title in
-the band, the Velocity, Pitch, Pan and Length knobs), then Trigger, Retrigger, Euclidean, Arpeggio and Timing. The
-whole numbers (cycle, offset, retrigger count and rate, pulses, rotation, the arpeggio's range and octaves) and the
-arpeggio's scale and direction are spins, two to a column; the chances, the fade and the shift vertical faders with
-their value under them. `Id::NoteTab`, `Id::NoteSelectStep` and `EditorState::note_tab` are gone, `Id::NoteSlider`
-is `Id::NoteFader`, and `Id::NoteSpin` sets a whole number. The scale and direction are no longer dimmed while the
-arpeggio is off. The strip keeps its height. No snapshot changed.
-
-The header is a strip of metal with a row of cards in the note editor's hardware look (`view/header.rs`, the
-widgets in `session_header.rs`): PLAY (mode switch, PLAY, REC, the BPM knob), PATTERN (the pattern list, the beats
-list, NEW, DUP, NAME, INFO, TAGS), EDIT (QUANT, HUMAN, CLEAR, COMPACT), GENERATE (style, ♫, AUTO, DRUMS, BASS,
-CHORDS, a scale spin, a key spin, the three macros as knobs with their label and value), KIT and VIEW. The new
-buttons run their menu command (`Id::Command`). The scale and key spins (`Id::PatternScale`, `Id::PatternKey`) set
-the pattern's `autoScale` and `autoKeyOffset`, one undo step (`Editor::set_pattern_scale`, `set_pattern_key`), and
-draw a generated pattern's lines again from its seed, as the macros do; a pattern without a seed keeps its notes.
-The pattern card's title reads NEXT while the pattern waits, the list framed when the blink is on (`View::waiting`
-is gone). The header is 52 px taller at scale 1 (`frame::HEADER_CONTROLS_HEIGHT`) and the smallest window wider
-(the cards' right edge). No snapshot changed.
-
-The grid lane's tabs are one list box on the left of the bars (`Id::LaneList`, a `Kind::Select` whose values are
-indices in `editors::LANES`): it opens the same list, and Up / Down step through it. The rows of tabs are gone, so
-the lane at its smallest holds the one-line list at the grid's bottom (`LANE_LIST_HEIGHT`). No strip above the bars
-holds it: the bars take all the height under the add-track button. The lane's automatic maximum is 480 px
-(`MAX_LANE`) and a drag can set it to 960 px (`MAX_LANE_SET`), three times the old 160 and 320.
-No snapshot changed.
-
-The mixer wears the synth editor's hardware look, as the note editor does (`mixer.rs`, `session_mixer.rs`): the
-whole region is metal, each strip (tracks, echo, reverb, master, the master's fader) a card with its name in the
-title band, the edited track's band marked with a line in the accent colour. Knobs, faders, the mute and solo
-buttons and the compressor's switch are drawn as the cards'. The dividers between the sections are gone: the metal
-between the cards marks them. Each fader is shorter by the line of its value, now written under it
-(`mixer::value_line`); the meters follow their fader. The spectrum is 110 px tall at scale 1 (`SPECTRUM_HEIGHT`,
-was 90) and inset 4 px on every side (`SPECTRUM_MARGIN`); `mixer::fader_height` gives all faders one height from
-what the strips and the inset graph leave, so the master's grows from 80 px and the others' shrink. The master's
-fader starts at the graph's top and its value stays inside the margin. Controls, ids and sound are unchanged.
-No snapshot changed.
-
-The track editor is drawn in the header's hardware look (`panel/hardware.rs`, its row controls in
-`panel/hardware/rows.rs`): brushed metal down the column, and two cards with a title band. The sound card's band holds
-the track's name (it was a title in the accent colour: `Kind::Title` and `Item::title` are gone); the sample bar's
-waveform is on a screen. The main tabs are dark buttons on the metal, the one shown yellow, as wide as the cards; under
-them, the tab's card, its name in its band (`EditorTab::title`). An effect, an LFO and the synth are each a
-`Kind::Cartridge`, a frame without a band, darker while off. The controls take the header's skin: black knobs, ON/OFF
-and the two-state buttons dark (yellow when on), lists, one-line screens and the steppers' values green on black,
-sliders a dark slot with a light cap (the synth editor's matrix amount too), the sub-tabs dark buttons. The rows'
-labels are in the cards' text colour, no longer dimmed (the kit editor's too). `editors::track_editor` places the cards
-itself (`empty_track_editor` without a track), so `TrackEditor` lost `sound_bottom` and `tabs_top`. The bands take room:
-`TRACK_EDITOR_HEIGHT` is 521 (was 503), still under the synth editor's `MIN_HEIGHT`: the smallest window is the same. Controls, ids and sound are unchanged.
-No snapshot changed.
-
 The factory synth presets (`assets/data/synth_presets.json`) are rewritten for the synth as it is now, under the
 same names, instruments and styles. Each keeps its tuning, envelope and filter, written out in the current keys (no
 `pitchPunch`, no empty matrix lines, the filter envelope's own ADSR when it moves the cutoff), and takes what suits
@@ -1349,18 +927,6 @@ hit). Each has ten samples (kick, snare, clap, hats, crash, two toms and two of 
 hit), rendered by the recipe of "Kits"; their 40 presets join `synth_presets.json`. A track whose kit lacks a sound
 may now borrow it from them: `assign_tests/data.rs` rewritten, as a meant change (the four kits' rows, and 100 rows
 of other kits whose last candidate is now one of theirs). No other snapshot changed.
-
-The synth editor's first row holds the oscillators' card, then the scope in a square card of its own (with its title,
-as tall as the row), then the voice, the unison and FM, which keep their widths at the right edge. FM is a narrow
-card of one column (`synth_column.rs`) instead of a column beside the filters and the envelopes, which now take the
-full width; `synth_rows::place` lost its `Column`. The oscillators' controls spread across their card when it is
-widened, each strip's band reaching its right edge. Controls, ids
-and sound are unchanged. No snapshot changed.
-
-The header's metal runs from edge to edge, from the menu bar down to the body, with no dark margin around it, and
-the pink line under it is gone. The metal of the synth, kit and mixer editors, the track editor and the note editor
-reaches the footer's first line (`frame::panels_bottom`), the mixer's and the note editor's across the main editor's
-whole width. The grid, the piano roll and the song panel keep their dark background. No snapshot changed.
 
 The basses and melodic sounds are leveled against the drums. A note of each, at velocity 0.8 and held two steps at
 120 BPM, is measured through the voice the app plays it with, as its energy over 500 ms (`ordrumbox-probe`,
@@ -1416,15 +982,6 @@ the same id and other content gets a new id, a pattern or song whose name is tak
 join the library's own. The File menu says which commands act on the project and which on one song: Import project
 (replaces all), then, apart, Export selected song and Import song into project.
 
-Text in cells 12 pixels high or more (scale ×2 on a HiDPI display, or ×1.5 with Preferences > Text size larger)
-is drawn in Atkinson Hyperlegible Mono Medium (`assets/fonts/AtkinsonHyperlegibleMono-Medium.ttf`, OFL, the static
-instance of the commit Google Fonts ships), a font made to be read, instead of Pixel Operator Mono 8 grown blocky;
-smaller cells keep the pixel font (`font::SMOOTH_QUARTERS`). The grid is the same, so nothing moves: the smooth font
-is sized so its advance fills the cell (`Face::by_advance`), the pixel font still by its capital
-(`Face::by_capital`). A character the smooth font lacks (`µ`) is drawn by the pixel font. `$ORDRUMBOX_FONT` is used
-at every size. Long texts are spaced `font::READING_LINE` (12) per line: notices and the modal's lines were 11, the
-demo browser's already 12. `AGENTS.md` now accepts OFL fonts from Google Fonts. No snapshot changed.
-
 The tempo track of an exported MIDI file is named after the pattern instead of "orDrumbox Pattern" (the
 signature text event still says which program wrote it), and the MIDI import's refusals start lower case like the
 editor's other messages ("no MIDI notes found in file"). `midi_rust.txt` was written again.
@@ -1452,83 +1009,6 @@ The strip's filter and equalizer keep their cutoff under 0.45 × the sample rate
 (`svf::coefficient`, `ordrumbox-dsp/src/svf.rs`, which the three share): at 44.1 kHz a strip filter set to 20 kHz
 works at 19.8 kHz instead of blowing up near half the sample rate. No snapshot changed.
 
-An eighth colour scheme, Cartoon (`theme::SCHEMES`, `colorScheme` 8), the first with a look of its own
-(`theme::Look`): the same controls at the same places, drawn by `panel/cartoon.rs` for both skins, each coloured by its
-label (`theme::hue`), and the DJ (`assets/images/dj.png`, `image::DJ`) in the live bar
-(`LiveBar::dj`), left out of a window with no room for him. `Canvas` gains `fill_capsule` and `fill_arc`
-(`canvas/smooth.rs`). The seven others are drawn as before. No snapshot changed.
-
-The Cartoon scheme draws text in cells 12 pixels high or more in Maple Mono NL Bold
-(`assets/fonts/MapleMonoNL-Bold.ttf`, OFL, release v7.9 of its author's repository) instead of Atkinson Hyperlegible
-Mono (`Look` picks it in `Loaded::face`); smaller cells keep the pixel font. The grid is the same, so nothing moves. The
-file is read when that look is first drawn (about 20 ms), not at start. `Face::by_advance` also keeps a font's `g`
-within `font::DESCENT` of the baseline: Maple Mono is drawn a little smaller for it, Atkinson Hyperlegible Mono as
-before. No snapshot changed.
-
-The Cartoon scheme is light: dark ink on white cards, over a pastel ground of its own for each view (`theme::Ground`,
-set by `Session::draw`). The synth editor's cards and strips and the mixer's strips take a vivid colour, and each of ten
-tracks a row colour and a note colour in the grid (`theme/cartoon.rs`, `view/row_colors.rs`); its beats alternate, light
-and full, and a note keeps its full colour whatever its velocity. An accent drawn as text or as a
-line goes through `theme::on_ground`, which darkens it there and leaves it alone in the seven dark schemes, drawn as
-before. No snapshot changed.
-
-In the Cartoon scheme's grid, a note is the silhouette of its instrument (`character::Character::of`, from the track's
-name), as big as the note is loud; a repeat is a smaller one, and a chord whose notes are too narrow for a shape (`MIN_RADIUS`,
-`view/grid/notes.rs`) stays in blocks. Each row shows its character's face over the volume slider (`Layout::face_rect`), in room
-that was empty, and none when the row is too short: nothing moves. The piano roll and the other schemes draw notes as
-before. No snapshot changed.
-
-The Cartoon scheme's frame: the header's buttons that have a look of their own (`panel/cartoon/frame.rs`, `icons.rs`), lists
-as pills, a spectrum in rainbow, menus, lists, modals and notices as outlined bubbles, a toast as what the DJ says. He stands
-at the left end of the live bar and its cards start after him (`LiveBar::dj`), in a window with room for him (the smallest
-at every scale has it); only the window's width and the scheme tell, so nothing moves in a session. The generation and
-live cards are titled ASK THE DJ and MOVES (`view::generate_title`, `live_title`). The other schemes are drawn and laid
-out as before. No snapshot changed.
-
-The Cartoon scheme's piano roll, song, kit and synth editors: what they draw of their own is in a `cartoon.rs` beside
-each view (`piano_roll/`, `song_view/`, `view/kit/`, `synth_paint/`), chosen by `theme::look()`. A colour per pitch class
-(`theme::cartoon::pitch`) on the roll's keys, rows, notes and lane bars (`view::BarColor`); a clip's notes in miniature
-(`SongView::patterns`); a sample's character from its instrument (`KitView::instruments`), whose room is taken from the
-file's name, the other columns as they were. The other schemes are drawn as before. No snapshot changed.
-
-Breeding a synth preset (the synth editor's **Breed** button, in every colour scheme): `synth_model::Breeding`
-(`ordrumbox-engine/src/synth_model/breed.rs`) makes a child from the parent, a second one, the strangeness and a seed, and
-nothing else, so the session keeps no child: it makes the one heard or picked (about 3 ms, with the two notes rendered
-to give it its parent's level), and an undo finds the same family. The family (`breed_view.rs`, `session_breed.rs`)
-takes the place of the cards; its faces are `assets/images/crew.png`, nine squares one under the other (2.3 MB once
-decoded in the program), resampled at the size drawn and kept (`image/resampled.rs`). A new kind of item,
-`Kind::Drawn`, is a place that its view paints. No snapshot changed.
-
-Orbit (Ctrl+8, in every colour scheme) is a main view on the grid's own state: its cursor, notes, menus and note drag
-(`Session::nearest_step`), its beats (`beat_window`, `orbit_view::TURN_BEATS` a turn) and its rows (`row_window`).
-`orbit_view.rs` holds the layout and what is under the pointer, `orbit_view/draw.rs` the drawing, `session_orbit.rs` the
-session's side. Where a track sounds again is computed once for both views (`view/repeats.rs`). A click on a step of a loop's
-next turns edits the step it repeats. The header's VIEW card is wider by a button, the spectrum narrower by as much, and
-`Canvas::fill_disc` fills the inside of a disc by runs, the same pixels. `fill_arc` looks only at the pixels round the arc:
-a knob a hair over its lowest value no longer has a faint line opposite its arc. No snapshot changed.
-
-The stage (Ctrl+9, in every colour scheme) is a main view on what the mixer sets: a track's pan across, its volume in
-depth, its two sends as a halo and ghosts. `stage_view.rs` holds the layout, both ways (`place` and `grip`, then `moved`
-back to settings), `stage_view/draw.rs` the drawing, `session_stage.rs` the session's side. A drag sets the pan and the
-volume in one edit; while a song plays each goes to its lane as a mixer control does, so `session_automation_live.rs`
-now keeps a list of what is held, under one undo key. The list beside Orbit and the stage is one module
-(`track_list.rs`). The header's VIEW card has four equal pairs of views, as wide as before. `fill_arc` over a whole turn
-has no seam at the right and the left. No snapshot changed.
-
-A pattern's tries: `ordrumbox-logic/src/tries.rs` keeps seven places per pattern id, in the `Editor`, not in the library: they
-are not saved, no undo step takes them back, and opening a library or removing the pattern drops them. Each generation of
-`editor/generation.rs` runs through `Editor::trying`, so that the MCP tools leave tries too; Evolve's loops do not. Two
-patterns are the same try when their notes are. The live bar has a third card for them (`session_tries.rs`,
-`tries_view.rs`), narrow enough that the smallest window is as wide as before and still has room for the DJ at every scale. No snapshot changed.
-
-The map of other sounds (the kit editor's **TRY OTHERS**, in every colour scheme): `assign::samples_for_track` says which
-samples of the bank suit a track's name, `analysis::sound_traits` how bright and how long each is (measured once per
-session). `sound_map.rs` places a page of them by rank, never one over another; `session_sound_map.rs` is the session's
-side. While the mouse is on one, `Controller::try_sample` rebuilds the passes with it on the track; the library is
-edited by a click only. A kit's face is in `assets/images/kit-crew.png`, one square under the other in the order of
-`image::KIT_CREW_NAMES`; a kit of the user's borrows one by its name. The record a face is on is shared with Breed (`face_record.rs`).
-`ORDRUMBOX_VIEW=sounds` starts on the map. No snapshot changed.
-
 Binaural placement (the stage's **BINAURAL** button, Play > Binaural): `ordrumbox-dsp/src/binaural.rs`, after each track's
 strip. Neither the strip nor the voices then pan by the track (`Event::note_pan` keeps a note's own share). It is Brown and Duda's structural model (the delay between the ears and the head's shade of a
 spherical head) with one reflection a wall of a small room; the pan is the angle, the volume the distance. The shade is
@@ -1537,36 +1017,12 @@ are drawn wider than life, to be heard in a full mix (`WIDER`, `DEEPER`, `WALL_G
 reverb is taken before it, what it sends to the echo after it. The renders follow the setting (`RenderSetup::is_binaural`);
 `--binaural` does in the `render` example. Off, the default, everything sounds as before: no snapshot changed.
 
-The track editor's title is the list of tracks (`session_track_list.rs`), each line with the sound it plays, only told. In
-pattern mode it holds the pattern's tracks by index, in song mode `song_instruments` by name; one the pattern shown lacks
-shows the first pattern along the song that has it, pinned as a double-click on a clip does. No snapshot changed.
-
-The track editor has a Chords tab: a wheel of the chords of the pattern's key (`chord_wheel.rs` in `ordrumbox-logic`,
-`chord_view.rs`, `session_chords.rs`). `Editor::add_chord` takes a `Voicing`, the pitches and the length to write, which a
-`Chord` of the menus gives too (one step long, as before), and `Controller::preview_notes` sounds several notes in one
-pass. The main tabs are as wide as their labels ask. No snapshot changed.
-
 The song panel has energy hills over its ruler (`song_view/hills.rs`, `session_song_hills.rs`). `SongClip::energy`, -100 to
 100, is applied when a clip is expanded (`shape_hits`, `ordrumbox-core/src/song/energy.rs`): the notes' strength, the hits
 dropped or added, always the same ones, for it draws nothing from the generator of the pass. A calm clip also lowers the
 high EQ band of its tracks (`pass/song_strips.rs`). At 0, the default and never written to a file, a clip plays as before:
 no snapshot changed.
 
-The song view's ARRANGE card shakes a song up (`Song::swap_parts`, `surprise_break` and `build_finish`,
-`ordrumbox-core/src/song/shake.rs`; `session_song_shake.rs`): clips, their energy and the automation change, never a
-pattern. A part is a run of measures that play the same patterns. The card's rows are now 8 + 8 (`SongButton::arrange`);
-its width and its place are the same. No snapshot changed.
-
 A whole song goes to a MIDI file (`midi::export_song`, `ordrumbox-logic/src/midi/song_export.rs`), also as the MCP tool
 `exportSongMidi`. It reads the song as playback does (`active_clips_at`, `shape_hits`), and the lanes that decide of a note
 through `song/note_lanes.rs`, moved from the engine (`pass/song_notes.rs`) so that both share it. No snapshot changed.
-
-The menus can be searched (`menu/search.rs`, `session_menu_search.rs`): Ctrl+F, Help > Search the menus, or the word after
-the last title of the bar. It reads the menus as they are built, so a new command is found with nothing to add. An overlay
-is now given every character typed, the space and the signs included, but none while Ctrl or Cmd is held. No snapshot
-changed.
-
-The DJ of the live bar and of the stage plays along instead of nodding: `assets/images/dj.png` is now his eight poses,
-288 x 320 each, one under the other (2.9 MB once decoded in the program), `image::dj` one of them. They share two beats
-equally (`session_draw::dj_pose_at`); while nothing plays he keeps `image::DJ_REST`. Poses 0 and 5 are the two images of
-the GIF he comes from, the others lead from one to the other. No snapshot changed.

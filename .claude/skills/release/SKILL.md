@@ -1,6 +1,6 @@
 ---
 name: release
-description: Ship a new release of orDrumbox v2, step by step on the user's go-ahead: simplified changelog, user-facing changes of behaviour, docs (user manual, MCP guide, screenshots), version bump (`cargo xtask release`), full checks, a CI dry run and a manual test of the built program, then the tag, the GitHub release, and the update of www.ordrumbox.com (../www-ordrumbox). Use when the user asks to release, ship or publish a new version (« nouvelle release », « livrer la 0.2.0 »).
+description: "Ship a new release of orDrumbox v2, step by step on the user's go-ahead: simplified changelog, user-facing changes of behaviour, docs (user manual, MCP guide, screenshots), version bump (`cargo xtask release`), full checks, a CI dry run and a manual test of the built program, then the tag, the GitHub release, and the update of www.ordrumbox.com (../www-ordrumbox). Started by the user only, with /release [version]."
 disable-model-invocation: true
 ---
 
@@ -37,7 +37,10 @@ French; the files stay in English, as everywhere in both repositories.
 3. Read `CHANGELOG.md`'s `## Unreleased` section (the release notes of GitHub
    are that whole section, `.github/workflows/ci.yml`, "Release notes").
 4. Read `DEVELOPMENT.md`'s "Changes of behaviour" entries added since `<last>`
-   (`git diff <last> -- DEVELOPMENT.md`).
+   (`git diff <last> -- DEVELOPMENT.md`). It holds sounds, files, kits, presets
+   and snapshots only: for the interface, read what changed in the menus, keys and
+   views (`git diff <last> -- crates/ordrumbox-ui/src/menu crates/ordrumbox-ui/src/shortcut_list.rs docs/user-manual.html`)
+   and check that `## Unreleased` has it.
 
 Report in a few lines: the version, the commit count, the size of the
 section, the open points.
@@ -64,14 +67,74 @@ section, the open points.
 2. `docs/mcp-guide.html`: the MCP tools added or changed since `<last>`
    (`git diff <last> -- crates/ordrumbox-ui/src/mcp crates/ordrumbox-logic/src/tools.rs`)
    are in its tables.
-3. `docs/screenshots.html`: list the views changed since `<last>`
-   (`git diff --stat <last> -- crates/ordrumbox-ui/src`): the pictures of
-   `docs/images/screenshots/` that no longer match. Taking them is the user's
-   choice (`ORDRUMBOX_SCREENSHOT=<file>.bmp cargo run -p ordrumbox-app` keeps the
-   first frame); propose which ones.
-4. `README.md` only if a key, a file or a folder of the user changed.
+3. Screenshots: see "Screenshots" below. List the pictures that no longer match,
+   and retake them on the user's yes.
+4. `README.md` only if the install, a main key, a file or a folder of the user
+   changed: it is the short way in, the manual holds the rest.
 
 Show the changes before writing them.
+
+### Screenshots
+
+The pictures of `docs/images/screenshots/` are shown by `docs/screenshots.html`
+(one section per picture, with a legend) and by `docs/user-manual.html` (one
+figure per section, with a caption and an `alt`). The site copies all three
+(step 7).
+
+1. **Which are out of date.** `git log -1 --format=%ad -- docs/images/screenshots`
+   against `git diff --stat <last> -- crates/ordrumbox-ui/src` and the
+   `## Unreleased` section. Then look: open the current pictures next to a
+   fresh capture (`OUT=<work>/check screenshots.sh <work> grid` takes one in
+   a minute, below, without touching `docs/`);
+   a changed header or track editor dates every full-window picture. Say which
+   are out of date and why, in a table (picture, state shown, what changed).
+2. **Retake them**, on the user's yes, with the script of this skill
+   (macOS, a Retina display; it opens windows for a few seconds each):
+
+   ```bash
+   .claude/skills/release/screenshots.sh <scratchpad folder>/shots          # all
+   .claude/skills/release/screenshots.sh <scratchpad folder>/shots mix song # some
+   ```
+
+   It builds the program and, per view, runs it in a data folder of its own
+   (`$HOME` in the work folder, a copy of the starter library): the user's
+   library and settings are never touched. It waits for the startup toast to
+   go, captures the window (`screencapture -o -l`), kills the program and
+   crops the pictures into `docs/images/screenshots/`. Its header says how
+   each state is reached. What it shows:
+
+   | View | Pictures | State |
+   |---|---|---|
+   | `grid` | `window-grid`, `header`, `live-bar`, `grid`, `note-editor`, `track-editor` | Funk Song Intro, kit matt, cursor on the first KICK step, track editor on FX, lane on VELOCITY |
+   | `gen` | `track-editor-gen` | Generate tab on PIANO (PIANO moved first in the copy of the library: the cursor starts on the first track) |
+   | `roll` | `piano-roll` | piano roll on PIANO |
+   | `synth` | `synth-editor` | PIANO_CLAV, the preset PIANO plays |
+   | `kit` | `kit-editor` | kit matt, KICK.wav selected, folder shown as `assets/kits/matt` |
+   | `mix` | `mixer` | the mixer |
+   | `song` | `song-panel` | Funk Song, song mode |
+
+   Its crops are measured on the window it opens, 2560 × 1792 pixels; a
+   capture of another size stops it. If the layout moved (a taller track
+   editor, a new card), measure the rects again on `<work>/live-<view>.png` and
+   update the script in the same change.
+3. **Look at every picture** (resized, `sips -Z 1400`): no toast, no red
+   startup band (a wrong `resume` key or view name), no path of the user's
+   home, the whole part in the crop, nothing cut at an edge. Two runs on the
+   same build give the same bytes: a picture that `git diff` shows changed
+   while its view did not is a sign something else moved.
+4. **A new part worth a picture** (a new bar, card or panel): add a crop or a
+   view to the script, a section to `docs/screenshots.html` (renumber the
+   sections and the contents list) and, if the manual shows it, a figure there.
+5. **Adapt the texts to the pictures**, and to the program, not to the old
+   texts. In `docs/screenshots.html`: each legend names what the picture
+   shows, in its order, with the labels as drawn (read them on the picture);
+   the `alt` and the caption say the state shown (track, tab, mode). In
+   `docs/user-manual.html`: the captions and `alt`s of the figures, the
+   window's layout drawing (`<pre class="layout">`, its lines the same
+   width), and any table a picture contradicts. Where a text and the program
+   disagree, read the code (its tests say what is meant) before choosing.
+6. Check the page in the browser: every picture loads at its size
+   (`document.images`, `naturalWidth`), the legends read right.
 
 ## 4. Version and checks
 
@@ -139,24 +202,56 @@ promotional, every claim matching the manual, `lastmod` in `sitemap.xml`.
 1. Its tree must be clean (`git status --short`); an untracked `.claude/` is fine.
 2. Copy `docs/user-manual.html`, `docs/mcp-guide.html` and `docs/screenshots.html`
    to `sources/download/docs/`, and `docs/images/screenshots/*.png` to
-   `sources/public/download/docs/images/screenshots/`.
-3. Replace `<last>` with `<version>` where it names the current version, never in
+   `sources/public/download/docs/images/screenshots/`. Check first that the
+   site's copies differ from the repository's `<last>` only by this release
+   (`git show <last>:docs/<page>.html | diff - <site copy>`): a page edited on
+   the site alone is shown to the user, not overwritten. A section added to
+   `screenshots.html` joins its line in `sources/public/llms.txt`. The pages
+   stay plain copies: at build, every page of `download/docs/` takes the
+   site's form (`vite.config.js`, `docsPage`): its `<style>` is dropped, it
+   gets `header.css` and `site.css`, the site's header and footer, and the
+   class `docs` on its `<body>`. A class a page of the docs starts to use
+   (a new block, a new legend) gets its rule in `site.css`'s "Documentation"
+   section, as `.docs .<class>`, in the site's palette; a page copied
+   elsewhere includes the site's partials and stylesheets itself.
+3. If the full window was retaken, the site's own picture of it follows:
+   `sources/public/assets/images/ordrumbox-v2-window.png` is a copy of
+   `docs/images/screenshots/window-grid.png`, and
+   `ordrumbox-v2-window-small.webp` its 960-pixel-wide version
+   (`cwebp -q 82 -m 6 -resize 960 0 ordrumbox-v2-window.png -o ordrumbox-v2-window-small.webp`;
+   `webpinfo` gives its height). Every page names the PNG
+   (`rg -n ordrumbox-v2-window sources`), but only `sources/index.html` holds
+   its sizes and texts: `og:image:width` / `og:image:height` (the PNG's),
+   `og:image:alt`, and the figure's `<img>`, whose `srcset` names the PNG's
+   width (`… ordrumbox-v2-window.png 2560w`), whose `width` / `height` are
+   the webp's (they reserve its place: a wrong height is a layout shift), and
+   whose `alt` says what the picture shows now.
+4. Replace `<last>` with `<version>` where it names the current version, never in
    a history (the video page, "what's new in 0.1.4 and 0.1.5"):
    `rg -n '<last>' sources` lists them. Today: `sources/download/download.html`
    (title, descriptions, JSON-LD, links, file names, the release date),
    `sources/index.html` and `sources/features.html` (JSON-LD `softwareVersion`,
    `downloadUrl`, `releaseNotes`, the texts), `sources/faq.html` (version and date),
    `sources/public/llms.txt`.
-4. The file sizes, from `gh release view v<version> --json assets`, in MB of
+5. The file sizes, from `gh release view v<version> --json assets`, in MB of
    10^6 bytes with one decimal (9 935 947 bytes is 9.9 MB).
-5. `download.html`'s "Changes in <version>" table, from `### In short`: one row
+6. `download.html`'s "Changes in <version>" table, from `### In short`: one row
    per area, "Compared with <last> (<its date>)". Show it before writing it.
-6. `lastmod` of every page changed (`sources/public/sitemap.xml`), and the dates
+7. `lastmod` of every page changed (`sources/public/sitemap.xml`), and the dates
    of `llms.txt`.
-7. `npm run build`, then the preview (`.claude/launch.json`, `site-preview`):
+8. `npm run build`, then the preview (`.claude/launch.json`, `site-preview`):
    the download page and the home page read right, the links of the four files
-   answer (`curl -sI -L <url>` gives 200).
-8. `git diff --stat`, then the commit `release <version>` on the user's yes.
+   answer (`curl -sI -L <url>` gives 200), the home page's picture and the
+   screenshots page's pictures load. The build checks every page itself
+   (`vite.config.js`, `checkPages`) and fails, naming the page, when one lacks
+   the site's header or footer, or the index's common CSS, or when a docs page
+   keeps a style of its own or uses a class with no rule: a failure stops the
+   release like any check (the fix is the page, or its `.docs` rule in
+   `site.css`; never the check). Then look at the three docs pages in the
+   preview: they read right in the site's look. The preview is the site's
+   (`npx vite preview --port 4173 --strictPort` in its folder, in the
+   background), stopped once checked.
+9. `git diff --stat`, then the commit `release <version>` on the user's yes.
    The deployment of `dist/` is the user's: say it is ready.
 
 ## 8. End

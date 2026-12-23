@@ -1,5 +1,37 @@
 # Changelog
 
+## Unreleased
+
+### New
+- **Orbit** (Ctrl+8): the pattern on a record, a ring per track and an arm that goes round as it plays; notes are added,
+  moved and deleted there as in the grid, and each ring has its own loop length.
+- **Stage** (Ctrl+9): the mix seen from the listener's place. Drag a track to set its pan and volume at once, and its two
+  grips for its reverb and echo sends.
+- **Binaural**, for headphones (the stage's button, or **Play > Binaural**): each track is heard from where it stands. The
+  WAV and stem exports follow it. It is off by default.
+- **Your tries**: the live bar keeps what each generation made of a pattern, and what it was before, seven in all; a click
+  goes back to one, **KEEP** holds one.
+- **Chords tab** in the track editor: a wheel of the seven chords that fit the pattern's key, to hear, to drag onto a step
+  or to add at the cursor.
+- **Energy hills** over the song's ruler: pull a clip's hill up for a louder, busier part, down for a calmer one; the
+  pattern does not change.
+- **Shake it up**: **SWAP**, **BREAK** and **FINISH** in the song panel (and the **Song** menu) rearrange a song that
+  sounds too tidy, one undo step each.
+- **Breed**, in the synth editor: eight children of a preset, to hear and to choose from, generation after generation.
+- **Try others**, in the kit editor (**Kit > Try other sounds on the track**): the sounds of every kit for the track's
+  instrument, from soft to hard and short to long; the mouse on one plays it, a click puts it on the track.
+- **Search the menus** (Ctrl+F, or **Search** in the menu bar): a few letters find any command.
+- **Export song as MIDI**: the whole song in one file, one track per instrument. MCP tool: `exportSongMidi`.
+- **Cartoon colour scheme**: a light one, with a character per instrument, a rounded font, and a DJ who plays along and
+  says the messages.
+- **Track list**: the title of the track editor chooses the track, in song mode among those of the whole song, and tells
+  the sound each one plays.
+
+### Changed
+- **Colour schemes**: Amber, Deep sea, Crimson and Toxic are removed; Indigo, Graphite, High contrast and Cartoon stay. A
+  removed scheme kept in the settings is reported at start, and Indigo is used.
+- **Header**: it fills the window's width, with the track editor shown or folded, and its VIEW card has the new views.
+
 ## 0.1.6
 
 ### In short

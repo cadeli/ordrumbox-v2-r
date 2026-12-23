@@ -1,6 +1,6 @@
 ---
 name: structure-review
-description: Review of structure against AGENTS.md (decoupling, reuse, naming, errors and idioms, simplicity and dead code, audio thread and concurrency, conformity to every section, file size), of the whole workspace, of some crates, or of what changed since a commit, written up as docs/revue-AAAA-MM.md in French with findings and proposed lots, then fixed lot by lot on the user's go-ahead. Use when the user asks for a structure, architecture or clean-code review of the whole repository (« revue », « revue de structure »), or to carry out a lot of an existing review. Not for a diff or a PR: that is /code-review.
+description: "Review of structure against AGENTS.md (decoupling, reuse, naming, errors and idioms, simplicity and dead code, audio thread and concurrency, conformity to every section, file size), of the whole workspace, of some crates, or of what changed since a commit, written up as docs/revue-AAAA-MM.md in French with findings and proposed lots, then fixed lot by lot on the user's go-ahead. Started by the user only, with /structure-review [scope]. Not for a diff or a PR, which is /code-review."
 disable-model-invocation: true
 ---
 
@@ -78,16 +78,18 @@ In a partial scope (by commit or by crate):
 Leads, not findings. The inventory is split into parts, one Explore
 subagent per part, all started in the same message so they run in
 parallel. For the whole workspace, these parts (`ordrumbox-ui` alone is
-too large for one):
+too large for one, tests apart):
 
 | Part | Files |
 |---|---|
 | core + dsp | `crates/ordrumbox-core/src`, `crates/ordrumbox-dsp/src` |
 | logic | `crates/ordrumbox-logic/src` |
 | engine | `crates/ordrumbox-engine/src` |
-| ui — session | `crates/ordrumbox-ui/src/session*.rs`, `session_mcp/` |
-| ui — views | `view/`, `editors/`, `menu/`, `panel/`, `piano_roll/`, `song_view/`, `ui/`, `kits/` of `crates/ordrumbox-ui/src` |
-| ui — rest | the other files of `crates/ordrumbox-ui/src` (`store.rs`, `mcp*`, `update.rs`…) |
+| ui — session, editing | of `crates/ordrumbox-ui/src`, with their folders: `session_grid*`, `session_roll*`, `session_lane*`, `session_zone*`, `session_edit*`, `session_panel*`, `session_track*`, `session_orbit*`, `session_chords*`, `session_drag*`, `session_song*`, `session_automation*`, `session_perform*`, `session_playback*` |
+| ui — session, rest | the other `session*.rs` and `session_*/` (`session_mcp/`, `session_kit*`, `session_synth*`, files, menus…) |
+| ui — frame | `view/`, `editors/`, `menu/`, `panel/`, `ui/`, `canvas/`, `theme/`, `font/`, `image/`, each with its `.rs` |
+| ui — views | `piano_roll`, `song_view`, `orbit_view`, `stage_view`, `synth_*`, `breed_view`, `mixer`, `tries_view`, `sound_map`, `chord_view`, `demo_browser`, `kits`, each `.rs` with its folder |
+| ui — rest | the other files of `crates/ordrumbox-ui/src` (`store/`, `mcp*`, `update.rs`…) |
 | app + tools | `crates/ordrumbox-app/src`, `crates/ordrumbox-probe/src`, `crates/xtask/src` |
 
 Test folders (`assign_tests/`, `session_scenarios/`, `tests/`) are not

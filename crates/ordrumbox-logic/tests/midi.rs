@@ -277,8 +277,8 @@ fn strict_tracks(bytes: &[u8]) -> Result<Vec<Vec<RawEvent>>, String> {
     Ok(tracks)
 }
 
-/// Where the notes of track name `name` go, by the rules of `README.md`
-/// ("MIDI"): a drum on channel 10 at its GM key; a melodic instrument on
+/// Where the notes of track name `name` go, by the rules of `docs/user-manual.html`
+/// ("MIDI in and out"): a drum on channel 10 at its GM key; a melodic instrument on
 /// the next channel but 10 (the 16th melodic one shares channel 1 again) at
 /// the sample's root note, else its mapping's key, else C3; an unknown name a
 /// bass drum. Channel (0-based), base note.

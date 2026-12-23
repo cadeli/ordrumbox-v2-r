@@ -3,8 +3,9 @@
 Drum machine and step sequencer: patterns of tracks of notes, songs arranged
 from patterns, sample kits and a soft synth, played live or rendered to WAV
 and MIDI. A native program (`ordrumbox.exe` on Windows, `ordrumbox` on macOS
-and Linux) with a software-rendered UI. `README.md` is the user documentation: the app, its keys, and where it reads and writes
-its files. Everything for developers (building, tests, snapshots) is in
+and Linux) with a software-rendered UI. `README.md` is the short way in for users: install, first steps, main keys, the user
+data folder. `docs/user-manual.html` is the full user documentation: a feature is described there,
+not in `README.md`. Everything for developers (building, tests, snapshots) is in
 `DEVELOPMENT.md`, never in `README.md`.
 
 ## Commands
@@ -35,7 +36,7 @@ ordrumbox-ui      session, views, input, MCP link, update check     → core, ds
 ordrumbox-app     window, input translation, audio output, MIDI     → core, engine, ui, winit, softbuffer, cpal, midir, rfd
 ordrumbox-test-support  what the tests share (dev-dependency only)  no deps
 xtask             `cargo xtask audit`, `cargo xtask release`        no deps
-assets/           data/*.json and kits/**.wav, read at runtime; fonts/, built in
+assets/           data/ (*.json, demos/*.json) and kits/**.wav, read at runtime; fonts/ and images/, built in
 ```
 
 - The four domain crates (`core`, `dsp`, `logic`, `engine`) take **no
@@ -49,8 +50,8 @@ assets/           data/*.json and kits/**.wav, read at runtime; fonts/, built in
   `Session`, the views drawn into a pixel buffer, and `Ui`, which takes the
   neutral input of `ui_input.rs` (keys, modifiers, pointer, wheel). Its only
   third-party dependency is `fontdue` (text in the font built into the
-  program, `font.rs`); `png` decodes the About logo at build
-  time only (`build.rs`, `image.rs`). The program gives it its sound output
+  program, `font.rs`); `png` decodes the built-in images (the
+  logo, the DJ, the characters) at build time only (`build.rs`, `image.rs`). The program gives it its sound output
   (`AudioOutput`, started by a `StartOutput`), its MIDI ports (`midi.rs`,
   `midi_out.rs`, `midi_sync.rs`) and its file dialogs (`dialog.rs`), and
   translates its window events; it holds no logic of its own.
@@ -258,7 +259,9 @@ assets/           data/*.json and kits/**.wav, read at runtime; fonts/, built in
   meant. If not, the code is wrong. Audio outputs must match within 2e-5;
   everything else matches exactly. Never loosen a tolerance.
 - Rewrite a snapshot only for a change of behaviour you mean to make, and
-  note it in `DEVELOPMENT.md` ("Changes of behaviour"). Never edit one by hand;
+  note it in `DEVELOPMENT.md` ("Changes of behaviour": sounds, files, kits,
+  presets, snapshots, not the interface alone). A change the user sees goes in
+  `CHANGELOG.md`, `## Unreleased`, with the change. Never edit a snapshot by hand;
   the inputs are named there.
 
 ## Modern Rust
@@ -411,5 +414,8 @@ saying why (`// audit: allow(<rule>): <why>` for the audit).
 - Doc comments say what a thing is or does, in plain sentences; comments in
   bodies say why. Match the comment density of the surrounding code.
 - A named constant instead of a repeated literal (shared functions: "Reuse").
+- Prefer a functional test, along a user's path (`session_scenarios/`, `Ui`, an
+  offline render, the MCP bridge), to a unit test; where both check the same
+  thing, the functional one stays.
 - Unit tests sit with the code (`#[cfg(test)] mod tests`); snapshot and
   end-to-end tests go in each crate's `tests/`.

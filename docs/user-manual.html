@@ -516,7 +516,7 @@ empty.</p>
 <tr><td rowspan="5"><strong>LIVE</strong> (the live bar, right of GENERATE)</td><td><strong>EVOLVE</strong> LED, at the right end of the card's title band</td><td>Lit while the pattern's tracks are in Evolve; a click puts every unlocked track in Evolve, or out of it. A track in Evolve gets new lines as it plays.</td></tr>
 <tr><td>Perform LED, left of <strong>LIVE</strong></td><td>Lit while the pattern plays Perform's moves by itself; a click turns it on or off.</td></tr>
 <tr><td><strong>VAR</strong> slider, 0–100 (50 = unchanged)</td><td>How much Evolve and Perform change from loop to loop: the variation of the lines, from none to twice, and how often Perform moves (never at 0).</td></tr>
-<tr><td><strong>FILL</strong> <strong>DROP</strong> <strong>SWEEP</strong> <strong>ECHO</strong> <strong>SWAP</strong> <strong>REPEAT</strong> <strong>HALF</strong> <strong>PERCS</strong> <strong>OCTAVE</strong> <strong>DOUBLE</strong> <strong>SHUFFLE</strong> <strong>REVERSE</strong> <strong>GATE</strong></td><td>Perform's thirteen triggers, from the next beat to the end of the loop; the first five also on <kbd>Shift</kbd>+<kbd>F5</kbd>–<kbd>F9</kbd>, all in the <strong>Live</strong> menu.</td></tr>
+<tr><td><strong>FILL</strong> <strong>DROP</strong> <strong>SWEEP</strong> <strong>ECHO</strong> <strong>SWAP</strong> <strong>REPEAT</strong> <strong>HALF</strong> <strong>PERCS</strong> <strong>OCTAVE</strong> <strong>DOUBLE</strong> <strong>SHUFFLE</strong> <strong>REVERSE</strong> <strong>GATE</strong></td><td><a href="#perform">Perform's thirteen triggers</a>, from the next beat to the end of the loop; the first five also on <kbd>Shift</kbd>+<kbd>F5</kbd>–<kbd>F9</kbd>, all in the <strong>Live</strong> menu.</td></tr>
 <tr><td><strong>STUTTER</strong> <strong>1</strong> <strong>1/2</strong> <strong>1/4</strong> <strong>1/8</strong> (<kbd>Shift</kbd>+<kbd>F1</kbd>–<kbd>F4</kbd>)</td><td>Held while a pattern plays, every track plays the last beat, or that fraction of one, again and again; let go, the pattern plays on where it would have been; clicked, it goes on to the start of the loop. Not in song mode.</td></tr>
 <tr><td rowspan="4"><strong>KIT</strong></td><td>Kit list</td><td>The kit the tracks draw their samples from. It is kept with the library and its projects (one undo step), and comes back at the next start and with a project loaded. A kit picked at random: <strong>Kit › Random kit</strong> (<kbd>Shift</kbd>+<kbd>G</kbd>).</td></tr>
 <tr><td><strong>SYNTH</strong></td><td>Every track on a synth sound (<kbd>Shift</kbd>+<kbd>H</kbd>).</td></tr>
@@ -563,12 +563,13 @@ cursor otherwise. Under the rows: the <strong>+ NEW TRACK</strong> button, then 
 
 <h3>The lane</h3>
 <p>Under the rows, the lane shows one setting of the track editor's track, a bar per note:
-<strong>VELOCITY</strong>, <strong>CHANCE</strong> (its probability), <strong>RETRIG</strong> (how many times it plays)
-<strong>PAN</strong>, <strong>LENGTH</strong> (how long it is held, in steps) or <strong>SHIFT</strong> (how early or
-late it plays, off the grid), picked by the list box on its left. Click a bar to set its value at that height, or drag across
+<strong>VELOCITY</strong>, <strong>CHANCE</strong> (its probability), <strong>RETRIG</strong> (how many times it plays),
+<strong>PAN</strong>, <strong>PITCH</strong> (whole semitones, the middle is no change), <strong>LENGTH</strong> (how long it is held, up to 16 steps here) or <strong>SHIFT</strong> (how early or
+late it plays, off the grid), picked by the list box at its left. Click a bar to set its value at that height, or drag across
 the bars to draw them; a drag is one undo step. The track's name and the list sit left of the
-bars, so the bars take all the height under <strong>+ NEW TRACK</strong>. The lane grows up to 480 px tall, or up to 960 px when you drag its top edge, and the
-list stays at its bottom.</p>
+bars, so the bars take all the height under <strong>+ NEW TRACK</strong>. By itself the lane takes the room the rows leave, up to 128 px;
+drag its bottom edge to set its height, up to 960 px. A right-click on a bar opens a menu: <strong>Reset this step</strong>,
+<strong>Reset all notes</strong> (back to the setting's default, a lock cleared) and <strong>Automatic height</strong>.</p>
 <p>The last three settings in the list are <strong>parameter locks</strong>: <strong>FILTER</strong> (the track's filter cutoff, 20 Hz to
 20 kHz), <strong>REVERB</strong> and <strong>DELAY</strong> (the track's reverb and delay mix) while the note plays. A note
 without a bar has no lock and leaves the track's own setting; a lock lasts until the track's next note. Paint a bar down
@@ -588,6 +589,9 @@ the middle one for the reverb, the right one for the delay.</p>
 <tr><td>Drag an edge of the zone</td><td>Resize the selection. The notes stay.</td></tr>
 <tr><td><kbd>Shift</kbd>+click a step</td><td>Select its note (and hear it), adding none.</td></tr>
 <tr><td>Wheel, or the bar at the right</td><td>Scroll the tracks, when they do not all fit.</td></tr>
+<tr><td>The bar beside <strong>+ NEW TRACK</strong>, or <kbd>Shift</kbd>+wheel</td><td>Scroll the beats. A drag of an end of the bar's thumb, or <kbd>Ctrl</kbd>+wheel around the pointer, zooms, down to one beat across.</td></tr>
+<tr><td>Click the ruler</td><td>Put the play cursor on a step: a pattern playing goes on from it at once, else it plays from it next time (<kbd>Home</kbd>: back to the first beat).</td></tr>
+<tr><td>Drag along the ruler</td><td>Select the steps that loop, on the steps of the cursor's track. <kbd>Ctrl</kbd>+<kbd>L</kbd> turns the loop off and on again; a right-click on the ruler does too, or removes it. The piano roll's ruler works the same way.</td></tr>
 <tr><td>Click a track's name</td><td>Select the track (and hear it); the track editor shows it.</td></tr>
 <tr><td>Double-click a track's name</td><td>Open the piano roll on that track.</td></tr>
 <tr><td>Drag a track's name up or down</td><td>Move the track to another row (one undo step).</td></tr>
@@ -1124,6 +1128,7 @@ octaves each way); the status line shows it.</p>
 <tr><td><strong>Revert</strong></td><td>Back to the preset as it was when opened.</td></tr>
 <tr><td><strong>Export</strong></td><td>Write <code>ordrumbox-synth-sounds.json</code> to a folder you pick.</td></tr>
 <tr><td><strong>Import</strong></td><td>Read presets from a file.</td></tr>
+<tr><td><strong>Tags</strong></td><td>The preset's instrument, then its style, as <code>BASS, dub</code>. The lists that choose a preset open on the instruments, then the styles; a preset without an instrument is under <code>other</code>.</td></tr>
 <tr><td><strong>Cards</strong></td><td>The list of the editor's cards, ▼ shown, ► folded: a pick folds a card down to its power LED and title (the oscillators, the LFOs and the envelopes to their family's name), or unfolds it. A row whose cards are all folded gives its height up. Only you fold a card, whatever the preset; the cards folded are kept for the next start. No undo step.</td></tr>
 <tr><td><strong>Breed</strong></td><td>The preset's children in the place of the cards (<a href="#breed">Breed a sound</a>), or the cards again.</td></tr>
 <tr><td><strong>USE ON &lt;track&gt;</strong></td><td>Shown when the track editor's track plays something else (a sample, another preset): puts the preset shown on it. Beside it, what the track plays.</td></tr>
@@ -1260,7 +1265,7 @@ Kits are saved to <code>kits.json</code>; new sample audio to <code>samples/</co
 <tr><th>Key / action</th><th>What it does</th></tr>
 <tr><td><kbd>Enter</kbd></td><td>Hear the sample.</td></tr>
 <tr><td><kbd>Delete</kbd></td><td>Remove it from the kit (confirmed).</td></tr>
-<tr><td><kbd>Shift</kbd>+<kbd>N</kbd></td><td>Normalize the kit to 0 dB.</td></tr>
+<tr><td><kbd>Shift</kbd>+<kbd>N</kbd></td><td>Normalize the kit: every sample to a −3 dB peak.</td></tr>
 <tr><td><kbd>Shift</kbd>+<kbd>E</kbd></td><td>Export the kit mapping (<code>.json</code>).</td></tr>
 <tr><td>Piano keys</td><td>Play the selected sample at the pitch of the key (see <a href="#synth">Synth editor</a> for the layout).</td></tr>
 <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>Octave down, up.</td></tr>
@@ -1325,6 +1330,9 @@ then the <strong>Master</strong> bus. The track editor stays on the right.</p>
       how much of the track goes to the shared returns, after its volume and pan), its <strong>Pan</strong>,
       <strong>M</strong> (mute) and <strong>S</strong> (solo), its fader (the track's volume, the grid's slider too)
       and its level meter. These are track settings, saved with the pattern, each change an undo step.</li>
+  <li><strong>Seven LEDs</strong> under a strip's M and S show which effects of the FX tab are on: reverb, delay, saturation,
+      compressor, sidechain, filter, EQ, in that order. The mouse over one names it, a click opens the track on its FX tab.
+      The grid has the same marks under each volume slider, when its rows are tall enough.</li>
   <li><strong>The strips that do not fit</strong> scroll: a scroll bar under them (drag its thumb, or click beside it), or
       the wheel on a strip. The returns and the master keep their place.</li>
   <li><strong>While a song plays</strong>, the strips follow the song's automation lanes, and with <strong>REC</strong>
@@ -1454,6 +1462,33 @@ thinner in quiet sections); a drum line then moves a few hits from loop to loop 
 chord lines hold through the section. These lines are saved but are not undo steps. Exports regenerate them on their own copy.
 <kbd>Shift</kbd>+<kbd>X</kbd> puts random notes on the focused track.</p>
 
+<h3 id="perform">Perform: the triggers</h3>
+<p>A trigger plays a move over the pattern without touching its notes, from the next beat to the end of the loop. One whose
+move falls on a beat already past (FILL, ECHO and REPEAT, pressed during the last beat) plays on the next loop. Pressed again
+while heard, it stops on the next beat; before that, it is called off. Held past the first beat its move is heard, it stops on
+the next beat once let go: hold DROP, let go just before the one. Several can be armed together, and each draws its track or its
+notes anew at each loop. A button is yellow while it waits, green while its move is heard. Not in song mode.</p>
+<table>
+<tr><th>Trigger</th><th>What it plays</th></tr>
+<tr><td><strong>FILL</strong></td><td>A roll on the loop's last beat, louder and louder, the other drums out: the snare's, else a clap's, a percussion's, a cowbell's, a hat's or the kick's.</td></tr>
+<tr><td><strong>DROP</strong></td><td>The kick and the bass out.</td></tr>
+<tr><td><strong>SWEEP</strong></td><td>A low-pass filter opening over the loop, on the tracks without a filter of their own or with a low-pass.</td></tr>
+<tr><td><strong>ECHO</strong></td><td>The loop's last beat thrown into the echo, kick and bass aside.</td></tr>
+<tr><td><strong>SWAP</strong></td><td>Two, four or six notes of the bass or of the lead traded two by two (pitch, velocity and length), the rhythm unchanged.</td></tr>
+<tr><td><strong>REPEAT</strong></td><td>The loop's first beat again on its last, on every track.</td></tr>
+<tr><td><strong>HALF</strong></td><td>The drums at half time: the first half of the loop stretched over it.</td></tr>
+<tr><td><strong>PERCS</strong></td><td>Ghost notes now and then on the empty steps of the percussions, claps and cowbells.</td></tr>
+<tr><td><strong>OCTAVE</strong></td><td>Every other note of the bass or of the lead an octave up.</td></tr>
+<tr><td><strong>DOUBLE</strong></td><td>The notes of a drum (never the kick) doubled half a step later, softer.</td></tr>
+<tr><td><strong>SHUFFLE</strong></td><td>The steps of a hat, a clap, a cowbell or a percussion shuffled, as many notes on other steps.</td></tr>
+<tr><td><strong>REVERSE</strong></td><td>The steps of a drum played back to front.</td></tr>
+<tr><td><strong>GATE</strong></td><td>The hats and the melodic tracks cut every other sixteenth; a long note is still heard between the cuts.</td></tr>
+</table>
+<p>With the Perform LED lit, the pattern plays them alone, following the song form: the melodic tracks wait in the first half of
+the intro, a break drops the kick and the bass, the last loop before a new section sweeps, then fills, echoes or repeats, and the
+loops in between are now and then reworked. <strong>VAR</strong> sets how often (never at 0); a locked track never moves. It is
+saved with the pattern, one undo step, and the WAV and stem exports play it (not the MIDI export).</p>
+
 <!-- ───────────────────────────────────────────────────────────── -->
 <h2 id="files">16. Files: save, import, export, back up</h2>
 
@@ -1462,13 +1497,13 @@ chord lines hold through the section. These lines are saved but are not undo ste
 <tr><th>What</th><th>Command</th><th>Format</th></tr>
 <tr><td>Pattern as JSON</td><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd></td><td><code>ordrumbox-&lt;name&gt;.json</code></td></tr>
 <tr><td>Song as MIDI</td><td></td><td>The whole song once, type 1, in 4/4 at the song's tempo, one track per instrument name whatever the pattern. It holds the notes the song plays: the clips' energy, the rows and tracks muted or soloed, and the mute, solo, transpose and probability lanes. The lanes of the sound (volume, pan, filter, sends) and the groove are not in it.</td></tr>
-<tr><td>Pattern as MIDI</td><td><kbd>Ctrl</kbd>+<kbd>M</kbd> (macOS: <kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd>)</td><td>Type 1, 96 PPQN; drums on channel 10 at their GM keys, melodic instruments on their own channels at the sample's root note.</td></tr>
-<tr><td>Pattern as WAV</td><td><kbd>Ctrl</kbd>+<kbd>E</kbd></td><td>16-bit, 44.1 kHz, the pattern once, no tail.</td></tr>
+<tr><td>Pattern as MIDI</td><td><kbd>Ctrl</kbd>+<kbd>M</kbd> (macOS: <kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd>)</td><td>Type 1, 96 PPQN; drums on channel 10 at their GM keys, melodic instruments on their own channels at the sample's root note. Its measures are the pattern's: 3/4 for 3 beats, 5/4 for 5, 4/4 for 4, 8 or 16. Tracks in Evolve change their line loop after loop, in the WAV file alike.</td></tr>
+<tr><td>Pattern as WAV</td><td><kbd>Ctrl</kbd>+<kbd>E</kbd></td><td>16-bit, 44.1 kHz, as many loops as chosen (1 to 64), no tail.</td></tr>
 <tr><td>Song as WAV</td><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd></td><td>The whole selected song.</td></tr>
 <tr><td>Project file</td><td>File › Save project / Save project as</td><td><code>.odbox</code></td></tr>
 <tr><td>One song</td><td>File › Export selected song</td><td><code>&lt;song name&gt;.odbox</code>: the song, its patterns, their synth presets</td></tr>
 <tr><td>Library</td><td>File › Export library</td><td><code>ordrumbox-library.json</code>, synth presets included</td></tr>
-<tr><td>Kit mapping</td><td>File › Export kit mapping, or <kbd>E</kbd> in the kit editor</td><td><code>.json</code></td></tr>
+<tr><td>Kit mapping</td><td>File › Export kit mapping, or <kbd>Shift</kbd>+<kbd>E</kbd> in the kit editor</td><td><code>.json</code></td></tr>
 <tr><td>Kit with its samples</td><td>File › Export kit with its samples</td><td>A folder named after the kit: <code>kit.json</code> (each sample's path the name of its file there) and the WAV files</td></tr>
 <tr><td>Synth presets</td><td>Synth editor › Export</td><td><code>ordrumbox-synth-sounds.json</code></td></tr>
 </table>
@@ -1609,8 +1644,30 @@ from 84 up. The ports and the clock are chosen in <strong>Edit › Preferences</
       (key 0 is the first, up to 128): a pattern playing is left for the new one from its first beat.</li>
   <li><strong>Out</strong>: the notes the pattern plays go out where they come in, with their pitch, as long as the note (a step
       of its track unless its Length says otherwise). Muted tracks send nothing. A clip recorded from this output and played back
-      into the input plays the same tracks at the same pitches.</li>
+      into the input plays the same tracks at the same pitches. The notes leave when the sound that plays them is rendered, so a
+      device with a long buffer is heard a few milliseconds after them. Choosing another port, or quitting, ends the notes held.</li>
 </ul>
+<h3 id="midi-clock">MIDI clock</h3>
+<ul>
+  <li><strong>Clock out</strong> (with a MIDI output): 24 pulses a beat while the app plays, <strong>Start</strong> from the first
+      beat, <strong>Song position</strong> then <strong>Continue</strong> when a song plays from a later measure, and
+      <strong>Stop</strong>. A machine set to an external clock plays along.</li>
+  <li><strong>Clock in</strong> (<em>Follow MIDI clock</em>, with a MIDI input): the machine sending to the input is the master. It
+      starts, stops and places the transport, and its pulses set the tempo. Nothing plays until it starts, so
+      <kbd>Space</kbd> does nothing: switch it off to play alone again. A master silent for a second stops the transport.</li>
+</ul>
+<h3 id="midi-controls">Knobs of a MIDI controller</h3>
+<p><strong>Edit › MIDI controls...</strong>: choose a control with <kbd>←</kbd> <kbd>→</kbd> (the master volume, the shared echo's
+feedback, then the volume, pan, cutoff, mute, echo send and reverb send of each of the pattern's first 16 tracks), go to
+<strong>Learn</strong>, press <kbd>Enter</kbd> and turn the knob. One knob has one control, and a control one knob;
+<strong>Clear</strong> lets it go. A knob moves its control on top of what the track has: nothing is saved with the library and no
+undo step is made. A volume goes from silence to the one set; a pan or a cutoff is the one set with the knob in the middle; a send
+or the feedback goes from the one set up to its most; a mute is on from the middle of the knob up.</p>
+<h3>In settings.json</h3>
+<p>The Preferences are kept as <code>audioDevice</code> and <code>midiInput</code> (empty: the system's device, the first port;
+<code>"off"</code>: no MIDI), <code>midiOutput</code> (a port's name, none by default), <code>midiClockOut</code> and
+<code>midiClockIn</code>, the knobs as <code>midiControls</code>, the zoom as <code>uiZoom</code>. A sound device that is gone
+gives way to the system's, and the status line names the one in use.</p>
 
 <!-- ───────────────────────────────────────────────────────────── -->
 <h2 id="mcp">20. AI clients (MCP)</h2>
