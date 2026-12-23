@@ -67,7 +67,7 @@ impl Editor {
         if synths.is_some() {
             library.synths = synths;
         }
-        self.replace_library(library, song_index, &format!("Import song \"{name}\""));
+        self.grow_library(library, song_index, &format!("Import song \"{name}\""));
         Ok(ImportedSong { song_index, name, added_pattern_count, renamed })
     }
 }

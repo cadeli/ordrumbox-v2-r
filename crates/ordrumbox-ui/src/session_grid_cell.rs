@@ -8,8 +8,9 @@
 
 use std::time::Instant;
 
-use ordrumbox_core::Pattern;
-use ordrumbox_logic::block::{BEAT_UNITS, Block, StepAt, Zone, note_units, step_units};
+use ordrumbox_core::steps::absolute_step;
+use ordrumbox_core::{Pattern, Track};
+use ordrumbox_logic::block::{BEAT_UNITS, Block, StepAt, Zone, note_units, step_at, step_start};
 
 use super::Session;
 use super::session_chrome::GridHold;
@@ -59,19 +60,20 @@ impl CellDrag {
     }
 }
 
-/// The length, in units, of a step of track `t`.
-fn step_length(pattern: &Pattern, t: usize) -> i64 {
-    pattern.tracks.get(t).map_or(BEAT_UNITS, |track| step_units(track.steps_per_beat()))
+/// The steps per beat of track `t`; one when there is no such track.
+fn steps_per_beat(pattern: &Pattern, t: usize) -> i32 {
+    pattern.tracks.get(t).map_or(1, Track::steps_per_beat)
 }
 
 /// The units and rows `zone`, held by `drag`, moved by with the pointer at
 /// `x` on the step `drag.target`: whole steps of the track pressed, within the
 /// pattern.
 fn zone_delta(pattern: &Pattern, layout: &Layout, zone: &Zone, drag: CellDrag, x: i32) -> (i64, isize) {
-    let length = step_length(pattern, drag.anchor.track);
+    let steps_per_beat = steps_per_beat(pattern, drag.anchor.track);
     // The distance dragged, to the nearest step: a grip is pressed on the border of two.
-    let across = (layout.beat_under(x) - layout.beat_under(drag.press.0)) * BEAT_UNITS as f64;
-    let moved = (across / length as f64).round() as i64 * length;
+    let across = (layout.beat_under(x) - layout.beat_under(drag.press.0)) * f64::from(steps_per_beat);
+    let from = absolute_step(drag.anchor.beat, drag.anchor.step, steps_per_beat);
+    let moved = step_start(from + across.round() as i64, steps_per_beat) - step_start(from, steps_per_beat);
     let total = i64::from(pattern.beat_count()) * BEAT_UNITS;
     let units = moved.clamp(-zone.start_units, (total - zone.end_units).max(-zone.start_units));
     let room = pattern.tracks.len().saturating_sub(zone.last_track + 1);
@@ -82,13 +84,14 @@ fn zone_delta(pattern: &Pattern, layout: &Layout, zone: &Zone, drag: CellDrag, x
 
 /// `zone` with the edge `grip` brought to the pointer, at `x` on step `at`; it keeps a step and a row.
 fn zone_resized(pattern: &Pattern, layout: &Layout, (grip, zone): (Grip, Zone), at: StepAt, x: i32) -> Zone {
-    let length = step_length(pattern, zone.first_track);
+    let steps_per_beat = steps_per_beat(pattern, zone.first_track);
     let area = layout.beats_area();
     let units = (layout.beat_under(x.min(area.right() - 1)) * BEAT_UNITS as f64).floor() as i64;
-    let start = units.div_euclid(length) * length;
+    let step = step_at(units, steps_per_beat);
+    let (first, last) = (step_at(zone.start_units, steps_per_beat), step_at(zone.end_units - 1, steps_per_beat));
     match grip {
-        Grip::Left => Zone { start_units: start.min(zone.end_units - length).max(0), ..zone },
-        Grip::Right => Zone { end_units: (start + length).max(zone.start_units + length), ..zone },
+        Grip::Left => Zone { start_units: step_start(step.min(last).max(0), steps_per_beat), ..zone },
+        Grip::Right => Zone { end_units: step_start(step.max(first) + 1, steps_per_beat), ..zone },
         Grip::Top => Zone { first_track: at.track.min(zone.last_track), ..zone },
         Grip::Bottom => Zone { last_track: at.track.max(zone.first_track), ..zone },
         Grip::Move => zone,
@@ -133,7 +136,9 @@ impl Session {
         match self.grid_note_under(size, (track, beat, step), x) {
             Some(note) => {
                 let zone = self.selection.zone.filter(|zone| self.zone_holds_note(zone, track, note));
-                self.selection.zone = zone;
+                if zone.is_none() {
+                    self.selection.drop_grid_zone();
+                }
                 self.select_cell(at, Some(note));
                 let grab = zone.map_or(Grab::Note { note }, Grab::Zone);
                 self.hold_cell(grab, at, (x, y));
@@ -262,7 +267,7 @@ impl Session {
             Grab::Zone(_) => {
                 // A click on a note of the zone is a click on that note.
                 if let Some((_, n)) = self.selection.selected.filter(|&(t, _)| t == drag.anchor.track) {
-                    self.selection.zone = None;
+                    self.selection.drop_grid_zone();
                     self.grid_note_click(drag.anchor, n);
                 }
             }
@@ -308,14 +313,17 @@ impl Session {
     }
 
     /// Note `n` of the step `from` moved to the step `to`, unless a note of
-    /// its pitch is there.
+    /// its pitch is there or the track ends before it: the message says which.
     fn grid_move_note(&mut self, from: StepAt, n: usize, to: StepAt) {
         if from == to {
             return;
         }
-        let Some(moved) = self.editor.move_note(self.pattern_index, (from.track, n), to) else {
-            self.message = "a note of that pitch is there already".into();
-            return;
+        let moved = match self.editor.move_note(self.pattern_index, (from.track, n), to) {
+            Ok(moved) => moved,
+            Err(e) => {
+                self.message = e;
+                return;
+            }
         };
         self.edited();
         self.select_cell(to, Some(moved));

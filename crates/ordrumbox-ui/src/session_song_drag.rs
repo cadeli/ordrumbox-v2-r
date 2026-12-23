@@ -191,8 +191,13 @@ impl Session {
     fn drop_clips(&mut self, moves: &[(usize, u32)]) {
         let Some(&(first, to)) = moves.first() else { return };
         let label = self.song().and_then(|s| s.clips.get(first)).map(|c| self.pattern_label(&c.pattern_id));
-        if !self.editor.move_song_clips(None, moves) {
-            return;
+        match self.editor.move_song_clips(None, moves) {
+            Ok(true) => {}
+            Ok(false) => return,
+            Err(e) => {
+                self.message = e;
+                return;
+            }
         }
         self.select_clips(&moves.iter().map(|&(c, _)| c).collect::<Vec<_>>());
         let message = match moves.len() {
@@ -205,12 +210,16 @@ impl Session {
     /// Clip `clip` made `length` measures long, and selected.
     fn resize_clip(&mut self, clip: usize, length: f64) {
         let Some(id) = self.song().and_then(|song| song.clips.get(clip)).map(|c| c.pattern_id.clone()) else { return };
-        if self.editor.set_song_clip_length(None, clip, length) {
-            self.select_clip(clip);
-            let label = self.pattern_label(&id);
-            let length = num::text(length);
-            let unit = if length == "1" { "measure" } else { "measures" };
-            self.song_edit_result(Ok(format!("\"{label}\" {length} {unit} long")));
+        match self.editor.set_song_clip_length(None, clip, length) {
+            Ok(true) => {
+                self.select_clip(clip);
+                let label = self.pattern_label(&id);
+                let length = num::text(length);
+                let unit = if length == "1" { "measure" } else { "measures" };
+                self.song_edit_result(Ok(format!("\"{label}\" {length} {unit} long")));
+            }
+            Ok(false) => {}
+            Err(e) => self.message = e,
         }
     }
 }

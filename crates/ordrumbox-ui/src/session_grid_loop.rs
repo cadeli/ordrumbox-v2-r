@@ -95,7 +95,7 @@ impl Session {
     pub(super) fn set_track_steps_per_beat(&mut self, t: usize, steps_per_beat: i32) {
         if self.editor.set_steps_per_beat(self.pattern_index, t, f64::from(steps_per_beat), UndoStep::Own) {
             self.edited();
-            self.clamp_cursor_to_grid();
+            self.clamp_selection();
         }
     }
 

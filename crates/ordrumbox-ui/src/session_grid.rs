@@ -208,7 +208,7 @@ impl Session {
             }
         }
         // The menu's step or track, not a zone drawn before.
-        self.selection.zone = None;
+        self.selection.drop_grid_zone();
         match action {
             GridAction::Track(_, _) => self.select_track(t),
             GridAction::Step(at, _) => self.select_cell(at, None),

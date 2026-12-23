@@ -24,9 +24,9 @@ pub fn put_chord(track: &mut Track, (beat, beat_step): (i32, i32), chord: &Voici
 
 impl Editor {
     /// Add `chord` at `at`, as [`put_chord`] does, as one undo step; the
-    /// indices of the notes added.
+    /// indices of the notes added, none on a step the pattern does not have.
     pub fn add_chord(&mut self, p: usize, t: usize, at: (i32, i32), chord: &Voicing) -> Vec<usize> {
-        let Some(pattern) = self.pattern_name(p) else {
+        let Some(pattern) = self.pattern_name(p).filter(|_| self.has_step(p, t, at)) else {
             return Vec::new();
         };
         self.edit_track(

@@ -4,14 +4,16 @@
 use ordrumbox_core::SongClip;
 use ordrumbox_core::song::energy::ENERGY_MAX;
 
-use super::{add_description, follow_content, move_description};
+use super::{add_description, check_place, follow_content, move_description};
 use crate::editor::Editor;
 
 impl Editor {
     /// Place `clips` in song `song` (else the selected one) in one undo
-    /// step; whether there was a song and a clip.
-    pub fn add_song_clips(&mut self, song: Option<usize>, clips: &[SongClip]) -> bool {
-        let Some(s) = self.song_index(song).filter(|_| !clips.is_empty()) else { return false };
+    /// step; whether there was a song and a clip. Refused, all of them, when
+    /// one goes past the longest song a file may hold.
+    pub fn add_song_clips(&mut self, song: Option<usize>, clips: &[SongClip]) -> Result<bool, String> {
+        let Some(s) = self.song_index(song).filter(|_| !clips.is_empty()) else { return Ok(false) };
+        clips.iter().try_for_each(|clip| check_place(clip.start_measure, clip.length_measures))?;
         let description = match clips {
             [one] => add_description(one),
             many => format!("Add {} clips", many.len()),
@@ -20,21 +22,23 @@ impl Editor {
             songs[s].clips.extend_from_slice(clips);
             follow_content(&mut songs[s]);
         });
-        true
+        Ok(true)
     }
 
     /// Move each clip of `moves` (its index, its new start measure) in one
     /// undo step, the indices out of range ignored; whether one moved.
-    pub fn move_song_clips(&mut self, song: Option<usize>, moves: &[(usize, u32)]) -> bool {
-        let Some(s) = self.song_index(song) else { return false };
+    /// Refused, all of them, when one goes past the longest song a file may hold.
+    pub fn move_song_clips(&mut self, song: Option<usize>, moves: &[(usize, u32)]) -> Result<bool, String> {
+        let Some(s) = self.song_index(song) else { return Ok(false) };
         let clips = &self.library.songs[s].clips;
         let moved: Vec<(usize, u32)> = moves
             .iter()
             .copied()
             .filter(|&(i, start)| clips.get(i).is_some_and(|clip| clip.start_measure != start))
             .collect();
+        moved.iter().try_for_each(|&(i, start)| check_place(start, clips[i].length_measures))?;
         let description = match moved.as_slice() {
-            [] => return false,
+            [] => return Ok(false),
             [(i, start)] => move_description(&clips[*i], *start),
             many => format!("Move {} clips", many.len()),
         };
@@ -44,25 +48,31 @@ impl Editor {
             }
             follow_content(&mut songs[s]);
         });
-        true
+        Ok(true)
     }
 
     /// Clip `index` made `length_measures` long (more than 0); whether that
-    /// changed it.
-    pub fn set_song_clip_length(&mut self, song: Option<usize>, index: usize, length_measures: f64) -> bool {
-        let Some(s) = self.song_index(song) else { return false };
+    /// changed it. Refused past the longest song a file may hold.
+    pub fn set_song_clip_length(
+        &mut self,
+        song: Option<usize>,
+        index: usize,
+        length_measures: f64,
+    ) -> Result<bool, String> {
+        let Some(s) = self.song_index(song) else { return Ok(false) };
         let is_usable = length_measures.is_finite() && length_measures > 0.0;
         let Some(clip) =
             self.library.songs[s].clips.get(index).filter(|c| is_usable && c.length_measures != length_measures)
         else {
-            return false;
+            return Ok(false);
         };
+        check_place(clip.start_measure, length_measures)?;
         let description = format!("\"{}\" {length_measures} measure(s) long", clip.pattern_id);
         self.edit_songs(description, None, |songs| {
             songs[s].clips[index].length_measures = length_measures;
             follow_content(&mut songs[s]);
         });
-        true
+        Ok(true)
     }
 
     /// Clip `index` played at `energy`, kept within [`ENERGY_MAX`] either
@@ -94,7 +104,7 @@ mod tests {
     fn a_clip_takes_an_energy_and_its_repeat_keeps_it() {
         let (library, _) = Library::parse(r#"{"songs":[{"name":"s"}],"patterns":[{"name":"a"}]}"#).unwrap();
         let mut editor = Editor::new(library);
-        editor.add_song_clips(None, &[clip(0, 1.0)]);
+        editor.add_song_clips(None, &[clip(0, 1.0)]).unwrap();
         assert!(editor.set_song_clip_energy(None, 0, 250.0));
         assert!(!editor.set_song_clip_energy(None, 0, ENERGY_MAX), "what it has");
         assert!(!editor.set_song_clip_energy(None, 0, f64::NAN) && !editor.set_song_clip_energy(None, 3, 1.0));
@@ -108,12 +118,12 @@ mod tests {
     fn clips_are_added_moved_and_lengthened_each_in_one_step() {
         let (library, _) = Library::parse(r#"{"songs":[{"name":"s"}],"patterns":[{"name":"a"}]}"#).unwrap();
         let mut editor = Editor::new(library);
-        assert!(editor.add_song_clips(None, &[clip(0, 1.0), clip(2, 1.0)]));
-        assert!(editor.move_song_clips(None, &[(0, 4), (1, 6), (9, 1)]));
+        assert_eq!(editor.add_song_clips(None, &[clip(0, 1.0), clip(2, 1.0)]), Ok(true));
+        assert_eq!(editor.move_song_clips(None, &[(0, 4), (1, 6), (9, 1)]), Ok(true));
         assert_eq!(spans(&editor), [(4, 1.0), (6, 1.0)]);
-        assert!(!editor.move_song_clips(None, &[(0, 4)]), "where it is");
-        assert!(editor.set_song_clip_length(None, 1, 3.0));
-        assert!(!editor.set_song_clip_length(None, 1, 0.0));
+        assert_eq!(editor.move_song_clips(None, &[(0, 4)]), Ok(false), "where it is");
+        assert_eq!(editor.set_song_clip_length(None, 1, 3.0), Ok(true));
+        assert_eq!(editor.set_song_clip_length(None, 1, 0.0), Ok(false));
         assert_eq!(editor.library().songs[0].loop_measures, Some(9.0), "the loop follows");
         for expected in [vec![(4, 1.0), (6, 1.0)], vec![(0, 1.0), (2, 1.0)], vec![]] {
             editor.undo();

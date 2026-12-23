@@ -118,9 +118,12 @@ impl Tries {
         if kept.is_kept { Keeping::Kept } else { Keeping::LetGo }
     }
 
-    /// The tries of the pattern `id`, which is gone.
-    pub(crate) fn forget(&mut self, id: &str) {
-        self.places.remove(id);
+    /// The patterns of `after` that are not in `before` begin without a try,
+    /// whatever pattern, now gone, had their id.
+    pub(crate) fn forget_new(&mut self, before: &[Pattern], after: &[Pattern]) {
+        for added in after.iter().filter(|p| !before.iter().any(|b| b.id == p.id)) {
+            self.places.remove(&added.id);
+        }
     }
 
     /// Every try, the library being another one.
@@ -188,7 +191,7 @@ mod tests {
         assert_eq!(tries.toggle_kept(&pattern(7), 120.0), Keeping::Full);
         let empty = Pattern { id: "q".into(), ..Pattern::default() };
         assert_eq!((tries.add(&empty, 120.0), tries.toggle_kept(&empty, 120.0)), (None, Keeping::Empty));
-        tries.forget("p");
+        tries.forget_new(&[], &[pattern(0)]);
         assert_eq!(beats(&tries), [None; TRY_COUNT]);
     }
 }

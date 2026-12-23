@@ -291,7 +291,7 @@ fn snap(prop: &Prop, value: f64) -> f64 {
 }
 
 /// The value at `step` on the line from `from` to `to` (step, value).
-fn between(prop: &Prop, from: (i64, f64), to: (i64, f64), step: i64) -> f64 {
+pub(super) fn between(prop: &Prop, from: (i64, f64), to: (i64, f64), step: i64) -> f64 {
     if from.0 == to.0 {
         return to.1;
     }

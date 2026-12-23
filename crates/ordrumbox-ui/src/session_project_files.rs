@@ -181,7 +181,7 @@ impl Session {
     /// `library`, this one with more at the end of its lists, in its place:
     /// one undo step, `description`; what is selected and shown stays.
     pub(super) fn put_grown_library(&mut self, library: Library, description: &str) {
-        self.editor.replace_library(library, self.editor.selected_song(), description);
+        self.editor.grow_library(library, self.editor.selected_song(), description);
         self.after_history(self.shown_place());
     }
 

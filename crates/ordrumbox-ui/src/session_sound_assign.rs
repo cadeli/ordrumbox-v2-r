@@ -1,11 +1,10 @@
 //! The sounds of every track of one or several patterns at once: on synth
 //! presets, back on auto-assign, or on random samples. In the song panel
-//! the patterns are the song's (the KIT card, the Kit menu, Shift+H, J, K).
+//! the patterns are the song's (the KIT card, the Kit menu, Shift+H, J, K);
+//! in the song mode, an instrument gets one sound in the whole song.
 
-use ordrumbox_core::json::Value;
-use ordrumbox_core::{SoundChoice, Track};
+use ordrumbox_core::SoundChoice;
 use ordrumbox_engine::assign::synth_for;
-use ordrumbox_logic::Editor;
 
 use super::{NO_PATTERN, Session};
 use crate::menu::Command;
@@ -57,7 +56,7 @@ impl Session {
         }
         let (rng, synths) = (&mut self.generators.rng, &self.synths.presets);
         let mut random = Vec::new();
-        let changed = update_all(&mut self.editor, patterns, "Convert tracks to synth presets", |track| {
+        let changed = self.editor.update_tracks(patterns, "Convert tracks to synth presets", |track| {
             let mut pick = |n: usize| rng.index_below(n);
             let matched = synth_for(&track.name, synths, &mut pick);
             // A name nothing matches is told once, however many patterns hold it.
@@ -88,7 +87,7 @@ impl Session {
             return;
         }
         let changed =
-            update_all(&mut self.editor, patterns, "Auto sample on every track", |_| SoundChoice::AutoSample.updates());
+            self.editor.update_tracks(patterns, "Auto sample on every track", |_| SoundChoice::AutoSample.updates());
         if !changed {
             self.message = "every track already on Auto sample".into();
             return;
@@ -111,7 +110,7 @@ impl Session {
             return;
         }
         let rng = &mut self.generators.rng;
-        let changed = update_all(&mut self.editor, patterns, "Random samples on all tracks", |_| {
+        let changed = self.editor.update_tracks(patterns, "Random samples on all tracks", |_| {
             SoundChoice::Sample(rng.pick(&paths).cloned()).updates()
         });
         if !changed {
@@ -121,23 +120,6 @@ impl Session {
         self.edited();
         self.message = "random samples assigned".into();
     }
-}
-
-/// The tracks of `patterns` updated with what `updates` gives for each, one
-/// undo step named `description`; whether one changed.
-fn update_all(
-    editor: &mut Editor,
-    patterns: &[usize],
-    description: &str,
-    mut updates: impl FnMut(&Track) -> Vec<(&'static str, Value)>,
-) -> bool {
-    editor.batch(description, |editor| {
-        let mut changed = false;
-        for &p in patterns {
-            changed |= editor.update_tracks(p, description, |_, track| updates(track));
-        }
-        changed
-    })
 }
 
 #[cfg(test)]

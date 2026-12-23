@@ -5,10 +5,10 @@ use std::borrow::Cow;
 
 use super::names::{free_track_name_from, track_name_given};
 use super::{Editor, UndoStep, apply_updates, clear};
-use ordrumbox_core::Track;
 use ordrumbox_core::drum_taxonomy::{choke_group_from_track_name, mono_from_track_name};
 use ordrumbox_core::json::Value;
-use ordrumbox_core::track::{MAX_STEPS_PER_BEAT, MAX_TRACKS};
+use ordrumbox_core::track::{MAX_LOOP_STEPS, MAX_STEPS_PER_BEAT, MAX_TRACKS};
+use ordrumbox_core::{Pattern, Track};
 
 /// The settings of the equalizer: one set switches it on.
 const EQ_CONTROLS: [&str; 4] = ["eqLowDb", "eqMidDb", "eqMidHz", "eqHighDb"];
@@ -90,6 +90,25 @@ impl Editor {
     pub fn paste_track(&mut self, p: usize, index: Option<usize>, source: &Track) -> Result<usize, String> {
         self.room_for_tracks(p, 1)?;
         let name = free_track_name_from(&self.library.patterns[p].tracks, &format!("{} copy", source.name));
+        self.insert_track(p, index, source, name)
+    }
+
+    /// [`Self::paste_track`], the copy named `name` ([`Self::free_track_name`]),
+    /// its settings the source's whatever the name says.
+    pub fn paste_track_named(
+        &mut self,
+        p: usize,
+        index: Option<usize>,
+        source: &Track,
+        name: &str,
+    ) -> Result<usize, String> {
+        self.room_for_tracks(p, 1)?;
+        let name = self.free_track_name(p, name, None)?;
+        self.insert_track(p, index, source, name)
+    }
+
+    /// `source` inserted at `index` (at the end without one) under `name`.
+    fn insert_track(&mut self, p: usize, index: Option<usize>, source: &Track, name: String) -> Result<usize, String> {
         let description = format!("Paste track {name}");
         self.edit(
             p,
@@ -107,7 +126,7 @@ impl Editor {
     /// Set track settings by JSON key: only track settings,
     /// numbers clamped to their range, non-finite numbers and wrong types
     /// ignored. Joined (`undo`), repeated edits of the same settings of the
-    /// same track are one undo step.
+    /// same track are one undo step. Whether it changed.
     pub fn update_track(
         &mut self,
         p: usize,
@@ -120,14 +139,15 @@ impl Editor {
         keys.sort_unstable();
         let coalesce = undo.join_key(|| format!("track:{p}:{t}:{}", keys.join(",")));
         let updates = self.with_implied(p, t, updates);
+        let revision = self.revision;
         self.edit_track(
             p,
             t,
             |track| description.map_or_else(|| format!("Update {}", track.name), str::to_owned),
             coalesce,
             |track| apply_updates(track, &updates),
-        )
-        .is_some()
+        );
+        self.revision != revision
     }
 
     /// `updates` of track `t` of pattern `p`, with what they imply: the
@@ -149,26 +169,6 @@ impl Editor {
         if implied.is_empty() { Cow::Borrowed(updates) } else { Cow::Owned([updates, &implied].concat()) }
     }
 
-    /// [`Self::update_track`] on every track of pattern `p`, `updates(t, track)`
-    /// for each, as one undo step; whether it changed the pattern.
-    pub fn update_tracks(
-        &mut self,
-        p: usize,
-        description: &str,
-        mut updates: impl FnMut(usize, &Track) -> Vec<(&'static str, Value)>,
-    ) -> bool {
-        self.edit_changes(
-            p,
-            |_| description.to_owned(),
-            |pattern| {
-                for (t, track) in pattern.tracks.iter_mut().enumerate() {
-                    let updates = updates(t, track);
-                    apply_updates(track, &updates);
-                }
-            },
-        )
-    }
-
     /// Flip a boolean setting (`mute`, `solo`…).
     pub fn toggle_track(&mut self, p: usize, t: usize, key: &str) -> bool {
         let Some(track) = self.library.patterns.get(p).and_then(|p| p.tracks.get(t)) else { return false };
@@ -179,8 +179,8 @@ impl Editor {
 
     /// Set the steps per beat of a track, clamped to 1 to
     /// [`MAX_STEPS_PER_BEAT`] (not a number: refused); notes keep their
-    /// position in the beat (by percent), the loop point stays inside the
-    /// track.
+    /// position in the beat (by percent), and the loop its length in beats,
+    /// to the nearest step.
     pub fn set_steps_per_beat(&mut self, p: usize, t: usize, value: f64, undo: UndoStep) -> bool {
         if !value.is_finite() {
             return false;
@@ -204,9 +204,9 @@ impl Editor {
                     note.step_percent = Some(percent);
                     note.step = ((percent / 100.0 * f64::from(target)).round() as i32).min(target - 1);
                 }
-                let max_steps = track.beat_count() * target;
-                if track.loop_steps.is_some_and(|l| l > max_steps) {
-                    track.loop_steps = Some(max_steps);
+                if let Some(steps) = track.loop_steps.filter(|&steps| steps > 0) {
+                    let steps = f64::from(steps) * f64::from(target) / f64::from(old);
+                    track.loop_steps = Some(steps.round().clamp(1.0, MAX_LOOP_STEPS) as i32);
                 }
             },
         )
@@ -238,7 +238,9 @@ impl Editor {
 
     /// Shorten track `t` to its shortest loop, when its notes repeat one; whether it changed.
     pub fn compact_track(&mut self, p: usize, t: usize) -> bool {
-        self.edit_track(p, t, |track| format!("Compact {}", track.name), None, Track::compact_loop).unwrap_or(false)
+        let Some(beats) = self.library.patterns.get(p).map(Pattern::beat_count) else { return false };
+        self.edit_track(p, t, |track| format!("Compact {}", track.name), None, |track| track.compact_loop(beats))
+            .unwrap_or(false)
     }
 
     /// Pattern > Compact tracks (the tools panel's button): every track of
@@ -248,25 +250,28 @@ impl Editor {
             p,
             |pattern| format!("Compact the tracks of \"{}\"", pattern.display_name()),
             None,
-            |pattern| pattern.tracks.iter_mut().map(Track::compact_loop).filter(|&changed| changed).count(),
+            |pattern| {
+                let beats = pattern.beat_count();
+                pattern.tracks.iter_mut().map(|track| track.compact_loop(beats)).filter(|&changed| changed).count()
+            },
         )
         .unwrap_or(0)
     }
 
-    /// Clear track `t`: no notes, loop over the whole track.
+    /// Clear track `t`: no notes, loop over the whole track; whether it changed.
     pub fn clear_track(&mut self, p: usize, t: usize) -> bool {
-        self.edit_track(p, t, |track| format!("Clear {}", track.name), None, clear).is_some()
+        let revision = self.revision;
+        self.edit_track(p, t, |track| format!("Clear {}", track.name), None, clear);
+        self.revision != revision
     }
 
-    /// Every track cleared, as one undo step.
+    /// Every track cleared, as one undo step; whether it changed.
     pub fn clear_pattern(&mut self, p: usize) -> bool {
-        self.edit(
+        self.edit_changes(
             p,
             |pattern| format!("Clear \"{}\"", pattern.display_name()),
-            None,
             |pattern| pattern.tracks.iter_mut().for_each(clear),
         )
-        .is_some()
     }
 
     /// Play the sample at `sample_path`: auto-assign and synth off.
@@ -288,8 +293,9 @@ impl Editor {
     /// Rename track `t`; a track renamed to a bass becomes mono, one renamed
     /// to a hi-hat joins the hats' choke group unless it is in one. The tracks
     /// of the pattern that took it as their sidechain key follow its name, in
-    /// the same undo step. The name is normalized, and refused when empty
-    /// or another track's ([`Editor::free_track_name`]); whether it changed.
+    /// the same undo step. In the song mode too, it is of pattern `p` alone,
+    /// what it brings included: the other patterns keep the name. It is
+    /// normalized, and refused when empty or another track's ([`Editor::free_track_name`]); whether it changed.
     pub fn change_track_name(&mut self, p: usize, t: usize, name: &str) -> Result<bool, String> {
         let name = self.free_track_name(p, name, Some(t))?;
         let name = name.as_str();
@@ -306,24 +312,17 @@ impl Editor {
             .map(|(i, _)| i)
             .collect();
         Ok(self.batch(&format!("Rename track → {name}"), |editor| {
-            let renamed = editor
-                .edit_track(
-                    p,
-                    t,
-                    |_| format!("Rename track → {name}"),
-                    None,
-                    |track| {
-                        track.name = name.to_owned();
-                        track.mono |= mono_from_track_name(name);
-                        track.choke_group = track.choke_group.or(choke_group_from_track_name(name));
-                    },
-                )
-                .is_some();
-            for other in keyed {
-                let key = |track: &mut Track| track.sidechain_source = name.to_owned();
-                editor.edit_track(p, other, |track| format!("Sidechain key of {} → {name}", track.name), None, key);
-            }
-            renamed
+            let rename = |pattern: &mut Pattern| {
+                let track = &mut pattern.tracks[t];
+                track.name = name.to_owned();
+                track.mono |= mono_from_track_name(name);
+                track.choke_group = track.choke_group.or(choke_group_from_track_name(name));
+                for other in keyed {
+                    pattern.tracks[other].sidechain_source = name.to_owned();
+                }
+            };
+            // Not `edit_track`: the tracks linked are found by the name, which stays theirs.
+            editor.edit_changes(p, |_| format!("Rename track → {name}"), rename)
         }))
     }
 }

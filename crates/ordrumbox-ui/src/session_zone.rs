@@ -31,7 +31,7 @@ pub(super) struct ZoneDrag {
 impl Session {
     /// A Shift+press on step `step` of track `t`, at `(x, y)`.
     pub fn press_zone_drag(&mut self, t: usize, beat: i32, step: i32, x: i32, y: i32) {
-        self.selection.zone = None;
+        self.selection.drop_grid_zone();
         let anchor = StepAt { track: t, beat, step };
         let revision = self.editor.revision();
         let drag = ZoneDrag { anchor, press: (x, y), is_started: false, adds_note: false, revision };

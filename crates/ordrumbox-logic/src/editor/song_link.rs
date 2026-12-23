@@ -3,10 +3,12 @@
 //! selected song places, as one undo step. Notes, the track's name and its
 //! lengths stay each pattern's own.
 
-use super::Editor;
+use std::collections::HashSet;
+
+use super::{Editor, apply_updates};
 use crate::history::Change;
 use ordrumbox_core::json::Value;
-use ordrumbox_core::{SetField, Track};
+use ordrumbox_core::{Pattern, SetField, Track};
 
 /// Settings that stay each track's own: its name (the instrument itself)
 /// and its lengths, which go with its notes.
@@ -42,6 +44,35 @@ impl Editor {
             .filter(|&(q, other)| q != p && places(&other.id))
             .filter_map(|(q, other)| other.tracks.iter().position(|track| track.name == *name).map(|lt| (q, lt)))
             .collect()
+    }
+
+    /// [`Self::update_track`] on every track of `patterns`, `updates(track)` for
+    /// each, as one undo step; the tracks linked to one take what it takes, so
+    /// that an instrument is asked for once. Whether it changed something.
+    pub fn update_tracks(
+        &mut self,
+        patterns: &[usize],
+        description: &str,
+        mut updates: impl FnMut(&Track) -> Vec<(&'static str, Value)>,
+    ) -> bool {
+        let revision = self.revision;
+        self.batch(description, |editor| {
+            let mut done = HashSet::new();
+            for &p in patterns {
+                for t in 0..editor.library.patterns.get(p).map_or(0, |pattern| pattern.tracks.len()) {
+                    if done.contains(&(p, t)) {
+                        continue;
+                    }
+                    let updates = updates(&editor.library.patterns[p].tracks[t]);
+                    for (q, lt) in std::iter::once((p, t)).chain(editor.linked_tracks(p, t)) {
+                        let set = |pattern: &mut Pattern| apply_updates(&mut pattern.tracks[lt], &updates);
+                        editor.edit_changes(q, |_| description.to_owned(), set);
+                        done.insert((q, lt));
+                    }
+                }
+            }
+        });
+        self.revision != revision
     }
 
     /// Run `edit` on track `t` of pattern `p`, then set the settings it
@@ -166,5 +197,34 @@ mod tests {
         e.set_song_linked(false);
         assert!(e.toggle_track(0, 0, "mute"));
         assert!(!track(&e, 1, 1).mute);
+    }
+
+    #[test]
+    fn a_track_renamed_leaves_the_other_patterns_as_they_are() {
+        let mut e = editor();
+        assert!(e.update_track(0, 1, &[("sidechainSource", Value::from("KICK"))], None, UndoStep::Own));
+        assert_eq!(track(&e, 1, 0).sidechain_source, "KICK", "b's SNARE, linked");
+        let b = e.library().patterns[1].clone();
+        assert_eq!(e.change_track_name(0, 0, "KICK2"), Ok(true));
+        assert_eq!((track(&e, 0, 0).name.as_str(), track(&e, 0, 1).sidechain_source.as_str()), ("KICK2", "KICK2"));
+        assert_eq!(e.library().patterns[1], b, "still keyed by its own KICK");
+        e.undo();
+        assert_eq!(track(&e, 0, 1).sidechain_source, "KICK", "one undo step");
+    }
+
+    #[test]
+    fn an_edit_of_every_track_asks_once_for_an_instrument() {
+        let mut e = editor();
+        let mut asked = Vec::new();
+        assert!(e.update_tracks(&[0], "Spread", |track| {
+            asked.push(track.name.clone());
+            vec![("volume", Value::Number(0.1 * asked.len() as f64))]
+        }));
+        assert_eq!(asked, ["KICK", "SNARE"]);
+        assert_eq!(track(&e, 0, 0).volume, track(&e, 1, 1).volume);
+        assert_eq!(track(&e, 0, 1).volume, track(&e, 1, 0).volume);
+        assert_eq!(track(&e, 2, 0).volume, 1.0, "c is not in the song");
+        e.undo();
+        assert_eq!(track(&e, 1, 1).volume, 1.0, "one undo step");
     }
 }

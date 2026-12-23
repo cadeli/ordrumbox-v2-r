@@ -6,7 +6,8 @@ use std::collections::HashMap;
 use super::Track;
 use crate::json::Value;
 use crate::note::Note;
-use crate::steps::absolute_step;
+use crate::pattern_engine::{played_steps, steps_in_pass};
+use crate::steps::{absolute_step, beat_ticks};
 
 /// What a note sounds like, wherever it is:
 /// every field but its beat and step — its `stepPercent` included, as in
@@ -31,17 +32,19 @@ impl Track {
         self.step_count().max(last)
     }
 
-    /// The signatures of the notes on each step, `map` folding the steps.
-    fn step_signatures<'a>(
+    /// The signatures of `notes` on each step, `places` giving the steps
+    /// where a note written on one is.
+    fn step_signatures<'a, P: IntoIterator<Item = i64>>(
         notes: impl Iterator<Item = &'a Note>,
         steps_per_beat: i32,
-        map: impl Fn(i64) -> i64,
+        places: impl Fn(i64) -> P,
     ) -> HashMap<i64, String> {
         let mut steps: HashMap<i64, Vec<String>> = HashMap::new();
         for note in notes {
-            let step = map(absolute_step(note.beat, note.step, steps_per_beat));
-            if step >= 0 {
-                steps.entry(step).or_default().push(audible_signature(note, steps_per_beat));
+            for step in places(absolute_step(note.beat, note.step, steps_per_beat)) {
+                if step >= 0 {
+                    steps.entry(step).or_default().push(audible_signature(note, steps_per_beat));
+                }
             }
         }
         steps
@@ -56,8 +59,10 @@ impl Track {
     /// Shorten the track to its shortest loop, when its notes repeat one
     /// (the tools panel's Compact Tracks): the
     /// loop point set, the notes past it removed, the rest sorted by step.
+    /// What plays in a pattern of `pattern_beats` beats, where the loop goes
+    /// round to the end, stays the same.
     /// The loop is taken only when it removes a note. Whether it changed.
-    pub fn compact_loop(&mut self) -> bool {
+    pub fn compact_loop(&mut self, pattern_beats: i32) -> bool {
         let steps_per_beat = self.steps_per_beat();
         let total = self.step_length();
         if total <= 1 || self.notes.is_empty() {
@@ -65,13 +70,19 @@ impl Track {
         }
         let current = self.loop_steps.map(i64::from).filter(|&l| l > 0).unwrap_or(total);
         let step_of = |n: &Note| absolute_step(n.beat, n.step, steps_per_beat);
-        let original = Self::step_signatures(self.notes.iter(), steps_per_beat, |s| s);
+        let original = Self::step_signatures(self.notes.iter(), steps_per_beat, |s| [s]);
+        let pass = beat_ticks(pattern_beats);
+        let played = Self::step_signatures(self.notes.iter(), steps_per_beat, |s| played_steps(self, s, pass));
         let Some(loop_at) = (1..current).find(|&loop_at| {
-            let looped =
-                Self::step_signatures(self.notes.iter().filter(|n| step_of(n) < loop_at), steps_per_beat, |s| {
-                    s % loop_at
-                });
+            let kept = || self.notes.iter().filter(|n| step_of(n) < loop_at);
+            let looped = Self::step_signatures(kept(), steps_per_beat, |s| [s]);
+            // The notes written, then what plays: the rounds the loop makes
+            // past them, and a note past the loop point played on top of one.
             (0..total).all(|step| original.get(&step) == looped.get(&(step % loop_at)))
+                && played
+                    == Self::step_signatures(kept(), steps_per_beat, |s| {
+                        steps_in_pass(s, loop_at, steps_per_beat, pass)
+                    })
         }) else {
             return false;
         };
@@ -112,7 +123,7 @@ mod tests {
         // engine rounds each repeat from its own step, so the loop is exact.
         let mut track = with_notes(8, 5, (0..40).step_by(4));
         track.notes.iter_mut().for_each(|n| n.step_percent = Some(0.0));
-        assert!(track.compact_loop());
+        assert!(track.compact_loop(track.beat_count));
         assert_eq!(track.loop_steps, Some(4));
         assert_eq!(track.notes.len(), 1);
     }
@@ -123,7 +134,7 @@ mod tests {
         // nothing, only move the loop point.
         let mut track = with_notes(4, 4, [12, 13]);
         let before = track.clone();
-        assert!(!track.compact_loop());
+        assert!(!track.compact_loop(track.beat_count));
         assert_eq!(track, before);
     }
 }

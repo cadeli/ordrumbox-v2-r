@@ -173,7 +173,7 @@ impl Session {
         let t = self.editor_track()?;
         if self.piano_roll_open() {
             let first = i64::from(self.roll.window.first() * self.track(t)?.steps_per_beat());
-            let (beat, step) = self.roll_beat(t, self.roll.cursor.map_or(first, |(step, _)| step));
+            let (beat, step) = self.roll_beat(t, self.roll_cursor().map_or(first, |(step, _)| step));
             return Some(StepAt { track: t, beat, step });
         }
         let cursor = self.selection.cursor.filter(|cursor| cursor.track == t);

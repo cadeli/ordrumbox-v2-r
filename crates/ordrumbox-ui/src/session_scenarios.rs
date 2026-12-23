@@ -498,6 +498,8 @@ fn demo_session(samples_dir: &Path) -> (Session, AudioSide) {
 mod automation;
 #[path = "session_scenarios/cartridges.rs"]
 mod cartridges;
+#[path = "session_scenarios/edit_places.rs"]
+mod edit_places;
 #[path = "session_scenarios/files.rs"]
 mod files;
 #[path = "session_scenarios/library_order.rs"]

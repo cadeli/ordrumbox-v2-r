@@ -395,3 +395,47 @@ fn a_required_argument_and_a_range_have_one_wording() {
     let refused = call(&mut b, "addNotesToPattern", r#"{"patternName":"rock","notes":[{"trackName":"KICK"}]}"#);
     assert_eq!(refused.unwrap_err(), "notes[0].step is required");
 }
+
+#[test]
+fn the_steps_per_beat_of_a_track_keep_its_notes_and_its_loop_where_they_play() {
+    let mut b = bench();
+    let args = r#"{"patternName":"rock","trackName":"KICK","updates":{"stepsPerBeat":8,"volume":0.5}}"#;
+    assert!(b.editor.update_track(0, 0, &[("loopLength", Value::from(12))], None, UndoStep::Own));
+    let steps = undo_len(&b);
+    let updated = call(&mut b, "updateTrack", args).unwrap();
+    assert_eq!(get(&updated, &["settings", "stepsPerBeat"]).as_f64(), Some(8.0));
+    let track = &b.editor.library().patterns[0].tracks[0];
+    assert_eq!((track.steps_per_beat, track.loop_steps, track.volume), (8, Some(24), 0.5));
+    assert_eq!(undo_len(&b), steps + 1);
+}
+
+#[test]
+fn a_copy_named_as_a_bass_keeps_the_settings_of_its_source() {
+    let mut b = bench();
+    let args = r#"{"patternName":"rock","trackName":"KICK","newName":"BASS"}"#;
+    call(&mut b, "copyTrack", args).unwrap();
+    let tracks = &b.editor.library().patterns[0].tracks;
+    assert_eq!((tracks[1].name.as_str(), tracks[1].mono), ("BASS", tracks[0].mono));
+    assert!(!tracks[1].mono);
+}
+
+#[test]
+fn a_song_longer_than_a_file_may_hold_is_refused() {
+    let mut b = bench();
+    call(&mut b, "createSong", r#"{"name":"s","clips":[{"patternName":"rock"}]}"#).unwrap();
+    let before = b.editor.library().clone();
+    for (tool, args) in [
+        ("addPatternToSong", r#"{"patternName":"rock","startMeasure":20000}"#),
+        ("addPatternToSong", r#"{"patternName":"rock","measureCount":20000}"#),
+        ("moveClip", r#"{"startMeasure":0,"toMeasure":10000}"#),
+        ("updateSong", r#"{"loopMeasures":20000}"#),
+    ] {
+        let refused = call(&mut b, tool, args).unwrap_err();
+        assert!(refused.contains("10000 measures"), "{tool}: {refused}");
+        assert_eq!(b.editor.library(), &before, "{tool}");
+    }
+    call(&mut b, "moveClip", r#"{"startMeasure":0,"toMeasure":9999}"#).unwrap();
+    let (reloaded, report) = Library::parse(&b.editor.library().to_file_text()).unwrap();
+    assert!(report.issues.is_empty(), "{report:?}");
+    assert_eq!(reloaded.songs[0].clips.len(), 1);
+}

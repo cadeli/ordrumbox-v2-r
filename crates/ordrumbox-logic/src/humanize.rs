@@ -27,8 +27,8 @@ pub fn humanize(pattern: &mut Pattern, scope: Scope, how: Humanize, rng: &mut Rn
     let velocity_share = how.velocity_share.clamp(0.0, 1.0);
     let mut changed = 0;
     for (t, track) in pattern.tracks.iter_mut().enumerate() {
-        let steps_per_beat = track.steps_per_beat();
-        for note in track.notes.iter_mut().filter(|n| scope.holds(t, n, steps_per_beat)) {
+        let (steps_per_beat, transpose) = (track.steps_per_beat(), track.transpose);
+        for note in track.notes.iter_mut().filter(|n| scope.holds(t, n, steps_per_beat, transpose)) {
             // Only the draw is rounded, to 2 decimals: a draw of 0 leaves the
             // note as it was, a velocity played on a MIDI keyboard included.
             let shift_moved = round2(shift_reach * spread(rng));

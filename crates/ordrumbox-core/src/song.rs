@@ -49,6 +49,13 @@ pub const DEFAULT_BPM: f64 = 120.0;
 /// past it is left out, and the load says so.
 pub const MAX_LOADED_MEASURES: f64 = 10_000.0;
 
+/// Whether a clip of `length_measures` at measure `start` ends within the
+/// longest song a file may hold.
+#[must_use]
+pub fn is_in_longest_song(start: f64, length_measures: f64) -> bool {
+    start + length_measures.max(1.0) <= MAX_LOADED_MEASURES
+}
+
 /// `bpm` inside [`MIN_BPM`]–[`MAX_BPM`]; `None` when it is not a number.
 #[must_use]
 pub fn clamp_bpm(bpm: f64) -> Option<f64> {
@@ -305,7 +312,7 @@ impl Song {
                 .unwrap_or(0.0);
             let is_energy = |n: f64| (-energy::ENERGY_MAX..=energy::ENERGY_MAX).contains(&n);
             let energy = clip_number(clip, "energy", &at, is_energy, issues).unwrap_or(0.0);
-            if start + count.max(1.0) > MAX_LOADED_MEASURES {
+            if !is_in_longest_song(start, count) {
                 dropped.push(DroppedClip { pattern: reference.to_owned(), reason: DropReason::PastLongestSong });
                 continue;
             }

@@ -17,7 +17,9 @@ pub use import::ImportedSong;
 
 use ordrumbox_core::json::Value;
 use ordrumbox_core::names::same_name;
-use ordrumbox_core::song::{clamp_bpm, free_song_id, measures_for_pattern, shown_measure};
+use ordrumbox_core::song::{
+    MAX_LOADED_MEASURES, clamp_bpm, free_song_id, is_in_longest_song, measures_for_pattern, shown_measure,
+};
 use ordrumbox_core::{Library, Pattern, Song, SongClip};
 
 use super::{Editor, UndoStep};
@@ -50,6 +52,18 @@ impl SongSettings<'_> {
 fn follow_content(song: &mut Song) {
     let measures = song.content_measures();
     song.loop_measures = (measures > 0.0).then_some(measures);
+}
+
+/// `Ok` when a clip of `length_measures` at measure `start` ends within the
+/// longest song a file may hold, else the message that says why not: saved,
+/// it would be left out at the next start.
+fn check_place(start: u32, length_measures: f64) -> Result<(), String> {
+    if is_in_longest_song(f64::from(start), length_measures) { Ok(()) } else { Err(past_longest_song()) }
+}
+
+/// What to tell the user of a song made too long.
+fn past_longest_song() -> String {
+    format!("a song holds at most {MAX_LOADED_MEASURES} measures")
 }
 
 /// What to tell the user of a pattern the library does not have.
@@ -154,20 +168,22 @@ impl Editor {
     // ─── Clips ───────────────────────────────────────────────────────────────
 
     /// Place `clip` in song `song` (else the selected one): a length
-    /// of 0 or less is 1. Whether there was a song.
-    pub fn add_song_clip(&mut self, song: Option<usize>, clip: SongClip) -> bool {
-        let Some(s) = self.song_index(song) else { return false };
+    /// of 0 or less is 1. Whether there was a song; refused past the longest
+    /// song a file may hold.
+    pub fn add_song_clip(&mut self, song: Option<usize>, clip: SongClip) -> Result<bool, String> {
+        let Some(s) = self.song_index(song) else { return Ok(false) };
         if clip.pattern_id.is_empty() {
-            return false;
+            return Ok(false);
         }
         let length_measures = if clip.length_measures > 0.0 { clip.length_measures } else { 1.0 };
+        check_place(clip.start_measure, length_measures)?;
         let clip = SongClip { length_measures, ..clip };
         let description = add_description(&clip);
         self.edit_songs(description, None, |songs| {
             songs[s].clips.push(clip);
             follow_content(&mut songs[s]);
         });
-        true
+        Ok(true)
     }
 
     /// Remove the clips at `indices` (out of range ones ignored) in one undo
@@ -193,18 +209,20 @@ impl Editor {
     }
 
     /// Move clip `index` to start at measure `start`; whether it moved.
-    pub fn move_song_clip(&mut self, song: Option<usize>, index: usize, start: u32) -> bool {
-        let Some(s) = self.song_index(song) else { return false };
-        let Some(clip) = self.library.songs[s].clips.get(index) else { return false };
+    /// Refused past the longest song a file may hold.
+    pub fn move_song_clip(&mut self, song: Option<usize>, index: usize, start: u32) -> Result<bool, String> {
+        let Some(s) = self.song_index(song) else { return Ok(false) };
+        let Some(clip) = self.library.songs[s].clips.get(index) else { return Ok(false) };
         if clip.start_measure == start {
-            return false;
+            return Ok(false);
         }
+        check_place(start, clip.length_measures)?;
         let description = move_description(clip, start);
         self.edit_songs(description, None, |songs| {
             songs[s].clips[index].start_measure = start;
             follow_content(&mut songs[s]);
         });
-        true
+        Ok(true)
     }
 
     /// Place a pattern (an id or a name) at `start` (0-based measure), for
@@ -231,7 +249,7 @@ impl Editor {
             offset_measures: 0.0,
             energy: 0.0,
         };
-        self.add_song_clip(Some(s), clip.clone());
+        self.add_song_clip(Some(s), clip.clone())?;
         Ok(clip)
     }
 
@@ -259,7 +277,7 @@ impl Editor {
         }
         // From the top of its pattern, as intense as the clip it repeats.
         let repeated = SongClip { start_measure: next, offset_measures: 0.0, ..clip };
-        self.add_song_clip(Some(s), repeated.clone());
+        self.add_song_clip(Some(s), repeated.clone())?;
         Ok(repeated)
     }
 
@@ -331,6 +349,9 @@ impl Editor {
     pub fn set_song_settings(&mut self, song: Option<usize>, settings: SongSettings<'_>) -> Result<(), String> {
         let SongSettings { description, bpm, loop_measures } = settings;
         let s = self.require_song(song)?;
+        if loop_measures.is_some_and(|count| count.is_finite() && count > MAX_LOADED_MEASURES) {
+            return Err(past_longest_song());
+        }
         let step = format!("Set \"{}\"", self.library.songs[s].name);
         self.edit_songs(step, None, |songs| {
             let song = &mut songs[s];
@@ -367,12 +388,19 @@ impl Editor {
 
     /// The same, the undo step described as `description`. A library
     /// without synth presets of its own (a project file) keeps those there were.
-    pub fn replace_library(&mut self, mut library: Library, selected_song: usize, description: &str) {
+    pub fn replace_library(&mut self, library: Library, selected_song: usize, description: &str) {
+        self.tries.clear();
+        self.grow_library(library, selected_song, description);
+    }
+
+    /// The same with `library`, this one with more in its lists: the tries of
+    /// its patterns stay.
+    pub fn grow_library(&mut self, mut library: Library, selected_song: usize, description: &str) {
         if library.synths.is_none() {
             library.synths.clone_from(&self.library.synths);
         }
         let previous = self.selected_song;
-        self.tries.clear();
+        self.tries.forget_new(&self.library.patterns, &library.patterns);
         let before = Box::new(std::mem::replace(&mut self.library, library));
         self.set_selected_song(selected_song);
         let change =

@@ -121,6 +121,7 @@ impl Session {
             "stepsPerBeat" => {
                 if self.editor.set_steps_per_beat(self.pattern_index, t, value, UndoStep::Joined) {
                     self.edited();
+                    self.clamp_selection();
                 }
             }
             "loopLength" => {

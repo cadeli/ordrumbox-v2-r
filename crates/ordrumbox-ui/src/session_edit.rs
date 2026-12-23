@@ -47,7 +47,7 @@ impl Session {
             Spot::Name(t) => self.audition(t, None),
             Spot::Row(_) => {}
             Spot::Cell { track, beat, step } => {
-                self.selection.zone = None;
+                self.selection.drop_grid_zone();
                 self.select_or_add(StepAt { track, beat, step });
             }
             Spot::AddTrack => self.add_track_menu_at_button(),
@@ -167,6 +167,11 @@ impl Session {
         };
         if self.editor.nudge_note(self.pattern_index, t, n, nudge) {
             self.edited();
+            let place = self.track(t).and_then(|track| track.notes.get(n)).map(|note| (note.beat, note.step));
+            if let Some((beat, step)) = place {
+                // The cursor follows the note: Delete and Enter still take it.
+                self.select_cell(StepAt { track: t, beat, step }, Some(n));
+            }
             if let Some(note) = self.track(t).and_then(|track| track.notes.get(n)) {
                 self.message = match direction {
                     Move::Up | Move::Down => format!("pitch {}", note.pitch),
@@ -288,22 +293,11 @@ impl Session {
         self.set_length(beats + delta);
     }
 
-    pub(super) fn clamp_cursor_to_grid(&mut self) {
-        let Some(pattern) = self.editor.library().patterns.get(self.pattern_index) else { return };
-        let beats = pattern.beat_count();
-        if let Some(c) = &mut self.selection.cursor {
-            c.beat = c.beat.min(beats - 1);
-            let steps_per_beat = pattern.tracks.get(c.track).map_or(1, |t| t.steps_per_beat());
-            c.step = c.step.min(steps_per_beat - 1);
-        }
-        self.clamp_selection();
-    }
-
     pub fn next_grid(&mut self) {
         let Some(t) = self.focus_track() else { return };
         if self.editor.next_steps_per_beat(self.pattern_index, t) {
             self.edited();
-            self.clamp_cursor_to_grid();
+            self.clamp_selection();
         }
     }
 
@@ -492,7 +486,7 @@ impl Session {
     pub(super) fn set_length(&mut self, beats: i32) {
         let outcome = self.editor.set_pattern_beat_count(self.pattern_index, beats);
         if self.edit_outcome(outcome) {
-            self.clamp_cursor_to_grid();
+            self.clamp_selection();
         }
     }
 

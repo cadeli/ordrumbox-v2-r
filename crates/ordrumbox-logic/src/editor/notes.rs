@@ -25,15 +25,26 @@ impl Editor {
         self.library.patterns.get(p).map(|pattern| pattern.display_name().to_owned())
     }
 
+    /// Whether the step `(beat, beat_step)` of track `t` is inside pattern `p`:
+    /// a note anywhere else would be neither heard nor shown.
+    pub(super) fn has_step(&self, p: usize, t: usize, (beat, beat_step): (i32, i32)) -> bool {
+        self.library.patterns.get(p).is_some_and(|pattern| {
+            let has = |track: &Track| (0..track.steps_per_beat()).contains(&beat_step);
+            (0..pattern.beat_count()).contains(&beat) && pattern.tracks.get(t).is_some_and(has)
+        })
+    }
+
     /// Add a note (defaults) at `beat`/`beat_step`; its index in the track.
     pub fn add_note(&mut self, p: usize, t: usize, beat: i32, beat_step: i32, pitch: f64) -> Option<usize> {
         self.add_note_played(p, t, beat, beat_step, Played { pitch, velocity: None, shift_steps: 0.0 })
     }
 
     /// Add a note at `beat`/`beat_step` as it was played ([`Played`]); its
-    /// index in the track.
+    /// index in the track. None on a step the pattern does not have
+    /// ([`Self::has_step`]).
     pub fn add_note_played(&mut self, p: usize, t: usize, beat: i32, beat_step: i32, played: Played) -> Option<usize> {
         let Played { pitch, velocity, shift_steps } = played;
+        self.has_step(p, t, (beat, beat_step)).then_some(())?;
         let pattern = self.pattern_name(p)?;
         self.edit_track(
             p,
@@ -262,8 +273,8 @@ impl Editor {
 
     /// Move note `from` (track, index) of pattern `p` to the step `to`
     /// ([`block::move_note`]), as one step; its index there.
-    pub fn move_note(&mut self, p: usize, from: (usize, usize), to: StepAt) -> Option<usize> {
-        self.edit_notes(p, "Move", |pattern| block::move_note(pattern, from, to)).flatten()
+    pub fn move_note(&mut self, p: usize, from: (usize, usize), to: StepAt) -> Result<usize, String> {
+        self.edit_notes(p, "Move", |pattern| block::move_note(pattern, from, to)).ok_or("no such pattern")?
     }
 
     /// Remove the notes of pattern `p` inside the piano roll zone `zone`

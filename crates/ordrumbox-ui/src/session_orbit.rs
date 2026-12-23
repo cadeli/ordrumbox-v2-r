@@ -86,7 +86,7 @@ impl Session {
         match self.orbit_spot_at(size, x, y) {
             Some(Spot::Cell { track, beat, step }) => {
                 let at = StepAt { track, beat, step };
-                self.selection.zone = None;
+                self.selection.drop_grid_zone();
                 match self.orbit_note_under(size, at, (x, y)) {
                     Some(note) => self.press_note(at, note, (x, y)),
                     None if keeps => self.select_cell(at, None),

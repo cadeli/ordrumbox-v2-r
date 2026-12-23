@@ -7,7 +7,7 @@
 use crate::scale::Scale;
 use ordrumbox_core::Track;
 use ordrumbox_core::steps::absolute_step;
-use ordrumbox_logic::block::step_units;
+use ordrumbox_logic::block::step_at;
 use ordrumbox_logic::roll_block::{RollBlock, RollZone, note_key};
 
 use super::Session;
@@ -37,10 +37,10 @@ pub(super) struct RollZoneDrag {
 
 /// Where `zone` is on the roll of `track`: its steps and rows.
 pub(super) fn roll_span(zone: &RollZone, track: &Track) -> RollSpan {
-    let step_length = step_units(track.steps_per_beat());
+    let step_of = |units| step_at(units, track.steps_per_beat());
     RollSpan {
-        start_step: zone.start_units().div_euclid(step_length),
-        end_step: (zone.end_units() + step_length - 1).div_euclid(step_length),
+        start_step: step_of(zone.start_units()),
+        end_step: step_of(zone.end_units() - 1) + 1,
         low_row: key_row(zone.low_key()),
         high_row: key_row(zone.high_key()),
     }
@@ -168,10 +168,10 @@ impl Session {
     /// notes went.
     pub(super) fn roll_paste(&mut self, block: &RollBlock) {
         let Some(t) = self.editor_track() else { return };
-        let at = self.roll.cursor.or_else(|| {
+        let at = self.roll_cursor().or_else(|| {
             let zone = self.roll_note_zone()?;
             let track = self.track(t)?;
-            Some((zone.start_units().div_euclid(step_units(track.steps_per_beat())), key_row(zone.high_key())))
+            Some((step_at(zone.start_units(), track.steps_per_beat()), key_row(zone.high_key())))
         });
         let Some((step, row)) = at else {
             self.message = "put the cursor (arrows) or select a note where to paste".into();
@@ -189,7 +189,7 @@ impl Session {
     }
 
     /// `BASS, beats 1-2, C2-G2`: the track, the time and the keys of a zone.
-    fn roll_zone_label(&self, zone: &RollZone) -> String {
+    pub(super) fn roll_zone_label(&self, zone: &RollZone) -> String {
         let name = self.track(zone.track()).map(|t| t.name.as_str()).unwrap_or_default();
         let key = |key: i32| key_name(key + MIDDLE_C_KEY);
         let keys = if zone.low_key() == zone.high_key() {
@@ -205,7 +205,10 @@ impl Session {
 mod tests {
     use super::*;
     use crate::menu::Command;
+    use crate::session::session_types::OverlayKey;
     use ordrumbox_core::Library;
+    use ordrumbox_logic::UndoStep;
+    use ordrumbox_logic::block::StepAt;
 
     use crate::test_support::SIZE;
 
@@ -395,5 +398,26 @@ mod tests {
         s.mouse_move(SIZE, x0, y0, true);
         s.mouse_up();
         assert_eq!(notes(&s), [(0, 0, -12), (0, 0, -8), (0, 2, -5), (1, 0, -10)], "nothing moved");
+    }
+
+    #[test]
+    fn quantize_takes_the_zone_of_the_roll_shown() {
+        let mut s = session();
+        let shifts = |s: &Session| s.track(1).unwrap().notes.iter().map(|n| n.shift_steps).collect::<Vec<_>>();
+        for n in 0..4 {
+            assert!(s.editor.update_note(0, 1, n, &[("shiftSteps", 0.3.into())], None, UndoStep::Own));
+        }
+        // C and E of the first step, not G nor D.
+        draw_zone(&mut s, (0, 36), (0, 40));
+        s.run(Command::Quantize);
+        s.overlay_key(OverlayKey::Move(3));
+        s.overlay_key(OverlayKey::Enter);
+        assert_eq!(shifts(&s), [0.0, 0.0, 0.3, 0.3], "{}", s.message);
+        s.selection.roll_zone = None;
+        s.selection.cursor = Some(StepAt { track: 1, ..StepAt::FIRST });
+        s.run(Command::Quantize);
+        s.overlay_key(OverlayKey::Move(3));
+        s.overlay_key(OverlayKey::Enter);
+        assert_eq!(shifts(&s), [0.0; 4], "without a zone, the track of the roll: {}", s.message);
     }
 }

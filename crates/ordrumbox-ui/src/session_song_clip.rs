@@ -205,9 +205,16 @@ impl Session {
             .filter(|clip| patterns.pattern(&clip.pattern_id).is_some())
             .map(|clip| SongClip { start_measure: clip.start_measure.saturating_add(offset), ..clip.clone() })
             .collect();
-        if !self.editor.add_song_clips(None, &copies) {
-            self.message = "no clip to add: their patterns are gone".into();
-            return;
+        match self.editor.add_song_clips(None, &copies) {
+            Ok(true) => {}
+            Ok(false) => {
+                self.message = "no clip to add: their patterns are gone".into();
+                return;
+            }
+            Err(e) => {
+                self.message = e;
+                return;
+            }
         }
         self.song_panel.selected_clips = copies.iter().map(clip_key).collect();
         self.song_edit_result(Ok(format!("{} {verb}", count_label(copies.len(), "clip"))));

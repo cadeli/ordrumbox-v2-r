@@ -21,6 +21,8 @@ use ordrumbox_core::Macro;
 use ordrumbox_core::json::Value;
 use ordrumbox_core::{Library, Note, Pattern, Rng, Scales, SongClip, Styles, Track, expand_hits};
 use ordrumbox_logic::Editor;
+use ordrumbox_logic::block::{BEAT_UNITS, Block, StepAt, Zone};
+use ordrumbox_logic::composition::Voicing;
 use ordrumbox_logic::editor::{Nudge, SongSettings};
 use ordrumbox_logic::generate::MelodicKind;
 
@@ -39,7 +41,13 @@ fn library() -> Library {
 }
 
 /// Every command the sequences run that can change the library.
-const COMMAND_NAMES: [&str; 52] = [
+const COMMAND_NAMES: [&str; 58] = [
+    "add_chord",
+    "arrange_song",
+    "compact_pattern",
+    "move_zone",
+    "paste_block",
+    "song_clips",
     "add_note",
     "add_pattern",
     "add_pattern_at_measure",
@@ -97,7 +105,7 @@ const COMMAND_NAMES: [&str; 52] = [
 /// The arm of [`Fuzz::command`] that runs a batch; the one after it, the
 /// last, loads another library. A batch draws among the arms before it,
 /// the sequences among them all.
-const BATCH_COMMAND: usize = 54;
+const BATCH_COMMAND: usize = 60;
 
 const TRACK_NAMES: [&str; 6] = ["KICK", "SNARE", "CHH", "BASS", "PIANO", "Perc"];
 const NAMES: [&str; 5] = ["  Rock II ", "", "   ", "verse", "Untitled"];
@@ -119,6 +127,9 @@ impl Fuzz {
     fn new(seed: u64, library: Library, styles: Styles) -> Self {
         let mut editor = Editor::new(library);
         editor.set_clock(Some(0.0));
+        // Every other sequence in the song mode, where an edit of a track
+        // goes to the other patterns of the song.
+        editor.set_song_linked(seed % 2 == 1);
         Self {
             editor,
             rng: Rng::new(seed),
@@ -191,7 +202,7 @@ impl Fuzz {
     }
 
     fn measure(&mut self) -> u32 {
-        if self.below(10) == 0 { 999 } else { self.below(12) as u32 }
+        if self.below(10) == 0 { self.pick(&[999, 9_999, 20_000]) } else { self.below(12) as u32 }
     }
 
     fn number(&mut self, min: f64, max: f64) -> f64 {
@@ -287,8 +298,8 @@ impl Fuzz {
             }
             15 => {
                 let pan = self.number(-1.0, 1.0).round();
-                self.editor.update_tracks(p, "Spread", |t, _| {
-                    vec![("pan", Value::Number(if t % 2 == 0 { pan } else { -pan }))]
+                self.editor.update_tracks(&[p, 0], "Spread", |track| {
+                    vec![("pan", Value::Number(if track.name.len() % 2 == 0 { pan } else { -pan }))]
                 });
                 Outcome::new("update_tracks", false)
             }
@@ -430,7 +441,7 @@ impl Fuzz {
             41 => {
                 let (song, measure, count) = (self.song(), self.measure(), self.pick(&[0.0, -1.0, 0.75, 2.0]));
                 let pattern_id = if self.below(10) == 0 { String::new() } else { self.reference() };
-                self.editor.add_song_clip(
+                let result = self.editor.add_song_clip(
                     song,
                     SongClip {
                         pattern_id,
@@ -440,7 +451,7 @@ impl Fuzz {
                         energy: 0.0,
                     },
                 );
-                Outcome::new("add_song_clip", false)
+                Outcome::new("add_song_clip", false).refused_if(&result)
             }
             42 => {
                 let song = self.song();
@@ -454,8 +465,8 @@ impl Fuzz {
             }
             43 => {
                 let (song, index, measure) = (self.song(), self.below(6), self.measure());
-                self.editor.move_song_clip(song, index, measure);
-                Outcome::new("move_song_clip", false)
+                let result = self.editor.move_song_clip(song, index, measure);
+                Outcome::new("move_song_clip", false).refused_if(&result)
             }
             44 | 45 => {
                 let (reference, measure, song) = (self.reference(), self.measure(), self.song());
@@ -509,6 +520,20 @@ impl Fuzz {
                 }
             }
             52 | 53 => self.drag(p, t),
+            54 => {
+                let (beat, step) = (self.below(5) as i32, self.below(4) as i32);
+                let pitches = vec![0.0, self.pick(&[3.0, 4.0]), 7.0];
+                let chord = Voicing { name: "Cm".to_owned(), pitches, length_steps: 1.0 };
+                self.editor.add_chord(p, t, (beat, step), &chord);
+                Outcome::new("add_chord", false)
+            }
+            55 | 56 => self.zone_command(p),
+            57 => {
+                self.editor.compact_pattern(p);
+                Outcome::new("compact_pattern", false)
+            }
+            58 => self.clips_command(),
+            59 => self.sections_command(),
             BATCH_COMMAND => {
                 let count = 1 + self.below(3);
                 self.editor_batch(count);
@@ -525,6 +550,71 @@ impl Fuzz {
                 Outcome::new("load_library", false)
             }
         }
+    }
+
+    /// Two corners of a zone of pattern `p`, and one more step.
+    fn step_at(&mut self, p: usize) -> StepAt {
+        StepAt { track: self.track(p), beat: self.below(5) as i32, step: self.below(4) as i32 }
+    }
+
+    /// The notes of a zone moved, or copied and pasted elsewhere.
+    fn zone_command(&mut self, p: usize) -> Outcome {
+        let is_move = self.coin();
+        let name = if is_move { "move_zone" } else { "paste_block" };
+        let (a, b, to) = (self.step_at(p), self.step_at(p), self.step_at(p));
+        let Some(pattern) = self.library().patterns.get(p) else { return Outcome::new(name, false) };
+        let Some(zone) = Zone::between(pattern, a, b) else { return Outcome::new(name, false) };
+        if is_move {
+            let delta = (BEAT_UNITS / 4 * (self.below(9) as i64 - 4), self.below(3) as isize - 1);
+            self.editor.move_zone(p, &zone, delta);
+        } else {
+            let block = Block::copy(pattern, &zone);
+            self.editor.paste_block(p, to, &block);
+        }
+        Outcome::new(name, false)
+    }
+
+    /// Several clips added or moved together, or the length of one.
+    fn clips_command(&mut self) -> Outcome {
+        let (song, start, index) = (self.song(), self.measure(), self.below(4));
+        let result = match self.below(3) {
+            0 => {
+                let clip = |start_measure, pattern_id: &str| SongClip {
+                    pattern_id: pattern_id.to_owned(),
+                    start_measure,
+                    length_measures: 2.0,
+                    offset_measures: 0.0,
+                    energy: 0.0,
+                };
+                let id = self.library().patterns[0].id.clone();
+                self.editor.add_song_clips(song, &[clip(start, &id), clip(start + 2, &id)])
+            }
+            1 => self.editor.move_song_clips(song, &[(index, start), (index + 1, start + 1)]),
+            _ => {
+                let length = self.pick(&[0.0, 0.5, 3.0, 20_000.0]);
+                self.editor.set_song_clip_length(song, index, length)
+            }
+        };
+        Outcome::new("song_clips", false).refused_if(&result)
+    }
+
+    /// Measures of a song inserted, deleted or repeated, or a clip split.
+    fn sections_command(&mut self) -> Outcome {
+        let (song, at) = (self.song(), self.below(8) as u32);
+        let count = 1 + self.below(3) as u32;
+        let result = match self.below(4) {
+            0 => {
+                let inserted = self.pick(&[1, 2, 20_000]);
+                self.editor.insert_song_measures(song, at, inserted)
+            }
+            1 => self.editor.delete_song_measures(song, at, at + count),
+            2 => self.editor.repeat_song_measures(song, at, at + count),
+            _ => {
+                let index = self.below(4);
+                self.editor.split_song_clip(song, index, at)
+            }
+        };
+        Outcome::new("arrange_song", false).refused_if(&result)
     }
 
     /// A drag: 2 to 4 edits of the same thing, close in time, that make one
@@ -642,7 +732,9 @@ fn check_sequence(seed: u64, start: &Library, styles: &Styles, changed: &mut BTr
         if outcome.refused {
             assert_eq!(fuzz.library(), &before, "{at}: a refused edit changes nothing");
         }
-        if *fuzz.library() == before {
+        // A drag that comes back to where it began is a step all the same.
+        let is_round_trip = outcome.name == "drag" && history.undo_len() == undo_len + 1;
+        if *fuzz.library() == before && !is_round_trip {
             assert_eq!((history.undo_len(), history.redo_len()), (undo_len, redo_len), "{at}: no change, no step");
             continue;
         }
@@ -752,15 +844,20 @@ fn lcm(a: i32, b: i32) -> i32 {
 }
 
 /// A pattern of random tracks: notes repeating every `period` steps (some
-/// tracks broken by one more note), or none.
+/// tracks broken by one more note), or none. Some tracks are shorter than
+/// the pattern, and some loops are not the whole track.
 fn repeating_pattern(rng: &mut Rng) -> (Pattern, Vec<Option<i32>>) {
     let beat_count = 1 + rng.below(4) as i32;
     let mut periods = Vec::new();
     let tracks = (0..1 + rng.below(6))
         .map(|i| {
             let steps_per_beat = GRIDS.start() + rng.below(GRIDS.count() as u64) as i32;
+            let beat_count = if rng.chance(0.3) { 1 + rng.below(beat_count as u64) as i32 } else { beat_count };
             let total = beat_count * steps_per_beat;
             let mut track = Track::new(TRACK_NAMES[i as usize % 3], beat_count, steps_per_beat);
+            if rng.chance(0.4) {
+                track.loop_steps = Some(1 + rng.below(2 * total as u64) as i32);
+            }
             let period = 1 + rng.below(total as u64) as i32;
             // Some tracks have one `stepPercent` for all their notes (as
             // files can): then swing does not tie the loop to the beat, and
@@ -798,7 +895,9 @@ fn repeating_pattern(rng: &mut Rng) -> (Pattern, Vec<Option<i32>>) {
                     ..Note::default()
                 });
             }
-            periods.push((!broken && !motif.is_empty()).then_some(period));
+            // Where the shortest loop is known: that of the notes, when they fill the loop.
+            let is_whole = track.loop_steps.is_none();
+            periods.push((!broken && is_whole && !motif.is_empty()).then_some(period));
             track
         })
         .collect();
@@ -826,7 +925,10 @@ fn compacting_keeps_what_plays() {
                 let swing = if before.notes.iter().all(|n| n.step_percent.is_some()) { 1 } else { steps_per_beat };
                 let bound = lcm(period, swing);
                 let reaches = before.notes.iter().any(|n| n.beat * steps_per_beat + n.step >= bound);
-                if bound < before.beat_count * steps_per_beat && reaches {
+                // Past the notes written, the loop goes round: a shorter one has to divide it.
+                let total = before.beat_count * steps_per_beat;
+                let divides = total % bound == 0 || before.beat_count == pattern.beat_count;
+                if bound < total && reaches && divides {
                     let loop_steps = track.loop_steps.unwrap();
                     assert!(changed && loop_steps <= bound, "case {case}, track {t}: loop {loop_steps} > {bound}");
                 }

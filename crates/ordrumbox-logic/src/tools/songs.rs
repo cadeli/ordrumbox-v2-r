@@ -129,7 +129,7 @@ impl Tools<'_> {
             [index] => *index,
             _ => return Err(format!("several clips start at measure {start}: give patternName")),
         };
-        self.editor.move_song_clip(Some(s), index, to);
+        self.editor.move_song_clip(Some(s), index, to)?;
         Ok(song_json(self.library(), s))
     }
 

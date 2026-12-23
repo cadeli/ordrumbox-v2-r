@@ -300,6 +300,11 @@ snapshots it rewrote, or "No snapshot changed". A change of the interface alone 
 `CHANGELOG.md`, the code says how it works. An entry says what was true when it was written; when a later change undoes
 part of it, that part is taken out of it, so that no two entries contradict each other.
 
+Compact tracks (`Track::compact_loop`) compares what the engine plays over the whole pattern, not only over the steps the
+track has: a loop it cannot shorten without changing what plays stays. Steps per beat changed, a loop is scaled to the
+same length in beats, to the nearest step (`Editor::set_steps_per_beat`), where it kept its number of steps. An edit that
+would make a song longer than a file may hold (`MAX_LOADED_MEASURES`) is refused. No snapshot changed.
+
 An empty `instrument` or `style` in a preset of the library is a tag the user took off a factory preset: absent, it is
 taken from the factory's (`inherit_tags`). A track auditioned while the pass playing silences it opens its strip until that
 pass ends (`Engine::preview`). No snapshot changed.

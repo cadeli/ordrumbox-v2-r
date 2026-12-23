@@ -7,12 +7,15 @@ use ordrumbox_core::num::round2;
 use ordrumbox_core::{Note, Pattern};
 
 use crate::block::{Zone, note_units};
+use crate::roll_block::{RollZone, pitch_key};
 
 /// Which notes of a pattern.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Scope {
     /// The notes starting inside a zone.
     Zone(Zone),
+    /// The notes of a track inside a zone of its piano roll.
+    Roll(RollZone),
     /// Every note of a track.
     Track(usize),
     /// Every note of the pattern.
@@ -20,9 +23,13 @@ pub enum Scope {
 }
 
 impl Scope {
-    /// Whether note `note` of track `track` is one of them.
-    pub(crate) fn holds(self, track: usize, note: &Note, steps_per_beat: i32) -> bool {
+    /// Whether note `note` of track `track`, of `steps_per_beat` and
+    /// transposed by `transpose`, is one of them.
+    pub(crate) fn holds(self, track: usize, note: &Note, steps_per_beat: i32, transpose: f64) -> bool {
         match self {
+            Self::Roll(zone) => {
+                zone.track() == track && zone.holds(note_units(note, steps_per_beat), pitch_key(transpose + note.pitch))
+            }
             Self::Zone(zone) => zone.holds(track, note_units(note, steps_per_beat)),
             Self::Track(t) => t == track,
             Self::Pattern => true,
@@ -47,11 +54,11 @@ pub fn quantize(pattern: &mut Pattern, scope: Scope, how: Quantize) -> usize {
     let beat_count = pattern.beat_count();
     let mut moved = 0;
     for (t, track) in pattern.tracks.iter_mut().enumerate() {
-        let steps_per_beat = track.steps_per_beat();
+        let (steps_per_beat, transpose) = (track.steps_per_beat(), track.transpose);
         let (spb_f, total) = (f64::from(steps_per_beat), i64::from(beat_count) * i64::from(steps_per_beat));
         // A line is at least a quarter of a step: closer, a shift cannot tell them apart.
         let grid = (spb_f / f64::from(lines)).max(0.25);
-        for note in track.notes.iter_mut().filter(|n| scope.holds(t, n, steps_per_beat)) {
+        for note in track.notes.iter_mut().filter(|n| scope.holds(t, n, steps_per_beat, transpose)) {
             let at = f64::from(note.beat) * spb_f + f64::from(note.step) + note.late_steps();
             let line = (at / grid).round() * grid;
             let to = at + (line - at) * strength;

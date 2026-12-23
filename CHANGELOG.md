@@ -35,6 +35,22 @@
 - **Header**: it fills the window's width, with the track editor shown or folded, and its VIEW card has the new views.
 
 ### Fixed
+- **Compact tracks** no longer changes what plays when a track or its loop is shorter than the pattern.
+- **Steps per beat**: a track's loop keeps its length in beats when they change, from a menu, the editor or an MCP client,
+  whose change of them also keeps the notes where they play.
+- **Song mode**: Shift+H, Shift+J and Shift+K go to the tracks of the same instrument in every pattern of the song, with one
+  sound for each instrument; a track renamed in one pattern no longer changes the sidechain of the others.
+- **A song** goes up to 10,000 measures, as its file does: a clip or a loop past them is refused with a message, where it
+  was lost at the next start.
+- **Your tries** stay when a song is imported or demos are added, and come back with a pattern whose removal is undone.
+- **Keyboard**: the cursor stays inside a pattern made shorter, so Enter no longer adds a note that is neither shown nor
+  heard; it follows the note moved with Alt+← →, so Delete takes that one; and Shift+arrows select from the step
+  clicked last.
+- **The piano roll's lane**: a drag sets every note it crosses, those of a chord and those of a fast move too.
+- **Quantize and Humanize**, in the piano roll, take the zone selected there.
+- **A track of more than 8 steps per beat**, from a file: its notes dragged or pasted land on the step shown.
+- **A note dragged past the end of its track** says so, and an MCP client's `copyTrack` keeps the settings of the track
+  copied whatever its new name.
 - **Default values**: a double-click on a control of the synth editor gives the value a new preset has, not the control's
   lowest (a detune no longer goes to -100), and one on **Loop Length** loops the whole track, not one step.
 - **An arpeggio** read from a file keeps its direction when its scale, range or octaves are changed.

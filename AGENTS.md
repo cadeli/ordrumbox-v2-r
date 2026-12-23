@@ -118,10 +118,15 @@ assets/           data/ (*.json, demos/*.json) and kits/**.wav, read at runtime;
   every pattern the selected song places, as one undo step. Only what the edit
   changed goes; the other settings stay each track's own. Notes, the name and
   the lengths (`beatCount`, `stepsPerBeat`, `loopLength`) stay each pattern's.
+- Two edits of one track stay in their pattern: its rename, with what the new
+  name brings (mono, choke group, the sidechain keys that follow), as the
+  tracks are linked by their name; and a new line generated on it (♫), with
+  the settings drawn for it.
 - It is done once, in `Editor::edit_track` (`ordrumbox-logic/src/editor/song_link.rs`),
   which every edit of one track goes through; the session turns it on with the mode
   (`Session::set_play_mode`). A new track edit goes through `edit_track` too,
-  never around it.
+  never around it; an edit of every track, through `Editor::update_tracks`,
+  which asks once for each instrument.
 
 ## Audio thread
 

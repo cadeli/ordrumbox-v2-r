@@ -321,6 +321,7 @@ impl Editor {
         let before = self.library.patterns.clone();
         let result = edit(&mut self.library.patterns);
         if self.library.patterns != before {
+            self.tries.forget_new(&before, &self.library.patterns);
             let change = Change::Patterns { before, after: self.library.patterns.clone() };
             self.record(description, change, None);
             self.revision += 1;

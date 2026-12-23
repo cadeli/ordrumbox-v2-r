@@ -114,7 +114,7 @@ impl Session {
     /// Clip `c` split at `measure`, its first part selected.
     pub(super) fn split_clip(&mut self, c: usize, measure: u32) {
         let changed = self.editor.split_song_clip(None, c, measure);
-        if changed {
+        if changed == Ok(true) {
             self.select_clip(c);
         }
         let message = format!("clip split at measure {}", shown_measure(measure));
@@ -136,12 +136,14 @@ impl Session {
         // measure stays where the editor's checks refuse it.
         let moved = |start: u32| u32::try_from(i64::from(start) + delta).unwrap_or(u32::MAX);
         let moves: Vec<(usize, u32)> = starts().map(|(c, start)| (c, moved(start))).collect();
-        if self.editor.move_song_clips(None, &moves) {
-            self.select_clips(&selected);
-            let first = shown_measure(moved(lowest));
-            self.song_edit_result(Ok(format!("moved to measure {first}")));
-        } else {
-            self.message = "the first measure: no further".into();
+        match self.editor.move_song_clips(None, &moves) {
+            Ok(true) => {
+                self.select_clips(&selected);
+                let first = shown_measure(moved(lowest));
+                self.song_edit_result(Ok(format!("moved to measure {first}")));
+            }
+            Ok(false) => self.message = "the first measure: no further".into(),
+            Err(e) => self.message = e,
         }
     }
 
@@ -190,8 +192,8 @@ impl Session {
 
     /// What an arrangement edit gave: `done` and the edit taken into account
     /// when it `changed` the song, else `nothing`.
-    fn arrange_result(&mut self, changed: bool, done: String, nothing: &str) {
-        let result = if changed { Ok(done) } else { Err(nothing.to_owned()) };
+    fn arrange_result(&mut self, changed: Result<bool, String>, done: String, nothing: &str) {
+        let result = changed.and_then(|changed| if changed { Ok(done) } else { Err(nothing.to_owned()) });
         self.song_edit_result(result);
     }
 }

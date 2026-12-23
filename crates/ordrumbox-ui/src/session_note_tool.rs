@@ -116,20 +116,30 @@ impl Draft {
 impl Session {
     /// Edit > Quantize or Edit > Humanize: the modal of `tool`.
     pub(super) fn open_note_tool(&mut self, tool: Tool) {
-        let Some(pattern) = self.pattern() else {
+        if self.pattern().is_none() {
             self.message = format!("{}: no pattern", tool.title().to_lowercase());
             return;
-        };
-        let (scope, what) = match (self.selection.zone, self.selection.cursor) {
-            (Some(zone), _) => (Scope::Zone(zone), format!("the zone: {}", zone_label(&zone))),
-            (None, Some(cursor)) => {
-                let name = pattern.tracks.get(cursor.track).map_or("", |t| t.name.as_str());
-                (Scope::Track(cursor.track), format!("track {} {name}", cursor.track + 1))
-            }
-            (None, None) => (Scope::Pattern, "the whole pattern".to_owned()),
-        };
+        }
+        let (scope, what) = self.note_tool_scope();
         let values = tool.defaults();
         self.chrome.overlay = Some(Overlay::NoteTool(Draft { tool, scope, what, values, row: 0 }));
+    }
+
+    /// The notes a tool takes, and how the modal calls them: those of the zone
+    /// of the view shown, else of the track, else of the pattern.
+    fn note_tool_scope(&self) -> (Scope, String) {
+        let is_roll = self.piano_roll_open();
+        if let Some(zone) = self.roll_zone().filter(|_| is_roll) {
+            return (Scope::Roll(zone), format!("the zone: {}", self.roll_zone_label(&zone)));
+        }
+        if let Some(zone) = self.selection.zone.filter(|_| !is_roll) {
+            return (Scope::Zone(zone), format!("the zone: {}", zone_label(&zone)));
+        }
+        let track = if is_roll { self.editor_track() } else { self.selection.cursor.map(|cursor| cursor.track) };
+        match track {
+            Some(t) => (Scope::Track(t), format!("track {} {}", t + 1, self.track_name(t))),
+            None => (Scope::Pattern, "the whole pattern".to_owned()),
+        }
     }
 
     /// A key while the modal is open; whether it was.

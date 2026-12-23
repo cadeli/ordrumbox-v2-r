@@ -163,12 +163,13 @@ impl Session {
             None => self.editor.write_drums(p, &self.generators.scales, &styles, self.generators.style.as_deref(), rng),
             Some(kind) => self.editor.write_melodic(p, kind, &self.generators.scales, &styles, rng),
         };
+        let name = part.map_or("drums", MelodicKind::name);
         if !changed {
+            self.message = format!("{name}: no new line");
             return;
         }
         self.clamp_selection();
         self.edited();
-        let name = part.map_or("drums", MelodicKind::name);
         self.message = format!("{name}: generated ({})", self.pattern_style_label(&styles));
     }
 

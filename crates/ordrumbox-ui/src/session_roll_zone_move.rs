@@ -4,8 +4,8 @@
 //! one undo step when the mouse is let go. The zone follows the pointer.
 
 use crate::scale::Scale;
+use ordrumbox_core::Track;
 use ordrumbox_logic::block::note_units;
-use ordrumbox_logic::block::step_units;
 use ordrumbox_logic::roll_block::{RollBlock, RollShift, RollZone, ZoneEdge, note_key};
 
 use super::Session;
@@ -103,13 +103,13 @@ impl Session {
         let Some((step, row)) = self.roll_view(&layout).and_then(|v| layout.nearest_cell(&v, x, y)) else {
             return false;
         };
-        let Some(length) = self.track(zone.track()).map(|t| step_units(t.steps_per_beat())) else { return false };
-        let (start, key) = (step * length, row_key(row));
+        let Some(steps_per_beat) = self.track(zone.track()).map(Track::steps_per_beat) else { return false };
+        let key = row_key(row);
         let resized = match grip {
-            Grip::Left => zone.with_edge(ZoneEdge::Start, start, key, length),
-            Grip::Right => zone.with_edge(ZoneEdge::End, start, key, length),
-            Grip::Top => zone.with_edge(ZoneEdge::Top, start, key, length),
-            Grip::Bottom => zone.with_edge(ZoneEdge::Bottom, start, key, length),
+            Grip::Left => zone.with_edge(ZoneEdge::Start, step, key, steps_per_beat),
+            Grip::Right => zone.with_edge(ZoneEdge::End, step, key, steps_per_beat),
+            Grip::Top => zone.with_edge(ZoneEdge::Top, step, key, steps_per_beat),
+            Grip::Bottom => zone.with_edge(ZoneEdge::Bottom, step, key, steps_per_beat),
             Grip::Move => zone,
         };
         let changed = self.selection.roll_zone != Some(resized);
@@ -136,11 +136,10 @@ impl Session {
         };
         let (anchor_step, anchor_row) = drag.anchor;
         drag.shift = RollShift { steps: step - anchor_step, keys: row_key(row) - row_key(anchor_row) };
-        let Some(step_length) = self.track(drag.zone.track()).map(|t| step_units(t.steps_per_beat())) else {
+        let Some(steps_per_beat) = self.track(drag.zone.track()).map(Track::steps_per_beat) else {
             return false;
         };
-        let units = drag.shift.steps * step_length;
-        let shown = drag.zone.shifted(units, drag.shift.keys);
+        let shown = drag.zone.moved(drag.shift, steps_per_beat);
         let changed = self.selection.roll_zone != Some(shown);
         self.selection.roll_zone = Some(shown);
         self.roll.zone_move = Some(drag);

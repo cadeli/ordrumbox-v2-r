@@ -59,11 +59,15 @@ pub fn loop_restart_step(track: &Track, pattern_ticks: i64) -> Option<i64> {
 /// piano roll light.
 #[must_use]
 pub fn played_steps(track: &Track, step: i64, pattern_ticks: i64) -> Vec<i64> {
-    let steps_per_beat = track.steps_per_beat();
+    steps_in_pass(step, track_loop_steps(track), track.steps_per_beat(), pattern_ticks)
+}
+
+/// [`played_steps`] of a track of `steps_per_beat` that loops every `loop_steps`.
+pub(crate) fn steps_in_pass(step: i64, loop_steps: i64, steps_per_beat: i32, pattern_ticks: i64) -> Vec<i64> {
     if step_to_tick(step, steps_per_beat) >= pattern_ticks {
         return Vec::new();
     }
-    loop_occurrences(step, track_loop_steps(track), steps_per_beat, pattern_ticks)
+    loop_occurrences(step, loop_steps, steps_per_beat, pattern_ticks)
 }
 
 /// Does a note with this `cycle`/`cycle_offset` fire on pass `pass`? It fires

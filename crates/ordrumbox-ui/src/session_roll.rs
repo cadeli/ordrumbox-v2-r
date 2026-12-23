@@ -172,7 +172,7 @@ impl Session {
                 |top| layout.clamp_top(top),
             ),
             selected: self.selection.selected.filter(|&(st, _)| st == t).map(|(_, n)| n),
-            cursor: self.roll.cursor,
+            cursor: self.roll_cursor(),
             playhead,
             subs: Vec::new(),
             zone: self.roll_zone().map(|zone| roll_span(&zone, track)),
@@ -259,6 +259,14 @@ impl Session {
         i64::from(self.pattern().map_or(DEFAULT_BEAT_COUNT, Pattern::beat_count)) * i64::from(steps_per_beat)
     }
 
+    /// The keyboard cursor (step, row), kept inside the pattern: another one,
+    /// shorter, may be shown since it was put, or a track of other steps.
+    pub(super) fn roll_cursor(&self) -> Option<(i64, i32)> {
+        let (step, row) = self.roll.cursor?;
+        let steps_per_beat = self.track(self.editor_track()?)?.steps_per_beat();
+        Some((step.min(self.roll_step_count(steps_per_beat) - 1), row))
+    }
+
     /// The cursor and the page on the selected note (it follows its
     /// transposition and its moves in time).
     pub(super) fn roll_follow(&mut self) {
@@ -274,7 +282,7 @@ impl Session {
 
     /// The keyboard cursor on `step`, in sight, on the row it is on (the middle one without a cursor).
     pub(super) fn roll_cursor_to(&mut self, step: i64) {
-        let row = self.roll.cursor.map_or(ROLL_KEY_COUNT / 2, |(_, row)| row);
+        let row = self.roll_cursor().map_or(ROLL_KEY_COUNT / 2, |(_, row)| row);
         self.roll.cursor = Some((step, row));
         if let Some(steps_per_beat) = self.editor_track().and_then(|t| self.track(t)).map(Track::steps_per_beat) {
             self.roll_reveal(step, steps_per_beat);
@@ -509,7 +517,7 @@ impl Session {
         let middle = ROLL_KEY_COUNT - 1 - ROLL_KEY_COUNT / 2;
         // Without a cursor, every arrow moves from the page's start, in the
         // middle of the keyboard.
-        let (s, r) = self.roll.cursor.unwrap_or((page_start, middle));
+        let (s, r) = self.roll_cursor().unwrap_or((page_start, middle));
         let (step, row) = match direction {
             Move::Left => ((s - 1).rem_euclid(total), r),
             Move::Right => ((s + 1).rem_euclid(total), r),
@@ -540,7 +548,7 @@ impl Session {
     /// Enter: at the cursor, add a note, select the one there, or delete it
     /// when it is selected.
     pub fn roll_enter(&mut self) {
-        let (Some(t), Some((step, row))) = (self.editor_track(), self.roll.cursor) else { return };
+        let (Some(t), Some((step, row))) = (self.editor_track(), self.roll_cursor()) else { return };
         match self.roll_note_at(t, step, row) {
             Some(n) if self.selection.selected == Some((t, n)) => {
                 self.roll_delete_note(t, n);

@@ -91,16 +91,20 @@ impl Selection {
         self.cursor.map(|c| c.track).or(self.selected.map(|(t, _)| t))
     }
 
-    /// The cursor and the selection kept inside `pattern`.
+    /// The cursor and the selection kept inside `pattern`: its tracks, its
+    /// beats and the steps of the cursor's track.
     pub(super) fn clamp(&mut self, pattern: Option<&Pattern>) {
         let tracks = pattern.map_or(0, |p| p.tracks.len());
-        if let Some(cursor) = &mut self.cursor {
-            if tracks == 0 {
-                self.cursor = None;
-            } else {
-                cursor.track = cursor.track.min(tracks - 1);
-            }
-        }
+        self.cursor = self.cursor.and_then(|cursor| {
+            let pattern = pattern?;
+            let t = cursor.track.min(tracks.checked_sub(1)?);
+            let steps_per_beat = pattern.tracks[t].steps_per_beat();
+            Some(StepAt {
+                track: t,
+                beat: cursor.beat.min(pattern.beat_count() - 1),
+                step: cursor.step.min(steps_per_beat - 1),
+            })
+        });
         let valid = |&(t, n): &(usize, usize)| pattern.and_then(|p| p.tracks.get(t)).is_some_and(|t| n < t.notes.len());
         self.selected = self.selected.filter(valid);
         self.zone = self.zone.filter(|z| z.last_track < tracks);
@@ -121,9 +125,14 @@ impl Selection {
 
     /// No zone, in the grid or in the piano roll, and no corner to grow one from.
     pub(super) fn drop_zones(&mut self) {
+        self.drop_grid_zone();
+        self.roll_zone = None;
+    }
+
+    /// No zone in the grid, and no corner to grow one from.
+    pub(super) fn drop_grid_zone(&mut self) {
         self.zone = None;
         self.zone_anchor = None;
-        self.roll_zone = None;
     }
 
     /// The tracks reordered, track `t` now at `moved(t)`: everything follows its track.

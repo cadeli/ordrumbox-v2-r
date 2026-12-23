@@ -139,7 +139,7 @@ fn update_track_clamps_and_filters() {
     );
     assert_eq!(e.history().next_undo(), Some("Update KICK"));
     // No change, no step.
-    assert!(e.update_track(0, 0, &[("velocity", Value::Number(0.0))], None, UndoStep::Own));
+    assert!(!e.update_track(0, 0, &[("velocity", Value::Number(0.0))], None, UndoStep::Own));
     assert_eq!(e.history().undo_len(), 1);
     assert!(e.toggle_track(0, 1, "mute"));
     assert!(pattern(&e).tracks[1].mute);
@@ -244,6 +244,7 @@ fn every_step_comes_back_after_going_down_to_one_and_up_again() {
     }
     let places = |e: &Editor| pattern(e).tracks[1].notes.iter().map(|n| (n.beat, n.step)).collect::<Vec<_>>();
     let original = places(&e);
+    let loops = pattern(&e).tracks[1].loops_whole();
     for grid in (1..8).rev() {
         assert!(e.set_steps_per_beat(0, 1, f64::from(grid), UndoStep::Joined));
     }
@@ -257,6 +258,7 @@ fn every_step_comes_back_after_going_down_to_one_and_up_again() {
     }
     assert_eq!(pattern(&e).tracks[1].steps_per_beat, 8);
     assert_eq!(places(&e), original);
+    assert_eq!(pattern(&e).tracks[1].loops_whole(), loops);
 }
 
 #[test]
@@ -725,10 +727,10 @@ fn a_moved_clip_takes_the_loop_along_in_one_step() {
         offset_measures: 0.0,
         energy: 0.0,
     };
-    assert!(e.add_song_clip(None, clip));
-    assert!(!e.move_song_clip(None, 0, 0));
-    assert!(!e.move_song_clip(None, 1, 3));
-    assert!(e.move_song_clip(None, 0, 3));
+    assert_eq!(e.add_song_clip(None, clip), Ok(true));
+    assert_eq!(e.move_song_clip(None, 0, 0), Ok(false));
+    assert_eq!(e.move_song_clip(None, 1, 3), Ok(false));
+    assert_eq!(e.move_song_clip(None, 0, 3), Ok(true));
     let song = &e.library().songs[0];
     assert_eq!((song.clips[0].start_measure, song.loop_measures), (3, Some(5.0)));
     e.undo();

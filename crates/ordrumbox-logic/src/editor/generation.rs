@@ -175,7 +175,7 @@ impl Editor {
         let write = |pattern: &mut Pattern| {
             generate::write_drums(&mut AutoGenerator::new(scales, styles, rng), pattern, &options);
         };
-        self.trying(p, |e| e.edit(p, |_| "Generate drums".to_owned(), None, write).is_some())
+        self.trying(p, |e| e.edit_changes(p, |_| "Generate drums".to_owned(), write))
     }
 
     /// BASS / CHORDS on pattern `p`: a new line, once, one undo step;
@@ -192,11 +192,11 @@ impl Editor {
         let write = |pattern: &mut Pattern| {
             generate::write_melodic(&mut AutoGenerator::new(scales, styles, rng), pattern, kind);
         };
-        self.trying(p, |e| e.edit(p, |_| format!("Generate {part}"), None, write).is_some())
+        self.trying(p, |e| e.edit_changes(p, |_| format!("Generate {part}"), write))
     }
 
     /// ♫ on track `t` of pattern `p`: a new line in the pattern's style, one
-    /// undo step. Whether it changed; a locked track is refused.
+    /// undo step, of pattern `p` alone. Whether it changed; a locked track is refused.
     pub fn regenerate_track(
         &mut self,
         p: usize,
@@ -209,7 +209,9 @@ impl Editor {
         let write = |pattern: &mut Pattern| {
             generate::regenerate_track(&mut AutoGenerator::new(scales, styles, rng), pattern, t);
         };
-        Ok(self.trying(p, |e| e.edit(p, |_| format!("Generate {name}"), None, write).is_some()))
+        // Not `edit_track`: the settings drawn (swing, variation, seed) go with
+        // the line, which is the pattern's own in the song mode too.
+        Ok(self.trying(p, |e| e.edit_changes(p, |_| format!("Generate {name}"), write)))
     }
 
     /// The name of track `t` of pattern `p`, which generation may change;
@@ -269,7 +271,9 @@ impl Editor {
         let write = |track: &mut Track| {
             generate::random_track(track, rng);
         };
-        Ok(self.trying(p, |e| e.edit_track(p, t, |track| format!("Randomize {}", track.name), None, write).is_some()))
+        let revision = self.revision;
+        self.trying(p, |e| e.edit_track(p, t, |track| format!("Randomize {}", track.name), None, write));
+        Ok(self.revision != revision)
     }
 
     /// The loop start of pattern `p` (loop `index` of the playback): its

@@ -389,7 +389,7 @@ commands found are listed with their menu and their shortcut, those that cannot 
 <tr><td>Remove track</td><td><kbd>Ctrl</kbd>+<kbd>Backspace</kbd></td><td>Remove the focused track.</td></tr>
 <tr><td>Next grid</td><td><kbd>Ctrl</kbd>+<kbd>G</kbd></td><td>Next steps-per-beat value for the focused track.</td></tr>
 <tr><td>Loop one step shorter</td><td></td><td>Shorten the focused track's loop by one step.</td></tr>
-<tr><td>Compact tracks</td><td></td><td>Shorten every track whose notes repeat to its shortest loop (loop length set, the notes past it removed; what plays does not change).</td></tr>
+<tr><td>Compact tracks</td><td></td><td>Shorten every track whose notes repeat to its shortest loop (loop length set, the notes past it removed; what plays in the pattern does not change).</td></tr>
 <tr><td>Track in Evolve</td><td></td><td>The focused track in Evolve, or back to manual (also the Generate tab's <strong>Evolve</strong>).</td></tr>
 <tr><td>Lock the track</td><td></td><td>Nothing changes the focused track: no generation, Evolve or Perform (also the Generate tab's <strong>Lock</strong>).</td></tr>
 <tr><td>Clear pattern</td><td></td><td>Remove every note of the pattern, keeping its tracks.</td></tr>
@@ -453,7 +453,7 @@ commands found are listed with their menu and their shortcut, those that cannot 
 <tr><td>Random kit</td><td><kbd>Shift</kbd>+<kbd>G</kbd></td><td>Select a random kit.</td></tr>
 <tr><td>Auto sample on every track</td><td><kbd>Shift</kbd>+<kbd>J</kbd></td><td>Every track back on Auto sample (its sound found by its name, see the <a href="#track-editor">Sound tab</a>).</td></tr>
 <tr><td>Use synth kit</td><td><kbd>Shift</kbd>+<kbd>H</kbd></td><td>Every track on the synth preset matching its name (KICK → KICK_SYNTH, SNARE → SNARE_SYNTH…; random when none matches).</td></tr>
-<tr><td>Random samples on all tracks</td><td><kbd>Shift</kbd>+<kbd>K</kbd></td><td>A random sample, from any kit, on every track.</td></tr>
+<tr><td>Random samples on all tracks</td><td><kbd>Shift</kbd>+<kbd>K</kbd></td><td>A random sample, from any kit, on every track. In song mode, these three commands go to the tracks of every pattern of the song, one sound for each instrument.</td></tr>
 <tr><td>Kit editor</td><td><kbd>Ctrl</kbd>+<kbd>K</kbd></td><td>Open / close the kit editor.</td></tr>
 <tr><td>Normalize kit</td><td></td><td>Bring every sample of the kit to a −3 dB peak, the level of the other kits.</td></tr>
 <tr><td>Try other sounds on the track</td><td></td><td>Open the kit editor on the sounds of every kit for the track's instrument (see <a href="#try-others">Try other sounds</a>).</td></tr>
@@ -624,7 +624,7 @@ the middle one for the reverb, the right one for the delay.</p>
 </table>
 
 <h3 id="quantize">Quantize</h3>
-<p><strong>Edit › Quantize...</strong> moves notes towards the nearest line of a grid. It works on the zone selected, else on the
+<p><strong>Edit › Quantize...</strong> moves notes towards the nearest line of a grid. It works on the zone selected (in the piano roll, the one drawn there), else on the
 cursor's track, else on the whole pattern; the window says which. Two choices, then <strong>Apply</strong>:</p>
 <table>
 <tr><th>Choice</th><th>Values</th><th>What it does</th></tr>
@@ -772,7 +772,7 @@ after). An LFO that is off shows <em>sine</em>, the wave its LED turns it on at;
 <h3>Loop tab</h3>
 <table>
 <tr><th>Control</th><th>Range</th><th>What it does</th></tr>
-<tr><td><strong>Steps per Beat</strong></td><td>1–8</td><td>The track's grid (<kbd>Ctrl</kbd>+<kbd>G</kbd> steps through it). Tracks may differ: 3 for triplets, 4 for sixteenths…</td></tr>
+<tr><td><strong>Steps per Beat</strong></td><td>1–8</td><td>The track's grid (<kbd>Ctrl</kbd>+<kbd>G</kbd> steps through it). The notes and the loop keep their place in the beat, to the nearest step. Tracks may differ: 3 for triplets, 4 for sixteenths…</td></tr>
 <tr><td><strong>Loop Length</strong></td><td>1 step to the track's length</td><td>The track loops after this many steps (<strong>Pattern › Loop one step shorter</strong>: one shorter). Polyrhythms come from tracks of different lengths.</td></tr>
 <tr><td><strong>Groove</strong></td><td>a list</td><td>Which steps of each beat play late or hard. <em>Pattern</em> (a new track's): the pattern's groove, set in the live bar's GENERATE card. Else the track's own, which it plays whatever the pattern's: Straight; Swing 16th, Swing 8th, Shuffle (for triplets); Laid back and Pushed (the off-steps behind or ahead of the beat); Accent and Ghost notes (velocity only); Funk 16th and House 16th (a light swing with soft off-steps); Samba; Loose and Drunk (uneven, as played by hand). A table of its own, loaded from a file, shows as Custom. They are made for a grid of 4 steps a beat. Picking one on a track whose amount is 0 sets the amount to 0.5.</td></tr>
 <tr><td><strong>Amount</strong></td><td>0–1</td><td>How much of the groove plays: its delays, in beats, and its accents. 0.33 on Shuffle is a triplet feel. On a track that plays the pattern's groove it shows the pattern's amount; moving it gives the track that groove as its own, at the amount set.</td></tr>
@@ -1426,7 +1426,7 @@ name; the tempo follows only when the try has another style, which had brought i
 <p>There are seven places for each pattern; the oldest try leaves its place to the newest. <strong>KEEP</strong> puts the pattern
 as it is, your own edits included, among them with a heart: no other try takes its place. While the pattern shown is kept, KEEP is lit
 and a click lets it go. A try whose notes come again takes the track settings of now, unless it is kept. The lines Evolve writes as
-it plays are not tries: KEEP holds the one you hear. The tries last until the project or the app is closed.</p>
+it plays are not tries: KEEP holds the one you hear. The tries last until another project is opened or the app is closed.</p>
 
 <h3>Generate, Evolve, Perform</h3>
 <ul>

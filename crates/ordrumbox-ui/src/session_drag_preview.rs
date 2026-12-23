@@ -40,7 +40,7 @@ impl Session {
     fn grid_note_preview(&self) -> Option<DragPreview> {
         let (from, n, to) = self.grid_note_moving()?;
         let mut pattern = self.pattern()?.clone();
-        let moved = block::move_note(&mut pattern, (from.track, n), to)?;
+        let moved = block::move_note(&mut pattern, (from.track, n), to).ok()?;
         Some(DragPreview { pattern, selected: Some((to.track, moved)) })
     }
 

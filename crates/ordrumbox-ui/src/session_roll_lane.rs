@@ -14,15 +14,17 @@ use ordrumbox_logic::UndoStep;
 
 use super::Session;
 use super::session_chrome::GridHold;
-use super::session_lane::{LaneEdge, draw_lane_value_tooltip, lane_setting, lane_value};
+use super::session_lane::{LaneEdge, between, draw_lane_value_tooltip, lane_setting, lane_value};
 
 /// A press on the piano roll's lane, held: the track and the setting it
-/// paints, the step under the pointer, and its value.
+/// paints, the step under the pointer, which of its bars, and its value.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct RollLaneDrag {
     track: usize,
     prop: &'static Prop,
     step: i64,
+    /// The bar of the step, from the left.
+    bar: usize,
     value: f64,
 }
 
@@ -43,10 +45,15 @@ impl Session {
 
     /// The note whose bar is at `(x, step)` of the lane.
     fn roll_lane_note(&self, t: usize, prop: &Prop, step: i64, geometry: &LaneGeometry, x: i32) -> Option<usize> {
+        let bar = self.roll_lane_bar(t, prop, step, geometry, x)?;
         let track = self.track(t)?;
-        let notes = notes_at(track, prop, step, track.steps_per_beat());
-        let index = geometry.bar_at(x, notes.len());
-        notes.get(index).map(|&(n, _)| n)
+        notes_at(track, prop, step, track.steps_per_beat()).get(bar).map(|&(n, _)| n)
+    }
+
+    /// Which bar of step `step` of the lane is at `x` (the first one of a step without a note).
+    fn roll_lane_bar(&self, t: usize, prop: &Prop, step: i64, geometry: &LaneGeometry, x: i32) -> Option<usize> {
+        let track = self.track(t)?;
+        Some(geometry.bar_at(x, notes_at(track, prop, step, track.steps_per_beat()).len()))
     }
 
     /// The piano roll's lane in a `size` window, its track, the setting it
@@ -68,16 +75,20 @@ impl Session {
     /// lane's.
     pub(super) fn roll_lane_press(&mut self, size: (i32, i32, Scale), x: i32, y: i32) -> bool {
         let Some((geometry, t, prop, step)) = self.roll_lane_step_at(size, x, y) else { return false };
-        let Some(note) = self.roll_lane_note(t, prop, step, &geometry, x) else { return false };
+        if self.roll_lane_note(t, prop, step, &geometry, x).is_none() {
+            return false;
+        }
+        let Some(bar) = self.roll_lane_bar(t, prop, step, &geometry, x) else { return false };
         let value = lane_value(prop, geometry.fraction(y));
         self.editor.start_gesture();
-        self.chrome.grid_hold = Some(GridHold::RollLane(RollLaneDrag { track: t, prop, step, value }));
-        self.roll_lane_paint(t, prop, note, value);
+        let drag = RollLaneDrag { track: t, prop, step, bar, value };
+        self.chrome.grid_hold = Some(GridHold::RollLane(drag));
+        self.roll_lane_paint(drag, drag);
         true
     }
 
-    /// The mouse moved with the piano roll's lane pressed: the bar under
-    /// `(x, y)` takes the value under it; whether to redraw.
+    /// The mouse moved with the piano roll's lane pressed: the bars crossed
+    /// up to the one under `(x, y)` take the values on the way; whether to redraw.
     pub(super) fn roll_lane_drag_move(&mut self, size: (i32, i32, Scale), x: i32, y: i32) -> bool {
         let Some(GridHold::RollLane(drag)) = self.chrome.grid_hold else { return false };
         let layout = self.roll_layout(size);
@@ -87,19 +98,33 @@ impl Session {
         }
         let step = geometry.step_clamped(x);
         let value = lane_value(drag.prop, geometry.fraction(y));
-        if (step, value) == (drag.step, drag.value) {
+        let Some(bar) = self.roll_lane_bar(t, drag.prop, step, &geometry, x) else { return false };
+        if (step, bar, value) == (drag.step, drag.bar, drag.value) {
             return false;
         }
-        let Some(note) = self.roll_lane_note(t, drag.prop, step, &geometry, x) else { return false };
-        self.chrome.grid_hold = Some(GridHold::RollLane(RollLaneDrag { step, value, ..drag }));
-        self.roll_lane_paint(t, drag.prop, note, value);
+        let to = RollLaneDrag { step, bar, value, ..drag };
+        self.chrome.grid_hold = Some(GridHold::RollLane(to));
+        self.roll_lane_paint(drag, to);
         true
     }
 
-    /// Note `n` of track `t` takes `value` of setting `prop`, as one undo step.
-    fn roll_lane_paint(&mut self, t: usize, prop: &'static Prop, n: usize, value: f64) {
+    /// The bars from `from` to `to`, both included, take the values between
+    /// theirs, each its step's; all of a drag is one undo step.
+    fn roll_lane_paint(&mut self, from: RollLaneDrag, to: RollLaneDrag) {
+        let (t, prop) = (to.track, to.prop);
         let Some(track) = self.track(t) else { return };
-        let values = [(n, lane_setting(prop, value))];
+        let ends = [(from.step, from.bar), (to.step, to.bar)];
+        let crossed = ends[0].min(ends[1])..=ends[0].max(ends[1]);
+        let mut values = Vec::new();
+        for step in crossed.start().0..=crossed.end().0 {
+            let value = between(prop, (from.step, from.value), (to.step, to.value), step);
+            let bars = notes_at(track, prop, step, track.steps_per_beat()).into_iter().enumerate();
+            let bars = bars.filter(|(bar, _)| crossed.contains(&(step, *bar)));
+            values.extend(bars.map(|(_, (n, _))| (n, lane_setting(prop, value))));
+        }
+        if values.is_empty() {
+            return;
+        }
         let description = format!("Edit note {} on {}", prop.label.to_lowercase(), track.name);
         if self.editor.set_note_values(self.pattern_index, t, prop.key, &values, &description, UndoStep::Joined) {
             self.edited();
@@ -224,9 +249,34 @@ mod tests {
         let v = velocities(&s);
         assert!(v[0] < 0.3, "the first bar painted: {v:?}");
         assert!(v[2] < 0.3, "the next step's note, crossed: {v:?}");
-        assert_eq!(v[1], 0.8, "the other bar of the first step stays");
+        assert!(v[1] < 0.3, "the other bar of the first step, on the way: {v:?}");
         s.undo();
         assert_eq!(velocities(&s), [0.8; 3], "the drag is one undo step");
+    }
+
+    #[test]
+    fn a_level_drag_across_a_chord_paints_each_bar() {
+        let mut s = session();
+        let (x0, y) = bar(&s, 0, 2, 0.25);
+        let (x1, _) = bar(&s, 1, 2, 0.25);
+        assert!(s.roll_click(SIZE, x0, y, Button::Left));
+        assert!(s.mouse_move(SIZE, x1, y, false));
+        s.mouse_up();
+        let v = velocities(&s);
+        assert!(v[0] < 0.3 && v[1] < 0.3, "{v:?}");
+        assert_eq!(v[2], 0.8, "the next note, not reached");
+    }
+
+    #[test]
+    fn a_fast_drag_paints_the_steps_it_skips() {
+        let mut s = session();
+        let (x0, low) = bar(&s, 0, 2, 0.0);
+        let (_, high) = bar(&s, 0, 2, 1.0);
+        let two_beats = s.roll_layout(SIZE).cell * 8;
+        assert!(s.roll_click(SIZE, x0, low, Button::Left));
+        assert!(s.mouse_move(SIZE, x0 + two_beats, high, false));
+        s.mouse_up();
+        assert!((velocities(&s)[2] - 0.5).abs() < 0.05, "half way: {:?}", velocities(&s));
     }
 
     #[test]

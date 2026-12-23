@@ -7,7 +7,7 @@ use std::ops::RangeInclusive;
 
 use ordrumbox_core::{Note, Pattern, Track};
 
-use crate::block::{Pasted, note_units, place_free, step_units};
+use crate::block::{Pasted, note_units, place_free, step_at, step_start};
 
 /// The key a note of `track` shows on: semitones from middle C, the track's
 /// transposition included.
@@ -57,11 +57,11 @@ impl RollZone {
     /// `None` when `pattern` has no track `t`.
     #[must_use]
     pub fn between(pattern: &Pattern, t: usize, a: (i64, i32), b: (i64, i32)) -> Option<Self> {
-        let step_length = step_units(pattern.tracks.get(t)?.steps_per_beat());
+        let steps_per_beat = pattern.tracks.get(t)?.steps_per_beat();
         Some(Self {
             track: t,
-            start_units: a.0.min(b.0) * step_length,
-            end_units: (a.0.max(b.0) + 1) * step_length,
+            start_units: step_start(a.0.min(b.0), steps_per_beat),
+            end_units: step_start(a.0.max(b.0) + 1, steps_per_beat),
             low_key: a.1.min(b.1),
             high_key: a.1.max(b.1),
         })
@@ -100,6 +100,14 @@ impl RollZone {
         Self { track: t, ..self }
     }
 
+    /// The same zone `shift` further on a track of `steps_per_beat`.
+    #[must_use]
+    pub fn moved(self, shift: RollShift, steps_per_beat: i32) -> Self {
+        let first = step_at(self.start_units, steps_per_beat);
+        let units = step_start(first + shift.steps, steps_per_beat) - step_start(first, steps_per_beat);
+        self.shifted(units, shift.keys)
+    }
+
     /// The same zone `units` later and `keys` higher.
     #[must_use]
     pub fn shifted(self, units: i64, keys: i32) -> Self {
@@ -112,14 +120,20 @@ impl RollZone {
         }
     }
 
-    /// The zone with `edge` moved to the step that starts at `units` (`Start`,
-    /// `End`) or to key `key` (`Top`, `Bottom`), steps of `step_length`
-    /// units; it keeps at least one step and one key.
+    /// The zone with `edge` moved to the (absolute) step `step` (`Start`,
+    /// `End`) of a track of `steps_per_beat`, or to key `key` (`Top`,
+    /// `Bottom`); it keeps at least one step and one key.
     #[must_use]
-    pub fn with_edge(self, edge: ZoneEdge, units: i64, key: i32, step_length: i64) -> Self {
+    pub fn with_edge(self, edge: ZoneEdge, step: i64, key: i32, steps_per_beat: i32) -> Self {
         match edge {
-            ZoneEdge::Start => Self { start_units: units.min(self.end_units - step_length), ..self },
-            ZoneEdge::End => Self { end_units: (units + step_length).max(self.start_units + step_length), ..self },
+            ZoneEdge::Start => {
+                let last = step_at(self.end_units - 1, steps_per_beat);
+                Self { start_units: step_start(step.min(last), steps_per_beat), ..self }
+            }
+            ZoneEdge::End => {
+                let first = step_at(self.start_units, steps_per_beat);
+                Self { end_units: step_start(step.max(first) + 1, steps_per_beat), ..self }
+            }
             ZoneEdge::Top => Self { high_key: key.max(self.low_key), ..self },
             ZoneEdge::Bottom => Self { low_key: key.min(self.high_key), ..self },
         }
@@ -201,12 +215,12 @@ pub fn move_roll_zone(
     shift: RollShift,
     keys: RangeInclusive<i32>,
 ) -> Pasted<RollZone> {
-    let Some(step_length) = pattern.tracks.get(zone.track).map(|t| step_units(t.steps_per_beat())) else {
+    let Some(steps_per_beat) = pattern.tracks.get(zone.track).map(Track::steps_per_beat) else {
         return Pasted::default();
     };
     let block = RollBlock::copy(pattern, zone);
     delete_roll_zone(pattern, zone);
-    let step = zone.start_units.div_euclid(step_length) + shift.steps;
+    let step = step_at(zone.start_units, steps_per_beat) + shift.steps;
     paste_roll_block(pattern, zone.track, step, zone.high_key + shift.keys, &block, keys)
 }
 
@@ -227,7 +241,7 @@ pub fn paste_roll_block(
         return Pasted { dropped: block.note_count(), ..Pasted::default() };
     };
     let (steps_per_beat, transpose) = (track.steps_per_beat(), track.transpose);
-    let start = step * step_units(steps_per_beat);
+    let start = step_start(step, steps_per_beat);
     let zone = RollZone {
         track: t,
         start_units: start,

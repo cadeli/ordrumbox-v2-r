@@ -311,11 +311,8 @@ impl Tools<'_> {
         let destination = library.patterns[to].display_name().to_owned();
         self.editor.room_for_tracks(to, 1)?;
         let description = format!("Copy track {} to \"{destination}\"", source.name);
-        let copy = self.editor.try_batch(&description, |editor| {
-            let copy = editor.paste_track(to, None, &source)?;
-            editor.change_track_name(to, copy, &new_name)?;
-            Ok::<_, String>(copy)
-        })?;
+        let copy =
+            self.editor.try_batch(&description, |editor| editor.paste_track_named(to, None, &source, &new_name))?;
         let track = &self.library().patterns[to].tracks[copy];
         Ok(object([
             ("patternName", Value::from(destination)),
@@ -333,6 +330,8 @@ impl Tools<'_> {
         if let Some(preset) = preset.filter(|p| !self.synth_presets.contains(p)) {
             return Err(format!("updates.synthPreset: no preset \"{preset}\" (listSynthPresets gives them)"));
         }
+        let (steps, settings): (Vec<_>, Vec<_>) = updates.iter().cloned().partition(|(key, _)| *key == "stepsPerBeat");
+        let steps_per_beat = steps.first().and_then(|(_, value)| value.to_number());
         let note_updates = match args.get("noteUpdates") {
             None | Some(Value::Null) => Vec::new(),
             Some(Value::Object(fields)) => self.note_fields(fields, &[], "noteUpdates")?,
@@ -350,7 +349,12 @@ impl Tools<'_> {
                 Some(t) => t,
                 None => editor.add_track(p, &name, DEFAULT_STEPS_PER_BEAT)?,
             };
-            editor.update_track(p, t, &updates, None, UndoStep::Own);
+            // The steps per beat first, with the notes and the loop where they
+            // play: a loop length given is counted in the new steps.
+            if let Some(steps_per_beat) = steps_per_beat {
+                editor.set_steps_per_beat(p, t, steps_per_beat, UndoStep::Own);
+            }
+            editor.update_track(p, t, &settings, None, UndoStep::Own);
             let notes = if note_updates.is_empty() { 0 } else { editor.library().patterns[p].tracks[t].notes.len() };
             for n in 0..notes {
                 editor.update_note(p, t, n, &note_updates, None, UndoStep::Own);

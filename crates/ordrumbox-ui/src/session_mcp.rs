@@ -103,7 +103,6 @@ impl Session {
                 self.selection.drop_zones();
             }
             self.clamp_selection();
-            self.clamp_cursor_to_grid();
         }
         outcome
     }

@@ -2,22 +2,18 @@
 //! cut and pasted row by row, as in a spreadsheet. Tracks may have different
 //! steps per beat, so a zone spans time in [`BEAT_UNITS`], not steps.
 
-use ordrumbox_core::track::MAX_STEPS_PER_BEAT;
+use ordrumbox_core::steps::{MAX_LOADED_STEPS_PER_BEAT, step_to_beat};
 use ordrumbox_core::{Note, Pattern, Track};
 
-/// Units in a beat: a multiple of every steps per beat (1 to 8), so that
-/// every step of every track starts on a whole unit.
+/// Units in a beat: a multiple of every steps per beat an edit sets (1 to 8),
+/// so that their steps start on whole units. The other steps per beat of a
+/// file, up to one per tick, start on the next unit: a step is several units
+/// long, so [`step_at`] and [`nearest_step`] still find it.
 pub const BEAT_UNITS: i64 = 840;
 
-// The invariant of `BEAT_UNITS`, checked at build: a steps per beat it does
-// not divide would make the steps drift, with no error.
-const _: () = {
-    let mut steps_per_beat = 1;
-    while steps_per_beat <= MAX_STEPS_PER_BEAT {
-        assert!(BEAT_UNITS % (steps_per_beat as i64) == 0, "BEAT_UNITS is a multiple of every steps per beat");
-        steps_per_beat += 1;
-    }
-};
+// Checked at build: with less, a step moved by the start of another would
+// round to its neighbour.
+const _: () = assert!(BEAT_UNITS > 4 * MAX_LOADED_STEPS_PER_BEAT as i64, "a step is more than 4 units");
 
 /// A step of a track: the corner of a zone, or where a block is pasted.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -49,8 +45,8 @@ impl Zone {
     pub fn between(pattern: &Pattern, a: StepAt, b: StepAt) -> Option<Self> {
         let span = |at: StepAt| {
             let track = pattern.tracks.get(at.track)?;
-            let start = step_start_units(at.beat, at.step, track.steps_per_beat());
-            Some((start, start + step_units(track.steps_per_beat())))
+            let start = |step| step_start_units(at.beat, step, track.steps_per_beat());
+            Some((start(at.step), start(at.step + 1)))
         };
         let (a_start, a_end) = span(a)?;
         let (b_start, b_end) = span(b)?;
@@ -95,16 +91,34 @@ impl Zone {
     }
 }
 
-/// Units in a step at `steps_per_beat` steps per beat.
+/// `steps_per_beat` as a file can hold it.
+fn beat_steps(steps_per_beat: i32) -> i64 {
+    i64::from(steps_per_beat.clamp(1, MAX_LOADED_STEPS_PER_BEAT))
+}
+
+/// Where the (absolute) step `step` starts, in units, at `steps_per_beat`:
+/// on a whole unit, the first one not before it.
 #[must_use]
-pub fn step_units(steps_per_beat: i32) -> i64 {
-    BEAT_UNITS / i64::from(steps_per_beat.clamp(1, MAX_STEPS_PER_BEAT))
+pub fn step_start(step: i64, steps_per_beat: i32) -> i64 {
+    -(-step * BEAT_UNITS).div_euclid(beat_steps(steps_per_beat))
+}
+
+/// The (absolute) step `units` is in, at `steps_per_beat`.
+#[must_use]
+pub fn step_at(units: i64, steps_per_beat: i32) -> i64 {
+    (units * beat_steps(steps_per_beat)).div_euclid(BEAT_UNITS)
+}
+
+/// The (absolute) step that starts nearest to `units` (half a step rounds up).
+#[must_use]
+pub fn nearest_step(units: i64, steps_per_beat: i32) -> i64 {
+    (2 * units * beat_steps(steps_per_beat) + BEAT_UNITS).div_euclid(2 * BEAT_UNITS)
 }
 
 /// Where step `step` of beat `beat` starts, in units, at `steps_per_beat`.
 #[must_use]
 pub fn step_start_units(beat: i32, step: i32, steps_per_beat: i32) -> i64 {
-    i64::from(beat) * BEAT_UNITS + i64::from(step) * step_units(steps_per_beat)
+    i64::from(beat) * BEAT_UNITS + step_start(i64::from(step), steps_per_beat)
 }
 
 /// Where `note` starts, in units, at `steps_per_beat`.
@@ -197,27 +211,28 @@ pub fn move_zone(pattern: &mut Pattern, zone: &Zone, (units, rows): (i64, isize)
     paste_at(pattern, moved.first_track, moved.start_units, &block)
 }
 
-/// Move note `n` of track `from` to the step `to`; its index there. `None`,
-/// nothing moved, when a note of its pitch is there or the step is past the
-/// track's end.
-pub fn move_note(pattern: &mut Pattern, (from, n): (usize, usize), to: StepAt) -> Option<usize> {
-    let note = pattern.tracks.get(from)?.notes.get(n)?;
-    let target = pattern.tracks.get(to.track)?;
+/// Move note `n` of track `from` to the step `to`; its index there. Nothing
+/// moved, the message that says why, when a note of its pitch is there or the
+/// step is past the track's end.
+pub fn move_note(pattern: &mut Pattern, (from, n): (usize, usize), to: StepAt) -> Result<usize, String> {
+    let note = pattern.tracks.get(from).and_then(|track| track.notes.get(n)).ok_or("no such note")?;
+    let target = pattern.tracks.get(to.track).ok_or("no such track")?;
     let units = step_start_units(to.beat, to.step, target.steps_per_beat());
-    let placed = place_note(note, units, target.steps_per_beat(), target.beat_count())?;
+    let placed = place_note(note, units, target.steps_per_beat(), target.beat_count())
+        .ok_or_else(|| format!("the track {} ends before that step", target.name))?;
     let is_taken =
         target.notes.iter().enumerate().any(|(i, other)| (to.track, i) != (from, n) && is_same_place(other, &placed));
     if is_taken {
-        return None;
+        return Err("a note of that pitch is there already".into());
     }
     if to.track == from {
-        *pattern.tracks.get_mut(from)?.notes.get_mut(n)? = placed;
-        return Some(n);
+        pattern.tracks[from].notes[n] = placed;
+        return Ok(n);
     }
-    pattern.tracks.get_mut(from)?.notes.remove(n);
-    let notes = &mut pattern.tracks.get_mut(to.track)?.notes;
+    pattern.tracks[from].notes.remove(n);
+    let notes = &mut pattern.tracks[to.track].notes;
     notes.push(placed);
-    Some(notes.len() - 1)
+    Ok(notes.len() - 1)
 }
 
 /// Paste `block` with its first row on track `first` and its start at `start`.
@@ -263,14 +278,12 @@ fn is_same_place(a: &Note, b: &Note) -> bool {
 /// `note` moved to the step of a track (`steps_per_beat`, `beat_count`)
 /// nearest to `units` (half a step rounds up); `None` past the track's end.
 pub(crate) fn place_note(note: &Note, units: i64, steps_per_beat: i32, beat_count: i32) -> Option<Note> {
-    let step_length = step_units(steps_per_beat);
-    let beat_step_count = BEAT_UNITS / step_length;
-    let step = (units + step_length / 2).div_euclid(step_length);
-    if !(0..i64::from(beat_count) * beat_step_count).contains(&step) {
+    let step = nearest_step(units, steps_per_beat);
+    if !(0..i64::from(beat_count) * beat_steps(steps_per_beat)).contains(&step) {
         return None;
     }
-    let beat = i32::try_from(step.div_euclid(beat_step_count)).ok()?;
-    let beat_step = i32::try_from(step.rem_euclid(beat_step_count)).ok()?;
+    let (beat, beat_step) = step_to_beat(step, steps_per_beat);
+    let (beat, beat_step) = (i32::try_from(beat).ok()?, i32::try_from(beat_step).ok()?);
     let percent = ordrumbox_core::steps::step_percent(beat_step, steps_per_beat);
     Some(Note { beat, step: beat_step, step_percent: Some(percent), ..note.clone() })
 }
@@ -399,5 +412,35 @@ mod tests {
         p.tracks[0].notes.clear();
         paste_block(&mut p, at(0, 1, 0), &block);
         assert_eq!(places(&p.tracks[0]), [(1, 1)], "280 units: step 1 (210) rather than step 2 (420)");
+    }
+
+    /// A file may hold up to 96 steps a beat; an edit sets 8 at most.
+    #[test]
+    fn a_note_of_a_fine_grid_moves_to_the_step_it_is_dropped_on() {
+        for steps_per_beat in [9, 11, 12, 64, 96] {
+            let mut p = Pattern {
+                tracks: vec![Track { beat_count: 4, steps_per_beat, ..Track::default() }],
+                ..Pattern::default()
+            };
+            p.tracks[0].notes.push(Note::default());
+            for step in 0..steps_per_beat {
+                assert_eq!(move_note(&mut p, (0, 0), at(0, 1, step)), Ok(0));
+                assert_eq!(places(&p.tracks[0]), [(1, step)], "{steps_per_beat} steps a beat");
+            }
+        }
+    }
+
+    #[test]
+    fn a_block_of_a_fine_grid_is_pasted_on_the_same_steps() {
+        let mut p = Pattern {
+            tracks: vec![Track { beat_count: 4, steps_per_beat: 12, ..Track::default() }],
+            ..Pattern::default()
+        };
+        p.tracks[0].notes.extend((8..12).map(|step| Note { step, ..Note::default() }));
+        let zone = Zone::between(&p, at(0, 0, 8), at(0, 0, 11)).unwrap();
+        let block = Block::copy(&p, &zone);
+        assert_eq!(block.note_count(), 4);
+        assert_eq!(paste_block(&mut p, at(0, 2, 8), &block).placed, 4);
+        assert_eq!(places(&p.tracks[0])[4..], [(2, 8), (2, 9), (2, 10), (2, 11)]);
     }
 }
