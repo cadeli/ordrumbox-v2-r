@@ -644,7 +644,7 @@ Apache License
 Apache License 2.0
 
 Used by:
-  ab_glyph 0.2.32 (https://github.com/alexheretic/ab-glyph)
+  ab_glyph 0.2.33 (https://github.com/alexheretic/ab-glyph)
   ab_glyph_rasterizer 0.1.10 (https://github.com/alexheretic/ab-glyph)
   owned_ttf_parser 0.25.3 (https://github.com/alexheretic/owned-ttf-parser)
 
