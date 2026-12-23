@@ -300,6 +300,16 @@ snapshots it rewrote, or "No snapshot changed". A change of the interface alone 
 `CHANGELOG.md`, the code says how it works. An entry says what was true when it was written; when a later change undoes
 part of it, that part is taken out of it, so that no two entries contradict each other.
 
+The stems of a song are its strips, one per track name (`offline::stem_names`): they were counted and named by the place
+of the tracks in the patterns, so the files exported change. A track's MIDI key is that of the instrument whose id it is,
+its number left out (`Catalog::by_track_name`), before the first one whose patterns fit, in the file as live; PERC, not a
+drum in the catalog, goes to its GM key too. In `instruments.json`, keys 43, 47, 52, 53 and 55 are LO_TOM, MTOM, CRASH,
+RIDE and CRASH (they were PERC), and CHHK is 44 (it was 42). The file rounds a key (it cut it), leaves out a silent track
+that shares its name with one that plays, and writes no program on the drum channel. The import counts the notes it moves
+to a step. Rewrote `midi_rust.txt`: the messages of three imports, the track names of two, and the exports with a
+fractional pitch (`salsagroovy`, `ragga`, `rap`, `electro`, `house2`, `midi-edge`) or with HIT and RIMSHOT (`dub-roots`).
+`tests/instruments.rs` (core) has the new keys.
+
 What a file gives is held to what plays, and said (an `Issue`): a pass to `MAX_PASS_HITS` hits (the notes past them are
 left out), a kit sample's gain, tune, decay, attack and hold to their knob's range (the shipped kits are within them), a
 note folded past the last beat to the first one, a `retriggerRate` that rounds to 0 to its default; a style's weight that

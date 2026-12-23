@@ -11,6 +11,7 @@
 use std::sync::OnceLock;
 
 use crate::json::{self, Value};
+use crate::names::{normalize_name, without_number};
 use crate::record::JsonField;
 
 pub use detect::pattern_matches;
@@ -59,6 +60,15 @@ pub struct Instrument {
     /// Ids to fall back on, in order.
     pub substitutes: Vec<String>,
     pub midi: Vec<MidiMapping>,
+}
+
+impl Instrument {
+    /// The GM drum key its notes are written and sent on, for one that has
+    /// some (a percussion no sample of its own names included).
+    #[must_use]
+    pub fn gm_drum_key(&self) -> Option<u8> {
+        self.midi.iter().find_map(|m| m.key)
+    }
 }
 
 /// Instruments with an open and a closed sound.
@@ -251,6 +261,16 @@ impl Catalog {
     /// The first instrument with a pattern matching the whole `name`.
     pub fn by_name(&self, name: &str) -> Option<&Instrument> {
         self.instruments.iter().find(|i| i.synonyms.iter().any(|s| pattern_matches(s, name)))
+    }
+
+    /// The instrument a track named `name` plays in MIDI: the one whose id it
+    /// is, its number left out (`RIMSHOT 2`), else the first with a pattern
+    /// matching it. An id with no place in MIDI is looked for by its patterns too.
+    #[must_use]
+    pub fn by_track_name(&self, name: &str) -> Option<&Instrument> {
+        let name = normalize_name(name);
+        let id = without_number(&name);
+        self.by_exact_id(id).filter(|i| !i.midi.is_empty()).or_else(|| self.by_name(&name))
     }
 
     /// The category an id is in.

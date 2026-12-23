@@ -280,17 +280,20 @@ fn strict_tracks(bytes: &[u8]) -> Result<Vec<Vec<RawEvent>>, String> {
 /// Where the notes of track name `name` go, by the rules of `docs/user-manual.html`
 /// ("MIDI in and out"): a drum on channel 10 at its GM key; a melodic instrument on
 /// the next channel but 10 (the 16th melodic one shares channel 1 again) at
-/// the sample's root note, else its mapping's key, else C3; an unknown name a
-/// bass drum. Channel (0-based), base note.
+/// the sample's root note, else C3; an unknown name a bass drum. Channel (0-based), base note.
 fn target(name: &str, roots: &[(String, f64)], melodic_count: &mut u8) -> (u8, f64) {
     let upper = normalize_name(name);
-    match catalog().by_name(&upper).filter(|i| !i.midi.is_empty()) {
-        Some(instrument) if instrument.is_drum => (9, instrument.midi[0].key.map_or(C3_KEY, |k| k as f64)),
-        Some(instrument) => {
+    let c = catalog();
+    let named = c.by_exact_id(&upper).filter(|i| !i.midi.is_empty()).or_else(|| c.by_name(&upper));
+    match named.filter(|i| !i.midi.is_empty()) {
+        Some(instrument) if instrument.is_drum || instrument.midi[0].key.is_some() => {
+            (9, instrument.midi[0].key.map_or(C3_KEY, |k| k as f64))
+        }
+        Some(_) => {
             let channel = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15][usize::from(*melodic_count) % 15];
             *melodic_count += 1;
             let root = roots.iter().find(|(key, _)| upper.contains(&key.to_uppercase())).map(|r| r.1);
-            (channel, root.or(instrument.midi[0].key.map(|k| k as f64)).unwrap_or(C3_KEY))
+            (channel, root.unwrap_or(C3_KEY))
         }
         None => (9, 36.0),
     }
@@ -376,7 +379,7 @@ fn file_note(track: &Track, hit: &Hit, tick: u32, base: f64) -> Option<((u8, u8)
     if let Some(l) = &track.transpose_lfo {
         pitch += lfo::value(l, f64::from(tick));
     }
-    let key = (base + pitch).clamp(0.0, 127.0) as u8;
+    let key = (base + pitch).round().clamp(0.0, 127.0) as u8;
     let velocity = (velocity * 127.0).round() as u8;
     let step_ticks = f64::from(PPQN) / f64::from(track.steps_per_beat());
     let length = (hit.length_steps * step_ticks).round().max(1.0) as u64;
@@ -620,4 +623,60 @@ fn an_import_of_more_tracks_than_play_says_so() {
     let imported = midi::import("many.mid", &ordrumbox_test_support::smf(0, 1, 96, &[&events]), &[]).unwrap();
     assert!(imported.track_count > 64, "{}", imported.track_count);
     assert!(imported.message.contains("only the first 64 play"), "{}", imported.message);
+}
+
+/// The file of the pattern of `tracks` (JSON), played once.
+fn exported(tracks: &str) -> Vec<u8> {
+    let (library, _) = Library::parse(&format!(r#"{{"patterns":[{{"name":"p","tracks":[{tracks}]}}]}}"#)).unwrap();
+    export(&library.patterns[0], 120.0, 1, &[])
+}
+
+/// The keys struck in `bytes`, in file order.
+fn keys(bytes: &[u8]) -> Vec<u8> {
+    smf::parse(bytes).note_ons().iter().map(|n| n.note).collect()
+}
+
+#[test]
+fn a_drum_goes_out_at_its_own_key_and_comes_back_as_itself() {
+    // Every instrument with a key of its own: the others share one (BONGOS, HI_BONGOS).
+    let c = catalog();
+    let mut count = 0;
+    for instrument in &c.instruments {
+        let Some(key) = instrument.gm_drum_key() else { continue };
+        let bytes = exported(&format!(r#"{{"name":"{}","notes":[{{}}]}}"#, instrument.id));
+        assert_eq!(keys(&bytes), [key], "{}", instrument.id);
+        if c.by_midi_key(9, key).is_some_and(|i| i.id == instrument.id) {
+            let back = midi::import("a.mid", &bytes, &[]).unwrap();
+            assert_eq!(back.patterns[0].tracks[0].name, instrument.id);
+            count += 1;
+        }
+    }
+    assert!(count >= 28, "{count}");
+    let numbered = r#"{"name":"RIMSHOT 2","notes":[{}]},{"name":"CHHK","notes":[{"beat":1}]}"#;
+    assert_eq!(keys(&exported(numbered)), [37, 44]);
+    // A program on the drum channel would change the kit of every drum.
+    let programs = smf::parse(&exported(r#"{"name":"SCRATCH","notes":[{}]}"#)).program_changes();
+    assert!(programs.iter().all(|(channel, _)| *channel != 9), "{programs:?}");
+}
+
+#[test]
+fn a_muted_track_stays_out_beside_one_of_its_name() {
+    let tracks = r#"{"name":"KICK","notes":[{}]},{"name":"KICK","mute":true,"notes":[{"beat":1},{"beat":2}]}"#;
+    assert_eq!(keys(&exported(tracks)).len(), 1);
+    assert_eq!(keys(&exported(&tracks.replace("mute", "solo"))).len(), 2, "the one in solo alone");
+}
+
+#[test]
+fn a_fractional_pitch_goes_to_the_nearest_key() {
+    let notes = r#"{"name":"BASS","notes":[{"pitch":0.9},{"beat":1,"pitch":-0.1},{"beat":2,"pitch":-0.9}]}"#;
+    assert_eq!(keys(&exported(notes)), [49, 48, 47]);
+}
+
+#[test]
+fn an_import_says_how_many_notes_leave_their_place() {
+    let triplets = exported(r#"{"name":"KICK","stepsPerBeat":3,"notes":[{},{"step":1},{"step":2},{"beat":1}]}"#);
+    let message = midi::import("a.mid", &triplets, &[]).unwrap().message;
+    assert_eq!(message, "MIDI imported: 1 track(s), 2 note(s) off the 1/16 grid moved to the nearest step");
+    let straight = exported(r#"{"name":"KICK","notes":[{},{"step":1},{"step":3}]}"#);
+    assert_eq!(midi::import("a.mid", &straight, &[]).unwrap().message, "MIDI imported: 1 track(s)");
 }

@@ -199,7 +199,7 @@
       "words": ["PEDAL"],
       "subst": ["CHH"],
       "midi": [
-        {"channel": 9, "name": "Closed Hi-Hat", "key": 42, "program": null}
+        {"channel": 9, "name": "Pedal Hi-Hat", "key": 44, "program": null}
       ]
     },
     {
@@ -246,7 +246,9 @@
       "words": ["CRSH", "CRS", "SPLASH", "CHINESE"],
       "subst": ["CYM"],
       "midi": [
-        {"channel": 9, "name": "Crash Cymbal 1", "key": 49, "program": null}
+        {"channel": 9, "name": "Crash Cymbal 1", "key": 49, "program": null},
+        {"channel": 9, "name": "Chinese Cymbal", "key": 52, "program": null},
+        {"channel": 9, "name": "Splash Cymbal", "key": 55, "program": null}
       ]
     },
     {
@@ -456,7 +458,8 @@
       "subst": ["TOM"],
       "midi": [
         {"channel": 9, "name": "Low Tom", "key": 45, "program": null},
-        {"channel": 9, "name": "Low Floor Tom", "key": 41, "program": null}
+        {"channel": 9, "name": "Low Floor Tom", "key": 41, "program": null},
+        {"channel": 9, "name": "High Floor Tom", "key": 43, "program": null}
       ]
     },
     {
@@ -520,7 +523,8 @@
       "synonyms": ["MTOM.*", "MT", "DRUM"],
       "subst": ["TOM"],
       "midi": [
-        {"channel": 9, "name": "Hi-Mid Tom", "key": 48, "program": null}
+        {"channel": 9, "name": "Hi-Mid Tom", "key": 48, "program": null},
+        {"channel": 9, "name": "Low-Mid Tom", "key": 47, "program": null}
       ]
     },
     {
@@ -550,19 +554,14 @@
       "words": ["PRC"],
       "subst": ["CONGAS"],
       "midi": [
-        {"channel": 9, "name": "High Floor Tom", "key": 43, "program": null},
         {"channel": 9, "name": "High Agogo", "key": 67, "program": null},
         {"channel": 9, "name": "Low Agogo", "key": 68, "program": null},
-        {"channel": 9, "name": "Low-Mid Tom", "key": 47, "program": null},
         {"channel": 9, "name": "Long Whistle", "key": 72, "program": null},
         {"channel": 9, "name": "Short Guiro", "key": 73, "program": null},
         {"channel": 9, "name": "Long Guiro", "key": 74, "program": null},
         {"channel": 9, "name": "Claves", "key": 75, "program": null},
-        {"channel": 9, "name": "Chinese Cymbal", "key": 52, "program": null},
         {"channel": 9, "name": "Hi Wood Block", "key": 76, "program": null},
-        {"channel": 9, "name": "Ride Bell", "key": 53, "program": null},
         {"channel": 9, "name": "Mute Cuica", "key": 78, "program": null},
-        {"channel": 9, "name": "Splash Cymbal", "key": 55, "program": null},
         {"channel": 9, "name": "Open Cuica", "key": 79, "program": null},
         {"channel": 9, "name": "Vibraslap", "key": 58, "program": null}
       ]
@@ -634,7 +633,8 @@
       "words": ["RD", "RDE"],
       "subst": ["CYM", "CRASH", "CHH"],
       "midi": [
-        {"channel": 9, "name": "Ride Cymbal 1", "key": 51, "program": null}
+        {"channel": 9, "name": "Ride Cymbal 1", "key": 51, "program": null},
+        {"channel": 9, "name": "Ride Bell", "key": 53, "program": null}
       ]
     },
     {

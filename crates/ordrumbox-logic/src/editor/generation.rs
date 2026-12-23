@@ -1,6 +1,7 @@
 //! Generating notes and importing MIDI (only when asked for).
 
 use super::Editor;
+use super::names::free_pattern_name_in;
 use crate::UndoStep;
 use crate::generate::{AutoGenerator, MelodicKind, Options};
 use crate::{generate, midi};
@@ -328,6 +329,7 @@ impl Editor {
         let index = self.edit_patterns("Import MIDI file".to_owned(), |patterns| {
             let mut taken: TakenIds = patterns.iter().map(|p| p.id.clone()).collect();
             for mut pattern in imported.patterns {
+                pattern.name = Some(free_pattern_name_in(patterns, pattern.display_name()));
                 pattern.id = taken.unique_id(&slugify(pattern.display_name()), Pattern::ID_FALLBACK);
                 patterns.push(pattern);
             }

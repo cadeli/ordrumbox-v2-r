@@ -133,6 +133,14 @@
 - **Note variation** no longer spends on a variation that changes nothing (a single hit where there was one, a fill with no
   free step to fall on): a pattern that uses it varies more, and sounds different.
 - A clip's energy hill pulled down drops the softest of two notes of a step; it could drop the loudest.
+- **Export song stems** writes one file per instrument of the song, under its own name. Instruments were missing, or under
+  another's name, when the patterns of the song do not have the same tracks in the same order.
+- **MIDI export** and **MIDI out**: a drum goes to the key of its own instrument (RIMSHOT 37, CABA 69, LO_CONGAS 64,
+  CHHK 44...); many went out on another's, or as a bass drum. PERC is a high agogo (67).
+- **MIDI export**: a muted track stays out when another has its name, a pitch between two keys goes to the nearest one,
+  as in the MIDI out, and no drum changes the program of the drum channel.
+- **MIDI import**: the floor and mid toms, the china, splash and ride bell come in as toms and cymbals, not PERC. A file
+  imported twice makes two names. The message counts the notes off the 1/16 grid (triplets), moved to the nearest step.
 - **Import library** refuses a JSON file that is no library (a kit list, settings): it replaced yours by an empty one. A
   library file that is no library at start is told and not saved over.
 - A kit imported in the place of a shipped one no longer gets the shipped samples back at the next start.

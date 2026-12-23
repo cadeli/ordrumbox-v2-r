@@ -12,7 +12,7 @@ use ordrumbox_core::{Library, LoopVariation, Rng, Scales, song::BEATS_PER_MEASUR
 use crate::controller::{Controller, Mode};
 use crate::engine::{EVERY_TRACK, HostMix};
 use crate::kit::SampleBank;
-use crate::pass::frames_per_tick;
+use crate::pass::{frames_per_tick, song_strips};
 use crate::synth_preset::SynthPresets;
 use ordrumbox_core::track::MAX_TRACKS;
 use ordrumbox_dsp::ReturnSettings;
@@ -166,18 +166,22 @@ pub fn mix_bytes(library: &Library, mode: Mode, loops: u32, rate: u32) -> Option
 /// The memory the stems of `mode` take to render, the mix beside them, bytes.
 #[must_use]
 pub fn stems_bytes(library: &Library, mode: Mode, rate: u32) -> Option<u64> {
-    let track_count = match mode {
-        Mode::Pattern(index) => library.patterns.get(index)?.tracks.len(),
-        Mode::Song(index) => song_track_count(library, index)?,
-    };
+    let track_count = stem_names(library, mode)?.len();
     Some(signal_bytes(mode_length(library, mode, 1, rate)?, track_count.min(MAX_TRACKS) + 1))
 }
 
-/// The most tracks of a pattern song `index` plays.
-fn song_track_count(library: &Library, index: usize) -> Option<usize> {
-    let clips = library.songs.get(index)?.clips.iter();
-    let patterns = clips.filter_map(|c| library.patterns.iter().find(|p| p.id == c.pattern_id));
-    patterns.map(|p| p.tracks.len()).max()
+/// The name of each stem of `mode`, in their order: the tracks of a pattern,
+/// or the instruments of a song (its strips, one per track name).
+#[must_use]
+pub fn stem_names(library: &Library, mode: Mode) -> Option<Vec<&str>> {
+    let patterns = &library.patterns;
+    Some(match mode {
+        Mode::Pattern(index) => patterns.get(index)?.tracks.iter().map(|t| t.name.as_str()).collect(),
+        Mode::Song(index) => {
+            let strips = song_strips(library.songs.get(index)?, patterns);
+            strips.into_iter().map(|(p, t)| patterns[p].tracks[t].name.as_str()).collect()
+        }
+    })
 }
 
 /// Pattern `index` played `loops` times; `before_pass`
@@ -213,12 +217,11 @@ pub fn render_pattern_stems(
     Some(render(library, Mode::Pattern(index), length, Output::Stems { track_count }, setup, before_pass).1)
 }
 
-/// Song `index`, its whole song once, each track apart: as many as the
-/// most tracks of a pattern it plays, a track being the one of that position
-/// in each pattern.
+/// Song `index`, its whole song once, each instrument apart: the tracks of
+/// one name over its patterns are one stem ([`stem_names`]).
 pub fn render_song_stems(library: &Library, index: usize, setup: &RenderSetup) -> Option<Vec<Stereo>> {
     let length = song_length(library, index, setup.sample_rate)?;
-    let track_count = song_track_count(library, index)?;
+    let track_count = stem_names(library, Mode::Song(index))?.len();
     Some(render(library, Mode::Song(index), length, Output::Stems { track_count }, setup, None).1)
 }
 

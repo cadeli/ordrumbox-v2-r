@@ -323,7 +323,7 @@ commands found are listed with their menu and their shortcut, those that cannot 
 <tr><td>Export song as WAV...</td><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd></td><td>Render the whole selected song to WAV.</td></tr>
 <tr><td>Export song as MIDI...</td><td></td><td>Write the whole selected song as a type 1 MIDI file, one track per instrument (<a href="#files">see Files</a>).</td></tr>
 <tr><td>Export pattern stems...</td><td></td><td>Write a folder <code>ordrumbox-&lt;name&gt;-stems</code> in the folder you pick, with one WAV per track (<code>01-KICK.wav</code>, <code>02-SNARE.wav</code>...), all as long as the pattern. Each track comes as its strip leaves it (volume, pan, filter, effects), before the master bus; a track with no sound is left out.</td></tr>
-<tr><td>Export song stems...</td><td></td><td>The same for the whole selected song: a track is the one at that position in each pattern played.</td></tr>
+<tr><td>Export song stems...</td><td></td><td>The same for the whole selected song, with one WAV per instrument: the tracks of one name in its patterns are one file.</td></tr>
 <tr><td>Back up user data...</td><td></td><td>Copy all your files to a folder <code>orDrumbox-backup-&lt;date&gt;-&lt;time&gt;</code> (UTC).</td></tr>
 <tr><td>Restore user data...</td><td></td><td>Put such a backup back; the files there are moved to <code>backups/</code> first (confirmed).</td></tr>
 <tr><td>Change user data folder...</td><td></td><td>Use another folder from now on; your files are copied there (confirmed).</td></tr>
@@ -1516,7 +1516,7 @@ replaced only once confirmed; a folder export never writes into a folder already
 <h3>Imports and drag &amp; drop</h3>
 <table>
 <tr><th>Drop on the window / command</th><th>Result</th></tr>
-<tr><td><code>.mid</code> file, <strong>File › Import MIDI file...</strong>, or a <code>.mid</code> given on the command line</td><td>New 32-beat patterns (up to 16), one track per instrument found (by GM program, drum key, then track name; a second track of one instrument is numbered: <code>PERC 2</code>), in one undo step. The file's tempo is not read (the session's stays).</td></tr>
+<tr><td><code>.mid</code> file, <strong>File › Import MIDI file...</strong>, or a <code>.mid</code> given on the command line</td><td>New 32-beat patterns (up to 16), one track per instrument found (by GM program, drum key, then track name; a second track of one instrument is numbered: <code>PERC 2</code>), in one undo step. Notes go to the nearest 1/16 step: those of a triplet or of a loose groove move, and the message says how many. The file's tempo is not read (the session's stays).</td></tr>
 <tr><td><code>.odbox</code> file, File › Import project (replaces all)</td><td>The project replaces the library (confirmed).</td></tr>
 <tr><td>File › Import song into project</td><td>The song of a file of Export selected song joins the project with its patterns (one undo step).</td></tr>
 <tr><td>File › Import library</td><td>A library file replaces the library (confirmed, one undo step); its synth presets replace those of the same name.</td></tr>

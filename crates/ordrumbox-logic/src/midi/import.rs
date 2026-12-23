@@ -15,7 +15,8 @@
 //! left with no instrument at all (the catalog used up) are left out, and the
 //! message says so, as it says when notes fall past the 16th pattern. A note lasts until
 //! the note-off its file pairs it with (2 decimals of a step); a note with
-//! no note-off plays one step. A channel with no program change plays
+//! no note-off plays one step; one that starts off the grid goes to the nearest
+//! step, and the message counts them. A channel with no program change plays
 //! program 0, as General MIDI has it. The message counts the events the
 //! reading could not take whole (`smf::Faults`). The tempo meta event
 //! is never read (the library's tempo stays); every pattern is 32 beats long,
@@ -196,7 +197,11 @@ pub fn import(file_name: &str, bytes: &[u8], roots: &[(String, f64)]) -> Result<
 
     let base_name = strip_midi_extension(file_name);
     let (patterns, cut) = patterns_from(&defs, base_name, f64::from(division));
-    let message = import_message(defs.len(), patterns.len(), cut, left_out, midi.faults);
+    let moved_count = moved_count(&defs, i64::from(division));
+    let mut message = import_message(defs.len(), patterns.len(), cut, left_out, midi.faults);
+    if moved_count > 0 {
+        message.push_str(&format!(", {moved_count} note(s) off the 1/16 grid moved to the nearest step"));
+    }
     Ok(Imported { patterns, track_count: defs.len(), message })
 }
 
@@ -244,6 +249,14 @@ fn import_message(track_count: usize, pattern_count: usize, cut: bool, unplaced:
         message.push_str(&format!(", {} event(s) with a value over 127 brought under it", faults.masked_count));
     }
     message
+}
+
+/// The notes of `defs` that do not start on a step (triplets, a played
+/// groove), at the file's `division`, but those past the last pattern.
+fn moved_count(defs: &[TrackDef], division: i64) -> usize {
+    let end = MAX_PATTERNS * i64::from(PATTERN_BEATS) * division;
+    let is_moved = |n: &&NoteOn| n.tick < end && n.tick.saturating_mul(i64::from(STEPS_PER_BEAT)) % division != 0;
+    defs.iter().flat_map(|def| &def.notes).filter(is_moved).count()
 }
 
 /// `name` without its MIDI extension, if it has one.

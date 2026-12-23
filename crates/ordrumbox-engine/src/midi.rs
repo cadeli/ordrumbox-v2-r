@@ -12,7 +12,6 @@
 use ordrumbox_core::instruments::catalog;
 use ordrumbox_core::midi_bytes::{CHANNEL_COUNT, KEY_COUNT, MAX_DATA};
 use ordrumbox_core::midi_keys::{DRUM_CHANNEL, semitone_ratio};
-use ordrumbox_core::names::normalize_name;
 
 use crate::pass::Pass;
 
@@ -82,10 +81,9 @@ fn nearest_key(key: f64) -> u8 {
     key.round().clamp(0.0, f64::from(MAX_DATA)) as u8
 }
 
-/// The GM drum key of a track named `name`, if its instrument is a drum.
+/// The GM drum key of a track named `name`, if its instrument has one.
 fn drum_key(name: &str) -> Option<u8> {
-    let instrument = catalog().by_name(&normalize_name(name)).filter(|i| i.is_drum)?;
-    instrument.midi.iter().find_map(|m| m.key).filter(|&k| usize::from(k) < KEY_COUNT)
+    catalog().by_track_name(name)?.gm_drum_key().filter(|&k| usize::from(k) < KEY_COUNT)
 }
 
 /// The target of each track, given as its name and root note, in order;
@@ -221,6 +219,11 @@ mod tests {
         assert_eq!(targets[2], Some(Target::Melodic { channel: 0, root: 60.0 }));
         assert_eq!(targets[3], Some(Target::Melodic { channel: 1, root: 36.0 }), "a second KICK too");
         assert_eq!(targets[4], Some(Target::Melodic { channel: 2, root: 48.0 }));
+        // Its own id, not the first instrument whose patterns fit (a HIT, the congas).
+        let keys = [("RIMSHOT 2", 37), ("CABA", 69), ("LO_CONGAS", 64), ("CHHK", 44), ("PERC", 67)];
+        for ((name, key), target) in keys.iter().zip(named(&keys.map(|(name, _)| name))) {
+            assert_eq!(target, Some(Target::Drum(*key)), "{name}");
+        }
     }
 
     #[test]

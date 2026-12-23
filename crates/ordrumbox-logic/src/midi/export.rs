@@ -4,8 +4,7 @@
 //! arpeggios, euclidean fills), loop after loop.
 //!
 //! Drums go on channel 10 at their GM key, melodic instruments each on the
-//! next free channel at the sample's root note (else their mapping's key,
-//! else C3), past the 15th sharing them again from the first; a name the
+//! next free channel at the sample's root note (else C3), past the 15th sharing them again from the first; a name the
 //! catalog does not know is a bass drum. The velocity LFO
 //! scales the velocity, the pitch LFO adds semitones; notes last their length
 //! (a step of their track by default), or
@@ -23,7 +22,6 @@ use ordrumbox_core::midi_bytes::{
     PROGRAM_CHANGE, status,
 };
 use ordrumbox_core::midi_keys::{C3_KEY, DRUM_CHANNEL};
-use ordrumbox_core::names::normalize_name;
 use ordrumbox_core::num::clamp;
 use ordrumbox_core::song::BEATS_PER_MEASURE;
 use ordrumbox_core::steps::TICK;
@@ -45,9 +43,9 @@ const MAX_TEMPO_US: f64 = 16_777_215.0;
 /// The text event of the tempo track that tells which program wrote the file.
 pub const SIGNATURE: &str = "Made with orDrumbox";
 
-/// `x` as a MIDI data byte: truncated into 0–127 (NaN is 0).
+/// `x` as a MIDI data byte: the nearest one, as live notes go out (NaN is 0).
 fn data_byte(x: f64) -> u8 {
-    x.clamp(0.0, 127.0) as u8
+    x.round().clamp(0.0, 127.0) as u8
 }
 
 /// A length as the file holds it, on 32 bits: an event's data or a chunk,
@@ -102,23 +100,20 @@ fn assign(names: &[&str], roots: &[(String, f64)]) -> Vec<(String, Target)> {
         if targets.iter().any(|(n, _)| n == name) {
             continue;
         }
-        let instrument = c.by_name(&normalize_name(name)).filter(|i| !i.midi.is_empty());
+        let instrument = c.by_track_name(name).filter(|i| !i.midi.is_empty());
         let target = match instrument {
             Some(instrument) => {
                 let Some(mapping) = instrument.midi.first() else { continue };
-                let channel = if instrument.is_drum {
-                    DRUM_CHANNEL
+                let drum_key = instrument.gm_drum_key();
+                if instrument.is_drum || drum_key.is_some() {
+                    let note = drum_key.map_or(C3_KEY, f64::from);
+                    // No program: on this channel it would change the drum kit of them all.
+                    Target { note, channel: DRUM_CHANNEL, program: None }
                 } else {
                     melodic_count += 1;
-                    melodic_channel(melodic_count - 1)
-                };
-                let mut note = mapping.key.map_or(C3_KEY, f64::from);
-                if !instrument.is_drum
-                    && let Some(root) = roots.root_note(name)
-                {
-                    note = root;
+                    let note = roots.root_note(name).unwrap_or(C3_KEY);
+                    Target { note, channel: melodic_channel(melodic_count - 1), program: mapping.program }
                 }
-                Target { note, channel, program: mapping.program }
             }
             None => Target { note: DEFAULT_NOTE, channel: DRUM_CHANNEL, program: None },
         };
@@ -279,7 +274,8 @@ pub fn export(
         let offset = f64::from(pass) * pattern_ticks * MIDI_RATIO;
         for (&tick, notes) in &flat {
             let midi_tick = f64::from(tick) * MIDI_RATIO + offset;
-            for note in notes {
+            // A silent track may share its name with one that plays.
+            for note in notes.iter().filter(|note| plays(&played.tracks[note.track])) {
                 let track = &played.tracks[note.track];
                 let Some((_, target, events)) = tracks.iter_mut().find(|(n, _, _)| *n == track.name) else {
                     continue;

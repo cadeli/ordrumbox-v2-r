@@ -1,10 +1,9 @@
 //! The stems export: each track of a pattern or a song as a WAV file of its
-//! own, in a folder made for them.
+//! own (in a song, each instrument), in a folder made for them.
 
 use std::path::Path;
 use std::time::Instant;
 
-use ordrumbox_core::Library;
 use ordrumbox_core::wording::count_label;
 use ordrumbox_engine::offline::{self, Stereo};
 use ordrumbox_engine::{Mode, wav};
@@ -17,25 +16,6 @@ use crate::store;
 fn stem_file_name(index: usize, track_name: &str) -> String {
     let name = store::safe_name(track_name);
     format!("{:02}-{}.wav", index + 1, if name.is_empty() { "track" } else { &name })
-}
-
-/// The name of each track played at its position: the first pattern played
-/// that has a track there gives it.
-fn track_names(library: &Library, mode: Mode) -> Vec<String> {
-    let played: Vec<_> = match mode {
-        Mode::Pattern(p) => library.patterns.get(p).into_iter().collect(),
-        Mode::Song(s) => library
-            .songs
-            .get(s)
-            .into_iter()
-            .flat_map(|song| &song.clips)
-            .filter_map(|c| library.patterns.iter().find(|p| p.id == c.pattern_id))
-            .collect(),
-    };
-    let count = played.iter().map(|p| p.tracks.len()).max().unwrap_or(0);
-    (0..count)
-        .map(|i| played.iter().find_map(|p| p.tracks.get(i)).map(|t| t.name.clone()).unwrap_or_default())
-        .collect()
 }
 
 /// A stem whose samples all stay under this is silent (a track with no
@@ -66,11 +46,11 @@ impl Session {
             Mode::Pattern(_) => "the pattern plays nothing",
         };
         let stems = stems.ok_or_else(|| format!("{NOTHING_TO_EXPORT} ({why})"))?;
-        let names = track_names(library, mode);
+        let names = offline::stem_names(library, mode).unwrap_or_default();
         let audible = |(left, right): &Stereo| left.iter().chain(right).any(|s| s.abs() > SILENCE);
         let mut written = 0;
         for (index, stem) in stems.iter().enumerate().filter(|(_, stem)| audible(stem)) {
-            let path = dir.join(stem_file_name(index, names.get(index).map_or("", String::as_str)));
+            let path = dir.join(stem_file_name(index, names.get(index).copied().unwrap_or_default()));
             let bytes = wav::encode(&stem.0, &stem.1, setup.sample_rate)
                 .map_err(|e| store::failed("not exported", &path, e))?;
             store::write_atomic(&path, bytes).map_err(|e| store::failed("not exported", &path, e))?;

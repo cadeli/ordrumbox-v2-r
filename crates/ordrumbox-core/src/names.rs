@@ -21,6 +21,13 @@ pub fn numbered(base: &str) -> impl Iterator<Item = String> {
     iter::once(base.to_owned()).chain((2..).map(move |n| format!("{base} {n}")))
 }
 
+/// `name` without the number [`numbered`] ends it with, if it has one.
+#[must_use]
+pub fn without_number(name: &str) -> &str {
+    let is_number = |end: &str| !end.is_empty() && end.bytes().all(|b| b.is_ascii_digit());
+    name.rsplit_once(' ').filter(|(_, end)| is_number(end)).map_or(name, |(base, _)| base)
+}
+
 /// The first of `names` that `is_taken` refuses not; empty when `names` ends
 /// before one (each caller gives an endless list).
 pub fn first_free(mut names: impl Iterator<Item = String>, is_taken: impl Fn(&str) -> bool) -> String {

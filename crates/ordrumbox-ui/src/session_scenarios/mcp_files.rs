@@ -202,3 +202,42 @@ fn only_an_ordinary_file_of_this_computer_is_read() {
         }
     }
 }
+
+#[test]
+fn the_stems_of_a_song_are_its_instruments_whatever_their_place_in_a_pattern() {
+    let dir = scratch_dir("mcp-song-stems");
+    let mut s = session(&dir);
+    // The kick is first in one pattern and second in the other, which adds a hat.
+    let library = r#"{"patterns":[
+        {"id":"a","name":"a","tracks":[{"name":"KICK","notes":[{}]}]},
+        {"id":"b","name":"b","tracks":[{"name":"SNARE","notes":[{"beat":1}]},{"name":"KICK","notes":[{"beat":2}]},
+            {"name":"CHH","notes":[{"beat":3}]}]}],
+      "songs":[{"name":"Mixed","bpm":120,"clips":[
+        {"pattern":"a","startMeasure":0,"measureCount":1},{"pattern":"b","startMeasure":1,"measureCount":1}]}]}"#;
+    s.put_library(Library::parse(library).unwrap().0, "the test's library");
+    let stems = stems(&written(&mut s, "exportSongStems", r#"{"song":"Mixed"}"#));
+    let starts: Vec<(&str, f64)> = stems
+        .iter()
+        .map(|(name, stem)| (name.as_str(), seconds(stem.iter().position(|v| v.abs() > 0.001).unwrap())))
+        .collect();
+    let expected = [("01-KICK.wav", 0.0), ("02-SNARE.wav", 2.5), ("03-CHH.wav", 3.5)];
+    assert_eq!(starts.len(), 3, "{starts:?}");
+    for ((name, start), (expected_name, expected_start)) in starts.iter().zip(expected) {
+        assert!(*name == expected_name && (start - expected_start).abs() < 0.1, "{starts:?}");
+    }
+    let kick = &stems[0].1;
+    assert!(kick[kick.len() * 3 / 4..].iter().any(|v| v.abs() > 0.001), "the kick of both patterns");
+}
+
+#[test]
+fn a_midi_file_imported_twice_makes_two_names() {
+    let dir = scratch_dir("mcp-midi-twice");
+    let mut s = session(&dir);
+    let midi = written(&mut s, "exportPatternMidi", r#"{"patternName":"beat"}"#);
+    let mut names = Vec::new();
+    for _ in 0..2 {
+        call_on_file(&mut s, "importMidi", &midi);
+        names.push(s.pattern().unwrap().display_name().to_owned());
+    }
+    assert_eq!(names[1], format!("{} 2", names[0]));
+}
